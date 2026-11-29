@@ -1,0 +1,6 @@
+{
+  "name": "The Unsung Ace",
+  "description": "Weapon-focused single-player 3D web flight combat game with radar, IRST, electronic warfare, and multi-phase missions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
