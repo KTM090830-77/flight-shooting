@@ -1,8 +1,8 @@
-// replay.js - 전체 교전 4Hz 자동 녹화 + 60fps 보간 3D 플레이어 시점 리플레이(+ 2D 전술맵) + Gemini 4 Flash 심층 디브리핑 & 1.6x 가중치 프로필 학습
+// replay.js - 전체 교전 4Hz 자동 녹화 + 60fps 보간 3D 플레이어 시점 리플레이(+ 2D 전술맵) + Gemini 4 Hydrogen 심층 디브리핑 & 1.6x 가중치 프로필 학습
 
 const REPLAY_SAMPLE_DT = 0.25; // 4Hz 키프레임
 const REPLAY_MAX_FRAMES = 1200; // 최대 5분 분량 4Hz (초과 시 자동 2:1 간축)
-const REPLAY_MAX_EVENTS = 120;
+const REPLAY_MAX_EVENTS = 260;
 
 const REPLAY_UI = {
   active: false,
@@ -18,8 +18,19 @@ const REPLAY_UI = {
   draggingScrub: false,
   scrubRect: null,
   selectedMistakeIdx: -1,
-  mistakeScroll: 0,
+  panelScroll: 0,
+  scrollMax: 0,
+  panelRect: null,
+  vpRect: null,
+  scrollTrack: null,
+  draggingScroll: false,
+  scrollDragOffsetY: 0,
   loadingAi: false,
+  aiStage: '',
+  aiStageLabel: '',
+  aiStartMs: 0,
+  aiStreamChars: 0,
+  aiAbortCtrl: null,
   aiError: '',
   hits: [],
   archiveHits: [],
@@ -85,15 +96,27 @@ function ensureReplayRecorder(W) {
       lastKills: W.kills || 0,
       lastStallT: -99,
       lastNotchT: -99,
+      lastHookedDamageT: -99,
+      lastGunBurst: null,
       seenPlayerMsl: new Set(),
       seenEnemyMsl: new Set(),
+      enemyRosterMap: {},
       damageTakenCount: 0,
+      missileHits: 0,
+      radarMissileHits: 0,
+      irMissileHits: 0,
+      gunBursts: 0,
+      gunRoundsHit: 0,
+      missileDmg: 0,
+      gunDmg: 0,
+      specialHits: 0,
       cmUsed: 0,
       meta: {
         mission: W.mission || 1,
         missionName: mName,
         aircraftKey: (P && P.ac && P.ac.key) || 'f16',
         aircraft: (P && P.ac && P.ac.name) || 'F-16C',
+        playerSpec: typeof getAirframeCombatProfile === 'function' ? getAirframeCombatProfile(P && P.ac) : null,
         difficulty: (typeof DIFF !== 'undefined' && DIFF.key) || 'normal',
         difficultyName: (typeof DIFF !== 'undefined' && DIFF.name) || 'NORMAL',
         terrainFlags: {
@@ -111,10 +134,28 @@ function ensureReplayRecorder(W) {
   return W._replayRec;
 }
 
-function recordReplayEvent(W, type, detail) {
-  if (!W || W.isTraining) return;
+function _classifyDamageKind(src, hitMeta, cred) {
+  const s = String((hitMeta && hitMeta.wpnName) || src || '');
+  const isSpecial = /EML|RG|레일건|TLS|레이저|핵|충격파|폭탄|파편|충돌|지형/i.test(s);
+  const isIr = (hitMeta && hitMeta.seek === 'IR')
+    || /\(IR\)|AIM-9|R-73|R-74|MICA-IR|ASRAAM|열추적/i.test(s);
+  const isRadarMsl = (hitMeta && (hitMeta.seek === 'ARH' || hitMeta.seek === 'SARH' || hitMeta.seek === 'RADAR'))
+    || /AIM-120|AIM-7|R-77|R-27|R-37|SAM|SM-2|ESSM|ADMM|MPBM|미사일|ARH|SARH|FOX/i.test(s);
+  const isGun = !isSpecial && !isIr && !isRadarMsl && (
+    /기총|HGP|GSh|M61|GAU|GIAT|AAG|CIWS|방어 터렛|기관포|보포스|gun/i.test(s)
+    || (cred && (cred.type === 'gun' || cred.type === 'rear_turret'))
+  );
+  if (isGun) return 'GUN';
+  if (isIr) return 'MISSILE_IR';
+  if (isRadarMsl) return 'MISSILE_RADAR';
+  if (isSpecial) return 'SPECIAL';
+  return 'OTHER';
+}
+
+function recordReplayEvent(W, type, detail, extra) {
+  if (!W || W.isTraining) return null;
   const rec = ensureReplayRecorder(W);
-  if (!rec || rec.events.length >= REPLAY_MAX_EVENTS) return;
+  if (!rec || rec.events.length >= REPLAY_MAX_EVENTS) return null;
   const P = W.player;
   const tRel = Math.max(0, (W.t || 0) - rec.startT);
   let nearD = 99999;
@@ -123,14 +164,82 @@ function recordReplayEvent(W, type, detail) {
     const d = V.dist(e.pos, P.pos);
     if (d < nearD) nearD = d;
   }
-  rec.events.push({
+  const ev = Object.assign({
     t: _rNum(tRel, 1),
     type: String(type || 'EVENT'),
-    detail: String(detail || '').slice(0, 120),
+    detail: String(detail || '').slice(0, 140),
     altM: P ? Math.round(P.pos[1]) : 0,
     spdKt: P ? Math.round(V.len(P.vel) * 1.94384) : 0,
     nearDistKm: nearD < 90000 ? _rNum(nearD / 1000, 1) : 0,
-  });
+  }, extra || {});
+  rec.events.push(ev);
+  return ev;
+}
+
+// sim.js에서 플레이어 피격 직후(lastHitMeta 초기화 전) 호출되어 미사일 vs 기총 연사를 정밀 분류·병합
+function recordReplayPlayerDamage(W, amt, src, hitMeta, cred) {
+  if (!W || !W.player || W.isTraining || W._replaySaved) return;
+  const rec = ensureReplayRecorder(W);
+  if (!rec) return;
+  const P = W.player;
+  const lost = Math.max(1, Math.round(amt || 0));
+  const tRel = Math.max(0, (W.t || 0) - rec.startT);
+  const hpAfter = Math.max(0, Math.round((P.hp || 0) - (amt || 0)));
+  const wpnLabel = String((hitMeta && hitMeta.wpnName) || src || '적 공격').slice(0, 48);
+  const kind = _classifyDamageKind(src, hitMeta, cred);
+
+  rec.lastHookedDamageT = tRel;
+  rec.lastHp = hpAfter;
+
+  if (kind === 'GUN') {
+    rec.gunRoundsHit += 1;
+    rec.gunDmg += lost;
+    const prev = rec.lastGunBurst;
+    if (prev && (tRel - prev.endT) <= 1.6) {
+      prev.endT = _rNum(tRel, 1);
+      prev.rounds += 1;
+      prev.dmg += lost;
+      prev.hpAfter = hpAfter;
+      prev.detail = `${prev.wpnLabel} 연사 피격 (${prev.rounds}발, -${prev.dmg}HP, ${_fmtMMSS(prev.t)}~${_fmtMMSS(prev.endT)}, 잔여 ${hpAfter}HP)`;
+      return;
+    }
+    rec.gunBursts += 1;
+    rec.damageTakenCount += 1;
+    const ev = recordReplayEvent(
+      W,
+      'DAMAGE_GUN',
+      `${wpnLabel} 피격 (1발, -${lost}HP, 잔여 ${hpAfter}HP)`,
+      { dmgKind: 'GUN', wpnLabel, rounds: 1, dmg: lost, endT: _rNum(tRel, 1), hpAfter },
+    );
+    rec.lastGunBurst = ev;
+    return;
+  }
+
+  rec.lastGunBurst = null;
+  rec.damageTakenCount += 1;
+
+  if (kind === 'MISSILE_IR' || kind === 'MISSILE_RADAR') {
+    rec.missileHits += 1;
+    if (kind === 'MISSILE_IR') rec.irMissileHits += 1;
+    else rec.radarMissileHits += 1;
+    rec.missileDmg += lost;
+    const seekTag = kind === 'MISSILE_IR' ? 'IR 미사일' : '레이더 미사일';
+    recordReplayEvent(
+      W,
+      'DAMAGE_MISSILE',
+      `${wpnLabel} [${seekTag}] 피격 (-${lost}HP, 잔여 ${hpAfter}HP)`,
+      { dmgKind: kind, wpnLabel, dmg: lost, hpAfter },
+    );
+    return;
+  }
+
+  rec.specialHits += 1;
+  recordReplayEvent(
+    W,
+    'DAMAGE_TAKEN',
+    `${wpnLabel} 피격 (-${lost}HP, 잔여 ${hpAfter}HP)`,
+    { dmgKind: kind, wpnLabel, dmg: lost, hpAfter },
+  );
 }
 
 function stepReplayRecorder(W, dt) {
@@ -140,7 +249,23 @@ function stepReplayRecorder(W, dt) {
   const P = W.player;
   const tRel = Math.max(0, (W.t || 0) - rec.startT);
 
-  // 주요 이벤트 실시간 탐지 (플레이어 무장 발사, 적 미사일 발사, CM 사출, 피격, 격추, 에너지 실속)
+  // 교전 적기 로스터 누적 기록 (기체 상성/언더독 분석용)
+  for (const e of (W.escorts || [])) {
+    if (!e || !e.alive || e.isAasPart || e.isSubPart) continue;
+    const ek = e.id != null ? String(e.id) : `${e.ace || e.code || '16'}_${Math.round(e.hpMax || 150)}`;
+    if (!rec.enemyRosterMap[ek]) {
+      const ep = typeof getAirframeCombatProfile === 'function' ? getAirframeCombatProfile(e.ace || e.code || '16') : null;
+      rec.enemyRosterMap[ek] = {
+        code: String(e.code || '16'),
+        ace: e.ace ? String(e.ace) : null,
+        isAce: !!e.ace,
+        label: e.ace ? `${ep ? ep.name : String(e.ace).toUpperCase()} [ACE]` : (ep ? ep.name : `F-${e.code || '16'}`),
+        count: 1,
+      };
+    }
+  }
+
+  // 주요 이벤트 실시간 탐지 (플레이어 무장 발사, 적 미사일 발사, CM 사출, 피격, 격추, 기체 맞춤형 에너지 실속)
   if (P.st && P.st.cm < rec.lastCm) {
     const used = rec.lastCm - P.st.cm;
     rec.cmUsed += used;
@@ -151,16 +276,18 @@ function stepReplayRecorder(W, dt) {
         if (d < nearMsl) nearMsl = d;
       }
     }
-    const tag = nearMsl > 3400 ? `조기 CM 사출 (최근접 미사일 ${nearMsl < 90000 ? (nearMsl / 1000).toFixed(1) + 'km' : '없음'})` : `근접 방어 CM 사출 (${(nearMsl / 1000).toFixed(1)}km)`;
+    const tag = nearMsl > 3400
+      ? `조기 CM 사출 (최근접 미사일 ${nearMsl < 90000 ? (nearMsl / 1000).toFixed(1) + 'km' : '없음'})`
+      : `근접 방어 CM 사출 (${(nearMsl / 1000).toFixed(1)}km)`;
     recordReplayEvent(W, 'CM_DROP', tag);
   }
   rec.lastCm = P.st ? P.st.cm : 0;
 
-  if (P.hp < rec.lastHp - 0.5) {
+  // sim.js 훅을 타지 않은 특수 HP 감소(지형 충돌/환경 피해 등) 보조 포착
+  if (P.hp < rec.lastHp - 0.5 && (tRel - rec.lastHookedDamageT) > 0.12) {
     const lost = Math.round(rec.lastHp - P.hp);
-    rec.damageTakenCount += 1;
-    const cause = (W.lastHitMeta && W.lastHitMeta.wpnName) ? W.lastHitMeta.wpnName : '적 공격 피격';
-    recordReplayEvent(W, 'DAMAGE_TAKEN', `${cause} (-${lost}HP, 잔여 ${Math.max(0, Math.round(P.hp))}HP)`);
+    const fallbackSrc = P.lastSrc || (W.lastHitMeta && W.lastHitMeta.wpnName) || '환경/기타 피해';
+    recordReplayPlayerDamage(W, lost, fallbackSrc, W.lastHitMeta, null);
   }
   rec.lastHp = P.hp;
 
@@ -184,12 +311,22 @@ function stepReplayRecorder(W, dt) {
     }
   }
 
-  // 저속 에너지 실속 감지 (교전 중 지상 이륙 제외)
+  // 기체별 비행 포락선(Envelope) 기반 동적 실속 감지 (저속 공격기/건십 오탐 제거)
   const pSpd = V.len(P.vel);
   const pAgl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
-  if (P.alive && !P.onGround && pAgl > 180 && pSpd < 118 && tRel - rec.lastStallT > 6.5) {
+  const pProf = rec.meta.playerSpec || (typeof getAirframeCombatProfile === 'function' ? getAirframeCombatProfile(P.ac) : null);
+  const stallWarnMs = pProf ? pProf.stallWarnMs : 98;
+  const cornerSpdMs = pProf ? pProf.cornerSpdMs : 200;
+  const aStallRad = pProf ? pProf.aStallRad : (24 * D2R);
+  const aoaAbs = Math.abs(P.aoa || 0);
+  const trueStall = (pSpd < stallWarnMs) || (aoaAbs > aStallRad * 0.96 && pSpd < cornerSpdMs * 0.84);
+  if (P.alive && !P.onGround && pAgl > 180 && trueStall && tRel - rec.lastStallT > 7.5) {
     rec.lastStallT = tRel;
-    recordReplayEvent(W, 'ENERGY_STALL', `저속 에너지 고갈 위험 (${Math.round(pSpd * 1.94384)}kt, 고도 ${Math.round(P.pos[1])}m)`);
+    recordReplayEvent(
+      W,
+      'ENERGY_STALL',
+      `기체 한계 저속/실속 진입 (${Math.round(pSpd * 1.94384)}kt, AoA ${Math.round(aoaAbs * R2D)}°, 고도 ${Math.round(P.pos[1])}m)`,
+    );
   }
 
   // 노칭 방어 성공 감지 (레이더 미사일 접근 중 90도 빔 유지)
@@ -329,10 +466,30 @@ function finalizeAndSaveSortieReplay(W) {
   const totalShots = (sf.aam || 0) + (sf.agm || 0) + (sf.ashm || 0) + (sf.kh47 || 0) + (sf.bomb || 0);
   const totalHits = (ht.aam || 0) + (ht.agm || 0) + (ht.ashm || 0) + (ht.kh47 || 0) + (ht.bomb || 0);
 
+  const enemyRoster = Object.values(rec.enemyRosterMap || {});
+  const playerSpec = rec.meta.playerSpec || (typeof getAirframeCombatProfile === 'function' ? getAirframeCombatProfile(W.player && W.player.ac) : null);
+  const matchup = typeof evaluateAirframeMatchup === 'function'
+    ? evaluateAirframeMatchup(W.player && W.player.ac, enemyRoster, rec.meta.difficulty)
+    : null;
+  const damageSummary = {
+    missileHits: rec.missileHits || 0,
+    radarMissileHits: rec.radarMissileHits || 0,
+    irMissileHits: rec.irMissileHits || 0,
+    gunBursts: rec.gunBursts || 0,
+    gunRoundsHit: rec.gunRoundsHit || 0,
+    missileDmg: rec.missileDmg || 0,
+    gunDmg: rec.gunDmg || 0,
+    specialHits: rec.specialHits || 0,
+  };
+
   const savedRecord = {
     id: rec.id,
     savedAt: Date.now(),
     meta: Object.assign({}, rec.meta, {
+      playerSpec,
+      enemyRoster,
+      matchup,
+      damageSummary,
       outcome: W.over === 'CLEAR' ? 'WIN' : 'LOSE',
       deathCause: W.over === 'CLEAR' ? '' : (W.deathCause || ''),
       durationSec: _rNum(tRel, 1),
@@ -531,14 +688,256 @@ function buildReplayWorldProxy(rec, tSec) {
 }
 
 // =====================================================================
-// 3. Gemini 4 Flash 심층 디브리핑 요청 + 결정론적 로컬 폴백 분석기
+// 3. 기체 상성·비행 포락선 기반 장기 교전 압축 + Gemini 4 Hydrogen SSE 디브리핑
 // =====================================================================
+function _deriveReplayContext(rec) {
+  const meta = rec.meta || {};
+  const kfs = rec.keyframes || [];
+  const rawEvents = rec.events || [];
+  const playerSpec = meta.playerSpec || (typeof getAirframeCombatProfile === 'function'
+    ? getAirframeCombatProfile(meta.aircraftKey || meta.aircraft || 'f16')
+    : {
+        key: 'f16', name: meta.aircraft || 'F-16C', airframeClass: 'GEN4_FIGHTER', classLabelKo: '4세대 전술 전투기',
+        powerRating: 74, bfmStyle: 'TWO_CIRCLE', cornerKt: 430, optimalBandKt: [345, 465], stallWarnMs: 98, stallWarnKt: 190,
+        maxKt: 1150, hp: 150, noRadar: false, hasBvr: true, hasTvc: false, hasStealth: false, hasEcm: false, hasHeavyArmor: false,
+        doctrineKo: '코너 속도 유지와 에너지 관리',
+      });
+
+  // 구버전 저장 리플레이 호환: enemyRoster가 비어있으면 키프레임에서 역추출
+  let enemyRoster = Array.isArray(meta.enemyRoster) && meta.enemyRoster.length ? meta.enemyRoster : null;
+  if (!enemyRoster) {
+    const eMap = {};
+    for (const kf of kfs) {
+      for (const e of (kf.e || [])) {
+        const ek = e.id != null ? String(e.id) : `${e.ace || e.code || '16'}`;
+        if (!eMap[ek]) {
+          const ep = typeof getAirframeCombatProfile === 'function' ? getAirframeCombatProfile(e.ace || e.code || '16') : null;
+          eMap[ek] = {
+            code: String(e.code || '16'),
+            ace: e.ace ? String(e.ace) : null,
+            isAce: !!e.ace,
+            label: e.ace ? `${ep ? ep.name : String(e.ace).toUpperCase()} [ACE]` : (ep ? ep.name : `F-${e.code || '16'}`),
+            count: 1,
+          };
+        }
+      }
+    }
+    enemyRoster = Object.values(eMap);
+  }
+
+  const matchup = meta.matchup || (typeof evaluateAirframeMatchup === 'function'
+    ? evaluateAirframeMatchup(playerSpec.key, enemyRoster, meta.difficulty)
+    : {
+        tier: 'EVEN', labelKo: '일반 교전', powerDelta: 0, avgEnemyPower: 74, enemyCount: enemyRoster.length,
+        playerStrengthsKo: playerSpec.doctrineKo, playerWeaknessesKo: '', enemySummary: '',
+      });
+
+  // 구버전 리플레이 호환: 기총 연사 스팸(짧은 시간 내 다수 DAMAGE_TAKEN) 자동 병합 & 저속기 거짓 실속 필터링
+  const normalizedEvents = [];
+  let legacyGunBurst = null;
+  for (const ev of rawEvents) {
+    if (!ev) continue;
+    // 저속 공격기/건십의 정상 전투속도 구간에서 구버전 레코더가 오탐한 ENERGY_STALL 걸러내기
+    if (ev.type === 'ENERGY_STALL' && ev.spdKt > (playerSpec.stallWarnKt + 18) && !String(ev.detail || '').includes('AoA')) {
+      continue;
+    }
+    if (ev.type === 'DAMAGE_TAKEN') {
+      const det = String(ev.detail || '');
+      const isMsl = /AIM|R-|SAM|미사일|FOX|ARH|SARH|IR/i.test(det);
+      const isGunLike = /기총|GSh|M61|GAU|GIAT|AAG|CIWS|기관포/i.test(det) || (!isMsl && (ev.nearDistKm || 99) < 1.8);
+      if (isMsl) {
+        legacyGunBurst = null;
+        normalizedEvents.push(Object.assign({}, ev, { type: 'DAMAGE_MISSILE', dmgKind: /AIM-9|R-73|IR/i.test(det) ? 'MISSILE_IR' : 'MISSILE_RADAR' }));
+        continue;
+      }
+      if (isGunLike) {
+        const dmgMatch = det.match(/-(\d+)HP/);
+        const dVal = dmgMatch ? Number(dmgMatch[1]) : 8;
+        if (legacyGunBurst && (ev.t - legacyGunBurst.endT) <= 1.6) {
+          legacyGunBurst.endT = ev.t;
+          legacyGunBurst.rounds += 1;
+          legacyGunBurst.dmg += dVal;
+          legacyGunBurst.detail = `적 근접 기총 연사 피격 (${legacyGunBurst.rounds}발, -${legacyGunBurst.dmg}HP, ${_fmtMMSS(legacyGunBurst.t)}~${_fmtMMSS(legacyGunBurst.endT)})`;
+          continue;
+        }
+        legacyGunBurst = Object.assign({}, ev, {
+          type: 'DAMAGE_GUN',
+          dmgKind: 'GUN',
+          rounds: 1,
+          dmg: dVal,
+          endT: ev.t,
+          detail: `적 근접 기총 피격 (1발, -${dVal}HP)`,
+        });
+        normalizedEvents.push(legacyGunBurst);
+        continue;
+      }
+    }
+    legacyGunBurst = null;
+    normalizedEvents.push(ev);
+  }
+
+  // 피격 요약 계산 (신규 meta.damageSummary 우선, 없으면 normalizedEvents에서 정확히 복원)
+  let damageSummary = meta.damageSummary;
+  if (!damageSummary) {
+    let missileHits = 0, radarMissileHits = 0, irMissileHits = 0, gunBursts = 0, gunRoundsHit = 0, missileDmg = 0, gunDmg = 0, specialHits = 0;
+    for (const ev of normalizedEvents) {
+      if (ev.type === 'DAMAGE_MISSILE') {
+        missileHits++;
+        if (ev.dmgKind === 'MISSILE_IR') irMissileHits++;
+        else radarMissileHits++;
+        const m = String(ev.detail || '').match(/-(\d+)HP/);
+        missileDmg += ev.dmg || (m ? Number(m[1]) : 25);
+      } else if (ev.type === 'DAMAGE_GUN') {
+        gunBursts++;
+        gunRoundsHit += ev.rounds || 1;
+        gunDmg += ev.dmg || 15;
+      } else if (ev.type === 'DAMAGE_TAKEN') {
+        specialHits++;
+      }
+    }
+    damageSummary = { missileHits, radarMissileHits, irMissileHits, gunBursts, gunRoundsHit, missileDmg, gunDmg, specialHits };
+  }
+
+  return { playerSpec, enemyRoster, matchup, normalizedEvents, damageSummary };
+}
+
+function _selectPriorityEvents(events, maxCount) {
+  if (events.length <= maxCount) return events;
+  const criticalTypes = new Set(['SORTIE_END', 'DAMAGE_MISSILE', 'DAMAGE_GUN', 'DAMAGE_TAKEN', 'ENERGY_STALL', 'KILL', 'NOTCH_SUCCESS']);
+  const critical = [];
+  const secondary = [];
+  for (const ev of events) {
+    if (criticalTypes.has(ev.type) || (ev.type === 'CM_DROP' && String(ev.detail || '').includes('조기'))) {
+      critical.push(ev);
+    } else {
+      secondary.push(ev);
+    }
+  }
+  const picked = [];
+  if (critical.length <= maxCount) {
+    picked.push(...critical);
+    const rem = maxCount - picked.length;
+    if (rem > 0 && secondary.length) {
+      const step = secondary.length / rem;
+      for (let i = 0; i < rem; i++) {
+        picked.push(secondary[Math.min(secondary.length - 1, Math.floor(i * step))]);
+      }
+    }
+  } else {
+    // 치명 이벤트가 많을 때도 초반/중반/후반 균등 보존 + 마지막 SORTIE_END 반드시 포함
+    const lastEv = critical[critical.length - 1];
+    const step = (critical.length - 1) / Math.max(1, maxCount - 1);
+    for (let i = 0; i < maxCount - 1; i++) {
+      picked.push(critical[Math.min(critical.length - 2, Math.floor(i * step))]);
+    }
+    picked.push(lastEv);
+  }
+  picked.sort((a, b) => (a.t || 0) - (b.t || 0));
+  return picked;
+}
+
+function _computePhaseStats(kfs, events, dur, playerSpec) {
+  const labels = ['초반', '중반', '후반'];
+  const bandLo = (playerSpec && playerSpec.optimalBandKt && playerSpec.optimalBandKt[0]) || 320;
+  const bandHi = (playerSpec && playerSpec.optimalBandKt && playerSpec.optimalBandKt[1]) || 460;
+  const span = Math.max(1, dur) / 3;
+  const phases = labels.map((name, idx) => ({
+    phase: name,
+    startSec: _rNum(idx * span, 1),
+    endSec: _rNum((idx + 1) * span, 1),
+    _n: 0,
+    _spdSum: 0,
+    _inBand: 0,
+    _deck: 0,
+    _wvr: 0,
+    _turnSum: 0,
+    _turnN: 0,
+    kills: 0,
+    missileHits: 0,
+    gunBursts: 0,
+    stalls: 0,
+    cmDrops: 0,
+  }));
+
+  for (const kf of kfs) {
+    const p = kf.p;
+    if (!p) continue;
+    const pi = Math.min(2, Math.max(0, Math.floor((kf.t || 0) / span)));
+    const ph = phases[pi];
+    ph._n++;
+    const spdKt = V.len(p.vel) * 1.94384;
+    ph._spdSum += spdKt;
+    if (spdKt >= bandLo && spdKt <= bandHi) ph._inBand++;
+    if (p.pos[1] < 1100) ph._deck++;
+    const r = V.cross(p.u || [0, 1, 0], p.f || [0, 0, 1]);
+    if (Math.abs(r[1]) > 0.30) { ph._turnSum += r[1] > 0 ? 1 : -1; ph._turnN++; }
+    let near = 99999;
+    for (const e of (kf.e || [])) {
+      const d = V.dist(e.pos, p.pos);
+      if (d < near) near = d;
+    }
+    if (near < 6500) ph._wvr++;
+  }
+
+  for (const ev of events) {
+    const pi = Math.min(2, Math.max(0, Math.floor((ev.t || 0) / span)));
+    const ph = phases[pi];
+    if (ev.type === 'KILL') ph.kills++;
+    else if (ev.type === 'DAMAGE_MISSILE') ph.missileHits++;
+    else if (ev.type === 'DAMAGE_GUN') ph.gunBursts++;
+    else if (ev.type === 'ENERGY_STALL') ph.stalls++;
+    else if (ev.type === 'CM_DROP') ph.cmDrops++;
+  }
+
+  return phases.map((ph) => ({
+    phase: ph.phase,
+    rangeSec: `${ph.startSec}~${ph.endSec}s`,
+    avgSpdKt: ph._n ? Math.round(ph._spdSum / ph._n) : 0,
+    inOptimalBandPct: ph._n ? Math.round((ph._inBand / ph._n) * 100) : 0,
+    lowAltPct: ph._n ? Math.round((ph._deck / ph._n) * 100) : 0,
+    wvrPct: ph._n ? Math.round((ph._wvr / ph._n) * 100) : 0,
+    turnBias: ph._turnN >= 3 ? _rNum(ph._turnSum / ph._turnN, 2) : 0,
+    kills: ph.kills,
+    missileHits: ph.missileHits,
+    gunBursts: ph.gunBursts,
+    stalls: ph.stalls,
+    cmDrops: ph.cmDrops,
+  }));
+}
+
 function compressReplayForAi(rec) {
   const kfs = rec.keyframes || [];
-  const step = Math.max(1, Math.ceil(kfs.length / 75));
-  const timeline = [];
-  for (let i = 0; i < kfs.length; i += step) {
-    const kf = kfs[i];
+  const dur = Math.max(1, (rec.meta && rec.meta.durationSec) || (kfs.length ? kfs[kfs.length - 1].t : 10));
+  const ctx = _deriveReplayContext(rec);
+  const priorityEvents = _selectPriorityEvents(ctx.normalizedEvents, 55);
+  const phaseStats = _computePhaseStats(kfs, ctx.normalizedEvents, dur, ctx.playerSpec);
+
+  // 치명 이벤트 전후 고밀도 앵커 + 전체 흐름 매크로 포인트 결합 (최대 42포인트)
+  const chosenIdx = new Set();
+  const macroTarget = 22;
+  const macroStep = Math.max(1, Math.floor(kfs.length / macroTarget));
+  for (let i = 0; i < kfs.length; i += macroStep) chosenIdx.add(i);
+  if (kfs.length) chosenIdx.add(kfs.length - 1);
+
+  const anchorTimes = [];
+  for (const ev of priorityEvents) {
+    if (['DAMAGE_MISSILE', 'DAMAGE_GUN', 'ENERGY_STALL', 'KILL', 'SORTIE_END'].includes(ev.type)) {
+      anchorTimes.push(Math.max(0, (ev.t || 0) - 3.0), ev.t || 0);
+    }
+  }
+  for (const at of anchorTimes.slice(0, 24)) {
+    if (chosenIdx.size >= 42) break;
+    let bestI = 0, bestDiff = 1e9;
+    for (let i = 0; i < kfs.length; i++) {
+      const df = Math.abs((kfs[i].t || 0) - at);
+      if (df < bestDiff) { bestDiff = df; bestI = i; }
+    }
+    chosenIdx.add(bestI);
+  }
+
+  const sortedIndices = Array.from(chosenIdx).sort((a, b) => a - b).slice(0, 44);
+  const timeline = sortedIndices.map((idx) => {
+    const kf = kfs[idx];
     const p = kf.p;
     let nearKm = 99;
     for (const e of (kf.e || [])) {
@@ -548,7 +947,7 @@ function compressReplayForAi(rec) {
     const agl = Math.max(0, p.pos[1] - (typeof terrainH === 'function' ? terrainH(p.pos[0], p.pos[2]) : 0));
     const rightVec = V.cross(p.u || [0, 1, 0], p.f || [0, 0, 1]);
     const bankDeg = Math.round(Math.asin(clamp(rightVec[1] || 0, -1, 1)) * R2D);
-    timeline.push({
+    return {
       t: kf.t,
       altM: Math.round(p.pos[1]),
       aglM: Math.round(agl),
@@ -559,11 +958,52 @@ function compressReplayForAi(rec) {
       enemyCount: (kf.e || []).length,
       incomingMsl: (kf.m || []).filter((m) => m.side === 1).length,
       bankDeg,
-    });
-  }
+    };
+  });
+
+  const baseMeta = rec.meta || {};
   return {
-    meta: rec.meta || {},
-    events: (rec.events || []).slice(0, 80),
+    meta: {
+      missionName: baseMeta.missionName || 'MISSION',
+      aircraft: baseMeta.aircraft || ctx.playerSpec.name,
+      difficulty: baseMeta.difficulty || 'normal',
+      outcome: baseMeta.outcome || 'END',
+      deathCause: baseMeta.deathCause || '',
+      durationSec: dur,
+      kills: baseMeta.kills || 0,
+      damageTakenCount: (ctx.damageSummary.missileHits + ctx.damageSummary.gunBursts + ctx.damageSummary.specialHits) || baseMeta.damageTakenCount || 0,
+      cmUsed: baseMeta.cmUsed || 0,
+      shotsFired: baseMeta.shotsFired || 0,
+      hits: baseMeta.hits || 0,
+    },
+    playerSpec: {
+      name: ctx.playerSpec.name,
+      airframeClass: ctx.playerSpec.airframeClass,
+      classLabelKo: ctx.playerSpec.classLabelKo,
+      bfmStyle: ctx.playerSpec.bfmStyle,
+      cornerKt: ctx.playerSpec.cornerKt,
+      optimalBandKt: ctx.playerSpec.optimalBandKt,
+      stallWarnKt: ctx.playerSpec.stallWarnKt,
+      maxKt: ctx.playerSpec.maxKt,
+      hp: ctx.playerSpec.hp,
+      hasBvr: ctx.playerSpec.hasBvr,
+      hasTvc: ctx.playerSpec.hasTvc,
+      hasStealth: ctx.playerSpec.hasStealth,
+      hasEcm: ctx.playerSpec.hasEcm,
+      hasHeavyArmor: ctx.playerSpec.hasHeavyArmor,
+      doctrineKo: ctx.playerSpec.doctrineKo,
+    },
+    matchup: ctx.matchup,
+    damageSummary: ctx.damageSummary,
+    phaseStats,
+    events: priorityEvents.map((ev) => ({
+      t: ev.t,
+      type: ev.type,
+      detail: ev.detail,
+      altM: ev.altM,
+      spdKt: ev.spdKt,
+      nearDistKm: ev.nearDistKm,
+    })),
     timeline,
     profile: rec.profileSnapshot || (typeof AI_PROFILE !== 'undefined' ? Object.assign({}, AI_PROFILE) : {}),
   };
@@ -572,10 +1012,17 @@ function compressReplayForAi(rec) {
 function buildLocalFallbackDebrief(rec, fallbackReason) {
   const meta = rec.meta || {};
   const kfs = rec.keyframes || [];
-  const events = rec.events || [];
   const dur = Math.max(1, meta.durationSec || (kfs.length ? kfs[kfs.length - 1].t : 10));
+  const ctx = _deriveReplayContext(rec);
+  const events = ctx.normalizedEvents;
+  const pSpec = ctx.playerSpec;
+  const matchup = ctx.matchup;
+  const dSum = ctx.damageSummary;
+  const isSlowCraft = pSpec.airframeClass === 'SUBSONIC_ATTACKER' || pSpec.airframeClass === 'GUNSHIP';
+  const bandStr = `${pSpec.optimalBandKt[0]}~${pSpec.optimalBandKt[1]}kt`;
 
-  const dmgEvents = events.filter((e) => e.type === 'DAMAGE_TAKEN');
+  const mslHitEvents = events.filter((e) => e.type === 'DAMAGE_MISSILE');
+  const gunHitEvents = events.filter((e) => e.type === 'DAMAGE_GUN');
   const stallEvents = events.filter((e) => e.type === 'ENERGY_STALL');
   const earlyCmEvents = events.filter((e) => e.type === 'CM_DROP' && String(e.detail || '').includes('조기'));
   const notchEvents = events.filter((e) => e.type === 'NOTCH_SUCCESS');
@@ -603,135 +1050,146 @@ function buildLocalFallbackDebrief(rec, fallbackReason) {
   const mistakes = [];
   const reinforcements = [];
 
-  // 1) 피격 이벤트 기반 실수 진단
-  for (const ev of dmgEvents.slice(0, 2)) {
-    const isMissile = /AIM|R-|SAM|미사일|FOX/i.test(ev.detail || '');
+  // 1) 미사일 피격 진단 (노칭/CM 방어 영역 — 기총 피탄과 명확히 분리!)
+  for (const ev of mslHitEvents.slice(0, 2)) {
+    const isIr = ev.dmgKind === 'MISSILE_IR';
     mistakes.push({
       tSec: ev.t,
       severity: 'HIGH',
-      traitKey: isMissile ? 'notchSkill' : 'tunnelVision',
-      title: isMissile ? '미사일 방어·노칭 실패로 피격' : '다수 교전 중 측면/근접 피격',
+      traitKey: isIr ? 'flareEarly' : 'notchSkill',
+      title: isIr ? '근접 IR 미사일 방어 지연 피격' : '레이더 미사일 노칭·회피 지연 피격',
       whatHappened: `${_fmtMMSS(ev.t)} 시점(${ev.spdKt}kt, 고도 ${ev.altM}m)에서 ${ev.detail}.`,
-      advice: isMissile
-        ? 'RWR 미사일 경보 즉시 90° 빔(노칭)으로 진입하고 채프/플레어를 2초 간격으로 분산 사출하세요.'
-        : '단일 적기 추격에 고착하지 말고 2~3초마다 RWR과 측면 사각을 확인해 협공을 차단하세요.',
+      advice: isIr
+        ? 'IR 미사일 경보 시 스로틀을 잠시 줄이며 종말 접근 구간(2.5km 이내)에 맞춰 플레어를 단발 분산 사출하세요.'
+        : 'RWR 레이더 미사일 경보 즉시 90° 빔(노칭)으로 진입하고 채프를 2초 간격으로 분산 사출하세요.',
     });
   }
-  if (dmgEvents.length > 0) {
+  if (dSum.missileHits > 0) {
     reinforcements.push({
       traitKey: 'notchSkill',
-      targetValue: clamp(0.18 + notchEvents.length * 0.08, 0.10, 0.45),
-      reason: `교전 중 피격 ${dmgEvents.length}회 — 노칭·방어 취약 구간 강화 학습`,
+      targetValue: clamp(0.28 + notchEvents.length * 0.10 - dSum.missileHits * 0.08, 0.15, 0.55),
+      reason: `미사일 피격 ${dSum.missileHits}회(${dSum.missileDmg}HP) — 미사일 방어 타이밍 보강`,
     });
   }
 
-  // 2) 에너지 실속 진단
+  // 2) 기총 연사 버스트 피격 진단 (기총 사선 노출/근접 롤 전환 영역 — 노칭 실패로 오판하지 않음)
+  if (gunHitEvents.length > 0) {
+    const ev = gunHitEvents[0];
+    mistakes.push({
+      tSec: ev.t,
+      severity: dSum.gunDmg >= 100 ? 'HIGH' : 'MED',
+      traitKey: 'tunnelVision',
+      title: '근접 기총 교전 중 적 사선 정면 노출',
+      whatHappened: `${_fmtMMSS(ev.t)} 근접전(${ev.spdKt}kt, 거리 ${ev.nearDistKm}km)에서 ${ev.detail}.`,
+      advice: isSlowCraft
+        ? `${pSpec.name}의 최적 저속 선회 대역(${bandStr})을 유지하되, 교차 직전 반전 기동을 피하고 깊은 뱅크를 유지해 적 기총 리드각을 깨세요.`
+        : '근접 교차 구간에서 평면 정면 노출을 피하고, 수직 배럴롤·평면 외 기동으로 적 기총 사선을 벗어나세요.',
+    });
+  }
+
+  // 3) 기체 맞춤형 에너지 실속 진단 (저속기 정상 기동은 제외)
   if (stallEvents.length > 0) {
     const ev = stallEvents[0];
     mistakes.push({
       tSec: ev.t,
       severity: 'HIGH',
       traitKey: 'circlePref',
-      title: '근접전 저속 실속(에너지 고갈) 발생',
-      whatHappened: `${_fmtMMSS(ev.t)}에 속도가 ${ev.spdKt}kt까지 하락해 기동성·회피 여력을 상실했습니다.`,
-      advice: '과도한 풀스틱 지속 선회를 줄이고, 기수를 잠시 낮춰(언로드) 코너 속도(350~430kt)를 회복하세요.',
+      title: `${pSpec.name} 한계 저속·실속 구간 진입`,
+      whatHappened: `${_fmtMMSS(ev.t)}에 속도가 ${ev.spdKt}kt까지 하락해 기체 양력 한계(${pSpec.stallWarnKt}kt)에 진입했습니다.`,
+      advice: `기수를 잠시 낮춰(언로드) ${pSpec.name}의 적정 전투 속도 대역(${bandStr})을 회복한 뒤 다시 기동을 이어가세요.`,
     });
     reinforcements.push({
       traitKey: 'circlePref',
-      targetValue: -0.78,
-      reason: `저속 실속 ${stallEvents.length}회 감지 — 원서클·에너지 소모 성향 강화 반영`,
+      targetValue: isSlowCraft ? -0.45 : -0.75,
+      reason: `실제 실속 한계 진입 ${stallEvents.length}회 감지`,
     });
   }
 
-  // 3) 조기 CM 남발 진단
+  // 4) 조기 CM 남발 진단
   if (earlyCmEvents.length >= 2) {
     const ev = earlyCmEvents[0];
     mistakes.push({
       tSec: ev.t,
       severity: 'MED',
       traitKey: 'flareEarly',
-      title: '원거리 조기 CM(플레어/채프) 소모',
-      whatHappened: `${_fmtMMSS(ev.t)} 등 총 ${earlyCmEvents.length}회 적 미사일이 3.4km 밖일 때 조기 CM을 사출했습니다.`,
-      advice: '적 AI의 플레어 유인탄에 속지 않도록 종말 접근 구간(2.5~3.2km)과 90° 빔 타이밍에 맞춰 사출하세요.',
+      title: '미사일 위협 외 구간 조기 CM 소모',
+      whatHappened: `${_fmtMMSS(ev.t)} 등 총 ${earlyCmEvents.length}회 미사일 위협이 없거나 원거리(3.4km 밖)일 때 CM을 사출했습니다.`,
+      advice: '기총 교전 중에는 플레어가 무효하므로 사출을 멈추고, 실제 미사일 종말 접근(2.8km 이내)에 맞춰 절약 투하하세요.',
     });
     reinforcements.push({
       traitKey: 'flareEarly',
-      targetValue: 0.85,
-      reason: `조기 CM 남발 ${earlyCmEvents.length}회 — 유인 사격(Flare Bait) 대응 강화`,
+      targetValue: 0.80,
+      reason: `조기/비위협 CM 소모 ${earlyCmEvents.length}회 감지`,
     });
   }
 
-  // 4) 선회 편향 / 저공 습관 보강
-  if (Math.abs(turnBias) >= 0.35) {
+  // 5) 선회 편향 / 저공 습관 보강
+  if (Math.abs(turnBias) >= 0.38 && mistakes.length < 4) {
     const sideStr = turnBias > 0 ? '좌선회' : '우선회';
-    if (mistakes.length < 4) {
-      mistakes.push({
-        tSec: _rNum(dur * 0.45, 1),
-        severity: 'MED',
-        traitKey: 'turnBias',
-        title: `반복적인 ${sideStr} 편향 기동 노출`,
-        whatHappened: `교전 중 뱅크 기동의 ${Math.round(Math.abs(turnBias) * 100)}%가 ${sideStr} 방향에 집중되었습니다.`,
-        advice: '예측 가능한 선회 방향은 측면 매복기(FLANKER)의 사각 포위에 취약합니다. 좌/우 전환을 의도적으로 섞으세요.',
-      });
-    }
+    mistakes.push({
+      tSec: _rNum(dur * 0.45, 1),
+      severity: 'MED',
+      traitKey: 'turnBias',
+      title: `반복적인 ${sideStr} 편향 기동 노출`,
+      whatHappened: `교전 중 뱅크 기동의 ${Math.round(Math.abs(turnBias) * 100)}%가 ${sideStr}에 집중되었습니다.`,
+      advice: '예측 가능한 선회 방향은 OMEGA 측면 매복기(FLANKER)의 사각 포위에 노출됩니다. 좌/우 전환을 섞어 주세요.',
+    });
     reinforcements.push({
       traitKey: 'turnBias',
       targetValue: _rNum(turnBias, 2),
       reason: `일관된 ${sideStr} 편향 패턴 감지`,
     });
-  } else if (deckRatio > 0.58) {
-    if (mistakes.length < 4) {
-      mistakes.push({
-        tSec: _rNum(dur * 0.5, 1),
-        severity: 'MED',
-        traitKey: 'deckHabit',
-        title: '저고도 비행 비중 과다로 에너지 열세',
-        whatHappened: `전체 교전의 ${Math.round(deckRatio * 100)}%를 저고도(1,100m 미만)에서 전개했습니다.`,
-        advice: '저공은 지형 차폐에 유리하지만 적의 상공 퍼치(Boom & Zoom) 압박에 노출됩니다. 중·고고도 전환을 병행하세요.',
-      });
-    }
-    reinforcements.push({
-      traitKey: 'deckHabit',
-      targetValue: _rNum(clamp(deckRatio, 0.55, 0.95), 2),
-      reason: '저고도 은폐 비행 편향 감지',
-    });
   }
 
-  // 실수가 적고 승리한 경우에도 건설적 피드백 1개 이상 제공
   if (mistakes.length === 0) {
     const refT = killEvents.length ? killEvents[0].t : _rNum(dur * 0.5, 1);
     mistakes.push({
       tSec: refT,
       severity: 'MED',
       traitKey: wvrFrames > bvrFrames ? 'aggression' : 'notchSkill',
-      title: '전반적 교전 안정 — BVR 선제 포지셔닝 고도화',
-      whatHappened: `치명적 피격이나 실속 없이 ${meta.kills || 0}기 격추를 기록했습니다.`,
-      advice: 'OMEGA/APEX 다수 편대 상대로는 Fox-3 발사 직후 45° F-Pole 크랭크로 반격 사거리를 줄이는 습관을 유지하세요.',
-    });
-    reinforcements.push({
-      traitKey: 'aggression',
-      targetValue: wvrFrames > bvrFrames ? 0.72 : 0.30,
-      reason: wvrFrames > bvrFrames ? '근접 교전 주도 성향 반영' : 'BVR 원거리 교전 성향 반영',
+      title: `${pSpec.name} 기체 특성을 살린 안정적 교전 운영`,
+      whatHappened: `치명적 실속이나 다중 미사일 피격 없이 ${meta.kills || 0}기 격추(${matchup.labelKo})를 달성했습니다.`,
+      advice: isSlowCraft
+        ? `${pSpec.name}의 저속 선회 반경(${bandStr})과 중장갑·화력 우위를 활용해 적 고속기를 근접 원서클로 끌어들이는 운영을 유지하세요.`
+        : 'OMEGA 다수 편대 상대로는 Fox-3 발사 직후 45° F-Pole 크랭크와 사각 경계를 병행하세요.',
     });
   }
 
-  const accRate = meta.shotsFired > 0 ? meta.hits / meta.shotsFired : 0.5;
-  const bvr = Math.round(clamp(55 + accRate * 32 + (meta.outcome === 'WIN' ? 12 : -8) - dmgEvents.length * 6, 20, 98));
-  const bfm = Math.round(clamp(68 + (meta.kills || 0) * 5 - stallEvents.length * 14 - (meta.outcome === 'LOSE' ? 12 : 0), 20, 98));
-  const defense = Math.round(clamp(74 + notchEvents.length * 7 - dmgEvents.length * 18 - earlyCmEvents.length * 6, 15, 98));
-  const awareness = Math.round(clamp(72 + (meta.outcome === 'WIN' ? 14 : -10) - dmgEvents.length * 12 - (Math.abs(turnBias) > 0.45 ? 8 : 0), 20, 98));
+  // 언더독 승리 가산점 반영
+  const underdogWinBonus = (meta.outcome === 'WIN')
+    ? (matchup.tier === 'EXTREME_UNDERDOG' ? 14 : matchup.tier === 'UNDERDOG' ? 8 : matchup.tier === 'SLIGHT_UNDERDOG' ? 4 : 0)
+    : 0;
+  const accRate = meta.shotsFired > 0 ? meta.hits / meta.shotsFired : 0.55;
+  const bvr = Math.round(clamp(
+    (pSpec.noRadar ? 70 : 58) + accRate * 26 + (meta.outcome === 'WIN' ? 10 : -8) - dSum.missileHits * 8 + underdogWinBonus * 0.4,
+    25, 98,
+  ));
+  const bfm = Math.round(clamp(
+    70 + (meta.kills || 0) * 5 + underdogWinBonus - stallEvents.length * 10 - (meta.outcome === 'LOSE' ? 12 : 0),
+    25, 99,
+  ));
+  const defense = Math.round(clamp(
+    78 + notchEvents.length * 7 - dSum.missileHits * 15 - dSum.gunBursts * 6 - earlyCmEvents.length * 5,
+    20, 98,
+  ));
+  const awareness = Math.round(clamp(
+    74 + (meta.outcome === 'WIN' ? 12 : -10) + underdogWinBonus * 0.5 - dSum.missileHits * 10 - dSum.gunBursts * 5,
+    25, 98,
+  ));
   const avg = (bvr + bfm + defense + awareness) / 4;
   const grade = meta.outcome === 'WIN'
     ? (avg >= 86 ? 'S' : avg >= 75 ? 'A' : avg >= 62 ? 'B' : 'C')
     : (avg >= 68 ? 'B' : avg >= 52 ? 'C' : 'D');
 
+  const matchupTag = matchup.enemySummary ? `${pSpec.name} vs ${matchup.enemySummary} (${matchup.labelKo})` : pSpec.name;
   const summary = meta.outcome === 'WIN'
-    ? `${meta.missionName || '출격'} 임무를 ${_fmtMMSS(dur)} 만에 완수(${meta.kills || 0}기 격추)했습니다. ${stallEvents.length ? '근접전 저속 실속 관리' : dmgEvents.length ? '피격 시점 노칭·사각 경계' : 'BVR 크랭크 및 CM 절약'}을 보강하면 OMEGA 편대 대응력이 크게 올라갑니다.`
-    : `${_fmtMMSS(dur)} 시점에 임무가 종료되었습니다(${meta.deathCause || '피격'}). 아래 타임스탬프 실수 카드를 클릭해 사고 3초 전 기동과 에너지·RWR 상태를 복기하세요.`;
+    ? `[${matchupTag}] ${_fmtMMSS(dur)} 만에 ${meta.kills || 0}기 격추로 임무를 완수했습니다(미사일 피격 ${dSum.missileHits}회 · 기총 교전 피격 ${dSum.gunBursts}회). ${dSum.missileHits ? '초기 미사일 회피 타이밍' : dSum.gunBursts ? '근접 기총 교차 사선 회피' : '기체 최적 속도 대역 유지'}만 다듬으면 완벽한 S등급 교전이 가능합니다.`
+    : `[${matchupTag}] ${_fmtMMSS(dur)} 시점에 임무가 종료되었습니다(${meta.deathCause || '피격'}). 미사일 피격 ${dSum.missileHits}회·기총 교전 ${dSum.gunBursts}회 시점을 클릭해 3초 전 기동을 복기하세요.`;
 
   return {
     source: 'local-fallback',
     fallbackReason: fallbackReason || '로컬 전술 엔진으로 분석했습니다.',
+    matchupBanner: matchupTag,
     grade,
     scores: { bvr, bfm, defense, awareness },
     summary,
@@ -740,33 +1198,140 @@ function buildLocalFallbackDebrief(rec, fallbackReason) {
   };
 }
 
+function abortActiveReplayDebrief() {
+  if (REPLAY_UI.aiAbortCtrl) {
+    try { REPLAY_UI.aiAbortCtrl.abort(); } catch (_) {}
+    REPLAY_UI.aiAbortCtrl = null;
+  }
+}
+
 async function requestReplayAiDebrief(rec, forceRetry) {
   if (!rec) return null;
   if (rec.debrief && !forceRetry) {
     REPLAY_UI.loadingAi = false;
+    REPLAY_UI.aiStage = 'done';
+    REPLAY_UI.aiStageLabel = '';
     REPLAY_UI.aiError = rec.debrief.fallbackReason || '';
     return rec.debrief;
   }
+
+  abortActiveReplayDebrief();
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  REPLAY_UI.aiAbortCtrl = ctrl;
   REPLAY_UI.loadingAi = true;
+  REPLAY_UI.aiStage = 'compressing';
+  REPLAY_UI.aiStageLabel = '기체 상성·핵심 교전 구간 압축 중...';
+  REPLAY_UI.aiStartMs = Date.now();
+  REPLAY_UI.aiStreamChars = 0;
   REPLAY_UI.aiError = '';
 
   let debrief = null;
+  let aborted = false;
   try {
     const payload = compressReplayForAi(rec);
+    const matchupTag = payload.matchup && payload.matchup.enemySummary
+      ? `${payload.playerSpec.name} vs ${payload.matchup.enemySummary} (${payload.matchup.labelKo})`
+      : payload.playerSpec.name;
+
+    REPLAY_UI.aiStage = 'connecting';
+    REPLAY_UI.aiStageLabel = 'Gemini 4 Hydrogen 전용 분석 채널 연결 중...';
+
     const res = await fetch('/api/ai/debrief-replay', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream, application/json',
+      },
       body: JSON.stringify(payload),
+      signal: ctrl ? ctrl.signal : undefined,
     });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(body.detail || body.error || `HTTP ${res.status}`);
+
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/event-stream') && res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buf = '';
+      let sseError = '';
+
+      const processBlock = (rawBlock) => {
+        const lines = rawBlock.split('\n');
+        let evName = 'message';
+        const dataLines = [];
+        for (const ln of lines) {
+          if (!ln || ln.startsWith(':')) continue;
+          if (ln.startsWith('event:')) evName = ln.slice(6).trim();
+          else if (ln.startsWith('data:')) dataLines.push(ln.slice(5).trim());
+        }
+        if (!dataLines.length) return;
+        let dataObj = null;
+        try {
+          dataObj = JSON.parse(dataLines.join('\n'));
+        } catch (_) {
+          if (evName === 'result') sseError = 'Gemini 최종 리포트 JSON 파싱에 실패했습니다.';
+          return;
+        }
+
+        if (evName === 'stage') {
+          REPLAY_UI.aiStage = dataObj.stage || 'thinking';
+          REPLAY_UI.aiStageLabel = dataObj.label || 'Gemini 4 Hydrogen 심층 분석 중...';
+        } else if (evName === 'progress') {
+          if (dataObj.stage) REPLAY_UI.aiStage = dataObj.stage;
+          if (dataObj.label) REPLAY_UI.aiStageLabel = dataObj.label;
+          if (typeof dataObj.chars === 'number') REPLAY_UI.aiStreamChars = dataObj.chars;
+        } else if (evName === 'result') {
+          debrief = dataObj;
+          if (!debrief.matchupBanner) debrief.matchupBanner = matchupTag;
+        } else if (evName === 'error') {
+          sseError = dataObj.detail || dataObj.error || 'Gemini 분석 스트림 오류';
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        buf = buf.replace(/\r\n/g, '\n');
+        let idx;
+        while ((idx = buf.indexOf('\n\n')) !== -1) {
+          const block = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          if (block.trim()) processBlock(block);
+        }
+      }
+      buf += decoder.decode();
+      buf = buf.replace(/\r\n/g, '\n');
+      for (const rem of buf.split('\n\n')) {
+        if (rem.trim()) processBlock(rem);
+      }
+
+      if (!debrief) {
+        throw new Error(sseError || 'Gemini 스트림에서 최종 리포트를 수신하지 못했습니다.');
+      }
+    } else {
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(body.detail || body.error || `HTTP ${res.status}`);
+      }
+      debrief = body;
+      if (!debrief.matchupBanner) debrief.matchupBanner = matchupTag;
     }
-    debrief = body;
   } catch (err) {
-    const reason = err instanceof Error ? err.message : '서버 연결 오류';
-    REPLAY_UI.aiError = reason;
-    debrief = buildLocalFallbackDebrief(rec, reason);
+    if (err && err.name === 'AbortError') {
+      aborted = true;
+    } else {
+      const reason = err instanceof Error ? err.message : '서버 연결 오류';
+      REPLAY_UI.aiError = reason;
+      debrief = buildLocalFallbackDebrief(rec, reason);
+    }
+  } finally {
+    if (REPLAY_UI.aiAbortCtrl === ctrl) {
+      REPLAY_UI.aiAbortCtrl = null;
+    }
+  }
+
+  if (aborted) {
+    REPLAY_UI.loadingAi = false;
+    return null;
   }
 
   rec.debrief = debrief;
@@ -784,6 +1349,8 @@ async function requestReplayAiDebrief(rec, forceRetry) {
     updateSortieReplayDebrief(rec.id, rec.debrief, rec.appliedToProfile, rec.appliedChanges).catch(() => {});
   }
   REPLAY_UI.loadingAi = false;
+  REPLAY_UI.aiStage = 'done';
+  REPLAY_UI.aiStageLabel = '';
   return debrief;
 }
 
@@ -810,8 +1377,10 @@ async function openReplayStudio(recordOrId, fromHangar) {
   REPLAY_UI.camMode = 'chase';
   REPLAY_UI.mapZoom = 1.0;
   REPLAY_UI.selectedMistakeIdx = -1;
-  REPLAY_UI.mistakeScroll = 0;
+  REPLAY_UI.panelScroll = 0;
+  REPLAY_UI.scrollMax = 0;
   REPLAY_UI.draggingScrub = false;
+  REPLAY_UI.draggingScroll = false;
   if (typeof CAM !== 'undefined') CAM.init = false;
 
   requestReplayAiDebrief(rec, false);
@@ -819,8 +1388,11 @@ async function openReplayStudio(recordOrId, fromHangar) {
 }
 
 function closeReplayStudio() {
+  abortActiveReplayDebrief();
   REPLAY_UI.active = false;
+  REPLAY_UI.loadingAi = false;
   REPLAY_UI.draggingScrub = false;
+  REPLAY_UI.draggingScroll = false;
   if (typeof CAM !== 'undefined') CAM.init = false;
 }
 
@@ -916,9 +1488,11 @@ function _renderReplay3DViewport(ctx, rec, Wp, x, y, w, h) {
     txtFit(ctx, `HP ${P.hp}/${P.hpMax}  |  CM ${P.st.cm}  |  적 미사일 ${incMsl}`, 22, 62, 216, incMsl > 0 ? '#ff6a5a' : '#8de4ff', 'left', 10.5, 8.5);
 
     if (Wp.omegaCmdSnap && Wp.omegaCmdSnap.dir) {
-      drawChamferBox(ctx, VW - 270, 12, 258, 44, 'rgba(28, 10, 32, 0.80)', '#e066ff', 6, 1.2);
-      txtFit(ctx, `OMEGA CMD [${Wp.omegaCmdSnap.dir}] (${Wp.omegaCmdSnap.st})`, VW - 260, 28, 238, '#f0a6ff', 'left', 10.5, 8.5);
-      txtFit(ctx, Wp.omegaCmdSnap.call || '', VW - 260, 44, 238, '#f8dcff', 'left', 10, 8);
+      drawChamferBox(ctx, VW - 276, 12, 264, 44, 'rgba(28, 10, 32, 0.80)', '#e066ff', 6, 1.2);
+      const rawSt = Wp.omegaCmdSnap.st;
+      const stLabel = (rawSt === 'LOCAL_TAC' || rawSt === 'FALLBACK' || !rawSt) ? 'TAC CMD' : rawSt;
+      txtFit(ctx, `OMEGA AWACS [${Wp.omegaCmdSnap.dir}] (${stLabel})`, VW - 266, 28, 244, '#f0a6ff', 'left', 10.5, 8.5);
+      txtFit(ctx, Wp.omegaCmdSnap.call || '', VW - 266, 44, 244, '#f8dcff', 'left', 10, 8);
     }
   } finally {
     ctx.restore();
@@ -1148,11 +1722,17 @@ function renderReplayStudio(ctx, view) {
   ctx.fillStyle = '#5cf';
   ctx.fillRect(barX, barY, barW * prog, barH);
 
-  // 이벤트 핀 (격추=초록, 실속=노랑, 피격=빨강)
+  // 이벤트 핀 (격추=초록, 실속=노랑, 미사일피격=빨강, 기총피격=주황)
   for (const ev of (rec.events || [])) {
-    if (!['KILL', 'DAMAGE_TAKEN', 'ENERGY_STALL'].includes(ev.type)) continue;
+    if (!['KILL', 'DAMAGE_MISSILE', 'DAMAGE_GUN', 'DAMAGE_TAKEN', 'ENERGY_STALL'].includes(ev.type)) continue;
     const px = barX + clamp(ev.t / maxT, 0, 1) * barW;
-    ctx.fillStyle = ev.type === 'KILL' ? '#7dff8a' : ev.type === 'DAMAGE_TAKEN' ? '#ff4a4a' : '#ffd24a';
+    ctx.fillStyle = ev.type === 'KILL'
+      ? '#7dff8a'
+      : ev.type === 'DAMAGE_MISSILE' || ev.type === 'DAMAGE_TAKEN'
+        ? '#ff4a4a'
+        : ev.type === 'DAMAGE_GUN'
+          ? '#ff9248'
+          : '#ffd24a';
     ctx.fillRect(px - 1.5, barY - 4, 3, barH + 8);
   }
   // AI 판정 실수 마커 (마젠타 삼각형)
@@ -1198,7 +1778,7 @@ function renderReplayStudio(ctx, view) {
   REPLAY_UI.hits.push({ x: bx, y: bY, w: spdW, h: bH, act: 'cycleSpeed' });
   bx += spdW + 12;
 
-  txtFit(ctx, `${_fmtMMSS(REPLAY_UI.playT)} / ${_fmtMMSS(maxT)}  ·  핀: ■격추  ■실속  ■피격  ▼AI실수`, bx, bY + 16, Math.max(120, leftX + leftW - bx - 14), '#a8c8bc', 'left', 10.5, 8);
+  txtFit(ctx, `${_fmtMMSS(REPLAY_UI.playT)} / ${_fmtMMSS(maxT)}  ·  핀: ■격추  ■실속  ■미사일  ■기총  ▼AI실수`, bx, bY + 16, Math.max(120, leftX + leftW - bx - 14), '#a8c8bc', 'left', 10.5, 8);
 
   // 4) 우측 AI 심층 코칭 패널
   drawChamferBox(ctx, rightX, mainY, panelW, mainH, 'rgba(8, 17, 22, 0.96)', 'rgba(224, 102, 255, 0.55)', 8, 1.6);
@@ -1214,26 +1794,49 @@ function renderReplayStudio(ctx, view) {
 
   py += 10;
 
-  // 분석 소스 배지 (투명한 Gemini vs 로컬 폴백 표시)
+  // 분석 소스 및 실시간 SSE 스트리밍 진행 배지
   const isGem = deb && deb.source === 'gemini';
-  const badgeH = REPLAY_UI.loadingAi ? 26 : (isGem ? 24 : 38);
+  const badgeH = REPLAY_UI.loadingAi ? 44 : (isGem ? 24 : 38);
   drawChamferBox(
     ctx, rightX + padR, py, innerW, badgeH,
-    REPLAY_UI.loadingAi ? 'rgba(28, 36, 56, 0.9)' : isGem ? 'rgba(20, 48, 62, 0.9)' : 'rgba(58, 38, 14, 0.9)',
-    REPLAY_UI.loadingAi ? '#6cf' : isGem ? '#55e0ff' : '#ffb84d', 5, 1.2
+    REPLAY_UI.loadingAi ? 'rgba(18, 32, 48, 0.94)' : isGem ? 'rgba(20, 48, 62, 0.9)' : 'rgba(58, 38, 14, 0.9)',
+    REPLAY_UI.loadingAi ? '#55e0ff' : isGem ? '#55e0ff' : '#ffb84d', 5, 1.2
   );
   if (REPLAY_UI.loadingAi) {
-    txtFit(ctx, '⏳ Gemini 4 Flash 서버 심층 분석 요청 중...', rightX + padR + 10, py + 17, innerW - 20, '#8de4ff', 'left', 11, 8.5);
+    const elapsedSec = Math.max(0, Math.floor((Date.now() - (REPLAY_UI.aiStartMs || Date.now())) / 1000));
+    const stText = REPLAY_UI.aiStageLabel || 'Gemini 4 Hydrogen 심층 분석 중...';
+    const streamNote = REPLAY_UI.aiStreamChars > 0 ? ` · 수신 ${REPLAY_UI.aiStreamChars}자` : '';
+    txtFit(ctx, `⏳ ${stText} (${elapsedSec}s${streamNote})`, rightX + padR + 10, py + 16, innerW - 20, '#8de4ff', 'left', 10.5, 8);
+    // SSE 진행 바
+    const pbX = rightX + padR + 10, pbY = py + 26, pbW = innerW - 20, pbH = 8;
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(pbX, pbY, pbW, pbH);
+    let fillFrac = 0.16;
+    if (REPLAY_UI.aiStage === 'thinking') fillFrac = Math.min(0.68, 0.25 + (elapsedSec / 35) * 0.43);
+    else if (REPLAY_UI.aiStage === 'streaming') fillFrac = Math.min(0.95, 0.65 + Math.min(1, REPLAY_UI.aiStreamChars / 1400) * 0.30);
+    ctx.fillStyle = '#55e0ff';
+    ctx.fillRect(pbX, pbY, pbW * fillFrac, pbH);
   } else if (isGem) {
-    txtFit(ctx, `✦ GEMINI 4 FLASH 분석 완료 (${deb.model || 'gemini-4-hydrogen'})`, rightX + padR + 10, py + 16, innerW - 20, '#78eeff', 'left', 10.5, 8.5);
+    const elapsedTxt = deb.elapsedSec ? ` · ${deb.elapsedSec}s` : '';
+    txtFit(ctx, `✦ GEMINI 4 HYDROGEN 전용 분석 완료 (${deb.model || 'gemini-4-hydrogen'}${elapsedTxt})`, rightX + padR + 10, py + 16, innerW - 20, '#78eeff', 'left', 10.2, 8);
   } else {
     txtFit(ctx, '⚡ 로컬 전술 엔진 폴백 분석 (Gemini 응답 불가)', rightX + padR + 10, py + 14, innerW - 20, '#ffd24a', 'left', 10.5, 8.5);
     txtFit(ctx, `사유: ${(deb && deb.fallbackReason) || REPLAY_UI.aiError || '서버 미연결'}`, rightX + padR + 10, py + 30, innerW - 20, '#ffe4b5', 'left', 9.5, 7.5);
   }
-  py += badgeH + 8;
+  py += badgeH + 6;
+
+  // 기체 상성 배지 (언더독/기종 비교 시각화)
+  const matchupBanner = (deb && deb.matchupBanner)
+    || (meta.matchup && meta.matchup.enemySummary ? `${meta.aircraft || 'JET'} vs ${meta.matchup.enemySummary} (${meta.matchup.labelKo})` : '');
+  if (matchupBanner) {
+    const isUnderdog = matchupBanner.includes('언더독') || (meta.matchup && ['EXTREME_UNDERDOG', 'UNDERDOG'].includes(meta.matchup.tier));
+    drawChamferBox(ctx, rightX + padR, py, innerW, 20, isUnderdog ? 'rgba(54, 38, 12, 0.88)' : 'rgba(16, 30, 36, 0.86)', isUnderdog ? '#ffd24a' : 'rgba(120, 220, 190, 0.45)', 4, 1.0);
+    txtFit(ctx, `⚔ 상성: ${matchupBanner}`, rightX + padR + 8, py + 14, innerW - 16, isUnderdog ? '#ffe082' : '#bfe8dc', 'left', 9.8, 7.8);
+    py += 25;
+  }
 
   if (!deb) {
-    txtFit(ctx, '리플레이 데이터를 분석 중입니다. 좌측 3D 리플레이는 지금 바로 재생할 수 있습니다.', rightX + padR, py + 20, innerW, '#9ab', 'left', 11, 8.5);
+    txtFit(ctx, '리플레이 데이터를 심층 분석 중입니다. 좌측 3D 리플레이는 지금 바로 재생할 수 있습니다.', rightX + padR, py + 20, innerW, '#9ab', 'left', 11, 8.5);
     return;
   }
 
@@ -1264,52 +1867,183 @@ function renderReplayStudio(ctx, view) {
   });
   py += gradeH + 8;
 
-  // 요약 박스
-  const sumLines = wrapTextLines(ctx, deb.summary || '', innerW - 18, '11px Consolas, monospace').slice(0, 4);
-  const sumH = Math.max(36, 10 + sumLines.length * 14);
-  drawChamferBox(ctx, rightX + padR, py, innerW, sumH, 'rgba(14, 24, 28, 0.88)', 'rgba(125, 255, 138, 0.3)', 5, 1.1);
-  sumLines.forEach((ln, idx) => txtFit(ctx, ln, rightX + padR + 9, py + 15 + idx * 14, innerW - 18, '#dff2e8', 'left', 10.5, 8.5));
-  py += sumH + 8;
+  // 스크롤/휠 영역 기록
+  REPLAY_UI.vpRect = { x: leftX, y: mainY, w: leftW, h: vpH };
+  REPLAY_UI.panelRect = { x: rightX, y: mainY, w: panelW, h: mainH };
 
-  // 하단 1.6x 프로필 반영 카드 높이 선계산
-  const changes = rec.appliedChanges || [];
-  const profH = changes.length ? Math.min(96, 30 + Math.min(3, changes.length) * 18) : 44;
-  const profY = mainY + mainH - profH - 10;
-
-  // 타임스탬프 실수 & 개선 포인트 카드 (클릭 시 t - 3s 즉시 점프!)
-  txtFit(ctx, '■ 핵심 실수 타임스탬프 (클릭 시 3초 전으로 즉시 이동)', rightX + padR, py + 11, innerW, '#ffd24a', 'left', 11, 8.5);
-  py += 18;
-
+  // 점수 블록 아래 전 영역을 "자동 확장 + 수직 스크롤" 뷰포트로 구성하여 단 한 글자도 잘리지 않게 표시
+  const scrollTop = py;
+  const scrollBottom = mainY + mainH - 10;
+  const scrollH = Math.max(80, scrollBottom - scrollTop);
   const mistakes = deb.mistakes || [];
-  for (let i = 0; i < mistakes.length; i++) {
-    const m = mistakes[i];
-    const isSel = REPLAY_UI.selectedMistakeIdx === i;
-    const bodyText = m.advice ? `${m.whatHappened} → ${m.advice}` : (m.whatHappened || '');
-    const mLines = wrapTextLines(ctx, bodyText, innerW - 18, '10.5px Consolas, monospace').slice(0, 3);
-    const cardH = 22 + mLines.length * 13.5 + 6;
-    if (py + cardH > profY - 6) break;
+  const changes = rec.appliedChanges || [];
 
-    const borderC = isSel ? '#fff' : (m.severity === 'HIGH' ? '#ff6a5a' : '#ffd24a');
-    drawChamferBox(ctx, rightX + padR, py, innerW, cardH, isSel ? 'rgba(52, 24, 42, 0.94)' : 'rgba(14, 22, 26, 0.9)', borderC, 5, isSel ? 1.8 : 1.1);
-    const tagStr = `[${_fmtMMSS(m.tSec)}] ${m.title}`;
-    txtFit(ctx, tagStr, rightX + padR + 9, py + 14, innerW - 58, m.severity === 'HIGH' ? '#ff8a7a' : '#ffd24a', 'left', 11, 8.5);
-    txtFit(ctx, '▶ 점프', rightX + panelW - padR - 8, py + 14, 46, '#6cf', 'right', 10, 8);
-    mLines.forEach((ln, li) => txtFit(ctx, ln, rightX + padR + 9, py + 28 + li * 13.5, innerW - 18, '#dcece4', 'left', 10, 8));
-    REPLAY_UI.hits.push({ x: rightX + padR, y: py, w: innerW, h: cardH, act: 'jumpMistake', idx: i });
-    py += cardH + 6;
+  const measureLayout = (cw) => {
+    const sumLines = wrapTextLines(ctx, deb.summary || '', cw - 18, '11px Consolas, monospace');
+    const sumH = Math.max(38, 12 + sumLines.length * 14.5);
+
+    const mCards = mistakes.map((m) => {
+      const sitLines = m.whatHappened
+        ? wrapTextLines(ctx, m.whatHappened, cw - 18, '10.5px Consolas, monospace')
+        : [];
+      const advLines = m.advice
+        ? wrapTextLines(ctx, `→ ${m.advice}`, cw - 18, '10.5px Consolas, monospace')
+        : [];
+      const bodyH = sitLines.length * 13.5 + (advLines.length ? (sitLines.length ? 3 : 0) + advLines.length * 13.5 : 0);
+      const cardH = 22 + Math.max(14, bodyH) + 7;
+      return { m, sitLines, advLines, cardH };
+    });
+
+    const changeBlocks = changes.map((c) => {
+      const sign = c.delta >= 0 ? '+' : '';
+      const rawLine = `• ${c.label}: ${c.prev} → ${c.next} (${sign}${c.delta}) · ${c.reason}`;
+      return wrapTextLines(ctx, rawLine, cw - 18, '10px Consolas, monospace');
+    });
+    const profBodyLines = changeBlocks.reduce((acc, ls) => acc + ls.length, 0);
+    const profH = changes.length
+      ? 24 + profBodyLines * 13.5 + Math.max(0, changeBlocks.length - 1) * 3 + 7
+      : 42;
+
+    let totalH = sumH + 8 + 18;
+    for (const c of mCards) totalH += c.cardH + 6;
+    if (!mCards.length) totalH += 22;
+    totalH += 4 + profH + 4;
+    return { cw, sumLines, sumH, mCards, changeBlocks, profH, totalH };
+  };
+
+  let lay = measureLayout(innerW);
+  const needScroll = lay.totalH > scrollH;
+  if (needScroll) {
+    lay = measureLayout(innerW - 12);
+  }
+  const scrollMax = Math.max(0, lay.totalH - scrollH);
+  REPLAY_UI.scrollMax = scrollMax;
+  REPLAY_UI.panelScroll = clamp(REPLAY_UI.panelScroll || 0, 0, scrollMax);
+  REPLAY_UI.scrollTrack = null;
+
+  const contentX = rightX + padR;
+  const cw = lay.cw;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(contentX - 2, scrollTop, innerW + 4, scrollH);
+  ctx.clip();
+
+  let cy = scrollTop - REPLAY_UI.panelScroll;
+
+  // 1) 요약 박스 (전체 줄 자동 확장 — 문장 잘림 없음)
+  drawChamferBox(ctx, contentX, cy, cw, lay.sumH, 'rgba(14, 24, 28, 0.90)', 'rgba(125, 255, 138, 0.34)', 5, 1.1);
+  lay.sumLines.forEach((ln, idx) => {
+    txtFit(ctx, ln, contentX + 9, cy + 16 + idx * 14.5, cw - 18, '#dff2e8', 'left', 10.5, 8.5);
+  });
+  cy += lay.sumH + 8;
+
+  // 2) 핵심 실수 타임스탬프 헤더
+  txtFit(
+    ctx,
+    '■ 핵심 실수 타임스탬프 (클릭 시 3초 전으로 즉시 이동)',
+    contentX,
+    cy + 11,
+    needScroll ? cw - 62 : cw,
+    '#ffd24a',
+    'left',
+    11,
+    8.5
+  );
+  if (needScroll) {
+    txtFit(ctx, '↕ 휠 스크롤', contentX + cw, cy + 11, 58, '#7ccfe8', 'right', 9.5, 8);
+  }
+  cy += 18;
+
+  // 3) 핵심 실수 카드 전체 (모든 항목·전체 줄 표시)
+  if (!lay.mCards.length) {
+    txtFit(ctx, '치명적인 전술 실수가 감지되지 않았습니다.', contentX + 6, cy + 13, cw - 12, '#9ec4b4', 'left', 10.5, 8.5);
+    cy += 22;
+  } else {
+    for (let i = 0; i < lay.mCards.length; i++) {
+      const { m, sitLines, advLines, cardH } = lay.mCards[i];
+      const isSel = REPLAY_UI.selectedMistakeIdx === i;
+      const borderC = isSel ? '#fff' : (m.severity === 'HIGH' ? '#ff6a5a' : '#ffd24a');
+      drawChamferBox(ctx, contentX, cy, cw, cardH, isSel ? 'rgba(52, 24, 42, 0.94)' : 'rgba(14, 22, 26, 0.92)', borderC, 5, isSel ? 1.8 : 1.1);
+      const tagStr = `[${_fmtMMSS(m.tSec)}] ${m.title}`;
+      txtFit(ctx, tagStr, contentX + 9, cy + 14, cw - 58, m.severity === 'HIGH' ? '#ff8a7a' : '#ffd24a', 'left', 11, 8.5);
+      txtFit(ctx, '▶ 점프', contentX + cw - 8, cy + 14, 46, '#6cf', 'right', 10, 8);
+
+      let ly = cy + 28;
+      for (const ln of sitLines) {
+        txtFit(ctx, ln, contentX + 9, ly, cw - 18, '#dcece4', 'left', 10, 8);
+        ly += 13.5;
+      }
+      if (advLines.length) {
+        if (sitLines.length) ly += 3;
+        for (const ln of advLines) {
+          txtFit(ctx, ln, contentX + 9, ly, cw - 18, '#ffe7a8', 'left', 10, 8);
+          ly += 13.5;
+        }
+      }
+
+      // 스크롤 뷰포트 안에 실제로 보이는 영역만 클릭 히트박스로 등록
+      const visTop = Math.max(scrollTop, cy);
+      const visBot = Math.min(scrollBottom, cy + cardH);
+      if (visBot > visTop + 2) {
+        REPLAY_UI.hits.push({ x: contentX, y: visTop, w: cw, h: visBot - visTop, act: 'jumpMistake', idx: i });
+      }
+      cy += cardH + 6;
+    }
   }
 
-  // 하단 1.6x 가중치 APEX/OMEGA 프로필 반영 내역
-  drawChamferBox(ctx, rightX + padR, profY, innerW, profH, 'rgba(34, 14, 42, 0.92)', '#e066ff', 6, 1.3);
-  txtFit(ctx, '⚡ APEX · OMEGA 성향 프로필 1.6× 가중치 반영', rightX + padR + 9, profY + 15, innerW - 18, '#f0a6ff', 'left', 10.5, 8.5);
+  cy += 4;
+
+  // 4) 하단 1.6x 가중치 APEX/OMEGA 프로필 반영 내역 (줄바꿈 지원)
+  drawChamferBox(ctx, contentX, cy, cw, lay.profH, 'rgba(34, 14, 42, 0.92)', '#e066ff', 6, 1.3);
+  txtFit(ctx, '⚡ APEX · OMEGA 성향 프로필 1.6× 가중치 반영', contentX + 9, cy + 15, cw - 18, '#f0a6ff', 'left', 10.5, 8.5);
   if (!changes.length) {
-    txtFit(ctx, '반영할 치명적 습관 변화가 없어 기존 프로필을 유지합니다.', rightX + padR + 9, profY + 32, innerW - 18, '#d0b8dc', 'left', 10, 8);
+    txtFit(ctx, '반영할 치명적 습관 변화가 없어 기존 프로필을 유지합니다.', contentX + 9, cy + 31, cw - 18, '#d0b8dc', 'left', 10, 8);
   } else {
-    changes.slice(0, 3).forEach((c, idx) => {
-      const sign = c.delta >= 0 ? '+' : '';
-      const line = `• ${c.label}: ${c.prev} → ${c.next} (${sign}${c.delta}) · ${c.reason}`;
-      txtFit(ctx, line, rightX + padR + 9, profY + 32 + idx * 17, innerW - 18, '#f5d8ff', 'left', 9.8, 7.8);
+    let ply = cy + 31;
+    lay.changeBlocks.forEach((lines, bIdx) => {
+      for (const ln of lines) {
+        txtFit(ctx, ln, contentX + 9, ply, cw - 18, '#f5d8ff', 'left', 9.8, 8);
+        ply += 13.5;
+      }
+      if (bIdx < lay.changeBlocks.length - 1) ply += 3;
     });
+  }
+
+  ctx.restore();
+
+  // 스크롤 가능 시 상/하단 페이드 힌트 + 네온 스크롤바 렌더링
+  if (scrollMax > 0) {
+    if (REPLAY_UI.panelScroll > 2) {
+      const topFade = ctx.createLinearGradient(0, scrollTop, 0, scrollTop + 14);
+      topFade.addColorStop(0, 'rgba(8, 17, 22, 0.92)');
+      topFade.addColorStop(1, 'rgba(8, 17, 22, 0)');
+      ctx.fillStyle = topFade;
+      ctx.fillRect(contentX, scrollTop, cw, 14);
+    }
+    if (REPLAY_UI.panelScroll < scrollMax - 2) {
+      const botFade = ctx.createLinearGradient(0, scrollBottom - 18, 0, scrollBottom);
+      botFade.addColorStop(0, 'rgba(8, 17, 22, 0)');
+      botFade.addColorStop(1, 'rgba(8, 17, 22, 0.94)');
+      ctx.fillStyle = botFade;
+      ctx.fillRect(contentX, scrollBottom - 18, cw, 18);
+    }
+
+    const sbW = 5;
+    const sbX = rightX + padR + innerW - sbW;
+    const sbY = scrollTop + 2;
+    const sbH = Math.max(24, scrollH - 4);
+    const thumbH = Math.max(28, sbH * (scrollH / lay.totalH));
+    const thumbRange = Math.max(1, sbH - thumbH);
+    const thumbY = sbY + thumbRange * (REPLAY_UI.panelScroll / scrollMax);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.fillRect(sbX, sbY, sbW, sbH);
+    ctx.fillStyle = REPLAY_UI.draggingScroll ? '#8de4ff' : 'rgba(130, 220, 255, 0.72)';
+    ctx.fillRect(sbX, thumbY, sbW, thumbH);
+
+    REPLAY_UI.scrollTrack = { x: sbX - 6, y: sbY, w: sbW + 10, h: sbH, sbY, sbH, thumbH, thumbY };
+    REPLAY_UI.hits.push({ x: sbX - 6, y: sbY, w: sbW + 10, h: sbH, act: 'scrollTrack' });
   }
 }
 
@@ -1380,6 +2114,16 @@ function handleReplayStudioKey(code) {
   if (code === 'KeyV' || code === 'KeyC') { REPLAY_UI.camMode = REPLAY_UI.camMode === 'chase' ? 'cockpit' : 'chase'; return true; }
   if (code === 'ArrowLeft') { REPLAY_UI.playT = clamp(REPLAY_UI.playT - 5, 0, maxT); return true; }
   if (code === 'ArrowRight') { REPLAY_UI.playT = clamp(REPLAY_UI.playT + 5, 0, maxT); return true; }
+  if (code === 'ArrowUp' || code === 'PageUp') {
+    const step = code === 'PageUp' ? 180 : 48;
+    REPLAY_UI.panelScroll = clamp((REPLAY_UI.panelScroll || 0) - step, 0, REPLAY_UI.scrollMax || 0);
+    return true;
+  }
+  if (code === 'ArrowDown' || code === 'PageDown') {
+    const step = code === 'PageDown' ? 180 : 48;
+    REPLAY_UI.panelScroll = clamp((REPLAY_UI.panelScroll || 0) + step, 0, REPLAY_UI.scrollMax || 0);
+    return true;
+  }
   return true;
 }
 
@@ -1415,9 +2159,20 @@ function handleReplayStudioClick(mx, my) {
         REPLAY_UI.draggingScrub = true;
         REPLAY_UI.paused = true;
         REPLAY_UI.playT = clamp((mx - h.barX) / Math.max(1, h.barW), 0, 1) * maxT;
+      } else if (h.act === 'scrollTrack' && REPLAY_UI.scrollTrack && REPLAY_UI.scrollMax > 0) {
+        const st = REPLAY_UI.scrollTrack;
+        REPLAY_UI.draggingScroll = true;
+        if (my >= st.thumbY && my <= st.thumbY + st.thumbH) {
+          REPLAY_UI.scrollDragOffsetY = my - st.thumbY;
+        } else {
+          REPLAY_UI.scrollDragOffsetY = st.thumbH * 0.5;
+          const frac = clamp((my - st.sbY - st.thumbH * 0.5) / Math.max(1, st.sbH - st.thumbH), 0, 1);
+          REPLAY_UI.panelScroll = frac * REPLAY_UI.scrollMax;
+        }
       } else if (h.act === 'jumpMistake') {
         jumpReplayToMistake(h.idx);
       } else if (h.act === 'retryAi') {
+        REPLAY_UI.panelScroll = 0;
         requestReplayAiDebrief(REPLAY_UI.record, true);
       }
       return true;
@@ -1426,8 +2181,33 @@ function handleReplayStudioClick(mx, my) {
   return true;
 }
 
-function handleReplayStudioMouseMove(mx, _my) {
-  if (!REPLAY_UI.active || !REPLAY_UI.draggingScrub || !REPLAY_UI.scrubRect) return false;
+function handleReplayStudioWheel(mx, my, deltaY) {
+  if (!REPLAY_UI.active || REPLAY_UI.archiveOpen) return false;
+  const pr = REPLAY_UI.panelRect;
+  if (pr && mx >= pr.x && mx <= pr.x + pr.w && my >= pr.y && my <= pr.y + pr.h) {
+    if (REPLAY_UI.scrollMax > 0) {
+      const step = Math.sign(deltaY) * Math.min(90, Math.max(28, Math.abs(deltaY) * 0.55));
+      REPLAY_UI.panelScroll = clamp((REPLAY_UI.panelScroll || 0) + step, 0, REPLAY_UI.scrollMax);
+    }
+    return true;
+  }
+  const vr = REPLAY_UI.vpRect;
+  if (REPLAY_UI.viewMode === '2d' && vr && mx >= vr.x && mx <= vr.x + vr.w && my >= vr.y && my <= vr.y + vr.h) {
+    REPLAY_UI.mapZoom = clamp((REPLAY_UI.mapZoom || 1.0) * (deltaY < 0 ? 1.14 : 0.88), 0.5, 3.5);
+    return true;
+  }
+  return true;
+}
+
+function handleReplayStudioMouseMove(mx, my) {
+  if (!REPLAY_UI.active) return false;
+  if (REPLAY_UI.draggingScroll && REPLAY_UI.scrollTrack && REPLAY_UI.scrollMax > 0) {
+    const st = REPLAY_UI.scrollTrack;
+    const frac = clamp((my - st.sbY - (REPLAY_UI.scrollDragOffsetY || 0)) / Math.max(1, st.sbH - st.thumbH), 0, 1);
+    REPLAY_UI.panelScroll = frac * REPLAY_UI.scrollMax;
+    return true;
+  }
+  if (!REPLAY_UI.draggingScrub || !REPLAY_UI.scrubRect) return false;
   const kfs = (REPLAY_UI.record && REPLAY_UI.record.keyframes) || [];
   const maxT = kfs.length ? (kfs[kfs.length - 1].t || 1) : 1;
   const r = REPLAY_UI.scrubRect;
@@ -1436,9 +2216,14 @@ function handleReplayStudioMouseMove(mx, _my) {
 }
 
 function handleReplayStudioMouseUp() {
+  let handled = false;
   if (REPLAY_UI.draggingScrub) {
     REPLAY_UI.draggingScrub = false;
-    return true;
+    handled = true;
   }
-  return false;
+  if (REPLAY_UI.draggingScroll) {
+    REPLAY_UI.draggingScroll = false;
+    handled = true;
+  }
+  return handled;
 }

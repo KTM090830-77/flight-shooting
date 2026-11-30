@@ -527,7 +527,101 @@ const mk = (overrideMission) => {
 let W = mk(initM === 5.5 || initM === 4.5 ? 5.5 : initM === 6.5 ? 6.5 : null);
 window.W = W;
 window.getWorld = () => W;
-function setWorld(nextW) { W = nextW; window.W = nextW; return W; }
+// 영구 사용자 환경 설정 (마스터 볼륨 · 음소거 · HUD 간소화 밀도 · 음성 경보 · 조종사 G-LOC)
+const USER_SETTINGS_KEY = 'unsungAce_settings_v1';
+const USER_SETTINGS = (() => {
+  const def = { masterVolume: 0.85, muted: false, hudCompact: false, voiceWarnings: true, glocEnabled: true };
+  try {
+    const raw = localStorage.getItem(USER_SETTINGS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (typeof p.masterVolume === 'number' && Number.isFinite(p.masterVolume)) def.masterVolume = clamp(p.masterVolume, 0, 1);
+      if (typeof p.muted === 'boolean') def.muted = p.muted;
+      if (typeof p.hudCompact === 'boolean') def.hudCompact = p.hudCompact;
+      if (typeof p.voiceWarnings === 'boolean') def.voiceWarnings = p.voiceWarnings;
+      if (typeof p.glocEnabled === 'boolean') def.glocEnabled = p.glocEnabled;
+    }
+  } catch (_) {}
+  return def;
+})();
+window.USER_SETTINGS = USER_SETTINGS;
+
+function saveUserSettings() {
+  try { localStorage.setItem(USER_SETTINGS_KEY, JSON.stringify(USER_SETTINGS)); } catch (_) {}
+}
+function setMasterVolume(v) {
+  USER_SETTINGS.masterVolume = clamp(Number(v) || 0, 0, 1);
+  if (USER_SETTINGS.masterVolume > 0.01 && USER_SETTINGS.muted) USER_SETTINGS.muted = false;
+  saveUserSettings();
+}
+function toggleMute() {
+  USER_SETTINGS.muted = !USER_SETTINGS.muted;
+  saveUserSettings();
+  if (!USER_SETTINGS.muted) beep(660, 0.05, 0.04);
+}
+function toggleHudCompact() {
+  USER_SETTINGS.hudCompact = !USER_SETTINGS.hudCompact;
+  saveUserSettings();
+  beep(USER_SETTINGS.hudCompact ? 540 : 720, 0.05, 0.035);
+}
+function toggleVoiceWarnings() {
+  USER_SETTINGS.voiceWarnings = !USER_SETTINGS.voiceWarnings;
+  saveUserSettings();
+  if (!USER_SETTINGS.voiceWarnings && typeof window !== 'undefined' && window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+  beep(USER_SETTINGS.voiceWarnings ? 760 : 480, 0.05, 0.035);
+}
+function toggleGlocEnabled() {
+  USER_SETTINGS.glocEnabled = !USER_SETTINGS.glocEnabled;
+  saveUserSettings();
+  if (!USER_SETTINGS.glocEnabled && typeof W !== 'undefined' && W && W.player) {
+    W.player.gStrain = 0; W.player.negStrain = 0; W.player.gLocT = 0; W.player.gInputMul = 1;
+  }
+  beep(USER_SETTINGS.glocEnabled ? 720 : 500, 0.05, 0.035);
+}
+
+const PAUSE_UI = { hits: [], volRect: null, draggingVol: false };
+window.PAUSE_UI = PAUSE_UI;
+
+const RWR_AUDIO = {
+  timer: 0,
+  lastRank: 0,
+  newContactCd: 0,
+  prevContactKeys: new Set(),
+};
+
+const COCKPIT_VCS = {
+  lastSpoken: {},
+  globalCd: 0,
+  breathCd: 0,
+  prevDamageLvl: 0,
+  prevGloc: false,
+  prevCmLow: false,
+};
+
+function resetRwrAudio() {
+  RWR_AUDIO.timer = 0;
+  RWR_AUDIO.lastRank = 0;
+  RWR_AUDIO.newContactCd = 0;
+  RWR_AUDIO.prevContactKeys.clear();
+  COCKPIT_VCS.lastSpoken = {};
+  COCKPIT_VCS.globalCd = 0;
+  COCKPIT_VCS.breathCd = 0;
+  COCKPIT_VCS.prevDamageLvl = 0;
+  COCKPIT_VCS.prevGloc = false;
+  COCKPIT_VCS.prevCmLow = false;
+  if (typeof window !== 'undefined' && window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+}
+
+function setWorld(nextW) {
+  W = nextW;
+  window.W = nextW;
+  resetRwrAudio();
+  return W;
+}
 const keys = {}, inp = { pitch: 0, roll: 0, yaw: 0, thr: 0, brake: false, gun: false };
 let lastHit = 0, thr = W.player.thr, acc = 0, last = performance.now(), audio = null, beepT = 0;
 
@@ -536,14 +630,523 @@ window.addEventListener('resize', resize); resize();
 if (initM === 5.5 || initM === 4.5) { briefing = false; startStory('intro', W); }
 else if (initM === 6.5) { briefing = false; W.pendingM55Story = false; startStory('m55_bridge', W); }
 
-function beep(f, d, v) {
+function getAudioCtx() {
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.value = v || 0.04;
-    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+    if (audio && audio.state === 'suspended') audio.resume().catch(() => {});
+    return audio;
+  } catch (_) {
+    return null;
+  }
+}
+
+function effectiveAudioGain(baseVol) {
+  if (USER_SETTINGS.muted || USER_SETTINGS.masterVolume <= 0.001) return 0;
+  return (baseVol || 0.04) * USER_SETTINGS.masterVolume;
+}
+
+function beep(f, d, v) {
+  const vol = effectiveAudioGain(v || 0.04);
+  if (vol <= 0.0002) return;
+  try {
+    const ctxA = getAudioCtx();
+    if (!ctxA) return;
+    const now = ctxA.currentTime;
+    const dur = Math.max(0.02, d || 0.06);
+    const o = ctxA.createOscillator(), g = ctxA.createGain();
+    o.frequency.setValueAtTime(f, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.connect(g); g.connect(ctxA.destination);
+    o.start(now); o.stop(now + dur + 0.008);
   } catch (e) { /* 오디오 불가 시 무시 */ }
 }
+
+// F/A-18E/F AN/ALR-67(V)3 디지털 RWR 및 동구권 SPO-15LM "베료자" 아날로그 RWR 이중 모드 합성음 엔진
+function playRwrCue(kind, forceMode) {
+  const master = effectiveAudioGain(1.0);
+  if (master <= 0.001) return;
+  const ctxA = getAudioCtx();
+  if (!ctxA) return;
+  const t0 = ctxA.currentTime;
+  const spo15 = forceMode
+    ? (forceMode === 'spo15')
+    : (typeof W !== 'undefined' && W && W.player && W.player.ac && typeof isSpo15Active === 'function' && isSpo15Active(W.player.ac));
+
+  const schedTone = (startOff, dur, freqStart, freqEnd, type, peakVol, filterFreq, filterType, filterQ) => {
+    const o = ctxA.createOscillator();
+    const g = ctxA.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freqStart, t0 + startOff);
+    if (freqEnd && freqEnd !== freqStart) {
+      o.frequency.exponentialRampToValueAtTime(freqEnd, t0 + startOff + dur);
+    }
+    const peak = Math.max(0.0002, peakVol * master);
+    const att = Math.min(0.006, dur * 0.2);
+    g.gain.setValueAtTime(0.0001, t0 + startOff);
+    g.gain.linearRampToValueAtTime(peak, t0 + startOff + att);
+    g.gain.setValueAtTime(peak, t0 + startOff + Math.max(att, dur - 0.008));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + startOff + dur);
+
+    if (filterFreq) {
+      const flt = ctxA.createBiquadFilter();
+      flt.type = filterType || 'bandpass';
+      flt.frequency.setValueAtTime(filterFreq, t0 + startOff);
+      flt.Q.setValueAtTime(filterQ || 2.2, t0 + startOff);
+      o.connect(flt);
+      flt.connect(g);
+    } else {
+      o.connect(g);
+    }
+    g.connect(ctxA.destination);
+    o.start(t0 + startOff);
+    o.stop(t0 + startOff + dur + 0.012);
+  };
+
+  try {
+    if (spo15) {
+      // [동구권 SPO-15LM "베료자" 아날로그 RWR] 거친 단음 부저·고음 단속 비프
+      if (kind === 'new_contact') {
+        // 탐색 레이더 접촉: 둔탁한 소련제 아날로그 단발 칙-비프 (740Hz + 370Hz 하모닉)
+        schedTone(0.00, 0.068, 740, 725, 'square', 0.048, 920, 'bandpass', 2.8);
+        schedTone(0.00, 0.068, 370, 365, 'sawtooth', 0.026, 600, 'lowpass', 1.4);
+      } else if (kind === 'air_stt') {
+        // 전투기 STT 록온: 베료자 특유의 귀에 박히는 단조 고음 거친 연속 부저 (1720Hz + 1734Hz 디튠 맥놀이)
+        schedTone(0.00, 0.165, 1720, 1720, 'square', 0.046, 1850, 'bandpass', 2.6);
+        schedTone(0.00, 0.165, 1734, 1734, 'sawtooth', 0.026, 1750, 'bandpass', 2.0);
+      } else if (kind === 'sam_stt') {
+        // 지상/함정 SAM 록온: 낮고 거친 소련 방공경보 아날로그 버즈 (920Hz + 460Hz)
+        schedTone(0.00, 0.165, 920, 920, 'sawtooth', 0.052, 1080, 'bandpass', 2.2);
+        schedTone(0.00, 0.165, 460, 460, 'square', 0.032, 680, 'lowpass', 1.6);
+      } else if (kind === 'msl_radar') {
+        // 미사일 발사 경보 (적색 G 점멸 동기): 날카로운 베료자 고속 단음 비프-비프 (2420Hz 단음 연타)
+        schedTone(0.000, 0.046, 2420, 2420, 'square', 0.064, 2500, 'bandpass', 2.4);
+        schedTone(0.000, 0.046, 2436, 2436, 'triangle', 0.038, 0, null, 1);
+        schedTone(0.072, 0.046, 2420, 2420, 'square', 0.064, 2500, 'bandpass', 2.4);
+        schedTone(0.072, 0.046, 2436, 2436, 'triangle', 0.038, 0, null, 1);
+      } else if (kind === 'msl_ir') {
+        schedTone(0.000, 0.036, 2120, 2120, 'square', 0.056, 2250, 'bandpass', 2.4);
+        schedTone(0.054, 0.036, 2120, 2120, 'square', 0.056, 2250, 'bandpass', 2.4);
+      } else if (kind === 'boss_sweep') {
+        schedTone(0.00, 0.145, 760, 2150, 'sawtooth', 0.068, 1600, 'bandpass', 2.0);
+        schedTone(0.00, 0.145, 380, 1075, 'square', 0.032, 850, 'lowpass', 1.4);
+      } else if (kind === 'ir_lock') {
+        // R-73 IR 시커 락온 톤 (동구권 시커 톤)
+        schedTone(0.00, 0.062, 1520, 1520, 'sawtooth', 0.036, 1650, 'bandpass', 3.4);
+      }
+      return;
+    }
+
+    // [현대화 디지털 RWR — AN/ALR-67(V)3 / L-150 파스텔]
+    if (kind === 'new_contact') {
+      // ALR-67 / L-150 신규 발신원 포착: 짧고 단정한 2음 디지털 치프 (455Hz -> 630Hz)
+      schedTone(0.00, 0.044, 455, 455, 'triangle', 0.060, 1400, 'lowpass', 1.2);
+      schedTone(0.00, 0.044, 455, 455, 'square', 0.022, 1100, 'bandpass', 2.4);
+      schedTone(0.05, 0.056, 630, 630, 'triangle', 0.065, 1600, 'lowpass', 1.2);
+      schedTone(0.05, 0.056, 630, 630, 'square', 0.024, 1300, 'bandpass', 2.4);
+    } else if (kind === 'air_stt') {
+      // 적 전투기 STT 락온: 날카롭고 단호한 중고음 듀얼 하모닉 펄스 (860Hz + 1290Hz)
+      schedTone(0.00, 0.072, 860, 860, 'square', 0.052, 1350, 'bandpass', 2.6);
+      schedTone(0.00, 0.072, 1290, 1290, 'sine', 0.042, 0, null, 1);
+    } else if (kind === 'sam_stt') {
+      // 지상/함정 SAM STT 락온: 낮고 묵직한 사각파 버즈 펄스 (500Hz + 750Hz)
+      schedTone(0.00, 0.092, 500, 500, 'sawtooth', 0.058, 920, 'bandpass', 2.2);
+      schedTone(0.00, 0.092, 750, 750, 'square', 0.028, 950, 'bandpass', 2.5);
+    } else if (kind === 'msl_radar') {
+      // F/A-18E/F / L-150 상징 미사일 발사/액티브 호밍: 고속 교대 2음 "디들-디들(Deedle-Deedle)" 워블
+      schedTone(0.000, 0.046, 1180, 1180, 'square', 0.065, 1650, 'bandpass', 2.1);
+      schedTone(0.000, 0.046, 1180, 1180, 'triangle', 0.050, 0, null, 1);
+      schedTone(0.048, 0.046, 1580, 1580, 'square', 0.070, 1950, 'bandpass', 2.1);
+      schedTone(0.048, 0.046, 1580, 1580, 'triangle', 0.052, 0, null, 1);
+      schedTone(0.096, 0.040, 1180, 1180, 'square', 0.058, 1650, 'bandpass', 2.1);
+    } else if (kind === 'msl_ir') {
+      // MAWS 적외선(IR) 미사일 경보: 고음 3연속 급박 스타카토 핑 (플레어 즉각 대응 유도)
+      schedTone(0.000, 0.030, 1980, 1980, 'sine', 0.062, 0, null, 1);
+      schedTone(0.036, 0.030, 2380, 2380, 'sine', 0.068, 0, null, 1);
+      schedTone(0.072, 0.030, 1980, 1980, 'sine', 0.062, 0, null, 1);
+    } else if (kind === 'boss_sweep') {
+      // 레일건 / TLS 특수 병기 조준: 급상승 FM 스위프 사이렌 (즉각 수직 회피 신호)
+      schedTone(0.00, 0.135, 900, 2400, 'sawtooth', 0.072, 1850, 'bandpass', 1.8);
+      schedTone(0.00, 0.135, 1350, 3000, 'triangle', 0.036, 0, null, 1);
+    } else if (kind === 'ir_lock') {
+      // 아군 IR 시커 락온 (AIM-9 / R-73): 적 위협음과 구분되는 날카로운 시커 락 톤
+      schedTone(0.00, 0.058, 1620, 1620, 'sawtooth', 0.036, 1750, 'bandpass', 3.4);
+    }
+  } catch (_) { /* 오디오 불가 시 무시 */ }
+}
+window.playRwrCue = playRwrCue;
+
+function stepRwrAudio(W, dt) {
+  if (!W || !W.player || !W.player.alive || W.over) return;
+  RWR_AUDIO.timer = Math.max(0, RWR_AUDIO.timer - dt);
+  RWR_AUDIO.newContactCd = Math.max(0, RWR_AUDIO.newContactCd - dt);
+  const spo15 = !!(W.player.ac && typeof isSpo15Active === 'function' && isSpo15Active(W.player.ac));
+
+  const rwr = W.rwr || [];
+  // 신규 레이더 발신원 포착 판정 (RWS/STT 접촉 집합 증가 시 1회성 치프)
+  const curKeys = new Set();
+  for (let i = 0; i < rwr.length; i++) {
+    const r = rwr[i];
+    if (r.missile) continue;
+    curKeys.add(`${r.code || '?'}_${Math.round((r.brg || 0) * 2)}_${r.mode || 'RWS'}`);
+  }
+  let hasNewContact = false;
+  if (curKeys.size > RWR_AUDIO.prevContactKeys.size) {
+    for (const k of curKeys) {
+      if (!RWR_AUDIO.prevContactKeys.has(k)) { hasNewContact = true; break; }
+    }
+  }
+  RWR_AUDIO.prevContactKeys = curKeys;
+
+  // 위협 우선순위 1~7 판정
+  let rank = 0;
+  let cue = null;
+  let period = 0.4;
+
+  const radarMissiles = rwr.filter((r) => r.missile && !r.irMissile);
+  const irMissiles = rwr.filter((r) => r.missile && r.irMissile);
+  const airStt = rwr.some((r) => !r.missile && r.mode === 'STT' && r.code !== 'S');
+  const samStt = rwr.some((r) => !r.missile && r.mode === 'STT' && r.code === 'S');
+
+  if (W.railgunWarn || W.tlsWarn || W.subRailWarn) {
+    rank = 7; cue = 'boss_sweep'; period = 0.21;
+  } else if (radarMissiles.length > 0) {
+    rank = 6; cue = 'msl_radar';
+    const minD = Math.min(...radarMissiles.map((m) => (typeof m.d === 'number' ? m.d : 15000)));
+    // 접근 거리에 연동된 경보 가속 (SPO-15LM은 고속 단속 비프, 디지털은 디들 워블)
+    const prox = clamp((18000 - minD) / 14000, 0, 1);
+    period = spo15 ? (0.24 - prox * 0.09) : (0.30 - prox * 0.15);
+  } else if (irMissiles.length > 0) {
+    rank = 5; cue = 'msl_ir'; period = 0.22;
+  } else if (airStt) {
+    rank = 4; cue = 'air_stt'; period = spo15 ? 0.18 : 0.38;
+  } else if (samStt) {
+    rank = 3; cue = 'sam_stt'; period = spo15 ? 0.18 : 0.34;
+  } else if (hasNewContact && RWR_AUDIO.newContactCd <= 0) {
+    rank = 2; cue = 'new_contact'; period = 0.28;
+    RWR_AUDIO.newContactCd = 1.6;
+  } else if (W.irLock) {
+    rank = 1; cue = 'ir_lock'; period = 0.26;
+  } else if (W.mission === 8 && W.sub && !W.sub.detected && W.player.madActive && W.player.madValidEnv && W.player.madSignal > 0.12) {
+    rank = 1;
+    const sig = W.player.madSignal;
+    if (RWR_AUDIO.timer <= 0) {
+      beep(640 + sig * 880, 0.06, 0.038);
+      RWR_AUDIO.timer = Math.max(0.14, 0.85 - sig * 0.72);
+    }
+    RWR_AUDIO.lastRank = rank;
+    return;
+  }
+
+  // 상위 위협으로 격상 시 지연 없이 즉시 경보 선점!
+  if (rank > RWR_AUDIO.lastRank && rank >= 2) {
+    RWR_AUDIO.timer = 0;
+  }
+  RWR_AUDIO.lastRank = rank;
+
+  if (cue && RWR_AUDIO.timer <= 0) {
+    playRwrCue(cue, spo15 ? 'spo15' : 'digital');
+    RWR_AUDIO.timer = period;
+  }
+}
+
+// 진영별 조종석 마스터 코션 차임(서방 Betty / 동구권 Rita RI-65) & G-슈트 호흡 압박음
+function playMasterCaution(isRu) {
+  const master = effectiveAudioGain(1.0);
+  if (master <= 0.001) return;
+  const ctxA = getAudioCtx();
+  if (!ctxA) return;
+  const t0 = ctxA.currentTime;
+  const tone = (off, dur, f, type, vol, fltFreq) => {
+    const o = ctxA.createOscillator(), g = ctxA.createGain();
+    o.type = type || 'triangle';
+    o.frequency.setValueAtTime(f, t0 + off);
+    const pk = Math.max(0.0002, vol * master);
+    g.gain.setValueAtTime(0.0001, t0 + off);
+    g.gain.linearRampToValueAtTime(pk, t0 + off + 0.006);
+    g.gain.setValueAtTime(pk, t0 + off + Math.max(0.008, dur - 0.012));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + off + dur);
+    if (fltFreq) {
+      const flt = ctxA.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(fltFreq, t0 + off);
+      flt.Q.setValueAtTime(2.0, t0 + off);
+      o.connect(flt); flt.connect(g);
+    } else {
+      o.connect(g);
+    }
+    g.connect(ctxA.destination);
+    o.start(t0 + off); o.stop(t0 + off + dur + 0.014);
+  };
+  try {
+    if (isRu) {
+      // 동구권 RI-65 "리타" 마스터 코션 아날로그 2음 차임
+      tone(0.00, 0.095, 520, 'sawtooth', 0.048, 760);
+      tone(0.00, 0.095, 780, 'square', 0.024, 960);
+      tone(0.115, 0.115, 640, 'sawtooth', 0.052, 880);
+      tone(0.115, 0.115, 320, 'triangle', 0.026, 0);
+    } else {
+      // 서방 F/A-18·F-16 "베티" 2음 Deedle 마스터 코션
+      tone(0.00, 0.085, 880, 'sine', 0.054, 0);
+      tone(0.00, 0.085, 880, 'triangle', 0.024, 0);
+      tone(0.095, 0.120, 660, 'sine', 0.058, 0);
+      tone(0.095, 0.120, 660, 'triangle', 0.026, 0);
+    }
+  } catch (_) {}
+}
+window.playMasterCaution = playMasterCaution;
+
+function playGlocBreath(strain) {
+  const master = effectiveAudioGain(1.0);
+  if (master <= 0.001) return;
+  const ctxA = getAudioCtx();
+  if (!ctxA) return;
+  try {
+    const dur = 0.24;
+    const len = Math.floor(ctxA.sampleRate * dur);
+    const buf = ctxA.createBuffer(1, len, ctxA.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1);
+    const src = ctxA.createBufferSource();
+    src.buffer = buf;
+    const flt = ctxA.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(520 + clamp(strain, 0, 1) * 280, ctxA.currentTime);
+    flt.Q.setValueAtTime(2.6, ctxA.currentTime);
+    const g = ctxA.createGain();
+    const pk = Math.max(0.0002, (0.018 + clamp(strain, 0, 1) * 0.028) * master);
+    const t0 = ctxA.currentTime;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(pk, t0 + 0.045);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(flt); flt.connect(g); g.connect(ctxA.destination);
+    src.start(t0); src.stop(t0 + dur + 0.02);
+  } catch (_) {}
+}
+
+const VCS_CATALOG = {
+  pull_up:      { cd: 4.2, prio: 10, badge: 'PULL UP',      en: 'Pull up, pull up',         ru: 'Опасная высота',           ruFb: 'Pull up, altitude' },
+  gloc:         { cd: 5.0, prio: 9,  badge: 'G-LOC',        en: 'G-LOC',                    ru: 'Предельная перегрузка',    ruFb: 'Over G, G-LOC' },
+  over_g:       { cd: 4.8, prio: 8,  badge: 'OVER-G',       en: 'Over G, over G',           ru: 'Предельная перегрузка',    ruFb: 'Limit G' },
+  stall:        { cd: 5.2, prio: 7,  badge: 'STALL',        en: 'Stall, stall',             ru: 'Предельный угол атаки',    ruFb: 'Angle of attack limit' },
+  damage:       { cd: 8.0, prio: 6,  badge: 'DAMAGE',       en: 'Caution, systems damage',  ru: 'Повреждение систем',       ruFb: 'Caution, damage' },
+  bingo:        { cd: 14.0, prio: 5, badge: 'BINGO FUEL',   en: 'Bingo fuel',               ru: 'Остаток топлива',          ruFb: 'Bingo fuel' },
+  cm_low:       { cd: 12.0, prio: 4, badge: 'CM LOW',       en: 'Countermeasures low',      ru: 'Мало ловушек',             ruFb: 'Countermeasures low' },
+  caution_test: { cd: 0.0, prio: 10, badge: 'MASTER CAUTION', en: 'Master caution, Betty online', ru: 'Проверка системы Ри-65', ruFb: 'Rita caution system online' },
+};
+
+function speakCockpitWarning(W, kind, forceIsRu, bypassCooldown) {
+  const spec = VCS_CATALOG[kind];
+  if (!spec) return;
+  const nowSec = performance.now() / 1000;
+  if (!bypassCooldown) {
+    const prev = COCKPIT_VCS.lastSpoken[kind] || 0;
+    if (nowSec - prev < spec.cd) return;
+    if (COCKPIT_VCS.globalCd > 0 && spec.prio < 9) return;
+  }
+  COCKPIT_VCS.lastSpoken[kind] = nowSec;
+  COCKPIT_VCS.globalCd = spec.prio >= 9 ? 1.1 : 1.7;
+
+  const isRu = typeof forceIsRu === 'boolean'
+    ? forceIsRu
+    : !!(W && W.player && W.player.ac && typeof isRuAc === 'function' && isRuAc(W.player.ac.key));
+
+  if (W) {
+    W._masterCautionT = 2.6;
+    W._masterCautionLabel = `${isRu ? 'RITA' : 'BETTY'} · ${spec.badge}`;
+    W._masterCautionRu = isRu;
+  }
+
+  playMasterCaution(isRu);
+
+  if (!USER_SETTINGS.voiceWarnings || USER_SETTINGS.muted || USER_SETTINGS.masterVolume <= 0.01) return;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    const synth = window.speechSynthesis;
+    const voices = synth.getVoices ? synth.getVoices() : [];
+    const u = new SpeechSynthesisUtterance();
+    if (isRu) {
+      const ruVoice = voices.find((v) => /^ru/i.test(v.lang || ''));
+      if (ruVoice) {
+        u.voice = ruVoice;
+        u.lang = ruVoice.lang || 'ru-RU';
+        u.text = spec.ru;
+        u.rate = 1.10;
+        u.pitch = 1.04;
+      } else {
+        const enVoice = voices.find((v) => /^en/i.test(v.lang || ''));
+        if (enVoice) u.voice = enVoice;
+        u.lang = 'en-US';
+        u.text = spec.ruFb;
+        u.rate = 1.06;
+        u.pitch = 0.90;
+      }
+    } else {
+      const femVoice = voices.find((v) => /^en/i.test(v.lang || '') && /(female|samantha|victoria|zira|aria|jenny|karen|google us english)/i.test(v.name || ''))
+        || voices.find((v) => /^en/i.test(v.lang || ''));
+      if (femVoice) u.voice = femVoice;
+      u.lang = 'en-US';
+      u.text = spec.en;
+      u.rate = 1.12;
+      u.pitch = 1.06;
+    }
+    u.volume = clamp(USER_SETTINGS.masterVolume * 0.92, 0.05, 1);
+    if (spec.prio >= 8 || bypassCooldown) synth.cancel();
+    synth.speak(u);
+  } catch (_) {}
+}
+window.speakCockpitWarning = speakCockpitWarning;
+
+function stepCockpitWarnings(W, dt) {
+  if (!W) return;
+  W._masterCautionT = Math.max(0, (W._masterCautionT || 0) - dt);
+  COCKPIT_VCS.globalCd = Math.max(0, COCKPIT_VCS.globalCd - dt);
+  COCKPIT_VCS.breathCd = Math.max(0, COCKPIT_VCS.breathCd - dt);
+  const P = W.player;
+  if (!P || !P.alive || W.over || W.cutscene) return;
+
+  // G-슈트 압박 호흡음 (시야 암전 1~2단계)
+  if ((P.gStrain || 0) > 0.35 && (P.gLocT || 0) <= 0 && COCKPIT_VCS.breathCd <= 0) {
+    playGlocBreath(P.gStrain);
+    COCKPIT_VCS.breathCd = 1.35 - clamp(P.gStrain, 0, 1) * 0.35;
+  }
+
+  const alt = P.pos[1];
+  const spd = V.len(P.vel);
+  const pullUp = !P.onGround && terrainH(P.pos[0] + P.vel[0] * 5, P.pos[2] + P.vel[2] * 5) > alt - 80
+    && (alt - terrainH(P.pos[0], P.pos[2])) < 1500 && P.vel[1] < 20;
+  const inGloc = (P.gLocT || 0) > 0.1;
+  const overG = !P.onGround && (Math.abs(P.G || 0) > (P.ac ? P.ac.fcsG : 9) * 0.96 || (P.gStrain || 0) > 0.78);
+  const stall = !P.onGround && spd > 35 && typeof swingAero === 'function' && Math.abs(P.aoa) > swingAero(P).aStall;
+  const bingo = !P.onGround && P.ac && P.ac.fuelLb > 0 && (P.fuel / P.ac.fuelLb) < 0.15;
+
+  let dmgLvl = 0;
+  if (P.subsys) {
+    for (const k of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR', 'cockpit']) {
+      const s = P.subsys[k];
+      if (s && s.sev >= 2) dmgLvl++;
+    }
+  }
+  const newDamage = dmgLvl > COCKPIT_VCS.prevDamageLvl;
+  COCKPIT_VCS.prevDamageLvl = dmgLvl;
+
+  const flr = P.st && typeof P.st.flare === 'number' ? P.st.flare : (P.st ? P.st.cm : 10);
+  const chf = P.st && typeof P.st.chaff === 'number' ? P.st.chaff : (P.st ? P.st.cm : 10);
+  const cmLowNow = !P.onGround && Math.min(flr, chf) <= 3;
+  const cmLowEdge = cmLowNow && !COCKPIT_VCS.prevCmLow;
+  COCKPIT_VCS.prevCmLow = cmLowNow;
+
+  const glocEdge = inGloc && !COCKPIT_VCS.prevGloc;
+  COCKPIT_VCS.prevGloc = inGloc;
+
+  if (pullUp) speakCockpitWarning(W, 'pull_up');
+  else if (glocEdge) speakCockpitWarning(W, 'gloc');
+  else if (overG) speakCockpitWarning(W, 'over_g');
+  else if (stall) speakCockpitWarning(W, 'stall');
+  else if (newDamage) speakCockpitWarning(W, 'damage');
+  else if (bingo) speakCockpitWarning(W, 'bingo');
+  else if (cmLowEdge) speakCockpitWarning(W, 'cm_low');
+}
+
+function togglePauseMenu(forceState) {
+  if (briefing || story.active || (W && (W.over || W.cutscene))) return;
+  const next = typeof forceState === 'boolean' ? forceState : !view.paused;
+  view.paused = next;
+  PAUSE_UI.draggingVol = false;
+  if (next) {
+    for (const k in keys) keys[k] = false;
+    mouseDown = false;
+    beep(540, 0.04, 0.03);
+  } else {
+    beep(720, 0.04, 0.03);
+  }
+}
+
+function restartCurrentSortie() {
+  view.paused = false;
+  PAUSE_UI.draggingVol = false;
+  view.map = false; view.mapZoom = 1; view.mapCenter = null;
+  story.active = false;
+  const curMs = W ? W.mission : (sel.mission || 1);
+  if (W && W.isTraining && W.trainingCourseKey) {
+    launchTrainingCourse(W.trainingCourseKey);
+    return;
+  }
+  if (curMs === 5.5) { launchMission45(); return; }
+  if (curMs === 6.5) {
+    setWorld(mk(6.5)); thr = W.player.thr; CAM.init = false;
+    briefing = false; W.pendingM55Story = false;
+    return;
+  }
+  setWorld(mk(curMs));
+  thr = W.player.thr;
+  CAM.init = false;
+  briefing = false;
+  beep(660, 0.06, 0.035);
+}
+
+function handlePauseClick(mx, my) {
+  if (!view.paused || briefing || (W && W.over)) return false;
+  for (const h of (PAUSE_UI.hits || [])) {
+    if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) {
+      if (h.act === 'resume') togglePauseMenu(false);
+      else if (h.act === 'toggleMute') toggleMute();
+      else if (h.act === 'volSlider' && PAUSE_UI.volRect) {
+        PAUSE_UI.draggingVol = true;
+        const vr = PAUSE_UI.volRect;
+        setMasterVolume((mx - vr.x) / Math.max(1, vr.w));
+        beep(640, 0.035, 0.035);
+      } else if (h.act === 'testRwr' && h.cue) {
+        if (USER_SETTINGS.muted) { USER_SETTINGS.muted = false; saveUserSettings(); }
+        playRwrCue(h.cue);
+      } else if (h.act === 'testCaution') {
+        if (USER_SETTINGS.muted) { USER_SETTINGS.muted = false; saveUserSettings(); }
+        speakCockpitWarning(W, 'caution_test', undefined, true);
+      } else if (h.act === 'toggleVoiceWarnings') {
+        toggleVoiceWarnings();
+      } else if (h.act === 'toggleGlocEnabled') {
+        toggleGlocEnabled();
+      } else if (h.act === 'toggleHudCompact') {
+        toggleHudCompact();
+      } else if (h.act === 'toggleHelp') {
+        document.getElementById('help').classList.toggle('hide');
+        beep(600, 0.04, 0.03);
+      } else if (h.act === 'checkpoint') {
+        view.paused = false;
+        PAUSE_UI.draggingVol = false;
+        retryFromCheckpoint();
+      } else if (h.act === 'restartSortie') {
+        restartCurrentSortie();
+      } else if (h.act === 'returnHangar') {
+        view.paused = false;
+        PAUSE_UI.draggingVol = false;
+        restart();
+      }
+      return true;
+    }
+  }
+  return true;
+}
+
+function handlePauseMouseMove(mx, _my) {
+  if (!view.paused || !PAUSE_UI.draggingVol || !PAUSE_UI.volRect) return false;
+  const vr = PAUSE_UI.volRect;
+  setMasterVolume((mx - vr.x) / Math.max(1, vr.w));
+  return true;
+}
+
+function handlePauseMouseUp() {
+  if (PAUSE_UI.draggingVol) {
+    PAUSE_UI.draggingVol = false;
+    if (!USER_SETTINGS.muted) beep(640, 0.04, 0.035);
+    return true;
+  }
+  return false;
+}
+
 function launchMission45() {
+  view.paused = false;
   view.map = false; view.mapZoom = 1; view.mapCenter = null;
   sel.inspect = false; sel.hoverWpn = null;
   setWorld(mk(5.5));
@@ -554,6 +1157,7 @@ function launchMission45() {
 
 function launchTrainingCourse(courseKey) {
   if (typeof buildTrainingWorld !== 'function') return;
+  view.paused = false;
   view.map = false; view.mapZoom = 1; view.mapCenter = null;
   story.active = false; sel.inspect = false; sel.hoverWpn = null;
   briefing = false;
@@ -562,6 +1166,8 @@ function launchTrainingCourse(courseKey) {
 }
 
 function restart() {
+  view.paused = false;
+  PAUSE_UI.draggingVol = false;
   if (W && W.mission === 5 && W.over === 'CLEAR') {
     launchMission45();
     return;
@@ -792,6 +1398,16 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
+  if (e.code === 'Escape' && !W.over && !W.cutscene) {
+    e.preventDefault();
+    togglePauseMenu();
+    return;
+  }
+  if (view.paused && !W.over) {
+    if (e.code === 'KeyP') { e.preventDefault(); togglePauseMenu(false); }
+    else if (e.code === 'KeyH') document.getElementById('help').classList.toggle('hide');
+    return;
+  }
   if (e.code === 'Tab' && !W.over && W.radioCur) { W.radioCur = null; return; }
   if (W.isTraining && e.code === 'Backspace') { e.preventDefault(); restart(); return; }
   if (W.over === 'CLEAR' && !W.isTraining && e.code === 'KeyT') {
@@ -894,7 +1510,9 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyK': case 'BracketRight': if (typeof cycleFlap === 'function') cycleFlap(W, 1); break;
     case 'BracketLeft': if (typeof cycleFlap === 'function') cycleFlap(W, -1); break;
-    case 'KeyF': if (P.alive) dropCM(W, P); break;
+    case 'KeyF': if (P.alive) (typeof triggerPlayerCM === 'function' ? triggerPlayerCM(W, P) : dropCM(W, P)); break;
+    case 'Comma': if (P.alive && typeof cycleCmMode === 'function') { cycleCmMode(W); beep(680, 0.035, 0.03); } break;
+    case 'Period': if (P.alive && typeof toggleCmProg === 'function') { toggleCmProg(W); beep(P.cmProg === 'BURST' ? 820 : 540, 0.04, 0.03); } break;
     case 'KeyT': cycleTarget(W); break;
     case 'KeyE':
       if (W.over && !W.isTraining && typeof openReplayStudio === 'function') {
@@ -905,7 +1523,6 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyR':
       e.preventDefault();
-      if (W.over && W.aar) { W.aar.viewTab = W.aar.viewTab === 'STATS' ? 'AAR' : 'STATS'; break; }
       if (e.ctrlKey || e.metaKey || e.shiftKey) lockAllStt(W); else pressR(W);
       break;
     case 'KeyY': dropTws(W); break;
@@ -931,7 +1548,7 @@ window.addEventListener('keydown', (e) => {
       } else if (W.over && W.over !== 'CLEAR' && W.checkpoint && W.checkpoint.saved) retryFromCheckpoint();
       else view.mode = view.mode === 'chase' ? 'cockpit' : 'chase';
       break;
-    case 'KeyP': view.paused = !view.paused; break;
+    case 'KeyP': togglePauseMenu(); break;
     case 'KeyH': document.getElementById('help').classList.toggle('hide'); break;
     case 'Enter': if (W.over) restart(); break;
   }
@@ -944,10 +1561,9 @@ canvas.addEventListener('mousemove', (e) => {
     return;
   }
   if (story.active) return;
-  if (W && W.over && W.aar && W.aar.ui && W.aar.ui.dragging) {
-    W.aar.ui.yaw += e.movementX * 0.012;
-    W.aar.ui.pitch = clamp(W.aar.ui.pitch + e.movementY * 0.009, 0.20, 1.53);
-    return;
+  if (view.paused && !briefing && !(W && W.over)) {
+    const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
+    if (handlePauseMouseMove(mx, my)) return;
   }
   if (briefing && sel.inspect) {
     const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
@@ -990,12 +1606,16 @@ canvas.addEventListener('mousemove', (e) => {
   pickTrack(W, e.offsetX * view.w / canvas.clientWidth, e.offsetY * view.h / canvas.clientHeight);
 });
 canvas.addEventListener('wheel', (e) => {
+  if (typeof REPLAY_UI !== 'undefined' && REPLAY_UI.active) {
+    const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
+    if (typeof handleReplayStudioWheel === 'function' && handleReplayStudioWheel(mx, my, e.deltaY)) {
+      e.preventDefault();
+      return;
+    }
+  }
   if (briefing && sel.inspect) {
     e.preventDefault();
     sel.inspectZoom = clamp((sel.inspectZoom || 1.0) * (e.deltaY < 0 ? 1.12 : 0.89), 0.55, 2.2);
-  } else if (W && W.over && W.aar && W.aar.ui && W.aar.viewTab !== 'STATS') {
-    e.preventDefault();
-    W.aar.ui.zoom = clamp((W.aar.ui.zoom || 1.0) * (e.deltaY < 0 ? 1.15 : 0.87), 0.45, 3.5);
   }
 }, { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1071,6 +1691,8 @@ canvas.addEventListener('mousedown', (e) => {
           launchTrainingCourse(h.courseKey);
         } else if (h.act === 'toggleSpMode') {
           toggleSpCampaignMode(false);
+        } else if (h.act === 'toggleMute') {
+          toggleMute();
         } else if (h.act === 'openReplayArchive') {
           if (typeof listSortieReplays === 'function') listSortieReplays().catch(() => {});
           if (typeof REPLAY_UI !== 'undefined') REPLAY_UI.archiveOpen = true;
@@ -1117,6 +1739,11 @@ canvas.addEventListener('mousedown', (e) => {
     beep(720, 0.04, 0.03);
     return;
   }
+  if (view.paused && !W.over) {
+    const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
+    handlePauseClick(mx, my);
+    return;
+  }
   if (W.over && W.debriefHits && W.debriefHits.length) {
     const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
     for (const h of W.debriefHits) {
@@ -1124,38 +1751,11 @@ canvas.addEventListener('mousedown', (e) => {
         if (h.act === 'checkpoint') retryFromCheckpoint();
         else if (h.act === 'startTraining' && h.courseKey) launchTrainingCourse(h.courseKey);
         else if (h.act === 'replayOutro') startStory('outro', W);
-        else if (h.act === 'toggleAarTab' && W.aar) W.aar.viewTab = W.aar.viewTab === 'STATS' ? 'AAR' : 'STATS';
-        else if (h.act === 'aarTopView' && W.aar && W.aar.ui) {
-          // 클릭할 때마다 62° 상공 부감 시점 ↔ 85° 수직 탑뷰 시점으로 전환
-          const isVertical = W.aar.ui.pitch > 1.32;
-          W.aar.ui.pitch = isVertical ? 1.08 : 1.48;
-          W.aar.ui.yaw = isVertical ? -0.32 : 0;
-        }
-        else if (h.act === 'aarPause' && W.aar && W.aar.ui) W.aar.ui.paused = !W.aar.ui.paused;
-        else if (h.act === 'aarSpeed' && W.aar && W.aar.ui) {
-          const spds = [0.5, 1.0, 2.0];
-          W.aar.ui.speed = spds[(spds.indexOf(W.aar.ui.speed) + 1) % spds.length];
-        }
-        else if (h.act === 'aarFocus' && W.aar && W.aar.ui) W.aar.ui.focusKiller = !W.aar.ui.focusKiller;
-        else if (h.act === 'aarSelectEntity' && W.aar && W.aar.ui) {
-          W.aar.ui.selectedId = (W.aar.ui.selectedId === h.entId) ? null : h.entId;
-        }
-        else if (h.act === 'aarScrub' && W.aar && W.aar.ui) {
-          W.aar.ui.paused = true;
-          W.aar.ui.playT = clamp((mx - h.barX) / h.barW, 0, 1) * (W.aar.duration || 10);
-        }
         else if (h.act === 'openFullReplay' && typeof openReplayStudio === 'function') {
           const rec = W.lastReplayRecord || (typeof finalizeAndSaveSortieReplay === 'function' ? finalizeAndSaveSortieReplay(W) : null);
           if (rec) openReplayStudio(rec, false);
         }
         else if (h.act === 'restart') restart();
-        return;
-      }
-    }
-    if (W.aar && W.aar.ui && W.aar.viewTab !== 'STATS') {
-      const r = W.aar.ui.rect;
-      if (r && mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
-        W.aar.ui.dragging = true;
         return;
       }
     }
@@ -1200,7 +1800,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (e.button === 2) { view.zoom = 2.5; return; }
   if (e.button === 0) { mouseDown = true; if (!(W.player.turret && W.player.turret.mode === 'MANUAL') && W.player.wsel !== 4 && !view.paused) fire(W); }
 });
-window.addEventListener('mouseup', (e) => { sel.draggingModel = false; if (typeof handleReplayStudioMouseUp === 'function') handleReplayStudioMouseUp(); if (W && W.aar && W.aar.ui) W.aar.ui.dragging = false; if (e.button === 2) { if (!view.map) view.zoom = 1; } else mouseDown = false; });
+window.addEventListener('mouseup', (e) => { sel.draggingModel = false; handlePauseMouseUp(); if (typeof handleReplayStudioMouseUp === 'function') handleReplayStudioMouseUp(); if (e.button === 2) { if (!view.map) view.zoom = 1; } else mouseDown = false; });
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
   if (e.code === 'AltLeft') { e.preventDefault(); view.look = false; view.lookYaw = 0; view.lookPitch = 0; if (document.exitPointerLock) document.exitPointerLock(); }
@@ -1312,18 +1912,8 @@ function frame(now) {
       }
     }
     if (W.hitSeq !== lastHit) { lastHit = W.hitSeq; beep(W.hitInfo && W.hitInfo.kill ? 520 : 760, 0.12, 0.07); }
-    beepT -= dt;
-    if (beepT <= 0 && W.player.alive && !W.over) {
-      if (W.railgunWarn || W.tlsWarn || W.subRailWarn) { beep(1850, 0.09, 0.07); beepT = 0.18; }
-      else if (W.rwr.some((r) => r.missile)) { beep(1500, 0.08, 0.06); beepT = 0.25; }
-      else if (W.rwr.some((r) => r.mode === 'STT')) { beep(900, 0.06); beepT = 0.5; }
-      else if (W.irLock) { beep(2200, 0.05, 0.03); beepT = 0.3; }
-      else if (W.mission === 8 && W.sub && !W.sub.detected && W.player.madActive && W.player.madValidEnv && W.player.madSignal > 0.12) {
-        const sig = W.player.madSignal;
-        beep(640 + sig * 880, 0.06, 0.035);
-        beepT = Math.max(0.14, 0.85 - sig * 0.72);
-      }
-    }
+    stepRwrAudio(W, dt);
+    stepCockpitWarnings(W, dt);
   }
   document.getElementById('help').style.visibility = briefing ? 'hidden' : '';
   if (briefing) { sel.t += dt; renderSelect(ctx, sel, view); }

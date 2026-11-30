@@ -2309,7 +2309,7 @@ function drawPitchLadder(ctx, P) {
 }
 // 레이더 탐색/유도 가능각(기수 기준 ±60°) 점선 원 (1번 IR 미사일 선택 시에는 시커 최대 회전각 HMD 한계 원으로 자동 전환)
 function drawRadarCone(ctx, P) {
-  if (P.wsel === 1) return; // 1번 슬롯 선택 중에는 drawSeeker가 시커 최대 회전각(±80°/±45°) 한계 원을 전담 표시
+  if (typeof activeIrWpnKey === 'function' ? activeIrWpnKey(P) : P.wsel === 1) return; // IR 시커 선택 중에는 drawSeeker가 시커 최대 회전각 한계 원을 전담 표시
   if (P.ac.noRadar || (P.radar && P.radar.sensor === 'OFF')) return; // 레이더 미탑재 또는 레이더 OFF 시 탐색각 숨김
   const isIrst = P.radar && P.radar.sensor === 'IRST';
   const fovAng = (isIrst ? ((typeof IRST_SPEC !== 'undefined' && IRST_SPEC.fovDeg) || 40) : 60) * D2R;
@@ -2342,22 +2342,41 @@ function drawLinkContacts(ctx, W) {
 }
 // LOAL 안내(AIM-9X/R-74 선택, IR 락 없음, STT 락 표적 있음): 사거리 안이면 READY, 밖이면 OUT OF RANGE
 function drawLoalHint(ctx, W) {
-  const P = W.player, lt = P.loalTgt; if (!lt || P.wsel !== 1 || !P.alive) return;
+  const P = W.player;
+  if (!P || !P.alive) return;
+  const irKey = typeof activeIrWpnKey === 'function' ? activeIrWpnKey(P) : (P.wsel === 1 ? (P.slot1 || 'aim9') : null);
+  if (!irKey) return;
+  const wSpec = WPN[irKey] || WPN.aim9;
+  if (wSpec.noLoal) {
+    // R-27ET: LOBL 전용 안내 (슬레이브 표적이 있으나 아직 열추적 사거리/짐벌 밖일 때)
+    if (!P.irTgt && P.irSlaveTgt && P.irSlaveTgt.alive) {
+      const d = V.dist(P.irSlaveTgt.pos, P.pos);
+      const lockR = P.irSlaveLockR || wSpec.irFrontRange || 24000;
+      const hintTxt = P.irSlaveOutOfGimbal
+        ? `${wSpec.name} LOBL ONLY — 시커 짐벌(±${wSpec.hmdConeDeg || 40}°) 이탈`
+        : `${wSpec.name} LOBL ONLY (NO LOAL) · ${(d / 1000).toFixed(1)}km / 열추적 락 ${(lockR / 1000).toFixed(1)}km`;
+      txt(ctx, hintTxt, VW / 2, VH * 0.58, '#ffd24a', 'center', 13);
+    }
+    return;
+  }
+  const lt = P.loalTgt; if (!lt) return;
   const ok = lt.ok, maxR = lt.maxRange || LOAL.range, seekR = lt.seekerRange || LOAL.seekerRange;
   txt(ctx, ok ? `LOAL READY${lt.link ? ' (DATALINK)' : ''}  ${(lt.d / 1000).toFixed(1)}km (시커는 ${seekR / 1000}km에서 활성)` : lt.d > maxR ? `LOAL OUT OF RANGE  ${(lt.d / 1000).toFixed(1)}km > ${maxR / 1000}km` : 'LOAL: 지형 차폐', VW / 2, VH * 0.58, ok ? '#6cf' : '#fa4', 'center', 14);
 }
 function drawSeeker(ctx, W) {
   drawLoalHint(ctx, W);
-  const P = W.player; if (P.wsel !== 1 || !P.alive) return;
-  const w1Spec = WPN[typeof resolveIrWpnKey === 'function' ? resolveIrWpnKey(P) : (P.slot1 || 'aim9')] || WPN.aim9;
-  const maxHmdDeg = (w1Spec && w1Spec.hmdConeDeg) || 80;
-  const slavedTgt = P.seekSlaved && P.radar.tracks[P.radar.tgt] && P.radar.tracks[P.radar.tgt].e;
+  const P = W.player; if (!P || !P.alive) return;
+  const irKey = typeof activeIrWpnKey === 'function' ? activeIrWpnKey(P) : (P.wsel === 1 ? (P.slot1 || 'aim9') : null);
+  if (!irKey) return;
+  const w1Spec = WPN[irKey] || WPN.aim9;
+  const maxHmdDeg = (w1Spec && (w1Spec.hmdConeDeg || w1Spec.gimbal)) || 80;
+  const slavedTgt = P.seekSlaved && (P.irSlaveTgt || (P.radar.tracks[P.radar.tgt] && P.radar.tracks[P.radar.tgt].e));
   const rawLookDir = V.norm(P.seekDir || P.f);
   const offBoreDeg = V.angle(rawLookDir, P.f) * R2D;
-  const overLimit = !P.seekSlaved && offBoreDeg > maxHmdDeg;
+  const overLimit = P.seekSlaved ? !!P.irSlaveOutOfGimbal : (offBoreDeg > maxHmdDeg);
 
-  // 1) 기수(P.f) 기준 시커 최대 회전각(HMD Gimbal Limit: ±80° / ±45°) 경계 원 표시
-  if (!P.seekSlaved) {
+  // 1) 기수(P.f) 기준 시커 최대 회전각(HMD/Seeker Gimbal Limit: ±80° / ±45° / ±40°) 경계 원 표시
+  if (!P.seekSlaved || w1Spec.noLoal) {
     const fd = P.f;
     const fa = V.norm(Math.abs(fd[1]) > 0.95 ? V.cross(fd, [1, 0, 0]) : V.cross(fd, [0, 1, 0]));
     const fb = V.cross(fd, fa);
@@ -2389,10 +2408,12 @@ function drawSeeker(ctx, W) {
     ctx.restore();
   }
 
-  // 2) 시커 조준원 (기수 기준 maxHmdDeg 이내에서는 시선을 따라가고, 한계 각도를 넘으면 경계 각도에 클램핑된 채 빨간색으로 한계 초과 알림!)
-  let d = V.norm(slavedTgt ? V.sub(slavedTgt.pos, P.pos) : rawLookDir);
+  // 2) 시커 조준원 (락온 대상 또는 슬레이브 표적/시선 방향 지향, 한계각 초과 시 빨간색 클램프)
+  const aimTgt = P.irTgt || slavedTgt;
+  let d = V.norm(aimTgt ? V.sub(aimTgt.pos, P.pos) : rawLookDir);
   if (overLimit) {
-    const axis = V.norm(V.cross(P.f, rawLookDir));
+    const refDir = aimTgt ? V.norm(V.sub(aimTgt.pos, P.pos)) : rawLookDir;
+    const axis = V.norm(V.cross(P.f, refDir));
     if (V.len(axis) > 1e-5) d = V.norm(rotV(P.f, axis, maxHmdDeg * D2R));
   }
   const a = V.norm(Math.abs(d[1]) > 0.95 ? V.cross(d, [1, 0, 0]) : V.cross(d, [0, 1, 0])), b = V.cross(d, a), cs = Math.cos(IR_CONE_DEG * D2R), sn = Math.sin(IR_CONE_DEG * D2R);
@@ -2403,8 +2424,6 @@ function drawSeeker(ctx, W) {
   }
   if (ok) {
     let col = overLimit ? '#ff4a4a' : P.irTgt ? '#3f3' : P.seekSlaved ? '#5cf' : 'rgba(190,190,190,0.85)';
-    // IIR(AIM-9X, R-73 제외): 발사 전 락온을 끊김 없이 유지한 시간(P.irLockT)이 쌓일수록 초록→파랑으로 물들고,
-    // 3.5s(면역 상한)에 도달하면 점멸한다 - 쏘기 전에 "지금 쏘면 플레어가 안 통한다"를 미리 보여준다.
     if (!overLimit && P.irTgt && !(w1Spec && w1Spec.noIir)) col = iirDwellColor(clamp((P.irLockT || 0) / iirFullLockT(P), 0, 1), W);
     ctx.strokeStyle = col; ctx.lineWidth = (P.irTgt || overLimit) ? 3 : 1.5; ctx.stroke();
   }
@@ -2414,7 +2433,8 @@ function drawSeeker(ctx, W) {
       txt(ctx, 'PRE-FLARED (IR JAMMED)', s[0], s[1] + 24, '#ff9a3c', 'center', 11);
     }
     if (P.seekSlaved) {
-      txt(ctx, 'SEAM', s[0], s[1] - 22, '#5cf', 'center', 12);
+      const slaveTag = (P.radar && P.radar.sensor === 'IRST') ? 'IRST SLAVE' : 'SEAM';
+      txt(ctx, slaveTag, s[0], s[1] - 22, P.irTgt ? '#3f3' : '#5cf', 'center', 12);
     } else if (overLimit) {
       txt(ctx, `HMD LIMIT EXCEEDED (${offBoreDeg.toFixed(0)}° / ${maxHmdDeg}°)`, s[0], s[1] - 24, '#ff4a4a', 'center', 12);
     } else if (offBoreDeg >= 8) {
@@ -3275,8 +3295,12 @@ function drawFlightTapes(ctx, W, P) {
   const gCol = Math.abs(P.G) > P.ac.fcsG * 0.95 ? '#ff5555' : P.G > 6 ? '#ffaa44' : '#7dff8a';
   txt(ctx, `G ${P.G.toFixed(1)} / ${P.ac.fcsG}G`, lx + 4, subY + 20, gCol, 'left', 12);
   const aoaDeg = P.aoa * R2D;
+  const aoaAbs = Math.abs(aoaDeg);
   const aoaStall = swingAero(P).aStall * R2D;
-  txt(ctx, `AoA ${aoaDeg.toFixed(0)}°`, lx + 4, subY + 38, aoaDeg > aoaStall ? '#ff5555' : '#9cf', 'left', 12);
+  const isRevFlow = !P.onGround && aoaAbs > 90 && spdKt > 25;
+  const aoaLabel = isRevFlow ? `REV ${aoaDeg.toFixed(0)}°` : `AoA ${aoaDeg.toFixed(0)}°`;
+  const aoaCol = isRevFlow ? '#ff3344' : aoaAbs > aoaStall ? '#ff5555' : '#9cf';
+  txt(ctx, aoaLabel, lx + 4, subY + 38, aoaCol, 'left', 12);
 
   // 이륙 V1/Vr 또는 착륙 Vref 보조 박스
   const vsp = vSpeeds(P);
@@ -3324,24 +3348,208 @@ function drawFlightTapes(ctx, W, P) {
   txt(ctx, `AGL ${aglM.toFixed(0)}m`, rx - 4, subY + 3, aglCol, 'left', 12);
   const vs = P.vel[1];
   txt(ctx, `VS ${vs >= 0 ? '+' : ''}${vs.toFixed(0)}m/s`, rx - 4, subY + 22, vs < -25 ? '#fa4' : '#9cf', 'left', 12);
+
+  // 좌측 G-STRAIN 보조 막대 (조종 둔화 구간 시각화)
+  const gStrain = clamp(P.gStrain || 0, 0, 1);
+  if (gStrain > 0.25 && (P.gLocT || 0) <= 0) {
+    const gBarW = tapeW + 8;
+    const gBarY = subY + 46;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.fillRect(lx, gBarY, gBarW, 4);
+    ctx.fillStyle = gStrain > 0.75 ? '#ff3a4a' : '#ffaa33';
+    ctx.fillRect(lx, gBarY, gBarW * gStrain, 4);
+  }
+}
+
+// 2-b) BVR 동적 사거리 바(DLZ: Rmax / Rtr(NEZ) / Rmin / Vc) & 비행 중 공대공 미사일 TTI·피트불(ACT/PIT)·STT NOW 카운트다운
+function drawBvrDlzAndTti(ctx, W, P) {
+  if (!P || !P.alive) return;
+  const tapeH = 220, tapeW = 68;
+  const cy = VH / 2 - 10;
+  const rx = Math.min(VW - 44 - tapeW, Math.floor(VW * 0.81) - tapeW);
+  const subY = cy + tapeH / 2 + 18;
+
+  // (A) 우측 ALT 테이프 바깥쪽 BVR DLZ 수직 바
+  if (typeof calcAamDlz === 'function') {
+    const dlz = calcAamDlz(W, P);
+    if (dlz) {
+      const dlzW = 12, dlzH = 186;
+      const dlzX = Math.min(VW - 86, rx + tapeW + 18);
+      const dlzY = cy - dlzH / 2;
+      const borderCol = dlz.tooClose ? '#ff4a4a' : dlz.inNez ? '#7dff8a' : dlz.inMax ? '#ffd24a' : 'rgba(125,255,138,0.45)';
+
+      drawChamferBox(ctx, dlzX - 4, dlzY - 18, dlzW + 76, dlzH + 38, 'rgba(4, 15, 12, 0.62)', borderCol, 5, 1.3);
+      const shortWpn = String(dlz.wpnName || 'AAM').replace('AIM-120', '120').replace('AIM-9', '9').replace('AIM-7', '7').slice(0, 8);
+      txtFit(ctx, `DLZ ${shortWpn}`, dlzX + 34, dlzY - 6, 78, '#cfe8d8', 'center', 9.5, 8);
+
+      // 수직 스케일 바 본체
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(dlzX, dlzY, dlzW, dlzH);
+      ctx.strokeStyle = 'rgba(125, 255, 138, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dlzX, dlzY, dlzW, dlzH);
+
+      if (dlz.noRange) {
+        txt(ctx, 'IRST', dlzX + dlzW + 6, cy - 4, '#ffaa44', 'left', 10);
+        txt(ctx, 'NO RNG', dlzX + dlzW + 6, cy + 10, '#ffaa44', 'left', 9.5);
+      } else {
+        const scaleMax = Math.max(dlz.rMax * 1.24, dlz.d * 1.06, 5500);
+        const yOf = (distM) => dlzY + dlzH - clamp(distM / scaleMax, 0, 1) * dlzH;
+        const yMax = yOf(dlz.rMax);
+        const yTr = yOf(dlz.rTr);
+        const yMin = yOf(dlz.rMin);
+        const yTgt = yOf(dlz.d);
+
+        // Rmax ~ Rmin 유효 사거리 구간
+        ctx.fillStyle = 'rgba(125, 255, 138, 0.20)';
+        ctx.fillRect(dlzX + 1, yMax, dlzW - 2, Math.max(2, yMin - yMax));
+
+        // Rtr(NEZ: 필중 구역) 채움 + 브래킷 강조
+        ctx.fillStyle = dlz.inNez ? 'rgba(90, 255, 135, 0.68)' : 'rgba(255, 210, 74, 0.42)';
+        ctx.fillRect(dlzX + 1, yTr, dlzW - 2, Math.max(3, yMin - yTr));
+        ctx.strokeStyle = dlz.inNez ? '#7dff8a' : '#ffd24a';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(dlzX, yTr, dlzW, Math.max(3, yMin - yTr));
+
+        // Rmax 상단 눈금 & Rmin 하단 눈금
+        ctx.strokeStyle = '#9cf'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(dlzX - 2, yMax); ctx.lineTo(dlzX + dlzW + 4, yMax); ctx.stroke();
+        txt(ctx, `Rmax ${(dlz.rMax / 1000).toFixed(0)}k`, dlzX + dlzW + 6, Math.max(dlzY + 9, yMax + 3), '#8de4ff', 'left', 8.5);
+
+        ctx.strokeStyle = '#ff5a5a'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(dlzX - 2, yMin); ctx.lineTo(dlzX + dlzW + 4, yMin); ctx.stroke();
+
+        // R-27ET 등 장거리 열추적 미사일: 현재 표적 방위 기준 LOBL 열추적 락온 거리(24~50km) 눈금선 추가 표시
+        if (dlz.lockR != null) {
+          const yLk = yOf(dlz.lockR);
+          ctx.strokeStyle = '#ff9a3c'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(dlzX - 2, yLk); ctx.lineTo(dlzX + dlzW + 4, yLk); ctx.stroke();
+          txt(ctx, `IR ${(dlz.lockR / 1000).toFixed(0)}k`, dlzX + dlzW + 6, clamp(yLk + 3, dlzY + 18, dlzY + dlzH - 8), '#ffaa44', 'left', 8.5);
+        }
+
+        // 실시간 표적 거리 캐럿(◄) + 거리/접근속도(Vc)
+        const caretCol = dlz.tooClose ? '#ff4a4a' : dlz.inNez ? '#7dff8a' : dlz.inMax ? '#ffea55' : '#ffffff';
+        ctx.fillStyle = caretCol;
+        ctx.beginPath();
+        ctx.moveTo(dlzX + dlzW + 1, yTgt);
+        ctx.lineTo(dlzX + dlzW + 8, yTgt - 4.5);
+        ctx.lineTo(dlzX + dlzW + 8, yTgt + 4.5);
+        ctx.closePath();
+        ctx.fill();
+        const tagY = clamp(yTgt, dlzY + 18, dlzY + dlzH - 16);
+        txt(ctx, `${(dlz.d / 1000).toFixed(1)}k`, dlzX + dlzW + 11, tagY + 1, caretCol, 'left', 10.5);
+        txt(ctx, `${dlz.vcKt >= 0 ? '+' : ''}${Math.round(dlz.vcKt)}kt`, dlzX + dlzW + 11, tagY + 12, '#b8d8cc', 'left', 9);
+      }
+
+      // 하단 사격 판정 배지 (SHOOT / IN RNG / TOO CLOSE / NO LOBL / OUT RNG)
+      let cueTxt = 'OUT RNG', cueCol = '#8aa';
+      if (dlz.tooClose) { cueTxt = 'TOO CLOSE'; cueCol = '#ff5a5a'; }
+      else if (dlz.noLoal && !dlz.irLocked) { cueTxt = 'NO IR LOCK'; cueCol = '#ffaa44'; }
+      else if (dlz.inNez) { cueTxt = ((W.t * 6) | 0) % 2 === 0 ? '★ SHOOT ★' : 'IN NEZ'; cueCol = '#7dff8a'; }
+      else if (dlz.inMax) { cueTxt = 'IN RANGE'; cueCol = '#ffd24a'; }
+      txtFit(ctx, cueTxt, dlzX + 34, dlzY + dlzH + 14, 78, cueCol, 'center', 10, 8);
+    }
+  }
+
+  // (B) ALT 테이프 AGL/VS 박스 하단: 비행 중 아군 AAM TTI / 피트불(ACT/PIT) / 수동 STT NOW 타이머
+  if (typeof getPlayerActiveAamTimers === 'function') {
+    const timers = getPlayerActiveAamTimers(W, P);
+    W._hasDlzTtiPanel = timers.length > 0;
+    if (timers.length > 0) {
+      const tw = 166;
+      const tx = Math.min(VW - tw - 12, rx - 12);
+      const ty0 = subY + 40;
+      timers.forEach((t, i) => {
+        const ty = ty0 + i * 24;
+        const flashStt = t.sttNow && (((W.t * 8) | 0) % 2 === 0);
+        const col = t.sttNow ? (flashStt ? '#ff3a4a' : '#ffd24a') : t.isPit ? '#7dff8a' : t.isArh ? '#55d8ff' : '#ffea55';
+        const bg = t.sttNow ? 'rgba(54, 14, 14, 0.88)' : 'rgba(6, 18, 16, 0.84)';
+        drawChamferBox(ctx, tx, ty, tw, 21, bg, col, 4, 1.4);
+        let lbl;
+        if (t.sttNow) lbl = `${t.name} [STT NOW!] ${t.tti.toFixed(0)}s`;
+        else if (t.isArh && t.isPit) lbl = `${t.name} PIT · TTI ${t.tti.toFixed(0)}s`;
+        else if (t.isArh) lbl = `${t.name} ACT ${t.actSec.toFixed(0)}s · TTI ${t.tti.toFixed(0)}s`;
+        else lbl = `${t.name} ${t.manualSarh ? 'TWS' : t.seek} · TTI ${t.tti.toFixed(0)}s`;
+        txtFit(ctx, lbl, tx + 8, ty + 14, tw - 16, col, 'left', 10.5, 8.5);
+      });
+    }
+  }
+}
+
+// 2-c) 3단계 조종사 G-LOC (시야 암전 / 레드아웃 / 일시적 조종불능 회복 연출)
+function drawGlocOverlay(ctx, W) {
+  const P = W && W.player;
+  if (!P || !P.alive) return;
+  const strain = clamp(P.gStrain || 0, 0, 1);
+  const neg = clamp(P.negStrain || 0, 0, 1);
+  const locT = P.gLocT || 0;
+  if (strain <= 0.08 && neg <= 0.12 && locT <= 0) return;
+
+  ctx.save();
+  const cx = VW / 2, cy = VH / 2;
+  const outerR = Math.hypot(cx, cy);
+
+  if (locT > 0) {
+    // 3단계: 완전 블랙아웃 (일시적 조종 불능 + 1G 자동 회복 중)
+    const blackoutAlpha = clamp(0.86 + Math.min(0.11, locT * 0.12), 0.72, 0.97);
+    ctx.fillStyle = `rgba(2, 4, 6, ${blackoutAlpha})`;
+    ctx.fillRect(0, 0, VW, VH);
+
+    const pulse = 0.65 + 0.35 * Math.sin(W.t * 10);
+    ctx.globalAlpha = pulse;
+    txt(ctx, 'G-LOC // PILOT UNCONSCIOUS', cx, cy - 18, '#ff4a5a', 'center', 22);
+    ctx.globalAlpha = 1;
+    txt(ctx, `AUTO-UNLOADING TO 1G — RECOVERING (${locT.toFixed(1)}s)`, cx, cy + 12, '#d6f0e4', 'center', 13);
+
+    const barW = 240, barH = 6;
+    const prog = clamp(1 - locT / 2.4, 0, 1);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(cx - barW / 2, cy + 28, barW, barH);
+    ctx.fillStyle = '#55d8ff';
+    ctx.fillRect(cx - barW / 2, cy + 28, barW * prog, barH);
+  } else {
+    // 1~2단계: 양(+)G 터널 시야 암전 또는 음(-)G 레드아웃 비네팅
+    if (strain > 0.08) {
+      const k = clamp((strain - 0.08) / 0.92, 0, 1);
+      const innerR = outerR * clamp(0.68 - k * 0.56, 0.08, 0.70);
+      const g = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+      g.addColorStop(0, `rgba(0, 0, 0, ${(k * k * 0.32).toFixed(3)})`);
+      g.addColorStop(0.62, `rgba(0, 0, 0, ${(k * 0.68).toFixed(3)})`);
+      g.addColorStop(1, `rgba(0, 0, 0, ${clamp(k * 0.95, 0, 0.95).toFixed(3)})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, VW, VH);
+    }
+    if (neg > 0.12) {
+      const k = clamp((neg - 0.12) / 0.88, 0, 1);
+      const innerR = outerR * clamp(0.66 - k * 0.44, 0.18, 0.68);
+      const g = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+      g.addColorStop(0, `rgba(170, 12, 16, ${(k * 0.18).toFixed(3)})`);
+      g.addColorStop(1, `rgba(185, 16, 20, ${clamp(k * 0.78, 0, 0.78).toFixed(3)})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, VW, VH);
+    }
+  }
+  ctx.restore();
 }
 
 // 3) 보스 체력 게이지 바 (중앙 상단 방위각 테이프 아래: 미션 5 에이스 / 미션 5.5 X-40 / 미션 6 AAS / 미션 7 알리콘)
 function drawBossStatusBar(ctx, W) {
   const cx = VW / 2, by = 68, bw = 430, bh = 32;
+  let drawnH = 0;
 
   if (W.mission === 6 && W.phase === 'ACE' && W.aceKey) {
     const ace = W.escorts.find((e) => e.alive && e.ace === W.aceKey);
-    if (!ace) return;
+    if (!ace) return 72;
     const frac = clamp(ace.hp / (ace.hpMax || 150), 0, 1);
     drawChamferBox(ctx, cx - bw / 2, by, bw, bh, 'rgba(20, 8, 10, 0.86)', '#ff4a4a', 7, 1.8);
     txtFit(ctx, `★ ACE TARGET: ${ace.callsign}`, cx - bw / 2 + 12, by + 13, bw - 130, '#ff8a8a', 'left', 12, 9);
     txtFit(ctx, `${Math.ceil(ace.hp)} / ${ace.hpMax} HP`, cx + bw / 2 - 12, by + 13, 106, '#fff', 'right', 12, 9);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - bw / 2 + 12, by + 18, bw - 24, 8);
     ctx.fillStyle = '#ff3a4a'; ctx.fillRect(cx - bw / 2 + 12, by + 18, (bw - 24) * frac, 8);
+    drawnH = bh;
   } else if (W.mission === 6.5) {
     const x40 = W.escorts.find((e) => e.alive && e.isX40);
-    if (!x40) return;
+    if (!x40) return 72;
     const hpFrac = clamp(x40.hp / (x40.hpMax || 400), 0, 1);
     const gFrac = clamp((x40.gLimit - 10) / 50, 0, 1);
     drawChamferBox(ctx, cx - bw / 2, by, bw, 42, 'rgba(22, 8, 14, 0.88)', '#ff3a5a', 7, 1.8);
@@ -3351,6 +3559,7 @@ function drawBossStatusBar(ctx, W) {
     ctx.fillStyle = '#ff3a4a'; ctx.fillRect(cx - bw / 2 + 12, by + 19, (bw - 24) * hpFrac, 7);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - bw / 2 + 12, by + 30, bw - 24, 5);
     ctx.fillStyle = '#55d8ff'; ctx.fillRect(cx - bw / 2 + 12, by + 30, (bw - 24) * gFrac, 5);
+    drawnH = 42;
   } else if (W.mission === 7 && W.aas && W.aas.alive) {
     const aas = W.aas;
     const core = aas.parts.find((p) => p.partType === 'bellyCore');
@@ -3372,6 +3581,7 @@ function drawBossStatusBar(ctx, W) {
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - bw / 2 + 12, by + 18, bw - 24, 8);
       ctx.fillStyle = '#4ad2ff'; ctx.fillRect(cx - bw / 2 + 12, by + 18, (bw - 24) * frac, 8);
     }
+    drawnH = bh;
   } else if (W.mission === 8 && W.sub && W.sub.alive) {
     const sub = W.sub;
     let title, curHp, maxHp, barCol;
@@ -3406,6 +3616,7 @@ function drawBossStatusBar(ctx, W) {
     txt(ctx, `${Math.ceil(curHp)} / ${maxHp} HP`, cx + bw / 2 - 12, by + 13, '#fff', 'right', 11);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - bw / 2 + 12, by + 18, bw - 24, 8);
     ctx.fillStyle = barCol; ctx.fillRect(cx - bw / 2 + 12, by + 18, (bw - 24) * frac, 8);
+    drawnH = bh;
   } else if (W.mission === 9 && W.xanxus && W.xanxus.alive) {
     const xb = W.xanxus;
     const distLim = Math.max(0, (xb.pos[2] - MISSION8.finalLimitZ) / 1000).toFixed(1);
@@ -3439,9 +3650,10 @@ function drawBossStatusBar(ctx, W) {
     txt(ctx, `${Math.ceil(curHp)} / ${maxHp} HP`, cx + bw / 2 - 12, by + 13, '#fff', 'right', 11);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - bw / 2 + 12, by + 18, bw - 24, 8);
     ctx.fillStyle = barCol; ctx.fillRect(cx - bw / 2 + 12, by + 18, (bw - 24) * frac, 8);
+    drawnH = bh;
   } else if (W.mission === 13) {
     const boss = W.escorts.find((e) => e.alive && e.isAdfx02);
-    if (!boss) return;
+    if (!boss) return 72;
     const hpFrac = clamp(boss.hp / (boss.hpMax || 480), 0, 1);
     const pName = boss.adfxPhase === 1 ? 'PHASE 1: ZOI-TLS LASER' : boss.adfxPhase === 2 ? 'PHASE 2: MPBM ROCKET BURST' : 'PHASE 3: IEPWS [HEAD-ON ONLY]';
     const bCol = boss.adfxPhase === 1 ? '#ff3a5a' : boss.adfxPhase === 2 ? '#ff9a3c' : '#55d8ff';
@@ -3452,6 +3664,7 @@ function drawBossStatusBar(ctx, W) {
     txt(ctx, `HP ${Math.ceil(boss.hp)}/${boss.hpMax}  |  V2 T-${v2Str}`, cx + bw / 2 - 12, by + 14, v2Sec <= 60 ? '#ff3a3a' : '#fff', 'right', 11);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - bw / 2 + 12, by + 20, bw - 24, 8);
     ctx.fillStyle = bCol; ctx.fillRect(cx - bw / 2 + 12, by + 20, (bw - 24) * hpFrac, 8);
+    drawnH = bh + 10;
   } else if (W.mission === 12 && W.stonehenge && W.stonehenge.alive) {
     const sh = W.stonehenge;
     const stacks = sh.stackCount || 0;
@@ -3465,6 +3678,7 @@ function drawBossStatusBar(ctx, W) {
     txt(ctx, `${stacks} / 7 STACKS`, cx + bw / 2 - 12, by + 13, '#fff', 'right', 11);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - bw / 2 + 12, by + 18, bw - 24, 8);
     ctx.fillStyle = barCol; ctx.fillRect(cx - bw / 2 + 12, by + 18, (bw - 24) * frac, 8);
+    drawnH = bh;
   } else if (W.mission === 10 && W.chandelier && W.chandelier.alive) {
     const ch = W.chandelier;
     let title, curHp, maxHp, barCol;
@@ -3495,7 +3709,9 @@ function drawBossStatusBar(ctx, W) {
     txt(ctx, `${Math.ceil(curHp)} / ${maxHp} HP`, cx + bw / 2 - 12, by + 13, '#fff', 'right', 11);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - bw / 2 + 12, by + 18, bw - 24, 8);
     ctx.fillStyle = barCol; ctx.fillRect(cx - bw / 2 + 12, by + 18, (bw - 24) * frac, 8);
+    drawnH = bh;
   }
+  return drawnH > 0 ? (by + drawnH + 8) : 72;
 }
 
 // 4) 좌상단 택티컬 미션 브리프 카드 + 우상단 난이도·체크포인트·센서 상태 배지
@@ -3687,26 +3903,27 @@ function drawTopTacticalHeader(ctx, W, P) {
     line2 = `[F7] 리스폰·보급  [F8] 무한탄약:${W.arenaInfAmmo ? 'ON' : 'OFF'}  [F9] 무적:${W.god ? 'ON' : 'OFF'}  [BS] 격납고`;
   }
 
-  // 좌상단 미션 카드 렌더링
+  // 좌상단 미션 카드 렌더링 (HUD 간소화 시 2줄 컴팩트 표시)
+  const hudCompact = !!(typeof window !== 'undefined' && window.USER_SETTINGS && window.USER_SETTINGS.hudCompact);
   const cardW = Math.min(430, Math.floor(VW * 0.34));
-  drawChamferBox(ctx, 16, 14, cardW, 64, 'rgba(6, 18, 14, 0.78)', accent, 8, 1.6);
+  const cardH = (hudCompact || !line2) ? 48 : 64;
+  drawChamferBox(ctx, 16, 14, cardW, cardH, 'rgba(6, 18, 14, 0.78)', accent, 8, 1.6);
   ctx.fillStyle = accent;
-  ctx.fillRect(16, 14, 4, 64);
+  ctx.fillRect(16, 14, 4, cardH);
   txtFit(ctx, mTitle, 28, 32, cardW - 20, accent, 'left', 13, 9.5);
   txtFit(ctx, line1, 28, 51, cardW - 20, '#e8f6ee', 'left', 12, 9);
-  if (line2) txtFit(ctx, line2, 28, 69, cardW - 20, '#8de4ff', 'left', 11, 8.5);
+  if (line2 && !hudCompact) txtFit(ctx, line2, 28, 69, cardW - 20, '#8de4ff', 'left', 11, 8.5);
 
   // 우상단 난이도 · 센서 · 기상/시각 · 체크포인트 카드 (PIP 카메라가 없을 때만 우상단에 표시, PIP 작동 시 좌상단 미션 카드 아래로 자동 이동)
   const pipActive = (W.guidedMissile && W.guidedMissile.alive) || (W.kh29Guide && W.kh29Guide.alive) || (P.ac && P.ac.hasTgp && (P.wsel === 5 || P.wsel === 6));
   const hasCp = !!(W.checkpoint && W.checkpoint.saved);
-  const showOmegaLine = !!(DIFF.omegaAi && W.omegaCmd && W.omegaCmd.status !== 'IDLE');
-  const badgeW = 264, badgeH = 56 + (hasCp ? 16 : 0) + (showOmegaLine ? 18 : 0);
+  const badgeW = 264, badgeH = (hudCompact ? 40 : 56) + (hasCp ? 16 : 0);
   const bx = pipActive ? 16 : (VW - badgeW - 16);
-  const by = pipActive ? 84 : 14;
+  const by = pipActive ? (14 + cardH + 6) : 14;
   const diffBadgeCol = { EASY: '#6cf', NORMAL: '#7dff8a', HARD: '#fa4', ACE: '#ff5a5a', APEX: '#e066ff', OMEGA: '#ff3399' }[DIFF.name] || '#7dff8a';
   drawChamferBox(ctx, bx, by, badgeW, badgeH, 'rgba(6, 18, 14, 0.78)', DIFF.omegaAi ? 'rgba(255, 51, 153, 0.65)' : 'rgba(125, 255, 138, 0.45)', 7, 1.4);
   const diffTag = DIFF.omegaAi
-    ? (W.omegaCmd && W.omegaCmd.status === 'FALLBACK' ? ' [FALLBACK]' : ' [AI CMD]')
+    ? ' [TAC CMD]'
     : (DIFF.apexAi ? ' [ADAPTIVE]' : DIFF.aceBfm ? ' [BFM]' : '');
   txtFit(ctx, `DIFF: ${DIFF.name}${diffTag}`, bx + 12, by + 17, badgeW * 0.60, diffBadgeCol, 'left', 12, 8.5);
   const R = P.radar;
@@ -3714,31 +3931,23 @@ function drawTopTacticalHeader(ctx, W, P) {
   const senCol = R.sensor === 'IRST' ? '#fa5' : R.sensor === 'OFF' ? '#aaa' : '#7dff8a';
   txtFit(ctx, senStr, bx + badgeW - 12, by + 17, badgeW * 0.36, senCol, 'right', 12, 9);
   txtFit(ctx, `SCORE / KILLS: ${W.kills}`, bx + 12, by + 33, badgeW - 24, '#cfe8d8', 'left', 11, 8.5);
-  if (W.env && typeof formatClockHHMM === 'function') {
+  if (!hudCompact && W.env && typeof formatClockHHMM === 'function') {
     const wt = (typeof WEATHER_TYPES !== 'undefined' && WEATHER_TYPES[W.env.weather]) || { short: W.env.weather };
     const tod = typeof getTimeOfDayLabel === 'function' ? getTimeOfDayLabel(W.env.clockMin).split(' ')[0] : '';
     const cloudTag = W.env.inCloud > 0.25 ? ' · [IN CLOUD]' : '';
     const wCol = W.env.weather === 'STORM' ? '#ff7a6a' : (W.env.weather === 'CLOUDY' || W.env.weather === 'CANYON_OVERCAST') ? '#ffd24a' : '#8de4ff';
     txtFit(ctx, `TIME ${formatClockHHMM(W.env.clockMin)} (${tod}) · ${wt.short}${cloudTag}`, bx + 12, by + 48, badgeW - 24, wCol, 'left', 10, 8);
   }
-  let extraY = by + 63;
   if (hasCp) {
-    txtFit(ctx, `✓ CP: ${W.checkpoint.label}`, bx + 12, extraY, badgeW - 24, '#6cf', 'left', 11, 8.5);
-    extraY += 16;
-  }
-  if (showOmegaLine) {
-    const oc = W.omegaCmd;
-    const isFb = oc.status === 'FALLBACK';
-    const cmdLine = oc.status === 'PENDING'
-      ? 'OMEGA 지휘관 링크 동기화 중...'
-      : `${isFb ? 'LOCAL' : 'GEMINI'} [${oc.directive}]: ${oc.radioCallout || ''}`;
-    txtFit(ctx, cmdLine, bx + 12, extraY, badgeW - 24, isFb ? '#ffd24a' : '#ff99cc', 'left', 9.8, 7.8);
+    txtFit(ctx, `✓ CP: ${W.checkpoint.label}`, bx + 12, by + (hudCompact ? 48 : 63), badgeW - 24, '#6cf', 'left', 11, 8.5);
   }
 }
 
 // 5) 하단 좌측(레이더 옆) 기체 상태 대시보드 패널 (HP 바, 스로틀/AB 바, 연료 바, 기어/FCS/TVC/CM 슬롯)
 function drawAircraftStatusPanel(ctx, W, P) {
-  const px = 250, py = VH - 175, pw = 246, ph = 155;
+  const hudCompact = !!(typeof window !== 'undefined' && window.USER_SETTINGS && window.USER_SETTINGS.hudCompact);
+  const ph = hudCompact ? 124 : 155;
+  const px = 250, py = VH - ph - 20, pw = 246;
   drawChamferBox(ctx, px, py, pw, ph, 'rgba(5, 16, 12, 0.82)', 'rgba(90, 200, 135, 0.5)', 9, 1.5);
 
   // 헤더: 기체명 + 스텔스/무장창 상태
@@ -3791,13 +4000,22 @@ function drawAircraftStatusPanel(ctx, W, P) {
     txtFit(ctx, sumObj.text, rx, py + 93, rw, sumObj.col, 'left', 10, 8);
   }
 
-  // (d) 기만체(CM) 슬롯 박스 & DIRCM / ECM 상태
+  // (d) 기만체(CM) 플레어/채프 분리 탄창 & 모드(,)/살보(.)/슬롯 상태
+  if (typeof ensureSplitCm === 'function') ensureSplitCm(P);
+  const flrCnt = typeof P.st.flare === 'number' ? P.st.flare : P.st.cm;
+  const chfCnt = typeof P.st.chaff === 'number' ? P.st.chaff : P.st.cm;
+  const cmMode = P.cmMode || 'AUTO';
+  const cmProg = P.cmProg || 'STD';
   const cmSlots = P.cmReady || Array((P.ac && P.ac.cmSlots) || CM_BUNDLE.playerSlots).fill(0);
-  const cmStatus = cmSlots.map((r) => (W.t >= r ? '■' : Math.ceil(r - W.t) + 's')).join(' ');
-  txtFit(ctx, `CM FLARE/CHAFF: ${P.st.cm}`, bx, py + 113, bw * 0.62, '#cfe8d8', 'left', 11, 8.5);
-  txtFit(ctx, `[${cmStatus}]`, bx + bw, py + 113, bw * 0.36, '#7dff8a', 'right', 11, 8.5);
+  const readyN = cmSlots.filter((r) => W.t >= r).length;
+  const cmCol = Math.min(flrCnt, chfCnt) <= 0 ? '#ff5555' : Math.min(flrCnt, chfCnt) <= 4 ? '#ffaa44' : '#cfe8d8';
+  const progCol = (P.cmBurstLeft || 0) > 0 ? '#ffea55' : cmProg === 'BURST' ? '#55d8ff' : '#7dff8a';
+  txtFit(ctx, `FLR ${flrCnt} · CHF ${chfCnt}`, bx, py + 113, bw * 0.46, cmCol, 'left', 11, 8.5);
+  txtFit(ctx, `[${cmMode}·${(P.cmBurstLeft || 0) > 0 ? 'SALVO' : cmProg}] ${readyN}/${cmSlots.length}`, bx + bw, py + 113, bw * 0.52, progCol, 'right', 10.5, 8);
 
-  // (e) 하단 시스템 알약 배지들 (FCS / GEAR / FLAP / TVC·AOA / SPDBRK / SWEEP / G-EFF)
+  if (hudCompact) return;
+
+  // (e) 하단 시스템 상태 배지들 (FCS / GEAR / FLAP / TVC·AOA / SPDBRK / SWEEP / G-EFF)
   const fMode = P.flapMode || 'UP', fAct = P.activeFlap || fMode;
   const fShort = (typeof FLAP_SPEC !== 'undefined' && FLAP_SPEC.modes[fAct]) ? FLAP_SPEC.modes[fAct].short : fAct;
   const flapLabel = fMode === 'AUTO' ? `FLP:A[${fShort}]` : `FLP:${fShort}`;
@@ -3863,7 +4081,7 @@ function drawWeaponRackPanel(ctx, W, P) {
     [5, '20mm M61 HE (풀연사)', P.st.gun || 0, '20MM'],
   ] : [
     [1, P.slot1 ? wpnDisplayName(P, P.slot1) : wpnDisplayName(P, 'aim9'), P.st.aim9, 'IR'],
-    [2, P.slot2 ? wpnDisplayName(P, P.slot2) : (P.ac.ammoNames && P.ac.ammoNames.aim120) || 'AIM-120C', P.st.aim120, 'ARH'],
+    [2, P.slot2 ? wpnDisplayName(P, P.slot2) : (P.ac.ammoNames && P.ac.ammoNames.aim120) || 'AIM-120C', P.st.aim120, (P.slot2 && WPN[P.slot2] && WPN[P.slot2].seek === 'IR') ? 'IR-BVR' : 'ARH'],
     [3, P.slot3 ? WPN[P.slot3].name : 'AIM-7M', P.st.aim7, 'BVR'],
     [4, (P.ac.hasRearTurret && P.turret)
       ? (P.turret.reloadT > 0 ? `GSh-23 (장전 ${Math.ceil(P.turret.reloadT)}s)` : `GSh-23 [${P.turret.mode}]`)
@@ -3954,7 +4172,7 @@ function drawWeaponRackPanel(ctx, W, P) {
   }
 }
 
-// 7) 중앙 상단 전술 경보(Master Caution / Missile / Railgun) 배너
+// 7) 중앙 상단 전술 경보(Master Caution / Missile / Railgun) 배너 — 동적 수직 커서 + 최대 3개 우선순위 제한
 function drawTacticalWarnings(ctx, W, P) {
   const alt = P.pos[1];
   const warn = [];
@@ -3969,16 +4187,17 @@ function drawTacticalWarnings(ctx, W, P) {
     }
   }
   W.railgunWarn = railgunWarn;
-  if (railgunWarn || W.subRailWarn) warn.push(['⚠ RAILGUN LOCK — EVADE SECTOR!', '#ff2233']);
-  else if (W.tlsWarn) warn.push(['⚠ AAS FORWARD TLS LASER LOCK!', '#ff2266']);
-  else if (W.rwr.some((r) => r.missile)) warn.push(['⚠ MISSILE ALERT — DEPLOY CM / EVADE', '#ff3333']);
-  if (W.ground.some((g) => g.alive && (g.kind === 'sam' || g.kind === 'ship') && g.state === 'LOCK')) warn.push(['SAM RADAR LOCK', '#ff6644']);
-  if (P.aoa > swingAero(P).aStall && !P.onGround) warn.push(['STALL WARNING', '#ffaa33']);
-  if (!P.onGround && terrainH(P.pos[0] + P.vel[0] * 5, P.pos[2] + P.vel[2] * 5) > alt - 80 && alt - terrainH(P.pos[0], P.pos[2]) < 1500 && P.vel[1] < 20) warn.push(['PULL UP // TERRAIN', '#ff3333']);
-  if (P.fuel < 1000) warn.push(['LOW FUEL', '#ffaa33']);
-  if (!P.fcs && Math.abs(P.G) > 9) warn.push(['OVER-G STRUCTURE', '#ff3333']);
-  if (W.phase === 'LANDING' && !P.gear && alt < 600) warn.push(['LOWER LANDING GEAR [G]', '#ffaa33']);
-  if (W.mission === 6 && W.altWarnT > 0) warn.push(['ALTITUDE LIMIT BREACH!', '#ff3333']);
+  if (railgunWarn || W.subRailWarn) warn.push(['⚠ RAILGUN LOCK — EVADE SECTOR!', '#ff2233', 100]);
+  else if (W.tlsWarn) warn.push(['⚠ AAS FORWARD TLS LASER LOCK!', '#ff2266', 100]);
+  else if (W.rwr.some((r) => r.missile)) warn.push(['⚠ MISSILE ALERT — DEPLOY CM / EVADE', '#ff3333', 95]);
+  if (W.ground.some((g) => g.alive && (g.kind === 'sam' || g.kind === 'ship') && g.state === 'LOCK')) warn.push(['SAM RADAR LOCK', '#ff6644', 80]);
+  if (Math.abs(P.aoa) > 90 * D2R && !P.onGround && V.len(P.vel) > 13) warn.push(['REVERSE AIRFLOW // TAILSLIDE', '#ff4444', 78]);
+  else if (Math.abs(P.aoa) > swingAero(P).aStall && !P.onGround) warn.push(['STALL WARNING', '#ffaa33', 70]);
+  if (!P.onGround && terrainH(P.pos[0] + P.vel[0] * 5, P.pos[2] + P.vel[2] * 5) > alt - 80 && alt - terrainH(P.pos[0], P.pos[2]) < 1500 && P.vel[1] < 20) warn.push(['PULL UP // TERRAIN', '#ff3333', 92]);
+  if (P.fuel < 1000) warn.push(['LOW FUEL', '#ffaa33', 55]);
+  if (!P.fcs && Math.abs(P.G) > 9) warn.push(['OVER-G STRUCTURE', '#ff3333', 75]);
+  if (W.phase === 'LANDING' && !P.gear && alt < 600) warn.push(['LOWER LANDING GEAR [G]', '#ffaa33', 60]);
+  if (W.mission === 6 && W.altWarnT > 0) warn.push(['ALTITUDE LIMIT BREACH!', '#ff3333', 88]);
   const adfxBoss = W.escorts.find((e) => e.alive && e.isAdfx02);
   if (adfxBoss && adfxBoss.tls && (adfxBoss.tls.state === 'CHARGE' || adfxBoss.tls.state === 'FIRE')) {
     const podPos = V.add(adfxBoss.pos, V.add(V.mul(adfxBoss.u, 1.35), V.mul(adfxBoss.f, 1.5)));
@@ -3986,30 +4205,52 @@ function drawTacticalWarnings(ctx, W, P) {
     if (projL > 0 && projL <= ADFX_TLS_SPEC.range) {
       const perpD = V.dist(P.pos, V.madd(podPos, adfxBoss.tls.aimDir, projL));
       if (perpD <= ADFX_TLS_SPEC.warnConeR) {
-        warn.push([`⚠ PIXY ZOI-TLS LASER ${adfxBoss.tls.state === 'FIRE' ? 'SWEEPING!' : 'CHARGING!'} EVADE VERTICALLY!`, '#ff2255']);
+        warn.push([`⚠ PIXY ZOI-TLS LASER ${adfxBoss.tls.state === 'FIRE' ? 'SWEEPING!' : 'CHARGING!'} EVADE VERTICALLY!`, '#ff2255', 100]);
       }
     }
   }
+  if (P.gLocT > 0) warn.push([`G-LOC RECOVERY (${P.gLocT.toFixed(1)}s)`, '#ff3344', 96]);
+  else if ((P.gInputMul || 1) < 0.90) warn.push(['G-STRAIN // STICK SLUGGISH', '#ffaa33', 82]);
   if (P.iepwsT > 0) {
-    warn.push([`⚡ IEPWS REAR ECM+DIRCM ACTIVE (${P.iepwsT.toFixed(1)}s — REAR LOCK IMMUNE)`, '#55d8ff']);
+    warn.push([`⚡ IEPWS REAR ECM+DIRCM ACTIVE (${P.iepwsT.toFixed(1)}s — REAR LOCK IMMUNE)`, '#55d8ff', 50]);
   }
   if (W.mission === 12 && !W.shZoneOpened && W.shAltBreachT > 0) {
-    warn.push([`⚠ ALTITUDE > 600M! DESCEND NOW (${Math.max(0, MISSION12.altBreachFailT - W.shAltBreachT).toFixed(1)}s)`, '#ff2233']);
+    warn.push([`⚠ ALTITUDE > 600M! DESCEND NOW (${Math.max(0, MISSION12.altBreachFailT - W.shAltBreachT).toFixed(1)}s)`, '#ff2233', 92]);
   }
 
-  const baseY = (W.mission === 7 || W.mission === 8 || W.mission === 9 || W.mission === 10 || W.mission === 12 || W.mission === 6.5 || (W.mission === 6 && W.phase === 'ACE')) ? 116 : 74;
-  warn.forEach(([s, c], i) => {
+  // 조종석 마스터 코션(Betty / Rita) 점멸 배지 (상단 방위각 테이프 우측)
+  if ((W._masterCautionT || 0) > 0 && W._masterCautionLabel) {
+    const blinkOn = ((W.t * 6) | 0) % 2 === 0;
+    const mcW = 196, mcH = 22;
+    const mcX = Math.min(VW - mcW - 286, VW / 2 + 195);
+    const mcY = 18;
+    if (mcX > VW / 2 + 135) {
+      drawChamferBox(ctx, mcX, mcY, mcW, mcH, blinkOn ? 'rgba(84, 48, 8, 0.92)' : 'rgba(34, 22, 6, 0.84)', blinkOn ? '#ffd24a' : '#b8882a', 4, 1.6);
+      txtFit(ctx, `▲ ${W._masterCautionLabel}`, mcX + mcW / 2, mcY + 15, mcW - 14, blinkOn ? '#fff2b2' : '#ffd24a', 'center', 10.5, 8);
+    }
+  }
+
+  warn.sort((a, b) => b[2] - a[2]);
+  const shown = warn.slice(0, 3);
+  const extra = Math.max(0, warn.length - shown.length);
+  const baseY = W._hudTopY || 72;
+  shown.forEach(([s, c], i) => {
     const isCrit = s.includes('MISSILE') || s.includes('RAILGUN') || s.includes('PULL UP') || s.includes('TLS');
     if (isCrit && ((W.t * 7) | 0) % 2 !== 0) return;
+    const label = (i === shown.length - 1 && extra > 0) ? `${s}  (+${extra})` : s;
     const wy = baseY + i * 28;
-    const bw = Math.min(VW - 40, Math.max(240, Math.ceil(measureTxtW(ctx, s, 14)) + 36));
+    const bw = Math.min(VW - 40, Math.max(240, Math.ceil(measureTxtW(ctx, label, 14)) + 36));
     drawChamferBox(ctx, VW / 2 - bw / 2, wy, bw, 24, 'rgba(28, 6, 8, 0.85)', c, 5, 1.8);
-    txtFit(ctx, s, VW / 2, wy + 17, bw - 22, c, 'center', 14, 9.5);
+    txtFit(ctx, label, VW / 2, wy + 17, bw - 22, c, 'center', 14, 9.5);
   });
+  if (shown.length > 0) {
+    W._hudTopY = baseY + shown.length * 28 + 4;
+  }
 }
 
 function drawHud(ctx, W, view) {
   const P = W.player, spd = V.len(P.vel);
+  const hudCompact = !!(typeof window !== 'undefined' && window.USER_SETTINGS && window.USER_SETTINGS.hudCompact);
   resetHudLabelDeconflict();
   ctx.save();
   drawPitchLadder(ctx, P);
@@ -4018,21 +4259,6 @@ function drawHud(ctx, W, view) {
   drawAgmReticle(ctx, W);
   drawKh59Hint(ctx, W);
   drawAoaLimiterEvadeHud(ctx, W, P);
-  if (P && P.alive && P.ac && P.ac.hasViff && ((P.viffAngle || 0) > 0.5 || (P.viffTarget || 0) > 0)) {
-    const curA = (P.viffAngle || 0).toFixed(0);
-    const tgtA = (P.viffTarget || 0).toFixed(0);
-    const modeStr = P.viffTarget === 90 ? 'VTOL & VIFF (90°)' : P.viffTarget === 45 ? 'STOL & VIFF (45°)' : 'CRUISE (0° 복귀중)';
-    const mKg = massKg(P), wtN = mKg * G0;
-    const maxVertN = (P.ac.stovlMaxN || P.ac.wetN) * Math.sin((P.viffAngle || 0) * D2R);
-    const curTwPct = Math.round(((P.viffTwRatio || 0) * 100));
-    const maxTwPct = Math.round((maxVertN / Math.max(1, wtN)) * 100);
-    const canVtol = maxTwPct >= 100;
-    const bCol = P.viffTarget === 90 ? (canVtol ? '#ffd24a' : '#ff6a4a') : '#55d8ff';
-    const viffStr = `⚡ 3BSM NOZZLE ${curA}° (목표 ${tgtA}° · ${modeStr})  |  수직 T/W: 현재 ${curTwPct}% / 최대 ${maxTwPct}% ${P.viffTarget === 90 ? (canVtol ? '[VTOL 가능]' : '[중량초과:STOL필요]') : ''}`;
-    const viffW = Math.min(VW - 40, Math.max(460, Math.ceil(measureTxtW(ctx, viffStr, 12)) + 32));
-    drawChamferBox(ctx, VW / 2 - viffW / 2, 96, viffW, 30, 'rgba(6, 20, 26, 0.86)', bCol, 6, 1.8);
-    txtFit(ctx, viffStr, VW / 2, 115, viffW - 22, bCol, 'center', 12, 9);
-  }
 
   // FPM(비행경로벡터) & 기수 보어사이트 십자(W자형 건 크로스)
   const fp = spd > 5 ? dirScr(P.vel) : null;
@@ -4088,7 +4314,8 @@ function drawHud(ctx, W, view) {
     const distLabel = noRng
       ? (P.ac.eotsRange ? `EOTS ${approxKm}${stale ? ' ?' : ''}` : `IRST --- km${stale ? ' ?' : ''}`)
       : `${(d / 1000).toFixed(1)}km${stale ? ' ?' : ''}`;
-    const lines = (tr.tws || sel || stt) ? [distLabel] : [], x = s[0] + sz + 7;
+    const showDistTag = (sel || stt) || (tr.tws && (!hudCompact || d < 8000));
+    const lines = showDistTag ? [distLabel] : [], x = s[0] + sz + 7;
     if (sel || stt) {
       const rv = V.sub(tr.vel, P.vel), rr = rangeRate(P.pos, P.vel, est, tr.vel);
       const tName = tr.e.callsign || (tr.e.kind === 'bomber' ? 'BOMBER' : (ENEMY_TYPES[tr.e.code] ? ENEMY_TYPES[tr.e.code].name : 'FIGHTER'));
@@ -4109,7 +4336,7 @@ function drawHud(ctx, W, view) {
       }
     }
     lines.forEach((l, i) => txt(ctx, l, x, s[1] - 2 + i * 15, sel && !stt ? '#ffea55' : GRN, 'left', 12));
-    const aesaSt = (stt && P.ac.aesaSpotJam && typeof aesaSpotJamState === 'function') ? aesaSpotJamState(W, e) : 'NONE';
+    const aesaSt = (stt && P.ac.aesaSpotJam && typeof aesaSpotJamState === 'function') ? aesaSpotJamState(W, tr.e) : 'NONE';
     if (aesaSt === 'JAMMED') {
       txt(ctx, `⚡ AESA JAMMED [RADAR BLIND · PRIMARY]`, s[0], s[1] - sz - 13, '#55ffff', 'center', 11);
     } else if (aesaSt === 'BURN_THROUGH') {
@@ -4128,23 +4355,45 @@ function drawHud(ctx, W, view) {
   drawGunSight(ctx, W);
   if (typeof drawRearTurretHud === 'function') drawRearTurretHud(ctx, W, P);
 
-  // 새로 개편된 택티컬 HUD 프레임 요소들
+  // 택티컬 HUD 프레임 요소들 + 중앙 상단 동적 스택 커서(W._hudTopY)로 겹침 원천 차단
   drawCompassTape(ctx, W, P);
   drawTopTacticalHeader(ctx, W, P);
-  drawBossStatusBar(ctx, W);
+  W._hudTopY = drawBossStatusBar(ctx, W) || 72;
+
+  if (P && P.alive && P.ac && P.ac.hasViff && ((P.viffAngle || 0) > 0.5 || (P.viffTarget || 0) > 0)) {
+    const curA = (P.viffAngle || 0).toFixed(0);
+    const tgtA = (P.viffTarget || 0).toFixed(0);
+    const modeStr = P.viffTarget === 90 ? 'VTOL & VIFF (90°)' : P.viffTarget === 45 ? 'STOL & VIFF (45°)' : 'CRUISE (0° 복귀중)';
+    const mKg = massKg(P), wtN = mKg * G0;
+    const maxVertN = (P.ac.stovlMaxN || P.ac.wetN) * Math.sin((P.viffAngle || 0) * D2R);
+    const curTwPct = Math.round(((P.viffTwRatio || 0) * 100));
+    const maxTwPct = Math.round((maxVertN / Math.max(1, wtN)) * 100);
+    const canVtol = maxTwPct >= 100;
+    const bCol = P.viffTarget === 90 ? (canVtol ? '#ffd24a' : '#ff6a4a') : '#55d8ff';
+    const viffStr = `⚡ 3BSM NOZZLE ${curA}° (목표 ${tgtA}° · ${modeStr})  |  수직 T/W: 현재 ${curTwPct}% / 최대 ${maxTwPct}% ${P.viffTarget === 90 ? (canVtol ? '[VTOL 가능]' : '[중량초과:STOL필요]') : ''}`;
+    const viffW = Math.min(VW - 40, Math.max(460, Math.ceil(measureTxtW(ctx, viffStr, 12)) + 32));
+    const vy = W._hudTopY;
+    drawChamferBox(ctx, VW / 2 - viffW / 2, vy, viffW, 30, 'rgba(6, 20, 26, 0.86)', bCol, 6, 1.8);
+    txtFit(ctx, viffStr, VW / 2, vy + 19, viffW - 22, bCol, 'center', 12, 9);
+    W._hudTopY = vy + 36;
+  }
+
   drawFlightTapes(ctx, W, P);
+  drawBvrDlzAndTti(ctx, W, P);
   drawAircraftStatusPanel(ctx, W, P);
   drawWeaponRackPanel(ctx, W, P);
   drawTacticalWarnings(ctx, W, P);
 
-  // 미사일 TTI & IR LOCK 표시
-  let best = null;
-  for (const m of W.missiles) if (m.owner === P && m.alive && !m.lost) {
-    const d = V.dist(m.pos, m.tgt.pos), cl = -rangeRate(m.pos, m.vel, m.tgt.pos, m.tgt.vel);
-    if (cl > 50) { const t = d / cl; if (!best || t < best) best = t; }
+  // 미사일 TTI (BVR TTI 패널 미표시 시 폴백) & IR LOCK 표시
+  if (!W._hasDlzTtiPanel) {
+    let best = null;
+    for (const m of W.missiles) if (m.owner === P && m.alive && !m.lost) {
+      const d = V.dist(m.pos, m.tgt.pos), cl = -rangeRate(m.pos, m.vel, m.tgt.pos, m.tgt.vel);
+      if (cl > 50) { const t = d / cl; if (!best || t < best) best = t; }
+    }
+    if (best != null) txt(ctx, `MSL TTI ${best.toFixed(1)}s`, VW / 2, VH / 2 + 135, '#ffea55', 'center', 16);
   }
-  if (best != null) txt(ctx, `MSL TTI ${best.toFixed(1)}s`, VW / 2, VH / 2 + 135, '#ffea55', 'center', 16);
-  if (W.irLock) txt(ctx, '◀ IR SEEKER LOCK ▶', VW / 2, VH / 2 - 125, '#ffea55', 'center', 16);
+  if (W.irLock) txt(ctx, P.wsel === 2 && P.slot2 === 'r27et' ? '◀ R-27ET IR LOCK (LOBL) ▶' : '◀ IR SEEKER LOCK ▶', VW / 2, VH / 2 - 125, '#ffea55', 'center', 16);
 
   // Kh-29TE 비행 상태
   if (P.hasKh29) (W.kh29s || []).filter((m) => m.alive).forEach((m, i) => {
@@ -4159,32 +4408,37 @@ function drawHud(ctx, W, view) {
   if (P.rsT > 0) {
     const sys = P.subsys;
     const tMul = P.resupplyTimeMul || 1.0;
-    const rearmReq = ((typeof SUBSYS_SPEC !== 'undefined' && SUBSYS_SPEC.rearmHoldT) || 4.0) * tMul;
+    const baseRearmT = (typeof isHardcoreApexDiff === 'function' && isHardcoreApexDiff())
+      ? ((typeof SUBSYS_SPEC !== 'undefined' && SUBSYS_SPEC.rearmHoldT) || 4.0)
+      : 2.5;
+    const rearmReq = baseRearmT * tMul;
     const isStage2 = !!(sys && sys.rearmDone);
     const remRep = (typeof calcTotalRepairTime === 'function') ? calcTotalRepairTime(P) : 0;
     drawChamferBox(ctx, VW / 2 - 240, VH * 0.36 - 30, 480, 52, 'rgba(8, 28, 36, 0.92)', isStage2 ? '#7dff8a' : '#5cf', 7, 2);
     if (!isStage2) {
       txt(ctx, `[1단계] 긴급 무장·연료 보급 중 ${P.rsT.toFixed(1)} / ${rearmReq.toFixed(1)}s${tMul < 1 ? ' (3-WIRE -50%)' : ''}`, VW / 2, VH * 0.36 - 6, '#8de4ff', 'center', 15);
-      txt(ctx, remRep > 0.05 ? `4초 보급 완료 즉시 이륙 가능  |  계속 정지 시 기체 수리(+${remRep.toFixed(1)}s)` : '완료 즉시 이륙 가능', VW / 2, VH * 0.36 + 14, '#cfe8ff', 'center', 12);
+      txt(ctx, remRep > 0.05 ? `${rearmReq.toFixed(1)}초 보급 완료 즉시 이륙 가능  |  계속 정지 시 기체 수리(+${remRep.toFixed(1)}s)` : '완료 즉시 이륙 가능', VW / 2, VH * 0.36 + 14, '#cfe8ff', 'center', 12);
     } else {
       txt(ctx, `[2단계] 기체 부위별 정밀 수리 중 (남은 수리시간 ${remRep.toFixed(1)}s)`, VW / 2, VH * 0.36 - 6, '#7dff8a', 'center', 15);
       txt(ctx, '✓ 무장·연료 보급 완료! 지금 바로 스로틀(Space)을 올려 이륙할 수 있습니다 (콕핏은 수리 불가)', VW / 2, VH * 0.36 + 14, '#ffea55', 'center', 12);
     }
   }
 
-  // 시스템 알림 로그 (우상단 혹은 중앙 하단 위쪽에 반투명 토스트로 깔끔하게 정렬)
+  // 시스템 알림 로그 (동적 커서 아래 최대 2줄 반투명 토스트로 겹침 방지)
   if (W.msgs.length > 0) {
-    const msgY0 = (W.mission === 7 || W.mission === 8 || W.mission === 6.5) ? 148 : 112;
-    W.msgs.forEach((m, i) => {
-      const mw = Math.min(VW - 80, Math.max(300, m.text.length * 11 + 36));
+    const shownMsgs = W.msgs.slice(-2);
+    const msgY0 = (W._hudTopY || 96) + 14;
+    shownMsgs.forEach((m, i) => {
+      const mw = Math.min(VW - 80, Math.max(300, Math.ceil(measureTxtW(ctx, m.text, 13)) + 34));
       const my = msgY0 + i * 24;
       ctx.fillStyle = 'rgba(4, 14, 10, 0.72)';
       ctx.fillRect(VW / 2 - mw / 2, my - 15, mw, 21);
       ctx.strokeStyle = 'rgba(125, 255, 138, 0.35)';
       ctx.lineWidth = 1;
       ctx.strokeRect(VW / 2 - mw / 2, my - 15, mw, 21);
-      txt(ctx, m.text, VW / 2, my, '#f0fff4', 'center', 13);
+      txtFit(ctx, m.text, VW / 2, my, mw - 20, '#f0fff4', 'center', 13, 9.5);
     });
+    W._hudTopY = msgY0 + shownMsgs.length * 24 + 2;
   }
 
   drawWingmen(ctx, W);
@@ -4215,10 +4469,10 @@ function drawHud(ctx, W, view) {
     const k = 1 - (W.t - W.callout.t) / 1.8;
     ctx.save();
     ctx.globalAlpha = Math.min(1, k * 2.5);
-    const cw = Math.max(260, W.callout.text.length * 15 + 48);
-    const cy = VH * 0.24;
+    const cw = Math.min(VW - 60, Math.max(260, Math.ceil(measureTxtW(ctx, W.callout.text, 24)) + 48));
+    const cy = Math.max(VH * 0.24, (W._hudTopY || 120) + 34);
     drawChamferBox(ctx, VW / 2 - cw / 2, cy - 28, cw, 38, 'rgba(6, 18, 14, 0.85)', W.callout.col || '#fff', 8, 2);
-    txt(ctx, W.callout.text, VW / 2, cy - 2, W.callout.col, 'center', 24);
+    txtFit(ctx, W.callout.text, VW / 2, cy - 2, cw - 24, W.callout.col, 'center', 24, 14);
     ctx.restore();
   }
   if (W.t - W.gunHitT < 0.2) {
@@ -4403,8 +4657,301 @@ function drawRadar(ctx, W) {
   }
 }
 
-// 10) 우하단 RWR 위협 경보기 (방위 눈금 + 내 기체 실루엣 + 위협 방향 벡터 라인)
+// 10-A) 동구권 구형 아날로그 RWR — SPO-15LM "베료자(Beryoza)" 충실 구현 (도면 A~I 전체 반영)
+function drawRwrSpo15(ctx, W) {
+  const bw = 180, bh = 212;
+  const bx = VW - bw - 14, by = VH - bh - 12;
+  const cx = bx + bw / 2, cy = by + 84;
+  const rwr = W.rwr || [];
+
+  // 주위협 1기 선정 (미사일 발사 > STT 록온 > 최고 신호강도 RWS)
+  const scoreOf = (it) => {
+    if (it.missile && !it.irMissile) return 3000 + (it.pwr || 0) * 1000 - (it.d || 0) * 0.001;
+    if (!it.missile && it.mode === 'STT') return 2000 + (it.pwr || 0) * 1000 - (it.d || 0) * 0.001;
+    if (!it.missile) return 1000 + (it.pwr || 0) * 1000 - (it.d || 0) * 0.001;
+    return 0;
+  };
+  let primary = null, bestScore = 0;
+  for (let i = 0; i < rwr.length; i++) {
+    const it = rwr[i];
+    if (it.irMissile && it.maws) continue; // SPO-15LM은 레이더 경보 계기
+    const sc = scoreOf(it);
+    if (sc > bestScore) { bestScore = sc; primary = it; }
+  }
+  const hasRadarLaunch = rwr.some((it) => it.missile && !it.irMissile);
+  const launchBlink = hasRadarLaunch && (((W.t * 6) | 0) % 2 === 0);
+
+  // 방위각 -> SPO-15LM 이산 램프 구간 매핑 (L/R 10,30,50,90 + 후방 좌/우)
+  const sectorKeys = (brgRad) => {
+    let deg = ((brgRad * R2D) % 360 + 540) % 360 - 180; // [-180, +180]
+    const abs = Math.abs(deg);
+    const side = deg < 0 ? 'L' : 'R';
+    if (abs <= 5) return ['L10', 'R10'];
+    if (abs <= 15) return [side + '10'];
+    if (abs <= 22) return [side + '10', side + '30'];
+    if (abs <= 38) return [side + '30'];
+    if (abs <= 44) return [side + '30', side + '50'];
+    if (abs <= 65) return [side + '50'];
+    if (abs <= 75) return [side + '50', side + '90'];
+    if (abs <= 105) return [side + '90'];
+    if (abs >= 165) return ['LR', 'RR'];
+    return [side + 'R'];
+  };
+
+  const primLamps = new Set(primary ? sectorKeys(primary.brg || 0) : []);
+  const secLamps = new Set();
+  const activeCats = new Set();
+  for (let i = 0; i < rwr.length; i++) {
+    const it = rwr[i];
+    if (it.irMissile && it.maws) continue;
+    const cat = it.cat || (it.code === 'S' ? 'X' : 'П');
+    activeCats.add(cat);
+    if (it !== primary) {
+      for (const k of sectorKeys(it.brg || 0)) secLamps.add(k);
+    }
+  }
+  const primCat = primary ? (primary.cat || (primary.code === 'S' ? 'X' : 'П')) : null;
+
+  const dialPt = (degCw, rad) => {
+    const a = degCw * D2R;
+    return [cx + Math.sin(a) * rad, cy - Math.cos(a) * rad];
+  };
+
+  ctx.save();
+
+  // 무광 흑요석 계기 하우징 (둥근 모서리 + 코너 볼트)
+  const rCorn = 12;
+  ctx.beginPath();
+  ctx.moveTo(bx + rCorn, by);
+  ctx.lineTo(bx + bw - rCorn, by);
+  ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + rCorn);
+  ctx.lineTo(bx + bw, by + bh - rCorn);
+  ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - rCorn, by + bh);
+  ctx.lineTo(bx + rCorn, by + bh);
+  ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - rCorn);
+  ctx.lineTo(bx, by + rCorn);
+  ctx.quadraticCurveTo(bx, by, bx + rCorn, by);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(7, 10, 12, 0.94)';
+  ctx.fill();
+  ctx.strokeStyle = launchBlink ? '#ff3a3a' : 'rgba(92, 108, 114, 0.72)';
+  ctx.lineWidth = launchBlink ? 2.2 : 1.5;
+  ctx.stroke();
+
+  // 미세 계기 식별 각인
+  txt(ctx, 'СПО-15', bx + 9, by + 13, 'rgba(130, 146, 152, 0.55)', 'left', 8);
+
+  // [G] 중앙 미사일 발사 적색 점멸 원반 (자함 실루엣 배면)
+  ctx.beginPath();
+  ctx.arc(cx, cy, 27, 0, Math.PI * 2);
+  if (launchBlink) {
+    ctx.fillStyle = '#ff2222';
+    ctx.shadowColor = '#ff2222';
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  } else {
+    ctx.fillStyle = hasRadarLaunch ? 'rgba(120, 22, 22, 0.55)' : 'rgba(52, 16, 16, 0.34)';
+    ctx.fill();
+  }
+
+  // [D] 주위협 상대 신호강도 링 (15개 캡슐 세그먼트, 자함 마커 E에서 시계방향 점등)
+  const litSegs = primary ? clamp(Math.round((primary.pwr || 0.2) * 15), 1, 15) : 0;
+  const rPwr = 39;
+  for (let k = 0; k < 15; k++) {
+    const midDeg = (k - 7) * 21; // -147°(좌하단) -> 0°(상단) -> +147°(우하단)
+    const a0 = (midDeg - 6.8 - 90) * D2R;
+    const a1 = (midDeg + 6.8 - 90) * D2R;
+    const on = k < litSegs;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rPwr, a0, a1);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 6.2;
+    ctx.strokeStyle = on ? '#ffe033' : '#353b3f';
+    if (on) { ctx.shadowColor = 'rgba(255, 224, 51, 0.55)'; ctx.shadowBlur = 5; }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  ctx.lineCap = 'butt';
+
+  // [E] 자함 기준 마커 (좌하단 신호강도 시작점 황색 소형 삼각형)
+  const [ex, ey] = dialPt(-160, 41);
+  ctx.fillStyle = '#ffe033';
+  ctx.beginPath();
+  ctx.moveTo(ex - 4.5, ey - 3.5);
+  ctx.lineTo(ex + 4.5, ey - 1.5);
+  ctx.lineTo(ex - 1.5, ey + 5);
+  ctx.closePath();
+  ctx.fill();
+
+  // [A] 상단 전원 표시등 (황색 사다리꼴)
+  ctx.fillStyle = '#ffd24a';
+  ctx.shadowColor = 'rgba(255, 210, 74, 0.5)';
+  ctx.shadowBlur = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx - 2.5, cy - 61);
+  ctx.lineTo(cx + 2.5, cy - 61);
+  ctx.lineTo(cx + 4.2, cy - 50);
+  ctx.lineTo(cx - 4.2, cy - 50);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // 중앙 흰색 테두리 자함 실루엣 (Su-27/MiG-29형)
+  ctx.fillStyle = '#06080a';
+  ctx.strokeStyle = '#eef4f6';
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 47);          // 기수 첨단
+  ctx.lineTo(cx + 4.2, cy - 30);
+  ctx.lineTo(cx + 5.5, cy - 15);
+  ctx.lineTo(cx + 22, cy + 5);      // 우측 주익
+  ctx.lineTo(cx + 21, cy + 12);
+  ctx.lineTo(cx + 6.5, cy + 12);
+  ctx.lineTo(cx + 5, cy + 20);
+  ctx.lineTo(cx + 12, cy + 31);     // 우측 수평미익
+  ctx.lineTo(cx + 10.5, cy + 36);
+  ctx.lineTo(cx + 3.2, cy + 30);
+  ctx.lineTo(cx, cy + 33);
+  ctx.lineTo(cx - 3.2, cy + 30);
+  ctx.lineTo(cx - 10.5, cy + 36);   // 좌측 수평미익
+  ctx.lineTo(cx - 12, cy + 31);
+  ctx.lineTo(cx - 5, cy + 20);
+  ctx.lineTo(cx - 6.5, cy + 12);
+  ctx.lineTo(cx - 21, cy + 12);     // 좌측 주익
+  ctx.lineTo(cx - 22, cy + 5);
+  ctx.lineTo(cx - 5.5, cy - 15);
+  ctx.lineTo(cx - 4.2, cy - 30);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // [F] 주위협 상대 고도 반구 (상단 B = 높음, 하단 H = 낮음, 동시 점등 = 동일 고도 ±350m)
+  const dy = primary ? (primary.dy || 0) : 0;
+  const highOn = !!(primary && dy >= -350);
+  const lowOn = !!(primary && dy <= 350);
+  const rEl = 11.2, elY = cy + 1;
+  // 상단 반원 B
+  ctx.beginPath();
+  ctx.arc(cx, elY - 1.2, rEl, Math.PI, 0, false);
+  ctx.closePath();
+  ctx.fillStyle = highOn ? '#ffe033' : '#262c30';
+  ctx.fill();
+  txt(ctx, 'B', cx, elY - 3, highOn ? '#090b0c' : '#5c666b', 'center', 9);
+  // 하단 반원 H
+  ctx.beginPath();
+  ctx.arc(cx, elY + 1.2, rEl, 0, Math.PI, false);
+  ctx.closePath();
+  ctx.fillStyle = lowOn ? '#ffe033' : '#262c30';
+  ctx.fill();
+  txt(ctx, 'H', cx, elY + 10, lowOn ? '#090b0c' : '#5c666b', 'center', 9);
+
+  // [B] 전방 주위협 방위 램프 (좌·우 10, 30, 50, 90) & [C] 내측 부위협 녹색 점등
+  const fwdLamps = [
+    { key: 'L10', deg: -17, lbl: '10' }, { key: 'R10', deg: 17, lbl: '10' },
+    { key: 'L30', deg: -43, lbl: '30' }, { key: 'R30', deg: 43, lbl: '30' },
+    { key: 'L50', deg: -69, lbl: '50' }, { key: 'R50', deg: 69, lbl: '50' },
+    { key: 'L90', deg: -98, lbl: '90' }, { key: 'R90', deg: 98, lbl: '90' },
+  ];
+  for (const lm of fwdLamps) {
+    // 외곽 주위협 원형 램프 (B)
+    const [px, py] = dialPt(lm.deg, 67);
+    const pOn = primLamps.has(lm.key);
+    ctx.beginPath();
+    ctx.arc(px, py, 11, 0, Math.PI * 2);
+    ctx.fillStyle = pOn ? '#ffe033' : '#3a4044';
+    if (pOn) { ctx.shadowColor = 'rgba(255, 224, 51, 0.7)'; ctx.shadowBlur = 7; }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    txt(ctx, lm.lbl, px, py + 3.5, pOn ? '#07090a' : '#15191b', 'center', 10);
+
+    // 내측 부위협 녹색 LED (C)
+    const [sx, sy] = dialPt(lm.deg, 51.5);
+    const sOn = secLamps.has(lm.key);
+    ctx.beginPath();
+    ctx.arc(sx, sy, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = sOn ? '#39e65a' : '#2c3337';
+    if (sOn) { ctx.shadowColor = '#39e65a'; ctx.shadowBlur = 5; }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // [H] 후방 위협 표시등 (좌/우 삼각등 = 주위협, 내측 소형 점 = 부위협)
+  const rearSpecs = [
+    { key: 'LR', x: cx - 47, y: cy + 56, sx: cx - 33, sy: cy + 42, dir: -1 },
+    { key: 'RR', x: cx + 47, y: cy + 56, sx: cx + 33, sy: cy + 42, dir: 1 },
+  ];
+  for (const rs of rearSpecs) {
+    const pOn = primLamps.has(rs.key);
+    ctx.beginPath();
+    ctx.arc(rs.x, rs.y, 11, 0, Math.PI * 2);
+    ctx.fillStyle = pOn ? '#ffe033' : '#3a4044';
+    if (pOn) { ctx.shadowColor = 'rgba(255, 224, 51, 0.7)'; ctx.shadowBlur = 7; }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // 삼각형 화살표 (좌 ◁ / 우 ▷)
+    ctx.strokeStyle = pOn ? '#080a0c' : '#14181a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(rs.x + rs.dir * 5.5, rs.y);
+    ctx.lineTo(rs.x - rs.dir * 4.5, rs.y - 5.5);
+    ctx.lineTo(rs.x - rs.dir * 4.5, rs.y + 5.5);
+    ctx.closePath();
+    ctx.stroke();
+
+    // 후방 부위협 녹색 LED
+    const sOn = secLamps.has(rs.key);
+    ctx.beginPath();
+    ctx.arc(rs.sx, rs.sy, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = sOn ? '#39e65a' : '#2c3337';
+    if (sOn) { ctx.shadowColor = '#39e65a'; ctx.shadowBlur = 5; }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // [I] 하단 위협 종류 6열 (П:전투기 / З:장거리 / X:중거리 / H:단거리 / F:조기경보 / C:AWACS)
+  const cats = ['П', 'З', 'X', 'H', 'F', 'C'];
+  const colW = (bw - 20) / 6;
+  const pillY = by + bh - 37;
+  const charY = by + bh - 12;
+  for (let i = 0; i < cats.length; i++) {
+    const c = cats[i];
+    const colCx = bx + 10 + colW * (i + 0.5);
+    const isPrimCat = primCat === c;
+    const isAnyCat = activeCats.has(c);
+
+    // 상단 주위협 황색 캡슐 바
+    const pw = 21, ph = 9, pr = 4.5;
+    const px0 = colCx - pw / 2;
+    ctx.beginPath();
+    ctx.moveTo(px0 + pr, pillY);
+    ctx.lineTo(px0 + pw - pr, pillY);
+    ctx.arcTo(px0 + pw, pillY, px0 + pw, pillY + pr, pr);
+    ctx.arcTo(px0 + pw, pillY + ph, px0 + pw - pr, pillY + ph, pr);
+    ctx.lineTo(px0 + pr, pillY + ph);
+    ctx.arcTo(px0, pillY + ph, px0, pillY + pr, pr);
+    ctx.arcTo(px0, pillY, px0 + pr, pillY, pr);
+    ctx.closePath();
+    ctx.fillStyle = isPrimCat ? '#ffe033' : '#3a4044';
+    if (isPrimCat) { ctx.shadowColor = 'rgba(255, 224, 51, 0.7)'; ctx.shadowBlur = 6; }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // 하단 녹색 키릴 위협 종류 문자
+    if (isAnyCat) { ctx.shadowColor = 'rgba(57, 230, 90, 0.65)'; ctx.shadowBlur = 5; }
+    txt(ctx, c, colCx, charY, isAnyCat ? '#39e65a' : '#5e686d', 'center', 13);
+    ctx.shadowBlur = 0;
+  }
+
+  ctx.restore();
+}
+
+// 10) 우하단 RWR 위협 경보기 (SPO-15LM 아날로그 자동 분기 / 디지털 스코프)
 function drawRwr(ctx, W) {
+  if (W && W.player && W.player.ac && typeof isSpo15Active === 'function' && isSpo15Active(W.player.ac)) {
+    drawRwrSpo15(ctx, W);
+    return;
+  }
   const cx = VW - 105, cy = VH - 102, r = 74;
   ctx.save();
   ctx.fillStyle = 'rgba(4, 18, 12, 0.84)';
@@ -4435,7 +4982,8 @@ function drawRwr(ctx, W) {
   ctx.moveTo(cx - 4, cy + 6); ctx.lineTo(cx + 4, cy + 6);
   ctx.stroke();
 
-  txt(ctx, 'RWR', cx, cy - r + 14, 'rgba(125,255,138,0.65)', 'center', 10);
+  const isL150 = !!(W && W.player && W.player.ac && typeof isRussianDigitalRwr === 'function' && isRussianDigitalRwr(W.player.ac));
+  txt(ctx, isL150 ? 'L-150' : 'RWR', cx, cy - r + 14, isL150 ? 'rgba(102, 224, 255, 0.85)' : 'rgba(125,255,138,0.65)', 'center', 10);
   const blink = ((W.t * 5) | 0) % 2 === 0;
   for (const it of W.rwr) {
     const rr = it.missile ? r * 0.44 : r * (0.52 + 0.44 * Math.min(it.d / 60000, 1));
@@ -4474,509 +5022,7 @@ function deathHint(c) {
   if (/과G/.test(c)) return '대응: FCS ON 유지 (V키)';
   return '';
 }
-function drawAarReplayScope(ctx, W, aar, rx, ry, rw, rh) {
-  drawChamferBox(ctx, rx, ry, rw, rh, 'rgba(4, 14, 12, 0.94)', '#5cf', 8, 1.6);
-
-  if (!aar.ui) {
-    const defaultEnemy = (aar.engagedList && aar.engagedList[0]) ? aar.engagedList[0].id : 'PLAYER';
-    aar.ui = {
-      yaw: -0.32,
-      pitch: 1.08,
-      zoom: 1.05,
-      paused: false,
-      speed: 1.0,
-      playT: 0,
-      lastMs: performance.now(),
-      focusKiller: false,
-      selectedId: defaultEnemy,
-      rect: { x: rx, y: ry + 22, w: rw, h: rh - 148 },
-    };
-  }
-  const ui = aar.ui;
-  const graphH = 114;
-  const mapH = rh - 44 - graphH;
-  ui.rect = { x: rx, y: ry + 22, w: rw, h: mapH };
-
-  const nowMs = performance.now();
-  const dtReal = Math.min(0.1, (nowMs - (ui.lastMs || nowMs)) / 1000);
-  ui.lastMs = nowMs;
-  const dur = Math.max(1, aar.duration || 10);
-  if (!ui.paused) {
-    ui.playT = (ui.playT + dtReal * ui.speed) % (dur + 1.4);
-  }
-  const curT = Math.min(aar.tEnd, aar.tStart + ui.playT);
-
-  const pTrk = aar.playerTrack || [];
-  const lastP = pTrk[pTrk.length - 1] || { x: 0, y: 1000, z: 0, energy: 2500, spdKt: 350 };
-
-  const engaged = aar.engagedList || [];
-  const selEnemy = engaged.find((e) => e.id === ui.selectedId) || engaged[0] || null;
-
-  const analysisPts = [];
-  let maxEs = 1000, minEs = 999999;
-  for (const p of pTrk) {
-    const pEs = p.energy != null ? p.energy : (p.y + ((p.spdKt / 1.944) ** 2) / (2 * 9.80665));
-    if (pEs > maxEs) maxEs = pEs;
-    if (pEs < minEs) minEs = pEs;
-    let ePt = null;
-    if (selEnemy && selEnemy.pts && selEnemy.pts.length) {
-      ePt = selEnemy.pts.reduce((best, cur) => (!best || Math.abs(cur.t - p.t) < Math.abs(best.t - p.t) ? cur : best), null);
-    }
-    const eEs = ePt
-      ? (ePt.energy != null ? ePt.energy : (ePt.y + ((ePt.spdKt / 1.944) ** 2) / (2 * 9.80665)))
-      : null;
-    if (eEs != null) {
-      if (eEs > maxEs) maxEs = eEs;
-      if (eEs < minEs) minEs = eEs;
-    }
-    const diffEs = eEs != null ? (pEs - eEs) : 0;
-    const dist = (ePt && ePt.d != null) ? ePt.d : (ePt ? Math.hypot(ePt.x - p.x, ePt.y - p.y, ePt.z - p.z) : 99999);
-    const ata = (ePt && ePt.ataDeg != null) ? ePt.ataDeg : 90;
-    const aa = (ePt && ePt.aaDeg != null) ? ePt.aaDeg : 90;
-
-    const isOutenergized = eEs != null && (diffEs < -350 || (diffEs < -150 && p.spdKt < 240));
-    const isKillWindow = eEs != null && dist < 6500 && (
-      (diffEs > 250 && ata < 45) ||
-      (diffEs > -100 && aa < 65 && ata < 35)
-    );
-
-    analysisPts.push({
-      t: p.t, p, ePt, pEs, eEs, diffEs, dist, ata, aa,
-      isOutenergized, isKillWindow
-    });
-  }
-
-  let worstPt = null, bestOppPt = null;
-  for (const ap of analysisPts) {
-    if (ap.isOutenergized && (!worstPt || ap.diffEs < worstPt.diffEs)) worstPt = ap;
-    if (ap.isKillWindow && (!bestOppPt || (ap.diffEs - ap.ata * 12) > (bestOppPt.diffEs - bestOppPt.ata * 12))) bestOppPt = ap;
-  }
-
-  let minX = lastP.x, maxX = lastP.x, minY = lastP.y, maxY = lastP.y, minZ = lastP.z, maxZ = lastP.z;
-  const expand3D = (x, y, z) => {
-    if (x < minX) minX = x; if (x > maxX) maxX = x;
-    if (y < minY) minY = y; if (y > maxY) maxY = y;
-    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
-  };
-  for (const p of pTrk) expand3D(p.x, p.y, p.z);
-  for (const em of engaged) {
-    for (const p of em.pts) if (Math.hypot(p.x - lastP.x, p.z - lastP.z) < 28000) expand3D(p.x, p.y, p.z);
-  }
-  for (const th of (aar.threatTracks || [])) {
-    for (const p of th.pts) if (Math.hypot(p.x - lastP.x, p.z - lastP.z) < 28000) expand3D(p.x, p.y, p.z);
-  }
-
-  const pVis = pTrk.filter((p) => p.t <= curT);
-  const curPlayerPt = pVis.length ? pVis[pVis.length - 1] : lastP;
-  const floorY = Math.max(0, Math.floor((minY - 150) / 200) * 200);
-  const cxW = ui.focusKiller ? curPlayerPt.x : (minX + maxX) * 0.5;
-  const cyW = floorY + (maxY - floorY) * 0.35;
-  const czW = ui.focusKiller ? curPlayerPt.z : (minZ + maxZ) * 0.5;
-  const span = Math.max(1800, (maxX - minX) * 0.58, (maxZ - minZ) * 0.58, (maxY - floorY) * 0.95) / (ui.zoom || 1);
-  const altExag = clamp(1.35 + (span / Math.max(400, maxY - floorY)) * 0.22, 1.25, 2.4);
-
-  const scx = rx + rw * 0.5, scy = ry + 22 + mapH * 0.56;
-  const fovScale = Math.min(rw, mapH) * 0.44;
-  const cy = Math.cos(ui.yaw), sy = Math.sin(ui.yaw);
-  const cp = Math.cos(ui.pitch), sp = Math.sin(ui.pitch);
-  const proj3D = (wx, wy, wz) => {
-    const dx = (wx - cxW) / span;
-    const dy = ((wy - cyW) * altExag) / span;
-    const dz = (wz - czW) / span;
-    const x1 = dx * cy - dz * sy;
-    const z1 = dx * sy + dz * cy;
-    const yScr = z1 * sp + dy * cp;
-    const zCam = 3.0 - z1 * cp * 0.55 - dy * sp * 0.45;
-    if (zCam < 0.25) return null;
-    const persp = fovScale / (zCam * 0.52);
-    return [scx + x1 * persp, scy - yScr * persp, zCam];
-  };
-
-  // 3D Tacview 뷰포트 내 라벨 겹침 방지(Deconfliction) 헬퍼
-  const tacLabelBoxes = [];
-  const minScopeX = rx + 8, maxScopeX = rx + rw - 8;
-  const minScopeY = ry + 34, maxScopeY = ry + 22 + mapH - 8;
-  const drawTacLabel = (str, px, py, col, align, fs, dirPref) => {
-    const size = fs || 10;
-    ctx.font = `${size}px Consolas, monospace`;
-    const tw = ctx.measureText(str).width + 6;
-    const th = size + 3;
-    let drawX = px;
-    if (align === 'left') drawX = clamp(px, minScopeX, Math.max(minScopeX, maxScopeX - tw));
-    else if (align === 'right') drawX = clamp(px, Math.min(maxScopeX, minScopeX + tw), maxScopeX);
-    else drawX = clamp(px, minScopeX + tw * 0.5, maxScopeX - tw * 0.5);
-
-    const x0 = align === 'left' ? drawX : align === 'right' ? drawX - tw : drawX - tw * 0.5;
-    const x1 = x0 + tw;
-    const stepY = (dirPref < 0 ? -1 : 1) * (size + 3);
-    let curY = clamp(py, minScopeY, maxScopeY);
-    for (let tr = 0; tr < 9; tr++) {
-      const y0 = curY - size, y1 = curY + 3;
-      let hit = false;
-      for (const b of tacLabelBoxes) {
-        if (x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0) { hit = true; break; }
-      }
-      if (!hit) break;
-      curY += stepY;
-      if (curY < minScopeY || curY > maxScopeY) {
-        curY = clamp(py - stepY * (tr + 1), minScopeY, maxScopeY);
-      }
-    }
-    curY = clamp(curY, minScopeY, maxScopeY);
-    tacLabelBoxes.push({ x0, x1, y0: curY - size, y1: curY + 3 });
-    txtFit(ctx, str, drawX, curY, rw - 24, col, align || 'left', size, 8);
-  };
-
-  ctx.save();
-  ctx.beginPath(); ctx.rect(rx + 2, ry + 22, rw - 4, mapH); ctx.clip();
-
-  ctx.strokeStyle = 'rgba(85, 195, 145, 0.16)';
-  ctx.lineWidth = 1;
-  for (let i = -4; i <= 4; i++) {
-    const o = (i / 4) * span;
-    const a1 = proj3D(cxW - span, floorY, czW + o), a2 = proj3D(cxW + span, floorY, czW + o);
-    if (a1 && a2) { ctx.beginPath(); ctx.moveTo(a1[0], a1[1]); ctx.lineTo(a2[0], a2[1]); ctx.stroke(); }
-    const b1 = proj3D(cxW + o, floorY, czW - span), b2 = proj3D(cxW + o, floorY, czW + span);
-    if (b1 && b2) { ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke(); }
-  }
-  const northPt = proj3D(cxW, floorY, czW + span * 1.06);
-  if (northPt) txt(ctx, '▲ N', northPt[0], northPt[1], 'rgba(125,255,138,0.65)', 'center', 10);
-  const cornerFloor = proj3D(cxW - span, floorY, czW - span);
-  if (cornerFloor) txt(ctx, `FLOOR ALT ${floorY}m`, cornerFloor[0] + 6, cornerFloor[1] - 4, 'rgba(125,255,138,0.48)', 'left', 10);
-
-  const drawFloorShadowTrack = (pts, col) => {
-    if (pts.length < 2) return;
-    ctx.save();
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    let pen = false;
-    for (const p of pts) {
-      const sf = proj3D(p.x, floorY, p.z);
-      if (!sf) { pen = false; continue; }
-      pen ? ctx.lineTo(sf[0], sf[1]) : ctx.moveTo(sf[0], sf[1]);
-      pen = true;
-    }
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  const drawDropLine = (wx, wy, wz, col) => {
-    const pTop = proj3D(wx, wy, wz), pBot = proj3D(wx, floorY, wz);
-    if (!pTop || !pBot) return pTop;
-    ctx.save();
-    ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
-    ctx.beginPath(); ctx.moveTo(pTop[0], pTop[1]); ctx.lineTo(pBot[0], pBot[1]); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(pBot[0], pBot[1], 2.0, 0, 7); ctx.fill();
-    ctx.restore();
-    return pTop;
-  };
-
-  // 1) 주인공 기체와 교전 적기 궤적 및 라벨을 먼저 배치(최우선 시인성 확보)
-  for (const em of engaged) {
-    const pts = em.pts.filter((p) => p.t <= curT);
-    if (!pts.length) continue;
-    drawFloorShadowTrack(pts, 'rgba(255, 110, 90, 0.16)');
-    const isSel = selEnemy && selEnemy.id === em.id;
-    ctx.strokeStyle = isSel ? '#ffea55' : (em.isKiller ? 'rgba(255, 90, 90, 0.85)' : 'rgba(255, 175, 80, 0.65)');
-    ctx.lineWidth = isSel ? 3.0 : (em.isKiller ? 2.4 : 1.7);
-    ctx.beginPath();
-    let pen = false;
-    for (const p of pts) {
-      const sp2 = proj3D(p.x, p.y, p.z);
-      if (!sp2) { pen = false; continue; }
-      pen ? ctx.lineTo(sp2[0], sp2[1]) : ctx.moveTo(sp2[0], sp2[1]);
-      pen = true;
-    }
-    ctx.stroke();
-
-    const curE = pts[pts.length - 1];
-    const eCol = isSel ? '#ffea55' : (em.isKiller ? '#ff4a4a' : '#ffaa44');
-    const pe = drawDropLine(curE.x, curE.y, curE.z, 'rgba(255, 120, 90, 0.4)');
-    if (pe) {
-      ctx.fillStyle = eCol;
-      ctx.beginPath(); ctx.arc(pe[0], pe[1], isSel ? 6.5 : 4.5, 0, 7); ctx.fill();
-      if (isSel) {
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.arc(pe[0], pe[1], 10, 0, 7); ctx.stroke();
-      }
-      const eEsKm = ((curE.energy || (curE.y + ((curE.spdKt / 1.944) ** 2) / 19.613)) / 1000).toFixed(2);
-      drawTacLabel(`${isSel ? '▶' : ''}${em.name} [Es ${eEsKm}km]`, pe[0] + 9, pe[1] + 4, eCol, 'left', 10, 1);
-      W.debriefHits.push({ x: pe[0] - 18, y: pe[1] - 14, w: 135, h: 28, act: 'aarSelectEntity', entId: em.id });
-    }
-  }
-
-  drawFloorShadowTrack(pVis, 'rgba(68, 204, 255, 0.22)');
-  for (let i = 1; i < pVis.length; i++) {
-    const a = pVis[i - 1], b = pVis[i];
-    const pa = proj3D(a.x, a.y, a.z), pb = proj3D(b.x, b.y, b.z);
-    if (!pa || !pb) continue;
-    const ap = analysisPts[i];
-    let segCol = b.ab ? '#ff8822' : '#44ccff';
-    if (ap && selEnemy) {
-      if (ap.isKillWindow) segCol = '#33ff88';
-      else if (ap.isOutenergized) segCol = '#ff4466';
-    }
-    ctx.strokeStyle = segCol;
-    ctx.lineWidth = (ap && (ap.isKillWindow || ap.isOutenergized)) ? 3.6 : (b.ab ? 3.2 : 2.2);
-    ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
-  }
-  for (let i = 0; i < pVis.length; i += 5) {
-    const p = pVis[i];
-    drawDropLine(p.x, p.y, p.z, 'rgba(68, 204, 255, 0.26)');
-  }
-  for (const c of (aar.cmPts || [])) {
-    if (c.t > curT) continue;
-    const pc = proj3D(c.x, c.y, c.z);
-    if (!pc) continue;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(pc[0] - 2.5, pc[1] - 2.5, 5, 5);
-  }
-
-  if (pVis.length) {
-    const curP = pVis[pVis.length - 1];
-    const pp = drawDropLine(curP.x, curP.y, curP.z, 'rgba(125, 255, 138, 0.65)');
-    if (pp) {
-      const pEsKm = ((curP.energy || (curP.y + ((curP.spdKt / 1.944) ** 2) / 19.613)) / 1000).toFixed(2);
-      ctx.fillStyle = '#7dff8a';
-      ctx.beginPath(); ctx.arc(pp[0], pp[1], 5.5, 0, 7); ctx.fill();
-      drawTacLabel(`STRAY [Es ${pEsKm}km · ${Math.round(curP.spdKt)}kt]`, pp[0] + 8, pp[1] - 6, '#7dff8a', 'left', 11, -1);
-      W.debriefHits.push({ x: pp[0] - 16, y: pp[1] - 16, w: 130, h: 26, act: 'aarSelectEntity', entId: 'PLAYER' });
-    }
-  }
-
-  // 2) 아군/적군 미사일 궤적 및 라벨 (겹침 방지 스태킹 적용)
-  for (const om of (aar.ownMslTracks || [])) {
-    const pts = om.pts.filter((p) => p.t <= curT);
-    if (pts.length < 2) continue;
-    drawFloorShadowTrack(pts, 'rgba(85, 200, 220, 0.14)');
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i];
-      const pa = proj3D(a.x, a.y, a.z), pb = proj3D(b.x, b.y, b.z);
-      if (!pa || !pb) continue;
-      const isGray = !!b.lost || (om.missedAt != null && b.t >= om.missedAt);
-      ctx.strokeStyle = isGray ? 'rgba(145, 152, 160, 0.48)' : (b.burning ? '#88ffff' : 'rgba(110, 220, 255, 0.78)');
-      ctx.lineWidth = isGray ? 1.3 : (b.burning ? 2.4 : 1.7);
-      ctx.setLineDash(b.burning && !isGray ? [] : [4, 3]);
-      ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    const head = pts[pts.length - 1];
-    const headGray = !!head.lost || (om.missedAt != null && head.t >= om.missedAt);
-    const ph = drawDropLine(head.x, head.y, head.z, headGray ? 'rgba(140,145,150,0.3)' : 'rgba(85,255,255,0.38)');
-    if (ph) {
-      drawTacLabel(`내 ${om.name}${headGray ? ' [MISS]' : ''}`, ph[0] + 6, ph[1] - 4, headGray ? '#9aa' : '#55ffff', 'left', 10, -1);
-    }
-  }
-
-  for (const th of (aar.threatTracks || [])) {
-    const pts = th.pts.filter((p) => p.t <= curT);
-    if (pts.length < 2) continue;
-    drawFloorShadowTrack(pts, 'rgba(255, 200, 70, 0.13)');
-    let missMarkDrawn = false;
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i];
-      const pa = proj3D(a.x, a.y, a.z), pb = proj3D(b.x, b.y, b.z);
-      if (!pa || !pb) continue;
-      const isGray = !th.isFatal && (!!b.lost || (th.missedAt != null && b.t >= th.missedAt));
-      ctx.strokeStyle = isGray ? 'rgba(145, 152, 160, 0.50)' : (th.isFatal ? '#ff2a2a' : (b.burning ? '#ffae33' : 'rgba(255, 220, 70, 0.82)'));
-      ctx.lineWidth = isGray ? 1.4 : (th.isFatal ? 2.8 : (b.burning ? 2.4 : 1.8));
-      ctx.setLineDash((th.isFatal || (b.burning && !isGray)) ? [] : [5, 3]);
-      ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
-
-      if (isGray && !missMarkDrawn) {
-        missMarkDrawn = true;
-        ctx.setLineDash([]);
-        ctx.strokeStyle = '#9aa';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(pa[0], pa[1], 5, 0, 7); ctx.stroke();
-      }
-    }
-    ctx.setLineDash([]);
-    const head = pts[pts.length - 1];
-    const headGray = !th.isFatal && (!!head.lost || (th.missedAt != null && head.t >= th.missedAt));
-    const headCol = headGray ? '#9aa' : (th.isFatal ? '#ff2a2a' : '#ffea55');
-    const pth = drawDropLine(head.x, head.y, head.z, headGray ? 'rgba(140,145,150,0.28)' : 'rgba(255,80,80,0.38)');
-    if (pth) {
-      ctx.fillStyle = headCol;
-      ctx.beginPath(); ctx.arc(pth[0], pth[1], th.isFatal ? 4.2 : 3.2, 0, 7); ctx.fill();
-      const tag = th.isFatal ? `★치명타: ${th.name}` : headGray ? `${th.name} [EVADED]` : th.name;
-      drawTacLabel(tag, pth[0] + 6, pth[1] + 10, headCol, 'left', 10, 1);
-    }
-  }
-
-  if (selEnemy && worstPt && worstPt.t <= curT) {
-    const pw = proj3D(worstPt.p.x, worstPt.p.y, worstPt.p.z);
-    if (pw) {
-      ctx.strokeStyle = '#ff4466'; ctx.lineWidth = 2;
-      ctx.strokeRect(pw[0] - 7, pw[1] - 7, 14, 14);
-      drawTacLabel(`▼에너지 열세 (${(worstPt.diffEs / 1000).toFixed(2)}km)`, pw[0], pw[1] - 11, '#ff7788', 'center', 10, -1);
-    }
-  }
-  if (selEnemy && bestOppPt && bestOppPt.t <= curT) {
-    const pb = proj3D(bestOppPt.p.x, bestOppPt.p.y, bestOppPt.p.z);
-    if (pb) {
-      ctx.strokeStyle = '#33ff88'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(pb[0], pb[1], 8, 0, 7); ctx.stroke();
-      drawTacLabel(`★공격 찬스 (우위 +${(bestOppPt.diffEs / 1000).toFixed(2)}km · ATA ${Math.round(bestOppPt.ata)}°)`, pb[0], pb[1] - 12, '#7dff8a', 'center', 10, -1);
-    }
-  }
-  ctx.restore();
-
-  const gx = rx + 10, gy = ry + 24 + mapH, gw = rw - 20, gh = graphH - 6;
-  drawChamferBox(ctx, gx, gy, gw, gh, 'rgba(6, 18, 22, 0.94)', 'rgba(90, 205, 255, 0.45)', 6, 1.3);
-
-  const esHeaderStr = '⚡ 에너지(Es) 비교:';
-  txt(ctx, esHeaderStr, gx + 10, gy + 15, '#8de4ff', 'left', 11);
-  let tabX = gx + 148;
-  const maxTabsW = gw - 156;
-  const shownTabs = engaged.slice(0, 3);
-  const perTabMaxW = Math.floor((maxTabsW - Math.max(0, shownTabs.length - 1) * 5) / Math.max(1, shownTabs.length));
-  for (const em of shownTabs) {
-    const on = selEnemy && selEnemy.id === em.id;
-    const tw = clamp(em.name.length * 7 + 16, 48, Math.min(110, perTabMaxW));
-    if (tabX + tw > gx + gw - 6) break;
-    drawChamferBox(ctx, tabX, gy + 3, tw, 16, on ? 'rgba(85, 65, 20, 0.92)' : 'rgba(16, 30, 36, 0.85)', on ? '#ffea55' : '#467', 3, on ? 1.5 : 1);
-    txtFit(ctx, em.name, tabX + tw / 2, gy + 14, tw - 8, on ? '#ffea55' : '#9bc', 'center', 10, 8);
-    W.debriefHits.push({ x: tabX, y: gy + 2, w: tw, h: 18, act: 'aarSelectEntity', entId: em.id });
-    tabX += tw + 5;
-  }
-
-  const px0 = gx + 46, py0 = gy + 23, pw = gw - 58, ph = gh - 46;
-  ctx.fillStyle = 'rgba(2, 10, 14, 0.78)';
-  ctx.fillRect(px0, py0, pw, ph);
-  ctx.strokeStyle = 'rgba(125, 255, 138, 0.2)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(px0, py0, pw, ph);
-
-  const esSpan = Math.max(400, maxEs - minEs);
-  const esMinPlot = Math.max(0, minEs - esSpan * 0.12);
-  const esMaxPlot = maxEs + esSpan * 0.12;
-  const toX = (t) => px0 + clamp((t - aar.tStart) / dur, 0, 1) * pw;
-  const toY = (es) => py0 + ph - clamp((es - esMinPlot) / Math.max(1, esMaxPlot - esMinPlot), 0, 1) * ph;
-
-  txt(ctx, `${(esMaxPlot / 1000).toFixed(1)}k`, px0 - 4, py0 + 9, '#79a', 'right', 9);
-  txt(ctx, `${(esMinPlot / 1000).toFixed(1)}k`, px0 - 4, py0 + ph, '#79a', 'right', 9);
-
-  if (analysisPts.length > 1) {
-    for (let i = 1; i < analysisPts.length; i++) {
-      const a = analysisPts[i - 1], b = analysisPts[i];
-      const x1 = toX(a.t), x2 = toX(b.t);
-      if (b.eEs != null && a.eEs != null) {
-        const py1 = toY(a.pEs), py2 = toY(b.pEs);
-        const ey1 = toY(a.eEs), ey2 = toY(b.eEs);
-        ctx.fillStyle = b.diffEs >= 0 ? 'rgba(50, 255, 130, 0.18)' : 'rgba(255, 65, 95, 0.22)';
-        ctx.beginPath();
-        ctx.moveTo(x1, py1); ctx.lineTo(x2, py2);
-        ctx.lineTo(x2, ey2); ctx.lineTo(x1, ey1);
-        ctx.closePath(); ctx.fill();
-      }
-      if (b.isKillWindow) {
-        ctx.fillStyle = 'rgba(55, 255, 140, 0.28)';
-        ctx.fillRect(x1, py0, Math.max(2, x2 - x1), 4);
-      } else if (b.isOutenergized) {
-        ctx.fillStyle = 'rgba(255, 65, 90, 0.35)';
-        ctx.fillRect(x1, py0 + ph - 4, Math.max(2, x2 - x1), 4);
-      }
-    }
-
-    if (selEnemy) {
-      ctx.strokeStyle = '#ffaa33';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      let pen = false;
-      for (const ap of analysisPts) {
-        if (ap.eEs == null) { pen = false; continue; }
-        const x = toX(ap.t), y = toY(ap.eEs);
-        pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-        pen = true;
-      }
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = '#44ccff';
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    analysisPts.forEach((ap, idx) => {
-      const x = toX(ap.t), y = toY(ap.pEs);
-      idx ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    });
-    ctx.stroke();
-
-    if (worstPt) {
-      const wx = toX(worstPt.t), wy = toY(worstPt.pEs);
-      ctx.fillStyle = '#ff4466';
-      ctx.beginPath(); ctx.arc(wx, wy, 3.5, 0, 7); ctx.fill();
-    }
-    if (bestOppPt) {
-      const bx = toX(bestOppPt.t), by = toY(bestOppPt.pEs);
-      ctx.fillStyle = '#33ff88';
-      ctx.beginPath(); ctx.arc(bx, by, 3.5, 0, 7); ctx.fill();
-    }
-  }
-
-  const curX = toX(curT);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(curX, py0); ctx.lineTo(curX, py0 + ph); ctx.stroke();
-
-  W.debriefHits.push({ x: px0, y: py0 - 4, w: pw, h: ph + 8, act: 'aarScrub', barX: px0, barW: pw });
-
-  // 에너지 그래프 하단 요약 텍스트: 2줄 분리 또는 박스 폭(gw - 16) 내 자동 맞춤으로 절대 좌우로 삐져나가지 않도록 처리
-  if (selEnemy && worstPt && bestOppPt) {
-    const dtW = (worstPt.t - aar.tStart).toFixed(1);
-    const dtB = (bestOppPt.t - aar.tStart).toFixed(1);
-    const lineW = `▼T+${dtW}s 에너지 열세 (${(worstPt.diffEs / 1000).toFixed(2)}km · 내 ${Math.round(worstPt.p.spdKt)}kt vs 적 ${Math.round(worstPt.ePt.spdKt)}kt)`;
-    const lineB = `★T+${dtB}s 공격 찬스 (Es +${(bestOppPt.diffEs / 1000).toFixed(2)}km 우위 · 기수오차 ${Math.round(bestOppPt.ata)}° · ${(bestOppPt.dist / 1000).toFixed(1)}km)`;
-    txtFit(ctx, lineW, gx + gw / 2, gy + gh - 14, gw - 16, '#ff9a8a', 'center', 9.5, 8);
-    txtFit(ctx, lineB, gx + gw / 2, gy + gh - 3,  gw - 16, '#7dff8a', 'center', 9.5, 8);
-  } else {
-    let summaryStr = '━ 파랑:내 비에너지(Es)  ━ 주황:적 비에너지  (그래프 클릭 시 해당 시점으로 이동)';
-    let summaryCol = '#bfe8ff';
-    if (selEnemy) {
-      if (worstPt) {
-        const dtW = (worstPt.t - aar.tStart).toFixed(1);
-        summaryStr = `▼T+${dtW}s 에너지 열세(${(worstPt.diffEs / 1000).toFixed(2)}km, 내 ${Math.round(worstPt.p.spdKt)}kt vs 적 ${Math.round(worstPt.ePt.spdKt)}kt)`;
-        summaryCol = '#ff9a8a';
-      } else if (bestOppPt) {
-        const dtB = (bestOppPt.t - aar.tStart).toFixed(1);
-        summaryStr = `★T+${dtB}s 공격 찬스(Es +${(bestOppPt.diffEs / 1000).toFixed(2)}km 우위 · 기수오차 ${Math.round(bestOppPt.ata)}° · ${(bestOppPt.dist / 1000).toFixed(1)}km)`;
-        summaryCol = '#7dff8a';
-      } else {
-        summaryStr = `교전 내내 ${selEnemy.name}와 대등한 에너지 균형을 유지했습니다.`;
-      }
-    }
-    txtFit(ctx, summaryStr, gx + gw / 2, gy + gh - 6, gw - 16, summaryCol, 'center', 10, 8);
-  }
-
-  const bY = ry + 3, bH = 17;
-  const b0X = rx + rw - 216, b0W = 46;
-  const b1X = rx + rw - 166, b1W = 50;
-  const b2X = rx + rw - 112, b2W = 44;
-  const b3X = rx + rw - 64,  b3W = 54;
-
-  const elevDeg = Math.round((ui.pitch || 1.08) * R2D);
-  const availTacTitleW = Math.max(80, b0X - (rx + 14));
-  txtFit(ctx, `3D TACVIEW [부감 ${elevDeg}° · 기체클릭]`, rx + 10, ry + 15, availTacTitleW, '#5cf', 'left', 11, 8.5);
-
-  drawChamferBox(ctx, b0X, bY, b0W, bH, 'rgba(20,55,70,0.9)', '#5cf', 3, 1);
-  txt(ctx, '상공뷰', b0X + b0W / 2, bY + 12, '#8de4ff', 'center', 10);
-  W.debriefHits.push({ x: b0X, y: bY, w: b0W, h: bH, act: 'aarTopView' });
-
-  drawChamferBox(ctx, b1X, bY, b1W, bH, 'rgba(20,55,70,0.9)', '#5cf', 3, 1);
-  txt(ctx, ui.paused ? '▶ PLAY' : '❚❚ PAUSE', b1X + b1W / 2, bY + 12, '#fff', 'center', 10);
-  W.debriefHits.push({ x: b1X, y: bY, w: b1W, h: bH, act: 'aarPause' });
-
-  drawChamferBox(ctx, b2X, bY, b2W, bH, 'rgba(20,55,70,0.9)', '#5cf', 3, 1);
-  txt(ctx, `${ui.speed}x`, b2X + b2W / 2, bY + 12, '#ffea55', 'center', 10);
-  W.debriefHits.push({ x: b2X, y: bY, w: b2W, h: bH, act: 'aarSpeed' });
-
-  drawChamferBox(ctx, b3X, bY, b3W, bH, 'rgba(20,55,70,0.9)', '#5cf', 3, 1);
-  txt(ctx, ui.focusKiller ? '내 기체' : '전체보기', b3X + b3W / 2, bY + 12, '#7dff8a', 'center', 10);
-  W.debriefHits.push({ x: b3X, y: bY, w: b3W, h: bH, act: 'aarFocus' });
-}
-
+// 전투 종료 후 단일 화면 전술 요약 카드 (중복 2D 10초 궤적 스코프 제거 → 3D 리플레이 & AI 심층 분석 직결)
 function drawOverlay(ctx, W) {
   if (!W.over) return;
   W.debriefHits = [];
@@ -4996,151 +5042,148 @@ function drawOverlay(ctx, W) {
   if (clear && !W.aar && typeof buildVictoryBlackboxAar === 'function') {
     buildVictoryBlackboxAar(W);
   }
-  const hasAar = !!W.aar;
-  const showAar = hasAar && W.aar.viewTab !== 'STATS';
+  const aar = W.aar || null;
+  const unlockedTr = clear && !W.isTraining && typeof getUnlockedTrainingAfterMission === 'function' ? getUnlockedTrainingAfterMission(W) : null;
 
-  const boxW = Math.min(showAar ? 1040 : 780, VW - 32);
-  const boxH = Math.min(showAar ? 610 : 530, VH - 28);
+  const boxW = Math.min(980, VW - 32);
+  const boxH = Math.min(unlockedTr ? 576 : 536, VH - 28);
   const bx = (VW - boxW) / 2, by = (VH - boxH) / 2;
 
-  drawChamferBox(ctx, bx, by, boxW, boxH, 'rgba(12, 22, 18, 0.96)', clear ? '#7dff8a' : '#ff6a5a', 12, 2.5);
+  drawChamferBox(ctx, bx, by, boxW, boxH, 'rgba(10, 20, 18, 0.96)', clear ? '#7dff8a' : '#ff6a5a', 12, 2.4);
 
-  let y = by + 38;
+  let y = by + 36;
   const _mCodeFull = typeof getMissionFullTitleCode === 'function' ? getMissionFullTitleCode(W.mission) : `MISSION ${W.mission}`;
-  const mainTitleStr = clear ? `${_mCodeFull} ACCOMPLISHED - TACTICAL DEBRIEFING` : `${_mCodeFull} TACTICAL AFTER-ACTION REVIEW`;
+  const mainTitleStr = clear ? `${_mCodeFull} ACCOMPLISHED — TACTICAL SUMMARY` : `${_mCodeFull} FAILED — TACTICAL SUMMARY`;
+  txtFit(ctx, mainTitleStr, VW / 2, y, boxW - 48, clear ? '#7dff8a' : '#ff6a5a', 'center', 23, 14);
+  y += 22;
 
-  if (hasAar) {
-    const tabW = 232, tabH = 28, tabX = bx + boxW - tabW - 24, tabY = by + 16;
-    const availTitleW = Math.max(240, tabX - (bx + 28));
-    // 우측 상단 [R] 전환 버튼과 절대 겹치지 않도록 좌측 정렬 + 자동 폭 맞춤
-    txtFit(ctx, mainTitleStr, bx + 24, y, availTitleW, clear ? '#7dff8a' : '#ff6a5a', 'left', 23, 14);
-    drawChamferBox(ctx, tabX, tabY, tabW, tabH, 'rgba(30, 65, 85, 0.9)', '#5cf', 5, 1.5);
-    txtFit(ctx, showAar ? '📊 [R] 무장 명중률 통계 표 보기' : (clear ? '🔍 [R] 전술 블랙박스 교전 분석 보기' : '🔍 [R] 10초 전술 블랙박스 분석 보기'), tabX + tabW / 2, tabY + 18, tabW - 12, '#fff', 'center', 12, 9);
-    W.debriefHits.push({ x: tabX, y: tabY, w: tabW, h: tabH, act: 'toggleAarTab' });
-  } else {
-    txtFit(ctx, mainTitleStr, VW / 2, y, boxW - 48, clear ? '#7dff8a' : '#ff6a5a', 'center', 25, 15);
-  }
-
-  y += 26;
-
-  if (showAar) {
-    const aar = W.aar;
-    const isVicAar = !!aar.isVictory || clear;
-    drawChamferBox(ctx, bx + 24, y - 14, boxW - 48, 32, isVicAar ? 'rgba(16, 42, 28, 0.92)' : 'rgba(45, 16, 18, 0.9)', isVicAar ? '#7dff8a' : '#ff6a5a', 6, 1.6);
-    txtFit(ctx, aar.headline, VW / 2, y + 7, boxW - 72, isVicAar ? '#e2ffe8' : '#ffd2c8', 'center', 14, 10);
-    y += 28;
-
-    const leftW = Math.floor((boxW - 64) * 0.53);
-    const rightW = boxW - 64 - leftW;
-    const lx = bx + 24, rx = lx + leftW + 16;
-    const contentH = boxH - 170;
-
-    drawChamferBox(ctx, lx, y, leftW, contentH, 'rgba(6, 16, 14, 0.9)', 'rgba(125, 255, 138, 0.35)', 8, 1.4);
-
-    // 하단 전술 교정 박스의 높이를 먼저 계산하여 위쪽 항목들이 침범하지 못하도록 상한선(bottomLimitY) 설정
-    const advLines = wrapTextLines(ctx, '💡 전술 교정: ' + aar.advice, leftW - 36, '12px Consolas, monospace');
-    const advH = Math.max(44, 12 + advLines.length * 15);
-    const advY = y + contentH - advH - 8;
-
-    let cy = y + 20;
-    txtFit(ctx, isVicAar ? '■ 하이라이트 10초 교전 기하학 & 전술 성취 분석' : '■ 직전 10초 복합 손실 원인 정밀 분석', lx + 14, cy, leftW - 28, '#7dff8a', 'left', 14, 11);
-    cy += 8;
-
-    // 요인(factors) 카드들이 많거나 줄 수가 길어질 때 자동으로 컴팩트 줄간격을 적용하여 공간 확보
-    const totalFactorLines = (aar.factors || []).reduce((acc, f) => acc + wrapTextLines(ctx, f.text, leftW - 36, '12px Consolas, monospace').length, 0);
-    const compactFactor = totalFactorLines > 6 || (aar.engagedList && aar.engagedList.length >= 2);
-    const fLineH = compactFactor ? 14 : 15;
-    const fGap = compactFactor ? 5 : 6;
-
-    for (const f of aar.factors) {
-      const lines = wrapTextLines(ctx, f.text, leftW - 36, '12px Consolas, monospace');
-      const fh = (compactFactor ? 19 : 21) + lines.length * fLineH;
-      if (cy + fh > advY - 62) break;
-      drawChamferBox(ctx, lx + 12, cy, leftW - 24, fh, 'rgba(16, 28, 24, 0.85)', f.col, 5, 1.2);
-      txtFit(ctx, `[${f.tag}]`, lx + 20, cy + 14, leftW - 40, f.col, 'left', 12, 9.5);
-      lines.forEach((ln, idx) => txtFit(ctx, ln, lx + 20, cy + (compactFactor ? 28 : 30) + idx * fLineH, leftW - 40, '#e8f4ec', 'left', 11.5, 9));
-      cy += fh + fGap;
-    }
-
-    cy += 8;
-    txtFit(ctx, '■ 교전 적기 고도(상/하) 및 에너지 우열 비교', lx + 14, cy, leftW - 28, '#5cf', 'left', 13.5, 11);
-    cy += 7;
-
-    if (!aar.engagedList || !aar.engagedList.length) {
-      txt(ctx, '• 반경 내 직접 교전 중이던 적 전투기가 없었습니다.', lx + 18, cy + 16, '#9ab', 'left', 12);
-      cy += 26;
-    } else {
-      for (const em of aar.engagedList.slice(0, 3)) {
-        const eh = 40;
-        if (cy + eh > advY - 6) break;
-        drawChamferBox(ctx, lx + 12, cy, leftW - 24, eh, 'rgba(12, 22, 28, 0.88)', em.roleCol, 5, 1.2);
-        // 적기 이름 + 역할 텍스트가 카드 우측 테두리를 뚫고 나가지 않도록 txtFit 적용!
-        txtFit(ctx, `${em.name} — ${em.role}`, lx + 20, cy + 15, leftW - 40, em.roleCol, 'left', 12, 9);
-        const eCol = em.energyVerdict === 'ENEMY_HIGH' ? '#ff9a4a' : em.energyVerdict === 'PLAYER_HIGH' ? '#7dff8a' : '#cfe8ff';
-        txtFit(ctx, `${em.altTag}  |  ${em.energyTag}`, lx + 20, cy + 32, leftW - 40, eCol, 'left', 11, 8.5);
-        cy += eh + 5;
-      }
-    }
-
-    drawChamferBox(ctx, lx + 12, advY, leftW - 24, advH, 'rgba(28, 38, 18, 0.92)', '#ffd24a', 5, 1.4);
-    advLines.forEach((ln, idx) => txtFit(ctx, ln, lx + 20, advY + 17 + idx * 15, leftW - 40, '#ffea8a', 'left', 12, 9.5));
-
-    drawAarReplayScope(ctx, W, aar, rx, y, rightW, contentH);
-  } else {
-    if (!clear) {
-      txtFit(ctx, '실패 원인: ' + W.deathCause, VW / 2, y, boxW - 56, '#ff9a8a', 'center', 15, 10);
-      y += 20;
-      const hint = deathHint(W.deathCause);
-      if (hint) { txtFit(ctx, hint, VW / 2, y, boxW - 56, '#b8c4bc', 'center', 13, 9.5); y += 22; }
-    } else if (W.unlocked) {
-      txtFit(ctx, `★ NEW AIRCRAFT UNLOCKED: ${AIRCRAFT[W.unlocked].name} (${ACES[W.unlocked] ? ACES[W.unlocked].callsign : 'SPECIAL'}) ★`, VW / 2, y, boxW - 56, '#ffd24a', 'center', 16, 10.5);
-      y += 24;
-    } else {
-      y += 8;
-    }
-
-    txtFit(ctx, `작전 소요 시간: ${min}:${sec}   |   격추/파괴: ${W.kills}   |   총 누적 피해량: ${Math.round(st.damageDealt || 0)}   |   잔여 HP: ${Math.max(0, Math.round(W.player.hp))}`, VW / 2, y, boxW - 56, '#fff', 'center', 15, 10);
-    y += 28;
-
-    const tx = bx + 36, tw = boxW - 72;
-    txtFit(ctx, '[1] 아군 무장 운용 및 피요격 통계', tx, y, tw, '#7dff8a', 'left', 15, 11);
-    y += 10;
-
-    const col1 = tx + 12, col2 = tx + tw * 0.46, col3 = tx + tw * 0.76;
-    const col1W = Math.max(80, tw * 0.46 - 20);
-    const col2W = Math.max(70, tw * 0.30 - 10);
-    const col3W = Math.max(60, tw * 0.24 - 10);
-    const rowH = 26;
-    const rows = [
-      ['무장 분류', '명중률 (명중/발사)', '적 방공망에 요격됨', true],
-      ['공대공 미사일 (AAM)', rate(ht.aam, sf.aam), '-', false],
-      ['대함 미사일 (AGM-84 / Kh-35)', rate(ht.ashm, sf.ashm), `${ic.ashm}발 요격됨`, false],
-      ['극초음속 미사일 (Kh-47M2 킨잘)', rate(ht.kh47, sf.kh47), `${ic.kh47}발 요격됨`, false],
-      ['공대지 유도무장 / 폭탄', rate(ht.agm + ht.bomb, sf.agm + sf.bomb), `${ic.agm}발 요격됨`, false],
-    ];
-
-    for (let i = 0; i < rows.length; i++) {
-      const [c1, c2, c3, isHead] = rows[i];
-      ctx.fillStyle = isHead ? 'rgba(60, 110, 75, 0.45)' : (i % 2 === 1 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.2)');
-      ctx.fillRect(tx, y, tw, rowH);
-      ctx.strokeStyle = 'rgba(120, 180, 140, 0.25)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(tx, y, tw, rowH);
-      const col = isHead ? '#ff5' : '#e6f2ea';
-      txtFit(ctx, c1, col1, y + 18, col1W, col, 'left', 13, 9.5);
-      txtFit(ctx, c2, col2, y + 18, col2W, col, 'left', 13, 9.5);
-      txtFit(ctx, c3, col3, y + 18, col3W, !isHead && parseInt(c3) > 0 ? '#ff8a6a' : col, 'left', 13, 9.5);
-      y += rowH;
-    }
-
-    y += 22;
-    txtFit(ctx, '[2] 적 방공망 요격 미사일 소모량', tx, y, tw, '#7dff8a', 'left', 15, 11);
+  if (!clear) {
+    const causeStr = `실패 원인: ${W.deathCause || '기체 손실'}`;
+    txtFit(ctx, causeStr, VW / 2, y, boxW - 56, '#ff9a8a', 'center', 14, 10);
     y += 20;
-    txtFit(ctx, `• 장거리 함대공 SM-2ER 발사: ${es.sm2}발     • 근거리 함대공 RIM-162 ESSM 발사: ${es.essm}발     • 지상 방공포대 SAM 발사: ${es.groundSam}발`, tx + 10, y, tw - 20, '#d0e2d8', 'left', 13, 9);
+  } else if (W.unlocked && AIRCRAFT[W.unlocked]) {
+    txtFit(ctx, `★ NEW AIRCRAFT UNLOCKED: ${AIRCRAFT[W.unlocked].name} (${ACES[W.unlocked] ? ACES[W.unlocked].callsign : 'SPECIAL'}) ★`, VW / 2, y, boxW - 56, '#ffd24a', 'center', 14.5, 10);
+    y += 20;
+  } else {
+    y += 4;
   }
 
+  // 상단 4대 핵심 지표 스트립
+  drawChamferBox(ctx, bx + 24, y, boxW - 48, 30, 'rgba(6, 16, 14, 0.88)', 'rgba(125, 255, 138, 0.35)', 5, 1.2);
+  txtFit(
+    ctx,
+    `작전 시간 ${min}:${sec}   |   격추/파괴 ${W.kills}   |   총 누적 피해량 ${Math.round(st.damageDealt || 0)}   |   잔여 HP ${Math.max(0, Math.round(W.player.hp))}`,
+    VW / 2, y + 20, boxW - 72, '#eaf7ef', 'center', 13.5, 9.5
+  );
+  y += 40;
+
+  // 중앙 2열 균형 레이아웃 (좌: 핵심 전술 요약 / 우: 무장 명중률 & 적 방공망 소모량)
+  const footerH = unlockedTr ? 104 : 66;
+  const contentH = Math.max(220, (by + boxH - footerH) - y);
+  const gapX = 16;
+  const leftW = Math.floor((boxW - 48 - gapX) * 0.46);
+  const rightW = (boxW - 48 - gapX) - leftW;
+  const lx = bx + 24, rx = lx + leftW + gapX;
+
+  // [좌측 카드] 핵심 전술 요약
+  drawChamferBox(ctx, lx, y, leftW, contentH, 'rgba(6, 16, 14, 0.90)', clear ? 'rgba(125, 255, 138, 0.38)' : 'rgba(255, 106, 90, 0.42)', 8, 1.4);
+  txtFit(ctx, clear ? '■ 핵심 교전 요약 & 전술 코칭' : '■ 교전 손실 원인 & 전술 교정', lx + 14, y + 22, leftW - 28, clear ? '#7dff8a' : '#ff8a7a', 'left', 13.5, 10);
+
+  let cy = y + 34;
+  const adviceText = aar && aar.advice
+    ? ('💡 전술 교정: ' + aar.advice)
+    : (!clear && deathHint(W.deathCause) ? ('💡 ' + deathHint(W.deathCause)) : '💡 3D 리플레이 스튜디오에서 전체 교전 궤적과 AI 심층 분석을 확인하세요.');
+  const advLines = wrapTextLines(ctx, adviceText, leftW - 36, '11.5px Consolas, monospace').slice(0, 3);
+  const advH = Math.max(40, 12 + advLines.length * 15);
+  const advY = y + contentH - advH - 10;
+
+  if (aar && aar.headline) {
+    const hlLines = wrapTextLines(ctx, aar.headline, leftW - 36, '12px Consolas, monospace').slice(0, 2);
+    const hlH = 12 + hlLines.length * 16;
+    drawChamferBox(ctx, lx + 12, cy, leftW - 24, hlH, clear ? 'rgba(18, 46, 30, 0.88)' : 'rgba(48, 18, 20, 0.88)', clear ? '#7dff8a' : '#ff6a5a', 5, 1.2);
+    hlLines.forEach((ln, idx) => txtFit(ctx, ln, lx + 20, cy + 16 + idx * 16, leftW - 40, clear ? '#e2ffe8' : '#ffd2c8', 'left', 12, 9));
+    cy += hlH + 8;
+  }
+
+  const factors = (aar && Array.isArray(aar.factors) && aar.factors.length > 0) ? aar.factors.slice(0, 3) : [];
+  if (factors.length > 0) {
+    for (const f of factors) {
+      const fLines = wrapTextLines(ctx, f.text, leftW - 36, '11.5px Consolas, monospace').slice(0, 2);
+      const fh = 22 + fLines.length * 14;
+      if (cy + fh > advY - 8) break;
+      drawChamferBox(ctx, lx + 12, cy, leftW - 24, fh, 'rgba(14, 26, 22, 0.86)', f.col || '#5cf', 5, 1.1);
+      txtFit(ctx, `[${f.tag}]`, lx + 20, cy + 14, leftW - 40, f.col || '#5cf', 'left', 11.5, 9);
+      fLines.forEach((ln, idx) => txtFit(ctx, ln, lx + 20, cy + 28 + idx * 14, leftW - 40, '#e4f2ea', 'left', 11, 8.5));
+      cy += fh + 6;
+    }
+  } else {
+    const fallbackHint = clear
+      ? '이번 출격의 전체 3D 비행 궤적과 BVR/BFM 판정은 하단 [E] 3D 리플레이 & AI 심층 분석에서 확인할 수 있습니다.'
+      : (deathHint(W.deathCause) || '전투 직전의 회피 기동 및 적기 배치는 하단 [E] 3D 리플레이에서 입체적으로 복기할 수 있습니다.');
+    const fbLines = wrapTextLines(ctx, fallbackHint, leftW - 36, '12px Consolas, monospace');
+    fbLines.forEach((ln, idx) => {
+      if (cy + 16 < advY - 8) {
+        txtFit(ctx, ln, lx + 16, cy + 14 + idx * 18, leftW - 32, '#c8dcd2', 'left', 12, 9.5);
+      }
+    });
+  }
+
+  drawChamferBox(ctx, lx + 12, advY, leftW - 24, advH, 'rgba(28, 38, 18, 0.92)', '#ffd24a', 5, 1.3);
+  advLines.forEach((ln, idx) => txtFit(ctx, ln, lx + 20, advY + 17 + idx * 15, leftW - 40, '#ffea8a', 'left', 11.5, 9));
+
+  // [우측 카드] 무장 명중률 & 적 방공망 요격 미사일 소모량
+  drawChamferBox(ctx, rx, y, rightW, contentH, 'rgba(6, 16, 14, 0.90)', 'rgba(90, 200, 155, 0.38)', 8, 1.4);
+  let ry = y + 22;
+  const tx = rx + 14, tw = rightW - 28;
+  txtFit(ctx, '■ 아군 무장 운용 및 피요격 통계', tx, ry, tw, '#7dff8a', 'left', 13.5, 10);
+  ry += 12;
+
+  const col1 = tx + 10, col2 = tx + tw * 0.45, col3 = tx + tw * 0.74;
+  const col1W = Math.max(70, tw * 0.45 - 16);
+  const col2W = Math.max(60, tw * 0.29 - 8);
+  const col3W = Math.max(55, tw * 0.26 - 8);
+  const rowH = 28;
+  const rows = [
+    ['무장 분류', '명중률 (명중/발사)', '적 방공 요격', true],
+    ['공대공 미사일 (AAM)', rate(ht.aam, sf.aam), '-', false],
+    ['대함 미사일 (ASHM)', rate(ht.ashm, sf.ashm), `${ic.ashm}발 요격`, false],
+    ['극초음속 (Kh-47M2)', rate(ht.kh47, sf.kh47), `${ic.kh47}발 요격`, false],
+    ['공대지 유도무장 / 폭탄', rate(ht.agm + ht.bomb, sf.agm + sf.bomb), `${ic.agm}발 요격`, false],
+  ];
+
+  for (let i = 0; i < rows.length; i++) {
+    const [c1, c2, c3, isHead] = rows[i];
+    ctx.fillStyle = isHead ? 'rgba(48, 96, 68, 0.52)' : (i % 2 === 1 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.22)');
+    ctx.fillRect(tx, ry, tw, rowH);
+    ctx.strokeStyle = 'rgba(120, 180, 140, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tx, ry, tw, rowH);
+    const col = isHead ? '#ffea55' : '#e6f2ea';
+    txtFit(ctx, c1, col1, ry + 19, col1W, col, 'left', 12, 9);
+    txtFit(ctx, c2, col2, ry + 19, col2W, col, 'left', 12, 9);
+    txtFit(ctx, c3, col3, ry + 19, col3W, !isHead && parseInt(c3, 10) > 0 ? '#ff8a6a' : col, 'left', 12, 9);
+    ry += rowH;
+  }
+
+  ry += 22;
+  txtFit(ctx, '■ 적 방공망 요격 미사일 소모량', tx, ry, tw, '#5cf', 'left', 13, 10);
+  ry += 12;
+  const samCards = [
+    ['SM-2ER (장거리)', `${es.sm2}발`, '#8de4ff'],
+    ['RIM-162 ESSM', `${es.essm}발`, '#ffd24a'],
+    ['지상 SAM 포대', `${es.groundSam}발`, '#ff8a6a'],
+  ];
+  const scGap = 8, scW = Math.floor((tw - scGap * 2) / 3), scH = 44;
+  for (let i = 0; i < samCards.length; i++) {
+    const [lbl, val, col] = samCards[i];
+    const sx = tx + i * (scW + scGap);
+    drawChamferBox(ctx, sx, ry, scW, scH, 'rgba(12, 24, 24, 0.88)', 'rgba(90, 180, 165, 0.35)', 5, 1.1);
+    txtFit(ctx, lbl, sx + scW / 2, ry + 16, scW - 10, '#9ab8b0', 'center', 10.5, 8);
+    txtFit(ctx, val, sx + scW / 2, ry + 35, scW - 10, col, 'center', 14, 10);
+  }
+
+  // 하단 CTA 영역 (3D 리플레이 & AI 심층 분석을 최우선 CTA로 강조)
   const btnY = by + boxH - 52, btnH = 38;
-  const unlockedTr = clear && !W.isTraining && typeof getUnlockedTrainingAfterMission === 'function' ? getUnlockedTrainingAfterMission(W) : null;
   if (unlockedTr) {
     const trLabel = `🎯 [T] 신규 해금 훈련 즉시 시작: ${unlockedTr.title}`;
     const trW = Math.min(boxW - 48, Math.max(460, Math.ceil(measureTxtW(ctx, trLabel, 13)) + 36));
@@ -5152,20 +5195,20 @@ function drawOverlay(ctx, W) {
   const hasCp = !clear && W.checkpoint && W.checkpoint.saved;
   const canReplay = !W.isTraining && (W.lastReplayRecord || (W._replayRec && W._replayRec.keyframes && W._replayRec.keyframes.length > 0));
   const rowBtns = [];
-  if (hasCp) {
-    rowBtns.push({ label: `[C] 체크포인트 (${W.checkpoint.label})`, act: 'checkpoint', fill: 'rgba(40, 95, 130, 0.85)', stroke: '#6cf', col: '#fff', weight: 1.25 });
-  } else if (clear) {
-    rowBtns.push({ label: `[V] 아웃트로 다시보기`, act: 'replayOutro', fill: 'rgba(40, 80, 115, 0.85)', stroke: '#6cf', col: '#fff', weight: 0.95 });
-  }
   if (canReplay) {
-    rowBtns.push({ label: `🎬 [E] 3D 리플레이 & AI 심층 분석`, act: 'openFullReplay', fill: 'rgba(68, 26, 82, 0.92)', stroke: '#e066ff', col: '#f8dcff', weight: 1.25 });
+    rowBtns.push({ label: `🎬 [E] 3D 리플레이 & AI 심층 분석`, act: 'openFullReplay', fill: 'rgba(78, 28, 96, 0.96)', stroke: '#e879ff', col: '#ffffff', weight: 1.45 });
+  }
+  if (hasCp) {
+    rowBtns.push({ label: `[C] 체크포인트 (${W.checkpoint.label})`, act: 'checkpoint', fill: 'rgba(36, 86, 120, 0.88)', stroke: '#6cf', col: '#fff', weight: 1.15 });
+  } else if (clear) {
+    rowBtns.push({ label: `[V] 아웃트로 다시보기`, act: 'replayOutro', fill: 'rgba(36, 74, 108, 0.88)', stroke: '#6cf', col: '#fff', weight: 0.92 });
   }
   rowBtns.push({
     label: clear
       ? (W.mission === 5 ? `[Enter] 극비 명령서 수령 (CLASSIFIED)` : `[Enter] 기체 선택 / 다음 출격`)
-      : `[Enter] 브리핑 / 처음부터`,
+      : `[Enter] 격납고 / 처음부터`,
     act: 'restart',
-    fill: 'rgba(50, 85, 55, 0.85)',
+    fill: 'rgba(42, 82, 52, 0.88)',
     stroke: '#7dff8a',
     col: (clear && W.mission === 5) ? '#ffd24a' : '#fff',
     weight: 1.05,
@@ -5173,18 +5216,167 @@ function drawOverlay(ctx, W) {
 
   const maxRowW = boxW - 48, gap = 12;
   const totalWeight = rowBtns.reduce((s, b) => s + b.weight, 0);
-  const availW = Math.min(maxRowW, rowBtns.length === 1 ? 320 : rowBtns.length === 2 ? 640 : 880) - gap * (rowBtns.length - 1);
+  const availW = Math.min(maxRowW, rowBtns.length === 1 ? 340 : rowBtns.length === 2 ? 680 : 900) - gap * (rowBtns.length - 1);
   const widths = rowBtns.map((b) => Math.floor(availW * (b.weight / totalWeight)));
   const totalW = widths.reduce((s, w) => s + w, 0) + gap * (rowBtns.length - 1);
   let curX = VW / 2 - totalW / 2;
   for (let i = 0; i < rowBtns.length; i++) {
     const b = rowBtns[i], bw = widths[i];
-    ctx.fillStyle = b.fill; ctx.fillRect(curX, btnY, bw, btnH);
-    ctx.strokeStyle = b.stroke; ctx.lineWidth = 2; ctx.strokeRect(curX, btnY, bw, btnH);
+    drawChamferBox(ctx, curX, btnY, bw, btnH, b.fill, b.stroke, 6, 2);
     txtFit(ctx, b.label, curX + bw / 2, btnY + 24, bw - 14, b.col, 'center', 13, 9);
     W.debriefHits.push({ x: curX, y: btnY, w: bw, h: btnH, act: b.act });
     curX += bw + gap;
   }
+}
+
+// 인게임 ESC / P 택티컬 일시정지 & 오디오/HUD 설정 모달
+function drawPauseMenu(ctx, W, view) {
+  if (typeof window === 'undefined' || !window.PAUSE_UI) return;
+  const ui = window.PAUSE_UI;
+  ui.hits = [];
+  ui.volRect = null;
+
+  const settings = window.USER_SETTINGS || { masterVolume: 0.85, muted: false, hudCompact: false, voiceWarnings: true, glocEnabled: true };
+  const hasCp = !!(W && W.checkpoint && W.checkpoint.saved);
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(4, 10, 14, 0.78)';
+  ctx.fillRect(0, 0, VW, VH);
+
+  const mw = Math.min(556, VW - 32);
+  const mh = Math.min(hasCp ? 530 : 486, VH - 24);
+  const mx = Math.floor((VW - mw) / 2);
+  const my = Math.floor((VH - mh) / 2);
+
+  drawChamferBox(ctx, mx, my, mw, mh, 'rgba(8, 18, 16, 0.96)', '#7dff8a', 12, 2.2);
+  ctx.fillStyle = '#7dff8a';
+  ctx.fillRect(mx + 14, my + 12, 4, 34);
+
+  const mCode = typeof getMissionFullTitleCode === 'function' ? getMissionFullTitleCode(W.mission) : `MISSION ${W.mission}`;
+  const acName = (W && W.player && W.player.ac && W.player.ac.name) ? W.player.ac.name : 'FIGHTER';
+  txtFit(ctx, 'TACTICAL PAUSE // SYSTEM SETTINGS', mx + 26, my + 27, mw - 120, '#7dff8a', 'left', 17, 11);
+  txtFit(ctx, `${mCode}  ·  ${acName}  ·  DIFF ${DIFF.name}`, mx + 26, my + 45, mw - 120, '#9ab8a8', 'left', 11.5, 8.5);
+  txtFit(ctx, '[ESC / P] 재개', mx + mw - 18, my + 32, 95, '#5cf', 'right', 11.5, 8.5);
+
+  let cy = my + 62;
+  const px = mx + 20, pw = mw - 40;
+
+  // [섹션 1] 오디오 볼륨 & RWR / 마스터 코션 미리듣기
+  const audH = 128;
+  drawChamferBox(ctx, px, cy, pw, audH, 'rgba(5, 14, 14, 0.90)', 'rgba(90, 200, 145, 0.40)', 8, 1.3);
+  const curAc = W && W.player && W.player.ac;
+  const pauseSpo15 = !!(curAc && typeof isSpo15Active === 'function' && isSpo15Active(curAc));
+  const pauseL150 = !!(curAc && typeof isRussianDigitalRwr === 'function' && isRussianDigitalRwr(curAc));
+  const pauseIsRu = !!(curAc && typeof isRuAc === 'function' && isRuAc(curAc.key));
+  const rwrTitle = pauseSpo15
+    ? '■ 오디오 설정 & SPO-15LM (베료자) · Rita 경보음 테스트'
+    : pauseL150
+      ? '■ 오디오 설정 & L-150 파스텔 · Rita 경보음 테스트'
+      : '■ 오디오 설정 & AN/ALR-67 · Betty 경보음 테스트';
+  txtFit(ctx, rwrTitle, px + 14, cy + 20, pw - 28, pauseSpo15 ? '#ffd24a' : '#5cf', 'left', 12, 9);
+
+  // 볼륨 슬라이더 + 음소거 토글
+  const muteW = 112, muteH = 28;
+  const muteX = px + pw - muteW - 14, muteY = cy + 32;
+  const volX = px + 14, volY = cy + 32, volW = Math.max(120, muteX - volX - 12), volH = 28;
+  const volFrac = settings.muted ? 0 : clamp(settings.masterVolume, 0, 1);
+
+  drawChamferBox(ctx, volX, volY, volW, volH, 'rgba(14, 28, 26, 0.92)', 'rgba(125, 255, 138, 0.45)', 5, 1.2);
+  ctx.fillStyle = settings.muted ? 'rgba(130, 140, 140, 0.35)' : 'rgba(125, 255, 138, 0.38)';
+  ctx.fillRect(volX + 3, volY + 3, Math.max(0, (volW - 6) * volFrac), volH - 6);
+  const knobX = volX + 3 + (volW - 6) * volFrac;
+  ctx.fillStyle = settings.muted ? '#899' : '#7dff8a';
+  ctx.fillRect(Math.max(volX + 3, Math.min(volX + volW - 7, knobX - 2)), volY + 2, 4, volH - 4);
+  txtFit(ctx, `마스터 볼륨  ${Math.round(settings.masterVolume * 100)}%${settings.muted ? ' (MUTE)' : ''}`, volX + volW / 2, volY + 19, volW - 14, '#effaf2', 'center', 12, 9);
+  ui.volRect = { x: volX, y: volY, w: volW, h: volH };
+  ui.hits.push({ x: volX, y: volY, w: volW, h: volH, act: 'volSlider' });
+
+  drawChamferBox(ctx, muteX, muteY, muteW, muteH, settings.muted ? 'rgba(95, 28, 32, 0.92)' : 'rgba(22, 62, 44, 0.90)', settings.muted ? '#ff6a6a' : '#7dff8a', 5, 1.5);
+  txtFit(ctx, settings.muted ? '🔇 음소거 중' : '🔊 사운드 ON', muteX + muteW / 2, muteY + 19, muteW - 10, settings.muted ? '#ffb8b8' : '#d8ffe2', 'center', 11.5, 8.5);
+  ui.hits.push({ x: muteX, y: muteY, w: muteW, h: muteH, act: 'toggleMute' });
+
+  // RWR 경보음 4종 + 마스터 코션 음성 미리듣기 버튼 행 (5버튼)
+  txtFit(ctx, 'RWR & 조종석 경보음 미리듣기 (클릭 시 상태별 경보음 재생):', px + 14, cy + 79, pw - 28, '#9ab8a8', 'left', 10.5, 8.5);
+  const rwrBtns = [
+    { label: '신규 탐지', act: 'testRwr', cue: 'new_contact', col: '#7dff8a', fill: 'rgba(18, 48, 34, 0.88)' },
+    { label: '전투기 락온', act: 'testRwr', cue: 'air_stt', col: '#ffd24a', fill: 'rgba(54, 42, 16, 0.88)' },
+    { label: 'SAM 락온', act: 'testRwr', cue: 'sam_stt', col: '#ff9a3c', fill: 'rgba(58, 32, 16, 0.88)' },
+    { label: '미사일 발사', act: 'testRwr', cue: 'msl_radar', col: '#ff4a5a', fill: 'rgba(68, 18, 26, 0.90)' },
+    { label: pauseIsRu ? 'Rita 코션' : 'Betty 코션', act: 'testCaution', cue: null, col: '#55d8ff', fill: 'rgba(16, 42, 58, 0.90)' },
+  ];
+  const rbGap = 6, rbW = Math.floor((pw - 28 - rbGap * (rwrBtns.length - 1)) / rwrBtns.length), rbH = 28, rbY = cy + 88;
+  for (let i = 0; i < rwrBtns.length; i++) {
+    const b = rwrBtns[i], bx = px + 14 + i * (rbW + rbGap);
+    drawChamferBox(ctx, bx, rbY, rbW, rbH, b.fill, b.col, 5, 1.3);
+    txtFit(ctx, `♪ ${b.label}`, bx + rbW / 2, rbY + 18, rbW - 6, b.col, 'center', 10.5, 8);
+    ui.hits.push({ x: bx, y: rbY, w: rbW, h: rbH, act: b.act, cue: b.cue });
+  }
+  cy += audH + 12;
+
+  // [섹션 2] HUD 밀도 · 음성 경보 · 조종사 G-LOC · 조작법
+  const optH = 112;
+  drawChamferBox(ctx, px, cy, pw, optH, 'rgba(5, 14, 14, 0.90)', 'rgba(90, 200, 145, 0.40)', 8, 1.3);
+  txtFit(ctx, '■ 전술 HUD · 시뮬레이션 경보 & 조작 가이드', px + 14, cy + 20, pw - 28, '#5cf', 'left', 12, 9);
+  const halfGap = 10, halfW = Math.floor((pw - 28 - halfGap) / 2), obY1 = cy + 32, obY2 = cy + 70, obH = 30;
+  const col2X = px + 14 + halfW + halfGap;
+
+  drawChamferBox(
+    ctx, px + 14, obY1, halfW, obH,
+    settings.hudCompact ? 'rgba(28, 68, 86, 0.92)' : 'rgba(20, 48, 36, 0.88)',
+    settings.hudCompact ? '#5cf' : '#7dff8a', 5, 1.4
+  );
+  txtFit(ctx, `HUD 밀도: ${settings.hudCompact ? '간소화 (COMPACT)' : '표준 (FULL)'}`, px + 14 + halfW / 2, obY1 + 20, halfW - 12, '#eefcf4', 'center', 11.5, 8.5);
+  ui.hits.push({ x: px + 14, y: obY1, w: halfW, h: obH, act: 'toggleHudCompact' });
+
+  drawChamferBox(ctx, col2X, obY1, halfW, obH, 'rgba(24, 40, 56, 0.88)', '#8de4ff', 5, 1.4);
+  txtFit(ctx, '[H] 조작법 오버레이 열기/닫기', col2X + halfW / 2, obY1 + 20, halfW - 12, '#d6f2ff', 'center', 11.5, 8.5);
+  ui.hits.push({ x: col2X, y: obY1, w: halfW, h: obH, act: 'toggleHelp' });
+
+  const voiceOn = settings.voiceWarnings !== false;
+  drawChamferBox(
+    ctx, px + 14, obY2, halfW, obH,
+    voiceOn ? 'rgba(20, 52, 42, 0.90)' : 'rgba(42, 26, 26, 0.88)',
+    voiceOn ? '#7dff8a' : '#ff8a7a', 5, 1.4
+  );
+  txtFit(ctx, `음성 경보 (${pauseIsRu ? 'Rita' : 'Betty'}): ${voiceOn ? 'ON' : 'OFF'}`, px + 14 + halfW / 2, obY2 + 20, halfW - 12, voiceOn ? '#e6fff0' : '#ffd0ca', 'center', 11.5, 8.5);
+  ui.hits.push({ x: px + 14, y: obY2, w: halfW, h: obH, act: 'toggleVoiceWarnings' });
+
+  const glocOn = settings.glocEnabled !== false;
+  drawChamferBox(
+    ctx, col2X, obY2, halfW, obH,
+    glocOn ? 'rgba(54, 38, 16, 0.90)' : 'rgba(24, 38, 46, 0.88)',
+    glocOn ? '#ffd24a' : '#8ab', 5, 1.4
+  );
+  txtFit(ctx, `조종사 G-LOC (블랙아웃): ${glocOn ? 'ON' : 'OFF'}`, col2X + halfW / 2, obY2 + 20, halfW - 12, glocOn ? '#ffefba' : '#cfe0ea', 'center', 11.5, 8.5);
+  ui.hits.push({ x: col2X, y: obY2, w: halfW, h: obH, act: 'toggleGlocEnabled' });
+
+  cy += optH + 14;
+
+  // [섹션 3] 출격 액션 버튼 (재개 / 체크포인트 / 재시작 / 격납고 복귀)
+  const actH = 38;
+  drawChamferBox(ctx, px, cy, pw, actH, 'rgba(28, 92, 54, 0.94)', '#7dff8a', 7, 2);
+  txtFit(ctx, '▶ [ESC / P] 작전 재개 (RESUME)', px + pw / 2, cy + 24, pw - 20, '#ffffff', 'center', 14, 10);
+  ui.hits.push({ x: px, y: cy, w: pw, h: actH, act: 'resume' });
+  cy += actH + 10;
+
+  if (hasCp) {
+    drawChamferBox(ctx, px, cy, pw, 34, 'rgba(26, 68, 98, 0.90)', '#6cf', 6, 1.6);
+    txtFit(ctx, `↺ 체크포인트에서 재개 (${W.checkpoint.label})`, px + pw / 2, cy + 22, pw - 20, '#e6f6ff', 'center', 12.5, 9.5);
+    ui.hits.push({ x: px, y: cy, w: pw, h: 34, act: 'checkpoint' });
+    cy += 44;
+  }
+
+  const botW = Math.floor((pw - 10) / 2), botH = 36;
+  drawChamferBox(ctx, px, cy, botW, botH, 'rgba(66, 48, 22, 0.90)', '#ffd24a', 6, 1.5);
+  txtFit(ctx, '↻ 현재 미션 재시작', px + botW / 2, cy + 23, botW - 12, '#ffea9a', 'center', 12.5, 9);
+  ui.hits.push({ x: px, y: cy, w: botW, h: botH, act: 'restartSortie' });
+
+  const hngX = px + botW + 10;
+  drawChamferBox(ctx, hngX, cy, botW, botH, 'rgba(68, 24, 28, 0.90)', '#ff6a6a', 6, 1.5);
+  txtFit(ctx, '◀ 격납고로 복귀', hngX + botW / 2, cy + 23, botW - 12, '#ffc2c2', 'center', 12.5, 9);
+  ui.hits.push({ x: hngX, y: cy, w: botW, h: botH, act: 'returnHangar' });
+
+  ctx.restore();
 }
 
 // ---------- 메인 렌더 ----------
@@ -5206,13 +5398,14 @@ function renderFrame(ctx, W, view) {
   if (typeof drawWeatherScreenEffects === 'function') drawWeatherScreenEffects(ctx, W, pal);
   if (W.cutscene) { drawCutsceneOverlay(ctx, W); return; }   // 컷신: HUD/오버레이 없음
   drawHud(ctx, W, view);
+  drawGlocOverlay(ctx, W);
   drawMissileCam(ctx, W);
   drawKh29Pip(ctx, W);
   drawLantirnPip(ctx, W);
   if (typeof drawTrainingHud === 'function') drawTrainingHud(ctx, W);
   if (view.map) drawMap(ctx, W, view);
   drawSituationalTutorial(ctx, W);
-  if (view.paused) txt(ctx, 'PAUSED (P)', VW / 2, VH / 2, '#fff', 'center', 36);
+  if (view.paused && !W.over) drawPauseMenu(ctx, W, view);
   drawOverlay(ctx, W);
 }
 
@@ -5422,8 +5615,9 @@ function drawSelect(ctx, sel) {
   const spBtnW = compactHdr ? 150 : 182, spBtnX = dx - spBtnW - 6;
   const rstBtnW = compactHdr ? 92 : 104, rstBtnX = spBtnX - rstBtnW - 6;
   const repBtnW = compactHdr ? 82 : 94, repBtnX = rstBtnX - repBtnW - 6;
+  const muteBtnW = compactHdr ? 54 : 64, muteBtnX = repBtnX - muteBtnW - 6;
 
-  const maxHeaderLeftW = Math.max(140, repBtnX - (padX + 18) - 10);
+  const maxHeaderLeftW = Math.max(120, muteBtnX - (padX + 18) - 10);
   const showHeaderMast = usableW >= 980;
   const maxDiffDescW = showHeaderMast ? Math.max(260, Math.floor(usableW * 0.46)) : (usableW - 40);
   txtFit(ctx, campTitle, padX + 18, topY + 26, maxHeaderLeftW, sel.spMode ? '#ffd24a' : '#7dff8a', 'left', 18, 10.5);
@@ -5432,7 +5626,12 @@ function drawSelect(ctx, sel) {
     : `난이도 [${curDiffObj.name}]: ${curDiffObj.desc} (F키 변경)`;
   txtFit(ctx, diffDescLine, padX + 18, topY + 46, maxDiffDescW, diffCols[curDiff] || '#7dff8a', 'left', 12, 8.5);
 
-  // [1단 우측] 리플레이 보관함 + 데이터 초기화 + SP 캠페인 토글 + 6단계 난이도 선택 버튼
+  // [1단 우측] 음소거 토글 + 리플레이 보관함 + 데이터 초기화 + SP 캠페인 토글 + 6단계 난이도 선택 버튼
+  const isMuted = !!(typeof window !== 'undefined' && window.USER_SETTINGS && window.USER_SETTINGS.muted);
+  drawChamferBox(ctx, muteBtnX, dy, muteBtnW, dh, isMuted ? 'rgba(85, 24, 28, 0.90)' : 'rgba(18, 48, 36, 0.88)', isMuted ? '#ff6a6a' : '#7dff8a', 5, 1.4);
+  txtFit(ctx, isMuted ? '🔇 MUTE' : '🔊 SFX', muteBtnX + muteBtnW / 2, dy + 15, muteBtnW - 8, isMuted ? '#ffb0b0' : '#c8ffd8', 'center', 10.5, 8);
+  sel.hits.push({ x: muteBtnX, y: dy, w: muteBtnW, h: dh, act: 'toggleMute' });
+
   const repCount = typeof getCachedReplayList === 'function' ? getCachedReplayList().length : 0;
   drawChamferBox(ctx, repBtnX, dy, repBtnW, dh, 'rgba(38, 22, 58, 0.90)', '#e066ff', 5, 1.4);
   txtFit(ctx, `📼 리플레이${repCount > 0 ? '(' + repCount + ')' : ''}`, repBtnX + repBtnW / 2, dy + 15, repBtnW - 8, '#f0c0ff', 'center', 10.5, 8);
@@ -5472,8 +5671,12 @@ function drawSelect(ctx, sel) {
   if (showHeaderMast) {
     const mastMaxW = Math.max(240, usableW - maxDiffDescW - 56);
     const wpnMastStr = ['aim7', 'aim120', 'mica_ir', 'mica_em'].map((k) => masteryOn(k) ? `${MASTERY[k].name}★` : `${MASTERY[k].label} ${MASTERY_KILLS[k]}/${MASTERY[k].need}`).join(' · ');
-    const acShortName = (k) => (k === 'f35c' ? 'F-35B/C(6AAM)' : AC_MASTERY[k].name);
-    const acMastStr = Object.keys(AC_MASTERY).filter((k) => AC_MASTERY[k].need > 0).map((k) => acMasteryOn(k) ? `${acShortName(k)}★` : `${AC_MASTERY[k].label} ${AC_MASTERY_KILLS[k]}/${AC_MASTERY[k].need}`).join(' · ');
+    const acShortName = (k) => (k === 'f35c' ? 'F-35B/C(6AAM)' : k === 'su27' ? 'Su-27/33(L-150)' : k === 'tu22' ? 'Tu-22M3(L-150)' : AC_MASTERY[k].name);
+    const acMastStr = Object.keys(AC_MASTERY).filter((k) => (AC_MASTERY[k].need > 0 || AC_MASTERY[k].masterNeed > 0)).map((k) => {
+      const target = AC_MASTERY[k].masterNeed || AC_MASTERY[k].need;
+      const done = (AC_MASTERY_KILLS[k] || 0) >= target;
+      return done ? `${acShortName(k)}★` : `${k === 'su27' ? 'Su-27/33' : AC_MASTERY[k].label} ${AC_MASTERY_KILLS[k] || 0}/${target}`;
+    }).join(' · ');
     txtFit(ctx, `무장: ${wpnMastStr}`, padX + usableW - 18, topY + 43, mastMaxW, '#8ab', 'right', 10, 8);
     txtFit(ctx, `기체: ${acMastStr}`, padX + usableW - 18, topY + 56, mastMaxW, '#8ab', 'right', 10, 8);
   }
@@ -5627,6 +5830,15 @@ function drawSelect(ctx, sel) {
   if (ac.alq131) tags.push(['AN/ALQ-131 상시재머', '#8f8']);
   if (ac.hasJammer) tags.push(['ECM 광역재머', '#8f8']);
   if (ac.noRadar) tags.push(['NO RADAR (육안)', '#f86']);
+  if (typeof getSpo15Info === 'function') {
+    const spoInfo = getSpo15Info(ac);
+    if (spoInfo) {
+      if (!spoInfo.upgraded) tags.push([`SPO-15LM 아날로그 RWR (${spoInfo.kills}/${spoInfo.need}킬 시 L-150 교체)`, '#ffd24a']);
+      else tags.push(['L-150 파스텔 디지털 RWR ★ (현대화 완료)', '#5cf']);
+    } else if (typeof isRussianDigitalRwr === 'function' && isRussianDigitalRwr(ac)) {
+      tags.push(['L-150 파스텔 디지털 RWR', '#7ad8ff']);
+    }
+  }
 
   let tagX = centerX + 24, tagY = mainY + 74;
   const maxTagW = Math.max(100, centerW - 48);
@@ -6349,9 +6561,14 @@ function drawInspect(ctx, sel) {
     ac.hasJammer ? '광역 전자전 재머' : null,
   ].filter(Boolean).join(' · ') || '표준 전술기';
 
+  const rwrSpecTxt = (typeof getSpo15Info === 'function' && getSpo15Info(ac))
+    ? (isSpo15Active(ac) ? `SPO-15LM 아날로그 (${getSpo15Info(ac).kills}/${getSpo15Info(ac).need}킬→L-150)` : 'L-150 파스텔 디지털★')
+    : (typeof isRussianDigitalRwr === 'function' && isRussianDigitalRwr(ac))
+      ? 'L-150 파스텔 디지털'
+      : '디지털 RWR';
   txtFit(ctx, `• 내구도(HP): ${ac.hp}   |   기동 한계: FCS ${ac.fcsG}G / 구조 ${ac.structG}G   |   내부 연료: ${ac.fuelLb.toLocaleString()} lb`, vpX + 24, specY + 24, vpW - 48, '#d8f0e2', 'left', 13, 8.5);
   txtFit(ctx, `• 엔진 추력: 드라이 ${Math.round(ac.dryN / LBF).toLocaleString()} lbf / 애프터버너 ${Math.round(ac.wetN / LBF).toLocaleString()} lbf (연비 배율 x${ac.abMul})`, vpX + 24, specY + 46, vpW - 48, '#d8f0e2', 'left', 13, 8.5);
-  txtFit(ctx, `• 센서 체계: ${sensorTxt}   |   특수 기구: ${specialTxt}`, vpX + 24, specY + 68, vpW - 48, '#8de4ff', 'left', 13, 8.5);
+  txtFit(ctx, `• 센서: ${sensorTxt}   |   RWR: ${rwrSpecTxt}   |   특수: ${specialTxt}`, vpX + 24, specY + 68, vpW - 48, '#8de4ff', 'left', 13, 8.5);
   txtFit(ctx, '마우스 드래그: 3D 모델 회전  |  휠: 줌', vpX + vpW - 14, vpY + 22, vpW - 28, '#789', 'right', 12, 9);
 
   // 우측 상단 패널: 기체 플레이버 텍스트 (해설)
@@ -6487,10 +6704,23 @@ function wrapTextLines(ctx, text, maxWidth, font) {
 function drawRadioComms(ctx, W) {
   const r = W && W.radioCur;
   if (!r || W.over) return;
-  const boxW = Math.min(700, Math.max(320, VW - 360));
-  const bx = (VW - boxW) / 2, by = VH - 148;
+  const hudCompact = !!(typeof window !== 'undefined' && window.USER_SETTINGS && window.USER_SETTINGS.hudCompact);
+  // 좌측 기체 패널(끝 x=496)과 우측 무장 랙(시작 x=VW-436) 사이 안전 가용 폭 계산
+  const leftEnd = 504, rightStart = VW - 444;
+  const centerGap = rightStart - leftEnd;
+  let boxW, bx;
+  if (centerGap >= 340) {
+    boxW = Math.min(680, centerGap);
+    bx = leftEnd + (centerGap - boxW) / 2;
+  } else {
+    boxW = Math.min(640, Math.max(300, VW - 80));
+    bx = (VW - boxW) / 2;
+  }
   const lines = wrapTextLines(ctx, r.text, boxW - 40, '15px Consolas, monospace');
   const boxH = 44 + lines.length * 22;
+  const by = centerGap >= 340
+    ? Math.min(VH - 148, VH - boxH - 18)
+    : (VH - (hudCompact ? 156 : 188) - boxH);
 
   ctx.save();
   ctx.fillStyle = 'rgba(6, 16, 12, 0.84)';

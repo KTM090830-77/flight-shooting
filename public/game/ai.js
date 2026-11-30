@@ -5,7 +5,8 @@ function mkBomber(pos, fwd, extra) {
 }
 // 초고속 폭격기(3파)의 현재 속도: 마하 mach0에서 rampT초에 걸쳐 mach1까지 선형 가속 (MISSION1_WAVES.w3)
 function fastBomberSpeed(b) {
-  const C = MISSION1_WAVES.w3, mach = C.mach0 + (C.mach1 - C.mach0) * clamp(b.t / C.rampT, 0, 1);
+  const WV = (typeof getMission1WaveSpec === 'function') ? getMission1WaveSpec() : MISSION1_WAVES;
+  const C = WV.w3, mach = C.mach0 + (C.mach1 - C.mach0) * clamp(b.t / C.rampT, 0, 1);
   return mach * soundSpd(b.pos[1]);
 }
 function mkEscort(code, pos, slot, fwd) {
@@ -127,7 +128,19 @@ function aiDefense(W, e) {
     if (known && !e.defs[m.id]) base = e.defs[m.id] = mkDef(W, m, tti, base, e);
     if (known && tti < bt) { best = m; bt = tti; }
   }
-  if (!best) { if (e.def && W.t - e.def.t0 > 6) e.def = null; return; }
+  if (!best) {
+    if (e.def) {
+      const mDead = !e.def.m || !e.def.m.alive || e.def.m.lost;
+      if (mDead) {
+        e._defClearT = (e._defClearT || 0) + 0.05;
+        if (e._defClearT >= 0.8 || W.t - e.def.t0 > 6) { e.def = null; e._defClearT = 0; }
+      } else if (W.t - e.def.t0 > 6) {
+        e.def = null; e._defClearT = 0;
+      }
+    }
+    return;
+  }
+  e._defClearT = 0;
   e.def = e.defs[best.id];
   // CM 사출: 미사일마다 계획표를 따라가되, 확률적으로 건너뛰고 직전 사출과 minGap 이내면 생략 (동시 다발 위협에도 몰아쏘지 않음)
   for (const D of Object.values(e.defs)) {
@@ -174,9 +187,11 @@ function defDir(W, e) {
       if (dM < 3600) e._apexCutAb = true;
       return V.norm([perp[0] * 0.86, curAgl > 900 ? -0.32 : -0.10, perp[2] * 0.86]);
     }
-    // [APEX BVR 레이더 방어]: 원거리(>6.5km)에서는 90° 노치 + 살짝 콜드 이탈(Pump) + 고밀도 하층 강하로 미사일 에너지 소진
-    if (dM > 6500) {
-      const skate = [perp[0] * 0.86 - los[0] * 0.28, curAgl > 1400 ? -0.22 : -0.06, perp[2] * 0.86 - los[2] * 0.28];
+    // [APEX BVR 레이더 방어]: 원거리(>6.5km)에서는 90° 노치 + 근중거리에서만 약한 콜드 이탈(Pump) (장거리/재돌입 강제 중에는 순수 90° 노치로 무한 도주 차단)
+    const dPlayerDef = (W && W.player && W.player.alive) ? V.dist(W.player.pos, e.pos) : 0;
+    const allowColdSkate = dM > 6500 && dPlayerDef < 13500 && (e.recommitT || 0) <= 0 && (e.coldStreakT || 0) < 4.5;
+    if (allowColdSkate) {
+      const skate = [perp[0] * 0.90 - los[0] * 0.20, curAgl > 1400 ? -0.20 : -0.06, perp[2] * 0.90 - los[2] * 0.20];
       return V.norm(skate);
     }
     return V.norm([perp[0], curAgl > 1000 ? -0.16 : -0.05, perp[2]]);
@@ -188,7 +203,16 @@ function defDir(W, e) {
 function flyAI(e, dd, spd, nmax, dt) {
   const dr = Math.min(1, dens(e.pos[1]) / 1.225); // 고고도: 양력(최대 G) 감소, 최대 속도(TAS)는 증가
   nmax *= clamp(Math.pow(dr, 0.7), 0.35, 1);
-  if (spd > 260) spd *= 1 + 0.45 * (1 - dr);
+  if (spd > 260) {
+    spd *= 1 + 0.45 * (1 - dr);
+    // 고고도 TAS 폭주 상한 캡 (F-22A 시그니처 줌클라임 등 고고도에서 마하 2.1+ 무한 도주 원천 차단)
+    const maxTasCap = e.isX40
+      ? 460
+      : ((e.sig && e.sig.active && e.sig.kind === 'MIG31_ZOOM_CRANK') ? 455
+        : (e.sig && e.sig.active && e.sig.kind === 'STEALTH_JTURN') ? 435
+        : (e.ace ? 420 : 405));
+    spd = Math.min(spd, maxTasCap);
+  }
   const v = Math.max(V.len(e.vel), 1), dir = V.mul(e.vel, 1 / v);
 
   // [1] X-40 전용: ENSI 신경·시신경 손상률(0.0 ~ 1.0)에 따른 기동 정확도 저하 및 비행 흔들림
@@ -274,7 +298,12 @@ function flyAI(e, dd, spd, nmax, dt) {
   }
 
   // 지형 충돌 방지 최우선 안전장치: 시그니처 기동 중이라도 저공 위험 시 즉시 기동 중단 후 기수 상승
-  const sigClimbSafe = sigActive && (e.sig.kind === 'STEALTH_JTURN' || (e.sig.kind === 'KVOCHUR_BELL' && e.sig.phase === 'CLIMB_STALL'));
+  const sigClimbSafe = sigActive && (
+    e.sig.kind === 'STEALTH_JTURN'
+    || (e.sig.kind === 'KVOCHUR_BELL' && e.sig.phase === 'CLIMB_STALL')
+    || (e.sig.kind === 'F15_HIGH_YOYO' && e.sig.phase === 'ZOOM_UP')
+    || e.sig.kind === 'MIG31_ZOOM_CRANK'
+  );
   if (!e.stalling && !sigClimbSafe && (predAgl < safeMargin || curAgl < safeMargin)) {
     const pullUpWeight = (e.cfErrT && e.cfErrT > 0) ? 0.45 : (1.0 - 0.35 * nerveDmg);
     dd = V.norm([dd[0] * 0.3, Math.max(0.35, pullUpWeight), dd[2] * 0.3]);
@@ -436,14 +465,19 @@ function aceDogfightBfm(W, e, P, rel, d) {
   return { dd, spd, nmax };
 }
 
-// 적 호위기/에이스 기종(동구권 vs 서방권)에 따라 1번 IR 미사일 슬롯(r73 / r74 / aim9m / aim9)을 자동 매핑
+// 적 호위기/에이스 기종(동구권 vs 서방권)에 따라 1번 IR 미사일 슬롯 및 플랭커 전용 장거리 열추적 R-27ET 자동 매핑
 function ensureEnemyIrSlot(e) {
   if (!e) return;
   if (!e.st) e.st = { aim120: 2, aim7: 0, aim9: 4, gun: 400, cm: 20 };
-  if (e.slot1) return;
   const et = ENEMY_TYPES[e.code];
-  if (!e.ace && et && et.irSlot) { e.slot1 = et.irSlot; return; }
   const k = e.ace || (et && et.model) || '';
+  if ((k === 'su27' || k === 'su33' || k === 'su35' || e.isAquila) && e.st.r27et == null) {
+    const isLowDiff = typeof DIFF !== 'undefined' && (DIFF.key === 'easy' || DIFF.key === 'normal');
+    e.st.r27et = isLowDiff ? 1 : 2;
+    e.mslEtT = isLowDiff ? 5.0 : 2.0;
+  }
+  if (e.slot1) return;
+  if (!e.ace && et && et.irSlot) { e.slot1 = et.irSlot; return; }
   if (k === 'su57') e.slot1 = 'r74';
   else if (k === 'su27' || k === 'su33' || k === 'su35' || k === 'su34' || k === 'su24' || k === 'mig31') e.slot1 = 'r73';
   else if (k === 'rafale' || e.isSubRafale) e.slot1 = 'mica_ir';
@@ -733,7 +767,7 @@ function stepAceSignatureManeuver(W, e, P, rel, d, dt) {
       }
     }
 
-    // 3) COMMISSAR (F-22A) — 스텔스 J-턴 & 줌 클라임 (Stealth J-Turn)
+    // 3) COMMISSAR (F-22A) — 스텔스 J-턴 & 줌 클라임 + 고고도 자동 반전(RECOMMIT_CURVE)
     if (S.kind === 'STEALTH_JTURN') {
       if (S.phase === 'JTURN') {
         const u = clamp(S.t / S.dur1, 0, 1);
@@ -751,19 +785,33 @@ function stepAceSignatureManeuver(W, e, P, rel, d, dt) {
           S.overrideAttitude = false;
         }
         return { dd: pullDir, spd: 210, nmax: (e.gMax || 11) * 1.55 * clamp(sd.powerMul, 0.85, 1.2), allowWeapons: false };
-      } else {
-        // ZOOM_CLIMB: 슈퍼크루징 추력으로 성층권 급상승 → 레이더 스텔스 거리(1km) 밖으로 은폐
+      } else if (S.phase === 'ZOOM_CLIMB') {
+        // ZOOM_CLIMB: 공정 속도 상한(TAS <= 435m/s)으로 스텔스 은폐 고도 확보 후 즉시 반전 단계(RECOMMIT_CURVE)로 전환
         S.overrideAttitude = false;
         S.pitchAng = 0;
-        S.maxAccel = 115 * clamp(sd.powerMul, 0.85, 1.2);
+        S.maxAccel = 95 * clamp(sd.powerMul, 0.85, 1.15);
         S.maxDecel = 65;
-        const climbDir = V.norm([S.escapeH[0] * 0.48, 0.87, S.escapeH[2] * 0.48]);
-        const targetSpd = 435 * clamp(sd.powerMul, 0.85, 1.15);
-        if (S.t >= S.dur2 || e.pos[1] >= 9600 || (d > 2900 && e.pos[1] > P.pos[1] + 1600)) {
-          S.active = false;
+        const climbDir = V.norm([S.escapeH[0] * 0.40, 0.91, S.escapeH[2] * 0.40]);
+        const targetSpd = 365 * clamp(sd.powerMul, 0.88, 1.12);
+        if (S.t >= S.dur2 || e.pos[1] >= 8800 || d > 3600 || (d > 2600 && e.pos[1] > P.pos[1] + 1350) || (e.recommitT || 0) > 0) {
+          S.phase = 'RECOMMIT_CURVE';
+          S.t = 0;
           e.sigSupercruise = false;
         }
         return { dd: climbDir, spd: targetSpd, nmax: (e.gMax || 11) * 1.2, allowWeapons: false };
+      } else {
+        // RECOMMIT_CURVE: 상공 스텔스 퍼치에서 플레이어 방향으로 기수를 돌려 하강 매복 복귀 (도주만 치고 끝나는 현상 원천 차단)
+        S.overrideAttitude = false;
+        S.pitchAng = 0;
+        e.sigSupercruise = false;
+        const leadPt = V.madd(P.pos, P.vel, Math.min(d / 850, 1.1));
+        const diveDir = V.norm(V.sub(leadPt, e.pos));
+        if (S.t >= (S.dur3 || 1.25) || V.angle(rel, e.f) < 28 * D2R) {
+          S.active = false;
+          e.recommitT = Math.max(e.recommitT || 0, 5.5);
+          e.coldStreakT = 0;
+        }
+        return { dd: diveDir, spd: 345, nmax: (e.gMax || 11) * 1.25, allowWeapons: true };
       }
     }
 
@@ -862,22 +910,22 @@ function stepAceSignatureManeuver(W, e, P, rel, d, dt) {
     return null;
   }
 
-  // 2) COMMISSAR (F-22A): 스텔스 J-턴 & 줌 클라임
+  // 2) COMMISSAR (F-22A): 스텔스 J-턴 & 줌 클라임 (강제 재돌입/연속 이탈 중 재발동 차단)
   if (e.ace === 'f22') {
-    if (d <= 3200 && agl > 550 && e.pos[1] < 7800 && (e.sigCd || 0) <= 0) {
+    if (d <= 3200 && d >= 320 && agl > 550 && e.pos[1] < 7600 && (e.sigCd || 0) <= 0 && (e.recommitT || 0) <= 0 && (e.coldStreakT || 0) < 3.5) {
       const R = P.radar;
       const pTracked = !!(R && R.tracks && R.tracks[e.id] && R.tracks[e.id].age < 2.2);
       const pSightOnMe = V.angle(V.sub(e.pos, P.pos), P.f) < 25 * D2R;
       const justMerged = d < 1350 && V.dot(e.f, P.f) < -0.18;
-      if ((pTracked || pSightOnMe || justMerged) && rnd() < clamp(1.5 * sd.chanceMul * dt, 0, 1)) {
+      if ((pTracked || pSightOnMe || justMerged) && rnd() < clamp(1.35 * sd.chanceMul * dt, 0, 1)) {
         const awayH = V.norm([e.pos[0] - P.pos[0], 0, e.pos[2] - P.pos[2]]) || V.norm([e.f[0], 0, e.f[2]]) || [0, 0, 1];
         e.sig = {
           active: true, kind: 'STEALTH_JTURN', phase: 'JTURN', t: 0,
-          dur1: 0.90, dur2: 2.60, pitchAng: 0, rollBurst: 0,
+          dur1: 0.85, dur2: 2.05, dur3: 1.25, pitchAng: 0, rollBurst: 0,
           overrideAttitude: true, dopplerNotch: false,
           axis: e.r.slice(), escapeH: awayH, fxT: 0,
         };
-        e.sigCd = 16.0 * sd.cdMul;
+        e.sigCd = 19.0 * sd.cdMul;
         if (typeof triggerSignatureHint === 'function') triggerSignatureHint(W, 'sig_f22_jturn', e);
         return { dd: V.norm([awayH[0] * 0.25, 0.96, awayH[2] * 0.25]), spd: 210, nmax: (e.gMax || 11) * 1.5, allowWeapons: false };
       }
@@ -937,6 +985,304 @@ function stepAceSignatureManeuver(W, e, P, rel, d, dt) {
 }
 
 // =====================================================================
+// ACE 이상 일반 전투기 실전형 시그니처 기동 상태 머신 (HUD 팝업 없이 베이퍼·자세만 연출)
+// - F-16 ('16'): 9G 슬라이스백 / 배럴 롤 브레이크
+// - F-15 ('15'): 수직 하이 요요 / 임멜만 에너지 역전
+// - F/A-18 ('18'): 하이-알파 피루엣 브레이크
+// - Su-27/33 ('27','33'): 전술 훅 / 제한형 코브라
+// - Su-34 ('34'): 스플릿-S 고속 이탈
+// - MiG-31 ('31'): 초음속 줌 & F-폴 크랭크 이탈
+// =====================================================================
+function getStdSigTier() {
+  const k = (typeof DIFF !== 'undefined' && DIFF.key) ? DIFF.key : 'normal';
+  if (k === 'ace')   return { cdMul: 1.00, chanceMul: 1.00, gBoost: 1.04 };
+  if (k === 'apex')  return { cdMul: 0.78, chanceMul: 1.45, gBoost: 1.08 };
+  if (k === 'omega') return { cdMul: 0.66, chanceMul: 1.80, gBoost: 1.12 };
+  return null;
+}
+
+function stepStandardSignatureManeuver(W, e, P, rel, d, dt) {
+  const st = getStdSigTier();
+  if (!st || !P || !P.alive || e.retreating) return null;
+  if (e.ace || e.isX40 || e.isAdfx02 || e.isUav || e.isM6Uav || e.isSluav || e.isSubRafale) return null;
+  const code = String(e.code || '');
+  if (!['16', '15', '18', '27', '33', '34', '31'].includes(code)) return null;
+
+  if (e.stdSigCd > 0) e.stdSigCd = Math.max(0, e.stdSigCd - dt);
+
+  const agl = e.pos[1] - terrainH(e.pos[0], e.pos[2]);
+  const spdCur = V.len(e.vel);
+  const spdKt = spdCur * 1.94384;
+  const toPlayerDir = V.norm(rel);
+  const playerOnMyTail = V.dot(toPlayerDir, e.f) < -0.18 && V.dot(P.f, V.mul(toPlayerDir, -1)) > 0.35;
+  const defending = !!(e.def && W.t >= e.def.react);
+  const baseG = (e.gMax || 8.0) * st.gBoost;
+
+  // ---------------- [A] 진행 중인 일반 기체 시그니처 기동 실행 ----------------
+  if (e.sig && e.sig.active && e.sig.isStd) {
+    const S = e.sig;
+    S.t += dt;
+    S.fxT = (S.fxT || 0) - dt;
+
+    // 지면 충돌 안전 중단 및 근거리 미사일 위협 시 공격형 기동 즉시 중단
+    const minSafeAgl = (S.kind === 'SU34_SPLITS' || S.kind === 'F16_SLICEBACK') ? 560 : 420;
+    const criticalMsl = !S.defensive && defending && e.def.m && e.def.m.alive && V.dist(e.def.m.pos, e.pos) < 2800;
+    if (agl < minSafeAgl || criticalMsl) {
+      S.active = false; S.overrideAttitude = false; S.rollBurst = 0; S.pitchAng = 0;
+      return null;
+    }
+
+    // 1) F-16: 9G 슬라이스백 / 배럴 롤 브레이크
+    if (S.kind === 'F16_SLICEBACK') {
+      if (S.phase === 'SLICE') {
+        const u = clamp(S.t / S.dur1, 0, 1);
+        S.overrideAttitude = true;
+        S.pitchAng = 0;
+        S.rollBurst = S.side * Math.sin(u * Math.PI * 0.85) * (135 * D2R);
+        S.maxDecel = 38;
+        S.maxAccel = 26;
+        if (S.fxT <= 0) { S.fxT = 0.09; emitSigWingVapor(W, e, 4.7, 0.72); }
+        const sliceDir = V.norm(V.add(V.mul(S.sideAxis, S.side * 0.78), [0, -0.44 * (1 - u * 0.35), 0]));
+        if (S.t >= S.dur1) { S.phase = 'RATE_REVERSAL'; S.t = 0; }
+        return { dd: sliceDir, spd: 235, nmax: Math.min(9.5, baseG * 1.12), allowWeapons: false };
+      } else {
+        const u = clamp(S.t / S.dur2, 0, 1);
+        S.overrideAttitude = true;
+        S.pitchAng = 0;
+        S.rollBurst = S.side * (1 - u) * (45 * D2R);
+        if (S.fxT <= 0 && u < 0.7) { S.fxT = 0.11; emitSigWingVapor(W, e, 4.6, 0.55); }
+        const leadPt = V.madd(P.pos, P.vel, Math.min(d / 850, 0.65));
+        const aimDir = V.norm(V.sub(leadPt, e.pos));
+        if (S.t >= S.dur2) { S.active = false; S.overrideAttitude = false; S.rollBurst = 0; }
+        return { dd: aimDir, spd: 255, nmax: Math.min(9.2, baseG * 1.08), allowWeapons: true };
+      }
+    }
+
+    // 2) F-15: 수직 하이 요요 / 임멜만 에너지 역전
+    if (S.kind === 'F15_HIGH_YOYO') {
+      if (S.phase === 'ZOOM_UP') {
+        const u = clamp(S.t / S.dur1, 0, 1);
+        S.overrideAttitude = false;
+        S.pitchAng = 0; S.rollBurst = 0;
+        S.maxAccel = 34; S.maxDecel = 45;
+        if (S.fxT <= 0 && u < 0.6) { S.fxT = 0.11; emitSigWingVapor(W, e, 5.6, 0.65); }
+        const toH = V.norm([toPlayerDir[0], 0, toPlayerDir[2]]) || S.initH;
+        const zoomDir = V.norm([toH[0] * (0.38 + 0.18 * u), 0.88 - 0.16 * u, toH[2] * (0.38 + 0.18 * u)]);
+        if (S.t >= S.dur1 || e.pos[1] > 9400) { S.phase = 'PITCH_OVER'; S.t = 0; }
+        return { dd: zoomDir, spd: 295, nmax: Math.min(9.0, baseG * 1.05), allowWeapons: false };
+      } else {
+        const u = clamp(S.t / S.dur2, 0, 1);
+        S.overrideAttitude = true;
+        S.pitchAng = 0;
+        S.rollBurst = S.side * Math.sin(u * Math.PI) * (165 * D2R);
+        S.maxAccel = 38;
+        if (S.fxT <= 0 && u > 0.2 && u < 0.8) { S.fxT = 0.12; emitSigWingVapor(W, e, 5.6, 0.55); }
+        const leadPt = V.madd(P.pos, P.vel, Math.min(d / 880, 0.7));
+        const diveAim = V.norm(V.sub(leadPt, e.pos));
+        if (S.t >= S.dur2) { S.active = false; S.overrideAttitude = false; S.rollBurst = 0; }
+        return { dd: diveAim, spd: 320, nmax: Math.min(9.0, baseG * 1.05), allowWeapons: true };
+      }
+    }
+
+    // 3) F/A-18: 하이-알파 피루엣 브레이크
+    if (S.kind === 'F18_PIROUETTE') {
+      if (S.phase === 'ALPHA_SNAP') {
+        const u = clamp(S.t / S.dur1, 0, 1);
+        S.overrideAttitude = true;
+        S.pitchAng = Math.sin(u * Math.PI * 0.65) * (46 * D2R);
+        S.rollBurst = S.side * Math.sin(u * Math.PI * 0.85) * (78 * D2R);
+        S.maxDecel = 115; S.maxAccel = 26;
+        if (S.fxT <= 0) { S.fxT = 0.085; emitSigWingVapor(W, e, 5.1, 0.78); }
+        const snapDir = V.norm(V.add(V.mul(toPlayerDir, 0.78), [0, 0.22 * (1 - u), 0]));
+        if (S.t >= S.dur1) { S.phase = 'SNAP_SHOT'; S.t = 0; }
+        return { dd: snapDir, spd: 145, nmax: Math.min(8.4, baseG * 1.15), allowWeapons: false };
+      } else {
+        const u = clamp(S.t / S.dur2, 0, 1);
+        S.overrideAttitude = true;
+        S.pitchAng = (1 - u) * (40 * D2R);
+        S.rollBurst = S.side * (1 - u) * (32 * D2R);
+        S.maxAccel = 40;
+        if (S.fxT <= 0 && u < 0.5) { S.fxT = 0.11; emitSigWingVapor(W, e, 5.0, 0.55); }
+        const leadPt = V.madd(P.pos, P.vel, Math.min(d / 820, 0.6));
+        const aimDir = V.norm(V.sub(leadPt, e.pos));
+        if (S.t >= S.dur2) { S.active = false; S.overrideAttitude = false; S.pitchAng = 0; S.rollBurst = 0; }
+        return { dd: aimDir, spd: 235, nmax: Math.min(8.2, baseG * 1.10), allowWeapons: true };
+      }
+    }
+
+    // 4) Su-27 / Su-33: 전술 훅 / 제한형 코브라
+    if (S.kind === 'FLANKER_HOOK') {
+      if (S.phase === 'HOOK_PULL') {
+        const u = clamp(S.t / S.dur1, 0, 1);
+        S.overrideAttitude = true;
+        S.pitchAng = Math.sin(u * Math.PI * 0.5) * (68 * D2R);
+        S.rollBurst = S.side * Math.sin(u * Math.PI * 0.6) * (22 * D2R);
+        S.maxDecel = 175; S.maxAccel = 32;
+        if (S.fxT <= 0) { S.fxT = 0.08; emitSigWingVapor(W, e, 5.7, 0.82); }
+        const holdDir = V.norm(V.add(S.initDir, [0, 0.12, 0]));
+        if (S.t >= S.dur1) { S.phase = 'RECOVER'; S.t = 0; }
+        return { dd: holdDir, spd: 125, nmax: Math.min(9.5, baseG * 1.12), allowWeapons: false };
+      } else {
+        const u = clamp(S.t / S.dur2, 0, 1);
+        S.overrideAttitude = true;
+        S.pitchAng = (1 - u) * (1 - u) * (68 * D2R);
+        S.rollBurst = S.side * (1 - u) * (18 * D2R);
+        S.maxDecel = 65; S.maxAccel = 56;
+        if (S.fxT <= 0 && u < 0.55) { S.fxT = 0.10; emitSigWingVapor(W, e, 5.5, 0.60); }
+        const leadPt = V.madd(P.pos, P.vel, Math.min(d / 840, 0.6));
+        const aimDir = V.norm(V.sub(leadPt, e.pos));
+        if (S.t >= S.dur2) { S.active = false; S.overrideAttitude = false; S.pitchAng = 0; S.rollBurst = 0; }
+        return { dd: aimDir, spd: 270, nmax: Math.min(9.5, baseG * 1.12), allowWeapons: true };
+      }
+    }
+
+    // 5) Su-34: 스플릿-S 고속 이탈
+    if (S.kind === 'SU34_SPLITS') {
+      if (S.phase === 'ROLL_INV') {
+        const u = clamp(S.t / S.dur1, 0, 1);
+        S.overrideAttitude = true;
+        S.pitchAng = 0;
+        S.rollBurst = S.side * u * (178 * D2R);
+        if (S.t >= S.dur1) { S.phase = 'DIVE_PULL'; S.t = 0; }
+        return { dd: S.initDir, spd: Math.max(230, spdCur), nmax: Math.min(7.5, baseG), allowWeapons: false };
+      } else {
+        const u = clamp(S.t / S.dur2, 0, 1);
+        S.overrideAttitude = true;
+        S.pitchAng = 0;
+        S.rollBurst = S.side * (1 - u) * (175 * D2R);
+        S.maxAccel = 52; S.maxDecel = 30;
+        if (S.fxT <= 0 && u > 0.25) { S.fxT = 0.10; emitSigWingVapor(W, e, 5.8, 0.68); }
+        const diveY = -0.78 * (1 - u) - 0.10 * u;
+        const diveDir = V.norm([S.escapeH[0] * (0.45 + 0.52 * u), diveY, S.escapeH[2] * (0.45 + 0.52 * u)]);
+        if (S.t >= S.dur2) { S.active = false; S.overrideAttitude = false; S.rollBurst = 0; }
+        return { dd: diveDir, spd: 355, nmax: Math.min(8.2, baseG * 1.10), allowWeapons: false };
+      }
+    }
+
+    // 6) MiG-31: 초음속 줌 & F-폴 크랭크 이탈
+    if (S.kind === 'MIG31_ZOOM_CRANK') {
+      const u = clamp(S.t / S.dur1, 0, 1);
+      S.overrideAttitude = true;
+      S.pitchAng = 0;
+      S.rollBurst = S.side * Math.sin(u * Math.PI) * (44 * D2R);
+      S.maxAccel = 44; S.maxDecel = 20;
+      if (S.fxT <= 0 && u < 0.75) { S.fxT = 0.14; emitSigWingVapor(W, e, 5.2, 0.52); }
+      const crankDir = V.norm([S.crankH[0], 0.24 * (1 - u * 0.45), S.crankH[2]]);
+      if (S.t >= S.dur1 || e.pos[1] > 10200) { S.active = false; S.overrideAttitude = false; S.rollBurst = 0; }
+      return { dd: crankDir, spd: 445, nmax: Math.min(6.2, baseG * 1.05), allowWeapons: false };
+    }
+  }
+
+  // ---------------- [B] 발동 조건 체크 (낮은 빈도 + 편대 동시 발동 5초 스태거) ----------------
+  if ((e.stdSigCd || 0) > 0) return null;
+  if (W._stdSigLastT != null && (W.t - W._stdSigLastT) < 5.0) return null;
+
+  const sideSign = rnd() < 0.5 ? 1 : -1;
+  const initDir = V.norm(e.vel);
+  const initH = V.norm([e.f[0], 0, e.f[2]]) || [0, 0, 1];
+  let sideAxis = V.cross(initDir, [0, 1, 0]);
+  sideAxis = V.len(sideAxis) > 0.1 ? V.norm(sideAxis) : e.r.slice();
+
+  // 1) F-16 ('16'): 9G 슬라이스백 / 배럴 롤 브레이크 (근접 6시 추격 또는 방어 브레이크)
+  if (code === '16') {
+    const cond = agl > 850 && spdKt >= 270 && ((playerOnMyTail && d >= 300 && d <= 2100) || (defending && d <= 6500));
+    if (cond && rnd() < clamp(0.32 * st.chanceMul * dt, 0, 1)) {
+      e.sig = {
+        active: true, isStd: true, defensive: true, kind: 'F16_SLICEBACK', phase: 'SLICE',
+        t: 0, dur1: 1.25, dur2: 1.15, pitchAng: 0, rollBurst: 0, overrideAttitude: true,
+        side: sideSign, sideAxis, initDir, fxT: 0,
+      };
+      e.stdSigCd = 36.0 * st.cdMul;
+      W._stdSigLastT = W.t;
+      return { dd: V.norm(V.add(V.mul(sideAxis, sideSign * 0.78), [0, -0.42, 0])), spd: 235, nmax: Math.min(9.5, baseG * 1.12), allowWeapons: false };
+    }
+  }
+
+  // 2) F-15 ('15'): 수직 하이 요요 / 임멜만 (비방어 중·근거리 고에너지 교전)
+  if (code === '15') {
+    const midFight = !defending && agl > 750 && e.pos[1] < 8600 && spdKt >= 330 && d >= 850 && d <= 3800 && Math.abs(V.dot(toPlayerDir, e.f)) < 0.85;
+    if (midFight && rnd() < clamp(0.28 * st.chanceMul * dt, 0, 1)) {
+      e.sig = {
+        active: true, isStd: true, defensive: false, kind: 'F15_HIGH_YOYO', phase: 'ZOOM_UP',
+        t: 0, dur1: 1.45, dur2: 1.25, pitchAng: 0, rollBurst: 0, overrideAttitude: false,
+        side: sideSign, initH, fxT: 0,
+      };
+      e.stdSigCd = 38.0 * st.cdMul;
+      W._stdSigLastT = W.t;
+      return { dd: V.norm([initH[0] * 0.40, 0.90, initH[2] * 0.40]), spd: 295, nmax: Math.min(9.0, baseG * 1.05), allowWeapons: false };
+    }
+  }
+
+  // 3) F/A-18 ('18'): 하이-알파 피루엣 브레이크 (근접 원서클 교전)
+  if (code === '18') {
+    const oneCircle = !defending && agl > 750 && spdKt >= 190 && spdKt <= 380 && d >= 350 && d <= 1950 && V.dot(toPlayerDir, e.f) < 0.72;
+    if (oneCircle && rnd() < clamp(0.30 * st.chanceMul * dt, 0, 1)) {
+      e.sig = {
+        active: true, isStd: true, defensive: false, kind: 'F18_PIROUETTE', phase: 'ALPHA_SNAP',
+        t: 0, dur1: 1.10, dur2: 0.95, pitchAng: 0, rollBurst: 0, overrideAttitude: true,
+        axis: e.r.slice(), side: sideSign, initDir, fxT: 0,
+      };
+      e.stdSigCd = 36.0 * st.cdMul;
+      W._stdSigLastT = W.t;
+      return { dd: toPlayerDir, spd: 145, nmax: Math.min(8.4, baseG * 1.15), allowWeapons: false };
+    }
+  }
+
+  // 4) Su-27 / Su-33 ('27', '33'): 전술 훅 / 제한형 코브라 (6시 근접 추격 오버슈트 유도)
+  if (code === '27' || code === '33') {
+    const tailTrap = !defending && playerOnMyTail && agl > 700 && spdKt >= 285 && spdKt <= 450 && d >= 320 && d <= 1750;
+    if (tailTrap && rnd() < clamp(0.30 * st.chanceMul * dt, 0, 1)) {
+      e.sig = {
+        active: true, isStd: true, defensive: false, kind: 'FLANKER_HOOK', phase: 'HOOK_PULL',
+        t: 0, dur1: 0.80, dur2: 0.85, pitchAng: 0, rollBurst: 0, overrideAttitude: true,
+        axis: e.r.slice(), side: sideSign, initDir, fxT: 0,
+      };
+      e.stdSigCd = 40.0 * st.cdMul;
+      W._stdSigLastT = W.t;
+      return { dd: V.norm(V.add(initDir, [0, 0.12, 0])), spd: 125, nmax: Math.min(9.5, baseG * 1.12), allowWeapons: false };
+    }
+  }
+
+  // 5) Su-34 ('34'): 스플릿-S 고속 이탈 (충분한 고도에서 방어·위협 회피)
+  if (code === '34') {
+    const pAim = V.angle(V.sub(e.pos, P.pos), P.f) < 24 * D2R;
+    const threat = agl > 1350 && spdKt >= 240 && (defending || (d >= 900 && d <= 5500 && (playerOnMyTail || pAim)));
+    if (threat && rnd() < clamp(0.28 * st.chanceMul * dt, 0, 1)) {
+      const awayH = V.norm([e.pos[0] - P.pos[0], 0, e.pos[2] - P.pos[2]]) || V.mul(initH, -1);
+      const escapeH = V.norm(rotV(awayH, [0, 1, 0], sideSign * 32 * D2R));
+      e.sig = {
+        active: true, isStd: true, defensive: true, kind: 'SU34_SPLITS', phase: 'ROLL_INV',
+        t: 0, dur1: 0.65, dur2: 1.55, pitchAng: 0, rollBurst: 0, overrideAttitude: true,
+        side: sideSign, initDir, escapeH, fxT: 0,
+      };
+      e.stdSigCd = 42.0 * st.cdMul;
+      W._stdSigLastT = W.t;
+      return { dd: initDir, spd: Math.max(230, spdCur), nmax: Math.min(7.5, baseG), allowWeapons: false };
+    }
+  }
+
+  // 6) MiG-31 ('31'): 초음속 줌 & F-폴 크랭크 이탈 (중·장거리 에너지 이탈)
+  if (code === '31') {
+    const bvrExt = agl > 700 && e.pos[1] < 9200 && spdKt >= 320
+      && ((defending && d >= 4500) || (d >= 6000 && d <= 26000 && V.dot(toPlayerDir, e.f) > 0.25));
+    if (bvrExt && rnd() < clamp(0.26 * st.chanceMul * dt, 0, 1)) {
+      const awayH = V.norm([e.pos[0] - P.pos[0], 0, e.pos[2] - P.pos[2]]) || initH;
+      const crankH = V.norm(rotV(awayH, [0, 1, 0], sideSign * 50 * D2R));
+      e.sig = {
+        active: true, isStd: true, defensive: true, kind: 'MIG31_ZOOM_CRANK', phase: 'CRANK_EXTEND',
+        t: 0, dur1: 2.10, pitchAng: 0, rollBurst: 0, overrideAttitude: true,
+        side: sideSign, crankH, fxT: 0,
+      };
+      e.stdSigCd = 40.0 * st.cdMul;
+      W._stdSigLastT = W.t;
+      return { dd: V.norm([crankH[0], 0.24, crankH[2]]), spd: 445, nmax: Math.min(6.2, baseG * 1.05), allowWeapons: false };
+    }
+  }
+
+  return null;
+}
+
+// =====================================================================
 // APEX 최상위 적응형 전술 AI 엔진 (무치트 공정 물리 · 60fps 로컬 실행 · 외부 비용 0)
 // 1) 실시간 유저 습관 원격 분석 (stepApexTelemetry) + 로컬 저장소 누적 학습 연동
 // 2) 2기 이상 편대 동적 역할 분담 (stepApexSquadronCoordinator: BAIT / FLANKER / COVER / BRACKET)
@@ -948,14 +1294,23 @@ function ensureApexState(e) {
     const seedSide = ((e.id || 1) % 2 === 0) ? 1 : -1;
     e.apex = {
       role: 'SOLO',
+      doctrine: 'STANDARD',
       tactic: 'BVR_CLIMB',
       emcon: false,
+      counterPress: false,
+      winchesterBvr: false,
+      omegaRangeKm: 13,
       flankSide: seedSide,
       crankSide: seedSide,
       feintT: 0,
       feintDir: seedSide,
       feintCd: 4.5 + (e.id % 4),
       pumpT: 0,
+      pumpCd: 0,
+      extendT: 0,
+      extendCd: 0,
+      zoomT: 0,
+      zoomCd: 0,
       scissorsPhase: 0,
       salvoDelay: 0,
       decisionT: 0,
@@ -964,6 +1319,59 @@ function ensureApexState(e) {
     };
   }
   return e.apex;
+}
+
+// 전역 무한 도주 원천 차단 리시 (Anti-Kite Combat Leash — 전 난이도·전 에이스 공통)
+// 어떤 적기도 F-22A 포함 16~24km 이상 또는 7.5초 이상 연속 후방 도주할 수 없도록 강제 재돌입(FORCE_RECOMMIT) 보장
+function stepAntiKiteLeash(W, e, tgt, rel, d, dt) {
+  if (!e || !tgt || !tgt.alive || e.retreating) return false;
+  if (e.isUav || e.isM6Uav || e.isSluav || e.isSubRafale || e.isAasPart || e.isSubPart) return false;
+  if (e.isAdfx02 && e.adfxPhase === 3) return false;
+
+  e.recommitT = Math.max(0, (e.recommitT || 0) - dt);
+  e.coldStreakT = e.coldStreakT || 0;
+
+  const vLen = V.len(e.vel);
+  const velDir = vLen > 1 ? V.mul(e.vel, 1 / vLen) : e.f;
+  const toTgt = d > 1 ? V.mul(rel, 1 / d) : e.f;
+  const align = V.dot(velDir, toTgt);
+  const closingRate = -rangeRate(e.pos, e.vel, tgt.pos, tgt.vel);
+  const defending = !!(e.def && W.t >= e.def.react);
+  const flyingCold = align < -0.15 && closingRate < -15;
+
+  if (flyingCold && !defending) {
+    e.coldStreakT += dt;
+  } else if (align > 0.25 && closingRate > 10) {
+    e.coldStreakT = Math.max(0, e.coldStreakT - dt * 2.2);
+  } else {
+    e.coldStreakT = Math.max(0, e.coldStreakT - dt * 0.55);
+  }
+
+  const hasBvrMsl = (((e.st && e.st.aim120) || 0) + ((e.st && e.st.aim7) || 0)) > 0;
+  const isSoloOrAce = !!(e.ace || (e.apex && e.apex.role === 'SOLO'));
+  const maxLeashD = !hasBvrMsl ? 8500 : (isSoloOrAce ? 16000 : 24000);
+
+  const shouldTrigger = (
+    e.coldStreakT >= 7.5
+    || (flyingCold && d > maxLeashD)
+    || (d > maxLeashD + 4000 && align < 0.35)
+  );
+
+  if (shouldTrigger && e.recommitT <= 0) {
+    e.recommitT = 6.5;
+    e.coldStreakT = 0;
+    if (e.apex) {
+      e.apex.pumpT = 0;
+      e.apex.extendT = 0;
+      e.apex.zoomT = 0;
+    }
+    if (e.sig && e.sig.active && e.sig.kind === 'STEALTH_JTURN' && e.sig.phase === 'ZOOM_CLIMB') {
+      e.sig.phase = 'RECOMMIT_CURVE';
+      e.sig.t = 0;
+      e.sigSupercruise = false;
+    }
+  }
+  return e.recommitT > 0;
 }
 
 function isApexEligibleEscort(e) {
@@ -1081,7 +1489,7 @@ function stepApexTelemetry(W, dt) {
   }
 }
 
-// 2) APEX 편대 전술 코디네이터 (2기 이상 동적 역할 분담: BAIT / FLANKER / COVER / BRACKET)
+// 2) APEX 편대 전술 코디네이터 (단독기 1v1 + 2기 이상 동적 역할 분담: SOLO / BAIT / FLANKER / COVER / BRACKET / DRAGGER)
 function stepApexSquadronCoordinator(W, dt) {
   if (!DIFF.apexAi || !W || !W.player || !W.player.alive) return;
   W._apexCoordT = (W._apexCoordT || 0) - dt;
@@ -1102,64 +1510,72 @@ function stepApexSquadronCoordinator(W, dt) {
   if (squad.length === 1) {
     const solo = squad[0].apex;
     solo.role = 'SOLO';
+    solo.doctrine = 'STANDARD';
     solo.emcon = false;
+    solo.counterPress = false;
     solo.salvoDelay = 0;
-    return;
-  }
-
-  // 플레이어가 주시 중이거나 꼬리를 물고 있는 아군 탐색
-  let tailedAlly = null, focusAlly = null, bestFocusScore = 1e9;
-  for (const e of squad) {
-    const relPE = V.sub(e.pos, P.pos);
-    const d = V.len(relPE);
-    const angFromP = V.angle(relPE, P.f);
-    const relEP = V.mul(relPE, -1);
-    const onTail = d < 5200 && V.dot(V.norm(relEP), e.f) < -0.22 && angFromP < 36 * D2R;
-    if (onTail && (!tailedAlly || d < V.dist(tailedAlly.pos, P.pos))) tailedAlly = e;
-    const score = d * (0.45 + angFromP);
-    if (score < bestFocusScore) { bestFocusScore = score; focusAlly = e; }
-  }
-
-  const bait = tailedAlly || focusAlly || squad[0];
-  let flankerCount = 0;
-  let coverAssigned = false;
-
-  // 플레이어 선회 편향의 반대쪽 사각지대를 1순위 측면 매복 방향으로 설정
-  const primarySide = prof.turnBias >= 0.15 ? -1 : (prof.turnBias <= -0.15 ? 1 : ((bait.id % 2 === 0) ? 1 : -1));
-
-  for (const e of squad) {
-    const ax = e.apex;
-    if (e === bait) {
-      ax.role = 'BAIT';
-      ax.emcon = false; // 미끼는 레이더 점등으로 플레이어 시선·RWR 유인
-      ax.salvoDelay = 0;
-      continue;
-    }
-    const relPE = V.sub(e.pos, P.pos);
-    const d = V.len(relPE);
-    const offAxis = V.angle(relPE, P.f);
-
-    // 플레이어가 미끼(bait) 꼬리를 물고 있으면 가장 가까운 여유 편대원이 COVER로 전환해 즉각 꼬리 제거!
-    if (tailedAlly && !coverAssigned && d < 14000) {
-      coverAssigned = true;
-      ax.role = 'COVER';
-      ax.emcon = (d > 4800 && offAxis > 42 * D2R);
-      ax.salvoDelay = 1.6;
-      continue;
+    solo.winchesterBvr = (((squad[0].st && squad[0].st.aim120) || 0) + ((squad[0].st && squad[0].st.aim7) || 0)) <= 0;
+  } else {
+    // 플레이어가 주시 중이거나 꼬리를 물고 있는 아군 탐색
+    let tailedAlly = null, focusAlly = null, bestFocusScore = 1e9;
+    for (const e of squad) {
+      const relPE = V.sub(e.pos, P.pos);
+      const d = V.len(relPE);
+      const angFromP = V.angle(relPE, P.f);
+      const relEP = V.mul(relPE, -1);
+      const onTail = d < 5200 && V.dot(V.norm(relEP), e.f) < -0.22 && angFromP < 36 * D2R;
+      if (onTail && (!tailedAlly || d < V.dist(tailedAlly.pos, P.pos))) tailedAlly = e;
+      const bvrPenalty = (((e.st && e.st.aim120) || 0) + ((e.st && e.st.aim7) || 0)) <= 0 ? 7500 : 0;
+      const hpPenalty = (e.hp / Math.max(1, e.hpMax || 150)) < 0.35 ? 6000 : 0;
+      const score = d * (0.45 + angFromP) + bvrPenalty + hpPenalty;
+      if (score < bestFocusScore) { bestFocusScore = score; focusAlly = e; }
     }
 
-    // 나머지 편대원은 FLANKER(좌/우 교대 배치 + 사각 EMCON 침투 + 3.2초 브래킷 시차 사격)
-    ax.role = 'FLANKER';
-    ax.flankSide = (flankerCount % 2 === 0) ? primarySide : -primarySide;
-    ax.salvoDelay = 3.2 + flankerCount * 2.8;
-    const baitFiredRecently = (W.apexSquadShotT != null) && (W.t - W.apexSquadShotT) >= Math.max(0, ax.salvoDelay - 2.6) && (W.t - W.apexSquadShotT) <= ax.salvoDelay + 7.0;
-    const wantsBracketHot = baitFiredRecently && d < 28000;
-    ax.emcon = (d > 4600 && d < 32000 && offAxis > 36 * D2R && !wantsBracketHot && !(e.def && W.t >= e.def.react));
-    flankerCount++;
+    const bait = tailedAlly || focusAlly || squad[0];
+    let flankerCount = 0;
+    let coverAssigned = false;
+
+    // 플레이어 선회 편향의 반대쪽 사각지대를 1순위 측면 매복 방향으로 설정
+    const primarySide = prof.turnBias >= 0.15 ? -1 : (prof.turnBias <= -0.15 ? 1 : ((bait.id % 2 === 0) ? 1 : -1));
+
+    for (const e of squad) {
+      const ax = e.apex;
+      ax.doctrine = 'STANDARD';
+      ax.counterPress = false;
+      ax.winchesterBvr = (((e.st && e.st.aim120) || 0) + ((e.st && e.st.aim7) || 0)) <= 0;
+      if (e === bait) {
+        ax.role = 'BAIT';
+        ax.emcon = false; // 미끼는 레이더 점등으로 플레이어 시선·RWR 유인
+        ax.salvoDelay = 0;
+        continue;
+      }
+      const relPE = V.sub(e.pos, P.pos);
+      const d = V.len(relPE);
+      const offAxis = V.angle(relPE, P.f);
+
+      // 플레이어가 미끼(bait) 꼬리를 물고 있으면 가장 가까운 여유 편대원이 COVER로 전환해 즉각 꼬리 제거!
+      if (tailedAlly && !coverAssigned && d < 14000) {
+        coverAssigned = true;
+        ax.role = 'COVER';
+        ax.emcon = (d > 4800 && offAxis > 42 * D2R);
+        ax.salvoDelay = 1.6;
+        continue;
+      }
+
+      // 나머지 편대원은 FLANKER(좌/우 교대 배치 + 사각 EMCON 침투 + 3.2초 브래킷 시차 사격)
+      ax.role = 'FLANKER';
+      ax.flankSide = (flankerCount % 2 === 0) ? primarySide : -primarySide;
+      ax.salvoDelay = 3.2 + flankerCount * 2.8;
+      const baitFiredRecently = (W.apexSquadShotT != null) && (W.t - W.apexSquadShotT) >= Math.max(0, ax.salvoDelay - 2.6) && (W.t - W.apexSquadShotT) <= ax.salvoDelay + 7.0;
+      const wantsBracketHot = baitFiredRecently && d < 28000;
+      ax.emcon = (d > 4600 && d < 32000 && offAxis > 36 * D2R && !wantsBracketHot && !(e.def && W.t >= e.def.react));
+      flankerCount++;
+    }
   }
 
-  // [OMEGA AI 지휘관 명령 오버라이드]: 유효한 Gemini/로컬 폴백 편대 명령이 있으면 역할·측면·EMCON·시차 사격에 반영
+  // [OMEGA AI 지휘관 명령 오버라이드]: 1v1 단독기 포함 전 편대에 상성 교리·역할·측면·거리·EMCON·시차·역공 반영
   if (DIFF.omegaAi && W.omegaCmd && W.omegaCmd.ordersById) {
+    const salvo = W.omegaSalvo || null;
     for (const e of squad) {
       const ord = W.omegaCmd.ordersById[e.id];
       if (!ord || W.t > ord.expiresAt) continue;
@@ -1167,67 +1583,419 @@ function stepApexSquadronCoordinator(W, dt) {
       const d = V.dist(e.pos, P.pos);
       const offAxis = V.angle(V.sub(e.pos, P.pos), P.f);
       ax.role = squad.length === 1 ? 'SOLO' : ord.role;
+      ax.doctrine = ord.doctrine || 'STANDARD';
       ax.flankSide = ord.flankSide < 0 ? -1 : 1;
-      ax.salvoDelay = clamp(ord.salvoDelaySec || 0, 0, 4.5);
-      ax.omegaRangeKm = clamp(ord.preferredRangeKm || 14, 2, 30);
-      const baitFired = (W.apexSquadShotT != null) && (W.t - W.apexSquadShotT) >= Math.max(0, ax.salvoDelay - 2.4) && (W.t - W.apexSquadShotT) <= ax.salvoDelay + 7.0;
-      ax.emcon = !!(ord.emcon && ax.role !== 'BAIT' && ax.role !== 'SOLO' && d > 4400 && offAxis > 34 * D2R && !baitFired && !(e.def && W.t >= e.def.react));
+      ax.salvoDelay = ord.counterPress ? 0 : clamp(ord.salvoDelaySec || 0, 0, 4.5);
+      ax.omegaRangeKm = clamp(ord.preferredRangeKm || 13, 2, 24);
+      ax.counterPress = !!ord.counterPress;
+      ax.winchesterBvr = !!ord.winchesterBvr;
+      const leadShotT = (salvo && salvo.leadShotT != null) ? salvo.leadShotT : (W.apexSquadShotT != null ? W.apexSquadShotT : -99);
+      const baitFired = (W.t - leadShotT) >= Math.max(0, ax.salvoDelay - 2.4) && (W.t - leadShotT) <= ax.salvoDelay + 7.0;
+      ax.emcon = !!(
+        ord.emcon
+        && !ax.counterPress
+        && ax.role !== 'BAIT'
+        && ax.role !== 'DRAGGER'
+        && ax.role !== 'SOLO'
+        && d > 4400
+        && offAxis > 34 * D2R
+        && !baitFired
+        && !(e.def && W.t >= e.def.react)
+      );
     }
   }
 }
 
-// 2-B) OMEGA 하이브리드 AI 전술 지휘관 (7초 주기 서버 Gemini 4 Flash 호출 · 장애 시 로컬 전술 지휘 투명 폴백)
-function computeLocalOmegaDirective(W, squad, prof) {
-  const P = W.player;
-  const nearD = squad.reduce((mn, e) => Math.min(mn, V.dist(e.pos, P.pos)), 1e9);
-  let directive = 'PINCER_TRAP';
-  let radioCallout = '편대 좌우 협공 전개. 미끼가 시선을 끌고 측면이 사각을 찔러라.';
-  if (prof.notchSkill > 0.55 && nearD > 9000) {
-    directive = 'NOTCH_PUNISH';
-    radioCallout = '표적 노칭 숙련 확인. 브래킷 시차 사격으로 회피각을 봉쇄한다.';
-  } else if (prof.deckHabit > 0.55) {
-    directive = 'HIGH_LOW_AMBUSH';
-    radioCallout = '표적 저공 은폐 성향. 상공 퍼치 선점 후 하향 급강하 압박.';
-  } else if (prof.circlePref < -0.20 && nearD < 7500) {
-    directive = 'ENERGY_DRAIN';
-    radioCallout = '표적 저속 원서클 경향. 고속 에너지·수직 기동으로 고갈시켜라.';
-  } else if (squad.length === 1) {
-    directive = 'ALL_OUT_PRESSURE';
-    radioCallout = '단독 요격기 전술 우위 확보. 에너지와 사각을 점유하라.';
+// 2-A) OMEGA 적 AWACS 실전 군 무전 감청 대사 선택기 (대규모 국면 전환 시에만 호출 · 타 무전 절대 비중복)
+function pickOmegaInterceptLine(eventType, directive, isSolo) {
+  if (eventType === 'FIRST_CONTACT') {
+    return isSolo
+      ? '적기 포착 확인. 에너지 우위를 확보한 뒤 선제 요격에 돌입하라.'
+      : '적기 포착. 전 기, 지정된 방위로 산개해 포위망을 형성하라.';
   }
-
-  const primarySide = prof.turnBias >= 0.15 ? -1 : (prof.turnBias <= -0.15 ? 1 : 1);
-  const unitOrders = squad.map((e, idx) => {
-    const ax = ensureApexState(e);
-    const role = squad.length === 1 ? 'BAIT' : (idx === 0 ? 'BAIT' : (ax.role === 'COVER' ? 'COVER' : (idx % 2 === 1 ? 'FLANKER' : 'BRACKET')));
-    const flankSide = (idx % 2 === 1) ? primarySide : -primarySide;
-    return {
-      id: e.id,
-      role,
-      flankSide,
-      emcon: role === 'FLANKER' && prof.tunnelVision > 0.40,
-      salvoDelaySec: role === 'BAIT' ? 0 : (role === 'COVER' ? 1.4 : 2.8 + (idx - 1) * 1.4),
-      preferredRangeKm: directive === 'NOTCH_PUNISH' ? 18 : directive === 'ALL_OUT_PRESSURE' ? 8 : 14,
-    };
-  });
-  return { squadDirective: directive, radioCallout, unitOrders };
+  if (eventType === 'BVR_TO_WVR_PRESS') {
+    return isSolo
+      ? '요격기, 원거리 견제를 중단하고 접근하라. 근접 기동전으로 마무리해.'
+      : '전 기, 원거리 교전을 종료한다. 적에게 접근하여 기동전으로 진입하라.';
+  }
+  if (eventType === 'BOOM_AND_ZOOM_SHIFT') {
+    return isSolo
+      ? '선회전에 말려들지 마라. 고도를 선점하고 고속 강하 일격 후 즉시 이탈해.'
+      : '전 기, 저속 선회전을 금지한다. 고도를 높여 일격 이탈 전술로 전환하라.';
+  }
+  if (eventType === 'DRAG_AND_BAG') {
+    return '피추격기는 적을 아군 사선 쪽으로 유인하라. 측면 편대, 침묵 해제하고 즉시 역공 개시!';
+  }
+  if (eventType === 'SQUAD_ATTRITION') {
+    return isSolo
+      ? '편대가 너 하나뿐이다. 무리한 정면 승부를 피하고 에너지 우위를 유지하라.'
+      : '아군기 손실 확인. 잔여 전 기, 진형을 재정비하고 교차 엄호 체제로 전환하라.';
+  }
+  if (eventType === 'ROLE_HANDOFF') {
+    return isSolo
+      ? '장거리 미사일 소진 확인. 거리를 좁혀 단거리 무장과 기총으로 승부를 봐라.'
+      : '선도기 장거리 무장 소진 확인. 예비 기체가 정면 유인을 인계하고 선도기는 엄호로 전환하라.';
+  }
+  if (directive === 'NOTCH_PUNISH') {
+    return isSolo
+      ? '적이 노칭으로 회피 중이다. 측면 각도를 벌려 사정권 안쪽에서 재사격하라.'
+      : '적이 레이더 회피 기동을 쓰고 있다. 편대를 좌우로 전개해 시차 사격으로 퇴로를 봉쇄하라.';
+  }
+  if (directive === 'HIGH_LOW_AMBUSH') {
+    return isSolo
+      ? '적이 저공으로 숨어들었다. 상공 우위를 유지하며 수직 강하로 압박하라.'
+      : '적이 저공으로 숨어들었다. 상공을 장악하고 사각에서 급강하 매복을 전개하라.';
+  }
+  if (directive === 'ALL_OUT_PRESSURE') {
+    return isSolo
+      ? '적기 손상 확인. 거리를 좁혀 기동전으로 끝내라.'
+      : '적기 약화 포착! 전 기, 거리를 좁혀 적 후미를 압박하라.';
+  }
+  if (directive === 'ENERGY_DRAIN') {
+    return isSolo
+      ? '적기와 정면 선회전을 피하고 수직 기동으로 에너지를 소모시켜라.'
+      : '전 기, 수직 에너지전으로 전환하라. 적기의 속도를 고갈시켜라.';
+  }
+  return isSolo
+    ? '사각 지대로 우회해 측면 기습 각을 확보하라.'
+    : '전 기, 좌우 협공 진형으로 전환한다. 미끼가 시선을 끌고 측면이 사각을 찔러라.';
 }
 
-function applyOmegaCommandResult(W, cmd, data, source, fallbackReason) {
+function emitOmegaInterceptRadio(W, cmd, eventType, directive, isSolo) {
+  if (!W || !cmd || W.over || W.cutscene || W.isTraining) return false;
+  // 절대 비중복 가드: 현재 무전이 재생 중이거나 대기열이 1건이라도 있으면 감청 대사는 즉시 생략
+  if (W.radioCur || (W.radioQueue && W.radioQueue.length > 0)) return false;
+
+  const cdSec = eventType === 'FIRST_CONTACT' ? 0 : (eventType === 'SQUAD_ATTRITION' ? 14.0 : 22.0);
+  if ((W.t - (cmd.lastInterceptT != null ? cmd.lastInterceptT : -99)) < cdSec) return false;
+
+  const text = pickOmegaInterceptLine(eventType, directive, isSolo);
+  if (!text) return false;
+
+  W.radioCur = {
+    speaker: '감청 // 적 AWACS',
+    role: '암호화 전술 채널 감청',
+    col: '#ff5c8a',
+    text,
+    dur: 3.8,
+    maxDur: 3.8,
+    isOmegaIntercept: true,
+  };
+  cmd.lastInterceptT = W.t;
+  cmd.lastAnnouncedDirective = directive;
+  return true;
+}
+
+// 2-B) OMEGA 고빈도 로컬 전술 지휘관 엔진 (API 호출 0회 · 1.8초 주기 + 위기 0ms 인터럽트 · 상성/드래그앤백/역할교체/시차동기화)
+function computeLocalOmegaDirective(W, squad, prof, ctxInfo) {
+  const P = W.player;
+  const pSpd = Math.max(V.len(P.vel), 40);
+  const pAlt = P.pos[1];
+  const pAgl = Math.max(0, pAlt - (typeof terrainH === 'function' ? terrainH(P.pos[0], P.pos[2]) : 0));
+  const pEs = pAlt + (pSpd * pSpd) / (2 * G0);
+  const pProfile = typeof getAirframeCombatProfile === 'function'
+    ? getAirframeCombatProfile(P.ac)
+    : { airframeClass: 'GEN4_FIGHTER', energyScore: 7.5, radiusScore: 7.0, hasBvr: true, cornerSpdMs: 210 };
+
+  let nearD = 1e9;
+  let avgEnemyEnergy = 0;
+  let avgEnemyRadius = 0;
+  let totalBvrMsl = 0;
+  let tailThreatUnit = null;
+  let dragTargetUnit = null;
+
+  // 플레이어가 발사해 현재 적 편대를 추적 중인 미사일 스캔 (Drag & Bag 발동 판정용)
+  const playerThreatSet = new Set();
+  for (const m of (W.missiles || [])) {
+    if (m.alive && !m.lost && m.owner === P && m.tgt && m.tgt.alive) {
+      playerThreatSet.add(m.tgt.id);
+    }
+  }
+
+  const unitMeta = squad.map((e) => {
+    const relPE = V.sub(e.pos, P.pos);
+    const d = V.len(relPE);
+    if (d < nearD) nearD = d;
+    const relEP = V.mul(relPE, -1);
+    const offAxisDeg = V.angle(relPE, P.f) * R2D;
+    const playerOnTail = d < 5400 && V.dot(V.norm(relEP), e.f) < -0.20 && offAxisDeg < 38;
+    const spd = Math.max(V.len(e.vel), 50);
+    const es = e.pos[1] + (spd * spd) / (2 * G0);
+    const ep = typeof getAirframeCombatProfile === 'function'
+      ? getAirframeCombatProfile(e.ace || e.code || '16')
+      : { energyScore: 8.0, radiusScore: 7.5, hasStealth: false, hasBvr: true };
+    avgEnemyEnergy += ep.energyScore;
+    avgEnemyRadius += ep.radiusScore;
+    const aim120 = (e.st && e.st.aim120) || 0;
+    const aim7 = (e.st && e.st.aim7) || 0;
+    const aim9 = (e.st && e.st.aim9) || 0;
+    const bvrCount = aim120 + aim7;
+    const winchesterBvr = bvrCount <= 0;
+    const hpPct = clamp((e.hp / Math.max(1, e.hpMax || 150)) * 100, 0, 100);
+    const damaged = hpPct < 35;
+    const defending = !!(e.def && W.t >= e.def.react);
+    const targetedByPlayerMsl = playerThreatSet.has(e.id);
+    totalBvrMsl += bvrCount;
+
+    if (playerOnTail && (!tailThreatUnit || d < tailThreatUnit.d)) {
+      tailThreatUnit = { e, d };
+    }
+    if ((defending || targetedByPlayerMsl || playerOnTail) && d < 22000) {
+      if (!dragTargetUnit || d < dragTargetUnit.d) dragTargetUnit = { e, d };
+    }
+    return {
+      e,
+      d,
+      offAxisDeg,
+      playerOnTail,
+      defending,
+      targetedByPlayerMsl,
+      es,
+      dEs: es - pEs,
+      aim120,
+      aim7,
+      aim9,
+      bvrCount,
+      winchesterBvr,
+      hpPct,
+      damaged,
+      ep,
+    };
+  });
+
+  avgEnemyEnergy /= Math.max(1, unitMeta.length);
+  avgEnemyRadius /= Math.max(1, unitMeta.length);
+
+  const playerIsSlowTurn = pProfile.airframeClass === 'SUBSONIC_ATTACKER'
+    || pProfile.airframeClass === 'GUNSHIP'
+    || (pProfile.energyScore + 2.0 < avgEnemyEnergy && pProfile.radiusScore >= avgEnemyRadius - 1.2);
+  const playerIsFastBvr = pProfile.airframeClass === 'INTERCEPTOR'
+    || pProfile.airframeClass === 'STRIKE_BOMBER';
+  const playerHpPct = clamp((P.hp / Math.max(1, (P.ac && P.ac.hp) || 100)) * 100, 0, 100);
+  const playerCm = (P.st && P.st.cm) || 0;
+
+  // 1) 상성 + 지형 + 플레이어 성향 + 교전 거리 기반 최상위 편대 지령 선정
+  let directive = 'PINCER_TRAP';
+  let radioCallout = '편대 좌우 협공 전개.';
+
+  if (tailThreatUnit && squad.length >= 2) {
+    directive = 'PINCER_TRAP';
+    radioCallout = '아군 꼬리 피추격 확인, 엄호기 즉시 역포위 전환.';
+  } else if (playerIsSlowTurn) {
+    if (pAgl < 1600 || nearD < 8500) {
+      directive = 'HIGH_LOW_AMBUSH';
+      radioCallout = '고고도 퍼치 후 수직 붐앤줌 유지.';
+    } else {
+      directive = 'ENERGY_DRAIN';
+      radioCallout = '에너지 우위 유지하며 원거리 교차 압박.';
+    }
+  } else if ((prof.notchSkill > 0.52 || playerIsFastBvr) && nearD > 8500 && totalBvrMsl > 0) {
+    directive = 'NOTCH_PUNISH';
+    radioCallout = '좌우 브래킷 시차 사격으로 노칭 퇴로 봉쇄.';
+  } else if (prof.deckHabit > 0.52 || pAgl < 950) {
+    directive = 'HIGH_LOW_AMBUSH';
+    radioCallout = '상공 퍼치 선점 후 하향 급강하 매복.';
+  } else if ((prof.circlePref < -0.18 && nearD < 7500) || (avgEnemyEnergy > pProfile.energyScore + 1.1 && nearD < 9000)) {
+    directive = 'ENERGY_DRAIN';
+    radioCallout = '고속 수직 에너지전으로 표적 속도 고갈.';
+  } else if (squad.length === 1) {
+    if (playerHpPct < 45 || playerCm <= 4 || totalBvrMsl === 0) {
+      directive = 'ALL_OUT_PRESSURE';
+      radioCallout = '근접 기동전으로 즉시 마무리 돌입.';
+    } else if (avgEnemyEnergy > pProfile.energyScore + 0.6) {
+      directive = 'ENERGY_DRAIN';
+      radioCallout = '단독 요격기 에너지 우위 확보 및 압박.';
+    } else {
+      directive = 'ALL_OUT_PRESSURE';
+      radioCallout = '단독 에이스 근접 기동전 압박.';
+    }
+  } else if (playerHpPct < 40 || playerCm <= 5 || totalBvrMsl === 0) {
+    directive = 'ALL_OUT_PRESSURE';
+    radioCallout = '전 편대 근접 포위 화력 집중.';
+  } else if (prof.tunnelVision > 0.45) {
+    directive = 'PINCER_TRAP';
+    radioCallout = '미끼 점등 후 측면 침묵 사각 매복.';
+  }
+
+  // 2) 플레이어 선회 편향 반대편을 주 매복 사각으로 선정
+  const primarySide = prof.turnBias >= 0.14 ? -1 : (prof.turnBias <= -0.14 ? 1 : ((Math.floor(W.t / 18) % 2 === 0) ? 1 : -1));
+
+  // 3) 드래그 앤 백(Drag & Bag) 발동 여부 판별 (2기 이상 + 1기 방어/피추격 + 여유 기체 1기 이상 역공 가능)
+  const counterPressIds = new Set();
+  let dragBagActive = false;
+  let draggerId = null;
+
+  const assigned = new Map();
+  let baitId = null;
+
+  if (squad.length === 1) {
+    assigned.set(unitMeta[0].e.id, 'SOLO');
+    baitId = unitMeta[0].e.id;
+  } else {
+    // 3-a) Drag & Bag 체크: 피추격·미사일 방어 중인 아군이 있고, 방어 중이 아닌 여유 편대원이 26km 이내에 있으면 즉시 연계!
+    if (dragTargetUnit) {
+      const counters = unitMeta
+        .filter((um) => um.e.id !== dragTargetUnit.e.id && !um.defending && um.d < 26000)
+        .sort((a, b) => {
+          const sa = -a.d * 0.001 + (a.bvrCount * 1.5) + (a.aim9 * 0.9) + (a.hpPct * 0.02);
+          const sb = -b.d * 0.001 + (b.bvrCount * 1.5) + (b.aim9 * 0.9) + (b.hpPct * 0.02);
+          return sb - sa;
+        });
+      if (counters.length > 0) {
+        dragBagActive = true;
+        draggerId = dragTargetUnit.e.id;
+        assigned.set(draggerId, 'DRAGGER');
+        const maxPress = Math.min(2, counters.length);
+        for (let i = 0; i < maxPress; i++) {
+          counterPressIds.add(counters[i].e.id);
+        }
+      }
+    }
+
+    // 3-b) 꼬리 잡힌 아군이 있으면 가장 가깝고 여유로운 다른 기체 1기를 즉시 COVER 지정
+    if (tailThreatUnit) {
+      let bestCover = null;
+      let bestScore = -1e9;
+      for (const um of unitMeta) {
+        if (um.e.id === tailThreatUnit.e.id || assigned.has(um.e.id)) continue;
+        const sc = -um.d * 0.001 + (um.defending ? -6 : 3) + (um.aim9 * 1.3) + (um.winchesterBvr ? 2.5 : 0) + (um.hpPct * 0.03);
+        if (sc > bestScore) { bestScore = sc; bestCover = um; }
+      }
+      if (bestCover) {
+        assigned.set(bestCover.e.id, 'COVER');
+      }
+    }
+
+    // 3-c) BAIT 선정 (무장 잔탄·손상도 기반 동적 역할 자동 교체):
+    // 건강(hp >= 35%) + BVR 미사일 보유 + 비방어 기체를 최우선 BAIT로 승격하고, Winchester/중파 기체는 자동 하향 교체!
+    let bestBait = null;
+    let bestBaitScore = -1e9;
+    for (const um of unitMeta) {
+      if (assigned.has(um.e.id)) continue;
+      const sc = (180 - um.offAxisDeg) * 0.05
+        + um.aim120 * 1.8 + um.aim7 * 1.2
+        + (um.winchesterBvr ? -14.0 : 8.0)
+        + (um.damaged ? -8.5 : 4.0)
+        + (um.defending ? -6.0 : 3.0)
+        + (um.dEs / 1200)
+        - (um.ep.hasStealth ? 2.2 : 0);
+      if (sc > bestBaitScore) { bestBaitScore = sc; bestBait = um; }
+    }
+    if (bestBait) {
+      assigned.set(bestBait.e.id, 'BAIT');
+      baitId = bestBait.e.id;
+    }
+
+    // 3-d) 나머지 기체는 측면 사각 침투(FLANKER)와 양면 포위 브래킷(BRACKET)으로 균형 분배
+    const remaining = unitMeta.filter((um) => !assigned.has(um.e.id));
+    remaining.sort((a, b) => (b.offAxisDeg + (b.ep.hasStealth ? 25 : 0)) - (a.offAxisDeg + (a.ep.hasStealth ? 25 : 0)));
+    remaining.forEach((um, idx) => {
+      let role;
+      if (um.winchesterBvr && um.d < 10000) {
+        role = 'COVER'; // BVR 소진 근접기는 근접 엄호/추격으로 전환
+      } else if (directive === 'NOTCH_PUNISH' || directive === 'PINCER_TRAP') {
+        role = (idx % 2 === 0) ? 'BRACKET' : 'FLANKER';
+      } else {
+        role = (idx % 2 === 0) ? 'FLANKER' : 'BRACKET';
+      }
+      assigned.set(um.e.id, role);
+    });
+  }
+
+  let flankCounter = 0;
+  const unitOrders = unitMeta.map((um) => {
+    const role = assigned.get(um.e.id) || 'FLANKER';
+    const isCounterPress = counterPressIds.has(um.e.id);
+    const flankSide = (role === 'BAIT' || role === 'DRAGGER')
+      ? -primarySide
+      : (role === 'COVER' ? primarySide : ((flankCounter++ % 2 === 0) ? primarySide : -primarySide));
+
+    // 기체 상성 기반 개별 교리 (상황별 절충 붐앤줌 vs 표준 기동전)
+    const hasEnergyAdv = (um.ep.energyScore >= pProfile.energyScore + 1.8 && pProfile.radiusScore >= um.ep.radiusScore - 0.8);
+    const useBnZ = (playerIsSlowTurn || hasEnergyAdv) && !(um.winchesterBvr && um.aim9 <= 0 && nearD < 4500);
+    const doctrine = useBnZ ? 'BOOM_AND_ZOOM' : 'STANDARD';
+
+    const wantEmcon = !isCounterPress
+      && (role === 'FLANKER' || role === 'BRACKET')
+      && squad.length >= 2
+      && (prof.tunnelVision > 0.36 || um.ep.hasStealth || directive === 'PINCER_TRAP' || directive === 'HIGH_LOW_AMBUSH');
+
+    let salvoDelaySec = 0;
+    if (isCounterPress || role === 'BAIT' || role === 'SOLO' || role === 'DRAGGER') {
+      salvoDelaySec = 0;
+    } else if (role === 'COVER') {
+      salvoDelaySec = 1.1;
+    } else if (role === 'FLANKER') {
+      salvoDelaySec = directive === 'NOTCH_PUNISH' ? 2.7 : 2.3;
+    } else if (role === 'BRACKET') {
+      salvoDelaySec = directive === 'NOTCH_PUNISH' ? 3.5 : 2.9;
+    }
+
+    let preferredRangeKm = 12.5;
+    if (um.winchesterBvr) preferredRangeKm = useBnZ ? 5.5 : 3.2;
+    else if (useBnZ) preferredRangeKm = (role === 'BAIT' || role === 'SOLO') ? 13.5 : 11.5;
+    else if (directive === 'NOTCH_PUNISH') preferredRangeKm = 16.5;
+    else if (directive === 'HIGH_LOW_AMBUSH') preferredRangeKm = 12.0;
+    else if (directive === 'ENERGY_DRAIN') preferredRangeKm = 11.0;
+    else if (directive === 'ALL_OUT_PRESSURE') preferredRangeKm = 6.5;
+
+    return {
+      id: um.e.id,
+      role,
+      doctrine,
+      flankSide,
+      emcon: wantEmcon,
+      counterPress: isCounterPress,
+      winchesterBvr: um.winchesterBvr,
+      salvoDelaySec: Number(clamp(salvoDelaySec, 0, 4.5).toFixed(2)),
+      preferredRangeKm: Number(clamp(preferredRangeKm, 2, 24).toFixed(1)),
+    };
+  });
+
+  // 4) 시차 사격(salvoCycle) 선제 사격자 상태 산출
+  const leadMeta = unitMeta.find((um) => um.e.id === baitId) || unitMeta.find((um) => !um.winchesterBvr && !um.defending);
+  const leadReady = !!(leadMeta && !leadMeta.winchesterBvr && !leadMeta.defending && leadMeta.d < 32000 && leadMeta.d > 2600);
+
+  return {
+    squadDirective: directive,
+    radioCallout,
+    unitOrders,
+    hasTailThreat: !!tailThreatUnit,
+    dragBagActive,
+    baitId,
+    leadId: leadMeta ? leadMeta.e.id : null,
+    leadReady,
+    playerIsSlowTurn,
+    totalBvrMsl,
+    nearD,
+  };
+}
+
+function applyOmegaCommandResult(W, cmd, data) {
   if (!W || !cmd || !data) return;
-  cmd.status = source === 'gemini' ? 'LIVE' : 'FALLBACK';
-  cmd.fallbackReason = source === 'gemini' ? '' : (fallbackReason || '로컬 전술 지휘 폴백');
+  cmd.status = 'LOCAL_TAC';
+  cmd.fallbackReason = '';
   cmd.directive = data.squadDirective || 'PINCER_TRAP';
   cmd.radioCallout = data.radioCallout || '';
   cmd.lastUpdateT = W.t;
   const map = {};
   for (const ord of (data.unitOrders || [])) {
-    map[ord.id] = Object.assign({}, ord, { expiresAt: W.t + 11.5 });
+    map[ord.id] = Object.assign({}, ord, { expiresAt: W.t + 5.0 });
   }
   cmd.ordersById = map;
+
+  // 시차 사격(W.omegaSalvo) 동기화 상태 갱신
+  if (!W.omegaSalvo) {
+    W.omegaSalvo = { leadId: null, leadReady: false, leadShotT: -99, cycleStartT: W.t };
+  }
+  if (W.omegaSalvo.leadId !== data.leadId || !data.leadReady) {
+    W.omegaSalvo.cycleStartT = W.t;
+  }
+  W.omegaSalvo.leadId = data.leadId;
+  W.omegaSalvo.leadReady = !!data.leadReady;
 }
 
-function stepOmegaAiCommander(W, dt) {
+function stepOmegaAiCommander(W, _dt) {
   if (!DIFF.omegaAi || !W || !W.player || !W.player.alive || W.isTraining || W.over) return;
   if (!W.omegaCmd) {
     W.omegaCmd = {
@@ -1237,7 +2005,15 @@ function stepOmegaAiCommander(W, dt) {
       radioCallout: '',
       lastReqT: -99,
       lastUpdateT: -99,
+      lastInterceptT: -99,
+      lastAnnouncedDirective: '',
       lastCount: 0,
+      lastBand: '',
+      lastTailAlert: false,
+      lastDragBag: false,
+      lastBaitId: null,
+      lastTotalBvr: -1,
+      lastIncoming: 0,
       inFlight: false,
       failStreak: 0,
       ordersById: {},
@@ -1248,104 +2024,93 @@ function stepOmegaAiCommander(W, dt) {
   const P = W.player;
   const squad = [];
   let minD = 1e9;
+  let anyTail = false;
+  let anyDef = false;
   for (const e of (W.escorts || [])) {
     if (isApexEligibleEscort(e)) {
       ensureApexState(e);
       squad.push(e);
-      const d = V.dist(e.pos, P.pos);
+      const relPE = V.sub(e.pos, P.pos);
+      const d = V.len(relPE);
       if (d < minD) minD = d;
+      const offAxisDeg = V.angle(relPE, P.f) * R2D;
+      if (d < 5400 && V.dot(V.norm(V.mul(relPE, -1)), e.f) < -0.20 && offAxisDeg < 38) {
+        anyTail = true;
+      }
+      if (e.def && W.t >= e.def.react) anyDef = true;
     }
   }
-  if (!squad.length || minD > 55000) return;
-
-  const baseInterval = cmd.failStreak >= 2 ? 14.0 : 7.0;
-  const countDropped = cmd.lastCount > 0 && squad.length < cmd.lastCount;
-  const due = (W.t - cmd.lastReqT >= baseInterval) || (countDropped && W.t - cmd.lastReqT >= 3.5);
-  if (!due || cmd.inFlight) return;
-
-  cmd.lastReqT = W.t;
-  cmd.lastCount = squad.length;
-
-  const prof = typeof getEffectiveAiProfile === 'function' ? getEffectiveAiProfile(W) : {
-    sorties: 0, turnBias: 0, aggression: 0.5, circlePref: 0, deckHabit: 0.3, flareEarly: 0.4, notchSkill: 0.35, tunnelVision: 0.35,
-  };
-
-  if (typeof fetch !== 'function') {
-    const localData = computeLocalOmegaDirective(W, squad, prof);
-    applyOmegaCommandResult(W, cmd, localData, 'fallback', '오프라인/로컬 환경');
-    return;
-  }
+  if (!squad.length || minD > 60000) return;
 
   let incomingCount = 0;
   for (const m of (W.missiles || [])) {
     if (m.alive && m.tgt === P) incomingCount++;
   }
-  const payload = {
-    tSec: Number(W.t.toFixed(1)),
-    mission: String(W.mission || 1),
-    player: {
-      ac: (P.ac && P.ac.name) || 'F-16C',
-      altM: Math.round(P.pos[1]),
-      aglM: Math.round(Math.max(0, P.pos[1] - terrainH(P.pos[0], P.pos[2]))),
-      spdMs: Math.round(V.len(P.vel)),
-      hpPct: Math.round(clamp((P.hp / Math.max(1, (P.ac && P.ac.hp) || 100)) * 100, 0, 100)),
-      cm: (P.st && P.st.cm) || 0,
-      activeMissilesIncoming: incomingCount,
-    },
-    profile: prof,
-    units: squad.slice(0, 12).map((e) => {
-      const relPE = V.sub(e.pos, P.pos);
-      const d = V.len(relPE);
-      const relEP = V.mul(relPE, -1);
-      const offAxisDeg = Math.round(V.angle(relPE, P.f) * R2D);
-      const playerOnTail = d < 5200 && V.dot(V.norm(relEP), e.f) < -0.22 && offAxisDeg < 36;
-      return {
-        id: e.id,
-        code: e.ace || e.code || '16',
-        distKm: Number((d / 1000).toFixed(1)),
-        altM: Math.round(e.pos[1]),
-        spdMs: Math.round(V.len(e.vel)),
-        hpPct: Math.round(clamp((e.hp / Math.max(1, e.hpMax || 150)) * 100, 0, 100)),
-        aim120: (e.st && e.st.aim120) || 0,
-        aim9: (e.st && e.st.aim9) || 0,
-        cm: (e.st && e.st.cm) || 0,
-        offAxisDeg,
-        playerOnTail,
-        defending: !!(e.def && W.t >= e.def.react),
-        curRole: (e.apex && e.apex.role) || 'SOLO',
-      };
-    }),
+  const distBand = minD < 7500 ? 'WVR' : (minD < 21000 ? 'MID' : 'BVR');
+  const elapsed = W.t - cmd.lastReqT;
+
+  // 1.8초 고빈도 주기 + 핵심 전술 변화(편대 수 변동, 꼬리 피추격, 방어/드래그앤백, BVR↔WVR 전환, 미사일 발사) 시 0ms 즉시 인터럽트
+  const wasIdle = cmd.status === 'IDLE';
+  const prevCount = cmd.lastCount;
+  const prevBand = cmd.lastBand;
+  const prevDragBag = cmd.lastDragBag;
+  const prevBaitId = cmd.lastBaitId;
+  const prevTotalBvr = cmd.lastTotalBvr;
+  const prevDir = cmd.directive;
+
+  const criticalInterrupt = (
+    wasIdle
+    || squad.length !== prevCount
+    || (anyTail && !cmd.lastTailAlert)
+    || (anyDef && !prevDragBag && squad.length >= 2)
+    || distBand !== prevBand
+    || (incomingCount !== cmd.lastIncoming && elapsed >= 0.6)
+  );
+  if (elapsed < 1.8 && !criticalInterrupt) return;
+
+  cmd.lastReqT = W.t;
+  cmd.lastCount = squad.length;
+  cmd.lastBand = distBand;
+  cmd.lastTailAlert = anyTail;
+  cmd.lastIncoming = incomingCount;
+
+  const prof = typeof getEffectiveAiProfile === 'function' ? getEffectiveAiProfile(W) : {
+    sorties: 0, turnBias: 0, aggression: 0.5, circlePref: 0, deckHabit: 0.3, flareEarly: 0.4, notchSkill: 0.35, tunnelVision: 0.35,
   };
 
-  cmd.inFlight = true;
-  const seq = ++cmd.reqSeq;
-  if (cmd.status === 'IDLE') cmd.status = 'PENDING';
+  const localData = computeLocalOmegaDirective(W, squad, prof, { distBand, incomingCount });
+  applyOmegaCommandResult(W, cmd, localData);
 
-  fetch('/api/ai/tactical-command', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-    .then(async (res) => {
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const reason = body.detail || body.error || `HTTP ${res.status}`;
-        throw new Error(reason);
-      }
-      if (seq !== cmd.reqSeq || W.over) return;
-      cmd.failStreak = 0;
-      applyOmegaCommandResult(W, cmd, body, 'gemini', '');
-    })
-    .catch((err) => {
-      if (seq !== cmd.reqSeq || W.over) return;
-      cmd.failStreak += 1;
-      const reason = err instanceof Error ? err.message : '네트워크 오류';
-      const localData = computeLocalOmegaDirective(W, squad, prof);
-      applyOmegaCommandResult(W, cmd, localData, 'fallback', reason);
-    })
-    .finally(() => {
-      if (seq === cmd.reqSeq) cmd.inFlight = false;
-    });
+  // 대규모 전술 국면 전환 감지 → 실제 군 무전 감청 대사 출력 (다른 대사와 절대 겹치지 않게 자동 필터링)
+  const isSolo = squad.length === 1;
+  let interceptEvent = null;
+  if (wasIdle && minD < 48000) {
+    interceptEvent = 'FIRST_CONTACT';
+  } else if (prevCount > squad.length && squad.length >= 1) {
+    interceptEvent = 'SQUAD_ATTRITION';
+  } else if (localData.dragBagActive && !prevDragBag && squad.length >= 2) {
+    interceptEvent = 'DRAG_AND_BAG';
+  } else if (prevBand && prevBand !== 'WVR' && distBand === 'WVR' && !localData.playerIsSlowTurn) {
+    interceptEvent = 'BVR_TO_WVR_PRESS';
+  } else if (
+    (squad.length >= 2 && prevBaitId != null && localData.baitId != null && prevBaitId !== localData.baitId
+      && prevCount === squad.length && squad.some((u) => u.id === prevBaitId))
+    || (isSolo && prevTotalBvr > 0 && localData.totalBvrMsl === 0)
+  ) {
+    interceptEvent = 'ROLE_HANDOFF';
+  } else if (localData.playerIsSlowTurn && (localData.squadDirective === 'HIGH_LOW_AMBUSH' || localData.squadDirective === 'ENERGY_DRAIN') && cmd.lastAnnouncedDirective !== localData.squadDirective) {
+    interceptEvent = 'BOOM_AND_ZOOM_SHIFT';
+  } else if (localData.squadDirective !== prevDir && localData.squadDirective !== cmd.lastAnnouncedDirective) {
+    interceptEvent = 'MAJOR_DIRECTIVE_SHIFT';
+  }
+
+  cmd.lastDragBag = !!localData.dragBagActive;
+  cmd.lastBaitId = localData.baitId;
+  cmd.lastTotalBvr = localData.totalBvrMsl;
+
+  if (interceptEvent) {
+    emitOmegaInterceptRadio(W, cmd, interceptEvent, localData.squadDirective, isSolo);
+  }
 }
 
 // 3) 개별 파일럿 APEX 전술 의사결정 (공정 물리 — 기체 스펙 치트 0%)
@@ -1374,6 +2139,10 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
   const behindPlayer = V.dot(toTgt, tgt.f) > 0.35 && V.dot(toTgt, e.f) > 0.58;
   const closingRate = -rangeRate(e.pos, e.vel, tgt.pos, tgt.vel);
   const curAgl = e.pos[1] - terrainH(e.pos[0], e.pos[2]);
+  const angToTgt = V.angle(rel, e.f);
+  const headOn = V.dot(V.norm([e.f[0], 0, e.f[2]]) || losH, pFwdH) < -0.20;
+  const hasBvrMsl = (((e.st && e.st.aim120) || 0) + ((e.st && e.st.aim7) || 0)) > 0;
+  const prefRangeM = clamp((ax.omegaRangeKm || 13) * 1000, 2500, 22000);
 
   // 공정 기체 G 한계 (X-40 원작 ENSI 보스기만 기존 ENSI G-limit 유지, 일반기·비초기동 에이스는 치트 0%)
   const fairNmax = e.isX40
@@ -1388,24 +2157,57 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
 
   ax.decisionT = Math.max(0, (ax.decisionT || 0) - dt);
   ax.feintCd = Math.max(0, (ax.feintCd || 0) - dt);
+  ax.pumpCd = Math.max(0, (ax.pumpCd || 0) - dt);
+  ax.extendCd = Math.max(0, (ax.extendCd || 0) - dt);
+  ax.zoomCd = Math.max(0, (ax.zoomCd || 0) - dt);
   if (ax.feintT > 0) ax.feintT = Math.max(0, ax.feintT - dt);
   if (ax.pumpT > 0) ax.pumpT = Math.max(0, ax.pumpT - dt);
+  if (ax.extendT > 0) ax.extendT = Math.max(0, ax.extendT - dt);
+  if (ax.zoomT > 0) ax.zoomT = Math.max(0, ax.zoomT - dt);
+
+  // 이탈 타이머 거리 상한 조기 종료 (무한 도주 차단)
+  if (ax.pumpT > 0 && (d > 14200 || !hasBvrMsl || (e.recommitT || 0) > 0)) ax.pumpT = 0;
+  if (ax.extendT > 0 && (d > 6800 || curSpd > (myP.cornerSpd || 210) + 15 || (e.recommitT || 0) > 0)) ax.extendT = 0;
+  if (ax.zoomT > 0 && (d > Math.min(prefRangeM * 0.72, 9200) || e.pos[1] > tgt.pos[1] + 2400 || (e.recommitT || 0) > 0)) ax.zoomT = 0;
+
+  // 상황별 절충 붐앤줌 킬각(Clean Kill Window) 판정
+  const tgtHpPct = clamp((tgt.hp / Math.max(1, (tgt.ac && tgt.ac.hp) || 100)) * 100, 0, 100);
+  const tgtStalled = !!(tgt.stall || tgtSpd < ((plP.cornerSpd || 150) * 0.72));
+  const isCleanKillWindow = (
+    (behindPlayer && d < 2500)
+    || ((tgtHpPct < 35 || tgtStalled) && d < 2800 && !headOn)
+    || (angToTgt < 16 * D2R && d < 1850 && !headOn && curSpd > (myP.cornerSpd || 210) * 0.85)
+  );
+  const forceRecommit = (e.recommitT || 0) > 0;
 
   // 전술 상태 재평가 (히스테리시스 0.3초, 긴급 상황 즉시 전환)
-  const urgentChange = (playerOnMyTail && d < 1900 && ax.tactic !== 'BFM_SCISSORS')
-    || (ownFox3Guiding && d > 9500 && ax.tactic !== 'BVR_CRANK');
+  const urgentChange = forceRecommit
+    || ax.counterPress
+    || (playerOnMyTail && d < 1900 && ax.tactic !== 'BFM_SCISSORS' && ax.tactic !== 'DRAG_EVADE')
+    || (ownFox3Guiding && d > 9000 && ax.tactic !== 'BVR_CRANK');
+
   if (ax.decisionT <= 0 || urgentChange) {
     ax.decisionT = 0.30;
-    if (d >= 7500) {
-      if (ownFox3Guiding && d > 8500) {
+    if (forceRecommit) {
+      ax.tactic = 'FORCE_RECOMMIT';
+    } else if (ax.counterPress && d < 26000) {
+      ax.tactic = 'COUNTER_PRESS';
+    } else if (ax.role === 'DRAGGER' && d < 13000) {
+      ax.tactic = 'DRAG_EVADE';
+    } else if (d >= 7200) {
+      if (ownFox3Guiding && d > 8200) {
         ax.tactic = 'BVR_CRANK';
-        // 플레이어 선회 편향 반대쪽으로 크랭크해 측면 우위 확보
         ax.crankSide = prof.turnBias >= 0.15 ? -1 : (prof.turnBias <= -0.15 ? 1 : ax.flankSide);
-      } else if (ax.pumpT > 0 || (d < 15500 && dEs < -1700 && closingRate > 120 && ax.role !== 'COVER')) {
+      } else if (ax.pumpT > 0 || (hasBvrMsl && ax.pumpCd <= 0 && d < 13500 && dEs < -1700 && closingRate > 120 && ax.role !== 'COVER')) {
         ax.tactic = 'BVR_PUMP';
-        if (ax.pumpT <= 0) ax.pumpT = 5.2;
+        if (ax.pumpT <= 0) { ax.pumpT = 3.8; ax.pumpCd = 16.0; }
+      } else if (ax.role === 'BRACKET') {
+        ax.tactic = 'BVR_BRACKET';
       } else if (ax.role === 'FLANKER') {
         ax.tactic = 'BLIND_AMBUSH';
+      } else if (DIFF.omegaAi && hasBvrMsl && d < prefRangeM * 0.72 && ax.doctrine === 'BOOM_AND_ZOOM') {
+        ax.tactic = 'BVR_CRANK';
+        ax.crankSide = ax.flankSide || 1;
       } else {
         ax.tactic = 'BVR_CLIMB';
       }
@@ -1413,10 +2215,16 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
       // WVR / BFM
       if (playerOnMyTail && d < 1850 && curAgl > 420) {
         ax.tactic = 'BFM_SCISSORS';
+      } else if (ax.doctrine === 'BOOM_AND_ZOOM' && !isCleanKillWindow && (ax.zoomT > 0 || (ax.zoomCd <= 0 && (d < 2600 || (d < Math.min(prefRangeM * 0.58, 5600) && curSpd < (myP.cornerSpd || 215) * 0.96))))) {
+        // 상황별 절충 붐앤줌: 킬각이 아니면 저속 선회전에 말려들기 전 고고도로 고속 이탈(Zoom)
+        ax.tactic = 'BFM_BOOM_ZOOM_OUT';
+        if (ax.zoomT <= 0) { ax.zoomT = 4.4; ax.zoomCd = 11.5; }
+      } else if (ax.doctrine === 'BOOM_AND_ZOOM' && !isCleanKillWindow && d >= 2400) {
+        // 붐앤줌 강하 일격(Boom Slash)
+        ax.tactic = 'BFM_BOOM_ZOOM_IN';
       } else if (ax.feintT > 0) {
         ax.tactic = 'FEINT_BREAK';
       } else if (ax.feintCd <= 0 && d > 2100 && d < 5400 && V.angle(V.mul(rel, -1), tgt.f) < 24 * D2R && curSpd > 190) {
-        // 심리전 페인트: 유저가 주로 선회하는 방향의 반대로 1.05초간 거짓 브레이크 후 역방향 전환!
         ax.tactic = 'FEINT_BREAK';
         ax.feintT = 1.05;
         ax.feintCd = 11.5 + rnd() * 5.0;
@@ -1425,26 +2233,28 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
         ax.tactic = 'BFM_YOYO';
       } else if (ax.role === 'COVER' && d > 1300) {
         ax.tactic = 'BFM_COVER';
+      } else if (ax.role === 'BRACKET' && d > 2800) {
+        ax.tactic = 'BVR_BRACKET';
       } else if (ax.role === 'FLANKER' && d > 2600 && V.angle(V.sub(e.pos, tgt.pos), tgt.f) > 40 * D2R) {
         ax.tactic = 'BLIND_AMBUSH';
       } else if (ax.role === 'BAIT' && prof.tunnelVision > 0.45 && d > 1400 && d < 5000) {
         ax.tactic = 'BFM_BAIT';
-      } else if (curSpd < Math.max(145, (myP.cornerSpd || 210) - 55) && d > 1550 && !behindPlayer && curAgl > 550) {
+      } else if (ax.extendT > 0 || (ax.extendCd <= 0 && curSpd < Math.max(145, (myP.cornerSpd || 210) - 55) && d > 1550 && d < 6200 && !behindPlayer && curAgl > 550)) {
         ax.tactic = 'BFM_EXTEND';
+        if (ax.extendT <= 0) { ax.extendT = 4.2; ax.extendCd = 11.5; }
       } else {
-        // 에너지 상태 + 기체 상성 + 유저 습관(circlePref/deckHabit) + OMEGA 편대 지령 카운터 유틸리티 스코어링
         const oDir = (DIFF.omegaAi && W.omegaCmd) ? W.omegaCmd.directive : null;
         const sRate = (myP.rateScore - plP.rateScore) * 1.25 + myP.rateScore * 0.35
-          + (prof.circlePref < -0.20 ? 3.2 : 0) // 유저가 저속 원서클 선호 -> 고속 투서클 레이트로 카운터
+          + (prof.circlePref < -0.20 ? 3.2 : 0)
           + (Math.abs(curSpd - (myP.cornerSpd || 215)) < 38 ? 1.8 : 0)
           + (oDir === 'ENERGY_DRAIN' ? 2.0 : 0);
         const sRad  = (myP.radiusScore - plP.radiusScore) * 1.25 + myP.radiusScore * 0.35
-          + (prof.circlePref > 0.20 ? 2.6 : 0)  // 유저가 고속 투서클 선호 -> 기수 지향 원서클로 절단
+          + (prof.circlePref > 0.20 ? 2.6 : 0)
           + (d < 2100 ? 1.8 : 0)
           + (oDir === 'ALL_OUT_PRESSURE' ? 1.8 : 0);
         const sVert = (myP.energyScore - plP.energyScore) * 1.25 + myP.energyScore * 0.35
           + (dEs > 650 ? 2.8 : (dEs < -650 ? -2.2 : 0))
-          + (prof.deckHabit > 0.55 && curAgl > 900 ? 1.6 : 0) // 유저 저공 선호 시 상공 퍼치 장악
+          + (prof.deckHabit > 0.55 && curAgl > 900 ? 1.6 : 0)
           + ((oDir === 'HIGH_LOW_AMBUSH' || oDir === 'ENERGY_DRAIN') && curAgl > 850 ? 2.2 : 0);
         if (sVert >= sRate && sVert >= sRad) ax.tactic = 'BFM_VERTICAL';
         else if (sRad >= sRate && sRad >= sVert) ax.tactic = 'BFM_RADIUS';
@@ -1457,44 +2267,93 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
   let spd = myP.cornerSpd || 225;
   let nmax = fairNmax;
 
-  if (ax.tactic === 'BVR_CRANK') {
+  if (ax.tactic === 'FORCE_RECOMMIT') {
+    // 강제 재돌입(Anti-Kite Leash): 모든 도주 기동을 중단하고 고에너지 선회로 교전에 복귀
+    const leadPt = V.madd(tgt.pos, tgt.vel, Math.min(d / 850, 1.8));
+    leadPt[1] = clamp(Math.max(tgt.pos[1] + 450, terrainH(leadPt[0], leadPt[2]) + 850), 1200, 8200);
+    dd = V.norm(V.sub(leadPt, e.pos));
+    spd = 350;
+    nmax = fairNmax;
+  } else if (ax.tactic === 'COUNTER_PRESS') {
+    // 드래그 앤 백 측면 역공: EMCON 해제 후 최단 리드로 플레이어 측면·후미를 직격해 락온 붕괴 유도
+    const leadPt = V.madd(tgt.pos, tgt.vel, Math.min(d / 820, 1.6));
+    leadPt[1] = clamp(tgt.pos[1] + 550, terrainH(leadPt[0], leadPt[2]) + 750, 8600);
+    dd = V.norm(V.sub(leadPt, e.pos));
+    spd = 355;
+    nmax = fairNmax;
+  } else if (ax.tactic === 'DRAG_EVADE') {
+    // 드래그 앤 백 미끼 유인: 측면 아군 사선 방향으로 80° 빔-드래그 기동 (단순 후방 도주 대신 교차 사선 유도)
+    const dragH = rotV(losH, [0, 1, 0], -(ax.flankSide || 1) * 82 * D2R);
+    dd = V.norm([dragH[0], curAgl > 1100 ? -0.10 : 0.14, dragH[2]]);
+    spd = 325;
+    nmax = Math.min(fairNmax, 7.2);
+  } else if (ax.tactic === 'BVR_BRACKET') {
+    // BRACKET 전용 양면 협공 기동: BAIT 반대편 ±50° 광폭 우회로 플레이어 노칭 퇴로를 정면 봉쇄
+    const side = ax.flankSide || 1;
+    const bracketAng = (d > 14000 ? 48 : 54) * D2R;
+    const brkH = rotV(losH, [0, 1, 0], side * bracketAng);
+    const altGoal = clamp(Math.max(tgt.pos[1] + 1250, 5600), 2200, 8600);
+    dd = V.norm([brkH[0], clamp((altGoal - e.pos[1]) / 3200, -0.20, 0.26), brkH[2]]);
+    spd = 355;
+    nmax = Math.min(fairNmax, 6.8);
+  } else if (ax.tactic === 'BFM_BOOM_ZOOM_OUT') {
+    // 상황별 절충 붐앤줌 — 고속 수직 이탈(Zoom-Extend): 수평 도주 대신 사선 상향(+42°)으로 고도 퍼치 회복
+    const zoomH = rotV(losH, [0, 1, 0], (ax.flankSide || 1) * 62 * D2R);
+    const climbComp = e.pos[1] < 8000 ? 0.44 : 0.08;
+    dd = V.norm([zoomH[0], climbComp, zoomH[2]]);
+    spd = 355;
+    nmax = Math.min(fairNmax, 5.2);
+  } else if (ax.tactic === 'BFM_BOOM_ZOOM_IN') {
+    // 상황별 절충 붐앤줌 — 고고도 일격 강하(Boom Slash): 상공 퍼치 선점 후 고속 강하 사격
+    const needPerch = e.pos[1] < tgt.pos[1] + 950 && d > 3600;
+    const leadPt = V.madd(tgt.pos, tgt.vel, Math.min(d / 850, 1.3));
+    if (needPerch) {
+      const perchPt = V.madd(leadPt, sidePerp, (ax.flankSide || 1) * clamp(d * 0.22, 700, 2200));
+      perchPt[1] = clamp(tgt.pos[1] + 1650, terrainH(perchPt[0], perchPt[2]) + 1200, 8600);
+      dd = V.norm(V.sub(perchPt, e.pos));
+      spd = 345;
+    } else {
+      dd = V.norm(V.sub(leadPt, e.pos));
+      spd = 350;
+    }
+    nmax = Math.min(fairNmax, 7.6);
+  } else if (ax.tactic === 'BVR_CRANK') {
     // 48° F-Pole 크랭크: 레이더 짐벌(60°) 안쪽에 표적을 유지하며 접근 속도를 급감시켜 적 미사일 사거리 최소화
     const crankH = rotV(losH, [0, 1, 0], (ax.crankSide || 1) * 48 * D2R);
-    const altGoal = clamp(Math.max(tgt.pos[1] + 900, 5200), 2200, 8800);
+    const altGoal = clamp(Math.max(tgt.pos[1] + 900, 5200), 2200, 8600);
     dd = V.norm([crankH[0], clamp((altGoal - e.pos[1]) / 3600, -0.18, 0.24), crankH[2]]);
-    spd = 345;
+    spd = 340;
     nmax = Math.min(fairNmax, 6.2);
   } else if (ax.tactic === 'BVR_PUMP') {
-    // 스케이트-펌프(Cold 이탈): 에너지 열세 시 135° 후방 이탈로 가속 후 재돌입
-    const pumpH = rotV(losH, [0, 1, 0], (ax.crankSide || 1) * 138 * D2R);
+    // 스케이트-펌프(Cold 이탈): 3.8초 시간 캡 + 16초 쿨다운
+    const pumpH = rotV(losH, [0, 1, 0], (ax.crankSide || 1) * 132 * D2R);
     dd = V.norm([pumpH[0], curAgl > 1800 ? -0.14 : 0.14, pumpH[2]]);
-    spd = 375;
-    nmax = Math.min(fairNmax, 7.2);
+    spd = 355;
+    nmax = Math.min(fairNmax, 7.0);
   } else if (ax.tactic === 'BLIND_AMBUSH') {
     // 사각지대 측면 우회 + 고고도(또는 저공) 매복 퍼치 점령
     const side = ax.flankSide || 1;
     const latDist = clamp(d * 0.42, 1600, 6200);
     const perchAlt = prof.deckHabit > 0.60
       ? clamp(tgt.pos[1] + 1850, terrainH(tgt.pos[0], tgt.pos[2]) + 1500, 8600)
-      : clamp(tgt.pos[1] + 1350, terrainH(tgt.pos[0], tgt.pos[2]) + 1100, 8800);
+      : clamp(tgt.pos[1] + 1350, terrainH(tgt.pos[0], tgt.pos[2]) + 1100, 8600);
     const ambushPt = [
       tgt.pos[0] + pRightH[0] * side * latDist - pFwdH[0] * clamp(d * 0.16, 400, 2000),
       perchAlt,
       tgt.pos[2] + pRightH[2] * side * latDist - pFwdH[2] * clamp(d * 0.16, 400, 2000),
     ];
     dd = d < 3600 ? V.norm(V.sub(V.madd(tgt.pos, tgt.vel, Math.min(d / 850, 1.0)), e.pos)) : V.norm(V.sub(ambushPt, e.pos));
-    spd = d > 6000 ? 355 : 315;
+    spd = d > 6000 ? 350 : 315;
   } else if (ax.tactic === 'BVR_CLIMB') {
     // 고에너지 BVR 퍼치 상승 + 미세 각도 오프셋으로 정면 1차원 돌진 방지
     const leadPt = V.madd(tgt.pos, tgt.vel, Math.min(d / 900, 2.2));
     const offsetSide = prof.turnBias >= 0 ? -1 : 1;
     const aimPt = V.madd(leadPt, sidePerp, offsetSide * clamp(d * 0.18, 900, 3800));
-    aimPt[1] = clamp(Math.max(tgt.pos[1] + 1400, 6200), 2500, 9200);
+    aimPt[1] = clamp(Math.max(tgt.pos[1] + 1400, 6000), 2500, 8800);
     dd = V.norm(V.sub(aimPt, e.pos));
-    spd = 360;
+    spd = 355;
     nmax = Math.min(fairNmax, 6.0);
   } else if (ax.tactic === 'BFM_SCISSORS') {
-    // 방어적 롤링/플랫 시저스: 스로틀 감속 + 주기적 좌우 78° 역전 선회로 플레이어 오버슈트 유도!
     ax.scissorsPhase = (ax.scissorsPhase || 0) + dt * 2.1;
     const sSign = Math.sin(ax.scissorsPhase) >= 0 ? 1 : -1;
     const scisH = rotV(losH, [0, 1, 0], sSign * 82 * D2R);
@@ -1504,13 +2363,11 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
     e._apexCutAb = (curSpd > 205);
     nmax = fairNmax;
   } else if (ax.tactic === 'FEINT_BREAK') {
-    // 심리전 페이크 브레이크: 반대 방향으로 강하게 꺾어 플레이어의 리드/선회 방향을 속임
     const fakeH = rotV(losH, [0, 1, 0], (ax.feintDir || 1) * 74 * D2R);
     dd = V.norm([fakeH[0], curAgl > 900 ? 0.18 : 0.28, fakeH[2]]);
     spd = myP.cornerSpd || 220;
     nmax = fairNmax;
   } else if (ax.tactic === 'BFM_YOYO') {
-    // 하이 요요: 후방 과속 근접 시 상공(+38°)으로 에너지를 저축해 오버슈트를 방지하고 회전 반경 축소
     const yoyoPt = [
       tgt.pos[0] - tgt.f[0] * 180 + tgt.vel[0] * 0.75,
       tgt.pos[1] + clamp(420 + closingRate * 4.5, 320, 880),
@@ -1519,27 +2376,24 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
     dd = V.norm(V.sub(yoyoPt, e.pos));
     spd = clamp(tgtSpd + 10, 185, 290);
   } else if (ax.tactic === 'BFM_COVER') {
-    // 꼬리 제거 커버: 플레이어 선회 궤적 안쪽을 최단 리드로 절단
     const leadPt = V.madd(tgt.pos, tgt.vel, Math.min(d / 800, 1.3));
     dd = V.norm(V.sub(leadPt, e.pos));
     spd = 325;
   } else if (ax.tactic === 'BFM_BAIT') {
-    // 미끼 유인: 측면 편대원 사선 쪽으로 플레이어를 완만하게 끌어들이는 드래그 선회
     const curH = V.norm([e.f[0], 0, e.f[2]]) || losH;
     const baitH = rotV(curH, [0, 1, 0], -(ax.flankSide || 1) * 32 * D2R);
     dd = V.norm([baitH[0], clamp((tgt.pos[1] - e.pos[1]) / 1600, -0.16, 0.20), baitH[2]]);
     spd = clamp(tgtSpd + 15, 235, 305);
     nmax = fairNmax * 0.76;
   } else if (ax.tactic === 'BFM_EXTEND') {
-    // 에너지 회복 이탈: 1G 언로드 가속 강하로 코너 속도 회복 후 재교전
-    const extH = rotV(losH, [0, 1, 0], (ax.crankSide || 1) * 115 * D2R);
-    dd = V.norm([extH[0], curAgl > 950 ? -0.22 : 0.08, extH[2]]);
-    spd = 340;
+    // 에너지 회복 이탈: 4.2초 캡 + 11.5초 쿨다운 + 6.8km 거리 캡
+    const extH = rotV(losH, [0, 1, 0], (ax.crankSide || 1) * 108 * D2R);
+    dd = V.norm([extH[0], curAgl > 950 ? -0.20 : 0.08, extH[2]]);
+    spd = 335;
     nmax = Math.min(fairNmax, 4.2);
   } else {
     // 에너지·상성·습관 카운터 BFM (BFM_RATE / BFM_RADIUS / BFM_VERTICAL)
     const pTurnSign = (losH[2] * pFwdH[0] - losH[0] * pFwdH[2]) >= 0 ? 1 : -1;
-    const headOn = V.dot(V.norm([e.f[0], 0, e.f[2]]) || losH, pFwdH) < -0.15;
     if (ax.tactic === 'BFM_RATE') {
       const offsetSign = headOn ? -pTurnSign : pTurnSign;
       const tailPt = V.madd(tgt.pos, tgt.f, -clamp(d * 0.25, 110, 750));
@@ -1560,7 +2414,6 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
       dd = V.norm(V.sub(pt, e.pos));
       spd = Math.max((myP.cornerSpd || 220) + 45, 305);
     }
-    // 사격 창 정렬 시 정밀 탄도 리드 보정
     if (V.angle(rel, e.f) < 20 * D2R && d < 2200) {
       const tof = d / 950;
       dd = V.norm(V.sub(V.madd(tgt.pos, tgt.vel, tof), e.pos));
@@ -1571,7 +2424,7 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
   return { dd, spd, nmax };
 }
 
-// 4) APEX 심리전 무장 발사 통제 (브래킷 시차 발사 · NEZ 대기 · 플레어 유인 사격 · 정밀 리드 기총)
+// 4) APEX 심리전 무장 발사 통제 (정밀 salvoCycle 시차 동기화 · 드래그앤백 즉각 역공 · NEZ 대기 · 플레어 유인 사격 · 정밀 리드 기총)
 function apexFireWeapons(W, e, tgt, rel, d, dt, effEngageRange, rm) {
   const ax = ensureApexState(e);
   const prof = typeof getEffectiveAiProfile === 'function' ? getEffectiveAiProfile(W) : { notchSkill: 0.35, flareEarly: 0.4 };
@@ -1580,24 +2433,55 @@ function apexFireWeapons(W, e, tgt, rel, d, dt, effEngageRange, rm) {
   const closingRate = -rangeRate(e.pos, e.vel, tgt.pos, tgt.vel);
   const tgtCold = V.dot(V.norm(rel), tgt.f) > 0.45 && closingRate < -25;
 
-  // 브래킷 시차 사격: 편대 선행 발사 후 자신의 salvoDelay가 채워질 때까지 Fox-3 발사 대기
-  const squadWait = (ax.salvoDelay > 0 && (W.t - (W.apexSquadShotT || -99)) < ax.salvoDelay);
+  // 정밀 브래킷 시차 사격 상태 머신:
+  // - counterPress(드래그 앤 백 역공) 시 시차 대기 무시하고 즉시 사격
+  // - 선제 사격자(BAIT)가 BVR 사격 가능 상태면 선제 발사 직후 salvoDelay(2.3~3.5s) 간격으로 후속 브래킷 발사
+  // - 선제 사격자가 방어/Winchester/4.5초 이상 미발사 시 교착 방지를 위해 자동 대기 해제
+  let squadWait = false;
+  if (!ax.counterPress && ax.salvoDelay > 0) {
+    const salvo = W.omegaSalvo;
+    if (DIFF.omegaAi && salvo && salvo.leadReady && salvo.leadId && salvo.leadId !== e.id) {
+      const sinceLeadShot = W.t - (salvo.leadShotT != null ? salvo.leadShotT : -99);
+      const sinceCycleStart = W.t - (salvo.cycleStartT != null ? salvo.cycleStartT : -99);
+      if (sinceLeadShot < ax.salvoDelay) {
+        squadWait = true;
+      } else if (sinceLeadShot > 9.0 && sinceCycleStart < 4.5 && d > 7500) {
+        // 새 교전 사이클에서 선제 사격자가 아직 첫 발을 쏘기 전 -> 최대 4.5초까지만 선제 발사 대기
+        squadWait = true;
+      }
+    } else {
+      squadWait = (W.t - (W.apexSquadShotT || -99)) < ax.salvoDelay;
+    }
+  }
+
   // 노칭 숙련 플레이어에게는 40km 허공 낭비 대신 24~27km NEZ 이내에서 발사!
   const fox3MaxR = prof.notchSkill > 0.55 ? Math.min(effEngageRange, 26500 * rm) : effEngageRange;
   const fox3MinR = isAce ? 2400 : 3600;
   const goodFox3Geometry = !(tgtCold && d > 19500);
 
+  const recordLeadShot = () => {
+    const isLead = ax.role === 'BAIT' || ax.role === 'SOLO' || (W.omegaSalvo && W.omegaSalvo.leadId === e.id);
+    if (isLead) {
+      W.apexSquadShotT = W.t;
+      if (W.omegaSalvo) {
+        W.omegaSalvo.leadShotT = W.t;
+        W.omegaSalvo.cycleStartT = W.t;
+      }
+    }
+  };
+
   if ((e.rad.state === 'TWS' || e.rad.state === 'STT') && !squadWait && goodFox3Geometry && d < fox3MaxR && d > fox3MinR * rm && e.st.aim120 > 0 && e.mslT <= 0 && ang < 48 * D2R) {
     e.st.aim120--;
     e.mslT = isAce ? 6.5 : 10.5;
     launch(W, e, 'aim120', tgt);
-    if (ax.role === 'BAIT' || ax.role === 'SOLO') W.apexSquadShotT = W.t;
+    recordLeadShot();
   }
 
   if (e.rad.state === 'STT' && !squadWait && goodFox3Geometry && d < fox3MaxR && d > 3800 * rm && e.st.aim7 > 0 && e.mslT <= 0 && ang < 42 * D2R) {
     e.st.aim7--;
     e.mslT = 13;
     launch(W, e, 'aim7', tgt);
+    recordLeadShot();
   }
 
   // IR 미사일 & 플레어 유인 심리전: 조기 플레어 유저에게는 미끼탄 발사 후 2.9초 뒤 킬샷 연사!
@@ -1607,7 +2491,6 @@ function apexFireWeapons(W, e, tgt, rel, d, dt, effEngageRange, rm) {
     const canFlareBait = (prof.flareEarly > 0.52 && e.st.aim9 >= 2 && !ax.flareBaitReady && d > 1400);
     e.st.aim9--;
     if (canFlareBait) {
-      // 1발 미끼 발사 -> 2.9초 후 플레이어 플레어 소모 직후 재발사
       ax.flareBaitReady = true;
       ax.flareBaitT = W.t;
       e.msl9T = 2.9;
@@ -1618,6 +2501,14 @@ function apexFireWeapons(W, e, tgt, rel, d, dt, effEngageRange, rm) {
     launch(W, e, 'aim9', tgt);
   }
 
+  // 플랭커 계열 적기 전용 R-27ET 장거리 패시브 열추적 사격 (레이더 STT 불필요, 정면 24km / 후면 50km LOBL 충족 시 무경보 기습)
+  if ((e.st.r27et || 0) > 0 && (e.mslEtT || 0) <= 0 && !squadWait && d > 4800 && d < 52000 * rm && ang < 34 * D2R && irLockOK(e, tgt, null, 34, W, 'r27et')) {
+    e.st.r27et--;
+    e.mslEtT = isAce ? 11 : 16;
+    launch(W, e, 'r27et', tgt);
+    recordLeadShot();
+  }
+
   // 정밀 리드 기총 사격
   if ((!e.isX40 || e.gLimit <= MISSION55.gunEnableG) && d < (isAce ? 1450 : 1200) * rm && ang < 7.5 * D2R) {
     gunFire(W, e, dt, isAce ? 0.014 : 0.008, e.isX40 ? 6 : 4, e.isX40 ? 100 : (isAce ? 85 : 68));
@@ -1625,7 +2516,7 @@ function apexFireWeapons(W, e, tgt, rel, d, dt, effEngageRange, rm) {
 }
 
 function aiEscort(W, e, dt) {
-  e.t += dt; e.mslT -= dt; e.msl9T -= dt;
+  e.t += dt; e.mslT -= dt; e.msl9T -= dt; e.mslEtT = (e.mslEtT || 0) - dt;
   const P = W.player, rm = DIFF.rangeMul || 1;
   let tgt = P;
   if (e.isSubRafale && W.carrier && W.carrier.alive) {
@@ -1967,17 +2858,22 @@ function aiEscort(W, e, dt) {
   const nearBomber = lead ? V.dist(e.pos, lead.pos) : 99999;
   const effEngageRange = ENGAGE_RANGE * rm;
 
-  // [2-B] 개별 에이스 시그니처 기동 상태 머신 (Su-35S / F-22A / Su-57 / X-40 전용, 일반 양산기 완전 제외)
-  const sigOut = (tgt === P) ? stepAceSignatureManeuver(W, e, P, rel, d, dt) : null;
+  // [2-A] 전역 무한 도주 원천 차단 리시 (Anti-Kite Combat Leash — 전 난이도·전 에이스 공통)
+  const antiKiteRecommit = (tgt === P) ? stepAntiKiteLeash(W, e, P, rel, d, dt) : false;
+
+  // [2-B] 시그니처 기동 상태 머신 (보스 에이스 우선 + ACE 이상 일반 전투기 실전형 기동)
+  const sigOut = (tgt === P)
+    ? (stepAceSignatureManeuver(W, e, P, rel, d, dt) || stepStandardSignatureManeuver(W, e, P, rel, d, dt))
+    : null;
   if (sigOut) {
     flyAI(e, sigOut.dd, sigOut.spd, sigOut.nmax, dt);
     if (sigOut.allowWeapons) {
       const angSig = V.angle(rel, e.f);
       if (d < 6500 * rm && angSig < 35 * D2R && e.st.aim9 > 0 && e.msl9T <= 0 && irLockOK(e, tgt, null, AI_IR_CONE_DEG)) {
-        e.st.aim9--; e.msl9T = 4.5; launch(W, e, 'aim9', tgt);
+        e.st.aim9--; e.msl9T = e.ace ? 4.5 : 7.5; launch(W, e, 'aim9', tgt);
       }
-      if ((!e.isX40 || e.gLimit <= MISSION55.gunEnableG) && d < 1450 * rm && angSig < 9 * D2R) {
-        gunFire(W, e, dt, 0.014, e.isX40 ? 6 : 4, e.isX40 ? 100 : 85);
+      if ((!e.isX40 || e.gLimit <= MISSION55.gunEnableG) && d < (e.ace ? 1450 : 1150) * rm && angSig < (e.ace ? 9 : 7) * D2R) {
+        gunFire(W, e, dt, e.ace ? 0.014 : 0.008, e.isX40 ? 6 : 4, e.isX40 ? 100 : (e.ace ? 85 : 65));
       }
     }
     return;
@@ -2002,7 +2898,7 @@ function aiEscort(W, e, dt) {
     }
     e.bfmMode = 'DEFEND';
   }
-  else if (tgt.alive && (e.hunt || ((e.rad.state !== 'NONE' || d < 12000 * rm) && (nearBomber < 25000 || d < effEngageRange))) && !e.retreating) {
+  else if (tgt.alive && (e.hunt || antiKiteRecommit || ((e.rad.state !== 'NONE' || d < 12000 * rm) && (nearBomber < 25000 || d < effEngageRange))) && !e.retreating) {
     const pSpd = V.len(tgt.vel);
     const toPlayerDir = V.norm(rel); // 적기(e) -> 표적(tgt) 방향 단위벡터
     const playerOnMyTail = V.dot(toPlayerDir, e.f) < -0.20 && V.dot(tgt.f, V.mul(toPlayerDir, -1)) > 0.35;
@@ -2056,6 +2952,14 @@ function aiEscort(W, e, dt) {
     } else if (useApexAi) {
       const ap = apexTacticalDecision(W, e, tgt, rel, d, dt);
       dd = ap.dd; spd = ap.spd; nmax = ap.nmax;
+    } else if (antiKiteRecommit) {
+      // 일반/HARD/ACE 난이도에서도 무한 도주 리시 발동 시 강제 선회 재교전
+      const leadPt = V.madd(tgt.pos, tgt.vel, Math.min(d / 850, 1.5));
+      leadPt[1] = clamp(Math.max(tgt.pos[1] + 400, terrainH(leadPt[0], leadPt[2]) + 800), 1200, 8200);
+      dd = V.norm(V.sub(leadPt, e.pos));
+      spd = 350;
+      nmax = (e.gMax || 9);
+      e.bfmMode = 'FORCE_RECOMMIT';
     } else if (e.ace && d < 4500) {
       const behindPlayer = V.dot(toPlayerDir, tgt.f) > 0.35 && V.dot(toPlayerDir, e.f) > 0.65;
       const tof = Math.min(d / 750, 1.2);
@@ -2164,6 +3068,12 @@ function aiEscort(W, e, dt) {
       const ang = V.angle(rel, e.f), isAce = !!e.ace;
       if ((e.rad.state === 'TWS' || e.rad.state === 'STT' || (e.isSubRafale && tgt === W.carrier)) && d < effEngageRange && d > (isAce ? 2200 : (tgt === W.carrier ? 1400 : 4000)) * rm && e.st.aim120 > 0 && e.mslT <= 0 && ang < 50 * D2R) { e.st.aim120--; e.mslT = isAce ? 6 : 12; const m = launch(W, e, 'aim120', tgt); if (tgt === W.carrier) m.pit = true; }
       if (e.rad.state === 'STT' && d < effEngageRange && d > 4000 * rm && e.st.aim7 > 0 && e.mslT <= 0 && ang < 45 * D2R) { e.st.aim7--; e.mslT = 14; launch(W, e, 'aim7', tgt); }
+      if ((e.st.r27et || 0) > 0 && (e.mslEtT || 0) <= 0 && d > 4800 && d < 52000 * rm && ang < 34 * D2R && irLockOK(e, tgt, null, 34, W, 'r27et')) {
+        const isLowDiff = typeof DIFF !== 'undefined' && (DIFF.key === 'easy' || DIFF.key === 'normal');
+        e.st.r27et--;
+        e.mslEtT = isLowDiff ? 24 : (isAce ? 12 : 18);
+        launch(W, e, 'r27et', tgt);
+      }
       if (d < (isAce ? 6500 : 5000) * rm && ang < (isAce ? 35 : 25) * D2R && e.st.aim9 > 0 && e.msl9T <= 0 && irLockOK(e, tgt, null, AI_IR_CONE_DEG)) { e.st.aim9--; e.msl9T = isAce ? 4.5 : 8; launch(W, e, 'aim9', tgt); }
       if ((!e.isX40 || e.gLimit <= MISSION55.gunEnableG) && d < (isAce ? 1400 : 1000) * rm && ang < (isAce || DIFF.aceBfm ? 7.5 : 4) * D2R) {
         gunFire(W, e, dt, isAce ? 0.014 : 0.005, e.isX40 ? 6 : 4, e.isX40 ? 100 : (isAce ? 85 : 60));
@@ -2215,8 +3125,9 @@ function stepMission(W, dt) {
     if (W.wave < W.waveMax) {
       const clearedWave = W.wave;
       W.wave++; spawnWave(W, W.opt || {}, W.wave);
-      if (W.wave === 2) msg(W, 'WAVE 2: 폭격기 4기 + 호위기 4기 접근 중 (' + Math.round(MISSION1_WAVES.w2.range / 1000) + 'km) - 기지에 착륙해 보급을 받을 수 있다', 8);
-      else msg(W, 'WAVE 3: 초고속 폭격기 2기 (' + Math.round(MISSION1_WAVES.w3.range / 1000) + 'km, 마하 0.8에서 시작해 마하 2까지 가속) - 서둘러라', 8);
+      const WV = (typeof getMission1WaveSpec === 'function') ? getMission1WaveSpec() : MISSION1_WAVES;
+      if (W.wave === 2) msg(W, 'WAVE 2: 폭격기 4기 + 호위기 4기 접근 중 (' + Math.round(WV.w2.range / 1000) + 'km) - 기지에 착륙해 보급을 받을 수 있다', 8);
+      else msg(W, 'WAVE 3: 초고속 폭격기 2기 (' + Math.round(WV.w3.range / 1000) + 'km, 마하 ' + WV.w3.mach0 + '에서 시작해 마하 ' + WV.w3.mach1 + '까지 가속) - 서둘러라', 8);
       call(W, 'WAVE ' + W.wave, '#ff5');
       if (typeof saveCheckpoint === 'function') saveCheckpoint(W, `WAVE ${clearedWave} 폭격기 격추 완료`);
     } else { W.phase = 'CLEAR'; msg(W, '마지막 파 격추 - MISSION 1 CLEAR', 10); }
@@ -2724,7 +3635,9 @@ function stepSamMissile(W, s, dt) {
 // =====================================================================
 function mkWingman(idx, pos, vel, acKey) {
   // acKey가 있으면 그 기체의 미션 3(=미션 1) 기본 로드아웃/체력을 쓴다(마스터리 무관, 무기는 항상 일반형 aim120/aim9). 없으면 기존 윙맨 구성(WINGMAN.stores).
-  const ac = acKey ? AIRCRAFT[acKey] : null, stores = ac ? loadoutStores(ac, loadoutsOf(ac, 1)[0]) : Object.assign({}, WINGMAN.stores);
+  const isHardcoreApex = typeof isHardcoreApexDiff === 'function' && isHardcoreApexDiff();
+  const baseStores = isHardcoreApex ? Object.assign({}, WINGMAN.stores) : Object.assign({}, WINGMAN.stores, { aim120: Math.max(4, WINGMAN.stores.aim120 || 2) });
+  const ac = acKey ? AIRCRAFT[acKey] : null, stores = ac ? loadoutStores(ac, loadoutsOf(ac, 1)[0]) : baseStores;
   return mkAc('wingman', pos, vel, {
     side: 0, code: 'W' + (idx + 1), idx, hp: ac ? ac.hp : 100, hpMax: ac ? ac.hp : 100, radius: 6, model: acKey || null, baseSt: stores,
     st: Object.assign({}, stores), rad: { state: 'NONE', t: 0, lost: 0 },
@@ -2739,8 +3652,16 @@ function wingCapped(e) {
 // 윙맨이 입힌 피해: 상한까지만 반영하고, 상한이 켜져 있으면 절대 격추하지 않는다(HP 1 이상 남김).
 function wingHurt(W, A, amt, src, w, atkPos, atkVel) {
   if (!A.alive) return;
-  // 플레이어(F-16V)가 AESA 스팟 재밍(STT)으로 레이더를 마비시킨 표적에게는 아군 윙맨이 피해 반감 없이 100% 화력으로 협공 타격!
-  if (w && (w.isSquadAlly || w.kind === 'wingman') && !A.aesaJammed) amt *= 0.5; // 평시 증원 아군 및 윙맨 사격 피해 50% 반감
+  const isHardcoreApex = typeof isHardcoreApexDiff === 'function' && isHardcoreApexDiff();
+  // EASY~ACE: 아군 윙맨·증원 편대 피해 50% 반감 해제(100% 화력 정상화), F-16V AESA 스팟 재밍 표적은 125% 협공 보너스!
+  // APEX·OMEGA: 현행 하드코어 규칙(평시 50% 반감, AESA 재밍 표적 100%) 유지
+  if (w && (w.isSquadAlly || w.kind === 'wingman')) {
+    if (isHardcoreApex) {
+      if (!A.aesaJammed) amt *= 0.5;
+    } else if (A.aesaJammed) {
+      amt *= 1.25;
+    }
+  }
   if (A.isAasPart || A.isSubPart) amt *= 0.22; // 미션 6 AAS/미션 7/미션 8 중장갑 부위는 아군 AI 사격 피해 추가 감쇄
   let allow = amt;
   if (WINGMAN.hpCap < 1) allow = Math.max(0, Math.min(amt, (A.hpMax || 100) * WINGMAN.hpCap - (A.wmDmg || 0), A.hp - 1));
@@ -2979,12 +3900,13 @@ function aiWingman(W, w, dt) {
       const lp = V.madd(T.pos, T.vel, d / 600);
       dd = rotV(V.norm(V.sub(lp, w.pos)), [0, 1, 0], Math.sin(w.t * 0.9 + w.weave) * 3 * D2R);
       spd = d > 15000 ? 420 : 330;
+      const isHardcoreApex = typeof isHardcoreApexDiff === 'function' && isHardcoreApexDiff();
       const inFlight = () => W.missiles.some((m) => m.alive && m.owner === w && m.tgt === T);
       if ((w.rad.state === 'TWS' || w.rad.state === 'STT') && d < ENGAGE_RANGE && d > 4000 && w.st.aim120 > 0 && w.mslT <= 0 && ang < 50 * D2R && !inFlight()) {
-        w.st.aim120--; w.mslT = 12; launch(W, w, 'aim120', T); msg(W, w.code + ': FOX THREE', 2);
+        w.st.aim120--; w.mslT = isHardcoreApex ? 12 : 8.5; launch(W, w, 'aim120', T); msg(W, w.code + ': FOX THREE', 2);
       }
       if (d < 5000 && ang < 25 * D2R && w.st.aim9 > 0 && w.msl9T <= 0 && !inFlight() && irLockOK(w, T, null, AI_IR_CONE_DEG)) {
-        w.st.aim9--; w.msl9T = 8; launch(W, w, 'aim9', T); msg(W, w.code + ': FOX TWO', 2);
+        w.st.aim9--; w.msl9T = isHardcoreApex ? 8 : 6; launch(W, w, 'aim9', T); msg(W, w.code + ': FOX TWO', 2);
       }
       if (d < 1000 && ang < 4 * D2R) gunFire(W, w, dt, 0.006, 4, 60);
     }
@@ -3040,7 +3962,7 @@ function beginMission55Transition(W, killedAceKey) {
 
   W.pendingM55Story = true;
   call(W, 'EMERGENCY — FLY 30KM SOUTH TO BASE!', '#ff3a3a');
-  msg(W, 'AWACS 긴급 경보: 기지 상공에 미확인 실험기(X-40) 포착! 남쪽 기지 상공(30km)까지 비행하면 공중 재급유 및 대공 무장 재보급 후 교전에 돌입합니다!', 9);
+  msg(W, '긴급 경보: 기지 상공에 미확인 실험기(X-40) 포착! 남쪽 기지 상공(30km)까지 비행하면 공중 재급유 및 대공 무장 재보급 후 교전에 돌입합니다!', 9);
 }
 
 // 기지 상공(30km 지점) 도달 및 등장 컷신 완료 시: 대공 무장 세팅 강제 변경 + 연료 만재 재보급 + 보스 스폰!

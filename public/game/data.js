@@ -5,27 +5,27 @@ const LB = 0.45359237, LBF = 4.4482216;
 // beamMinBias / beamWobble: 호위기 빔(노치) 기동 시 최소 편향각 및 흔들림 진폭 (낮을수록 칼같은 90° 노칭 수행)
 const DIFFICULTIES = {
   easy: {
-    key: 'easy', name: 'EASY', desc: '적 사거리 30% 감소 / 노칭 부정확',
-    rwrErr: 1.8, beamErr: 24, beamMinBias: 7, beamWobble: 10,
-    cmErr: 0.38, precision: 0.55, reactDelay: 0.75, cmStock: 0.6,
-    rangeMul: 0.70, aceBfm: false, apexAi: false
+    key: 'easy', name: 'EASY', desc: '적 사거리 35% 감소 / 회피·기만체 대폭 완화 / 아군 화력 정상화',
+    rwrErr: 1.6, beamErr: 30, beamMinBias: 10, beamWobble: 13,
+    cmErr: 0.48, precision: 0.45, reactDelay: 0.95, cmStock: 0.45,
+    rangeMul: 0.65, aceBfm: false, apexAi: false
   },
   normal: {
-    key: 'normal', name: 'NORMAL', desc: '표준 교전 사거리 및 노칭 정밀도',
-    rwrErr: 2.5, beamErr: 14, beamMinBias: 3, beamWobble: 6,
-    cmErr: 0.24, precision: 0.80, reactDelay: 0.40, cmStock: 0.75,
-    rangeMul: 1.00, aceBfm: false, apexAi: false
+    key: 'normal', name: 'NORMAL', desc: '표준 캠페인 밸런스 / 적 회피·기만체 완화 및 탄약 효율 개선',
+    rwrErr: 2.2, beamErr: 21, beamMinBias: 6, beamWobble: 9,
+    cmErr: 0.35, precision: 0.65, reactDelay: 0.62, cmStock: 0.58,
+    rangeMul: 0.92, aceBfm: false, apexAi: false
   },
   hard: {
     key: 'hard', name: 'HARD', desc: '적 노칭·반응 상승 + 전 무장(미사일 포함) 중량별 기동·항력 페널티 적용',
-    rwrErr: 2.5, beamErr: 7, beamMinBias: 1.5, beamWobble: 3,
-    cmErr: 0.14, precision: 1.15, reactDelay: 0.22, cmStock: 0.90,
+    rwrErr: 2.5, beamErr: 13, beamMinBias: 3.0, beamWobble: 5.5,
+    cmErr: 0.23, precision: 0.92, reactDelay: 0.36, cmStock: 0.75,
     rangeMul: 1.00, aceBfm: false, apexAi: false
   },
   ace: {
-    key: 'ace', name: 'ACE', desc: '극한의 노칭 + 전 무장 중량 페널티 + 기체 상성 기반 전술 BFM AI',
-    rwrErr: 2.5, beamErr: 2.5, beamMinBias: 0.4, beamWobble: 1.2,
-    cmErr: 0.06, precision: 1.60, reactDelay: 0.10, cmStock: 1.00,
+    key: 'ace', name: 'ACE', desc: '고정밀 노칭 + 전 무장 중량 페널티 + 기체 상성 기반 전술 BFM AI',
+    rwrErr: 2.5, beamErr: 6.0, beamMinBias: 1.3, beamWobble: 2.6,
+    cmErr: 0.13, precision: 1.25, reactDelay: 0.20, cmStock: 0.88,
     rangeMul: 1.00, aceBfm: true, apexAi: false
   },
   apex: {
@@ -35,7 +35,7 @@ const DIFFICULTIES = {
     rangeMul: 1.00, aceBfm: true, apexAi: true, omegaAi: false, cmNoSkip: false
   },
   omega: {
-    key: 'omega', name: 'OMEGA', desc: 'Gemini 4 Flash 실시간 편대 지휘 · CM 누락 제거 · 무치트 공정 물리 (장애 시 로컬 폴백)',
+    key: 'omega', name: 'OMEGA', desc: '고빈도 로컬 OMEGA AWACS 전술 지휘 · CM 누락 제거 · 무치트 공정 물리 (디브리핑 Gemini 4 Hydrogen 전용)',
     rwrErr: 2.5, beamErr: 1.1, beamMinBias: 0.18, beamWobble: 0.5,
     cmErr: 0.03, precision: 1.95, reactDelay: 0.04, cmStock: 1.00,
     rangeMul: 1.00, aceBfm: true, apexAi: true, omegaAi: true, cmNoSkip: true
@@ -43,14 +43,17 @@ const DIFFICULTIES = {
 };
 const DIFF_ORDER = ['easy', 'normal', 'hard', 'ace', 'apex', 'omega'];
 const SIG_DIFF_SCALE = {
-  easy:   { cdMul: 1.45, chanceMul: 0.75, powerMul: 0.82 },
-  normal: { cdMul: 1.00, chanceMul: 1.00, powerMul: 1.00 },
-  hard:   { cdMul: 0.82, chanceMul: 1.25, powerMul: 1.12 },
-  ace:    { cdMul: 0.68, chanceMul: 1.45, powerMul: 1.22 },
+  easy:   { cdMul: 1.70, chanceMul: 0.60, powerMul: 0.74 },
+  normal: { cdMul: 1.28, chanceMul: 0.80, powerMul: 0.86 },
+  hard:   { cdMul: 1.02, chanceMul: 1.00, powerMul: 0.98 },
+  ace:    { cdMul: 0.84, chanceMul: 1.22, powerMul: 1.10 },
   apex:   { cdMul: 0.68, chanceMul: 1.45, powerMul: 1.15 },
   omega:  { cdMul: 0.65, chanceMul: 1.48, powerMul: 1.15 },
 };
 const DIFF = Object.assign({}, DIFFICULTIES.normal);
+function isHardcoreApexDiff() {
+  return !!(DIFF && (DIFF.key === 'apex' || DIFF.key === 'omega' || DIFF.apexAi || DIFF.omegaAi));
+}
 function setDifficulty(key) {
   const d = DIFFICULTIES[key] || DIFFICULTIES.normal;
   Object.assign(DIFF, d);
@@ -88,8 +91,12 @@ const BFM_PROFILE = {
   f35b:  { rateScore: 8.5, radiusScore: 9.4, energyScore: 8.2, cornerSpd: 185, style: 'ONE_CIRCLE' },
   f35c_nuke: { rateScore: 8.2, radiusScore: 9.0, energyScore: 8.5, cornerSpd: 195, style: 'ONE_CIRCLE' },
   a10:   { rateScore: 7.0, radiusScore: 8.6, energyScore: 4.5, cornerSpd: 145, style: 'ONE_CIRCLE' },
+  ac130: { rateScore: 3.2, radiusScore: 5.5, energyScore: 2.5, cornerSpd: 112, style: 'ONE_CIRCLE' },
   x40:   { rateScore: 10.0, radiusScore: 10.0, energyScore: 10.0, cornerSpd: 215, style: 'ONE_CIRCLE' },
   'X40': { rateScore: 10.0, radiusScore: 10.0, energyScore: 10.0, cornerSpd: 215, style: 'ONE_CIRCLE' },
+  cfa44: { rateScore: 9.6, radiusScore: 9.8, energyScore: 9.6, cornerSpd: 205, style: 'ONE_CIRCLE' },
+  pwmk1: { rateScore: 10.0, radiusScore: 10.0, energyScore: 10.0, cornerSpd: 215, style: 'ONE_CIRCLE' },
+  adfx02:{ rateScore: 9.8, radiusScore: 9.6, energyScore: 9.9, cornerSpd: 220, style: 'VERTICAL' },
   su27:  { rateScore: 8.4, radiusScore: 9.2, energyScore: 8.8, cornerSpd: 195, style: 'ONE_CIRCLE' },
   su33:  { rateScore: 8.0, radiusScore: 9.4, energyScore: 8.3, cornerSpd: 185, style: 'ONE_CIRCLE' },
   // 적 호위기/에이스 코드 매핑용
@@ -100,7 +107,251 @@ const BFM_PROFILE = {
   '33':  { rateScore: 8.0, radiusScore: 9.4, energyScore: 8.3, cornerSpd: 185, style: 'ONE_CIRCLE' },
   '34':  { rateScore: 6.5, radiusScore: 6.0, energyScore: 7.8, cornerSpd: 235, style: 'TWO_CIRCLE' },
   '31':  { rateScore: 4.2, radiusScore: 3.8, energyScore: 9.8, cornerSpd: 280, style: 'VERTICAL' },
+  '35':  { rateScore: 8.6, radiusScore: 9.8, energyScore: 9.0, cornerSpd: 185, style: 'ONE_CIRCLE' },
+  '22':  { rateScore: 9.4, radiusScore: 9.6, energyScore: 10.0, cornerSpd: 200, style: 'VERTICAL' },
+  '57':  { rateScore: 9.2, radiusScore: 9.4, energyScore: 9.5, cornerSpd: 195, style: 'ONE_CIRCLE' },
 };
+
+// 기체별 비행 포락선(Envelope) · 전투 교리 · 전력 지수 통합 산출 (로컬 OMEGA AWACS & 리플레이 코칭 공용)
+function getAirframeCombatProfile(acOrKey) {
+  const isObj = acOrKey && typeof acOrKey === 'object';
+  const rawKey = String(isObj ? (acOrKey.key || acOrKey.ace || acOrKey.code || 'f16') : (acOrKey || 'f16'));
+  const k = rawKey.toLowerCase();
+  const acObj = isObj ? acOrKey : (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k] ? AIRCRAFT[k] : null);
+  const bfm = BFM_PROFILE[k] || BFM_PROFILE[rawKey] || BFM_PROFILE['16'];
+
+  const isGunship = k === 'ac130' || !!(acObj && acObj.isAc130);
+  const isSubsonicAttacker = k === 'a10' || (acObj && acObj.noAb && !isGunship);
+  const isHeavyBomber = k === 'tu22' || k === 'su24' || k === 'su34' || k === '34';
+  const isInterceptor = k === 'mig31' || k === 'mig31k' || k === '31';
+  const isExperimental = ['x40', 'cfa44', 'pwmk1', 'adfx02'].includes(k);
+  const isGen5 = ['f22', 'su57', 'f35c', 'f35b', 'f35c_nuke', '22', '57'].includes(k) || !!(acObj && acObj.stealthLock);
+  const isGen45 = ['su35', '35', 'rafale', 'rafale_f5', 'f15ex', 'f16v'].includes(k);
+
+  let airframeClass = 'GEN4_FIGHTER';
+  let classLabelKo = '4세대 전술 전투기';
+  let powerRating = 72;
+  let maxKt = 1150;
+  let optimalBandKt = [330, 460];
+  let stallWarnMs = 102;
+  let doctrineKo = '코너 속도 유지와 에너지 관리·BVR/WVR 균형 교전';
+
+  if (isGunship) {
+    airframeClass = 'GUNSHIP';
+    classLabelKo = '저속 중무장 화력지원 건십';
+    powerRating = 34;
+    maxKt = 320;
+    optimalBandKt = [125, 210];
+    stallWarnMs = 56; // ~109kt
+    doctrineKo = '저속 선회 궤도 유지, DIRCM/MAWS/대량 CM 기반 방어 및 포격 화력 집중';
+  } else if (isSubsonicAttacker) {
+    airframeClass = 'SUBSONIC_ATTACKER';
+    classLabelKo = '아음속 중장갑 근접공격기';
+    powerRating = 42;
+    maxKt = 385;
+    optimalBandKt = [145, 245];
+    stallWarnMs = 64; // ~124kt (A-10C 정상 전투 저속 원서클 150~220kt를 실속으로 오탐하지 않음)
+    doctrineKo = '아음속 저속 원서클 선회 반경 우위, 중장갑 내구도 및 대구경 GAU-8 근접 기총전 유도';
+  } else if (isHeavyBomber) {
+    airframeClass = 'STRIKE_BOMBER';
+    classLabelKo = '고속 전술/전략 타격기';
+    powerRating = k === 'tu22' ? 54 : 64;
+    maxKt = k === 'tu22' ? 1280 : 1050;
+    optimalBandKt = k === 'tu22' ? [420, 580] : [350, 490];
+    stallWarnMs = k === 'tu22' ? 116 : 104;
+    doctrineKo = '고속 이탈·원거리 스탠드오프 타격 중심, 저속 근접 선회전 회피';
+  } else if (isInterceptor) {
+    airframeClass = 'INTERCEPTOR';
+    classLabelKo = '초고속 장거리 요격기';
+    powerRating = 74;
+    maxKt = 1620;
+    optimalBandKt = [440, 620];
+    stallWarnMs = 118;
+    doctrineKo = '고고도 초고속 BVR 장거리 사격 및 일격이탈(Boom & Zoom), 저속 도그파이트 회피';
+  } else if (isExperimental) {
+    airframeClass = 'EXPERIMENTAL';
+    classLabelKo = '차세대 특수/실험기';
+    powerRating = 97;
+    maxKt = 1520;
+    optimalBandKt = [310, 500];
+    stallWarnMs = 82;
+    doctrineKo = '초기동·특수무장 기반 전 영역 압도적 에너지 및 사각 장악';
+  } else if (isGen5) {
+    airframeClass = 'GEN5_STEALTH';
+    classLabelKo = '5세대 스텔스 제공기';
+    powerRating = (k === 'f22' || k === 'su57' || k === '22' || k === '57') ? 92 : 86;
+    maxKt = 1350;
+    optimalBandKt = [300, 470];
+    stallWarnMs = 88;
+    doctrineKo = '스텔스 선제 BVR 타격, 고에너지 수직 기동 및 TVC/고받음각 근접 제압';
+  } else if (isGen45) {
+    airframeClass = 'GEN45_SUPERMANEUVER';
+    classLabelKo = '4.5세대 최상위 제공기';
+    powerRating = (k === 'su35' || k === '35') ? 87 : 83;
+    maxKt = 1320;
+    optimalBandKt = (k === 'su35' || k === '35' || k === 'rafale') ? [285, 430] : [330, 475];
+    stallWarnMs = (k === 'su35' || k === '35' || k === 'rafale') ? 84 : 96;
+    doctrineKo = '고추중비 에너지전·BVR 압박과 필요 시 TVC/원서클 고받음각 마무리';
+  } else {
+    // 4세대 전투기 세부 조정
+    if (k === 'f18' || k === 'ea18g' || k === '18') {
+      powerRating = 73;
+      optimalBandKt = [270, 400];
+      stallWarnMs = 84;
+      doctrineKo = '저속 고받음각 원서클 기동 우위 및 안정적 기수 지향';
+    } else if (k === 'f15' || k === '15') {
+      powerRating = 78;
+      optimalBandKt = [370, 510];
+      stallWarnMs = 104;
+      doctrineKo = '고추중비 수직 에너지전 및 장거리 BVR 주도권 확보';
+    } else if (k === 'su27' || k === 'su33' || k === '27' || k === '33') {
+      powerRating = 79;
+      optimalBandKt = [295, 435];
+      stallWarnMs = 86;
+      doctrineKo = '고받음각 원서클·에너지 균형 및 R-73/R-77 복합 압박';
+    } else {
+      powerRating = 74;
+      optimalBandKt = [345, 465];
+      stallWarnMs = 98;
+      doctrineKo = '코너 속도(350~450kt) 유지 기반 고속 투서클 선회율 우위';
+    }
+  }
+
+  const cornerKt = Math.round((bfm.cornerSpd || 200) * 1.94384);
+  const stallWarnKt = Math.round(stallWarnMs * 1.94384);
+  const aStallRad = (acObj && acObj.aStall) ? acObj.aStall : (24 * D2R);
+  const hp = (acObj && acObj.hp) ? acObj.hp : 150;
+  const noRadar = !!(acObj && acObj.noRadar) || isSubsonicAttacker || isGunship;
+  const hasTvc = !!(acObj && acObj.tvc) || ['su35', '35', 'f22', '22', 'su57', '57', 'x40', 'pwmk1', 'cfa44'].includes(k);
+  const hasStealth = isGen5 || !!(acObj && acObj.stealthLock);
+  const hasEcm = !!(acObj && (acObj.alq131 || acObj.jamPod || acObj.dircm));
+  const hasHeavyArmor = isSubsonicAttacker || isGunship || hp >= 240;
+
+  return {
+    key: k,
+    name: (acObj && acObj.name) || rawKey.toUpperCase(),
+    airframeClass,
+    classLabelKo,
+    powerRating,
+    bfmStyle: bfm.style || 'TWO_CIRCLE',
+    rateScore: bfm.rateScore || 7.5,
+    radiusScore: bfm.radiusScore || 7.0,
+    energyScore: bfm.energyScore || 7.5,
+    cornerSpdMs: bfm.cornerSpd || 200,
+    cornerKt,
+    optimalBandKt,
+    stallWarnMs,
+    stallWarnKt,
+    maxKt,
+    aStallRad,
+    hp,
+    noRadar,
+    hasBvr: !noRadar,
+    hasTvc,
+    hasStealth,
+    hasEcm,
+    hasHeavyArmor,
+    doctrineKo,
+  };
+}
+
+function evaluateAirframeMatchup(playerAc, enemyList, diffKey) {
+  const p = getAirframeCombatProfile(playerAc);
+  const list = Array.isArray(enemyList) ? enemyList : [];
+  if (!list.length) {
+    return {
+      tier: 'EVEN',
+      labelKo: '단독/일반 교전',
+      powerDelta: 0,
+      avgEnemyPower: p.powerRating,
+      enemyCount: 0,
+      playerStrengthsKo: p.doctrineKo,
+      playerWeaknessesKo: '',
+      enemySummary: '교전 적기 기록 없음',
+    };
+  }
+
+  let sumPower = 0;
+  let maxPower = 0;
+  let sumEnergy = 0;
+  let sumRadius = 0;
+  let hasBvrEnemy = false;
+  let aceCount = 0;
+  const counts = {};
+
+  for (const en of list) {
+    const ep = getAirframeCombatProfile(en.ace || en.code || en.key || '16');
+    const aceBonus = en.isAce || en.ace ? 7 : 0;
+    const effPower = Math.min(100, ep.powerRating + aceBonus);
+    sumPower += effPower;
+    if (effPower > maxPower) maxPower = effPower;
+    sumEnergy += ep.energyScore;
+    sumRadius += ep.radiusScore;
+    if (ep.hasBvr) hasBvrEnemy = true;
+    if (en.isAce || en.ace) aceCount++;
+    const lbl = en.label || (en.ace ? ep.name + ' [ACE]' : ep.name);
+    counts[lbl] = (counts[lbl] || 0) + (en.count || 1);
+  }
+
+  const totalUnits = list.reduce((acc, en) => acc + (en.count || 1), 0);
+  const avgEnemyPower = Math.round(sumPower / list.length);
+  const avgEnemyEnergy = sumEnergy / list.length;
+  const avgEnemyRadius = sumRadius / list.length;
+  const diffPenalty = diffKey === 'omega' ? 10 : diffKey === 'apex' ? 6 : diffKey === 'ace' ? 3 : 0;
+  const multiPenalty = Math.min(14, Math.max(0, totalUnits - 1) * 3.5);
+  const effectiveEnemyThreat = Math.round(Math.max(avgEnemyPower, maxPower - 2) + diffPenalty + multiPenalty);
+  const powerDelta = p.powerRating - effectiveEnemyThreat;
+
+  let tier = 'EVEN';
+  let labelKo = '호각 상성';
+  if (powerDelta <= -32) {
+    tier = 'EXTREME_UNDERDOG';
+    labelKo = '극심한 언더독 (대이변 상성)';
+  } else if (powerDelta <= -16) {
+    tier = 'UNDERDOG';
+    labelKo = '열세 상성 (언더독)';
+  } else if (powerDelta <= -6) {
+    tier = 'SLIGHT_UNDERDOG';
+    labelKo = '소폭 열세 상성';
+  } else if (powerDelta >= 14) {
+    tier = 'ADVANTAGED';
+    labelKo = '기체 우위 상성';
+  }
+
+  const strengths = [];
+  const weaknesses = [];
+  if (p.hasHeavyArmor) strengths.push('중장갑 내구도 및 근접 화력');
+  if (p.radiusScore >= avgEnemyRadius - 0.5 && (p.airframeClass === 'SUBSONIC_ATTACKER' || p.bfmStyle === 'ONE_CIRCLE')) {
+    strengths.push(`저속 원서클 선회 반경(${p.optimalBandKt[0]}~${p.optimalBandKt[1]}kt)`);
+  }
+  if (p.energyScore > avgEnemyEnergy + 0.8) strengths.push('고속 수직 에너지·추중비 우위');
+  if (p.hasStealth) strengths.push('스텔스 선제 BVR 탐지 우위');
+  if (p.hasEcm) strengths.push('전자전/재밍 생존성');
+  if (!strengths.length) strengths.push(p.doctrineKo);
+
+  if (p.noRadar && hasBvrEnemy) weaknesses.push('레이더·BVR 원거리 교전 능력 부재');
+  if (p.energyScore < avgEnemyEnergy - 1.5) weaknesses.push('최고 속도·추중비·상승 에너지 절대 열세');
+  if (p.radiusScore < avgEnemyRadius - 1.5) weaknesses.push('초근접 저속 선회 반경 열세');
+  if (totalUnits >= 3) weaknesses.push(`다수 편대(${totalUnits}기) 동시 협공 부담`);
+  if (aceCount > 0 && diffKey === 'omega') weaknesses.push('OMEGA 에이스급 전술 압박');
+
+  const enemySummary = Object.entries(counts)
+    .slice(0, 5)
+    .map(([kName, cnt]) => (cnt > 1 ? `${kName} ×${cnt}` : kName))
+    .join(', ');
+
+  return {
+    tier,
+    labelKo,
+    powerDelta,
+    avgEnemyPower,
+    enemyCount: totalUnits,
+    playerStrengthsKo: strengths.join(' · '),
+    playerWeaknessesKo: weaknesses.join(' · ') || '뚜렷한 구조적 열세 없음',
+    enemySummary,
+  };
+}
+
 // 노칭(빔) 난이도. 레이더/미사일 락 해제 판정 4곳 공통 (플레이어 레이더, 적 레이더, 미사일 데이터링크, PITBULL 시커).
 // probMul: notchProb 곡선(틱당 해제 확률) 배율 (1.0 = 이전 동작). holdT: |range-rate|<5m/s 가 이 시간(s) 지속되면 확정 해제 (이전 2.0).
 const NOTCH = { probMul: 0.4, holdT: 3.5 };
@@ -328,7 +579,10 @@ AIRCRAFT.su35 = {
   // 추력편향 노즐(TVC): X 키로 토글(공중에서만 작동). g=당김 시 낮은 속도에서도 보장되는 법선 가속(G, fcsG 이하), gNeg=미는 방향, gYaw=요 방향 측면 가속,
   // drag=TVC 가속 1G(기체 중량 기준)당 추가되는 항력 비율(에너지 손실). 꺼져 있으면 일반 기체와 동일하게 동작한다.
   tvc: { g: 7, gNeg: 3.5, gYaw: 3, drag: 0.07 },
-  loadouts: [{ aim120: 10, aim7: 0, aim9: 2 }],
+  loadouts: [
+    { aim120: 10, aim7: 0, aim9: 2 },
+    { aim120: 4, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 4 },
+  ],
 };
 AIRCRAFT.f22 = {
   key: 'f22', name: 'F-22A', desc: 'COMMISSAR LEADER',
@@ -948,18 +1202,21 @@ AIRCRAFT.ac130 = {
 //   AL-31F3 엔진(애프터버너 125.5kN x2 = 56,400lbf)과 넓은 주익·카나드 덕분에 실속 임계각(26°)과 저속 받음각 안정성이 뛰어나며 항공모함 이착함이 가능하다!
 const SU27_AA_LOADOUTS = [
   { aim120: 6, aim7: 0, aim9: 4 },
+  { aim120: 2, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 4 },
   { aim120: 4, aim7: 0, aim9: 6 },
 ];
 const SU27_AG_LOADOUTS = [
   { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 4, aim7: 0, aim9: 4, agm: 2, agmKind: 'kab500' },
+  { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4, agm: 2, agmKind: 'kab500' },
   { kh31p: 4, aim120: 4, aim7: 0, aim9: 4 },
 ];
 const SU27_ASHM_LOADOUTS = [
   { ashm: 2, aim120: 4, aim7: 0, aim9: 4 },
+  { ashm: 2, aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4 },
   { kh31p: 4, aim120: 4, aim7: 0, aim9: 4 },
 ];
 AIRCRAFT.su27 = {
-  key: 'su27', name: 'Su-27SM', desc: '주력 중형 제공기 / R-73·R-77M·IRST (U키: 함상형 Su-33 전환)',
+  key: 'su27', name: 'Su-27SM', desc: '주력 중형 제공기 / R-73·R-77M·R-27ET/ER·IRST (U키: Su-33 전환)',
   emptyLb: 36112, fuelLb: 20724,
   wetN: 55120 * LBF, dryN: 33500 * LBF,
   burnDry: (0.77 * 33500 / 3600) * 0.8, abMul: 3,
@@ -975,25 +1232,27 @@ AIRCRAFT.su27 = {
   loadouts3: SU27_ASHM_LOADOUTS,
   loadouts4: [
     { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 6, aim7: 0, aim9: 4, agm: 2, agmKind: 'kab500' },
+    { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 4, agm: 2, agmKind: 'kab500' },
   ],
 };
 
 // Su-33 (Su-27K) 실제 무장 고증: N001 구형 화력통제 계통 특성상 능동 레이더 미사일(R-77)을 운용하지 못하며,
-// 주력 중장거리 무장으로 사거리 연장형 반능동 레이더 유도탄 R-27ER(최대 6~8발)과 단거리 적외선 유도탄 R-73(최대 6발)을 총 12개 하드포인트에 탑재한다.
+// 주력 중장거리 무장으로 R-27ET(장거리 열추적, 2번 슬롯) + R-27ER(반능동 레이더, 3번 슬롯) + R-73(단거리 IR, 1번 슬롯) 3단 조합을 12개 하드포인트에 탑재한다.
 const SU33_AA_LOADOUTS = [
-  { aim120: 0, aim7: 6, aim7Type: 'r27er', aim9: 6 },
+  { aim120: 2, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 6 },
+  { aim120: 4, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 4 },
   { aim120: 0, aim7: 8, aim7Type: 'r27er', aim9: 4 },
 ];
 const SU33_AG_LOADOUTS = [
-  { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 0, aim7: 4, aim7Type: 'r27er', aim9: 4, agm: 4, agmKind: 'kab500' },
-  { ashm: 4, aim120: 0, aim7: 4, aim7Type: 'r27er', aim9: 4 },
+  { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4, agm: 4, agmKind: 'kab500' },
+  { ashm: 4, aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4 },
 ];
 const SU33_ASHM_LOADOUTS = [
-  { ashm: 4, aim120: 0, aim7: 4, aim7Type: 'r27er', aim9: 4 },
-  { ashm: 2, kh31p: 2, aim120: 0, aim7: 4, aim7Type: 'r27er', aim9: 4 },
+  { ashm: 4, aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4 },
+  { ashm: 2, kh31p: 2, aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4 },
 ];
 AIRCRAFT.su33 = {
-  key: 'su33', name: 'Su-33', desc: '함상 제공·타격기(항모 착함) / 카나드·주익 확장 / R-27ER·R-73·Kh-35',
+  key: 'su33', name: 'Su-33', desc: '함상 제공·타격기(항모 착함) / 카나드·주익 확장 / R-27ET·R-27ER·R-73·Kh-35',
   emptyLb: 40565, fuelLb: 20944,
   wetN: 56400 * LBF, dryN: 33500 * LBF,
   burnDry: (0.78 * 33500 / 3600) * 0.8, abMul: 3,
@@ -1008,7 +1267,7 @@ AIRCRAFT.su33 = {
   loadouts2: SU33_AG_LOADOUTS,
   loadouts3: SU33_ASHM_LOADOUTS,
   loadouts4: [
-    { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 0, aim7: 6, aim7Type: 'r27er', aim9: 4, agm: 4, agmKind: 'kab500' },
+    { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 4, agm: 4, agmKind: 'kab500' },
   ],
 };
 
@@ -1110,6 +1369,30 @@ WPN.r27er = {
   fov: 25, brk: 0.4, lb: 772,
   twsLaunch: true, manualTerminalStt: true, sttWarnDist: 5500, launchPlus: 20000,
 };
+// R-27ET (AA-10D Alamo-D, Extended Thermal, 2번 슬롯 장거리 열추적 BVR 미사일):
+// R-27ER과 동일한 대형 2단 고체로켓 모터(70km급 비행 사거리)에 36T 초고감도 냉각 적외선 시커를 탑재.
+// 정면(헤드온) 24km / 후면(테일) 50km 락온 가능, Gatewidth IRCCM으로 근접 플레어 내성이 높으며 발사 후 적 RWR 경보를 울리지 않는다.
+// 대신 무선 데이터링크가 없어 LOAL(발사 후 락온)은 절대 불가하며 발사 전 LOBL(시커 직접 락온)이 필수다.
+WPN.r27et = {
+  name: 'R-27ET', seek: 'IR', guid: 'APN',
+  massKg: 343, dryMassKg: 198, propMassKg: 145, lengthM: 4.50, diaM: 0.26,
+  thrustN: 30000, boostThrustN: 44000, sustainThrustN: 24500, boostTime: 3.2, burn: 11.0,
+  gmax: 35, turn: 34, life: 85, minMach: 0.80,
+  cdSub: 0.22, cdTrans: 0.46, cdSup: 0.21, turnLoss: 0.0042,
+  fov: 40, gimbal: 40, hmdConeDeg: 40, lb: 756,
+  irFrontRange: 24000, irRearRange: 50000, launchPlus: 20000,
+  noIir: true, noLoal: true, noDatalink: true,
+  irccm: {
+    type: 'GATEWIDTH',
+    nearGateDeg: 1.3,
+    farGateDeg: 6.5,
+    nearDist: 1000,
+    farDist: 6000,
+    maxGateDeg: 8.0,
+    flareMul: 0.36,
+    preFlareConeDeg: 2.2,
+  },
+};
 // AIM-120D: AIM-120C 개량형(마스터리). 윙맨 데이터링크(W.link)로도 발사/중간유도 가능(linkGuide) - 내 레이더 트랙이 끊겨도 윙맨 정보로 유도가 이어진다.
 WPN.aim120d = masteryVariant(WPN.aim120, MASTERY_UPGRADE.aim120d, {
   name: 'AIM-120D', linkGuide: true, chaffMul: 0.4,
@@ -1202,14 +1485,44 @@ const AC_MASTERY = {
   a10: { need: 15, name: 'AC-130J', label: 'A-10C', swap: false, up: 'ac130' },
   su24: { need: 15, name: 'Su-34', label: 'Su-24M', swap: false, up: 'su34' },
   su34: { need: 20, name: 'Tu-22M3', label: 'Su-34', swap: false, up: 'tu22' },    // Su-34 마스터리 달성 시 Tu-22M3로 연속 토글 연동
-  su27: { need: 0, name: 'Su-33 (함상형)', label: 'Su-27SM', swap: false, up: 'su33' }, // Su-27SM <-> Su-33 함상형 (U키 즉시 전환 가능)
+  su27: { need: 0, masterNeed: 20, name: 'Su-33 (함상형)', label: 'Su-27SM', swap: false, up: 'su33' }, // Su-27SM <-> Su-33 함상형 (U키 즉시 전환, 합산 20킬 시 L-150 디지털 RWR 영구 교체)
   mig31: { need: 0, name: 'MiG-31K', label: 'MiG-31BM', swap: false, up: 'mig31k' }, // MiG-31BM <-> MiG-31K (U키 즉시 교체 가능)
   f35c: { need: 0, masterNeed: 15, name: 'F-35B (STOVL/VIFF)', label: 'F-35C', swap: false, up: 'f35b' }, // 15킬 마스터리 시 공대공 암람 6발 확장 + 도감(I창)에서 U키로 기밀 사양 F-35C(Nuke) 열람 가능
   su35: { need: 25, name: 'Su-35S (+R-37M x2)', label: 'Su-35S', swap: false, up: 'su35', inspectOnlyToggle: true }, // 25킬 마스터리 시 전 로드아웃 R-37M 2발 추가 탑재
+  tu22: { need: 15, name: 'Tu-22M3 (L-150 RWR)', label: 'Tu-22M3', swap: false, up: 'tu22', inspectOnlyToggle: true }, // 15킬 마스터리 시 SPO-15LM -> L-150 디지털 RWR 영구 교체
 };
-const AC_MASTERY_KILLS = { f16: 0, f15: 0, f18: 0, su27: 0, rafale: 0, a10: 0, su24: 0, su34: 0, mig31: 0, f35c: 0, su35: 0 };
-const AC_FAMILY = { f16v: 'f16', f15ex: 'f15', ea18g: 'f18', su33: 'su27', rafale_f5: 'rafale', ac130: 'a10', su34: 'su24', tu22: 'su24', mig31k: 'mig31', f35b: 'f35c', f35c_nuke: 'f35c' };
+const AC_MASTERY_KILLS = { f16: 0, f15: 0, f18: 0, su27: 0, rafale: 0, a10: 0, su24: 0, su34: 0, tu22: 0, mig31: 0, f35c: 0, su35: 0 };
+const AC_FAMILY = { f16v: 'f16', f15ex: 'f15', ea18g: 'f18', su33: 'su27', rafale_f5: 'rafale', ac130: 'a10', mig31k: 'mig31', f35b: 'f35c', f35c_nuke: 'f35c' };
 const f35SixAmraamUnlocked = () => (AC_MASTERY_KILLS.f35c || 0) >= (AC_MASTERY.f35c.masterNeed || 15);   // 상위 기체 키 -> 집계 기준(계열) 기체 키
+
+// 동구권 구형 아날로그 RWR(SPO-15LM "베료자") 장착 기체 및 마스터리(L-150 파스텔 디지털 영구 교체) 사양
+// MiG-31BM/K, Su-34, Su-35S, Su-57은 실기 기준 L-150 파스텔 디지털 RWR 기본 장착이므로 제외
+const SPO15_SPEC = {
+  su27: { fam: 'su27', need: 20, label: 'Su-27SM/Su-33' },
+  su33: { fam: 'su27', need: 20, label: 'Su-27SM/Su-33' },
+  su24: { fam: 'su24', need: 15, label: 'Su-24M' },
+  tu22: { fam: 'tu22', need: 15, label: 'Tu-22M3' },
+};
+const NATIVE_L150_KEYS = { mig31: true, mig31k: true, su34: true, su35: true, su57: true };
+function getSpo15Info(acOrKey) {
+  const key = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  const spec = key ? SPO15_SPEC[key] : null;
+  if (!spec) return null;
+  const kills = (typeof AC_MASTERY_KILLS !== 'undefined' && AC_MASTERY_KILLS[spec.fam]) || 0;
+  return { key, fam: spec.fam, kills, need: spec.need, upgraded: kills >= spec.need, label: spec.label };
+}
+function isSpo15Active(acOrKey) {
+  const info = getSpo15Info(acOrKey);
+  return !!(info && !info.upgraded);
+}
+function isL150Upgraded(acOrKey) {
+  const info = getSpo15Info(acOrKey);
+  return !!(info && info.upgraded);
+}
+function isRussianDigitalRwr(acOrKey) {
+  const key = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  return !!(key && (NATIVE_L150_KEYS[key] || isL150Upgraded(key)));
+}
 
 // 토글형(swap:false) 기체의 실제 선택 키: Su-24M 계열은 누적된 toggled 횟수에 따라 3단계로 순환
 function effectiveAcKey(baseKey, toggled) {
@@ -1245,7 +1558,10 @@ const AC_MASTERY_CFG = { count: true };   // false면 킬을 집계하지 않는
 let AC_MASTERY_NOSAVE = false;            // ?unlock=all 디버그 해금은 저장하지 않는다
 const acMasteryOn = (fam) => AC_MASTERY_KILLS[fam] >= AC_MASTERY[fam].need;
 function acMasteryAll() { 
-  for (const k in AC_MASTERY_KILLS) AC_MASTERY_KILLS[k] = AC_MASTERY[k].need; 
+  for (const k in AC_MASTERY_KILLS) {
+    const M = AC_MASTERY[k];
+    AC_MASTERY_KILLS[k] = M ? Math.max(M.need || 0, M.masterNeed || 0) : 0;
+  }
   AC_MASTERY_NOSAVE = true; 
 }   // ?unlock=all: 모든 기체 마스터리까지 해금
 
@@ -1259,10 +1575,17 @@ function saveAcMastery() { if (AC_MASTERY_NOSAVE) return; try { localStorage.set
 // 플레이어/윙맨 미사일의 적(폭격기·호위기) 피해. 무기 계열(IR=AIM-9X/R-73/R-74·R-73, radar=AIM-120/R-77M/AIM-7M, r37=R-37M) x 표적 종류.
 // kill: 한 방에 격추(남은 HP 전부)될 확률. 격추가 아니면 최대 HP의 frac[0]~frac[1] 비율만큼 피해(누적되므로 두 번째 명중에는 격추될 수 있다).
 // IR: 호위기 35% 일격 / 폭격기는 일격 불가(1발 최대 95%). 레이더: 호위기 50% / 폭격기 35%. R-37M: 폭격기 80% / 호위기 100%(거대 탄두).
+// APEX·OMEGA 전용 현행 치명률 (하드코어 유지)
 const MISSILE_DMG = {
   ir:    { escort: { kill: 0.35, frac: [0.5, 0.95] }, bomber: { kill: 0,    frac: [0.5, 0.95] } },
   radar: { escort: { kill: 0.5,  frac: [0.5, 0.95] }, bomber: { kill: 0.35, frac: [0.5, 0.95] } },
   r37:   { escort: { kill: 1,    frac: [0.5, 0.95] }, bomber: { kill: 0.8,  frac: [0.5, 0.95] } },
+};
+// EASY~ACE 전용 상향 치명률 (플레이어 무장 수량 고정 상태에서 미사일 소모 절감)
+const MISSILE_DMG_STD = {
+  ir:    { escort: { kill: 0.65, frac: [0.68, 0.98] }, bomber: { kill: 0.25, frac: [0.60, 0.95] } },
+  radar: { escort: { kill: 0.82, frac: [0.75, 1.00] }, bomber: { kill: 0.68, frac: [0.68, 0.98] } },
+  r37:   { escort: { kill: 1,    frac: [0.80, 1.00] }, bomber: { kill: 0.95, frac: [0.80, 1.00] } },
 };
 const MISSILE_DMG_VS_PLAYER = [15, 105]; // 플레이어 HP 기체별로 다름 -> F-16은 1발 격추될수도 있음
 // IR 시커 FOV(시야각) 반각: 실제 AIM-9류 시커의 시야는 매우 좁다(수 도). 락온 "전" 획득 단계에만 적용되며,
@@ -1327,6 +1650,14 @@ const MISSION1_WAVES = {
   w2: { range: 120000 },
   w3: { range: 180000, bombers: 2, mach0: 0.8, mach1: 2.0, rampT: 150, spacing: 700 },
 };
+const MISSION1_WAVES_STD = {
+  total: 3, retreatDelay: 90,
+  w2: { range: 135000 },
+  w3: { range: 205000, bombers: 2, mach0: 0.8, mach1: 1.85, rampT: 190, spacing: 700 },
+};
+function getMission1WaveSpec() {
+  return (typeof isHardcoreApexDiff === 'function' && isHardcoreApexDiff()) ? MISSION1_WAVES : MISSION1_WAVES_STD;
+}
 // 착륙(접지) 판정 한계. maxSink: 접지 강하율(m/s), maxSpeed: 접지 속도(m/s).
 const LAND_LIM = { maxSink: 10, maxSpeed: 150 };
 // 보급: 비행장 구역에서 지상 정지(속도 maxSpeed m/s 이하) 상태를 holdT초 유지하면 연료·무장·기만체를 선택한 장비의 초기값으로 채운다.
@@ -1518,7 +1849,7 @@ function ringTerrainH(x, z) {
 // Tu-22M3 및 Kh-47M2 추가 설정 (필수 비행 물리/무장 필드 보완)
 AC_MASTERY.su24.up = 'su34'; // Su-24M -> Su-34
 AC_MASTERY.su34 = { need: 20, name: 'Tu-22M3', label: 'Su-34', swap: false, up: 'tu22' }; // Su-34 -> Tu-22M3
-AC_FAMILY.tu22 = 'su24';
+// Tu-22M3는 독립 마스터리(AC_MASTERY_KILLS.tu22, 15킬)로 SPO-15LM -> L-150 디지털 RWR 현대화 추적
 
 const KH47 = { name: 'Kh-47M2', hp: 120, lb: 4500, speed: 2700, accel: 600, turn: 60, spiralAmp: 1200, spiralFreq: 3.5, cruiseAlt: 30000, diveDist: 22000, climbRate: 550, radius: 55, dmg: 1500, range: 200000, life: 180 };
 
@@ -2728,6 +3059,16 @@ const WPN_FLAVOR = {
       'TWS 추적 상태에서 은밀하게 먼저 발사하여 무선 데이터링크로 중간유도를 유지하다가, 조종사가 원하는 시점·거리에서 직접 R키를 눌러 STT(단일 표적 락온)로 전환해야 반능동 종말 시커가 활성화되어 명중한다.',
       '적기의 RWR 락온 경보를 최대한 늦추고 종말 직전에 기습적으로 STT를 걸어 회피 시간을 빼앗는 전술이 가능하지만, 명중 전까지 STT 조명을 걸어주지 않으면 종말 유도가 작동하지 않아 빗나간다.',
       '350kg의 대형 탄체에 강력한 2단 고체로켓 부스터-서스테인 모터를 탑재하여 서방권의 스패로우(AIM-7P)보다 가속력과 최고 탄속이 월등히 빠르며 최대 사거리 또한 20km 더 길다. 나토 코드명은 「알라모-C」.'
+    ]
+  },
+  r27et: {
+    title: 'R-27ET (AA-10D Alamo-D)',
+    sub: '장거리 초고속 패시브 열추적 BVR 미사일 (IR · Gatewidth IRCCM · LOBL 전용)',
+    lines: [
+      'R-27ER의 대형 2단 고체로켓 추진체(최대 비행 사거리 약 70km)에 36T 초고감도 냉각 적외선 시커를 결합한 장거리 열추적 공대공 미사일.',
+      '적기 정면(헤드온) 최대 24km, 후면(테일) 최대 50km에서 열추적 락온이 가능하며 레이더·IRST 슬레이브 지향과 기수 보어사이트 직접 조준을 모두 지원한다.',
+      '근접할수록 시커 게이트 시야각을 ±1.3°까지 좁히는 Gatewidth IRCCM을 탑재하고 발사 후 적 RWR 경보를 전혀 울리지 않는 완전 패시브 은밀 교전이 강점이다.',
+      '단, 무선 데이터링크가 없어 LOAL(발사 후 락온)은 작동하지 않으며 반드시 발사 전 IR 시커 락온(LOBL)을 체결해야 발사할 수 있다. 나토 코드명은 「알라모-D」.'
     ]
   },
   aim7p: {
@@ -3993,7 +4334,7 @@ SCENARIO[6] = {
   ],
   ingame: {
     start: [
-      ['AWACS 나이트워치', '나이트 편대. 작전 지역 인근에 대형 비행체가 감지되었습나다. 레이더 반응으로 보아 약 1.1km급입니다.', 4.5],
+      ['AWACS 나이트워치', '나이트 편대. 작전 지역 인근에 대형 비행체가 감지되었습니다. 레이더 반응으로 보아 약 1.1km급입니다.', 4.5],
       ["나이트 3 '보라매'", '1km가 넘는 비행체라고? 그런 게 날아다니는게 물리적으로 말이 돼!? 크기가 커질 수록 부피와 무게는 세제곱이 되잖아!', 4.8],
       ["나이트 4 '슬램'", '요즘 시대에 그런 과학을 논해봤자…', 3.0],
       ['이타노 레이', '물리 수업도 좋지만, 일단 저 녀석을 박살내야겠는데. 이런 곳에 저런 상식적이지 않은 무기를 가져다놓을 놈은 하나 뿐이야.', 4.8],
@@ -4221,8 +4562,8 @@ function getMission7Loadouts(ac, isSurfacePhase) {
     return [{
       aim9: (k === 'tu22' || k === 'mig31k' || k === 'ea18g' || k === 'f35c' || k === 'f35b' || k === 'f35c_nuke') ? 0 : 2,
       aim9Type,
-      aim120: (ac && (ac.noRadar || k === 'su33')) ? 0 : 2,
-      aim120Type,
+      aim120: (ac && ac.noRadar) ? 0 : 2,
+      aim120Type: k === 'su33' ? 'r27et' : aim120Type,
       aim7: (baseL.aim7Type === 'meteor' || baseL.aim7Type === 'r37' || baseL.aim7Type === 'r27er' || su35Mastery) ? 2 : 0,
       aim7Type: su35Mastery ? 'r37' : ((baseL.aim7Type === 'meteor' || baseL.aim7Type === 'r37' || baseL.aim7Type === 'r27er') ? baseL.aim7Type : undefined),
       torpedo: 6,
@@ -4284,7 +4625,7 @@ function getMission7Loadouts(ac, isSurfacePhase) {
   }
   if (k === 'su27' || k === 'su33' || k === 'su35') {
     return [{
-      aim9: 2, aim120: 0,
+      aim9: 2, aim120: k === 'su33' ? 2 : 0, aim120Type: k === 'su33' ? 'r27et' : undefined,
       aim7: k === 'su33' ? 2 : 0, aim7Type: k === 'su33' ? 'r27er' : undefined,
       bomb: 'fab1500', bombs: k === 'su35' ? 3 : 2, bombArms: k === 'su35' ? [0.6, 0.6, 0.2] : [0.6, 0.6],
       agm: 4, agmKind: 'kab500', ashm: 4
@@ -7173,7 +7514,7 @@ function getSpPrologueLines(W) {
     ],
     ingame: {
       start: [
-        ['AWACS 나이트워치', '나이트 편대. 작전 지역 인근에 대형 비행체가 감지되었습나다. 레이더 반응으로 보아 약 1.1km급입니다.', 4.5],
+        ['AWACS 나이트워치', '나이트 편대. 작전 지역 인근에 대형 비행체가 감지되었습니다. 레이더 반응으로 보아 약 1.1km급입니다.', 4.5],
         ["나이트 3 '보라매'", '1km가 넘는 비행체라고? 그런 게 날아다니는게 물리적으로 말이 돼!? 크기가 커질 수록 부피와 무게는 세제곱이 되잖아!', 4.8],
         ["나이트 4 '슬램'", '요즘 시대에 그런 과학을 논해봤자…', 3.0],
         ['이타노 레이', '물리 수업도 좋지만, 일단 저 녀석을 박살내야겠는데. 이런 곳에 저런 상식적이지 않은 무기를 가져다놓을 놈은 하나 뿐이야.', 4.8],
