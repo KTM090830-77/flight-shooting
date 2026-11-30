@@ -158,6 +158,8 @@ const sel = {
   t: 0,
   hits: [],
   wpnHits: [],
+  trainingMenu: false,
+  trainingHits: [],
   inspect: false,
   inspectEnemy: false,
   enemyIdx: 0,
@@ -530,13 +532,15 @@ window.getWorld = () => W;
 // 영구 사용자 환경 설정 (마스터 볼륨 · 음소거 · HUD 간소화 밀도 · 음성 경보 · 조종사 G-LOC)
 const USER_SETTINGS_KEY = 'unsungAce_settings_v1';
 const USER_SETTINGS = (() => {
-  const def = { masterVolume: 0.85, muted: false, hudCompact: false, voiceWarnings: true, glocEnabled: true };
+  const def = { masterVolume: 0.85, bgmVolume: 0.65, muted: false, bgmMuted: false, hudCompact: false, voiceWarnings: true, glocEnabled: true };
   try {
     const raw = localStorage.getItem(USER_SETTINGS_KEY);
     if (raw) {
       const p = JSON.parse(raw);
       if (typeof p.masterVolume === 'number' && Number.isFinite(p.masterVolume)) def.masterVolume = clamp(p.masterVolume, 0, 1);
+      if (typeof p.bgmVolume === 'number' && Number.isFinite(p.bgmVolume)) def.bgmVolume = clamp(p.bgmVolume, 0, 1);
       if (typeof p.muted === 'boolean') def.muted = p.muted;
+      if (typeof p.bgmMuted === 'boolean') def.bgmMuted = p.bgmMuted;
       if (typeof p.hudCompact === 'boolean') def.hudCompact = p.hudCompact;
       if (typeof p.voiceWarnings === 'boolean') def.voiceWarnings = p.voiceWarnings;
       if (typeof p.glocEnabled === 'boolean') def.glocEnabled = p.glocEnabled;
@@ -554,11 +558,24 @@ function setMasterVolume(v) {
   if (USER_SETTINGS.masterVolume > 0.01 && USER_SETTINGS.muted) USER_SETTINGS.muted = false;
   saveUserSettings();
 }
+function setBgmVolume(v) {
+  USER_SETTINGS.bgmVolume = clamp(Number(v) || 0, 0, 1);
+  if (USER_SETTINGS.bgmVolume > 0.01 && USER_SETTINGS.bgmMuted) USER_SETTINGS.bgmMuted = false;
+  saveUserSettings();
+  if (typeof BGM !== 'undefined' && typeof BGM.updatePreviewVolume === 'function') BGM.updatePreviewVolume();
+}
 function toggleMute() {
   USER_SETTINGS.muted = !USER_SETTINGS.muted;
   saveUserSettings();
   if (!USER_SETTINGS.muted) beep(660, 0.05, 0.04);
 }
+function toggleBgmMute() {
+  USER_SETTINGS.bgmMuted = !USER_SETTINGS.bgmMuted;
+  saveUserSettings();
+  if (!USER_SETTINGS.muted) beep(USER_SETTINGS.bgmMuted ? 460 : 700, 0.05, 0.035);
+}
+window.setBgmVolume = setBgmVolume;
+window.toggleBgmMute = toggleBgmMute;
 function toggleHudCompact() {
   USER_SETTINGS.hudCompact = !USER_SETTINGS.hudCompact;
   saveUserSettings();
@@ -581,7 +598,7 @@ function toggleGlocEnabled() {
   beep(USER_SETTINGS.glocEnabled ? 720 : 500, 0.05, 0.035);
 }
 
-const PAUSE_UI = { hits: [], volRect: null, draggingVol: false };
+const PAUSE_UI = { hits: [], volRect: null, draggingVol: false, bgmVolRect: null, draggingBgmVol: false };
 window.PAUSE_UI = PAUSE_UI;
 
 const RWR_AUDIO = {
@@ -1054,6 +1071,7 @@ function togglePauseMenu(forceState) {
   const next = typeof forceState === 'boolean' ? forceState : !view.paused;
   view.paused = next;
   PAUSE_UI.draggingVol = false;
+  PAUSE_UI.draggingBgmVol = false;
   if (next) {
     for (const k in keys) keys[k] = false;
     mouseDown = false;
@@ -1066,8 +1084,10 @@ function togglePauseMenu(forceState) {
 function restartCurrentSortie() {
   view.paused = false;
   PAUSE_UI.draggingVol = false;
+  PAUSE_UI.draggingBgmVol = false;
   view.map = false; view.mapZoom = 1; view.mapCenter = null;
   story.active = false;
+  if (typeof BGM !== 'undefined') BGM.stop(0.35);
   const curMs = W ? W.mission : (sel.mission || 1);
   if (W && W.isTraining && W.trainingCourseKey) {
     launchTrainingCourse(W.trainingCourseKey);
@@ -1092,11 +1112,17 @@ function handlePauseClick(mx, my) {
     if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) {
       if (h.act === 'resume') togglePauseMenu(false);
       else if (h.act === 'toggleMute') toggleMute();
+      else if (h.act === 'toggleBgmMute') toggleBgmMute();
       else if (h.act === 'volSlider' && PAUSE_UI.volRect) {
         PAUSE_UI.draggingVol = true;
         const vr = PAUSE_UI.volRect;
         setMasterVolume((mx - vr.x) / Math.max(1, vr.w));
         beep(640, 0.035, 0.035);
+      } else if (h.act === 'bgmVolSlider' && PAUSE_UI.bgmVolRect) {
+        PAUSE_UI.draggingBgmVol = true;
+        const vr = PAUSE_UI.bgmVolRect;
+        setBgmVolume((mx - vr.x) / Math.max(1, vr.w));
+        beep(680, 0.03, 0.03);
       } else if (h.act === 'testRwr' && h.cue) {
         if (USER_SETTINGS.muted) { USER_SETTINGS.muted = false; saveUserSettings(); }
         playRwrCue(h.cue);
@@ -1115,12 +1141,14 @@ function handlePauseClick(mx, my) {
       } else if (h.act === 'checkpoint') {
         view.paused = false;
         PAUSE_UI.draggingVol = false;
+        PAUSE_UI.draggingBgmVol = false;
         retryFromCheckpoint();
       } else if (h.act === 'restartSortie') {
         restartCurrentSortie();
       } else if (h.act === 'returnHangar') {
         view.paused = false;
         PAUSE_UI.draggingVol = false;
+        PAUSE_UI.draggingBgmVol = false;
         restart();
       }
       return true;
@@ -1130,15 +1158,24 @@ function handlePauseClick(mx, my) {
 }
 
 function handlePauseMouseMove(mx, _my) {
-  if (!view.paused || !PAUSE_UI.draggingVol || !PAUSE_UI.volRect) return false;
-  const vr = PAUSE_UI.volRect;
-  setMasterVolume((mx - vr.x) / Math.max(1, vr.w));
-  return true;
+  if (!view.paused) return false;
+  if (PAUSE_UI.draggingVol && PAUSE_UI.volRect) {
+    const vr = PAUSE_UI.volRect;
+    setMasterVolume((mx - vr.x) / Math.max(1, vr.w));
+    return true;
+  }
+  if (PAUSE_UI.draggingBgmVol && PAUSE_UI.bgmVolRect) {
+    const vr = PAUSE_UI.bgmVolRect;
+    setBgmVolume((mx - vr.x) / Math.max(1, vr.w));
+    return true;
+  }
+  return false;
 }
 
 function handlePauseMouseUp() {
-  if (PAUSE_UI.draggingVol) {
+  if (PAUSE_UI.draggingVol || PAUSE_UI.draggingBgmVol) {
     PAUSE_UI.draggingVol = false;
+    PAUSE_UI.draggingBgmVol = false;
     if (!USER_SETTINGS.muted) beep(640, 0.04, 0.035);
     return true;
   }
@@ -1159,9 +1196,15 @@ function launchTrainingCourse(courseKey) {
   if (typeof buildTrainingWorld !== 'function') return;
   view.paused = false;
   view.map = false; view.mapZoom = 1; view.mapCenter = null;
-  story.active = false; sel.inspect = false; sel.hoverWpn = null;
+  story.active = false; sel.inspect = false; sel.trainingMenu = false; sel.hoverWpn = null;
   briefing = false;
-  setWorld(buildTrainingWorld(courseKey));
+  let curAcKey = null;
+  try {
+    const order = selAcOrder(sel.mission === 11 ? 1 : sel.mission);
+    const bk = order[sel.ai];
+    if (bk) curAcKey = effectiveAcKey(bk, sel.acUp && sel.acUp[sel.ai]);
+  } catch (_) { /* 기본 기체 폴백 */ }
+  setWorld(buildTrainingWorld(courseKey, curAcKey));
   thr = W.player.thr; CAM.init = false;
 }
 
@@ -1190,22 +1233,78 @@ function restart() {
   while (sel.lo.length < 16) sel.lo.push(0);
   while (sel.acUp.length < 16) sel.acUp.push(false);
   view.map = false; view.mapZoom = 1; view.mapCenter = null;
-  story.active = false; sel.inspect = false; sel.hoverWpn = null;
+  story.active = false; sel.inspect = false; sel.trainingMenu = false; sel.hoverWpn = null;
   setWorld(mk()); thr = W.player.thr; CAM.init = false; briefing = true;
 }
 function retryFromCheckpoint() {
   if (!W || !W.checkpoint || !W.checkpoint.saved) return false;
+  view.paused = false;
+  PAUSE_UI.draggingVol = false;
   view.map = false; view.mapZoom = 1; view.mapCenter = null;
   story.active = false;
   if (typeof loadCheckpoint === 'function' && loadCheckpoint(W)) {
     thr = W.player.thr;
     CAM.init = false;
     briefing = false;
+    beep(740, 0.06, 0.04);
     return true;
   }
   return false;
 }
+function resumePersistedCheckpoint() {
+  if (typeof loadPersistedCheckpoint !== 'function') return false;
+  const cp = loadPersistedCheckpoint();
+  if (!cp || !cp.snapshot || !cp.bootMeta) return false;
+  const bm = cp.bootMeta;
+  const effM = bm.mission === 6.5 ? 6 : bm.mission;
+  if (bm.diffKey && typeof DIFFICULTIES !== 'undefined' && DIFFICULTIES[bm.diffKey]) {
+    sel.diff = bm.diffKey;
+    if (typeof setDifficulty === 'function') setDifficulty(bm.diffKey);
+  }
+  sel.spMode = !!bm.spMode;
+  if (bm.mission !== 5.5 && bm.mission !== 6.5) sel.mission = bm.mission;
+  const acKey = (bm.acKey && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[bm.acKey]) ? bm.acKey : 'f15';
+  const baseW = newWorld({
+    air: true,
+    god: qs.has('god'),
+    test: qs.has('test'),
+    aircraft: acKey,
+    loadout: bm.loadoutIdx || 0,
+    dropTank: !!bm.dropTank,
+    mission: effM,
+    difficulty: sel.diff,
+  });
+  baseW.checkpoint = {
+    saved: true,
+    label: cp.label,
+    resupplyMode: cp.resupplyMode || cp.snapshot.resupplyMode || 'full',
+    persistent: true,
+    snapshot: cp.snapshot,
+  };
+  setWorld(baseW);
+  view.paused = false;
+  PAUSE_UI.draggingVol = false;
+  view.map = false; view.mapZoom = 1; view.mapCenter = null;
+  story.active = false; sel.inspect = false; sel.trainingMenu = false; sel.hoverWpn = null;
+  if (typeof loadCheckpoint === 'function' && loadCheckpoint(W)) {
+    thr = W.player.thr;
+    CAM.init = false;
+    briefing = false;
+    beep(780, 0.06, 0.04);
+    return true;
+  }
+  return false;
+}
+function discardPersistedCheckpoint() {
+  if (typeof clearPersistedCheckpoint === 'function') clearPersistedCheckpoint();
+  beep(320, 0.06, 0.03);
+}
+window.retryFromCheckpoint = retryFromCheckpoint;
+window.resumePersistedCheckpoint = resumePersistedCheckpoint;
+window.discardPersistedCheckpoint = discardPersistedCheckpoint;
 window.addEventListener('keydown', (e) => {
+  if (typeof isBgmManagerOpen === 'function' && isBgmManagerOpen()) return;
+  if (typeof BGM !== 'undefined') BGM.unlockFromUserGesture();
   if (e.code === 'KeyR' && (e.ctrlKey || e.metaKey || e.shiftKey)) e.preventDefault();
   if (e.code === 'AltLeft' || ['Space', 'Tab', 'CapsLock', 'ControlLeft', 'ControlRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F7', 'F8', 'F9'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
@@ -1253,6 +1352,22 @@ window.addEventListener('keydown', (e) => {
         sel.resetModal = false;
         sel.resetTyped = 0;
         beep(240, 0.10, 0.04);
+      }
+      return;
+    }
+    if (sel.trainingMenu) {
+      if (e.code === 'Escape' || e.code === 'KeyT') {
+        sel.trainingMenu = false;
+        beep(520, 0.05, 0.03);
+      } else if (e.code === 'Digit1') {
+        launchTrainingCourse('T0_BFM_ENERGY');
+        beep(760, 0.06, 0.035);
+      } else if (e.code === 'Digit2') {
+        launchTrainingCourse('T0_BFM_OFFENSE');
+        beep(760, 0.06, 0.035);
+      } else if (e.code === 'Digit3') {
+        launchTrainingCourse('T0_BFM_DEFENSE');
+        beep(760, 0.06, 0.035);
       }
       return;
     }
@@ -1374,11 +1489,17 @@ window.addEventListener('keydown', (e) => {
       } 
     }
     else if (e.code === 'KeyT' && typeof TRAINING_COURSES !== 'undefined') {
-      const trForMs = TRAINING_COURSES.find((c) => (c.targetMission === sel.mission && c.unlockCheck()) || (c.isStealthCourse && (acCur.key === 'f22' || acCur.key === 'su57' || acCur.key === 'f35c') && c.unlockCheck()));
-      if (trForMs) launchTrainingCourse(trForMs.key);
+      sel.trainingMenu = true;
+      sel.inspect = false;
+      sel.hoverWpn = null;
+      beep(680, 0.05, 0.03);
+    }
+    else if (e.code === 'KeyC' && typeof loadPersistedCheckpoint === 'function' && loadPersistedCheckpoint()) {
+      resumePersistedCheckpoint();
     }
     else if (e.code === 'Enter') {
       sel.inspect = false;
+      sel.trainingMenu = false;
       view.map = false; view.mapZoom = 1; view.mapCenter = null;
       setWorld(mk()); thr = W.player.thr; CAM.init = false;
       if (!startStory('intro', W)) briefing = false;
@@ -1410,6 +1531,12 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Tab' && !W.over && W.radioCur) { W.radioCur = null; return; }
   if (W.isTraining && e.code === 'Backspace') { e.preventDefault(); restart(); return; }
+  if (W.isTraining && W.trainingCourse && W.trainingCourse.isBfmCourse && !W.over && e.code === 'F7') {
+    e.preventDefault();
+    if (typeof resetCurrentBfmStep === 'function') resetCurrentBfmStep(W);
+    beep(660, 0.06, 0.035);
+    return;
+  }
   if (W.over === 'CLEAR' && !W.isTraining && e.code === 'KeyT') {
     const tr = typeof getUnlockedTrainingAfterMission === 'function' ? getUnlockedTrainingAfterMission(W) : null;
     if (tr) { launchTrainingCourse(tr.key); return; }
@@ -1495,11 +1622,11 @@ window.addEventListener('keydown', (e) => {
       if (P && P.ac && P.ac.hasRearTurret && typeof reloadRearTurretEarly === 'function') reloadRearTurretEarly(W);
       else if (P && P.isAc130 && typeof toggleAc130ShellMode === 'function') toggleAc130ShellMode(W, P);
       break;
-    case 'Digit0': if (P.hasRailgun || (P.ac && (P.ac.hasRailgun || P.ac.hasTls)) || P.hasTls) selectWeapon(W, 0); else if (P.hasKh31p) selectWeapon(W, 6); else msg(W, '0번 특수무장(EML 레일건 / ZOI-TLS) 없음', 1.5); break;
-    case 'Digit6': if (P.hasAgm || P.hasKh29 || P.hasKh31p || P.hasAdmm || P.hasAsroc || P.hasMpbm) selectWeapon(W, 6); else msg(W, '6번 무장(AGM-65/KAB-500/Kh-29TE/Kh-31P/AARGM-ER/ADMM/MPBM) 없음', 1.5); break;
-    case 'Digit7': if (P.hasKh59 || P.hasKh69 || P.hasUav45) selectWeapon(W, 7); else msg(W, '7번 무장(Kh-59ME / Kh-69 / SCALP-EG 순항미사일) 없음', 1.5); break;
-    case 'Digit8': if (P.hasKh47) selectWeapon(W, 8); else msg(W, 'Kh-47M2 없음 (Tu-22M3 / MiG-31K 전용)', 1.5); break;
-    case 'Digit9': if (P.hasAshm || (P.hasAsroc && P.hasAdmm)) selectWeapon(W, 9); else msg(W, ashmName(P.ac) + ' 대함 미사일 없음', 1.5); break;
+    case 'Digit0': selectWeapon(W, 0); break;
+    case 'Digit6': selectWeapon(W, 6); break;
+    case 'Digit7': selectWeapon(W, 7); break;
+    case 'Digit8': selectWeapon(W, 8); break;
+    case 'Digit9': selectWeapon(W, 9); break;
     case 'Numpad1': case 'Numpad2': case 'Numpad3': case 'Numpad4': wingCommand(W, +e.code.slice(6)); break;
     case 'KeyN':
       if (P && P.ac && P.ac.swing) cycleSweep(W);
@@ -1523,6 +1650,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyR':
       e.preventDefault();
+      if (W.over && W.over !== 'CLEAR') { restart(); break; }
       if (e.ctrlKey || e.metaKey || e.shiftKey) lockAllStt(W); else pressR(W);
       break;
     case 'KeyY': dropTws(W); break;
@@ -1550,7 +1678,12 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyP': togglePauseMenu(); break;
     case 'KeyH': document.getElementById('help').classList.toggle('hide'); break;
-    case 'Enter': if (W.over) restart(); break;
+    case 'Enter':
+      if (W.over) {
+        if (W.over !== 'CLEAR' && W.checkpoint && W.checkpoint.saved) retryFromCheckpoint();
+        else restart();
+      }
+      break;
   }
 });
 let mouseDown = false;
@@ -1600,7 +1733,8 @@ canvas.addEventListener('mousemove', (e) => {
     return;
   }
   if (view.look) {
-    const sens = 0.15 * (W.player.wsel === 6 ? AGM.lookSensMul : 1);
+    const agmActive = W.player.wsel === 6 && (typeof isAgmActiveOnSlot6 === 'function' ? isAgmActiveOnSlot6(W.player) : W.player.hasAgm);
+    const sens = 0.15 * (agmActive ? AGM.lookSensMul : 1);
     view.lookYaw = clamp(view.lookYaw + e.movementX * sens * D2R, -2.8, 2.8); view.lookPitch = clamp(view.lookPitch - e.movementY * sens * D2R, -1.3, 1.3); return;
   }
   pickTrack(W, e.offsetX * view.w / canvas.clientWidth, e.offsetY * view.h / canvas.clientHeight);
@@ -1620,6 +1754,8 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
+  if (typeof isBgmManagerOpen === 'function' && isBgmManagerOpen()) return;
+  if (typeof BGM !== 'undefined') BGM.unlockFromUserGesture();
   if (typeof REPLAY_UI !== 'undefined' && (REPLAY_UI.active || REPLAY_UI.archiveOpen)) {
     const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
     if (typeof handleReplayStudioClick === 'function' && handleReplayStudioClick(mx, my)) return;
@@ -1642,6 +1778,31 @@ canvas.addEventListener('mousedown', (e) => {
       sel.resetModal = false;
       sel.resetTyped = 0;
       beep(240, 0.08, 0.03);
+      return;
+    }
+    if (sel.trainingMenu) {
+      let handled = false;
+      for (const h of (sel.trainingHits || [])) {
+        if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) {
+          handled = true;
+          if (h.act === 'closeTrainingMenu') {
+            sel.trainingMenu = false;
+            beep(520, 0.05, 0.03);
+          } else if (h.act === 'startTraining' && h.courseKey) {
+            launchTrainingCourse(h.courseKey);
+            beep(760, 0.06, 0.035);
+          }
+          break;
+        }
+      }
+      if (!handled) {
+        const mw = Math.min(980, view.w - 44), mh = Math.min(620, view.h - 48);
+        const bx = (view.w - mw) / 2, by = (view.h - mh) / 2;
+        if (mx < bx || mx > bx + mw || my < by || my > by + mh) {
+          sel.trainingMenu = false;
+          beep(520, 0.05, 0.03);
+        }
+      }
       return;
     }
     if (sel.inspect) {
@@ -1687,12 +1848,18 @@ canvas.addEventListener('mousedown', (e) => {
           if (!sel.dropTank) sel.dropTank = Array(16).fill(false);
           sel.dropTank[sel.ai] = !sel.dropTank[sel.ai];
           beep(sel.dropTank[sel.ai] ? 740 : 520, 0.05, 0.03);
+        } else if (h.act === 'openTrainingMenu') {
+          sel.trainingMenu = true; sel.inspect = false; sel.hoverWpn = null;
+          beep(680, 0.05, 0.03);
         } else if (h.act === 'startTraining' && h.courseKey) {
           launchTrainingCourse(h.courseKey);
         } else if (h.act === 'toggleSpMode') {
           toggleSpCampaignMode(false);
         } else if (h.act === 'toggleMute') {
           toggleMute();
+        } else if (h.act === 'openBgmManager') {
+          if (typeof openBgmManager === 'function') openBgmManager();
+          beep(720, 0.05, 0.03);
         } else if (h.act === 'openReplayArchive') {
           if (typeof listSortieReplays === 'function') listSortieReplays().catch(() => {});
           if (typeof REPLAY_UI !== 'undefined') REPLAY_UI.archiveOpen = true;
@@ -1705,6 +1872,10 @@ canvas.addEventListener('mousedown', (e) => {
           sel.resetModal = false;
           sel.resetTyped = 0;
           beep(240, 0.08, 0.03);
+        } else if (h.act === 'resumeSavedCp') {
+          resumePersistedCheckpoint();
+        } else if (h.act === 'discardSavedCp') {
+          discardPersistedCheckpoint();
         } else if (h.act === 'launch') {
           sel.inspect = false; view.map = false; view.mapZoom = 1; view.mapCenter = null;
           setWorld(mk()); thr = W.player.thr; CAM.init = false;
@@ -1769,7 +1940,7 @@ canvas.addEventListener('mousedown', (e) => {
     if (e.button === 0) {
       const pt = mapToWorld(W, view, mx, my);
       const P = W.player;
-      if (P.hasSdb && P.wsel === 5) {
+      if (P.hasSdb && (typeof isSlotWeaponActive === 'function' ? isSlotWeaponActive(P, 5, 'SDB') : P.wsel === 5)) {
         if (!P.sdbPts) P.sdbPts = [];
         const zoom = view.mapZoom || 1;
         const scale = Math.min(view.w, view.h) * 0.4 / (MAP_RANGE / zoom);
@@ -1858,6 +2029,17 @@ function readInput(dt) {
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
 
+  if (typeof BGM !== 'undefined') {
+    BGM.syncWorld(W, {
+      dt,
+      paused: view.paused,
+      briefing,
+      storyActive: story.active,
+      replayActive: !!(typeof REPLAY_UI !== 'undefined' && REPLAY_UI.active),
+      diffKey: sel.diff,
+    });
+  }
+
   if (typeof REPLAY_UI !== 'undefined' && REPLAY_UI.active) {
     if (typeof stepReplayStudio === 'function') stepReplayStudio(dt);
     document.getElementById('help').style.visibility = 'hidden';
@@ -1905,6 +2087,10 @@ function frame(now) {
     }
     if (W.over === 'CLEAR' && !W.outroDone && !W.isTraining) {
       W.outroDone = true;
+      if (typeof clearPersistedCheckpoint === 'function') {
+        clearPersistedCheckpoint(W.mission);
+        if (W.mission === 6.5) clearPersistedCheckpoint(6);
+      }
       if (startStory('outro', W)) {
         renderStoryScene(ctx, story, W, view);
         requestAnimationFrame(frame);

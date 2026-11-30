@@ -4871,7 +4871,7 @@ function markMissionClearKey(key) {
 }
 
 function recordWorldClear(W) {
-  if (!W) return;
+  if (!W || W.isTraining) return;
   if (W.mission === 1) markMissionClearKey('m1');
   else if (W.mission === 2) markMissionClearKey('m2');
   else if (W.mission === 3) markMissionClearKey('m3');
@@ -4893,7 +4893,6 @@ function recordWorldClear(W) {
   else if (W.mission === 10) markMissionClearKey('m10');
   else if (W.mission === 12) markMissionClearKey('m12');
   else if (W.mission === 13) markMissionClearKey('m13');
-  else if (W.mission === 12) markMissionClearKey('m12');
 }
 
 // 미션 탭별로 도감에서 조회할 수 있는 적 항목 목록
@@ -5364,41 +5363,86 @@ const TUTORIAL_DEFS = {
       { text: '아군 자산 주변의 적 무인기나 함재기를 우선 요격하여 보호하십시오.', focus: 'ALLY_ASSET_ATTACKER', dur: 4.8 },
     ],
   },
-  // EASY 난이도 전용: 에이스·정예 편대 시그니처 기동 파훼 힌트
+  // 전 난이도 최초 조우 시 슬로모션 튜토리얼: 에이스·정예 편대·일반 전투기 공격/방어 시그니처 기동 파훼 힌트
   sig_su35_cobra: {
     key: 'sig_su35_cobra',
-    title: 'ACE MANEUVER // 푸가초프 코브라 역전 (DRAGONFLY 1)',
+    title: 'ACE OFFENSE // 푸가초프 코브라 역전 (DRAGONFLY 1 · Su-35S)',
     col: '#ffaa44',
     steps: [
       { text: 'DRAGONFLY 1이 기수를 95°까지 치켜세워 에어브레이크처럼 급감속하며 오버슈트를 유도하고 있습니다!', focus: 'SIG_ACE', dur: 4.6 },
       { text: '파훼법: 같이 감속하지 말고 애프터버너로 수직 상승(High Yo-Yo)해 에너지를 보존한 뒤 위에서 내리꽂으십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
     ],
   },
+  sig_su35_bell: {
+    key: 'sig_su35_bell',
+    title: 'ACE OFFENSE // 크보추어의 벨 (DRAGONFLY 1 · Su-35S)',
+    col: '#ff8844',
+    steps: [
+      { text: 'DRAGONFLY 1이 수직 급상승 후 정점 테일슬라이드로 상대속도 0을 만들어 도플러 레이더 락온을 교란하고 180° 급강하 역습을 노립니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 정점 정지 0.7초 구간은 레이더 락이 풀리지만 저에너지·고열원 노출 상태이므로 IRST(I키), IR 미사일, 기관포에 극도로 취약합니다.', focus: 'SIG_ACE', dur: 5.2 },
+    ],
+  },
+  sig_su35_beam_break: {
+    key: 'sig_su35_beam_break',
+    title: 'ACE DEFENSE // 3D TVC 플랫 빔 노치 브레이크 (DRAGONFLY 1 · Su-35S)',
+    col: '#55d8ff',
+    steps: [
+      { text: 'DRAGONFLY 1이 3D 추력편향 노즐로 기수를 위협 직각(90° 빔)에 순간 고정하며 도플러 노치와 채프·플레어 사출, 추력 억제를 동시 전개합니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 빔 노치 중에는 레이더 미사일 낭비를 피하고 IRST(I키)로 추적을 유지한 뒤, 기동 직후 에너지가 빠진 하강 회복 구간을 추격하십시오.', focus: 'SIG_ACE', dur: 5.2 },
+    ],
+  },
   sig_f22_jturn: {
     key: 'sig_f22_jturn',
-    title: 'ACE MANEUVER // 스텔스 J-턴 & 줌 클라임 (COMMISSAR)',
+    title: 'ACE DEFENSE // 스텔스 J-턴 & 줌 클라임 (COMMISSAR · F-22A)',
     col: '#74d4ff',
     steps: [
-      { text: 'COMMISSAR가 2D 추력편향 J-턴 직후 슈퍼크루징 급상승으로 레이더 피탐 거리(1km) 밖으로 은폐를 시도합니다!', focus: 'SIG_ACE', dur: 4.6 },
+      { text: 'COMMISSAR가 2D 추력편향 J-턴과 채프 전개 직후 슈퍼크루징 급상승으로 레이더 피탐 거리(1km) 밖으로 은폐를 시도합니다!', focus: 'SIG_ACE', dur: 4.6 },
       { text: '파훼법: 무리하게 수직 추격해 실속하지 말고 IRST(I키)로 추적하거나 적 무장창 개방(2초) 타이밍에 중거리 사격하십시오.', focus: 'HUD_ALT_TAPE', dur: 5.0 },
+    ],
+  },
+  sig_f22_power_loop: {
+    key: 'sig_f22_power_loop',
+    title: 'ACE OFFENSE // 2D TVC 파워 루프 스냅샷 (COMMISSAR · F-22A)',
+    col: '#ff9944',
+    steps: [
+      { text: 'COMMISSAR가 2D 피치 추력편향으로 60° 고받음각 초소반경 파워 루프를 그려 정점에서 즉각 AIM-9X와 20mm 기관포 스냅샷을 노립니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 같은 수직면에서 맞선회하면 기수 지향 속도에 밀리므로, 측면으로 수평 이탈(2-Circle)해 루프 정점의 저속 구간을 역공하십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
     ],
   },
   sig_su57_kulbit: {
     key: 'sig_su57_kulbit',
-    title: 'ACE MANEUVER // 쿨비트 & DIRCM 복합 회피 (GHOST 1)',
-    col: '#ff6677',
+    title: 'ACE DEFENSE // 쿨비트 & DIRCM 복합 회피 (GHOST 1 · Su-57)',
+    col: '#55d8ff',
     steps: [
       { text: 'GHOST 1이 360° 쿨비트 수직 루프를 돌며 전방 101KS-O DIRCM 레이저로 적외선 미사일 시커를 태워버립니다!', focus: 'SIG_ACE', dur: 4.6 },
-      { text: '파훼법: 정면 반구 IR 사격을 피하고, DIRCM이 작동하지 않는 적기 후방 사각지대에서 기관포나 LOAL 사격을 노리십시오.', focus: 'SIG_ACE', dur: 5.0 },
+      { text: '파훼법: 정면 반구 IR 사격을 피하고, DIRCM이 작동하지 않는 적기 후방 사각지대에서 기관포나 레이더 사격을 노리십시오.', focus: 'SIG_ACE', dur: 5.0 },
+    ],
+  },
+  sig_su57_flat_pivot: {
+    key: 'sig_su57_flat_pivot',
+    title: 'ACE OFFENSE // 3D TVC 플랫 피벗 스냅샷 (GHOST 1 · Su-57)',
+    col: '#ff6677',
+    steps: [
+      { text: 'GHOST 1이 3D 추력편향으로 급감속하며 수평면에서 기수를 180° 가까이 강제 비틀어(Flat Pivot) 측면 표적에 R-74M·기관포 스냅샷을 꽂습니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 수평 선회전으로 정면에 서지 말고 수직 고도를 확보(Boom & Zoom)한 뒤 속도가 바닥난 피벗 직후를 상공에서 덮치십시오.', focus: 'HUD_ALT_TAPE', dur: 5.0 },
     ],
   },
   sig_x40_snap: {
     key: 'sig_x40_snap',
-    title: 'ACE MANEUVER // ENSI 60G 스냅 페이크 & 레일건 스냅샷 (MOON 11)',
-    col: '#55eeff',
+    title: 'ACE OFFENSE // ENSI 60G 스냅 페이크 & 레일건 스냅샷 (MOON 11 · X-40)',
+    col: '#ff7a3d',
     steps: [
       { text: 'MOON 11이 한쪽으로 페이크 기동 후 0.3초 만에 50G+ 스냅 뱅크로 반전하며 레일건 조준선을 강제 재정렬합니다!', focus: 'BEAM_LINE', dur: 4.6 },
       { text: '파훼법: 기동 자체는 무적이 아니므로 계속 급선회를 강요해 파일럿 ENSI 신경 과부하(최대 G 영구 하락)를 누적시키십시오.', focus: 'SIG_ACE', dur: 5.0 },
+    ],
+  },
+  sig_x40_sidestep: {
+    key: 'sig_x40_sidestep',
+    title: 'ACE DEFENSE // ENSI 직교 사이드스텝 회피 (MOON 11 · X-40)',
+    col: '#55eeff',
+    steps: [
+      { text: 'MOON 11이 접근 위협에 직교하는 2단 S-스냅 급기동과 채프·플레어 커튼, 순간 도플러 노치로 미사일 종말 유도를 붕괴시킵니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 방어 사이드스텝 역시 극심한 ENSI 신경 손상을 유발하므로, 미사일을 시차 발사(더블 탭)해 반복 회피를 강요해 최대 G를 깎아내십시오.', focus: 'SIG_ACE', dur: 5.2 },
     ],
   },
   sig_pixy_joust: {
@@ -5417,6 +5461,224 @@ const TUTORIAL_DEFS = {
     steps: [
       { text: '정예 편대 1기가 완만한 선회로 시선을 묶는(Drag) 동안, 다른 편대원이 고고도 측면 사각지대에서 급강하(Bag) 기습을 노립니다!', focus: 'SIG_ACE', dur: 4.8 },
       { text: '파훼법: 한 기체에만 시야가 갇히지 말고 RWR/B-Scope로 고고도 측면기를 확인해 먼저 기수를 돌려 견제하십시오.', focus: 'HUD_RWR', dur: 5.0 },
+    ],
+  },
+  // 일반 전투기 시그니처 기동 (HARD 이상 발동, 전 난이도 최초 조우 시 1회 슬로모션 튜토리얼)
+  sig_f16_rate_lock: {
+    key: 'sig_f16_rate_lock',
+    title: 'FIGHTER OFFENSE // F-16C 9G 코너속도 2-서클 지속선회 락',
+    col: '#ffaa44',
+    steps: [
+      { text: 'F-16C가 450kt 코너 속도와 풀 애프터버너를 유지한 채 9G 최대 지속선회율(2-Circle Rate Fight)로 당신의 6시 각도를 빠르게 잠식합니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 수평 2-서클 지속선회에서 F-16C를 이기려 하지 말고, 감속 원서클(1-Circle)로 반경을 좁히거나 수직면으로 선회 평면을 꺾어 각도를 깨십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
+    ],
+  },
+  sig_f16_snap_beam: {
+    key: 'sig_f16_snap_beam',
+    title: 'FIGHTER DEFENSE // F-16C 240°/s 스냅-롤 9G 빔 브레이크',
+    col: '#55d8ff',
+    steps: [
+      { text: 'F-16C가 초고속 롤 레이트로 즉각 90° 빔 자세에 돌입한 뒤 9G 수평 브레이크와 채프 살포로 도플러 레이더 락온과 사격선을 단숨에 끊습니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 빔 노치 구간에서는 레이더 미사일 낭비를 피하고, 선회 안쪽으로 과도하게 꺾지 말고 IRST 전환 또는 수직 고도 우위를 확보해 재진입하십시오.', focus: 'HUD_RWR', dur: 5.0 },
+    ],
+  },
+  sig_f15_vertical_trap: {
+    key: 'sig_f15_vertical_trap',
+    title: 'FIGHTER OFFENSE // F-15E 버티컬 로켓 에너지 트랩 (Rope-a-Dope)',
+    col: '#ffaa44',
+    steps: [
+      { text: 'F-15E가 1.0을 넘는 쌍발 추중비로 80° 이상 수직 로켓 상승하여 추격기를 저속 실속으로 유인한 뒤, 정점에서 하방 피치오버로 역습합니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 저속으로 무리하게 수직 추격하면 먼저 실속해 표적이 되므로, 하단에서 수평 속도를 보존하며 상승 정점에 기수를 미리 맞춰 사격하십시오.', focus: 'HUD_ALT_TAPE', dur: 5.0 },
+    ],
+  },
+  sig_f15_diving_notch: {
+    key: 'sig_f15_diving_notch',
+    title: 'FIGHTER DEFENSE // F-15E 고속 다이브 빔 노치 & 채프 브레이크',
+    col: '#55d8ff',
+    steps: [
+      { text: 'F-15E가 위협 방향 90° 측면으로 급강하 빔 노치와 채프 연속 살포를 수행해 도플러 레이더 락온을 끊고 미사일 에너지를 저고도에서 고갈시킵니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 빔 노치 구간에서는 레이더 미사일 추가 발사를 자제하고, IRST(I키) 전환 또는 근접 후 IR 미사일·기총으로 마무리하십시오.', focus: 'SIG_ACE', dur: 5.0 },
+    ],
+  },
+  sig_f18_pirouette: {
+    key: 'sig_f18_pirouette',
+    title: 'FIGHTER OFFENSE // F/A-18E 하이-알파 피루엣 브레이크',
+    col: '#ffaa44',
+    steps: [
+      { text: 'F/A-18E가 46° 고받음각 저속 선회(피루엣)로 좁은 원서클 반경 안에서 기수를 급속 지향해 단거리 미사일·기총 스냅샷을 노립니다!', focus: 'SIG_ACE', dur: 4.6 },
+      { text: '파훼법: 저속 원서클 싸움에 말려들지 말고 애프터버너로 속도를 유지해 반경 밖으로 이탈한 뒤 에너지 우위로 재진입하십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
+    ],
+  },
+  sig_f18_pedal_break: {
+    key: 'sig_f18_pedal_break',
+    title: 'FIGHTER DEFENSE // F/A-18E 하이-알파 페달 턴 & 급감속 브레이크',
+    col: '#55d8ff',
+    steps: [
+      { text: 'F/A-18E가 LERX 저속 고받음각 조종성과 러더 페달 편향 급감속, 아이들 열신호 억제 및 플레어 집중 살포로 추격기의 오버슈트와 IR 락온 붕괴를 유도합니다!', focus: 'SIG_ACE', dur: 4.9 },
+      { text: '파훼법: 저속 감속전에 끌려들어가면 역전당하므로, 하이 요요로 상공으로 빠져 에너지를 보존한 뒤 저속 회복 구간에 상방에서 압박하십시오.', focus: 'HUD_SPD_TAPE', dur: 5.1 },
+    ],
+  },
+  sig_flanker_hook: {
+    key: 'sig_flanker_hook',
+    title: 'FIGHTER OFFENSE // Su-27/33 전술 훅 & 제한형 코브라',
+    col: '#ffaa44',
+    steps: [
+      { text: '플랭커(Su-27/33)가 정적 불안정 FBW로 기수를 68°까지 급격히 치켜세워 에어브레이크처럼 감속하며 6시 추격기를 앞으로 흘려보냅니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 급감속한 기체 뒤로 바짝 붙지 말고 고도를 올려 거리를 벌린 뒤, 재가속으로 기수가 내려가는 회복 구간에 사격하십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
+    ],
+  },
+  sig_flanker_airbrake_hook: {
+    key: 'sig_flanker_airbrake_hook',
+    title: 'FIGHTER DEFENSE // Su-27/33 스파인 에어브레이크 고받음각 덤프 & 수평 훅',
+    col: '#55d8ff',
+    steps: [
+      { text: '플랭커(Su-27/33)가 대형 등부 에어브레이크 전개와 순간 고받음각 수평 훅 편향, 채프·플레어 커튼 살포로 근접 사격선과 미사일 유도를 한꺼번에 무너뜨립니다!', focus: 'SIG_ACE', dur: 4.9 },
+      { text: '파훼법: 급감속 수평 훅에 맞춰 따라 꺾으면 오버슈트 위험이 크므로, 속도를 유지한 채 상방으로 선회면을 분리해 재가속 순간을 노리십시오.', focus: 'SIG_ACE', dur: 5.0 },
+    ],
+  },
+  sig_su34_slashing: {
+    key: 'sig_su34_slashing',
+    title: 'FIGHTER OFFENSE // Su-34 고속 슬래싱 붐앤줌 패스',
+    col: '#ffaa44',
+    steps: [
+      { text: '대형 전폭기 Su-34가 불리한 선회전을 피하고 380m/s+ 고속 사선 강하로 일격을 가한 뒤 속도를 유지해 그대로 돌파 이탈합니다!', focus: 'SIG_ACE', dur: 4.6 },
+      { text: '파훼법: 정면 사선을 측면으로 비켜 지나보낸 뒤, 선회 반경이 큰 Su-34가 재진입을 위해 넓게 회전하는 후방 이탈 구간을 추격하십시오.', focus: 'SIG_ACE', dur: 5.0 },
+    ],
+  },
+  sig_su34_khibiny_mask: {
+    key: 'sig_su34_khibiny_mask',
+    title: 'FIGHTER DEFENSE // Su-34 히비니 ECM 빔 노치 & 초저공 TFR 마스킹',
+    col: '#55d8ff',
+    steps: [
+      { text: 'Su-34가 윙팁 히비니(Khibiny) 전자전 재밍과 90° 빔 노치, 채프 살포를 병행하며 초저공 고속 지형 은폐(Terrain Masking)로 레이더 추적을 끊습니다!', focus: 'SIG_ACE', dur: 4.9 },
+      { text: '파훼법: 저고도 지면 클러터와 ECM 노치로 레이더 미사일 명중률이 급감하므로, 중·고고도에서 IRST로 시야를 유지하며 후방 IR 미사일·기총으로 압박하십시오.', focus: 'HUD_ALT_TAPE', dur: 5.1 },
+    ],
+  },
+  sig_mig31_zoom_loft: {
+    key: 'sig_mig31_zoom_loft',
+    title: 'FIGHTER OFFENSE // MiG-31 초음속 줌-로프트 요격 (Zoom-Loft)',
+    col: '#ffaa44',
+    steps: [
+      { text: '초음속 요격기 MiG-31이 마하 1.4+ 가속과 함께 28° 로프트 상승하여 장거리 미사일의 운동에너지와 사거리를 극대화해 발사합니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 정면 고고도에서 맞서면 사거리와 속도에 밀리므로, 저고도 지형 차폐나 90° 빔 노치로 장거리 미사일을 먼저 무력화하십시오.', focus: 'HUD_RWR', dur: 5.0 },
+    ],
+  },
+  sig_mig31_zoom_crank: {
+    key: 'sig_mig31_zoom_crank',
+    title: 'FIGHTER DEFENSE // MiG-31 초음속 줌 & F-폴 크랭크 이탈',
+    col: '#55d8ff',
+    steps: [
+      { text: 'MiG-31이 채프를 살포하며 50° 측면 크랭크와 초음속 상승 이탈로 장거리 미사일의 추진 연료와 운동에너지를 소진시킵니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '파훼법: 원거리 미사일 남발을 피하고, 선회력이 5.5G로 둔한 MiG-31이 재돌입할 때 근접전으로 끌어들여 제압하십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
+    ],
+  },
+  // 공용 BFM 12종 (NORMAL 이상 모든 전투기 조종사 구사, 최초 조우 시 대응 튜토리얼)
+  bfm_unloading: {
+    key: 'bfm_unloading',
+    title: 'COMMON BFM · ENERGY // 언로딩 가속 이탈 (Unloading / Extension)',
+    col: '#6ef5c8',
+    steps: [
+      { text: '적기가 선회를 풀고 0~1G 무부하 직선·완강하 가속(Unloading)으로 실속 속도를 신속히 회복하며 교전 이탈을 시도합니다!', focus: 'SIG_ACE', dur: 4.6 },
+      { text: '대응법: 적이 직선 가속 중일 때는 측면 선회 기동이 없으므로 기수를 즉각 정렬해 후방 IR 미사일이나 장거리 샷으로 이탈 전에 차단하십시오.', focus: 'HUD_SPD_TAPE', dur: 4.9 },
+    ],
+  },
+  bfm_immelmann: {
+    key: 'bfm_immelmann',
+    title: 'COMMON BFM · ENERGY // 임멜만 턴 (Immelmann Turn)',
+    col: '#6ef5c8',
+    steps: [
+      { text: '적기가 고속 에너지를 고도로 바꾸며 수직 반루프 상승 후 정상에서 180° 반롤하는 임멜만 턴으로 고도 우위와 방향 반전을 동시에 노립니다!', focus: 'SIG_ACE', dur: 4.7 },
+      { text: '대응법: 정점 부근은 속도가 가장 느리고 기동성이 떨어지는 취약 구간입니다. 무리한 수직 추격 대신 내측 각도를 절단해 정점 회복 순간을 사격하십시오.', focus: 'HUD_ALT_TAPE', dur: 5.0 },
+    ],
+  },
+  bfm_split_s: {
+    key: 'bfm_split_s',
+    title: 'COMMON BFM · ENERGY // 스플릿-S (Split-S)',
+    col: '#6ef5c8',
+    steps: [
+      { text: '적기가 배면으로 반롤한 뒤 하방 반루프 급강하(Split-S)로 고도를 속도로 전환하며 180° 방향을 반전합니다!', focus: 'SIG_ACE', dur: 4.6 },
+      { text: '대응법: 급강하를 끝까지 따라 내려가면 고도 우위를 내주게 됩니다. 상공에서 선회 우위를 유지하다가 적이 하단에서 수평 회복할 때 내리꽂으십시오.', focus: 'HUD_ALT_TAPE', dur: 5.0 },
+    ],
+  },
+  bfm_pitchback: {
+    key: 'bfm_pitchback',
+    title: 'COMMON BFM · ENERGY // 피치백 / 샹델 (Pitchback / Chandelle)',
+    col: '#6ef5c8',
+    steps: [
+      { text: '적기가 45°~70° 경사 상승 선회(피치백/샹델)로 속도를 고도로 치환하며 180° 방향 전환과 에너지 재축적을 수행합니다!', focus: 'SIG_ACE', dur: 4.6 },
+      { text: '대응법: 적의 상승 호 바깥으로 따라가지 말고, 코너 속도를 유지한 채 안쪽 수평면으로 파고들어 하강 전환 시점에 사격각을 확보하십시오.', focus: 'SIG_ACE', dur: 4.9 },
+    ],
+  },
+  bfm_high_yoyo: {
+    key: 'bfm_high_yoyo',
+    title: 'COMMON BFM · OFFENSE // 하이 요요 (High Yo-Yo)',
+    col: '#ffbe55',
+    steps: [
+      { text: '추격 중인 적기가 오버슈트를 피하려 선회 외측 상방으로 상승(High Yo-Yo)해 속도를 고도로 저장한 뒤 당신의 6시로 재하강하려 합니다!', focus: 'SIG_ACE', dur: 4.7 },
+      { text: '대응법: 적이 위로 빠져 사격각이 일시적으로 비는 순간 즉시 선회 방향을 반전(리버스)하거나 급강하로 선회 평면을 분리해 추적을 흐트러뜨리십시오.', focus: 'HUD_ALT_TAPE', dur: 5.0 },
+    ],
+  },
+  bfm_low_yoyo: {
+    key: 'bfm_low_yoyo',
+    title: 'COMMON BFM · OFFENSE // 로우 요요 (Low Yo-Yo)',
+    col: '#ffbe55',
+    steps: [
+      { text: '적기가 선회 내측 하방으로 급강하 컷인(Low Yo-Yo)하여 중력 가속으로 거리를 단축하고 당신의 6시 사격권으로 빠르게 접근합니다!', focus: 'SIG_ACE', dur: 4.7 },
+      { text: '대응법: 적의 접근 속도가 빨라졌으므로 브레이크 턴으로 급선회하거나 상방 수직 기동으로 고도 차를 벌려 적의 오버슈트를 유도하십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
+    ],
+  },
+  bfm_lag_roll: {
+    key: 'bfm_lag_roll',
+    title: 'COMMON BFM · OFFENSE // 래그 디스플레이스먼트 롤 (Lag Roll)',
+    col: '#ffbe55',
+    steps: [
+      { text: '고속 추격 중인 적기가 선회 외측 상방으로 배럴 호(Lag Roll)를 그려 전진 거리를 소모하면서 당신의 6시 통제권을 유지하려 합니다!', focus: 'SIG_ACE', dur: 4.7 },
+      { text: '대응법: 적이 선회면 바깥으로 떠 있는 정점 구간이 탈출 기회입니다. 그 순간 반대 방향 브레이크 턴으로 각도를 깨고 시야 밖으로 빠져나가십시오.', focus: 'SIG_ACE', dur: 5.0 },
+    ],
+  },
+  bfm_sliceback: {
+    key: 'bfm_sliceback',
+    title: 'COMMON BFM · OFFENSE // 슬라이스백 (Sliceback)',
+    col: '#ffbe55',
+    steps: [
+      { text: '상공의 적기가 120°~150° 과뱅크 경사 하강 선회(Sliceback)로 중력을 실어 급선회율 180° 반전을 걸며 내려옵니다!', focus: 'SIG_ACE', dur: 4.6 },
+      { text: '대응법: 하강 가속을 탄 적기와 정면 교차를 피하고, 적의 하강 선회면에 수직인 방향으로 급선회(브레이크)해 사격 해법을 무너뜨리십시오.', focus: 'HUD_ALT_TAPE', dur: 4.9 },
+    ],
+  },
+  bfm_break_turn: {
+    key: 'bfm_break_turn',
+    title: 'COMMON BFM · DEFENSE // 브레이크 턴 (Break Turn)',
+    col: '#55d8ff',
+    steps: [
+      { text: '적기가 당신 쪽으로 최대 허용 G 급선회(Break Turn)를 걸어 시선각속도(LOS Rate)를 극대화하며 사격선을 벗어나려 합니다!', focus: 'SIG_ACE', dur: 4.6 },
+      { text: '대응법: 무작정 따라 급선회하면 에너지가 함께 고갈되거나 오버슈트합니다. 하이 요요로 상공으로 빠져 고도 우위를 확보한 뒤 느려진 적을 덮치십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
+    ],
+  },
+  bfm_barrel_roll_def: {
+    key: 'bfm_barrel_roll_def',
+    title: 'COMMON BFM · DEFENSE // 방어형 고G 배럴 롤 (High-G Barrel Roll)',
+    col: '#55d8ff',
+    steps: [
+      { text: '적기가 급감속과 360° 고G 나선 배럴 롤을 결합해 전진 속도를 급격히 떨어뜨리며 당신을 앞쪽으로 흘려보내는(오버슈트) 함정을 겁니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '대응법: 그대로 돌진하면 즉시 6시를 내주게 됩니다. 스로틀을 줄이거나 하이 요요·래그 롤로 위쪽으로 비켜나 추월을 방지하십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
+    ],
+  },
+  bfm_scissors: {
+    key: 'bfm_scissors',
+    title: 'COMMON BFM · DEFENSE // 플랫 / 롤링 시저스 (Flat & Rolling Scissors)',
+    col: '#55d8ff',
+    steps: [
+      { text: '적기가 근거리에서 좌·우 연속 고G 선회 반전(시저스)을 걸어 속도를 줄이며 당신을 전방으로 밀어내는 오버슈트 역전을 시도합니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '대응법: 기체 저속 기동력이 불리하다면 시저스에 말려들지 말고 애프터버너 언로딩 이탈 또는 수직 상승(하이 요요)으로 싸움을 리셋하십시오.', focus: 'HUD_SPD_TAPE', dur: 5.0 },
+    ],
+  },
+  bfm_defensive_spiral: {
+    key: 'bfm_defensive_spiral',
+    title: 'COMMON BFM · DEFENSE // 방어 나선 강하 (Defensive Spiral)',
+    col: '#55d8ff',
+    steps: [
+      { text: '적기가 급강하와 고G 연속 나선 회전(Defensive Spiral)을 결합해 고도를 버리면서 고속 추격기의 통제 불능 오버슈트를 유도합니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: '대응법: 나선 중심을 향해 급강하로 따라 들어가면 속도가 지나치게 붙어 추월당합니다. 상공에서 천천히 선회 반경을 유지하며 회복 시점을 노리십시오.', focus: 'HUD_ALT_TAPE', dur: 5.0 },
     ],
   },
 };
@@ -6281,7 +6543,133 @@ SCENARIO[9] = {
 // - 대함 미사일 훈련(T3): 1발 단독 사격(CIWS 확정 요격) vs 2발 연속 살보(방공망 돌파 격침)를
 //   미사일 추적 카메라로 직접 관찰하며, 발사 즉시 플레이어 기체는 무적 판정 및 고도 10,000m로 자동 안전 이동!
 // =====================================================================
+const TRAINING_CLEARS_KEY = 'fs_training_clears_v1';
+let TRAINING_CLEARS = {};
+try {
+  const _tcRaw = localStorage.getItem(TRAINING_CLEARS_KEY);
+  if (_tcRaw) TRAINING_CLEARS = JSON.parse(_tcRaw) || {};
+} catch (e) { TRAINING_CLEARS = {}; }
+function markTrainingCourseCleared(courseKey) {
+  if (!courseKey) return;
+  TRAINING_CLEARS[courseKey] = true;
+  try { localStorage.setItem(TRAINING_CLEARS_KEY, JSON.stringify(TRAINING_CLEARS)); } catch (e) {}
+}
+function isTrainingCourseCleared(courseKey) {
+  return !!(courseKey && TRAINING_CLEARS[courseKey]);
+}
+
 const TRAINING_COURSES = [
+  {
+    key: 'T0_BFM_ENERGY',
+    num: 0,
+    code: '0A',
+    isBfmCourse: true,
+    bfmCategory: 'ENERGY',
+    title: 'BFM 0A. 에너지 관리 · 방향 전환 기초 (4종)',
+    sub: '최초 개방 · 언로딩 / 임멜만 / 스플릿-S / 피치백 실습 (직접 수행 필수)',
+    unlockCheck: () => true,
+    defaultAc: 'f16',
+    steps: [
+      {
+        id: 'BFM_UNLOADING',
+        title: '[1/4] 언로딩 가속 이탈 (Unloading / Extension)',
+        desc: '저속(165m/s) 상태입니다! 기수를 수평~완강하로 낮춰 하중을 0~1.4G로 풀고 애프터버너(Z/Space)로 직선 가속하여 속도 +95m/s 이상과 표적기 이탈 거리 +700m를 확보하십시오.',
+        guideText: '수평~완강하 0~1.4G 유지 + 풀 애프터버너 직선 가속',
+      },
+      {
+        id: 'BFM_IMMELMANN',
+        title: '[2/4] 임멜만 턴 (Immelmann Turn)',
+        desc: '고속(295m/s) 진입 상태! 기수를 당겨 +55° 이상 반루프 상승 → 고도 +550m 이상 및 배면(|롤|>125°) 통과 → 정점에서 반롤 수평 회복하며 방향을 145° 이상 반전하십시오.',
+        guideText: 'Phase 1: +55° 수직 반루프 상승 → Phase 2: 배면 통과 → Phase 3: 수평 롤 회복',
+      },
+      {
+        id: 'BFM_SPLIT_S',
+        title: '[3/4] 스플릿-S (Split-S)',
+        desc: '고고도(5,800m) 순항 중! 먼저 180° 배면 롤(|롤|>130°)한 뒤 스틱을 당겨 -45° 이하 반루프 급강하(고도 -500m+) → 수평 회복하며 방향을 145° 이상 반전하고 가속하십시오.',
+        guideText: 'Phase 1: 180° 배면 롤 → Phase 2: -45° 급강하 풀업 → Phase 3: 수평 회복',
+      },
+      {
+        id: 'BFM_PITCHBACK',
+        title: '[4/4] 피치백 / 샹델 (Pitchback / Chandelle)',
+        desc: '고속(285m/s) 상태! 뱅크 35°~78°와 피치 +20° 이상의 경사 상승 선회를 유지하며 고도 +450m 이상 획득과 동시에 기수 방향을 155° 이상 전환하십시오.',
+        guideText: '좌/우 뱅크 35°~78° + 피치 +20° 이상 경사 상승 180° 선회',
+      },
+    ],
+  },
+  {
+    key: 'T0_BFM_OFFENSE',
+    num: 0,
+    code: '0B',
+    isBfmCourse: true,
+    bfmCategory: 'OFFENSE',
+    title: 'BFM 0B. 공격 기동 · 6시 점유 실습 (4종)',
+    sub: '최초 개방 · 하이 요요 / 로우 요요 / 래그 롤 / 슬라이스백 실습 (직접 수행 필수)',
+    unlockCheck: () => true,
+    defaultAc: 'f16',
+    steps: [
+      {
+        id: 'BFM_HIGH_YOYO',
+        title: '[1/4] 하이 요요 (High Yo-Yo)',
+        desc: '표적기에 너무 빠르게 접근 중입니다! 선회 외측 상방으로 상승해 표적기보다 고도 +280m 이상 확보한 뒤, 표적기 6시로 재하강하며 기수를 표적기 25° 이내로 1초간 정렬하십시오.',
+        guideText: 'Phase 1: 표적기 대비 +280m 상방 상승 → Phase 2: 6시 재하강 조준 정렬',
+      },
+      {
+        id: 'BFM_LOW_YOYO',
+        title: '[2/4] 로우 요요 (Low Yo-Yo)',
+        desc: '표적기 외측 후방 2.3km에서 에너지가 부족합니다! 선회 내측 하방으로 표적기보다 -220m 이상 강하 컷인(+45m/s 가속)한 뒤 거리 1.4km 이내·조준각 28° 이내로 접근하십시오.',
+        guideText: 'Phase 1: 내측 -220m 강하 가속 → Phase 2: 거리 1.4km 이내 6시 진입',
+      },
+      {
+        id: 'BFM_LAG_ROLL',
+        title: '[3/4] 래그 디스플레이스먼트 롤 (Lag Roll)',
+        desc: '오버슈트 직전 고속 추격 상태! 표적기 전방으로 추월하지 말고 선회 외측 상방으로 290° 이상 배럴 롤 회전하여 전진 거리를 소모한 뒤 표적기 후방 35° 이내로 복귀하십시오.',
+        guideText: '오버슈트 금지 · 외측 상방 290°+ 배럴 롤 후 표적기 6시 재정렬',
+      },
+      {
+        id: 'BFM_SLICEBACK',
+        title: '[4/4] 슬라이스백 (Sliceback)',
+        desc: '상공(5,500m)에서 하방 표적기와 반대 방향 교차 중! 뱅크 105°~160° 과뱅크 경사 하강 선회로 고도 -400m 이상 강하 + 150°+ 방향 전환하여 하방 표적기 35° 이내로 조준하십시오.',
+        guideText: '105°~160° 과뱅크 하강 선회 → 150°+ 반전 & 하방 표적기 조준',
+      },
+    ],
+  },
+  {
+    key: 'T0_BFM_DEFENSE',
+    num: 0,
+    code: '0C',
+    isBfmCourse: true,
+    bfmCategory: 'DEFENSE',
+    title: 'BFM 0C. 방어 기동 · 오버슈트 역전 실습 (4종)',
+    sub: '최초 개방 · 브레이크 턴 / 방어 배럴 롤 / 시저스 / 방어 나선 강하 실습',
+    unlockCheck: () => true,
+    defaultAc: 'f16',
+    steps: [
+      {
+        id: 'BFM_BREAK_TURN',
+        title: '[1/4] 브레이크 턴 (Break Turn)',
+        desc: '추격기가 후방 950m에서 접근 중! 위협 방향을 향해 즉시 4.8G 이상 최대 급선회에 돌입해 1.8초 이상 고G를 유지하며 기수를 95° 이상 급전환해 사격선을 깨십시오.',
+        guideText: '즉시 90° 뱅크 + 4.8G 이상 1.8초 유지 & 기수 95°+ 급전환',
+      },
+      {
+        id: 'BFM_BARREL_ROLL_DEF',
+        title: '[2/4] 방어형 고G 배럴 롤 (High-G Barrel Roll)',
+        desc: '고속 추격기가 6시로 돌진 중! 스로틀을 줄이고(Shift/B) 피치업(+15°+)과 3.2G+ 하중을 유지한 채 연속 300° 이상 배럴 롤을 수행해 속도 -60m/s 이상 급감속하십시오.',
+        guideText: '감속(Shift/B) + 피치업(+15°+) + 3.2G+ 연속 300° 배럴 롤',
+      },
+      {
+        id: 'BFM_SCISSORS',
+        title: '[3/4] 플랫 / 롤링 시저스 (Flat & Rolling Scissors)',
+        desc: '근접 교차 상태! 스로틀을 줄여 감속하면서 3.5G 이상 고G로 좌(-45° 이하) ↔ 우(+45° 이상) 급선회 방향 반전을 연속 2회 이상 수행해 추격기를 전방으로 흘려보내십시오.',
+        guideText: '감속 유지 + 3.5G 이상 좌↔우 뱅크 급반전 2회 이상 연속 수행',
+      },
+      {
+        id: 'BFM_DEFENSIVE_SPIRAL',
+        title: '[4/4] 방어 나선 강하 (Defensive Spiral)',
+        desc: '고고도(6,000m) 후방 추격 상태! 스로틀 감속·브레이크와 함께 피치 -25° 이하 급강하 + 3.5G+ 연속 나선 회전으로 누적 선회 270°+ 및 고도 -700m 이상 강하하십시오.',
+        guideText: '감속 + 피치 -25° 이하 급강하 + 3.5G+ 연속 270° 나선 회전',
+      },
+    ],
+  },
   {
     key: 'T2_AG_SEAD',
     num: 1,
@@ -6816,7 +7204,7 @@ getMissionOutroLines = function(W) {
 };
 
 recordWorldClear = function(W) {
-  if (!W) return;
+  if (!W || W.isTraining) return;
   if (W.mission === 1) markMissionClearKey('m1');
   else if (W.mission === 2) markMissionClearKey('m2');
   else if (W.mission === 3) markMissionClearKey('m3');
@@ -6843,7 +7231,7 @@ recordWorldClear = function(W) {
 };
 
 getUnlockedTrainingAfterMission = function(W) {
-  if (!W || W.over !== 'CLEAR') return null;
+  if (!W || W.isTraining || W.over !== 'CLEAR') return null;
   if (W.unlocked && ['f35c', 'f22', 'su57'].includes(W.unlocked)) {
     return TRAINING_COURSES.find((c) => c.key === 'TS_STEALTH') || null;
   }
@@ -6874,6 +7262,8 @@ function isSpMission(m) {
 
 function getMissionShortCode(m) {
   if (typeof SP_MISSION_META !== 'undefined' && SP_MISSION_META[m]) return SP_MISSION_META[m].code;
+  if (m === 5.5) return 'CLASSIFIED';
+  if (m === 6.5) return 'M6.5';
   if (m === 11) return 'ARENA';
   return 'M' + m;
 }
@@ -8392,7 +8782,9 @@ function resetAllSaveData() {
     localStorage.removeItem('fs_tutorials_seen');
     localStorage.removeItem('fs_sp_intro_seen');
     localStorage.removeItem(AI_PROFILE_KEY);
+    localStorage.removeItem('unsungAce_checkpoint_v2');
   } catch (e) {}
+  if (typeof clearPersistedCheckpoint === 'function') clearPersistedCheckpoint();
 }
 
 WPN_FLAVOR.r73 = WPN_FLAVOR['R-73'];
