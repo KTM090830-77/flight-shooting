@@ -123,13 +123,13 @@ function toggleSpCampaignMode(forceReplayPrologue) {
   if (forceReplayPrologue) {
     sel.spMode = true;
     sel.mission = 7;
-    sel.ai = 0; sel.lo = Array(16).fill(0); sel.hoverWpn = null;
+    sel.ai = 0; sel.lo = Array(64).fill(0); sel.hoverWpn = null;
     startStory('sp_prologue', W);
     return;
   }
   sel.spMode = !sel.spMode;
   sel.mission = sel.spMode ? 7 : 1;
-  sel.ai = 0; sel.lo = Array(16).fill(0); sel.hoverWpn = null;
+  sel.ai = 0; sel.lo = Array(64).fill(0); sel.hoverWpn = null;
   beep(sel.spMode ? 740 : 560, 0.06, 0.035);
   if (sel.spMode && typeof SP_INTRO_SEEN !== 'undefined' && !SP_INTRO_SEEN) {
     startStory('sp_prologue', W);
@@ -139,11 +139,14 @@ function toggleSpCampaignMode(forceReplayPrologue) {
 loadMastery(); loadUnlocks(); loadAcMastery();
 if (typeof loadMissionClears === 'function') loadMissionClears();
 if (typeof loadTutorialsSeen === 'function') loadTutorialsSeen();
+if (typeof loadTechTree === 'function') loadTechTree();
+if (typeof loadWingmanSlots === 'function') loadWingmanSlots();
 if (qs.get('unlock') === 'all') {
   for (const k in UNLOCKS) UNLOCKS[k] = true;
   if (typeof MISSION_CLEARS !== 'undefined') {
     for (const k in MISSION_CLEARS) MISSION_CLEARS[k] = true;
   }
+  if (typeof techTreeUnlockAll === 'function') techTreeUnlockAll(false);
 }
 if (qs.get('unlock') === 'all') masteryAll();
 if (qs.get('unlock') === 'all') acMasteryAll();
@@ -152,9 +155,11 @@ const initM = +qs.get('mission');
 const initDiff = (qs.get('diff') || 'normal').toLowerCase();
 const sel = {
   ai: 0,
-  lo: Array(16).fill(0),
-  acUp: Array(16).fill(false),
-  dropTank: Array(16).fill(false),
+  lo: Array(64).fill(0),
+  acUp: Array(64).fill(false),
+  dropTank: Array(64).fill(false),
+  pylonModal: null,
+  cheatBanner: null,
   t: 0,
   hits: [],
   wpnHits: [],
@@ -167,6 +172,14 @@ const sel = {
   inspectYaw: null,
   inspectPitch: 0.35,
   inspectZoom: 1.0,
+  flavorScrollY: 0,
+  flavorScrollMax: 0,
+  flavorBox: null,
+  _flavorAcKey: null,
+  wpnScrollY: 0,
+  wpnScrollMax: 0,
+  wpnDescBox: null,
+  _wpnDescKey: null,
   draggingModel: false,
   spMode: typeof isSpMission === 'function' && isSpMission(initM) && (typeof isBaseCampaignAllCleared !== 'function' || isBaseCampaignAllCleared()),
   mission: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(initM) ? initM : 1,
@@ -258,7 +271,7 @@ function spawnArenaEntities(W, waveNum) {
       for (let i = 0; i < cnt; i++) {
         const pos = V.madd(V.madd(P.pos, hf, dist + (i % 2) * 600), hr, (i - (cnt - 1) / 2) * 600);
         pos[1] = Math.max(4500, terrainH(pos[0], pos[2]) + 1500);
-        const b = mkBomber(pos, back);
+        const b = mkBomber(pos, back, null, W);
         b.hfwd = back; b.hside = hr; b.hpMax = b.hp; b.form = { fo: 0, so: (i - (cnt - 1) / 2) * 600 };
         W.bombers.push(b);
       }
@@ -266,19 +279,25 @@ function spawnArenaEntities(W, waveNum) {
       for (let i = 0; i < escCnt; i++) {
         const pos = V.madd(V.madd(P.pos, hf, dist - 2000), hr, (i - (escCnt - 1) / 2) * 1500);
         pos[1] = Math.max(5000, terrainH(pos[0], pos[2]) + 1800);
-        const e = mkEscort('16', pos, i % 2 ? 1 : -1, back);
+        const rCode = typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, '16', { slotIdx: i, waveKey: 'arena_bm_w' + wv }) : '16';
+        const e = mkEscort(rCode, pos, i % 2 ? 1 : -1, back);
         e.hfwd = back; e.hside = hr; e.hunt = true; e.hpMax = e.hp;
+        if (i === 0) { e.isFlightLead = true; e.callsign = ((ENEMY_TYPES[rCode] && ENEMY_TYPES[rCode].name) || rCode) + ' [LEAD]'; }
         W.escorts.push(e);
       }
     } else {
       const mixPool = ['16', '15', '18', '27', '34'];
       for (let i = 0; i < cnt; i++) {
-        const code = eKey === 'MIX' ? mixPool[i % 3] : eKey;
+        const baseCode = eKey === 'MIX' ? mixPool[i % mixPool.length] : eKey;
+        const code = (eKey === 'MIX' && typeof resolveEnemyCodeForWorld === 'function')
+          ? resolveEnemyCodeForWorld(W, baseCode, { slotIdx: i, waveKey: 'arena_w' + wv })
+          : baseCode;
         const pos = V.madd(V.madd(P.pos, hf, dist + Math.floor(i / 4) * 2500), hr, ((i % 4) - Math.min(3, cnt - 1) / 2) * 1400);
         pos[1] = Math.max(baseAlt + rsym(300), terrainH(pos[0], pos[2]) + 800);
         const e = mkEscort(code, pos, i % 2 ? 1 : -1, back);
         e.hfwd = back; e.hside = hr; e.hunt = true; e.m3tgt = true; e.hpMax = e.hp;
         if (code !== '16' && ENEMY_TYPES[code]) e.gMax = ENEMY_TYPES[code].g;
+        if (i === 0) { e.isFlightLead = true; e.callsign = ((ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || code) + ' [LEAD]'; }
         W.escorts.push(e);
       }
       if (mObj.key === 'WAVE' && wv % 3 === 0) {
@@ -332,6 +351,98 @@ function spawnArenaEntities(W, waveNum) {
   }
 }
 
+function getActiveCustomLoadoutFor(acKey, effMs) {
+  if (typeof AIRCRAFT === 'undefined' || typeof getPylonSchema !== 'function' || typeof getCustomPylonState !== 'function' || typeof compilePylonLoadout !== 'function') return null;
+  const ac = AIRCRAFT[acKey];
+  if (!ac) return null;
+  const schema = getPylonSchema(ac, effMs);
+  if (!schema || schema.lockedAll) return null;
+  const saved = getCustomPylonState(ac.key, effMs);
+  if (!saved || !saved.active || !saved.selections) return null;
+  return compilePylonLoadout(ac, saved.selections, effMs);
+}
+
+function getCurrentHangarAcAndMission() {
+  const isArena = sel.mission === 11;
+  const effMs = isArena ? (sel.arena.loMission || 1) : sel.mission;
+  const order = selAcOrder(isArena ? 1 : sel.mission);
+  const idx = clamp(sel.ai || 0, 0, Math.max(0, order.length - 1));
+  const baseKey = order[idx];
+  const acKey = effectiveAcKey(baseKey, baseKey === 'f35c' ? !!sel.acUp[idx] : sel.acUp[idx]);
+  return { ac: AIRCRAFT[acKey] || AIRCRAFT.f16, acKey, effMs, idx };
+}
+
+function openPylonEditor() {
+  if (typeof getPylonSchema !== 'function' || typeof presetToPylonConfig !== 'function') return;
+  const { ac, effMs, idx } = getCurrentHangarAcAndMission();
+  const schema = getPylonSchema(ac, effMs);
+  if (!schema || schema.lockedAll) {
+    beep(240, 0.08, 0.035);
+    return;
+  }
+  const saved = typeof getCustomPylonState === 'function' ? getCustomPylonState(ac.key, effMs) : null;
+  let selections;
+  const savedValid = !!(saved && saved.selections && schema.stations.some((st) => {
+    const v = saved.selections[st.id];
+    return v && v !== 'empty' && st.options.some((o) => o.key === v);
+  }));
+  if (saved && saved.selections && savedValid) {
+    selections = {};
+    for (const st of schema.stations) {
+      const v = saved.selections[st.id];
+      selections[st.id] = (v && st.options.some((o) => o.key === v)) ? v : (st.options[0] ? st.options[0].key : 'empty');
+    }
+  } else {
+    const list = loadoutsOf(ac, effMs);
+    const curL = list[clamp(sel.lo[idx] || 0, 0, Math.max(0, list.length - 1))] || list[0];
+    const dtOn = !!(sel.dropTank && sel.dropTank[idx]);
+    selections = presetToPylonConfig(ac, curL, effMs, dtOn);
+  }
+  sel.inspect = false;
+  sel.trainingMenu = false;
+  sel.hoverWpn = null;
+  sel.pylonModal = {
+    open: true,
+    acKey: ac.key,
+    effMs,
+    stationIdx: 0,
+    selections,
+  };
+  beep(740, 0.06, 0.035);
+}
+
+function closePylonEditor(apply) {
+  const modal = sel.pylonModal;
+  if (!modal) return;
+  if (apply && typeof setCustomPylonState === 'function') {
+    setCustomPylonState(modal.acKey, modal.effMs, modal.selections || {}, true);
+    beep(880, 0.07, 0.04);
+  } else {
+    beep(460, 0.05, 0.03);
+  }
+  sel.pylonModal = null;
+}
+
+function deactivateCustomPylons(acKey, effMs) {
+  if (typeof getCustomPylonState !== 'function' || typeof setCustomPylonState !== 'function') return;
+  const saved = getCustomPylonState(acKey, effMs);
+  if (saved && saved.active) {
+    setCustomPylonState(acKey, effMs, saved.selections || {}, false);
+  }
+}
+
+function cycleSp2Phase2Preset(acKey, dir) {
+  if (typeof getMission7Loadouts !== 'function' || typeof getSp2Phase2PresetIdx !== 'function' || typeof setSp2Phase2PresetIdx !== 'function') return;
+  const ac = AIRCRAFT[acKey];
+  if (!ac) return;
+  const list = getMission7Loadouts(ac, true);
+  if (!list || !list.length) return;
+  const cur = getSp2Phase2PresetIdx(ac.key);
+  const next = (cur + dir + list.length) % list.length;
+  setSp2Phase2PresetIdx(ac.key, next);
+  beep(640, 0.04, 0.03);
+}
+
 function makeArenaWorld() {
   const ar = sel.arena;
   const effLoMission = ar.loMission || 1;
@@ -345,12 +456,14 @@ function makeArenaWorld() {
   const mObj = ARENA_OPTIONS.modes[ar.modeIdx || 0];
   const wmCnt = ARENA_OPTIONS.wingmen[ar.wingmenIdx || 0];
 
+  const customL = getActiveCustomLoadoutFor(acKey, effLoMission);
   const w = newWorld({
     air: stObj.air,
     god: !!ar.god || qs.has('god'), test: qs.has('test'),
     aircraft: acKey,
     loadout: sel.lo[idx] || 0,
-    dropTank: !!(sel.dropTank && sel.dropTank[idx]),
+    dropTank: customL ? false : !!(sel.dropTank && sel.dropTank[idx]),
+    customLoadout: customL,
     mission: effLoMission,
     difficulty: sel.diff,
   });
@@ -403,9 +516,18 @@ function resupplyArenaPlayer(W) {
   if (!P || !P.alive) return;
   const effMs = W.arenaLoMission || 1;
   const list = loadoutsOf(P.ac, effMs);
-  const L = list[clamp(P.loadoutIdx || 0, 0, list.length - 1)];
+  const L = P.customLoadout || list[clamp(P.loadoutIdx || 0, 0, list.length - 1)];
   P.st = loadoutStores(P.ac, L);
   P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
+  if (L._pylonMeta) {
+    P.pylonItems = (L._pylonMeta.pylonItems || []).map((it) => Object.assign({}, it));
+    P.variantAmmo = L._pylonMeta.variantAmmo ? JSON.parse(JSON.stringify(L._pylonMeta.variantAmmo)) : null;
+    P.dropTankCount = L._pylonMeta.dropTankCount || 0;
+    P.hasDropTank = P.dropTankCount > 0;
+    P.extFuelMax = L._pylonMeta.extFuelMax || 0;
+    P.extFuel = P.extFuelMax;
+    if (typeof recalcPlayerPylonState === 'function') recalcPlayerPylonState(P);
+  }
   P.fuel = P.ac.fuelLb;
   P.regenT = -1; P.gunHeat = 0; P.gunOverheated = false; P.gunLockT = 0; P._fuelMsg = 0;
   P.dircmReady = null; P.jamReady = null; P.cmReady = null;
@@ -424,10 +546,22 @@ window.stepMission = stepMission = function(W, dt) {
   if (W.arenaInfAmmo && P && P.alive) {
     const effMs = W.arenaLoMission || 1;
     const list = loadoutsOf(P.ac, effMs);
-    const L = list[clamp(P.loadoutIdx || 0, 0, list.length - 1)];
+    const L = P.customLoadout || list[clamp(P.loadoutIdx || 0, 0, list.length - 1)];
     const full = loadoutStores(P.ac, L);
     for (const k in full) {
       if ((P.st[k] || 0) < full[k]) P.st[k] = full[k];
+    }
+    if (L._pylonMeta) {
+      if (L._pylonMeta.variantAmmo && P.variantAmmo) {
+        for (const cat of Object.keys(L._pylonMeta.variantAmmo)) {
+          P.variantAmmo[cat] = Object.assign({}, L._pylonMeta.variantAmmo[cat]);
+        }
+      }
+      if (P.pylonItems && L._pylonMeta.pylonItems) {
+        for (let pi = 0; pi < P.pylonItems.length && pi < L._pylonMeta.pylonItems.length; pi++) {
+          P.pylonItems[pi].qty = L._pylonMeta.pylonItems[pi].qty;
+        }
+      }
     }
     if (L.bombArms && (!P.bombArms || P.bombArms.length < L.bombArms.length)) {
       P.bombArms = L.bombArms.slice().sort((a, b) => b - a);
@@ -502,11 +636,14 @@ const mk = (overrideMission) => {
   // ?mission=6.5 진입 시 해금 여부와 무관하게 무조건 'f22'(F-22A)로 고정 (단, ?ac=... 파라미터로 다른 기체를 명시했을 때만 예외 허용)
   const baseKey = isM65 ? (reqAc && AIRCRAFT[reqAc] ? reqAc : 'f22') : (isClassified ? 'f35c_nuke' : (reqAc && AIRCRAFT[reqAc] ? reqAc : orderList[clamp(sel.ai, 0, orderList.length - 1)]));
   const acKey = isM65 ? baseKey : (isClassified ? 'f35c_nuke' : effectiveAcKey(baseKey, baseKey === 'f35c' ? !!sel.acUp[sel.ai] : sel.acUp[sel.ai]));
+  const customL = (isClassified || isM65 || effM === 8) ? null : getActiveCustomLoadoutFor(acKey, effM);
   const w = newWorld({
     air: qs.get('start') === 'air', god: qs.has('god'), test: qs.has('test'),
     aircraft: acKey,
     loadout: (isClassified || isM65) ? 0 : sel.lo[sel.ai],
-    dropTank: (isClassified || isM65) ? false : !!(sel.dropTank && sel.dropTank[sel.ai]),
+    dropTank: (isClassified || isM65 || customL) ? false : !!(sel.dropTank && sel.dropTank[sel.ai]),
+    customLoadout: customL,
+    sp2Phase2Idx: typeof getSp2Phase2PresetIdx === 'function' ? getSp2Phase2PresetIdx(acKey) : 0,
     mission: effM, difficulty: sel.diff,
     spawnAz: qs.has('az') ? +qs.get('az') : null, spawnRange: qs.has('range') ? +qs.get('range') : null,
   });
@@ -520,7 +657,7 @@ const mk = (overrideMission) => {
     const aaL = loadoutsOf(P.ac, 1)[0];
     P.st = loadoutStores(P.ac, aaL);
     P.maxAim9 = aaL.aim9;
-    P.bombType = null; P.bombArms = []; P.hasSdb = false; P.hasGbu31 = false;
+    P.bombType = null; P.bombArms = []; P.hasSdb = false; P.hasGbu31 = false; P.hasJsow = false; P.hasSpear3 = false; P.hasB61_13 = false;
     P.wsel = 2;
     beginMission55Transition(w, qs.get('ace') || 'su57');
   }
@@ -529,10 +666,30 @@ const mk = (overrideMission) => {
 let W = mk(initM === 5.5 || initM === 4.5 ? 5.5 : initM === 6.5 ? 6.5 : null);
 window.W = W;
 window.getWorld = () => W;
-// 영구 사용자 환경 설정 (마스터 볼륨 · 음소거 · HUD 간소화 밀도 · 음성 경보 · 조종사 G-LOC)
+// 그래픽 품질 프리셋 (HiDPI 해상도 배율 + 3D 지형 LOD + PIP 경량 지형)
+const GFX_PRESETS = {
+  low: {
+    key: 'low', label: '성능 (LOW · 1.0x)', shortLabel: 'LOW',
+    maxDpr: 1.0, nearTerrain: false, nearStep: 75, nearRange: 1400,
+    fineStep: 300, fineRange: 5000, coarseStep: 1800, coarseRange: 30000, pipLightTerrain: true,
+  },
+  balanced: {
+    key: 'balanced', label: '균형 (BALANCED · 1.5x)', shortLabel: 'BALANCED',
+    maxDpr: 1.5, nearTerrain: true, nearStep: 65, nearRange: 1700,
+    fineStep: 250, fineRange: 6000, coarseStep: 1500, coarseRange: 36000, pipLightTerrain: true,
+  },
+  high: {
+    key: 'high', label: '고화질 (HIGH · 2.0x)', shortLabel: 'HIGH',
+    maxDpr: 2.0, nearTerrain: true, nearStep: 50, nearRange: 2000,
+    fineStep: 250, fineRange: 6500, coarseStep: 1500, coarseRange: 38000, pipLightTerrain: true,
+  },
+};
+window.GFX_PRESETS = GFX_PRESETS;
+
+// 영구 사용자 환경 설정 (마스터 볼륨 · 음소거 · HUD 간소화 밀도 · 음성 경보 · 조종사 G-LOC · 그래픽 품질 · 자동 일시정지)
 const USER_SETTINGS_KEY = 'unsungAce_settings_v1';
 const USER_SETTINGS = (() => {
-  const def = { masterVolume: 0.85, bgmVolume: 0.65, muted: false, bgmMuted: false, hudCompact: false, voiceWarnings: true, glocEnabled: true };
+  const def = { masterVolume: 0.85, bgmVolume: 0.65, muted: false, bgmMuted: false, hudCompact: false, voiceWarnings: true, glocEnabled: true, graphicsQuality: 'balanced', autoPauseOnBlur: true };
   try {
     const raw = localStorage.getItem(USER_SETTINGS_KEY);
     if (raw) {
@@ -544,11 +701,19 @@ const USER_SETTINGS = (() => {
       if (typeof p.hudCompact === 'boolean') def.hudCompact = p.hudCompact;
       if (typeof p.voiceWarnings === 'boolean') def.voiceWarnings = p.voiceWarnings;
       if (typeof p.glocEnabled === 'boolean') def.glocEnabled = p.glocEnabled;
+      if (typeof p.graphicsQuality === 'string' && GFX_PRESETS[p.graphicsQuality]) def.graphicsQuality = p.graphicsQuality;
+      if (typeof p.autoPauseOnBlur === 'boolean') def.autoPauseOnBlur = p.autoPauseOnBlur;
     }
   } catch (_) {}
   return def;
 })();
 window.USER_SETTINGS = USER_SETTINGS;
+
+function getGfxPreset() {
+  const k = (USER_SETTINGS && USER_SETTINGS.graphicsQuality && GFX_PRESETS[USER_SETTINGS.graphicsQuality]) ? USER_SETTINGS.graphicsQuality : 'balanced';
+  return GFX_PRESETS[k];
+}
+window.getGfxPreset = getGfxPreset;
 
 function saveUserSettings() {
   try { localStorage.setItem(USER_SETTINGS_KEY, JSON.stringify(USER_SETTINGS)); } catch (_) {}
@@ -597,6 +762,108 @@ function toggleGlocEnabled() {
   }
   beep(USER_SETTINGS.glocEnabled ? 720 : 500, 0.05, 0.035);
 }
+function cycleGraphicsQuality() {
+  const order = ['low', 'balanced', 'high'];
+  const idx = order.indexOf(USER_SETTINGS.graphicsQuality || 'balanced');
+  USER_SETTINGS.graphicsQuality = order[(idx + 1) % order.length];
+  saveUserSettings();
+  if (typeof resize === 'function') resize();
+  const pitch = USER_SETTINGS.graphicsQuality === 'high' ? 800 : USER_SETTINGS.graphicsQuality === 'balanced' ? 660 : 520;
+  beep(pitch, 0.05, 0.035);
+}
+window.cycleGraphicsQuality = cycleGraphicsQuality;
+
+let _desktopFullscreenState = false;
+let _lastPostedInFlight = null;
+
+function getDesktopBridge() {
+  if (typeof window === 'undefined') return null;
+  try {
+    if (window.desktopApp && window.desktopApp.isElectron) return window.desktopApp;
+    if (window.parent && window.parent !== window && window.parent.desktopApp && window.parent.desktopApp.isElectron) {
+      return window.parent.desktopApp;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function isAppFullscreen() {
+  const bridge = getDesktopBridge();
+  if (bridge) return _desktopFullscreenState;
+  try {
+    if (document.fullscreenElement) return true;
+    if (window.parent && window.parent !== window && window.parent.document && window.parent.document.fullscreenElement) {
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function toggleAppFullscreen() {
+  const bridge = getDesktopBridge();
+  if (bridge && typeof bridge.toggleFullscreen === 'function') {
+    bridge.toggleFullscreen().then((res) => {
+      _desktopFullscreenState = !!(res && res.isFullscreen);
+    }).catch(() => {});
+    beep(720, 0.045, 0.035);
+    return;
+  }
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'unsungAce:toggleFullscreen' }, window.location.origin);
+      beep(720, 0.045, 0.035);
+      return;
+    }
+  } catch (_) {}
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  } catch (_) {}
+  beep(720, 0.045, 0.035);
+}
+
+function quitDesktopApp() {
+  const bridge = getDesktopBridge();
+  if (bridge && typeof bridge.quit === 'function') {
+    bridge.quit();
+  }
+}
+
+function syncParentUiState() {
+  if (typeof window === 'undefined' || !window.parent || window.parent === window) return;
+  const replayActive = !!(typeof REPLAY_UI !== 'undefined' && (REPLAY_UI.active || REPLAY_UI.archiveOpen));
+  const bgmOpen = typeof isBgmManagerOpen === 'function' && isBgmManagerOpen();
+  const ttOpen = typeof isTechTreeOpen === 'function' && isTechTreeOpen();
+  const wmOpen = typeof isWingmanModalOpen === 'function' && isWingmanModalOpen();
+  const inFlight = !briefing && !view.paused && !(W && W.over) && !story.active && !replayActive && !bgmOpen && !ttOpen && !wmOpen;
+  if (inFlight !== _lastPostedInFlight) {
+    _lastPostedInFlight = inFlight;
+    try {
+      window.parent.postMessage({ type: 'unsungAce:uiState', inFlight }, window.location.origin);
+    } catch (_) {}
+  }
+}
+
+{
+  const bridge = getDesktopBridge();
+  if (bridge) {
+    if (typeof bridge.getInfo === 'function') {
+      bridge.getInfo().then((info) => {
+        _desktopFullscreenState = !!(info && info.isFullscreen);
+      }).catch(() => {});
+    }
+    if (typeof bridge.onFullscreenChange === 'function') {
+      bridge.onFullscreenChange((fs) => {
+        _desktopFullscreenState = !!fs;
+      });
+    }
+  }
+}
+
+window.getDesktopBridge = getDesktopBridge;
+window.isAppFullscreen = isAppFullscreen;
+window.toggleAppFullscreen = toggleAppFullscreen;
+window.quitDesktopApp = quitDesktopApp;
 
 const PAUSE_UI = { hits: [], volRect: null, draggingVol: false, bgmVolRect: null, draggingBgmVol: false };
 window.PAUSE_UI = PAUSE_UI;
@@ -642,7 +909,19 @@ function setWorld(nextW) {
 const keys = {}, inp = { pitch: 0, roll: 0, yaw: 0, thr: 0, brake: false, gun: false };
 let lastHit = 0, thr = W.player.thr, acc = 0, last = performance.now(), audio = null, beepT = 0;
 
-function resize() { canvas.width = view.w = window.innerWidth; canvas.height = view.h = window.innerHeight; }
+function resize() {
+  const preset = getGfxPreset();
+  const rawDpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+  const dpr = clamp(rawDpr, 1, preset.maxDpr || 1.5);
+  view.w = window.innerWidth;
+  view.h = window.innerHeight;
+  view.dpr = dpr;
+  canvas.width = Math.max(1, Math.round(view.w * dpr));
+  canvas.height = Math.max(1, Math.round(view.h * dpr));
+  canvas.style.width = view.w + 'px';
+  canvas.style.height = view.h + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
 window.addEventListener('resize', resize); resize();
 if (initM === 5.5 || initM === 4.5) { briefing = false; startStory('intro', W); }
 else if (initM === 6.5) { briefing = false; W.pendingM55Story = false; startStory('m55_bridge', W); }
@@ -1133,6 +1412,12 @@ function handlePauseClick(mx, my) {
         toggleVoiceWarnings();
       } else if (h.act === 'toggleGlocEnabled') {
         toggleGlocEnabled();
+      } else if (h.act === 'cycleGraphicsQuality') {
+        cycleGraphicsQuality();
+      } else if (h.act === 'toggleFullscreen') {
+        toggleAppFullscreen();
+      } else if (h.act === 'quitDesktopApp') {
+        quitDesktopApp();
       } else if (h.act === 'toggleHudCompact') {
         toggleHudCompact();
       } else if (h.act === 'toggleHelp') {
@@ -1230,8 +1515,9 @@ function restart() {
     startStory('m55_bridge', W);
     return;
   }
-  while (sel.lo.length < 16) sel.lo.push(0);
-  while (sel.acUp.length < 16) sel.acUp.push(false);
+  while (sel.lo.length < 32) sel.lo.push(0);
+  while (sel.acUp.length < 32) sel.acUp.push(false);
+  while (sel.dropTank.length < 32) sel.dropTank.push(false);
   view.map = false; view.mapZoom = 1; view.mapCenter = null;
   story.active = false; sel.inspect = false; sel.trainingMenu = false; sel.hoverWpn = null;
   setWorld(mk()); thr = W.player.thr; CAM.init = false; briefing = true;
@@ -1271,6 +1557,8 @@ function resumePersistedCheckpoint() {
     aircraft: acKey,
     loadout: bm.loadoutIdx || 0,
     dropTank: !!bm.dropTank,
+    customLoadout: bm.customLoadout || null,
+    sp2Phase2Idx: bm.sp2Phase2Idx != null ? bm.sp2Phase2Idx : 0,
     mission: effM,
     difficulty: sel.diff,
   });
@@ -1302,11 +1590,59 @@ function discardPersistedCheckpoint() {
 window.retryFromCheckpoint = retryFromCheckpoint;
 window.resumePersistedCheckpoint = resumePersistedCheckpoint;
 window.discardPersistedCheckpoint = discardPersistedCheckpoint;
+const DEBUG_CHEAT_CODE = 'cheatcodefordebug';
+let _debugCheatIdx = 0;
+function checkDebugCheatKey(e) {
+  const inHangarApexM1 = briefing && sel.mission === 1 && sel.diff === 'apex' && !sel.resetModal && !sel.trainingMenu;
+  const inFlightApexM1 = !briefing && W && W.mission === 1 && (typeof DIFF_KEY !== 'undefined' && DIFF_KEY === 'apex') && !(W.player && W.player.pal && W.player.pal.active);
+  if (!inHangarApexM1 && !inFlightApexM1) {
+    _debugCheatIdx = 0;
+    return false;
+  }
+  const k = (e.key || '').toLowerCase();
+  if (k.length !== 1 || k < 'a' || k > 'z') {
+    if (!['shift', 'control', 'alt', 'meta'].includes(k)) _debugCheatIdx = 0;
+    return false;
+  }
+  if (k === DEBUG_CHEAT_CODE[_debugCheatIdx]) {
+    _debugCheatIdx++;
+    if (_debugCheatIdx >= DEBUG_CHEAT_CODE.length) {
+      _debugCheatIdx = 0;
+      if (typeof unlockAllForDebugCheat === 'function') unlockAllForDebugCheat();
+      while (sel.lo.length < 32) sel.lo.push(0);
+      while (sel.acUp.length < 32) sel.acUp.push(false);
+      while (sel.dropTank.length < 32) sel.dropTank.push(false);
+      sel.cheatBanner = { text: '★ DEBUG UNLOCK: 모든 기체 · 마스터리 · 본편/SP 미션 전체 해금 완료!', t: 6.0 };
+      if (!briefing && W && typeof msg === 'function') {
+        msg(W, '★ DEBUG UNLOCK: 모든 기체·마스터리·미션 전체 해금 완료!', 5);
+      }
+      beep(880, 0.08, 0.05);
+      setTimeout(() => beep(1320, 0.14, 0.06), 90);
+      return true;
+    }
+    // 첫 글자 'c' 이후 'ch...' 진행 중에는 격납고/비행 단축키 간섭 방지
+    if (_debugCheatIdx >= 2 || (inHangarApexM1 && _debugCheatIdx === 1)) return true;
+    return false;
+  }
+  _debugCheatIdx = (k === DEBUG_CHEAT_CODE[0]) ? 1 : 0;
+  if (inHangarApexM1 && _debugCheatIdx === 1) return true;
+  return false;
+}
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'F11' || (e.altKey && e.code === 'Enter')) {
+    e.preventDefault();
+    if (!e.repeat) toggleAppFullscreen();
+    return;
+  }
+  if (e.code === 'F5' || ((e.ctrlKey || e.metaKey) && ['KeyW', 'KeyR', 'KeyN', 'KeyT', 'KeyS', 'KeyP', 'KeyF'].includes(e.code))) {
+    e.preventDefault();
+  }
   if (typeof isBgmManagerOpen === 'function' && isBgmManagerOpen()) return;
+  if (typeof isTechTreeOpen === 'function' && isTechTreeOpen()) return;
+  if (typeof isWingmanModalOpen === 'function' && isWingmanModalOpen()) return;
   if (typeof BGM !== 'undefined') BGM.unlockFromUserGesture();
   if (e.code === 'KeyR' && (e.ctrlKey || e.metaKey || e.shiftKey)) e.preventDefault();
-  if (e.code === 'AltLeft' || ['Space', 'Tab', 'CapsLock', 'ControlLeft', 'ControlRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F7', 'F8', 'F9'].includes(e.code)) e.preventDefault();
+  if (e.code === 'AltLeft' || e.code === 'AltRight' || ['Space', 'Tab', 'CapsLock', 'ControlLeft', 'ControlRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F7', 'F8', 'F9'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys[e.code] = true;
 
@@ -1320,6 +1656,8 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'KeyA') story.auto = !story.auto;
     return;
   }
+
+  if (checkDebugCheatKey(e)) return;
 
   if (e.code === 'AltLeft') { view.look = true; view.lookYaw = 0; view.lookPitch = 0; try { canvas.requestPointerLock(); } catch (_) { /* 무시 */ } }
   const P = W.player;
@@ -1337,12 +1675,14 @@ window.addEventListener('keydown', (e) => {
           sel.resetModal = false;
           sel.resetTyped = 0;
           if (typeof resetAllSaveData === 'function') resetAllSaveData();
+          if (typeof clearCustomPylonsStore === 'function') clearCustomPylonsStore();
+          sel.pylonModal = null;
           sel.spMode = false;
           sel.mission = 1;
           sel.ai = 0;
-          sel.lo = Array(16).fill(0);
-          sel.acUp = Array(16).fill(false);
-          sel.dropTank = Array(16).fill(false);
+          sel.lo = Array(64).fill(0);
+          sel.acUp = Array(64).fill(false);
+          sel.dropTank = Array(64).fill(false);
           sel.hoverWpn = null;
           setWorld(mk());
           beep(1320, 0.18, 0.06);
@@ -1355,10 +1695,57 @@ window.addEventListener('keydown', (e) => {
       }
       return;
     }
+    if (sel.pylonModal && sel.pylonModal.open) {
+      const pm = sel.pylonModal;
+      const acM = AIRCRAFT[pm.acKey] || AIRCRAFT.f16;
+      const schemaM = typeof getPylonSchema === 'function' ? getPylonSchema(acM, pm.effMs) : null;
+      const stations = (schemaM && schemaM.stations) || [];
+      const curSt = stations[clamp(pm.stationIdx || 0, 0, Math.max(0, stations.length - 1))];
+      if (e.code === 'Escape') {
+        closePylonEditor(false);
+      } else if (e.code === 'Enter') {
+        closePylonEditor(true);
+      } else if ((e.code === 'ArrowLeft' || e.code === 'KeyA') && stations.length > 0) {
+        pm.stationIdx = (pm.stationIdx + stations.length - 1) % stations.length;
+        beep(580, 0.03, 0.025);
+      } else if ((e.code === 'ArrowRight' || e.code === 'KeyD') && stations.length > 0) {
+        pm.stationIdx = (pm.stationIdx + 1) % stations.length;
+        beep(580, 0.03, 0.025);
+      } else if ((e.code === 'ArrowUp' || e.code === 'KeyW') && curSt && !curSt.locked) {
+        const opts = curSt.options || [];
+        const curO = typeof resolvePylonOptIdx === 'function'
+          ? resolvePylonOptIdx(curSt, pm.selections[curSt.id])
+          : clamp(typeof pm.selections[curSt.id] === 'number' ? pm.selections[curSt.id] : (curSt.defaultIdx || 0), 0, opts.length - 1);
+        pm.selections[curSt.id] = (curO + opts.length - 1) % opts.length;
+        beep(660, 0.03, 0.025);
+      } else if ((e.code === 'ArrowDown' || e.code === 'KeyS') && curSt && !curSt.locked) {
+        const opts = curSt.options || [];
+        const curO = typeof resolvePylonOptIdx === 'function'
+          ? resolvePylonOptIdx(curSt, pm.selections[curSt.id])
+          : clamp(typeof pm.selections[curSt.id] === 'number' ? pm.selections[curSt.id] : (curSt.defaultIdx || 0), 0, opts.length - 1);
+        pm.selections[curSt.id] = (curO + 1) % opts.length;
+        beep(660, 0.03, 0.025);
+      } else if ((e.code === 'Delete' || e.code === 'Backspace') && curSt && !curSt.locked && !curSt.requiredChoice) {
+        const empIdx = (curSt.options || []).findIndex((o) => o.wpnId === 'empty' || o.qty <= 0);
+        if (empIdx >= 0) { pm.selections[curSt.id] = empIdx; beep(440, 0.04, 0.025); }
+      }
+      return;
+    }
     if (sel.trainingMenu) {
       if (e.code === 'Escape' || e.code === 'KeyT') {
         sel.trainingMenu = false;
         beep(520, 0.05, 0.03);
+      } else if (e.code === 'Digit0') {
+        let curAcKey = null;
+        try {
+          const order = selAcOrder(sel.mission === 11 ? 1 : sel.mission);
+          const bk = order[sel.ai];
+          if (bk) curAcKey = effectiveAcKey(bk, sel.acUp && sel.acUp[sel.ai]);
+        } catch (_) { /* 기본 폴백 */ }
+        if (curAcKey && typeof getSignatureManeuverForAc === 'function' && getSignatureManeuverForAc(curAcKey)) {
+          launchTrainingCourse('SIG_' + curAcKey);
+          beep(820, 0.06, 0.04);
+        }
       } else if (e.code === 'Digit1') {
         launchTrainingCourse('T0_BFM_ENERGY');
         beep(760, 0.06, 0.035);
@@ -1397,6 +1784,9 @@ window.addEventListener('keydown', (e) => {
         beep(240, 0.08, 0.03);
       }
     }
+    else if (e.code === 'KeyE' && !sel.inspect) {
+      openPylonEditor();
+    }
     else if (e.code === 'Escape' && sel.inspect) {
       if (sel.inspectEnemy) {
         sel.inspectEnemy = false;
@@ -1416,7 +1806,7 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'KeyM' || e.code === 'Tab') {
       const mOrder = sel.spMode ? [7, 8, 9, 10, 12, 13, 11] : [1, 2, 3, 4, 5, 6, 11];
       sel.mission = mOrder[(mOrder.indexOf(sel.mission) + 1) % mOrder.length];
-      sel.ai = 0; sel.lo = Array(16).fill(0);
+      sel.ai = 0; sel.lo = Array(64).fill(0);
       sel.hoverWpn = null;
     }
     else if (e.code === 'KeyL' && isArena) {
@@ -1428,7 +1818,7 @@ window.addEventListener('keydown', (e) => {
     }
     else if (e.code === 'KeyQ') {
       if (typeof canEquipDropTank === 'function' && canEquipDropTank(acCur, sel.mission)) {
-        if (!sel.dropTank) sel.dropTank = Array(16).fill(false);
+        if (!sel.dropTank) sel.dropTank = Array(64).fill(false);
         sel.dropTank[sel.ai] = !sel.dropTank[sel.ai];
         beep(sel.dropTank[sel.ai] ? 740 : 520, 0.05, 0.03);
       }
@@ -1464,9 +1854,9 @@ window.addEventListener('keydown', (e) => {
         sel.ai = (sel.ai + 1) % n; sel.hoverWpn = null;
       }
     }
-    else if (e.code === 'ArrowUp' || e.code === 'KeyW') { sel.lo[sel.ai] = (sel.lo[sel.ai] + nl - 1) % nl; sel.hoverWpn = null; }
-    else if (e.code === 'ArrowDown' || e.code === 'KeyS') { sel.lo[sel.ai] = (sel.lo[sel.ai] + 1) % nl; sel.hoverWpn = null; }
-    else if (/^Digit[1-9]$/.test(e.code) && +e.code.slice(5) <= nl) { sel.lo[sel.ai] = +e.code.slice(5) - 1; sel.hoverWpn = null; }
+    else if (e.code === 'ArrowUp' || e.code === 'KeyW') { deactivateCustomPylons(acCur.key, effMs); sel.lo[sel.ai] = (sel.lo[sel.ai] + nl - 1) % nl; sel.hoverWpn = null; }
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') { deactivateCustomPylons(acCur.key, effMs); sel.lo[sel.ai] = (sel.lo[sel.ai] + 1) % nl; sel.hoverWpn = null; }
+    else if (/^Digit[1-9]$/.test(e.code) && +e.code.slice(5) <= nl) { deactivateCustomPylons(acCur.key, effMs); sel.lo[sel.ai] = +e.code.slice(5) - 1; sel.hoverWpn = null; }
     else if (e.code === 'KeyU') { 
       const bk = order[sel.ai], M = AC_MASTERY[bk]; 
       if (bk === 'f35c' && sel.inspect) {
@@ -1488,6 +1878,16 @@ window.addEventListener('keydown', (e) => {
         beep(640, 0.05, 0.03);
       } 
     }
+    else if (e.code === 'KeyN' && typeof openTechTreeModal === 'function') {
+      sel.inspect = false;
+      sel.hoverWpn = null;
+      openTechTreeModal();
+    }
+    else if (e.code === 'KeyV' && typeof openWingmanModal === 'function') {
+      sel.inspect = false;
+      sel.hoverWpn = null;
+      openWingmanModal();
+    }
     else if (e.code === 'KeyT' && typeof TRAINING_COURSES !== 'undefined') {
       sel.trainingMenu = true;
       sel.inspect = false;
@@ -1506,7 +1906,15 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (W.cutscene) return;
+  if (W.cutscene) {
+    if (W.cutscene.skippable && (e.code === 'Space' || e.code === 'Escape')) {
+      e.preventDefault();
+      if (typeof skipActiveCutscene === 'function' && skipActiveCutscene(W)) {
+        beep(740, 0.05, 0.04);
+      }
+    }
+    return;
+  }
   if (W.tutorial) {
     if (e.code === 'Space' || e.code === 'Enter') {
       if (typeof advanceTutorial === 'function') advanceTutorial(W);
@@ -1618,22 +2026,59 @@ window.addEventListener('keydown', (e) => {
     case 'Equal': case 'NumpadAdd':
       if (typeof toggleRearTurretManual === 'function') toggleRearTurretManual(W, view);
       break;
+    case 'Backquote':
+      if (typeof toggleTwsSalvo === 'function') toggleTwsSalvo(W);
+      break;
     case 'KeyU':
       if (P && P.ac && P.ac.hasRearTurret && typeof reloadRearTurretEarly === 'function') reloadRearTurretEarly(W);
       else if (P && P.isAc130 && typeof toggleAc130ShellMode === 'function') toggleAc130ShellMode(W, P);
+      else if (typeof toggleTwsSalvo === 'function') toggleTwsSalvo(W);
       break;
     case 'Digit0': selectWeapon(W, 0); break;
     case 'Digit6': selectWeapon(W, 6); break;
     case 'Digit7': selectWeapon(W, 7); break;
     case 'Digit8': selectWeapon(W, 8); break;
     case 'Digit9': selectWeapon(W, 9); break;
-    case 'Numpad1': case 'Numpad2': case 'Numpad3': case 'Numpad4': wingCommand(W, +e.code.slice(6)); break;
+    case 'F1': e.preventDefault(); wingCommand(W, 1); break;
+    case 'F2': e.preventDefault(); wingCommand(W, 2); break;
+    case 'F3': e.preventDefault(); wingCommand(W, 3); break;
+    case 'F4': e.preventDefault(); wingCommand(W, 4); break;
+    case 'F6': e.preventDefault(); wingCommand(W, 5); break;
+    case 'F7': case 'Minus': case 'NumpadSubtract':
+      e.preventDefault();
+      if (typeof toggleCcrpArm === 'function') {
+        toggleCcrpArm(W);
+        if (P && P.hasCcrp) beep(P.ccrp && P.ccrp.armed ? 880 : 520, 0.05, 0.035);
+      }
+      break;
+    case 'F8': case 'PageUp': case 'Numpad7':
+      e.preventDefault();
+      if (P && P.hasCcrp && typeof cycleCcrpQty === 'function') {
+        cycleCcrpQty(W);
+        beep(740, 0.035, 0.03);
+      }
+      break;
+    case 'F9': case 'PageDown': case 'Numpad8':
+      e.preventDefault();
+      if (P && P.hasCcrp && typeof cycleCcrpSpacing === 'function') {
+        cycleCcrpSpacing(W);
+        beep(660, 0.035, 0.03);
+      }
+      break;
+    case 'Numpad1': case 'Numpad2': case 'Numpad3': case 'Numpad4': case 'Numpad5':
+      wingCommand(W, +e.code.slice(6));
+      break;
+    case 'Quote': case 'Slash': case 'NumpadDecimal':
+      e.preventDefault();
+      if (typeof cycleWingmanSelect === 'function') cycleWingmanSelect(W);
+      break;
     case 'KeyN':
       if (P && P.ac && P.ac.swing) cycleSweep(W);
+      else if (typeof cycleGen6TraitMode === 'function' && cycleGen6TraitMode(W)) beep(740, 0.04, 0.035);
       break;
     case 'Backslash': case 'Numpad0': case 'Semicolon':
       if (P && P.hasTfr && typeof toggleTfrMode === 'function') toggleTfrMode(W);
-      else if (P && !P.hasTfr) msg(W, 'TFR 미탑재 기체입니다 (Su-24M / Su-34 / X-40 / CFA-44 / PW-Mk.I 전용)', 1.5);
+      else if (P && !P.hasTfr) msg(W, 'TFR 미탑재 기체입니다 (Su-24M / Su-34 / B-1B / X-40 / CFA-44 / PW-Mk.I 전용)', 1.5);
       break;
     case 'KeyK': case 'BracketRight': if (typeof cycleFlap === 'function') cycleFlap(W, 1); break;
     case 'BracketLeft': if (typeof cycleFlap === 'function') cycleFlap(W, -1); break;
@@ -1663,16 +2108,23 @@ window.addEventListener('keydown', (e) => {
     case 'KeyZ': case 'CapsLock': toggleAb(W); break;
     case 'KeyG': toggleGear(W); break;
     case 'KeyM':
-      if (P.hasKh29 || P.hasKh47 || P.hasAshm || P.hasKh69 || P.hasSdb || P.hasB61 || P.hasMpbm || W.mission === 3 || W.mission === 4 || W.mission === 5.5 || W.mission === 7 || W.mission === 8 || W.mission === 9 || W.mission === 10 || W.mission === 11 || W.mission === 12 || W.mission === 13) {
-        view.map = !view.map;
-        if (!view.map) { view.mapZoom = 1; view.mapCenter = null; }
+      view.map = !view.map;
+      if (!view.map) { view.mapZoom = 1; view.mapCenter = null; }
+      break;
+    case 'KeyJ':
+      if (P && !hasJettisonableStores(P) && P.ac) {
+        if (P.ac.hasJammer) toggleJam(W);
+        else if (P.ac.towedDecoy && typeof toggleTowedDecoy === 'function') toggleTowedDecoy(W);
       }
       break;
-    case 'KeyJ': if (P && !hasJettisonableStores(P) && P.ac && P.ac.hasJammer) toggleJam(W); break;
     case 'KeyC':
-      if (view.map && P.hasSdb) {
-        P.sdbPts = []; P.kh29Pt = null;
-        msg(W, sdbSpec(P).name + ' 다중 타겟 핀 전체 초기화 완료', 2);
+      if (view.map) {
+        P.sdbPts = [];
+        P.kh29Pt = null;
+        P.tfrDestReached = false;
+        P.tfrDestDist = null;
+        P.tfrDestBrg = null;
+        msg(W, P.hasSdb ? (sdbSpec(P).name + ' 다중 타겟 핀 및 전술 핑 초기화 완료') : (P.hasTfr ? '전술 핑 / TFR 최종 목적지 초기화 완료' : '전술 핑 초기화 완료'), 2);
       } else if (W.over && W.over !== 'CLEAR' && W.checkpoint && W.checkpoint.saved) retryFromCheckpoint();
       else view.mode = view.mode === 'chase' ? 'cockpit' : 'chase';
       break;
@@ -1749,12 +2201,23 @@ canvas.addEventListener('wheel', (e) => {
   }
   if (briefing && sel.inspect) {
     e.preventDefault();
-    sel.inspectZoom = clamp((sel.inspectZoom || 1.0) * (e.deltaY < 0 ? 1.12 : 0.89), 0.55, 2.2);
+    const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
+    const fb = !sel.inspectEnemy && sel.flavorBox;
+    const wb = !sel.inspectEnemy && sel.wpnDescBox;
+    if (fb && (sel.flavorScrollMax || 0) > 0 && mx >= fb.x && mx <= fb.x + fb.w && my >= fb.y && my <= fb.y + fb.h) {
+      sel.flavorScrollY = clamp((sel.flavorScrollY || 0) + Math.sign(e.deltaY) * 44, 0, sel.flavorScrollMax);
+    } else if (wb && (sel.wpnScrollMax || 0) > 0 && mx >= wb.x && mx <= wb.x + wb.w && my >= wb.y && my <= wb.y + wb.h) {
+      sel.wpnScrollY = clamp((sel.wpnScrollY || 0) + Math.sign(e.deltaY) * 44, 0, sel.wpnScrollMax);
+    } else {
+      sel.inspectZoom = clamp((sel.inspectZoom || 1.0) * (e.deltaY < 0 ? 1.12 : 0.89), 0.55, 2.2);
+    }
   }
 }, { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
   if (typeof isBgmManagerOpen === 'function' && isBgmManagerOpen()) return;
+  if (typeof isTechTreeOpen === 'function' && isTechTreeOpen()) return;
+  if (typeof isWingmanModalOpen === 'function' && isWingmanModalOpen()) return;
   if (typeof BGM !== 'undefined') BGM.unlockFromUserGesture();
   if (typeof REPLAY_UI !== 'undefined' && (REPLAY_UI.active || REPLAY_UI.archiveOpen)) {
     const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
@@ -1796,7 +2259,7 @@ canvas.addEventListener('mousedown', (e) => {
         }
       }
       if (!handled) {
-        const mw = Math.min(980, view.w - 44), mh = Math.min(620, view.h - 48);
+        const mw = Math.min(980, view.w - 44), mh = Math.min(710, view.h - 28);
         const bx = (view.w - mw) / 2, by = (view.h - mh) / 2;
         if (mx < bx || mx > bx + mw || my < by || my > by + mh) {
           sel.trainingMenu = false;
@@ -1844,10 +2307,76 @@ canvas.addEventListener('mousedown', (e) => {
         } else if (h.act === 'inspect') {
           sel.inspect = true; sel.hoverWpn = null; sel.inspectYaw = null; sel.inspectPitch = 0.35; sel.inspectZoom = 1.0;
           beep(680, 0.06, 0.03);
+        } else if (h.act === 'openPylonEditor') {
+          openPylonEditor();
+        } else if (h.act === 'usePresetMode') {
+          const curInfo = getCurrentHangarAcAndMission();
+          deactivateCustomPylons(curInfo.acKey, curInfo.effMs);
+          beep(520, 0.04, 0.03);
+        } else if (h.act === 'sp2P2Prev') {
+          const curInfo = getCurrentHangarAcAndMission();
+          cycleSp2Phase2Preset(curInfo.acKey, -1);
+        } else if (h.act === 'sp2P2Next') {
+          const curInfo = getCurrentHangarAcAndMission();
+          cycleSp2Phase2Preset(curInfo.acKey, 1);
+        } else if (h.act === 'pylonSelectStation' && sel.pylonModal) {
+          sel.pylonModal.stationIdx = h.stationIdx;
+          beep(580, 0.03, 0.025);
+        } else if (h.act === 'pylonPickOpt' && sel.pylonModal) {
+          const pm = sel.pylonModal;
+          const acM = AIRCRAFT[pm.acKey] || AIRCRAFT.f16;
+          const schemaM = typeof getPylonSchema === 'function' ? getPylonSchema(acM, pm.effMs) : null;
+          const curSt = schemaM && schemaM.stations && schemaM.stations[pm.stationIdx || 0];
+          if (curSt && !curSt.locked) {
+            pm.selections[curSt.id] = h.optIdx;
+            if (typeof enforcePylonMutualExclusion === 'function') {
+              const mx = enforcePylonMutualExclusion(acM, pm.selections, curSt.id, pm.effMs);
+              pm.selections = mx.selections;
+              pm.mutexNotice = (mx.cleared && mx.cleared.length && mx.rule) ? mx.rule.reason : '';
+            }
+            beep(700, 0.035, 0.03);
+          }
+        } else if (h.act === 'pylonImportPreset' && sel.pylonModal) {
+          const pm = sel.pylonModal;
+          const acM = AIRCRAFT[pm.acKey] || AIRCRAFT.f16;
+          const pList = loadoutsOf(acM, pm.effMs);
+          const pL = pList[clamp(h.presetIdx || 0, 0, pList.length - 1)];
+          if (pL && typeof presetToPylonConfig === 'function') {
+            pm.selections = presetToPylonConfig(acM, pL, pm.effMs, false);
+            beep(720, 0.05, 0.03);
+          }
+        } else if (h.act === 'pylonClearAll' && sel.pylonModal) {
+          const pm = sel.pylonModal;
+          const acM = AIRCRAFT[pm.acKey] || AIRCRAFT.f16;
+          const schemaM = typeof getPylonSchema === 'function' ? getPylonSchema(acM, pm.effMs) : null;
+          if (schemaM && schemaM.stations) {
+            for (const st of schemaM.stations) {
+              if (st.locked || st.requiredChoice) continue;
+              const empIdx = (st.options || []).findIndex((o) => o.wpnId === 'empty' || o.qty <= 0);
+              if (empIdx >= 0) pm.selections[st.id] = empIdx;
+            }
+            beep(420, 0.05, 0.03);
+          }
+        } else if (h.act === 'pylonResetDefault' && sel.pylonModal) {
+          const pm = sel.pylonModal;
+          const acM = AIRCRAFT[pm.acKey] || AIRCRAFT.f16;
+          const pList = loadoutsOf(acM, pm.effMs);
+          if (pList && pList[0] && typeof presetToPylonConfig === 'function') {
+            pm.selections = presetToPylonConfig(acM, pList[0], pm.effMs, false);
+            beep(620, 0.05, 0.03);
+          }
+        } else if (h.act === 'pylonApply') {
+          closePylonEditor(true);
+        } else if (h.act === 'pylonClose') {
+          closePylonEditor(false);
         } else if (h.act === 'toggleDropTank') {
-          if (!sel.dropTank) sel.dropTank = Array(16).fill(false);
+          if (!sel.dropTank) sel.dropTank = Array(64).fill(false);
           sel.dropTank[sel.ai] = !sel.dropTank[sel.ai];
           beep(sel.dropTank[sel.ai] ? 740 : 520, 0.05, 0.03);
+        } else if (h.act === 'openTechTree') {
+          if (typeof openTechTreeModal === 'function') openTechTreeModal();
+        } else if (h.act === 'openWingmanConfig') {
+          if (typeof openWingmanModal === 'function') openWingmanModal();
         } else if (h.act === 'openTrainingMenu') {
           sel.trainingMenu = true; sel.inspect = false; sel.hoverWpn = null;
           beep(680, 0.05, 0.03);
@@ -1893,10 +2422,14 @@ canvas.addEventListener('mousedown', (e) => {
         } else if (h.diff) {
           sel.diff = h.diff; setDifficulty(sel.diff);
         } else if (h.ms) {
-          if (sel.mission !== h.ms) { sel.mission = h.ms; sel.ai = 0; sel.lo = Array(16).fill(0); sel.hoverWpn = null; }
+          if (sel.mission !== h.ms) { sel.mission = h.ms; sel.ai = 0; sel.lo = Array(64).fill(0); sel.hoverWpn = null; }
         } else {
           sel.ai = h.ai;
-          if (h.lj != null) sel.lo[h.ai] = h.lj;
+          if (h.lj != null) {
+            const curInfo = getCurrentHangarAcAndMission();
+            deactivateCustomPylons(curInfo.acKey, curInfo.effMs);
+            sel.lo[h.ai] = h.lj;
+          }
           sel.hoverWpn = null;
         }
         break;
@@ -1948,14 +2481,34 @@ canvas.addEventListener('mousedown', (e) => {
         if (hitIdx >= 0) {
           P.sdbPts.splice(hitIdx, 1);
         } else {
-          const pinCap = P.hasAasm ? 4 : P.hasGbu31 ? 2 : 8;
+          const pinCap = typeof getSdbPinCap === 'function' ? getSdbPinCap(P) : (P.hasB61_13 ? 2 : (P.hasJsow || P.hasAasm) ? 4 : P.hasSpear3 ? 8 : P.hasGbu31 ? 2 : 8);
           const maxPins = Math.min(pinCap, Math.max(1, P.st.sdb || pinCap));
           if (P.sdbPts.length >= maxPins) P.sdbPts.shift();
           P.sdbPts.push(pt);
         }
         P.kh29Pt = P.sdbPts.length ? P.sdbPts[P.sdbPts.length - 1].slice() : null;
+        P.tfrDestReached = false;
       } else {
         P.kh29Pt = pt;
+        P.tfrDestReached = false;
+        const slamRetargeted = (typeof retargetInFlightSlamEr === 'function') ? retargetInFlightSlamEr(W, pt) : false;
+        const dk = (Math.hypot(pt[0] - P.pos[0], pt[2] - P.pos[2]) / 1000).toFixed(1);
+        let ccrpNotified = slamRetargeted;
+        if (P.hasCcrp) {
+          if (typeof resetCcrpSeq === 'function') resetCcrpSeq(P);
+          if (!slamRetargeted && P.bombType && P.bombType !== 'b61' && (P.st.bomb || 0) > 0 && (typeof isSlotWeaponActive !== 'function' || isSlotWeaponActive(P, 5, 'BOMB'))) {
+            const armKey = W.mission === 11 ? '-' : 'F7/-';
+            msg(W, `CCRP 목표${P.hasTfr ? ' · TFR 목적지' : ''} 지정 완료 · 거리 ${dk}km · ${armKey} 키로 자동 연발 무장 · 현재 ${P.ccrp ? P.ccrp.qty : 4}발 / ${P.ccrp ? P.ccrp.spacing : 120}m`, 2.6);
+            ccrpNotified = true;
+          }
+        }
+        if (!ccrpNotified) {
+          if (P.hasTfr) {
+            msg(W, `TFR 최종 목적지(PING) 지정 · 거리 ${dk}km · TFR 가동 시 목적지로 자동 유도 (C키 해제)`, 2.4);
+          } else {
+            msg(W, `전술 핑(PING) 지정 · 거리 ${dk}km · 3D HUD 목표 위치 표시 (C키 해제)`, 2.0);
+          }
+        }
       }
     } else if (e.button === 2) {
       if (!view.mapZoom || view.mapZoom === 1) {
@@ -1991,9 +2544,22 @@ function syncModifierKeys(e) {
 window.addEventListener('keydown', syncModifierKeys, true);
 window.addEventListener('keyup', syncModifierKeys, true);
 window.addEventListener('mousemove', syncModifierKeys, true);
-window.addEventListener('blur', () => {
+function autoPauseOnFocusLoss() {
   for (const k in keys) keys[k] = false;
   mouseDown = false;
+  PAUSE_UI.draggingVol = false;
+  PAUSE_UI.draggingBgmVol = false;
+  const replayActive = !!(typeof REPLAY_UI !== 'undefined' && REPLAY_UI.active);
+  if (USER_SETTINGS.autoPauseOnBlur !== false && !briefing && !story.active && !replayActive && W && !W.over && !W.cutscene && !view.paused) {
+    view.paused = true;
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+  }
+}
+window.addEventListener('blur', autoPauseOnFocusLoss);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) autoPauseOnFocusLoss();
 });
 
 function readInput(dt) {
@@ -2028,6 +2594,9 @@ function readInput(dt) {
 
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const curDpr = view.dpr || 1;
+  ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
+  syncParentUiState();
 
   if (typeof BGM !== 'undefined') {
     BGM.syncWorld(W, {
@@ -2097,14 +2666,51 @@ function frame(now) {
         return;
       }
     }
-    if (W.hitSeq !== lastHit) { lastHit = W.hitSeq; beep(W.hitInfo && W.hitInfo.kill ? 520 : 760, 0.12, 0.07); }
+    if (W.hitSeq !== lastHit) {
+      lastHit = W.hitSeq;
+      if (W.hitInfo && W.hitInfo.kill) {
+        beep(520, 0.12, 0.07);
+      } else if (W.hitInfo && W.hitInfo.crit) {
+        beep(640, 0.075, 0.065);
+        setTimeout(() => beep(880, 0.085, 0.06), 55);
+      } else {
+        beep(760, 0.10, 0.055);
+      }
+    }
     stepRwrAudio(W, dt);
     stepCockpitWarnings(W, dt);
   }
   document.getElementById('help').style.visibility = briefing ? 'hidden' : '';
-  if (briefing) { sel.t += dt; renderSelect(ctx, sel, view); }
-  else renderFrame(ctx, W, view);
+  if (briefing) {
+    sel.t += dt;
+    if (sel.cheatBanner && sel.cheatBanner.t > 0) {
+      sel.cheatBanner.t = Math.max(0, sel.cheatBanner.t - dt);
+      if (sel.cheatBanner.t <= 0) sel.cheatBanner = null;
+    }
+    renderSelect(ctx, sel, view);
+  }
+  else renderFrame(ctx, W, view, dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
+window.getCurrentHangarAcKey = function () {
+  const effM = sel.mission === 11 ? 1 : sel.mission;
+  const order = selAcOrder(effM);
+  if (!order || !order.length) return 'f16';
+  const idx = clamp(sel.ai || 0, 0, order.length - 1);
+  return effectiveAcKey(order[idx], sel.acUp[idx]);
+};
+
+window.selectHangarAircraftByKey = function (acKey) {
+  const effM = sel.mission === 11 ? 1 : sel.mission;
+  const order = selAcOrder(effM);
+  if (!order || !order.length) return false;
+  const idx = order.indexOf(acKey);
+  if (idx < 0) return false;
+  sel.ai = idx;
+  sel.acUp[idx] = false;
+  sel.lo[idx] = 0;
+  sel.hoverWpn = null;
+  return true;
+};

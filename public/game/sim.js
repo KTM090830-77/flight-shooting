@@ -18,12 +18,19 @@ function msg(W, text, dur) { W.msgs.push({ text, t: dur || 4 }); if (W.msgs.leng
 // ---------- 엔티티 ----------
 function mkAc(kind, pos, vel, extra) {
   const f = V.norm(vel), r = V.norm(V.cross([0, 1, 0], f)), u = V.cross(f, r);
-  return Object.assign({ id: ++_id, kind, pos, vel, f, r, u, alive: true, hp: 100, t: 0, heat: 1, ab: false, abToggle: false, radius: 6, acc: [0, 0, 0] }, extra);
+  const ac = Object.assign({ id: ++_id, kind, pos, vel, f, r, u, alive: true, hp: 100, t: 0, heat: 1, ab: false, abToggle: false, radius: 6, acc: [0, 0, 0] }, extra);
+  if (typeof usesAirSubsys === 'function' && typeof initAirSubsystems === 'function' && usesAirSubsys(ac)) {
+    initAirSubsystems(ac);
+  }
+  return ac;
 }
 // acKey: 'f16' | 'f15' | 'f18'. lo: 무장 구성 번호(0부터), 구버전 호환으로 'A'=0 / 'B'=1 도 허용.
 // 선택한 무장 구성(L)의 만재 상태. 출격 시 초기값이자 보급(stepResupply)으로 채워지는 목표값.
-const sdbSpec = (p) => (p && p.hasAasm && typeof AASM !== 'undefined') ? AASM : (p && p.hasGbu32 && typeof GBU32 !== 'undefined') ? GBU32 : (p && p.hasGbu31 ? GBU31 : SDB);
-const kh69Spec = (p) => (p && p.hasScalp && typeof SCALP !== 'undefined') ? SCALP : KH69;
+const sdbSpec = (p) => (p && p.hasB61_13 && typeof B61_13 !== 'undefined') ? B61_13 : (p && p.hasSpear3 && typeof SPEAR3 !== 'undefined') ? SPEAR3 : (p && p.hasJsow && typeof JSOW !== 'undefined') ? JSOW : (p && p.hasKggb && typeof KGGB !== 'undefined') ? KGGB : (p && p.hasUmpk1500 && typeof UMPK1500 !== 'undefined') ? UMPK1500 : (p && p.hasUmpk500 && typeof UMPK500 !== 'undefined') ? UMPK500 : (p && p.hasLs6 && typeof LS6 !== 'undefined') ? LS6 : (p && p.hasAasm && typeof AASM !== 'undefined') ? AASM : (p && p.hasGbu32 && typeof GBU32 !== 'undefined') ? GBU32 : (p && p.hasGbu31 ? GBU31 : SDB);
+const getSdbPinCap = (p) => (!p ? 8 : p.hasB61_13 ? 2 : (p.hasJsow || p.hasAasm) ? 4 : p.hasSpear3 ? 8 : p.hasGbu31 ? 2 : 8);
+const kh69Spec = (p) => (p && p.hasTaurus && typeof TAURUS !== 'undefined') ? TAURUS : (p && p.hasLrasm && typeof LRASM !== 'undefined') ? LRASM : (p && p.hasJassm && typeof JASSM !== 'undefined') ? JASSM : (p && p.hasCheonryong && typeof CHEONRYONG !== 'undefined') ? CHEONRYONG : (p && p.hasScalp && typeof SCALP !== 'undefined') ? SCALP : KH69;
+const kh29Spec = (p) => (p && p.hasSlamEr && typeof SLAM_ER !== 'undefined') ? SLAM_ER : KH29;
+const rocketSpec = (p) => (p && p.rocketKind === 's8kom' && typeof ROCKET_S8 !== 'undefined') ? ROCKET_S8 : (typeof ROCKET_HYDRA !== 'undefined' ? ROCKET_HYDRA : { key: 'hydra70', name: 'Hydra-70', lb: 24, speed: 740, accel: 260, burnT: 1.1, life: 8.5, radius: 16, dmg: 220, fireInterval: 0.11, spread: 0.0085, range: 5500 });
 const armSpec = (p) => (p && p.hasAargm ? AARGM : KH31P);
 function loadoutStores(ac, L) {
   const cmBase = L.cm != null ? L.cm : ((ac && ac.cmMax) || 30);
@@ -32,8 +39,10 @@ function loadoutStores(ac, L) {
     gun: L.gun != null ? L.gun : (L.gunPod ? GAU22_POD.gun : ac.gun),
     cm: cmBase, flare: cmBase, chaff: cmBase,
     bomb: L.bombs || 0,
-    sdb: (L.sdb || L.gbu31 || L.gbu32 || L.aasm) || 0,
-    agm: L.agm || 0, kh59: L.kh59 || 0, kh69: (L.kh69 || L.scalp) || 0, kh29: L.kh29 || 0, kh47: L.kh47 || 0, ashm: L.ashm || 0,
+    sdb: (L.sdb || 0) + (L.gbu31 || 0) + (L.gbu32 || 0) + (L.aasm || 0) + (L.umpk500 || 0) + (L.umpk1500 || 0) + (L.ls6 || 0) + (L.kggb || 0) + (L.jsow || 0) + (L.spear3 || 0) + (L.b61_13 || 0),
+    rocket: L.rockets || 0,
+    vikhr: L.vikhr || 0,
+    agm: L.agm || 0, kh59: L.kh59 || 0, kh69: (L.kh69 || 0) + (L.scalp || 0) + (L.jassm || 0) + (L.lrasm || 0) + (L.cheonryong || 0) + (L.taurus || 0), kh29: (L.kh29 || 0) + (L.slamer || 0), kh47: L.kh47 || 0, ashm: L.ashm || 0,
     kh31p: (L.kh31p || L.aargm) || 0,
     admm: (L.admm || L.bmlu) || 0, uav45: L.uav45 || 0,
     torpedo: L.torpedo || 0, asroc: L.asroc || 0,
@@ -41,26 +50,147 @@ function loadoutStores(ac, L) {
     mpbm: L.mpbm || 0,
   };
 }
-function makePlayer(air, lo, acKey, mission, hasDropTankOpt) {
+function recalcPlayerPylonState(p) {
+  if (!p) return;
+  if (!p.pylonItems || !p.pylonItems.length) {
+    p.staticAsymMomentLb = 0;
+    return;
+  }
+  let activeDt = 0;
+  for (const it of p.pylonItems) {
+    if (it.cat === 'droptank' && it.qty > 0) activeDt += it.qty;
+  }
+  const emptyTankLb = (typeof DROP_TANK_SPEC !== 'undefined' && DROP_TANK_SPEC.emptyTankLb) ? DROP_TANK_SPEC.emptyTankLb : 240;
+  const perTankLb = emptyTankLb + (activeDt > 0 ? (p.extFuel || 0) / activeDt : 0);
+  let extCount = 0;
+  let extRcs = 0;
+  let netMoment = 0;
+  for (const it of p.pylonItems) {
+    if (!(it.qty > 0)) continue;
+    const itemTotalLb = it.cat === 'droptank' ? (perTankLb * it.qty) : ((it.unitLb || 0) * it.qty);
+    netMoment += itemTotalLb * (it.arm || 0);
+    if (it.zone === 'external') {
+      extCount += it.qty;
+      extRcs += (it.unitRcsPen || 0) * it.qty;
+    }
+  }
+  p.dropTankCount = activeDt;
+  p.hasDropTank = activeDt > 0;
+  p.externalStoreCount = extCount;
+  p.staticAsymMomentLb = netMoment;
+  p.externalStrike = extCount > 0;
+  if (p.ac && p.ac.stealthLock > 0) {
+    const base = p.ac.stealthLock;
+    const gunPen = p.hasGunPod ? GAU22_POD.stealthPenalty : 0;
+    const capPen = p.ac.externalStealthPenalty || Math.max(12000, base * 2.2);
+    p.stealthLock = base + gunPen + (extCount > 0 ? Math.min(capPen, extRcs) : 0);
+  }
+}
+
+function consumePylonStore(p, cat, wpnIdOpt, preferSideOpt) {
+  if (!p || !p.pylonItems || !p.pylonItems.length) return null;
+  const matchCat = (it) => {
+    if (!(it.qty > 0)) return false;
+    if (it.cat === cat) return true;
+    if (cat === 'agm' && it.cat === 'kab500') return true;
+    if ((cat === 'arh' || cat === 'bvr') && (it.cat === 'arh' || it.cat === 'bvr')) return true;
+    return false;
+  };
+  let cands = p.pylonItems.filter((it) => matchCat(it) && (!wpnIdOpt || it.wpnId === wpnIdOpt || it.resolvedKey === wpnIdOpt));
+  if (!cands.length) cands = p.pylonItems.filter((it) => it.qty > 0 && (it.cat === cat || (cat === 'agm' && it.cat === 'kab500')));
+  if (!cands.length) return null;
+  const curMom = p.staticAsymMomentLb || 0;
+  cands.sort((a, b) => {
+    // 비대칭 모멘트가 이미 크면 균형을 맞추는 쪽(모멘트를 줄이는 방향)을 우선 소모, 대칭이면 외측 파일런 우선
+    if (Math.abs(curMom) > 150) {
+      const aHelps = (a.arm * curMom) > 0 ? 1 : 0;
+      const bHelps = (b.arm * curMom) > 0 ? 1 : 0;
+      if (aHelps !== bHelps) return bHelps - aHelps;
+    } else if (preferSideOpt) {
+      const aSide = (a.arm * preferSideOpt) > 0 ? 1 : 0;
+      const bSide = (b.arm * preferSideOpt) > 0 ? 1 : 0;
+      if (aSide !== bSide) return bSide - aSide;
+    }
+    return Math.abs(b.arm || 0) - Math.abs(a.arm || 0);
+  });
+  const chosen = cands[0];
+  chosen.qty = Math.max(0, (chosen.qty || 0) - 1);
+  recalcPlayerPylonState(p);
+  return { arm: chosen.arm || 0, zone: chosen.zone || 'external', unitLb: chosen.unitLb || 0, stationId: chosen.stationId };
+}
+
+function syncPlayerVariantFlags(p, slot, activeId) {
+  if (!p || !activeId || typeof activeId !== 'string') return;
+  const idx = activeId.indexOf(':');
+  if (idx < 0) return;
+  const prefix = activeId.slice(0, idx);
+  const sub = activeId.slice(idx + 1);
+  if (slot === 5 && prefix === 'BOMB') {
+    p.bombType = sub;
+  } else if (slot === 5 && prefix === 'SDB') {
+    p.hasGbu31 = (sub === 'gbu31' || sub === 'gbu32' || sub === 'aasm');
+    p.hasGbu32 = (sub === 'gbu32');
+    p.hasAasm = (sub === 'aasm');
+    p.hasUmpk500 = (sub === 'umpk500');
+    p.hasUmpk1500 = (sub === 'umpk1500');
+    p.hasLs6 = (sub === 'ls6');
+    p.hasKggb = (sub === 'kggb');
+    p.hasJsow = (sub === 'jsow');
+    p.hasSpear3 = (sub === 'spear3');
+    p.hasB61_13 = (sub === 'b61_13');
+  } else if (slot === 7 && prefix === 'KH69') {
+    p.hasScalp = (sub === 'scalp');
+    p.hasJassm = (sub === 'jassm');
+    p.hasLrasm = (sub === 'lrasm');
+    p.hasCheonryong = (sub === 'cheonryong');
+    p.hasTaurus = (sub === 'taurus');
+  }
+}
+
+function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
   const ac = AIRCRAFT[acKey] || AIRCRAFT.f16, list = loadoutsOf(ac, mission || 1);
-  const li = clamp(lo === 'B' ? 1 : typeof lo === 'number' ? lo : 0, 0, list.length - 1), L = list[li];
+  const li = clamp(lo === 'B' ? 1 : typeof lo === 'number' ? lo : 0, 0, list.length - 1);
+  const useCustom = !!(customLoadoutOpt && mission !== 5.5 && mission !== 8 && ac.key !== 'f35c_nuke' && !ac.isAc130);
+  const L = useCustom ? customLoadoutOpt : list[li];
+  const pm = (L && L._pylonMeta) ? L._pylonMeta : null;
   const hasGunPod = !!L.gunPod;
-  const effStealthLock = ac.stealthLock ? ac.stealthLock + (hasGunPod ? GAU22_POD.stealthPenalty : 0) : 0;
+  const hasExternalStrike = !!L.externalStrike;
+  const extStealthPen = pm ? (pm.externalRcsPenalty || 0) : ((hasExternalStrike && ac.externalStealthPenalty) ? ac.externalStealthPenalty : 0);
+  const effStealthLock = ac.stealthLock ? ac.stealthLock + (hasGunPod ? GAU22_POD.stealthPenalty : 0) + extStealthPen : 0;
   const isAc130 = !!(ac.isAc130 || L.ac130);
+  const dtUnitFuel = typeof PYLON_DROP_TANK_FUEL_LB !== 'undefined' ? PYLON_DROP_TANK_FUEL_LB : 2000;
+  const initDtCnt = pm
+    ? (pm.dropTankCount || 0)
+    : ((hasDropTankOpt && typeof canEquipDropTank === 'function' && canEquipDropTank(ac, mission || 1)) ? (DROP_TANK_SPEC.count || 2) : 0);
+  const initExtFuelMax = pm
+    ? (pm.extFuelMax || (initDtCnt * dtUnitFuel))
+    : (initDtCnt > 0 ? DROP_TANK_SPEC.totalFuelLb : 0);
   const p = mkAc('player', air ? [0, 3000, -6000] : [0, ac.gearH, AIRPORT.rwStartZ], air ? [0, 0, 230] : [0, 0, 0.01], {
     ac, loadoutIdx: li, maxAim9: L.aim9 || 0,
+    customLoadout: useCustom ? L : null,
+    pylonItems: pm && pm.pylonItems ? pm.pylonItems.map((it) => Object.assign({}, it)) : null,
+    variantAmmo: pm && pm.variantAmmo ? JSON.parse(JSON.stringify(pm.variantAmmo)) : null,
+    staticAsymMomentLb: pm ? (pm.netMomentLb || 0) : 0,
+    externalStoreCount: pm ? (pm.externalStoreCount || 0) : (hasExternalStrike ? 1 : 0),
     isAc130,
     c105ReloadT: 0, c105Mode: 'HE',
     c40Clip: 5, c40ReloadT: 0, c40Acc: 0,
     ac130AutoEvadeT: 0, ac130AutoMode: '',
-    hasGunPod, stealthLock: effStealthLock,
-    hasSdb: !!(L.sdb || L.gbu31 || L.gbu32 || L.aasm), hasGbu31: !!(L.gbu31 || L.gbu32 || L.aasm), hasGbu32: !!L.gbu32, hasAasm: !!L.aasm,
+    hasGunPod, externalStrike: hasExternalStrike, stealthLock: effStealthLock,
+    hasSdb: !!(L.sdb || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13),
+    hasGbu31: !!(L.gbu31 || L.gbu32 || L.aasm), hasGbu32: !!L.gbu32, hasAasm: !!L.aasm,
+    hasUmpk500: !!L.umpk500, hasUmpk1500: !!L.umpk1500, hasLs6: !!L.ls6, hasKggb: !!L.kggb,
+    hasJsow: !!L.jsow, hasSpear3: !!L.spear3, hasB61_13: !!L.b61_13,
+    hasRocket: !!L.rockets, rocketKind: L.rocketKind || (ac && ac.key === 'su25sm3' ? 's8kom' : 'hydra70'), rocketCd: 0,
+    hasVikhr: !!L.vikhr, vikhrTgt: null, vikhrLase: null,
+    twsSalvo: false, twsSalvoQueue: [], twsPinnedIds: [],
+    decoy: ac.towedDecoy ? { active: false, t: 0, pos: [0, 0, 0], ent: null, ready: Array(ac.towedDecoy.charges || 2).fill(0), spec: ac.towedDecoy } : null,
     hasViff: !!ac.hasViff, viffIdx: 0, viffTarget: 0, viffAngle: 0,
-    hasAgm: !!L.agm, hasKh59: !!L.kh59, hasKh69: !!(L.kh69 || L.scalp), hasScalp: !!L.scalp, hasKh29: !!L.kh29, hasKh47: !!L.kh47, hasAshm: !!L.ashm,
+    hasAgm: !!L.agm, hasKh59: !!L.kh59, hasKh69: !!(L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus), hasScalp: !!L.scalp, hasJassm: !!L.jassm, hasLrasm: !!L.lrasm, hasCheonryong: !!L.cheonryong, hasTaurus: !!L.taurus, hasKh29: !!(L.kh29 || L.slamer), hasSlamEr: !!L.slamer, hasKh47: !!L.kh47, hasAshm: !!L.ashm,
     hasKh31p: !!(L.kh31p || L.aargm), hasAargm: !!L.aargm,
     hasAdmm: !!(L.admm || L.bmlu), hasBmlu: !!L.bmlu, maxAdmm: (L.admm || L.bmlu) || 0, admmRegenT: -1, admmLocks: [],
     hasUav45: !!L.uav45, uavType: L.uavType || null,
-    hasTorpedo: !!L.torpedo, hasAsroc: !!L.asroc, asrocCd: 0, slot6Mode: (L.admm || L.bmlu) ? 'ADMM' : (L.mpbm ? 'MPBM' : L.agm ? 'AGM' : L.kh29 ? 'KH29' : (L.kh31p || L.aargm) ? 'KH31P' : 'ASROC'), slotMode: {},
+    hasTorpedo: !!L.torpedo, hasAsroc: !!L.asroc, asrocCd: 0, slot6Mode: (L.admm || L.bmlu) ? 'ADMM' : (L.mpbm ? 'MPBM' : L.vikhr ? 'VIKHR' : L.agm ? 'AGM' : (L.kh29 || L.slamer) ? 'KH29' : (L.kh31p || L.aargm) ? 'KH31P' : 'ASROC'), slotMode: {},
     hasAoaLimiter: !!ac.hasAoaLimiter, aoaLimActive: false, aoaLimUsedT: 0, aoaLimCd: 0,
     hasMpbm: !!L.mpbm, maxMpbm: L.mpbm || 0, mpbmRegenT: -1,
     hasTls: !!(ac.hasTls || L.hasTls), tls: (ac.hasTls || L.hasTls) ? { state: 'IDLE', timer: 0, cd: 0, aimDir: [0, 0, 1] } : null,
@@ -72,26 +202,42 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt) {
       const ch = (sp && sp.charges > 1) ? sp.charges : 1;
       return { state: 'IDLE', timer: 0, burstLeft: 0, burstT: 0, cd: 0, chargeCds: ch > 1 ? Array(ch).fill(0) : null, barrelSide: -1, aimDir: [0, 0, 1] };
     })() : null,
-    agmKind: L.agmKind || null, slot1: L.aim9Type ? (L.aim9Type === 'mica_ir' && micaIrNgUnlocked() ? 'mica_ir_ng' : L.aim9Type) : null,
-    slot2: L.aim120Type ? (L.aim120Type === 'mica_em' && micaEmNgUnlocked() ? 'mica_em_ng' : L.aim120Type) : (L.aim120 > 0 && aim120dUnlocked() ? 'aim120d' : null),
-    slot3: L.aim7Type || (L.aim7 > 0 && aim7pUnlocked() ? 'aim7p' : null),   // agmKind: 6번 슬롯 무장(kab500), slot3: 3번 슬롯 무장(r37)
+    agmKind: L.agmKind || null, slot1: L.aim9Type ? ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim9Type === 'mica_ir' && micaIrNgUnlocked()) ? 'mica_ir_ng' : L.aim9Type) : null,
+    slot2: typeof resolveSlot2Key === 'function' ? resolveSlot2Key(ac, L) : (L.aim120Type ? (L.aim120Type === 'mica_em' && micaEmNgUnlocked() ? 'mica_em_ng' : L.aim120Type) : (L.aim120 > 0 && aim120dUnlocked() ? 'aim120d' : null)),
+    slot3: L.aim7Type || ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim7 > 0 && aim7pUnlocked()) ? 'aim7p' : null),   // agmKind: 6번 슬롯 무장(kab500), slot3: 3번 슬롯 무장(r37)
     side: 0, hp: ac.hp, thr: air ? 0.8 : 0, fuel: ac.fuelLb, gear: !air, fcs: true, brake: false, onGround: !air,
-    w: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp) ? 7 : (L.bombs || L.sdb || L.gbu31 || L.gbu32 || L.aasm) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : 2, regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
+    w: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm || L.vikhr || L.slamer) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus) ? 7 : (L.bombs || L.sdb || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13 || L.rockets) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : (L.aim120 > 0 ? 2 : L.aim7 > 0 ? 3 : L.aim9 > 0 ? 1 : 4), regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
     bombType: L.bomb || null, bombArms: (L.bombArms || []).slice().sort((a, b) => b - a), bombSide: 1,
     gunAcc: 0, side9: 1, lastSrc: '', radar: { mode: 'RWS', tgt: null, tracks: {}, timer: 0, sttSet: [] }, irLockT: 0, irLockPrev: null,
     gunHeat: 0, gunLockT: 0, gunOverheated: false,
-    sweep: ac.swing ? ac.swing.min : null, sweepTarget: ac.swing ? ac.swing.min : null, sweepAutoMode: false, sdbPts: [], tgpTgt: null, tgpPt: null, tgpMode: 'BORE',
-    hasDropTank: !!(hasDropTankOpt && typeof canEquipDropTank === 'function' && canEquipDropTank(ac, mission || 1)),
-    extFuel: (hasDropTankOpt && typeof canEquipDropTank === 'function' && canEquipDropTank(ac, mission || 1)) ? DROP_TANK_SPEC.totalFuelLb : 0,
-    extFuelMax: (hasDropTankOpt && typeof canEquipDropTank === 'function' && canEquipDropTank(ac, mission || 1)) ? DROP_TANK_SPEC.totalFuelLb : 0,
+    sweep: ac.swing ? ac.swing.min : null, sweepTarget: ac.swing ? ac.swing.min : null, sweepAutoMode: !!(ac && ac.swing), sdbPts: [], tgpTgt: null, tgpPt: null, tgpMode: 'BORE',
+    gen6Override: 'AUTO',
+    gen6Trait: (typeof evalGen6Trait === 'function') ? evalGen6Trait(ac.key, { override: 'AUTO', mach: air ? 0.72 : 0, altM: air ? 3000 : 0, aoaDeg: 0, ab: false, thr: air ? 0.8 : 0 }) : null,
+    ravenCoreDetached: false,
+    ravenCoreDetachT: 0,
+    wingAero: (typeof evalWingPlanformAero === 'function') ? evalWingPlanformAero(ac.key, air ? 0.72 : 0, 0, ac.swing ? ac.swing.min : null, ac) : null,
+    wingFlutter: 0,
+    dropTankCount: initDtCnt,
+    hasDropTank: initDtCnt > 0,
+    extFuel: initExtFuelMax,
+    extFuelMax: initExtFuelMax,
     jettisonHoldT: 0, jettisonDone: false,
     hasTfr: typeof hasTfrSystem === 'function' && hasTfrSystem(ac),
-    tfrOn: false, tfrRibbon: [], tfrRecBankDeg: 0,
-    flapMode: (typeof hasCombatFlaps === 'function' && hasCombatFlaps(ac)) ? 'AUTO' : (!air ? 'TAKEOFF' : 'UP'),
+    tfrOn: false, tfrRibbon: [], tfrRecBankDeg: 0, tfrDestDist: null, tfrDestBrg: null, tfrDestReached: false,
+    hasCcrp: typeof isCcrpBomberAc === 'function' && isCcrpBomberAc(ac),
+    ccrp: {
+      armed: false,
+      qty: typeof CCRP_SPEC !== 'undefined' ? CCRP_SPEC.defaultQty : 4,
+      spacing: typeof CCRP_SPEC !== 'undefined' ? CCRP_SPEC.defaultSpacing : 120,
+      seqActive: false, seqIdx: 0, seqTotal: 0, seqOffsets: [], seqFwd: null, seqOrigin: null,
+      dropCd: 0, lastWarnSec: 99, sol: null,
+    },
+    flapMode: (typeof hasAutoFlaps === 'function' ? hasAutoFlaps(ac) : (typeof hasCombatFlaps === 'function' && hasCombatFlaps(ac))) ? 'AUTO' : (!air ? 'TAKEOFF' : 'UP'),
     activeFlap: !air ? 'TAKEOFF' : 'UP',
     flapDCl0: !air ? 0.24 : 0, flapDClMax: !air ? 0.28 : 0, flapDStall: !air ? 2.5 * D2R : 0, flapDCd: !air ? 0.0125 : 0, flapTurnMul: !air ? 1.05 : 1.0,
     gunRecoilActive: false, gunRecoilN: 0, asymRollTrim: 0,
   });
+  if (p.pylonItems) recalcPlayerPylonState(p);
   if (!air) p.f = V.norm([0, 0, 1]);
   return p;
 }
@@ -122,15 +268,52 @@ function cycleSweep(W) {
   msg(W, '날개 후퇴각 → ' + p.sweepTarget + '°(수동)', 2);
 }
 
+// N키 (6세대 전투기 전용): 6세대 기체별 고유 특성 모드 전환 (AUTO → MODE A → MODE B → AUTO)
+function cycleGen6TraitMode(W) {
+  const p = W && W.player;
+  if (!p || !p.ac || typeof getGen6TraitSpec !== 'function') return false;
+  const spec = getGen6TraitSpec(p.ac.key);
+  if (!spec) return false;
+  const cur = p.gen6Override || 'AUTO';
+  const next = cur === 'AUTO' ? 'A' : cur === 'A' ? 'B' : 'AUTO';
+  p.gen6Override = next;
+  const spd = V.len(p.vel || [0, 0, 0]);
+  const alt = (p.pos && p.pos[1]) || 0;
+  const M = spd / soundSpd(alt);
+  if (typeof evalGen6Trait === 'function') {
+    p.gen6Trait = evalGen6Trait(p.ac.key, {
+      override: next,
+      mach: M,
+      altM: alt,
+      aoaDeg: (p.aoa || 0) * R2D,
+      ab: !!p.ab,
+      thr: p.thr || 0,
+      tgtDistM: p._gen6TgtDistM != null ? p._gen6TgtDistM : 999999,
+    });
+  }
+  const active = p.gen6Trait;
+  if (next === 'AUTO') {
+    call(W, `${spec.short}: AUTO (${active ? active.label : spec.modeA.label})`, '#7dd3fc');
+    msg(W, `[${spec.name}] 자동 적응 모드(AUTO) 복귀 — 비행 조건에 따라 자동 최적화`, 2.6);
+  } else {
+    const m = next === 'A' ? spec.modeA : spec.modeB;
+    call(W, `${spec.short}: ${m.label} [MAN]`, m.color || '#fb923c');
+    msg(W, `[${spec.name}] 수동 고정 → ${m.ko}(${m.label}): ${m.desc}`, 3.0);
+  }
+  return true;
+}
+
 // K키 (또는 [ / ]): 플랩 모드 전환
 // - 전투기: AUTO -> UP -> COMBAT -> TAKEOFF -> LANDING 순환
 // - 비전투기(공격기/폭격기/순수요격기): UP -> TAKEOFF -> LANDING 순환
 function cycleFlap(W, dir) {
   const p = W.player; if (!p || !p.alive) return;
+  const canAuto = typeof hasAutoFlaps === 'function' ? hasAutoFlaps(p.ac) : (typeof hasCombatFlaps === 'function' && hasCombatFlaps(p.ac));
   const order = typeof getFlapModeOrder === 'function' ? getFlapModeOrder(p.ac) : ['UP', 'TAKEOFF', 'LANDING'];
-  const cur = p.flapMode || (typeof hasCombatFlaps === 'function' && hasCombatFlaps(p.ac) ? 'AUTO' : (p.onGround ? 'TAKEOFF' : 'UP'));
+  const cur = p.flapMode || (canAuto ? 'AUTO' : (p.onGround ? 'TAKEOFF' : 'UP'));
   const step = dir === -1 ? -1 : 1;
-  const next = order[(order.indexOf(cur) + step + order.length) % order.length];
+  const idx = order.indexOf(cur);
+  const next = order[((idx >= 0 ? idx : 0) + step + order.length) % order.length];
   p.flapMode = next;
   const desc = next === 'AUTO'
     ? 'AUTO (고도·속도·기어·적기 거리 기반 자동 최적 제어)'
@@ -141,10 +324,16 @@ function cycleFlap(W, dir) {
 
 // AUTO 플랩 최적 결정: 내 고도(AGL), 속도(kt/Mach/실속비), 기어 상태, 적기 위치를 고려하여 최적 플랩 반환
 function resolveActiveFlap(W, p) {
+  const canAuto = typeof hasAutoFlaps === 'function' ? hasAutoFlaps(p.ac) : (typeof hasCombatFlaps === 'function' && hasCombatFlaps(p.ac));
   const canCombat = typeof hasCombatFlaps === 'function' && hasCombatFlaps(p.ac);
-  const mode = p.flapMode || (canCombat ? 'AUTO' : (p.onGround ? 'TAKEOFF' : 'UP'));
+  let mode = p.flapMode || (canAuto ? 'AUTO' : (p.onGround ? 'TAKEOFF' : 'UP'));
+  if (!canAuto && mode === 'AUTO') mode = p.onGround ? 'TAKEOFF' : 'UP';
   p.flapMode = mode;
   if (mode !== 'AUTO') return (!canCombat && mode === 'COMBAT') ? 'TAKEOFF' : mode;
+  // FCS 컴퓨터 완파 시 AUTO 플랩 자동 스케줄링 동결 (현재 전개 상태 유지, 수동 전환은 가능)
+  if (p.subsys && p.subsys.computer && p.subsys.computer.dead) {
+    return p.activeFlap || 'UP';
+  }
 
   const spd = V.len(p.vel), spdKt = spd * 1.944, alt = p.pos[1];
   const agl = Math.max(0, alt - terrainH(p.pos[0], p.pos[2]));
@@ -219,6 +408,27 @@ function collectStoreItems(p, includeMissiles) {
   const isInternal = !!(STORES.internalAc && STORES.internalAc.includes(ac.key));
   const items = []; // 각 원소: { lb, arm, cdA }
 
+  // 커스텀 파일런 모드: 각 스테이션별 잔여 무장·위치(arm)·내부/외부 항력(cdA)을 그대로 집계
+  if (p.pylonItems && p.pylonItems.length) {
+    let activeDt = 0;
+    for (const it of p.pylonItems) {
+      if (it.cat === 'droptank' && it.qty > 0) activeDt += it.qty;
+    }
+    const emptyTankLb = (typeof DROP_TANK_SPEC !== 'undefined' && DROP_TANK_SPEC.emptyTankLb) ? DROP_TANK_SPEC.emptyTankLb : 240;
+    const perTankLb = emptyTankLb + (activeDt > 0 ? (p.extFuel || 0) / activeDt : 0);
+    for (const it of p.pylonItems) {
+      if (!(it.qty > 0)) continue;
+      if (!includeMissiles && it.cat !== 'bomb' && it.cat !== 'droptank') continue;
+      const absArm = it.zone === 'internal' ? Math.min(Math.abs(it.arm || 0), 0.16) : Math.abs(it.arm || 0);
+      const lb = it.cat === 'droptank' ? perTankLb : (it.unitLb || 0);
+      const cdA = it.zone === 'internal' ? 0 : (it.unitCdA || 0);
+      for (let i = 0; i < it.qty; i++) {
+        items.push({ lb, arm: absArm, cdA });
+      }
+    }
+    return items;
+  }
+
   // 1) 자유낙하 폭탄 (전 난이도 공통 적용)
   const nb = s.bomb || 0;
   if (p.bombType && BOMB[p.bombType] && nb > 0) {
@@ -230,10 +440,10 @@ function collectStoreItems(p, includeMissiles) {
     }
   }
 
-  // 보조 연료탱크(Drop Tanks x2): 투하하기 전까지 모든 난이도에서 탱크 자체 구조 중량 + 잔여 외부 연료 중량 및 기생항력 발생!
+  // 보조 연료탱크(Drop Tanks): 투하하기 전까지 모든 난이도에서 탱크 자체 구조 중량 + 잔여 외부 연료 중량 및 기생항력 발생!
   if (p.hasDropTank && typeof DROP_TANK_SPEC !== 'undefined') {
-    const dtCnt = DROP_TANK_SPEC.count || 2;
-    const perTankLb = DROP_TANK_SPEC.emptyTankLb + ((p.extFuel || 0) / dtCnt);
+    const dtCnt = p.dropTankCount || DROP_TANK_SPEC.count || 2;
+    const perTankLb = DROP_TANK_SPEC.emptyTankLb + ((p.extFuel || 0) / Math.max(1, dtCnt));
     for (let i = 0; i < dtCnt; i++) {
       items.push({ lb: perTankLb, arm: DROP_TANK_SPEC.arm || 0.48, cdA: DROP_TANK_SPEC.cdAPerTank || 0.016 });
     }
@@ -268,15 +478,17 @@ function collectStoreItems(p, includeMissiles) {
   else addMsl(s.aim120, w2.lb * 0.45, armsCfg.aim120, false);
   addMsl(s.aim7, w3.lb, arm3, false);
   addMsl(s.agm, agmSpec(p).lb, armsCfg.agm, false);
-  addMsl(s.sdb, sdbSpec(p).lb, p.hasGbu31 ? armsCfg.gbu31 : armsCfg.sdb, false);
+  addMsl(s.sdb, sdbSpec(p).lb, p.hasKggb ? (armsCfg.kggb || armsCfg.sdb) : (p.hasGbu31 ? armsCfg.gbu31 : armsCfg.sdb), !!(p.hasKggb || p.externalStrike));
   addMsl(s.kh59, KH59.lb, armsCfg.kh59, true);
-  addMsl(s.kh69, kh69Spec(p).lb, armsCfg.kh69, false);
-  addMsl(s.kh29, KH29.lb, armsCfg.kh29, true);
+  addMsl(s.kh69, kh69Spec(p).lb, p.hasTaurus ? (armsCfg.taurus || armsCfg.kh69) : p.hasCheonryong ? (armsCfg.cheonryong || armsCfg.kh69) : armsCfg.kh69, !!(p.hasCheonryong || p.hasTaurus || p.externalStrike));
+  addMsl(s.kh29, kh29Spec(p).lb, p.hasSlamEr ? (armsCfg.slamer || armsCfg.kh29) : armsCfg.kh29, true);
   addMsl(s.kh47, KH47.lb, armsCfg.kh47, true);
   addMsl(s.ashm, (typeof ashmSpec === 'function' ? ashmSpec(p.ac).lb : ASHM.lb), armsCfg.ashm, true); // 대형 대함미사일은 외부 파일런 장착
   addMsl(s.kh31p, armSpec(p).lb, p.hasAargm ? armsCfg.aargm : armsCfg.kh31p, !p.hasAargm);
   addMsl(s.admm, p.hasBmlu ? (typeof BMLU_SPEC !== 'undefined' ? BMLU_SPEC.lb : 18) : (typeof ADMM_SPEC !== 'undefined' ? ADMM_SPEC.lb : 85), p.hasBmlu ? armsCfg.bmlu : armsCfg.admm, false);
-  const uavLb = (p.uavType === 'x40tls' && typeof X40_TLS_UAV_SPEC !== 'undefined') ? X40_TLS_UAV_SPEC.lb : (typeof UAV45_SPEC !== 'undefined' ? UAV45_SPEC.lb : 450);
+  const uavLb = (p.uavType === 'raven_plsl' && typeof RAVEN_UAV_SPEC !== 'undefined')
+    ? RAVEN_UAV_SPEC.lb
+    : ((p.uavType === 'x40tls' && typeof X40_TLS_UAV_SPEC !== 'undefined') ? X40_TLS_UAV_SPEC.lb : (typeof UAV45_SPEC !== 'undefined' ? UAV45_SPEC.lb : 450));
   addMsl(s.uav45, uavLb, armsCfg.uav45, true);
   addMsl(s.mpbm, (typeof MPBM_SPEC !== 'undefined' ? MPBM_SPEC.lb : 620), armsCfg.mpbm, true);
   addMsl(s.torpedo, (typeof TORPEDO_SPEC !== 'undefined' ? TORPEDO_SPEC.lb : 608), armsCfg.torpedo, false);
@@ -287,34 +499,49 @@ function collectStoreItems(p, includeMissiles) {
 }
 
 function massKg(p) {
-  const s = p.st || {};
-  const w1 = WPN[resolveIrWpnKey(p)] || WPN.aim9;
-  const w2 = p.slot2 && WPN[p.slot2] ? WPN[p.slot2] : WPN.aim120;
-  const w3 = p.slot3 && WPN[p.slot3] ? WPN[p.slot3] : WPN.aim7;
-  const weaponsLb =
-    w1.lb * (s.aim9 || 0) +
-    w2.lb * (s.aim120 || 0) +
-    w3.lb * (s.aim7 || 0) +
-    agmSpec(p).lb * (s.agm || 0) +
-    sdbSpec(p).lb * (s.sdb || 0) +
-    KH59.lb * (s.kh59 || 0) +
-    kh69Spec(p).lb * (s.kh69 || 0) +
-    KH29.lb * (s.kh29 || 0) +
-    KH47.lb * (s.kh47 || 0) +
-    (typeof ashmSpec === 'function' ? ashmSpec(p.ac).lb : ASHM.lb) * (s.ashm || 0) +
-    armSpec(p).lb * (s.kh31p || 0) +
-    (p.hasBmlu ? (typeof BMLU_SPEC !== 'undefined' ? BMLU_SPEC.lb : 18) : (typeof ADMM_SPEC !== 'undefined' ? ADMM_SPEC.lb : 85)) * (s.admm || 0) +
-    ((p.uavType === 'x40tls' && typeof X40_TLS_UAV_SPEC !== 'undefined') ? X40_TLS_UAV_SPEC.lb : (typeof UAV45_SPEC !== 'undefined' ? UAV45_SPEC.lb : 450)) * (s.uav45 || 0) +
-    (typeof MPBM_SPEC !== 'undefined' ? MPBM_SPEC.lb : 620) * (s.mpbm || 0) +
-    (typeof TORPEDO_SPEC !== 'undefined' ? TORPEDO_SPEC.lb : 608) * (s.torpedo || 0) +
-    (p.hasAsroc ? (typeof ASROC_SPEC !== 'undefined' ? ASROC_SPEC.lb : 180) : 0) +
-    (p.hasGunPod ? GAU22_POD.lb : 0) +
-    bombLb(p);
-  const dropTankLb = (p.hasDropTank && typeof DROP_TANK_SPEC !== 'undefined')
-    ? (DROP_TANK_SPEC.count * DROP_TANK_SPEC.emptyTankLb + (p.extFuel || 0))
-    : 0;
+  let weaponsLb = 0;
+  let dropTankLb = 0;
+  if (p.pylonItems && p.pylonItems.length) {
+    let activeDt = 0;
+    for (const it of p.pylonItems) {
+      if (!(it.qty > 0)) continue;
+      if (it.cat === 'droptank') activeDt += it.qty;
+      else weaponsLb += (it.unitLb || 0) * it.qty;
+    }
+    const emptyTankLb = (typeof DROP_TANK_SPEC !== 'undefined' && DROP_TANK_SPEC.emptyTankLb) ? DROP_TANK_SPEC.emptyTankLb : 240;
+    dropTankLb = activeDt > 0 ? (activeDt * emptyTankLb + (p.extFuel || 0)) : 0;
+  } else {
+    const s = p.st || {};
+    const w1 = WPN[resolveIrWpnKey(p)] || WPN.aim9;
+    const w2 = p.slot2 && WPN[p.slot2] ? WPN[p.slot2] : WPN.aim120;
+    const w3 = p.slot3 && WPN[p.slot3] ? WPN[p.slot3] : WPN.aim7;
+    weaponsLb =
+      w1.lb * (s.aim9 || 0) +
+      w2.lb * (s.aim120 || 0) +
+      w3.lb * (s.aim7 || 0) +
+      agmSpec(p).lb * (s.agm || 0) +
+      sdbSpec(p).lb * (s.sdb || 0) +
+      KH59.lb * (s.kh59 || 0) +
+      kh69Spec(p).lb * (s.kh69 || 0) +
+      KH29.lb * (s.kh29 || 0) +
+      KH47.lb * (s.kh47 || 0) +
+      (typeof ashmSpec === 'function' ? ashmSpec(p.ac).lb : ASHM.lb) * (s.ashm || 0) +
+      armSpec(p).lb * (s.kh31p || 0) +
+      (p.hasBmlu ? (typeof BMLU_SPEC !== 'undefined' ? BMLU_SPEC.lb : 18) : (typeof ADMM_SPEC !== 'undefined' ? ADMM_SPEC.lb : 85)) * (s.admm || 0) +
+      ((p.uavType === 'raven_plsl' && typeof RAVEN_UAV_SPEC !== 'undefined') ? RAVEN_UAV_SPEC.lb : ((p.uavType === 'x40tls' && typeof X40_TLS_UAV_SPEC !== 'undefined') ? X40_TLS_UAV_SPEC.lb : (typeof UAV45_SPEC !== 'undefined' ? UAV45_SPEC.lb : 450))) * (s.uav45 || 0) +
+      (typeof MPBM_SPEC !== 'undefined' ? MPBM_SPEC.lb : 620) * (s.mpbm || 0) +
+      (typeof TORPEDO_SPEC !== 'undefined' ? TORPEDO_SPEC.lb : 608) * (s.torpedo || 0) +
+      (p.hasAsroc ? (typeof ASROC_SPEC !== 'undefined' ? ASROC_SPEC.lb : 180) : 0) +
+      (p.hasGunPod ? GAU22_POD.lb : 0) +
+      bombLb(p);
+    const dtCnt = p.dropTankCount || (typeof DROP_TANK_SPEC !== 'undefined' ? DROP_TANK_SPEC.count : 2);
+    dropTankLb = (p.hasDropTank && typeof DROP_TANK_SPEC !== 'undefined')
+      ? (dtCnt * DROP_TANK_SPEC.emptyTankLb + (p.extFuel || 0))
+      : 0;
+  }
   const effFuelLb = p.ac.cordiumFuelWeightLb != null ? Math.min(p.fuel || 0, p.ac.cordiumFuelWeightLb) : (p.fuel || 0);
-  return (p.ac.emptyLb + effFuelLb + weaponsLb + dropTankLb) * LB;
+  const coreMassMul = (p.ac && p.ac.key === 'adf11f' && p.ravenCoreDetached && typeof RAVEN_CORE_SPEC !== 'undefined') ? (RAVEN_CORE_SPEC.massMul || 0.56) : 1.0;
+  return (p.ac.emptyLb * coreMassMul + effFuelLb + weaponsLb + dropTankLb) * LB;
 }
 
 // 외부 무장 장착에 의한 회전 둔화 및 항력 계수:
@@ -411,8 +638,8 @@ function newWorld(opt) {
   MISSION4_ACTIVE = mission === 6;                    // 미션 6(구 5)은 협곡 지형
   MISSION45_ACTIVE = mission === 5.5;                 // 미션 5.5(구 4.5)는 남쪽 해역(항모) + 북쪽 블랙 마운틴 분지 지형
   const W = {
-    t: 0, player: null, bombers: [], escorts: [], missiles: [], decoys: [], bullets: [], fx: [], msgs: [],
-    mission, ground: [], bombs: [], sdbs: [], sams: [], agms: [], kh59s: [], kh69s: [], kh29s: [], kh47s: [], ashms: [], kh31ps: [], admms: [], torpedoes: [], asrocs: [], mpbms: [], mpbmBlasts: [], altMissiles: [], altWarnT: 0, altReloadT: 0, silo: null, guidedMissile: null, kh29Guide: null,
+    t: 0, player: null, bombers: [], escorts: [], missiles: [], decoys: [], bullets: [], debris: [], fx: [], msgs: [],
+    mission, ground: [], bombs: [], sdbs: [], sams: [], agms: [], kh59s: [], kh69s: [], kh29s: [], kh47s: [], ashms: [], kh31ps: [], admms: [], torpedoes: [], asrocs: [], mpbms: [], mpbmBlasts: [], rockets: [], vikhrs: [], altMissiles: [], altWarnT: 0, altReloadT: 0, silo: null, guidedMissile: null, kh29Guide: null,
     testNoEnemyFire: !!(opt.test || (typeof window !== 'undefined' && window.location && window.location.search.includes('test'))),
     phase: mission === 10 ? 'CHAND_COOLING' : mission === 9 ? 'XANXUS_BLOCKADE' : mission === 8 ? (opt.air ? 'SUB_HUNT' : 'TAKEOFF') : mission === 7 ? 'AAS_RAID' : mission === 6 ? 'CANYON' : (mission === 4 || mission === 5) ? 'COMBAT' : mission === 3 ? 'STRIKE' : opt.air ? (mission === 2 ? 'STRIKE' : 'INTERCEPT') : 'TAKEOFF', over: null, deathCause: '', kills: 0, god: !!opt.god,
     wingmen: [], order: 'HOLD', orderT: -99, wingT: 0, allies: [], alliesTotal: 0, friendlyLost: 0, cutscene: null,
@@ -427,9 +654,15 @@ function newWorld(opt) {
       enemySamFired: { sm2: 0, essm: 0, groundSam: 0 }
     },
     checkpoint: { saved: false, label: '', snapshot: null },
+    sp2Phase2Idx: opt.sp2Phase2Idx != null ? opt.sp2Phase2Idx : (typeof getSp2Phase2PresetIdx === 'function' ? getSp2Phase2PresetIdx(opt.aircraft || 'f16') : 0),
   };
   if (typeof initMissionEnvironment === 'function') initMissionEnvironment(W);
-  W.player = makePlayer(!!opt.air || mission === 13 || mission === 12 || mission === 10 || mission === 9 || mission === 7 || mission === 6 || mission === 5 || mission === 4 || mission === 3, opt.loadout, opt.aircraft, W.mission, !!opt.dropTank);
+  W.player = makePlayer(!!opt.air || mission === 13 || mission === 12 || mission === 10 || mission === 9 || mission === 7 || mission === 6 || mission === 5 || mission === 4 || mission === 3, opt.loadout, opt.aircraft, W.mission, !!opt.dropTank, opt.customLoadout || null);
+  W.enemyGenWindow = (typeof getNationGenerationWindow === 'function' && typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled)
+    ? getNationGenerationWindow(W.player.ac)
+    : null;
+  W.bomberTier = W.enemyGenWindow ? W.enemyGenWindow.bomberTier : 1;
+  W.eraTier = W.bomberTier;
   if (W.mission === 2) { buildMission2(W, opt); spawnWingmen(W, !!opt.air); return W; }
   if (W.mission === 3) { buildMission10(W, opt); return W; }
   if (W.mission === 4) { initMission3Fleet(W); return W; }
@@ -458,11 +691,12 @@ function spawnWave(W, opt, wave) {
   // 편대 좌표: 스폰 중심에서 진행방향(fo, 앞이 +) / 측면(so) 오프셋
   const at = (fo, so, y) => { const p = V.madd(V.madd(V.mul(sp.out, sp.range), sp.fwd, fo), sp.side, so); p[1] = y; return p; };
   const tag = (x) => { x.wave = wave; x.hfwd = sp.fwd; x.hside = sp.side; x.hpMax = x.hp; return x; };
-  if (wave === 3) {   // 초고속 폭격기: 횡대, 마하 mach0에서 시작 (이후 aiBomber가 가속)
+  if (wave === 3) {   // 초고속 폭격기: 횡대, 세대 티어별 마하 mach0에서 시작 (이후 aiBomber가 가속)
     const n = WV.w3.bombers;
     for (let i = 0; i < n; i++) {
-      const b = tag(mkBomber(at(0, (i - (n - 1) / 2) * WV.w3.spacing, 6000), sp.fwd, { fast: true }));
-      b.vel = V.mul(sp.fwd, WV.w3.mach0 * soundSpd(6000)); b.form = { fo: 0, so: (i - (n - 1) / 2) * WV.w3.spacing };
+      const b = tag(mkBomber(at(0, (i - (n - 1) / 2) * WV.w3.spacing, 6000), sp.fwd, { fast: true }, W));
+      const m0 = b.mach0 != null ? b.mach0 : WV.w3.mach0;
+      b.vel = V.mul(sp.fwd, m0 * soundSpd(6000)); b.form = { fo: 0, so: (i - (n - 1) / 2) * WV.w3.spacing };
       W.bombers.push(b);
     }
     return;
@@ -474,11 +708,16 @@ function spawnWave(W, opt, wave) {
     escorts = fm.escorts.concat(rollFormation({ escortForm: alt }).escorts);
   }
   if (wave === 1) W.formation = fm;
-  for (const f of fm.bombers) { const b = tag(mkBomber(at(f.fo, f.so, 6000), sp.fwd)); b.form = f; W.bombers.push(b); }
+  for (const f of fm.bombers) { const b = tag(mkBomber(at(f.fo, f.so, 6000), sp.fwd, null, W)); b.form = f; W.bombers.push(b); }
   escorts.forEach((f, i) => {
-    const code = (i % 2 === 1) ? '27' : '16';
+    const baseCode = (i % 2 === 1) ? '27' : '16';
+    const code = typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, baseCode, { slotIdx: wave * 10 + i, waveKey: 'm1_w' + wave }) : baseCode;
     const e = tag(mkEscort(code, at(f.fo, f.so, f.y), i % 2 ? 1 : -1, sp.fwd));
     if (code !== '16' && ENEMY_TYPES[code]) e.gMax = ENEMY_TYPES[code].g;
+    if (i === 0) {
+      e.isFlightLead = true;
+      e.callsign = ((ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || code) + ' [LEAD]';
+    }
     e.sta = f;
     W.escorts.push(e);
   });
@@ -494,9 +733,14 @@ function buildMission3(W, opt) {
   mix.forEach((code, i) => {
     const so = ((i % 4) - 1.5) * E.lateral + rsym(E.lateral * 0.15), fo = (i < 4 ? 0 : -E.depth) + rsym(E.depth * 0.15);
     const pos = V.madd(V.madd(center, fwd, fo), side, so); pos[1] = E.altMin + rnd() * E.altSpan;
-    const e = mkEscort(code, pos, i % 2 ? 1 : -1, fwd);
+    const rCode = typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, code, { slotIdx: i, waveKey: 'm3_main' }) : code;
+    const e = mkEscort(rCode, pos, i % 2 ? 1 : -1, fwd);
     e.hfwd = fwd; e.hside = side; e.hunt = true; e.m3tgt = true; e.isShaheen = true; e.hpMax = e.hp;
-    if (code !== '16') e.gMax = ENEMY_TYPES[code].g;
+    if (rCode !== '16' && ENEMY_TYPES[rCode]) e.gMax = ENEMY_TYPES[rCode].g;
+    if (i === 0 || i === 4) {
+      e.isFlightLead = true;
+      e.callsign = ((ENEMY_TYPES[rCode] && ENEMY_TYPES[rCode].name) || rCode) + ' [LEAD]';
+    }
     W.escorts.push(e);
   });
   W.retreatPt = [C.retreat.x, C.retreat.alt, C.retreat.z];
@@ -514,7 +758,15 @@ function spawnWingmen(W, air, count, acKey) {
       const s = WINGMAN.parkSlots[i % WINGMAN.parkSlots.length];
       pos = [s[0], terrainH(s[0], s[1]) + P.ac.gearH, s[1]]; vel = [0, 0, 0.01]; gs = i === 0 ? 'FORM' : 'PARK';
     }
-    const wm = mkWingman(i, pos, vel, acKey); wm.gs = gs; if (gs) wm.status = gs === 'FORM' ? 'TKOFF' : 'PARKED';
+    const customAcKey = (typeof getWingmanSlotAcKey === 'function') ? getWingmanSlotAcKey(i) : null;
+    const effAcKey = customAcKey || acKey;
+    const wm = mkWingman(i, pos, vel, effAcKey);
+    wm.customSlot = !!customAcKey;
+    wm.gs = gs; if (gs) wm.status = gs === 'FORM' ? 'TKOFF' : 'PARKED';
+    if (W.mission === 2 && !effAcKey && typeof configureMission2Wingman === 'function') {
+      configureMission2Wingman(wm, i);
+    }
+    if (typeof initAirSubsystems === 'function') initAirSubsystems(wm);
     W.wingmen.push(wm);
   }
 }
@@ -544,11 +796,15 @@ function buildMission2(W, opt) {
     sites.push(best || fb);
   }
   W.sites = sites;
+  const samEra = typeof resolveSamProfileForWorld === 'function' ? resolveSamProfileForWorld(W) : null;
+  const aagEra = typeof resolveAagProfileForWorld === 'function' ? resolveAagProfileForWorld(W) : null;
   sites.forEach((s, k) => {
     const u = V.norm([s.x, 0, s.z]), t = [-u[2], 0, u[0]], sp = C.spacing;
     const sam = mkGround('sam', s.x, s.z, { cluster: k, state: 'IDLE', lockT: 0, stock: SAM.stock, reloadT: 0, rtick: 0, blockT: 0, zeroT: 0, lost: 0 });
     const a1 = mkGround('aag', s.x + t[0] * sp + u[0] * 4, s.z + t[2] * sp + u[2] * 4, { cluster: k, burstT: 0, pauseT: rnd() * 1.0, gunAcc: 0 });
     const a2 = mkGround('aag', s.x - t[0] * sp * 0.9 - u[0] * 5, s.z - t[2] * sp * 0.9 - u[2] * 5, { cluster: k, burstT: 0, pauseT: rnd() * 1.0, gunAcc: 0 });
+    if (samEra) { sam.hp = sam.hpMax = Math.round(SAM.hp * samEra.hpMul); }
+    if (aagEra) { a1.hp = a1.hpMax = Math.round(AAG.hp * aagEra.hpMul); a2.hp = a2.hpMax = Math.round(AAG.hp * aagEra.hpMul); }
     W.ground.push(sam, a1, a2);
   });
   W.fwd = [0, 0, -1]; W.side = [1, 0, 0];
@@ -563,11 +819,16 @@ function buildMission4(W, opt) {
   const defs = [
     [-650, -350, 'sam'], [650, 300, 'sam'], [-420, 220, 'aag'], [430, -260, 'aag'],
   ];
+  const samEra4 = typeof resolveSamProfileForWorld === 'function' ? resolveSamProfileForWorld(W) : null;
+  const aagEra4 = typeof resolveAagProfileForWorld === 'function' ? resolveAagProfileForWorld(W) : null;
   for (const [dx, dz, kind] of defs) {
     const extra = kind === 'sam'
       ? { state: 'IDLE', lockT: 0, stock: SAM.stock, reloadT: 0, rtick: 0, blockT: 0, zeroT: 0, lost: 0 }
       : { burstT: 0, pauseT: rnd() * 1.0, gunAcc: 0 };
-    W.ground.push(mkGround(kind, siloX + dx, siloZ + dz, extra));
+    const unit = mkGround(kind, siloX + dx, siloZ + dz, extra);
+    if (kind === 'sam' && samEra4) unit.hp = unit.hpMax = Math.round(SAM.hp * samEra4.hpMul);
+    if (kind === 'aag' && aagEra4) unit.hp = unit.hpMax = Math.round(AAG.hp * aagEra4.hpMul);
+    W.ground.push(unit);
   }
   // 지상 아군 2묶음(전차 15 + 장갑차 5): 사일로 주변 최종 타격 구역에만 배치. 플레이어 타격에 맞으면 즉시 파괴 (아군 오사율 -> 에이스전 분기)
   ALLIES.groups.forEach((G, gi) => {
@@ -702,13 +963,22 @@ function spawnM45Scramble(W, code, label, count, hpVal, aim120Cnt, aim9Cnt) {
     const sx = af[0] + ((i % 2) * 90 - 45), sz = af[2] - Math.floor(i / 2) * 180;
     const sy = terrainH(sx, sz) + 180 + (i * 35);
     const dir = V.norm(V.sub(P.pos, [sx, sy, sz]));
-    const e = mkEscort(code, [sx, sy, sz], i % 2 ? 1 : -1, dir);
-    e.callsign = `${label} ${i + 1}`;
+    const rCode = typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, code, { slotIdx: i, waveKey: 'm45_' + label + '_' + Math.floor(W.t) }) : code;
+    const e = mkEscort(rCode, [sx, sy, sz], i % 2 ? 1 : -1, dir);
+    e.callsign = `${label} ${i + 1}${i === 0 ? ' [LEAD]' : ''}`;
+    if (i === 0) e.isFlightLead = true;
     e.hfwd = dir; e.hside = [-dir[2], 0, dir[0]]; e.hunt = true;
-    e.hp = e.hpMax = hpVal;
-    e.gMax = 9.0;
-    e.st.aim120 = aim120Cnt;
-    e.st.aim9 = aim9Cnt;
+    const isTreeScaled = !!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled && ENEMY_TYPES[rCode]);
+    if (!isTreeScaled) {
+      e.hp = e.hpMax = hpVal;
+      e.gMax = 9.0;
+      e.st.aim120 = aim120Cnt;
+      e.st.aim9 = aim9Cnt;
+    } else {
+      e.hpMax = e.hp;
+      if (ENEMY_TYPES[rCode].genIdx >= 1 && aim120Cnt != null) e.st.aim120 = Math.min(e.st.aim120, aim120Cnt);
+      if (aim9Cnt != null) e.st.aim9 = Math.max(e.st.aim9, Math.min(4, aim9Cnt));
+    }
     W.escorts.push(e);
   }
 }
@@ -989,10 +1259,159 @@ function stepAltMissile(W, m, dt) {
 }
 
 // ---------- 피해 ----------
+function spawnEjectChuteFx(W, a) {
+  if (!W || !W.fx || !a || !a.pos) return;
+  const up = (a.u && V.len(a.u) > 0.1) ? V.norm(a.u) : [0, 1, 0];
+  const side = a.side != null ? a.side : 1;
+  W.fx.push({
+    type: 'ejectChute',
+    pos: V.madd(a.pos, up, 3.5),
+    vel: V.add(V.mul(a.vel || [0, 0, 0], 0.25), V.mul(up, 34)),
+    side,
+    ally: side === 0 || a.kind === 'wingman',
+    t: 0,
+    dur: 14.0,
+  });
+}
+
+function spawnLargeAircraftDebris(W, a, hitFromDir, chainDepth) {
+  if (!W || !a || !a.pos) return 0;
+  const cfg = typeof DEBRIS_SPEC !== 'undefined' ? DEBRIS_SPEC : { count: 5, excludeConeDeg: 55, speedMin: 95, speedMax: 175, radius: 7.5, life: 7.5, drag: 0.045, maxChainDepth: 3, maxActive: 60 };
+  const depth = chainDepth || 0;
+  if (depth >= (cfg.maxChainDepth || 3)) return 0;
+  if (!W.debris) W.debris = [];
+  if (W.debris.length >= (cfg.maxActive || 60)) return 0;
+
+  const hasHitDir = !!(hitFromDir && V.len(hitFromDir) > 0.1);
+  const n = hasHitDir ? V.norm(hitFromDir) : [0, 1, 0];
+  const ref = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const t1 = V.norm(V.cross(n, ref));
+  const t2 = V.norm(V.cross(n, t1));
+
+  const excludeRad = (cfg.excludeConeDeg || 55) * D2R;
+  const maxDot = Math.cos(excludeRad);
+  const count = cfg.count || 5;
+  const baseAz = rnd() * Math.PI * 2;
+  const baseVel = a.vel || [0, 0, 0];
+  // 피탄 방향(n)으로 향하는 모기 관성 성분은 제거해 잔해가 사격 방향 쪽으로 역분사되지 않도록 보장
+  let inheritVel = V.mul(baseVel, 0.45);
+  if (hasHitDir) {
+    const towardHit = V.dot(inheritVel, n);
+    if (towardHit > 0) inheritVel = V.sub(inheritVel, V.mul(n, towardHit));
+  }
+
+  let spawned = 0;
+  for (let i = 0; i < count; i++) {
+    const az = baseAz + (Math.PI * 2 * i) / count + (rnd() - 0.5) * (Math.PI * 0.24);
+    const minTheta = hasHitDir ? (excludeRad + 10 * D2R) : (12 * D2R);
+    const maxTheta = Math.PI - 10 * D2R;
+    const theta = minTheta + rnd() * Math.max(0.1, maxTheta - minTheta);
+    const sinT = Math.sin(theta), cosT = Math.cos(theta);
+    let dir = V.norm(V.add(V.mul(n, cosT), V.add(V.mul(t1, sinT * Math.cos(az)), V.mul(t2, sinT * Math.sin(az)))));
+    const spd = (cfg.speedMin || 95) + rnd() * ((cfg.speedMax || 175) - (cfg.speedMin || 95));
+    let vel = V.add(inheritVel, V.mul(dir, spd));
+    // 최종 합성 속도 벡터도 피탄 입사 원뿔(±excludeConeDeg) 바깥에 위치하도록 최종 보정
+    if (hasHitDir) {
+      const vLen = V.len(vel) || 1;
+      const vDot = V.dot(vel, n) / vLen;
+      if (vDot > maxDot) {
+        const excess = vDot - (maxDot - 0.08);
+        vel = V.sub(vel, V.mul(n, excess * vLen));
+      }
+    }
+    W.debris.push({
+      id: ++_id,
+      pos: V.madd(a.pos, dir, (a.radius || 14) * 0.65),
+      vel,
+      radius: cfg.radius || 7.5,
+      t: 0,
+      life: (cfg.life || 7.5) * (0.85 + rnd() * 0.3),
+      alive: true,
+      trail: [],
+      sourceId: a.id,
+      sourceSide: a.side != null ? a.side : 1,
+      cred: a.cred ? Object.assign({}, a.cred) : null,
+      chainDepth: depth + 1,
+    });
+    spawned++;
+  }
+  return spawned;
+}
+
+// ADF-11F Raven 치명타 피격 시 RAW-F 대형 주익 유닛 긴급 분리 -> ADF-11 독립 코어 2차 생존 전환 (출격당 1회)
+function triggerRavenCoreDetach(W, P, src) {
+  if (!P || !P.ac || P.ac.key !== 'adf11f' || P.ravenCoreDetached) return false;
+  const spec = (typeof RAVEN_CORE_SPEC !== 'undefined') ? RAVEN_CORE_SPEC : { hpRatio: 0.45, stealthLock: 2200 };
+  P.ravenCoreDetached = true;
+  P.ravenCoreDetachT = (W && W.t) || 0;
+  P.alive = true;
+  const newHp = Math.max(1, Math.round((P.ac.hp || 230) * (spec.hpRatio || 0.45)));
+  P.hp = newHp;
+  if (P.subsys) {
+    const keepRatio = 1 - (spec.hpRatio || 0.45);
+    for (const partKey of ['cockpit', 'fuselage', 'wingL', 'wingR', 'engL', 'engR', 'radome', 'computer']) {
+      const pt = P.subsys[partKey];
+      if (!pt) continue;
+      pt.dead = false;
+      if (partKey === 'fuselage') {
+        pt.ratio = keepRatio;
+        pt.dmg = pt.max * keepRatio;
+      } else {
+        pt.ratio = 0;
+        pt.dmg = 0;
+      }
+      if (typeof subsysSeverity === 'function') pt.sev = subsysSeverity(pt.ratio);
+    }
+    P.subsys.rearmDone = false;
+  }
+  // RAW-F 주익에 탑재된 대형 외장/특수 무장 분리(PLSL 고정 기총 및 근접 IR/QAAM 유지)
+  if (P.st) {
+    P.st.uav45 = 0;
+    P.st.sdb = 0;
+    P.st.ashm = 0;
+    if ((P.st.aim120 || 0) > 2) P.st.aim120 = 2;
+  }
+  P.hasUav45 = false;
+  P.hasTls = false;
+  if (P.tls) { P.tls.state = 'IDLE'; P.tls.timer = 0; }
+  P.hasSdb = false;
+  P.hasAshm = false;
+  if ([0, 5, 7, 8, 9].includes(P.wsel)) P.wsel = 4; // 내장 PLSL 기총으로 즉시 전환
+  P.stealthLock = spec.stealthLock || 2200;
+  P.gStrain = 0; P.negStrain = 0; P.gLocT = 0; P.gInputMul = 1.0;
+  if (W) {
+    W.flash = 0.65;
+    if (Array.isArray(W.fx)) {
+      W.fx.push({ type: 'boom', pos: P.pos.slice(), t: 0, big: true });
+      const leftPos = V.add(P.pos, V.mul(P.r || [1, 0, 0], -8));
+      const rightPos = V.add(P.pos, V.mul(P.r || [1, 0, 0], 8));
+      W.fx.push({ type: 'boom', pos: leftPos, t: 0.15, big: false });
+      W.fx.push({ type: 'boom', pos: rightPos, t: 0.15, big: false });
+    }
+    call(W, 'RAW-F JETTISONED // ADF-11 CORE ACTIVE', '#38f2ff');
+    msg(W, `치명타 피격(${src || '전투 피해'})! RAW-F 주익 분리 완료 — ADF-11 독립 코어 2차 생존 전환 (HP ${newHp} · 내장 PLSL 유지 · G-LOC 면역)`, 5.5);
+  }
+  return true;
+}
+
 function killAc(W, a, src) {
   if (!a.alive) return;
+  if (
+    a.kind === 'player' && !a.ejected &&
+    a.ac && a.ac.key === 'adf11f' && !a.ravenCoreDetached &&
+    !/지면 충돌|지형 충돌|해수면 충돌|추락/.test(String(src || ''))
+  ) {
+    if (triggerRavenCoreDetach(W, a, src)) return;
+  }
   a.alive = false; a.hp = Math.min(a.hp, 0);
-  W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, big: a.kind === 'bomber' });
+  if (a.ejected) {
+    spawnEjectChuteFx(W, a);
+  } else {
+    W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, big: a.kind === 'bomber' || (typeof isLargeDebrisAircraft === 'function' && isLargeDebrisAircraft(a)) });
+    if (typeof isLargeDebrisAircraft === 'function' && isLargeDebrisAircraft(a) && a.kind !== 'player') {
+      spawnLargeAircraftDebris(W, a, a._lastHitFromDir || null, a._debrisChainDepth || 0);
+    }
+  }
   if (a.kind === 'player') {
     W.over = 'DEAD'; W.deathCause = src || '격추/추락';
     const safePos = (a.pos && a.pos.slice) ? a.pos.slice() : [0, 0, 0];
@@ -1020,33 +1439,33 @@ function killAc(W, a, src) {
   }
   else if (a.isChandelierPart) {
     a.destroyed = true;
-    W.kills++; masteryKill(W, a); acMasteryKill(W, a);
+    W.kills++; masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
     W.hitSeq++; W.hitInfo = { t: W.t, kill: true };
     if (a.partType === 'coolingUnit') {
       const remC = (W.chandelier && W.chandelier.parts) ? W.chandelier.parts.filter((p) => p.partType === 'coolingUnit' && !p.destroyed && p.alive).length : 0;
       call(W, `${a.name} DESTROYED! (COOLING LEFT: ${remC}/10)`, '#7dff8a');
-      msg(W, `${a.callsign} 파괴 완료! (잔여 주 냉각 장치: ${remC}/10기)`, 3.8);
+      msg(W, `${a.callsign} 파괴 완료! (잔여 주 냉각 장치: ${remC}/10기)${kpTag}`, 3.8);
     } else if (a.partType === 'coolingCover') {
       if (W.chandelier && W.chandelier.parts) {
         const cool = W.chandelier.parts.find((p) => p.partKey === a.targetCoolKey);
         if (cool) { cool.covered = false; cool.hitDirRule = null; }
       }
       call(W, `${a.name} BLOWN OFF! — COOLING UNIT EXPOSED!`, '#ffd24a');
-      msg(W, `${a.callsign} 파괴! 이제 아래쪽 냉각 장치를 위에서도 자유롭게 타격할 수 있습니다!`, 4.0);
+      msg(W, `${a.callsign} 파괴! 이제 아래쪽 냉각 장치를 위에서도 자유롭게 타격할 수 있습니다!${kpTag}`, 4.0);
     } else if (a.partType === 'backupCooling') {
       call(W, `BACKUP COOLING DESTROYED! — MAIN BARREL OPENING!`, '#ff9a3c');
-      msg(W, `하부 통로 예비 냉각 장치 완파! 통로 북쪽 출구로 그대로 직진해 탈출하십시오!`, 5.0);
+      msg(W, `하부 통로 예비 냉각 장치 완파! 통로 북쪽 출구로 그대로 직진해 탈출하십시오!${kpTag}`, 5.0);
     } else if (a.partType === 'barrelCore') {
       call(W, `CHANDELIER CORE DESTROYED!`, '#7dff8a');
-      msg(W, `주포신 내부 중심 코어 완파!`, 4.5);
+      msg(W, `주포신 내부 중심 코어 완파!${kpTag}`, 4.5);
     } else {
       call(W, `${a.name} DESTROYED!`, '#7dff8a');
-      msg(W, `샹들리에 방공포 [${a.callsign}] 파괴!`, 3.0);
+      msg(W, `샹들리에 방공포 [${a.callsign}] 파괴!${kpTag}`, 3.0);
     }
   }
   else if (a.isXanxusPart) {
     a.destroyed = true;
-    W.kills++; masteryKill(W, a); acMasteryKill(W, a);
+    W.kills++; masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
     W.hitSeq++; W.hitInfo = { t: W.t, kill: true };
     if (a.partType === 'sideSkirt') {
       // 해당 사이드 스커트가 덮고 있던 보조 무한궤도 2개 즉시 노출!
@@ -1059,41 +1478,47 @@ function killAc(W, a, src) {
       }
       const remS = (W.xanxus && W.xanxus.parts) ? W.xanxus.parts.filter((p) => p.partType === 'sideSkirt' && p.alive).length : 0;
       call(W, `${a.name} BLOWN OFF! — AUX TRACKS EXPOSED!`, '#7dff8a');
-      msg(W, `${a.callsign} 파괴 완료! 안쪽의 보조 무한궤도 2개가 노출되었습니다! (잔여 스커트: ${remS}/4)`, 4.2);
+      msg(W, `${a.callsign} 파괴 완료! 안쪽의 보조 무한궤도 2개가 노출되었습니다! (잔여 스커트: ${remS}/4)${kpTag}`, 4.2);
       if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'skirtBroken', false);
     } else if (a.partType === 'auxTrack') {
       const remT = (W.xanxus && W.xanxus.parts) ? W.xanxus.parts.filter((p) => p.partType === 'auxTrack' && !p.destroyed).length : 0;
       call(W, `${a.name} DESTROYED! (TRACKS LEFT: ${remT}/8)`, '#ff9a3c');
-      msg(W, `${a.callsign} 파괴! (잔여 보조 무한궤도: ${remT}/8개)`, 3.5);
+      msg(W, `${a.callsign} 파괴! (잔여 보조 무한궤도: ${remT}/8개)${kpTag}`, 3.5);
     } else if (a.partType === 'primaryPower') {
       const remP = (W.xanxus && W.xanxus.parts) ? W.xanxus.parts.filter((p) => p.partType === 'primaryPower' && !p.destroyed).length : 0;
       call(W, `${a.name} DESTROYED! — DAMPER FAILING! (${remP}/2)`, '#ffd24a');
-      msg(W, `${a.callsign} 파괴! 유압 완충기가 정지하며 차체가 기울기 시작합니다! (잔여 1차 동력원: ${remP}/2기)`, 4.2);
+      msg(W, `${a.callsign} 파괴! 유압 완충기가 정지하며 차체가 기울기 시작합니다! (잔여 1차 동력원: ${remP}/2기)${kpTag}`, 4.2);
     } else if (a.partType === 'thruster') {
       const remTh = (W.xanxus && W.xanxus.parts) ? W.xanxus.parts.filter((p) => p.partType === 'thruster' && !p.destroyed).length : 0;
       call(W, `${a.name} DESTROYED! (THRUSTERS LEFT: ${remTh}/2)`, '#ff5555');
-      msg(W, `${a.callsign} 폭발! (잔여 로켓 스러스터 블록: ${remTh}/2기)`, 4.0);
+      msg(W, `${a.callsign} 폭발! (잔여 로켓 스러스터 블록: ${remTh}/2기)${kpTag}`, 4.0);
+      if (W.mission === 9 && remTh <= 1 && typeof triggerScenarioEvent === 'function' && !W.radioDone.thrusterHalfDestroyed) {
+        triggerScenarioEvent(W, 'thrusterHalfDestroyed', false);
+      }
     } else if (a.partType === 'xanxusCore') {
       call(W, `REACTOR CORE DESTROYED!`, '#7dff8a');
-      msg(W, `육상전함 주포 하부 중앙 원자로 코어 완파!`, 4.5);
+      msg(W, `육상전함 주포 하부 중앙 원자로 코어 완파!${kpTag}`, 4.5);
     } else {
       call(W, `${a.name} DESTROYED!`, '#7dff8a');
-      msg(W, `육상전함 무장 [${a.callsign}] 파괴 완료! (재생 불가)`, 3.5);
+      msg(W, `육상전함 무장 [${a.callsign}] 파괴 완료! (재생 불가)${kpTag}`, 3.5);
     }
   }
   else if (a.kind === 'silo') {
-    W.kills++; msg(W, 'SILO DESTROYED - 협곡을 빠져나가면 CLEAR', 6); acMasteryKill(W, null);
+    W.kills++; const kpTag = formatKpTag(acMasteryKill(W, a));
+    msg(W, 'SILO DESTROYED - 협곡을 빠져나가면 CLEAR' + kpTag, 6);
     W.hitSeq++; W.hitInfo = { t: W.t, kill: true };
   }
   else if (a.kind === 'ship') {
     W.kills++; const left = W.ground.filter((g) => g.kind === 'ship' && g.alive).length;
-    msg(W, 'SUNK: ' + a.name + ' 격침! (잔여 함선 ' + left + '/' + W.ground.filter((g) => g.kind === 'ship').length + ')', 4); acMasteryKill(W, null);
+    const kpTag = formatKpTag(acMasteryKill(W, a));
+    msg(W, 'SUNK: ' + a.name + ' 격침! (잔여 함선 ' + left + '/' + W.ground.filter((g) => g.kind === 'ship').length + ')' + kpTag, 4);
     W.hitSeq++; W.hitInfo = { t: W.t, kill: true };
   }
   else if (a.kind === 'aag' || a.kind === 'sam' || (!a.friendly && (a.kind === 'tank' || a.kind === 'bunker' || a.kind === 'truck'))) {
     W.kills++; const left = W.ground.filter((g) => g.alive).length;
     const tLabel = a.name || (a.kind === 'sam' ? 'SAM' : a.kind === 'aag' ? 'AAG' : a.kind.toUpperCase());
-    msg(W, `DESTROYED: ${tLabel}  (잔여 지상표적 ${left}/${W.ground.length})`, 3); acMasteryKill(W, null);
+    const kpTag = formatKpTag(acMasteryKill(W, a));
+    msg(W, `DESTROYED: ${tLabel}  (잔여 지상표적 ${left}/${W.ground.length})${kpTag}`, 3);
     W.hitSeq++; W.hitInfo = { t: W.t, kill: true };
   }
   else if (a.kind === 'redtarget') {   // [테스트] 붉은 목표 파괴 -> 지상 아군 전원 즉사 (손실로 집계)
@@ -1115,19 +1540,26 @@ function killAc(W, a, src) {
     if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'patrolLost', false);
   }
   else if (a.kind === 'wingman') {
-    call(W, `${a.code} LOST`, '#fa4');
-    msg(W, `아군 ${a.isUav45 ? '슬레이브 무인기 ' + a.code + ' (UAV-45 Malebolge)' : a.squadLabel ? a.squadLabel + ' [' + a.code + ']' : '윙맨 ' + a.code} 격추! (원인: ${src || '격추/추락'})`, 4);
+    if (a.ejected) {
+      a.pilotKilled = false;
+      call(W, `${a.code} EJECTING — PILOT SAFE`, '#ffae42');
+      msg(W, `아군 ${a.squadLabel ? a.squadLabel + ' [' + a.code + ']' : '윙맨 ' + a.code} 긴급 조기 사출! (생존 탈출 · 해당 임무 전열 이탈)`, 4.5);
+    } else {
+      const isPilotK = /파일럿 킬|조종석/.test(String(src || ''));
+      call(W, isPilotK ? `${a.code} LOST — PILOT KIA` : `${a.code} LOST`, isPilotK ? '#ff4444' : '#fa4');
+      msg(W, `아군 ${a.isUav45 ? '슬레이브 무인기 ' + a.code + ' (UAV-45 Malebolge)' : a.squadLabel ? a.squadLabel + ' [' + a.code + ']' : '윙맨 ' + a.code} 격추! (원인: ${src || '격추/추락'})`, 4.5);
+    }
   }
   else if (a.isSubPart) {
-    W.kills++; masteryKill(W, a); acMasteryKill(W, a);
+    W.kills++; masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
     W.hitSeq++; W.hitInfo = { t: W.t, kill: true };
     if (a.partType === 'ballast') {
       const remB = (W.sub && W.sub.parts) ? W.sub.parts.filter((p) => p.partType === 'ballast' && p.alive).length : 0;
       call(W, `${a.name} DESTROYED! (BALLAST LEFT: ${remB}/4)`, '#ff9a3c');
-      msg(W, `${a.callsign} 파괴 완료! (잔여 밸러스트 탱크: ${remB}/4기)`, 4);
+      msg(W, `${a.callsign} 파괴 완료! (잔여 밸러스트 탱크: ${remB}/4기)${kpTag}`, 4);
     } else if (a.partType === 'subWpn') {
       call(W, `${a.name} DESTROYED!`, '#7dff8a');
-      msg(W, `알리콘 무장 [${a.callsign}] 완전 파괴! (재생 불가)`, 3.5);
+      msg(W, `알리콘 무장 [${a.callsign}] 완전 파괴! (재생 불가)${kpTag}`, 3.5);
     } else if (a.partType === 'cannonCore') {
       if (W.sub) {
         W.sub.alive = false;
@@ -1137,7 +1569,7 @@ function killAc(W, a, src) {
       }
       for (const u of W.escorts) if (u.alive && u.isSluav) killAc(W, u, '모함(알리콘) 격침으로 인한 제어 상실');
       call(W, 'ALICORN RAIL CANNON DESTROYED — TARGET SUNK!', '#7dff8a');
-      msg(W, '초대형 전략 레일건 하부 구동부 유폭! 잠수항공모함 알리콘이 침몰합니다!', 7);
+      msg(W, `초대형 전략 레일건 하부 구동부 유폭! 잠수항공모함 알리콘이 침몰합니다!${kpTag}`, 7);
       if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'subSunk', true);
     }
   }
@@ -1150,7 +1582,7 @@ function killAc(W, a, src) {
       msg(W, `${a.callsign} 1차 파괴! (${MISSION6.mainPropRegenT}초 후 1회 재생) — AAS가 방어용 MQ-101 무인기 편대를 긴급 사출합니다!`, 4.8);
       if (typeof spawnAasUavSwarm === 'function') spawnAasUavSwarm(W, AAS_SPEC.uav.emergencyCount, 'EMERGENCY');
     } else if (a.partType === 'bellyCore') {
-      W.kills++; masteryKill(W, a); acMasteryKill(W, a);
+      W.kills++; masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
       W.hitSeq++; W.hitInfo = { t: W.t, kill: true };
       if (W.aas) {
         W.aas.alive = false;
@@ -1160,31 +1592,31 @@ function killAc(W, a, src) {
       }
       for (const u of W.escorts) if (u.alive && u.isM6Uav) killAc(W, u, '모함(AAS) 추락으로 인한 제어 상실');
       call(W, 'AAS VENTRAL CORE DESTROYED — TARGET SPLASH!', '#7dff8a');
-      msg(W, 'AAS 동체 하부 코어 완전 파괴! 전략 공중전함 아스널 버드가 연쇄 폭발하며 추락합니다!', 7);
+      msg(W, `AAS 동체 하부 코어 완전 파괴! 전략 공중전함 아스널 버드가 연쇄 폭발하며 추락합니다!${kpTag}`, 7);
       if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'aasDestroyed', true);
     } else if (a.partType === 'aasWeapon') {
-      W.kills++; masteryKill(W, a); acMasteryKill(W, a);
+      W.kills++; masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
       W.hitSeq++; W.hitInfo = { t: W.t, kill: true };
       if (a.wpnKind === 'tls' && W.aas && W.aas.tls) {
         W.aas.tls.state = 'DEAD';
         W.aas.tls.timer = 0;
         W.tlsWarn = false;
         call(W, 'AAS FORWARD TLS DESTROYED!', '#7dff8a');
-        msg(W, 'AAS 전방 TLS 대구경 레이저 유닛 완전 파괴! (재생 불가 — 전방 레이저 위협 소멸)', 4.5);
+        msg(W, `AAS 전방 TLS 대구경 레이저 유닛 완전 파괴! (재생 불가 — 전방 레이저 위협 소멸)${kpTag}`, 4.5);
       } else if (a.wpnKind === 'plsl') {
         call(W, 'AAS REAR PLSL TURRET DESTROYED!', '#7dff8a');
-        msg(W, 'AAS 후방 펄스 레이저(PLSL) 포대 완전 파괴! (재생 불가 — 후방 레이저 위협 소멸)', 4.5);
+        msg(W, `AAS 후방 펄스 레이저(PLSL) 포대 완전 파괴! (재생 불가 — 후방 레이저 위협 소멸)${kpTag}`, 4.5);
       } else {
         const remSam = (W.aas && W.aas.parts) ? W.aas.parts.filter((p) => p.wpnKind === 'sam' && p.alive).length : 0;
         call(W, `${a.name} DESTROYED! (SAM LEFT: ${remSam}/12)`, '#7dff8a');
-        msg(W, `${a.callsign} 파괴 완료! (잔여 AAS 상부 SAM 포대: ${remSam}/12기)`, 3.2);
+        msg(W, `${a.callsign} 파괴 완료! (잔여 AAS 상부 SAM 포대: ${remSam}/12기)${kpTag}`, 3.2);
       }
     } else {
-      W.kills++; masteryKill(W, a); acMasteryKill(W, a);
+      W.kills++; masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
       W.hitSeq++; W.hitInfo = { t: W.t, kill: true };
       const rem = (W.aas && W.aas.parts) ? W.aas.parts.filter((p) => (p.partType === 'mainProp' || p.partType === 'subProp') && (p.alive || p.regenTimer > 0)).length : 0;
       call(W, `${a.name} DESTROYED! (PROPS LEFT: ${rem})`, '#ff9a3c');
-      msg(W, `${a.callsign} 완전 파괴! (잔여 프로펠러: ${rem}기)`, 3.5);
+      msg(W, `${a.callsign} 완전 파괴! (잔여 프로펠러: ${rem}기)${kpTag}`, 3.5);
       if (a.partType === 'mainProp' || rem === 5 || rem === 2) {
         if (typeof spawnAasUavSwarm === 'function') spawnAasUavSwarm(W, AAS_SPEC.uav.emergencyCount, 'EMERGENCY');
       }
@@ -1192,14 +1624,53 @@ function killAc(W, a, src) {
   }
   else if (a.ace) {
     W.kills++;
+    if (a.cred && a.cred.by === 'player') recordHitFeedback(W, { kill: true });
     if (typeof recordBlackboxKill === 'function') recordBlackboxKill(W, a, src, (a.cred && a.cred.type) || null);
-    msg(W, 'SPLASH: ' + a.callsign + ' 격추', 5); masteryKill(W, a); acMasteryKill(W, a);
+    const causeTag = /파일럿 킬/.test(String(src || '')) ? ' [파일럿 킬]' : /주익 절단/.test(String(src || '')) ? ' [주익 절단]' : /스핀 추락|엔진 완파 추락/.test(String(src || '')) ? ' [중파 추락]' : '';
+    masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
+    msg(W, 'SPLASH: ' + a.callsign + ' 격추' + causeTag + kpTag, 5);
+    if (typeof triggerScenarioEvent === 'function') {
+      if (W.mission === 9 && a.isMolido && !W.radioDone.molidoKilled) {
+        triggerScenarioEvent(W, 'molidoKilled', true);
+      } else if (W.mission === 10 && a.werewolfId) {
+        if (a.werewolfId === 'oleg' && !W.radioDone.olegKilled) {
+          triggerScenarioEvent(W, 'olegKilled', true);
+        } else if (a.werewolfId === 'sugar' && !W.radioDone.sugarKilled) {
+          triggerScenarioEvent(W, 'sugarKilled', true);
+        }
+        const remWolf = (W.escorts || []).some((e) => e.alive && e.werewolfId);
+        if (!remWolf && !W.radioDone.werewolfCleared) {
+          triggerScenarioEvent(W, 'werewolfCleared', false);
+        }
+      }
+    }
   }
   else {
     W.kills++;
+    if (a.cred && a.cred.by === 'player') recordHitFeedback(W, { kill: true });
     if (typeof recordBlackboxKill === 'function') recordBlackboxKill(W, a, src, (a.cred && a.cred.type) || null);
-    masteryKill(W, a); acMasteryKill(W, a);
-    msg(W, 'SPLASH: ' + (a.kind === 'bomber' ? '폭격기' : (W.mission === 4 || W.mission === 5) && ENEMY_TYPES[a.code] ? (a.callsign || ENEMY_TYPES[a.code].name) : '호위기 "' + a.code + '"') + ' 격추', 3);
+    masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
+    const causeTag = a.ejected
+      ? ' [조기 사출]'
+      : /잔해 충돌/.test(String(src || ''))
+        ? ' [잔해 연쇄 격추]'
+        : /공중 충돌/.test(String(src || ''))
+          ? ' [공중 충돌]'
+          : /파일럿 킬/.test(String(src || ''))
+            ? ' [파일럿 킬]'
+            : /주익 절단/.test(String(src || ''))
+              ? ' [주익 절단]'
+              : /FCS 파괴 실속|스핀 추락|엔진 완파 추락/.test(String(src || ''))
+                ? ' [중파 추락]'
+                : '';
+    if (a.ejected) {
+      call(W, 'BANDIT EJECTED — KILL CONFIRMED!', '#7dff8a');
+    }
+    const leadTag = a.isFlightLead && !/\[LEAD\]/.test(String(a.callsign || '')) ? ' [편대장]' : '';
+    const tgtLabel = a.kind === 'bomber'
+      ? '폭격기'
+      : (a.callsign ? a.callsign : (W.mission === 4 || W.mission === 5) && ENEMY_TYPES[a.code] ? ENEMY_TYPES[a.code].name : '호위기 "' + a.code + '"');
+    msg(W, 'SPLASH: ' + tgtLabel + leadTag + ' 격추' + causeTag + kpTag, 3);
     if (W.mission === 12 && a.isAquila && W.aquilaEntered30km && !W.over) {
       if (typeof triggerStonehengeAquilaVictory === 'function') triggerStonehengeAquilaVictory(W, a);
     }
@@ -1240,7 +1711,7 @@ function awardManeuverKillMastery(W, victim) {
     if (P.slot1 === 'mica_ir' || P.slot1 === 'mica_ir_ng') equippedFams.add('mica_ir');
     // 슬롯 2 (ARH): AIM-120 계열 또는 MICA EM 계열 (R-27ET 등 IR 무장 제외)
     if (P.slot2 === 'mica_em' || P.slot2 === 'mica_em_ng') equippedFams.add('mica_em');
-    else if (P.slot2 === 'aim120d' || (!P.slot2 && P.st && (P.st.aim120 > 0 || (P.baseSt && P.baseSt.aim120 > 0)))) equippedFams.add('aim120');
+    else if (P.slot2 === 'aim120d' || P.slot2 === 'r77m' || (!P.slot2 && P.st && (P.st.aim120 > 0 || (P.baseSt && P.baseSt.aim120 > 0)))) equippedFams.add('aim120');
     // 슬롯 3 (SARH/BVR): AIM-7 계열 (R-37M, Meteor 제외)
     if (P.slot3 === 'aim7p' || (!P.slot3 && P.st && (P.st.aim7 > 0 || (P.baseSt && P.baseSt.aim7 > 0)))) equippedFams.add('aim7');
 
@@ -1252,22 +1723,51 @@ function awardManeuverKillMastery(W, victim) {
     }
   }
 
+  let mkKp = 2;
+  if (typeof calcTargetKpReward === 'function') {
+    const kpRes = calcTargetKpReward(victim, P.ac);
+    mkKp = Math.max(2, (kpRes.kp || 1) + 1);
+  }
+  if (typeof awardNationKillPoints === 'function') {
+    awardNationKillPoints(P.ac, mkKp, W);
+  }
   W.kills = (W.kills || 0) + 1;
   call(W, 'MANEUVER KILL! (ALL MASTERY +2)', '#ffd24a');
-  msg(W, `기동 격추 성공! (${victim.callsign || victim.name || '적기'} 지형 충돌 유도 — 탑승 기체 및 장착 무장 마스터리 +2)`, 5);
+  msg(W, `기동 격추 성공! (${victim.callsign || victim.name || '적기'} 지형 충돌 유도 — 탑승 기체 및 장착 무장 마스터리 +2 · 국가 트리 +${mkKp} KP)`, 5);
+}
+function formatKpTag(res) {
+  if (!res || !(res.kp > 0)) return '';
+  if (res.genDelta > 0) return ` (+${res.kp} KP · UP+${res.genDelta})`;
+  if (res.genDelta < 0) return ` (+${res.kp} KP · DN${res.genDelta})`;
+  return ` (+${res.kp} KP)`;
 }
 // 기체 마스터리 킬 인정: 공중 표적(a.pDmg 존재)은 무기 마스터리와 같은 기준(막타 또는 누적 피해 70% 이상 어시스트)을 플레이어 전과로 본다.
-// 지상 표적/사일로(a=null로 호출)는 적이 그 무기(AGM/폭탄/Kh)를 쓰지 않으므로 명중 자체가 곧 플레이어 전과라 조건 없이 인정한다.
+// 지상 표적/함선/사일로/보스 부위는 적이 그 무기(AGM/폭탄/Kh)를 쓰지 않으므로 명중 자체가 곧 플레이어 전과라 조건 없이 인정한다.
 function acMasteryKill(W, a) {
-  if (!AC_MASTERY_CFG.count) return;
-  if (a) {   // a=null(지상 표적/사일로)이면 항상 인정. a가 있으면(공중 표적) 플레이어 전과인지 확인 - 윙맨 단독 격추(a.pDmg 없음)는 제외.
+  if (!AC_MASTERY_CFG.count) return null;
+  const isAutoGroundOrPart = !a || a.kind === 'silo' || a.kind === 'ship' || a.kind === 'aag' || a.kind === 'sam'
+    || a.kind === 'tank' || a.kind === 'bunker' || a.kind === 'truck'
+    || a.isSubPart || a.isXanxusPart || a.isChandelierPart || a.isAasPart || a.isStonehengePart;
+  if (!isAutoGroundOrPart) {
     const d = a.pDmg || {}; let total = 0;
     for (const k in d) total += d[k];
     const credited = (a.cred && a.cred.by === 'player') || a.aesaJamCred || total >= MASTERY.assistFrac * (a.pMax || a.hpMax || 1);
-    if (!credited) return;
+    if (!credited) return null;
+  }
+  // 국가별 테크트리 킬 포인트(KP) 차등·세대차 적립 — 모든 기체에 대해 정상 적립
+  let kpRes = null;
+  if (typeof awardNationKillPoints === 'function' && W && W.player && W.player.ac) {
+    if (typeof calcTargetKpReward === 'function') {
+      kpRes = calcTargetKpReward(a, W.player.ac);
+    } else {
+      const fb = (a && (a.ace || a.isKhan || a.isPixy || a.isBoss)) ? 6 : (a && a.kind === 'bomber') ? 2 : 1;
+      kpRes = { kp: fb, baseKp: fb, genDelta: 0 };
+    }
+    const gained = awardNationKillPoints(W.player.ac, kpRes.kp, W);
+    if (!gained || !(gained.amount > 0)) kpRes = null;
   }
   const fam = AC_FAMILY[W.player.ac.key] || W.player.ac.key;
-  if (!(fam in AC_MASTERY_KILLS)) return;
+  if (!(fam in AC_MASTERY_KILLS)) return kpRes;
   const before = acMasteryOn(fam);
   const beforeSpo15 = typeof isSpo15Active === 'function' && isSpo15Active(W.player.ac);
   const M = AC_MASTERY[fam];
@@ -1284,7 +1784,7 @@ function acMasteryKill(W, a) {
     } else {
       msg(W, `${W.player.ac.name} 마스터리 달성! SPO-15LM 아날로그 RWR → L-150 파스텔 디지털 RWR 영구 교체 완료`, 7);
     }
-    return;
+    return kpRes;
   }
 
   if (!before && acMasteryOn(fam)) {
@@ -1300,6 +1800,7 @@ function acMasteryKill(W, a) {
       msg(W, `${lbl} ${AC_MASTERY_KILLS[fam]}/${M.masterNeed}`, 2.5);
     }
   }
+  return kpRes;
 }
 // 플레이어가 입힌 피해 기록(무장 종류별, 남은 HP로 상한): 마스터리 킬 인정(70% 어시스트)에 사용
 function recordPlayerDmg(A, type, dmg) {
@@ -1315,7 +1816,7 @@ function masteryKill(W, a) {
   if (a.cred && a.cred.by === 'player' && a.cred.type !== 'gun') type = a.cred.type;
   else if (best && total >= MASTERY.assistFrac * (a.pMax || a.hpMax || 1)) type = best;
   if (!type) return;
-  const fam = type === 'aim7p' ? 'aim7' : type === 'aim120d' ? 'aim120' : type === 'mica_ir_ng' ? 'mica_ir' : type === 'mica_em_ng' ? 'mica_em' : type;
+  const fam = type === 'aim7p' ? 'aim7' : (type === 'aim120d' || type === 'r77m') ? 'aim120' : type === 'mica_ir_ng' ? 'mica_ir' : type === 'mica_em_ng' ? 'mica_em' : type;
   if (!MASTERY_CFG.count || !(fam in MASTERY_KILLS)) return;
   const before = masteryOn(fam);
   MASTERY_KILLS[fam]++; saveMastery();
@@ -1433,7 +1934,27 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
   else if (!a.friendly && a.kind !== 'wingman' && W.stats) {
     W.stats.damageDealt = (W.stats.damageDealt || 0) + Math.min(Math.max(0, a.hp), amt);
   }
+  if (typeof usesAirSubsys === 'function' && usesAirSubsys(a) && typeof applyAirSubsystemHit === 'function') {
+    const refAc = typeof resolveAirAcSpec === 'function' ? resolveAirAcSpec(a) : a.ac;
+    if (refAc && typeof isAttackAc === 'function' && isAttackAc(refAc) && src) {
+      const isBulletOrFrag = /AAG|CIWS|기총|GSh|M61|GAU|GIAT|펄스 레이저|SAM|SM-2ER|ESSM|AAS-SAM|파편|충격파 스침/i.test(String(src));
+      if (isBulletOrFrag) {
+        const armorMul = (typeof ATTACK_ARMOR_SPEC !== 'undefined' && ATTACK_ARMOR_SPEC.bulletFragDamageMul) || 0.70;
+        amt *= armorMul;
+      }
+    }
+    applyAirSubsystemHit(W, a, amt, src, cred, atkPos, atkVel);
+    return;
+  }
+  // 대형기 5방향 잔해 피탄각 배제용 입사 방향(표적 -> 공격원) 기록
+  if (a.kind !== 'player' && a.pos) {
+    if (atkVel && V.len(atkVel) > 1) a._lastHitFromDir = V.norm(V.mul(atkVel, -1));
+    else if (atkPos && V.dist(atkPos, a.pos) > 0.1) a._lastHitFromDir = V.norm(V.sub(atkPos, a.pos));
+  }
   a.cred = cred || null;   // 마지막 피해의 출처(플레이어 막타 판정용)
+  if (W.mission === 9 && a.isXanxusPart && a.partType === 'thruster' && amt > 0 && !W.radioDone.thrusterFirstHit && typeof triggerScenarioEvent === 'function') {
+    triggerScenarioEvent(W, 'thrusterFirstHit', true);
+  }
   a.hp -= amt;
   if (a.hp <= 0) killAc(W, a, src);
 }
@@ -1462,8 +1983,18 @@ function rangeRate(p1, v1, p2, v2) {
 
 // ---------- 플레이어 ----------
 // 조파항력: 일반 기체는 음속 장벽(M0.95~1.05)에서 급증해 AB 없이는 음속 돌파가 불가능하며, 슈퍼크루즈 기체(F-22A/Su-57)는 천음속 파형항력이 낮아 100% 밀파워로 음속 돌파 가능
-function waveCD(M, sc) {
+function waveCD(M, sc, ac) {
   if (M < 0.85) return 0;
+  if (ac && typeof getWaveDragProfile === 'function') {
+    const wp = getWaveDragProfile(ac);
+    const peak = sc ? Math.min(wp.peak, 0.017) : wp.peak;
+    const floor = sc ? Math.min(wp.supFloor, 0.008) : wp.supFloor;
+    const z = (M - wp.center) / Math.max(0.05, wp.width);
+    const gauss = Math.exp(-0.5 * z * z);
+    const rise = clamp((M - 0.85) / 0.12, 0, 1);
+    const sup = M > wp.center ? floor * clamp((M - wp.center) / 0.25, 0, 1) : 0;
+    return rise * Math.max(peak * gauss, sup);
+  }
   if (sc) {
     if (M < 1.1) return 0.018 * (M - 0.85) / 0.25;
     return 0.018 - 0.008 * clamp((M - 1.1) / 0.9, 0, 1);
@@ -1488,15 +2019,22 @@ function maxLaunchRange(type, alt, shooter) {
   return baseR;
 }
 function clOf(a, gear, aero, ac, p) {
+  const isCarrier = typeof isCarrierCapableAc === 'function' && isCarrierCapableAc(ac);
+  const spdKt = p && p.vel ? V.len(p.vel) * 1.944 : 0;
+  const carrierApproach = !!(isCarrier && (gear || (p && p.flapDeploy > 0.2)) && typeof CARRIER_TRAIT_SPEC !== 'undefined' && spdKt <= (CARRIER_TRAIT_SPEC.approachMaxKt || 220));
+  if (p) p.carrierApproachActive = carrierApproach;
   const flapCl0 = (p && p.flapDCl0) || 0;
   const flapClMax = (p && p.flapDClMax) || 0;
   const flapStall = (p && p.flapDStall) || 0;
   const tfrStallBonus = (p && p.tfrOn && !p.onGround && typeof TFR_SPEC !== 'undefined') ? (TFR_SPEC.aoaStallBonusDeg || 5.5) * D2R : 0;
-  const effStall = aero.aStall + flapStall + tfrStallBonus;
+  const wingStallBonus = ((p && p.wingAero && p.wingAero.stallBonusDeg) || 0) * D2R;
+  const gen6StallBonus = ((p && p.gen6Trait && p.gen6Trait.mods && p.gen6Trait.mods.stallBonusDeg) || 0) * D2R;
+  const carrierStallBonus = carrierApproach ? ((CARRIER_TRAIT_SPEC.approachStallDeg || 4.0) * D2R) : 0;
+  const carrierCl0Bonus = carrierApproach ? (CARRIER_TRAIT_SPEC.approachCl0Bonus || 0.16) : 0;
+  const effStall = Math.max(8 * D2R, aero.aStall + flapStall + tfrStallBonus + wingStallBonus + gen6StallBonus + carrierStallBonus);
   const effClMax = aero.clMax + flapClMax;
-  const cl0 = (gear ? 0.3 : 0) + flapCl0, aa = Math.abs(a);
+  const cl0 = (gear ? 0.3 : 0) + flapCl0 + carrierCl0Bonus, aa = Math.abs(a);
   // 함재기 저속 안정성: 실속 임계각 초과 시에도 양력 붕괴 기울기를 35% 완화하여 저속 고받음각 양력 유지
-  const isCarrier = typeof isCarrierCapableAc === 'function' && isCarrierCapableAc(ac);
   const stallRelief = (isCarrier && typeof LOW_SPEED_STABILITY_SPEC !== 'undefined') ? LOW_SPEED_STABILITY_SPEC.stallDropRelief : 1.0;
   let clVal;
   if (aa <= effStall) clVal = cl0 + aero.clA * a;
@@ -1521,6 +2059,9 @@ function clOf(a, gear, aero, ac, p) {
       clVal *= 1 + (ef.highAlphaLiftBonus - 1) * alphaFrac;
     }
   }
+  if (carrierApproach && typeof CARRIER_TRAIT_SPEC !== 'undefined') {
+    clVal *= (CARRIER_TRAIT_SPEC.approachLiftMul || 1.14);
+  }
   return clVal;
 }
 
@@ -1528,7 +2069,19 @@ function stepPlayer(W, p, inp, dt) {
   p.t += dt;
   const sys = (typeof initSubsystems === 'function') ? initSubsystems(p) : null;
   if (sys) {
-    if (sys.computer.dead) p.fcs = false;
+    if (sys.computer.dead) {
+      p.fcs = false;
+      if (p.tfrOn) {
+        p.tfrOn = false;
+        call(W, 'TFR OFFLINE — FCS COMPUTER DESTROYED', '#ff4a4a');
+        msg(W, '비행제어 컴퓨터(FCS) 완파로 지형추적 레이더(TFR)가 강제 해제되었습니다!', 3.2);
+      }
+    }
+    if (sys.radome.dead && p.tfrOn) {
+      p.tfrOn = false;
+      call(W, 'TFR OFFLINE — RADOME DESTROYED', '#ff4a4a');
+      msg(W, '레이돔 완파로 지형추적 레이더(TFR)가 강제 해제되었습니다!', 3.2);
+    }
     // 동체 손상 30% 이상 시 연료 누설 (Fuel Leak: 초당 3~18 lb 누설)
     if (!p.onGround && sys.fuselage.sev > 0 && p.fuel > 0) {
       p.fuel = Math.max(0, p.fuel - (3.0 + 15.0 * sys.fuselage.sev) * dt);
@@ -1580,7 +2133,20 @@ function stepPlayer(W, p, inp, dt) {
     const maxStep = p.ac.swing.rate * dt;
     p.sweep += clamp(p.sweepTarget - p.sweep, -maxStep, maxStep);
   }
-  if (p.ac.hasViff) { // F-35B 3베어링 회전 노즐 & 리프트 팬 액추에이터: 목표 각도(0° / 45° / 90°)로 초당 viffRate(40°)씩 실제 회전!
+  if (p.ac.hasViff) { // STOVL / VIFF 회전 노즐 액추에이터: 목표 각도로 초당 viffRate°씩 실제 회전 (F-35B 205kt 초과 보호 자동복귀 포함)
+    if (p.viffLockoutT > 0) p.viffLockoutT = Math.max(0, p.viffLockoutT - dt);
+    const curSpdKtViff = V.len(p.vel) * 1.94384;
+    const autoRetractKt = (typeof p.ac.viffAutoRetractKt === 'number')
+      ? p.ac.viffAutoRetractKt
+      : ((typeof p.ac.viffMaxKt === 'number') ? p.ac.viffMaxKt + 5 : null);
+    if (autoRetractKt != null && !p.onGround && (p.viffTarget || 0) > 0 && curSpdKtViff > autoRetractKt) {
+      p.viffIdx = 0;
+      p.viffTarget = 0;
+      p.viffLockoutT = 2.6;
+      if (typeof beep === 'function') beep(300, 0.14, 0.05);
+      call(W, `STOVL AUTO-RETRACT — ${Math.round(curSpdKtViff)}KT > ${autoRetractKt}KT`, '#ff9a3c');
+      msg(W, `F-35B 리프트 팬 고속 보호 인터록(${Math.round(curSpdKtViff)}kt > ${autoRetractKt}kt) — 노즐 0° 순항 모드 자동 복귀`, 3.2);
+    }
     const vRate = (p.ac.viffRate || 40) * dt;
     const targetAng = p.viffTarget || 0;
     const curAng = p.viffAngle || 0;
@@ -1645,10 +2211,45 @@ function stepPlayer(W, p, inp, dt) {
     highAltLiftMul = Math.min(efSpec.highAltCap || 1.15, 1 + altLoss * (efSpec.highAltRetention || 0.15) * highAltFade);
   }
 
-  const geLiftMul = 1 + atkGroundEffect * ((typeof ATTACK_ARMOR_SPEC !== 'undefined' && ATTACK_ARMOR_SPEC.groundEffectLiftBoost) || 0.14);
-  const cl = clOf(aoa, p.gear, sw, ac, p) * geLiftMul;
-  const L = q * ac.S * cl * highAltLiftMul, Fs = -q * ac.S * 1.0 * beta;
   const M = spd / soundSpd(alt);
+  // 익형(Wing Planform) 공력 + 6세대 기체별 고유 특성 실시간 평가
+  const wingAero = (typeof evalWingPlanformAero === 'function')
+    ? evalWingPlanformAero(ac.key, M, aoa * R2D, p.sweep, ac)
+    : { liftMul: 1, stallBonusDeg: 0, inducedDragMul: 1, waveDragMul: 1, extraCd: 0, pitchMul: 1, rollMul: 1, flutter: 0 };
+  p.wingAero = wingAero;
+  let g6TgtDistM = 999999;
+  if (typeof GEN6_TRAIT_SPEC !== 'undefined' && GEN6_TRAIT_SPEC[ac.key]) {
+    const rTgtId = p.radar && (p.radar.tgt != null ? p.radar.tgt : (p.radar.sttSet && p.radar.sttSet[0]));
+    const rTr = (rTgtId != null && p.radar && p.radar.tracks) ? p.radar.tracks[rTgtId] : null;
+    if (rTr && rTr.e && rTr.e.alive && rTr.e.pos) {
+      g6TgtDistM = V.dist(p.pos, rTr.e.pos);
+    } else if (W) {
+      for (const e of [...(W.escorts || []), ...(W.bombers || [])]) {
+        if (!e || !e.alive || !e.pos) continue;
+        const dE = V.dist(p.pos, e.pos);
+        if (dE < g6TgtDistM) g6TgtDistM = dE;
+      }
+    }
+    p._gen6TgtDistM = g6TgtDistM;
+  }
+  const gen6Trait = (typeof evalGen6Trait === 'function')
+    ? evalGen6Trait(ac.key, {
+        override: p.gen6Override || 'AUTO',
+        mach: M,
+        altM: alt,
+        aoaDeg: aoa * R2D,
+        ab: !!(!ac.noAb && p.abToggle && p.thr >= 0.5 - 1e-6 && p.fuel > 0),
+        thr: p.thr,
+        tgtDistM: g6TgtDistM,
+      })
+    : null;
+  p.gen6Trait = gen6Trait;
+  const g6m = (gen6Trait && gen6Trait.mods) || null;
+  p.wingFlutter = p.onGround ? 0 : Math.max(0, (wingAero.flutter || 0) * (1 - (g6m ? (g6m.flutterRelief || 0) : 0)));
+
+  const geLiftMul = 1 + atkGroundEffect * ((typeof ATTACK_ARMOR_SPEC !== 'undefined' && ATTACK_ARMOR_SPEC.groundEffectLiftBoost) || 0.14);
+  const cl = clOf(aoa, p.gear, sw, ac, p) * geLiftMul * (wingAero.liftMul || 1.0);
+  const L = q * ac.S * cl * highAltLiftMul, Fs = -q * ac.S * 1.0 * beta;
   const ag = storesAgility(p);                                  // 무장 장착 둔화 및 기생항력 (투하/발사하면 실시간 회복)
   const stDrag = ag.stDrag || 0;                                // 외부 장착물 항력 (HARD/ACE에서는 외부 미사일 항력도 포함)
   // 미션4 협곡 저고도 항력 완화
@@ -1660,84 +2261,120 @@ function stepPlayer(W, p, inp, dt) {
   const geInducedDragMul = 1 - atkGroundEffect * ((typeof ATTACK_ARMOR_SPEC !== 'undefined' && ATTACK_ARMOR_SPEC.groundEffectDragCut) || 0.38);
   const spdAg = (typeof calcSpeedAgility === 'function') ? calcSpeedAgility(ac, spd * 1.944) : { turnMul: 1, rollMul: 1, dragMul: 1, closeness: 0, optKt: 420 };
   p.spdAgility = spdAg;
-  const inducedCd = ac.k * cl * cl * (efSpec.turnDragMul || 1.0) * geInducedDragMul * (spdAg.dragMul || 1.0);
-  const isSc = !!(ac.supercruise && (!p.st || !p.st.bomb) && stDrag < 0.006); // 외부 고항력 무장 장착이 없는 F-22A / Su-57 슈퍼크루즈
-  const isInternalClean = !!(STORES.internalAc && STORES.internalAc.includes(ac.key) && stDrag < 0.006); // 내부 무장창 스텔스기(F-35C 포함)는 외부 파일런 조파항력 감소
-  const wcd = waveCD(M, isSc) * (isInternalClean && !isSc ? 0.58 : 1.0);
+  const aoaDegAbs = Math.abs(aoa) * R2D;
+  const highAoaFrac = clamp((aoaDegAbs - 12) / 16, 0, 1);
+  const aoaBleedMul = 1 + highAoaFrac * highAoaFrac * 0.34 * ((typeof getHighAoaBleedMul === 'function' ? getHighAoaBleedMul(ac) : 1.0) - 0.55);
+  const inducedCd = ac.k * cl * cl * (efSpec.turnDragMul || 1.0) * geInducedDragMul * (spdAg.dragMul || 1.0) * aoaBleedMul * (wingAero.inducedDragMul || 1.0) * (g6m ? (g6m.inducedCdMul || 1.0) : 1.0);
+  const isSc = !!(ac.supercruise && (!p.st || !p.st.bomb) && stDrag < 0.006); // 외부 고항력 무장 장착이 없는 슈퍼크루즈
+  const isInternalClean = !!(STORES.internalAc && STORES.internalAc.includes(ac.key) && stDrag < 0.006); // 내부 무장창 스텔스기는 외부 파일런 조파항력 감소
+  const wcd = waveCD(M, isSc, ac) * (isInternalClean && !isSc ? 0.62 : 1.0) * (wingAero.waveDragMul || 1.0) * (g6m ? (g6m.waveCdMul || 1.0) : 1.0);
   const baseStallDrag = (Math.abs(aoa) > (sw.aStall + (p.flapDStall || 0)) && ac.stallDrop) ? 0.085 : 0;
   const deepAoaFrac = clamp((Math.abs(aoa) - 45 * D2R) / (45 * D2R), 0, 1);
   const sinAoa = Math.sin(aoa);
   const revFlowFrac = (!p.onGround && vl < 0) ? clamp(-vl / Math.max(spd, 15), 0, 1) : 0;
   const stallDrag = baseStallDrag + 0.52 * sinAoa * sinAoa * deepAoaFrac + 0.45 * revFlowFrac;
-  const cd = (sw.cd0 + inducedCd) * groundMul + (p.flapDCd || 0) + stDrag + stallDrag + (p.gear ? 0.035 : 0) + wcd + 0.30 * (p.sb || 0);
+  const wingExtraCd = (wingAero.extraCd || 0) * (1 - (g6m ? (g6m.flutterRelief || 0) * 0.65 : 0));
+  const cd = (sw.cd0 + inducedCd) * groundMul + (p.flapDCd || 0) + stDrag + stallDrag + (p.gear ? 0.035 : 0) + wcd + wingExtraCd + 0.30 * (p.sb || 0);
+  // 엔진 생존/가용 효율을 먼저 산출해 TVC·VIFF·추력·연소·열원이 모두 동일한 엔진 상태를 참조하도록 일원화
+  const singleEng = typeof isSingleEngineAc === 'function' && isSingleEngineAc(ac);
+  const effL = sys ? (sys.engL.dead ? 0 : (1 - 0.42 * sys.engL.sev)) : 1;
+  const effR = sys ? (singleEng ? effL : (sys.engR.dead ? 0 : (1 - 0.42 * sys.engR.sev))) : 1;
+  const engMul = singleEng ? effL : 0.5 * (effL + effR);
+  const tvcPowerMul = p.fuel > 0 ? clamp(engMul, 0, 1) : 0;
+
   // 추력편향(TVC, X 토글): 공기력만으로는 못 내는 낮은 속도에서도 스틱 입력에 비례해 최대 ac.tvc.g(7G, fcsG 이하)의 법선 가속을 노즐 힘으로 보충한다
-  // (공기역학적 양력이 이미 그 이상이면 보충 없음 = 고속에서는 일반 기동과 동일). 요 입력은 측면 가속(gYaw). 보충한 만큼 항력이 늘어 에너지를 잃는다.
+  // 단, 실제 엔진 추력(연료 잔존 및 엔진 생존 비율 tvcPowerMul)이 없으면 노즐 추력편향 양력도 발생하지 않는다!
   let tvcA = 0, tvcY = 0;
   const aoaLimOn = !!(ac.hasAoaLimiter && p.aoaLimActive && !p.onGround);
-  if (aoaLimOn) {
+  if (aoaLimOn && tvcPowerMul > 0.01) {
     const limSpec = typeof AOA_LIMITER_SPEC !== 'undefined' ? AOA_LIMITER_SPEC : { maxG: 20, drag: 0.055 };
-    const gp = limSpec.maxG * G0, gn = (limSpec.maxG * 0.55) * G0, stk = clamp(inp.pitch, -1, 1), aero = L / m;
+    const gp = limSpec.maxG * G0 * tvcPowerMul, gn = (limSpec.maxG * 0.55) * G0 * tvcPowerMul, stk = clamp(inp.pitch, -1, 1), aero = L / m;
     tvcA = stk > 0 ? Math.max(0, stk * gp - Math.max(aero, 0)) : stk < 0 ? Math.min(0, stk * gn - Math.min(aero, 0)) : 0;
-    tvcY = clamp(inp.yaw, -1, 1) * 5.0 * G0;
-  } else if (p.tvcOn && ac.tvc) {
-    const gp = Math.min(ac.tvc.g, ac.fcsG) * G0, gn = Math.min(ac.tvc.gNeg, ac.fcsG) * G0, stk = clamp(inp.pitch, -1, 1), aero = L / m;
+    tvcY = clamp(inp.yaw, -1, 1) * 5.0 * G0 * tvcPowerMul;
+  } else if (p.tvcOn && ac.tvc && tvcPowerMul > 0.01) {
+    const gp = Math.min(ac.tvc.g, ac.fcsG) * G0 * tvcPowerMul, gn = Math.min(ac.tvc.gNeg, ac.fcsG) * G0 * tvcPowerMul, stk = clamp(inp.pitch, -1, 1), aero = L / m;
     tvcA = stk > 0 ? Math.max(0, stk * gp - Math.max(aero, 0)) : stk < 0 ? Math.min(0, stk * gn - Math.min(aero, 0)) : 0;
-    tvcY = clamp(inp.yaw, -1, 1) * ac.tvc.gYaw * G0;
+    tvcY = clamp(inp.yaw, -1, 1) * ac.tvc.gYaw * G0 * tvcPowerMul;
   }
   const tvcDragCoeff = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.drag) || 0.055) : (ac.tvc ? ac.tvc.drag : 0);
   const tvcDrag = (Math.abs(tvcA) + Math.abs(tvcY)) * m * tvcDragCoeff;
   const D = q * ac.S * cd + tvcDrag;
-  // 추력/연료 (애프터버너 토글식: 스로틀 50% 이상에서만 가동 가능, 미만으로 내리면 자동 해제)
+
+  // 추력/연료 (좌·우 엔진 독립 애프터버너 점화: 쌍발기에서 한쪽 엔진만 60%+ 손상돼도 정상 쪽 엔진은 AB 가동 가능!)
   const t = p.thr;
   if (ac.noAb) p.abToggle = false;
   if (t < 0.5 - 1e-6 && p.abToggle) {
     p.abToggle = false;
     msg(W, 'AFTERBURNER OFF (스로틀 50% 미만 자동 해제)', 1.5);
   }
-  const engAbBlocked = !!(sys && (sys.engL.ratio >= 0.60 || sys.engR.ratio >= 0.60));
+  const abBlockRatio = (typeof SUBSYS_SPEC !== 'undefined' && SUBSYS_SPEC.abBlockRatio != null) ? SUBSYS_SPEC.abBlockRatio : 0.60;
+  const canAbL = !ac.noAb && (!sys || (!sys.engL.dead && sys.engL.ratio < abBlockRatio));
+  const canAbR = singleEng ? canAbL : (!ac.noAb && (!sys || (!sys.engR.dead && sys.engR.ratio < abBlockRatio)));
+  const engAbBlocked = !(canAbL || canAbR);
   if (engAbBlocked && p.abToggle) {
     p.abToggle = false;
-    msg(W, 'AFTERBURNER FAIL (엔진 60%+ 손상으로 애프터버너 점화 불가)', 2.0);
+    msg(W, singleEng
+      ? 'AFTERBURNER FAIL (단발 엔진 60%+ 손상으로 애프터버너 점화 불가)'
+      : 'AFTERBURNER FAIL (양쪽 엔진 모두 60%+ 손상으로 애프터버너 점화 불가)', 2.0);
   }
-  p.ab = !!(!ac.noAb && !engAbBlocked && p.abToggle && t >= 0.5 - 1e-6 && p.fuel > 0);
-  p.heat = p.ab ? 2.2 : (0.75 + 0.45 * t);
-  let T = 0, burn = 0;
-  if (p.fuel > 0) {
-    const altFactor = Math.pow(rho / 1.225, 0.7);
+  const wantAb = !!(!ac.noAb && !engAbBlocked && p.abToggle && t >= 0.5 - 1e-6 && p.fuel > 0);
+  p.abL = !!(wantAb && canAbL);
+  p.abR = !!(wantAb && canAbR);
+  p.ab = !!(p.abL || p.abR);
+
+  // IR 열원(heat): 실제 가동 중인 엔진 생존 효율 및 좌·우 독립 AB 상태 반영 (전 엔진 정지 또는 연료 고갈 시 냉각 바닥값 0.22)
+  if (p.fuel <= 0 || engMul <= 0.001) {
+    p.heat = 0.22;
+  } else if (singleEng) {
+    p.heat = p.abL ? (2.2 * clamp(0.65 + 0.35 * effL, 0.5, 1)) : ((0.75 + 0.45 * t) * clamp(0.45 + 0.55 * effL, 0.25, 1));
+  } else {
+    const heatL = effL <= 0.001 ? 0.11 : (p.abL ? (1.1 * clamp(0.65 + 0.35 * effL, 0.5, 1)) : ((0.375 + 0.225 * t) * clamp(0.45 + 0.55 * effL, 0.25, 1)));
+    const heatR = effR <= 0.001 ? 0.11 : (p.abR ? (1.1 * clamp(0.65 + 0.35 * effR, 0.5, 1)) : ((0.375 + 0.225 * t) * clamp(0.45 + 0.55 * effR, 0.25, 1)));
+    p.heat = heatL + heatR;
+  }
+  if (g6m && g6m.heatMul && g6m.heatMul !== 1.0 && p.fuel > 0 && engMul > 0.001) {
+    p.heat = Math.max(0.22, p.heat * g6m.heatMul);
+  }
+
+  let T = 0, burn = 0, tL = 0, tR = 0;
+  const altExp = 0.7 * (1 - clamp((g6m && g6m.altDecayRelief) || 0, 0, 0.65));
+  const altFactor = Math.pow(rho / 1.225, altExp);
+  const g6SupBlend = clamp((M - 0.90) / 0.55, 0, 1);
+  const g6ThrustMul = g6m ? ((g6m.thrustMul || 1.0) * (1 + ((g6m.supThrustMul || 1.0) - 1) * g6SupBlend)) : 1.0;
+  const g6BurnMul = g6m ? (g6m.burnMul || 1.0) : 1.0;
+  if (p.fuel > 0 && engMul > 0.001) {
+    // Dry/Wet 기준 추력 및 연료 소모율 각각 계산 후 좌·우 엔진별 독립 합산 (정상 기체는 기존과 100% 동일)
+    const ramDry = isSc
+      ? (1 + 0.50 * clamp(M - 0.4, 0, 1.3))
+      : (1 + 0.22 * clamp(M - 0.4, 0, 0.50)) * clamp(1 - 3.5 * Math.max(0, M - 0.92), 0.15, 1);
+    const dfDry = altFactor * ramDry;
+    const dryFullT = ac.dryN * (0.04 + 0.96 * t) * dfDry * g6ThrustMul;
+    const dryFullBurn = ac.burnDry * (0.12 + 0.88 * t) * g6BurnMul;
+
+    let wetFullT = dryFullT, wetFullBurn = dryFullBurn;
     if (p.ab) {
-      // 애프터버너 ON (스로틀 50%~100% 구간에서 AB 점화: 추력 대폭 상승 + 연료 소비 급증)
-      // 슈퍼크루즈 기체는 초음속 흡입구 효율이 높아 AB 가동 시에도 램 추력 보너스(0.55)를 온전히 받도록 보정
       const abFrac = clamp((t - 0.5) / 0.5, 0, 1);
       const ramWet = isSc ? (1 + 0.55 * clamp(M - 0.4, 0, 1.8)) : (1 + 0.45 * clamp(M - 0.4, 0, 1.6));
       const dfWet = altFactor * ramWet;
       const baseDryAt50 = ac.dryN * (0.04 + 0.96 * 0.5) * dfWet;
       const wetMin = Math.max(baseDryAt50 * 1.25, ac.wetN * 0.76 * dfWet);
       const wetMax = ac.wetN * dfWet;
-      T = wetMin + (wetMax - wetMin) * abFrac;
-      burn = ac.burnDry * ac.abMul * (0.75 + 0.25 * abFrac);
+      wetFullT = (wetMin + (wetMax - wetMin) * abFrac) * g6ThrustMul;
+      wetFullBurn = ac.burnDry * ac.abMul * (0.75 + 0.25 * abFrac) * g6BurnMul;
+    }
+
+    if (singleEng) {
+      tL = (p.abL ? wetFullT : dryFullT) * effL;
+      tR = 0;
+      T = tL;
+      burn = (p.abL ? wetFullBurn : dryFullBurn) * effL;
     } else {
-      // 애프터버너 OFF: 스로틀 0~100% 전 구간을 순수 밀파워(Dry 추력 0~100%)로 사용
-      // 일반 기체는 천음속(M>0.92)에서 드라이 램 추력 한계로 M0.95~0.98에서 정체되며, F-22A/Su-57(supercruise)은 100% 밀파워로 음속 돌파 가능!
-      const ramDry = isSc
-        ? (1 + 0.50 * clamp(M - 0.4, 0, 1.3))
-        : (1 + 0.22 * clamp(M - 0.4, 0, 0.50)) * clamp(1 - 3.5 * Math.max(0, M - 0.92), 0.15, 1);
-      const dfDry = altFactor * ramDry;
-      T = ac.dryN * (0.04 + 0.96 * t) * dfDry;
-      burn = ac.burnDry * (0.12 + 0.88 * t);
+      tL = 0.5 * (p.abL ? wetFullT : dryFullT) * effL;
+      tR = 0.5 * (p.abR ? wetFullT : dryFullT) * effR;
+      T = tL + tR;
+      burn = 0.5 * ((p.abL ? wetFullBurn : dryFullBurn) * effL + (p.abR ? wetFullBurn : dryFullBurn) * effR);
     }
-    if (sys) {
-      const effL = sys.engL.dead ? 0 : (1 - 0.42 * sys.engL.sev);
-      const effR = sys.engR.dead ? 0 : (1 - 0.42 * sys.engR.sev);
-      const engMul = 0.5 * (effL + effR);
-      T *= engMul;
-      burn *= Math.max(0.15, engMul);
-      // 손상된 엔진에서 검은 연기 트레일 생성
-      if (!p.onGround && (sys.engL.sev > 0.15 || sys.engR.sev > 0.15) && (((p.t * 18) | 0) !== (((p.t - dt) * 18) | 0))) {
-        const smokeX = (sys.engL.sev >= sys.engR.sev ? -1.2 : 1.2);
-        const sPos = V.add(V.madd(p.pos, p.f, -9), V.mul(p.r, smokeX));
-        W.decoys.push({ type: 'chaff', pos: sPos, vel: V.mul(p.vel, 0.25), t: 0, life: 0.7, alive: true, heat: 0, ownerId: p.id });
-      }
-    }
+
     let remBurn = burn * dt;
     if (p.hasDropTank && (p.extFuel || 0) > 0) {
       if (p.extFuel >= remBurn) {
@@ -1755,13 +2392,25 @@ function stepPlayer(W, p, inp, dt) {
     }
     if (remBurn > 0) p.fuel = Math.max(0, p.fuel - remBurn);
   }
+
+  // 손상된 엔진에서 검은 연기 트레일 생성 (양쪽 모두 손상 시 좌·우 노즐에서 각각 독립 분출)
+  if (sys && !p.onGround && (((p.t * 18) | 0) !== (((p.t - dt) * 18) | 0))) {
+    if (sys.engL.sev > 0.15) {
+      const sPosL = V.add(V.madd(p.pos, p.f, -9), V.mul(p.r, singleEng ? 0 : -1.2));
+      W.decoys.push({ type: 'chaff', pos: sPosL, vel: V.mul(p.vel, 0.25), t: 0, life: 0.7, alive: true, heat: 0, ownerId: p.id });
+    }
+    if (!singleEng && sys.engR.sev > 0.15) {
+      const sPosR = V.add(V.madd(p.pos, p.f, -9), V.mul(p.r, 1.2));
+      W.decoys.push({ type: 'chaff', pos: sPosR, vel: V.mul(p.vel, 0.25), t: 0, life: 0.7, alive: true, heat: 0, ownerId: p.id });
+    }
+  }
+
   // F-35B STOVL/VIFF: 노즐이 꺾이는 동안 리프트 팬(LiftFan) 클러치가 연결되어 최대 STOVL 추력(stovlMaxN)을 내며,
   // 실제 추력 벡터가 기수 전방(cos θ)과 기체 상방(sin θ)으로 분해되어 이동한다!
   const viffRad = (p.viffAngle || 0) * D2R;
   const viffSin = Math.sin(viffRad), viffCos = Math.cos(viffRad);
-  if (p.ac.hasViff && p.viffAngle > 0.5 && p.fuel > 0 && p.ac.stovlMaxN) {
-    const altFactor = Math.pow(rho / 1.225, 0.7);
-    const stovlT = p.ac.stovlMaxN * (0.08 + 0.92 * t) * altFactor * (sys ? 0.5 * ((sys.engL.dead ? 0 : 1 - 0.42 * sys.engL.sev) + (sys.engR.dead ? 0 : 1 - 0.42 * sys.engR.sev)) : 1);
+  if (p.ac.hasViff && p.viffAngle > 0.5 && p.fuel > 0 && p.ac.stovlMaxN && engMul > 0.001) {
+    const stovlT = p.ac.stovlMaxN * (0.08 + 0.92 * t) * altFactor * engMul;
     const blend = clamp(p.viffAngle / 45, 0, 1);
     T = T * (1 - blend) + Math.max(T, stovlT) * blend;
   }
@@ -1778,11 +2427,11 @@ function stepPlayer(W, p, inp, dt) {
   const zeroLag = typeof hasZeroControlLag === 'function' && hasZeroControlLag(ac);
   if (!p.onGround) {
     // 함재기 전용 저속 안정성: 저속 어프로치/선회 영역에서도 조종면 효율 하한(0.56)과 반응 속도(82m/s 만점)를 높게 유지
-    const viffFrac = p.ac.hasViff ? clamp((p.viffAngle || 0) / 45, 0, 1) : 0;
+    const viffFrac = (p.ac.hasViff && tvcPowerMul > 0.05) ? clamp((p.viffAngle || 0) / 45, 0, 1) : 0;
     const minEff = viffFrac > 0.05 ? Math.max(0.56, 0.88 * viffFrac) : ((isCarrier && typeof LOW_SPEED_STABILITY_SPEC !== 'undefined') ? LOW_SPEED_STABILITY_SPEC.minControlEff : 0.15);
     const fullSpd = (isCarrier && typeof LOW_SPEED_STABILITY_SPEC !== 'undefined') ? LOW_SPEED_STABILITY_SPEC.fullEffSpd : 120;
     const baseEff = clamp(spd / fullSpd, minEff, 1);
-    const eff = (p.tvcOn || viffFrac > 0.2) ? Math.max(baseEff, 0.85 + 0.25 * viffFrac) : baseEff;
+    const eff = ((p.tvcOn && tvcPowerMul > 0.05) || viffFrac > 0.2) ? Math.max(baseEff, (0.85 + 0.25 * viffFrac) * tvcPowerMul) : baseEff;
     const effY = (p.tvcOn && !aoaLimOn && ac.tvc && ac.tvc.gYaw <= 0) ? baseEff : eff;
     const rss = typeof RSS_PROFILE !== 'undefined' ? RSS_PROFILE[ac.key] : null;
     const fcsOffBoost = (!p.fcs && rss) ? rss.pitchBoost : 1.0;
@@ -1792,15 +2441,21 @@ function stepPlayer(W, p, inp, dt) {
     const tfrBoost = (p.hasTfr && p.tfrOn && !p.onGround && typeof TFR_SPEC !== 'undefined') ? (TFR_SPEC.turnBoost || 1.24) : 1.0;
     const flapTurn = (p.flapTurnMul || 1.0) * tfrBoost;
 
-    // 3단계 조종사 G-LOC 생리학 (1단계 시야 암전 -> 2단계 조종 둔화 -> 3단계 장시간 초과 시 일시적 조종 불능 2.4s)
+    // 3단계 조종사 G-LOC 생리학 (3~5세대 5.5G / 현실 6세대 14.0G / 가상 6세대 24.0G+ / AoA 리미터 해제 중 완전 면역)
     const glocOn = !(typeof window !== 'undefined' && window.USER_SETTINGS && window.USER_SETTINGS.glocEnabled === false)
       && !W.god && !W.arenaGod && !p.onGround && !ac.isAc130;
     if (glocOn) {
+      const gp = getGlocProfile(ac, aoaLimOn, p);
       if (p.gLocProtectT > 0) p.gLocProtectT = Math.max(0, p.gLocProtectT - dt);
-      if (p.gLocT > 0) {
+      if (gp.immune) {
+        p.gLocT = 0;
+        p.gStrain = Math.max(0, (p.gStrain || 0) - 0.36 * gp.recMul * dt);
+        p.negStrain = Math.max(0, (p.negStrain || 0) - 0.48 * gp.recMul * dt);
+        p.gInputMul = 1.0;
+      } else if (p.gLocT > 0) {
         p.gLocT = Math.max(0, p.gLocT - dt);
-        p.gStrain = Math.max(0.28, (p.gStrain || 0) - 0.34 * dt);
-        p.negStrain = Math.max(0.28, (p.negStrain || 0) - 0.38 * dt);
+        p.gStrain = Math.max(0.28, (p.gStrain || 0) - 0.34 * gp.recMul * dt);
+        p.negStrain = Math.max(0.28, (p.negStrain || 0) - 0.38 * gp.recMul * dt);
         p.gInputMul = 0;
         if (p.gLocT <= 0) {
           p.gLocProtectT = 1.6;
@@ -1808,21 +2463,20 @@ function stepPlayer(W, p, inp, dt) {
           p.negStrain = Math.min(p.negStrain || 0, 0.32);
         }
       } else {
-        const aoaMit = aoaLimOn ? 0.38 : 1.0;
         const glocDiffMul = (typeof DIFF !== 'undefined' && DIFF.key === 'easy') ? 0.72
           : (typeof DIFF !== 'undefined' && DIFF.key === 'normal') ? 0.85
           : (typeof DIFF !== 'undefined' && DIFF.key === 'hard') ? 0.93 : 1.0;
-        if (p.G > 5.5 && !(p.gLocProtectT > 0)) {
-          const ratePos = Math.pow((p.G - 5.2) / 4.2, 1.55) * 0.24 * aoaMit * glocDiffMul;
+        if (p.G > gp.posOnset && !(p.gLocProtectT > 0)) {
+          const ratePos = Math.pow((p.G - (gp.posOnset - 0.3)) / gp.posDiv, 1.55) * 0.24 * gp.strainMul * glocDiffMul;
           p.gStrain = clamp((p.gStrain || 0) + ratePos * dt, 0, 1);
-        } else if (p.G <= 4.9) {
-          p.gStrain = Math.max(0, (p.gStrain || 0) - 0.36 * dt);
+        } else if (p.G <= gp.posOnset - 0.6) {
+          p.gStrain = Math.max(0, (p.gStrain || 0) - 0.36 * gp.recMul * dt);
         }
-        if (p.G < -2.2 && !(p.gLocProtectT > 0)) {
-          const rateNeg = Math.pow((-p.G - 1.9) / 2.2, 1.45) * 0.34 * glocDiffMul;
+        if (p.G < gp.negOnset && !(p.gLocProtectT > 0)) {
+          const rateNeg = Math.pow((-p.G - (-gp.negOnset - 0.3)) / gp.negDiv, 1.45) * 0.34 * gp.strainMul * glocDiffMul;
           p.negStrain = clamp((p.negStrain || 0) + rateNeg * dt, 0, 1);
-        } else if (p.G >= -1.6) {
-          p.negStrain = Math.max(0, (p.negStrain || 0) - 0.48 * dt);
+        } else if (p.G >= gp.negOnset + 0.6) {
+          p.negStrain = Math.max(0, (p.negStrain || 0) - 0.48 * gp.recMul * dt);
         }
         if ((p.gStrain >= 1.0 || p.negStrain >= 1.0) && !(p.gLocProtectT > 0)) {
           p.gLocT = 2.4;
@@ -1841,11 +2495,20 @@ function stepPlayer(W, p, inp, dt) {
     const effPitch = inp.pitch * gMul;
     const effRoll = inp.roll * gMul;
     const effYaw = inp.yaw * gMul;
-    const saTurn = spdAg.turnMul || 1.0;
-    const saRoll = spdAg.rollMul || 1.0;
+    const coreTurnMul = (ac.key === 'adf11f' && p.ravenCoreDetached && typeof RAVEN_CORE_SPEC !== 'undefined') ? (RAVEN_CORE_SPEC.turnMul || 1.28) : 1.0;
+    const coreRollMul = (ac.key === 'adf11f' && p.ravenCoreDetached && typeof RAVEN_CORE_SPEC !== 'undefined') ? (RAVEN_CORE_SPEC.rollMul || 1.32) : 1.0;
+    const saTurn = (spdAg.turnMul || 1.0) * (wingAero.pitchMul || 1.0) * (g6m ? (g6m.turnMul || 1.0) : 1.0) * coreTurnMul;
+    const saRoll = (spdAg.rollMul || 1.0) * (wingAero.rollMul || 1.0) * (g6m ? (g6m.rollMul || 1.0) : 1.0) * coreRollMul;
     wp = effPitch * ac.pr * eff * ag.pitch * fcsOffBoost * limPitchMul * flapTurn * saTurn * Math.sqrt(highAltLiftMul);
     wr = effRoll * ac.rr * eff * ag.roll * sw.rollMul * limRollMul * saRoll;
     wy = effYaw * ac.yr * effY * ag.yaw * limYawMul * (0.5 + 0.5 * saTurn);
+    // 전진익 초음속 공탄성 플러터 / 직선익 임계마하 / 가변익 미후퇴 고속 버페팅 진동
+    if (p.wingFlutter > 0.05) {
+      const fl = p.wingFlutter;
+      wp += Math.sin(p.t * 34.0) * 0.075 * fl;
+      wr += Math.cos(p.t * 27.5) * 0.145 * fl;
+      wy += Math.sin(p.t * 21.3) * 0.040 * fl;
+    }
 
     const effFcsG = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxG) || 20) : ac.fcsG;
     const fcsAoA = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxAoA) || 78 * D2R) : Math.min(ac.fcsAoA + (p.flapDStall || 0), sw.maxAoA + (p.flapDStall || 0) - 1 * D2R);
@@ -1917,29 +2580,36 @@ function stepPlayer(W, p, inp, dt) {
         wr += diffSev * (p.fcs && !sys.computer.dead ? 0.22 : 0.65);
       }
 
-      // 쌍발기 좌우 엔진 손상 불균형 시 비대칭 추력 요잉(Yaw) 토크 발생
-      if (!(typeof isSingleEngineAc === 'function' && isSingleEngineAc(ac)) && t > 0.1) {
-        const effL = sys.engL.dead ? 0 : (1 - 0.42 * sys.engL.sev);
-        const effR = sys.engR.dead ? 0 : (1 - 0.42 * sys.engR.sev);
-        if (Math.abs(effL - effR) > 0.04) {
-          const yawAsym = (effL - effR) * t * (p.ab ? 0.38 : 0.22);
+      // 쌍발기 좌우 엔진 실제 추력 차(편측 AB 점화·편측 손상/완파 포함) 기반 비대칭 요잉(Yaw) 토크 발생
+      if (!singleEng && p.fuel > 0) {
+        const refSideT = Math.max(1, 0.5 * ac.dryN * altFactor);
+        const thrustAsym = clamp((tL - tR) / refSideT, -1.8, 1.8);
+        if (Math.abs(thrustAsym) > 0.04) {
+          const yawAsym = thrustAsym * 0.24;
           wy += yawAsym * (p.fcs && !sys.computer.dead ? 0.32 : 1.0);
         }
       }
     }
 
-    // 무장 비대칭 투하 롤 모멘트 트림 감쇠 및 반영
+    // 무장 비대칭 투하 롤 모멘트 트림 감쇠 및 커스텀 비대칭 파일런 정적 롤 편향 반영
     if (p.asymRollTrim) {
       wr += p.asymRollTrim;
       const trimRecoverRate = isAtk ? 3.8 : (p.fcs ? 1.8 : 0.55);
       p.asymRollTrim *= Math.exp(-trimRecoverRate * dt);
       if (Math.abs(p.asymRollTrim) < 0.002) p.asymRollTrim = 0;
     }
+    if (p.pylonItems && p.hasDropTank) recalcPlayerPylonState(p);
+    if (p.staticAsymMomentLb && Math.abs(p.staticAsymMomentLb) > 40) {
+      // 좌측이 무거우면(netMoment < 0) 좌측(+wr: 왼쪽 날개 처짐)으로, 우측이 무거우면(> 0) 우측(-wr)으로 정적 롤 편향
+      const staticBias = clamp(-(p.staticAsymMomentLb || 0) / Math.max(12000, (p.ac.emptyLb || 25000) * 0.95), -0.18, 0.18) * (isAtk ? 0.28 : 1.0);
+      wr += staticBias;
+    }
 
     // 실측 자료 기반 기관포 사격 반동 토크(장착 오프셋) 및 고주파 기수 진동 + 공격기 PAC(Precision Attitude Control) 85% 자동 보완
     if (p.gunRecoilActive && p.gunSpec) {
       const gs = p.gunSpec;
-      const pacMul = isAtk ? (1 - ((typeof ATTACK_ARMOR_SPEC !== 'undefined' && ATTACK_ARMOR_SPEC.pacRecoilComp) || 0.85)) : 1.0;
+      const g6Recoil = (g6m && g6m.recoilMul != null) ? g6m.recoilMul : 1.0;
+      const pacMul = (isAtk ? (1 - ((typeof ATTACK_ARMOR_SPEC !== 'undefined' && ATTACK_ARMOR_SPEC.pacRecoilComp) || 0.85)) : 1.0) * g6Recoil;
       const massNorm = 11000 / Math.max(8000, m);
       // 장착 위치 오프셋(yOff: 수직 오프셋 -> 피치 모멘트, xOff: 좌우 오프셋 -> 요잉/롤 모멘트)
       const pitchTorque = (gs.yOff || 0) * (gs.recoilN / 22000) * 0.42 * massNorm * pacMul;
@@ -1962,7 +2632,9 @@ function stepPlayer(W, p, inp, dt) {
     rotateBasis(p, [-p.w[0], p.w[1], -p.w[2]], dt);
   }
 
-  // 지상 마찰/조향 (항모 어레스팅 와이어 감속 & 볼터 무감속 복행 연동)
+  // 지상 마찰/조향 (항모 어레스팅 와이어 감속 & 지상 비상 어레스팅 제동 & 볼터 무감속 복행 연동)
+  const isCarrierAc = typeof isCarrierCapableAc === 'function' && isCarrierCapableAc(ac);
+  p.carrierHookEngaged = false;
   if (p.onGround) {
     const fh = V.norm([p.f[0], 0, p.f[2]]);
     let sf = Math.max(0, V.dot(p.vel, fh));
@@ -1971,6 +2643,7 @@ function stepPlayer(W, p, inp, dt) {
       sf = Math.max(sf, 78);
     } else if (p.carrierWire && !p.carrierTrapDone) {
       // 어레스팅 와이어 포착(1~4번 표준 감속, 5번 와이어는 조금 느린 감속)
+      p.carrierHookEngaged = true;
       const wDecel = p.carrierWire.decelRate || 88;
       sf = Math.max(0, sf - wDecel * dt);
       if (sf <= 0.5 && typeof completeCarrierWireTrap === 'function') {
@@ -1978,7 +2651,10 @@ function stepPlayer(W, p, inp, dt) {
         completeCarrierWireTrap(W, p);
       }
     } else {
-      sf = Math.max(0, sf - (0.025 * G0 + (p.brake ? 0.5 * G0 : 0)) * dt);
+      const hookActive = !!(isCarrierAc && p.brake && sf > 0.5 && sf < 72 && typeof CARRIER_TRAIT_SPEC !== 'undefined');
+      if (hookActive) p.carrierHookEngaged = true;
+      const brakeDecel = p.brake ? (0.5 * G0 * (hookActive ? (CARRIER_TRAIT_SPEC.hookBrakeMul || 1.65) : 1.0)) : 0;
+      sf = Math.max(0, sf - (0.025 * G0 + brakeDecel) * dt);
     }
     p.vel = [fh[0] * sf, p.vel[1], fh[2] * sf];
     let yaw = Math.atan2(p.f[0], p.f[2]), pit = Math.asin(clamp(p.f[1], -1, 1));
@@ -1995,19 +2671,36 @@ function stepPlayer(W, p, inp, dt) {
   // 적분: F-35B 노즐 각도(p.viffAngle)에 따라 실제 추력 벡터가 기수(p.f * cos θ)와 상방(p.u * sin θ)으로 회전!
   // 또한 리프트 팬 가동 시 흡입구 모멘텀 항력(Ram Intake Drag)이 발생하여 공중 VIFF 시 강력한 급제동 효과를 발휘하고,
   // 호버링/수직 착륙 중(viffAngle >= 60°)에는 과도한 상승/하강 속도를 부드럽게 감쇠해 정밀 수직 착륙을 돕는다.
-  const netT = T - (!p.onGround && p.gunRecoilActive ? (p.gunRecoilN || 0) : 0);
-  const netFwdT = netT * viffCos;
+  const g6RecoilForce = (g6m && g6m.recoilMul != null) ? g6m.recoilMul : 1.0;
+  const netT = T - (!p.onGround && p.gunRecoilActive ? (p.gunRecoilN || 0) * g6RecoilForce : 0);
+  const carrierLaunchMul = (p.onGround && p.thr >= 0.8 && spd < 62 && isCarrierAc && typeof CARRIER_TRAIT_SPEC !== 'undefined')
+    ? (CARRIER_TRAIT_SPEC.launchThrustMul || 1.16)
+    : 1.0;
+  const netFwdT = netT * viffCos * carrierLaunchMul;
   let netUpT = netT * viffSin;
   if (!p.onGround && p.ac.hasViff && p.viffAngle >= 55 && spd < 75) {
     // 저속 호버링(VTOL) 구간에서 스로틀 미세 조절만으로 부드럽게 호버링·수직 강하할 수 있도록 수직 속도 댐핑 보조
     const hoverDamp = -p.vel[1] * m * 0.85 * clamp((p.viffAngle - 55) / 35, 0, 1);
     netUpT = Math.max(0, netUpT + hoverDamp);
   }
+  const viffBrakeMul = (p.ac.viffMode === 'COMBAT_VIFF' && (p.viffAngle || 0) >= 75)
+    ? (1.45 + clamp(((p.viffAngle || 0) - 75) / 23, 0, 1) * 0.45)
+    : 1.0;
   const viffRamDrag = (!p.onGround && p.ac.hasViff && p.viffAngle > 1)
-    ? (0.5 * rho * spd * spd * ac.S * 0.26 * viffSin * viffSin + m * spd * 0.22 * viffSin * clamp(spd / 90, 0, 1))
+    ? (0.5 * rho * spd * spd * ac.S * 0.26 * viffSin * viffSin + m * spd * 0.22 * viffSin * clamp(spd / 90, 0, 1)) * viffBrakeMul
     : 0;
+  // 지상 활주(onGround) 및 대형 전략폭격기(B-1B, Tu-22M3, AC-130)는 양력(L)을 기체 상방(p.u) 대신 실제 공기역학대로 속도 벡터에 수직인 방향으로 작용시켜,
+  // 이륙 회전 및 저속 상승 시 L*sin(AoA) 가짜 후방 항력으로 가속이 고착되거나 이륙 직후 실속하는 문제를 방지한다 (전투기 공중 고G 선회 에너지 소모 특성은 그대로 유지).
+  const useTrueLiftDir = p.onGround || ac.key === 'b1b' || ac.key === 'tu22' || ac.key === 'ac130';
+  let liftDir = p.u;
+  if (useTrueLiftDir && spd >= 5) {
+    const vh = V.norm(p.vel);
+    const lu = V.sub(p.u, V.mul(vh, V.dot(p.u, vh)));
+    const ll = V.len(lu);
+    if (ll > 1e-4) liftDir = V.mul(lu, 1 / ll);
+  }
   const F = V.add(
-    V.add(V.mul(p.f, netFwdT), V.mul(p.u, L + m * tvcA + netUpT)),
+    V.add(V.mul(p.f, netFwdT), V.add(V.mul(liftDir, L), V.mul(p.u, m * tvcA + netUpT))),
     V.add(V.mul(p.r, Fs + m * tvcY), V.mul(V.norm(p.vel), -(D + viffRamDrag)))
   );
   let effG = G0;
@@ -2093,14 +2786,16 @@ function stepPlayer(W, p, inp, dt) {
   if (p.fuel <= 0 && !p._fuelMsg) { p._fuelMsg = 1; msg(W, 'FUEL EMPTY - FLAME OUT', 5); }
 }
 
-// 접지 시 기수 피치각(pit)이 양(+)의 방향으로 과도하게 들려 있을 때(> 15°) 꼬리 배기 노즐이 활주로/갑판에 긁히는 테일스트라이크(Tailstrike) 엔진 손상 부여
+// 접지 시 기수 피치각(pit)이 양(+)의 방향으로 과도하게 들려 있을 때(> 15°, 함재기 강화기어 +3°) 꼬리 배기 노즐이 활주로/갑판에 긁히는 테일스트라이크(Tailstrike) 엔진 손상 부여
 function applyTailstrikeEngineDmg(W, p, pitRad) {
   const pitDeg = pitRad * R2D;
-  if (pitDeg <= 15) return false;
+  const isCarrier = typeof isCarrierCapableAc === 'function' && isCarrierCapableAc(p.ac);
+  const tsLim = 15 + (isCarrier && typeof CARRIER_TRAIT_SPEC !== 'undefined' ? (CARRIER_TRAIT_SPEC.tailstrikeMarginDeg || 3.0) : 0);
+  if (pitDeg <= tsLim) return false;
   const sys = typeof initSubsystems === 'function' ? initSubsystems(p) : p.subsys;
   if (!sys) return false;
-  // 15° 초과분에 비례해 좌·우(또는 단발) 엔진 최대 내구도의 22% ~ 65% 손상 부여
-  const dmgFrac = clamp(0.22 + (pitDeg - 15) * 0.032, 0.22, 0.65);
+  // 허용 피치 초과분에 비례해 좌·우(또는 단발) 엔진 최대 내구도의 22% ~ 65% 손상 부여
+  const dmgFrac = clamp(0.22 + (pitDeg - tsLim) * 0.032, 0.22, 0.65);
   if (typeof isSingleEngineAc === 'function' && isSingleEngineAc(p.ac)) {
     addSubsysDmg(W, p, 'engL', sys.engL.max * dmgFrac);
   } else {
@@ -2116,13 +2811,16 @@ function touchdown(W, p) {
   // 롤링 및 배면 비행(뒤집힌 상태: p.u[1] <= 0) 검사를 위해 atan2(p.r[1], p.u[1])로 -180° ~ +180° 전 범위 롤 각도 산출
   const sink = -p.vel[1], pit = Math.asin(clamp(p.f[1], -1, 1)), bank = Math.atan2(p.r[1], p.u[1]);
   const inverted = p.u[1] <= 0;
+  const isCarrier = typeof isCarrierCapableAc === 'function' && isCarrierCapableAc(p.ac);
+  const carrierGearSinkMul = (isCarrier && typeof CARRIER_TRAIT_SPEC !== 'undefined') ? (CARRIER_TRAIT_SPEC.gearSinkMul || 1.45) : 1.0;
+  const carrierBankDeg = (isCarrier && typeof CARRIER_TRAIT_SPEC !== 'undefined') ? (CARRIER_TRAIT_SPEC.gearBankDeg || 15) : 12;
   if (W.mission === 5.5) {
     const cPos = MISSION45.carrierPos;
     const inCarrier = Math.abs(p.pos[0] - cPos[0]) < 140 && Math.abs(p.pos[2] - cPos[2]) < 520;
     let why = null;
     if (!inCarrier) why = '항공모함 갑판 외 해수면/지형 충돌';
     else if (!p.gear) why = '기어 미전개 착함';
-    else if (sink > LAND_LIM.maxSink * ((p.ac.hasViff && p.viffAngle >= 40) ? 1.85 : 1.35)) why = '착함 강하율 과다 ' + sink.toFixed(1) + 'm/s';
+    else if (sink > LAND_LIM.maxSink * Math.max((p.ac.hasViff && p.viffAngle >= 40) ? 1.85 : 1.35, carrierGearSinkMul)) why = '착함 강하율 과다 ' + sink.toFixed(1) + 'm/s';
     else if (inverted || Math.abs(bank) > 15 * D2R) why = '착함 롤 과다';
     else if (V.len(p.vel) > LAND_LIM.maxSpeed * 1.15) why = '착함 속도 과다 ' + (V.len(p.vel) * 1.944).toFixed(0) + 'kt';
     if (why) { killAc(W, p, 'CRASH: ' + why); return false; }
@@ -2135,12 +2833,12 @@ function touchdown(W, p) {
     const abPos = MISSION7.airbasePos;
     const inCarrier = !!(cPos && Math.abs(p.pos[0] - cPos[0]) < 140 && Math.abs(p.pos[2] - cPos[2]) < 520);
     const inAirbase = Math.abs(p.pos[0] - abPos[0]) < MISSION7.airbaseHalfX && Math.abs(p.pos[2] - abPos[2]) < MISSION7.airbaseHalfZ;
-    const canCarrier = typeof isCarrierCapableAc === 'function' && isCarrierCapableAc(p.ac);
+    const canCarrier = isCarrier;
     let why = null;
     if (inCarrier && !canCarrier) why = `${p.ac.name} 기체는 함재기가 아니므로 항모에 착함할 수 없습니다 (남서쪽 지상 활주로 이용)`;
     else if (!inCarrier && !inAirbase) why = '활주로/항모 갑판 외 해수면 충돌';
     else if (!p.gear) why = '기어 미전개 접지';
-    else if (sink > LAND_LIM.maxSink * ((p.ac.hasViff && p.viffAngle >= 40) ? 1.85 : (inCarrier ? 1.35 : 1.15))) why = '접지 강하율 과다 ' + sink.toFixed(1) + 'm/s';
+    else if (sink > LAND_LIM.maxSink * Math.max((p.ac.hasViff && p.viffAngle >= 40) ? 1.85 : (inCarrier ? 1.35 : 1.15), carrierGearSinkMul)) why = '접지 강하율 과다 ' + sink.toFixed(1) + 'm/s';
     else if (inverted || Math.abs(bank) > 15 * D2R) why = '착함 롤 과다';
     else if (V.len(p.vel) > LAND_LIM.maxSpeed * (inCarrier ? 1.15 : 1.05)) why = '접지 속도 과다 ' + (V.len(p.vel) * 1.944).toFixed(0) + 'kt';
     if (why) { killAc(W, p, 'CRASH: ' + why); return false; }
@@ -2157,8 +2855,8 @@ function touchdown(W, p) {
   let why = null;
   if (!inAP) why = '비행장 외 지점 접지(지형 충돌)';
   else if (!p.gear) why = '기어 미전개 접지';
-  else if (sink > LAND_LIM.maxSink * ((p.ac.hasViff && p.viffAngle >= 40) ? 1.75 : 1.0)) why = '강하율 과다 ' + sink.toFixed(1) + 'm/s';
-  else if (inverted || Math.abs(bank) > 12 * D2R) why = '접지 롤 과다';
+  else if (sink > LAND_LIM.maxSink * Math.max((p.ac.hasViff && p.viffAngle >= 40) ? 1.75 : 1.0, carrierGearSinkMul)) why = '강하율 과다 ' + sink.toFixed(1) + 'm/s';
+  else if (inverted || Math.abs(bank) > carrierBankDeg * D2R) why = '접지 롤 과다';
   else if (V.len(p.vel) > LAND_LIM.maxSpeed) why = '접지 속도 과다 ' + (V.len(p.vel) * 1.944).toFixed(0) + 'kt';
   if (why) { killAc(W, p, 'CRASH: ' + why); return false; }
   const tailStruck = applyTailstrikeEngineDmg(W, p, pit);
@@ -2183,11 +2881,14 @@ function calcTotalRepairTime(p) {
 
 function resupplyNeeds(W, p) {
   const list = W.mission === 8 ? getMission7Loadouts(p.ac, !!(W.sub && W.sub.phase >= 2)) : loadoutsOf(p.ac, W.mission);
-  const L = list[clamp(p.loadoutIdx || 0, 0, list.length - 1)];
+  const L = (W.mission !== 8 && p.customLoadout) ? p.customLoadout : list[clamp(p.loadoutIdx || 0, 0, list.length - 1)];
   const full = loadoutStores(p.ac, L);
   if (p.fuel < p.ac.fuelLb - 1) return true;
-  if (p.hasDropTank && (p.extFuel || 0) < (p.extFuelMax || 4000) - 1) return true;
+  if (p.customLoadout && p.customLoadout._pylonMeta && (p.customLoadout._pylonMeta.dropTankCount || 0) > 0) {
+    if (!p.hasDropTank || (p.extFuel || 0) < (p.customLoadout._pylonMeta.extFuelMax || 2000) - 1) return true;
+  } else if (p.hasDropTank && (p.extFuel || 0) < (p.extFuelMax || 4000) - 1) return true;
   if (p.turret && p.turret.ammo < p.turret.ammoMax) return true;
+  if (p.ravenCoreDetached) return true;
   if (W.mission === 8 && !!(W.sub && W.sub.phase >= 2) && p.hasTorpedo) return true;
   return Object.keys(full).some((k) => (p.st[k] || 0) < full[k]);
 }
@@ -2234,12 +2935,41 @@ function stepResupply(W, p, dt) {
       if (W.mission === 8) {
         applyMission7PhaseResupplyAndTakeoff(W, p, baseKind, true); // noRepair=true: 1단계 무장/연료 환장 및 이륙 정렬만 수행
       } else {
-        const _L = loadoutsOf(p.ac, W.mission)[p.loadoutIdx];
+        const _L = p.customLoadout || loadoutsOf(p.ac, W.mission)[p.loadoutIdx];
         p.st = loadoutStores(p.ac, _L);
         p.bombArms = (_L.bombArms || []).slice().sort((a, b) => b - a);
-        p.fuel = p.ac.fuelLb; if (p.hasDropTank) { p.extFuel = p.extFuelMax || DROP_TANK_SPEC.totalFuelLb; p._extTankEmptyMsg = false; } p.regenT = -1; p.admmRegenT = -1;
+        if (_L._pylonMeta) {
+          p.pylonItems = (_L._pylonMeta.pylonItems || []).map((it) => Object.assign({}, it));
+          p.variantAmmo = _L._pylonMeta.variantAmmo ? JSON.parse(JSON.stringify(_L._pylonMeta.variantAmmo)) : null;
+          p.dropTankCount = _L._pylonMeta.dropTankCount || 0;
+          p.hasDropTank = p.dropTankCount > 0;
+          p.extFuelMax = _L._pylonMeta.extFuelMax || 0;
+          p.extFuel = p.extFuelMax;
+          p.jettisonDone = false;
+          p._extTankEmptyMsg = false;
+          recalcPlayerPylonState(p);
+        } else {
+          if (p.hasDropTank) { p.extFuel = p.extFuelMax || DROP_TANK_SPEC.totalFuelLb; p._extTankEmptyMsg = false; }
+        }
+        p.fuel = p.ac.fuelLb; p.regenT = -1; p.admmRegenT = -1;
+        if (typeof resetCcrpSeq === 'function') resetCcrpSeq(p);
         p.gunHeat = 0; p.gunOverheated = false; p.gunLockT = 0; p._fuelMsg = 0;
         p.dircmReady = null; p.dircmTgt = null; p.dircmTime = 0;
+        if (p.ac && p.ac.towedDecoy) {
+          p.decoy = { active: false, t: 0, pos: p.pos.slice(), ent: null, ready: Array(p.ac.towedDecoy.charges || 2).fill(0), spec: p.ac.towedDecoy };
+        }
+        if (p.ravenCoreDetached && p.ac && p.ac.key === 'adf11f') {
+          p.ravenCoreDetached = false;
+          p.hasUav45 = !!_L.uav45;
+          p.uavType = _L.uavType || null;
+          p.hasTls = !!(p.ac.hasTls || _L.hasTls);
+          if (p.hasTls && !p.tls) p.tls = { state: 'IDLE', timer: 0, cd: 0, aimDir: [0, 0, 1] };
+          p.hasSdb = !!_L.sdb;
+          p.hasAshm = !!_L.ashm;
+          p.stealthLock = p.ac.stealthLock || 3800;
+          p.hp = p.ac.hp;
+          call(W, 'RAW-F WING UNIT RE-ATTACHED // ADF-11F RESTORED', '#38f2ff');
+        }
         if (p.turret) { p.turret.ammo = p.turret.ammoMax; p.turret.reloadT = -1; }
         for (const w of (W.wingmen || [])) {
           if (w.alive) { w.st = Object.assign({}, w.baseSt || WINGMAN.stores); w.hp = w.hpMax || w.hp; w.wmDmg = 0; }
@@ -2263,6 +2993,7 @@ function stepResupply(W, p, dt) {
     if (!sys.repairTotalT || sys.repairTotalT < repNeedT) sys.repairTotalT = repNeedT;
     sys.repairElapsedT = (sys.repairElapsedT || 0) + dt;
     const R = SUBSYS_SPEC.repairSec;
+    const reviveRatio = (typeof SUBSYS_SPEC !== 'undefined' && SUBSYS_SPEC.repairReviveRatio != null) ? SUBSYS_SPEC.repairReviveRatio : 0.50;
     for (const k of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR']) {
       const pt = sys[k];
       if (!pt || pt.dmg <= 0) continue;
@@ -2270,7 +3001,8 @@ function stepResupply(W, p, dt) {
       pt.dmg = Math.max(0, pt.dmg - (pt.max / Math.max(0.2, fullSec)) * dt);
       pt.ratio = clamp(pt.dmg / pt.max, 0, 1);
       pt.sev = subsysSeverity(pt.ratio);
-      pt.dead = false;
+      // 완파(dead) 부위는 0.1초 수리 꼼수를 막기 위해 손상률이 50% 미만으로 회복될 때 비로소 복구 해제
+      if (pt.dead && pt.ratio < reviveRatio) pt.dead = false;
     }
     p.hp = Math.max(1, Math.round(p.ac.hp * Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio)));
     if (calcTotalRepairTime(p) <= 0.02) {
@@ -2372,13 +3104,33 @@ function startIcbmFailCutscene(W) {
   };
 }
 
+function pushCutsceneRadio(W, speaker, text, dur, replaceCurrent) {
+  if (!W || typeof SCENARIO === 'undefined') return;
+  const realSpk = typeof formatLineText === 'function' ? formatLineText(speaker, W) : speaker;
+  const m = typeof speakerMeta === 'function' ? speakerMeta(realSpk) : { name: realSpk, role: '', col: '#7dff8a' };
+  const msgTxt = typeof formatLineText === 'function' ? formatLineText(text, W) : text;
+  const d = dur || clamp(2.4 + msgTxt.length * 0.05, 2.5, 4.8);
+  const entry = { speaker: m.name, role: m.role, col: m.col, text: msgTxt, dur: d, maxDur: d };
+  if (!W.radioQueue) W.radioQueue = [];
+  if (replaceCurrent) {
+    W.radioQueue.length = 0;
+    W.radioCur = entry;
+  } else {
+    W.radioQueue.push(entry);
+  }
+}
+
 function stepCutscene(W, dt) {
   stepCamShake(W, dt);
   const cs = W.cutscene, C = CUTSCENE;
   if (cs.mode === 'x40_intro') return stepX40Cutscene(W, dt);
+  if (cs.mode === 'aas_intro') return stepAasIntroCutscene(W, dt);
   if (cs.mode === 'squad_reinforce') return stepSquadReinforceCutscene(W, dt);
   if (cs.mode === 'm6_grand_formation') return stepM6GrandFormationCutscene(W, dt);
+  if (cs.mode === 'sub_surface_intro') return stepSubSurfaceCutscene(W, dt);
   if (cs.mode === 'sub_cannon_intro') return stepSubCannonCutscene(W, dt);
+  if (cs.mode === 'xanxus_intro') return stepXanxusIntroCutscene(W, dt);
+  if (cs.mode === 'm9_stauros_intro') return stepM9StaurosCutscene(W, dt);
   if (cs.mode === 'm9_w2_trench') return stepM9W2TrenchCutscene(W, dt);
   if (cs.mode === 'stonehenge_intro') return stepStonehengeIntroCutscene(W, dt);
   if (cs.mode === 'aquila_victory_break') return stepAquilaVictoryBreakCutscene(W, dt);
@@ -2587,23 +3339,45 @@ function toggleTvc(W) {
   const p = W.player;
   if (p && p.ac && p.ac.hasViff) {
     const angles = p.ac.viffAngles || [0, 45, 90];
-    p.viffIdx = ((p.viffIdx || 0) + 1) % angles.length;
-    p.viffTarget = angles[p.viffIdx];
+    const nextIdx = ((p.viffIdx || 0) + 1) % angles.length;
+    const nextTarget = angles[nextIdx];
+    const spdKt = V.len(p.vel) * 1.94384;
+    const maxKt = (typeof p.ac.viffMaxKt === 'number') ? p.ac.viffMaxKt : null;
+    if (maxKt != null && nextTarget > 0 && spdKt > maxKt) {
+      p.viffIdx = 0;
+      p.viffTarget = 0;
+      p.viffLockoutT = 2.6;
+      if (typeof beep === 'function') beep(260, 0.15, 0.05);
+      call(W, `STOVL LOCKOUT — ${Math.round(spdKt)}KT > ${maxKt}KT`, '#ff6a4a');
+      msg(W, `STOVL 고속 인터록: ${maxKt}kt 초과(${Math.round(spdKt)}kt) 시 리프트 팬·3BSM 노즐 편향이 차단됩니다 (${maxKt}kt 이하 감속 필요)`, 3.4);
+      return;
+    }
+    p.viffIdx = nextIdx;
+    p.viffTarget = nextTarget;
     const mKg = massKg(p), wtN = mKg * G0;
-    const maxV = (p.ac.stovlMaxN || p.ac.wetN) * Math.sin(p.viffTarget * D2R);
+    const maxV = (p.ac.stovlMaxN || p.ac.wetN) * Math.sin(Math.min(90, p.viffTarget) * D2R);
     const twPct = Math.round((maxV / Math.max(1, wtN)) * 100);
+    const isHarrierViff = p.ac.viffMode === 'COMBAT_VIFF';
+    const nozLabel = isHarrierViff ? '페가수스 4노즐' : '3BSM 노즐 & 리프트 팬';
     if (p.viffTarget === 0) {
       call(W, 'NOZZLE 0° — CRUISE MODE', '#7dff8a');
-      msg(W, '3BSM 노즐 0° (기본 비행 모드) 복귀 중 — 리프트 팬 클러치 해제 및 전방 추력 100% 전환', 2.8);
-    } else if (p.viffTarget === 45) {
-      call(W, 'NOZZLE 45° — STOL & VIFF', '#55d8ff');
-      msg(W, `3BSM 노즐 & 리프트 팬 45° 회전 중 (STOL 단거리 이착륙 & VIFF 공중 급선회·감속 / 최대 수직부양력 ${twPct}%)`, 3.2);
+      msg(W, `${nozLabel} 0° (순항 모드) 복귀 중 — 전방 추력 100% 전환`, 2.8);
+    } else if (p.viffTarget <= 50) {
+      call(W, isHarrierViff ? `VIFF ${p.viffTarget}° — STOL & TURN` : `STOVL ${p.viffTarget}° — STOL MODE`, '#55d8ff');
+      msg(W, isHarrierViff
+        ? `${nozLabel} ${p.viffTarget}° 전개 중 (STOL 단거리 이착륙 & 선회 보조 / 수직 추중비 ${twPct}%)`
+        : `${nozLabel} ${p.viffTarget}° 전환 중 (200kt 이하 STOL 단거리 이착륙 모드 / 수직 추중비 ${twPct}%)`, 3.2);
+    } else if (p.viffTarget > 90) {
+      call(W, `VIFF ${p.viffTarget}° — REVERSE BRAKING!`, '#ff7b54');
+      msg(W, `${nozLabel} ${p.viffTarget}° 전방 역추력 브레이킹 전개! 공중 급감속으로 후방 추격기 오버슈트를 유도합니다!`, 3.6);
     } else {
       const canVtol = maxV > wtN * 1.01;
-      call(W, `NOZZLE 90° — VTOL & VIFF (수직 T/W ${twPct}%)`, canVtol ? '#ffd24a' : '#ff9a3c');
+      call(W, isHarrierViff
+        ? `VIFF ${p.viffTarget}° — COMBAT & VTOL (T/W ${twPct}%)`
+        : `STOVL ${p.viffTarget}° — VTOL MODE (T/W ${twPct}%)`, canVtol ? '#ffd24a' : '#ff9a3c');
       msg(W, canVtol
-        ? `3BSM 노즐 90° 수직 전환 중! (현재 중량 대비 수직 추중비 ${twPct}% — 스로틀 최대 시 제자리 VTOL 수직 이륙 가능!)`
-        : `3BSM 노즐 90° 수직 전환 중! (현재 중무장 수직 추중비 ${twPct}% < 100% — 제자리 수직 부양 불가, 무장 소모/투하 또는 45° STOL 활주 필요!)`, 4.0);
+        ? `${nozLabel} ${p.viffTarget}° 전환 중! (수직 추중비 ${twPct}% — ${isHarrierViff ? '공중 급감속 VIFF 및 제자리 VTOL 가능' : '200kt 이하 제자리 VTOL 수직 이착륙 가능'})`
+        : `${nozLabel} ${p.viffTarget}° 전환 중! (중무장 수직 추중비 ${twPct}% < 100% — 제자리 VTOL은 무장 경량화 필요)`, 3.8);
     }
     return;
   }
@@ -2654,12 +3428,36 @@ function toggleAb(W) {
     msg(W, '애프터버너 가동 불가: 연료 소진', 1.5);
     return;
   }
+  const sys = p.subsys;
+  const singleEng = typeof isSingleEngineAc === 'function' && isSingleEngineAc(p.ac);
+  const abLim = (typeof SUBSYS_SPEC !== 'undefined' && SUBSYS_SPEC.abBlockRatio != null) ? SUBSYS_SPEC.abBlockRatio : 0.60;
+  const canL = !sys || (!sys.engL.dead && sys.engL.ratio < abLim);
+  const canR = singleEng ? canL : (!sys || (!sys.engR.dead && sys.engR.ratio < abLim));
+  if (!canL && !canR) {
+    call(W, 'AFTERBURNER FAIL — ENGINE DAMAGED', '#ff5533');
+    msg(W, singleEng
+      ? '애프터버너 점화 불가: 단발 엔진이 60% 이상 손상되었습니다'
+      : '애프터버너 점화 불가: 좌·우 엔진 모두 60% 이상 손상되었습니다', 2.2);
+    return;
+  }
   p.abToggle = true;
-  call(W, 'AFTERBURNER ON', '#fa4');
-  msg(W, `애프터버너 ON (연료 소모 ${p.ac.abMul}배 급증 / 추력 극대화 - 스로틀 50% 미만 시 자동 해제)`, 2.5);
+  if (!singleEng && (canL !== canR)) {
+    const sideLabel = canL ? 'L-ENG ONLY' : 'R-ENG ONLY';
+    const sideKr = canL ? '좌측 엔진 단독' : '우측 엔진 단독';
+    call(W, `AFTERBURNER ON (${sideLabel})`, '#ff9a3c');
+    msg(W, `편측 애프터버너 ON (${sideKr} 점화 — 비대칭 추력 요잉 주의!)`, 2.8);
+  } else {
+    call(W, 'AFTERBURNER ON', '#fa4');
+    msg(W, `애프터버너 ON (연료 소모 ${p.ac.abMul}배 급증 / 추력 극대화 - 스로틀 50% 미만 시 자동 해제)`, 2.5);
+  }
 }
 function toggleFcs(W) {
   const p = W.player;
+  if (!p.fcs && p.subsys && p.subsys.computer && p.subsys.computer.dead) {
+    call(W, 'FCS OFFLINE — COMPUTER DESTROYED', '#ff3355');
+    msg(W, '비행·무장 제어 컴퓨터(FCS)가 완파되어 FCS를 재활성화할 수 없습니다 (기지 수리 필요)', 2.8);
+    return;
+  }
   p.fcs = !p.fcs;
   const rss = typeof RSS_PROFILE !== 'undefined' && RSS_PROFILE[p.ac.key];
   if (p.fcs) {
@@ -2680,21 +3478,74 @@ function toggleFcs(W) {
 function getSlotWeaponEntries(P, slot) {
   if (!P || P.isAc130) return [];
   const st = P.st || {};
+  const va = P.variantAmmo || null;
   const list = [];
   if (slot === 5) {
     if (P.hasTorpedo) list.push({ id: 'TORPEDO', name: typeof torpedoName === 'function' ? torpedoName(P.ac) : '경어뢰', ammo: st.torpedo || 0 });
-    if (P.hasSdb) list.push({ id: 'SDB', name: typeof sdbSpec === 'function' ? sdbSpec(P).name : 'SDB', ammo: st.sdb || 0 });
-    if (P.bombType) list.push({ id: 'BOMB', name: (typeof BOMB !== 'undefined' && BOMB[P.bombType]) ? BOMB[P.bombType].name : '폭탄', ammo: st.bomb || 0 });
+    if (P.hasSdb) {
+      const gKeys = (va && va.glide) ? Object.keys(va.glide) : [];
+      if (gKeys.length > 1) {
+        const gNames = {
+          sdb: (typeof SDB !== 'undefined' && SDB.name) || 'GBU-39 SDB',
+          gbu31: (typeof GBU31 !== 'undefined' && GBU31.name) || 'GBU-31 JDAM',
+          gbu32: (typeof GBU32 !== 'undefined' && GBU32.name) || 'GBU-32 JDAM',
+          aasm: (typeof AASM !== 'undefined' && AASM.name) || 'AASM Hammer',
+          umpk500: (typeof UMPK500 !== 'undefined' && UMPK500.name) || 'FAB-500 UMPK',
+          umpk1500: (typeof UMPK1500 !== 'undefined' && UMPK1500.name) || 'FAB-1500 UMPK',
+          ls6: (typeof LS6 !== 'undefined' && LS6.name) || 'LS-6 활공폭탄',
+          kggb: (typeof KGGB !== 'undefined' && KGGB.name) || 'KGGB',
+        };
+        for (const sub of gKeys) {
+          list.push({ id: 'SDB:' + sub, name: gNames[sub] || sub.toUpperCase(), ammo: va.glide[sub] || 0 });
+        }
+      } else {
+        list.push({ id: 'SDB', name: typeof sdbSpec === 'function' ? sdbSpec(P).name : 'SDB', ammo: st.sdb || 0 });
+      }
+    }
+    if (P.hasRocket) list.push({ id: 'ROCKET', name: typeof rocketSpec === 'function' ? rocketSpec(P).name : 'Hydra-70', ammo: st.rocket || 0 });
+    if (P.bombType) {
+      const bKeys = (va && va.bomb) ? Object.keys(va.bomb) : [];
+      if (bKeys.length > 1) {
+        for (const sub of bKeys) {
+          list.push({ id: 'BOMB:' + sub, name: (typeof BOMB !== 'undefined' && BOMB[sub]) ? BOMB[sub].name : sub.toUpperCase(), ammo: va.bomb[sub] || 0 });
+        }
+      } else {
+        list.push({ id: 'BOMB', name: (typeof BOMB !== 'undefined' && BOMB[P.bombType]) ? BOMB[P.bombType].name : '폭탄', ammo: st.bomb || 0 });
+      }
+    }
   } else if (slot === 6) {
     if (P.hasMpbm) list.push({ id: 'MPBM', name: 'MPBM 산탄', ammo: st.mpbm || 0, regen: true });
     if (P.hasAdmm) list.push({ id: 'ADMM', name: P.hasBmlu ? 'BML-U' : 'ADMM', ammo: st.admm || 0, regen: true });
+    if (P.hasVikhr) list.push({ id: 'VIKHR', name: typeof VIKHR !== 'undefined' ? VIKHR.name : '9K121 Vikhr-1', ammo: st.vikhr || 0 });
     if (P.hasAgm) list.push({ id: 'AGM', name: typeof agmSpec === 'function' ? agmSpec(P).name : 'AGM-65', ammo: st.agm || 0 });
-    if (P.hasKh29) list.push({ id: 'KH29', name: typeof KH29 !== 'undefined' ? KH29.name : 'Kh-29TE', ammo: st.kh29 || 0 });
+    if (P.hasKh29) list.push({ id: 'KH29', name: typeof kh29Spec === 'function' ? kh29Spec(P).name : 'Kh-29TE', ammo: st.kh29 || 0 });
     if (P.hasKh31p) list.push({ id: 'KH31P', name: typeof armSpec === 'function' ? armSpec(P).name : 'Kh-31P', ammo: st.kh31p || 0 });
     if (P.hasAsroc) list.push({ id: 'ASROC', name: typeof ASROC_SPEC !== 'undefined' ? ASROC_SPEC.name : 'VL-ASROC', ammo: st.asroc || 0 });
   } else if (slot === 7) {
-    if (P.hasUav45) list.push({ id: 'UAV45', name: (P.uavType === 'x40tls' || (P.ac && P.ac.key === 'x40')) ? 'X-40 TLS UAV' : 'UAV-45', ammo: st.uav45 || 0 });
-    if (P.hasKh69) list.push({ id: 'KH69', name: typeof kh69Spec === 'function' ? kh69Spec(P).name : 'Kh-69', ammo: st.kh69 || 0 });
+    if (P.hasUav45) {
+      const uavLabel = (P.uavType === 'raven_plsl' || (P.ac && P.ac.key === 'adf11f'))
+        ? 'PLSL UAV'
+        : ((P.uavType === 'x40tls' || (P.ac && P.ac.key === 'x40')) ? 'X-40 TLS UAV' : 'UAV-45');
+      list.push({ id: 'UAV45', name: uavLabel, ammo: st.uav45 || 0 });
+    }
+    if (P.hasKh69) {
+      const cKeys = (va && va.cruise) ? Object.keys(va.cruise) : [];
+      if (cKeys.length > 1) {
+        const cNames = {
+          kh69: (typeof KH69 !== 'undefined' && KH69.name) || 'Kh-69',
+          scalp: (typeof SCALP !== 'undefined' && SCALP.name) || 'SCALP-EG',
+          jassm: (typeof JASSM !== 'undefined' && JASSM.name) || 'JASSM-ER',
+          lrasm: (typeof LRASM !== 'undefined' && LRASM.name) || 'LRASM',
+          cheonryong: (typeof CHEONRYONG !== 'undefined' && CHEONRYONG.name) || '천룡 ALCM',
+          taurus: (typeof TAURUS !== 'undefined' && TAURUS.name) || 'TAURUS KEPD 350',
+        };
+        for (const sub of cKeys) {
+          list.push({ id: 'KH69:' + sub, name: cNames[sub] || sub.toUpperCase(), ammo: va.cruise[sub] || 0 });
+        }
+      } else {
+        list.push({ id: 'KH69', name: typeof kh69Spec === 'function' ? kh69Spec(P).name : 'Kh-69', ammo: st.kh69 || 0 });
+      }
+    }
     if (P.hasKh59) list.push({ id: 'KH59', name: typeof KH59 !== 'undefined' ? KH59.name : 'Kh-59ME', ammo: st.kh59 || 0 });
   } else if (slot === 0) {
     if (P.hasTls || (P.ac && P.ac.hasTls)) list.push({ id: 'TLS', name: 'ZOI-TLS', ammo: 1, infinite: true });
@@ -2711,12 +3562,14 @@ function getActiveSlotWeapon(P, slot) {
   if (slot === 6 && !cur && P.slot6Mode) cur = P.slot6Mode;
   if (cur && list.some((it) => it.id === cur)) {
     if (slot === 6) P.slot6Mode = cur;
+    syncPlayerVariantFlags(P, slot, cur);
     return cur;
   }
   const withAmmo = list.find((it) => it.ammo > 0 || it.regen || it.infinite);
   const chosen = (withAmmo || list[0]).id;
   P.slotMode[slot] = chosen;
   if (slot === 6) P.slot6Mode = chosen;
+  syncPlayerVariantFlags(P, slot, chosen);
   return chosen;
 }
 
@@ -2727,11 +3580,14 @@ function setActiveSlotWeapon(P, slot, id) {
   P.slotMode = P.slotMode || {};
   P.slotMode[slot] = id;
   if (slot === 6) P.slot6Mode = id;
+  syncPlayerVariantFlags(P, slot, id);
   return id;
 }
 
 function isSlotWeaponActive(P, slot, id) {
-  return !!(P && P.wsel === slot && getActiveSlotWeapon(P, slot) === id);
+  if (!P || P.wsel !== slot) return false;
+  const act = getActiveSlotWeapon(P, slot);
+  return !!(act && (act === id || act.startsWith(id + ':')));
 }
 
 function isAsrocActiveOnSlot6(P) {
@@ -2910,15 +3766,46 @@ function lockTgpArea(W) {
   cycleTgpTarget(W, P);
   return true;
 }
+// 동일 틱(W.t) 내 피드백 우선순위 보존: KILL > CRIT(부위 완파) > 일반 HIT
+function recordHitFeedback(W, opts) {
+  if (!W) return;
+  const o = opts || {};
+  const prev = W.hitInfo;
+  if (prev && prev.t === W.t) {
+    if (prev.kill) return;
+    if (prev.crit && !o.kill && !o.crit) return;
+  }
+  W.hitSeq++;
+  W.hitInfo = { t: W.t, kill: !!o.kill, crit: !!o.crit, partTag: o.partTag || null };
+}
+// 주익 절단 스핀, RSS FCS 영구 실속, 또는 전 엔진 소실로 이미 추락 중인 공중 표적인지 판별
+function isAirTargetCrippled(e) {
+  return !!(e && (e.crippledSpin || e.fcsStall || e.flameout));
+}
 function cycleTarget(W) {
   const P = W.player;
   if (P.ac.hasTgp && (P.ac.noRadar || P.wsel === 5 || P.wsel === 6)) { cycleTgpTarget(W, P); return; }
   if (P.ac.noRadar) return; // 레이더 없음: 추적 파일 자체가 없다
-  const R = P.radar, ids = liveTracks(P).map((t) => t.e.id);
-  for (const l of linkOnly(W)) if (!ids.includes(l.e.id)) ids.push(l.e.id);   // 윙맨이 찾은 링크 표적도 순환에 포함
-  if (!ids.length) { R.tgt = null; return; }
+  const R = P.radar;
+  const seen = new Set();
+  const activeIds = [], crippledIds = [];
+  const pushTrackEnt = (e) => {
+    if (!e || seen.has(e.id)) return;
+    seen.add(e.id);
+    if (isAirTargetCrippled(e)) crippledIds.push(e.id);
+    else activeIds.push(e.id);
+  };
+  for (const t of liveTracks(P)) pushTrackEnt(t.e);
+  for (const l of linkOnly(W)) pushTrackEnt(l.e);   // 윙맨이 찾은 링크 표적도 순환에 포함
+  // 정상 교전 가능 표적을 우선 순환하고, 이미 추락 중인 무력화 기체는 후순위 배치
+  const ids = activeIds.concat(crippledIds);
+  if (!ids.length) { R.tgt = null; if (P.twsSalvo) repinTwsToCurrentTarget(W, P); return; }
   const i = ids.indexOf(R.tgt);
-  R.tgt = ids[(i + 1) % ids.length]; if (maxStt(P) === 1 && R.mode === 'STT') setStt(R, []);   // 단일 STT 기체는 표적을 바꾸면 STT가 풀린다
+  R.tgt = ids[(i + 1) % ids.length];
+  if (maxStt(P) === 1 && R.mode === 'STT') setStt(R, []);   // 단일 STT 기체는 표적을 바꾸면 STT가 풀린다
+  if (P.twsSalvo && R.sensor !== 'OFF' && R.sensor !== 'IRST') {
+    repinTwsToCurrentTarget(W, P);
+  }
 }
 // ---------- 스텔스기 무장창 개방 딜레이(0.1s) & 2.0s 노출 + IRST / 레이더 OFF 토글 ----------
 function isStealthAc(a) {
@@ -2943,17 +3830,46 @@ function irstDetectRange(sh, e) {
 // 스텔스 표적 레이더 락온 제한 판정:
 // - 발사기가 IRST 모드이거나 표적이 무장창을 열어 2초간 노출 중(bayOpenT > 0)이면 스텔스 차단 무효(언제든 락온 가능)
 // - 2초 노출이 끝났더라도 이미 STT로 락온된 상태(keepIfStt)라면 풀리지 않고 유지됨 (TWS는 풀림)
+function getEffectiveRadarRanges(P, e) {
+  const rProf = (typeof getRadarProfile === 'function' && P && P.ac)
+    ? getRadarProfile(P.ac)
+    : { gen: 'MECH', detRangeM: 100000, lockRangeM: 76000, fovDeg: 60, lookDownMul: 1.0, stealthDetMul: 1.0, lpi: false, noTws: false };
+  const baseDet = rProf.detRangeM || ((e && e.kind === 'bomber') ? 120000 : 100000);
+  const baseLock = rProf.lockRangeM || Math.round(baseDet * 0.78);
+  const bomberMul = (e && e.kind === 'bomber') ? 1.25 : 1.0;
+  let lookDown = 1.0;
+  if ((rProf.lookDownMul || 1.0) < 1.0 && P && e && e.pos && P.pos) {
+    const eAgl = e.pos[1] - (typeof terrainH === 'function' ? terrainH(e.pos[0], e.pos[2]) : 0);
+    if (e.pos[1] < P.pos[1] - 400 && eAgl < 3500) lookDown = rProf.lookDownMul;
+  }
+  const rSev = (P && P.subsys && P.subsys.radome) ? P.subsys.radome.sev : 0;
+  const radomeMul = 1 - 0.58 * rSev;
+  const csMul = (P && P.ac && P.ac.counterStealth) ? P.ac.counterStealth.normalMul : 1.0;
+  const iepwsMul = (P && P.hasIepws && typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.equipRcsMul != null) ? IEPWS_SPEC.equipRcsMul : 1.0;
+  const g6RadarMul = (P && P.gen6Trait && P.gen6Trait.mods && P.gen6Trait.mods.radarRangeMul) || 1.0;
+  const totalMul = bomberMul * lookDown * radomeMul * csMul * iepwsMul * g6RadarMul;
+  return {
+    detR: baseDet * totalMul,
+    lockR: baseLock * totalMul,
+    fovRad: (rProf.fovDeg || 60) * D2R,
+    rProf,
+  };
+}
 function isStealthBlocked(sh, e, keepIfStt) {
   if (!e) return false;
   if (sh && sh.kind === 'player' && sh.radar && sh.radar.sensor === 'IRST') return false;
   if (e.bayOpenT && e.bayOpenT > 0) return false;
   if (e.radarImmune) return true;
-  const lockDist = e.stealthLock || (e.ac && e.ac.stealthLock) || 0;
+  const baseLockDist = e.stealthLock || (e.ac && e.ac.stealthLock) || 0;
+  const g6StealthMul = (e.gen6Trait && e.gen6Trait.mods && e.gen6Trait.mods.stealthMul) || 1.0;
+  const lockDist = baseLockDist * g6StealthMul;
   if (lockDist > 0) {
     // 지상/함선 SAM은 스텔스 모드(무장창 닫힘) 상태의 스텔스기를 아예 락온할 수 없음
     if (sh && (sh.kind === 'sam' || sh.kind === 'ship')) return true;
     const csMul = (sh && sh.ac && sh.ac.counterStealth) ? sh.ac.counterStealth.stealthMul : 1;
-    if (sh && V.dist(sh.pos, e.pos) > lockDist * csMul) return true;
+    const rProf = (sh && sh.ac && typeof getRadarProfile === 'function') ? getRadarProfile(sh.ac) : null;
+    const stMul = Math.max(csMul, (rProf && rProf.stealthDetMul) || 1.0);
+    if (sh && V.dist(sh.pos, e.pos) > lockDist * stMul) return true;
   }
   return false;
 }
@@ -3082,14 +3998,15 @@ function isValidDircmMissile(a, m) {
   if (m.tgt !== a) return false;
   const rel = V.sub(m.pos, a.pos), d = V.len(rel);
   const maxR = (typeof DIRCM !== 'undefined' ? DIRCM.range : 7000);
-  if (d > maxR || d < 1) return false;
-  // 기수 방향 180도(전방 반구, 반각 90도) 이내만 조사 가능 (단, AC-130 등 dircm360 탑재기는 360도 전방위 조사!)
+  const dircmCfg = (a.ac && a.ac.dircmSpec) || (typeof DIRCM !== 'undefined' ? DIRCM : { range: 7000, fovDeg: 90, maxT: 1.5, cooldown: 30, charges: 3 });
+  if (d > (dircmCfg.range || maxR) || d < 1) return false;
+  // 기수 방향 180도(전방 반구, 반각 90도) 이내만 조사 가능 (단, AC-130·Su-25SM3 Vitebsk-25 등 dircm360 탑재기는 360도 전방위 조사!)
   if (!(a.ac && a.ac.dircm360) && V.dot(rel, a.f) < 0) return false;
   return hasLOS(a.pos, m.pos);
 }
 function stepDircm(W, a, dt) {
   if (!hasDircm(a)) { a.dircmTgt = null; a.dircmTime = 0; return; }
-  const cfg = typeof DIRCM !== 'undefined' ? DIRCM : { range: 7000, fovDeg: 90, maxT: 1.5, cooldown: 30, charges: 3 };
+  const cfg = (a.ac && a.ac.dircmSpec) || (typeof DIRCM !== 'undefined' ? DIRCM : { range: 7000, fovDeg: 90, maxT: 1.5, cooldown: 30, charges: 3 });
   if (!a.dircmReady) a.dircmReady = Array(cfg.charges).fill(0);
 
   // 현재 레이저로 지지고 있는 대상이 여전히 유효한지 확인
@@ -3159,6 +4076,13 @@ function toggleStt(W) {
   const tr = R.tgt && R.tracks[R.tgt];
   if (tr && isIepwsRearBlocked(P.pos, tr.e)) { msg(W, 'LOCK 불가: ADFX-02 후방 IEPWS(ECM+DIRCM) 재밍 방어막 작동 중! (정면 헤드온 각도에서만 락온 가능)', 2.5); return; }
   if (tr && isStealthBlocked(P, tr.e)) { stealthLockMsg(W, tr.e); return; }
+  if (tr && tr.e.alive && R.sensor !== 'IRST') {
+    const eff = getEffectiveRadarRanges(P, tr.e);
+    if (V.dist(P.pos, tr.e.pos) > eff.lockR) {
+      msg(W, `LOCK 불가: 레이더 락온 거리 초과 (최대 ${Math.round(eff.lockR / 1000)}km)`, 2.0);
+      return;
+    }
+  }
   if (tr && tr.age < 2 && tr.e.alive) { tr.tws = true; setStt(R, [tr.e.id]); msg(W, 'STT LOCK', 1.5); } else msg(W, 'STT 불가: 표적 트랙 없음', 2);
 }
 // R키: 한 번=선택 표적 TWS 추적 추가(복수 가능), 두 번(0.35s)=STT, STT 중 한 번=STT 해제
@@ -3183,6 +4107,22 @@ function pressR(W) {
     }
   }
   if (isStealthBlocked(P, tr.e)) { stealthLockMsg(W, tr.e); return; }
+  const eff = getEffectiveRadarRanges(P, tr.e);
+  if (R.sensor !== 'IRST' && V.dist(P.pos, tr.e.pos) > eff.lockR) {
+    msg(W, `LOCK 불가: 레이더 락온 거리 초과 (최대 ${Math.round(eff.lockR / 1000)}km)`, 2.0);
+    return;
+  }
+  if (R.sensor !== 'IRST' && eff.rProf && eff.rProf.noTws) {
+    if (tr.age < 2) {
+      tr.tws = true;
+      setStt(R, [tr.e.id]);
+      msg(W, 'STT LOCK (TWS 미지원 3세대 레이더 — 단일 직접 락온)', 1.8);
+    } else {
+      msg(W, 'STT 불가: 트랙 갱신 대기', 2);
+    }
+    R.lastR = null;
+    return;
+  }
   if ((hasInFlightManualSarh || (R.lastR != null && now - R.lastR < 0.35)) && tr.tws) {
     R.lastR = null;
     if (mx > 1 && R.sttSet.length >= mx) { msg(W, 'STT 한도 (' + mx + '기 동시)', 2); return; }
@@ -3198,8 +4138,15 @@ function lockAllStt(W) {
   const P = W.player;
   if (!P || !P.alive || P.ac.noRadar || P.radar.sensor === 'OFF') return;
   const R = P.radar, mx = maxStt(P);
-  const cands = liveTracks(P).filter((tr) => tr.age < 2.5 && !isStealthBlocked(P, tr.e));
-  if (!cands.length) { msg(W, '일괄 STT 실패: 유효한 트랙이 없습니다', 1.5); return; }
+  const cands = liveTracks(P).filter((tr) => {
+    if (tr.age >= 2.5 || isStealthBlocked(P, tr.e)) return false;
+    if (R.sensor !== 'IRST') {
+      const eff = getEffectiveRadarRanges(P, tr.e);
+      if (V.dist(P.pos, tr.e.pos) > eff.lockR) return false;
+    }
+    return true;
+  });
+  if (!cands.length) { msg(W, '일괄 STT 실패: 락온 거리 내 유효한 트랙이 없습니다', 1.5); return; }
   const ids = cands.slice(0, mx).map((tr) => { tr.tws = true; return tr.e.id; });
   setStt(R, ids);
   if (!ids.includes(R.tgt)) R.tgt = ids[0];
@@ -3417,7 +4364,7 @@ function calcAamDlz(W, P) {
     rMax = baseR * vcMul;
   }
   const altDiffMul = clamp(1 + (alt - trPos[1]) / 26000, 0.78, 1.24);
-  const nezFrac = (w.seek === 'IR' && !w.irFrontRange) ? 0.52 : (w.seek === 'ARH' ? 0.45 : 0.42);
+  const nezFrac = w.nezFrac != null ? w.nezFrac : ((w.seek === 'IR' && !w.irFrontRange) ? 0.52 : (w.seek === 'ARH' ? 0.45 : 0.42));
   const rTr = clamp(rMax * nezFrac * altDiffMul, 1800, rMax * 0.85);
   const rMin = (w.seek === 'IR' && !w.irFrontRange) ? 550 : 1800;
 
@@ -3455,6 +4402,7 @@ function getPlayerActiveAamTimers(W, P) {
       name: (m.w.name || m.type || 'MSL').replace('AIM-120', '120').replace('AIM-7', '7').replace('AIM-9', '9'),
       seek, d, tti, isArh, isPit, actSec, manualSarh, sttNow,
       reacq: !!m.reacq,
+      ramState: m.ramState || null,
     });
   }
   list.sort((a, b) => a.tti - b.tti);
@@ -3468,8 +4416,15 @@ function resolveIrWpnKey(u) {
   if (!u) return 'aim9';
   if (u.slot1 && WPN[u.slot1]) return u.slot1;
   const an = u.ac && u.ac.ammoNames && u.ac.ammoNames.aim9;
+  if (an === 'R-60M') return 'r60m';
   if (an === 'R-73') return 'r73';
-  if (an === 'R-74') return 'r74';
+  if (an === 'R-74' || an === 'R-74M') return 'r74';
+  if (an === 'Magic 2') return 'magic2';
+  if (an === 'PL-5E II') return 'pl5e';
+  if (an === 'PL-10') return 'pl10';
+  if (an === 'AIM-9M') return 'aim9m';
+  if (an === 'IRIS-T') return 'iris_t';
+  if (an === 'MICA IR') return 'mica_ir';
   return 'aim9';
 }
 
@@ -3592,18 +4547,35 @@ function launch(W, owner, type, tgt) {
   const ke = (owner && owner.ac && typeof calcSupersonicLaunchBonus === 'function')
     ? calcSupersonicLaunchBonus(owner.ac, V.len(owner.vel || ZERO), owner.pos[1])
     : { active: false, bonusVel: 0, rangeMul: 1.0, dragCutT: 0 };
+  const initVel = V.madd(owner.vel, owner.f, 15 + (ke.bonusVel || 0));
+  const initDir = V.norm(initVel);
+  let initUp = (owner && owner.u) ? V.sub(owner.u, V.mul(initDir, V.dot(owner.u, initDir))) : [0, 1, 0];
+  if (V.len(initUp) < 1e-4) initUp = Math.abs(initDir[1]) < 0.9 ? V.sub([0, 1, 0], V.mul(initDir, initDir[1])) : V.sub([1, 0, 0], V.mul(initDir, initDir[0]));
+  initUp = V.norm(initUp);
   const m = {
     id: ++_id, type, w, owner, tgt, orig: tgt, pos,
-    vel: V.madd(owner.vel, owner.f, 15 + (ke.bonusVel || 0)),
+    vel: initVel,
+    up: initUp,
     keBonus: ke.active ? ke : null,
     keDragCutT: ke.dragCutT || 0,
     t: 0, alive: true, pit: false, lost: false,
+    pulsePhase: (w && w.dualPulse) ? 'P1' : null, pulseT: 0, coastT: 0, propBurnedKg: 0, burning: true, p2Ignited: false,
+    ramState: (w && w.ductedRocket) ? 'BOOST' : null,
+    ramFuelKg: (w && w.ductedRocket) ? w.ductedRocket.ramPropKg : 0,
+    ramThrottle: (w && w.ductedRocket) ? 1.0 : 0,
+    flameoutT: 0, relightCount: 0, stallCount: 0, aoaDeg: 0, bttRollErrDeg: 0,
     trail: [], tick: 0.1, blockT: 0, zeroT: 0, lostT: 0, blind: 0, radiating: false, la: 0, lockT: 0,
     est: { pos: tgt.pos.slice(), vel: tgt.vel.slice() },
   };
-  // 중량급 외부 미사일(R-37M 등 500lb 이상) 발사 시 비대칭 롤 모멘트 충격 반영
-  if (owner.kind === 'player' && w && w.lb >= 450 && typeof applyStoreReleaseRollImpulse === 'function') {
-    applyStoreReleaseRollImpulse(owner, w.lb, side, 0.5);
+  // 커스텀 파일런 무장 소모 및 중량급 외부 미사일(R-37M 등) 발사 시 비대칭 롤 모멘트 충격 반영
+  if (owner.kind === 'player') {
+    const aamCat = (w && w.seek === 'IR' && type !== 'r27et') ? 'ir' : (type === 'aim7' || type === 'aim7p' || type === 'r37' || type === 'meteor' || type === 'r27er' || type === 'aim174' || type === 'r3r' || type === 'r530' || type === 'super530d') ? 'bvr' : 'arh';
+    const rel = consumePylonStore(owner, aamCat, type, side);
+    if (w && (w.lb >= 450 || (rel && rel.zone === 'external' && w.lb >= 300)) && typeof applyStoreReleaseRollImpulse === 'function') {
+      const impSide = rel ? (rel.arm < 0 ? -1 : rel.arm > 0 ? 1 : side) : side;
+      const impArm = rel ? Math.abs(rel.arm) : 0.5;
+      applyStoreReleaseRollImpulse(owner, w.lb, impSide, impArm);
+    }
   }
   triggerStealthBayOpen(owner);
   W.missiles.push(m); W.stats.launched++;
@@ -3649,13 +4621,16 @@ function fire(W) {
     if (w === 5) {
       triggerStealthBayOpen(P);
       if (actId === 'TORPEDO') return dropTorpedo(W);
-      if (actId === 'SDB') return fireSdb(W);
+      if (actId === 'SDB' || (actId && actId.startsWith('SDB:'))) { syncPlayerVariantFlags(P, 5, actId); return fireSdb(W); }
+      if (actId === 'ROCKET') return fireRocketSingle(W, P);
+      if (actId && actId.startsWith('BOMB:')) syncPlayerVariantFlags(P, 5, actId);
       return dropBomb(W);
     }
     if (w === 6) {
       triggerStealthBayOpen(P);
       if (actId === 'MPBM') return fireMpbm(W);
       if (actId === 'ADMM') return fireAdmm(W);
+      if (actId === 'VIKHR') return fireVikhr(W);
       if (actId === 'ASROC') return callVlAsroc(W);
       if (actId === 'KH31P') return fireKh31p(W);
       if (actId === 'KH29') return fireKh29(W);
@@ -3664,7 +4639,7 @@ function fire(W) {
     if (w === 7) {
       triggerStealthBayOpen(P);
       if (actId === 'UAV45') return deployUav45(W);
-      if (actId === 'KH69') return fireKh69(W);
+      if (actId === 'KH69' || (actId && actId.startsWith('KH69:'))) { syncPlayerVariantFlags(P, 7, actId); return fireKh69(W); }
       return fireKh59(W);
     }
     if (w === 0) {
@@ -3740,7 +4715,11 @@ function fire(W) {
       msg(W, wpnDisplayName(P, type) + ': 반능동 미사일은 레이더 조명이 필수입니다 (레이더 ON 필요)', 2); return;
     }
     if (!hasOwnRadarTrack && !hasIrstTrack && !dlAvailable) {
-      if (isRadarOff) { msg(W, '레이더 OFF: 아군 데이터링크(DL) 표적이 있을 때만 발사 가능합니다', 2); return; }
+      if (isRadarOff) {
+        const canDl = (typeof playerCanUseDatalink === 'function') ? playerCanUseDatalink(P.ac) : true;
+        msg(W, canDl ? '레이더 OFF: 호환 아군 데이터링크(DL) 표적이 있을 때만 발사 가능합니다' : '레이더 OFF: 현재 기체는 데이터링크(DL) 미탑재 기체입니다 (레이더 ON 필요)', 2.4);
+        return;
+      }
       msg(W, (isIrst ? 'IRST 추적 필요 (R 한 번)' : wpnDisplayName(P, type) + ': TWS 추적(R키) 또는 아군 DL 표적 필요'), 2);
       return;
     }
@@ -3756,6 +4735,25 @@ function fire(W) {
     if (d > maxLaunchRange('aim7', P.pos[1], P)) { msg(W, 'OUT OF RANGE (고도에 따라 사거리 증가)', 2); return; }
   }
 
+  // TWS 다표적 동시 교전 살보 (2~4표적, 0.22초 간격 자동 연속 발사)
+  if (arh && P.twsSalvo && R.mode === 'TWS' && P.ac && getTwsSalvoMax(P.ac) >= 2 && !isIrst && !isRadarOff) {
+    const salvoTargets = getTwsSalvoTargets(W, P, type);
+    if (salvoTargets.length >= 2) {
+      triggerStealthBayOpen(P);
+      const firstTgt = salvoTargets[0];
+      P.st[sk]--;
+      launch(W, P, type, firstTgt);
+      P.twsSalvoQueue = P.twsSalvoQueue || [];
+      const maxMore = Math.min(salvoTargets.length - 1, P.st[sk]);
+      for (let i = 0; i < maxMore; i++) {
+        P.twsSalvoQueue.push({ sk, type, tgt: salvoTargets[i + 1], delay: (i + 1) * 0.22 });
+      }
+      call(W, `FOX THREE ×${1 + maxMore} (TWS SALVO)`, '#5cf');
+      msg(W, `TWS 다표적 동시 교전 살보 개시! ${1 + maxMore}개 표적에 ${wpnDisplayName(P, type)} 순차 발사`, 2.6);
+      return;
+    }
+  }
+
   triggerStealthBayOpen(P);
   P.st[sk]--;
   const m = launch(W, P, type, e);
@@ -3766,15 +4764,43 @@ function fire(W) {
   }
   call(W, arh ? (m.impreciseDl ? `FOX THREE (${m.dlMode})` : 'FOX THREE') : 'FOX ONE', '#fff');
 }
+// 플레이어 기총 근거리 소프트 에임보정: 리드 피퍼가 사거리 내(inRange)에 표시되고 기수 축이 피퍼 ±4.2° 이내일 때만
+// 탄 발사 기준 방향을 리드 해법 쪽으로 부분 편향(최대 2.4°, 중앙 62% 보정·경계 감쇠 — 레일건/TLS보다 명백히 약함).
+function calcPlayerGunAimAssist(W, P) {
+  if (!W || !P || P.kind !== 'player' || !P.alive || P.wsel !== 4) return null;
+  const s = gunLeadSolution(W, P);
+  if (!s || !s.inRange) return null;
+  const cfg = (typeof GUN_AIM_ASSIST !== 'undefined') ? GUN_AIM_ASSIST : { coneDeg: 4.2, maxDeflectDeg: 2.4, centerPull: 0.62 };
+  const errDeg = s.errDeg || 0;
+  if (errDeg > cfg.coneDeg) return { active: false, sol: s, deflectDeg: 0, coneDeg: cfg.coneDeg };
+  const edgeFrac = clamp(1 - errDeg / Math.max(0.1, cfg.coneDeg), 0, 1);
+  const smoothFactor = 0.35 + 0.65 * edgeFrac;
+  const deflectDeg = Math.min(cfg.maxDeflectDeg, errDeg * cfg.centerPull * smoothFactor);
+  const blend = errDeg > 1e-4 ? clamp(deflectDeg / errDeg, 0, 0.85) : 0;
+  const dir = blend > 1e-5 ? V.norm(V.add(V.mul(P.f, 1 - blend), V.mul(s.dir, blend))) : P.f.slice();
+  return { active: true, sol: s, dir, deflectDeg, coneDeg: cfg.coneDeg };
+}
+
 function gunFire(W, a, dt, spread, dmg, rate) {
   if (a && a.side === 1 && isTestCeasefire(W)) { a.gunAcc = 0; return; }
-  a.gunAcc = (a.gunAcc || 0) + rate * dt;
+  const isPlsl = !!(a && a.ac && a.ac.isPlslGun);
+  const plslSpec = (typeof RAVEN_PLSL_SPEC !== 'undefined') ? RAVEN_PLSL_SPEC : { speed: 2600, maxRange: 2800, cloudAltMin: 2600, cloudAltMax: 4600, cloudAtten: 0.45 };
+  const g6m = (a && a.gen6Trait && a.gen6Trait.mods) || null;
+  const effRate = isPlsl && g6m && g6m.plslRateMul ? rate * g6m.plslRateMul : rate;
+  const effDmgBase = isPlsl && g6m && g6m.plslDmgMul ? dmg * g6m.plslDmgMul : dmg;
+  const effSpread = isPlsl ? spread * 0.25 : spread;
+  a.gunAcc = (a.gunAcc || 0) + effRate * dt;
   let fired = false;
   const mix = a.ac && a.ac.gunMix;
+  const assist = (a && a.kind === 'player') ? calcPlayerGunAimAssist(W, a) : null;
+  const baseDir = (assist && assist.active && assist.dir) ? assist.dir : a.f;
+  const inOvercastCloud = isPlsl && a.pos && a.pos[1] >= plslSpec.cloudAltMin && a.pos[1] <= plslSpec.cloudAltMax &&
+    (W.weather === 'overcast' || W.weather === 'storm' || W.weather === 'rain');
   while (a.gunAcc >= 1 && a.st.gun > 0) {
     a.gunAcc -= 1; a.st.gun--; fired = true;
     a.gunShotCnt = (a.gunShotCnt || 0) + 1;
-    let shotDmg = dmg, splashR = 0, splashDmg = 0, isDu = false;
+    let shotDmg = effDmgBase, splashR = 0, splashDmg = 0, isDu = false;
+    if (inOvercastCloud) shotDmg *= (plslSpec.cloudAtten || 0.45);
     if (mix) {
       // 5발당 1발(5번째 탄)은 열화우라늄탄(DU, 32 데미지), 나머지 4발은 고폭소이탄(HEI, 18 데미지 + 착탄지 광역 피해)
       if (a.gunShotCnt % mix.cycle === 0) {
@@ -3786,13 +4812,19 @@ function gunFire(W, a, dt, spread, dmg, rate) {
         splashDmg = mix.splashDmg;
       }
     }
-    const dir = V.norm(V.add(V.add(a.f, V.mul(a.r, rsym(spread))), V.mul(a.u, rsym(spread))));
+    const dir = V.norm(V.add(V.add(baseDir, V.mul(a.r, rsym(effSpread))), V.mul(a.u, rsym(effSpread))));
+    const muzzleSpd = isPlsl ? (plslSpec.speed || 2600) : GUN_MUZZLE;
+    const plslRange = isPlsl ? (plslSpec.maxRange || 2800) * (g6m && g6m.plslRangeMul ? g6m.plslRangeMul : 1.0) : 0;
     W.bullets.push({
       pos: V.madd(a.pos, a.f, 8),
-      vel: V.madd(a.vel, dir, GUN_MUZZLE),
-      t: 0, side: a.side, dmg: shotDmg, splashR, splashDmg, isDu,
+      vel: isPlsl ? V.mul(dir, muzzleSpd) : V.madd(a.vel, dir, muzzleSpd),
+      t: 0, life: isPlsl ? (plslRange / muzzleSpd) : undefined,
+      side: a.side, dmg: shotDmg, splashR, splashDmg, isDu,
+      isPlsl, isPulseLaser: isPlsl, noGravity: isPlsl, _cloudAttened: inOvercastCloud,
+      src: isPlsl ? 'PLSL 펄스 레이저' : undefined,
       owner: a, ownerId: a.id, ownerName: typeof enemyDisplayName === 'function' ? enemyDisplayName(a) : (a.callsign || a.name || '적기'),
-      alive: true, wing: a.kind === 'wingman' ? a : undefined
+      alive: true, wing: a.kind === 'wingman' ? a : undefined,
+      wingMul: (a.kind === 'wingman' && a.isCasWingman && typeof casWingDmgMul === 'function') ? casWingDmgMul() : undefined,
     });
   }
   if (fired) triggerStealthBayOpen(a);
@@ -3813,7 +4845,11 @@ function gunLeadSolution(W, P) {
   if (!tr || !tr.e.alive || isStealthBlocked(P, tr.e) || tr.age > 2.5) return null;
   const stt = isStt(P, tr.e.id);
   if (!stt && !tr.tws) return null;                       // 락온(TWS/STT)된 표적만
-  const s = gunSolve(P, tr.e, V.madd(tr.pos, tr.vel, tr.age), tr.vel, GUN_SIGHT.range);
+  const g6m = (P.gen6Trait && P.gen6Trait.mods) || null;
+  const sightRange = (P.ac && P.ac.isPlslGun && typeof RAVEN_PLSL_SPEC !== 'undefined')
+    ? RAVEN_PLSL_SPEC.maxRange * (g6m && g6m.plslRangeMul ? g6m.plslRangeMul : 1.0)
+    : GUN_SIGHT.range;
+  const s = gunSolve(P, tr.e, V.madd(tr.pos, tr.vel, tr.age), tr.vel, sightRange);
   s.stt = stt; return s;
 }
 // 레이더 없는 기체의 육안 조준경: 기수 앞 원뿔 안에서 기수에 가장 가까운 공중 표적 (스텔스 여부는 상관없음 - 눈으로 본다). 사거리 밖이면 표시 없음.
@@ -3830,15 +4866,25 @@ function gunLeadVisual(W, P) {
 }
 // 공통 해법: 탄이 표적 상대운동 선 위에서 만나도록 비행시간을 반복 계산한다 (stepBullet과 같은 모델)
 function gunSolve(P, e, tp, tv, range) {
-  const rel = V.sub(tp, P.pos), rv = V.sub(tv, P.vel), d = V.len(rel);
-  let t = d / GUN_MUZZLE, aim = rel;
-  for (let i = 0; i < 5; i++) { aim = [rel[0] + rv[0] * t, rel[1] + rv[1] * t + 0.5 * G0 * t * t, rel[2] + rv[2] * t]; t = V.len(aim) / GUN_MUZZLE; }
+  const isPlsl = !!(P && P.ac && P.ac.isPlslGun);
+  const muzzle = (isPlsl && typeof RAVEN_PLSL_SPEC !== 'undefined') ? RAVEN_PLSL_SPEC.speed : GUN_MUZZLE;
+  const rel = V.sub(tp, P.pos), rv = isPlsl ? tv : V.sub(tv, P.vel), d = V.len(rel);
+  let t = d / muzzle, aim = rel;
+  for (let i = 0; i < 5; i++) {
+    aim = [rel[0] + rv[0] * t, rel[1] + rv[1] * t + (isPlsl ? 0 : 0.5 * G0 * t * t), rel[2] + rv[2] * t];
+    t = V.len(aim) / muzzle;
+  }
   const dir = V.norm(aim), errAng = V.angle(P.f, dir), tol = Math.atan((e.radius + 1.5) / Math.max(d, 1)) + 0.0035;
   const inRange = d <= range && d >= GUN_SIGHT.minRange && t <= GUN_SIGHT.maxTof;
   return { e, d, tof: t, dir, aimPoint: V.madd(P.pos, dir, d), inRange, onTarget: errAng <= tol, errDeg: errAng * R2D, range };
 }
 function stepPlayerGun(W, P, inp, dt) {
   if (P && P.isAc130) { P.gunRecoilActive = false; P.gunRecoilN = 0; return; }
+  // 5번 슬롯 CAS 다연장 로켓 포드(Hydra-70 / S-8KOM): 좌클릭 홀드 시 0.11초 간격 연속 살보 발사
+  if (P.rocketCd > 0) P.rocketCd = Math.max(0, P.rocketCd - dt);
+  if (inp.gun && P.wsel === 5 && P.hasRocket && isSlotWeaponActive(P, 5, 'ROCKET') && (P.st.rocket || 0) > 0 && P.rocketCd <= 0) {
+    fireRocketSingle(W, P);
+  }
   const ac = P.ac, rate = P.hasGunPod ? GAU22_POD.gunRate : (ac.gunRate || 100), oh = ac.gunOverheat;
   let wantFire = !!inp.gun && P.wsel === 4;
   if (wantFire && isStealthAc(P)) {
@@ -3855,8 +4901,8 @@ function stepPlayerGun(W, P, inp, dt) {
   const canShootNow = wantFire && P.st.gun > 0 && !(oh && (P.gunLockT || 0) > 0);
   if (canShootNow && typeof getGunBallisticsSpec === 'function') {
     const gs = getGunBallisticsSpec(ac, P.hasGunPod);
-    P.gunRecoilActive = true;
-    P.gunRecoilN = gs.recoilN || 14700;
+    P.gunRecoilActive = !!(gs.recoilN && gs.recoilN > 0);
+    P.gunRecoilN = gs.recoilN || 0;
     P.gunSpec = gs;
   } else {
     P.gunRecoilActive = false;
@@ -3883,8 +4929,11 @@ function stepPlayerGun(W, P, inp, dt) {
 // ---------- 폭탄 (무유도 자유낙하) ----------
 // 중력 + 2차 항력. 투하 시 기체 속도를 그대로 물려받는다. 실제 낙하와 CCIP 예측이 같은 적분식을 쓴다.
 function bombAccel(type, pos, vel) {
-  const sp = V.len(vel), k = 0.5 * dens(pos[1]) * BOMB[type].cdA * sp / BOMB[type].massKg;
-  return [-k * vel[0], -G0 - k * vel[1], -k * vel[2]];
+  const B = BOMB[type] || BOMB.mk83;
+  const sp = V.len(vel), k = 0.5 * dens(pos[1]) * B.cdA * sp / B.massKg;
+  // PBK-500U 드렐 등 활강 날개 내장 집속탄은 수평 활공 속도 유지 시 중력의 일부를 양력으로 상쇄해 사거리를 연장한다.
+  const glideFrac = B.glideLift ? (B.glideLift * clamp((sp - 75) / 140, 0, 1)) : 0;
+  return [-k * vel[0], -G0 * (1 - glideFrac) - k * vel[1], -k * vel[2]];
 }
 // dt 간격으로 적분하며 지면(지형) 교차 지점을 선형 보간으로 구한다. {pos, t} 또는 null(maxT 내 미착탄)
 function bombImpact(type, pos0, vel0, dt, maxT) {
@@ -3912,25 +4961,25 @@ function ccipPoint(p) {
   if (!p.bombType || !isSlotWeaponActive(p, 5, 'BOMB') || (p.st.bomb || 0) <= 0) return null;
   const s = bombReleaseState(p); return bombImpact(p.bombType, s.pos, s.vel, 1 / 30, 80);
 }
-function dropBomb(W) {
-  const P = W.player; if (!P.alive) return;
-  if (!P.bombType || (P.st.bomb || 0) <= 0) { msg(W, '폭탄 없음', 1.5); return; }
-  if (P.onGround) { msg(W, '지상에서는 투하 불가', 1.5); return; }
+function dropBomb(W, opts) {
+  const P = W.player; if (!P.alive) return false;
+  if (!P.bombType || (P.st.bomb || 0) <= 0) { msg(W, '폭탄 없음', 1.5); return false; }
+  if (P.onGround) { msg(W, '지상에서는 투하 불가', 1.5); return false; }
   if (P.bombType === 'b61') {
-    if (!P.pal) return;
+    if (!P.pal) return false;
     if (P.pal.lockedOut) {
       msg(W, 'B61-12: 3회 인증 실패로 신관이 영구 잠금(LOCKOUT)되었습니다! 남쪽 항모로 즉시 복귀하십시오!', 3);
-      return;
+      return false;
     }
     if (!P.pal.armed) {
       msg(W, P.pal.active ? 'B61-12: 먼저 기체를 수평 중립으로 유지하고 35자리 EAM 신관 코드를 모두 입력하십시오!' : 'B61-12: 목표 반경 38km 이내 진입 후 EAM 신관 인증 절차를 먼저 완료해야 합니다!', 2.5);
-      return;
+      return false;
     }
     const tgtPos = W.silo ? W.silo.pos : MISSION45.targetPos;
     const dToTgt = Math.hypot(P.pos[0] - tgtPos[0], P.pos[2] - tgtPos[2]);
     if (dToTgt > 9500) {
       msg(W, `B61-12: 목표 복합단지 반경 9.5km 이내까지 접근해야 정밀 투하할 수 있습니다 (현재 ${(dToTgt / 1000).toFixed(1)}km)`, 2.5);
-      return;
+      return false;
     }
     const s = bombReleaseState(P);
     W.bombs.push({ id: ++_id, type: 'b61', pos: s.pos, vel: s.vel, t: 0, alive: true, trail: [], target: tgtPos.slice() });
@@ -3943,38 +4992,304 @@ function dropBomb(W) {
     call(W, 'SPECIAL WEAPON AWAY — ESCAPE NOW!', '#ff3a3a');
     msg(W, `B61-12 투하 완료! 기폭까지 ${MISSION45.detonationDelay}초 — 즉시 기수를 돌려 반경 ${(MISSION45.lethalRadius / 1000).toFixed(0)}km 바깥으로 전력 이탈하십시오!`, 5);
     if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'bombDropped', true);
-    return;
+    return true;
+  }
+  const vaBomb = P.variantAmmo && P.variantAmmo.bomb;
+  if (vaBomb && (vaBomb[P.bombType] || 0) <= 0) {
+    const nextB = Object.keys(vaBomb).find((k) => (vaBomb[k] || 0) > 0);
+    if (!nextB) { msg(W, '폭탄 없음', 1.5); return false; }
+    P.bombType = nextB;
   }
   const s = bombReleaseState(P);
   const relArm = P.bombArms.length ? P.bombArms[0] : 0.6;
   const relSide = P.bombSide;
-  W.bombs.push({ id: ++_id, type: P.bombType, pos: s.pos, vel: s.vel, t: 0, alive: true, trail: [] });
+  const Bspec = BOMB[P.bombType];
+  let wcmdTarget = null;
+  if (Bspec && Bspec.wcmd) {
+    const maxR = Bspec.wcmdRange || 18000;
+    if (opts && opts.overrideTarget) {
+      wcmdTarget = opts.overrideTarget.slice();
+    } else if (P.kh29Pt && Math.hypot(P.kh29Pt[0] - P.pos[0], P.kh29Pt[2] - P.pos[2]) <= maxR * 1.25) {
+      wcmdTarget = [P.kh29Pt[0], terrainH(P.kh29Pt[0], P.kh29Pt[2]), P.kh29Pt[2]];
+    } else {
+      const dir = P.seekDir || P.f;
+      const pool = [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
+      let bestG = null, bestAng = 45 * D2R;
+      for (const g of pool) {
+        if (!g.alive || g.friendly) continue;
+        const dH = Math.hypot(g.pos[0] - P.pos[0], g.pos[2] - P.pos[2]);
+        if (dH > maxR || dH < 300) continue;
+        const ang = V.angle(V.sub(g.pos, P.pos), dir);
+        if (ang < bestAng) { bestAng = ang; bestG = g; }
+      }
+      if (bestG) wcmdTarget = bestG.pos.slice();
+      else {
+        const ccip = ccipPoint(P);
+        if (ccip && ccip.pos) wcmdTarget = ccip.pos.slice();
+      }
+    }
+  }
+  const relPylon = consumePylonStore(P, 'bomb', P.bombType, relSide);
+  W.bombs.push({ id: ++_id, type: P.bombType, pos: s.pos, vel: s.vel, t: 0, alive: true, trail: [], target: wcmdTarget, fromCcrp: !!(opts && opts.ccrpSalvoTotal) });
   P.st.bomb--; P.bombArms.shift(); P.bombSide = -P.bombSide; W.stats.bombs = (W.stats.bombs || 0) + 1;
-  if (typeof applyStoreReleaseRollImpulse === 'function' && BOMB[P.bombType]) {
-    applyStoreReleaseRollImpulse(P, BOMB[P.bombType].lb, relSide, relArm);
+  if (vaBomb && vaBomb[P.bombType] > 0) vaBomb[P.bombType]--;
+  if (typeof applyStoreReleaseRollImpulse === 'function' && Bspec) {
+    const impSide = relPylon ? (relPylon.arm < 0 ? -1 : relPylon.arm > 0 ? 1 : relSide) : relSide;
+    const impArm = relPylon ? Math.abs(relPylon.arm) : relArm;
+    applyStoreReleaseRollImpulse(P, Bspec.lb, impSide, impArm);
   }
   if (W.stats && W.stats.shotsFired) W.stats.shotsFired.bomb++;
-  call(W, 'BOMB AWAY', '#fff');
+  if (opts && opts.ccrpSalvoTotal) {
+    call(W, `CCRP SALVO ${opts.ccrpSalvoIdx}/${opts.ccrpSalvoTotal} — ${Bspec ? Bspec.name : 'BOMB'}`, '#ffd24a');
+  } else if (Bspec && Bspec.wcmd) {
+    call(W, `${Bspec.name} AWAY${wcmdTarget ? ' [GPS]' : ''}`, '#ffd24a');
+  } else {
+    call(W, 'BOMB AWAY', '#fff');
+  }
+  return true;
+}
+
+// ---------- 폭격기 전용 CCRP (연속 계산 투하점 · 목표 앞뒤 자동 연발 투하) ----------
+function canUseCcrpBomb(p) {
+  if (!p || !p.alive || !p.hasCcrp || p.onGround) return false;
+  if (!p.bombType || p.bombType === 'b61' || (p.st.bomb || 0) <= 0) return false;
+  return isSlotWeaponActive(p, 5, 'BOMB');
+}
+
+function resetCcrpSeq(p) {
+  if (!p || !p.ccrp) return;
+  p.ccrp.seqActive = false;
+  p.ccrp.seqIdx = 0;
+  p.ccrp.seqTotal = 0;
+  p.ccrp.seqOffsets = [];
+  p.ccrp.seqFwd = null;
+  p.ccrp.seqOrigin = null;
+  p.ccrp.lastWarnSec = 99;
+}
+
+function toggleCcrpArm(W) {
+  const P = W && W.player;
+  if (!P || !P.alive) return;
+  if (!P.hasCcrp) {
+    msg(W, 'CCRP 자동 투하는 폭격기 4종 전용 장비입니다 — B-1B · Tu-22M3 · Su-24M · Su-34', 2);
+    return;
+  }
+  if (!P.bombType || P.bombType === 'b61' || (P.st.bomb || 0) <= 0) {
+    msg(W, 'CCRP: 장착된 투하용 폭탄 또는 집속탄이 없습니다', 2);
+    return;
+  }
+  if (!P.ccrp) return;
+  if (!P.ccrp.armed && !P.kh29Pt) {
+    msg(W, 'CCRP: 먼저 M키 전술지도를 열어 좌클릭으로 타격 목표 지점을 지정하세요', 2.5);
+    return;
+  }
+  P.ccrp.armed = !P.ccrp.armed;
+  resetCcrpSeq(P);
+  if (P.ccrp.armed) {
+    if (!isSlotWeaponActive(P, 5, 'BOMB')) selectWeapon(W, 5);
+    const effQty = Math.min(P.ccrp.qty, P.st.bomb || 0);
+    call(W, `CCRP ARMED — x${effQty} / ${P.ccrp.spacing}m`, '#4cff8a');
+    msg(W, `CCRP 무장 완료 · 목표 앞뒤 ${effQty}발 자동 연발 · 간격 ${P.ccrp.spacing}m · 방위선에 맞춰 수평 접근하세요`, 3);
+  } else {
+    call(W, 'CCRP SAFE', '#9ab4c8');
+    msg(W, 'CCRP 자동 투하 무장 해제', 2);
+  }
+}
+
+function cycleCcrpQty(W) {
+  const P = W && W.player;
+  if (!P || !P.alive || !P.hasCcrp || !P.ccrp) return;
+  const presets = (typeof CCRP_SPEC !== 'undefined' && CCRP_SPEC.qtyPresets) ? CCRP_SPEC.qtyPresets : [1, 2, 4, 6, 8];
+  const idx = presets.indexOf(P.ccrp.qty);
+  P.ccrp.qty = presets[(idx + 1) % presets.length];
+  if (!P.ccrp.seqActive) {
+    const effQty = Math.min(P.ccrp.qty, Math.max(1, P.st.bomb || 1));
+    msg(W, `CCRP 연발 발수 설정 → ${P.ccrp.qty}발 · 현재 투하 예정 ${effQty}발 · 간격 ${P.ccrp.spacing}m`, 2);
+  }
+}
+
+function cycleCcrpSpacing(W) {
+  const P = W && W.player;
+  if (!P || !P.alive || !P.hasCcrp || !P.ccrp) return;
+  const presets = (typeof CCRP_SPEC !== 'undefined' && CCRP_SPEC.spacingPresets) ? CCRP_SPEC.spacingPresets : [60, 120, 200];
+  const idx = presets.indexOf(P.ccrp.spacing);
+  P.ccrp.spacing = presets[(idx + 1) % presets.length];
+  if (!P.ccrp.seqActive) {
+    msg(W, `CCRP 연발 탄착 간격 설정 → ${P.ccrp.spacing}m · 총 폭격 길이 ${((Math.min(P.ccrp.qty, Math.max(1, P.st.bomb || 1)) - 1) * P.ccrp.spacing)}m`, 2);
+  }
+}
+
+function computeCcrpSolution(p) {
+  if (!p || !p.alive || !p.hasCcrp || p.onGround || !p.kh29Pt || !p.bombType || p.bombType === 'b61' || (p.st.bomb || 0) <= 0) return null;
+  const c = p.ccrp;
+  if (!c) return null;
+  const s = bombReleaseState(p);
+  const imp = bombImpact(p.bombType, s.pos, s.vel, 1 / 30, 90);
+  if (!imp || !imp.pos) return null;
+
+  const vH = Math.hypot(p.vel[0], p.vel[2]);
+  let fx = vH > 10 ? p.vel[0] / vH : p.f[0];
+  let fz = vH > 10 ? p.vel[2] / vH : p.f[2];
+  const fl = Math.hypot(fx, fz);
+  if (fl < 1e-4) return null;
+  fx /= fl; fz /= fl;
+
+  const tx = p.kh29Pt[0], tz = p.kh29Pt[2];
+  const ty = terrainH(tx, tz);
+  const target = [tx, ty, tz];
+
+  // 목표(T) - 현재 탄착예측점(imp)의 종·횡 성분 분해
+  const dx = tx - imp.pos[0];
+  const dz = tz - imp.pos[2];
+  const alongDist = dx * fx + dz * fz;               // >0: 아직 목표 앞쪽, 0: 정조준 직격, <0: 목표 통과
+  const crossSigned = dx * (-fz) + dz * fx;          // 좌우 횡편차
+  const crossDist = Math.abs(crossSigned);
+
+  const effQty = Math.min(c.qty, p.st.bomb || 0);
+  const spacing = c.spacing;
+  const halfSpan = (effQty - 1) * spacing * 0.5;
+  const firstTriggerAlong = c.seqActive && c.seqIdx < c.seqOffsets.length ? c.seqOffsets[c.seqIdx] : halfSpan;
+
+  const B = BOMB[p.bombType] || BOMB.mk83;
+  const minCross = (typeof CCRP_SPEC !== 'undefined' ? CCRP_SPEC.maxCrossMin : 165);
+  const maxCross = Math.max(minCross, (B.radius || 45) * 1.15) + (B.wcmd ? 65 : 0);
+
+  const acDx = tx - p.pos[0], acDz = tz - p.pos[2];
+  const acDist = Math.hypot(acDx, acDz);
+  const approachDot = acDist > 1 ? (acDx * fx + acDz * fz) / acDist : 1;
+  const approaching = acDist < 1200 || approachDot > 0.62;
+  const aligned = crossDist <= maxCross && approaching;
+
+  const distToRelease = alongDist - firstTriggerAlong;
+  const tRel = distToRelease / Math.max(40, vH);
+
+  const sx = tx - fx * halfSpan, sz = tz - fz * halfSpan;
+  const ex = tx + fx * halfSpan, ez = tz + fz * halfSpan;
+
+  return {
+    target,
+    impPos: imp.pos,
+    tof: imp.t,
+    fwd2D: [fx, fz],
+    vH,
+    acDist,
+    alongDist,
+    crossSigned,
+    crossDist,
+    maxCross,
+    approaching,
+    aligned,
+    effQty,
+    spacing,
+    halfSpan,
+    firstTriggerAlong,
+    distToRelease,
+    tRel,
+    startPt: [sx, terrainH(sx, sz), sz],
+    endPt: [ex, terrainH(ex, ez), ez],
+  };
+}
+
+function stepCcrpAutoRelease(W, p, dt) {
+  if (!p || !p.hasCcrp || !p.ccrp) return;
+  const c = p.ccrp;
+  c.dropCd = Math.max(0, (c.dropCd || 0) - dt);
+  const sol = computeCcrpSolution(p);
+  c.sol = sol;
+
+  if (!c.armed || !canUseCcrpBomb(p) || !sol) {
+    if (c.seqActive) resetCcrpSeq(p);
+    if (c.armed && (!p.kh29Pt || (p.st.bomb || 0) <= 0)) c.armed = false;
+    return;
+  }
+
+  // 투하 3초 전 카운트다운 콜아웃
+  if (!c.seqActive && sol.aligned && sol.tRel > 0 && sol.tRel <= 3.0) {
+    const sec = Math.ceil(sol.tRel);
+    if (sec < c.lastWarnSec && sec >= 1) {
+      c.lastWarnSec = sec;
+      call(W, `CCRP RELEASE IN ${sec}`, '#ffd24a');
+    }
+  } else if (!c.seqActive && sol.tRel > 4.0) {
+    c.lastWarnSec = 99;
+  }
+
+  const singleGate = typeof CCRP_SPEC !== 'undefined' ? CCRP_SPEC.singleGateM : 38;
+  const minInterval = typeof CCRP_SPEC !== 'undefined' ? CCRP_SPEC.minDropInterval : 0.12;
+
+  // 시퀀스 개시: 탄착점이 목표 앞쪽 첫 오프셋 지점에 도달했을 때(목표 직격 또는 앞뒤 대칭 구간 진입)
+  if (!c.seqActive) {
+    const leadBuf = Math.max(12, sol.vH * dt * 0.9);
+    const passWindow = Math.max(singleGate * 2, sol.vH * 0.45);
+    if (sol.aligned && sol.alongDist <= sol.firstTriggerAlong + leadBuf && sol.alongDist >= sol.firstTriggerAlong - passWindow) {
+      const n = sol.effQty;
+      const offs = [];
+      for (let i = 0; i < n; i++) offs.push(sol.halfSpan - i * sol.spacing);
+      c.seqActive = true;
+      c.seqIdx = 0;
+      c.seqTotal = n;
+      c.seqOffsets = offs;
+      c.seqFwd = sol.fwd2D.slice();
+      c.seqOrigin = sol.target.slice();
+    }
+  }
+
+  if (c.seqActive) {
+    // 기체가 목표 축선에서 완전히 이탈하면 미완료 시퀀스 정리
+    if (!sol.approaching && sol.crossDist > sol.maxCross * 2.5) {
+      resetCcrpSeq(p);
+      return;
+    }
+    if (c.dropCd <= 0 && c.seqIdx < c.seqTotal) {
+      const curAlong = (c.seqOrigin[0] - sol.impPos[0]) * c.seqFwd[0] + (c.seqOrigin[2] - sol.impPos[2]) * c.seqFwd[1];
+      const trigAlong = c.seqOffsets[c.seqIdx];
+      const leadBuf = Math.max(10, sol.vH * dt * 0.85);
+      if (curAlong <= trigAlong + leadBuf) {
+        const ox = c.seqOrigin[0] - c.seqFwd[0] * trigAlong;
+        const oz = c.seqOrigin[2] - c.seqFwd[1] * trigAlong;
+        const overrideTarget = [ox, terrainH(ox, oz), oz];
+        const ok = dropBomb(W, { overrideTarget, ccrpSalvoIdx: c.seqIdx + 1, ccrpSalvoTotal: c.seqTotal });
+        if (ok) {
+          c.seqIdx++;
+          c.dropCd = minInterval;
+          if (c.seqIdx >= c.seqTotal || (p.st.bomb || 0) <= 0) {
+            const released = c.seqIdx;
+            resetCcrpSeq(p);
+            c.armed = false;
+            call(W, `CCRP COMPLETE — ${released} AWAY`, '#7dff8a');
+            msg(W, `CCRP 자동 투하 완료 · 총 ${released}발 투하 후 안전 해제되었습니다`, 3);
+          }
+        } else {
+          resetCcrpSeq(p);
+          c.armed = false;
+        }
+      }
+    }
+  }
 }
 
 // 알리콘 선체/부위(isSubPart)에 대한 폭탄류 장갑 저항 계수
 function subBombResistMul(type) {
   if (type === 'cbu87') return 0.30;
-  if (type === 'kab500' || type === 'gbu31' || type === 'sdb') return 0.80;
+  if (type === 'rbk500') return 0.32;
+  if (type === 'cbu105') return 0.72;
+  if (type === 'pbk500u') return 0.76;
+  if (type === 'kab500' || type === 'gbu31' || type === 'sdb' || type === 'kggb') return 0.80;
   return 0.55; // Mk 83, Mk 84, FAB-1500 등 일반 자유낙하 폭탄
 }
 
 function bombExplode(W, b, pos) {
   const B = BOMB[b.type]; W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: true });
-  const wingMul = b.fromWing ? 0.5 : 1.0; // 증원 아군/윙맨이 투하한 폭탄은 피해량 절반(50%)
+  const wingMul = b.wingMul != null ? b.wingMul : (b.fromWing ? 0.5 : 1.0); // 아군/윙맨 폭탄 피해 배율
   let hit = 0;
   for (const g of [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []), ...W.allies]) {
     if (!g.alive) continue;
     const d = V.dist(g.pos, pos); if (d > B.radius + g.radius) continue;
     const k = clamp(d / B.radius, 0, 1);
     const resMul = g.isSubPart ? subBombResistMul(b.type) : 1.0;
-    const dmg = B.dmg * (1 - 0.7 * k) * resMul * wingMul;       // 반경 끝에서 30% + 잠수함 장갑 저항 + 아군 폭탄 50% 반영
-    hurt(W, g, dmg, B.name); if (!g.friendly) hit++;
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(b.type, g) : 1.0;
+    const dmg = B.dmg * (1 - 0.7 * k) * resMul * wingMul * matchMul;
+    hurt(W, g, dmg, b.fromWing ? (B.name + ' (아군)') : B.name); if (!g.friendly) hit++;
   }
   if (hit > 0 && !b.fromWing && W.stats && W.stats.hits) {
     if (b.type === 'kab500') W.stats.hits.agm++;
@@ -3982,28 +5297,49 @@ function bombExplode(W, b, pos) {
   }
   if (!hit && !b.fromWing && W.mission === 2) msg(W, B.name + ' 빗나감 (표적에서 ' + (W.ground.filter((g) => g.alive).reduce((m, g) => Math.min(m, V.dist(g.pos, pos)), 1e9) | 0) + 'm)', 3);
 }
-// CBU-87 클러스터 확산탄 공중 개방(Airburst): SUU-65B 디스펜서가 지면 상공 burstAGL(180m)에서 회전 개방되며
-// BLU-97/B 자탄(submunitions)들을 원뿔 형태로 흩뿌려 광역 융단 폭격을 가한다.
+// 클러스터 확산탄 공중 개방(Airburst):
+// - CBU-87: BLU-97/B 무유도 자탄 원뿔 살포
+// - CBU-105 WCMD(smartSub:true): BLU-108 지능형 스키트(Skeet) 자탄을 개방해 반경 subSeekRange 내 지상·장갑·방공·함정 표적을 자동 추적 타격
+function cbuCollectSmartTargets(W, centerPos, maxR) {
+  const pool = [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
+  const out = [];
+  for (const g of pool) {
+    if (!g.alive || g.friendly) continue;
+    const d = Math.hypot(g.pos[0] - centerPos[0], g.pos[2] - centerPos[2]);
+    if (d <= maxR + (g.radius || 0)) out.push({ g, d });
+  }
+  out.sort((a, b) => a.d - b.d);
+  return out.map((o) => o.g);
+}
+
 function cbuAirburst(W, b, burstPos) {
   b.alive = false;
   const B = BOMB[b.type] || BOMB.cbu87;
   W.fx.push({ type: 'boom', pos: burstPos.slice(), t: 0.35, big: false });
-  call(W, 'CBU-87 AIRBURST (BLU-97 DISPENSE)', '#ffd24a');
+  if (!b.fromWing) {
+    call(W, B.burstCall || (B.smartSub ? 'CBU-105 WCMD AIRBURST — BLU-108 SKEET DEPLOY' : 'CBU-87 AIRBURST — BLU-97 DISPENSE'), '#ffd24a');
+  }
 
   const nSub = B.subCount || 30;
+  const smartTgts = B.smartSub ? cbuCollectSmartTargets(W, b.target || burstPos, (B.subSeekRange || 165) * 1.4) : [];
   for (let i = 0; i < nSub; i++) {
     const ringFrac = Math.sqrt((i + 0.5) / nSub);
     const theta = i * 2.39996 + rnd() * 0.35;
-    const spreadSpd = 48 * ringFrac;
+    const spreadSpd = (B.smartSub ? 38 : 48) * ringFrac;
+    const assigned = (B.smartSub && smartTgts.length) ? smartTgts[i % smartTgts.length] : null;
     const sv = [
-      b.vel[0] * (0.90 + 0.16 * (rnd() - 0.5)) + Math.cos(theta) * spreadSpd,
-      Math.min(-18, b.vel[1] * (0.85 + 0.25 * rnd())) - 12 * rnd(),
-      b.vel[2] * (0.90 + 0.16 * (rnd() - 0.5)) + Math.sin(theta) * spreadSpd,
+      b.vel[0] * (B.smartSub ? 0.65 : (0.90 + 0.16 * (rnd() - 0.5))) + Math.cos(theta) * spreadSpd,
+      Math.min(B.smartSub ? -30 : -18, b.vel[1] * (0.85 + 0.25 * rnd())) - 12 * rnd(),
+      b.vel[2] * (B.smartSub ? 0.65 : (0.90 + 0.16 * (rnd() - 0.5))) + Math.sin(theta) * spreadSpd,
     ];
     W.bombs.push({
       id: ++_id,
       type: b.type,
+      fromWing: !!b.fromWing,
+      wingMul: b.wingMul,
       isSub: true,
+      smartSub: !!B.smartSub,
+      skeetTarget: assigned,
       masterSub: i === 0,
       pos: [burstPos[0] + Math.cos(theta) * 4 * ringFrac, burstPos[1], burstPos[2] + Math.sin(theta) * 4 * ringFrac],
       vel: sv,
@@ -4018,17 +5354,30 @@ function stepBomb(W, b, dt) {
   b.t += dt;
   const B = BOMB[b.type] || BOMB.mk83;
   const a = bombAccel(b.type, b.pos, b.vel); let v1 = V.madd(b.vel, a, dt);
-  if (b.target && !b.isSub) {   // KAB-500 및 B61-12(TKA 꼬리날개 키트): 낙하하며 지정 지점 쪽으로 유도 선회
-    const gLim = b.type === 'b61' ? 5.5 : KAB.gmax;
+  if (b.target && !b.isSub) {   // KAB-500, B61-12, CBU-105 WCMD(GPS/INS 풍향보정 유도 꼬리날개): 낙하하며 지정 지점 쪽으로 유도 선회
+    const gLim = B.wcmd ? (B.wcmdGmax || 4.2) : (b.type === 'b61' ? 5.5 : KAB.gmax);
     const sp = V.len(v1) || 1, cur = V.mul(v1, 1 / sp), want = V.norm(V.sub(b.target, b.pos)), ang = V.angle(cur, want), mx = (gLim * G0 / sp) * dt;
     v1 = V.mul(ang <= mx || ang < 1e-6 ? want : rotV(cur, V.norm(V.cross(cur, want)), mx), sp);
+  } else if (b.isSub && b.smartSub) {
+    // CBU-105 BLU-108 Skeet 지능형 자탄: 반경 subSeekRange 내 생존 지상/해상/보스 표적을 능동 적외선·레이저 추적하여 탑어택 직격!
+    if (!b.skeetTarget || !b.skeetTarget.alive) {
+      const near = cbuCollectSmartTargets(W, b.pos, B.subSeekRange || 165);
+      b.skeetTarget = near.length ? near[0] : null;
+    }
+    if (b.skeetTarget && b.skeetTarget.alive) {
+      const gLim = B.subGmax || 9.0;
+      const sp = Math.max(75, V.len(v1));
+      const cur = V.norm(v1), want = V.norm(V.sub(b.skeetTarget.pos, b.pos));
+      const ang = V.angle(cur, want), mx = (gLim * G0 / sp) * dt;
+      v1 = V.mul(ang <= mx || ang < 1e-6 ? want : rotV(cur, V.norm(V.cross(cur, want)), mx), sp);
+    }
   }
   const p1 = V.madd(b.pos, v1, dt);
   const h0 = b.pos[1] - terrainH(b.pos[0], b.pos[2]), h1 = p1[1] - terrainH(p1[0], p1[2]);
   if (!b.isSub && ((b.t * 12) | 0) !== (((b.t - dt) * 12) | 0)) { b.trail.push(b.pos.slice()); if (b.trail.length > 40) b.trail.shift(); }
   else if (b.isSub && ((b.t * 20) | 0) !== (((b.t - dt) * 20) | 0)) { b.trail.push(b.pos.slice()); if (b.trail.length > 10) b.trail.shift(); }
 
-  // CBU-87 디스펜서: 하강 중 지면 상공 burstAGL(180m) 이하 도달 시 공중 개방(Airburst)하여 자탄 살포!
+  // CBU-87 / CBU-105 WCMD 디스펜서: 하강 중 지면 상공 burstAGL 이하 도달 시 공중 개방(Airburst)하여 자탄 살포!
   if (B.cluster && !b.isSub) {
     const burstH = B.burstAGL || 180;
     if ((b.t >= 0.35 && v1[1] < 0 && h1 <= burstH) || h1 <= 0) {
@@ -4038,28 +5387,38 @@ function stepBomb(W, b, dt) {
     }
   }
 
-  if (h1 <= 0) {
+  // CBU-105 Skeet 자탄: 표적 직격 근접신관(EFP 탑어택 기폭) 체크
+  let skeetDirectHit = false;
+  if (b.isSub && b.smartSub && b.skeetTarget && b.skeetTarget.alive) {
+    const dT = V.dist(p1, b.skeetTarget.pos);
+    if (dT <= Math.max(12, (b.skeetTarget.radius || 0) + 8)) skeetDirectHit = true;
+  }
+
+  if (h1 <= 0 || skeetDirectHit) {
     b.alive = false;
-    const f = h0 > h1 ? clamp(h0 / (h0 - h1), 0, 1) : 1;
-    const hitPt = V.madd(b.pos, V.sub(p1, b.pos), f);
+    const f = (!skeetDirectHit && h0 > h1) ? clamp(h0 / (h0 - h1), 0, 1) : 1;
+    const hitPt = skeetDirectHit ? b.skeetTarget.pos.slice() : V.madd(b.pos, V.sub(p1, b.pos), f);
     if (b.type === 'b61') { W.b61ImpactPos = hitPt; return; } // B61-12는 지연 신관 타이머(W.b61DetonationT) 만료 시 기폭
     if (b.isSub) {
       W.fx.push({ type: 'boom', pos: hitPt.slice(), t: 0.25, big: false });
       const subR = B.subRadius || 36, subD = B.subDmg || 240;
+      const subWingMul = b.wingMul != null ? b.wingMul : (b.fromWing ? 0.5 : 1.0);
+      const subLabel = B.subLabel || (B.smartSub ? ' BLU-108 Skeet' : ' BLU-97/B 자탄');
       let hit = 0;
       for (const g of [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []), ...W.allies]) {
         if (!g.alive) continue;
         const d = V.dist(g.pos, hitPt);
         const resMul = g.isSubPart ? subBombResistMul(b.type) : 1.0;
+        const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(b.type, g) : 1.0;
         if (d <= subR + (g.radius || 0)) {
-          hurt(W, g, subD * (1 - 0.4 * clamp(d / subR, 0, 1)) * resMul, B.name + ' BLU-97/B 자탄');
+          hurt(W, g, subD * (1 - 0.4 * clamp(d / subR, 0, 1)) * resMul * subWingMul * matchMul, B.name + (b.fromWing ? `${subLabel} (아군)` : subLabel));
           if (!g.friendly) hit++;
         } else if (b.masterSub && d <= B.radius + (g.radius || 0)) {
-          hurt(W, g, B.dmg * (1 - 0.55 * clamp(d / B.radius, 0, 1)) * resMul, B.name);
+          hurt(W, g, B.dmg * (1 - 0.55 * clamp(d / B.radius, 0, 1)) * resMul * subWingMul * matchMul, b.fromWing ? (B.name + ' (아군)') : B.name);
           if (!g.friendly) hit++;
         }
       }
-      if (b.masterSub && hit > 0 && W.stats && W.stats.hits) W.stats.hits.bomb++;
+      if (!b.fromWing && b.masterSub && hit > 0 && W.stats && W.stats.hits) W.stats.hits.bomb++;
       return;
     }
     bombExplode(W, b, hitPt);
@@ -4075,16 +5434,17 @@ function calcSdbMaxRange(P, tgtY) {
   const S = sdbSpec(P);
   const spd = V.len(P.vel);
   const hDiff = Math.max(80, P.pos[1] - (tgtY != null ? tgtY : terrainH(P.pos[0], P.pos[2])));
-  if (P.hasAasm) {
-    // AASM Hammer: 후방 고체 로켓 부스터 추진으로 초저공·저속에서도 기본 25.5km 사거리를 보장하며 고도·속도에 따라 최대 42km까지 도달!
+  if (P.hasAasm || P.hasSpear3 || (S && S.rocketBoostRange)) {
+    // AASM Hammer / MBDA SPEAR 3: 추진 부스터·소형 터보젯으로 초저공·저속에서도 높은 기본 스탠드오프 사거리 보장
     const rocketBase = S.rocketBoostRange || 25500;
-    const altBonus = hDiff * 3.0;
-    const spdBonus = Math.max(0, spd - 110) * 32;
+    const altBonus = hDiff * (P.hasSpear3 ? 4.2 : 3.0);
+    const spdBonus = Math.max(0, spd - 110) * (P.hasSpear3 ? 42 : 32);
     return clamp(rocketBase + altBonus + spdBonus, rocketBase, S.maxCapRange || 42000);
   }
   const glideFromAlt = hDiff * S.glideLD * 0.78;
-  const speedBoost = Math.max(0, (spd * spd - 160 * 160) / (2 * G0)) * (P.hasGbu31 ? 1.8 : 3.2);
-  return clamp(glideFromAlt + speedBoost, P.hasGbu31 ? 2500 : 3500, S.maxCapRange);
+  const speedBoost = Math.max(0, (spd * spd - 160 * 160) / (2 * G0)) * (P.hasB61_13 ? 2.6 : P.hasGbu31 ? 1.8 : 3.2);
+  const minCap = P.hasB61_13 ? 3800 : P.hasGbu31 ? 2500 : 3500;
+  return clamp(glideFromAlt + speedBoost, minCap, S.maxCapRange);
 }
 
 // 맵에서 찍은 단일 좌표(rawPt) 주변 1.5km 이내에 살아있는 지상/함선 표적이 있으면 자동 스냅하여 { pt, entity, label, d, maxRange, ok } 반환
@@ -4110,7 +5470,7 @@ function resolveSdbPoint(W, P, rawPt, idx) {
 }
 
 // 2) 목표 획득:
-//    - 전술 맵(M키)에서 지정한 다중 타겟 배열(P.sdbPts, SDB 최대 8개 / GBU-31 최대 2개)이 있으면 다중 동시 타격(MULTI-GPS) 해법 반환
+//    - 전술 맵(M키)에서 지정한 다중 타겟 배열(P.sdbPts, SDB/SPEAR3 최대 8개 / JSOW·AASM 4개 / JDAM·B61-13 2개)이 있으면 다중 동시 타격(MULTI-GPS) 해법 반환
 //    - 맵에 찍은 타겟이 없으면 기수/프리캠 전방(autoSnapConeDeg) 내 가장 조준선에 가까운 적 지상/해상 표적을 자동 포착(AUTO-TGT)
 function getSdbSolution(W, P) {
   if (!P || !P.alive || !P.hasSdb) return null;
@@ -4151,12 +5511,12 @@ function getSdbSolution(W, P) {
   if (best) {
     entity = best;
     pt = best.pos.slice();
-    mode = P.hasAasm ? 'IIR-AUTO' : P.hasGbu31 ? 'EOTS-AUTO' : 'AUTO-TGT';
+    mode = P.hasB61_13 ? 'NUKE-GPS' : P.hasSpear3 ? 'TRI-AUTO' : P.hasJsow ? 'JSOW-AUTO' : P.hasAasm ? 'IIR-AUTO' : P.hasGbu31 ? 'EOTS-AUTO' : 'AUTO-TGT';
     label = best.name || (best.kind === 'silo' ? 'SILO' : best.kind.toUpperCase());
   }
 
   const maxR = calcSdbMaxRange(P, pt ? pt[1] : 0);
-  const maxPinCnt = P.hasAasm ? 4 : P.hasGbu31 ? 2 : 8;
+  const maxPinCnt = getSdbPinCap(P);
   if (!pt) return { ok: false, maxRange: maxR, mode: 'NO TGT', label: `맵(M) 좌표 지정(최대 ${maxPinCnt}개) 또는 전방 표적 조준 필요` };
   const d = Math.hypot(pt[0] - P.pos[0], pt[2] - P.pos[2]);
   const inRange = d <= maxR && d >= S.minRange && !P.onGround;
@@ -4168,19 +5528,27 @@ function launchSingleSdb(W, P, tgtPt, tgtEntity, idxOffset) {
   const side = (P.bombSide = -(P.bombSide || 1));
   const bayIdx = idxOffset || 0;
   const pos = V.madd(V.madd(V.madd(P.pos, P.r, side * (1.0 + (bayIdx % 2) * 0.5)), P.u, -1.1 - (bayIdx * 0.12)), P.f, (1.5 - (bayIdx % 4)) * 0.8);
-  const initBoost = P.hasAasm ? V.mul(P.f, 35) : [0, 0, 0];
-  const vel = V.add(V.add(P.vel.slice(), initBoost), [side * (1.2 + (bayIdx % 3) * 0.6), P.hasAasm ? -1.5 : (-4 - (bayIdx % 3) * 0.8), 0]);
+  const isPowered = !!(P.hasAasm || P.hasSpear3 || (S && S.boostAccel));
+  const initBoost = isPowered ? V.mul(P.f, 35) : [0, 0, 0];
+  const vel = V.add(V.add(P.vel.slice(), initBoost), [side * (1.2 + (bayIdx % 3) * 0.6), isPowered ? -1.5 : (-4 - (bayIdx % 3) * 0.8), 0]);
   if (!W.sdbs) W.sdbs = [];
+  const glideKey = P.hasB61_13 ? 'b61_13' : P.hasSpear3 ? 'spear3' : P.hasJsow ? 'jsow' : P.hasKggb ? 'kggb' : P.hasLs6 ? 'ls6' : P.hasUmpk1500 ? 'umpk1500' : P.hasUmpk500 ? 'umpk500' : P.hasAasm ? 'aasm' : P.hasGbu32 ? 'gbu32' : P.hasGbu31 ? 'gbu31' : 'sdb';
+  const bombType = P.hasB61_13 ? 'b61_13' : P.hasSpear3 ? 'spear3' : P.hasJsow ? 'jsow' : P.hasAasm ? 'aasm' : P.hasGbu31 ? 'gbu31' : glideKey;
   W.sdbs.push({
-    id: ++_id, type: P.hasAasm ? 'aasm' : P.hasGbu31 ? 'gbu31' : 'sdb', name: S.name, spec: S, owner: P,
-    hp: S.hp, hpMax: S.hp, radius: P.hasGbu31 ? 4.5 : 3, hitRadius: S.hitRadius,
+    id: ++_id, type: bombType, name: S.name, spec: S, owner: P,
+    hp: S.hp, hpMax: S.hp, radius: P.hasB61_13 ? 5.2 : P.hasGbu31 ? 4.5 : 3, hitRadius: S.hitRadius,
     pos, vel, target: tgtPt.slice(), targetEntity: tgtEntity || null,
-    wingsOpen: false, rocketBoosting: !!P.hasAasm, phase: 'DEPLOY', t: 0, alive: true, trail: []
+    wingsOpen: false, rocketBoosting: isPowered, phase: 'DEPLOY', t: 0, alive: true, trail: []
   });
   P.st.sdb--;
+  if (P.variantAmmo && P.variantAmmo.glide && P.variantAmmo.glide[glideKey] > 0) P.variantAmmo.glide[glideKey]--;
+  const relGlide = consumePylonStore(P, 'glide', glideKey, side);
+  if (relGlide && relGlide.zone === 'external' && S && S.lb >= 400 && typeof applyStoreReleaseRollImpulse === 'function') {
+    applyStoreReleaseRollImpulse(P, S.lb, relGlide.arm < 0 ? -1 : relGlide.arm > 0 ? 1 : side, Math.abs(relGlide.arm));
+  }
   W.stats.launched++;
   if (W.stats && W.stats.shotsFired) {
-    if (P.hasGbu31 && !P.hasAasm) W.stats.shotsFired.bomb++;
+    if ((P.hasGbu31 && !P.hasAasm) || P.hasB61_13) W.stats.shotsFired.bomb++;
     else W.stats.shotsFired.agm++;
   }
 }
@@ -4195,6 +5563,15 @@ function fireSdb(W) {
     msg(W, `${S.name}: 맵(M)에서 표적을 찍거나 전방 ±${S.autoSnapConeDeg}° 내 지상 표적을 바라보세요`, 2);
     return;
   }
+
+  const wTag = P.hasB61_13 ? 'B61-13 NUKE' : P.hasSpear3 ? 'SPEAR 3' : P.hasJsow ? 'JSOW' : P.hasKggb ? 'KGGB' : P.hasAasm ? 'AASM HAMMER' : P.hasGbu31 ? 'JDAM' : 'SDB';
+  const guideTxt = P.hasB61_13
+    ? 'INS/GPS 전술핵 활공 유도 (치명 9.0km · 충격파 14.5km — 안전 이탈 권고)'
+    : P.hasSpear3
+      ? '소형 터보젯 추진 및 삼중모드 INS/GPS'
+      : P.hasAasm
+        ? '로켓 부스터 점화 및 INS/GPS+IIR'
+        : 'INS/GPS';
 
   // [다중 표적 동시 일제 투하 모드 (MULTI-GPS SALVO)]
   if (sol.multi) {
@@ -4214,13 +5591,12 @@ function fireSdb(W) {
     P.sdbPts = remainingTargets.map((t) => t.rawPt);
     P.kh29Pt = P.sdbPts.length ? P.sdbPts[P.sdbPts.length - 1].slice() : null;
 
-    const wTag = P.hasAasm ? 'AASM HAMMER' : P.hasGbu31 ? 'JDAM' : 'SDB';
-    call(W, `${wTag} SALVO AWAY x${fireCount}`, '#7dff8a');
-    msg(W, `${S.name} ${fireCount}발 동시 일제 발사! ${P.hasAasm ? '로켓 부스터 점화 및 INS/GPS+IIR' : 'INS/GPS'} 정밀 유도됩니다${P.sdbPts.length ? ' (사거리 밖 잔여 핀 ' + P.sdbPts.length + '개 유지)' : ''}`, 3.5);
+    call(W, `${wTag} SALVO AWAY x${fireCount}`, P.hasB61_13 ? '#ff9e44' : '#7dff8a');
+    msg(W, `${S.name} ${fireCount}발 동시 일제 발사! ${guideTxt}로 정밀 유도됩니다${P.sdbPts.length ? ' (사거리 밖 잔여 핀 ' + P.sdbPts.length + '개 유지)' : ''}`, 3.8);
     return;
   }
 
-  // [단일 전방 자동 포착 모드 (AUTO-TGT / EOTS-AUTO / IIR-AUTO)]
+  // [단일 전방 자동 포착 모드 (AUTO-TGT / EOTS-AUTO / IIR-AUTO / NUKE-GPS)]
   if (!sol.ok) {
     if (sol.d > sol.maxRange) {
       msg(W, `${S.name}: 사거리 부족! (거리 ${(sol.d / 1000).toFixed(1)}km > 현재 사거리 ${(sol.maxRange / 1000).toFixed(1)}km — 더 접근하세요)`, 2.5);
@@ -4231,16 +5607,95 @@ function fireSdb(W) {
   }
 
   launchSingleSdb(W, P, sol.pt, sol.entity, 0);
-  const wTag = P.hasAasm ? 'AASM HAMMER' : P.hasGbu31 ? 'JDAM' : 'SDB';
-  call(W, `${wTag} AWAY [${sol.mode}]`, '#7dff8a');
-  msg(W, `${S.name} 발사 [${sol.label}] — ${P.hasAasm ? '고체 로켓 부스터 가속 및 INS/GPS+IIR' : 'INS/GPS'} 유도로 목표까지 정밀 타격합니다`, 3);
+  call(W, `${wTag} AWAY [${sol.mode}]`, P.hasB61_13 ? '#ff9e44' : '#7dff8a');
+  msg(W, `${S.name} 발사 [${sol.label}] — ${guideTxt}로 목표까지 정밀 타격합니다`, 3.5);
+}
+
+// 일반전 F-35C(Nuke) B61-13 팽창 충격파 업데이트 (미션 5.5 EAM B61-12와 완전 독립)
+function stepTacticalNukeWave(W, dt) {
+  if (!W || !W.nukeWave || !W.nukeWave.isTacticalB6113) return;
+  const nw = W.nukeWave;
+  const P = W.player;
+  nw.t += dt;
+  nw.r += nw.spd * dt;
+  if (P && P.alive && !nw.hitPlayer) {
+    const dPlayer = V.dist(P.pos, nw.pos);
+    if (nw.r >= dPlayer) {
+      nw.hitPlayer = true;
+      if (dPlayer <= nw.lethalR) {
+        if (!W.god && !W.arenaGod) {
+          call(W, 'CAUGHT IN B61-13 NUCLEAR BLAST', '#f44');
+          killAc(W, P, `B61-13 전술핵 치명 반경(${(nw.lethalR / 1000).toFixed(1)}km) 내 피폭`);
+        }
+      } else if (dPlayer <= nw.maxR) {
+        const shk = clamp(1 - (dPlayer - nw.lethalR) / Math.max(1, nw.maxR - nw.lethalR), 0.12, 1);
+        if (P.w) { P.w[0] += rsym(1.5) * shk; P.w[2] += rsym(2.2) * shk; }
+        if (!W.god && !W.arenaGod) hurt(W, P, Math.round(30 * shk), 'B61-13 전술핵 외곽 충격파');
+        call(W, 'B61-13 SHOCKWAVE IMPACT', '#fa4');
+      } else {
+        call(W, 'B61-13 SAFE SEPARATION', '#7dff8a');
+      }
+    }
+  }
+  if (nw.r > nw.maxR * 1.35) W.nukeWave = null;
 }
 
 function sdbExplode(W, a, pos) {
+  pos = pos || (a && a.pos) || [0, 0, 0];
   const S = a.spec || SDB;
   a.alive = false;
-  W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: true });
   const pool = [...W.bombers, ...W.escorts, ...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []), ...W.allies];
+
+  // B61-13 전술핵 활공폭탄: 실제 3차원 거리 기반 정직한 광역 핵폭발 (치명 9.0km / 충격파 14.5km — 맵 전체 강제 즉사 없음)
+  if (a.type === 'b61_13' || S.isNukeGlide) {
+    const lethalR = S.lethalRadius || 9000;
+    const shockR = S.shockwaveRadius || 14500;
+    W.flash = Math.max(W.flash || 0, 1.45);
+    W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: true, dur: 4.5 });
+    W.nukeWave = {
+      pos: pos.slice(),
+      r: 120,
+      maxR: shockR,
+      lethalR,
+      spd: 1200,
+      t: 0,
+      hitPlayer: false,
+      isTacticalB6113: true,
+      name: S.name,
+    };
+    let hit = 0;
+    for (const A of pool) {
+      if (!A || !A.alive) continue;
+      const d = V.dist(A.pos, pos);
+      const effR = A.radius || 0;
+      if (d > shockR + effR) continue;
+      let dmg = 0;
+      let cause = 'B61-13 전술핵 열폭풍';
+      if (d <= lethalR + effR) {
+        const frac = clamp(d / Math.max(1, lethalR), 0, 1);
+        dmg = Math.round(18000 - 13800 * frac);
+      } else {
+        const frac = clamp((d - lethalR) / Math.max(1, shockR - lethalR), 0, 1);
+        dmg = Math.round(1400 * (1 - 0.90 * frac));
+        cause = 'B61-13 전술핵 외곽 충격파';
+      }
+      hurt(W, A, dmg, cause);
+      if (!A.friendly) hit++;
+    }
+    // 치명 핵반경 내 비행 중인 적 미사일·SAM만 정직하게 소멸
+    for (const s of (W.sams || [])) {
+      if (s.alive && V.dist(s.pos, pos) <= lethalR) s.alive = false;
+    }
+    for (const m of (W.missiles || [])) {
+      if (m.alive && m.owner !== W.player && V.dist(m.pos, pos) <= lethalR) m.alive = false;
+    }
+    if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.bomb++;
+    call(W, `B61-13 DETONATION (${hit} TARGETS IN BLAST)`, '#ff9e44');
+    msg(W, `☢ ${S.name} 착탄 기폭! 치명 ${(lethalR / 1000).toFixed(1)}km · 충격파 ${(shockR / 1000).toFixed(1)}km 내 ${hit}개 표적 피폭`, 4.2);
+    return;
+  }
+
+  W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: true });
   let hit = 0;
   for (const A of pool) {
     if (!A.alive) continue;
@@ -4248,7 +5703,8 @@ function sdbExplode(W, a, pos) {
     if (d > S.radius + (A.radius || 0)) continue;
     const k = clamp(d / S.radius, 0, 1);
     const resMul = A.isSubPart ? subBombResistMul(a.type) : 1.0;
-    const dmg = (A.kind === 'ship' ? S.dmg : S.dmg * (1 - 0.35 * k)) * resMul;
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(a.type || 'sdb', A) : 1.0;
+    const dmg = (A.kind === 'ship' ? S.dmg : S.dmg * (1 - 0.35 * k)) * resMul * matchMul;
     hurt(W, A, dmg, S.name);
     if (!A.friendly) hit++;
   }
@@ -4382,18 +5838,21 @@ function agmPoint(pos, dir, maxD) {
   return null;
 }
 function launchAgm(W, owner, point) {
-  let targetEntity = null, bestD = 220;
-  for (const boss of [W.xanxus, W.chandelier]) {
-    if (boss && boss.alive && boss.parts) {
-      for (const p of boss.parts) {
-        if (!p.alive) continue;
-        const d = V.dist(p.pos, point);
-        if (d < bestD) { bestD = d; targetEntity = p; }
-      }
-    }
+  let targetEntity = null, bestD = AGM.trackSnapRange || 450;
+  const candPool = [
+    ...(W.ground || []),
+    ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
+    ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []) : []),
+    ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []) : []),
+    ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []) : []),
+  ];
+  for (const p of candPool) {
+    if (!p || !p.alive || p.friendly) continue;
+    const d = V.dist(p.pos, point);
+    if (d < bestD) { bestD = d; targetEntity = p; }
   }
   const fromWing = !!(owner && owner.kind !== 'player');
-  const a = { id: ++_id, fromWing, pos: V.madd(owner.pos, owner.u, -0.6), vel: V.madd(owner.vel, owner.f, 10), t: 0, alive: true, target: targetEntity ? targetEntity.pos.slice() : point.slice(), targetEntity, trail: [] };
+  const a = { id: ++_id, fromWing, pos: V.madd(owner.pos, owner.u, -0.6), vel: V.madd(owner.vel, owner.f, 10), t: 0, alive: true, burning: true, target: targetEntity ? targetEntity.pos.slice() : point.slice(), targetEntity, trail: [] };
   W.agms.push(a); if (!fromWing) W.stats.launched++;
   return a;
 }
@@ -4405,11 +5864,15 @@ function fireAgm(W) {
   const dist = P.agmDist != null ? P.agmDist : V.dist(P.agmPt, P.pos);
   if (dist > S.range) { msg(W, S.name + ': 사거리 초과 (' + (S.range / 1000) + 'km)', 1.5); return; }
   if (P.agmKind === 'kab500') {   // KAB-500: 매버릭처럼 지점을 지정하지만 추진기관 없이 낙하하는 유도 폭탄 (stepBomb이 b.target 쪽으로 제한적으로 선회)
-    P.st.agm--; W.bombs.push({ id: ++_id, type: 'kab500', pos: V.madd(P.pos, P.u, -0.8), vel: P.vel.slice(), t: 0, alive: true, trail: [], target: P.agmPt.slice() });
+    P.st.agm--; consumePylonStore(P, 'kab500', 'kab500', P.bombSide);
+    W.bombs.push({ id: ++_id, type: 'kab500', pos: V.madd(P.pos, P.u, -0.8), vel: P.vel.slice(), t: 0, alive: true, trail: [], target: P.agmPt.slice() });
     W.stats.bombs = (W.stats.bombs || 0) + 1; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++; call(W, 'KAB AWAY', '#fff'); return;
   }
   P.st.agm--; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
-  if (typeof applyStoreReleaseRollImpulse === 'function') applyStoreReleaseRollImpulse(P, agmSpec(P).lb, (P.bombSide = -(P.bombSide || 1)), 0.55);
+  const relAgm = consumePylonStore(P, 'agm', 'agm', (P.bombSide = -(P.bombSide || 1)));
+  if (typeof applyStoreReleaseRollImpulse === 'function') {
+    applyStoreReleaseRollImpulse(P, agmSpec(P).lb, relAgm ? (relAgm.arm < 0 ? -1 : relAgm.arm > 0 ? 1 : P.bombSide) : P.bombSide, relAgm ? Math.abs(relAgm.arm) : 0.55);
+  }
   launchAgm(W, P, P.agmPt); call(W, 'RIFLE (AGM-65 AWAY)', '#fff');
   // LANTIRN 타게팅 포드 POINT TRACK 중 발사 시, 다음 생존 표적으로 자동 인계(Auto-Handoff)하여 연속 사격 지원
   if (P.ac && P.ac.hasTgp && P.tgpTgt) {
@@ -4424,12 +5887,13 @@ function fireAgm(W) {
 }
 function agmExplode(W, a, pos) {
   W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: true });
-  const wingMul = a.fromWing ? 0.5 : 1.0; // 증원 아군/윙맨이 발사한 AGM-65는 피해량 절반(50%)
+  const wingMul = a.wingMul != null ? a.wingMul : (a.fromWing ? 0.5 : 1.0); // 증원 아군/윙맨 AGM-65 피해 배율
   let hit = 0;
   for (const g of [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []), ...W.allies]) {
     if (!g.alive) continue;
     if (V.dist(g.pos, pos) > AGM.radius + g.radius) continue;
-    hurt(W, g, AGM.dmg * wingMul, AGM.name); if (!g.friendly) hit++;
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul('agm', g) : 1.0;
+    hurt(W, g, AGM.dmg * wingMul * matchMul, AGM.name); if (!g.friendly) hit++;
   }
   if (hit > 0 && !a.fromWing && W.stats && W.stats.hits) W.stats.hits.agm++;
   if (!hit && !a.fromWing && W.mission === 2) msg(W, AGM.name + ' 빗나감 (표적에서 ' + (W.ground.filter((g) => g.alive).reduce((m, g) => Math.min(m, V.dist(g.pos, pos)), 1e9) | 0) + 'm)', 3);
@@ -4443,12 +5907,19 @@ function stepAgmMissile(W, a, dt) {
   const dir = V.mul(a.vel, 1 / spd), wantDir = V.norm(V.sub(a.target, a.pos));
   const ang = Math.acos(clamp(V.dot(dir, wantDir), -1, 1)), maxTurn = AGM.turn * D2R * dt;
   const newDir = ang <= maxTurn ? wantDir : rotV(dir, V.norm(V.cross(dir, wantDir)), maxTurn);
-  spd = Math.min(AGM.speed, spd + AGM.accel * dt);
+  const boostDur = AGM.boostDur || 4.5;
+  if (a.t < boostDur) {
+    a.burning = true;
+    spd = Math.min(AGM.speed, spd + AGM.accel * dt);
+  } else {
+    a.burning = false;
+    spd = Math.max(AGM.minGlideSpd || 215, spd - (AGM.glideDecel || 4.2) * dt);
+  }
   a.vel = V.mul(newDir, spd);
   a.pos = V.madd(a.pos, a.vel, dt);
   a.t += dt;
   if (((a.t * 20) | 0) !== (((a.t - dt) * 20) | 0)) { a.trail.push(a.pos.slice()); if (a.trail.length > 50) a.trail.shift(); }
-  const d0 = V.sub(a.target, prevPos), sc = segClosest(d0, V.mul(a.vel, -1), dt); // 표적(고정)-미사일 상대운동 선분 최근접점
+  const d0 = V.sub(a.target, prevPos), sc = segClosest(d0, V.mul(a.vel, -1), dt); // 표적-미사일 상대운동 선분 최근접점
   if (sc.dist <= AGM.radius || a.pos[1] <= terrainH(a.pos[0], a.pos[2])) { a.alive = false; agmExplode(W, a, V.madd(prevPos, a.vel, sc.t)); return; }
   if (a.t > AGM.life) { a.alive = false; agmExplode(W, a, a.pos); }
 }
@@ -4469,6 +5940,7 @@ function fireKh59(W) {
     capMach: launchMach + KH59.machBonus, yaw, pitch, pr: 0, yr: 0, t: 0, alive: true, trail: [],
   };
   W.kh59s.push(m); W.guidedMissile = m; P.st.kh59--; P.wsel = 7;
+  consumePylonStore(P, 'kh59', 'kh59', (P.bombSide = -(P.bombSide || 1)));
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++; call(W, 'Kh-59 MANUAL GUIDANCE', '#fa5');
   msg(W, 'Kh-59ME 발사 - 화살표키로 조종 (↑하강 ↓상승 ←좌선회 →우선회)', 4);
 }
@@ -4480,7 +5952,8 @@ function kh59Explode(W, a, pos) {
   for (const A of pool) {
     if (!A.alive) continue;
     if (V.dist(A.pos, pos) > KH59.radius + (A.radius || 0)) continue;
-    hurt(W, A, KH59.dmg, KH59.name); if (!A.friendly) hit++;
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul('kh59', A) : 1.0;
+    hurt(W, A, KH59.dmg * matchMul, KH59.name); if (!A.friendly) hit++;
   }
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
   if (!hit) msg(W, KH59.name + ' 빗나감', 3);
@@ -4513,116 +5986,258 @@ function stepKh59Missile(W, a, dt) {
   if (a.t > KH59.life) { a.alive = false; if (W.guidedMissile === a) W.guidedMissile = null; msg(W, KH59.name + ' 연료 소진', 2); }
 }
 
-// ---------- Kh-29TE (Su-34 전용, key 6): 맵 지정 좌표로 자동 비행(지형 추적) + 접근 후 PIP 시커 지정 ----------
-// 흐름: (1) M키로 맵을 열고 좌클릭 → P.kh29Pt(발사 전 목표 지점) 지정. (2) 발사하면 그 지점 쪽으로 자동 비행하며
-// 전방 지형보다 margin 위를 유지(지형회피), 순항고도(cruiseAlt) 이상은 올라가지 않는다. (3) 수평거리 10km(lockRange)
-// 이내 진입 시 PIP(미사일 전방 카메라) 활성 - 화살표키가 "조종"이 아니라 시커 커서(desYaw/desPitch, 초당 seekTurn°,
-// 정면 ±seekFov°)를 움직이고, 그 방향의 지형 교차점(agmPoint 재사용)이 실시간 조준점(a.aimPt)이 된다.
-// (4) 우측 Shift(lockKh29)로 그 순간의 조준점을 확정(a.locked) → 이후는 AGM-65와 같은 좌표고정형 종말 유도.
-// 한 번 고정하면 재지정 불가(요구사항). autoLockDist 이내로 접근했는데도 못 고정했으면 현재 조준점으로 자동 고정한다
-// (선회 반경 때문에 영원히 못 맞추는 상황 방지). Kh-29TE는 690kg급(storesAgility에 반영)이라 폭탄처럼 무겁다.
+// ---------- Kh-29TE (Su-34 전용 SLAM-ER식 LOAL 종말 광학유도, key 6) ----------
+function kh29TargetPool(W) {
+  return [
+    ...(W.ground || []),
+    ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []).filter((p) => p.alive) : []),
+    ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []),
+    ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []),
+    ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
+  ];
+}
 function fireKh29(W) {
   const P = W.player; if (!P.alive) return;
-  if ((P.st.kh29 || 0) <= 0) { msg(W, KH29.name + ' 소진', 1.5); return; }
-  if (!P.kh29Pt) { msg(W, KH29.name + ': 맵(M)에서 목표 지점을 먼저 지정하세요', 2); return; }
+  const S = kh29Spec(P);
+  const isSlamEr = !!P.hasSlamEr;
+  if ((P.st.kh29 || 0) <= 0) { msg(W, S.name + ' 소진', 1.5); return; }
+  let wp = P.kh29Pt ? P.kh29Pt.slice() : null;
+  if (!wp) {
+    // 맵 핀 미지정 시 전방 ±55° 내 최우선 지상/함선/보스 표적 또는 전방 지면 교차점을 LOAL 초기 경유점으로 자동 지정
+    const dir = P.seekDir || P.f;
+    const scanMax = isSlamEr ? 65000 : 48000;
+    let bestG = null, bestAng = 55 * D2R;
+    for (const g of kh29TargetPool(W)) {
+      if (!g.alive || g.friendly) continue;
+      const d = V.dist(g.pos, P.pos);
+      if (d < 1500 || d > scanMax) continue;
+      const ang = V.angle(V.sub(g.pos, P.pos), dir);
+      if (ang < bestAng) { bestAng = ang; bestG = g; }
+    }
+    if (bestG) {
+      wp = bestG.pos.slice();
+    } else {
+      const groundHit = typeof agmPoint === 'function' ? agmPoint(P.pos, dir, 22000) : null;
+      if (groundHit) wp = groundHit.slice();
+      else {
+        const fx = dir[0], fz = dir[2], fl = Math.hypot(fx, fz) || 1;
+        const tx = P.pos[0] + (fx / fl) * 16000, tz = P.pos[2] + (fz / fl) * 16000;
+        wp = [tx, terrainH(tx, tz), tz];
+      }
+    }
+  }
   const m = {
-    id: ++_id, type: 'kh29', owner: P, pos: V.madd(V.madd(P.pos, P.f, 6), P.u, -0.6), vel: V.madd(P.vel, P.f, 20),
-    waypoint: P.kh29Pt.slice(), t: 0, alive: true, locked: false, pip: false, target: null, aimPt: null,
-    desYaw: 0, desPitch: 0, trail: [],
+    id: ++_id, type: isSlamEr ? 'slamer' : 'kh29', wpnKey: isSlamEr ? 'slamer' : 'kh29', name: S.name, spec: S,
+    isSlamEr, owner: P, pos: V.madd(V.madd(P.pos, P.f, 6), P.u, -0.6), vel: V.madd(P.vel, P.f, 20),
+    waypoint: wp, t: 0, alive: true, locked: false, pip: false, passedWp: false,
+    retargetMax: isSlamEr ? (S.retargetMax != null ? S.retargetMax : 2) : 0, retargetUsed: 0,
+    noAutoLock: !!(isSlamEr && S.noAutoLock),
+    target: null, targetEntity: null, snapEntity: null,
+    aimPt: wp.slice(), loalDir: null, desYaw: 0, desPitch: 0, trail: [],
   };
   W.kh29s.push(m); P.st.kh29--; P.wsel = 6;
-  W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++; call(W, 'Kh-29TE AWAY', '#fa5');
-  msg(W, KH29.name + ' 발사 - 지정 지점 10km 이내 접근 시 PIP 활성 (화살표: 조준 이동, 우측Shift: 고정)', 4);
+  const pylonKey = isSlamEr ? 'slamer' : 'kh29';
+  consumePylonStore(P, pylonKey, pylonKey, (P.bombSide = -(P.bombSide || 1)));
+  W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
+  call(W, isSlamEr ? 'SLAM-ER MITL AWAY' : 'Kh-29TE LOAL AWAY', '#fa5');
+  msg(W, isSlamEr
+    ? `${S.name} MITL 발사 — 비행 중 맵(M) 핑으로 최대 ${m.retargetMax}회 목표 재지정 가능 · 12km 광학 PIP 수동 락온 필수(자동 돌입 불가)`
+    : `${S.name} LOAL 발사 — 목표 12km 진입 시 광학 PIP 시커 활성 · 화살표 조준 / 우측Shift·Enter·L 고정`, 4.2);
+}
+function retargetInFlightSlamEr(W, pt) {
+  if (!W || !pt || !W.kh29s || !W.kh29s.length) return false;
+  const active = W.kh29s.filter((a) => a.alive && a.isSlamEr && !a.locked);
+  if (!active.length) return false;
+  let updated = 0, exhausted = 0, minLeft = 99;
+  for (const a of active) {
+    const maxR = a.retargetMax != null ? a.retargetMax : 2;
+    if ((a.retargetUsed || 0) < maxR) {
+      a.waypoint = pt.slice();
+      a.aimPt = pt.slice();
+      a.retargetUsed = (a.retargetUsed || 0) + 1;
+      a.desYaw = 0; a.desPitch = 0;
+      a.passedWp = false;
+      updated++;
+      minLeft = Math.min(minLeft, maxR - a.retargetUsed);
+    } else {
+      exhausted++;
+    }
+  }
+  if (updated > 0) {
+    call(W, `SLAM-ER RETARGET OK (LEFT ${minLeft}/2)`, '#ffd24a');
+    msg(W, `SLAM-ER 비행 중 목표 좌표 재지정 완료 (${updated}기 갱신 · 잔여 재지정 ${minLeft}/2회)`, 3.2);
+    return true;
+  }
+  if (exhausted > 0) {
+    msg(W, 'SLAM-ER 목표 재지정 한도(2회) 소진 — 기존 경유 좌표를 유지합니다', 2.6);
+    return true;
+  }
+  return false;
 }
 function kh29Explode(W, a, pos) {
+  const S = a.spec || KH29;
   a.alive = false; if (W.kh29Guide === a) W.kh29Guide = null;
   W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: true });
-  const pool = [...W.bombers, ...W.escorts, ...(W.ground || []), ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []).filter((p) => p.alive) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []), ...W.allies];
+  const pool = [...W.bombers, ...W.escorts, ...kh29TargetPool(W), ...W.allies];
   let hit = 0;
   for (const A of pool) {
     if (!A.alive) continue;
-    if (V.dist(A.pos, pos) > KH29.radius + (A.radius || 0)) continue;
-    hurt(W, A, KH29.dmg, KH29.name); if (!A.friendly) hit++;
+    if (V.dist(A.pos, pos) > S.radius + (A.radius || 0)) continue;
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(a.wpnKey || 'kh29', A) : 1.0;
+    hurt(W, A, S.dmg * matchMul, S.name); if (!A.friendly) hit++;
   }
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
-  if (!hit) msg(W, KH29.name + ' 빗나감', 3);
+  if (!hit) msg(W, S.name + ' 빗나감', 3);
 }
-// 조준점 확정: PIP 활성 중(pip)이고 아직 고정 전(!locked)일 때 우측 Shift로 호출(main.js).
-function lockKh29(W) {
-  const m = W.kh29Guide;
-  if (!m || !m.alive || m.locked) return;   // 조준 중인 미사일이 없거나 이미 고정됨 - 조용히 무시
-  if (!m.pip || !m.aimPt) { msg(W, 'Kh-29TE: 아직 PIP 조준 전(10km 이내 접근해야 함)', 1.5); return; }   // 사용자 피드백: 왜 안 먹혔는지 알 수 있게
-  m.locked = true; m.target = m.aimPt.slice(); m.lockedAt = m.t; W.kh29Guide = null;
-  call(W, 'Kh-29TE LOCK', '#fa5'); msg(W, 'Kh-29TE 조준점 고정 - 재지정 불가', 2.5);
+// 조준점 확정: PIP 활성 중(pip)이고 아직 고정 전(!locked)일 때 우측 Shift/Enter/L 또는 (Kh-29TE만) autoLockDist 도달 시 호출
+function lockKh29(W, optMissile) {
+  const m = optMissile || W.kh29Guide;
+  if (!m || !m.alive || m.locked) return;
+  const S = m.spec || KH29;
+  if (!m.pip || !m.aimPt) {
+    if (!optMissile) msg(W, `${S.name}: 목표 ${Math.round((S.lockRange || 12000) / 1000)}km 이내 광학 PIP 진입 후 락온 가능합니다`, 1.5);
+    return;
+  }
+  m.locked = true;
+  if (m.snapEntity && m.snapEntity.alive) {
+    m.targetEntity = m.snapEntity;
+    m.target = m.snapEntity.pos.slice();
+  } else {
+    m.targetEntity = null;
+    m.target = m.aimPt.slice();
+  }
+  m.lockedAt = m.t;
+  if (W.kh29Guide === m) W.kh29Guide = null;
+  call(W, m.targetEntity ? `${S.name} EO LOCK` : `${S.name} POINT LOCK`, '#fa5');
+  msg(W, m.targetEntity ? `${S.name} 종말 광학 락온 [${m.targetEntity.name || m.targetEntity.kind}]` : `${S.name} 조준점 고정 — 종말 급강하 개시`, 2.5);
 }
 function stepKh29Missile(W, a, dt) {
+  const S = a.spec || KH29;
   a.t += dt;
   const prevPos = a.pos.slice();
   let spd = V.len(a.vel) || 1, dir = V.mul(a.vel, 1 / spd);
-  if (a.locked) {   // 종말: AGM-65와 동일한 좌표고정형 유도
+  const boostDur = S.boostDur || 7.0;
+  const boosting = a.t <= boostDur;
+  a.burning = boosting;
+  if (a.locked) {   // 종말: EO/TV 락온 확정 후 고속 급강하 (이동 표적 실시간 추적 지원)
+    if (a.targetEntity && a.targetEntity.alive) {
+      a.target = a.targetEntity.pos.slice();
+    }
     const wantDir = V.norm(V.sub(a.target, a.pos));
-    const ang = Math.acos(clamp(V.dot(dir, wantDir), -1, 1)), maxTurn = KH29.turn * D2R * dt;
+    const ang = Math.acos(clamp(V.dot(dir, wantDir), -1, 1)), maxTurn = S.turn * D2R * dt;
     dir = ang <= maxTurn ? wantDir : rotV(dir, V.norm(V.cross(dir, wantDir)), maxTurn);
-    spd = Math.min(KH29.speed * 1.3, spd + KH29.accel * 2 * dt);
+    if (boosting) {
+      spd = Math.min(S.speed, spd + (S.boostAccel || S.accel || 95) * dt);
+    } else {
+      const diveAssist = Math.max(0, -dir[1]) * G0 * 1.4;
+      spd = clamp(spd + (diveAssist - (S.glideDecel || 5.5)) * dt, S.minGlideSpd || 260, S.speed * 1.15);
+    }
+  } else if (a.passedWp) {
+    // SLAM-ER 개량 전 버전: 수동 락온 없이 목표 상공을 통과하면 자동 돌입하지 않고 수평 직진 비행 (재지정 시 복구 가능)
+    const curHz = V.norm([dir[0], 0.0001, dir[2]]);
+    const lookPt = V.madd(a.pos, curHz, 2000);
+    const wantAlt = Math.max(terrainH(lookPt[0], lookPt[2]) + S.terrainMargin, Math.min(a.pos[1], S.cruiseAlt));
+    const vRate = clamp((wantAlt - a.pos[1]) * 0.5, -S.climbRate, S.climbRate);
+    dir = V.norm([curHz[0], vRate / Math.max(spd, 1), curHz[2]]);
+    spd = boosting ? Math.min(S.speed, spd + (S.boostAccel || S.accel || 95) * dt) : Math.max(S.minGlideSpd || 240, spd - (S.glideDecel || 5.5) * dt);
   } else {
     const toWp = V.sub(a.waypoint, a.pos), hz = [toWp[0], 0, toWp[2]], hzLen = Math.hypot(hz[0], hz[2]) || 1;
     const wantHz = V.norm(hz), curHz = V.norm([dir[0], 0.0001, dir[2]]);
-    const hAng = Math.acos(clamp(V.dot(curHz, wantHz), -1, 1)), hMax = KH29.turn * D2R * dt;
+    const hAng = Math.acos(clamp(V.dot(curHz, wantHz), -1, 1)), hMax = S.turn * D2R * dt;
     const newHz = hAng <= hMax ? wantHz : rotV(curHz, V.norm(V.cross(curHz, wantHz)), hMax);
-    const lookPt = V.madd(a.pos, newHz, 2000), wantAlt = Math.max(terrainH(lookPt[0], lookPt[2]) + KH29.terrainMargin, Math.min(a.pos[1], KH29.cruiseAlt));
-    const vRate = clamp((wantAlt - a.pos[1]) * 0.6, -KH29.climbRate, KH29.climbRate);
+    const lookPt = V.madd(a.pos, newHz, 2000);
+    const wantAlt = Math.max(terrainH(lookPt[0], lookPt[2]) + S.terrainMargin, Math.min(a.pos[1], S.cruiseAlt));
+    const vRate = clamp((wantAlt - a.pos[1]) * 0.6, -S.climbRate, S.climbRate);
     dir = V.norm([newHz[0], vRate / Math.max(spd, 1), newHz[2]]);
-    spd = Math.min(KH29.speed, spd + KH29.accel * dt);
-    if (hzLen <= KH29.lockRange) {
-      if (!a.pip) { a.pip = true; W.kh29Guide = a; msg(W, KH29.name + ' PIP 활성 - 화살표: 조준 이동, 우측Shift: 고정', 3); }
-      const ma = W.missileArrow || { pitch: 0, yaw: 0 };
-      a.desYaw = clamp(a.desYaw + ma.yaw * KH29.seekTurn * dt, -KH29.seekFov, KH29.seekFov);
-      a.desPitch = clamp(a.desPitch + -ma.pitch * KH29.seekTurn * dt, -KH29.seekFov, KH29.seekFov);
-      const rr = V.norm(V.cross([0, 1, 0], dir)), uu = V.cross(dir, rr);
-      let cdir = V.norm(V.add(V.mul(dir, Math.cos(a.desYaw * D2R)), V.mul(rr, Math.sin(a.desYaw * D2R))));
+    if (boosting) {
+      spd = Math.min(S.speed, spd + (S.boostAccel || S.accel || 95) * dt);
+    } else {
+      spd = Math.max(S.minGlideSpd || 260, spd - (S.glideDecel || 5.5) * dt);
+    }
+    if (hzLen <= S.lockRange) {
+      if (!a.pip) {
+        a.pip = true;
+        if (!W.kh29Guide || !W.kh29Guide.alive) W.kh29Guide = a;
+        msg(W, a.noAutoLock
+          ? `${S.name} 광학 PIP 활성 — 화살표 조준 후 우측Shift·Enter·L 수동 락온 필수! (자동 돌입 불가)`
+          : `${S.name} LOAL PIP 활성 — 화살표 조준 / 우측Shift·Enter·L 락온`, 3.2);
+      }
+      if (W.kh29Guide === a) {
+        const ma = W.missileArrow || { pitch: 0, yaw: 0 };
+        a.desYaw = clamp(a.desYaw + ma.yaw * S.seekTurn * dt, -S.seekFov, S.seekFov);
+        a.desPitch = clamp(a.desPitch + -ma.pitch * S.seekTurn * dt, -S.seekFov, S.seekFov);
+      }
+      // SLAM-ER식 LOAL 시커 기준선: 수평 비행축이 아니라 목표 지면(waypoint)을 직접 내려다보는 시선(baseDir)을 기준으로 오프셋 조준!
+      const wpGnd = [a.waypoint[0], Math.max(terrainH(a.waypoint[0], a.waypoint[2]), a.waypoint[1] || 0), a.waypoint[2]];
+      const baseDir = V.norm(V.sub(wpGnd, a.pos));
+      const rr = V.norm(V.cross([0, 1, 0], baseDir)), uu = V.cross(baseDir, rr);
+      let cdir = V.norm(V.add(V.mul(baseDir, Math.cos(a.desYaw * D2R)), V.mul(rr, Math.sin(a.desYaw * D2R))));
       cdir = V.norm(V.add(V.mul(cdir, Math.cos(a.desPitch * D2R)), V.mul(uu, Math.sin(a.desPitch * D2R))));
-      a.aimPt = agmPoint(a.pos, cdir, 12000) || V.madd(a.pos, cdir, 12000);
-      if (hzLen <= KH29.autoLockDist) lockKh29(W);   // 영원히 못 맞추는 상황 방지: 너무 가까워지면 현재 조준점으로 자동 고정
+      a.loalDir = cdir;
+      let aimPt = (typeof agmPoint === 'function' ? agmPoint(a.pos, cdir, 16000) : null) || wpGnd.slice();
+      // 광학 자동 스냅: 조준점 반경 snapRange(650m) 내 가장 가까운 생존 표적 포착
+      let bestSnap = null, bestSnapD = S.snapRange || 650;
+      for (const g of kh29TargetPool(W)) {
+        if (!g.alive || g.friendly) continue;
+        const dg = V.dist(g.pos, aimPt);
+        if (dg < bestSnapD) { bestSnapD = dg; bestSnap = g; }
+      }
+      a.snapEntity = bestSnap;
+      a.aimPt = bestSnap ? bestSnap.pos.slice() : aimPt;
+      if (a.noAutoLock) {
+        if (hzLen <= 650) {
+          a.passedWp = true;
+          a.pip = false;
+          if (W.kh29Guide === a) W.kh29Guide = null;
+          msg(W, `${S.name} 수동 락온 미입력 — 목표 상공 통과 (자동 돌입 불가 · 재지정 잔여 ${(a.retargetMax || 2) - (a.retargetUsed || 0)}회)`, 3.5);
+        }
+      } else if (hzLen <= (S.autoLockDist || 2200)) {
+        lockKh29(W, a);
+      }
     } else if (a.pip) { a.pip = false; if (W.kh29Guide === a) W.kh29Guide = null; }
   }
   a.vel = V.mul(dir, spd);
   a.pos = V.madd(a.pos, a.vel, dt);
   if (((a.t * 20) | 0) !== (((a.t - dt) * 20) | 0)) { a.trail.push(a.pos.slice()); if (a.trail.length > 50) a.trail.shift(); }
-  const pool = [...W.bombers, ...W.escorts, ...(W.ground || []), ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []).filter((p) => p.alive) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []), ...W.allies];
+  const pool = [...W.bombers, ...W.escorts, ...kh29TargetPool(W), ...W.allies];
   for (const A of pool) {
     if (!A.alive) continue;
     const d0 = V.sub(A.pos, prevPos), sc = segClosest(d0, V.sub(A.vel || [0, 0, 0], a.vel), dt);
-    if (sc.dist < KH29.radius + (A.radius || 0)) { kh29Explode(W, a, V.madd(prevPos, a.vel, sc.t)); return; }
+    if (sc.dist < S.radius + (A.radius || 0)) { kh29Explode(W, a, V.madd(prevPos, a.vel, sc.t)); return; }
   }
   if (a.pos[1] < terrainH(a.pos[0], a.pos[2])) { kh29Explode(W, a, a.pos.slice()); return; }
-  if (a.t > KH29.life) { a.alive = false; if (W.kh29Guide === a) W.kh29Guide = null; msg(W, KH29.name + ' 연료 소진', 2); }
+  if (a.t > S.life) { a.alive = false; if (W.kh29Guide === a) W.kh29Guide = null; msg(W, S.name + ' 연료 소진', 2); }
 }
 
 
-// ---------- Kh-69 (Su-57 전용 장거리 스텔스 지형추적 순항미사일, key 7) ----------
+// ---------- Kh-69 / TAURUS / SCALP / JASSM / 천룡 (장거리 스텔스 지형추적 순항미사일, key 7) ----------
 // 맵(M)에서 찍은 목표 좌표(P.kh29Pt)를 향해 발사 후 완전 자동(Fire & Forget)으로 지형회피(TERCOM) 비행하여 정밀 타격한다.
 // 전방 지형(산악 능선 및 협곡 벽면)을 다중 거리 샘플링으로 미리 읽어들여 충돌 없이 고도를 타 넘으며,
-// 목표 지점 주변의 함선/사일로/방공망 진지에 1,000 피해(반경 36m)를 가한다.
+// 목표 지점 주변의 함선/사일로/방공망 진지에 정밀 타격을 가한다.
 function fireKh69(W) {
   const P = W.player; if (!P.alive) return;
   const S = kh69Spec(P);
   if ((P.st.kh69 || 0) <= 0) { msg(W, `${S.name} 소진`, 1.5); return; }
   let tgtPt = P.kh29Pt ? P.kh29Pt.slice() : null;
-  if (!tgtPt && P.hasScalp) {
-    // SCALP-EG 편의 기능: 맵 좌표가 없으면 전방 시야 내 가장 가까운 지상/함선/보스 부위를 자동 타겟팅
+  if (!tgtPt && (P.hasScalp || P.hasJassm || P.hasLrasm || P.hasCheonryong || P.hasTaurus)) {
+    // SCALP-EG / 천룡 ALCM / TAURUS / JASSM-ER / LRASM 편의 기능: 맵 좌표가 없으면 전방 시야 내 가장 가까운 지상/함선/보스 부위를 자동 타겟팅 (LRASM은 함선·해상 보스 최우선)
     const dir = P.seekDir || P.f;
-    let bestG = null, bestAng = 50 * D2R;
+    let bestG = null, bestScore = Infinity;
     const pool = [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
     for (const g of pool) {
       if (!g.alive) continue;
       const a = V.angle(V.sub(g.pos, P.pos), dir);
-      if (a < bestAng) { bestAng = a; bestG = g; }
+      if (a >= 55 * D2R) continue;
+      const navalBonus = (P.hasLrasm && (g.kind === 'ship' || g.isSubPart)) ? -0.45 : 0;
+      const score = a + navalBonus;
+      if (score < bestScore) { bestScore = score; bestG = g; }
     }
     if (bestG) tgtPt = bestG.pos.slice();
   }
   if (!tgtPt) { msg(W, `${S.name}: 맵(M)에서 타격 목표 지점을 먼저 지정하세요`, 2); return; }
+  const mType = P.hasTaurus ? 'taurus' : P.hasLrasm ? 'lrasm' : P.hasJassm ? 'jassm' : P.hasCheonryong ? 'cheonryong' : P.hasScalp ? 'scalp' : 'kh69';
   const m = {
-    id: ++_id, type: P.hasScalp ? 'scalp' : 'kh69', name: S.name, spec: S, owner: P,
+    id: ++_id, type: mType, name: S.name, spec: S, owner: P,
     hp: S.hp, hpMax: S.hp, radius: 5, hitRadius: S.hitRadius,
     weavePhase: rnd() * Math.PI * 2,
     weavePhase2: rnd() * Math.PI * 2,
@@ -4634,9 +6249,14 @@ function fireKh69(W) {
   };
   if (!W.kh69s) W.kh69s = [];
   W.kh69s.push(m); P.st.kh69--; P.wsel = 7;
+  if (P.variantAmmo && P.variantAmmo.cruise && P.variantAmmo.cruise[mType] > 0) P.variantAmmo.cruise[mType]--;
+  const relCr = consumePylonStore(P, 'cruise', mType, (P.bombSide = -(P.bombSide || 1)));
+  if (relCr && relCr.zone === 'external' && S && S.lb >= 500 && typeof applyStoreReleaseRollImpulse === 'function') {
+    applyStoreReleaseRollImpulse(P, S.lb, relCr.arm < 0 ? -1 : relCr.arm > 0 ? 1 : P.bombSide, Math.abs(relCr.arm));
+  }
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
   call(W, `${S.name} CRUISE AWAY`, '#5cf');
-  msg(W, `${S.name} 스텔스 순항미사일 발사 - 자동 지형회피(TERCOM) 및 종말 3차원 불규칙 회피기동 후 타격합니다`, 3.5);
+  msg(W, `${S.name} 저피탐 순항미사일 발사 - ${P.hasLrasm ? '해상 18m 초저공 시스키밍 및 스텔스 종말 회피기동!' : P.hasTaurus ? '초장거리 TERCOM 비행 후 MEPHISTO 이중 관통탄두로 강화·대형 표적을 정밀 관통 타격합니다!' : '자동 지형회피(TERCOM) 및 종말 3차원 회피기동 후 타격합니다'}`, 3.5);
 }
 
 function kh69Explode(W, a, pos) {
@@ -4650,7 +6270,8 @@ function kh69Explode(W, a, pos) {
     const d = V.dist(A.pos, pos);
     if (d > S.radius + (A.radius || 0)) continue;
     const k = clamp(d / S.radius, 0, 1);
-    const dmg = A.kind === 'ship' ? S.dmg : S.dmg * (1 - 0.35 * k);
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(a.type || 'kh69', A) : 1.0;
+    const dmg = (A.kind === 'ship' ? S.dmg : S.dmg * (1 - 0.35 * k)) * matchMul;
     hurt(W, A, dmg, S.name);
     if (!A.friendly) hit++;
   }
@@ -4799,6 +6420,207 @@ function stepKh69Missile(W, a, dt) {
 // ---------- 미사일 ----------
 // 공개 중량/직경을 직접 사용. 추진제 중량·평균추력·Cd 곡선은 data.js에 추정값으로 분리한다.
 function missileMass(w, t) { return t < w.burn ? w.massKg - w.propMassKg * (t / w.burn) : w.dryMassKg; }
+function missileMassFor(m) {
+  const w = m && m.w;
+  if (w && (w.dualPulse || w.ductedRocket)) return Math.max(w.dryMassKg, w.massKg - (m.propBurnedKg || 0));
+  return missileMass(w, m.t);
+}
+function stepDualPulse(m, w, machM, distToTgt, dt) {
+  const dp = w && w.dualPulse;
+  if (!dp) return null;
+  if (!m.pulsePhase) { m.pulsePhase = 'P1'; m.pulseT = 0; m.coastT = 0; m.propBurnedKg = 0; }
+  if (m.noThrust && m.pulsePhase !== 'DONE') {
+    if (m.pulsePhase === 'COAST') m.coastT = (m.coastT || 0) + dt;
+    return 0;
+  }
+  if (m.pulsePhase === 'P1') {
+    const rem = Math.max(0, dp.p1Dur - (m.pulseT || 0));
+    const burnDt = Math.min(dt, rem);
+    if (dp.p1Dur > 0 && burnDt > 0) {
+      m.propBurnedKg = Math.min(w.propMassKg, (m.propBurnedKg || 0) + dp.p1PropKg * (burnDt / dp.p1Dur));
+    }
+    m.pulseT = (m.pulseT || 0) + dt;
+    if (m.pulseT >= dp.p1Dur) {
+      m.pulsePhase = 'COAST';
+      m.pulseT = 0;
+      m.coastT = 0;
+    }
+    return burnDt > 0 ? dp.p1Thrust : 0;
+  }
+  if (m.pulsePhase === 'COAST') {
+    m.coastT = (m.coastT || 0) + dt;
+    const minCoast = dp.minCoastT != null ? dp.minCoastT : 1.4;
+    const machTrig = machM <= (dp.reigniteMach || 1.2);
+    const distTrig = distToTgt != null && distToTgt <= (dp.reigniteDist || 15000);
+    if (m.coastT >= minCoast && (machTrig || distTrig)) {
+      m.pulsePhase = 'P2';
+      m.pulseT = 0;
+      m.p2Ignited = true;
+      m.p2Trigger = (distTrig && !machTrig) ? 'DIST' : (machTrig && !distTrig) ? 'MACH' : 'BOTH';
+    } else {
+      return 0;
+    }
+  }
+  if (m.pulsePhase === 'P2') {
+    const rem = Math.max(0, dp.p2Dur - (m.pulseT || 0));
+    const burnDt = Math.min(dt, rem);
+    if (dp.p2Dur > 0 && burnDt > 0) {
+      m.propBurnedKg = Math.min(w.propMassKg, (m.propBurnedKg || 0) + dp.p2PropKg * (burnDt / dp.p2Dur));
+    }
+    m.pulseT = (m.pulseT || 0) + dt;
+    if (m.pulseT >= dp.p2Dur) {
+      m.pulsePhase = 'DONE';
+      m.pulseT = 0;
+    }
+    return burnDt > 0 ? dp.p2Thrust : 0;
+  }
+  return 0;
+}
+// MBDA Meteor 가변 유량 덕티드 로켓(VFDR) 상태 머신:
+// BOOST(1단 고체부스터) -> CRUISE(순항 저출력 연료절약) <-> TERMINAL(종말 18km/Pitbull/감속 시 100% 풀스로틀)
+// 고받음각(>16°) 기동 중 낮은 확률로 인테이크 스톨(FLAMEOUT) 발생(연료 보존) -> 저받음각(<=11°)·초음속(Mach>=1.65) 회복 시 자동 재점화(Relight).
+function stepDuctedRocket(W, m, w, machM, alt, distToTgt, dt) {
+  const dr = w && w.ductedRocket;
+  if (!dr) return null;
+  if (!m.ramState) {
+    m.ramState = 'BOOST';
+    m.ramFuelKg = dr.ramPropKg;
+    m.propBurnedKg = 0;
+    m.ramThrottle = 1.0;
+    m.flameoutT = 0;
+    m.relightCount = 0;
+    m.stallCount = 0;
+  }
+  if (m.noThrust && m.ramState !== 'DONE') {
+    m.ramThrottle = 0;
+    return 0;
+  }
+  if (m.ramState === 'DONE') {
+    m.ramThrottle = 0;
+    return 0;
+  }
+  // 1단 통합 고체 부스터: 대기 흡입 무관하게 3초간 안정 점화하여 램제트 작동 마하수로 급가속
+  if (m.ramState === 'BOOST') {
+    const rem = Math.max(0, dr.boostT - Math.max(0, m.t - dt));
+    const burnDt = Math.min(dt, rem);
+    if (dr.boostT > 0 && burnDt > 0) {
+      const used = dr.boostPropKg * (burnDt / dr.boostT);
+      m.propBurnedKg = Math.min(w.propMassKg, (m.propBurnedKg || 0) + used);
+    }
+    m.ramThrottle = 1.0;
+    if (m.t >= dr.boostT) {
+      const wantTerm0 = !!m.pit || (distToTgt != null && distToTgt <= dr.terminalDist) || machM <= dr.terminalMach;
+      m.ramState = wantTerm0 ? 'TERMINAL' : 'CRUISE';
+    }
+    return burnDt > 0 ? dr.boostN : 0;
+  }
+  const h = Math.max(0, alt || 0);
+  // 인테이크 스톨(FLAMEOUT) 상태: 연료 소비 중단(보존), 쿨다운 후 저받음각 & 충분한 램압력(Mach>=1.65) 회복 시 자동 재점화
+  if (m.ramState === 'FLAMEOUT') {
+    m.flameoutT = (m.flameoutT || 0) + dt;
+    m.ramThrottle = 0;
+    if ((m.ramFuelKg || 0) <= 1e-5) { m.ramState = 'DONE'; return 0; }
+    const canRelight =
+      m.flameoutT >= (dr.relightCooldown || 1.6) &&
+      (m.aoaDeg || 0) <= (dr.relightAoaDeg || 11.0) &&
+      machM >= (dr.relightMinMach || 1.65) &&
+      h <= (dr.relightMaxAlt || 18000);
+    if (!canRelight) return 0;
+    const wantTerm = !!m.pit || (distToTgt != null && distToTgt <= dr.terminalDist) || machM <= dr.terminalMach;
+    m.ramState = wantTerm ? 'TERMINAL' : 'CRUISE';
+    m.flameoutT = 0;
+    m.relightCount = (m.relightCount || 0) + 1;
+    m._ramRelightFx = true;
+  }
+  if ((m.ramFuelKg || 0) <= 1e-5) {
+    m.ramState = 'DONE';
+    m.ramThrottle = 0;
+    return 0;
+  }
+  // 고받음각 인테이크 스톨 / 아음속 램압 상실 판정 (낮은 확률적 언스타트)
+  const aoa = m.aoaDeg || 0;
+  const subsonicUnstart = machM < 1.15;
+  if (aoa > (dr.stallAoaDeg || 16.0) || subsonicUnstart) {
+    const ex = clamp((aoa - (dr.stallAoaDeg || 16.0)) / 12.0, 0, 1);
+    const altRisk = 1 + clamp((h - 7000) / 12000, 0, 0.55);
+    const pPerSec = subsonicUnstart ? 0.45 : ((dr.stallBaseProb || 0.025) + ((dr.stallMaxProb || 0.12) - (dr.stallBaseProb || 0.025)) * ex) * altRisk;
+    const pFrame = 1 - Math.exp(-pPerSec * dt);
+    if (rnd() < pFrame) {
+      m.ramState = 'FLAMEOUT';
+      m.flameoutT = 0;
+      m.ramThrottle = 0;
+      m.stallCount = (m.stallCount || 0) + 1;
+      m._ramStallFx = true;
+      return 0;
+    }
+  }
+  // 가변 유량 스로틀(Throttling): 중거리 순항 시 연료 절약, 종말 18km/Pitbull/감속 시 100% 풀스로틀 개방
+  const wantTerminal = !!m.pit || (distToTgt != null && distToTgt <= dr.terminalDist) || machM <= dr.terminalMach;
+  if (wantTerminal) {
+    m.ramState = 'TERMINAL';
+    m.ramThrottle = 1.0;
+  } else {
+    m.ramState = 'CRUISE';
+    const mErr = clamp(((dr.cruiseTargetMach || 3.4) - machM) / 0.8, 0, 1);
+    m.ramThrottle = (dr.cruiseThrottleMin || 0.38) + ((dr.cruiseThrottleMax || 0.62) - (dr.cruiseThrottleMin || 0.38)) * mErr;
+  }
+  // 고고도 공기밀도 연동 램제트 흡기 추력 감쇠: 얇은 대기에서 산소 흡입량 감소 -> 항력 저하와 균형
+  const rhoRatio = clamp(dens(h) / 1.225, 0.08, 1.0);
+  const altFactor = Math.max(dr.minFrac || 0.22, Math.pow(rhoRatio, 0.58));
+  m.ramIntakeFactor = altFactor;
+  const fuelNeed = (dr.maxFuelRateKgS || 2.4) * m.ramThrottle * (0.45 + 0.55 * altFactor) * dt;
+  const fuelUsed = Math.min(m.ramFuelKg, fuelNeed);
+  const burnFrac = fuelNeed > 1e-6 ? (fuelUsed / fuelNeed) : 0;
+  m.ramFuelKg = Math.max(0, m.ramFuelKg - fuelUsed);
+  m.propBurnedKg = Math.min(w.propMassKg, (m.propBurnedKg || 0) + fuelUsed);
+  if (m.ramFuelKg <= 1e-5) m.ramState = 'DONE';
+  return (dr.maxThrustN || 15800) * altFactor * m.ramThrottle * burnFrac;
+}
+// 뱅크-투-턴(Bank-to-Turn, BTT) 제어기:
+// 하부 비대칭 공기흡입구 차폐를 방지하기 위해 기체 상방 벡터(m.up)를 요구 선회 방향으로 고속 롤링한 뒤 양의 피치면으로 선회한다.
+function applyBankToTurn(m, w, a, dir, spd, rhoM, dt) {
+  const btt = w && w.btt;
+  if (!btt) return a;
+  let up = m.up ? V.sub(m.up, V.mul(dir, V.dot(m.up, dir))) : [0, 1, 0];
+  if (V.len(up) < 1e-4) up = Math.abs(dir[1]) < 0.9 ? V.sub([0, 1, 0], V.mul(dir, dir[1])) : V.sub([1, 0, 0], V.mul(dir, dir[0]));
+  up = V.norm(up);
+  const aMag = V.len(a);
+  if (aMag <= 1e-4) {
+    m.up = up;
+    m.bttRollErrDeg = 0;
+    m.aoaDeg = Math.max(0, (m.aoaDeg || 0) - 40 * dt);
+    return a;
+  }
+  const aDir = V.mul(a, 1 / aMag);
+  const cosE = clamp(V.dot(up, aDir), -1, 1);
+  const absErr = Math.acos(cosE);
+  const maxStep = (btt.rollRateDeg || 420) * D2R * dt;
+  let remErr = 0;
+  if (absErr <= maxStep) {
+    up = aDir.slice();
+    remErr = 0;
+  } else {
+    let ax = V.cross(up, aDir);
+    const axL = V.len(ax);
+    ax = axL > 1e-5 ? V.mul(ax, 1 / axL) : dir; // 정확히 180° 반전 시 동체 축(dir) 기준 롤링
+    up = V.add(V.mul(up, Math.cos(maxStep)), V.mul(V.cross(ax, up), Math.sin(maxStep)));
+    up = V.norm(V.sub(up, V.mul(dir, V.dot(up, dir))));
+    remErr = Math.max(0, absErr - maxStep);
+  }
+  m.up = up;
+  m.bttRollErrDeg = remErr * R2D;
+  const yawAuth = btt.yawAuthority != null ? btt.yawAuthority : 0.22;
+  const pitchComp = V.dot(a, up);
+  const latVec = V.sub(a, V.mul(up, pitchComp));
+  const effPitch = pitchComp >= 0 ? pitchComp : pitchComp * yawAuth;
+  const effA = V.add(V.mul(up, effPitch), V.mul(latVec, yawAuth));
+  // 유효 받음각(AoA) 추정: 피치 선회 G / 동압 제곱근 + 롤 미정렬 구간 측면 유동 왜곡 가산
+  const effG = V.len(effA) / G0;
+  const qFactor = clamp((0.5 * rhoM * spd * spd) / 145000, 0.38, 2.2);
+  const sideslipAoa = (aMag / G0) * Math.sin(remErr) * 0.28;
+  m.aoaDeg = clamp(effG * (btt.aoaPerG || 0.58) / Math.sqrt(qFactor) + sideslipAoa, 0, 38);
+  return effA;
+}
 function missileCd(w, mach) {
   if (mach <= 0.8) return w.cdSub;
   if (mach < 1.15) return w.cdSub + (w.cdTrans - w.cdSub) * ((mach - 0.8) / 0.35);
@@ -4816,7 +6638,7 @@ function missileThrustN(w, t, alt) {
     const altFactor = Math.max(as.minFrac || 0.2, 1 / (1 + h / (as.hScale || 9000)));
     return as.sustainN0 * altFactor;
   }
-  if (w.stages) { let tt = t; for (const [dur, n] of w.stages) { if (tt < dur) return n; tt -= dur; } return 0; }   // 다단 추력 (R-37M: 7초 46000N, 이후 18초 14000N)
+  if (w.stages) { let tt = t; for (const [dur, n] of w.stages) { if (tt < dur) return n; tt -= dur; } return 0; }   // 다단 추력 (AIM-120D: 1단 부스트 + 2단 서스테인)
   if (t >= w.burn) return 0;
   // AIM-7M의 MK-58은 dual-thrust 계열: 초기 부스트 후 저추력 유지. 수치는 평균추력 보정값을 보존한 추정 분배.
   if (w.boostThrustN) return t < w.boostTime ? w.boostThrustN : w.sustainThrustN;
@@ -4887,7 +6709,7 @@ function reacquire(W, m, dir, maxAng) {
 }
 function aesaSpotJamState(W, e) {
   const P = W && W.player;
-  if (!P || !P.alive || !P.ac || !P.ac.aesaSpotJam || !e || !e.alive || e.side !== 1) return 'NONE';
+  if (!P || !P.alive || !P.ac || (!P.ac.aesaSpotJam && !P.ac.aesaJammer) || !e || !e.alive || e.side !== 1) return 'NONE';
   if (e.isAasPart || e.isSubPart || e.isXanxusPart || e.isChandelierPart || e.isStonehengePart) return 'NONE';
   const R = P.radar;
   if (!R || R.sensor !== 'RADAR' || R.mode === 'FAIL' || R.mode === 'OFF') return 'NONE';
@@ -4897,7 +6719,11 @@ function aesaSpotJamState(W, e) {
   const sttList = R.sttSet || [];
   const primaryId = (R.tgt != null && sttList.includes(R.tgt)) ? R.tgt : sttList[0];
   if (e.id !== primaryId) return 'SECONDARY';
-  const band = Array.isArray(P.ac.aesaSpotJamRange) ? P.ac.aesaSpotJamRange : [6000, 35000];
+  const g6JamMul = (P.gen6Trait && P.gen6Trait.mods && P.gen6Trait.mods.jamMul) || 1.0;
+  const rawBand = Array.isArray(P.ac.aesaSpotJamRange)
+    ? P.ac.aesaSpotJamRange
+    : (P.ac.aesaJammer ? [5500, P.ac.aesaJammer.range || 26000] : [6000, 35000]);
+  const band = [rawBand[0] / Math.max(0.75, g6JamMul), rawBand[1] * g6JamMul];
   const d = V.dist(P.pos, e.pos);
   if (d < band[0]) return 'BURN_THROUGH';
   if (d > band[1]) return 'OUT_OF_RANGE';
@@ -4933,8 +6759,15 @@ function missileDmgVsAir(m, T) {
   if (T.ace) return (T.hpMax || T.hp) * 0.35;
   const dmgTable = (typeof isHardcoreApexDiff === 'function' && !isHardcoreApexDiff() && typeof MISSILE_DMG_STD !== 'undefined') ? MISSILE_DMG_STD : MISSILE_DMG;
   const fam = m.type === 'r37' ? 'r37' : isLightIr ? 'ir' : 'radar', c = dmgTable[fam][T.kind === 'bomber' ? 'bomber' : 'escort'];
+  const baseMax = T.hpMax || T.hp || 100;
+  // 부위 파괴 모델 적용 공중 적기: 강력한 직격 시 동체·조종석 즉사 가능, 외곽(주익·엔진·레이돔) 피탄 시 부위 완파 및 무력화 유도
+  if (typeof usesAirSubsys === 'function' && usesAirSubsys(T)) {
+    const heavyMul = m.type === 'r37' ? 1.25 : 1.0;
+    if (rnd() < c.kill) return baseMax * (0.86 + rnd() * 0.16) * heavyMul;
+    return baseMax * (c.frac[0] + rnd() * (c.frac[1] - c.frac[0])) * heavyMul;
+  }
   if (rnd() < c.kill) return T.hp;
-  return (T.hpMax || T.hp) * (c.frac[0] + rnd() * (c.frac[1] - c.frac[0]));
+  return baseMax * (c.frac[0] + rnd() * (c.frac[1] - c.frac[0]));
 }
 function stepMissile(W, m, dt) {
   const w = m.w; m.t += dt; m.tick -= dt;
@@ -5108,9 +6941,10 @@ function stepMissile(W, m, dt) {
             }
           } else if (w.terminalStt && !m.illum && !m.lost && V.dist(m.pos, o.pos) <= w.terminalStt) {   // AIM-7P 자동 종말 조명: 레이더가 표적에 자동으로 STT를 건다
             const Rr = own.radar, trk = Rr && Rr.tracks[o.id], inStt = own.alive && own.kind === 'player' && isStt(own, o.id);
-            const can = own.alive && own.kind === 'player' && !own.ac.noRadar && trk && trk.age < 2 && !isStealthBlocked(own, o) && los && V.angle(V.sub(o.pos, own.pos), own.f) < 60 * D2R && (inStt || Rr.sttSet.length < maxStt(own));
+            const effOwn = own.alive && own.kind === 'player' ? getEffectiveRadarRanges(own, o) : { fovRad: 60 * D2R, lockR: 999999 };
+            const can = own.alive && own.kind === 'player' && !own.ac.noRadar && trk && trk.age < 2 && !isStealthBlocked(own, o) && los && V.dist(o.pos, own.pos) <= effOwn.lockR && V.angle(V.sub(o.pos, own.pos), own.f) < effOwn.fovRad && (inStt || Rr.sttSet.length < maxStt(own));
             if (can) { if (!inStt) setStt(Rr, maxStt(own) > 1 ? Rr.sttSet.concat([o.id]) : [o.id]); m.illum = true; m.lostT = 0; if (own.kind === 'player') msg(W, wpnDisplayName(own, m.type) + ' 종말 조명 STT', 1.5); }
-            else { m.lost = true; if (own.kind === 'player') msg(W, wpnDisplayName(own, m.type) + ' 종말 조명 실패 (STT 슬롯/시야/트랙)', 2); }
+            else { m.lost = true; if (own.kind === 'player') msg(W, wpnDisplayName(own, m.type) + ' 종말 조명 실패 (STT 슬롯/거리/시야/트랙)', 2); }
           }
           if (sarhNow()) {
             if (los && ownerStt(own, o)) m.lostT = 0; else m.lostT += 0.1;
@@ -5142,7 +6976,13 @@ function stepMissile(W, m, dt) {
             }
           }
         }
-        if (!m.fresh) m.est.pos = V.madd(m.est.pos, m.est.vel, dt);
+        m.dlActive = !!m.fresh;
+        if (!m.fresh) {
+          m.dlLostT = (m.dlLostT || 0) + dt;
+          m.est.pos = V.madd(m.est.pos, m.est.vel, dt);
+        } else {
+          m.dlLostT = 0;
+        }
         if (pa && !m.lost) {
           const want = m.cutNow || m.hold;
           if (w.insFlyout) {
@@ -5159,26 +6999,38 @@ function stepMissile(W, m, dt) {
               const o = m.orig, ro = V.sub(o.pos, m.pos);
               if (o.alive && V.len(ro) <= pitDist * 1.35 && V.angle(ro, dir) <= (w.gimbal || w.fov) * D2R && hasLOS(m.pos, o.pos)) {
                 m.tgt = o; m.est = { pos: o.pos.slice(), vel: o.vel.slice() };
-                if (m.owner.kind === 'player') call(W, 'PITBULL (INS ACTIVE)', '#ff5');
+                if (m.owner.kind === 'player') call(W, 'PITBULL INS ACTIVE', '#ff5');
               } else {
-                if (m.owner.kind === 'player') call(W, 'PITBULL (INS SEARCH)', '#fa5');
+                m.lost = true;
+                if (m.owner.kind === 'player') call(W, 'PITBULL INS MISS', '#fa5');
               }
             }
           } else {
-            // 일반 ARH 재포착: 단절되면 즉시 자체 레이더 가동(추진 중단), 실표적이 PITBULL 거리 + 시야각 안일 때만 락온
-            if (want && !m.reacq) { m.reacq = true; m.reacqT = 0; msg(W, wpnDisplayName(m.owner, m.type) + ' 중간유도 단절 - 자체 탐색', 2); }
+            // 일반 ARH 재포착: 단절되면 INS 예측 지점으로 비행하며 실표적이 PITBULL 거리 + 시야각 안일 때만 락온
+            if (want && !m.reacq) { m.reacq = true; m.reacqT = 0; msg(W, wpnDisplayName(m.owner, m.type) + ' 데이터링크 단절 — INS 관성 예측 비행', 2); }
             else if (!want && m.reacq) m.reacq = false;
             if (m.reacq && doTick) {
               m.reacqT += 0.1;
               const o = m.orig, ro = V.sub(o.pos, m.pos);
               if (m.reacqT > REACQ.maxT) m.lost = true;
               else if (o.alive && V.len(ro) <= w.pit && V.angle(ro, dir) <= (w.gimbal || w.fov) * D2R && hasLOS(m.pos, o.pos)) {
-                m.pit = true; m.reacq = false; m.hold = false; m.tgt = o; m.est = { pos: o.pos.slice(), vel: o.vel.slice() }; call(W, 'PITBULL (RELOCK)', '#ff5');
+                m.pit = true; m.reacq = false; m.hold = false; m.tgt = o; m.est = { pos: o.pos.slice(), vel: o.vel.slice() }; call(W, 'PITBULL RELOCK', '#ff5');
               }
             }
           }
         }
-        if (w.seek === 'ARH' && !m.reacq && !m.pit && V.dist(m.pos, m.est.pos) <= (w.insPitRange || w.pit)) { m.pit = true; m.insMode = false; if (m.owner.kind === 'player') call(W, 'PITBULL', '#ff5'); }
+        if (w.seek === 'ARH' && !m.pit && !m.lost && V.dist(m.pos, m.est.pos) <= (w.insPitRange || w.pit)) {
+          m.pit = true; m.insMode = false; m.reacq = false;
+          // 데이터링크가 끊긴 상태에서 피트불 진입 시, 실표적이 능동 시커 FOV·거리 내에 있어야만 종말 포착 성공
+          if (!m.dlActive && m.orig) {
+            const ro = V.sub(m.orig.pos, m.pos);
+            const pitLim = (w.insPitRange || w.pit || 12000) * 1.25;
+            if (!m.orig.alive || V.len(ro) > pitLim || V.angle(ro, dir) > (w.gimbal || w.fov) * D2R || !hasLOS(m.pos, m.orig.pos)) {
+              m.lost = true;
+            }
+          }
+          if (!m.lost && m.owner.kind === 'player') call(W, 'PITBULL', '#ff5');
+        }
         if (!m.lost) {
           if (sarhNow()) { // 발사기 조명으로 실제 표적 위치 사용 + 채프 유혹
             m.radiating = true;
@@ -5247,6 +7099,37 @@ function stepMissile(W, m, dt) {
       }
     }
   }
+  // 추진 상태 선계산: 이중 펄스 재점화(마하 1.2 이하 또는 종말 진입) 및 연소 연동 TVC 판정
+  const rhoM = dens(m.pos[1]), machM = spd / soundSpd(m.pos[1]);
+  m.noThrust = !!(pa && m.reacq && !m.pit);   // 재포착 탐색 중에는 추진 중단(코스트)
+  const dpRefPos = (m.orig && m.orig.alive) ? m.orig.pos : (m.est && m.est.pos) ? m.est.pos : tp;
+  const distToTgtDp = dpRefPos ? V.dist(m.pos, dpRefPos) : null;
+  const thrustN = m.noThrust ? 0
+    : w.dualPulse ? stepDualPulse(m, w, machM, distToTgtDp, dt)
+    : w.ductedRocket ? stepDuctedRocket(W, m, w, machM, m.pos[1], distToTgtDp, dt)
+    : missileThrustN(w, m.t, m.pos[1]);
+  m.thrustN = thrustN;
+  m.burning = thrustN > 0;
+  const mm = missileMassFor(m);
+  if (w.dualPulse && m.p2Ignited && !m._p2FxDone) {
+    m._p2FxDone = true;
+    W.fx.push({ type: 'sigSnap', pos: m.pos.slice(), t: 0, dur: 0.35, r0: 1.5, r1: 12 });
+  }
+  if (w.ductedRocket && m._ramRelightFx) {
+    m._ramRelightFx = false;
+    if (W && W.fx) W.fx.push({ type: 'sigSnap', pos: m.pos.slice(), t: 0, dur: 0.32, r0: 1.5, r1: 11 });
+  }
+  if (w.ductedRocket && m._ramStallFx) {
+    m._ramStallFx = false;
+    if (W && W.fx) W.fx.push({ type: 'sigSnap', pos: m.pos.slice(), t: 0, dur: 0.28, r0: 1.0, r1: 7 });
+  }
+  const tvcActive = !!(w.tvc && m.burning);
+  m.tvcActive = tvcActive;
+  const rhoRef4k = dens(4000);
+  const aeroAltGMul = (tvcActive || m.pos[1] <= 4000) ? 1.0 : clamp(Math.pow(clamp(rhoM / rhoRef4k, 0.12, 1.0), 0.34), 0.58, 1.0);
+  m.aeroAltGMul = aeroAltGMul;
+  m.curGmax = (tvcActive ? w.gmax : (w.aeroGmax != null ? w.aeroGmax : w.gmax)) * aeroAltGMul;
+
   // 기동: 평시에는 TPNG(참비례항법) + 초저공 멀티패스 반사 왜곡을 적용하고, 재밍 시에는 각도 변화율 기반 순수 비례항법(HOJ)으로 전환
   let a = ZERO; m.la = 0;
   if (tp) {
@@ -5288,21 +7171,30 @@ function stepMissile(W, m, dt) {
       const dircmMul = clamp(1 - m.dircmT / maxDT, 0, 1);
       a = V.mul(a, dircmMul);
     }
-    let turn = w.turn, gm = w.gmax; // AIM-9X의 TVC는 초기 선회율만 증대. 75G 상한은 전 구간 유지.
-    if (w.boostT && m.t < w.boostT) { const k = 1 - m.t / w.boostT; turn += (w.turnL - w.turn) * k; }
-    const amax = Math.min(turn * D2R * spd, gm * G0) * clamp(Math.sqrt(dens(m.pos[1]) / 1.225), 0.45, 1);
-    if (w.boostT) { // 오프보어사이트 발사 직후: 시선각 오차가 크면 최대 선회율로 표적 방향으로 즉시 꺾음 (PN은 LOS rate 0이면 안 꺾이므로)
+    // 연소 연동 TVC: 모터가 연소 중(m.burning)일 때만 TVC 최대 G 및 오프보어 선회율 발휘, 연소 종료 후 고고도 공력 감쇠 한계로 전환
+    let turn = tvcActive ? w.turn : ((w.aeroTurn != null ? w.aeroTurn : w.turn) * aeroAltGMul);
+    let gm = m.curGmax;
+    if (w.boostT && m.burning) {
+      if (w.dualPulse && m.pulsePhase === 'P2') {
+        const p2Frac = clamp(1 - (m.pulseT || 0) / Math.max(0.5, w.dualPulse.p2Dur), 0, 1);
+        turn += ((w.turnL || w.turn) - turn) * (0.65 * p2Frac + 0.35);
+      } else if (m.t < w.boostT) {
+        const k = 1 - m.t / w.boostT;
+        turn += ((w.turnL || w.turn) - turn) * k;
+      }
+    }
+    const amax = Math.min(turn * D2R * spd, gm * G0);
+    if (w.boostT && m.burning) { // 오프보어사이트 연소 중 TVC: 시선각 오차가 크면 최대 선회율로 표적 방향으로 즉시 꺾음
       const los = V.norm(V.sub(tp, m.pos)), h = V.angle(los, dir), wg = clamp((h - 6 * D2R) / (25 * D2R), 0, 1);
       if (wg > 0) { const perp = V.sub(los, V.mul(dir, V.dot(los, dir))), pl = V.len(perp); if (pl > 1e-6) a = V.add(V.mul(a, 1 - wg), V.mul(perp, (amax * wg) / pl)); }
     }
     const al = V.len(a); if (al > amax) a = V.mul(a, amax / al);
-    m.la = Math.min(al, amax);
+    if (w.btt) a = applyBankToTurn(m, w, a, dir, spd, rhoM, dt);
+    m.la = Math.min(V.len(a), amax);
+  } else if (w.btt) {
+    applyBankToTurn(m, w, ZERO, dir, spd, rhoM, dt);
   }
-  // 추진: 연소 중에는 평균추력/현재 질량, 코스트에는 1/2 ρv²CdA + 선회 유도손실.
-  // 탄속 상한은 없다(WPN의 maxMach 필드는 삭제됨): 속도는 추력/항력(고도별 대기밀도)만으로 정해진다. Kh-59ME는 별도 경로(stepKh59Missile)라 상한 유지.
-  const mm = missileMass(w, m.t), rhoM = dens(m.pos[1]), machM = spd / soundSpd(m.pos[1]);
-  m.noThrust = !!(pa && m.reacq && !m.pit);   // 재포착 탐색 중에는 추진 중단(코스트)
-  const thrustN = m.noThrust ? 0 : missileThrustN(w, m.t, m.pos[1]);
+  // 추진: 연소 중에는 현재 펄스/단 추력/실제 잔여 질량, 코스트에는 1/2 ρv²CdA + 선회 유도손실.
   const keDragMul = (m.keDragCutT && m.t < m.keDragCutT) ? 0.72 : 1.0;
   const dragN = 0.5 * rhoM * spd * spd * missileCd(w, machM) * missileArea(w) * keDragMul;
   const turnDragN = mm * w.turnLoss * m.la;
@@ -5314,7 +7206,7 @@ function stepMissile(W, m, dt) {
   if (((m.t * 20) | 0) !== (((m.t - dt) * 20) | 0)) { m.trail.push(m.pos.slice()); if (m.trail.length > 50) m.trail.shift(); }
 
   // 직격/근접신관: 상대운동 선분 최근접점
-  const pool = m.owner.side === 0 ? [...W.bombers, ...W.escorts] : [W.player, ...(W.wingmen || []).filter((w) => w.alive && (w.isUav45 || w.isSquadAlly)), ...(W.patrols || []).filter((p) => p.alive), ...(W.mission === 8 && W.carrier && W.carrier.alive ? [W.carrier] : [])];
+  const pool = m.owner.side === 0 ? [...W.bombers, ...W.escorts] : [W.player, ...(W.wingmen || []).filter((w) => w.alive), ...(W.patrols || []).filter((p) => p.alive), ...(W.mission === 8 && W.carrier && W.carrier.alive ? [W.carrier] : [])];
   for (const A of pool) {
     if (!A.alive) continue;
     const d0 = V.sub(V.madd(A.pos, A.vel, -dt), p0), vr = V.sub(A.vel, m.vel);
@@ -5351,7 +7243,7 @@ function stepMissile(W, m, dt) {
       }
       if (m.owner.kind === 'player') { // 명중 피드백
         if (W.stats && W.stats.hits) W.stats.hits.aam++;
-        W.hitSeq++; W.hitInfo = { t: W.t, kill: !A.alive };
+        recordHitFeedback(W, { kill: !A.alive });
         if (A.alive) msg(W, 'HIT - ' + (A.ace ? A.callsign : A.kind === 'bomber' ? '폭격기' : '호위기') + ' 잔여 ' + Math.max(0, Math.round((A.hp / A.hpMax) * 100)) + '%', 3);
         if (A.ace && A.alive && typeof triggerScenarioEvent === 'function') {
           A.aceMslHits = (A.aceMslHits || 0) + 1;
@@ -5364,7 +7256,10 @@ function stepMissile(W, m, dt) {
   }
   const missMsg = (why) => { if (m.owner.kind === 'player') msg(W, wpnDisplayName(m.owner, m.type) + ' ' + why + ' (MISS)', 2.5); };
   if (m.pos[1] < terrainH(m.pos[0], m.pos[2])) { m.alive = false; W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 }); missMsg('지면 충돌'); return; }
-  if (m.t > w.life || (m.t > w.burn && spd < w.minMach * soundSpd(m.pos[1]))) { m.alive = false; missMsg(m.lost ? '유도 상실 후 소실' : '에너지 소진'); return; }
+  const motorExhausted = w.dualPulse ? (m.pulsePhase === 'DONE')
+    : w.ductedRocket ? (m.ramState === 'DONE' || (m.ramState === 'FLAMEOUT' && machM < (w.ductedRocket.relightMinMach || 1.65) * 0.72))
+    : (m.t > w.burn);
+  if (m.t > w.life || (motorExhausted && spd < w.minMach * soundSpd(m.pos[1]))) { m.alive = false; missMsg(m.lost ? '유도 상실 후 소실' : '에너지 소진'); return; }
   if (m.lost && !m.lostMsg && m.owner.kind === 'player') { m.lostMsg = 1; msg(W, wpnDisplayName(m.owner, m.type) + ' 유도 상실', 2); }
 }
 // 시야각(fov) 밖의 채프는 애초에 시커에 보이지 않으므로 무시한다 - 실표적 방향과 무관하게 아무 채프나 주워듣던 문제 해결.
@@ -5373,7 +7268,8 @@ function chaffSeduce(W, m, dir, doTick, fov) {
   if (!doTick || !m.tgt.kind) return;
   const fd = fov == null ? 40 : fov;
   const T = m.tgt, rel = V.sub(T.pos, m.pos), rr = rangeRate(m.pos, m.vel, T.pos, T.vel);
-  const jamMul = inJamRange(W, m.pos) ? ((m.owner && (m.owner.kind === 'player' || m.owner.kind === 'wingman')) ? JAM.allyChaffMul : JAM.enemyChaffMul) : 1;   // EA-18G 재밍: 아군은 채프에 덜 속고, 적은 더 잘 속는다
+  const g6EwChaff = (T && T.kind === 'player' && T.gen6Trait && T.gen6Trait.mods && T.gen6Trait.mods.jamMul) ? T.gen6Trait.mods.jamMul : 1.0;
+  const jamMul = (inJamRange(W, m.pos) ? ((m.owner && (m.owner.kind === 'player' || m.owner.kind === 'wingman')) ? JAM.allyChaffMul : JAM.enemyChaffMul) : 1) * g6EwChaff;   // EA-18G 재밍 + 6세대 EW 재밍 보정
   for (const d of W.decoys) if (d.alive && d.type === 'chaff' && V.dist(d.pos, T.pos) < 800 && V.angle(V.sub(d.pos, m.pos), dir) < fd * D2R) {
     if (V.angle(V.sub(d.pos, m.pos), rel) < 10 * D2R && rnd() < (0.02 + (Math.abs(rr) < 60 ? 0.12 : 0)) * (T.kind === 'player' ? CHAFF.player : CHAFF.enemy) * ((m.w && m.w.chaffMul) || 1) * jamMul) { m.tgt = d; return; }
   }
@@ -5403,7 +7299,13 @@ function toggleJam(W) {
 
 function stepBullet(W, b, dt) {
   b.t += dt; const p0 = b.pos.slice();
-  b.vel[1] -= G0 * dt; b.pos = V.madd(b.pos, b.vel, dt);
+  if (!b.noGravity && !b.isPlsl) b.vel[1] -= G0 * dt;
+  b.pos = V.madd(b.pos, b.vel, dt);
+  if (b.isPlsl && !b._cloudAttened && b.pos[1] >= 2600 && b.pos[1] <= 4600 && (W.weather === 'overcast' || W.weather === 'storm' || W.weather === 'rain')) {
+    const atten = (typeof RAVEN_PLSL_SPEC !== 'undefined' && RAVEN_PLSL_SPEC.cloudAtten) || 0.45;
+    b.dmg *= atten;
+    b._cloudAttened = true;
+  }
   // 적 CIWS 탄막(b.isCiws === true)만 비행 중인 미사일(AGM/하푼/Kh-35/Kh-31P/Kh-69/Kh-59/Kh-29)을 요격 가능!
   // 일반 대공포(AAG)는 미사일을 요격하지 못하며, CIWS도 폭탄류(자유낙하 폭탄, SDB, JDAM, KAB-500)는 요격하지 못한다.
   if (b.side === 1 && b.isCiws) {
@@ -5411,13 +7313,15 @@ function stepBullet(W, b, dt) {
     for (const m of interceptPool) {
       if (!m.alive) continue;
       const d0 = V.sub(V.madd(m.pos, m.vel, -dt), p0), sc = segClosest(d0, V.sub(m.vel, b.vel), dt);
-      if (sc.dist < (m.hitRadius || 2.5) + 2.0) {
+      const ciwsMul = (m.spec && m.spec.ciwsInterceptMul != null) ? m.spec.ciwsInterceptMul : 1.0;
+      if (sc.dist < ((m.hitRadius || 2.5) + 2.0) * ciwsMul) {
+        if (ciwsMul < 1.0 && rnd() > ciwsMul) continue;
         b.alive = false;
         m.hp = (m.hp == null ? 105 : m.hp) - b.dmg;
         if (m.hp <= 0) {
           m.alive = false;
           if (W.stats && W.stats.interceptedByEnemy) {
-            if (m.type === 'kh31p' || m.type === 'kh69' || m.type === 'sdb') W.stats.interceptedByEnemy.agm++;
+            if (m.type === 'kh31p' || m.type === 'kh69' || m.type === 'jassm' || m.type === 'cheonryong' || m.type === 'taurus' || m.type === 'slamer' || m.type === 'sdb') W.stats.interceptedByEnemy.agm++;
             else W.stats.interceptedByEnemy.ashm++;
           }
           W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
@@ -5452,9 +7356,13 @@ function stepBullet(W, b, dt) {
           if (aff.tag && !bestAffTag) bestAffTag = aff.tag;
         }
         if (T.isAasPart && T.hitDirRule && !checkAasWeaponDir(W, T, hitPos, b.vel).ok) continue;
-        recordPlayerDmg(T, 'gun', sDmg);
-        hurt(W, T, sDmg, b.src || 'GAU-8/A 30mm 고폭소이탄(HEI 광역)', { by: 'player', type: 'gun' }, hitPos, b.vel);
-        if (!T.friendly) W.gunHitT = W.t;
+        if (b.wing) {
+          wingHurt(W, T, sDmg * (b.wingMul != null ? b.wingMul : 1.0), 'GAU-8/A 30mm HEI (윙맨)', b.wing, hitPos, b.vel);
+        } else {
+          recordPlayerDmg(T, 'gun', sDmg);
+          hurt(W, T, sDmg, b.src || 'GAU-8/A 30mm 고폭소이탄(HEI 광역)', { by: 'player', type: 'gun' }, hitPos, b.vel);
+          if (!T.friendly) W.gunHitT = W.t;
+        }
       }
     }
     if (is105 && bestAffTag && !directTarget) {
@@ -5470,14 +7378,19 @@ function stepBullet(W, b, dt) {
         ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
         ...W.allies
       ]
-    : [W.player, ...(W.wingmen || []).filter((w) => w.alive && (w.isUav45 || w.isSquadAlly)), ...(W.patrols || []).filter((p) => p.alive), ...(W.mission === 8 && W.carrier && W.carrier.alive ? [W.carrier] : [])];
+    : [W.player, ...(W.wingmen || []).filter((w) => w.alive), ...(W.patrols || []).filter((p) => p.alive), ...(W.mission === 8 && W.carrier && W.carrier.alive ? [W.carrier] : [])];
   for (const A of pool) {
     if (!A.alive) continue;
     const d0 = V.sub(V.madd(A.pos, A.vel || ZERO, -dt), p0), sc = segClosest(d0, V.sub(A.vel || ZERO, b.vel), dt);
     const hitTol = (b.isAc130Shell === '105mm') ? 4.5 : (b.isAc130Shell === '40mm') ? 2.8 : 1.5;
     if (sc.dist < (A.radius || 6) + hitTol) {
       b.alive = false;
-      if (b.wing) { wingHurt(W, A, b.dmg, '기총 (윙맨)', b.wing, p0, b.vel); return; }
+      if (b.wing) {
+        const wMul = b.wingMul != null ? b.wingMul : 1.0;
+        wingHurt(W, A, b.dmg * wMul, b.isDu ? 'GAU-8/A 30mm DU (윙맨)' : '기총 (윙맨)', b.wing, p0, b.vel);
+        if (b.splashR > 0) applyHeiSplash(V.madd(p0, b.vel, sc.t), A);
+        return;
+      }
       const shooterName = b.ownerName || (b.owner && typeof enemyDisplayName === 'function' ? enemyDisplayName(b.owner) : null);
       const hitLabel = b.side === 0
         ? (b.src || (b.isDu ? 'GAU-8/A 30mm 열화우라늄탄(DU)' : b.splashR ? 'GAU-8/A 30mm 고폭소이탄(HEI)' : '기총'))
@@ -5568,56 +7481,75 @@ function stepRadar(W, P, dt) {
   const isIrst = R.sensor === 'IRST';
   const sttN = R.sttSet.length, per = P.ac.sttPeriphery || 0;
   const twsN = Object.values(R.tracks).filter((t) => t.tws && t.e.alive).length, twsPen = (P.hasIepws && typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.equipTwsPenalty != null) ? Math.max(P.ac.twsPenalty || 0.3, IEPWS_SPEC.equipTwsPenalty) : (P.ac.twsPenalty != null ? P.ac.twsPenalty : 1);
+  const rProf = (typeof getRadarProfile === 'function') ? getRadarProfile(P.ac) : { gen: 'MECH', notchGateMs: 36, notchBlockT: 2.4 };
+  if (!R._notchBlock) R._notchBlock = {};
   for (const e of [...W.bombers, ...W.escorts]) {
+    if (!e.alive) {
+      delete R.tracks[e.id]; delete R._notchBlock[e.id];
+      R.sttSet = R.sttSet.filter((id) => id !== e.id);
+      if (R.tgt === e.id) { R.tgt = null; if (!R.sttSet.length) R.mode = 'TWS'; }
+      continue;
+    }
+    if (R._notchBlock[e.id] > 0) R._notchBlock[e.id] = Math.max(0, R._notchBlock[e.id] - 0.1);
+    const rel = V.sub(e.pos, P.pos), d = V.len(rel);
+    // 펄스 도플러(PD) 노치 게이트 완전 소거: 기체 레이더별 제로-도플러 폭(|rangeRate| <= notchGateMs) 진입 시 RWS·TWS·STT 전부에서 즉시 소거
+    if (!isIrst && d > 4500) {
+      const rrNow = rangeRate(P.pos, P.vel, e.pos, e.vel);
+      const inPdNotch = Math.abs(rrNow) <= rProf.notchGateMs;
+      const inSigNotch = !!(e.sig && e.sig.active && e.sig.dopplerNotch);
+      if (inPdNotch || inSigNotch || R._notchBlock[e.id] > 0) {
+        if (inPdNotch) R._notchBlock[e.id] = Math.max(R._notchBlock[e.id] || 0, rProf.notchBlockT || 2.0);
+        if (inSigNotch) R._notchBlock[e.id] = Math.max(R._notchBlock[e.id] || 0, 0.55);
+        const hadStt = R.sttSet.includes(e.id);
+        delete R.tracks[e.id];
+        if (hadStt) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 표적 PD 도플러 노치', 1.8); }
+        if (R.tgt === e.id) R.tgt = null;
+        continue;
+      }
+    }
     let tr = R.tracks[e.id];
     if (!tr) tr = R.tracks[e.id] = { e, age: 99, pos: e.pos.slice(), vel: e.vel.slice(), nt: 0, blockT: 0, zeroT: 0, noRange: isIrst };
-    if (!e.alive) { delete R.tracks[e.id]; R.sttSet = R.sttSet.filter((id) => id !== e.id); if (R.tgt === e.id) { R.tgt = null; if (!R.sttSet.length) R.mode = 'TWS'; } continue; }
     tr.age += 0.1; tr.nt -= 0.1; tr.blockT = Math.max(0, tr.blockT - 0.1); if (tr.age > 8) tr.tws = false;
     const isS = R.sttSet.includes(e.id);
     if (sttN > 0 && !isS && !per) continue;
     if (!isS && tr.nt > 0) continue;
     const iv = isS ? 0 : sttN > 0 ? per : tr.tws ? 0.9 + 0.35 * Math.max(0, twsN - 1) * twsPen : 2.4; tr.nt = iv;
-    const rel = V.sub(e.pos, P.pos), d = V.len(rel);
     let det = false;
+    const eff = !isIrst ? getEffectiveRadarRanges(P, e) : null;
     if (isIrst) {
-      // IRST 모드: 스텔스를 무시하고 적의 추력(AB/Dry) 및 방향에 따라 탐지 (노칭 무관, 거리 확인 불가, 시야각 IRST_SPEC.fovDeg 적용)
+      // IRST 모드: 스텔스·도플러 노치 무관, 적의 열원(AB/Dry) 및 방향에 따라 탐지
       const maxIrD = irstDetectRange(P, e);
       const irFov = ((typeof IRST_SPEC !== 'undefined' && IRST_SPEC.fovDeg) || 40) * D2R;
       det = d <= maxIrD && V.angle(rel, P.f) < irFov && hasLOS(P.pos, e.pos);
     } else {
-      const rSev = (P.subsys && P.subsys.radome) ? P.subsys.radome.sev : 0;
-      const radomeRangeMul = 1 - 0.58 * rSev;
-      const rcsMul = ((P.ac && P.ac.counterStealth) ? P.ac.counterStealth.normalMul : 1) * radomeRangeMul * ((P.hasIepws && typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.equipRcsMul != null) ? IEPWS_SPEC.equipRcsMul : 1.0);
-      det = d < RCS_RANGE[e.kind] * rcsMul && V.angle(rel, P.f) < 60 * D2R && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
-      if (det && d > 6000) {
-        const rr = rangeRate(P.pos, P.vel, e.pos, e.vel);
-        tr.zeroT = Math.abs(rr) < 5 ? tr.zeroT + (isS ? 0.1 : iv + 0.1) : 0;
-        if (rnd() < notchProb(rr) * NOTCH.probMul * (isS ? 1 : (iv + 0.1) * 10) || tr.zeroT >= NOTCH.holdT) { det = false; tr.blockT = 2.5; tr.zeroT = 0; }
-      }
-      // 크보추어의 벨(Kvochur's Bell) 정점 테일슬라이드: 대지/상대 속도가 0에 근접해 도플러 레이더 필터에 걸려 일시적 락온 교란 (IRST 및 IR 미사일은 무관!)
-      if (e.sig && e.sig.active && e.sig.dopplerNotch) {
-        det = false;
-        tr.blockT = Math.max(tr.blockT || 0, 0.55);
-        tr.tws = false;
-        if (R.sttSet.includes(e.id)) {
-          R.sttSet = R.sttSet.filter((x) => x !== e.id);
-        }
-      }
+      det = d < eff.detR && V.angle(rel, P.f) < eff.fovRad && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
     }
     if (det) { tr.pos = e.pos.slice(); tr.vel = e.vel.slice(); tr.age = 0; tr.noRange = isIrst; }
-    // ADFX-02 IEPWS 후방·측면 락온 완전 봉인: 보스 후방/측면에 위치하면 TWS/STT 락이 즉시 풀림
+    // 레이더 기체별 최대 락온 거리(lockRangeM) 초과 시 STT 자동 해제
+    if (!isIrst && R.sttSet.includes(e.id) && d > eff.lockR * 1.08) {
+      R.sttSet = R.sttSet.filter((x) => x !== e.id);
+      msg(W, `STT LOST — 레이더 락온 거리 이탈 (최대 ${Math.round(eff.lockR / 1000)}km)`, 2);
+    }
+    // ADFX-02 IEPWS 후방·측면 락온 완전 봉인
     if (isIepwsRearBlocked(P.pos, e)) {
       tr.tws = false;
       tr.iepwsLockProg = 0;
-      if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST (적 후방 IEPWS 재밍 영역 진입)', 2); }
+      if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 적 후방 IEPWS 재밍 영역 진입', 2); }
     }
-    // 스텔스기 거리 제한: 레이더 모드에서 무장창이 닫혀 있고 STT가 아니라면 TWS 락 해제 (STT는 2초 노출 중 걸었으면 유지!)
+    // 스텔스기 거리 제한
     if (!isIrst && isStealthBlocked(P, e, isS)) {
       tr.tws = false;
-      if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST (스텔스 거리 이탈)', 2); }
+      if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 스텔스 거리 이탈', 2); }
     }
   }
   for (const id of R.sttSet.slice()) { const tr = R.tracks[id]; if (!tr || tr.age > 3) { R.sttSet = R.sttSet.filter((x) => x !== id); msg(W, 'STT LOST', 2); } }
+  if (P.twsSalvo && !isIrst && R.sensor !== 'OFF' && !R.sttSet.length) {
+    const curTr = R.tgt ? R.tracks[R.tgt] : null;
+    const pinned0 = Array.isArray(P.twsPinnedIds) ? P.twsPinnedIds[0] : null;
+    if (!curTr || !curTr.e || !curTr.e.alive || curTr.age > 3.0 || pinned0 !== R.tgt || !curTr.tws) {
+      repinTwsToCurrentTarget(W, P);
+    }
+  }
   R.mode = R.sttSet.length ? 'STT' : Object.values(R.tracks).some((t) => t.tws && t.e.alive) ? 'TWS' : 'RWS';
 
   // F-16V AESA 스팟 재밍(aesaSpotJam): 주 STT 표적 1기(6~35km, 6km 미만 번스루)의 레이더를 먹통(NONE)으로 만들고 유도 중인 비능동 레이더 미사일 차단!
@@ -5650,11 +7582,48 @@ function sttLockedTarget(P) {
 // W.link[id] = { e, pos, vel, t, by }: 윙맨 레이더가 찾은 적. 내 자체 레이더에 안 잡혀도(후방/측방/차폐) 화면에 올라온다.
 function stepLink(W, dt) {
   if (!W.link) W.link = {};
+  const P = W.player;
+  const pAc = P && P.ac;
+  const pDl = (typeof getAircraftDatalink === 'function') ? getAircraftDatalink(pAc) : { id: 'LINK16', name: 'Link-16', short: 'L16', color: '#54f0a0' };
+  const pCanDl = (typeof playerCanUseDatalink === 'function') ? playerCanUseDatalink(pAc) : true;
+  const stats = {
+    playerDl: pDl.id,
+    playerDlName: pDl.name,
+    playerDlShort: pDl.short,
+    playerDlColor: pDl.color,
+    playerCanDl: pCanDl,
+    linked: 0,
+    total: 0,
+    mismatch: 0,
+    noWingDl: 0,
+    rxOnlyWing: 0,
+  };
+  for (const w of W.wingmen || []) {
+    if (!w.alive) continue;
+    const wAc = w.ac || (w.isUav45 ? pAc : (typeof AIRCRAFT !== 'undefined' ? AIRCRAFT.f15 : null));
+    const compat = (typeof getDatalinkCompatStatus === 'function')
+      ? getDatalinkCompatStatus(pAc, wAc)
+      : { ok: true, reason: 'ok', playerDl: pDl.id, wingDl: 'LINK16', label: 'DL 연동' };
+    w.dlCompat = compat;
+    stats.total++;
+    if (compat.ok && !w.radomeDead) stats.linked++;
+    else if (compat.code === 'MISMATCH') stats.mismatch++;
+    else if (compat.code === 'NO_WING_DL') stats.noWingDl++;
+    else if (compat.code === 'WING_NO_RADAR') stats.rxOnlyWing++;
+  }
+  W.dlStats = stats;
+
+  if (!pCanDl) {
+    W.link = {};
+    return;
+  }
+
   W.linkT = (W.linkT || 0) - dt;
   if (W.linkT <= 0) {
     W.linkT += LINK.period;
     for (const w of W.wingmen || []) {
-      if (!w.alive || w.gs) continue;
+      if (!w.alive || w.gs || w.radomeDead) continue;
+      if (w.dlCompat && !w.dlCompat.ok) continue;
       for (const e of [...W.bombers, ...W.escorts]) {
         if (!e.alive || isStealthBlocked(w, e)) continue;
         const rel = V.sub(e.pos, w.pos);
@@ -5664,11 +7633,17 @@ function stepLink(W, dt) {
   }
   for (const id in W.link) { const l = W.link[id]; if (!l.e.alive || W.t - l.t > LINK.showT) delete W.link[id]; }
 }
-// 링크 정보가 신선한가(IIR LOAL 유도 가능)
-function linkFresh(W, e) { const l = W.link && W.link[e.id]; return !!l && e.alive && W.t - l.t <= LINK.holdT; }
+// 링크 정보가 신선한가(IIR LOAL / ARH DL 유도 가능)
+function linkFresh(W, e) {
+  if (!W || !W.player || (typeof playerCanUseDatalink === 'function' && !playerCanUseDatalink(W.player.ac))) return false;
+  const l = W.link && W.link[e.id];
+  return !!l && e.alive && W.t - l.t <= LINK.holdT;
+}
 // 내 자체 레이더가 직접 추적하지 못하고 링크로만 아는 표적 목록(가까운 순)
 function linkOnly(W) {
-  const P = W.player, R = P.radar, out = [];
+  const P = W && W.player;
+  if (!P || (typeof playerCanUseDatalink === 'function' && !playerCanUseDatalink(P.ac))) return [];
+  const R = P.radar, out = [];
   for (const id in (W.link || {})) { const l = W.link[id], tr = R.tracks[id]; if (l.e.alive && !(tr && tr.age < 2.5)) out.push(l); }
   return out.sort((a, b) => V.dist(a.pos, P.pos) - V.dist(b.pos, P.pos));
 }
@@ -5819,8 +7794,16 @@ function stepRwr(W, P, dt) {
   const out = [];
   // 롤/피치에 영향받지 않도록 기수 방향(수평 투영)을 기준으로 방위 계산
   const hf = V.norm([P.f[0], 0, P.f[2]]), hr = [hf[2], 0, -hf[0]];
+  const rwrSpec = (typeof getAircraftRwrSpec === 'function') ? getAircraftRwrSpec(P.ac) : { type: 'DIGITAL' };
+  const isWestAnalog = rwrSpec && rwrSpec.type === 'WEST_ANALOG';
+  const coarseRad = isWestAnalog ? ((rwrSpec.coarseAzDeg || 15) * D2R) : 0;
   const effRwrDeg = (typeof isL150Upgraded === 'function' && isL150Upgraded(P.ac)) ? (P.ac.rwrDeg * 0.65) : P.ac.rwrDeg;
-  const brgOf = (pos) => { const rel = V.sub(pos, P.pos); return Math.atan2(V.dot(rel, hr), V.dot(rel, hf)) + rsym(effRwrDeg * D2R) * DIFF.rwrErr; };
+  const brgOf = (pos) => {
+    const rel = V.sub(pos, P.pos);
+    let ang = Math.atan2(V.dot(rel, hr), V.dot(rel, hf)) + rsym(effRwrDeg * D2R) * DIFF.rwrErr;
+    if (coarseRad > 0) ang = Math.round(ang / coarseRad) * coarseRad;
+    return ang;
+  };
   const pwrOf = (d, mode, maxR) => {
     const base = clamp(1 - d / (maxR || 55000), 0.06, 1);
     if (mode === 'MSL') return clamp(0.45 + clamp(1 - d / 28000, 0, 1) * 0.55, 0.45, 1);
@@ -5832,14 +7815,15 @@ function stepRwr(W, P, dt) {
     const dy = e.pos[1] - P.pos[1];
     const isAw = !!(e.isAwacs || e.code === 'AWACS' || /AWACS/i.test(e.callsign || ''));
     const cat = isAw ? 'C' : 'П';
-    out.push({ brg: brgOf(e.pos), code: d > RWR_ID_RANGE ? '?' : e.code, mode: e.rad.state, d, dy, cat, pwr: pwrOf(d, e.rad.state, 56000) });
+    const rCode = isWestAnalog ? 'A' : (d > RWR_ID_RANGE ? '?' : e.code);
+    out.push({ brg: brgOf(e.pos), code: rCode, mode: e.rad.state, d, dy, cat, pwr: pwrOf(d, e.rad.state, 56000) });
   }
   for (const m of W.missiles) if (m.alive && m.tgt === P && m.radiating) {
     const d = V.dist(m.pos, P.pos);
     out.push({ brg: brgOf(m.pos), missile: true, d, dy: m.pos[1] - P.pos[1], cat: 'П', pwr: pwrOf(d, 'MSL', 28000) });
   }
-  // MAWS(Su-57): 레이더를 내지 않는 IR 미사일은 range 이내에서 접근 시 RWR에 `I`(IR 미사일 전용 마커)로 구분 표시
-  if (P.ac.maws) for (const m of W.missiles) if (m.alive && m.tgt === P && !m.radiating && V.dist(m.pos, P.pos) < P.ac.maws.range) {
+  // MAWS(현대기 전용, 구형 서방/동구 아날로그 RWR 미지원): IR 미사일 접근 시 RWR에 `IR` 마커 표시
+  if (P.ac.maws && !isWestAnalog) for (const m of W.missiles) if (m.alive && m.tgt === P && !m.radiating && V.dist(m.pos, P.pos) < P.ac.maws.range) {
     const d = V.dist(m.pos, P.pos);
     out.push({ brg: brgOf(m.pos), missile: true, irMissile: m.w && m.w.seek === 'IR', d, dy: m.pos[1] - P.pos[1], cat: 'П', pwr: pwrOf(d, 'MSL', 14000), maws: true });
   }
@@ -5873,7 +7857,21 @@ function stepRwr(W, P, dt) {
 function stepWorld(W, inp) {
   const dt = DT, P = W.player;
   if (W.cutscene) { stepCutscene(W, dt); return; }   // 컷신 중에는 월드(플레이어 포함) 전체 정지
-  for (const f of W.fx) f.t += dt; W.fx = W.fx.filter((f) => f.t < (f.dur || 2));
+  for (const f of W.fx) {
+    f.t += dt;
+    if (f.type === 'ejectChute' && f.pos) {
+      if (f.t < 0.65 && f.vel) {
+        f.vel[1] -= G0 * 0.8 * dt;
+        f.pos = V.madd(f.pos, f.vel, dt);
+      } else {
+        // 개산(Parachute deploy) 후 느린 낙하산 강하 + 미세한 좌우 흔들림
+        const sway = Math.sin(f.t * 2.1) * 2.2;
+        f.pos[0] += sway * dt;
+        f.pos[1] = Math.max(terrainH(f.pos[0], f.pos[2]) + 1.5, f.pos[1] - 9.0 * dt);
+      }
+    }
+  }
+  W.fx = W.fx.filter((f) => f.t < (f.dur || 2));
   for (const m of W.msgs) m.t -= dt; W.msgs = W.msgs.filter((m) => m.t > 0);
   W.flash = Math.max(0, W.flash - dt);
   stepCamShake(W, dt);
@@ -5882,6 +7880,7 @@ function stepWorld(W, inp) {
     for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt); W.missiles = W.missiles.filter((m) => m.alive);
     for (const b of W.bombs) if (b.alive) stepBomb(W, b, dt); W.bombs = W.bombs.filter((b) => b.alive);
     for (const a of (W.sdbs || [])) if (a.alive) stepSdbBomb(W, a, dt); if (W.sdbs) W.sdbs = W.sdbs.filter((a) => a.alive);
+    stepTacticalNukeWave(W, dt);
     for (const a of W.agms) if (a.alive) stepAgmMissile(W, a, dt); W.agms = W.agms.filter((a) => a.alive);
     for (const a of W.kh59s) if (a.alive) stepKh59Missile(W, a, dt); W.kh59s = W.kh59s.filter((a) => a.alive);
     for (const a of (W.kh69s || [])) if (a.alive) stepKh69Missile(W, a, dt); if (W.kh69s) W.kh69s = W.kh69s.filter((a) => a.alive);
@@ -5905,11 +7904,14 @@ function stepWorld(W, inp) {
   if (W.mission === 8) stepMission7Patrols(W, dt);
   if (P.alive) {
     stepPlayer(W, P, inp, dt);
+    if (typeof stepCcrpAutoRelease === 'function') stepCcrpAutoRelease(W, P, dt);
     stepCmBurst(W, P, dt);
     stepPlayerGun(W, P, inp, dt);
     if (typeof stepRearTurret === 'function') stepRearTurret(W, P, inp, dt);
     stepStealthBay(W, P, dt);
     stepDircm(W, P, dt);
+    stepTowedDecoy(W, P, dt);
+    stepTwsSalvoQueue(W, P, dt);
     stepRailgun(W, P, dt);
     if (typeof stepAdfxTls === 'function') stepAdfxTls(W, P, dt);
   }
@@ -5940,21 +7942,28 @@ function stepWorld(W, inp) {
   if (W.mission === 10 && W.chandelier && W.chandelier.alive) stepChandelier(W, dt);
   if (W.mission === 12) stepStonehenge(W, dt);
   if (W.mission === 13 && typeof stepMission13 === 'function') stepMission13(W, dt);
+  if (typeof stepAirDamageFx === 'function') stepAirDamageFx(W, dt);
+  if (typeof stepDebris === 'function') stepDebris(W, dt);
+  if (typeof stepFallingMidAirCollisions === 'function') stepFallingMidAirCollisions(W, dt);
   for (const u of [...W.bombers, ...W.escorts]) {
     if (!u.alive || u.isAasPart || u.isSubPart || u.isBfmDrone) continue;
     const gh = terrainH(u.pos[0], u.pos[2]);
     if (u.pos[1] <= gh + (u.radius || 6) * 0.5) {
-      if (P.alive && V.dist(u.pos, P.pos) <= 5500) {
+      const fromDamage = !!(u.crippledSpin || u.fcsStall || u.flameout || (u.cred && u.cred.by === 'player'));
+      if (!fromDamage && P.alive && V.dist(u.pos, P.pos) <= 5500) {
         awardManeuverKillMastery(W, u);
       }
-      killAc(W, u, '지형 충돌 (기동 격추)');
+      const crashCause = u.fcsStall ? 'FCS 파괴 실속 추락' : u.crippledSpin ? '편익 절단 스핀 추락' : u.flameout ? '엔진 완파 추락' : '지형 충돌 (기동 격추)';
+      killAc(W, u, crashCause);
     }
   }
   for (const w of (W.wingmen || [])) {
-    if (!w.alive || !w.isUav45) continue;
+    if (!w.alive || w.gs) continue;
+    if (w.rtbState === 'APPROACH' || w.rtbState === 'ROLLOUT' || w.rtbState === 'REARM') continue;
     const gh = terrainH(w.pos[0], w.pos[2]);
     if (w.pos[1] <= gh + (w.radius || 6) * 0.5) {
-      killAc(W, w, '저공 기동 중 지면 충돌');
+      const wCause = w.fcsStall ? 'FCS 파괴 실속 추락' : w.crippledSpin ? '편익 절단 스핀 추락' : w.flameout ? '엔진 완파 추락' : '저공 기동 중 지면 충돌';
+      killAc(W, w, wCause);
     }
   }
   for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt);
@@ -5974,6 +7983,8 @@ function stepWorld(W, inp) {
   if (typeof stepMpbmBlasts === 'function') stepMpbmBlasts(W, dt);
   for (const t of (W.torpedoes || [])) if (t.alive) stepTorpedo(W, t, dt);
   for (const r of (W.asrocs || [])) if (r.alive) stepAsrocRocket(W, r, dt);
+  stepRockets(W, dt);
+  stepVikhrs(W, dt);
   // 미션 4.5에서는 레이더 역원뿔에 걸려 발각되기 전(alertLevel === 0)에는 모든 SAM과 대공포가 완전히 미작동(IDLE) 상태를 유지한다!
   if (W.ground.length || W.sams.length) {
     if (W.mission === 5.5 && W.m45 && W.m45.alertLevel === 0) {
@@ -5985,6 +7996,7 @@ function stepWorld(W, inp) {
     }
   }
   if (W.mission === 5.5) stepMission45(W, inp, dt);
+  stepTacticalNukeWave(W, dt);
   if (W.mission === 6) { stepAltLimit(W, dt); for (const m of W.altMissiles) if (m.alive) stepAltMissile(W, m, dt); }
   W.missiles = W.missiles.filter((m) => m.alive); W.bullets = W.bullets.filter((b) => b.alive); W.decoys = W.decoys.filter((d) => d.alive);
   W.bombs = W.bombs.filter((b) => b.alive);
@@ -5998,16 +8010,27 @@ function stepWorld(W, inp) {
   if (W.mpbms) W.mpbms = W.mpbms.filter((m) => m.alive);
   if (W.torpedoes) W.torpedoes = W.torpedoes.filter((t) => t.alive);
   if (W.asrocs) W.asrocs = W.asrocs.filter((r) => r.alive);
+  if (W.rockets) W.rockets = W.rockets.filter((r) => r.alive);
+  if (W.vikhrs) W.vikhrs = W.vikhrs.filter((v) => v.alive);
+  if (W.debris) W.debris = W.debris.filter((d) => d.alive);
   W.altMissiles = W.altMissiles.filter((m) => m.alive);
-  if (P.alive) { stepRadar(W, P, dt); stepLink(W, dt); stepRwr(W, P, dt); updateSeeker(W, P); }
+  if (P.alive) { stepRadar(W, P, dt); stepLink(W, dt); stepRwr(W, P, dt); updateSeeker(W, P); updateVikhrSeeker(W, P); }
   if (W.isTraining && typeof stepTrainingWorld === 'function') stepTrainingWorld(W, dt);
   else stepMission(W, dt);
   if (typeof stepBlackbox === 'function') stepBlackbox(W, dt);
   if (typeof stepReplayRecorder === 'function') stepReplayRecorder(W, dt);
   checkSituationalTutorials(W);
-  if (!W.isTraining && (W.over === 'CLEAR' || W.phase === 'CLEAR') && !W._clearRecorded && typeof recordWorldClear === 'function') {
+  if (!W.isTraining && (W.over === 'CLEAR' || W.phase === 'CLEAR') && !W._clearRecorded) {
     W._clearRecorded = true;
-    recordWorldClear(W);
+    if (typeof recordWorldClear === 'function') recordWorldClear(W);
+    const clrKp = typeof getMissionClearKpBonus === 'function' ? getMissionClearKpBonus(W) : 0;
+    if (clrKp > 0 && typeof awardNationKillPoints === 'function' && P && P.ac) {
+      const gained = awardNationKillPoints(P.ac, clrKp, W);
+      if (gained && gained.amount > 0) {
+        W.clearKpBonus = gained.amount;
+        msg(W, `MISSION CLEAR BONUS: 국가 테크트리 +${gained.amount} KP 추가 지급!`, 6);
+      }
+    }
   }
   if (!W.isTraining && W.over && !W._apexLearned && typeof commitAiSortieLearning === 'function') {
     commitAiSortieLearning(W);
@@ -6034,6 +8057,7 @@ function fireKh47(W) {
     trail: [],
   };
   W.kh47s.push(m); P.st.kh47--;
+  consumePylonStore(P, 'kh47', 'kh47', 0);
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.kh47++; call(W, 'Kh-47M2 KINZHAL AWAY', '#fa5');
   msg(W, 'Kh-47M2 킨잘 발사 - 고고도 상승 후 종말 나선 회피 기동으로 극초음속 급강하합니다', 4);
 }
@@ -6046,7 +8070,8 @@ function kh47Explode(W, a, pos) {
   for (const A of pool) {
     if (!A.alive) continue;
     if (V.dist(A.pos, pos) > KH47.radius + (A.radius || 0)) continue;
-    hurt(W, A, KH47.dmg, KH47.name); if (!A.friendly) hit++;
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul('kh47', A) : 1.0;
+    hurt(W, A, KH47.dmg * matchMul, KH47.name); if (!A.friendly) hit++;
   }
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.kh47++;
   if (!hit) msg(W, KH47.name + ' 목표 주변 낙하 폭발', 3);
@@ -6087,23 +8112,27 @@ function stepKh47Missile(W, a, dt) {
       a.phase = 'DIVE';
     }
   } else {
-    // 종말 단계(DIVE): 30,000m 고도에서 마하 9로 급강하하며 나선(Corkscrew) 회피 기동 수행 후 목표 정밀 타격
+    // 종말 단계(DIVE): 30,000m 고도에서 급강하하며 12km 이하 밀집 대기권 진입 시 공력 감속(마하 4.6 ≈ 1550m/s) + 준탄도 고속 S자 회피 기동
     const targetSpot = [a.target[0], terrainH(a.target[0], a.target[2]), a.target[2]];
     const toTgt = V.sub(targetSpot, a.pos), d3d = V.len(toTgt) || 1;
     const baseDir = V.mul(toTgt, 1 / d3d);
     const rt = V.norm(V.cross([0, 1, 0], baseDir)), up = V.cross(baseDir, rt);
-    // 목표 거리 800m~3000m 구간까지 나선 회피 유지 후 마지막 800m에서 탄착점으로 수렴
+    // 목표 거리 800m~3000m 구간까지 준탄도 S자 회피 유지 후 마지막 800m에서 탄착점으로 수렴
     const env = clamp((d3d - 800) / 2200, 0, 1);
-    const amp = (KH47.spiralAmp || 1500) * env;
-    const angS = a.t * (KH47.spiralFreq || 4.0) + (a.spiralPhase || 0);
-    const spiralOffset = V.add(V.mul(rt, Math.cos(angS) * amp), V.mul(up, Math.sin(angS) * amp));
+    const amp = (KH47.spiralAmp || 280) * env;
+    const angS = a.t * (KH47.spiralFreq || 2.2) + (a.spiralPhase || 0);
+    const spiralOffset = V.add(V.mul(rt, Math.cos(angS) * amp), V.mul(up, Math.sin(angS) * amp * 0.55));
     const aimSpot = V.add(targetSpot, spiralOffset);
 
     const wantDir = V.norm(V.sub(aimSpot, a.pos));
     const ang = Math.acos(clamp(V.dot(dir, wantDir), -1, 1));
     const maxTurn = (KH47.turn || 65) * 1.4 * D2R * dt;
     dir = ang <= maxTurn ? wantDir : rotV(dir, V.norm(V.cross(dir, wantDir)), maxTurn);
-    spd = Math.min(KH47.speed, spd + KH47.accel * 1.5 * dt);
+    const decelAlt = KH47.decelAlt || 12000;
+    const altFrac = clamp(a.pos[1] / decelAlt, 0, 1);
+    const diveMaxSpd = (KH47.speedLow || 1550) + (KH47.speed - (KH47.speedLow || 1550)) * altFrac;
+    if (spd > diveMaxSpd) spd = Math.max(diveMaxSpd, spd - 260 * dt);
+    else spd = Math.min(diveMaxSpd, spd + KH47.accel * 1.2 * dt);
   }
 
   a.vel = V.mul(dir, spd);
@@ -6145,12 +8174,15 @@ function initMission3Fleet(W) {
   W.fleetAlert = false; W.fleetReinfT = 0; W.fleetInited = true; W.cvnSunkMsg = false;
 
   const fc = MISSION3_FLEET.fleetCenter;
+  const shipProf = typeof resolveShipProfileForWorld === 'function' ? resolveShipProfileForWorld(W) : null;
+  const shipHpMul = shipProf ? shipProf.hpMul : 1.0;
   for (const s of MISSION3_FLEET.ships) {
     const spec = SHIPS[s.type];
     const korName = s.type === 'ddg' ? '캅카스급 구축함' : s.type === 'cg' ? '스푸트니크급 방공순양함' : 'ESF 기함 항공모함';
+    const scaledHp = Math.round(spec.hp * shipHpMul);
     W.ground.push({
-      id: ++_id, kind: 'ship', shipType: s.type, name: korName,
-      side: 1, alive: true, hp: spec.hp, hpMax: spec.hp, radius: spec.radius,
+      id: ++_id, kind: 'ship', shipType: s.type, name: korName, eraTier: shipProf ? shipProf.tier : null,
+      side: 1, alive: true, hp: scaledHp, hpMax: scaledHp, radius: spec.radius,
       pos: [fc[0] + s.dx, 0, fc[2] + s.dz], vel: [0, 0, 0],
       state: 'IDLE', lockT: 0, reloadT: 1.5, stock: spec.samStock,
       samBurstLeft: 0, samBurstT: 0, samBurstTgt: null,
@@ -6170,10 +8202,11 @@ function initMission3Fleet(W) {
     const td = tengriDefs[i];
     const sp = [fc[0] + td.dx, td.alt, fc[2] + td.dz];
     const dir = [0, 0, -1];
-    const e = mkEscort('18', sp, i % 2 ? 1 : -1, dir);
+    const rCode = typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, '18', { isAce: !!td.isKhan, slotIdx: i, waveKey: 'm4_tengri' }) : '18';
+    const e = mkEscort(rCode, sp, i % 2 ? 1 : -1, dir);
     e.hfwd = dir; e.hside = [-dir[2], 0, dir[0]]; e.hunt = true;
-    e.hp = e.hpMax = td.hp; e.gMax = ENEMY_TYPES['18'].g;
-    e.isTengri = true; e.isKhan = td.isKhan; e.callsign = td.callsign;
+    e.hp = e.hpMax = td.isKhan ? td.hp : e.hp; e.gMax = (ENEMY_TYPES[rCode] || ENEMY_TYPES['18']).g;
+    e.isTengri = true; e.isKhan = td.isKhan; if (td.isKhan) e.isFlightLead = true; e.callsign = td.callsign;
     W.escorts.push(e);
   }
 
@@ -6245,7 +8278,7 @@ function stepMission3Fleet(W, dt) {
     (W.ashms || []).some((m) => m.alive && V.dist(s.pos, m.pos) <= SHIP_ESSM.ashmLockRange) ||
     (W.kh31ps || []).some((m) => m.alive && V.dist(s.pos, m.pos) <= SHIP_ESSM.ashmLockRange) ||
     (W.kh69s || []).some((m) => m.alive && V.dist(s.pos, m.pos) <= SHIP_ESSM.ashmLockRange) ||
-    (W.sdbs || []).some((m) => m.alive && V.dist(s.pos, m.pos) <= SHIP_ESSM.ashmLockRange) ||
+    (W.sdbs || []).some((m) => m.alive && V.dist(s.pos, m.pos) <= SHIP_ESSM.ashmLockRange * ((m.spec && m.spec.samDetectMul != null) ? m.spec.samDetectMul : 1.0)) ||
     (W.kh47s || []).some((m) => m.alive && V.dist(s.pos, m.pos) <= SHIP_SAM.kh47LockRange)
   );
   if ((sunkCount >= 1 || incomingMsl) && !W.fleetAlert) {
@@ -6265,9 +8298,14 @@ function stepMission3Fleet(W, dt) {
         for (let i = 0; i < 2; i++) {
           const sp = [refPos[0] + (i === 0 ? -600 : 600), 2500, refPos[2]];
           const dir = V.norm(V.sub(P.pos, sp));
-          const rCode = i === 0 ? '18' : '33';
+          const baseCode = i === 0 ? '18' : '33';
+          const rCode = typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, baseCode, { slotIdx: i, waveKey: 'm4_cvn_' + Math.floor(W.t) }) : baseCode;
           const e = mkEscort(rCode, sp, i % 2 ? 1 : -1, dir);
-          e.hfwd = dir; e.hside = [-dir[2], 0, dir[0]]; e.hunt = true; e.hpMax = e.hp; e.gMax = ENEMY_TYPES[rCode].g;
+          e.hfwd = dir; e.hside = [-dir[2], 0, dir[0]]; e.hunt = true; e.hpMax = e.hp; e.gMax = (ENEMY_TYPES[rCode] || ENEMY_TYPES['18']).g;
+          if (i === 0) {
+            e.isFlightLead = true;
+            e.callsign = ((ENEMY_TYPES[rCode] && ENEMY_TYPES[rCode].name) || rCode) + ' [LEAD]';
+          }
           W.escorts.push(e);
         }
         call(W, 'BANDIT REINFORCEMENT', '#fa4');
@@ -6287,10 +8325,17 @@ function stepMission3Fleet(W, dt) {
 
 function stepShipDefense(W, s, dt) {
   const P = W.player, rm = DIFF.rangeMul || 1;
+  const shipProf = typeof resolveShipProfileForWorld === 'function' ? resolveShipProfileForWorld(W) : null;
+  const sSam = shipProf ? shipProf.sam : SHIP_SAM;
+  const sEssm = shipProf ? shipProf.essm : SHIP_ESSM;
+  const sCiws = shipProf ? shipProf.ciws : CIWS;
+  const wShipSam = shipProf ? shipProf.shipSamWpn : WPN.shipSam;
+  const wEssm = shipProf ? shipProf.essmWpn : WPN.essm;
+
   if (isTestCeasefire(W)) {
     // ?test 모드: 적 함선이 레이더 LOCK 전파는 방사(대레이더 미사일 역추적 테스트 가능)하되 실제 미사일·CIWS는 발사하지 않음
-    const ant = [s.pos[0], s.pos[1] + SHIP_SAM.antennaH, s.pos[2]];
-    if (P && P.alive && !isStealthBlocked(s, P) && V.dist(ant, P.pos) <= SHIP_SAM.lockRange * rm) {
+    const ant = [s.pos[0], s.pos[1] + sSam.antennaH, s.pos[2]];
+    if (P && P.alive && !isStealthBlocked(s, P) && V.dist(ant, P.pos) <= sSam.lockRange * rm) {
       s.state = 'LOCK'; s.samTgt = P;
     } else {
       s.state = 'IDLE'; s.samTgt = null;
@@ -6298,7 +8343,7 @@ function stepShipDefense(W, s, dt) {
     s.samBurstLeft = 0; s.essmBurstLeft = 0;
     return;
   }
-  const ant = [s.pos[0], s.pos[1] + SHIP_SAM.antennaH, s.pos[2]]; // <--- 함수 상단에 이 줄이 있어야 합니다!
+  const ant = [s.pos[0], s.pos[1] + sSam.antennaH, s.pos[2]];
 
   // 미사일에 현재 배정된 요격 미사일(비행 중 + 점사 대기 중) 수 집계
   const countAssignedSams = (m, wpnFilter) => {
@@ -6308,31 +8353,31 @@ function stepShipDefense(W, s, dt) {
     }
     for (const sh of W.ground) {
       if (!sh.alive || sh.kind !== 'ship') continue;
-      if ((!wpnFilter || wpnFilter === WPN.shipSam) && sh.samBurstLeft > 0 && sh.samBurstTgt === m) cnt += sh.samBurstLeft;
-      if ((!wpnFilter || wpnFilter === WPN.essm) && sh.essmBurstLeft > 0 && sh.essmBurstTgt === m) cnt += sh.essmBurstLeft;
+      if ((!wpnFilter || wpnFilter === wShipSam) && sh.samBurstLeft > 0 && sh.samBurstTgt === m) cnt += sh.samBurstLeft;
+      if ((!wpnFilter || wpnFilter === wEssm) && sh.essmBurstLeft > 0 && sh.essmBurstTgt === m) cnt += sh.essmBurstLeft;
     }
     return cnt;
   };
 
-  // --- 0. 진행 중인 장거리 SM-2ER 3점사(Burst) 발사 처리 (10km 이상 표적만 사격) ---
+  // --- 0. 진행 중인 장거리 함대공(SM-1/SM-2ER) 점사(Burst) 발사 처리 ---
   if (s.samBurstLeft > 0) {
     s.samBurstT -= dt;
     if (s.samBurstT <= 0) {
       const bTgt = (s.samBurstTgt && s.samBurstTgt.alive) ? s.samBurstTgt : (P.alive ? P : null);
       const dTgt = bTgt ? V.dist(ant, bTgt.pos) : 0;
-      if (bTgt && s.stock > 0 && dTgt >= SHIP_SAM.minRange) {
+      if (bTgt && s.stock > 0 && dTgt >= sSam.minRange) {
         s.stock--;
         s.samBurstLeft--;
-        s.samBurstT = SHIP_SAM.burstGap || 0.22;
-        const shotIdx = (SHIP_SAM.salvo || 3) - s.samBurstLeft;
+        s.samBurstT = sSam.burstGap || 0.22;
+        const shotIdx = (sSam.salvo || 3) - s.samBurstLeft;
         const isMsl = bTgt !== P;
         const baseDir = V.norm(V.sub(bTgt.pos, ant));
         const loftUp = isMsl ? 0.04 : clamp(dTgt / 25000, 0.05, 0.38);
         const dir = V.norm(V.add(baseDir, [rsym(0.015), loftUp + shotIdx * 0.015, rsym(0.015)]));
         W.sams.push({
-          id: ++_id, site: s, w: WPN.shipSam, tgt: bTgt, orig: bTgt,
+          id: ++_id, site: s, w: wShipSam, tgt: bTgt, orig: bTgt,
           pos: [ant[0] + (shotIdx - 2) * 3, ant[1] + 2, ant[2]], vel: V.mul(dir, 140),
-          t: 0, tick: 0.1, alive: true, lost: false, active: isMsl && dTgt <= WPN.shipSam.seekerRange, radiating: bTgt === P, supT: 0, zeroP: 0, trail: [], la: 0
+          t: 0, tick: 0.1, alive: true, lost: false, active: isMsl && dTgt <= wShipSam.seekerRange, radiating: bTgt === P, supT: 0, zeroP: 0, trail: [], la: 0
         });
         W.stats.samLaunched = (W.stats.samLaunched || 0) + 1;
         if (W.stats && W.stats.enemySamFired) W.stats.enemySamFired.sm2++;
@@ -6342,25 +8387,25 @@ function stepShipDefense(W, s, dt) {
     }
   }
 
-  // --- 1. 장거리 SM-2ER 표적 선정: 최소 사거리 10km(SHIP_SAM.minRange) ~ 95km 구간만 교전 ---
+  // --- 1. 장거리 함대공 표적 선정 ---
   s.reloadT = Math.max(0, s.reloadT - dt);
   let samTgt = null, bestScore = Infinity;
 
-  // (a) Kh-47M2 킨잘: 10km ~ 55km 구간에서 인식해 SM-2ER 요격 배정 (Kh-31P는 SM-2ER이 요격 사격하지 않음)
+  // (a) Kh-47M2 킨잘 요격 배정
   for (const m of (W.kh47s || [])) {
     if (!m.alive) continue;
     const dm = V.dist(ant, m.pos);
-    if (dm <= SHIP_SAM.kh47LockRange * rm && dm >= SHIP_SAM.minRange && hasLOS(ant, m.pos)) {
-      const assigned = countAssignedSams(m, WPN.shipSam);
+    if (dm <= sSam.kh47LockRange * rm && dm >= sSam.minRange && hasLOS(ant, m.pos)) {
+      const assigned = countAssignedSams(m, wShipSam);
       if (assigned >= 3) continue;
       const score = dm + assigned * 25000;
       if (score < bestScore) { samTgt = m; bestScore = score; }
     }
   }
-// (b) 플레이어 기체: 10km ~ 95km 구간에서 조준 (스텔스 모드 기체는 SAM 락온 불가)
+  // (b) 플레이어 기체 조준 (스텔스 모드 기체는 SAM 락온 불가)
   if (!samTgt && P.alive && !isStealthBlocked(s, P)) {
     const dp = V.dist(ant, P.pos), agl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
-    if (dp <= SHIP_SAM.searchRange * rm && dp >= SHIP_SAM.minRange && agl >= SHIP_SAM.minAGL && hasLOS(ant, P.pos)) {
+    if (dp <= sSam.searchRange * rm && dp >= sSam.minRange && agl >= sSam.minAGL && hasLOS(ant, P.pos)) {
       samTgt = P;
     }
   }
@@ -6368,22 +8413,25 @@ function stepShipDefense(W, s, dt) {
   if (s.stock > 0 && samTgt) {
     const dTgt = V.dist(ant, samTgt.pos);
     const isMsl = samTgt !== P;
-    const lockLim = (isMsl ? SHIP_SAM.kh47LockRange : SHIP_SAM.lockRange) * rm;
-    if (dTgt <= lockLim && dTgt >= SHIP_SAM.minRange) {
-      if (s.samTgt !== samTgt) { s.samTgt = samTgt; s.lockT = isMsl ? SHIP_SAM.lockTime * 0.6 : 0; }
+    const lockLim = (isMsl ? sSam.kh47LockRange : sSam.lockRange) * rm;
+    if (dTgt <= lockLim && dTgt >= sSam.minRange) {
+      const effShipLockTime = sSam.lockTime * (DIFF.samLockMul || 1.0);
+      const effShipReload = sSam.reload * (DIFF.samReloadMul || 1.0);
+      if (s.samTgt !== samTgt) { s.samTgt = samTgt; s.lockT = isMsl ? effShipLockTime * 0.6 : 0; }
       s.state = 'LOCK'; s.lockT += dt;
-      if (s.lockT >= SHIP_SAM.lockTime && s.reloadT <= 0 && (!s.samBurstLeft || s.samBurstLeft <= 0)) {
-        s.lockT = 0; s.reloadT = SHIP_SAM.reload;
-        const salvo = Math.min(SHIP_SAM.salvo || 3, s.stock);
+      if (s.lockT >= effShipLockTime && s.reloadT <= 0 && (!s.samBurstLeft || s.samBurstLeft <= 0)) {
+        s.lockT = 0; s.reloadT = effShipReload;
+        const maxSalvo = Math.min(sSam.salvo || 3, DIFF.shipSalvoMax || 3);
+        const salvo = Math.min(maxSalvo, s.stock);
         s.samBurstLeft = salvo;
         s.samBurstT = 0;
         s.samBurstTgt = samTgt;
         if (isMsl) {
-          call(W, `SM-2ER 3-BURST INTERCEPT`, '#fa4');
-          msg(W, `${s.name}에서 ${samTgt.name} 요격용 SM-2ER ${salvo}점사 발사!`, 2.5);
+          call(W, `${wShipSam.name} ${salvo}-BURST INTERCEPT`, '#fa4');
+          msg(W, `${s.name}에서 ${samTgt.name} 요격용 ${wShipSam.name} ${salvo}점사 발사!`, 2.5);
         } else {
-          call(W, `FLEET SM-2ER 3-BURST`, '#f44');
-          msg(W, `${s.name}에서 장거리 함대공 미사일(SM-2ER) ${salvo}점사 발사! (10km+ 장거리 방공)`, 2.5);
+          call(W, `FLEET ${wShipSam.name} ${salvo}-BURST`, '#f44');
+          msg(W, `${s.name}에서 장거리 함대공 미사일 ${wShipSam.name} ${salvo}점사 발사`, 2.5);
         }
       }
     } else {
@@ -6393,24 +8441,23 @@ function stepShipDefense(W, s, dt) {
     s.state = 'IDLE'; s.lockT = 0; s.samTgt = null;
   }
 
-  // --- 1-B. 항공모함(CVN) 전용 근거리 ESSM 방공망: 10km 이내(0.3km ~ 10km) 미사일 및 항공기 전담 커버 ---
+  // --- 1-B. 항공모함(CVN) 전용 근거리 방공망 (Sea Sparrow / RIM-162 ESSM) ---
   if (s.essmStock > 0 || s.essmBurstLeft > 0) {
-    const eAnt = [s.pos[0], s.pos[1] + SHIP_ESSM.antennaH, s.pos[2]];
+    const eAnt = [s.pos[0], s.pos[1] + sEssm.antennaH, s.pos[2]];
     if (s.essmBurstLeft > 0) {
       s.essmBurstT -= dt;
       if (s.essmBurstT <= 0) {
         const bTgt = (s.essmBurstTgt && s.essmBurstTgt.alive) ? s.essmBurstTgt : null;
         const dTgt = bTgt ? V.dist(eAnt, bTgt.pos) : Infinity;
-        if (bTgt && s.essmStock > 0 && dTgt <= SHIP_ESSM.lockRange && dTgt >= SHIP_ESSM.minRange) {
+        if (bTgt && s.essmStock > 0 && dTgt <= sEssm.lockRange && dTgt >= sEssm.minRange) {
           s.essmStock--;
           s.essmBurstLeft--;
-          s.essmBurstT = SHIP_ESSM.burstGap || 0.18;
-          const shotIdx = (SHIP_ESSM.salvo || 2) - s.essmBurstLeft;
-          const isMsl = bTgt !== P;
+          s.essmBurstT = sEssm.burstGap || 0.18;
+          const shotIdx = (sEssm.salvo || 2) - s.essmBurstLeft;
           const baseDir = V.norm(V.sub(bTgt.pos, eAnt));
           const dir = V.norm(V.add(baseDir, [rsym(0.015), 0.05 + shotIdx * 0.015, rsym(0.015)]));
           W.sams.push({
-            id: ++_id, site: s, w: WPN.essm, tgt: bTgt, orig: bTgt,
+            id: ++_id, site: s, w: wEssm, tgt: bTgt, orig: bTgt,
             pos: [eAnt[0] + (shotIdx === 1 ? -4 : 4), eAnt[1] + 2, eAnt[2]], vel: V.mul(dir, 160),
             t: 0, tick: 0.1, alive: true, lost: false, active: true, radiating: bTgt === P, supT: 0, zeroP: 0, trail: [], la: 0
           });
@@ -6425,55 +8472,52 @@ function stepShipDefense(W, s, dt) {
     s.essmReloadT = Math.max(0, (s.essmReloadT || 0) - dt);
     let essmTgt = null, essmBest = Infinity;
 
-    // 10km 이내 대함 미사일(AGM-84 / Kh-35) 최우선 요격
-// 10km 이내 대함 미사일(AGM-84 / Kh-35) 요격: 미사일 1기당 ESSM 1발까지만 배정
     for (const m of (W.ashms || [])) {
       if (!m.alive) continue;
       const dm = V.dist(eAnt, m.pos);
-      if (dm <= SHIP_ESSM.ashmLockRange && dm >= SHIP_ESSM.minRange && hasLOS(eAnt, m.pos)) {
-        const assigned = countAssignedSams(m, WPN.essm);
-        if (assigned >= 1) continue; // 2 -> 1로 변경 (ESSM 1발만 맞으면 체력 120 중 65만 깎여 생존!)
+      if (dm <= sEssm.ashmLockRange && dm >= sEssm.minRange && hasLOS(eAnt, m.pos)) {
+        const assigned = countAssignedSams(m, wEssm);
+        if (assigned >= 1) continue;
         const score = dm + assigned * 8000;
-      if (score < essmBest) { essmTgt = m; essmBest = score; }
-  }
-}
-    // 10km 이내 Kh-31P 대레이더 미사일 및 Kh-47M2 킨잘 요격 시도
+        if (score < essmBest) { essmTgt = m; essmBest = score; }
+      }
+    }
     if (!essmTgt) {
-      for (const m of [...(W.kh31ps || []), ...(W.kh69s || []), ...(W.kh47s || [])]) {
+      for (const m of [...(W.kh31ps || []), ...(W.kh69s || []), ...(W.sdbs || []), ...(W.kh47s || [])]) {
         if (!m.alive) continue;
         const dm = V.dist(eAnt, m.pos);
-        if (dm <= SHIP_ESSM.kh47LockRange && dm >= SHIP_ESSM.minRange && hasLOS(eAnt, m.pos)) {
-          const assigned = countAssignedSams(m, WPN.essm);
-          if (assigned >= ((m.type === 'kh31p' || m.type === 'kh69') ? 1 : 2)) continue;
+        const samMul = (m.spec && m.spec.samDetectMul != null) ? m.spec.samDetectMul : 1.0;
+        if (dm <= sEssm.kh47LockRange * samMul && dm >= sEssm.minRange && hasLOS(eAnt, m.pos)) {
+          const assigned = countAssignedSams(m, wEssm);
+          if (assigned >= (m.type === 'kh47' ? 2 : 1)) continue;
           const score = dm + assigned * 8000;
           if (score < essmBest) { essmTgt = m; essmBest = score; }
         }
       }
     }
-// 10km 이내 미사일이 없으면 10km 이내로 접근한 플레이어 기체 사격 (스텔스 모드 기체는 ESSM 락온 불가)
     if (!essmTgt && P.alive && !isStealthBlocked(s, P)) {
       const dp = V.dist(eAnt, P.pos), agl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
-      if (dp <= SHIP_ESSM.lockRange && dp >= SHIP_ESSM.minRange && agl >= SHIP_ESSM.minAGL && hasLOS(eAnt, P.pos)) {
+      if (dp <= sEssm.lockRange && dp >= sEssm.minRange && agl >= sEssm.minAGL && hasLOS(eAnt, P.pos)) {
         essmTgt = P;
       }
     }
 
     if (s.essmStock > 0 && essmTgt) {
       const isMsl = essmTgt !== P;
-      if (s.essmTgt !== essmTgt) { s.essmTgt = essmTgt; s.essmLockT = isMsl ? SHIP_ESSM.lockTime * 0.5 : 0; }
+      if (s.essmTgt !== essmTgt) { s.essmTgt = essmTgt; s.essmLockT = isMsl ? sEssm.lockTime * 0.5 : 0; }
       s.essmState = 'LOCK'; s.essmLockT += dt;
-      if (s.essmLockT >= SHIP_ESSM.lockTime && s.essmReloadT <= 0 && (!s.essmBurstLeft || s.essmBurstLeft <= 0)) {
-        s.essmLockT = 0; s.essmReloadT = SHIP_ESSM.reload;
-        const salvo = Math.min(SHIP_ESSM.salvo || 2, s.essmStock);
+      if (s.essmLockT >= sEssm.lockTime && s.essmReloadT <= 0 && (!s.essmBurstLeft || s.essmBurstLeft <= 0)) {
+        s.essmLockT = 0; s.essmReloadT = sEssm.reload;
+        const salvo = Math.min(sEssm.salvo || 2, s.essmStock);
         s.essmBurstLeft = salvo;
         s.essmBurstT = 0;
         s.essmBurstTgt = essmTgt;
         if (isMsl) {
-          call(W, `CARRIER ESSM INTERCEPT`, '#fa4');
-          msg(W, `${s.name}에서 10km 이내 접근 ${essmTgt.name} 요격용 RIM-162 ESSM ${salvo}발 발사!`, 2.5);
+          call(W, `CARRIER ${wEssm.name} INTERCEPT`, '#fa4');
+          msg(W, `${s.name}에서 근거리 접근 ${essmTgt.name} 요격용 ${wEssm.name} ${salvo}발 발사!`, 2.5);
         } else {
-          call(W, `CARRIER ESSM LAUNCH`, '#f44');
-          msg(W, `${s.name}에서 근거리 방공 미사일(RIM-162 ESSM) ${salvo}발 발사! (10km 이내 커버)`, 2.5);
+          call(W, `CARRIER ${wEssm.name} LAUNCH`, '#f44');
+          msg(W, `${s.name}에서 근거리 방공 미사일(${wEssm.name}) ${salvo}발 발사!`, 2.5);
         }
       }
     } else {
@@ -6484,14 +8528,15 @@ function stepShipDefense(W, s, dt) {
   // --- 2. 다연장 CIWS (항모 3개 / 순양 2개 / 구축 1개 장착): 포탑별 독립 리드 사격 및 표적 분산 ---
   const mounts = s.ciwsMounts || (SHIPS[s.shipType] && SHIPS[s.shipType].ciwsMounts) || 1;
   const inRangeAshms = [];
-  for (const m of [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || [])]) {
+  for (const m of [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.sdbs || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || [])]) {
     if (!m.alive) continue;
     const dm = V.dist(s.pos, m.pos);
-    if (dm <= CIWS.range * rm && dm >= CIWS.minRange) inRangeAshms.push({ m, dm });
+    const ciwsMul = (m.spec && m.spec.ciwsInterceptMul != null) ? m.spec.ciwsInterceptMul : 1.0;
+    if (dm <= sCiws.range * rm * ciwsMul && dm >= sCiws.minRange) inRangeAshms.push({ m, dm });
   }
   inRangeAshms.sort((a, b) => a.dm - b.dm);
 
-  const playerInRange = P.alive && V.dist(s.pos, P.pos) <= CIWS.range * rm && V.dist(s.pos, P.pos) >= CIWS.minRange;
+  const playerInRange = P.alive && V.dist(s.pos, P.pos) <= sCiws.range * rm && V.dist(s.pos, P.pos) >= sCiws.minRange;
   const hasCiwsTgt = inRangeAshms.length > 0 || playerInRange;
 
   if (s.ciwsAmmo > 0 && hasCiwsTgt) {
@@ -6499,7 +8544,7 @@ function stepShipDefense(W, s, dt) {
       s.coolT -= dt;
     } else {
       s.burstT += dt;
-      s.gunAcc += CIWS.rate * dt;
+      s.gunAcc += sCiws.rate * dt;
       while (s.gunAcc >= 1 && s.ciwsAmmo > 0) {
         s.gunAcc -= 1;
         for (let mIdx = 0; mIdx < mounts && s.ciwsAmmo > 0; mIdx++) {
@@ -6512,20 +8557,22 @@ function stepShipDefense(W, s, dt) {
             const pick = inRangeAshms[(s.id + mIdx) % inRangeAshms.length];
             cTgt = pick.m; cDist = V.dist(gunPos, cTgt.pos);
           }
-          const spread = cTgt === P ? CIWS.sigma : (CIWS.sigmaMsl || 0.022);
-          const tof = cDist / CIWS.muzzle;
+          const cStealthMul = (cTgt !== P && cTgt.spec && cTgt.spec.ciwsInterceptMul) ? (1 / Math.max(0.25, cTgt.spec.ciwsInterceptMul)) : 1.0;
+          const aaDisp = DIFF.aaDispMul || 1.0;
+          const spread = (cTgt === P ? sCiws.sigma * aaDisp : ((sCiws.sigmaMsl || 0.022) * cStealthMul));
+          const tof = cDist / sCiws.muzzle;
           const lead = V.madd(cTgt.pos, cTgt.vel, tof); lead[1] += 0.5 * G0 * tof * tof;
           const aimDir = V.norm(V.sub(lead, gunPos));
           const jit = [rsym(spread), rsym(spread), rsym(spread)];
           const fireDir = V.norm(V.add(aimDir, jit));
           W.bullets.push({
             pos: gunPos,
-            vel: V.mul(fireDir, CIWS.muzzle),
-            t: 0, life: CIWS.life, side: 1, dmg: CIWS.dmg, isCiws: true, alive: true, src: `${s.name} CIWS #${mIdx + 1}`
+            vel: V.mul(fireDir, sCiws.muzzle),
+            t: 0, life: sCiws.life, side: 1, dmg: sCiws.dmg, isCiws: true, alive: true, src: `${s.name} CIWS #${mIdx + 1}`
           });
         }
       }
-      if (s.burstT >= CIWS.burstOn) { s.burstT = 0; s.coolT = CIWS.burstOff; s.gunAcc = 0; }
+      if (s.burstT >= sCiws.burstOn) { s.burstT = 0; s.coolT = sCiws.burstOff; s.gunAcc = 0; }
     }
   } else {
     s.burstT = 0; s.gunAcc = 0;
@@ -6550,6 +8597,7 @@ function fireAshm(W) {
   };
   if (!W.ashms) W.ashms = [];
   W.ashms.push(m); P.st.ashm--;
+  consumePylonStore(P, 'ashm', 'ashm', (P.bombSide = -(P.bombSide || 1)));
   if (W.isTraining && W.trainingKey === 'T3_ASHM_FLEET') {
     // [안전장치] 대함 미사일 발사 즉시 플레이어 기체 무적 판정 및 고도 10,000m 상공으로 자동 이동 (충돌 원천 차단)
     W.god = true;
@@ -6576,32 +8624,38 @@ function fireAshm(W) {
       }
     }
   }
-  if (typeof applyStoreReleaseRollImpulse === 'function') applyStoreReleaseRollImpulse(P, ASHM.lb, (P.bombSide = -(P.bombSide || 1)), 0.65);
+  if (typeof applyStoreReleaseRollImpulse === 'function') applyStoreReleaseRollImpulse(P, S.lb || ASHM.lb, (P.bombSide = -(P.bombSide || 1)), 0.65);
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.ashm++; call(W, 'BRUISER', '#5cf');
-  msg(W, `${name} 발사 (HP ${m.hp}) - 목표 15km 반경 진입 시 능동 추적 및 종말 회피기동을 수행`, 3.5);
+  const srKm = ((S.seekerRange || ASHM.seekerRange) / 1000).toFixed(0);
+  const modeHint = S.popupDist ? '종말 팝업 급강하' : S.terminalSkimAlt ? `${S.terminalSkimAlt}m 극초저공 시스키밍` : '고속 시스키밍 직격';
+  msg(W, `${name} 발사 (HP ${m.hp}) - 목표 ${srKm}km 반경 능동 추적 및 ${modeHint}`, 3.5);
 }
 
 function stepAshmMissile(W, a, dt) {
   const S = a.spec || ASHM;
+  const seekerR = S.seekerRange || ASHM.seekerRange;
+  const turnDeg = S.turn || ASHM.turn;
+  const hitRad = S.radius || ASHM.radius;
+  const maxLife = S.life || ASHM.life;
   a.t += dt;
   const prevPos = a.pos.slice();
   let spd = V.len(a.vel) || 1, dir = V.mul(a.vel, 1 / spd);
   spd = Math.min(S.speed, spd + S.accel * dt);
 
-  // 지정 핑 또는 가장 가까운 적함과 15km 이내에 들어오면 자체 능동 레이더 가동
+  // 지정 핑 또는 가장 가까운 적함과 시커 거리 이내에 들어오면 자체 능동 레이더 가동
   let minShipDist = Math.hypot(a.waypoint[0] - a.pos[0], a.waypoint[2] - a.pos[2]);
   const ashmTargets = [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
   for (const g of ashmTargets) {
     if (g.alive) minShipDist = Math.min(minShipDist, V.dist(a.pos, g.pos));
   }
-  if (!a.active && minShipDist <= ASHM.seekerRange) {
+  if (!a.active && minShipDist <= seekerR) {
     a.active = true;
     call(W, `${a.name} ACTIVE`, '#ff5');
   }
 
-  // 자체 레이더 가동 시 15km 내 가장 가까운 함선 탐색 및 락온
+  // 자체 레이더 가동 시 시커 범위 내 가장 가까운 함선 탐색 및 락온
   if (a.active && (!a.target || !a.target.alive)) {
-    let best = null, bestD = ASHM.seekerRange;
+    let best = null, bestD = seekerR;
     for (const g of ashmTargets) {
       if (!g.alive) continue;
       const d = V.dist(a.pos, g.pos);
@@ -6610,7 +8664,7 @@ function stepAshmMissile(W, a, dt) {
     if (best) a.target = best;
   }
 
-  // 시스키밍(해수면 밀착 비행) 및 종말 S자 회피기동(Jinking) 유도
+  // 시스키밍(해수면 밀착 비행) + 기종별 종말 기동(Harpoon 팝업 급강하 / Kh-35 4m 초저공 / Exocet 고속 직격)
   let tgtX, tgtZ, dTgt = Infinity;
   if (a.target && a.target.alive) {
     tgtX = a.target.pos[0]; tgtZ = a.target.pos[2];
@@ -6621,13 +8675,28 @@ function stepAshmMissile(W, a, dt) {
   }
 
   const groundY = Math.max(terrainH(a.pos[0], a.pos[2]), 0);
-  const skimY = groundY + (S.skimAlt || ASHM.skimAlt);
+  const baseSkimAlt = (S.terminalSkimAlt && dTgt <= (S.terminalSkimDist || 3000)) ? S.terminalSkimAlt : (S.skimAlt || ASHM.skimAlt);
+  const skimY = groundY + baseSkimAlt;
   const altDiff = a.pos[1] - skimY;
 
+  const inPopupClimb = !!(S.popupDist && dTgt <= S.popupDist && dTgt > (S.popupPeakDist || 850));
+  const inPopupDive = !!(S.popupDist && dTgt <= (S.popupPeakDist || 850));
+
   let aimPt;
-  if (altDiff > 15 && dTgt > 2500) {
+  if (inPopupClimb) {
+    // AGM-84 Harpoon 종말 팝업(Pop-up): 표적 1.6km 전방에서 120m 상공으로 급상승
+    a.poppingUp = true;
+    const hDir = [(tgtX - a.pos[0]) / (dTgt || 1), 0, (tgtZ - a.pos[2]) / (dTgt || 1)];
+    const climbLook = Math.max(220, dTgt - (S.popupPeakDist || 850) + 120);
+    aimPt = [a.pos[0] + hDir[0] * climbLook, groundY + (S.popupAlt || 120), a.pos[2] + hDir[2] * climbLook];
+  } else if (inPopupDive) {
+    // AGM-84 Harpoon 종말 급강하: 팝업 정점 도달 후 함선 갑판으로 수직에 가깝게 급강하
+    a.poppingUp = false;
+    a.popupDiving = true;
+    aimPt = [tgtX, (a.target ? a.target.pos[1] + 2 : groundY + 2), tgtZ];
+  } else if (altDiff > 15 && dTgt > 2500) {
     // 1단계(급강하): 아직 시스키밍 고도보다 높으면, 목표 방향 전방 1.2km 지점의 해수면으로 즉시 내려꽂음
-    const hDir = [ (tgtX - a.pos[0]) / (dTgt || 1), 0, (tgtZ - a.pos[2]) / (dTgt || 1) ];
+    const hDir = [(tgtX - a.pos[0]) / (dTgt || 1), 0, (tgtZ - a.pos[2]) / (dTgt || 1)];
     const diveLook = clamp(altDiff * 1.2, 400, 1200);
     aimPt = [a.pos[0] + hDir[0] * diveLook, skimY, a.pos[2] + hDir[2] * diveLook];
   } else {
@@ -6637,16 +8706,16 @@ function stepAshmMissile(W, a, dt) {
   }
 
   let wantDir = V.norm(V.sub(aimPt, a.pos));
-  // 적함 3.6km 이내~450m 구간에서 CIWS 리드 사격을 흔드는 좌우 S자 회피기동 수행
-  if (dTgt < (S.weaveRange || 3600) && dTgt > 450) {
+  // 적함 근접 시 CIWS 리드 사격을 흔드는 좌우 S자 회피기동 수행 (Harpoon 팝업·급강하 중에는 직선 급기동 유지)
+  if (!inPopupClimb && !inPopupDive && dTgt < (S.weaveRange || 3600) && dTgt > 450) {
     const env = clamp((dTgt - 450) / 1500, 0, 1);
     const wAng = Math.sin(a.t * (S.weaveFreq || 2.6) + (a.weavePhase || 0)) * (S.weaveDeg || 18) * D2R * env;
     wantDir = rotV(wantDir, [0, 1, 0], wAng);
   }
 
   const ang = Math.acos(clamp(V.dot(dir, wantDir), -1, 1));
-  // 초기 급강하 중이거나 종말 회피 구간일 때는 선회력을 1.45배로 높여 해수면 충돌 없이 칼같이 수평 전환
-  const maxTurn = ((altDiff > 15 || dTgt < 3600) ? ASHM.turn * 1.45 : ASHM.turn) * D2R * dt;
+  const turnMul = (inPopupClimb || inPopupDive) ? 1.85 : (altDiff > 15 || dTgt < 3600) ? 1.45 : 1.0;
+  const maxTurn = turnDeg * turnMul * D2R * dt;
   dir = ang <= maxTurn ? wantDir : rotV(dir, V.norm(V.cross(dir, wantDir)), maxTurn);
 
   a.vel = V.mul(dir, spd);
@@ -6661,11 +8730,12 @@ function stepAshmMissile(W, a, dt) {
   for (const g of ashmTargets) {
     if (!g.alive) continue;
     const d0 = V.sub(g.pos, prevPos), sc = segClosest(d0, V.sub(g.vel || ZERO, a.vel), dt);
-    if (sc.dist <= (g.radius || 20) + ASHM.radius) {
+    if (sc.dist <= (g.radius || 20) + hitRad) {
       a.alive = false;
       if (W.stats && W.stats.hits) W.stats.hits.ashm++;
       W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, big: true });
-      hurt(W, g, S.dmg || ASHM.dmg, a.name);
+      const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul('ashm', g) : 1.0;
+      hurt(W, g, (S.dmg || ASHM.dmg) * matchMul, a.name);
       return;
     }
   }
@@ -6676,7 +8746,7 @@ function stepAshmMissile(W, a, dt) {
     W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, big: false });
     return;
   }
-  if (a.t > ASHM.life) { a.alive = false; msg(W, `${a.name} 연료 소진`, 2); }
+  if (a.t > maxLife) { a.alive = false; msg(W, `${a.name} 연료 소진`, 2); }
 }
 
 
@@ -6755,6 +8825,11 @@ function cloneEntitySnap(e) {
     aim9RegenTimer: e.aim9RegenTimer || 0, uavSpawned: !!e.uavSpawned, uavWaveCount: e.uavWaveCount || 0,
     msgG30: !!e.msgG30, msgG15: !!e.msgG15, msgG10: !!e.msgG10,
     idx: e.idx, model: e.model, isUav45: !!e.isUav45, isSquadAlly: !!e.isSquadAlly, hasJamAura: !!e.hasJamAura,
+    isCasWingman: !!e.isCasWingman, isMultiRoleWingman: !!e.isMultiRoleWingman,
+    laneX: e.laneX != null ? e.laneX : null, bombType: e.bombType || null, rocketKind: e.rocketKind || null,
+    rtbState: e.rtbState || null, dmgRtb: !!e.dmgRtb, rearmT: e.rearmT || 0, rearmCount: e.rearmCount || 0,
+    subsys: e.subsys ? JSON.parse(JSON.stringify(e.subsys)) : null,
+    crippledSpin: e.crippledSpin || 0, fcsStall: e.fcsStall || 0, flameout: !!e.flameout, radomeDead: !!e.radomeDead, fcsDead: !!e.fcsDead, ejected: !!e.ejected,
     squadName: e.squadName || null, squadLabel: e.squadLabel || null, aiTier: e.aiTier || null,
     gMax: e.gMax || null, fuel: e.fuel, fuelMax: e.fuelMax, baseSt: e.baseSt ? Object.assign({}, e.baseSt) : null,
     status: e.status, gs: e.gs, wmDmg: e.wmDmg, wmCapMsg: e.wmCapMsg,
@@ -6804,6 +8879,7 @@ function restoreEntityList(snapList, isWingmanList) {
     if (s.form) e.form = Object.assign({}, s.form);
     if (s.sta) e.sta = Object.assign({}, s.sta);
     if (s.pDmg) e.pDmg = Object.assign({}, s.pDmg);
+    if (s.subsys) e.subsys = JSON.parse(JSON.stringify(s.subsys));
     if (s.rg) e.rg = Object.assign({}, s.rg, { aimDir: s.rg.aimDir.slice() });
     if (isWingmanList && typeof AIRCRAFT !== 'undefined') {
       e.ac = (e.model && AIRCRAFT[e.model]) || AIRCRAFT.f15;
@@ -6963,6 +9039,7 @@ function saveCheckpoint(W, label, opts) {
     fleetInited: W.fleetInited || false, cvnSunkMsg: W.cvnSunkMsg || false,
     airResupplyCd: W.airResupplyCd || 0,
     order: W.order,
+    wingSel: W.wingSel || 0,
     fwd: W.fwd ? W.fwd.slice() : [0, 0, -1],
     side: W.side ? W.side.slice() : [1, 0, 0],
     // M6 에이스전 & M6.5 X-40
@@ -7002,13 +9079,17 @@ function saveCheckpoint(W, label, opts) {
       slot1: P.slot1 || null, slot2: P.slot2 || null, slot3: P.slot3 || null,
       bombType: P.bombType || null,
       maxAim9: P.maxAim9 || 0, maxAdmm: P.maxAdmm || 0,
-      hasSdb: !!P.hasSdb, hasGbu31: !!P.hasGbu31, hasAasm: !!P.hasAasm, hasAgm: !!P.hasAgm,
-      hasKh59: !!P.hasKh59, hasKh69: !!P.hasKh69, hasKh29: !!P.hasKh29, hasKh47: !!P.hasKh47,
+      hasSdb: !!P.hasSdb, hasGbu31: !!P.hasGbu31, hasGbu32: !!P.hasGbu32, hasAasm: !!P.hasAasm,
+      hasJsow: !!P.hasJsow, hasSpear3: !!P.hasSpear3, hasB61_13: !!P.hasB61_13,
+      hasUmpk500: !!P.hasUmpk500, hasUmpk1500: !!P.hasUmpk1500, hasLs6: !!P.hasLs6,
+      hasRocket: !!P.hasRocket, rocketKind: P.rocketKind || null, hasVikhr: !!P.hasVikhr,
+      hasAgm: !!P.hasAgm, hasKh59: !!P.hasKh59, hasKh69: !!P.hasKh69, hasScalp: !!P.hasScalp, hasJassm: !!P.hasJassm, hasLrasm: !!P.hasLrasm, hasCheonryong: !!P.hasCheonryong, hasTaurus: !!P.hasTaurus,
+      hasKh29: !!P.hasKh29, hasSlamEr: !!P.hasSlamEr, hasKh47: !!P.hasKh47,
       hasAshm: !!P.hasAshm, hasKh31p: !!P.hasKh31p, hasAargm: !!P.hasAargm,
       hasAdmm: !!P.hasAdmm, hasBmlu: !!P.hasBmlu, hasUav45: !!P.hasUav45, uavType: P.uavType || null,
       hasTorpedo: !!P.hasTorpedo, hasAsroc: !!P.hasAsroc, hasB61: !!P.hasB61,
       hasRailgun: !!P.hasRailgun, railgunSpec: P.railgunSpec ? Object.assign({}, P.railgunSpec) : null,
-      hasTls: !!P.hasTls, hasIepws: !!P.hasIepws, hasMpbm: !!P.hasMpbm,
+      hasTls: !!P.hasTls, hasIepws: !!P.hasIepws, hasMpbm: !!P.hasMpbm, twsSalvo: !!P.twsSalvo,
       regenT: P.regenT, admmRegenT: P.admmRegenT, G: P.G, gTime: P.gTime, aoa: P.aoa, jamT: P.jamT,
       jamReady: P.jamReady ? P.jamReady.slice() : null,
       cmReady: P.cmReady ? P.cmReady.slice() : null,
@@ -7018,12 +9099,19 @@ function saveCheckpoint(W, label, opts) {
       bombArms: (P.bombArms || []).slice(), bombSide: P.bombSide,
       gunAcc: P.gunAcc, side9: P.side9, gunHeat: P.gunHeat, gunLockT: P.gunLockT, gunOverheated: P.gunOverheated,
       sweep: P.sweep, sweepTarget: P.sweepTarget, sweepAutoMode: P.sweepAutoMode,
+      gen6Override: P.gen6Override || 'AUTO',
+      ravenCoreDetached: !!P.ravenCoreDetached,
+      ravenCoreDetachT: P.ravenCoreDetachT || 0,
       tvcToggle: P.tvcToggle, abToggle: P.abToggle, kh29Pt: P.kh29Pt ? P.kh29Pt.slice() : null,
       sdbPts: (P.sdbPts || []).map((pt) => pt.slice()),
       subsys: P.subsys ? JSON.parse(JSON.stringify(P.subsys)) : null,
       pal: P.pal ? JSON.parse(JSON.stringify(P.pal)) : null,
       madActive: !!P.madActive, madSignal: P.madSignal || 0, madHoldT: P.madHoldT || 0,
-      hasDropTank: !!P.hasDropTank, extFuel: P.extFuel || 0, jettisonDone: !!P.jettisonDone,
+      hasDropTank: !!P.hasDropTank, dropTankCount: P.dropTankCount || 0, extFuel: P.extFuel || 0, extFuelMax: P.extFuelMax || 0, jettisonDone: !!P.jettisonDone,
+      customLoadout: P.customLoadout ? JSON.parse(JSON.stringify(P.customLoadout)) : null,
+      pylonItems: P.pylonItems ? P.pylonItems.map((it) => Object.assign({}, it)) : null,
+      variantAmmo: P.variantAmmo ? JSON.parse(JSON.stringify(P.variantAmmo)) : null,
+      sp2Phase2Idx: W.sp2Phase2Idx != null ? W.sp2Phase2Idx : 0,
       tfrOn: !!P.tfrOn, flapMode: P.flapMode, activeFlap: P.activeFlap,
       mpbmRegenT: P.mpbmRegenT != null ? P.mpbmRegenT : -1,
       c105Mode: P.c105Mode || 'HE', c40Clip: P.c40Clip != null ? P.c40Clip : 5,
@@ -7069,6 +9157,8 @@ function saveCheckpoint(W, label, opts) {
         acKey: P.ac ? P.ac.key : 'f15',
         loadoutIdx: P.loadoutIdx || 0,
         dropTank: !!P.hasDropTank,
+        customLoadout: P.customLoadout ? JSON.parse(JSON.stringify(P.customLoadout)) : null,
+        sp2Phase2Idx: W.sp2Phase2Idx != null ? W.sp2Phase2Idx : 0,
         diffKey,
         spMode: typeof isSpMission === 'function' ? isSpMission(W.mission) : (W.mission >= 7 && W.mission !== 11),
       },
@@ -7100,6 +9190,7 @@ function loadCheckpoint(W) {
   W.fleetInited = snap.fleetInited; W.cvnSunkMsg = snap.cvnSunkMsg;
   W.airResupplyCd = snap.airResupplyCd;
   W.order = snap.order;
+  W.wingSel = snap.wingSel || 0;
   W.fwd = snap.fwd.slice(); W.side = snap.side.slice();
   W.over = null; W.deathCause = ''; W.cutscene = null; W.flash = 0; W.outroDone = false;
   W.pendingM55Story = false;
@@ -7136,9 +9227,9 @@ function loadCheckpoint(W) {
 
   // 비행 중이던 발사체/미사일/기만체 초기화
   W.missiles = []; W.sams = []; W.bombs = []; W.sdbs = []; W.agms = [];
-  W.kh59s = []; W.kh69s = []; W.kh29s = []; W.kh47s = []; W.ashms = []; W.kh31ps = []; W.admms = [];
+  W.kh59s = []; W.kh69s = []; W.kh29s = []; W.kh47s = []; W.ashms = []; W.kh31ps = []; W.admms = []; W.rockets = []; W.vikhrs = [];
   W.mpbms = []; W.mpbmBlasts = []; W.torpedoes = []; W.asrocs = []; W.subRailBeams = []; W.shShells = []; W.shShockwaves = [];
-  W.altMissiles = []; W.bullets = []; W.decoys = []; W.fx = []; W.rwr = []; W.link = {};
+  W.altMissiles = []; W.bullets = []; W.decoys = []; W.fx = []; W.debris = []; W.rwr = []; W.link = {};
 
   // 플레이어 상태 복원
   const sp = snap.player;
@@ -7157,9 +9248,11 @@ function loadCheckpoint(W) {
   if ('bombType' in sp) P.bombType = sp.bombType;
   if (sp.maxAim9 != null) P.maxAim9 = sp.maxAim9;
   if (sp.maxAdmm != null) P.maxAdmm = sp.maxAdmm;
-  for (const fk of ['hasSdb', 'hasGbu31', 'hasAasm', 'hasAgm', 'hasKh59', 'hasKh69', 'hasKh29', 'hasKh47', 'hasAshm', 'hasKh31p', 'hasAargm', 'hasAdmm', 'hasBmlu', 'hasUav45', 'hasTorpedo', 'hasAsroc', 'hasB61', 'hasRailgun', 'hasTls', 'hasIepws', 'hasMpbm']) {
+  for (const fk of ['hasSdb', 'hasGbu31', 'hasGbu32', 'hasAasm', 'hasUmpk500', 'hasUmpk1500', 'hasLs6', 'hasKggb', 'hasJsow', 'hasSpear3', 'hasB61_13', 'hasRocket', 'hasVikhr', 'hasAgm', 'hasKh59', 'hasKh69', 'hasScalp', 'hasJassm', 'hasLrasm', 'hasCheonryong', 'hasTaurus', 'hasKh29', 'hasSlamEr', 'hasKh47', 'hasAshm', 'hasKh31p', 'hasAargm', 'hasAdmm', 'hasBmlu', 'hasUav45', 'hasTorpedo', 'hasAsroc', 'hasB61', 'hasRailgun', 'hasTls', 'hasIepws', 'hasMpbm', 'twsSalvo']) {
     if (fk in sp) P[fk] = !!sp[fk];
   }
+  if ('rocketKind' in sp) P.rocketKind = sp.rocketKind;
+  P.twsSalvoQueue = [];
   if ('uavType' in sp) P.uavType = sp.uavType;
   if ('railgunSpec' in sp) P.railgunSpec = sp.railgunSpec ? Object.assign({}, sp.railgunSpec) : null;
   if (P.hasRailgun && typeof ensureRailgunState === 'function') ensureRailgunState(P, getRailgunSpec(P));
@@ -7172,12 +9265,21 @@ function loadCheckpoint(W) {
   P.bombArms = (sp.bombArms || []).slice(); P.bombSide = sp.bombSide;
   P.gunAcc = sp.gunAcc; P.side9 = sp.side9; P.gunHeat = sp.gunHeat; P.gunLockT = sp.gunLockT; P.gunOverheated = sp.gunOverheated;
   P.sweep = sp.sweep; P.sweepTarget = sp.sweepTarget; P.sweepAutoMode = sp.sweepAutoMode;
+  P.gen6Override = sp.gen6Override || 'AUTO';
+  P.ravenCoreDetached = !!sp.ravenCoreDetached;
+  P.ravenCoreDetachT = sp.ravenCoreDetachT || 0;
   P.tvcToggle = sp.tvcToggle; P.abToggle = !!sp.abToggle; P.kh29Pt = sp.kh29Pt ? sp.kh29Pt.slice() : null;
   P.sdbPts = (sp.sdbPts || []).map((pt) => pt.slice());
   if (sp.subsys) P.subsys = JSON.parse(JSON.stringify(sp.subsys));
   if ('pal' in sp) P.pal = sp.pal ? JSON.parse(JSON.stringify(sp.pal)) : null;
   P.madActive = !!sp.madActive; P.madSignal = sp.madSignal || 0; P.madHoldT = sp.madHoldT || 0;
-  P.hasDropTank = !!sp.hasDropTank; P.extFuel = sp.extFuel || 0; P.jettisonDone = !!sp.jettisonDone;
+  P.hasDropTank = !!sp.hasDropTank; P.dropTankCount = sp.dropTankCount != null ? sp.dropTankCount : (P.hasDropTank ? (DROP_TANK_SPEC.count || 2) : 0);
+  P.extFuel = sp.extFuel || 0; P.extFuelMax = sp.extFuelMax != null ? sp.extFuelMax : (P.hasDropTank ? DROP_TANK_SPEC.totalFuelLb : 0); P.jettisonDone = !!sp.jettisonDone;
+  if ('customLoadout' in sp) P.customLoadout = sp.customLoadout ? JSON.parse(JSON.stringify(sp.customLoadout)) : null;
+  if ('pylonItems' in sp) P.pylonItems = sp.pylonItems ? sp.pylonItems.map((it) => Object.assign({}, it)) : null;
+  if ('variantAmmo' in sp) P.variantAmmo = sp.variantAmmo ? JSON.parse(JSON.stringify(sp.variantAmmo)) : null;
+  if (sp.sp2Phase2Idx != null) W.sp2Phase2Idx = sp.sp2Phase2Idx;
+  if (P.pylonItems) recalcPlayerPylonState(P);
   P.tfrOn = !!sp.tfrOn; if (sp.flapMode) P.flapMode = sp.flapMode; if (sp.activeFlap) P.activeFlap = sp.activeFlap;
   P.mpbmRegenT = sp.mpbmRegenT != null ? sp.mpbmRegenT : -1;
   P.c105Mode = sp.c105Mode || 'HE'; P.c40Clip = sp.c40Clip != null ? sp.c40Clip : 5;
@@ -7377,6 +9479,7 @@ function fireKh31p(W) {
   };
   if (!W.kh31ps) W.kh31ps = [];
   W.kh31ps.push(m); P.st.kh31p--;
+  consumePylonStore(P, 'arm', P.hasAargm ? 'aargm' : 'kh31p', (P.bombSide = -(P.bombSide || 1)));
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
   call(W, `MAGNUM (${S.name} AWAY)`, '#ff5');
   msg(W, `${S.name} 발사! [${tgt.name || (tgt.kind ? tgt.kind.toUpperCase() : 'TGT')}] 초음속 다중모드 추적 개시`, 3.5);
@@ -7387,13 +9490,29 @@ function stepKh31pMissile(W, a, dt) {
   a.t += dt;
   const prevPos = a.pos.slice();
   let spd = V.len(a.vel) || 1, dir = V.mul(a.vel, 1 / spd);
-  spd = Math.min(S.speed, spd + S.accel * dt);
+  const highAlt = S.highAlt || 6000;
+  const altFrac = clamp(a.pos[1] / highAlt, 0, 1);
+  const maxSpdAtAlt = (S.speedSea != null && S.speedHigh != null)
+    ? (S.speedSea + (S.speedHigh - S.speedSea) * altFrac)
+    : S.speed;
+  if (spd < maxSpdAtAlt) spd = Math.min(maxSpdAtAlt, spd + S.accel * dt);
+  else spd = Math.max(maxSpdAtAlt, spd - 85 * dt);
 
   const P = W.player;
   // 발신원이 살아있고 전파를 방사 중이거나 AGM-88G AARGM-ER(INS/GPS + 능동 밀리미터파 레이더 시커)이면 실시간 위치를 지속 갱신
+  // ACE+ SAM EMCON 간헐 소등 시: Kh-31P는 마지막 좌표 기반 INS 기억 비행(±18~28m CEP 편차 발생), AARGM-ER은 MMW 종말 시커로 소등 포대 정밀 추적 유지!
   if (a.target && a.target.alive) {
-    a.emitting = (a.type === 'aargm') || isEmitterLockingPlayer(W, a.target, P) || a.target.state === 'SEARCH' || a.target.state === 'LOCK';
-    if (a.emitting) a.lastKnownPos = a.target.pos.slice();
+    const emconDark = (a.target.emconOffT || 0) > 0;
+    a.emitting = (a.type === 'aargm') || (!emconDark && (isEmitterLockingPlayer(W, a.target, P) || a.target.state === 'SEARCH' || a.target.state === 'LOCK'));
+    if (a.emitting) {
+      a.lastKnownPos = a.target.pos.slice();
+      a._emconScattered = false;
+    } else if (emconDark && a.type !== 'aargm' && !a._emconScattered) {
+      a._emconScattered = true;
+      const cep = 18 + rnd() * 10;
+      const th = rnd() * Math.PI * 2;
+      a.lastKnownPos = [a.lastKnownPos[0] + Math.cos(th) * cep, a.lastKnownPos[1], a.lastKnownPos[2] + Math.sin(th) * cep];
+    }
   } else {
     a.emitting = false;
   }
@@ -7445,13 +9564,17 @@ function stepKh31pMissile(W, a, dt) {
     if (a.trail.length > 45) a.trail.shift();
   }
 
+  const armKey = a.type === 'aargm' ? 'aargm' : 'kh31p';
   // 좌표 지정 발사 시 목표 좌표 도달 판정
   if (a.target && a.target.isCoord && V.dist(a.pos, a.lastKnownPos) <= S.radius) {
     a.alive = false;
     W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, big: true });
     let hitC = 0;
     for (const o of W.ground) {
-      if (o.alive && V.dist(o.pos, a.pos) <= S.radius * 2.2) { hurt(W, o, S.dmg, S.name); hitC++; }
+      if (o.alive && V.dist(o.pos, a.pos) <= S.radius * 2.2) {
+        const mMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(armKey, o) : 1.0;
+        hurt(W, o, S.dmg * mMul, S.name); hitC++;
+      }
     }
     if (hitC > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
     return;
@@ -7465,11 +9588,13 @@ function stepKh31pMissile(W, a, dt) {
       a.alive = false;
       if (W.stats && W.stats.hits) W.stats.hits.agm++;
       W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, big: true });
-      hurt(W, g, S.dmg, S.name);
+      const mMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(armKey, g) : 1.0;
+      hurt(W, g, S.dmg * mMul, S.name);
       // 주변 밀집 대공포(AAG)에도 파편 스플래시 피해 부여
       for (const o of W.ground) {
         if (o !== g && o.alive && V.dist(o.pos, g.pos) <= S.radius * 2.2) {
-          hurt(W, o, S.dmg * 0.5, S.name);
+          const oMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(armKey, o) : 1.0;
+          hurt(W, o, S.dmg * 0.5 * oMul, S.name);
         }
       }
       return;
@@ -8549,7 +10674,7 @@ function stepAdmmMissile(W, m, dt) {
         if (isAir) W.stats.hits.aam++;
         else W.stats.hits.agm++;
       }
-      W.hitSeq++; W.hitInfo = { t: W.t, kill: !T.alive };
+      recordHitFeedback(W, { kill: !T.alive });
       return;
     }
   }
@@ -8602,15 +10727,20 @@ function pickUav45FirstSightTarget(W, uav, assignedSet) {
   return bestSight || bestAny;
 }
 
-// UAV-45 Malebolge (CFA-44, 2기) 및 X-40 Wing-Unit TLS UAV (X-40, 4기) 공중 사출
+// UAV-45 Malebolge (CFA-44, 2기) / X-40 TLS UAV (4기) / ADF-11F PLSL Weapon UAV (2기) 공중 사출
 function deployUav45(W) {
   const P = W.player; if (!P || !P.alive) return;
-  const isX40Tls = P.uavType === 'x40tls' || (P.ac && P.ac.key === 'x40');
-  const spec = (isX40Tls && typeof X40_TLS_UAV_SPEC !== 'undefined') ? X40_TLS_UAV_SPEC : UAV45_SPEC;
+  const isRavenPlsl = P.uavType === 'raven_plsl' || (P.ac && P.ac.key === 'adf11f' && P.uavType !== 'x40tls');
+  const isX40Tls = !isRavenPlsl && (P.uavType === 'x40tls' || (P.ac && P.ac.key === 'x40'));
+  const spec = (isRavenPlsl && typeof RAVEN_UAV_SPEC !== 'undefined')
+    ? RAVEN_UAV_SPEC
+    : ((isX40Tls && typeof X40_TLS_UAV_SPEC !== 'undefined') ? X40_TLS_UAV_SPEC : UAV45_SPEC);
   if ((P.st.uav45 || 0) <= 0) {
-    msg(W, isX40Tls
-      ? `${spec.name}: 이미 ${spec.maxCount}기를 모두 사출했습니다 (저출력 TLS 자율 교전 중)`
-      : 'UAV-45 Malebolge: 이미 2기를 모두 사출했습니다 (명령 무관 시야 내 적 자율 교전 중)', 2);
+    msg(W, isRavenPlsl
+      ? `${spec.name}: 이미 ${spec.maxCount}기를 모두 사출했습니다 (PLSL 펄스 레이저 자율 교전 중)`
+      : isX40Tls
+        ? `${spec.name}: 이미 ${spec.maxCount}기를 모두 사출했습니다 (저출력 TLS 자율 교전 중)`
+        : 'UAV-45 Malebolge: 이미 2기를 모두 사출했습니다 (명령 무관 시야 내 적 자율 교전 중)', 2);
     return;
   }
   if (!W.wingmen) W.wingmen = [];
@@ -8618,22 +10748,26 @@ function deployUav45(W) {
   const assigned = new Set();
   for (let i = 0; i < count; i++) {
     const side = (i % 2 === 0) ? -1 : 1;
-    const latOff = isX40Tls ? (i < 2 ? 16 : 28) : 18;
+    const latOff = isX40Tls ? (i < 2 ? 16 : 28) : (isRavenPlsl ? 22 : 18);
     const vOff = isX40Tls ? (i < 2 ? -1.8 : 1.6) : -2.5;
     const spawnPos = V.add(P.pos, V.add(V.mul(P.r, side * latOff), V.mul(P.u, vOff)));
     const idx = W.wingmen.length;
     const uav = mkWingman(idx, spawnPos, V.madd(P.vel, P.r, side * 12), 'f16');
     uav.isUav45 = true;
     uav.isX40TlsUav = isX40Tls;
+    uav.isRavenPlslUav = isRavenPlsl;
     uav.uavSpec = spec;
     uav.autonomousSightHunt = true; // 편대 명령(HOLD 등)과 무관하게 시야 내 표적 자율 추적
     uav.ace = '16';
-    uav.code = isX40Tls ? `TLS-UAV-${i + 1}` : `UAV-${i + 1}`;
-    uav.model = isX40Tls ? (spec.model || 'x40uav') : 'f16';
+    uav.code = isRavenPlsl ? `WPN-UAV-${i + 1}` : (isX40Tls ? `TLS-UAV-${i + 1}` : `UAV-${i + 1}`);
+    uav.model = (isRavenPlsl || isX40Tls) ? (spec.model || 'x40uav') : 'f16';
     uav.hp = uav.hpMax = spec.hp;
     uav.gMax = spec.gMax || 28;
     uav.fuel = uav.fuelMax = spec.fuelLb;
-    if (isX40Tls) {
+    if (isRavenPlsl) {
+      uav.st = { aim120: 0, aim7: 0, aim9: 0, gun: 9999, cm: 0 };
+      uav.ravenPlsl = { burstLeft: 0, burstT: 0, cd: 0 };
+    } else if (isX40Tls) {
       uav.st = { aim120: 0, aim7: 0, aim9: 0, gun: 0, cm: 0 };
       uav.uavTls = { activeT: 0, cd: 0, beamP0: null, beamP1: null };
     } else {
@@ -8649,7 +10783,10 @@ function deployUav45(W) {
     W.wingmen.push(uav);
   }
   P.st.uav45 = 0;
-  if (isX40Tls) {
+  if (isRavenPlsl) {
+    call(W, `PLSL WEAPON UAV x${count} DEPLOYED!`, '#38f2ff');
+    msg(W, `ADF-11F PLSL Weapon UAV ${count}기 사출 완료! (HP ${spec.hp} · ${spec.gMax}G 초고기동 · 2.6km 청백색 PLSL 4연발 점사 자율 교전!)`, 5);
+  } else if (isX40Tls) {
     call(W, `X-40 WING-UNIT TLS UAV x${count} DEPLOYED!`, '#ff6a8a');
     msg(W, `X-40 윙 유닛 저출력 TLS UAV ${count}기 사출 완료! (HP ${spec.hp} · ${spec.gMax}G 초고기동 · 장탄 무제한 저출력 TLS ${spec.tlsDps} DPS 자율 교전!)`, 5);
   } else {
@@ -8833,12 +10970,290 @@ function buildMission6(W, opt) {
   const guardMix = ['15', '15', '18', '18'];
   guardMix.forEach((code, idx) => {
     const gp = [aas.pos[0] + (idx - 1.5) * 850, aas.pos[1] - 180, aas.pos[2] - 2400];
-    const e = mkEscort(code, gp, idx % 2 ? 1 : -1, [0, 0, -1]);
+    const rCode = typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, code, { slotIdx: idx, waveKey: 'sp1_aas_guard' }) : code;
+    const e = mkEscort(rCode, gp, idx % 2 ? 1 : -1, [0, 0, -1]);
     e.hfwd = [0, 0, -1]; e.hside = [1, 0, 0]; e.hunt = true; e.hpMax = e.hp;
+    if (idx === 0) {
+      e.isFlightLead = true;
+      e.callsign = ((ENEMY_TYPES[rCode] && ENEMY_TYPES[rCode].name) || rCode) + ' [LEAD]';
+    }
     W.escorts.push(e);
   });
 
   msg(W, 'SP1 정의와 자유: 전폭 1.1km 공중전함 AAS의 주 프로펠러(2기·1회 재생)와 보조 프로펠러(6기)를 모두 파괴해 하부 코어를 개방하라! (MQ-101 무인기 사출 주의)', 9);
+
+  // SP1 인트로 3D 컷신 자동 재생 (에이스 컴뱃 7 '저스티스' 출현 오마주 · 14.5초 · Space/ESC 스킵 지원)
+  startAasIntroCutscene(W);
+}
+
+// =====================================================================
+// SP1 (Mission 7) 오프닝 3D 컷신: 아스널 버드 2번기 '저스티스' 출현 (14.5초 · 4컷 · 스킵 지원)
+// Cut 1 (0.0~3.8s): 구름 위 1.1km 순백 전익기 '저스티스' 정면 위용
+// Cut 2 (3.8~7.6s): APS 마이크로웨이브 방어막 전개 & 기수 TLS 경고 섬광
+// Cut 3 (7.6~11.2s): 하부 도킹 베이 점등 & MQ-101 무인기 편대 폭포수 사출
+// Cut 4 (11.2~14.5s): 나이트 편대 4기 돌입 추격 샷 & ARSENAL BIRD 'JUSTICE' 타이틀 카드
+// =====================================================================
+function startAasIntroCutscene(W) {
+  const aas = W && W.aas;
+  if (!aas || !aas.alive) return;
+  const prevPhase = W.phase || 'AIR';
+  W.phase = 'CUTSCENE';
+
+  const ap = aas.pos;
+  const camPos = [ap[0] + 620, ap[1] - 110, ap[2] - 780];
+  const lookAt = [ap[0], ap[1] + 10, ap[2]];
+  const cf = V.norm(V.sub(lookAt, camPos));
+  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+  const cu = V.cross(cf, cr);
+
+  // 컷 3 MQ-101 무인기 사출 연출용 초기 도킹 베이 시드 (16기)
+  const bayList = (typeof AAS_SPEC !== 'undefined' && AAS_SPEC.uav && AAS_SPEC.uav.bayOffsets)
+    ? AAS_SPEC.uav.bayOffsets
+    : [[-260, -14, -10], [-190, -14, -10], [-120, -14, -10], [-60, -14, -10], [60, -14, -10], [120, -14, -10], [190, -14, -10], [260, -14, -10]];
+  const uavDrops = [];
+  for (let i = 0; i < 16; i++) {
+    const bay = bayList[i % bayList.length];
+    uavDrops.push({
+      bay: [bay[0] + ((i >= bayList.length) ? (i % 2 ? 22 : -22) : 0), bay[1] - 4, bay[2] - (i >= bayList.length ? 16 : 0)],
+      delay: 7.75 + (i % 8) * 0.14 + Math.floor(i / 8) * 0.42,
+      sideSign: bay[0] >= 0 ? 1 : -1,
+      spread: 0.32 + (i % 4) * 0.18,
+      trail: [],
+    });
+  }
+
+  W.cutscene = {
+    key: 'aas_intro',
+    mode: 'aas_intro',
+    skippable: true,
+    prevPhase,
+    t: 0,
+    dur: 14.5,
+    apsAlpha: 0,
+    apsPulse: 0,
+    tlsFired: false,
+    tlsBeam: null,
+    dronesDropped: false,
+    uavDrops,
+    radioFlags: {},
+    cam: { pos: camPos, f: cf, r: cr, u: cu },
+    actors: [],
+  };
+  stepAasIntroCutscene(W, 0);
+}
+
+function finishAasIntroCutscene(W) {
+  const cs = W && W.cutscene;
+  if (!cs || cs.mode !== 'aas_intro') return;
+  const aas = W.aas;
+  W.cutscene = null;
+  W.phase = cs.prevPhase || 'AIR';
+  W.flash = 0;
+  if (aas) {
+    aas.bayGlowT = 0;
+    if (aas.tls) {
+      aas.tls.state = 'IDLE';
+      aas.tls.timer = 0;
+    }
+    for (const part of (aas.parts || [])) {
+      part.pos = aasToWorld(aas, part.relPos);
+      part.f = aas.f.slice();
+      part.r = aas.r.slice();
+      part.u = aas.u.slice();
+    }
+  }
+  call(W, 'ARSENAL BIRD "JUSTICE" — DESTROY ALL 8 PROPELLERS!', '#6cf');
+  msg(W, 'SP1 정의와 자유: 공중무인기모함 아스널 버드 "저스티스"와 교전 개시! 주 프로펠러(2기)와 보조 프로펠러(6기)를 모두 파괴하라!', 8.0);
+}
+
+function stepAasIntroCutscene(W, dt) {
+  const cs = W.cutscene, aas = W.aas;
+  if (!cs || !aas) return;
+  cs.t += dt;
+  aas.t += dt;
+  if (typeof stepRadio === 'function') stepRadio(W, dt);
+  for (const f of W.fx) f.t += dt;
+  W.fx = W.fx.filter((f) => f.t < (f.dur || 2.5));
+  W.flash = Math.max(0, (W.flash || 0) - dt * 1.4);
+
+  const t = cs.t;
+  const rf = cs.radioFlags || (cs.radioFlags = {});
+  const ap = aas.pos;
+  const toW = (rel) => aasToWorld(aas, rel);
+
+  const setLookCam = (pos, target) => {
+    const cf = V.norm(V.sub(target, pos));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+    cs.cam = { pos, f: cf, r: cr, u: V.cross(cf, cr) };
+  };
+
+  // 무전 타임라인 (기존 SP1 나이트 편대 & AWACS 나이트워치 톤)
+  if (t >= 0.25 && !rf.r0) {
+    rf.r0 = true;
+    pushCutsceneRadio(W, 'AWACS 나이트워치', "구름 위 초대형 항적 포착! 전폭 1.1킬로미터… 공중무인기모함 아스널 버드 2번기 '저스티스'입니다!", 3.2, true);
+  }
+  if (t >= 2.25 && !rf.r1) {
+    rf.r1 = true;
+    pushCutsceneRadio(W, "나이트 3 '보라매'", '1킬로가 넘는 전익기가 하늘을 날고 있다고?! 물리 법칙을 완전히 무시한 괴물이야…!', 2.4, true);
+  }
+  if (t >= 4.05 && !rf.r2) {
+    rf.r2 = true;
+    pushCutsceneRadio(W, "나이트 2 '라이트닝'", '엄마야! 기체 전체에 마이크로웨이브 방어막이랑 기수 레이저가 켜졌어!', 2.4, true);
+  }
+  if (t >= 6.0 && !rf.r3) {
+    rf.r3 = true;
+    pushCutsceneRadio(W, '이타노 레이', '저스티스… 함부로 정면 아래로 파고들면 그대로 전기 통닭이 될 거다!', 2.3, true);
+  }
+  if (t >= 7.85 && !rf.r4) {
+    rf.r4 = true;
+    pushCutsceneRadio(W, 'AWACS 나이트워치', '하부 도킹 베이 개방! 함재 무인기 MQ-101 대량 사출 확인, 요격 대형을 갖춰라!', 2.5, true);
+  }
+  if (t >= 9.75 && !rf.r5) {
+    rf.r5 = true;
+    pushCutsceneRadio(W, "나이트 4 '슬램'", '숫자가 끝도 없이 쏟아져 내려오네… 원거리는 드론, 근거리는 레이저라니 난공불락이군.', 2.3, true);
+  }
+  if (t >= 11.45 && !rf.r6) {
+    rf.r6 = true;
+    pushCutsceneRadio(W, '이타노 레이', '포기하긴 일러. 나이트 편대, 저스티스 요격에 돌입한다! 놈의 프로펠러부터 모조리 박살내!', 3.0, true);
+  }
+
+  cs.tlsBeam = null;
+
+  // [Cut 1: 0.0 ~ 3.8s] 구름을 뚫고 드러나는 1.1km 순백의 전익기 '저스티스' 정면 웅장 패닝
+  if (t < 3.8) {
+    const f1 = clamp(t / 3.8, 0, 1);
+    cs.apsAlpha = 0;
+    aas.bayGlowT = 0;
+    cs.actors = [];
+    const camPos = toW([380 - f1 * 620, -135 + f1 * 215, 760 - f1 * 180]);
+    const lookAt = toW([0, 12, 25]);
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 2: 3.8 ~ 7.6s] APS 마이크로웨이브 방어막 돔 전개 & 기수 TLS 전방 경고 발사
+  else if (t < 7.6) {
+    const lt = t - 3.8;
+    const f2 = clamp(lt / 3.8, 0, 1);
+    cs.apsAlpha = clamp(lt / 0.85, 0, 1) * clamp((3.8 - lt) / 0.65, 0, 1);
+    cs.apsPulse = lt;
+    aas.bayGlowT = 0;
+    cs.actors = [];
+
+    if (t >= 5.15 && !cs.tlsFired) {
+      cs.tlsFired = true;
+      W.flash = 0.55;
+      triggerCamShake(W, 1.5, 0.50);
+      if (typeof SFX !== 'undefined' && SFX.laser) SFX.laser();
+    }
+    if (t >= 5.15 && t < 6.85) {
+      const tlsP0 = toW([0, -16, 118]);
+      const sweep = Math.sin((t - 5.15) * 2.2) * 0.22;
+      const aimDir = V.norm(V.add(V.add(V.mul(aas.f, 0.96), V.mul(aas.r, sweep)), V.mul(aas.u, -0.14)));
+      cs.tlsBeam = { p0: tlsP0, p1: V.madd(tlsP0, aimDir, 3600), intense: t < 6.1 };
+    }
+
+    const camPos = toW([-340 - f2 * 180, -45 + Math.sin(f2 * Math.PI) * 95, 520 - f2 * 240]);
+    const lookAt = toW([0, -10, 70]);
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 3: 7.6 ~ 11.2s] 동체 하부 로우 앵글 — 도킹 베이 주황 발광 + MQ-101 16기 폭포수 사출!
+  else if (t < 11.2) {
+    const lt = t - 7.6;
+    const f3 = clamp(lt / 3.6, 0, 1);
+    cs.apsAlpha = 0.16 * clamp(1 - lt / 1.2, 0, 1);
+    aas.bayGlowT = 2.4;
+    if (t >= 7.8 && !cs.dronesDropped) {
+      cs.dronesDropped = true;
+      triggerCamShake(W, 0.9, 0.35);
+    }
+
+    const droneActors = [];
+    for (const d of (cs.uavDrops || [])) {
+      const age = t - d.delay;
+      if (age < 0) continue;
+      const dropY = -Math.min(190, age * 92 + age * age * 14);
+      const latX = d.sideSign * (age * age * 48 * d.spread);
+      const fwdZ = age * 215;
+      const pos = toW([d.bay[0] + latX, d.bay[1] + dropY, d.bay[2] + fwdZ]);
+      const pullUp = clamp((age - 0.55) / 1.1, 0, 1);
+      const dirLoc = V.norm([d.sideSign * d.spread * (0.35 + pullUp * 0.45), -0.75 + pullUp * 0.85, 0.65 + pullUp * 0.55]);
+      const fDir = V.norm(V.add(V.add(V.mul(aas.r, dirLoc[0]), V.mul(aas.u, dirLoc[1])), V.mul(aas.f, dirLoc[2])));
+      let rDir = V.norm(V.cross([0, 1, 0], fDir));
+      if (V.len(rDir) < 1e-4) rDir = [1, 0, 0];
+      const uDir = V.cross(fDir, rDir);
+      if (dt > 0 && (((t * 24) | 0) !== (((t - dt) * 24) | 0))) {
+        d.trail.push(pos.slice());
+        if (d.trail.length > 18) d.trail.shift();
+      }
+      droneActors.push({
+        modelKey: 'f16',
+        col: [232, 238, 246],
+        pos,
+        f: fDir,
+        r: rDir,
+        u: uDir,
+        ab: age > 0.35,
+        scale: [0.62, 0.62, 0.68],
+        trail: d.trail,
+      });
+    }
+    cs.actors = droneActors;
+
+    const camPos = toW([260 - f3 * 520, -255 - f3 * 35, 340 + f3 * 180]);
+    const lookAt = toW([0, -75 - f3 * 45, 45]);
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 4: 11.2 ~ 14.5s] 나이트 편대 4기 편대 돌입 추격 샷 & ARSENAL BIRD 타이틀 카드
+  else {
+    const lt = t - 11.2;
+    const f4 = clamp(lt / 3.3, 0, 1);
+    cs.apsAlpha = 0.14;
+    aas.bayGlowT = 0.8;
+
+    const toBoss = V.norm(V.sub(ap, W.player.pos));
+    let rightV = V.norm(V.cross([0, 1, 0], toBoss));
+    if (V.len(rightV) < 1e-4) rightV = [1, 0, 0];
+    const upV = V.cross(toBoss, rightV);
+    const baseAnchor = V.madd(ap, toBoss, -2250 + lt * 260);
+    const pModel = (W.player && W.player.ac && W.player.ac.model && (typeof MODELS === 'undefined' || MODELS[W.player.ac.model])) ? W.player.ac.model : 'f15';
+    const formOffsets = [
+      { so: 0,    yo: 0,   fo: 22,  m: pModel, col: [98, 152, 214] },
+      { so: -34,  yo: 8,   fo: -12, m: 'f15',  col: [84, 134, 196] },
+      { so: 34,   yo: 8,   fo: -12, m: 'f15',  col: [84, 134, 196] },
+      { so: 66,   yo: 16,  fo: -42, m: 'f15',  col: [84, 134, 196] },
+    ];
+    const oldActors = cs.actors || [];
+    const nextActors = [];
+    formOffsets.forEach((fo, idx) => {
+      const pos = V.add(baseAnchor, V.add(V.add(V.mul(rightV, fo.so), V.mul(upV, fo.yo - 140 + f4 * 45)), V.mul(toBoss, fo.fo)));
+      const prev = oldActors[idx] && oldActors[idx]._knight ? oldActors[idx].trail : [];
+      if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+        prev.push(pos.slice());
+        if (prev.length > 20) prev.shift();
+      }
+      nextActors.push({
+        _knight: true,
+        modelKey: fo.m,
+        col: fo.col,
+        pos,
+        f: toBoss,
+        r: rightV,
+        u: upV,
+        ab: true,
+        scale: [1, 1, 1],
+        trail: prev,
+      });
+    });
+    cs.actors = nextActors;
+
+    const leadPos = nextActors[0].pos;
+    const camPos = V.add(leadPos, V.add(V.add(V.mul(toBoss, -115), V.mul(rightV, -38 + f4 * 26)), V.mul(upV, 24)));
+    const lookAt = V.madd(ap, upV, 15);
+    setLookCam(camPos, lookAt);
+  }
+
+  if (t >= cs.dur) {
+    finishAasIntroCutscene(W);
+  }
 }
 
 function stepAas(W, dt) {
@@ -9357,27 +11772,49 @@ function applyMission7PhaseResupplyAndTakeoff(W, p, baseKind, noRepair) {
   // 1페이즈(초기 잠항 중)에는 경어뢰 + VL-ASROC 대잠 무장으로 보급!
   const isSurfaceLoadout = !!(sub && sub.phase >= 2);
   const list = getMission7Loadouts(p.ac, isSurfaceLoadout);
-  const L = list[0];
+  const chosenIdx = isSurfaceLoadout ? clamp(W.sp2Phase2Idx != null ? W.sp2Phase2Idx : 0, 0, list.length - 1) : 0;
+  const L = list[chosenIdx];
+  p.loadoutIdx = chosenIdx;
+  p.customLoadout = null;
+  p.pylonItems = null;
+  p.variantAmmo = null;
+  p.staticAsymMomentLb = 0;
 
   p.st = loadoutStores(p.ac, L);
   p.maxAim9 = L.aim9 || 0;
   p.hasGunPod = !!L.gunPod;
-  p.stealthLock = p.ac.stealthLock ? p.ac.stealthLock + (p.hasGunPod ? GAU22_POD.stealthPenalty : 0) : 0;
+  p.externalStrike = !!L.externalStrike;
+  p.stealthLock = p.ac.stealthLock ? p.ac.stealthLock + (p.hasGunPod ? GAU22_POD.stealthPenalty : 0) + ((p.externalStrike && p.ac.externalStealthPenalty) ? p.ac.externalStealthPenalty : 0) : 0;
   p.hasTorpedo = !!L.torpedo;
   p.hasAsroc = !!L.asroc;
   p.asrocCd = 0;
   p.bombType = L.bomb || null;
   p.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
-  p.hasSdb = !!(L.sdb || L.gbu31 || L.gbu32 || L.aasm);
+  p.hasSdb = !!(L.sdb || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13);
   p.hasGbu31 = !!(L.gbu31 || L.gbu32 || L.aasm);
   p.hasGbu32 = !!L.gbu32;
   p.hasAasm = !!L.aasm;
+  p.hasUmpk500 = !!L.umpk500;
+  p.hasUmpk1500 = !!L.umpk1500;
+  p.hasLs6 = !!L.ls6;
+  p.hasKggb = !!L.kggb;
+  p.hasJsow = !!L.jsow;
+  p.hasSpear3 = !!L.spear3;
+  p.hasB61_13 = !!L.b61_13;
+  p.hasRocket = !!L.rockets;
+  p.rocketKind = L.rocketKind || (p.ac && p.ac.key === 'su25sm3' ? 's8kom' : 'hydra70');
+  p.hasVikhr = !!L.vikhr;
   p.hasAgm = !!L.agm;
   p.agmKind = L.agmKind || null;
   p.hasKh59 = !!L.kh59;
-  p.hasKh69 = !!(L.kh69 || L.scalp);
+  p.hasKh69 = !!(L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus);
   p.hasScalp = !!L.scalp;
-  p.hasKh29 = !!L.kh29;
+  p.hasJassm = !!L.jassm;
+  p.hasLrasm = !!L.lrasm;
+  p.hasCheonryong = !!L.cheonryong;
+  p.hasTaurus = !!L.taurus;
+  p.hasKh29 = !!(L.kh29 || L.slamer);
+  p.hasSlamEr = !!L.slamer;
   p.hasKh47 = !!L.kh47;
   p.hasAshm = !!L.ashm;
   p.hasKh31p = !!(L.kh31p || L.aargm);
@@ -9392,7 +11829,7 @@ function applyMission7PhaseResupplyAndTakeoff(W, p, baseKind, noRepair) {
   p.railgunSpec = L.railgunSpec || p.ac.railgunSpec || null;
   if (p.hasRailgun) ensureRailgunState(p, getRailgunSpec(p));
   p.slotMode = {};
-  p.slot6Mode = (L.admm || L.bmlu) ? 'ADMM' : (L.mpbm ? 'MPBM' : L.agm ? 'AGM' : L.kh29 ? 'KH29' : (L.kh31p || L.aargm) ? 'KH31P' : 'ASROC');
+  p.slot6Mode = (L.admm || L.bmlu) ? 'ADMM' : (L.mpbm ? 'MPBM' : L.vikhr ? 'VIKHR' : L.agm ? 'AGM' : L.kh29 ? 'KH29' : (L.kh31p || L.aargm) ? 'KH31P' : 'ASROC');
   getActiveSlotWeapon(p, 6);
 
   p.fuel = p.ac.fuelLb;
@@ -9797,27 +12234,330 @@ function setSubSurfacedState(W, surfaced) {
   }
 }
 
-// 1페이즈 잠항 체력 소진 -> 2페이즈 강제 부상!
+// 1페이즈 잠항 체력 소진 -> 2페이즈 강제 부상 시네마틱 컷신 진입!
 function triggerSubForcedSurface(W) {
   const sub = W.sub;
   if (!sub) return;
+  startSubSurfaceCutscene(W);
+}
+
+// =====================================================================
+// SP2 (Mission 8) Phase 1 -> 2 강제 부상 3D 컷신: 알리콘 부상 & 함재기 사출 (14.5초 · 4컷 · 스킵 지원)
+// Cut 1 (0.0~4.0s): 해수면 수주 폭발 & 495m 쌍동선체 알리콘 수면 위 강제 부상
+// Cut 2 (4.0~7.8s): 함교·갑판 근접 패닝 — 대공 무장·레일건 포탑·밸러스트 탱크 노출
+// Cut 3 (7.8~11.2s): 비행 갑판 로우 앵글 — 라팔-M 함재기 4기 연속 사출 이함
+// Cut 4 (11.2~14.5s): 웨일 편대 4기 저공 선회 돌입 & ALICORN 타이틀 카드
+// =====================================================================
+function startSubSurfaceCutscene(W) {
+  const sub = W && W.sub;
+  if (!sub) return;
+  W.phase = 'CUTSCENE';
   sub.phase = 2;
-  sub.cycleTimer = MISSION7.surfaceDuration; // 1분 10초(70초) 부상 유지
+  sub.cycleTimer = MISSION7.surfaceDuration;
   sub.rafaleTimer = 10.0;
-  setSubSurfacedState(W, true);
-  W.phase = 'SUB_SURFACE';
-  for (let k = -2; k <= 2; k++) {
-    W.fx.push({ type: 'boom', pos: [sub.pos[0], 6, sub.pos[2] + k * 70], t: 0, big: true });
+  sub.submerged = false;
+  sub.detected = true;
+
+  const savedSubBasis = {
+    f: (sub.f || [0, 0, -1]).slice(),
+    r: (sub.r || [-1, 0, 0]).slice(),
+    u: (sub.u || [0, 1, 0]).slice(),
+  };
+  sub.pos[1] = -26;
+
+  const camPos = subToWorld(sub, [290, 62, 340]);
+  const lookAt = [sub.pos[0], 10, sub.pos[2]];
+  const cf = V.norm(V.sub(lookAt, camPos));
+  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+
+  W.cutscene = {
+    key: 'sub_surface',
+    mode: 'sub_surface_intro',
+    skippable: true,
+    savedSubBasis,
+    t: 0,
+    dur: 14.5,
+    breachBoomed: false,
+    rafalesLaunched: false,
+    waterPlumes: [],
+    radioFlags: {},
+    cam: { pos: camPos, f: cf, r: cr, u: V.cross(cf, cr) },
+    actors: [],
+  };
+  stepSubSurfaceCutscene(W, 0);
+}
+
+function finishSubSurfaceCutscene(W) {
+  const cs = W && W.cutscene, sub = W && W.sub;
+  if (!cs || cs.mode !== 'sub_surface_intro') return;
+  W.cutscene = null;
+  W.flash = 0;
+  if (sub) {
+    if (cs.savedSubBasis) {
+      sub.f = cs.savedSubBasis.f.slice();
+      sub.r = cs.savedSubBasis.r.slice();
+      sub.u = cs.savedSubBasis.u.slice();
+    }
+    sub.pos[1] = 0;
+    sub.submerged = false;
+    sub.detected = true;
+    sub.phase = 2;
+    sub.cycleTimer = MISSION7.surfaceDuration;
+    sub.rafaleTimer = 10.0;
+    setSubSurfacedState(W, true);
   }
+  W.phase = 'SUB_SURFACE';
   call(W, 'ALICORN FORCED TO SURFACE — DESTROY BALLAST TANKS!', '#7dff8a');
   msg(W, '알리콘 강제 부상! 남서쪽 활주로 또는 남동쪽 항모(함재기)에 착륙해 부상 타격 무장으로 재보급하고 밸러스트 탱크 4기를 파괴하십시오!', 7);
-  if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'forcedSurface', true);
+  if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'forcedSurface', false);
   if (typeof saveCheckpoint === 'function') {
     saveCheckpoint(W, '알리콘 강제 부상 (Phase 2 밸러스트 공략)', { resupplyOnLoad: true, persistent: true });
   }
 }
 
-// 밸러스트 탱크 4기 전원 파괴 -> 카메라가 잠수함 주위를 돌면서 거대 레일건이 포신을 들어올리는 컷신!
+function stepSubSurfaceCutscene(W, dt) {
+  const cs = W.cutscene, sub = W.sub;
+  if (!cs || !sub) return;
+  cs.t += dt;
+  if (typeof stepRadio === 'function') stepRadio(W, dt);
+  for (const f of W.fx) f.t += dt;
+  W.fx = W.fx.filter((f) => f.t < (f.dur || 2.8));
+  W.flash = Math.max(0, (W.flash || 0) - dt * 1.4);
+
+  const t = cs.t;
+  const rf = cs.radioFlags || (cs.radioFlags = {});
+  const sb = cs.savedSubBasis || { f: [0, 0, -1], r: [-1, 0, 0], u: [0, 1, 0] };
+  const subWorldAtY0 = (rel) => V.add([sub.pos[0], 0, sub.pos[2]], V.add(V.add(V.mul(sb.r, rel[0]), V.mul(sb.u, rel[1])), V.mul(sb.f, rel[2])));
+  const setLookCam = (pos, target) => {
+    const cf = V.norm(V.sub(target, pos));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+    cs.cam = { pos, f: cf, r: cr, u: V.cross(cf, cr) };
+  };
+
+  // 3D 해수 수주(Water Plumes) 업데이트
+  if (cs.waterPlumes) {
+    for (const wp of cs.waterPlumes) {
+      wp.t += dt;
+      wp.pos[0] += wp.vel[0] * dt;
+      wp.pos[1] = Math.max(0, wp.pos[1] + wp.vel[1] * dt);
+      wp.pos[2] += wp.vel[2] * dt;
+      wp.vel[1] -= 18 * dt;
+      wp.r += wp.grow * dt;
+    }
+    cs.waterPlumes = cs.waterPlumes.filter((wp) => wp.t < wp.dur);
+  }
+
+  // 무전 타임라인 (기존 SP2 웨일 편대 / AWACS 아야네 / 함장 에이해브 톤)
+  if (t >= 0.25 && !rf.r0) {
+    rf.r0 = true;
+    pushCutsceneRadio(W, "AWACS '아야네'", '해수면 급변! 초대형 잠수 항공 순양함 알리콘, 수면 위로 강제 부상합니다!', 3.0, true);
+  }
+  if (t >= 2.3 && !rf.r1) {
+    rf.r1 = true;
+    pushCutsceneRadio(W, "웨일 4 '세리카'", '히익… 바다가 갈라지면서 저런 괴물이 올라오고 있어!?', 2.2, true);
+  }
+  if (t >= 4.2 && !rf.r2) {
+    rf.r2 = true;
+    pushCutsceneRadio(W, '함장 에이해브', '반갑다, 제군들! 나는 알리콘 함의 함장 에이해브다. 보아라, 이것이 우리의 방주다!', 3.0, true);
+  }
+  if (t >= 6.2 && !rf.r3) {
+    rf.r3 = true;
+    pushCutsceneRadio(W, "AWACS '아야네'", '알리콘의 엔진 블록에서 대공 무장과 레일건 포탑 전개! 전자기 반응 감지!', 2.4, true);
+  }
+  if (t >= 8.0 && !rf.r4) {
+    rf.r4 = true;
+    pushCutsceneRadio(W, '함장 에이해브', '항공대, 발함하라! 저 증오의 고래의 심장을 꿰뚫어라!', 2.4, true);
+  }
+  if (t >= 9.7 && !rf.r5) {
+    rf.r5 = true;
+    pushCutsceneRadio(W, "웨일 3 '시로코'", '잠수함 비행 갑판에서 라팔 편대가 연속 발함하고 있어!', 2.1, true);
+  }
+  if (t >= 11.45 && !rf.r6) {
+    rf.r6 = true;
+    pushCutsceneRadio(W, "웨일 1 '호시노'", '무적은 아닐 거야. 웨일 편대, 교전 돌입! 밸러스트 탱크와 갑판 무장을 제압하자!', 3.0, true);
+  }
+
+  // [Cut 1: 0.0 ~ 4.0s] 해수면 수주 폭발 & 495m 쌍동선체 알리콘 강제 부상
+  if (t < 4.0) {
+    const f1 = clamp(t / 4.0, 0, 1);
+    // y = -26 -> +3.8 (부상 오버슈트 크레스트) -> 0 안착
+    const rise = f1 < 0.62
+      ? -26 + 29.8 * Math.sin((f1 / 0.62) * Math.PI * 0.5)
+      : 3.8 * Math.cos(((f1 - 0.62) / 0.38) * Math.PI * 0.5);
+    sub.pos[1] = rise;
+    // 부상 시 함수가 살짝 들렸다가 수평 안착 (최대 +7도)
+    const breachPitch = Math.sin(clamp(f1 * 1.15, 0, 1) * Math.PI) * 7.5 * D2R;
+    sub.f = V.norm(rotV(sb.f, sb.r, -breachPitch));
+    sub.u = V.norm(V.cross(sub.f, sb.r));
+    sub.r = sb.r.slice();
+
+    if (t >= 0.45 && !cs.breachBoomed) {
+      cs.breachBoomed = true;
+      triggerCamShake(W, 2.2, 0.72);
+      for (let k = -3; k <= 3; k++) {
+        W.fx.push({ type: 'boom', pos: subWorldAtY0([rsym(26), 4, k * 65]), t: 0, big: true });
+      }
+      if (typeof SFX !== 'undefined' && SFX.boom) SFX.boom();
+    }
+    if (dt > 0 && t < 3.4 && (((t * 18) | 0) !== (((t - dt) * 18) | 0))) {
+      for (let side of [-1, 1]) {
+        const zOff = rsym(220);
+        const wpPos = subWorldAtY0([side * (24 + rnd() * 22), 2, zOff]);
+        cs.waterPlumes.push({
+          pos: wpPos,
+          vel: [sb.r[0] * side * (16 + rnd() * 18) + rsym(6), 34 + rnd() * 34, sb.r[2] * side * (16 + rnd() * 18) + rsym(6)],
+          r: 18 + rnd() * 14,
+          grow: 18 + rnd() * 12,
+          t: 0,
+          dur: 1.8 + rnd() * 0.9,
+        });
+      }
+    }
+    cs.actors = [];
+    const camPos = subWorldAtY0([265 - f1 * 65, 38 + f1 * 38, 360 - f1 * 140]);
+    const lookAt = subWorldAtY0([0, 14 + Math.max(0, rise * 0.6), 20]);
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 2: 4.0 ~ 7.8s] 함교·갑판 근접 패닝 — 쌍열 레일건·밸러스트 탱크 노출
+  else if (t < 7.8) {
+    const lt = t - 4.0;
+    const f2 = clamp(lt / 3.8, 0, 1);
+    sub.pos[1] = 0;
+    sub.f = sb.f.slice(); sub.r = sb.r.slice(); sub.u = sb.u.slice();
+    setSubSurfacedState(W, true);
+    cs.actors = [];
+    if (dt > 0 && lt < 2.2 && (((t * 10) | 0) !== (((t - dt) * 10) | 0))) {
+      cs.waterPlumes.push({
+        pos: subWorldAtY0([rsym(28), 3, rsym(200)]),
+        vel: [rsym(8), 16 + rnd() * 14, rsym(8)],
+        r: 12 + rnd() * 8,
+        grow: 10,
+        t: 0,
+        dur: 1.3,
+      });
+    }
+    const camPos = subWorldAtY0([145 - f2 * 240, 56 + Math.sin(f2 * Math.PI) * 28, 220 - f2 * 390]);
+    const lookAt = subWorldAtY0([0, 18, 25 - f2 * 65]);
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 3: 7.8 ~ 11.2s] 비행갑판 끝단 로우 앵글 — 라팔-M 4기 연속 캐터펄트 사출 이함!
+  else if (t < 11.2) {
+    const lt = t - 7.8;
+    const f3 = clamp(lt / 3.4, 0, 1);
+    sub.pos[1] = 0;
+    sub.f = sb.f.slice(); sub.r = sb.r.slice(); sub.u = sb.u.slice();
+    if (!cs.rafalesLaunched) {
+      cs.rafalesLaunched = true;
+      triggerCamShake(W, 0.9, 0.35);
+    }
+    const rafales = [];
+    const oldActors = cs.actors || [];
+    for (let i = 0; i < 4; i++) {
+      const launchT = lt - i * 0.52;
+      if (launchT < -0.15) continue;
+      const runS = launchT < 0 ? -90 : (-90 + launchT * 195 + launchT * launchT * 42);
+      const liftT = Math.max(0, launchT - 0.58);
+      const altY = 14 + liftT * liftT * 62;
+      const sideX = (i % 2 ? 1 : -1) * (5 + liftT * liftT * 26);
+      const pos = subWorldAtY0([sideX, altY, Math.min(1800, runS)]);
+      const climbAng = clamp(liftT * 0.36, 0, 0.56);
+      const yawOut = (i % 2 ? 1 : -1) * clamp(liftT * 0.22, 0, 0.32);
+      const fDir = V.norm(V.add(V.add(V.mul(sb.f, Math.cos(climbAng)), V.mul(sb.u, Math.sin(climbAng))), V.mul(sb.r, yawOut)));
+      let rDir = V.norm(V.cross([0, 1, 0], fDir));
+      if (V.len(rDir) < 1e-4) rDir = sb.r.slice();
+      const uDir = V.cross(fDir, rDir);
+      const prev = oldActors[i] && oldActors[i]._rafale ? oldActors[i].trail : [];
+      if (dt > 0 && launchT > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+        prev.push(pos.slice());
+        if (prev.length > 22) prev.shift();
+      }
+      if (dt > 0 && launchT >= 0 && launchT < 0.7 && (((t * 20) | 0) !== (((t - dt) * 20) | 0))) {
+        cs.waterPlumes.push({
+          pos: subWorldAtY0([sideX, 13, Math.min(220, runS - 18)]),
+          vel: [rsym(4), 10 + rnd() * 10, rsym(4)],
+          r: 7,
+          grow: 14,
+          t: 0,
+          dur: 0.9,
+        });
+      }
+      rafales.push({
+        _rafale: true,
+        modelKey: (typeof MODELS === 'undefined' || MODELS.rafale) ? 'rafale' : 'su35',
+        col: [132, 144, 160],
+        pos,
+        f: fDir,
+        r: rDir,
+        u: uDir,
+        ab: launchT > 0,
+        scale: [1, 1, 1],
+        trail: prev,
+      });
+    }
+    cs.actors = rafales;
+    const camPos = subWorldAtY0([-72 - f3 * 45, 24 + f3 * 42, 245 + f3 * 65]);
+    const focus = rafales.length ? rafales[0].pos : subWorldAtY0([0, 36, 180]);
+    const lookAt = [focus[0] * 0.65 + sub.pos[0] * 0.35, Math.max(22, focus[1] * 0.7), focus[2] * 0.65 + sub.pos[2] * 0.35];
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 4: 11.2 ~ 14.5s] 웨일 편대 4기 저공 선회 돌입 & ALICORN 타이틀 카드
+  else {
+    const lt = t - 11.2;
+    const f4 = clamp(lt / 3.3, 0, 1);
+    sub.pos[1] = 0;
+    sub.f = sb.f.slice(); sub.r = sb.r.slice(); sub.u = sb.u.slice();
+
+    const dirToSub = V.norm([sub.pos[0] - W.player.pos[0], 0, sub.pos[2] - W.player.pos[2]]);
+    const fDir = V.len(dirToSub) > 0.01 ? dirToSub : [0, 0, 1];
+    let rDir = V.norm(V.cross([0, 1, 0], fDir));
+    if (V.len(rDir) < 1e-4) rDir = [1, 0, 0];
+    const uDir = V.cross(fDir, rDir);
+    const bank = (-24 + f4 * 14) * D2R;
+    const br = rotV(rDir, fDir, bank), bu = rotV(uDir, fDir, bank);
+
+    const anchor = V.add([sub.pos[0], 210 - f4 * 35, sub.pos[2]], V.mul(fDir, -1350 + lt * 215));
+    const pModel = (W.player && W.player.ac && W.player.ac.model && (typeof MODELS === 'undefined' || MODELS[W.player.ac.model])) ? W.player.ac.model : 'f18';
+    const whaleOffsets = [
+      { so: 0,   yo: 0,  fo: 18,  m: pModel },
+      { so: -32, yo: 8,  fo: -12, m: 'f18' },
+      { so: 32,  yo: 8,  fo: -12, m: 'f18' },
+      { so: 62,  yo: 16, fo: -38, m: 'f18' },
+    ];
+    const oldActors = cs.actors || [];
+    const nextActors = [];
+    whaleOffsets.forEach((wo, idx) => {
+      const pos = V.add(anchor, V.add(V.add(V.mul(rDir, wo.so), V.mul(uDir, wo.yo)), V.mul(fDir, wo.fo)));
+      const prev = oldActors[idx] && oldActors[idx]._whale ? oldActors[idx].trail : [];
+      if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+        prev.push(pos.slice());
+        if (prev.length > 20) prev.shift();
+      }
+      nextActors.push({
+        _whale: true,
+        modelKey: wo.m,
+        col: [88, 146, 206],
+        pos,
+        f: fDir,
+        r: br,
+        u: bu,
+        ab: true,
+        scale: [1, 1, 1],
+        trail: prev,
+      });
+    });
+    cs.actors = nextActors;
+
+    const lead = nextActors[0].pos;
+    const camPos = V.add(lead, V.add(V.add(V.mul(fDir, -108), V.mul(rDir, -42 + f4 * 28)), V.mul(uDir, 24)));
+    setLookCam(camPos, [sub.pos[0], 18, sub.pos[2]]);
+  }
+
+  if (t >= cs.dur) {
+    finishSubSurfaceCutscene(W);
+  }
+}
+
+// 밸러스트 탱크 4기 전원 파괴 -> 후방 트림 탱크 침수 & 600mm 전략 레일 캐논 기립·시사격 컷신! (10.5초 · 3컷 · Space/ESC 스킵 지원)
 function startSubCannonCutscene(W) {
   const sub = W.sub;
   if (!sub) return;
@@ -9825,17 +12565,31 @@ function startSubCannonCutscene(W) {
   sub.submerged = false;
   sub.pos[1] = 0;
 
+  const savedSubBasis = {
+    f: (sub.f || [0, 0, -1]).slice(),
+    r: (sub.r || [-1, 0, 0]).slice(),
+    u: (sub.u || [0, 1, 0]).slice(),
+  };
+
   const camPos = [sub.pos[0] + 360, 115, sub.pos[2]];
   const lookAt = [sub.pos[0], 24, sub.pos[2] - 20];
   const cf = V.norm(V.sub(lookAt, camPos));
-  const cr = V.norm(V.cross([0, 1, 0], cf)), cu = V.cross(cf, cr);
+  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+  const cu = V.cross(cf, cr);
 
   W.cutscene = {
     key: 'sub_cannon',
     mode: 'sub_cannon_intro',
+    skippable: true,
+    savedSubBasis,
     t: 0,
-    dur: 7.0,
+    dur: 10.5,
+    chargeFrac: 0,
+    testShotFired: false,
+    waterPlumes: [],
+    shockRings: [],
     cam: { pos: camPos, f: cf, r: cr, u: cu },
+    actors: [],
   };
   if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'cannonCutscene', true);
   // SP2 알리콘: 1·2페이즈 무음 유지 후 주포 상승 컷신 시작 시 Hero of the Comberth Harbor 재생 개시
@@ -9846,43 +12600,133 @@ function startSubCannonCutscene(W) {
   stepSubCannonCutscene(W, 0);
 }
 
+function finishSubCannonCutscene(W) {
+  const cs = W && W.cutscene, sub = W && W.sub;
+  if (!cs || cs.mode !== 'sub_cannon_intro') return;
+  W.cutscene = null;
+  W.flash = 0;
+  if (sub) {
+    if (cs.savedSubBasis) {
+      sub.f = cs.savedSubBasis.f.slice();
+      sub.r = cs.savedSubBasis.r.slice();
+      sub.u = cs.savedSubBasis.u.slice();
+    }
+    sub.pos[1] = 0;
+    sub.submerged = false;
+    sub.phase = 3;
+    sub.cannonPitch = 38;
+    setSubSurfacedState(W, true); // 파괴되지 않은 모든 무장 유지 + 추가 대공포 2문 및 레일건 하부 코어 활성화!
+  }
+  W.phase = 'SUB_CANNON';
+  call(W, 'PHASE 3: RAIL CANNON DEPLOYED — STRIKE LOWER CORE!', '#ff2255');
+  msg(W, '레일건 페이즈 돌입! 증설 대공포 2문이 추가 전개되었습니다 — 초대형 레일건 하부 구동부(4,500HP)를 타격해 격침하십시오!', 7);
+  if (typeof saveCheckpoint === 'function') {
+    saveCheckpoint(W, '밸러스트 완파 · 거대 레일건 전개 (Phase 3)', { resupplyOnLoad: true, persistent: true });
+  }
+}
+
 function stepSubCannonCutscene(W, dt) {
   const cs = W.cutscene, sub = W.sub;
   if (!cs || !sub) return;
   cs.t += dt;
   if (typeof stepRadio === 'function') stepRadio(W, dt);
+  for (const f of W.fx) f.t += dt;
+  W.fx = W.fx.filter((f) => f.t < (f.dur || 2.8));
+  W.flash = Math.max(0, (W.flash || 0) - dt * 1.35);
 
-  // 1) 카메라가 잠수함 주위를 360도 선회
-  const ang = -Math.PI * 0.35 + (cs.t / cs.dur) * Math.PI * 1.45;
-  const dist = 340 - Math.sin((cs.t / cs.dur) * Math.PI) * 75;
-  const camH = 85 + Math.sin((cs.t / cs.dur) * Math.PI) * 55;
-  const camPos = [
-    sub.pos[0] + Math.cos(ang) * dist,
-    camH,
-    sub.pos[2] + Math.sin(ang) * dist,
-  ];
-  const lookAt = subToWorld(sub, [0, 26, -35]);
-  const cf = V.norm(V.sub(lookAt, camPos));
-  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
-  const cu = V.cross(cf, cr);
-  cs.cam = { pos: camPos, f: cf, r: cr, u: cu };
+  const t = cs.t;
+  const sb = cs.savedSubBasis || { f: [0, 0, -1], r: [-1, 0, 0], u: [0, 1, 0] };
+  const setLookCam = (pos, target) => {
+    const cf = V.norm(V.sub(target, pos));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+    cs.cam = { pos, f: cf, r: cr, u: V.cross(cf, cr) };
+  };
 
-  // 2) 거대 레일건 포신이 서서히 0도 -> 38도로 들어올려짐
-  const raiseFrac = clamp((cs.t - 1.0) / 4.8, 0, 1);
+  if (cs.waterPlumes) {
+    for (const wp of cs.waterPlumes) {
+      wp.t += dt;
+      wp.pos[0] += wp.vel[0] * dt;
+      wp.pos[1] = Math.max(0, wp.pos[1] + wp.vel[1] * dt);
+      wp.pos[2] += wp.vel[2] * dt;
+      wp.vel[1] -= 18 * dt;
+      wp.r += wp.grow * dt;
+    }
+    cs.waterPlumes = cs.waterPlumes.filter((wp) => wp.t < wp.dur);
+  }
+  for (const ring of (cs.shockRings || [])) ring.t += dt;
+
+  // 거대 600mm 레일건 포신 기립 (0° -> 38°) + 후방 트림 탱크 침수(함수 6.5° 들림)
+  const raiseFrac = clamp((t - 0.5) / 3.6, 0, 1);
   const smooth = raiseFrac * raiseFrac * (3 - 2 * raiseFrac);
   sub.cannonPitch = smooth * 38;
+  const trimAng = smooth * 6.2 * D2R;
+  sub.f = V.norm(rotV(sb.f, sb.r, -trimAng));
+  sub.u = V.norm(V.cross(sub.f, sb.r));
+  sub.r = sb.r.slice();
+  sub.pos[1] = -smooth * 3.5;
 
-  if (cs.t >= cs.dur) {
-    W.cutscene = null;
-    sub.phase = 3;
-    sub.cannonPitch = 38;
-    W.phase = 'SUB_CANNON';
-    setSubSurfacedState(W, true); // 파괴되지 않은 모든 무장 유지 + 추가 대공포 2문 및 레일건 하부 코어 활성화!
-    call(W, 'PHASE 3: RAIL CANNON DEPLOYED — STRIKE LOWER CORE!', '#ff2255');
-    msg(W, '레일건 페이즈 돌입! 증설 대공포 2문이 추가 전개되었습니다 — 초대형 레일건 하부 구동부(4,500HP)를 타격해 격침하십시오!', 7);
-    if (typeof saveCheckpoint === 'function') {
-      saveCheckpoint(W, '밸러스트 완파 · 거대 레일건 전개 (Phase 3)', { resupplyOnLoad: true, persistent: true });
+  // [Cut 1: 0.0 ~ 3.8s] 후방 트림 탱크 주수 & 600mm 레일 캐논 중후한 기립
+  if (t < 3.8) {
+    const f1 = clamp(t / 3.8, 0, 1);
+    cs.chargeFrac = clamp((t - 2.4) / 2.8, 0, 1);
+    if (dt > 0 && (((t * 14) | 0) !== (((t - dt) * 14) | 0))) {
+      const sternPos = subToWorld(sub, [rsym(24), 4, -195 + rsym(45)]);
+      cs.waterPlumes.push({
+        pos: [sternPos[0], 2, sternPos[2]],
+        vel: [rsym(10), 26 + rnd() * 24, rsym(10)],
+        r: 14 + rnd() * 10,
+        grow: 16,
+        t: 0,
+        dur: 1.5,
+      });
     }
+    const ang = -Math.PI * 0.30 + f1 * Math.PI * 0.72;
+    const dist = 340 - f1 * 65;
+    const camPos = [sub.pos[0] + Math.cos(ang) * dist, 78 + f1 * 48, sub.pos[2] + Math.sin(ang) * dist];
+    const lookAt = subToWorld(sub, [0, 32, -15]);
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 2: 3.8 ~ 7.4s] 포신 전자기 코일 축전 & 경고 시사격 섬광/충격파
+  else if (t < 7.4) {
+    const lt = t - 3.8;
+    const f2 = clamp(lt / 3.6, 0, 1);
+    cs.chargeFrac = clamp(0.5 + lt / 1.4, 0, 1);
+
+    if (t >= 5.15 && !cs.testShotFired) {
+      cs.testShotFired = true;
+      W.flash = 0.78;
+      triggerCamShake(W, 2.5, 0.85);
+      const pitchRad = (sub.cannonPitch || 38) * D2R;
+      const bLen = 135;
+      const tipRel = [0, 14 + Math.sin(pitchRad) * bLen, -35 + Math.cos(pitchRad) * bLen];
+      const baseRel = [0, 14, -35];
+      const pTip = subToWorld(sub, tipRel);
+      const dir = V.norm(V.sub(pTip, subToWorld(sub, baseRel)));
+      const pEnd = V.madd(pTip, dir, 24000);
+      emitRailgunFx(W, { p0: pTip, p1: pEnd, scale: 4.2, palette: 'chandelier_icegold', dur: 2.2, owner: sub });
+      W.fx.push({ type: 'boom', pos: pTip, t: 0, big: true });
+      cs.shockRings = [
+        { pos: pTip.slice(), t: 0, maxR: 210, dir },
+        { pos: V.madd(pTip, dir, 95), t: -0.14, maxR: 165, dir },
+      ];
+      if (typeof SFX !== 'undefined' && SFX.railgun) SFX.railgun();
+    }
+
+    const camPos = subToWorld(sub, [-185 - f2 * 70, 92 + f2 * 40, 130 + f2 * 140]);
+    const lookAt = subToWorld(sub, [0, 62, 35]);
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 3: 7.4 ~ 10.5s] 웨일 편대 코어 타격 돌입 샷 & SALVATION 경고 배너
+  else {
+    const lt = t - 7.4;
+    const f3 = clamp(lt / 3.1, 0, 1);
+    const camPos = subToWorld(sub, [245 - f3 * 120, 118 - f3 * 22, 275 - f3 * 80]);
+    const lookAt = subToWorld(sub, [0, 38, -20]);
+    setLookCam(camPos, lookAt);
+  }
+
+  if (t >= cs.dur) {
+    finishSubCannonCutscene(W);
   }
 }
 
@@ -10733,7 +13577,7 @@ function recordBlackboxSample(W, force) {
       lost: isMissed,
       missReason: seduced ? 'DECOY' : m.lost ? 'LOST' : passed ? 'OVERSHOOT' : null,
       keBonus: !!(m.keBonus && m.keBonus.active),
-      burning: m.t <= (m.w.burn || 6),
+      burning: m.burning != null ? !!m.burning : (m.t <= (m.w.burn || 6)),
       energyLost: !!(m.lost && V.len(m.vel) / soundSpd(m.pos[1]) <= (m.w.minMach || 0.75) * 1.15),
       needsGuide: !isMissed && ((m.w.seek === 'SARH' && (!m.w.twsLaunch || m.illum)) || (!m.pit && m.w.seek === 'ARH') || (m.loal && !m.seekOn)),
     });
@@ -10757,7 +13601,7 @@ function recordBlackboxSample(W, force) {
       pit: !!m.pit,
       lost: isMissed,
       missReason: seduced ? 'DECOY' : m.lost ? 'LOST' : passed ? 'EVADED' : null,
-      burning: m.t <= (m.w.burn || 6),
+      burning: m.burning != null ? !!m.burning : (m.t <= (m.w.burn || 6)),
       energyLost: !!(m.lost && V.len(m.vel) / soundSpd(m.pos[1]) <= (m.w.minMach || 0.75) * 1.15),
       radiating: !isMissed && !!m.radiating,
       ownerId: m.owner.id,
@@ -11028,7 +13872,7 @@ function recordBlackboxKill(W, victim, src, wpnType) {
   const isManeuverKill = /기동 격추|지형 충돌/.test(String(src));
   const isGunKill = wpnType === 'gun' || /기총|GAU-8|GSh|M61|GIAT/i.test(String(src));
   const isRailKill = /레일건|EML/i.test(String(src));
-  const isIrKill = wpnType === 'aim9' || wpnType === 'aim9m' || wpnType === 'mica_ir' || wpnType === 'mica_ir_ng' || /\(IR\)/.test(String(src));
+  const isIrKill = wpnType === 'aim9' || wpnType === 'aim9m' || wpnType === 'r60m' || wpnType === 'r73' || wpnType === 'r74' || wpnType === 'magic2' || wpnType === 'pl5e' || wpnType === 'pl10' || wpnType === 'iris_t' || wpnType === 'mica_ir' || wpnType === 'mica_ir_ng' || /\(IR\)/.test(String(src));
   const isBvrKill = !isGunKill && !isRailKill && !isManeuverKill && avgDist >= 11500;
   const winchesterGun = isGunKill && lastS.p.aamLeft === 0;
   const lowAltFight = lastS.p.agl < 110 || lastS.p.inGroundEffect || (led && led.lowAltTime >= 8);
@@ -12420,6 +15264,109 @@ function repairAllSubsystemsExceptCockpit(P) {
   P.hp = Math.max(1, Math.round(P.ac.hp * (1 - sys.cockpit.ratio)));
 }
 
+// 주익 절단 시 해당 측 외부 파일런에 장착되어 있던 미사일·폭탄·로켓·보조 연료탱크를 즉시 소실 처리
+function applySeveredWingStoreLoss(W, P, wingKey) {
+  if (!P || !P.st) return 0;
+  const sideSign = wingKey === 'wingL' ? -1 : 1;
+  const sideKr = wingKey === 'wingL' ? '좌익' : '우익';
+  let totalLost = 0;
+  const lostParts = [];
+
+  if (P.pylonItems && P.pylonItems.length) {
+    const dtTotalBefore = P.pylonItems.reduce((s, it) => s + (it.cat === 'droptank' && it.qty > 0 ? it.qty : 0), 0);
+    let lostTanks = 0;
+    const catToSt = (it) => {
+      if (it.cat === 'ir') return 'aim9';
+      if (it.cat === 'sarh') return 'aim7';
+      if (it.cat === 'arh' || it.cat === 'bvr') {
+        const wid = String(it.wpnId || it.resolvedKey || '').toLowerCase();
+        if (wid === 'aim7' || wid === 'r27er' || wid === 'r27r' || wid === 'super530d' || wid === 'r530') return 'aim7';
+        return 'aim120';
+      }
+      if (it.cat === 'bomb') return 'bomb';
+      if (it.cat === 'glide') return 'sdb';
+      if (it.cat === 'agm' || it.cat === 'kab500') return 'agm';
+      if (it.cat === 'kh59') return 'kh59';
+      if (it.cat === 'cruise') return 'kh69';
+      if (it.cat === 'kh29') return 'kh29';
+      if (it.cat === 'kh47') return 'kh47';
+      if (it.cat === 'ashm') return 'ashm';
+      if (it.cat === 'arm') return 'kh31p';
+      if (it.cat === 'rocket') return 'rocket';
+      if (it.cat === 'vikhr') return 'vikhr';
+      if (it.cat === 'torpedo') return 'torpedo';
+      if (it.cat === 'asroc') return 'asroc';
+      return null;
+    };
+    const catToVarBucket = { bomb: 'bomb', glide: 'glide', agm: 'agm', kab500: 'agm', arm: 'arm', cruise: 'cruise' };
+
+    for (const it of P.pylonItems) {
+      if (!(it.qty > 0)) continue;
+      if (it.zone !== 'external') continue; // 내부 무장창은 동체에 있으므로 보존
+      if ((it.arm || 0) * sideSign <= 0.05) continue; // 반대편 날개 및 중앙선 파일런은 보존
+      const lostQty = it.qty;
+      it.qty = 0;
+      totalLost += lostQty;
+      if (it.cat === 'droptank') {
+        lostTanks += lostQty;
+      } else {
+        const sk = catToSt(it);
+        if (sk && (P.st[sk] || 0) > 0) {
+          P.st[sk] = Math.max(0, P.st[sk] - lostQty);
+        }
+        const vb = catToVarBucket[it.cat];
+        if (vb && P.variantAmmo && P.variantAmmo[vb]) {
+          const sub = it.resolvedKey || it.wpnId;
+          if (sub && P.variantAmmo[vb][sub] != null) {
+            P.variantAmmo[vb][sub] = Math.max(0, P.variantAmmo[vb][sub] - lostQty);
+          }
+        }
+        if (sk === 'bomb' && Array.isArray(P.bombArms) && P.bombArms.length) {
+          let rem = lostQty;
+          for (let i = P.bombArms.length - 1; i >= 0 && rem > 0; i--) {
+            if (P.bombArms[i] * sideSign > 0.05) { P.bombArms.splice(i, 1); rem--; }
+          }
+        }
+        lostParts.push(`${it.name || it.cat} x${lostQty}`);
+      }
+    }
+    if (lostTanks > 0 && dtTotalBefore > 0) {
+      const lostFuel = Math.round((P.extFuel || 0) * clamp(lostTanks / dtTotalBefore, 0, 1));
+      P.extFuel = Math.max(0, (P.extFuel || 0) - lostFuel);
+      lostParts.push(`보조탱크 x${lostTanks}`);
+    }
+    recalcPlayerPylonState(P);
+  } else {
+    // 커스텀 파일런 메타가 없는 기본 로드아웃: 내부 무장창 전용 스텔스기는 보존, 외부 장착 기체는 외장 무장의 절반 손실
+    const isInternalOnly = !!(typeof STORES !== 'undefined' && STORES.internalAc && STORES.internalAc.includes(P.ac.key) && !P.externalStrike);
+    if (!isInternalOnly) {
+      const wingKeys = ['aim9', 'aim120', 'aim7', 'bomb', 'sdb', 'agm', 'kh59', 'kh69', 'kh29', 'ashm', 'kh31p', 'rocket', 'vikhr', 'torpedo'];
+      for (const k of wingKeys) {
+        const cur = P.st[k] || 0;
+        if (cur <= 0) continue;
+        const dropN = Math.floor(cur / 2);
+        if (dropN > 0) {
+          P.st[k] = cur - dropN;
+          totalLost += dropN;
+          lostParts.push(`${k.toUpperCase()} x${dropN}`);
+        }
+      }
+      if (P.hasDropTank && (P.dropTankCount || 2) >= 2 && (P.extFuel || 0) > 0) {
+        const lostF = Math.round(P.extFuel * 0.5);
+        P.extFuel = Math.max(0, P.extFuel - lostF);
+        P.dropTankCount = Math.max(1, (P.dropTankCount || 2) - 1);
+        totalLost += 1;
+        lostParts.push(`보조탱크 x1`);
+      }
+    }
+  }
+
+  if (totalLost > 0 && lostParts.length) {
+    msg(W, `${sideKr} 절단으로 외장 파일런 무장 소실: ${lostParts.slice(0, 4).join(', ')}`, 4.5);
+  }
+  return totalLost;
+}
+
 function addSubsysDmg(W, P, key, amount) {
   const sys = initSubsystems(P);
   if (!sys || amount <= 0) return;
@@ -12471,6 +15418,7 @@ function addSubsysDmg(W, P, key, amount) {
       msg(W, liftOk
         ? `${SUBSYS_LABELS[key]} 완파(절단)! 리프팅 바디 기체입니다 — FCS ON 및 255kt 이상 고속을 유지하면 스핀을 억제하고 생환할 수 있습니다!`
         : `${SUBSYS_LABELS[key]} 완파(절단)! 비대칭 양력 상실로 급격한 스핀 추락에 들어갑니다!`, 5);
+      applySeveredWingStoreLoss(W, P, key);
     } else if (key === 'engL' || key === 'engR') {
       call(W, `${key === 'engL' ? 'LEFT' : 'RIGHT'} ENGINE DESTROYED!`, '#ff5533');
       msg(W, `${SUBSYS_LABELS[key]} 완파! 단발 추력 비행 및 비대칭 요잉이 발생합니다!`, 4);
@@ -12573,7 +15521,7 @@ function applyPlayerSubsystemHit(W, P, amt, src, atkPos, atkVel) {
         primary = 'fuselage';
       }
 
-      const isBullet = /기총|AAG|CIWS|GSh|M61|GAU|GIAT|펄스 레이저/.test(String(src));
+      const isBullet = /기총|기관포|AAG|CIWS|GSh|M61|GAU|GIAT|DEFA|NR-30|M39|BK-27|Type 23|20mm|23mm|30mm|펄스 레이저/i.test(String(src));
       if (isBullet) {
         addSubsysDmg(W, P, primary, amt * 0.92);
         if (primary !== 'fuselage') addSubsysDmg(W, P, 'fuselage', amt * 0.18);
@@ -12611,6 +15559,545 @@ function applyPlayerSubsystemHit(W, P, amt, src, atkPos, atkVel) {
   }
 }
 
+// =====================================================================
+// 통합 공중기 부위 파괴·계통 디버프 엔진 (윙맨 & 공중 적기 공통 — 플레이어와 동일 8계통 모델)
+// =====================================================================
+function resolveAirAcSpec(a) {
+  if (!a) return (typeof AIRCRAFT !== 'undefined' ? AIRCRAFT.f16 : null);
+  if (a.ac) return a.ac;
+  if (typeof AIRCRAFT !== 'undefined') {
+    if (a.ace && AIRCRAFT[a.ace]) return AIRCRAFT[a.ace];
+    if (a.model && AIRCRAFT[a.model]) return AIRCRAFT[a.model];
+    if (a.code && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[a.code] && ENEMY_TYPES[a.code].model && AIRCRAFT[ENEMY_TYPES[a.code].model]) {
+      return AIRCRAFT[ENEMY_TYPES[a.code].model];
+    }
+    if (a.kind === 'bomber') return AIRCRAFT.tu22m3 || AIRCRAFT.su34 || AIRCRAFT.f15;
+    return AIRCRAFT.f16;
+  }
+  return null;
+}
+
+function usesAirSubsys(a) {
+  if (!a || !a.alive) return false;
+  if (a.kind === 'player') return false; // 플레이어는 applyPlayerSubsystemHit 경유
+  if (a.isAasPart || a.isSubPart || a.isXanxusPart || a.isChandelierPart || a.isStonehengePart || a.isBfmDrone) return false;
+  return a.kind === 'wingman' || a.kind === 'escort' || a.kind === 'bomber';
+}
+
+function initAirSubsystems(a) {
+  if (!a || typeof SUBSYS_SPEC === 'undefined') return null;
+  if (!a.subsys) {
+    const ac = resolveAirAcSpec(a);
+    const isEnemy = a.side === 1;
+    const isAceClass = !!(a.ace || a.isX40 || a.isAdfx02 || a.isAquila || a.isKhan);
+    const isAtk = !!(ac && typeof isAttackAc === 'function' && isAttackAc(ac));
+    const baseHp = Math.max(85, a.hpMax || a.hp || (ac && ac.hp) || 100);
+    // 에이스기는 소폭 내구 보정(1.30x, X-40 1.40x) 적용, 일반 공중 적기는 외곽 부위 파괴를 유도하기 위해 동체·콕핏 내구 소폭 보정
+    const aceMul = isEnemy && isAceClass ? (a.isX40 ? 1.40 : 1.30) : 1.0;
+    const fuseArmor = isAtk ? 1.25 : (isEnemy ? 1.24 : 1.0);
+    const cockArmor = isAtk ? 2.10 : (isEnemy ? (isAceClass ? 1.42 : 1.18) : 1.15);
+    const R = SUBSYS_SPEC.hpRatio;
+    const mkPart = (ratio, armorMul) => {
+      const mx = Math.max(12, Math.round(baseHp * ratio * aceMul * (armorMul || 1)));
+      return { dmg: 0, max: mx, ratio: 0, sev: 0, dead: false };
+    };
+    a.subsys = {
+      radome:   mkPart(R.radome, 1),
+      cockpit:  mkPart(R.cockpit, cockArmor),
+      wingL:    mkPart(R.wingL, isEnemy ? 0.92 : 1),
+      wingR:    mkPart(R.wingR, isEnemy ? 0.92 : 1),
+      fuselage: mkPart(R.fuselage, fuseArmor),
+      engL:     mkPart(R.engL, isEnemy ? 0.94 : 1),
+      engR:     mkPart(R.engR, isEnemy ? 0.94 : 1),
+      computer: mkPart(R.computer, 1),
+      shockWinT: 0,
+      shockAccum: 0,
+    };
+  }
+  return a.subsys;
+}
+
+function repairAirSubsystems(a) {
+  const sys = initAirSubsystems(a);
+  if (!sys) return;
+  for (const k of SUBSYS_KEYS) {
+    const pt = sys[k];
+    if (pt) { pt.dmg = 0; pt.ratio = 0; pt.sev = 0; pt.dead = false; }
+  }
+  a.hp = a.hpMax || (a.ac && a.ac.hp) || 100;
+  a.crippledSpin = 0;
+  a.fcsStall = 0;
+  a.flameout = false;
+  a.radomeDead = false;
+  a.fcsDead = false;
+  a.dmgRtb = false;
+}
+
+function updateAirSubsysState(a) {
+  const sys = a && a.subsys;
+  if (!sys) return;
+  const ac = resolveAirAcSpec(a);
+  const singleEng = a.kind !== 'bomber' && !a.isX40 && ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(ac);
+  const liftBody = !!(ac && typeof isLiftingBodyAc === 'function' && isLiftingBodyAc(ac));
+  a.singleEngine = singleEng;
+  a.radomeDead = !!(sys.radome && sys.radome.dead);
+  a.fcsDead = !!(sys.computer && sys.computer.dead);
+  const engDeadCnt = singleEng ? (sys.engL.dead ? 2 : 0) : ((sys.engL.dead ? 1 : 0) + (sys.engR.dead ? 1 : 0));
+  a.engDeadCnt = engDeadCnt;
+  a.flameout = engDeadCnt >= 2;
+  const oneWingDead = !!(sys.wingL.dead !== sys.wingR.dead);
+  a.oneWingSevered = oneWingDead;
+  if (oneWingDead && !liftBody) {
+    a.crippledSpin = sys.wingL.dead ? -1 : 1;
+  } else if (!oneWingDead) {
+    a.crippledSpin = 0;
+  }
+  if (a.fcsDead) {
+    if (a.psm) a.psm = null;
+    if (a.sig && a.sig.active) {
+      a.sig.active = false;
+      a.sig.overrideAttitude = false;
+      a.sig.dopplerNotch = false;
+    }
+    // RSS(정적 불안정) 판정 기체(Su-24 제외 수호이 계열, F-16, F/A-18, F-22 등)는 FCS 파괴 시 즉시 회복 불가능한 영구 실속 돌입
+    if (!a.fcsStall && !a.isX40 && !a.isAasPart && !a.isSubPart && typeof isRssAc === 'function' && isRssAc(ac)) {
+      a.fcsStall = rnd() < 0.5 ? -1 : 1;
+    }
+  }
+}
+
+function addAirSubsysDmg(W, a, key, amount) {
+  const sys = initAirSubsystems(a);
+  if (!sys || amount <= 0) return;
+  const ac = resolveAirAcSpec(a);
+  const singleEng = a.kind !== 'bomber' && !a.isX40 && ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(ac);
+  if (singleEng && (key === 'engL' || key === 'engR')) {
+    for (const ek of ['engL', 'engR']) {
+      const pt = sys[ek];
+      pt.dmg = Math.min(pt.max, pt.dmg + amount);
+      pt.ratio = clamp(pt.dmg / pt.max, 0, 1);
+      pt.sev = subsysSeverity(pt.ratio);
+      pt.dead = pt.ratio >= 1 - 1e-5;
+    }
+    return;
+  }
+  const pt = sys[key];
+  if (!pt) return;
+  pt.dmg = Math.min(pt.max, pt.dmg + amount);
+  pt.ratio = clamp(pt.dmg / pt.max, 0, 1);
+  pt.sev = subsysSeverity(pt.ratio);
+  pt.dead = pt.ratio >= 1 - 1e-5;
+
+  // 비AESA 레이더 기체(적기/윙맨 공통): 레이돔 유효 피탄 시 12% 확률로 레이더 구동부 즉시 고장
+  if (key === 'radome' && !pt.dead && amount >= 3.5 && ac && !ac.noRadar && typeof isAesaRadarAc === 'function' && !isAesaRadarAc(ac)) {
+    if (rnd() < SUBSYS_SPEC.nonAesaRadarFailProb) {
+      pt.dmg = pt.max;
+      pt.ratio = 1;
+      pt.sev = 1;
+      pt.dead = true;
+    }
+  }
+}
+
+function applyAirSubsystemHit(W, a, amt, src, cred, atkPos, atkVel) {
+  const sys = initAirSubsystems(a);
+  if (!sys || !a.alive) return;
+  const prevDead = {
+    wingL: !!sys.wingL.dead,
+    wingR: !!sys.wingR.dead,
+    engL: !!sys.engL.dead,
+    engR: !!sys.engR.dead,
+    radome: !!sys.radome.dead,
+    computer: !!sys.computer.dead,
+    fcsStall: !!a.fcsStall,
+  };
+  if (cred) a.cred = cred;
+  else if (!a.cred) a.cred = null;
+
+  // 대형기 5방향 잔해 피탄각 배제용 입사 방향(표적 -> 공격원) 기록
+  if (a.pos) {
+    if (atkVel && V.len(atkVel) > 1) a._lastHitFromDir = V.norm(V.mul(atkVel, -1));
+    else if (atkPos && V.dist(atkPos, a.pos) > 0.1) a._lastHitFromDir = V.norm(V.sub(atkPos, a.pos));
+  }
+
+  const baseHp = Math.max(85, a.hpMax || a.hp || 100);
+  // 1) 순간 충격량(Impulse Shock)에 비례한 비행·무장 제어 컴퓨터(FCS) 손상
+  if (W.t - (sys.shockWinT || 0) > 0.25) {
+    sys.shockWinT = W.t;
+    sys.shockAccum = 0;
+  }
+  sys.shockAccum += amt;
+  const shockRatio = sys.shockAccum / baseHp;
+  if (shockRatio >= 0.06) {
+    const compDmg = amt * clamp(0.22 + shockRatio * 0.90, 0.22, 0.80);
+    addAirSubsysDmg(W, a, 'computer', compDmg);
+  }
+
+  // 2) 기체 로컬 좌표(lx: 좌-/우+, ly: 하-/상+, lz: 후-/전+) 산출
+  let lx = 0, ly = 0, lz = 0;
+  const af = a.f || [0, 0, 1], ar = a.r || [1, 0, 0], au = a.u || [0, 1, 0];
+  if (atkPos) {
+    const rel = V.sub(atkPos, a.pos);
+    const d = V.len(rel);
+    if (d > 0.01 && d < 40) {
+      lx = V.dot(rel, ar);
+      ly = V.dot(rel, au);
+      lz = V.dot(rel, af);
+    } else if (atkVel && V.len(atkVel) > 1) {
+      const inc = V.norm(V.mul(atkVel, -1));
+      lx = V.dot(inc, ar) * 3.8 + rsym(1.6);
+      ly = V.dot(inc, au) * 1.5 + rsym(0.7);
+      lz = V.dot(inc, af) * 6.2 + rsym(1.8);
+    } else {
+      lx = rsym(4.2); ly = rsym(1.3); lz = rsym(6.2);
+    }
+  } else {
+    lx = rsym(4.2); ly = rsym(1.3); lz = rsym(6.2);
+  }
+
+  const srcStr = String(src || '');
+  const isIrMsl = /\(IR\)/.test(srcStr);
+  const isSamFrag = /SAM|SM-2ER|ESSM|AAS-SAM|고도제한|후폭풍/.test(srcStr);
+  const isBullet = /기총|기관포|AAG|CIWS|GSh|M61|GAU|GIAT|DEFA|NR-30|M39|BK-27|Type 23|20mm|23mm|30mm|펄스 레이저/i.test(srcStr);
+  if (isIrMsl) {
+    lz = -4.5 + rsym(1.2);
+    lx = clamp(lx, -2.6, 2.6);
+  }
+
+  let primary = 'fuselage';
+  if (isSamFrag) {
+    const centers = {
+      radome:   [0, 0, 7.0],
+      cockpit:  [0, 1.1, 3.8],
+      fuselage: [0, 0, 0],
+      wingL:    [-4.2, 0, -0.8],
+      wingR:    [4.2, 0, -0.8],
+      engL:     [-1.2, 0, -6.2],
+      engR:     [1.2, 0, -6.2],
+    };
+    const weights = {};
+    let wSum = 0;
+    for (const k of Object.keys(centers)) {
+      const c = centers[k];
+      const distSq = Math.pow(lx - c[0], 2) + Math.pow(ly - c[1], 2) + Math.pow(lz - c[2], 2) + 6.0;
+      const w = (k === 'cockpit' ? 0.48 : 1.0) / distSq;
+      weights[k] = w;
+      wSum += w;
+    }
+    for (const k of Object.keys(weights)) {
+      addAirSubsysDmg(W, a, k, amt * 1.32 * (weights[k] / wSum));
+    }
+  } else {
+    if (Math.abs(lx) >= 1.85 && lz > -5.5 && lz < 3.6) {
+      primary = lx < 0 ? 'wingL' : 'wingR';
+    } else if (lz >= 3.6 && Math.abs(lx) < 1.6) {
+      primary = (ly > 0.32 && lz < 6.2) ? 'cockpit' : 'radome';
+    } else if (lz >= 1.4 && ly > 0.38 && Math.abs(lx) < 1.15) {
+      primary = 'cockpit';
+    } else if (lz <= -2.2) {
+      primary = lx < 0 ? 'engL' : 'engR';
+    } else {
+      primary = 'fuselage';
+    }
+
+    if (isBullet) {
+      // 기총은 조준 부위에 집중 타격(주익 절단·엔진 파손·조종석 파일럿 킬·동체 마무리 효율 극대화)
+      addAirSubsysDmg(W, a, primary, amt * 0.96);
+      if (primary !== 'fuselage') addAirSubsysDmg(W, a, 'fuselage', amt * 0.24);
+    } else {
+      // 공대공 미사일: 중앙 동체·조종석 직격 시 즉사 가능, 외곽(주익·엔진·레이돔) 피탄 시 부위 완파 + 동체 손상 억제해 기총 마무리 여지 확보
+      const fuseSplash = primary === 'fuselage' ? 0.34 : 0.24;
+      addAirSubsysDmg(W, a, primary, amt * 0.82);
+      addAirSubsysDmg(W, a, 'fuselage', amt * fuseSplash);
+      if (primary === 'engL' || primary === 'engR') {
+        addAirSubsysDmg(W, a, primary === 'engL' ? 'wingL' : 'wingR', amt * 0.22);
+      } else if (primary === 'radome') {
+        addAirSubsysDmg(W, a, 'cockpit', amt * 0.20);
+      }
+    }
+
+    // 3) 측·후방 피탄 시 난이도별 인접 부위 피해 전이 (적기·아군 AI 전용, 저난이도일수록 전이 확률 높음)
+    if (typeof SUBSYS_PROPAGATION !== 'undefined' && amt >= (SUBSYS_PROPAGATION.minAmt || 6)) {
+      const isSideOrRear = (
+        primary === 'wingL' || primary === 'wingR' ||
+        primary === 'engL' || primary === 'engR' ||
+        (primary === 'fuselage' && (Math.abs(lx) >= 0.7 || lz <= 1.2))
+      );
+      if (isSideOrRear && SUBSYS_PROPAGATION.weights && SUBSYS_PROPAGATION.weights[primary]) {
+        const dk = (typeof DIFF !== 'undefined' && DIFF.key) || 'normal';
+        const pProp = (SUBSYS_PROPAGATION.probByDiff && SUBSYS_PROPAGATION.probByDiff[dk] != null)
+          ? SUBSYS_PROPAGATION.probByDiff[dk] : 0.25;
+        if (rnd() < pProp) {
+          const table = SUBSYS_PROPAGATION.weights[primary];
+          let roll = rnd(), picked = table[0][0];
+          for (let i = 0; i < table.length; i++) {
+            roll -= table[i][1];
+            if (roll <= 0) { picked = table[i][0]; break; }
+          }
+          const frac = (SUBSYS_PROPAGATION.dmgFracMin || 0.45) + rnd() * ((SUBSYS_PROPAGATION.dmgFracMax || 0.65) - (SUBSYS_PROPAGATION.dmgFracMin || 0.45));
+          let propDmg = amt * frac;
+          // 외곽(주익·엔진) 피탄의 2차 전이 파편이 온전한 동체·조종석을 단발 즉사시키지 않도록 1회 전이 상한 적용 (누적 시 격추 가능)
+          if ((picked === 'cockpit' || picked === 'fuselage') && primary !== picked && sys[picked] && sys[picked].dmg < sys[picked].max * 0.30) {
+            const cap = Math.max(0, sys[picked].max * 0.82 - sys[picked].dmg);
+            propDmg = Math.min(propDmg, cap);
+          }
+          addAirSubsysDmg(W, a, picked, propDmg);
+          a._lastPropagatedTo = picked;
+        }
+      }
+    }
+  }
+
+  updateAirSubsysState(a);
+  const coreRem = Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
+  a.hp = Math.max(1, Math.round((a.hpMax || baseHp) * coreRem));
+
+  if (sys.cockpit.dead) {
+    a.hp = 0;
+    const isUnmanned = !!(a.isUav || a.isM6Uav || a.isSluav || a.isUav45 || a.isX40TlsUav);
+    a.pilotKilled = !isUnmanned;
+    killAc(W, a, isUnmanned ? `${src} — 제어 코어 완파` : `${src} — 조종석 관통 / 파일럿 킬`);
+    return;
+  }
+  if (sys.fuselage.dead) {
+    a.hp = 0;
+    killAc(W, a, `${src} — 중앙 동체 완파`);
+    return;
+  }
+  if (sys.wingL.dead && sys.wingR.dead) {
+    a.hp = 0;
+    killAc(W, a, `${src} — 양측 주익 절단`);
+    return;
+  }
+
+  const newSubsysBreak = (
+    (!prevDead.wingL && sys.wingL.dead) ||
+    (!prevDead.wingR && sys.wingR.dead) ||
+    (!prevDead.engL && sys.engL.dead) ||
+    (!prevDead.engR && sys.engR.dead) ||
+    (!prevDead.radome && sys.radome.dead) ||
+    (!prevDead.computer && sys.computer.dead)
+  );
+
+  // 4) 저피해 조기 사출 기믹 (일반 적기 및 아군 윙맨만 대상 — 네임드 에이스·보스·무인기 제외)
+  if (a.alive && typeof tryEarlyEjection === 'function') {
+    if (tryEarlyEjection(W, a, amt, src, !isBullet, newSubsysBreak)) return;
+  }
+
+  // 플레이어 공격으로 적기 핵심 부위(주익·엔진·레이돔·FCS·RSS 실속)가 새로 완파됐으나 생존(무력화/추락)한 경우 치명타 히트마커 피드백 발동
+  if (a.alive && a.kind !== 'wingman' && cred && cred.by === 'player') {
+    const newFcsStall = !prevDead.fcsStall && !!a.fcsStall;
+    let critTag = null;
+    if ((!prevDead.wingL && sys.wingL.dead) || (!prevDead.wingR && sys.wingR.dead)) critTag = 'WING';
+    else if (newFcsStall) critTag = 'FCS STALL';
+    else if ((!prevDead.engL && sys.engL.dead) || (!prevDead.engR && sys.engR.dead)) critTag = 'ENG';
+    else if (!prevDead.radome && sys.radome.dead) critTag = 'RADAR';
+    else if (!prevDead.computer && sys.computer.dead) critTag = 'FCS';
+    if (critTag) {
+      recordHitFeedback(W, { kill: false, crit: true, partTag: critTag });
+    }
+    if (newFcsStall) {
+      msg(W, `적기 FCS 파괴! 정적 불안정(RSS) 기체가 영구 실속 상태로 추락합니다!`, 3.2);
+    }
+  }
+}
+
+function isEarlyEjectEligible(a) {
+  if (!a || !a.alive) return false;
+  if (a.kind !== 'escort' && a.kind !== 'bomber' && a.kind !== 'wingman') return false;
+  if (a.ace || a.isX40 || a.isAdfx02 || a.isAquila || a.isKhan || a.isMolido || a.werewolfId) return false;
+  if (a.isUav || a.isM6Uav || a.isSluav || a.isUav45 || a.isX40TlsUav || a.isAasPart || a.isSubPart || a.isBfmDrone || a.isPatrol) return false;
+  return true;
+}
+
+function tryEarlyEjection(W, a, amt, src, isHeavy, newSubsysBreak) {
+  if (!isEarlyEjectEligible(a)) return false;
+  if (a.crippledSpin || a.fcsStall || a.flameout) return false;
+  const cfg = typeof EARLY_EJECT_SPEC !== 'undefined' ? EARLY_EJECT_SPEC : {
+    cooldown: 1.5, minAmt: 8, minHpFrac: 0.30, maxHpFrac: 0.96,
+    enemyHeavyProb: 0.07, enemyLightProb: 0.035, wingHeavyProb: 0.065, wingLightProb: 0.045, subsysBreakBonus: 0.025,
+  };
+  if (amt < (cfg.minAmt || 8)) return false;
+  const hpFrac = (a.hp || 0) / Math.max(1, a.hpMax || 100);
+  if (hpFrac < (cfg.minHpFrac || 0.30) || hpFrac > (cfg.maxHpFrac || 0.96)) return false;
+  if (a._ejectCheckT != null && (W.t - a._ejectCheckT) < (cfg.cooldown || 1.5)) return false;
+  a._ejectCheckT = W.t;
+
+  const isWing = a.kind === 'wingman';
+  let prob = isWing
+    ? (isHeavy ? cfg.wingHeavyProb : cfg.wingLightProb)
+    : (isHeavy ? cfg.enemyHeavyProb : cfg.enemyLightProb);
+  if (newSubsysBreak) prob += (cfg.subsysBreakBonus || 0.025);
+  if (rnd() >= prob) return false;
+
+  a.ejected = true;
+  a.pilotKilled = false;
+  a.hp = 0;
+  killAc(W, a, `${src || '위협 감지'} — 긴급 조기 사출`);
+  return true;
+}
+
+// 폭격기·대형 항공기 5방향 화염 잔해 시뮬레이션 및 연쇄 충돌 판정 (적기·아군 윙맨·플레이어 모두 피격 가능)
+function stepDebris(W, dt) {
+  if (!W || !W.debris || !W.debris.length) return;
+  const cfg = typeof DEBRIS_SPEC !== 'undefined' ? DEBRIS_SPEC : { drag: 0.045 };
+  const dragK = cfg.drag || 0.045;
+  const P = W.player;
+  const victims = [
+    ...(P && P.alive && !P.onGround ? [P] : []),
+    ...(W.bombers || []).filter((u) => u && u.alive && !u.isAasPart && !u.isSubPart && !u.isXanxusPart && !u.isChandelierPart && !u.isStonehengePart),
+    ...(W.escorts || []).filter((u) => u && u.alive && !u.isBfmDrone),
+    ...(W.wingmen || []).filter((w) => w && w.alive && !w.gs),
+    ...(W.patrols || []).filter((p) => p && p.alive),
+  ];
+
+  for (const d of W.debris) {
+    if (!d.alive) continue;
+    d.t += dt;
+    if (d.t >= d.life) { d.alive = false; continue; }
+    const p0 = d.pos.slice();
+    const dragMul = Math.max(0.2, 1 - dragK * dt);
+    d.vel[0] *= dragMul;
+    d.vel[2] *= dragMul;
+    d.vel[1] = d.vel[1] * dragMul - G0 * dt;
+    d.pos = V.madd(d.pos, d.vel, dt);
+
+    if (((d.t * 22) | 0) !== (((d.t - dt) * 22) | 0)) {
+      d.trail.push(d.pos.slice());
+      if (d.trail.length > 26) d.trail.shift();
+    }
+
+    // 지면 충돌 소멸
+    if (d.pos[1] <= terrainH(d.pos[0], d.pos[2]) + 1.5) {
+      d.alive = false;
+      W.fx.push({ type: 'boom', pos: d.pos.slice(), t: 0.25, big: false });
+      continue;
+    }
+
+    // 다른 항공기와의 공중 선분 충돌 판정
+    for (const v of victims) {
+      if (!v.alive || v.id === d.sourceId) continue;
+      const hitR = (d.radius || 7.5) + (v.radius || 6);
+      const d0 = V.sub(v.pos, p0);
+      const sc = segClosest(d0, V.sub(v.vel || [0, 0, 0], d.vel), dt);
+      if (sc.dist <= hitR) {
+        d.alive = false;
+        W.fx.push({ type: 'boom', pos: v.pos.slice(), t: 0, big: true });
+        if (v.kind === 'player') {
+          if (!W.god) {
+            killAc(W, v, '대형기 폭발 잔해 공중 충돌');
+          }
+        } else {
+          v._debrisChainDepth = d.chainDepth || 1;
+          v._lastHitFromDir = V.len(d.vel) > 0.1 ? V.norm(V.mul(d.vel, -1)) : null;
+          if (d.cred && d.cred.by === 'player' && v.side === 1) {
+            v.cred = Object.assign({}, d.cred, { type: d.cred.type || 'debris' });
+            v.pDmg = v.pDmg || {};
+            v.pDmg.player = Math.max(v.pDmg.player || 0, v.hpMax || 100);
+            call(W, 'CHAIN KILL — DEBRIS IMPACT!', '#7dff8a');
+          }
+          killAc(W, v, '폭격기 잔해 충돌 (연쇄 격추)');
+        }
+        break;
+      }
+    }
+  }
+}
+
+// 스핀·실속·엔진 완파로 추락 중인 전투기가 다른 생존 항공기(적기·아군 윙맨·플레이어)와 공중 충돌 시 동반 격추
+function stepFallingMidAirCollisions(W, dt) {
+  if (!W) return;
+  const P = W.player;
+  const fallers = [
+    ...(W.escorts || []).filter((u) => u && u.alive && !u.isBfmDrone && (u.crippledSpin || u.fcsStall || u.flameout)),
+    ...(W.wingmen || []).filter((w) => w && w.alive && !w.gs && (w.crippledSpin || w.fcsStall || w.flameout)),
+  ];
+  if (!fallers.length) return;
+
+  const others = [
+    ...(P && P.alive && !P.onGround ? [P] : []),
+    ...(W.escorts || []).filter((u) => u && u.alive && !u.isBfmDrone),
+    ...(W.bombers || []).filter((u) => u && u.alive && !u.isAasPart && !u.isSubPart && !u.isXanxusPart && !u.isChandelierPart && !u.isStonehengePart),
+    ...(W.wingmen || []).filter((w) => w && w.alive && !w.gs),
+    ...(W.patrols || []).filter((p) => p && p.alive),
+  ];
+
+  for (const u of fallers) {
+    if (!u.alive) continue;
+    for (const v of others) {
+      if (!v.alive || v.id === u.id) continue;
+      const hitR = (u.radius || 6) + (v.radius || 6) + 2;
+      const d0 = V.sub(v.pos, u.pos);
+      const sc = segClosest(d0, V.sub(v.vel || [0, 0, 0], u.vel || [0, 0, 0]), dt);
+      if (sc.dist <= hitR) {
+        W.fx.push({ type: 'boom', pos: v.pos.slice(), t: 0, big: true });
+        if (v.kind === 'player') {
+          if (!W.god) {
+            killAc(W, v, u.kind === 'wingman' ? '추락 아군기와 공중 충돌' : '추락 적기와 공중 충돌');
+          }
+          if (u.alive) killAc(W, u, '플레이어와 공중 충돌');
+        } else {
+          if (u.cred && u.cred.by === 'player' && v.side === 1) {
+            v.cred = Object.assign({}, u.cred);
+            v.pDmg = v.pDmg || {};
+            v.pDmg.player = Math.max(v.pDmg.player || 0, v.hpMax || 100);
+            call(W, 'MID-AIR COLLISION — CHAIN KILL!', '#7dff8a');
+          }
+          if (v.kind === 'bomber' && u.vel && V.len(u.vel) > 0.1) {
+            v._lastHitFromDir = V.norm(V.mul(u.vel, -1));
+          }
+          killAc(W, v, '추락 기체 공중 충돌 (연쇄 격추)');
+          if (u.alive) killAc(W, u, '추락 중 공중 충돌');
+        }
+        break;
+      }
+    }
+  }
+}
+
+// 손상된 적기·윙맨의 3D 연기·화염 파티클 방출
+function stepAirDamageFx(W, dt) {
+  if (!W || !W.fx) return;
+  const units = [...(W.bombers || []), ...(W.escorts || []), ...(W.wingmen || [])];
+  for (const a of units) {
+    if (!a || !a.alive || !a.subsys) continue;
+    const sys = a.subsys;
+    const maxDmg = Math.max(sys.engL.ratio, sys.engR.ratio, sys.fuselage.ratio, sys.wingL.ratio, sys.wingR.ratio);
+    const hasFire = sys.engL.dead || sys.engR.dead || sys.wingL.dead || sys.wingR.dead || sys.fuselage.ratio >= 0.65;
+    if (maxDmg < 0.35 && !hasFire && !a.crippledSpin && !a.flameout) continue;
+    a.smokeAcc = (a.smokeAcc || 0) + dt;
+    const interval = hasFire ? 0.08 : 0.14;
+    if (a.smokeAcc < interval) continue;
+    a.smokeAcc = 0;
+    if (W.fx.length >= 240) continue;
+    const af = a.f || [0, 0, 1], ar = a.r || [1, 0, 0];
+    let emitPos = V.madd(a.pos, af, -5.5);
+    if (sys.wingL.dead && !sys.engL.dead && !sys.engR.dead) emitPos = V.madd(a.pos, ar, -2.4);
+    else if (sys.wingR.dead && !sys.engL.dead && !sys.engR.dead) emitPos = V.madd(a.pos, ar, 2.4);
+    else if (sys.engL.dead && !sys.engR.dead) emitPos = V.add(V.madd(a.pos, af, -6.5), V.mul(ar, -1.2));
+    else if (sys.engR.dead && !sys.engL.dead) emitPos = V.add(V.madd(a.pos, af, -6.5), V.mul(ar, 1.2));
+    W.fx.push({
+      type: 'dmgSmoke',
+      pos: [emitPos[0] + rsym(0.8), emitPos[1] + rsym(0.8), emitPos[2] + rsym(0.8)],
+      t: 0,
+      dur: hasFire ? 1.5 : 1.15,
+      r0: hasFire ? 2.6 : 1.8,
+      r1: hasFire ? 15 : 10,
+      dark: hasFire ? 0.85 : 0.62,
+    });
+    if (hasFire && W.fx.length < 240) {
+      W.fx.push({
+        type: 'dmgFire',
+        pos: emitPos.slice(),
+        t: 0,
+        dur: 0.28,
+        r0: 2.2,
+        r1: 5.8,
+      });
+    }
+  }
+}
+
 // ---------- 항모 착함 광학유도장치(IFLOLS) 계산 및 1~5번 어레스팅 와이어 / 볼터(BOLTER) 판정 ----------
 function getActiveCarrierPos(W) {
   if (!W) return null;
@@ -12626,7 +16113,7 @@ function awardEquippedWeaponMasteryBonus(W, P, bonusPts) {
   const equippedFams = new Set();
   if (P.slot1 === 'mica_ir' || P.slot1 === 'mica_ir_ng') equippedFams.add('mica_ir');
   if (P.slot2 === 'mica_em' || P.slot2 === 'mica_em_ng') equippedFams.add('mica_em');
-  else if (P.slot2 === 'aim120d' || (P.st && P.st.aim120 > 0) || (P.ac.loadouts && P.ac.loadouts[0] && P.ac.loadouts[0].aim120 > 0)) equippedFams.add('aim120');
+  else if (P.slot2 === 'aim120d' || P.slot2 === 'r77m' || (P.st && P.st.aim120 > 0) || (P.ac.loadouts && P.ac.loadouts[0] && P.ac.loadouts[0].aim120 > 0)) equippedFams.add('aim120');
   if (P.slot3 === 'aim7p' || (!P.slot3 && ((P.st && P.st.aim7 > 0) || (P.ac.loadouts && P.ac.loadouts[0] && P.ac.loadouts[0].aim7 > 0)))) equippedFams.add('aim7');
 
   const awarded = [];
@@ -12763,8 +16250,10 @@ function executeEmergencyJettison(W, p) {
 
   const droppedNames = [];
   if (p.hasDropTank) {
-    droppedNames.push(`보조 연료탱크 x2 (잔여 ${Math.round(p.extFuel || 0)}lb)`);
+    const dtCnt = p.dropTankCount || (typeof DROP_TANK_SPEC !== 'undefined' ? DROP_TANK_SPEC.count : 2);
+    droppedNames.push(`보조 연료탱크 x${dtCnt} (잔여 ${Math.round(p.extFuel || 0)}lb)`);
     p.hasDropTank = false;
+    p.dropTankCount = 0;
     p.extFuel = 0;
   }
 
@@ -12792,6 +16281,22 @@ function executeEmergencyJettison(W, p) {
   }
   p.bombArms = [];
   p.jettisonDone = true;
+
+  // 커스텀 파일런 모드: 투하된 공대지 무장·보조연료탱크의 파일런 잔여 수량 제거 후 무게중심·동적 스텔스 RCS 즉시 재계산
+  if (p.pylonItems && p.pylonItems.length) {
+    const jettCats = new Set(['droptank', 'bomb', 'glide', 'agm', 'kab500', 'kh59', 'cruise', 'kh29', 'kh47', 'ashm', 'arm', 'torpedo', 'asroc']);
+    for (const it of p.pylonItems) {
+      if (jettCats.has(it.cat)) it.qty = 0;
+    }
+    if (p.variantAmmo) {
+      for (const vk of ['bomb', 'glide', 'agm', 'arm', 'cruise']) {
+        if (p.variantAmmo[vk]) {
+          for (const sub of Object.keys(p.variantAmmo[vk])) p.variantAmmo[vk][sub] = 0;
+        }
+      }
+    }
+    recalcPlayerPylonState(p);
+  }
 
   // 투하된 외부 무장/연료탱크가 기체 하부에서 분리되어 낙하하는 시각 이펙트 생성
   if (!W.jettisonObjs) W.jettisonObjs = [];
@@ -12840,9 +16345,10 @@ function stepJettisonHold(W, p, wantHoldJ, dt) {
       }
     }
   } else {
-    // J키를 짧게 탭(0.28초 미만)하고 뗐을 때 EA-18G 전자전기라면 기존 재밍 포드 가동 지원
-    if (p.jettisonHoldT > 0 && p.jettisonHoldT < 0.28 && !p._jettisonTriggeredThisHold && p.ac && p.ac.hasJammer) {
-      toggleJam(W);
+    // J키를 짧게 탭(0.28초 미만)하고 뗐을 때 EA-18G 전자전기라면 재밍 포드, 예인형 레이더 디코이 보유 기체(B-1B/EF2000/F/A-18E)라면 디코이 전개!
+    if (p.jettisonHoldT > 0 && p.jettisonHoldT < 0.28 && !p._jettisonTriggeredThisHold) {
+      if (p.ac && p.ac.hasJammer) toggleJam(W);
+      else if (p.ac && p.ac.towedDecoy) toggleTowedDecoy(W);
     }
     p.jettisonHoldT = 0;
     p._jettisonTriggeredThisHold = false;
@@ -12856,6 +16362,19 @@ function toggleTfrMode(W) {
   if (!(typeof hasTfrSystem === 'function' && hasTfrSystem(p.ac))) {
     msg(W, `${p.ac.name} 기체에는 지형추적 레이더(TFR) 자동 초저공 비행 모드가 탑재되어 있지 않습니다 (Su-24M / Su-34 / 가상 기체 전용)`, 2.5);
     return;
+  }
+  if (!p.tfrOn) {
+    const sys = p.subsys;
+    if (sys && sys.radome && sys.radome.dead) {
+      call(W, 'TFR FAIL — RADOME DESTROYED', '#ff4a4a');
+      msg(W, '레이돔이 완파되어 지형추적 레이더(TFR)를 가동할 수 없습니다 (기지 수리 필요)', 2.8);
+      return;
+    }
+    if (sys && sys.computer && sys.computer.dead) {
+      call(W, 'TFR FAIL — FCS COMPUTER DESTROYED', '#ff3355');
+      msg(W, '비행제어 컴퓨터(FCS)가 완파되어 지형추적 레이더(TFR)를 가동할 수 없습니다 (기지 수리 필요)', 2.8);
+      return;
+    }
   }
   p.tfrOn = !p.tfrOn;
   if (p.tfrOn) {
@@ -12884,10 +16403,34 @@ function getCanyonTravelSign(W, dirZ) {
 // 특정 지점(wx, wz)과 현재 진행 방향(dirX, dirZ)에서 가장 안전하고 낮은 최적 진입 방향(산능선 회피/계곡·협곡 중심선 유도)과 권장 롤(뱅크) 각도를 계산
 // 좌표계 규약: bestAng > 0 = 기수 좌선회(LEFT), bestAng < 0 = 기수 우선회(RIGHT)
 // 뱅크 규약: bankRad > 0 = 좌뱅크(p.r[1] > 0, wingR.y > 0), bankRad < 0 = 우뱅크(p.r[1] < 0, wingR.y < 0)
-function sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, stepIdx) {
+function sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, stepIdx, destPt) {
   const targetAgl = (typeof TFR_SPEC !== 'undefined' && TFR_SPEC.targetAGL) || 100;
   const canyonActive = isCanyonTerrainActive(W) && typeof canyonCenterX === 'function';
   let bestAng = 0;
+
+  // 전술 지도 핑(destPt)이 지정되어 있고 스텝 1회 거리 이내로 근접했다면 최종 목적지 상공에서 리본을 종결
+  if (!canyonActive && destPt) {
+    const dxG = destPt[0] - wx, dzG = destPt[2] - wz;
+    const dGoal = Math.hypot(dxG, dzG);
+    if (dGoal <= stepD * 1.15) {
+      const gx = dGoal > 1e-3 ? (dxG / dGoal) : dirX;
+      const gz = dGoal > 1e-3 ? (dzG / dGoal) : dirZ;
+      const crossY = dirX * gz - dirZ * gx;
+      const dot = clamp(dirX * gx + dirZ * gz, -1, 1);
+      const turnRad = clamp(Math.atan2(crossY, dot), -34 * D2R, 34 * D2R);
+      const gH = Math.max(0, terrainH(destPt[0], destPt[2]));
+      const bankRad = clamp(turnRad * 2.35, -62 * D2R, 62 * D2R);
+      return {
+        pos: [destPt[0], gH + targetAgl, destPt[2]],
+        dirX: gx,
+        dirZ: gz,
+        turnRad,
+        bankRad,
+        groundH: gH,
+        reachedDest: true,
+      };
+    }
+  }
 
   if (canyonActive) {
     // 협곡 지형(미션 6 진입/복귀 & 아레나 협곡): 진행 방향 기준 전방 협곡 중심선 곡률을 따라 좌/우 진입 각도 산출
@@ -12903,9 +16446,20 @@ function sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, stepI
     const dot = clamp(dirX * idealDir[0] + dirZ * idealDir[2], -1, 1);
     bestAng = clamp(Math.atan2(crossY, dot), -34 * D2R, 34 * D2R);
   } else {
-    // 일반 산악 / 미션 4.5 블랙 마운틴(역원뿔 레이더 회피 포함): 전방 부채꼴(-32° ~ +32°)을 스캔해 지형 고도와 레이더 위협이 가장 낮은 계곡 진입로 탐색
+    // 일반 산악 / 미션 4.5 블랙 마운틴(역원뿔 레이더 회피 포함) + 전술 지도 핑 목적지 유도:
+    // 전방 부채꼴(-32° ~ +32°)을 스캔해 지형 고도·레이더 위협을 피하면서 최종 목적지 핑(destPt) 방향으로 수렴
     let bestCost = Infinity;
     const failCnt = (W.player && W.player.pal) ? W.player.pal.failCount : 0;
+    let goalDirX = 0, goalDirZ = 0, goalWeight = 0;
+    if (destPt) {
+      const dxG = destPt[0] - wx, dzG = destPt[2] - wz;
+      const dGoal = Math.hypot(dxG, dzG);
+      if (dGoal > 1e-2) {
+        goalDirX = dxG / dGoal;
+        goalDirZ = dzG / dGoal;
+        goalWeight = dGoal < 2500 ? 18.0 : 12.5;
+      }
+    }
     for (let deg = -32; deg <= 32; deg += 4) {
       const rad = deg * D2R;
       const ca = Math.cos(rad), sa = Math.sin(rad);
@@ -12916,7 +16470,13 @@ function sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, stepI
       const h1 = terrainH(tx1, tz1), h2 = terrainH(tx2, tz2);
 
       // 지형 고도 비용 + 직진 유지 선호 비용
-      let cost = h1 * 1.1 + h2 * 1.35 + Math.abs(deg) * 5.2;
+      let cost = h1 * 1.1 + h2 * 1.35 + Math.abs(deg) * (goalWeight > 0 ? 2.4 : 5.2);
+
+      // 전술 지도 핑(최종 목적지) 방위 편차 비용: 지형·레이더를 회피하면서도 핑을 향해 부드럽게 커브 유도
+      if (goalWeight > 0) {
+        const angToGoalDeg = Math.acos(clamp(nx * goalDirX + nz * goalDirZ, -1, 1)) * R2D;
+        cost += angToGoalDeg * goalWeight;
+      }
 
       // 미션 4.5에서는 레이더 역원뿔 내부로 들어가는 방향에 큰 페널티를 부여해 띠가 자동으로 레이더 사각지대 골짜기로 휘어지게 함!
       if (W.mission === 5.5 && !W.b61Detonated) {
@@ -12977,6 +16537,7 @@ function sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, stepI
     turnRad: bestAng,
     bankRad,
     groundH: gH,
+    reachedDest: false,
   };
 }
 
@@ -12988,11 +16549,31 @@ function updateTfrRibbon(W, p) {
   // 기체 날개폭(wingspan)을 기체 주익 면적(p.ac.S)으로부터 실측 비례 산출 (반폭 halfSpan: 약 7.5m ~ 11.5m)
   const halfSpan = clamp(Math.sqrt((p.ac.S || 45) * 3.4) * 0.55, 7.5, 12.0);
   const canyonActive = isCanyonTerrainActive(W) && typeof canyonCenterX === 'function';
+  const destPt = (p.kh29Pt && Array.isArray(p.kh29Pt) && p.kh29Pt.length >= 3) ? p.kh29Pt : null;
+
+  // 전술 지도 핑(최종 목적지) 거리·방위 및 도달 판정 갱신
+  if (destPt) {
+    const dxD = destPt[0] - p.pos[0], dzD = destPt[2] - p.pos[2];
+    const distD = Math.hypot(dxD, dzD);
+    p.tfrDestDist = distD;
+    p.tfrDestBrg = ((Math.atan2(dxD, dzD) * R2D) + 360) % 360;
+    if (p.tfrOn && distD < 450 && !p.tfrDestReached) {
+      p.tfrDestReached = true;
+      if (typeof msg === 'function') msg(W, 'TFR: 전술 지도 지정 목표 지점(PING) 도달', 2.6);
+    }
+  } else {
+    p.tfrDestDist = null;
+    p.tfrDestBrg = null;
+    p.tfrDestReached = false;
+  }
 
   const hf = V.norm([p.f[0], 0, p.f[2]]);
   let dirX = hf[0] || 0, dirZ = hf[2] || 1;
   if (Math.hypot(dirX, dirZ) < 1e-3) { dirX = 0; dirZ = 1; }
-  const canyonDirSign = canyonActive ? getCanyonTravelSign(W, dirZ) : 1;
+  let canyonDirSign = canyonActive ? getCanyonTravelSign(W, dirZ) : 1;
+  if (canyonActive && destPt && Math.abs(destPt[2] - p.pos[2]) > 350) {
+    canyonDirSign = destPt[2] >= p.pos[2] ? 1 : -1;
+  }
 
   let wx = p.pos[0], wz = p.pos[2];
   const floorH = (typeof MISSION4 !== 'undefined' && MISSION4.floorH != null) ? MISSION4.floorH : 60;
@@ -13014,7 +16595,7 @@ function updateTfrRibbon(W, p) {
 
   let smoothBank = 0;
   for (let i = 1; i <= steps; i++) {
-    const st = sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, i);
+    const st = sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, i, destPt);
     wx = st.pos[0]; wz = st.pos[2];
     dirX = st.dirX; dirZ = st.dirZ;
     smoothBank = (i === 1) ? st.bankRad : (smoothBank * 0.45 + st.bankRad * 0.55);
@@ -13032,7 +16613,9 @@ function updateTfrRibbon(W, p) {
       bankDeg: smoothBank * R2D,
       turnDeg: st.turnRad * R2D,
       groundH: st.groundH,
+      reachedDest: !!st.reachedDest,
     });
+    if (st.reachedDest) break;
   }
 
   p.tfrRibbon = ribbon;
@@ -13202,6 +16785,11 @@ function stepUav45SuperAgility(W, u, dt) {
     if (u.isX40TlsUav) {
       // 저출력 TLS는 광속 직사 무장이므로 표적 중심을 직접 지향
       wantDir = tlsDirectDir;
+    } else if (u.isRavenPlslUav) {
+      const pSpd = S.plslSpeed || 2600;
+      const tof = clamp(d / pSpd, 0, 1.2);
+      const leadPt = V.madd(T.pos, T.vel || ZERO, tof);
+      wantDir = V.norm(V.sub(leadPt, u.pos));
     } else {
       const tof = clamp(d / GUN_MUZZLE, 0, 1.5);
       const leadPt = V.add(V.madd(T.pos, V.sub(T.vel || ZERO, u.vel), tof), [0, 0.5 * G0 * tof * tof, 0]);
@@ -13210,18 +16798,51 @@ function stepUav45SuperAgility(W, u, dt) {
 
     const offBore = V.angle(dir, wantDir);
     const tSpd = V.len(T.vel || ZERO);
-    if (d > (u.isX40TlsUav ? 2800 : 2400)) {
+    if (d > ((u.isX40TlsUav || u.isRavenPlslUav) ? 2800 : 2400)) {
       targetSpd = S.maxSpd || 580;
     } else if (offBore > 38 * D2R) {
       targetSpd = S.minSpd || 135;
       maxTurnRate = (S.evadeTurnDeg || 245) * 0.9 * D2R;
-    } else if (d < (u.isX40TlsUav ? 580 : 420)) {
+    } else if (d < ((u.isX40TlsUav || u.isRavenPlslUav) ? 580 : 420)) {
       targetSpd = Math.max(S.minSpd || 135, tSpd * 0.95);
     } else {
       targetSpd = Math.max(S.cornerSpd || 195, tSpd + 45);
     }
 
-    if (u.isX40TlsUav) {
+    if (u.isRavenPlslUav) {
+      // ADF-11F PLSL Weapon UAV: 사거리 2.6km · 정면 ±18° 내 4연발 청백색 PLSL 펄스 레이저 자율 점사
+      if (!u.ravenPlsl) u.ravenPlsl = { burstLeft: 0, burstT: 0, cd: 0 };
+      const rp = u.ravenPlsl;
+      if (rp.cd > 0) rp.cd = Math.max(0, rp.cd - dt);
+      if (rp.burstT > 0) rp.burstT = Math.max(0, rp.burstT - dt);
+      const pRange = S.plslRange || 2600;
+      const pCone = (S.plslConeDeg || 18) * D2R;
+      const inArc = d <= pRange && offBore <= pCone && hasLOS(u.pos, T.pos);
+      if (rp.burstLeft <= 0 && rp.cd <= 0 && inArc) {
+        rp.burstLeft = S.plslBurstN || 4;
+        rp.burstT = 0;
+      }
+      if (rp.burstLeft > 0 && rp.burstT <= 0 && inArc) {
+        const pSpd = S.plslSpeed || 2600;
+        const shotDir = V.norm(V.add(V.add(wantDir, V.mul(u.r || [1, 0, 0], rsym(0.002))), V.mul(u.u || [0, 1, 0], rsym(0.002))));
+        W.bullets.push({
+          pos: V.madd(u.pos, dir, 5),
+          vel: V.mul(shotDir, pSpd),
+          t: 0, life: pRange / pSpd,
+          side: 0, dmg: S.plslDmg || 28, splashR: 0, splashDmg: 0, isDu: false,
+          isPlsl: true, isPulseLaser: true, noGravity: true,
+          src: 'PLSL Weapon UAV',
+          owner: u, ownerId: u.id, ownerName: u.code || 'WPN-UAV',
+          alive: true, wing: u, wingMul: 1.0,
+        });
+        rp.burstLeft--;
+        if (rp.burstLeft > 0) rp.burstT = S.plslBurstInt || 0.08;
+        else rp.cd = S.plslCooldown || 1.25;
+      } else if (!inArc && rp.burstLeft > 0) {
+        rp.burstLeft = 0;
+        rp.cd = Math.max(rp.cd, (S.plslCooldown || 1.25) * 0.5);
+      }
+    } else if (u.isX40TlsUav) {
       // X-40 TLS UAV: 장탄 무제한 저출력 TLS (사거리 3.2km · 정면 ±20° · 2.2초 연속 × 65 DPS · 냉각 2.4초)
       const tlsRange = S.tlsRange || 3200;
       const tlsCone = (S.tlsConeDeg || 20) * D2R;
@@ -13520,7 +17141,257 @@ function buildMission8(W, opt) {
 
   W.xanxus = xb;
   W.phase = 'XANXUS_BLOCKADE';
+  startXanxusIntroCutscene(W);
+}
+
+// =====================================================================
+// SP3 (Mission 9): 에이스 컴뱃 8 오마주 오프닝 컷신 — 타르판급 육상전함 '잔자스' 출현 & 레일건 일제사격 & 안티레인 돌입
+// =====================================================================
+function startXanxusIntroCutscene(W) {
+  const xb = W && W.xanxus;
+  if (!xb || xb.introCutscenePlayed) return;
+  xb.introCutscenePlayed = true;
+  const prevPhase = W.phase || 'XANXUS_BLOCKADE';
+  W.phase = 'CUTSCENE';
+
+  const camPos = xanxusToWorld(xb, [-120, 26, 420]);
+  const lookAt = xanxusToWorld(xb, [0, 28, 120]);
+  const cf = V.norm(V.sub(lookAt, camPos));
+  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+
+  W.cutscene = {
+    key: 'xanxus_intro',
+    mode: 'xanxus_intro',
+    skippable: true,
+    prevPhase,
+    t: 0,
+    dur: 14.5,
+    origXanxusPos: xb.pos.slice(),
+    chargeFrac: 0,
+    firedRg1: false,
+    firedRg2: false,
+    beats: {},
+    dustPlumes: [],
+    shockRings: [],
+    actors: [],
+    cam: { pos: camPos, f: cf, r: cr, u: V.cross(cf, cr) },
+  };
+  stepXanxusIntroCutscene(W, 0);
+}
+
+function finishXanxusIntroCutscene(W) {
+  const cs = W && W.cutscene, xb = W && W.xanxus;
+  if (!cs || cs.mode !== 'xanxus_intro') return;
+  W.cutscene = null;
+  W.flash = 0;
+  if (xb) {
+    xb.introCutscenePlayed = true;
+    if (cs.origXanxusPos) xb.pos = cs.origXanxusPos.slice();
+    for (const part of (xb.parts || [])) {
+      part.pos = xanxusToWorld(xb, part.relPos);
+      if (part.wpnKind === 'railgun') {
+        part.rgState = 'IDLE';
+        part.rgTimer = 0;
+        part.rgCd = 4.0 + (part.partKey === 'X_RG2' ? 5.0 : 0);
+        part.rgAimDir = [0, 0.25, -1];
+      }
+    }
+  }
+  W.phase = cs.prevPhase || 'XANXUS_BLOCKADE';
+  call(W, 'OPERATION IRON TOMB — ENGAGE XANXUS!', '#ffd24a');
   msg(W, 'SP3 육상 전함 절대 저지선: 폭탄·공대지 미사일로 잔자스의 사이드 스커트 4곳을 뜯어내고 보조 무한궤도 8개를 파괴하라! (남쪽 8km 기지 착륙 재보급 가능)', 9);
+}
+
+function stepXanxusIntroCutscene(W, dt) {
+  const cs = W && W.cutscene, xb = W && W.xanxus, P = W && W.player;
+  if (!cs || !xb || cs.mode !== 'xanxus_intro') return;
+  cs.t += dt;
+  const t = cs.t;
+  if (typeof stepRadio === 'function') stepRadio(W, dt);
+  if (W.flash > 0) W.flash = Math.max(0, W.flash - dt * 1.45);
+  for (const f of W.fx) f.t += dt;
+  W.fx = W.fx.filter((f) => f.t < (f.dur || 2.8));
+  for (const ring of cs.shockRings) ring.t += dt;
+  cs.shockRings = cs.shockRings.filter((ring) => ring.t < 1.45);
+
+  const setLookCam = (pos, target) => {
+    const cf = V.norm(V.sub(target, pos));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+    cs.cam = { pos: pos.slice(), f: cf, r: cr, u: V.cross(cf, cr) };
+  };
+
+  // 잔자스가 흙먼지를 가르며 육중하게 남하 (Cut 1~3)
+  if (t < 10.8 && dt > 0) {
+    xb.pos[2] -= 22 * dt;
+    xb.pos[1] = terrainH(xb.pos[0], xb.pos[2]);
+    for (const part of xb.parts) part.pos = xanxusToWorld(xb, part.relPos);
+  }
+
+  // 궤도 주변 황토 먼지구름 생성 및 업데이트
+  if (t < 10.8 && dt > 0 && (((t * 14) | 0) !== (((t - dt) * 14) | 0))) {
+    for (const side of [-1, 1]) {
+      const dp = xanxusToWorld(xb, [side * (36 + rnd() * 14), 5 + rnd() * 8, rsym(170)]);
+      cs.dustPlumes.push({ pos: dp, vel: [side * (6 + rnd() * 6), 5 + rnd() * 6, 12 + rnd() * 10], r: 16 + rnd() * 12, t: 0, dur: 2.8 });
+    }
+  }
+  for (const d of cs.dustPlumes) {
+    d.t += dt;
+    d.pos[0] += d.vel[0] * dt;
+    d.pos[1] += d.vel[1] * dt;
+    d.pos[2] += d.vel[2] * dt;
+    d.r += 14 * dt;
+  }
+  cs.dustPlumes = cs.dustPlumes.filter((d) => d.t < d.dur);
+
+  const rg1 = xb.parts.find((p) => p.partKey === 'X_RG1');
+  const rg2 = xb.parts.find((p) => p.partKey === 'X_RG2');
+
+  // [Cut 1: 0.0 ~ 4.0s] 흙먼지 속 468m 타르판급 육상전함 잔자스 출현 (로우 앵글)
+  if (t < 4.0) {
+    cs.actors = [];
+    const f1 = clamp(t / 4.0, 0, 1);
+    const camPos = xanxusToWorld(xb, [-135 + f1 * 48, 22 + f1 * 24, 430 - f1 * 105]);
+    const lookAt = xanxusToWorld(xb, [0, 26 + f1 * 12, 130 - f1 * 40]);
+    setLookCam(camPos, lookAt);
+    if (dt > 0 && (((t * 4) | 0) !== (((t - dt) * 4) | 0))) {
+      triggerCamShake(W, 0.24, 0.28);
+    }
+    if (t >= 0.35 && !cs.beats.b1) {
+      cs.beats.b1 = true;
+      pushCutsceneRadio(W, 'AWACS 벨루가', '지진파 규모의 거대 열원 반응… 흙먼지 너머로 타르판급 육상전함 「잔자스」가 밀고 내려온다!', 3.4, true);
+      if (typeof beep === 'function') beep(110, 0.28, 0.04);
+    }
+    return;
+  }
+
+  // [Cut 2: 4.0 ~ 7.5s] 함교 & 전·후방 3연장 레일건 주포탑 기동 및 충전 아크
+  if (t < 7.5) {
+    const f2 = clamp((t - 4.0) / 3.5, 0, 1);
+    cs.chargeFrac = f2;
+    const aimDir = V.norm([0.14 * (1 - f2), 0.14 + f2 * 0.32, -0.98 + f2 * 0.10]);
+    for (const rg of [rg1, rg2]) {
+      if (!rg) continue;
+      rg.rgState = 'CHARGE';
+      rg.rgTimer = Math.max(0.2, 3.5 * (1 - f2));
+      rg.rgAimDir = aimDir.slice();
+    }
+    const camPos = xanxusToWorld(xb, [118 - f2 * 30, 56 + f2 * 36, 250 - f2 * 160]);
+    const lookAt = xanxusToWorld(xb, [0, 34, 95 - f2 * 85]);
+    setLookCam(camPos, lookAt);
+    if (dt > 0 && rg1 && (((t * 14) | 0) !== (((t - dt) * 14) | 0))) {
+      W.fx.push({ type: 'boom', pos: [rg1.pos[0] + rsym(10), rg1.pos[1] + 6 + rnd() * 6, rg1.pos[2] - 12], t: 1.85, big: false });
+    }
+    if (t >= 4.15 && !cs.beats.b2a) {
+      cs.beats.b2a = true;
+      pushCutsceneRadio(W, '육상전함 부장', '함장님, 전방 상공에 적 전투기 편대가 포착되었습니다!', 1.7, true);
+    }
+    if (t >= 5.75 && !cs.beats.b2b) {
+      cs.beats.b2b = true;
+      pushCutsceneRadio(W, '윌리엄 오버슈타인', '계획 변경은 없다. 주포 대공 근접신관탄, 일제 사격.', 2.2, true);
+      if (typeof beep === 'function') beep(340, 0.22, 0.04);
+    }
+    return;
+  }
+
+  // [Cut 3: 7.5 ~ 10.8s] 3연장 레일건 주포 2기 일제사격 + 충격파 링 + 상공 근접신관 공중폭발
+  if (t < 10.8) {
+    const f3 = clamp((t - 7.5) / 3.3, 0, 1);
+    const fireDir1 = V.norm([0.04, 0.42, -0.905]);
+    const fireDir2 = V.norm([-0.05, 0.46, -0.886]);
+    if (rg1) rg1.rgAimDir = fireDir1;
+    if (rg2) rg2.rgAimDir = fireDir2;
+
+    if (t >= 7.75 && !cs.firedRg1 && rg1) {
+      cs.firedRg1 = true;
+      const p0 = [rg1.pos[0], rg1.pos[1] + 6, rg1.pos[2]];
+      const p1 = V.madd(p0, fireDir1, 16000);
+      emitRailgunFx(W, { p0, p1, scale: 3.1, palette: 'xanxus_amber', dur: 2.5, owner: rg1 });
+      triggerRailgunShake(W, p0, 3.6, false);
+      W.flash = 0.62;
+      for (let k = 0; k < 4; k++) {
+        W.fx.push({ type: 'boom', pos: V.madd(p0, fireDir1, 22 + k * 28), t: 0, big: true });
+      }
+      cs.shockRings.push(
+        { pos: V.madd(p0, fireDir1, 35), t: 0, maxR: 135, dir: fireDir1.slice() },
+        { pos: V.madd(p0, fireDir1, 120), t: -0.14, maxR: 105, dir: fireDir1.slice() }
+      );
+      if (typeof beep === 'function') beep(75, 0.36, 0.06);
+    }
+    if (t >= 8.28 && !cs.firedRg2 && rg2) {
+      cs.firedRg2 = true;
+      const p0 = [rg2.pos[0], rg2.pos[1] + 6, rg2.pos[2]];
+      const p1 = V.madd(p0, fireDir2, 16000);
+      emitRailgunFx(W, { p0, p1, scale: 3.0, palette: 'xanxus_amber', dur: 2.5, owner: rg2 });
+      triggerRailgunShake(W, p0, 3.4, false);
+      W.flash = 0.55;
+      for (let k = 0; k < 3; k++) {
+        W.fx.push({ type: 'boom', pos: V.madd(p0, fireDir2, 24 + k * 32), t: 0, big: true });
+      }
+      // 상공 근접신관 공중폭발 연출
+      const airBurst1 = V.madd(p0, fireDir2, 1150);
+      const airBurst2 = V.madd(p0, fireDir1, 1450);
+      W.fx.push({ type: 'boom', pos: airBurst1, t: 0, big: true });
+      W.fx.push({ type: 'boom', pos: airBurst2, t: 0.1, big: true });
+      cs.shockRings.push(
+        { pos: V.madd(p0, fireDir2, 35), t: 0, maxR: 130, dir: fireDir2.slice() },
+        { pos: airBurst1, t: -0.12, maxR: 165, dir: fireDir2.slice() }
+      );
+      if (typeof beep === 'function') beep(68, 0.38, 0.06);
+    }
+    if (t >= 8.65 && !cs.beats.b3) {
+      cs.beats.b3 = true;
+      pushCutsceneRadio(W, "안티레인 4 '로벨라'", '으억…! 방금 스친 것 같아! 저 3연장 주포 탄도 안에 들어가면 끝장이야!', 2.6, true);
+    }
+
+    const camPos = xanxusToWorld(xb, [-108 - f3 * 45, 52 + f3 * 45, 225 - f3 * 65]);
+    const lookAt = xanxusToWorld(xb, [0, 38 + f3 * 220, 145 + f3 * 620]);
+    setLookCam(camPos, lookAt);
+    return;
+  }
+
+  // [Cut 4: 10.8 ~ 14.5s] 남쪽 상공 안티레인 편대 4기 급강하 돌입 + OPERATION IRON TOMB 타이틀
+  {
+    const lt = t - 10.8;
+    const f4 = clamp(lt / 3.7, 0, 1);
+    const pKey = (P && P.ac && P.ac.key) ? P.ac.key : 'f15ex';
+    const leadZ = 8200 + lt * 290;
+    const leadY = 1920 - f4 * 180;
+    const flyDir = V.norm([0, -0.11, 1]);
+    let arR = V.norm(V.cross([0, 1, 0], flyDir)), arU = V.cross(flyDir, arR);
+    const bank = Math.sin(f4 * Math.PI) * 14 * D2R;
+    arR = rotV(arR, flyDir, bank); arU = rotV(arU, flyDir, bank);
+
+    const form = [
+      { key: pKey,  col: [130, 150, 175], dx: 0,   dy: 0,   dz: 0 },
+      { key: 'ea18g', col: [115, 138, 165], dx: -44, dy: 8,   dz: -38 },
+      { key: 'f16v',  col: [120, 144, 170], dx: 44,  dy: 6,   dz: -36 },
+      { key: 'f35c',  col: [96, 112, 130],  dx: 84,  dy: 14,  dz: -74 },
+    ];
+    if (!cs.arTrails) cs.arTrails = [[], [], [], []];
+    const actors = [];
+    for (let i = 0; i < form.length; i++) {
+      const fm = form[i];
+      const pos = [fm.dx, leadY + fm.dy, leadZ + fm.dz];
+      if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+        cs.arTrails[i].push(pos.slice());
+        if (cs.arTrails[i].length > 26) cs.arTrails[i].shift();
+      }
+      actors.push({ modelKey: fm.key, col: fm.col, pos, f: flyDir, r: arR, u: arU, ab: true, trail: cs.arTrails[i] });
+    }
+    cs.actors = actors;
+
+    const camPos = [115 - f4 * 55, leadY + 34 - f4 * 20, leadZ + 175 - f4 * 90];
+    setLookCam(camPos, [0, leadY - 6, leadZ + 20]);
+
+    if (t >= 11.05 && !cs.beats.b4) {
+      cs.beats.b4 = true;
+      pushCutsceneRadio(W, "안티레인 1 '루니샤'", '안티레인 편대, 양현 사이드 스커트부터 뜯어냅니다. 전 기체, 돌입!', 3.2, true);
+    }
+  }
+
+  if (t >= cs.dur) {
+    finishXanxusIntroCutscene(W);
+  }
 }
 
 // 미션 8 중간 이벤트: 조커 편대(JOKER 1~4) 단독 합류!
@@ -13597,6 +17468,7 @@ function stepXanxus(W, dt) {
     xb.aceSpawned = true;
     const ace = mkEscort('15', [xb.pos[0] - 2800, 2600, xb.pos[2] + 3500], 1, [0, 0, -1]);
     ace.ace = 'su35';
+    ace.isMolido = true;
     ace.code = '35S';
     ace.callsign = 'SPIDER 1 "MOLIDO"';
     ace.hp = ace.hpMax = 280;
@@ -13859,6 +17731,82 @@ function chandToWorld(ch, rel) {
   return [ch.pos[0] + rel[0], ch.pos[1] + rel[1], ch.pos[2] + rel[2]];
 }
 
+// 경사 주포신(13° 상향, 길이 3,800m) 단일 좌표계 유틸리티 (렌더링·충돌·타격판정·컷신 100% 공유)
+function getChandBarrelBasis(ch) {
+  const B = (typeof MISSION9 !== 'undefined' && MISSION9.barrel) || {
+    originRel: [0, 165, 1250], length: 3800, pitchDeg: 13.0, halfW: 68, halfH: 46, wallThick: 22, coreS: 260,
+  };
+  const rad = (B.pitchDeg || 13.0) * D2R;
+  const sinP = Math.sin(rad), cosP = Math.cos(rad);
+  const cx = ch ? ch.pos[0] : 0, cy = ch ? ch.pos[1] : 0, cz = ch ? ch.pos[2] : 22000;
+  const oRel = B.originRel || [0, 165, 1250];
+  return {
+    B,
+    origin: [cx + oRel[0], cy + oRel[1], cz + oRel[2]],
+    axis: [0, sinP, -cosP],   // 후미 약실(s=0) -> 남쪽 고공 포구(s=length) 단위벡터
+    up:   [0, cosP,  sinP],   // 포신 바닥 수직 상방 단위벡터
+    right: [1, 0, 0],
+    sinP, cosP,
+    len: B.length || 3800,
+    halfW: B.halfW || 68,
+    halfH: B.halfH || 46,
+    wallT: B.wallThick || 22,
+  };
+}
+
+function chandBarrelToWorld(ch, xOff, yOff, s) {
+  const b = getChandBarrelBasis(ch);
+  return [
+    b.origin[0] + xOff,
+    b.origin[1] + b.axis[1] * s + b.up[1] * yOff,
+    b.origin[2] + b.axis[2] * s + b.up[2] * yOff,
+  ];
+}
+
+function worldToChandBarrelLocal(ch, pos) {
+  const b = getChandBarrelBasis(ch);
+  const dx = pos[0] - b.origin[0];
+  const dy = pos[1] - b.origin[1];
+  const dz = pos[2] - b.origin[2];
+  return {
+    x: dx,
+    y: dy * b.up[1] + dz * b.up[2],
+    s: dy * b.axis[1] + dz * b.axis[2],
+    basis: b,
+  };
+}
+
+// 샹들리에 상징 구조물: 포신 아래로 부채꼴처럼 펼쳐지는 12쌍(24개) 방사형 사선 지지 철골 좌표 생성
+const CHAND_STRUT_S = [460, 740, 1020, 1300, 1580, 1860, 2140, 2420, 2700, 2980, 3260, 3540];
+const CHAND_CROSSBEAM_Z = [-1140, -880, -620, -360, -100, 160, 420, 680, 940, 1180];
+const CHAND_RIB_Z = [-1350, -900, -450, 0, 450, 900, 1350];
+
+function getChandStrutPairs(ch) {
+  if (!ch) return [];
+  const cacheKey = `${ch.pos[0]}|${ch.pos[1]}|${ch.pos[2]}`;
+  if (ch._strutCacheKey === cacheKey && ch._strutCache) return ch._strutCache;
+  const b = getChandBarrelBasis(ch);
+  const cx = ch.pos[0], cy = ch.pos[1];
+  const topX = b.halfW + b.wallT - 6;
+  const topYOff = -(b.halfH + 8);
+  const pairs = [];
+  for (const s of CHAND_STRUT_S) {
+    const topL = chandBarrelToWorld(ch, -topX, topYOff, s);
+    const topR = chandBarrelToWorld(ch,  topX, topYOff, s);
+    const h = Math.max(80, topL[1] - (cy + 16));
+    const footAbsX = 185 + h * 0.44;
+    const footZ = topL[2] + 55;
+    pairs.push({
+      s,
+      topL, botL: [cx - footAbsX, cy + 16, footZ],
+      topR, botR: [cx + footAbsX, cy + 16, footZ],
+    });
+  }
+  ch._strutCacheKey = cacheKey;
+  ch._strutCache = pairs;
+  return pairs;
+}
+
 // 기체의 모든 서브시스템(조종석 포함!) 및 내구도를 100% 완전 수리하는 특수 함수
 function repairAllSubsystemsFull(P) {
   const sys = typeof initSubsystems === 'function' ? initSubsystems(P) : (P && P.subsys);
@@ -13883,8 +17831,20 @@ function buildMission9(W, opt) {
   P.onGround = false; P.gear = false; P.thr = 0.80;
   P.wsel = (P.bombType || P.hasSdb) ? 5 : (P.hasAgm || P.hasAdmm || P.hasKh29 || P.hasKh31p) ? 6 : P.hasAshm ? 9 : P.hasKh47 ? 8 : (P.hasKh69 || P.hasKh59) ? 7 : 2;
 
-  W.m55Awacs = '플라스크';
-  spawnWingmen(W, true, 3, 'f15'); // W1, W2(하부 통로 정찰 및 격추 이벤트 주역), W3
+  W.m55Awacs = '아테나';
+  spawnWingmen(W, true, 3, 'f15'); // 베이커리 편대 (BK-2 제퓨티, BK-3 칼, BK-4 제본)
+  const bkSpecs = [
+    { code: 'BK-2', label: "BAKERY 2 'JEFUTY'" },
+    { code: 'BK-3', label: "BAKERY 3 'KARL'" },
+    { code: 'BK-4', label: "BAKERY 4 'JEVON'" },
+  ];
+  for (let i = 0; i < W.wingmen.length; i++) {
+    const w = W.wingmen[i], sp = bkSpecs[i];
+    if (!sp) continue;
+    w.code = sp.code;
+    w.squadName = 'BAKERY';
+    w.squadLabel = sp.label;
+  }
   W.order = 'VIEW';
 
   const ch = {
@@ -13892,10 +17852,13 @@ function buildMission9(W, opt) {
     kind: 'chandelier',
     name: 'CHANDELIER FORTRESS',
     alive: true,
-    phase: 1,                  // 1: 주 냉각장치 10기(6기 커버), 2: 하부 탄두 운반 통로 예비 냉각장치, 3: 개방된 주포신 내부 코어
+    phase: 1,                  // 1: 주 냉각장치 10기(6기 커버), 2: 하부 탄두 운반 통로 예비 냉각장치, 3: 개방된 경사 주포신 내부 코어
     barrelOpen: false,
     barrelOpenFrac: 0,
+    introCutscenePlayed: false,
     w2CutscenePlayed: false,
+    werewolfDialogDone: false,
+    barrelEnteredDone: false,
     t: 0,
     pos: C.chandelierPos.slice(),
     vel: [0, 0, 0],
@@ -13905,8 +17868,16 @@ function buildMission9(W, opt) {
     parts: [],
   };
 
+  const bBasis = getChandBarrelBasis(ch);
+  let aaIdx = 0;
   for (const p of C.parts) {
-    const wPos = chandToWorld(ch, p.relPos);
+    let relPos = p.relPos.slice();
+    if (typeof p.barrelS === 'number') {
+      const yOff = p.partType === 'barrelCore' ? 0 : (bBasis.halfH + bBasis.wallT + 4);
+      const wp = chandBarrelToWorld(ch, 0, yOff, p.barrelS);
+      relPos = [wp[0] - ch.pos[0], wp[1] - ch.pos[1], wp[2] - ch.pos[2]];
+    }
+    const wPos = chandToWorld(ch, relPos);
     const isP2 = !!p.phase2Only;
     const isP3 = !!p.phase3Only;
     const part = mkBomber(wPos, [0, 0, -1], {
@@ -13914,6 +17885,7 @@ function buildMission9(W, opt) {
       isChandelierPart: true,
       partKey: p.key,
       partType: p.partType,
+      barrelS: typeof p.barrelS === 'number' ? p.barrelS : null,
       covered: !!p.covered,
       coverKey: p.coverKey || null,
       targetCoolKey: p.targetCoolKey || null,
@@ -13926,11 +17898,11 @@ function buildMission9(W, opt) {
       hp: p.hp,
       hpMax: p.hp,
       radius: p.radius,
-      relPos: p.relPos.slice(),
+      relPos,
       destroyed: false,
       alive: !isP2 && !isP3,
       burstT: 0,
-      coolT: rnd() * 0.8,
+      coolT: p.partType === 'chandAag' ? ((aaIdx++ % 6) * 0.32 + rnd() * 0.45) : rnd() * 0.8,
       gunAcc: 0,
     });
     part.vel = [0, 0, 0];
@@ -13938,17 +17910,37 @@ function buildMission9(W, opt) {
     W.bombers.push(part);
   }
 
-  // 상공 초계 호위기 4기 배치
-  ['15', '15', '18', '16'].forEach((code, idx) => {
-    const ep = [ch.pos[0] + (idx - 1.5) * 950, 2400, ch.pos[2] - 3200];
-    const e = mkEscort(code, ep, idx % 2 ? 1 : -1, [0, 0, -1]);
+  // 상공 초계 호위기 4기 배치 (선두 2기는 구 ESF 북해 에이스 웨어울프 편대: 1 '올레그', 2 '슈가')
+  const escortSpecs = [
+    { code: '15', werewolfId: 'oleg',  callsign: 'WEREWOLF 1 "OLEG"',  ace: 'su35', hp: 260, gMax: 10.5 },
+    { code: '15', werewolfId: 'sugar', callsign: 'WEREWOLF 2 "SUGAR"', ace: 'su35', hp: 280, gMax: 11.0 },
+    { code: '18', werewolfId: null,    callsign: null,                 ace: null,   hp: null, gMax: null },
+    { code: '16', werewolfId: null,    callsign: null,                 ace: null,   hp: null, gMax: null },
+  ];
+  escortSpecs.forEach((es, idx) => {
+    const ep = [ch.pos[0] + (idx - 1.5) * 1100, 2600, ch.pos[2] - 3800];
+    const rCode = es.werewolfId
+      ? es.code
+      : (typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, es.code, { slotIdx: idx, waveKey: 'sp4_chand_escort' }) : es.code);
+    const e = mkEscort(rCode, ep, idx % 2 ? 1 : -1, [0, 0, -1]);
+    if (es.werewolfId) {
+      e.werewolfId = es.werewolfId;
+      e.ace = es.ace;
+      e.code = '35S';
+      e.callsign = es.callsign;
+      e.hp = es.hp;
+      e.gMax = es.gMax;
+    }
     e.hfwd = [0, 0, -1]; e.hside = [1, 0, 0]; e.hunt = true; e.hpMax = e.hp;
     W.escorts.push(e);
   });
 
   W.chandelier = ch;
   W.phase = 'CHAND_COOLING';
-  msg(W, 'SP4 얼어붙은 샹들리에: 냉각 장치 10기를 모두 파괴하라! (6기는 상부 커버로 보호됨 — 저고도 측면 사격 또는 커버 파괴 / 남쪽 보급선 통과 시 완전 수리)', 9);
+  msg(W, '애프터 미션 4. 겨울의 궁전: 웨어울프 편대와 대공포 24문을 돌파해 냉각 장치 10기를 모두 파괴하라! (6기는 상부 커버 보호 / 남쪽 보급선 통과 시 완전 수리)', 9);
+
+  // SP4 미션 시작 즉시 빙하 안개 속 샹들리에 출현 -> 스타우로스 발사 4컷 인트로 컷신 재생 (14.5초 · Space/ESC 스킵 지원)
+  startM9StaurosCutscene(W);
 }
 
 // 샹들리에 부위별 타격 조건 검사 (checkAasWeaponDir 확장 연동)
@@ -13971,23 +17963,26 @@ checkAasWeaponDir = function(W, part, atkPos, atkVel) {
       }
       return { ok: true };
     }
-    // 2) 하부 탄두 운반 통로 내부의 예비 냉각 장치: 플레이어가 통로 라인(저고도 y < 95m, |x| < 110m)으로 진입해 사격해야 명중!
+    // 2) 하부 탄두 운반 통로 내부의 예비 냉각 장치: 플레이어가 통로 라인(저고도 y < 105m, |x| < 120m)으로 진입해 사격해야 명중!
     if (part.hitDirRule === 'CHAND_TRENCH') {
       const P = W.player;
-      const pInLine = P && Math.abs(P.pos[0] - ch.pos[0]) < 115 && P.pos[1] < 98;
-      const aInLine = atkPos && Math.abs(atkPos[0] - ch.pos[0]) < 85 && atkPos[1] < 85;
+      const pInLine = P && Math.abs(P.pos[0] - ch.pos[0]) < 125 && P.pos[1] < 108;
+      const aInLine = atkPos && Math.abs(atkPos[0] - ch.pos[0]) < 95 && atkPos[1] < 96;
       if (!pInLine && !aInLine) {
-        return { ok: false, reason: '하부 탄두 운반 통로(고도 72m 이하 중앙 통로) 내부로 진입해야 타격 가능' };
+        return { ok: false, reason: '하부 탄두 운반 통로(고도 88m 이하 중앙 통로) 내부로 진입해야 타격 가능' };
       }
       return { ok: true };
     }
-    // 3) 주포신 배럴 내부 코어: 포신 전면 개구부(고도 115~218m, |x| < 115m) 라인으로 진입해 사격해야 명중! (영상 17:30~17:51)
+    // 3) 경사 주포신 배럴 내부 코어: 13° 경사 포신 로컬 축 기준 포신 내부·포구 진입 라인으로 진입해 사격해야 명중!
     if (part.hitDirRule === 'CHAND_BARREL') {
       const P = W.player;
-      const pInBarrel = P && Math.abs(P.pos[0] - ch.pos[0]) < 120 && P.pos[1] >= 115 && P.pos[1] <= 218 && P.pos[2] >= MISSION9.barrel.zMouth - 900;
-      const aInBarrel = atkPos && Math.abs(atkPos[0] - ch.pos[0]) < 85 && atkPos[1] >= 120 && atkPos[1] <= 212;
+      const pLoc = P ? worldToChandBarrelLocal(ch, P.pos) : null;
+      const aLoc = atkPos ? worldToChandBarrelLocal(ch, atkPos) : null;
+      const B = (pLoc && pLoc.basis) || getChandBarrelBasis(ch);
+      const pInBarrel = !!(pLoc && Math.abs(pLoc.x) < B.halfW + 30 && Math.abs(pLoc.y) < B.halfH + 30 && pLoc.s >= 0 && pLoc.s <= B.len + 1200);
+      const aInBarrel = !!(aLoc && Math.abs(aLoc.x) < B.halfW + 16 && Math.abs(aLoc.y) < B.halfH + 16 && aLoc.s >= 0 && aLoc.s <= B.len + 800);
       if (!pInBarrel && !aInBarrel) {
-        return { ok: false, reason: '개방된 상부 주포신 배럴 입구 [ENTRY](고도 128~206m) 안으로 직접 진입해야 타격 가능' };
+        return { ok: false, reason: '개방된 경사 주포신 포구 입구 [ENTRY](남쪽 상공 고도 ~1,020m) 안으로 13° 하강 진입해야 타격 가능' };
       }
       return { ok: true };
     }
@@ -13995,7 +17990,276 @@ checkAasWeaponDir = function(W, part, atkPos, atkVel) {
   return _origCheckAasWeaponDir(W, part, atkPos, atkVel);
 };
 
-// W2 하부 탄두 운반 통로 진입 및 약점 발견 후 격추 컷신 (6.6초)
+// =====================================================================
+// [SP4 오프닝 컷신] 빙하 안개 속 샹들리에 출현 -> 스타우로스 발사 4컷 시네마틱 (14.5초 · Space/ESC 스킵 지원)
+// Cut 1 (0.0~3.8s): 극지 눈보라·빙하 안개를 뚫고 4.3km 샹들리에 요새 실루엣 출현
+// Cut 2 (3.8~7.6s): 주 냉각 장치 가동 & 3,800m 전자기 가속 레일 축전 질주
+// Cut 3 (7.6~11.2s): 초대형 경사 포구에서 스타우로스 순항미사일 초음속 발사 & 충격파
+// Cut 4 (11.2~14.5s): 베이커리 편대 4기 강하 돌입 & CHANDELIER 타이틀 카드
+// =====================================================================
+function startM9StaurosCutscene(W) {
+  const ch = W && W.chandelier;
+  if (!ch || ch.introCutscenePlayed) return;
+  ch.introCutscenePlayed = true;
+  const prevPhase = W.phase || 'CHAND_COOLING';
+  W.phase = 'CUTSCENE';
+
+  const b = getChandBarrelBasis(ch);
+  const muzzle = chandBarrelToWorld(ch, 0, 0, b.len);
+  const camPos = [ch.pos[0] + 1650, ch.pos[1] + 520, muzzle[2] - 1850];
+  const lookAt = [ch.pos[0], ch.pos[1] + 220, ch.pos[2]];
+  const cf = V.norm(V.sub(lookAt, camPos));
+  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+  const cu = V.cross(cf, cr);
+
+  // 극지방 다층 눈보라 입자 120개 시드
+  const snowflakes = [];
+  for (let i = 0; i < 120; i++) {
+    const s1 = ((i * 73 + 17) % 997) / 997;
+    const s2 = ((i * 137 + 41) % 991) / 991;
+    const s3 = ((i * 53 + 29) % 983) / 983;
+    snowflakes.push({
+      x: s1,
+      y: s2,
+      size: 1.2 + s3 * 2.6,
+      spdY: 0.10 + s3 * 0.18,
+      driftX: -0.06 - s3 * 0.11,
+      phase: s1 * Math.PI * 2,
+      depth: 0.35 + s3 * 0.65,
+    });
+  }
+
+  W.cutscene = {
+    key: 'm9_stauros',
+    mode: 'm9_stauros_intro',
+    skippable: true,
+    prevPhase,
+    t: 0,
+    dur: 14.5,
+    fired: false,
+    chargeFrac: 0,
+    stauros: null,
+    shockRings: [],
+    snowflakes,
+    radioFlags: {},
+    cam: { pos: camPos, f: cf, r: cr, u: cu },
+    actors: [],
+  };
+  if (W._scFired) W._scFired.staurosIntroCutscene = true;
+  stepM9StaurosCutscene(W, 0);
+}
+
+function finishM9StaurosCutscene(W) {
+  const cs = W && W.cutscene, ch = W && W.chandelier;
+  if (!cs || cs.mode !== 'm9_stauros_intro') return;
+  W.cutscene = null;
+  W.flash = 0;
+  if (ch) {
+    ch.introCutscenePlayed = true;
+    ch.staurosTimer = (MISSION9 && MISSION9.staurosInterval) || 56.0;
+    ch.muzzleFlashT = Math.max(ch.muzzleFlashT || 0, 0.8);
+  }
+  W.phase = cs.prevPhase || 'CHAND_COOLING';
+  call(W, 'STAUROS LAUNCHED — DESTROY ALL 10 COOLING UNITS!', '#ff5a4a');
+  msg(W, '샹들리에 주포신에서 첫 스타우로스 순항미사일이 발사되었습니다! 차기 발사를 막기 위해 주 냉각 장치 10기를 신속히 파괴하십시오!', 6.0);
+}
+
+function stepM9StaurosCutscene(W, dt) {
+  const cs = W.cutscene, ch = W.chandelier;
+  if (!cs || !ch) return;
+  cs.t += dt;
+  if (typeof stepRadio === 'function') stepRadio(W, dt);
+  for (const f of W.fx) f.t += dt;
+  W.fx = W.fx.filter((f) => f.t < (f.dur || 2.8));
+  W.flash = Math.max(0, (W.flash || 0) - dt * 1.35);
+  if (ch.muzzleFlashT > 0) ch.muzzleFlashT = Math.max(0, ch.muzzleFlashT - dt);
+
+  const t = cs.t;
+  const rf = cs.radioFlags || (cs.radioFlags = {});
+  const b = getChandBarrelBasis(ch);
+  const muzzle = chandBarrelToWorld(ch, 0, 0, b.len);
+  const setLookCam = (pos, target) => {
+    const cf = V.norm(V.sub(target, pos));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+    cs.cam = { pos, f: cf, r: cr, u: V.cross(cf, cr) };
+  };
+
+  // 무전 타임라인 (기존 SP4 베이커리 편대 / AWACS 아테나 / 베리아 사령관 톤)
+  if (t >= 0.25 && !rf.r0) {
+    rf.r0 = true;
+    pushCutsceneRadio(W, 'AWACS 아테나', "빙하 안개 전방, 목표 '샹들리에' 시인! 저 거대한 전자기 가속 포신이 도시를 조준하고 있습니다.", 3.0, true);
+  }
+  if (t >= 2.2 && !rf.r1) {
+    rf.r1 = true;
+    pushCutsceneRadio(W, "베이커리 2 '제퓨티'", '빙하 위에 세워진 4킬로미터짜리 거대 포대… 저게 인류 공동의 자산이었다고?', 2.2, true);
+  }
+  if (t >= 4.05 && !rf.r2) {
+    rf.r2 = true;
+    pushCutsceneRadio(W, '베리아 사령관', '냉각 계통 최대 출력! 스타우로스 순항미사일 장전 완료, 사출 시퀀스를 개시하라!', 2.5, true);
+  }
+  if (t >= 6.0 && !rf.r3) {
+    rf.r3 = true;
+    pushCutsceneRadio(W, '키릴 소위', '전자기 레일 축전 100퍼센트 도달. 포구 안전장치 해제합니다!', 2.0, true);
+  }
+  if (t >= 7.85 && !rf.r4) {
+    rf.r4 = true;
+    pushCutsceneRadio(W, 'AWACS 아테나', '샹들리에에서 화물 사출! 스타우로스 다탄두 순항미사일이 초음속으로 상승 중입니다!', 2.4, true);
+  }
+  if (t >= 9.65 && !rf.r5) {
+    rf.r5 = true;
+    pushCutsceneRadio(W, "베이커리 3 '칼'", '님버스 사출용 스타우로스 캡슐이야! 다음 발사가 장전되기 전에 냉각 장치를 부숴야 해!', 2.3, true);
+  }
+  if (t >= 11.45 && !rf.r6) {
+    rf.r6 = true;
+    pushCutsceneRadio(W, "베이커리 1 '멘도'", '베이커리 편대, 포메이션 FF로 돌입한다! 웨어울프와 대공 화망을 뚫고 냉각 장치를 박살내자!', 3.0, true);
+  }
+
+  // [발사 순간: t >= 7.75s] 초대형 경사 포구에서 스타우로스 순항미사일 사출 + 다중 충격파 링 + 빙금색 레일건 섬광
+  if (t >= 7.75 && !cs.fired) {
+    cs.fired = true;
+    cs.chargeFrac = 1;
+    ch.muzzleFlashT = 2.8;
+    W.flash = 0.72;
+    const launchP0 = chandBarrelToWorld(ch, 0, 0, b.len + 20);
+    const launchP1 = chandBarrelToWorld(ch, 0, 0, b.len + 26000);
+    for (let k = 0; k < 7; k++) {
+      const fp = chandBarrelToWorld(ch, rsym(32), rsym(24), b.len + 30 + k * 75);
+      W.fx.push({ type: 'boom', pos: fp, t: 0, big: true });
+    }
+    emitRailgunFx(W, { p0: launchP0, p1: launchP1, scale: 4.5, palette: 'chandelier_icegold', dur: 2.8, owner: ch });
+    triggerRailgunShake(W, launchP0, 4.2, false);
+    if (typeof SFX !== 'undefined' && SFX.railgun) SFX.railgun();
+    cs.stauros = {
+      pos: launchP0.slice(),
+      dir: b.axis.slice(),
+      speed: 780,
+      trail: [launchP0.slice()],
+    };
+    cs.shockRings = [
+      { pos: chandBarrelToWorld(ch, 0, 0, b.len + 45), t: 0, maxR: 265, dir: b.axis.slice() },
+      { pos: chandBarrelToWorld(ch, 0, 0, b.len + 160), t: -0.18, maxR: 215, dir: b.axis.slice() },
+      { pos: chandBarrelToWorld(ch, 0, 0, b.len + 310), t: -0.36, maxR: 175, dir: b.axis.slice() },
+    ];
+  }
+
+  // 스타우로스 사출 비행 업데이트
+  let stActor = null;
+  if (cs.stauros) {
+    const st = cs.stauros;
+    const flightT = Math.max(0, t - 7.75);
+    st.speed = 780 + flightT * 195;
+    const pitchUp = (13 + clamp(flightT * 2.3, 0, 12)) * D2R;
+    st.dir = [0, Math.sin(pitchUp), -Math.cos(pitchUp)];
+    st.pos = V.madd(st.pos, st.dir, st.speed * dt);
+    if (dt > 0 && (((t * 30) | 0) !== (((t - dt) * 30) | 0))) {
+      st.trail.push(st.pos.slice());
+      if (st.trail.length > 65) st.trail.shift();
+    }
+    const rVec = [1, 0, 0];
+    const uVec = V.norm(V.cross(st.dir, rVec));
+    stActor = {
+      modelKey: 'su34',
+      isStauros: true,
+      col: [215, 224, 236],
+      pos: st.pos.slice(),
+      f: st.dir.slice(),
+      r: rVec,
+      u: uVec,
+      ab: true,
+      scale: [1.5, 1.5, 3.2],
+      trail: st.trail,
+    };
+  }
+  for (const ring of (cs.shockRings || [])) ring.t += dt;
+
+  // [Cut 1: 0.0 ~ 3.8s] 극지 눈보라·빙하 안개 속 4.3km 샹들리에 요새 실루엣 광각 패닝
+  if (t < 3.8) {
+    const f1 = clamp(t / 3.8, 0, 1);
+    cs.chargeFrac = 0;
+    cs.actors = [];
+    const camPos = [ch.pos[0] + 1580 - f1 * 880, ch.pos[1] + 540 - f1 * 180, muzzle[2] - 1650 + f1 * 480];
+    const lookAt = [ch.pos[0], ch.pos[1] + 240, ch.pos[2] - 250];
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 2: 3.8 ~ 7.6s] 냉각 장치 & 3,800m 전자기 가속 레일 충전광 질주 로우앵글
+  else if (t < 7.6) {
+    const lt = t - 3.8;
+    const f2 = clamp(lt / 3.8, 0, 1);
+    cs.chargeFrac = f2;
+    cs.actors = [];
+    const sweepS = b.len * (0.20 + f2 * 0.78);
+    const pulsePos = chandBarrelToWorld(ch, 0, b.halfH + 14, sweepS);
+    if (dt > 0 && (((t * 18) | 0) !== (((t - dt) * 18) | 0))) {
+      W.fx.push({ type: 'boom', pos: [pulsePos[0] + rsym(22), pulsePos[1] + rsym(12), pulsePos[2]], t: 1.5, big: false });
+    }
+    const camPos = [ch.pos[0] + 510 - f2 * 185, ch.pos[1] + 145 + f2 * 190, muzzle[2] + 1120 - f2 * 760];
+    const lookAt = chandBarrelToWorld(ch, 0, 12, b.len * (0.48 + f2 * 0.48));
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 3: 7.6 ~ 11.2s] 포구 전방 대각선 클로즈업 — 스타우로스 초음속 발사 충격파 & 하늘 추적
+  else if (t < 11.2) {
+    const lt = t - 7.6;
+    const f3 = clamp(lt / 3.6, 0, 1);
+    cs.actors = stActor ? [stActor] : [];
+    const camPos = [ch.pos[0] - 320 - f3 * 220, muzzle[1] + 85 + f3 * 130, muzzle[2] - 520 - f3 * 520];
+    const lookAt = cs.stauros
+      ? [cs.stauros.pos[0], cs.stauros.pos[1] * 0.55 + muzzle[1] * 0.45, cs.stauros.pos[2] * 0.55 + muzzle[2] * 0.45]
+      : muzzle;
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 4: 11.2 ~ 14.5s] 눈보라를 뚫고 샹들리에로 강하 돌입하는 베이커리 편대 4기 샷 & CHANDELIER 타이틀 카드
+  else {
+    const lt = t - 11.2;
+    const f4 = clamp(lt / 3.3, 0, 1);
+    const diveDir = V.norm([0, -0.14, 0.99]);
+    const rDir = [1, 0, 0];
+    const uDir = V.norm(V.cross(diveDir, rDir));
+    const anchor = [ch.pos[0], ch.pos[1] + 1280 - lt * 88, muzzle[2] - 3650 + lt * 265];
+    const pModel = (W.player && W.player.ac && W.player.ac.model && (typeof MODELS === 'undefined' || MODELS[W.player.ac.model])) ? W.player.ac.model : 'f15';
+    const bkForm = [
+      { so: 0,   yo: 0,  fo: 20,  m: pModel, col: [98, 152, 214] },
+      { so: -34, yo: 8,  fo: -12, m: 'f15',  col: [84, 134, 196] },
+      { so: 34,  yo: 8,  fo: -12, m: 'f15',  col: [84, 134, 196] },
+      { so: 64,  yo: 16, fo: -40, m: 'f15',  col: [84, 134, 196] },
+    ];
+    const oldActors = cs.actors || [];
+    const nextActors = [];
+    bkForm.forEach((fo, idx) => {
+      const pos = V.add(anchor, V.add(V.add(V.mul(rDir, fo.so), V.mul(uDir, fo.yo)), V.mul(diveDir, fo.fo)));
+      const prev = oldActors[idx] && oldActors[idx]._bakery ? oldActors[idx].trail : [];
+      if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+        prev.push(pos.slice());
+        if (prev.length > 20) prev.shift();
+      }
+      nextActors.push({
+        _bakery: true,
+        modelKey: fo.m,
+        col: fo.col,
+        pos,
+        f: diveDir,
+        r: rDir,
+        u: uDir,
+        ab: true,
+        scale: [1, 1, 1],
+        trail: prev,
+      });
+    });
+    if (stActor) nextActors.push(stActor);
+    cs.actors = nextActors;
+
+    const lead = nextActors[0].pos;
+    const camPos = V.add(lead, V.add(V.add(V.mul(diveDir, -112), V.mul(rDir, -40 + f4 * 28)), V.mul(uDir, 24)));
+    setLookCam(camPos, [ch.pos[0], ch.pos[1] + 240, ch.pos[2]]);
+  }
+
+  if (t >= cs.dur) {
+    finishM9StaurosCutscene(W);
+  }
+}
+
+// =====================================================================
+// [컷신 2] 첫 임무 갱신(Phase 1 -> 2): 과열·W2 하부 통로 정찰·피격 추락 풀시퀀스 (30.0초 · Space/ESC 스킵 지원)
+// =====================================================================
 function startM9W2TrenchCutscene(W) {
   const ch = W.chandelier;
   if (!ch) return;
@@ -14003,23 +18267,52 @@ function startM9W2TrenchCutscene(W) {
   ch.w2CutscenePlayed = true;
 
   let w2 = (W.wingmen || []).find((w) => w.code === 'W2' && w.alive) || (W.wingmen || []).find((w) => w.alive);
-  const startPos = [ch.pos[0], 38, MISSION9.trench.zStart - 450];
-  const camPos = [ch.pos[0] + 22, 46, MISSION9.trench.zStart - 560];
-  const cf = [0, -0.05, 1], cr = [1, 0, 0], cu = [0, 1, 0];
+  const camPos = [ch.pos[0] - 680, ch.pos[1] + 580, ch.pos[2] - 1250];
+  const lookAt = [ch.pos[0], ch.pos[1] + 120, ch.pos[2]];
+  const cf = V.norm(V.sub(lookAt, camPos));
+  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+  const cu = V.cross(cf, cr);
 
   W.cutscene = {
     key: 'm9_w2',
     mode: 'm9_w2_trench',
+    skippable: true,
     t: 0,
-    dur: 6.6,
+    dur: 30.0,
     w2Ref: w2,
-    w2Pos: startPos.slice(),
+    w2Pos: [ch.pos[0] - 240, 420, MISSION9.trench.zStart - 1600],
     shotDown: false,
+    ejected: false,
+    crashed: false,
+    backupRevealed: false,
+    chargeFrac: 0,
     cam: { pos: camPos, f: cf, r: cr, u: cu },
     actors: [],
+    w2Trail: [],
   };
   if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'w2TrenchCutscene', true);
   stepM9W2TrenchCutscene(W, 0);
+}
+
+function finishM9W2TrenchCutscene(W) {
+  const cs = W && W.cutscene, ch = W && W.chandelier;
+  if (!cs || cs.mode !== 'm9_w2_trench' || !ch) return;
+  if (cs.w2Ref && cs.w2Ref.alive) {
+    cs.w2Ref.alive = false;
+    cs.w2Ref.hp = 0;
+  }
+  W.cutscene = null;
+  ch.phase = 2;
+  W.phase = 'CHAND_TRENCH';
+  for (const p of ch.parts) {
+    if (p.phase2Only) {
+      p.alive = true;
+      p.destroyed = false;
+    }
+  }
+  call(W, 'MISSION UPDATE — ENTER LOWER TRENCH & DESTROY BACK-UP C.UNIT!', '#ff9a3c');
+  msg(W, 'W2가 하부 탄두 운반 통로 내부의 「예비 냉각 장치(BACK-UP C.UNIT)」를 밝혀내고 비상 탈출했습니다! 남쪽 하부 통로 입구 [ENTRY]로 진입해 파괴하고 북쪽 출구로 직진 탈출하십시오!', 8.0);
+  if (typeof saveCheckpoint === 'function') saveCheckpoint(W, '주 냉각 장치 10기 완파 (Phase 2 하부 통로 진입)', { resupplyOnLoad: true, persistent: true });
 }
 
 function stepM9W2TrenchCutscene(W, dt) {
@@ -14028,74 +18321,225 @@ function stepM9W2TrenchCutscene(W, dt) {
   cs.t += dt;
   if (typeof stepRadio === 'function') stepRadio(W, dt);
   for (const f of W.fx) f.t += dt;
-  W.fx = W.fx.filter((f) => f.t < 2.5);
+  W.fx = W.fx.filter((f) => f.t < 2.6);
 
   const t = cs.t;
-  const flySpd = 265;
-  const curZ = (MISSION9.trench.zStart - 450) + t * flySpd;
-  const bank = Math.sin(t * 2.8) * 12;
-  const curY = t < 4.4 ? 36 + Math.sin(t * 3.5) * 3 : Math.max(14, 36 - (t - 4.4) * 18);
-  const w2Pos = [ch.pos[0] + Math.sin(t * 2.2) * 8, curY, curZ];
-  cs.w2Pos = w2Pos;
+  const cx = ch.pos[0], cy = ch.pos[1], cz = ch.pos[2];
+  const tr = MISSION9.trench;
+  const b = getChandBarrelBasis(ch);
+  const backupPart = ch.parts.find((p) => p.partType === 'backupCooling');
+  const backupPos = backupPart ? backupPart.pos : [cx, cy + 40, cz + 300];
 
-  if (t > 1.5 && t < 4.6 && (((t * 15) | 0) !== (((t - dt) * 15) | 0))) {
-    W.fx.push({ type: 'boom', pos: [w2Pos[0] + rsym(18), w2Pos[1] + rsym(10), w2Pos[2] + 60], t: 1.4, big: false });
-  }
-  if (t >= 4.4 && !cs.shotDown) {
-    cs.shotDown = true;
-    W.fx.push({ type: 'boom', pos: w2Pos.slice(), t: 0, big: true });
-    if (cs.w2Ref && cs.w2Ref.alive) {
-      cs.w2Ref.alive = false;
-      cs.w2Ref.hp = 0;
+  const setLookCam = (camPos, lookAt) => {
+    const cf = V.norm(V.sub(lookAt, camPos));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+    const cu = V.cross(cf, cr);
+    cs.cam = { pos: camPos, f: cf, r: cr, u: cu };
+  };
+
+  // [컷 1: 0.0 ~ 5.5s] 주 냉각장치 10기 연쇄 폭발·증기 기둥 상공 패닝 + 멈추지 않는 포신 충전광
+  if (t < 5.5) {
+    const f1 = t / 5.5;
+    cs.chargeFrac = 0.35 + 0.45 * Math.abs(Math.sin(t * 2.4));
+    if (dt > 0 && (((t * 7) | 0) !== (((t - dt) * 7) | 0))) {
+      const sgn = ((t * 7) | 0) % 2 ? 1 : -1;
+      const zBay = cz - 900 + (((t * 500) | 0) % 1800);
+      W.fx.push({ type: 'boom', pos: [cx + sgn * 148 + rsym(24), cy + 68 + rsym(18), zBay], t: 0.3, big: true });
     }
+    const ang = -0.65 + f1 * 1.15;
+    const camPos = [cx + Math.sin(ang) * 980, cy + 560 - f1 * 90, cz - 1150 + f1 * 950];
+    const lookAt = [cx, cy + 160 + f1 * 90, cz - 100];
+    setLookCam(camPos, lookAt);
+    cs.actors = [];
+    return;
   }
 
-  const flyDir = V.norm([0, t >= 4.4 ? -0.25 : 0, 1]);
-  let r = [1, 0, 0], u = [0, 1, 0];
-  const rollAng = (t >= 4.4 ? (t - 4.4) * 140 : bank) * D2R;
-  r = rotV(r, flyDir, rollAng);
-  u = rotV(u, flyDir, rollAng);
+  // [컷 2: 5.5 ~ 11.5s] 방사형 지지 철골 아래 하부 탄두 운반 통로 입구 줌인 + W2 급강하 선회 진입
+  if (t < 11.5) {
+    const lt = t - 5.5;
+    const f2 = lt / 6.0;
+    const w2X = cx - 220 * (1 - f2) * (1 - f2);
+    const w2Y = 390 * (1 - f2) * (1 - f2) + 48 * (1 - (1 - f2) * (1 - f2));
+    const w2Z = (tr.zStart - 1750) + f2 * 1680;
+    const w2Pos = [w2X, w2Y, w2Z];
+    cs.w2Pos = w2Pos;
 
-  const oldTr = (cs.actors && cs.actors[0] && cs.actors[0].trail) ? cs.actors[0].trail : [];
-  if (((t * 25) | 0) !== (((t - dt) * 25) | 0)) {
-    oldTr.push(w2Pos.slice());
-    if (oldTr.length > 28) oldTr.shift();
+    const diveDir = V.norm([220 * 2 * (1 - f2) / 6.0, -342 * 2 * (1 - f2) / 6.0, 1680 / 6.0]);
+    const rollAng = (-38 * (1 - f2)) * D2R;
+    const r = rotV(V.norm(V.cross([0, 1, 0], diveDir)) || [1, 0, 0], diveDir, rollAng);
+    const u = V.cross(diveDir, r);
+    if (dt > 0 && (((t * 24) | 0) !== (((t - dt) * 24) | 0))) {
+      cs.w2Trail.push(w2Pos.slice());
+      if (cs.w2Trail.length > 36) cs.w2Trail.shift();
+    }
+    cs.actors = [{ modelKey: 'f15', col: [90, 145, 210], pos: w2Pos, f: diveDir, r, u, ab: true, scale: [1, 1, 1], trail: cs.w2Trail }];
+
+    if (lt < 2.8) {
+      // 전반부: 거대한 지지대 사이로 어두운 하부 통로 입구와 붉은 컨베이어 레일 클로즈업
+      const g = lt / 2.8;
+      const camPos = [cx + 150 * (1 - g) + 28, cy + 160 - g * 102, tr.zStart - 720 + g * 360];
+      setLookCam(camPos, [cx, cy + 44, tr.zStart + 500]);
+    } else {
+      // 후반부: 통로 입구로 급강하 돌입하는 W2 기체 측면 포착
+      const g = (lt - 2.8) / 3.2;
+      const camPos = [cx + 85 - g * 35, cy + 92 - g * 30, tr.zStart - 340 + g * 190];
+      setLookCam(camPos, [w2Pos[0], w2Pos[1], w2Pos[2] + 90]);
+    }
+    return;
   }
-  cs.actors = [{ modelKey: 'f15', col: [90, 145, 210], pos: w2Pos, f: flyDir, r, u, ab: true, scale: [1, 1, 1], trail: oldTr }];
 
-  const camPos = [ch.pos[0] + 18, 44, curZ - 95];
-  const lookAt = [w2Pos[0], w2Pos[1] - 2, curZ + 120];
-  const cf = V.norm(V.sub(lookAt, camPos));
-  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
-  const cu = V.cross(cf, cr);
-  cs.cam = { pos: camPos, f: cf, r: cr, u: cu };
+  // [컷 3: 11.5 ~ 18.5s] W2 하부 통로 고속 관통 질주 — 천장 크로스빔과 내부 대공 포화 회피
+  if (t < 18.5) {
+    const lt = t - 11.5;
+    const f3 = lt / 7.0;
+    const w2Z = (tr.zStart - 70) + f3 * 1640; // cz - 1370 -> cz + 270 (예비 냉각장치 직전)
+    const w2X = cx + Math.sin(lt * 2.1) * 18;
+    const w2Y = cy + 44 + Math.sin(lt * 3.1) * 5;
+    const w2Pos = [w2X, w2Y, w2Z];
+    cs.w2Pos = w2Pos;
 
-  if (t >= cs.dur) {
-    W.cutscene = null;
-    ch.phase = 2;
-    W.phase = 'CHAND_TRENCH';
-    for (const p of ch.parts) {
-      if (p.phase2Only) {
-        p.alive = true;
-        p.destroyed = false;
+    if (dt > 0 && (((t * 14) | 0) !== (((t - dt) * 14) | 0))) {
+      W.fx.push({ type: 'boom', pos: [cx + rsym(42), cy + 36 + rsym(22), w2Z + 110 + rnd() * 140], t: 1.25, big: false });
+    }
+    const bank = Math.cos(lt * 2.1) * 24;
+    const flyDir = V.norm([Math.cos(lt * 2.1) * 0.08, 0, 1]);
+    const r = rotV([1, 0, 0], flyDir, bank * D2R);
+    const u = rotV([0, 1, 0], flyDir, bank * D2R);
+    if (dt > 0 && (((t * 28) | 0) !== (((t - dt) * 28) | 0))) {
+      cs.w2Trail.push(w2Pos.slice());
+      if (cs.w2Trail.length > 32) cs.w2Trail.shift();
+    }
+    cs.actors = [{ modelKey: 'f15', col: [90, 145, 210], pos: w2Pos, f: flyDir, r, u, ab: true, scale: [1, 1, 1], trail: cs.w2Trail }];
+
+    const camSide = lt < 3.6 ? 20 : -22;
+    const camPos = [w2X + camSide, cy + 54, w2Z - 115];
+    setLookCam(camPos, [cx, cy + 44, w2Z + 260]);
+    return;
+  }
+
+  // [컷 4: 18.5 ~ 24.5s] 예비 냉각장치(BACK-UP C.UNIT) 발견 스캔 -> W2 피격·스핀·비상탈출·추락
+  if (t < 24.5) {
+    cs.backupRevealed = true;
+    const lt = t - 18.5;
+    const w2Z = (cz + 270) + lt * 265;
+    const isHit = t >= 20.6;
+    if (isHit && !cs.shotDown) {
+      cs.shotDown = true;
+      W.fx.push({ type: 'boom', pos: [cx, cy + 44, w2Z], t: 0, big: true });
+      W.fx.push({ type: 'boom', pos: [cx + 16, cy + 50, w2Z + 25], t: 0.15, big: true });
+      if (typeof triggerCamShake === 'function') triggerCamShake(W, 2.2);
+      if (cs.w2Ref && cs.w2Ref.alive) {
+        cs.w2Ref.alive = false;
+        cs.w2Ref.hp = 0;
       }
     }
-    call(W, 'W2 DOWN — ENTER LOWER TRENCH & DESTROY BACKUP COOLING!', '#ff9a3c');
-    msg(W, 'W2가 하부 탄두 운반 통로 내부의 「예비 냉각 장치(BACKUP COOLING UNIT)」를 밝혀내고 격추되었습니다! 남쪽 하부 통로 입구로 진입해 파괴하고 뒤쪽 출구로 직진 탈출하십시오!', 7.5);
-    if (typeof saveCheckpoint === 'function') saveCheckpoint(W, '주 냉각 장치 10기 완파 (Phase 2 하부 통로 진입)', { resupplyOnLoad: true, persistent: true });
+    const postHitT = Math.max(0, t - 20.6);
+    const w2X = cx + (isHit ? Math.sin(postHitT * 3.8) * 28 + postHitT * 26 : Math.sin(lt * 2) * 8);
+    const w2Y = isHit
+      ? Math.max(cy + 18, (cy + 46) + postHitT * 24 - postHitT * postHitT * 14)
+      : cy + 44;
+    const w2Pos = [w2X, w2Y, w2Z];
+    cs.w2Pos = w2Pos;
+
+    if (isHit && dt > 0 && (((t * 16) | 0) !== (((t - dt) * 16) | 0))) {
+      W.fx.push({ type: 'boom', pos: [w2X + rsym(12), w2Y + rsym(8), w2Z], t: 1.0, big: false });
+    }
+    if (t >= 22.8 && !cs.ejected) {
+      cs.ejected = true;
+      W.fx.push({ type: 'boom', pos: [w2X, w2Y + 34, w2Z], t: 0.35, big: false });
+    }
+    if (t >= 23.9 && !cs.crashed) {
+      cs.crashed = true;
+      W.fx.push({ type: 'boom', pos: [w2X, cy + 20, w2Z], t: 0, big: true });
+      W.fx.push({ type: 'boom', pos: [w2X + 25, cy + 26, w2Z + 30], t: 0.1, big: true });
+    }
+
+    const flyDir = V.norm([isHit ? 0.14 : 0, isHit ? -0.18 : 0.02, 1]);
+    const rollAng = (isHit ? postHitT * 210 : Math.sin(lt * 2) * 10) * D2R;
+    const r = rotV([1, 0, 0], flyDir, rollAng);
+    const u = rotV([0, 1, 0], flyDir, rollAng);
+    if (!cs.crashed && dt > 0 && (((t * 28) | 0) !== (((t - dt) * 28) | 0))) {
+      cs.w2Trail.push(w2Pos.slice());
+      if (cs.w2Trail.length > 34) cs.w2Trail.shift();
+    }
+    cs.actors = cs.crashed
+      ? []
+      : [{ modelKey: 'f15', col: [90, 145, 210], pos: w2Pos, f: flyDir, r, u, ab: !isHit, scale: [1, 1, 1], trail: cs.w2Trail }];
+
+    if (lt < 2.1) {
+      // 예비 냉각장치 정면/측면 클로즈업 스캔 샷
+      const camPos = [cx - 38, cy + 54, backupPos[2] - 190];
+      setLookCam(camPos, backupPos);
+    } else {
+      // 피격된 W2가 북쪽 출구 너머 빙하로 스핀 추락하는 추적 샷
+      const camPos = [w2X - 95, Math.max(cy + 60, w2Y + 42), w2Z - 170];
+      setLookCam(camPos, w2Pos);
+    }
+    return;
+  }
+
+  // [컷 5: 24.5 ~ 30.0s] MISSION UPDATE 배너 + 하부 통로 남쪽 진입구 [ENTRY] 및 초대형 샹들리에 전경 조망
+  {
+    cs.backupRevealed = true;
+    cs.actors = [];
+    const lt = t - 24.5;
+    const f5 = clamp(lt / 5.5, 0, 1);
+    const camPos = [cx + 220 * (1 - f5), cy + 280 - f5 * 140, tr.zStart - 1050 + f5 * 320];
+    setLookCam(camPos, [cx, cy + 56, tr.zStart + 520]);
+  }
+
+  if (t >= cs.dur) {
+    finishM9W2TrenchCutscene(W);
   }
 }
 
+// 현재 재생 중인 스킵 가능 컷신을 안전하게 즉시 완료(Phase 전환·체크포인트 저장 원자적 보장)
+function skipActiveCutscene(W) {
+  if (!W || !W.cutscene || !W.cutscene.skippable) return false;
+  const mode = W.cutscene.mode;
+  if (Array.isArray(W.radioQ)) W.radioQ.length = 0;
+  if (Array.isArray(W.radioQueue)) W.radioQueue.length = 0;
+  W.radioCur = null;
+  if (mode === 'aas_intro') {
+    finishAasIntroCutscene(W);
+    return true;
+  }
+  if (mode === 'sub_surface_intro') {
+    finishSubSurfaceCutscene(W);
+    return true;
+  }
+  if (mode === 'sub_cannon_intro') {
+    finishSubCannonCutscene(W);
+    return true;
+  }
+  if (mode === 'xanxus_intro') {
+    finishXanxusIntroCutscene(W);
+    return true;
+  }
+  if (mode === 'adfx02_intro') {
+    finishAdfx02IntroCutscene(W);
+    return true;
+  }
+  if (mode === 'm9_stauros_intro') {
+    finishM9StaurosCutscene(W);
+    return true;
+  }
+  if (mode === 'm9_w2_trench') {
+    finishM9W2TrenchCutscene(W);
+    return true;
+  }
+  if (mode === 'stonehenge_intro') {
+    finishStonehengeIntroCutscene(W);
+    return true;
+  }
+  return false;
+}
+if (typeof window !== 'undefined') window.skipActiveCutscene = skipActiveCutscene;
 
-// 샹들리에 요새 각 구조물(전방 삼각 쐐기 빙하 플랫폼, 양현 외곽 성벽 & 좌·우 스트리곤 활주로, 내측 냉각 둑 & SHIELDING 방어벽 6기, 하부 탄두 운반 통로 & 천장 크로스빔, 공중 현수 육각 주포신 배럴 & 하부 대형 받침 기둥, 7열 트윈 수직 마스트 & 사선 A-프레임 갠트리 철골, 후방 카운터웨이트 포미 요새)의 1:1 3D 지형 충돌 판정 (에이스 컴뱃 6 미션 15 영상 06:28~18:35 완벽 고증)
-const CHAND_GANTRY_Z     = [-920, -680, -440, -200, 40, 280, 520];
-const CHAND_CROSSBEAM_Z  = [-840, -600, -360, -120, 120, 360, 600, 840];
-const CHAND_RIB_Z        = [-760, -480, -200, 80, 360, 640];
-
+// 샹들리에 확장 요새(4.3km 빙하/V-윙 외곽 성벽, 2.6km 하부 통로, 내측 냉각 둑 & SHIELDING 방어벽 6기, 후미 요새)의 1:1 3D AABB 충돌 목록
 function getChandelierCollisionBoxes(ch) {
   if (!ch || !ch.alive) return [];
   const cx = ch.pos[0], cy = ch.pos[1], cz = ch.pos[2];
-  const openQ = Math.round((ch.barrelOpenFrac || 0) * 100);
   let coverMask = 0;
   if (ch.parts) {
     let bit = 1;
@@ -14107,91 +18551,60 @@ function getChandelierCollisionBoxes(ch) {
       }
     }
   }
-  const cacheKey = cx + '|' + cy + '|' + cz + '|' + openQ + '|' + coverMask;
+  const cacheKey = cx + '|' + cy + '|' + cz + '|' + coverMask;
   if (ch._boxCacheKey === cacheKey && ch._boxCache) return ch._boxCache;
+
   const boxes = [
-    // 0) 거대 빙하 바지선 하부 데크 좌대 (Iceberg Barge Foundation: y = 0 ~ 14m) & 전방 삼각 쐐기 선수부 (z: cz-1480 ~ cz-980, 영상 06:28, 09:51)
-    { label: '샹들리에 주 빙하 좌대 데크',   x0: cx - 385, x1: cx + 385, y0: cy,      y1: cy + 14, z0: cz - 980,  z1: cz + 980 },
-    { label: '샹들리에 전방 쐐기 좌대(중)',  x0: cx - 250, x1: cx + 250, y0: cy,      y1: cy + 14, z0: cz - 1240, z1: cz - 980 },
-    { label: '샹들리에 전방 쐐기 선수(첨단)', x0: cx - 120, x1: cx + 120, y0: cy,      y1: cy + 14, z0: cz - 1480, z1: cz - 1240 },
+    // 0) 초대형 빙하 바지선 하부 데크 좌대 (Iceberg Glacier Foundation: y = 0 ~ 16m, 총 길이 4,300m)
+    { label: '샹들리에 주 빙하 좌대 데크',   x0: cx - 780, x1: cx + 780, y0: cy,      y1: cy + 16, z0: cz - 1550, z1: cz + 1850 },
+    { label: '샹들리에 전방 빙하 쐐기(중)',  x0: cx - 540, x1: cx + 540, y0: cy,      y1: cy + 16, z0: cz - 2050, z1: cz - 1550 },
+    { label: '샹들리에 전방 빙하 선수(첨단)', x0: cx - 310, x1: cx + 310, y0: cy,      y1: cy + 16, z0: cz - 2450, z1: cz - 2050 },
 
-    // 1) 좌·우 최외곽 중장갑 방파 성벽 (Outer Embankment Walls: x = -365..-235 / +235..+365, y = 14..64m, z = cz-880..cz+880, 영상 04:23, 06:28)
-    //    -> 성벽 안쪽(x = ±135 ~ ±235)이 폭 100m의 좌·우 활주로(Runway) 평지!
-    { label: '샹들리에 좌현 외곽 방파 성벽', x0: cx - 365, x1: cx - 235, y0: cy + 14, y1: cy + 64, z0: cz - 880,  z1: cz + 880 },
-    { label: '샹들리에 우현 외곽 방파 성벽', x0: cx + 235, x1: cx + 365, y0: cy + 14, y1: cy + 64, z0: cz - 880,  z1: cz + 880 },
+    // 1) 좌·우 외곽 V-윙 중장갑 방파 성벽 (Outer V-Wing Concrete Seawalls — 참고 이미지의 양측 거대 콘크리트 방파 날개)
+    { label: '샹들리에 좌현 외곽 성벽(전방)', x0: cx - 640, x1: cx - 495, y0: cy + 16, y1: cy + 74, z0: cz - 1550, z1: cz - 650 },
+    { label: '샹들리에 우현 외곽 성벽(전방)', x0: cx + 495, x1: cx + 640, y0: cy + 16, y1: cy + 74, z0: cz - 1550, z1: cz - 650 },
+    { label: '샹들리에 좌현 외곽 성벽(중앙)', x0: cx - 615, x1: cx - 465, y0: cy + 16, y1: cy + 80, z0: cz - 650,  z1: cz + 450 },
+    { label: '샹들리에 우현 외곽 성벽(중앙)', x0: cx + 465, x1: cx + 615, y0: cy + 16, y1: cy + 80, z0: cz - 650,  z1: cz + 450 },
+    { label: '샹들리에 좌현 외곽 성벽(후방)', x0: cx - 590, x1: cx - 440, y0: cy + 16, y1: cy + 88, z0: cz + 450,  z1: cz + 1720 },
+    { label: '샹들리에 우현 외곽 성벽(후방)', x0: cx + 440, x1: cx + 590, y0: cy + 16, y1: cy + 88, z0: cz + 450,  z1: cz + 1720 },
 
-    // 2) 중앙 하부 탄두 운반 통로(x: -54 ~ +54, y: 14 ~ 78m)를 감싸는 좌·우 내측 냉각 둑 (Inner Cooling Embankment Walls: x = -135..-54 / +54..+135)
-    //    - 통로 바로 옆 내벽 코어 림 (x: -74..-54 / +54..+74, y: 14..78m)
-    //    - 냉각장치 10기가 매립된 단차 선반 바닥 (x: -135..-74 / +74..+135, y: 14..26m)
-    { label: '샹들리에 하부 통로 좌측 내벽', x0: cx - 74,  x1: cx - 54,  y0: cy + 14, y1: cy + 78, z0: cz - 960,  z1: cz + 940 },
-    { label: '샹들리에 하부 통로 우측 내벽', x0: cx + 54,  x1: cx + 74,  y0: cy + 14, y1: cy + 78, z0: cz - 960,  z1: cz + 940 },
-    { label: '샹들리에 좌현 냉각 둑 기단',   x0: cx - 135, x1: cx - 74,  y0: cy + 14, y1: cy + 26, z0: cz - 920,  z1: cz + 900 },
-    { label: '샹들리에 우현 냉각 둑 기단',   x0: cx + 74,  x1: cx + 135, y0: cy + 14, y1: cy + 26, z0: cz - 920,  z1: cz + 900 },
+    // 2) 중앙 하부 탄두 운반 통로(x: -60 ~ +60, y: 16 ~ 88m, z: cz-1300 ~ cz+1300) 좌·우 내벽 & 내측 냉각 둑
+    { label: '샹들리에 하부 통로 좌측 내벽', x0: cx - 84,  x1: cx - 60,  y0: cy + 16, y1: cy + 88, z0: cz - 1300, z1: cz + 1300 },
+    { label: '샹들리에 하부 통로 우측 내벽', x0: cx + 60,  x1: cx + 84,  y0: cy + 16, y1: cy + 88, z0: cz - 1300, z1: cz + 1300 },
+    { label: '샹들리에 좌현 냉각 둑 기단',   x0: cx - 210, x1: cx - 84,  y0: cy + 16, y1: cy + 34, z0: cz - 1250, z1: cz + 1250 },
+    { label: '샹들리에 우현 냉각 둑 기단',   x0: cx + 84,  x1: cx + 210, y0: cy + 16, y1: cy + 34, z0: cz - 1250, z1: cz + 1250 },
 
-    // 3) 주포신을 떠받치는 거대 하부 받침 구조물 (Main Barrel Rear Pedestal Collar: 영상 05:04~05:08 고증)
-    //    하부 통로(y: 14~78m) 위쪽인 y: 84~128m 구간에서 상부 주포신(y: 128~208m)을 육중하게 받쳐주며, 하부 통로는 완전히 관통됨!
-    { label: '샹들리에 주포신 하부 받침 교각', x0: cx - 108, x1: cx + 108, y0: cy + 84, y1: cy + 128, z0: cz + 60,   z1: cz + 860 },
-
-    // 4) 상부 공중 현수 육각 레일건 주포신 배럴 (Suspended Hexagonal Main Barrel: 영상 05:10, 17:33~17:52 고증)
-    //    하부 통로 위에 50m의 개방된 공중 트러스 공간을 두고 y = 128 ~ 218m 고도에 매달려 전방 해상(cz - 1420)까지 길게 돌출!
-    //    내부 비행 터널: 폭 116m (x: -58 ~ +58), 높이 78m (y: 128 ~ 206m)
-    { label: '샹들리에 주포신 하부 장갑판',   x0: cx - 86,  x1: cx + 86,  y0: cy + 116, y1: cy + 128, z0: cz - 1420, z1: cz + 800 },
-    { label: '샹들리에 주포신 좌측 육각 격벽', x0: cx - 88,  x1: cx - 58,  y0: cy + 128, y1: cy + 206, z0: cz - 1420, z1: cz + 800 },
-    { label: '샹들리에 주포신 우측 육각 격벽', x0: cx + 58,  x1: cx + 88,  y0: cy + 128, y1: cy + 206, z0: cz - 1420, z1: cz + 800 },
-    { label: '샹들리에 주포신 상부 장갑 천장', x0: cx - 86,  x1: cx + 86,  y0: cy + 206, y1: cy + 218, z0: cz - 1420, z1: cz + 800 },
-    { label: '샹들리에 주포신 후미 약실 마감벽', x0: cx - 58, x1: cx + 58,  y0: cy + 128, y1: cy + 206, z0: cz + 740,  z1: cz + 800 },
-
-    // 5) 후방 거대 카운터웨이트 포미·장전 요새 블록 (Rear Breech Citadel: 영상 05:04, 17:53 고증)
-    //    중앙 하부 통로(x: -54 ~ +54, y: 14 ~ 78m)는 북쪽 끝까지 완전히 비워 두어 예비 냉각장치 타격 후 직진 탈출이 100% 보장됨!
-    { label: '샹들리에 후방 포미 요새 좌측동', x0: cx - 235, x1: cx - 74,  y0: cy + 26,  y1: cy + 155, z0: cz + 380,  z1: cz + 920 },
-    { label: '샹들리에 후방 포미 요새 우측동', x0: cx + 74,  x1: cx + 235, y0: cy + 26,  y1: cy + 155, z0: cz + 380,  z1: cz + 920 },
-    { label: '샹들리에 후방 상부 카운터웨이트', x0: cx - 165, x1: cx + 165, y0: cy + 218, y1: cy + 256, z0: cz + 440,  z1: cz + 920 },
+    // 3) 후방 거대 포미·장전 요새 블록 (하부 통로 x:-60~+60, y:16~88m는 북쪽 출구까지 100% 개방 유지!)
+    { label: '샹들리에 후방 포미 요새 좌측동', x0: cx - 360, x1: cx - 84,  y0: cy + 34,  y1: cy + 176, z0: cz + 820,  z1: cz + 1680 },
+    { label: '샹들리에 후방 포미 요새 우측동', x0: cx + 84,  x1: cx + 360, y0: cy + 34,  y1: cy + 176, z0: cz + 820,  z1: cz + 1680 },
+    { label: '샹들리에 후방 상부 카운터웨이트', x0: cx - 220, x1: cx + 220, y0: cy + 238, y1: cy + 286, z0: cz + 920,  z1: cz + 1660 },
   ];
 
-  // 6) 하부 탄두 운반 통로 천장을 가로지르는 8개의 수평 강철 크로스빔 (Trench Overhead Cross-Beams: 영상 14:46~14:49, 16:34~17:02 고증)
-  //    y = 78 ~ 86m 높이에 가로로 걸쳐져 있어 통로 내부 비행(y: 14~78m) 시 머리 위로 스쳐 지나감!
+  // 4) 하부 탄두 운반 통로 천장을 가로지르는 10열 수평 강철 크로스빔 (y = 88 ~ 98m)
   for (const bz of CHAND_CROSSBEAM_Z) {
-    boxes.push({ label: '샹들리에 하부 통로 천장 크로스빔', x0: cx - 74, x1: cx + 74, y0: cy + 78, y1: cy + 86, z0: cz + bz - 16, z1: cz + bz + 16 });
+    boxes.push({ label: '샹들리에 하부 통로 천장 크로스빔', x0: cx - 84, x1: cx + 84, y0: cy + 88, y1: cy + 98, z0: cz + bz - 18, z1: cz + bz + 18 });
   }
 
-  // 7) 냉각 둑 사이사이의 중장갑 격벽 블록 & 4쌍의 수직 열교환·배기 타워 (영상 05:04 좌측 타워 및 05:13 단차 블록 고증)
-  for (const tz of [-680, -420, -160, 100, 360]) {
-    boxes.push({ label: '샹들리에 좌현 냉각 구획 격벽', x0: cx - 135, x1: cx - 74, y0: cy + 26, y1: cy + 62, z0: cz + tz - 24, z1: cz + tz + 24 });
-    boxes.push({ label: '샹들리에 우현 냉각 구획 격벽', x0: cx + 74,  x1: cx + 135, y0: cy + 26, y1: cy + 62, z0: cz + tz - 24, z1: cz + tz + 24 });
+  // 5) 냉각 둑 구획 격벽 블록 & 5쌍의 수직 열교환·배기 타워
+  for (const tz of [-1140, -740, -300, 140, 620, 1080]) {
+    boxes.push({ label: '샹들리에 좌현 냉각 구획 격벽', x0: cx - 210, x1: cx - 84, y0: cy + 34, y1: cy + 82, z0: cz + tz - 28, z1: cz + tz + 28 });
+    boxes.push({ label: '샹들리에 우현 냉각 구획 격벽', x0: cx + 84,  x1: cx + 210, y0: cy + 34, y1: cy + 82, z0: cz + tz - 28, z1: cz + tz + 28 });
   }
-  for (const tz of [-680, -420, -160, 100]) {
-    boxes.push({ label: '샹들리에 좌현 수직 배기 타워', x0: cx - 132, x1: cx - 106, y0: cy + 62, y1: cy + 136, z0: cz + tz - 18, z1: cz + tz + 18 });
-    boxes.push({ label: '샹들리에 우현 수직 배기 타워', x0: cx + 106, x1: cx + 132, y0: cy + 62, y1: cy + 136, z0: cz + tz - 18, z1: cz + tz + 18 });
+  for (const tz of [-740, -300, 140, 620]) {
+    boxes.push({ label: '샹들리에 좌현 수직 배기 타워', x0: cx - 206, x1: cx - 172, y0: cy + 82, y1: cy + 165, z0: cz + tz - 22, z1: cz + tz + 22 });
+    boxes.push({ label: '샹들리에 우현 수직 배기 타워', x0: cx + 172, x1: cx + 206, y0: cy + 82, y1: cy + 165, z0: cz + tz - 22, z1: cz + tz + 22 });
   }
 
-  // 8) 외곽 성벽 바깥쪽 계단식 버트레스 6쌍 & 얼음 바다 위로 길게 뻗은 빙하 고정 아웃리거 지지대 6쌍 (영상 04:09, 06:28 고증)
+  // 6) 외곽 성벽 바깥쪽 계단식 버트레스 & 빙하 고정 아웃리거 7쌍
   for (const rz of CHAND_RIB_Z) {
-    boxes.push({ label: '샹들리에 좌현 외벽 버트레스',     x0: cx - 420, x1: cx - 365, y0: cy + 14, y1: cy + 52, z0: cz + rz - 44, z1: cz + rz + 44 });
-    boxes.push({ label: '샹들리에 우현 외벽 버트레스',     x0: cx + 365, x1: cx + 420, y0: cy + 14, y1: cy + 52, z0: cz + rz - 44, z1: cz + rz + 44 });
-    boxes.push({ label: '샹들리에 좌현 외곽 빙하 아웃리거', x0: cx - 560, x1: cx - 420, y0: cy,      y1: cy + 20, z0: cz + rz - 26, z1: cz + rz + 26 });
-    boxes.push({ label: '샹들리에 우현 외곽 빙하 아웃리거', x0: cx + 420, x1: cx + 560, y0: cy,      y1: cy + 20, z0: cz + rz - 26, z1: cz + rz + 26 });
+    const outerX = rz < -650 ? 640 : rz < 450 ? 615 : 590;
+    boxes.push({ label: '샹들리에 좌현 외벽 버트레스',     x0: cx - outerX - 75,  x1: cx - outerX,      y0: cy + 16, y1: cy + 62, z0: cz + rz - 52, z1: cz + rz + 52 });
+    boxes.push({ label: '샹들리에 우현 외벽 버트레스',     x0: cx + outerX,       x1: cx + outerX + 75, y0: cy + 16, y1: cy + 62, z0: cz + rz - 52, z1: cz + rz + 52 });
+    boxes.push({ label: '샹들리에 좌현 외곽 빙하 아웃리거', x0: cx - outerX - 210, x1: cx - outerX - 75, y0: cy,      y1: cy + 24, z0: cz + rz - 32, z1: cz + rz + 32 });
+    boxes.push({ label: '샹들리에 우현 외곽 빙하 아웃리거', x0: cx + outerX + 75,  x1: cx + outerX + 210, y0: cy,     y1: cy + 24, z0: cz + rz - 32, z1: cz + rz + 32 });
   }
 
-  // 9) 샹들리에 상징 구조물: 7열 초고층 트윈 수직 마스트(Twin Vertical Suspension Masts: y = 218 ~ 410m) 및 수평 사다리 크로스바 (영상 04:08, 05:11 고증)
-  for (const gz of CHAND_GANTRY_Z) {
-    boxes.push({ label: '샹들리에 주포 현수 수직 마스트(좌)', x0: cx - 84, x1: cx - 62, y0: cy + 218, y1: cy + 410, z0: cz + gz - 14, z1: cz + gz + 14 });
-    boxes.push({ label: '샹들리에 주포 현수 수직 마스트(우)', x0: cx + 62, x1: cx + 84, y0: cy + 218, y1: cy + 410, z0: cz + gz - 14, z1: cz + gz + 14 });
-    for (const cyBar of [255, 305, 355]) {
-      boxes.push({ label: '샹들리에 마스트 수평 크로스바', x0: cx - 62, x1: cx + 62, y0: cy + cyBar - 5, y1: cy + cyBar + 5, z0: cz + gz - 8, z1: cz + gz + 8 });
-    }
-  }
-
-  // 10) 주포신 전면 육각 방열 셔터 게이트 (z = cz - 1405, 예비 냉각장치 파괴로 열리기 전까지 포구 입구를 물리적으로 차단, 영상 17:08, 17:33)
-  const openShift = (ch.barrelOpenFrac || 0) * 56;
-  if (openShift < 54) {
-    const gateW = (58 - openShift) * 0.5;
-    const lx = cx - 29 - openShift * 0.5;
-    const rx = cx + 29 + openShift * 0.5;
-    boxes.push({ label: '샹들리에 주포신 전면 방열 게이트', x0: lx - gateW, x1: lx + gateW, y0: cy + 128, y1: cy + 206, z0: cz - 1418, z1: cz - 1390 });
-    boxes.push({ label: '샹들리에 주포신 전면 방열 게이트', x0: rx - gateW, x1: rx + gateW, y0: cy + 128, y1: cy + 206, z0: cz - 1418, z1: cz - 1390 });
-  }
-
-  // 11) 아직 파괴되지 않은 상부 방어벽(SHIELDING #5 ~ #10) 지형 판정 (폭탄·미사일을 막아내고 타격 시 300 HP가 깎여 파괴됨!)
+  // 7) 아직 파괴되지 않은 상부 방어벽(SHIELDING #5 ~ #10) 지형 판정
   if (ch.parts) {
     for (const p of ch.parts) {
       if (!p.alive || p.destroyed) continue;
@@ -14199,9 +18612,9 @@ function getChandelierCollisionBoxes(ch) {
         boxes.push({
           label: p.callsign || '냉각장치 상부 방어벽 [SHIELDING]',
           partRef: p,
-          x0: p.pos[0] - 28, x1: p.pos[0] + 28,
-          y0: p.pos[1] - 6,  y1: p.pos[1] + 6,
-          z0: p.pos[2] - 42, z1: p.pos[2] + 42,
+          x0: p.pos[0] - 34, x1: p.pos[0] + 34,
+          y0: p.pos[1] - 7,  y1: p.pos[1] + 7,
+          z0: p.pos[2] - 48, z1: p.pos[2] + 48,
         });
       }
     }
@@ -14211,7 +18624,18 @@ function getChandelierCollisionBoxes(ch) {
   return boxes;
 }
 
-// 점(pos, 반경 pad)이 샹들리에 3D 구조물(AABB 블록 + 7열 사선 A-프레임 지지 철골 + 주포신-하부통로 사이 트러스 기둥)에 닿았는지 정밀 검사
+// 3D 선분(a -> b)과 점(p) 사이의 제곱 거리 계산 (방사형 사선 지지 철골 정밀 충돌용)
+function distPointToSegSq(p, a, b) {
+  const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
+  const len2 = abx * abx + aby * aby + abz * abz || 1;
+  const t = clamp(((p[0] - a[0]) * abx + (p[1] - a[1]) * aby + (p[2] - a[2]) * abz) / len2, 0, 1);
+  const dx = p[0] - (a[0] + abx * t);
+  const dy = p[1] - (a[1] + aby * t);
+  const dz = p[2] - (a[2] + abz * t);
+  return dx * dx + dy * dy + dz * dz;
+}
+
+// 점(pos, 반경 pad)이 샹들리에 3D 구조물(확장 AABB + 13° 경사 주포신 배럴 로컬 좌표계 + 12쌍 방사형 지지 철골)에 닿았는지 정밀 검사
 function hitChandelierStructure(W, pos, pad) {
   const ch = W && W.chandelier;
   if (!ch || !ch.alive || !pos) return null;
@@ -14219,7 +18643,7 @@ function hitChandelierStructure(W, pos, pad) {
   const cx = ch.pos[0], cy = ch.pos[1], cz = ch.pos[2];
 
   // 빠른 광역 바운딩 체크
-  if (Math.abs(pos[0] - cx) > 600 || pos[1] > cy + 430 || Math.abs(pos[2] - cz) > 1550) return null;
+  if (Math.abs(pos[0] - cx) > 980 || pos[1] > cy + 1280 || pos[2] < cz - 2700 || pos[2] > cz + 2100) return null;
 
   // 1) AABB 구조물 블록 검사
   const boxes = getChandelierCollisionBoxes(ch);
@@ -14231,38 +18655,45 @@ function hitChandelierStructure(W, pos, pad) {
     }
   }
 
-  // 2) 7열 외곽 사선 A-프레임 갠트리 지지 다리 (Diagonal A-Frame Gantry Struts: 영상 04:08, 05:09, 14:33 고증)
-  //    주포신 상단 마스트(x = ±78, y = cy+250)에서 활주로 안쪽 기단(x = ±225, y = cy+14)으로 비스듬히 뻗어 내려오는 거대 사선 철골 다리 7쌍!
-  if (pos[1] >= cy + 14 && pos[1] <= cy + 255) {
-    const t = clamp((pos[1] - (cy + 14)) / (250 - 14), 0, 1);
-    const strutAbsX = 225 + (78 - 225) * t;
-    const dxStrut = Math.abs(Math.abs(pos[0] - cx) - strutAbsX);
-    if (dxStrut <= 10 + r) {
-      for (const gz of CHAND_GANTRY_Z) {
-        if (Math.abs(pos[2] - (cz + gz)) <= 12 + r) {
-          return {
-            label: '샹들리에 A-프레임 사선 지지 철골',
-            x0: pos[0] - 12, x1: pos[0] + 12,
-            y0: pos[1] - 12, y1: pos[1] + 12,
-            z0: cz + gz - 12, z1: cz + gz + 12,
-          };
-        }
+  // 2) 13° 상향 경사 주포신 배럴(길이 3,800m) 로컬 좌표계 정밀 판정 — 외벽·내부 터널·후미 마감벽·개폐 방열 게이트 1:1 일치!
+  const loc = worldToChandBarrelLocal(ch, pos);
+  const B = loc.basis;
+  const outW = B.halfW + B.wallT;
+  const outH = B.halfH + B.wallT;
+  if (loc.s >= -40 - r && loc.s <= B.len + 20 + r &&
+      Math.abs(loc.x) <= outW + r && Math.abs(loc.y) <= outH + r) {
+    // 2a) 포신 후미 약실 마감벽 (s <= 80)
+    if (loc.s <= 80 + r) {
+      return { label: '샹들리에 주포신 후미 약실 마감벽' };
+    }
+    // 2b) 포신 전면 방열 셔터 게이트 (s = len - 24 .. len + 10)
+    const openShift = (ch.barrelOpenFrac || 0) * B.halfW;
+    if (loc.s >= B.len - 24 - r && loc.s <= B.len + 10 + r && openShift < B.halfW - 2) {
+      const clearHalf = openShift;
+      if (Math.abs(loc.x) >= clearHalf - r && Math.abs(loc.x) <= B.halfW + r && Math.abs(loc.y) <= B.halfH + r) {
+        return { label: '샹들리에 주포신 전면 방열 게이트' };
       }
+    }
+    // 2c) 포신 좌·우 격벽 / 상·하 장갑판 (내부 비행 터널 |x| < halfW-r, |y| < halfH-r 제외!)
+    if (Math.abs(loc.x) >= B.halfW - r || Math.abs(loc.y) >= B.halfH - r) {
+      return { label: '샹들리에 경사 주포신 장갑 격벽' };
     }
   }
 
-  // 3) 주포신 하단(y=120m)과 내측 통로 벽 상단(y=78m) 사이의 수직·사선 현수 트러스 기둥 (x = ±68m, z = CHAND_GANTRY_Z)
-  if (pos[1] >= cy + 78 && pos[1] <= cy + 120) {
-    if (Math.abs(Math.abs(pos[0] - cx) - 68) <= 9 + r) {
-      for (const gz of CHAND_GANTRY_Z) {
-        if (Math.abs(pos[2] - (cz + gz)) <= 10 + r) {
-          return {
-            label: '샹들리에 주포신 하부 현수 트러스',
-            x0: pos[0] - 10, x1: pos[0] + 10,
-            y0: pos[1] - 10, y1: pos[1] + 10,
-            z0: cz + gz - 10, z1: cz + gz + 10,
-          };
-        }
+  // 3) 12쌍(24개) 방사형 사선 지지 철골(Chandelier Ribcage Struts) 정밀 3D 선분 충돌 판정
+  const strutRad = 10 + r;
+  const strutRadSq = strutRad * strutRad;
+  const pairs = getChandStrutPairs(ch);
+  for (let i = 0; i < pairs.length; i++) {
+    const pr = pairs[i];
+    if (Math.abs(pos[2] - pr.topL[2]) > 140) continue;
+    if (pos[0] <= cx) {
+      if (distPointToSegSq(pos, pr.topL, pr.botL) <= strutRadSq) {
+        return { label: '샹들리에 방사형 사선 지지 철골(좌)' };
+      }
+    } else {
+      if (distPointToSegSq(pos, pr.topR, pr.botR) <= strutRadSq) {
+        return { label: '샹들리에 방사형 사선 지지 철골(우)' };
       }
     }
   }
@@ -14415,27 +18846,37 @@ function stepChandelier(W, dt) {
   if (!ch || !ch.alive || W.cutscene) return;
   ch.t += dt;
 
-  // 스타우로스(Stauros) 다탄두 순항미사일 주기적 레일건 포구 발사 연출 (영상 05:14, 08:15, 10:17 고증 — Phase 1·2 동안 52초 주기로 포구에서 거대한 섬광과 함께 발사!)
-  if (ch.phase < 3 && !W.over) {
-    if (ch.staurosTimer == null) ch.staurosTimer = 24.0;
+  // [임무 시작 30초 컷신] 첫 스타우로스 순항미사일 경사 주포신 발사 시네마틱 (1회만 재생)
+  const introDelay = C.introCutsceneDelay || 30.0;
+  if (ch.phase === 1 && !ch.introCutscenePlayed && !W.over && ch.t >= introDelay) {
+    startM9StaurosCutscene(W);
+    return;
+  }
+
+  // 스타우로스(Stauros) 다탄두 순항미사일 주기적 경사 레일건 포구 발사 연출 (첫 30초 컷신 이후부터 주기 발사)
+  if (ch.phase < 3 && !W.over && ch.introCutscenePlayed) {
+    if (ch.staurosTimer == null) ch.staurosTimer = C.staurosInterval || 56.0;
     const prevSt = ch.staurosTimer;
     ch.staurosTimer -= dt;
     if (prevSt > 12.0 && ch.staurosTimer <= 12.0) {
       call(W, 'STAUROS LOADING — CONVEYOR TRENCH ACTIVE!', '#ffaa44');
-      msg(W, '샹들리에 발사실: "스타우로스 발사 준비 중. 하부 탄두 운반 통로를 통해 포신으로 탄두 이송 개시!"', 4.0);
+      msg(W, '샹들리에 발사실: "스타우로스 발사 준비 중. 하부 탄두 운반 통로를 통해 경사 포신으로 탄두 이송 개시!"', 4.0);
     } else if (prevSt > 5.0 && ch.staurosTimer <= 5.0) {
       call(W, 'STAUROS LAUNCH IN 5 SECONDS!', '#ff4a4a');
     } else if (ch.staurosTimer <= 0) {
-      ch.staurosTimer = C.staurosInterval || 52.0;
-      ch.muzzleFlashT = 2.4;
-      const mPos = [ch.pos[0], ch.pos[1] + 166, C.barrel.zMouth - 20];
+      ch.staurosTimer = C.staurosInterval || 56.0;
+      ch.muzzleFlashT = 2.6;
+      const b = getChandBarrelBasis(ch);
+      const mPos = chandBarrelToWorld(ch, 0, 0, b.len + 20);
+      const mEnd = chandBarrelToWorld(ch, 0, 0, b.len + 28000);
       for (let k = 0; k < 5; k++) {
-        W.fx.push({ type: 'boom', pos: [mPos[0] + rsym(25), mPos[1] + rsym(18), mPos[2] - k * 55], t: 0, big: true });
+        const bp = chandBarrelToWorld(ch, rsym(28), rsym(22), b.len + 30 + k * 65);
+        W.fx.push({ type: 'boom', pos: bp, t: 0, big: true });
       }
-      emitRailgunFx(W, { p0: mPos, p1: [mPos[0], mPos[1] + 2200, mPos[2] - 28000], scale: 3.6, palette: 'chandelier_icegold', dur: 2.5, owner: ch });
-      triggerRailgunShake(W, mPos, 3.6, false);
+      emitRailgunFx(W, { p0: mPos, p1: mEnd, scale: 4.0, palette: 'chandelier_icegold', dur: 2.6, owner: ch });
+      triggerRailgunShake(W, mPos, 3.8, false);
       call(W, 'STAUROS CRUISE MISSILE LAUNCHED!', '#ff3a3a');
-      msg(W, '경고: 샹들리에 주포신에서 스타우로스 다탄두 순항미사일이 발사되었습니다! 냉각 장치를 신속히 파괴해 발사를 저지하십시오!', 4.5);
+      msg(W, '경고: 샹들리에 경사 주포신에서 스타우로스 다탄두 순항미사일이 발사되었습니다! 냉각 장치를 신속히 파괴해 발사를 저지하십시오!', 4.5);
     }
   }
   if (ch.muzzleFlashT > 0) ch.muzzleFlashT = Math.max(0, ch.muzzleFlashT - dt);
@@ -14482,8 +18923,13 @@ function stepChandelier(W, dt) {
   const backupPart = ch.parts.find((p) => p.partType === 'backupCooling');
   const corePart = ch.parts.find((p) => p.partType === 'barrelCore');
 
-  if (coolLeft <= 5 && !W.radioDone.halfCooling && typeof triggerScenarioEvent === 'function') {
-    triggerScenarioEvent(W, 'halfCooling', false);
+  // [웨어울프 편대 교전 무전] 첫 스타우로스 컷신 종료 직후(또는 샹들리에 15km 접근 시) 웨어울프 1 올레그 & 2 슈가 대사 트리거
+  if (!ch.werewolfDialogDone && ch.introCutscenePlayed && !W.over && (W.escorts || []).some((e) => e.alive && e.werewolfId)) {
+    const dToCh = P ? V.dist(P.pos, ch.pos) : 99999;
+    if (ch.t >= (C.introCutsceneDelay || 30.0) + 1.5 || dToCh <= 15500) {
+      ch.werewolfDialogDone = true;
+      if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'werewolfSpawn', false);
+    }
   }
 
   // [Phase 1 -> W2 하부 통로 컷신 -> Phase 2] 주 냉각 장치 10기 모두 파괴 시!
@@ -14503,10 +18949,20 @@ function stepChandelier(W, dt) {
         p.destroyed = false;
       }
     }
-    call(W, 'MAIN BARREL OPENED — FLY INSIDE BARREL & DESTROY CORE!', '#ff2a55');
-    msg(W, '예비 냉각 장치 완파! 뒤쪽 통로 출구로 직진해 탈출한 뒤, 활짝 열린 상부 「주포신 배럴 입구(고도 82~160m)」 안으로 날아 들어가 내부 코어를 파괴하십시오!', 8);
+    call(W, 'MAIN BARREL OPENED — FLY INSIDE SLOPED BARREL & DESTROY CORE!', '#ff2a55');
+    msg(W, '예비 냉각 장치 완파! 뒤쪽 통로 출구로 직진해 탈출한 뒤, 남쪽 상공(고도 ~1,020m)에 활짝 열린 경사 「주포신 배럴 포구 [ENTRY]」로 13° 하강 진입해 내부 코어를 파괴하십시오!', 8.5);
     if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'backupDestroyed', true);
     if (typeof saveCheckpoint === 'function') saveCheckpoint(W, '예비 냉각 장치 파괴 · 주포신 개방 (Phase 3 진입)', { resupplyOnLoad: true, persistent: true });
+  }
+
+  // [Phase 3 포신 내부 돌입 감지] 멘도가 개방된 주포신 내부에 진입하면 AM4_G058..G066 무전 재생!
+  if (ch.phase === 3 && !ch.barrelEnteredDone && P && P.alive && !W.over) {
+    const loc = worldToChandBarrelLocal(ch, P.pos);
+    const b = loc.basis;
+    if (Math.abs(loc.x) < b.halfW + 35 && Math.abs(loc.y) < b.halfH + 35 && loc.s >= 0 && loc.s <= b.len + 450) {
+      ch.barrelEnteredDone = true;
+      if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'barrelEntered', true);
+    }
   }
 
   if (ch.barrelOpen) {
@@ -14579,9 +19035,18 @@ function stepMission9(W, dt) {
 // 실습형 전술 훈련장 월드 빌더 & 스텝 판정 (buildTrainingWorld / stepTrainingWorld)
 // =====================================================================
 function buildTrainingWorld(courseKey, preferredAcKey) {
-  const course = (typeof TRAINING_COURSES !== 'undefined' && TRAINING_COURSES.find((c) => c.key === courseKey)) || TRAINING_COURSES[0];
+  let course = null;
+  if (typeof courseKey === 'string' && courseKey.startsWith('SIG_') && typeof buildSignatureTrainingCourse === 'function') {
+    const sigAcKey = (courseKey.length > 4 && AIRCRAFT[courseKey.slice(4)]) ? courseKey.slice(4) : preferredAcKey;
+    course = buildSignatureTrainingCourse(sigAcKey);
+  }
+  if (!course) {
+    course = (typeof TRAINING_COURSES !== 'undefined' && TRAINING_COURSES.find((c) => c.key === courseKey)) || TRAINING_COURSES[0];
+  }
   let acKey;
-  if (course.isStealthCourse) {
+  if (course.isSignatureCourse && course.acKey && AIRCRAFT[course.acKey]) {
+    acKey = course.acKey;
+  } else if (course.isStealthCourse) {
     acKey = (UNLOCKS.f22 ? 'f22' : UNLOCKS.su57 ? 'su57' : UNLOCKS.f35c ? 'f35c' : 'f22');
   } else if (course.isBfmCourse && preferredAcKey && AIRCRAFT[preferredAcKey] && preferredAcKey !== 'ac130' && preferredAcKey !== 'a10' && preferredAcKey !== 'tu160') {
     acKey = preferredAcKey;
@@ -14688,6 +19153,10 @@ function bfmHdgDeg(vec) {
 function setupBfmDrillStep(W, stepIdx) {
   const course = W.trainingCourse;
   if (!course || !course.steps || !course.steps[stepIdx]) return;
+  if (course.isSignatureCourse) {
+    setupSignatureDrillStep(W, stepIdx);
+    return;
+  }
   const step = course.steps[stepIdx];
   const id = step.id;
   const P = W.player;
@@ -14840,10 +19309,373 @@ function stepBfmDrone(W, drone, P, D, dt) {
   if (drone.pos[1] < minAlt) { drone.pos[1] = minAlt; if (drone.vel[1] < 0) drone.vel[1] = 20; }
 }
 
+function setupSignatureDrillStep(W, stepIdx) {
+  const course = W.trainingCourse;
+  const spec = course && course.sigSpec;
+  const step = course && course.steps && course.steps[stepIdx];
+  const P = W.player;
+  if (!spec || !step || !P) return;
+
+  const baseAlt = spec.setupAlt || 2400;
+  const baseSpdMs = (spec.setupSpdKt || 290) / 1.94384;
+  let pPos = [0, baseAlt, 0];
+  let pSpd = baseSpdMs;
+  let pThr = 0.85, pAb = false;
+  let dPos = [0, baseAlt, 1400], dFwd = [0, 0, 1], dSpd = 195, dMode = 'LEVEL';
+
+  if (spec.id === 'SIG_COBRA' || spec.id === 'SIG_VIFF') {
+    pPos = [0, baseAlt, 0];
+    pSpd = (spec.id === 'SIG_VIFF' ? 305 : 275) / 1.94384;
+    pThr = 0.85; pAb = false;
+    // 단계 2(3/3) 시작 시에는 추격기가 앞질러 나간 위치에서 바로 포착 연습 가능하도록 배치
+    if (stepIdx === 2) {
+      dPos = [80, baseAlt + 40, 820]; dFwd = [0, 0, 1]; dSpd = 215; dMode = 'LEVEL';
+    } else {
+      dPos = [40, baseAlt + 20, -680]; dFwd = [0, 0, 1]; dSpd = 245; dMode = 'PRESS_SIX';
+    }
+  } else if (spec.id === 'SIG_JTURN') {
+    pPos = [0, 2600, 0]; pSpd = 300 / 1.94384; pThr = 0.88; pAb = false;
+    dPos = [180, 2650, stepIdx === 2 ? 1200 : -900]; dFwd = [0, 0, stepIdx === 2 ? 1 : -1]; dSpd = 205; dMode = 'LEVEL';
+  } else if (spec.id === 'SIG_PIROUETTE') {
+    pPos = [0, 2200, 0]; pSpd = 250 / 1.94384; pThr = 0.80; pAb = false;
+    dPos = [320, 2220, 950]; dFwd = [0, 0, 1]; dSpd = 185; dMode = 'ORBIT_RIGHT';
+  } else if (spec.id === 'SIG_DELTA_SNAP') {
+    pPos = [0, 2500, 0]; pSpd = 405 / 1.94384; pThr = 0.95; pAb = true;
+    dPos = [650, 2550, 1250]; dFwd = [-0.4, 0, 0.916]; dSpd = 200; dMode = 'ORBIT_RIGHT';
+  } else if (spec.id === 'SIG_TWO_CIRCLE') {
+    pPos = [0, 2600, 0]; pSpd = 400 / 1.94384; pThr = 0.96; pAb = true;
+    dPos = [550, 2600, 1100]; dFwd = [0, 0, 1]; dSpd = 205; dMode = 'ORBIT_RIGHT';
+  } else if (spec.id === 'SIG_ZOOM_CLIMB') {
+    pPos = [0, stepIdx === 2 ? 5200 : 3200, 0];
+    pSpd = (stepIdx === 1 ? 740 : 580) / 1.94384;
+    pThr = 1.0; pAb = true;
+    dPos = [0, 5600, 6200]; dFwd = [0, 0, -1]; dSpd = 240; dMode = 'LEVEL';
+  } else if (spec.id === 'SIG_POPUP_GROUND') {
+    const gH = terrainH(0, 0);
+    pPos = [0, gH + (stepIdx === 2 ? 560 : 95), 0];
+    pSpd = 215 / 1.94384; pThr = 0.82; pAb = false;
+    dPos = [0, terrainH(0, 3400) + 120, 3400]; dFwd = [0, 0, 1]; dSpd = 110; dMode = 'LEVEL';
+  }
+
+  P.pos = pPos.slice();
+  P.f = [0, 0, 1]; P.r = [1, 0, 0]; P.u = [0, 1, 0]; P.w = [0, 0, 0];
+  P.vel = [0, 0, pSpd];
+  P.thr = pThr; P.ab = pAb; P.abToggle = pAb; P.sb = 0; P.G = 1; P.gTime = 0;
+  P.onGround = false; P.gear = false; P.flaps = 0;
+  if (P.ac.hasViff) { P.viffIdx = 0; P.viffTarget = 0; P.viffAngle = 0; }
+
+  W.escorts = [];
+  const drone = mkEscort('16', dPos.slice(), 1, V.norm(dFwd));
+  drone.isBfmDrone = true;
+  drone.callsign = 'SIG DRONE (비무장)';
+  drone.name = '시그니처 실습 표적기';
+  drone.hp = drone.hpMax = 99999;
+  drone.st = { aim120: 0, aim7: 0, aim9: 0, gun: 0, cm: 0 };
+  drone.vel = V.mul(V.norm(dFwd), dSpd);
+  drone.droneMode = dMode;
+  drone.droneSpd = dSpd;
+  drone.droneBaseAlt = dPos[1];
+  W.escorts.push(drone);
+  if (P.radar) P.radar.cur = drone.id;
+
+  W.bfmDrill = {
+    stepIdx,
+    id: spec.id,
+    sigId: spec.id,
+    isSignature: true,
+    t: 0,
+    phase: stepIdx + 1,
+    phaseLabel: step.title,
+    startPos: pPos.slice(),
+    startAlt: pPos[1],
+    startSpd: pSpd,
+    startSpdKt: pSpd * 1.94384,
+    startHdg: bfmHdgDeg(P.f),
+    prevHdg: bfmHdgDeg(P.f),
+    cumTurnDeg: 0,
+    highAoaTurnDeg: 0,
+    rateTurnDeg: 0,
+    holdT: 0,
+    peakAoaDeg: 0,
+    peakG: 1.0,
+    peakPitchDeg: 0,
+    minSpdKt: pSpd * 1.94384,
+    maxSpdKt: pSpd * 1.94384,
+    maxViffDeg: 0,
+    sawViffDeploy: false,
+    sawHighAoa: false,
+    sawPeakG: false,
+    sawClimbPitch: false,
+    metrics: [],
+    guidePos: drone.pos.slice(),
+    guideDir: [0, 0, 1],
+    guideHint: step.tip || '',
+    clearHoldT: 0,
+    cleared: false,
+  };
+  if (typeof CAM !== 'undefined') CAM.init = false;
+}
+
+function stepSignatureTrainingCourse(W, dt) {
+  const course = W.trainingCourse;
+  const P = W.player;
+  const D = W.bfmDrill;
+  if (!course || !course.isSignatureCourse || !D || !P) return;
+
+  const drone = W.escorts.find((e) => e.alive && e.isBfmDrone) || null;
+  if (drone) stepBfmDrone(W, drone, P, D, dt);
+
+  P.st.aim9 = 0; P.st.aim120 = 0; P.st.aim7 = 0; P.st.gun = 0;
+  D.t += dt;
+
+  const agl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
+  const spd = V.len(P.vel);
+  const spdKt = spd * 1.94384;
+  const mach = spd / Math.max(240, soundSpd(P.pos[1]));
+  const gLoad = P.G != null ? P.G : 1.0;
+  const pitchDeg = Math.asin(clamp(P.f[1], -1, 1)) * R2D;
+  const aoaDeg = Math.abs((P.aoa || 0) * R2D);
+  const curHdg = bfmHdgDeg(P.f);
+  const dHdg = Math.abs(bfmAngDiffDeg(curHdg, D.prevHdg));
+  D.prevHdg = curHdg;
+  D.cumTurnDeg += dHdg;
+  D.peakAoaDeg = Math.max(D.peakAoaDeg || 0, aoaDeg);
+  D.peakG = Math.max(D.peakG || 1, gLoad);
+  D.peakPitchDeg = Math.max(D.peakPitchDeg || 0, pitchDeg);
+  D.minSpdKt = Math.min(D.minSpdKt || spdKt, spdKt);
+  D.maxSpdKt = Math.max(D.maxSpdKt || spdKt, spdKt);
+  D.maxViffDeg = Math.max(D.maxViffDeg || 0, P.viffAngle || 0);
+
+  let noseOffDeg = 180;
+  if (drone) {
+    const toD = V.sub(drone.pos, P.pos);
+    const dl = V.len(toD);
+    if (dl > 1) noseOffDeg = Math.acos(clamp(V.dot(P.f, V.mul(toD, 1 / dl)), -1, 1)) * R2D;
+    D.guidePos = drone.pos.slice();
+    D.guideDir = dl > 1 ? V.mul(toD, 1 / dl) : [0, 0, 1];
+  }
+
+  const metrics = [];
+  const mkM = (label, val, tgt, pct, ok) => metrics.push({ label, curText: val, targetText: tgt, val, tgt, pct: clamp(pct, 0, 1), ok: !!ok });
+  let stepPassed = false;
+  const sIdx = W.trainingStep || 0;
+  const sid = D.sigId;
+
+  if (sid === 'SIG_COBRA') {
+    const readyTvcFcs = !!(P.tvcOn || !P.fcs || P.aoaLimActive);
+    if (sIdx === 0) {
+      const okBand = agl >= 1200 && agl <= 4200 && spdKt >= 195 && spdKt <= 345;
+      if (okBand && readyTvcFcs) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.5);
+      mkM('1) 진입 속도 대역', `${Math.round(spdKt)} kt`, '200~340 kt', okBand ? 1 : 0.4, okBand);
+      mkM('2) TVC(X) / FCS 해제(V)', readyTvcFcs ? '준비됨' : '미활성', '활성화', readyTvcFcs ? 1 : 0, readyTvcFcs);
+      mkM('3) 정렬 유지', `${D.holdT.toFixed(1)}s`, '1.5s', D.holdT / 1.5, D.holdT >= 1.5);
+      stepPassed = D.holdT >= 1.5;
+    } else if (sIdx === 1) {
+      const decelKt = Math.max(0, (D.maxSpdKt || spdKt) - spdKt);
+      const okAoa = D.peakAoaDeg >= 55;
+      const okDec = decelKt >= 65;
+      mkM('1) 최대 받음각 (AoA)', `${Math.round(D.peakAoaDeg)}°`, '55°+', D.peakAoaDeg / 55, okAoa);
+      mkM('2) 공중 급감속', `-${Math.round(decelKt)} kt`, '-65 kt', decelKt / 65, okDec);
+      stepPassed = okAoa && okDec;
+    } else {
+      const okRec = aoaDeg <= 22;
+      const okAim = noseOffDeg <= 24;
+      if (okRec && okAim) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.4);
+      mkM('1) 받음각 수평 회복', `${Math.round(aoaDeg)}°`, '22° 이하', okRec ? 1 : 0.35, okRec);
+      mkM('2) 표적기 기수 포착', `${Math.round(noseOffDeg)}°`, '24° 이내', clamp(1 - noseOffDeg / 60, 0, 1), okAim);
+      mkM('3) 조준 안정 유지', `${D.holdT.toFixed(1)}s`, '0.8s', D.holdT / 0.8, D.holdT >= 0.8);
+      stepPassed = D.holdT >= 0.8;
+    }
+  } else if (sid === 'SIG_JTURN') {
+    const readyTvc = !!(P.tvcOn || !P.fcs || P.aoaLimActive);
+    if (sIdx === 0) {
+      const okSpd = spdKt >= 200 && spdKt <= 380;
+      if (okSpd && readyTvc) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.5);
+      mkM('1) TVC(X) / FCS 해제', readyTvc ? 'ON' : 'OFF', 'ON', readyTvc ? 1 : 0, readyTvc);
+      mkM('2) 진입 속도', `${Math.round(spdKt)} kt`, '210~370 kt', okSpd ? 1 : 0.4, okSpd);
+      mkM('3) 진입 안정', `${D.holdT.toFixed(1)}s`, '1.2s', D.holdT / 1.2, D.holdT >= 1.2);
+      stepPassed = D.holdT >= 1.2;
+    } else if (sIdx === 1) {
+      if (aoaDeg >= 30) D.sawHighAoa = true;
+      const okAoa = D.sawHighAoa || D.peakAoaDeg >= 32;
+      const okTurn = D.cumTurnDeg >= 165;
+      mkM('1) 고받음각 피치업', `${Math.round(D.peakAoaDeg)}°`, '32°+', D.peakAoaDeg / 32, okAoa);
+      mkM('2) 최소반경 기수 반전', `${Math.round(D.cumTurnDeg)}°`, '165°+', D.cumTurnDeg / 165, okTurn);
+      stepPassed = okAoa && okTurn;
+    } else {
+      const okSpd = spdKt >= 250;
+      const okAim = noseOffDeg <= 28;
+      if (okSpd && okAim) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.4);
+      mkM('1) 가속 이탈 속도', `${Math.round(spdKt)} kt`, '250 kt+', spdKt / 250, okSpd);
+      mkM('2) 표적 포착각', `${Math.round(noseOffDeg)}°`, '28° 이내', clamp(1 - noseOffDeg / 65, 0, 1), okAim);
+      stepPassed = okSpd && okAim && D.holdT >= 0.7;
+    }
+  } else if (sid === 'SIG_VIFF') {
+    const noz = P.viffAngle || 0;
+    if (sIdx === 0) {
+      const okNoz = noz <= 5;
+      const okSpd = spdKt >= 240;
+      if (okNoz && okSpd) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.5);
+      mkM('1) 노즐 0° 순항', `${Math.round(noz)}°`, '0°', okNoz ? 1 : 0.2, okNoz);
+      mkM('2) 순항 진입 속도', `${Math.round(spdKt)} kt`, '240 kt+', spdKt / 240, okSpd);
+      mkM('3) 진입 유지', `${D.holdT.toFixed(1)}s`, '1.2s', D.holdT / 1.2, D.holdT >= 1.2);
+      stepPassed = D.holdT >= 1.2;
+    } else if (sIdx === 1) {
+      const decelKt = Math.max(0, (D.maxSpdKt || spdKt) - spdKt);
+      if (noz >= 78) D.sawViffDeploy = true;
+      const okViff = D.sawViffDeploy || D.maxViffDeg >= 78;
+      const okDec = decelKt >= 80;
+      mkM('1) VIFF 노즐 전개(X)', `${Math.round(D.maxViffDeg)}°`, '82° / 98°', D.maxViffDeg / 82, okViff);
+      mkM('2) 공중 역추력 급감속', `-${Math.round(decelKt)} kt`, '-80 kt', decelKt / 80, okDec);
+      stepPassed = okViff && okDec;
+    } else {
+      const okCruise = (P.viffTarget || 0) === 0 && noz <= 12;
+      const okAim = noseOffDeg <= 24;
+      if (okCruise && okAim) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.4);
+      mkM('1) 노즐 0° 순항 복귀', `${Math.round(noz)}°`, '0°', okCruise ? 1 : 0.2, okCruise);
+      mkM('2) 오버슈트 표적 포착', `${Math.round(noseOffDeg)}°`, '24° 이내', clamp(1 - noseOffDeg / 60, 0, 1), okAim);
+      stepPassed = okCruise && okAim && D.holdT >= 0.7;
+    }
+  } else if (sid === 'SIG_PIROUETTE') {
+    if (sIdx === 0) {
+      const okSpd = spdKt >= 170 && spdKt <= 295;
+      if (okSpd) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.5);
+      mkM('1) 저속 근접전 속도', `${Math.round(spdKt)} kt`, '175~295 kt', okSpd ? 1 : 0.4, okSpd);
+      mkM('2) 진입 안정', `${D.holdT.toFixed(1)}s`, '1.2s', D.holdT / 1.2, D.holdT >= 1.2);
+      stepPassed = D.holdT >= 1.2;
+    } else if (sIdx === 1) {
+      if (aoaDeg >= 18) D.highAoaTurnDeg += dHdg;
+      const okAoa = D.peakAoaDeg >= 20;
+      const okRot = D.highAoaTurnDeg >= 115 || (okAoa && D.cumTurnDeg >= 145);
+      mkM('1) 고받음각 유지', `${Math.round(D.peakAoaDeg)}°`, '20°+', D.peakAoaDeg / 20, okAoa);
+      mkM('2) 피루엣 기수 회전', `${Math.round(Math.max(D.highAoaTurnDeg, D.cumTurnDeg))}°`, '145°+', Math.max(D.highAoaTurnDeg / 115, D.cumTurnDeg / 145), okRot);
+      stepPassed = okAoa && okRot;
+    } else {
+      const okAim = noseOffDeg <= 24;
+      if (okAim) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.4);
+      mkM('1) 표적 기수 정렬', `${Math.round(noseOffDeg)}°`, '24° 이내', clamp(1 - noseOffDeg / 60, 0, 1), okAim);
+      mkM('2) 조준 유지', `${D.holdT.toFixed(1)}s`, '1.0s', D.holdT / 1.0, D.holdT >= 1.0);
+      stepPassed = D.holdT >= 1.0;
+    }
+  } else if (sid === 'SIG_DELTA_SNAP') {
+    if (sIdx === 0) {
+      const okSpd = spdKt >= 340;
+      if (okSpd) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.5);
+      mkM('1) 고속 진입 속도', `${Math.round(spdKt)} kt`, '340 kt+', spdKt / 340, okSpd);
+      mkM('2) 진입 유지', `${D.holdT.toFixed(1)}s`, '1.2s', D.holdT / 1.2, D.holdT >= 1.2);
+      stepPassed = D.holdT >= 1.2;
+    } else if (sIdx === 1) {
+      const okG = D.peakG >= 6.5;
+      const okTurn = D.cumTurnDeg >= 120;
+      mkM('1) 순간 선회 G', `${D.peakG.toFixed(1)} G`, '6.5 G+', D.peakG / 6.5, okG);
+      mkM('2) 스냅턴 기수 전환', `${Math.round(D.cumTurnDeg)}°`, '120°+', D.cumTurnDeg / 120, okTurn);
+      stepPassed = okG && okTurn;
+    } else {
+      const okUnload = gLoad <= 2.2;
+      const okSpd = spdKt >= 320;
+      const okAim = noseOffDeg <= 30;
+      if (okUnload && okSpd && okAim) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.4);
+      mkM('1) 1G 언로드 가속', `${gLoad.toFixed(1)} G · ${Math.round(spdKt)} kt`, '≤2.2G · 320kt+', okUnload && okSpd ? 1 : 0.45, okUnload && okSpd);
+      mkM('2) 표적 정렬', `${Math.round(noseOffDeg)}°`, '30° 이내', clamp(1 - noseOffDeg / 65, 0, 1), okAim);
+      stepPassed = okUnload && okSpd && okAim && D.holdT >= 0.6;
+    }
+  } else if (sid === 'SIG_TWO_CIRCLE') {
+    if (sIdx === 0) {
+      const okBand = spdKt >= 330 && spdKt <= 475;
+      if (okBand) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.5);
+      mkM('1) 코너스피드 대역', `${Math.round(spdKt)} kt`, '330~470 kt', okBand ? 1 : 0.4, okBand);
+      mkM('2) 대역 유지', `${D.holdT.toFixed(1)}s`, '1.2s', D.holdT / 1.2, D.holdT >= 1.2);
+      stepPassed = D.holdT >= 1.2;
+    } else if (sIdx === 1) {
+      if (spdKt >= 285 && gLoad >= 5.5) D.rateTurnDeg += dHdg;
+      const okG = D.peakG >= 5.8;
+      const okRate = D.rateTurnDeg >= 165 || (D.cumTurnDeg >= 180 && spdKt >= 290);
+      mkM('1) 지속선회 G 부하', `${D.peakG.toFixed(1)} G`, '5.8 G+', D.peakG / 5.8, okG);
+      mkM('2) 에너지 보존 180° 선회', `${Math.round(Math.max(D.rateTurnDeg, D.cumTurnDeg))}° (${Math.round(spdKt)}kt)`, '180° · 290kt+', Math.max(D.rateTurnDeg / 165, D.cumTurnDeg / 180), okRate);
+      stepPassed = okG && okRate;
+    } else {
+      const okAim = noseOffDeg <= 24;
+      if (okAim) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.4);
+      mkM('1) 투서클 후미 포착', `${Math.round(noseOffDeg)}°`, '24° 이내', clamp(1 - noseOffDeg / 60, 0, 1), okAim);
+      mkM('2) 추격 유지', `${D.holdT.toFixed(1)}s`, '1.0s', D.holdT / 1.0, D.holdT >= 1.0);
+      stepPassed = D.holdT >= 1.0;
+    }
+  } else if (sid === 'SIG_ZOOM_CLIMB') {
+    if (sIdx === 0) {
+      const okMach = mach >= 1.15;
+      mkM('1) 초음속 가속 (Mach)', `M ${mach.toFixed(2)}`, 'M 1.15+', mach / 1.15, okMach);
+      stepPassed = okMach;
+    } else if (sIdx === 1) {
+      const altGain = Math.max(0, P.pos[1] - D.startAlt);
+      if (pitchDeg >= 22) D.sawClimbPitch = true;
+      const okPitch = D.sawClimbPitch || D.peakPitchDeg >= 22;
+      const okGain = altGain >= 1800;
+      mkM('1) 줌클라임 피치각', `+${Math.round(D.peakPitchDeg)}°`, '+22°+', D.peakPitchDeg / 22, okPitch);
+      mkM('2) 상승 고도 확보', `+${Math.round(altGain)} m`, '+1,800 m', altGain / 1800, okGain);
+      stepPassed = okPitch && okGain;
+    } else {
+      const okAlt = P.pos[1] >= 4800;
+      const okAim = noseOffDeg <= 24;
+      if (okAlt && okAim) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.4);
+      mkM('1) 성층권 고도 유지', `${Math.round(P.pos[1])} m`, '4,800 m+', P.pos[1] / 4800, okAlt);
+      mkM('2) 침입기 정면 포착', `${Math.round(noseOffDeg)}°`, '24° 이내', clamp(1 - noseOffDeg / 60, 0, 1), okAim);
+      stepPassed = okAlt && okAim && D.holdT >= 0.7;
+    }
+  } else if (sid === 'SIG_POPUP_GROUND') {
+    if (sIdx === 0) {
+      const okLow = agl <= 135;
+      if (okLow) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.5);
+      mkM('1) 초저공 침투 고도', `${Math.round(agl)} m AGL`, '130 m 이하', okLow ? 1 : clamp(135 / Math.max(135, agl), 0.1, 0.9), okLow);
+      mkM('2) 지면효과 비행 유지', `${D.holdT.toFixed(1)}s`, '1.8s', D.holdT / 1.8, D.holdT >= 1.8);
+      stepPassed = D.holdT >= 1.8;
+    } else if (sIdx === 1) {
+      const okPitch = D.peakPitchDeg >= 16;
+      const okAlt = agl >= 460;
+      mkM('1) 팝업 상승 피치', `+${Math.round(D.peakPitchDeg)}°`, '+16°+', D.peakPitchDeg / 16, okPitch);
+      mkM('2) 팝업 정점 고도', `${Math.round(agl)} m AGL`, '460 m+', agl / 460, okAlt);
+      stepPassed = okPitch && okAlt;
+    } else {
+      const okAim = noseOffDeg <= 26;
+      if (okAim) D.holdT += dt; else D.holdT = Math.max(0, D.holdT - dt * 0.4);
+      mkM('1) 목표축 정렬각', `${Math.round(noseOffDeg)}°`, '26° 이내', clamp(1 - noseOffDeg / 65, 0, 1), okAim);
+      mkM('2) 공격 축선 유지', `${D.holdT.toFixed(1)}s`, '0.8s', D.holdT / 0.8, D.holdT >= 0.8);
+      stepPassed = D.holdT >= 0.8;
+    }
+  }
+
+  D.metrics = metrics;
+  if (stepPassed && !D.cleared) {
+    D.cleared = true;
+    D.clearHoldT = 1.3;
+    if (typeof beep === 'function') beep(880, 0.12, 0.05);
+    call(W, `SIGNATURE STAGE ${sIdx + 1}/3 CLEARED!`, '#7dff8a');
+    msg(W, `${course.steps[sIdx].title} 통과! 잠시 후 다음 단계로 이동합니다.`, 2.8);
+  }
+  if (D.cleared) {
+    D.clearHoldT -= dt;
+    if (D.clearHoldT <= 0) {
+      if (W.trainingStep + 1 < course.steps.length) {
+        W.trainingStep++;
+        setupSignatureDrillStep(W, W.trainingStep);
+        call(W, `NEXT STAGE [${W.trainingStep + 1}/${course.steps.length}]`, '#ffd24a');
+      } else {
+        if (typeof markTrainingCourseCleared === 'function') markTrainingCourseCleared(W.trainingKey);
+        W.over = 'CLEAR'; W.phase = 'CLEAR';
+        call(W, `${course.badge || 'SIGNATURE'} MASTERED!`, '#7dff8a');
+        msg(W, `${course.title} 전 단계 실습을 완벽히 수료했습니다!`, 6);
+      }
+    }
+  }
+}
+
 function stepBfmTrainingCourse(W, dt) {
   const course = W.trainingCourse;
   const P = W.player;
   if (!course || !course.isBfmCourse || !W.bfmDrill) return;
+  if (course.isSignatureCourse) {
+    stepSignatureTrainingCourse(W, dt);
+    return;
+  }
   const D = W.bfmDrill;
   const drone = W.escorts.find((e) => e.alive && e.isBfmDrone) || null;
   if (drone) stepBfmDrone(W, drone, P, D, dt);
@@ -15862,25 +20694,25 @@ function buildMission10(W, opt) {
   W.bombers = [];
 
   C.sectors.forEach((sec, sIdx) => {
-    // 1) 중장갑(HEAVY) T-90M 중전차 (HP 650 — 105mm HEAT 추뎀 +35%로 한 방 격파, 105mm HE는 -65% 감쇄)
+    // 1) 중장갑(HEAVY) T-90M 중전차 (HP 520 — Vikhr/AGM/SDB 1발 정밀 격파 보정)
     (sec.mbts || []).forEach(([dx, dz], i) => {
       const x = sec.cx + dx, z = sec.cz + dz;
       const g = mkAc('tank', [x, terrainH(x, z) + 2, z], [0, 0, -1], {
         side: 1, subKind: 'mbt', armorClass: 'HEAVY', sectorIdx: sIdx,
         name: `T-90M 중전차 [HEAVY]`, callsign: `T-90M #${sIdx + 1}-${i + 1}`,
-        hp: 650, hpMax: 650, radius: 11, heat: 1.2
+        hp: 520, hpMax: 520, radius: 11, heat: 1.2
       });
       g.vel = [0, 0, 0];
       W.ground.push(g);
     });
 
-    // 2) 중장갑(HEAVY) 강화 콘크리트 지휘 벙커 (HP 1100 — 105mm HEAT 추뎀 +35%, 105mm HE는 -65% 감쇄)
+    // 2) 중장갑(HEAVY) 강화 콘크리트 지휘 벙커 (HP 950 — Kh-29TE/Mk84/GBU-31 1발, SDB 2발 격파 보정)
     (sec.bunkers || []).forEach(([dx, dz], i) => {
       const x = sec.cx + dx, z = sec.cz + dz;
       const g = mkGround('silo', x, z, {
         subKind: 'bunker', armorClass: 'HEAVY', sectorIdx: sIdx,
         name: `강화 지휘벙커 [HEAVY]`, callsign: `BUNKER #${sIdx + 1}-${i + 1}`,
-        hp: 1100, hpMax: 1100, radius: 18
+        hp: 950, hpMax: 950, radius: 18
       });
       W.ground.push(g);
     });
@@ -15921,10 +20753,13 @@ function buildMission10(W, opt) {
   });
 
   W.m10TotalTargets = W.ground.length;
-  spawnWingmen(W, true, 2, 'a10'); // 아군 A-10C 지상공격 윙맨 2기 동행 지원!
+  spawnWingmen(W, true, 2, 'a10'); // 아군 A-10C 풀무장 CAS 윙맨 2기 동행 지원 (확산탄·자유낙하폭탄·AGM-65·Hydra-70·GAU-8 + 자율 착륙/재무장/재이륙)
+  if (typeof configureCasWingman === 'function') {
+    (W.wingmen || []).forEach((w, idx) => configureCasWingman(w, idx));
+  }
   W.order = 'VIEW';
   W.fwd = [0, 0, -1]; W.side = [1, 0, 0];
-  msg(W, `미션 3 [강철의 폭풍]: 적 공중기 0기! 지상의 적 기갑·방공·벙커 총 ${W.ground.length}기를 섬멸하라! (AC-130J 105mm: 2번 재입력/U키로 HE↔HEAT 탄종 전환)`, 9);
+  msg(W, `미션 3 [강철의 폭풍]: 적 공중기 0기! 지상의 적 기갑·방공·벙커 총 ${W.ground.length}기를 섬멸하라! (아군 A-10C 2기 풀무장 CAS 지원·자율 착륙 재무장)`, 9);
 }
 
 function stepMission10(W, dt) {
@@ -16124,78 +20959,275 @@ function buildMission12(W, opt) {
   startStonehengeIntroCutscene(W);
 }
 
-// ---------- SP5 인게임 3D 인트로 컷신: 7개 가동 포대가 한 방향(정북 상공)을 보고 일제 사격 ----------
+// =====================================================================
+// SP5 (Mission 12) 오프닝 3D 컷신: 에이스 컴뱃 04 '스톤헨지' 7문 일제 사격 오마주 (14.5초 · 4컷 · 스킵 지원)
+// Cut 1 (0.0~3.8s): 사막 열기·모래 아지랑이 너머 8문 원형 포대 전경(파손 4번 포탑 대비)
+// Cut 2 (3.8~7.6s): 7문 1200mm 거대 포신 일제 선회·기립 & 청금색 축전기 충전
+// Cut 3 (7.6~11.2s): 7문 동시 일제 사격(stonehenge_hyper) & 대지를 뒤흔드는 충격파
+// Cut 4 (11.2~14.5s): AGL 600m 이하 초저공 사막 돌입 4기 편대 샷 & STONEHENGE 타이틀 카드
+// =====================================================================
 function startStonehengeIntroCutscene(W) {
   const C = MISSION12;
   const cx = C.centerPos[0], cz = C.centerPos[2];
   W.phase = 'CUTSCENE';
-  const camPos = [cx - 980, 340, cz - 1350];
-  const lookAt = [cx, 180, cz + 250];
+
+  // 초기 연출 자세: 7문 가동 포탑은 정지각(yaw -24°, pitch 14°)에서 Cut 2에 맞춰 일제 기립
+  if (W.stonehenge && W.stonehenge.turrets) {
+    for (const tr of W.stonehenge.turrets) {
+      if (!tr.operational) continue;
+      tr.yaw = -24 * D2R;
+      tr.pitch = 14 * D2R;
+      tr.aimDir = [Math.sin(tr.yaw) * Math.cos(tr.pitch), Math.sin(tr.pitch), Math.cos(tr.yaw) * Math.cos(tr.pitch)];
+      tr.muzzleFlashT = 0;
+    }
+  }
+
+  const camPos = [cx - 1180, 360, cz - 1650];
+  const lookAt = [cx, 130, cz];
   const cf = V.norm(V.sub(lookAt, camPos));
-  const cr = V.norm(V.cross([0, 1, 0], cf));
+  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
   const cu = V.cross(cf, cr);
 
   W.cutscene = {
     key: 'stonehenge_intro',
     mode: 'stonehenge_intro',
+    skippable: true,
     t: 0,
-    dur: 6.4,
+    dur: 14.5,
     fired: false,
+    chargeFrac: 0,
+    dustPlumes: [],
+    radioFlags: {},
     cam: { pos: camPos, f: cf, r: cr, u: cu },
+    actors: [],
   };
-  if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'start', true);
+  if (W._scFired) W._scFired.start = true;
   stepStonehengeIntroCutscene(W, 0);
+}
+
+function finishStonehengeIntroCutscene(W) {
+  const cs = W && W.cutscene;
+  if (!cs || cs.mode !== 'stonehenge_intro') return;
+  W.cutscene = null;
+  W.flash = 0;
+  if (W.stonehenge && W.stonehenge.turrets) {
+    for (const tr of W.stonehenge.turrets) {
+      if (!tr.operational) continue;
+      tr.yaw = 0;
+      tr.pitch = 34 * D2R;
+      tr.aimDir = [0, Math.sin(34 * D2R), Math.cos(34 * D2R)];
+      tr.muzzleFlashT = 0;
+    }
+  }
+  W.phase = 'SH_APPROACH';
+  call(W, 'LOW ALTITUDE APPROACH — STAY BELOW AGL 600M!', '#ffd24a');
+  msg(W, 'SP5 스톤헨지 공략전: 반경 8km 진입 전까지 AGL 600m(2,000ft) 이하를 유지하라! (초과 5초 시 실패)', 8);
 }
 
 function stepStonehengeIntroCutscene(W, dt) {
   const cs = W.cutscene;
+  if (!cs) return;
   cs.t += dt;
   if (typeof stepRadio === 'function') stepRadio(W, dt);
   for (const f of W.fx) f.t += dt;
-  W.fx = W.fx.filter((f) => f.t < (f.dur || 2.5));
+  W.fx = W.fx.filter((f) => f.t < (f.dur || 2.8));
   W.flash = Math.max(0, (W.flash || 0) - dt * 1.15);
   stepStonehengeShockwaves(W, dt);
 
+  if (cs.dustPlumes) {
+    for (const d of cs.dustPlumes) {
+      d.t += dt;
+      d.pos[0] += d.vel[0] * dt;
+      d.pos[1] += d.vel[1] * dt;
+      d.pos[2] += d.vel[2] * dt;
+      d.r += d.grow * dt;
+    }
+    cs.dustPlumes = cs.dustPlumes.filter((d) => d.t < d.dur);
+  }
+
+  const t = cs.t;
+  const rf = cs.radioFlags || (cs.radioFlags = {});
   const sh = W.stonehenge;
   const cx = MISSION12.centerPos[0], cz = MISSION12.centerPos[2];
+  const setLookCam = (pos, target) => {
+    const cf = V.norm(V.sub(target, pos));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+    cs.cam = { pos, f: cf, r: cr, u: V.cross(cf, cr) };
+  };
 
-  // 카메라가 천천히 궤도를 돌며 7개 포대의 웅장한 정렬과 일제 사격을 포착
-  const panAng = -0.55 + cs.t * 0.14;
-  const camR = 1650;
-  const camPos = [cx + Math.sin(panAng) * camR, 330 + Math.sin(cs.t * 0.8) * 25, cz - Math.cos(panAng) * camR];
-  const lookAt = [cx, 160 + (cs.fired ? 140 : 0), cz + 180];
-  const cf = V.norm(V.sub(lookAt, camPos));
-  const cr = V.norm(V.cross([0, 1, 0], cf));
-  const cu = V.cross(cf, cr);
-  cs.cam = { pos: camPos, f: cf, r: cr, u: cu };
+  // 무전 타임라인 (기존 SP5 플라스크 / 박정현 / 스톤헨지 관제소 / 앨런 터너 / 이타노 레이 톤)
+  if (t >= 0.25 && !rf.r0) {
+    rf.r0 = true;
+    pushCutsceneRadio(W, '플라스크', "사막 중앙 고원 전방 30킬로미터… 구경 1,200밀리미터 거포 8문이 늘어선 '스톤헨지'를 확인했어!", 3.0, true);
+  }
+  if (t >= 2.2 && !rf.r1) {
+    rf.r1 = true;
+    pushCutsceneRadio(W, '박정현', '정보대로 남쪽 4번 포탑은 파손돼서 비가동 상태고, 나머지 7기가 살아있어!', 2.2, true);
+  }
+  if (t >= 4.05 && !rf.r2) {
+    rf.r2 = true;
+    pushCutsceneRadio(W, '스톤헨지 관제소', '전 포대 방위 동기화 완료. 표적 공역 확인, 7문 일제 사격 카운트다운 개시!', 2.5, true);
+  }
+  if (t >= 6.0 && !rf.r3) {
+    rf.r3 = true;
+    pushCutsceneRadio(W, '플라스크', '전 포탑에서 막대한 전자기 에너지 축적 감지! 다들 충격파에 대비해!', 2.1, true);
+  }
+  if (t >= 7.95 && !rf.r4) {
+    rf.r4 = true;
+    pushCutsceneRadio(W, '앨런 터너', '충격파 온다! 8킬로미터 바깥 상공은 즉사 구역이야, 당장 고도 2,000피트(600m) 이하로 내려가!', 2.7, true);
+  }
+  if (t >= 9.85 && !rf.r5) {
+    rf.r5 = true;
+    pushCutsceneRadio(W, '이타노 레이', '저 위로 올라가면 그대로 증발한다! 지표면에 바짝 붙어서 사각지대로 파고들어라!', 2.2, true);
+  }
+  if (t >= 11.45 && !rf.r6) {
+    rf.r6 = true;
+    pushCutsceneRadio(W, '플라스크', '재장전 틈을 노려라! 전 기체, AGL 600미터 이하를 유지하며 스톤헨지 공략전을 개시한다!', 3.0, true);
+  }
 
   if (sh && sh.turrets) {
-    for (const t of sh.turrets) {
-      if (t.muzzleFlashT > 0) t.muzzleFlashT = Math.max(0, t.muzzleFlashT - dt);
-    }
-    // t = 2.4초 시점: 7개 가동 포대가 한 방향(정북 상공 34°)을 향해 동시에 1200mm 레일건 일제 사격!
-    if (cs.t >= 2.4 && !cs.fired) {
-      cs.fired = true;
-      W.flash = 0.85;
-      triggerCamShake(W, 2.4, 0.90);
-      spawnStonehengeShockwave(W, [cx, 40, cz], 1450, 2.2, 'rgba(120, 220, 255, 0.72)');
-      for (const t of sh.turrets) {
-        if (!t.operational) continue;
-        t.muzzleFlashT = 2.2;
-        const muz = stonehengeTurretMuzzle(t);
-        const p1 = V.madd(muz.tip, muz.dir, 28000);
-        emitRailgunFx(W, { p0: muz.tip, p1, scale: 5.0, palette: 'stonehenge_hyper', dur: 2.8, owner: t });
-        spawnStonehengeShockwave(W, muz.tip, 240, 1.5, 'rgba(160, 240, 255, 0.95)');
-        spawnStonehengeShockwave(W, [t.pos[0], t.pos[1] + 4, t.pos[2]], 340, 1.8, 'rgba(225, 205, 165, 0.70)');
-      }
+    for (const tr of sh.turrets) {
+      if (tr.muzzleFlashT > 0) tr.muzzleFlashT = Math.max(0, tr.muzzleFlashT - dt);
     }
   }
 
-  if (cs.t >= cs.dur) {
-    W.cutscene = null;
-    W.phase = 'SH_APPROACH';
-    call(W, 'LOW ALTITUDE APPROACH — STAY BELOW AGL 600M!', '#ffd24a');
-    msg(W, 'SP5 스톤헨지 공략전: 반경 8km 진입 전까지 AGL 600m(2,000ft) 이하를 유지하라! (초과 5초 시 실패)', 8);
+  // [Cut 1: 0.0 ~ 3.8s] 사막 아지랑이 너머 8문 원형 포대(파손된 남쪽 4번 포탑 포함) 광각 패닝
+  if (t < 3.8) {
+    const f1 = clamp(t / 3.8, 0, 1);
+    cs.chargeFrac = 0;
+    cs.actors = [];
+    const ang = -0.62 + f1 * 0.42;
+    const camR = 1780 - f1 * 180;
+    const camPos = [cx + Math.sin(ang) * camR, 340 - f1 * 55, cz - Math.cos(ang) * camR];
+    const lookAt = [cx, 120, cz - 140 + f1 * 220];
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 2: 3.8 ~ 7.6s] 7문 거대 포신 일제 선회·기립 (-24°->0°, 14°->34°) & 축전기 발광
+  else if (t < 7.6) {
+    const lt = t - 3.8;
+    const f2 = clamp(lt / 3.8, 0, 1);
+    const sm = f2 * f2 * (3 - 2 * f2);
+    cs.chargeFrac = sm;
+    cs.actors = [];
+    if (sh && sh.turrets) {
+      for (const tr of sh.turrets) {
+        if (!tr.operational) continue;
+        tr.yaw = (-24 + sm * 24) * D2R;
+        tr.pitch = (14 + sm * 20) * D2R;
+        tr.aimDir = [Math.sin(tr.yaw) * Math.cos(tr.pitch), Math.sin(tr.pitch), Math.cos(tr.yaw) * Math.cos(tr.pitch)];
+      }
+      if (dt > 0 && (((t * 10) | 0) !== (((t - dt) * 10) | 0))) {
+        const pick = sh.turrets[Math.floor(rnd() * sh.turrets.length)];
+        if (pick && pick.operational) {
+          cs.dustPlumes.push({
+            pos: [pick.pos[0] + rsym(35), pick.pos[1] + 6, pick.pos[2] + rsym(35)],
+            vel: [rsym(14), 10 + rnd() * 12, rsym(14)],
+            r: 22 + rnd() * 16,
+            grow: 18,
+            t: 0,
+            dur: 1.8,
+          });
+        }
+      }
+    }
+    const focusT = (sh && sh.turrets && sh.turrets[1]) ? sh.turrets[1] : { pos: [cx + 420, terrainH(cx + 420, cz + 420), cz + 420] };
+    const camPos = [focusT.pos[0] - 260 + f2 * 380, focusT.pos[1] + 75 + f2 * 55, focusT.pos[2] - 420 + f2 * 140];
+    const lookAt = [focusT.pos[0] * 0.65 + cx * 0.35, focusT.pos[1] + 62, focusT.pos[2] * 0.65 + cz * 0.35];
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 3: 7.6 ~ 11.2s] 7문 동시 1200mm 레일건 일제 사격 & 대지를 뒤흔드는 충격파!
+  else if (t < 11.2) {
+    const lt = t - 7.6;
+    const f3 = clamp(lt / 3.6, 0, 1);
+    cs.chargeFrac = 1;
+    cs.actors = [];
+    if (sh && sh.turrets) {
+      for (const tr of sh.turrets) {
+        if (!tr.operational) continue;
+        tr.yaw = 0;
+        tr.pitch = 34 * D2R;
+        tr.aimDir = [0, Math.sin(34 * D2R), Math.cos(34 * D2R)];
+      }
+      if (t >= 7.8 && !cs.fired) {
+        cs.fired = true;
+        W.flash = 0.90;
+        triggerCamShake(W, 2.8, 1.0);
+        if (typeof SFX !== 'undefined' && SFX.railgun) SFX.railgun();
+        spawnStonehengeShockwave(W, [cx, 40, cz], 1650, 2.5, 'rgba(120, 225, 255, 0.78)');
+        spawnStonehengeShockwave(W, [cx, 18, cz], 2100, 2.8, 'rgba(255, 210, 115, 0.56)');
+        for (const tr of sh.turrets) {
+          if (!tr.operational) continue;
+          tr.muzzleFlashT = 2.4;
+          const muz = stonehengeTurretMuzzle(tr);
+          const p1 = V.madd(muz.tip, muz.dir, 28000);
+          emitRailgunFx(W, { p0: muz.tip, p1, scale: 5.2, palette: 'stonehenge_hyper', dur: 2.9, owner: tr });
+          spawnStonehengeShockwave(W, muz.tip, 255, 1.6, 'rgba(165, 245, 255, 0.95)');
+          spawnStonehengeShockwave(W, [tr.pos[0], tr.pos[1] + 4, tr.pos[2]], 380, 1.9, 'rgba(225, 205, 165, 0.74)');
+          for (let k = 0; k < 3; k++) {
+            cs.dustPlumes.push({
+              pos: [tr.pos[0] + rsym(45), tr.pos[1] + 10, tr.pos[2] + rsym(45)],
+              vel: [rsym(45), 24 + rnd() * 28, rsym(45)],
+              r: 34 + rnd() * 18,
+              grow: 32,
+              t: 0,
+              dur: 2.4,
+            });
+          }
+        }
+      }
+    }
+    const panAng = -0.34 + f3 * 0.58;
+    const camR = 1620 + f3 * 160;
+    const camPos = [cx + Math.sin(panAng) * camR, 285 + f3 * 115, cz - Math.cos(panAng) * camR];
+    const lookAt = [cx, 180 + (cs.fired ? 140 : 0), cz + 210];
+    setLookCam(camPos, lookAt);
+  }
+  // [Cut 4: 11.2 ~ 14.5s] 사막 지면 초저공(AGL ~180m) 4기 편대 돌입 추격 샷 & STONEHENGE 타이틀 카드
+  else {
+    const lt = t - 11.2;
+    const f4 = clamp(lt / 3.3, 0, 1);
+    const fDir = [0, 0, 1], rDir = [1, 0, 0], uDir = [0, 1, 0];
+    const baseZ = cz - 5200 + lt * 320;
+    const groundY = terrainH(cx, baseZ);
+    const anchor = [cx, groundY + 185 - f4 * 25, baseZ];
+    const pModel = (W.player && W.player.ac && W.player.ac.model && (typeof MODELS === 'undefined' || MODELS[W.player.ac.model])) ? W.player.ac.model : 'f15';
+    const shForm = [
+      { so: 0,   yo: 0,  fo: 22,  m: pModel, col: [98, 152, 214] },
+      { so: -38, yo: 8,  fo: -12, m: 'f15',  col: [84, 134, 196] },
+      { so: 38,  yo: 8,  fo: -12, m: 'f15',  col: [84, 134, 196] },
+      { so: 72,  yo: 15, fo: -42, m: 'f15',  col: [84, 134, 196] },
+    ];
+    const oldActors = cs.actors || [];
+    const nextActors = [];
+    shForm.forEach((fo, idx) => {
+      const pos = [anchor[0] + fo.so, anchor[1] + fo.yo, anchor[2] + fo.fo];
+      const prev = oldActors[idx] && oldActors[idx]._sh ? oldActors[idx].trail : [];
+      if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+        prev.push(pos.slice());
+        if (prev.length > 20) prev.shift();
+      }
+      nextActors.push({
+        _sh: true,
+        modelKey: fo.m,
+        col: fo.col,
+        pos,
+        f: fDir,
+        r: rDir,
+        u: uDir,
+        ab: true,
+        scale: [1, 1, 1],
+        trail: prev,
+      });
+    });
+    cs.actors = nextActors;
+
+    const lead = nextActors[0].pos;
+    const camPos = [lead[0] - 42 + f4 * 30, lead[1] + 22, lead[2] - 115];
+    setLookCam(camPos, [cx, groundY + 210, cz]);
+  }
+
+  if (t >= cs.dur) {
+    finishStonehengeIntroCutscene(W);
   }
 }
 
@@ -16338,7 +21370,7 @@ function onStonehengePartKilled(W, part) {
 
   W.kills++;
   masteryKill(W, part);
-  acMasteryKill(W, part);
+  const kpTag = formatKpTag(acMasteryKill(W, part));
   W.hitSeq++;
   W.hitInfo = { t: W.t, kill: true };
 
@@ -16352,7 +21384,7 @@ function onStonehengePartKilled(W, part) {
       t.fireOneAndDisable = false;
       spawnStonehengeShockwave(W, part.pos, 180, 1.2, 'rgba(255, 90, 70, 0.85)');
       call(W, `TURRET #${t.num} POWER DESTROYED — DISABLED FOR 60s!`, '#7dff8a');
-      msg(W, `스톤헨지 #${t.num} 좌측 붉은 전원부 파괴! 즉시 사격·회전이 1분(60초)간 정지됩니다! (+1 스택)`, 4.5);
+      msg(W, `스톤헨지 #${t.num} 좌측 붉은 전원부 파괴! 즉시 사격·회전이 1분(60초)간 정지됩니다! (+1 스택)${kpTag}`, 4.5);
       if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'powerDisabled', false);
     }
   } else if (part.partType === 'shCooling') {
@@ -16712,81 +21744,301 @@ function buildMission13(W, opt) {
 }
 
 function startAdfx02IntroCutscene(W) {
-  const P = W.player, C = MISSION13;
+  const P = W.player;
   W.phase = 'CUTSCENE';
-  const stagePos = [0, 3400, -1500];
-  const camPos = [320, 3320, -2100];
-  const cf = V.norm(V.sub(stagePos, camPos));
-  const cr = V.norm(V.cross([0, 1, 0], cf));
-  const cu = V.cross(cf, cr);
+
+  // 화면 다층 눈보라(Snowfall) 시드 생성 (에이스 컴뱃 제로 아발론 댐 눈발 오마주)
+  const snowflakes = [];
+  for (let i = 0; i < 140; i++) {
+    const depth = 0.35 + ((i * 73) % 100) / 100 * 0.95;
+    snowflakes.push({
+      x: ((i * 197 + 31) % 1000) / 1000,
+      y: ((i * 353 + 71) % 1000) / 1000,
+      depth,
+      spdY: 0.14 + depth * 0.24,
+      driftX: -0.055 - depth * 0.05,
+      size: 1.2 + depth * 2.4,
+      phase: (i * 0.71) % (Math.PI * 2),
+    });
+  }
+
+  const camPos = [125, 3425, -3340];
+  const lookAt = [22, 3400, -3520];
+  const cf = V.norm(V.sub(lookAt, camPos));
+  const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
 
   W.cutscene = {
     key: 'adfx02',
     mode: 'adfx02_intro',
+    skippable: true,
     t: 0,
-    dur: 6.6,
-    stagePos,
-    cam: { pos: camPos, f: cf, r: cr, u: cu },
+    dur: 16.0,
+    cam: { pos: camPos, f: cf, r: cr, u: V.cross(cf, cr) },
     ac: null,
-    v2Pos: [0, 400, 1800],
+    actors: [],
+    cipherTrail: [],
+    pjTrail: [],
+    morganTrail: [],
+    pjPos: [56, 3392, -3560],
+    pjVel: [0, 0, 235],
+    pjHit: false,
+    v2Launched: false,
+    v2Pos: [0, 80, 1200],
     v2Trail: [],
-    tlsFired: false,
+    tlsBeam: null,
+    shockRings: [],
+    snowflakes,
+    beats: {},
   };
-  if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'start', true);
   stepAdfx02IntroCutscene(W, 0);
 }
 
+function finishAdfx02IntroCutscene(W) {
+  const cs = W && W.cutscene;
+  if (!cs || cs.mode !== 'adfx02_intro') return;
+  W.cutscene = null;
+  W.flash = 0;
+  W.phase = 'ADFX_DUEL';
+  W.v2Timer = (typeof MISSION13 !== 'undefined' && MISSION13.v2TimeLimit) ? MISSION13.v2TimeLimit : 240.0;
+  if (!W.escorts.some((e) => e.isAdfx02)) {
+    spawnAdfx02Boss(W);
+  }
+  if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'start', true);
+}
+
 function stepAdfx02IntroCutscene(W, dt) {
-  const cs = W.cutscene;
+  const cs = W && W.cutscene, P = W && W.player;
+  if (!cs || cs.mode !== 'adfx02_intro') return;
   cs.t += dt;
-  if (typeof stepRadio === 'function') stepRadio(W, dt);
-  for (const f of W.fx) f.t += dt;
-  W.fx = W.fx.filter((f) => f.t < 2.5);
-
   const t = cs.t;
-  // 배경 아발론 댐에서 성층권으로 솟구치는 V2 전략탄도미사일
-  cs.v2Pos[1] += (180 + t * 95) * dt;
-  if (((t * 25) | 0) !== (((t - dt) * 25) | 0)) {
-    cs.v2Trail.push(cs.v2Pos.slice());
-    if (cs.v2Trail.length > 75) cs.v2Trail.shift();
-  }
+  if (typeof stepRadio === 'function') stepRadio(W, dt);
+  if (W.flash > 0) W.flash = Math.max(0, W.flash - dt * 1.35);
+  for (const f of W.fx) f.t += dt;
+  W.fx = W.fx.filter((f) => f.t < (f.dur || 2.8));
+  for (const ring of cs.shockRings) ring.t += dt;
+  cs.shockRings = cs.shockRings.filter((ring) => ring.t < 1.45);
 
-  // 전경에서 마주 날아오며 붉은 TLS 레이저로 카메라 위를 긋고 지나가는 ADFX-02 Morgan (붉은 편익 도장)
-  const zPos = 600 - t * 380;
-  const xPos = Math.sin(t * 0.9) * 140;
-  const yPos = 3420 + Math.cos(t * 1.1) * 45;
-  const pos = [xPos, yPos, zPos];
-  const flyDir = V.norm([Math.cos(t * 0.9) * 0.18, -Math.sin(t * 1.1) * 0.08, -1]);
-  let r = V.norm(V.cross([0, 1, 0], flyDir)), u = V.cross(flyDir, r);
-  const bank = Math.sin(t * 1.3) * 28 * D2R;
-  r = rotV(r, flyDir, bank); u = rotV(u, flyDir, bank);
+  const setLookCam = (pos, target) => {
+    const cf = V.norm(V.sub(target, pos));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || [1, 0, 0];
+    cs.cam = { pos: pos.slice(), f: cf, r: cr, u: V.cross(cf, cr) };
+  };
 
-  const tr = (cs.ac && cs.ac.trail) ? cs.ac.trail : [];
-  if (((t * 25) | 0) !== (((t - dt) * 25) | 0)) {
-    tr.push(pos.slice());
-    if (tr.length > 30) tr.shift();
-  }
-  cs.ac = { kind: 'ace', ace: 'adfx02', pos, f: flyDir, r, u, vel: V.mul(flyDir, 380), ab: true, trail: tr };
+  const pKey = (P && P.ac && P.ac.key) ? P.ac.key : 'f15';
 
-  // t = 2.0 ~ 4.8s 동안 등 쪽 TLS 포드에서 진홍색 레이저를 휘두르는 연출
-  if (t >= 2.0 && t <= 4.8) {
-    const sweepYaw = Math.sin((t - 2.0) * 2.4) * 18 * D2R;
-    const sweepPitch = Math.cos((t - 2.0) * 1.8) * 8 * D2R;
-    let beamDir = rotV(flyDir, u, sweepYaw);
-    beamDir = V.norm(rotV(beamDir, r, sweepPitch));
-    cs.tlsBeam = { p0: V.add(pos, V.add(V.mul(u, 1.4), V.mul(flyDir, 2.0))), p1: V.madd(pos, beamDir, 6500) };
-  } else {
+  // [Cut 1: 0.0 ~ 4.4s] 눈 내리는 아발론 댐 상공 — 가름 1 '사이퍼' & 윙맨 가름 2 'PJ' 편대 순항
+  if (t < 4.4) {
+    cs.ac = null;
     cs.tlsBeam = null;
+    const f1 = clamp(t / 4.4, 0, 1);
+    const zBase = -3600 + t * 235;
+    const cPos = [-22, 3404 + Math.sin(t * 0.9) * 3, zBase];
+    const pPos = [48, 3394 + Math.cos(t * 0.8) * 3, zBase - 34];
+    cs.pjPos = pPos.slice();
+    const fwd = [0, 0, 1], r = [1, 0, 0], u = [0, 1, 0];
+    if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+      cs.cipherTrail.push(cPos.slice()); if (cs.cipherTrail.length > 26) cs.cipherTrail.shift();
+      cs.pjTrail.push(pPos.slice()); if (cs.pjTrail.length > 26) cs.pjTrail.shift();
+    }
+    cs.actors = [
+      { modelKey: pKey, col: [130, 152, 182], pos: cPos, f: fwd, r, u, ab: false, trail: cs.cipherTrail },
+      { modelKey: 'f16', col: [118, 156, 192], pos: pPos, f: fwd, r, u, ab: false, trail: cs.pjTrail },
+    ];
+    const camPos = [120 - f1 * 28, 3426 - f1 * 12, zBase + 135 - f1 * 35];
+    setLookCam(camPos, [16, 3398, zBase - 14]);
+
+    if (t >= 0.45 && !cs.beats.pjTalk) {
+      cs.beats.pjTalk = true;
+      pushCutsceneRadio(W, "가름 2 'PJ'", '드디어 전쟁이 끝났어, 사이퍼… 기지에 여자친구가 기다리고 있어. 돌아가면 청혼할 거야. 꽃도 사뒀다고—', 3.6, true);
+    }
+    return;
   }
 
-  const cf = V.norm(V.sub(pos, cs.cam.pos));
-  const cr = V.norm(V.cross([0, 1, 0], cf)), cu = V.cross(cf, cr);
-  cs.cam.f = cf; cs.cam.r = cr; cs.cam.u = cu;
+  // [Cut 2: 4.4 ~ 8.0s] AWACS 경보 직후 눈구름 너머 진홍색 TLS 기습! 가름 2 'PJ' 직격 격추
+  if (t < 8.0) {
+    cs.ac = null;
+    const lt = t - 4.4;
+    const f2 = clamp(lt / 3.6, 0, 1);
+    const zBase = -3600 + t * 235;
+
+    // 가름 1 '사이퍼': t >= 5.25부터 급선회 회피 기동
+    const evade = clamp((t - 5.20) / 1.4, 0, 1);
+    const cPos = [-22 - evade * evade * 185, 3404 + evade * 68, zBase];
+    const cFwd = V.norm([-evade * 0.52, evade * 0.22, 1]);
+    let cR = V.norm(V.cross([0, 1, 0], cFwd)), cU = V.cross(cFwd, cR);
+    const cBank = -evade * 68 * D2R;
+    cR = rotV(cR, cFwd, cBank); cU = rotV(cU, cFwd, cBank);
+
+    if (t >= 4.45 && !cs.beats.awacsWarn) {
+      cs.beats.awacsWarn = true;
+      pushCutsceneRadio(W, 'AWACS 이글 아이', '경고! 구름 너머 정체불명의 고출력 에너지 반응— 가름 2, 피해!!', 1.8, true);
+      if (typeof beep === 'function') beep(980, 0.14, 0.05);
+    }
+
+    // t = 5.15s: 진홍색 ZOI-TLS 기습 섬광이 PJ 직격!
+    if (t >= 5.15 && !cs.pjHit) {
+      cs.pjHit = true;
+      W.flash = 0.92;
+      triggerCamShake(W, 2.4, 0.95);
+      for (let k = 0; k < 5; k++) {
+        W.fx.push({ type: 'boom', pos: [cs.pjPos[0] + rsym(18), cs.pjPos[1] + rsym(12), cs.pjPos[2] + rsym(18)], t: k * 0.04, big: true });
+      }
+      cs.shockRings.push(
+        { pos: cs.pjPos.slice(), t: 0, maxR: 120, dir: [0, 0, -1] },
+        { pos: cs.pjPos.slice(), t: -0.14, maxR: 95, dir: [0.3, 0.2, -0.9] }
+      );
+      if (typeof beep === 'function') beep(135, 0.42, 0.06);
+    }
+    if (t >= 5.35 && !cs.beats.pjDown) {
+      cs.beats.pjDown = true;
+      pushCutsceneRadio(W, "가름 2 'PJ'", '으아아악!! 사이퍼—!! [통신 두절]', 2.2, true);
+    }
+
+    // TLS 빔 연출 (t = 5.05 ~ 5.95s 동안 북쪽 눈구름에서 PJ 위치를 관통)
+    if (t >= 5.05 && t <= 5.95) {
+      const origin = [150, 3820, zBase + 3400];
+      const aimEnd = V.madd(origin, V.norm(V.sub(cs.pjPos, origin)), 5600);
+      cs.tlsBeam = { p0: origin, p1: aimEnd, intense: t >= 5.15 && t <= 5.55 };
+    } else {
+      cs.tlsBeam = null;
+    }
+
+    const actors = [
+      { modelKey: pKey, col: [130, 152, 182], pos: cPos, f: cFwd, r: cR, u: cU, ab: evade > 0.1, trail: cs.cipherTrail },
+    ];
+    if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+      cs.cipherTrail.push(cPos.slice()); if (cs.cipherTrail.length > 28) cs.cipherTrail.shift();
+    }
+
+    if (!cs.pjHit) {
+      cs.pjPos = [48, 3394, zBase - 34];
+      if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+        cs.pjTrail.push(cs.pjPos.slice()); if (cs.pjTrail.length > 26) cs.pjTrail.shift();
+      }
+      actors.push({ modelKey: 'f16', col: [118, 156, 192], pos: cs.pjPos.slice(), f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], ab: false, trail: cs.pjTrail });
+    } else {
+      // 격추된 PJ 기체: 화염·연기를 뿜으며 스핀 추락 (t < 7.1s까지 표시 후 눈보라 속으로 소멸)
+      const fallT = t - 5.15;
+      cs.pjPos[0] += 48 * dt;
+      cs.pjPos[1] -= (75 + fallT * 120) * dt;
+      cs.pjPos[2] += 130 * dt;
+      if (dt > 0 && fallT < 1.85 && (((t * 16) | 0) !== (((t - dt) * 16) | 0))) {
+        W.fx.push({ type: 'boom', pos: cs.pjPos.slice(), t: 0.7, big: false });
+      }
+      if (fallT < 1.9) {
+        const pf = V.norm([0.35, -0.82, 0.45]);
+        let pr = V.norm(V.cross([0, 1, 0], pf)), pu = V.cross(pf, pr);
+        const spin = fallT * 7.5;
+        pr = rotV(pr, pf, spin); pu = rotV(pu, pf, spin);
+        actors.push({ modelKey: 'f16', col: [70, 52, 46], pos: cs.pjPos.slice(), f: pf, r: pr, u: pu, ab: false, trail: [] });
+      }
+    }
+    cs.actors = actors;
+
+    const camPos = [110 + f2 * 35, 3425 - f2 * 25, zBase + 125 - f2 * 110];
+    const lookTarget = t < 6.8 ? cs.pjPos : [80, 3540, zBase + 1200];
+    setLookCam(camPos, lookTarget);
+    return;
+  }
+
+  // [Cut 3: 8.0 ~ 12.2s] 아발론 댐 V2 전략탄도미사일 발사 & 솔로 윙 '픽시' ADFX-02 모르간 등장
+  if (t < 12.2) {
+    cs.actors = [];
+    const lt = t - 8.0;
+    const f3 = clamp(lt / 4.2, 0, 1);
+    if (!cs.v2Launched) {
+      cs.v2Launched = true;
+      cs.v2Pos = [0, 160, 1650];
+      cs.v2Trail = [cs.v2Pos.slice()];
+      W.fx.push({ type: 'boom', pos: [0, 120, 1650], t: 0, big: true });
+      triggerCamShake(W, 1.1, 0.7);
+    }
+    cs.v2Pos[1] += (420 + lt * 260) * dt;
+    if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+      cs.v2Trail.push(cs.v2Pos.slice());
+      if (cs.v2Trail.length > 85) cs.v2Trail.shift();
+    }
+
+    // ADFX-02 Morgan: V2 화염 기둥을 등지고 카메라 앞으로 우아하게 선회하며 TLS 포드 점등·스윕
+    const zPos = 860 - lt * 410;
+    const xPos = 190 * Math.cos(lt * 0.85) - 40;
+    const yPos = 3460 + Math.sin(lt * 1.15) * 55;
+    const pos = [xPos, yPos, zPos];
+    const flyDir = V.norm([-Math.sin(lt * 0.85) * 0.34, Math.cos(lt * 1.15) * 0.12, -1]);
+    let mr = V.norm(V.cross([0, 1, 0], flyDir)), mu = V.cross(flyDir, mr);
+    const bank = (-32 + lt * 16) * D2R;
+    mr = rotV(mr, flyDir, bank); mu = rotV(mu, flyDir, bank);
+
+    if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+      cs.morganTrail.push(pos.slice());
+      if (cs.morganTrail.length > 34) cs.morganTrail.shift();
+    }
+    cs.ac = { kind: 'ace', ace: 'adfx02', pos, f: flyDir, r: mr, u: mu, vel: V.mul(flyDir, 410), ab: true, trail: cs.morganTrail };
+
+    if (lt >= 1.2 && lt <= 3.6) {
+      const sweepYaw = Math.sin((lt - 1.2) * 2.5) * 16 * D2R;
+      const sweepPitch = Math.cos((lt - 1.2) * 1.9) * 7 * D2R;
+      let beamDir = rotV(flyDir, mu, sweepYaw);
+      beamDir = V.norm(rotV(beamDir, mr, sweepPitch));
+      cs.tlsBeam = { p0: V.add(pos, V.add(V.mul(mu, 1.4), V.mul(flyDir, 2.0))), p1: V.madd(pos, beamDir, 6500), intense: false };
+    } else {
+      cs.tlsBeam = null;
+    }
+
+    const camPos = [275 - f3 * 90, 3365 + f3 * 50, -1120 - f3 * 220];
+    setLookCam(camPos, pos);
+
+    if (t >= 8.15 && !cs.beats.v2Radio) {
+      cs.beats.v2Radio = true;
+      pushCutsceneRadio(W, 'AWACS 이글 아이', '제기랄! 아발론 댐에서 전략탄도미사일 V2가 발사됐다!!', 1.9, true);
+      if (typeof beep === 'function') beep(180, 0.3, 0.05);
+    }
+    if (t >= 9.75 && !cs.beats.pixyReset) {
+      cs.beats.pixyReset = true;
+      pushCutsceneRadio(W, "솔로 윙 '픽시'", '<< 아직 살아있었나, 친구(Buddy)? 안타깝군… 이 뒤틀린 게임은 이 V2로 \'제로\'부터 다시 시작해야 해. >>', 3.0, true);
+    }
+    return;
+  }
+
+  // [Cut 4: 12.2 ~ 16.0s] 눈보라 속 가름 1 vs 솔로 윙 '픽시' 정면 교차(Head-On Jousting) & ZERO 타이틀 카드
+  {
+    cs.ac = null;
+    cs.tlsBeam = null;
+    const lt = t - 12.2;
+    const f4 = clamp(lt / 3.8, 0, 1);
+    cs.v2Pos[1] += 540 * dt;
+    if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+      cs.v2Trail.push(cs.v2Pos.slice());
+      if (cs.v2Trail.length > 85) cs.v2Trail.shift();
+    }
+
+    // 좌측(남쪽)에서 북상하는 가름 1과 우측(북쪽)에서 남하하는 ADFX-02 모르간이 정면 고속 교차!
+    const gap = Math.max(24, 920 * (1 - f4 * 0.96));
+    const cPos = [-16, 3400, -gap];
+    const mPos = [16, 3404, gap];
+    if (!cs.joustC) cs.joustC = [];
+    if (!cs.joustM) cs.joustM = [];
+    if (dt > 0 && (((t * 25) | 0) !== (((t - dt) * 25) | 0))) {
+      cs.joustC.push(cPos.slice()); if (cs.joustC.length > 26) cs.joustC.shift();
+      cs.joustM.push(mPos.slice()); if (cs.joustM.length > 26) cs.joustM.shift();
+    }
+    cs.actors = [
+      { modelKey: pKey, col: [130, 152, 182], pos: cPos, f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], ab: true, trail: cs.joustC },
+      { modelKey: 'adfx02', col: ACES.adfx02.col, pos: mPos, f: [0, 0, -1], r: [-1, 0, 0], u: [0, 1, 0], ab: true, trail: cs.joustM },
+    ];
+
+    // 측면 와이드 샷으로 두 에이스의 정면 돌진을 완벽한 대칭 구도로 포착
+    const camPos = [580 - f4 * 140, 3418 + f4 * 12, 0];
+    setLookCam(camPos, [0, 3402, 0]);
+
+    if (t >= 12.55 && !cs.beats.pixySnow) {
+      cs.beats.pixySnow = true;
+      pushCutsceneRadio(W, "솔로 윙 '픽시'", '<< 눈이 내리기 시작했군… 그래, 싸울 이유는 찾았나? 친구. >>', 3.2, true);
+    }
+  }
 
   if (t >= cs.dur) {
-    W.cutscene = null;
-    W.phase = 'ADFX_DUEL';
-    spawnAdfx02Boss(W);
+    finishAdfx02IntroCutscene(W);
   }
 }
 
@@ -17487,3 +22739,700 @@ function stepEnvironment(W, dt) {
     env.lightningFlash = 0;
   }
 }
+
+// =====================================================================
+// [현실 전술 시스템 4종 핵심 시뮬레이션 엔진]
+// 1. TWS 다표적 동시 교전 살보 (2~4표적, 0.22s 리플 발사)
+// 2. 예인형 레이더 디코이 (AN/ALE-50 / Ariel — 후방 120m 유인 & 폭발 절단)
+// 3. CAS 다연장 로켓 포드 (Hydra-70 / S-8KOM — CCIP 탄착 계산 & 9발/s 연사)
+// 4. 9K121 Vikhr-1 SOLT-25 짐벌 레이저 빔라이딩 (±45° 추적 · 나선 비행 · 지상+저속공중 겸용)
+// =====================================================================
+
+// 세대·가상기별 G-LOC 생리학 프로필 (3~5세대 5.5G / 현실 6세대 14.0G / 가상 6세대 24.0G+ / 7세대 ADF-11F 28.0G / AoA 리미터·코어 분리 중 완전 면역)
+function getGlocProfile(ac, aoaLimOn, p) {
+  if (p && p.ravenCoreDetached) {
+    return { tier: 'RAVEN_CORE_IMMUNE', immune: true, posOnset: 99, negOnset: -99, posDiv: 12.0, negDiv: 6.0, strainMul: 0, recMul: 3.5 };
+  }
+  if (aoaLimOn) {
+    return { tier: 'AOA_IMMUNE', immune: true, posOnset: 99, negOnset: -99, posDiv: 10.0, negDiv: 5.0, strainMul: 0, recMul: 3.0 };
+  }
+  const k = ac && ac.key;
+  if (k === 'adf11f') {
+    return { tier: 'GEN7_RAVEN', immune: false, posOnset: 28.0, negOnset: -12.0, posDiv: 11.0, negDiv: 5.5, strainMul: 0.12, recMul: 2.8 };
+  }
+  if (k === 'x40' || k === 'cfa44' || k === 'pwmk1' || k === 'adfx02' || k === 'x02s') {
+    return { tier: 'FICTIONAL_6G', immune: false, posOnset: 24.0, negOnset: -10.0, posDiv: 10.0, negDiv: 5.0, strainMul: 0.18, recMul: 2.4 };
+  }
+  if (k === 'f47' || k === 'j50' || k === 'pakdp' || k === 'gcap') {
+    return { tier: 'REAL_6G', immune: false, posOnset: 14.0, negOnset: -5.5, posDiv: 6.5, negDiv: 3.4, strainMul: 0.42, recMul: 1.7 };
+  }
+  return { tier: 'STD', immune: false, posOnset: 5.5, negOnset: -2.2, posDiv: 4.2, negDiv: 2.2, strainMul: 1.0, recMul: 1.0 };
+}
+
+function getTwsSalvoMax(ac) {
+  if (!ac || ac.noRadar) return 0;
+  if (ac.twsSalvoMax != null) return ac.twsSalvoMax;
+  const rp = (typeof getRadarProfile === 'function') ? getRadarProfile(ac) : null;
+  if (rp && rp.noTws) return 0;
+  if ((ac.maxStt || 0) >= 4) return 4;
+  if ((ac.maxStt || 0) >= 2) return ac.maxStt;
+  if (rp && (rp.gen === 'AESA' || rp.gen === 'PESA')) return 4;
+  return 0;
+}
+
+// U키 재지정 및 T키/표적 소실 자동 추종: 기존 타 기체 TWS·STT 해제 후 현재 표적([T1]) 중심으로 TWS 핀 재설정
+function repinTwsToCurrentTarget(W, P) {
+  if (!P || !P.radar) return [];
+  const R = P.radar;
+  const maxN = Math.max(1, getTwsSalvoMax(P.ac));
+  R.sttSet = [];
+  for (const id in R.tracks) {
+    if (R.tracks[id]) R.tracks[id].tws = false;
+  }
+  const live = [];
+  for (const id in R.tracks) {
+    const tr = R.tracks[id];
+    if (!tr || !tr.e || !tr.e.alive || tr.age > 3.0) continue;
+    if (isStealthBlocked(P, tr.e, false) || isIepwsRearBlocked(P.pos, tr.e)) continue;
+    live.push({ id: tr.e.id, tr, d: V.dist(P.pos, tr.e.pos), crippled: isAirTargetCrippled(tr.e) ? 1 : 0 });
+  }
+  if (!live.length) {
+    P.twsPinnedIds = [];
+    R.mode = 'RWS';
+    return [];
+  }
+  let primary = live.find((x) => x.id === R.tgt);
+  if (!primary) {
+    live.sort((a, b) => (a.crippled - b.crippled) || (a.d - b.d));
+    primary = live[0];
+    R.tgt = primary.id;
+  }
+  const rest = live
+    .filter((x) => x.id !== primary.id)
+    .sort((a, b) => (a.crippled - b.crippled) || (a.d - b.d));
+  const chosen = [primary, ...rest].slice(0, maxN);
+  const pinned = [];
+  for (const item of chosen) {
+    item.tr.tws = true;
+    pinned.push(item.id);
+  }
+  P.twsPinnedIds = pinned;
+  R.mode = pinned.length ? 'TWS' : 'RWS';
+  return pinned;
+}
+
+function toggleTwsSalvo(W) {
+  const P = W && W.player;
+  if (!P || !P.alive) return false;
+  const maxN = getTwsSalvoMax(P.ac);
+  if (maxN < 2 || P.ac.noRadar) {
+    msg(W, `${P.ac ? P.ac.name : '기체'}는 TWS 다표적 동시 살보를 지원하지 않습니다`, 2.0);
+    return false;
+  }
+  if (P.radar && (P.radar.sensor === 'OFF' || P.radar.sensor === 'IRST')) {
+    msg(W, 'TWS 살보는 레이더 ON 상태에서만 활성화됩니다 (I키로 레이더 전환)', 2.0);
+    return false;
+  }
+  const R = P.radar;
+  const alreadyPinnedOnCurrent = !!(
+    P.twsSalvo
+    && R.mode === 'TWS'
+    && Array.isArray(P.twsPinnedIds)
+    && P.twsPinnedIds.length > 0
+    && (!R.tgt || P.twsPinnedIds[0] === R.tgt)
+  );
+  if (alreadyPinnedOnCurrent) {
+    P.twsSalvo = false;
+    P.twsSalvoQueue = [];
+    P.twsPinnedIds = [];
+    for (const id in R.tracks) {
+      if (R.tracks[id]) R.tracks[id].tws = false;
+    }
+    if (!R.sttSet.length) R.mode = 'RWS';
+    call(W, 'TWS SINGLE FIRE', '#ccc');
+    msg(W, 'TWS 다표적 살보 및 자동 추종 해제 (단발 사격 모드)', 1.8);
+    return false;
+  }
+  P.twsSalvo = true;
+  const pinned = repinTwsToCurrentTarget(W, P);
+  const t1 = pinned[0] && R.tracks[pinned[0]] && R.tracks[pinned[0]].e;
+  const t1Name = t1 ? (t1.callsign || t1.name || t1.id) : '표적 대기';
+  call(W, `TWS AUTO-FOLLOW ON (MAX ${maxN})`, '#5cf');
+  msg(W, `TWS 타겟 재지정 완료: [T1] ${t1Name} 포함 ${pinned.length}기 지정 · 표적 변경(T) 시 자동 추종`, 3.0);
+  return true;
+}
+
+function getTwsSalvoTargets(W, P, wpnType) {
+  if (!P || !P.alive || !P.radar || P.radar.sensor === 'OFF' || P.radar.sensor === 'IRST') return [];
+  const maxN = getTwsSalvoMax(P.ac);
+  if (maxN < 2) return [];
+  const R = P.radar;
+  const maxR = wpnType ? maxLaunchRange(wpnType, P.pos[1], P) : 95000;
+  const pinnedOrder = Array.isArray(P.twsPinnedIds) ? P.twsPinnedIds : [];
+  const cands = [];
+  for (const id in R.tracks) {
+    const tr = R.tracks[id];
+    if (!tr || !tr.e || !tr.e.alive || tr.age > 3.0) continue;
+    if (isStealthBlocked(P, tr.e, false) || isIepwsRearBlocked(P.pos, tr.e)) continue;
+    const d = V.dist(P.pos, tr.e.pos);
+    if (d > maxR) continue;
+    const pinIdx = pinnedOrder.indexOf(tr.e.id);
+    cands.push({
+      e: tr.e,
+      d,
+      primary: tr.e.id === R.tgt ? 0 : 1,
+      pinRank: pinIdx >= 0 ? pinIdx : 99,
+      crippled: isAirTargetCrippled(tr.e) ? 1 : 0,
+    });
+  }
+  cands.sort((a, b) => (a.primary - b.primary) || (a.pinRank - b.pinRank) || (a.crippled - b.crippled) || (a.d - b.d));
+  return cands.slice(0, maxN).map((c) => c.e);
+}
+
+function stepTwsSalvoQueue(W, P, dt) {
+  if (!P || !P.alive || !P.twsSalvoQueue || !P.twsSalvoQueue.length) return;
+  for (let i = P.twsSalvoQueue.length - 1; i >= 0; i--) {
+    const item = P.twsSalvoQueue[i];
+    item.delay -= dt;
+    if (item.delay <= 0) {
+      P.twsSalvoQueue.splice(i, 1);
+      if (item.tgt && item.tgt.alive && (P.st[item.sk] || 0) > 0) {
+        triggerStealthBayOpen(P);
+        P.st[item.sk]--;
+        launch(W, P, item.type, item.tgt);
+      }
+    }
+  }
+}
+
+// ---------- 2. 예인형 레이더 디코이 (AN/ALE-50 / Ariel) ----------
+function toggleTowedDecoy(W) {
+  const P = W && W.player;
+  if (!P || !P.alive || !P.ac || !P.ac.towedDecoy) {
+    if (P && P.alive) msg(W, '예인형 레이더 디코이 미탑재 기체입니다', 1.8);
+    return false;
+  }
+  const spec = P.ac.towedDecoy;
+  if (!P.decoy) {
+    P.decoy = { active: false, t: 0, pos: P.pos.slice(), ent: null, ready: Array(spec.charges || 2).fill(0), spec };
+  }
+  if (P.decoy.active) {
+    msg(W, `${spec.name} 예인 디코이 이미 전개 중 (${P.decoy.t.toFixed(0)}s 남음)`, 1.5);
+    return false;
+  }
+  const slotIdx = P.decoy.ready.findIndex((r) => W.t >= r);
+  if (slotIdx < 0) {
+    const waitS = Math.max(0, Math.min(...P.decoy.ready) - W.t);
+    msg(W, `${spec.name} 예인 디코이 재충전 대기 중 (${waitS.toFixed(0)}s)`, 1.8);
+    return false;
+  }
+  P.decoy.ready[slotIdx] = W.t + (spec.cooldown || 28);
+  P.decoy.active = true;
+  P.decoy.t = spec.duration || 40;
+  P.decoy.pos = V.madd(P.pos, P.f, -(spec.cableLen || 120));
+  P.decoy.pos[1] = Math.max(terrainH(P.decoy.pos[0], P.decoy.pos[2]) + 8, P.decoy.pos[1]);
+  P.decoy.ent = {
+    id: ++_id, type: 'chaff', isTowedDecoy: true, alive: true, t: 0, life: (spec.duration || 40) + 5,
+    pos: P.decoy.pos.slice(), vel: P.vel.slice(),
+  };
+  call(W, `${spec.name} TOWED DECOY DEPLOYED`, '#7dff8a');
+  msg(W, `${spec.name} 예인형 레이더 디코이 후방 ${spec.cableLen || 120}m 전개! (${P.decoy.t.toFixed(0)}s간 레이더 미사일 ${Math.round((spec.interceptChance || 0.85) * 100)}% 유인)`, 3.2);
+  return true;
+}
+
+function stepTowedDecoy(W, P, dt) {
+  if (!P || !P.alive || !P.decoy || !P.decoy.active) return;
+  const D = P.decoy, spec = D.spec || (P.ac && P.ac.towedDecoy) || { cableLen: 120, range: 2500, interceptChance: 0.85, name: 'AN/ALE-50' };
+  D.t -= dt;
+  const cableLen = spec.cableLen || 120;
+  const rearDir = V.len(P.vel) > 20 ? V.mul(V.norm(P.vel), -1) : V.mul(P.f, -1);
+  D.pos = V.madd(P.pos, rearDir, cableLen);
+  const gh = terrainH(D.pos[0], D.pos[2]);
+  if (D.pos[1] < gh + 8) D.pos[1] = gh + 8;
+  if (D.ent) {
+    D.ent.pos = D.pos.slice();
+    D.ent.vel = P.vel.slice();
+    D.ent.alive = true;
+  }
+
+  // 적 공대공 레이더 미사일(ARH/SARH) 및 적 지대공/함대공 SAM 유인 및 피격 절단 판정
+  const checkPool = [
+    ...(W.missiles || []).filter((m) => m.alive && !m.lost && m.owner && m.owner.side !== 0 && m.w && (m.w.seek === 'ARH' || m.w.seek === 'SARH')),
+    ...(W.sams || []).filter((s) => s.alive && !s.lost),
+  ];
+  for (const m of checkPool) {
+    if (!D.active) break;
+    // 이미 디코이로 유인된 미사일이 디코이 근접 시 폭발하며 케이블 절단
+    if (m.divertedToDecoy && m.tgt === D.ent) {
+      if (V.dist(m.pos, D.pos) < 28) {
+        m.alive = false;
+        D.active = false;
+        D.t = 0;
+        if (D.ent) D.ent.alive = false;
+        W.fx.push({ type: 'boom', pos: D.pos.slice(), t: 0, big: false });
+        call(W, `${spec.name} DECOY INTERCEPTED MISSILE!`, '#7dff8a');
+        msg(W, `${spec.name} 예인 디코이가 적 레이더 미사일을 대신 유인하여 피격·절단되었습니다!`, 3.2);
+        return;
+      }
+      continue;
+    }
+    const targetingPlayer = (m.tgt === P) || (m.orig === P && m.tgt && m.tgt.kind === 'player');
+    if (!targetingPlayer || m._decoyRolled === D.ent.id) continue;
+    const dToP = V.dist(m.pos, P.pos);
+    if (dToP <= (spec.range || 2500)) {
+      m._decoyRolled = D.ent.id;
+      if (rnd() < (spec.interceptChance || 0.85)) {
+        m.tgt = D.ent;
+        m.divertedToDecoy = true;
+        if (m.pit != null) m.pit = true;
+        if (m.active != null) m.active = true;
+        msg(W, `${spec.name} 디코이 신호 포착 — 접근 중인 적 레이더 미사일이 후방 디코이로 유인되었습니다!`, 2.2);
+      }
+    }
+  }
+
+  if (D.t <= 0) {
+    D.active = false;
+    D.t = 0;
+    if (D.ent) D.ent.alive = false;
+    msg(W, `${spec.name} 예인 디코이 작동 종료 (자동 분리)`, 2.0);
+  }
+}
+
+// ---------- 3. CAS 다연장 로켓 포드 (Hydra-70 / S-8KOM) ----------
+function calcRocketCcip(W, P) {
+  if (!P || !P.alive || !P.hasRocket) return null;
+  const spec = rocketSpec(P);
+  let pos = V.madd(P.pos, P.f, 8);
+  let vel = V.madd(P.vel, P.f, spec.speed * 0.82);
+  const stepDt = 0.08;
+  const maxSteps = Math.min(75, Math.ceil((spec.life || 8) / stepDt));
+  for (let i = 0; i < maxSteps; i++) {
+    const t = i * stepDt;
+    if (t < (spec.burnT || 1.0)) {
+      const spd = V.len(vel) || 1;
+      const dir = V.mul(vel, 1 / spd);
+      vel = V.mul(dir, Math.min(spec.speed, spd + (spec.accel || 250) * stepDt));
+    }
+    vel[1] -= G0 * stepDt;
+    const nxt = V.madd(pos, vel, stepDt);
+    const gh = terrainH(nxt[0], nxt[2]);
+    if (nxt[1] <= gh) {
+      const frac = clamp((pos[1] - terrainH(pos[0], pos[2])) / Math.max(0.01, (pos[1] - terrainH(pos[0], pos[2])) - (nxt[1] - gh)), 0, 1);
+      const hit = [
+        pos[0] + (nxt[0] - pos[0]) * frac,
+        gh,
+        pos[2] + (nxt[2] - pos[2]) * frac,
+      ];
+      const dist = V.dist(P.pos, hit);
+      return { pos: hit, dist, inRange: dist <= (spec.range || 5500) };
+    }
+    pos = nxt;
+    if (V.dist(P.pos, pos) > (spec.range || 5500) * 1.15) break;
+  }
+  return null;
+}
+
+function fireRocketSingle(W, P) {
+  if (!P || !P.alive || !P.hasRocket) return false;
+  if ((P.st.rocket || 0) <= 0) {
+    msg(W, `${rocketSpec(P).name} 로켓 소진`, 1.5);
+    return false;
+  }
+  const spec = rocketSpec(P);
+  P.st.rocket--;
+  consumePylonStore(P, 'rocket', P.rocketKind || 'hydra70', P.rocketSide);
+  P.rocketCd = spec.fireInterval || 0.11;
+  P.rocketSide = -(P.rocketSide || 1);
+  const sp = spec.spread || 0.009;
+  const dir = V.norm(V.add(V.add(P.f, V.mul(P.r, rsym(sp))), V.mul(P.u, rsym(sp))));
+  const launchPos = V.add(V.madd(P.pos, P.f, 7), V.mul(P.r, P.rocketSide * 3.2));
+  if (!W.rockets) W.rockets = [];
+  W.rockets.push({
+    id: ++_id, spec, name: spec.name, owner: P,
+    pos: launchPos,
+    vel: V.madd(P.vel, dir, spec.speed * 0.78),
+    t: 0, alive: true, trail: [launchPos.slice()],
+  });
+  if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
+  return true;
+}
+
+function fireWingRocket(W, w, T, wingMul) {
+  if (!w || !w.alive || (w.st.rocket || 0) <= 0 || !T || !T.alive) return false;
+  const spec = (w.rocketKind === 's8kom' && typeof ROCKET_S8 !== 'undefined') ? ROCKET_S8 : ROCKET_HYDRA;
+  w.st.rocket--;
+  w.rocketSide = -(w.rocketSide || 1);
+  const launchPos = V.add(V.madd(w.pos, w.f, 7), V.mul(w.r, w.rocketSide * 3.0));
+  const d = V.dist(launchPos, T.pos);
+  const maxSpd = spec.speed || 700;
+  const los = V.norm(V.sub(T.pos, launchPos));
+  const initSpd = clamp(V.dot(w.vel || ZERO, los) + maxSpd * 0.78, maxSpd * 0.72, maxSpd);
+  const avgSpd = 0.5 * (initSpd + maxSpd);
+  const tof = clamp(d / Math.max(220, avgSpd), 0.15, 6.0);
+  const tv = T.vel || ZERO;
+  const aimPos = [
+    T.pos[0] + tv[0] * tof,
+    T.pos[1] + 0.5 * G0 * tof * tof,
+    T.pos[2] + tv[2] * tof,
+  ];
+  const baseDir = V.norm(V.sub(aimPos, launchPos));
+  const sp = (spec.spread || 0.009) * 0.85;
+  const dir = V.norm(V.add(V.add(baseDir, V.mul(w.r, rsym(sp))), V.mul(w.u, rsym(sp))));
+  if (!W.rockets) W.rockets = [];
+  W.rockets.push({
+    id: ++_id, spec, name: spec.name + ' (아군)', owner: w,
+    fromWing: true, wingMul: wingMul != null ? wingMul : 0.72,
+    pos: launchPos,
+    vel: V.mul(dir, initSpd),
+    t: 0, alive: true, trail: [launchPos.slice()],
+  });
+  return true;
+}
+
+function rocketExplode(W, r, pos) {
+  const S = r.spec || ROCKET_HYDRA;
+  r.alive = false;
+  W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: false });
+  const wingMul = r.wingMul != null ? r.wingMul : (r.fromWing ? 0.5 : 1.0);
+  const pool = [
+    ...(W.ground || []),
+    ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
+    ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []),
+    ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []),
+    ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
+    ...(W.allies || []),
+  ];
+  let hit = 0;
+  for (const A of pool) {
+    if (!A.alive) continue;
+    const d = V.dist(A.pos, pos);
+    if (d > S.radius + (A.radius || 0)) continue;
+    const k = clamp(d / S.radius, 0, 1);
+    const dmg = S.dmg * (1 - 0.55 * k) * wingMul;
+    hurt(W, A, dmg, r.fromWing ? (S.name + ' (아군)') : S.name);
+    if (!A.friendly) hit++;
+  }
+  if (!r.fromWing && hit > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
+}
+
+function stepRockets(W, dt) {
+  if (!W.rockets || !W.rockets.length) return;
+  const hitPool = [
+    ...(W.ground || []),
+    ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
+    ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []),
+    ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []),
+    ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
+  ];
+  for (const r of W.rockets) {
+    if (!r.alive) continue;
+    const S = r.spec || ROCKET_HYDRA;
+    r.t += dt;
+    const p0 = r.pos.slice();
+    if (r.t < (S.burnT || 1.0)) {
+      const spd = V.len(r.vel) || 1;
+      const dir = V.mul(r.vel, 1 / spd);
+      r.vel = V.mul(dir, Math.min(S.speed, spd + (S.accel || 250) * dt));
+    }
+    r.vel[1] -= G0 * dt;
+    r.pos = V.madd(r.pos, r.vel, dt);
+    if (r.trail.length < 18) r.trail.push(r.pos.slice());
+    else { r.trail.shift(); r.trail.push(r.pos.slice()); }
+
+    let hitObj = null;
+    for (const A of hitPool) {
+      if (!A.alive) continue;
+      const d0 = V.sub(A.pos, p0);
+      const sc = segClosest(d0, V.mul(r.vel, -1), dt);
+      if (sc.dist < (A.radius || 10) + 4) { hitObj = A; break; }
+    }
+    if (hitObj) {
+      rocketExplode(W, r, r.pos);
+      continue;
+    }
+    const gh = terrainH(r.pos[0], r.pos[2]);
+    if (r.pos[1] <= gh) {
+      const h0 = p0[1] - terrainH(p0[0], p0[2]);
+      const h1 = r.pos[1] - gh;
+      const frac = h0 > h1 ? clamp(h0 / Math.max(1e-4, h0 - h1), 0, 1) : 1;
+      const ix = p0[0] + (r.pos[0] - p0[0]) * frac;
+      const iz = p0[2] + (r.pos[2] - p0[2]) * frac;
+      rocketExplode(W, r, [ix, terrainH(ix, iz), iz]);
+      continue;
+    }
+    if (r.t >= (S.life || 8.5)) r.alive = false;
+  }
+}
+
+// ---------- 4. 9K121 Vikhr-1 (SOLT-25 짐벌 ±45° 레이저 빔라이딩, 지상 + 저속 공중 표적 겸용) ----------
+function findVikhrTarget(W, P) {
+  if (!P || !P.alive || !P.hasVikhr) return null;
+  const S = typeof VIKHR !== 'undefined' ? VIKHR : { range: 11000, gimbalDeg: 45, maxAirTargetSpd: 260 };
+  const dir = P.seekDir || P.f;
+  const gimbRad = (S.gimbalDeg || 45) * D2R;
+  const groundPool = [
+    ...(W.ground || []),
+    ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
+    ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []),
+    ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []),
+    ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
+  ];
+  const airPool = [...(W.bombers || []), ...(W.escorts || [])].filter((e) => {
+    if (!e.alive) return false;
+    const spd = V.len(e.vel || ZERO);
+    return spd <= (S.maxAirTargetSpd || 260) || e.kind === 'bomber' || e.isSluav || e.isAasPart || e.isBfmDrone;
+  });
+
+  // LANTIRN/SOLT-25 타게팅 포드 락온 표적이 사거리 및 ±45° 짐벌 내라면 최우선
+  if (P.tgpTgt && P.tgpTgt.alive) {
+    const relT = V.sub(P.tgpTgt.pos, P.pos);
+    const dT = V.len(relT);
+    if (dT <= S.range && V.angle(relT, P.f) <= gimbRad && hasLOS(P.pos, P.tgpTgt.pos)) {
+      return { obj: P.tgpTgt, pos: P.tgpTgt.pos.slice(), isAir: false, dist: dT };
+    }
+  }
+
+  let best = null, bestAng = 22 * D2R;
+  for (const g of groundPool) {
+    if (!g.alive) continue;
+    const rel = V.sub(g.pos, P.pos), d = V.len(rel);
+    if (d > S.range || d < 250) continue;
+    if (V.angle(rel, P.f) > gimbRad) continue;
+    const ang = V.angle(rel, dir);
+    if (ang < bestAng && hasLOS(P.pos, g.pos)) {
+      bestAng = ang;
+      best = { obj: g, pos: g.pos.slice(), isAir: false, dist: d };
+    }
+  }
+  for (const e of airPool) {
+    const rel = V.sub(e.pos, P.pos), d = V.len(rel);
+    if (d > S.range || d < 250) continue;
+    if (V.angle(rel, P.f) > gimbRad) continue;
+    const ang = V.angle(rel, dir);
+    if (ang < bestAng && hasLOS(P.pos, e.pos)) {
+      bestAng = ang;
+      best = { obj: e, pos: e.pos.slice(), isAir: true, dist: d };
+    }
+  }
+  return best;
+}
+
+function updateVikhrSeeker(W, P) {
+  if (!P || !P.alive || !P.hasVikhr) {
+    if (P) { P.vikhrTgt = null; P.vikhrLase = null; }
+    return;
+  }
+  if (P.wsel === 6 && isSlotWeaponActive(P, 6, 'VIKHR')) {
+    P.vikhrTgt = findVikhrTarget(W, P);
+  } else {
+    P.vikhrTgt = null;
+  }
+  // 비행 중인 Vikhr가 없으면 SOLT-25 빔 조사 UI 초기화
+  if (!W.vikhrs || !W.vikhrs.some((v) => v.alive && v.owner === P)) {
+    P.vikhrLase = null;
+  }
+}
+
+function fireVikhr(W) {
+  const P = W && W.player;
+  if (!P || !P.alive || !P.hasVikhr) return false;
+  const S = typeof VIKHR !== 'undefined' ? VIKHR : { name: '9K121 Vikhr-1', range: 11000, speed: 610, accel: 290, gimbalDeg: 45 };
+  if ((P.st.vikhr || 0) <= 0) {
+    msg(W, `${S.name} 소진`, 1.5);
+    return false;
+  }
+  const found = P.vikhrTgt || findVikhrTarget(W, P);
+  let targetObj = found ? found.obj : null;
+  let targetPt = found ? found.pos.slice() : (P.tgpPt ? P.tgpPt.slice() : agmPoint(P.pos, V.norm(P.seekDir || P.f), S.range));
+  if (!targetPt) {
+    msg(W, `${S.name}: SOLT-25 조준점 없음 (사거리 11km 이내 지상·저속 공중 표적 조준 필요)`, 2.0);
+    return false;
+  }
+  const d0 = V.dist(P.pos, targetPt);
+  if (d0 > S.range) {
+    msg(W, `${S.name}: 사거리 초과 (${(d0 / 1000).toFixed(1)}km / 최대 ${(S.range / 1000).toFixed(0)}km)`, 2.0);
+    return false;
+  }
+  if (V.angle(V.sub(targetPt, P.pos), P.f) > (S.gimbalDeg || 45) * D2R) {
+    msg(W, `${S.name}: SOLT-25 짐벌 각도 초과 (기수 ±${S.gimbalDeg || 45}° 이내 유지 필요)`, 2.0);
+    return false;
+  }
+  P.st.vikhr--;
+  consumePylonStore(P, 'vikhr', 'vikhr', P.vikhrSide);
+  P.vikhrSide = -(P.vikhrSide || 1);
+  const launchPos = V.add(V.madd(P.pos, P.f, 7), V.mul(P.r, P.vikhrSide * 2.8));
+  const initDir = V.norm(V.sub(targetPt, launchPos));
+  if (!W.vikhrs) W.vikhrs = [];
+  W.vikhrs.push({
+    id: ++_id, spec: S, name: S.name, owner: P,
+    targetObj, targetPt, isAir: !!(found && found.isAir),
+    beamMode: 'LOCKED', beamLostT: 0,
+    spiralPhase: rnd() * Math.PI * 2,
+    pos: launchPos,
+    vel: V.madd(P.vel, initDir, 180),
+    t: 0, alive: true, trail: [launchPos.slice()],
+  });
+  W.stats.launched++;
+  if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
+  call(W, found && found.isAir ? 'VIKHR LASER AWAY (AIR)' : 'VIKHR LASER AWAY', '#7dff8a');
+  return true;
+}
+
+function vikhrExplode(W, v, pos, directAirTgt) {
+  const S = v.spec || VIKHR;
+  v.alive = false;
+  W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: false });
+  if (directAirTgt && directAirTgt.alive) {
+    const airDmg = directAirTgt.isSluav ? Math.max(directAirTgt.hp || 100, S.airDmg || 110) : (S.airDmg || 110);
+    if (v.owner && v.owner.kind === 'player') recordPlayerDmg(directAirTgt, 'vikhr', airDmg);
+    hurt(W, directAirTgt, airDmg, S.name, { by: 'player', type: 'vikhr' });
+    if (W.stats && W.stats.hits) W.stats.hits.agm++;
+    recordHitFeedback(W, { kill: !directAirTgt.alive });
+    return;
+  }
+  const pool = [
+    ...(W.ground || []),
+    ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
+    ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []),
+    ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []),
+    ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
+    ...(W.allies || []),
+  ];
+  let hit = 0;
+  for (const A of pool) {
+    if (!A.alive) continue;
+    const d = V.dist(A.pos, pos);
+    if (d > S.radius + (A.radius || 0)) continue;
+    const k = clamp(d / S.radius, 0, 1);
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul('vikhr', A) : 1.0;
+    const dmg = S.dmg * (1 - 0.40 * k) * matchMul;
+    hurt(W, A, dmg, S.name);
+    if (!A.friendly) hit++;
+  }
+  if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
+}
+
+function stepVikhrs(W, dt) {
+  if (!W.vikhrs || !W.vikhrs.length) return;
+  const P = W.player;
+  let laseState = null;
+  for (const v of W.vikhrs) {
+    if (!v.alive) continue;
+    const S = v.spec || VIKHR;
+    v.t += dt;
+    const p0 = v.pos.slice();
+    if (v.targetObj && v.targetObj.alive) {
+      v.targetPt = v.targetObj.pos.slice();
+    }
+
+    // SOLT-25 짐벌 레이저 빔 유지 판정 (±45° 이내 자동 추적, 1.2초 이상 이탈 시 빔 절단 -> 탄도 비행)
+    if (v.beamMode === 'LOCKED') {
+      const own = v.owner;
+      const relOwn = own && own.alive ? V.sub(v.targetPt, own.pos) : null;
+      const offDeg = relOwn ? V.angle(relOwn, own.f) * R2D : 180;
+      const inGimbal = !!(own && own.alive && offDeg <= (S.gimbalDeg || 45) && V.len(relOwn) <= (S.range || 11000) * 1.18 && hasLOS(own.pos, v.targetPt));
+      if (inGimbal) {
+        v.beamLostT = 0;
+      } else {
+        v.beamLostT = (v.beamLostT || 0) + dt;
+        if (v.beamLostT >= (S.beamBreakT || 1.2)) {
+          v.beamMode = 'BALLISTIC';
+          if (own && own.kind === 'player' && !v._breakMsg) {
+            v._breakMsg = true;
+            msg(W, `${S.name} SOLT-25 레이저 빔 이탈 — 유도 상실 (탄도 비행 전환)`, 2.2);
+          }
+        }
+      }
+      if (own === P) {
+        laseState = {
+          active: true,
+          deg: offDeg,
+          warn: !inGimbal,
+          broken: v.beamMode !== 'LOCKED',
+          tgtPos: v.targetPt.slice(),
+        };
+      }
+    }
+
+    let spd = V.len(v.vel) || 1;
+    let dir = V.mul(v.vel, 1 / spd);
+    spd = Math.min(S.speed || 610, spd + (S.accel || 290) * dt);
+
+    if (v.beamMode === 'LOCKED') {
+      const toTgt = V.sub(v.targetPt, v.pos);
+      const distT = V.len(toTgt);
+      const leadPt = (v.targetObj && v.targetObj.alive && v.targetObj.vel)
+        ? V.madd(v.targetPt, v.targetObj.vel, clamp(distT / Math.max(200, spd), 0, 2.5))
+        : v.targetPt;
+      const aimVec = V.norm(V.sub(leadPt, v.pos));
+      // 비흐르 특유의 초음속 나선(Helical) 빔라이딩 궤적 (종말 450m에서는 직격 정밀도를 위해 진폭 수렴)
+      const amp = (S.spiralAmp || 10) * clamp((distT - 250) / 1400, 0, 1);
+      const sideU = V.norm(V.cross([0, 1, 0], aimVec));
+      const upU = V.cross(sideU, aimVec);
+      const ph = (v.spiralPhase || 0) + v.t * (S.spiralFreq || 11.5);
+      const spiralTarget = V.add(
+        V.madd(v.pos, aimVec, Math.min(distT, 220)),
+        V.add(V.mul(sideU, Math.cos(ph) * amp), V.mul(upU, Math.sin(ph) * amp))
+      );
+      const wantDir = V.norm(V.sub(spiralTarget, v.pos));
+      const maxTurn = (S.turn || 46) * D2R * dt;
+      const ang = V.angle(dir, wantDir);
+      if (ang > 1e-5) {
+        const k = Math.min(1, maxTurn / ang);
+        dir = V.norm(V.add(V.mul(dir, 1 - k), V.mul(wantDir, k)));
+      }
+      v.vel = V.mul(dir, spd);
+    } else {
+      v.vel[1] -= G0 * dt;
+    }
+
+    v.pos = V.madd(v.pos, v.vel, dt);
+    if (v.trail.length < 36) v.trail.push(v.pos.slice());
+    else { v.trail.shift(); v.trail.push(v.pos.slice()); }
+
+    // 1) 공중 표적 근접신관 판정 (드론·폭격기·저속기·보스 공중 부위)
+    let detonated = false;
+    for (const e of [...(W.bombers || []), ...(W.escorts || [])]) {
+      if (!e.alive) continue;
+      const d0 = V.sub(V.madd(e.pos, e.vel || ZERO, -dt), p0);
+      const sc = segClosest(d0, V.sub(e.vel || ZERO, v.vel), dt);
+      if (sc.dist < (e.radius || 8) + (S.proxFuzeAir || 14)) {
+        vikhrExplode(W, v, v.pos, e);
+        detonated = true;
+        break;
+      }
+    }
+    if (detonated) continue;
+
+    // 2) 지상/함선/보스 부위 직격 판정
+    const gPool = [
+      ...(W.ground || []),
+      ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
+      ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []),
+      ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []),
+      ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
+    ];
+    for (const g of gPool) {
+      if (!g.alive) continue;
+      const d0 = V.sub(g.pos, p0);
+      const sc = segClosest(d0, V.mul(v.vel, -1), dt);
+      if (sc.dist < (g.radius || 10) + 5) {
+        vikhrExplode(W, v, v.pos, null);
+        detonated = true;
+        break;
+      }
+    }
+    if (detonated) continue;
+
+    // 3) 지형 충돌 / 수명 종료
+    const gh = terrainH(v.pos[0], v.pos[2]);
+    if (v.pos[1] <= gh) {
+      vikhrExplode(W, v, [v.pos[0], gh, v.pos[2]], null);
+      continue;
+    }
+    if (v.t >= (S.life || 28)) v.alive = false;
+  }
+  if (P) P.vikhrLase = laseState;
+}
+

@@ -265,9 +265,97 @@ const BGM_OFFSETS_KEY = 'unsungAce_bgm_offsets_v1';
 
 const BGM = (() => {
   let dbPromise = null;
+  const folderTracks = {}; // id -> { url, fileName, size } (Electron linked local folder)
   const customTracks = {}; // id -> { url, fileName, size, updatedAt }
   const staticStatus = {}; // id -> 'unknown' | 'available' | 'missing'
+  let linkedFolderInfo = { folderPath: null, totalFiles: 0, matchedCount: 0, error: null };
   let syncOffsets = {};
+
+  function getDesktopBridge() {
+    if (typeof window === 'undefined') return null;
+    try {
+      if (window.desktopApp && window.desktopApp.isElectron) return window.desktopApp;
+      if (window.parent && window.parent !== window && window.parent.desktopApp && window.parent.desktopApp.isElectron) {
+        return window.parent.desktopApp;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function isDesktopAvailable() {
+    return !!getDesktopBridge();
+  }
+
+  function applyDesktopFolderScan(res) {
+    for (const k of Object.keys(folderTracks)) delete folderTracks[k];
+    if (!res || !res.folderPath) {
+      linkedFolderInfo = { folderPath: null, totalFiles: 0, matchedCount: 0, error: (res && res.error) || null };
+      return { ...linkedFolderInfo };
+    }
+    const files = Array.isArray(res.files) ? res.files : [];
+    let matchedCount = 0;
+    for (const f of files) {
+      if (!f || !f.name || !f.url) continue;
+      const id = matchTrackByFilename(f.name);
+      if (id && !folderTracks[id]) {
+        folderTracks[id] = { url: f.url, fileName: f.name, size: Number(f.size) || 0 };
+        matchedCount++;
+      }
+    }
+    linkedFolderInfo = {
+      folderPath: res.folderPath,
+      totalFiles: files.length,
+      matchedCount,
+      error: res.error || null,
+    };
+    return { ...linkedFolderInfo };
+  }
+
+  async function scanDesktopFolder() {
+    const bridge = getDesktopBridge();
+    if (!bridge || typeof bridge.scanBgmFolder !== 'function') return { ...linkedFolderInfo };
+    try {
+      const res = await bridge.scanBgmFolder();
+      return applyDesktopFolderScan(res);
+    } catch (_) {
+      return { ...linkedFolderInfo };
+    }
+  }
+
+  async function selectDesktopFolder() {
+    const bridge = getDesktopBridge();
+    if (!bridge || typeof bridge.selectBgmFolder !== 'function') return { canceled: true, ...linkedFolderInfo };
+    try {
+      const res = await bridge.selectBgmFolder();
+      if (res && res.canceled) return { canceled: true, ...linkedFolderInfo };
+      return { canceled: false, ...applyDesktopFolderScan(res) };
+    } catch (_) {
+      return { canceled: true, ...linkedFolderInfo };
+    }
+  }
+
+  async function clearDesktopFolder() {
+    const bridge = getDesktopBridge();
+    if (bridge && typeof bridge.clearBgmFolder === 'function') {
+      try { await bridge.clearBgmFolder(); } catch (_) {}
+    }
+    return applyDesktopFolderScan({ folderPath: null, files: [] });
+  }
+
+  async function openDesktopFolder() {
+    const bridge = getDesktopBridge();
+    if (!bridge || typeof bridge.openBgmFolder !== 'function') return false;
+    try {
+      const res = await bridge.openBgmFolder();
+      return !!(res && res.ok);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getDesktopFolderInfo() {
+    return { ...linkedFolderInfo };
+  }
 
   function loadOffsets() {
     syncOffsets = {};
@@ -476,6 +564,7 @@ const BGM = (() => {
     const tr = BGM_TRACK_MAP[id];
     if (!tr) return [];
     const list = [];
+    if (folderTracks[id] && folderTracks[id].url) list.push(folderTracks[id].url);
     if (customTracks[id] && customTracks[id].url) list.push(customTracks[id].url);
     if (tr.defaultFile) list.push(tr.defaultFile);
     if (tr.fallbackFiles && tr.fallbackFiles.length) {
@@ -485,6 +574,7 @@ const BGM = (() => {
   }
 
   function getTrackStatus(id) {
+    if (folderTracks[id]) return { kind: 'folder', fileName: folderTracks[id].fileName, size: folderTracks[id].size };
     if (customTracks[id]) return { kind: 'custom', fileName: customTracks[id].fileName, size: customTracks[id].size };
     if (staticStatus[id] === 'available') return { kind: 'static', fileName: BGM_TRACK_MAP[id]?.defaultFile || '' };
     return { kind: 'missing', fileName: '' };
@@ -884,7 +974,7 @@ const BGM = (() => {
     let n = 0;
     for (const tr of BGM_TRACKS) {
       const st = getTrackStatus(tr.id);
-      if (st.kind === 'custom' || st.kind === 'static') n++;
+      if (st.kind === 'folder' || st.kind === 'custom' || st.kind === 'static') n++;
     }
     return n;
   }
@@ -892,7 +982,7 @@ const BGM = (() => {
   // 초기화 (브라우저 환경에서만)
   if (typeof window !== 'undefined') {
     initStorage().then(() => {
-      probeStaticFiles().then(() => {
+      Promise.all([scanDesktopFolder(), probeStaticFiles()]).then(() => {
         if (typeof window._refreshBgmManagerUi === 'function') window._refreshBgmManagerUi();
       });
     });
@@ -907,9 +997,17 @@ const BGM = (() => {
     matchTrackByFilename,
     initStorage,
     probeStaticFiles,
+    isDesktopAvailable,
+    applyDesktopFolderScan,
+    scanDesktopFolder,
+    selectDesktopFolder,
+    clearDesktopFolder,
+    openDesktopFolder,
+    getDesktopFolderInfo,
     saveCustomTrack,
     removeCustomTrack,
     clearAllCustomTracks,
+    getTrackSources,
     getTrackStatus,
     getReadyCount,
     getChorusOffset,
@@ -1057,8 +1155,17 @@ if (typeof window !== 'undefined') {
         display: flex; gap: 10px; flex-wrap: wrap;
       }
       .bgm-st-custom { color: #7dff8a; font-weight: 700; }
+      .bgm-st-folder { color: #ffd24a; font-weight: 700; }
       .bgm-st-static { color: #58d8ff; font-weight: 700; }
       .bgm-st-missing { color: #7a8d8a; }
+      .bgm-desktop-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        margin: 10px 18px 0; padding: 9px 14px;
+        background: rgba(14, 34, 24, 0.88);
+        border: 1px solid rgba(125, 255, 138, 0.45);
+        font-size: 12px; color: #d8ffe2;
+      }
+      .bgm-desktop-path { color: #ffd24a; word-break: break-all; font-size: 11.5px; }
       .bgm-row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
       .bgm-sync-bar {
         display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
@@ -1090,15 +1197,20 @@ if (typeof window !== 'undefined') {
     const readyCount = BGM.getReadyCount();
     const stNow = BGM.getState();
 
+    const isDesktop = BGM.isDesktopAvailable();
+    const folderInfo = BGM.getDesktopFolderInfo();
+
     const buildRows = (group) => BGM_TRACKS.filter((t) => t.group === group).map((tr) => {
       const st = BGM.getTrackStatus(tr.id);
       const isPlayingStart = stNow.previewId === tr.id && stNow.previewMode === 'start';
       const isPlayingChorus = stNow.previewId === tr.id && stNow.previewMode === 'chorus';
-      const statusHtml = st.kind === 'custom'
-        ? `<span class="bgm-st-custom">✓ 로컬 저장됨: ${escapeHtml(st.fileName)}</span>`
-        : st.kind === 'static'
-          ? `<span class="bgm-st-static">✓ 폴더 파일 감지 (${escapeHtml(tr.defaultFile.replace('./', ''))})</span>`
-          : `<span class="bgm-st-missing">미등록 (예상 경로: public/game/${escapeHtml(tr.defaultFile.replace('./', ''))})</span>`;
+      const statusHtml = st.kind === 'folder'
+        ? `<span class="bgm-st-folder">✓ 데스크톱 폴더 연동: ${escapeHtml(st.fileName)}</span>`
+        : st.kind === 'custom'
+          ? `<span class="bgm-st-custom">✓ 로컬 저장됨: ${escapeHtml(st.fileName)}</span>`
+          : st.kind === 'static'
+            ? `<span class="bgm-st-static">✓ 폴더 파일 감지 (${escapeHtml(tr.defaultFile.replace('./', ''))})</span>`
+            : `<span class="bgm-st-missing">미등록 (예상 경로: public/game/${escapeHtml(tr.defaultFile.replace('./', ''))})</span>`;
 
       const chorusHtml = tr.hasChorusSync ? `
         <div class="bgm-sync-bar">
@@ -1144,12 +1256,29 @@ if (typeof window !== 'undefined') {
       `;
     }).join('');
 
+    const desktopBarHtml = isDesktop ? `
+      <div class="bgm-desktop-bar">
+        <div>
+          <div>🖥 <strong>데스크톱 로컬 BGM 폴더 연동</strong> ${folderInfo.folderPath ? `(${folderInfo.matchedCount}곡 자동 매칭 / 폴더 내 오디오 ${folderInfo.totalFiles}개)` : '(미연결)'}</div>
+          <div class="bgm-desktop-path">${folderInfo.folderPath ? escapeHtml(folderInfo.folderPath) : 'PC의 음악 폴더를 연결하면 파일 복사 없이 실시간 스캔하여 재생합니다.'}</div>
+        </div>
+        <div class="bgm-row-actions">
+          <button class="bgm-btn" data-act="desktopLinkFolder">📂 BGM 폴더 연결</button>
+          ${folderInfo.folderPath ? `
+            <button class="bgm-btn cyan" data-act="desktopRescan">↻ 다시 스캔</button>
+            <button class="bgm-btn gold" data-act="desktopOpenFolder">폴더 열기</button>
+            <button class="bgm-btn danger" data-act="desktopClearFolder">연결 해제</button>
+          ` : ''}
+        </div>
+      </div>
+    ` : '';
+
     overlay.innerHTML = `
       <div id="bgm-mgr-panel">
         <div class="bgm-hdr">
           <div>
             <div class="bgm-hdr-title">🎵 TACTICAL BGM MANAGER // 미션·보스 전용 사운드트랙 (${readyCount} / ${BGM_TRACKS.length} 준비됨)</div>
-            <div class="bgm-hdr-sub">로컬 음원 등록 시 브라우저(IndexedDB)에 영구 저장되며, 미등록 슬롯은 public/game/bgm/ 폴더 파일을 자동 탐색합니다.</div>
+            <div class="bgm-hdr-sub">${isDesktop ? 'PC BGM 폴더를 직접 연결하거나, 개별 슬롯에 음원을 등록해 오프라인으로 즉시 재생할 수 있습니다.' : '로컬 음원 등록 시 브라우저(IndexedDB)에 영구 저장되며, 폴더 일괄 불러오기 및 public/game/bgm/ 자동 탐색을 지원합니다.'}</div>
           </div>
           <div class="bgm-hdr-ctrl">
             <div class="bgm-vol-wrap">
@@ -1162,9 +1291,13 @@ if (typeof window !== 'undefined') {
             <button class="bgm-btn cyan" data-act="close">[ESC] 닫기</button>
           </div>
         </div>
+        ${desktopBarHtml}
         <div id="bgm-dropzone" class="bgm-dropzone">
-          <span>📂 여러 MP3/OGG/WAV 파일을 여기에 드래그하거나 선택하면 파일명 키워드로 11개 슬롯에 자동 배치됩니다.</span>
-          <button class="bgm-btn cyan" data-act="uploadMulti">다중 파일 일괄 선택</button>
+          <span>📂 여러 MP3/OGG/WAV 파일을 드래그하거나 폴더를 선택하면 파일명 키워드로 11개 슬롯에 자동 배치됩니다.</span>
+          <div class="bgm-row-actions">
+            <button class="bgm-btn" data-act="uploadDir">📂 폴더 일괄 불러오기</button>
+            <button class="bgm-btn cyan" data-act="uploadMulti">다중 파일 선택</button>
+          </div>
         </div>
         <div class="bgm-status" style="color:${statusBannerCol}">${escapeHtml(statusBannerText)}</div>
         <div class="bgm-body">
@@ -1175,6 +1308,7 @@ if (typeof window !== 'undefined') {
         </div>
         <input id="bgm-file-single" type="file" accept="audio/*,.mp3,.ogg,.wav,.m4a,.flac" style="display:none" />
         <input id="bgm-file-multi" type="file" accept="audio/*,.mp3,.ogg,.wav,.m4a,.flac" multiple style="display:none" />
+        <input id="bgm-file-dir" type="file" webkitdirectory directory multiple style="display:none" />
       </div>
     `;
 
@@ -1216,6 +1350,7 @@ if (typeof window !== 'undefined') {
     const panel = overlay.querySelector('#bgm-mgr-panel');
     const singleInp = overlay.querySelector('#bgm-file-single');
     const multiInp = overlay.querySelector('#bgm-file-multi');
+    const dirInp = overlay.querySelector('#bgm-file-dir');
     const volInp = overlay.querySelector('#bgm-mgr-vol');
     const volLbl = overlay.querySelector('#bgm-mgr-vol-lbl');
     const dz = overlay.querySelector('#bgm-dropzone');
@@ -1248,6 +1383,13 @@ if (typeof window !== 'undefined') {
     if (multiInp) {
       multiInp.addEventListener('change', () => {
         handleMultiFiles(multiInp.files);
+      });
+    }
+
+    if (dirInp) {
+      dirInp.addEventListener('change', () => {
+        const audioFiles = Array.from(dirInp.files || []).filter((f) => /\.(mp3|ogg|wav|m4a|flac)$/i.test(f.name || ''));
+        handleMultiFiles(audioFiles);
       });
     }
 
@@ -1287,6 +1429,31 @@ if (typeof window !== 'undefined') {
           renderModal();
         } else if (act === 'uploadMulti') {
           if (multiInp) multiInp.click();
+        } else if (act === 'uploadDir') {
+          if (dirInp) dirInp.click();
+        } else if (act === 'desktopLinkFolder') {
+          const res = await BGM.selectDesktopFolder();
+          if (!res.canceled) {
+            statusBannerText = res.matchedCount > 0
+              ? `✓ 로컬 BGM 폴더 연결 완료: ${res.matchedCount}곡 자동 매칭 (전체 오디오 ${res.totalFiles}개)`
+              : `폴더가 연결되었지만 키워드가 일치하는 오디오를 찾지 못했습니다 (오디오 ${res.totalFiles}개).`;
+            statusBannerCol = res.matchedCount > 0 ? '#7dff8a' : '#ffd24a';
+            renderModal();
+          }
+        } else if (act === 'desktopRescan') {
+          const res = await BGM.scanDesktopFolder();
+          statusBannerText = res.error === 'FOLDER_NOT_FOUND'
+            ? '⚠ 연결된 폴더를 찾을 수 없습니다. 폴더를 다시 연결해 주세요.'
+            : `✓ 폴더 재스캔 완료: ${res.matchedCount}곡 자동 매칭 (전체 오디오 ${res.totalFiles}개)`;
+          statusBannerCol = res.error ? '#ff8a7a' : '#7dff8a';
+          renderModal();
+        } else if (act === 'desktopOpenFolder') {
+          await BGM.openDesktopFolder();
+        } else if (act === 'desktopClearFolder') {
+          await BGM.clearDesktopFolder();
+          statusBannerText = '데스크톱 로컬 BGM 폴더 연결을 해제했습니다.';
+          statusBannerCol = '#a8ecff';
+          renderModal();
         } else if (act === 'uploadOne' && id) {
           pendingUploadId = id;
           if (singleInp) singleInp.click();
@@ -1339,7 +1506,7 @@ if (typeof window !== 'undefined') {
     statusBannerText = '';
     overlay.classList.add('open');
     renderModal();
-    BGM.probeStaticFiles().then(() => {
+    Promise.all([BGM.scanDesktopFolder(), BGM.probeStaticFiles()]).then(() => {
       if (isBgmManagerOpen()) renderModal();
     });
   }

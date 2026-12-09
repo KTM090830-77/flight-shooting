@@ -5,40 +5,52 @@ const LB = 0.45359237, LBF = 4.4482216;
 // beamMinBias / beamWobble: 호위기 빔(노치) 기동 시 최소 편향각 및 흔들림 진폭 (낮을수록 칼같은 90° 노칭 수행)
 const DIFFICULTIES = {
   easy: {
-    key: 'easy', name: 'EASY', desc: '적 사거리 35% 감소 / 회피·기만체 대폭 완화 / 아군 화력 정상화',
-    rwrErr: 1.6, beamErr: 30, beamMinBias: 10, beamWobble: 13,
-    cmErr: 0.48, precision: 0.45, reactDelay: 0.95, cmStock: 0.45,
-    rangeMul: 0.65, aceBfm: false, apexAi: false
+    key: 'easy', name: 'EASY', desc: '적 사거리 35% 감소 / 회피·기만체·방공망 대폭 완화 / 아군 화력 정상화',
+    rwrErr: 1.6, beamErr: 32, beamMinBias: 11, beamWobble: 14,
+    cmErr: 0.52, precision: 0.40, reactDelay: 1.15, cmStock: 0.35,
+    rangeMul: 0.65, aceBfm: false, apexAi: false,
+    samLockMul: 1.45, samReloadMul: 1.50, shipSalvoMax: 1, aaDispMul: 1.45,
+    maxInFlightMsl: 2, squadShotGap: 4.5, staggerSalvo: false, iadsEmcon: false
   },
   normal: {
-    key: 'normal', name: 'NORMAL', desc: '표준 캠페인 밸런스 / 적 회피·기만체 완화 및 탄약 효율 개선',
-    rwrErr: 2.2, beamErr: 21, beamMinBias: 6, beamWobble: 9,
-    cmErr: 0.35, precision: 0.65, reactDelay: 0.62, cmStock: 0.58,
-    rangeMul: 0.92, aceBfm: false, apexAi: false
+    key: 'normal', name: 'NORMAL', desc: '표준 캠페인 밸런스 / 적 회피·기만체·방공 압박 완화 및 탄약 효율 개선',
+    rwrErr: 2.2, beamErr: 22, beamMinBias: 6.5, beamWobble: 9.5,
+    cmErr: 0.38, precision: 0.60, reactDelay: 0.72, cmStock: 0.50,
+    rangeMul: 0.92, aceBfm: false, apexAi: false,
+    samLockMul: 1.18, samReloadMul: 1.22, shipSalvoMax: 2, aaDispMul: 1.18,
+    maxInFlightMsl: 3, squadShotGap: 3.0, staggerSalvo: false, iadsEmcon: false
   },
   hard: {
-    key: 'hard', name: 'HARD', desc: '적 노칭·반응 상승 + 전 무장(미사일 포함) 중량별 기동·항력 페널티 적용',
+    key: 'hard', name: 'HARD', desc: '적 노칭·반응 상승 + 전 무장 중량별 기동·항력 페널티 적용',
     rwrErr: 2.5, beamErr: 13, beamMinBias: 3.0, beamWobble: 5.5,
     cmErr: 0.23, precision: 0.92, reactDelay: 0.36, cmStock: 0.75,
-    rangeMul: 1.00, aceBfm: false, apexAi: false
+    rangeMul: 1.00, aceBfm: false, apexAi: false,
+    samLockMul: 1.00, samReloadMul: 1.00, shipSalvoMax: 2, aaDispMul: 1.00,
+    maxInFlightMsl: 4, squadShotGap: 2.0, staggerSalvo: false, iadsEmcon: false
   },
   ace: {
-    key: 'ace', name: 'ACE', desc: '고정밀 노칭 + 전 무장 중량 페널티 + 기체 상성 기반 전술 BFM AI',
+    key: 'ace', name: 'ACE', desc: '고정밀 노칭 + 전 무장 중량 페널티 + 기체 상성 기반 전술 BFM AI + SAM EMCON',
     rwrErr: 2.5, beamErr: 6.0, beamMinBias: 1.3, beamWobble: 2.6,
     cmErr: 0.13, precision: 1.25, reactDelay: 0.20, cmStock: 0.88,
-    rangeMul: 1.00, aceBfm: true, apexAi: false
+    rangeMul: 1.00, aceBfm: true, apexAi: false,
+    samLockMul: 0.88, samReloadMul: 0.88, shipSalvoMax: 3, aaDispMul: 0.88,
+    maxInFlightMsl: 6, squadShotGap: 1.2, staggerSalvo: true, iadsEmcon: true
   },
   apex: {
-    key: 'apex', name: 'APEX', desc: '스펙 치트 없음 · 인간급 로컬 적응형 AI + 편대 협공 + 유저 성향 누적 학습',
+    key: 'apex', name: 'APEX', desc: '스펙 치트 없음 · 인간급 로컬 적응형 AI + 편대 협공 + SAM EMCON',
     rwrErr: 2.5, beamErr: 1.4, beamMinBias: 0.25, beamWobble: 0.7,
     cmErr: 0.04, precision: 1.85, reactDelay: 0.06, cmStock: 1.00,
-    rangeMul: 1.00, aceBfm: true, apexAi: true, omegaAi: false, cmNoSkip: false
+    rangeMul: 1.00, aceBfm: true, apexAi: true, omegaAi: false, cmNoSkip: false,
+    samLockMul: 0.82, samReloadMul: 0.82, shipSalvoMax: 3, aaDispMul: 0.82,
+    maxInFlightMsl: 7, squadShotGap: 0.8, staggerSalvo: true, iadsEmcon: true
   },
   omega: {
-    key: 'omega', name: 'OMEGA', desc: '고빈도 로컬 OMEGA AWACS 전술 지휘 · CM 누락 제거 · 무치트 공정 물리 (디브리핑 Gemini 4 Hydrogen 전용)',
+    key: 'omega', name: 'OMEGA', desc: '고빈도 로컬 OMEGA AWACS 전술 지휘 · CM 누락 제거 · 무치트 공정 물리 · SAM EMCON',
     rwrErr: 2.5, beamErr: 1.1, beamMinBias: 0.18, beamWobble: 0.5,
     cmErr: 0.03, precision: 1.95, reactDelay: 0.04, cmStock: 1.00,
-    rangeMul: 1.00, aceBfm: true, apexAi: true, omegaAi: true, cmNoSkip: true
+    rangeMul: 1.00, aceBfm: true, apexAi: true, omegaAi: true, cmNoSkip: true,
+    samLockMul: 0.80, samReloadMul: 0.80, shipSalvoMax: 3, aaDispMul: 0.80,
+    maxInFlightMsl: 8, squadShotGap: 0.65, staggerSalvo: true, iadsEmcon: true
   }
 };
 const DIFF_ORDER = ['easy', 'normal', 'hard', 'ace', 'apex', 'omega'];
@@ -87,6 +99,7 @@ const BFM_PROFILE = {
   f22:   { rateScore: 9.4, radiusScore: 9.6, energyScore: 10.0, cornerSpd: 200, style: 'VERTICAL' },
   su57:  { rateScore: 9.2, radiusScore: 9.4, energyScore: 9.5, cornerSpd: 195, style: 'ONE_CIRCLE' },
   rafale:{ rateScore: 9.4, radiusScore: 9.3, energyScore: 8.4, cornerSpd: 205, style: 'ONE_CIRCLE' },
+  rafale_f5:{ rateScore: 9.6, radiusScore: 9.5, energyScore: 8.8, cornerSpd: 210, style: 'ONE_CIRCLE' },
   f35c:  { rateScore: 8.2, radiusScore: 9.0, energyScore: 8.5, cornerSpd: 195, style: 'ONE_CIRCLE' },
   f35b:  { rateScore: 8.5, radiusScore: 9.4, energyScore: 8.2, cornerSpd: 185, style: 'ONE_CIRCLE' },
   f35c_nuke: { rateScore: 8.2, radiusScore: 9.0, energyScore: 8.5, cornerSpd: 195, style: 'ONE_CIRCLE' },
@@ -99,6 +112,33 @@ const BFM_PROFILE = {
   adfx02:{ rateScore: 9.8, radiusScore: 9.6, energyScore: 9.9, cornerSpd: 220, style: 'VERTICAL' },
   su27:  { rateScore: 8.4, radiusScore: 9.2, energyScore: 8.8, cornerSpd: 195, style: 'ONE_CIRCLE' },
   su33:  { rateScore: 8.0, radiusScore: 9.4, energyScore: 8.3, cornerSpd: 185, style: 'ONE_CIRCLE' },
+  su47:  { rateScore: 9.0, radiusScore: 9.9, energyScore: 8.6, cornerSpd: 180, style: 'ONE_CIRCLE' },
+  f47:   { rateScore: 9.8, radiusScore: 9.5, energyScore: 10.0, cornerSpd: 215, style: 'VERTICAL' },
+  j50:   { rateScore: 9.6, radiusScore: 9.8, energyScore: 9.7, cornerSpd: 205, style: 'ONE_CIRCLE' },
+  pakdp: { rateScore: 6.4, radiusScore: 5.8, energyScore: 10.0, cornerSpd: 275, style: 'VERTICAL' },
+  gcap:  { rateScore: 9.7, radiusScore: 9.4, energyScore: 9.9, cornerSpd: 215, style: 'TWO_CIRCLE' },
+  harrier_gr3: { rateScore: 7.2, radiusScore: 9.6, energyScore: 5.8, cornerSpd: 155, style: 'ONE_CIRCLE' },
+  harrier_na:  { rateScore: 7.6, radiusScore: 9.7, energyScore: 6.4, cornerSpd: 162, style: 'ONE_CIRCLE' },
+  harrier2p:   { rateScore: 7.8, radiusScore: 9.7, energyScore: 6.6, cornerSpd: 165, style: 'ONE_CIRCLE' },
+  // 신규 18기체 (역할군·함재/비함재 다양화)
+  a7d:            { rateScore: 6.0, radiusScore: 7.2, energyScore: 5.5, cornerSpd: 175, style: 'TWO_CIRCLE' },
+  f15e:           { rateScore: 7.6, radiusScore: 6.6, energyScore: 9.2, cornerSpd: 235, style: 'VERTICAL' },
+  f8e:            { rateScore: 8.2, radiusScore: 7.4, energyScore: 7.8, cornerSpd: 215, style: 'TWO_CIRCLE' },
+  f14d:           { rateScore: 7.8, radiusScore: 8.4, energyScore: 8.8, cornerSpd: 210, style: 'ONE_CIRCLE' },
+  a4m:            { rateScore: 7.4, radiusScore: 8.6, energyScore: 6.2, cornerSpd: 170, style: 'ONE_CIRCLE' },
+  a6e:            { rateScore: 5.2, radiusScore: 6.5, energyScore: 5.0, cornerSpd: 165, style: 'TWO_CIRCLE' },
+  su17m4:         { rateScore: 6.4, radiusScore: 6.0, energyScore: 7.4, cornerSpd: 225, style: 'VERTICAL' },
+  yak38m:         { rateScore: 5.8, radiusScore: 7.8, energyScore: 5.4, cornerSpd: 160, style: 'ONE_CIRCLE' },
+  mig29kr:        { rateScore: 8.6, radiusScore: 8.8, energyScore: 8.5, cornerSpd: 195, style: 'ONE_CIRCLE' },
+  jaguar:         { rateScore: 6.4, radiusScore: 6.8, energyScore: 6.2, cornerSpd: 190, style: 'TWO_CIRCLE' },
+  tornado_ids:    { rateScore: 6.2, radiusScore: 5.8, energyScore: 7.6, cornerSpd: 225, style: 'VERTICAL' },
+  tornado_gr4:    { rateScore: 6.5, radiusScore: 6.1, energyScore: 7.8, cornerSpd: 225, style: 'VERTICAL' },
+  super_etendard: { rateScore: 6.6, radiusScore: 7.4, energyScore: 6.1, cornerSpd: 185, style: 'TWO_CIRCLE' },
+  q5e:            { rateScore: 6.6, radiusScore: 6.8, energyScore: 6.8, cornerSpd: 205, style: 'VERTICAL' },
+  jh7a:           { rateScore: 6.4, radiusScore: 6.2, energyScore: 7.5, cornerSpd: 220, style: 'VERTICAL' },
+  jh7a2:          { rateScore: 6.8, radiusScore: 6.5, energyScore: 7.7, cornerSpd: 220, style: 'VERTICAL' },
+  j15:            { rateScore: 8.1, radiusScore: 9.2, energyScore: 8.4, cornerSpd: 190, style: 'ONE_CIRCLE' },
+  j15t:           { rateScore: 8.5, radiusScore: 9.4, energyScore: 8.8, cornerSpd: 195, style: 'ONE_CIRCLE' },
   // 적 호위기/에이스 코드 매핑용
   '16':  { rateScore: 9.5, radiusScore: 6.0, energyScore: 8.0, cornerSpd: 225, style: 'TWO_CIRCLE' },
   '18':  { rateScore: 6.2, radiusScore: 9.5, energyScore: 6.5, cornerSpd: 175, style: 'ONE_CIRCLE' },
@@ -391,7 +431,19 @@ const RSS_PROFILE = {
   f35c:  { div: 2.0, pitchBoost: 1.42, damp: 3.5 },
   f35b:  { div: 2.05, pitchBoost: 1.45, damp: 3.4 },
   f35c_nuke: { div: 2.0, pitchBoost: 1.42, damp: 3.5 },
-  // su24, mig31, mig31k, tu22는 정적 안정 기체(RSS 없음)로 유지
+  f35a_eur:  { div: 2.0, pitchBoost: 1.42, damp: 3.5 },
+  kf16u: { div: 2.25, pitchBoost: 1.45, damp: 3.5 }, // 디지털 FBW 정적 불안정 바이퍼
+  fa50:  { div: 1.45, pitchBoost: 1.32, damp: 4.3 }, // 디지털 FBW 경공격/다목적기
+  m2000: { div: 2.25, pitchBoost: 1.46, damp: 3.4 }, // 디지털 FBW 정적 불안정 델타익
+  su75:  { div: 2.45, pitchBoost: 1.54, damp: 3.1 }, // 5세대 단발 스텔스 불안정 FBW
+  j10c:  { div: 2.35, pitchBoost: 1.50, damp: 3.3 }, // 카나드 델타 정적 불안정 FBW
+  j16:   { div: 2.10, pitchBoost: 1.44, damp: 3.4 }, // 복좌 플랭커 디지털 FBW
+  su47:  { div: 2.75, pitchBoost: 1.64, damp: 2.85 }, // 전진익 4.5세대 정적 불안정 디지털 FBW
+  f47:   { div: 2.55, pitchBoost: 1.56, damp: 3.0 }, // 6세대 무미익 디지털 FBW + TVC
+  j50:   { div: 2.65, pitchBoost: 1.60, damp: 2.9 }, // 6세대 무미익 람다익 2D-TVC FBW
+  pakdp: { div: 1.95, pitchBoost: 1.38, damp: 3.8 }, // 6세대 초고속 스텔스 요격기 디지털 FBW
+  gcap:  { div: 2.45, pitchBoost: 1.54, damp: 3.1 }, // 6세대 이중델타 디지털 FBW
+  // f4e, kf5e, mig21, mirage3, j7e, su25sm3, mig29smt, f15 계열, su24, mig31, mig31k, tu22, b1b는 정적 안정 기체(RSS 없음)로 유지
 };
 const AIRCRAFT = {
   f16: {
@@ -491,21 +543,30 @@ const AIRCRAFT = {
     // autoMachMin/Max: AUTO 모드(N키로 프리셋 이후 순환)에서 현재 마하수로 후퇴각을 연속 보간하는 구간.
     // 이 마하 이하는 완전히 펼침(min), 이 마하 이상은 완전히 접음(max), 사이는 완만하게(smoothstep) 전환.
     swing: { min: 16, max: 69, rate: 8, presets: [16, 45, 69], cd0Max: 0.014, clAMax: 0.05 * R2D, aStallMax: 12 * D2R, clMaxMax: 0.9, maxAoAMax: 13 * D2R, rollMul: 1.35, autoMachMin: 0.55, autoMachMax: 1.15 },
-    // 레이더가 없어 AIM-120C(중거리 레이더 유도)를 운용할 수 없으므로 제외하고, 대신 단거리 IR 미사일(R-73, 물리는 AIM-9X와 동일)을 더 싣는다.
-    ammoNames: { aim9: 'R-73' },
+    // 실기 고증: Su-24M은 레이더 공대공 능력이 없으며 자위용 단거리 R-60M 2발만 주익 외측 파일런에 탑재한다.
+    ammoNames: { aim9: 'R-60M' },
     // 레이더 자체가 없는 기체라 RWS/TWS/STT 전부 못 쓴다(stepRadar/toggleStt/pressR이 noRadar를 보고 전부 막음) - 육안(HMD)로만 교전.
     // SEAM 레이더 슬레이빙도 STT가 전제이므로 자동으로 불가능해진다. HMD(시커 원) 자체는 Su-24M2 실기에 탑재된 사례가 있어 그대로 사용 가능.
     noRadar: true,
-    loadouts: [{ aim120: 0, aim7: 0, aim9: 4, kh59: 2 }],
+    loadouts: [
+      { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r60m', kh59: 2 },
+      { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r60m', kh59: 2, bomb: 'rbk500', bombs: 6, bombArms: [0.6, 0.6, 0.35, 0.35, 0.2, 0.2] },
+      { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r60m', kh59: 2, bomb: 'pbk500u', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35] },
+    ],
   },
 };
 // Su-34 (기체 마스터리, AC_MASTERY.su24): Su-24M으로 25킬 달성 시 선택 화면에서 U키로 Su-24M과 토글(카드가 사라지지 않음 - swap형 F-16V와 다름).
 // 레이더를 탑재해 R-77M(aim120 표시명)·R-73(aim9 표시명)을 운용하고(noRadar 아님), 가변익 없이 고정 후퇴익. 실제 제원: 자체중량 22,500kg, 내부연료 12,100kg,
 // AL-31FM1 x2(추력 약 132.5kN/76kN x2). 애프터버너 연료 소모(abMul)는 다른 기체(3)의 2배(6) - 함부로 쓰면 금방 바닥난다는 의도.
 // 비무장 FCS 9G / 구조한계 11G. 무장은 미션 구분 없이 한 세트(다목적기 컨셉): Gsh-30-1 180발 + R-77M x4 + R-73 x2 + Kh-29TE x2(아래 KH29) + FAB-1500 x1.
-const SU34_LOADOUT = [{ aim120: 4, aim7: 0, aim9: 2, kh59: 2, bomb: 'fab1500', bombs: 1, bombArms: [0.6] }];   // [임시] Kh-29TE x2 -> Kh-59ME x2 (Kh-29TE 락온 거리 문제 해결 전까지). 되돌리려면 kh59: 2 를 kh29: 2 로 복원
+const SU34_LOADOUT = [
+  { aim120: 4, aim7: 0, aim9: 2, kh29: 2, bomb: 'fab1500', bombs: 1, bombArms: [0.6] },
+  { aim120: 4, aim7: 0, aim9: 2, kh59: 2, bomb: 'fab1500', bombs: 1, bombArms: [0.6] },
+  { aim120: 4, aim7: 0, aim9: 2, kh29: 2, bomb: 'rbk500', bombs: 6, bombArms: [0.55, 0.55, 0.35, 0.35, 0.15, 0.15] },
+  { aim120: 4, aim7: 0, aim9: 2, kh29: 2, bomb: 'pbk500u', bombs: 4, bombArms: [0.55, 0.55, 0.35, 0.35] },
+];
 AIRCRAFT.su34 = {
-  key: 'su34', name: 'Su-34', desc: '복좌 다목적 타격기 / Kh-59ME 수동유도',   // [임시] 원래: 'Kh-29TE 지도유도'
+  key: 'su34', name: 'Su-34', desc: '복좌 다목적 타격기 / Kh-29TE LOAL 종말유도',
   emptyLb: 49604, fuelLb: 26676,
   wetN: 59560 * LBF, dryN: 34250 * LBF,
   burnDry: (0.80 * 34250 / 3600) * 0.8, abMul: 6,
@@ -518,7 +579,7 @@ AIRCRAFT.su34 = {
   loadouts: SU34_LOADOUT,
 };
 AIRCRAFT.su34.loadouts2 = SU34_LOADOUT;
-AIRCRAFT.su34.loadouts4 = [{ aim120: 8, aim7: 0, aim9: 4, kh59: 2, bomb: 'fab1500', bombs: 1, bombArms: [0.6] }];   // 미션 5(협곡/에이스전): 공대공 미사일 2배 (R-77M x8, R-73 x4)
+AIRCRAFT.su34.loadouts4 = [{ aim120: 8, aim7: 0, aim9: 4, kh29: 2, bomb: 'fab1500', bombs: 1, bombArms: [0.6] }];   // 미션 5(협곡/에이스전): 공대공 미사일 2배 (R-77M x8, R-73 x4) + Kh-29TE LOAL x2
 // EA-18G "그라울러" (기체 마스터리, AC_MASTERY.f18): F/A-18E로 25킬 달성 시 해금되는 토글형(U키로 F/A-18E ↔ EA-18G, 카드는 안 사라짐).
 // 실기와 같이 내부 기총이 없다(gun:0, 그 공간에 재밍 장비). 사이드와인더(AIM-9)도 빼고 재밍 포드(hasJammer, JAM/toggleJam/inJamRange, J키)를 싣는다.
 // 포드 무게로 기동성 소폭 저하(pr/rr/yr x0.92). AIM-120은 F/A-18E와 동일(x8), maxStt/twsPenalty도 그대로 계승.
@@ -555,10 +616,18 @@ AIRCRAFT.f15.loadouts2 = [{ bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.
 AIRCRAFT.f15ex.loadouts2 = [{ bomb: 'mk84', bombs: 6, bombArms: [0.6, 0.6, 0.6, 0.2, 0.2, 0.2], aim120: 2, aim7: 0, aim9: 2, agm: 4 }];   // F-15E 대비 폭탄 +2·AGM-65 +2
 AIRCRAFT.f18.loadouts2 = [{ bomb: 'mk84', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim7: 0, aim9: 2, agm: 2 }];
 // Su-24M 미션2: AGM-65 없이 Mk83 + Kh-59ME(수동유도, key 7)로 공대지를 수행 - 자동유도(AGM)와는 다른 플레이스타일.
-AIRCRAFT.su24.loadouts2 = [{ bomb: 'mk83', bombs: 2, bombArms: [0.6, 0.6], aim120: 0, aim7: 0, aim9: 4, agm: 0, kh59: 2 }];
+AIRCRAFT.su24.loadouts2 = [
+  { bomb: 'mk83', bombs: 2, bombArms: [0.6, 0.6], aim120: 0, aim7: 0, aim9: 4, agm: 0, kh59: 2 },
+  { bomb: 'rbk500', bombs: 6, bombArms: [0.6, 0.6, 0.35, 0.35, 0.2, 0.2], aim120: 0, aim7: 0, aim9: 4, agm: 0, kh59: 2 },
+  { bomb: 'pbk500u', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], aim120: 0, aim7: 0, aim9: 4, agm: 0, kh59: 2 },
+];
 // 미션 5 로드아웃 (협곡 침투 & 에이스전 대비 - 공대공 미사일 수량 2배 증량)
 AIRCRAFT.f18.loadouts4 = [{ bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], aim120: 2, aim7: 0, aim9: 4 }];   // 공대지(Mk84 x4) 유지 + 공대공 2배(AIM-120 x4, AIM-9X x8)
-AIRCRAFT.su24.loadouts4 = [{ bomb: 'mk83', bombs: 2, bombArms: [0.6, 0.6], aim120: 0, aim7: 0, aim9: 4, kh59: 2 }];   // 공대지 유지 + 공대공 2배(R-73 x8)
+AIRCRAFT.su24.loadouts4 = [
+  { bomb: 'mk83', bombs: 2, bombArms: [0.6, 0.6], aim120: 0, aim7: 0, aim9: 4, kh59: 2 },
+  { bomb: 'rbk500', bombs: 6, bombArms: [0.6, 0.6, 0.35, 0.35, 0.2, 0.2], aim120: 0, aim7: 0, aim9: 4, kh59: 2 },
+  { bomb: 'pbk500u', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], aim120: 0, aim7: 0, aim9: 4, kh59: 2 },
+];
 // ---------- 해금 기체 3종 (미션 4 에이스전에서 해당 에이스를 격추하면 플레이어블로 해금, ACE_PLAYABLE/UNLOCKS 참고) ----------
 // 해금 후에는 실기 명칭을 그대로 보여준다(해금 전에는 어디에도 노출되지 않으며, 미션 4 에이스는 콜사인/RWR 숫자만 쓴다 - docs 15 §0 변형). 기동한계=structG(초과 시 손상), FCS 락=fcsG.
 // 물리 수치 중 사용자 지정이 아닌 값(날개면적, 추력, 중량, 받음각 등)은 실제 제원 기반 추정값이다.
@@ -653,17 +722,23 @@ const BOMB = {
   // 한 발로 묶음(SAM + AAG 2, 약 30m)을 정리할 수 있도록 반경·피해를 넉넉히 잡았다 (아케이드).
   // 피해 = dmg x (1 - 0.7 x 거리/radius). 계산상 SAM 중심에서 Mk83 약 12m / Mk84 약 29m 이내면 묶음 3기 모두 파괴, 그보다 멀면 일부만 파괴.
   mk83: { name: 'Mk 83', lb: 1000, massKg: 454, cdA: 0.020, radius: 35, dmg: 750 },
-  mk84: { name: 'Mk 84', lb: 2000, massKg: 907, cdA: 0.025, radius: 45, dmg: 1000 },
-  // FAB-1500 (Su-35S): Mk 84보다 조금 더 넓은 범위(반경 55m)와 피해. KAB-500 (Su-35S, AGM 슬롯 6번): 아래 KAB 참고.
-  // dmg 900: 사일로(SILO.hp 800)를 직격(또는 중심 8.7m 이내)으로 한 발에 파괴하도록 650->900 상향(기존엔 직격도 650<800이라 못 끝냈음).
-  fab1500: { name: 'FAB-1500', lb: 3300, massKg: 1500, cdA: 0.032, radius: 55, dmg: 900 },
+  mk84: { name: 'Mk 84', lb: 2000, massKg: 907, cdA: 0.025, radius: 45, dmg: 1050 },
+  // FAB-1500 (Su-35S/Su-34): 675kg 초중량 탄두 반영 (반경 55m, 피해 1,280)
+  fab1500: { name: 'FAB-1500', lb: 3300, massKg: 1500, cdA: 0.032, radius: 55, dmg: 1280 },
   kab500: { name: 'KAB-500', lb: 1100, massKg: 500, cdA: 0.022, radius: 38, dmg: 800 },
-  gbu31: { name: 'GBU-31 JDAM', lb: 2036, massKg: 924, cdA: 0.021, radius: 48, dmg: 1000 },
+  gbu31: { name: 'GBU-31 JDAM', lb: 2036, massKg: 924, cdA: 0.021, radius: 48, dmg: 1100 },
   gbu32: { name: 'GBU-32 JDAM', lb: 1013, massKg: 459, cdA: 0.017, radius: 37, dmg: 780 },
   b61: { name: 'B-61 Mod 12', lb: 825, massKg: 374, cdA: 0.012, radius: 6000, dmg: 99999 },
   // CBU-87 CEM (Combined Effects Munition): SUU-65B 디스펜서가 낙하하다가 지면 상공 burstAGL(180m)에서 공중 개방(Airburst)되어
   // BLU-97/B 자탄(submunitions) 다수를 원뿔 형태로 살포, 반경 115m 일대를 융단 폭격한다.
   cbu87: { name: 'CBU-87', lb: 950, massKg: 430, cdA: 0.024, radius: 115, dmg: 850, cluster: true, burstAGL: 180, subCount: 30, subRadius: 36, subDmg: 240 },
+  // CBU-105 WCMD SFW (풍향보정 센서 신관 대전차 확산탄): GPS/INS 꼬리날개(WCMD)로 고고도 정밀 유도 낙하(최대 18km, 4.2G 보정) 후
+  // 상공 220m에서 개방되어 BLU-108 지능형 스키트(Skeet) 자탄 20발이 반경 165m 내 지상·방공·장갑·함정 표적을 능동 추적 타격한다.
+  cbu105: { name: 'CBU-105 WCMD', lb: 950, massKg: 430, cdA: 0.023, radius: 130, dmg: 900, cluster: true, wcmd: true, wcmdRange: 18000, wcmdGmax: 4.2, burstAGL: 220, smartSub: true, subCount: 20, subSeekRange: 165, subGmax: 9.0, subRadius: 24, subDmg: 360, subLabel: ' BLU-108 Skeet', burstCall: 'CBU-105 WCMD AIRBURST — BLU-108 SKEET DEPLOY' },
+  // RBK-500 러시아 무유도 집속탄: 500kg급 디스펜서가 지면 상공 200m에서 공중 개방되어 PTAB-1M·AO-2.5RT 자탄 34발을 광역 원뿔 살포
+  rbk500: { name: 'RBK-500', lb: 1100, massKg: 500, cdA: 0.025, radius: 125, dmg: 920, cluster: true, burstAGL: 200, subCount: 34, subRadius: 38, subDmg: 245, subLabel: ' PTAB-1M 자탄', burstCall: 'RBK-500 AIRBURST — PTAB-1M DISPENSE' },
+  // PBK-500U 드렐 러시아 유도 활강 집속탄: GLONASS·관성 활강 유도 최대 24km 후 240m 상공에서 SPBE-K 지능형 대전차 자탄 15발 능동 탑어택
+  pbk500u: { name: 'PBK-500U Drel', lb: 1190, massKg: 540, cdA: 0.019, radius: 140, dmg: 980, cluster: true, wcmd: true, glideLift: 0.34, wcmdRange: 24000, wcmdGmax: 3.8, burstAGL: 240, smartSub: true, subCount: 15, subSeekRange: 185, subGmax: 9.2, subRadius: 25, subDmg: 440, subLabel: ' SPBE-K 자탄', burstCall: 'PBK-500U DREL AIRBURST — SPBE-K DEPLOY' },
 };
 // 외부 무장 둔화 (docs 01 §3.4 / §3.4.1): massRatio = 1 + 폭탄중량/공허중량.
 // 회전속도 = 기본 / massRatio x 파일런 계수. 롤 계수 = 1/(1 + Σ(w·rollArm²)·rollK), 피치 계수 = 1/(1 + Σ(w·pitchArm)·pitchK) (w = 폭탄중량/공허중량).
@@ -678,7 +753,7 @@ const BOMB = {
 const STORES = {
   rollK: 2.4, pitchK: 1.15, pitchArm: 0.42, dragMul: 3.0,
   cdAPerLb: 0.000009, // 외부 파일런 장착 미사일 1lb당 항력면적(m^2): 예) 500lb 미사일 = 0.0045m^2, 4500lb 킨잘 = 0.0405m^2
-  internalAc: ['f22', 'su57', 'f35c', 'f35b', 'f35c_nuke', 'x40', 'cfa44', 'pwmk1'], // 내부 무장창 탑재 기체(외부 파일런 기생항력 면제 및 동체 중심 가까이에 수납되어 롤 관성 팔 길이 축소)
+  internalAc: ['f22', 'su57', 'f35c', 'f35b', 'f35c_nuke', 'f35a_eur', 'su75', 'x40', 'cfa44', 'pwmk1'], // 내부 무장창 탑재 기체(외부 파일런 기생항력 면제 및 동체 중심 가까이에 수납되어 롤 관성 팔 길이 축소)
   missileArm: {
     aim9:  [0.75, 0.75, 0.50, 0.50],
     aim120:[0.55, 0.55, 0.35, 0.35, 0.20, 0.20],
@@ -713,7 +788,7 @@ const SAM_FRAG = [[0.10, 0, 0], [0.50, 10, 30], [0.85, 30, 50], [1.01, 50, 70]];
 // speed/accel/turn은 좌표 고정형 유도를 구현하기 위한 게임용 단순 운동 모델(가속→순항속도, 선회율 제한)이며 실측값이 아니다.
 // zoom: 6번(AGM) 선택 시 추가되는 화면 확대 배율 (우클릭 확대와 별도로 중첩).
 // lookSensMul: 6번(AGM) 선택 중 Left Alt 프리캠 마우스 감도 배율. 확대된 화면에서 정밀 조준이 가능하도록 기본 감도보다 낮춘다.
-const AGM = { name: 'AGM-65', lb: 463, speed: 320, accel: 35, turn: 22, radius: 10, dmg: 500, range: 20000, life: 90, zoom: 2.2, lookSensMul: 0.35 };
+const AGM = { name: 'AGM-65', lb: 463, speed: 320, accel: 65, boostDur: 4.5, glideDecel: 4.2, minGlideSpd: 215, trackSnapRange: 450, turn: 22, radius: 10, dmg: 540, range: 20000, life: 90, zoom: 2.2, lookSensMul: 0.35 };
 // KAB-500 (Su-35S, 미션 2·4): AGM-65 슬롯(6번)에 대신 들어가는 유도 폭탄. 매버릭처럼 조준(확대 + 프리캠으로 지점 지정, range 안에서 발사)하지만
 // 추진기관이 없어 폭탄처럼 중력+항력으로 떨어진다(BOMB.kab500 물리). 낙하하면서 지정 지점 쪽으로 선회할 수 있는 힘은 gmax(G)뿐이라,
 // 고도·속도가 부족하면 지정 지점에 못 미친다. 채프/빔 무관. zoom/감도는 AGM과 공유.
@@ -721,107 +796,119 @@ const KAB = { name: 'KAB-500', lb: 1100, range: 15000, gmax: 3, radius: 38, dmg:
 const agmSpec = (p) => (p && p.agmKind === 'kab500' ? KAB : AGM);   // 6번 슬롯 무장 사양
 // GBU-39 SDB (F-22A 내부 무장창 전용 소구경 정밀유도 활공폭탄, key 5):
 // 실제 제원: 중량 285lb(129kg), 길이 1.8m, DiamondBack 접이식 활공 날개 전개 시 활공비(L/D) 약 17:1.
-// 무동력 활공 무기이므로 발사 가능 사거리가 모기의 현재 고도와 속도(운동에너지)에 비례해 동적으로 결정된다(minRange 1.2km ~ maxRange 55km).
-// 유도 방식: (1) 전술 맵(M키) 핑 좌표가 있으면 그 지점으로 INS/GPS 활공 유도, (2) 맵 핑이 없으면 기수 전방 ±35° 내 가장 가까운 적 지상/해상 표적을 자동 지정(Auto-Snap).
+// 250lb 소구경 정밀 관통탄으로 폭발 반경은 18m로 좁지만 강화 구조물(×1.30)·장갑(×1.15) 관통 효율이 높고 극소형 RCS로 방공망 탐지 거리가 축소된다.
 const SDB = {
   name: 'GBU-39 SDB', lb: 285, massKg: 129,
   deployT: 0.7, glideLD: 16.5, turn: 26, gmax: 4.5,
   minGlideSpd: 145, diveDist: 1800, terrainMargin: 85,
-  hp: 65, hitRadius: 1.5, radius: 28, dmg: 800,
+  hp: 65, hitRadius: 1.5, radius: 18, dmg: 560,
+  samDetectMul: 0.45, ciwsInterceptMul: 0.50,
   minRange: 1200, maxCapRange: 55000, autoSnapConeDeg: 35, life: 260
 };
 // GBU-31(V)3/B JDAM (F-35C 내부 무장창 탑재 2,000lb급 INS/GPS 정밀유도폭탄, key 5):
-// Mk 84(2,000lb) 탄체에 스트레이크 및 GPS/INS 꼬리날개 유도키트(JDAM)를 결합한 고증 사양.
-// 전술 지도(M키)에서 최대 2개 좌표를 지정해 투하하거나, 맵 지정이 없을 때는 전방(또는 프리캠 시선) ±45° 내 지상/해상 표적(또는 지면 교차점)을 EOTS로 자동 포착하여
-// 모기 고도·속도에 따른 투하 가능 거리(LAR, 최대 24km) 안에서 Fire & Forget으로 정밀 활공·낙하 유도(최대 4.5G, 활공비 L/D 5.2)된다.
-// 2,000lb 대구경 탄두와 정밀 탄착·관통 효과로 반경 48m, 중심 피해량 650의 강력한 파괴력을 발휘한다.
 const GBU31 = {
   name: 'GBU-31 JDAM', lb: 2036, massKg: 924,
   deployT: 0.4, glideLD: 5.2, turn: 24, gmax: 4.5,
   minGlideSpd: 155, diveDist: 1400, terrainMargin: 60,
-  hp: 95, hitRadius: 2.0, radius: 48, dmg: 1000,
+  hp: 95, hitRadius: 2.0, radius: 48, dmg: 1100,
   minRange: 600, maxCapRange: 24000, autoSnapConeDeg: 45, life: 180
 };
 // GBU-32(V)2/B JDAM (F-35B 내부 무장창 전용 1,000lb급 INS/GPS 정밀유도폭탄, key 5):
-// F-35B는 조종석 후방의 거대한 수직 리프트 팬(LiftFan) 때문에 내부 무장창에 2,000lb급(GBU-31)을 넣을 수 없어 Mk 83(1,000lb) 기반의 GBU-32 JDAM을 탑재한다.
-// GBU-31보다 가벼워 기체 기동성·수직이착륙(VTOL) 추중비 확보에 유리하며 활공비(L/D 6.0)가 소폭 더 높다.
 const GBU32 = {
-  name: 'GBU-32 JDAM (1000lb)', lb: 1013, massKg: 459,
+  name: 'GBU-32 JDAM 1000lb', lb: 1013, massKg: 459,
   deployT: 0.35, glideLD: 6.0, turn: 26, gmax: 4.8,
   minGlideSpd: 150, diveDist: 1400, terrainMargin: 60,
   hp: 85, hitRadius: 1.8, radius: 37, dmg: 780,
   minRange: 550, maxCapRange: 26000, autoSnapConeDeg: 45, life: 185
 };
-// AASM Hammer 1000 (Rafale F5 전용 Mk 84 2,000lb급 로켓 부스터 장착 정밀유도폭탄, key 5):
-// INS/GPS + 열상(IIR) 유도 키트와 후방 고체 로켓 부스터를 결합하여 저고도에서도 최대 35km 밖의 다중 표적을 동시 정밀 타격한다.
+// AASM-250 Hammer (Rafale F5 전용 340kg급 로켓 부스터 장착 정밀유도폭탄, key 5):
+// 250kg급 Mk 82 탄체에 INS/GPS+IIR 유도 키트와 고체 로켓 부스터를 결합하여 6발 다중 동시 타격에 최적화된 표준 실전 사양.
 const AASM = {
-  name: 'AASM Hammer (Mk 84)', lb: 2150, massKg: 975,
+  name: 'AASM-250 Hammer', lb: 750, massKg: 340,
   deployT: 0.20, glideLD: 12.5, turn: 34, gmax: 6.5,
   rocketBoostRange: 25500, boostDur: 16.0, boostAccel: 135, maxBoostSpd: 520,
   minGlideSpd: 250, diveDist: 1800, terrainMargin: 75,
-  hp: 105, hitRadius: 2.0, radius: 52, dmg: 1250,
+  hp: 90, hitRadius: 1.8, radius: 28, dmg: 660,
   minRange: 450, maxCapRange: 42000, autoSnapConeDeg: 55, life: 240
 };
+// AGM-154C JSOW (미국·한국 공용 저피탐 활공 확산 유도탄, key 5):
+const JSOW = {
+  name: 'AGM-154C JSOW', lb: 1095, massKg: 497,
+  deployT: 0.55, glideLD: 15.5, turn: 24, gmax: 4.4,
+  minGlideSpd: 145, diveDist: 1600, terrainMargin: 80,
+  hp: 85, hitRadius: 1.9, radius: 56, dmg: 1240,
+  samDetectMul: 0.45, ciwsInterceptMul: 0.55,
+  minRange: 1400, maxCapRange: 64000, autoSnapConeDeg: 40, life: 280
+};
+// MBDA SPEAR 3 (유럽 차세대 소형 터보젯 초장거리 스탠드오프 군집 미사일, key 5):
+const SPEAR3 = {
+  name: 'MBDA SPEAR 3', lb: 200, massKg: 90,
+  deployT: 0.25, glideLD: 18.0, turn: 34, gmax: 6.8,
+  rocketBoostRange: 48000, boostDur: 28.0, boostAccel: 85, maxBoostSpd: 315,
+  minGlideSpd: 245, diveDist: 1700, terrainMargin: 75,
+  hp: 75, hitRadius: 1.4, radius: 26, dmg: 740,
+  samDetectMul: 0.42, ciwsInterceptMul: 0.50,
+  minRange: 700, maxCapRange: 85000, autoSnapConeDeg: 50, life: 320
+};
+// B61-13 전술핵 활공폭탄 (F-35C(Nuke) 일반 미션·아레나·자유비행 전용 · 미션 5.5 EAM B61-12와 완전 분리, key 5):
+// 지도 핑(M) INS/GPS 유도(JDAM 동일 방식) + 정직한 3D 거리 기반 광역 폭발 (치사 9.0km / 외곽 충격파 14.5km)
+const B61_13 = {
+  name: 'B61-13', lb: 850, massKg: 385,
+  deployT: 0.45, glideLD: 6.2, turn: 24, gmax: 4.6,
+  minGlideSpd: 155, diveDist: 1500, terrainMargin: 65,
+  hp: 140, hitRadius: 2.0, radius: 9000, shockRadius: 14500, dmg: 18000,
+  isNukeGlide: true,
+  minRange: 1200, maxCapRange: 28000, autoSnapConeDeg: 45, life: 210
+};
 // AGM-88G AARGM-ER (F-35C 내부 무장창 수납형 차세대 사거리 연장 초음속 대레이더/다중모드 미사일, key 6):
-// 패시브 대레이더 수신기 + INS/GPS + 종말 밀리미터파(MMW) 능동 레이더 시커를 결합하여,
-// 적 레이더(SAM/함선)가 전파를 방사 중일 때의 역추적 사격은 물론, 전술 지도(M키) 지정 좌표나 전방 시야(±65°) 내의 침묵 중인 적 함선·SAM·사일로·대공포에도 즉시 발사 가능!
+// 66kg WDU-48/B 파편 탄두: 레이더·방공 표적에 ×2.6 치명타, 함선 상부 레이더/마스트 ×1.35, 콘크리트 강화 벙커 ×0.65.
 const AARGM = {
-  name: 'AGM-88G AARGM-ER', lb: 1030, speed: 1360, accel: 320, turn: 36,
-  hp: 125, radius: 26, hitRadius: 2.0, dmg: 1850, range: 130000, life: 180,
+  name: 'AGM-88G AARGM-ER', lb: 1030, speed: 1320, speedSea: 880, speedHigh: 1320, highAlt: 7000, accel: 320, turn: 36,
+  hp: 125, radius: 26, hitRadius: 2.0, dmg: 680, range: 130000, life: 180,
   weaveRange: 4000, weaveDeg: 22, weaveFreq: 3.5
 };
 // GAU-22/A Equalizer 25mm 외장 스텔스 건포드 (F-35C 선택 장착 옵션):
-// 장착 시 25mm 대구경 기관포 220발(분당 3,300발 = 초당 55발, 발당 피해 12)을 사용할 수 있으나,
-// 외부 포드 장착으로 인해 스텔스 피탐 거리가 기본 6km에서 8km(+2km)로 증가하고 포드 중량(330lb)이 추가된다.
 const GAU22_POD = {
   name: 'GAU-22/A', gun: 220, gunRate: 55, gunDmg: 12, lb: 330, stealthPenalty: 2000
 };
-// Kh-59ME (Su-24M 전용, key 7): TV 데이터링크 수동유도 - ProNav가 아니라 발사 후 화면 우상단 PIP(미사일 시점)를 보며
-// 화살표키(상=하강/하=상승/좌우=선회, 롤 없음)로 직접 조종한다. guid:'MANUAL'은 다른 유도계와 무관히 player.js/sim.js의
-// stepKh59Missile에서 독자 처리됨을 뜻한다. burn=160s(순항 터보젯, 장거리 원거리 발사를 감안해 상당히 길게).
-// maxMach은 더 이상 고정 상한이 아니라 폴백(fireKh59가 못 세팅한 경우용) - 실제 상한은 발사 시 기체 속도(마하)+machBonus를
-// m.capMach로 미사일마다 시드해, "빨리 날다가 쏘면 더 빠른 미사일"이 되게 한다(stepKh59Missile).
-// life=340s: burn(160s) + 넉넉한 활공 여유. 원거리(수십km)에서 쏘고 수동유도로 느긋하게 맞출 시간을 확보한다.
-const KH59 = { name: 'Kh-59ME', lb: 2050, accel: 40, maxMach: 0.95, machBonus: 0.8, turn: 28, burn: 160, life: 340, radius: 18, dmg: 800 };
-// Kh-29TE (Su-34 전용, key 6): 맵에서 지정한 지점(XZ) 쪽으로 자동 비행(지형보다 margin 위 유지)하다, 그 지점 수평거리 lockRange 이내에
-// 들면 PIP가 뜨고 화살표키로 시커 커서(초당 seekTurn°, 정면 ±seekFov°=레이더와 동일한 ±60°)를 움직여 조준점을 고르고, 우측 Shift로 고정하면
-// 그 지점으로 AGM-65식 좌표고정형 종말 유도에 들어간다(sim.js stepKh29Missile/fireKh29/lockKh29). lb: 발사중량 690kg(Kh-29 실제 제원) 환산.
-// life: 추진 유지 시간(연료/사거리 한계). 196 = 기존 140의 1.4배(사거리가 짧다는 피드백으로 40% 연장).
-// speed/accel: 300->500m/s(순항 너무 느리다는 피드백으로 상향, accel도 비례해 더 빨리 가속). seekTurn: 60->15°/s(초당 회전이 너무 빨라 정밀조준이 어렵다는 피드백으로 완화, seekFov=60은 그대로).
-const KH29 = { name: 'Kh-29TE', lb: 690 / LB, speed: 500, accel: 45, turn: 18, cruiseAlt: 1500, terrainMargin: 300, climbRate: 40, lockRange: 10000, autoLockDist: 400, seekTurn: 15, seekFov: 60, radius: 15, dmg: 700, life: 196 };
-// Kh-69 (Su-57 내부 무장창 탑재용 차세대 스텔스 장거리 순항미사일, key 7):
-// 실제 Su-57의 내부 무장창 규격에 맞춰 사각형 단면으로 설계된 공대지 스텔스 순항미사일(발사중량 약 770kg, 탄두 310kg).
-// 전술 맵(M키)에서 목표 좌표를 지정하고 발사하면 별도의 수동 조작 없이 전방 지형(산악/협곡 능선)을 자동 감지해
-// 지형보다 terrainMargin(110m) 위(해상은 해수면 위 30m)로 초저공 지형추적(TERCOM) 순항 비행하며,
-// 목표 3.2km 이내 종말 구간에서 S자 회피 기동과 함께 지정한 좌표로 급강하 타격한다.
+// Kh-59ME (Su-24M/Su-34, key 7): TV 데이터링크 수동유도, 320kg 중탄두 반영.
+const KH59 = { name: 'Kh-59ME', lb: 2050, accel: 40, maxMach: 0.95, machBonus: 0.8, turn: 28, burn: 160, life: 340, radius: 20, dmg: 960 };
+// Kh-29TE (Su-34 전용 SLAM-ER식 LOAL 종말 광학유도 중공대지 미사일, key 6): 320kg 중탄두, 12km LOAL PIP 자동 조준선 + 이동표적 스냅 추적.
+const KH29 = { name: 'Kh-29TE', lb: 690 / LB, speed: 580, boostDur: 7.0, boostAccel: 95, glideDecel: 5.5, minGlideSpd: 260, accel: 55, turn: 28, cruiseAlt: 1500, terrainMargin: 300, climbRate: 65, lockRange: 12000, autoLockDist: 2800, seekTurn: 24, seekFov: 60, snapRange: 650, radius: 20, dmg: 880, life: 120 };
+// AGM-84H/K SLAM-ER (F-15K 전용 MITL/데이터링크 정밀 스탠드오프 미사일):
+// 타우러스 대비 중단거리(life 210s)인 대신 넓은 폭발 반경(62m)과 다표적(경장갑·방공·전차·함선) 우수 피해배율을 보유.
+// 현실 MITL 방식: 맵 핑 순항 중 최대 2회 목표 핑 재지정 가능, 목표 12km 내 종말 광학 PIP 수동 락온 필수(개량 전 사양: 미락온 시 자동 돌입 없음).
+const SLAM_ER = {
+  name: 'AGM-84H SLAM-ER', lb: 1488, massKg: 675, speed: 285, boostDur: 4.0, boostAccel: 65,
+  glideDecel: 0, minGlideSpd: 265, accel: 58, turn: 34, cruiseAlt: 650, terrainMargin: 120, climbRate: 110,
+  lockRange: 12000, autoLockDist: 0, noAutoLock: true, retargetMax: 2,
+  seekTurn: 28, seekFov: 65, snapRange: 750, radius: 62, dmg: 1150, life: 210,
+  hp: 95, hitRadius: 1.8, isSlamEr: true,
+};
+// Kh-69 (Su-57 내부 무장창 탑재용 차세대 스텔스 장거리 순항미사일, key 7): 310kg 관통 탄두.
 const KH69 = {
   name: 'Kh-69', lb: 770 / LB, speed: 320, accel: 80, turn: 38,
   terrainMargin: 110, seaSkimAlt: 30, climbRate: 160, diveDist: 3800,
-  hp: 115, hitRadius: 2.0, radius: 36, dmg: 1000, life: 360,
+  hp: 115, hitRadius: 2.0, radius: 36, dmg: 1040, life: 360,
   weaveRange: 4200, weaveYawDeg: 26, weavePitchDeg: 18, jinkInterval: [0.22, 0.48]
 };
-// SCALP-EG (Rafale F5 전용 장거리 스텔스 지형추적 순항미사일, key 7):
-// BROACH 이중 관통 탄두를 탑재하여 지형추적(TERCOM) 초저공 비행 및 종말 3차원 불규칙 회피기동 후 고가치 표적을 파괴한다.
+// SCALP-EG (Rafale F5 전용 장거리 스텔스 지형추적 순항미사일, key 7): BROACH 450kg 이중 관통 탄두.
 const SCALP = {
   name: 'SCALP-EG', lb: 1300 / LB, speed: 335, accel: 90, turn: 42,
   terrainMargin: 95, seaSkimAlt: 22, climbRate: 175, diveDist: 3800,
-  hp: 135, hitRadius: 2.0, radius: 42, dmg: 1250, life: 400,
+  hp: 135, hitRadius: 2.0, radius: 42, dmg: 1300, life: 400,
   weaveRange: 4400, weaveYawDeg: 28, weavePitchDeg: 20, jinkInterval: [0.20, 0.44]
 };
-// 미션 2 배치: 묶음(AAG 2 + SAM 1) 2개. 방위각은 기지 기준 +z(활주로 방향)=0°, 묶음은 좌우 한쪽씩. spacing=SAM과 AAG 사이 거리(m).
-// 폭탄 1발로 묶음 전체를 정리할 수 있는 거리로 잡았다 (폭탄이 묶음 수 이상: 2~4발).
-// reinforce: SAM이 trigger기 이상 파괴되면(1회) 증원 편대가 플레이어 전방 dist(m)에 횡대(spacing m)로 출격한다. mix 코드는 ENEMY_TYPES 참고(15=F-15, 16=F-16).
+// 미션 2 배치: 묶음(AAG 2 + SAM 1) 2개.
 const MISSION2 = {
   clusters: 5, azMin: 8, azMax: 50, rangeMin: 30000, rangeMax: 52000, minSep: 8000, spacing: 15, tries: 200, minH: 150, maxSlope: 16,
   reinforce: { trigger: 2, dist: 15000, spacing: 600, mix: ['15', '27', '16', '34'] },
 };
 
-// Kh-31P "Krypton" (대레이더 미사일, key 6 / key 0): 발사 중량 600kg(1,323lb), 램제트 최고속도 1,000m/s(마하 3+), 사거리 110km, 탄두 87kg.
-// 적 지상 SAM 또는 함선 방공레이더가 나를 락온(LOCK)하거나 미사일을 유도 중일 때 발사하면 전파 발신원을 패시브 역추적하며,
-// 적 방공망(SM-2ER/ESSM/CIWS)에 요격될 수 있으나 종말 단계(3.8km 이내)에서 Kh-35처럼 좌우 S자 회피 기동을 수행한다.
+// Kh-31P "Krypton" (대레이더 미사일, key 6 / key 0): 87kg 대레이더 파편 탄두. SAM/레이더 ×2.4, 함선 ×1.25, 벙커 ×0.60.
 const KH31P = {
-  name: 'Kh-31P', lb: 600 / LB, speed: 1000, accel: 260, turn: 32,
-  hp: 105, radius: 18, hitRadius: 2.2, dmg: 1200, range: 110000, life: 160,
+  name: 'Kh-31P', lb: 600 / LB, speed: 1000, speedSea: 680, speedHigh: 1000, highAlt: 6000, accel: 260, turn: 32,
+  hp: 105, radius: 18, hitRadius: 2.2, dmg: 620, range: 110000, life: 160,
   weaveRange: 3800, weaveDeg: 20, weaveFreq: 3.2
 };
 
@@ -874,7 +961,7 @@ AIRCRAFT.mig31k = Object.assign({}, AIRCRAFT.mig31, {
 // 공대지/다목적 로드아웃(미션 2, 5): Mk 84 x2 + MICA IR x2 + Meteor x2 (MICA EM 제외)
 // 해상 타격 로드아웃(미션 3): 대함미사일(AGM-84/Exocet) x2 + MICA IR x2 + Meteor x2
 AIRCRAFT.rafale = {
-  key: 'rafale', name: 'Rafale F4', desc: '다목적 델타-카나드 / RBE2 AESA / Meteor·MICA',
+  key: 'rafale', name: 'Rafale C F4', desc: '프랑스 공군 다목적 델타-카나드 / RBE2 AESA / Meteor·MICA',
   emptyLb: 22000, fuelLb: 10360,
   wetN: 33720 * LBF, dryN: 22480 * LBF,
   burnDry: (0.78 * 22480 / 3600) * 0.8, abMul: 3,
@@ -884,20 +971,20 @@ AIRCRAFT.rafale = {
   fcsG: 9.0, structG: 12.0, hp: 135, gearH: 1.8,
   gun: 125, gunName: 'GIAT 30/M791', gunRate: 42, gunDmg: 15, rwrDeg: 1.2,
   maxStt: 3, sttPeriphery: 4.0, twsPenalty: 0.45,
-  hasIrst: true,
+  hasIrst: true, maws: { range: 7000 },
   loadouts: [{ aim9: 2, aim9Type: 'mica_ir', aim120: 4, aim120Type: 'mica_em', aim7: 2, aim7Type: 'meteor' }],
   loadouts2: [{ bomb: 'mk84', bombs: 2, bombArms: [0.6, 0.6], aim9: 2, aim9Type: 'mica_ir', aim120: 0, aim7: 2, aim7Type: 'meteor' }],
   loadouts3: [{ ashm: 2, aim9: 2, aim9Type: 'mica_ir', aim120: 0, aim7: 2, aim7Type: 'meteor' }],
   loadouts4: [{ bomb: 'mk84', bombs: 2, bombArms: [0.6, 0.6], aim9: 4, aim9Type: 'mica_ir', aim120: 0, aim7: 4, aim7Type: 'meteor' }],
 };
-// Rafale F5 (라팔 25킬 기체 마스터리 개량형): SPECTRA 전방위 MAWS(8km IR 미사일 경보) 추가 + 다중 STT 4기 + 공대지(AASM Mk 84 x4, SCALP-EG x4) 및 대함(AM39 Exocet Blk2 x4) 대폭 확장
+// Rafale C F5 (공군형 25킬 개량형): SPECTRA 전방위 MAWS(8km IR 미사일 경보) 추가 + 다중 STT 4기 + 공대지(AASM Mk 84 x4, SCALP-EG x4) 및 대함(AM39 Exocet Blk2 x4) 대폭 확장
 const RAFALE_F5_MULTI_LOADOUTS = [
   { aasm: 4, scalp: 2, aim9: 2, aim9Type: 'mica_ir', aim120: 2, aim120Type: 'mica_em', aim7: 2, aim7Type: 'meteor' },
   { scalp: 4, aasm: 2, aim9: 2, aim9Type: 'mica_ir', aim120: 2, aim120Type: 'mica_em', aim7: 2, aim7Type: 'meteor' },
   { ashm: 4, aasm: 2, aim9: 2, aim9Type: 'mica_ir', aim120: 0, aim7: 2, aim7Type: 'meteor' },
 ];
 AIRCRAFT.rafale_f5 = Object.assign({}, AIRCRAFT.rafale, {
-  key: 'rafale_f5', name: 'Rafale F5', desc: '차세대 스탠다드 / SPECTRA MAWS · SCALP-EG · AASM · Exocet',
+  key: 'rafale_f5', name: 'Rafale C F5', desc: '프랑스 공군 차세대 스탠다드 / SPECTRA MAWS · SCALP-EG · AASM',
   wetN: 36500 * LBF, dryN: 24200 * LBF,
   fcsG: 9.5, structG: 12.5, hp: 145, rwrDeg: 0.9,
   maxStt: 4, sttPeriphery: 3.2, twsPenalty: 0.35,
@@ -965,7 +1052,7 @@ const F35B_MULTI_LOADOUTS = [
   { sdb: 8, aim120: 2, aim7: 0, aim9: 0, gunPod: false },
 ];
 AIRCRAFT.f35b = Object.assign({}, AIRCRAFT.f35c, {
-  key: 'f35b', name: 'F-35B Lightning II', desc: 'STOVL 수직이착륙·VIFF 추력편향기 / EO-DAS · 1000lb GBU-32',
+  key: 'f35b', name: 'F-35B Lightning II', desc: 'STOVL 수직·단거리 이착륙 스텔스기 (200kt 이하 전용) / EO-DAS · 1000lb GBU-32',
   emptyLb: 32300, fuelLb: 13500,
   wetN: 43000 * LBF, dryN: 28000 * LBF,
   stovlMaxN: 43800 * LBF, // 리프트 팬 + 3BSM 노즐 합산 STOVL 추력 (가벼운 상태에서는 VTOL 수직 이륙 가능, 만재+외장포드 과적 시에는 STOL 단거리 활주 필요!)
@@ -973,6 +1060,9 @@ AIRCRAFT.f35b = Object.assign({}, AIRCRAFT.f35c, {
   pr: 57 * D2R, rr: 158 * D2R, yr: 32 * D2R,
   fcsG: 7.8, structG: 10.0, hp: 145,
   hasViff: true,
+  viffMode: 'STOVL_ONLY',
+  viffMaxKt: 200,         // 실기 고증: 200kt 초과 시 리프트 팬 클러치·도어 인터록으로 STOVL 노즐 편향 차단 (전투 VIFF 불가)
+  viffAutoRetractKt: 205, // 205kt 초과 가속 시 보호 인터록 자동 0° 복귀
   viffAngles: [0, 45, 90],
   viffRate: 40, // 노즐 및 리프트 팬 구동 각속도: 초당 40° (0°->45° 약 1.12초, 45°->90° 약 1.12초, 90°->0° 약 2.25초 동안 실제 추력 벡터가 연속 이동!)
   loadouts: F35C_AA_BASE,
@@ -982,13 +1072,14 @@ AIRCRAFT.f35b = Object.assign({}, AIRCRAFT.f35c, {
 });
 
 const B61_LOADOUT = [{ bomb: 'b61', bombs: 1, bombArms: [0.15], aim120: 0, aim7: 0, aim9: 0 }];
+const B61_13_LOADOUT = [{ b61_13: 2, aim120: 0, aim7: 0, aim9: 0 }];
 AIRCRAFT.f35c_nuke = Object.assign({}, AIRCRAFT.f35c, {
-  key: 'f35c_nuke', name: 'F-35C(Nuke)', desc: '[기밀 등급: TOP SECRET] 침묵의 재 작전 사양',
+  key: 'f35c_nuke', name: 'F-35C(Nuke)', desc: '[기밀 등급: TOP SECRET] 침묵의 재 작전 사양 · 일반전 B61-13 전술핵 운용',
   gun: 0, stealthLock: 5000,
-  loadouts: B61_LOADOUT,
-  loadouts2: B61_LOADOUT,
-  loadouts3: B61_LOADOUT,
-  loadouts4: B61_LOADOUT,
+  loadouts: B61_13_LOADOUT,
+  loadouts2: B61_13_LOADOUT,
+  loadouts3: B61_13_LOADOUT,
+  loadouts4: B61_13_LOADOUT,
 });
 
 const MISSION45 = {
@@ -1201,22 +1292,20 @@ AIRCRAFT.ac130 = {
 //   공허중량이 18,400kg(40,565lb)로 무거워지고 기동한계가 +8.0G(구조 10.5G), 최고속도가 마하 2.17로 소폭 낮아진 대신,
 //   AL-31F3 엔진(애프터버너 125.5kN x2 = 56,400lbf)과 넓은 주익·카나드 덕분에 실속 임계각(26°)과 저속 받음각 안정성이 뛰어나며 항공모함 이착함이 가능하다!
 const SU27_AA_LOADOUTS = [
-  { aim120: 6, aim7: 0, aim9: 4 },
-  { aim120: 2, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 4 },
-  { aim120: 4, aim7: 0, aim9: 6 },
+  { aim120: 2, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 4, aim9Type: 'r73' },
+  { aim120: 0, aim7: 6, aim7Type: 'r27er', aim9: 4, aim9Type: 'r73' },
+  { aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 6, aim9Type: 'r73' },
 ];
 const SU27_AG_LOADOUTS = [
-  { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 4, aim7: 0, aim9: 4, agm: 2, agmKind: 'kab500' },
-  { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4, agm: 2, agmKind: 'kab500' },
-  { kh31p: 4, aim120: 4, aim7: 0, aim9: 4 },
+  { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4, aim9Type: 'r73', agm: 2, agmKind: 'kab500' },
+  { kh31p: 4, aim120: 0, aim7: 2, aim7Type: 'r27er', aim9: 4, aim9Type: 'r73' },
 ];
 const SU27_ASHM_LOADOUTS = [
-  { ashm: 2, aim120: 4, aim7: 0, aim9: 4 },
-  { ashm: 2, aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4 },
-  { kh31p: 4, aim120: 4, aim7: 0, aim9: 4 },
+  { ashm: 2, aim120: 2, aim120Type: 'r27et', aim7: 2, aim7Type: 'r27er', aim9: 4, aim9Type: 'r73' },
+  { kh31p: 4, aim120: 0, aim7: 2, aim7Type: 'r27er', aim9: 4, aim9Type: 'r73' },
 ];
 AIRCRAFT.su27 = {
-  key: 'su27', name: 'Su-27SM', desc: '주력 중형 제공기 / R-73·R-77M·R-27ET/ER·IRST (U키: Su-33 전환)',
+  key: 'su27', name: 'Su-27S', desc: '주력 대형 제공기 / R-73·R-27ER·R-27ET·OLS-27 IRST (U키: Su-33 전환)',
   emptyLb: 36112, fuelLb: 20724,
   wetN: 55120 * LBF, dryN: 33500 * LBF,
   burnDry: (0.77 * 33500 / 3600) * 0.8, abMul: 3,
@@ -1226,13 +1315,12 @@ AIRCRAFT.su27 = {
   fcsG: 9.0, structG: 12.0, hp: 165, gearH: 2.0,
   gun: 150, gunName: 'Gsh-30-1', gunRate: 30, gunDmgMul: 3, rwrDeg: 1.8,
   maxStt: 1, twsPenalty: 0.75, hasIrst: true,
-  ammoNames: { aim120: 'R-77M', aim9: 'R-73' },
+  ammoNames: { aim7: 'R-27ER', aim9: 'R-73' },
   loadouts: SU27_AA_LOADOUTS,
   loadouts2: SU27_AG_LOADOUTS,
   loadouts3: SU27_ASHM_LOADOUTS,
   loadouts4: [
-    { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 6, aim7: 0, aim9: 4, agm: 2, agmKind: 'kab500' },
-    { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 4, agm: 2, agmKind: 'kab500' },
+    { bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim120Type: 'r27et', aim7: 4, aim7Type: 'r27er', aim9: 4, aim9Type: 'r73', agm: 2, agmKind: 'kab500' },
   ],
 };
 
@@ -1277,24 +1365,32 @@ const F16 = AIRCRAFT.f16; // 하위 호환 (테스트 코드 등)
 // seek: IR / ARH / SARH. 공개 제원: massKg, lengthM, diaM, gmax. (최고 마하 상한은 없다 - 속도는 추력/항력으로만 결정, 단 Kh-59ME는 예외)
 // dryMassKg/propMassKg/thrustN/Cd/turnLoss는 기밀·비공개 영역이라, 공개 최고속도·사거리에 맞춘 명시적 추정/보정값이다.
 const WPN = {
-  // AIM-9X: 열영상(IIR) 시커 + TVC 75G 기동. 사전 락온 시간(lockT)에 따라 플레어 면역 누적 (적기가 쏠 때는 IIR 누적 제외).
+  // AIM-9X: 열영상(IIR) 시커 + TVC 75G 기동(연소 중 한정, 연소 종료 후 순수 공력 34G). 사전 락온 시간(lockT)에 따라 플레어 면역 누적.
   aim9: {
     name: 'AIM-9X', seek: 'IR', guid: 'APN', massKg: 85, dryMassKg: 56, propMassKg: 29, lengthM: 3.0, diaM: 0.13,
-    thrustN: 2800 * LBF, burn: 6.0, gmax: 75, turn: 55, life: 28, minMach: 0.60,
+    thrustN: 2800 * LBF, burn: 6.0, gmax: 75, aeroGmax: 34, turn: 48, aeroTurn: 48, tvc: true, life: 28, minMach: 0.60,
     cdSub: 0.28, cdTrans: 0.55, cdSup: 0.32, turnLoss: 0.004, fov: 45, hmdConeDeg: 80, turnL: 150, boostT: 3.0, lb: 190,
     irccm: { type: 'IIR', fullLockT: 3.5, flareMul: 1.0, preFlareConeDeg: 2.2 },
   },
-  // AIM-9M: Tracking Suspension(추적 일시 정지 / 관성 외삽) IRCCM 탑재 + 시커 짐벌 추적 한계각 42°(측면 리드 시 유도 중단 방지).
+  // QAAM: 고기동 전방위 단거리 공대공 미사일 (ADF-11F Raven 특화 · 62G TVC + 장기 연소 재추적 능력)
+  qaam: {
+    name: 'QAAM', seek: 'IR', guid: 'APN', massKg: 98, dryMassKg: 62, propMassKg: 36, lengthM: 3.1, diaM: 0.14,
+    thrustN: 3400 * LBF, burn: 8.5, gmax: 62, aeroGmax: 44, turn: 56, aeroTurn: 52, tvc: true, life: 36, minMach: 0.55,
+    cdSub: 0.25, cdTrans: 0.48, cdSup: 0.29, turnLoss: 0.003, fov: 55, hmdConeDeg: 95, turnL: 165, boostT: 4.5, lb: 215,
+    lockRangeMul: 1.25,
+    irccm: { type: 'IIR', fullLockT: 2.6, flareMul: 1.12, preFlareConeDeg: 1.8 },
+  },
+  // AIM-9M: TVC 없음(순수 공력 35G) + Tracking Suspension IRCCM 탑재 + 시커 짐벌 추적 한계각 42°.
   aim9m: {
     name: 'AIM-9M', seek: 'IR', guid: 'APN', massKg: 85, dryMassKg: 56, propMassKg: 29, lengthM: 3.0, diaM: 0.13,
-    thrustN: 2800 * LBF, burn: 6.0, gmax: 42, turn: 48, life: 28, minMach: 0.60,
-    cdSub: 0.28, cdTrans: 0.55, cdSup: 0.32, turnLoss: 0.004, fov: 42, hmdConeDeg: 45, turnL: 48, boostT: 0, lb: 190, noIir: true,
+    thrustN: 2800 * LBF, burn: 6.0, gmax: 35, aeroGmax: 35, turn: 44, aeroTurn: 44, tvc: false, life: 28, minMach: 0.60,
+    cdSub: 0.28, cdTrans: 0.55, cdSup: 0.32, turnLoss: 0.004, fov: 42, hmdConeDeg: 45, turnL: 44, boostT: 0, lb: 190, noIir: true,
     irccm: { type: 'SUSPEND', suspendDur: 1.15, triggerRange: 1450, triggerProb: 0.86, flareMul: 0.45, preFlareConeDeg: 3.6 },
   },
-  // R-73: Gatewidth(시야각 협소화) IRCCM 탑재. 발사 초기/원거리에는 게이트가 넓다가(±7.5°) 표적에 근접할수록 극단적으로 조여지며(±1.4°), 실제 추적 짐벌(fov: 45°)은 넓게 유지한다.
+  // R-73: Gatewidth IRCCM + 연소 중 TVC 베인 60G(연소 종료 후 공력 30G).
   r73: {
     name: 'R-73', seek: 'IR', guid: 'APN', massKg: 105, dryMassKg: 74, propMassKg: 31, lengthM: 2.9, diaM: 0.17,
-    thrustN: 2950 * LBF, burn: 5.8, gmax: 60, turn: 55, life: 26, minMach: 0.60,
+    thrustN: 2950 * LBF, burn: 5.8, gmax: 60, aeroGmax: 30, turn: 46, aeroTurn: 46, tvc: true, life: 26, minMach: 0.60,
     cdSub: 0.29, cdTrans: 0.56, cdSup: 0.33, turnLoss: 0.004, fov: 45, hmdConeDeg: 75, turnL: 145, boostT: 2.6, lb: 231, noIir: true,
     lockRangeMul: 0.78, // R-73: 기본 IR 락온 거리 감소 (12km -> 약 9.36km)
     irccm: {
@@ -1308,10 +1404,10 @@ const WPN = {
       preFlareConeDeg: 2.4,
     },
   },
-  // R-74M: R-73 개량형 다중대역 IIR/게이트 복합 시커. 락온 거리는 100%(12km)이며 기존보다 플레어에 낚일 기본 확률을 42% 감소(flareMul: 0.58)시켰다.
+  // R-74M: 다중대역 IIR/게이트 복합 시커 + 연소 중 TVC 72G(연소 종료 후 공력 33G).
   r74: {
     name: 'R-74', seek: 'IR', guid: 'APN', massKg: 105, dryMassKg: 74, propMassKg: 31, lengthM: 2.9, diaM: 0.17,
-    thrustN: 3000 * LBF, burn: 6.2, gmax: 72, turn: 55, life: 28, minMach: 0.60,
+    thrustN: 3000 * LBF, burn: 6.2, gmax: 72, aeroGmax: 33, turn: 48, aeroTurn: 48, tvc: true, life: 28, minMach: 0.60,
     cdSub: 0.28, cdTrans: 0.55, cdSup: 0.32, turnLoss: 0.004, fov: 48, hmdConeDeg: 80, turnL: 150, boostT: 3.0, lb: 231,
     lockRangeMul: 1.0,
     irccm: { type: 'IIR', fullLockT: 3.2, flareMul: 0.58, gateDeg: 2.6, preFlareConeDeg: 2.0 },
@@ -1334,6 +1430,58 @@ const WPN = {
     // fov: 25(기존 40) - 시커 시야각을 좁혀, 시야각 밖 채프는 무시하게 한다(아래 chaffSeduce 참고).
     cdSub: 0.27, cdTrans: 0.55, cdSup: 0.30, turnLoss: 0.005, fov: 25, brk: 0.7, lb: 510, // cd 약 6~8% 완화(장거리 코스트 보존)
   },
+  // ---------- 3세대·초기 4세대 실기 고증 신규 미사일 6종 ----------
+  // R-60M (AA-8 Aphid): 초경량 단거리 전방위 IR(비-IIR), 높은 근접 기동성(30G)이지만 짧은 연소(3.8s)·짧은 시커 탐지거리·플레어 취약
+  r60m: {
+    name: 'R-60M', seek: 'IR', guid: 'APN', massKg: 43.5, dryMassKg: 30.5, propMassKg: 13.0, lengthM: 2.09, diaM: 0.12,
+    thrustN: 1550 * LBF, burn: 3.8, gmax: 30, aeroGmax: 30, turn: 40, aeroTurn: 40, tvc: false, life: 18, minMach: 0.55,
+    cdSub: 0.30, cdTrans: 0.58, cdSup: 0.35, turnLoss: 0.006, fov: 36, hmdConeDeg: 34, turnL: 38, boostT: 0, lb: 96, noIir: true,
+    lockRangeMul: 0.62,
+    irccm: { type: 'NONE', flareMul: 0.18, preFlareConeDeg: 5.5 },
+  },
+  // Matra R.550 Magic 2: 프랑스 3~4세대 초근접 전방위 IR(비-IIR) — SNPE Romeo 2.2초 초고추력 부스터(폭발적 가속)·50G 급기동·게이트위드 IRCCM, 대신 짧은 락온거리와 실사거리
+  magic2: {
+    name: 'Magic 2', seek: 'IR', guid: 'APN', massKg: 89, dryMassKg: 61, propMassKg: 28, lengthM: 2.75, diaM: 0.157,
+    thrustN: 5950 * LBF, burn: 2.2, gmax: 50, aeroGmax: 42, turn: 54, aeroTurn: 50, tvc: false, life: 16, minMach: 0.62,
+    cdSub: 0.30, cdTrans: 0.60, cdSup: 0.38, turnLoss: 0.0055, fov: 44, hmdConeDeg: 46, turnL: 52, boostT: 0, lb: 196, noIir: true,
+    lockRangeMul: 0.62,
+    irccm: {
+      type: 'GATEWIDTH',
+      nearGateDeg: 1.5,
+      farGateDeg: 7.2,
+      nearDist: 750,
+      farDist: 4200,
+      maxGateDeg: 8.2,
+      flareMul: 0.36,
+      preFlareConeDeg: 2.6,
+    },
+  },
+  // PL-5E II: 중국 3~4세대 단거리 전방위 IR(비-IIR), 경량 고가속 35G·초기형 IRCCM
+  pl5e: {
+    name: 'PL-5E II', seek: 'IR', guid: 'APN', massKg: 83, dryMassKg: 55, propMassKg: 28, lengthM: 2.89, diaM: 0.127,
+    thrustN: 2700 * LBF, burn: 5.2, gmax: 35, aeroGmax: 35, turn: 43, aeroTurn: 43, tvc: false, life: 24, minMach: 0.58,
+    cdSub: 0.29, cdTrans: 0.56, cdSup: 0.33, turnLoss: 0.005, fov: 40, hmdConeDeg: 42, turnL: 42, boostT: 0, lb: 183, noIir: true,
+    lockRangeMul: 0.74,
+    irccm: { type: 'SUSPEND', suspendDur: 0.75, triggerRange: 1150, triggerProb: 0.68, flareMul: 0.30, preFlareConeDeg: 4.5 },
+  },
+  // R-3R (AA-2D Atoll-D): MiG-21bis 구형 반능동 레이더(SARH), 단거리·저기동(18G)·노치 취약
+  r3r: {
+    name: 'R-3R', seek: 'SARH', guid: 'PN', massKg: 83, dryMassKg: 57, propMassKg: 26, lengthM: 3.42, diaM: 0.127,
+    thrustN: 9500, burn: 5.5, gmax: 18, turn: 22, life: 32, minMach: 0.72,
+    cdSub: 0.31, cdTrans: 0.60, cdSup: 0.36, turnLoss: 0.008, fov: 24, brk: 0.95, lb: 183,
+  },
+  // Matra R.530: Mirage IIIE 구형 중거리 반능동(SARH), 20G·중단거리
+  r530: {
+    name: 'Matra R.530', seek: 'SARH', guid: 'PN', massKg: 192, dryMassKg: 132, propMassKg: 60, lengthM: 3.28, diaM: 0.263,
+    thrustN: 16500, burn: 6.5, gmax: 20, turn: 24, life: 42, minMach: 0.75,
+    cdSub: 0.30, cdTrans: 0.58, cdSup: 0.35, turnLoss: 0.007, fov: 25, brk: 0.90, lb: 423,
+  },
+  // Matra Super 530D: Mirage 2000 4세대 고속 중거리 반능동(SARH), 마하 4.5급·30G·AIM-7M급 성능
+  super530d: {
+    name: 'Super 530D', seek: 'SARH', guid: 'PN', massKg: 270, dryMassKg: 180, propMassKg: 90, lengthM: 3.80, diaM: 0.263,
+    thrustN: 22500, boostThrustN: 36000, sustainThrustN: 17500, boostTime: 2.2, burn: 8.8, gmax: 30, turn: 32, life: 64, minMach: 0.80,
+    cdSub: 0.27, cdTrans: 0.54, cdSup: 0.30, turnLoss: 0.005, fov: 25, brk: 0.65, lb: 595,
+  },
 };
 
 // SAM 미사일: 중간유도는 사이트 레이더 조명 필요(지형/빔으로 끊김), seekerRange 이내에서 자체 시커. 근접신관 fuze(m) + RNG 파편 피해(docs 04 §4.3).
@@ -1348,7 +1496,7 @@ WPN.sam = { name: 'SAM', seek: 'SARH', guid: 'PN', burn: 10, acc: 180, vmax: 100
 // 마스터리 개량형 공통: 항력계수 x dragMul, 추진시간 +burnPlus(s; 추력은 그대로, 추진제는 비례 증가 = 총 충격량 증가), 발사/락온 거리 +launchPlus(m).
 const MASTERY_UPGRADE = { aim7p: { dragMul: 0.85, burnPlus: 2, launchPlus: 10000 }, aim120d: { dragMul: 0.85, launchPlus: 10000 } };   // aim120d는 추진을 아래 over(stages)로 직접 정의(burnPlus 없음)
 const FT_M = 0.3048;   // 1 ft = 0.3048 m
-const AIM120D_STAGES = [[5, 30000], [3, 15000]];   // [지속시간 s, 추력 N]
+const AIM120D_STAGES = [[3.5, 22500], [6.5, 11500]];   // [지속시간 s, 추력 N] 현실 연장형 부스트-서스테인 (총 10초, 적정 마하 4.1~4.3)
 function masteryVariant(base, up, over) {
   const w = Object.assign({}, base, over);
   w.cdSub = base.cdSub * up.dragMul; w.cdTrans = base.cdTrans * up.dragMul; w.cdSup = base.cdSup * up.dragMul;
@@ -1395,66 +1543,121 @@ WPN.r27et = {
 };
 // AIM-120D: AIM-120C 개량형(마스터리). 윙맨 데이터링크(W.link)로도 발사/중간유도 가능(linkGuide) - 내 레이더 트랙이 끊겨도 윙맨 정보로 유도가 이어진다.
 WPN.aim120d = masteryVariant(WPN.aim120, MASTERY_UPGRADE.aim120d, {
-  name: 'AIM-120D', linkGuide: true, chaffMul: 0.4,
-  // 추진: 5초 30000N 1단(부스트) + 3초 15000N 2단 (stages, 총 8초 / 충격량 195kN·s). 추진제 = 충격량/(Isp 250s x g) = 79.5kg, 총중량 161.5kg 고정 -> 건조 82.0kg.
-  stages: AIM120D_STAGES, burn: 8, thrustN: 30000, propMassKg: 79.5, dryMassKg: 82.0, massKg: 161.5,
-  // 고고도 상승(high-loft): 발사 직후 1단 추진이 끝날 때(climbT)까지 표적 방향의 고고도 가상점(수평 lead m 앞, 고도 = 거리 구간별 천장)으로 솟구친다.
-  // 천장은 "여기까지만 오른다"는 상한일 뿐 정지점이 아니다(천장에 닿으면 상승을 멈추고, 1단이 끝나면 표적 유도로 전환 -> 이후는 추력/항력에 따른 활공).
-  // bands: [발사 시점 표적 거리 상한 m, 천장 고도 m]. 30km 이내는 0(상승 없이 직진), 30~50km 6만ft, 50km 초과 8만ft.
+  name: 'AIM-120D', linkGuide: true, chaffMul: 0.4, pit: 11000,
+  // 추진: 3.5초 22,500N 1단(부스트) + 6.5초 11,500N 2단(서스테인, 총 10초 / 충격량 153.5kN·s) -> 마하 4.1~4.3 유지
+  stages: AIM120D_STAGES, burn: 10.0, thrustN: 22500, propMassKg: 62.5, dryMassKg: 99.0, massKg: 161.5,
   loft: { bands: [[30000, 0], [50000, 60000 * FT_M], [Infinity, 80000 * FT_M]], lead: 10000, climbT: AIM120D_STAGES[0][0] },
-});   // chaffMul: 채프에 속을 확률 배율(저항 60%). AIM-120C는 1, R-37M 0.3
+});
 
-// R-37M (Su-57 2번 구성, 3번 슬롯): 초장거리 능동 레이더 미사일. 600kg(질량이 커서 폭탄처럼 롤/피치를 둔화시킴, storesAgility), 발사 직후 고고도로 솟구침(loft),
-// 추력 46000N 7초 + 14000N 18초(stages), 최대 마하 4.5, APN, 락온/발사 거리 120km, PITBULL 12km, 항력은 AIM-120보다 낮고, 최대 선회 15G, 채프 저항성 높음(chaffMul).
-// 추진제 질량은 총 충격량(46000x7 + 14000x18 = 574kN·s)을 Isp 250s로 환산한 추정값. 미션 1·3 전용(Su-57은 공대지 무장이 없어 미션 2·4 불가).
+// AIM-260 JATM (Joint Advanced Tactical Missile, F-47 6세대 주력 초장거리 BVR 미사일):
+// AIM-120과 동일한 내부 무장창 규격(Ø178mm)에 고충격 이중펄스 모터·AESA 능동 시커·양방향 데이터링크를 집약한 차세대 공대공 미사일.
+WPN.aim260 = {
+  name: 'AIM-260 JATM', seek: 'ARH', guid: 'APN',
+  massKg: 170, dryMassKg: 98, propMassKg: 72, lengthM: 3.68, diaM: 0.178,
+  dualPulse: { p1Dur: 4.4, p1Thrust: 26500, p1PropKg: 43, p2Dur: 5.4, p2Thrust: 16800, p2PropKg: 29, reigniteMach: 2.1, reigniteDist: 24000, minCoastT: 1.5 },
+  thrustN: 26500, burn: 9.8, gmax: 45, turn: 44, life: 145, minMach: 0.85,
+  cdSub: 0.19, cdTrans: 0.39, cdSup: 0.19, turnLoss: 0.0026,
+  fov: 32, gimbal: 42, pit: 15000, lb: 375, chaffMul: 0.24, linkGuide: true, launchRange: 145000,
+  loft: { bands: [[28000, 0], [55000, 65000 * FT_M], [Infinity, 88000 * FT_M]], lead: 12000, climbT: 4.4 },
+};
+
+// AIM-54C Phoenix (F-14D Super Tomcat 전용 155km급 초장거리 함대방공 능동 미사일):
+// Mk.47 장연소 고체로켓(27초)으로 성층권 로프트 비행 후 종말 18km에서 자체 능동 시커(Pitbull) 가동.
+WPN.aim54 = {
+  name: 'AIM-54C Phoenix', seek: 'ARH', guid: 'APN',
+  massKg: 463, dryMassKg: 300, propMassKg: 163, lengthM: 4.01, diaM: 0.381,
+  thrustN: 16800, burn: 27.0, gmax: 18, turn: 16, life: 165, minMach: 0.9,
+  cdSub: 0.21, cdTrans: 0.43, cdSup: 0.22, turnLoss: 0.0024,
+  fov: 26, gimbal: 34, pit: 18000, lb: 1020, chaffMul: 0.36, linkGuide: true, launchRange: 155000,
+  loft: { t: 38, alt: 19000, lead: 12000, minRange: 30000 },
+};
+
+// PL-17 (중국 400km급 초장거리 이중펄스 AESA 공대공 미사일): 대형 탄체와 이중펄스 추진체로 조기경보기·스텔스기를 초원거리에서 요격
+WPN.pl17 = {
+  name: 'PL-17', seek: 'ARH', guid: 'APN',
+  massKg: 430, dryMassKg: 255, propMassKg: 175, lengthM: 5.8, diaM: 0.31,
+  dualPulse: { p1Dur: 7.2, p1Thrust: 44000, p1PropKg: 108, p2Dur: 6.8, p2Thrust: 23000, p2PropKg: 67, reigniteMach: 2.0, reigniteDist: 26000, minCoastT: 2.0 },
+  thrustN: 44000, burn: 14.0, gmax: 32, turn: 28, life: 175, minMach: 0.95,
+  cdSub: 0.20, cdTrans: 0.40, cdSup: 0.20, turnLoss: 0.0024,
+  fov: 30, gimbal: 40, pit: 21000, lb: 950, chaffMul: 0.22, linkGuide: true, launchRange: 168000,
+  loft: { bands: [[32000, 0], [60000, 70000 * FT_M], [Infinity, 92000 * FT_M]], lead: 14000, climbT: 7.2 },
+};
+
+// Darkfire BVRAAM (X-02S Strike Wyvern 전용 4AAM 내부무장창 스텔스 장거리 능동 레이더 공대공 미사일)
+WPN.darkfire = {
+  name: 'Darkfire BVRAAM', seek: 'ARH', guid: 'APN',
+  massKg: 168, dryMassKg: 94, propMassKg: 74, lengthM: 3.65, diaM: 0.178,
+  dualPulse: { p1Dur: 4.6, p1Thrust: 28000, p1PropKg: 44, p2Dur: 5.6, p2Thrust: 18000, p2PropKg: 30, reigniteMach: 2.2, reigniteDist: 25000, minCoastT: 1.4 },
+  thrustN: 28000, burn: 10.2, gmax: 48, turn: 46, life: 150, minMach: 0.85,
+  cdSub: 0.18, cdTrans: 0.37, cdSup: 0.18, turnLoss: 0.0023,
+  fov: 35, gimbal: 46, pit: 17000, lb: 370, chaffMul: 0.18, linkGuide: true, launchRange: 152000,
+  loft: { bands: [[28000, 0], [52000, 64000 * FT_M], [Infinity, 86000 * FT_M]], lead: 12000, climbT: 4.6 },
+};
+
+// R-37M: 600kg급 대형 이중 펄스 고체로켓 + 9B-1103M 대형 능동 시커(Pitbull 20km) + 성층권 로프트
 WPN.r37 = {
   name: 'R-37M', seek: 'ARH', guid: 'APN', massKg: 600, dryMassKg: 366, propMassKg: 234, lengthM: 4.2, diaM: 0.38,
-  stages: [[7, 46000], [18, 14000]], burn: 25, gmax: 15, turn: 12, life: 170, minMach: 1.0,
-  cdSub: 0.20, cdTrans: 0.42, cdSup: 0.22, turnLoss: 0.002, fov: 25, gimbal: 33, pit: 12000, lb: 1323, chaffMul: 0.3, launchRange: 120000,
+  dualPulse: { p1Dur: 8.0, p1Thrust: 48000, p1PropKg: 145, p2Dur: 8.0, p2Thrust: 24000, p2PropKg: 89, reigniteMach: 1.6, reigniteDist: 20000, minCoastT: 2.0 },
+  thrustN: 48000, burn: 16.0, gmax: 15, turn: 12, life: 170, minMach: 1.0,
+  cdSub: 0.20, cdTrans: 0.42, cdSup: 0.22, turnLoss: 0.002, fov: 25, gimbal: 33, pit: 20000, lb: 1323, chaffMul: 0.3, launchRange: 120000,
   loft: { t: 40, alt: 18000, lead: 12000, minRange: 35000 },
 };
 
 // AIM-7P 마스터리 (WPN.aim7p): 플레이어가 AIM-7(M)로 need킬을 달성하면 이후 출격부터 3번 슬롯이 AIM-7P(TWS 발사 + 종말 terminalStt m에서 STT 조명)가 된다. 누적 킬은 localStorage 'fs_mastery'.
 // 킬 인정: (1) 플레이어 미사일이 막타 -> 그 미사일 종류 +1, (2) 플레이어가 입힌 누적 피해가 대상 최대 HP의 assistFrac 이상인 대상이 격추(누가 막았든) -> 플레이어가 가장 큰 피해를 준 미사일 종류 +1.
 
-// MBDA Meteor (라팔 F4 3번 슬롯): 190kg(419lb), 3.65m, Ø178mm.
-// 1단 부스터: 18,000N 3초 연소. 2단 서스테인(램제트 단순화): 20초 연소(총 23초 연소), 고도가 올라갈수록 대기 산소 감소로 추력이 낮아지는 고도 반비례 추력(altSustain).
+// MBDA Meteor (라팔 F4/F5, 유로파이터 타이푼): 190kg(419lb), 3.65m, Ø178mm.
+// 가변 유량 덕티드 로켓(VFDR): 1단 부스터(19.5kN, 3초) 후 순항 시 저출력 연료 절약(0.38~0.62 스로틀) → 종말 18km/감속 시 100% 풀스로틀(15.8kN)로 압도적 NEZ 유지.
+// 인테이크 보호용 뱅크-투-턴(BTT: 420°/s 롤 정렬 후 피치 선회) 및 고받음각(>16°) 인테이크 스톨(Flameout) / 저받음각·초음속 회복 시 자동 재점화 구현.
 WPN.meteor = {
-  name: 'Meteor', seek: 'ARH', guid: 'APN', massKg: 190, dryMassKg: 125, propMassKg: 65, lengthM: 3.65, diaM: 0.178,
-  burn: 23.0, gmax: 38, turn: 28, life: 120, minMach: 0.85,
-  altSustain: { boostT: 3.0, boostN: 18000, sustainN0: 11500, hScale: 9000, minFrac: 0.22 },
-  cdSub: 0.23, cdTrans: 0.48, cdSup: 0.25, turnLoss: 0.0028, fov: 25, gimbal: 34, pit: 9000, lb: 419, chaffMul: 0.45, launchRange: 110000,
+  name: 'Meteor', seek: 'ARH', guid: 'APN', massKg: 190, dryMassKg: 120, propMassKg: 70, lengthM: 3.65, diaM: 0.178,
+  burn: 23.0, gmax: 44, turn: 34, life: 130, minMach: 0.85, nezFrac: 0.64,
+  altSustain: { boostT: 3.0, boostN: 19500, sustainN0: 15800, hScale: 12500, minFrac: 0.34 },
+  ductedRocket: {
+    boostT: 3.0, boostN: 19500, boostPropKg: 22,
+    ramPropKg: 48, maxThrustN: 15800, hScale: 12500, minFrac: 0.34,
+    cruiseThrottleMin: 0.38, cruiseThrottleMax: 0.62, cruiseTargetMach: 3.4,
+    terminalDist: 18000, terminalMach: 2.3, maxFuelRateKgS: 2.4,
+    stallAoaDeg: 16.0, stallBaseProb: 0.025, stallMaxProb: 0.12,
+    relightCooldown: 1.6, relightAoaDeg: 11.0, relightMinMach: 1.65, relightMaxAlt: 18000,
+  },
+  btt: {
+    rollRateDeg: 420,
+    yawAuthority: 0.22,
+    aoaPerG: 0.58,
+  },
+  cdSub: 0.23, cdTrans: 0.46, cdSup: 0.24, turnLoss: 0.0022, fov: 25, gimbal: 36, pit: 12000, lb: 419, chaffMul: 0.38, launchRange: 115000,
 };
 
 // MBDA MICA IR (라팔 F4 1번 슬롯): 112kg(247lb), 3.1m, Ø160mm, TVC 기동 50G+.
 // AIM-9X와 동일한 IIR 시커(발사 전 락온 유지 시 플레어 면역 누적, 기본 3.5s)를 쓰되, 연소 시간이 더 길고(6.0s -> 8.2s) LOAL 사거리가 더 길다(15km -> 25km).
 WPN.mica_ir = {
   name: 'MICA IR', seek: 'IR', guid: 'APN', massKg: 112, dryMassKg: 70, propMassKg: 42, lengthM: 3.1, diaM: 0.16,
-  thrustN: 3100 * LBF, burn: 8.2, gmax: 65, turn: 55, life: 42, minMach: 0.60,
+  thrustN: 3100 * LBF, burn: 8.2, gmax: 65, aeroGmax: 32, turn: 46, aeroTurn: 46, tvc: true, life: 42, minMach: 0.60,
   cdSub: 0.26, cdTrans: 0.52, cdSup: 0.30, turnLoss: 0.0035, fov: 45, hmdConeDeg: 80, turnL: 150, boostT: 3.2, lb: 247,
   loalRange: 25000, loalSeekerRange: 10000, iirFullT: 3.5,
   irccm: { type: 'IIR', fullLockT: 3.5, flareMul: 0.85, preFlareConeDeg: 2.0 },
 };
-// MICA IR NG (MICA IR 30킬 마스터리 개량형): 매트릭스 IIR 시커로 플레어 면역 락온(100%)에 더 빨리 도달(3.5s -> 1.8s), 추진/LOAL 소폭 강화.
+// MICA IR NG (MICA IR 30킬 마스터리 개량형): 매트릭스 IIR 시커(1.8s 면역) + 이중 펄스 모터(마하 1.2 이하 감속 또는 10km 종말 진입 시 2차 재점화, TVC 재활성화!).
 WPN.mica_ir_ng = Object.assign({}, WPN.mica_ir, {
-  name: 'MICA IR NG', burn: 9.5, propMassKg: 48, massKg: 112, dryMassKg: 64,
+  name: 'MICA IR NG', burn: 7.5, propMassKg: 48, massKg: 112, dryMassKg: 64,
+  dualPulse: { p1Dur: 4.5, p1Thrust: 15000, p1PropKg: 28, p2Dur: 3.0, p2Thrust: 13000, p2PropKg: 20, reigniteMach: 1.2, reigniteDist: 10000, minCoastT: 1.4 },
   loalRange: 30000, loalSeekerRange: 11000, iirFullT: 1.8,
   irccm: { type: 'IIR', fullLockT: 1.8, flareMul: 0.70, preFlareConeDeg: 1.8 },
 });
 
 // MBDA MICA EM (라팔 F4 2번 슬롯): 112kg(247lb), 3.1m, Ø160mm.
-// AIM-120C보다 약간 짧은 사거리(48~82km)를 가지는 대신, 더 우수한 APN 유도 이득(apnN: 5.5 vs 기본 4)과 낮은 노칭 락온 해제 확률(brk: 0.45 vs 1.0) 및 채프 저항(chaffMul: 0.55) 보유.
 WPN.mica_em = {
   name: 'MICA EM', seek: 'ARH', guid: 'APN', apnN: 5.5, brk: 0.45,
   massKg: 112, dryMassKg: 72, propMassKg: 40, lengthM: 3.1, diaM: 0.16,
-  thrustN: 14200, burn: 6.8, gmax: 50, turn: 38, life: 70, minMach: 0.80,
+  thrustN: 14200, burn: 6.8, gmax: 50, aeroGmax: 34, turn: 38, aeroTurn: 38, tvc: true, life: 70, minMach: 0.80,
   cdSub: 0.25, cdTrans: 0.52, cdSup: 0.28, turnLoss: 0.003, fov: 25, gimbal: 35, pit: 8000, lb: 247, chaffMul: 0.55,
   baseRange: [48000, 82000, 3.0],
 };
-// MICA EM NG (MICA EM 30킬 마스터리 개량형): 이중 펄스 로켓 모터로 사거리 향상(+18km, 연소 8.5s), 제3자(윙맨 DL) 유도 활성화(linkGuide: true),
-// 중간에 유도가 끊겨도 추진을 멈추지 않고 관성항법(INS)을 통해 예상 위치(m.est.pos)로 계속 비행하며, 예상 지점 8km(insPitRange: 8000) 이전에서 자체 AESA 레이더 시커 액티브(insFlyout: true).
+// MICA EM NG (MICA EM 30킬 마스터리 개량형): 이중 펄스 로켓 모터(마하 1.2 이하 또는 15km 종말 진입 시 재점화) + AESA 시커 + INS 관성항법 비행.
 WPN.mica_em_ng = Object.assign({}, WPN.mica_em, {
-  name: 'MICA EM NG', burn: 8.5, thrustN: 15500, propMassKg: 48, dryMassKg: 64, massKg: 112,
+  name: 'MICA EM NG', burn: 7.5, thrustN: 17500, propMassKg: 48, dryMassKg: 64, massKg: 112,
+  dualPulse: { p1Dur: 4.2, p1Thrust: 17500, p1PropKg: 29, p2Dur: 3.3, p2Thrust: 14500, p2PropKg: 19, reigniteMach: 1.2, reigniteDist: 15000, minCoastT: 1.4 },
   cdSub: WPN.mica_em.cdSub * 0.85, cdTrans: WPN.mica_em.cdTrans * 0.85, cdSup: WPN.mica_em.cdSup * 0.85,
   launchPlus: 18000, linkGuide: true, insFlyout: true, insPitRange: 8000, pit: 8000, chaffMul: 0.35, brk: 0.30, life: 85,
 });
@@ -1490,26 +1693,34 @@ const AC_MASTERY = {
   f35c: { need: 0, masterNeed: 15, name: 'F-35B (STOVL/VIFF)', label: 'F-35C', swap: false, up: 'f35b' }, // 15킬 마스터리 시 공대공 암람 6발 확장 + 도감(I창)에서 U키로 기밀 사양 F-35C(Nuke) 열람 가능
   su35: { need: 25, name: 'Su-35S (+R-37M x2)', label: 'Su-35S', swap: false, up: 'su35', inspectOnlyToggle: true }, // 25킬 마스터리 시 전 로드아웃 R-37M 2발 추가 탑재
   tu22: { need: 15, name: 'Tu-22M3 (L-150 RWR)', label: 'Tu-22M3', swap: false, up: 'tu22', inspectOnlyToggle: true }, // 15킬 마스터리 시 SPO-15LM -> L-150 디지털 RWR 영구 교체
+  kf21: { need: 20, name: 'KF-21 Block II', label: 'KF-21 Blk I', swap: true, up: 'kf21_b2' },     // 20킬 달성 시 Block II(공대지 통합형) 영구 승급
+  kf21_b2: { need: 25, name: 'KF-21 Block III', label: 'KF-21 Blk II', swap: false, up: 'kf21_b3' }, // 25킬 달성 시 U키로 Block III(5세대 스텔스 내부창) 자유 전환
 };
-const AC_MASTERY_KILLS = { f16: 0, f15: 0, f18: 0, su27: 0, rafale: 0, a10: 0, su24: 0, su34: 0, tu22: 0, mig31: 0, f35c: 0, su35: 0 };
-const AC_FAMILY = { f16v: 'f16', f15ex: 'f15', ea18g: 'f18', su33: 'su27', rafale_f5: 'rafale', ac130: 'a10', mig31k: 'mig31', f35b: 'f35c', f35c_nuke: 'f35c' };
+const AC_MASTERY_KILLS = { f16: 0, f15: 0, f18: 0, su27: 0, rafale: 0, a10: 0, su24: 0, su34: 0, tu22: 0, mig31: 0, f35c: 0, su35: 0, kf21: 0, kf21_b2: 0 };
+const AC_FAMILY = { f16v: 'f16', f15ex: 'f15', ea18g: 'f18', su33: 'su27', rafale_f5: 'rafale', ac130: 'a10', mig31k: 'mig31', f35b: 'f35c', f35c_nuke: 'f35c', kf21_b3: 'kf21_b2' };
 const f35SixAmraamUnlocked = () => (AC_MASTERY_KILLS.f35c || 0) >= (AC_MASTERY.f35c.masterNeed || 15);   // 상위 기체 키 -> 집계 기준(계열) 기체 키
 
 // 동구권 구형 아날로그 RWR(SPO-15LM "베료자") 장착 기체 및 마스터리(L-150 파스텔 디지털 영구 교체) 사양
 // MiG-31BM/K, Su-34, Su-35S, Su-57은 실기 기준 L-150 파스텔 디지털 RWR 기본 장착이므로 제외
 const SPO15_SPEC = {
-  su27: { fam: 'su27', need: 20, label: 'Su-27SM/Su-33' },
-  su33: { fam: 'su27', need: 20, label: 'Su-27SM/Su-33' },
-  su24: { fam: 'su24', need: 15, label: 'Su-24M' },
-  tu22: { fam: 'tu22', need: 15, label: 'Tu-22M3' },
+  su27:     { fam: 'su27',     need: 20, label: 'Su-27S/Su-33',   model: 'SPO-15LM Beryoza', short: 'SPO-15' },
+  su33:     { fam: 'su27',     need: 20, label: 'Su-27S/Su-33',   model: 'SPO-15LM Beryoza', short: 'SPO-15' },
+  su24:     { fam: 'su24',     need: 15, label: 'Su-24M',         model: 'SPO-15LM Beryoza', short: 'SPO-15' },
+  tu22:     { fam: 'tu22',     need: 15, label: 'Tu-22M3',        model: 'SPO-15LM Beryoza', short: 'SPO-15' },
+  mig29smt: { fam: 'mig29smt', need: 15, label: 'MiG-29SMT',      model: 'SPO-15LM Beryoza', short: 'SPO-15' },
+  mig21:    { fam: 'mig21',    need: 9999, permanentAnalog: true, label: 'MiG-21bis', model: 'SPO-10 Sirena-3M', short: 'SPO-10' },
+  j7e:      { fam: 'j7e',      need: 9999, permanentAnalog: true, label: 'J-7E',      model: 'KJ-8602 아날로그',  short: 'KJ-8602' },
 };
-const NATIVE_L150_KEYS = { mig31: true, mig31k: true, su34: true, su35: true, su57: true };
+const NATIVE_L150_KEYS = { mig31: true, mig31k: true, su34: true, su35: true, su47: true, su57: true, su75: true, su25sm3: true };
 function getSpo15Info(acOrKey) {
   const key = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
   const spec = key ? SPO15_SPEC[key] : null;
   if (!spec) return null;
+  if (spec.permanentAnalog) {
+    return { key, fam: spec.fam, kills: 0, need: 0, upgraded: false, permanentAnalog: true, label: spec.label, model: spec.model, short: spec.short };
+  }
   const kills = (typeof AC_MASTERY_KILLS !== 'undefined' && AC_MASTERY_KILLS[spec.fam]) || 0;
-  return { key, fam: spec.fam, kills, need: spec.need, upgraded: kills >= spec.need, label: spec.label };
+  return { key, fam: spec.fam, kills, need: spec.need, upgraded: kills >= spec.need, permanentAnalog: false, label: spec.label, model: spec.model, short: spec.short };
 }
 function isSpo15Active(acOrKey) {
   const info = getSpo15Info(acOrKey);
@@ -1517,7 +1728,108 @@ function isSpo15Active(acOrKey) {
 }
 function isL150Upgraded(acOrKey) {
   const info = getSpo15Info(acOrKey);
-  return !!(info && info.upgraded);
+  return !!(info && !info.permanentAnalog && info.upgraded);
+}
+
+// 전 49기체 현실 기준 RWR 사양 (3계통: SPO15 아날로그 / WEST_ANALOG 서방 구형 CRT / DIGITAL 현대 디지털)
+// evasionTier: 1=3세대 아날로그, 2=4세대 동구 아날로그(SPO-15), 3=4세대 서방/초기 디지털, 4=4.5~5세대 최신 통합 EW
+const AIRCRAFT_RWR = {
+  // 🇺🇸 미국
+  f4e:       { type: 'WEST_ANALOG', model: 'AN/ALR-46 (아날로그 CRT)', short: 'ALR-46',   noThreatId: true, coarseAzDeg: 15, evasionTier: 1 },
+  f16:       { type: 'DIGITAL',     model: 'AN/ALR-56M',               short: 'ALR-56M',  evasionTier: 3 },
+  f16v:      { type: 'DIGITAL',     model: 'AN/ALQ-254 Viper Shield',  short: 'ALQ-254',  evasionTier: 4 },
+  f15:       { type: 'DIGITAL',     model: 'AN/ALR-56C',               short: 'ALR-56C',  evasionTier: 3 },
+  f15ex:     { type: 'DIGITAL',     model: 'AN/ALQ-250 EPAWSS',        short: 'EPAWSS',   evasionTier: 4 },
+  f18:       { type: 'DIGITAL',     model: 'AN/ALR-67(V)3',            short: 'ALR-67',   evasionTier: 3 },
+  ea18g:     { type: 'DIGITAL',     model: 'AN/ALQ-218 EW',            short: 'ALQ-218',  evasionTier: 4 },
+  a10:       { type: 'DIGITAL',     model: 'AN/ALR-69A',               short: 'ALR-69A',  evasionTier: 3 },
+  ac130:     { type: 'DIGITAL',     model: 'AN/ALR-69A',               short: 'ALR-69A',  evasionTier: 3 },
+  b1b:       { type: 'DIGITAL',     model: 'AN/ALQ-161A',              short: 'ALQ-161',  evasionTier: 3 },
+  f35c:      { type: 'DIGITAL',     model: 'AN/ASQ-239 Barracuda',     short: 'ASQ-239',  evasionTier: 4 },
+  f35b:      { type: 'DIGITAL',     model: 'AN/ASQ-239 Barracuda',     short: 'ASQ-239',  evasionTier: 4 },
+  f35c_nuke: { type: 'DIGITAL',     model: 'AN/ASQ-239 Barracuda',     short: 'ASQ-239',  evasionTier: 4 },
+  f22:       { type: 'DIGITAL',     model: 'AN/ALR-94',                short: 'ALR-94',   evasionTier: 4 },
+  // 🇷🇺 러시아
+  mig21:     { type: 'SPO15',       model: 'SPO-10 Sirena-3M (아날로그)', short: 'SPO-10', permanentAnalog: true, evasionTier: 1 },
+  mig29smt:  { type: 'SPO15',       model: 'SPO-15LM Beryoza',         short: 'SPO-15',   evasionTier: 2 },
+  su27:      { type: 'SPO15',       model: 'SPO-15LM Beryoza',         short: 'SPO-15',   evasionTier: 2 },
+  su33:      { type: 'SPO15',       model: 'SPO-15LM Beryoza',         short: 'SPO-15',   evasionTier: 2 },
+  su47:      { type: 'DIGITAL',     model: 'L-150 Pastel 디지털',       short: 'L-150',    evasionTier: 4 },
+  su24:      { type: 'SPO15',       model: 'SPO-15LM Beryoza',         short: 'SPO-15',   evasionTier: 2 },
+  tu22:      { type: 'SPO15',       model: 'SPO-15LM Beryoza',         short: 'SPO-15',   evasionTier: 2 },
+  su25sm3:   { type: 'DIGITAL',     model: 'L-150 Pastel / Vitebsk',   short: 'L-150',    evasionTier: 3 },
+  su34:      { type: 'DIGITAL',     model: 'L-150-16M Pastel',         short: 'L-150',    evasionTier: 3 },
+  mig31:     { type: 'DIGITAL',     model: 'L-150 Pastel',             short: 'L-150',    evasionTier: 3 },
+  mig31k:    { type: 'DIGITAL',     model: 'L-150 Pastel',             short: 'L-150',    evasionTier: 3 },
+  su35:      { type: 'DIGITAL',     model: 'L-150-35 Pastel / Khibiny',short: 'L-150',    evasionTier: 4 },
+  su75:      { type: 'DIGITAL',     model: 'L-402 Himalayas-L',        short: 'L-402',    evasionTier: 4 },
+  su57:      { type: 'DIGITAL',     model: 'L-402 Himalayas',          short: 'L-402',    evasionTier: 4 },
+  // 🇰🇷 대한민국
+  kf5e:      { type: 'WEST_ANALOG', model: 'AN/ALR-46 (아날로그 CRT)', short: 'ALR-46',   noThreatId: true, coarseAzDeg: 15, evasionTier: 1 },
+  fa50:      { type: 'DIGITAL',     model: 'ALR-2002K',                short: 'ALR-2002', evasionTier: 3 },
+  kf16u:     { type: 'DIGITAL',     model: 'AN/ALR-56M',               short: 'ALR-56M',  evasionTier: 3 },
+  f15k:      { type: 'DIGITAL',     model: 'AN/ALR-56C(V)1',           short: 'ALR-56C',  evasionTier: 3 },
+  f15k_upg:  { type: 'DIGITAL',     model: 'AN/ALQ-250 EPAWSS',        short: 'EPAWSS',   evasionTier: 4 },
+  kf21:      { type: 'DIGITAL',     model: 'LIG EWS-21',               short: 'EWS-21',   evasionTier: 4 },
+  kf21_b2:   { type: 'DIGITAL',     model: 'LIG EWS-21',               short: 'EWS-21',   evasionTier: 4 },
+  kf21_b3:   { type: 'DIGITAL',     model: 'LIG EWS-21+',              short: 'EWS-21+',  evasionTier: 4 },
+  // 🇪🇺 유럽
+  mirage3:   { type: 'WEST_ANALOG', model: 'Thomson-CSF BF (구형 CRT)',short: 'BF RWR',   noThreatId: true, coarseAzDeg: 15, evasionTier: 1 },
+  m2000:     { type: 'DIGITAL',     model: 'Thomson-CSF SERVAL',       short: 'SERVAL',   evasionTier: 3 },
+  ef2000:    { type: 'DIGITAL',     model: 'Praetorian DASS',          short: 'DASS',     evasionTier: 4 },
+  rafale:    { type: 'DIGITAL',     model: 'SPECTRA EW',               short: 'SPECTRA',  evasionTier: 4 },
+  rafale_f5: { type: 'DIGITAL',     model: 'SPECTRA NG',               short: 'SPECTRA',  evasionTier: 4 },
+  f35a_eur:  { type: 'DIGITAL',     model: 'AN/ASQ-239 Barracuda',     short: 'ASQ-239',  evasionTier: 4 },
+  harrier_gr3: { type: 'WEST_ANALOG', model: 'ARI-18223 (구형 CRT)',   short: 'ARI-182',  noThreatId: true, coarseAzDeg: 15, evasionTier: 1 },
+  harrier_na:  { type: 'DIGITAL',     model: 'AN/ALR-67(V)2',          short: 'ALR-67',   evasionTier: 3 },
+  harrier2p:   { type: 'DIGITAL',     model: 'AN/ALR-67(V)2 디지털',   short: 'ALR-67',   evasionTier: 3 },
+  jaguar:      { type: 'WEST_ANALOG', model: 'ARI-18223 (아날로그)',   short: 'ARI-182',  noThreatId: true, coarseAzDeg: 15, evasionTier: 1 },
+  tornado_ids: { type: 'DIGITAL',     model: 'Sky Guardian 200',       short: 'SKYGRD',   evasionTier: 3 },
+  tornado_gr4: { type: 'DIGITAL',     model: 'ARI-23284 RHWR 디지털',  short: 'RHWR',     evasionTier: 4 },
+  super_etendard: { type: 'WEST_ANALOG', model: 'BF / Sherloc RWR',    short: 'SHERLOC',  noThreatId: false, coarseAzDeg: 10, evasionTier: 2 },
+  // 🇺🇸 신규 미국
+  a7d:         { type: 'WEST_ANALOG', model: 'AN/ALR-46 (아날로그)',   short: 'ALR-46',   noThreatId: true, coarseAzDeg: 15, evasionTier: 1 },
+  f15e:        { type: 'DIGITAL',     model: 'AN/ALR-56C TEWS 디지털', short: 'ALR-56C',  evasionTier: 4 },
+  f8e:         { type: 'WEST_ANALOG', model: 'AN/ALR-25 (구형 경보)',  short: 'ALR-25',   noThreatId: true, coarseAzDeg: 18, evasionTier: 1 },
+  f14d:        { type: 'DIGITAL',     model: 'AN/ALR-67(V)2 디지털',   short: 'ALR-67',   evasionTier: 3 },
+  a4m:         { type: 'WEST_ANALOG', model: 'AN/ALR-45F (아날로그)',  short: 'ALR-45F',  noThreatId: true, coarseAzDeg: 15, evasionTier: 1 },
+  a6e:         { type: 'WEST_ANALOG', model: 'AN/ALR-67(V)1 함재',     short: 'ALR-67',   noThreatId: false, coarseAzDeg: 10, evasionTier: 2 },
+  // 🇷🇺 신규 러시아
+  su17m4:      { type: 'SPO15',       model: 'SPO-15LM 베료자',        short: 'SPO-15',   permanentAnalog: true, evasionTier: 1 },
+  yak38m:      { type: 'SPO15',       model: 'SPO-15 베료자',          short: 'SPO-15',   permanentAnalog: true, evasionTier: 1 },
+  mig29kr:     { type: 'DIGITAL',     model: 'L-150-29M 파스텔 디지털', short: 'L-150M',  evasionTier: 4 },
+  // 🇨🇳 중국
+  j7e:       { type: 'SPO15',       model: 'KJ-8602 (아날로그)',        short: 'KJ-8602',  permanentAnalog: true, evasionTier: 1 },
+  j10c:      { type: 'DIGITAL',     model: 'KJ-8602A 디지털',           short: 'KJ-8602A', evasionTier: 4 },
+  j16:       { type: 'DIGITAL',     model: 'KJ-8602A / KG-600',        short: 'KJ-8602A', evasionTier: 4 },
+  j20:       { type: 'DIGITAL',     model: 'J-20 통합 디지털 EW',       short: 'PLA-EW',   evasionTier: 4 },
+  q5e:       { type: 'SPO15',       model: 'KJ-8602 초기형',            short: 'KJ-8602',  permanentAnalog: true, evasionTier: 1 },
+  jh7a:      { type: 'DIGITAL',     model: 'KJ-8602A 전술 EW',          short: 'KJ-8602A', evasionTier: 3 },
+  jh7a2:     { type: 'DIGITAL',     model: 'KJ-8602A+ 디지털 EW',       short: 'KJ-8602+', evasionTier: 4 },
+  j15:       { type: 'DIGITAL',     model: 'KJ-8602A 함재 EW',          short: 'KJ-8602A', evasionTier: 3 },
+  j15t:      { type: 'DIGITAL',     model: 'J-15T 디지털 통합 EW',      short: 'PLA-NEWR', evasionTier: 4 },
+  // ★ 보스/가상 슈퍼플레인
+  x40:       { type: 'DIGITAL',     model: 'NIGHTMARE OMNI-EW',        short: 'OMNI-EW',  evasionTier: 4 },
+  cfa44:     { type: 'DIGITAL',     model: 'NOSFERATU EW',             short: 'ESM-44',   evasionTier: 4 },
+  pwmk1:     { type: 'DIGITAL',     model: 'CORDIUM EW',               short: 'CRD-EW',   evasionTier: 4 },
+  adfx02:    { type: 'DIGITAL',     model: 'IEPWS-02 MORGAN',          short: 'IEPWS',    evasionTier: 4 },
+  // 6세대 현실 전투기 4종
+  f47:       { type: 'DIGITAL',     model: 'NGAD 통합 디지털 EW',       short: 'NGAD-EW',  evasionTier: 4 },
+  j50:       { type: 'DIGITAL',     model: 'KG-800G 광대역 디지털 EW',  short: 'KG-800G',  evasionTier: 4 },
+  pakdp:     { type: 'DIGITAL',     model: 'L-402M 히말라야 개량 EW',   short: 'L-402M',   evasionTier: 4 },
+  gcap:      { type: 'DIGITAL',     model: 'ISANKE/ICS 통합 디지털 EW', short: 'ISANKE',   evasionTier: 4 },
+};
+function getAircraftRwrSpec(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key) || 'f16';
+  const base = AIRCRAFT_RWR[k] || { type: 'DIGITAL', model: 'DIGITAL RWR', short: 'RWR', evasionTier: 3 };
+  if (base.type === 'SPO15' && !base.permanentAnalog && isL150Upgraded(k)) {
+    return { type: 'DIGITAL', model: 'L-150 Pastel (업그레이드)', short: 'L-150', evasionTier: 4, upgradedFromSpo15: true };
+  }
+  return base;
+}
+function isWestAnalogRwr(acOrKey) {
+  const sp = getAircraftRwrSpec(acOrKey);
+  return !!(sp && sp.type === 'WEST_ANALOG');
 }
 function isRussianDigitalRwr(acOrKey) {
   const key = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
@@ -1618,6 +1930,9 @@ const GUN_SIGHT = { range: 2000, minRange: 80, maxTof: 2.3, holdWarn: 2.5 };
 // 레이더 없는 기체(Su-24M)용 육안 조준경: 락온 개념이 없어 기수 앞 coneDeg(반각) 안에서 기수에 가장 가까운 공중 표적(시선 확보)을 대상으로,
 // visRange(m) 안에서만 피퍼를 띄운다 (레이더 기체의 range보다 훨씬 가깝다). 위치/속도는 육안이라 트랙 지연 없이 실제 값을 쓴다.
 const GUN_SIGHT_VIS = { range: 800, coneDeg: 10 };
+// 플레이어 기총 근거리 소프트 에임보정: 리드 피퍼가 표시되는 사거리 내(inRange)이고 기수가 피퍼 ±coneDeg 이내일 때만
+// 탄 발사 기준 벡터를 리드 해법 쪽으로 부드럽게 부분 편향(최대 maxDeflectDeg, 중앙 보정률 centerPull — 레일건/TLS보다 명백히 약함).
+const GUN_AIM_ASSIST = { coneDeg: 4.2, maxDeflectDeg: 2.4, centerPull: 0.62 };
 const RWR_ID_RANGE = 45000;
 const AIRPORT = { halfX: 350, halfZ: 2400, rwStartZ: -1400 };
 // 미션1 적 스폰 랜덤 범위. 방위각은 기지(원점) 기준, +z(활주로 방향)=0°, +x 쪽이 양수. 폭격기는 항상 기지를 향해 직진.
@@ -1667,14 +1982,222 @@ const RESUPPLY = { holdT: 4, maxSpeed: 3, repair: true };
 // ---------- 미션 3: 편대 교전 (공중 시작, 평지 전장) ----------
 // 적 전투기 기종: code는 RWR 다이아몬드 숫자. g=AI가 쓰는 G(FCS 한계보다 약간 낮게), evade=위빙 크기. F-16은 기존 호위기와 동일.
 const ENEMY_TYPES = {
-  '16': { name: 'F-16',   hp: 100, g: 8.0, evade: 0.18, model: 'f16',   irSlot: 'aim9' },
-  '15': { name: 'F-15',   hp: 170, g: 8.0, evade: 0.10, model: 'f15',   irSlot: 'aim9' },
-  '18': { name: 'F/A-18', hp: 150, g: 6.5, evade: 0.14, model: 'f18',   irSlot: 'aim9' },
-  '27': { name: 'Su-27',  hp: 165, g: 8.5, evade: 0.16, model: 'su27',  irSlot: 'r73'  },
-  '33': { name: 'Su-33',  hp: 175, g: 8.0, evade: 0.15, model: 'su33',  irSlot: 'r73'  },
-  '34': { name: 'Su-34',  hp: 185, g: 7.0, evade: 0.11, model: 'su34',  irSlot: 'r73'  },
-  '31': { name: 'MiG-31', hp: 200, g: 5.5, evade: 0.08, model: 'mig31', irSlot: 'r73'  },
+  // 3세대 (genIdx: 0) — Fox-3 없음, Fox-1 또는 단거리 IR/기총 중심
+  'f4':   { name: 'F-4E',       hp: 125, g: 6.6, evade: 0.08, model: 'f4e',     irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 2, aim9: 4, radarMul: 0.68, cmMul: 0.45, genIdx: 0, bloc: 'west' },
+  'f5':   { name: 'F-5E',       hp: 88,  g: 7.2, evade: 0.14, model: 'kf5e',    irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.55, cmMul: 0.40, genIdx: 0, bloc: 'west' },
+  '21':   { name: 'MiG-21bis',  hp: 92,  g: 7.0, evade: 0.13, model: 'mig21',   irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.58, cmMul: 0.40, genIdx: 0, bloc: 'east' },
+  'j7':   { name: 'J-7E',       hp: 90,  g: 7.3, evade: 0.14, model: 'j7e',     irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.58, cmMul: 0.40, genIdx: 0, bloc: 'east' },
+  'm3':   { name: 'Mirage III', hp: 100, g: 6.8, evade: 0.11, model: 'mirage3', irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 2, aim9: 2, radarMul: 0.64, cmMul: 0.45, genIdx: 0, bloc: 'west' },
+  // 4세대 (genIdx: 1) — 초기/중기 4세대 전투기
+  '16':   { name: 'F-16',       hp: 100, g: 8.0, evade: 0.18, model: 'f16',     irSlot: 'aim9',    bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.92, cmMul: 0.85, genIdx: 1, bloc: 'west' },
+  '15':   { name: 'F-15',       hp: 170, g: 8.0, evade: 0.10, model: 'f15',     irSlot: 'aim9',    bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 1.00, cmMul: 0.90, genIdx: 1, bloc: 'west' },
+  '18':   { name: 'F/A-18',     hp: 150, g: 6.5, evade: 0.14, model: 'f18',     irSlot: 'aim9',    bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.95, cmMul: 0.90, genIdx: 1, bloc: 'west' },
+  '27':   { name: 'Su-27',      hp: 165, g: 8.5, evade: 0.16, model: 'su27',    irSlot: 'r73',     bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.95, cmMul: 0.90, genIdx: 1, bloc: 'east' },
+  '29':   { name: 'MiG-29SMT',  hp: 125, g: 8.3, evade: 0.17, model: 'mig29smt',irSlot: 'r73',     bvrSlot: 'r77_1',   aim120: 2, aim7: 0, aim9: 4, radarMul: 0.88, cmMul: 0.80, genIdx: 1, bloc: 'east' },
+  '33':   { name: 'Su-33',      hp: 175, g: 8.0, evade: 0.15, model: 'su33',    irSlot: 'r73',     bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.95, cmMul: 0.90, genIdx: 1, bloc: 'east' },
+  '31':   { name: 'MiG-31',     hp: 200, g: 5.5, evade: 0.08, model: 'mig31',   irSlot: 'r73',     bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 1.15, cmMul: 0.90, genIdx: 1, bloc: 'east' },
+  'm2':   { name: 'Mirage 2000',hp: 120, g: 8.2, evade: 0.17, model: 'm2000',   irSlot: 'mica_ir', bvrSlot: 'mica_em', aim120: 2, aim7: 0, aim9: 4, radarMul: 0.92, cmMul: 0.85, genIdx: 1, bloc: 'west' },
+  'j10':  { name: 'J-10C',      hp: 130, g: 8.4, evade: 0.18, model: 'j10c',    irSlot: 'pl10',    bvrSlot: 'pl12',    aim120: 2, aim7: 0, aim9: 4, radarMul: 0.98, cmMul: 0.90, genIdx: 1, bloc: 'east' },
+  // 4.5세대 (genIdx: 2) — AESA·장거리 ARH·고기동
+  '34':   { name: 'Su-34',      hp: 185, g: 7.0, evade: 0.11, model: 'su34',    irSlot: 'r73',     bvrSlot: 'r77m',    aim120: 3, aim7: 0, aim9: 4, radarMul: 1.12, cmMul: 1.05, genIdx: 2, bloc: 'east' },
+  '16v':  { name: 'F-16V',      hp: 125, g: 8.8, evade: 0.21, model: 'f16v',    irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.15, cmMul: 1.05, genIdx: 2, bloc: 'west' },
+  '15x':  { name: 'F-15EX',     hp: 195, g: 8.6, evade: 0.14, model: 'f15ex',   irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.18, cmMul: 1.10, genIdx: 2, bloc: 'west' },
+  'ef':   { name: 'EF2000',     hp: 155, g: 9.0, evade: 0.20, model: 'ef2000',  irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 4, aim7: 0, aim9: 4, radarMul: 1.16, cmMul: 1.10, genIdx: 2, bloc: 'west' },
+  'rf':   { name: 'Rafale F4',  hp: 150, g: 8.8, evade: 0.20, model: 'rafale',  irSlot: 'mica_ir', bvrSlot: 'meteor',  aim120: 4, aim7: 0, aim9: 4, radarMul: 1.15, cmMul: 1.10, genIdx: 2, bloc: 'west' },
+  'j16':  { name: 'J-16',       hp: 190, g: 8.5, evade: 0.16, model: 'j16',     irSlot: 'pl10',    bvrSlot: 'pl15',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.18, cmMul: 1.10, genIdx: 2, bloc: 'east' },
+  '47':   { name: 'Su-47',      hp: 175, g: 9.2, evade: 0.21, model: 'su47',    irSlot: 'r74',     bvrSlot: 'r77m',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.16, cmMul: 1.10, genIdx: 2, genNum: 4.5, bloc: 'east', family: 'su47' },
+  'k21':  { name: 'KF-21',      hp: 165, g: 8.8, evade: 0.19, model: 'kf21',    irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 4, aim7: 0, aim9: 4, radarMul: 1.16, cmMul: 1.10, genIdx: 2, bloc: 'west' },
+  // 5세대 (genIdx: 3) — 스텔스 RCS·최신 BVR·HMD IR (서방 4종 / 동방 3종 다양화 일반 스텔스 풀)
+  '35':   { name: 'F-35A',      hp: 175, g: 8.8, evade: 0.20, model: 'f35a_eur',irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.24, cmMul: 1.20, stealthLock: 28000, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'f35' },
+  '35c':  { name: 'F-35C',      hp: 180, g: 8.7, evade: 0.19, model: 'f35c',    irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.24, cmMul: 1.20, stealthLock: 28000, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'f35' },
+  '22s':  { name: 'F-22A',      hp: 195, g: 9.2, evade: 0.21, model: 'f22',     irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.28, cmMul: 1.22, stealthLock: 26000, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'f22' },
+  '75':   { name: 'Su-75',      hp: 170, g: 9.0, evade: 0.21, model: 'su75',    irSlot: 'r74',     bvrSlot: 'r77m',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.22, cmMul: 1.20, stealthLock: 30000, genIdx: 3, genNum: 5.0, bloc: 'east', family: 'su75' },
+  'j20':  { name: 'J-20',       hp: 195, g: 8.9, evade: 0.20, model: 'j20',     irSlot: 'pl10',    bvrSlot: 'pl15',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.26, cmMul: 1.20, stealthLock: 29000, genIdx: 3, genNum: 5.0, bloc: 'east', family: 'j20' },
+  '57s':  { name: 'Su-57',      hp: 200, g: 9.2, evade: 0.21, model: 'su57',    irSlot: 'r74',     bvrSlot: 'r77m',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.27, cmMul: 1.22, stealthLock: 27000, genIdx: 3, genNum: 5.0, bloc: 'east', family: 'su57' },
+  'k21b3':{ name: 'KF-21 B3',   hp: 185, g: 9.1, evade: 0.21, model: 'kf21_b3', irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 4, aim7: 0, aim9: 4, radarMul: 1.24, cmMul: 1.20, stealthLock: 29000, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'kf21' },
+  // 6세대 (genIdx: 4) — 현실 6세대 4종 (7세대 ADF-11F 탑승 시 웨이브당 1~2기 투입)
+  'f47':  { name: 'F-47 NGAD',  hp: 215, g: 9.8, evade: 0.23, model: 'f47',     irSlot: 'aim9',    bvrSlot: 'aim260',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.38, cmMul: 1.32, stealth: true, stealthLock: 21000, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'f47' },
+  'gc':   { name: 'GCAP Tempest',hp: 215, g: 9.6, evade: 0.22, model: 'gcap',    irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.36, cmMul: 1.30, stealth: true, stealthLock: 22000, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'gcap' },
+  'j50':  { name: 'J-50',       hp: 210, g: 9.7, evade: 0.23, model: 'j50',     irSlot: 'pl10',    bvrSlot: 'pl17',    aim120: 5, aim7: 0, aim9: 4, radarMul: 1.36, cmMul: 1.30, stealth: true, stealthLock: 21500, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'j50' },
+  'pd':   { name: 'PAK-DP',     hp: 225, g: 9.5, evade: 0.21, model: 'pakdp',   irSlot: 'r74',     bvrSlot: 'r37',     aim120: 5, aim7: 0, aim9: 4, radarMul: 1.40, cmMul: 1.32, stealth: true, stealthLock: 23000, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'pakdp' },
 };
+
+// 미션 1 적 폭격기 2단계 세대 티어 (1단계: 3~4세대 구세대 / 2단계: 4.5~5세대 현대·차세대)
+const ENEMY_BOMBER_TIERS = {
+  1: {
+    tier: 1,
+    label: '구세대 폭격기 (3~4세대)',
+    std:  { name: 'Tu-16/95 구세대 폭격기',    short: 'Tu-16',   hp: 135, spd: 205, gunRange: 1450, gunCd: 0.085, cm: 0,  col: [92, 98, 84],    scale: [3.1, 2.1, 3.4],   model: null },
+    fast: { name: 'Tu-22M 초기형 고속폭격기',  short: 'Tu-22M',  hp: 150, mach0: 0.76, mach1: 1.45, rampT: 210, gunRange: 1550, gunCd: 0.075, cm: 0, col: [104, 108, 102], scale: [1.55, 1.45, 1.65], model: 'tu22' },
+  },
+  2: {
+    tier: 2,
+    label: '현대·차세대 폭격기 (4.5~5세대)',
+    std:  { name: 'Tu-160 현대 전략폭격기',    short: 'Tu-160',  hp: 195, spd: 255, gunRange: 1900, gunCd: 0.055, cm: 8,  col: [148, 154, 164], scale: [1.65, 1.55, 1.85], model: 'tu22' },
+    fast: { name: 'Tu-160M2 차세대 고속폭격기',short: 'Tu-160M2',hp: 215, mach0: 0.90, mach1: 2.05, rampT: 155, gunRange: 1950, gunCd: 0.050, cm: 12, stealthLock: 38000, col: [66, 72, 82], scale: [1.65, 1.55, 1.85], model: 'b1b' },
+  },
+};
+
+// 지상 방공망(SAM / AAG) 및 해상 함대 2단계 세대 티어 (폭격기 티어와 동일하게 최고 해금 세대 3~4G -> 1단계 / 4.5~5G -> 2단계)
+const ENEMY_SAM_TIERS = {
+  1: {
+    tier: 1,
+    label: '구세대 방공 (SA-6 Kub)',
+    hpMul: 0.85,
+    searchRangeMul: 0.72, lockRangeMul: 0.72,
+    lockTimeMul: 1.30, reloadMul: 1.25, minAGL: 85,
+    msl: { name: 'SA-6 (2K12)', vmaxMul: 0.82, accMul: 0.82, gmaxMul: 0.78, turnMul: 0.80, lifeMul: 0.85 },
+  },
+  2: {
+    tier: 2,
+    label: '현대 방공 (S-300 / Patriot)',
+    hpMul: 1.15,
+    searchRangeMul: 1.12, lockRangeMul: 1.12,
+    lockTimeMul: 0.85, reloadMul: 0.90, minAGL: 38,
+    msl: { name: 'S-300 (48N6)', vmaxMul: 1.10, accMul: 1.12, gmaxMul: 1.12, turnMul: 1.12, lifeMul: 1.10 },
+  },
+};
+
+const ENEMY_AAG_TIERS = {
+  1: { tier: 1, label: '구형 대공포 (광학 사통)', hpMul: 0.85, rangeMul: 0.82, rateMul: 0.80, sigmaMul: 1.35, dmgMul: 0.85 },
+  2: { tier: 2, label: '현대 레이더 대공포',       hpMul: 1.10, rangeMul: 1.12, rateMul: 1.12, sigmaMul: 0.82, dmgMul: 1.05 },
+};
+
+const ENEMY_SHIP_TIERS = {
+  1: {
+    tier: 1,
+    label: '냉전 함대 (SM-1 · 구형 CIWS)',
+    hpMul: 0.80,
+    samName: 'SM-1MR', essmName: 'RIM-7 Sea Sparrow',
+    samRangeMul: 0.68, samLockTimeMul: 1.30, samReloadMul: 1.25, samSalvoCap: 2,
+    samVmaxMul: 0.82, samGmaxMul: 0.78, samTurnMul: 0.80,
+    essmRangeMul: 0.75, essmLockTimeMul: 1.30, essmReloadMul: 1.20,
+    essmVmaxMul: 0.85, essmGmaxMul: 0.80,
+    ciwsRangeMul: 0.82, ciwsRateMul: 0.78, ciwsSigmaMul: 1.30,
+  },
+  2: {
+    tier: 2,
+    label: '현대 이지스 함대 (SM-2ER · ESSM)',
+    hpMul: 1.05,
+    samName: 'SM-2ER', essmName: 'RIM-162 ESSM',
+    samRangeMul: 1.05, samLockTimeMul: 0.92, samReloadMul: 0.92, samSalvoCap: 3,
+    samVmaxMul: 1.06, samGmaxMul: 1.06, samTurnMul: 1.06,
+    essmRangeMul: 1.05, essmLockTimeMul: 0.92, essmReloadMul: 0.92,
+    essmVmaxMul: 1.05, essmGmaxMul: 1.05,
+    ciwsRangeMul: 1.05, ciwsRateMul: 1.05, ciwsSigmaMul: 0.92,
+  },
+};
+
+const _eraProfileCache = { sam: {}, aag: {}, ship: {} };
+
+function resolveEraTierForWorld(W) {
+  if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return null;
+  if (!W || W.isTraining) return null;
+  const raw = W.eraTier || W.bomberTier || (W.enemyGenWindow && W.enemyGenWindow.bomberTier);
+  if (!raw) return null;
+  return raw >= 2 ? 2 : 1;
+}
+
+function resolveSamProfileForWorld(W) {
+  const tier = resolveEraTierForWorld(W);
+  if (tier == null) return null;
+  if (_eraProfileCache.sam[tier]) return _eraProfileCache.sam[tier];
+  const cfg = ENEMY_SAM_TIERS[tier] || ENEMY_SAM_TIERS[1];
+  const baseW = (typeof WPN !== 'undefined' && WPN.sam) ? WPN.sam : {};
+  const mslSpec = Object.assign({}, baseW, {
+    name: cfg.msl.name,
+    vmax: Math.round((baseW.vmax || 1100) * cfg.msl.vmaxMul),
+    acc: Math.round((baseW.acc || 260) * cfg.msl.accMul),
+    gmax: Math.round(((baseW.gmax || 25) * cfg.msl.gmaxMul) * 10) / 10,
+    turn: Math.round(((baseW.turn || 28) * cfg.msl.turnMul) * 10) / 10,
+    life: Math.round((baseW.life || 36) * cfg.msl.lifeMul),
+  });
+  const prof = {
+    tier,
+    label: cfg.label,
+    hpMul: cfg.hpMul,
+    searchRange: Math.round(SAM.searchRange * cfg.searchRangeMul),
+    lockRange: Math.round(SAM.lockRange * cfg.lockRangeMul),
+    minRange: SAM.minRange,
+    lockTime: +(SAM.lockTime * cfg.lockTimeMul).toFixed(2),
+    reload: +(SAM.reload * cfg.reloadMul).toFixed(2),
+    minAGL: cfg.minAGL,
+    antennaH: SAM.antennaH,
+    mslSpec,
+  };
+  _eraProfileCache.sam[tier] = prof;
+  return prof;
+}
+
+function resolveAagProfileForWorld(W) {
+  const tier = resolveEraTierForWorld(W);
+  if (tier == null) return null;
+  if (_eraProfileCache.aag[tier]) return _eraProfileCache.aag[tier];
+  const cfg = ENEMY_AAG_TIERS[tier] || ENEMY_AAG_TIERS[1];
+  const prof = {
+    tier,
+    label: cfg.label,
+    hpMul: cfg.hpMul,
+    range: Math.round(AAG.range * cfg.rangeMul),
+    minRange: AAG.minRange,
+    rate: +(AAG.rate * cfg.rateMul).toFixed(2),
+    sigma: +(AAG.sigma * cfg.sigmaMul).toFixed(5),
+    dmg: +(AAG.dmg * cfg.dmgMul).toFixed(2),
+  };
+  _eraProfileCache.aag[tier] = prof;
+  return prof;
+}
+
+function resolveShipProfileForWorld(W) {
+  const tier = resolveEraTierForWorld(W);
+  if (tier == null) return null;
+  if (_eraProfileCache.ship[tier]) return _eraProfileCache.ship[tier];
+  const cfg = ENEMY_SHIP_TIERS[tier] || ENEMY_SHIP_TIERS[1];
+  const baseSamW = (typeof WPN !== 'undefined' && WPN.shipSam) ? WPN.shipSam : {};
+  const baseEssmW = (typeof WPN !== 'undefined' && WPN.essm) ? WPN.essm : {};
+  const shipSamWpn = Object.assign({}, baseSamW, {
+    name: cfg.samName,
+    vmax: Math.round((baseSamW.vmax || 1500) * cfg.samVmaxMul),
+    gmax: Math.round(((baseSamW.gmax || 35) * cfg.samGmaxMul) * 10) / 10,
+    turn: Math.round(((baseSamW.turn || 34) * cfg.samTurnMul) * 10) / 10,
+  });
+  const essmWpn = Object.assign({}, baseEssmW, {
+    name: cfg.essmName,
+    vmax: Math.round((baseEssmW.vmax || 1360) * cfg.essmVmaxMul),
+    gmax: Math.round(((baseEssmW.gmax || 50) * cfg.essmGmaxMul) * 10) / 10,
+  });
+  const prof = {
+    tier,
+    label: cfg.label,
+    hpMul: cfg.hpMul,
+    sam: Object.assign({}, SHIP_SAM, {
+      searchRange: Math.round(SHIP_SAM.searchRange * cfg.samRangeMul),
+      lockRange: Math.round(SHIP_SAM.lockRange * cfg.samRangeMul),
+      kh47LockRange: Math.round(SHIP_SAM.kh47LockRange * cfg.samRangeMul),
+      lockTime: +(SHIP_SAM.lockTime * cfg.samLockTimeMul).toFixed(2),
+      reload: +(SHIP_SAM.reload * cfg.samReloadMul).toFixed(2),
+      salvo: Math.min(SHIP_SAM.salvo || 3, cfg.samSalvoCap),
+    }),
+    essm: Object.assign({}, SHIP_ESSM, {
+      searchRange: Math.round(SHIP_ESSM.searchRange * cfg.essmRangeMul),
+      lockRange: Math.round(SHIP_ESSM.lockRange * cfg.essmRangeMul),
+      ashmLockRange: Math.round(SHIP_ESSM.ashmLockRange * cfg.essmRangeMul),
+      kh47LockRange: Math.round(SHIP_ESSM.kh47LockRange * cfg.essmRangeMul),
+      lockTime: +(SHIP_ESSM.lockTime * cfg.essmLockTimeMul).toFixed(2),
+      reload: +(SHIP_ESSM.reload * cfg.essmReloadMul).toFixed(2),
+    }),
+    ciws: Object.assign({}, CIWS, {
+      range: Math.round(CIWS.range * cfg.ciwsRangeMul),
+      rate: +(CIWS.rate * cfg.ciwsRateMul).toFixed(2),
+      sigma: +(CIWS.sigma * cfg.ciwsSigmaMul).toFixed(5),
+      sigmaMsl: +((CIWS.sigmaMsl || 0.022) * cfg.ciwsSigmaMul).toFixed(5),
+    }),
+    shipSamWpn,
+    essmWpn,
+  };
+  _eraProfileCache.ship[tier] = prof;
+  return prof;
+}
 // 흐름: COMBAT(평지 전장에서 적 8기 전멸) -> RETREAT(서쪽 RETREAT 지점 표시 + 추격기 4기가 내 정후방 dist에 스폰, 사이드와인더만)
 //       -> RETREAT 지점 도달 -> 기지 근처 착륙 접근 위치로 강제 순간이동(추격기 제거, 연료 land.fuel lb) = LANDING -> 접지 성공 = CLEAR.
 // 좌표: 기지(원점), +z=북(활주로 방향), +x=동, 서쪽=-x. 전장은 기지에서 멀리 떨어진 평지(고도 0 전체 평탄)이고, 시작/적 스폰은 start 기준이다.
@@ -1710,7 +2233,7 @@ MISSION4.aceEscapeZ = MISSION4.entryDist - 300 - 15000; // Su-35S / F-22A 에이
 // 고도제한 요격망: 기만체(채프/플레어)·빔 전부 무효 - 오직 지형 차폐로만 유도를 끊을 수 있다(10 §3.5와 동일 원리, 재추적 불가).
 const ALTSAM = { warnTime: 2.0, reload: 7, speed: 1450, accel: 300, gmax: 60, life: 25, fuze: 25, dmg: [50, 95] };
 // 사일로 (미션4 목표 지상 표적). 체력 800 = Mk84 약 2~3발 또는 Kh-59ME 1발.
-const SILO = { name: 'Silo', hp: 800, radius: 20 };
+const SILO = { name: 'Silo', hp: 720, radius: 20 };
 
 // ---------- 미션 4 지상 아군 + 에이스전 분기 (docs 15 변형) ----------
 // 사일로(최종 타격점) 주변에 아군 지상군 2묶음(전차 15 + 장갑차 5)을 둔다. 플레이어의 타격(폭탄/Kh-59ME/AGM/기총)에 맞으면 hp 1이라 즉시 파괴된다.
@@ -1851,9 +2374,13 @@ AC_MASTERY.su24.up = 'su34'; // Su-24M -> Su-34
 AC_MASTERY.su34 = { need: 20, name: 'Tu-22M3', label: 'Su-34', swap: false, up: 'tu22' }; // Su-34 -> Tu-22M3
 // Tu-22M3는 독립 마스터리(AC_MASTERY_KILLS.tu22, 15킬)로 SPO-15LM -> L-150 디지털 RWR 현대화 추적
 
-const KH47 = { name: 'Kh-47M2', hp: 120, lb: 4500, speed: 2700, accel: 600, turn: 60, spiralAmp: 1200, spiralFreq: 3.5, cruiseAlt: 30000, diveDist: 22000, climbRate: 550, radius: 55, dmg: 1500, range: 200000, life: 180 };
+const KH47 = { name: 'Kh-47M2', hp: 120, lb: 4500, speed: 2700, speedLow: 1550, decelAlt: 12000, accel: 600, turn: 60, spiralAmp: 280, spiralFreq: 2.2, cruiseAlt: 30000, diveDist: 22000, climbRate: 550, radius: 55, dmg: 1750, range: 200000, life: 180 };
 
-const TU22_LOADOUT = [{ aim120: 0, aim7: 0, aim9: 0, kh47: 4, bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6] }];
+const TU22_LOADOUT = [
+  { aim120: 0, aim7: 0, aim9: 0, kh47: 4, bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6] },
+  { aim120: 0, aim7: 0, aim9: 0, bomb: 'rbk500', bombs: 16, bombArms: Array(16).fill(0.25) },
+  { aim120: 0, aim7: 0, aim9: 0, kh47: 2, bomb: 'pbk500u', bombs: 8, bombArms: Array(8).fill(0.2) },
+];
 AIRCRAFT.tu22 = {
   key: 'tu22', name: 'Tu-22M3', desc: '초음속 전략폭격기 / Kh-47M2 킨잘 4발',
   emptyLb: 112000, fuelLb: 110000,
@@ -1864,32 +2391,82 @@ AIRCRAFT.tu22 = {
   pr: 30 * D2R, rr: 75 * D2R, yr: 15 * D2R,
   fcsG: 5.0, structG: 7.0, hp: 350, gearH: 2.5,
   gun: 0, rwrDeg: 1.5,
+  swing: { min: 20, max: 65, rate: 7.5, presets: [20, 30, 65], cd0Max: 0.013, clAMax: 0.052 * R2D, aStallMax: 13 * D2R, clMaxMax: 0.96, maxAoAMax: 13 * D2R, rollMul: 1.30, autoMachMin: 0.52, autoMachMax: 1.08 },
   // 렌더링 시 기체 모델이 없어서 멈추는 것을 방지하기 위해 기존 su24 모델을 공용으로 참조하도록 지정
-  model: 'su24', 
+  model: 'su24',
   loadouts: TU22_LOADOUT,
 };
 AIRCRAFT.tu22.loadouts2 = AIRCRAFT.tu22.loadouts4 = TU22_LOADOUT;
 
-// ---------- 미션 3: 해상 함대 돌파 & 대함 미사일 (AGM-84 / Kh-35) ----------
-const ASHM = {
-  nameUS: 'AGM-84', nameRU: 'Kh-35', nameFR: 'AM39 Exocet',
-  lb: 1500, speed: 300, accel: 45, turn: 28,
-  skimAlt: 25, seekerRange: 15000, fov: 45,
-  hp: 120, radius: 22, dmg: 2000, life: 450,
-  weaveRange: 3600, weaveDeg: 18, weaveFreq: 2.6
+// ---------- 미션 3/4: 해상 함대 돌파 & 대함 미사일 3종 개별 분화 (AGM-84 Harpoon / Kh-35 Uran / AM39 Exocet) ----------
+// AGM-84 Harpoon (서방 터보젯): 마하 0.85(290m/s), 12m 시스키밍 후 표적 1.6km 전방에서 120m로 팝업(Pop-up) 급강하 타격!
+const ASHM_HARPOON = {
+  key: 'harpoon', name: 'AGM-84', nameUS: 'AGM-84', nameRU: 'Kh-35', nameFR: 'AM39 Exocet',
+  lb: 1500, speed: 290, accel: 45, turn: 28,
+  skimAlt: 12, terminalSkimAlt: 12, popupDist: 1600, popupPeakDist: 850, popupAlt: 120,
+  seekerRange: 15000, fov: 45,
+  hp: 125, radius: 22, dmg: 1350, life: 450,
+  weaveRange: 3400, weaveDeg: 14, weaveFreq: 2.4
 };
-// AM39 Exocet Block 2 Mod 2 (Rafale F5 전용 개량형 대함 미사일: 초저공 시스키밍 12m, 종말 회피기동 및 탄두 위력·내구도 강화)
+// Kh-35 Uran (러시아 터보팬): 마하 0.83(285m/s), 8m 초저공 시스키밍 → 종말 3km 이내 해수면 4m 밀착 + 수평 S자 회피기동
+const ASHM_KH35 = {
+  key: 'kh35', name: 'Kh-35',
+  lb: 1320, speed: 285, accel: 42, turn: 30,
+  skimAlt: 8, terminalSkimAlt: 4, popupDist: 0,
+  seekerRange: 15000, fov: 45,
+  hp: 120, radius: 22, dmg: 1280, life: 450,
+  weaveRange: 3800, weaveDeg: 20, weaveFreq: 2.8
+};
+// AM39 Exocet (프랑스 고체로켓): 빠른 초기 가속(accel 95), 마하 0.93(315m/s), 9m 시스키밍 수면 직격(팝업 없음)
+const ASHM_EXOCET = {
+  key: 'exocet', name: 'AM39 Exocet',
+  lb: 1477, speed: 315, accel: 95, turn: 32,
+  skimAlt: 9, terminalSkimAlt: 6, popupDist: 0,
+  seekerRange: 16000, fov: 48,
+  hp: 130, radius: 23, dmg: 1320, life: 460,
+  weaveRange: 3600, weaveDeg: 18, weaveFreq: 2.7
+};
+// AM39 Exocet Block 2 Mod 2 (Rafale F5 전용 개량형 고체로켓 대함 미사일: 6m 초저공 직격, 고속·고내구)
 const EXOCET_F5 = {
-  name: 'AM39 Exocet Blk2',
-  lb: 1444, speed: 325, accel: 60, turn: 34,
-  skimAlt: 12, seekerRange: 18000, fov: 50,
-  hp: 145, radius: 26, dmg: 2250, life: 480,
+  key: 'exocet_f5', name: 'AM39 Exocet Blk2',
+  lb: 1444, speed: 325, accel: 105, turn: 34,
+  skimAlt: 6, terminalSkimAlt: 4, popupDist: 0,
+  seekerRange: 18000, fov: 50,
+  hp: 145, radius: 26, dmg: 1450, life: 480,
   weaveRange: 4200, weaveDeg: 24, weaveFreq: 3.1
 };
-const isRuAc = (key) => ['su27', 'su33', 'su24', 'su34', 'tu22', 'su35', 'su57', 'mig31', 'mig31k'].includes(key);
-const isFrAc = (key) => ['rafale', 'rafale_f5'].includes(key);
-const ashmSpec = (ac) => (ac && ac.key === 'rafale_f5') ? EXOCET_F5 : ASHM;
-const ashmName = (ac) => (ac && ac.key === 'rafale_f5') ? EXOCET_F5.name : isFrAc(ac && ac.key) ? ASHM.nameFR : isRuAc(ac && ac.key) ? ASHM.nameRU : ASHM.nameUS;
+// YJ-12 (중국 마하 3.5+ 램제트 초음속 시스키밍 대함미사일): 초고속 돌파로 방공 반응시간을 극단적으로 압축
+const ASHM_YJ12 = {
+  key: 'yj12', name: 'YJ-12',
+  lb: 2650, speed: 980, accel: 185, turn: 24,
+  skimAlt: 12, terminalSkimAlt: 8, popupDist: 0,
+  seekerRange: 22000, fov: 46,
+  hp: 155, radius: 28, dmg: 1750, life: 420,
+  weaveRange: 4800, weaveDeg: 18, weaveFreq: 3.4
+};
+// Starfire ASM (X-02S Strike Wyvern 전용 초음속 저피탐 대함/장거리 정밀타격 미사일)
+const ASHM_STARFIRE = {
+  key: 'starfire', name: 'Starfire ASM',
+  lb: 1380, speed: 640, accel: 145, turn: 38,
+  skimAlt: 6, terminalSkimAlt: 4, popupDist: 0,
+  seekerRange: 24000, fov: 56,
+  hp: 165, radius: 30, dmg: 1720, life: 500,
+  weaveRange: 4600, weaveDeg: 26, weaveFreq: 3.4
+};
+const ASHM = ASHM_HARPOON; // 하위 호환 별칭
+const isRuAc = (key) => ['su27', 'su33', 'su24', 'su34', 'tu22', 'su35', 'su57', 'mig31', 'mig31k', 'mig29smt', 'su25sm3', 'su17m4', 'yak38m', 'yak141', 'mig29kr', 'su30sm2'].includes(key);
+const isFrAc = (key) => ['rafale', 'rafale_f5', 'rafale_m', 'super_etendard'].includes(key);
+const isChnYj12Ac = (key) => ['jh7a2', 'j15t', 'j16', 'j35', 'j50'].includes(key);
+const ashmSpec = (ac) => {
+  const k = ac && ac.key;
+  if (k === 'x02s' || k === 'adf11f') return ASHM_STARFIRE;
+  if (isChnYj12Ac(k) && (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled || (typeof isTreeWeaponUnlocked === 'function' && isTreeWeaponUnlocked('cn_yj12')))) return ASHM_YJ12;
+  if (k === 'rafale_f5') return EXOCET_F5;
+  if (isFrAc(k)) return ASHM_EXOCET;
+  if (isRuAc(k)) return ASHM_KH35;
+  return ASHM_HARPOON;
+};
+const ashmName = (ac) => ashmSpec(ac).name;
 
 // 함선 제원 (구축함 CIWS 1문 / 순양함 CIWS 2문 / 항공모함 CIWS 3문 + 근거리 방공용 ESSM 48발 탑재)
 const SHIPS = {
@@ -1962,7 +2539,10 @@ AIRCRAFT.f15ex.loadouts3 = [{ aim120: 4, aim7: 0, aim9: 2, ashm: 4 }];
 AIRCRAFT.f18.loadouts3   = [{ aim120: 2, aim7: 0, aim9: 2, ashm: 4 }];
 AIRCRAFT.ea18g.loadouts3 = [{ aim120: 8, aim7: 0, aim9: 0, ashm: 0 }, { aim120: 0, aim7: 8, aim9: 0, ashm: 0 }];
 AIRCRAFT.su24.loadouts3  = [{ aim120: 0, aim7: 0, aim9: 4, kh59: 2, ashm: 2 }];
-AIRCRAFT.su34.loadouts3  = [{ aim120: 4, aim7: 0, aim9: 2, kh59: 2, ashm: 4, bomb: 'fab1500', bombs: 1, bombArms: [0.6] }];
+AIRCRAFT.su34.loadouts3  = [
+  { aim120: 4, aim7: 0, aim9: 2, kh29: 2, ashm: 4, bomb: 'fab1500', bombs: 1, bombArms: [0.6] },
+  { aim120: 4, aim7: 0, aim9: 2, kh59: 2, ashm: 4, bomb: 'fab1500', bombs: 1, bombArms: [0.6] },
+];
 AIRCRAFT.su35.loadouts3  = [{ aim120: 4, aim7: 0, aim9: 2, ashm: 2 }];
 AIRCRAFT.tu22.loadouts3  = [{ aim120: 0, aim7: 0, aim9: 0, kh47: 4, ashm: 4, bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6] }];
 
@@ -2918,7 +3498,7 @@ const AC_FLAVOR = {
   f35b: [
     '조종석 후방의 샤프트 구동식 리프트 팬과 90도까지 하방으로 꺾이는 3베어링 회전 노즐을 결합하여 단거리 이륙 및 수직 착륙을 실현한 F-35의 강습상륙함·전진기지 운용 파생형.',
     '동체 중앙의 리프트 팬 공간 때문에 내부 연료량이 C형보다 적고 내부 무장창 길이가 줄어들어 2,000파운드급 대형 폭탄은 수납할 수 없으며, 1,000파운드급 GBU-32 JDAM과 Mk 83, GBU-39 SDB까지만 탑재할 수 있다.',
-    '대신 X키를 눌러 노즐 각도를 0도, 45도, 90도 순서로 회전시키면 실제 엔진 추력 벡터가 노즐 회전 속도에 맞춰 아래로 꺾인다. 이를 통해 공중전 도중 급제동과 초소형 선회 반경으로 적기를 앞질러 보내는 「VIFF」 기동을 구사하거나, 무장과 연료 중량이 가벼울 때 제자리에서 수직으로 이착륙하는 독보적인 전술 유연성을 발휘한다.',
+    '리프트 팬 클러치·상부 도어의 고속 공력 하중 제한 고증에 따라 STOVL 노즐 편향은 200노트 이하 저속 영역에서만 허용되며, 200노트를 넘긴 고속 공중전에서는 인터록으로 차단되어 순수 강습상륙·단거리 이착륙에 특화되어 있다.',
     '애칭은 「라이트닝 II」.'
   ],
   f35c: [
@@ -2946,50 +3526,110 @@ const AC_FLAVOR = {
 const WPN_FLAVOR = {
   aim9: {
     title: 'AIM-9X Sidewinder',
-    sub: '단거리 전방위 적외선 유도 공대공 미사일 (IIR)',
+    sub: '단거리 전방위 적외선 유도 공대공 미사일 (IIR · 연소 연동 TVC)',
     lines: [
       '열추적 미사일의 대명사인 사이드와인더 계열의 최신 개량형 단거리 공대공 미사일.',
-      '열원을 단순한 점으로 인식하던 구형 시커와 달리, 적기의 형상까지 식별하는 열영상(IIR) 시커와 추력편향(TVC) 노즐을 결합하여 기수 방향에서 크게 벗어난 표적도 즉각 꺾어 추격한다.',
-      '발사 전 락온을 오래 유지할수록 시커가 표적의 열원 특성을 학습하여 플레어 기만 확률을 최대 0%까지 낮추며, 근접 레이더/데이터링크 표적에 대한 발사 후 락온(LOAL)도 지원한다.',
+      '열원을 단순한 점으로 인식하던 구형 시커와 달리, 적기의 형상까지 식별하는 열영상(IIR) 시커와 추력편향(TVC) 노즐을 결합하여 로켓 모터가 연소하는 6초 동안 75G급 초고각 오프보어 기동으로 표적을 즉각 추격한다.',
+      '모터 연소가 종료된 무동력 활공 구간에서는 순수 공력 조종면 한계(34G)로 전환되므로 근거리 연소 구간 내 사격이 핵심이며, 사전 락온 유지 시 플레어 면역 누적과 LOAL(발사 후 락온)을 지원한다.',
       '별칭은 「사이드와인더(방울뱀)」.'
+    ]
+  },
+  r60m: {
+    title: 'R-60M',
+    sub: '소련 3세대 초경량 단거리 적외선 유도 공대공 미사일 · 비-IIR · 30G',
+    lines: [
+      'MiG-21bis와 Su-24M 등 냉전기 동구권 전술기의 초근접 도그파이트를 위해 개발된 중량 43.5kg급 초경량 단거리 적외선 유도 공대공 미사일.',
+      '질소 냉각식 코마르 시커를 적용해 제한적인 전방위 교전이 가능하며, 3.8초의 짧은 고체로켓 연소 동안 가벼운 동체로 30G급 기동력을 발휘해 근거리에서 즉각 반응한다.',
+      '다만 시커 탐지 거리가 짧고 별도의 IRCCM 필터가 없어 적기의 플레어 기만에 취약하므로, 적기 후미 2~3km 이내로 바짝 파고들어 플레어 대응 여유를 주지 않고 사격하는 것이 핵심이다.',
+      '나토 코드명은 진딧물을 뜻하는 「에이피드(Aphid)」.'
+    ]
+  },
+  magic2: {
+    title: 'Matra R.550 Magic 2',
+    sub: '프랑스 3~4세대 초근접 전방위 적외선 공대공 미사일 · GATEWIDTH IRCCM · 50G · 2.2s 부스터',
+    lines: [
+      'Mirage IIIE와 Mirage 2000 계열에 탑재되는 프랑스 마트라사의 초근접 도그파이트 특화 적외선 유도 공대공 미사일.',
+      '89kg의 경량 동체에 2.2초 동안 강력한 추력을 쏟아붓는 SNPE 로메오 단기 고추력 부스터를 결합해 발사 직후 폭발적인 초고가속과 50G급 예리한 급선회 기동력을 발휘한다.',
+      '표적에 근접할수록 시커 시야각을 좁혀 플레어를 배제하는 게이트위드(Gatewidth) IRCCM을 갖췄으나, 짧은 부스터 연소와 축소된 락온 거리 탓에 중원거리 추격에는 불리하므로 근접 스냅샷으로 결정타를 넣는 운용이 핵심이다.',
+      '별칭은 프랑스어로 마법을 뜻하는 「매직(Magic)」.'
+    ]
+  },
+  pl5e: {
+    title: 'PL-5E II',
+    sub: '중국 3~4세대 전방위 단거리 적외선 유도 공대공 미사일 · SUSPEND IRCCM · 35G',
+    lines: [
+      'J-7E와 초기 J-10 계열의 주력 근접전 무장으로 운용되는 중국제 전방위 단거리 적외선 유도 공대공 미사일.',
+      '중량 83kg의 가벼운 탄체와 5.2초 연소 저연기 고체로켓 모터, 디지털 레이저 근접신관을 결합해 빠른 초기 가속과 35G급 선회 기동력을 겸비했다.',
+      '플레어 감지 시 0.75초간 관성 추적을 유지하는 기본 IRCCM을 갖춰 동세대 구형 IR 미사일보다 기만 저항력이 우수하며, PL-10 열영상 미사일 해금 이전 중국 트리 초반 근접 공중전의 표준 무장 역할을 수행한다.',
+      '별칭은 천둥과 번개를 뜻하는 「벽력-5E(霹雳-5E)」.'
+    ]
+  },
+  r3r: {
+    title: 'R-3R',
+    sub: '소련 3세대 단·중거리 반능동 레이더 유도 공대공 미사일 · SARH · 18G',
+    lines: [
+      'AIM-9B를 역설계한 R-3S 탄체에 반능동 레이더 시커를 결합해 전천후·정면 요격 능력을 부여한 구소련 3세대 레이더 유도 공대공 미사일.',
+      'MiG-21bis의 RP-22 사피르 레이더가 표적에 비추는 전파 반사파를 추적하며, 5.5초간 로켓을 연소해 구름이나 정면 헤드온 상황에서 구형 열추적 미사일의 사각을 메워준다.',
+      '기동 한계가 18G로 낮고 노칭에 쉽게 유도가 끊어지므로, 급기동 전투기보다는 직진 접근하는 적기나 폭격기를 상대로 정면 STT 조명을 유지한 채 사격해야 명중률을 높일 수 있다.',
+      '나토 코드명은 환초를 뜻하는 「아톨-D(Atoll-D)」.'
+    ]
+  },
+  r530: {
+    title: 'Matra R.530',
+    sub: '프랑스 3세대 중거리 반능동 레이더 유도 공대공 미사일 · SARH · 20G',
+    lines: [
+      '1960년대 Mirage IIIE의 주력 중거리 요격 무장으로 개발되어 동체 중앙 파일런에 1~2발 탑재되는 프랑스제 반능동 레이더 유도 공대공 미사일.',
+      '중량 192kg의 대형 탄체와 6.5초 연소 고체로켓, 대형 십자 날개를 통해 고고도 고속 표적 요격에 필요한 안정적인 비행 궤적과 20G 기동 한계를 확보했다.',
+      '발사 직후부터 명중하는 순간까지 모기의 시라노 레이더 STT 조명이 필수적이며 노치 저항력이 낮으므로, 가시거리 밖 선제 견제나 대형 폭격기 요격에 운용하는 것이 효과적이다.',
+      '정식 명칭은 프랑스 공군 제식 번호 「마트라 R.530」.'
+    ]
+  },
+  super530d: {
+    title: 'Matra Super 530D',
+    sub: '프랑스 4세대 고속 중거리 반능동 레이더 유도 공대공 미사일 · SARH · 30G',
+    lines: [
+      'Mirage 2000의 펄스도플러 레이더와 연동되어 고고도 고속 침입기와 저공 침투기를 모두 요격하도록 개발된 프랑스 4세대 중거리 반능동 레이더 유도 미사일.',
+      '2.2초 부스터와 6.6초 서스테이너로 구성된 2단 고체로켓으로 총 8.8초간 연소하며 마하 4.5급 초고속으로 가속해 30G 기동력으로 표적을 압박한다.',
+      'AIM-7M 스패로우에 대응하는 유럽 4세대 주력 BVR 무장으로, 발사 후 명중까지 STT 레이더 유지를 요구하지만 높은 돌입 속도 덕분에 MICA EM 해금 이전 중거리 제공권 다툼의 중추를 담당한다.',
+      '별칭은 도플러 개량형을 뜻하는 「슈퍼 530D」.'
     ]
   },
   'R-73': {
     title: 'R-73 (AA-11 Archer)',
-    sub: '단거리 전방위 적외선 유도 공대공 미사일 [IRCCM: Gatewidth 시야각 협소화]',
+    sub: '단거리 전방위 적외선 유도 공대공 미사일 [Gatewidth IRCCM · 연소 연동 TVC]',
     lines: [
       '헬멧 연동 조준기(HMS, ±75°)와 추력편향 베인을 결합하여 서방권에 큰 충격을 주었던 구소련/러시아제 단거리 적외선 유도 미사일.',
-      '발사 초반·원거리에서는 시커 게이트가 넓지만(±7.5°) 표적에 근접할수록 시야각을 ±1.4°까지 극단적으로 조이는 「게이트위스(Gatewidth) IRCCM」을 사용하여, 근접할수록 플레어 저항력이 급상승하며 실제 추적 짐벌(±45°)은 넓게 유지한다. 단, AIM-9X나 R-74에 비해 최대 열원 락온 거리가 약 22% 짧다.',
-      '발사 직후 급격한 각도로 기수를 꺾어 근접 격투전에서 치명적인 위력을 발휘한다.',
+      '표적에 근접할수록 시커 게이트를 ±7.5°에서 ±1.4°까지 조이는 「게이트위스(Gatewidth) IRCCM」을 사용하여 근접 플레어 저항력이 높으며, 최대 락온 거리는 AIM-9X/R-74 대비 약 22% 짧다.',
+      '로켓 연소 중(5.8초)에는 TVC 베인으로 60G급 급선회를 발휘하고 연소 종료 후에는 순수 공력 30G로 전환되므로 근접 격투전에서 치명적이다.',
       '나토 코드명은 「아처(궁수)」.'
     ]
   },
   'R-74': {
     title: 'R-74M (RVV-MD)',
-    sub: '단거리 다중대역 적외선 유도 공대공 미사일 [IRCCM: 다중대역 IIR + 게이트 필터]',
+    sub: '단거리 다중대역 적외선 유도 공대공 미사일 [다중대역 IIR · 연소 연동 TVC]',
     lines: [
       '기존 R-73의 시커와 디지털 제어 계통을 전면 개량한 최신형 단거리 공대공 미사일.',
-      'R-73의 짧았던 락온 거리를 AIM-9X 수준(최대 12km)으로 끌어올렸으며, 다중대역 열상 필터로 기본 플레어 기만 확률을 대폭 낮추고 사전 락온 유지 시 플레어 완전 면역 및 LOAL(발사 후 락온) 능력을 갖추고 있다.',
-      '나토 코드명은 원형과 같은 「아처(궁수)」.'
+      'R-73의 짧았던 락온 거리를 AIM-9X 수준(최대 12km)으로 끌어올렸으며, 다중대역 열상 필터로 플레어 기만 확률을 대폭 낮추고 사전 락온 면역 및 LOAL(발사 후 락온)을 지원한다.',
+      '로켓 연소 중(6.2초) 추력편향(TVC)으로 최대 72G 급기동을 수행하며, 연소 종료 후에는 공력 한계(33G)로 비행한다. 나토 코드명은 「아처(궁수)」.'
     ]
   },
   mica_ir: {
     title: 'MBDA MICA IR',
-    sub: '단·중거리 겸용 열영상 유도 공대공 미사일 (IIR)',
+    sub: '단·중거리 겸용 열영상 유도 공대공 미사일 (IIR · 연소 연동 TVC)',
     lines: [
       '단거리 격투전과 가시거리 밖(BVR) 교전을 하나의 미사일 체제로 통합하기 위해 개발된 프랑스제 독창적 공대공 미사일.',
-      '일반적인 단거리 미사일보다 훨씬 긴 로켓 연소 시간과 낮은 항력을 지녀 중거리 타격이 가능하며, 최대 25km 거리의 표적에도 데이터링크 기반 발사 후 락온 사격이 가능하다.',
-      '추력편향(TVC) 노즐과 십자형 날개를 통해 근접전에서도 65G급의 날카로운 선회력을 발휘한다.',
+      '일반적인 단거리 미사일보다 긴 8.2초 로켓 연소 시간과 낮은 항력을 지녀 최대 25km 거리의 표적에도 데이터링크 기반 발사 후 락온(LOAL) 사격이 가능하다.',
+      '로켓 연소 중 추력편향(TVC) 노즐로 65G급의 날카로운 선회력을 발휘하며, 연소 종료 후 무동력 활공 구간에서는 공력 한계(32G)로 전환된다.',
       '별칭은 프랑스어로 요격·전투·자위 미사일의 약자이자 광물 운모를 뜻하는 「미카(운모)」.'
     ]
   },
   mica_ir_ng: {
     title: 'MBDA MICA IR NG [마스터리 개량형]',
-    sub: '차세대 매트릭스 열영상 유도 공대공 미사일 (IIR)',
+    sub: '차세대 매트릭스 열영상 & 이중 펄스 공대공 미사일 (IIR · Dual-Pulse TVC)',
     lines: [
       'MICA IR로 30기 격추 마스터리를 달성하면 해금되는 차세대(Nouvelle Génération) 개량형 미사일.',
-      '고해상도 매트릭스 적외선 시커가 탑재되어, 발사 전 플레어 면역에 도달하는 락온 유지 시간이 기존 3.5초에서 1.8초로 대폭 단축되었다.',
-      '신형 추진제 적용으로 연소 시간(9.5초)과 LOAL 발사 가능 사거리(30km) 또한 한층 연장되었다.',
+      '고해상도 매트릭스 적외선 시커가 탑재되어 발사 전 플레어 면역 도달 시간이 기존 3.5초에서 1.8초로 단축되었으며 LOAL 사거리도 30km로 연장되었다.',
+      '이중 펄스 고체로켓(1차 4.5s → 무동력 활공 → 마하 1.2 감속 또는 10km 종말 진입 시 2차 3.0s 자동 재점화)이 적용되어, 2차 펄스 재점화 순간 추력편향(TVC 65G)까지 다시 활성화되는 위협적인 종말 기동성을 발휘한다.',
       '별칭은 차세대 미카를 뜻하는 「미카 NG(신세대 운모)」.'
     ]
   },
@@ -3008,36 +3648,37 @@ const WPN_FLAVOR = {
     sub: '장거리 고고도 로프트 능동 레이더 공대공 미사일 (ARH)',
     lines: [
       'AIM-120 계열로 30기 격추 마스터리를 달성하면 해금되는 최신예 장거리 개량형.',
-      '강력한 2단 추진 모터와 고고도 로프트(High-Loft) 탄도 비행 알고리즘이 적용되어, 원거리 발사 시 공기 밀도가 희박한 성층권(최대 8만ft)으로 솟구쳐 날아감으로써 사거리와 종말 에너지를 극대화한다.',
-      '양방향 데이터링크를 통해 내 레이더 트랙이 끊겨도 아군 윙맨의 레이더 정보(DL)를 받아 유도를 지속하며, 채프 저항성 또한 대폭 강화되었다.',
+      '연장형 2단 부스트-서스테인 모터(총 10초 연소, 마하 4.1~4.3)와 고고도 로프트(High-Loft) 탄도 알고리즘으로 성층권(최대 8만ft)을 경유해 사거리와 종말 에너지를 극대화한다.',
+      '개량형 시커로 자체 능동 추적(PITBULL) 거리가 11km로 확장되었으며, 양방향 데이터링크를 통해 윙맨의 레이더 정보(DL)로도 중간유도가 지속된다.',
       '별칭은 원형과 같은 「암람(고등 중거리 공대공 미사일)」.'
     ]
   },
   'R-77M': {
-    title: 'R-77M (RVV-SD / K-77M)',
-    sub: '중장거리 능동 레이더 유도 공대공 미사일 (ARH)',
+    title: 'R-77M (Izdeliye 180 / K-77M)',
+    sub: '이중 펄스 십자핀 중장거리 능동 레이더 공대공 미사일 (Dual-Pulse ARH)',
     lines: [
-      '기존 격자형 그리드 핀을 공기저항이 적은 전통적 조종 날개로 교체하고 추진력을 강화한 러시아제 중거리 능동 레이더 유도 미사일.',
-      'TWS 다표적 동시 교전과 PITBULL 능동 종말 유도를 지원하며, 마스터리 달성 시 고고도 로프트 비행과 제3자 데이터링크 유도가 가능한 개량형 사양으로 업그레이드된다.',
+      '구형 R-77-1의 격자형 그리드 핀을 제거하고 공기저항이 낮은 전통적 십자핀과 이중 펄스 고체로켓 모터를 결합한 러시아 차세대 주력 BVR 미사일.',
+      '1차 펄스(5.0s)로 고고도 로프트 가속 후 무동력 활공하다가 속도가 마하 1.2 이하로 떨어지거나 표적 15km 종말 구간에 진입하면 2차 펄스(4.0s)가 자동 재점화되어 회피 불가 구역을 크게 넓힌다.',
+      '천음속 항력 벽이 해소되고 45G 고기동성, Pitbull 10km 능동 시커, 양방향 데이터링크까지 겸비하여 구형 R-77-1 대비 전 영역에서 압도적 우위를 발휘한다.',
       '나토 코드명은 「애더(살무사)」.'
     ]
   },
   mica_em: {
     title: 'MBDA MICA EM',
-    sub: '중거리 고기동 능동 레이더 유도 공대공 미사일 (ARH)',
+    sub: '중거리 고기동 능동 레이더 유도 공대공 미사일 (ARH · 연소 연동 TVC)',
     lines: [
       'MICA 미사일의 능동 전자기파(레이더) 시커 탑재형으로, 근접전부터 중거리 BVR 교전까지 폭넓게 커버하는 다목적 공대공 미사일.',
-      '표준 암람보다 최대 사거리는 약간 짧으나, 추력편향 기동성과 높은 비례항법 유도 이득(APN 5.5), 그리고 적의 빔(노칭) 기동에 락온이 풀릴 확률을 절반 이하로 억제한 정밀 도플러 시커를 갖추고 있다.',
+      '표준 암람보다 최대 사거리는 약간 짧으나, 로켓 연소 중 추력편향 50G 기동(연소 후 공력 34G), 높은 비례항법 유도 이득(APN 5.5), 그리고 노칭 저항성이 뛰어난 정밀 도플러 시커를 갖추고 있다.',
       '별칭은 프랑스어로 요격·전투·자위 미사일의 약자이자 광물 운모를 뜻하는 「미카(운모)」.'
     ]
   },
   mica_em_ng: {
     title: 'MBDA MICA EM NG [마스터리 개량형]',
-    sub: '차세대 AESA 시커 & 이중 펄스 능동 공대공 미사일 (ARH)',
+    sub: '차세대 AESA 시커 & 이중 펄스 능동 공대공 미사일 (Dual-Pulse ARH)',
     lines: [
       'MICA EM으로 30기 격추 마스터리를 달성하면 해금되는 차세대(NG) 개량형 미사일.',
-      '이중 펄스 로켓 모터로 사거리가 18km 연장되었으며 아군 데이터링크(DL) 제3자 유도를 완벽히 지원한다.',
-      '특히 비행 도중 모기의 레이더 유도가 완전히 끊기더라도 추진을 멈추지 않고 관성항법(INS)으로 표적의 예상 위치까지 스스로 비행하며, 예상 지점 8km 이전에 도달하면 자체 AESA 레이더 시커를 즉시 활성화하여 표적을 포착한다.',
+      '이중 펄스 로켓 모터(1차 4.2s → 활공 → 마하 1.2 감속 또는 15km 종말 진입 시 2차 3.3s 자동 재점화)로 사거리가 18km 연장되고 2차 연소 중 TVC 기동력이 되살아난다.',
+      '비행 도중 모기의 레이더 유도가 끊기더라도 관성항법(INS)으로 예상 위치까지 비행해 8km 앞에서 자체 AESA 레이더 시커를 활성화하며 아군 데이터링크(DL) 유도도 완벽히 지원한다.',
       '별칭은 차세대 미카를 뜻하는 「미카 NG(신세대 운모)」.'
     ]
   },
@@ -3083,21 +3724,21 @@ const WPN_FLAVOR = {
   },
   r37: {
     title: 'R-37M (RVV-BD / AA-13 Axehead)',
-    sub: '초장거리 고고도 로프트 능동 레이더 공대공 미사일 (ARH)',
+    sub: '초장거리 성층권 로프트 & 이중 펄스 능동 공대공 미사일 (Dual-Pulse ARH)',
     lines: [
-      '적의 조기경보기와 폭격기를 최대 400km 밖에서 저격하기 위해 개발된 600kg급 초대형 장거리 공대공 미사일.',
-      '발사 직후 고도 18,000m 상공으로 치솟아 희박한 대기층을 타고 마하 4.5 이상의 극초음속으로 활강하며, 표적 12km 전방에서 강력한 자체 능동 레이더 시커를 켜고 내리꽂힌다.',
+      '적의 조기경보기와 폭격기를 초장거리에서 저격하기 위해 개발된 600kg급 초대형 공대공 미사일.',
+      '1차 대형 펄스(8.0s)로 고도 18,000m 성층권까지 솟구쳐 활공하다가 마하 1.6 이하로 감속하거나 표적 20km 종말 구간에 진입하면 2차 펄스(8.0s)가 자동 재점화되며, 대구경 9B-1103M 능동 시커가 20km 전방에서 PITBULL을 개시한다.',
       '거대한 탄두 중량 덕분에 폭격기조차 단 한 발에 높은 확률로 일격사시키나, 기동 한계(15G)가 낮아 근거리 고기동 전투기 상대로는 신중한 사격각이 요구된다.',
       '나토 코드명은 「액스헤드(도끼날)」.'
     ]
   },
   meteor: {
     title: 'MBDA Meteor',
-    sub: '장거리 덕티드 로켓 능동 레이더 공대공 미사일 (ARH)',
+    sub: '가변 추력 덕티드 로켓 장거리 능동 레이더 공대공 미사일 (VFDR · BTT)',
     lines: [
-      '유럽 6개국이 공동 개발한 현존 최고 수준의 중장거리 가시거리 외(BVR) 공대공 미사일.',
-      '발사 후 3초간 18,000N의 부스터로 급가속한 뒤, 무려 20초 동안 작동하는 서스테인 모터를 통해 비행 종말 단계까지 높은 운동에너지를 유지한다.',
-      '미사일의 추진력이 끝까지 살아있어 적이 회피 기동으로 에너지를 빼앗기 극히 어려운 광대한 「회피 불가 구역(No-Escape Zone)」을 형성한다.',
+      '유럽 6개국이 공동 개발한 현존 최강급 BVR 공대공 미사일. 3초 통합 부스터 가속 후 가변 유량 덕티드 로켓(VFDR)으로 중거리 순항 시 연료를 아끼고, 표적 18km 종말 구간 진입 시 100% 풀스로틀(MAX)을 개방해 44G 고기동·압도적 「회피 불가 구역(NEZ)」을 형성한다.',
+      '하부 비대칭 공기흡입구의 스톨을 막기 위해 전투기처럼 롤링 후 피치로 꺾는 뱅크-투-턴(BTT)으로 기동하며, 근거리 급반전 시 짧은 롤 정렬 지연이 발생한다.',
+      '무리한 고받음각(>16°) 기동 중에는 낮은 확률로 인테이크 스톨(Flameout)이 일어날 수 있으나, 연료가 보존되며 저받음각·초음속(마하 1.65+) 회복 시 자동 재점화된다.',
       '별칭은 「미티어(운석)」.'
     ]
   },
@@ -3130,11 +3771,11 @@ const WPN_FLAVOR = {
   },
   'GBU-39': {
     title: 'GBU-39/B SDB (Small Diameter Bomb)',
-    sub: '내부 무장창 전용 다중 표적 동시타격 INS/GPS 활공폭탄',
+    sub: '소형 RCS 정밀 활공폭탄 (다중 표적 동시타격 INS/GPS)',
     lines: [
-      'F-22A의 내부 주 무장창 좌우 2곳에 BRU-61/A 4연장 공압 랙으로 각각 4발씩(베이당 SDB 4발 + AIM-120 1발, 총 8발) 수납되는 250파운드급 소구경 정밀유도 활공폭탄.',
-      '투하 직후 등 쪽의 「다이아몬드 백(DiamondBack)」 접이식 날개가 펼쳐지며, 자체 추진기 없이도 모기의 고도와 초음속 속도를 양력으로 전환해 최대 55km 밖의 표적까지 정밀하게 활공한다.',
-      '전술 맵(M키)에서 최대 8개의 목표 지점을 미리 찍어두고 발사하면 지정된 모든 표적에 한 번에 일제 투하(Ripple Salvo)되어 동시 다발적인 정밀 타격을 가하며(C키로 핀 전체 초기화), 맵 핑이 없을 때는 기수 전방(±35°) 지상 표적을 자동 포착해 발사된다.',
+      '내부 무장창과 BRU-61/A 4연장 공압 랙에 다량 수납되는 250파운드급 소구경 정밀유도 활공폭탄.',
+      '투하 직후 등 쪽의 「다이아몬드 백(DiamondBack)」 접이식 날개가 펼쳐져 최대 55km 밖까지 활공하며, 극도로 작은 탄체 반사 면적(소형 RCS) 덕분에 적 함대 ESSM·CIWS 요격 탐지 거리를 절반 이하로 억제한다.',
+      '소구경 탄두 특성상 폭발 반경은 18m로 정밀한 대신 직격 관통력(피해 800)이 뛰어나며, 전술 맵(M키) 다중 표적 일제 투하(Ripple Salvo)와 전방 자동 포착을 지원한다.',
       '별칭은 소구경 폭탄을 뜻하는 「SDB」.'
     ]
   },
@@ -3149,11 +3790,11 @@ const WPN_FLAVOR = {
   },
   'AGM-65': {
     title: 'AGM-65 Maverick',
-    sub: '단·중거리 전술 정밀유도 공대지 미사일',
+    sub: 'EO/IIR 이동 표적 추적 단·중거리 전술 공대지 미사일',
     lines: [
       '서방권 전술기들이 가장 널리 운용하는 대표적인 Fire & Forget 정밀 공대지 미사일.',
-      '조준 화면(Alt 프리캠 연동)을 통해 최대 20km 밖의 지상 표적 좌표를 지정하여 발사하면, 로켓 모터로 가속하며 지정된 지점에 한 치의 오차도 없이 직격한다.',
-      '방공포대의 사거리 바깥에서 SAM과 대공포를 안전하게 저격할 수 있는 핵심 대지 무장이다.',
+      '조준 화면(Alt 프리캠/TGP 연동)으로 최대 20km 밖의 지상·함선 표적을 지정해 발사하면 EO/IIR 시커가 조준점 인근의 이동 차량과 함선에 자동 락온해 끝까지 추적한다.',
+      '발사 후 4.5초간 고체로켓 모터로 가속한 뒤 활공하며 돌입하므로 방공포대 사거리 밖에서 SAM과 기갑·함선을 안전하게 저격할 수 있다.',
       '별칭은 「매버릭(이단아)」.'
     ]
   },
@@ -3179,50 +3820,50 @@ const WPN_FLAVOR = {
   },
   'Kh-29TE': {
     title: 'Kh-29TE (AS-14 Kedge)',
-    sub: '중거리 지형추적 및 TV 종말유도 중(重)공대지 미사일',
+    sub: '초음속 고체로켓 & TV 종말유도 중(重)공대지 미사일',
     lines: [
-      '대형 탄두를 탑재하여 교량, 벙커, 군함 등 견고한 표적을 일격에 파괴하는 690kg급 중공대지 미사일.',
-      '전술 맵(M키)에서 목표 좌표를 지정해 발사하면 지형을 따라 자동 비행하며 접근하고, 목표 반경 10km 이내에 진입하면 PIP 시커 화면을 통해 정밀 조준점을 최종 확정(우측 Shift)하여 급강하 타격한다.',
-      '나토 코드명은 「켓지(작은 닻)」.'
+      '대형 탄두를 탑재하여 교량, 벙커, 군함 등 견고한 표적을 일격에 파괴하는 690kg급 초음속 중공대지 미사일.',
+      '발사 직후 7초간 강력한 고체로켓으로 마하 1.7(580m/s)까지 급가속한 뒤 고에너지 활공으로 지정 목표에 고속 접근한다.',
+      '목표 반경 10km 이내에 진입하면 PIP 시커 화면을 통해 정밀 조준점을 최종 확정(우측 Shift)하여 고속 급강하 타격한다. 나토 코드명은 「켓지(작은 닻)」.'
     ]
   },
   'Kh-31P': {
     title: 'Kh-31P (AS-17 Krypton)',
-    sub: '초음속 대레이더 미사일 (ARM)',
+    sub: '고도 연동 램제트 초음속 대레이더 미사일 (ARM)',
     lines: [
       '적의 지대공 미사일(SAM) 포대나 방공함정의 레이더 안테나를 파괴하기 위해 개발된 램제트 추진 초음속 대레이더 미사일.',
-      '적 레이더가 아군기를 락온(LOCK)하거나 미사일을 유도하기 위해 전파를 방사하고 있을 때 발사 가능하며, 마하 3 이상의 속도로 전파 발신원을 역추적해 방공망을 침묵시킨다.',
-      '종말 구간에서는 적의 근접방어무기(CIWS) 탄막을 교란하기 위해 불규칙한 좌우 회피 기동을 수행한다.',
+      '적 레이더가 아군기를 락온하거나 전파를 방사할 때 발사 가능하며, 대기밀도에 따라 해수면에서는 마하 2.0(680m/s), 고고도(6km 이상)에서는 마하 3.1(1,000m/s)로 초고속 역추적한다.',
+      '고고도에서 발사할수록 훨씬 빠른 속도로 방공망을 침묵시킬 수 있으며 종말 구간에서 불규칙 좌우 회피 기동으로 CIWS를 교란한다.',
       '나토 코드명은 「크립톤(원소기호 36번)」.'
     ]
   },
   'Kh-47M2': {
     title: 'Kh-47M2 Kinzhal',
-    sub: '공중발사 탄도미사일 (ALBM)',
+    sub: '성층권 준탄도 극초음속 공중발사 탄도미사일 (ALBM)',
     lines: [
       '이스칸데르 전술 탄도미사일을 공중 발사용으로 개조하여 성층권에서 극초음속으로 타격하는 전략 대지·대함 미사일.',
-      '전술 맵(M키)으로 지정한 좌표를 향해 발사되면 고도 30,000m 성층권까지 급상승한 뒤 마하 8~9의 속도로 순항하며, 목표 상공에서 나선형 회피 기동(Corkscrew)을 그리며 수직에 가깝게 낙하한다.',
-      '압도적인 속도와 종말 나선 기동 덕분에 적 함대의 장거리 대공 미사일로도 요격하기가 극도로 까다로우며, 착탄 시 반경 55m에 막대한 피해를 입힌다.',
+      '발사 후 고도 30,000m 성층권까지 급상승해 마하 8~9의 극초음속으로 순항하다가, 고도 12km 이하 밀집 대기권으로 급강하하면서 공기저항으로 마하 4.6(1,550m/s) 수준까지 감속하며 준탄도 고속 S자 회피 기동으로 내리꽂힌다.',
+      '압도적인 하강 에너지와 종말 기동 덕분에 적 함대의 장거리 요격망을 뚫고 반경 55m에 막대한 피해를 입힌다.',
       '별칭은 「킨잘(단검)」.'
     ]
   },
   'AGM-84': {
     title: 'AGM-84 Harpoon',
-    sub: '전천후 시스키밍 능동 레이더 유도 대함 미사일',
+    sub: '시스키밍 & 종말 팝업 급강하 능동 레이더 대함 미사일',
     lines: [
-      '서방권 해군 및 공군의 표준 중장거리 대함 유도탄.',
-      '전술 맵(M키)에서 지정한 적 함선 좌표를 향해 발사되면 해수면 위 25m 고도에 바짝 붙어 날아가는 시스키밍(Sea-Skimming) 비행을 수행하며, 목표 15km 반경 진입 시 자체 능동 레이더를 켜고 가장 가까운 적함을 포착한다.',
-      '적함 3.6km 이내 종말 구간에서는 CIWS 탄막을 피하기 위해 좌우 S자 회피 기동(Jinking)을 수행하며 함선 선체에 2,000의 괴멸적 피해를 가한다.',
+      '서방권 해군 및 공군의 표준 중장거리 터보젯 대함 유도탄.',
+      '전술 맵(M키)에서 지정한 함선 좌표를 향해 해수면 위 12m 고도로 아음속(마하 0.85) 시스키밍 비행을 수행하며, 목표 15km 진입 시 자체 능동 레이더로 적함을 포착한다.',
+      '목표 함선 1.6km 전방에 도달하면 120m 상공으로 급상승하는 종말 팝업(Pop-up) 후 갑판으로 수직에 가깝게 급강하하여 적함의 수평 방어선과 CIWS를 교란한다.',
       '별칭은 「하푼(작살)」.'
     ]
   },
   'Kh-35': {
     title: 'Kh-35 Uran (AS-20 Kayak)',
-    sub: '시스키밍 능동 레이더 유도 대함 미사일',
+    sub: '극초저공(4m) 시스키밍 능동 레이더 대함 미사일',
     lines: [
-      '러시아 해군 및 항공우주군이 운용하는 터보팬 추진 시스키밍 대함 유도탄.',
-      '하푼과 동일하게 전술 맵(M키) 핑 좌표를 향해 해수면 초저공으로 은밀히 접근한 뒤, 목표 15km 이내에서 자체 능동 레이더 시커를 활성화하고 종말 S자 회피 기동으로 적 함정의 방공망을 돌파한다.',
-      '별칭은 「우란(천왕성)」.'
+      '러시아 해군 및 항공우주군이 운용하는 터보팬 추진 극초저공 시스키밍 대함 유도탄.',
+      '해수면 위 8m 고도로 은밀히 접근하다가 목표 3km 이내 종말 구간에서는 파도 위 단 4m까지 고도를 더 낮춰 함선 레이더 수평선과 CIWS 탄도를 회피한다.',
+      '종말 S자 회피 기동과 함께 적함의 수선부를 정밀 타격한다. 별칭은 「우란(천왕성)」.'
     ]
   },
   'DIRCM': {
@@ -3291,11 +3932,13 @@ const WPN_FLAVOR = {
     ]
   },
   'GAU-22/A': {
-    title: 'GAU-22/A Equalizer',
-    sub: '외장 스텔스 건포드 (25mm)',
+    title: 'GAU-22/A Equalizer 건포드',
+    sub: '25mm 4연장 외장 스텔스 개틀링 건포드 · GPU-9/A',
     lines: [
-      '내부 고정 기총이 달리지 않은 F-35B와 F-35C의 동체 하부 중심에 장착되는 스텔스 형상의 기총 포드.',
-      '25mm 대구경 포탄을 분당 3300발의 속도로 발사하여 20mm 발칸보다 파괴력이 월등하나, 외부 포드 형식이므로 기체의 레이더 반사 면적을 소폭 늘리는 단점이 있다.'
+      '내부 고정 기관포가 없는 F-35B와 F-35C의 동체 중앙 하부에 선택 장착되는 저피탐 형상의 25mm 외장 기총 포드.',
+      '4연장 회전 포신으로 25mm 고폭소이 철갑탄 220발을 분당 3,300발의 속도로 투사해 기존 20mm 발칸보다 월등한 단발 파괴력과 장갑 관통력을 발휘한다.',
+      '근접 공중전과 지상 기총 소사 능력이 크게 향상되는 대신, 외부 포드 장착으로 인해 기체의 스텔스 탐지 거리가 소폭 증가하므로 임무 성격에 따라 탑재 여부를 결정해야 한다.',
+      '별칭은 전장의 균형을 맞춘다는 뜻의 「이퀄라이저(Equalizer)」.'
     ]
   },
   b61: {
@@ -3317,12 +3960,12 @@ const WPN_FLAVOR = {
     ]
   },
   'STOVL / VIFF': {
-    title: 'Rolls-Royce LiftSystem (3BSM & LiftFan)',
-    sub: '0° -> 45° -> 90° 3단계 실추력 벡터 회전 시스템 (X키 순환)',
+    title: 'STOVL 리프트시스템 · 페가수스 VIFF',
+    sub: 'X키 실추력 벡터 회전 · F-35B 200노트 인터록 · 해리어 전속도 VIFF',
     lines: [
-      'F135 엔진 후방의 3베어링 회전 노즐과 조종석 뒤의 수직 리프트 팬, 주익 양단의 롤 포스트 노즐로 구성된 추력편향 시스템.',
-      'X키를 누를 때마다 노즐 목표 각도가 「0° 기본 비행 -> 45° STOL 및 VIFF -> 90° VTOL 및 VIFF -> 0° 기본」 순서로 순환하며, 액추에이터가 초당 40도의 속도로 회전하는 동안 실제 추력 벡터도 기수 전방에서 기체 상방으로 실시간 이동한다.',
-      '90도 수직 추력 상태에서는 기체의 현재 총중량과 수직 추력의 대소 관계에 따라 제자리 수직 이륙 여부가 물리적으로 갈리며, 공중 교전 중 45도나 90도로 꺾으면 폭발적인 감속과 양력 보충으로 추격기를 따돌리는 VIFF 기동을 수행한다.'
+      'F-35B의 리프트 팬과 3베어링 노즐은 200노트 이하 저속에서만 0도에서 45도와 90도로 전환되어 단거리 이륙과 수직 착륙을 수행하며, 200노트를 초과하면 인터록으로 차단되고 205노트 이상 가속 시 자동으로 순항 모드로 복귀한다.',
+      '반면 해리어 계열의 페가수스 4노즐은 전 속도 영역에서 0도, 45도, 82도, 98도 전방 역추력 각도까지 자유롭게 편향할 수 있어 고속 교전 중에도 폭발적인 급감속과 반전 기동을 구사한다.',
+      '98도 브레이킹 벡터를 전개하면 추력이 기수 반대 방향의 역추력으로 작용해 후방 추격기를 강제 오버슈트시키는 실전 「VIFF」 도그파이트를 재현한다.'
     ]
   },
   'GBU-31': {
@@ -3340,17 +3983,17 @@ const WPN_FLAVOR = {
     sub: '차세대 사거리 연장형 초음속 대레이더·다중모드 유도 미사일',
     lines: [
       'F-35C의 내부 무장창에 탑재하기 위해 제어 날개와 추진 기관을 전면 재설계한 최신예 초음속 대레이더/대지·대함 유도 미사일.',
-      '전파를 방사 중인 적 방공 레이더를 역추적할 뿐 아니라, 관성·위성항법과 종말 밀리미터파 능동 레이더 시커를 결합하여 레이더를 끈 지상 표적이나 적 함선에도 전술 맵 좌표 지정 또는 전방 조준으로 최대 130km 밖에서 발사할 수 있다.',
-      '마하 4의 초고속으로 돌입하며 종말 구간에서 불규칙 회피 기동으로 근접방어무기를 돌파해 1,850의 치명적인 타격을 가한다.',
+      '전파를 방사 중인 적 방공 레이더를 역추적할 뿐 아니라, INS/GPS와 종말 밀리미터파 능동 레이더 시커로 레이더를 끈 지상 표적이나 적 함선에도 최대 130km 밖에서 발사할 수 있다.',
+      '고도 대기밀도에 따라 해수면 마하 2.6(880m/s), 고고도(7km 이상) 마하 4.0(1,320m/s)의 초고속으로 돌입하며 종말 회피 기동으로 1,850의 치명적인 타격을 가한다.',
       '별칭은 진화형 대레이더 유도탄을 뜻하는 「AARGM-ER」.'
     ]
   },
   aim9m: {
     title: 'AIM-9M Sidewinder',
-    sub: '단거리 전방위 적외선 유도 공대공 미사일 [IRCCM: Tracking Suspension 추적 일시정지]',
+    sub: '단거리 전방위 적외선 유도 공대공 미사일 [Tracking Suspension IRCCM · 공력 35G]',
     lines: [
-      '서방권 전투기 및 A-10C 공격기가 널리 운용하는 전방위 적외선 유도 미사일(시커 짐벌 한계 ±42°).',
-      '플레어 점화로 인한 급격한 적외선 신호 상승이 감지되면 시커 추적을 1.15초간 일시 정지하고 표적의 직전 속도 벡터로 관성 외삽 비행하는 「트래킹 서스펜션(Tracking Suspension) IRCCM」을 탑재하여, 단순 플레어 사출만으로는 기만당하지 않고 플레어 사출 직후 급기동으로 예측 경로를 벗어나야만 회피할 수 있다.',
+      '서방권 전투기 및 A-10C 공격기가 널리 운용하는 전방위 적외선 유도 미사일(추력편향 없음 · 순수 공력 35G · 시커 짐벌 한계 ±42°).',
+      '플레어 점화로 인한 급격한 적외선 신호 상승이 감지되면 시커 추적을 1.15초간 일시 정지하고 표적의 직전 속도 벡터로 관성 외삽 비행하는 「트래킹 서스펜션(Tracking Suspension) IRCCM」을 탑재하여, 플레어 사출 직후 급기동으로 예측 경로를 벗어나야만 회피할 수 있다.',
       '별칭은 「사이드와인더(방울뱀)」.'
     ]
   },
@@ -3383,29 +4026,33 @@ const WPN_FLAVOR = {
     ]
   },
   'ALQ-131': {
-    title: 'AN/ALQ-131(V) ECM Pod',
-    sub: '자가방어용 상시 가동 전자전 재밍 포드',
+    title: 'AN/ALQ-131 ECM Pod',
+    sub: '자가방어용 상시 가동 전술 전자전 재밍 포드',
     lines: [
-      '저속으로 전장 상공에 오래 머무르는 A-10C의 생존성을 높이기 위해 주익 외측 파일런에 장착된 자가방어 전자전 포드.',
-      '별도의 조작 없이 출격 내내 항시 자동으로 작동하며, 내 기체를 향해 반경 15km 이내로 접근한 모든 적 레이더 유도 미사일의 전파를 교란해 유도력을 20% 저하시킨다.'
+      '저속으로 적 방공망 상공에 오래 체공하는 A-10C와 AC-130J의 생존성을 높이기 위해 외부 파일런에 장착되는 서방권 표준 자가방어 전자전 포드.',
+      '별도의 수동 조작이나 충전 대기 없이 출격 내내 항시 자동으로 작동하며, 내 기체를 향해 반경 15km 이내로 접근한 모든 적 레이더 유도 미사일의 추적 신호를 교란해 유도력을 20% 저하시킨다.',
+      '재밍만으로는 미사일을 완전히 떼어낼 수 없으므로, 채프 사출과 저고도 지형 차폐·노칭 기동을 병행할 때 생존 효과가 극대화된다.',
+      '미군 제식 명칭은 모듈형 전술 전자전 포드 「AN/ALQ-131」.'
     ]
   },
   'M61A2(X-40 varient)': {
-    title: 'M61A2 Vulcan (20mm)',
-    sub: '경량화 6연장 20mm 개틀링 내장 기관포 (X-40 전용)',
+    title: 'M61A2 Vulcan 20mm',
+    sub: '경량화 6연장 20mm 고속 개틀링 내장 기관포 · X-40 전용',
     lines: [
-      'X-40 NIGHTMARE의 기총인 6연장 20mm 개틀링 기관포. 경량화된 설계로 인해 기체의 무게를 증가시키지 않고도 강력한 대공 및 대지 공격 능력을 제공한다.',
-      '분당 6600발의 연사를 유지하면서도 피해량을 끌어올린 기관포로, X-40의 전투 효율성을 극대화한다.',
+      'X-40 나이트메어의 동체 중심선 하부에 내장된 개량형 6연장 20mm 개틀링 기관포.',
+      '표준 M61A2의 경량 구조를 유지하면서 탄약 적재량을 650발, 연사 속도를 분당 6,600발로 끌어올려 대공 근접전과 지상 표적 소사에서 압도적인 탄막 화력을 투사한다.',
+      '중심선 대칭 장착과 16.2kN 반동 제어 설계 덕분에 고속 급기동 중 연속 사격 시에도 조준선 흔들림이 극히 적어 정밀 사격에 최적화되어 있다.',
       '별칭은 원형과 같은 「발칸(불카누스)」.'
     ]
   },
   'GIAT 30/M791(CFA-44 varient)': {
-    title: 'GIAT 30/M791 (30mm)',
-    sub: '단포신 30mm 리볼버식 내장 기관포 (CFA-44 전용)',
+    title: 'GIAT 30/M791 30mm',
+    sub: '고출력 단포신 30mm 리볼버 내장 기관포 · CFA-44 전용',
     lines: [
-      'CFA-44의 기총인 30mm 단포신 리볼버식 기관포. 단포신임에도 높은 연사력과 높은 피해량을 자랑하며, 근접 전투에서 적기를 효과적으로 제압할 수 있다.',
-      '부차적인 효과로 광역 피해를 입힐 수 있어, 근접 전투에서의 생존성을 높이며, 대지 공격에서도 유용하다',
-      '별칭 원형과 같은 「리볼버 캐논」.'
+      'CFA-44 노스페라투의 특수 임무 사양에 맞춰 탄약고와 화력을 대폭 강화한 30mm 단포신 7약실 리볼버 기관포.',
+      '300발의 넉넉한 적재량과 분당 2,500발 이상 고속 연사, 발당 30 DMG에 달하는 고폭소이탄 화력을 결합해 짧은 점사만으로도 적 전투기를 단번에 격추한다.',
+      '착탄 시 미세한 고폭 파편 범위 피해까지 동반하여 근접 도그파이트는 물론 지상 방공 진지 및 경장갑 표적 제압에도 뛰어난 범용성을 발휘한다.',
+      '별칭은 원형과 같은 「리볼버 캐논」.'
     ]
   }
 };
@@ -4014,20 +4661,24 @@ WPN_FLAVOR['BML-U'] = {
 };
 
 WPN_FLAVOR['코디움 RG'] = {
-  title: 'Cordium Railgun (560 DMG / 1.0s Charge / 50km)',
-  sub: '코디움 반응로 직결 초고화력 전자기 레일건 (34초 재장전)',
+  title: 'Cordium Railgun',
+  sub: '코디움 반응로 직결 초고화력 전자기 레일건 · 560 DMG · 50km · 34초 재장전',
   lines: [
-    'PW-Mk.I의 코디움 열핵 반응로 출력을 직접 축전기에 쏟아부어 초속 6,200m로 탄자를 가속하는 궁극의 단발 주포.',
-    '1.0초 차징 후 사거리 50km까지 직격 560 DMG(충격파 스침 120 DMG)의 가공할 관통 화력을 투사해 적 대형 함선이나 거대무기 핵심 부위를 일격에 분쇄하며, 막대한 발열 제어를 위해 발사 후 34초의 냉각·재충전 시간이 필요하다.'
+    'PW-Mk.I의 코디움 열핵 반응로 출력을 직접 축전기에 쏟아부어 초속 6,200m의 초고속으로 전자기 탄자를 가속하는 궁극의 단발 주포.',
+    '1.0초 차징 후 사거리 50km까지 직격 560 DMG와 충격파 스침 120 DMG의 가공할 관통 화력을 투사해 적 대형 함선과 거대무기 핵심 부위를 일격에 분쇄한다.',
+    '발사 시 발생하는 막대한 열에너지를 식히기 위해 34초의 재충전 시간이 필요하므로, AOA 리미터로 기수를 정확히 정렬한 결정적 순간에 발사하는 것이 핵심이다.',
+    '별칭은 동력원에서 유래한 「코디움 레일건」.'
   ]
 };
 
 WPN_FLAVOR['Dual HGP'] = {
-  title: 'Dual HGP (Heavy Gun Pod)',
-  sub: '저연사·초고화력 쌍열 중기관포 (550발 · 16발/s · 발당 34 DMG)',
+  title: 'Dual HGP',
+  sub: '저연사·초고화력 쌍열 중기관포 · 550발 · 초당 16발 · 발당 34 DMG',
   lines: [
-    'PW-Mk.I 동체 좌·우에 내장된 프로젝트 윙맨 시그니처 대구경 쌍열 중기관포.',
-    '일반 발칸포보다 연사 속도는 초당 16발로 느리지만 단발 피해량이 무려 34 DMG(미사일 약 2/3급)에 달하고 550발의 넉넉한 탄약을 보유해, AOA 리미터 드리프트 직후 적기를 단 몇 발의 점사로 두 동강 내버린다.'
+    'PW-Mk.I 동체 좌·우에 대칭 내장된 프로젝트 윙맨 시그니처 대구경 쌍열 중기관포.',
+    '일반 20mm 발칸보다 연사 속도는 초당 16발로 느리지만 단발 피해량이 무려 34 DMG에 달하고 550발의 넉넉한 탄약을 보유해, 단 몇 발의 명중만으로도 적 전투기를 두 동강 내버린다.',
+    '중심선 대칭 배치로 반동 흔들림이 적어 AOA 리미터 급선회 드리프트 직후 적기 기체에 정밀한 대구경 점사를 꽂아 넣는 데 최적화되어 있다.',
+    '별칭은 중화기 건 포드의 약자인 「헤비 건 포드(HGP)」.'
   ]
 };
 
@@ -4482,7 +5133,29 @@ SCENARIO[6] = {
 // =====================================================================
 // 미션 7: 심해의 백조 — 초대형 잠수항공모함 '알리콘(ALICORN)' 대잠·대함 3페이즈 결전
 // =====================================================================
-const CARRIER_CAPABLE_AC = ['f18', 'ea18g', 'su33', 'rafale', 'rafale_f5', 'cfa44', 'f35c', 'f35b', 'f35c_nuke'];
+const CARRIER_CAPABLE_AC = [
+  // 미국 함재기 (9)
+  'f8e', 'f14d', 'f18', 'ea18g', 'a4m', 'a6e', 'f35c', 'f35b', 'f35c_nuke',
+  // 러시아 함재기 (4)
+  'yak38m', 'yak141', 'su33', 'mig29kr',
+  // 유럽 함재기 (6 — Rafale C F4/F5는 공군 전환, Rafale M F4 및 F-35B(RN) 함재 배치)
+  'harrier_gr3', 'harrier_na', 'harrier2p', 'super_etendard', 'rafale_m', 'f35b_eur',
+  // 중국 함재기 (3)
+  'j15', 'j15t', 'j35',
+  // 보스 가상 함재기 (1)
+  'cfa44',
+];
+const CARRIER_TRAIT_SPEC = {
+  gearSinkMul: 1.45,        // 강화 랜딩기어: 접지 허용 강하율 +45% (거친 착함 충격 흡수)
+  gearBankDeg: 15,          // 강화 기어/폭넓은 트랙: 일반 활주로 허용 롤각 15° (비함재 12°)
+  tailstrikeMarginDeg: 3.0, // 강화 테일후크·후방구조: 테일스트라이크 피치 여유 +3°
+  hookBrakeMul: 1.65,       // 어레스팅 후크 비상 제동: 140kt 이하 활주로 브레이크 감속력 +65%
+  approachMaxKt: 220,       // 저속 접근 고양력 장치 작동 상한 속도 (kt)
+  approachLiftMul: 1.14,    // 기어/플랩 전개 시 저속 접근 양력 +14%
+  approachCl0Bonus: 0.16,   // 블로운 플랩·드룹 슬랫 저속 기본 양력 보너스
+  approachStallDeg: 4.0,    // 저속 접근 실속 받음각 여유 +4°
+  launchThrustMul: 1.16,    // 항모 사출·단거리 갑판 이륙 초기 가속 보정 (<120kt)
+};
 function isCarrierCapableAc(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
   return CARRIER_CAPABLE_AC.includes(k);
@@ -4634,17 +5307,26 @@ function getMission7Loadouts(ac, isSurfacePhase) {
   if (k === 'rafale') {
     return [{ aim9: 2, aim9Type: 'mica_ir', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], agm: 4, ashm: 4 }];
   }
-  // F-16C/V, F-15E/EX, F/A-18E, EA-18G 등 서방권 표준기
-  return [{
-    aim9: k === 'ea18g' ? 0 : 2,
-    aim120: k === 'ea18g' ? 2 : 0,
-    aim7: 0,
-    bomb: 'mk84',
-    bombs: 4,
-    bombArms: [0.6, 0.6, 0.2, 0.2],
-    agm: 4,
-    ashm: 4,
-  }];
+  // F-16C/V, F-15E/EX, F/A-18E, EA-18G 등 서방권 표준기 (SET 1: 대함·중폭격, SET 2: 대함 집중 + 호위 CAP)
+  return [
+    {
+      aim9: k === 'ea18g' ? 0 : 2,
+      aim120: k === 'ea18g' ? 2 : 0,
+      aim7: 0,
+      bomb: 'mk84',
+      bombs: 4,
+      bombArms: [0.6, 0.6, 0.2, 0.2],
+      agm: 4,
+      ashm: 4,
+    },
+    {
+      aim9: k === 'ea18g' ? 0 : 2,
+      aim120: 4,
+      aim7: 0,
+      agm: 2,
+      ashm: 6,
+    },
+  ];
 }
 
 const MISSION7 = {
@@ -5730,19 +6412,21 @@ function markTutorialSeen(key) {
 // =====================================================================
 const THROTTLE_AIRBRAKE_PROFILE = {
   // 공격기 / 전술타격기: 느린 추력 변환 + 초고속 에어브레이크 전개
-  a10:      { thrUp: 0.28, thrDn: 0.35, sbIn: 2.40, sbOut: 3.00, desc: '고바이패스 터보팬(완만한 추력 변환) / 익단 디셀러론(초고속 에어브레이크)' },
-  su24:     { thrUp: 0.34, thrDn: 0.40, sbIn: 1.90, sbOut: 2.50, desc: '전술타격기(묵직한 추력 변환 / 고속 에어브레이크 전개)' },
-  su34:     { thrUp: 0.38, thrDn: 0.44, sbIn: 1.80, sbOut: 2.40, desc: '중장갑 전폭기(완만한 추력 변환 / 대형 등판 에어브레이크 고속 전개)' },
+  a10:      { thrUp: 0.28, thrDn: 0.35, sbIn: 2.40, sbOut: 3.00, desc: '고바이패스 터보팬 완만한 추력 변환 / 익단 디셀러론 초고속 에어브레이크' },
+  ac130:    { thrUp: 0.22, thrDn: 0.28, sbIn: 0.85, sbOut: 1.40, desc: '4발 터보프롭 대형 건십 완만한 추력·감속 응답' },
+  su24:     { thrUp: 0.34, thrDn: 0.40, sbIn: 1.90, sbOut: 2.50, desc: '전술타격기 묵직한 추력 변환 / 고속 에어브레이크 전개' },
+  su34:     { thrUp: 0.38, thrDn: 0.44, sbIn: 1.80, sbOut: 2.40, desc: '중장갑 전폭기 완만한 추력 변환 / 대형 등판 에어브레이크 고속 전개' },
   // 중폭격기 / 초고속 요격기: 큰 엔진 관성과 고속 기골 보호로 완만한 반응
-  tu22:     { thrUp: 0.22, thrDn: 0.26, sbIn: 0.65, sbOut: 1.10, desc: '대형 전략폭격기(대형 엔진 관성으로 느린 추력·에어브레이크 응답)' },
-  mig31:    { thrUp: 0.32, thrDn: 0.38, sbIn: 0.75, sbOut: 1.40, desc: '대구경 고속 요격기(묵직한 스풀업 / 초음속 보호형 완만 에어브레이크)' },
-  mig31k:   { thrUp: 0.30, thrDn: 0.36, sbIn: 0.72, sbOut: 1.35, desc: '극초음속 타격 플랫폼(묵직한 스풀업 / 완만 에어브레이크)' },
+  tu22:     { thrUp: 0.22, thrDn: 0.26, sbIn: 0.65, sbOut: 1.10, desc: '대형 전략폭격기 대형 엔진 관성으로 느린 추력·에어브레이크 응답' },
+  mig31:    { thrUp: 0.32, thrDn: 0.38, sbIn: 0.75, sbOut: 1.40, desc: '대구경 고속 요격기 묵직한 스풀업 / 초음속 보호형 완만 에어브레이크' },
+  mig31k:   { thrUp: 0.30, thrDn: 0.36, sbIn: 0.72, sbOut: 1.35, desc: '극초음속 타격 플랫폼 묵직한 스풀업 / 완만 에어브레이크' },
   // 함재 다목적기: 착함 어프로치 및 웨이브오프 대응용 빠른 추력·에어브레이크
-  f18:      { thrUp: 0.62, thrDn: 0.68, sbIn: 1.50, sbOut: 2.40, desc: '함재 전투기(착함 복행용 빠른 추력 응답 및 고속 에어브레이크)' },
-  ea18g:    { thrUp: 0.58, thrDn: 0.65, sbIn: 1.45, sbOut: 2.35, desc: '함재 전자전기(빠른 추력 응답 및 고속 에어브레이크)' },
-  rafale:   { thrUp: 0.68, thrDn: 0.72, sbIn: 1.50, sbOut: 2.50, desc: '경량 쌍발 M88(민첩한 스풀업 및 디지털 공력 브레이크)' },
-  f35c:     { thrUp: 0.56, thrDn: 0.62, sbIn: 1.45, sbOut: 2.30, desc: '함재 스텔스기(FADEC 정밀 추력 제어 및 통합 조종면 브레이크)' },
-  f35b:     { thrUp: 0.68, thrDn: 0.72, sbIn: 1.65, sbOut: 2.50, desc: 'STOVL 스텔스기(리프트 팬 직결 추력 응답 및 VIFF 노즐 브레이크)' },
+  f18:      { thrUp: 0.62, thrDn: 0.68, sbIn: 1.50, sbOut: 2.40, desc: '함재 전투기 착함 복행용 빠른 추력 응답 및 고속 에어브레이크' },
+  ea18g:    { thrUp: 0.58, thrDn: 0.65, sbIn: 1.45, sbOut: 2.35, desc: '함재 전자전기 빠른 추력 응답 및 고속 에어브레이크' },
+  rafale:   { thrUp: 0.68, thrDn: 0.72, sbIn: 1.50, sbOut: 2.50, desc: '경량 쌍발 M88 민첩한 스풀업 및 디지털 공력 브레이크' },
+  rafale_f5:{ thrUp: 0.72, thrDn: 0.75, sbIn: 1.58, sbOut: 2.55, desc: '개량형 M88-4E FADEC 초민첩 추력 응답 및 통합 공력 브레이크' },
+  f35c:     { thrUp: 0.56, thrDn: 0.62, sbIn: 1.45, sbOut: 2.30, desc: '함재 스텔스기 FADEC 정밀 추력 제어 및 통합 조종면 브레이크' },
+  f35b:     { thrUp: 0.68, thrDn: 0.72, sbIn: 1.65, sbOut: 2.50, desc: 'STOVL 스텔스기(200kt 이하 리프트 팬 수직이착륙 특화)' },
   f35c_nuke:{ thrUp: 0.56, thrDn: 0.62, sbIn: 1.45, sbOut: 2.30, desc: '함재 스텔스기(FADEC 정밀 추력 제어 및 통합 조종면 브레이크)' },
   // 경량·중형 제공/다목적기
   f16:      { thrUp: 0.65, thrDn: 0.65, sbIn: 1.15, sbOut: 2.00, desc: '경량 단발 제공기(기민한 추력 변환 / 표준 스플릿 에어브레이크)' },
@@ -5787,6 +6471,111 @@ function getThrottleAirbrakeSpec(acOrKey) {
 // 7) 실험기(X-40, CFA-44, PW-Mk.I) 조종면 반응지연 없음 (ZERO_CONTROL_LAG_AC)
 // =====================================================================
 
+// =====================================================================
+// 전 49기 6대 역할 분류 레지스트리 (제공 · 다목적 · 전폭 · 공격 · 폭격 · 요격/특수)
+// =====================================================================
+const AIRCRAFT_ROLE_CLASSES = {
+  FIGHTER:   { id: 'FIGHTER',   label: '제공전투기', short: '제공',   col: '#55d8ff', desc: '공중 우세·근접전·고고도 에너지전 특화' },
+  MULTIROLE: { id: 'MULTIROLE', label: '다목적기',   short: '다목적', col: '#7dff8a', desc: '제공·정밀타격 전천후 스윙롤 운용' },
+  STRIKE:    { id: 'STRIKE',    label: '전폭기',     short: '전폭',   col: '#ffd24a', desc: '장거리 고하중 정밀타격·종심 침투' },
+  ATTACK:    { id: 'ATTACK',    label: '공격기',     short: '공격',   col: '#ff9a3c', desc: '근접항공지원(CAS)·장갑 방호·저고도 지면효과' },
+  BOMBER:    { id: 'BOMBER',    label: '폭격기',     short: '폭격',   col: '#ff6a6a', desc: '전략 대량 폭장·CCRP 자동 투하·초음속 타격' },
+  SPECIAL:   { id: 'SPECIAL',   label: '요격·특수기', short: '특수',   col: '#c48bff', desc: '고속 요격·전자전·차세대 실험기 특수 플랫폼' },
+};
+
+const AIRCRAFT_CLASS = {
+  // 제공전투기 (12)
+  f22:       { cat: 'FIGHTER',   sub: '스텔스 제공' },
+  su27:      { cat: 'FIGHTER',   sub: '대형 제공' },
+  su33:      { cat: 'FIGHTER',   sub: '함상 제공' },
+  su47:      { cat: 'FIGHTER',   sub: '전진익 제공기' },
+  su35:      { cat: 'FIGHTER',   sub: '슈퍼기동 제공' },
+  su57:      { cat: 'FIGHTER',   sub: '스텔스 제공' },
+  ef2000:    { cat: 'FIGHTER',   sub: '슈퍼크루즈 제공' },
+  j20:       { cat: 'FIGHTER',   sub: '스텔스 제공' },
+  kf21:      { cat: 'FIGHTER',   sub: '4.5세대 제공' },
+  kf5e:      { cat: 'FIGHTER',   sub: '경량 제공' },
+  mig21:     { cat: 'FIGHTER',   sub: '경량 요격·제공' },
+  mirage3:   { cat: 'FIGHTER',   sub: '델타 제공·요격' },
+  j7e:       { cat: 'FIGHTER',   sub: '이중델타 경량 제공' },
+  // 다목적기 (17)
+  f16:       { cat: 'MULTIROLE', sub: '경량 다목적' },
+  f16v:      { cat: 'MULTIROLE', sub: 'AESA 다목적' },
+  f18:       { cat: 'MULTIROLE', sub: '함상 다목적' },
+  f35c:      { cat: 'MULTIROLE', sub: '함상 스텔스 다목적' },
+  f35b:      { cat: 'MULTIROLE', sub: 'STOVL 스텔스 다목적' },
+  f35c_nuke: { cat: 'MULTIROLE', sub: '핵침투 특수사양' },
+  f35a_eur:  { cat: 'MULTIROLE', sub: '스텔스 다목적' },
+  rafale:    { cat: 'MULTIROLE', sub: '옴니롤 함상' },
+  rafale_f5: { cat: 'MULTIROLE', sub: '옴니롤 함상 F5' },
+  m2000:     { cat: 'MULTIROLE', sub: 'FBW 델타 다목적' },
+  mig29smt:  { cat: 'MULTIROLE', sub: '전선 다목적' },
+  su75:      { cat: 'MULTIROLE', sub: '단발 스텔스 다목적' },
+  fa50:      { cat: 'MULTIROLE', sub: '경공격·다목적' },
+  kf16u:     { cat: 'MULTIROLE', sub: 'AESA 다목적' },
+  kf21_b2:   { cat: 'MULTIROLE', sub: '완전 다목적' },
+  kf21_b3:   { cat: 'MULTIROLE', sub: '스텔스 다목적' },
+  j10c:      { cat: 'MULTIROLE', sub: '카나드 AESA 다목적' },
+  // 전폭기 (7)
+  f4e:       { cat: 'STRIKE',    sub: '3세대 전천후 전폭' },
+  f15:       { cat: 'STRIKE',    sub: '장거리 전폭' },
+  f15ex:     { cat: 'STRIKE',    sub: '대형 다목적 전폭' },
+  f15k:      { cat: 'STRIKE',    sub: '대형 정밀 전폭' },
+  f15k_upg:  { cat: 'STRIKE',    sub: 'AESA·EPAWSS 전폭' },
+  su34:      { cat: 'STRIKE',    sub: '장갑 전투폭격' },
+  j16:       { cat: 'STRIKE',    sub: '복좌 AESA 전폭' },
+  // 공격기 (7)
+  a10:       { cat: 'ATTACK',    sub: '중장갑 CAS' },
+  ac130:     { cat: 'ATTACK',    sub: '대형 건십' },
+  su24:      { cat: 'ATTACK',    sub: '저공 침투 타격' },
+  su25sm3:   { cat: 'ATTACK',    sub: '중장갑 CAS' },
+  harrier_gr3: { cat: 'ATTACK',  sub: 'VIFF 함재 공격' },
+  harrier_na:  { cat: 'ATTACK',  sub: 'VIFF 야간 함재' },
+  harrier2p:   { cat: 'ATTACK',  sub: 'VIFF 레이더 함재' },
+  // 신규 18기체 역할군 분류
+  a7d:            { cat: 'ATTACK',    sub: '공군 전술공격' },
+  f15e:           { cat: 'STRIKE',    sub: '전천후 중전폭기' },
+  f8e:            { cat: 'FIGHTER',   sub: '함재 건파이터' },
+  f14d:           { cat: 'FIGHTER',   sub: '가변익 함재 요격' },
+  a4m:            { cat: 'ATTACK',    sub: '경량 델타 함재공격' },
+  a6e:            { cat: 'ATTACK',    sub: '전천후 중함재공격' },
+  su17m4:         { cat: 'ATTACK',    sub: '가변익 전술공격' },
+  yak38m:         { cat: 'ATTACK',    sub: 'STOVL 함재공격' },
+  mig29kr:        { cat: 'MULTIROLE', sub: '4.5G 함재 다목적' },
+  jaguar:         { cat: 'ATTACK',    sub: '저공 전술공격' },
+  tornado_ids:    { cat: 'STRIKE',    sub: '가변익 저공전폭' },
+  tornado_gr4:    { cat: 'STRIKE',    sub: '정밀 스탠드오프 전폭' },
+  super_etendard: { cat: 'ATTACK',    sub: '대함 함재공격' },
+  q5e:            { cat: 'ATTACK',    sub: '초음속 전술공격' },
+  jh7a:           { cat: 'STRIKE',    sub: '쌍발 대함전폭' },
+  jh7a2:          { cat: 'STRIKE',    sub: '정밀 스탠드오프 전폭' },
+  j15:            { cat: 'MULTIROLE', sub: '4G 함재 다목적' },
+  j15t:           { cat: 'MULTIROLE', sub: 'EMALS AESA 함재' },
+  // 폭격기 (2)
+  b1b:       { cat: 'BOMBER',    sub: '초음속 전략폭격' },
+  tu22:      { cat: 'BOMBER',    sub: '초음속 전략폭격' },
+  // 요격·특수기 (7)
+  mig31:     { cat: 'SPECIAL',   sub: '초고속 요격기' },
+  mig31k:    { cat: 'SPECIAL',   sub: '극초음속 타격 요격' },
+  ea18g:     { cat: 'SPECIAL',   sub: '함상 전자전기' },
+  x40:       { cat: 'SPECIAL',   sub: '차세대 실험기' },
+  cfa44:     { cat: 'SPECIAL',   sub: '함상 실험기' },
+  pwmk1:     { cat: 'SPECIAL',   sub: '코디움 실험기' },
+  adfx02:    { cat: 'SPECIAL',   sub: '전술 실험기' },
+  // 6세대 현실 전투기 (4)
+  f47:       { cat: 'FIGHTER',   sub: '6세대 NGAD 제공' },
+  j50:       { cat: 'FIGHTER',   sub: '6세대 람다익 제공' },
+  pakdp:     { cat: 'SPECIAL',   sub: '6세대 초고속 요격기' },
+  gcap:      { cat: 'MULTIROLE', sub: '6세대 대형 다목적' },
+};
+
+function getAircraftRoleClass(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  const entry = (k && AIRCRAFT_CLASS[k]) || { cat: 'MULTIROLE', sub: '전술기' };
+  const meta = AIRCRAFT_ROLE_CLASSES[entry.cat] || AIRCRAFT_ROLE_CLASSES.MULTIROLE;
+  return { id: meta.id, label: meta.label, short: meta.short, col: meta.col, desc: meta.desc, sub: entry.sub };
+}
+
 const FLAP_SPEC = {
   rate: 1.8, // 플랩 전개·수납 액추에이터 속도 (초당 180% 전환)
   modes: {
@@ -5795,19 +6584,41 @@ const FLAP_SPEC = {
     TAKEOFF: { key: 'TAKEOFF', label: 'TAKEOFF (이륙)',  short: 'T/O', dCl0: 0.24, dClMax: 0.28, dStallDeg: 2.5, dCd: 0.0125, turnRateBonus: 1.05 },
     LANDING: { key: 'LANDING', label: 'LANDING (착륙)',  short: 'LND', dCl0: 0.48, dClMax: 0.50, dStallDeg: 4.5, dCd: 0.0480, turnRateBonus: 0.96 },
   },
-  // 전투기 분류(전투 플랩 COMBAT 및 AUTO 세팅 보유 기체): 공격기(a10, su24, su34)·폭격기(tu22)·순수요격기(mig31, mig31k)를 제외한 제공/다목적/함재 전투기 및 실험기
-  fighterKeys: ['f16', 'f16v', 'f15', 'f15ex', 'f18', 'ea18g', 'su27', 'su33', 'rafale', 'f35c', 'f35b', 'f35c_nuke', 'su35', 'f22', 'su57', 'x40', 'cfa44', 'pwmk1'],
+  // 1단계 AUTO + COMBAT 보유 (4~5세대 FBW·자동 가변 캠버 전투기·전폭기·전자전기·실험기)
+  fighterKeys: [
+    'f16', 'f16v', 'f15', 'f15ex', 'f18', 'ea18g',
+    'su27', 'su33', 'rafale', 'rafale_f5', 'f35c', 'f35b', 'f35c_nuke', 'f35a_eur',
+    'su35', 'f22', 'su57', 'ef2000', 'j20', 'mig29smt',
+    'kf21', 'kf21_b2', 'kf21_b3', 'fa50', 'kf16u', 'f15k', 'f15k_upg',
+    'm2000', 'su47', 'su75', 'j10c', 'j16',
+    'f47', 'j50', 'pakdp', 'gcap',
+    'x40', 'cfa44', 'pwmk1', 'adfx02',
+  ],
+  // 2단계 수동 COMBAT 전용 (실기 Agile Eagle 기동 슬랫 F-4E / 수동 기동 플랩 KF-5E — AUTO 없음)
+  // Mirage IIIE(무미익 순수 델타)·MiG-21bis(SPS 착륙플랩)·J-7E 및 공격기·폭격기·순수요격기는 3단계 일반 플랩
+  manualCombatKeys: ['f4e', 'kf5e'],
 };
 
-function hasCombatFlaps(acOrKey) {
+function hasAutoFlaps(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
   return FLAP_SPEC.fighterKeys.includes(k);
 }
 
+function hasCombatFlaps(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  return FLAP_SPEC.fighterKeys.includes(k) || FLAP_SPEC.manualCombatKeys.includes(k);
+}
+
 function getFlapModeOrder(acOrKey) {
-  return hasCombatFlaps(acOrKey)
-    ? ['AUTO', 'UP', 'COMBAT', 'TAKEOFF', 'LANDING']
-    : ['UP', 'TAKEOFF', 'LANDING'];
+  if (hasAutoFlaps(acOrKey)) return ['AUTO', 'UP', 'COMBAT', 'TAKEOFF', 'LANDING'];
+  if (hasCombatFlaps(acOrKey)) return ['UP', 'COMBAT', 'TAKEOFF', 'LANDING'];
+  return ['UP', 'TAKEOFF', 'LANDING'];
+}
+
+function getFlapTierLabel(acOrKey) {
+  if (hasAutoFlaps(acOrKey)) return 'AUTO · 전투 플랩';
+  if (hasCombatFlaps(acOrKey)) return '수동 전투 플랩';
+  return '일반 이착륙 플랩';
 }
 
 // 2) 함재기 전용 저속 안정성 (isCarrierCapableAc 연동: f18, ea18g, rafale, f35c, f35c_nuke, cfa44)
@@ -5855,6 +6666,59 @@ const ENERGY_FIGHT_PROFILE = {
   cfa44:    { style: 'EXP_ALPHA',  turnDragMul: 0.85, diveAccMul: 1.15, zoomClimbGravityMul: 0.85, highAlphaLiftBonus: 1.16, highAltRetention: 0.32, highAltCap: 1.24 },
   x40:      { style: 'EXP_TOTAL',  turnDragMul: 0.80, diveAccMul: 1.18, zoomClimbGravityMul: 0.82, highAlphaLiftBonus: 1.18, highAltRetention: 0.38, highAltCap: 1.28 },
   pwmk1:    { style: 'EXP_TOTAL',  turnDragMul: 0.82, diveAccMul: 1.20, zoomClimbGravityMul: 0.80, highAlphaLiftBonus: 1.18, highAltRetention: 0.38, highAltCap: 1.28 },
+  adfx02:   { style: 'EXP_ALPHA',  turnDragMul: 0.84, diveAccMul: 1.16, zoomClimbGravityMul: 0.84, highAlphaLiftBonus: 1.17, highAltRetention: 0.34, highAltCap: 1.26 },
+  // 25기 추가 기체 전수 에너지 파이팅 고증 프로필
+  rafale_f5:{ style: 'RATE_ALPHA', turnDragMul: 0.84, diveAccMul: 1.05, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.13, highAltRetention: 0.26, highAltCap: 1.21 },
+  ef2000:   { style: 'VERTICAL_RATE', turnDragMul: 0.84, diveAccMul: 1.14, zoomClimbGravityMul: 0.85, highAlphaLiftBonus: 1.09, highAltRetention: 0.34, highAltCap: 1.25 },
+  j20:      { style: 'VERTICAL_ALPHA', turnDragMul: 0.88, diveAccMul: 1.15, zoomClimbGravityMul: 0.85, highAlphaLiftBonus: 1.13, highAltRetention: 0.34, highAltCap: 1.25 },
+  mig29smt: { style: 'HIGH_ALPHA', turnDragMul: 0.90, diveAccMul: 1.06, zoomClimbGravityMul: 0.90, highAlphaLiftBonus: 1.13, highAltRetention: 0.24, highAltCap: 1.19 },
+  su25sm3:  { style: 'LOW_BRUISER',turnDragMul: 0.92, diveAccMul: 1.00, zoomClimbGravityMul: 0.97, highAlphaLiftBonus: 1.06, highAltRetention: 0.06, highAltCap: 1.05 },
+  b1b:      { style: 'BOMBER',     turnDragMul: 1.10, diveAccMul: 1.13, zoomClimbGravityMul: 0.93, highAlphaLiftBonus: 0.95, highAltRetention: 0.16, highAltCap: 1.12 },
+  ac130:    { style: 'LOW_BRUISER',turnDragMul: 1.15, diveAccMul: 0.94, zoomClimbGravityMul: 1.02, highAlphaLiftBonus: 0.98, highAltRetention: 0.04, highAltCap: 1.03 },
+  kf21:     { style: 'RATE_ALPHA', turnDragMul: 0.86, diveAccMul: 1.11, zoomClimbGravityMul: 0.89, highAlphaLiftBonus: 1.10, highAltRetention: 0.28, highAltCap: 1.22 },
+  kf21_b2:  { style: 'RATE_ALPHA', turnDragMul: 0.86, diveAccMul: 1.11, zoomClimbGravityMul: 0.89, highAlphaLiftBonus: 1.10, highAltRetention: 0.28, highAltCap: 1.22 },
+  kf21_b3:  { style: 'VERTICAL_ALPHA', turnDragMul: 0.85, diveAccMul: 1.13, zoomClimbGravityMul: 0.87, highAlphaLiftBonus: 1.12, highAltRetention: 0.31, highAltCap: 1.24 },
+  kf5e:     { style: 'RATE',       turnDragMul: 0.88, diveAccMul: 1.03, zoomClimbGravityMul: 0.95, highAlphaLiftBonus: 1.02, highAltRetention: 0.16, highAltCap: 1.13 },
+  fa50:     { style: 'RATE',       turnDragMul: 0.87, diveAccMul: 1.04, zoomClimbGravityMul: 0.94, highAlphaLiftBonus: 1.04, highAltRetention: 0.18, highAltCap: 1.15 },
+  kf16u:    { style: 'RATE',       turnDragMul: 0.83, diveAccMul: 1.05, zoomClimbGravityMul: 0.94, highAlphaLiftBonus: 1.05, highAltRetention: 0.24, highAltCap: 1.19 },
+  f15k:     { style: 'VERTICAL',   turnDragMul: 0.93, diveAccMul: 1.15, zoomClimbGravityMul: 0.86, highAlphaLiftBonus: 1.02, highAltRetention: 0.32, highAltCap: 1.24 },
+  f15k_upg: { style: 'VERTICAL',   turnDragMul: 0.92, diveAccMul: 1.15, zoomClimbGravityMul: 0.86, highAlphaLiftBonus: 1.03, highAltRetention: 0.33, highAltCap: 1.24 },
+  j10c:     { style: 'RATE_ALPHA', turnDragMul: 0.85, diveAccMul: 1.06, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.12, highAltRetention: 0.25, highAltCap: 1.20 },
+  j16:      { style: 'STRIKE_RATE',turnDragMul: 0.90, diveAccMul: 1.10, zoomClimbGravityMul: 0.89, highAlphaLiftBonus: 1.11, highAltRetention: 0.26, highAltCap: 1.21 },
+  f4e:      { style: 'VERTICAL',   turnDragMul: 0.98, diveAccMul: 1.14, zoomClimbGravityMul: 0.88, highAlphaLiftBonus: 0.98, highAltRetention: 0.24, highAltCap: 1.18 },
+  mig21:    { style: 'INTERCEPT',  turnDragMul: 1.01, diveAccMul: 1.12, zoomClimbGravityMul: 0.89, highAlphaLiftBonus: 1.04, highAltRetention: 0.22, highAltCap: 1.17 },
+  su75:     { style: 'HIGH_ALPHA', turnDragMul: 0.87, diveAccMul: 1.12, zoomClimbGravityMul: 0.87, highAlphaLiftBonus: 1.13, highAltRetention: 0.31, highAltCap: 1.23 },
+  mirage3:  { style: 'INTERCEPT',  turnDragMul: 1.03, diveAccMul: 1.11, zoomClimbGravityMul: 0.90, highAlphaLiftBonus: 1.06, highAltRetention: 0.22, highAltCap: 1.17 },
+  m2000:    { style: 'HIGH_ALPHA', turnDragMul: 0.91, diveAccMul: 1.06, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.14, highAltRetention: 0.24, highAltCap: 1.19 },
+  f35a_eur: { style: 'HIGH_ALPHA', turnDragMul: 0.89, diveAccMul: 1.07, zoomClimbGravityMul: 0.91, highAlphaLiftBonus: 1.12, highAltRetention: 0.25, highAltCap: 1.20 },
+  j7e:      { style: 'RATE',       turnDragMul: 0.89, diveAccMul: 1.06, zoomClimbGravityMul: 0.93, highAlphaLiftBonus: 1.06, highAltRetention: 0.19, highAltCap: 1.15 },
+  su47:     { style: 'HIGH_ALPHA', turnDragMul: 0.88, diveAccMul: 1.07, zoomClimbGravityMul: 0.90, highAlphaLiftBonus: 1.19, highAltRetention: 0.27, highAltCap: 1.21 },
+  f47:      { style: 'EXP_TOTAL',  turnDragMul: 0.82, diveAccMul: 1.17, zoomClimbGravityMul: 0.82, highAlphaLiftBonus: 1.16, highAltRetention: 0.37, highAltCap: 1.27 },
+  j50:      { style: 'EXP_ALPHA',  turnDragMul: 0.83, diveAccMul: 1.15, zoomClimbGravityMul: 0.84, highAlphaLiftBonus: 1.17, highAltRetention: 0.35, highAltCap: 1.26 },
+  pakdp:    { style: 'INTERCEPT',  turnDragMul: 0.95, diveAccMul: 1.22, zoomClimbGravityMul: 0.78, highAlphaLiftBonus: 1.04, highAltRetention: 0.42, highAltCap: 1.32 },
+  gcap:     { style: 'EXP_TOTAL',  turnDragMul: 0.83, diveAccMul: 1.16, zoomClimbGravityMul: 0.83, highAlphaLiftBonus: 1.15, highAltRetention: 0.36, highAltCap: 1.27 },
+  harrier_gr3: { style: 'HIGH_ALPHA', turnDragMul: 0.94, diveAccMul: 0.98, zoomClimbGravityMul: 0.96, highAlphaLiftBonus: 1.16, highAltRetention: 0.14, highAltCap: 1.10 },
+  harrier_na:  { style: 'HIGH_ALPHA', turnDragMul: 0.91, diveAccMul: 1.00, zoomClimbGravityMul: 0.94, highAlphaLiftBonus: 1.18, highAltRetention: 0.16, highAltCap: 1.12 },
+  harrier2p:   { style: 'HIGH_ALPHA', turnDragMul: 0.91, diveAccMul: 1.01, zoomClimbGravityMul: 0.94, highAlphaLiftBonus: 1.18, highAltRetention: 0.17, highAltCap: 1.13 },
+  // 신규 18기체 에너지전 프로필
+  a7d:            { style: 'STANDARD',   turnDragMul: 1.02, diveAccMul: 0.98, zoomClimbGravityMul: 1.00, highAlphaLiftBonus: 1.04, highAltRetention: 0.12, highAltCap: 1.06 },
+  f15e:           { style: 'VERTICAL',   turnDragMul: 0.94, diveAccMul: 1.11, zoomClimbGravityMul: 0.87, highAlphaLiftBonus: 1.06, highAltRetention: 0.28, highAltCap: 1.22 },
+  f8e:            { style: 'RATE',       turnDragMul: 0.95, diveAccMul: 1.05, zoomClimbGravityMul: 0.93, highAlphaLiftBonus: 1.07, highAltRetention: 0.21, highAltCap: 1.16 },
+  f14d:           { style: 'VERTICAL',   turnDragMul: 0.92, diveAccMul: 1.10, zoomClimbGravityMul: 0.88, highAlphaLiftBonus: 1.12, highAltRetention: 0.27, highAltCap: 1.21 },
+  a4m:            { style: 'HIGH_ALPHA', turnDragMul: 0.96, diveAccMul: 1.00, zoomClimbGravityMul: 0.96, highAlphaLiftBonus: 1.12, highAltRetention: 0.14, highAltCap: 1.10 },
+  a6e:            { style: 'STANDARD',   turnDragMul: 1.05, diveAccMul: 0.96, zoomClimbGravityMul: 1.02, highAlphaLiftBonus: 1.05, highAltRetention: 0.11, highAltCap: 1.05 },
+  su17m4:         { style: 'VERTICAL',   turnDragMul: 1.02, diveAccMul: 1.08, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.01, highAltRetention: 0.20, highAltCap: 1.15 },
+  yak38m:         { style: 'STANDARD',   turnDragMul: 1.04, diveAccMul: 0.97, zoomClimbGravityMul: 1.00, highAlphaLiftBonus: 1.05, highAltRetention: 0.12, highAltCap: 1.06 },
+  mig29kr:        { style: 'HIGH_ALPHA', turnDragMul: 0.91, diveAccMul: 1.07, zoomClimbGravityMul: 0.90, highAlphaLiftBonus: 1.15, highAltRetention: 0.24, highAltCap: 1.19 },
+  jaguar:         { style: 'STANDARD',   turnDragMul: 1.01, diveAccMul: 1.02, zoomClimbGravityMul: 0.97, highAlphaLiftBonus: 1.03, highAltRetention: 0.15, highAltCap: 1.10 },
+  tornado_ids:    { style: 'VERTICAL',   turnDragMul: 1.02, diveAccMul: 1.09, zoomClimbGravityMul: 0.91, highAlphaLiftBonus: 1.02, highAltRetention: 0.21, highAltCap: 1.16 },
+  tornado_gr4:    { style: 'VERTICAL',   turnDragMul: 1.00, diveAccMul: 1.10, zoomClimbGravityMul: 0.90, highAlphaLiftBonus: 1.04, highAltRetention: 0.22, highAltCap: 1.17 },
+  super_etendard: { style: 'STANDARD',   turnDragMul: 0.99, diveAccMul: 1.01, zoomClimbGravityMul: 0.98, highAlphaLiftBonus: 1.06, highAltRetention: 0.15, highAltCap: 1.10 },
+  q5e:            { style: 'VERTICAL',   turnDragMul: 1.01, diveAccMul: 1.04, zoomClimbGravityMul: 0.95, highAlphaLiftBonus: 1.02, highAltRetention: 0.17, highAltCap: 1.12 },
+  jh7a:           { style: 'VERTICAL',   turnDragMul: 1.01, diveAccMul: 1.07, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.02, highAltRetention: 0.20, highAltCap: 1.15 },
+  jh7a2:          { style: 'VERTICAL',   turnDragMul: 0.99, diveAccMul: 1.08, zoomClimbGravityMul: 0.91, highAlphaLiftBonus: 1.04, highAltRetention: 0.22, highAltCap: 1.16 },
+  j15:            { style: 'HIGH_ALPHA', turnDragMul: 0.92, diveAccMul: 1.07, zoomClimbGravityMul: 0.90, highAlphaLiftBonus: 1.16, highAltRetention: 0.25, highAltCap: 1.20 },
+  j15t:           { style: 'HIGH_ALPHA', turnDragMul: 0.90, diveAccMul: 1.09, zoomClimbGravityMul: 0.88, highAlphaLiftBonus: 1.17, highAltRetention: 0.27, highAltCap: 1.21 },
 };
 
 function getEnergyFightSpec(acOrKey) {
@@ -5863,7 +6727,7 @@ function getEnergyFightSpec(acOrKey) {
 }
 
 // 5) 초음속 비행 중 무장 발사 운동에너지 보너스 (요격기는 2.4배 적용!)
-const INTERCEPTOR_AC = ['mig31', 'mig31k'];
+const INTERCEPTOR_AC = ['mig31', 'mig31k', 'pakdp'];
 function isInterceptorAc(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
   return INTERCEPTOR_AC.includes(k);
@@ -5878,7 +6742,7 @@ function calcSupersonicLaunchBonus(acOrKey, spd, alt) {
   const M = (spd || 0) / soundSpd(alt || 0);
   if (M <= 1.02) return { active: false, M, bonusVel: 0, rangeMul: 1.0, dragCutT: 0, mul: 1.0 };
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
-  const roleMul = isInterceptorAc(k) ? 2.4 : (k === 'tu22' ? 1.5 : 1.0);
+  const roleMul = isInterceptorAc(k) ? 2.4 : ((k === 'tu22' || k === 'b1b') ? 1.5 : 1.0);
   const supM = clamp(M - 1.0, 0, 2.2);
   const bonusVel = Math.min(220, supM * 58 * roleMul);
   const rangeMul = 1.0 + Math.min(0.42, supM * 0.11 * roleMul);
@@ -5886,8 +6750,8 @@ function calcSupersonicLaunchBonus(acOrKey, spd, alt) {
   return { active: true, M, bonusVel, rangeMul, dragCutT, mul: roleMul };
 }
 
-// 6) 공격기(A-10C, Su-24M, Su-34) 전용: 파편 및 총탄 피해 30% 경감 + 지면효과 + 실측 기반 반동/롤모멘트 및 PAC 보완
-const ATTACK_AC = ['a10', 'ac130', 'su24', 'su34'];
+// 6) 공격기(A-10C, AC-130J, Su-24M, Su-25SM3, Su-34) 전용: 파편 및 총탄 피해 30% 경감 + 지면효과 + 실측 기반 반동/롤모멘트 및 PAC 보완
+const ATTACK_AC = ['a10', 'ac130', 'su24', 'su25sm3', 'su34'];
 function isAttackAc(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
   return ATTACK_AC.includes(k);
@@ -5917,17 +6781,56 @@ const GUN_BALLISTICS_SPEC = {
   'GIAT 30/M791':       { recoilN: 16000, xOff:  0.58, yOff: -0.25, vibFreq: 42,  vibPitch: 0.042, vibYaw: 0.048, desc: '16.0kN 우측 흡입구 하단 리볼버 포신' },
   'GAU-22/A':           { recoilN: 14000, xOff:  0.00, yOff: -0.68, vibFreq: 55,  vibPitch: 0.062, vibYaw: 0.038, desc: '14.0kN 동체 하부 건포드 (기수 하강 피치 모멘트)' },
   'M61':                { recoilN: 14700, xOff: -0.55, yOff: -0.12, vibFreq: 100, vibPitch: 0.036, vibYaw: 0.040, desc: '14.7kN (3,300 lbf) 20mm 6연장 발칸' },
+  'M61A1':              { recoilN: 14700, xOff: -0.55, yOff: -0.12, vibFreq: 100, vibPitch: 0.036, vibYaw: 0.040, desc: '14.7kN (3,300 lbf) 20mm 6연장 발칸' },
+  'M61A1 20mm':         { recoilN: 14700, xOff:  0.00, yOff: -0.35, vibFreq: 100, vibPitch: 0.038, vibYaw: 0.030, desc: '14.7kN 기수 하단 내장 M61A1 발칸' },
+  '20mm M61 HE':        { recoilN: 14700, xOff: -1.10, yOff: -0.40, vibFreq: 100, vibPitch: 0.025, vibYaw: 0.030, desc: '14.7kN 좌현 고정 20mm M61 HE' },
   'M61A2':              { recoilN: 14700, xOff:  0.75, yOff:  0.10, vibFreq: 100, vibPitch: 0.034, vibYaw: 0.038, desc: '14.7kN (3,300 lbf) 우측 날개 뿌리 경량 발칸' },
   'M61A2(X-40 varient)':{ recoilN: 16200, xOff:  0.00, yOff: -0.15, vibFreq: 110, vibPitch: 0.020, vibYaw: 0.020, desc: '16.2kN 중심선 내장 고속 발칸' },
+  'M197 20mm':          { recoilN:  6800, xOff: -0.45, yOff: -0.10, vibFreq:  50, vibPitch: 0.026, vibYaw: 0.028, desc: '6.8kN 20mm 3연장 경량 개틀링' },
+  '2x M39A2 20mm':      { recoilN:  9800, xOff:  0.00, yOff:  0.08, vibFreq:  50, vibPitch: 0.034, vibYaw: 0.022, desc: '9.8kN 기수 좌우 대칭 쌍열 20mm 리볼버' },
+  'GAU-22/A 25mm':      { recoilN: 14000, xOff: -0.58, yOff:  0.12, vibFreq:  55, vibPitch: 0.044, vibYaw: 0.036, desc: '14.0kN 좌측 주익 뿌리 내장 25mm 4연장' },
+  'BK-27 27mm':         { recoilN: 13800, xOff:  0.65, yOff: -0.18, vibFreq:  28, vibPitch: 0.040, vibYaw: 0.044, desc: '13.8kN 우측 주익 뿌리 27mm 리볼버' },
+  'DEFA 552 30mm ×2':   { recoilN: 17600, xOff:  0.00, yOff: -0.30, vibFreq:  40, vibPitch: 0.052, vibYaw: 0.026, desc: '17.6kN 하부 복부 쌍열 30mm 리볼버' },
+  'DEFA 554 30mm ×2':   { recoilN: 18400, xOff:  0.00, yOff: -0.28, vibFreq:  42, vibPitch: 0.048, vibYaw: 0.024, desc: '18.4kN 하부 복부 고속 쌍열 30mm 리볼버' },
+  'GSh-23L 23mm':       { recoilN: 16200, xOff:  0.00, yOff: -0.36, vibFreq:  56, vibPitch: 0.050, vibYaw: 0.028, desc: '16.2kN 동체 하부 쌍열 23mm 기관포' },
+  'GSh-23':             { recoilN: 15500, xOff:  0.00, yOff:  0.20, vibFreq:  55, vibPitch: 0.015, vibYaw: 0.015, desc: '15.5kN 후방 방어 터렛 23mm' },
+  'GSh-30-2':           { recoilN: 24500, xOff: -0.28, yOff: -0.40, vibFreq:  50, vibPitch: 0.058, vibYaw: 0.040, desc: '24.5kN 좌측 기수 하부 쌍열 30mm (PAC 보정)' },
+  'GSh-30-1 30mm':      { recoilN: 14200, xOff:  0.85, yOff:  0.10, vibFreq:  30, vibPitch: 0.048, vibYaw: 0.065, desc: '14.2kN 우측 스트레이크 비대칭 30mm' },
+  'Type 23-3 23mm':     { recoilN: 16000, xOff: -0.35, yOff: -0.32, vibFreq:  54, vibPitch: 0.044, vibYaw: 0.036, desc: '16.0kN 좌측 흡입구 하단 쌍열 23mm' },
+  'Type 30-1 30mm':     { recoilN: 13500, xOff:  0.32, yOff: -0.28, vibFreq:  30, vibPitch: 0.046, vibYaw: 0.042, desc: '13.5kN 우측 하부 30mm 리볼버' },
+  'GIAT 30/M791(CFA-44 varient)': { recoilN: 16000, xOff: 0.50, yOff: -0.20, vibFreq: 45, vibPitch: 0.026, vibYaw: 0.028, desc: '16.0kN 실험형 고속 30mm 리볼버' },
+  'Dual HGP':           { recoilN: 19500, xOff:  0.00, yOff: -0.10, vibFreq:  60, vibPitch: 0.022, vibYaw: 0.020, desc: '19.5kN 중심선 대칭 쌍열 중기관포' },
+  'M61A2 20mm':         { recoilN: 14700, xOff:  0.65, yOff:  0.10, vibFreq: 100, vibPitch: 0.026, vibYaw: 0.030, desc: '14.7kN 스텔스 도어 내장 경량 20mm 6연장 발칸' },
+  'Type 30-2 30mm':     { recoilN: 14400, xOff:  0.55, yOff: -0.14, vibFreq:  28, vibPitch: 0.038, vibYaw: 0.044, desc: '14.4kN 6세대 람다익 스텔스 도어 내장 30mm 기관포' },
+  'GSh-30-1M 30mm':     { recoilN: 14600, xOff:  0.72, yOff:  0.08, vibFreq:  28, vibPitch: 0.040, vibYaw: 0.050, desc: '14.6kN 초고속 요격기 내장 개량형 30mm 기관포' },
+  'BK-27M 27mm':        { recoilN: 13800, xOff:  0.62, yOff: -0.16, vibFreq:  28, vibPitch: 0.034, vibYaw: 0.038, desc: '13.8kN 6세대 유럽 대형기 내장 개량 27mm 리볼버' },
+  'ADEN 30mm x2':       { recoilN: 16800, xOff:  0.00, yOff: -0.44, vibFreq:  40, vibPitch: 0.052, vibYaw: 0.022, desc: '16.8kN 동체 하부 대칭 쌍열 30mm 리볼버 건포드' },
+  'GAU-12/U 25mm':      { recoilN: 18200, xOff: -0.34, yOff: -0.46, vibFreq:  60, vibPitch: 0.054, vibYaw: 0.034, desc: '18.2kN 동체 좌하단 25mm 5연장 이퀄라이저 건포드' },
+  'Colt Mk 12 20mm x4': { recoilN: 15200, xOff:  0.00, yOff: -0.22, vibFreq:  66, vibPitch: 0.044, vibYaw: 0.024, desc: '15.2kN 기수 좌우 대칭 4연장 20mm 리볼버 기관포' },
+  'Colt Mk 12 20mm x2': { recoilN:  8200, xOff:  0.00, yOff: -0.14, vibFreq:  34, vibPitch: 0.034, vibYaw: 0.020, desc: '8.2kN 주익 뿌리 대칭 2문 20mm 기관포' },
+  'NR-30 30mm x2':      { recoilN: 19600, xOff:  0.00, yOff: -0.18, vibFreq:  30, vibPitch: 0.056, vibYaw: 0.024, desc: '19.6kN 주익 뿌리 대칭 쌍열 30mm 대구경 기관포' },
+  'BK-27 27mm x2':      { recoilN: 24200, xOff:  0.00, yOff: -0.30, vibFreq:  56, vibPitch: 0.048, vibYaw: 0.022, desc: '24.2kN 기수 하부 대칭 쌍열 27mm 마우저 리볼버' },
+  'DEFA 553 30mm x2':   { recoilN: 18000, xOff:  0.00, yOff: -0.32, vibFreq:  42, vibPitch: 0.050, vibYaw: 0.024, desc: '18.0kN 동체 하부 대칭 쌍열 30mm 리볼버' },
+  'PLSL 펄스 레이저':   { recoilN:     0, xOff:  0.00, yOff: -0.06, vibFreq:   0, vibPitch: 0.000, vibYaw: 0.000, isPlsl: true, speed: 2600, maxRange: 2800, cloudAtten: 0.45, desc: '무반동 고출력 펄스 레이저 고정 기총 · 탄속 2,600m/s · 사거리 2.8km' },
+  'Type 23-2K 23mm x2': { recoilN: 14800, xOff:  0.00, yOff: -0.16, vibFreq:  46, vibPitch: 0.042, vibYaw: 0.022, desc: '14.8kN 주익 뿌리 대칭 쌍열 23mm 기관포' },
 };
 
-// 기체별 실제 기관포 장착 위치 세부 오버라이드 (M61 계열 기체별 장착 위치 고증 반영)
+// 기체별 실제 기관포 장착 위치 세부 오버라이드 (실기 장착 위치 고증 반영)
 const AC_GUN_MOUNT_OVERRIDE = {
-  f16:  { xOff: -0.62, yOff: -0.15 }, // F-16: 좌측 스트레이크 하단 장착
-  f16v: { xOff: -0.62, yOff: -0.15 },
-  f15:  { xOff:  0.92, yOff:  0.12 }, // F-15: 우측 날개 뿌리 장착
-  f15ex:{ xOff:  0.92, yOff:  0.12 },
-  f18:  { xOff:  0.00, yOff:  0.28 }, // F/A-18E: 기수 레이돔 상단 정중앙 장착
+  f16:      { xOff: -0.62, yOff: -0.15 }, // F-16: 좌측 스트레이크 하단 장착
+  f16v:     { xOff: -0.62, yOff: -0.15 },
+  kf16u:    { xOff: -0.62, yOff: -0.15 },
+  f15:      { xOff:  0.92, yOff:  0.12 }, // F-15: 우측 날개 뿌리 장착
+  f15ex:    { xOff:  0.92, yOff:  0.12 },
+  f15k:     { xOff:  0.92, yOff:  0.12 },
+  f15k_upg: { xOff:  0.92, yOff:  0.12 },
+  f18:      { xOff:  0.00, yOff:  0.28 }, // F/A-18E: 기수 레이돔 상단 정중앙 장착
+  kf21:     { xOff: -0.68, yOff:  0.12 }, // KF-21: 좌측 흡입구 상부 내장
+  kf21_b2:  { xOff: -0.68, yOff:  0.12 },
+  kf21_b3:  { xOff: -0.68, yOff:  0.12 },
+  f4e:      { xOff:  0.00, yOff: -0.35 }, // F-4E: 기수 하단 내장 M61A1
+  f35a_eur: { xOff: -0.58, yOff:  0.14 }, // F-35A: 좌측 주익 뿌리 내장 GAU-22/A
+  su25sm3:  { xOff: -0.28, yOff: -0.40 }, // Su-25SM3: 좌측 기수 하부 GSh-30-2
 };
 
 function getGunBallisticsSpec(ac, hasGunPod) {
@@ -5938,7 +6841,7 @@ function getGunBallisticsSpec(ac, hasGunPod) {
 }
 
 // 7) 실험기 조종면 반응지연 없음 (Zero Control Surface Lag)
-const ZERO_CONTROL_LAG_AC = ['x40', 'cfa44', 'pwmk1'];
+const ZERO_CONTROL_LAG_AC = ['x40', 'cfa44', 'pwmk1', 'adfx02'];
 function hasZeroControlLag(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
   return ZERO_CONTROL_LAG_AC.includes(k);
@@ -6015,7 +6918,9 @@ if (typeof WPN_FLAVOR !== 'undefined') {
 // =====================================================================
 const SUBSYS_SPEC = {
   threshold: 0.30,                // 30% 손상부터 성능 저하 시작 (0~30% 구간은 정상 작동)
-  nonAesaRadarFailProb: 0.12,     // 비AESA 레이더 기체가 레이돔에 유효 타격(>=4 dmg)을 입었을 때 즉시 고장날 확률 (12%)
+  abBlockRatio: 0.60,             // 개별 엔진 60% 이상 손상 시 해당 엔진의 애프터버너 점화 차단 (쌍발기는 정상 쪽 엔진 AB 독립 점화 가능)
+  repairReviveRatio: 0.50,        // 기지 2단계 수리 중 완파(dead) 부위는 손상률이 50% 미만으로 회복될 때 비로소 복구 해제
+  nonAesaRadarFailProb: 0.12,     // 비AESA 레이더 기체가 레이돔에 유효 타격(>=3.5 dmg)을 입었을 때 즉시 고장날 확률 (12%)
   liftingBodyMinSpdKt: 255,       // 리프팅 바디 기체가 편익(한쪽 날개 완파) 상태에서 스핀 없이 버틸 수 있는 최소 속도(kt)
   rearmHoldT: 4.0,                // 1단계: 무장·연료·기만체 긴급 보급 소요 시간 (4.0초 후 즉시 이륙 가능)
   // 기체 기본 내구도(ac.hp) 대비 각 부위의 최대 내구도 비율 (단일 HP가 사라지므로 각 부위가 실제 물리적 내구도를 담당)
@@ -6040,10 +6945,21 @@ const SUBSYS_SPEC = {
     engR:     4.0,
     cockpit:  0.0,                // 조종석(파일럿 부상)은 기지 수리 불가
   },
-  // 리프팅 바디(동체 양력 비중이 높은 광폭 동체) 적용 기체 목록
-  liftingBodyAc: ['f15', 'f15ex', 'su27', 'su33', 'su35', 'f22', 'su57', 'cfa44', 'x40', 'pwmk1'],
-  // 단발 엔진 기체 목록 (좌/우 엔진 구분 없이 단일 엔진으로 동작하되 내부적으로 engL/engR 동기화)
-  singleEngineAc: ['f16', 'f16v', 'f35c', 'f35b', 'f35c_nuke'],
+  // 리프팅 바디(동체 양력 비중이 높은 광폭 동체) 적용 기체 목록 (F-15/Su-27·34·J-16/5세대·KF-21·가상기)
+  liftingBodyAc: [
+    'f15', 'f15ex', 'f15k', 'f15k_upg',
+    'su27', 'su33', 'su34', 'su35', 'j16',
+    'f22', 'su57', 'j20', 'kf21', 'kf21_b2', 'kf21_b3',
+    'cfa44', 'x40', 'pwmk1', 'adfx02',
+  ],
+  // 단발 엔진 기체 목록 (총 14기 — 좌/우 엔진 구분 없이 단일 엔진으로 동작하되 내부적으로 engL/engR 동기화)
+  singleEngineAc: [
+    'f16', 'f16v', 'kf16u',
+    'f35c', 'f35b', 'f35c_nuke', 'f35a_eur',
+    'fa50', 'j10c', 'mig21', 'j7e', 'su75', 'mirage3', 'm2000',
+    'harrier_gr3', 'harrier_na', 'harrier2p',
+    'a7d', 'f8e', 'a4m', 'su17m4', 'yak38m', 'super_etendard',
+  ],
 };
 
 function isLiftingBodyAc(acOrKey) {
@@ -6056,6 +6972,10 @@ function isSingleEngineAc(acOrKey) {
 }
 function isAesaRadarAc(ac) {
   if (!ac || ac.noRadar) return false;
+  if (typeof getRadarProfile === 'function') {
+    const prof = getRadarProfile(ac);
+    if (prof && prof.gen) return prof.gen === 'AESA';
+  }
   return (ac.maxStt && ac.maxStt > 1) || (ac.sttPeriphery && ac.sttPeriphery > 0);
 }
 // 손상률 D (0~1) -> 30%부터 100%까지 0.0 ~ 1.0으로 선형 증가하는 성능 저하 계수 S
@@ -6117,7 +7037,7 @@ const JETTISON_SPEC = {
 
 const TFR_SPEC = {
   targetAGL: 100,               // 가동 시 모든 지형·해상에서 지면 위 AGL 100m 자동 유지
-  capableAc: ['su24', 'su34', 'x40', 'cfa44', 'pwmk1'], // Su-24M, Su-34 및 모든 가상 기체(X-40, CFA-44, PW-Mk.I)만 탑재
+  capableAc: ['su24', 'su34', 'b1b', 'f15', 'f15e', 'f15ex', 'f15k', 'f15k_upg', 'rafale', 'rafale_f5', 'tornado_ids', 'tornado_gr4', 'x40', 'cfa44', 'pwmk1', 'adfx02'], // 실기 내장·전용 포드 TFR + 가상 실험기 4종 (총 16기)
   turnBoost: 1.24,              // TFR 가동 중 선회력(피치·롤·요 응답 및 유도 양력) 24% 보정
   aoaStallBonusDeg: 5.5,        // TFR 컴퓨터 받음각(AoA) 자동 보정: 실속 임계각 +5.5° 확장 및 고받음각 양력 붕괴 억제로 실속 위험 대폭 감소
   lookAheadSteps: 18,           // 전방 3D 리본 띠 샘플링 구간 수
@@ -6138,20 +7058,23 @@ function canEquipDropTank(acOrKey, mission) {
 
 if (typeof WPN_FLAVOR !== 'undefined') {
   WPN_FLAVOR['DROP_TANK'] = {
-    title: 'External Drop Fuel Tanks (2 x 300/600 gal)',
-    sub: '외부 보조 연료탱크',
+    title: 'External Drop Fuel Tanks',
+    sub: '외부 보조 연료탱크 · 항속거리 연장 · 비상 투하 대응',
     lines: [
-      '주익 내측 파일런에 장착되는 총 4,000파운드 용량의 외부 보조 연료탱크 2기.',
-      '출격 후 내부 연료보다 외부 보조 연료탱크의 연료를 최우선으로 소모하므로, 애프터버너를 켜고 초음속으로 전장에 돌입한 뒤 교전 직전 J키를 길게 눌러 빈 탱크를 투하하면 항력과 중량 페널티 없이 만충된 내부 연료로 도그파이트를 시작할 수 있다.'
+      '장거리 침투와 고속 애프터버너 순항을 지원하기 위해 주익 습식 파일런에 장착되는 외부 보조 연료탱크.',
+      '출격 후 기체 내부 연료보다 외부 보조 연료탱크의 연료를 최우선으로 소모하므로, 전장까지 애프터버너로 빠르게 접근하면서도 내부 전투 연료를 온전히 보존할 수 있다.',
+      '공중전 돌입 직전 J키를 길게 눌러 빈 탱크를 투하하면 외부 항력과 중량, 레이더 반사 면적 페널티를 즉시 제거하고 만충된 내부 연료 상태로 최상의 기동성을 발휘한다.',
+      '별칭은 투하식 연료조를 뜻하는 「드롭 탱크(Drop Tank)」.'
     ]
   };
   WPN_FLAVOR['TFR'] = {
-    title: 'TFR (Terrain-Following Radar System)',
-    sub: 'AGL 100m 자동 초저공 지형추적 비행 & 최적 진입 리본 가이드 (\\ 키 또는 Numpad 0 토글)',
+    title: 'Terrain-Following Radar',
+    sub: 'AGL 100m 자동 초저공 지형추적 비행 · 전술 지도 핑 목적지 자동 유도',
     lines: [
-      'Su-24M, Su-34 전술타격기 및 가상 실험기(X-40, CFA-44, PW-Mk.I)에만 탑재된 지형추적 자동비행 컴퓨터.',
-      '가동 시 전방 산악·협곡·계곡 지형을 실시간 스캔하여 모든 지점에서 지면 위 100m를 자동으로 유지하며, 비행제어 컴퓨터의 받음각 및 선회력 보정을 받아 급격한 지형 회피 중에도 실속 위험이 극히 적다.',
-      'HUD와 전방 3D 공간에 기체 날개폭 크기의 「최적 진입 경로 띠」가 투영되며, 산능선 우회나 협곡 코너로 인해 롤 선회가 필요한 구간에서는 띠 자체가 최적 진입 각도로 휘어지고 기울어져 직관적인 초저공 돌파 가이드를 제공한다.'
+      'B-1B, F-15E·K·EX, Rafale, Su-24M, Su-34 및 차세대 실험기 등 저공 침투 능력이 검증된 13개 기체에 탑재되는 자동 지형추적 비행 시스템.',
+      '가동 시 전방 산악·협곡 지형을 실시간 스캔해 모든 지점에서 지면 위 100m 고도를 자동으로 유지하며, 비행제어 보정을 통해 급격한 지형 추종 중에도 실속 위험을 크게 낮춘다.',
+      '전방 3D 공간에 기체 폭 크기의 「최적 진입 경로 띠」를 투영하여 선회 각도를 직관적으로 안내하며, M키 전술 지도에서 좌클릭으로 핑을 찍으면 해당 위치를 최종 목적지로 삼아 리본 경로가 자동 유도된다.',
+      '약칭은 지형추적 레이더를 뜻하는 「TFR」.'
     ]
   };
 }
@@ -6383,77 +7306,103 @@ const MISSION9 = {
   resupplyLineZ: -8000,               // 남쪽 공중 재보급 라인 (특이사항: 조종석 포함 전 부위 100% 완전 수리 제공!)
   resupplyHalfX: 28000,
   resupplyCooldown: 12,
+  // 임무 시작 30초 후 스타우로스 첫 발사 시네마틱 컷신 트리거 시각 (초)
+  introCutsceneDelay: 30.0,
   // 스타우로스(Stauros) 다탄두 순항미사일 주기적 장전·발사 연출 주기 (초)
-  staurosInterval: 52.0,
-  // 저연사 대구경 대공포(AA GUN / FLAK GUN) 제원 (SAM 없음)
+  staurosInterval: 56.0,
+  // 저연사 대구경 대공포(AA GUN / FLAK GUN) 제원 (SAM 없음 — 24문 확장 배치에 맞춰 발사 위상 분산)
   lowRateAag: {
-    rate: 4.2,                        // 일반 대공포(18발/s)보다 훨씬 느린 저연사 대구경 대공포
-    burstOn: 1.6,
-    burstOff: 0.9,
+    rate: 3.4,                        // 일반 대공포(18발/s)보다 훨씬 느린 저연사 대구경 대공포
+    burstOn: 1.5,
+    burstOff: 1.25,
     muzzle: 1080,
-    dmg: 5.5,
-    sigma: 0.014,
-    range: 5200,
-    life: 5.5,
+    dmg: 5.0,
+    sigma: 0.015,
+    range: 5600,
+    life: 5.6,
   },
-  // 중앙 하부 탄두 운반 통로(Lower Warhead Conveyor Trench) 규격 — 남쪽 ENTRY(z=21040) -> 북쪽 출구(z=22940) 완전 관통형 (영상 16:28~17:02)
+  // 중앙 하부 탄두 운반 통로(Lower Warhead Conveyor Trench) 규격 — 남쪽 ENTRY(cz-1300) -> 북쪽 출구(cz+1300) 2.6km 완전 관통형
   trench: {
-    halfW: 54,                        // 폭 108m (A-10C, X-40 등 모든 기체 여유 통과)
-    floorY: 14,                       // 바닥 컨베이어 레일 높이 14m
-    ceilY: 78,                        // 상부 천장 크로스빔 하단 높이 78m (유효 높이 64m)
-    zStart: 21040,                    // 남쪽 진입구 [ENTRY] (cz - 960)
-    zEnd: 22940,                      // 북쪽 탈출구 (cz + 940, 뒤가 완전히 비어 있어 직진 탈출 가능!)
+    halfW: 60,                        // 폭 120m (A-10C, X-40 등 모든 기체 여유 통과)
+    floorY: 16,                       // 바닥 컨베이어 레일 높이 16m
+    ceilY: 88,                        // 상부 천장 크로스빔 하단 높이 88m (유효 높이 72m)
+    zStart: 20700,                    // 남쪽 진입구 [ENTRY] (cz - 1300)
+    zEnd: 23300,                      // 북쪽 탈출구 (cz + 1300, 뒤가 완전히 비어 있어 직진 탈출 가능!)
   },
-  // 상부 초대형 육각 레일건 주포신 배럴(Hexagonal Main Barrel Tunnel) 규격 — 7열 A-프레임 마스트에 매달려 전방 해상으로 길게 돌출 (영상 05:10, 17:30~17:52)
+  // 상부 초대형 경사 육각 레일건 주포신 배럴(Sloped Hexagonal Main Barrel) — 13도 상향 경사, 길이 3,800m, 12쌍 방사형 지지 철골!
   barrel: {
-    halfW: 58,                        // 내부 통로 폭 116m (A-10C, X-40, Tu-22M3까지 모두 진입 가능)
-    floorY: 128,                      // 주포신 내부 바닥 높이 128m (하부 통로 천장 위에 공중 부양 현수된 구조!)
-    ceilY: 206,                       // 주포신 내부 천장 높이 206m (유효 높이 78m)
-    zMouth: 20580,                    // 남쪽 육각형 포구(Muzzle) [ENTRY] 진입부 (cz - 1420)
-    zBreech: 22680,                   // 포신 깊숙한 후미 코어(CORE) 위치 (cz + 680)
+    originRel: [0, 165, 1250],        // 후미 약실 기점(하부 통로 천장 y=88m 위에서 시작)
+    length: 3800,                     // 총 포신 길이 3,800m (참고 이미지 비율 고증)
+    pitchDeg: 13.0,                   // 남쪽(-Z) 포구 방향 13° 완만 상향 경사 (포구 고도 ~1,020m)
+    halfW: 68,                        // 내부 통로 폭 136m (대형 기체도 안정적 진입)
+    halfH: 46,                        // 내부 통로 높이 92m
+    wallThick: 22,                    // 외벽 장갑 두께 22m
+    coreS: 260,                       // 후미 약실 내부 중심 코어 위치 (s = 260m)
+    floorY: 119,                      // 호환용 기준 바닥 높이 (약실 기점 하단)
+    ceilY: 211,                       // 호환용 기준 천장 높이 (약실 기점 상단)
+    zMouth: 19547,                    // 남쪽 고공 포구(Muzzle) 중심 Z (cz + 1250 - 3800*cos13°)
+    yMouth: 1020,                     // 남쪽 고공 포구(Muzzle) 중심 Y (165 + 3800*sin13°)
+    zBreech: 22997,                   // 후미 코어 중심 Z (cz + 1250 - 260*cos13°)
+    yBreech: 223,                     // 후미 코어 중심 Y (165 + 260*sin13°)
   },
   parts: [
-    // [Phase 1-A] 노출된 일반 주 냉각 장치 4기 (SHIELDING 커버 없음 — 모든 방향에서 타격 가능, 각 500 HP, 영상 06:28)
-    { key: 'COOL_1',  name: 'COOLING UNIT #1',  label: '좌현 전방 노출 냉각장치 #1', partType: 'coolingUnit', covered: false, relPos: [-104, 42, -560], hp: 500, radius: 24 },
-    { key: 'COOL_2',  name: 'COOLING UNIT #2',  label: '우현 전방 노출 냉각장치 #2', partType: 'coolingUnit', covered: false, relPos: [ 104, 42, -560], hp: 500, radius: 24 },
-    { key: 'COOL_3',  name: 'COOLING UNIT #3',  label: '좌현 후방 노출 냉각장치 #3', partType: 'coolingUnit', covered: false, relPos: [-104, 42,  480], hp: 500, radius: 24 },
-    { key: 'COOL_4',  name: 'COOLING UNIT #4',  label: '우현 후방 노출 냉각장치 #4', partType: 'coolingUnit', covered: false, relPos: [ 104, 42,  480], hp: 500, radius: 24 },
+    // [Phase 1-A] 노출된 일반 주 냉각 장치 4기 (SHIELDING 커버 없음 — 모든 방향에서 타격 가능, 각 500 HP)
+    { key: 'COOL_1',  name: 'COOLING UNIT #1',  label: '좌현 전방 노출 냉각장치 #1', partType: 'coolingUnit', covered: false, relPos: [-148, 52, -960], hp: 500, radius: 28 },
+    { key: 'COOL_2',  name: 'COOLING UNIT #2',  label: '우현 전방 노출 냉각장치 #2', partType: 'coolingUnit', covered: false, relPos: [ 148, 52, -960], hp: 500, radius: 28 },
+    { key: 'COOL_3',  name: 'COOLING UNIT #3',  label: '좌현 후방 노출 냉각장치 #3', partType: 'coolingUnit', covered: false, relPos: [-148, 52,  860], hp: 500, radius: 28 },
+    { key: 'COOL_4',  name: 'COOLING UNIT #4',  label: '우현 후방 노출 냉각장치 #4', partType: 'coolingUnit', covered: false, relPos: [ 148, 52,  860], hp: 500, radius: 28 },
 
-    // [Phase 1-B] 방어벽(SHIELDING)이 씌워진 주 냉각 장치 6기 (위에서 떨어지는 공격은 SHIELDING에 막힘 -> SHIELDING을 먼저 파괴하거나 저고도 측면 사격! 각 500 HP, 영상 08:48, 12:36)
-    { key: 'COOL_5',  name: 'COOLING UNIT #5 [SHIELDED]',  label: '좌현 1번 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_5',  relPos: [-104, 38, -300], hp: 500, radius: 24 },
-    { key: 'COOL_6',  name: 'COOLING UNIT #6 [SHIELDED]',  label: '우현 1번 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_6',  relPos: [ 104, 38, -300], hp: 500, radius: 24 },
-    { key: 'COOL_7',  name: 'COOLING UNIT #7 [SHIELDED]',  label: '좌현 중앙 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_7',  relPos: [-104, 38,  -40], hp: 500, radius: 24 },
-    { key: 'COOL_8',  name: 'COOLING UNIT #8 [SHIELDED]',  label: '우현 중앙 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_8',  relPos: [ 104, 38,  -40], hp: 500, radius: 24 },
-    { key: 'COOL_9',  name: 'COOLING UNIT #9 [SHIELDED]',  label: '좌현 2번 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_9',  relPos: [-104, 38,  220], hp: 500, radius: 24 },
-    { key: 'COOL_10', name: 'COOLING UNIT #10 [SHIELDED]', label: '우현 2번 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_10', relPos: [ 104, 38,  220], hp: 500, radius: 24 },
+    // [Phase 1-B] 방어벽(SHIELDING)이 씌워진 주 냉각 장치 6기 (위에서 떨어지는 공격은 SHIELDING에 막힘 -> SHIELDING을 먼저 파괴하거나 저고도 측면 사격! 각 500 HP)
+    { key: 'COOL_5',  name: 'COOLING UNIT #5 [SHIELDED]',  label: '좌현 1번 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_5',  relPos: [-148, 48, -520], hp: 500, radius: 28 },
+    { key: 'COOL_6',  name: 'COOLING UNIT #6 [SHIELDED]',  label: '우현 1번 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_6',  relPos: [ 148, 48, -520], hp: 500, radius: 28 },
+    { key: 'COOL_7',  name: 'COOLING UNIT #7 [SHIELDED]',  label: '좌현 중앙 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_7',  relPos: [-148, 48,  -80], hp: 500, radius: 28 },
+    { key: 'COOL_8',  name: 'COOLING UNIT #8 [SHIELDED]',  label: '우현 중앙 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_8',  relPos: [ 148, 48,  -80], hp: 500, radius: 28 },
+    { key: 'COOL_9',  name: 'COOLING UNIT #9 [SHIELDED]',  label: '좌현 2번 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_9',  relPos: [-148, 48,  360], hp: 500, radius: 28 },
+    { key: 'COOL_10', name: 'COOLING UNIT #10 [SHIELDED]', label: '우현 2번 냉각장치 [SHIELDING 보호]', partType: 'coolingUnit', covered: true, coverKey: 'COV_10', relPos: [ 148, 48,  360], hp: 500, radius: 28 },
 
-    // [상부 방어벽(SHIELDING) 6기] 원작(영상 08:50, 12:38)과 동일하게 300 HP — 파괴하면 아래쪽 COOLING UNIT이 완전히 노출됨!
-    { key: 'COV_5',   name: 'SHIELDING #5',   label: '좌현 1번 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_5',  relPos: [-104, 64, -300], hp: 300, radius: 26 },
-    { key: 'COV_6',   name: 'SHIELDING #6',   label: '우현 1번 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_6',  relPos: [ 104, 64, -300], hp: 300, radius: 26 },
-    { key: 'COV_7',   name: 'SHIELDING #7',   label: '좌현 중앙 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_7',  relPos: [-104, 64,  -40], hp: 300, radius: 26 },
-    { key: 'COV_8',   name: 'SHIELDING #8',   label: '우현 중앙 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_8',  relPos: [ 104, 64,  -40], hp: 300, radius: 26 },
-    { key: 'COV_9',   name: 'SHIELDING #9',   label: '좌현 2번 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_9',  relPos: [-104, 64,  220], hp: 300, radius: 26 },
-    { key: 'COV_10',  name: 'SHIELDING #10',  label: '우현 2번 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_10', relPos: [ 104, 64,  220], hp: 300, radius: 26 },
+    // [상부 방어벽(SHIELDING) 6기] 각 300 HP — 파괴하면 아래쪽 COOLING UNIT이 완전히 노출됨!
+    { key: 'COV_5',   name: 'SHIELDING #5',   label: '좌현 1번 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_5',  relPos: [-148, 80, -520], hp: 300, radius: 30 },
+    { key: 'COV_6',   name: 'SHIELDING #6',   label: '우현 1번 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_6',  relPos: [ 148, 80, -520], hp: 300, radius: 30 },
+    { key: 'COV_7',   name: 'SHIELDING #7',   label: '좌현 중앙 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_7',  relPos: [-148, 80,  -80], hp: 300, radius: 30 },
+    { key: 'COV_8',   name: 'SHIELDING #8',   label: '우현 중앙 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_8',  relPos: [ 148, 80,  -80], hp: 300, radius: 30 },
+    { key: 'COV_9',   name: 'SHIELDING #9',   label: '좌현 2번 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_9',  relPos: [-148, 80,  360], hp: 300, radius: 30 },
+    { key: 'COV_10',  name: 'SHIELDING #10',  label: '우현 2번 냉각장치 방어벽 [SHIELDING]', partType: 'coolingCover', targetCoolKey: 'COOL_10', relPos: [ 148, 80,  360], hp: 300, radius: 30 },
 
-    // [저연사 대공포(AA GUN / FLAK GUN) 12문] 영상 06:28처럼 양현 외곽 성벽·내측 냉각 둑·주포신 상부에 배치 (SAM 없음, 각 160 HP)
-    { key: 'C_AA1',  name: 'AA GUN L1',   label: '좌현 외곽 성벽 대공포 L1', partType: 'chandAag', relPos: [-300, 68, -620], hp: 160, radius: 16 },
-    { key: 'C_AA2',  name: 'AA GUN R1',   label: '우현 외곽 성벽 대공포 R1', partType: 'chandAag', relPos: [ 300, 68, -620], hp: 160, radius: 16 },
-    { key: 'C_AA3',  name: 'AA GUN L2',   label: '좌현 외곽 성벽 대공포 L2', partType: 'chandAag', relPos: [-300, 68, -180], hp: 160, radius: 16 },
-    { key: 'C_AA4',  name: 'AA GUN R2',   label: '우현 외곽 성벽 대공포 R2', partType: 'chandAag', relPos: [ 300, 68, -180], hp: 160, radius: 16 },
-    { key: 'C_AA5',  name: 'AA GUN L3',   label: '좌현 외곽 성벽 대공포 L3', partType: 'chandAag', relPos: [-300, 68,  260], hp: 160, radius: 16 },
-    { key: 'C_AA6',  name: 'AA GUN R3',   label: '우현 외곽 성벽 대공포 R3', partType: 'chandAag', relPos: [ 300, 68,  260], hp: 160, radius: 16 },
-    { key: 'C_AA7',  name: 'FLAK GUN L4', label: '좌현 내측 통로 대공포 L4', partType: 'chandAag', relPos: [-104, 72, -820], hp: 160, radius: 16 },
-    { key: 'C_AA8',  name: 'FLAK GUN R4', label: '우현 내측 통로 대공포 R4', partType: 'chandAag', relPos: [ 104, 72, -820], hp: 160, radius: 16 },
-    { key: 'C_AA9',  name: 'FLAK GUN L5', label: '좌현 후미 요새 대공포 L5', partType: 'chandAag', relPos: [-190, 158, 620], hp: 160, radius: 16 },
-    { key: 'C_AA10', name: 'FLAK GUN R5', label: '우현 후미 요새 대공포 R5', partType: 'chandAag', relPos: [ 190, 158, 620], hp: 160, radius: 16 },
-    { key: 'C_AA11', name: 'BARREL AA 1', label: '주포신 상부 대공포 1',     partType: 'chandAag', relPos: [   0, 220, -520], hp: 160, radius: 16 },
-    { key: 'C_AA12', name: 'BARREL AA 2', label: '주포신 상부 대공포 2',     partType: 'chandAag', relPos: [   0, 220,  120], hp: 160, radius: 16 },
+    // [저연사 대공포(AA GUN / FLAK GUN) 24문 증설] V자 외곽 성벽·내측 냉각 둑·통로 입구·후미 요새·경사 주포신 등줄기에 입체 배치 (SAM 없음, 각 160 HP)
+    // 1) 좌·우 외곽 V-윙 방파 성벽 10문 (전방 -> 후방 5쌍)
+    { key: 'C_AA1',  name: 'AA GUN L1',    label: '좌현 외곽 성벽 대공포 L1', partType: 'chandAag', relPos: [-560, 74, -1420], hp: 160, radius: 18 },
+    { key: 'C_AA2',  name: 'AA GUN R1',    label: '우현 외곽 성벽 대공포 R1', partType: 'chandAag', relPos: [ 560, 74, -1420], hp: 160, radius: 18 },
+    { key: 'C_AA3',  name: 'AA GUN L2',    label: '좌현 외곽 성벽 대공포 L2', partType: 'chandAag', relPos: [-545, 78,  -780], hp: 160, radius: 18 },
+    { key: 'C_AA4',  name: 'AA GUN R2',    label: '우현 외곽 성벽 대공포 R2', partType: 'chandAag', relPos: [ 545, 78,  -780], hp: 160, radius: 18 },
+    { key: 'C_AA5',  name: 'AA GUN L3',    label: '좌현 외곽 성벽 대공포 L3', partType: 'chandAag', relPos: [-530, 82,  -120], hp: 160, radius: 18 },
+    { key: 'C_AA6',  name: 'AA GUN R3',    label: '우현 외곽 성벽 대공포 R3', partType: 'chandAag', relPos: [ 530, 82,  -120], hp: 160, radius: 18 },
+    { key: 'C_AA7',  name: 'AA GUN L4',    label: '좌현 외곽 성벽 대공포 L4', partType: 'chandAag', relPos: [-520, 86,   540], hp: 160, radius: 18 },
+    { key: 'C_AA8',  name: 'AA GUN R4',    label: '우현 외곽 성벽 대공포 R4', partType: 'chandAag', relPos: [ 520, 86,   540], hp: 160, radius: 18 },
+    { key: 'C_AA9',  name: 'AA GUN L5',    label: '좌현 외곽 성벽 대공포 L5', partType: 'chandAag', relPos: [-510, 88,  1220], hp: 160, radius: 18 },
+    { key: 'C_AA10', name: 'AA GUN R5',    label: '우현 외곽 성벽 대공포 R5', partType: 'chandAag', relPos: [ 510, 88,  1220], hp: 160, radius: 18 },
+    // 2) 내측 냉각 둑 및 하부 통로 입구 경계 대공포 6문 (3쌍)
+    { key: 'C_AA11', name: 'FLAK GUN L6',  label: '좌현 통로 입구 대공포 L6', partType: 'chandAag', relPos: [-155, 86, -1240], hp: 160, radius: 18 },
+    { key: 'C_AA12', name: 'FLAK GUN R6',  label: '우현 통로 입구 대공포 R6', partType: 'chandAag', relPos: [ 155, 86, -1240], hp: 160, radius: 18 },
+    { key: 'C_AA13', name: 'FLAK GUN L7',  label: '좌현 내측 둑 대공포 L7',   partType: 'chandAag', relPos: [-175, 86,  -300], hp: 160, radius: 18 },
+    { key: 'C_AA14', name: 'FLAK GUN R7',  label: '우현 내측 둑 대공포 R7',   partType: 'chandAag', relPos: [ 175, 86,  -300], hp: 160, radius: 18 },
+    { key: 'C_AA15', name: 'FLAK GUN L8',  label: '좌현 내측 둑 대공포 L8',   partType: 'chandAag', relPos: [-175, 86,   620], hp: 160, radius: 18 },
+    { key: 'C_AA16', name: 'FLAK GUN R8',  label: '우현 내측 둑 대공포 R8',   partType: 'chandAag', relPos: [ 175, 86,   620], hp: 160, radius: 18 },
+    // 3) 후미 포미 요새 & 전방 빙하 갑판 방공포 4문 (2쌍)
+    { key: 'C_AA17', name: 'CITADEL AA L', label: '좌현 후미 요새 대공포',    partType: 'chandAag', relPos: [-280, 178, 1260], hp: 160, radius: 18 },
+    { key: 'C_AA18', name: 'CITADEL AA R', label: '우현 후미 요새 대공포',    partType: 'chandAag', relPos: [ 280, 178, 1260], hp: 160, radius: 18 },
+    { key: 'C_AA19', name: 'PROW FLAK L',  label: '좌현 전방 빙하 대공포',    partType: 'chandAag', relPos: [-320, 32, -1960], hp: 160, radius: 18 },
+    { key: 'C_AA20', name: 'PROW FLAK R',  label: '우현 전방 빙하 대공포',    partType: 'chandAag', relPos: [ 320, 32, -1960], hp: 160, radius: 18 },
+    // 4) 경사 주포신 등줄기 대공포 4문 (13° 경사 포신 상단에 정확히 밀착 배치)
+    { key: 'C_AA21', name: 'BARREL AA 1',  label: '주포신 상부 대공포 1',     partType: 'chandAag', barrelS: 800,  relPos: [0, 412,  471], hp: 160, radius: 18 },
+    { key: 'C_AA22', name: 'BARREL AA 2',  label: '주포신 상부 대공포 2',     partType: 'chandAag', barrelS: 1550, relPos: [0, 581, -260], hp: 160, radius: 18 },
+    { key: 'C_AA23', name: 'BARREL AA 3',  label: '주포신 상부 대공포 3',     partType: 'chandAag', barrelS: 2300, relPos: [0, 750, -991], hp: 160, radius: 18 },
+    { key: 'C_AA24', name: 'BARREL AA 4',  label: '주포신 상부 대공포 4',     partType: 'chandAag', barrelS: 3050, relPos: [0, 919,-1722], hp: 160, radius: 18 },
 
-    // [Phase 2 목표] 하부 탄두 운반 통로(Trench) 내부에 위치한 예비 냉각 장치 (영상 16:35~16:56 BACK-UP C.UNIT, 140 HP — 사이드와인더 2발이면 단 1회 진입으로 파괴!)
-    { key: 'BACKUP_COOL', name: 'BACK-UP C.UNIT', label: '하부 통로 예비 냉각장치 [ENTRY 진입 타격]', partType: 'backupCooling', phase2Only: true, relPos: [0, 36, 220], hp: 140, radius: 28 },
+    // [Phase 2 목표] 하부 탄두 운반 통로(Trench) 내부에 위치한 예비 냉각 장치 (140 HP — 사이드와인더 2발이면 단 1회 진입으로 파괴!)
+    { key: 'BACKUP_COOL', name: 'BACK-UP C.UNIT', label: '하부 통로 예비 냉각장치 [ENTRY 진입 타격]', partType: 'backupCooling', phase2Only: true, relPos: [0, 40, 300], hp: 140, radius: 32 },
 
-    // [Phase 3 최종 목표] 예비 냉각장치 파괴로 포신 방열 게이트가 열리면 들어갈 수 있는 포신 내부 중심 코어 (영상 17:30~17:51 CORE, 150 HP — 사이드와인더 2발이면 단 1회 진입으로 파괴!)
-    { key: 'BARREL_CORE', name: 'CORE', label: '주포신 내부 중심 코어 [포구 ENTRY 진입 타격]', partType: 'barrelCore', phase3Only: true, relPos: [0, 166, 680], hp: 150, radius: 34 },
+    // [Phase 3 최종 목표] 예비 냉각장치 파괴로 경사 주포신 방열 게이트가 열리면 진입하는 후미 중심 코어 (150 HP)
+    { key: 'BARREL_CORE', name: 'CORE', label: '주포신 내부 중심 코어 [포구 ENTRY 진입 타격]', partType: 'barrelCore', phase3Only: true, barrelS: 260, relPos: [0, 223, 997], hp: 150, radius: 40 },
   ],
 };
 
@@ -6500,8 +7449,13 @@ SCENARIO[9] = {
   ],
   ingame: {
     start: [
-      ['플라스크', '작전 공역 진입! 전방 22km에 초대형 레일건 포대 「샹들리에」 확인! 포대에는 SAM이 없고 저연사 대공포만 작동 중이야! 남쪽 공중 재보급 라인에서는 기체 완전 수리도 지원돼!', 5.4],
+      ['플라스크', '작전 공역 진입! 전방 22km 빙하 지대에 초대형 경사 레일건 요새 「샹들리에」 확인! 포대 전역에 대공포 24문이 밀집해 있지만 SAM은 없어! 남쪽 공중 재보급 라인에서는 기체 완전 수리도 지원돼!', 5.4],
       ['앨런 터너', '우선 포대 양현의 「주 냉각 장치(COOLING UNIT)」 10개를 모두 부숴버리자! 그중 6개는 상부 커버로 덮여 있으니 측면 저공에서 쏘거나 커버를 먼저 날려버려!', 5.0],
+    ],
+    staurosIntroCutscene: [
+      ['샹들리에 발사실', '<< 레일건 가속 코일 충전 완료. 스타우로스 제1호 순항미사일 — 발사!! >>', 3.4],
+      ['플라스크', '경고!! 샹들리에 초대형 경사 포신에서 스타우로스 다탄두 순항미사일이 사출됐어!! 엄청난 전자기 충격파야!!', 3.8],
+      ['앨런 터너', '저 괴물 같은 포신이 한 발 더 쏘기 전에 끝내야 해! 전 편대, 샹들리에 냉각 장치 파괴에 화력을 집중해!!', 3.6],
     ],
     coverDeflect: [
       ['박정현', '스트레이! 그 냉각 장치는 상부 커버가 덮고 있어서 위쪽 공격이 막혔어! 고도를 낮춰 측면 수평으로 쏘거나 상부 커버를 먼저 파괴해!', 4.5],
@@ -6510,20 +7464,20 @@ SCENARIO[9] = {
       ['플라스크', '주 냉각 장치 절반 파괴 확인! 포대 내부 온도가 급상승하고 있어! 남은 냉각 장치도 마저 끝장내!', 4.5],
     ],
     w2TrenchCutscene: [
-      ['플라스크', '주 냉각 장치 10개 전멸 확인!! …어? 잠깐만, 포대의 열이 식지 않는데도 발사 시퀀스가 멈추질 않아! 어딘가에 예비 냉각 계통이 숨겨져 있어!', 5.0],
-      ['박정현 (W2)', '<< 잠깐, 포대 정면 아래쪽에 거대한 「탄두 운반 통로(Warhead Trench)」 입구가 보여! 내가 안으로 들어가서 예비 냉각 장치가 어디 있는지 확인해 볼게! >>', 4.8],
-      ['앨런 터너', '<< 안 돼, W2!! 그 좁은 통로 안으로 혼자 들어가면 내부 방공포에— 돌아와!! >>', 3.8],
-      ['박정현 (W2)', '<< 통로 중앙에서 거대한 「예비 냉각 장치(BACKUP COOLING UNIT)」 발견! 좌표 데이터링크 전송 완료! 그리고 이 통로, 뒤쪽 끝이 뻥 뚫려 있어서 그대로 직진하면 빠져나갈 수 있— 크아아악!! >>', 5.4],
-      ['제니 호킨스', '<< W2가… 통로 내부 대공포에 맞고 격추됐어!! 안 돼…!! >>', 4.0],
-      ['앨런 터너', '<< …W2가 목숨을 걸고 찾아낸 길이야! 스트레이, W2가 들어간 포대 하부 탄두 운반 통로로 진입해서 「예비 냉각 장치」를 부수고 반대편 끝으로 직진해 탈출해!! >>', 5.4],
+      ['플라스크', '주 냉각 장치 10개 전멸 확인!! …어? 잠깐만, 포대 전역에서 증기가 치솟는데도 발사 시퀀스가 멈추질 않아! 어딘가에 숨겨진 예비 냉각 계통이 작동하고 있어!', 5.4],
+      ['박정현 (W2)', '<< 스트레이, 플라스크! 거대한 사선 지지대 아래 정면 중앙에 「하부 탄두 운반 통로(Warhead Trench)」 입구가 열려 있어! 내가 저공으로 들어가서 내부 열원을 확인해 볼게! >>', 5.6],
+      ['앨런 터너', '<< 안 돼, W2!! 저 좁고 긴 통로 안으로 혼자 들어가면 내부 대공포에 집중 포화를 맞는다고 — 당장 기수를 돌려!! >>', 4.4],
+      ['박정현 (W2)', '<< 천장 빔 사이로 돌파 중… 탄막이 거세지만 아직 버틸 수 있어! …찾았다!! 통로 중앙 내부에 거대한 「예비 냉각 장치(BACK-UP C.UNIT)」 확인! 좌표 데이터링크 전송 완료!! >>', 5.8],
+      ['박정현 (W2)', '<< 이 통로, 뒤쪽 출구가 완전히 뚫려 있어서 그대로 직진 탈출이 가능해! 스트레이, 나머지는 부탁— 크아아악!! 엔진 피격!! 비상 탈출한다!! >>', 4.6],
+      ['앨런 터너', '<< W2가 탈출했어!! 저 녀석이 목숨을 걸고 뚫어 놓은 길이야! 스트레이, 남쪽 하부 통로 입구 [ENTRY]로 진입해 「예비 냉각 장치」를 박살 내고 반대편 출구로 빠져나와!! >>', 4.8],
     ],
     backupDestroyed: [
       ['플라스크', '예비 냉각 장치 완전 파괴 확인!! 통로 뒤쪽 출구로 그대로 직진해서 빠져나와, 스트레이!!', 4.5],
-      ['제니 호킨스', '봐봐!! 냉각 계통이 완전히 죽어버리니까 과열된 가스를 빼내려고 샹들리에의 거대한 「주포신 배럴(MAIN BARREL)」 입구가 활짝 열렸어!!', 5.0],
-      ['앨런 터너', '포신 구경이 워낙 거대해서 A-10이나 X-40 같은 기체도 통째로 날아 들어갈 수 있어! 스트레이, 열린 주포신 입구로 직접 날아 들어가서 내부의 「중심 코어(BARREL CORE)」를 쏴버려!!', 5.4],
+      ['제니 호킨스', '봐봐!! 냉각 계통이 완전히 죽어버리니까 과열된 가스를 빼내려고 샹들리에의 거대한 경사 「주포신 배럴(MAIN BARREL)」 포구 게이트가 활짝 열렸어!!', 5.0],
+      ['앨런 터너', '높이 1km까지 치솟은 거대 포신 구경이 엄청나게 넓어! 스트레이, 남쪽 상공의 열린 포구 [ENTRY]에 정렬해서 13도 하강 각도로 포신 안으로 날아 들어가 「중심 코어(CORE)」를 쏴버려!!', 5.6],
     ],
     coreDestroyed: [
-      ['플라스크', '샹들리에 주포신 내부 코어 완파 확인!! 포신 내부에서 초대형 유폭이 시작됐어! 당장 포신 밖으로 빠져나와!!', 4.8],
+      ['플라스크', '샹들리에 주포신 내부 코어 완파 확인!! 3.8km 주포신 전체에서 초대형 유폭이 시작됐어! 당장 포신 밖으로 빠져나와!!', 4.8],
       ['앨런 터너', '해냈어…! 저 거대한 샹들리에가 하늘을 수놓으며 무너져 내리고 있어! W2가 열어준 길로 네가 마침내 종지부를 찍었어, 스트레이!!', 5.2],
     ],
   },
@@ -6783,43 +7737,53 @@ if (typeof WPN_FLAVOR !== 'undefined') {
     ]
   };
   WPN_FLAVOR['40mm L/60'] = {
-    title: '40mm L/60 Bofors Cannon (AC-130 Gunship)',
-    sub: '중구경 클립식 고폭 기관포 (1,200발 · 5발 탄창 연사 후 5초 장전 · 반경 34m 범위피해)',
+    title: '40mm L/60 Bofors Cannon',
+    sub: '중구경 클립식 고폭 기관포 · 1,200발 · 5발 클립 · 반경 34m 범위피해',
     lines: [
-      '5발 클립 급탄 방식으로 작동하는 40mm 중구경 고폭 기관포.',
-      '클립 내 5발을 빠르게 연속 사격한 뒤 5초간 다음 클립을 장전하며, 착탄 지점 반경 34m에 강력한 고폭 파편 피해를 가한다(2번 슬롯).'
+      'AC-130 건십 좌현 포문에 장착되어 중·근거리 화력지원의 허리를 담당하는 40mm 중구경 클립식 고폭 기관포.',
+      '5발 클립 급탄 방식으로 5발을 빠르게 연속 투사한 뒤 5초간 다음 클립을 장전하며, 착탄 지점 반경 34m에 강력한 고폭 파편 피해를 가해 이동 차량과 방공 진지를 제압한다.',
+      '105mm 곡사포의 긴 재장전 공백을 메우면서도 20mm 발칸보다 넓은 살상 반경과 관통력을 제공해 기갑·야전 진지 혼합 구역 정리에 탁월하다.',
+      '별칭은 개발사인 스웨덴 병기창 이름에서 유래한 「보포스(Bofors)」.'
     ]
   };
   WPN_FLAVOR['20mm M61 HE'] = {
-    title: '20mm M61A1 Vulcan HEI (AC-130 Gunship)',
-    sub: '6연장 고속 고폭소이 기관포 (2,500발 · 무제한 풀 연사 · 반경 20m 고폭 범위피해)',
+    title: '20mm M61A1 Vulcan HEI',
+    sub: '6연장 고속 고폭소이 기관포 · 2,500발 · 연속 풀연사 · 반경 20m',
     lines: [
-      '2,500발의 대용량 탄약고와 연결되어 장전 끊김 없이 풀 연사가 가능한 20mm 개틀링 기관포.',
-      '전 탄종이 고폭소이탄(HEI)으로 구성되어 직격 피해와 함께 착탄지 반경 20m에 연속적인 범위 폭발 피해를 입힌다(4번 슬롯).'
+      'AC-130 건십 좌현에 장착되어 2,500발 대용량 탄약고와 직결된 20mm 6연장 개틀링 기관포.',
+      '장전 끊김 없이 지속적인 풀 연사가 가능하며, 전 탄종이 고폭소이탄으로 구성되어 직격 피해와 함께 착탄지 반경 20m에 밀집된 연속 폭발 탄막을 형성한다.',
+      '산개한 대공포 진지와 보급 차량, 경장갑 표적 무리를 빗자루로 쓸어내듯 소탕할 때 가장 높은 탄약 효율을 발휘한다.',
+      '별칭은 원형과 같은 「발칸(불카누스)」.'
     ]
   };
   WPN_FLAVOR['AASM'] = {
-    title: 'AASM Hammer 1000 (SBU-38/54/64 · Mk 84 2,000lb)',
-    sub: '로켓 부스터 결합 대구경 정밀유도폭탄 (최대 사거리 35km · 다중 GPS/열상 타격)',
+    title: 'AASM Hammer 1000',
+    sub: '로켓 부스터 결합 대구경 정밀유도폭탄 · 최대 사거리 35km · 다중 GPS·열상 타격',
     lines: [
-      '2,000파운드 Mk 84 항공폭탄에 전방 INS/GPS/IIR 유도 키트와 후방 고체 로켓 부스터를 결합한 프랑스제 모듈형 공대지 무장.',
-      '자유낙하 JDAM과 달리 자체 로켓 추진력으로 저고도에서도 최대 35km 밖의 다중 표적을 동시 정밀 타격한다(5번 슬롯).'
+      '2,000파운드급 Mk 84 항공폭탄에 전방 INS·GPS·열영상 유도 키트와 후방 고체 로켓 부스터를 결합한 프랑스 사프란사의 모듈형 공대지 무장.',
+      '자유낙하식 JDAM과 달리 자체 로켓 추진력으로 상승 가속을 얻어 저고도 침투 상태에서도 최대 35km 밖의 다중 표적을 동시 정밀 타격할 수 있다.',
+      'M키 전술 지도에서 최대 4개의 목표 좌표를 지정해 일제 투하하거나 전방 표적에 즉시 스냅 투하할 수 있어, 라팔 F5의 종심 정밀타격 핵심 무장으로 활약한다.',
+      '별칭은 강력한 타격력에서 유래한 「해머(Hammer)」.'
     ]
   };
   WPN_FLAVOR['SCALP-EG'] = {
-    title: 'MBDA SCALP-EG (Storm Shadow)',
-    sub: '장거리 스텔스 지형추적 순항미사일 (TERCOM 초저공 비행 · 종말 3D 회피기동)',
+    title: 'MBDA SCALP-EG',
+    sub: '장거리 스텔스 지형추적 순항미사일 · TERCOM 초저공 침투 · 종말 3D 회피',
     lines: [
-      '적 방공망 사거리 밖에서 발사되어 초저공 지형추적(TERCOM) 비행으로 침투하는 프랑스/영국 공동 개발 스텔스 순항미사일.',
-      '종말 단계에서 CIWS를 무력화하는 3차원 불규칙 회피기동 후 BROACH 이중 관통 탄두로 목표를 궤멸시킨다(7번 슬롯).'
+      '프랑스와 영국이 공동 개발해 라팔과 유로파이터에 탑재하는 유럽 주력 장거리 저피탐 공대지 순항미사일.',
+      '적 방공망 사거리 밖에서 발사된 뒤 산악과 능선을 스치듯 비행하는 초저공 지형추적 비행으로 침투하며, 스텔스 각진 동체로 적 방공 레이더의 탐지 거리를 대폭 억제한다.',
+      '목표 근접 종말 단계에서는 적 CIWS의 탄도 예측을 무력화하는 3차원 불규칙 회피 기동을 펼친 뒤 BROACH 이중 관통 탄두로 강화 벙커와 전략 시설을 궤멸시킨다.',
+      '영국군 제식 별칭은 폭풍의 그림자를 뜻하는 「스톰 섀도우(Storm Shadow)」.'
     ]
   };
   WPN_FLAVOR['AM39 Exocet'] = {
-    title: 'MBDA AM39 Exocet Block 2 Mod 2',
-    sub: '초저공 시스키밍 공대함 유도미사일 (해수면 12m 밀착 비행 · 강화된 종말 S자 회피)',
+    title: 'MBDA AM39 Exocet',
+    sub: '고체로켓 초저공 직격 공대함 유도미사일 · 마하 0.93 · 해수면 9m 시스키밍',
     lines: [
-      '현대 해전의 판도를 바꾼 프랑스제 공대함 미사일 엑조세의 최신 디지털 개량형.',
-      '해수면 위 12m까지 바짝 붙어 날아가는 극초저공 시스키밍과 예리한 종말 회피기동으로 함대 방공망 돌파력이 대폭 강화되었다(9번 슬롯).'
+      '포클랜드 전쟁을 계기로 현대 해전의 판도를 뒤바꾼 프랑스제 고체로켓 추진 공대함 유도미사일.',
+      '터보젯 방식의 하푼·Kh-35와 달리 고체로켓 추진으로 발사 직후 빠르게 마하 0.93까지 가속하며, 팝업 없이 해수면 위 9m 초저공 시스키밍으로 적함 레이더 수평선 아래로 은밀히 파고든다.',
+      '종말 단계에서 능동 레이더 시커로 함선을 포착해 S자 회피 기동과 함께 수선부를 직격하며, M키 전술 지도 지정 좌표를 향해 중장거리에서 안전하게 발사할 수 있다.',
+      '별칭은 프랑스어로 날치를 뜻하는 「엑조세(Exocet)」.'
     ]
   };
 }
@@ -7566,6 +8530,8 @@ const MISSION13 = {
 
 SPEAKER_STYLE['AWACS 이글 아이'] = { role: '연합군 공중조기경보관제기 [EAGLE EYE]', col: '#ffd24a' };
 SPEAKER_STYLE['이글 아이'] = { role: '연합군 공중조기경보관제기 [EAGLE EYE]', col: '#ffd24a', name: 'AWACS 이글 아이' };
+SPEAKER_STYLE["가름 2 'PJ'"] = { role: '우스티오 공군 제66비행대 윙맨 [GALM 2]', col: '#6ce2ff' };
+SPEAKER_STYLE['PJ'] = { role: '우스티오 공군 제66비행대 윙맨 [GALM 2]', col: '#6ce2ff', name: "가름 2 'PJ'" };
 SPEAKER_STYLE["솔로 윙 '픽시'"] = { role: 'ADFX-02 MORGAN / 국경 없는 세계', col: '#ff4a4a' };
 SPEAKER_STYLE['픽시'] = { role: 'ADFX-02 MORGAN / 국경 없는 세계', col: '#ff4a4a', name: "솔로 윙 '픽시'" };
 
@@ -7656,29 +8622,35 @@ AC_FLAVOR.adfx02 = [
 ];
 
 WPN_FLAVOR['ZOI-TLS 레이저'] = {
-  title: 'ZOI-TLS (Tactical Laser System)',
-  sub: '동체 상부 고출력 연속 조사형 전술 레이저 포드 (0번 슬롯 · 4.0초 연속 조사)',
+  title: 'ZOI-TLS',
+  sub: '동체 상부 고출력 연속 조사형 전술 레이저 포드 · 1.0초 차징 · 4.0초 연속 조사',
   lines: [
-    'ADFX-02의 동체 상부 마운트에 장착된 화학 산소 요오드 고출력 전술 레이저 포드.',
-    '단발/3점사로 끝나는 전자기 레일건(EML)과 달리, 1.0초 차징 후 4.0초 동안 기수 정면으로 적색 고에너지 레이저 빔을 끊임없이 뿜어내며 조종사가 기수를 돌려 다수의 적기나 거대 보스의 부위를 직접 긋듯이 태워버릴 수 있다.'
+    'ADFX-02 모르간의 동체 상부 마운트에 장착된 화학 산소 요오드 고출력 전술 레이저 포드.',
+    '단발 사격으로 끝나는 전자기 레일건과 달리 1.0초 차징 후 4.0초 동안 기수 정면으로 적색 고에너지 레이저 빔을 끊임없이 투사하며, 조종사가 기수를 돌려 다수의 적기나 거대 보스의 부위를 직접 긋듯이 태워버릴 수 있다.',
+    '빛의 속도로 탄착하므로 리드 오차가 전혀 없어 고속 회피 중인 에이스 전투기나 원거리 함선 방공 포탑을 즉각 무력화하는 데 압도적인 위력을 발휘한다.',
+    '약칭은 전술 레이저 시스템을 뜻하는 「TLS」.'
   ]
 };
 
 WPN_FLAVOR['MPBM (Hypersthene)'] = {
-  title: 'MPBM (Multi-Purpose Burst Missile "Hypersthene")',
-  sub: '대거대무기 전략 광역 유도 미사일 (6번 슬롯 · 4발 · 반경 340m · 40초 재장전)',
+  title: 'MPBM Hypersthene',
+  sub: '대거대무기 전략 광역 유도 미사일 · 4발 · 반경 340m · 40초 재장전',
   lines: [
-    '집속 산탄 탄두를 내장하여 공중 편대와 지상·해상 요새, 거대 병기를 한꺼번에 초토화하는 대구경 다목적 폭발 미사일.',
-    '보스(ADFX-02)가 사용할 때는 무유도 고속 로켓으로 발사되지만, 플레이어가 운용할 때는 전방 표적이나 맵(M) 지정 좌표로 유도되어 날아가며 표적 95m 이내 접근 시 근접신관으로 폭발해 반경 340m의 거대한 화염 폭풍 구체를 형성한다.'
+    '집속 산탄 폭발 탄두를 내장해 공중 편대와 지상·해상 요새, 거대 병기를 한꺼번에 초토화하는 ADFX-02 전용 대구경 다목적 폭발 미사일.',
+    '플레이어 운용 시 전방 표적이나 M키 전술 지도 지정 좌표로 정밀 유도되며, 표적 95m 이내에 접근하면 근접신관이 작동해 반경 340m에 달하는 거대한 화염 폭풍 구체를 형성한다.',
+    '재장전 시간이 40초로 길고 총 4발로 제한되므로, 적 편대가 밀집한 순간이나 다수 부위가 뭉친 보스 기체 중앙을 겨냥해 발사할 때 최대의 전과를 올린다.',
+    '코드네임은 자소휘석 광물에서 유래한 「하이퍼스신(Hypersthene)」.'
   ]
 };
 
 WPN_FLAVOR['IEPWS (ECM+DIRCM)'] = {
-  title: 'IEPWS (Integrated Electronic & IR Protection Weapon System)',
-  sub: '후방·측면 296° 미사일 완벽 차단 & 기총 피해 85% 감쇄 방어체계 (X키 가동 · 36초 재충전)',
+  title: 'IEPWS',
+  sub: '후방·측면 296° 미사일 차단 & 기총 피해 85% 감쇄 통합 방어체계 · X키 가동',
   lines: [
-    'ADFX-02(보스기 02 완전체) 동체 후방에 상시 통합 탑재되는 전자전(ECM)·적외선 방해(DIRCM)·방어막 복합 시스템.',
-    '상시 레이더 페널티 없이 풀 4 STT를 유지하며, X키 가동 시 12초 동안(보스 3페이즈는 상시) 적의 락온·미사일 유도를 차단할 뿐만 아니라 정면 ±32° 공기흡입구를 제외한 후방·측면(296°) 기총 피해까지 85% 감쇄시킨다.'
+    'ADFX-02 모르간 동체 후방에 상시 통합 탑재되는 전자전 재머·지향성 적외선 방해·에너지 방어막 복합 시스템.',
+    '풀 4기 동시 STT 레이더 성능을 전혀 훼손하지 않으면서도 X키 가동 시 12초 동안 적의 레이더·적외선 락온과 접근 미사일 유도를 완벽하게 차단한다.',
+    '가동 중에는 기수 정면 ±32° 공기흡입구를 제외한 후방·측면 296° 전 구역에서 적 기총 피해마저 85% 감쇄시키므로, 위기 탈출과 다수 적기 포위망 돌파의 절대적 보험이 된다.',
+    '약칭은 통합 전자·광학 방호 무장 체계를 뜻하는 「IEPWS」.'
   ]
 };
 
@@ -7694,33 +8666,43 @@ WPN_FLAVOR['IEPWS (ECM+DIRCM)'] = {
 // - dragRelief: 최적 코너 속도 구간에서 선회 시 발생하는 유도항력 추가 경감률 (최대 18% 에너지 보존)
 // =====================================================================
 const SPEED_AGILITY_PROFILE = {
-  // [1] 저속·고받음각 특화 (LOW-SPEED / ONE-CIRCLE HIGH-ALPHA)
+  // [1] 저속·고받음각 특화
   a10:       { band: 'LOW',  label: '저속 선회 특화', optKt: 275, bandHalfKt: 75,  peakMul: 1.24, lowFloor: 0.96, highFloor: 0.68, dragRelief: 0.16 },
+  su25sm3:   { band: 'LOW',  label: '저속 근접지원 선회 특화', optKt: 295, bandHalfKt: 80,  peakMul: 1.22, lowFloor: 0.95, highFloor: 0.70, dragRelief: 0.15 },
   ac130:     { band: 'LOW',  label: '저속 선회 특화', optKt: 240, bandHalfKt: 65,  peakMul: 1.15, lowFloor: 0.95, highFloor: 0.72, dragRelief: 0.12 },
   f18:       { band: 'LOW',  label: '저속·고받음각 특화', optKt: 335, bandHalfKt: 85,  peakMul: 1.24, lowFloor: 0.96, highFloor: 0.78, dragRelief: 0.15 },
   ea18g:     { band: 'LOW',  label: '저속·고받음각 특화', optKt: 345, bandHalfKt: 85,  peakMul: 1.20, lowFloor: 0.94, highFloor: 0.76, dragRelief: 0.14 },
+  su33:      { band: 'LOW',  label: '함재 카나드 저속 기동 특화', optKt: 350, bandHalfKt: 92,  peakMul: 1.24, lowFloor: 0.96, highFloor: 0.83, dragRelief: 0.15 },
   su35:      { band: 'LOW',  label: '저속·포스트스톨 특화', optKt: 355, bandHalfKt: 95,  peakMul: 1.26, lowFloor: 0.98, highFloor: 0.85, dragRelief: 0.16 },
+  su27:      { band: 'LOW',  label: '플랭커 고받음각 기동 특화', optKt: 365, bandHalfKt: 92,  peakMul: 1.24, lowFloor: 0.95, highFloor: 0.84, dragRelief: 0.15 },
   rafale:    { band: 'LOW',  label: '중저속 전영역 특화', optKt: 375, bandHalfKt: 95,  peakMul: 1.22, lowFloor: 0.94, highFloor: 0.86, dragRelief: 0.16 },
   rafale_f5: { band: 'LOW',  label: '중저속 전영역 특화', optKt: 380, bandHalfKt: 95,  peakMul: 1.24, lowFloor: 0.95, highFloor: 0.88, dragRelief: 0.17 },
+  mig29smt:  { band: 'LOW',  label: '근접 도그파이트 선회 특화', optKt: 375, bandHalfKt: 90,  peakMul: 1.23, lowFloor: 0.94, highFloor: 0.82, dragRelief: 0.15 },
 
-  // [2] 중속 지속선회 특화 (MID-SPEED / TWO-CIRCLE RATE FIGHTER)
+  // [2] 중속 지속선회 특화
   f35c:      { band: 'MID',  label: '중속 선회 특화', optKt: 390, bandHalfKt: 90,  peakMul: 1.20, lowFloor: 0.84, highFloor: 0.84, dragRelief: 0.15 },
-  f35b:      { band: 'LOW',  label: '저속·VIFF 선회 특화', optKt: 350, bandHalfKt: 95,  peakMul: 1.24, lowFloor: 0.96, highFloor: 0.82, dragRelief: 0.16 },
+  f35b:      { band: 'LOW',  label: '저속·고받음각 STOVL 특화', optKt: 350, bandHalfKt: 95,  peakMul: 1.24, lowFloor: 0.96, highFloor: 0.82, dragRelief: 0.16 },
   f35c_nuke: { band: 'MID',  label: '중속 선회 특화', optKt: 390, bandHalfKt: 90,  peakMul: 1.20, lowFloor: 0.84, highFloor: 0.84, dragRelief: 0.15 },
-  f16:       { band: 'MID',  label: '중속 지속선회(Rate) 특화', optKt: 430, bandHalfKt: 95,  peakMul: 1.25, lowFloor: 0.82, highFloor: 0.86, dragRelief: 0.18 },
-  f16v:      { band: 'MID',  label: '중속 지속선회(Rate) 특화', optKt: 435, bandHalfKt: 95,  peakMul: 1.26, lowFloor: 0.84, highFloor: 0.88, dragRelief: 0.18 },
+  kf21:      { band: 'MID',  label: '중속 균형선회 특화', optKt: 420, bandHalfKt: 95,  peakMul: 1.23, lowFloor: 0.86, highFloor: 0.88, dragRelief: 0.17 },
+  kf21_b2:   { band: 'MID',  label: '중속 다목적 선회 특화', optKt: 425, bandHalfKt: 95,  peakMul: 1.23, lowFloor: 0.86, highFloor: 0.88, dragRelief: 0.17 },
+  kf21_b3:   { band: 'MID',  label: '중고속 스텔스 선회 특화', optKt: 440, bandHalfKt: 100, peakMul: 1.24, lowFloor: 0.87, highFloor: 0.91, dragRelief: 0.17 },
+  f16:       { band: 'MID',  label: '중속 지속선회 특화', optKt: 430, bandHalfKt: 95,  peakMul: 1.25, lowFloor: 0.82, highFloor: 0.86, dragRelief: 0.18 },
+  f16v:      { band: 'MID',  label: '중속 지속선회 특화', optKt: 435, bandHalfKt: 95,  peakMul: 1.26, lowFloor: 0.84, highFloor: 0.88, dragRelief: 0.18 },
   su34:      { band: 'MID',  label: '중속 안정선회 특화', optKt: 440, bandHalfKt: 90,  peakMul: 1.16, lowFloor: 0.80, highFloor: 0.82, dragRelief: 0.12 },
   cfa44:     { band: 'MID',  label: '중속 고기동 특화', optKt: 410, bandHalfKt: 105, peakMul: 1.25, lowFloor: 0.90, highFloor: 0.90, dragRelief: 0.17 },
   adfx02:    { band: 'MID',  label: '중·고속 전진익 특화', optKt: 420, bandHalfKt: 110, peakMul: 1.25, lowFloor: 0.90, highFloor: 0.92, dragRelief: 0.17 },
   pwmk1:     { band: 'MID',  label: '전영역 코디움 기동', optKt: 425, bandHalfKt: 120, peakMul: 1.26, lowFloor: 0.94, highFloor: 0.94, dragRelief: 0.18 },
   x40:       { band: 'MID',  label: '전영역 박스윙 기동', optKt: 430, bandHalfKt: 120, peakMul: 1.26, lowFloor: 0.94, highFloor: 0.95, dragRelief: 0.18 },
 
-  // [3] 고속·초음속 기동 특화 (HIGH-SPEED / BOOM & ZOOM & INTERCEPTOR)
+  // [3] 고속·초음속 기동 특화
+  ef2000:    { band: 'HIGH', label: '고속 델타·카나드 에너지전 특화', optKt: 465, bandHalfKt: 110, peakMul: 1.25, lowFloor: 0.86, highFloor: 0.95, dragRelief: 0.17 },
   su57:      { band: 'HIGH', label: '중고속·초음속 기동 특화', optKt: 470, bandHalfKt: 110, peakMul: 1.24, lowFloor: 0.86, highFloor: 0.95, dragRelief: 0.16 },
+  j20:       { band: 'HIGH', label: '고속 장거리 슈퍼크루즈 특화', optKt: 480, bandHalfKt: 112, peakMul: 1.23, lowFloor: 0.82, highFloor: 0.95, dragRelief: 0.16 },
   f22:       { band: 'HIGH', label: '고속·슈퍼크루즈 기동 특화', optKt: 485, bandHalfKt: 115, peakMul: 1.25, lowFloor: 0.85, highFloor: 0.96, dragRelief: 0.17 },
   f15:       { band: 'HIGH', label: '고속 에너지전 특화', optKt: 490, bandHalfKt: 110, peakMul: 1.22, lowFloor: 0.76, highFloor: 0.94, dragRelief: 0.15 },
   f15ex:     { band: 'HIGH', label: '고속 에너지전 특화', optKt: 495, bandHalfKt: 110, peakMul: 1.22, lowFloor: 0.76, highFloor: 0.94, dragRelief: 0.15 },
   su24:      { band: 'HIGH', label: '고속 저공돌파 특화', optKt: 500, bandHalfKt: 105, peakMul: 1.15, lowFloor: 0.74, highFloor: 0.90, dragRelief: 0.12 },
+  b1b:       { band: 'HIGH', label: '저공 고속 침투 폭격 특화', optKt: 525, bandHalfKt: 115, peakMul: 1.15, lowFloor: 0.70, highFloor: 0.92, dragRelief: 0.11 },
   mig31:     { band: 'HIGH', label: '초고속 요격 기동 특화', optKt: 580, bandHalfKt: 135, peakMul: 1.20, lowFloor: 0.66, highFloor: 0.98, dragRelief: 0.14 },
   mig31k:    { band: 'HIGH', label: '초고속 타격 기동 특화', optKt: 590, bandHalfKt: 135, peakMul: 1.18, lowFloor: 0.65, highFloor: 0.98, dragRelief: 0.14 },
   tu22:      { band: 'HIGH', label: '고속 순항폭격 특화', optKt: 540, bandHalfKt: 120, peakMul: 1.14, lowFloor: 0.68, highFloor: 0.92, dragRelief: 0.10 },
@@ -7817,8 +8799,29 @@ Object.assign(SPEAKER_STYLE, {
   '에이브람스 중위': { role: 'IAF 육군 제11사단 공병장교', col: '#9ef5c0' },
   'IAF 육군 14사단': { role: 'IAF 육군 공병·기갑부대', col: '#9ef5c0' },
   '육상전함 부장': { role: '타르판급 육상전함 1번함 부함장', col: '#ff8a6a' },
+  '육상전함 기관장': { role: '타르판급 육상전함 1번함 기관실', col: '#ff8a6a' },
+  '육상전함 승조원': { role: '타르판급 육상전함 1번함 승조원', col: '#ffa68a' },
   '윌리엄 오버슈타인': { role: '타르판급 육상전함 1번함 지휘관', col: '#ff5a4a' },
+  '그레이': { role: '타르판급 육상전함 1번함 참모', col: '#ff9a8a' },
+  '조수호 상사': { role: 'IAF 육군 제11사단 공병대 상사', col: '#9ef5c0' },
+  '나카무라 병장': { role: 'IAF 육군 제11사단 공병대 병장', col: '#9ef5c0' },
+  'IAF 공병대': { role: 'IAF 육군 제11사단 공병 특공대', col: '#9ef5c0' },
   "스파이더 1 '몰리도'": { role: 'SPIDER 1 / 적 호위 에이스 (Su-35S)', col: '#ff4a6a' },
+  '캄프페 대령': { role: 'IAF 극지작전사령부 지휘관', col: '#9ef5c0' },
+  'AWACS 아테나': { role: 'IAF 극지 공중 작전통제관', col: '#ffd24a' },
+  "AWACS '아테나'": { role: 'IAF 극지 공중 작전통제관', col: '#ffd24a' },
+  "베이커리 1 '멘도'": { role: 'BAKERY 1 / IAF 극지 정예 편대장', col: '#7dff8a' },
+  "베이커리 2 '제퓨티'": { role: 'BAKERY 2 / IAF 극지 정예 편대', col: '#8de4ff' },
+  "베이커리 3 '칼'": { role: 'BAKERY 3 / IAF 극지 정예 편대', col: '#ffd24a' },
+  "베이커리 4 '제본'": { role: 'BAKERY 4 / IAF 극지 정예 편대', col: '#a8f0c6' },
+  'NSF 엔지니어': { role: '신 주권 전선 샹들리에 시설 기술진', col: '#ff9a7a' },
+  'NSF 병사': { role: '신 주권 전선 샹들리에 방어병력', col: '#ff9a7a' },
+  'NSF 오퍼레이터': { role: '신 주권 전선 샹들리에 관제실', col: '#ff8a6a' },
+  '키릴 소위': { role: '신 주권 전선 샹들리에 부관', col: '#ff7a6a' },
+  '베리아 사령관': { role: '신 주권 전선 샹들리에 사령관', col: '#ff4a4a' },
+  "웨어울프 1 '올레그'": { role: 'WEREWOLF 1 / 구 ESF 북해 에이스 편대장', col: '#ff5a6a' },
+  "웨어울프 2 '슈가'": { role: 'WEREWOLF 2 / 구 ESF 극지 에이스', col: '#ff6a9a' },
+  'TCAS Gen.3 Deepseek': { role: '샹들리에 열제어·지반경보 AI', col: '#ff3a5a' },
 });
 
 function isBaseCampaignAllCleared() {
@@ -7879,7 +8882,7 @@ function getSpPrologueLines(W) {
     SP_MISSION_META[7]  = { code: 'SP1', full: 'AFTER MISSION 1', kor: '애프터 미션 1', heroCallsign: "나이트 3 '보라매'", heroUnit: 'IAF 파견 나이트 편대' };
     SP_MISSION_META[8]  = { code: 'SP2', full: 'AFTER MISSION 2', kor: '애프터 미션 2', heroCallsign: "웨일 1 '호시노'", heroUnit: 'IAF 해군 웨일 편대' };
     SP_MISSION_META[9]  = { code: 'SP3', full: 'AFTER MISSION 3', kor: '애프터 미션 3', heroCallsign: "안티레인 1 '루니샤'", heroUnit: 'IAF 안티레인 편대' };
-    SP_MISSION_META[10] = { code: 'SP4', full: 'AFTER MISSION 4', kor: '애프터 미션 4', heroCallsign: '스페셜 오퍼레이터', heroUnit: 'IAF 북방 빙하 타격단' };
+    SP_MISSION_META[10] = { code: 'SP4', full: 'AFTER MISSION 4', kor: '애프터 미션 4', heroCallsign: "베이커리 1 '멘도'", heroUnit: 'IAF 베이커리 편대' };
     SP_MISSION_META[12] = { code: 'SP5', full: 'AFTER MISSION 5', kor: '애프터 미션 5', heroCallsign: '스페셜 오퍼레이터', heroUnit: 'IAF 스톤헨지 공중타격대' };
     SP_MISSION_META[13] = { code: 'SP6', full: 'AFTER MISSION 6', kor: '애프터 미션 6', heroCallsign: "가름 1 '사이퍼'", heroUnit: 'IAF 아발론 댐 특임기' };
   }
@@ -8334,26 +9337,228 @@ function getSpPrologueLines(W) {
         ['AWACS 딜러', '누군지는 몰라도, 너희랑 꽤 짙은 악연이 있는 것 같네.', 3.8],
         ["조커 2 '벡스터'", '육상전함의 시선은 우리가 끌테니, 저 에이스를 막아줘.', 3.8],
         ["안티레인 3 '소프'", '라저! 그 대신에, 내 기체에도 희망의 손 엠블럼 그려줘!', 3.8],
+        ["스파이더 1 '몰리도'", '너와 나, 둘중에 하나는 오늘 죽는거야!', 3.6],
+        ["안티레인 1 '루니샤'", '그렇다면…당신은 오늘 쓰러져 주셔야겠습니다!', 3.8],
+      ],
+      molidoKilled: [
+        ["스파이더 1 '몰리도'", '말도 안돼, 이 내가…!', 3.0],
+        ["안티레인 3 '소프'", '쓰러뜨렸다! 기체는 좀 멀쩡한 것 같은데, 엔진은 내가 찜!', 3.8],
+        ["안티레인 2 '아스테리아'", '해봤자 볼트랑 너트 몇 개 밖에 못 구할걸.', 3.4],
+        ['AWACS 딜러', '에이스 세 장에 킹 두 장. 에이스 풀하우스로군.', 3.8],
       ],
       aceSpawn: [
-        ['AWACS 벨루가', '스파이더 1 몰리도의 Su-35S가 고속으로 파고든다! 조심해!', 3.8],
+        ["스파이더 1 '몰리도'", '너와 나, 둘중에 하나는 오늘 죽는거야!', 3.6],
+        ["안티레인 1 '루니샤'", '그렇다면…당신은 오늘 쓰러져 주셔야겠습니다!', 3.8],
       ],
       phase2Bridge: [
-        ['에리카 롬멜', '보조 궤도 8개를 모두 끊었더니 주 동력 계통에 과부하가 걸렸어! 열을 식히려고 상부 시타델 양옆의 「외부 1차 동력원(PRIMARY POWER)」 해치를 강제로 열었군!', 5.0],
-        ['AWACS 벨루가', '양현의 1차 동력원 2기를 파괴하면 유압 완충기가 멈춰서 차체 균형이 무너질 거야!', 4.4],
+        ['에리카 롬멜', '방금 저 녀석의 궤도가 터졌다! 그것도 존나 크게 터졌다!', 4.0],
+        ['에이브람스 중위', '사단장님, 위험합니다! 놈들이 기관포라도 날리면…', 3.6],
+        ['에리카 롬멜', '닥쳐, 에이브! 이제 저 커다란 강철 망둥어에게 폭탄을 붙이러 간다!', 4.0],
+        ['육상전함 부장', '함장님. 보조 궤도가 파손되었습니다. 험지 주행이 불가능합니다!', 4.0],
+        ['윌리엄 오버슈타인', '그 정도는 사소한 문제로군. 주 궤도만 있어도 기동은 가능하다.', 4.0],
       ],
       phase3Thruster: [
-        ['AWACS 벨루가', '외부 1차 동력원 모두 파괴 확인!! 완충기가 멈춰 전복될 뻔하자 차체 후방 양현에서 「비상용 로켓 스러스터 블록」 2기를 점화했어! 상부 「중앙 원자로 코어」도 노출됐어!', 5.4],
-        ['에리카 롬멜', '로켓 스러스터 블록 2기와 중앙 원자로 코어를 마저 부숴서 저 망둥어를 완전히 뒤집어엎어 버려!!', 4.8],
+        ['윌리엄 오버슈타인', '백업 시스템 가동!', 2.6],
+        ['육상전함 기관장', '백업 시스템, 가동! 엔진. 분사합니다!', 3.4],
+        ['에리카 롬멜', '으우아아아악!!', 2.4],
+        ['에이브람스 중위', '사단장님! 아 진짜, 제가 숨어있자고 했잖아요!', 3.6],
+        ['에리카 롬멜', '뭐야, 불…? 저 자식 자폭한거냐?', 3.2],
+        ['AWACS 벨루가', '고열원 반응 확인! 로켓 스러스터야!', 3.4],
+        ["안티레인 2 '아스테리아'", '전함에 그런 게 왜 달려있는건데!?', 3.2],
+        ["안티레인 3 '소프'", '와! 존ㄴ…엄청 멋지다!', 3.0],
+        ["안티레인 4 '로벨라'", '루니샤. 내 전술적인 상황 판단에 따르면…', 3.2],
+        ["안티레인 4 '로벨라'", '저걸 작살내야 해!', 2.6],
+        ["안티레인 1 '루니샤'", '안티레인 편대! 저걸 작살냅니다!', 3.2],
+      ],
+      thrusterFirstHit: [
+        ["안티레인 2 '아스테리아'", '스플래시 원! 놈이 휘청인 것 같아!', 3.4],
+        ['AWACS 벨루가', '역시 저 로켓 스러스터로 선체를 지탱하고 있던 모양이야.', 3.8],
+        ["안티레인 3 '소프'", '아킬레스건이 끊어져서 목발을 짚고 다니는거네!', 3.6],
+        ["안티레인 1 '루니샤'", '그렇다면, 전술적인 상황 판단에 따라 저걸 더 작살냅니다!', 4.0],
+      ],
+      thrusterHalfDestroyed: [
+        ['육상전함 부장', 'ㅎ, 함장님. 백업 시스템이…!', 3.0],
+        ['윌리엄 오버슈타인', '제기랄! 안티레인…그리고 시브의 날개가 모든 걸 망쳤어!', 4.0],
+        ['윌리엄 오버슈타인', '계속 전진해! 서울이 내 손에 박살나는 꼴을 봐야겠다!', 4.0],
+        ['AWACS 벨루가', '서울…그곳이 목적지였나. 꿈도 크네.', 3.4],
+        ["안티레인 1 '루니샤'", '계속 공격하죠.', 2.6],
       ],
       xanxusCapsized: [
-        ['AWACS 벨루가', '로켓 스러스터 및 중앙 원자로 코어 완파 확인!! 육상전함 잔자스가 균형을 잃고 측면으로 전복된다!!', 4.8],
-        ['에리카 롬멜', '하하하! 저 거대한 쇳덩어리가 배를 뒤집고 멈춰 섰어! 공병대, 해체 작업 개시! 수고했다, 안티레인 편대!!', 4.8],
+        ['윌리엄 오버슈타인', '으윽, 우오옥…!', 2.6],
+        ['육상전함 승조원', '히익…이런 건 계약 내용에 없었잖아! 난 집에 갈래!', 3.6],
+        ['윌리엄 오버슈타인', '아직이다…시브의 날개, 저 놈이라도…!', 3.4],
+        ["안티레인 4 '로벨라'", '어리석은 놈! 너의 죄를 세어라!', 3.2],
+        ['윌리엄 오버슈타인', '우아악![잡음]', 2.6],
       ],
     },
     outro: [
-      ['에리카 롬멜', '타르판급 육상전함 1번함의 전복 및 완전 무력화를 확인했다! 이제 우리 공병대가 낱낱이 해체해 주지!'],
-      ["안티레인 1 '루니샤'", '안티레인 편대, 임무 완료를 보고합니다. 조커 편대 여러분도 지원 감사드립니다.'],
+      ['윌리엄 오버슈타인', '으윽, 우오옥…!'],
+      ['육상전함 승조원', '히익…이런 건 계약 내용에 없었잖아! 난 집에 갈래!'],
+      ['윌리엄 오버슈타인', '아직이다…시브의 날개, 저 놈이라도…!'],
+      ["안티레인 4 '로벨라'", '어리석은 놈! 너의 죄를 세어라!'],
+      ['윌리엄 오버슈타인', '우아악![잡음]'],
+      ['에리카 롬멜', '저 놈 뻗었다! 특공대! 돌격!'],
+      ['에이브람스 중위', '사단장님은 왜 돌격하는데요!!'],
+      ['에리카 롬멜', '조! 이 연병장 모래에다가 일주일동안 쳐묻어둔 비스킷 같은 문 어떻게 못 열어!?'],
+      ['조수호 상사', '이걸 뜯어내려면 적어도 플라즈마 커터는 필요합니다!'],
+      ['에리카 롬멜', '공돌이 새끼 주제에 장비 없다고 투덜거리지 마!'],
+      ['조수호 상사', '제 전공은 경영학이란 말입니다!'],
+      ['에리카 롬멜', '잘 됐네! 네 몸을 어떻게 경영해야 이 커다란 강철 대가리에 상장할 수 있는지 심사숙고해!'],
+      ['나카무라 병장', '조 상사님, C2 가져왔습니다!'],
+      ['조수호 상사', 'ㄴ, 날…'],
+      ['에리카 롬멜', '응?'],
+      ['조수호 상사', '날 기억해줘어어!!!'],
+      ['IAF 공병대', '기억할게!!!!'],
+      ['조수호 상사', '[비명, 잡음]'],
+      ['IAF 공병대', '기억했어!!!!!'],
+      ['에이브람스 중위', 'ㄴ, 너네 뭐하냐…?'],
+      ['조수호 상사', '쿨럭, 쿨럭…! 뭔 연기가…어서 진입…!'],
+      ['에리카 롬멜', '[금속 타격음] 멈춰, 개자식들아! IAF다!'],
+      ['윌리엄 오버슈타인', 'ㄴ, 넌…뭐냐! 그레이! 저 여자를 어서…'],
+      ['그레이', '[연이은 금속 타격음] 흐아앙! 그레이 네르지 마세요!!'],
+      ['에리카 롬멜', '존나 큰 선체! 부품도 존나게 크겠지! 이거 자폭시키는 법 불어!'],
+      ['윌리엄 오버슈타인', '멍청한 놈! 이건 원자로로 작동한다. 자폭시키면 이 주변은…으, 으우아악! [충격음]'],
+      ['에리카 롬멜', '우린 이제 이걸 터뜨린다! 존나게 큰 배를 존나게 많은 폭탄으로!'],
+      ['IAF 공병대', '선박! 살해!! 선박! 살해!!'],
+      ['에리카 롬멜', '모두 퇴출! 얼마나 크게 터지는지 보는거다!'],
+    ],
+  };
+
+  // ==================== AM4 (Mission 10): 애프터 미션 4. 겨울의 궁전 ====================
+  SCENARIO[10] = {
+    title: '애프터 미션 4. 겨울의 궁전',
+    subtitle: '시각: [][][][]. 북극 일루리사트',
+    intro: [
+      ['나래이션', 'ESF와의 전쟁이 끝을 맞이한 이후. PTO를 중심으로 지구상의 유일한 정규 국가로서 연합한 지구 통합 정부는 인류 공동의 문제에 대비하기 시작했다.'],
+      ['나래이션', '외부 천체의 충돌로 인한 재해를 방어하는 역할을 수행할 거대 자기가속포, 그리고 그 기술을 응용해 만들어진 우주 진출을 위한 추진장치가 그것이었다.'],
+      ['나래이션', '화물 운송용 전자기 가속 사출 장치, 샹들리에. 그것은 빙하 위에 지어진 하나의 거대한 시설 전체가 장비로서 기능하는, 인류 최대 규모의 장치였다.'],
+      ['나래이션', '향후 있을 2차 루나 게이트웨이 계획, 그리고 화성 정착 계획의 초석이 될 이 거대한 장치는, ESF의 사상을 계승한 극단적인 분리주의자 집단. 신 주권 전선(NSF)에 의해 무기화되고 말았다.'],
+      ['나래이션', '인류 공동의 발전을 위해 개발된 장비가 초대형 레일건 병기로 변질된 지금, IAF는 이 사태를 해결하기 위해 극지 비행에 특화된 정예 편대를 투입한다…'],
+      ['캄프페 대령', '간단하게 설명하지, 제군들. NSF가 샹들리에를 이미 요새화했다.'],
+      ['캄프페 대령', '다수의 대공포는 물론, ESF 시절 북해에서 악명을 떨친 웨어울프 편대를 방어에 투입했다고 한다.'],
+      ['캄프페 대령', '게다가 정보에 따르면, PTO 군이 종전 직전까지 개발하던 전술 병기인 님버스 순항 미사일을 탈취해서 탑재했다고 하더군.'],
+      ["베이커리 2 '제퓨티'", '그럼, 우리의 승산은…'],
+      ['AWACS 아테나', '있어요. 요새화된 샹들리에는 무적에 가깝지만, 파괴 불가능도 아니죠.'],
+      ['AWACS 아테나', '샹들리에는 전자기력으로 화물을 발사해요. 그 과정에서 필연적으로 전기 저항과 마찰이 발생하죠.'],
+      ['AWACS 아테나', '게다가 해수를 이용한 MHD 발전으로 전력을 공급해서, 막대한 폐열이 발생해요.'],
+      ['AWACS 아테나', '결국 극지의 낮은 기온만으로는 설비를 냉각시킬 수 없어서, 외부 냉각 장비를 다수 탑재하고 있어요.'],
+      ["베이커리 4 '제본'", '그걸 다 부수면, 샹들리에는 자기가 내는 열에 자괴하겠군.'],
+      ["베이커리 2 '제퓨티'", '그럼 간단하네. 샹들리에의 방어 설비와 웨어울프 편대를 모두 돌파해서, 냉각 장치를 모두 파괴한다.'],
+      ["베이커리 1 '멘도'", '그럼, 베이커리 편대. 출격한다!'],
+    ],
+    ingame: {
+      start: [
+        ["베이커리 1 '멘도'", '포메이션 FF로! 빠르게 돌파하자!', 3.4],
+        ['AWACS 아테나', '멘도. 성급하게 적진으로 돌격하지 마세요.', 3.6],
+        ["베이커리 4 '제본'", '생존자 편향의 오류를 직접 시험하고 싶지 않다면 말이야', 3.8],
+        ["베이커리 2 '제퓨티'", '아니면 2계급 정도 특진하고 싶나보지', 3.4],
+        ["베이커리 1 '멘도'", '윽…', 2.2],
+      ],
+      staurosIntroCutscene: [
+        ['AWACS 아테나', '샹들리에에서 화물 사출! 컨테이너가 확산해서…이쪽을 향해 날아옵니다!', 3.6],
+        ["베이커리 3 '칼'", '스타우로스 캡슐이다! 님버스 사출용 다탄두 미사일이야!', 3.4],
+        ["베이커리 1 '멘도'", '저 많은 게 전부 님버스 순항미사일이란 말입니까!?', 3.2],
+        ["AWACS '아테나'", '계획을 잊지 마요, 멘도. 샹들리에의 화물이 저희를 직접 타격할 수 있는 방법은 스타우로스 외에 없어요!', 4.2],
+        ["베이커리 1 '멘도'", '알겠습니다!', 2.4],
+      ],
+      werewolfSpawn: [
+        ['NSF 엔지니어', '소위님. 상공에 정체불명의 항적이 감지됩니다.', 3.4],
+        ['키릴 소위', 'IAF인가…시도는 좋지만, 이 샹들리에의 방어를 뚫을 수는 없겠지.', 4.0],
+        ['베리아 사령관', '웨어울프 편대를 투입해라! PTO의 꼬리들 따위, 여기서 잘라버리는거다!', 4.0],
+        ["베이커리 2 '제퓨티'", '…멘도. 온다.', 2.6],
+        ["베이커리 1 '멘도'", '온다니, 뭐가…', 2.6],
+        ["베이커리 4 '제본'", '어우! 내 날개를 바닷물에 던질 뻔 했군.', 3.4],
+        ["베이커리 4 '제본'", '날개의 저 표식을 잊을래야 잊을 수 없지. 너도 그렇게 생각하지 않아? …올레그.', 4.2],
+        ["웨어울프 1 '올레그'", '저 기체의 기수에 칠해진 도색…확실히 제본이군.', 3.6],
+        ["웨어울프 2 '슈가'", '뭐~ 그래봤자 여기서 죽어버리겠지만.', 3.2],
+        ["웨어울프 2 '슈가'", '빚은 갚아줘야지…제퓨티!?!?', 3.2],
+        ["베이커리 2 '제퓨티'", '저 놈들은 강해. 조심해, 멘도.', 3.2],
+      ],
+      olegKilled: [
+        ["웨어울프 1 '올레그'", '이런…수치스러운…[잡음]', 3.0],
+        ["베이커리 4 '제본'", '프랑스에서 쌓은 악연을 마침내 끊어냈군', 3.4],
+        ["웨어울프 2 '슈가'", '흥, 저런 쓸모없는 구닥다리는 필요하지도 않았어!', 3.6],
+      ],
+      sugarKilled: [
+        ["웨어울프 2 '슈가'", '크윽…! 크아아악!!', 2.8],
+        ["베이커리 2 '제퓨티'", '지난 전쟁의 망령은…이제 사라져!', 3.4],
+        ["웨어울프 2 '슈가'", '말도 안돼…이 내가, 극지 최고의 에이스인 내가…!![잡음]', 3.8],
+      ],
+      werewolfCleared: [
+        ['AWACS 아테나', '적 에이스 전멸 확인. 이제 샹들리에 무력화에 집중할 수 있겠군요.', 4.0],
+        ['베리아 사령관', '이런 쓸모없는 캐나다 놈들…!', 3.2],
+        ['베리아 사령관', '뭐 하고있나! 대공 방어 시스템을 모조리 다 가동해라! 스타우로스도 되는대로 쏴버려!', 4.2],
+        ['키릴 소위', '사령관님. 님버스의 재고는 충분하지만, 정찰팀의 분석 결과 명중률이 매우 낮습니다. 이대로는…', 4.4],
+        ['베리아 사령관', '시끄럽다! 맞지 않으면 맞을 때까지 쏴!', 3.4],
+      ],
+      coverDeflect: [
+        ['AWACS 아테나', '상부 방어벽에 막혔어요! 저고도 측면으로 사격하거나 커버를 먼저 파괴하세요!', 3.6],
+      ],
+      w2TrenchCutscene: [
+        ['AWACS 아테나', '냉각 장치 파괴! 샹들리에의 온도가 올라갑니다. 시설 온도 52도!', 4.6],
+        ['NSF 엔지니어', '사령관님. 제때 대처하지 못하면, 설비의 열이 빙하에 닿게될겁니다!', 4.8],
+        ['베리아 사령관', '흥, 예비 장치를 작동하면 그건 문제도 아니지.', 4.4],
+        ["베이커리 2 '제퓨티'", '뭘 해야할지 알겠지, 멘도?', 4.2],
+        ["베이커리 1 '멘도'", '말 안해도 알지!', 4.0],
+      ],
+      backupDestroyed: [
+        ['AWACS 아테나', '예비 냉각기 파괴! 온도가 다시 올라갑니다. 시설 온도 65도!', 3.6],
+        ['NSF 엔지니어', '젠장, 이대로 가다간 이 시설은 빙하 째로 수장이야!', 3.6],
+        ['NSF 병사', '뭐라도 좀 해봐, 이 노가다 새끼야! 그게 네가 할 일이잖아!', 3.6],
+        ['NSF 엔지니어', '뭐야? 군바리 주제에, 너 지금 나랑…', 3.0],
+        ['NSF 오퍼레이터', '시설 온도 85도! 이 멍청이들아! 지금도 온도는 올라가고 있다고! 싸우지 말고 생각해!', 4.2],
+        ['베리아 사령관', '…레일을 개방해라.', 2.8],
+        ['NSF 오퍼레이터', '시설 온도 98도! 곧 열전도 한계점에 도달합니다!', 3.6],
+        ['베리아 사령관', '샹들리에의 사출 레일을 개방해라! 열을 직접 방출하는거다! 공랭식 기관총처럼!', 4.4],
+        ['NSF 엔지니어', 'ㅇ, 알겠습니다! 사출 레일, 해치 오픈!', 3.4],
+        ["베이커리 4 '제본'", 'ㅁ, 뭐야. 무슨 일이 일어난거지?', 3.0],
+        ["베이커리 3 '칼'", '샹들리에의 레일이 열렸다. 포신을 직접 식히고 있는거야!', 3.8],
+        ['NSF 엔지니어', 'ㄴ, 내려간다. 온도가 내려간다! 으하하! 공랭식은 신이야!', 3.8],
+        ["베이커리 2 '제퓨티'", '샹들리에는 우리를 계속 공격할 수 있게 됐어. 어떻게 할거야, 멘도?', 4.0],
+        ["베이커리 1 '멘도'", '…방법은 있어.', 2.6],
+        ["베이커리 3 '칼'", '멘도? 지금 뭐 하는…', 2.8],
+        ["베이커리 3 '칼'", '멘도! 미친 짓은 그만두고 돌아와!', 3.2],
+        ['AWACS 아테나', '포신 내부로…돌입…?', 3.0],
+        ["베이커리 1 '멘도'", '내부에서의 공격이라면, 저 녀석들도 어쩔 수 없겠지!', 3.6],
+        ["베이커리 2 '제퓨티'", '멍청한 멘도…가서 죽지 마.', 3.2],
+        ["베이커리 1 '멘도'", '그럴 일은 없어!', 2.6],
+      ],
+      barrelEntered: [
+        ['NSF 병사', '사령관님. 시설 내부에서 뭔가 감지됩니다. IAF 놈이 침투했습니다!', 3.8],
+        ['베리아 사령관', '뭐!? 포신으로 전투기가 들이닥쳤단 말인가? 무슨 말도 안되는 소리를…!', 4.0],
+        ['AWACS 아테나', '멘도. 포신을 따라서 계속 전진하면, 샹들리에의 코어가 보일거에요.', 4.0],
+        ["베이커리 1 '멘도'", '그 코어를 파괴하면, 샹들리에를 무력화할 수 있겠군…!', 3.6],
+        ["베이커리 2 '제퓨티'", '괜찮겠어? 샹들리에는 인류 공동의 자산이야. 파괴해버린다면…', 3.8],
+        ["베이커리 3 '칼'", '괜찮다. 올그린 박사에게 이미 전언을 받아뒀어.', 3.4],
+        ["베이커리 4 '제본'", '인류 공동의 자산이라도, 무기로 쓰인 이상 파괴를 각오하고 있다…그런 말이었나.', 4.2],
+        ["베이커리 1 '멘도'", '올그린 마이너론…지구 통합 정부의 수상에게 말입니까?', 3.6],
+        ['AWACS 아테나', '그렇다면 남은 일은 하나 뿐이죠. 샹들리에를 파괴해요, 멘도!', 3.8],
+      ],
+      coreDestroyed: [
+        ["베이커리 1 '멘도'", '다이렉트 히트…!', 2.8],
+        ['NSF 엔지니어', 'ㅋ, 코어가…폭발한다! 여기서 나가야 해!', 3.4],
+        ['TCAS Gen.3 Deepseek', '경고. 열전도 한계점 초과. 현재 온도 203도. 지반 용해가 시작됩니다.', 4.2],
+        ['AWACS 아테나', '샹들리에, 붕괴합니다!', 3.2],
+      ],
+    },
+    outro: [
+      ["베이커리 1 '멘도'", '다이렉트 히트…!'],
+      ['NSF 엔지니어', 'ㅋ, 코어가…폭발한다! 여기서 나가야 해!'],
+      ['NSF 병사', '우릴 꺼내줘 이 망할 놈들아! 이 빌어먹을 방폭문 열라고!'],
+      ['NSF 엔지니어', '으악! 병장님! 사랑해요! 그동안 신세 많이…[잡음]'],
+      ['NSF 오퍼레이터', '온도 급상승! 시설 온도 120도! ㅇ, 열 전도를 막을 수가 없습니다!'],
+      ['베리아 사령관', '…키릴. 이만 떠나지.'],
+      ['키릴 소위', '네, 사령관님.'],
+      ['NSF 오퍼레이터', '사령관님? 키릴 소위님? 야, 야! 이 개새끼들아!!'],
+      ['TCAS Gen.3 Deepseek', '경고. 열전도 한계점 초과. 현재 온도 203도. 지반 용해가 시작됩니다.'],
+      ['NSF 병사', '아, ㅈ…[잡음]'],
+      ['AWACS 아테나', '샹들리에, 붕괴합니다!'],
+      ["베이커리 2 '제퓨티'", '멘도는…'],
+      ["베이커리 1 '멘도'", '여기 있어!'],
+      ["베이커리 3 '칼'", '바보 자식…넌 해낼 줄 알았다, 멘도.'],
+      ["베이커리 2 '제퓨티'", '결국 샹들리에는 무너져버렸네.'],
+      ["베이커리 1 '멘도'", '그래. 하지만…또 다른 파괴를 막았어.'],
+      ["베이커리 1 '멘도'", '베이커리 편대, 이제 귀환하자.'],
     ],
   };
 })();
@@ -8783,7 +9988,11 @@ function resetAllSaveData() {
     localStorage.removeItem('fs_sp_intro_seen');
     localStorage.removeItem(AI_PROFILE_KEY);
     localStorage.removeItem('unsungAce_checkpoint_v2');
+    localStorage.removeItem('fs_tech_tree_v1');
+    localStorage.removeItem('fs_wingman_slots_v1');
   } catch (e) {}
+  if (typeof resetTechTree === 'function') resetTechTree(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled);
+  if (typeof resetWingmanSlots === 'function') resetWingmanSlots();
   if (typeof clearPersistedCheckpoint === 'function') clearPersistedCheckpoint();
 }
 
@@ -8946,3 +10155,12231 @@ function getTimeOfDayLabel(clockMin) {
   if (h >= 18.15 && h < 19.6) return '일몰 직후 (DUSK)';
   return '야밤 (NIGHT)';
 }
+
+// =====================================================================
+// [현실 기체 5종 · 실존 무장 9종 · 현실 전술 시스템 4종 확장 팩]
+// - 독립 슬롯 5기체 (미션 클리어 해금):
+//   M1 -> MiG-29SMT, M2 -> Su-25SM3, M3 -> EF2000, M4 -> B-1B, M6 -> J-20
+// - 신규 공대공 무장 4종: R-77-1, IRIS-T, PL-15, PL-10
+// - 신규 공대지/대함/CAS 무장: FAB-500/1500 UMPK, LS-6/250, JASSM-ER, LRASM, 9K121 Vikhr-1, Hydra-70 / S-8KOM
+// - 신규 전술 시스템 4종: TWS 다표적 살보, UMPK/저피탐 순항미사일, 예인형 레이더 디코이 & Vitebsk-25 DIRCM, CAS 로켓 CCIP & Vikhr SOLT-25 빔라이딩
+// =====================================================================
+
+// 1. 신규/개편 공대공 무장 (격자핀 R-77-1, 십자핀 이중펄스 R-77M, TVC IRIS-T / PL-10, 이중펄스 PL-15)
+WPN.r77_1 = {
+  name: 'R-77-1', seek: 'ARH', guid: 'APN',
+  massKg: 190, dryMassKg: 132, propMassKg: 58, lengthM: 3.71, diaM: 0.20,
+  thrustN: 17500, burn: 8.2, gmax: 44, turn: 34, life: 85, minMach: 0.80,
+  cdSub: 0.27, cdTrans: 0.68, cdSup: 0.28, turnLoss: 0.0032,
+  fov: 25, gimbal: 34, pit: 7500, lb: 419, chaffMul: 0.72,
+};
+
+// R-77M (Izdeliye 180, Su-35S / Su-57 / Su-27SM / Su-34 / MiG-31BM 독립 제원):
+// 격자핀 제거(십자핀 저항력) + 이중 펄스 고체로켓(마하 1.2 이하 또는 15km 종말 진입 시 자동 재점화) + 45G 고기동 + Pitbull 10km
+WPN.r77m = {
+  name: 'R-77M', seek: 'ARH', guid: 'APN',
+  massKg: 190, dryMassKg: 118, propMassKg: 72, lengthM: 3.71, diaM: 0.20,
+  dualPulse: { p1Dur: 5.0, p1Thrust: 22500, p1PropKg: 44, p2Dur: 4.0, p2Thrust: 16000, p2PropKg: 28, reigniteMach: 1.2, reigniteDist: 15000, minCoastT: 1.5 },
+  thrustN: 22500, burn: 9.0, gmax: 45, turn: 35, life: 105, minMach: 0.80,
+  cdSub: 0.23, cdTrans: 0.47, cdSup: 0.25, turnLoss: 0.0028,
+  fov: 25, gimbal: 35, pit: 10000, lb: 419, chaffMul: 0.45,
+  linkGuide: true, launchRange: 105000,
+  loft: { bands: [[28000, 0], [50000, 56000 * FT_M], [Infinity, 64000 * FT_M]], lead: 10000, climbT: 5.0 },
+};
+
+WPN.iris_t = {
+  name: 'IRIS-T', seek: 'IR', guid: 'APN',
+  massKg: 87.4, dryMassKg: 58.4, propMassKg: 29, lengthM: 2.94, diaM: 0.127,
+  thrustN: 2900 * LBF, burn: 6.0, gmax: 80, aeroGmax: 36, turn: 52, aeroTurn: 52, tvc: true, life: 30, minMach: 0.58,
+  cdSub: 0.27, cdTrans: 0.53, cdSup: 0.31, turnLoss: 0.0038,
+  fov: 50, hmdConeDeg: 90, turnL: 160, boostT: 3.1, lb: 193,
+  loalRange: 18000, loalSeekerRange: 9000, iirFullT: 3.0,
+  irccm: { type: 'IIR', fullLockT: 3.0, flareMul: 0.82, preFlareConeDeg: 1.9 },
+};
+
+WPN.pl15 = {
+  name: 'PL-15', seek: 'ARH', guid: 'APN',
+  massKg: 210, dryMassKg: 126, propMassKg: 84, lengthM: 4.0, diaM: 0.203,
+  dualPulse: { p1Dur: 5.5, p1Thrust: 27000, p1PropKg: 54, p2Dur: 4.5, p2Thrust: 19500, p2PropKg: 30, reigniteMach: 1.2, reigniteDist: 15000, minCoastT: 1.5 },
+  thrustN: 27000, burn: 10.0,
+  gmax: 38, turn: 28, life: 130, minMach: 0.85,
+  cdSub: 0.21, cdTrans: 0.44, cdSup: 0.23, turnLoss: 0.0026,
+  fov: 25, gimbal: 34, pit: 11000, lb: 463, chaffMul: 0.38,
+  linkGuide: true, launchRange: 115000,
+  loft: { bands: [[28000, 0], [55000, 58000 * FT_M], [Infinity, 66000 * FT_M]], lead: 11000, climbT: 5.5 },
+};
+
+WPN.pl10 = {
+  name: 'PL-10', seek: 'IR', guid: 'APN',
+  massKg: 105, dryMassKg: 71, propMassKg: 34, lengthM: 3.0, diaM: 0.16,
+  thrustN: 3050 * LBF, burn: 6.4, gmax: 78, aeroGmax: 34, turn: 50, aeroTurn: 50, tvc: true, life: 32, minMach: 0.58,
+  cdSub: 0.27, cdTrans: 0.54, cdSup: 0.31, turnLoss: 0.0038,
+  fov: 48, hmdConeDeg: 85, turnL: 155, boostT: 3.1, lb: 231,
+  loalRange: 17000, loalSeekerRange: 8500, iirFullT: 3.1,
+  irccm: { type: 'IIR', fullLockT: 3.1, flareMul: 0.85, preFlareConeDeg: 2.0 },
+};
+
+// 2. 신규 공대지 / 대함 / CAS 무장 및 방어 장비 사양
+const UMPK500 = {
+  name: 'FAB-500 UMPK', lb: 1210, massKg: 550,
+  deployT: 0.55, glideLD: 10.5, turn: 22, gmax: 4.0,
+  minGlideSpd: 150, diveDist: 1700, terrainMargin: 80,
+  hp: 85, hitRadius: 1.9, radius: 40, dmg: 900,
+  samDetectMul: 1.0, ciwsInterceptMul: 1.0,
+  minRange: 1100, maxCapRange: 45000, autoSnapConeDeg: 40, life: 240,
+};
+
+const UMPK1500 = {
+  name: 'FAB-1500 UMPK', lb: 3420, massKg: 1550,
+  deployT: 0.65, glideLD: 9.2, turn: 18, gmax: 3.5,
+  minGlideSpd: 160, diveDist: 1800, terrainMargin: 85,
+  hp: 110, hitRadius: 2.2, radius: 58, dmg: 1340,
+  samDetectMul: 1.0, ciwsInterceptMul: 1.0,
+  minRange: 1300, maxCapRange: 40000, autoSnapConeDeg: 40, life: 230,
+};
+
+const LS6 = {
+  name: 'LS-6/250', lb: 560, massKg: 254,
+  deployT: 0.60, glideLD: 15.0, turn: 26, gmax: 4.5,
+  minGlideSpd: 145, diveDist: 1800, terrainMargin: 85,
+  hp: 70, hitRadius: 1.6, radius: 31, dmg: 640,
+  samDetectMul: 0.65, ciwsInterceptMul: 0.70,
+  minRange: 1100, maxCapRange: 52000, autoSnapConeDeg: 38, life: 255,
+};
+
+const JASSM = {
+  name: 'AGM-158B JASSM-ER', lb: 2250, speed: 325, accel: 85, turn: 40,
+  terrainMargin: 95, seaSkimAlt: 26, climbRate: 170, diveDist: 3600,
+  hp: 135, hitRadius: 1.8, radius: 44, dmg: 1240, life: 420,
+  weaveRange: 4200, weaveYawDeg: 26, weavePitchDeg: 18, jinkInterval: [0.22, 0.46],
+  stealthCruise: true, samDetectMul: 0.40, ciwsInterceptMul: 0.45,
+};
+
+const LRASM = {
+  name: 'AGM-158C LRASM', lb: 2500, speed: 315, accel: 85, turn: 44,
+  terrainMargin: 80, seaSkimAlt: 18, climbRate: 175, diveDist: 3200,
+  hp: 150, hitRadius: 1.8, radius: 36, dmg: 1220, life: 440,
+  weaveRange: 4600, weaveYawDeg: 30, weavePitchDeg: 20, jinkInterval: [0.18, 0.40],
+  stealthCruise: true, antiShipPriority: true, samDetectMul: 0.35, ciwsInterceptMul: 0.35,
+};
+
+// 9K121 Vikhr-1: 8kg 탠덤 성형작약 대전차 탄두 — 전차 ×1.55(605: T-90M 1발 격파), 벙커 ×0.55, 함선 ×0.40
+const VIKHR = {
+  name: '9K121 Vikhr-1', lb: 100, massKg: 45,
+  speed: 610, accel: 290, turn: 46, gmax: 24,
+  range: 11000, life: 28, radius: 14, dmg: 390, airDmg: 110,
+  proxFuzeAir: 14, maxAirTargetSpd: 260,
+  spiralAmp: 10, spiralFreq: 11.5,
+  gimbalDeg: 45, beamBreakT: 1.2,
+  guidance: 'BEAM_RIDE', zoom: 2.2, lookSensMul: 0.35,
+};
+
+const ROCKET_HYDRA = {
+  key: 'hydra70', name: 'Hydra-70', lb: 24, speed: 740, accel: 260, burnT: 1.1,
+  life: 8.5, radius: 16, dmg: 220, fireInterval: 0.11, spread: 0.0085, range: 5500,
+};
+
+const ROCKET_S8 = {
+  key: 's8kom', name: 'S-8KOM', lb: 28, speed: 610, accel: 240, burnT: 0.9,
+  life: 8.0, radius: 18, dmg: 280, fireInterval: 0.11, spread: 0.0095, range: 5000,
+};
+
+const DIRCM_VITEBSK = { name: 'L370 Vitebsk-25', range: 6500, fovDeg: 180, maxT: 1.4, cooldown: 28, charges: 2 };
+const TOWED_DECOY_ALE50 = { name: 'AN/ALE-50', cableLen: 120, duration: 45, cooldown: 25, charges: 4, range: 2500, interceptChance: 0.88 };
+const TOWED_DECOY_ALE50_F18 = { name: 'AN/ALE-50', cableLen: 120, duration: 40, cooldown: 30, charges: 2, range: 2500, interceptChance: 0.85 };
+const TOWED_DECOY_ARIEL = { name: 'Ariel', cableLen: 120, duration: 40, cooldown: 28, charges: 2, range: 2500, interceptChance: 0.85 };
+
+// STORES 확장 (내부 무장창 & 파일런 모멘트 팔)
+if (typeof STORES !== 'undefined') {
+  if (Array.isArray(STORES.internalAc)) {
+    if (!STORES.internalAc.includes('j20')) STORES.internalAc.push('j20');
+    if (!STORES.internalAc.includes('b1b')) STORES.internalAc.push('b1b');
+  }
+  if (STORES.missileArm) {
+    STORES.missileArm.umpk500 = [0.55, 0.55, 0.30, 0.30];
+    STORES.missileArm.umpk1500 = [0.45, 0.45, 0.22, 0.22];
+    STORES.missileArm.ls6 = [0.16, 0.16, 0.16, 0.16];
+    STORES.missileArm.jassm = [0.22, 0.22, 0.35, 0.35];
+    STORES.missileArm.lrasm = [0.22, 0.22, 0.35, 0.35];
+    STORES.missileArm.vikhr = [0.55, 0.55, 0.55, 0.55];
+    STORES.missileArm.rockets = [0.48, 0.48];
+  }
+}
+
+// 러시아 디지털 RWR (L-150 파스텔) 기본 탑재 기체 등록
+if (typeof NATIVE_L150_KEYS !== 'undefined') {
+  NATIVE_L150_KEYS.mig29smt = true;
+  NATIVE_L150_KEYS.su25sm3 = true;
+}
+
+// 3. 신규 독립 슬롯 실존 기체 5종 정의
+// 3-1. MiG-29SMT (M1 클리어 해금 — 동구권 경량 전선전투기)
+AIRCRAFT.mig29smt = {
+  key: 'mig29smt', name: 'MiG-29SMT', desc: '경량 전선전투기 / R-77-1·IRST·높은 고받음각',
+  emptyLb: 25574, fuelLb: 10913,
+  wetN: 36600 * LBF, dryN: 22220 * LBF,
+  burnDry: (0.78 * 22220 / 3600) * 0.8, abMul: 3.4,
+  S: 38.0, cd0: 0.0205, k: 0.112,
+  clA: 0.085 * R2D, aStall: 24 * D2R, clMax: 1.68, maxAoA: 30 * D2R, fcsAoA: 28 * D2R,
+  pr: 60 * D2R, rr: 162 * D2R, yr: 30 * D2R,
+  fcsG: 9.0, structG: 12.0, hp: 125, gearH: 1.75,
+  gun: 150, gunName: 'Gsh-30-1', gunRate: 30, gunDmgMul: 3, rwrDeg: 1.8,
+  hasIrst: true, maxStt: 2, sttPeriphery: 3.8, twsPenalty: 0.65, twsSalvoMax: 2,
+  ammoNames: { aim120: 'R-77-1', aim7: 'R-27ER', aim9: 'R-73' },
+  loadouts: [
+    { aim120: 4, aim120Type: 'r77_1', aim7: 0, aim9: 2, aim9Type: 'r73' },
+    { aim120: 2, aim120Type: 'r77_1', aim7: 2, aim7Type: 'r27er', aim9: 2, aim9Type: 'r73' },
+  ],
+  loadouts2: [
+    { umpk500: 2, aim120: 2, aim120Type: 'r77_1', aim7: 0, aim9: 2, aim9Type: 'r73' },
+    { kh31p: 2, agm: 2, agmKind: 'kab500', aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r73' },
+  ],
+  loadouts3: [
+    { ashm: 2, kh31p: 2, aim120: 2, aim120Type: 'r77_1', aim7: 0, aim9: 2, aim9Type: 'r73' },
+    { umpk500: 2, ashm: 2, aim120: 2, aim120Type: 'r77_1', aim7: 0, aim9: 2, aim9Type: 'r73' },
+  ],
+  loadouts4: [
+    { umpk500: 2, aim120: 4, aim120Type: 'r77_1', aim7: 0, aim9: 4, aim9Type: 'r73' },
+    { bomb: 'mk83', bombs: 2, bombArms: [0.6, 0.6], agm: 2, agmKind: 'kab500', aim120: 4, aim120Type: 'r77_1', aim7: 0, aim9: 2, aim9Type: 'r73' },
+  ],
+};
+
+// 3-2. Su-25SM3 (M2 클리어 해금 — 동구권 중장갑 근접지원기)
+AIRCRAFT.su25sm3 = {
+  key: 'su25sm3', name: 'Su-25SM3', desc: '중장갑 근접지원기 / Vikhr·S-8 로켓·Vitebsk DIRCM',
+  emptyLb: 21605, fuelLb: 6614,
+  wetN: 19840 * LBF, dryN: 19840 * LBF, noAb: true,
+  burnDry: (0.56 * 19840 / 3600) * 0.8, abMul: 1,
+  S: 30.1, cd0: 0.026, k: 0.095,
+  clA: 0.092 * R2D, aStall: 20 * D2R, clMax: 1.72, maxAoA: 24 * D2R, fcsAoA: 22 * D2R,
+  pr: 46 * D2R, rr: 135 * D2R, yr: 26 * D2R,
+  fcsG: 6.5, structG: 9.0, hp: 250, gearH: 1.65,
+  gun: 250, gunName: 'GSh-30-2', gunRate: 50, gunDmg: 22,
+  gunMix: { cycle: 4, duDmg: 30, heiDmg: 22, splashR: 18, splashDmg: 14 },
+  rwrDeg: 1.8,
+  noRadar: true, hasTgp: true,
+  maws: { range: 6500 }, dircm: true, dircm360: true, dircmSpec: DIRCM_VITEBSK,
+  ammoNames: { aim9: 'R-73' },
+  loadouts: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r73', vikhr: 8, rockets: 40, rocketKind: 's8kom' },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r73', vikhr: 10, rockets: 40, rocketKind: 's8kom' },
+  ],
+  loadouts2: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r73', vikhr: 10, rockets: 40, rocketKind: 's8kom' },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r73', umpk500: 2, vikhr: 8 },
+  ],
+  loadouts3: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r73', vikhr: 10, rockets: 40, rocketKind: 's8kom', ashm: 2 },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r73', umpk500: 2, vikhr: 8, ashm: 2 },
+  ],
+  loadouts4: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r73', umpk500: 2, vikhr: 10, rockets: 40, rocketKind: 's8kom' },
+  ],
+};
+
+// 3-3. Eurofighter Typhoon — EF2000 (M3 클리어 해금 — 유럽 고추력 제공기)
+AIRCRAFT.ef2000 = {
+  key: 'ef2000', name: 'EF2000', desc: '고추력 유럽 제공기 / 슈퍼크루즈·Meteor·IRIS-T·예인 디코이',
+  emptyLb: 24250, fuelLb: 11014,
+  wetN: 40500 * LBF, dryN: 27000 * LBF, supercruise: true,
+  burnDry: (0.74 * 27000 / 3600) * 0.8, abMul: 3.0,
+  S: 51.2, cd0: 0.0162, k: 0.102,
+  clA: 0.088 * R2D, aStall: 23 * D2R, clMax: 1.70, maxAoA: 30 * D2R, fcsAoA: 28 * D2R,
+  pr: 62 * D2R, rr: 172 * D2R, yr: 31 * D2R,
+  fcsG: 9.0, structG: 12.5, hp: 145, gearH: 1.85,
+  gun: 150, gunName: 'BK-27 27mm', gunRate: 28, gunDmg: 17, rwrDeg: 1.0,
+  hasIrst: true, maws: { range: 7500 },
+  maxStt: 4, sttPeriphery: 2.8, twsPenalty: 0.32, twsSalvoMax: 4,
+  towedDecoy: TOWED_DECOY_ARIEL,
+  ammoNames: { aim120: 'Meteor', aim7: 'Meteor', aim9: 'IRIS-T' },
+  loadouts: [
+    { aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 4, aim9Type: 'iris_t' },
+    { aim120: 6, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  ],
+  loadouts2: [
+    { taurus: 2, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+    { scalp: 2, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+    { gbu32: 4, sdb: 4, aim120: 2, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  ],
+  loadouts3: [
+    { taurus: 2, ashm: 2, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+    { scalp: 2, ashm: 2, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+    { gbu32: 4, ashm: 2, aim120: 2, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  ],
+  loadouts4: [
+    { taurus: 2, gbu32: 2, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 4, aim9Type: 'iris_t' },
+    { scalp: 2, gbu32: 2, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 4, aim9Type: 'iris_t' },
+  ],
+};
+
+// 3-4. B-1B Lancer (M4 클리어 해금 — 서방권 가변익 초음속 전략폭격기)
+const B1B_LOADOUTS_STD = [
+  { aim120: 0, aim7: 0, aim9: 0, jassm: 8, gbu31: 8 },
+  { aim120: 0, aim7: 0, aim9: 0, lrasm: 12 },
+  { aim120: 0, aim7: 0, aim9: 0, gbu31: 12 },
+  { aim120: 0, aim7: 0, aim9: 0, bomb: 'cbu87', bombs: 24, bombArms: Array(24).fill(0.15) },
+  { aim120: 0, aim7: 0, aim9: 0, jassm: 4, bomb: 'cbu105', bombs: 16, bombArms: Array(16).fill(0.15) },
+];
+AIRCRAFT.b1b = {
+  key: 'b1b', name: 'B-1B Lancer', desc: '가변익 초음속 전략폭격기 / JASSM-ER·LRASM 대량 투발·ALE-50',
+  emptyLb: 192000, fuelLb: 180000,
+  wetN: 123120 * LBF, dryN: 69560 * LBF,
+  burnDry: (0.74 * 69560 / 3600) * 0.8, abMul: 3.8,
+  S: 181.2, cd0: 0.0175, k: 0.046,
+  clA: 0.096 * R2D, aStall: 20 * D2R, clMax: 1.80, maxAoA: 20 * D2R, fcsAoA: 18 * D2R,
+  pr: 24 * D2R, rr: 58 * D2R, yr: 12 * D2R,
+  fcsG: 3.5, structG: 5.5, hp: 420, gearH: 2.8,
+  gun: 0, rwrDeg: 1.2,
+  stealthLock: 22000, maws: { range: 9000 },
+  towedDecoy: TOWED_DECOY_ALE50,
+  swing: { min: 15, max: 67.5, rate: 7.5, presets: [15, 45, 67.5], cd0Max: 0.0135, clAMax: 0.050 * R2D, aStallMax: 13 * D2R, clMaxMax: 0.95, maxAoAMax: 13 * D2R, rollMul: 1.28, autoMachMin: 0.50, autoMachMax: 1.05 },
+  loadouts: B1B_LOADOUTS_STD,
+  loadouts2: B1B_LOADOUTS_STD,
+  loadouts3: [
+    { aim120: 0, aim7: 0, aim9: 0, lrasm: 12 },
+    { aim120: 0, aim7: 0, aim9: 0, jassm: 8, gbu31: 8 },
+  ],
+  loadouts4: B1B_LOADOUTS_STD,
+};
+
+// 3-5. Chengdu J-20 Mighty Dragon (M6 클리어 해금 — 5세대 장거리 스텔스 제공기)
+AIRCRAFT.j20 = {
+  key: 'j20', name: 'J-20', desc: '5세대 장거리 스텔스 제공기 / PL-15 초장거리·PL-10·기총 없음',
+  emptyLb: 38800, fuelLb: 25350,
+  wetN: 70000 * LBF, dryN: 43000 * LBF, supercruise: true,
+  burnDry: (0.74 * 43000 / 3600) * 0.8, abMul: 3.0,
+  S: 73.0, cd0: 0.0155, k: 0.100,
+  clA: 0.084 * R2D, aStall: 23 * D2R, clMax: 1.58, maxAoA: 31 * D2R, fcsAoA: 29 * D2R,
+  pr: 58 * D2R, rr: 145 * D2R, yr: 30 * D2R,
+  fcsG: 9.5, structG: 12.5, hp: 145, gearH: 2.0,
+  gun: 0, rwrDeg: 1.0,
+  stealthLock: 6000, hasIrst: true, maws: { range: 8500 },
+  maxStt: 4, sttPeriphery: 2.6, twsPenalty: 0.28, twsSalvoMax: 4,
+  ammoNames: { aim120: 'PL-15', aim9: 'PL-10' },
+  loadouts: [
+    { aim120: 4, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10' },
+    { aim120: 6, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10' },
+  ],
+  loadouts2: [
+    { ls6: 4, aim120: 4, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10' },
+  ],
+  loadouts3: [
+    { ls6: 4, aim120: 4, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10' },
+  ],
+  loadouts4: [
+    { ls6: 4, aim120: 6, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10' },
+  ],
+};
+
+// 4. 기존 기체 전술 시스템 유기적 연동 (TWS 살보, 예인 디코이, Hydra-70, UMPK, JASSM/LRASM)
+(function applyExistingAircraftUpgrades() {
+  const twsMap = {
+    f16v: 3, f15ex: 4, f18: 4, ea18g: 4, rafale: 3, rafale_f5: 4,
+    su35: 3, f22: 4, su57: 3, mig31: 4, f35c: 4, f35b: 4,
+  };
+  for (const k in twsMap) {
+    if (AIRCRAFT[k]) AIRCRAFT[k].twsSalvoMax = twsMap[k];
+  }
+  if (AIRCRAFT.f18) {
+    AIRCRAFT.f18.towedDecoy = TOWED_DECOY_ALE50_F18;
+  }
+  // A-10C: 기존 CBU-87/AGM-65 외에 Hydra-70 x38 로켓 포드 로드아웃 세트 추가
+  if (AIRCRAFT.a10) {
+    const a10RocketLo = {
+      aim9: 4, aim9Type: 'aim9m', aim120: 0, aim7: 0,
+      rockets: 38, rocketKind: 'hydra70', agm: 4,
+    };
+    const ensureA10 = (arr) => {
+      if (Array.isArray(arr) && !arr.some((l) => l && l.rockets)) arr.push(Object.assign({}, a10RocketLo));
+    };
+    AIRCRAFT.a10.loadouts = AIRCRAFT.a10.loadouts.slice();
+    AIRCRAFT.a10.loadouts2 = AIRCRAFT.a10.loadouts2.slice();
+    AIRCRAFT.a10.loadouts3 = AIRCRAFT.a10.loadouts3.slice();
+    AIRCRAFT.a10.loadouts4 = AIRCRAFT.a10.loadouts4.slice();
+    ensureA10(AIRCRAFT.a10.loadouts);
+    ensureA10(AIRCRAFT.a10.loadouts2);
+    ensureA10(AIRCRAFT.a10.loadouts3);
+    ensureA10(AIRCRAFT.a10.loadouts4);
+  }
+  // Su-24M / Su-34: UMPK 활공폭탄 세트 추가
+  if (AIRCRAFT.su24 && Array.isArray(AIRCRAFT.su24.loadouts2)) {
+    AIRCRAFT.su24.loadouts2 = AIRCRAFT.su24.loadouts2.concat([
+      { umpk500: 4, aim120: 0, aim7: 0, aim9: 4, kh59: 2 },
+    ]);
+  }
+  if (AIRCRAFT.su34 && Array.isArray(AIRCRAFT.su34.loadouts2)) {
+    AIRCRAFT.su34.loadouts2 = AIRCRAFT.su34.loadouts2.concat([
+      { umpk1500: 2, aim120: 4, aim7: 0, aim9: 2, agm: 4, agmKind: 'kab500' },
+    ]);
+  }
+  // F-15EX: JASSM-ER 공대지 스탠드오프 세트 추가
+  if (AIRCRAFT.f15ex && Array.isArray(AIRCRAFT.f15ex.loadouts2)) {
+    AIRCRAFT.f15ex.loadouts2 = AIRCRAFT.f15ex.loadouts2.concat([
+      { jassm: 4, aim120: 4, aim7: 0, aim9: 2 },
+    ]);
+  }
+  // F/A-18E: LRASM 저피탐 대함 세트 추가
+  if (AIRCRAFT.f18 && Array.isArray(AIRCRAFT.f18.loadouts3)) {
+    AIRCRAFT.f18.loadouts3 = AIRCRAFT.f18.loadouts3.concat([
+      { lrasm: 4, aim120: 2, aim7: 0, aim9: 2 },
+    ]);
+  }
+})();
+
+// BFM 프로필 & 스로틀/에어브레이크 프로필 등록
+if (typeof BFM_PROFILE !== 'undefined') {
+  BFM_PROFILE.mig29smt = { rateScore: 8.2, radiusScore: 8.8, energyScore: 8.4, cornerSpd: 200, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.su25sm3  = { rateScore: 6.4, radiusScore: 8.2, energyScore: 5.0, cornerSpd: 160, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.ef2000   = { rateScore: 9.6, radiusScore: 9.1, energyScore: 9.7, cornerSpd: 220, style: 'VERTICAL' };
+  BFM_PROFILE.b1b      = { rateScore: 2.6, radiusScore: 2.2, energyScore: 8.2, cornerSpd: 280, style: 'VERTICAL' };
+  BFM_PROFILE.j20      = { rateScore: 8.8, radiusScore: 8.5, energyScore: 9.8, cornerSpd: 225, style: 'VERTICAL' };
+}
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.mig29smt = { thrUp: 0.60, thrDn: 0.64, sbIn: 1.30, sbOut: 2.15, desc: 'RD-33 쌍발(민첩한 응답 및 후미 스플릿 에어브레이크)' };
+  THROTTLE_AIRBRAKE_PROFILE.su25sm3  = { thrUp: 0.36, thrDn: 0.42, sbIn: 2.30, sbOut: 2.90, desc: 'R-195 터보젯(안정적 저공 추력 / 익단 스플릿 에어브레이크 초고속 전개)' };
+  THROTTLE_AIRBRAKE_PROFILE.ef2000   = { thrUp: 0.74, thrDn: 0.78, sbIn: 1.65, sbOut: 2.60, desc: 'EJ200 디지털 FADEC(초고속 추력 응답 / 등판 에어브레이크)' };
+  THROTTLE_AIRBRAKE_PROFILE.b1b      = { thrUp: 0.28, thrDn: 0.30, sbIn: 0.70, sbOut: 1.15, desc: 'F101 4발 전략폭격기(대형 엔진 관성으로 묵직한 추력 변환)' };
+  THROTTLE_AIRBRAKE_PROFILE.j20      = { thrUp: 0.72, thrDn: 0.75, sbIn: 1.55, sbOut: 2.45, desc: '5세대 FADEC 쌍발(정밀 추력 제어 및 통합 공력 브레이크)' };
+}
+
+// 5. 미션 클리어 기반 독립 슬롯 해금 체계 (M1/M2/M3/M4/M5/M6)
+const MISSION_UNLOCK_AC = [
+  { key: 'mig29smt', clearKey: 'm1', missionLabel: 'M1 (보라매 훈련)' },
+  { key: 'su25sm3',  clearKey: 'm2', missionLabel: 'M2 (대공망 제압)' },
+  { key: 'ef2000',   clearKey: 'm3', missionLabel: 'M3 (강철의 폭풍)' },
+  { key: 'b1b',      clearKey: 'm4', missionLabel: 'M4 (고래 사냥 작전)' },
+  { key: 'kf21',     clearKey: 'm5', missionLabel: 'M5 (비상 탈출)' },
+  { key: 'j20',      clearKey: 'm6', missionLabel: 'M6 (하늘의 영웅)' },
+];
+
+function isMissionAcUnlocked(key) {
+  const entry = MISSION_UNLOCK_AC.find((e) => e.key === key);
+  if (!entry) return true;
+  if (typeof MISSION_CLEARS !== 'undefined' && MISSION_CLEARS[entry.clearKey]) return true;
+  return false;
+}
+
+function getLockedMissionAircraft() {
+  return MISSION_UNLOCK_AC.filter((e) => !isMissionAcUnlocked(e.key));
+}
+
+// selAcOrder 래핑: 해금된 신규 독립 슬롯 기체를 모든 출격 가능 미션에 노출 (swap형 영구 승급 반영)
+const _origSelAcOrderExpansion = selAcOrder;
+selAcOrder = function(mission) {
+  const list = _origSelAcOrderExpansion(mission).slice();
+  const unlockedNew = MISSION_UNLOCK_AC
+    .filter((e) => isMissionAcUnlocked(e.key))
+    .map((e) => (AC_MASTERY[e.key] && AC_MASTERY[e.key].swap && acMasteryOn(e.key)) ? AC_MASTERY[e.key].up : e.key);
+  for (const k of unlockedNew) {
+    if (!list.includes(k)) list.push(k);
+  }
+  return list;
+};
+
+// canEquipDropTank 래핑: B-1B 전략폭격기는 대형 내부연료 기체이므로 외부 드롭탱크 제외
+const _origCanEquipDropTankExpansion = canEquipDropTank;
+canEquipDropTank = function(acOrKey, mission) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  if (k === 'b1b') return false;
+  return _origCanEquipDropTankExpansion(acOrKey, mission);
+};
+
+// loadoutsOf 래핑: M3(강철의 폭풍), M8(알리콘 부상/대잠)에서 신규 5기체 및 A-10C 로켓 세트 전용 로드아웃 제공
+const _origLoadoutsOfExpansion = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const k = ac && ac.key;
+  if (mission === 3) {
+    if (k === 'a10') {
+      return [
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'cbu87', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2], agm: 6 },
+        { aim9: 0, aim120: 0, aim7: 0, rockets: 38, rocketKind: 'hydra70', bomb: 'cbu87', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], agm: 4 },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84',  bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], agm: 6 },
+      ];
+    }
+    if (k === 'su25sm3') {
+      return [
+        { aim9: 0, aim120: 0, aim7: 0, vikhr: 12, rockets: 40, rocketKind: 's8kom', umpk500: 2 },
+        { aim9: 0, aim120: 0, aim7: 0, vikhr: 16, rockets: 40, rocketKind: 's8kom' },
+      ];
+    }
+    if (k === 'b1b') {
+      return [
+        { aim9: 0, aim120: 0, aim7: 0, jassm: 8, gbu31: 12 },
+        { aim9: 0, aim120: 0, aim7: 0, gbu31: 16 },
+      ];
+    }
+    if (k === 'mig29smt') {
+      return [
+        { aim9: 0, aim120: 0, aim7: 0, umpk500: 4, agm: 4, agmKind: 'kab500' },
+        { aim9: 0, aim120: 0, aim7: 0, kh31p: 2, umpk500: 2, agm: 4, agmKind: 'kab500' },
+      ];
+    }
+    if (k === 'ef2000') {
+      return [
+        { aim9: 0, aim120: 0, aim7: 0, scalp: 4, gbu32: 4 },
+        { aim9: 0, aim120: 0, aim7: 0, gbu32: 4, sdb: 8 },
+      ];
+    }
+    if (k === 'j20') {
+      return [{ aim9: 0, aim120: 0, aim7: 0, ls6: 8 }];
+    }
+  }
+  return _origLoadoutsOfExpansion(ac, mission);
+};
+
+// getMission7Loadouts(M8 알리콘) 확장: 부상 페이즈 및 대잠 페이즈에서 신규 5기체 전용 로드아웃 지원
+const _origGetMission7LoadoutsExpansion = getMission7Loadouts;
+getMission7Loadouts = function(ac, isSurfacePhase) {
+  const k = (ac && ac.key) || 'f18';
+  if (!isSurfacePhase) {
+    if (k === 'b1b') {
+      return [{ aim9: 0, aim120: 0, aim7: 0, torpedo: 6, asroc: 4, lrasm: 4 }];
+    }
+    if (k === 'su25sm3') {
+      return [{ aim9: 2, aim9Type: 'r73', aim120: 0, aim7: 0, torpedo: 6, asroc: 4, vikhr: 6 }];
+    }
+    if (k === 'mig29smt') {
+      return [{ aim9: 2, aim9Type: 'r73', aim120: 2, aim120Type: 'r77_1', aim7: 0, torpedo: 6, asroc: 4 }];
+    }
+    if (k === 'ef2000') {
+      return [{ aim9: 2, aim9Type: 'iris_t', aim120: 2, aim120Type: 'meteor', aim7: 0, torpedo: 6, asroc: 4 }];
+    }
+    if (k === 'j20') {
+      return [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl15', aim7: 0, torpedo: 6, asroc: 4 }];
+    }
+  } else {
+    if (k === 'b1b') {
+      return [{ aim9: 0, aim120: 0, aim7: 0, lrasm: 8, jassm: 4, gbu31: 4 }];
+    }
+    if (k === 'su25sm3') {
+      return [{ aim9: 2, aim9Type: 'r73', aim120: 0, aim7: 0, vikhr: 10, rockets: 40, rocketKind: 's8kom', umpk500: 2 }];
+    }
+    if (k === 'mig29smt') {
+      return [{ aim9: 2, aim9Type: 'r73', aim120: 2, aim120Type: 'r77_1', aim7: 0, umpk500: 2, ashm: 4 }];
+    }
+    if (k === 'ef2000') {
+      return [{ aim9: 2, aim9Type: 'iris_t', aim120: 2, aim120Type: 'meteor', aim7: 0, scalp: 4, ashm: 4 }];
+    }
+    if (k === 'j20') {
+      return [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl15', aim7: 0, ls6: 8 }];
+    }
+  }
+  return _origGetMission7LoadoutsExpansion(ac, isSurfacePhase);
+};
+
+// 6. M1 APEX 디버그 치트코드 (cheatcodefordebug): 모든 기체·마스터리·본편/SP 클리어 영구 해금
+function unlockAllForDebugCheat() {
+  MASTERY_NOSAVE = false;
+  AC_MASTERY_NOSAVE = false;
+  const allMissionKeys = [
+    'm1', 'm2', 'm3', 'm4', 'm45', 'm5', 'm55', 'm6', 'm65',
+    'm7', 'm8', 'm9', 'm10', 'm12', 'm13',
+    'ace_su57', 'ace_su35', 'ace_f22', 'ace_x40',
+  ];
+  if (typeof MISSION_CLEARS !== 'undefined') {
+    for (const mk of allMissionKeys) MISSION_CLEARS[mk] = true;
+    for (const k in MISSION_CLEARS) MISSION_CLEARS[k] = true;
+    if (typeof saveMissionClears === 'function') saveMissionClears();
+  }
+  if (typeof UNLOCKS !== 'undefined') {
+    for (const k in UNLOCKS) UNLOCKS[k] = true;
+    if (typeof saveUnlocks === 'function') saveUnlocks();
+  }
+  if (typeof MASTERY !== 'undefined' && typeof MASTERY_KILLS !== 'undefined') {
+    for (const k in MASTERY_KILLS) {
+      if (MASTERY[k] && typeof MASTERY[k].need === 'number') {
+        MASTERY_KILLS[k] = Math.max(MASTERY_KILLS[k] || 0, MASTERY[k].need);
+      }
+    }
+    if (typeof saveMastery === 'function') saveMastery();
+  }
+  if (typeof AC_MASTERY !== 'undefined' && typeof AC_MASTERY_KILLS !== 'undefined') {
+    for (const k in AC_MASTERY_KILLS) {
+      const M = AC_MASTERY[k];
+      if (M) {
+        AC_MASTERY_KILLS[k] = Math.max(AC_MASTERY_KILLS[k] || 0, M.need || 0, M.masterNeed || 0);
+      }
+    }
+    if (typeof saveAcMastery === 'function') saveAcMastery();
+  }
+  if (typeof techTreeUnlockAll === 'function') techTreeUnlockAll(true);
+  return true;
+}
+
+// 7. 도감 플레이버 텍스트 (AC_FLAVOR & WPN_FLAVOR)
+AC_FLAVOR.mig29smt = [
+  '서방권의 F-16과 F/A-18 같은 경량 전술 전투기에 대항하여 전선 영공을 장악하기 위해 개발된 쌍발 경량 제공 전투기의 현대화 개량형.',
+  '초기형의 고질적인 약점이었던 짧은 항속거리를 극복하기 위해 등줄기 척추 부분에 대형 컨포멀 연료탱크를 증설하였으며, RD-33 쌍발 엔진과 주익 앞전 연장부(LERX)의 조합으로 저속 고받음각 영역에서도 날카로운 기수 지향성을 발휘한다.',
+  '주크-ME(Zhuk-ME) 레이더와 OEPS-29 광학 추적 장비(IRST), 헬멧 조준기를 통합하여 최대 2개 표적 동시 BVR 교전(R-77-1)과 근접 R-73 사격은 물론, Kh-31P 대레이더 미사일과 FAB-500 UMPK 활공폭탄을 활용한 다목적 타격까지 수행한다.',
+  '나토 코드명은 「펄크럼(지렛대)」.',
+];
+
+AC_FLAVOR.su25sm3 = [
+  '최전선 지상군을 직접 지원하고 적의 기갑·방공 진지를 격멸하기 위해 개발된 중장갑 근접항공지원기 Su-25의 최신예 현대화 개량형.',
+  '조종석을 감싸는 용접 티타늄 장갑과 엔진 사이 방탄 격벽으로 높은 내탄성(HP 250)을 확보하였으며, 애프터버너 없는 쌍발 R-195 터보젯 엔진 덕분에 중장갑 공격기임에도 마하 0.8급의 빠른 저공 진입과 이탈 속도를 발휘한다.',
+  '기수 하부의 SOLT-25 전자광학 표적지시 장비로 초음속 레이저 유도 미사일 9K121 비흐르(Vikhr)와 S-8KOM 다연장 로켓 포드, FAB-500 UMPK 활공폭탄을 운용하며, L370 비텝스크-25(Vitebsk-25) 지향성 적외선 방해장비(DIRCM)가 접근하는 열추적 미사일을 레이저로 직접 무력화한다.',
+  '나토 코드명은 「프로그풋(개구리발)」, 러시아 조종사들 사이의 애칭은 「그라치(갈까마귀)」.',
+];
+
+AC_FLAVOR.ef2000 = [
+  '냉전 말기 소련의 차세대 제공 전투기에 압도적인 비행 성능으로 맞서기 위해 영국·독일·이탈리아·스페인 4개국이 공동 개발한 고기동 델타-카나드 제공 전투기.',
+  '정적 불안정 델타익과 전방 카나드, 그리고 높은 추력 대 중량비를 자랑하는 EJ200 쌍발 엔진을 결합하여 애프터버너 없이 음속을 돌파하는 「슈퍼크루징」과 동급 최강의 상승률 및 초음속 선회력을 달성하였다.',
+  '광각 스캔이 가능한 캡터-E(Captor-E) AESA 레이더와 PIRATE 적외선 추적 장비로 최대 4개 표적에 미티어(Meteor) 장거리 미사일을 동시 투사하며, 기체 후방으로 예인하는 아리엘(Ariel) 레이더 디코이와 IRIS-T 초고기동 단거리 미사일로 장·단거리 공중전을 모두 지배한다.',
+  '정식 명칭이자 별칭은 「타이푼(태풍)」.',
+];
+
+AC_FLAVOR.b1b = [
+  '적의 종심 방공망을 저고도 초음속으로 돌파하여 막대한 정밀 무장을 투사하기 위해 개발된 서방권 최대 규모의 가변익 전략 폭격기.',
+  '비행 속도에 맞춰 후퇴각을 15도에서 67.5도까지 조절하는 가변익과 4발의 F101 대추력 터보팬 엔진, 그리고 레이더 반사 면적을 억제한 S자 흡기 덕트 설계를 결합하여 거대한 체구에도 마하 1.25의 저공 고속 침투 능력을 확보하였다.',
+  '자체 공대공 무장과 기관포는 없으나, 회전식 내부 무장창에서 저피탐 장거리 순항미사일 AGM-158B JASSM-ER과 대함미사일 LRASM, 대형 JDAM을 압도적인 물량으로 쏟아부으며 AN/ALE-50 예인형 레이더 디코이 4기를 순차 전개해 적의 요격 미사일을 따돌린다.',
+  '정식 명칭은 「랜서(창기병)」, 조종사들 사이에서는 B-One에서 유래한 「본(Bone)」이라는 별칭으로 불린다.',
+];
+
+AC_FLAVOR.j20 = [
+  '광활한 공역에서 적의 공중급유기·조기경보기 및 5세대 전투기를 원거리에서 선제 요격하기 위해 개발된 5세대 장거리 스텔스 제공 전투기.',
+  '길고 날씬한 저항력 동체와 대형 내부 연료탱크, 카나드-델타익 공력 설계를 채택하여 뛰어난 초음속 순항(슈퍼크루즈) 능력과 5세대기 중 최상위권의 항속거리를 확보하였다.',
+  '정면 스텔스 형상과 광역 AESA 레이더, 360도 분산 개구 센서(EODAS)를 바탕으로 내부 무장창에서 초장거리 듀얼펄스 미사일 PL-15를 최대 4표적에 동시 투사하며, 측면 무장창의 PL-10으로 근접 위협에 대응한다. 단, 설계 사상상 내장 기관포는 탑재하지 않아 장거리 선제 격추가 운용의 핵심이다.',
+  '정식 별칭은 「웨이룽(威龍, 마이티 드래곤)」, 나토 코드명은 「파가(Fagin)」.',
+];
+
+// 신규 무장 도감 (WPN_FLAVOR) + R-77M 슬롯 헬퍼
+function resolveSlot2Key(ac, L) {
+  if (!L) return null;
+  if (L.aim120Type) {
+    return (L.aim120Type === 'mica_em' && typeof micaEmNgUnlocked === 'function' && micaEmNgUnlocked()) ? 'mica_em_ng' : L.aim120Type;
+  }
+  if ((L.aim120 || 0) > 0) {
+    if (ac && ac.ammoNames && ac.ammoNames.aim120 === 'R-77M') return 'r77m';
+    if (typeof aim120dUnlocked === 'function' && aim120dUnlocked()) return 'aim120d';
+  }
+  return null;
+}
+WPN_FLAVOR.r77m = WPN_FLAVOR['R-77M'];
+
+WPN_FLAVOR.r77_1 = {
+  title: 'R-77-1 (RVV-SD)',
+  sub: '격자핀 중거리 능동 레이더 유도 공대공 미사일 (ARH)',
+  lines: [
+    '기존 R-77의 추진부와 탐색기를 현대화한 러시아 항공우주군 중거리 능동 레이더 유도 공대공 미사일.',
+    '꼬리 부분의 격자형 그리드 핀(Lattice Fin) 덕분에 중·근거리 급기동에서 44G(34°/s)의 예리한 선회 응답성과 낮은 초음속 항력을 발휘한다.',
+    '단, 마하 0.9~1.3 천음속 영역에서 격자핀 특유의 강한 항력 벽이 발생하므로 초음속 고속 발사 시 강력하고 저속 장거리 사격 시 에너지가 빠르게 감속된다.',
+    '나토 코드명은 「애더(살모사)」.',
+  ],
+};
+WPN_FLAVOR['R-77-1'] = WPN_FLAVOR.r77_1;
+
+WPN_FLAVOR.iris_t = {
+  title: 'IRIS-T',
+  sub: '단거리 초고기동 열영상 유도 공대공 미사일 (IIR · 연소 연동 TVC)',
+  lines: [
+    '독일·이탈리아·스페인·스웨덴 등 유럽 6개국이 공동 개발한 차세대 단거리 적외선 공대공 미사일.',
+    '고해상도 열영상(IIR) 시커와 추력편향 노즐(TVC)을 결합해 모터 연소 중(6.4초) 헬멧 기준 ±90도 광각 오프보어 조준과 80G급 급선회를 수행하며, 연소 종료 후에는 순수 공력 한계(36G)로 추격한다.',
+    '사전 락온 3.0초 만에 플레어 면역에 도달하며, 데이터링크 기반 발사 후 락온(LOAL)으로 측면과 후방 위협까지 집요하게 추격한다.',
+    '정식 명칭은 적외선 영상 시스템-추력편향 제어의 약자인 「아이리스-T」.',
+  ],
+};
+WPN_FLAVOR['IRIS-T'] = WPN_FLAVOR.iris_t;
+
+WPN_FLAVOR.pl15 = {
+  title: 'PL-15 (벽력-15)',
+  sub: '초장거리 이중 펄스 능동 레이더 유도 공대공 미사일 (Dual-Pulse AESA ARH)',
+  lines: [
+    'J-20의 내부 주 무장창에 수납되도록 짧은 날개로 설계된 중국군 5세대기 주력 초장거리 공대공 미사일.',
+    '이중 펄스 고체로켓(1차 5.5s 고고도 로프트 → 무동력 활공 → 마하 1.2 이하 감속 또는 표적 15km 종말 진입 시 2차 4.5s 자동 재점화)을 탑재해 초장거리에서도 압도적인 종말 에너지를 보존한다.',
+    '소형 AESA 능동 레이더 시커와 양방향 데이터링크를 갖춰 채프 저항성이 높고 11km 거리에서 자체 능동 추적(PITBULL)에 진입한다.',
+    '별칭은 천둥과 번개를 뜻하는 「벽력-15(Pili-15)」.',
+  ],
+};
+WPN_FLAVOR['PL-15'] = WPN_FLAVOR.pl15;
+
+WPN_FLAVOR.pl10 = {
+  title: 'PL-10 (벽력-10)',
+  sub: '단거리 초고기동 열영상 유도 공대공 미사일 (IIR · 연소 연동 TVC)',
+  lines: [
+    'J-20 측면 무장창에서 발사 레일이 전개되어 즉시 사격할 수 있도록 설계된 고기동 단거리 적외선 공대공 미사일.',
+    '105kg급 대형 추진 모터(6.5초 연소)와 추력편향 제어, ±85도 광각 IIR 시커를 결합해 연소 중 78G의 극한 기동성(연소 종료 후 공력 34G)을 확보하였다.',
+    '내장 기관포가 없는 J-20이 근접 도그파이트에 말려들었을 때 최후의 결정타를 날리는 핵심 방어·격추 수단이다.',
+    '별칭은 「벽력-10(Pili-10)」.',
+  ],
+};
+WPN_FLAVOR['PL-10'] = WPN_FLAVOR.pl10;
+
+WPN_FLAVOR.umpk500 = {
+  title: 'FAB-500 UMPK',
+  sub: '500kg급 위성·관성 유도 스탠드오프 활공폭탄',
+  lines: [
+    '기존 무유도 500kg 고폭탄 FAB-500에 접이식 활공 날개와 GLONASS/관성 유도 모듈을 결합한 러시아제 스탠드오프 활공폭탄 키트.',
+    '투하 직후 접혀 있던 주익이 펼쳐지며 양항비(L/D) 10.5로 활공해, 고고도 고속 투하 시 최대 45km 밖의 적 방공망 너머에서 정밀 타격을 가한다.',
+    'SDB보다 활공비는 낮지만 500kg급 대형 고폭 탄두(반경 40m, 피해 900)로 밀집된 방공 진지와 기갑 부대를 한 번에 붕괴시킨다.',
+    '분류명은 「통합 활공교정 모듈(UMPK)」.',
+  ],
+};
+WPN_FLAVOR['FAB-500 UMPK'] = WPN_FLAVOR.umpk500;
+
+WPN_FLAVOR.umpk1500 = {
+  title: 'FAB-1500 UMPK',
+  sub: '1,500kg급 초대형 스탠드오프 활공폭탄',
+  lines: [
+    '거대한 1.5톤급 고폭탄 FAB-1500에 대형 활공 날개와 정밀 유도 키트를 결합한 동구권 최강의 스탠드오프 광역 타격 무장.',
+    '무거운 탄체 때문에 활공비(L/D 9.2)와 사거리(최대 40km)는 FAB-500 UMPK보다 다소 짧으나, 착탄 시 반경 58m를 초토화하는 압도적 파괴력(피해 1,200)을 발휘한다.',
+    '강화 벙커와 방공 거점, 대형 보스 부위를 적 지대공 미사일 사거리 밖에서 일격에 분쇄하는 데 특화되어 있다.',
+    '분류명은 「통합 활공교정 모듈 1500(UMPK-1500)」.',
+  ],
+};
+WPN_FLAVOR['FAB-1500 UMPK'] = WPN_FLAVOR.umpk1500;
+
+WPN_FLAVOR.ls6 = {
+  title: 'LS-6/250 (뇌석-6)',
+  sub: '250kg급 내부 무장창 스탠드오프 활공폭탄',
+  lines: [
+    'J-20의 내부 주 무장창에 4발 이상 수납할 수 있도록 개발된 중국제 다이아몬드형 전개식 활공폭탄.',
+    '서방권의 GBU-39 SDB와 유사하게 접이식 고효율 날개(양항비 15.0)와 위성·관성 복합 유도를 결합해 최대 52km 밖에서 스텔스 정밀 타격을 수행한다.',
+    '전술 지도(M키) 다중 좌표 지정 및 기수 전방 자동 스냅을 모두 지원한다.',
+    '별칭은 「뇌석-6(Thunder Stone-6)」.',
+  ],
+};
+WPN_FLAVOR['LS-6/250'] = WPN_FLAVOR.ls6;
+
+WPN_FLAVOR.jassm = {
+  title: 'AGM-158B JASSM-ER',
+  sub: '장거리 저피탐 지형추적 공대지 순항미사일 (Stealth TERCOM)',
+  lines: [
+    '각진 스텔스 탄체와 전파 흡수 도료를 적용해 적 방공 레이더의 탐지 거리를 극단적으로 줄인 미군 주력 장거리 스탠드오프 공대지 순항미사일.',
+    '발사 후 지형추적(TERCOM)으로 능선과 지면을 95m 고도로 스치듯 비행하며, 종말 구간에서 불규칙 회피 기동 후 450kg급 관통 탄두로 고가치 목표를 파괴한다.',
+    '저피탐 형상 덕분에 적 함대 SM-2ER·ESSM·CIWS의 탐지 및 요격 확률을 기존 순항미사일의 40% 수준으로 억제한다.',
+    '별칭은 「재즘(JASSM)」.',
+  ],
+};
+WPN_FLAVOR['AGM-158B JASSM-ER'] = WPN_FLAVOR.jassm;
+
+WPN_FLAVOR.lrasm = {
+  title: 'AGM-158C LRASM',
+  sub: '장거리 저피탐 자율 대함 순항미사일 (Stealth Sea-Skimming)',
+  lines: [
+    'JASSM-ER의 스텔스 동체에 패시브 전파 탐지기와 열영상(IIR) 자율 식별 탐색기를 결합한 차세대 장거리 대함 순항미사일.',
+    '이지스 방공망을 뚫기 위해 해수면 위 단 18m 초저공 시스키밍으로 침투하며, 스텔스 형상과 종말 3차원 회피 기동으로 적 함대 SAM·CIWS 요격 확률을 35% 수준까지 억제한다.',
+    '450kg급 대형 철갑 관통 탄두(피해 1,450)로 구축함과 순양함, 초대형 해상 보스의 장갑을 정밀 격파한다.',
+    '별칭은 「엘라즘(LRASM)」.',
+  ],
+};
+WPN_FLAVOR['AGM-158C LRASM'] = WPN_FLAVOR.lrasm;
+
+WPN_FLAVOR.vikhr = {
+  title: '9K121 Vikhr-1',
+  sub: '초음속 레이저 빔라이딩 대전차·다목적 미사일 (SOLT-25 연동)',
+  lines: [
+    'Su-25SM3의 기수 하부 SOLT-25 광학 조준 장비가 투사하는 레이저 빔 중심축을 타고 비행하는 러시아제 초음속 경량 유도 미사일.',
+    '마하 1.8(610m/s)의 빠른 탄속과 나선형 비행 궤적으로 최대 11km 거리의 기갑·방공 표적을 순식간에 직격하며, 근접신관을 갖춰 드론과 폭격기 등 저속 공중 표적(260m/s 이하)까지 타격할 수 있다.',
+    '발사 후에도 SOLT-25 짐벌이 기수 ±45도 범위 안에서 표적을 자동 추적하므로 안정적인 선회 이탈과 다발 연속 살보가 가능하나, 45도 밖으로 1.2초 이상 이탈하면 빔 유도가 끊어진다.',
+    '별칭은 러시아어로 「비흐르(회오리바람)」.',
+  ],
+};
+WPN_FLAVOR['9K121 Vikhr-1'] = WPN_FLAVOR.vikhr;
+
+WPN_FLAVOR.hydra70 = {
+  title: 'Hydra-70 (LAU-131 로켓 포드)',
+  sub: '70mm 고속 다연장 무유도 근접지원 로켓',
+  lines: [
+    '서방권 근접항공지원기와 공격 헬기의 표준으로 널리 쓰이는 70mm(2.75인치) 구경의 고속 무유도 공대지 로켓.',
+    '초속 740m에 달하는 빠르고 평탄한 직선 탄도와 초당 9발의 연속 살보 화력으로 밀집한 야전 방공 진지와 경장갑 부대를 순식간에 제압한다.',
+    '5번 슬롯 선택 시 HUD에 실시간 CCIP 탄착 예측점이 표시되며, 사격 버튼을 누르고 있으면 포드에서 연속으로 발사된다.',
+    '별칭은 다두괴물에서 유래한 「하이드라-70」.',
+  ],
+};
+WPN_FLAVOR['Hydra-70'] = WPN_FLAVOR.hydra70;
+
+WPN_FLAVOR.s8kom = {
+  title: 'S-8KOM (B-8M1 로켓 포드)',
+  sub: '80mm 대전차·고폭 다연장 무유도 로켓',
+  lines: [
+    'Su-25SM3 주익 하부의 20연장 B-8M1 포드에서 연속 살보 발사되는 러시아제 80mm 대구경 다연장 무유도 로켓.',
+    '서방권 70mm Hydra-70보다 구경이 크고 성형작약·고폭 파편 탄두를 채택하여 탄속은 다소 느리지만 발당 파괴력(280)과 폭발 반경(18m)이 더 뛰어나다.',
+    'HUD의 실시간 CCIP 탄착 예측점에 맞춰 저공 고속으로 쏟아부으면 전차 소대와 방공 거점을 단숨에 무력화할 수 있다.',
+    '명칭의 KOM은 성형작약 파편탄(Kumulyativno-Oskolochnaya)을 뜻한다.',
+  ],
+};
+WPN_FLAVOR['S-8KOM'] = WPN_FLAVOR.s8kom;
+
+WPN_FLAVOR['GSh-30-2'] = {
+  title: 'GSh-30-2 30mm 쌍열 기관포',
+  sub: '고화력 가스작동식 30mm 2연장 내장 기관포',
+  lines: [
+    'Su-25SM3 기수 하부에 고정 장착되는 30mm 대구경 쌍열 기관포.',
+    '분당 3,000발(초당 50발)의 높은 순간 연사력으로 30mm 철갑탄과 고폭소이탄을 교대 투사하며, 탄수는 250발로 제한되지만 짧은 점사만으로도 경장갑 차량과 지상 방공 진지를 즉각 파괴한다.',
+    '별칭은 설계자 그랴제프·시푸노프의 이니셜을 딴 「GSh-30-2」.',
+  ],
+};
+
+WPN_FLAVOR['BK-27 27mm'] = {
+  title: 'Mauser BK-27 27mm 리볼버 기관포',
+  sub: '유럽 표준 27mm 고속 리볼버 내장 기관포',
+  lines: [
+    '유로파이터 타이푼의 우현 주익 뿌리에 내장되는 독일 마우저사 개발 27mm 대구경 리볼버 기관포.',
+    '20mm M61보다 구경이 커 발당 파괴력(17)이 높으며, 리볼버 방식 특유의 즉각적인 초탄 반응성 덕분에 고속 스냅샷 공중전에서 뛰어난 명중 효율을 발휘한다.',
+    '정식 명칭은 항공기용 기관포를 뜻하는 「보드카노네 27(BK-27)」.',
+  ],
+};
+
+WPN_FLAVOR['UMPK-500'] = WPN_FLAVOR.umpk500;
+WPN_FLAVOR['UMPK-1500'] = WPN_FLAVOR.umpk1500;
+
+WPN_FLAVOR['Vitebsk-25'] = {
+  title: 'L-370P2 Vitebsk-25 DIRCM',
+  sub: '전방위 360° 지향성 적외선 레이저 방어 체계 (자동 요격)',
+  lines: [
+    'Su-25SM3의 주익과 동체 하부에 탑재되는 러시아제 최신 전방위 광전자 생존 장비.',
+    '전방위 자외선 미사일 접근 경보(MAWS)와 연동해 사방에서 접근하는 적 열추적(IR/IIR) 미사일 시커에 고출력 변조 레이저를 자동 조사하여 1.2초 만에 유도를 무력화한다.',
+    '저공 근접지원(CAS) 중 쏟아지는 적 단거리 대공 미사일로부터 기체를 지켜주는 핵심 방패이다.',
+  ],
+};
+
+WPN_FLAVOR['AN/ALE-50'] = {
+  title: 'AN/ALE-50 예인형 레이더 디코이',
+  sub: '기체 후방 120m 예인 능동 RF 유인체 (J키 전개)',
+  lines: [
+    '기체 꼬리 뒤 120m 길이의 케이블 끝에 매달려 비행하며 본체보다 훨씬 강력한 가짜 레이더 반사파를 방사하는 미군 표준 능동 RF 유인체.',
+    'J키를 짧게 눌러 전개하면 50초간 작동하며, 반경 2.5km 이내로 접근하는 적 능동/반능동 레이더 미사일과 지대공 미사일(SAM)을 자신에게 강제 유인해 대신 피격된다.',
+    '적 미사일을 유인·자폭하면 케이블이 절단되며, 보유 수량만큼 재전개할 수 있다.',
+  ],
+};
+
+WPN_FLAVOR['Ariel'] = {
+  title: 'Leonardo Ariel (DASS 예인형 레이더 디코이)',
+  sub: '유로파이터 타이푼 전용 광섬유 예인 RF 디코이 (J키 전개)',
+  lines: [
+    '유로파이터 타이푼의 우현 윙팁 DASS 프래토리안 포드에서 광섬유 케이블로 후방 120m에 전개되는 유럽제 최신 예인형 전자전 유인체.',
+    '본체의 전자전 컴퓨터와 광섬유로 실시간 연동되어 적 레이더 미사일과 지대공 미사일의 시커를 기만하고 본체 대신 미사일을 유인해 자폭한다.',
+    '고속 BVR 교전 중 J키로 적시에 전개하면 치명적인 장거리 레이더 미사일 공격을 회피할 수 있다.',
+  ],
+};
+
+// ============================================================================
+// [FINAL REALISTIC AIRCRAFT] KAI KF-21 보라매 (Block I / II / III) & 한국형 공대지 무장
+// ============================================================================
+// 1) 신규 한국형 정밀 공대지 무장 2종 (KGGB 활공폭탄, 천룡 ALCM 스텔스 순항미사일) — CBU-105 WCMD는 BOMB.cbu105 정의
+// KGGB (한국형 GPS 유도폭탄): Mk-82(227kg) + CK-100K 전개식 고종횡비 활공날개/GPS 키트(89kg) = 총 316kg(697lb).
+// 고고도 투하 시 최대 111km(인게임 캡 65km), L/D 17.5의 초장거리 활공 + 500lb급 탄두(반경 30m, 피해 860).
+const KGGB = {
+  name: 'KGGB', lb: 697, massKg: 316,
+  deployT: 0.55, glideLD: 17.5, turn: 28, gmax: 4.5,
+  minGlideSpd: 140, diveDist: 1750, terrainMargin: 80,
+  hp: 75, hitRadius: 1.7, radius: 30, dmg: 860,
+  samDetectMul: 0.72, ciwsInterceptMul: 0.78,
+  minRange: 1100, maxCapRange: 65000, autoSnapConeDeg: 38, life: 280,
+};
+
+// 천룡 ALCM (KALCM 한국형 장거리 공대지 순항미사일): 중량 1,360kg(3,000lb), 한화 터보팬 천음속(350m/s, 마하 1.02+),
+// 저피탐 스텔스 각형 동체(samDetectMul 0.42), TERCOM/DSMAC 초저공 지형추적(85m / 해면 20m), 2단 탠덤 벙커버스터 탄두(피해 1,400).
+const CHEONRYONG = {
+  name: '천룡 ALCM', lb: 3000, massKg: 1360, speed: 350, accel: 95, turn: 44,
+  terrainMargin: 85, seaSkimAlt: 20, climbRate: 180, diveDist: 3600,
+  hp: 145, hitRadius: 1.9, radius: 44, dmg: 1400, life: 440,
+  weaveRange: 4400, weaveYawDeg: 28, weavePitchDeg: 20, jinkInterval: [0.19, 0.42],
+  stealthCruise: true, samDetectMul: 0.42, ciwsInterceptMul: 0.48,
+};
+
+// TAURUS KEPD 350 (독일·스웨덴 합작 장거리 스텔스 벙커버스터 순항미사일 — F-15K / F-15K 성능개량 / EF2000 / GCAP 운용):
+// SLAM-ER 대비 초장거리(life 520s) 스텔스 지형추적 비행, MEPHISTO 2단 탠덤 관통탄두(기본 피해 1,650)로
+// 피해 반경(26m)은 좁고 경장갑(SOFT) 효율은 낮지만 벙커·사일로·함선·보스 구조물에 압도적 핀포인트 관통 화력을 발휘.
+const TAURUS = {
+  name: 'TAURUS KEPD 350', lb: 3086, massKg: 1400, speed: 335, accel: 88, turn: 42,
+  terrainMargin: 80, seaSkimAlt: 18, climbRate: 175, diveDist: 3800,
+  hp: 165, hitRadius: 1.9, radius: 26, dmg: 1650, life: 520,
+  weaveRange: 4500, weaveYawDeg: 26, weavePitchDeg: 18, jinkInterval: [0.20, 0.44],
+  stealthCruise: true, samDetectMul: 0.40, ciwsInterceptMul: 0.46,
+};
+
+if (typeof STORES !== 'undefined') {
+  if (Array.isArray(STORES.internalAc) && !STORES.internalAc.includes('kf21_b3')) {
+    STORES.internalAc.push('kf21_b3');
+  }
+  if (STORES.missileArm) {
+    STORES.missileArm.kggb = [0.55, 0.55, 0.35, 0.35];
+    STORES.missileArm.cheonryong = [0.35, 0.35, 0.55, 0.55];
+    STORES.missileArm.taurus = [0.35, 0.35, 0.55, 0.55];
+    STORES.missileArm.slamer = [0.55, 0.55, 0.35, 0.35];
+  }
+}
+
+// 2) KAI KF-21 보라매 3단계 기체 정의 (Block I -> Block II 영구 승급 -> Block III U키 스텔스 토글)
+// 실제 제원: 공허중량 11,800kg(26,015lb), 내부연료 약 6,000kg(13,230lb), 주익면적 46.5m²,
+// 엔진: GE F414-GE-400K x2 (슈퍼 호넷 동일 추력: 애프터버너 44,000 lbf / 드라이 26,000 lbf),
+// 레이더: 한화시스템 APY-016K AESA (~1,152 T/R 모듈, 탐지 150~200km급, 4기 동시 STT / 4발 TWS 살보), 기수 IRST, M61A2 20mm 480발.
+const KF21_AA_LOADOUTS = [
+  { aim120: 6, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  { aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 4, aim9Type: 'iris_t' },
+];
+const KF21_B2_STRIKE_LOADOUTS = [
+  { kggb: 4, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  { cheonryong: 2, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  { cheonryong: 4, aim120: 2, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  { bomb: 'cbu105', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+];
+const KF21_B2_NAVAL_LOADOUTS = [
+  { cheonryong: 2, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  { kggb: 4, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  { bomb: 'cbu105', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+];
+const KF21_B3_AA_LOADOUTS = [
+  { aim120: 6, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+];
+const KF21_B3_STRIKE_LOADOUTS = [
+  { sdb: 8, aim120: 2, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  { aim120: 6, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t' },
+  { cheonryong: 2, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t', externalStrike: true },
+  { kggb: 4, aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t', externalStrike: true },
+  { bomb: 'cbu105', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'iris_t', externalStrike: true },
+];
+
+AIRCRAFT.kf21 = {
+  key: 'kf21', name: 'KF-21 Block I', desc: '4.5세대 세미스텔스 제공기 / F414 쌍발·APY-016K AESA·Meteor 6',
+  emptyLb: 26015, fuelLb: 13230,
+  wetN: 44000 * LBF, dryN: 26000 * LBF,
+  burnDry: (0.84 * 26000 / 3600) * 0.8, abMul: 3.0,
+  S: 46.5, cd0: 0.0168, k: 0.104,
+  clA: 0.084 * R2D, aStall: 24 * D2R, clMax: 1.68, maxAoA: 34 * D2R, fcsAoA: 30 * D2R,
+  pr: 60 * D2R, rr: 162 * D2R, yr: 32 * D2R,
+  fcsG: 9.0, structG: 12.5, hp: 150, gearH: 1.85,
+  gun: 480, gunName: 'M61A2', rwrDeg: 1.1,
+  stealthLock: 20000, hasIrst: true, maws: { range: 7500 },
+  maxStt: 4, sttPeriphery: 3.0, twsPenalty: 0.34, twsSalvoMax: 4,
+  ammoNames: { aim120: 'Meteor', aim7: 'Meteor', aim9: 'IRIS-T' },
+  loadouts: KF21_AA_LOADOUTS,
+  loadouts2: KF21_AA_LOADOUTS,
+  loadouts3: KF21_AA_LOADOUTS,
+  loadouts4: KF21_AA_LOADOUTS,
+};
+
+AIRCRAFT.kf21_b2 = Object.assign({}, AIRCRAFT.kf21, {
+  key: 'kf21_b2', name: 'KF-21 Block II', desc: '다목적 개량형 / KGGB·천룡 ALCM·CBU-105 WCMD 공대지 통합',
+  model: 'kf21',
+  loadouts: KF21_AA_LOADOUTS,
+  loadouts2: KF21_B2_STRIKE_LOADOUTS,
+  loadouts3: KF21_B2_NAVAL_LOADOUTS,
+  loadouts4: KF21_B2_STRIKE_LOADOUTS,
+});
+
+AIRCRAFT.kf21_b3 = Object.assign({}, AIRCRAFT.kf21_b2, {
+  key: 'kf21_b3', name: 'KF-21 Block III', desc: '5세대 스텔스 개량형 / 내부무장창 Meteor 6·저피탐 RCS·비스트모드',
+  emptyLb: 27400, fuelLb: 13500,
+  cd0: 0.0138, k: 0.098,
+  stealthLock: 6500, externalStealthPenalty: 11500,
+  maws: { range: 8500 }, maxStt: 4, sttPeriphery: 2.5, twsPenalty: 0.26, twsSalvoMax: 4, rwrDeg: 1.0,
+  model: 'kf21_b3',
+  loadouts: KF21_B3_AA_LOADOUTS,
+  loadouts2: KF21_B3_STRIKE_LOADOUTS,
+  loadouts3: KF21_B3_STRIKE_LOADOUTS,
+  loadouts4: KF21_B3_STRIKE_LOADOUTS,
+});
+
+if (typeof BFM_PROFILE !== 'undefined') {
+  BFM_PROFILE.kf21    = { rateScore: 9.0, radiusScore: 8.9, energyScore: 9.1, cornerSpd: 215, style: 'TWO_CIRCLE' };
+  BFM_PROFILE.kf21_b2 = { rateScore: 9.0, radiusScore: 8.9, energyScore: 9.1, cornerSpd: 215, style: 'TWO_CIRCLE' };
+  BFM_PROFILE.kf21_b3 = { rateScore: 9.1, radiusScore: 8.8, energyScore: 9.4, cornerSpd: 220, style: 'VERTICAL' };
+}
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.kf21    = { thrUp: 0.72, thrDn: 0.76, sbIn: 1.60, sbOut: 2.50, desc: 'F414-GE-400K 쌍발 디지털 FADEC(민첩한 추력 응답 및 상면 에어브레이크)' };
+  THROTTLE_AIRBRAKE_PROFILE.kf21_b2 = THROTTLE_AIRBRAKE_PROFILE.kf21;
+  THROTTLE_AIRBRAKE_PROFILE.kf21_b3 = { thrUp: 0.74, thrDn: 0.78, sbIn: 1.62, sbOut: 2.55, desc: 'F414 개량 쌍발 FADEC(내부무장창 저항력 기체 및 통합 조종면 브레이크)' };
+}
+
+// M3(강철의 폭풍) 및 M8(알리콘 대잠/부상) KF-21 전용 로드아웃 래핑
+const _origLoadoutsOfKf21 = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const k = ac && ac.key;
+  if (mission === 3) {
+    if (k === 'kf21') return KF21_AA_LOADOUTS;
+    if (k === 'kf21_b2') {
+      return [
+        { aim9: 0, aim120: 0, aim7: 0, kggb: 4, cheonryong: 2 },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'cbu105', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], cheonryong: 2 },
+        { aim9: 0, aim120: 0, aim7: 0, cheonryong: 4 },
+      ];
+    }
+    if (k === 'kf21_b3') {
+      return [
+        { aim9: 0, aim120: 0, aim7: 0, sdb: 8 },
+        { aim9: 0, aim120: 0, aim7: 0, kggb: 4, cheonryong: 2, externalStrike: true },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'cbu105', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], cheonryong: 2, externalStrike: true },
+      ];
+    }
+  }
+  return _origLoadoutsOfKf21(ac, mission);
+};
+
+const _origGetMission7LoadoutsKf21 = getMission7Loadouts;
+getMission7Loadouts = function(ac, isSurfacePhase) {
+  const k = (ac && ac.key) || 'f18';
+  if (k === 'kf21' || k === 'kf21_b2' || k === 'kf21_b3') {
+    if (!isSurfacePhase) {
+      return [{ aim9: 2, aim9Type: 'iris_t', aim120: 2, aim120Type: 'meteor', aim7: 0, torpedo: 6, asroc: 4 }];
+    }
+    if (k === 'kf21') return KF21_AA_LOADOUTS;
+    if (k === 'kf21_b2') return KF21_B2_NAVAL_LOADOUTS;
+    return KF21_B3_STRIKE_LOADOUTS;
+  }
+  return _origGetMission7LoadoutsKf21(ac, isSurfacePhase);
+};
+
+// 3) KF-21 계열 & 신규 무장 도감 (AC_FLAVOR / WPN_FLAVOR)
+AC_FLAVOR.kf21 = [
+  '대한민국 한국항공우주산업(KAI)이 F-4·F-5 노후 전력을 대체하고 한반도 영공의 핵심 제공권을 장악하기 위해 독자 개발한 4.5세대 세미스텔스 쌍발 전투기.',
+  'F/A-18E 슈퍼 호넷과 동일한 GE F414-GE-400K 쌍발 엔진(총 44,000 lbf)을 탑재하면서도 공허중량을 11.8톤(26,015 lb)급으로 억제해 동급 최상위권의 추력 대 중량비와 9G 고기동성을 확보하였다.',
+  '한화시스템이 독자 개발한 APY-016K AESA 레이더(약 1,152개 T/R 모듈)와 기수 적외선 탐색추적장비(IRST)를 결합해 4개 표적 동시 STT·TWS 살보를 지원하며, 동체 반매립(Semi-Conformal) 4발을 포함한 미티어(Meteor) 6발과 IRIS-T 2발, M61A2 20mm 기관포로 Block I 제공 임무를 완벽히 수행한다.',
+  '정식 명칭은 「보라매(Boramae)」. 20킬 마스터리 달성 시 공대지 무장이 통합된 Block II로 영구 승급한다.',
+];
+
+AC_FLAVOR.kf21_b2 = [
+  'KF-21 Block I의 뛰어난 제공 전투 능력에 한국형 정밀 공대지·대함 타격 체계를 전면 통합한 완전 다목적 전투기 개량형.',
+  '동체 하부 4개의 반매립 BVR 스테이션에 미티어(Meteor) 장거리 공대공 미사일을 유지한 채로, 주익 4개 중무장 파일런에 KGGB 초장거리 활공폭탄, 천룡(ALCM) 스텔스 순항미사일, CBU-105 WCMD 지능형 확산탄을 자유롭게 조합해 운용할 수 있다.',
+  '제공 전투에서 종심 방공망 제압(SEAD), 기갑 부대 섬멸, 초대형 전략 목표 타격까지 단독으로 완수하는 대한민국 공군 차세대 주력 다목적기이다.',
+  'Block II로 25킬 마스터리를 달성하면 격납고 및 도감에서 U키를 눌러 5세대 스텔스 개량형인 KF-21 Block III와 자유롭게 전환할 수 있다.',
+];
+
+AC_FLAVOR.kf21_b3 = [
+  '기존 동체 반매립 스테이션을 본격적인 내부 무장창(IWB)으로 개조하고 광대역 전파흡수 도료(RAM)와 최신 GaN AESA 레이더를 통합한 KF-21의 5세대 스텔스 발전형(KF-21EX 구상 기반).',
+  '내부 무장창 운용 시 F-35보다 약간 큰 수준의 스텔스 레이더 반사 면적(피탐 거리 6.5km)과 극도로 낮은 클린 항력을 달성하며, F-22 랩터와 유사한 내부창 배치에 암람 대신 램제트 추진 미티어(Meteor) 6발과 IRIS-T 2발(또는 내부 GBU-39 SDB 8발)을 수납한다는 독보적 강점을 지닌다.',
+  '공대지 임무에서는 스텔스를 극대화하는 내부창(SDB 8발) 구성과, 주익 파일런에 천룡 ALCM·KGGB·CBU-105를 추가 장착하는 비스트 모드(외장 시 피탐 거리 18km로 증가) 중 전술 상황에 맞춰 선택할 수 있다.',
+  '정식 별칭은 「보라매 EX / Block III」.',
+];
+
+WPN_FLAVOR.kggb = {
+  title: 'KGGB (한국형 GPS 유도폭탄)',
+  sub: '500lb급 초장거리 전개식 활공 정밀유도폭탄 (ADD · LIG넥스원)',
+  lines: [
+    '국방과학연구소(ADD)와 LIG넥스원이 기존 500파운드 Mk-82 무유도 폭탄에 전개식 고종횡비 활공 날개와 항재밍 GPS/INS 유도 키트를 결합해 개발한 국산 중거리 정밀 활공폭탄.',
+    '투하 직후 펼쳐지는 대형 활공 날개 덕분에 양항비(L/D) 17.5에 달하는 압도적인 활공 성능(최대 투하거리 65km)을 발휘해, 적 장거리 지대공 미사일 사거리 밖에서 안전하게 표적을 타격한다.',
+    'GBU-39 SDB보다 기체 크기와 피탐률은 다소 크지만 2배 무거운 500lb Mk-82 탄두(폭발 반경 30m, 피해 860)를 탑재해 방공 포대와 군집 지상 표적을 훨씬 광범위하게 파괴한다.',
+    '전술 지도(M키) 다중 좌표 지정(최대 4표적) 및 기수 전방 자동 스냅을 모두 지원한다.',
+  ],
+};
+WPN_FLAVOR['KGGB'] = WPN_FLAVOR.kggb;
+
+WPN_FLAVOR.cheonryong = {
+  title: '천룡 ALCM (KALCM)',
+  sub: '한국형 장거리 저피탐 지형추적 공대지 순항미사일 (ADD · LIG넥스원)',
+  lines: [
+    'KF-21의 주력 종심 타격 무장으로 개발된 한국형 장거리 공대지 순항미사일로, 별칭은 「한국형 타우러스」.',
+    '한화에어로스페이스 터보팬 엔진으로 천음속(350m/s, 마하 1.02+) 고속 침투를 수행하며, 스텔스 각형 탄체(방공망 탐지율 42%)와 TERCOM·DSMAC 초저공 지형추적 비행(지면 85m / 해면 20m)으로 적 통합 방공망을 뚫고 들어간다.',
+    '종말 구간에서는 3차원 불규칙 회피 기동 후 2단 탠덤 벙커버스터 관통 탄두(피해 1,400, 반경 44m)로 강화 콘크리트 지하 표적과 적 함정·초대형 보스의 중장갑을 단숨에 분쇄한다.',
+    '전술 지도(M키) 좌표 지정은 물론, 미지정 시 전방 시야 내 최우선 표적 자동 포착 발사도 지원한다.',
+  ],
+};
+WPN_FLAVOR['천룡 ALCM'] = WPN_FLAVOR.cheonryong;
+
+WPN_FLAVOR.cbu105 = {
+  title: 'CBU-105 WCMD (SFW)',
+  sub: '풍향보정 센서 신관 대전차 지능형 확산탄 (Wind Corrected Munitions Dispenser)',
+  lines: [
+    '고고도 투하 시 바람에 의한 낙하 오차를 GPS/INS 관성 유도 꼬리날개(WCMD)로 자동 보정(최대 18km, 4.2G 유도)해 정밀 탄착시키는 한국 공군 실전 운용 유도 확산탄.',
+    '단순 무유도 자탄을 뿌리는 CBU-87과 달리, 지면 상공 220m에서 디스펜서가 개방되면 BLU-108에서 분리된 지능형 스키트(Skeet) 자탄 20발이 적외선·레이저 센서로 반경 165m 안의 지상·방공·장갑·함정 표적을 스스로 탐지해 급강하 추적한다.',
+    '각 스키트 자탄은 표적 상부 장갑을 직격하는 폭발성형관통자(EFP, 피해 360)를 발사해 넓게 산개한 기갑 소대와 SAM·대공포 진지를 단 한 번의 투하로 일소한다.',
+    '전술 지도(M키) 좌표 지정, 전방 지상 표적 자동 포착, 또는 CCIP 조준 투하 모두 호환된다.',
+  ],
+};
+WPN_FLAVOR['CBU-105 WCMD'] = WPN_FLAVOR.cbu105;
+
+WPN_FLAVOR.rbk500 = {
+  title: 'RBK-500',
+  sub: '러시아 500kg급 광역 무유도 집속탄',
+  lines: [
+    'Tu-22M3 · Su-24M · Su-34 폭격기가 운용하는 러시아제 500kg급 무유도 집속 디스펜서.',
+    '지면 상공 200m에서 공중 개방되어 PTAB-1M 대전차·파편 자탄 34발을 반경 125m 구역에 넓게 살포한다.',
+    '전술지도 CCRP 자동 연발 투하와 조합하면 밀집한 적 SAM·대공포 진지와 차량 종대를 단 한 번의 수평 통과로 초토화할 수 있다.',
+  ],
+};
+WPN_FLAVOR['RBK-500'] = WPN_FLAVOR.rbk500;
+
+WPN_FLAVOR.pbk500u = {
+  title: 'PBK-500U Drel',
+  sub: '러시아 GLONASS 활강 유도 지능형 집속탄',
+  lines: [
+    '최대 24km 거리에서 관성·GLONASS 활강 유도로 목표 상공까지 접근하는 러시아 차세대 스탠드오프 집속탄.',
+    '상공 240m에서 개방되면 SPBE-K 지능형 적외선·밀리미터파 대전차 자탄 15발이 반경 185m 내 장갑·방공 표적을 능동 추적해 상부 장갑을 관통한다.',
+    '전술지도 CCRP 연발 투하 시 각 발에 목표 앞뒤 오프셋 좌표가 자동 배분되어 적 기갑 대열과 방공망 전체를 원거리에서 정밀 제압한다.',
+  ],
+};
+WPN_FLAVOR['PBK-500U Drel'] = WPN_FLAVOR.pbk500u;
+
+// ============================================================================
+// [COMBAT DYNAMICS] 아날로그 RWR 지연 노칭 · 측후방 피해 전이 · RSS FCS 영구 실속 · 조기 사출 · 5방향 잔해/추락 충돌
+// ============================================================================
+if (typeof RSS_PROFILE !== 'undefined') {
+  // 현대 FBW 정적 불안정(RSS) 전투기 보강 (Su-24/Su-25/F-15/MiG-31/MiG-29/A-10/B-1B/Tu-22는 정적 안정 기체로 제외 유지)
+  if (!RSS_PROFILE.ef2000)  RSS_PROFILE.ef2000  = { div: 2.5, pitchBoost: 1.54, damp: 3.1 };
+  if (!RSS_PROFILE.j20)     RSS_PROFILE.j20     = { div: 2.3, pitchBoost: 1.48, damp: 3.3 };
+  if (!RSS_PROFILE.kf21)    RSS_PROFILE.kf21    = { div: 2.1, pitchBoost: 1.45, damp: 3.4 };
+  if (!RSS_PROFILE.kf21_b2) RSS_PROFILE.kf21_b2 = { div: 2.1, pitchBoost: 1.45, damp: 3.4 };
+  if (!RSS_PROFILE.kf21_b3) RSS_PROFILE.kf21_b3 = { div: 2.2, pitchBoost: 1.48, damp: 3.3 };
+}
+
+// 1) 구형 아날로그 RWR(SPO-15LM) 탑재 일반 적기 1.2km 지연 노칭 설정
+const ANALOG_RWR_LATE_NOTCH = {
+  dist: 1200,
+  probByDiff: {
+    easy: 0.85,
+    normal: 0.80,
+    hard: 0.75,
+    ace: 0.70,
+    apex: 0.65,
+    omega: 0.65,
+  },
+};
+
+// 2) 측·후방 피탄 시 인접 핵심 부위(FCS·콕핏·동체·엔진) 피해 전이 설정 (적기·아군 AI 전용, 저난이도일수록 전이율 높음)
+const SUBSYS_PROPAGATION = {
+  minAmt: 6,
+  probByDiff: {
+    easy: 0.42,
+    normal: 0.32,
+    hard: 0.22,
+    ace: 0.14,
+    apex: 0.10,
+    omega: 0.08,
+  },
+  dmgFracMin: 0.45,
+  dmgFracMax: 0.65,
+  // 주 피탄 부위별 인접 전이 가중치 표
+  weights: {
+    wingL:    [['computer', 0.42], ['fuselage', 0.26], ['engL', 0.20], ['cockpit', 0.12]],
+    wingR:    [['computer', 0.42], ['fuselage', 0.26], ['engR', 0.20], ['cockpit', 0.12]],
+    engL:     [['computer', 0.38], ['fuselage', 0.32], ['engR', 0.20], ['cockpit', 0.10]],
+    engR:     [['computer', 0.38], ['fuselage', 0.32], ['engL', 0.20], ['cockpit', 0.10]],
+    fuselage: [['computer', 0.45], ['engL', 0.165], ['engR', 0.165], ['cockpit', 0.22]],
+  },
+};
+
+// 3) 저피해 조기 사출(긴급 탈출) 설정 (일반 적기·아군 윙맨만 대상, 에이스·보스·무인기 제외)
+const EARLY_EJECT_SPEC = {
+  cooldown: 1.5,
+  minAmt: 8,
+  minHpFrac: 0.30,
+  maxHpFrac: 0.96,
+  enemyHeavyProb: 0.070,
+  enemyLightProb: 0.035,
+  wingHeavyProb: 0.065,
+  wingLightProb: 0.045,
+  subsysBreakBonus: 0.025,
+};
+
+// 4) 폭격기·대형 항공기 격추 시 피탄 입사 원뿔 배제 5방향 화염 잔해 설정
+const DEBRIS_SPEC = {
+  count: 5,
+  excludeConeDeg: 55,
+  speedMin: 95,
+  speedMax: 175,
+  radius: 7.5,
+  life: 7.5,
+  drag: 0.045,
+  maxChainDepth: 3,
+  maxActive: 60,
+};
+
+function isRssAc(acOrKey) {
+  if (!acOrKey) return false;
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey.key || acOrKey.model || '');
+  if (!k || k === 'su24') return false;
+  if (k === 'f35') return true;
+  return !!(typeof RSS_PROFILE !== 'undefined' && RSS_PROFILE[k]);
+}
+
+// 적기 AI RWR·세대별 4단계 미사일 회피 정확도·타이밍 보정 프로필
+// 1단계: 3세대 구형 아날로그 (MiG-21·J-7E·F-4E·KF-5E·Mirage IIIE)
+// 2단계: 4세대 동구권 아날로그 (SPO-15LM: Su-27·Su-33·MiG-29·Su-24·Tu-22)
+// 3단계: 4세대 서방/초기 디지털 (F-16C·F-15·F/A-18E·Mirage 2000·KF-16U 등 — 디지털이어도 현실적 완만 보정)
+// 4단계: 4.5~5세대 최신 통합 EW 및 모든 네임드 에이스·보스 (기준 1.0배 최고 정밀도)
+const ENEMY_RWR_EVASION_TIERS = {
+  1: { tier: 1, label: '3세대 구형 아날로그 RWR',  reactAddSec: 0.65, beamErrMul: 1.45, beamErrAddDeg: 6.0, wobMul: 1.35, cmErrMul: 1.40, detectDistMul: 0.58, lateNotch: true,  lateNotchDist: 1200, lateNotchProbMul: 1.08 },
+  2: { tier: 2, label: '4세대 동구 아날로그(SPO-15)', reactAddSec: 0.35, beamErrMul: 1.28, beamErrAddDeg: 3.0, wobMul: 1.20, cmErrMul: 1.22, detectDistMul: 0.78, lateNotch: true,  lateNotchDist: 1200, lateNotchProbMul: 1.00 },
+  3: { tier: 3, label: '4세대 서방/초기 디지털 RWR', reactAddSec: 0.18, beamErrMul: 1.15, beamErrAddDeg: 1.5, wobMul: 1.10, cmErrMul: 1.10, detectDistMul: 0.88, lateNotch: false, lateNotchDist: 0,    lateNotchProbMul: 0.00 },
+  4: { tier: 4, label: '4.5~5세대 현대 통합 EW',     reactAddSec: 0.00, beamErrMul: 1.00, beamErrAddDeg: 0.0, wobMul: 1.00, cmErrMul: 1.00, detectDistMul: 1.00, lateNotch: false, lateNotchDist: 0,    lateNotchProbMul: 0.00 },
+};
+
+const ENEMY_CODE_TO_ACKEY = {
+  f4: 'f4e', f5: 'kf5e', m3: 'mirage3', '21': 'mig21', j7: 'j7e',
+  '16': 'f16', '15': 'f15', '18': 'f18', m2: 'm2000',
+  '27': 'su27', '29': 'mig29smt', '33': 'su33', '34': 'su34', '31': 'mig31', j10: 'j10c',
+  '16v': 'f16v', '15x': 'f15ex', ef: 'ef2000', rf: 'rafale', k21: 'kf21', j16: 'j16',
+  '35': 'f35c', k21b3: 'kf21_b3', '75': 'su75', j20: 'j20', '22': 'f22', '57': 'su57',
+};
+
+function getEnemyRwrEvasionProfile(e) {
+  if (!e || e.side !== 1) return ENEMY_RWR_EVASION_TIERS[4];
+  // 네임드 에이스·보스·무인기는 최고 정밀도(4단계) 예외 유지
+  if (e.ace || e.isX40 || e.isAdfx02 || e.isAquila || e.isKhan || e.isMolido || e.werewolfId) return ENEMY_RWR_EVASION_TIERS[4];
+  if (e.isUav || e.isM6Uav || e.isSluav || e.isUav45 || e.isX40TlsUav || e.isAasPart || e.isSubPart) return ENEMY_RWR_EVASION_TIERS[4];
+
+  let k = (e.ac && e.ac.key) || (e.code && ENEMY_CODE_TO_ACKEY[e.code]) || e.model || '';
+  if (!k && e.code && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[e.code]) {
+    k = ENEMY_TYPES[e.code].model || '';
+  }
+  if (!k && e.kind === 'bomber') k = 'tu22';
+
+  const rwr = (k && typeof AIRCRAFT_RWR !== 'undefined' && AIRCRAFT_RWR[k]) || null;
+  if (rwr && rwr.evasionTier) {
+    return ENEMY_RWR_EVASION_TIERS[rwr.evasionTier] || ENEMY_RWR_EVASION_TIERS[3];
+  }
+  // 폴백: ENEMY_TYPES 세대 정보 활용
+  const et = (e.code && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[e.code]) || null;
+  if (et && typeof et.genIdx === 'number') {
+    if (et.genIdx === 0) return ENEMY_RWR_EVASION_TIERS[1];
+    if (et.genIdx === 1) return et.bloc === 'east' ? ENEMY_RWR_EVASION_TIERS[2] : ENEMY_RWR_EVASION_TIERS[3];
+    return ENEMY_RWR_EVASION_TIERS[4];
+  }
+  return ENEMY_RWR_EVASION_TIERS[3];
+}
+
+function isAnalogRwrEnemy(e) {
+  if (!e || e.side !== 1) return false;
+  const prof = getEnemyRwrEvasionProfile(e);
+  return !!(prof && prof.lateNotch);
+}
+
+function isLargeDebrisAircraft(a) {
+  if (!a) return false;
+  if (a.isAasPart || a.isSubPart || a.isXanxusPart || a.isChandelierPart || a.isStonehengePart || a.isBfmDrone) return false;
+  if (a.kind === 'bomber' || a.isPatrol) return true;
+  const k = (a.ac && a.ac.key) || a.model || (a.code && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[a.code] && ENEMY_TYPES[a.code].model) || '';
+  return k === 'tu22' || k === 'b1b' || k === 'ac130';
+}
+
+// ============================================================================
+// [CUSTOM PYLONS] 전 기체(35종) 파일런별 자유 무장 배치 시스템 & 컴파일러
+// ============================================================================
+const CUSTOM_PYLONS_STORAGE_KEY = 'ua_custom_pylons_v1';
+const PYLON_DROP_TANK_FUEL_LB = 2000; // 습식 파일런 보조연료탱크 1기당 내부 연료량 (2기 = 기존 4,000 lb와 동일)
+
+let _customPylonsCache = null;
+
+function loadCustomPylonsStore() {
+  if (_customPylonsCache) return _customPylonsCache;
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CUSTOM_PYLONS_STORAGE_KEY) : null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        _customPylonsCache = parsed;
+        return _customPylonsCache;
+      }
+    }
+  } catch (_) {}
+  _customPylonsCache = { configs: {}, sp2Phase2: {} };
+  return _customPylonsCache;
+}
+
+function saveCustomPylonsStore() {
+  if (!_customPylonsCache) return;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CUSTOM_PYLONS_STORAGE_KEY, JSON.stringify(_customPylonsCache));
+    }
+  } catch (_) {}
+}
+
+function clearCustomPylonsStore() {
+  _customPylonsCache = { configs: {}, sp2Phase2: {} };
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(CUSTOM_PYLONS_STORAGE_KEY);
+  } catch (_) {}
+}
+
+function pylonMissionBucket(mission) {
+  const m = Number(mission || 1);
+  if (m === 8) return 'sp2';
+  if (m === 4.5 || m === 5.5) return 'm45';
+  if (m === 2 || m === 9) return 'naval';
+  if (m === 3 || m === 6 || m === 7 || m === 10 || m === 12 || m === 13) return 'strike';
+  return 'a2a';
+}
+
+function getCustomPylonState(acKey, mission) {
+  const store = loadCustomPylonsStore();
+  if (!store.configs) store.configs = {};
+  const bucket = pylonMissionBucket(mission);
+  const k = `${acKey}::${bucket}`;
+  return store.configs[k] || null;
+}
+
+function setCustomPylonState(acKey, mission, stateOrSelections, activeOpt) {
+  const store = loadCustomPylonsStore();
+  if (!store.configs) store.configs = {};
+  const bucket = pylonMissionBucket(mission);
+  const k = `${acKey}::${bucket}`;
+  if (!stateOrSelections) {
+    delete store.configs[k];
+  } else if (typeof activeOpt === 'boolean') {
+    store.configs[k] = { selections: Object.assign({}, stateOrSelections), active: activeOpt };
+  } else {
+    store.configs[k] = stateOrSelections;
+  }
+  saveCustomPylonsStore();
+}
+
+function getSp2Phase2PresetIdx(acKey) {
+  const store = loadCustomPylonsStore();
+  if (!store.sp2Phase2) store.sp2Phase2 = {};
+  return store.sp2Phase2[acKey] || 0;
+}
+
+function setSp2Phase2PresetIdx(acKey, idx) {
+  const store = loadCustomPylonsStore();
+  if (!store.sp2Phase2) store.sp2Phase2 = {};
+  store.sp2Phase2[acKey] = Math.max(0, idx | 0);
+  saveCustomPylonsStore();
+}
+
+function _pylonResolveIrKey(ac, rawId) {
+  const ttOn = (typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled);
+  if (rawId === 'mica_ir') {
+    const ng = ttOn ? isTreeWeaponUnlocked('eu_mica_ir_ng') : (typeof micaIrNgUnlocked === 'function' && micaIrNgUnlocked());
+    return ng ? 'mica_ir_ng' : 'mica_ir';
+  }
+  if (rawId === 'r73') {
+    if (ttOn && ac && getAircraftNation(ac.key) === 'rus' && isTreeWeaponUnlocked('ru_r74m') && ac.ammoNames && ac.ammoNames.aim9 === 'R-74') return 'r74';
+    return 'r73';
+  }
+  if (rawId === 'aim9' && ac && ac.ammoNames && ac.ammoNames.aim9) return ac.ammoNames.aim9;
+  return rawId;
+}
+
+function _pylonResolveArhKey(ac, rawId) {
+  const ttOn = (typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled);
+  const nat = (ttOn && ac && typeof getAircraftNation === 'function') ? getAircraftNation(ac.key) : null;
+  if (rawId === 'mica_em') {
+    const ng = ttOn ? isTreeWeaponUnlocked('eu_mica_em_ng') : (typeof micaEmNgUnlocked === 'function' && micaEmNgUnlocked());
+    return ng ? 'mica_em_ng' : 'mica_em';
+  }
+  if (rawId === 'r77' || rawId === 'r77_1') {
+    const hasM = ttOn ? isTreeWeaponUnlocked('ru_r77m') : (typeof r77mUnlocked === 'function' && r77mUnlocked());
+    if (hasM) return 'r77m';
+    return (ac && ac.ammoNames && ac.ammoNames.aim120) ? ac.ammoNames.aim120 : 'r77_1';
+  }
+  if (rawId === 'aim120') {
+    if (ac && ac.ammoNames && ac.ammoNames.aim120) {
+      const n = ac.ammoNames.aim120;
+      const hasR77M = ttOn ? isTreeWeaponUnlocked('ru_r77m') : (typeof r77mUnlocked === 'function' && r77mUnlocked());
+      if ((n === 'R-77' || n === 'R-77-1') && hasR77M) return 'r77m';
+      if (/AIM-120/i.test(n)) {
+        const hasD = ttOn
+          ? (nat === 'rok' ? isTreeWeaponUnlocked('kr_aim120d') : nat === 'eur' ? isTreeWeaponUnlocked('eu_aim120d') : isTreeWeaponUnlocked('us_aim120d'))
+          : (typeof aim120dUnlocked === 'function' && aim120dUnlocked());
+        return hasD ? 'aim120d' : 'aim120';
+      }
+      return n;
+    }
+    const hasD = ttOn
+      ? (nat === 'rok' ? isTreeWeaponUnlocked('kr_aim120d') : nat === 'eur' ? isTreeWeaponUnlocked('eu_aim120d') : isTreeWeaponUnlocked('us_aim120d'))
+      : (typeof aim120dUnlocked === 'function' && aim120dUnlocked());
+    return hasD ? 'aim120d' : 'aim120';
+  }
+  return rawId;
+}
+
+function _pylonResolveBvrKey(ac, rawId) {
+  const ttOn = (typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled);
+  if (rawId === 'aim7') {
+    const has7p = ttOn ? isTreeWeaponUnlocked('us_aim7p') : (typeof aim7pUnlocked === 'function' && aim7pUnlocked());
+    return has7p ? 'aim7p' : 'aim7';
+  }
+  return rawId;
+}
+
+// 개별 파일런 옵션 메타데이터 동적 산출 (이름, 중량 lb, 항력면적 cdA, 스텔스 외부 RCS 패널티, 슬롯 번호)
+function getPylonOptMeta(ac, optId, qty) {
+  const q = Math.max(0, qty || 0);
+  const cdaK = (typeof STORES !== 'undefined' && STORES.cdAPerLb) ? STORES.cdAPerLb : 0.000009;
+  if (!optId || optId === 'empty' || q === 0) {
+    return { id: 'empty', qty: 0, name: '비어있음', shortName: 'EMPTY', cat: 'empty', slot: '-', unitLb: 0, totalLb: 0, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'droptank') {
+    const emptyLb = (typeof DROP_TANK_SPEC !== 'undefined' ? DROP_TANK_SPEC.emptyTankLb : 480);
+    const cdPer = (typeof DROP_TANK_SPEC !== 'undefined' ? DROP_TANK_SPEC.cdAPerTank : 0.016);
+    const unitLb = emptyLb + PYLON_DROP_TANK_FUEL_LB;
+    return { id: 'droptank', qty: q, name: `외부 보조 연료탱크 +${(PYLON_DROP_TANK_FUEL_LB * q).toLocaleString()}lb`, shortName: '⛽ TANK', cat: 'droptank', slot: 'FUEL', unitLb, totalLb: unitLb * q, cdA: cdPer * q, rcsPen: 4800 * q };
+  }
+  if (optId === 'gunPod') {
+    const gLb = typeof GAU22_POD !== 'undefined' ? GAU22_POD.lb : 720;
+    const gPen = typeof GAU22_POD !== 'undefined' ? GAU22_POD.stealthPenalty : 3500;
+    return { id: 'gunPod', qty: 1, name: `GAU-22/A 외장 건포드 · ${typeof GAU22_POD !== 'undefined' ? GAU22_POD.gun : 220}발`, shortName: 'GAU-22 POD', cat: 'gunPod', slot: '4', unitLb: gLb, totalLb: gLb, cdA: gLb * cdaK, rcsPen: gPen };
+  }
+  if (optId === 'admm') {
+    const lb = typeof ADMM_SPEC !== 'undefined' ? ADMM_SPEC.lb : 85;
+    return { id: 'admm', qty: q, name: `ADMM 전방위 다목적 미사일 x${q}`, shortName: `ADMM x${q}`, cat: 'admm', slot: '6', unitLb: lb, totalLb: lb * q, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'dual_eml') {
+    return { id: 'dual_eml', qty: 2, name: '쌍열 EML 레일건 · 2발 독립 장탄', shortName: '쌍열 EML', cat: 'dual_eml', slot: '0', unitLb: 650, totalLb: 1300, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'bmlu') {
+    const lb = typeof BMLU_SPEC !== 'undefined' ? BMLU_SPEC.lb : 18;
+    return { id: 'bmlu', qty: q, name: `BML-U 마이크로 미사일 x${q}`, shortName: `BML-U x${q}`, cat: 'bmlu', slot: '6', unitLb: lb, totalLb: lb * q, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'mpbm') {
+    const lb = typeof MPBM_SPEC !== 'undefined' ? MPBM_SPEC.lb : 620;
+    return { id: 'mpbm', qty: q, name: `MPBM 다탄두 기폭 미사일 x${q}`, shortName: `MPBM x${q}`, cat: 'mpbm', slot: '6', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 0 };
+  }
+  if (optId === 'tls_pod') {
+    return { id: 'tls_pod', qty: 1, name: 'TLS 전술 레이저 + IEPWS 후방 방어막', shortName: 'TLS+IEPWS', cat: 'tls_pod', slot: '0', unitLb: 900, totalLb: 900, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'tls_raven') {
+    return { id: 'tls_raven', qty: 1, name: 'ZOI-TLS 전술 레이저 포드', shortName: 'ZOI-TLS', cat: 'tls_raven', slot: '0', unitLb: 680, totalLb: 680, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'railgun_fixed') {
+    const isX02s = ac && ac.key === 'x02s';
+    return { id: 'railgun_fixed', qty: 1, name: isX02s ? 'Arclight EML 레일건 · 복부 내장' : 'EML 전자기 레일건 · 내장 고정', shortName: isX02s ? 'Arclight EML' : 'EML 레일건', cat: 'railgun_fixed', slot: '0', unitLb: 0, totalLb: 0, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'uav45') {
+    const lb = typeof UAV45_SPEC !== 'undefined' ? UAV45_SPEC.lb : 450;
+    return { id: 'uav45', qty: q, name: `UAV-45 말레볼제 무인기 x${q}`, shortName: `UAV-45 x${q}`, cat: 'uav45', slot: '8', unitLb: lb, totalLb: lb * q, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'x40tls') {
+    const lb = typeof X40_TLS_UAV_SPEC !== 'undefined' ? X40_TLS_UAV_SPEC.lb : 450;
+    return { id: 'x40tls', qty: q, name: `X-40 TLS-UAV 레이저 무인기 x${q}`, shortName: `TLS-UAV x${q}`, cat: 'x40tls', slot: '8', unitLb: lb, totalLb: lb * q, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'raven_plsl') {
+    const lb = typeof RAVEN_UAV_SPEC !== 'undefined' ? RAVEN_UAV_SPEC.lb : 340;
+    return { id: 'raven_plsl', qty: q, name: `PLSL Weapon UAV x${q}`, shortName: `PLSL UAV x${q}`, cat: 'raven_plsl', slot: '8', unitLb: lb, totalLb: lb * q, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'ac130_guns') {
+    return { id: 'ac130_guns', qty: 1, name: '105mm M102 / 40mm 보포스 / 20mm M61 측면 화포', shortName: '건십 화포', cat: 'ac130_guns', slot: '2/3/5', unitLb: 0, totalLb: 0, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'torpedo') {
+    const lb = typeof TORPEDO_SPEC !== 'undefined' ? TORPEDO_SPEC.lb : 608;
+    const nm = typeof torpedoName === 'function' ? torpedoName(ac) : 'Mk.54 경어뢰';
+    return { id: 'torpedo', qty: q, name: `${nm} x${q}`, shortName: `경어뢰 x${q}`, cat: 'torpedo', slot: '5', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 0 };
+  }
+  if (optId === 'asroc') {
+    const lb = typeof ASROC_SPEC !== 'undefined' ? ASROC_SPEC.lb : 180;
+    return { id: 'asroc', qty: q, name: `VL-ASROC 유도장비 x${q}`, shortName: `ASROC x${q}`, cat: 'asroc', slot: '6', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 0 };
+  }
+
+  // 공대공 IR (Slot 1)
+  if (['aim9', 'aim9m', 'qaam', 'iris_t', 'r60m', 'r73', 'r74', 'mica_ir', 'mica_ir_ng', 'magic2', 'pl5e', 'pl10'].includes(optId)) {
+    const k = _pylonResolveIrKey(ac, optId);
+    const spec = (typeof WPN !== 'undefined' && WPN[k]) || (typeof WPN !== 'undefined' && WPN[optId]) || WPN.aim9;
+    const nm = (ac && optId === 'aim9' && ac.ammoNames && ac.ammoNames.aim9) ? ac.ammoNames.aim9 : spec.name;
+    const lb = spec.lb || 190;
+    return { id: optId, resolvedKey: WPN[k] ? k : (WPN[optId] ? optId : 'aim9'), qty: q, name: `${nm} x${q}`, shortName: `${nm.split(' ')[0]} x${q}`, cat: 'ir', slot: '1', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 1800 * q };
+  }
+  // 공대공 ARH (Slot 2)
+  if (['aim120', 'aim120d', 'aim260', 'aim54', 'r77', 'r77_1', 'r77m', 'r27et', 'meteor', 'mica_em', 'mica_em_ng', 'pl12', 'pl15', 'pl17', 'darkfire'].includes(optId)) {
+    const k = _pylonResolveArhKey(ac, optId);
+    const spec = (typeof WPN !== 'undefined' && WPN[k]) || (typeof WPN !== 'undefined' && WPN[optId]) || WPN.aim120;
+    const nm = (WPN[k] ? WPN[k].name : (typeof k === 'string' && k.includes('-') ? k : spec.name));
+    const lb = spec.lb || 355;
+    return { id: optId, resolvedKey: WPN[k] ? k : (WPN[optId] ? optId : 'aim120'), qty: q, name: `${nm} x${q}`, shortName: `${nm.split(' ')[0]} x${q}`, cat: 'arh', slot: '2', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 2400 * q };
+  }
+  // 공대공 BVR/SARH/초장거리 (Slot 3)
+  if (['aim7', 'aim7p', 'r3r', 'r27er', 'r37', 'r530', 'super530d', 'meteor_s3'].includes(optId)) {
+    const k = optId === 'meteor_s3' ? 'meteor' : _pylonResolveBvrKey(ac, optId);
+    const spec = (typeof WPN !== 'undefined' && WPN[k]) || WPN.aim7;
+    const lb = spec.lb || 510;
+    return { id: optId, resolvedKey: k, qty: q, name: `${spec.name} x${q}`, shortName: `${spec.name.split(' ')[0]} x${q}`, cat: 'bvr', slot: '3', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 2800 * q };
+  }
+  // 자유낙하 / WCMD / 핵폭탄 (Slot 5 Bomb) — kab500은 Slot 6 TV유도폭탄 전용으로 별도 처리
+  if (optId !== 'kab500' && typeof BOMB !== 'undefined' && BOMB[optId]) {
+    const B = BOMB[optId];
+    return { id: optId, qty: q, name: `${B.name} x${q}`, shortName: `${B.name.split(' ')[0]} x${q}`, cat: 'bomb', slot: '5', unitLb: B.lb, totalLb: B.lb * q, cdA: (B.cdA || B.lb * cdaK) * q, rcsPen: 3400 * q };
+  }
+  // 활공·GPS 유도폭탄 (Slot 5 Glide)
+  const glideMap = {
+    sdb: typeof SDB !== 'undefined' ? SDB : { name: 'GBU-39 SDB', lb: 285 },
+    gbu31: typeof GBU31 !== 'undefined' ? GBU31 : { name: 'GBU-31 JDAM', lb: 2000 },
+    gbu32: typeof GBU32 !== 'undefined' ? GBU32 : { name: 'GBU-32 JDAM', lb: 1000 },
+    aasm: typeof AASM !== 'undefined' ? AASM : { name: 'AASM-250 Hammer', lb: 750 },
+    umpk500: typeof UMPK500 !== 'undefined' ? UMPK500 : { name: 'FAB-500 UMPK', lb: 1100 },
+    umpk1500: typeof UMPK1500 !== 'undefined' ? UMPK1500 : { name: 'FAB-1500 UMPK', lb: 3417 },
+    ls6: typeof LS6 !== 'undefined' ? LS6 : { name: 'LS-6/500', lb: 1100 },
+    kggb: typeof KGGB !== 'undefined' ? KGGB : { name: 'KGGB', lb: 550 },
+    jsow: typeof JSOW !== 'undefined' ? JSOW : { name: 'AGM-154C JSOW', lb: 1095 },
+    spear3: typeof SPEAR3 !== 'undefined' ? SPEAR3 : { name: 'MBDA SPEAR 3', lb: 200 },
+    b61_13: typeof B61_13 !== 'undefined' ? B61_13 : { name: 'B61-13', lb: 850 },
+  };
+  if (glideMap[optId]) {
+    const G = glideMap[optId];
+    return { id: optId, qty: q, name: `${G.name} x${q}`, shortName: `${G.name.split(' ')[0]} x${q}`, cat: 'glide', slot: '5', unitLb: G.lb, totalLb: G.lb * q, cdA: G.lb * q * cdaK, rcsPen: (optId === 'sdb' || optId === 'spear3' ? 1200 : 3000) * Math.min(q, 2) };
+  }
+  // 로켓 포드 (Slot 5 Rocket)
+  if (optId === 'hydra70' || optId === 's8kom') {
+    const R = optId === 's8kom'
+      ? (typeof ROCKET_S8 !== 'undefined' ? ROCKET_S8 : { name: 'S-8KOM', lb: 26 })
+      : (typeof ROCKET_HYDRA !== 'undefined' ? ROCKET_HYDRA : { name: 'Hydra-70', lb: 24 });
+    return { id: optId, qty: q, name: `${R.name} 로켓 포드 · ${q}발`, shortName: `${R.name} x${q}`, cat: 'rocket', slot: '5', unitLb: R.lb, totalLb: R.lb * q, cdA: 0.015, rcsPen: 3200 };
+  }
+  // 공대지 전술 미사일 / 대레이더 / 대전차 (Slot 6)
+  if (optId === 'agm') {
+    const lb = typeof AGM !== 'undefined' ? AGM.lb : 460;
+    return { id: 'agm', qty: q, name: `AGM-65 매버릭 x${q}`, shortName: `AGM-65 x${q}`, cat: 'agm', slot: '6', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 2800 * q };
+  }
+  if (optId === 'kab500') {
+    const lb = typeof KAB !== 'undefined' ? KAB.lb : 1150;
+    return { id: 'kab500', qty: q, name: `KAB-500Kr x${q}`, shortName: `KAB-500 x${q}`, cat: 'kab500', slot: '6', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 3200 * q };
+  }
+  if (optId === 'kh29') {
+    const lb = typeof KH29 !== 'undefined' ? KH29.lb : 1520;
+    return { id: 'kh29', qty: q, name: `Kh-29TE x${q}`, shortName: `Kh-29 x${q}`, cat: 'kh29', slot: '6', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 3600 * q };
+  }
+  if (optId === 'slamer') {
+    const lb = typeof SLAM_ER !== 'undefined' ? SLAM_ER.lb : 1488;
+    return { id: 'slamer', qty: q, name: `AGM-84H SLAM-ER x${q}`, shortName: `SLAM-ER x${q}`, cat: 'slamer', slot: '6', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 3800 * q };
+  }
+  if (optId === 'vikhr') {
+    const lb = typeof VIKHR !== 'undefined' ? VIKHR.lb : 130;
+    return { id: 'vikhr', qty: q, name: `9K121 Vikhr x${q}`, shortName: `Vikhr x${q}`, cat: 'vikhr', slot: '6', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 2600 };
+  }
+  if (optId === 'kh31p' || optId === 'aargm') {
+    const sp = optId === 'aargm' ? (typeof AARGM !== 'undefined' ? AARGM : { name: 'AGM-88G AARGM-ER', lb: 1030 }) : (typeof KH31P !== 'undefined' ? KH31P : { name: 'Kh-31P', lb: 1320 });
+    return { id: optId, qty: q, name: `${sp.name} x${q}`, shortName: `${optId === 'aargm' ? 'AARGM' : 'Kh-31P'} x${q}`, cat: 'arm', slot: '6', unitLb: sp.lb, totalLb: sp.lb * q, cdA: sp.lb * q * cdaK, rcsPen: 3400 * q };
+  }
+  // 장거리 순항미사일 (Slot 7)
+  const cruiseMap = {
+    kh59: typeof KH59 !== 'undefined' ? KH59 : { name: 'Kh-59MK2', lb: 2050 },
+    kh69: typeof KH69 !== 'undefined' ? KH69 : { name: 'Kh-69', lb: 1700 },
+    scalp: typeof SCALP !== 'undefined' ? SCALP : { name: 'SCALP-EG', lb: 2860 },
+    jassm: typeof JASSM !== 'undefined' ? JASSM : { name: 'AGM-158B JASSM-ER', lb: 2250 },
+    lrasm: typeof LRASM !== 'undefined' ? LRASM : { name: 'AGM-158C LRASM', lb: 2500 },
+    cheonryong: typeof CHEONRYONG !== 'undefined' ? CHEONRYONG : { name: '천룡 ALCM', lb: 3100 },
+    taurus: typeof TAURUS !== 'undefined' ? TAURUS : { name: 'TAURUS KEPD 350', lb: 3086 },
+  };
+  if (cruiseMap[optId]) {
+    const C = cruiseMap[optId];
+    const cleanName = typeof stripOuterParentheses === 'function' ? stripOuterParentheses(C.name) : C.name;
+    const shortN = optId === 'cheonryong' ? '천룡' : optId === 'taurus' ? 'TAURUS' : cleanName.split(' ')[0];
+    return { id: optId, qty: q, name: `${cleanName} x${q}`, shortName: `${shortN} x${q}`, cat: optId === 'kh59' ? 'kh59' : 'cruise', slot: '7', unitLb: C.lb, totalLb: C.lb * q, cdA: C.lb * q * cdaK, rcsPen: 5200 * q };
+  }
+  // 극초음속 (Slot 8)
+  if (optId === 'kh47') {
+    const lb = typeof KH47 !== 'undefined' ? KH47.lb : 9480;
+    return { id: 'kh47', qty: q, name: `Kh-47M2 킨잘 x${q}`, shortName: `Kh-47 x${q}`, cat: 'kh47', slot: '8', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 6000 * q };
+  }
+  // 대함 미사일 (Slot 9)
+  if (optId === 'ashm') {
+    const sp = typeof ashmSpec === 'function' ? ashmSpec(ac) : (typeof ASHM !== 'undefined' ? ASHM : { name: 'AGM-84 Harpoon', lb: 1145 });
+    return { id: 'ashm', qty: q, name: `${sp.name} x${q}`, shortName: `${sp.name.split(' ')[0]} x${q}`, cat: 'ashm', slot: '9', unitLb: sp.lb, totalLb: sp.lb * q, cdA: sp.lb * q * cdaK, rcsPen: 4200 * q };
+  }
+  return { id: optId, qty: q, name: `${optId} x${q}`, shortName: `${optId} x${q}`, cat: 'other', slot: '-', unitLb: 300, totalLb: 300 * q, cdA: 0.005 * q, rcsPen: 2000 };
+}
+
+function _mkOpt(wpnId, qty) {
+  return { key: wpnId === 'empty' ? 'empty' : `${wpnId}:${qty}`, wpnId, qty };
+}
+
+function _mkStation(id, name, zone, arm, bx, by, opts, extra) {
+  const o = opts.slice();
+  if (!(extra && extra.noEmpty)) o.unshift(_mkOpt('empty', 0));
+  const defIdx = (extra && typeof extra.defaultIdx === 'number')
+    ? extra.defaultIdx
+    : (o.length > 1 && o[0].wpnId === 'empty' && (zone === 'special' || zone === 'internal') ? 1 : 0);
+  return Object.assign({
+    id, name, label: name, zone, arm, bx, by,
+    wet: !!(extra && extra.wet),
+    locked: !!(extra && extra.locked),
+    requiredChoice: !!(extra && extra.requiredChoice),
+    lockReason: (extra && extra.lockReason) || '',
+    defaultIdx: defIdx,
+    options: o,
+  }, extra || {});
+}
+
+// 파일런 선택값(옵션 key 문자열 또는 옵션 index 숫자 모두 호환) -> 유효 옵션 인덱스 반환
+function resolvePylonOptIdx(st, selVal) {
+  const opts = (st && st.options) || [];
+  if (!opts.length) return 0;
+  if (typeof selVal === 'number' && Number.isFinite(selVal)) {
+    return Math.max(0, Math.min(opts.length - 1, Math.floor(selVal)));
+  }
+  if (typeof selVal === 'string') {
+    const idx = opts.findIndex((o) => o.key === selVal);
+    if (idx >= 0) return idx;
+  }
+  if (typeof st.defaultIdx === 'number' && st.defaultIdx >= 0 && st.defaultIdx < opts.length) {
+    return st.defaultIdx;
+  }
+  return 0;
+}
+
+// 35종 전 기체 고증 파일런 / 내부무장창 / 특수무장창 스키마 반환
+function getPylonSchema(ac, mission) {
+  const a = typeof ac === 'string' ? AIRCRAFT[ac] : ac;
+  if (!a) return { acKey: 'f16', stealth: false, hasInternalBay: false, lockedAll: false, sp2Mode: false, stations: [] };
+  const k = a.key;
+  const m = Number(mission || 1);
+
+  // [특수 임무 1] M4.5/M5.5 핵투하 전용 미션: B61-12 EAM 항시 고정
+  if (m === 4.5 || m === 5.5) {
+    return {
+      acKey: k, stealth: true, hasInternalBay: true, lockedAll: true, sp2Mode: false,
+      lockBanner: 'M5.5 핵투하 특수 임무기 — B61-12 전술핵폭탄 내부창 고정 · EAM 신관 해제 전용',
+      stations: [
+        _mkStation('IB-NUKE', '내부 무장창 · 핵폭탄', 'internal', 0, 0, 0.15, [_mkOpt('b61', 1)], { locked: true, noEmpty: true, lockReason: 'B61-12 EAM 고정 무장' }),
+      ],
+    };
+  }
+  // [일반 출격 F-35C(Nuke)] EAM과 분리된 B61-13 전술핵 활공폭탄 x2 (JDAM 지도 핑 유도 · 정직한 9km/14.5km 폭발)
+  if (k === 'f35c_nuke') {
+    return {
+      acKey: k, stealth: true, hasInternalBay: true, lockedAll: true, sp2Mode: false,
+      lockBanner: 'F-35C Nuke 일반 전술핵 사양 — B61-13 x2 · 맵 M키 핑 유도 · 치사 9.0km / 충격파 14.5km',
+      stations: [
+        _mkStation('IB-L', '내부 좌측창 · B61-13', 'internal', -0.10, -0.22, 0.50, [_mkOpt('b61_13', 1)], { locked: true, noEmpty: true, lockReason: 'B61-13 내부창 탑재' }),
+        _mkStation('IB-R', '내부 우측창 · B61-13', 'internal',  0.10,  0.22, 0.50, [_mkOpt('b61_13', 1)], { locked: true, noEmpty: true, lockReason: 'B61-13 내부창 탑재' }),
+      ],
+    };
+  }
+
+  // [특수 임무 2] SP2(미션 8) 대잠 미션: 1페이즈 대잠 초기 출격 고정 + 2페이즈 보급 프리셋 선택 지원
+  if (m === 8) {
+    const p1List = typeof getMission7Loadouts === 'function' ? getMission7Loadouts(a, false) : loadoutsOf(a, 8);
+    const p1L = p1List[0] || { torpedo: 4, asroc: 1 };
+    const stList = [];
+    if (p1L.torpedo) stList.push(_mkStation('ASW-TORP', '대잠 어뢰창 · 1P 고정', 'internal', 0, -0.35, 0.15, [_mkOpt('torpedo', p1L.torpedo)], { locked: true, noEmpty: true, lockReason: 'SP2 1페이즈 대잠 고정' }));
+    if (p1L.asroc) stList.push(_mkStation('ASW-ASROC', 'VL-ASROC 유도창 · 1P 고정', 'internal', 0, 0.35, 0.15, [_mkOpt('asroc', p1L.asroc)], { locked: true, noEmpty: true, lockReason: 'SP2 1페이즈 대잠 고정' }));
+    if (p1L.aim120) stList.push(_mkStation('ASW-AAM', '자위 공대공 · 1P 고정', 'external', 0, 0, -0.25, [_mkOpt(p1L.aim120Type || 'aim120', p1L.aim120)], { locked: true, noEmpty: true, lockReason: 'SP2 1페이즈 고정' }));
+    if (p1L.aim9) stList.push(_mkStation('ASW-IR', '단거리 자위 · 1P 고정', 'external', 0, 0, -0.5, [_mkOpt(p1L.aim9Type || 'aim9', p1L.aim9)], { locked: true, noEmpty: true, lockReason: 'SP2 1페이즈 고정' }));
+    return {
+      acKey: k, stealth: !!a.stealthLock, hasInternalBay: stList.some((st) => st.zone === 'internal'), lockedAll: true, sp2Mode: true,
+      lockBanner: 'SP2 대잠전 1페이즈 초기 무장 고정 · 2페이즈 부상 후 보급은 아래 사전 선택 프리셋으로 환장됩니다',
+      stations: stList,
+    };
+  }
+
+  // [특수기] AC-130J 건십: 측면 고정 화포
+  if (k === 'ac130') {
+    return {
+      acKey: k, stealth: false, hasInternalBay: false, lockedAll: true, sp2Mode: false,
+      lockBanner: 'AC-130J 건십 — 동체 측면 고정 화포 체계 · 105mm M102 / 40mm 보포스 / 20mm M61',
+      stations: [
+        _mkStation('GUNSHIP', '좌현 화포 배터리', 'special', -0.25, -0.25, 0.05, [_mkOpt('ac130_guns', 1)], { locked: true, noEmpty: true, lockReason: '건십 내장 고정 화포' }),
+      ],
+    };
+  }
+
+  const isStealth = !!(a.stealthLock && a.stealthLock > 0);
+  const f35Sidekick = (k === 'f35c') && typeof acMasteryOn === 'function' && acMasteryOn('f35c');
+  const su35R37 = (k === 'su35') && typeof acMasteryOn === 'function' && acMasteryOn('su35');
+  const S = [];
+
+  switch (k) {
+    case 'f16':
+    case 'f16v': {
+      // 실기 F-16C/V 9개 스테이션 고증: 공대공 S1/S2/S3/S7/S8/S9 최대 6발, 매버릭·AARGM S3/S7, SDB S3/S4/S6/S7, 중앙 S5 연료탱크 전용
+      const isV = k === 'f16v';
+      const tipOpts = [_mkOpt('aim9', 1), _mkOpt('aim120', 1)];
+      const outOpts = [_mkOpt('aim120', 1), _mkOpt('aim9', 1)];
+      const midOpts = isV
+        ? [_mkOpt('aim120', 1), _mkOpt('mk83', 2), _mkOpt('sdb', 4), _mkOpt('agm', 2), _mkOpt('aargm', 1), _mkOpt('ashm', 1)]
+        : [_mkOpt('aim120', 1), _mkOpt('aim7', 1), _mkOpt('mk83', 2), _mkOpt('agm', 2), _mkOpt('ashm', 1)];
+      const inOpts = isV
+        ? [_mkOpt('droptank', 1), _mkOpt('mk83', 2), _mkOpt('sdb', 4), _mkOpt('ashm', 1)]
+        : [_mkOpt('droptank', 1), _mkOpt('mk83', 2), _mkOpt('ashm', 1)];
+      const clOpts = [_mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1', 'external', -0.95, -0.92, 0.14, tipOpts),
+        _mkStation('S2', '좌 외익 S2', 'external', -0.74, -0.72, 0.08, outOpts),
+        _mkStation('S3', '좌 중익 S3', 'external', -0.54, -0.52, 0.02, midOpts),
+        _mkStation('S4', '좌 내익 습식 S4', 'external', -0.34, -0.32, -0.02, inOpts, { wet: true }),
+        _mkStation('S5', '동체 중앙 습식 S5', 'external', 0.0, 0.0, 0.12, clOpts, { wet: true }),
+        _mkStation('S6', '우 내익 습식 S6', 'external', 0.34, 0.32, -0.02, inOpts, { wet: true }),
+        _mkStation('S7', '우 중익 S7', 'external', 0.54, 0.52, 0.02, midOpts),
+        _mkStation('S8', '우 외익 S8', 'external', 0.74, 0.72, 0.08, outOpts),
+        _mkStation('S9', '우 익단 S9', 'external', 0.95, 0.92, 0.14, tipOpts),
+      );
+      break;
+    }
+
+    case 'f15': {
+      // 실기 F-15C/E 고증: 공대공 레일 4개 + CFT 4발 = 최대 8발 AAM, 주익 습식 S2/S8은 연료·공대지·대함 전용
+      const railOpts = [_mkOpt('aim9', 1), _mkOpt('aim120', 1), _mkOpt('aim7', 1)];
+      const wingWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('agm', 2), _mkOpt('ashm', 1)];
+      const cftOpts = [_mkOpt('aim120', 2), _mkOpt('aim7', 2), _mkOpt('mk84', 2), _mkOpt('agm', 1), _mkOpt('ashm', 1)];
+      const clOpts = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
+      S.push(
+        _mkStation('S2A', '좌 외측 레일', 'external', -0.76, -0.82, 0.06, railOpts),
+        _mkStation('S2', '좌 주익 습식', 'external', -0.56, -0.58, 0.02, wingWet, { wet: true }),
+        _mkStation('S2B', '좌 내측 레일', 'external', -0.44, -0.44, -0.10, railOpts),
+        _mkStation('LCFT', '좌 CFT 랙', 'external', -0.22, -0.22, 0.02, cftOpts),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clOpts, { wet: true }),
+        _mkStation('RCFT', '우 CFT 랙', 'external', 0.22, 0.22, 0.02, cftOpts),
+        _mkStation('S8B', '우 내측 레일', 'external', 0.44, 0.44, -0.10, railOpts),
+        _mkStation('S8', '우 주익 습식', 'external', 0.56, 0.58, 0.02, wingWet, { wet: true }),
+        _mkStation('S8A', '우 외측 레일', 'external', 0.76, 0.82, 0.06, railOpts),
+      );
+      break;
+    }
+
+    case 'f15ex': {
+      // 실기 F-15EX AMBER 공식 22발 AMRAAM 고증: 외익 2x2 + AMBER 주익 4x2 + CFT 4랙 2x4 + 중앙 2 = 22발, JASSM 최대 5발
+      const outRail = [_mkOpt('aim9', 2), _mkOpt('aim120', 2)];
+      const amberWing = [_mkOpt('aim120', 4), _mkOpt('aim120', 2), _mkOpt('droptank', 1), _mkOpt('jassm', 1), _mkOpt('mk84', 2), _mkOpt('agm', 2), _mkOpt('ashm', 1)];
+      const cftFwd = [_mkOpt('aim120', 2), _mkOpt('mk84', 2), _mkOpt('jassm', 1), _mkOpt('agm', 2), _mkOpt('ashm', 1)];
+      const cftAft = [_mkOpt('aim120', 2), _mkOpt('mk84', 2), _mkOpt('agm', 1), _mkOpt('ashm', 1)];
+      const clOpts = [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('jassm', 1), _mkOpt('mk84', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 스테이션', 'external', -0.86, -0.88, 0.08, outRail),
+        _mkStation('S2', '좌 주익 AMBER 습식', 'external', -0.58, -0.60, 0.02, amberWing, { wet: true }),
+        _mkStation('LCFT-F', '좌 CFT 전방 랙', 'external', -0.26, -0.26, -0.12, cftFwd),
+        _mkStation('LCFT-A', '좌 CFT 후방 랙', 'external', -0.24, -0.24, 0.14, cftAft),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.06, clOpts, { wet: true }),
+        _mkStation('RCFT-F', '우 CFT 전방 랙', 'external', 0.26, 0.26, -0.12, cftFwd),
+        _mkStation('RCFT-A', '우 CFT 후방 랙', 'external', 0.24, 0.24, 0.14, cftAft),
+        _mkStation('S8', '우 주익 AMBER 습식', 'external', 0.58, 0.60, 0.02, amberWing, { wet: true }),
+        _mkStation('S9', '우 외익 스테이션', 'external', 0.86, 0.88, 0.08, outRail),
+      );
+      break;
+    }
+
+    case 'f18':
+    case 'ea18g': {
+      // 실기 F/A-18E: 11스테이션, AIM-120 최대 12발, LRASM 4발 / EA-18G: 익단 AN/ALQ-218 고정으로 9무장 스테이션
+      const isG = k === 'ea18g';
+      const tipOpts = [_mkOpt('aim9', 1)];
+      const outOpts = isG
+        ? [_mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('agm', 1), _mkOpt('mk84', 1)]
+        : [_mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('aim9', 1), _mkOpt('agm', 1), _mkOpt('mk84', 1)];
+      const midWet = isG
+        ? [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim7', 2), _mkOpt('agm', 1), _mkOpt('mk84', 1)]
+        : [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim7', 2), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 1), _mkOpt('agm', 1)];
+      const inWet = isG
+        ? [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('aim120', 1)]
+        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('aim120', 1)];
+      const cheek = [_mkOpt('aim120', 1), _mkOpt('aim7', 1)];
+      const clOpts = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
+      if (!isG) S.push(_mkStation('S1', '좌 익단 S1', 'external', -0.96, -0.92, 0.10, tipOpts));
+      S.push(
+        _mkStation('S2', '좌 외익 S2', 'external', -0.76, -0.74, 0.04, outOpts),
+        _mkStation('S3', '좌 중익 습식 S3', 'external', -0.56, -0.54, 0.00, midWet, { wet: true }),
+        _mkStation('S4', '좌 내익 습식 S4', 'external', -0.36, -0.34, -0.02, inWet, { wet: true }),
+        _mkStation('S5L', '좌 동체 측면', 'external', -0.18, -0.18, -0.14, cheek),
+        _mkStation('S6C', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clOpts, { wet: true }),
+        _mkStation('S7R', '우 동체 측면', 'external', 0.18, 0.18, -0.14, cheek),
+        _mkStation('S8', '우 내익 습식 S8', 'external', 0.36, 0.34, -0.02, inWet, { wet: true }),
+        _mkStation('S9', '우 중익 습식 S9', 'external', 0.56, 0.54, 0.00, midWet, { wet: true }),
+        _mkStation('S10', '우 외익 S10', 'external', 0.76, 0.74, 0.04, outOpts),
+      );
+      if (!isG) S.push(_mkStation('S11', '우 익단 S11', 'external', 0.96, 0.92, 0.10, tipOpts));
+      break;
+    }
+
+    case 'f22': {
+      // 실기 F-22A 고증: 내부 측창 AIM-9 2발 + 내부 주창 AIM-120 6발 또는 SDB 8발 + 외부 Beast 4스테이션(내익 습식 2)
+      const sideBay = [_mkOpt('aim9', 1)];
+      const mainBay = [_mkOpt('aim120', 3), _mkOpt('aim120', 1), _mkOpt('sdb', 4)];
+      const extWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 2)];
+      const extOut = [_mkOpt('aim120', 2)];
+      S.push(
+        _mkStation('IB-L', '내부 좌측창 Side Bay', 'internal', -0.16, -0.38, 0.52, sideBay),
+        _mkStation('IB-CL', '내부 중앙좌창 Main L', 'internal', -0.06, -0.13, 0.52, mainBay),
+        _mkStation('IB-CR', '내부 중앙우창 Main R', 'internal', 0.06, 0.13, 0.52, mainBay),
+        _mkStation('IB-R', '내부 우측창 Side Bay', 'internal', 0.16, 0.38, 0.52, sideBay),
+        _mkStation('EX-L2', '외부 좌 외익 Beast', 'external', -0.68, -0.68, 0.06, extOut),
+        _mkStation('EX-L1', '외부 좌 내익 습식 Beast', 'external', -0.40, -0.40, 0.02, extWet, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 습식 Beast', 'external', 0.40, 0.40, 0.02, extWet, { wet: true }),
+        _mkStation('EX-R2', '외부 우 외익 Beast', 'external', 0.68, 0.68, 0.06, extOut),
+      );
+      break;
+    }
+
+    case 'f35c':
+    case 'f35b': {
+      // 실기 F-35C/B 고증: F-35C만 Sidekick 6발 대응, 외익 스테이션 1·11은 AIM-9X 전용 레일
+      const isB = k === 'f35b';
+      const innerAam = f35Sidekick ? [_mkOpt('aim120', 2), _mkOpt('aim120', 1)] : [_mkOpt('aim120', 1)];
+      const innerHeavy = isB
+        ? [_mkOpt('aim120', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4)]
+        : [_mkOpt('aim120', 1), _mkOpt('gbu31', 1), _mkOpt('aargm', 1), _mkOpt('sdb', 4)];
+      const extOut = [_mkOpt('aim9', 1)];
+      const extMid = isB
+        ? [_mkOpt('aim120', 1), _mkOpt('mk83', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4)]
+        : [_mkOpt('aim120', 1), _mkOpt('gbu31', 1), _mkOpt('aargm', 1), _mkOpt('sdb', 4)];
+      const extIn = isB
+        ? [_mkOpt('droptank', 1), _mkOpt('mk83', 1), _mkOpt('gbu32', 1), _mkOpt('aim120', 1)]
+        : [_mkOpt('droptank', 1), _mkOpt('gbu31', 1), _mkOpt('aargm', 1), _mkOpt('aim120', 1)];
+      S.push(
+        _mkStation('IB-L1', f35Sidekick ? '내부 좌-1 Sidekick' : '내부 좌-1', 'internal', -0.14, -0.38, 0.52, innerAam),
+        _mkStation('IB-L2', '내부 좌-2 중무장창', 'internal', -0.08, -0.13, 0.52, innerHeavy),
+        _mkStation('IB-R2', '내부 우-2 중무장창', 'internal', 0.08, 0.13, 0.52, innerHeavy),
+        _mkStation('IB-R1', f35Sidekick ? '내부 우-1 Sidekick' : '내부 우-1', 'internal', 0.14, 0.38, 0.52, innerAam),
+        _mkStation('EX-L3', '외부 좌 외익 Beast', 'external', -0.82, -0.82, 0.08, extOut),
+        _mkStation('EX-L2', '외부 좌 중익 Beast', 'external', -0.58, -0.58, 0.03, extMid),
+        _mkStation('EX-L1', '외부 좌 내익 습식 Beast', 'external', -0.35, -0.35, -0.01, extIn, { wet: true }),
+        _mkStation('EX-CL', '외부 중앙 건포드 Beast', 'external', 0.0, 0.0, 0.12, [_mkOpt('gunPod', 1)]),
+        _mkStation('EX-R1', '외부 우 내익 습식 Beast', 'external', 0.35, 0.35, -0.01, extIn, { wet: true }),
+        _mkStation('EX-R2', '외부 우 중익 Beast', 'external', 0.58, 0.58, 0.03, extMid),
+        _mkStation('EX-R3', '외부 우 외익 Beast', 'external', 0.82, 0.82, 0.08, extOut),
+      );
+      break;
+    }
+
+    case 'su27':
+    case 'su33':
+    case 'su35': {
+      // 실기 플랭커 고증: Su-27S/Su-33은 R-77 미운용(R-73 + R-27ER/ET), 드롭탱크 미지원 / Su-35S만 내익 습식 + R-77-1 최대 12발
+      const is35 = k === 'su35';
+      const is33 = k === 'su33';
+      const tipOpts = [_mkOpt('r73', 1)];
+      const outOpts = is35
+        ? [_mkOpt('r73', 1), _mkOpt('aim120', 1)]
+        : [_mkOpt('r73', 1), _mkOpt('kh31p', 1)];
+      const midOpts = is35
+        ? [_mkOpt('aim120', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('kab500', 1), _mkOpt('ashm', 1)]
+        : is33
+          ? [_mkOpt('r73', 1), _mkOpt('r27et', 1), _mkOpt('r27er', 1), _mkOpt('kab500', 1), _mkOpt('ashm', 1)]
+          : [_mkOpt('r73', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('kh31p', 1), _mkOpt('kab500', 1), _mkOpt('ashm', 1)];
+      const inOpts = is35
+        ? (su35R37
+          ? [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('r37', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 1), _mkOpt('ashm', 1)]
+          : [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 1), _mkOpt('ashm', 1)])
+        : is33
+          ? [_mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 1), _mkOpt('ashm', 1)]
+          : [_mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('kh31p', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 1), _mkOpt('ashm', 1)];
+      const intakeOpts = is35
+        ? (su35R37 ? [_mkOpt('aim120', 1), _mkOpt('r37', 1), _mkOpt('r27er', 1)] : [_mkOpt('aim120', 1), _mkOpt('r27er', 1)])
+        : [_mkOpt('r27er', 1)];
+      const clOpts = is35
+        ? [_mkOpt('aim120', 2), _mkOpt('r27er', 2), _mkOpt('fab1500', 1)]
+        : [_mkOpt('r27er', 2), _mkOpt('fab1500', 1)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1', 'external', -0.96, -0.92, 0.12, tipOpts),
+        _mkStation('S2', '좌 외익 S2', 'external', -0.76, -0.74, 0.06, outOpts),
+        _mkStation('S3', '좌 중익 S3', 'external', -0.56, -0.54, 0.01, midOpts),
+        _mkStation('S4', is35 ? '좌 내익 습식 S4' : '좌 내익 S4', 'external', -0.36, -0.35, -0.02, inOpts, { wet: is35 }),
+        _mkStation('S5', '좌 흡입구 하부', 'external', -0.18, -0.18, -0.12, intakeOpts),
+        _mkStation('CL', '동체 중앙 텐덤', 'external', 0.0, 0.0, 0.14, clOpts),
+        _mkStation('S6', '우 흡입구 하부', 'external', 0.18, 0.18, -0.12, intakeOpts),
+        _mkStation('S7', is35 ? '우 내익 습식 S7' : '우 내익 S7', 'external', 0.36, 0.35, -0.02, inOpts, { wet: is35 }),
+        _mkStation('S8', '우 중익 S8', 'external', 0.56, 0.54, 0.01, midOpts),
+        _mkStation('S9', '우 외익 S9', 'external', 0.76, 0.74, 0.06, outOpts),
+        _mkStation('S10', '우 익단 S10', 'external', 0.96, 0.92, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'su24': {
+      // 실기 Su-24M 고증: 습식 3개, 자위용 R-60M 외익 탑재, FAB-1500 최대 3발, UMPK-500, RBK-500 / PBK-500U 드렐
+      const outOpts = [_mkOpt('r60m', 1), _mkOpt('r60m', 2), _mkOpt('umpk500', 1), _mkOpt('mk83', 1), _mkOpt('rbk500', 1)];
+      const midWet = [_mkOpt('droptank', 1), _mkOpt('kh59', 1), _mkOpt('umpk500', 1), _mkOpt('mk83', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1)];
+      const inOpts = [_mkOpt('kh59', 1), _mkOpt('umpk500', 1), _mkOpt('fab1500', 1), _mkOpt('mk83', 1), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('fab1500', 1), _mkOpt('mk83', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1)];
+      const clDry = [_mkOpt('mk83', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1)];
+      S.push(
+        _mkStation('S1', '좌 가변익 외측', 'external', -0.82, -0.82, 0.08, outOpts),
+        _mkStation('S2', '좌 주익 습식', 'external', -0.56, -0.56, 0.02, midWet, { wet: true }),
+        _mkStation('S3', '좌 글러브 내익', 'external', -0.32, -0.32, -0.04, inOpts),
+        _mkStation('CL-L', '동체 좌하부 습식', 'external', -0.12, -0.12, 0.12, clWet, { wet: true }),
+        _mkStation('CL-R', '동체 우하부', 'external', 0.12, 0.12, 0.12, clDry),
+        _mkStation('S6', '우 글러브 내익', 'external', 0.32, 0.32, -0.04, inOpts),
+        _mkStation('S7', '우 주익 습식', 'external', 0.56, 0.56, 0.02, midWet, { wet: true }),
+        _mkStation('S8', '우 가변익 외측', 'external', 0.82, 0.82, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'su34': {
+      // 실기 Su-34 고증: 익단 R-73 전용, R-77-1 최대 8발, UMPK-1500 최대 3발, FAB-1500 최대 4발, RBK-500 / PBK-500U 드렐
+      const tipOpts = [_mkOpt('r73', 1)];
+      const outOpts = [_mkOpt('r73', 1), _mkOpt('aim120', 1), _mkOpt('kab500', 1), _mkOpt('kh29', 1), _mkOpt('rbk500', 1)];
+      const midWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('kh59', 1), _mkOpt('kh29', 1), _mkOpt('umpk1500', 1), _mkOpt('fab1500', 1), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1)];
+      const inOpts = [_mkOpt('aim120', 1), _mkOpt('kh59', 1), _mkOpt('kab500', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1)];
+      const clOpts = [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('umpk1500', 1), _mkOpt('fab1500', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 2)];
+      S.push(
+        _mkStation('S1', '좌 익단', 'external', -0.94, -0.90, 0.10, tipOpts),
+        _mkStation('S2', '좌 외익', 'external', -0.72, -0.70, 0.04, outOpts),
+        _mkStation('S3', '좌 중익 습식', 'external', -0.50, -0.50, 0.00, midWet, { wet: true }),
+        _mkStation('S4', '좌 내익', 'external', -0.28, -0.28, -0.04, inOpts),
+        _mkStation('CL', '동체 중앙 텐덤 습식', 'external', 0.0, 0.0, 0.14, clOpts, { wet: true }),
+        _mkStation('S6', '우 내익', 'external', 0.28, 0.28, -0.04, inOpts),
+        _mkStation('S7', '우 중익 습식', 'external', 0.50, 0.50, 0.00, midWet, { wet: true }),
+        _mkStation('S8', '우 외익', 'external', 0.72, 0.70, 0.04, outOpts),
+        _mkStation('S9', '우 익단', 'external', 0.94, 0.90, 0.10, tipOpts),
+      );
+      break;
+    }
+
+    case 'su57': {
+      // 실기 Su-57 고증: 내부 측창 R-73 2발 + 전·후방 주창 4발, 외부 외익은 경량 AAM 전용(R-37M 최대 6발)
+      const sideBay = [_mkOpt('r73', 1)];
+      const mainBay = [_mkOpt('aim120', 2), _mkOpt('r37', 2), _mkOpt('kh69', 2)];
+      const extOut = [_mkOpt('r73', 1), _mkOpt('aim120', 1)];
+      const extWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('r37', 1), _mkOpt('kh69', 1), _mkOpt('ashm', 1)];
+      S.push(
+        _mkStation('IB-SL', '내부 좌측창 Side Bay', 'internal', -0.18, -0.38, 0.52, sideBay),
+        _mkStation('IB-MF', '내부 전방창 Main Fwd', 'internal', 0.0, -0.12, 0.52, mainBay),
+        _mkStation('IB-MA', '내부 후방창 Main Aft', 'internal', 0.0, 0.12, 0.52, mainBay),
+        _mkStation('IB-SR', '내부 우측창 Side Bay', 'internal', 0.18, 0.38, 0.52, sideBay),
+        _mkStation('EX-L2', '외부 좌 외익 Beast', 'external', -0.70, -0.72, 0.06, extOut),
+        _mkStation('EX-L1', '외부 좌 내익 습식 Beast', 'external', -0.40, -0.42, 0.01, extWet, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 습식 Beast', 'external', 0.40, 0.42, 0.01, extWet, { wet: true }),
+        _mkStation('EX-R2', '외부 우 외익 Beast', 'external', 0.70, 0.72, 0.06, extOut),
+      );
+      break;
+    }
+
+    case 'mig31': {
+      // 실기 MiG-31BM 고증: 동체 반매립 4 + 내익 2 = R-37M 최대 6발, Kh-31P 최대 6발, 외익 R-73 쌍열 4발
+      const outOpts = [_mkOpt('r73', 2), _mkOpt('r73', 1), _mkOpt('aim120', 1), _mkOpt('kh31p', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('r37', 1), _mkOpt('kh31p', 1)];
+      const bellyFwd = [_mkOpt('r37', 1), _mkOpt('aim120', 1), _mkOpt('kh31p', 1)];
+      const bellyAft = [_mkOpt('r37', 1), _mkOpt('aim120', 1)];
+      S.push(
+        _mkStation('W-L2', '좌 외익', 'external', -0.76, -0.78, 0.06, outOpts),
+        _mkStation('W-L1', '좌 내익 습식', 'external', -0.48, -0.50, 0.00, inWet, { wet: true }),
+        _mkStation('B-L1', '동체 반매립 좌전', 'external', -0.18, -0.22, -0.14, bellyFwd),
+        _mkStation('B-L2', '동체 반매립 좌후', 'external', -0.18, -0.18, 0.14, bellyAft),
+        _mkStation('B-R1', '동체 반매립 우전', 'external', 0.18, 0.22, -0.14, bellyFwd),
+        _mkStation('B-R2', '동체 반매립 우후', 'external', 0.18, 0.18, 0.14, bellyAft),
+        _mkStation('W-R1', '우 내익 습식', 'external', 0.48, 0.50, 0.00, inWet, { wet: true }),
+        _mkStation('W-R2', '우 외익', 'external', 0.76, 0.78, 0.06, outOpts),
+      );
+      break;
+    }
+
+    case 'mig31k': {
+      S.push(
+        _mkStation('W-L1', '좌 내익 습식', 'external', -0.48, -0.52, 0.02, [_mkOpt('droptank', 1)], { wet: true }),
+        _mkStation('CL-KH47', '동체 중앙 극초음속 파일런', 'external', 0.0, 0.0, 0.08, [_mkOpt('kh47', 1)]),
+        _mkStation('W-R1', '우 내익 습식', 'external', 0.48, 0.52, 0.02, [_mkOpt('droptank', 1)], { wet: true }),
+      );
+      break;
+    }
+
+    case 'mig29smt': {
+      // 실기 MiG-29SMT 고증: 7스테이션, R-27ER는 내익 2발 전용, 동체 중앙은 컨포멀 연료탱크 전용
+      const outOpts = [_mkOpt('r73', 1), _mkOpt('r77_1', 1)];
+      const midOpts = [_mkOpt('r77_1', 1), _mkOpt('r73', 1), _mkOpt('kab500', 1), _mkOpt('umpk500', 1), _mkOpt('mk83', 1), _mkOpt('kh31p', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('r77_1', 1), _mkOpt('r27er', 1), _mkOpt('umpk500', 1), _mkOpt('kh31p', 1), _mkOpt('kab500', 1), _mkOpt('ashm', 1)];
+      const clOpts = [_mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.82, -0.82, 0.08, outOpts),
+        _mkStation('S2', '좌 중익 S2', 'external', -0.58, -0.58, 0.02, midOpts),
+        _mkStation('S3', '좌 내익 습식 S3', 'external', -0.34, -0.34, -0.02, inWet, { wet: true }),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clOpts, { wet: true }),
+        _mkStation('S4', '우 내익 습식 S4', 'external', 0.34, 0.34, -0.02, inWet, { wet: true }),
+        _mkStation('S5', '우 중익 S5', 'external', 0.58, 0.58, 0.02, midOpts),
+        _mkStation('S6', '우 외익 S6', 'external', 0.82, 0.82, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'su25sm3': {
+      // 실기 Su-25SM3 고증: 10스테이션, 외측 AAM 레일 S1/S10만 R-73 자위 2발, 9K121 비흐르 APU-8 8연장 x2(S3/S8)
+      const tipOpts = [_mkOpt('r73', 1)];
+      const outOpts = [_mkOpt('s8kom', 20), _mkOpt('umpk500', 1), _mkOpt('fab1500', 1)];
+      const vikhrOpts = [_mkOpt('vikhr', 8), _mkOpt('vikhr', 6), _mkOpt('s8kom', 20), _mkOpt('umpk500', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('umpk500', 1), _mkOpt('s8kom', 20), _mkOpt('ashm', 1)];
+      const innerOpts = [_mkOpt('umpk500', 1), _mkOpt('s8kom', 20)];
+      S.push(
+        _mkStation('S1', '좌 익단 AAM S1', 'external', -0.94, -0.92, 0.08, tipOpts),
+        _mkStation('S2', '좌 외익 S2', 'external', -0.74, -0.74, 0.04, outOpts),
+        _mkStation('S3', '좌 중외익 S3', 'external', -0.56, -0.56, 0.00, vikhrOpts),
+        _mkStation('S4', '좌 중내익 습식 S4', 'external', -0.38, -0.38, -0.02, inWet, { wet: true }),
+        _mkStation('S5', '좌 내익 S5', 'external', -0.22, -0.22, -0.04, innerOpts),
+        _mkStation('S6', '우 내익 S6', 'external', 0.22, 0.22, -0.04, innerOpts),
+        _mkStation('S7', '우 중내익 습식 S7', 'external', 0.38, 0.38, -0.02, inWet, { wet: true }),
+        _mkStation('S8', '우 중외익 S8', 'external', 0.56, 0.56, 0.00, vikhrOpts),
+        _mkStation('S9', '우 외익 S9', 'external', 0.74, 0.74, 0.04, outOpts),
+        _mkStation('S10', '우 익단 AAM S10', 'external', 0.94, 0.92, 0.08, tipOpts),
+      );
+      break;
+    }
+
+    case 'a10': {
+      // 실기 A-10C 고증: 11스테이션, AGM-65 매버릭은 S3/S9 3연장 LAU-88 최대 6발, Mk-84는 내측 중하중 5스테이션, 로켓은 외·중익 4스테이션
+      const tipOpts = [_mkOpt('aim9m', 2), _mkOpt('aim9m', 1)];
+      const outOpts = [_mkOpt('hydra70', 19), _mkOpt('cbu87', 1)];
+      const midOpts = [_mkOpt('agm', 3), _mkOpt('agm', 2), _mkOpt('agm', 1), _mkOpt('hydra70', 19), _mkOpt('cbu87', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('cbu87', 1), _mkOpt('mk84', 1)];
+      const bellyOpts = [_mkOpt('cbu87', 1), _mkOpt('mk84', 1)];
+      const clOpts = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 AAM S1', 'external', -0.94, -0.92, 0.04, tipOpts),
+        _mkStation('S2', '좌 외중익 S2', 'external', -0.76, -0.74, 0.02, outOpts),
+        _mkStation('S3', '좌 중익 S3', 'external', -0.58, -0.56, 0.00, midOpts),
+        _mkStation('S4', '좌 내중익 습식 S4', 'external', -0.40, -0.38, -0.02, inWet, { wet: true }),
+        _mkStation('S5', '좌 내익 S5', 'external', -0.22, -0.22, -0.04, bellyOpts),
+        _mkStation('S6', '동체 중앙 습식 S6', 'external', 0.0, 0.0, 0.14, clOpts, { wet: true }),
+        _mkStation('S7', '우 내익 S7', 'external', 0.22, 0.22, -0.04, bellyOpts),
+        _mkStation('S8', '우 내중익 습식 S8', 'external', 0.40, 0.38, -0.02, inWet, { wet: true }),
+        _mkStation('S9', '우 중익 S9', 'external', 0.58, 0.56, 0.00, midOpts),
+        _mkStation('S10', '우 외중익 S10', 'external', 0.76, 0.74, 0.02, outOpts),
+        _mkStation('S11', '우 외익 AAM S11', 'external', 0.94, 0.92, 0.04, tipOpts),
+      );
+      break;
+    }
+
+    case 'rafale':
+    case 'rafale_f5': {
+      // 실기 라팔 고증: 외익 S2/S9는 750kg 경량 AAM 전용, 중·내익 습식 5개, 미티어 최대 4발, SCALP 최대 4발, AASM 최대 12발, Mk-84 최대 5발
+      const isF5 = k === 'rafale_f5';
+      const tipOpts = [_mkOpt('mica_ir', 1), _mkOpt('mica_em', 1)];
+      const outOpts = [_mkOpt('mica_ir', 1), _mkOpt('mica_em', 1)];
+      const midWet = isF5
+        ? [_mkOpt('droptank', 1), _mkOpt('scalp', 1), _mkOpt('aasm', 3), _mkOpt('aasm', 2), _mkOpt('ashm', 1), _mkOpt('mica_em', 1)]
+        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1), _mkOpt('mica_em', 1)];
+      const inWet = isF5
+        ? [_mkOpt('droptank', 1), _mkOpt('scalp', 1), _mkOpt('aasm', 3), _mkOpt('aasm', 2), _mkOpt('ashm', 1), _mkOpt('meteor_s3', 1)]
+        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1), _mkOpt('meteor_s3', 1)];
+      const cheek = [_mkOpt('meteor_s3', 1), _mkOpt('mica_em', 1)];
+      const clOpts = isF5
+        ? [_mkOpt('droptank', 1), _mkOpt('mica_em', 2)]
+        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('mica_em', 2)];
+      S.push(
+        _mkStation('S1', '좌 익단', 'external', -0.94, -0.92, 0.14, tipOpts),
+        _mkStation('S2', '좌 외익', 'external', -0.74, -0.72, 0.08, outOpts),
+        _mkStation('S3', '좌 중익 습식', 'external', -0.52, -0.52, 0.02, midWet, { wet: true }),
+        _mkStation('S4', '좌 내익 습식', 'external', -0.32, -0.32, -0.02, inWet, { wet: true }),
+        _mkStation('FL', '좌 동체 측면', 'external', -0.16, -0.16, -0.14, cheek),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clOpts, { wet: true }),
+        _mkStation('FR', '우 동체 측면', 'external', 0.16, 0.16, -0.14, cheek),
+        _mkStation('S7', '우 내익 습식', 'external', 0.32, 0.32, -0.02, inWet, { wet: true }),
+        _mkStation('S8', '우 중익 습식', 'external', 0.52, 0.52, 0.02, midWet, { wet: true }),
+        _mkStation('S9', '우 외익', 'external', 0.74, 0.72, 0.08, outOpts),
+        _mkStation('S10', '우 익단', 'external', 0.94, 0.92, 0.14, tipOpts),
+      );
+      break;
+    }
+
+    case 'ef2000': {
+      // 실기 유로파이터 타이푼 고증: 반매립 4발 + 중익 2발 = 미티어/AMRAAM 최대 6발, 외익은 IRIS-T 전용
+      const outOpts = [_mkOpt('iris_t', 1)];
+      const midOpts = [_mkOpt('iris_t', 1), _mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('gbu32', 1), _mkOpt('mk84', 1), _mkOpt('sdb', 4)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('gbu32', 1), _mkOpt('mk84', 1), _mkOpt('sdb', 4), _mkOpt('ashm', 1)];
+      const semi = [_mkOpt('meteor', 1), _mkOpt('aim120', 1)];
+      const clOpts = [_mkOpt('droptank', 1), _mkOpt('gbu32', 1), _mkOpt('mk84', 1)];
+      S.push(
+        _mkStation('W-L3', '좌 외익 S1', 'external', -0.88, -0.88, 0.10, outOpts),
+        _mkStation('W-L2', '좌 중익 S2', 'external', -0.64, -0.64, 0.04, midOpts),
+        _mkStation('W-L1', '좌 내익 습식 S3', 'external', -0.40, -0.40, -0.01, inWet, { wet: true }),
+        _mkStation('SC-L1', '반매립 좌전', 'external', -0.18, -0.20, -0.14, semi),
+        _mkStation('SC-L2', '반매립 좌후', 'external', -0.18, -0.18, 0.14, semi),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.02, clOpts, { wet: true }),
+        _mkStation('SC-R1', '반매립 우전', 'external', 0.18, 0.20, -0.14, semi),
+        _mkStation('SC-R2', '반매립 우후', 'external', 0.18, 0.18, 0.14, semi),
+        _mkStation('W-R1', '우 내익 습식 S11', 'external', 0.40, 0.40, -0.01, inWet, { wet: true }),
+        _mkStation('W-R2', '우 중익 S12', 'external', 0.64, 0.64, 0.04, midOpts),
+        _mkStation('W-R3', '우 외익 S13', 'external', 0.88, 0.88, 0.10, outOpts),
+      );
+      break;
+    }
+
+    case 'j20': {
+      // 실기 J-20 고증: 내부 측창 PL-10 2발 + 내부 주창 PL-15/PL-12 최대 6발 또는 LS-6 4발, 외부 습식 2 포함 4스테이션
+      const sideBay = [_mkOpt('pl10', 1)];
+      const mainBay = [_mkOpt('pl15', 3), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('mk84', 1)];
+      const extWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('mk84', 1)];
+      const extOut = [_mkOpt('pl15', 2), _mkOpt('pl12', 2)];
+      S.push(
+        _mkStation('IB-L', '내부 좌측창 PL-10', 'internal', -0.18, -0.38, 0.52, sideBay),
+        _mkStation('IB-CL', '내부 중앙좌창', 'internal', -0.06, -0.13, 0.52, mainBay),
+        _mkStation('IB-CR', '내부 중앙우창', 'internal', 0.06, 0.13, 0.52, mainBay),
+        _mkStation('IB-R', '내부 우측창 PL-10', 'internal', 0.18, 0.38, 0.52, sideBay),
+        _mkStation('EX-L2', '외부 좌 외익 Beast', 'external', -0.68, -0.68, 0.06, extOut),
+        _mkStation('EX-L1', '외부 좌 내익 습식 Beast', 'external', -0.40, -0.40, 0.02, extWet, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 습식 Beast', 'external', 0.40, 0.40, 0.02, extWet, { wet: true }),
+        _mkStation('EX-R2', '외부 우 외익 Beast', 'external', 0.68, 0.68, 0.06, extOut),
+      );
+      break;
+    }
+
+    case 'kf21':
+    case 'kf21_b2': {
+      const isB2 = k === 'kf21_b2';
+      // KAI 공식 10개 스테이션 고증: 동체 반매립 4발 + 내익 습식 2발 = 미티어 최대 6발, 외익 S9/S2는 IRIS-T 및 Block II 경량 공대지 전용
+      const tipOpts = [_mkOpt('iris_t', 1)];
+      const outOpts = isB2
+        ? [_mkOpt('iris_t', 1), _mkOpt('cheonryong', 1), _mkOpt('kggb', 1), _mkOpt('cbu105', 1), _mkOpt('sdb', 4)]
+        : [_mkOpt('iris_t', 1)];
+      const inWet = isB2
+        ? [_mkOpt('droptank', 1), _mkOpt('meteor', 1), _mkOpt('cheonryong', 1), _mkOpt('kggb', 2), _mkOpt('cbu105', 2), _mkOpt('sdb', 4)]
+        : [_mkOpt('droptank', 1), _mkOpt('meteor', 1)];
+      const semi = [_mkOpt('meteor', 1)];
+      S.push(
+        _mkStation('S10', '좌 익단 S10', 'external', -0.96, -0.92, 0.12, tipOpts),
+        _mkStation('S9', '좌 외익 S9', 'external', -0.72, -0.70, 0.06, outOpts),
+        _mkStation('S8', '좌 내익 습식 S8', 'external', -0.46, -0.46, 0.00, inWet, { wet: true }),
+        _mkStation('S7', '반매립 #7 좌전', 'external', -0.20, -0.22, -0.14, semi),
+        _mkStation('S6', '반매립 #6 좌후', 'external', -0.16, -0.16, 0.14, semi),
+        _mkStation('S5', '반매립 #5 우후', 'external', 0.16, 0.16, 0.14, semi),
+        _mkStation('S4', '반매립 #4 우전', 'external', 0.20, 0.22, -0.14, semi),
+        _mkStation('S3', '우 내익 습식 S3', 'external', 0.46, 0.46, 0.00, inWet, { wet: true }),
+        _mkStation('S2', '우 외익 S2', 'external', 0.72, 0.70, 0.06, outOpts),
+        _mkStation('S1', '우 익단 S1', 'external', 0.96, 0.92, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'kf21_b3': {
+      // KF-21 Block III: 내부 주무장창 미티어 최대 6발(클린 스텔스) 또는 SDB 8발, 외부 Beast 파일런은 공대지·드롭탱크·익단 IRIS-T 전용
+      const sideBay = [_mkOpt('iris_t', 1)];
+      const mainBay = [_mkOpt('meteor', 3), _mkOpt('meteor', 2), _mkOpt('meteor', 1), _mkOpt('sdb', 4)];
+      const extTip = [_mkOpt('iris_t', 1)];
+      const extOut = [_mkOpt('cheonryong', 1), _mkOpt('kggb', 1), _mkOpt('cbu105', 1)];
+      const extWet = [_mkOpt('droptank', 1), _mkOpt('cheonryong', 1), _mkOpt('kggb', 2), _mkOpt('cbu105', 2), _mkOpt('sdb', 4)];
+      S.push(
+        _mkStation('IB-L', '내부 좌측창 IRIS-T', 'internal', -0.18, -0.38, 0.52, sideBay),
+        _mkStation('IB-CL', '내부 중앙좌창', 'internal', -0.06, -0.13, 0.52, mainBay),
+        _mkStation('IB-CR', '내부 중앙우창', 'internal', 0.06, 0.13, 0.52, mainBay),
+        _mkStation('IB-R', '내부 우측창 IRIS-T', 'internal', 0.18, 0.38, 0.52, sideBay),
+        _mkStation('EX-S10', '외부 좌 익단 Beast', 'external', -0.94, -0.90, 0.12, extTip),
+        _mkStation('EX-S9', '외부 좌 외익 Beast', 'external', -0.68, -0.68, 0.05, extOut),
+        _mkStation('EX-S8', '외부 좌 내익 습식 Beast', 'external', -0.42, -0.42, 0.00, extWet, { wet: true }),
+        _mkStation('EX-S3', '외부 우 내익 습식 Beast', 'external', 0.42, 0.42, 0.00, extWet, { wet: true }),
+        _mkStation('EX-S2', '외부 우 외익 Beast', 'external', 0.68, 0.68, 0.05, extOut),
+        _mkStation('EX-S1', '외부 우 익단 Beast', 'external', 0.94, 0.90, 0.12, extTip),
+      );
+      break;
+    }
+
+    case 'tu22': {
+      const wingHvy = [_mkOpt('kh47', 2), _mkOpt('kh47', 1), _mkOpt('ashm', 2), _mkOpt('fab1500', 2), _mkOpt('rbk500', 4), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 2)];
+      const bayOpts = [_mkOpt('fab1500', 4), _mkOpt('fab1500', 2), _mkOpt('rbk500', 12), _mkOpt('rbk500', 6), _mkOpt('pbk500u', 8), _mkOpt('pbk500u', 4), _mkOpt('ashm', 2)];
+      S.push(
+        _mkStation('W-L', '좌 글러브 중무장 파일런', 'external', -0.46, -0.48, 0.02, wingHvy),
+        _mkStation('IB-C', '내부 폭탄창 Rotary Bay', 'internal', 0.0, 0.0, 0.46, bayOpts),
+        _mkStation('W-R', '우 글러브 중무장 파일런', 'external', 0.46, 0.48, 0.02, wingHvy),
+      );
+      break;
+    }
+
+    case 'b1b': {
+      // 실기 B-1B 회전식 내부창 3개: 창당 GBU-31 최대 8발, CBU-87/CBU-105 최대 8발, JASSM/LRASM 4발
+      const rotaryOpts = [_mkOpt('jassm', 4), _mkOpt('lrasm', 4), _mkOpt('gbu31', 8), _mkOpt('gbu31', 4), _mkOpt('cbu87', 8), _mkOpt('cbu87', 4), _mkOpt('cbu105', 8), _mkOpt('cbu105', 4)];
+      S.push(
+        _mkStation('IB-FWD', '전방 회전식 내부창', 'internal', 0.0, -0.34, 0.48, rotaryOpts),
+        _mkStation('IB-MID', '중앙 회전식 내부창', 'internal', 0.0, 0.0, 0.48, rotaryOpts),
+        _mkStation('IB-AFT', '후방 회전식 내부창', 'internal', 0.0, 0.34, 0.48, rotaryOpts),
+      );
+      break;
+    }
+
+    case 'cfa44': {
+      // 택 1형 특수기: ADMM x12 또는 쌍열 EML 중 반드시 하나 선택 (noEmpty + requiredChoice!)
+      const aamOpts = [_mkOpt('aim120', 2), _mkOpt('aim9', 1)];
+      const uavOpts = [_mkOpt('uav45', 1)];
+      S.push(
+        _mkStation('SP-BAY', '특수 무장창 · ADMM / 쌍열 EML 택1 필수', 'special', 0.0, 0.0, 0.56, [_mkOpt('admm', 12), _mkOpt('dual_eml', 2)], { requiredChoice: true, noEmpty: true }),
+        _mkStation('SP-UAVL', '좌 상부 UAV-45 포드', 'internal', -0.24, -0.42, 0.52, uavOpts),
+        _mkStation('SP-UAVR', '우 상부 UAV-45 포드', 'internal', 0.24, 0.42, 0.52, uavOpts),
+        _mkStation('W-L2', '좌 외익 AAM', 'external', -0.76, -0.76, 0.08, [_mkOpt('aim9', 1), _mkOpt('aim120', 1)]),
+        _mkStation('W-L1', '좌 내익 AAM', 'internal', -0.44, -0.44, 0.02, aamOpts),
+        _mkStation('W-R1', '우 내익 AAM', 'internal', 0.44, 0.44, 0.02, aamOpts),
+        _mkStation('W-R2', '우 외익 AAM', 'external', 0.76, 0.76, 0.08, [_mkOpt('aim9', 1), _mkOpt('aim120', 1)]),
+      );
+      break;
+    }
+
+    case 'pwmk1': {
+      // 단일 특수 무장 기체: 레일건 고정 + BML-U 항시 허용 + 일반 AAM 자유 배치
+      S.push(
+        _mkStation('SP-RG', 'EML 레일건 · 단일 특수 무장', 'special', 0.0, -0.26, 0.54, [_mkOpt('railgun_fixed', 1)], { locked: true, noEmpty: true, lockReason: '단일 특수 무장 고정' }),
+        _mkStation('SP-BMLU', 'BML-U 마이크로 미사일 베이', 'special', 0.0, 0.26, 0.54, [_mkOpt('bmlu', 46)], { noEmpty: false }),
+        _mkStation('IB-L2', '내부 좌-2 AAM', 'internal', -0.36, -0.62, 0.06, [_mkOpt('aim9', 2), _mkOpt('aim120', 2)]),
+        _mkStation('IB-L1', '내부 좌-1 AAM', 'internal', -0.18, -0.32, 0.02, [_mkOpt('aim120', 2), _mkOpt('aim9', 2)]),
+        _mkStation('IB-R1', '내부 우-1 AAM', 'internal', 0.18, 0.32, 0.02, [_mkOpt('aim120', 2), _mkOpt('aim9', 2)]),
+        _mkStation('IB-R2', '내부 우-2 AAM', 'internal', 0.36, 0.62, 0.06, [_mkOpt('aim9', 2), _mkOpt('aim120', 2)]),
+      );
+      break;
+    }
+
+    case 'adfx02': {
+      // 단일 특수 무장 기체: TLS+IEPWS & MPBM 항시 허용 + 일반 주익 파일런 자유 배치
+      const wingAam = [_mkOpt('aim120', 2), _mkOpt('aim120', 1), _mkOpt('aim9', 1)];
+      S.push(
+        _mkStation('SP-TLS', '등부 TLS + IEPWS 모듈', 'special', 0.0, -0.26, 0.54, [_mkOpt('tls_pod', 1)], { noEmpty: false }),
+        _mkStation('SP-MPBM', '동체 MPBM 다탄두 베이', 'special', 0.0, 0.26, 0.54, [_mkOpt('mpbm', 4)], { noEmpty: false }),
+        _mkStation('W-L2', '좌 외익 AAM', 'external', -0.78, -0.78, 0.08, [_mkOpt('aim9', 1), _mkOpt('aim120', 1)]),
+        _mkStation('W-L1', '좌 내익 AAM', 'external', -0.46, -0.46, 0.02, wingAam),
+        _mkStation('W-R1', '우 내익 AAM', 'external', 0.46, 0.46, 0.02, wingAam),
+        _mkStation('W-R2', '우 외익 AAM', 'external', 0.78, 0.78, 0.08, [_mkOpt('aim9', 1), _mkOpt('aim120', 1)]),
+      );
+      break;
+    }
+
+    case 'x40': {
+      // 단일 특수 무장 기체: 레일건 + X-40 TLS-UAV 유지 + 다목적 AAM/SDB/AShM 자유 배치
+      const multiBay = [_mkOpt('aim120', 2), _mkOpt('aim9', 2), _mkOpt('sdb', 4), _mkOpt('ashm', 2)];
+      S.push(
+        _mkStation('SP-RG', 'EML 레일건 · 단일 특수 무장', 'special', 0.0, -0.28, 0.54, [_mkOpt('railgun_fixed', 1)], { locked: true, noEmpty: true, lockReason: '단일 특수 무장 고정' }),
+        _mkStation('SP-UAV', 'X-40 TLS-UAV 포드', 'special', 0.0, 0.28, 0.54, [_mkOpt('x40tls', 4)], { noEmpty: false }),
+        _mkStation('IB-L2', '내부 좌 외창', 'internal', -0.58, -0.72, 0.06, [_mkOpt('aim9', 2), _mkOpt('aim120', 2), _mkOpt('sdb', 4)]),
+        _mkStation('IB-L1', '내부 좌 주창', 'internal', -0.26, -0.36, 0.02, multiBay),
+        _mkStation('IB-R1', '내부 우 주창', 'internal', 0.26, 0.36, 0.02, multiBay),
+        _mkStation('IB-R2', '내부 우 외창', 'internal', 0.58, 0.72, 0.06, [_mkOpt('aim9', 2), _mkOpt('aim120', 2), _mkOpt('sdb', 4)]),
+      );
+      break;
+    }
+
+    // ===== 추가 14기체 실기 고증 파일런 스키마 (전 49기체 100% 완비) =====
+    case 'f4e': {
+      // 실기 F-4E Phantom II 9스테이션: 외익 습식 2 + 내익(사이드와인더 쌍열/폭장) 2 + 동체 반매립 스패로우 4 + 중앙 습식 1
+      const outWet = [_mkOpt('droptank', 1), _mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('cbu87', 1), _mkOpt('hydra70', 19), _mkOpt('agm', 1)];
+      const inWing = [_mkOpt('aim9m', 2), _mkOpt('aim9m', 1), _mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('cbu87', 2), _mkOpt('agm', 2), _mkOpt('hydra70', 19)];
+      const well = [_mkOpt('aim7', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('cbu87', 2)];
+      S.push(
+        _mkStation('W-L2', '좌 외익 습식', 'external', -0.78, -0.78, 0.06, outWet, { wet: true }),
+        _mkStation('W-L1', '좌 내익 파일런', 'external', -0.48, -0.48, 0.00, inWing),
+        _mkStation('B-FL', '동체 반매립 좌전', 'external', -0.18, -0.22, -0.14, well),
+        _mkStation('B-AL', '동체 반매립 좌후', 'external', -0.16, -0.18, 0.14, well),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.04, clWet, { wet: true }),
+        _mkStation('B-FR', '동체 반매립 우전', 'external', 0.18, 0.22, -0.14, well),
+        _mkStation('B-AR', '동체 반매립 우후', 'external', 0.16, 0.18, 0.14, well),
+        _mkStation('W-R1', '우 내익 파일런', 'external', 0.48, 0.48, 0.00, inWing),
+        _mkStation('W-R2', '우 외익 습식', 'external', 0.78, 0.78, 0.06, outWet, { wet: true }),
+      );
+      break;
+    }
+
+    case 'mig21': {
+      // 실기 MiG-21bis 5스테이션: 외익 2(R-60M/로켓/폭탄) + 내익 2(R-3R/R-60M/로켓/폭탄) + 중앙 습식 1
+      const outOpts = [_mkOpt('r60m', 2), _mkOpt('r60m', 1), _mkOpt('s8kom', 20), _mkOpt('mk83', 1)];
+      const inOpts = [_mkOpt('r3r', 1), _mkOpt('r60m', 1), _mkOpt('s8kom', 20), _mkOpt('mk83', 1), _mkOpt('rbk500', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk83', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.74, -0.74, 0.08, outOpts),
+        _mkStation('S2', '좌 내익 S2', 'external', -0.40, -0.40, 0.00, inOpts),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clWet, { wet: true }),
+        _mkStation('S3', '우 내익 S3', 'external', 0.40, 0.40, 0.00, inOpts),
+        _mkStation('S4', '우 외익 S4', 'external', 0.74, 0.74, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'su75': {
+      // 실기 Su-75 Checkmate: 내부 측창 2(R-73) + 내부 주창 3(R-77-1/Kh-59/Kh-69/Kh-31P/KAB-500/UMPK-500) + 외부 습식 2
+      const sideBay = [_mkOpt('r73', 1)];
+      const mainBay = [_mkOpt('aim120', 1), _mkOpt('kh69', 1), _mkOpt('kh31p', 1), _mkOpt('umpk500', 1), _mkOpt('kab500', 1), _mkOpt('fab1500', 1)];
+      const extWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('kh59', 1), _mkOpt('ashm', 1), _mkOpt('umpk500', 1)];
+      S.push(
+        _mkStation('IB-SL', '내부 좌측창 Side Bay', 'internal', -0.18, -0.44, 0.52, sideBay),
+        _mkStation('IB-L', '내부 주창 좌', 'internal', -0.08, -0.18, 0.52, mainBay),
+        _mkStation('IB-C', '내부 주창 중앙', 'internal', 0.0, 0.0, 0.52, mainBay),
+        _mkStation('IB-R', '내부 주창 우', 'internal', 0.08, 0.18, 0.52, mainBay),
+        _mkStation('IB-SR', '내부 우측창 Side Bay', 'internal', 0.18, 0.44, 0.52, sideBay),
+        _mkStation('EX-L1', '외부 좌 내익 습식 Beast', 'external', -0.44, -0.44, 0.02, extWet, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 습식 Beast', 'external', 0.44, 0.44, 0.02, extWet, { wet: true }),
+      );
+      break;
+    }
+
+    case 'mirage3': {
+      // 실기 Mirage IIIE 5스테이션: 외익 2(Magic 2/로켓) + 내익 습식 2(드롭탱크/Mk83/84) + 동체 중앙 1(R.530/Mk84/드롭탱크)
+      const outOpts = [_mkOpt('magic2', 1), _mkOpt('hydra70', 19)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('hydra70', 19)];
+      const clOpts = [_mkOpt('r530', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.76, -0.76, 0.08, outOpts),
+        _mkStation('S2', '좌 내익 습식 S2', 'external', -0.42, -0.42, 0.00, inWet, { wet: true }),
+        _mkStation('CL', '동체 중앙 파일런', 'external', 0.0, 0.0, 0.14, clOpts, { wet: true }),
+        _mkStation('S4', '우 내익 습식 S4', 'external', 0.42, 0.42, 0.00, inWet, { wet: true }),
+        _mkStation('S5', '우 외익 S5', 'external', 0.76, 0.76, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'm2000': {
+      // 실기 Mirage 2000-5F 9스테이션: 외익 2 + 내익 습식 2 + 동체 측면 4 + 중앙 습식 1
+      const outOpts = [_mkOpt('magic2', 1), _mkOpt('mica_ir', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('super530d', 1), _mkOpt('mica_em', 1), _mkOpt('mica_ir', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('aasm', 2), _mkOpt('ashm', 1), _mkOpt('scalp', 1)];
+      const fwdCheek = [_mkOpt('mica_em', 1), _mkOpt('mica_ir', 1), _mkOpt('super530d', 1), _mkOpt('mk83', 1)];
+      const aftCheek = [_mkOpt('mica_em', 1), _mkOpt('mica_ir', 1), _mkOpt('mk83', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('aasm', 2), _mkOpt('scalp', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.82, -0.82, 0.10, outOpts),
+        _mkStation('S2', '좌 내익 습식 S2', 'external', -0.48, -0.48, 0.02, inWet, { wet: true }),
+        _mkStation('FL', '동체 좌전방', 'external', -0.18, -0.20, -0.14, fwdCheek),
+        _mkStation('AL', '동체 좌후방', 'external', -0.16, -0.18, 0.14, aftCheek),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.04, clWet, { wet: true }),
+        _mkStation('FR', '동체 우전방', 'external', 0.18, 0.20, -0.14, fwdCheek),
+        _mkStation('AR', '동체 우후방', 'external', 0.16, 0.18, 0.14, aftCheek),
+        _mkStation('S8', '우 내익 습식 S8', 'external', 0.48, 0.48, 0.02, inWet, { wet: true }),
+        _mkStation('S9', '우 외익 S9', 'external', 0.82, 0.82, 0.10, outOpts),
+      );
+      break;
+    }
+
+    case 'f35a_eur': {
+      // 실기 유럽 F-35A Lightning II (내장 GAU-22/A 기관포): 내부창 4 + 외부 Beast 6 (SPEAR 3 포함)
+      const innerAam = [_mkOpt('aim120', 1), _mkOpt('meteor', 1)];
+      const innerHeavy = [_mkOpt('aim120', 1), _mkOpt('meteor', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('spear3', 4), _mkOpt('aasm', 1)];
+      const extOut = [_mkOpt('aim9', 1), _mkOpt('iris_t', 1)];
+      const extMid = [_mkOpt('aim120', 1), _mkOpt('meteor', 1), _mkOpt('gbu32', 1), _mkOpt('mk84', 1), _mkOpt('sdb', 4), _mkOpt('spear3', 4), _mkOpt('aasm', 2), _mkOpt('scalp', 1)];
+      const extIn = [_mkOpt('droptank', 1), _mkOpt('gbu32', 1), _mkOpt('mk84', 1), _mkOpt('sdb', 4), _mkOpt('spear3', 4), _mkOpt('ashm', 1), _mkOpt('scalp', 1)];
+      S.push(
+        _mkStation('IB-L1', '내부 좌-1 AAM', 'internal', -0.14, -0.38, 0.52, innerAam),
+        _mkStation('IB-L2', '내부 좌-2 중무장창', 'internal', -0.08, -0.13, 0.52, innerHeavy),
+        _mkStation('IB-R2', '내부 우-2 중무장창', 'internal', 0.08, 0.13, 0.52, innerHeavy),
+        _mkStation('IB-R1', '내부 우-1 AAM', 'internal', 0.14, 0.38, 0.52, innerAam),
+        _mkStation('EX-L3', '외부 좌 외익 Beast', 'external', -0.82, -0.82, 0.08, extOut),
+        _mkStation('EX-L2', '외부 좌 중익 Beast', 'external', -0.58, -0.58, 0.03, extMid),
+        _mkStation('EX-L1', '외부 좌 내익 습식 Beast', 'external', -0.35, -0.35, -0.01, extIn, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 습식 Beast', 'external', 0.35, 0.35, -0.01, extIn, { wet: true }),
+        _mkStation('EX-R2', '외부 우 중익 Beast', 'external', 0.58, 0.58, 0.03, extMid),
+        _mkStation('EX-R3', '외부 우 외익 Beast', 'external', 0.82, 0.82, 0.08, extOut),
+      );
+      break;
+    }
+
+    case 'j7e': {
+      // 실기 J-7E 쌍델타 5스테이션: 외익 2(PL-5E II/로켓) + 내익 2(PL-5E II/폭탄/로켓) + 중앙 습식 1
+      const outOpts = [_mkOpt('pl5e', 1), _mkOpt('s8kom', 20)];
+      const inOpts = [_mkOpt('pl5e', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('s8kom', 20)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk83', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.74, -0.74, 0.08, outOpts),
+        _mkStation('S2', '좌 내익 S2', 'external', -0.40, -0.40, 0.00, inOpts),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clWet, { wet: true }),
+        _mkStation('S3', '우 내익 S3', 'external', 0.40, 0.40, 0.00, inOpts),
+        _mkStation('S4', '우 외익 S4', 'external', 0.74, 0.74, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'kf5e': {
+      // 실기 KF-5E 제공호 7스테이션: 익단 AIM-9M 2 + 외익 2 + 내익 습식 2 + 중앙 습식 1
+      const tipOpts = [_mkOpt('aim9m', 1)];
+      const outOpts = [_mkOpt('aim9m', 1), _mkOpt('mk83', 1), _mkOpt('hydra70', 19), _mkOpt('agm', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('kggb', 1), _mkOpt('hydra70', 19), _mkOpt('agm', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 1)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1', 'external', -0.94, -0.92, 0.12, tipOpts),
+        _mkStation('S2', '좌 외익 S2', 'external', -0.66, -0.66, 0.05, outOpts),
+        _mkStation('S3', '좌 내익 습식 S3', 'external', -0.38, -0.38, -0.01, inWet, { wet: true }),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clWet, { wet: true }),
+        _mkStation('S5', '우 내익 습식 S5', 'external', 0.38, 0.38, -0.01, inWet, { wet: true }),
+        _mkStation('S6', '우 외익 S6', 'external', 0.66, 0.66, 0.05, outOpts),
+        _mkStation('S7', '우 익단 S7', 'external', 0.94, 0.92, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'fa50': {
+      // 실기 FA-50 파이팅이글 7스테이션: 익단 AIM-9M 전용(BVR 미지원), 주익 4 + 중앙 습식 1
+      const tipOpts = [_mkOpt('aim9m', 1)];
+      const outOpts = [_mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('kggb', 1), _mkOpt('mk83', 1), _mkOpt('cbu105', 1), _mkOpt('hydra70', 19)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('agm', 2), _mkOpt('gbu32', 1), _mkOpt('kggb', 2), _mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('cbu105', 1), _mkOpt('ashm', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk83', 1)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1', 'external', -0.94, -0.92, 0.12, tipOpts),
+        _mkStation('S2', '좌 외익 S2', 'external', -0.66, -0.66, 0.05, outOpts),
+        _mkStation('S3', '좌 내익 습식 S3', 'external', -0.38, -0.38, -0.01, inWet, { wet: true }),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clWet, { wet: true }),
+        _mkStation('S5', '우 내익 습식 S5', 'external', 0.38, 0.38, -0.01, inWet, { wet: true }),
+        _mkStation('S6', '우 외익 S6', 'external', 0.66, 0.66, 0.05, outOpts),
+        _mkStation('S7', '우 익단 S7', 'external', 0.94, 0.92, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'kf16u': {
+      // 실기 KF-16U 9스테이션 (한국공군 개량): AIM-9X/M, AIM-120C/D, KGGB, GBU-32, SDB, CBU-105, AARGM, AGM-65, Harpoon
+      const tipOpts = [_mkOpt('aim9', 1), _mkOpt('aim120', 1)];
+      const outOpts = [_mkOpt('aim120', 1), _mkOpt('aim9', 1)];
+      const midOpts = [_mkOpt('aim120', 1), _mkOpt('kggb', 2), _mkOpt('gbu32', 1), _mkOpt('mk83', 2), _mkOpt('sdb', 4), _mkOpt('cbu105', 1), _mkOpt('agm', 2), _mkOpt('aargm', 1), _mkOpt('ashm', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('kggb', 2), _mkOpt('gbu32', 1), _mkOpt('mk83', 2), _mkOpt('sdb', 4), _mkOpt('cbu105', 1), _mkOpt('ashm', 1)];
+      const clWet = [_mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1', 'external', -0.95, -0.92, 0.14, tipOpts),
+        _mkStation('S2', '좌 외익 S2', 'external', -0.74, -0.72, 0.08, outOpts),
+        _mkStation('S3', '좌 중익 S3', 'external', -0.54, -0.52, 0.02, midOpts),
+        _mkStation('S4', '좌 내익 습식 S4', 'external', -0.34, -0.32, -0.02, inWet, { wet: true }),
+        _mkStation('S5', '동체 중앙 습식 S5', 'external', 0.0, 0.0, 0.12, clWet, { wet: true }),
+        _mkStation('S6', '우 내익 습식 S6', 'external', 0.34, 0.32, -0.02, inWet, { wet: true }),
+        _mkStation('S7', '우 중익 S7', 'external', 0.54, 0.52, 0.02, midOpts),
+        _mkStation('S8', '우 외익 S8', 'external', 0.74, 0.72, 0.08, outOpts),
+        _mkStation('S9', '우 익단 S9', 'external', 0.95, 0.92, 0.14, tipOpts),
+      );
+      break;
+    }
+
+    case 'f15k':
+    case 'f15k_upg': {
+      // 실기 F-15K / F-15K 성능개량형 9스테이션: AIM-9X/M, AIM-120C/D, KGGB, JDAM, SDB, CBU-105, SLAM-ER(전용), TAURUS KEPD 350, 하푼
+      const isUpg = k === 'f15k_upg';
+      const railOpts = isUpg ? [_mkOpt('aim9', 1), _mkOpt('aim120', 1)] : [_mkOpt('aim9', 1), _mkOpt('aim120', 1), _mkOpt('aim7', 1)];
+      const wingWet = isUpg
+        ? [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('taurus', 1), _mkOpt('slamer', 1), _mkOpt('gbu31', 1), _mkOpt('kggb', 2), _mkOpt('sdb', 4), _mkOpt('cbu105', 2), _mkOpt('aargm', 1), _mkOpt('ashm', 1)]
+        : [_mkOpt('droptank', 1), _mkOpt('taurus', 1), _mkOpt('slamer', 1), _mkOpt('gbu31', 1), _mkOpt('mk84', 1), _mkOpt('kggb', 2), _mkOpt('cbu105', 2), _mkOpt('agm', 2), _mkOpt('ashm', 1)];
+      const cftOpts = isUpg
+        ? [_mkOpt('aim120', 2), _mkOpt('slamer', 1), _mkOpt('sdb', 4), _mkOpt('gbu31', 2), _mkOpt('gbu32', 2), _mkOpt('kggb', 2), _mkOpt('mk84', 2), _mkOpt('cbu105', 2), _mkOpt('ashm', 1)]
+        : [_mkOpt('aim120', 2), _mkOpt('aim7', 2), _mkOpt('slamer', 1), _mkOpt('gbu31', 2), _mkOpt('gbu32', 2), _mkOpt('kggb', 2), _mkOpt('mk84', 2), _mkOpt('cbu105', 2), _mkOpt('agm', 1), _mkOpt('ashm', 1)];
+      const clWet = isUpg
+        ? [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('taurus', 1), _mkOpt('gbu31', 1), _mkOpt('mk84', 1)]
+        : [_mkOpt('droptank', 1), _mkOpt('taurus', 1), _mkOpt('gbu31', 1), _mkOpt('mk84', 1)];
+      S.push(
+        _mkStation('S2A', '좌 외측 레일', 'external', -0.76, -0.82, 0.06, railOpts),
+        _mkStation('S2', '좌 주익 습식', 'external', -0.56, -0.58, 0.02, wingWet, { wet: true }),
+        _mkStation('S2B', '좌 내측 레일', 'external', -0.44, -0.44, -0.10, railOpts),
+        _mkStation('LCFT', '좌 CFT 랙', 'external', -0.22, -0.22, 0.02, cftOpts),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clWet, { wet: true }),
+        _mkStation('RCFT', '우 CFT 랙', 'external', 0.22, 0.22, 0.02, cftOpts),
+        _mkStation('S8B', '우 내측 레일', 'external', 0.44, 0.44, -0.10, railOpts),
+        _mkStation('S8', '우 주익 습식', 'external', 0.56, 0.58, 0.02, wingWet, { wet: true }),
+        _mkStation('S8A', '우 외측 레일', 'external', 0.76, 0.82, 0.06, railOpts),
+      );
+      break;
+    }
+
+    case 'j10c': {
+      // 실기 J-10C 맹룡 9스테이션: 외익 2 + 중익 2 + 내익 습식 2 + 동체 좌우 2 + 중앙 습식 1
+      const outOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
+      const midOpts = [_mkOpt('pl15', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('kh31p', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('kh31p', 1), _mkOpt('ashm', 1)];
+      const belly = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('mk83', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('ls6', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.86, -0.86, 0.10, outOpts),
+        _mkStation('S2', '좌 중익 S2', 'external', -0.60, -0.60, 0.04, midOpts),
+        _mkStation('S3', '좌 내익 습식 S3', 'external', -0.36, -0.36, -0.01, inWet, { wet: true }),
+        _mkStation('BL', '동체 좌하부', 'external', -0.16, -0.18, -0.12, belly),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clWet, { wet: true }),
+        _mkStation('BR', '동체 우하부', 'external', 0.16, 0.18, -0.12, belly),
+        _mkStation('S7', '우 내익 습식 S7', 'external', 0.36, 0.36, -0.01, inWet, { wet: true }),
+        _mkStation('S8', '우 중익 S8', 'external', 0.60, 0.60, 0.04, midOpts),
+        _mkStation('S9', '우 외익 S9', 'external', 0.86, 0.86, 0.10, outOpts),
+      );
+      break;
+    }
+
+    case 'j16': {
+      // 실기 J-16 잠룡 11스테이션 (복좌 플랭커): PL-10, PL-12, PL-15, LS-6, YJ-83K 대함, Kh-31P 대레이더, Mk 84
+      const tipOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
+      const outOpts = [_mkOpt('pl10', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1)];
+      const midOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1)];
+      const intakeOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1)];
+      const clOpts = [_mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('mk84', 1), _mkOpt('ls6', 2)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1', 'external', -0.96, -0.92, 0.12, tipOpts),
+        _mkStation('S2', '좌 외익 S2', 'external', -0.76, -0.74, 0.06, outOpts),
+        _mkStation('S3', '좌 중익 S3', 'external', -0.56, -0.54, 0.01, midOpts),
+        _mkStation('S4', '좌 내익 습식 S4', 'external', -0.36, -0.35, -0.02, inWet, { wet: true }),
+        _mkStation('S5', '좌 흡입구 하부', 'external', -0.18, -0.18, -0.12, intakeOpts),
+        _mkStation('CL', '동체 중앙 텐덤', 'external', 0.0, 0.0, 0.14, clOpts),
+        _mkStation('S6', '우 흡입구 하부', 'external', 0.18, 0.18, -0.12, intakeOpts),
+        _mkStation('S7', '우 내익 습식 S7', 'external', 0.36, 0.35, -0.02, inWet, { wet: true }),
+        _mkStation('S8', '우 중익 S8', 'external', 0.56, 0.54, 0.01, midOpts),
+        _mkStation('S9', '우 외익 S9', 'external', 0.76, 0.74, 0.06, outOpts),
+        _mkStation('S10', '우 익단 S10', 'external', 0.96, 0.92, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'su47': {
+      // 러시아 4.5세대 전진익 제공기 Su-47 베르쿠트 9스테이션: 내부 무장창 4 + 전진주익/중앙 외부 5 (내부창 유지, 스텔스 없음)
+      const bayIr = [_mkOpt('r74', 2), _mkOpt('r73', 2), _mkOpt('r77m', 1), _mkOpt('r77', 1)];
+      const bayMain = [_mkOpt('r77m', 2), _mkOpt('r77', 2), _mkOpt('r27er', 1), _mkOpt('kab500', 2)];
+      const wingOut = [_mkOpt('r74', 1), _mkOpt('r73', 1), _mkOpt('r77m', 1), _mkOpt('r77', 1)];
+      const wingIn = [_mkOpt('r77m', 1), _mkOpt('r77', 1), _mkOpt('r27er', 1), _mkOpt('kh31p', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 2), _mkOpt('ashm', 1)];
+      const clOpts = [_mkOpt('droptank', 1), _mkOpt('kh59', 1), _mkOpt('kab500', 2), _mkOpt('r27er', 1)];
+      S.push(
+        _mkStation('S1',    '좌 외익 S1',          'external', -0.78, -0.78, 0.08, wingOut),
+        _mkStation('S2',    '좌 내익 S2',          'external', -0.46, -0.46, 0.02, wingIn),
+        _mkStation('IB-L',  '내부 좌측창 Bay L',   'internal', -0.18, -0.32, 0.50, bayIr),
+        _mkStation('IB-CL', '내부 좌주창 Main L',  'internal', -0.07, -0.14, 0.50, bayMain),
+        _mkStation('CL',    '동체 중앙 습식 CL',   'external',  0.00,  0.00, 0.14, clOpts, { wet: true }),
+        _mkStation('IB-CR', '내부 우주창 Main R',  'internal',  0.07,  0.14, 0.50, bayMain),
+        _mkStation('IB-R',  '내부 우측창 Bay R',   'internal',  0.18,  0.32, 0.50, bayIr),
+        _mkStation('S8',    '우 내익 S8',          'external',  0.46,  0.46, 0.02, wingIn),
+        _mkStation('S9',    '우 외익 S9',          'external',  0.78,  0.78, 0.08, wingOut),
+      );
+      break;
+    }
+
+    case 'f47': {
+      // 미국 6세대 NGAD F-47: 대형 내부 무장창 4개 (AIM-260 JATM / AIM-120D / AIM-9X / SDB / JASSM / LRASM)
+      const sideBay = [_mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('aim260', 1)];
+      const mainBay = [_mkOpt('aim260', 4), _mkOpt('aim120', 4), _mkOpt('sdb', 4), _mkOpt('jassm', 1), _mkOpt('lrasm', 1), _mkOpt('aargm', 2)];
+      S.push(
+        _mkStation('IB-L',  '내부 좌측창 Side Bay',  'internal', -0.18, -0.36, 0.50, sideBay),
+        _mkStation('IB-CL', '내부 좌주창 Main Bay L','internal', -0.07, -0.14, 0.50, mainBay),
+        _mkStation('IB-CR', '내부 우주창 Main Bay R','internal',  0.07,  0.14, 0.50, mainBay),
+        _mkStation('IB-R',  '내부 우측창 Side Bay',  'internal',  0.18,  0.36, 0.50, sideBay),
+      );
+      break;
+    }
+
+    case 'j50': {
+      // 중국 6세대 선양 J-50 (J-XDS): 대형 내부창 (PL-17 / PL-15 / PL-10 / LS-6 / YJ-12)
+      const sideBay = [_mkOpt('pl10', 2), _mkOpt('pl10', 1)];
+      const mainBay = [_mkOpt('pl17', 2), _mkOpt('pl15', 3), _mkOpt('pl15', 2), _mkOpt('ls6', 4), _mkOpt('ashm', 1), _mkOpt('kh31p', 2)];
+      S.push(
+        _mkStation('IB-L',  '내부 좌측창 Side Bay',  'internal', -0.18, -0.36, 0.50, sideBay),
+        _mkStation('IB-CL', '내부 좌주창 Main Bay L','internal', -0.07, -0.14, 0.50, mainBay),
+        _mkStation('IB-CR', '내부 우주창 Main Bay R','internal',  0.07,  0.14, 0.50, mainBay),
+        _mkStation('IB-R',  '내부 우측창 Side Bay',  'internal',  0.18,  0.36, 0.50, sideBay),
+      );
+      break;
+    }
+
+    case 'pakdp': {
+      // 러시아 6세대 MiG-41 (PAK-DP) 초고속 스텔스 요격기: 대형 내부창 (R-37M / R-77M / R-74M / Kh-47M2 / Kh-69)
+      const sideBay = [_mkOpt('r74', 2), _mkOpt('r73', 2), _mkOpt('aim120', 2)];
+      const mainBay = [_mkOpt('r37', 2), _mkOpt('aim120', 3), _mkOpt('kh69', 1), _mkOpt('kh47', 1)];
+      const extWet  = [_mkOpt('droptank', 1), _mkOpt('r37', 1), _mkOpt('kh47', 1)];
+      S.push(
+        _mkStation('IB-L',  '내부 좌측창 Side Bay',  'internal', -0.16, -0.35, 0.50, sideBay),
+        _mkStation('IB-CL', '내부 좌주창 Main Bay L','internal', -0.06, -0.13, 0.50, mainBay),
+        _mkStation('IB-CR', '내부 우주창 Main Bay R','internal',  0.06,  0.13, 0.50, mainBay),
+        _mkStation('IB-R',  '내부 우측창 Side Bay',  'internal',  0.16,  0.35, 0.50, sideBay),
+        _mkStation('EX-L1', '외부 좌 내익 파일런',   'external', -0.44, -0.44, 0.02, extWet, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 파일런',   'external',  0.44,  0.44, 0.02, extWet, { wet: true }),
+      );
+      break;
+    }
+
+    case 'gcap': {
+      // 유럽 6세대 GCAP (Tempest): 초대형 내부 무장창 (Meteor / IRIS-T / SPEAR 3 / SDB / TAURUS / SCALP)
+      const sideBay = [_mkOpt('iris_t', 2), _mkOpt('iris_t', 1), _mkOpt('aim9', 2)];
+      const mainBay = [_mkOpt('meteor', 4), _mkOpt('aim120', 4), _mkOpt('spear3', 6), _mkOpt('sdb', 6), _mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('gbu32', 2)];
+      const extWet  = [_mkOpt('droptank', 1), _mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('meteor', 2)];
+      S.push(
+        _mkStation('IB-L',  '내부 좌측창 Side Bay',  'internal', -0.18, -0.36, 0.50, sideBay),
+        _mkStation('IB-CL', '내부 좌주창 Main Bay L','internal', -0.07, -0.14, 0.50, mainBay),
+        _mkStation('IB-CR', '내부 우주창 Main Bay R','internal',  0.07,  0.14, 0.50, mainBay),
+        _mkStation('IB-R',  '내부 우측창 Side Bay',  'internal',  0.18,  0.36, 0.50, sideBay),
+        _mkStation('EX-L1', '외부 좌 내익 Beast',    'external', -0.46, -0.46, 0.02, extWet, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 Beast',    'external',  0.46,  0.46, 0.02, extWet, { wet: true }),
+      );
+      break;
+    }
+
+    case 'harrier_gr3': {
+      // 영국 Harrier GR.3: 5개 외부 파일런 (AIM-9G/L 자위, SNEB/Hydra 로켓, Mk.83/84 폭탄, 연료탱크)
+      const outOpts = [_mkOpt('aim9m', 1), _mkOpt('hydra70', 18), _mkOpt('mk83', 1)];
+      const inOpts  = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('hydra70', 18), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('mk83', 1), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1',   'external', -0.78, -0.78, 0.10, outOpts),
+        _mkStation('S2', '좌 내익 S2',   'external', -0.44, -0.44, 0.02, inOpts, { wet: true }),
+        _mkStation('S3', '동체 중앙 S3', 'external',  0.00,  0.00, 0.08, clOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4',   'external',  0.44,  0.44, 0.02, inOpts, { wet: true }),
+        _mkStation('S5', '우 외익 S5',   'external',  0.78,  0.78, 0.10, outOpts),
+      );
+      break;
+    }
+
+    case 'harrier_na': {
+      // AV-8B Harrier II Night Attack: 6개 주익 파일런 + 중앙 (FLIR·TGP·매버릭·GBU-32·SDB·로켓·AIM-9M)
+      const outOpts = [_mkOpt('aim9m', 1), _mkOpt('hydra70', 19), _mkOpt('mk83', 1)];
+      const midOpts = [_mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('mk83', 2), _mkOpt('hydra70', 19)];
+      const inOpts  = [_mkOpt('gbu32', 2), _mkOpt('agm', 2), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1',   'external', -0.86, -0.84, 0.12, outOpts),
+        _mkStation('S2', '좌 중익 S2',   'external', -0.60, -0.58, 0.06, midOpts),
+        _mkStation('S3', '좌 내익 S3',   'external', -0.34, -0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4',   'external',  0.34,  0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('S5', '우 중익 S5',   'external',  0.60,  0.58, 0.06, midOpts),
+        _mkStation('S6', '우 외익 S6',   'external',  0.86,  0.84, 0.12, outOpts),
+      );
+      break;
+    }
+
+    case 'harrier2p': {
+      // AV-8B Harrier II Plus (APG-65 레이더): 6개 주익 파일런 (AIM-120 AMRAAM, AIM-9X/M, AGM-65, GBU-32, SDB, 대함)
+      const outOpts = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1), _mkOpt('aim120', 1), _mkOpt('hydra70', 19)];
+      const midOpts = [_mkOpt('aim120', 1), _mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('ashm', 1), _mkOpt('mk83', 2)];
+      const inOpts  = [_mkOpt('aim120', 1), _mkOpt('gbu32', 2), _mkOpt('agm', 2), _mkOpt('ashm', 1), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1',   'external', -0.86, -0.84, 0.12, outOpts),
+        _mkStation('S2', '좌 중익 S2',   'external', -0.60, -0.58, 0.06, midOpts),
+        _mkStation('S3', '좌 내익 S3',   'external', -0.34, -0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4',   'external',  0.34,  0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('S5', '우 중익 S5',   'external',  0.60,  0.58, 0.06, midOpts),
+        _mkStation('S6', '우 외익 S6',   'external',  0.86,  0.84, 0.12, outOpts),
+      );
+      break;
+    }
+
+    case 'a7d': {
+      // 미 공군 3세대 아음속 공격기 A-7D Corsair II: 6개 주익 파일런 (AIM-9M, Mk.83/84, 로켓, AGM-65, CBU-87, 연료탱크)
+      const outOpts = [_mkOpt('aim9m', 1), _mkOpt('hydra70', 19), _mkOpt('mk83', 2), _mkOpt('cbu87', 1)];
+      const midOpts = [_mkOpt('mk83', 3), _mkOpt('mk84', 1), _mkOpt('agm', 2), _mkOpt('cbu87', 2), _mkOpt('hydra70', 19)];
+      const inOpts  = [_mkOpt('mk84', 2), _mkOpt('mk83', 3), _mkOpt('agm', 2), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.84, -0.82, 0.10, outOpts),
+        _mkStation('S2', '좌 중익 S2', 'external', -0.58, -0.56, 0.04, midOpts),
+        _mkStation('S3', '좌 내익 S3', 'external', -0.34, -0.34, -0.02, inOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4', 'external',  0.34,  0.34, -0.02, inOpts, { wet: true }),
+        _mkStation('S5', '우 중익 S5', 'external',  0.58,  0.56, 0.04, midOpts),
+        _mkStation('S6', '우 외익 S6', 'external',  0.84,  0.82, 0.10, outOpts),
+      );
+      break;
+    }
+
+    case 'f15e': {
+      // 미 공군 4.5세대 전폭기 F-15E Strike Eagle: 9스테이션 (CFT + 주익: AIM-9X/120, JDAM, SDB, JASSM, AARGM, CBU-105)
+      const outOpts = [_mkOpt('aim9', 2), _mkOpt('aim120', 2), _mkOpt('aim9m', 2)];
+      const midOpts = [_mkOpt('gbu31', 1), _mkOpt('gbu32', 2), _mkOpt('jassm', 1), _mkOpt('aargm', 1), _mkOpt('agm', 2), _mkOpt('aim120', 2), _mkOpt('droptank', 1)];
+      const cftOpts = [_mkOpt('sdb', 4), _mkOpt('gbu32', 2), _mkOpt('gbu31', 1), _mkOpt('cbu105', 2), _mkOpt('mk84', 2), _mkOpt('aim120', 2)];
+      const clOpts  = [_mkOpt('droptank', 1), _mkOpt('gbu31', 1), _mkOpt('jassm', 1), _mkOpt('mk84', 1)];
+      S.push(
+        _mkStation('S1',   '좌 외익 레일 S1', 'external', -0.84, -0.82, 0.08, outOpts),
+        _mkStation('S2',   '좌 주익 S2',     'external', -0.56, -0.56, 0.02, midOpts, { wet: true }),
+        _mkStation('CFTL1','좌 CFT 전방',    'external', -0.28, -0.32, 0.04, cftOpts),
+        _mkStation('CFTL2','좌 CFT 후방',    'external', -0.24, -0.20, 0.14, cftOpts),
+        _mkStation('CL',   '동체 중앙 CL',   'external',  0.00,  0.00, 0.06, clOpts, { wet: true }),
+        _mkStation('CFTR2','우 CFT 후방',    'external',  0.24,  0.20, 0.14, cftOpts),
+        _mkStation('CFTR1','우 CFT 전방',    'external',  0.28,  0.32, 0.04, cftOpts),
+        _mkStation('S8',   '우 주익 S8',     'external',  0.56,  0.56, 0.02, midOpts, { wet: true }),
+        _mkStation('S9',   '우 외익 레일 S9', 'external',  0.84,  0.82, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'f8e': {
+      // 미 해군 3세대 함재 전투기 F-8E Crusader: 동체 측면 Y-레일 + 주익 4스테이션 (AIM-9M, 로켓, Mk.83)
+      const sideOpts = [_mkOpt('aim9m', 2), _mkOpt('aim9m', 1), _mkOpt('hydra70', 19)];
+      const wingOpts = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('hydra70', 19), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 주익 S1',       'external', -0.62, -0.62, 0.04, wingOpts, { wet: true }),
+        _mkStation('S2', '좌 동체 Y-레일 S2','external', -0.22, -0.24, 0.12, sideOpts),
+        _mkStation('S3', '우 동체 Y-레일 S3','external',  0.22,  0.24, 0.12, sideOpts),
+        _mkStation('S4', '우 주익 S4',       'external',  0.62,  0.62, 0.04, wingOpts, { wet: true }),
+      );
+      break;
+    }
+
+    case 'f14d': {
+      // 미 해군 4세대 함재 요격기 F-14D Super Tomcat: 글러브 파일런 2 + 동체 터널 4 (AIM-54C Phoenix / AIM-7 / AIM-120 / AIM-9X / JDAM)
+      const gloveOut = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1), _mkOpt('aim7', 1)];
+      const gloveIn  = [_mkOpt('aim54', 1), _mkOpt('aim7', 1), _mkOpt('aim120', 1), _mkOpt('gbu32', 1), _mkOpt('droptank', 1)];
+      const tunnel   = [_mkOpt('aim54', 2), _mkOpt('aim7', 2), _mkOpt('aim120', 2), _mkOpt('gbu32', 2), _mkOpt('mk83', 2)];
+      S.push(
+        _mkStation('S1A', '좌 글러브 외측 S1A', 'external', -0.58, -0.58, 0.08, gloveOut),
+        _mkStation('S1B', '좌 글러브 내측 S1B', 'external', -0.40, -0.42, 0.02, gloveIn, { wet: true }),
+        _mkStation('T3',  '동체 좌 터널 T3',   'external', -0.16, -0.16, 0.10, tunnel),
+        _mkStation('T4',  '동체 우 터널 T4',   'external',  0.16,  0.16, 0.10, tunnel),
+        _mkStation('S8B', '우 글러브 내측 S8B', 'external',  0.40,  0.42, 0.02, gloveIn, { wet: true }),
+        _mkStation('S8A', '우 글러브 외측 S8A', 'external',  0.58,  0.58, 0.08, gloveOut),
+      );
+      break;
+    }
+
+    case 'a4m': {
+      // 미 해군/해병대 3세대 경량 함재 공격기 A-4M Skyhawk: 5스테이션 (AIM-9M, Mk.83/84, 로켓, AGM-65, 연료탱크)
+      const outOpts = [_mkOpt('aim9m', 1), _mkOpt('hydra70', 19), _mkOpt('mk83', 1)];
+      const inOpts  = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('agm', 1), _mkOpt('hydra70', 19), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1',   'external', -0.78, -0.76, 0.08, outOpts),
+        _mkStation('S2', '좌 내익 S2',   'external', -0.42, -0.42, 0.02, inOpts, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL', 'external',  0.00,  0.00, 0.06, clOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4',   'external',  0.42,  0.42, 0.02, inOpts, { wet: true }),
+        _mkStation('S5', '우 외익 S5',   'external',  0.78,  0.76, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'a6e': {
+      // 미 해군 4세대 전천후 무기관포 함재 중공격기 A-6E Intruder SWIP: 5대용량 스테이션 (대량 폭탄, JDAM, 하푼, HARM, 매버릭, 집속탄)
+      const outOpts = [_mkOpt('mk83', 3), _mkOpt('gbu32', 2), _mkOpt('aargm', 1), _mkOpt('agm', 2), _mkOpt('ashm', 1), _mkOpt('cbu87', 2), _mkOpt('hydra70', 19)];
+      const inOpts  = [_mkOpt('mk84', 2), _mkOpt('mk83', 3), _mkOpt('gbu32', 2), _mkOpt('ashm', 1), _mkOpt('aargm', 1), _mkOpt('cbu87', 2), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('mk84', 2), _mkOpt('gbu32', 2), _mkOpt('cbu87', 2), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1',   'external', -0.78, -0.78, 0.06, outOpts),
+        _mkStation('S2', '좌 내익 S2',   'external', -0.44, -0.44, 0.00, inOpts, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL', 'external',  0.00,  0.00, 0.06, clOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4',   'external',  0.44,  0.44, 0.00, inOpts, { wet: true }),
+        _mkStation('S5', '우 외익 S5',   'external',  0.78,  0.78, 0.06, outOpts),
+      );
+      break;
+    }
+
+    case 'su17m4': {
+      // 소련 3세대 가변익 전폭기 Su-17M4 Fitter-K: 6스테이션 (R-60M, Kh-29, Kh-31P, KAB-500, S-8, FAB-1500, RBK-500)
+      const outOpts = [_mkOpt('r60m', 1), _mkOpt('s8kom', 20), _mkOpt('kab500', 1)];
+      const midOpts = [_mkOpt('kh29', 1), _mkOpt('kh31p', 1), _mkOpt('kab500', 2), _mkOpt('rbk500', 2), _mkOpt('s8kom', 20)];
+      const inOpts  = [_mkOpt('fab1500', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 2), _mkOpt('rbk500', 2), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.78, -0.76, 0.08, outOpts),
+        _mkStation('S2', '좌 중익 S2', 'external', -0.50, -0.50, 0.02, midOpts),
+        _mkStation('S3', '좌 내익 S3', 'external', -0.26, -0.28, 0.00, inOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4', 'external',  0.26,  0.28, 0.00, inOpts, { wet: true }),
+        _mkStation('S5', '우 중익 S5', 'external',  0.50,  0.50, 0.02, midOpts),
+        _mkStation('S6', '우 외익 S6', 'external',  0.78,  0.76, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'yak38m': {
+      // 소련 3세대 함재 STOVL 공격기 Yak-38M Forger: 4스테이션 (R-60M, S-8 로켓, KAB-500, FAB-1500, 연료탱크)
+      const outOpts = [_mkOpt('r60m', 1), _mkOpt('s8kom', 20), _mkOpt('kab500', 1)];
+      const inOpts  = [_mkOpt('s8kom', 20), _mkOpt('kab500', 1), _mkOpt('fab1500', 1), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.72, -0.72, 0.06, outOpts),
+        _mkStation('S2', '좌 내익 S2', 'external', -0.38, -0.38, 0.00, inOpts, { wet: true }),
+        _mkStation('S3', '우 내익 S3', 'external',  0.38,  0.38, 0.00, inOpts, { wet: true }),
+        _mkStation('S4', '우 외익 S4', 'external',  0.72,  0.72, 0.06, outOpts),
+      );
+      break;
+    }
+
+    case 'mig29kr': {
+      // 러시아 4.5세대 함재 다목적기 MiG-29KR Fulcrum-D: 7스테이션 (R-74/73, R-77-1, R-27ER, Kh-31P, Kh-29, Kh-35 대함, KAB-500, UMPK)
+      const outOpts = [_mkOpt('r74', 1), _mkOpt('r73', 1), _mkOpt('r77_1', 1)];
+      const midOpts = [_mkOpt('r77_1', 1), _mkOpt('r27er', 1), _mkOpt('kh31p', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 2), _mkOpt('umpk500', 2)];
+      const inOpts  = [_mkOpt('r77_1', 1), _mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('umpk500', 2), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('droptank', 1), _mkOpt('kab500', 2), _mkOpt('umpk500', 2)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1',   'external', -0.86, -0.84, 0.10, outOpts),
+        _mkStation('S2', '좌 중익 S2',   'external', -0.60, -0.58, 0.04, midOpts),
+        _mkStation('S3', '좌 내익 S3',   'external', -0.34, -0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL', 'external',  0.00,  0.00, 0.08, clOpts, { wet: true }),
+        _mkStation('S5', '우 내익 S5',   'external',  0.34,  0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('S6', '우 중익 S6',   'external',  0.60,  0.58, 0.04, midOpts),
+        _mkStation('S7', '우 외익 S7',   'external',  0.86,  0.84, 0.10, outOpts),
+      );
+      break;
+    }
+
+    case 'jaguar': {
+      // 영국/프랑스 3세대 공격기 SEPECAT Jaguar GR.1: 5스테이션 (오버윙 AIM-9M/Magic2, Mk.83/84, 로켓, AGM)
+      const outOpts = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('hydra70', 18), _mkOpt('mk83', 1)];
+      const inOpts  = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('agm', 1), _mkOpt('hydra70', 18), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익/오버윙 S1', 'external', -0.78, -0.76, 0.08, outOpts),
+        _mkStation('S2', '좌 내익 S2',        'external', -0.44, -0.44, 0.00, inOpts, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL',      'external',  0.00,  0.00, 0.06, clOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4',        'external',  0.44,  0.44, 0.00, inOpts, { wet: true }),
+        _mkStation('S5', '우 외익/오버윙 S5', 'external',  0.78,  0.76, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'tornado_ids': {
+      // 유럽 4세대 가변익 전폭기 Panavia Tornado IDS: 7스테이션 (AIM-9M 자위, 대량 Mk.83/84, GBU-32, AGM, 대함, 연료탱크)
+      const outOpts = [_mkOpt('aim9m', 1), _mkOpt('mk83', 2), _mkOpt('agm', 1)];
+      const inOpts  = [_mkOpt('mk84', 1), _mkOpt('gbu32', 2), _mkOpt('ashm', 1), _mkOpt('agm', 2), _mkOpt('droptank', 1)];
+      const belly   = [_mkOpt('mk84', 2), _mkOpt('mk83', 3), _mkOpt('gbu32', 2), _mkOpt('ashm', 1)];
+      const clOpts  = [_mkOpt('mk84', 1), _mkOpt('gbu32', 2), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 회전 외익 S1', 'external', -0.76, -0.74, 0.08, outOpts),
+        _mkStation('S2', '좌 회전 내익 S2', 'external', -0.48, -0.48, 0.02, inOpts, { wet: true }),
+        _mkStation('BL', '동체 하부 좌 BL', 'external', -0.20, -0.20, 0.08, belly),
+        _mkStation('CL', '동체 중앙 CL',    'external',  0.00,  0.00, 0.08, clOpts, { wet: true }),
+        _mkStation('BR', '동체 하부 우 BR', 'external',  0.20,  0.20, 0.08, belly),
+        _mkStation('S6', '우 회전 내익 S6', 'external',  0.48,  0.48, 0.02, inOpts, { wet: true }),
+        _mkStation('S7', '우 회전 외익 S7', 'external',  0.76,  0.74, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'tornado_gr4': {
+      // 유럽 4.5세대 정밀타격 가변익 Tornado GR.4: 7스테이션 (IRIS-T/AIM-9X, TAURUS/SCALP, GBU-32, SDB, AGM, 대함)
+      const outOpts = [_mkOpt('iris_t', 1), _mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
+      const inOpts  = [_mkOpt('gbu32', 2), _mkOpt('sdb', 4), _mkOpt('agm', 2), _mkOpt('ashm', 1), _mkOpt('droptank', 1)];
+      const belly   = [_mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('gbu32', 2), _mkOpt('sdb', 4)];
+      const clOpts  = [_mkOpt('gbu32', 2), _mkOpt('sdb', 4), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 회전 외익 S1', 'external', -0.76, -0.74, 0.08, outOpts),
+        _mkStation('S2', '좌 회전 내익 S2', 'external', -0.48, -0.48, 0.02, inOpts, { wet: true }),
+        _mkStation('BL', '동체 하부 좌 BL', 'external', -0.20, -0.20, 0.08, belly),
+        _mkStation('CL', '동체 중앙 CL',    'external',  0.00,  0.00, 0.08, clOpts, { wet: true }),
+        _mkStation('BR', '동체 하부 우 BR', 'external',  0.20,  0.20, 0.08, belly),
+        _mkStation('S6', '우 회전 내익 S6', 'external',  0.48,  0.48, 0.02, inOpts, { wet: true }),
+        _mkStation('S7', '우 회전 외익 S7', 'external',  0.76,  0.74, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'super_etendard': {
+      // 프랑스 해군 4세대 함재 대함공격기 Super Étendard Modernisé: 5스테이션 (Magic 2, AM39 Exocet 대함, AASM, Mk.83/84, 로켓)
+      const outOpts = [_mkOpt('magic2', 1), _mkOpt('hydra70', 18), _mkOpt('mk83', 1)];
+      const inOpts  = [_mkOpt('ashm', 1), _mkOpt('aasm', 2), _mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('mk83', 2), _mkOpt('aasm', 2), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1',   'external', -0.78, -0.76, 0.08, outOpts),
+        _mkStation('S2', '좌 내익 S2',   'external', -0.44, -0.44, 0.00, inOpts, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL', 'external',  0.00,  0.00, 0.06, clOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4',   'external',  0.44,  0.44, 0.00, inOpts, { wet: true }),
+        _mkStation('S5', '우 외익 S5',   'external',  0.78,  0.76, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'q5e': {
+      // 중국 3세대 초음속 경량 공격기 Q-5E Fantan: 5스테이션 (PL-5E 자위, Mk.83/84, 로켓, 연료탱크)
+      const outOpts = [_mkOpt('pl5e', 1), _mkOpt('hydra70', 18), _mkOpt('mk83', 1)];
+      const inOpts  = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('hydra70', 18), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1',   'external', -0.76, -0.74, 0.08, outOpts),
+        _mkStation('S2', '좌 내익 S2',   'external', -0.42, -0.42, 0.00, inOpts, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL', 'external',  0.00,  0.00, 0.06, clOpts, { wet: true }),
+        _mkStation('S4', '우 내익 S4',   'external',  0.42,  0.42, 0.00, inOpts, { wet: true }),
+        _mkStation('S5', '우 외익 S5',   'external',  0.76,  0.74, 0.08, outOpts),
+      );
+      break;
+    }
+
+    case 'jh7a': {
+      // 중국 4세대 쌍발 전폭기 JH-7A Flying Leopard: 7스테이션 (PL-5E/PL-10, YJ-83K 대함, Kh-31P 대레이더, LS-6 활공폭탄, Mk.84)
+      const tipOpts = [_mkOpt('pl5e', 1), _mkOpt('pl10', 1)];
+      const midOpts = [_mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('mk83', 2)];
+      const inOpts  = [_mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 2), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('mk84', 1), _mkOpt('ls6', 2), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1',   'external', -0.94, -0.90, 0.12, tipOpts),
+        _mkStation('S2', '좌 중익 S2',   'external', -0.62, -0.60, 0.04, midOpts),
+        _mkStation('S3', '좌 내익 S3',   'external', -0.34, -0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL', 'external',  0.00,  0.00, 0.08, clOpts, { wet: true }),
+        _mkStation('S5', '우 내익 S5',   'external',  0.34,  0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('S6', '우 중익 S6',   'external',  0.62,  0.60, 0.04, midOpts),
+        _mkStation('S7', '우 익단 S7',   'external',  0.94,  0.90, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'jh7a2': {
+      // 중국 4.5세대 정밀전폭기 JH-7A2: 7스테이션 (PL-10, YJ-83K 대함, Kh-31P, LS-6, 정밀 대지미사일)
+      const tipOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
+      const midOpts = [_mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('agm', 2), _mkOpt('ls6', 2), _mkOpt('mk84', 1)];
+      const inOpts  = [_mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('agm', 2), _mkOpt('mk84', 2), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1',   'external', -0.94, -0.90, 0.12, tipOpts),
+        _mkStation('S2', '좌 중익 S2',   'external', -0.62, -0.60, 0.04, midOpts),
+        _mkStation('S3', '좌 내익 S3',   'external', -0.34, -0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL', 'external',  0.00,  0.00, 0.08, clOpts, { wet: true }),
+        _mkStation('S5', '우 내익 S5',   'external',  0.34,  0.34, 0.00, inOpts, { wet: true }),
+        _mkStation('S6', '우 중익 S6',   'external',  0.62,  0.60, 0.04, midOpts),
+        _mkStation('S7', '우 익단 S7',   'external',  0.94,  0.90, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'j15': {
+      // 중국 해군 4세대 카나드 함재 전투기 J-15 Flying Shark: 8스테이션 (PL-10/5E, PL-12, YJ-83K 대함, Kh-31P, LS-6)
+      const tipOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
+      const outOpts = [_mkOpt('pl10', 1), _mkOpt('pl12', 1), _mkOpt('kh31p', 1)];
+      const inOpts  = [_mkOpt('pl12', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
+      const cenOpts = [_mkOpt('pl12', 2), _mkOpt('ashm', 1), _mkOpt('ls6', 2)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1',     'external', -0.94, -0.90, 0.12, tipOpts),
+        _mkStation('S2', '좌 외익 S2',     'external', -0.66, -0.64, 0.05, outOpts),
+        _mkStation('S3', '좌 내익 S3',     'external', -0.38, -0.38, 0.00, inOpts, { wet: true }),
+        _mkStation('S4', '좌 동체 하부 S4','external', -0.16, -0.16, 0.06, cenOpts),
+        _mkStation('S5', '우 동체 하부 S5','external',  0.16,  0.16, 0.06, cenOpts),
+        _mkStation('S6', '우 내익 S6',     'external',  0.38,  0.38, 0.00, inOpts, { wet: true }),
+        _mkStation('S7', '우 외익 S7',     'external',  0.66,  0.64, 0.05, outOpts),
+        _mkStation('S8', '우 익단 S8',     'external',  0.94,  0.90, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'j15t': {
+      // 중국 해군 4.5세대 EMALS AESA 함재 다목적기 J-15T: 8스테이션 (PL-10, PL-15, PL-12, YJ-83K 대함, Kh-31P, LS-6)
+      const tipOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
+      const outOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('pl10', 1), _mkOpt('kh31p', 1)];
+      const inOpts  = [_mkOpt('pl15', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
+      const cenOpts = [_mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ashm', 1), _mkOpt('ls6', 2)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1',     'external', -0.94, -0.90, 0.12, tipOpts),
+        _mkStation('S2', '좌 외익 S2',     'external', -0.66, -0.64, 0.05, outOpts),
+        _mkStation('S3', '좌 내익 S3',     'external', -0.38, -0.38, 0.00, inOpts, { wet: true }),
+        _mkStation('S4', '좌 동체 하부 S4','external', -0.16, -0.16, 0.06, cenOpts),
+        _mkStation('S5', '우 동체 하부 S5','external',  0.16,  0.16, 0.06, cenOpts),
+        _mkStation('S6', '우 내익 S6',     'external',  0.38,  0.38, 0.00, inOpts, { wet: true }),
+        _mkStation('S7', '우 외익 S7',     'external',  0.66,  0.64, 0.05, outOpts),
+        _mkStation('S8', '우 익단 S8',     'external',  0.94,  0.90, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'rafale_m': {
+      // 프랑스 해군 함재 옴니롤 Rafale M F4: 9스테이션 (Exocet / Meteor / MICA / AASM / SCALP / SPEAR 3)
+      const tipOpts = [_mkOpt('mica_ir', 1), _mkOpt('mica_em', 1)];
+      const outOpts = [_mkOpt('mica_ir', 1), _mkOpt('mica_em', 1), _mkOpt('meteor', 1), _mkOpt('aasm', 2)];
+      const midOpts = [_mkOpt('meteor', 1), _mkOpt('mica_em', 1), _mkOpt('aasm', 2), _mkOpt('ashm', 1), _mkOpt('scalp', 1), _mkOpt('mk84', 1)];
+      const inWet   = [_mkOpt('droptank', 1), _mkOpt('ashm', 1), _mkOpt('scalp', 1), _mkOpt('aasm', 2), _mkOpt('mk84', 1)];
+      const cenOpts = [_mkOpt('droptank', 1), _mkOpt('ashm', 1), _mkOpt('scalp', 1), _mkOpt('meteor', 1)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1',     'external', -0.94, -0.90, 0.14, tipOpts),
+        _mkStation('S2', '좌 외익 S2',     'external', -0.72, -0.70, 0.08, outOpts),
+        _mkStation('S3', '좌 중익 S3',     'external', -0.48, -0.48, 0.02, midOpts),
+        _mkStation('S4', '좌 내익 습식 S4','external', -0.26, -0.26, -0.02, inWet, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL',   'external',  0.00,  0.00, 0.04, cenOpts, { wet: true }),
+        _mkStation('S5', '우 내익 습식 S5','external',  0.26,  0.26, -0.02, inWet, { wet: true }),
+        _mkStation('S6', '우 중익 S6',     'external',  0.48,  0.48, 0.02, midOpts),
+        _mkStation('S7', '우 외익 S7',     'external',  0.72,  0.70, 0.08, outOpts),
+        _mkStation('S8', '우 익단 S8',     'external',  0.94,  0.90, 0.14, tipOpts),
+      );
+      break;
+    }
+
+    case 'f35b_eur': {
+      // 영국·이탈리아 해군 F-35B Lightning II (RN): 단축 내부창 4 + 외부 Beast 4 + 동체 중앙 건포드 (SPEAR 3 / Meteor / AIM-120 / GBU-32)
+      const innerAam   = [_mkOpt('aim120', 1), _mkOpt('meteor', 1)];
+      const innerHeavy = [_mkOpt('aim120', 1), _mkOpt('meteor', 1), _mkOpt('spear3', 4), _mkOpt('sdb', 4), _mkOpt('gbu32', 1)];
+      const extOut     = [_mkOpt('aim9', 1), _mkOpt('iris_t', 1)];
+      const extMid     = [_mkOpt('aim120', 1), _mkOpt('meteor', 1), _mkOpt('spear3', 4), _mkOpt('gbu32', 1), _mkOpt('ashm', 1), _mkOpt('scalp', 1)];
+      const clPod      = [_mkOpt('gunPod', 1)];
+      S.push(
+        _mkStation('IB-L1', '내부 좌-1 AAM',     'internal', -0.14, -0.38, 0.52, innerAam),
+        _mkStation('IB-L2', '내부 좌-2 중무장창','internal', -0.08, -0.13, 0.52, innerHeavy),
+        _mkStation('CL',    '동체 하부 건포드',  'external',  0.00,  0.00, 0.08, clPod),
+        _mkStation('IB-R2', '내부 우-2 중무장창','internal',  0.08,  0.13, 0.52, innerHeavy),
+        _mkStation('IB-R1', '내부 우-1 AAM',     'internal',  0.14,  0.38, 0.52, innerAam),
+        _mkStation('EX-L2', '외부 좌 외익 Beast','external', -0.78, -0.78, 0.08, extOut),
+        _mkStation('EX-L1', '외부 좌 중익 Beast','external', -0.48, -0.48, 0.02, extMid),
+        _mkStation('EX-R1', '외부 우 중익 Beast','external',  0.48,  0.48, 0.02, extMid),
+        _mkStation('EX-R2', '외부 우 외익 Beast','external',  0.78,  0.78, 0.08, extOut),
+      );
+      break;
+    }
+
+    case 'f35a': {
+      // 미 공군 5세대 F-35A Lightning II (내장 GAU-22/A 25mm · 9G): 내부창 4 + 외부 Beast 6 (JSOW / GBU-31 / SDB / AARGM)
+      const innerAam   = [_mkOpt('aim120', 1)];
+      const innerHeavy = [_mkOpt('aim120', 1), _mkOpt('gbu31', 1), _mkOpt('jsow', 1), _mkOpt('sdb', 4), _mkOpt('aargm', 1)];
+      const extOut     = [_mkOpt('aim9', 1)];
+      const extMid     = [_mkOpt('aim120', 1), _mkOpt('jsow', 1), _mkOpt('gbu31', 1), _mkOpt('sdb', 4), _mkOpt('jassm', 1), _mkOpt('aargm', 1)];
+      const extIn      = [_mkOpt('droptank', 1), _mkOpt('gbu31', 1), _mkOpt('jsow', 1), _mkOpt('jassm', 1), _mkOpt('lrasm', 1), _mkOpt('cbu105', 1)];
+      S.push(
+        _mkStation('IB-L1', '내부 좌-1 AAM',           'internal', -0.14, -0.38, 0.52, innerAam),
+        _mkStation('IB-L2', '내부 좌-2 중무장창',      'internal', -0.08, -0.13, 0.52, innerHeavy),
+        _mkStation('IB-R2', '내부 우-2 중무장창',      'internal',  0.08,  0.13, 0.52, innerHeavy),
+        _mkStation('IB-R1', '내부 우-1 AAM',           'internal',  0.14,  0.38, 0.52, innerAam),
+        _mkStation('EX-L3', '외부 좌 외익 Beast',      'external', -0.82, -0.82, 0.08, extOut),
+        _mkStation('EX-L2', '외부 좌 중익 Beast',      'external', -0.58, -0.58, 0.03, extMid),
+        _mkStation('EX-L1', '외부 좌 내익 습식 Beast', 'external', -0.35, -0.35, -0.01, extIn, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 습식 Beast', 'external',  0.35,  0.35, -0.01, extIn, { wet: true }),
+        _mkStation('EX-R2', '외부 우 중익 Beast',      'external',  0.58,  0.58, 0.03, extMid),
+        _mkStation('EX-R3', '외부 우 외익 Beast',      'external',  0.82,  0.82, 0.08, extOut),
+      );
+      break;
+    }
+
+    case 'yak141': {
+      // 소련 해군 4세대 초음속 STOVL 함재기 Yak-141 Freestyle: 5스테이션 (R-77 / R-27ER / R-73 / Kh-31P / Kh-35 / FAB)
+      const outOpts = [_mkOpt('r73', 1), _mkOpt('r60m', 1), _mkOpt('s8kom', 20)];
+      const inOpts  = [_mkOpt('aim120', 1), _mkOpt('r27er', 1), _mkOpt('r73', 1), _mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('kab500', 1), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('droptank', 1), _mkOpt('fab1500', 1), _mkOpt('kh31p', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1',   'external', -0.76, -0.74, 0.10, outOpts),
+        _mkStation('S2', '좌 내익 S2',   'external', -0.44, -0.44, 0.02, inOpts, { wet: true }),
+        _mkStation('CL', '동체 중앙 CL', 'external',  0.00,  0.00, 0.06, clOpts, { wet: true }),
+        _mkStation('S3', '우 내익 S3',   'external',  0.44,  0.44, 0.02, inOpts, { wet: true }),
+        _mkStation('S4', '우 외익 S4',   'external',  0.76,  0.74, 0.10, outOpts),
+      );
+      break;
+    }
+
+    case 'su30sm2': {
+      // 러시아 공군 4.5세대 3D TVC 다목적 전폭기 Su-30SM2: 10스테이션 (R-37M / R-77M / R-74M / Kh-69 / Kh-31P / UMPK)
+      const tipOpts = [_mkOpt('r74', 1), _mkOpt('r73', 1)];
+      const outOpts = [_mkOpt('aim120', 1), _mkOpt('r74', 1), _mkOpt('kh31p', 1), _mkOpt('umpk500', 2)];
+      const midOpts = [_mkOpt('r37', 1), _mkOpt('aim120', 1), _mkOpt('kh69', 1), _mkOpt('ashm', 1), _mkOpt('umpk1500', 1), _mkOpt('kh29', 1)];
+      const inWet   = [_mkOpt('r37', 1), _mkOpt('aim120', 1), _mkOpt('kh69', 1), _mkOpt('kh59', 1), _mkOpt('droptank', 1), _mkOpt('pbk500u', 1)];
+      const cenOpts = [_mkOpt('aim120', 2), _mkOpt('r37', 1), _mkOpt('kh69', 1), _mkOpt('umpk1500', 1)];
+      S.push(
+        _mkStation('S1',  '좌 익단 S1',     'external', -0.94, -0.90, 0.12, tipOpts),
+        _mkStation('S2',  '좌 외익 S2',     'external', -0.74, -0.72, 0.08, outOpts),
+        _mkStation('S3',  '좌 중익 S3',     'external', -0.52, -0.52, 0.02, midOpts),
+        _mkStation('S4',  '좌 내익 S4',     'external', -0.30, -0.30, -0.02, inWet, { wet: true }),
+        _mkStation('C1',  '동체 좌중앙 C1', 'external', -0.12, -0.12, 0.05, cenOpts),
+        _mkStation('C2',  '동체 우중앙 C2', 'external',  0.12,  0.12, 0.05, cenOpts),
+        _mkStation('S5',  '우 내익 S5',     'external',  0.30,  0.30, -0.02, inWet, { wet: true }),
+        _mkStation('S6',  '우 중익 S6',     'external',  0.52,  0.52, 0.02, midOpts),
+        _mkStation('S7',  '우 외익 S7',     'external',  0.74,  0.72, 0.08, outOpts),
+        _mkStation('S8',  '우 익단 S8',     'external',  0.94,  0.90, 0.12, tipOpts),
+      );
+      break;
+    }
+
+    case 'j35': {
+      // 중국 해군 5세대 EMALS 함재 스텔스기 J-35 Gyrfalcon: 내부창 4 + 외부 Beast 4 (PL-17 / PL-15 / PL-10 / LS-6 / YJ-12)
+      const sideBay = [_mkOpt('pl10', 1), _mkOpt('pl15', 1)];
+      const mainBay = [_mkOpt('pl17', 1), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('kh31p', 1)];
+      const extOut  = [_mkOpt('pl15', 1), _mkOpt('pl10', 1), _mkOpt('ls6', 2)];
+      const extIn   = [_mkOpt('droptank', 1), _mkOpt('ashm', 1), _mkOpt('pl17', 1), _mkOpt('ls6', 2)];
+      S.push(
+        _mkStation('IB-L1', '내부 좌-1 창',         'internal', -0.15, -0.36, 0.50, sideBay),
+        _mkStation('IB-L2', '내부 좌-2 주무장창',   'internal', -0.07, -0.14, 0.50, mainBay),
+        _mkStation('IB-R2', '내부 우-2 주무장창',   'internal',  0.07,  0.14, 0.50, mainBay),
+        _mkStation('IB-R1', '내부 우-1 창',         'internal',  0.15,  0.36, 0.50, sideBay),
+        _mkStation('EX-L2', '외부 좌 외익 Beast',   'external', -0.74, -0.74, 0.08, extOut),
+        _mkStation('EX-L1', '외부 좌 내익 습식',    'external', -0.44, -0.44, 0.01, extIn, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 습식',    'external',  0.44,  0.44, 0.01, extIn, { wet: true }),
+        _mkStation('EX-R2', '외부 우 외익 Beast',   'external',  0.74,  0.74, 0.08, extOut),
+      );
+      break;
+    }
+
+    case 'x02s': {
+      // X-02S Strike Wyvern (에이스 컴뱃 7 6세대 슈퍼플레인): 복부 Arclight EML 고정 + 내부창 Darkfire BVRAAM / Starfire ASM / AIM-9X
+      const sideBay = [_mkOpt('aim9', 2), _mkOpt('darkfire', 2)];
+      const mainBay = [_mkOpt('darkfire', 4), _mkOpt('ashm', 2), _mkOpt('sdb', 4)];
+      S.push(
+        _mkStation('SP-EML', '복부 Arclight EML 레일건', 'special',  0.00,  0.00, 0.25, [_mkOpt('railgun_fixed', 1)], { locked: true, noEmpty: true, lockReason: 'Arclight EML 내장 고정' }),
+        _mkStation('IB-L',   '내부 좌측창 Side Bay',     'internal', -0.18, -0.36, 0.52, sideBay),
+        _mkStation('IB-CL',  '내부 좌주창 Main Bay L',   'internal', -0.08, -0.14, 0.52, mainBay),
+        _mkStation('IB-CR',  '내부 우주창 Main Bay R',   'internal',  0.08,  0.14, 0.52, mainBay),
+        _mkStation('IB-R',   '내부 우측창 Side Bay',     'internal',  0.18,  0.36, 0.52, sideBay),
+      );
+      break;
+    }
+
+    case 'adf11f': {
+      // ADF-11F Raven (7세대 유무인 슈퍼기): PLSL 고정 기총 유지 · 다중 특수무장 슬롯 자유 조합 · PLSL Weapon UAV <-> QAAM 상호 배타
+      const wingSp = [_mkOpt('raven_plsl', 1), _mkOpt('qaam', 2), _mkOpt('aim9', 2), _mkOpt('darkfire', 2)];
+      const centerSp = [_mkOpt('tls_raven', 1), _mkOpt('darkfire', 2), _mkOpt('sdb', 4), _mkOpt('ashm', 2)];
+      const mainBay = [_mkOpt('darkfire', 4), _mkOpt('qaam', 2), _mkOpt('aim9', 2), _mkOpt('sdb', 4), _mkOpt('ashm', 2)];
+      S.push(
+        _mkStation('SP-L',  '좌익 RAW-F 특수 포드',   'special',  -0.38, -0.58, 0.14, wingSp),
+        _mkStation('SP-C',  '중앙 광학·TLS 모듈창',   'special',   0.00,  0.00, 0.26, centerSp),
+        _mkStation('SP-R',  '우익 RAW-F 특수 포드',   'special',   0.38,  0.58, 0.14, wingSp),
+        _mkStation('IB-L',  '내부 좌주창 Main Bay L', 'internal', -0.12, -0.22, 0.50, mainBay),
+        _mkStation('IB-R',  '내부 우주창 Main Bay R', 'internal',  0.12,  0.22, 0.50, mainBay),
+      );
+      break;
+    }
+
+    default: {
+      // 안전 폴백
+      const fb = [_mkOpt('aim9m', 1), _mkOpt('mk83', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익', 'external', -0.75, -0.75, 0.05, fb),
+        _mkStation('S2', '좌 내익', 'external', -0.40, -0.40, 0.0, [_mkOpt('droptank', 1), ...fb], { wet: true }),
+        _mkStation('S3', '우 내익', 'external', 0.40, 0.40, 0.0, [_mkOpt('droptank', 1), ...fb], { wet: true }),
+        _mkStation('S4', '우 외익', 'external', 0.75, 0.75, 0.05, fb),
+      );
+      break;
+    }
+  }
+
+  const mutexRules = k === 'adf11f'
+    ? [{ groupA: ['raven_plsl'], groupB: ['qaam'], reason: 'PLSL Weapon UAV와 QAAM은 동시 탑재 불가' }]
+    : [];
+  const rawSchema = { acKey: k, stealth: isStealth, hasInternalBay: S.some((st) => st.zone === 'internal'), lockedAll: false, sp2Mode: false, mutexRules, stations: S };
+  return filterPylonSchemaForTechTree(a, rawSchema);
+}
+
+// 파일런 상호 배타 규칙 적용 (예: ADF-11F PLSL Weapon UAV <-> QAAM 동시 탑재 방지)
+function enforcePylonMutualExclusion(ac, selections, changedStationId, mission) {
+  const out = Object.assign({}, selections || {});
+  const a = typeof ac === 'string' ? AIRCRAFT[ac] : ac;
+  if (!a) return { selections: out, cleared: [], rule: null };
+  const schema = getPylonSchema(a, mission);
+  if (!schema || !Array.isArray(schema.mutexRules) || !schema.mutexRules.length) {
+    return { selections: out, cleared: [], rule: null };
+  }
+  const getWpnId = (stId) => {
+    const st = schema.stations.find((s) => s.id === stId);
+    if (!st) return 'empty';
+    const idx = resolvePylonOptIdx(st, out[stId]);
+    const opt = st.options[idx] || st.options[0];
+    return (opt && opt.wpnId) || 'empty';
+  };
+  const cleared = [];
+  let appliedRule = null;
+  for (const rule of schema.mutexRules) {
+    const aSts = [];
+    const bSts = [];
+    for (const st of schema.stations) {
+      const wId = getWpnId(st.id);
+      if (rule.groupA.includes(wId)) aSts.push(st.id);
+      if (rule.groupB.includes(wId)) bSts.push(st.id);
+    }
+    if (aSts.length > 0 && bSts.length > 0) {
+      appliedRule = rule;
+      // 방금 변경한 스테이션이 속한 그룹을 유지하고 반대 그룹을 비움 (미지정 시 groupA 우선 유지)
+      const keepB = changedStationId && bSts.includes(changedStationId) && !aSts.includes(changedStationId);
+      const toClear = keepB ? aSts : bSts;
+      for (const cid of toClear) {
+        out[cid] = 'empty';
+        cleared.push(cid);
+      }
+    }
+  }
+  return { selections: out, cleared, rule: appliedRule };
+}
+
+// 테크트리 해금 상태에 따라 커스텀 파일런 선택지 자동 필터링·대체 (미해금 무장 차단 · 공용 해금 무장 즉시 반영)
+function filterPylonSchemaForTechTree(ac, schema) {
+  if (!ac || !schema || schema.lockedAll) return schema;
+  if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
+  if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
+  const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
+  if (nation === 'boss') return schema;
+  const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
+
+  const mapOptForTechTree = (opt) => {
+    const id = opt.wpnId;
+    const qty = opt.qty;
+    if (!id || id === 'empty' || id === 'droptank' || id === 'gunPod') return opt;
+    if (['mk83', 'mk84', 'fab1500', 'kab500', 'hydra70', 's8kom', 'aim9m', 'aim7', 'r60m', 'r3r', 'r27er', 'magic2', 'r530', 'super530d', 'pl5e'].includes(id)) {
+      return opt;
+    }
+    if (nation === 'usa') {
+      if (id === 'aim9') return hasW('us_aim9x') ? opt : _mkOpt('aim9m', qty);
+      if (id === 'aim54') return hasW('us_aim54') ? opt : (hasW('us_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2)));
+      if (id === 'aim260') return hasW('us_aim260') ? opt : (hasW('us_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2)));
+      if (id === 'aim120') return hasW('us_aim120c') ? opt : _mkOpt('aim7', Math.min(qty, 2));
+      if (id === 'gbu31' || id === 'gbu32') return hasW('us_jdam') ? opt : null;
+      if (id === 'jsow') return hasW('us_jsow') ? opt : (hasW('us_jdam') ? _mkOpt('gbu32', qty) : null);
+      if (id === 'sdb') return hasW('us_sdb') ? opt : null;
+      if (id === 'cbu87' || id === 'cbu105') return hasW('us_cluster') ? opt : null;
+      if (['agm', 'aargm', 'jassm', 'lrasm', 'ashm'].includes(id)) return hasW('us_standoff') ? opt : null;
+      return opt;
+    }
+    if (nation === 'rus') {
+      if (id === 'r73') return hasW('ru_r73') ? opt : _mkOpt('r60m', qty);
+      if (id === 'r74') return hasW('ru_r74m') ? opt : _mkOpt(hasW('ru_r73') ? 'r73' : 'r60m', qty);
+      if (id === 'aim120' || id === 'r77' || id === 'r77_1') return hasW('ru_r77_1') ? opt : _mkOpt('r27er', Math.min(qty, 2));
+      if (id === 'r27et') return hasW('ru_r27et') ? opt : null;
+      if (id === 'r37') return hasW('ru_r37m') ? opt : _mkOpt('r27er', Math.min(qty, 2));
+      if (id === 'rbk500' || id === 'pbk500u') return hasW('ru_cluster') ? opt : null;
+      if (['umpk500', 'umpk1500', 'vikhr', 'kh29', 'kh31p', 'ashm'].includes(id)) return hasW('ru_guided_ag') ? opt : null;
+      if (id === 'kh59' || id === 'kh69') return hasW('ru_cruise') ? opt : null;
+      if (id === 'kh47') return hasW('ru_kinzhal') ? opt : null;
+      return opt;
+    }
+    if (nation === 'rok') {
+      if (id === 'aim9') return hasW('kr_aim9x') ? opt : _mkOpt('aim9m', qty);
+      if (id === 'iris_t') return hasW('kr_irist') ? opt : _mkOpt(hasW('kr_aim9x') ? 'aim9' : 'aim9m', qty);
+      if (id === 'aim120') return hasW('kr_aim120c') ? opt : _mkOpt('aim7', Math.min(qty, 2));
+      if (id === 'meteor') return hasW('kr_meteor') ? opt : (hasW('kr_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2)));
+      if (id === 'gbu31' || id === 'gbu32' || id === 'kggb') return hasW('kr_jdam') ? opt : null;
+      if (id === 'jsow') return hasW('kr_jsow') ? opt : (hasW('kr_jdam') ? _mkOpt('gbu32', qty) : null);
+      if (id === 'sdb') return hasW('kr_sdb') ? opt : null;
+      if (id === 'cbu105' || id === 'cbu87') return hasW('kr_cluster') ? opt : null;
+      if (['agm', 'aargm', 'ashm', 'cheonryong', 'taurus', 'slamer'].includes(id)) return hasW('kr_standoff') ? opt : null;
+      return opt;
+    }
+    if (nation === 'eur') {
+      if (id === 'aim9') return hasW('eu_aim9x') ? opt : _mkOpt(hasW('eu_irist') ? 'iris_t' : 'magic2', qty);
+      if (id === 'iris_t') return hasW('eu_irist') ? opt : _mkOpt(hasW('eu_mica_ir') ? 'mica_ir' : 'magic2', qty);
+      if (id === 'mica_ir') return hasW('eu_mica_ir') ? opt : _mkOpt('magic2', qty);
+      if (id === 'aim120') return hasW('eu_aim120c') ? opt : _mkOpt('super530d', Math.min(qty, 2));
+      if (id === 'mica_em') return hasW('eu_mica_em') ? opt : _mkOpt('super530d', Math.min(qty, 2));
+      if (id === 'meteor' || id === 'meteor_s3') {
+        if (hasW('eu_meteor')) return opt;
+        if (ac.key === 'f35a_eur' || ac.key === 'f35b_eur') return hasW('eu_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('super530d', Math.min(qty, 2));
+        if (hasW('eu_mica_em')) return _mkOpt('mica_em', qty);
+        if (ac.key === 'ef2000' && hasW('eu_aim120c')) return _mkOpt('aim120', qty);
+        return _mkOpt('super530d', Math.min(qty, 2));
+      }
+      if (id === 'spear3') return hasW('eu_spear3') ? opt : (hasW('eu_sdb') ? _mkOpt('sdb', qty) : null);
+      if (id === 'sdb') return hasW('eu_sdb') ? opt : null;
+      if (id === 'aasm' || id === 'gbu32' || id === 'agm') return hasW('eu_aasm') ? opt : null;
+      if (id === 'scalp' || id === 'taurus' || id === 'ashm') return hasW('eu_scalp') ? opt : null;
+      return opt;
+    }
+    if (nation === 'chn') {
+      if (id === 'pl10') return hasW('cn_pl10') ? opt : _mkOpt('pl5e', qty);
+      if (id === 'pl12') return hasW('cn_pl12') ? opt : null;
+      if (id === 'pl15') return hasW('cn_pl15') ? opt : (hasW('cn_pl12') ? _mkOpt('pl12', qty) : null);
+      if (id === 'pl17') return hasW('cn_pl17') ? opt : (hasW('cn_pl15') ? _mkOpt('pl15', qty) : (hasW('cn_pl12') ? _mkOpt('pl12', qty) : null));
+      if (id === 'ls6') return hasW('cn_ls6') ? opt : null;
+      if (['ashm', 'kh31p', 'agm'].includes(id)) return (hasW('cn_ashm') || hasW('cn_yj12')) ? opt : null;
+      return opt;
+    }
+    return opt;
+  };
+
+  for (const st of schema.stations) {
+    if (st.locked) continue;
+    const seen = new Set();
+    const filtered = [];
+    for (const o of st.options) {
+      const mapped = mapOptForTechTree(o);
+      if (!mapped) continue;
+      if (seen.has(mapped.key)) continue;
+      seen.add(mapped.key);
+      filtered.push(mapped);
+    }
+    st.options = filtered.length ? filtered : [_mkOpt('empty', 0)];
+    if (st.defaultIdx >= st.options.length) st.defaultIdx = 0;
+  }
+  return schema;
+}
+
+// 기존 프리셋 로드아웃(L) -> 파일런 선택 맵({ [stationId]: optionKey }) 역변환
+function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
+  const a = typeof ac === 'string' ? AIRCRAFT[ac] : ac;
+  const schema = getPylonSchema(a, mission);
+  const selMap = {};
+  for (const st of schema.stations) {
+    selMap[st.id] = st.options[0] ? st.options[0].key : 'empty';
+  }
+  if (schema.lockedAll || !presetL) return selMap;
+
+  // 남은 필요 무장 수량 버킷 생성
+  const need = {};
+  const addNeed = (id, n) => { if (id && n > 0) need[id] = (need[id] || 0) + n; };
+  if (presetL.hasRailgun && a.key === 'cfa44') addNeed('dual_eml', 2);
+  if (presetL.admm) addNeed('admm', presetL.admm);
+  if (presetL.bmlu) addNeed('bmlu', presetL.bmlu);
+  if (presetL.mpbm) addNeed('mpbm', presetL.mpbm);
+  if (presetL.hasTls || presetL.hasIepws) addNeed(a.key === 'adf11f' ? 'tls_raven' : 'tls_pod', 1);
+  if (presetL.uav45) addNeed(presetL.uavType === 'raven_plsl' ? 'raven_plsl' : (presetL.uavType === 'x40tls' ? 'x40tls' : 'uav45'), presetL.uav45);
+  if (presetL.gunPod) addNeed('gunPod', 1);
+  if (presetL.aim9 > 0) {
+    const an9 = (a.ammoNames && a.ammoNames.aim9) || '';
+    let k9 = presetL.aim9Type;
+    if (!k9) {
+      if (/IRIS-T/i.test(an9)) k9 = 'iris_t';
+      else if (/PL-5E/i.test(an9)) k9 = 'pl5e';
+      else if (/PL-10/i.test(an9)) k9 = 'pl10';
+      else if (/Magic/i.test(an9)) k9 = 'magic2';
+      else if (/MICA/i.test(an9)) k9 = 'mica_ir';
+      else if (/R-60/i.test(an9)) k9 = 'r60m';
+      else if (/R-7[34]/i.test(an9)) k9 = 'r73';
+      else if (/AIM-9M/i.test(an9) || a.key === 'a10' || a.key === 'f4e' || a.key === 'kf5e' || a.key === 'fa50') k9 = 'aim9m';
+      else k9 = 'aim9';
+    }
+    if (k9 === 'mica_ir_ng') k9 = 'mica_ir';
+    if (k9 === 'r74' || k9 === 'r74m') k9 = 'r73';
+    addNeed(k9, presetL.aim9);
+  }
+  if (presetL.aim120 > 0) {
+    const an120 = (a.ammoNames && a.ammoNames.aim120) || '';
+    let k120 = presetL.aim120Type;
+    if (!k120) {
+      if (/AIM-54/i.test(an120)) k120 = 'aim54';
+      else if (/Darkfire/i.test(an120)) k120 = 'darkfire';
+      else if (/Meteor/i.test(an120)) k120 = 'meteor';
+      else if (/PL-17/i.test(an120)) k120 = 'pl17';
+      else if (/PL-15/i.test(an120)) k120 = 'pl15';
+      else if (/PL-12/i.test(an120)) k120 = 'pl12';
+      else if (/MICA/i.test(an120)) k120 = 'mica_em';
+      else if (/R-27ET/i.test(an120)) k120 = 'r27et';
+      else if (/R-77-1/i.test(an120) && (a.key === 'mig29smt' || a.key === 'mig29kr')) k120 = 'r77_1';
+      else k120 = 'aim120';
+    }
+    if (k120 === 'mica_em_ng') k120 = 'mica_em';
+    if (k120 === 'aim120d') k120 = 'aim120';
+    if (k120 === 'r77m' || (k120 === 'r77_1' && a.key !== 'mig29smt')) k120 = 'aim120';
+    addNeed(k120, presetL.aim120);
+  }
+  if (presetL.aim7 > 0) {
+    const an7 = (a.ammoNames && a.ammoNames.aim7) || '';
+    let k7 = presetL.aim7Type;
+    if (!k7) {
+      if (/R-37/i.test(an7)) k7 = 'r37';
+      else if (/R-27ER/i.test(an7)) k7 = 'r27er';
+      else if (/R-3R/i.test(an7)) k7 = 'r3r';
+      else if (/Super 530/i.test(an7)) k7 = 'super530d';
+      else if (/R\.?530/i.test(an7)) k7 = 'r530';
+      else if (/Meteor/i.test(an7)) k7 = 'meteor_s3';
+      else k7 = 'aim7';
+    }
+    if (k7 === 'meteor') k7 = 'meteor_s3';
+    if (k7 === 'aim7p') k7 = 'aim7';
+    addNeed(k7, presetL.aim7);
+  }
+  if (presetL.bombs > 0 && presetL.bomb) addNeed(presetL.bomb, presetL.bombs);
+  for (const gk of ['sdb', 'gbu31', 'gbu32', 'aasm', 'umpk500', 'umpk1500', 'ls6', 'kggb', 'jsow', 'spear3', 'b61_13']) {
+    if (presetL[gk] > 0) addNeed(gk, presetL[gk]);
+  }
+  if (presetL.rockets > 0) addNeed(presetL.rocketKind || (a.key === 'su25sm3' ? 's8kom' : 'hydra70'), presetL.rockets);
+  if (presetL.vikhr > 0) addNeed('vikhr', presetL.vikhr);
+  if (presetL.agm > 0) {
+    const isKab = presetL.agmKind === 'kab500' || (a.ammoNames && /KAB-500/i.test(a.ammoNames.agm || ''));
+    addNeed(isKab ? 'kab500' : 'agm', presetL.agm);
+  }
+  if (presetL.kh29 > 0) addNeed('kh29', presetL.kh29);
+  if (presetL.slamer > 0) addNeed('slamer', presetL.slamer);
+  if (presetL.kh31p > 0) addNeed('kh31p', presetL.kh31p);
+  if (presetL.aargm > 0) addNeed('aargm', presetL.aargm);
+  if (presetL.kh59 > 0) addNeed('kh59', presetL.kh59);
+  for (const ck of ['kh69', 'scalp', 'jassm', 'lrasm', 'cheonryong', 'taurus']) {
+    if (presetL[ck] > 0) addNeed(ck, presetL[ck]);
+  }
+  if (presetL.kh47 > 0) addNeed('kh47', presetL.kh47);
+  if (presetL.ashm > 0) addNeed('ashm', presetL.ashm);
+  if (hasDropTank) addNeed('droptank', 2);
+
+  // 내부창/특수창 우선 배치 -> 이후 제약이 가장 엄격한 무장부터(희소 파일런 우선) 대칭 매칭
+  const orderedStations = schema.stations.slice().sort((s1, s2) => {
+    const zRank = (z) => (z === 'special' ? 0 : z === 'internal' ? 1 : 2);
+    const dz = zRank(s1.zone) - zRank(s2.zone);
+    if (dz !== 0) return dz;
+    return Math.abs(s1.arm) - Math.abs(s2.arm);
+  });
+
+  const baseOrder = [
+    'dual_eml', 'admm', 'bmlu', 'tls_pod', 'tls_raven', 'mpbm', 'x40tls', 'raven_plsl', 'uav45', 'gunPod',
+    'kh47', 'taurus', 'cheonryong', 'scalp', 'jassm', 'lrasm', 'kh69', 'kh59', 'ashm',
+    'b61_13', 'umpk1500', 'fab1500', 'gbu31', 'jsow', 'cbu105', 'pbk500u', 'cbu87', 'rbk500', 'mk84', 'mk83',
+    'slamer', 'kh29', 'aargm', 'kh31p', 'kab500', 'agm', 'vikhr', 's8kom', 'hydra70',
+    'kggb', 'gbu32', 'aasm', 'umpk500', 'ls6', 'spear3', 'sdb',
+    'qaam', 'iris_t', 'pl10', 'pl5e', 'mica_ir', 'magic2', 'r73', 'r60m', 'aim9m', 'aim9',
+    'r37', 'meteor_s3', 'r27er', 'r3r', 'super530d', 'r530', 'aim7', 'r27et', 'aim54', 'aim260', 'darkfire', 'pl17', 'meteor', 'pl15', 'pl12', 'mica_em', 'r77_1', 'aim120',
+    'droptank',
+  ];
+
+  const used = new Set();
+  for (const st of orderedStations) {
+    if (st.locked) { used.add(st.id); continue; }
+    if (st.requiredChoice) {
+      const matchOpt = st.options.find((o) => (need[o.wpnId] || 0) > 0) || st.options[0];
+      selMap[st.id] = matchOpt.key;
+      if (need[matchOpt.wpnId]) need[matchOpt.wpnId] = Math.max(0, need[matchOpt.wpnId] - matchOpt.qty);
+      used.add(st.id);
+    }
+  }
+
+  // 남은 필요 무장 중 장착 가능한 스테이션이 가장 적은(희소한) 무장부터 순차 배치
+  const pendingWpns = baseOrder.filter((wId) => (need[wId] || 0) > 0);
+  while (pendingWpns.length > 0) {
+    let bestIdx = 0;
+    let bestScore = Infinity;
+    for (let i = 0; i < pendingWpns.length; i++) {
+      const wId = pendingWpns[i];
+      const rem = need[wId] || 0;
+      const availSts = schema.stations.filter((st) => !used.has(st.id) && st.options.some((o) => o.wpnId === wId));
+      const maxCap = availSts.reduce((acc, st) => acc + Math.max(0, ...st.options.filter((o) => o.wpnId === wId).map((o) => o.qty)), 0);
+      const slack = maxCap - rem;
+      const score = slack * 100 + availSts.length * 5 + i * 0.01;
+      if (score < bestScore) { bestScore = score; bestIdx = i; }
+    }
+    const wId = pendingWpns.splice(bestIdx, 1)[0];
+    let rem = need[wId] || 0;
+    if (rem <= 0) continue;
+
+    const otherNeeded = new Set(pendingWpns.filter((ow) => (need[ow] || 0) > 0));
+    const candidates = schema.stations.filter((st) => !used.has(st.id) && st.options.some((o) => o.wpnId === wId));
+    const preferOuter = ['aim9', 'aim9m', 'iris_t', 'r73', 'r60m', 'mica_ir', 'magic2', 'pl10', 'pl5e'].includes(wId);
+    candidates.sort((s1, s2) => {
+      const z1 = s1.zone === 'internal' ? 0 : 1;
+      const z2 = s2.zone === 'internal' ? 0 : 1;
+      if (z1 !== z2) return z1 - z2;
+      // 다른 필요 무장과 경합이 적은 스테이션을 우선 사용
+      const c1 = s1.options.filter((o) => otherNeeded.has(o.wpnId)).length;
+      const c2 = s2.options.filter((o) => otherNeeded.has(o.wpnId)).length;
+      if (c1 !== c2) return c1 - c2;
+      const da = Math.abs(s1.arm) - Math.abs(s2.arm);
+      return preferOuter ? -da : da;
+    });
+    for (const st of candidates) {
+      if (rem <= 0) break;
+      const matchingOpts = st.options.filter((o) => o.wpnId === wId).sort((o1, o2) => o2.qty - o1.qty);
+      const exactOrUnder = matchingOpts.find((o) => o.qty <= rem) || matchingOpts[matchingOpts.length - 1];
+      if (!exactOrUnder) continue;
+      selMap[st.id] = exactOrUnder.key;
+      rem = Math.max(0, rem - exactOrUnder.qty);
+      used.add(st.id);
+    }
+    need[wId] = rem;
+  }
+
+  return selMap;
+}
+
+// 파일런 선택 맵 -> 기존 makePlayer / loadoutStores / HUD 완벽 호환 로드아웃 객체 + 물리 메타(_pylonMeta) 컴파일
+function compilePylonLoadout(ac, selections, mission) {
+  const a = typeof ac === 'string' ? AIRCRAFT[ac] : ac;
+  const schema = getPylonSchema(a, mission);
+  const L = {
+    aim9: 0, aim120: 0, aim7: 0,
+    bombs: 0, bomb: null, bombArms: [],
+    sdb: 0, gbu31: 0, gbu32: 0, aasm: 0, umpk500: 0, umpk1500: 0, ls6: 0, kggb: 0, jsow: 0, spear3: 0, b61_13: 0,
+    rockets: 0, rocketKind: null,
+    vikhr: 0, agm: 0, agmKind: null, kh29: 0, slamer: 0, kh31p: 0, aargm: 0,
+    kh59: 0, kh69: 0, scalp: 0, jassm: 0, lrasm: 0, cheonryong: 0, taurus: 0,
+    kh47: 0, ashm: 0,
+    admm: 0, bmlu: 0, mpbm: 0, uav45: 0, uavType: null,
+    torpedo: 0, asroc: 0,
+    gunPod: (a.key === 'f35c' || a.key === 'f35b' || a.key === 'f35b_eur') ? false : undefined,
+    hasRailgun: false, railgunSpec: null, hasTls: false,
+    hasIepws: a.key === 'adfx02' ? false : undefined,
+    externalStrike: false, ac130: false,
+    _isCustomPylon: true,
+  };
+
+  if (a.key === 'ac130') {
+    L.ac130 = true; L.c105 = 50; L.c40 = 1200; L.gun = 2500; L.cm = 150;
+  }
+
+  const pylonItems = [];
+  const variantAmmo = { bomb: {}, glide: {}, cruise: {}, arm: {}, agm: {}, ir: {}, arh: {}, bvr: {} };
+  let dropTankCount = 0;
+  let externalStoreCount = 0;
+  let externalRcsPenalty = 0;
+  let totalLb = 0;
+  let netMomentLb = 0;
+  let totalCdA = 0;
+
+  const mutexRes = enforcePylonMutualExclusion(a, selections, null, mission);
+  const effSelections = mutexRes.selections;
+  for (const st of schema.stations) {
+    const optIdx = resolvePylonOptIdx(st, effSelections ? effSelections[st.id] : undefined);
+    let opt = st.options[optIdx] || st.options[0];
+    if (st.requiredChoice && (!opt || opt.wpnId === 'empty')) {
+      opt = st.options.find((o) => o.wpnId !== 'empty') || st.options[0];
+    }
+    if (!opt || opt.wpnId === 'empty' || opt.qty <= 0) continue;
+
+    const meta = getPylonOptMeta(a, opt.wpnId, opt.qty);
+    const isExt = st.zone === 'external';
+    const effArm = st.zone === 'internal' ? Math.sign(st.arm || 0) * Math.min(Math.abs(st.arm || 0), 0.18) : st.arm;
+    const effCdA = isExt ? meta.cdA : 0;
+
+    totalLb += meta.totalLb;
+    netMomentLb += meta.totalLb * effArm;
+    totalCdA += effCdA;
+    if (isExt) {
+      externalStoreCount++;
+      externalRcsPenalty += meta.rcsPen;
+    }
+
+    pylonItems.push({
+      stationId: st.id,
+      wpnId: opt.wpnId,
+      resolvedKey: meta.resolvedKey || opt.wpnId,
+      cat: meta.cat,
+      qty: opt.qty,
+      maxQty: opt.qty,
+      arm: effArm,
+      zone: st.zone,
+      unitLb: meta.unitLb,
+      unitCdA: opt.qty > 0 ? (effCdA / opt.qty) : 0,
+      unitRcsPen: isExt && opt.qty > 0 ? (meta.rcsPen / opt.qty) : 0,
+    });
+
+    switch (meta.cat) {
+      case 'droptank':
+        dropTankCount += opt.qty;
+        break;
+      case 'gunPod':
+        L.gunPod = true;
+        break;
+      case 'ir':
+        L.aim9 += opt.qty;
+        if (!L.aim9Type && (opt.wpnId !== 'aim9' || meta.resolvedKey !== 'aim9')) L.aim9Type = meta.resolvedKey !== 'aim9' && WPN[meta.resolvedKey] ? meta.resolvedKey : opt.wpnId;
+        variantAmmo.ir[meta.resolvedKey] = (variantAmmo.ir[meta.resolvedKey] || 0) + opt.qty;
+        break;
+      case 'arh':
+        L.aim120 += opt.qty;
+        if (!L.aim120Type) {
+          if (meta.resolvedKey && meta.resolvedKey !== 'aim120' && WPN[meta.resolvedKey]) L.aim120Type = meta.resolvedKey;
+          else if (opt.wpnId !== 'aim120') L.aim120Type = opt.wpnId;
+        }
+        variantAmmo.arh[meta.resolvedKey] = (variantAmmo.arh[meta.resolvedKey] || 0) + opt.qty;
+        break;
+      case 'bvr':
+        L.aim7 += opt.qty;
+        if (!L.aim7Type && (opt.wpnId !== 'aim7' || meta.resolvedKey !== 'aim7')) L.aim7Type = meta.resolvedKey;
+        variantAmmo.bvr[meta.resolvedKey] = (variantAmmo.bvr[meta.resolvedKey] || 0) + opt.qty;
+        break;
+      case 'bomb':
+        L.bombs += opt.qty;
+        if (!L.bomb) L.bomb = opt.wpnId;
+        for (let bi = 0; bi < opt.qty; bi++) L.bombArms.push(Math.abs(effArm));
+        variantAmmo.bomb[opt.wpnId] = (variantAmmo.bomb[opt.wpnId] || 0) + opt.qty;
+        break;
+      case 'glide':
+        L[opt.wpnId] = (L[opt.wpnId] || 0) + opt.qty;
+        variantAmmo.glide[opt.wpnId] = (variantAmmo.glide[opt.wpnId] || 0) + opt.qty;
+        break;
+      case 'rocket':
+        L.rockets += opt.qty;
+        L.rocketKind = opt.wpnId;
+        break;
+      case 'agm':
+        L.agm += opt.qty;
+        variantAmmo.agm.agm = (variantAmmo.agm.agm || 0) + opt.qty;
+        break;
+      case 'kab500':
+        L.agm += opt.qty;
+        L.agmKind = 'kab500';
+        variantAmmo.agm.kab500 = (variantAmmo.agm.kab500 || 0) + opt.qty;
+        break;
+      case 'kh29':
+        L.kh29 += opt.qty;
+        break;
+      case 'slamer':
+        L.slamer += opt.qty;
+        break;
+      case 'vikhr':
+        L.vikhr += opt.qty;
+        break;
+      case 'arm':
+        L[opt.wpnId] = (L[opt.wpnId] || 0) + opt.qty;
+        variantAmmo.arm[opt.wpnId] = (variantAmmo.arm[opt.wpnId] || 0) + opt.qty;
+        break;
+      case 'kh59':
+        L.kh59 += opt.qty;
+        break;
+      case 'cruise':
+        L[opt.wpnId] = (L[opt.wpnId] || 0) + opt.qty;
+        variantAmmo.cruise[opt.wpnId] = (variantAmmo.cruise[opt.wpnId] || 0) + opt.qty;
+        break;
+      case 'kh47':
+        L.kh47 += opt.qty;
+        break;
+      case 'ashm':
+        L.ashm += opt.qty;
+        break;
+      case 'admm':
+        L.admm += opt.qty;
+        break;
+      case 'dual_eml':
+        L.hasRailgun = true;
+        if (typeof CFA44_EML_SPEC !== 'undefined') L.railgunSpec = CFA44_EML_SPEC;
+        break;
+      case 'railgun_fixed':
+        L.hasRailgun = true;
+        if (a.key === 'x02s' && typeof X02S_EML_SPEC !== 'undefined') L.railgunSpec = X02S_EML_SPEC;
+        break;
+      case 'bmlu':
+        L.bmlu += opt.qty;
+        break;
+      case 'mpbm':
+        L.mpbm += opt.qty;
+        break;
+      case 'tls_pod':
+        L.hasTls = true;
+        L.hasIepws = true;
+        break;
+      case 'tls_raven':
+        L.hasTls = true;
+        break;
+      case 'uav45':
+        L.uav45 += opt.qty;
+        break;
+      case 'x40tls':
+        L.uav45 += opt.qty;
+        L.uavType = 'x40tls';
+        break;
+      case 'raven_plsl':
+        L.uav45 += opt.qty;
+        L.uavType = 'raven_plsl';
+        break;
+      case 'torpedo':
+        L.torpedo += opt.qty;
+        break;
+      case 'asroc':
+        L.asroc += opt.qty;
+        break;
+      default:
+        break;
+    }
+  }
+
+  // 스텔스 기체 외부 무장(Beast Mode) 동적 RCS 계산
+  const baseStealth = a.stealthLock || 0;
+  let dynStealthLock = baseStealth;
+  if (baseStealth > 0 && externalStoreCount > 0) {
+    L.externalStrike = true;
+    const capPen = a.externalStealthPenalty || Math.max(12000, baseStealth * 2.2);
+    dynStealthLock = baseStealth + Math.min(capPen, externalRcsPenalty);
+  }
+
+  L._pylonMeta = {
+    acKey: a.key,
+    mission: Number(mission || 1),
+    selections: Object.assign({}, selections || {}),
+    pylonItems,
+    variantAmmo,
+    dropTankCount,
+    extFuelMax: dropTankCount * PYLON_DROP_TANK_FUEL_LB,
+    externalStoreCount,
+    externalRcsPenalty: baseStealth > 0 ? Math.max(0, dynStealthLock - baseStealth) : 0,
+    dynStealthLock,
+    totalLb,
+    netMomentLb,
+    totalCdA,
+  };
+  return L;
+}
+
+// 커스텀 파일런 로드아웃의 간결한 요약 문자열 (격납고 카드/툴팁 공용)
+function customPylonSummary(ac, L) {
+  if (!L) return 'EMPTY';
+  const base = typeof loadoutLabel === 'function' ? loadoutLabel(L, ac) : '';
+  const dtCnt = (L._pylonMeta && L._pylonMeta.dropTankCount) || 0;
+  const dtStr = dtCnt > 0 ? ` + ⛽드롭탱크 x${dtCnt}` : '';
+  return (base || '기총 전용 · 경량') + dtStr;
+}
+
+// =====================================================================
+// 모든 설명 텍스트에서 「...」 내부 괄호를 제외한 모든 괄호(...) 일괄 제거
+// (확장 기체·무장·적기 도감·훈련장·튜토리얼·난이도·기체 특성 설명 포함)
+// =====================================================================
+function stripOuterParentheses(str) {
+  if (typeof str !== 'string') return str;
+  const saved = [];
+  let s = str.replace(/「[^」]*」/g, (m) => {
+    saved.push(m);
+    return `__CB_${saved.length - 1}__`;
+  });
+  let prev;
+  do {
+    prev = s;
+    s = s.replace(/[ \t]*\([^()]*\)/g, '');
+  } while (s !== prev);
+  s = s.replace(/__CB_(\d+)__/g, (_, i) => saved[+i]);
+  return s.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;!?])/g, '$1').trim();
+}
+
+(function sanitizeAllDescriptionsKeepCornerBrackets() {
+  const clean = stripOuterParentheses;
+
+  if (typeof AIRCRAFT !== 'undefined') {
+    for (const k in AIRCRAFT) {
+      const a = AIRCRAFT[k];
+      if (!a) continue;
+      if (a.desc) a.desc = clean(a.desc);
+      if (a.special) a.special = clean(a.special);
+      if (a.turret && a.turret.fullName) a.turret.fullName = clean(a.turret.fullName);
+    }
+  }
+
+  if (typeof AC_FLAVOR !== 'undefined') {
+    for (const k in AC_FLAVOR) {
+      if (Array.isArray(AC_FLAVOR[k])) {
+        AC_FLAVOR[k] = AC_FLAVOR[k].map(clean);
+      }
+    }
+  }
+
+  if (typeof WPN_FLAVOR !== 'undefined') {
+    for (const k in WPN_FLAVOR) {
+      const wf = WPN_FLAVOR[k];
+      if (!wf) continue;
+      if (wf.title) wf.title = clean(wf.title);
+      if (wf.sub) wf.sub = clean(wf.sub);
+      if (Array.isArray(wf.lines)) wf.lines = wf.lines.map(clean);
+    }
+  }
+
+  if (typeof ENEMY_ENCYCLOPEDIA !== 'undefined') {
+    for (const mKey in ENEMY_ENCYCLOPEDIA) {
+      const arr = ENEMY_ENCYCLOPEDIA[mKey];
+      if (!Array.isArray(arr)) continue;
+      for (const entry of arr) {
+        if (!entry) continue;
+        if (entry.name) entry.name = clean(entry.name);
+        if (entry.unit) entry.unit = clean(entry.unit);
+        if (entry.role) entry.role = clean(entry.role);
+        if (entry.specs) entry.specs = clean(entry.specs);
+        if (Array.isArray(entry.lines)) entry.lines = entry.lines.map(clean);
+        if (Array.isArray(entry.weapons)) {
+          for (const w of entry.weapons) {
+            if (!w) continue;
+            if (w.label) w.label = clean(w.label);
+            if (w.sub) w.sub = clean(w.sub);
+            if (Array.isArray(w.lines)) w.lines = w.lines.map(clean);
+          }
+        }
+      }
+    }
+  }
+
+  if (typeof TRAINING_COURSES !== 'undefined' && Array.isArray(TRAINING_COURSES)) {
+    for (const c of TRAINING_COURSES) {
+      if (!c) continue;
+      if (c.title) c.title = clean(c.title);
+      if (c.sub) c.sub = clean(c.sub);
+      if (c.brief) c.brief = clean(c.brief);
+      if (Array.isArray(c.steps)) {
+        for (const st of c.steps) {
+          if (!st) continue;
+          if (st.title) st.title = clean(st.title);
+          if (st.desc) st.desc = clean(st.desc);
+          if (st.tip) st.tip = clean(st.tip);
+          if (st.guideText) st.guideText = clean(st.guideText);
+        }
+      }
+    }
+  }
+
+  if (typeof TUTORIAL_DEFS !== 'undefined') {
+    for (const k in TUTORIAL_DEFS) {
+      const td = TUTORIAL_DEFS[k];
+      if (!td) continue;
+      if (td.title) td.title = clean(td.title);
+      if (td.sub) td.sub = clean(td.sub);
+      if (Array.isArray(td.steps)) {
+        for (const st of td.steps) {
+          if (!st) continue;
+          if (st.title) st.title = clean(st.title);
+          if (st.text) st.text = clean(st.text);
+          if (st.desc) st.desc = clean(st.desc);
+        }
+      }
+    }
+  }
+
+  if (typeof DIFFICULTIES !== 'undefined') {
+    for (const k in DIFFICULTIES) {
+      const d = DIFFICULTIES[k];
+      if (d && d.desc) d.desc = clean(d.desc);
+    }
+  }
+
+  if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+    for (const k in THROTTLE_AIRBRAKE_PROFILE) {
+      const p = THROTTLE_AIRBRAKE_PROFILE[k];
+      if (p && p.desc) p.desc = clean(p.desc);
+    }
+  }
+
+  if (typeof GUN_BALLISTICS_SPEC !== 'undefined') {
+    for (const k in GUN_BALLISTICS_SPEC) {
+      const g = GUN_BALLISTICS_SPEC[k];
+      if (g && g.desc) g.desc = clean(g.desc);
+    }
+  }
+
+  if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+    for (const k in SPEED_AGILITY_PROFILE) {
+      const s = SPEED_AGILITY_PROFILE[k];
+      if (s && s.label) s.label = clean(s.label);
+    }
+  }
+
+  if (typeof SP_CAMPAIGN_PROLOGUE !== 'undefined' && Array.isArray(SP_CAMPAIGN_PROLOGUE)) {
+    for (const para of SP_CAMPAIGN_PROLOGUE) {
+      if (Array.isArray(para)) {
+        for (let i = 0; i < para.length; i++) {
+          if (typeof para[i] === 'string') para[i] = clean(para[i]);
+        }
+      }
+    }
+  }
+
+  if (typeof SP_MISSION_META !== 'undefined') {
+    for (const k in SP_MISSION_META) {
+      const m = SP_MISSION_META[k];
+      if (!m) continue;
+      if (m.title) m.title = clean(m.title);
+      if (m.sub) m.sub = clean(m.sub);
+      if (m.desc) m.desc = clean(m.desc);
+      if (m.brief) m.brief = clean(m.brief);
+    }
+  }
+
+  if (typeof TU22_TURRET_SPEC !== 'undefined' && TU22_TURRET_SPEC && TU22_TURRET_SPEC.fullName) {
+    TU22_TURRET_SPEC.fullName = clean(TU22_TURRET_SPEC.fullName);
+  }
+
+  if (typeof DROP_TANK_SPEC !== 'undefined' && DROP_TANK_SPEC && DROP_TANK_SPEC.name) {
+    DROP_TANK_SPEC.name = clean(DROP_TANK_SPEC.name);
+  }
+
+  if (typeof AC130_WEAPONS_SPEC !== 'undefined') {
+    for (const k in AC130_WEAPONS_SPEC) {
+      const w = AC130_WEAPONS_SPEC[k];
+      if (!w) continue;
+      if (w.name) w.name = clean(w.name);
+      if (w.desc) w.desc = clean(w.desc);
+    }
+  }
+})();
+
+// =====================================================================
+// 통합 시스템·물리·무장 상성 프로필 (PD 노치 게이트 / 조파항력 / 고받음각 유도항력 / 5대 표적 상성)
+// =====================================================================
+
+// 1) 기체별 펄스 도플러(PD) 레이더 세대 및 노치 속도 게이트(m/s)
+// 기계식 PD 레이더도 지상 클러터는 제거하지만 제로-도플러 필터 폭(notchGateMs)이 넓고,
+// PESA -> AESA -> 가상기 순으로 도플러 분해능이 정밀해져 노치 게이트가 좁아진다.
+// 표적의 시선 접근속도(|rangeRate|)가 notchGateMs 이내로 들어가면 RWS·TWS·STT 모두에서 완전히 소거된다.
+const RADAR_PROFILE = {
+  // 구형 기계식 PD 레이더 (넓은 제로-도플러 노치 게이트: 34~46 m/s)
+  su24:      { gen: 'MECH', radar: 'Orion-A',       notchGateMs: 46, notchBlockT: 2.8 },
+  tu22:      { gen: 'MECH', radar: 'PN-AD Leninets',notchGateMs: 44, notchBlockT: 2.8 },
+  b1b:       { gen: 'MECH', radar: 'AN/APQ-164',    notchGateMs: 42, notchBlockT: 2.6 },
+  su27:      { gen: 'MECH', radar: 'N001 Mech',     notchGateMs: 40, notchBlockT: 2.6 },
+  '27':      { gen: 'MECH', radar: 'N001 Mech',     notchGateMs: 40, notchBlockT: 2.6 },
+  su33:      { gen: 'MECH', radar: 'N001K',         notchGateMs: 38, notchBlockT: 2.5 },
+  '33':      { gen: 'MECH', radar: 'N001K',         notchGateMs: 38, notchBlockT: 2.5 },
+  f16:       { gen: 'MECH', radar: 'AN/APG-68',     notchGateMs: 36, notchBlockT: 2.4 },
+  '16':      { gen: 'MECH', radar: 'AN/APG-68',     notchGateMs: 36, notchBlockT: 2.4 },
+  mig29smt:  { gen: 'MECH', radar: 'Zhuk-ME',       notchGateMs: 35, notchBlockT: 2.4 },
+  f15:       { gen: 'MECH', radar: 'AN/APG-70',     notchGateMs: 32, notchBlockT: 2.2 },
+  '15':      { gen: 'MECH', radar: 'AN/APG-70',     notchGateMs: 32, notchBlockT: 2.2 },
+  // PESA 위상배열 PD 레이더 (중간 노치 게이트: 22~28 m/s)
+  su34:      { gen: 'PESA', radar: 'V004 Sh-141',   notchGateMs: 28, notchBlockT: 2.0 },
+  '34':      { gen: 'PESA', radar: 'V004 Sh-141',   notchGateMs: 28, notchBlockT: 2.0 },
+  mig31:     { gen: 'PESA', radar: 'Zaslon-M',      notchGateMs: 24, notchBlockT: 1.9 },
+  mig31k:    { gen: 'PESA', radar: 'Zaslon-M',      notchGateMs: 24, notchBlockT: 1.9 },
+  '31':      { gen: 'PESA', radar: 'Zaslon-M',      notchGateMs: 24, notchBlockT: 1.9 },
+  su35:      { gen: 'PESA', radar: 'Irbis-E',       notchGateMs: 22, notchBlockT: 1.8 },
+  '35':      { gen: 'PESA', radar: 'Irbis-E',       notchGateMs: 22, notchBlockT: 1.8 },
+  // 현대 AESA 능동전자주사 레이더 (좁은 고정밀 도플러 게이트: 11~17 m/s)
+  f16v:      { gen: 'AESA', radar: 'AN/APG-83',     notchGateMs: 17, notchBlockT: 1.5 },
+  f18:       { gen: 'AESA', radar: 'AN/APG-79',     notchGateMs: 16, notchBlockT: 1.5 },
+  '18':      { gen: 'AESA', radar: 'AN/APG-79',     notchGateMs: 16, notchBlockT: 1.5 },
+  ea18g:     { gen: 'AESA', radar: 'AN/APG-79',     notchGateMs: 16, notchBlockT: 1.5 },
+  rafale:    { gen: 'AESA', radar: 'RBE2-AA',       notchGateMs: 16, notchBlockT: 1.5 },
+  kf21:      { gen: 'AESA', radar: 'Hanwha AESA',   notchGateMs: 16, notchBlockT: 1.5 },
+  kf21_b2:   { gen: 'AESA', radar: 'Hanwha AESA',   notchGateMs: 16, notchBlockT: 1.5 },
+  ef2000:    { gen: 'AESA', radar: 'CAPTOR-E',      notchGateMs: 15, notchBlockT: 1.4 },
+  f15ex:     { gen: 'AESA', radar: 'AN/APG-82',     notchGateMs: 14, notchBlockT: 1.4 },
+  j20:       { gen: 'AESA', radar: 'Type 1475 AESA',notchGateMs: 14, notchBlockT: 1.4 },
+  rafale_f5: { gen: 'AESA', radar: 'RBE2-XG',       notchGateMs: 13, notchBlockT: 1.3 },
+  kf21_b3:   { gen: 'AESA', radar: 'Hanwha AESA+',  notchGateMs: 13, notchBlockT: 1.3 },
+  f35c:      { gen: 'AESA', radar: 'AN/APG-81',     notchGateMs: 13, notchBlockT: 1.3 },
+  f35b:      { gen: 'AESA', radar: 'AN/APG-81',     notchGateMs: 13, notchBlockT: 1.3 },
+  f35c_nuke: { gen: 'AESA', radar: 'AN/APG-81',     notchGateMs: 13, notchBlockT: 1.3 },
+  su57:      { gen: 'AESA', radar: 'N036 Byelka',   notchGateMs: 13, notchBlockT: 1.3 },
+  '57':      { gen: 'AESA', radar: 'N036 Byelka',   notchGateMs: 13, notchBlockT: 1.3 },
+  f22:       { gen: 'AESA', radar: 'AN/APG-77',     notchGateMs: 11, notchBlockT: 1.2 },
+  '22':      { gen: 'AESA', radar: 'AN/APG-77',     notchGateMs: 11, notchBlockT: 1.2 },
+  // 가상 최첨단 기체 (초협대역 코히어런트 도플러 게이트: 8~10 m/s)
+  adfx02:    { gen: 'AESA', radar: 'MORGAN AESA',   notchGateMs: 10, notchBlockT: 1.1 },
+  cfa44:     { gen: 'AESA', radar: 'NOSFERATU AESA',notchGateMs: 10, notchBlockT: 1.1 },
+  pwmk1:     { gen: 'AESA', radar: 'CORDIUM AESA',  notchGateMs: 9,  notchBlockT: 1.0 },
+  x40:       { gen: 'AESA', radar: 'NIGHTMARE AESA',notchGateMs: 8,  notchBlockT: 1.0 },
+  'X40':     { gen: 'AESA', radar: 'NIGHTMARE AESA',notchGateMs: 8,  notchBlockT: 1.0 },
+  // 비레이더/지상공격 전용기
+  a10:       { gen: 'NONE', radar: 'NONE',          notchGateMs: 45, notchBlockT: 2.8 },
+  ac130:     { gen: 'NONE', radar: 'NONE',          notchGateMs: 45, notchBlockT: 2.8 },
+  su25sm3:   { gen: 'NONE', radar: 'NONE',          notchGateMs: 45, notchBlockT: 2.8 },
+};
+function getRadarProfile(acOrKey) {
+  if (!acOrKey) return RADAR_PROFILE.f16;
+  const raw = typeof acOrKey === 'string'
+    ? acOrKey
+    : (acOrKey.key || acOrKey.ace || acOrKey.acKey || acOrKey.model || acOrKey.code || 'f16');
+  if (RADAR_PROFILE[raw]) return RADAR_PROFILE[raw];
+  const low = String(raw).toLowerCase();
+  return RADAR_PROFILE[low] || RADAR_PROFILE.f16;
+}
+
+// 2) 기체별 천음속 조파항력 장벽 프로필 (Mach 0.88~1.18 가우시안 피크)
+function getWaveDragProfile(acOrKey) {
+  const k = String(typeof acOrKey === 'string' ? acOrKey : ((acOrKey && acOrKey.key) || 'f16')).toLowerCase();
+  const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k]) || (typeof acOrKey === 'object' ? acOrKey : null);
+  if (k === 'x40' || k === 'pwmk1' || k === 'adfx02' || k === 'cfa44') return { peak: 0.014, supFloor: 0.006, center: 1.04, width: 0.11 };
+  if (k === 'f22' || k === 'su57' || k === 'j20' || k === 'ef2000' || k === 'kf21_b3' || (ac && ac.supercruise)) return { peak: 0.017, supFloor: 0.008, center: 1.03, width: 0.11 };
+  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'b1b') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
+  if (k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'j10c' || k === 'j16' || k === 'rafale' || k === 'rafale_f5' || k === 'kf21' || k === 'kf21_b2' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'mig29smt') {
+    return { peak: 0.044, supFloor: 0.018, center: 1.02, width: 0.12 };
+  }
+  if (k === 'f35c' || k === 'f35b' || k === 'f35c_nuke' || k === 'f18' || k === 'ea18g' || k === 'fa50' || k === 'su24' || k === 'su34') {
+    return { peak: 0.056, supFloor: 0.024, center: 1.02, width: 0.13 };
+  }
+  return { peak: 0.088, supFloor: 0.042, center: 0.98, width: 0.14 }; // 아음속 공격기 (A-10, Su-25SM3, AC-130)
+}
+
+// 3) 기체별 고받음각(>12°) 유도항력 및 에너지 손실 보정 계수
+function getHighAoaBleedMul(acOrKey) {
+  const k = String(typeof acOrKey === 'string' ? acOrKey : ((acOrKey && acOrKey.key) || 'f16')).toLowerCase();
+  // 지속선회 특화(낮은 고받음각 손실)
+  if (k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'fa50' || k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'kf21' || k === 'kf21_b2' || k === 'kf21_b3') return 0.86;
+  // 5세대/가상기 스러스트-벡터링 및 통합 동체 양력
+  if (k === 'f22' || k === 'su57' || k === 'x40' || k === 'pwmk1' || k === 'adfx02' || k === 'cfa44') return 0.90;
+  // LERX/고받음각 기동 특화(순간 기수 지향 우수, 대신 깊은 고받음각에서 에너지 급감)
+  if (k === 'f18' || k === 'ea18g' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'j16' || k === 'mig29smt' || k === 'f35c' || k === 'f35b' || k === 'f35c_nuke') return 1.18;
+  // 순수 델타·카나드(강한 와류 양력 + 고받음각 급감속 특성)
+  if (k === 'rafale' || k === 'rafale_f5' || k === 'ef2000' || k === 'j10c' || k === 'j20') return 1.24;
+  return 1.05;
+}
+
+// 4) 5대 표적 장갑 분류 및 공대지·순항·대레이더·대함 무장 상성 매트릭스
+// 분류: SOFT(트럭/차량/대공포) | RADAR(SAM/레이더) | ARMOR(전차/장갑차) | FORTIFIED(벙커/사일로/시설) | SHIP(함선/해상 보스)
+function getTargetArmorCategory(T) {
+  if (!T) return 'SOFT';
+  const k = String(T.kind || '').toLowerCase();
+  const nm = String(T.name || '').toLowerCase();
+  if (k === 'ship' || T.isSubPart) return 'SHIP';
+  if (k === 'sam' || k === 'radar' || nm.includes('radar') || nm.includes('sam') || nm.includes('레이더')) return 'RADAR';
+  if (k === 'silo' || k === 'bunker' || k === 'fortified' || nm.includes('bunker') || nm.includes('silo') || nm.includes('벙커') || nm.includes('사일로') || T.isStonehengePart || T.isChandelierPart) return 'FORTIFIED';
+  if (k === 'tank' || k === 'apc' || k === 'armor' || nm.includes('t-90') || nm.includes('전차') || nm.includes('장갑')) return 'ARMOR';
+  if (T.isXanxusPart) return 'FORTIFIED';
+  return 'SOFT';
+}
+
+const WEAPON_ARMOR_MATCHUP = {
+  // 소구경 활공폭탄 · 정밀유도폭탄
+  sdb:        { SOFT: 1.00, RADAR: 1.10, ARMOR: 1.15, FORTIFIED: 1.30, SHIP: 0.60 },
+  ls6:        { SOFT: 1.05, RADAR: 1.10, ARMOR: 1.15, FORTIFIED: 1.15, SHIP: 0.65 },
+  kggb:       { SOFT: 1.05, RADAR: 1.10, ARMOR: 1.10, FORTIFIED: 1.15, SHIP: 0.72 },
+  aasm:       { SOFT: 1.05, RADAR: 1.10, ARMOR: 1.15, FORTIFIED: 1.15, SHIP: 0.75 },
+  gbu32:      { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.10, FORTIFIED: 1.10, SHIP: 0.85 },
+  gbu31:      { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.10, FORTIFIED: 1.15, SHIP: 0.95 },
+  umpk500:    { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.05, FORTIFIED: 1.10, SHIP: 0.85 },
+  umpk1500:   { SOFT: 1.10, RADAR: 1.05, ARMOR: 1.15, FORTIFIED: 1.15, SHIP: 1.00 },
+  // 재래식 자유낙하 · 유도폭탄 · 확산탄
+  mk83:       { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.05, FORTIFIED: 1.00, SHIP: 0.85 },
+  mk84:       { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.10, FORTIFIED: 1.15, SHIP: 0.95 },
+  fab1500:    { SOFT: 1.10, RADAR: 1.05, ARMOR: 1.15, FORTIFIED: 1.15, SHIP: 1.00 },
+  kab500:     { SOFT: 1.05, RADAR: 1.10, ARMOR: 1.15, FORTIFIED: 1.10, SHIP: 0.85 },
+  cbu87:      { SOFT: 1.25, RADAR: 1.15, ARMOR: 1.10, FORTIFIED: 0.65, SHIP: 0.55 },
+  cbu105:     { SOFT: 1.10, RADAR: 1.15, ARMOR: 1.45, FORTIFIED: 0.70, SHIP: 0.75 },
+  rbk500:     { SOFT: 1.30, RADAR: 1.15, ARMOR: 1.15, FORTIFIED: 0.65, SHIP: 0.55 },
+  pbk500u:    { SOFT: 1.10, RADAR: 1.15, ARMOR: 1.50, FORTIFIED: 0.72, SHIP: 0.78 },
+  // 대전차 · 전술 공대지 미사일
+  vikhr:      { SOFT: 1.05, RADAR: 1.00, ARMOR: 1.55, FORTIFIED: 0.55, SHIP: 0.40 },
+  agm:        { SOFT: 1.00, RADAR: 1.05, ARMOR: 1.30, FORTIFIED: 0.95, SHIP: 0.85 },
+  kh29:       { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.15, FORTIFIED: 1.20, SHIP: 1.05 },
+  slamer:     { SOFT: 1.25, RADAR: 1.25, ARMOR: 1.20, FORTIFIED: 1.10, SHIP: 1.30 },
+  // 대레이더 미사일 (ARM)
+  kh31p:      { SOFT: 0.95, RADAR: 2.40, ARMOR: 0.75, FORTIFIED: 0.60, SHIP: 1.25 },
+  aargm:      { SOFT: 1.00, RADAR: 2.60, ARMOR: 0.85, FORTIFIED: 0.65, SHIP: 1.35 },
+  // 장거리 순항 · 극초음속 미사일
+  kh59:       { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.10, FORTIFIED: 1.15, SHIP: 1.00 },
+  kh69:       { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.10, FORTIFIED: 1.20, SHIP: 1.00 },
+  jassm:      { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.10, FORTIFIED: 1.20, SHIP: 1.05 },
+  scalp:      { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.10, FORTIFIED: 1.25, SHIP: 1.05 },
+  cheonryong: { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.10, FORTIFIED: 1.25, SHIP: 1.05 },
+  taurus:     { SOFT: 0.55, RADAR: 0.80, ARMOR: 0.95, FORTIFIED: 1.55, SHIP: 1.35 },
+  kh47:       { SOFT: 1.10, RADAR: 1.10, ARMOR: 1.15, FORTIFIED: 1.25, SHIP: 1.25 },
+  // 대함 전용 미사일
+  ashm:       { SOFT: 0.85, RADAR: 0.95, ARMOR: 0.85, FORTIFIED: 0.75, SHIP: 1.45 },
+  lrasm:      { SOFT: 0.85, RADAR: 0.95, ARMOR: 0.85, FORTIFIED: 0.75, SHIP: 1.55 },
+};
+
+// 폭격기·현대 전폭기·SVP-24 공격기 전용 CCRP 자동 투하 지원 판별 (전략: B-1B, Tu-22M3 / 전술·전폭: Su-24M, Su-34, F-15E/K/EX, J-16 / SVP-24: Su-25SM3)
+const CCRP_BOMBER_KEYS = { b1b: true, tu22: true, su24: true, su34: true, f15: true, f15ex: true, f15k: true, f15k_upg: true, j16: true, su25sm3: true };
+const CCRP_SPEC = {
+  qtyPresets: [1, 2, 4, 6, 8],
+  spacingPresets: [60, 120, 200],
+  defaultQty: 4,
+  defaultSpacing: 120,
+  minDropInterval: 0.12,
+  maxCrossMin: 165,
+  singleGateM: 38,
+};
+function isCcrpBomberAc(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  return !!(k && CCRP_BOMBER_KEYS[k]);
+}
+
+function getWeaponMatchupMul(wpnKey, T) {
+  if (!wpnKey || !T) return 1.0;
+  const k = String(wpnKey).toLowerCase();
+  const row = WEAPON_ARMOR_MATCHUP[k];
+  if (!row) return 1.0;
+  const cat = getTargetArmorCategory(T);
+  let mul = row[cat] != null ? row[cat] : 1.0;
+  // 대형 보스 부위(AAS/서브/잔서스/샹들리에/스톤헨지)에는 지나친 하향 보정이 걸리지 않도록 하한 0.85 보장
+  const isBossPart = !!(T.isAasPart || T.isSubPart || T.isXanxusPart || T.isChandelierPart || T.isStonehengePart);
+  if (isBossPart && mul < 0.85) mul = 0.85;
+  return mul;
+}
+
+// ============================================================================
+// [NATION TECH TREE] 신규 기체 7종(한국 5기 · 중국 2기) + PL-12 + 국가별 기체·무장 테크트리
+// ============================================================================
+
+// 1) 신규 중거리 능동 공대공 미사일: PL-12 (벽력-12 / SD-10, 중국 트리 중거리 BVR)
+WPN.pl12 = {
+  name: 'PL-12', seek: 'ARH', guid: 'APN',
+  massKg: 199, dryMassKg: 132, propMassKg: 67, lengthM: 3.93, diaM: 0.203,
+  thrustN: 24500, burn: 8.0,
+  gmax: 36, turn: 28, life: 95, minMach: 0.80,
+  cdSub: 0.24, cdTrans: 0.48, cdSup: 0.27, turnLoss: 0.0029,
+  fov: 24, gimbal: 32, pit: 9000, lb: 439, chaffMul: 0.50,
+  linkGuide: true, launchRange: 75000,
+  loft: { bands: [[24000, 0], [45000, 44000 * FT_M], [Infinity, 52000 * FT_M]], lead: 9000, climbT: 4.5 },
+};
+WPN_FLAVOR.pl12 = {
+  title: 'PL-12',
+  sub: '중거리 능동 레이더 유도 공대공 미사일 · ARH · 피트불 9km',
+  lines: [
+    'J-10C와 J-16의 표준 중거리 공중전 무장으로 운용되는 중국제 능동 레이더 유도 공대공 미사일.',
+    'AIM-120C 및 R-77-1에 대응하는 8.0초 단일 펄스 고체로켓과 고고도 로프트 탄도, 양방향 데이터링크 중간유도 및 9km 자체 능동 시커를 결합해 안정적인 BVR 명중률을 제공한다.',
+    '36G 기동 한계와 균형 잡힌 항력 특성 덕분에 PL-15 해금 이전 중국 트리 중거리 교전의 주력 미사일 역할을 충실히 수행한다.',
+    '별칭은 천둥과 번개를 뜻하는 「벽력-12(霹雳-12)」, 수출형 명칭은 「SD-10」.'
+  ],
+};
+WPN_FLAVOR['PL-12'] = WPN_FLAVOR.pl12;
+
+// 2) 대한민국 트리 신규 기체 5종: KF-5E → FA-50 → KF-16U → F-15K → F-15K 성능개량형
+// 2-1. KF-5E 제공호 (한국 기본 기체)
+AIRCRAFT.kf5e = {
+  key: 'kf5e', name: 'KF-5E 제공호', desc: '한국 트리 기본 경량 제공기 / 20mm 쌍열·경쾌한 롤·AIM-9M',
+  emptyLb: 9723, fuelLb: 4400,
+  wetN: 10000 * LBF, dryN: 7000 * LBF,
+  burnDry: (0.96 * 7000 / 3600) * 0.8, abMul: 2.6,
+  S: 17.28, cd0: 0.0205, k: 0.135,
+  clA: 0.076 * R2D, aStall: 19 * D2R, clMax: 1.48, maxAoA: 24 * D2R, fcsAoA: 23 * D2R,
+  pr: 52 * D2R, rr: 195 * D2R, yr: 26 * D2R,
+  fcsG: 7.5, structG: 10.5, hp: 92, gearH: 1.45,
+  gun: 560, gunName: '2x M39A2 20mm', gunRate: 50, gunDmg: 12, rwrDeg: 3.0,
+  ammoNames: { aim9: 'AIM-9M' },
+  loadouts: [
+    { aim120: 0, aim7: 0, aim9: 4, aim9Type: 'aim9m' },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] },
+  ],
+  loadouts2: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+  loadouts3: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+  loadouts4: [
+    { aim120: 0, aim7: 0, aim9: 4, aim9Type: 'aim9m', bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] },
+  ],
+};
+
+// 2-2. FA-50 Fighting Eagle (경공격·다목적 전술기 — 실기 고증: AIM-9M 단거리 IR + 정밀 공대지)
+AIRCRAFT.fa50 = {
+  key: 'fa50', name: 'FA-50', desc: '국산 경전투·공격기 / EL/M-2032 PD·AIM-9M·KGGB·AGM-65·JDAM',
+  emptyLb: 14260, fuelLb: 5800,
+  wetN: 17700 * LBF, dryN: 11000 * LBF,
+  burnDry: (0.82 * 11000 / 3600) * 0.8, abMul: 2.8,
+  S: 23.69, cd0: 0.0205, k: 0.125,
+  clA: 0.080 * R2D, aStall: 21 * D2R, clMax: 1.56, maxAoA: 27 * D2R, fcsAoA: 25 * D2R,
+  pr: 56 * D2R, rr: 182 * D2R, yr: 28 * D2R,
+  fcsG: 8.5, structG: 11.5, hp: 108, gearH: 1.55,
+  gun: 205, gunName: 'M197 20mm', rwrDeg: 2.2,
+  ammoNames: { aim9: 'AIM-9M' },
+  loadouts: [
+    { aim120: 0, aim7: 0, aim9: 4, aim9Type: 'aim9m' },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', agm: 4 },
+  ],
+  loadouts2: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', kggb: 2, agm: 4 },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', gbu32: 2, agm: 4 },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+  loadouts3: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', ashm: 2, agm: 2 },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', kggb: 4 },
+  ],
+  loadouts4: [
+    { aim120: 0, aim7: 0, aim9: 4, aim9Type: 'aim9m', kggb: 2, agm: 2 },
+  ],
+};
+
+// 2-3. KF-16U (대한민국 공군 AESA 성능개량 바이퍼)
+AIRCRAFT.kf16u = {
+  key: 'kf16u', name: 'KF-16U', desc: '한국 공군 AESA 개량형 / AN/APG-83 SABR·AIM-120C/D·SDB·KGGB',
+  emptyLb: 18600, fuelLb: 7000,
+  wetN: 30500 * LBF, dryN: 18800 * LBF,
+  burnDry: (0.76 * 18800 / 3600) * 0.8, abMul: 3.0,
+  S: 27.87, cd0: 0.020, k: 0.115,
+  clA: 0.08 * R2D, aStall: 20 * D2R, clMax: 1.65, maxAoA: 26 * D2R, fcsAoA: 25 * D2R,
+  pr: 58 * D2R, rr: 184 * D2R, yr: 30 * D2R,
+  fcsG: 9.5, structG: 12.5, hp: 118, gearH: 1.6,
+  gun: 511, gunName: 'M61A1', rwrDeg: 1.4,
+  maxStt: 3, sttPeriphery: 3.1, twsPenalty: 0.38, twsSalvoMax: 3,
+  aesaSpotJam: true, aesaSpotJamRange: [6000, 35000],
+  loadouts: [
+    { aim120: 6, aim7: 0, aim9: 2 },
+    { aim120: 4, aim7: 0, aim9: 4 },
+  ],
+  loadouts2: [
+    { aim120: 2, aim7: 0, aim9: 2, kggb: 4, aargm: 2 },
+    { aim120: 2, aim7: 0, aim9: 2, sdb: 8, aargm: 2 },
+    { aim120: 2, aim7: 0, aim9: 2, gbu32: 4, agm: 2 },
+  ],
+  loadouts3: [
+    { aim120: 2, aim7: 0, aim9: 2, ashm: 2, aargm: 2 },
+    { aim120: 2, aim7: 0, aim9: 2, kggb: 4 },
+  ],
+  loadouts4: [
+    { aim120: 4, aim7: 0, aim9: 2, kggb: 2, aargm: 2 },
+    { aim120: 4, aim7: 0, aim9: 2, sdb: 4 },
+  ],
+};
+
+// 2-4. F-15K Slam Eagle (대한민국 공군 주력 대형 전폭·제공기)
+AIRCRAFT.f15k = {
+  key: 'f15k', name: 'F-15K', desc: '슬램 이글 대형 다목적 전폭기 / F110 고추력·타이거아이 IRST·대폭장',
+  emptyLb: 32400, fuelLb: 13550,
+  wetN: 59000 * LBF, dryN: 35600 * LBF,
+  burnDry: (0.76 * 35600 / 3600) * 0.8, abMul: 3.0,
+  S: 56.5, cd0: 0.0152, k: 0.10,
+  clA: 0.085 * R2D, aStall: 17.5 * D2R, clMax: 1.52, maxAoA: 23 * D2R, fcsAoA: 21.5 * D2R,
+  pr: 46 * D2R, rr: 132 * D2R, yr: 24 * D2R,
+  fcsG: 9.0, structG: 12.0, hp: 175, gearH: 1.9,
+  gun: 512, gunName: 'M61A1', rwrDeg: 1.1,
+  hasIrst: true, maws: { range: 6500 },
+  maxStt: 3, sttPeriphery: 3.0, twsPenalty: 0.40, twsSalvoMax: 3,
+  loadouts: [
+    { aim120: 8, aim7: 0, aim9: 4 },
+    { aim120: 6, aim7: 2, aim9: 4 },
+  ],
+  loadouts2: [
+    { aim120: 4, aim7: 0, aim9: 2, taurus: 2, slamer: 2 },
+    { aim120: 4, aim7: 0, aim9: 2, slamer: 4, kggb: 2 },
+    { aim120: 4, aim7: 0, aim9: 2, taurus: 2, kggb: 4 },
+    { aim120: 4, aim7: 0, aim9: 2, sdb: 8, gbu31: 2 },
+    { aim120: 4, aim7: 0, aim9: 2, bomb: 'cbu105', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], aargm: 2 },
+  ],
+  loadouts3: [
+    { aim120: 4, aim7: 0, aim9: 2, slamer: 4, aargm: 2 },
+    { aim120: 4, aim7: 0, aim9: 2, taurus: 2, ashm: 2 },
+    { aim120: 4, aim7: 0, aim9: 2, ashm: 4, aargm: 2 },
+  ],
+  loadouts4: [
+    { aim120: 6, aim7: 0, aim9: 2, taurus: 2, slamer: 2 },
+    { aim120: 6, aim7: 0, aim9: 2, taurus: 2, kggb: 2 },
+    { aim120: 6, aim7: 0, aim9: 2, sdb: 8 },
+  ],
+};
+
+// 2-5. F-15K 성능개량형 (예정 개량 사양: AN/APG-82(V)1 AESA + AN/ALQ-250 EPAWSS + ADCP II)
+AIRCRAFT.f15k_upg = {
+  key: 'f15k_upg', name: 'F-15K 성능개량', desc: 'APG-82(V)1 AESA·EPAWSS 전자전·ADCP II / 타우러스·SLAM-ER 장거리 최강',
+  emptyLb: 32900, fuelLb: 14100,
+  wetN: 60000 * LBF, dryN: 36400 * LBF,
+  burnDry: (0.74 * 36400 / 3600) * 0.8, abMul: 3.0,
+  S: 56.5, cd0: 0.0148, k: 0.098,
+  clA: 0.086 * R2D, aStall: 18 * D2R, clMax: 1.56, maxAoA: 24 * D2R, fcsAoA: 22.5 * D2R,
+  pr: 48 * D2R, rr: 138 * D2R, yr: 26 * D2R,
+  fcsG: 9.2, structG: 12.5, hp: 190, gearH: 1.9,
+  gun: 512, gunName: 'M61A1', rwrDeg: 0.9,
+  hasIrst: true, maws: { range: 9000 },
+  maxStt: 4, sttPeriphery: 2.5, twsPenalty: 0.28, twsSalvoMax: 4,
+  aesaSpotJam: true, aesaSpotJamRange: [5000, 42000],
+  towedDecoy: typeof TOWED_DECOY_ALE50 !== 'undefined' ? TOWED_DECOY_ALE50 : undefined,
+  loadouts: [
+    { aim120: 12, aim120Type: 'aim120d', aim7: 0, aim9: 4, aim9Type: 'aim9' },
+    { aim120: 8, aim120Type: 'aim120d', aim7: 0, aim9: 4, aim9Type: 'aim9', sdb: 8 },
+  ],
+  loadouts2: [
+    { aim120: 6, aim7: 0, aim9: 2, taurus: 2, slamer: 4 },
+    { aim120: 6, aim7: 0, aim9: 2, taurus: 4, kggb: 4 },
+    { aim120: 6, aim7: 0, aim9: 2, sdb: 12, aargm: 2 },
+    { aim120: 6, aim7: 0, aim9: 2, bomb: 'cbu105', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2], taurus: 2 },
+  ],
+  loadouts3: [
+    { aim120: 6, aim7: 0, aim9: 2, taurus: 2, slamer: 4 },
+    { aim120: 6, aim7: 0, aim9: 2, taurus: 4, ashm: 4 },
+    { aim120: 6, aim7: 0, aim9: 2, ashm: 4, aargm: 4 },
+  ],
+  loadouts4: [
+    { aim120: 8, aim7: 0, aim9: 2, taurus: 2, slamer: 2, sdb: 8 },
+    { aim120: 8, aim7: 0, aim9: 2, taurus: 4, sdb: 8 },
+    { aim120: 8, aim7: 0, aim9: 4, kggb: 4 },
+  ],
+};
+
+// 3) 중국 트리 신규 기체 2종: J-10C (기본 기체) → J-16 → J-20
+// 3-1. Chengdu J-10C Vigorous Dragon (중국 기본 기체)
+AIRCRAFT.j10c = {
+  key: 'j10c', name: 'J-10C', desc: '중국 트리 기본 카나드-델타 다목적기 / AESA·PL-12·PL-10',
+  emptyLb: 21500, fuelLb: 9200,
+  wetN: 31900 * LBF, dryN: 20000 * LBF,
+  burnDry: (0.78 * 20000 / 3600) * 0.8, abMul: 3.0,
+  S: 33.1, cd0: 0.019, k: 0.112,
+  clA: 0.086 * R2D, aStall: 23 * D2R, clMax: 1.66, maxAoA: 30 * D2R, fcsAoA: 27 * D2R,
+  pr: 60 * D2R, rr: 170 * D2R, yr: 30 * D2R,
+  fcsG: 9.0, structG: 12.0, hp: 125, gearH: 1.75,
+  gun: 200, gunName: 'Type 23-3 23mm', gunRate: 45, gunDmg: 14, rwrDeg: 1.3,
+  hasIrst: true, maws: { range: 6500 },
+  maxStt: 3, sttPeriphery: 3.0, twsPenalty: 0.36, twsSalvoMax: 3,
+  ammoNames: { aim120: 'PL-12', aim9: 'PL-10' },
+  loadouts: [
+    { aim120: 4, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl10' },
+    { aim120: 4, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10' },
+  ],
+  loadouts2: [
+    { aim120: 2, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl10', ls6: 4 },
+    { aim120: 2, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl10', bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5], kh31p: 2 },
+  ],
+  loadouts3: [
+    { aim120: 2, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl10', ashm: 2, kh31p: 2 },
+    { aim120: 2, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl10', ls6: 4 },
+  ],
+  loadouts4: [
+    { aim120: 4, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl10', ls6: 2 },
+  ],
+};
+
+// 3-2. Shenyang J-16 (중국 쌍발 대형 다목적 전폭·제공기)
+AIRCRAFT.j16 = {
+  key: 'j16', name: 'J-16', desc: '대형 쌍발 다목적 전폭기 / 대형 AESA·PL-15·YJ-83K 대함·LS-6',
+  emptyLb: 39000, fuelLb: 20700,
+  wetN: 62000 * LBF, dryN: 39000 * LBF,
+  burnDry: (0.76 * 39000 / 3600) * 0.8, abMul: 3.0,
+  S: 62.0, cd0: 0.017, k: 0.102,
+  clA: 0.088 * R2D, aStall: 24 * D2R, clMax: 1.72, maxAoA: 34 * D2R, fcsAoA: 30 * D2R,
+  pr: 58 * D2R, rr: 142 * D2R, yr: 30 * D2R,
+  fcsG: 9.0, structG: 12.2, hp: 175, gearH: 1.95,
+  gun: 150, gunName: 'GSh-30-1 30mm', gunRate: 25, gunDmg: 22, rwrDeg: 1.1,
+  hasIrst: true, maws: { range: 7500 },
+  maxStt: 4, sttPeriphery: 2.8, twsPenalty: 0.30, twsSalvoMax: 4,
+  ammoNames: { aim120: 'PL-15', aim9: 'PL-10' },
+  loadouts: [
+    { aim120: 8, aim120Type: 'pl15', aim7: 0, aim9: 4, aim9Type: 'pl10' },
+    { aim120: 6, aim120Type: 'pl12', aim7: 0, aim9: 4, aim9Type: 'pl10' },
+  ],
+  loadouts2: [
+    { aim120: 4, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10', ls6: 6, kh31p: 2 },
+    { aim120: 4, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10', bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], kh31p: 2 },
+  ],
+  loadouts3: [
+    { aim120: 4, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10', ashm: 4, kh31p: 2 },
+    { aim120: 4, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10', ls6: 4, ashm: 2 },
+  ],
+  loadouts4: [
+    { aim120: 6, aim120Type: 'pl15', aim7: 0, aim9: 2, aim9Type: 'pl10', ls6: 4 },
+  ],
+};
+
+// 4) 신규 7기체 물리·BFM·스로틀·레이더 프로필 등록 (Physics 1 전 기체 커버리지 보장)
+if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+  SPEED_AGILITY_PROFILE.kf5e     = { band: 'MID',  label: '경량 초음속 롤·선회 특화', optKt: 405, bandHalfKt: 90,  peakMul: 1.24, lowFloor: 0.86, highFloor: 0.84, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.fa50     = { band: 'MID',  label: '경공격 민첩 선회 특화', optKt: 395, bandHalfKt: 90,  peakMul: 1.23, lowFloor: 0.88, highFloor: 0.84, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.kf16u    = { band: 'MID',  label: '중속 지속선회 특화', optKt: 435, bandHalfKt: 95,  peakMul: 1.26, lowFloor: 0.84, highFloor: 0.88, dragRelief: 0.18 };
+  SPEED_AGILITY_PROFILE.f15k     = { band: 'HIGH', label: '고속 에너지전 특화', optKt: 490, bandHalfKt: 110, peakMul: 1.22, lowFloor: 0.77, highFloor: 0.94, dragRelief: 0.15 };
+  SPEED_AGILITY_PROFILE.f15k_upg = { band: 'HIGH', label: '고속 에너지·스탠드오프 특화', optKt: 495, bandHalfKt: 112, peakMul: 1.23, lowFloor: 0.78, highFloor: 0.95, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.j10c     = { band: 'LOW',  label: '카나드-델타 순시 선회 특화', optKt: 390, bandHalfKt: 95,  peakMul: 1.24, lowFloor: 0.92, highFloor: 0.86, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.j16      = { band: 'LOW',  label: '쌍발 대형 플랭커 고받음각 특화', optKt: 375, bandHalfKt: 95,  peakMul: 1.23, lowFloor: 0.93, highFloor: 0.86, dragRelief: 0.15 };
+}
+if (typeof BFM_PROFILE !== 'undefined') {
+  BFM_PROFILE.kf5e     = { rateScore: 8.6, radiusScore: 8.4, energyScore: 7.4, cornerSpd: 210, style: 'TWO_CIRCLE' };
+  BFM_PROFILE.fa50     = { rateScore: 8.8, radiusScore: 8.6, energyScore: 7.8, cornerSpd: 205, style: 'TWO_CIRCLE' };
+  BFM_PROFILE.kf16u    = { rateScore: 9.7, radiusScore: 6.4, energyScore: 8.3, cornerSpd: 225, style: 'TWO_CIRCLE' };
+  BFM_PROFILE.f15k     = { rateScore: 7.5, radiusScore: 6.0, energyScore: 9.5, cornerSpd: 245, style: 'VERTICAL' };
+  BFM_PROFILE.f15k_upg = { rateScore: 7.8, radiusScore: 6.2, energyScore: 9.6, cornerSpd: 245, style: 'VERTICAL' };
+  BFM_PROFILE.j10c     = { rateScore: 9.1, radiusScore: 9.0, energyScore: 8.5, cornerSpd: 205, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.j16      = { rateScore: 8.2, radiusScore: 8.8, energyScore: 9.0, cornerSpd: 200, style: 'ONE_CIRCLE' };
+}
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.kf5e     = { thrUp: 0.62, thrDn: 0.65, sbIn: 1.35, sbOut: 2.10, desc: 'J85 쌍발 경량 터보젯(빠른 스풀업과 복부 스플릿 에어브레이크)' };
+  THROTTLE_AIRBRAKE_PROFILE.fa50     = { thrUp: 0.68, thrDn: 0.70, sbIn: 1.45, sbOut: 2.25, desc: 'F404-GE-102 디지털 FADEC(민첩한 경공격 추력 응답)' };
+  THROTTLE_AIRBRAKE_PROFILE.kf16u    = { thrUp: 0.66, thrDn: 0.66, sbIn: 1.15, sbOut: 2.00, desc: 'F100-PW-229 경량 단발(기민한 추력 변환 및 표준 에어브레이크)' };
+  THROTTLE_AIRBRAKE_PROFILE.f15k     = { thrUp: 0.54, thrDn: 0.57, sbIn: 1.25, sbOut: 2.05, desc: 'F110-GE-129 고추력 쌍발(강력한 에너지 회복과 대형 도살 에어브레이크)' };
+  THROTTLE_AIRBRAKE_PROFILE.f15k_upg = { thrUp: 0.58, thrDn: 0.62, sbIn: 1.30, sbOut: 2.15, desc: 'F110 개량 디지털 FADEC(EPAWSS 통합 대형 전폭기)' };
+  THROTTLE_AIRBRAKE_PROFILE.j10c     = { thrUp: 0.68, thrDn: 0.70, sbIn: 1.45, sbOut: 2.30, desc: 'WS-10B 단발 디지털 FADEC(카나드-델타 기민한 속도 제어)' };
+  THROTTLE_AIRBRAKE_PROFILE.j16      = { thrUp: 0.56, thrDn: 0.60, sbIn: 1.35, sbOut: 2.20, desc: 'WS-10B 쌍발 대형 전폭기(안정적 추력 응답 및 상면 에어브레이크)' };
+}
+if (typeof RADAR_PROFILE !== 'undefined') {
+  RADAR_PROFILE.kf5e     = { gen: 'MECH', radar: 'AN/APQ-159',      notchGateMs: 42, notchBlockT: 2.6 };
+  RADAR_PROFILE.fa50     = { gen: 'MECH', radar: 'EL/M-2032 PD',    notchGateMs: 32, notchBlockT: 2.2 };
+  RADAR_PROFILE.kf16u    = { gen: 'AESA', radar: 'AN/APG-83 SABR',  notchGateMs: 17, notchBlockT: 1.5 };
+  RADAR_PROFILE.f15k     = { gen: 'MECH', radar: 'AN/APG-63(V)1',   notchGateMs: 30, notchBlockT: 2.1 };
+  RADAR_PROFILE.f15k_upg = { gen: 'AESA', radar: 'AN/APG-82(V)1',   notchGateMs: 13, notchBlockT: 1.3 };
+  RADAR_PROFILE.j10c     = { gen: 'AESA', radar: 'KLJ-7A AESA',     notchGateMs: 16, notchBlockT: 1.5 };
+  RADAR_PROFILE.j16      = { gen: 'AESA', radar: 'Type 1475M AESA', notchGateMs: 14, notchBlockT: 1.4 };
+}
+
+// 5) 신규 7기체 도감(AC_FLAVOR)
+AC_FLAVOR.kf5e = [
+  '대한민국 공군이 대한항공 면허 생산으로 전력화해 수십 년간 한반도 영공 최전선 스크램블을 책임져 온 초음속 경량 전투기.',
+  '작고 날씬한 기체와 J85 쌍발 엔진, 2문의 20mm M39A2 기관포를 갖춰 근접 기총전과 단거리 AIM-9M 도그파이트에서 경쾌한 기동성을 발휘한다.',
+  '장거리 레이더 미사일 운용 능력은 없지만 대한민국 테크트리의 출발점으로서 정통 근접 전투와 저공 폭격의 기본기를 다지기에 최적화된 입문 기체이다.',
+  '애칭은 「제공호(制空號)」.',
+];
+AC_FLAVOR.fa50 = [
+  '한국항공우주산업(KAI)이 T-50 초음속 고등훈련기를 기반으로 개발한 대한민국 국산 다목적 경공격·경전투기.',
+  'F404-GE-102 디지털 FADEC 엔진과 EL/M-2032 펄스도플러 레이더, 전술 데이터링크를 탑재해 경량 기체임에도 AIM-9X, AGM-65 매버릭, JDAM, KGGB 활공폭탄을 정밀 투발한다.',
+  '저비용·고기동·신속 출격 특성을 살려 근접항공지원(CAS)부터 국지 제공 방어까지 폭넓게 수행하는 대한민국 공군 전술기의 허리이다.',
+  '별칭은 「파이팅 이글(Fighting Eagle)」.',
+];
+AC_FLAVOR.kf16u = [
+  '대한민국 공군 주력 KF-16을 AN/APG-83 SABR AESA 레이더와 최신 임무컴퓨터·JHMCS 헬멧 조준기로 현대화한 4.5세대 다목적 전투기.',
+  '기존 F-16C 대비 탐지 거리와 다표적 교전 능력(3기 동시 STT·TWS 살보·AESA 스팟 재밍)이 비약적으로 향상되었으며, AIM-120C/D, GBU-39 SDB, KGGB, AGM-88 대레이더 미사일을 통합 운용한다.',
+  '대한민국 공군 영공 방어와 적 방공망 제압(SEAD) 임무의 실질적인 핵심 주력기이다.',
+];
+AC_FLAVOR.f15k = [
+  '대한민국 공군 차기전투기(F-X 1·2차) 사업으로 도입되어 한반도 전역과 원거리 해역 타격을 담당하는 대형 쌍발 전폭·제공 전투기.',
+  '29,000파운드급 F110-GE-129 고추력 쌍발 엔진과 AN/APG-63(V)1 레이더, 기수 적외선 탐색추적장비(Tiger Eye IRST)를 결합해 대량 폭장과 고속 에너지전을 동시에 수행한다.',
+  '공대공 미사일 12발 탑재는 물론 대함미사일·장거리 순항미사일·정밀유도폭탄을 폭넓게 운용하는 전략 타격의 중추이다.',
+  '별칭은 「슬램 이글(Slam Eagle)」.',
+];
+AC_FLAVOR.f15k_upg = [
+  '대한민국 공군이 F-15K의 2040년대 이후 전장 생존성과 장거리 타격 능력을 극대화하기 위해 추진하는 차세대 F-15K 성능개량형.',
+  '기존 기계식 레이더를 F-15EX와 동급인 AN/APG-82(V)1 AESA 레이더로 교체하고, AN/ALQ-250 EPAWSS 통합 디지털 전자전 체계와 ADCP II 임무컴퓨터를 탑재해 다표적 AESA 재밍과 4표적 동시 TWS 살보를 구현한다.',
+  'TAURUS KEPD 350 초장거리 벙커버스터 순항미사일 4발, F-15K 전용 SLAM-ER 원격광학 유도 미사일, CBU-105 확산탄, GBU-39 SDB 12발 등 압도적 폭장량과 최상급 전자전 생존성으로 KF-21 Block III와 함께 한국 트리의 양대 최정점을 이룬다.',
+];
+AC_FLAVOR.j10c = [
+  '중국 청두항공기공업(CAC)이 개발한 단발 카나드-델타익 다목적 전투기 J-10 계열의 최신 4.5세대 개량형.',
+  'DSI 초음속 무분리 흡입구와 KLJ-7A AESA 레이더, 기수 IRST를 통합해 빠른 순시 선회율과 중·단거리 공중전 우위를 확보하였으며 PL-10, PL-12/15, LS-6 활공폭탄을 운용한다.',
+  '중국 테크트리의 시작 기체로서 민첩한 카나드 기동과 균형 잡힌 다목적 무장을 제공한다.',
+  '별칭은 「맹룡(猛龍, Vigorous Dragon)」.',
+];
+AC_FLAVOR.j16 = [
+  'Su-30MKK/J-11BS 설계를 토대로 중국 독자 항전장비와 대형 AESA 레이더, WS-10B 쌍발 엔진을 결합한 대형 쌍발 다목적 전폭기.',
+  '광대한 내부 연료와 12개 무장 스테이션을 바탕으로 PL-15 장거리 공대공 미사일과 YJ-83K 대함미사일, 대레이더 미사일, LS-6 활공폭탄을 대량 탑재하여 공중·해상·지상 전 영역을 압도한다.',
+  'J-20 스텔스기와 짝을 이루어 화력 지원과 미사일 트럭 역할을 담당하는 중국 트리 중핵 기체이다.',
+];
+
+// 6) 신규 7기체 M3(강철의 폭풍) & M8(알리콘 대잠/부상) 로드아웃 래핑
+const _origLoadoutsOfNew7 = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const k = ac && ac.key;
+  let list = null;
+  if (mission === 3) {
+    if (k === 'kf5e') {
+      list = [
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+      ];
+    } else if (k === 'fa50') {
+      list = [
+        { aim9: 0, aim120: 0, aim7: 0, kggb: 4, agm: 4 },
+        { aim9: 0, aim120: 0, aim7: 0, gbu32: 4, agm: 2 },
+      ];
+    } else if (k === 'kf16u') {
+      list = [
+        { aim9: 0, aim120: 0, aim7: 0, sdb: 8, aargm: 2 },
+        { aim9: 0, aim120: 0, aim7: 0, kggb: 4, aargm: 2 },
+      ];
+    } else if (k === 'f15k') {
+      list = [
+        { aim9: 0, aim120: 0, aim7: 0, sdb: 8, taurus: 2, slamer: 2 },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'cbu105', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35], slamer: 4 },
+      ];
+    } else if (k === 'f15k_upg') {
+      list = [
+        { aim9: 0, aim120: 0, aim7: 0, taurus: 4, slamer: 4, sdb: 8 },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'cbu105', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2], taurus: 2 },
+      ];
+    } else if (k === 'j10c') {
+      list = [
+        { aim9: 0, aim120: 0, aim7: 0, ls6: 4, kh31p: 2 },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+      ];
+    } else if (k === 'j16') {
+      list = [
+        { aim9: 0, aim120: 0, aim7: 0, ls6: 8, kh31p: 2 },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2], kh31p: 2 },
+      ];
+    }
+  }
+  const rawList = list || _origLoadoutsOfNew7(ac, mission);
+  if (typeof resolveTreeLoadout === 'function' && Array.isArray(rawList) && typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) {
+    return rawList.map((lo) => resolveTreeLoadout(ac, lo));
+  }
+  return rawList;
+};
+
+// ============================================================================
+// 6-B) 세대별 빈 슬롯 충원 신규 7기체 (3세대 4기 + 4세대 1기 + 5세대 2기 -> 총 49기체)
+//      🇺🇸 F-4E / 🇷🇺 MiG-21bis, Su-75 / 🇪🇺 Mirage IIIE, Mirage 2000-5, F-35A(EUR) / 🇨🇳 J-7E
+// ============================================================================
+AIRCRAFT.f4e = {
+  key: 'f4e', name: 'F-4E Phantom II', desc: '미국 3세대 중전투폭격기 / M61A1·AIM-7M·AIM-9M·대량 폭장',
+  emptyLb: 30328, fuelLb: 13800,
+  wetN: 35800 * LBF, dryN: 23740 * LBF,
+  burnDry: (0.86 * 23740 / 3600) * 0.86, abMul: 3.1,
+  S: 49.2, cd0: 0.0225, k: 0.148,
+  clA: 0.072 * R2D, aStall: 17 * D2R, clMax: 1.28, maxAoA: 22 * D2R, fcsAoA: 20 * D2R,
+  pr: 42 * D2R, rr: 148 * D2R, yr: 22 * D2R,
+  fcsG: 7.2, structG: 10.0, hp: 135, gearH: 1.9,
+  gun: 640, gunName: 'M61A1 20mm', gunRate: 100, gunDmg: 10, rwrDeg: 2.2,
+  maxStt: 1, sttPeriphery: 1.5, twsPenalty: 0.55,
+  loadouts: [
+    { aim120: 0, aim7: 4, aim7Type: 'aim7', aim9: 4, aim9Type: 'aim9m' },
+    { aim120: 0, aim7: 2, aim7Type: 'aim7', aim9: 4, aim9Type: 'aim9m' },
+  ],
+  loadouts2: [
+    { aim120: 0, aim7: 2, aim7Type: 'aim7', aim9: 2, aim9Type: 'aim9m', bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35] },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'aim9m', bomb: 'mk83', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2] },
+  ],
+  loadouts3: [
+    { aim120: 0, aim7: 2, aim7Type: 'aim7', aim9: 2, aim9Type: 'aim9m', bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35] },
+  ],
+  loadouts4: [
+    { aim120: 0, aim7: 2, aim7Type: 'aim7', aim9: 4, aim9Type: 'aim9m', bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+};
+
+AIRCRAFT.mig21 = {
+  key: 'mig21', name: 'MiG-21bis', desc: '소련 3세대 경량 델타 요격기 / 고속 가속·R-60M·R-3R·SPO-10 아날로그 RWR',
+  emptyLb: 12900, fuelLb: 5200,
+  wetN: 15650 * LBF, dryN: 9040 * LBF,
+  burnDry: (0.85 * 9040 / 3600) * 0.82, abMul: 3.0,
+  S: 23.0, cd0: 0.0205, k: 0.165,
+  clA: 0.068 * R2D, aStall: 19 * D2R, clMax: 1.24, maxAoA: 24 * D2R, fcsAoA: 22 * D2R,
+  pr: 52 * D2R, rr: 188 * D2R, yr: 26 * D2R,
+  fcsG: 7.5, structG: 10.5, hp: 98, gearH: 1.65,
+  gun: 200, gunName: 'GSh-23L 23mm', gunRate: 56, gunDmg: 12, rwrDeg: 2.5,
+  maxStt: 1, sttPeriphery: 1.3, twsPenalty: 0.60,
+  ammoNames: { aim9: 'R-60M', aim7: 'R-3R' },
+  loadouts: [
+    { aim120: 0, aim7: 0, aim9: 6, aim9Type: 'r60m' },
+    { aim120: 0, aim7: 2, aim7Type: 'r3r', aim9: 4, aim9Type: 'r60m' },
+  ],
+  loadouts2: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r60m', bomb: 'fab1500', bombs: 2, bombArms: [0.5, 0.5] },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r60m', rockets: 16, rocketKind: 's8kom' },
+  ],
+  loadouts3: [
+    { aim120: 0, aim7: 0, aim9: 4, aim9Type: 'r60m', bomb: 'fab1500', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+  loadouts4: [
+    { aim120: 0, aim7: 2, aim7Type: 'r3r', aim9: 2, aim9Type: 'r60m', bomb: 'fab1500', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+};
+
+AIRCRAFT.su75 = {
+  key: 'su75', name: 'Su-75 Checkmate', desc: '러시아 5세대 단발 스텔스 다목적기 / 내부무장창·R-77M·R-74M·Kh-69',
+  emptyLb: 24200, fuelLb: 14200,
+  wetN: 36400 * LBF, dryN: 24300 * LBF, supercruise: true,
+  burnDry: (0.72 * 24300 / 3600) * 0.78, abMul: 2.75,
+  S: 44.5, cd0: 0.0145, k: 0.098,
+  clA: 0.086 * R2D, aStall: 25 * D2R, clMax: 1.72, maxAoA: 34 * D2R, fcsAoA: 30 * D2R,
+  pr: 64 * D2R, rr: 175 * D2R, yr: 34 * D2R,
+  fcsG: 9.2, structG: 13.0, hp: 168, gearH: 1.85,
+  gun: 250, gunName: 'GSh-30-1 30mm', gunRate: 25, gunDmg: 19, rwrDeg: 0.9,
+  stealthLock: 25000, hasIrst: true, maws: { range: 8200 },
+  maxStt: 4, sttPeriphery: 2.9, twsPenalty: 0.25, twsSalvoMax: 4,
+  aesaJammer: { maxTargets: 2, range: 60000, coneDeg: 32 },
+  ammoNames: { aim120: 'R-77M', aim9: 'R-74M' },
+  loadouts: [
+    { aim120: 5, aim120Type: 'r77m', aim7: 0, aim9: 2, aim9Type: 'r74' },
+    { aim120: 4, aim120Type: 'r77m', aim7: 0, aim9: 4, aim9Type: 'r74' },
+  ],
+  loadouts2: [
+    { aim120: 3, aim120Type: 'r77m', aim7: 0, aim9: 2, aim9Type: 'r74', kh69: 2, kh31p: 2 },
+    { aim120: 3, aim120Type: 'r77m', aim7: 0, aim9: 2, aim9Type: 'r74', umpk500: 4 },
+  ],
+  loadouts3: [
+    { aim120: 3, aim120Type: 'r77m', aim7: 0, aim9: 2, aim9Type: 'r74', ashm: 2, kh69: 2 },
+  ],
+  loadouts4: [
+    { aim120: 4, aim120Type: 'r77m', aim7: 0, aim9: 2, aim9Type: 'r74', umpk500: 4 },
+  ],
+};
+
+AIRCRAFT.mirage3 = {
+  key: 'mirage3', name: 'Mirage IIIE', desc: '유럽 3세대 순수 델타 고속 전투기 / DEFA 30mm·Magic 2·Matra R.530',
+  emptyLb: 15540, fuelLb: 6600,
+  wetN: 13700 * LBF, dryN: 9440 * LBF,
+  burnDry: (0.84 * 9440 / 3600) * 0.82, abMul: 2.95,
+  S: 34.85, cd0: 0.0195, k: 0.155,
+  clA: 0.068 * R2D, aStall: 20 * D2R, clMax: 1.28, maxAoA: 25 * D2R, fcsAoA: 23 * D2R,
+  pr: 50 * D2R, rr: 185 * D2R, yr: 24 * D2R,
+  fcsG: 7.5, structG: 10.5, hp: 104, gearH: 1.7,
+  gun: 250, gunName: 'DEFA 552 30mm ×2', gunRate: 40, gunDmg: 18, rwrDeg: 2.4,
+  maxStt: 1, sttPeriphery: 1.4, twsPenalty: 0.58,
+  ammoNames: { aim9: 'Magic 2', aim7: 'Matra R.530' },
+  loadouts: [
+    { aim120: 0, aim7: 1, aim7Type: 'r530', aim9: 2, aim9Type: 'magic2' },
+    { aim120: 0, aim7: 0, aim9: 4, aim9Type: 'magic2' },
+  ],
+  loadouts2: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'magic2', bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'magic2', bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+  loadouts3: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'magic2', bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+  loadouts4: [
+    { aim120: 0, aim7: 1, aim7Type: 'r530', aim9: 2, aim9Type: 'magic2', bomb: 'mk83', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+};
+
+AIRCRAFT.m2000 = {
+  key: 'm2000', name: 'Mirage 2000-5', desc: '유럽 4세대 FBW 델타 다목적기 / RDY 레이더·Super 530D·MICA EM/IR',
+  emptyLb: 16535, fuelLb: 6965,
+  wetN: 21400 * LBF, dryN: 14500 * LBF,
+  burnDry: (0.78 * 14500 / 3600) * 0.80, abMul: 2.9,
+  S: 41.0, cd0: 0.0172, k: 0.122,
+  clA: 0.080 * R2D, aStall: 23 * D2R, clMax: 1.56, maxAoA: 29 * D2R, fcsAoA: 27 * D2R,
+  pr: 60 * D2R, rr: 195 * D2R, yr: 28 * D2R,
+  fcsG: 9.0, structG: 12.2, hp: 126, gearH: 1.75,
+  gun: 250, gunName: 'DEFA 554 30mm ×2', gunRate: 44, gunDmg: 18, rwrDeg: 1.4,
+  maxStt: 2, sttPeriphery: 2.3, twsPenalty: 0.38, twsSalvoMax: 2,
+  ammoNames: { aim120: 'MICA EM', aim7: 'Super 530D', aim9: 'MICA IR' },
+  loadouts: [
+    { aim120: 4, aim120Type: 'mica_em', aim7: 0, aim9: 2, aim9Type: 'mica_ir' },
+    { aim120: 0, aim7: 2, aim7Type: 'super530d', aim9: 2, aim9Type: 'magic2' },
+  ],
+  loadouts2: [
+    { aim120: 2, aim120Type: 'mica_em', aim7: 0, aim9: 2, aim9Type: 'mica_ir', aasm: 4 },
+    { aim120: 2, aim120Type: 'mica_em', aim7: 0, aim9: 2, aim9Type: 'mica_ir', scalp: 1, gbu32: 2 },
+  ],
+  loadouts3: [
+    { aim120: 2, aim120Type: 'mica_em', aim7: 0, aim9: 2, aim9Type: 'mica_ir', ashm: 2, aasm: 2 },
+  ],
+  loadouts4: [
+    { aim120: 4, aim120Type: 'mica_em', aim7: 0, aim9: 2, aim9Type: 'mica_ir', aasm: 4 },
+  ],
+};
+
+AIRCRAFT.f35a_eur = {
+  key: 'f35a_eur', name: 'F-35A (EUR)', desc: '유럽 NATO 5세대 스텔스 다목적기 / 내장 25mm·AIM-120C/D·AIM-9X·Meteor',
+  emptyLb: 29098, fuelLb: 18250,
+  wetN: 43000 * LBF, dryN: 28000 * LBF,
+  burnDry: (0.71 * 28000 / 3600) * 0.78, abMul: 2.65,
+  S: 42.7, cd0: 0.0155, k: 0.112,
+  clA: 0.086 * R2D, aStall: 25 * D2R, clMax: 1.72, maxAoA: 34 * D2R, fcsAoA: 30 * D2R,
+  pr: 58 * D2R, rr: 162 * D2R, yr: 30 * D2R,
+  fcsG: 9.0, structG: 12.8, hp: 175, gearH: 1.9,
+  gun: 182, gunName: 'GAU-22/A 25mm', gunRate: 55, gunDmg: 15, rwrDeg: 0.8,
+  stealthLock: 24000, hasIrst: true, maws: { range: 8500 },
+  maxStt: 4, sttPeriphery: 3.0, twsPenalty: 0.22, twsSalvoMax: 4,
+  aesaJammer: { maxTargets: 2, range: 65000, coneDeg: 35 },
+  ammoNames: { aim120: 'AIM-120C', aim9: 'AIM-9X' },
+  loadouts: [
+    { aim120: 4, aim120Type: 'aim120', aim7: 0, aim9: 2, aim9Type: 'aim9' },
+    { aim120: 4, aim120Type: 'meteor', aim7: 0, aim9: 2, aim9Type: 'aim9' },
+  ],
+  loadouts2: [
+    { aim120: 2, aim120Type: 'aim120', aim7: 0, aim9: 2, aim9Type: 'aim9', sdb: 8 },
+    { aim120: 2, aim120Type: 'aim120', aim7: 0, aim9: 2, aim9Type: 'aim9', gbu32: 2, scalp: 2 },
+  ],
+  loadouts3: [
+    { aim120: 2, aim120Type: 'aim120', aim7: 0, aim9: 2, aim9Type: 'aim9', ashm: 2, sdb: 8 },
+  ],
+  loadouts4: [
+    { aim120: 4, aim120Type: 'aim120', aim7: 0, aim9: 2, aim9Type: 'aim9', gbu32: 2 },
+  ],
+};
+
+AIRCRAFT.j7e = {
+  key: 'j7e', name: 'J-7E (歼-7E)', desc: '중국 3세대 이중델타 경량 전투기 / 뛰어난 저속 선회·30mm 기총·PL-5E II',
+  emptyLb: 11660, fuelLb: 5150,
+  wetN: 14550 * LBF, dryN: 9700 * LBF,
+  burnDry: (0.84 * 9700 / 3600) * 0.80, abMul: 2.95,
+  S: 24.88, cd0: 0.0200, k: 0.145,
+  clA: 0.072 * R2D, aStall: 20 * D2R, clMax: 1.32, maxAoA: 25 * D2R, fcsAoA: 23 * D2R,
+  pr: 55 * D2R, rr: 192 * D2R, yr: 27 * D2R,
+  fcsG: 8.0, structG: 10.8, hp: 96, gearH: 1.65,
+  gun: 120, gunName: 'Type 30-1 30mm', gunRate: 28, gunDmg: 18, rwrDeg: 2.4,
+  maxStt: 1, sttPeriphery: 1.3, twsPenalty: 0.58,
+  ammoNames: { aim9: 'PL-5E II' },
+  loadouts: [
+    { aim120: 0, aim7: 0, aim9: 4, aim9Type: 'pl5e' },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'pl5e', bomb: 'mk83', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+  loadouts2: [
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'pl5e', bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+    { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'pl5e', bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+  loadouts3: [
+    { aim120: 0, aim7: 0, aim9: 4, aim9Type: 'pl5e', bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+  loadouts4: [
+    { aim120: 0, aim7: 0, aim9: 4, aim9Type: 'pl5e', bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+};
+
+// 실기 타게팅 포드(TGP/EOTS) 일괄 보강 (레이더 탑재기는 5·6번 공대지 무장 선택 시에만 TGP 활성화 -> 공대공 레이더 간섭 없음)
+const TGP_REAL_NAMES = {
+  a10:       'AN/AAQ-33 Sniper · LANTIRN',
+  ac130:     'AN/DAS-4 · MX-20 EO/IR',
+  su25sm3:   'SOLT-25 EO/IR 타게팅포드',
+  f15:       'AN/AAQ-14 LANTIRN 타게팅포드',
+  f15ex:     'AN/AAQ-33 Sniper XR 타게팅포드',
+  f15k:      'AN/AAQ-33 Sniper XR 타게팅포드',
+  f15k_upg:  'AN/AAQ-33 Sniper XR 타게팅포드',
+  su34:      'Platan 내장 광학·레이저 포드',
+  j16:       'K/JDC01A 타게팅포드',
+  rafale:    'Talios · Damocles 타게팅포드',
+  rafale_f5: 'Talios NG 타게팅포드',
+  f35c:      'AN/AAQ-40 EOTS 광학표적지시',
+  f35b:      'AN/AAQ-40 EOTS 광학표적지시',
+  f35a_eur:  'AN/AAQ-40 EOTS 광학표적지시',
+  f16v:      'AN/AAQ-33 Sniper ATP 포드',
+  kf16u:     'AN/AAQ-33 Sniper ATP 포드',
+};
+for (const [tKey, tLabel] of Object.entries(TGP_REAL_NAMES)) {
+  if (AIRCRAFT[tKey]) {
+    AIRCRAFT[tKey].hasTgp = true;
+    AIRCRAFT[tKey].tgpName = tLabel;
+  }
+}
+
+// 신규 7기체 물리·BFM·스로틀·레이더 프로필 등록
+if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+  SPEED_AGILITY_PROFILE.f4e      = { band: 'HIGH', label: '쌍발 고속 에너지전·요격 특화', optKt: 485, bandHalfKt: 110, peakMul: 1.18, lowFloor: 0.72, highFloor: 0.92, dragRelief: 0.14 };
+  SPEED_AGILITY_PROFILE.mig21    = { band: 'HIGH', label: '초경량 델타 고속 요격·롤 특화', optKt: 455, bandHalfKt: 105, peakMul: 1.20, lowFloor: 0.76, highFloor: 0.90, dragRelief: 0.15 };
+  SPEED_AGILITY_PROFILE.su75     = { band: 'MID',  label: '단발 5세대 스텔스 균형 기동', optKt: 425, bandHalfKt: 100, peakMul: 1.26, lowFloor: 0.90, highFloor: 0.92, dragRelief: 0.19 };
+  SPEED_AGILITY_PROFILE.mirage3  = { band: 'HIGH', label: '순수 델타 고속 순시 선회 특화', optKt: 460, bandHalfKt: 105, peakMul: 1.21, lowFloor: 0.78, highFloor: 0.90, dragRelief: 0.15 };
+  SPEED_AGILITY_PROFILE.m2000    = { band: 'LOW',  label: 'FBW 델타 고받음각 원서클 특화', optKt: 385, bandHalfKt: 95,  peakMul: 1.25, lowFloor: 0.91, highFloor: 0.86, dragRelief: 0.17 };
+  SPEED_AGILITY_PROFILE.f35a_eur = { band: 'MID',  label: '5세대 스텔스 전속도 균형 선회', optKt: 420, bandHalfKt: 100, peakMul: 1.25, lowFloor: 0.89, highFloor: 0.91, dragRelief: 0.18 };
+  SPEED_AGILITY_PROFILE.j7e      = { band: 'MID',  label: '이중델타 경량 저속 선회 특화', optKt: 400, bandHalfKt: 92,  peakMul: 1.24, lowFloor: 0.88, highFloor: 0.85, dragRelief: 0.16 };
+}
+if (typeof BFM_PROFILE !== 'undefined') {
+  BFM_PROFILE.f4e      = { rateScore: 6.4, radiusScore: 5.8, energyScore: 8.8, cornerSpd: 245, style: 'VERTICAL' };
+  BFM_PROFILE.mig21    = { rateScore: 7.4, radiusScore: 7.8, energyScore: 8.2, cornerSpd: 230, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.su75     = { rateScore: 9.2, radiusScore: 9.0, energyScore: 9.2, cornerSpd: 215, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.mirage3  = { rateScore: 7.2, radiusScore: 8.0, energyScore: 8.1, cornerSpd: 230, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.m2000    = { rateScore: 8.6, radiusScore: 9.2, energyScore: 8.4, cornerSpd: 205, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.f35a_eur = { rateScore: 8.9, radiusScore: 8.6, energyScore: 9.0, cornerSpd: 215, style: 'TWO_CIRCLE' };
+  BFM_PROFILE.j7e      = { rateScore: 8.4, radiusScore: 8.6, energyScore: 7.8, cornerSpd: 210, style: 'TWO_CIRCLE' };
+}
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.f4e      = { thrUp: 0.48, thrDn: 0.52, sbIn: 1.15, sbOut: 1.95, desc: 'J79-GE-17A 쌍발 터보젯(육중한 추력과 하부 스피드브레이크)' };
+  THROTTLE_AIRBRAKE_PROFILE.mig21    = { thrUp: 0.58, thrDn: 0.62, sbIn: 1.30, sbOut: 2.05, desc: 'R-25-300 비상애프터버너 단발 터보젯(폭발적 가속 응답)' };
+  THROTTLE_AIRBRAKE_PROFILE.su75     = { thrUp: 0.72, thrDn: 0.74, sbIn: 1.50, sbOut: 2.35, desc: 'AL-51F1 계열 디지털 FADEC(차세대 단발 스텔스 추력 제어)' };
+  THROTTLE_AIRBRAKE_PROFILE.mirage3  = { thrUp: 0.54, thrDn: 0.58, sbIn: 1.25, sbOut: 2.00, desc: 'Atar 9C 단발 터보젯(고속 순항과 주익 상하 에어브레이크)' };
+  THROTTLE_AIRBRAKE_PROFILE.m2000    = { thrUp: 0.66, thrDn: 0.68, sbIn: 1.40, sbOut: 2.20, desc: 'M53-P2 디지털 제어 터보팬(기민한 델타 속도 조절)' };
+  THROTTLE_AIRBRAKE_PROFILE.f35a_eur = { thrUp: 0.72, thrDn: 0.75, sbIn: 1.55, sbOut: 2.40, desc: 'F135-PW-100 초고추력 단발 디지털 FADEC(유럽 NATO 표준)' };
+  THROTTLE_AIRBRAKE_PROFILE.j7e      = { thrUp: 0.60, thrDn: 0.64, sbIn: 1.35, sbOut: 2.10, desc: 'WP-13F 개량 터보젯(경량 이중델타 민첩한 추력 응답)' };
+}
+if (typeof RADAR_PROFILE !== 'undefined') {
+  RADAR_PROFILE.f4e      = { gen: 'MECH', radar: 'AN/APQ-120',      notchGateMs: 44, notchBlockT: 2.7 };
+  RADAR_PROFILE.mig21    = { gen: 'MECH', radar: 'RP-22SM Sapfir',  notchGateMs: 46, notchBlockT: 2.8 };
+  RADAR_PROFILE.su75     = { gen: 'AESA', radar: 'N036-L AESA',     notchGateMs: 12, notchBlockT: 1.2 };
+  RADAR_PROFILE.mirage3  = { gen: 'MECH', radar: 'Cyrano IIbis',    notchGateMs: 45, notchBlockT: 2.7 };
+  RADAR_PROFILE.m2000    = { gen: 'MECH', radar: 'RDY Pulse-Doppler',notchGateMs: 28, notchBlockT: 2.0 };
+  RADAR_PROFILE.f35a_eur = { gen: 'AESA', radar: 'AN/APG-81 AESA',  notchGateMs: 11, notchBlockT: 1.1 };
+  RADAR_PROFILE.j7e      = { gen: 'MECH', radar: 'Type 226 Ranging',notchGateMs: 46, notchBlockT: 2.8 };
+}
+
+AC_FLAVOR.f4e = [
+  '냉전기 서방 공군을 대표하는 쌍발 3세대 대형 전천후 전투폭격기. 내장 M61A1 발칸 기관포를 갖춘 최종 결정판 E형.',
+  '강력한 J79 쌍발 추력을 바탕으로 고속 에너지전과 AIM-7M 스패로우 반능동 교전, 대량의 무유도 폭탄 투하에 모두 능숙하다.',
+  '미국 테크트리의 출발점으로서 정통 3세대 제트 전투기의 묵직한 비행감과 다목적 화력을 체험할 수 있다.',
+  '별칭은 「팬텀 II(Phantom II)」.',
+];
+AC_FLAVOR.mig21 = [
+  '전 세계에서 가장 많이 생산된 소련 3세대 초음속 경량 델타익 요격기 MiG-21의 최종 개량형.',
+  'R-25-300 비상애프터버너 엔진과 초소형 기체를 결합해 3세대기 중 최상급의 가속력·롤률과 민첩한 근접 기총전을 발휘한다.',
+  '러시아 테크트리의 시작 기체로서 고속 일격이탈(Boom & Zoom)과 단거리 IR 근접전의 정수를 보여준다.',
+  'NATO 코드명 「피시베드(Fishbed-N)」.',
+];
+AC_FLAVOR.su75 = [
+  '수호이 설계국이 수출 및 전술 운용을 목표로 개발한 러시아의 차세대 5세대 단발 경량 스텔스 다목적 전투기.',
+  'V자형 미익과 하부 DSI 흡입구, 완전 내부무장창을 갖춰 낮은 피탐지율로 적 방공망에 침투해 R-77M·R-74M·Kh-69 순항미사일을 투발한다.',
+  '러시아 일반 테크트리의 최정점 5세대기로서 Su-57 보스 해금기와 나란히 차세대 스텔스 항공전을 담당한다.',
+  '프로젝트 명칭은 「체크메이트(Checkmate)」.',
+];
+AC_FLAVOR.mirage3 = [
+  '프랑스 다소(Dassault)가 개발해 유럽과 전 세계 실전에서 활약한 3세대 순수 무미익 델타익 초음속 전투기.',
+  '대형 삼각익에서 나오는 날카로운 순간 선회력과 쌍열 DEFA 30mm 기관포의 강력한 화력이 특징이다.',
+  '유럽 테크트리의 출발점으로서 유럽 델타익 전투기 계보의 원형을 구현한다.',
+];
+AC_FLAVOR.m2000 = [
+  '미라주 III의 델타익 전통에 디지털 플라이바이와이어(FBW)와 RDY 다표적 펄스도플러 레이더를 통합한 유럽 4세대 다목적 전투기.',
+  '탁월한 저속 고받음각 기동성과 MICA EM/IR 듀얼 시커 미사일을 결합해 중거리·근거리 공중전을 모두 유연하게 소화한다.',
+  '유럽 트리의 4세대 핵심 주력기로서 유로파이터·라팔로 이어지는 가교 역할을 한다.',
+];
+AC_FLAVOR.f35a_eur = [
+  '영국·이탈리아·네덜란드·노르웨이·폴란드 등 유럽 NATO 공군이 주력으로 도입·운용하는 5세대 스텔스 다목적 전투기 F-35A 유럽 운용 사양.',
+  'AN/APG-81 AESA 레이더와 내장 GAU-22/A 25mm 기관포, 유럽 통합 무장(Meteor·IRIS-T·SCALP·SDB)을 결합해 최상급 네트워크 스텔스 타격을 수행한다.',
+  '유럽 테크트리의 5세대 최정점 기체이다.',
+];
+AC_FLAVOR.j7e = [
+  'MiG-21 기반의 J-7에 혁신적인 이중 델타익(Double-Delta)과 개량 WP-13F 엔진을 결합해 기동성을 대폭 끌어올린 중국 3세대 경량 전투기.',
+  '기존 델타익 대비 익면하중을 크게 낮춰 저속 지속선회와 도그파이트 성능이 탁월하며, 30mm 기관포와 PL-10 단거리 IR 미사일로 무장한다.',
+  '중국 테크트리의 시작 기체로서 민첩한 3세대 근접 공중전의 재미를 선사한다.',
+];
+
+// 신규 7기체 M3 & M8 로드아웃 래핑
+const _origLoadoutsOfGen7 = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const k = ac && ac.key;
+  let list = null;
+  if (mission === 3) {
+    if (k === 'f4e') list = [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35] }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2] }];
+    else if (k === 'mig21') list = [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.5, 0.5] }, { aim9: 0, aim120: 0, aim7: 0, rockets: 16 }];
+    else if (k === 'su75') list = [{ aim9: 0, aim120: 0, aim7: 0, kh69: 2, umpk500: 4 }, { aim9: 0, aim120: 0, aim7: 0, umpk500: 6, kh31p: 2 }];
+    else if (k === 'mirage3') list = [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }];
+    else if (k === 'm2000') list = [{ aim9: 0, aim120: 0, aim7: 0, aasm: 4, gbu32: 2 }, { aim9: 0, aim120: 0, aim7: 0, scalp: 1, aasm: 4 }];
+    else if (k === 'f35a_eur') list = [{ aim9: 0, aim120: 0, aim7: 0, sdb: 8, gbu32: 2 }, { aim9: 0, aim120: 0, aim7: 0, scalp: 2, sdb: 8 }];
+    else if (k === 'j7e') list = [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }];
+  }
+  const rawList = list || _origLoadoutsOfGen7(ac, mission);
+  if (typeof resolveTreeLoadout === 'function' && Array.isArray(rawList) && typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) {
+    return rawList.map((lo) => resolveTreeLoadout(ac, lo));
+  }
+  return rawList;
+};
+
+const _origGetMission7LoadoutsNew7 = getMission7Loadouts;
+getMission7Loadouts = function(ac, isSurfacePhase) {
+  const k = (ac && ac.key) || 'f18';
+  const map7 = {
+    kf5e:     { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] }] },
+    fa50:     { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, torpedo: 4, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, ashm: 2, kggb: 2 }] },
+    kf16u:    { sub: [{ aim9: 2, aim120: 2, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim120: 2, aim7: 0, ashm: 2, kggb: 4 }] },
+    f15k:     { sub: [{ aim9: 2, aim120: 4, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim120: 4, aim7: 0, ashm: 4, taurus: 2 }, { aim9: 2, aim120: 4, aim7: 0, slamer: 4, taurus: 2 }] },
+    f15k_upg: { sub: [{ aim9: 2, aim120: 4, aim120Type: 'aim120d', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim120: 4, aim120Type: 'aim120d', aim7: 0, taurus: 4, ashm: 4 }, { aim9: 2, aim120: 4, aim120Type: 'aim120d', aim7: 0, taurus: 2, slamer: 4 }] },
+    j10c:     { sub: [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl12', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl12', aim7: 0, ashm: 2, ls6: 4 }] },
+    j16:      { sub: [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl15', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 4, ls6: 4 }] },
+    f4e:      { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 2, aim7Type: 'aim7', torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 2, aim7Type: 'aim7', bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35] }] },
+    mig21:    { sub: [{ aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.5, 0.5] }] },
+    su47:     { sub: [{ aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 0, ashm: 2, kh31p: 2 }] },
+    su75:     { sub: [{ aim9: 2, aim9Type: 'r74', aim120: 3, aim120Type: 'r77m', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'r74', aim120: 3, aim120Type: 'r77m', aim7: 0, ashm: 2, kh69: 2 }] },
+    mirage3:  { sub: [{ aim9: 2, aim9Type: 'magic2', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'magic2', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] }] },
+    m2000:    { sub: [{ aim9: 2, aim9Type: 'mica_ir', aim120: 2, aim120Type: 'mica_em', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'mica_ir', aim120: 2, aim120Type: 'mica_em', aim7: 0, ashm: 2, aasm: 2 }] },
+    f35a_eur: { sub: [{ aim9: 2, aim9Type: 'aim9', aim120: 2, aim120Type: 'aim120', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'aim9', aim120: 2, aim120Type: 'aim120', aim7: 0, ashm: 2, sdb: 8 }] },
+    harrier_gr3: { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3], rockets: 36, rocketKind: 'hydra70' }] },
+    harrier_na:  { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 4, gbu32: 2 }] },
+    harrier2p:   { sub: [{ aim9: 2, aim9Type: 'aim9', aim120: 2, aim120Type: 'aim120', aim7: 0, torpedo: 4, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'aim9', aim120: 2, aim120Type: 'aim120', aim7: 0, ashm: 2, agm: 2 }] },
+    j7e:      { sub: [{ aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] }] },
+    a7d:            { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }] },
+    f15e:           { sub: [{ aim9: 2, aim120: 4, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim120: 4, aim7: 0, jassm: 2, gbu32: 4 }] },
+    f8e:            { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3] }] },
+    f14d:           { sub: [{ aim9: 2, aim120: 4, aim120Type: 'aim54', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim120: 2, aim120Type: 'aim54', aim7: 2, gbu32: 4 }] },
+    a4m:            { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }] },
+    a6e:            { sub: [{ aim9: 0, aim120: 0, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 0, aim120: 0, aim7: 0, ashm: 2, gbu32: 4, aargm: 2 }] },
+    su17m4:         { sub: [{ aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, kh29: 2, kab500: 4 }] },
+    yak38m:         { sub: [{ aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, rockets: 40, rocketKind: 's8kom', kab500: 2 }] },
+    mig29kr:        { sub: [{ aim9: 2, aim9Type: 'r74', aim120: 2, aim120Type: 'r77_1', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'r74', aim120: 2, aim120Type: 'r77_1', aim7: 0, ashm: 2, kh31p: 2 }] },
+    jaguar:         { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }] },
+    tornado_ids:    { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, ashm: 2, gbu32: 4 }] },
+    tornado_gr4:    { sub: [{ aim9: 2, aim9Type: 'iris_t', aim120: 0, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'iris_t', aim120: 0, aim7: 0, taurus: 2, ashm: 2 }] },
+    super_etendard: { sub: [{ aim9: 2, aim9Type: 'magic2', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'magic2', aim120: 0, aim7: 0, ashm: 2, aasm: 2 }] },
+    q5e:            { sub: [{ aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }] },
+    jh7a:           { sub: [{ aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, ashm: 2, ls6: 4 }] },
+    jh7a2:          { sub: [{ aim9: 2, aim9Type: 'pl10', aim120: 0, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'pl10', aim120: 0, aim7: 0, ashm: 2, kh31p: 2, ls6: 2 }] },
+    j15:            { sub: [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl12', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl12', aim7: 0, ashm: 2, ls6: 4 }] },
+    j15t:           { sub: [{ aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 2, kh31p: 2 }] },
+  };
+  const rawList = map7[k]
+    ? (isSurfacePhase ? map7[k].surf : map7[k].sub)
+    : _origGetMission7LoadoutsNew7(ac, isSurfacePhase);
+  if (typeof resolveTreeLoadout === 'function' && Array.isArray(rawList) && typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) {
+    return rawList.map((lo) => resolveTreeLoadout(ac, lo));
+  }
+  return rawList;
+};
+
+// ============================================================================
+// 7) 국가별 4세대(3/4/4.5/5세대) 기체·무장 테크트리 & 동적 적기 매칭 엔진
+// ============================================================================
+const TECH_TREE_KEY = 'fs_tech_tree_v1';
+const TECH_TREE_CFG = {
+  enabled: false, // main.js(loadTechTree) 및 테크트리 테스트에서 활성화; 기존 레거시 테스트 호환 유지
+  count: true,
+};
+
+const GEN_TIERS = [
+  { id: '3',   idx: 0, label: '3세대',   short: '3G',   color: '#9db4c0' },
+  { id: '4',   idx: 1, label: '4세대',   short: '4G',   color: '#58c8ff' },
+  { id: '4.5', idx: 2, label: '4.5세대', short: '4.5G', color: '#54f0a0' },
+  { id: '5',   idx: 3, label: '5세대',   short: '5G',   color: '#f2b84b' },
+  { id: '6',   idx: 4, label: '6세대',   short: '6G',   color: '#ff70d8' },
+  { id: '7',   idx: 5, label: '7세대',   short: '7G',   color: '#38f2ff' },
+];
+const GEN_IDX_BY_ID = { '3': 0, '4': 1, '4.5': 2, '5': 3, '6': 4, '7': 5 };
+
+const TECH_TREE_NATIONS = [
+  { id: 'usa',  flag: '🇺🇸', name: '미국',      short: 'USA',     starter: 'f4e',     accent: '#58c8ff' },
+  { id: 'rus',  flag: '🇷🇺', name: '러시아',    short: 'RUS',     starter: 'mig21',   accent: '#ff7b6b' },
+  { id: 'rok',  flag: '🇰🇷', name: '대한민국',  short: 'ROK',     starter: 'kf5e',    accent: '#54f0a0' },
+  { id: 'eur',  flag: '🇪🇺', name: '유럽',      short: 'EUR',     starter: 'mirage3', accent: '#a896ff' },
+  { id: 'chn',  flag: '🇨🇳', name: '중국',      short: 'CHN',     starter: 'j7e',     accent: '#f2b84b' },
+  { id: 'boss', flag: '★',   name: '보스 해금', short: 'SPECIAL', starter: null,      accent: '#ff5a5a' },
+];
+
+// 국가별 테크트리 역할군 스윔레인 메타데이터 (공군/해군·전투/공격 계보 시각화)
+const TECH_TREE_SWIMLANES = {
+  usa: [
+    { id: 'usa_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#58c8ff' },
+    { id: 'usa_af_atk',  label: '공군 공격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 4, color: '#fb923c' },
+    { id: 'usa_nav_ftr', label: '함재 전투', icon: '⚓', service: 'NAVY', rowStart: 5, rowEnd: 6, color: '#38e8ff' },
+    { id: 'usa_nav_atk', label: '함재 공격', icon: '⚓', service: 'NAVY', rowStart: 7, rowEnd: 7, color: '#22d3ee' },
+    { id: 'usa_boss',    label: '보스 해금', icon: '★', service: 'BOSS', rowStart: 8, rowEnd: 8, color: '#ff6b6b' },
+  ],
+  rus: [
+    { id: 'rus_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#ff7b6b' },
+    { id: 'rus_af_atk',  label: '공군 공격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 3, color: '#fb923c' },
+    { id: 'rus_nav',     label: '해군 함재', icon: '⚓', service: 'NAVY', rowStart: 4, rowEnd: 4, color: '#38e8ff' },
+    { id: 'rus_boss',    label: '보스 해금', icon: '★', service: 'BOSS', rowStart: 5, rowEnd: 5, color: '#ff6b6b' },
+  ],
+  rok: [
+    { id: 'rok_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#54f0a0' },
+  ],
+  eur: [
+    { id: 'eur_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#a896ff' },
+    { id: 'eur_af_atk',  label: '공군 공격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 2, color: '#fb923c' },
+    { id: 'eur_nav',     label: '해군 함재', icon: '⚓', service: 'NAVY', rowStart: 3, rowEnd: 4, color: '#38e8ff' },
+  ],
+  chn: [
+    { id: 'chn_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f2b84b' },
+    { id: 'chn_nav',     label: '해군 함재', icon: '⚓', service: 'NAVY', rowStart: 1, rowEnd: 1, color: '#38e8ff' },
+    { id: 'chn_af_atk',  label: '공군 공격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 2, color: '#fb923c' },
+  ],
+  boss: [
+    { id: 'boss_super',  label: '가상 6·7세대', icon: '★', service: 'BOSS', rowStart: 0, rowEnd: 0, color: '#ff70d8' },
+  ],
+};
+
+// 전 83기체 국가·세대·역할군별 트리 배치 (무료 3G 선두 시작기 13기, 5개국 합산 6G X-02S, 7G 자동 해금 ADF-11F 포함)
+const TECH_TREE_AIRCRAFT = {
+  // 🇺🇸 USA (22기: 공군전투 7 + 공군공격 5 + 함재전투 6 + 함재공격 3 + 보스 1 · 무료 시작 4기)
+  // [✈ 공군 전투] Row 0~1
+  f4e:       { key: 'f4e',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 1, cost: 0,   prereq: [],                  starter: true, role: '3세대 공군 전폭' },
+  f16:       { key: 'f16',       nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 0, cost: 15,  prereq: ['f4e'],             role: '경량 제공' },
+  f16v:      { key: 'f16v',      nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 0, cost: 30,  prereq: ['f16'],             role: 'AESA 다목적' },
+  f35a:      { key: 'f35a',      nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 0, cost: 75,  prereq: ['f16v', 'f15ex'],   prereqMode: 'ANY', role: '5세대 공군 스텔스' },
+  f15:       { key: 'f15',       nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 1, cost: 25,  prereq: ['f4e'],             role: '대형 제공기' },
+  f15ex:     { key: 'f15ex',     nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 1, cost: 55,  prereq: ['f15'],             role: '미사일 트럭' },
+  f47:       { key: 'f47',       nation: 'usa', gen: '6',   genIdx: 4, col: 4, row: 1, cost: 130, prereq: ['f35a', 'f15ex'],   prereqMode: 'ANY', role: '6세대 NGAD 제공' },
+  // [✈ 공군 공격] Row 2~4
+  a7d:       { key: 'a7d',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 2, cost: 0,   prereq: [],                  starter: true, role: '3세대 공군 공격' },
+  a10:       { key: 'a10',       nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 2, cost: 15,  prereq: ['a7d'],             role: '근접지원기' },
+  f15e:      { key: 'f15e',      nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 2, cost: 45,  prereq: ['a10', 'f15'],      prereqMode: 'ANY', role: '4.5세대 전폭기' },
+  ac130:     { key: 'ac130',     nation: 'usa', gen: '4',   genIdx: 1, col: 2, row: 3, cost: 35,  prereq: ['a10'],             role: '중무장 건쉽' },
+  b1b:       { key: 'b1b',       nation: 'usa', gen: '4',   genIdx: 1, col: 2, row: 4, cost: 55,  prereq: ['a10'],             role: '전략폭격기' },
+  // [⚓ 함재 전투] Row 5~6
+  f8e:       { key: 'f8e',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 5, cost: 0,   prereq: [],                  starter: true, role: '3세대 함재 전투' },
+  f14d:      { key: 'f14d',      nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 5, cost: 28,  prereq: ['f8e'],             role: '함재 장거리 요격' },
+  f18:       { key: 'f18',       nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 5, cost: 38,  prereq: ['f14d', 'a6e'],     prereqMode: 'ANY', role: '4.5세대 함재 다목적' },
+  f35c:      { key: 'f35c',      nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 5, cost: 70,  prereq: ['f18'],             role: '5세대 함재 스텔스' },
+  f35c_nuke: { key: 'f35c_nuke', nation: 'usa', gen: '5',   genIdx: 3, col: 4, row: 5, cost: 90,  prereq: ['f35c'],            role: '전술핵 타격' },
+  f35b:      { key: 'f35b',      nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 6, cost: 65,  prereq: ['f18'],             role: 'STOVL 스텔스' },
+  // [⚓ 함재 공격] Row 7
+  a4m:       { key: 'a4m',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 7, cost: 0,   prereq: [],                  starter: true, role: '3세대 함재 공격' },
+  a6e:       { key: 'a6e',       nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 7, cost: 20,  prereq: ['a4m'],             role: '전천후 함재 폭격' },
+  ea18g:     { key: 'ea18g',     nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 7, cost: 40,  prereq: ['f18', 'a6e'],      prereqMode: 'ANY', role: '함재 전자전기' },
+  // [★ 보스] Row 8
+  f22:       { key: 'f22',       nation: 'usa', gen: '5',   genIdx: 3, col: 0, row: 8, cost: 0,   prereq: [], bossKey: 'f22', bossHint: '에이스 보스 F-22A 격추 시 해금', role: '5세대 보스 제공기' },
+
+  // 🇷🇺 USSR / Russia (20기: 공군전투 9 + 공군공격 5 + 해군함재 4 + 보스 2 · 무료 시작 3기)
+  // [✈ 공군 전투] Row 0~1
+  mig21:     { key: 'mig21',     nation: 'rus', gen: '3',   genIdx: 0, col: 0, row: 0, cost: 0,   prereq: [],                  starter: true, role: '3세대 경량 요격' },
+  mig29smt:  { key: 'mig29smt',  nation: 'rus', gen: '4',   genIdx: 1, col: 1, row: 0, cost: 15,  prereq: ['mig21'],           role: '경량 전선 제공' },
+  su27:      { key: 'su27',      nation: 'rus', gen: '4',   genIdx: 1, col: 2, row: 0, cost: 25,  prereq: ['mig29smt'],        role: '대형 제공기' },
+  su47:      { key: 'su47',      nation: 'rus', gen: '4.5', genIdx: 2, col: 3, row: 0, cost: 55,  prereq: ['su27'],            role: '4.5세대 전진익 제공' },
+  su75:      { key: 'su75',      nation: 'rus', gen: '5',   genIdx: 3, col: 4, row: 0, cost: 80,  prereq: ['su47', 'su30sm2'], prereqMode: 'ANY', role: '5세대 단발 스텔스' },
+  pakdp:     { key: 'pakdp',     nation: 'rus', gen: '6',   genIdx: 4, col: 5, row: 0, cost: 135, prereq: ['su75'],            role: '6세대 초고속 요격' },
+  mig31:     { key: 'mig31',     nation: 'rus', gen: '4',   genIdx: 1, col: 1, row: 1, cost: 30,  prereq: ['mig21'],           role: '초고속 요격기' },
+  mig31k:    { key: 'mig31k',    nation: 'rus', gen: '4.5', genIdx: 2, col: 2, row: 1, cost: 60,  prereq: ['mig31'],           role: '극초음속 타격기' },
+  su30sm2:   { key: 'su30sm2',   nation: 'rus', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 52,  prereq: ['su27', 'mig31k'],  prereqMode: 'ANY', role: '4.5세대 3D TVC 다목적' },
+  // [✈ 공군 공격] Row 2~3
+  su17m4:    { key: 'su17m4',    nation: 'rus', gen: '3',   genIdx: 0, col: 0, row: 2, cost: 0,   prereq: [],                  starter: true, role: '3세대 가변익 공격' },
+  su25sm3:   { key: 'su25sm3',   nation: 'rus', gen: '4',   genIdx: 1, col: 1, row: 2, cost: 15,  prereq: ['su17m4'],          role: '중장갑 CAS' },
+  su24:      { key: 'su24',      nation: 'rus', gen: '4',   genIdx: 1, col: 2, row: 2, cost: 30,  prereq: ['su25sm3'],         role: '전술폭격기' },
+  su34:      { key: 'su34',      nation: 'rus', gen: '4.5', genIdx: 2, col: 3, row: 2, cost: 50,  prereq: ['su24'],            role: '전투폭격기' },
+  tu22:      { key: 'tu22',      nation: 'rus', gen: '4',   genIdx: 1, col: 3, row: 3, cost: 65,  prereq: ['su24'],            role: '초음속 폭격기' },
+  // [⚓ 해군 함재] Row 4
+  yak38m:    { key: 'yak38m',    nation: 'rus', gen: '3',   genIdx: 0, col: 0, row: 4, cost: 0,   prereq: [],                  starter: true, role: '3세대 함재 STOVL' },
+  yak141:    { key: 'yak141',    nation: 'rus', gen: '4',   genIdx: 1, col: 1, row: 4, cost: 24,  prereq: ['yak38m'],          role: '초음속 함재 STOVL' },
+  su33:      { key: 'su33',      nation: 'rus', gen: '4',   genIdx: 1, col: 2, row: 4, cost: 35,  prereq: ['yak141', 'su27'],  prereqMode: 'ANY', role: '함상 대형 제공기' },
+  mig29kr:   { key: 'mig29kr',   nation: 'rus', gen: '4.5', genIdx: 2, col: 3, row: 4, cost: 48,  prereq: ['su33'],            role: '4.5세대 함재 다목적' },
+  // [★ 보스] Row 5
+  su35:      { key: 'su35',      nation: 'rus', gen: '4.5', genIdx: 2, col: 0, row: 5, cost: 0,   prereq: [], bossKey: 'su35', bossHint: '에이스 보스 Su-35S 격추 시 해금', role: '4.5++ 보스 제공기' },
+  su57:      { key: 'su57',      nation: 'rus', gen: '5',   genIdx: 3, col: 1, row: 5, cost: 0,   prereq: [], bossKey: 'su57', bossHint: '에이스 보스 Su-57 격추 시 해금', role: '5세대 보스 스텔스' },
+
+  // 🇰🇷 South Korea (8기: 공군 전용 유지 · 무료 시작 1기)
+  kf5e:      { key: 'kf5e',      nation: 'rok', gen: '3',   genIdx: 0, col: 0, row: 0, cost: 0,  prereq: [],          starter: true, role: '3세대 경량 기본기' },
+  fa50:      { key: 'fa50',      nation: 'rok', gen: '4',   genIdx: 1, col: 1, row: 0, cost: 15, prereq: ['kf5e'],    role: '경공격·다목적' },
+  kf16u:     { key: 'kf16u',     nation: 'rok', gen: '4.5', genIdx: 2, col: 2, row: 0, cost: 30, prereq: ['fa50'],    role: 'AESA 다목적' },
+  f15k:      { key: 'f15k',      nation: 'rok', gen: '4.5', genIdx: 2, col: 3, row: 0, cost: 45, prereq: ['kf16u'],   role: '대형 전폭·제공' },
+  kf21:      { key: 'kf21',      nation: 'rok', gen: '4.5', genIdx: 2, col: 4, row: 0, cost: 60, prereq: ['f15k'],    role: '4.5세대 제공' },
+  f15k_upg:  { key: 'f15k_upg',  nation: 'rok', gen: '4.5', genIdx: 2, col: 4, row: 1, cost: 80, prereq: ['f15k'],    role: 'AESA·EPAWSS 전폭' },
+  kf21_b2:   { key: 'kf21_b2',   nation: 'rok', gen: '4.5', genIdx: 2, col: 5, row: 0, cost: 75, prereq: ['kf21'],    role: '완전 다목적' },
+  kf21_b3:   { key: 'kf21_b3',   nation: 'rok', gen: '5',   genIdx: 3, col: 6, row: 0, cost: 95, prereq: ['kf21_b2'], role: '5세대 스텔스' },
+
+  // 🇪🇺 Europe (16기: 공군전투 7 + 공군공격 3 + 해군함재 6 · 무료 시작 3기)
+  // [✈ 공군 전투] Row 0~1 (Rafale C F4/F5 공군 전용 분리)
+  mirage3:        { key: 'mirage3',        nation: 'eur', gen: '3',   genIdx: 0, col: 0, row: 0, cost: 0,   prereq: [],                           starter: true, role: '3세대 순수 델타' },
+  m2000:          { key: 'm2000',          nation: 'eur', gen: '4',   genIdx: 1, col: 1, row: 0, cost: 20,  prereq: ['mirage3'],                  role: '4세대 FBW 델타' },
+  ef2000:         { key: 'ef2000',         nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 0, cost: 35,  prereq: ['m2000'],                    role: '슈퍼크루즈 제공' },
+  f35a_eur:       { key: 'f35a_eur',       nation: 'eur', gen: '5',   genIdx: 3, col: 3, row: 0, cost: 80,  prereq: ['ef2000', 'harrier2p'],      prereqMode: 'ANY', role: '유럽 5세대 스텔스' },
+  gcap:           { key: 'gcap',           nation: 'eur', gen: '6',   genIdx: 4, col: 4, row: 0, cost: 130, prereq: ['f35a_eur', 'f35b_eur'],     prereqMode: 'ANY', role: '6세대 템페스트 제공' },
+  rafale:         { key: 'rafale',         nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 1, cost: 40,  prereq: ['m2000'],                    role: '공군 옴니롤' },
+  rafale_f5:      { key: 'rafale_f5',      nation: 'eur', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 70,  prereq: ['rafale'],                   role: '공군 차세대 옴니롤' },
+  // [✈ 공군 공격] Row 2
+  jaguar:         { key: 'jaguar',         nation: 'eur', gen: '3',   genIdx: 0, col: 0, row: 2, cost: 0,   prereq: [],                           starter: true, role: '3세대 공군 공격' },
+  tornado_ids:    { key: 'tornado_ids',    nation: 'eur', gen: '4',   genIdx: 1, col: 1, row: 2, cost: 22,  prereq: ['jaguar'],                   role: '4세대 가변익 전폭' },
+  tornado_gr4:    { key: 'tornado_gr4',    nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 2, cost: 38,  prereq: ['tornado_ids'],              role: '4.5세대 정밀타격' },
+  // [⚓ 해군 함재] Row 3~4
+  harrier_gr3:    { key: 'harrier_gr3',    nation: 'eur', gen: '3',   genIdx: 0, col: 0, row: 3, cost: 0,   prereq: [],                           starter: true, role: '3세대 함재 VIFF' },
+  harrier_na:     { key: 'harrier_na',     nation: 'eur', gen: '4',   genIdx: 1, col: 1, row: 3, cost: 20,  prereq: ['harrier_gr3'],              role: '야간정밀 VIFF' },
+  harrier2p:      { key: 'harrier2p',      nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 3, cost: 32,  prereq: ['harrier_na'],               role: 'APG-65 VIFF 공격' },
+  f35b_eur:       { key: 'f35b_eur',       nation: 'eur', gen: '5',   genIdx: 3, col: 3, row: 3, cost: 72,  prereq: ['harrier2p', 'rafale_m'],    prereqMode: 'ANY', role: '영·이 해군 STOVL' },
+  super_etendard: { key: 'super_etendard', nation: 'eur', gen: '4',   genIdx: 1, col: 1, row: 4, cost: 22,  prereq: ['harrier_gr3'],              role: '함재 대함 공격' },
+  rafale_m:       { key: 'rafale_m',       nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 4, cost: 42,  prereq: ['super_etendard'],           role: '4.5세대 함재 옴니롤' },
+
+  // 🇨🇳 China (11기: 공군전투 5 + 해군함재 3[4G 공군 분기] + 공군공격 3 · 무료 시작 2기)
+  // [✈ 공군 전투] Row 0
+  j7e:       { key: 'j7e',       nation: 'chn', gen: '3',   genIdx: 0, col: 0, row: 0, cost: 0,   prereq: [],               starter: true, role: '3세대 이중델타' },
+  j10c:      { key: 'j10c',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 0, cost: 20,  prereq: ['j7e'],          role: '카나드 다목적' },
+  j16:       { key: 'j16',       nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 0, cost: 40,  prereq: ['j10c'],         role: '대형 쌍발 전폭' },
+  j20:       { key: 'j20',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 0, cost: 75,  prereq: ['j16', 'j15t'],  prereqMode: 'ANY', role: '5세대 장거리 스텔스' },
+  j50:       { key: 'j50',       nation: 'chn', gen: '6',   genIdx: 4, col: 5, row: 0, cost: 130, prereq: ['j20', 'j35'],   prereqMode: 'ANY', role: '6세대 무미익 람다익' },
+  // [⚓ 해군 함재] Row 1 (3세대 함재기 부재 — 4세대 공군기 J-10C에서 분기)
+  j15:       { key: 'j15',       nation: 'chn', gen: '4',   genIdx: 1, col: 2, row: 1, cost: 28,  prereq: ['j10c'],         role: '4세대 함재 전투' },
+  j15t:      { key: 'j15t',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 48,  prereq: ['j15'],          role: '4.5세대 EMALS AESA' },
+  j35:       { key: 'j35',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 1, cost: 78,  prereq: ['j15t'],         role: '5세대 EMALS 스텔스' },
+  // [✈ 공군 공격] Row 2
+  q5e:       { key: 'q5e',       nation: 'chn', gen: '3',   genIdx: 0, col: 0, row: 2, cost: 0,   prereq: [],               starter: true, role: '3세대 공군 공격' },
+  jh7a:      { key: 'jh7a',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 2, cost: 22,  prereq: ['q5e'],          role: '4세대 쌍발 전폭' },
+  jh7a2:     { key: 'jh7a2',     nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 2, cost: 38,  prereq: ['jh7a'],         role: '4.5세대 정밀전폭' },
+
+  // ★ Boss & 5-Nation Combined Superplanes (5기 — 모든 가상기는 6세대(6.0) 분류)
+  x40:       { key: 'x40',       nation: 'boss', gen: '6', genIdx: 4, col: 0, row: 0, cost: 0, prereq: [], bossKey: 'x40',    bossHint: '에이스 보스 X-40 Nightmare 격추 시 해금', role: '6세대 박스윙 슈퍼플레인' },
+  cfa44:     { key: 'cfa44',     nation: 'boss', gen: '6', genIdx: 4, col: 1, row: 0, cost: 0, prereq: [], bossKey: 'cfa44',  bossHint: 'SP1 아스널 버드 작전 완수 시 해금', role: '6세대 ADMM / EML 슈퍼플레인' },
+  pwmk1:     { key: 'pwmk1',     nation: 'boss', gen: '6', genIdx: 4, col: 2, row: 0, cost: 0, prereq: [], bossKey: 'pwmk1',  bossHint: 'SP4 샹들리에 작전 완수 시 해금', role: '6세대 코디움 레일건 실험기' },
+  adfx02:    { key: 'adfx02',    nation: 'boss', gen: '6', genIdx: 4, col: 3, row: 0, cost: 0, prereq: [], bossKey: 'adfx02', bossHint: 'SP6 ZERO 픽시 격추 시 해금', role: '6세대 TLS / MPBM 실험기' },
+  x02s:      { key: 'x02s',      nation: 'boss', gen: '6', genIdx: 4, col: 4, row: 0, cost: 0, combinedCost: 350, prereq: [], role: '6세대 스위치블레이드 전진익' },
+  adf11f:    { key: 'adf11f',    nation: 'boss', gen: '7', genIdx: 5, col: 5, row: 0, cost: 0, prereq: [], autoUnlockReqs: ['f47', 'pakdp', 'gcap', 'j50', 'x02s'], role: '7세대 유무인 코어분리 슈퍼기' },
+};
+
+// 국가별 무장 테크트리 노드 (기체와 동일한 국가 KP를 자유 선택 소모 · sharedKey 보유 무장은 전 국가 공용 자동 연동)
+const TECH_TREE_WEAPONS = {
+  usa: [
+    { id: 'us_aim9m',    sharedKey: 'aim9m',   name: 'AIM-9M',               cat: 'AAM',  cost: 0,  starter: true, desc: '기본 단거리 열추적 미사일' },
+    { id: 'us_aim7m',                          name: 'AIM-7M Sparrow',       cat: 'AAM',  cost: 0,  starter: true, desc: '기본 반능동 중거리 미사일' },
+    { id: 'us_dumb',                           name: 'Mk 83 / Mk 84',        cat: 'BOMB', cost: 0,  starter: true, desc: '기본 무유도 자유낙하 폭탄' },
+    { id: 'us_aim9x',    sharedKey: 'aim9x',   name: 'AIM-9X Sidewinder',    cat: 'AAM',  cost: 10, desc: 'HMD 광각 TVC 열영상 단거리 미사일' },
+    { id: 'us_aim7p',                          name: 'AIM-7P Sparrow',       cat: 'AAM',  cost: 10, desc: '데이터링크 개량 반능동 중거리 미사일' },
+    { id: 'us_aim120c',  sharedKey: 'aim120c', name: 'AIM-120C AMRAAM',      cat: 'AAM',  cost: 15, desc: '중거리 능동 레이더 유도(ARH) 미사일' },
+    { id: 'us_aim54',                          name: 'AIM-54C Phoenix',      cat: 'AAM',  cost: 20, desc: 'F-14D 전용 155km 초장거리 함대방공 능동 레이더 미사일' },
+    { id: 'us_aim120d',  sharedKey: 'aim120d', name: 'AIM-120D AMRAAM',      cat: 'AAM',  cost: 30, grants: ['us_aim120c'], desc: '장거리 양방향 데이터링크 최신형 AMRAAM' },
+    { id: 'us_aim260',                         name: 'AIM-260 JATM',         cat: 'AAM',  cost: 40, grants: ['us_aim120d', 'us_aim120c'], desc: 'F-47 차세대 이중펄스 초장거리 공대공 미사일' },
+    { id: 'us_jdam',     sharedKey: 'jdam',    name: 'GBU-31 / 32 JDAM',     cat: 'A2G',  cost: 15, desc: 'GPS/INS 정밀유도폭탄 패키지' },
+    { id: 'us_jsow',     sharedKey: 'jsow',    name: 'AGM-154C JSOW',        cat: 'A2G',  cost: 22, desc: '64km급 저피탐 스텔스 활공 유도탄' },
+    { id: 'us_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: '소구경 다표적 활공폭탄(M키 좌표 지정)' },
+    { id: 'us_standoff',                       name: 'AGM-65·88 / JASSM / LRASM', cat: 'A2G', cost: 25, desc: '정밀 대지·대레이더·스텔스 순항·대함 미사일' },
+    { id: 'us_cluster',  sharedKey: 'cbu105',  name: 'CBU-87 / CBU-105 WCMD',cat: 'BOMB', cost: 25, desc: '공중폭발 집속탄 및 지능형 BLU-108 확산탄' },
+    { id: 'us_nuke',                           name: 'B61-12 / B61-13',      cat: 'SPEC', cost: 45, desc: 'F-35C(Nuke) 전용 정밀 전술핵 활공폭탄' },
+  ],
+  rus: [
+    { id: 'ru_r60m',                           name: 'R-60M (아피드)',        cat: 'AAM',  cost: 0,  starter: true, desc: '기본 3세대 단거리 열추적 미사일 (MiG-21bis / Su-24M)' },
+    { id: 'ru_r27er',                          name: 'R-3R / R-27ER',        cat: 'AAM',  cost: 0,  starter: true, desc: '기본 반능동 레이더 중·장거리 미사일' },
+    { id: 'ru_dumb',                           name: 'FAB-1500 / KAB-500',   cat: 'BOMB', cost: 0,  starter: true, desc: '기본 고폭 폭탄 및 표준 공대지 폭장' },
+    { id: 'ru_r73',                            name: 'R-73 (아처)',           cat: 'AAM',  cost: 10, desc: 'HMD 광각 TVC 단거리 열추적 미사일 (4세대+ 주력)' },
+    { id: 'ru_r74m',                           name: 'R-74M',                cat: 'AAM',  cost: 15, grants: ['ru_r73'], desc: '개량형 초고기동 단거리 IR 미사일' },
+    { id: 'ru_r27et',                          name: 'R-27ET',               cat: 'AAM',  cost: 15, desc: '장거리 패시브 열추적 기습 미사일' },
+    { id: 'ru_r77_1',                          name: 'R-77-1 (RVV-SD)',      cat: 'AAM',  cost: 15, desc: '격자핀 중거리 능동 레이더 미사일' },
+    { id: 'ru_r77m',                           name: 'R-77M',                cat: 'AAM',  cost: 30, grants: ['ru_r77_1'], desc: '이중펄스 AESA 차세대 장거리 ARH 미사일' },
+    { id: 'ru_r37m',                           name: 'R-37M (RVV-BD)',       cat: 'AAM',  cost: 35, desc: '극초음속 초장거리 요격 미사일' },
+    { id: 'ru_guided_ag',                      name: 'UMPK / Vikhr / Kh-29·31P·35', cat: 'A2G', cost: 20, desc: '활공폭탄·레이저 대전차·대레이더·대함 패키지' },
+    { id: 'ru_cluster',                        name: 'RBK-500 / PBK-500U 드렐', cat: 'BOMB', cost: 25, desc: '러시아제 집속탄 및 지능형 활공 자탄' },
+    { id: 'ru_cruise',                         name: 'Kh-59 / Kh-69 순항',    cat: 'A2G',  cost: 30, desc: '장거리 저피탐 지형추적 공대지 순항미사일' },
+    { id: 'ru_kinzhal',                        name: 'Kh-47M2 킨잘',          cat: 'SPEC', cost: 40, desc: 'MiG-31K / Tu-22M3 극초음속 탄도미사일' },
+  ],
+  rok: [
+    { id: 'kr_aim9m',    sharedKey: 'aim9m',   name: 'AIM-9M',               cat: 'AAM',  cost: 0,  starter: true, desc: '기본 단거리 열추적 미사일' },
+    { id: 'kr_dumb',                           name: 'Mk 83 / Mk 84',        cat: 'BOMB', cost: 0,  starter: true, desc: '기본 무유도 자유낙하 폭탄' },
+    { id: 'kr_aim9x',    sharedKey: 'aim9x',   name: 'AIM-9X Sidewinder',    cat: 'AAM',  cost: 10, desc: 'JHMCS 연동 광각 단거리 열영상 미사일' },
+    { id: 'kr_irist',    sharedKey: 'iris_t',  name: 'IRIS-T',               cat: 'AAM',  cost: 15, desc: 'KF-21 초고기동 TVC IIR 미사일' },
+    { id: 'kr_aim120c',  sharedKey: 'aim120c', name: 'AIM-120C AMRAAM',      cat: 'AAM',  cost: 15, desc: '중거리 능동 레이더 유도 미사일' },
+    { id: 'kr_aim120d',  sharedKey: 'aim120d', name: 'AIM-120D AMRAAM',      cat: 'AAM',  cost: 30, grants: ['kr_aim120c'], desc: '최신 장거리 데이터링크 AMRAAM' },
+    { id: 'kr_meteor',   sharedKey: 'meteor',  name: 'Meteor',               cat: 'AAM',  cost: 35, desc: '덕티드 램제트 초장거리 NEZ 공대공 미사일' },
+    { id: 'kr_jdam',     sharedKey: 'jdam',    name: 'JDAM / KGGB 활공폭탄',  cat: 'A2G',  cost: 15, desc: 'GPS 유도폭탄 및 한국형 초장거리 활공폭탄' },
+    { id: 'kr_jsow',     sharedKey: 'jsow',    name: 'AGM-154C JSOW',        cat: 'A2G',  cost: 22, desc: '64km급 저피탐 스텔스 활공 유도탄' },
+    { id: 'kr_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: '내부창·다연장 소구경 정밀 활공폭탄' },
+    { id: 'kr_standoff',                       name: 'SLAM-ER / TAURUS / 천룡 ALCM', cat: 'A2G', cost: 25, desc: 'F-15K 전용 SLAM-ER·타우러스, KF-21 전용 천룡 및 대지·대함 패키지' },
+    { id: 'kr_cluster',  sharedKey: 'cbu105',  name: 'CBU-105 WCMD',         cat: 'BOMB', cost: 25, desc: 'BLU-108 지능형 대전차 확산탄' },
+  ],
+  eur: [
+    { id: 'eu_magic2',                         name: 'Magic 2',              cat: 'AAM',  cost: 0,  starter: true, desc: '기본 구형 단거리 열추적 미사일 (Mirage IIIE / 2000-5F)' },
+    { id: 'eu_r530',                           name: 'R.530 / Super 530D',   cat: 'AAM',  cost: 0,  starter: true, desc: '기본 반능동 레이더 중거리 미사일' },
+    { id: 'eu_dumb',                           name: 'Mk 83 / Mk 84',        cat: 'BOMB', cost: 0,  starter: true, desc: '기본 무유도 자유낙하 폭탄' },
+    { id: 'eu_aim9x',    sharedKey: 'aim9x',   name: 'AIM-9X Sidewinder',    cat: 'AAM',  cost: 10, desc: '유럽 F-35A 통합 광각 TVC 열영상 미사일' },
+    { id: 'eu_mica_ir',                        name: 'MICA IR',              cat: 'AAM',  cost: 15, desc: '중·단거리 열영상 공대공 미사일 (Rafale / Mirage 2000-5F)' },
+    { id: 'eu_irist',    sharedKey: 'iris_t',  name: 'IRIS-T',               cat: 'AAM',  cost: 15, desc: 'EF2000 초고기동 광각 IIR 미사일' },
+    { id: 'eu_aim120c',  sharedKey: 'aim120c', name: 'AIM-120C AMRAAM',      cat: 'AAM',  cost: 15, desc: 'EF2000·유럽 F-35A 능동 레이더 중거리 미사일' },
+    { id: 'eu_mica_em',                        name: 'MICA EM',              cat: 'AAM',  cost: 20, desc: '프랑스계 능동 레이더 공대공 미사일 (Rafale / M2000)' },
+    { id: 'eu_mica_ir_ng',                     name: 'MICA IR NG',           cat: 'AAM',  cost: 25, grants: ['eu_mica_ir'], desc: '이중펄스 차세대 적외선 공대공 미사일' },
+    { id: 'eu_mica_em_ng',                     name: 'MICA EM NG',           cat: 'AAM',  cost: 25, grants: ['eu_mica_em'], desc: '이중펄스 차세대 능동 레이더 미사일' },
+    { id: 'eu_aim120d',  sharedKey: 'aim120d', name: 'AIM-120D AMRAAM',      cat: 'AAM',  cost: 30, grants: ['eu_aim120c'], desc: '유럽 F-35A 장거리 양방향 데이터링크 AMRAAM' },
+    { id: 'eu_meteor',   sharedKey: 'meteor',  name: 'Meteor',               cat: 'AAM',  cost: 35, desc: '유럽 최강 덕티드 램제트 BVR 미사일' },
+    { id: 'eu_aasm',     sharedKey: 'jdam',    name: 'AASM 해머 / GBU-32',   cat: 'A2G',  cost: 20, desc: '로켓 추진 정밀유도폭탄 및 유럽 표준 GPS 폭탄' },
+    { id: 'eu_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: '유럽 F-35A·EF2000 소구경 정밀 활공폭탄' },
+    { id: 'eu_spear3',                         name: 'MBDA SPEAR 3',         cat: 'A2G',  cost: 28, desc: '터보젯 추진 85km급 소형 스탠드오프 군집 미사일' },
+    { id: 'eu_scalp',                          name: 'SCALP-EG / TAURUS / Exocet', cat: 'A2G', cost: 30, desc: '장거리 스텔스 순항미사일(SCALP/TAURUS KEPD 350) 및 대함미사일' },
+  ],
+  chn: [
+    { id: 'cn_pl5e',                           name: 'PL-5E II (벽력-5E)',   cat: 'AAM',  cost: 0,  starter: true, desc: '기본 3세대 단거리 열추적 미사일 (J-7E)' },
+    { id: 'cn_dumb',                           name: 'Mk 84 / 무유도 폭탄',   cat: 'BOMB', cost: 0,  starter: true, desc: '기본 자유낙하 폭탄' },
+    { id: 'cn_pl10',                           name: 'PL-10 (벽력-10)',       cat: 'AAM',  cost: 10, desc: 'TVC 광각 열영상 단거리 미사일 (J-10C / J-16 / J-20)' },
+    { id: 'cn_pl12',                           name: 'PL-12 (벽력-12)',       cat: 'AAM',  cost: 15, desc: '중거리 능동 레이더 유도(ARH) 미사일' },
+    { id: 'cn_pl15',                           name: 'PL-15 (벽력-15)',       cat: 'AAM',  cost: 30, grants: ['cn_pl12'], desc: '이중펄스 AESA 초장거리 공대공 미사일' },
+    { id: 'cn_pl17',                           name: 'PL-17 (벽력-17)',       cat: 'AAM',  cost: 40, grants: ['cn_pl15', 'cn_pl12'], desc: '400km급 초장거리 이중펄스 AESA 공대공 미사일' },
+    { id: 'cn_ls6',                            name: 'LS-6/250 뇌석 활공폭탄', cat: 'A2G',  cost: 20, desc: '내부창 대응 장거리 정밀 활공폭탄' },
+    { id: 'cn_ashm',                           name: 'YJ-83K 대함 · 대레이더', cat: 'A2G',  cost: 25, desc: '장거리 대함미사일 및 대레이더 타격 패키지' },
+    { id: 'cn_yj12',                           name: 'YJ-12 초음속 대함',     cat: 'A2G',  cost: 30, grants: ['cn_ashm'], desc: '마하 3.5+ 램제트 초음속 시스키밍 대함미사일' },
+  ],
+  boss: [],
+};
+
+// 공용 무장(sharedKey) 연동 헬퍼: 한 국가에서 해금하면 동일 규격을 사용하는 모든 국가 트리 노드도 중복 KP 없이 자동 해금
+function getSharedWeaponSiblings(wpnNodeId) {
+  const found = findTechWeaponNode(wpnNodeId);
+  if (!found || !found.node || !found.node.sharedKey) return [];
+  const sk = found.node.sharedKey;
+  const out = [];
+  for (const nat in TECH_TREE_WEAPONS) {
+    for (const w of TECH_TREE_WEAPONS[nat]) {
+      if (w.sharedKey === sk) out.push({ nation: nat, node: w });
+    }
+  }
+  return out;
+}
+
+function syncSharedWeaponUnlocks(stateObj) {
+  const st = stateObj || TECH_TREE_STATE;
+  if (!st || !st.unlockedWpn) return [];
+  const syncedNations = new Set();
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (const nat in TECH_TREE_WEAPONS) {
+      for (const w of TECH_TREE_WEAPONS[nat]) {
+        if (!st.unlockedWpn[w.id]) continue;
+        if (Array.isArray(w.grants)) {
+          for (const gId of w.grants) {
+            if (!st.unlockedWpn[gId]) {
+              st.unlockedWpn[gId] = true;
+              changed = true;
+            }
+          }
+        }
+        if (w.sharedKey) {
+          for (const nat2 in TECH_TREE_WEAPONS) {
+            for (const w2 of TECH_TREE_WEAPONS[nat2]) {
+              if (w2.sharedKey === w.sharedKey && !st.unlockedWpn[w2.id]) {
+                st.unlockedWpn[w2.id] = true;
+                syncedNations.add(nat2);
+                changed = true;
+              }
+            }
+          }
+        }
+      }
+    }
+    if (!changed) break;
+  }
+  return Array.from(syncedNations);
+}
+
+function _makeInitialTechTreeState() {
+  const kp = { usa: 0, rus: 0, rok: 0, eur: 0, chn: 0 };
+  const totalKpEarned = { usa: 0, rus: 0, rok: 0, eur: 0, chn: 0 };
+  const unlockedAc = {};
+  for (const k in TECH_TREE_AIRCRAFT) {
+    if (TECH_TREE_AIRCRAFT[k].starter) unlockedAc[k] = true;
+  }
+  const unlockedWpn = {};
+  for (const nat in TECH_TREE_WEAPONS) {
+    for (const w of TECH_TREE_WEAPONS[nat]) {
+      if (w.starter) unlockedWpn[w.id] = true;
+    }
+  }
+  const st = {
+    version: 1,
+    migrated: false,
+    migrationSummary: null,
+    kp,
+    totalKpEarned,
+    unlockedAc,
+    unlockedWpn,
+    bossKpTarget: 'usa',
+    unlockAll: false,
+  };
+  syncSharedWeaponUnlocks(st);
+  return st;
+}
+
+let TECH_TREE_STATE = _makeInitialTechTreeState();
+
+function getAircraftNation(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  if (!k) return 'usa';
+  const node = TECH_TREE_AIRCRAFT[k];
+  return node ? node.nation : 'usa';
+}
+
+function saveTechTree() {
+  if (TECH_TREE_STATE.unlockAll) return;
+  try {
+    const payload = {
+      version: TECH_TREE_STATE.version,
+      migrated: !!TECH_TREE_STATE.migrated,
+      migrationSummary: TECH_TREE_STATE.migrationSummary || null,
+      kp: TECH_TREE_STATE.kp,
+      totalKpEarned: TECH_TREE_STATE.totalKpEarned,
+      unlockedAc: TECH_TREE_STATE.unlockedAc,
+      unlockedWpn: TECH_TREE_STATE.unlockedWpn,
+      bossKpTarget: TECH_TREE_STATE.bossKpTarget || 'usa',
+    };
+    localStorage.setItem(TECH_TREE_KEY, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function resetTechTree(keepEnabled) {
+  TECH_TREE_STATE = _makeInitialTechTreeState();
+  TECH_TREE_STATE.migrated = true; // 명시적 초기화 후 레거시 재지급 방지
+  if (keepEnabled !== undefined) TECH_TREE_CFG.enabled = !!keepEnabled;
+  try { localStorage.removeItem(TECH_TREE_KEY); } catch (e) {}
+}
+
+function techTreeUnlockAll(persist) {
+  for (const k in TECH_TREE_AIRCRAFT) TECH_TREE_STATE.unlockedAc[k] = true;
+  for (const nat in TECH_TREE_WEAPONS) {
+    for (const w of TECH_TREE_WEAPONS[nat]) TECH_TREE_STATE.unlockedWpn[w.id] = true;
+  }
+  if (persist) {
+    TECH_TREE_STATE.unlockAll = false;
+    saveTechTree();
+  } else {
+    TECH_TREE_STATE.unlockAll = true;
+  }
+}
+
+// 기존 마스터리(fs_ac_mastery, fs_mastery) 및 보스 해금(fs_unlocks) 기록을 1회성 국가별 초기 KP로 환산 지급
+function migrateLegacyToTechTree() {
+  if (TECH_TREE_STATE.migrated) return null;
+  const bonus = { usa: 0, rus: 0, rok: 0, eur: 0, chn: 0 };
+  let totalAdded = 0;
+
+  // 1) 기체별 누적 마스터리 킬 -> 소속 국가 KP 1:1 환산
+  if (typeof AC_MASTERY_KILLS !== 'undefined') {
+    for (const acKey in AC_MASTERY_KILLS) {
+      const kills = Math.max(0, +AC_MASTERY_KILLS[acKey] || 0);
+      if (kills <= 0) continue;
+      const nat = getAircraftNation(acKey);
+      if (bonus[nat] != null) {
+        bonus[nat] += kills;
+        totalAdded += kills;
+      }
+    }
+  }
+
+  // 2) 무장별 누적 마스터리 킬 -> 원산지 국가 KP 환산
+  const wpnNationMap = { aim7: 'usa', aim120: 'usa', mica_ir: 'eur', mica_em: 'eur' };
+  if (typeof MASTERY_KILLS !== 'undefined') {
+    for (const fam in MASTERY_KILLS) {
+      const kills = Math.max(0, +MASTERY_KILLS[fam] || 0);
+      const nat = wpnNationMap[fam];
+      if (kills > 0 && nat && bonus[nat] != null) {
+        bonus[nat] += kills;
+        totalAdded += kills;
+      }
+    }
+  }
+
+  // 3) 기존 보스 해금 기록 -> 해당 국가(또는 전 국가) 정착 보너스 KP 지급
+  let bossCount = 0;
+  if (typeof UNLOCKS !== 'undefined') {
+    for (const uk in UNLOCKS) {
+      if (!UNLOCKS[uk]) continue;
+      bossCount++;
+      const nat = getAircraftNation(uk);
+      if (bonus[nat] != null) {
+        bonus[nat] += 20;
+        totalAdded += 20;
+      } else {
+        // 가상 슈퍼플레인 보스 해금 시 전 현실 국가에 +8 KP 보너스
+        for (const n of ['usa', 'rus', 'rok', 'eur', 'chn']) {
+          bonus[n] += 8;
+          totalAdded += 8;
+        }
+      }
+    }
+  }
+
+  // 4) 기존 미션 클리어 기록 기반 소규모 정착 보너스 (M1~M6 클리어 시 기존 플레이어 배려)
+  if (typeof MISSION_CLEARS !== 'undefined') {
+    const clearBonusMap = { m1: ['rus', 10], m2: ['rus', 10], m3: ['eur', 15], m4: ['usa', 15], m5: ['rok', 25], m6: ['chn', 20] };
+    for (const mk in clearBonusMap) {
+      if (MISSION_CLEARS[mk]) {
+        const [nat, pts] = clearBonusMap[mk];
+        bonus[nat] += pts;
+        totalAdded += pts;
+      }
+    }
+  }
+
+  for (const nat in bonus) {
+    if (bonus[nat] > 0) {
+      TECH_TREE_STATE.kp[nat] = (TECH_TREE_STATE.kp[nat] || 0) + bonus[nat];
+      TECH_TREE_STATE.totalKpEarned[nat] = (TECH_TREE_STATE.totalKpEarned[nat] || 0) + bonus[nat];
+    }
+  }
+  TECH_TREE_STATE.migrated = true;
+  TECH_TREE_STATE.migrationSummary = totalAdded > 0 ? { totalAdded, bossCount, bonus } : null;
+  saveTechTree();
+  return TECH_TREE_STATE.migrationSummary;
+}
+
+function loadTechTree() {
+  TECH_TREE_CFG.enabled = true;
+  TECH_TREE_STATE = _makeInitialTechTreeState();
+  let hadSaved = false;
+  try {
+    const raw = localStorage.getItem(TECH_TREE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && typeof s === 'object') {
+        hadSaved = true;
+        TECH_TREE_STATE.migrated = !!s.migrated;
+        TECH_TREE_STATE.migrationSummary = s.migrationSummary || null;
+        TECH_TREE_STATE.bossKpTarget = (s.bossKpTarget && TECH_TREE_STATE.kp[s.bossKpTarget] != null) ? s.bossKpTarget : 'usa';
+        if (s.kp) {
+          for (const nat in TECH_TREE_STATE.kp) {
+            TECH_TREE_STATE.kp[nat] = Math.max(0, Math.floor(+s.kp[nat] || 0));
+          }
+        }
+        if (s.totalKpEarned) {
+          for (const nat in TECH_TREE_STATE.totalKpEarned) {
+            TECH_TREE_STATE.totalKpEarned[nat] = Math.max(0, Math.floor(+s.totalKpEarned[nat] || 0));
+          }
+        }
+        if (s.unlockedAc) {
+          for (const k in s.unlockedAc) {
+            if (s.unlockedAc[k] && TECH_TREE_AIRCRAFT[k]) TECH_TREE_STATE.unlockedAc[k] = true;
+          }
+        }
+        if (s.unlockedWpn) {
+          for (const id in s.unlockedWpn) {
+            if (s.unlockedWpn[id]) TECH_TREE_STATE.unlockedWpn[id] = true;
+          }
+        }
+      }
+    }
+  } catch (e) {}
+
+  // 스타터 기체·무장은 항상 보장
+  for (const k in TECH_TREE_AIRCRAFT) {
+    if (TECH_TREE_AIRCRAFT[k].starter) TECH_TREE_STATE.unlockedAc[k] = true;
+  }
+  for (const nat in TECH_TREE_WEAPONS) {
+    for (const w of TECH_TREE_WEAPONS[nat]) {
+      if (w.starter) TECH_TREE_STATE.unlockedWpn[w.id] = true;
+    }
+  }
+
+  syncSharedWeaponUnlocks(TECH_TREE_STATE);
+  checkAutoUnlockAircraft();
+
+  if (!hadSaved || !TECH_TREE_STATE.migrated) {
+    migrateLegacyToTechTree();
+  }
+  return TECH_TREE_STATE;
+}
+
+// 7세대 자동 해금 조건 진행도 조회 (ADF-11F Raven: 현실 6세대 4종 + X-02S 전원 해금 시 0 KP 자동 해금)
+function getAutoUnlockProgress(acKey) {
+  const node = TECH_TREE_AIRCRAFT[acKey];
+  if (!node || !Array.isArray(node.autoUnlockReqs) || !node.autoUnlockReqs.length) return null;
+  const reqs = node.autoUnlockReqs.map((rk) => ({
+    key: rk,
+    name: (AIRCRAFT[rk] && AIRCRAFT[rk].name) || rk,
+    unlocked: isTreeAircraftUnlocked(rk),
+  }));
+  const ownedCount = reqs.filter((r) => r.unlocked).length;
+  return {
+    key: acKey,
+    total: reqs.length,
+    ownedCount,
+    complete: ownedCount >= reqs.length,
+    reqs,
+  };
+}
+
+function checkAutoUnlockAircraft() {
+  const newlyUnlocked = [];
+  for (const k in TECH_TREE_AIRCRAFT) {
+    const node = TECH_TREE_AIRCRAFT[k];
+    if (!node || !Array.isArray(node.autoUnlockReqs) || !node.autoUnlockReqs.length) continue;
+    const allMet = node.autoUnlockReqs.every((rk) => isTreeAircraftUnlocked(rk));
+    if (allMet && !TECH_TREE_STATE.unlockedAc[k]) {
+      TECH_TREE_STATE.unlockedAc[k] = true;
+      newlyUnlocked.push(k);
+    }
+  }
+  if (newlyUnlocked.length) saveTechTree();
+  return newlyUnlocked;
+}
+
+function isTreeAircraftUnlocked(acKey) {
+  if (!acKey) return false;
+  if (TECH_TREE_STATE.unlockAll) return true;
+  const node = TECH_TREE_AIRCRAFT[acKey];
+  if (!node) return true;
+  if (Array.isArray(node.autoUnlockReqs) && node.autoUnlockReqs.length) {
+    if (TECH_TREE_STATE.unlockedAc[acKey]) return true;
+    return node.autoUnlockReqs.every((rk) => isTreeAircraftUnlocked(rk));
+  }
+  if (node.bossKey) {
+    return !!(typeof UNLOCKS !== 'undefined' && UNLOCKS[node.bossKey]);
+  }
+  return !!(node.starter || TECH_TREE_STATE.unlockedAc[acKey]);
+}
+
+function isTreeWeaponUnlocked(wpnNodeId) {
+  if (!wpnNodeId) return true;
+  if (TECH_TREE_STATE.unlockAll) return true;
+  if (TECH_TREE_STATE.unlockedWpn[wpnNodeId]) return true;
+  const sibs = getSharedWeaponSiblings(wpnNodeId);
+  for (const s of sibs) {
+    if (TECH_TREE_STATE.unlockedWpn[s.node.id]) return true;
+  }
+  return false;
+}
+
+function findTechWeaponNode(wpnNodeId) {
+  for (const nat in TECH_TREE_WEAPONS) {
+    const found = TECH_TREE_WEAPONS[nat].find((w) => w.id === wpnNodeId);
+    if (found) return { nation: nat, node: found };
+  }
+  return null;
+}
+
+const REGULAR_NATIONS = ['usa', 'rus', 'rok', 'eur', 'chn'];
+
+// 5개 정규 국가 보유 KP 합계 반환 (X-02S 합산 해금용)
+function getTotalNationKp(stateObj) {
+  const st = stateObj || TECH_TREE_STATE;
+  if (!st || !st.kp) return 0;
+  let sum = 0;
+  for (const n of REGULAR_NATIONS) sum += Math.max(0, Math.floor(+st.kp[n] || 0));
+  return sum;
+}
+
+// 5개국 보유 KP 합산 차감 계획 (Largest-First Balanced Deduction: 보유량이 큰 국가부터 균형 차감)
+function planCombinedKpDeduction(totalCost, stateObj) {
+  const st = stateObj || TECH_TREE_STATE;
+  const cost = Math.max(0, Math.floor(+totalCost || 0));
+  const have = {};
+  let totalHave = 0;
+  for (const n of REGULAR_NATIONS) {
+    have[n] = Math.max(0, Math.floor(+(st && st.kp && st.kp[n]) || 0));
+    totalHave += have[n];
+  }
+  const plan = { usa: 0, rus: 0, rok: 0, eur: 0, chn: 0 };
+  if (totalHave < cost) {
+    return { ok: false, totalHave, cost, shortfall: cost - totalHave, plan };
+  }
+  const rem = Object.assign({}, have);
+  let left = cost;
+  while (left > 0) {
+    // 현재 잔액이 가장 많은 국가 그룹을 찾아 차등 분배
+    let maxVal = 0;
+    for (const n of REGULAR_NATIONS) if (rem[n] > maxVal) maxVal = rem[n];
+    if (maxVal <= 0) break;
+    const topNations = REGULAR_NATIONS.filter((n) => rem[n] === maxVal);
+    let secondMax = 0;
+    for (const n of REGULAR_NATIONS) if (rem[n] < maxVal && rem[n] > secondMax) secondMax = rem[n];
+    const stepPerNation = Math.min(maxVal - secondMax, Math.ceil(left / topNations.length));
+    for (const n of topNations) {
+      if (left <= 0) break;
+      const take = Math.min(rem[n], stepPerNation, left);
+      rem[n] -= take;
+      plan[n] += take;
+      left -= take;
+    }
+  }
+  return { ok: left === 0, totalHave, cost, shortfall: Math.max(0, left), plan };
+}
+
+// 국가 간 3:1 KP 전송 (fromNation에서 3*receiveAmount KP 차감 -> toNation에 +receiveAmount KP 지급)
+function transferNationKillPoints(fromNation, toNation, receiveAmount) {
+  if (!REGULAR_NATIONS.includes(fromNation) || !REGULAR_NATIONS.includes(toNation)) {
+    return { ok: false, reason: '정규 5개 국가 간에만 전송할 수 있습니다.' };
+  }
+  if (fromNation === toNation) {
+    return { ok: false, reason: '출발 국가와 도착 국가가 같습니다.' };
+  }
+  const recv = Math.floor(+receiveAmount || 0);
+  if (recv <= 0) {
+    return { ok: false, reason: '전송 수량은 최소 1 KP 이상이어야 합니다.' };
+  }
+  const cost = recv * 3;
+  const have = Math.max(0, Math.floor(+TECH_TREE_STATE.kp[fromNation] || 0));
+  if (have < cost) {
+    return { ok: false, reason: `출발 국가 KP 부족 (${have}/${cost} KP 필요)` };
+  }
+  TECH_TREE_STATE.kp[fromNation] = have - cost;
+  TECH_TREE_STATE.kp[toNation] = Math.max(0, Math.floor(+TECH_TREE_STATE.kp[toNation] || 0)) + recv;
+  saveTechTree();
+  return {
+    ok: true,
+    fromNation,
+    toNation,
+    spent: cost,
+    received: recv,
+    fromRemain: TECH_TREE_STATE.kp[fromNation],
+    toRemain: TECH_TREE_STATE.kp[toNation],
+  };
+}
+
+function canUnlockTreeAircraft(acKey) {
+  const node = TECH_TREE_AIRCRAFT[acKey];
+  if (!node) return { ok: false, reason: '알 수 없는 기체' };
+  if (isTreeAircraftUnlocked(acKey)) return { ok: false, reason: '이미 해금됨' };
+  if (Array.isArray(node.autoUnlockReqs) && node.autoUnlockReqs.length) {
+    const prog = getAutoUnlockProgress(acKey);
+    const missing = prog.reqs.filter((r) => !r.unlocked).map((r) => r.name).join(', ');
+    return {
+      ok: false,
+      autoUnlock: true,
+      progress: prog,
+      reason: `필수 6세대 5기 전원 해금 시 자동 해금 (${prog.ownedCount}/${prog.total}) · 미보유: ${missing}`,
+    };
+  }
+  if (node.bossKey) return { ok: false, reason: node.bossHint || '보스 격추 해금 전용' };
+  if (node.combinedCost > 0) {
+    const ded = planCombinedKpDeduction(node.combinedCost);
+    if (!ded.ok) {
+      return { ok: false, reason: `5개국 합산 KP 부족 (${ded.totalHave}/${node.combinedCost} KP)`, combined: true, totalHave: ded.totalHave, cost: node.combinedCost, plan: ded.plan };
+    }
+    return { ok: true, combined: true, cost: node.combinedCost, totalHave: ded.totalHave, plan: ded.plan, nation: 'combined' };
+  }
+  const prereqs = node.prereq || [];
+  if (prereqs.length) {
+    if (node.prereqMode === 'ANY') {
+      const anyOk = prereqs.some((pk) => isTreeAircraftUnlocked(pk));
+      if (!anyOk) {
+        const names = prereqs.map((pk) => (AIRCRAFT[pk] && AIRCRAFT[pk].name) || pk).join(' 또는 ');
+        return { ok: false, reason: `선행 기체 중 1기 필요: ${names}` };
+      }
+    } else {
+      const missingPrereq = prereqs.filter((pk) => !isTreeAircraftUnlocked(pk));
+      if (missingPrereq.length) {
+        const names = missingPrereq.map((pk) => (AIRCRAFT[pk] && AIRCRAFT[pk].name) || pk).join(', ');
+        return { ok: false, reason: `선행 기체 필요: ${names}` };
+      }
+    }
+  }
+  const have = TECH_TREE_STATE.kp[node.nation] || 0;
+  if (have < node.cost) {
+    return { ok: false, reason: `킬 포인트 부족 (${have}/${node.cost} KP)` };
+  }
+  return { ok: true, cost: node.cost, nation: node.nation };
+}
+
+function unlockTreeAircraft(acKey) {
+  const chk = canUnlockTreeAircraft(acKey);
+  if (!chk.ok) return chk;
+  if (chk.combined && chk.plan) {
+    for (const n of REGULAR_NATIONS) {
+      const spend = chk.plan[n] || 0;
+      if (spend > 0) TECH_TREE_STATE.kp[n] = Math.max(0, (TECH_TREE_STATE.kp[n] || 0) - spend);
+    }
+    TECH_TREE_STATE.unlockedAc[acKey] = true;
+    const autoUnlocked = checkAutoUnlockAircraft();
+    saveTechTree();
+    return { ok: true, key: acKey, combined: true, nation: 'combined', spent: chk.cost, deduction: chk.plan, remainTotal: getTotalNationKp(), autoUnlocked };
+  }
+  TECH_TREE_STATE.kp[chk.nation] = Math.max(0, (TECH_TREE_STATE.kp[chk.nation] || 0) - chk.cost);
+  TECH_TREE_STATE.unlockedAc[acKey] = true;
+  const autoUnlocked = checkAutoUnlockAircraft();
+  saveTechTree();
+  return { ok: true, key: acKey, nation: chk.nation, spent: chk.cost, remain: TECH_TREE_STATE.kp[chk.nation], autoUnlocked };
+}
+
+function canUnlockTreeWeapon(wpnNodeId) {
+  const found = findTechWeaponNode(wpnNodeId);
+  if (!found) return { ok: false, reason: '알 수 없는 무장' };
+  const { nation, node } = found;
+  if (isTreeWeaponUnlocked(wpnNodeId)) return { ok: false, reason: '이미 해금됨' };
+  const missingPrereq = (node.prereq || []).filter((pid) => !isTreeWeaponUnlocked(pid));
+  if (missingPrereq.length) {
+    return { ok: false, reason: '선행 무장 해금 필요' };
+  }
+  const have = TECH_TREE_STATE.kp[nation] || 0;
+  if (have < node.cost) {
+    return { ok: false, reason: `킬 포인트 부족 (${have}/${node.cost} KP)` };
+  }
+  return { ok: true, cost: node.cost, nation, node };
+}
+
+function unlockTreeWeapon(wpnNodeId) {
+  const chk = canUnlockTreeWeapon(wpnNodeId);
+  if (!chk.ok) return chk;
+  TECH_TREE_STATE.kp[chk.nation] = Math.max(0, (TECH_TREE_STATE.kp[chk.nation] || 0) - chk.cost);
+  TECH_TREE_STATE.unlockedWpn[wpnNodeId] = true;
+  if (Array.isArray(chk.node.grants)) {
+    for (const gId of chk.node.grants) TECH_TREE_STATE.unlockedWpn[gId] = true;
+  }
+  const syncedNations = syncSharedWeaponUnlocks(TECH_TREE_STATE).filter((n) => n !== chk.nation);
+  saveTechTree();
+  return { ok: true, id: wpnNodeId, nation: chk.nation, spent: chk.cost, remain: TECH_TREE_STATE.kp[chk.nation], syncedNations };
+}
+
+function setBossKpTargetNation(nationId) {
+  if (TECH_TREE_STATE.kp[nationId] == null) return false;
+  TECH_TREE_STATE.bossKpTarget = nationId;
+  saveTechTree();
+  return true;
+}
+
+// 격추 시 국가별 킬 포인트 적립 (출격 기체의 소속 국가 트리에 적립)
+function awardNationKillPoints(acOrKey, pts, W) {
+  if (!TECH_TREE_CFG.count) return null;
+  const amount = Math.max(1, Math.floor(+pts || 1));
+  let nation = getAircraftNation(acOrKey);
+  if (nation === 'boss' || TECH_TREE_STATE.kp[nation] == null) {
+    nation = (TECH_TREE_STATE.bossKpTarget && TECH_TREE_STATE.kp[TECH_TREE_STATE.bossKpTarget] != null)
+      ? TECH_TREE_STATE.bossKpTarget : 'usa';
+  }
+  TECH_TREE_STATE.kp[nation] = (TECH_TREE_STATE.kp[nation] || 0) + amount;
+  TECH_TREE_STATE.totalKpEarned[nation] = (TECH_TREE_STATE.totalKpEarned[nation] || 0) + amount;
+  saveTechTree();
+  if (W) {
+    W.treeKpGained = W.treeKpGained || {};
+    W.treeKpGained[nation] = (W.treeKpGained[nation] || 0) + amount;
+    W.treeKpNation = nation;
+  }
+  return { nation, amount, total: TECH_TREE_STATE.kp[nation] };
+}
+
+// 국가 무장 테크트리 기반 로드아웃 자동 해결/폴백(미해금 고급 무장 → 국가 기본 호환 무장 자동 치환)
+function resolveTreeLoadout(ac, L) {
+  if (!ac || !L || !TECH_TREE_CFG.enabled || TECH_TREE_STATE.unlockAll) return L;
+  const nation = getAircraftNation(ac.key);
+  if (nation === 'boss') return L; // 보스 전용 가상기는 고유 슈퍼무장 그대로 운용
+
+  const out = Object.assign({}, L);
+  const notes = [];
+  const hasW = (id) => isTreeWeaponUnlocked(id);
+  const ensureFallbackBomb = (fallbackKey, count, label) => {
+    const qty = Math.max(2, Math.min(8, count || 2));
+    if (!out.bomb) {
+      out.bomb = fallbackKey;
+      out.bombs = qty;
+      out.bombArms = Array(qty).fill(0.45);
+    } else {
+      out.bombs = Math.min(12, (out.bombs || 0) + Math.min(4, qty));
+      out.bombArms = Array(out.bombs).fill(0.45);
+    }
+    if (label) notes.push(label);
+  };
+
+  // 1) 미국 무장 트리 해결
+  if (nation === 'usa') {
+    // IR (Slot 1)
+    if ((out.aim9 || 0) > 0) {
+      const req9 = out.aim9Type || 'aim9';
+      if (req9 !== 'aim9m' && !hasW('us_aim9x')) {
+        out.aim9Type = 'aim9m';
+        notes.push('AIM-9X → AIM-9M');
+      }
+    }
+    // ARH (Slot 2)
+    if ((out.aim120 || 0) > 0) {
+      if (out.aim120Type === 'aim260') {
+        if (!hasW('us_aim260')) {
+          if (hasW('us_aim120d')) { out.aim120Type = 'aim120d'; notes.push('AIM-260 → AIM-120D'); }
+          else if (hasW('us_aim120c')) { out.aim120Type = 'aim120'; notes.push('AIM-260 → AIM-120C'); }
+          else {
+            out.aim7 = (out.aim7 || 0) + out.aim120;
+            out.aim120 = 0; delete out.aim120Type;
+            notes.push('AIM-260 → AIM-7M');
+          }
+        }
+      } else if (out.aim120Type === 'aim54') {
+        if (!hasW('us_aim54')) {
+          if (hasW('us_aim120c')) { out.aim120Type = 'aim120'; notes.push('AIM-54C → AIM-120C'); }
+          else {
+            out.aim7 = (out.aim7 || 0) + out.aim120;
+            out.aim120 = 0; delete out.aim120Type;
+            notes.push('AIM-54C → AIM-7M');
+          }
+        }
+      } else if (!out.aim120Type) {
+        if (hasW('us_aim120d')) {
+          out.aim120Type = 'aim120d';
+        } else if (hasW('us_aim120c')) {
+          out.aim120Type = 'aim120';
+        } else {
+          out.aim7 = (out.aim7 || 0) + out.aim120;
+          out.aim120 = 0;
+          notes.push('AIM-120 → AIM-7M');
+        }
+      }
+    }
+    // SARH (Slot 3)
+    if ((out.aim7 || 0) > 0 && !out.aim7Type) {
+      if (hasW('us_aim7p')) out.aim7Type = 'aim7p';
+    }
+    // JDAM / JSOW / SDB / Cluster / Standoff / Nuke
+    if ((out.gbu31 || 0) > 0 && !hasW('us_jdam')) {
+      const c = out.gbu31; out.gbu31 = 0; ensureFallbackBomb('mk84', c, 'GBU-31 → Mk 84');
+    }
+    if ((out.gbu32 || 0) > 0 && !hasW('us_jdam')) {
+      const c = out.gbu32; out.gbu32 = 0; ensureFallbackBomb('mk83', c, 'GBU-32 → Mk 83');
+    }
+    if ((out.jsow || 0) > 0 && !hasW('us_jsow')) {
+      const c = out.jsow; out.jsow = 0;
+      if (hasW('us_jdam')) { out.gbu32 = (out.gbu32 || 0) + c; notes.push('JSOW → GBU-32'); }
+      else ensureFallbackBomb('mk84', c, 'JSOW → Mk 84');
+    }
+    if ((out.sdb || 0) > 0 && !hasW('us_sdb')) {
+      const c = out.sdb; out.sdb = 0;
+      if (hasW('us_jdam')) { out.gbu32 = (out.gbu32 || 0) + Math.max(2, Math.ceil(c / 2)); notes.push('SDB → GBU-32'); }
+      else ensureFallbackBomb('mk83', Math.ceil(c / 2), 'SDB → Mk 83');
+    }
+    if ((out.bomb === 'cbu87' || out.bomb === 'cbu105') && !hasW('us_cluster')) {
+      const prev = out.bomb === 'cbu105' ? 'CBU-105' : 'CBU-87';
+      out.bomb = 'mk83';
+      notes.push(`${prev} → Mk 83`);
+    }
+    if (!hasW('us_standoff')) {
+      for (const f of ['agm', 'aargm', 'jassm', 'lrasm', 'ashm']) {
+        if ((out[f] || 0) > 0) {
+          const c = out[f]; out[f] = 0;
+          ensureFallbackBomb('mk84', Math.min(4, c), `${f.toUpperCase()} → Mk 84`);
+        }
+      }
+    }
+    if ((out.nuke || 0) > 0 && !hasW('us_nuke')) {
+      out.nuke = 0;
+      ensureFallbackBomb('mk84', 4, 'B-61 → Mk 84');
+    }
+  }
+
+  // 2) 러시아 무장 트리 해결
+  else if (nation === 'rus') {
+    if ((out.aim9 || 0) > 0) {
+      const req9 = out.aim9Type || ((ac.ammoNames && ac.ammoNames.aim9 === 'R-74') ? 'r74' : (ac.ammoNames && ac.ammoNames.aim9 === 'R-60M') ? 'r60m' : 'r73');
+      if (req9 === 'r60m') {
+        out.aim9Type = 'r60m';
+      } else if (req9 === 'r74' || req9 === 'r74m') {
+        if (!hasW('ru_r74m')) {
+          if (hasW('ru_r73')) { out.aim9Type = 'r73'; notes.push('R-74M → R-73'); }
+          else { out.aim9Type = 'r60m'; notes.push('R-74M → R-60M'); }
+        }
+      } else if (req9 === 'r73' && !hasW('ru_r73')) {
+        out.aim9Type = 'r60m';
+        notes.push('R-73 → R-60M');
+      }
+    }
+    if ((out.aim120 || 0) > 0) {
+      if (out.aim120Type === 'r27et') {
+        if (!hasW('ru_r27et')) {
+          out.aim7 = (out.aim7 || 0) + out.aim120;
+          out.aim7Type = 'r27er';
+          out.aim120 = 0;
+          delete out.aim120Type;
+          notes.push('R-27ET → R-27ER');
+        }
+      } else {
+        if (hasW('ru_r77m')) {
+          out.aim120Type = 'r77m';
+        } else if (hasW('ru_r77_1')) {
+          out.aim120Type = 'r77_1';
+        } else {
+          out.aim7 = (out.aim7 || 0) + out.aim120;
+          out.aim7Type = 'r27er';
+          out.aim120 = 0;
+          delete out.aim120Type;
+          notes.push('R-77 → R-27ER');
+        }
+      }
+    }
+    if ((out.aim7 || 0) > 0 && out.aim7Type === 'r37' && !hasW('ru_r37m')) {
+      out.aim7Type = 'r27er';
+      notes.push('R-37M → R-27ER');
+    }
+    if ((out.bomb === 'rbk500' || out.bomb === 'pbk500u') && !hasW('ru_cluster')) {
+      const prev = out.bomb === 'pbk500u' ? 'PBK-500U' : 'RBK-500';
+      out.bomb = 'fab1500';
+      notes.push(`${prev} → FAB-1500`);
+    }
+    if (!hasW('ru_guided_ag')) {
+      for (const f of ['umpk500', 'umpk1500', 'vikhr', 'kh29', 'kh31p', 'ashm']) {
+        if ((out[f] || 0) > 0) {
+          const c = out[f]; out[f] = 0;
+          ensureFallbackBomb('fab1500', Math.min(4, Math.ceil(c / 2)), `${f.toUpperCase()} → FAB-1500`);
+        }
+      }
+    }
+    if (!hasW('ru_cruise')) {
+      for (const f of ['kh59', 'kh69']) {
+        if ((out[f] || 0) > 0) {
+          const c = out[f]; out[f] = 0;
+          ensureFallbackBomb('fab1500', Math.min(4, c), `${f.toUpperCase()} → FAB-1500`);
+        }
+      }
+    }
+    if ((out.kh47 || 0) > 0 && !hasW('ru_kinzhal')) {
+      const c = out.kh47; out.kh47 = 0;
+      if (hasW('ru_cruise')) { out.kh59 = (out.kh59 || 0) + c; notes.push('킨잘 → Kh-59'); }
+      else ensureFallbackBomb('fab1500', c * 2, '킨잘 → FAB-1500');
+    }
+  }
+
+  // 3) 대한민국 무장 트리 해결
+  else if (nation === 'rok') {
+    if ((out.aim9 || 0) > 0) {
+      const req9 = out.aim9Type || 'aim9';
+      if (req9 === 'iris_t' && !hasW('kr_irist')) {
+        if (hasW('kr_aim9x')) { out.aim9Type = 'aim9'; notes.push('IRIS-T → AIM-9X'); }
+        else { out.aim9Type = 'aim9m'; notes.push('IRIS-T → AIM-9M'); }
+      } else if (req9 !== 'aim9m' && req9 !== 'iris_t' && !hasW('kr_aim9x')) {
+        out.aim9Type = 'aim9m';
+        notes.push('AIM-9X → AIM-9M');
+      }
+    }
+    if ((out.aim120 || 0) > 0) {
+      if (out.aim120Type === 'meteor') {
+        if (!hasW('kr_meteor')) {
+          if (hasW('kr_aim120d')) { out.aim120Type = 'aim120d'; notes.push('Meteor → AIM-120D'); }
+          else if (hasW('kr_aim120c')) { out.aim120Type = 'aim120'; notes.push('Meteor → AIM-120C'); }
+          else {
+            out.aim7 = (out.aim7 || 0) + out.aim120;
+            out.aim120 = 0; delete out.aim120Type;
+            notes.push('Meteor → AIM-7M');
+          }
+        }
+      } else {
+        if (hasW('kr_aim120d')) out.aim120Type = 'aim120d';
+        else if (hasW('kr_aim120c')) out.aim120Type = 'aim120';
+        else {
+          out.aim7 = (out.aim7 || 0) + out.aim120;
+          out.aim120 = 0; delete out.aim120Type;
+          notes.push('AIM-120 → AIM-7M');
+        }
+      }
+    }
+    if ((out.gbu31 || 0) > 0 && !hasW('kr_jdam')) { const c = out.gbu31; out.gbu31 = 0; ensureFallbackBomb('mk84', c, 'GBU-31 → Mk 84'); }
+    if ((out.gbu32 || 0) > 0 && !hasW('kr_jdam')) { const c = out.gbu32; out.gbu32 = 0; ensureFallbackBomb('mk83', c, 'GBU-32 → Mk 83'); }
+    if ((out.kggb || 0) > 0 && !hasW('kr_jdam'))  { const c = out.kggb;  out.kggb  = 0; ensureFallbackBomb('mk83', c, 'KGGB → Mk 83'); }
+    if ((out.jsow || 0) > 0 && !hasW('kr_jsow')) {
+      const c = out.jsow; out.jsow = 0;
+      if (hasW('kr_jdam')) { out.gbu32 = (out.gbu32 || 0) + c; notes.push('JSOW → GBU-32'); }
+      else ensureFallbackBomb('mk84', c, 'JSOW → Mk 84');
+    }
+    if ((out.sdb || 0) > 0 && !hasW('kr_sdb')) {
+      const c = out.sdb; out.sdb = 0;
+      if (hasW('kr_jdam')) { out.kggb = (out.kggb || 0) + Math.max(2, Math.ceil(c / 2)); notes.push('SDB → KGGB'); }
+      else ensureFallbackBomb('mk83', Math.ceil(c / 2), 'SDB → Mk 83');
+    }
+    if ((out.bomb === 'cbu105' || out.bomb === 'cbu87') && !hasW('kr_cluster')) {
+      out.bomb = 'mk83'; notes.push('CBU-105 → Mk 83');
+    }
+    if (!hasW('kr_standoff')) {
+      for (const f of ['agm', 'aargm', 'ashm', 'cheonryong', 'taurus', 'slamer']) {
+        if ((out[f] || 0) > 0) {
+          const c = out[f]; out[f] = 0;
+          const lbl = f === 'cheonryong' ? '천룡' : f === 'taurus' ? 'TAURUS' : f === 'slamer' ? 'SLAM-ER' : f.toUpperCase();
+          ensureFallbackBomb('mk84', Math.min(4, c), `${lbl} → Mk 84`);
+        }
+      }
+    }
+  }
+
+  // 4) 유럽 무장 트리 해결 (Magic 2 / R.530 스타터 · MICA/IRIS-T/AMRAAM/Meteor 공용 연동)
+  else if (nation === 'eur') {
+    if ((out.aim9 || 0) > 0) {
+      const req9 = out.aim9Type || 'magic2';
+      if (req9 === 'magic2' || req9 === 'aim9m') {
+        out.aim9Type = req9;
+      } else if (req9 === 'aim9') {
+        if (!hasW('eu_aim9x')) {
+          if (ac.key === 'harrier2p') { out.aim9Type = 'aim9m'; notes.push('AIM-9X → AIM-9M'); }
+          else if (hasW('eu_irist')) { out.aim9Type = 'iris_t'; notes.push('AIM-9X → IRIS-T'); }
+          else { out.aim9Type = 'magic2'; notes.push('AIM-9X → Magic 2'); }
+        }
+      } else if (req9 === 'iris_t') {
+        if (!hasW('eu_irist')) {
+          if (hasW('eu_mica_ir_ng')) { out.aim9Type = 'mica_ir_ng'; notes.push('IRIS-T → MICA IR NG'); }
+          else if (hasW('eu_mica_ir')) { out.aim9Type = 'mica_ir'; notes.push('IRIS-T → MICA IR'); }
+          else { out.aim9Type = 'magic2'; notes.push('IRIS-T → Magic 2'); }
+        }
+      } else if (req9 === 'mica_ir' || req9 === 'mica_ir_ng') {
+        if (hasW('eu_mica_ir_ng')) out.aim9Type = 'mica_ir_ng';
+        else if (hasW('eu_mica_ir')) out.aim9Type = 'mica_ir';
+        else { out.aim9Type = 'magic2'; notes.push('MICA IR → Magic 2'); }
+      }
+    }
+    if ((out.aim120 || 0) > 0) {
+      const req120 = out.aim120Type || ((ac.key === 'f35a_eur' || ac.key === 'f35b_eur' || ac.key === 'harrier2p') ? 'aim120' : 'mica_em');
+      if (req120 === 'aim120' || req120 === 'aim120d') {
+        if (hasW('eu_aim120d') && ac.key !== 'harrier2p') {
+          out.aim120Type = 'aim120d';
+        } else if (hasW('eu_aim120c')) {
+          out.aim120Type = 'aim120';
+          if (req120 === 'aim120d') notes.push('AIM-120D → AIM-120C');
+        } else {
+          out.aim7 = (out.aim7 || 0) + out.aim120;
+          out.aim7Type = 'super530d';
+          out.aim120 = 0; delete out.aim120Type;
+          notes.push('AIM-120 → Super 530D');
+        }
+      } else if (req120 === 'meteor') {
+        if (!hasW('eu_meteor')) {
+          if (ac.key === 'f35a_eur' || ac.key === 'f35b_eur') {
+            if (hasW('eu_aim120d')) { out.aim120Type = 'aim120d'; notes.push('Meteor → AIM-120D'); }
+            else if (hasW('eu_aim120c')) { out.aim120Type = 'aim120'; notes.push('Meteor → AIM-120C'); }
+            else { out.aim7 = (out.aim7 || 0) + out.aim120; out.aim7Type = 'super530d'; out.aim120 = 0; delete out.aim120Type; notes.push('Meteor → Super 530D'); }
+          } else if (hasW('eu_mica_em_ng')) {
+            out.aim120Type = 'mica_em_ng'; notes.push('Meteor → MICA EM NG');
+          } else if (hasW('eu_mica_em')) {
+            out.aim120Type = 'mica_em'; notes.push('Meteor → MICA EM');
+          } else if (ac.key === 'ef2000' && hasW('eu_aim120d')) {
+            out.aim120Type = 'aim120d'; notes.push('Meteor → AIM-120D');
+          } else if (ac.key === 'ef2000' && hasW('eu_aim120c')) {
+            out.aim120Type = 'aim120'; notes.push('Meteor → AIM-120C');
+          } else {
+            out.aim7 = (out.aim7 || 0) + out.aim120;
+            out.aim7Type = 'super530d';
+            out.aim120 = 0; delete out.aim120Type;
+            notes.push('Meteor → Super 530D');
+          }
+        }
+      } else if (req120 === 'mica_em' || req120 === 'mica_em_ng') {
+        if (hasW('eu_mica_em_ng')) out.aim120Type = 'mica_em_ng';
+        else if (hasW('eu_mica_em')) out.aim120Type = 'mica_em';
+        else {
+          out.aim7 = (out.aim7 || 0) + out.aim120;
+          out.aim7Type = 'super530d';
+          out.aim120 = 0; delete out.aim120Type;
+          notes.push('MICA EM → Super 530D');
+        }
+      }
+    }
+    if ((out.aim7 || 0) > 0 && out.aim7Type === 'meteor' && !hasW('eu_meteor')) {
+      if (hasW('eu_mica_em_ng') || hasW('eu_mica_em')) {
+        out.aim120 = (out.aim120 || 0) + out.aim7;
+        out.aim120Type = hasW('eu_mica_em_ng') ? 'mica_em_ng' : 'mica_em';
+        out.aim7 = 0; delete out.aim7Type;
+        notes.push('Meteor → MICA EM');
+      } else {
+        out.aim7Type = 'super530d';
+        notes.push('Meteor → Super 530D');
+      }
+    }
+    if ((out.spear3 || 0) > 0 && !hasW('eu_spear3')) {
+      const c = out.spear3; out.spear3 = 0;
+      if (hasW('eu_sdb')) { out.sdb = (out.sdb || 0) + c; notes.push('SPEAR 3 → SDB'); }
+      else if (hasW('eu_aasm')) { out.gbu32 = (out.gbu32 || 0) + Math.max(2, Math.ceil(c / 2)); notes.push('SPEAR 3 → GBU-32'); }
+      else ensureFallbackBomb('mk84', Math.min(4, Math.ceil(c / 2)), 'SPEAR 3 → Mk 84');
+    }
+    if ((out.sdb || 0) > 0 && !hasW('eu_sdb')) {
+      const c = out.sdb; out.sdb = 0;
+      if (hasW('eu_aasm')) { out.gbu32 = (out.gbu32 || 0) + Math.max(2, Math.ceil(c / 2)); notes.push('SDB → GBU-32'); }
+      else ensureFallbackBomb('mk84', Math.min(4, Math.ceil(c / 2)), 'SDB → Mk 84');
+    }
+    if (!hasW('eu_aasm')) {
+      for (const f of ['aasm', 'gbu32', 'agm']) {
+        if ((out[f] || 0) > 0) {
+          const c = out[f]; out[f] = 0;
+          const lbl = f === 'agm' ? 'AGM-65' : f.toUpperCase();
+          ensureFallbackBomb('mk83', Math.min(4, Math.max(2, Math.ceil(c / 2))), `${lbl} → Mk 83`);
+        }
+      }
+    }
+    if (!hasW('eu_scalp')) {
+      for (const f of ['scalp', 'taurus', 'ashm']) {
+        if ((out[f] || 0) > 0) {
+          const c = out[f]; out[f] = 0;
+          ensureFallbackBomb('mk84', Math.min(4, c), `${f.toUpperCase()} → Mk 84`);
+        }
+      }
+    }
+  }
+
+  // 5) 중국 무장 트리 해결 (PL-5E II 스타터 · PL-10/12/15/17 · YJ-12)
+  else if (nation === 'chn') {
+    if ((out.aim9 || 0) > 0) {
+      const req9 = out.aim9Type || 'pl5e';
+      if (req9 === 'pl10' && !hasW('cn_pl10')) {
+        out.aim9Type = 'pl5e';
+        notes.push('PL-10 → PL-5E II');
+      }
+    }
+    if ((out.aim120 || 0) > 0) {
+      const irFallback = hasW('cn_pl10') ? 'pl10' : 'pl5e';
+      const irLbl = irFallback === 'pl10' ? 'PL-10' : 'PL-5E II';
+      if (out.aim120Type === 'pl17' && !hasW('cn_pl17')) {
+        if (hasW('cn_pl15')) { out.aim120Type = 'pl15'; notes.push('PL-17 → PL-15'); }
+        else if (hasW('cn_pl12')) { out.aim120Type = 'pl12'; notes.push('PL-17 → PL-12'); }
+        else { out.aim9 = (out.aim9 || 0) + Math.min(4, out.aim120); out.aim9Type = irFallback; out.aim120 = 0; delete out.aim120Type; notes.push(`PL-17 → ${irLbl}`); }
+      } else if (out.aim120Type === 'pl15' && !hasW('cn_pl15')) {
+        if (hasW('cn_pl12')) {
+          out.aim120Type = 'pl12';
+          notes.push('PL-15 → PL-12');
+        } else {
+          out.aim9 = (out.aim9 || 0) + Math.min(4, out.aim120);
+          out.aim9Type = irFallback;
+          out.aim120 = 0; delete out.aim120Type;
+          notes.push(`PL-15 → ${irLbl}`);
+        }
+      } else if (out.aim120Type === 'pl12') {
+        if (hasW('cn_pl15')) {
+          out.aim120Type = 'pl15';
+        } else if (!hasW('cn_pl12')) {
+          out.aim9 = (out.aim9 || 0) + Math.min(4, out.aim120);
+          out.aim9Type = irFallback;
+          out.aim120 = 0; delete out.aim120Type;
+          notes.push(`PL-12 → ${irLbl}`);
+        }
+      }
+    }
+    if ((out.ls6 || 0) > 0 && !hasW('cn_ls6')) {
+      const c = out.ls6; out.ls6 = 0;
+      ensureFallbackBomb('mk84', Math.min(4, Math.ceil(c / 2)), 'LS-6 → Mk 84');
+    }
+    if (!hasW('cn_ashm') && !hasW('cn_yj12')) {
+      for (const f of ['ashm', 'kh31p', 'agm']) {
+        if ((out[f] || 0) > 0) {
+          const c = out[f]; out[f] = 0;
+          ensureFallbackBomb('mk84', Math.min(4, c), `${f.toUpperCase()} → Mk 84`);
+        }
+      }
+    }
+  }
+
+  if (notes.length) out._treeSubst = notes;
+  return out;
+}
+
+// resolveSlot2Key 확장: 테크트리 활성화 시 resolveTreeLoadout에서 지정한 aim120Type을 우선 존중
+const _origResolveSlot2KeyTree = resolveSlot2Key;
+resolveSlot2Key = function(ac, L) {
+  if (typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled && L) {
+    if (L.aim120Type) {
+      if (L.aim120Type === 'aim120') return null; // 기본 WPN.aim120 사용
+      return L.aim120Type;
+    }
+    if ((L.aim120 || 0) > 0) {
+      const nat = getAircraftNation(ac && ac.key);
+      if (nat === 'usa' && isTreeWeaponUnlocked('us_aim120d')) return 'aim120d';
+      if (nat === 'rok' && isTreeWeaponUnlocked('kr_aim120d')) return 'aim120d';
+      if (nat === 'eur' && isTreeWeaponUnlocked('eu_aim120d') && ac && (ac.key === 'f35a_eur' || ac.key === 'ef2000')) return 'aim120d';
+      if (nat === 'rus') return isTreeWeaponUnlocked('ru_r77m') ? 'r77m' : 'r77_1';
+      return null;
+    }
+    return null;
+  }
+  return _origResolveSlot2KeyTree(ac, L);
+};
+
+// selAcOrder 최종 래핑: 테크트리 활성화 시 국가별 해금 기체 + 보스 해금 기체 목록 반환
+const _origSelAcOrderTechTree = selAcOrder;
+selAcOrder = function(mission) {
+  if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) {
+    return _origSelAcOrderTechTree(mission);
+  }
+  const orderedKeys = [
+    // 전 국가 역할군별 3세대 무료 기본 스타터 13종을 선두 배치
+    'f4e', 'a7d', 'f8e', 'a4m', 'mig21', 'su17m4', 'yak38m', 'kf5e', 'mirage3', 'jaguar', 'harrier_gr3', 'j7e', 'q5e',
+    // USA 트리 (공군전투·공군공격·함재전투·함재공격)
+    'f16', 'f16v', 'f35a', 'f15', 'f15e', 'f15ex', 'a10', 'ac130', 'b1b', 'f14d', 'f18', 'ea18g', 'a6e', 'f35b', 'f35c', 'f35c_nuke', 'f47', 'f22',
+    // RUS 트리 (공군전투·공군공격·해군함재)
+    'mig29smt', 'su27', 'su47', 'su30sm2', 'su75', 'pakdp', 'su25sm3', 'su24', 'su34', 'tu22', 'mig31', 'mig31k', 'yak141', 'su33', 'mig29kr', 'su35', 'su57',
+    // ROK 트리 (공군 전용)
+    'fa50', 'kf16u', 'f15k', 'f15k_upg', 'kf21', 'kf21_b2', 'kf21_b3',
+    // EUR 트리 (공군전투·공군공격·해군함재)
+    'm2000', 'ef2000', 'rafale', 'rafale_f5', 'tornado_ids', 'tornado_gr4', 'harrier_na', 'harrier2p', 'super_etendard', 'rafale_m', 'f35a_eur', 'f35b_eur', 'gcap',
+    // CHN 트리 (공군전투·해군함재·공군공격)
+    'j10c', 'j16', 'j15', 'j15t', 'j35', 'jh7a', 'jh7a2', 'j20', 'j50',
+    // BOSS & 5개국 합산 슈퍼플레인 (6~7세대)
+    'x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f',
+  ];
+  for (const k in TECH_TREE_AIRCRAFT) {
+    if (!orderedKeys.includes(k)) orderedKeys.push(k);
+  }
+  const result = [];
+  for (const k of orderedKeys) {
+    if (!AIRCRAFT[k]) continue;
+    if (!isTreeAircraftUnlocked(k)) continue;
+    const node = TECH_TREE_AIRCRAFT[k];
+    if (node && node.bossKey && !TECH_TREE_STATE.unlockAll && typeof ACE_PLAYABLE !== 'undefined' && ACE_PLAYABLE[k]) {
+      if (mission != null && !ACE_PLAYABLE[k].includes(mission)) continue;
+    }
+    result.push(k);
+  }
+  return result.length ? result : ['f4e'];
+};
+
+// loadoutsOf 최종 래핑: 국가 무장 테크트리 활성화 시 미해금 무장을 자동 대체/해금 시 자동 업그레이드
+const _origLoadoutsOfTechTree = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const list = _origLoadoutsOfTechTree(ac, mission);
+  if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled || !Array.isArray(list)) {
+    return list;
+  }
+  return list.map((L) => resolveTreeLoadout(ac, L));
+};
+
+// ============================================================================
+// 8) 탑승 기체 세대 기반 동적 적기 매칭(웨이브당 스텔스 1기·동일 기종 2기 캡) & 세대차 차등 KP
+// ============================================================================
+const GEN_NUM_BY_IDX = [3.0, 4.0, 4.5, 5.0, 6.0, 7.0];
+const FICTIONAL_AIRCRAFT_KEYS = new Set(['x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f', 'xfa27', 'nightmare']);
+
+function getAircraftGenMeta(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  const node = k && TECH_TREE_AIRCRAFT[k];
+  const idx = node && typeof node.genIdx === 'number' ? node.genIdx : 1;
+  return GEN_TIERS[Math.max(0, Math.min(5, idx))] || GEN_TIERS[1];
+}
+
+function getAircraftGenNum(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  const node = k && TECH_TREE_AIRCRAFT[k];
+  if (node && typeof node.genIdx === 'number') {
+    return GEN_NUM_BY_IDX[Math.max(0, Math.min(5, node.genIdx))] || 4.0;
+  }
+  if (k && FICTIONAL_AIRCRAFT_KEYS.has(k)) return k === 'adf11f' ? 7.0 : 6.0;
+  const et = k && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[k];
+  if (et) {
+    if (typeof et.genNum === 'number') return et.genNum;
+    if (typeof et.genIdx === 'number') return GEN_NUM_BY_IDX[Math.max(0, Math.min(5, et.genIdx))] || 4.0;
+  }
+  return 4.0;
+}
+
+function isAceOrBossTarget(target) {
+  if (!target) return false;
+  return !!(
+    target.isAce || target.isBoss || target.ace ||
+    target.isX40 || target.isAdfx02 || target.isCfa44 || target.isPwmk1 ||
+    target.isAquila || target.isKhan || target.isTengri || target.isMolido ||
+    target.werewolfId
+  );
+}
+
+function getEnemyGenNum(target) {
+  if (!target) return 4.0;
+  if (target.isX40 || target.isAdfx02 || target.isCfa44 || target.isPwmk1) return 6.0;
+  const aceKey = (typeof target.ace === 'string') ? target.ace : null;
+  if (aceKey && FICTIONAL_AIRCRAFT_KEYS.has(aceKey)) return 6.0;
+  if ((target.isBoss || target.isAce || target.ace) && (target.isFictional || FICTIONAL_AIRCRAFT_KEYS.has(target.acKey) || FICTIONAL_AIRCRAFT_KEYS.has(target.model) || FICTIONAL_AIRCRAFT_KEYS.has(target.typeKey) || FICTIONAL_AIRCRAFT_KEYS.has(target.code))) {
+    return 6.0;
+  }
+  const k = aceKey || target.typeKey || target.code || target.acKey || target.model || (target.ac && target.ac.key);
+  if (k && FICTIONAL_AIRCRAFT_KEYS.has(k)) return 6.0;
+  if (isAceOrBossTarget(target)) {
+    // 가상 에이스(X-40, ADFX-02, CFA-44, PW-Mk.I 등)는 전부 6세대 취급
+    const nm = String(target.name || target.callsign || '');
+    if (/X-?40|ADFX|MORGAN|CFA-?44|PW-?MK|CRIMSON|SOL|PIXY|NIGHTMARE|NOSFERATU/i.test(nm)) return 6.0;
+    if (/F-?22|SU-?57|J-?20|F-?35|SU-?75/i.test(nm)) return 5.0;
+    if (/SU-?35|RAFALE|TYPHOON|EF2000|KF-?21|F-?15EX|F-?15K/i.test(nm)) return 4.5;
+  }
+  if (k && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[k]) {
+    const et = ENEMY_TYPES[k];
+    if (typeof et.genNum === 'number') return et.genNum;
+    if (typeof et.genIdx === 'number') return GEN_NUM_BY_IDX[Math.max(0, Math.min(4, et.genIdx))] || 4.0;
+  }
+  if (k && TECH_TREE_AIRCRAFT[k]) return getAircraftGenNum(k);
+  if (target.kind === 'bomber') return 4.0;
+  if (target.stealth || (target.stealthLock && target.stealthLock > 0)) return 5.0;
+  return 4.0;
+}
+
+function isAirToAirKpTarget(target) {
+  if (!target) return false;
+  if (target.isUav || target.isM6Uav || target.isSluav || target.isSubPart || target.isXanxusPart || target.isChandelierPart || target.isAasPart) {
+    return false;
+  }
+  return target.kind === 'escort' || target.kind === 'bomber' || target.kind === 'fighter' || isAceOrBossTarget(target);
+}
+
+// 4단계 기본 KP(1/2/4/6) + 공대공 세대차 올림 가감(Math.ceil(enemyGen - playerGen), 최소 1 KP)
+function calcTargetKpReward(target, playerAc) {
+  if (!target) return { kp: 1, baseKp: 1, genDelta: 0 };
+
+  let baseKp = 1;
+  // 1) 거대 보스 파츠 / 특수 코어
+  if (target.isSubPart || target.isXanxusPart || target.isChandelierPart || target.isAasPart) {
+    if (target.partType === 'cannonCore' || target.partType === 'chandCore' || target.partType === 'bellyCore' || target.partType === 'reactorCore' || target.isBossCore) {
+      baseKp = 6;
+    } else if (target.partType === 'ballast' || target.partType === 'chandCool' || target.partType === 'mainProp' || target.partType === 'powerNode' || target.partType === 'laserTurret') {
+      baseKp = 4;
+    } else if (target.partType === 'chandAag' || target.partType === 'aag') {
+      baseKp = 1;
+    } else {
+      baseKp = 2;
+    }
+    return { kp: baseKp, baseKp, genDelta: 0 };
+  }
+
+  // 2) 에이스·보스기 (6 KP)
+  if (isAceOrBossTarget(target)) {
+    baseKp = 6;
+  } else if (target.isUav || target.isM6Uav || target.isSluav) {
+    // 무인기 (1 KP)
+    return { kp: 1, baseKp: 1, genDelta: 0 };
+  } else if (target.kind === 'ship') {
+    // 함선 (4 KP)
+    return { kp: 4, baseKp: 4, genDelta: 0 };
+  } else if (target.kind === 'aag' || target.kind === 'apc' || target.kind === 'truck' || target.subKind === 'truck' || target.subKind === 'apc') {
+    // AAG, 경장갑차량/트럭 (1 KP)
+    return { kp: 1, baseKp: 1, genDelta: 0 };
+  } else if (target.kind === 'tank' || target.kind === 'sam' || target.kind === 'silo' || target.kind === 'bunker' || target.subKind === 'mbt' || target.subKind === 'bunker') {
+    // MBT, SAM, 사일로/벙커 (2 KP)
+    return { kp: 2, baseKp: 2, genDelta: 0 };
+  } else if (target.isFlightLead) {
+    // 각 편대 편대장 (4 KP)
+    baseKp = 4;
+  } else if (target.kind === 'escort' || target.kind === 'fighter' || target.kind === 'bomber') {
+    const eGen = getEnemyGenNum(target);
+    if (eGen >= 5.0 || target.stealth || (target.stealthLock && target.stealthLock > 0)) baseKp = 4;
+    else if (eGen >= 4.0 || target.kind === 'bomber') baseKp = 2;
+    else baseKp = 1;
+  } else {
+    baseKp = 1;
+  }
+
+  // 3) 공대공 세대차 보정 (올림 처리, 최소 1 KP 보장)
+  let genDelta = 0;
+  if (isAirToAirKpTarget(target) && playerAc) {
+    const pGen = getAircraftGenNum(playerAc);
+    const eGen = getEnemyGenNum(target);
+    genDelta = Math.ceil(eGen - pGen);
+  }
+  const kp = Math.max(1, baseKp + genDelta);
+  return { kp, baseKp, genDelta };
+}
+
+function getMissionClearKpBonus(W) {
+  if (!W || W.isTraining || W.isArena || W.isTest) return 0;
+  const m = Number(W.mission);
+  if (!Number.isFinite(m) || m <= 0) return 0;
+  if (m >= 7) return 12; // SP1~SP6
+  if (m >= 4) return 8;  // M4~M6, M5.5
+  return 6;              // M1~M3
+}
+
+// 현재 탑승 기체 세대(playerGenIdx) 기준 적기 매칭 창 계산 (최고 해금 기체가 아니라 실제 출격 기체 기준!)
+function getNationGenerationWindow(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key) || 'f4e';
+  const node = TECH_TREE_AIRCRAFT[k];
+  const nation = (node && node.nation) || 'usa';
+  const playerGenIdx = (node && typeof node.genIdx === 'number')
+    ? Math.max(0, Math.min(5, node.genIdx))
+    : (nation === 'boss' ? 4 : 1);
+  const playerGenNum = GEN_NUM_BY_IDX[playerGenIdx] || 4.0;
+
+  let minEnemyIdx, maxEnemyIdx, rangeLabel;
+  if (playerGenIdx === 0) {
+    minEnemyIdx = 0; maxEnemyIdx = 1;
+    rangeLabel = '3세대 주력 · 4세대 일부';
+  } else if (playerGenIdx === 1) {
+    minEnemyIdx = 0; maxEnemyIdx = 2;
+    rangeLabel = '4세대 주력 · 3/4.5세대 혼성';
+  } else if (playerGenIdx === 2) {
+    minEnemyIdx = 0; maxEnemyIdx = 3;
+    rangeLabel = '4~4.5세대 주력 · 극소수 3G/5G 최대 1기';
+  } else if (playerGenIdx === 3) {
+    minEnemyIdx = 1; maxEnemyIdx = 3;
+    rangeLabel = '4.5~5세대 주력 · 5세대 스텔스 최대 2기';
+  } else if (playerGenIdx === 4) {
+    minEnemyIdx = 2; maxEnemyIdx = 3;
+    rangeLabel = '4.5~5세대 정예 · 5세대 스텔스 최대 3기';
+  } else {
+    minEnemyIdx = 2; maxEnemyIdx = 4;
+    rangeLabel = '5세대 절반 주력 · 현실 6세대 1~2기 혼성';
+  }
+
+  const bomberTier = playerGenIdx >= 2 ? 2 : 1;
+  return {
+    nation,
+    playerGenIdx,
+    playerGenNum,
+    maxGenIdx: Math.min(4, playerGenIdx), // 하위 호환 필드 유지
+    minEnemyIdx,
+    maxEnemyIdx,
+    bomberTier,
+    eraTier: bomberTier,
+    maxGenLabel: (GEN_TIERS[playerGenIdx] || GEN_TIERS[4]).label,
+    enemyRangeLabel: rangeLabel,
+    bomberLabel: ENEMY_BOMBER_TIERS[bomberTier].label,
+    samLabel: ENEMY_SAM_TIERS[bomberTier].label,
+    shipLabel: ENEMY_SHIP_TIERS[bomberTier].label,
+  };
+}
+
+// 진영(west/east) 및 세대(0..4)별 일반 적기 풀 (5세대 7종 + 현실 6세대 4종)
+const ENEMY_GEN_POOLS = {
+  0: { west: ['f4', 'f5', 'm3'],              east: ['21', 'j7'] },
+  1: { west: ['16', '18', '15', 'm2'],        east: ['27', '29', '33', 'j10'] },
+  2: { west: ['16v', '15x', 'ef', 'rf', 'k21'], east: ['34', 'j16', '47'] },
+  3: { west: ['35', '35c', '22s', 'k21b3'],   east: ['75', 'j20', '57s'] },
+  4: { west: ['f47', 'gc'],                   east: ['j50', 'pd'] },
+};
+
+function _enemyFamilyOf(code) {
+  const et = ENEMY_TYPES[code];
+  if (et && et.family) return et.family;
+  if (code === 'k21' || code === 'k21b3') return 'kf21';
+  if (code === '35' || code === '35c') return 'f35';
+  if (code === '16' || code === '16v') return 'f16';
+  if (code === '15' || code === '15x') return 'f15';
+  return code || 'unknown';
+}
+
+function _isGen6EnemyCode(code) {
+  const et = ENEMY_TYPES[code];
+  return !!(et && et.genIdx >= 4);
+}
+
+function _isGen5EnemyCode(code) {
+  const et = ENEMY_TYPES[code];
+  return !!(et && et.genIdx === 3);
+}
+
+function _isStealthEnemyCode(code) {
+  const et = ENEMY_TYPES[code];
+  return !!(et && (et.stealth || et.genIdx >= 3));
+}
+
+// 탑승 기체 세대 매칭: 4.5G(5G<=1) · 5G(5G<=2) · 6G(5G<=3 고빈도) · 7G(5G ~50% + 현실 6G 1~2기)
+function resolveEnemyCodeForWorld(W, requestedCode, opts) {
+  opts = opts || {};
+  if (opts.isAce || opts.isBoss || opts.isUav || opts.fixed) return requestedCode;
+  if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return requestedCode;
+  const win = W && W.enemyGenWindow;
+  if (!win) return requestedCode;
+
+  const baseEt = ENEMY_TYPES[requestedCode] || ENEMY_TYPES['16'];
+  const bloc = (baseEt && baseEt.bloc) || 'west';
+  const reqGen = (baseEt && typeof baseEt.genIdx === 'number') ? baseEt.genIdx : 1;
+  const pGen = typeof win.playerGenIdx === 'number' ? win.playerGenIdx : (win.maxGenIdx || 1);
+
+  const slotIdx = typeof opts.slotIdx === 'number'
+    ? opts.slotIdx
+    : (W._genPickSeq = ((W._genPickSeq || 0) + 1));
+
+  // 세대별 웨이브 스텔스/6세대 상한 결정
+  const stealth5Cap = pGen <= 1 ? 0 : (pGen === 2 ? 1 : (pGen === 3 ? 2 : (pGen === 4 ? 3 : 6)));
+  const gen6Cap = pGen >= 5 ? 2 : 0;
+
+  if (!W._waveSpawnState) W._waveSpawnState = {};
+  const waveKey = opts.waveKey || 'default';
+  if (!W._waveSpawnState[waveKey]) {
+    const waveHash = Array.from(String(waveKey)).reduce((acc, ch) => ((acc * 31) + ch.charCodeAt(0)) | 0, 7);
+    const stealthRoll = typeof opts.stealthChanceOverride === 'number'
+      ? opts.stealthChanceOverride
+      : (pGen === 2 ? 0.30 : (pGen === 3 ? 0.88 : (pGen >= 4 ? 1.0 : 0.0)));
+    const rngVal = typeof opts.randVal === 'number' ? opts.randVal : Math.random();
+    W._waveSpawnState[waveKey] = {
+      stealthCount: 0,
+      stealth5Count: 0,
+      gen6Count: 0,
+      totalPicked: 0,
+      allowStealthInWave: rngVal < stealthRoll,
+      typeCounts: {},
+      familyCounts: {},
+      seq: Math.abs(waveHash),
+    };
+  }
+  const st = W._waveSpawnState[waveKey];
+  const waveSeq = st.seq++;
+
+  // 탑승 기체 세대별 목표 세대 결정
+  let targetGen;
+  const r = typeof opts.randVal === 'number' ? opts.randVal : Math.random();
+  if (pGen === 0) {
+    // 3세대 탑승: 3세대 ~70% + 4세대 ~30%
+    targetGen = (slotIdx % 3 === 1) ? 1 : 0;
+  } else if (pGen === 1) {
+    // 4세대 탑승: 4세대 주력(~60%), 3세대(~20%), 4.5세대(~20%), 스텔스 0%
+    const mod = Math.abs(slotIdx) % 5;
+    targetGen = mod === 0 ? 0 : (mod === 4 ? 2 : 1);
+  } else if (pGen === 2) {
+    // 4.5세대 탑승 (F-15K 등): 4.5G(~50%) + 4G(~35%) + 드문 3G(~12%) + 매우 드문 5G 스텔스(웨이브당 최대 1기)
+    if (st.allowStealthInWave && st.stealth5Count < stealth5Cap && (slotIdx === 0 || r < 0.28)) {
+      targetGen = 3;
+    } else if (r < 0.13) {
+      targetGen = 0;
+    } else if (r < 0.48) {
+      targetGen = 1;
+    } else {
+      targetGen = 2;
+    }
+  } else if (pGen === 3) {
+    // 5세대 탑승: 5G 스텔스 웨이브당 최대 2기 + 4.5G 주력 + 일부 4G
+    if (st.allowStealthInWave && st.stealth5Count < stealth5Cap && (st.stealth5Count === 0 || r < 0.50)) {
+      targetGen = 3;
+    } else if (r < 0.22) {
+      targetGen = 1;
+    } else {
+      targetGen = 2;
+    }
+  } else if (pGen === 4) {
+    // 6세대 탑승: 5G 스텔스 빈도·상한 상향(최대 3기) + 4.5G 정예
+    if (st.allowStealthInWave && st.stealth5Count < stealth5Cap && (st.stealth5Count === 0 || r < 0.56)) {
+      targetGen = 3;
+    } else {
+      targetGen = 2;
+    }
+  } else {
+    // 7세대 탑승 (ADF-11F Raven): 현실 6세대 1~2기 투입 + 5세대 스텔스 약 절반(50%) + 나머지 4.5G
+    if (st.gen6Count === 0) {
+      targetGen = 4;
+    } else if (st.gen6Count < gen6Cap && st.totalPicked >= 3 && r < 0.55) {
+      targetGen = 4;
+    } else {
+      const want5G = (st.stealth5Count * 2) <= st.totalPicked;
+      if (st.stealth5Count < stealth5Cap && (want5G || r < 0.52)) {
+        targetGen = 3;
+      } else {
+        targetGen = 2;
+      }
+    }
+  }
+
+  // 세대별 상한 최종 가드
+  if (targetGen >= 4 && st.gen6Count >= gen6Cap) targetGen = 3;
+  if (targetGen === 3 && st.stealth5Count >= stealth5Cap) targetGen = 2;
+  targetGen = Math.max(win.minEnemyIdx, Math.min(win.maxEnemyIdx, targetGen));
+  if (targetGen >= 4 && st.gen6Count >= gen6Cap) targetGen = 3;
+  if (targetGen === 3 && st.stealth5Count >= stealth5Cap) targetGen = 2;
+
+  const canPick = (code) => {
+    if (!ENEMY_TYPES[code]) return false;
+    if (_isGen6EnemyCode(code)) {
+      return st.gen6Count < gen6Cap && (st.typeCounts[code] || 0) < 1;
+    }
+    if (_isGen5EnemyCode(code)) {
+      if (st.stealth5Count >= stealth5Cap) return false;
+      const fam = _enemyFamilyOf(code);
+      const maxPerType = pGen >= 5 ? 2 : 1;
+      return (st.typeCounts[code] || 0) < maxPerType && (st.familyCounts[fam] || 0) < maxPerType;
+    }
+    const fam = _enemyFamilyOf(code);
+    return (st.typeCounts[code] || 0) < 2 && (st.familyCounts[fam] || 0) < 2;
+  };
+
+  // 진영 우선 후보 풀 + 부족 시 인접 세대/전 진영 폴백으로 캡 절대 보장
+  const buildCandidates = (g) => {
+    const tierPool = ENEMY_GEN_POOLS[g] || ENEMY_GEN_POOLS[1];
+    const primary = (tierPool && tierPool[bloc]) ? tierPool[bloc].slice() : [];
+    const otherBloc = bloc === 'west' ? 'east' : 'west';
+    const secondary = (tierPool && tierPool[otherBloc]) ? tierPool[otherBloc].slice() : [];
+    return { primary, secondary };
+  };
+
+  let picked = null;
+  if (reqGen === targetGen && canPick(requestedCode) && targetGen < 3) {
+    picked = requestedCode;
+  }
+
+  const tierOrder = targetGen === 4 ? [4, 3, 2, 1]
+    : targetGen === 3 ? [3, 2, 1, 0]
+    : targetGen === 2 ? [2, 1, 0]
+    : targetGen === 1 ? [1, 2, 0]
+    : [0, 1, 2];
+
+  for (let ti = 0; !picked && ti < tierOrder.length; ti++) {
+    const g = tierOrder[ti];
+    if (g >= 4 && st.gen6Count >= gen6Cap) continue;
+    if (g === 3 && st.stealth5Count >= stealth5Cap) continue;
+    const { primary, secondary } = buildCandidates(g);
+    const lists = [primary, secondary];
+    for (const list of lists) {
+      if (!list.length) continue;
+      const start = Math.abs(waveSeq + slotIdx * 3) % list.length;
+      for (let i = 0; i < list.length; i++) {
+        const cand = list[(start + i) % list.length];
+        if (canPick(cand)) {
+          picked = cand;
+          break;
+        }
+      }
+      if (picked) break;
+    }
+  }
+
+  if (!picked) {
+    const fallbackPool = ENEMY_GEN_POOLS[Math.min(2, targetGen)][bloc] || ['16'];
+    picked = fallbackPool[Math.abs(waveSeq) % fallbackPool.length];
+  }
+
+  // 카운터 기록
+  st.totalPicked++;
+  if (_isGen6EnemyCode(picked)) {
+    st.gen6Count++;
+    st.stealthCount++;
+  } else if (_isGen5EnemyCode(picked)) {
+    st.stealth5Count++;
+    st.stealthCount++;
+  } else if (_isStealthEnemyCode(picked)) {
+    st.stealthCount++;
+  }
+  const fam = _enemyFamilyOf(picked);
+  st.typeCounts[picked] = (st.typeCounts[picked] || 0) + 1;
+  st.familyCounts[fam] = (st.familyCounts[fam] || 0) + 1;
+  return picked;
+}
+
+// 미션 1 폭격기 2단계 프로필 조회 (테크트리 비활성 시 null 반환 -> 기존 레거시 스펙 유지)
+function resolveBomberProfileForWorld(W, isFast) {
+  if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return null;
+  const tier = (W && W.bomberTier) || (W && W.enemyGenWindow && W.enemyGenWindow.bomberTier) || 1;
+  const spec = ENEMY_BOMBER_TIERS[tier] || ENEMY_BOMBER_TIERS[1];
+  return isFast ? spec.fast : spec.std;
+}
+
+// ============================================================================
+// 9. 현실 기반 데이터링크(DL) 규격 체계 & 편대원 개별 슬롯(3기) 편성 상태
+// ============================================================================
+const DATALINK_STANDARDS = {
+  NONE:   { id: 'NONE',   name: 'DL 미탑재', short: 'NO DL',  color: '#7a8c94', desc: '전술 데이터링크 미장착 (단독 레이더·육안 교전)' },
+  LINK16: { id: 'LINK16', name: 'Link-16',   short: 'L16',    color: '#54f0a0', desc: '서방·NATO·한국 표준 전술 데이터링크 (미·한·유럽 상호 호환)' },
+  TKS2:   { id: 'TKS2',   name: 'TKS-2',     short: 'TKS-2',  color: '#64d2ff', desc: '러시아 전술 데이터링크 TKS-2 / S-108 (러시아 기체 전용)' },
+  JIDS:   { id: 'JIDS',   name: 'JIDS',      short: 'JIDS',   color: '#f2b84b', desc: '중국 PLA 전술 데이터링크 JIDS (중국 기체 전용)' },
+  OMNI:   { id: 'OMNI',   name: 'OMNI-DL',   short: 'OMNI',   color: '#d088ff', desc: '가상 슈퍼플레인 범용 전술 데이터링크 (모든 DL 탑재 기체와 양방향 호환)' },
+};
+
+// 전 49기체 현실 기준 데이터링크 규격 매핑
+const AIRCRAFT_DATALINK = {
+  // NONE (DL 미탑재 — 3세대 아날로그·냉전기 & 공대공 DL 미지원 공격·폭격기)
+  f4e: 'NONE', a7d: 'NONE', f8e: 'NONE', a4m: 'NONE', a6e: 'NONE', ac130: 'NONE',
+  mig21: 'NONE', su17m4: 'NONE', yak38m: 'NONE', su25sm3: 'NONE', su24: 'NONE', tu22: 'NONE',
+  kf5e: 'NONE',
+  mirage3: 'NONE', jaguar: 'NONE', harrier_gr3: 'NONE', super_etendard: 'NONE',
+  j7e: 'NONE', q5e: 'NONE',
+
+  // LINK16 (서방·NATO·한국 표준 Link-16 MIDS/JTIDS — 미·한·유럽 호환)
+  f16: 'LINK16', f16v: 'LINK16', f15: 'LINK16', f15e: 'LINK16', f15ex: 'LINK16',
+  f14d: 'LINK16', f18: 'LINK16', ea18g: 'LINK16', f35b: 'LINK16', f35c: 'LINK16', f35c_nuke: 'LINK16',
+  f22: 'LINK16', f47: 'LINK16', a10: 'LINK16', b1b: 'LINK16',
+  fa50: 'LINK16', kf16u: 'LINK16', f15k: 'LINK16', f15k_upg: 'LINK16',
+  kf21: 'LINK16', kf21_b2: 'LINK16', kf21_b3: 'LINK16',
+  m2000: 'LINK16', ef2000: 'LINK16', rafale: 'LINK16', rafale_f5: 'LINK16', f35a_eur: 'LINK16', gcap: 'LINK16',
+  tornado_ids: 'LINK16', tornado_gr4: 'LINK16', harrier_na: 'LINK16', harrier2p: 'LINK16',
+
+  // TKS2 (러시아 전술 데이터링크 TKS-2 / S-108)
+  mig29smt: 'TKS2', mig29kr: 'TKS2', mig31: 'TKS2', mig31k: 'TKS2',
+  su27: 'TKS2', su33: 'TKS2', su34: 'TKS2', su35: 'TKS2', su47: 'TKS2', su57: 'TKS2', su75: 'TKS2', pakdp: 'TKS2',
+
+  // JIDS (중국 PLA 전술 데이터링크)
+  j10c: 'JIDS', j16: 'JIDS', j15: 'JIDS', j15t: 'JIDS', jh7a: 'JIDS', jh7a2: 'JIDS', j20: 'JIDS', j50: 'JIDS',
+
+  // OMNI (가상 슈퍼플레인 범용 전술 데이터링크)
+  x40: 'OMNI', cfa44: 'OMNI', pwmk1: 'OMNI', adfx02: 'OMNI',
+};
+
+function _resolveAcKeyForDl(acOrKey) {
+  if (!acOrKey) return 'f15';
+  if (typeof acOrKey === 'string') return acOrKey;
+  return acOrKey.key || acOrKey.model || 'f15';
+}
+
+function getAircraftDatalink(acOrKey) {
+  const k = _resolveAcKeyForDl(acOrKey);
+  const code = AIRCRAFT_DATALINK[k] || 'LINK16';
+  const base = DATALINK_STANDARDS[code] || DATALINK_STANDARDS.LINK16;
+  const ac = (typeof acOrKey === 'object' && acOrKey && acOrKey.key) ? acOrKey : (AIRCRAFT[k] || null);
+  const rxOnly = !!(base.id !== 'NONE' && ac && ac.noRadar);
+  return Object.assign({}, base, { rxOnly });
+}
+
+function playerCanUseDatalink(acOrKey) {
+  return getAircraftDatalink(acOrKey).id !== 'NONE';
+}
+
+function canTransmitDatalink(acOrKey) {
+  const dl = getAircraftDatalink(acOrKey);
+  return dl.id !== 'NONE' && !dl.rxOnly;
+}
+
+function areDatalinksCompatible(acA, acB) {
+  const a = getAircraftDatalink(acA).id;
+  const b = getAircraftDatalink(acB).id;
+  if (a === 'NONE' || b === 'NONE') return false;
+  if (a === 'OMNI' || b === 'OMNI') return true;
+  return a === b;
+}
+
+function getDatalinkCompatStatus(playerAcOrKey, wingmanAcOrKey) {
+  const pDl = getAircraftDatalink(playerAcOrKey);
+  const wDl = getAircraftDatalink(wingmanAcOrKey);
+  if (pDl.id === 'NONE') {
+    return { ok: false, code: 'NO_PLAYER_DL', label: '내 기체 DL 미탑재', color: '#7a8c94', pDl, wDl };
+  }
+  if (wDl.id === 'NONE') {
+    return { ok: false, code: 'NO_WING_DL', label: '편대원 DL 미탑재', color: '#ff8a8a', pDl, wDl };
+  }
+  if (wDl.rxOnly) {
+    return { ok: false, code: 'WING_NO_RADAR', label: '공대공 레이더 미보유 (송신 불가)', color: '#f2b84b', pDl, wDl };
+  }
+  if (!areDatalinksCompatible(playerAcOrKey, wingmanAcOrKey)) {
+    return { ok: false, code: 'MISMATCH', label: `규격 불일치 (${wDl.name} ≠ ${pDl.name})`, color: '#ff6e6e', pDl, wDl };
+  }
+  const sharedName = pDl.id === 'OMNI' ? wDl.name : (wDl.id === 'OMNI' ? pDl.name : pDl.name);
+  return { ok: true, code: 'LINKED', label: `${sharedName} 연동`, color: pDl.color, pDl, wDl };
+}
+
+// 편대원 개별 3슬롯 상태 (null = 미션 기본값 AUTO, 문자열 = 해금된 임의 국가 기체 key)
+const WINGMAN_SLOTS_STORAGE_KEY = 'fs_wingman_slots_v1';
+const WINGMAN_SLOT_COUNT = 3;
+const WINGMAN_SLOTS = [null, null, null];
+
+function isAircraftSelectableForWingman(acKey) {
+  if (!acKey || !AIRCRAFT[acKey]) return false;
+  if (typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) {
+    return isTreeAircraftUnlocked(acKey);
+  }
+  return true;
+}
+
+function getUnlockedWingmanPool() {
+  const keys = Object.keys(TECH_TREE_AIRCRAFT);
+  return keys.filter((k) => AIRCRAFT[k] && isAircraftSelectableForWingman(k));
+}
+
+function saveWingmanSlots() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(WINGMAN_SLOTS_STORAGE_KEY, JSON.stringify(WINGMAN_SLOTS));
+    }
+  } catch (e) {}
+}
+
+function loadWingmanSlots() {
+  for (let i = 0; i < WINGMAN_SLOT_COUNT; i++) WINGMAN_SLOTS[i] = null;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(WINGMAN_SLOTS_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          for (let i = 0; i < WINGMAN_SLOT_COUNT; i++) {
+            const k = arr[i];
+            WINGMAN_SLOTS[i] = (typeof k === 'string' && isAircraftSelectableForWingman(k)) ? k : null;
+          }
+        }
+      }
+    }
+  } catch (e) {}
+  return WINGMAN_SLOTS.slice();
+}
+
+function getWingmanSlotAcKey(slotIdx) {
+  const idx = clamp(slotIdx | 0, 0, WINGMAN_SLOT_COUNT - 1);
+  const k = WINGMAN_SLOTS[idx];
+  if (!k) return null;
+  if (!isAircraftSelectableForWingman(k)) return null;
+  return k;
+}
+
+function setWingmanSlot(slotIdx, acKey) {
+  const idx = clamp(slotIdx | 0, 0, WINGMAN_SLOT_COUNT - 1);
+  if (acKey == null || acKey === '' || acKey === 'AUTO') {
+    WINGMAN_SLOTS[idx] = null;
+    saveWingmanSlots();
+    return { ok: true, slot: idx, key: null };
+  }
+  if (!AIRCRAFT[acKey]) return { ok: false, reason: '알 수 없는 기체입니다.' };
+  if (!isAircraftSelectableForWingman(acKey)) return { ok: false, reason: '해금되지 않은 기체는 편대원으로 배정할 수 없습니다.' };
+  WINGMAN_SLOTS[idx] = acKey;
+  saveWingmanSlots();
+  return { ok: true, slot: idx, key: acKey };
+}
+
+function resetWingmanSlots() {
+  for (let i = 0; i < WINGMAN_SLOT_COUNT; i++) WINGMAN_SLOTS[i] = null;
+  saveWingmanSlots();
+  return WINGMAN_SLOTS.slice();
+}
+
+function autoFitWingmanSlotsForPlayer(playerAcOrKey) {
+  const pDl = getAircraftDatalink(playerAcOrKey);
+  if (pDl.id === 'NONE') {
+    return { ok: false, reason: '현재 기체는 데이터링크(DL) 미탑재 기체입니다.', slots: WINGMAN_SLOTS.slice() };
+  }
+  const pool = getUnlockedWingmanPool().filter((k) => {
+    const ac = AIRCRAFT[k];
+    if (!ac || ac.noRadar || ac.isAc130) return false;
+    return areDatalinksCompatible(playerAcOrKey, k) && canTransmitDatalink(k);
+  });
+  if (!pool.length) {
+    return { ok: false, reason: `${pDl.name} 규격과 호환되는 해금 편대원 기체가 없습니다.`, slots: WINGMAN_SLOTS.slice() };
+  }
+  const pNation = getAircraftNation(_resolveAcKeyForDl(playerAcOrKey));
+  // 동일 국가 우선 + 세대 높음 우선 + 추력/체력 순 정렬
+  pool.sort((a, b) => {
+    const na = TECH_TREE_AIRCRAFT[a] || { genIdx: 1, nation: 'usa' };
+    const nb = TECH_TREE_AIRCRAFT[b] || { genIdx: 1, nation: 'usa' };
+    const sameA = na.nation === pNation ? 1 : 0;
+    const sameB = nb.nation === pNation ? 1 : 0;
+    if (sameB !== sameA) return sameB - sameA;
+    if ((nb.genIdx || 0) !== (na.genIdx || 0)) return (nb.genIdx || 0) - (na.genIdx || 0);
+    return (AIRCRAFT[b].hp || 0) - (AIRCRAFT[a].hp || 0);
+  });
+  for (let i = 0; i < WINGMAN_SLOT_COUNT; i++) {
+    WINGMAN_SLOTS[i] = pool[Math.min(i, pool.length - 1)];
+  }
+  saveWingmanSlots();
+  return { ok: true, slots: WINGMAN_SLOTS.slice(), dlName: pDl.name };
+}
+
+// =====================================================================
+// 전 기체 미수록 기관포 · 미사일 · 대함탄 · 실기 타게팅 포드 도감 서술 일괄 보강
+// (규칙 준수: 「...」 외부 괄호 금지 · 3~4행 표준 서술 + 별칭/코드명 마감)
+// =====================================================================
+if (typeof WPN_FLAVOR !== 'undefined') {
+  WPN_FLAVOR['DEFA 552 30mm ×2'] = {
+    title: 'DEFA 552 30mm ×2',
+    sub: '프랑스 3세대 복부 쌍열 30mm 리볼버 내장 기관포 · 250발 · 발당 18 DMG',
+    lines: [
+      'Mirage IIIE의 동체 하부 중앙에 2문이 나란히 내장되는 프랑스 국영 조병창 개발 30mm 가스작동식 리볼버 기관포.',
+      '전후 독일 마우저 MG 213C 설계를 발전시켜 문당 분당 1,200발, 쌍열 합산 분당 2,400발의 30mm 대구경 고폭소이탄을 투사하며 발당 18 DMG의 묵직한 파괴력을 발휘한다.',
+      '휴행 탄수가 총 250발로 제한되고 초구 속도가 20mm 발칸보다 다소 느려 원거리 리드 사격은 어렵지만, 근접 선회전에서 조준선이 스치는 찰나 짧은 점사만으로 적기를 격추한다.',
+      '정식 명칭은 프랑스 무기제작국의 약자인 「데파(DEFA) 552」.'
+    ]
+  };
+  WPN_FLAVOR['DEFA 554 30mm ×2'] = {
+    title: 'DEFA 554 30mm ×2',
+    sub: '프랑스 4세대 고속 복부 쌍열 30mm 리볼버 내장 기관포 · 250발 · 발당 18 DMG',
+    lines: [
+      'Mirage 2000-5의 동체 하부에 쌍열로 내장되어 기존 DEFA 552·553의 연사력과 신뢰성을 대폭 개량한 프랑스 4세대 30mm 리볼버 기관포.',
+      '공대공 모드 기준 문당 분당 1,800발, 쌍열 합산 분당 3,600발에 달하는 고속 연사로 30mm 대구경 포탄을 쏟아부어 짧은 교차 사격 기회에서도 치명적인 화력을 집중시킨다.',
+      '복부 중심선 대칭 장착 덕분에 강한 18.4kN 반동에도 요 축 흔들림이 적으며, 총 250발의 탄약을 아껴 쓰는 정밀 점사 운용 시 근접전 최강의 결정력을 발휘한다.',
+      '정식 명칭은 프랑스 무기제작국의 약자인 「데파(DEFA) 554」.'
+    ]
+  };
+  WPN_FLAVOR['2x M39A2 20mm'] = {
+    title: 'Pontiac M39A2 20mm ×2',
+    sub: '미국·한국 3세대 기수 쌍열 20mm 리볼버 내장 기관포 · 560발 · 발당 12 DMG',
+    lines: [
+      'KF-5E 제공호의 기수 상단 좌우에 대칭 내장되는 20mm 5약실 가스작동식 쌍열 리볼버 기관포.',
+      '6연장 개틀링인 M61 발칸과 달리 포신 가속 대기 시간 없이 방아쇠를 당기는 즉시 초탄이 발사되며, 쌍열 합산 분당 3,000발의 안정적인 연사와 560발의 넉넉한 탄약으로 장시간 도그파이트를 뒷받침한다.',
+      '기수 중심선 대칭 배치와 9.8kN의 온화한 반동 덕분에 조준선 안정성이 매우 뛰어나, 경량 제공기의 날카로운 롤 기동과 결합해 정밀한 스냅샷 사격에 탁월하다.',
+      '제식 명칭은 폰티액 리볼버 기관포 「M39A2」.'
+    ]
+  };
+  WPN_FLAVOR['M197 20mm'] = {
+    title: 'M197 20mm Vulcan',
+    sub: '경량 3연장 20mm 개틀링 내장 기관포 · 205발 · 경공격·다목적기 전용',
+    lines: [
+      'FA-50의 동체 좌측 스트레이크 내부에 탑재하기 위해 6연장 M61 발칸의 포신을 3개로 줄여 경량화한 20mm 3연장 개틀링 기관포.',
+      '반동이 6.8kN에 불과해 소형 경전투기의 기체 자세를 거의 흔들지 않으며, 분당 2,000~3,000발급 절제된 연사력으로 205발의 제한된 탄약을 낭비 없이 정밀하게 투사할 수 있다.',
+      '근접 공중전은 물론 저고도 지상 경장갑·대공포 표적 소사에서도 조준 안정성이 높아 짧은 점사 운용에 최적화되어 있다.',
+      '별칭은 3포신 경량 발칸을 뜻하는 「미니 발칸(M197)」.'
+    ]
+  };
+  WPN_FLAVOR['M61A1'] = {
+    title: 'M61A1 Vulcan 20mm',
+    sub: '서방권 표준 6연장 20mm 개틀링 내장 기관포 · 511~512발 · 분당 6,000발',
+    lines: [
+      'KF-16U와 F-15K 계열을 비롯해 서방권 4세대 주력 전투기 전반에 탑재되는 20mm 6연장 유압 구동식 개틀링 기관포.',
+      '분당 6,000발, 초당 100발에 달하는 압도적인 연사력과 초속 1,050m의 평탄한 탄도로 근접 공중전에서 순식간에 조밀한 탄막을 형성해 적기를 격추한다.',
+      '511~512발의 균형 잡힌 적재량과 레이더 연동 LCOS 예측 조준원을 활용하면 고속 교차 사격과 지상 기총 소사 모두에서 신뢰성 높은 화력을 발휘한다.',
+      '별칭은 로마 신화의 대장장이 신에서 따온 「발칸(불카누스)」.'
+    ]
+  };
+  WPN_FLAVOR['M61A1 20mm'] = {
+    title: 'M61A1 Vulcan 20mm',
+    sub: '기수 하단 내장형 6연장 20mm 개틀링 기관포 · 640발 · F-4E 전용',
+    lines: [
+      '베트남전 초기 기총 미탑재의 교훈을 반영해 F-4E 팬텀 II의 연장 기수 하단에 영구 내장한 20mm 6연장 개틀링 기관포.',
+      '기수 중심선 바로 아래에 장착되어 사격 시 좌우 편향이 거의 없으며, 640발의 넉넉한 적재량과 분당 6,000발의 맹렬한 연사력으로 미사일 교전 실패 후 근접전에서 결정적 화력을 제공한다.',
+      '구형 아날로그 사격통제와 육안 리드에 의존해야 하는 3세대 전장에서도 풍부한 탄약 덕분에 대공·대지 양면에서 믿음직한 최후의 무장으로 활약한다.',
+      '별칭은 로마 신화의 대장장이 신에서 따온 「발칸(불카누스)」.'
+    ]
+  };
+  WPN_FLAVOR['GSh-23L 23mm'] = {
+    title: 'GSh-23L 23mm',
+    sub: '소련 3세대 쌍열 23mm 가스트식 내장 기관포 · 200발 · 발당 12 DMG',
+    lines: [
+      'MiG-21bis의 동체 복부 하단 페어링에 내장되는 구소련제 23mm 이중 총열 가스트식 고속 기관포.',
+      '한쪽 포신의 반동 에너지로 반대쪽 포신을 장전·격발하는 독창적인 시소 작동 구조 덕분에 외부 동력 없이도 분당 3,400발의 높은 연사 속도를 실현했다.',
+      '200발의 적재량으로 약 3.5초 분량의 화력을 쏟아부을 수 있으며, 23mm 고폭탄의 준수한 단발 위력과 동체 중심선 장착의 안정성으로 근접 요격전에서 매서운 결정력을 발휘한다.',
+      '약칭은 설계자 그랴제프와 시푸노프의 이니셜을 딴 「그샤-23L(GSh-23L)」.'
+    ]
+  };
+  WPN_FLAVOR['Type 23-3 23mm'] = {
+    title: 'Type 23-3 23mm',
+    sub: '중국 4.5세대 쌍열 23mm 가스트식 내장 기관포 · 200발 · 발당 14 DMG',
+    lines: [
+      'J-10C의 좌측 공기흡입구 하단에 내장되는 중국제 23mm 이중 총열 가스트식 고속 기관포.',
+      '소련 GSh-23L의 가스트 작동 원리를 현대화해 분당 3,000~3,400발의 높은 연사력을 확보했으며, 개량형 23mm 고폭소이탄으로 발당 14 DMG의 강력한 파괴력을 발휘한다.',
+      '200발의 탄약을 카나드 델타익의 날카로운 순간 선회각과 결합해 짧은 점사로 꽂아 넣으면, 근접 공중전과 지상 경장갑 제압 모두에서 뛰어난 효율을 보여준다.',
+      '정식 명칭은 중국군 23mm 3형 항공기관포 「23-3식 기관포」.'
+    ]
+  };
+  WPN_FLAVOR['Type 30-1 30mm'] = {
+    title: 'Type 30-1 30mm',
+    sub: '중국 3세대 단포신 30mm 대구경 내장 기관포 · 120발 · 발당 18 DMG',
+    lines: [
+      'J-7E의 동체 우측 하부에 내장되는 구소련 NR-30 계보의 중국제 30mm 대구경 단포신 기관포.',
+      '연사 속도는 분당 850~900발 수준으로 느리고 휴행 탄수도 120발에 불과하지만, 30mm 대구경 고폭탄의 발당 18 DMG 파괴력 덕분에 단 몇 발만 명중해도 적 전투기에 치명상을 입힌다.',
+      '가벼운 이중 델타익 J-7E의 경쾌한 선회 기동으로 적기 후미에 바짝 붙어 탄약을 아끼며 정밀 단발·점사를 꽂아 넣는 숙련된 사격 운용이 요구된다.',
+      '정식 명칭은 중국군 30mm 1형 항공기관포 「30-1식 기관포」.'
+    ]
+  };
+  WPN_FLAVOR['GSh-30-1 30mm'] = {
+    title: 'GSh-30-1 30mm',
+    sub: '초경량 단포신 30mm 대구경 내장 기관포 · 150~250발 · 발당 19~22 DMG',
+    lines: [
+      'J-16과 Su-75 체크메이트 등 러시아·중국계 4.5~5세대 전술기에 탑재되는 초경량 단포신 30mm 대구경 내장 기관포.',
+      '포신 무게가 46kg에 불과한 극단적 경량 구조에도 초당 25~30발의 안정적 연사와 초속 860m 탄속, 20mm 발칸의 2~3배에 달하는 단발 파괴력을 발휘한다.',
+      '탄수가 150~250발로 제한되므로 장시간 연사보다는 레이더 예측 조준원이 겹치는 순간 짧고 정확하게 끊어 쏘는 점사 전술이 핵심이다.',
+      '약칭은 설계자 그랴제프와 시푸노프의 이름을 딴 「그샤-30-1(GSh-30-1)」.'
+    ]
+  };
+  WPN_FLAVOR['GAU-22/A 25mm'] = {
+    title: 'GAU-22/A Equalizer 25mm',
+    sub: 'F-35A 전용 스텔스 내장형 25mm 4연장 개틀링 기관포 · 182발 · 발당 15 DMG',
+    lines: [
+      '외장 건포드를 쓰는 F-35B·C와 달리 유럽 공군형 F-35A의 좌측 주익 뿌리 내부에 완전 매립 탑재되는 25mm 4연장 개틀링 기관포.',
+      '평소에는 스텔스 개폐 도어로 포구가 완전히 가려져 레이더 반사 면적 페널티가 전혀 없으며, 사격 시에만 도어가 열리며 분당 3,300발로 25mm 고폭철갑탄 182발을 투사한다.',
+      '발당 15 DMG의 높은 파괴력 덕분에 탄수는 적지만 근접 교전과 대지 정밀 소사에서 매서운 화력을 발휘하며, 사격 순간에만 일시적으로 스텔스 은폐가 해제된다.',
+      '별칭은 전장의 균형을 맞춘다는 뜻의 「이퀄라이저(Equalizer)」.'
+    ]
+  };
+  WPN_FLAVOR['R-77'] = {
+    title: 'R-77',
+    sub: '격자핀 중거리 능동 레이더 유도 공대공 미사일 · ARH · 44G',
+    lines: [
+      '러시아 빔펠 설계국이 미국 AIM-120 암람에 대응해 개발한 중거리 능동 레이더 유도 공대공 미사일.',
+      '꼬리 날개에 특유의 접이식 격자형 그리드 핀을 채택해 중·근거리 교전에서 44G에 달하는 날카로운 기동성과 즉각적인 선회 응답성을 확보하였다.',
+      '발사 후 중간유도를 거쳐 자체 능동 레이더로 전환하는 Fire & Forget 교전을 지원하며, 초음속 고속 발사 시 격자핀의 천음속 항력 벽을 넘어 강력한 종말 에너지를 유지한다.',
+      '나토 코드명은 독사를 뜻하는 「애더(Adder)」.'
+    ]
+  };
+  WPN_FLAVOR['AM39 Exocet Blk2'] = {
+    title: 'MBDA AM39 Exocet Block 2 Mod 2',
+    sub: '개량형 극초저공 직격 공대함 유도미사일 · 마하 0.93 · 해수면 6m 시스키밍',
+    lines: [
+      '라팔 F5의 최신 디지털 항전 및 SPECTRA 전자전 체계와 완전히 통합된 프랑스 해·공군 최신형 공대함 유도미사일.',
+      '고체로켓 추진으로 발사 직후 마하 0.93까지 신속히 가속하며, 기존 AM39보다 한층 낮아진 해수면 위 단 6m 극초저공 시스키밍으로 적 방공함의 수평선 레이더 탐지를 극한까지 지연시킨다.',
+      '디지털 능동 시커와 강화된 종말 S자 회피 기동으로 적 함대의 SM-2ER·ESSM·CIWS 요격망을 돌파해 선체 수선부를 정밀 직격한다.',
+      '별칭은 프랑스어로 날치를 뜻하는 「엑조세 블록2(Exocet Blk2)」.'
+    ]
+  };
+  WPN_FLAVOR['YJ-83K'] = {
+    title: 'YJ-83K',
+    sub: '중국 해·공군 표준 중장거리 시스키밍 대함 순항미사일 · 마하 0.9 · 능동 레이더',
+    lines: [
+      'J-16과 중국 해군 항공대 전술기의 주력 대함 타격 수단으로 운용되는 터보젯 추진 공대함 순항미사일.',
+      '전술 지도에서 지정한 적 함대 좌표를 향해 해수면 초저공 시스키밍 비행으로 장거리 접근한 뒤, 종말 단계에서 자체 능동 레이더 시커를 가동해 표적 함선을 자동 포착한다.',
+      '아음속 순항 중에도 안정적인 저공 고도 유지와 종말 회피 기동을 수행하여, 적 구축함과 순양함의 방공 사거리 밖에서 안전한 스탠드오프 대함 타격을 가능하게 한다.',
+      '별칭은 적을 매처럼 덮친다는 뜻의 「응격-83K(鹰击-83K)」.'
+    ]
+  };
+  WPN_FLAVOR.gbu31 = WPN_FLAVOR['GBU-31'];
+  WPN_FLAVOR.gbu32 = WPN_FLAVOR['GBU-32'];
+
+  // 실기 타게팅 포드(TGP) 및 내장 광학 표적지시 체계 도감
+  WPN_FLAVOR['AN/AAQ-33 Sniper ATP 포드'] = {
+    title: 'AN/AAQ-33 Sniper ATP',
+    sub: '차세대 고해상도 FLIR·TV 표적지시 및 레이저 거리측정 포드 · PIP 3.2x',
+    lines: [
+      'F-16V, KF-16U, F-15E·EX 등 현대화된 서방권 전술기에 탑재되는 록히드마틴사 개발 초정밀 전자광학 타게팅 포드.',
+      '공대지 무장 선택 시 우측 상단에 고배율 FLIR 표적 카메라 화면을 송출하며, T키로 전방 28km 이내 지상·해상 표적을 자동 포착해 기체가 급선회해도 시선을 놓치지 않는 포인트 트랙을 유지한다.',
+      '표적 고정 상태에서 AGM-65 매버릭과 정밀유도폭탄 조준점이 포드에 자동 슬레이빙되어 적 방공망 밖에서 신속한 연속 정밀 타격을 수행한다.',
+      '별칭은 정밀 저격수를 뜻하는 「스나이퍼 ATP(Sniper ATP)」.'
+    ]
+  };
+  WPN_FLAVOR['AN/AAQ-33 Sniper XR 타게팅포드'] = WPN_FLAVOR['AN/AAQ-33 Sniper ATP 포드'];
+  WPN_FLAVOR['AN/AAQ-33 Sniper · LANTIRN'] = WPN_FLAVOR['AN/AAQ-33 Sniper ATP 포드'];
+  WPN_FLAVOR['AN/AAQ-14 LANTIRN 타게팅포드'] = WPN_FLAVOR['LANTIRN'];
+  WPN_FLAVOR['Platan 내장 광학·레이저 포드'] = {
+    title: 'Platan EO/Laser System',
+    sub: 'Su-34 동체 매립형 전천후 광학·레이저 표적지시 체계 · PIP 3.2x',
+    lines: [
+      'Su-34 풀백의 전방 동체 하부에 외부 파일런 소모 없이 매립 내장된 러시아제 전자광학·레이저 표적지시 및 관측 장비.',
+      '공대지 무장 운용 시 우측 상단에 고배율 안정화 광학 화면을 제공하며, T키 포인트 트랙으로 이동하는 기갑 차량과 방공 포대를 정밀 추적해 레이저·TV 유도 무장의 명중률을 극대화한다.',
+      '외장 포드와 달리 고속 저공 침투 시 항력 증가가 전혀 없어 TFR 초저공 비행과 결합한 정밀 타격에 최적화되어 있다.',
+      '별칭은 플라타너스 나무를 뜻하는 「플라탄(Platan)」.'
+    ]
+  };
+  WPN_FLAVOR['Talios · Damocles 타게팅포드'] = {
+    title: 'Thales Talios / Damocles TGP',
+    sub: '프랑스 차세대 중장거리 고해상도 EO/IR 타게팅 포드 · PIP 3.2x',
+    lines: [
+      '다쏘 라팔의 우측 흡입구 하단 전용 파일런에 장착되는 프랑스 탈레스사 개발 주·야간 장거리 정밀 표적지시 포드.',
+      '고해상도 열상·가시광 복합 센서로 공대지 무장 선택 시 우측 상단 PIP 화면에 선명한 표적 영상을 송출하며, T키 자동 추적과 Alt 시선 조준으로 이동 표적까지 정밀하게 포착한다.',
+      'AASM 해머와 정밀 유도폭탄·공대지 미사일 운용 시 넓은 짐벌 추적 각도를 제공해 선회 이탈 중에도 안정적인 표적 지시를 유지한다.',
+      '별칭은 그리스 신화의 수호자에서 따온 「탈리오스(Talios)」.'
+    ]
+  };
+  WPN_FLAVOR['Talios NG 타게팅포드'] = WPN_FLAVOR['Talios · Damocles 타게팅포드'];
+  WPN_FLAVOR['AN/AAQ-40 EOTS 광학표적지시'] = {
+    title: 'AN/AAQ-40 EOTS',
+    sub: 'F-35 기수 내장형 저피탐 전자광학·적외선 표적지시 체계 · PIP 3.2x',
+    lines: [
+      'F-35 라이트닝 II 기수 하단의 사파이어 프리즘 윈도우 내부에 매립된 스텔스 통합 전자광학 표적지시 시스템.',
+      '외장 타게팅 포드 없이도 IRST 공대공 열상 탐지와 공대지 고배율 FLIR 표적 지시를 단일 장비로 동시에 수행하여, 스텔스 형상을 전혀 해치지 않고 정밀 타격 능력을 확보한다.',
+      '공대지 무장 선택 시 우측 상단 PIP 화면과 T키 포인트 트랙을 지원해 적 방공 레이더에 포착되기 전 원거리에서 은밀히 표적을 식별·격파한다.',
+      '약칭은 전자광학 표적지시 체계를 뜻하는 「EOTS」.'
+    ]
+  };
+  WPN_FLAVOR['AN/DAS-4 · MX-20 EO/IR'] = {
+    title: 'AN/DAS-4 / MX-20 EO/IR Turret',
+    sub: 'AC-130J 고배율 다중스펙트럼 전천후 광학·열상 감시 포탑 · PIP 3.2x',
+    lines: [
+      'AC-130J 고스트라이더의 기수 하단에 장착되어 주·야간 전천후 전장 감시와 화력 통제를 담당하는 초고배율 다중스펙트럼 광학 포탑.',
+      '강력한 자이로 안정화 짐벌로 선회 궤도를 도는 동안에도 지상 표적에 흔들림 없는 고배율 FLIR 영상을 유지하며, 105mm·40mm·20mm 화포와 정밀유도무장의 탄착 수정을 정밀 지원한다.',
+      'T키 자동 추적과 PIP 화면을 통해 연막과 악천후 속에서도 경장갑 차량과 중장갑 벙커를 명확히 식별할 수 있다.',
+      '제식 명칭은 다중스펙트럼 표적지시 체계 「AN/DAS-4」.'
+    ]
+  };
+  WPN_FLAVOR['SOLT-25 EO/IR 타게팅포드'] = {
+    title: 'SOLT-25 EO/IR Targeting System',
+    sub: 'Su-25SM3 기수 내장형 광학·열상·레이저 빔라이딩 조준 체계 · PIP 3.2x',
+    lines: [
+      'Su-25SM3 프로그풋의 기수 하단에 통합 내장된 러시아제 주·야간 전자광학·열상·레이저 거리측정 복합 조준 장비.',
+      '공대지 무장 선택 시 우측 상단 PIP 화면에 고배율 표적 영상을 제공하며, 기수 ±45° 짐벌 범위 안에서 이동하는 전차와 방공 표적을 자동 추적해 9K121 비흐르-1 초음속 빔라이딩 미사일을 정확히 유도한다.',
+      'SVP-24 항법·폭격 컴퓨터와 연동되어 무유도 로켓과 폭탄 투하 시에도 높은 정밀도를 지원한다.',
+      '약칭은 광학·레이저·열상 복합 체계를 뜻하는 「솔트-25(SOLT-25)」.'
+    ]
+  };
+  WPN_FLAVOR['K/JDC01A 타게팅포드'] = {
+    title: 'K/JDC01A Targeting Pod',
+    sub: '중국 4.5세대 전폭기용 열상·레이저 정밀 표적지시 포드 · PIP 3.2x',
+    lines: [
+      'J-16 복좌 전폭기의 흡입구 하단 파일런에 장착되어 주·야간 장거리 정밀 타격을 지원하는 중국제 전자광학·레이저 타게팅 포드.',
+      '공대지 무장 운용 시 우측 상단 PIP 화면에 안정화된 고배율 열상 영상을 송출하며, T키 포인트 트랙으로 이동하는 적 기갑 부대와 방공 진지를 자동 고정한다.',
+      'LS-6 활공폭탄과 각종 정밀 공대지 무장의 조준점을 포드 시선에 연동시켜 악천후와 야간 작전에서도 안정적인 스탠드오프 타격 능력을 보장한다.',
+      '제식 명칭은 중국 공군 정밀 표적지시 포드 「K/JDC01A」.'
+    ]
+  };
+  WPN_FLAVOR.slamer = {
+    title: 'AGM-84H/K SLAM-ER',
+    sub: 'F-15K 전용 장거리 원격광학 「MITL」 스탠드오프 미사일 · 사거리 270km급 · 광역 다표적',
+    lines: [
+      '대한민국 공군 F-15K 슬램 이글의 상징적인 정밀 타격 무장으로, 맵 핑을 지정해 발사한 뒤 비행 중에도 데이터링크로 목표 좌표를 최대 2회까지 변경할 수 있다.',
+      '목표 12km 전방에서 기수 IIR 광학 시커 PIP 창이 개방되며, 개량 전 「MITL」 규격 특성상 조종사가 직접 광학 잠금을 입력해야만 종말 급강하 공격에 돌입한다.',
+      'TAURUS보다 사거리는 짧지만 62m의 넓은 폭발 반경과 경장갑·레이더·기갑·함정 전 영역에 대한 우수한 피해 배율로 밀집 표적 일괄 제압에 탁월하다.',
+    ],
+  };
+  WPN_FLAVOR['SLAM-ER'] = WPN_FLAVOR.slamer;
+  WPN_FLAVOR.taurus = {
+    title: 'TAURUS KEPD 350',
+    sub: '초장거리 저피탐 지형추적 순항미사일 · 500km급 · 메피스토 2중 벙커버스터',
+    lines: [
+      '독일·스웨덴 합작으로 개발되어 대한민국 공군 F-15K와 유럽 EF2000·GCAP에서 운용하는 초장거리 스텔스 순항미사일.',
+      '초저공 지형추적 비행으로 적 방공망을 우회하며, 탄두 직경과 파편 반경은 26m로 좁고 경장갑 분산 표적 효율은 낮지만 강화 벙커·사일로·함선 코어에 1.55배의 치명적 관통 피해를 입힌다.',
+      '원거리 고정 요새와 전략 표적 정밀 타격에 특화된 유럽·한국 공군의 핵심 전략 순항무장이다.',
+    ],
+  };
+  WPN_FLAVOR['TAURUS KEPD 350'] = WPN_FLAVOR.taurus;
+  WPN_FLAVOR.aim260 = {
+    title: 'AIM-260 JATM',
+    sub: '미 공군 F-47 차세대 초장거리 능동 레이더 공대공 미사일 · 이중펄스 · 145km급',
+    lines: [
+      'AIM-120 AMRAAM과 동일한 내부 무장창 규격을 유지하면서 고에너지 이중펄스 추진체와 AESA 시커를 집약한 미국 차세대 합동전술미사일.',
+      '1단 부스트 후 성층권 로프트 순항과 종말 24km 2단 재점화로 초장거리 교전에서도 45G급 회피불능구역 「NEZ」 를 형성하며 채프 내성이 극도로 높다.',
+      'F-47의 광대역 LPI AESA 레이더 및 양방향 데이터링크와 결합해 적 5·6세대 전투기를 교전 거리 밖에서 선제 격파한다.',
+    ],
+  };
+  WPN_FLAVOR['AIM-260 JATM'] = WPN_FLAVOR.aim260;
+  WPN_FLAVOR['M61A2 20mm'] = {
+    title: 'M61A2 20mm 경량 발칸',
+    sub: '6세대 스텔스 도어 내장 6연장 회전식 기관포 · 분당 6000발',
+    lines: [
+      '스텔스 형상을 유지하기 위해 발사 순간에만 전동 셔터를 개방하는 경량 20mm 6연장 개틀링 기관포.',
+      '초당 100발의 압도적인 탄막 밀도와 빠른 포구 속도로 초근접 스냅샷과 고속 기동 표적 요격에서 일관된 명중률을 보장한다.',
+      'F-47의 디지털 사격통제체계와 연동해 근접전 최후의 확실한 화력 수단으로 작동한다.',
+    ],
+  };
+  WPN_FLAVOR['Type 30-2 30mm'] = {
+    title: 'Type 30-2 30mm 기관포',
+    sub: '6세대 람다익 스텔스 내장 단포신 고속 30mm 기관포 · 분당 1680발',
+    lines: [
+      'J-50 무미익 스텔스 기체 내부에 매립된 중국 차세대 30mm 경량 고위력 단포신 기관포.',
+      '대구경 30mm 고폭소이탄의 강력한 단발 파괴력으로 단 몇 발의 명중만으로도 적 전투기의 기체 구조를 치명적으로 파손시킨다.',
+      '스텔스 도어 매립 설계로 비사격 시 레이더 반사면적을 최소화하며 근접 기동전 결정타를 담당한다.',
+    ],
+  };
+  WPN_FLAVOR['GSh-30-1M 30mm'] = {
+    title: 'GSh-30-1M 30mm 기관포',
+    sub: '러시아 6세대 요격기 내장 개량 30mm 단포신 기관포 · 분당 1680발',
+    lines: [
+      '검증된 GSh-30-1의 경량 구조에 고열 내구 포신과 저반동 마운트를 결합한 차세대 개량형 30mm 기관포.',
+      '초고속 요격 기동 중에도 안정적인 탄도와 높은 단발 위력을 유지해 대형 표적과 적 전투기 모두에 치명적이다.',
+      'R-37M과 R-77M 소진 후 근접 교전 상황에서 최후의 강력한 화력을 제공한다.',
+    ],
+  };
+  WPN_FLAVOR['BK-27M 27mm'] = {
+    title: 'Mauser BK-27M 27mm',
+    sub: '유럽 6세대 대형기 내장 리볼버 기관포 · 분당 1700발',
+    lines: [
+      '유로파이터 타이푼의 마우저 BK-27을 기반으로 스텔스 매립 마운트와 고속 급탄 기구를 통합한 개량형 27mm 리볼버 기관포.',
+      '리볼버 특유의 즉각적인 초탄 발사 응답성과 높은 탄자 에너지로 짧은 사격 기회에서도 높은 격파 효율을 발휘한다.',
+      '공대공 근접전과 지상 경장갑 표적 소사 모두에 균형 잡힌 성능을 제공한다.',
+    ],
+  };
+  WPN_FLAVOR['NGAD 내장 다중스펙트럼 EOTS'] = {
+    title: 'NGAD 내장 다중스펙트럼 EOTS',
+    sub: '미국 6세대 기수 하부 매립형 다중대역 전자광학 표적지시 체계',
+    lines: [
+      '외부 포드 항력과 RCS 증가 없이 기체 하부에 매립된 차세대 다중스펙트럼 전자광학·적외선 표적지시 센서.',
+      '악천후와 연막 환경에서도 초장거리 지상 표적과 공중 열원을 고해상도로 탐지·추적해 정밀유도무장을 유도한다.',
+      'LPI 레이더 침묵 상태에서도 수동 광학 정밀 타격과 장거리 수동 공대공 탐지를 동시에 지원한다.',
+    ],
+  };
+  WPN_FLAVOR['EOTS-60 내장 광학표적지시'] = {
+    title: 'EOTS-60 내장 광학표적지시',
+    sub: '중국 6세대 매립형 사파이어 윈도우 전자광학·레이저 지시 체계',
+    lines: [
+      '저피탐 다면체 사파이어 광학창 내부에 통합된 중국 차세대 전자광학 표적지시 및 적외선 탐색 추적 체계.',
+      '장거리 지상·해상 이동 표적의 레이저 거리 측정과 정밀 좌표 추출을 지원해 활공폭탄과 대함무장 명중률을 극대화한다.',
+      '레이더 전파 방출을 억제한 스텔스 침투 임무에서 핵심 수동 센서로 기능한다.',
+    ],
+  };
+  WPN_FLAVOR['OLS-41 장거리 열상추적'] = {
+    title: 'OLS-41 장거리 열상추적',
+    sub: '러시아 6세대 성층권 요격용 초장거리 적외선·광학 추적 체계',
+    lines: [
+      '고고도 초고속 비행 환경에서 적 스텔스기의 공력 가열과 엔진 배기열을 장거리 수동 포착하는 차세대 열상 추적 센서.',
+      '레이더 경보 수신기를 울리지 않고 적기를 수동 추적할 수 있으며 지상 전략 표적 정밀 조준도 병행한다.',
+      'MiG-41의 초대형 AESA 레이더와 센서 융합되어 극한의 원거리 선제 요격 능력을 완성한다.',
+    ],
+  };
+  WPN_FLAVOR['ISANKE 통합 전자광학 EOTS'] = {
+    title: 'ISANKE 통합 전자광학 EOTS',
+    sub: '유럽 6세대 통합 센서·비공격 전자광학 표적지시 체계',
+    lines: [
+      'GCAP의 ISANKE 차세대 통합 감지 아키텍처에 직결된 전방위 매립형 전자광학·적외선 표적지시 시스템.',
+      '레이더·전자전 센서와 실시간으로 표적 데이터를 융합해 공중 위협 식별과 초정밀 지상 타격을 동시에 수행한다.',
+      '저피탐 형상을 훼손하지 않으면서 SDB와 TAURUS 운용 시 탁월한 상황 인식 능력을 제공한다.',
+    ],
+  };
+}
+
+// ============================================================================
+// 10. 현실 기반 6세대 전투기 4종 (미국 F-47 / 중국 J-50 / 러시아 PAK-DP / 유럽 GCAP)
+//     (한국형 6세대기는 실기 제원 부족으로 미추가)
+// ============================================================================
+AIRCRAFT.f47 = {
+  key: 'f47', name: 'F-47 (NGAD)', desc: '미국 6세대 무미익 제공·타격기 / NGAP 슈퍼크루즈·LPI AESA·AIM-260 JATM',
+  emptyLb: 47500, fuelLb: 28000,
+  wetN: 92000 * LBF, dryN: 64000 * LBF,
+  burnDry: (0.62 * 64000 / 3600) * 0.72, abMul: 2.6,
+  S: 82.0, cd0: 0.0145, k: 0.088,
+  clA: 0.086 * R2D, aStall: 27 * D2R, clMax: 1.85, maxAoA: 42 * D2R, fcsAoA: 36 * D2R,
+  pr: 64 * D2R, rr: 165 * D2R, yr: 38 * D2R,
+  fcsG: 9.5, structG: 13.0, hp: 205, gearH: 2.1,
+  gun: 480, gunName: 'M61A2 20mm', gunRate: 100, gunDmg: 7, rwrDeg: 0.6,
+  maxStt: 6, twsPenalty: 0.96, stealthLock: 3800,
+  hasIrst: true, hasTgp: true, tgpName: 'NGAD 내장 다중스펙트럼 EOTS',
+  tvc: { g: 7.5, gNeg: 3.8, gYaw: 3.2, drag: 0.055 }, supercruise: true,
+  aesaJammer: { range: 26000, jamMul: 0.70, maxTargets: 4 },
+  dircm: true, maws: { range: 11000 },
+  ammoNames: { aim9: 'AIM-9X', aim120: 'AIM-260 JATM', aim7: 'AIM-120D' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'aim9', aim120: 8, aim120Type: 'aim260', aim7: 0 },
+    { aim9: 2, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim260', aim7: 0, sdb: 8 },
+    { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim260', aim7: 0, jassm: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim260', aim7: 0, sdb: 8, aargm: 4 },
+    { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim260', aim7: 0, jassm: 2, sdb: 4 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim260', aim7: 0, lrasm: 2, sdb: 4 },
+    { aim9: 2, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim260', aim7: 0, aargm: 4 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim260', aim7: 0, sdb: 8, jassm: 2 },
+  ],
+};
+
+AIRCRAFT.j50 = {
+  key: 'j50', name: 'J-50 (J-XDS)', desc: '중국 6세대 무미익 람다익 제공기 / 쌍발 2D TVC·LPI AESA·PL-15',
+  emptyLb: 44000, fuelLb: 26500,
+  wetN: 86000 * LBF, dryN: 58000 * LBF,
+  burnDry: (0.65 * 58000 / 3600) * 0.74, abMul: 2.7,
+  S: 78.0, cd0: 0.0150, k: 0.090,
+  clA: 0.088 * R2D, aStall: 28 * D2R, clMax: 1.88, maxAoA: 44 * D2R, fcsAoA: 37 * D2R,
+  pr: 66 * D2R, rr: 162 * D2R, yr: 40 * D2R,
+  fcsG: 9.5, structG: 12.8, hp: 195, gearH: 2.05,
+  gun: 200, gunName: 'Type 30-2 30mm', gunRate: 28, gunDmg: 23, rwrDeg: 0.7,
+  maxStt: 5, twsPenalty: 0.94, stealthLock: 4200,
+  hasIrst: true, hasTgp: true, tgpName: 'EOTS-60 내장 광학표적지시',
+  tvc: { g: 7.8, gNeg: 4.0, gYaw: 3.5, drag: 0.055 }, supercruise: true,
+  aesaJammer: { range: 24000, jamMul: 0.72, maxTargets: 4 },
+  dircm: true, maws: { range: 10500 },
+  ammoNames: { aim9: 'PL-10', aim120: 'PL-15', aim7: 'PL-15' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'pl10', aim120: 6, aim120Type: 'pl15', aim7: 0 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 6, aim120Type: 'pl15', aim7: 0, ls6: 4 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ls6: 8 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh31p: 4, ls6: 4 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 2, kh31p: 2 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 6, aim120Type: 'pl15', aim7: 0, ashm: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 6, aim120Type: 'pl15', aim7: 0, ls6: 8 },
+  ],
+};
+
+AIRCRAFT.pakdp = {
+  key: 'pakdp', name: 'MiG-41 (PAK-DP)', desc: '러시아 6세대 초고속 스텔스 요격기 / 마하 3.4+·195km AESA·R-37M·킨잘',
+  emptyLb: 52000, fuelLb: 36000,
+  wetN: 108000 * LBF, dryN: 72000 * LBF,
+  burnDry: (0.70 * 72000 / 3600) * 0.76, abMul: 2.9,
+  S: 72.0, cd0: 0.0138, k: 0.104,
+  clA: 0.078 * R2D, aStall: 23 * D2R, clMax: 1.58, maxAoA: 34 * D2R, fcsAoA: 30 * D2R,
+  pr: 52 * D2R, rr: 148 * D2R, yr: 30 * D2R,
+  fcsG: 8.5, structG: 11.8, hp: 215, gearH: 2.15,
+  gun: 240, gunName: 'GSh-30-1M 30mm', gunRate: 28, gunDmg: 23, rwrDeg: 0.7,
+  maxStt: 6, twsPenalty: 0.95, stealthLock: 6800,
+  hasIrst: true, hasTgp: true, tgpName: 'OLS-41 장거리 열상추적',
+  supercruise: true,
+  aesaJammer: { range: 24000, jamMul: 0.74, maxTargets: 4 },
+  dircm: true, maws: { range: 11000 },
+  ammoNames: { aim9: 'R-74', aim120: 'R-77M', aim7: 'R-37M' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 4, aim7Type: 'r37' },
+    { aim9: 2, aim9Type: 'r74', aim120: 6, aim120Type: 'r77m', aim7: 2, aim7Type: 'r37' },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 2, aim7Type: 'r37', kh69: 2 },
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 0, kh47: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 2, aim7Type: 'r37', kh47: 2 },
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 2, aim7Type: 'r37', kh69: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 4, aim7Type: 'r37', kh69: 2 },
+  ],
+};
+
+AIRCRAFT.gcap = {
+  key: 'gcap', name: 'GCAP (Tempest)', desc: '유럽 6세대 대형 쌍발 스텔스기 / 대용량 내부창·ISANKE LPI AESA·Meteor·TAURUS',
+  emptyLb: 46000, fuelLb: 28500,
+  wetN: 90000 * LBF, dryN: 62000 * LBF,
+  burnDry: (0.63 * 62000 / 3600) * 0.72, abMul: 2.6,
+  S: 80.0, cd0: 0.0148, k: 0.089,
+  clA: 0.087 * R2D, aStall: 27 * D2R, clMax: 1.84, maxAoA: 41 * D2R, fcsAoA: 35 * D2R,
+  pr: 63 * D2R, rr: 162 * D2R, yr: 37 * D2R,
+  fcsG: 9.5, structG: 13.0, hp: 205, gearH: 2.1,
+  gun: 200, gunName: 'BK-27M 27mm', gunRate: 28, gunDmg: 23, rwrDeg: 0.6,
+  maxStt: 6, twsPenalty: 0.96, stealthLock: 4000,
+  hasIrst: true, hasTgp: true, tgpName: 'ISANKE 통합 전자광학 EOTS',
+  tvc: { g: 7.2, gNeg: 3.6, gYaw: 3.0, drag: 0.058 }, supercruise: true,
+  aesaJammer: { range: 26000, jamMul: 0.70, maxTargets: 4 },
+  dircm: true, maws: { range: 11000 },
+  ammoNames: { aim9: 'IRIS-T', aim120: 'Meteor', aim7: 'Meteor' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'iris_t', aim120: 8, aim120Type: 'meteor', aim7: 0 },
+    { aim9: 2, aim9Type: 'iris_t', aim120: 6, aim120Type: 'meteor', aim7: 0, sdb: 8 },
+    { aim9: 2, aim9Type: 'iris_t', aim120: 4, aim120Type: 'meteor', aim7: 0, taurus: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'iris_t', aim120: 4, aim120Type: 'meteor', aim7: 0, sdb: 12 },
+    { aim9: 2, aim9Type: 'iris_t', aim120: 4, aim120Type: 'meteor', aim7: 0, taurus: 2, gbu32: 4 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'iris_t', aim120: 4, aim120Type: 'meteor', aim7: 0, taurus: 2, scalp: 2 },
+    { aim9: 2, aim9Type: 'iris_t', aim120: 6, aim120Type: 'meteor', aim7: 0, taurus: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'iris_t', aim120: 6, aim120Type: 'meteor', aim7: 0, sdb: 8, taurus: 2 },
+  ],
+};
+
+// 6세대 4기체 시스템 등록 (내부무장창 / 리프팅바디 / 기동 / 스로틀 / 도감 / M3)
+for (const k6 of ['f47', 'j50', 'pakdp', 'gcap']) {
+  if (Array.isArray(STORES.internalAc) && !STORES.internalAc.includes(k6)) STORES.internalAc.push(k6);
+  if (typeof SUBSYS_SPEC !== 'undefined' && Array.isArray(SUBSYS_SPEC.liftingBodyAc) && !SUBSYS_SPEC.liftingBodyAc.includes(k6)) {
+    SUBSYS_SPEC.liftingBodyAc.push(k6);
+  }
+}
+if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+  SPEED_AGILITY_PROFILE.f47   = { band: 'HIGH', label: '6세대 무미익 초음속 에너지·선회 특화', optKt: 510, bandHalfKt: 120, peakMul: 1.28, lowFloor: 0.91, highFloor: 0.96, dragRelief: 0.22 };
+  SPEED_AGILITY_PROFILE.j50   = { band: 'MID',  label: '6세대 람다익 2D-TVC 초고기동 특화',   optKt: 455, bandHalfKt: 115, peakMul: 1.29, lowFloor: 0.94, highFloor: 0.94, dragRelief: 0.21 };
+  SPEED_AGILITY_PROFILE.pakdp = { band: 'HIGH', label: '6세대 극초고속 성층권 요격 특화',     optKt: 620, bandHalfKt: 150, peakMul: 1.22, lowFloor: 0.78, highFloor: 0.98, dragRelief: 0.24 };
+  SPEED_AGILITY_PROFILE.gcap  = { band: 'HIGH', label: '6세대 대형 이중델타 장거리 제공 특화', optKt: 495, bandHalfKt: 120, peakMul: 1.28, lowFloor: 0.91, highFloor: 0.96, dragRelief: 0.22 };
+}
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.f47   = { thrUp: 0.78, thrDn: 0.80, sbIn: 1.65, sbOut: 2.55, desc: 'NGAP 가변사이클 쌍발 엔진(초음속 순항과 즉각적 디지털 추력 제어)' };
+  THROTTLE_AIRBRAKE_PROFILE.j50   = { thrUp: 0.76, thrDn: 0.78, sbIn: 1.60, sbOut: 2.50, desc: 'WS-15 개량 2D-TVC 평면 노즐 쌍발(무미익 디지털 추력편향 제어)' };
+  THROTTLE_AIRBRAKE_PROFILE.pakdp = { thrUp: 0.70, thrDn: 0.72, sbIn: 1.50, sbOut: 2.45, desc: 'Izdeliye 30 파생 초고속 램제트 하이브리드 쌍발(마하 3.4+ 가속)' };
+  THROTTLE_AIRBRAKE_PROFILE.gcap  = { thrUp: 0.77, thrDn: 0.79, sbIn: 1.62, sbOut: 2.52, desc: 'Rolls-Royce/IHI/Avio 차세대 가변사이클 쌍발(고전력 센서·슈퍼크루즈)' };
+}
+AC_FLAVOR.f47 = [
+  '미 공군 차세대 제공권(NGAD) 사업의 결정체인 보잉 F-47 6세대 무미익 스텔스 제공·타격기.',
+  '수직미익을 완전히 제거한 광대역 전방위 스텔스 델타 동체와 NGAP 가변사이클 쌍발 엔진으로 마하 2급 슈퍼크루즈와 초장거리 작전 반경을 동시에 달성한다.',
+  '175km급 LPI AESA 레이더와 내부 무장창 8발의 AIM-260 JATM, 통합 다중스펙트럼 EOTS 및 4표적 AESA 재밍으로 전장을 지배한다.',
+];
+AC_FLAVOR.j50 = [
+  '중국 선양항공기공업(SAC)이 개발 중인 6세대 무미익 람다익(Lambda-wing) 쌍발 스텔스 제공 전투기 J-50 (J-XDS).',
+  '가변 익단 조종면과 2차원 평면 추력편향(2D TVC) 노즐을 결합해 수직미익 없이도 압도적인 고받음각 기동성과 전방위 스텔스 성능을 구현한다.',
+  '165km급 차세대 LPI AESA 레이더와 내부 무장창의 PL-15·PL-10·LS-6 무장 체계로 서태평양 원거리 제공권을 노린다.',
+];
+AC_FLAVOR.pakdp = [
+  'MiG-31 폭스하운드의 계보를 잇는 러시아 6세대 초고속·초고고도 스텔스 요격기 MiG-41 (PAK-DP).',
+  '마하 3.4 이상으로 성층권을 돌파하는 막강한 추력과 195km급 초대형 광대역 AESA 레이더로 적 스텔스기와 극초음속 위협을 초장거리에서 선제 요격한다.',
+  '내부 무장창에 R-37M 극초음속 공대공 미사일과 R-77M, Kh-47M2 킨잘·Kh-69 순항미사일을 통합 운용하는 전략 요격·타격 플랫폼이다.',
+];
+AC_FLAVOR.gcap = [
+  '영국·이탈리아·일본 3국이 공동 개발하는 차세대 6세대 대형 쌍발 스텔스 전투기 GCAP (Tempest).',
+  '대형 이중델타 동체와 초대형 내부 무장창을 바탕으로 Meteor 8발과 IRIS-T 4발 또는 TAURUS KEPD 350·SDB 12발을 스텔스 상태로 운용한다.',
+  '170km급 ISANKE/ICS LPI 다기능 AESA 레이더와 고출력 가변사이클 엔진, 강력한 통합 전자전 방어 체계로 유럽 트리의 최정점을 이룬다.',
+];
+
+// ============================================================================
+// 11. 전 53기체 기관포 실기 연사력 고증 & 역할군별 화력(DPS) 일괄 보정
+// ============================================================================
+(function calibrateAllAircraftGuns() {
+  const GUN_CAL = {
+    // ATTACK / CAS / GUNSHIP (1100~1870 DPS)
+    a10:       { gunRate: 65,  gunDmg: 20 },  // GAU-8/A 30mm (3900 RPM, 1300 DPS)
+    ac130:     { gunRate: 85,  gunDmg: 22 },  // M61 HE 20mm (5100 RPM, 1870 DPS)
+    su25sm3:   { gunRate: 50,  gunDmg: 22 },  // GSh-30-2 30mm (3000 RPM, 1100 DPS)
+    su24:      { gunRate: 150, gunDmg: 9  },  // GSh-6-23M 23mm (9000 RPM, 1350 DPS)
+    // STRIKE / HEAVY MULTIROLE (680~750 DPS)
+    f4e:       { gunRate: 100, gunDmg: 7  },  // M61A1 20mm (6000 RPM, 700 DPS — 과다 1000 DPS 하향 교정)
+    f15:       { gunRate: 100, gunDmg: 7  },  // M61A1 20mm (6000 RPM, 700 DPS)
+    f15ex:     { gunRate: 100, gunDmg: 7  },
+    f15k:      { gunRate: 100, gunDmg: 7  },
+    f15k_upg:  { gunRate: 100, gunDmg: 7  },
+    su34:      { gunRate: 28,  gunDmg: 25, gunDmgMul: 1 }, // GSh-30-1 (1680 RPM, 700 DPS)
+    j16:       { gunRate: 28,  gunDmg: 25, gunDmgMul: 1 }, // Type 30-1/GSh-30-1 (1680 RPM, 700 DPS)
+    // INTERCEPTOR / BOMBER
+    mig31:     { gunRate: 150, gunDmg: 7  },  // GSh-6-23M (9000 RPM, 1050 DPS, 260발)
+    mig31k:    { gunRate: 150, gunDmg: 7  },
+    tu22:      { gunRate: 56,  gunDmg: 11 },  // GSh-23L 23mm (3360 RPM, 616 DPS)
+    // AIR SUPERIORITY / MULTIROLE (570~660 DPS)
+    f16:       { gunRate: 100, gunDmg: 6  },  // M61A1 (6000 RPM, 600 DPS)
+    f16v:      { gunRate: 100, gunDmg: 6  },
+    kf16u:     { gunRate: 100, gunDmg: 6  },
+    f18:       { gunRate: 100, gunDmg: 6  },
+    f22:       { gunRate: 100, gunDmg: 6.5 }, // M61A2 (6000 RPM, 650 DPS)
+    kf21:      { gunRate: 100, gunDmg: 6.2 }, // M61A2
+    kf21_b2:   { gunRate: 100, gunDmg: 6.2 },
+    kf21_b3:   { gunRate: 100, gunDmg: 6.5 },
+    fa50:      { gunRate: 50,  gunDmg: 12 },  // M197 20mm 3열 개틀링 (3000 RPM 고증, 600 DPS)
+    kf5e:      { gunRate: 50,  gunDmg: 12 },  // 2x M39A2 20mm (3000 RPM 합산, 600 DPS)
+    f35a_eur:  { gunRate: 55,  gunDmg: 12 },  // GAU-22/A 25mm (3300 RPM, 660 DPS — F-35B/C 통일)
+    f35b:      { gunRate: 55,  gunDmg: 12 },
+    f35c:      { gunRate: 55,  gunDmg: 12 },
+    f35c_nuke: { gunRate: 55,  gunDmg: 12 },
+    mig21:     { gunRate: 56,  gunDmg: 10.5 },// GSh-23L (3360 RPM, 588 DPS)
+    mig29smt:  { gunRate: 28,  gunDmg: 22, gunDmgMul: 1 }, // GSh-30-1 (1680 RPM, 616 DPS)
+    su27:      { gunRate: 28,  gunDmg: 22, gunDmgMul: 1 },
+    su33:      { gunRate: 28,  gunDmg: 22, gunDmgMul: 1 },
+    su35:      { gunRate: 28,  gunDmg: 22, gunDmgMul: 1 },
+    su57:      { gunRate: 28,  gunDmg: 23, gunDmgMul: 1 },
+    su75:      { gunRate: 28,  gunDmg: 22, gunDmgMul: 1 },
+    mirage3:   { gunRate: 40,  gunDmg: 15 },  // 2x DEFA 552 30mm (2400 RPM, 600 DPS)
+    m2000:     { gunRate: 60,  gunDmg: 11 },  // 2x DEFA 554 30mm (3600 RPM 고증, 660 DPS)
+    ef2000:    { gunRate: 28,  gunDmg: 22 },  // Mauser BK-27 27mm (1700 RPM, 616 DPS)
+    rafale:    { gunRate: 42,  gunDmg: 15 },  // GIAT 30M791 30mm (2500 RPM, 630 DPS)
+    rafale_f5: { gunRate: 42,  gunDmg: 15.5 },
+    j7e:       { gunRate: 15,  gunDmg: 38 },  // Type 30-1 30mm 단문 (900 RPM 고증, 570 DPS)
+    j10c:      { gunRate: 55,  gunDmg: 12 },  // Type 23-3 23mm (3300 RPM 고증, 660 DPS)
+    j20:       { gunRate: 28,  gunDmg: 23, gunDmgMul: 1 },
+    // 6th-gen fighters
+    f47:       { gunRate: 100, gunDmg: 7  },  // M61A2 (6000 RPM, 700 DPS)
+    j50:       { gunRate: 28,  gunDmg: 23, gunDmgMul: 1 },
+    pakdp:     { gunRate: 28,  gunDmg: 23, gunDmgMul: 1 },
+    gcap:      { gunRate: 28,  gunDmg: 23 },  // BK-27M (1700 RPM, 644 DPS)
+  };
+  for (const k in GUN_CAL) {
+    if (!AIRCRAFT[k]) continue;
+    Object.assign(AIRCRAFT[k], GUN_CAL[k]);
+  }
+})();
+
+// ============================================================================
+// 12. 전 53기체 레이더 탐지거리·락온거리·FOV·하방탐지·스텔스 보정·LPI 프로필 일괄 반영
+// ============================================================================
+(function enrichRadarProfiles() {
+  if (typeof RADAR_PROFILE === 'undefined') return;
+  const SPECS = {
+    // 3세대 구형 기계식 (하방탐지 취약, TWS 미지원)
+    mig21:     { gen: 'MECH', radar: 'RP-22SM Sapfir',    detRangeM: 32000,  lockRangeM: 22000,  fovDeg: 35, lookDownMul: 0.65, stealthDetMul: 0.85, lpi: false, noTws: true,  notchGateMs: 46, notchBlockT: 2.8 },
+    j7e:       { gen: 'MECH', radar: 'Type 226 Ranging',  detRangeM: 26000,  lockRangeM: 18000,  fovDeg: 32, lookDownMul: 0.62, stealthDetMul: 0.80, lpi: false, noTws: true,  notchGateMs: 46, notchBlockT: 2.8 },
+    kf5e:      { gen: 'MECH', radar: 'AN/APQ-159',        detRangeM: 37000,  lockRangeM: 25000,  fovDeg: 45, lookDownMul: 0.72, stealthDetMul: 0.85, lpi: false, noTws: true,  notchGateMs: 42, notchBlockT: 2.6 },
+    mirage3:   { gen: 'MECH', radar: 'Cyrano IIbis',      detRangeM: 40000,  lockRangeM: 28000,  fovDeg: 48, lookDownMul: 0.70, stealthDetMul: 0.85, lpi: false, noTws: true,  notchGateMs: 45, notchBlockT: 2.7 },
+    f4e:       { gen: 'MECH', radar: 'AN/APQ-120',        detRangeM: 58000,  lockRangeM: 42000,  fovDeg: 52, lookDownMul: 0.72, stealthDetMul: 0.90, lpi: false, noTws: true,  notchGateMs: 44, notchBlockT: 2.7 },
+    // 4세대 공격/폭격기 및 경량 PD
+    su24:      { gen: 'MECH', radar: 'Orion-A',           detRangeM: 48000,  lockRangeM: 34000,  fovDeg: 50, lookDownMul: 0.82, stealthDetMul: 0.90, lpi: false, noTws: true,  notchGateMs: 46, notchBlockT: 2.8 },
+    tu22:      { gen: 'MECH', radar: 'PN-AD Leninets',    detRangeM: 75000,  lockRangeM: 52000,  fovDeg: 55, lookDownMul: 0.82, stealthDetMul: 0.92, lpi: false, noTws: true,  notchGateMs: 44, notchBlockT: 2.8 },
+    b1b:       { gen: 'PESA', radar: 'AN/APQ-164',        detRangeM: 85000,  lockRangeM: 60000,  fovDeg: 60, lookDownMul: 0.88, stealthDetMul: 0.95, lpi: false, noTws: false, notchGateMs: 36, notchBlockT: 2.4 },
+    fa50:      { gen: 'MECH', radar: 'EL/M-2032 PD',      detRangeM: 72000,  lockRangeM: 52000,  fovDeg: 55, lookDownMul: 0.88, stealthDetMul: 0.95, lpi: false, noTws: false, notchGateMs: 32, notchBlockT: 2.2 },
+    // 4세대 주력 PD 전투기
+    f16:       { gen: 'MECH', radar: 'AN/APG-68(V)9',     detRangeM: 88000,  lockRangeM: 66000,  fovDeg: 60, lookDownMul: 0.90, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 34, notchBlockT: 2.3 },
+    f18:       { gen: 'MECH', radar: 'AN/APG-73',         detRangeM: 94000,  lockRangeM: 72000,  fovDeg: 62, lookDownMul: 0.92, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 32, notchBlockT: 2.2 },
+    f15:       { gen: 'MECH', radar: 'AN/APG-70',         detRangeM: 112000, lockRangeM: 88000,  fovDeg: 62, lookDownMul: 0.92, stealthDetMul: 1.04, lpi: false, noTws: false, notchGateMs: 31, notchBlockT: 2.2 },
+    f15k:      { gen: 'MECH', radar: 'AN/APG-63(V)1',     detRangeM: 114000, lockRangeM: 90000,  fovDeg: 62, lookDownMul: 0.92, stealthDetMul: 1.05, lpi: false, noTws: false, notchGateMs: 30, notchBlockT: 2.1 },
+    m2000:     { gen: 'MECH', radar: 'RDY Pulse-Doppler', detRangeM: 95000,  lockRangeM: 72000,  fovDeg: 60, lookDownMul: 0.92, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 28, notchBlockT: 2.0 },
+    mig29smt:  { gen: 'MECH', radar: 'Zhuk-ME',           detRangeM: 92000,  lockRangeM: 68000,  fovDeg: 60, lookDownMul: 0.90, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 35, notchBlockT: 2.4 },
+    su27:      { gen: 'MECH', radar: 'N001 Mech',         detRangeM: 90000,  lockRangeM: 66000,  fovDeg: 58, lookDownMul: 0.88, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 40, notchBlockT: 2.6 },
+    su33:      { gen: 'MECH', radar: 'N001K',             detRangeM: 92000,  lockRangeM: 68000,  fovDeg: 58, lookDownMul: 0.88, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 38, notchBlockT: 2.5 },
+    // 4세대+ / 4.5세대 PESA & 초기 AESA
+    mig31:     { gen: 'PESA', radar: 'Zaslon-M PESA',     detRangeM: 165000, lockRangeM: 130000, fovDeg: 70, lookDownMul: 0.96, stealthDetMul: 1.15, lpi: false, noTws: false, notchGateMs: 26, notchBlockT: 1.9 },
+    mig31k:    { gen: 'PESA', radar: 'Zaslon-M PESA',     detRangeM: 160000, lockRangeM: 125000, fovDeg: 70, lookDownMul: 0.96, stealthDetMul: 1.15, lpi: false, noTws: false, notchGateMs: 26, notchBlockT: 1.9 },
+    su34:      { gen: 'PESA', radar: 'Sh-141 PESA',       detRangeM: 108000, lockRangeM: 84000,  fovDeg: 62, lookDownMul: 0.95, stealthDetMul: 1.05, lpi: false, noTws: false, notchGateMs: 25, notchBlockT: 1.9 },
+    su35:      { gen: 'PESA', radar: 'N035 Irbis-E',      detRangeM: 155000, lockRangeM: 122000, fovDeg: 72, lookDownMul: 0.96, stealthDetMul: 1.20, lpi: false, noTws: false, notchGateMs: 22, notchBlockT: 1.8 },
+    // 4.5세대 AESA
+    f16v:      { gen: 'AESA', radar: 'AN/APG-83 SABR',    detRangeM: 118000, lockRangeM: 92000,  fovDeg: 64, lookDownMul: 0.98, stealthDetMul: 1.12, lpi: false, noTws: false, notchGateMs: 17, notchBlockT: 1.5 },
+    kf16u:     { gen: 'AESA', radar: 'AN/APG-83 SABR',    detRangeM: 118000, lockRangeM: 92000,  fovDeg: 64, lookDownMul: 0.98, stealthDetMul: 1.12, lpi: false, noTws: false, notchGateMs: 17, notchBlockT: 1.5 },
+    ea18g:     { gen: 'AESA', radar: 'AN/APG-79 AESA',    detRangeM: 126000, lockRangeM: 98000,  fovDeg: 66, lookDownMul: 0.98, stealthDetMul: 1.14, lpi: false, noTws: false, notchGateMs: 16, notchBlockT: 1.5 },
+    f15ex:     { gen: 'AESA', radar: 'AN/APG-82(V)1',     detRangeM: 148000, lockRangeM: 118000, fovDeg: 68, lookDownMul: 1.00, stealthDetMul: 1.22, lpi: true,  noTws: false, notchGateMs: 13, notchBlockT: 1.3 },
+    f15k_upg:  { gen: 'AESA', radar: 'AN/APG-82(V)1',     detRangeM: 148000, lockRangeM: 118000, fovDeg: 68, lookDownMul: 1.00, stealthDetMul: 1.22, lpi: true,  noTws: false, notchGateMs: 13, notchBlockT: 1.3 },
+    ef2000:    { gen: 'AESA', radar: 'CAPTOR-E AESA',     detRangeM: 142000, lockRangeM: 112000, fovDeg: 78, lookDownMul: 1.00, stealthDetMul: 1.20, lpi: false, noTws: false, notchGateMs: 14, notchBlockT: 1.4 },
+    rafale:    { gen: 'AESA', radar: 'RBE2-AA AESA',      detRangeM: 128000, lockRangeM: 100000, fovDeg: 68, lookDownMul: 1.00, stealthDetMul: 1.16, lpi: true,  noTws: false, notchGateMs: 15, notchBlockT: 1.4 },
+    rafale_f5: { gen: 'AESA', radar: 'RBE2-XG AESA',      detRangeM: 144000, lockRangeM: 115000, fovDeg: 72, lookDownMul: 1.00, stealthDetMul: 1.24, lpi: true,  noTws: false, notchGateMs: 12, notchBlockT: 1.2 },
+    j10c:      { gen: 'AESA', radar: 'KLJ-7A AESA',       detRangeM: 116000, lockRangeM: 90000,  fovDeg: 64, lookDownMul: 0.98, stealthDetMul: 1.12, lpi: false, noTws: false, notchGateMs: 16, notchBlockT: 1.5 },
+    j16:       { gen: 'AESA', radar: 'Type 1475M AESA',   detRangeM: 140000, lockRangeM: 110000, fovDeg: 68, lookDownMul: 1.00, stealthDetMul: 1.18, lpi: false, noTws: false, notchGateMs: 14, notchBlockT: 1.4 },
+    kf21:      { gen: 'AESA', radar: 'Hanwha AESA B1',    detRangeM: 130000, lockRangeM: 102000, fovDeg: 66, lookDownMul: 1.00, stealthDetMul: 1.18, lpi: false, noTws: false, notchGateMs: 15, notchBlockT: 1.4 },
+    kf21_b2:   { gen: 'AESA', radar: 'Hanwha AESA B2',    detRangeM: 136000, lockRangeM: 108000, fovDeg: 68, lookDownMul: 1.00, stealthDetMul: 1.22, lpi: true,  noTws: false, notchGateMs: 13, notchBlockT: 1.3 },
+    // 5세대 스텔스 LPI AESA
+    kf21_b3:   { gen: 'AESA', radar: 'Hanwha AESA B3 LPI',detRangeM: 146000, lockRangeM: 118000, fovDeg: 70, lookDownMul: 1.00, stealthDetMul: 1.28, lpi: true,  noTws: false, notchGateMs: 11, notchBlockT: 1.2 },
+    f35b:      { gen: 'AESA', radar: 'AN/APG-81 AESA',    detRangeM: 144000, lockRangeM: 116000, fovDeg: 70, lookDownMul: 1.00, stealthDetMul: 1.30, lpi: true,  noTws: false, notchGateMs: 11, notchBlockT: 1.1 },
+    f35c:      { gen: 'AESA', radar: 'AN/APG-81 AESA',    detRangeM: 146000, lockRangeM: 118000, fovDeg: 70, lookDownMul: 1.00, stealthDetMul: 1.30, lpi: true,  noTws: false, notchGateMs: 11, notchBlockT: 1.1 },
+    f35c_nuke: { gen: 'AESA', radar: 'AN/APG-81 AESA',    detRangeM: 146000, lockRangeM: 118000, fovDeg: 70, lookDownMul: 1.00, stealthDetMul: 1.30, lpi: true,  noTws: false, notchGateMs: 11, notchBlockT: 1.1 },
+    f35a_eur:  { gen: 'AESA', radar: 'AN/APG-81 AESA',    detRangeM: 146000, lockRangeM: 118000, fovDeg: 70, lookDownMul: 1.00, stealthDetMul: 1.30, lpi: true,  noTws: false, notchGateMs: 11, notchBlockT: 1.1 },
+    f22:       { gen: 'AESA', radar: 'AN/APG-77(V)1 LPI', detRangeM: 162000, lockRangeM: 132000, fovDeg: 72, lookDownMul: 1.00, stealthDetMul: 1.35, lpi: true,  noTws: false, notchGateMs: 10, notchBlockT: 1.1 },
+    su57:      { gen: 'AESA', radar: 'N036 Byelka AESA',  detRangeM: 152000, lockRangeM: 122000, fovDeg: 75, lookDownMul: 1.00, stealthDetMul: 1.32, lpi: true,  noTws: false, notchGateMs: 11, notchBlockT: 1.1 },
+    su75:      { gen: 'AESA', radar: 'N036-L AESA',       detRangeM: 138000, lockRangeM: 110000, fovDeg: 68, lookDownMul: 1.00, stealthDetMul: 1.25, lpi: true,  noTws: false, notchGateMs: 12, notchBlockT: 1.2 },
+    j20:       { gen: 'AESA', radar: 'Type 1475 KLJ-5',   detRangeM: 156000, lockRangeM: 126000, fovDeg: 72, lookDownMul: 1.00, stealthDetMul: 1.32, lpi: true,  noTws: false, notchGateMs: 11, notchBlockT: 1.1 },
+    // 6세대 현실 전투기 (차세대 광대역 LPI AESA)
+    f47:       { gen: 'AESA', radar: 'NGAD LPI-AESA',     detRangeM: 175000, lockRangeM: 145000, fovDeg: 76, lookDownMul: 1.00, stealthDetMul: 1.45, lpi: true,  noTws: false, notchGateMs: 9,  notchBlockT: 1.0 },
+    j50:       { gen: 'AESA', radar: 'KLJ-6 LPI-AESA',    detRangeM: 165000, lockRangeM: 138000, fovDeg: 75, lookDownMul: 1.00, stealthDetMul: 1.42, lpi: true,  noTws: false, notchGateMs: 9,  notchBlockT: 1.0 },
+    pakdp:     { gen: 'AESA', radar: 'Zaslon-A6 AESA',    detRangeM: 195000, lockRangeM: 158000, fovDeg: 78, lookDownMul: 1.00, stealthDetMul: 1.48, lpi: true,  noTws: false, notchGateMs: 9,  notchBlockT: 1.0 },
+    gcap:      { gen: 'AESA', radar: 'ISANKE LPI-AESA',   detRangeM: 170000, lockRangeM: 142000, fovDeg: 80, lookDownMul: 1.00, stealthDetMul: 1.45, lpi: true,  noTws: false, notchGateMs: 9,  notchBlockT: 1.0 },
+    // 6세대 가상 슈퍼플레인
+    x40:       { gen: 'AESA', radar: 'AN/APG-X40 Q-AESA', detRangeM: 180000, lockRangeM: 150000, fovDeg: 80, lookDownMul: 1.00, stealthDetMul: 1.50, lpi: true,  noTws: false, notchGateMs: 8,  notchBlockT: 0.9 },
+    cfa44:     { gen: 'AESA', radar: 'CFA-44 Omni-AESA',  detRangeM: 180000, lockRangeM: 150000, fovDeg: 80, lookDownMul: 1.00, stealthDetMul: 1.50, lpi: true,  noTws: false, notchGateMs: 8,  notchBlockT: 0.9 },
+    pwmk1:     { gen: 'AESA', radar: 'Cordium-AESA',      detRangeM: 185000, lockRangeM: 152000, fovDeg: 80, lookDownMul: 1.00, stealthDetMul: 1.50, lpi: true,  noTws: false, notchGateMs: 8,  notchBlockT: 0.9 },
+    adfx02:    { gen: 'AESA', radar: 'ADFX-02 EWS-AESA',  detRangeM: 185000, lockRangeM: 152000, fovDeg: 82, lookDownMul: 1.00, stealthDetMul: 1.50, lpi: true,  noTws: false, notchGateMs: 8,  notchBlockT: 0.9 },
+    // 레이더 미보유 기체 (안전 기본값)
+    a10:       { gen: 'NONE', radar: 'NO RADAR',          detRangeM: 0,      lockRangeM: 0,      fovDeg: 0,  lookDownMul: 1.00, stealthDetMul: 1.00, lpi: false, noTws: true,  notchGateMs: 48, notchBlockT: 3.0 },
+    ac130:     { gen: 'NONE', radar: 'NO RADAR',          detRangeM: 0,      lockRangeM: 0,      fovDeg: 0,  lookDownMul: 1.00, stealthDetMul: 1.00, lpi: false, noTws: true,  notchGateMs: 48, notchBlockT: 3.0 },
+    su25sm3:   { gen: 'NONE', radar: 'NO RADAR',          detRangeM: 0,      lockRangeM: 0,      fovDeg: 0,  lookDownMul: 1.00, stealthDetMul: 1.00, lpi: false, noTws: true,  notchGateMs: 48, notchBlockT: 3.0 },
+  };
+  for (const k in SPECS) {
+    RADAR_PROFILE[k] = Object.assign({}, RADAR_PROFILE[k] || {}, SPECS[k]);
+  }
+  RADAR_PROFILE['27'] = RADAR_PROFILE.su27;
+  RADAR_PROFILE['16'] = RADAR_PROFILE.f16;
+  RADAR_PROFILE['18'] = RADAR_PROFILE.f18;
+  RADAR_PROFILE['15'] = RADAR_PROFILE.f15;
+  RADAR_PROFILE['35'] = RADAR_PROFILE.f35c;
+  RADAR_PROFILE['22'] = RADAR_PROFILE.f22;
+  RADAR_PROFILE['57'] = RADAR_PROFILE.su57;
+})();
+
+// 6세대 4기체 + Su-47 M3 특수 미션 로드아웃 지원
+const _origLoadoutsOf6th = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const k = ac && ac.key;
+  if (mission === 3) {
+    let list = null;
+    if (k === 'f47') list = [{ aim9: 0, aim120: 0, aim7: 0, sdb: 8, jassm: 2 }, { aim9: 0, aim120: 0, aim7: 0, sdb: 8, aargm: 4 }];
+    else if (k === 'j50') list = [{ aim9: 0, aim120: 0, aim7: 0, ls6: 8, kh31p: 4 }, { aim9: 0, aim120: 0, aim7: 0, ls6: 8, ashm: 2 }];
+    else if (k === 'pakdp') list = [{ aim9: 0, aim120: 0, aim7: 0, kh69: 2, kh47: 2 }, { aim9: 0, aim120: 0, aim7: 0, kh69: 4 }];
+    else if (k === 'gcap') list = [{ aim9: 0, aim120: 0, aim7: 0, sdb: 12, taurus: 2 }, { aim9: 0, aim120: 0, aim7: 0, taurus: 2, scalp: 2 }];
+    else if (k === 'su47') list = [{ aim9: 0, aim120: 0, aim7: 0, kh31p: 4, kh59: 2 }, { aim9: 0, aim120: 0, aim7: 0, kab500: 6, kh31p: 2 }];
+    if (list) {
+      return (typeof resolveTreeLoadout === 'function' && typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled)
+        ? list.map((lo) => resolveTreeLoadout(ac, lo))
+        : list;
+    }
+  }
+  return _origLoadoutsOf6th(ac, mission);
+};
+
+// ============================================================================
+// 13. 러시아 4.5세대 전진익 제공기 Su-47 Berkut (내부무장창 유지 / 스텔스 없음)
+// ============================================================================
+AIRCRAFT.su47 = {
+  key: 'su47', name: 'Su-47 Berkut', desc: '러시아 4.5세대 전진익 초고기동 제공기 / 내부무장창·2D-TVC·N011M Bars-M PESA',
+  emptyLb: 36100, fuelLb: 22400,
+  wetN: 68200 * LBF, dryN: 42200 * LBF,
+  burnDry: (0.76 * 42200 / 3600) * 0.80, abMul: 2.85,
+  S: 61.8, cd0: 0.0178, k: 0.094,
+  clA: 0.090 * R2D, aStall: 28 * D2R, clMax: 1.84, maxAoA: 45 * D2R, fcsAoA: 37 * D2R,
+  pr: 64 * D2R, rr: 168 * D2R, yr: 38 * D2R,
+  fcsG: 10.5, structG: 13.8, hp: 176, gearH: 2.05,
+  gun: 150, gunName: 'GSh-30-1 30mm', gunRate: 28, gunDmg: 22, rwrDeg: 1.4,
+  maxStt: 4, sttPeriphery: 3.0, twsPenalty: 0.45, stealthLock: 0,
+  hasIrst: true, hasTgp: true, tgpName: 'OLS-30 내장 광학·열상 추적',
+  tvc: { g: 6.8, gNeg: 3.4, gYaw: 2.6, drag: 0.065 },
+  maws: { range: 7800 },
+  ammoNames: { aim9: 'R-74', aim120: 'R-77M', aim7: 'R-27ER' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'r74', aim120: 6, aim120Type: 'r77m', aim7: 0 },
+    { aim9: 2, aim9Type: 'r74', aim120: 6, aim120Type: 'r77m', aim7: 2, aim7Type: 'r27er' },
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 0, kh31p: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 0, kh31p: 2, kab500: 4 },
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 0, kh59: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77m', aim7: 0, ashm: 2, kh31p: 2 },
+    { aim9: 2, aim9Type: 'r74', aim120: 6, aim120Type: 'r77m', aim7: 0, ashm: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'r74', aim120: 6, aim120Type: 'r77m', aim7: 0, kh31p: 2, kab500: 2 },
+  ],
+};
+
+if (Array.isArray(STORES.internalAc) && !STORES.internalAc.includes('su47')) STORES.internalAc.push('su47');
+if (typeof SUBSYS_SPEC !== 'undefined' && Array.isArray(SUBSYS_SPEC.liftingBodyAc) && !SUBSYS_SPEC.liftingBodyAc.includes('su47')) {
+  SUBSYS_SPEC.liftingBodyAc.push('su47');
+}
+if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+  SPEED_AGILITY_PROFILE.su47 = { band: 'LOW', label: '전진익 카나드 저속·고받음각 원서클 특화', optKt: 365, bandHalfKt: 98, peakMul: 1.29, lowFloor: 0.99, highFloor: 0.80, dragRelief: 0.16 };
+}
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.su47 = { thrUp: 0.68, thrDn: 0.72, sbIn: 1.42, sbOut: 2.30, desc: 'D-30F6/AL-41F 계열 쌍발 추력편향 엔진(전진익 고받음각 기수 회복 특화)' };
+}
+if (typeof RADAR_PROFILE !== 'undefined') {
+  RADAR_PROFILE.su47 = { gen: 'PESA', radar: 'N011M Bars-M PESA', detRangeM: 132000, lockRangeM: 102000, fovDeg: 68, lookDownMul: 0.96, stealthDetMul: 1.16, lpi: false, noTws: false, notchGateMs: 20, notchBlockT: 1.6 };
+  RADAR_PROFILE['47'] = RADAR_PROFILE.su47;
+}
+AC_FLAVOR.su47 = [
+  '수호이 설계국이 개발한 탄소복합재 전진익 4.5세대 제공 전투기 Su-47 베르쿠트(검독수리).',
+  '강한 전진익과 전방 카나드, 2D 추력편향 노즐의 조합으로 저속·고받음각 실속 영역에서도 익단 실속 없는 압도적인 기수 지향성과 롤 응답을 발휘한다.',
+  '스텔스 형상은 갖추지 않았으나 Su-57에 앞서 실증된 동체 중앙 내부 무장창 4스테이션과 외부 파일런 5개, 132km급 N011M Bars-M PESA 레이더로 강력한 중장거리 제공 화력을 투사한다.',
+];
+if (typeof WPN_FLAVOR !== 'undefined') {
+  WPN_FLAVOR['OLS-30 내장 광학·열상 추적'] = {
+    title: 'OLS-30 내장 광학·열상 추적',
+    sub: '기수 상단 내장형 수동 IRST·레이저 거리측정 광학 센서',
+    lines: [
+      '레이더 전파를 방출하지 않고 적기의 엔진 열원과 기체 공력가열 신호를 수동 탐지해 적 RWR 경보 없이 표적을 포착한다.',
+      'Su-47 베르쿠트의 전진익 고받음각 기동과 결합해 근접 공중전에서 은밀한 R-74 열추적 미사일 조준과 지상 표적 레이저 측거를 동시에 지원한다.',
+      '전파 침묵 상태에서도 표적 방위와 거리를 실시간으로 화력통제컴퓨터에 연동해 기습적인 선제 타격 기회를 제공한다.',
+    ],
+  };
+}
+
+// ============================================================================
+// 14. 전 54기체 익형(Wing Planform) 공력 특성 시스템 (10개 익형군)
+//     - 사용자 확정: F-16 계열(f16/f16v/kf16u) & F-15 계열(f15/f15ex/f15k/f15k_upg) → TAILED_DELTA
+//     - 가변익(B-1B/Tu-22M3/Su-24M) 기본 AUTO 후퇴 + 수동 고속 미후퇴 시 항력·플러터 패널티
+// ============================================================================
+const WING_PLANFORM_TYPES = {
+  FORWARD_SWEPT: {
+    id: 'FORWARD_SWEPT',
+    name: '전진익',
+    short: '전진익 (FSW)',
+    badge: 'FSW',
+    color: '#fb923c',
+    pros: '고받음각 실속 지연 +5° · 저속 롤/피치 극대화 · 원서클 압도',
+    cons: '마하 1.50+ 공탄성 플러터 · 초음속 조파항력 +20% · 고속 기동 둔화',
+  },
+  TAILLESS_DELTA: {
+    id: 'TAILLESS_DELTA',
+    name: '무미익 델타익',
+    short: '무미익 델타',
+    badge: 'DELTA',
+    color: '#38bdf8',
+    pros: '초음속 조파항력 -16% · 즉각적 순간 선회(피치 +12% · 롤 +10%)',
+    cons: '고받음각 에너지 급감(유도항력 +28%) · 저속 착륙속도 높음',
+  },
+  STEALTH_TAILLESS: {
+    id: 'STEALTH_TAILLESS',
+    name: '스텔스 무미익 델타',
+    short: '6세대 무미익 델타',
+    badge: 'S-DELTA',
+    color: '#818cf8',
+    pros: '최저 초음속 항력(-22%) · 광대역 무미익 스텔스 · 슈퍼크루즈 최적',
+    cons: '순수 공력 고받음각 항력(+14%) — 디지털 FBW·TVC 의존도 높음',
+  },
+  CANARD_DELTA: {
+    id: 'CANARD_DELTA',
+    name: '카나드 델타익',
+    short: '카나드 델타',
+    badge: 'C-DELTA',
+    color: '#22d3ee',
+    pros: '실속각 +3.5° · 전 속도대 피치 +10% · 근접/초음속 균형',
+    cons: '고받음각 지속 선회 시 유도항력 +12% · 카나드 RCS 미세 증가',
+  },
+  TAILED_DELTA: {
+    id: 'TAILED_DELTA',
+    name: '미익 델타익',
+    short: '미익 델타',
+    badge: 'T-DELTA',
+    color: '#60a5fa',
+    pros: '초음속 항력 -10% · 수평미익 안정성 · 고속 지속선회/에너지 유지 우수',
+    cons: '순수 무미익 대비 기체 중량 증가 · 초저속 극한 AoA 한계 보통',
+  },
+  SWEPT_WING: {
+    id: 'SWEPT_WING',
+    name: '후퇴익',
+    short: '후퇴익',
+    badge: 'SWEPT',
+    color: '#a3e635',
+    pros: '천음속~초음속 가속 안정 · 수직/지속 에너지 기동 균형',
+    cons: '고받음각 익단 실속 경향(실속각 -1°) · 극저속 양력 불리',
+  },
+  TRAPEZOIDAL: {
+    id: 'TRAPEZOIDAL',
+    name: '테이퍼/사다리꼴익',
+    short: '테이퍼익',
+    badge: 'TRAP',
+    color: '#34d399',
+    pros: '유도항력 -10% · 전 영역 균형 양항비 · 저속 안정성/롤 균일',
+    cons: '마하 1.6+ 초음속 구간 조파항력 +8% (고속 한계 다소 존재)',
+  },
+  STRAIGHT_WING: {
+    id: 'STRAIGHT_WING',
+    name: '직선익',
+    short: '직선익',
+    badge: 'STRAIGHT',
+    color: '#facc15',
+    pros: '저속 양력 +22% · 실속 지연 +4° · 유도항력 -18% · 초저속 정밀 타격',
+    cons: '마하 0.72+ 임계마하 항력벽(+55%) · 고속 접근/이탈 불가',
+  },
+  SWING_WING: {
+    id: 'SWING_WING',
+    name: '가변후퇴익',
+    short: '가변익 (AUTO)',
+    badge: 'SWING',
+    color: '#f472b6',
+    pros: '저속 전개 시 양력+16%/실속+3° · 고속 후퇴 시 조파항력-18%(자동 조절)',
+    cons: '가변 기구 중량 · 수동 저후퇴각으로 고속 비행 시 항력폭증 및 플러터',
+  },
+  SPECIAL_WING: {
+    id: 'SPECIAL_WING',
+    name: '특수 하이브리드익',
+    short: '특수익 (박스/가변)',
+    badge: 'HYBRID',
+    color: '#c084fc',
+    pros: '유도항력 -16% · 조파항력 -14% · 실속 +4° · 전 영역 하이브리드 공력',
+    cons: '마하 2.2+ 초고속 대G 기동 시 미세 공탄성 진동',
+  },
+};
+
+// 전 75기체 익형 매핑 (F-16 계열 & F-15 계열 → TAILED_DELTA 확정 반영)
+const AIRCRAFT_WING_TYPE = {
+  // 1. 전진익 (2)
+  su47: 'FORWARD_SWEPT',
+  adfx02: 'FORWARD_SWEPT',
+  // 2. 무미익 델타 (3)
+  mirage3: 'TAILLESS_DELTA',
+  m2000: 'TAILLESS_DELTA',
+  a4m: 'TAILLESS_DELTA',
+  // 3. 스텔스 무미익 델타 (3)
+  f47: 'STEALTH_TAILLESS',
+  j50: 'STEALTH_TAILLESS',
+  gcap: 'STEALTH_TAILLESS',
+  // 4. 카나드 델타 (6)
+  rafale: 'CANARD_DELTA',
+  rafale_f5: 'CANARD_DELTA',
+  ef2000: 'CANARD_DELTA',
+  j10c: 'CANARD_DELTA',
+  j20: 'CANARD_DELTA',
+  cfa44: 'CANARD_DELTA',
+  // 5. 미익 델타 (12) — F-16 계열·F-15 계열(F-15E 포함) 변종 미익 델타
+  mig21: 'TAILED_DELTA',
+  j7e: 'TAILED_DELTA',
+  su57: 'TAILED_DELTA',
+  su75: 'TAILED_DELTA',
+  f16: 'TAILED_DELTA',
+  f16v: 'TAILED_DELTA',
+  kf16u: 'TAILED_DELTA',
+  f15: 'TAILED_DELTA',
+  f15e: 'TAILED_DELTA',
+  f15ex: 'TAILED_DELTA',
+  f15k: 'TAILED_DELTA',
+  f15k_upg: 'TAILED_DELTA',
+  // 6. 후퇴익 (21)
+  f4e: 'SWEPT_WING',
+  a7d: 'SWEPT_WING',
+  f8e: 'SWEPT_WING',
+  a6e: 'SWEPT_WING',
+  mig29smt: 'SWEPT_WING',
+  su27: 'SWEPT_WING',
+  su33: 'SWEPT_WING',
+  su34: 'SWEPT_WING',
+  su35: 'SWEPT_WING',
+  j16: 'SWEPT_WING',
+  mig31: 'SWEPT_WING',
+  mig31k: 'SWEPT_WING',
+  pakdp: 'SWEPT_WING',
+  harrier_gr3: 'SWEPT_WING',
+  harrier_na: 'SWEPT_WING',
+  harrier2p: 'SWEPT_WING',
+  jaguar: 'SWEPT_WING',
+  super_etendard: 'SWEPT_WING',
+  q5e: 'SWEPT_WING',
+  jh7a: 'SWEPT_WING',
+  jh7a2: 'SWEPT_WING',
+  // 7. 테이퍼/사다리꼴익 (16)
+  f18: 'TRAPEZOIDAL',
+  ea18g: 'TRAPEZOIDAL',
+  kf5e: 'TRAPEZOIDAL',
+  fa50: 'TRAPEZOIDAL',
+  f22: 'TRAPEZOIDAL',
+  f35b: 'TRAPEZOIDAL',
+  f35c: 'TRAPEZOIDAL',
+  f35c_nuke: 'TRAPEZOIDAL',
+  f35a_eur: 'TRAPEZOIDAL',
+  kf21: 'TRAPEZOIDAL',
+  kf21_b2: 'TRAPEZOIDAL',
+  kf21_b3: 'TRAPEZOIDAL',
+  yak38m: 'TRAPEZOIDAL',
+  mig29kr: 'TRAPEZOIDAL',
+  j15: 'TRAPEZOIDAL',
+  j15t: 'TRAPEZOIDAL',
+  // 8. 직선익 (3)
+  a10: 'STRAIGHT_WING',
+  ac130: 'STRAIGHT_WING',
+  su25sm3: 'STRAIGHT_WING',
+  // 9. 가변후퇴익 (7)
+  b1b: 'SWING_WING',
+  tu22: 'SWING_WING',
+  su24: 'SWING_WING',
+  f14d: 'SWING_WING',
+  su17m4: 'SWING_WING',
+  tornado_ids: 'SWING_WING',
+  tornado_gr4: 'SWING_WING',
+  // 10. 특수 하이브리드익 (2)
+  x40: 'SPECIAL_WING',
+  pwmk1: 'SPECIAL_WING',
+};
+
+function getWingPlanformSpec(acKey) {
+  const id = AIRCRAFT_WING_TYPE[acKey] || 'SWEPT_WING';
+  return WING_PLANFORM_TYPES[id] || WING_PLANFORM_TYPES.SWEPT_WING;
+}
+
+/**
+ * 실시간 익형 공력 계수 평가 (체감 확실한 현실적 장단점)
+ * @param {string} acKey 기체 키
+ * @param {number} mach 현재 마하수
+ * @param {number} aoaDeg 현재 받음각(도)
+ * @param {number|null} sweepDeg 가변익 현재 후퇴각(도), 비가변익은 null
+ * @param {object|null} acObj AIRCRAFT[acKey]
+ */
+function evalWingPlanformAero(acKey, mach, aoaDeg, sweepDeg, acObj) {
+  const spec = getWingPlanformSpec(acKey);
+  const M = Math.max(0, mach || 0);
+  const absAoa = Math.abs(aoaDeg || 0);
+  const hiAoa = Math.max(0, Math.min(1, (absAoa - 12) / 18)); // 12~30도 구간
+  const sup = Math.max(0, Math.min(1, (M - 0.90) / 0.65));    // M0.90~1.55 구간
+
+  const out = {
+    id: spec.id,
+    name: spec.name,
+    short: spec.short,
+    badge: spec.badge,
+    color: spec.color,
+    liftMul: 1.0,
+    stallBonusDeg: 0,
+    inducedDragMul: 1.0,
+    waveDragMul: 1.0,
+    extraCd: 0,
+    pitchMul: 1.0,
+    rollMul: 1.0,
+    flutter: 0, // 0..1 (공탄성 플러터/고속 항력 진동 강도)
+  };
+
+  switch (spec.id) {
+    case 'FORWARD_SWEPT': {
+      // 전진익: 저속·고받음각 압도적(실속 +5°, 롤 +18%, 피치 +14%), 마하 1.50+ 플러터 & 초음속 항력
+      out.stallBonusDeg = 5.0;
+      out.liftMul = 1.06 + hiAoa * 0.12;
+      out.inducedDragMul = 0.94;
+      out.waveDragMul = 1.20;
+      const subBonus = 1 - Math.max(0, Math.min(1, (M - 1.15) / 0.55));
+      out.pitchMul = 0.90 + subBonus * 0.24; // 저속 1.14 → 초음속 0.90
+      out.rollMul = 0.88 + subBonus * 0.30;  // 저속 1.18 → 초음속 0.88
+      if (M > 1.48) {
+        const fl = Math.min(1, (M - 1.48) / 0.42);
+        out.flutter = fl;
+        out.extraCd = fl * 0.018;
+      }
+      break;
+    }
+    case 'TAILLESS_DELTA': {
+      // 무미익 델타: 초음속 최저항력 & 순간 선회 폭발, 고받음각 에너지 급감
+      out.stallBonusDeg = 2.0;
+      out.liftMul = 0.96 + hiAoa * 0.06;
+      out.inducedDragMul = 1.18 + hiAoa * 0.24; // 고받음각 시 최대 1.42x 유도항력
+      out.waveDragMul = 0.84;
+      out.pitchMul = 1.12;
+      out.rollMul = 1.10;
+      break;
+    }
+    case 'STEALTH_TAILLESS': {
+      // 6세대 스텔스 무미익 델타: 초저 초음속 항력, 공력 고받음각 항력 소폭 증가
+      out.stallBonusDeg = 1.5;
+      out.liftMul = 1.02;
+      out.inducedDragMul = 1.06 + hiAoa * 0.12;
+      out.waveDragMul = 0.78;
+      out.pitchMul = 1.05;
+      out.rollMul = 1.04;
+      break;
+    }
+    case 'CANARD_DELTA': {
+      // 카나드 델타: 근접·초음속 균형, 실속 +3.5°, 피치 +10%
+      out.stallBonusDeg = 3.5;
+      out.liftMul = 1.07 + hiAoa * 0.06;
+      out.inducedDragMul = 1.05 + hiAoa * 0.10;
+      out.waveDragMul = 0.91;
+      out.pitchMul = 1.10;
+      out.rollMul = 1.06;
+      break;
+    }
+    case 'TAILED_DELTA': {
+      // 미익 델타 (F-16/F-15 계열, MiG-21, Su-57/75): 초음속 항력 -10%, 에너지 유지 & 지속 선회 균형
+      out.stallBonusDeg = 1.5;
+      out.liftMul = 1.03;
+      out.inducedDragMul = 0.96 + hiAoa * 0.06;
+      out.waveDragMul = 0.90;
+      out.pitchMul = 1.04 + sup * 0.04;
+      out.rollMul = 1.04;
+      break;
+    }
+    case 'SWEPT_WING': {
+      // 후퇴익: 천음속/초음속 가속 안정, 극고받음각 익단 실속 소폭 불리
+      out.stallBonusDeg = -1.0;
+      out.liftMul = 0.99;
+      out.inducedDragMul = 1.02;
+      out.waveDragMul = 0.95;
+      out.pitchMul = 0.99 + sup * 0.05;
+      out.rollMul = 0.98 + sup * 0.04;
+      break;
+    }
+    case 'TRAPEZOIDAL': {
+      // 테이퍼/사다리꼴익: 전 영역 저유도항력·균형 양항비, 마하 1.6+ 조파항력 +8%
+      out.stallBonusDeg = 2.0;
+      out.liftMul = 1.05;
+      out.inducedDragMul = 0.90;
+      out.waveDragMul = M > 1.55 ? 1.10 : 1.04;
+      out.pitchMul = 1.03;
+      out.rollMul = 1.05;
+      break;
+    }
+    case 'STRAIGHT_WING': {
+      // 직선익: 초저속 양력 +22%, 실속 +4°, 유도항력 -18%, 마하 0.72+ 항력벽
+      out.stallBonusDeg = 4.0;
+      out.liftMul = 1.22;
+      out.inducedDragMul = 0.82;
+      out.waveDragMul = 1.55;
+      out.pitchMul = M < 0.65 ? 1.12 : 0.86;
+      out.rollMul = M < 0.65 ? 1.06 : 0.85;
+      if (M > 0.72) {
+        const wall = Math.min(1, (M - 0.72) / 0.22);
+        out.extraCd = wall * 0.048;
+        out.flutter = wall * 0.75;
+      }
+      break;
+    }
+    case 'SWING_WING': {
+      // 가변익: 후퇴각(sweepDeg)에 따라 저속 직선익 ↔ 고속 델타익 연속 변화
+      const swCfg = (acObj && acObj.swing) || { min: 16, max: 68 };
+      const swCur = (typeof sweepDeg === 'number' && !isNaN(sweepDeg)) ? sweepDeg : swCfg.min;
+      const frac = Math.max(0, Math.min(1, (swCur - swCfg.min) / Math.max(1, swCfg.max - swCfg.min))); // 0=전개, 1=최대후퇴
+      out.stallBonusDeg = 3.2 * (1 - frac) - 1.2 * frac;
+      out.liftMul = 1.16 * (1 - frac) + 0.94 * frac;
+      out.inducedDragMul = 0.86 * (1 - frac) + 1.18 * frac;
+      out.waveDragMul = 1.28 * (1 - frac) + 0.82 * frac;
+      out.pitchMul = 1.08 * (1 - frac) + 0.96 * frac;
+      out.rollMul = 1.04 * (1 - frac) + 1.08 * frac;
+      // 수동 저후퇴각 상태로 마하 0.88+ 돌파 시 고속 항력 폭증 + 플러터
+      if (M > 0.86 && frac < 0.55) {
+        const mis = (0.55 - frac) / 0.55;
+        const spd = Math.min(1, (M - 0.86) / 0.45);
+        out.extraCd = mis * spd * 0.036;
+        out.flutter = mis * spd * 0.95;
+      }
+      break;
+    }
+    case 'SPECIAL_WING': {
+      // 특수 하이브리드익 (X-40 박스윙 / PW-Mk.I): 전 영역 저항력·고실속
+      out.stallBonusDeg = 4.0;
+      out.liftMul = 1.10;
+      out.inducedDragMul = 0.84;
+      out.waveDragMul = 0.86;
+      out.pitchMul = 1.09;
+      out.rollMul = 1.09;
+      if (M > 2.25 && absAoa > 14) {
+        out.flutter = Math.min(0.45, ((M - 2.25) / 0.8) * 0.45);
+      }
+      break;
+    }
+  }
+  return out;
+}
+
+// ============================================================================
+// 15. 6세대 전투기 전 8기체 고유 특성 시스템 (현실 4종 + 가상 4종)
+//     - 기본 AUTO 자동 적응 + [N] 키 수동 오버라이드 (AUTO → MODE_A → MODE_B → AUTO)
+// ============================================================================
+const GEN6_TRAIT_SPEC = {
+  f47: {
+    name: 'NGAP 가변 사이클 엔진',
+    short: 'NGAP-ACE',
+    autoDesc: '마하 1.05 미만·저스로틀 시 고바이패스 순항, 마하 1.05+ 또는 애프터버너 시 저바이패스 전투 모드 자동 전환',
+    modeA: {
+      id: 'HI-BYPASS',
+      label: 'HI-BYPASS',
+      ko: '고바이패스 순항',
+      color: '#34d399',
+      desc: '연료소모 -28% · 열신호 -25% · 순항 지속력 극대화',
+      mods: { thrustMul: 0.95, supThrustMul: 0.92, burnMul: 0.72, heatMul: 0.75, turnMul: 1.0, rollMul: 1.0, inducedCdMul: 0.96, waveCdMul: 1.0, altDecayRelief: 0.08, radarRangeMul: 1.0, stealthMul: 1.0, jamMul: 1.0, recoilMul: 1.0, stallBonusDeg: 0, flutterRelief: 0 },
+    },
+    modeB: {
+      id: 'LO-BYPASS',
+      label: 'LO-BYPASS',
+      ko: '저바이패스 전투',
+      color: '#fb923c',
+      desc: '초음속 추력 +18% · 전체 추력 +8% · 마하 2+ 슈퍼크루즈 가속',
+      mods: { thrustMul: 1.08, supThrustMul: 1.18, burnMul: 1.12, heatMul: 1.12, turnMul: 1.03, rollMul: 1.0, inducedCdMul: 1.0, waveCdMul: 0.94, altDecayRelief: 0.14, radarRangeMul: 1.0, stealthMul: 1.0, jamMul: 1.0, recoilMul: 1.0, stallBonusDeg: 0, flutterRelief: 0 },
+    },
+  },
+  j50: {
+    name: '가변 익단·2D-TVC 공력제어',
+    short: 'MORPH-TIP',
+    autoDesc: '받음각 11° 초과 또는 마하 0.90 미만 근접전 시 도그파이트 전개, 고속 순항 시 저피탐 정렬',
+    modeA: {
+      id: 'DOGFIGHT',
+      label: 'DOGFIGHT',
+      ko: '근접전 가변익단',
+      color: '#f59e0b',
+      desc: '롤 응답 +20% · 선회 +10% · 실속각 +4° (초근접 격투전)',
+      mods: { thrustMul: 1.0, supThrustMul: 1.0, burnMul: 1.04, heatMul: 1.0, turnMul: 1.10, rollMul: 1.20, inducedCdMul: 0.92, waveCdMul: 1.08, altDecayRelief: 0.0, radarRangeMul: 1.0, stealthMul: 1.05, jamMul: 1.0, recoilMul: 1.0, stallBonusDeg: 4.0, flutterRelief: 0 },
+    },
+    modeB: {
+      id: 'LO-CRUISE',
+      label: 'LO-CRUISE',
+      ko: '저피탐 순항정렬',
+      color: '#38bdf8',
+      desc: '스텔스 피탐거리 -16% · 조파항력 -12% · 연료 -10%',
+      mods: { thrustMul: 1.0, supThrustMul: 1.05, burnMul: 0.90, heatMul: 0.92, turnMul: 0.97, rollMul: 0.96, inducedCdMul: 1.0, waveCdMul: 0.88, altDecayRelief: 0.08, radarRangeMul: 1.0, stealthMul: 0.84, jamMul: 1.0, recoilMul: 1.0, stallBonusDeg: 0, flutterRelief: 0 },
+    },
+  },
+  pakdp: {
+    name: '터보-램제트 성층권 추진',
+    short: 'TURBO-RAM',
+    autoDesc: '마하 1.75 이상 또는 고도 12km 이상 성층권 진입 시 램제트 점화 자동 전환',
+    modeA: {
+      id: 'TURBOFAN',
+      label: 'TURBOFAN',
+      ko: '저속 터보팬',
+      color: '#60a5fa',
+      desc: '저고도·저속 안정 추력 +6% · 연료 -18% · 착륙/순항 최적화',
+      mods: { thrustMul: 1.06, supThrustMul: 0.94, burnMul: 0.82, heatMul: 0.90, turnMul: 1.04, rollMul: 1.04, inducedCdMul: 0.96, waveCdMul: 1.0, altDecayRelief: 0.06, radarRangeMul: 1.0, stealthMul: 1.0, jamMul: 1.0, recoilMul: 1.0, stallBonusDeg: 1.5, flutterRelief: 0 },
+    },
+    modeB: {
+      id: 'RAMJET',
+      label: 'RAMJET',
+      ko: '성층권 램제트',
+      color: '#f43f5e',
+      desc: '고고도 추력감쇠 -42% · 초음속 추력 +26% · 마하 3.4+ 요격',
+      mods: { thrustMul: 1.04, supThrustMul: 1.26, burnMul: 1.15, heatMul: 1.24, turnMul: 0.94, rollMul: 0.96, inducedCdMul: 1.04, waveCdMul: 0.86, altDecayRelief: 0.42, radarRangeMul: 1.06, stealthMul: 1.0, jamMul: 1.0, recoilMul: 1.0, stallBonusDeg: 0, flutterRelief: 0 },
+    },
+  },
+  gcap: {
+    name: 'ISANKE 가변전력·센서 그리드',
+    short: 'ISANKE-PWR',
+    autoDesc: '교전 표적 18km 초과 BVR 시 센서·전자전 우선, 18km 이내 근접전 시 엔진 출력 우선 자동 전환',
+    modeA: {
+      id: 'SENSOR-EW',
+      label: 'SENSOR-EW',
+      ko: '광대역 센서·EW',
+      color: '#a78bfa',
+      desc: '레이더 탐지·락온 +15% · AESA 재밍 +20% · 연료 -10%',
+      mods: { thrustMul: 0.96, supThrustMul: 0.98, burnMul: 0.90, heatMul: 0.94, turnMul: 1.0, rollMul: 1.0, inducedCdMul: 1.0, waveCdMul: 0.98, altDecayRelief: 0.08, radarRangeMul: 1.15, stealthMul: 0.94, jamMul: 1.20, recoilMul: 1.0, stallBonusDeg: 0, flutterRelief: 0 },
+    },
+    modeB: {
+      id: 'POWER-CMB',
+      label: 'POWER-CMB',
+      ko: '고출력 전투추진',
+      color: '#fb923c',
+      desc: '추력 +12% · 선회 +8% · 초음속 가속 +10% (근접·에너지전)',
+      mods: { thrustMul: 1.12, supThrustMul: 1.10, burnMul: 1.10, heatMul: 1.10, turnMul: 1.08, rollMul: 1.06, inducedCdMul: 0.95, waveCdMul: 0.96, altDecayRelief: 0.12, radarRangeMul: 1.0, stealthMul: 1.0, jamMul: 0.95, recoilMul: 1.0, stallBonusDeg: 1.5, flutterRelief: 0 },
+    },
+  },
+  x40: {
+    name: '박스윙 능동 경계층 제어',
+    short: 'BOX-BLC',
+    autoDesc: '받음각 10° 초과 또는 저속 선회 시 와류 고정, 마하 1.15+ 고속 시 슬립스트림 자동 전환',
+    modeA: {
+      id: 'VORTEX-LOCK',
+      label: 'VORTEX-LOCK',
+      ko: '와류고정 선회',
+      color: '#22d3ee',
+      desc: '유도항력 -22% · 선회 +10% · 실속각 +4.5°',
+      mods: { thrustMul: 1.0, supThrustMul: 1.0, burnMul: 1.0, heatMul: 1.0, turnMul: 1.10, rollMul: 1.08, inducedCdMul: 0.78, waveCdMul: 1.02, altDecayRelief: 0.08, radarRangeMul: 1.0, stealthMul: 1.0, jamMul: 1.0, recoilMul: 1.0, stallBonusDeg: 4.5, flutterRelief: 0.40 },
+    },
+    modeB: {
+      id: 'SLIPSTREAM',
+      label: 'SLIPSTREAM',
+      ko: '슬립스트림 고속',
+      color: '#818cf8',
+      desc: '조파항력 -18% · 초음속 추력 +12% · 연료 -14%',
+      mods: { thrustMul: 1.04, supThrustMul: 1.12, burnMul: 0.86, heatMul: 0.90, turnMul: 1.0, rollMul: 1.02, inducedCdMul: 0.94, waveCdMul: 0.82, altDecayRelief: 0.16, radarRangeMul: 1.05, stealthMul: 0.92, jamMul: 1.0, recoilMul: 1.0, stallBonusDeg: 0, flutterRelief: 0.70 },
+    },
+  },
+  cfa44: {
+    name: '카나드-커패시터 동기화',
+    short: 'CAP-SYNC',
+    autoDesc: '급기동(받음각 10°+) 시 카나드 기동 우선, 안정 비행 시 EML·기총 반동억제 축전 모드',
+    modeA: {
+      id: 'AGILITY',
+      label: 'AGILITY',
+      ko: '고속 기동 우선',
+      color: '#f472b6',
+      desc: '롤 +16% · 피치/선회 +12% · 유도항력 -10%',
+      mods: { thrustMul: 1.05, supThrustMul: 1.04, burnMul: 1.06, heatMul: 1.05, turnMul: 1.12, rollMul: 1.16, inducedCdMul: 0.90, waveCdMul: 1.0, altDecayRelief: 0.08, radarRangeMul: 1.0, stealthMul: 1.0, jamMul: 1.0, recoilMul: 1.0, stallBonusDeg: 3.0, flutterRelief: 0.30 },
+    },
+    modeB: {
+      id: 'CAP-CHARGE',
+      label: 'CAP-CHARGE',
+      ko: '사격·축전 안정',
+      color: '#38bdf8',
+      desc: '화기 반동 -45% · 레이더 +10% · 연료 -12%',
+      mods: { thrustMul: 1.0, supThrustMul: 1.04, burnMul: 0.88, heatMul: 0.92, turnMul: 1.0, rollMul: 1.0, inducedCdMul: 0.96, waveCdMul: 0.94, altDecayRelief: 0.12, radarRangeMul: 1.10, stealthMul: 0.95, jamMul: 1.08, recoilMul: 0.55, stallBonusDeg: 0, flutterRelief: 0.40 },
+    },
+  },
+  pwmk1: {
+    name: '코르디움 출력 변조 코어',
+    short: 'CORDIUM',
+    autoDesc: '애프터버너 또는 마하 1.25+ 가속 시 오버드라이브, 순항 시 저열 안정 출력 자동 전환',
+    modeA: {
+      id: 'STABLE',
+      label: 'STABLE',
+      ko: '저열 안정출력',
+      color: '#34d399',
+      desc: '열신호 -24% · 연료 -20% · 반동 -30% · 레이더 +8%',
+      mods: { thrustMul: 1.0, supThrustMul: 1.0, burnMul: 0.80, heatMul: 0.76, turnMul: 1.02, rollMul: 1.02, inducedCdMul: 0.94, waveCdMul: 0.96, altDecayRelief: 0.14, radarRangeMul: 1.08, stealthMul: 0.92, jamMul: 1.08, recoilMul: 0.70, stallBonusDeg: 2.0, flutterRelief: 0.50 },
+    },
+    modeB: {
+      id: 'OVERDRIVE',
+      label: 'OVERDRIVE',
+      ko: '코르디움 과출력',
+      color: '#f97316',
+      desc: '추력 +16% · 초음속 +18% · 선회 +10% (열신호 +22%)',
+      mods: { thrustMul: 1.16, supThrustMul: 1.18, burnMul: 1.16, heatMul: 1.22, turnMul: 1.10, rollMul: 1.10, inducedCdMul: 0.92, waveCdMul: 0.90, altDecayRelief: 0.25, radarRangeMul: 1.0, stealthMul: 1.06, jamMul: 1.0, recoilMul: 0.90, stallBonusDeg: 2.5, flutterRelief: 0.65 },
+    },
+  },
+  adfx02: {
+    name: '전진익 공탄성·IEPWS 그리드',
+    short: 'AERO-IEPWS',
+    autoDesc: '마하 1.35+ 초음속 돌입 시 능동 공탄성 억제, 저속 전투 시 전술 전자전·기동 우선',
+    modeA: {
+      id: 'TACTICAL',
+      label: 'TACTICAL',
+      ko: '전술 EW·고받음각',
+      color: '#f43f5e',
+      desc: '재밍 +22% · 레이더 +10% · 선회 +10% · 반동 -35%',
+      mods: { thrustMul: 1.02, supThrustMul: 1.0, burnMul: 0.95, heatMul: 0.95, turnMul: 1.10, rollMul: 1.10, inducedCdMul: 0.90, waveCdMul: 1.0, altDecayRelief: 0.08, radarRangeMul: 1.10, stealthMul: 0.96, jamMul: 1.22, recoilMul: 0.65, stallBonusDeg: 3.0, flutterRelief: 0.55 },
+    },
+    modeB: {
+      id: 'SUPERSONIC',
+      label: 'SUPERSONIC',
+      ko: '능동 공탄성 억제',
+      color: '#38bdf8',
+      desc: '전진익 마하 1.5+ 플러터 -85% · 조파항력 -16% · 초음속 추력 +14%',
+      mods: { thrustMul: 1.06, supThrustMul: 1.14, burnMul: 1.04, heatMul: 1.06, turnMul: 1.02, rollMul: 1.04, inducedCdMul: 0.96, waveCdMul: 0.84, altDecayRelief: 0.18, radarRangeMul: 1.04, stealthMul: 0.94, jamMul: 1.0, recoilMul: 0.85, stallBonusDeg: 0, flutterRelief: 0.85 },
+    },
+  },
+  x02s: {
+    name: '스위치블레이드 접이식 전진익',
+    short: 'SWBLD',
+    autoDesc: '마하 0.92 미만·고받음각 기동 시 전진익 전개, 마하 0.92 이상 초음속 돌입 시 고속 접힘 자동 전환',
+    modeA: {
+      id: 'EXTENDED',
+      label: 'SWBLD:EXT',
+      ko: '전진익 전개',
+      color: '#38e8ff',
+      desc: '선회 +22% · 롤 +20% · 실속각 +7° · 유도항력 -20%',
+      mods: { thrustMul: 1.04, supThrustMul: 0.96, burnMul: 0.96, heatMul: 0.96, turnMul: 1.22, rollMul: 1.20, inducedCdMul: 0.80, waveCdMul: 1.06, altDecayRelief: 0.12, radarRangeMul: 1.08, stealthMul: 0.94, jamMul: 1.06, recoilMul: 0.55, stallBonusDeg: 7.0, flutterRelief: 0.65 },
+    },
+    modeB: {
+      id: 'FOLDED',
+      label: 'SWBLD:FLD',
+      ko: '고속 접힘',
+      color: '#c084fc',
+      desc: '조파항력 -38% · 초음속 추력 +20% · 전진익 플러터 100% 제거',
+      mods: { thrustMul: 1.10, supThrustMul: 1.20, burnMul: 0.84, heatMul: 0.88, turnMul: 0.96, rollMul: 1.04, inducedCdMul: 0.96, waveCdMul: 0.62, altDecayRelief: 0.28, radarRangeMul: 1.14, stealthMul: 0.82, jamMul: 1.04, recoilMul: 0.45, stallBonusDeg: 0, flutterRelief: 1.00 },
+    },
+  },
+  adf11f: {
+    name: 'COFFIN 광학 화력 · RAW-F 코어 가변 체계',
+    short: 'RAVEN',
+    autoDesc: '고속·원거리 교전 시 OPT 광학 과출력, 저속·고받음각 근접전 시 CORE 초고기동 편향 자동 전환',
+    modeA: {
+      id: 'OPT_OVERDRIVE',
+      label: 'OPT:OVERDRIVE',
+      ko: '광학 화력 과출력',
+      color: '#38f2ff',
+      desc: 'PLSL 연사 +25% · 피해 +18% · 사거리 +15% · 초음속 추력 +16%',
+      mods: { thrustMul: 1.10, supThrustMul: 1.16, burnMul: 0.88, heatMul: 0.90, turnMul: 1.08, rollMul: 1.10, inducedCdMul: 0.90, waveCdMul: 0.72, altDecayRelief: 0.30, radarRangeMul: 1.20, stealthMul: 0.82, jamMul: 1.15, recoilMul: 0.0, stallBonusDeg: 3.0, flutterRelief: 1.0, plslRateMul: 1.25, plslDmgMul: 1.18, plslRangeMul: 1.15 },
+    },
+    modeB: {
+      id: 'CORE_HYPER',
+      label: 'CORE:HYPER',
+      ko: '코어 초고기동 편향',
+      color: '#ff4d94',
+      desc: '선회 +26% · 롤 +24% · 실속각 +9° · 유도항력 -24%',
+      mods: { thrustMul: 1.12, supThrustMul: 1.02, burnMul: 0.94, heatMul: 0.94, turnMul: 1.26, rollMul: 1.24, inducedCdMul: 0.76, waveCdMul: 0.92, altDecayRelief: 0.20, radarRangeMul: 1.12, stealthMul: 0.88, jamMul: 1.12, recoilMul: 0.0, stallBonusDeg: 9.0, flutterRelief: 1.0, plslRateMul: 1.0, plslDmgMul: 1.0, plslRangeMul: 1.0 },
+    },
+  },
+};
+
+function getGen6TraitSpec(acKey) {
+  return GEN6_TRAIT_SPEC[acKey] || null;
+}
+
+/**
+ * 6세대 기체 고유 특성 실시간 평가 (AUTO 적응 + 수동 오버라이드 A/B)
+ */
+function evalGen6Trait(acKey, state) {
+  const spec = GEN6_TRAIT_SPEC[acKey];
+  if (!spec) return null;
+  const ov = (state && state.override) || 'AUTO';
+  const M = (state && state.mach) || 0;
+  const altM = (state && state.altM) || 0;
+  const aoaDeg = Math.abs((state && state.aoaDeg) || 0);
+  const ab = !!(state && state.ab);
+  const thr = (state && typeof state.thr === 'number') ? state.thr : 0.7;
+  const tgtDistM = (state && typeof state.tgtDistM === 'number') ? state.tgtDistM : 999999;
+
+  let pick = 'A';
+  if (ov === 'A') pick = 'A';
+  else if (ov === 'B') pick = 'B';
+  else {
+    switch (acKey) {
+      case 'f47':
+        pick = (M >= 1.05 || ab || thr > 0.92) ? 'B' : 'A';
+        break;
+      case 'j50':
+        pick = (aoaDeg >= 11 || M < 0.90) ? 'A' : 'B';
+        break;
+      case 'pakdp':
+        pick = (M >= 1.75 || altM >= 12000) ? 'B' : 'A';
+        break;
+      case 'gcap':
+        pick = (tgtDistM <= 18000 || ab) ? 'B' : 'A';
+        break;
+      case 'x40':
+        pick = (aoaDeg >= 10 || M < 1.15) ? 'A' : 'B';
+        break;
+      case 'cfa44':
+        pick = (aoaDeg >= 10 || M < 0.85) ? 'A' : 'B';
+        break;
+      case 'pwmk1':
+        pick = (ab || M >= 1.25 || thr > 0.94) ? 'B' : 'A';
+        break;
+      case 'adfx02':
+        pick = (M >= 1.35) ? 'B' : 'A';
+        break;
+      case 'x02s':
+        pick = (M >= 0.92 && aoaDeg < 14) ? 'B' : 'A';
+        break;
+      case 'adf11f':
+        pick = (aoaDeg >= 12 || M < 0.88) ? 'B' : 'A';
+        break;
+    }
+  }
+  const active = pick === 'B' ? spec.modeB : spec.modeA;
+  return {
+    spec,
+    pick,
+    override: ov,
+    isAuto: ov === 'AUTO',
+    modeId: active.id,
+    label: active.label,
+    ko: active.ko,
+    color: active.color,
+    desc: active.desc,
+    mods: active.mods,
+  };
+}
+
+// ============================================================================
+// 16. 유럽 공격기 해리어 3종 (전속도 실전 VIFF + 98° 역추력 브레이킹 · 총 57기체)
+//     - Harrier GR.3 (3세대, 10 KP) -> Harrier II Night Attack (4세대, 20 KP) -> AV-8B Harrier II Plus (4.5세대, 32 KP)
+// ============================================================================
+AIRCRAFT.harrier_gr3 = {
+  key: 'harrier_gr3',
+  name: 'Harrier GR.3',
+  desc: '영국 3세대 수직이착륙 VIFF 공격기 / 페가수스 4노즐·ADEN 30mm 쌍발·로켓/폭탄',
+  emptyLb: 13535, fuelLb: 5060,
+  wetN: 21500 * LBF, dryN: 21500 * LBF,
+  stovlMaxN: 21800 * LBF,
+  burnDry: (0.76 * 21500 / 3600) * 0.78, abMul: 1.0, noAb: true,
+  S: 18.68, cd0: 0.0245, k: 0.114,
+  clA: 0.082 * R2D, aStall: 21 * D2R, clMax: 1.56, maxAoA: 28 * D2R, fcsAoA: 25 * D2R,
+  pr: 55 * D2R, rr: 162 * D2R, yr: 34 * D2R,
+  fcsG: 7.5, structG: 10.0, hp: 148, gearH: 1.85,
+  gun: 260, gunName: 'ADEN 30mm x2', gunRate: 40, gunDmg: 22, rwrDeg: 2.2,
+  noRadar: true, hasIrst: false, hasTgp: false,
+  hasViff: true,
+  viffMode: 'COMBAT_VIFF',
+  viffMaxKt: null,
+  viffBrakeAngle: 98,
+  viffAngles: [0, 45, 82, 98],
+  viffRate: 52,
+  ammoNames: { aim9: 'AIM-9G/L' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, rockets: 36, rocketKind: 'hydra70', bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.30, 0.30] },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, rockets: 36, rocketKind: 'hydra70', bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.30, 0.30] },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.45, 0.45], rockets: 36, rocketKind: 'hydra70' },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.45, 0.45], rockets: 36, rocketKind: 'hydra70' },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.30, 0.30], rockets: 36, rocketKind: 'hydra70' },
+  ],
+};
+
+AIRCRAFT.harrier_na = {
+  key: 'harrier_na',
+  name: 'Harrier II (NA)',
+  desc: '4세대 야간정밀 VIFF 공격기 / F402-RR-408·FLIR/TGP·GAU-12 25mm·AGM-65·GBU-32',
+  emptyLb: 14865, fuelLb: 7759,
+  wetN: 23800 * LBF, dryN: 23800 * LBF,
+  stovlMaxN: 24200 * LBF,
+  burnDry: (0.74 * 23800 / 3600) * 0.78, abMul: 1.0, noAb: true,
+  S: 22.61, cd0: 0.0230, k: 0.102,
+  clA: 0.085 * R2D, aStall: 23 * D2R, clMax: 1.66, maxAoA: 31 * D2R, fcsAoA: 27 * D2R,
+  pr: 58 * D2R, rr: 166 * D2R, yr: 36 * D2R,
+  fcsG: 8.0, structG: 10.8, hp: 158, gearH: 1.90,
+  gun: 300, gunName: 'GAU-12/U 25mm', gunRate: 60, gunDmg: 16, rwrDeg: 1.6,
+  noRadar: true, hasIrst: true, hasTgp: true, tgpName: 'AN/AAQ-28 LITENING + 기수 FLIR',
+  hasViff: true,
+  viffMode: 'COMBAT_VIFF',
+  viffMaxKt: null,
+  viffBrakeAngle: 98,
+  viffAngles: [0, 45, 82, 98],
+  viffRate: 56,
+  ammoNames: { aim9: 'AIM-9M' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 4, gbu32: 2 },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, rockets: 38, rocketKind: 'hydra70', agm: 2, gbu32: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 4, gbu32: 2 },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, sdb: 8, agm: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 4, gbu32: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 4, sdb: 8 },
+  ],
+};
+
+AIRCRAFT.harrier2p = {
+  key: 'harrier2p',
+  name: 'Harrier II Plus',
+  desc: '4.5세대 레이더 VIFF 공격기 / AN/APG-65·AIM-120 AMRAAM·GAU-12 25mm·전천후 정밀타격',
+  emptyLb: 15190, fuelLb: 7759,
+  wetN: 23800 * LBF, dryN: 23800 * LBF,
+  stovlMaxN: 24200 * LBF,
+  burnDry: (0.74 * 23800 / 3600) * 0.78, abMul: 1.0, noAb: true,
+  S: 22.61, cd0: 0.0235, k: 0.104,
+  clA: 0.085 * R2D, aStall: 23 * D2R, clMax: 1.66, maxAoA: 31 * D2R, fcsAoA: 27 * D2R,
+  pr: 58 * D2R, rr: 165 * D2R, yr: 36 * D2R,
+  fcsG: 8.0, structG: 10.8, hp: 162, gearH: 1.90,
+  gun: 300, gunName: 'GAU-12/U 25mm', gunRate: 60, gunDmg: 16, rwrDeg: 1.5,
+  maxStt: 2, sttPeriphery: 3.6, twsPenalty: 0.55,
+  hasIrst: true, hasTgp: true, tgpName: 'AN/AAQ-28 LITENING + 기수 FLIR',
+  hasViff: true,
+  viffMode: 'COMBAT_VIFF',
+  viffMaxKt: null,
+  viffBrakeAngle: 98,
+  viffAngles: [0, 45, 82, 98],
+  viffRate: 56,
+  ammoNames: { aim9: 'AIM-9X', aim120: 'AIM-120C' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0 },
+    { aim9: 2, aim9Type: 'aim9', aim120: 2, aim120Type: 'aim120', aim7: 0, agm: 2, gbu32: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'aim9', aim120: 2, aim120Type: 'aim120', aim7: 0, agm: 4, gbu32: 2 },
+    { aim9: 2, aim9Type: 'aim9', aim120: 2, aim120Type: 'aim120', aim7: 0, sdb: 8, agm: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'aim9', aim120: 2, aim120Type: 'aim120', aim7: 0, ashm: 2, agm: 2 },
+    { aim9: 2, aim9Type: 'aim9', aim120: 2, aim120Type: 'aim120', aim7: 0, ashm: 4 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, agm: 2, gbu32: 2 },
+  ],
+};
+
+if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+  SPEED_AGILITY_PROFILE.harrier_gr3 = { band: 'LOW', label: '저속·전속도 VIFF 원서클 특화', optKt: 300, bandHalfKt: 90, peakMul: 1.24, lowFloor: 1.00, highFloor: 0.74, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.harrier_na  = { band: 'LOW', label: '복합재익·전속도 VIFF 특화', optKt: 315, bandHalfKt: 92, peakMul: 1.26, lowFloor: 1.02, highFloor: 0.76, dragRelief: 0.18 };
+  SPEED_AGILITY_PROFILE.harrier2p   = { band: 'LOW', label: 'APG-65·전속도 VIFF 다목적', optKt: 320, bandHalfKt: 92, peakMul: 1.26, lowFloor: 1.02, highFloor: 0.77, dragRelief: 0.18 };
+}
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.harrier_gr3 = { thrUp: 0.74, thrDn: 0.78, sbIn: 1.70, sbOut: 2.75, desc: '페가수스 Mk.103 4노즐 직결 응답(98° 전방 역추력 VIFF 급제동)' };
+  THROTTLE_AIRBRAKE_PROFILE.harrier_na  = { thrUp: 0.78, thrDn: 0.82, sbIn: 1.75, sbOut: 2.85, desc: 'F402-RR-408 고추력 4노즐(98° 전방 역추력 VIFF 급제동)' };
+  THROTTLE_AIRBRAKE_PROFILE.harrier2p   = { thrUp: 0.78, thrDn: 0.82, sbIn: 1.75, sbOut: 2.85, desc: 'F402-RR-408 고추력 4노즐(98° 전방 역추력 VIFF 급제동)' };
+}
+if (typeof RADAR_PROFILE !== 'undefined') {
+  RADAR_PROFILE.harrier_gr3 = { gen: 'NONE', radar: 'NO RADAR',           detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 1.00, stealthDetMul: 1.00, lpi: false, noTws: true,  notchGateMs: 48, notchBlockT: 3.0 };
+  RADAR_PROFILE.harrier_na  = { gen: 'NONE', radar: 'NO RADAR',           detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 1.00, stealthDetMul: 1.00, lpi: false, noTws: true,  notchGateMs: 48, notchBlockT: 3.0 };
+  RADAR_PROFILE.harrier2p   = { gen: 'PD',   radar: 'AN/APG-65 PD',       detRangeM: 96000, lockRangeM: 72000, fovDeg: 62, lookDownMul: 0.90, stealthDetMul: 1.04, lpi: false, noTws: false, notchGateMs: 28, notchBlockT: 2.0 };
+}
+
+AC_FLAVOR.harrier_gr3 = [
+  '영국 호커 시들리가 개발한 세계 최초의 실전 수직이착륙 공격기 해리어 1세대의 대표 형식 Harrier GR.3.',
+  '롤스로이스 페가수스 Mk.103 엔진의 좌우 4개 회전 노즐을 공중 비행 중 전 속도 영역에서 82도·98도까지 꺾어 폭발적인 감속과 급선회를 구사하는 실전 「VIFF」 기동의 원조이다.',
+  '레이더는 없지만 기수 LRMTS 레이저 거리측정기와 동체 하부 쌍발 ADEN 30mm 기관포, 로켓·자유낙하 폭탄·AIM-9으로 포클랜드 전쟁 등 수많은 실전에서 전설을 썼다.',
+];
+AC_FLAVOR.harrier_na = [
+  '주익을 대형 탄소복합재 초임계익으로 재설계하고 야간 항법 FLIR과 타게팅 포드를 통합한 4세대 야간 정밀 공격형 Harrier II Night Attack.',
+  'F402-RR-408 엔진으로 향상된 추중비와 전 속도 98도 역추력 VIFF 노즐을 바탕으로, 적 방공망 틈새를 저공으로 파고들어 AGM-65 매버릭과 GBU-32 JDAM 정밀 타격을 가한다.',
+  '동체 하부에 3,600RPM급 GAU-12/U 25mm 5열 개틀링 포드를 탑재해 근접 항공지원 화력과 반응 속도가 대폭 강화되었다.',
+];
+AC_FLAVOR.harrier2p = [
+  'F/A-18과 동계열의 AN/APG-65 펄스도플러 레이더를 기수에 통합해 중거리 공대공 AIM-120 AMRAAM 운용 능력을 획득한 해리어 계통의 완성형 AV-8B Harrier II Plus.',
+  '전 속도 공중 추력편향 VIFF와 98도 전방 역추력 브레이킹을 그대로 유지하면서도 전천후 레이더 탐지·정밀타격·대함 공격·BVR 교전까지 소화하는 진정한 다목적 STOVL 공격기다.',
+  '유럽 테크트리에서는 유로파이터를 거치지 않고도 바로 5세대 F-35A로 이어지는 독자 공격기 계통의 정점을 담당한다.',
+];
+
+if (typeof WPN_FLAVOR !== 'undefined') {
+  WPN_FLAVOR['ADEN 30mm x2'] = {
+    title: 'ADEN 30mm 쌍발 리볼버 기관포 포드',
+    sub: '동체 하부 2문 병렬 장착 · 합산 분당 2,400발 고화력 30mm',
+    lines: [
+      '해리어 GR.3 동체 하부 좌우에 장착되는 2문의 영국제 30mm 리볼버 캐논 포드로, 단발당 30mm 고폭소이탄의 파괴력이 매우 높다.',
+      '2문이 동시에 사격되어 초당 40발의 밀도 높은 화망을 형성하므로 저공 근접지원 사격과 VIFF 오버슈트 직후의 단발 스냅샷에 탁월하다.',
+      '총 260발의 제한된 탄약을 아껴 쓰는 정밀 점사 운용이 핵심이다.',
+    ],
+  };
+  WPN_FLAVOR['GAU-12/U 25mm'] = {
+    title: 'GAU-12/U Equalizer 25mm 5열 개틀링',
+    sub: '해리어 II 전용 동체 하부 기관포 · 분당 3,600발 고속 탄도',
+    lines: [
+      '해리어 II 나이트어택과 플러스 동체 좌측 하단에 통합된 5포신 25mm 회전식 개틀링 포드로, 20mm보다 강한 관통력과 30mm보다 높은 탄속을 양립한다.',
+      '분당 3,600발의 압도적 발사속도로 지상 장갑 차량과 방공 포대는 물론 VIFF 반전 직후 코앞으로 지나가는 적 전투기를 순식간에 제압한다.',
+      '300발의 탄약 드럼이 우측 동체 포드와 균형을 이루어 사격 반동과 중량 편차를 최소화한다.',
+    ],
+  };
+  WPN_FLAVOR['AN/AAQ-28 LITENING + 기수 FLIR'] = {
+    title: 'AN/AAQ-28 라이트닝 타게팅포드 · 기수 FLIR',
+    sub: '전천후 야간 열영상 항법 및 정밀유도무장 레이저·광학 지시',
+    lines: [
+      '기수 상단 고정형 전방감시 적외선 센서와 동체 타게팅 포드를 연동해 야간 및 악천후 저공 침투 시 지형과 표적을 선명하게 식별한다.',
+      'AGM-65 매버릭과 GBU-32 정밀유도폭탄, GBU-39 SDB의 표적 좌표를 신속하게 획득해 적 방공 사거리 밖에서 정확한 타격을 가한다.',
+      '해리어 II 계열의 저고도 정밀 근접항공지원 능력을 4세대 이상으로 끌어올리는 핵심 항전 장비다.',
+    ],
+  };
+}
+
+// M3 대지상 특수 미션 로드아웃 확장 (해리어 3종 지원)
+const _origLoadoutsOfHarrier = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const k = ac && ac.key;
+  if (mission === 3) {
+    let list = null;
+    if (k === 'harrier_gr3') list = [
+      { aim9: 0, aim120: 0, aim7: 0, rockets: 36, rocketKind: 'hydra70', bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.30, 0.30] },
+      { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.45, 0.45], rockets: 36, rocketKind: 'hydra70' },
+    ];
+    else if (k === 'harrier_na') list = [
+      { aim9: 0, aim120: 0, aim7: 0, agm: 4, gbu32: 2 },
+      { aim9: 0, aim120: 0, aim7: 0, sdb: 8, agm: 2 },
+    ];
+    else if (k === 'harrier2p') list = [
+      { aim9: 0, aim120: 0, aim7: 0, agm: 4, gbu32: 2 },
+      { aim9: 0, aim120: 0, aim7: 0, sdb: 8, ashm: 2 },
+    ];
+    if (list) {
+      return (typeof resolveTreeLoadout === 'function' && typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled)
+        ? list.map((lo) => resolveTreeLoadout(ac, lo))
+        : list;
+    }
+  }
+  return _origLoadoutsOfHarrier(ac, mission);
+};
+
+// ============================================================================
+// 17. 기체별 시그니처 기동 8종 실전 훈련 아카데미 (자유비행 출격 전 [T] 연동)
+// ============================================================================
+const SIGNATURE_MANEUVER_SPECS = {
+  SIG_COBRA: {
+    id: 'SIG_COBRA',
+    name: '푸가초프 코브라 · 쿨비트',
+    shortName: '코브라 기동',
+    badge: 'COBRA / KULBIT',
+    color: '#ff965a',
+    theory: '받음각 제한(FCS/TVC)을 해제하고 220~320kt에서 기수를 60°~110°까지 급격히 세워 공력 에어브레이크로 초단시간 급감속, 후방 추격기를 앞질러 보내는(오버슈트) 동구권·전진익 특화 초고기동입니다.',
+    controls: '[X] TVC 활성 또는 [V] FCS 해제 → 220~330kt에서 [S] 풀 피치업 → 급감속 후 [W] 수평 회복',
+    aircraft: ['su27', 'su33', 'su35', 'su47', 'su57', 'j16', 'j15', 'j15t', 'j20', 'adfx02'],
+    setupAlt: 2400,
+    setupSpdKt: 280,
+    droneMode: 'PURSUER_OVERSHOOT',
+    steps: [
+      {
+        title: '1/3 코브라 진입 대역 정렬',
+        goal: '고도 1,400~3,500m · 속도 200~340kt 유지 및 TVC(X) 또는 FCS 해제(V) 준비 (1.5초)',
+        tip: '진입 속도가 너무 빠르면 구조 G 한계에 걸리고, 너무 느리면 실속합니다. 260kt 전후에서 [X] 또는 [V]를 준비하세요.',
+      },
+      {
+        title: '2/3 고받음각 급피치업 · 공중 급제동',
+        goal: '받음각 55° 이상 도달 및 진입 대비 65kt 이상 급감속 달성',
+        tip: '진입 대역에서 스로틀을 줄이고 [S] 키를 강하게 당겨 기수를 수직 가까이 세우면 순식간에 감속됩니다!',
+      },
+      {
+        title: '3/3 기수 회복 및 오버슈트 추격기 조준',
+        goal: '받음각 22° 이내로 안정 회복하며 앞질러 간 표적기를 기수 전방 22° 이내 포착',
+        tip: '추격기가 눈앞을 지나칠 때 [W]로 기수를 눕히고 애프터버너를 점화해 후미를 조준하세요!',
+      },
+    ],
+  },
+  SIG_JTURN: {
+    id: 'SIG_JTURN',
+    name: 'J-턴 (허브스트 초근접 반전)',
+    shortName: 'J-턴 (허브스트)',
+    badge: 'J-TURN / HERBST',
+    color: '#6ef5c8',
+    theory: '추력편향(TVC)을 활용해 35°+ 고받음각으로 기수를 세운 뒤, 최소 반경에서 요·롤 복합 회전으로 기수 방향을 165° 이상 단번에 뒤집고 즉시 가속 이탈하는 5~6세대 추력편향 기동입니다.',
+    controls: '[X] TVC 활성 → [S] 35°+ 피치업 → [Q/E] 러더 + [A/D] 롤 동시 입력 165° 반전 → 애프터버너 가속',
+    aircraft: ['f22', 'f47', 'j50', 'gcap', 'su75', 'x40', 'cfa44', 'pwmk1'],
+    setupAlt: 2600,
+    setupSpdKt: 310,
+    droneMode: 'HEADON_REVERSAL',
+    steps: [
+      {
+        title: '1/3 TVC 전투 준비 및 감속 진입',
+        goal: 'TVC 활성(또는 FCS 해제) 상태로 210~370kt 진입 대역 확보 (1.2초)',
+        tip: '[X] 키로 추력편향(TVC)을 켜고 속도를 280~330kt에 맞추세요.',
+      },
+      {
+        title: '2/3 고받음각 최소반경 165° 반전',
+        goal: '받음각 32° 이상 유지 구간 포함 누적 기수 선회 165° 이상 달성',
+        tip: '[S]로 기수를 세운 뒤 [Q/E] 러더와 [A/D] 롤을 조합해 제자리에서 기수를 180° 돌리세요!',
+      },
+      {
+        title: '3/3 애프터버너 가속 및 표적 포착',
+        goal: '속도 250kt 이상 회복하며 선회 완료 후 표적기를 기수 전방 28° 이내 포착',
+        tip: '반전 직후 [Shift] 풀 애프터버너로 에너지를 회복하며 정면 표적을 잡으세요.',
+      },
+    ],
+  },
+  SIG_VIFF: {
+    id: 'SIG_VIFF',
+    name: 'VIFF 공중 급감속 · 추격기 반전',
+    shortName: 'VIFF 급감속 반전',
+    badge: 'COMBAT VIFF 98°',
+    color: '#55d8ff',
+    theory: '해리어 전용 페가수스 4노즐을 비행 중 82° 또는 98° 전방 역추력 각도로 꺾어, 공중에서 수 초 만에 급감속·급선회를 유도해 후방 추격기를 강제 오버슈트시키는 실전 VIFF 기동입니다.',
+    controls: '240kt+ 순항 중 [X] 노즐 82°/98° 전개 → 급감속·오버슈트 유도 → [X] 0° 복귀 후 후미 포착',
+    aircraft: ['harrier_gr3', 'harrier_na', 'harrier2p'],
+    setupAlt: 2000,
+    setupSpdKt: 310,
+    droneMode: 'PURSUER_OVERSHOOT',
+    steps: [
+      {
+        title: '1/3 고속 순항 진입 (노즐 0°)',
+        goal: '노즐 0° 상태에서 속도 240kt 이상 유지 (1.2초)',
+        tip: '후방에서 표적기가 접근 중입니다. 노즐 0°로 260~320kt 속도를 유지하세요.',
+      },
+      {
+        title: '2/3 VIFF 82°/98° 전개 · 공중 역추력 급감속',
+        goal: '[X] 키로 노즐 80° 이상 전개 후 80kt 이상 급감속 달성',
+        tip: '[X] 키를 눌러 82° 또는 98° 전방 역추력 브레이킹을 전개하고 스로틀을 올리면 폭발적으로 감속합니다!',
+      },
+      {
+        title: '3/3 노즐 0° 복귀 및 오버슈트 표적 추격',
+        goal: '노즐을 0° 순항으로 복귀하고 앞질러 간 표적기를 기수 전방 24° 이내 포착',
+        tip: '추격기가 앞을 지나치는 순간 [X]로 노즐을 0°로 돌려 가속하며 후미를 물고 늘어지세요!',
+      },
+    ],
+  },
+  SIG_PIROUETTE: {
+    id: 'SIG_PIROUETTE',
+    name: '고받음각 피루엣 (Pirouette)',
+    shortName: '고받음각 피루엣',
+    badge: 'HIGH-AOA PIROUETTE',
+    color: '#a78bfa',
+    theory: 'F/A-18·KF-21·F-35·MiG-29의 탁월한 저속 고받음각 제어력을 이용해 22°+ 받음각에서 러더와 롤을 동시 입력, 속도 축을 중심으로 수직면에서 145° 이상 기수를 회전시키는 근접 기동입니다.',
+    controls: '285kt 이하 진입 → [S] 받음각 22°+ 유지 + [Q/E] 러더 & [A/D] 롤 동시 회전 145°+',
+    aircraft: ['f18', 'ea18g', 'mig29smt', 'mig29kr', 'kf21', 'kf21_b2', 'kf21_b3', 'f35b', 'f35c', 'f35c_nuke', 'f35a_eur'],
+    setupAlt: 2200,
+    setupSpdKt: 260,
+    droneMode: 'SLOW_ONE_CIRCLE',
+    steps: [
+      {
+        title: '1/3 저속 원서클 진입 대역 확보',
+        goal: '속도 175~295kt 저속 근접전 진입 대역 유지 (1.2초)',
+        tip: '에어브레이크([B])로 속도를 240kt 전후까지 낮춰 고받음각 선회를 준비하세요.',
+      },
+      {
+        title: '2/3 고받음각 22°+ 피루엣 145° 회전',
+        goal: '받음각 20° 이상 유지하며 롤·러더 복합으로 기수 방위 145° 이상 회전',
+        tip: '[S]로 기수를 당긴 상태에서 [A/D]와 [Q/E]를 동시에 써서 좁은 반경으로 기수를 휘두르세요!',
+      },
+      {
+        title: '3/3 원서클 교차 표적기 기수 정렬',
+        goal: '피루엣 종료 후 근접 표적기를 기수 전방 24° 이내 포착 (1.0초)',
+        tip: '회전 끝자락에 기수를 표적기에 맞추고 스로틀을 열어 에너지를 유지하세요.',
+      },
+    ],
+  },
+  SIG_DELTA_SNAP: {
+    id: 'SIG_DELTA_SNAP',
+    name: '델타 순간선회 스냅턴 · 에너지 언로드',
+    shortName: '델타 스냅턴',
+    badge: 'DELTA SNAP-TURN',
+    color: '#38bdf8',
+    theory: '델타익·카나드 델타익의 폭발적인 순간선회율(ITR)로 7G+ 급선회를 가해 순식간에 기수를 120° 전환한 뒤, 유도항력 손실을 막기 위해 1G 언로드로 재가속하는 델타익 정석 전술입니다.',
+    controls: '340kt+ 진입 → [S] 6.8G+ 급선회 120° 전환 → 기수 수평 1G 언로드(+65kt 재가속)',
+    aircraft: ['mirage3', 'm2000', 'rafale', 'rafale_f5', 'ef2000', 'j10c', 'mig21', 'j7e', 'a4m'],
+    setupAlt: 2500,
+    setupSpdKt: 410,
+    droneMode: 'CROSSING_SNAP',
+    steps: [
+      {
+        title: '1/3 고속 스냅턴 진입 속도 확보',
+        goal: '속도 340kt 이상 고속 진입 상태 유지 (1.2초)',
+        tip: '델타익은 순간선회 시 에너지가 빠르게 빠지므로 380~440kt로 충분히 가속해 진입하세요.',
+      },
+      {
+        title: '2/3 6.8G+ 폭발적 순간선회 120° 전환',
+        goal: '순간 6.5G 이상 도달 포함 누적 선회각 120° 이상 달성',
+        tip: '롤로 선회면을 잡고 [S]를 강하게 당겨 델타익 특유의 폭발적 선회율로 기수를 꺾으세요!',
+      },
+      {
+        title: '3/3 1G 언로드 에너지 회복 및 표적 정렬',
+        goal: '2G 이하로 언로드해 320kt 이상 재가속하며 표적기 전방 30° 포착',
+        tip: '기수를 돌린 직후 조종간을 풀어(1G 언로드) 애프터버너로 빠르게 속도를 되찾으세요!',
+      },
+    ],
+  },
+  SIG_TWO_CIRCLE: {
+    id: 'SIG_TWO_CIRCLE',
+    name: '코너스피드 지속선회 (Two-Circle)',
+    shortName: '지속선회 투서클',
+    badge: 'MAX-RATE 2-CIRCLE',
+    color: '#4ade80',
+    theory: 'F-16·F-15·KF-5E·FA-50의 강점인 높은 추중비와 낮은 유도항력을 살려 340~465kt 코너스피드 대역에서 6G+ 최대 지속선회율(STR)을 유지하며 180° 선회로 적기를 압도하는 투서클 정석입니다.',
+    controls: '340~465kt 코너스피드 유지 + [Shift] 풀추력 6.0G+ 180° 지속선회(속도 손실 최소화)',
+    aircraft: ['f16', 'f16v', 'kf16u', 'f15', 'f15e', 'f15ex', 'f15k', 'f15k_upg', 'kf5e', 'fa50', 'f8e'],
+    setupAlt: 2600,
+    setupSpdKt: 400,
+    droneMode: 'RATE_FIGHT_ORBIT',
+    steps: [
+      {
+        title: '1/3 코너스피드 대역 정렬',
+        goal: '속도 330~470kt 코너스피드 유지 (1.2초)',
+        tip: '지속선회율이 가장 높은 380~430kt 구간에 속도를 맞추세요.',
+      },
+      {
+        title: '2/3 에너지 보존 180° 지속선회',
+        goal: '속도 290kt 이상을 유지하면서 5.8G+ 선회로 180° 회전 완수',
+        tip: '너무 세게 당겨 실속시키지 말고 6~8G 사이를 유지해 속도가 300kt 아래로 떨어지지 않게 선회하세요!',
+      },
+      {
+        title: '3/3 투서클 우위 선점 및 후미 포착',
+        goal: '선회 완료 후 표적기를 기수 전방 24° 이내 포착 유지 (1.0초)',
+        tip: '지속선회율 우위로 자연스럽게 표적기 후미로 파고들어 조준을 유지하세요.',
+      },
+    ],
+  },
+  SIG_ZOOM_CLIMB: {
+    id: 'SIG_ZOOM_CLIMB',
+    name: '성층권 줌클라임 초음속 요격',
+    shortName: '성층권 줌클라임',
+    badge: 'STRATO ZOOM-CLIMB',
+    color: '#f43f5e',
+    theory: 'MiG-31·PAK-DP·F-4E·가변익 타격/폭격기의 강력한 직진 가속력으로 저·중고도에서 마하 1.2+ 운동에너지를 축적한 뒤, 25°+ 급상승으로 단숨에 고도 2,000m 이상을 치고 올라가는 요격·이탈 기동입니다.',
+    controls: '[Shift] 풀 애프터버너 M1.15+ 가속 → [S] 피치 +24° 이상 줌클라임(+1,800m 상승) → 고고도 수평 정렬',
+    aircraft: ['mig31', 'mig31k', 'pakdp', 'f4e', 'f14d', 'su17m4', 'su34', 'tu22', 'b1b', 'su24', 'tornado_ids', 'tornado_gr4', 'jh7a', 'jh7a2'],
+    setupAlt: 3200,
+    setupSpdKt: 580,
+    droneMode: 'HIGH_ALT_INTRUDER',
+    steps: [
+      {
+        title: '1/3 초음속 운동에너지 축적',
+        goal: '애프터버너 가속으로 마하 1.15 이상 도달',
+        tip: '수평 비행으로 애프터버너를 전개해 마하 1.15 이상까지 가속하세요(가변익은 자동 최대 후퇴).',
+      },
+      {
+        title: '2/3 +24° 급상승 줌클라임',
+        goal: '피치각 +22° 이상 급상승으로 진입 고도 대비 +1,800m 이상 상승',
+        tip: '축적한 초음속 에너지를 고도로 바꾸며 기수를 25°~40°로 세워 단숨에 성층권으로 치솟으세요!',
+      },
+      {
+        title: '3/3 고고도 침입기 정면 요격 정렬',
+        goal: '고도 4,800m 이상 유지하며 고고도 표적기를 기수 전방 24° 이내 포착',
+        tip: '목표 고도에서 기수를 수평으로 눕히고 고고도 침입 표적기를 레이더/시야 정면에 포착하세요.',
+      },
+    ],
+  },
+  SIG_POPUP_GROUND: {
+    id: 'SIG_POPUP_GROUND',
+    name: '초저공 지면효과 침투 · 팝업 타격',
+    shortName: '저고도 팝업 타격',
+    badge: 'LOW-ALT POP-UP',
+    color: '#facc15',
+    theory: 'A-10C·Su-25SM3·AC-130J 같은 저속 직선익 공격기가 레이더 음영·지면효과 구간(120m AGL 이하)으로 은밀히 접근한 뒤, 목표 전방에서 20°+ 급상승 팝업(500m+) 후 급강하 정렬·이탈하는 실전 CAS 전술입니다.',
+    controls: '120m AGL 이하 초저공 침투 → [S] +18° 팝업(고도 480m+) → 목표축 정렬·강하 이탈',
+    aircraft: ['a10', 'su25sm3', 'ac130', 'a7d', 'a6e', 'yak38m', 'jaguar', 'super_etendard', 'q5e'],
+    setupAlt: 130,
+    setupSpdKt: 210,
+    droneMode: 'LOW_CAS_MARKER',
+    steps: [
+      {
+        title: '1/3 초저공 지면효과 침투',
+        goal: '지표 고도 130m AGL 이하 유지하며 1.8초간 안정 비행',
+        tip: '지형에 바짝 붙어 60~120m AGL을 유지하면 직선익 지면효과 양력 보너스가 발동합니다.',
+      },
+      {
+        title: '2/3 팝업 급상승 (Pop-Up)',
+        goal: '피치 +16° 이상 상승으로 고도 460m AGL 이상 확보',
+        tip: '공격 지점 전방에서 기수를 20°~30°로 세워 표적 시야를 확보하는 팝업 기동을 수행하세요!',
+      },
+      {
+        title: '3/3 목표축 하향 정렬 및 타격 진입',
+        goal: '목표축(표적 마커)을 기수 전방 26° 이내로 포착하며 강하 정렬 완료',
+        tip: '팝업 정점에서 롤·피치로 기수를 표적 방향으로 돌려 깔끔한 공대지 공격 축선을 잡으세요.',
+      },
+    ],
+  },
+};
+
+const SIGNATURE_MANEUVER_ORDER = [
+  'SIG_COBRA',
+  'SIG_JTURN',
+  'SIG_VIFF',
+  'SIG_PIROUETTE',
+  'SIG_DELTA_SNAP',
+  'SIG_TWO_CIRCLE',
+  'SIG_ZOOM_CLIMB',
+  'SIG_POPUP_GROUND',
+];
+
+function getSignatureManeuverForAc(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  if (!k) return null;
+  for (const id of SIGNATURE_MANEUVER_ORDER) {
+    const sp = SIGNATURE_MANEUVER_SPECS[id];
+    if (sp && sp.aircraft.includes(k)) return sp;
+  }
+  return null;
+}
+
+function buildSignatureTrainingCourse(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  const spec = getSignatureManeuverForAc(k);
+  const ac = AIRCRAFT[k];
+  if (!spec || !ac) return null;
+  return {
+    key: 'SIG_' + k,
+    sigId: spec.id,
+    sigSpec: spec,
+    acKey: k,
+    isBfmCourse: true,
+    isSignatureCourse: true,
+    title: `${ac.name} · ${spec.name}`,
+    shortTitle: `${spec.shortName} (${ac.name})`,
+    badge: spec.badge,
+    color: spec.color,
+    sub: spec.theory,
+    controls: spec.controls,
+    unlockCheck: () => true,
+    steps: spec.steps.map((st, idx) => ({
+      idx,
+      title: st.title,
+      goal: st.goal,
+      tip: st.tip,
+      desc: `${st.goal}${st.tip ? ' · ' + st.tip : ''}`,
+    })),
+  };
+}
+
+// ============================================================================
+// 18. 역할군·함재/비함재 트리 다변화 신규 실기 18종 (총 57기 → 75기)
+//     - USA(+6): a7d, f15e, f8e, f14d, a4m, a6e
+//     - RUS(+3): su17m4, yak38m, mig29kr
+//     - EUR(+4): jaguar, tornado_ids, tornado_gr4, super_etendard
+//     - CHN(+5): q5e, jh7a, jh7a2, j15, j15t
+// ============================================================================
+
+// --- 🇺🇸 USA (+6) ---
+AIRCRAFT.a7d = {
+  key: 'a7d',
+  name: 'A-7D Corsair II',
+  desc: '미국 3세대 공군 아음속 공격기 / TF41 터보팬·M61A1 20mm·대량 폭탄/매버릭',
+  emptyLb: 19733, fuelLb: 10200,
+  wetN: 14500 * LBF, dryN: 14500 * LBF,
+  burnDry: (0.64 * 14500 / 3600) * 0.72, abMul: 1.0, noAb: true,
+  S: 34.8, cd0: 0.0228, k: 0.095,
+  clA: 0.084 * R2D, aStall: 21 * D2R, clMax: 1.56, maxAoA: 26 * D2R, fcsAoA: 22 * D2R,
+  pr: 46 * D2R, rr: 145 * D2R, yr: 30 * D2R,
+  fcsG: 7.0, structG: 9.5, hp: 162, gearH: 1.95,
+  gun: 1030, gunName: 'M61A1 20mm', gunRate: 100, gunDmg: 10, rwrDeg: 2.2,
+  hasIrst: false, hasTgp: false,
+  ammoNames: { aim9: 'AIM-9M' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2], rockets: 38, rocketKind: 'hydra70' },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 4, bomb: 'mk84', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'cbu87', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2], agm: 4 },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3], rockets: 38, rocketKind: 'hydra70' },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 4, bomb: 'mk84', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2], agm: 4 },
+  ],
+};
+
+AIRCRAFT.f15e = {
+  key: 'f15e',
+  name: 'F-15E Strike Eagle',
+  desc: '미국 4.5세대 쌍발 전폭기 / F100-PW-229·APG-82 AESA·Sniper TGP·대량 JDAM/SDB/JASSM',
+  emptyLb: 31700, fuelLb: 23000,
+  wetN: 58200 * LBF, dryN: 35600 * LBF,
+  burnDry: (0.76 * 35600 / 3600) * 0.78, abMul: 3.1,
+  S: 56.5, cd0: 0.0196, k: 0.094,
+  clA: 0.088 * R2D, aStall: 25 * D2R, clMax: 1.72, maxAoA: 33 * D2R, fcsAoA: 29 * D2R,
+  pr: 58 * D2R, rr: 162 * D2R, yr: 34 * D2R,
+  fcsG: 9.0, structG: 12.2, hp: 186, gearH: 2.05,
+  gun: 500, gunName: 'M61A1 20mm', gunRate: 100, gunDmg: 11, rwrDeg: 1.3,
+  maxStt: 4, sttPeriphery: 3.0, twsPenalty: 0.38,
+  hasIrst: false, hasTgp: true, tgpName: 'AN/AAQ-33 Sniper XR 타게팅포드',
+  maws: { range: 8200 },
+  loadouts: [
+    { aim9: 2, aim120: 4, aim7: 0, gbu32: 6, sdb: 8 },
+    { aim9: 2, aim120: 4, aim7: 0, jassm: 2, aargm: 2, gbu32: 4 },
+    { aim9: 2, aim120: 6, aim7: 0, sdb: 8 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim120: 4, aim7: 0, gbu31: 4, sdb: 8 },
+    { aim9: 2, aim120: 4, aim7: 0, jassm: 2, bomb: 'cbu105', bombs: 4, bombArms: [0.45, 0.45, 0.25, 0.25] },
+  ],
+  loadouts3: [
+    { aim9: 2, aim120: 4, aim7: 0, jassm: 2, aargm: 2, gbu32: 4 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim120: 4, aim7: 0, gbu32: 6, sdb: 8, aargm: 2 },
+  ],
+};
+
+AIRCRAFT.f8e = {
+  key: 'f8e',
+  name: 'F-8E Crusader',
+  desc: '미국 3세대 함재 전투기 / J57-P-20A·Colt Mk 12 20mm 4문·"최후의 건파이터"',
+  emptyLb: 17541, fuelLb: 9100,
+  wetN: 18000 * LBF, dryN: 10700 * LBF,
+  burnDry: (0.86 * 10700 / 3600) * 0.78, abMul: 2.9,
+  S: 34.8, cd0: 0.0195, k: 0.102,
+  clA: 0.086 * R2D, aStall: 22 * D2R, clMax: 1.58, maxAoA: 28 * D2R, fcsAoA: 24 * D2R,
+  pr: 58 * D2R, rr: 178 * D2R, yr: 34 * D2R,
+  fcsG: 7.5, structG: 10.5, hp: 146, gearH: 1.92,
+  gun: 576, gunName: 'Colt Mk 12 20mm x4', gunRate: 66, gunDmg: 12, rwrDeg: 2.3,
+  hasIrst: false, hasTgp: false,
+  ammoNames: { aim9: 'AIM-9M' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'aim9m', aim120: 0, aim7: 0 },
+    { aim9: 4, aim9Type: 'aim9m', aim120: 0, aim7: 0, rockets: 38, rocketKind: 'hydra70' },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3], rockets: 19, rocketKind: 'hydra70' },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+  loadouts4: [
+    { aim9: 4, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+};
+
+AIRCRAFT.f14d = {
+  key: 'f14d',
+  name: 'F-14D Super Tomcat',
+  desc: '미국 4세대 함재 가변익 요격기 / F110-GE-400·APG-71·AIM-54C Phoenix 155km 함대방공',
+  emptyLb: 43735, fuelLb: 16200,
+  wetN: 54000 * LBF, dryN: 32600 * LBF,
+  burnDry: (0.74 * 32600 / 3600) * 0.78, abMul: 3.1,
+  S: 52.5, cd0: 0.0186, k: 0.088,
+  clA: 0.090 * R2D, aStall: 25 * D2R, clMax: 1.76, maxAoA: 34 * D2R, fcsAoA: 29 * D2R,
+  pr: 58 * D2R, rr: 158 * D2R, yr: 34 * D2R,
+  fcsG: 7.5, structG: 10.8, hp: 184, gearH: 2.15,
+  gun: 675, gunName: 'M61A1 20mm', gunRate: 100, gunDmg: 11, rwrDeg: 1.5,
+  maxStt: 6, sttPeriphery: 3.5, twsPenalty: 0.36,
+  hasIrst: true, hasTgp: true, tgpName: 'AN/AAQ-14 LANTIRN 타게팅포드',
+  swing: { min: 20, max: 68, rate: 8.5, presets: [20, 45, 68], cd0Max: 0.0145, clAMax: 0.056 * R2D, aStallMax: 16 * D2R, clMaxMax: 1.08, maxAoAMax: 20 * D2R, rollMul: 1.32, autoMachMin: 0.50, autoMachMax: 1.10 },
+  loadouts: [
+    { aim9: 2, aim120: 4, aim120Type: 'aim54', aim7: 2 },
+    { aim9: 2, aim120: 6, aim120Type: 'aim54', aim7: 0 },
+    { aim9: 2, aim120: 2, aim120Type: 'aim54', aim7: 2, gbu32: 4 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim120: 2, aim120Type: 'aim54', aim7: 0, gbu32: 4 },
+    { aim9: 2, aim120: 2, aim120Type: 'aim54', aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.4, 0.4, 0.2, 0.2] },
+  ],
+  loadouts3: [
+    { aim9: 2, aim120: 4, aim120Type: 'aim54', aim7: 0, gbu32: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim120: 4, aim120Type: 'aim54', aim7: 2, gbu32: 2 },
+  ],
+};
+
+AIRCRAFT.a4m = {
+  key: 'a4m',
+  name: 'A-4M Skyhawk',
+  desc: '미국 3세대 경량 함재 공격기 / J52-P-408A·무미익 델타 초고속 롤·"스쿠터"',
+  emptyLb: 10800, fuelLb: 5440,
+  wetN: 11200 * LBF, dryN: 11200 * LBF,
+  burnDry: (0.82 * 11200 / 3600) * 0.72, abMul: 1.0, noAb: true,
+  S: 24.15, cd0: 0.0218, k: 0.104,
+  clA: 0.085 * R2D, aStall: 23 * D2R, clMax: 1.62, maxAoA: 29 * D2R, fcsAoA: 25 * D2R,
+  pr: 58 * D2R, rr: 215 * D2R, yr: 34 * D2R,
+  fcsG: 8.0, structG: 10.8, hp: 138, gearH: 1.92,
+  gun: 400, gunName: 'Colt Mk 12 20mm x2', gunRate: 34, gunDmg: 12, rwrDeg: 2.3,
+  noRadar: true, hasIrst: false, hasTgp: false,
+  ammoNames: { aim9: 'AIM-9M' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3], rockets: 38, rocketKind: 'hydra70' },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 3, bombArms: [0.45, 0.45, 0.0] },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 2, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 2, bomb: 'mk84', bombs: 2, bombArms: [0.45, 0.45] },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3], agm: 2 },
+  ],
+};
+
+AIRCRAFT.a6e = {
+  key: 'a6e',
+  name: 'A-6E Intruder',
+  desc: '미국 4세대 전천후 함재 중공격기 / 무기관포 순수 폭격·TRAM FLIR·하푼/HARM/JDAM 대량 투하',
+  emptyLb: 26660, fuelLb: 15940,
+  wetN: 18600 * LBF, dryN: 18600 * LBF,
+  burnDry: (0.78 * 18600 / 3600) * 0.72, abMul: 1.0, noAb: true,
+  S: 49.1, cd0: 0.0235, k: 0.092,
+  clA: 0.086 * R2D, aStall: 21 * D2R, clMax: 1.62, maxAoA: 26 * D2R, fcsAoA: 22 * D2R,
+  pr: 44 * D2R, rr: 128 * D2R, yr: 28 * D2R,
+  fcsG: 6.5, structG: 9.0, hp: 182, gearH: 2.05,
+  gun: 0, gunName: null, gunRate: 0, gunDmg: 0, rwrDeg: 1.7,
+  hasIrst: true, hasTgp: true, tgpName: 'TRAM A-6E FLIR/레이저',
+  ammoNames: {},
+  loadouts: [
+    { aim9: 0, aim120: 0, aim7: 0, gbu32: 6, aargm: 2, agm: 4 },
+    { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 6, bombArms: [0.6, 0.6, 0.35, 0.35, 0.0, 0.0], aargm: 2 },
+  ],
+  loadouts2: [
+    { aim9: 0, aim120: 0, aim7: 0, gbu32: 8, bomb: 'cbu87', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+    { aim9: 0, aim120: 0, aim7: 0, agm: 4, aargm: 2, gbu32: 4 },
+  ],
+  loadouts3: [
+    { aim9: 0, aim120: 0, aim7: 0, ashm: 4, aargm: 2 },
+  ],
+  loadouts4: [
+    { aim9: 0, aim120: 0, aim7: 0, gbu32: 6, ashm: 2, aargm: 2 },
+  ],
+};
+
+// --- 🇷🇺 RUSSIA (+3) ---
+AIRCRAFT.su17m4 = {
+  key: 'su17m4',
+  name: 'Su-17M4 Fitter-K',
+  desc: '소련 3세대 가변익 전폭기 / AL-21F-3·NR-30 30mm 쌍발·저공 고속 침투·Kh-29/로켓',
+  emptyLb: 26800, fuelLb: 8310,
+  wetN: 24700 * LBF, dryN: 17200 * LBF,
+  burnDry: (0.82 * 17200 / 3600) * 0.78, abMul: 2.9,
+  S: 38.5, cd0: 0.0205, k: 0.098,
+  clA: 0.085 * R2D, aStall: 21 * D2R, clMax: 1.54, maxAoA: 26 * D2R, fcsAoA: 23 * D2R,
+  pr: 50 * D2R, rr: 152 * D2R, yr: 30 * D2R,
+  fcsG: 7.0, structG: 9.8, hp: 162, gearH: 1.98,
+  gun: 160, gunName: 'NR-30 30mm x2', gunRate: 30, gunDmg: 26, rwrDeg: 2.2,
+  noRadar: true, hasIrst: false, hasTgp: false,
+  swing: { min: 30, max: 63, rate: 7.5, presets: [30, 45, 63], cd0Max: 0.0155, clAMax: 0.054 * R2D, aStallMax: 14 * D2R, clMaxMax: 1.02, maxAoAMax: 16 * D2R, rollMul: 1.28, autoMachMin: 0.55, autoMachMax: 1.12 },
+  ammoNames: { aim9: 'R-60M' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, kh29: 2, rockets: 40, rocketKind: 's8kom', kab500: 4 },
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.4, 0.4], rockets: 40, rocketKind: 's8kom' },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, kh29: 2, kh31p: 2, bomb: 'rbk500', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25] },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, kh31p: 2, kh29: 2, kab500: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, kh29: 2, kab500: 4, rockets: 40, rocketKind: 's8kom' },
+  ],
+};
+
+AIRCRAFT.yak38m = {
+  key: 'yak38m',
+  name: 'Yak-38M Forger',
+  desc: '소련 3세대 함재 STOVL 공격기 / R-28V-300 + 리프트젯 2기·200kt 이하 수직이착륙 인터록',
+  emptyLb: 16280, fuelLb: 6060,
+  wetN: 15650 * LBF, dryN: 15650 * LBF,
+  stovlMaxN: 24500 * LBF,
+  burnDry: (0.86 * 15650 / 3600) * 0.78, abMul: 1.0, noAb: true,
+  S: 18.5, cd0: 0.0252, k: 0.118,
+  clA: 0.080 * R2D, aStall: 20 * D2R, clMax: 1.48, maxAoA: 25 * D2R, fcsAoA: 22 * D2R,
+  pr: 48 * D2R, rr: 148 * D2R, yr: 30 * D2R,
+  fcsG: 6.8, structG: 9.2, hp: 142, gearH: 1.88,
+  gun: 200, gunName: 'GSh-23L 23mm', gunRate: 56, gunDmg: 15, rwrDeg: 2.3,
+  noRadar: true, hasIrst: false, hasTgp: false,
+  hasViff: true,
+  viffMode: 'STOVL_ONLY',
+  viffMaxKt: 200,
+  viffAutoRetractKt: 205,
+  viffBrakeAngle: 88,
+  viffAngles: [0, 45, 88],
+  viffRate: 44,
+  ammoNames: { aim9: 'R-60M' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, rockets: 40, rocketKind: 's8kom', kab500: 2 },
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.4, 0.4] },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, rockets: 40, rocketKind: 's8kom', kab500: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.4, 0.4] },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, rockets: 40, rocketKind: 's8kom', kab500: 2 },
+  ],
+};
+
+AIRCRAFT.mig29kr = {
+  key: 'mig29kr',
+  name: 'MiG-29KR Fulcrum-D',
+  desc: '러시아 4.5세대 함재 다목적기 / RD-33MK·Zhuk-ME 레이더·OLS-UEM·R-77-1/Kh-35 대함',
+  emptyLb: 24250, fuelLb: 11550,
+  wetN: 39600 * LBF, dryN: 23800 * LBF,
+  burnDry: (0.76 * 23800 / 3600) * 0.78, abMul: 3.1,
+  S: 43.0, cd0: 0.0185, k: 0.092,
+  clA: 0.091 * R2D, aStall: 27 * D2R, clMax: 1.82, maxAoA: 37 * D2R, fcsAoA: 32 * D2R,
+  pr: 64 * D2R, rr: 182 * D2R, yr: 38 * D2R,
+  fcsG: 9.0, structG: 12.2, hp: 168, gearH: 2.02,
+  gun: 150, gunName: 'GSh-30-1 30mm', gunRate: 28, gunDmg: 22, rwrDeg: 1.4,
+  maxStt: 4, sttPeriphery: 3.0, twsPenalty: 0.44,
+  hasIrst: true, hasTgp: true, tgpName: 'OLS-UEM 내장 광학·열상 추적',
+  maws: { range: 7600 },
+  ammoNames: { aim9: 'R-74', aim120: 'R-77-1', aim7: 'R-27ER' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77_1', aim7: 0 },
+    { aim9: 2, aim9Type: 'r74', aim120: 2, aim120Type: 'r77_1', aim7: 0, kh31p: 2, umpk500: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'r74', aim120: 2, aim120Type: 'r77_1', aim7: 0, kh29: 2, umpk500: 4 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'r74', aim120: 2, aim120Type: 'r77_1', aim7: 0, ashm: 2, kh31p: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'r74', aim120: 2, aim120Type: 'r77_1', aim7: 0, kh31p: 2, kab500: 4 },
+  ],
+};
+
+// --- 🇪🇺 EUROPE (+4) ---
+AIRCRAFT.jaguar = {
+  key: 'jaguar',
+  name: 'SEPECAT Jaguar GR.1',
+  desc: '유럽 3세대 공군 저공 공격기 / Adour 쌍발·ADEN 30mm 쌍발·오버윙 AIM-9·정밀 폭격',
+  emptyLb: 15432, fuelLb: 7360,
+  wetN: 14600 * LBF, dryN: 10200 * LBF,
+  burnDry: (0.78 * 10200 / 3600) * 0.78, abMul: 2.8,
+  S: 24.18, cd0: 0.0212, k: 0.100,
+  clA: 0.083 * R2D, aStall: 21 * D2R, clMax: 1.54, maxAoA: 26 * D2R, fcsAoA: 22 * D2R,
+  pr: 50 * D2R, rr: 156 * D2R, yr: 32 * D2R,
+  fcsG: 7.5, structG: 10.2, hp: 154, gearH: 1.92,
+  gun: 300, gunName: 'ADEN 30mm x2', gunRate: 40, gunDmg: 22, rwrDeg: 2.1,
+  noRadar: true, hasIrst: false, hasTgp: false,
+  ammoNames: { aim9: 'AIM-9M' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25], rockets: 36, rocketKind: 'hydra70' },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 3, bombArms: [0.45, 0.45, 0.0] },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 2, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25] },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 3, bombArms: [0.45, 0.45, 0.0] },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25], agm: 2 },
+  ],
+};
+
+AIRCRAFT.tornado_ids = {
+  key: 'tornado_ids',
+  name: 'Panavia Tornado IDS',
+  desc: '유럽 4세대 가변익 전폭기 / RB199 쌍발·TFR 초저공 지형추적·BK-27 27mm 쌍발',
+  emptyLb: 30620, fuelLb: 11220,
+  wetN: 34400 * LBF, dryN: 19600 * LBF,
+  burnDry: (0.72 * 19600 / 3600) * 0.78, abMul: 2.9,
+  S: 26.6, cd0: 0.0196, k: 0.094,
+  clA: 0.086 * R2D, aStall: 22 * D2R, clMax: 1.62, maxAoA: 28 * D2R, fcsAoA: 24 * D2R,
+  pr: 52 * D2R, rr: 162 * D2R, yr: 32 * D2R,
+  fcsG: 7.5, structG: 10.5, hp: 174, gearH: 2.02,
+  gun: 360, gunName: 'BK-27 27mm x2', gunRate: 56, gunDmg: 17, rwrDeg: 1.6,
+  hasIrst: false, hasTgp: false,
+  swing: { min: 25, max: 67, rate: 8.0, presets: [25, 45, 67], cd0Max: 0.0148, clAMax: 0.054 * R2D, aStallMax: 15 * D2R, clMaxMax: 1.04, maxAoAMax: 17 * D2R, rollMul: 1.30, autoMachMin: 0.52, autoMachMax: 1.10 },
+  ammoNames: { aim9: 'AIM-9M' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, gbu32: 4, bomb: 'mk84', bombs: 4, bombArms: [0.45, 0.45, 0.2, 0.2] },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, agm: 4, gbu32: 4 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, gbu32: 6, agm: 4 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, ashm: 4, gbu32: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, gbu32: 6, agm: 2 },
+  ],
+};
+
+AIRCRAFT.tornado_gr4 = {
+  key: 'tornado_gr4',
+  name: 'Tornado GR.4',
+  desc: '유럽 4.5세대 정밀타격 가변익 전폭기 / TFR·LITENING III TGP·TAURUS/SCALP 순항미사일',
+  emptyLb: 30850, fuelLb: 11220,
+  wetN: 35800 * LBF, dryN: 20400 * LBF,
+  burnDry: (0.71 * 20400 / 3600) * 0.78, abMul: 2.9,
+  S: 26.6, cd0: 0.0192, k: 0.092,
+  clA: 0.088 * R2D, aStall: 23 * D2R, clMax: 1.66, maxAoA: 29 * D2R, fcsAoA: 25 * D2R,
+  pr: 54 * D2R, rr: 165 * D2R, yr: 33 * D2R,
+  fcsG: 7.8, structG: 10.8, hp: 180, gearH: 2.02,
+  gun: 180, gunName: 'BK-27 27mm', gunRate: 28, gunDmg: 17, rwrDeg: 1.3,
+  hasIrst: true, hasTgp: true, tgpName: 'AN/AAQ-28 LITENING III 타게팅포드',
+  maws: { range: 8000 },
+  swing: { min: 25, max: 67, rate: 8.2, presets: [25, 45, 67], cd0Max: 0.0145, clAMax: 0.055 * R2D, aStallMax: 15 * D2R, clMaxMax: 1.06, maxAoAMax: 18 * D2R, rollMul: 1.32, autoMachMin: 0.52, autoMachMax: 1.10 },
+  ammoNames: { aim9: 'IRIS-T' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'iris_t', aim120: 0, aim7: 0, taurus: 2, gbu32: 4 },
+    { aim9: 2, aim9Type: 'iris_t', aim120: 0, aim7: 0, scalp: 2, sdb: 8 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'iris_t', aim120: 0, aim7: 0, taurus: 2, agm: 4, sdb: 8 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'iris_t', aim120: 0, aim7: 0, taurus: 2, ashm: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'iris_t', aim120: 0, aim7: 0, scalp: 2, gbu32: 4, agm: 2 },
+  ],
+};
+
+AIRCRAFT.super_etendard = {
+  key: 'super_etendard',
+  name: 'Super Étendard',
+  desc: '프랑스 4세대 함재 대함공격기 / Atar 8K-50·Agave 해상레이더·AM39 엑조세 대함 특화',
+  emptyLb: 14330, fuelLb: 7210,
+  wetN: 11025 * LBF, dryN: 11025 * LBF,
+  burnDry: (0.80 * 11025 / 3600) * 0.74, abMul: 1.0, noAb: true,
+  S: 28.4, cd0: 0.0214, k: 0.098,
+  clA: 0.085 * R2D, aStall: 22 * D2R, clMax: 1.60, maxAoA: 27 * D2R, fcsAoA: 23 * D2R,
+  pr: 52 * D2R, rr: 162 * D2R, yr: 32 * D2R,
+  fcsG: 7.5, structG: 10.2, hp: 148, gearH: 1.92,
+  gun: 250, gunName: 'DEFA 553 30mm x2', gunRate: 42, gunDmg: 21, rwrDeg: 1.8,
+  hasIrst: false, hasTgp: false,
+  ammoNames: { aim9: 'Magic 2' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'magic2', aim120: 0, aim7: 0, ashm: 2, aasm: 2 },
+    { aim9: 2, aim9Type: 'magic2', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25], rockets: 36, rocketKind: 'hydra70' },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'magic2', aim120: 0, aim7: 0, aasm: 4, bomb: 'mk84', bombs: 2, bombArms: [0.45, 0.45] },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'magic2', aim120: 0, aim7: 0, ashm: 2, aasm: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'magic2', aim120: 0, aim7: 0, ashm: 2, aasm: 4 },
+  ],
+};
+
+// --- 🇨🇳 CHINA (+5) ---
+AIRCRAFT.q5e = {
+  key: 'q5e',
+  name: 'Q-5E Fantan',
+  desc: '중국 3세대 경량 초음속 공격기 / WP-6A 쌍발·Type 23-2K 23mm 쌍발·저공 고속 타격',
+  emptyLb: 14050, fuelLb: 6420,
+  wetN: 16500 * LBF, dryN: 11400 * LBF,
+  burnDry: (0.84 * 11400 / 3600) * 0.78, abMul: 2.8,
+  S: 27.95, cd0: 0.0215, k: 0.102,
+  clA: 0.082 * R2D, aStall: 20 * D2R, clMax: 1.50, maxAoA: 25 * D2R, fcsAoA: 22 * D2R,
+  pr: 52 * D2R, rr: 164 * D2R, yr: 31 * D2R,
+  fcsG: 7.5, structG: 10.0, hp: 148, gearH: 1.88,
+  gun: 200, gunName: 'Type 23-2K 23mm x2', gunRate: 46, gunDmg: 15, rwrDeg: 2.3,
+  noRadar: true, hasIrst: false, hasTgp: false,
+  ammoNames: { aim9: 'PL-5E' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25], rockets: 36, rocketKind: 'hydra70' },
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 3, bombArms: [0.45, 0.45, 0.0] },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 6, bombArms: [0.55, 0.55, 0.35, 0.35, 0.0, 0.0] },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 3, bombArms: [0.45, 0.45, 0.0] },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25], rockets: 36, rocketKind: 'hydra70' },
+  ],
+};
+
+AIRCRAFT.jh7a = {
+  key: 'jh7a',
+  name: 'JH-7A Flying Leopard',
+  desc: '중국 4세대 쌍발 전폭기 / WS-9 쌍발·JL-10A 레이더·YJ-83K 대함/Kh-31P/LS-6',
+  emptyLb: 32000, fuelLb: 14500,
+  wetN: 41000 * LBF, dryN: 24400 * LBF,
+  burnDry: (0.76 * 24400 / 3600) * 0.78, abMul: 2.9,
+  S: 42.2, cd0: 0.0198, k: 0.095,
+  clA: 0.085 * R2D, aStall: 22 * D2R, clMax: 1.58, maxAoA: 27 * D2R, fcsAoA: 24 * D2R,
+  pr: 52 * D2R, rr: 154 * D2R, yr: 31 * D2R,
+  fcsG: 7.5, structG: 10.5, hp: 174, gearH: 2.02,
+  gun: 300, gunName: 'Type 23-3 23mm', gunRate: 54, gunDmg: 16, rwrDeg: 1.7,
+  hasIrst: false, hasTgp: false,
+  ammoNames: { aim9: 'PL-5E' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, ashm: 2, ls6: 4, kh31p: 2 },
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25], ls6: 4 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, ls6: 6, kh31p: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, ashm: 4, kh31p: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'pl5e', aim120: 0, aim7: 0, ashm: 2, ls6: 4, kh31p: 2 },
+  ],
+};
+
+AIRCRAFT.jh7a2 = {
+  key: 'jh7a2',
+  name: 'JH-7A2',
+  desc: '중국 4.5세대 정밀전폭기 / 개량 항전·K/JDC01A TGP·YJ-83K/LS-6/정밀 스탠드오프 타격',
+  emptyLb: 32200, fuelLb: 14800,
+  wetN: 42200 * LBF, dryN: 25200 * LBF,
+  burnDry: (0.75 * 25200 / 3600) * 0.78, abMul: 2.9,
+  S: 42.2, cd0: 0.0194, k: 0.093,
+  clA: 0.087 * R2D, aStall: 23 * D2R, clMax: 1.62, maxAoA: 28 * D2R, fcsAoA: 25 * D2R,
+  pr: 54 * D2R, rr: 158 * D2R, yr: 32 * D2R,
+  fcsG: 7.8, structG: 10.8, hp: 180, gearH: 2.02,
+  gun: 300, gunName: 'Type 23-3 23mm', gunRate: 54, gunDmg: 16, rwrDeg: 1.4,
+  hasIrst: true, hasTgp: true, tgpName: 'K/JDC01A 타게팅포드',
+  maws: { range: 7800 },
+  ammoNames: { aim9: 'PL-10' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 0, aim7: 0, ashm: 2, agm: 4, ls6: 4 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 0, aim7: 0, kh31p: 2, ls6: 6 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 0, aim7: 0, agm: 4, ls6: 6 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 0, aim7: 0, ashm: 4, kh31p: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 0, aim7: 0, ashm: 2, agm: 4, ls6: 4 },
+  ],
+};
+
+AIRCRAFT.j15 = {
+  key: 'j15',
+  name: 'J-15 Flying Shark',
+  desc: '중국 4세대 카나드 함재 전투기 / AL-31F/WS-10H·강화 함재기체·PL-12/PL-10/YJ-83K',
+  emptyLb: 38580, fuelLb: 20700,
+  wetN: 56400 * LBF, dryN: 34200 * LBF,
+  burnDry: (0.76 * 34200 / 3600) * 0.78, abMul: 3.1,
+  S: 62.0, cd0: 0.0188, k: 0.092,
+  clA: 0.092 * R2D, aStall: 27 * D2R, clMax: 1.84, maxAoA: 39 * D2R, fcsAoA: 34 * D2R,
+  pr: 64 * D2R, rr: 168 * D2R, yr: 38 * D2R,
+  fcsG: 8.8, structG: 12.0, hp: 180, gearH: 2.10,
+  gun: 150, gunName: 'GSh-30-1 30mm', gunRate: 28, gunDmg: 22, rwrDeg: 1.5,
+  maxStt: 4, sttPeriphery: 3.0, twsPenalty: 0.44,
+  hasIrst: true, hasTgp: false,
+  ammoNames: { aim9: 'PL-10', aim120: 'PL-12' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl12', aim7: 0 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl12', aim7: 0, ashm: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl12', aim7: 0, ls6: 4, kh31p: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl12', aim7: 0, ashm: 2, kh31p: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl12', aim7: 0, ashm: 2, ls6: 4 },
+  ],
+};
+
+AIRCRAFT.j15t = {
+  key: 'j15t',
+  name: 'J-15T',
+  desc: '중국 4.5세대 EMALS 함재 다목적기 / WS-10B·AESA 레이더·PL-15 초장거리 함재 제공',
+  emptyLb: 38800, fuelLb: 20700,
+  wetN: 61200 * LBF, dryN: 37400 * LBF,
+  burnDry: (0.74 * 37400 / 3600) * 0.78, abMul: 3.1,
+  S: 62.0, cd0: 0.0184, k: 0.090,
+  clA: 0.093 * R2D, aStall: 28 * D2R, clMax: 1.88, maxAoA: 41 * D2R, fcsAoA: 35 * D2R,
+  pr: 66 * D2R, rr: 172 * D2R, yr: 39 * D2R,
+  fcsG: 9.2, structG: 12.6, hp: 186, gearH: 2.10,
+  gun: 150, gunName: 'GSh-30-1 30mm', gunRate: 28, gunDmg: 22, rwrDeg: 1.2,
+  maxStt: 6, sttPeriphery: 3.5, twsPenalty: 0.34,
+  hasIrst: true, hasTgp: true, tgpName: 'K/JDC01A 타게팅포드',
+  maws: { range: 8200 },
+  ammoNames: { aim9: 'PL-10', aim120: 'PL-15' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'pl10', aim120: 6, aim120Type: 'pl15', aim7: 0 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 2, kh31p: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ls6: 4, kh31p: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 2, kh31p: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 2, ls6: 4 },
+  ],
+};
+
+// 공격기 장갑·지면효과 / CCRP / FBW RSS / 건 마운트 등록
+if (typeof ATTACK_AC !== 'undefined') {
+  for (const k of ['a7d', 'a4m', 'a6e', 'su17m4', 'yak38m', 'jaguar', 'tornado_ids', 'tornado_gr4', 'super_etendard', 'q5e', 'jh7a', 'jh7a2']) {
+    if (!ATTACK_AC.includes(k)) ATTACK_AC.push(k);
+  }
+}
+if (typeof CCRP_SPEC !== 'undefined' && Array.isArray(CCRP_SPEC.bomberAc)) {
+  for (const k of ['f15e', 'a6e', 'tornado_ids', 'tornado_gr4', 'jh7a', 'jh7a2']) {
+    if (!CCRP_SPEC.bomberAc.includes(k)) CCRP_SPEC.bomberAc.push(k);
+  }
+}
+if (typeof RSS_PROFILE !== 'undefined') {
+  RSS_PROFILE.f15e        = { pitchBoost: 1.07, aoaMargin: 2.0, fcsAssist: 1.08 };
+  RSS_PROFILE.mig29kr     = { pitchBoost: 1.11, aoaMargin: 3.0, fcsAssist: 1.12 };
+  RSS_PROFILE.tornado_gr4 = { pitchBoost: 1.05, aoaMargin: 1.5, fcsAssist: 1.06 };
+  RSS_PROFILE.j15         = { pitchBoost: 1.10, aoaMargin: 3.0, fcsAssist: 1.10 };
+  RSS_PROFILE.j15t        = { pitchBoost: 1.12, aoaMargin: 3.5, fcsAssist: 1.14 };
+}
+if (typeof AC_GUN_MOUNT_OVERRIDE !== 'undefined') {
+  AC_GUN_MOUNT_OVERRIDE.f15e = { xOff: 0.92, yOff: 0.12 };
+  AC_GUN_MOUNT_OVERRIDE.f14d = { xOff: -0.58, yOff: -0.22 };
+}
+
+// 신규 18기체 속도-기동 / 스로틀 / 레이더 프로필
+if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+  SPEED_AGILITY_PROFILE.a7d            = { band: 'LOW',  label: '아음속 후퇴익 저고도 안정 타격', optKt: 310, bandHalfKt: 85,  peakMul: 1.14, lowFloor: 0.88, highFloor: 0.72, dragRelief: 0.12 };
+  SPEED_AGILITY_PROFILE.f15e           = { band: 'HIGH', label: '쌍발 고추력 전폭·에너지전 특화', optKt: 455, bandHalfKt: 105, peakMul: 1.24, lowFloor: 0.84, highFloor: 0.94, dragRelief: 0.18 };
+  SPEED_AGILITY_PROFILE.f8e            = { band: 'MID',  label: '경량 함재 건파이터 중속 기총선회', optKt: 405, bandHalfKt: 95,  peakMul: 1.21, lowFloor: 0.82, highFloor: 0.88, dragRelief: 0.15 };
+  SPEED_AGILITY_PROFILE.f14d           = { band: 'MID',  label: '가변익 함재 전속도 균형 요격·선회', optKt: 415, bandHalfKt: 108, peakMul: 1.24, lowFloor: 0.90, highFloor: 0.92, dragRelief: 0.18 };
+  SPEED_AGILITY_PROFILE.a4m            = { band: 'LOW',  label: '경량 델타 초고속 롤·근접 선회', optKt: 335, bandHalfKt: 88,  peakMul: 1.22, lowFloor: 0.91, highFloor: 0.76, dragRelief: 0.14 };
+  SPEED_AGILITY_PROFILE.a6e            = { band: 'LOW',  label: '전천후 중폭장 저속 안정 접근', optKt: 295, bandHalfKt: 80,  peakMul: 1.11, lowFloor: 0.88, highFloor: 0.68, dragRelief: 0.11 };
+  SPEED_AGILITY_PROFILE.su17m4         = { band: 'HIGH', label: '가변익 고속 저공 침투·직진 이탈', optKt: 445, bandHalfKt: 102, peakMul: 1.16, lowFloor: 0.78, highFloor: 0.89, dragRelief: 0.15 };
+  SPEED_AGILITY_PROFILE.yak38m         = { band: 'LOW',  label: '함재 STOVL 아음속 근접 타격', optKt: 315, bandHalfKt: 82,  peakMul: 1.13, lowFloor: 0.85, highFloor: 0.70, dragRelief: 0.11 };
+  SPEED_AGILITY_PROFILE.mig29kr        = { band: 'LOW',  label: '함재 LERX 저속 고받음각 원서클', optKt: 385, bandHalfKt: 96,  peakMul: 1.26, lowFloor: 0.94, highFloor: 0.88, dragRelief: 0.17 };
+  SPEED_AGILITY_PROFILE.jaguar         = { band: 'MID',  label: '저고도 고속 침투 안정 공격', optKt: 375, bandHalfKt: 92,  peakMul: 1.15, lowFloor: 0.82, highFloor: 0.84, dragRelief: 0.13 };
+  SPEED_AGILITY_PROFILE.tornado_ids    = { band: 'HIGH', label: '가변익 초저공 고속 침투·폭격', optKt: 460, bandHalfKt: 104, peakMul: 1.17, lowFloor: 0.82, highFloor: 0.91, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.tornado_gr4    = { band: 'HIGH', label: '가변익 정밀타격·고속 TFR 침투', optKt: 465, bandHalfKt: 104, peakMul: 1.19, lowFloor: 0.84, highFloor: 0.92, dragRelief: 0.17 };
+  SPEED_AGILITY_PROFILE.super_etendard = { band: 'LOW',  label: '함재 초저공 해상 침투·대함 타격', optKt: 345, bandHalfKt: 86,  peakMul: 1.16, lowFloor: 0.87, highFloor: 0.78, dragRelief: 0.13 };
+  SPEED_AGILITY_PROFILE.q5e            = { band: 'MID',  label: '경량 초음속 저공 일격이탈 타격', optKt: 410, bandHalfKt: 94,  peakMul: 1.16, lowFloor: 0.80, highFloor: 0.86, dragRelief: 0.14 };
+  SPEED_AGILITY_PROFILE.jh7a           = { band: 'HIGH', label: '쌍발 장거리 저공 대함·전폭 침투', optKt: 455, bandHalfKt: 102, peakMul: 1.17, lowFloor: 0.80, highFloor: 0.90, dragRelief: 0.15 };
+  SPEED_AGILITY_PROFILE.jh7a2          = { band: 'HIGH', label: '현대화 쌍발 정밀 스탠드오프 침투', optKt: 460, bandHalfKt: 102, peakMul: 1.19, lowFloor: 0.82, highFloor: 0.91, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.j15            = { band: 'LOW',  label: '카나드 대형 함재 고받음각 선회', optKt: 385, bandHalfKt: 98,  peakMul: 1.26, lowFloor: 0.95, highFloor: 0.88, dragRelief: 0.17 };
+  SPEED_AGILITY_PROFILE.j15t           = { band: 'MID',  label: 'EMALS AESA 함재 전속도 고기동', optKt: 400, bandHalfKt: 100, peakMul: 1.27, lowFloor: 0.95, highFloor: 0.90, dragRelief: 0.19 };
+}
+
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.a7d            = { thrUp: 0.50, thrDn: 0.54, sbIn: 1.20, sbOut: 1.95, desc: 'Allison TF41-A-1 비애프터버너 터보팬과 대형 하부 에어브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.f15e           = { thrUp: 0.68, thrDn: 0.70, sbIn: 1.48, sbOut: 2.30, desc: 'F100-PW-229 디지털 쌍발 터보팬과 대형 등면 스피드브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.f8e            = { thrUp: 0.52, thrDn: 0.56, sbIn: 1.24, sbOut: 2.00, desc: 'J57-P-20A 단발 터보젯과 함재 착함용 하부 에어브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.f14d           = { thrUp: 0.66, thrDn: 0.68, sbIn: 1.44, sbOut: 2.25, desc: 'F110-GE-400 무제한 스로틀 쌍발 터보팬과 테일 비버테일 에어브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.a4m            = { thrUp: 0.58, thrDn: 0.62, sbIn: 1.32, sbOut: 2.10, desc: 'J52-P-408A 경량 터보젯과 동체 양측 분할 스피드브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.a6e            = { thrUp: 0.48, thrDn: 0.52, sbIn: 1.22, sbOut: 2.05, desc: 'J52-P-8B 쌍발 터보젯과 주익 끝단 분할형 데셀레론 브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.su17m4         = { thrUp: 0.54, thrDn: 0.58, sbIn: 1.26, sbOut: 2.00, desc: 'AL-21F-3 단발 터보젯과 후방 동체 4패널 에어브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.yak38m         = { thrUp: 0.56, thrDn: 0.60, sbIn: 1.24, sbOut: 1.98, desc: 'R-28V-300 주엔진과 2기 리프트젯 결합 STOVL 추진 제어' };
+  THROTTLE_AIRBRAKE_PROFILE.mig29kr        = { thrUp: 0.68, thrDn: 0.72, sbIn: 1.46, sbOut: 2.28, desc: 'RD-33MK 디지털 FADEC 쌍발 터보팬과 강화 함재 제동 특성' };
+  THROTTLE_AIRBRAKE_PROFILE.jaguar         = { thrUp: 0.54, thrDn: 0.58, sbIn: 1.26, sbOut: 2.02, desc: 'Adour Mk 104 쌍발 터보팬과 후방 복부 타공 에어브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.tornado_ids    = { thrUp: 0.60, thrDn: 0.64, sbIn: 1.40, sbOut: 2.35, desc: 'RB199 쌍발 터보팬과 착륙 역추력 버킷·후방 에어브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.tornado_gr4    = { thrUp: 0.62, thrDn: 0.66, sbIn: 1.44, sbOut: 2.40, desc: 'RB199 Mk 103 개량 쌍발 터보팬과 정밀 저고도 속도 제어' };
+  THROTTLE_AIRBRAKE_PROFILE.super_etendard = { thrUp: 0.55, thrDn: 0.58, sbIn: 1.28, sbOut: 2.06, desc: 'Atar 8K-50 비애프터버너 터보젯과 함재 착함용 하부 브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.q5e            = { thrUp: 0.54, thrDn: 0.58, sbIn: 1.24, sbOut: 1.98, desc: 'WP-6A 쌍발 터보젯과 동체 측면 에어브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.jh7a           = { thrUp: 0.58, thrDn: 0.62, sbIn: 1.32, sbOut: 2.12, desc: 'WS-9 쌍발 터보팬과 고속 저공 장거리 순항 추력 제어' };
+  THROTTLE_AIRBRAKE_PROFILE.jh7a2          = { thrUp: 0.62, thrDn: 0.66, sbIn: 1.36, sbOut: 2.18, desc: 'WS-9 개량 디지털 제어 쌍발 터보팬과 정밀 접근 제동' };
+  THROTTLE_AIRBRAKE_PROFILE.j15            = { thrUp: 0.64, thrDn: 0.68, sbIn: 1.42, sbOut: 2.25, desc: 'AL-31F/WS-10H 함재 쌍발 터보팬과 대형 등면 에어브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.j15t           = { thrUp: 0.70, thrDn: 0.74, sbIn: 1.48, sbOut: 2.34, desc: 'WS-10B 디지털 FADEC EMALS 사출 대응 고추력 쌍발 터보팬' };
+}
+
+if (typeof RADAR_PROFILE !== 'undefined') {
+  RADAR_PROFILE.a7d            = { gen: 'MECH', radar: 'AN/APQ-126',        detRangeM: 42000,  lockRangeM: 28000,  fovDeg: 45, lookDownMul: 0.76, stealthDetMul: 0.75, lpi: false, noTws: true,  notchGateMs: 50, notchBlockT: 3.0 };
+  RADAR_PROFILE.f15e           = { gen: 'AESA', radar: 'AN/APG-82(V)1 AESA',detRangeM: 158000, lockRangeM: 124000, fovDeg: 70, lookDownMul: 0.99, stealthDetMul: 1.32, lpi: true,  noTws: false, notchGateMs: 12, notchBlockT: 1.1 };
+  RADAR_PROFILE.f8e            = { gen: 'MECH', radar: 'AN/APQ-94',         detRangeM: 46000,  lockRangeM: 32000,  fovDeg: 48, lookDownMul: 0.78, stealthDetMul: 0.78, lpi: false, noTws: true,  notchGateMs: 48, notchBlockT: 2.9 };
+  RADAR_PROFILE.f14d           = { gen: 'MECH', radar: 'AN/APG-71',         detRangeM: 175000, lockRangeM: 145000, fovDeg: 68, lookDownMul: 0.95, stealthDetMul: 1.14, lpi: false, noTws: false, notchGateMs: 22, notchBlockT: 1.7 };
+  RADAR_PROFILE.a4m            = { gen: 'MECH', radar: '광학/ARBS 조준기',   detRangeM: 18000,  lockRangeM: 12000,  fovDeg: 35, lookDownMul: 0.65, stealthDetMul: 0.60, lpi: false, noTws: true,  notchGateMs: 55, notchBlockT: 3.2 };
+  RADAR_PROFILE.a6e            = { gen: 'MECH', radar: 'AN/APQ-156',        detRangeM: 68000,  lockRangeM: 48000,  fovDeg: 55, lookDownMul: 0.88, stealthDetMul: 0.84, lpi: false, noTws: true,  notchGateMs: 44, notchBlockT: 2.6 };
+  RADAR_PROFILE.su17m4         = { gen: 'MECH', radar: 'Klen-54 레이저측거', detRangeM: 22000,  lockRangeM: 15000,  fovDeg: 38, lookDownMul: 0.68, stealthDetMul: 0.65, lpi: false, noTws: true,  notchGateMs: 52, notchBlockT: 3.1 };
+  RADAR_PROFILE.yak38m         = { gen: 'MECH', radar: 'ASP-PFD-21 광학조준',detRangeM: 18000,  lockRangeM: 12000,  fovDeg: 35, lookDownMul: 0.65, stealthDetMul: 0.60, lpi: false, noTws: true,  notchGateMs: 55, notchBlockT: 3.2 };
+  RADAR_PROFILE.mig29kr        = { gen: 'MECH', radar: 'Zhuk-ME Slot-Array',detRangeM: 120000, lockRangeM: 94000,  fovDeg: 64, lookDownMul: 0.95, stealthDetMul: 1.12, lpi: false, noTws: false, notchGateMs: 22, notchBlockT: 1.7 };
+  RADAR_PROFILE.jaguar         = { gen: 'MECH', radar: 'LRMTS 레이저측거',   detRangeM: 22000,  lockRangeM: 15000,  fovDeg: 38, lookDownMul: 0.68, stealthDetMul: 0.65, lpi: false, noTws: true,  notchGateMs: 52, notchBlockT: 3.1 };
+  RADAR_PROFILE.tornado_ids    = { gen: 'MECH', radar: 'Texas Inst. TFR/MMR',detRangeM: 76000, lockRangeM: 54000,  fovDeg: 58, lookDownMul: 0.90, stealthDetMul: 0.90, lpi: false, noTws: true,  notchGateMs: 38, notchBlockT: 2.3 };
+  RADAR_PROFILE.tornado_gr4    = { gen: 'MECH', radar: 'TFR/MMR + FLIR',    detRangeM: 88000,  lockRangeM: 64000,  fovDeg: 60, lookDownMul: 0.93, stealthDetMul: 0.98, lpi: false, noTws: false, notchGateMs: 30, notchBlockT: 2.0 };
+  RADAR_PROFILE.super_etendard = { gen: 'MECH', radar: 'Anemone 해상레이더', detRangeM: 66000,  lockRangeM: 48000,  fovDeg: 54, lookDownMul: 0.90, stealthDetMul: 0.85, lpi: false, noTws: true,  notchGateMs: 42, notchBlockT: 2.5 };
+  RADAR_PROFILE.q5e            = { gen: 'MECH', radar: 'Type 317 측거기',   detRangeM: 22000,  lockRangeM: 15000,  fovDeg: 38, lookDownMul: 0.68, stealthDetMul: 0.65, lpi: false, noTws: true,  notchGateMs: 52, notchBlockT: 3.1 };
+  RADAR_PROFILE.jh7a           = { gen: 'MECH', radar: 'JL-10A Shenying',   detRangeM: 82000,  lockRangeM: 58000,  fovDeg: 58, lookDownMul: 0.90, stealthDetMul: 0.92, lpi: false, noTws: false, notchGateMs: 34, notchBlockT: 2.2 };
+  RADAR_PROFILE.jh7a2          = { gen: 'PESA', radar: 'KLJ-7 계열 개량형',  detRangeM: 105000, lockRangeM: 80000,  fovDeg: 62, lookDownMul: 0.94, stealthDetMul: 1.06, lpi: false, noTws: false, notchGateMs: 24, notchBlockT: 1.8 };
+  RADAR_PROFILE.j15            = { gen: 'MECH', radar: 'Type 1493 PD',      detRangeM: 122000, lockRangeM: 94000,  fovDeg: 64, lookDownMul: 0.94, stealthDetMul: 1.08, lpi: false, noTws: false, notchGateMs: 24, notchBlockT: 1.8 };
+  RADAR_PROFILE.j15t           = { gen: 'AESA', radar: 'Type 1493A AESA',   detRangeM: 152000, lockRangeM: 120000, fovDeg: 68, lookDownMul: 0.98, stealthDetMul: 1.28, lpi: true,  noTws: false, notchGateMs: 13, notchBlockT: 1.2 };
+}
+
+// 신규 18기체 도감 플레이버 (AC_FLAVOR)
+AC_FLAVOR.a7d = [
+  '베트남전과 걸프전까지 미 공군 근접항공지원과 전술폭격을 담당한 3세대 아음속 공격기 A-7D 코르세어 II.',
+  '고효율 TF41 비애프터버너 터보팬 엔진으로 긴 체공시간을 확보하고, 내장 M61A1 20mm 발칸과 6개 주익 파일런에 대량의 폭탄·로켓·매버릭을 탑재한다.',
+  '미 공군 공격 라인의 무료 3세대 시작 기체로서 A-10C·AC-130J·B-1B·F-15E로 이어지는 지상타격 교리의 출발점이다.',
+];
+AC_FLAVOR.f15e = [
+  'F-15의 압도적 공력·추중비에 컨포멀 연료탱크(CFT)와 대형 지상타격 무장 능력을 결합한 미 공군 주력 4.5세대 전폭기.',
+  'AN/APG-82 AESA 레이더와 Sniper XR 타게팅포드, 지형추적(TFR) 능력을 갖춰 대량의 JDAM·SDB·JASSM을 투발하면서도 수준급 제공 전투력을 유지한다.',
+  '공군 공격 라인(A-10C)과 공군 전투 라인(F-15C) 양쪽에서 모두 진입할 수 있는 핵심 다목적 전폭기이다.',
+];
+AC_FLAVOR.f8e = [
+  '기수 좌우에 4문의 Colt Mk 12 20mm 기관포를 장착해 "최후의 건파이터"로 불린 미 해군 3세대 초음속 함재 전투기.',
+  '가변 입사각 주익과 튼튼한 함재 착함기어를 갖춰 항공모함 저속 접근과 근접 기총 도그파이트에서 날카로운 기동성을 발휘한다.',
+  '미 해군 함재 전투 라인의 무료 3세대 시작 기체로서 F-14D 슈퍼 톰캣과 F/A-18E 슈퍼 호넷으로 계보가 이어진다.',
+];
+AC_FLAVOR.f14d = [
+  '자동 가변후퇴익과 고출력 F110-GE-400 쌍발 엔진, AN/APG-71 장거리 레이더를 결합한 미 해군 4세대 전설의 함재 요격기.',
+  '전용 초장거리 능동 레이더 미사일 AIM-54C 피닉스로 150km 밖에서 적 폭격기와 전투기 편대를 선제 요격하는 함대방공의 상징이다.',
+  '저속 전개 시 안정적인 함재 착함과 근접 선회를, 고속 후퇴 시 폭발적인 초음속 가속을 동시에 실현한다.',
+];
+AC_FLAVOR.a4m = [
+  '에드 하이네만의 초경량 설계 철학으로 탄생해 "스쿠터"라는 애칭으로 사랑받은 미 해군·해병대 3세대 경량 함재 공격기.',
+  '콤팩트한 무미익 델타익에서 나오는 압도적인 롤률과 경쾌한 선회력 덕분에 공격기이면서도 전투기 조종사들의 가상적기(Aggressor)로 활약했다.',
+  '미 해군 함재 공격 라인의 무료 3세대 시작 기체로서 A-6E 인트루더와 EA-18G 그라울러로 이어진다.',
+];
+AC_FLAVOR.a6e = [
+  '기관포를 과감히 제거하고 병렬 복좌 조종석과 TRAM FLIR·레이저 표적지시기, 전천후 폭격 항전에 모든 공간을 집중한 미 해군 4세대 함재 중공격기.',
+  '악천후와 야간에도 초저공으로 침투해 대량의 JDAM·하푼·HARM·자유낙하 폭탄을 정확히 투하하는 순수 함재 폭격의 정수이다.',
+  '함재기 특유의 강화 랜딩기어와 저속 고양력 날개로 무거운 폭장 상태에서도 안정적인 항공모함 발착함을 수행한다.',
+];
+AC_FLAVOR.su17m4 = [
+  '소련 전선항공대의 핵심 타격 임무를 수행한 3세대 가변후퇴익 전폭기 Su-17M4 피터-K.',
+  '주익 외측만 접히는 독특한 가변익 구조와 대구경 NR-30 30mm 쌍발 기관포, Kh-29 공대지미사일로 초저공 고속 침투 타격에 특화되어 있다.',
+  '러시아 공군 공격 라인의 무료 3세대 시작 기체로서 Su-25SM3·Su-24M·Su-34로 이어지는 전술타격 계보를 연다.',
+];
+AC_FLAVOR.yak38m = [
+  '소련 키예프급 항공순양함에서 운용된 3세대 함재 수직이착륙(STOVL) 공격기 Yak-38M 포저.',
+  '추력편향 주엔진과 조종석 뒤편 리프트젯 2기를 조합해 200노트 이하 저속 영역에서만 수직이착륙 모드를 전개하며, 고속 비행 시에는 자동 인터록으로 보호된다.',
+  '러시아 해군 함재 라인의 무료 3세대 시작 기체로서 Su-33과 MiG-29KR 함재 전투기 계보의 출발점을 담당한다.',
+];
+AC_FLAVOR.mig29kr = [
+  '접이식 대형 주익과 강화 착함기어, 디지털 FBW와 Zhuk-ME 다기능 레이더를 통합한 러시아 해군 4.5세대 함재 다목적 전투기.',
+  '기존 MiG-29의 뛰어난 저속 고받음각 기동성을 유지하면서도 R-77-1 공대공·Kh-35 대함·Kh-31P 대레이더·UMPK 활공폭탄을 모두 운용한다.',
+  '러시아 해군 함재 라인의 정점으로서 항공모함 기반 공중우세와 해상타격을 한 기체로 완수한다.',
+];
+AC_FLAVOR.jaguar = [
+  '영국과 프랑스가 공동 개발해 유럽 공군 전술타격의 주축을 맡은 3세대 쌍발 저공 공격기 SEPECAT 재규어 GR.1.',
+  '쌍발 ADEN 30mm 기관포와 주익 상면 오버윙 AIM-9 자위 미사일, 튼튼한 야전 랜딩기어로 험지 저공 침투 폭격에 최적화되어 있다.',
+  '유럽 공군 공격 라인의 무료 3세대 시작 기체로서 토네이도 IDS와 토네이도 GR.4로 계보가 이어진다.',
+];
+AC_FLAVOR.tornado_ids = [
+  '영국·독일·이탈리아가 공동 개발한 유럽 대표 4세대 가변후퇴익 저공 침투 전폭기 파나비아 토네이도 IDS.',
+  '자동 가변익과 지형추적 레이더(TFR)를 결합해 적 방공망 밑바닥을 초음속에 가까운 속도로 뚫고 들어가 BK-27 27mm 쌍발 포와 대량 폭장을 투하한다.',
+  '저고도 고속 침투와 종심 타격에 특화된 유럽 공군 공격 트리의 핵심 4세대 기체이다.',
+];
+AC_FLAVOR.tornado_gr4 = [
+  '토네이도 IDS에 LITENING III 타게팅포드와 최신 디지털 항전, 스탠드오프 정밀유도무장을 통합한 유럽 4.5세대 정밀타격 결정판.',
+  'TFR 초저공 침투 능력을 유지한 채 TAURUS KEPD 350·SCALP-EG 장거리 순항미사일과 GBU-32·SDB로 적 전략 목표를 원거리에서 정밀 파괴한다.',
+  '유럽 공군 공격 라인의 최정점으로서 장거리 정밀타격과 초저공 침투 교리를 완성한다.',
+];
+AC_FLAVOR.super_etendard = [
+  '포클랜드 해전에서 AM39 엑조세 대함미사일로 전 세계 해군 교리를 바꾼 프랑스 해군 4세대 함재 대함공격기 쉬페르 에탕다르.',
+  'Anemone 해상 수색 레이더와 해수면 초저공 침투 비행 특성, 쌍발 DEFA 553 30mm 기관포로 대함 타격과 함재 근접지원을 정밀하게 수행한다.',
+  '유럽 해군 함재 라인에서 4.5세대 함재 옴니롤 라팔(Rafale)로 OR 분기 연결되는 역사적 가교 기체이다.',
+];
+AC_FLAVOR.q5e = [
+  'MiG-19 설계를 바탕으로 기수 측면 흡입구와 내부·외부 폭탄창을 확장해 개발한 중국 3세대 초음속 경량 공격기 Q-5E 강-5.',
+  '쌍발 WP-6A 엔진의 날카로운 저고도 가속력과 Type 23-2K 23mm 쌍발 기관포, 다량의 폭탄·로켓으로 신속한 일격이탈 지상공격을 수행한다.',
+  '중국 공군 공격 라인의 무료 3세대 시작 기체로서 JH-7A와 JH-7A2 전폭기 계보의 출발점이다.',
+];
+AC_FLAVOR.jh7a = [
+  '중국 공군과 해군항공대의 장거리 해상·지상 타격을 책임지는 4세대 쌍발 대형 전폭기 JH-7A 비표(Flying Leopard).',
+  '긴 항속거리와 7개 대용량 파일런에 YJ-83K 대함미사일, Kh-31P 대레이더미사일, LS-6 활공폭탄을 탑재해 광역 타격 임무를 수행한다.',
+  '높은 저고도 고속 침투 안정성과 풍부한 폭장량이 강점인 중국 4세대 공격 트리의 주력기이다.',
+];
+AC_FLAVOR.jh7a2 = [
+  'JH-7A의 레이더와 항전, 타게팅포드(K/JDC01A) 및 정밀유도무장 운용 능력을 대폭 현대화한 중국 4.5세대 정밀전폭기.',
+  'PL-10 최신 단거리 자위 미사일과 장거리 정밀 공대지·대함 스탠드오프 무장을 통합해 고위험 방공망 외부에서도 치명적 타격을 가한다.',
+  '중국 공군 공격 라인의 정점으로서 장거리 정밀타격 임무에 최적화되어 있다.',
+];
+AC_FLAVOR.j15 = [
+  '랴오닝함과 산둥함에서 운용되는 중국 해군 최초의 4세대 대형 카나드 함재 전투기 J-15 비상어(Flying Shark).',
+  '3세대 함재기가 없던 중국 해군 역사에 맞춰 4세대 공군기 J-10C에서 분기하며, 카나드와 대형 주익·강화 착함기어로 강력한 저속 양력과 고받음각 기동성을 발휘한다.',
+  'PL-12 중거리 공대공 미사일과 YJ-83K 대함미사일을 겸용하는 중국 해군 함대방공의 핵심 전력이다.',
+];
+AC_FLAVOR.j15t = [
+  '중국 최신 전자식 사출(EMALS) 항공모함 푸젠함 운용에 맞춰 전방 기어를 강화하고 AESA 레이더와 WS-10B 엔진을 탑재한 4.5세대 함재 다목적기.',
+  '초장거리 PL-15 공대공 미사일과 K/JDC01A 타게팅포드, 디지털 FBW를 결합해 원양 함대방공과 정밀 해상타격을 동시에 지배한다.',
+  '중국 해군 함재 라인에서 5세대 스텔스기 J-20으로 OR 진입할 수 있는 최정예 함재 전투기이다.',
+];
+
+// 신규 무장 · 기관포 · 타게팅포드 도감 플레이버 (WPN_FLAVOR — 3줄 이상 · 외부 괄호 금지)
+if (typeof WPN_FLAVOR !== 'undefined') {
+  WPN_FLAVOR.aim54 = {
+    title: 'AIM-54C Phoenix',
+    sub: '미 해군 F-14D 전용 초장거리 함대방공 능동 레이더 미사일',
+    lines: [
+      '항공모함 전단을 위협하는 장거리 폭격기와 순항미사일 모기를 155km 밖에서 선제 격추하기 위해 개발된 미 해군 최장거리 공대공 미사일.',
+      '발사 후 고고도 포물선 로프트 궤적으로 마하 4.6 이상 초고속 순항하며, 종말 구간에서 내장 능동 레이더 시커로 전환해 자율 유도한다.',
+      '60kg급 대형 고폭 파편 탄두와 넓은 근접신관 반경으로 대형 표적은 물론 고속 회피 전투기에도 압도적인 타격력을 발휘한다.',
+    ],
+  };
+  WPN_FLAVOR['AIM-54C Phoenix'] = WPN_FLAVOR.aim54;
+
+  WPN_FLAVOR['Colt Mk 12 20mm x4'] = {
+    title: 'Colt Mk 12 20mm 4연장 기관포',
+    sub: 'F-8E 크루세이더 기수 좌우 대칭 4문 내장 리볼버 기관포',
+    lines: [
+      '미 해군 함재 전투기 F-8E 크루세이더를 최후의 건파이터로 각인시킨 기수 4연장 20mm 고속 기관포 체계.',
+      '기수 좌우에 대칭 배치된 4개 포신이 동시에 고초속 20mm 철갑고폭탄을 쏟아부어 짧은 사격 창에서도 치명적인 화망을 형성한다.',
+      '미사일 신뢰도가 낮던 3세대 공중전에서 조종사의 조준 실력만으로 적기를 분쇄하는 정통 기총전의 상징이다.',
+    ],
+  };
+  WPN_FLAVOR['Colt Mk 12 20mm x2'] = {
+    title: 'Colt Mk 12 20mm 쌍열 기관포',
+    sub: 'A-4M 스카이호크 주익 뿌리 대칭 내장 20mm 기관포',
+    lines: [
+      '초경량 함재 공격기 A-4M 스카이호크의 좌우 주익 뿌리에 대칭 장착된 2문 20mm 고속 기관포.',
+      '반동이 균형 잡혀 경량 기체에서도 조준 흔들림이 적고, 근접 기총 소사와 도그파이트 방어 사격에 모두 민첩하게 대응한다.',
+      '폭탄과 로켓을 모두 소진한 뒤에도 경량 델타익의 고속 롤 기동과 결합해 끝까지 교전을 이어갈 수 있게 한다.',
+    ],
+  };
+  WPN_FLAVOR['NR-30 30mm x2'] = {
+    title: 'NR-30 30mm 쌍열 대구경 기관포',
+    sub: 'Su-17M4 피터 주익 뿌리 내장 고위력 30mm 기관포',
+    lines: [
+      '소련 전폭기 Su-17M4의 양쪽 주익 뿌리에 1문씩 탑재된 대구경 30mm 고속 기관포 체계.',
+      '장탄수는 160발로 절제되어 있으나 발당 400g급 중량탄의 파괴력이 막강해 장갑 차량과 지상 진지, 적 항공기를 단발 명중만으로 무력화한다.',
+      '강한 발사 반동과 묵직한 타격감이 특징으로, 짧은 점사로 표적을 정확히 끊어 치는 전술 운용에 최적화되어 있다.',
+    ],
+  };
+  WPN_FLAVOR['BK-27 27mm x2'] = {
+    title: 'Mauser BK-27 27mm 쌍열 리볼버 기관포',
+    sub: '토네이도 IDS 기수 하부 대칭 쌍발 27mm 고속 리볼버',
+    lines: [
+      '유럽 다국적 전폭기 파나비아 토네이도 IDS의 기수 하부 양측에 2문 배치된 마우저 27mm 리볼버 기관포.',
+      '분당 3,400발에 육박하는 합산 연사속도와 높은 27mm 포구 초속으로 초저공 고속 통과 중에도 지상 표적에 압도적 탄막을 꽂아 넣는다.',
+      '대칭 배치 덕분에 요잉 편향이 거의 없으며, 정밀 근접지원과 긴급 자위 공대공 사격 모두에서 뛰어난 신뢰성을 보인다.',
+    ],
+  };
+  WPN_FLAVOR['DEFA 553 30mm x2'] = {
+    title: 'DEFA 553 30mm 쌍열 리볼버 기관포',
+    sub: '쉬페르 에탕다르 동체 하부 대칭 30mm 리볼버',
+    lines: [
+      '프랑스 해군 함재 공격기 쉬페르 에탕다르의 동체 하부에 쌍열 탑재된 30mm 가스작동식 리볼버 기관포.',
+      '해상 초계와 대함 침투 임무 중 소형 함정이나 지상 대공포 진지를 강력한 30mm 고폭소이탄으로 제압하는 데 특화되어 있다.',
+      '유럽 30mm 리볼버 계보 특유의 즉각적인 초탄 응답과 높은 단발 위력으로 짧은 기총 소사에서도 확실한 전과를 낸다.',
+    ],
+  };
+  WPN_FLAVOR['Type 23-2K 23mm x2'] = {
+    title: 'Type 23-2K 23mm 쌍열 기관포',
+    sub: 'Q-5E 강-5 주익 뿌리 대칭 내장 23mm 기관포',
+    lines: [
+      '중국 3세대 초음속 공격기 Q-5E의 양쪽 주익 뿌리에 장착된 23mm 고속 기관포 체계.',
+      '경량 기체에 부담을 주지 않는 콤팩트한 설계와 높은 발사 속도를 결합해 저공 고속 기총 소사와 근접 자위 사격을 균형 있게 지원한다.',
+      '폭탄 투하 이후 잔여 지상 표적이나 적 헬기·저속기를 정리할 때 경쾌한 탄도 특성을 발휘한다.',
+    ],
+  };
+  WPN_FLAVOR['TRAM A-6E FLIR/레이저'] = {
+    title: 'TRAM A-6E 전천후 표적식별·레이저 터렛',
+    sub: 'A-6E 인트루더 기수 하단 내장 FLIR·레이저 표적지시 체계',
+    lines: [
+      'A-6E 인트루더의 기수 아래 회전식 포탑에 통합된 전천후 적외선 열상 카메라와 레이저 표적지시기 패키지.',
+      '야간과 악천후, 구름 아래에서도 지상 차량과 함정, 방공 레이더를 선명하게 포착해 정밀유도폭탄과 대지미사일을 정확히 유도한다.',
+      '별도의 외부 파일런을 점유하지 않고 기체에 완전 내장되어 5개 주익·동체 파일런 전체를 순수 타격 무장으로 채울 수 있게 한다.',
+    ],
+  };
+  WPN_FLAVOR['AN/AAQ-14 LANTIRN 타게팅포드'] = {
+    title: 'AN/AAQ-14 LANTIRN 정밀 표적지시 포드',
+    sub: 'F-14D 슈퍼 톰캣 밤캣 정밀타격용 열상·레이저 타게팅포드',
+    lines: [
+      '미 해군 F-14D 슈퍼 톰캣에 정밀 공대지 타격 능력을 부여해 밤캣 별칭을 안겨 준 주야간 적외선·레이저 타게팅포드.',
+      '고배율 FLIR 열상 센서와 자동 추적기로 원거리 지상·해상 표적을 포착하고 GBU-32 등 정밀유도폭탄 투하를 지원한다.',
+      '함대방공 요격 임무와 정밀 지상타격 임무를 단일 함재기 플랫폼에서 유연하게 전환할 수 있게 해 주는 핵심 항전 장비이다.',
+    ],
+  };
+  WPN_FLAVOR['AN/AAQ-28 LITENING III 타게팅포드'] = {
+    title: 'AN/AAQ-28 LITENING III 다중센서 타게팅포드',
+    sub: '토네이도 GR.4 주야간 고해상도 열상·레이저 표적지시 포드',
+    lines: [
+      '유럽 4.5세대 정밀타격기 토네이도 GR.4의 동체 하부에 장착되는 고해상도 주야간 FLIR·CCD·레이저 표적지시 포드.',
+      '장거리에서 은폐된 이동 표적과 방공 진지를 식별해 GBU-32·SDB·스탠드오프 미사일의 정밀 좌표 지정을 지원한다.',
+      '초저공 TFR 침투 중에도 표적 영상을 조종석 다기능 시현기에 실시간 투사해 1회 통과 정밀타격 성공률을 극대화한다.',
+    ],
+  };
+  WPN_FLAVOR['OLS-UEM 내장 광학·열상 추적'] = {
+    title: 'OLS-UEM 내장 광학·열상 추적 체계',
+    sub: 'MiG-29KR 함재기 기수 상단 수동 IRST·레이저 표적지시 센서',
+    lines: [
+      '러시아 해군 4.5세대 함재기 MiG-29KR의 조종석 전방에 내장된 차세대 수동 적외선 탐색·추적 및 레이저 측거 센서.',
+      '레이더를 끈 전파 침묵 상태에서도 적기의 엔진 열원과 지상·해상 열표적을 은밀하게 추적해 R-74 근접전과 정밀 공대지 타격을 지원한다.',
+      '고해상도 열상 채널이 내장되어 함재기 특유의 제한된 파일런 수를 아끼면서도 주야간 정밀 타격 능력을 보장한다.',
+    ],
+  };
+  WPN_FLAVOR['함재기 어레스팅 & 강화기어'] = {
+    title: '함재기 어레스팅 후크 & 강화 랜딩기어 패키지',
+    sub: '항공모함 착함 전용 고강도 착륙장치·어레스팅 제동·저속 고양력 체계',
+    lines: [
+      '항공모함 비행갑판의 가혹한 무플레어 착함 충격을 버티기 위해 설계된 강화 랜딩기어와 후미 어레스팅 후크 통합 패키지.',
+      '지상 활주로에서도 강하율 허용치가 45% 확대되고 접지 롤 허용 15도 및 테일스트라이크 피치 여유 +3도를 제공하며, 140노트 이하 제동 시 어레스팅 후크 보조 감속이 작동한다.',
+      '220노트 이하 저속 접근 중 기어 또는 플랩 전개 시 함재기 특유의 대면적 고양력 장치가 작동해 양력 +14%와 실속 여유 +4도를 추가 확보한다.',
+    ],
+  };
+}
+
+// 신규 18기체 M3(폭격) 로드아웃 래핑
+const _origLoadoutsOfRole18 = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const k = ac && ac.key;
+  let list = null;
+  if (mission === 3) {
+    if (k === 'a7d') list = [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2] }];
+    else if (k === 'f15e') list = [{ aim9: 0, aim120: 0, aim7: 0, gbu31: 4, sdb: 8 }, { aim9: 0, aim120: 0, aim7: 0, jassm: 2, gbu32: 6 }];
+    else if (k === 'f8e') list = [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] }];
+    else if (k === 'f14d') list = [{ aim9: 0, aim120: 0, aim7: 0, gbu32: 4 }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.45, 0.45, 0.2, 0.2] }];
+    else if (k === 'a4m') list = [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 3, bombArms: [0.45, 0.45, 0.0] }];
+    else if (k === 'a6e') list = [{ aim9: 0, aim120: 0, aim7: 0, gbu32: 8 }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 6, bombArms: [0.6, 0.6, 0.35, 0.35, 0.0, 0.0] }];
+    else if (k === 'su17m4') list = [{ aim9: 0, aim120: 0, aim7: 0, kh29: 2, kab500: 4 }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.4, 0.4] }];
+    else if (k === 'yak38m') list = [{ aim9: 0, aim120: 0, aim7: 0, rockets: 40, rocketKind: 's8kom', kab500: 2 }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.4, 0.4] }];
+    else if (k === 'mig29kr') list = [{ aim9: 0, aim120: 0, aim7: 0, umpk500: 4, kh29: 2 }, { aim9: 0, aim120: 0, aim7: 0, kab500: 4, kh31p: 2 }];
+    else if (k === 'jaguar') list = [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25] }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 3, bombArms: [0.45, 0.45, 0.0] }];
+    else if (k === 'tornado_ids') list = [{ aim9: 0, aim120: 0, aim7: 0, gbu32: 6 }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.45, 0.45, 0.2, 0.2] }];
+    else if (k === 'tornado_gr4') list = [{ aim9: 0, aim120: 0, aim7: 0, taurus: 2, gbu32: 4 }, { aim9: 0, aim120: 0, aim7: 0, scalp: 2, sdb: 8 }];
+    else if (k === 'super_etendard') list = [{ aim9: 0, aim120: 0, aim7: 0, aasm: 4, bomb: 'mk83', bombs: 2, bombArms: [0.4, 0.4] }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.45, 0.45] }];
+    else if (k === 'q5e') list = [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25] }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 3, bombArms: [0.45, 0.45, 0.0] }];
+    else if (k === 'jh7a') list = [{ aim9: 0, aim120: 0, aim7: 0, ls6: 6 }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25] }];
+    else if (k === 'jh7a2') list = [{ aim9: 0, aim120: 0, aim7: 0, ls6: 6, agm: 4 }, { aim9: 0, aim120: 0, aim7: 0, kh31p: 2, ls6: 4 }];
+    else if (k === 'j15') list = [{ aim9: 0, aim120: 0, aim7: 0, ls6: 4, kh31p: 2 }, { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.5, 0.5, 0.25, 0.25] }];
+    else if (k === 'j15t') list = [{ aim9: 0, aim120: 0, aim7: 0, ls6: 6, kh31p: 2 }, { aim9: 0, aim120: 0, aim7: 0, ashm: 2, ls6: 4 }];
+  }
+  const rawList = list || _origLoadoutsOfRole18(ac, mission);
+  if (typeof resolveTreeLoadout === 'function' && Array.isArray(rawList) && typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) {
+    return rawList.map((lo) => resolveTreeLoadout(ac, lo));
+  }
+  return rawList;
+};
+
+// ============================================================================
+// 18. 라팔 공군/해군 분리 · 공백 보강 6기체 + X-02S 스트라이크 와이번 · 신규 실전무장 4종 + B61-13 · 도감 51기체 전면 개편
+// ============================================================================
+
+const X02S_EML_SPEC = {
+  name: 'Arclight EML',
+  charges: 2,
+  twinBarrels: false,
+  barrelOffset: 0,
+  range: 42000,
+  chargeT: 0.45,
+  burstCnt: 1,
+  burstGap: 0.1,
+  cooldown: 11.0,
+  muzzle: 5600,
+  directR: 18,
+  grazeR: 52,
+  directDmg: 420,
+  grazeDmg: 95,
+  assistConeDeg: 32,
+  assistRate: 0.18,
+};
+
+// --- 18.1 신규 7기체 AIRCRAFT 정의 ---
+AIRCRAFT.rafale_m = Object.assign({}, AIRCRAFT.rafale, {
+  key: 'rafale_m',
+  name: 'Rafale M F4',
+  desc: '프랑스 해군 4.5세대 함재 옴니롤 / 강화 착함기어 · 점프스트럿 · RBE2 AESA · AM39 엑조세',
+  emptyLb: 22928, fuelLb: 10360,
+  wetN: 34000 * LBF, dryN: 22600 * LBF,
+  gearH: 2.04,
+  hp: 168,
+  loadouts: [
+    { aim9: 2, aim9Type: 'mica_ir', aim120: 4, aim120Type: 'meteor', aim7: 0 },
+    { aim9: 2, aim9Type: 'mica_ir', aim120: 4, aim120Type: 'meteor', aim7: 0, ashm: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'mica_ir', aim120: 2, aim120Type: 'meteor', aim7: 0, aasm: 6, scalp: 1 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'mica_ir', aim120: 4, aim120Type: 'meteor', aim7: 0, ashm: 2, aasm: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'mica_ir', aim120: 4, aim120Type: 'meteor', aim7: 0, spear3: 4, scalp: 1 },
+  ],
+});
+
+AIRCRAFT.f35b_eur = Object.assign({}, AIRCRAFT.f35b, {
+  key: 'f35b_eur',
+  name: 'F-35B Lightning II (EUR)',
+  desc: '유럽 해군 5세대 STOVL 함재 스텔스기 / 200kt 이하 수직이착륙 · Meteor · MBDA SPEAR 3',
+  hasViff: true,
+  viffMode: 'STOVL_ONLY',
+  viffMaxKt: 200,
+  viffAutoRetractKt: 205,
+  viffAngles: [0, 45, 90],
+  viffRate: 40,
+  ammoNames: { aim9: 'ASRAAM', aim120: 'Meteor' },
+  loadouts: [
+    { aim9: 0, aim120: 4, aim120Type: 'meteor', aim7: 0, gunPod: false },
+    { aim9: 0, aim120: 4, aim120Type: 'meteor', aim7: 0, gunPod: true },
+  ],
+  loadouts2: [
+    { aim9: 0, aim120: 2, aim120Type: 'meteor', aim7: 0, spear3: 8, gunPod: false },
+    { aim9: 0, aim120: 2, aim120Type: 'meteor', aim7: 0, gbu32: 2, gunPod: true },
+  ],
+  loadouts3: [
+    { aim9: 0, aim120: 2, aim120Type: 'meteor', aim7: 0, spear3: 8, gunPod: false },
+  ],
+  loadouts4: [
+    { aim9: 0, aim120: 2, aim120Type: 'meteor', aim7: 0, spear3: 8, gunPod: false },
+  ],
+});
+
+AIRCRAFT.f35a = Object.assign({}, AIRCRAFT.f35c, {
+  key: 'f35a',
+  name: 'F-35A Lightning II',
+  desc: '미 공군 5세대 스텔스 다목적기 / 내장 GAU-22/A 25mm · 9G 기동 · GBU-31/JSOW/SDB',
+  emptyLb: 29098, fuelLb: 18250,
+  wetN: 43000 * LBF, dryN: 28000 * LBF,
+  S: 42.7, cd0: 0.0132, k: 0.094,
+  clA: 0.084 * R2D, aStall: 25 * D2R, clMax: 1.72, maxAoA: 36 * D2R, fcsAoA: 32 * D2R,
+  pr: 60 * D2R, rr: 168 * D2R, yr: 34 * D2R,
+  fcsG: 9.0, structG: 11.4, hp: 152, gearH: 1.82,
+  gun: 180, gunName: 'GAU-22/A 25mm', gunRate: 55, gunDmg: 14, rwrDeg: 1.0,
+  stealthLock: 5000, maws: { range: 7800 }, maxStt: 4, sttPeriphery: 2.9, twsPenalty: 0.28,
+  hasIrst: true, hasTgp: true, tgpName: 'EOTS 내장 광학·레이저',
+  loadouts: [
+    { aim9: 0, aim120: 4, aim7: 0 },
+    { aim9: 0, aim120: 6, aim7: 0 },
+  ],
+  loadouts2: [
+    { aim9: 0, aim120: 2, aim7: 0, jsow: 2 },
+    { aim9: 0, aim120: 2, aim7: 0, gbu31: 2 },
+    { aim9: 0, aim120: 2, aim7: 0, sdb: 8 },
+  ],
+  loadouts3: [
+    { aim9: 0, aim120: 2, aim7: 0, jsow: 2 },
+  ],
+  loadouts4: [
+    { aim9: 0, aim120: 2, aim7: 0, aargm: 2 },
+    { aim9: 0, aim120: 2, aim7: 0, jsow: 2 },
+  ],
+});
+
+AIRCRAFT.yak141 = {
+  key: 'yak141',
+  name: 'Yak-141 Freestyle',
+  desc: '러시아 4세대 초음속 함재 STOVL 전투기 / R-79V-300 추력편향 · 200kt 이하 수직이착륙 · R-77',
+  emptyLb: 25680, fuelLb: 9700,
+  wetN: 34170 * LBF, dryN: 24200 * LBF,
+  stovlMaxN: 42200 * LBF,
+  burnDry: (0.76 * 24200 / 3600) * 0.78, abMul: 2.9,
+  S: 31.7, cd0: 0.0188, k: 0.095,
+  clA: 0.086 * R2D, aStall: 23 * D2R, clMax: 1.64, maxAoA: 30 * D2R, fcsAoA: 26 * D2R,
+  pr: 58 * D2R, rr: 168 * D2R, yr: 34 * D2R,
+  fcsG: 8.0, structG: 10.8, hp: 162, gearH: 1.98,
+  gun: 120, gunName: 'GSh-30-1 30mm', gunRate: 28, gunDmg: 22, rwrDeg: 1.6,
+  maxStt: 4, sttPeriphery: 2.8, twsPenalty: 0.42,
+  hasIrst: true, hasTgp: false,
+  hasViff: true,
+  viffMode: 'STOVL_ONLY',
+  viffMaxKt: 200,
+  viffAutoRetractKt: 205,
+  viffAngles: [0, 45, 90],
+  viffRate: 45,
+  ammoNames: { aim9: 'R-73', aim120: 'R-77', aim7: 'R-27R' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'r73', aim120: 4, aim120Type: 'r77_1', aim7: 0 },
+    { aim9: 2, aim9Type: 'r73', aim120: 2, aim120Type: 'r77_1', aim7: 0, ashm: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'r73', aim120: 2, aim120Type: 'r77_1', aim7: 0, kh31p: 2, kab500: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'r73', aim120: 2, aim120Type: 'r77_1', aim7: 0, ashm: 2, kh31p: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'r73', aim120: 2, aim120Type: 'r77_1', aim7: 0, kh31p: 2, umpk500: 2 },
+  ],
+};
+
+AIRCRAFT.su30sm2 = {
+  key: 'su30sm2',
+  name: 'Su-30SM2',
+  desc: '러시아 4.5세대 복좌 다목적 중전투기 / AL-41F-1S 3D TVC · Irbis-E · 카나드 초고기동',
+  emptyLb: 41450, fuelLb: 20720,
+  wetN: 63900 * LBF, dryN: 38800 * LBF,
+  burnDry: (0.72 * 38800 / 3600) * 0.78, abMul: 3.0,
+  S: 62.0, cd0: 0.0184, k: 0.090,
+  clA: 0.094 * R2D, aStall: 29 * D2R, clMax: 1.94, maxAoA: 44 * D2R, fcsAoA: 37 * D2R,
+  pr: 68 * D2R, rr: 174 * D2R, yr: 42 * D2R,
+  fcsG: 9.2, structG: 12.6, hp: 186, gearH: 2.12,
+  gun: 150, gunName: 'GSh-30-1 30mm', gunRate: 28, gunDmg: 22, rwrDeg: 1.2,
+  maxStt: 6, sttPeriphery: 3.6, twsPenalty: 0.32,
+  hasIrst: true, hasTgp: true, tgpName: 'OLS-30M 광학·열상 추적',
+  maws: { range: 8200 },
+  tvc: { g: 7.0, gNeg: 3.5, gYaw: 3.0, drag: 0.065 },
+  ammoNames: { aim9: 'R-74', aim120: 'R-77-1', aim7: 'R-27ER' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'r74', aim120: 6, aim120Type: 'r77_1', aim7: 0 },
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77_1', aim7: 0, r37m: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77_1', aim7: 0, kh59: 2, umpk500: 4 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77_1', aim7: 0, ashm: 2, kh31p: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'r74', aim120: 4, aim120Type: 'r77_1', aim7: 0, kh31p: 4, umpk500: 4 },
+  ],
+};
+
+AIRCRAFT.j35 = {
+  key: 'j35',
+  name: 'J-35 Gyrfalcon',
+  desc: '중국 5세대 EMALS 함재 스텔스 전투기 / 쌍발 초음속 · 내부무장창 · PL-15 · AESA',
+  emptyLb: 32400, fuelLb: 18400,
+  wetN: 52800 * LBF, dryN: 34200 * LBF,
+  burnDry: (0.72 * 34200 / 3600) * 0.78, abMul: 2.9,
+  S: 48.6, cd0: 0.0135, k: 0.092,
+  clA: 0.088 * R2D, aStall: 26 * D2R, clMax: 1.78, maxAoA: 37 * D2R, fcsAoA: 33 * D2R,
+  pr: 62 * D2R, rr: 172 * D2R, yr: 36 * D2R,
+  fcsG: 9.0, structG: 11.8, hp: 164, gearH: 1.98,
+  gun: 180, gunName: 'Type 23-3 23mm', gunRate: 54, gunDmg: 16, rwrDeg: 1.1,
+  stealthLock: 6800, maws: { range: 8200 }, maxStt: 6, sttPeriphery: 3.4, twsPenalty: 0.28,
+  hasIrst: true, hasTgp: true, tgpName: 'EOTS-86 내장 광학·레이저',
+  supercruise: true,
+  ammoNames: { aim9: 'PL-10', aim120: 'PL-15' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 6, aim120Type: 'pl15', aim7: 0 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ls6: 4 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ls6: 4, kh31p: 2 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ls6: 4, kh31p: 2 },
+  ],
+};
+
+const X02S_LOADOUTS = [
+  { aim9: 4, aim9Type: 'aim9', aim120: 8, aim120Type: 'darkfire', aim7: 0, ashm: 4, hasRailgun: true, railgunSpec: X02S_EML_SPEC },
+  { aim9: 4, aim9Type: 'aim9', aim120: 8, aim120Type: 'darkfire', aim7: 0, hasRailgun: true, railgunSpec: X02S_EML_SPEC },
+];
+
+AIRCRAFT.x02s = {
+  key: 'x02s',
+  name: 'X-02S Strike Wyvern',
+  desc: '6세대 스위치블레이드 전진익 슈퍼기 / Arclight EML · Darkfire BVRAAM · Starfire ASM',
+  emptyLb: 34200, fuelLb: 22400,
+  wetN: 88000 * LBF, dryN: 58000 * LBF,
+  burnDry: (0.64 * 58000 / 3600) * 0.72, abMul: 2.6,
+  S: 54.0, cd0: 0.0118, k: 0.082,
+  clA: 0.098 * R2D, aStall: 32 * D2R, clMax: 2.08, maxAoA: 52 * D2R, fcsAoA: 42 * D2R,
+  pr: 76 * D2R, rr: 196 * D2R, yr: 46 * D2R,
+  fcsG: 14.0, structG: 20.0, hp: 195, gearH: 1.96,
+  gun: 800, gunName: 'M61A2 20mm', gunRate: 100, gunDmg: 10, rwrDeg: 0.6,
+  stealthLock: 4500, maws: { range: 11000 }, maxStt: 6, sttPeriphery: 4.0, twsPenalty: 0.18,
+  supercruise: true,
+  hasIrst: true, hasTgp: true, tgpName: 'Erusean 전방위 광학·레이저 사통',
+  tvc: { g: 9.5, gNeg: 5.5, gYaw: 4.5, drag: 0.04 },
+  hasRailgun: true,
+  railgunSpec: X02S_EML_SPEC,
+  ammoNames: { aim9: 'AIM-9X', aim120: 'Darkfire BVRAAM' },
+  loadouts: X02S_LOADOUTS,
+  loadouts2: X02S_LOADOUTS,
+  loadouts3: X02S_LOADOUTS,
+  loadouts4: X02S_LOADOUTS,
+};
+
+// --- 18.2 7기체 전투·물리·센서·기동 레지스트리 등록 ---
+if (typeof BFM_PROFILE !== 'undefined') {
+  BFM_PROFILE.rafale_m = { rateScore: 9.3, radiusScore: 9.4, energyScore: 8.8, cornerSpd: 198, style: 'BALANCED' };
+  BFM_PROFILE.f35b_eur = { rateScore: 7.7, radiusScore: 8.6, energyScore: 8.0, cornerSpd: 194, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.f35a     = { rateScore: 8.4, radiusScore: 8.9, energyScore: 8.6, cornerSpd: 204, style: 'BALANCED' };
+  BFM_PROFILE.yak141   = { rateScore: 8.0, radiusScore: 8.3, energyScore: 8.2, cornerSpd: 202, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.su30sm2  = { rateScore: 9.1, radiusScore: 9.6, energyScore: 9.0, cornerSpd: 198, style: 'ONE_CIRCLE' };
+  BFM_PROFILE.j35      = { rateScore: 8.9, radiusScore: 9.1, energyScore: 9.0, cornerSpd: 206, style: 'BALANCED' };
+  BFM_PROFILE.x02s     = { rateScore: 9.9, radiusScore: 10.0, energyScore: 9.9, cornerSpd: 218, style: 'ONE_CIRCLE' };
+}
+
+if (typeof AIRCRAFT_RWR !== 'undefined') {
+  AIRCRAFT_RWR.rafale_m = { type: 'DIGITAL', model: 'SPECTRA M', short: 'SPECTRA', evasionTier: 3 };
+  AIRCRAFT_RWR.f35b_eur = { type: 'DIGITAL', model: 'AN/ASQ-239 Barracuda', short: 'ASQ-239', evasionTier: 3 };
+  AIRCRAFT_RWR.f35a     = { type: 'DIGITAL', model: 'AN/ASQ-239 Barracuda', short: 'ASQ-239', evasionTier: 3 };
+  AIRCRAFT_RWR.yak141   = { type: 'SPO15',   model: 'SPO-15LM Beryoza', short: 'SPO-15', evasionTier: 2 };
+  AIRCRAFT_RWR.su30sm2  = { type: 'DIGITAL', model: 'L150-30 Pastel', short: 'L150-30', evasionTier: 3 };
+  AIRCRAFT_RWR.j35      = { type: 'DIGITAL', model: 'KG-900 ESM/RWR', short: 'KG-900', evasionTier: 3 };
+  AIRCRAFT_RWR.x02s     = { type: 'DIGITAL', model: 'EASA-X02 Omnispectrum', short: 'OMNI-EW', evasionTier: 4 };
+}
+
+if (typeof AIRCRAFT_CLASS !== 'undefined') {
+  if (AIRCRAFT_CLASS.rafale) AIRCRAFT_CLASS.rafale.sub = '옴니롤 공군';
+  if (AIRCRAFT_CLASS.rafale_f5) AIRCRAFT_CLASS.rafale_f5.sub = '옴니롤 공군 F5';
+  AIRCRAFT_CLASS.rafale_m = { cat: 'MULTIROLE', sub: '함재 옴니롤' };
+  AIRCRAFT_CLASS.f35b_eur = { cat: 'MULTIROLE', sub: '함재 STOVL' };
+  AIRCRAFT_CLASS.f35a     = { cat: 'MULTIROLE', sub: '공군 스텔스' };
+  AIRCRAFT_CLASS.yak141   = { cat: 'FIGHTER',   sub: '함재 초음속 STOVL' };
+  AIRCRAFT_CLASS.su30sm2  = { cat: 'MULTIROLE', sub: '복좌 TVC 다목적' };
+  AIRCRAFT_CLASS.j35      = { cat: 'MULTIROLE', sub: '함재 EMALS 스텔스' };
+  AIRCRAFT_CLASS.x02s     = { cat: 'SPECIAL',   sub: '가변 전진익 6세대' };
+}
+
+if (typeof ENERGY_FIGHT_PROFILE !== 'undefined') {
+  ENERGY_FIGHT_PROFILE.rafale_m = { style: 'CANARD_AGILE', turnDragMul: 0.90, diveAccMul: 1.05, zoomClimbGravityMul: 0.95, highAlphaLiftBonus: 1.08, highAltRetention: 0.14, highAltCap: 1.12 };
+  ENERGY_FIGHT_PROFILE.f35b_eur = { style: 'STEALTH_BAL',  turnDragMul: 0.95, diveAccMul: 1.03, zoomClimbGravityMul: 0.96, highAlphaLiftBonus: 1.07, highAltRetention: 0.14, highAltCap: 1.12 };
+  ENERGY_FIGHT_PROFILE.f35a     = { style: 'STEALTH_BAL',  turnDragMul: 0.92, diveAccMul: 1.06, zoomClimbGravityMul: 0.94, highAlphaLiftBonus: 1.09, highAltRetention: 0.16, highAltCap: 1.14 };
+  ENERGY_FIGHT_PROFILE.yak141   = { style: 'STOVL_SUP',    turnDragMul: 0.96, diveAccMul: 1.05, zoomClimbGravityMul: 0.95, highAlphaLiftBonus: 1.05, highAltRetention: 0.12, highAltCap: 1.10 };
+  ENERGY_FIGHT_PROFILE.su30sm2  = { style: 'TVC_ALPHA',    turnDragMul: 0.89, diveAccMul: 1.07, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.13, highAltRetention: 0.18, highAltCap: 1.16 };
+  ENERGY_FIGHT_PROFILE.j35      = { style: 'STEALTH_BAL',  turnDragMul: 0.90, diveAccMul: 1.08, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.10, highAltRetention: 0.20, highAltCap: 1.18 };
+  ENERGY_FIGHT_PROFILE.x02s     = { style: 'EXP_TOTAL',    turnDragMul: 0.82, diveAccMul: 1.18, zoomClimbGravityMul: 0.82, highAlphaLiftBonus: 1.18, highAltRetention: 0.34, highAltCap: 1.26 };
+}
+
+if (typeof RSS_PROFILE !== 'undefined') {
+  RSS_PROFILE.rafale_m = { pitchBoost: 1.13, aoaMargin: 3.5, fcsAssist: 1.15 };
+  RSS_PROFILE.f35b_eur = { pitchBoost: 1.09, aoaMargin: 3.0, fcsAssist: 1.12 };
+  RSS_PROFILE.f35a     = { pitchBoost: 1.12, aoaMargin: 3.5, fcsAssist: 1.15 };
+  RSS_PROFILE.yak141   = { pitchBoost: 1.06, aoaMargin: 2.0, fcsAssist: 1.08 };
+  RSS_PROFILE.su30sm2  = { pitchBoost: 1.16, aoaMargin: 4.5, fcsAssist: 1.16 };
+  RSS_PROFILE.j35      = { pitchBoost: 1.13, aoaMargin: 3.8, fcsAssist: 1.16 };
+  RSS_PROFILE.x02s     = { pitchBoost: 1.26, aoaMargin: 7.0, fcsAssist: 1.28 };
+}
+
+if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+  SPEED_AGILITY_PROFILE.rafale_m = { band: 'MID',  label: '함재 카나드 델타 전대역 옴니롤 선회', optKt: 390, bandHalfKt: 100, peakMul: 1.27, lowFloor: 0.94, highFloor: 0.91, dragRelief: 0.19 };
+  SPEED_AGILITY_PROFILE.f35b_eur = { band: 'LOW',  label: '함재 STOVL 저속 고받음각 정밀 기동', optKt: 365, bandHalfKt: 94,  peakMul: 1.22, lowFloor: 0.93, highFloor: 0.84, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.f35a     = { band: 'MID',  label: '공군 스텔스 9G 고받음각 균형 선회', optKt: 395, bandHalfKt: 100, peakMul: 1.25, lowFloor: 0.93, highFloor: 0.90, dragRelief: 0.18 };
+  SPEED_AGILITY_PROFILE.yak141   = { band: 'MID',  label: '초음속 함재 STOVL 고속 가속·중속 선회', optKt: 405, bandHalfKt: 96,  peakMul: 1.21, lowFloor: 0.86, highFloor: 0.89, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.su30sm2  = { band: 'LOW',  label: '카나드·3D TVC 초저속 고받음각 원서클', optKt: 380, bandHalfKt: 98,  peakMul: 1.29, lowFloor: 0.97, highFloor: 0.90, dragRelief: 0.20 };
+  SPEED_AGILITY_PROFILE.j35      = { band: 'MID',  label: 'EMALS 함재 쌍발 스텔스 전속도 균형', optKt: 405, bandHalfKt: 102, peakMul: 1.27, lowFloor: 0.94, highFloor: 0.92, dragRelief: 0.20 };
+  SPEED_AGILITY_PROFILE.x02s     = { band: 'MID',  label: '가변 전진익 저속 초선회·고속 초순항 전환', optKt: 425, bandHalfKt: 120, peakMul: 1.36, lowFloor: 0.99, highFloor: 0.98, dragRelief: 0.26 };
+}
+
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.rafale_m = { thrUp: 0.72, thrDn: 0.74, sbIn: 1.50, sbOut: 2.36, desc: 'M88-2 디지털 FADEC 쌍발과 함재 저속 정밀 스로틀 제어' };
+  THROTTLE_AIRBRAKE_PROFILE.f35b_eur = { thrUp: 0.70, thrDn: 0.72, sbIn: 1.46, sbOut: 2.30, desc: 'F135-PW-600 리프트팬 STOVL 통합 추진 제어' };
+  THROTTLE_AIRBRAKE_PROFILE.f35a     = { thrUp: 0.74, thrDn: 0.76, sbIn: 1.52, sbOut: 2.38, desc: 'F135-PW-100 고추력 단발 터보팬과 디지털 추력·공력 제동' };
+  THROTTLE_AIRBRAKE_PROFILE.yak141   = { thrUp: 0.62, thrDn: 0.66, sbIn: 1.36, sbOut: 2.18, desc: 'R-79V-300 애프터버너 추력편향 엔진과 전방 리프트젯 통합 제어' };
+  THROTTLE_AIRBRAKE_PROFILE.su30sm2  = { thrUp: 0.72, thrDn: 0.75, sbIn: 1.50, sbOut: 2.38, desc: 'AL-41F-1S 디지털 3D TVC 쌍발 터보팬과 대형 등면 에어브레이크' };
+  THROTTLE_AIRBRAKE_PROFILE.j35      = { thrUp: 0.74, thrDn: 0.76, sbIn: 1.52, sbOut: 2.40, desc: 'WS-19 계열 쌍발 고추력 터보팬과 EMALS 함재 디지털 스로틀' };
+  THROTTLE_AIRBRAKE_PROFILE.x02s     = { thrUp: 0.90, thrDn: 0.92, sbIn: 1.85, sbOut: 2.95, desc: '2차원 추력편향 초순항 쌍발 엔진과 가변 전진익 공력 제동' };
+}
+
+if (typeof RADAR_PROFILE !== 'undefined') {
+  RADAR_PROFILE.rafale_m = { gen: 'AESA', radar: 'Thales RBE2 AA AESA', detRangeM: 150000, lockRangeM: 118000, fovDeg: 70, lookDownMul: 0.98, stealthDetMul: 1.28, lpi: true,  noTws: false, notchGateMs: 13, notchBlockT: 1.2 };
+  RADAR_PROFILE.f35b_eur = { gen: 'AESA', radar: 'AN/APG-81 AESA',      detRangeM: 162000, lockRangeM: 128000, fovDeg: 72, lookDownMul: 0.99, stealthDetMul: 1.38, lpi: true,  noTws: false, notchGateMs: 11, notchBlockT: 1.0 };
+  RADAR_PROFILE.f35a     = { gen: 'AESA', radar: 'AN/APG-81 AESA',      detRangeM: 168000, lockRangeM: 134000, fovDeg: 72, lookDownMul: 0.99, stealthDetMul: 1.40, lpi: true,  noTws: false, notchGateMs: 10, notchBlockT: 1.0 };
+  RADAR_PROFILE.yak141   = { gen: 'MECH', radar: 'Zhuk Slot-Array',     detRangeM: 102000, lockRangeM: 76000,  fovDeg: 60, lookDownMul: 0.92, stealthDetMul: 1.02, lpi: false, noTws: false, notchGateMs: 28, notchBlockT: 1.9 };
+  RADAR_PROFILE.su30sm2  = { gen: 'PESA', radar: 'N035 Irbis-E PESA',   detRangeM: 174000, lockRangeM: 138000, fovDeg: 74, lookDownMul: 0.97, stealthDetMul: 1.28, lpi: false, noTws: false, notchGateMs: 15, notchBlockT: 1.3 };
+  RADAR_PROFILE.j35      = { gen: 'AESA', radar: 'Type 1475M AESA',     detRangeM: 168000, lockRangeM: 132000, fovDeg: 72, lookDownMul: 0.99, stealthDetMul: 1.36, lpi: true,  noTws: false, notchGateMs: 11, notchBlockT: 1.0 };
+  RADAR_PROFILE.x02s     = { gen: 'AESA', radar: 'EASA-X02 6G AESA',    detRangeM: 210000, lockRangeM: 168000, fovDeg: 82, lookDownMul: 1.00, stealthDetMul: 1.55, lpi: true,  noTws: false, notchGateMs: 7,  notchBlockT: 0.7 };
+}
+
+if (typeof AIRCRAFT_DATALINK !== 'undefined') {
+  AIRCRAFT_DATALINK.rafale_m = 'LINK16';
+  AIRCRAFT_DATALINK.f35b_eur = 'MADL';
+  AIRCRAFT_DATALINK.f35a     = 'MADL';
+  AIRCRAFT_DATALINK.yak141   = 'TKS2';
+  AIRCRAFT_DATALINK.su30sm2  = 'TKS2';
+  AIRCRAFT_DATALINK.j35      = 'CHN_DL';
+  AIRCRAFT_DATALINK.x02s     = 'MADL';
+}
+
+if (typeof AIRCRAFT_WING_TYPE !== 'undefined') {
+  AIRCRAFT_WING_TYPE.rafale_m = 'CANARD_DELTA';
+  AIRCRAFT_WING_TYPE.f35b_eur = 'TRAPEZOIDAL';
+  AIRCRAFT_WING_TYPE.f35a     = 'TRAPEZOIDAL';
+  AIRCRAFT_WING_TYPE.yak141   = 'SWEPT_WING';
+  AIRCRAFT_WING_TYPE.su30sm2  = 'CANARD_DELTA';
+  AIRCRAFT_WING_TYPE.j35      = 'TRAPEZOIDAL';
+  AIRCRAFT_WING_TYPE.x02s     = 'FORWARD_SWEPT';
+}
+
+if (typeof SUBSYS_SPEC !== 'undefined' && Array.isArray(SUBSYS_SPEC.singleEngineAc)) {
+  for (const k of ['f35a', 'f35b_eur', 'yak141']) {
+    if (!SUBSYS_SPEC.singleEngineAc.includes(k)) SUBSYS_SPEC.singleEngineAc.push(k);
+  }
+}
+if (typeof TFR_SPEC !== 'undefined' && Array.isArray(TFR_SPEC.capableAc)) {
+  for (const k of ['rafale_m', 'x02s']) {
+    if (!TFR_SPEC.capableAc.includes(k)) TFR_SPEC.capableAc.push(k);
+  }
+}
+if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc)) {
+  for (const k of ['f35a', 'f35b_eur', 'j35', 'x02s']) {
+    if (!STORES.internalAc.includes(k)) STORES.internalAc.push(k);
+  }
+}
+if (typeof ZERO_CONTROL_LAG_AC !== 'undefined' && !ZERO_CONTROL_LAG_AC.includes('x02s')) {
+  ZERO_CONTROL_LAG_AC.push('x02s');
+}
+if (typeof ACE_PLAYABLE !== 'undefined') {
+  ACE_PLAYABLE.x02s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+}
+if (typeof UNLOCKS !== 'undefined') {
+  UNLOCKS.x02s = false;
+}
+if (typeof SIGNATURE_MANEUVER_SPECS !== 'undefined') {
+  if (SIGNATURE_MANEUVER_SPECS.SIG_COBRA && !SIGNATURE_MANEUVER_SPECS.SIG_COBRA.aircraft.includes('su30sm2')) {
+    SIGNATURE_MANEUVER_SPECS.SIG_COBRA.aircraft.push('su30sm2', 'x02s');
+  }
+  if (SIGNATURE_MANEUVER_SPECS.SIG_JTURN && !SIGNATURE_MANEUVER_SPECS.SIG_JTURN.aircraft.includes('x02s')) {
+    SIGNATURE_MANEUVER_SPECS.SIG_JTURN.aircraft.push('x02s', 'su30sm2');
+  }
+  if (SIGNATURE_MANEUVER_SPECS.SIG_DELTA_SNAP && !SIGNATURE_MANEUVER_SPECS.SIG_DELTA_SNAP.aircraft.includes('rafale_m')) {
+    SIGNATURE_MANEUVER_SPECS.SIG_DELTA_SNAP.aircraft.push('rafale_m');
+  }
+  if (SIGNATURE_MANEUVER_SPECS.SIG_PIROUETTE && !SIGNATURE_MANEUVER_SPECS.SIG_PIROUETTE.aircraft.includes('f35a')) {
+    SIGNATURE_MANEUVER_SPECS.SIG_PIROUETTE.aircraft.push('f35a', 'f35b_eur', 'j35', 'yak141');
+  }
+}
+
+// --- 18.3 미션 5.5(B61 EAM) vs 일반전(B61-13) 분리 및 신규 7기체 M3 로드아웃 래핑 ---
+const _origLoadoutsOfWave18 = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const k = ac && ac.key;
+  if (k === 'f35c_nuke') {
+    if (mission === 4.5 || mission === 5.5) return B61_LOADOUT;
+    return B61_13_LOADOUT;
+  }
+  let list = null;
+  if (mission === 3) {
+    if (k === 'rafale_m') list = [{ aim9: 0, aim120: 0, aim7: 0, aasm: 6, scalp: 1 }, { aim9: 0, aim120: 0, aim7: 0, spear3: 4, aasm: 4 }];
+    else if (k === 'f35b_eur') list = [{ aim9: 0, aim120: 0, aim7: 0, spear3: 8 }, { aim9: 0, aim120: 0, aim7: 0, gbu32: 2 }];
+    else if (k === 'f35a') list = [{ aim9: 0, aim120: 0, aim7: 0, gbu31: 2 }, { aim9: 0, aim120: 0, aim7: 0, jsow: 2 }, { aim9: 0, aim120: 0, aim7: 0, sdb: 8 }];
+    else if (k === 'yak141') list = [{ aim9: 0, aim120: 0, aim7: 0, kab500: 4 }, { aim9: 0, aim120: 0, aim7: 0, umpk500: 4 }];
+    else if (k === 'su30sm2') list = [{ aim9: 0, aim120: 0, aim7: 0, kh59: 2, umpk500: 4 }, { aim9: 0, aim120: 0, aim7: 0, kab500: 6 }];
+    else if (k === 'j35') list = [{ aim9: 0, aim120: 0, aim7: 0, ls6: 4 }, { aim9: 0, aim120: 0, aim7: 0, ls6: 4, kh31p: 2 }];
+    else if (k === 'x02s') list = [{ aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'darkfire', aim7: 0, ashm: 4, hasRailgun: true, railgunSpec: X02S_EML_SPEC }];
+  }
+  const rawList = list || _origLoadoutsOfWave18(ac, mission);
+  if (typeof resolveTreeLoadout === 'function' && Array.isArray(rawList) && typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) {
+    return rawList.map((lo) => resolveTreeLoadout(ac, lo));
+  }
+  return rawList;
+};
+
+// --- 18.4 도감 51기체 군사 항공 백과사전 전면 개편 (4문단 · 외부 괄호 금지 · 메타 표현 제거 · 별칭 마무리) ---
+AC_FLAVOR.mirage3 = [
+  '프랑스 다소 항공이 1950년대 후반 완성한 유럽 최초의 마하 2급 무미익 델타익 요격기 Mirage IIIE.',
+  'SNECMA Atar 9C 터보젯 엔진과 60도 후퇴각 순수 델타익의 조합으로 고고도 고속 요격과 저고도 고속 침투 양면에서 뛰어난 가속력을 발휘한다.',
+  '쌍발 DEFA 552 30mm 리볼버 기관포와 Matra R.530 및 Magic 근접 미사일을 운용하며 중동전과 포클랜드 해전 등 수많은 실전에서 검증되었다.',
+  '유럽 델타익 전투기 계보의 원형이자 고고도 요격의 아이콘, 「신기루」.',
+];
+
+AC_FLAVOR.m2000 = [
+  '다소 항공이 무미익 델타익에 디지털 플라이 바이 와이어 제어와 정적 불안정 설계를 결합해 탄생시킨 4세대 다목적 전투기 Mirage 2000-5F.',
+  'Thales RDY 다기능 펄스도플러 레이더와 MICA EM 및 MICA IR 공대공 미사일 통합으로 다표적 동시 교전 능력과 폭발적인 순간선회율을 양립했다.',
+  '고고도 마하 2.2 고속 요격에서 저속 고받음각 원서클 선회까지 민첩하게 전환하며 프랑스 공군과 여러 우방국 방공의 주축을 담당한다.',
+  '우아한 순수 델타익으로 하늘을 가르는 프랑스의 검, 「미라주 2000」.',
+];
+
+AC_FLAVOR.rafale = [
+  '프랑스 공군의 제공·정찰·종심타격·핵억지 임무를 단일 플랫폼에 통합한 4.5세대 옴니롤 공군 전투기 Rafale C F4.',
+  '근접 결합 카나드 델타익과 SNECMA M88-2 쌍발 엔진, Thales RBE2 AA AESA 레이더와 SPECTRA 전자전 체계를 결합해 모든 고도와 속도 영역에서 압도적 생존성을 확보했다.',
+  '초장거리 Meteor 공대공 미사일과 SCALP-EG 순항미사일, AASM 해머 유도폭탄, 기체 내장 GIAT 30M 791 고속 리볼버 기관포를 유연하게 운용한다.',
+  '지상 기지에서 출격해 전 영역 임무를 홀로 완결하는 프랑스 공군의 자존심, 「돌풍」.',
+];
+
+AC_FLAVOR.rafale_f5 = [
+  '2030년대 고위험 방공망 돌파와 유무인 복합전투를 겨냥해 항전과 추진, 무장 체계를 전면 쇄신한 프랑스 공군 4.5+세대 진화형 Rafale C F5.',
+  '차세대 고출력 RBE2 XG 레이더와 진화된 SPECTRA 능동 방어 체계, 강화된 M88 개량형 엔진을 통해 장거리 탐지와 저피탐 침투 생존력을 크게 끌어올렸다.',
+  '장거리 Meteor BVR 교전과 SCALP-EG·AASM·SPEAR 3 정밀 스탠드오프 타격을 고밀도 데이터링크와 결합해 전장 지배력을 극대화한다.',
+  '유럽 차세대 공군력이 완성되기 전까지 하늘의 패권을 지키는 최강의 진화형, 「슈퍼 라팔」.',
+];
+
+AC_FLAVOR.rafale_m = [
+  '샤를 드 골 원자력 항공모함의 좁은 비행갑판과 증기식 캐터펄트 사출에 최적화해 재설계된 프랑스 해군 4.5세대 함재 옴니롤 전투기 Rafale M F4.',
+  '전방 노즈기어 점프스트럿과 고강도 어레스팅 후크, 강화 착함 구조를 탑재해 거친 해상 기상에서도 안정적인 발착함을 수행한다.',
+  '공군형과 동일한 RBE2 AA AESA 레이더와 SPECTRA 전자전 체계에 더해 AM39 엑조세 대함미사일과 Meteor·AASM을 통합해 원양 함대방공과 해상타격을 겸한다.',
+  '지중해와 인도·태평양의 파도를 가르는 프랑스 해군 항공대의 첨병, 「해상의 돌풍」.',
+];
+
+AC_FLAVOR.jaguar = [
+  '영국과 프랑스가 공동 개발해 냉전기 유럽 전술타격과 근접항공지원의 주축을 맡은 3세대 쌍발 저공 공격기 SEPECAT Jaguar GR.1.',
+  'Adour 쌍발 터보팬 엔진과 험지 활주로 운용을 염두에 둔 고강도 이중차륜 랜딩기어, 쌍발 ADEN 30mm 기관포로 실전적 야전 내구성을 갖췄다.',
+  '주익 상면 오버윙 파일런에 AIM-9 자위 미사일을 탑재해 하부 무장창과 파일런을 온전히 폭탄과 로켓 타격에 할애하는 독창적 설계를 자랑한다.',
+  '낮은 고도로 전선을 돌파해 적 기갑부대를 강타하는 영불 합작의 맹수, 「재규어」.',
+];
+
+AC_FLAVOR.tornado_ids = [
+  '영국·독일·이탈리아 3국이 공동 개발해 냉전기 바르샤바 조약군 방공망 초저공 돌파를 위해 탄생한 4세대 가변후퇴익 전폭기 Panavia Tornado IDS.',
+  '25도에서 67도까지 변하는 가변익과 자동 지형추적 레이더 TFR을 결합해 산악과 평야 지면 바로 위를 초음속에 가까운 속도로 비행한다.',
+  'RB199 쌍발 터보팬의 역추력 버킷과 쌍발 Mauser BK-27 27mm 기관포, 대량의 정밀유도폭탄과 대레이더 무장으로 종심 타격 교리를 구현했다.',
+  '레이더 음영 속 지표면을 스치며 적 심장부를 꿰뚫는 유럽의 폭풍, 「토네이도」.',
+];
+
+AC_FLAVOR.tornado_gr4 = [
+  '토네이도 IDS에 AN/AAQ-28 LITENING III 타게팅포드와 디지털 글래스 콕핏, 장거리 스탠드오프 무장을 통합해 완성한 4.5세대 정밀타격 결정판 Tornado GR.4.',
+  '초저공 TFR 침투 능력을 그대로 유지하면서도 원거리에서 TAURUS KEPD 350과 SCALP-EG 순항미사일, MBDA SPEAR 3 활공미사일을 정밀 발사한다.',
+  '걸프전 이후 이라크·아프가니스탄·리비아 등 수십 년간의 실전에서 영국 공군의 가장 신뢰받는 전천후 타격 전력으로 활약했다.',
+  '전천후 초저공 침투와 장거리 정밀타격의 정수를 계승한 영국 공군의 거인, 「통카」.',
+];
+
+AC_FLAVOR.super_etendard = [
+  '프랑스 다소 항공이 함재 해상타격 임무에 특화해 완성한 4세대 아음속 함재 공격기 Super Étendard.',
+  '1982년 포클랜드 해전에서 해수면을 스치는 초저공 침투와 AM39 엑조세 대함미사일 기습으로 현대 해군 방공 교리를 근본적으로 바꾸어 놓았다.',
+  'Anemone 해상 수색 레이더와 쌍발 DEFA 553 30mm 기관포, AASM 정밀유도무장을 운용하며 항공모함 갑판에서 안정적인 저속 접근 성능을 발휘한다.',
+  '파도 끝을 스치며 대형 구축함을 침몰시킨 대함전의 전설, 「수페르 에탕다르」.',
+];
+
+AC_FLAVOR.harrier_gr3 = [
+  '영국 호커 시들리가 세계 최초로 실용화한 아음속 수직·단거리 이착륙 공격기 Hawker Siddeley Harrier GR.3.',
+  '단일 Rolls-Royce Pegasus 터보팬의 4개 회전 노즐을 비행 중에도 자유롭게 꺾는 VIFF 추력편향으로 공중 급감속과 야전 분산 기지 운용을 실현했다.',
+  '기수 레이저 측거기와 쌍발 ADEN 30mm 포드, 자유낙하 폭탄과 로켓을 탑재하고 포클랜드 해전에서 험난한 지상 지원 임무를 완수했다.',
+  '활주로 없이 전장의 숲과 갑판 어디서나 솟아오르는 수직이착륙의 개척자, 「점프 제트」.',
+];
+
+AC_FLAVOR.harrier_na = [
+  '영국 해군 경항공모함 함대방공을 위해 해리어에 Blue Fox 해상·공대공 레이더와 높은 버블 캐노피를 통합한 4세대 함재 STOVL 전투기 Sea Harrier FRS.1.',
+  '포클랜드 해전에서 아르헨티나 공군의 초음속 미라주와 스카이호크 편대를 상대로 공중전 무패 기록을 세우며 아음속 함재기의 한계를 뒤엎었다.',
+  '페가수스 4노즐 VIFF 공중 급감속과 전방위 AIM-9L 사이드와인더의 조합으로 근접 도그파이트에서 적 추격기를 단숨에 역전시킨다.',
+  '남대서양의 거친 폭풍 속에서 영국 함대를 지켜낸 전설의 함재기, 「샤르」.',
+];
+
+AC_FLAVOR.harrier2p = [
+  '영국과 미국이 합작해 탄소복합재 대형 주익과 AN/APG-65 다기능 레이더, 야간 열상 항전을 통합한 해리어 계보의 최종 완성형 AV-8B Harrier II Plus.',
+  'AIM-120 AMRAAM 시계외 교전 능력과 LITENING 타게팅포드, JDAM·매버릭·사이드암 대레이더 무장을 한 기체에 담아 진정한 다목적 STOVL 전력으로 거듭났다.',
+  '실전 VIFF 공중 추력편향과 강습상륙함 운용 능력을 유지한 채 현대 네트워크 전장에서 제공과 정밀 근접지원을 동시에 수행한다.',
+  '수직이착륙 공격기 시대의 마지막을 화려하게 장식한 만능 전사, 「나이트 어택 해리어」.',
+];
+
+AC_FLAVOR.f35a_eur = [
+  '영국·이탈리아·네덜란드·노르웨이 등 유럽 동맹 공군이 차세대 주력기로 도입한 5세대 공군형 스텔스 다목적기 F-35A Lightning II 유럽 사양.',
+  '저피탐 동체와 AN/APG-81 AESA 레이더, 360도 EO-DAS 광학 경보 체계, 내장 GAU-22/A 25mm 기관포를 통합해 고위험 방공망 내부 침투에 최적화되었다.',
+  '유럽 연합 작전에 맞춰 Meteor 초장거리 공대공 미사일과 MBDA SPEAR 3 소형 터보젯 활공미사일을 내부 무장창에 통합해 스텔스 타격 반경을 극대화한다.',
+  '유럽 전역의 다국적 방공망을 하나로 연결하는 보이지 않는 창, 「유럽 라이트닝」.',
+];
+
+AC_FLAVOR.f35b_eur = [
+  '영국 해군 퀸 엘리자베스급과 이탈리아 카보우르급 항공모함에서 운용되는 유럽 해군 5세대 STOVL 함재 스텔스기 F-35B Lightning II 유럽 사양.',
+  '조종석 후방 수직 리프트 팬과 3베어링 회전 노즐을 통해 200노트 이하 저속 영역에서 스키점프 단거리 이륙과 수직 착함을 정밀하게 수행한다.',
+  '5세대 스텔스 센서 융합과 MADL 데이터링크에 Meteor 및 MBDA SPEAR 3를 결합해 경항공모함 전단에 대양급 제공·타격 투사력을 제공한다.',
+  '스키점프 갑판을 박차고 대양의 하늘을 지배하는 유럽 해군의 첨단 비수, 「씨 라이트닝」.',
+];
+
+AC_FLAVOR.gcap = [
+  '영국·이탈리아·일본 3국이 2035년 실전 배치를 목표로 공동 개발 중인 차세대 6세대 대형 스텔스 제공전투기 GCAP Tempest.',
+  '대면적 크랭크드 델타익과 대용량 내부 무장창, 차세대 고출력 가변사이클 쌍발 엔진으로 광활한 작전반경과 압도적 초음속 순항 성능을 구현한다.',
+  '전방위 고출력 다기능 센서 어레이와 인공지능 협동교전 데이터링크를 중심으로 유무인 복합 편대의 지휘 중추 역할을 수행한다.',
+  '유럽과 인도·태평양의 차세대 하늘을 여는 6세대의 폭풍, 「템페스트」.',
+];
+
+AC_FLAVOR.f4e = [
+  '베트남전부터 냉전 전 기간에 걸쳐 서방 공군력의 상징으로 군림한 3세대 쌍발 대형 전천후 전투폭격기 McDonnell Douglas F-4E Phantom II.',
+  '강력한 J79 쌍발 터보젯 엔진의 폭발적 상승력과 기수 하부 내장 M61A1 20mm 발칸, 4발의 AIM-7 스패로우와 4발의 AIM-9 사이드와인더를 겸비했다.',
+  '요격·제공·와일드위즐 방공망 제압·전술폭격까지 모든 임무를 강인한 기체 구조와 막대한 추력으로 돌파해 낸 불멸의 베테랑이다.',
+  '공기역학의 승리 대신 추력의 승리를 증명한 불멸의 전설, 「팬텀」.',
+];
+
+AC_FLAVOR.a7d = [
+  'F-8 크루세이더의 설계를 아음속 저고도 타격 임무에 맞춰 재구성한 미 공군 3세대 전술공격기 LTV A-7D Corsair II.',
+  '연비가 뛰어난 Allison TF41 비애프터버너 터보팬과 세계 최초 수준의 디지털 HUD·관성항법 폭격 컴퓨터를 결합해 놀라운 정밀 폭격 능력을 입증했다.',
+  '내장 M61A1 20mm 발칸과 6개 주익 파일런에 대량의 자유낙하 폭탄과 로켓, 매버릭을 탑재하고 장시간 전장 상공을 배회하며 아군 지상군을 엄호한다.',
+  '짧은 동체 속에 묵직한 화력과 정밀 항전을 응축한 불굴의 사냥꾼, 「슬러프」.',
+];
+
+AC_FLAVOR.f15e = [
+  'F-15의 압도적 공력 성능과 쌍발 고추력에 컨포멀 연료탱크와 후방 무장관제석을 결합한 미 공군 4.5세대 전천후 전폭기 F-15E Strike Eagle.',
+  'AN/APG-82 AESA 레이더와 LANTIRN·Sniper XR 타게팅포드, 초저공 지형추적 TFR 능력으로 악천후와 야간에도 적 종심 전략 표적을 정밀 타격한다.',
+  '최대 2만 3천 파운드에 달하는 JDAM·SDB·JSOW·JASSM 폭장을 운반하면서도 공대공 교전에 돌입하면 순수 제공전투기 못지않은 에너지 기동을 펼친다.',
+  '폭격을 마친 직후 하늘의 지배자로 돌변하는 미 공군 최강의 타격수, 「머드헨」.',
+];
+
+AC_FLAVOR.f8e = [
+  '초음속 함재 전투기 시대를 열며 기수 좌우에 4문의 Colt Mk 12 20mm 기관포를 장착해 마지막 건파이터 신화를 쓴 미 해군 3세대 함재기 Vought F-8E Crusader.',
+  '이착함 시 주익 전체의 장착각을 7도 들어 올리는 독창적 가변 입사각 주익으로 기수 시야를 확보하면서 저속 착함 안정성을 극대화했다.',
+  '베트남전 공중전에서 미사일 신뢰도가 흔들리던 시기에도 날카로운 선회력과 4연장 기관포 화망으로 미 해군 최고의 격추비를 기록했다.',
+  '기총 한 자루의 자존심으로 하늘을 지킨 최후의 결투자, 「최후의 건파이터」.',
+];
+
+AC_FLAVOR.f14d = [
+  '자동 가변후퇴익과 고출력 F110-GE-400 쌍발 엔진, 디지털 AN/APG-71 장거리 레이더를 완성한 미 해군 4세대 전설의 함재 요격기 Grumman F-14D Super Tomcat.',
+  '155km 밖에서 적 폭격기와 순항미사일 모기를 선제 격추하는 전용 초장거리 능동 레이더 미사일 AIM-54C 피닉스로 항공모함 전단의 외곽 방공막을 완성했다.',
+  '후기형에는 LANTIRN 정밀 타게팅포드와 JDAM 운용 능력까지 통합되어 함대방공 요격과 정밀 지상타격을 아우르는 만능 함재기로 진화했다.',
+  '날개를 접고 바다 위를 포효하던 미 해군 항공대의 영원한 로망, 「슈퍼 톰캣」.',
+];
+
+AC_FLAVOR.a4m = [
+  '설계자 에드 하이네만의 극단적 경량화 철학으로 탄생해 반세기 가까이 해군과 해병대 하늘을 누빈 3세대 경량 함재 공격기 Douglas A-4M Skyhawk.',
+  '접이식 날개조차 필요 없을 만큼 콤팩트한 무미익 델타익은 초당 720도에 육박하는 경이로운 롤률과 민첩한 근접 선회력을 선사한다.',
+  '주익 뿌리 쌍발 Colt Mk 12 20mm 기관포와 대량의 폭탄·로켓을 운용하며, 뛰어난 기동성 덕분에 미 해군 탑건 스쿨의 전설적인 가상적기로도 맹활약했다.',
+  '작은 체구로 거함을 노리고 전투기마저 농락한 경량 기체의 걸작, 「스쿠터」.',
+];
+
+AC_FLAVOR.a6e = [
+  '기관포를 과감히 배제하고 병렬 복좌 조종석과 TRAM FLIR·레이저 표적지시기, 전천후 폭격 레이더에 모든 용적을 집중한 미 해군 4세대 함재 중공격기 Grumman A-6E Intruder.',
+  '폭풍과 야간, 짙은 구름 아래에서도 지표면을 훑으며 1만 8천 파운드의 폭탄과 하푼·HARM·JDAM을 정확히 꽂아 넣는 순수 전천후 타격의 화신이다.',
+  '항공모함 착함에 최적화된 강화 랜딩기어와 주익 끝단 분할형 데셀레론 브레이크로 중폭장 상태에서도 정밀한 활강 접근을 해낸다.',
+  '어둠과 악천후를 뚫고 적진 한복판에 불비를 쏟아붓는 해군의 망치, 「인트루더」.',
+];
+
+AC_FLAVOR.ea18g = [
+  '슈퍼 호넷의 검증된 복좌 함재 플랫폼에 AN/ALQ-99 전술 재밍 포드와 광대역 전자신호 수신기를 통합한 미 해군 4.5세대 함재 전자전기 Boeing EA-18G Growler.',
+  '적 장거리 방공 레이더와 지휘통신망을 원거리에서 마비시키며 AGM-88E AARGM 초음속 대레이더 미사일로 적 SAM 포대를 정밀 사냥한다.',
+  '순수 전자전 임무에 머무르지 않고 AIM-120 AMRAAM과 AN/APG-79 AESA 레이더를 그대로 유지해 자체 공중방어와 호위 교전까지 완벽히 소화한다.',
+  '보이지 않는 전파의 폭풍으로 적 방공망의 눈을 멀게 하는 해군의 전자방패, 「그라울러」.',
+];
+
+AC_FLAVOR.f35a = [
+  '미 공군 전술항공력의 중추로 배치되어 F-16과 A-10의 임무를 통합 계승하는 5세대 공군형 스텔스 다목적기 Lockheed Martin F-35A Lightning II.',
+  '함재형이나 STOVL형과 달리 내부 구조와 연료 용적을 경량화해 9G 고기동 한계와 좌측 동체 내장 GAU-22/A 25mm 4포신 개틀링 기관포를 갖췄다.',
+  'AN/APG-81 AESA 레이더와 내장 EOTS 광학·레이저 조준기, 360도 EO-DAS 센서 융합을 기반으로 AIM-120D·GBU-31·JSOW·SDB를 내부 무장창에서 은밀 투발한다.',
+  '스텔스 은밀성과 9G 기동, 네트워크 센서 융합을 한 몸에 담은 미 공군의 핵심 창, 「팬서」.',
+];
+
+AC_FLAVOR.f35c_nuke = [
+  '전략 핵억지 임무를 위해 항공모함 기반 5세대 스텔스 플랫폼 F-35C에 특수 핵무장 제어 버스와 강화 차폐 항전을 통합한 극비 사양 F-35C 특수타격형.',
+  '초저피탐 동체와 MADL 은밀 데이터링크, 360도 EO-DAS 경보 체계로 적 다층 통합방공망 내부까지 탐지되지 않고 침투한다.',
+  '일반 전술 작전에서는 내부 무장창에 B61-13 장거리 전술핵 활공폭탄 2발을 수납해 지도 좌표 지정만으로 원거리 광역 타격을 집행하며, 전략 특수작전에서는 PAL 암호 인증 B61-12 투하를 수행한다.',
+  '침묵 속에서 전쟁의 균형을 단번에 뒤집는 최후의 전략 억지 수단, 「침묵의 재」.',
+];
+
+AC_FLAVOR.f47 = [
+  '미 공군 차세대 공중우세 NGAD 계획을 통해 실체화된 6세대 무미익 초저피탐 제공전투기 Boeing F-47.',
+  '수직미익을 완전히 배제한 전방위 광대역 스텔스 형상과 차세대 적응형 사이클 쌍발 엔진, 초장거리 작전반경으로 태평양 광역 제공권을 장악한다.',
+  '초음속 순항과 고G 3차원 추력편향, 유무인 협동전투기 편대 지휘 링크를 결합해 기존 5세대기의 교전 규칙 자체를 무력화한다.',
+  '미 공군 6세대 공중우세 시대의 서막을 여는 최정점의 지배자, 「도미네이터」.',
+];
+
+AC_FLAVOR.mig21 = [
+  '전 세계 60여 개국 하늘을 누비며 제트 전투기 역사상 최다 생산 기록을 세운 소련 3세대 경량 초음속 델타익 요격기 MiG-21bis Fishbed.',
+  '단순하고 가벼운 원통형 동체와 기수 원뿔 충격파 흡입구, R-25-300 애프터버너 엔진의 폭발적인 비상 추력으로 마하 2급 요격을 신속히 전개한다.',
+  '내장 GSh-23L 23mm 쌍열 기관포와 R-60M 단거리 미사일로 초고속 일격이탈 전술에 특화되어 있으며 지금도 경량 요격기의 교과서로 꼽힌다.',
+  '단순함 속에 날카로운 송곳니를 숨긴 냉전 하늘의 대명사, 「발랄라이카」.',
+];
+
+AC_FLAVOR.su17m4 = [
+  '소련 전선항공대의 초저공 고속 침투와 종심 타격 교리를 구현한 3세대 가변후퇴익 전폭기 Sukhoi Su-17M4 Fitter-K.',
+  '주익 안쪽은 고정하고 외측 절반만 후퇴시키는 독창적 가변익 구조로 구조 중량을 줄이면서도 고속 안정성과 단거리 활주 성능을 모두 챙겼다.',
+  '주익 뿌리에 대칭 탑재된 대구경 NR-30 30mm 쌍발 기관포와 Kh-29 대형 공대지미사일, KAB-500 유도폭탄으로 적 기갑과 지휘소를 분쇄한다.',
+  '무거운 폭장을 짊어지고 지표면을 질주하는 전선항공대의 강철 망치, 「피터」.',
+];
+
+AC_FLAVOR.yak38m = [
+  '소련 해군 키예프급 항공순양함에서 운용되며 동구권 최초의 실전 함재 수직이착륙기 시대를 연 3세대 함재 STOVL 공격기 Yakovlev Yak-38M Forger.',
+  '후방 회전 노즐을 갖춘 R-28V-300 주엔진과 조종석 뒤편 수직 리프트젯 2기를 조합해 200노트 이하 저속 영역에서 안정적인 수직이착륙을 수행한다.',
+  '항속거리와 무장량은 절제되어 있으나 Kh-25 공대지미사일과 S-8 로켓, R-60M 자위 미사일을 싣고 함대 근접 엄호와 상륙 지원 임무를 담당했다.',
+  '냉전기 북극해와 태평양 함대 갑판에서 솟아오른 소련 해군의 도전작, 「포저」.',
+];
+
+AC_FLAVOR.yak141 = [
+  '아음속 Yak-38의 한계를 완전히 뛰어넘기 위해 세계 최초로 초음속 비행이 가능한 수직이착륙 전투기로 개발된 4세대 함재 STOVL기 Yakovlev Yak-141 Freestyle.',
+  '애프터버너 점화가 가능한 R-79V-300 3베어링 회전 노즐 엔진과 전방 리프트젯 2기를 결합해 마하 1.7급 비행 성능과 200노트 이하 수직 착함 능력을 공존시켰다.',
+  'Zhuk 다기능 레이더와 GSh-30-1 30mm 기관포, R-77 능동 중거리 미사일 및 Kh-35 대함미사일을 통합해 순수 함대방공 요격까지 수행하도록 설계되었다.',
+  '초음속 수직이착륙의 꿈을 한 세대 앞서 실현해 낸 선구적 함재기, 「프리스타일」.',
+];
+
+AC_FLAVOR.mig29kr = [
+  '대형 접이식 주익과 고강도 착함기어, 디지털 4중 플라이 바이 와이어와 Zhuk-ME 다기능 레이더를 통합한 러시아 해군 4.5세대 함재 다목적기 MiG-29KR.',
+  '기존 MiG-29 대비 대폭 늘어난 내부 연료량과 RD-33MK 무연 개량 엔진으로 작전반경과 함재 운용 신뢰성을 획기적으로 개선했다.',
+  '기수 상단 OLS-UEM 광학·열상 추적기와 R-77-1 공대공·Kh-35 대함·Kh-31P 대레이더·UMPK 활공폭탄을 운용하며 유연한 함재 옴니롤 임무를 수행한다.',
+  '항공모함 갑판 위에서 다시 태어난 기민한 전술 함재 전투기, 「풀크럼-K」.',
+];
+
+AC_FLAVOR.su30sm2 = [
+  'Su-30SM 복좌 중전투기에 Su-35S의 AL-41F-1S 3차원 추력편향 엔진과 N035 Irbis-E 고출력 레이더를 통합한 러시아 4.5세대 최강 복좌 다목적기 Sukhoi Su-30SM2.',
+  '전방 카나드와 3D 추력편향 노즐의 시너지로 실속 이후 영역에서도 코브라와 쿨비트 같은 초고기동을 자유자재로 구사한다.',
+  '조종사와 후방 무장관제사가 임무를 분담해 R-37M 초장거리 요격, Kh-59 장거리 순항타격, Kh-31P 방공망 제압을 단일 출격에서 매끄럽게 연계한다.',
+  '복좌 항전의 작전 지휘력과 플랭커 최강의 초고기동을 겸비한 다목적 거인, 「슈퍼 플랭커」.',
+];
+
+AC_FLAVOR.su47 = [
+  '수호이 설계국이 음의 후퇴각을 가진 탄소복합재 전진익 공력 특성을 실증하기 위해 제작한 4.5세대 초고기동 기술실증기 Sukhoi Su-47 Berkut.',
+  '전진익 특유의 익근 우선 실속 구조 덕분에 극단적인 고받음각에서도 에일러론 롤 제어력이 상실되지 않아 초근접 원서클 선회에서 독보적 우위를 점한다.',
+  '칠흑 같은 동체와 내부 무장창, 차세대 플라이 바이 와이어 제어 법칙은 이후 5세대 Su-57 개발의 귀중한 토대가 되었다.',
+  '앞으로 뻗은 검은 날개로 공력 상식을 뒤흔든 전설의 맹금, 「검독수리」.',
+];
+
+AC_FLAVOR.su75 = [
+  '수호이 설계국이 Su-57의 5세대 스텔스 항전과 엔진 기술을 단발 경량 플랫폼에 집약해 개발 중인 차세대 단발 스텔스 전투기 Sukhoi Su-75 Checkmate.',
+  '하부 무경계 DSI 흡입구와 V자형 전동 수직미익, 추력편향 노즐을 조합해 낮은 운용 비용으로도 높은 저피탐성과 날카로운 기동성을 확보한다.',
+  '동체 하부 및 측면 3개 내부 무장창에 R-77M 중거리 미사일과 R-74M2 근접 미사일, 정밀 공대지 무장을 수납해 다양한 전술 임무에 대응한다.',
+  '단발 스텔스 시장의 판도를 흔들기 위해 등장한 날렵한 비수, 「체크메이트」.',
+];
+
+AC_FLAVOR.pakdp = [
+  '미코얀 설계국이 MiG-31 폭스하운드의 초고속·성층권 요격 계보를 잇기 위해 구상 중인 6세대 극초음속 장거리 요격기 MiG-41 PAK-DP.',
+  '마하 4에 육박하는 극한의 순항 속도와 성층권 고고도 상승 한계로 적 전략폭격기와 조기경보기, 저궤도 표적까지 초장거리에서 차단한다.',
+  '초장거리 R-37M 발전형 미사일과 대용량 고출력 위상배열 레이더를 탑재해 광활한 북극해와 대륙 영공 전체를 단일 편대로 방어한다.',
+  '성층권 끝자락에서 극초음속으로 내리꽂히는 6세대의 창, 「폭스하운드 후계자」.',
+];
+
+AC_FLAVOR.j7e = [
+  'MiG-21 기체를 바탕으로 중국이 독자 개발한 이중 델타익을 적용해 선회력과 저속 조종성을 획기적으로 끌어올린 3세대 경량 전투기 Chengdu J-7E.',
+  '외측 주익 후퇴각을 줄인 더블 델타 형상과 자동 전연 플랩 덕분에 원형 대비 지속선회율과 이착륙 성능이 크게 향상되었다.',
+  'Type 30-1 30mm 기관포와 PL-5E 단거리 미사일로 무장하고 경쾌한 상승력과 빠른 대응 출격 능력을 앞세워 국지 방공의 첨병으로 활약했다.',
+  '구형 동체에 새로운 날개를 달아 거듭난 중국 경량 전투기의 완성형, 「피시캔-E」.',
+];
+
+AC_FLAVOR.q5e = [
+  '초음속 전투기 기체를 바탕으로 기수 측면 흡입구와 내부 폭탄창을 신설해 완성한 중국 3세대 경량 초음속 공격기 Nanchang Q-5E Fantan.',
+  '쌍발 WP-6A 터보젯 엔진의 민첩한 저고도 가속력과 양쪽 주익 뿌리의 Type 23-2K 23mm 쌍발 기관포로 신속한 일격이탈 지상공격을 수행한다.',
+  '단순하고 견고한 구조 덕분에 전선 야전 기지에서의 높은 가동률을 자랑하며 수십 년간 중국 전술지원의 버팀목 역할을 해냈다.',
+  '저고도를 빠르게 가르고 이탈하는 중국 최초의 독자 초음속 공격기, 「강-5」.',
+];
+
+AC_FLAVOR.jh7a = [
+  '시안 항공이 장거리 해상타격과 전선 종심폭격을 위해 개발한 중국 4세대 쌍발 대형 전폭기 Xian JH-7A Flying Leopard.',
+  '긴 항속거리와 7개 대용량 파일런, JL-10A 다기능 레이더를 갖춰 YJ-83K 대함미사일과 Kh-31P 대레이더미사일, LS-6 활공폭탄을 넉넉히 운반한다.',
+  '고익 주익과 대형 수직미익에서 나오는 안정적인 저고도 고속 침투 특성으로 광활한 해역과 산악 지대를 가로지르는 원거리 타격에 특화되어 있다.',
+  '긴 항속과 묵직한 대함 화력으로 바다를 압박하는 쌍발 전폭기, 「비표」.',
+];
+
+AC_FLAVOR.jh7a2 = [
+  'JH-7A의 레이더와 디지털 항전, 전자전 방어 체계 및 K/JDC01A 타게팅포드 운용 능력을 전면 현대화한 중국 4.5세대 정밀전폭기 JH-7A2.',
+  '초음속 YJ-12 장거리 대함미사일과 LS-6 정밀 활공폭탄, PL-10 최신 자위 미사일을 통합해 고위험 함대 방공망 외곽에서도 치명적인 스탠드오프 타격을 가한다.',
+  '강화된 데이터링크와 주야간 열상 조준 체계로 악천후 속에서도 이동 함정과 핵심 방공 진지를 1회 통과로 정확히 제압한다.',
+  '현대 정밀 스탠드오프 무장으로 재무장한 원거리 해상타격의 정예, 「개량 비표」.',
+];
+
+AC_FLAVOR.j10c = [
+  '청두 항공이 독자 설계한 카나드 델타익 단발 전투기에 무경계 DSI 흡입구와 AESA 레이더, WS-10B 엔진을 통합한 중국 4.5세대 주력기 Chengdu J-10C Vigorous Dragon.',
+  '경량 기체와 근접 카나드의 조합으로 폭발적인 순간선회율과 민첩한 에너지 회복력을 발휘하며 중·근거리 공중전에서 강력한 존재감을 드러낸다.',
+  '초장거리 PL-15 능동 레이더 미사일과 고기동 PL-10 열추적 미사일, K/JDC01A 타게팅포드를 겸용해 제공과 정밀타격을 균형 있게 수행한다.',
+  '날카로운 델타 날개로 전장을 누비는 중국 공군 경량 다목적기의 핵심, 「맹룡」.',
+];
+
+AC_FLAVOR.j15 = [
+  '랴오닝함과 산둥함 항공모함 비행갑판에서 운용되는 중국 해군 최초의 4세대 대형 카나드 함재 전투기 Shenyang J-15 Flying Shark.',
+  '전방 카나드와 대면적 접이식 주익, 강화 착함기어 및 어레스팅 후크를 결합해 스키점프 발함과 저속 고받음각 함재 접근에서 강력한 양력을 발휘한다.',
+  'PL-12 중거리 공대공 미사일과 PL-10 근접 미사일, YJ-83K 대함미사일을 탑재해 원양 함대방공과 해상차단 임무를 동시에 담당한다.',
+  '대양 해군의 첫 항모 갑판을 박차고 날아오른 대형 함재 전투기, 「비상어」.',
+];
+
+AC_FLAVOR.j15t = [
+  '전자식 사출장치 EMALS를 탑재한 푸젠급 항공모함 운용에 맞춰 전방 사출 기어와 기체 구조를 대폭 보강한 4.5세대 함재 다목적기 J-15T.',
+  '고출력 AESA 레이더와 WS-10B 개량 엔진, 디지털 플라이 바이 와이어 항전을 통합해 만재 연료와 중무장 상태로도 완전한 원양 작전을 수행한다.',
+  '초장거리 PL-15 공대공 미사일과 YJ-12 초음속 대함미사일, K/JDC01A 정밀 타게팅포드를 운용하며 항모 타격단의 핵심 화력을 책임진다.',
+  '전자식 사출 갑판 위에서 비약적 진화를 이룬 중국 해군의 주력 함재기, 「탄사 비상어」.',
+];
+
+AC_FLAVOR.j16 = [
+  '선양 항공이 대형 복좌 플랭커 기체에 중국 독자 AESA 레이더와 WS-10B 쌍발 엔진, 최신 국산 무장을 전면 통합한 4.5세대 대형 다목적 전폭기 Shenyang J-16.',
+  '넓은 기체 내부 공간과 대용량 12개 무장 스테이션을 활용해 초장거리 PL-17과 PL-15 공대공 미사일, 대함·대레이더·정밀유도폭탄을 막대하게 적재한다.',
+  '강력한 추중비와 복좌 무장관제 체계를 바탕으로 장거리 조기경보기 사냥부터 대규모 종심 타격까지 모든 전술 임무를 압도적 화력으로 밀어붙인다.',
+  '거대한 폭장량과 초장거리 미사일로 전역을 압박하는 하늘의 무기고, 「잠룡」.',
+];
+
+AC_FLAVOR.j35 = [
+  '선양 항공이 차세대 항공모함 푸젠함의 EMALS 전자식 사출 운용에 맞춰 개발한 중국 해군 5세대 쌍발 함재 스텔스 전투기 Shenyang J-35 Gyrfalcon.',
+  '접이식 사다리꼴 주익과 강화 함재 착함기어, 저피탐 DSI 흡입구 및 EOTS 광학 조준 체계를 통합해 원양 해역에서의 은밀 제공권 확보에 특화되었다.',
+  '내부 무장창에 초장거리 PL-15 미사일과 정밀 유도폭탄을 수납하고 쌍발 고추력 엔진의 초음속 순항 능력으로 항모 전단의 최선두 방패가 된다.',
+  '스텔스의 베일을 두르고 대양 항공모함에서 솟아오르는 흰매, 「해동청」.',
+];
+
+AC_FLAVOR.j50 = [
+  '중국 차세대 6세대 공중우세 프로그램을 상징하는 람다익 무미익 대형 쌍발 초저피탐 스텔스기 J-50.',
+  '수직미익을 배제한 고익면 람다익과 2차원 추력편향 노즐, 광대역 전파흡수 구조를 결합해 전방위 레이더 피탐지율을 극한까지 억제한다.',
+  '대형 내부 무장창에 초장거리 PL-17과 PL-15 공대공 미사일을 다수 수납해 원거리에서 적 핵심 지원기와 전투기 편대를 선제 차단한다.',
+  '태평양 상공의 새로운 6세대 패권을 겨냥해 모습을 드러낸 은빛 그림자, 「남천문」.',
+];
+
+AC_FLAVOR.kf5e = [
+  '대한민국 공군이 국내 면허생산으로 기틀을 다지며 수십 년간 한반도 영공 방위의 일선을 지켜낸 3세대 초음속 경전투기 KF-5E 제공호.',
+  '작고 날렵한 동체와 쌍발 J85 엔진, 기수 쌍발 M39A2 20mm 리볼버 기관포를 갖춰 즉각적인 비상 출격과 근접 기총 선회전에서 뛰어난 응답성을 발휘한다.',
+  '단순하고 신뢰성 높은 기체 설계 덕분에 한반도 산악 지형에서의 근접지원과 전술훈련, 초계 임무에서 묵묵히 헌신해 온 베테랑이다.',
+  '대한민국 항공산업 자립의 첫 페이지를 열어젖힌 영원한 영공의 파수꾼, 「제공호」.',
+];
+
+AC_FLAVOR.fa50 = [
+  '한국항공우주산업 KAI가 T-50 초음속 고등훈련기를 기반으로 개발한 대한민국 독자 4세대 경공격·다목적 전투기 FA-50 파이팅 이글.',
+  'F404-GE-102 터보팬 엔진과 디지털 플라이 바이 와이어, 내장 A-50 20mm 개틀링 기관포를 갖춰 경쾌한 기동성과 높은 작전 가동률을 자랑한다.',
+  'KGGB 정밀 활공폭탄과 매버릭 공대지미사일, 데이터링크 기반 정밀 항전을 통합해 한반도 전술 타격은 물론 해외 수출 시장에서도 성능을 입증했다.',
+  '국산 초음속 항공기의 실전 신화를 세계 하늘로 넓힌 민첩한 맹금, 「파이팅 이글」.',
+];
+
+AC_FLAVOR.kf16u = [
+  '대한민국 공군 주력 KF-16C 전투기에 AN/APG-83 SABR AESA 레이더와 신형 임무컴퓨터, 링크16 데이터링크를 통합한 4.5세대 개량형 KF-16U.',
+  'F-16 특유의 9G 코너스피드 지속선회율과 높은 추중비를 그대로 유지하면서 5세대급에 근접한 다표적 AESA 탐지·추적 능력을 손에 넣었다.',
+  'AIM-120C/D 암람과 Sniper XR 타게팅포드, JDAM·JSOW·KGGB·HARM을 폭넓게 운용하며 한반도 방공과 정밀타격의 중추를 지킨다.',
+  '최신 AESA의 눈을 달고 다시 전성기를 맞은 한반도 주력기, 「슈퍼 바이퍼」.',
+];
+
+AC_FLAVOR.f15k = [
+  'F-15E 스트라이크 이글을 기반으로 대한민국 공군의 장거리 정밀타격 요구에 맞춰 고출력 F110-GE-129 엔진과 IRST를 통합한 4.5세대 중전폭기 F-15K 슬램 이글.',
+  '장거리 SLAM-ER 및 TAURUS KEPD 350 순항미사일, 하푼 대함미사일, 대량의 JDAM을 탑재하고 한반도 전역과 주변 해역을 단숨에 타격한다.',
+  '막강한 쌍발 추력과 장거리 항속력 덕분에 종심 타격뿐 아니라 독도와 이어도 등 원거리 영공 초계와 요격 임무에서도 독보적인 억제력을 발휘한다.',
+  '동북아 최강의 장거리 펀치력으로 영공을 지키는 하늘의 제왕, 「슬램 이글」.',
+];
+
+AC_FLAVOR.f15k_upg = [
+  'F-15K 슬램 이글에 초고출력 AN/APG-82 AESA 레이더와 EPAWSS 차세대 디지털 통합전자전 체계, 대형 파노라마 조종석을 이식한 4.5+세대 성능개량형 F-15K 성능개량형.',
+  '기존 기계식 레이더의 한계를 뛰어넘는 초장거리 스텔스 표적 탐지 능력과 능동 전자방어 생존성을 확보해 고위험 방공망 돌파력이 비약적으로 상승했다.',
+  'TAURUS와 JASSM·JSOW 장거리 스탠드오프 무장, 다수의 AIM-120D 공대공 미사일을 통합 운용하며 KF-21과 함께 한국 공군 하이엔드 전력의 양대 축을 이룬다.',
+  '최첨단 AESA와 전자전 방패로 완전체에 도달한 동북아 최강의 독수리, 「슈퍼 슬램 이글」.',
+];
+
+AC_FLAVOR.x02s = [
+  '에루지아 항공우주국이 X-02 와이번을 기반으로 극한의 공력 기동성과 전자기 화력을 통합해 완성한 6세대 가변 전진익 슈퍼전투기 X-02S Strike Wyvern.',
+  '마하 0.92 미만 저속에서는 스위치블레이드 전진익을 펼쳐 실속을 무시하는 경이로운 고받음각 선회를 구사하고, 초음속 영역에서는 주익과 수직미익을 동체 안으로 접어 스텔스 초순항 모드로 변신한다.',
+  '동체 하부 내부 무장창의 Arclight 전자기 레일건 EML과 4표적 동시 요격용 Darkfire BVRAAM, 초음속 스텔스 대함미사일 Starfire ASM을 통합해 제공과 대함, 초장거리 저격을 홀로 완수한다.',
+  '날개를 접고 전장을 지배하며 전설의 에이스만이 길들일 수 있는 궁극의 비룡, 「스트라이크 와이번」.',
+];
+
+// --- 18.5 신규 무장 · 기관포 · 시스템 도감 (WPN_FLAVOR — 3줄 이상 · 외부 괄호 금지) ---
+if (typeof WPN_FLAVOR !== 'undefined') {
+  WPN_FLAVOR.pl17 = {
+    title: 'PL-17 초장거리 공대공 미사일',
+    sub: '중국 4.5·5·6세대 대형기 전용 220km급 이중펄스 고고도 로프트 능동 레이더 미사일',
+    lines: [
+      '적 조기경보기와 공중급유기, 장거리 폭격기 같은 고가치 지원 자산을 220km 밖에서 격추하기 위해 개발된 중국 최장거리 능동 레이더 공대공 미사일.',
+      '6m급 대형 동체에 이중펄스 고체 로켓과 추력편향 노즐을 결합해 마하 4.8급 초고속 고고도 포물선 로프트 궤적으로 비행한다.',
+      'AESA 시커와 양방향 데이터링크를 통해 종말 구간까지 정밀 유도되며, 대형 전투기와 6세대 스텔스기의 원거리 공중 봉쇄를 완성한다.',
+    ],
+  };
+  WPN_FLAVOR['PL-17'] = WPN_FLAVOR.pl17;
+
+  WPN_FLAVOR.yj12 = {
+    title: 'YJ-12 초음속 램제트 대함미사일',
+    sub: '중국 해군·공군 주력 마하 3.5급 저고도 시스키밍 초음속 대함 타격 미사일',
+    lines: [
+      '대형 이지스 구축함과 항공모함 전단의 근접 방공망을 압도적인 속도로 돌파하기 위해 개발된 중국 대표 초음속 램제트 대함미사일.',
+      '4개 측면 흡입구 액체 램제트 추진으로 마하 3.5 이상의 초고속 순항을 유지하다 종말 구간에서 해수면을 스치는 시스키밍 기동으로 적 함정을 강타한다.',
+      '고속 운동에너지와 대형 철갑고폭 탄두가 결합되어 적 함대 방공 미사일의 요격 대응 시간을 극도로 단축시킨다.',
+    ],
+  };
+  WPN_FLAVOR['YJ-12'] = WPN_FLAVOR.yj12;
+
+  WPN_FLAVOR.spear3 = {
+    title: 'MBDA SPEAR 3 소형 터보젯 활공미사일',
+    sub: '유럽 차세대 스텔스기 내부 무장창 전용 85km급 소형 터보젯 정밀 스탠드오프 미사일',
+    lines: [
+      'F-35 내부 무장창 1개 슬롯에 4발씩 수납할 수 있도록 극도로 소형화한 유럽 MBDA사의 차세대 터보젯 추진 정밀 활공미사일.',
+      '접이식 날개와 초소형 TJ-150 터보젯 엔진을 결합해 순수 활공폭탄을 훨씬 웃도는 장거리 스탠드오프 사거리와 정밀 궤적 제어 능력을 발휘한다.',
+      '삼중모드 시커와 양방향 네트워크 데이터링크를 바탕으로 이동 방공 포대와 장갑차량, 함정까지 다발 동시 타격으로 무력화한다.',
+    ],
+  };
+  WPN_FLAVOR['MBDA SPEAR 3'] = WPN_FLAVOR.spear3;
+
+  WPN_FLAVOR.jsow = {
+    title: 'AGM-154C JSOW 스텔스 활공폭탄',
+    sub: '미국·한국 주력 저피탐 INS·GPS·적외선 영상 유도 장거리 합동 스탠드오프 활공무장',
+    lines: [
+      '적 중거리 방공망 사거리 밖에서 안전하게 투하해 70km 이상을 활공 침투하는 저피탐 형상 정밀 활공폭탄 AGM-154C JSOW.',
+      '스텔스 각면 동체와 접이식 고효율 주익으로 적 레이더에 포착되기 어려우며, 종말 구간에서 BROACH 이중 탄두로 강화 벙커와 방공 진지를 관통 파괴한다.',
+      'F-35 내부 무장창과 F/A-18E·F-15E·KF-16U·F-15K 파일런에 폭넓게 통합되어 전술 지도 좌표 지정만으로 원거리 정밀 타격을 완수한다.',
+    ],
+  };
+  WPN_FLAVOR['AGM-154C JSOW'] = WPN_FLAVOR.jsow;
+
+  WPN_FLAVOR.b61_13 = {
+    title: 'B61-13 장거리 전술핵 활공폭탄',
+    sub: 'F-35C 특수사양 내부 무장창 전용 지도 좌표 INS·GPS 유도 광역 전술핵 활공탄',
+    lines: [
+      '기존 B61-12 대비 위력을 대폭 증강한 최신형 전술핵 탄두에 장거리 정밀 활공 날개 키트를 결합한 F-35C 특수타격형 전용 전략 활공폭탄.',
+      '전술 지도 핑으로 지정한 최대 2개 좌표로 JDAM과 동일한 INS·GPS 활공 유도를 수행해 최대 28km 원거리에서 안전하게 투발할 수 있다.',
+      '착탄 시 반경 9km 치명 핵폭풍과 14.5km 외곽 충격파를 실제 3차원 거리 기준으로 정직하게 전개해 광역 지상 진지와 함대, 저고도 편대를 일거에 소멸시킨다.',
+    ],
+  };
+  WPN_FLAVOR['B61-13'] = WPN_FLAVOR.b61_13;
+
+  WPN_FLAVOR.darkfire = {
+    title: 'Darkfire BVRAAM 초장거리 능동 미사일',
+    sub: 'X-02S 스트라이크 와이번 전용 4표적 TWS 동시 교전 차세대 장거리 능동 레이더 미사일',
+    lines: [
+      'X-02S 스트라이크 와이번의 내부 무장창 규격에 맞춰 개발된 차세대 초장거리 능동 레이더 공대공 미사일 Darkfire BVRAAM.',
+      '이중펄스 고에너지 로켓과 추력편향 제어, 고감도 AESA 종말 시커를 결합해 165km 밖의 기동 표적도 마하 5급 속도로 끈질기게 추적한다.',
+      'TWS 다표적 동시 사격 체계와 완벽히 연동되어 최대 4개의 적 편대기를 단번에 격추하며 6세대 제공권 장악의 핵심 화력을 담당한다.',
+    ],
+  };
+  WPN_FLAVOR['Darkfire BVRAAM'] = WPN_FLAVOR.darkfire;
+
+  WPN_FLAVOR.starfire = {
+    title: 'Starfire ASM 스텔스 초음속 대함미사일',
+    sub: 'X-02S 스트라이크 와이번 전용 마하 4.2급 저피탐 초음속 대함 타격 미사일',
+    lines: [
+      'X-02S 스트라이크 와이번이 원양 함대와 초대형 해상 거점을 단독 타격하기 위해 탑재하는 차세대 초음속 스텔스 대함미사일 Starfire ASM.',
+      '스텔스 각면 동체와 고출력 램제트 추진으로 마하 4.2 이상의 초고속 순항을 유지하며, 종말 구간에서 해수면을 스치는 급기동으로 적 요격망을 돌파한다.',
+      '고위력 철갑 관통 탄두와 장거리 사거리 덕분에 적 함대 방공 사거리 바깥에서도 대형 전투함에 치명적 피해를 입힌다.',
+    ],
+  };
+  WPN_FLAVOR['Starfire ASM'] = WPN_FLAVOR.starfire;
+
+  WPN_FLAVOR['Arclight EML'] = {
+    title: 'Arclight EML 전자기 레일건',
+    sub: 'X-02S 스트라이크 와이번 동체 하부 내장 초고속 전자기 투사포',
+    lines: [
+      'X-02S 스트라이크 와이번의 중앙 내부 무장창에서 전개되는 차세대 전자기 가속 레일건 Arclight EML.',
+      '초당 5,600m의 극초음속으로 고밀도 관통 탄자를 직선 발사해 42km 사거리 내의 적 전투기와 대형 표적을 단발 직격으로 양단한다.',
+      '0.45초의 빠른 고속 충전과 2발 독립 축전기 운용 덕분에 고속 선회 직후 스냅 조준만으로도 전장의 승패를 가르는 절대적 저격 화력을 발휘한다.',
+    ],
+  };
+
+  WPN_FLAVOR['GAU-22/A 25mm'] = {
+    title: 'GAU-22/A 25mm 내장 개틀링 기관포',
+    sub: 'F-35A 좌측 동체 내장 저피탐 4포신 25mm 고속 개틀링 기관포',
+    lines: [
+      'F-35A 공군형의 좌측 동체 상부 스텔스 커버 내부에 완전히 수납되는 4포신 25mm 고속 회전식 개틀링 기관포.',
+      '발사 순간에만 저피탐 도어가 개방되어 스텔스 형상을 훼손하지 않으면서도 분당 3,300발의 25mm 고위력 철갑고폭탄을 정밀 투사한다.',
+      '180발의 절제된 탄약량이지만 기존 20mm를 크게 웃도는 단발 파괴력 덕분에 짧은 점사로 적기와 지상 표적을 확실히 제압한다.',
+    ],
+  };
+
+  WPN_FLAVOR['EOTS 내장 광학·레이저'] = {
+    title: 'AN/AAQ-40 EOTS 내장 전자광학 표적지시 체계',
+    sub: 'F-35 기수 하단 저피탐 사파이어 창 내장 주야간 열상·레이저 조준기',
+    lines: [
+      '외부 타게팅포드 없이 스텔스 형상을 완벽히 유지한 채 기수 하단 다면 사파이어 창 내부에 통합된 5세대 전자광학 표적지시 체계.',
+      '장거리 고해상도 열상 탐색과 레이저 표적 지시, 수동 공대공 적외선 추적을 동시에 수행해 전파 침묵 상태에서도 정밀 교전을 지원한다.',
+      '조종사 헬멧 시현기와 실시간 연동되어 주야간 악천후 속에서도 지상·해상·공중 표적을 직관적으로 식별한다.',
+    ],
+  };
+
+  WPN_FLAVOR['EOTS-86 내장 광학·레이저'] = {
+    title: 'EOTS-86 내장 전자광학 표적지시 체계',
+    sub: 'J-35 기수 하단 저피탐 내장 주야간 열상·레이저 조준 및 수동 IRST 센서',
+    lines: [
+      '중국 5세대 함재 스텔스기 J-35의 기수 하단에 매립된 저피탐 다면 창 내장 전자광학 표적지시 및 수동 적외선 탐색 체계.',
+      '레이더 전파를 방출하지 않고도 해상 함정과 지상 표적, 저피탐 적기의 열신호를 원거리에서 은밀 포착해 정밀 유도무장을 지원한다.',
+      '함재기 특유의 협소한 외부 파일런 부담을 없애고 스텔스 형상을 온전히 보존한 채 주야간 전천후 정밀타격을 가능하게 한다.',
+    ],
+  };
+
+  WPN_FLAVOR['OLS-30M 광학·열상 추적'] = {
+    title: 'OLS-30M 내장 광학·열상·레이저 추적 체계',
+    sub: 'Su-30SM2 기수 상단 고성능 수동 IRST 및 레이저 표적지시 센서',
+    lines: [
+      'Su-30SM2의 조종석 전방에 통합된 최신 수동 적외선 탐색·추적 및 레이저 거리측정·표적지시 센서.',
+      '적 레이더 경보기를 자극하지 않는 전파 침묵 상태에서 원거리 전투기의 기체 마찰열과 엔진 배기열을 정밀 추적한다.',
+      '지상 및 해상 표적에 대한 레이저 조준 기능까지 겸비해 별도 외부 포드 없이도 정밀 공대지 타격과 근접 R-74 교전을 매끄럽게 연계한다.',
+    ],
+  };
+
+  WPN_FLAVOR['Erusean 전방위 광학·레이저 사통'] = {
+    title: '에루지아 차세대 전방위 광학·레이저 사통 체계',
+    sub: 'X-02S 스트라이크 와이번 전용 360도 분산 광학·레일건 탄도 연산 센서',
+    lines: [
+      'X-02S 스트라이크 와이번 동체 전반에 분산 배치된 차세대 광학·적외선·레이저 통합 표적 획득 및 사격통제 체계.',
+      'Arclight 전자기 레일건의 극초음속 탄도와 기체 가변 전진익 기동을 실시간 연산해 고속 선회 중에도 정밀한 조준 해를 제시한다.',
+      '전파 침묵 상태에서의 스텔스 표적 탐지와 장거리 대함·공대공 표적 식별을 동시에 수행해 6세대 전장 인식 능력을 극대화한다.',
+    ],
+  };
+}
+
+// ============================================================================
+// 19. 7세대 자동 해금 슈퍼플레인: ADF-11F Raven (총 83기체)
+//     - 현실 6세대 4종(F-47 · PAK-DP · GCAP · J-50) + X-02S 전원 해금 시 0 KP 자동 해금
+//     - 고정 PLSL 펄스 레이저 기총 + PLSL Weapon UAV / ZOI-TLS / QAAM (UAV <-> QAAM 상호 배타)
+//     - 치명타 피격 시 RAW-F 주익 유닛 분리 -> ADF-11 독립 코어 2차 생존
+// ============================================================================
+const RAVEN_PLSL_SPEC = {
+  name: 'PLSL 펄스 레이저',
+  speed: 2600,
+  maxRange: 2800,
+  dmg: 46,
+  rate: 16,
+  ammo: 650,
+  cloudAltMin: 2600,
+  cloudAltMax: 4600,
+  cloudAtten: 0.45,
+};
+
+const RAVEN_UAV_SPEC = {
+  name: 'PLSL Weapon UAV',
+  maxCount: 2,
+  hp: 65,
+  fuelLb: 11000,
+  burnDry: AIRCRAFT.f16.burnDry,
+  abMul: 2.8,
+  lb: 340,
+  model: 'x40uav',
+  gMax: 36,
+  turnDeg: 188,
+  evadeTurnDeg: 285,
+  minSpd: 135,
+  cornerSpd: 215,
+  maxSpd: 650,
+  accel: 235,
+  decel: 255,
+  evadeDetectR: 4600,
+  evadeBreakR: 1080,
+  mslGuideMul: 0.24,
+  plslRange: 2600,
+  plslConeDeg: 18,
+  plslBurstN: 4,
+  plslBurstInt: 0.08,
+  plslCooldown: 1.25,
+  plslDmg: 28,
+  plslSpeed: 2600,
+};
+
+const RAVEN_CORE_SPEC = {
+  hpRatio: 0.45,
+  massMul: 0.56,
+  thrustMul: 1.18,
+  turnMul: 1.28,
+  rollMul: 1.32,
+  stealthLock: 2200,
+};
+
+// ADF-11F 프리셋 (고정 PLSL 유지 · 모든 프리셋에서 PLSL UAV와 QAAM 상호 배타 준수)
+const ADF11F_LOADOUTS = [
+  { aim9: 2, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, uav45: 2, uavType: 'raven_plsl', hasTls: true },
+  { aim9: 4, aim9Type: 'qaam', aim120: 6, aim120Type: 'darkfire', aim7: 0, hasTls: true },
+  { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'darkfire', aim7: 0, uav45: 2, uavType: 'raven_plsl', sdb: 8, ashm: 2 },
+];
+
+AIRCRAFT.adf11f = {
+  key: 'adf11f',
+  name: 'ADF-11F Raven',
+  desc: '7세대 유무인 코어분리 슈퍼기 / 고정 PLSL 펄스 레이저 · PLSL Weapon UAV · ZOI-TLS · QAAM',
+  emptyLb: 41200, fuelLb: 26800,
+  wetN: 108000 * LBF, dryN: 72000 * LBF,
+  burnDry: (0.60 * 72000 / 3600) * 0.70, abMul: 2.55,
+  S: 68.0, cd0: 0.0112, k: 0.076,
+  clA: 0.102 * R2D, aStall: 34 * D2R, clMax: 2.18, maxAoA: 56 * D2R, fcsAoA: 45 * D2R,
+  pr: 82 * D2R, rr: 210 * D2R, yr: 52 * D2R,
+  fcsG: 16.0, structG: 24.0, hp: 230, gearH: 2.05,
+  gun: 650, gunName: 'PLSL 펄스 레이저', gunRate: 16, gunDmg: 46, isPlslGun: true, rwrDeg: 0.4,
+  stealthLock: 3800, maws: { range: 13500 }, maxStt: 6, sttPeriphery: 4.5, twsPenalty: 0.12,
+  supercruise: true,
+  hasIrst: true, hasTgp: true, tgpName: 'COFFIN 전방위 광학 사통',
+  tvc: { g: 11.5, gNeg: 6.5, gYaw: 5.5, drag: 0.03 },
+  hasTls: true,
+  ammoNames: { aim9: 'AIM-9X', aim120: 'Darkfire BVRAAM' },
+  loadouts: ADF11F_LOADOUTS,
+  loadouts2: ADF11F_LOADOUTS,
+  loadouts3: ADF11F_LOADOUTS,
+  loadouts4: ADF11F_LOADOUTS,
+};
+
+if (typeof BFM_PROFILE !== 'undefined') {
+  BFM_PROFILE.adf11f = { rateScore: 10.0, radiusScore: 10.0, energyScore: 10.0, cornerSpd: 222, style: 'ONE_CIRCLE' };
+}
+if (typeof AIRCRAFT_RWR !== 'undefined') {
+  AIRCRAFT_RWR.adf11f = { type: 'DIGITAL', model: 'Z.O.E. COFFIN Omni-EW', short: 'COFFIN', evasionTier: 4 };
+}
+if (typeof AIRCRAFT_CLASS !== 'undefined') {
+  AIRCRAFT_CLASS.adf11f = { cat: 'SPECIAL', sub: '7세대 유무인 코어분리' };
+}
+if (typeof ENERGY_FIGHT_PROFILE !== 'undefined') {
+  ENERGY_FIGHT_PROFILE.adf11f = { style: 'EXP_TOTAL', turnDragMul: 0.78, diveAccMul: 1.22, zoomClimbGravityMul: 0.78, highAlphaLiftBonus: 1.22, highAltRetention: 0.38, highAltCap: 1.30 };
+}
+if (typeof RSS_PROFILE !== 'undefined') {
+  RSS_PROFILE.adf11f = { pitchBoost: 1.30, aoaMargin: 8.5, fcsAssist: 1.32 };
+}
+if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+  SPEED_AGILITY_PROFILE.adf11f = { band: 'MID', label: 'RAW-F 대면적 델타 · 3D TVC 전영역 초고기동', optKt: 430, bandHalfKt: 130, peakMul: 1.40, lowFloor: 1.00, highFloor: 0.99, dragRelief: 0.28 };
+}
+if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+  THROTTLE_AIRBRAKE_PROFILE.adf11f = { thrUp: 0.95, thrDn: 0.96, sbIn: 1.95, sbOut: 3.10, desc: '고추력 3차원 추력편향 쌍발 엔진과 RAW-F 전영역 공력 제동' };
+}
+if (typeof RADAR_PROFILE !== 'undefined') {
+  RADAR_PROFILE.adf11f = { gen: 'AESA', radar: 'Z.O.E. COFFIN 7G AESA', detRangeM: 235000, lockRangeM: 185000, fovDeg: 86, lookDownMul: 1.00, stealthDetMul: 1.65, lpi: true, noTws: false, notchGateMs: 6, notchBlockT: 0.6 };
+}
+if (typeof AIRCRAFT_DATALINK !== 'undefined') {
+  AIRCRAFT_DATALINK.adf11f = 'MADL';
+}
+if (typeof AIRCRAFT_WING_TYPE !== 'undefined') {
+  AIRCRAFT_WING_TYPE.adf11f = 'CANARD_DELTA';
+}
+if (typeof TFR_SPEC !== 'undefined' && Array.isArray(TFR_SPEC.capableAc) && !TFR_SPEC.capableAc.includes('adf11f')) {
+  TFR_SPEC.capableAc.push('adf11f');
+}
+if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc) && !STORES.internalAc.includes('adf11f')) {
+  STORES.internalAc.push('adf11f');
+}
+if (typeof ZERO_CONTROL_LAG_AC !== 'undefined' && !ZERO_CONTROL_LAG_AC.includes('adf11f')) {
+  ZERO_CONTROL_LAG_AC.push('adf11f');
+}
+if (typeof FLAP_SPEC !== 'undefined' && Array.isArray(FLAP_SPEC.fighterKeys) && !FLAP_SPEC.fighterKeys.includes('adf11f')) {
+  FLAP_SPEC.fighterKeys.push('adf11f');
+}
+if (typeof ACE_PLAYABLE !== 'undefined') {
+  ACE_PLAYABLE.adf11f = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+}
+if (typeof SIGNATURE_MANEUVER_SPECS !== 'undefined') {
+  if (SIGNATURE_MANEUVER_SPECS.SIG_COBRA && !SIGNATURE_MANEUVER_SPECS.SIG_COBRA.aircraft.includes('adf11f')) {
+    SIGNATURE_MANEUVER_SPECS.SIG_COBRA.aircraft.push('adf11f');
+  }
+  if (SIGNATURE_MANEUVER_SPECS.SIG_JTURN && !SIGNATURE_MANEUVER_SPECS.SIG_JTURN.aircraft.includes('adf11f')) {
+    SIGNATURE_MANEUVER_SPECS.SIG_JTURN.aircraft.push('adf11f');
+  }
+}
+
+const _origLoadoutsOfWave19 = loadoutsOf;
+loadoutsOf = function(ac, mission) {
+  const k = ac && ac.key;
+  if (k === 'adf11f') {
+    if (mission === 3) {
+      return [
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'darkfire', aim7: 0, uav45: 2, uavType: 'raven_plsl', sdb: 8, ashm: 2, hasTls: true },
+        { aim9: 4, aim9Type: 'qaam', aim120: 4, aim120Type: 'darkfire', aim7: 0, sdb: 8, hasTls: true },
+      ];
+    }
+    if (mission === 8) {
+      return [
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'darkfire', aim7: 0, uav45: 2, uavType: 'raven_plsl', ashm: 4, hasTls: true },
+        { aim9: 4, aim9Type: 'qaam', aim120: 4, aim120Type: 'darkfire', aim7: 0, ashm: 4, hasTls: true },
+      ];
+    }
+  }
+  return _origLoadoutsOfWave19(ac, mission);
+};
+
+AC_FLAVOR.adf11f = [
+  '그룬더 산업이 Z.O.E. 인공지능 전투 데이터를 집대성해 완성한 유무인 복합 운용 7세대 차세대 슈퍼전투기 ADF-11F Raven.',
+  '전장 29m급 대형 크롭드 델타 주익 유닛 RAW-F와 독립 비행이 가능한 기수 코어 유닛 ADF-11이 결합된 모듈형 구조로, 치명적 피격을 당하면 손상된 주익을 분리하고 초경량 코어 단독으로 전투를 속행한다.',
+  '기존 기관포를 대체하는 무반동 초고속 고정 PLSL 펄스 레이저와 주익 하부에서 사출되는 2기의 PLSL Weapon UAV, 전술 레이저 ZOI-TLS 및 고기동 QAAM을 COFFIN 전방위 광학 조종석으로 통합 제어한다.',
+  '인간의 한계를 넘어선 인공지능 교전 체계와 코어 생존 구조의 정점, 「레이븐(큰까마귀)」.',
+];
+
+if (typeof WPN_FLAVOR !== 'undefined') {
+  WPN_FLAVOR['PLSL 펄스 레이저'] = {
+    title: 'PLSL 펄스 레이저 고정 기총',
+    sub: 'ADF-11F Raven 전용 무반동 초고속 2,600m/s 장거리 광학 펄스 화포',
+    lines: [
+      '기존 화약식 기관포를 완전히 대체해 ADF-11 기수 코어에 영구 내장된 고출력 펄스 레이저 고정 화기 PLSL.',
+      '반동이 전혀 없어 정밀 조준 시 기체 진동이 발생하지 않으며, 초당 2,600m의 압도적 탄속과 2.8km 장거리 유효사거리로 고속 기동 표적을 정밀 타격한다.',
+      '구름층 통과 시 광학 감쇠가 발생하지만 맑은 공역에서는 RAW-F 분리 이후에도 코어 단독으로 막강한 대공·대지 화력을 유지한다.',
+    ],
+  };
+  WPN_FLAVOR.qaam = {
+    title: 'QAAM 고기동 전방위 공대공 미사일',
+    sub: '62G 추력편향과 장기 연소 재추적 능력을 갖춘 초근접 도그파이트 특화 미사일',
+    lines: [
+      '극한의 근접 기동전에서 회피 기동 중인 적기를 끝까지 추적해 격추하도록 설계된 고기동 공대공 미사일 QAAM.',
+      '62G 추력편향 노즐과 8.5초 장기 연소 모터, 95도 광각 IIR 시커를 결합해 한 차례 빗나가더라도 재선회 추격이 가능하다.',
+      'ADF-11F의 주익 특수 무장 슬롯에 통합되며, 항공전자 대역 제약으로 PLSL Weapon UAV와는 동시에 탑재할 수 없다.',
+    ],
+  };
+  WPN_FLAVOR.QAAM = WPN_FLAVOR.qaam;
+  WPN_FLAVOR['Weapon UAV'] = {
+    title: 'PLSL Weapon UAV 자율 레이저 무인기',
+    sub: 'RAW-F 양익 포드에서 사출되어 PLSL 펄스 레이저 점사를 수행하는 2기 편대 자율 공격 드론',
+    lines: [
+      'ADF-11F Raven의 RAW-F 주익 유닛 양측에 2기 수납되어 전투 중 사출되는 자율 전투 무인기 PLSL Weapon UAV.',
+      '36G급 초고기동 비행으로 적 편대를 포위하며 모기와 동일한 청백색 PLSL 펄스 레이저 4발 점사를 자율 사격해 표적을 무력화한다.',
+      '모기 데이터링크와 광학 화력 과출력 모드에 연동되어 원거리에서도 높은 명중률을 발휘하며, 대역 공유 특성상 QAAM과는 상호 배타적으로 운용된다.',
+    ],
+  };
+  WPN_FLAVOR['RAW-F 코어 분리'] = {
+    title: 'RAW-F 주익 분리 및 ADF-11 코어 2차 생존',
+    sub: '치명타 피격 시 손상된 대형 주익을 투하하고 독립 코어로 생존 전환하는 7세대 고유 구조',
+    lines: [
+      'ADF-11F Raven은 대형 주익 유닛 RAW-F와 독립 비행 기수 코어 유닛 ADF-11이 결합된 2단 분리 구조로 설계되었다.',
+      '출격당 1회 치명적 피해를 입는 순간 RAW-F 주익과 외장 특수무장을 자동 분리해 폭발 충격을 상쇄하고, 내구도 45%의 초경량 코어 상태로 전투를 속행한다.',
+      '분리된 ADF-11 코어는 내장 PLSL 펄스 레이저와 근접 미사일을 유지한 채 극대화된 선회력과 최소 RCS, G-LOC 면역을 발휘하며 기지 귀환 보급 시 완전체로 복구된다.',
+    ],
+  };
+  WPN_FLAVOR['COFFIN 전방위 광학 사통'] = {
+    title: 'COFFIN 전방위 광학 조종 및 사격통제 체계',
+    sub: 'ADF-11F Raven 전용 360도 무창 광학 센서 융합 및 무인기 지휘 인터페이스',
+    lines: [
+      '조종석 유리 캐노피를 완전히 제거하고 기체 외피 전체의 다중 스펙트럼 광학 센서를 360도 투사하는 차세대 COFFIN 조종 인터페이스.',
+      'PLSL 고정 펄스 레이저와 ZOI-TLS, 2기의 PLSL Weapon UAV 편대를 단일 신경망 사통 체계로 통합 지휘한다.',
+      '고속 원거리 교전용 광학 화력 과출력과 근접 도그파이트용 코어 초고기동 편향 모드를 실시간으로 전환해 전장 지배력을 극대화한다.',
+    ],
+  };
+}
+
+// =========================================================================
+// 20. 전 기체 83기 에이스 컴뱃 스타일 도감 상세 해설 전면 개편 (5~6문장 · 핵심 약어 괄호 ≤2 · 「애칭(번역명)」)
+// =========================================================================
+if (typeof AC_FLAVOR !== 'undefined') {
+  Object.assign(AC_FLAVOR, {
+    // --- 미국 (22기) ---
+    f4e: [
+      '요격기로 설계된 미국의 대형 쌍발 전투기.',
+      '많은 파생형이 존재하며, 그중 E형은 맥도널 더글러스가 미 공군용으로 개수해 채용한 주력 사양이다.',
+      '당시의 미사일 만능 사상에 따라 기관포 없이 개발되었으나, 베트남전 실전 피드백을 받아 E형부터 기수 하부에 M61A1 20mm 기관포가 고정 장비로 추가되었다.',
+      '왕년에는 세계를 호령한 기체였지만 지금에 이르러서는 구식의 인상이 남는 것은 부정할 수 없으나, 수많은 비행 기록을 세운 고속 성능과 폭장력은 아직도 건재하다.',
+      '미국 이외에도 세계 각국에서 채용되어 서방권의 베스트셀러 제트 전투기가 되었고, 공식 애칭인 「팬텀 II(망령)」 외에도 운용국마다 다양한 별칭으로 불렸다.',
+    ],
+    a7d: [
+      '미 해군 함재 공격기 A-7을 기반으로 미 공군의 근접 항공 지원과 전술 폭격 요구에 맞춰 개량한 단발 아음속 공격기.',
+      '보우트사가 F-8 크루세이더의 동체를 짧고 튼튼하게 재설계하여 초음속 성능 대신 막대한 폭장량과 긴 항속 거리를 확보했다.',
+      '롤스로이스 설계를 면허 생산한 TF41 터보팬 엔진과 M61A1 20mm 기관포를 갖추었고, 당시로서는 혁신적인 헤드업 디스플레이(HUD)와 디지털 항법·폭격 컴퓨터를 도입해 정밀 타격의 새 지평을 열었다.',
+      '단발기답지 않은 높은 연비와 안정된 저고도 비행 특성 덕분에 대공 화망이 깔린 전선에서도 장시간 체공하며 지상군을 지원할 수 있었다.',
+      '미 해군 시절의 전설적인 프롭기 이름을 계승해 「콜세어 II(해적)」라는 애칭으로 불린다.',
+    ],
+    f8e: [
+      '미국 보우트사가 미 해군 항공모함의 방공 임무를 위해 개발한 단발 초음속 함재 전투기.',
+      '고속 비행에 최적화된 얇은 후퇴익을 채택하면서도, 이착함 시 주익 전체를 위로 들어 올려 받음각을 높이는 독창적인 가변 붙임각 주익을 도입해 항모 갑판에서의 저속 안정성을 확보했다.',
+      '미사일 만능론이 팽배하던 시대에도 기수 양측에 콜트 Mk 12 20mm 기관포 4문을 고수하여 근접 도그파이트에서 막강한 화력을 발휘했다.',
+      'E형은 신형 레이더와 적외선 탐색 센서를 추가하고 주익 하부 무장 탑재 능력을 보강하여 전투와 폭격을 모두 소화하는 최종 완성형으로 다듬어졌다.',
+      '베트남전 근접 공중전에서 기관포 격추 신화를 남기며 「라스트 건파이터(최후의 총잡이)」이자 공식 애칭 「크루세이더(십자군)」로 기억된다.',
+    ],
+    a4m: [
+      '미국 더글러스사가 항공모함에서 대량 운용할 수 있도록 극한의 소형·경량화를 추구해 설계한 단발 함재 공격기.',
+      '주익을 접을 필요가 없을 만큼 아담한 델타익을 채택해 정비성과 갑판 운용 효율이 뛰어났으며, 작은 체구에도 불구하고 제2차 세계대전 중폭격기에 맞먹는 폭장량을 소화했다.',
+      'M형은 미 해병대의 근접 항공 지원 임무에 특화해 J52-P-408 고출력 엔진과 대형 캐노피, 드래그 슈트를 추가하고 사격 통제 장비를 현대화한 최종 개량형이다.',
+      '경쾌한 롤 기동성과 낮은 피탄 면적 덕분에 실전 공격 임무는 물론 미 해군 탑건 스쿨의 가상적기로도 오랫동안 활약했다.',
+      '작지만 매서운 기동과 화력으로 「스카이호크(하늘의 매)」, 애정 어린 별명으로는 「스쿠터(소형 오토바이)」라 불린다.',
+    ],
+    f16: [
+      '대형 주력 제공 전투기의 보좌 등의 목적으로 미국 제너럴 다이내믹스가 개발한 소형 경량 전투기.',
+      '소수의 고비용 대형 제공 전투기와 다수의 저비용 소형 전투기를 조합해 운용상의 약점을 보완하는 미 공군의 「하이-로우 믹스」 구상에서 탄생했다.',
+      '플라이 바이 와이어(FBW)와 정안정성 완화 설계, 물방울형 일체 캐노피 등 당시 최첨단 기술을 도입해 뛰어난 선회력과 시야를 갖추었다.',
+      '본 기체는 소형 경량 전투기를 이용한 도그파이트의 유용성을 증명했으며, C형에 이르러 거듭된 개수를 통해 정밀 대지 공격 능력까지 대폭 확장되었다.',
+      '공식 애칭은 「파이팅 팰컨(싸우는 매)」이며, 조종사들 사이에서는 독사를 뜻하는 「바이퍼(독사)」로도 널리 불린다.',
+    ],
+    f16v: [
+      '세계 최다 수출 기록을 세운 F-16 계열의 항공 전자 장비와 무장 운용 능력을 4.5세대 수준으로 끌어올린 록히드 마틴의 최신 개량형.',
+      '기수부에 AN/APG-83 능동 전자주사식 위상배열(AESA) 레이더를 탑재해 다수 표적 동시 탐지와 장거리 교전, 악천후 지상 매핑 능력이 비약적으로 향상되었다.',
+      '조종석에는 대형 센터 페데스탈 디스플레이와 신형 임무 컴퓨터, 헬멧 장착 조준 장치를 통합해 조종사의 상황 인식 부담을 크게 덜었다.',
+      '최신 공대공 미사일과 정밀 유도 폭탄, 대레이더 미사일을 폭넓게 운용하면서도 경량 단발기 특유의 민첩한 에너지 기동을 그대로 유지했다.',
+      'F-16 계열의 비공식 애칭을 정식 형식명 V에 새겨 넣어 「바이퍼(독사)」라 불린다.',
+    ],
+    f15: [
+      '미 공군의 압도적인 제공권 장악을 목표로 맥도널 더글러스가 개발한 대형 쌍발 전천후 제공 전투기 계열.',
+      '당대 최강의 추력 대 중량비와 넓은 주익 면적 덕분에 중무장 상태에서도 수직 상승에 가까운 에너지 기동과 마하 2.5급의 고속 요격 성능을 발휘한다.',
+      '대형 기수에 수납된 고출력 펄스 도플러 레이더와 다수의 중·단거리 공대공 미사일을 조합해 원거리 선제 교전부터 근접 선회전까지 빈틈없는 공중전 능력을 갖추었다.',
+      '실전 데뷔 이후 압도적인 공대공 무패 전적을 쌓으며 현대 대형 제공 전투기의 교과서로 자리 잡았다.',
+      '하늘의 제왕에 걸맞게 「이글(독수리)」이라는 애칭을 지니고 있다.',
+    ],
+    f15e: [
+      '복좌형 F-15를 기반으로 미 공군과 맥도널 더글러스가 대폭 개수한 전천후 전투 폭격기.',
+      '기체 각처의 하드포인트를 증강해 공대지 무기 탑재량을 비약적으로 늘렸으며, 기반 기체의 공중전 능력도 그대로 이어받아 탁월한 대지·대공 전투력을 양립했다.',
+      '컨포멀 연료 탱크(CFT)를 채용해 길어진 항속 거리, 저고도 고속 침투에 대응한 구조 강화, 기반 기체보다 늘어난 무장 장착점, 후방 무장관제사석의 긴급 조작 장치가 주요 개선점으로 꼽힌다.',
+      'LANTIRN과 스나이퍼 타게팅 포드, 최신 AESA 레이더 개수를 거치며 야간 악천후 속에서도 적 종심 전략 표적을 정밀 타격하는 핵심 전력으로 군림하고 있다.',
+      '애칭은 「스트라이크 이글(대지공격 사양 독수리)」이며, 지상 타격 임무에 빗대어 「머드헨(물닭)」이라는 별명으로도 불린다.',
+    ],
+    f15ex: [
+      '노후화된 미 공군 F-15C/D 전력의 대체와 대형 장거리 무장 운반을 위해 보잉이 완성한 F-15 계열의 최신 진화형.',
+      '기존 기계식 조종 계통을 완전 디지털 플라이 바이 와이어(FBW)로 교체해 조종 응답성을 높이고, 기체 수명을 2만 비행시간 이상으로 대폭 연장했다.',
+      'AN/APG-82 AESA 레이더와 이글 수동·능동 경보 생존성 시스템(EPAWSS)을 표준 장비해 현대 방공망 속에서도 높은 생존성과 장거리 탐지력을 확보했다.',
+      '압도적인 탑재량을 바탕으로 최대 12발 이상의 공대공 미사일이나 대형 극초음속·스탠드오프 무장을 싣고 스텔스기의 화력 창고 역할을 수행한다.',
+      '전설의 이름을 계승해 「이글 II(2세대 독수리)」라는 공식 애칭을 부여받았다.',
+    ],
+    f14d: [
+      '항공모함 전단의 호위기로 탄생한 미 해군 대형 함재 전투기의 최종 파생형.',
+      '장거리 대공 미사일 운용 능력을 갖추어 대함 미사일을 보유한 적 폭격기와 공격기를 사거리 밖에서 요격할 수 있다.',
+      'F110-GE-400 엔진을 탑재하고 자동 제어 가변익으로 고속·저속 영역 양쪽에서 뛰어난 도그파이트 성능을 발휘하며, LANTIRN 항법·조준 포드를 장착하면 함대 방공뿐 아니라 정밀 폭격 임무에도 대응할 수 있다.',
+      '글래스 콕핏과 신형 AN/APG-71 레이더로 항공 전자 장비를 대폭 강화했고, 공중 자기방어 재머(ASPJ)와 적외선 탐색 추적(IRST) 및 합동 전술정보 전파 시스템을 도입했다.',
+      'A형의 애칭을 이어받아 「슈퍼 톰캣(수고양이)」이라는 비공식 애칭으로 불린다.',
+    ],
+    f18: [
+      '미 해군의 차기 주력 함재기로 보잉이 기존 호넷의 기체를 약 25% 확대해 사실상 새롭게 설계한 쌍발 다목적 전투기.',
+      '거대한 스트레이크와 각진 스텔스형 흡입구, 출력이 대폭 강화된 F414 엔진을 결합해 높은 받음각 영역에서의 안정적인 조종성과 우수한 저속 착함 성능을 달성했다.',
+      'AN/APG-79 AESA 레이더와 현대화된 디지털 콕핏을 바탕으로 함대 방공, 정밀 지상 타격, 대함전은 물론 동체 하부 포드를 이용한 공중 급유 임무까지 폭넓게 소화한다.',
+      '신뢰성 높은 정비성과 견고한 기체 구조 덕분에 미 해군 항공모함 비행단의 중추로서 전 세계 분쟁 해역에 투입되고 있다.',
+      '애칭은 「슈퍼 호넷(대형 말벌)」이며, 함상에서는 묵직한 체구 때문에 「라이노(코뿔소)」라 불린다.',
+    ],
+    ea18g: [
+      'F/A-18F 복좌형 슈퍼 호넷을 기반으로 미 해군과 보잉이 노후 EA-6B 프라울러를 대체하기 위해 개발한 함재 전자전기.',
+      '기관포를 제거한 기수 공간과 주익·동체 파일런에 AN/ALQ-218 수신기와 AN/ALQ-99 전술 재밍 포드를 탑재해 광역 통신과 적 방공 레이더를 무력화한다.',
+      '강력한 전자전 능력과 더불어 AGM-88 대레이더 미사일과 공대공 미사일을 직접 운용할 수 있어, 적 방공망 제압과 호위 임무를 단독으로도 수행할 수 있다.',
+      '슈퍼 호넷과 90% 이상의 부품을 공유하면서도 호위 전투기와 동일한 속도로 비행할 수 있어 현대 항모 전단의 눈과 방패로 평가받는다.',
+      '전파를 집어삼키는 맹수처럼 「그라울러(으르렁거리는 자)」라는 애칭을 가지고 있다.',
+    ],
+    a6e: [
+      '악천후와 칠흑 같은 야간에도 초저공으로 침투해 정밀 폭격을 수행하도록 미국 그루먼사가 개발한 미 해군 복좌 함재 공격기.',
+      '조종사와 폭격·항법사가 나란히 앉는 병렬 복좌 조종석과 둥근 기수부의 대형 지상 감시 레이더, 그리고 기관포를 과감히 생략한 파격적 설계가 특징이다.',
+      'E형은 디지털 컴퓨터와 표적 인식 공격 다중 센서(TRAM) 터렛을 통합해 레이저 유도 폭탄과 대함·대레이더 미사일을 밤낮없이 정확히 투하할 수 있게 개량되었다.',
+      '아음속 기체지만 압도적인 폭장량과 항속 거리, 어떤 기상 조건에서도 임무를 완수하는 신뢰성으로 베트남전부터 걸프전까지 미 해군 타격전의 핵심을 담당했다.',
+      '어둠 속을 뚫고 적진 심장부에 들어서는 모습에서 「인트루더(침입자)」라는 애칭이 붙었다.',
+    ],
+    a10: [
+      '고화력 무장과 높은 내구성을 갖춘 미국 페어차일드 리퍼블릭사의 근접 항공 지원 전용 공격기.',
+      'C형은 글래스 콕핏과 최신 타게팅 포드, 정밀 유도 무장 운용 능력을 통합하는 대규모 항공 전자 개수가 이루어진 개량 사양이다.',
+      '넓은 직선익과 기체 상부에 높이 배치한 쌍발 터보팬 엔진 등, 생존성과 정비성을 최우선으로 삼은 합리적이면서도 독특한 실루엣을 지니고 있다.',
+      '저속 영역에서의 안정된 비행 성능, 기수에 통합된 GAU-8/A 30mm 기관포, 그리고 조종석을 감싸는 티타늄 장갑 욕조로 대공 포화 속에서도 압도적인 생존성을 입증했다.',
+      '30mm 기관포는 발사 반동으로 기체 속도가 줄어든다고 할 정도로 막강한 위력을 자랑하며, 다용도 전투기의 위협 속에서도 실전 전과로 자신의 존재 의의를 증명했다.',
+      '공식 애칭은 「선더볼트 II(낙뢰)」이며, 투박하지만 듬직한 외형 덕분에 「워트호그(혹멧돼지)」라는 별칭으로 더 친숙하다.',
+    ],
+    ac130: [
+      '미 공군 특수작전사령부가 C-130J 수송기를 기반으로 제작한 중무장 화력 지원 건쉽.',
+      '기체 좌측면에 정밀 사격 통제 장치와 연동된 30mm 기관포와 105mm 곡사포를 배치하고, 주익 하부에는 정밀 유도 폭탄과 소형 유도 미사일까지 탑재해 막강한 화력을 쏟아붓는다.',
+      '전장 상공을 선회하며 적외선·전자광학 센서로 야간 지상 표적을 정밀 식별하고, 아군 특수부대의 요청에 맞춰 핀포인트 포격을 지속할 수 있다.',
+      '대공 위협이 높은 공역에서는 취약하지만 제공권이 확보된 전장에서는 지상군에게 그 어떤 공격기보다 든든한 하늘의 포대로 활약한다.',
+      '밤하늘을 유령처럼 선회하며 불비를 내리는 모습에서 「고스트라이더(유령 기수)」라는 애칭이 붙었다.',
+    ],
+    b1b: [
+      '미 공군의 장거리 전략 폭격 임무를 수행하기 위해 록웰 인터내셔널이 개발한 4발 가변익 초음속 전략 폭격기.',
+      '초고고도 고속 침투용으로 계획된 A형에서 방향을 틀어, 레이더 반사 면적을 낮추고 지형 추적 레이더로 초저공 고속 침투를 수행하도록 재설계된 양산 사양이다.',
+      '자동 제어 가변익을 전개하면 대형 폭격기답지 않은 단거리 이착륙과 저속 안정성을, 후퇴시키면 거대한 동체로 마하 1.25급의 저공 고속 돌파를 실현한다.',
+      '세 개의 거대한 내부 무장창에 미 공군 폭격기 중 최대 규모의 재래식 정밀 유도 폭탄과 장거리 순항 미사일을 탑재해 대륙간 타격 임무를 수행한다.',
+      '창처럼 날렵한 기수 형상에서 「랜서(창기병)」라는 공식 애칭을, 형식명에서 유래한 「본(뼈)」이라는 별칭을 얻었다.',
+    ],
+    f22: [
+      '냉전 이후 미 공군의 절대적 제공권 유지를 위해 록히드 마틴이 개발한 세계 최초의 실전 배치 5세대 스텔스 제공 전투기.',
+      '기체 전반에 치밀한 스텔스 형상과 전파 흡수 도료를 적용하고 모든 무장을 내부 무장창에 수납하여 적 레이더 탐지 거리를 극적으로 줄였다.',
+      'F119 쌍발 엔진과 2차원 추력 편향 노즐(TVC)을 조합해 애프터버너 없이 마하 1.8급 슈퍼크루즈 비행과 통상의 공력 한계를 넘어선 초고기동 선회를 양립했다.',
+      '저피탐 탐지 능력을 갖춘 AN/APG-77 AESA 레이더와 센서 융합 아비오닉스 덕분에 적이 존재를 눈치채기도 전에 장거리 선제 격추를 완료한다.',
+      '하늘의 최상위 포식자를 뜻하는 「랩터(맹금류)」라는 애칭으로 불린다.',
+    ],
+    f35a: [
+      '미국 록히드 마틴이 통합 타격 전투기 계획을 통해 개발한 미 공군용 통상 이착륙(CTOL) 5세대 다목적 스텔스 전투기.',
+      '세 가지 파생형 중 가장 가볍고 기동 한계가 높으며, 좌측 주익 뿌리 내부에 GAU-22/A 25mm 4총열 회전 기관포를 고정 내장한 유일한 사양이다.',
+      'AN/APG-81 AESA 레이더, 전자광학 표적 지시 장치(EOTS), 360도 분산 개구 센서를 하나로 통합해 조종사의 헬멧 화면에 전장 전체를 실시간 투사한다.',
+      '내부 무장창을 활용한 스텔스 침투 타격은 물론, 제공권 확보 후 외부 파일런을 개방해 대량의 정밀 무장을 운반하는 다목적 운용에도 능하다.',
+      '제2차 세계대전의 명기 이름을 이어받아 「라이트닝 II(번개)」라는 공식 애칭을 사용한다.',
+    ],
+    f35c: [
+      '미 해군의 대형 원자력 항공모함 운용을 위해 록히드 마틴이 개발한 5세대 함재 스텔스 다목적 전투기.',
+      '저속 착함 안정성과 장거리 항속 성능을 확보하기 위해 주익과 수평미익 면적을 대폭 확대하고, 접이식 날개 끝단과 강화된 착륙 장치 및 어레스팅 후크를 채택했다.',
+      '확장된 주익 내부에 더 많은 연료를 적재할 수 있어 세 파생형 중 가장 긴 작전 반경을 자랑하며, 필요 시 동체 하부에 스텔스 형상의 25mm 기관포 포드를 장착한다.',
+      '스텔스 침투력과 첨단 네트워크 데이터링크를 바탕으로 항모 전단의 최전선에서 정찰·방공·종심 타격을 동시에 지휘하는 핵심 전력이다.',
+      '공식 애칭은 「라이트닝 II(번개)」이다.',
+    ],
+    f35b: [
+      '미 해병대의 강습상륙함과 전선 간이 활주로 운용을 위해 개발된 단거리 이륙·수직 착륙(STOVL) 5세대 스텔스 전투기.',
+      '조종석 후방에 수직 리프트 팬을 내장하고 후미 주 엔진 노즐을 하방 95도까지 회전시키는 독창적인 추진 계통을 통해 초음속 비행과 수직 착륙을 동시에 구현했다.',
+      '리프트 팬 탑재로 내부 연료와 무장창 크기는 다소 줄어들었지만, 첨단 센서 융합과 스텔스 성능, 정밀 타격 능력은 그대로 유지했다.',
+      '전통적인 활주로가 파괴된 전선이나 소형 상륙함에서도 즉각 출격해 근접 지원과 제공 방어를 펼칠 수 있는 독보적인 전략 유연성을 지닌다.',
+      '공식 애칭은 「라이트닝 II(번개)」이다.',
+    ],
+    f35c_nuke: [
+      '미 해군 함재 스텔스기 F-35C의 내부 무장창과 사격 통제 계통에 전술핵 투하 인증과 전용 안전 링크를 통합한 특수 전략 타격 사양.',
+      '기존 스텔스 항모기의 저피탐 침투력과 확장된 항속 거리를 바탕으로, 적의 다층 방공망이 밀집한 핵심 전략 거점까지 은밀하게 접근할 수 있다.',
+      '내부 무장창에 개량형 정밀 유도 전술핵 폭탄을 수납하여 외부 노출로 인한 레이더 반사 면적 증가 없이 초고위력 전략 타격을 수행한다.',
+      '통상적인 항공전보다 전쟁의 판도를 단숨에 뒤집는 최후의 억제 수단으로서 극비 임무에 투입되는 특수 전력이다.',
+      '전장의 그림자 속에서 결정타를 품은 「라이트닝 II 누크(핵 타격 번개)」라 불린다.',
+    ],
+    f47: [
+      '미 공군의 차세대 공중 우세 계획을 통해 보잉이 개발하는 미국 6세대 스텔스 제공 전투기.',
+      '수직미익을 완전히 배제한 무미익 스텔스 형상과 가변 사이클 엔진(AETP)을 채택해 광대역 레이더와 적외선 센서 모두에 대해 극한의 저피탐 성능을 추구한다.',
+      '광활한 태평양 전구를 염두에 둔 장거리 초음속 순항 능력과 막대한 내부 무장창, 그리고 인공지능 무인 협동 전투기를 지휘하는 네트워크 사령탑 기능을 핵심으로 삼는다.',
+      '비행 속도와 고도에 따라 엔진 바이패스 비율과 에너지 배분을 자동 최적화하여 장거리 침투와 고속 요격 양쪽에서 기존 5세대기를 압도한다.',
+      '미 공군 창설 연도의 상징을 품은 차세대 하늘의 지배자, 「NGAD 6세대기(차세대 공중 우세기)」로 불린다.',
+    ],
+
+    // --- 러시아 (20기) ---
+    mig21: [
+      '냉전기 소련의 미코얀 구레비치 설계국이 개발해 역사상 최다 생산 기록을 세운 단발 초음속 경량 요격기.',
+      '기수 중앙의 원추형 충격 콘과 날렵한 미익부 델타익을 조합해 단순한 구조로 마하 2급의 고속 상승과 예리한 순간 선회 성능을 달성했다.',
+      'bis형은 R-25 애프터버너 엔진과 개량 레이더, 동체 상부 추가 연료 탱크를 도입해 출력과 기동력을 극한까지 끌어올린 최종 완성형이다.',
+      '짧은 항속 거리와 제한적인 레이더 시야라는 한계에도 불구하고, 전선 간이 기지에서 즉각 출격해 적기를 기습하는 민첩함으로 반세기 넘게 전 세계 분쟁 지역을 누볐다.',
+      'NATO 코드명은 「피시베드(어초)」이며, 소련 조종사들 사이에서는 삼각형 실루엣 때문에 「발랄라이카(러시아 삼각 현악기)」라 불렸다.',
+    ],
+    su17m4: [
+      '소련 수호이 설계국이 대형 초음속 전폭기 Su-7의 외익을 가변익으로 개조해 이착륙 거리와 폭장량을 획기적으로 개선한 전술 공격기.',
+      '주익의 바깥쪽 절반만 각도를 조절하는 독특한 부분 가변익 구조를 채택해, 정비 부담을 줄이면서도 저속 안정성과 초저공 고속 침투 성능을 모두 확보했다.',
+      'M4형은 기수 상부에 레이저·TV 표적 지시 장치와 디지털 항법·사격 통제 장비를 통합해 정밀 유도 미사일과 대레이더 무장을 본격 운용한 최종 양산 사양이다.',
+      '양 주익 뿌리에 내장된 30mm 기관포 2문과 튼튼한 기체 구조 덕분에 아프가니스탄 등 가혹한 야전 환경에서도 묵묵히 지상 타격 임무를 수행했다.',
+      'NATO 코드명은 「피터(장비공)」이다.',
+    ],
+    yak38m: [
+      '소련 야코블레프 설계국이 키예프급 항공순양함의 좁은 비행 갑판에서 운용하기 위해 개발한 소련 최초의 실전 배치 함재 수직 이착륙기.',
+      '후방의 추력 편향 주 엔진 1기와 조종석 뒤편에 수직으로 매립된 리프트 제트 엔진 2기를 조합해 캐터펄트 없이 갑판에서 수직 이착륙할 수 있었다.',
+      'M형은 추력을 높인 R-28 엔진과 개선된 리프트 엔진을 장착해 짧은 활주 이륙 능력과 무장 탑재량을 보강한 최종 개량 사양이다.',
+      '아음속 비행 성능과 짧은 항속 거리라는 구조적 제약을 안고 있었으나, 소련 해군이 대양 함재 항공 작전의 노하우를 축적하는 귀중한 디딤돌이 되었다.',
+      'NATO 코드명은 「포저(대장장이)」이다.',
+    ],
+    mig29smt: [
+      '소련 미코얀 설계국이 서방의 경량 전투기에 대항해 개발한 전선 제공 전투기 MiG-29에 대대적인 현대화 개수를 가한 다목적 개량형.',
+      '기존 기체의 최대 약점이던 짧은 항속 거리를 보완하기 위해 동체 등면에 큼직한 추가 연료 탱크를 증설했고, 공중 급유 프로브도 표준 장비했다.',
+      '주크-ME 다목적 레이더와 글래스 콕핏, 신형 임무 컴퓨터를 도입해 중거리 능동 유도 공대공 미사일과 정밀 유도 공대지 무장 운용 능력을 확보했다.',
+      '이물질 유입 방지 덮개가 달린 흡입구와 뛰어난 저속 기동성, 헬멧 연동 조준 장치 덕분에 거친 전선 기지에서도 민첩한 근접전 능력을 발휘한다.',
+      'NATO 코드명은 「펄크럼(지렛대 받침점)」이다.',
+    ],
+    mig29kr: [
+      '러시아 미코얀 설계국이 기존 MiG-29를 항모 운용에 맞춰 처음부터 대폭 재설계한 4.5세대 함재 다목적 전투기.',
+      '접이식 주익과 강화된 착륙 장치, 어레스팅 후크, 해수 부식 방지 처리를 적용했으며, 스키 점프대 이함을 위한 대형 플랩과 디지털 플라이 바이 와이어(FBW)를 도입했다.',
+      '주크-M 레이더와 적외선 탐색 추적(IRST) 센서, 다기능 디스플레이 콕핏을 갖추어 함대 방공은 물론 대함 미사일과 정밀 폭탄을 이용한 해상·지상 타격까지 수행한다.',
+      '기존 대형 함재기보다 아담한 크기 덕분에 항공모함 격납고 수용량을 늘리면서도 현대화된 다목적 전투력을 제공한다.',
+      'NATO 코드명은 「펄크럼 D(함재 지렛대 받침점)」이다.',
+    ],
+    su27: [
+      '소련 수호이 설계국이 미 공군의 F-15에 정면으로 맞서기 위해 개발한 대형 쌍발 장거리 제공 전투기.',
+      '동체와 주익이 매끄럽게 융합된 블렌디드 윙 바디 설계와 강력한 AL-31F 쌍발 엔진, 아날로그 플라이 바이 와이어를 결합해 압도적인 기동성과 긴 항속 거리를 달성했다.',
+      '외부 연료 탱크 없이도 광활한 소련 영공을 초계할 수 있으며, 레이더와 광학 적외선 탐색 추적(IRST) 센서를 연계해 전파 침묵 상태에서도 적기를 은밀히 포착한다.',
+      '에어쇼에서 선보인 푸가초프 코브라 기동으로 전 세계 항공계에 충격을 주었으며, 이후 수많은 러시아 주력 전투기 계열의 모태가 되었다.',
+      'NATO 코드명은 「플랭커(측면 공격자)」이다.',
+    ],
+    su33: [
+      '대형 제공기 Su-27을 기반으로 수호이 설계국이 쿠즈네초프급 항공모함의 스키 점프대 운용에 맞춰 개조한 함재 제공 전투기.',
+      '저속 이착함 시 양력을 높이기 위해 전방 카나드와 대형 플랩을 추가했고, 주익과 수평미익을 접을 수 있도록 설계해 함상 격납 효율을 확보했다.',
+      '착륙 장치와 기체 하부 구조를 대폭 강화하고 어레스팅 후크와 공중 급유 프로브를 장착해 거친 북해의 해상 기상 속에서도 안정적인 착함을 수행한다.',
+      '대형 함재기 특유의 넉넉한 무장 장착점과 긴 체공 시간을 바탕으로 러시아 항모 전단의 광역 방공 우산을 책임졌다.',
+      'NATO 코드명은 「플랭커 D(함재 측면 공격자)」이다.',
+    ],
+    su30sm2: [
+      '복좌 다목적 전투기 Su-30SM에 차세대 Su-35S의 엔진과 항전 계통을 이식해 통합 성능을 극대화한 러시아 4.5세대 다목적 전투기.',
+      '3차원 추력 편향 노즐(TVC)을 갖춘 고출력 AL-41F1S 엔진과 전방 카나드의 조합으로, 실속 영역을 넘어선 극한의 초고기동 공중전을 자유자재로 펼친다.',
+      '출력과 탐지 거리가 대폭 향상된 이르비스 계열 레이더와 현대화된 전자전 장비를 통합해 장거리 공대공 요격, 대함 타격, 방공망 제압을 폭넓게 소화한다.',
+      '후방 무장관제사가 복잡한 센서와 장거리 정밀 무장을 전담할 수 있어 러시아 공군과 해군 항공대 양쪽의 핵심 주력으로 자리 잡았다.',
+      'NATO 코드명은 「플랭커 H(복좌 측면 공격자)」이다.',
+    ],
+    su35: [
+      '수호이 설계국이 Su-27 계열의 공력 설계를 극한까지 끌어올려 5세대기 도입 이전의 공백을 메우기 위해 개발한 4.5++세대 제공 전투기.',
+      '전방 카나드를 제거하는 대신 기체 전반을 경량 복합재로 재설계하고, 3차원 추력 편향 노즐(TVC)이 장착된 AL-41F1S 엔진으로 슈퍼크루즈와 경이로운 초고기동을 구현했다.',
+      '거대한 기수에 탑재된 이르비스-E 수동 위상배열 레이더는 최대 수백 킬로미터 밖의 표적을 탐지하며, OLS-35 광학 센서와 히비니 전자전 포드가 교전 생존성을 높인다.',
+      '스텔스 설계는 아니지만 압도적인 엔진 추력과 기동성, 장거리 미사일 운용력으로 현대 비스텔스 제공기 중 최정점의 전투력을 과시한다.',
+      'NATO 코드명은 「플랭커 E(궁극의 측면 공격자)」이다.',
+    ],
+    su47: [
+      '소련 붕괴 직후 수호이 설계국이 극한의 저속 기동성과 초음속 공력 연구를 위해 제작한 전진익 실험 전투기.',
+      '주익이 앞쪽을 향해 뻗어 있는 파격적인 전진익과 전방 카나드의 조합 덕분에 높은 받음각에서도 익단 실속이 일어나지 않아 놀라운 선회 성능을 발휘한다.',
+      '고속 비행 시 전진익이 뒤틀리는 공탄성 발산 현상을 억제하기 위해 주익 대부분에 첨단 탄소섬유 복합재를 적용하는 등 당대 최고의 재료 공학이 투입되었다.',
+      '대량 양산으로 이어지지는 못했으나 동체 내부 무장창 설계와 비행 제어 기술은 차세대 5세대 스텔스기 개발의 핵심 자산으로 계승되었다.',
+      '러시아어로 검독수리를 뜻하는 「베르쿠트(검독수리)」라는 강렬한 애칭을 지니고 있다.',
+    ],
+    su24: [
+      '소련 수호이 설계국이 서방의 F-111에 대응해 악천후 초저공 침투 폭격 임무를 수행하도록 개발한 병렬 복좌 가변익 전술 폭격기.',
+      '주익 후퇴각을 4단계로 조절할 수 있어 중무장 상태에서도 짧은 활주로에서 이륙하고, 초저공에서 지형을 따라 고속으로 적 방공망을 돌파할 수 있다.',
+      'M형은 카이라 레이저·TV 정밀 조준 시스템과 공중 급유 프로브, 개량형 지형 추적 레이더를 통합해 정밀 유도 미사일과 대레이더 무장 운용 능력을 대폭 높였다.',
+      '동체 우측 하부에는 분당 수천 발을 퍼붓는 GSh-6-23M 6총열 23mm 회전 기관포를 내장해 근접 지상 소탕에서도 위협적인 화력을 발휘한다.',
+      'NATO 코드명은 「펜서(검객)」이다.',
+    ],
+    su34: [
+      '대형 제공기 Su-27의 플랫폼을 바탕으로 수호이 설계국이 노후 Su-24를 대체하기 위해 개발한 4.5세대 장거리 전투 폭격기.',
+      '오리 주둥이처럼 납작하게 뻗은 기수 형상과 두 명의 승무원이 나란히 앉는 티타늄 장갑 병렬 복좌 조종석, 그리고 장거리 임무를 고려한 넓은 기내 공간이 특징이다.',
+      '전방 카나드와 대추력 쌍발 엔진 덕분에 최대 8톤 이상의 정밀 폭탄과 대함·순항 미사일을 싣고도 전투기 수준의 기동성과 자위 공중전 능력을 유지한다.',
+      '지상 매핑과 공중 요격을 동시에 지원하는 위상배열 레이더, 내장 광학 타게팅 시스템, 윙팁 히비니 전자전 포드를 통합해 단독 종심 타격에 특화되었다.',
+      'NATO 코드명은 「풀백(미식축구 수비수)」이며, 독특한 기수 형상 덕분에 「헬덕(지옥의 오리)」이라는 별칭으로도 불린다.',
+    ],
+    su25sm3: [
+      '소련 수호이 설계국이 험준한 최전선 지상군을 직접 지원하기 위해 개발한 아음속 중장갑 근접 지원 공격기 Su-25의 최신 현대화 개량형.',
+      '조종석을 두꺼운 티타늄 장갑으로 감싸고 엔진과 연료 계통을 이중 방호하여 적 대공포와 휴대용 지대공 미사일에 피격되어도 귀환할 수 있는 뛰어난 생존성을 자랑한다.',
+      'SM3 사양은 솔트-25 광학·열상 표적 지시 장치와 비텝스크-25 통합 전자전·지향성 적외선 방해(DIRCM) 체계를 추가해 야간 정밀 타격과 미사일 방어 능력을 비약적으로 강화했다.',
+      '기수 하부 GSh-30-2 쌍열 30mm 기관포와 다량의 로켓, 레이저 유도 미사일을 싣고 비포장 야전 활주로에서도 거침없이 출격한다.',
+      'NATO 코드명은 「프로그풋(개구리발)」이며, 러시아 조종사들 사이에서는 「그라치(떼까마귀)」라 불린다.',
+    ],
+    mig31: [
+      '광활한 소련 북극권 영공을 침투하는 전략 폭격기와 저고도 순항 미사일을 요격하기 위해 미코얀 설계국이 개발한 초고속 대형 요격기.',
+      '스테인리스강과 티타늄을 아낌없이 사용한 견고한 기체로 마하 2.83에 달하는 경이로운 고속 순항 비행과 초고고도 작전을 수행한다.',
+      'BM 현대화 사양은 자슬론-M 위상배열 레이더와 개량 사격 통제 장비를 통합해 초장거리 공대공 미사일 R-37M으로 적 조기경보기와 폭격기를 수백 킬로미터 밖에서 저격한다.',
+      '선회전에는 적합하지 않지만 편대 간 자동 데이터링크로 광대한 공역을 공유하며 소수의 기체만으로 방대한 방공선을 구축한다.',
+      'NATO 코드명은 「폭스하운드(여우사냥개)」이다.',
+    ],
+    mig31k: [
+      '초고속 요격기 MiG-31을 기반으로 러시아가 극초음속 공중 발사 탄도 미사일 킨잘을 운용하기 위해 개조한 특수 전략 타격기.',
+      '동체 중앙 하부에 대형 전용 파일런을 신설하고 고속·고고도 발사 시 기체 무게중심 변화에 대응할 수 있도록 연료 계통과 비행 제어 소프트웨어를 재설계했다.',
+      '마하 2 이상의 속도와 성층권 고도까지 급상승해 킨잘 미사일을 투하함으로써, 미사일의 초기 운동 에너지와 사거리를 극대화하는 1단 부스터 역할을 수행한다.',
+      '기존 요격용 무장 대신 전략 목표와 대형 항모 전단을 원거리에서 일격에 타격하는 러시아 공군의 비대칭 전략 자산으로 운용된다.',
+      'NATO 코드명 「폭스하운드(여우사냥개)」 계열의 극초음속 타격 파생형이다.',
+    ],
+    tu22: [
+      '소련 투폴레프 설계국이 대양 항모 전단 타격과 전략 종심 폭격을 위해 개발한 쌍발 가변익 초음속 중폭격기.',
+      '거대한 동체에 쐐기형 측면 흡입구와 고출력 NK-25 엔진을 조합한 M3 사양은 주익을 최대 후퇴시킨 상태에서 마하 1.88의 초음속 돌파가 가능하다.',
+      '초대형 초음속 대함 미사일과 내부 회전식 폭탄창의 대량 폭장을 운반하며, 냉전기 서방 해군 항모 전단에게 가장 치명적인 위협으로 꼽혔다.',
+      '후미에는 레이더 연동 GSh-23 원격 방어 기관포탑을 장비해 접근하는 적 요격기와 미사일에 맞서 자체 방어를 수행할 수 있다.',
+      'NATO 코드명은 「백파이어(역화)」이다.',
+    ],
+    yak141: [
+      '소련 야코블레프 설계국이 아음속 Yak-38의 한계를 극복하고 세계 최초의 초음속 수직 이착륙(STOVL) 함재 전투기를 목표로 개발한 혁신적 기체.',
+      '쌍미익 사이의 후방 주 엔진 노즐이 하방 95도까지 회전하고, 조종석 뒤편의 리프트 엔진 2기가 수직 추력을 보태어 수직 착함과 초음속 비행의 양립을 실증했다.',
+      '전천후 다목적 레이더와 30mm 기관포, 중거리 공대공 미사일 운용 능력을 갖추어 기존 수직이착륙 공격기와 달리 본격적인 함대 방공 전투를 상정했다.',
+      '소련 붕괴로 양산은 중단되었으나, 회전 노즐과 비행 제어 연구 성과는 훗날 세계 항공사의 수직이착륙 스텔스기 설계에도 큰 영향을 남겼다.',
+      'NATO 코드명은 「프리스타일(자유형)」이다.',
+    ],
+    su57: [
+      '러시아 수호이 설계국이 미 공군 F-22에 대항해 개발한 러시아 최초의 5세대 쌍발 다목적 스텔스 전투기.',
+      '납작하고 넓은 블렌디드 기체 하부에 두 개의 대형 직렬 내부 무장창을 배치하고, 기수·측면·주익 앞전까지 분산 배치된 다중 대역 레이더 배열로 입체적 탐지망을 구축했다.',
+      '전방향 3차원 추력 편향 노즐(TVC)과 가동식 리딩 엣지 루트 확장판 덕분에 스텔스기 중에서도 독보적인 초고기동성과 높은 받음각 제어력을 자랑한다.',
+      '기체 전후방에 장착된 101KS-O 지향성 적외선 방해(DIRCM) 레이저 터렛이 접근하는 적 열추적 미사일의 시커를 직접 무력화하는 점도 두드러진 특징이다.',
+      'NATO 코드명은 「펠론(중범죄자)」이다.',
+    ],
+    su75: [
+      '러시아 수호이 설계국이 경량 단발 스텔스 전투기 시장과 차세대 전술 전력 보강을 겨냥해 공개한 5세대 단발 스텔스 다목적 전투기.',
+      '동체 하부 무분리 초음속 흡입구와 V자형 무수평미익 꼬리날개를 채택해 기체 중량과 제작 단가를 낮추면서도 전면 스텔스 형상을 구현했다.',
+      'Su-57과 동일한 엔진 계열 및 개방형 항공 전자 아키텍처를 공유하며, 단발기임에도 동체 중앙과 측면에 대형 내부 무장창을 확보해 다양한 공대공·공대지 무장을 수납한다.',
+      '모듈식 설계를 통해 향후 유인기뿐 아니라 무인 변형과 함재형 확장까지 염두에 두고 설계된 차세대 경량 스텔스 플랫폼이다.',
+      '체스에서 승부를 결정짓는 한 수라는 뜻의 「체크메이트(외통수)」라는 애칭으로 불린다.',
+    ],
+    pakdp: [
+      '노후화된 초고속 요격기 MiG-31의 뒤를 잇기 위해 러시아 미코얀 설계국이 구상 중인 차세대 6세대 초고속 장거리 요격기.',
+      '마하 3~4급의 극초음속 영역과 성층권 상층부, 나아가 준우주 궤도 경계까지 도달할 수 있는 내열 스텔스 기체와 복합 사이클 추진 계통을 목표로 한다.',
+      '초장거리 위상배열 레이더와 극초음속 요격 미사일, 대위성·대극초음속 표적 요격 능력을 통합해 광활한 북극권과 대륙 방공망의 최외곽을 방어한다.',
+      '극한의 고속 직선 돌파와 장거리 선제 저격에 특화되어 있어 일반 전투기가 접근할 수 없는 고도와 속도 영역에서 전장을 지배한다.',
+      '러시아 차세대 장거리 요격 계획명 그대로 「팍-디피(차세대 장거리 요격기)」라 불린다.',
+    ],
+
+    // --- 유럽 (16기) ---
+    mirage3: [
+      '프랑스 다쏘 항공이 개발해 유럽 최초의 마하 2 돌파 기록을 세운 전설적인 단발 무미익 델타익 전투기.',
+      '수평미익을 완전히 없앤 순수 삼각형 델타익 설계 덕분에 고속 가속력과 고고도 상승 성능이 탁월하며, 구조가 단순하고 튼튼해 전 세계 여러 공군에 수출되었다.',
+      'E형은 동체를 연장해 도플러 항법 레이더와 추가 연료를 탑재하고, 요격뿐 아니라 저고도 전술 폭격까지 수행할 수 있도록 발전시킨 다목적 주력 사양이다.',
+      '동체 하부에 장착된 DEFA 30mm 기관포 2문의 강력한 일격과 예리한 순간 선회 능력으로 중동전 등 수많은 실전에서 눈부신 전과를 남겼다.',
+      '사막의 신기루처럼 번뜩이는 고속 성능에서 「미라주(신기루)」라는 애칭이 붙었다.',
+    ],
+    m2000: [
+      '프랑스 다쏘 항공이 전통적인 무미익 델타익에 디지털 플라이 바이 와이어(FBW)를 결합해 완성한 4세대 다목적 전투기.',
+      '정안정성 완화 설계와 자동 앞전 슬랫을 도입해 기존 델타익의 약점이던 저속 착륙 특성과 선회 기동성을 획기적으로 개선했다.',
+      '2000-5형은 RDY 다목적 펄스 도플러 레이더와 완전 글래스 콕핏을 탑재해 다수 표적 동시 교전 능력과 MICA 중·단거리 공대공 미사일 운용 능력을 갖춘 현대화 사양이다.',
+      '경량 단발기 특유의 경쾌한 반응성과 높은 상승력 덕분에 프랑스 공군의 영공 방위는 물론 다수 수출국의 주력 제공기로 활약하고 있다.',
+      '전통의 이름을 계승한 「미라주(신기루)」 계열의 완성형이다.',
+    ],
+    rafale: [
+      '프랑스 다쏘 항공이 공군과 해군의 모든 전술 임무를 단일 기종으로 통합 수행하기 위해 개발한 4.5세대 쌍발 옴니롤 전투기.',
+      '근접 결합 카나드 델타익과 정교한 디지털 비행 제어 덕분에 고속 순항부터 극저속 고받음각 선회까지 전 영역에서 균형 잡힌 기동성을 발휘한다.',
+      'F4 사양은 RBE2-AA AESA 레이더와 스펙트라(SPECTRA) 통합 전자전 체계, 전방 섹터 광학 장치의 네트워크 연동 능력을 대폭 강화하고 차세대 미사일 운용을 통합했다.',
+      '제공 전투, 종심 정밀 타격, 대함 공격, 전략 정찰을 단 한 번의 출격으로 연달아 수행하는 「옴니롤」 교리의 상징으로 꼽힌다.',
+      '프랑스어로 돌풍을 뜻하는 「라팔(돌풍)」이라는 애칭을 지니고 있다.',
+    ],
+    rafale_m: [
+      '프랑스 해군의 원자력 항공모함 샤를 드 골함에서 운용하기 위해 라팔을 함재 전용으로 재설계한 4.5세대 함재 옴니롤 전투기.',
+      '좁은 항모 갑판의 캐터펄트 발진과 강행 착함에 견딜 수 있도록 강화된 점프 스트럿 전방 착륙 장치, 어레스팅 후크, 해수 부식 방지 코팅을 적용했다.',
+      '기체 강화에도 불구하고 공군형과 거의 동일한 기동성과 스펙트라(SPECTRA) 전자전 체계, RBE2-AA AESA 레이더 및 MICA·메테오·엑조세 무장 운용 능력을 유지한다.',
+      '비미국권 항모 운용국 중 유일하게 캐터펄트 발진 방식을 채택해, 미 해군 항공모함에서도 상호 이착함 호환 작전을 수행할 수 있는 독보적인 함재기다.',
+      '해양 작전을 뜻하는 M이 붙은 「라팔 마린(바다의 돌풍)」이라 불린다.',
+    ],
+    rafale_f5: [
+      '프랑스 공군의 미래 전장 네트워크와 차세대 무인 협동 작전을 지휘하기 위해 진화한 라팔 계열의 최상위 슈퍼 옴니롤 개량형.',
+      '신형 고출력 AESA 레이더와 대폭 증강된 광섬유 기반 연산 아키텍처를 도입해, 극초음속 순항 미사일과 차세대 MICA NG·메테오 장거리 교전을 완벽히 통제한다.',
+      '업그레이드된 스펙트라(SPECTRA) 전자전 체계는 적의 최신 능동 레이더와 방공망을 정밀 기만하며, 고추력 개량 엔진으로 중무장 상태의 에너지 기동성도 한층 끌어올렸다.',
+      '유럽 차세대 6세대기 도입 전까지 프랑스 항공우주군의 주축이자 무인 전투기 편대를 통솔하는 최선봉 지휘기 역할을 맡는다.',
+      '진화한 차세대 표준을 상징하는 「슈퍼 라팔(초돌풍)」으로 불린다.',
+    ],
+    ef2000: [
+      '영국·독일·이탈리아·스페인 유럽 4개국이 공동 개발한 4.5세대 쌍발 카나드 델타 제공·다목적 전투기.',
+      '기체 대부분에 탄소섬유 복합재를 사용하고 고추력 EJ200 쌍발 엔진을 탑재해, 애프터버너 없이 마하 1.5급으로 순항하는 뛰어난 슈퍼크루즈 성능과 압도적인 고고도 상승력을 자랑한다.',
+      '불안정 공력 설계를 4중 디지털 플라이 바이 와이어로 정밀 제어하여 고속·고고도 에너지 기동에서 세계 최상위권의 선회 성능을 발휘한다.',
+      '캡터-E AESA 레이더와 파이레이트 적외선 탐색 추적(IRST) 센서, 그리고 메테오 초장거리 공대공 미사일의 조합으로 유럽 영공 방어의 중추를 담당하고 있다.',
+      '강력한 폭풍을 상징하는 「타이푼(태풍)」이라는 애칭을 지니고 있다.',
+    ],
+    jaguar: [
+      '영국과 프랑스가 공동 설립한 세페캣(SEPECAT) 합작사가 전술 지상 공격과 초저공 정밀 타격을 위해 개발한 쌍발 초음속 공격기.',
+      '고익 배치 후퇴익과 튼튼한 이중 바퀴 착륙 장치를 채택해 폭격으로 손상된 활주로나 비포장 도로에서도 거침없이 이착륙할 수 있었다.',
+      '영국 공군용 GR.1 사양은 기수에 레이저 거리 측정·표적 지시 장치와 디지털 관성 항법 시스템을 탑재해 저고도 고속 침투 후 정밀 폭격 임무를 수행했다.',
+      '주익 위쪽 면에 단거리 공대공 미사일을 장착하는 독특한 오버윙 파일런을 도입해 주익 하부 무장창을 온전히 공대지 폭장에 할애한 점이 이채롭다.',
+      '밀림의 맹수처럼 저공을 질주하는 「재규어(표범)」라는 애칭을 가지고 있다.',
+    ],
+    tornado_ids: [
+      '영국·독일·이탈리아 3개국이 냉전기 바르샤바 조약군의 기갑 사단과 비행장을 초저공으로 타격하기 위해 공동 개발한 복좌 가변익 전투 폭격기.',
+      '가변익을 최대 후퇴시킨 상태에서 지형 추적 레이더(TFR)를 가동하면 악천후와 칠흑 같은 야간에도 지표면 수십 미터 위를 초고속으로 질주할 수 있다.',
+      '양 엔진 후방에 역추력 장치를 내장해 무거운 폭장 상태에서도 놀라울 만큼 짧은 착륙 거리를 실현하며, 동체 하부에 활주로 파괴용 특수 탄약과 정밀 무장을 대량 탑재한다.',
+      '걸프전 초기 이라크의 중방어 비행장을 초저공으로 돌파하며 유럽 전술 타격 항공력의 진가를 세계에 각인시켰다.',
+      '거센 회오리바람을 뜻하는 「토네이도(회오리)」라는 애칭으로 불린다.',
+    ],
+    tornado_gr4: [
+      '영국 공군이 주력 가변익 전폭기 토네이도 IDS에 전면적인 중기 수명 연장 개수를 실시해 완성한 4.5세대 정밀 타격기.',
+      '기수 하부에 전방 감시 적외선(FLIR) 센서와 신형 임무 컴퓨터, 야간 투시경 호환 콕핏을 통합해 야간 저고도 침투와 정밀 표적 식별 능력을 비약적으로 높였다.',
+      '스톰 섀도우 장거리 스텔스 순항 미사일과 브림스톤 정밀 대전차 미사일, 레이저·GPS 복합 유도 폭탄을 운용하며 장거리 스탠드오프 타격 플랫폼으로 거듭났다.',
+      '수십 년간 중동과 발칸 반도 등 수많은 실전 분쟁에 투입되어 영국 공군 타격 전력의 핵심으로 마지막까지 임무를 완수했다.',
+      '애칭은 원형의 이름을 계승한 「토네이도(회오리)」이다.',
+    ],
+    super_etendard: [
+      '프랑스 다쏘 항공이 프랑스 해군 항공모함의 대함 공격과 전술 타격 임무를 위해 개발한 단발 함재 공격기.',
+      '아담한 기체와 날렵한 후퇴익에 디지털 관성 항법 시스템과 아가브 대함 레이더를 통합해, 광활한 대양에서 적 함정을 정밀 탐지하고 초저공으로 접근할 수 있었다.',
+      '특히 AM39 엑조세 공대함 미사일과의 완벽한 연동으로 포클랜드 전쟁에서 현대 해전의 교리를 뒤바꾼 충격적인 실전 전과를 기록했다.',
+      '후기 현대화 사양은 타게팅 포드와 레이저 유도 폭탄 운용 능력까지 갖추며 21세기 초반까지 프랑스 항모 타격단의 핵심으로 활약했다.',
+      '프랑스어로 군기 또는 깃발을 뜻하는 「쉬페르 에탕다르(최상위 군기)」라는 애칭을 지닌다.',
+    ],
+    harrier_gr3: [
+      '영국 호커 시들리가 세계 최초로 실용화에 성공한 단거리 이륙·수직 착륙(STOVL) 제트 공격기 해리어의 전술 개량형.',
+      '롤스로이스 페가수스 엔진의 4개 회전 노즐로 추력 방향을 자유자재로 조절해, 숲속 은폐 기지나 소형 항모 갑판 어디서든 수직으로 이착륙할 수 있었다.',
+      'GR.3 사양은 연장된 기수에 레이저 거리 측정기와 표적 탐색기, 꼬리날개 레이더 경보 수신기를 탑재해 정밀 지상 공격과 생존성을 한층 강화했다.',
+      '비행 중 추력 노즐을 급격히 꺾어 순간 감속과 급기동을 펼치는 공중 추력 편향(VIFF) 전술은 포클랜드 전쟁에서 해리어만의 독보적인 무기가 되었다.',
+      '저공을 낮게 훑으며 사냥하는 맹금류에서 유래한 「해리어(개구리매)」라는 애칭을 가진다.',
+    ],
+    harrier_na: [
+      '영국 브리티시 에어로스페이스와 미국 맥도널 더글러스가 기존 해리어의 주익을 대형 초임계 복합재 익형으로 재설계해 무장량과 항속 거리를 두 배 가까이 늘린 2세대 해리어의 야간 공격 사양.',
+      '기수 상부에 전방 감시 적외선(FLIR) 센서를 내장하고 야간 투시경 호환 디지털 콕핏을 도입해, 칠흑 같은 밤에도 저고도 정밀 근접 지원 임무를 수행할 수 있게 되었다.',
+      '출력 강화형 페가수스 엔진과 개선된 리프트 향상 장치, 25mm GAU-12/U 회전 기관포 포드를 갖추어 지상 화력 지원 능력이 크게 향상되었다.',
+      '소형 강습상륙함과 전선 간이 기지에서 주야간을 가리지 않고 출격하는 신속 대응 타격 전력으로 활약했다.',
+      '애칭은 「해리어 II(2세대 개구리매)」이다.',
+    ],
+    harrier2p: [
+      '2세대 야간 공격형 해리어 II의 기수에 F/A-18 호넷의 AN/APG-65 다목적 레이더를 통합해 전천후 공대공·대함 전투력까지 확보한 최종 완성형.',
+      '레이더 탑재로 중거리 능동 유도 미사일 AIM-120 암람과 하푼 대함 미사일 운용이 가능해지면서, 단순 공격기를 넘어 본격적인 경항모 함대 방공 전투기로 도약했다.',
+      '추력이 한층 강화된 페가수스 11-61 엔진 덕분에 고온다습한 해상 환경에서도 무거운 무장을 싣고 안정적인 수직 착함을 수행할 수 있다.',
+      '미국 해병대는 물론 스페인과 이탈리아 해군의 경항공모함 주력 함재기로 채택되어 오랜 기간 지중해와 대서양을 지켰다.',
+      '레이더 통합 진화형을 뜻하는 「해리어 II 플러스(강화 개구리매)」로 불린다.',
+    ],
+    f35a_eur: [
+      '미국 록히드 마틴이 개발한 5세대 스텔스 다목적 전투기 F-35A를 영국·이탈리아·네덜란드·노르웨이 등 유럽 나토 동맹국 공군이 도입해 운용하는 유럽 전구 사양.',
+      '통상 이착륙 기체 특유의 높은 기동 한계와 내장 GAU-22/A 25mm 기관포, AN/APG-81 AESA 레이더와 360도 분산 개구 센서를 바탕으로 유럽 연합 방공망의 최전선에 배치되었다.',
+      '각국 공군의 4.5세대 유로파이터·라팔 편대와 보안 데이터링크로 실시간 표적 정보를 공유하며, 적 방공망 선제 제압과 은밀 정찰 임무를 주도한다.',
+      '유럽 대륙의 다국적 합동 작전과 북극권·동유럽 초계 임무에서 나토 공군력 현대화의 핵심 기둥으로 자리매김하고 있다.',
+      '공식 애칭은 「라이트닝 II(번개)」이다.',
+    ],
+    f35b_eur: [
+      '영국 해·공군과 이탈리아 해군이 퀸 엘리자베스급 및 카부르급 스키 점프대 경항공모함의 주력 함재기로 운용하는 단거리 이륙·수직 착륙(STOVL) 5세대 스텔스 전투기.',
+      '리프트 팬과 95도 회전 주 엔진 노즐을 통해 캐터펄트가 없는 유럽형 경항모에서도 초음속 스텔스 전투력을 완벽하게 투사할 수 있다.',
+      '해리어 운용으로 축적된 영국의 함상 수직이착륙 노하우와 결합해, 유럽 해군 특유의 스키 점프대 단거리 이함과 정밀 선상 수직 착함 교리를 확립했다.',
+      '장거리 공대공 미사일과 정밀 유도 무장을 내부 무장창에 수납한 채 대서양과 지중해, 인도·태평양 원정 항모 전단의 핵심 타격력으로 활약한다.',
+      '공식 애칭은 「라이트닝 II(번개)」이다.',
+    ],
+    gcap: [
+      '영국·이탈리아·일본 3개국이 BAE 시스템즈와 레오나르도, 미쓰비시 중공업의 협력으로 공동 개발 중인 6세대 스텔스 제공 전투기.',
+      '대형 크랭크드 애로우 델타익과 경사 쌍미익, 대용량 내부 무장창을 채택해 유라시아와 인도·태평양을 아우르는 초장거리 작전 반경과 높은 스텔스성을 양립했다.',
+      '지능형 통합 센서와 대용량 발전 계통을 기반으로 기존 레이더의 수만 배에 달하는 데이터를 실시간 처리하며, 지향성 에너지 방어와 무인 호위기 편대 통제를 구현한다.',
+      '가변 사이클 엔진의 막대한 추력과 차세대 초장거리 미사일 운용력을 바탕으로 2030년대 이후 연합 제공권의 중추를 담당할 예정이다.',
+      '거친 폭풍우를 뜻하는 영국 개발명 「템페스트(폭풍우)」라는 애칭으로 불린다.',
+    ],
+
+    // --- 중국 (11기) ---
+    j7e: [
+      '중국 청두 항공공업집단이 소련제 MiG-21 설계를 바탕으로 주익을 독자적인 이중 델타익으로 대폭 재설계해 기동성을 끌어올린 3세대 경량 전투기.',
+      '원래의 순수 델타익 대신 익근부와 외익의 후퇴각을 달리한 이중 델타익과 자동 기동 플랩을 채택해, 선회율과 저속 안정성, 이착륙 성능을 획기적으로 개선했다.',
+      '개량형 WP-13F 엔진과 헬멧 연동 단거리 적외선 미사일, 현대화된 헤드업 디스플레이(HUD)를 통합해 1990년대 중국 공군의 주력 근접 요격기로 활약했다.',
+      '가벼운 기체와 날카로운 저고도 선회력 덕분에 이후 중국 공군 훈련 및 곡예비행단에서도 오랫동안 신뢰받았다.',
+      'NATO 코드명은 소련 원형과 같은 「피시베드(어초)」이며, 중국 내에서는 「젠-7E(섬멸기 7호 개량형)」로 불린다.',
+    ],
+    q5e: [
+      '중국 난창 항공공업집단이 미그-19의 쌍발 동체를 기반으로 기수를 뾰족하게 늘리고 측면 흡입구를 채택해 독자 개발한 아음속·초음속 전술 공격기.',
+      '내부 폭탄창과 주익 하부 파일런에 폭탄과 로켓을 탑재하며, 저고도 고속 침투 후 지상군 근접 지원과 전선 차단 임무를 수행하도록 설계되었다.',
+      'E형은 기수에 레이저 표적 지시 포드 운용 능력과 신형 사격 통제 장비를 통합해 레이저 유도 폭탄을 정밀 투하할 수 있게 개량된 후기 사양이다.',
+      '쌍발 엔진 특유의 높은 저고도 생존성과 단순·견고한 구조 덕분에 중국 공군과 해군 항공대에서 반세기 가까이 현역으로 복무했다.',
+      'NATO 코드명은 「판탄(도박 게임)」이며, 중국 내에서는 공격기를 뜻하는 「창-5(강격기 5호)」라 불린다.',
+    ],
+    j10c: [
+      '중국 청두 항공공업집단이 독자 개발한 단발 카나드 델타익 다목적 전투기 J-10 계열의 4.5세대급 주력 완성형.',
+      '무분리 초음속 흡입구(DSI)를 도입해 기체 중량과 정면 레이더 반사 면적을 낮추었고, 디지털 플라이 바이 와이어로 정교한 고기동 공중전을 구현한다.',
+      '고출력 AESA 레이더와 적외선 탐색 추적(IRST) 센서, 국산 WS-10B 엔진을 통합해 초장거리 PL-15 공대공 미사일과 정밀 유도 공대지 무장을 폭넓게 운용한다.',
+      '경량 단발기 특유의 경쾌한 선회력과 현대화된 전자전 능력을 겸비해 중국 공군 전선 방공과 다목적 타격의 핵심 중추로 배치되었다.',
+      'NATO 코드명은 「파이어버드(불새)」이며, 공식 애칭은 「멍룽(맹렬한 용)」이다.',
+    ],
+    jh7a: [
+      '중국 시안 항공공업집단이 해상 대함 타격과 종심 지상 공격을 겸하는 전천후 전폭기로 독자 개발한 쌍발 복좌 전투 폭격기.',
+      '영국 롤스로이스 스페이 엔진의 면허 생산형 WS-9 쌍발 엔진을 탑재해 넉넉한 추력과 긴 항속 거리를 확보했으며, 고익 배치 주익 아래 다수의 무장 장착점을 갖추었다.',
+      'A형은 복합재 사용을 늘려 기체를 경량화하고, 디지털 플라이 바이 와이어와 다목적 레이더, 타게팅 포드 운용 능력을 통합해 정밀 타격력을 대폭 높였다.',
+      '초음속 대함 미사일과 대레이더 미사일을 싣고 초저공으로 해상 함대에 접근하는 중국 해·공군 타격 항공단의 주력기다.',
+      '공식 애칭은 「페이바오(날아오르는 표범)」이며, NATO 코드명은 「플라운더(가자미)」이다.',
+    ],
+    jh7a2: [
+      '쌍발 전폭기 JH-7A의 항공 전자 장비와 장거리 스탠드오프 무장 운용 능력을 4.5세대 수준으로 끌어올린 최신 개량 사양.',
+      '개량형 사격 통제 레이더와 현대화된 전자전 포드, 신형 전자광학 표적 지시 장치를 통합해 적 방공망 사거리 밖에서 정밀 유도 무기를 투발할 수 있다.',
+      '장거리 공대지 순항 미사일과 초음속 대함 미사일, 레이저·위성 유도 활강 폭탄을 대량으로 운반하면서도 기존 기체의 뛰어난 저고도 고속 침투 능력을 유지했다.',
+      '대형 다목적 전투기 J-16과 함께 중국 해·공군의 광역 대함·종심 타격 작전을 분담하는 실전형 타격 플랫폼이다.',
+      '원형의 이름을 이어받아 「페이바오 II(진화한 비표)」라 불린다.',
+    ],
+    j15: [
+      '중국 선양 항공공업집단이 소련제 Su-33 시제기를 바탕으로 독자 개량해 개발한 중국 최초의 4세대 대형 함재 전투기.',
+      '랴오닝함과 산둥함의 스키 점프대 운용에 맞춰 전방 카나드와 접이식 주익, 강화된 착륙 장치 및 어레스팅 후크를 채택했다.',
+      '대형 쌍발 함재기 특유의 넓은 무장 탑재력과 긴 작전 반경을 바탕으로, 중국 자체 항공 전자 장비와 PL-12·YJ 계열 대함 미사일을 통합해 함대 방공과 해상 타격을 수행한다.',
+      '중국 해군 최초의 본격 함재 전투기로서 대양 항모 전단의 작전 교리와 함상 비행단 체계를 확립한 상징적인 기체다.',
+      '바다의 포식자를 뜻하는 공식 애칭 「페이샤(날아오르는 상어)」로 불린다.',
+    ],
+    j15t: [
+      '중국 해군의 최신 전자기식 사출기(EMALS) 장착 항공모함 푸젠함 운용을 위해 J-15를 4.5세대 수준으로 대폭 개량한 캐터펄트 전용 함재 전투기.',
+      '강력한 사출 하중을 견딜 수 있도록 전방 착륙 장치에 런치 바와 이중 구조 보강을 적용했고, 경사진 레이돔 내부에 최신 AESA 레이더를 탑재했다.',
+      '스키 점프대의 이함 중량 제약에서 벗어나 만재 연료와 최대 무장을 싣고 즉각 출격할 수 있으며, 초장거리 PL-15 공대공 미사일과 YJ-12 초음속 대함 미사일을 운용한다.',
+      '차세대 함재 스텔스기 J-35와 함께 중국 해군 전자기식 항모 비행단의 화력 중추를 이루는 핵심 전력이다.',
+      '애칭은 원형을 계승한 「페이샤(날아오르는 상어)」이다.',
+    ],
+    j16: [
+      '중국 선양 항공공업집단이 대형 복좌 플랭커 설계를 기반으로 국산 항전과 스텔스 도료를 전면 통합해 완성한 4.5세대 다목적 전투 폭격기.',
+      '고출력 대형 AESA 레이더와 적외선 탐색 추적(IRST) 센서, 국산 WS-10B 쌍발 엔진을 탑재해 압도적인 장거리 탐지력과 최대 12톤급 무장 탑재량을 확보했다.',
+      '초장거리 PL-15 및 극장거리 PL-17 공대공 미사일로 적 조기경보기와 공중급유기를 원거리에서 위협하는 동시에, 대함·순항 미사일로 지상과 해상 표적을 정밀 타격한다.',
+      '5세대 스텔스기 J-20의 뒤를 받치며 막대한 화력을 투사하는 중국 공군 현대화 전력의 실질적인 중핵이다.',
+      '구름 속에 숨은 용을 뜻하는 「첸룽(잠룡)」이라는 애칭으로 불린다.',
+    ],
+    j20: [
+      '중국 청두 항공공업집단이 서방 5세대기에 대항해 개발한 중국 최초의 실전 배치 5세대 쌍발 스텔스 제공 전투기.',
+      '길고 날렵한 동체에 전방 카나드와 무분리 초음속 흡입구, 전가동 경사 쌍미익, 복부 안정핀을 조합한 독특한 공력 형상으로 초음속 순항과 긴 항속 거리를 확보했다.',
+      '동체 하부 주 무장창에 장거리 PL-15 미사일을, 측면 무장창에는 발사 직전 레일이 외부로 전개되는 PL-10 단거리 미사일을 수납해 스텔스 상태를 유지한다.',
+      '대형 AESA 레이더와 기수 하부 전자광학 표적 지시 장치(EOTS), 360도 분산 광학 센서를 바탕으로 장거리 고속 침투 요격과 적 지원기 사냥에 특화되었다.',
+      '위풍당당한 용을 뜻하는 공식 애칭 「웨이룽(위룡)」, NATO 코드명은 「파고드(화염구)」이다.',
+    ],
+    j35: [
+      '중국 선양 항공공업집단이 수출용 실증기 FC-31을 바탕으로 중국 해군의 차세대 전자기식 항공모함 운용에 맞춰 전면 재설계한 5세대 쌍발 함재 스텔스 전투기.',
+      '접이식 주익과 캐터펄트 발진용 강화 전방 착륙 장치, 무분리 초음속 흡입구, 매끄러운 스텔스 동체를 채택해 함상 운용성과 저피탐 성능을 양립했다.',
+      '쌍발 엔진 구성으로 해상 장기 작전 시 생존성과 신뢰성을 높였으며, 내부 무장창에 PL-15와 PL-10 미사일, 정밀 유도 폭탄을 수납해 방공과 침투 타격을 동시에 수행한다.',
+      '푸젠함 등 중국 차세대 항모 비행단의 최선봉 스텔스 전력으로서 서방의 F-35C에 정면으로 맞서는 핵심 기종이다.',
+      '매서운 북방 사냥매를 뜻하는 「하이둥칭(흰송골매)」이라는 애칭으로 불린다.',
+    ],
+    j50: [
+      '중국 선양 항공공업집단이 개발 중인 것으로 알려진 차세대 6세대 쌍발 무미익 스텔스 제공 전투기.',
+      '수직미익과 수평미익을 완전히 없앤 대형 람다익 형상과 비행 중 익단 각도를 가변하는 모핑 윙팁(Morphing Wingtip)을 채택해 광대역 저피탐 성능과 고기동 제어를 동시에 추구한다.',
+      '2차원 추력 편향 노즐과 차세대 대추력 쌍발 엔진을 조합해 꼬리날개 없이도 뛰어난 요 안정성과 초음속 순항 성능을 확보하도록 설계되었다.',
+      '대형 내부 무장창과 차세대 광대역 센서 융합, 무인 충성 윙맨 편대 지휘 능력을 바탕으로 미래 태평양 공중전의 판도를 겨냥한다.',
+      '선양의 차세대 무미익 실증기를 상징하는 「젠-50(차세대 무미익 람다기)」라 불린다.',
+    ],
+
+    // --- 대한민국 (8기) ---
+    kf5e: [
+      '미국 노스럽사의 경량 초음속 전투기 F-5E를 대한민국 대한항공이 국내에서 면허 조립 생산해 전력화한 3세대 경량 전투기.',
+      '가느다란 동체와 작은 주익, 쌍발 J85 엔진의 조합으로 정비성이 뛰어나고 기동 반응이 매우 경쾌하며, 단거리 긴급 출격 능력이 탁월하다.',
+      '기수 상부에 M39A2 20mm 기관포 2문을 내장하고 단거리 적외선 미사일과 폭탄을 운용해 저고도 요격과 근접 지상 지원 임무를 충실히 수행했다.',
+      '1982년 초도 비행을 기점으로 대한민국 항공 산업의 자주적 국산화 역사를 연 상징적인 첫 국산 조립 전투기다.',
+      '하늘을 제압한다는 뜻의 공식 애칭 「제공호(하늘을 제압하는 전투기)」로 불린다.',
+    ],
+    fa50: [
+      '대한민국 한국항공우주산업(KAI)이 록히드 마틴과 공동 개발한 초음속 고등훈련기 T-50을 기반으로 완성한 4세대 경공격·다목적 전투기.',
+      'F-16의 공력 설계 사상을 계승한 스트레이크와 디지털 플라이 바이 와이어(FBW) 덕분에 소형 단발기답지 않은 안정적이고 날카로운 기동성을 발휘한다.',
+      'EL/M-2032 다목적 레이더와 전술 데이터링크, 내장 M197 20mm 3총열 기관포, 그리고 정밀 유도 폭탄과 공대지 미사일을 통합해 전선 타격과 영공 방어를 겸한다.',
+      '합리적인 운용 비용과 높은 가동률, 검증된 성능 덕분에 폴란드·필리핀 등 전 세계 여러 공군으로 수출되며 K-방산 항공기의 위상을 드높였다.',
+      '공식 애칭은 「파이팅 이글(싸우는 독수리)」이다.',
+    ],
+    kf16u: [
+      '대한민국 공군의 주력 전투기 KF-16에 최신 4.5세대 항공 전자 장비와 무장 체계를 대규모로 이식한 성능 개량 사양.',
+      '기존 기계식 레이더를 AN/APG-83 AESA 레이더로 교체해 다수의 공중·지상 표적을 동시에 원거리에서 정밀 추적할 수 있게 되었다.',
+      '고해상도 대형 중앙 디스플레이와 최신 임무 컴퓨터, 신형 전자전 장비를 통합해 야간 악천후 정밀 타격과 장거리 BVR 교전 능력이 비약적으로 향상되었다.',
+      'F-16 계열 본연의 민첩한 경량 도그파이트 성능과 최첨단 센서가 결합되어 한반도 영공 방위의 핵심 허리 역할을 든든히 수행한다.',
+      '계열의 정체성을 계승해 「파이팅 팰컨(싸우는 매)」이라 불린다.',
+    ],
+    f15k: [
+      '미국 보잉이 F-15E 스트라이크 이글을 기반으로 대한민국 공군의 장거리 원거리 타격과 제공 요구에 맞춰 특화 개발한 4.5세대 대형 전폭기.',
+      '기존 모델보다 출력이 높아진 F110 엔진과 적외선 탐색 추적(IRST) 센서가 결합된 타이거 아이 포드, 헬멧 장착 조준 장치를 선제적으로 도입했다.',
+      '최대 10톤이 넘는 막대한 폭장량을 바탕으로 타우러스·슬램-ER 같은 장거리 정밀 공대지 미사일을 운용해 한반도 전역과 주변 해역의 전략 표적을 원거리에서 타격한다.',
+      '대형 쌍발기 특유의 압도적인 추력과 항속 거리로 독도·이어도 등 원거리 영공 수호와 핵심 전략 타격의 최선봉을 맡고 있다.',
+      '강력한 일격을 뜻하는 「슬램 이글(강타 독수리)」이라는 공식 애칭을 가진다.',
+    ],
+    f15k_upg: [
+      '대한민국 공군 최강의 대형 전폭기 F-15K에 F-15EX급 최첨단 항공 전자 장비와 생존 체계를 적용한 대규모 성능 개량형.',
+      '기존 기계식 레이더를 차세대 AN/APG-82 AESA 레이더로 교체하고, 대형 단일 화면 디스플레이와 신형 임무 컴퓨터를 통합해 정보 처리 속도와 다표적 교전 능력을 극대화했다.',
+      '최신 통합 전자전 체계인 EPAWSS를 탑재해 고밀도 적 방공망과 능동 레이더 미사일 위협 속에서의 생존성과 전자 방해 능력이 비약적으로 강화되었다.',
+      '장거리 스탠드오프 타격 능력과 압도적인 미사일 탑재력을 겸비해 KF-21·F-35A와 함께 한국 공군 킬체인의 핵심 타격축으로 군림한다.',
+      '진화한 「슬램 이글(강타 독수리)」의 완성형이다.',
+    ],
+    kf21: [
+      '대한민국 한국항공우주산업(KAI)이 독자 기술로 설계·개발한 4.5세대 쌍발 반스텔스 제공 전투기.',
+      '스텔스기를 연상시키는 차인드 기수와 경사 쌍미익, 동체 하부 반매립식 중거리 미사일 장착 구조를 채택해 레이더 반사 면적을 효과적으로 낮추었다.',
+      '국산 AESA 레이더와 적외선 탐색 추적(IRST) 센서, 전자광학 표적 추적 장비, 통합 전자전 체계를 국산화하여 미티어·IRIS-T 같은 유럽 최신 공대공 미사일을 완벽히 운용한다.',
+      '블록 I은 공대공 제공 전투 능력의 조기 전력화에 초점을 맞춘 초기 양산형으로, 한반도 영공 수호의 새로운 시대를 열었다.',
+      '대한민국 공군의 상징인 사냥매를 뜻하는 「보라매(길들여진 매)」라는 애칭을 가진다.',
+    ],
+    kf21_b2: [
+      '초기 제공형 KF-21 블록 I에 국산 장거리 공대지 무장과 정밀 유도 폭탄 운용 능력을 전면 통합해 완성한 완전 다목적 4.5세대 전투기.',
+      '소프트웨어 확장과 타게팅 포드 연동을 통해 천룡 장거리 공대지 순항 미사일, KGGB 활강 폭탄, 정밀 유도 폭탄을 자유롭게 투발하며 종심 타격과 대함전까지 수행한다.',
+      '국산 AESA 레이더의 공대지 합성개구(SAR) 매핑 모드와 전자전 장비가 결합되어 악천후와 야간에도 이동 표적과 핵심 군사 시설을 정밀하게 식별·타격한다.',
+      '제공 전투와 전략 타격을 단일 국산 플랫폼으로 완벽히 소화하는 대한민국 공군 주력 다목적 전력의 표준이다.',
+      '공식 애칭은 「보라매(길들여진 매)」이다.',
+    ],
+    kf21_b3: [
+      '반매립 무장창 구조로 설계된 KF-21 기체의 확장 여유를 활용해 완전 내부 무장창과 차세대 스텔스 기술을 적용한 5세대 진화형.',
+      '동체 하부에 내부 무장창을 본격 개방하고 전파 흡수 구조와 저피탐 노즐, 한층 고도화된 센서 융합을 도입해 5세대급 은밀 침투 능력을 확보했다.',
+      '국산 고추력 차세대 엔진과 국산 장거리 스텔스 미사일, 무인 협동 전투기 연동 데이터링크를 통합해 미래 네트워크 중심전의 핵심 지휘 플랫폼으로 도약한다.',
+      '블록 I에서 시작된 단계적 진화 전략이 결실을 맺어 대한민국 독자 5세대 스텔스 항공력의 정점을 완성한 기종이다.',
+      '하늘 높이 비상하는 「보라매 EX(5세대 보라매)」라 불린다.',
+    ],
+
+    // --- 가상기 · 보스 · 7세대 슈퍼기 (6기) ---
+    x40: [
+      '폐쇄형 결합 박스윙이라는 파격적인 공기역학 구조를 전투기에 적용해 완성한 6세대급 특수 실험 슈퍼플레인.',
+      '전후 주익 끝단이 하나로 이어진 박스윙 설계 덕분에 익단 와류가 극적으로 억제되어, 극한의 고받음각 영역에서도 실속 없는 기괴한 초고기동 선회를 펼친다.',
+      '기체 전반에 저피탐 설계와 초고출력 추력 편향 엔진을 조합했으며, 전용 개량형 M61A2 기관포와 장거리 다목적 미사일로 전 방위 공중전을 압도한다.',
+      '특히 저출력 전술 레이저(TLS)를 탑재한 4기의 자율 무인 호위 드론을 사출해 적 편대를 사방에서 포위·섬멸하는 전술은 상대에게 악몽 그 자체다.',
+      '공포의 상징 그대로 「나이트메어(악몽)」라는 애칭으로 불린다.',
+    ],
+    cfa44: [
+      '에스토바키아 연방이 차세대 함재 지휘기이자 최강의 공중전 결전 병기로 극비 개발한 6세대급 쌍발 슈퍼플레인.',
+      '넓은 스트레이크와 경사 쌍미익, 전방향 추력 편향 노즐을 갖춘 날렵한 스텔스 동체에 항모 이착함용 강화 착륙 장치까지 통합했다.',
+      '등면과 주익에 수납된 전방위 다목적 미사일(ADMM)로 다수의 공중·지상 표적을 단숨에 궤멸시키거나, 쌍열 전자기 레일건(EML)으로 초원거리 표적을 정밀 관통한다.',
+      '또한 초고기동 무인기 UAV-45 말레볼제 2기를 전개해 전장을 지배할 수 있지만, 극한의 기동성 탓에 조종 난도가 높아 최정예 에이스만이 다룰 수 있다.',
+      '불사의 흡혈귀를 뜻하는 「노스페라투(흡혈귀)」라는 애칭을 지니고 있다.',
+    ],
+    pwmk1: [
+      '이카루스 아머리사가 고에너지 광물 코디움을 동력원으로 삼아 제작한 차세대 최강급 실험 슈퍼플레인.',
+      '쌍발 코디움 엔진에서 뿜어져 나오는 추중비 2.8에 달하는 초월적 추력과 받음각(AoA) 리미터 해제 시스템을 통해 물리 법칙을 비웃는 초고기동 선회를 구현한다.',
+      '동체 내부에 수납된 다연장 마이크로 미사일 발사기(BML-U)는 단 한 번의 사격으로 수십 발의 유도탄을 쏟아부어 하늘을 탄막으로 뒤덮는다.',
+      '여기에 복부 레일건과 쌍열 중기관포 Dual HGP까지 겸비해, 압도적인 화력과 기동력으로 전장의 모든 규칙을 혼자서 다시 쓰는 괴물 기체다.',
+      '제작사 코드명 그대로 「프로젝트 윙맨 마크 원(초형 실험기)」이라 불린다.',
+    ],
+    adfx02: [
+      '벨카 공국의 사우스 벨카 군수공장이 전쟁의 양상을 단숨에 뒤집기 위해 개발한 전설적인 다목적 전술 실험기.',
+      '거대한 전진익과 전방 카나드, 대추력 쌍발 엔진을 결합한 위압적인 실루엣 위에 당대 기술을 수십 년 앞선 결전 병기들을 집약했다.',
+      '동체 상부에 장착된 전술 레이저 시스템 ZOI-TLS는 수십 킬로미터 밖의 표적을 광속으로 절단하며, 다목적 폭발 미사일(MPBM)은 광역 열기압 폭발로 편대 전체를 증발시킨다.',
+      '또한 후방 통합 전자방어 체계(IEPWS)를 가동하면 적 레이더를 교란하고 접근 미사일을 요격해 난공불락의 요새처럼 전장을 누빈다.',
+      '전설 속 마녀의 이름에서 따온 「모르간(요정 여왕)」이라는 애칭으로 불린다.',
+    ],
+    x02s: [
+      '에루지아 항공우주국이 전설의 가변 전진익기 X-02의 실전 운용성과 화력을 극대화해 완성한 6세대 복좌 스텔스 슈퍼플레인.',
+      '고유의 스위치블레이드 가변익을 채택해 저속·선회전에서는 전진 외익과 수직미익을 펼쳐 극강의 기동성을 발휘하고, 초음속 돌파 시에는 날개와 미익을 수납해 공기저항과 레이더 반사 면적을 최소화한다.',
+      '복부 내부 무장창에 소형 전자기 레일건(Arclight EML)을 표준 내장해 적기와 함정을 초고속 탄체로 단숨에 꿰뚫는다.',
+      '장거리 능동 유도 미사일 다크파이어와 초음속 대함 미사일 스타파이어까지 통합되어, 제공권 장악과 대함 타격을 모두 최고 수준으로 수행한다.',
+      '하늘을 가르는 전설의 익룡에서 따온 「스트라이크 와이번(타격 익룡)」이라는 애칭을 지닌다.',
+    ],
+    adf11f: [
+      '그룬더 인더스트리가 차세대 무인 전투기 연구의 정점으로 완성한 7세대 유·무인 통합 코어 분리형 슈퍼플레인.',
+      '대형 크롭드 델타 윙 유닛인 RAW-F의 전방에 독립 비행 코어 유닛 ADF-11을 결합한 모듈식 설계로, 전방위 광학 커넥션(COFFIN) 시스템을 통해 사각지대 없는 전장 인식을 구현한다.',
+      '기존 화약식 기관포 대신 무반동·초고속의 고정 펄스 레이저(PLSL)를 표준 장비하며, 다중 특수 무장창에 PLSL 무인 드론·전술 레이저·초고기동 미사일 QAAM을 자유롭게 조합할 수 있다.',
+      '전투 중 치명타를 입더라도 RAW-F 주익 유닛을 긴급 분리하고 소형 코어 유닛만으로 기동성을 극대화해 2차 생존 전투를 이어가는 압도적인 생존성을 자랑한다.',
+      '검은 날개로 전장을 내려다보는 지능형 포식자, 「레이븐(큰까마귀)」이라는 애칭을 가지고 있다.',
+    ],
+  });
+}
+
+// --- 21. 전 166종 무장·기관포·센서·특수장비 명명 규칙 통일 및 에이스 컴뱃 문체 도감 전면 개편 ---
+if (typeof WPN_FLAVOR !== 'undefined') {
+  const setWpn = (keys, title, sub, lines) => {
+    const entry = { title, sub, lines };
+    for (const k of keys) WPN_FLAVOR[k] = entry;
+  };
+
+  // === A. 공대공 미사일 (34종) ===
+  setWpn(['aim9m'], 'AIM-9M Sidewinder', '미국 레이시온 · 단거리 전방위 적외선 유도 공대공 미사일', [
+    '미국 해군과 레이시온이 개발한 서방권 표준 단거리 적외선 유도 공대공 미사일의 후기 실전형이다.',
+    '배경 열원 차단 능력과 향상된 적외선 대항책(IRCCM)을 갖춰, 플레어가 난무하는 저고도 근접전에서도 표적의 열원을 끈질기게 추적한다.',
+    '저연 추진 로켓 모터를 도입해 발사 시 흰 연막 흔적을 크게 줄였으며, 조종사가 적기의 사각에서 기습 발사하기 유리하도록 설계되었다.',
+    '수십 년간 걸프전과 코소보 등 수많은 실전에서 검증된 신뢰성을 바탕으로 여전히 많은 전투기의 표준 근접 무장으로 활약하고 있다.',
+    '열을 감지해 사냥감을 추적하는 사막의 독사에서 유래한 「사이드와인더(방울뱀)」라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['aim9'], 'AIM-9X Sidewinder', '미국 레이시온 · 5세대 적외선 영상·추력편향 단거리 공대공 미사일', [
+    '사이드와인더 계열의 최신형으로, 차세대 초근접 공중전 환경을 제압하기 위해 전면 재설계된 단거리 공대공 미사일이다.',
+    '기존 점광원 탐색기 대신 고해상도 초점면 배열 열영상(IIR) 탐색기를 채택해 표적의 형상 자체를 인식하므로, 기만용 플레어에 거의 속지 않는다.',
+    '배기 노즐에 내장된 4개의 추력편향(TVC) 베인과 소형 조종익의 조합으로 최대 60G에 육박하는 급선회를 수행하며, 헬멧 조준 장치와 연동해 90도 이상의 측면 표적도 즉각 포착한다.',
+    '발사 후 락온 능력까지 갖춰 스텔스기의 내부 무장창에서 투하된 뒤에도 공중에서 표적을 재포착할 수 있다.',
+    '시대를 넘어 진화한 근접 공중전의 포식자로서 「사이드와인더(방울뱀)」라는 전통의 애칭을 이어받았다.',
+  ]);
+  setWpn(['r60m'], 'R-60M Aphid', '소련 몰니야 · 초경량 단거리 적외선 유도 공대공 미사일', [
+    '소련 몰니야 설계국이 소형 전술기와 공격기의 자위 및 근접전용으로 개발한 초경량 단거리 공대공 미사일이다.',
+    '탄체 중량이 45kg 남짓에 불과해 소형 파일런에도 다수 탑재할 수 있으며, 기동성이 뛰어난 카나드 조종면으로 근거리 선회전에서 예민하게 반응한다.',
+    'M형은 질소 냉각식 탐색기를 도입해 제한적인 전방위 조준 능력을 확보했고, 열화우라늄 파편봉을 포함한 연속봉 탄두로 근접 폭발 시 기체 구조를 절단한다.',
+    '사거리와 플레어 저항력은 후세대 미사일에 미치지 못하지만, 압도적인 경량성과 민첩성으로 냉전기 소련 전술기의 상징적 근접 무장이 되었다.',
+    '서방권에서는 작고 날렵한 체구를 빗댄 NATO 코드명 「에이피드(진딧물)」로 불린다.',
+  ]);
+  setWpn(['R-73', 'r73'], 'R-73 Archer', '러시아 빔펠 · 추력편향 전방위 단거리 공대공 미사일', [
+    '소련 빔펠 설계국이 근접 도그파이트의 판도를 뒤바꾸기 위해 완성한 추력편향 단거리 적외선 공대공 미사일이다.',
+    '세계 최초로 실전 배치된 가스역학적 추력편향(TVC) 노즐과 전방 받음각 센서를 결합해, 발사 직후 저속 구간에서도 극단적인 고기동 선회를 펼친다.',
+    '조종사의 헬멧 장착 조준기(HMS)와 연동하면 기수를 적기 쪽으로 돌리지 않고도 큰 오프보어사이트 각도에서 선제 사격이 가능하다.',
+    '냉전 종식 후 서방의 모의 공중전에서 기존 단거리 미사일을 압도하는 성능이 확인되면서, 서방이 AIM-9X와 IRIS-T 개발을 서두르게 만든 계기가 되었다.',
+    '정확히 표적을 꿰뚫는 사수의 이미지를 담은 NATO 코드명 「아처(궁수)」로 널리 알려져 있다.',
+  ]);
+  setWpn(['R-74', 'r74'], 'R-74M Archer', '러시아 빔펠 · 다중대역 적외선 개량 단거리 공대공 미사일', [
+    'R-73의 탁월한 기동 플랫폼에 디지털 신호처리와 신형 탐색기를 이식해 현대화한 러시아 공군의 주력 단거리 공대공 미사일이다.',
+    '이중·다중대역 적외선 탐색기와 디지털 프로세서를 탑재해 표적 기체의 열 스펙트럼과 기만용 플레어의 연소 특성을 정밀하게 분리한다.',
+    '오프보어사이트 추적 각도가 좌우 60도 이상으로 확장되었으며, 추력편향 제어 로직도 개선되어 5세대 전투기와의 초근접 교전에 완벽히 대응한다.',
+    '단거리 미사일 중 최상위권의 선회 가속력과 재포착 능력을 겸비해 Su-35S와 Su-57의 근접 호신 화력을 책임진다.',
+    '전작의 명성을 계승한 NATO 코드명 「아처(궁수)」의 발전형으로 자리매김했다.',
+  ]);
+  setWpn(['magic2'], 'Matra R.550 Magic 2', '프랑스 마트라 · 초근접 고기동 전방위 적외선 공대공 미사일', [
+    '프랑스 마트라가 미국 사이드와인더에 대항하기 위해 독자 개발한 단거리 공대공 미사일의 전방위 개량형이다.',
+    '기수부에 배치된 고정 카나드와 회전식 조종익의 이중 십자익 구조 덕분에 발사 직후부터 50G에 달하는 날카로운 선회력을 발휘한다.',
+    '초기형의 후방 추적 한계를 극복하고자 신형 냉각식 적외선 탐색기를 탑재해 정면 교차 사격이 가능해졌으며, 단시간 고추력 부스터로 근접전에서 적기가 회피할 틈을 주지 않는다.',
+    '미라주 F1과 미라주 2000 등 프랑스제 전투기의 대표 근접 무장으로 다수의 수출국에서 실전 운용되었다.',
+    '마법처럼 표적을 사로잡는다는 의미를 담은 「매직 2(마법)」라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['iris_t', 'IRIS-T'], 'IRIS-T', '독일 딜 디펜스 · 유럽 공동개발 열영상 추력편향 공대공 미사일', [
+    '독일 딜 디펜스를 주축으로 유럽 6개국이 공동 개발한 차세대 단거리 열영상 공대공 미사일이다.',
+    '고해상도 선형 배열 적외선 영상(IIR) 탐색기에 주요 항공기의 열화상 데이터베이스를 내장해, 표적의 취약 부위를 식별하고 플레어와 레이저 방해까지 회피한다.',
+    '강력한 추력편향 노즐과 저항이 적은 탄체 설계로 60G급 극한 기동을 펼치며, 심지어 발사 모기의 후방에 있는 적기를 향해 공중에서 180도 급선회해 요격할 수 있다.',
+    '다가오는 적 공대공·지대공 미사일까지 직접 요격할 수 있는 하드킬 자위 능력을 보유해 유로파이터와 그리펜의 생존성을 크게 높였다.',
+    '적외선 영상 탐색기 추력편향이라는 개발 약어에서 유래한 「이리스-티(적외선 영상 추적기)」로 불린다.',
+  ]);
+  setWpn(['pl5e'], 'PL-5E II', '중국 낙양광전기술연구소 · 경량 전방위 단거리 공대공 미사일', [
+    '중국이 기존 근접 공대공 미사일 체계를 독자 개량해 완성한 전방위 단거리 적외선 유도 미사일이다.',
+    '다중 소자 냉각식 적외선 탐색기와 레이저 근접 신관을 도입해 정면 교전 능력과 명중 신뢰도를 크게 끌어올렸다.',
+    '연막이 적은 신형 고체 추진제를 사용해 육안 탐지를 줄였고, 경량 탄체와 35~40G급 기동 성능으로 경전투기와 공격기의 표준 자위 무장으로 폭넓게 채택되었다.',
+    '구형 기체부터 최신 개량형 전술기까지 폭넓은 호환성을 유지하며 중국 공군 단거리 무장의 과도기를 든든히 뒷받침했다.',
+    '중국의 공대공 미사일 제식명 피리에서 따온 「벽력-5(벼락)」라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['pl10', 'PL-10'], 'PL-10', '중국 낙양광전기술연구소 · 5세대 열영상 추력편향 공대공 미사일', [
+    '중국이 J-20과 J-16 등 차세대 전투기를 위해 완성한 5세대 열영상(IIR) 단거리 공대공 미사일이다.',
+    '탄체 측면에 긴 스트레이크를 배치하고 후방에 추력편향 노즐을 결합해, 60G급 초고기동 선회와 극단적인 고받음각 비행 안정성을 동시에 달성했다.',
+    '헬멧 조준 장치와 연동해 최대 90도에 이르는 광각 오프보어사이트 발사가 가능하며, 다중대역 열영상 처리로 현대식 플레어와 지향성 방해에 강한 내성을 보인다.',
+    'J-20의 측면 전용 무장창에서 발사 레일이 외부로 전개된 뒤 즉시 발사할 수 있도록 최적화된 규격을 갖추었다.',
+    '하늘을 가르는 번개의 위력을 상징하는 「벽력-10(벼락)」이라는 제식 애칭을 지닌다.',
+  ]);
+  setWpn(['mica_ir'], 'MBDA MICA IR', '프랑스 MBDA · 단·중거리 겸용 열영상 공대공 미사일', [
+    '프랑스 마트라와 유럽 MBDA가 단거리 근접전과 중거리 시계외 교전을 하나의 탄체로 통합하기 위해 개발한 다목적 공대공 미사일의 열영상 파생형이다.',
+    '이중대역 열영상(IIR) 탐색기와 추력편향 노즐을 결합해 레이더 전파를 전혀 방출하지 않고도 수십 킬로미터 밖의 표적을 은밀히 요격한다.',
+    '중간 관성 유도 및 모기 데이터링크를 통해 발사 후 락온이 가능하므로, 적기가 레이더 경보조차 울리지 않은 상태에서 기습 타격을 가할 수 있다.',
+    '근거리 도그파이트에서도 50G급 선회력을 발휘해 라팔과 미라주 2000-5의 전천후 제공 전투를 떠받치는 핵심 무장이다.',
+    '요격·전투·자위의 다목적 임무를 뜻하는 약어에서 나온 「미카(다목적 요격·전투·자위 미사일)」로 불린다.',
+  ]);
+  setWpn(['mica_ir_ng'], 'MBDA MICA IR NG', '유럽 MBDA · 차세대 매트릭스 열영상 이중펄스 공대공 미사일', [
+    '기존 MICA IR의 전술적 유연성을 차세대 전장 환경에 맞춰 전면 혁신한 신형 열영상 공대공 미사일이다.',
+    '고해상도 매트릭스 열영상(IIR) 센서를 탑재해 저피탐 스텔스기와 소형 무인기 같은 미세 열원 표적에 대한 탐지 거리와 식별 정확도를 비약적으로 높였다.',
+    '신형 이중 펄스 고체 로켓 모터를 도입해 비행 종말 단계에서 한 번 더 추력을 점화함으로써, 원거리에서도 적기의 회피 기동을 뿌리치고 명중하는 에너지 여유를 확보했다.',
+    '내부 전자부품 소형화로 추진제 탑재량이 크게 늘어 라팔 후기 개량형의 은밀 장거리 요격 능력을 한 단계 끌어올렸다.',
+    '차세대 진화를 뜻하는 「미카 NG(차세대 다목적 요격 미사일)」라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['qaam', 'QAAM'], 'QAAM', '특수 항공전술 · 추력편향 초고기동 전방위 공대공 미사일', [
+    '극한의 근접 공중전에서 어떠한 회피 기동도 무력화하기 위해 개발된 초고기동 특화 공대공 미사일이다.',
+    '60G를 상회하는 추력편향(TVC) 제어 능력과 장시간 연소 로켓 모터를 결합해, 최초 공격이 빗나가더라도 공중에서 급선회하여 표적을 다시 추적하는 집요함을 보인다.',
+    '전방위 고감도 탐색기는 적기가 급감속이나 포스트 스톨 기동을 펼쳐도 락온을 놓치지 않고 끝까지 따라붙는다.',
+    '연속 기동으로 인해 사거리와 속도가 급감하는 일반 단거리 미사일의 한계를 정면으로 돌파한 근접전 최종 결전 무장이다.',
+    '빠른 기동 응답성에서 이름 붙여진 「QAAM(초고기동 공대공 미사일)」이라는 약칭으로 불린다.',
+  ]);
+  setWpn(['aim7'], 'AIM-7M Sparrow', '미국 레이시온 · 중거리 반능동 레이더 유도 공대공 미사일', [
+    '미국 해군과 공군이 냉전기 주력 시계외(BVR) 공중전 무장으로 운용한 반능동 레이더 유도 공대공 미사일의 대표적인 개량형이다.',
+    '모노펄스 탐색기와 디지털 신호처리기를 새로 도입해, 기존 형식이 고전했던 저고도 지면 클러터와 전자전 재밍 환경에서도 안정적인 추적 성능을 확보했다.',
+    '모기의 화력통제 레이더가 발사부터 명중까지 표적을 지속 조사해야 하는 특성이 있지만, 걸프전에서 다수의 실전 격추 전과를 올리며 신뢰성을 입증했다.',
+    'F-4 팬텀과 F-14 톰캣, F-15 이글 등 냉전기를 대표하는 명기들의 표준 중거리 무장으로 하늘을 누볐다.',
+    '날렵하게 표적을 향해 날아드는 작은 새를 빗댄 「스패로우(참새)」라는 애칭을 지닌다.',
+  ]);
+  setWpn(['aim7p'], 'AIM-7P Sparrow', '미국 레이시온 · 데이터링크 통합 후기 개량형 반능동 공대공 미사일', [
+    '스패로우 계열의 최종 완성형으로, 중기 유도 컴퓨터와 소프트웨어, 근접 신관을 대폭 개량한 반능동 레이더 유도 미사일이다.',
+    '모기로부터 중간 유도 데이터를 수신할 수 있는 업링크 기능을 추가해, 초저고도로 비행하는 소형 표적이나 순항 미사일에 대한 요격 능력을 크게 끌어올렸다.',
+    '개량된 탄두 신관과 고속 탐색 로직 덕분에 정면 고속 교차 표적에 대해서도 정밀한 폭발 타이밍을 구현한다.',
+    '능동 레이더 미사일 시대가 도래하기 직전까지 미 해군과 동맹국 공군의 중거리 제공 방어망을 빈틈없이 지켜냈다.',
+    '오랜 실전 역사를 품은 전통의 애칭 「스패로우(참새)」의 최종 진화형으로 기록된다.',
+  ]);
+  setWpn(['r3r'], 'R-3R Atoll', '소련 빔펠 · 초기형 단·중거리 반능동 레이더 공대공 미사일', [
+    '소련이 초기 적외선 미사일 R-3S의 탄체에 소형 반능동 레이더(SARH) 탐색기를 결합해 개발한 전천후 공대공 미사일이다.',
+    '구름 속이나 야간, 정면 접근 상황처럼 초기형 적외선 탐색기가 작동하기 어려운 조건에서도 모기 레이더의 유도를 받아 표적을 공격할 수 있었다.',
+    'MiG-21 후기형 요격기의 표준 무장으로 배치되어 적외선탄과 혼용 운용되며 소련 방공 전술의 기본 틀을 형성했다.',
+    '기동 한계와 전자전 내성은 초기 세대의 제약을 안고 있지만, 전천후 시계외 교전 시대를 연 역사적 의의가 크다.',
+    '산호초 고리를 뜻하는 서방의 NATO 코드명 「아톨(환초)」로 알려져 있다.',
+  ]);
+  setWpn(['r27er'], 'R-27ER Alamo', '소련 빔펠 · 장거리 고속 반능동 레이더 공대공 미사일', [
+    '소련 빔펠 설계국이 Su-27과 MiG-29의 주력 중장거리 무장으로 개발한 R-27 계열의 사거리 연장형 반능동 레이더 미사일이다.',
+    '대형 고추력 부스터를 장착해 마하 4.5를 넘나드는 압도적인 비행 속도와 긴 유효 사거리를 확보했으며, 고고도에서 빠르게 적기를 압박한다.',
+    '독특한 역테이퍼 형상의 중앙 버터플라이 조종익은 고속 영역에서도 예민한 조종 응답을 유지하도록 설계되었다.',
+    '발사 모기의 레이더 조사가 끝까지 필요하지만, 원거리에서 선제적으로 발사해 적기를 수세에 몰아넣는 에너지 압박 능력은 여전히 위협적이다.',
+    '끝까지 버티는 요새의 이름을 딴 NATO 코드명 「알라모(요새)」로 불린다.',
+  ]);
+  setWpn(['r27et'], 'R-27ET Alamo', '소련 빔펠 · 장거리 무경보 적외선 유도 공대공 미사일', [
+    'R-27ER과 동일한 대형 장거리 추진부에 고감도 적외선 탐색기를 결합한 독특한 장거리 열추적 공대공 미사일이다.',
+    '레이더 전파를 전혀 사용하지 않고 광학 열상 추적기(IRST)와 연동해 발사할 수 있어, 적기의 레이더 경보 수신기를 침묵시킨 채 수십 킬로미터 밖에서 기습 타격을 가한다.',
+    '대형 로켓 모터의 빠른 가속력과 긴 활공 사거리 덕분에 중거리 교전에서 레이더 미사일과 조합하면 방어 측에 극심한 혼란을 안긴다.',
+    '러시아 플랭커 계열 전투기가 자랑하는 은밀 요격 전술의 상징적인 비대칭 무장이다.',
+    'R-27 계열 공통의 NATO 코드명 「알라모(요새)」라는 애칭으로 널리 불린다.',
+  ]);
+  setWpn(['r530'], 'Matra R.530', '프랑스 마트라 · 냉전기 중거리 반능동 레이더 공대공 미사일', [
+    '프랑스 마트라가 미라주 III와 미라주 F1 요격기의 전천후 중거리 교전을 위해 개발한 공대공 미사일이다.',
+    '대형 삼각익과 십자형 미익 구조를 채택해 고고도 희박 공기 속에서도 안정적인 비행 특성을 유지한다.',
+    '교체 가능한 반능동 레이더(SARH) 및 적외선 탐색기 모듈을 운용하도록 설계되어 다양한 요격 임무에 유연하게 대응했다.',
+    '중동전 등 실전 경험을 거쳐 차세대 고속 요격 미사일 개발의 기술적 토대가 되었다.',
+    '프랑스 독자 공대공 무장 계보의 시초로 「마트라 530(중거리 요격탄)」이라는 이름으로 불린다.',
+  ]);
+  setWpn(['super530d'], 'Matra Super 530D', '프랑스 마트라 · 고속 도플러 중거리 반능동 레이더 미사일', [
+    '미라주 2000의 펄스 도플러 레이더 성능에 맞춰 개발된 고속·고고도 중거리 반능동 레이더 공대공 미사일이다.',
+    '마하 5에 근접하는 맹렬한 가속력과 우수한 상승 능력을 갖추어, 초고고도 침투 정찰기부터 초저고도 침투 전폭기까지 폭넓은 고도차를 극복하고 요격한다.',
+    '디지털 신호처리기와 향상된 전자전 대항 능력으로 지면 반사파가 강한 하방 요격 환경에서도 뛰어난 명중률을 보인다.',
+    '프랑스 방공망이 MICA 시대로 넘어가기 전까지 미라주 2000C의 핵심 제공 화력으로 활약했다.',
+    '도플러 레이더 대응 고속 요격 능력을 담은 「슈퍼 530D(고속 도플러 요격탄)」이라는 애칭을 지닌다.',
+  ]);
+  setWpn(['aim120'], 'AIM-120C AMRAAM', '미국 레이시온 · 서방 표준 중거리 능동 레이더 공대공 미사일', [
+    '미국 휴즈와 레이시온이 반능동 미사일의 제약을 극복하고 다표적 동시 교전 시대를 열기 위해 개발한 중거리 능동 레이더(ARH) 공대공 미사일이다.',
+    '중간 단계에서는 관성 항법과 모기 데이터링크로 표적을 추적하다가 종말 단계에서 자체 레이더를 작동시켜 발사 후 망각 교전을 실현한다.',
+    'C형은 F-22와 F-35 같은 5세대 스텔스기의 내부 무장창에 수납할 수 있도록 주익과 미익 끝단을 절단한 크롭드 핀 형상을 도입했다.',
+    '전 세계 40여 개국에서 표준 시계외 공중전 무장으로 채택되어 현대 공중전의 교리를 근본적으로 재편했다.',
+    '첨단 중거리 공대공 미사일의 약어인 「암람(첨단 중거리 공대공 미사일)」이라는 애칭으로 불린다.',
+  ]);
+  setWpn(['aim120d'], 'AIM-120D AMRAAM', '미국 레이시온 · 장거리 로프트·양방향 데이터링크 능동 미사일', [
+    'AMRAAM 계열의 최신 주력 개량형으로, 사거리와 회피 불가능 영역을 대폭 확장한 장거리 능동 레이더 공대공 미사일이다.',
+    '고고도 포물선 로프트 비행 알고리즘과 GPS 보강 관성 항법, 양방향 데이터링크를 통합해 기존 C형 대비 사거리를 획기적으로 늘렸다.',
+    '발사 이후에도 모기나 조기경보기로부터 실시간 표적 정보를 수신해 최적의 요격 경로를 갱신하며, 심지어 표적 변경이나 높은 오프보어사이트 요격까지 지원한다.',
+    '차세대 장거리 미사일이 전면 배치되기 전까지 미국과 동맹국 제공 전투기의 원거리 우위를 떠받치는 핵심 전력이다.',
+    '현대 BVR 공중전의 대명사인 「암람(첨단 중거리 공대공 미사일)」의 정점으로 평가받는다.',
+  ]);
+  setWpn(['aim54', 'AIM-54C Phoenix'], 'AIM-54C Phoenix', '미국 휴즈 · 함대방공 초장거리 능동 레이더 공대공 미사일', [
+    '미국 해군이 소련의 초음속 대함 폭격기와 순항 미사일 편대를 함대 사거리 밖에서 일망타진하기 위해 개발한 초장거리 공대공 미사일이다.',
+    'F-14 톰캣의 강력한 장거리 레이더와 결합해 최대 6개 표적을 동시에 추적·발사할 수 있었으며, 성층권 가까이 급상승한 뒤 급강하하는 고고도 로프트 비행으로 150km 이상을 주파한다.',
+    'C형은 완전 디지털 전자장비와 개량된 관성 유도, 저연 추진 모터, 신형 표적 탐지 장치를 도입해 전자전 내성과 소형 저고도 표적 요격 능력을 크게 끌어올렸다.',
+    '약 60kg에 달하는 거대한 탄두는 대형 폭격기조차 단 한 발의 근접 폭발로 공중 분해할 위력을 지녔다.',
+    '잿더미에서 되살아나는 전설의 불새에서 이름을 딴 「피닉스(불사조)」라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['aim260', 'AIM-260 JATM'], 'AIM-260 JATM', '미국 록히드마틴 · 차세대 초장거리 능동 공대공 미사일', [
+    '미국 공군과 해군이 장거리 공중전 우위를 확고히 하기 위해 록히드마틴과 극비리에 개발한 차세대 초장거리 공대공 미사일이다.',
+    '기존 AMRAAM과 동일한 외부 규격을 유지해 F-22와 F-35, 차세대 6세대기의 내부 무장창에 그대로 수납되면서도, 신형 다중 펄스 추진체로 사거리와 속도를 비약적으로 늘렸다.',
+    '능동 레이더와 수동·적외선 요소를 결합한 차세대 다중모드 탐색기와 고내성 네트워크 데이터링크를 통해 스텔스기와 강력한 전자전 환경에서도 정밀 요격이 가능하다.',
+    '적의 조기경보기와 원거리 미사일 모함을 위협 거리 밖에서 선제 제압하는 장거리 킬 체인의 핵심 수단이다.',
+    '합동 첨단 전술 미사일의 약자인 「자틈(합동 첨단 전술 미사일)」이라는 애칭으로 불린다.',
+  ]);
+  setWpn(['R-77'], 'R-77 Adder', '러시아 빔펠 · 격자핀 중거리 능동 레이더 공대공 미사일', [
+    '소련 붕괴 전후 러시아 빔펠 설계국이 미국 AMRAAM에 대응하기 위해 개발한 중거리 능동 레이더(ARH) 공대공 미사일이다.',
+    '꼬리 부분에 접이식 격자형 조종익인 래티스 핀을 채택해 고받음각 영역에서도 실속하지 않고 뛰어난 선회 응답성과 공간 효율을 확보했다.',
+    '관성·데이터링크 중간 유도와 종말 능동 레이더 유도를 결합해 발사 후 망각 다표적 교전을 러시아 전투기에 본격 도입했다.',
+    '초기형은 원거리 항력 문제로 사거리가 제한적이었으나, 격자핀 특유의 민첩한 종말 기동으로 근중거리 교전에서 위력을 발휘했다.',
+    '매복했다가 번개처럼 무는 독사에서 유래한 NATO 코드명 「애더(살모사)」로 알려져 있다.',
+  ]);
+  setWpn(['r77_1', 'R-77-1'], 'R-77-1 Adder', '러시아 빔펠 · 공기역학 개량형 중장거리 능동 공대공 미사일', [
+    '초기 R-77의 항력과 사거리 한계를 개선해 러시아 항공우주군의 표준 시계외 무장으로 배치된 개량형 능동 레이더 미사일이다.',
+    '동체 후미에 유선형 보트테일을 추가해 초음속 순항 항력을 크게 낮추었고, 신형 추진 모터와 고감도 탐색기로 유효 사거리와 전자전 저항력을 모두 강화했다.',
+    '특유의 격자핀 조종 구조는 그대로 유지해 종말 회피 기동을 펼치는 전투기를 상대로 높은 기동 여유를 발휘한다.',
+    'Su-30SM과 Su-35S 등 현대 러시아 주력 전투기의 핵심 BVR 무장으로 실전 운용되고 있다.',
+    'R-77 계열의 전통을 잇는 NATO 코드명 「애더(살모사)」로 불린다.',
+  ]);
+  setWpn(['R-77M', 'r77m'], 'R-77M Adder', '러시아 빔펠 · 이중펄스 십자핀 차세대 장거리 능동 미사일', [
+    'Su-57 같은 5세대 스텔스기의 내부 무장창 수납과 초장거리 교전을 목표로 전면 개량된 R-77 계열의 최신형이다.',
+    '기존 격자핀 대신 항력이 적고 내부 무장창 공간에 맞춘 전통적 십자형 소형 조종익으로 회귀해 고속 비행 효율과 스텔스 수납성을 동시에 확보했다.',
+    '이중 펄스 고체 로켓 모터와 능동 위상배열(AESA) 탐색기를 탑재해 사거리를 대폭 늘리고, 저피탐 표적과 강력한 재밍에 대한 추적 성능을 비약적으로 끌어올렸다.',
+    '원거리에서도 종말 기동 에너지를 넉넉히 보존해 차세대 장거리 공중전의 주축을 담당한다.',
+    '계열의 계보를 계승한 NATO 코드명 「애더(살모사)」의 최신 진화형이다.',
+  ]);
+  setWpn(['r37'], 'R-37M Axehead', '러시아 빔펠 · 극초음속 초장거리 능동 요격 공대공 미사일', [
+    '러시아 빔펠 설계국이 적의 조기경보기와 공중급유기, 원거리 전략기를 사거리 밖에서 격추하기 위해 개발한 초장거리 극초음속 공대공 미사일이다.',
+    '이중 펄스 추진체로 최고 마하 6에 육박하는 경이로운 속도로 비행하며, 고고도에서 발사 시 수백 킬로미터 밖의 고가치 표적을 위협한다.',
+    '종말 단계에서 작동하는 고출력 능동·반능동 복합 레이더 탐색기와 60kg급 초대형 고폭 파편 탄두는 단 한 발로 대형 지원기를 무력화한다.',
+    '초기에는 MiG-31BM 전용이었으나 경량화 개량을 거쳐 Su-35S와 Su-57까지 운용 범위가 넓어졌다.',
+    '거대한 도끼날처럼 표적을 내려치는 위용을 담은 NATO 코드명 「액스헤드(도끼날)」로 불린다.',
+  ]);
+  setWpn(['mica_em'], 'MBDA MICA EM', '프랑스 MBDA · 추력편향 중거리 능동 레이더 공대공 미사일', [
+    '프랑스 라팔과 미라주 2000-5의 표준 시계외 무장으로 운용되는 능동 레이더 유도형 다목적 공대공 미사일이다.',
+    '중거리 레이더 미사일임에도 추력편향(TVC) 노즐을 갖추어 발사 직후부터 날카로운 고기동 선회를 펼치며, 중거리부터 초근접전까지 공백 없이 대응한다.',
+    '능동 펄스 도플러 탐색기와 중간 데이터링크 유도를 조합해 적기가 저고도 지면 클러터 속으로 숨더라도 안정적으로 추적한다.',
+    '동일한 기체에 탑재되는 MICA IR과 교차 운용하면 적에게 레이더와 적외선 양면의 복합 회피 딜레마를 강요할 수 있다.',
+    '요격·전투·자위의 세 임무를 아우르는 「미카(다목적 요격·전투·자위 미사일)」라는 애칭을 지닌다.',
+  ]);
+  setWpn(['mica_em_ng'], 'MBDA MICA EM NG', '유럽 MBDA · 차세대 AESA·이중펄스 중장거리 능동 미사일', [
+    '유럽 MBDA가 차세대 전자전과 스텔스 위협에 대응하기 위해 MICA EM의 탐색기와 추진부를 전면 교체한 최신형이다.',
+    '소형 능동 전자주사식(AESA) 레이더 탐색기를 탑재해 극심한 재밍 환경에서도 표적 신호를 정밀 분리하며 저피탐 표적 포착 능력을 크게 높였다.',
+    '이중 펄스 고체 로켓 모터는 종말 접근 단계에서 재점화해 회피 불가능 영역을 대폭 넓혀 준다.',
+    '기존 MICA와 외형 규격이 호환되어 라팔과 미라주 계열의 무장 체계를 손쉽게 차세대 수준으로 끌어올린다.',
+    '차세대 표준을 표방하는 「미카 NG(차세대 다목적 요격 미사일)」라는 애칭으로 불린다.',
+  ]);
+  setWpn(['meteor'], 'MBDA Meteor', '유럽 MBDA · 덕티드 램제트 초장거리 능동 공대공 미사일', [
+    '영국·프랑스·독일 등 유럽 6개국이 공동 개발해 시계외 공중전의 패러다임을 바꾼 가변 추력 램제트 공대공 미사일이다.',
+    '초반 부스터로 초음속에 도달한 뒤 대기 중 산소를 흡입하는 고체 연료 덕티드 램제트 엔진으로 전환해, 비행 전 구간에 걸쳐 추력을 스스로 조절하며 마하 4 이상을 유지한다.',
+    '로켓 연료가 일찍 소진되어 관성 활공에 의존하는 기존 미사일과 달리, 명중 직전까지 엔진이 연소해 세계 최장 수준의 회피 불가능 영역(NEZ)을 형성한다.',
+    '양방향 네트워크 데이터링크를 통해 아군 조기경보기나 타 전투기의 레이더 정보만으로도 원거리 표적을 정밀 유도할 수 있다.',
+    '밤하늘을 가르는 불덩이처럼 적기를 덮치는 「미티어(유성)」라는 강렬한 애칭을 가지고 있다.',
+  ]);
+  setWpn(['pl12', 'PL-12'], 'PL-12', '중국 낙양광전기술연구소 · 중거리 능동 레이더 공대공 미사일', [
+    '중국이 독자적인 시계외 능동 유도 공중전 능력을 확립하기 위해 개발한 4세대 표준 중거리 공대공 미사일이다.',
+    '관성 항법과 중간 데이터링크, 종말 능동 레이더 탐색기를 통합해 발사 후 망각 다표적 교전을 구현했으며, 고고도 로프트 궤적으로 사거리를 극대화한다.',
+    'J-10과 J-11, JF-17 등 중국군과 수출국 주력 전투기의 표준 BVR 무장으로 대량 배치되어 실전 운용 신뢰도를 다졌다.',
+    '강력한 전자전 대응 능력과 준수한 종말 기동성을 바탕으로 후속 장거리 미사일 개발의 탄탄한 기반이 되었다.',
+    '중국 공대공 미사일의 상징인 「벽력-12(벼락)」라는 제식 애칭을 지닌다.',
+  ]);
+  setWpn(['pl15', 'PL-15'], 'PL-15', '중국 낙양광전기술연구소 · AESA 이중펄스 장거리 능동 미사일', [
+    '중국이 5세대 스텔스기 J-20의 내부 무장창에 맞춰 개발한 차세대 장거리 능동 레이더 공대공 미사일이다.',
+    '이중 펄스 고체 로켓 모터와 소형 능동 위상배열(AESA) 탐색기, 양방향 데이터링크를 결합해 기존 중거리 미사일을 압도하는 원거리 교전 능력을 달성했다.',
+    '내부 무장창에 다수 수납할 수 있도록 절단형 접이식 조종익을 적용했으며, 종말 단계의 재점화 추력으로 고속 회피 표적에 대한 명중률을 크게 높였다.',
+    '서방이 AIM-260 차세대 미사일 개발을 본격화하게 만든 현대 장거리 공중전의 핵심 위협 무장으로 꼽힌다.',
+    '하늘을 울리는 천둥의 힘을 담은 「벽력-15(벼락)」이라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['pl17', 'PL-17'], 'PL-17', '중국 낙양광전기술연구소 · 초장거리 고가치 표적 요격 공대공 미사일', [
+    '적의 조기경보기와 공중급유기, 장거리 폭격기 같은 핵심 지원 전력을 수백 킬로미터 밖에서 차단하기 위해 개발된 초대형 공대공 미사일이다.',
+    '약 6미터에 달하는 긴 동체에 대형 이중 펄스 추진체와 추력편향 제어, 다중모드 AESA·적외선 복합 탐색기를 통합했다.',
+    '극초음속에 가까운 고고도 탄도형 로프트 궤적으로 비행하며, 아군 네트워크와 조기경보기의 원격 표적 정보를 받아 초수평선 너머의 적기를 추적한다.',
+    'J-16과 차세대 대형 제공기의 외장 무장으로 탑재되어 원거리 제공 차단망을 형성한다.',
+    '초장거리 번개의 위력을 상징하는 「벽력-17(벼락)」이라는 애칭을 지닌다.',
+  ]);
+  setWpn(['darkfire', 'Darkfire BVRAAM'], 'Darkfire BVRAAM', '에루지아 항공병기국 · 차세대 장거리 능동 공대공 미사일', [
+    'X-02S 스트라이크 와이번의 내부 무장창과 차세대 사통 체계에 맞춰 개발된 장거리 능동 레이더 공대공 미사일이다.',
+    '저피탐 탄체 설계와 고밀도 다중 펄스 추진체를 결합해, 발사 직후부터 높은 순항 속도와 넓은 회피 불가능 영역을 동시에 확보했다.',
+    '고출력 능동 탐색기와 다표적 데이터링크를 통해 한 번에 최대 4개 표적에 대한 동시 추적·유도 교전을 안정적으로 수행한다.',
+    '원거리에서 적 편대의 제공권을 먼저 붕괴시키고 아군 기체가 유리한 고도에서 근접 마무리할 수 있게 해 주는 핵심 제공 무장이다.',
+    '어둠 속에서 치솟는 불꽃을 뜻하는 「다크파이어(암흑의 화염)」라는 애칭으로 불린다.',
+  ]);
+
+  // === B. 공대지·대함·순항·대레이더 미사일 및 어뢰 (26종) ===
+  setWpn(['AGM-65'], 'AGM-65 Maverick', '미국 휴즈·레이시온 · 전술 정밀 공대지 미사일', [
+    '전차와 장갑차, 방공 포대, 강화 벙커 등 다양한 전술 지상 표적을 정밀 파괴하기 위해 개발된 미국의 베스트셀러 공대지 미사일이다.',
+    '전자광학 TV, 적외선 영상(IIR), 레이저 유도 등 다양한 탐색기 모듈을 선택 장착할 수 있어 주야간과 악천후를 가리지 않고 표적을 포착한다.',
+    '발사 후 망각 방식으로 유도되므로 공격기가 발사 직후 즉시 회피 기동으로 적 대공 화망을 벗어날 수 있으며, 성형작약 및 지연 신관 탄두로 중장갑 표적을 확실히 관통한다.',
+    'A-10과 F-16을 비롯한 수많은 서방 전술기의 상징적 근접항공지원 무장으로 실전 신뢰도를 입증했다.',
+    '독자적인 길로 표적을 파고드는 성격에서 유래한 「매버릭(이단아)」이라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['AGM-88G'], 'AGM-88G AARGM-ER', '미국 노스럽그루먼 · 스텔스 내부수납 초음속 대레이더 미사일', [
+    '적의 통합 방공망과 지대공 미사일 레이더를 원거리에서 제압하기 위해 개발된 최신형 사거리 연장 대레이더 미사일이다.',
+    '기존 HARM의 탄체를 저항이 적은 스트레이크형으로 전면 재설계해 사거리와 초음속 비행 속도를 크게 늘렸으며, F-35의 내부 무장창에 수납할 수 있다.',
+    '수동 대레이더 탐색기뿐만 아니라 GPS 보강 관성 항법과 종말 밀리미터파(MMW) 능동 레이더를 결합해, 적 레이더가 전파를 끄고 숨더라도 마지막 위치에서 이동 표적을 끝까지 찾아내 파괴한다.',
+    '강력한 현대 방공망 한가운데에 안전한 공중 통로를 열어 주는 적 방공망 제압(SEAD) 임무의 결정적 무장이다.',
+    '사거리 연장 첨단 대레이더 미사일의 약어인 「아르감-ER(사거리 연장 대레이더 미사일)」로 불린다.',
+  ]);
+  setWpn(['AGM-84'], 'AGM-84 Harpoon', '미국 보잉 · 전천후 아음속 시스키밍 대함 미사일', [
+    '미국 맥도널 더글러스와 보잉이 서방 해군과 공군의 표준 해상 타격 무장으로 개발한 전천후 대함 미사일이다.',
+    '소형 터보젯 엔진으로 장거리를 비행하며, 발사 후 해수면 수 미터 위로 바짝 붙어 비행하는 초저공 시스키밍 궤적으로 적 함정의 레이더 탐지를 최소화한다.',
+    '종말 단계에서는 자체 능동 레이더로 표적 함정을 포착한 뒤, 수면 직격 또는 급상승 후 갑판 내리꽂기 공격을 선택해 220kg급 관통 고폭 탄두를 폭발시킨다.',
+    '항공기뿐 아니라 수상함과 잠수함, 지대함 포대까지 아우르는 범용성으로 수십 년간 자유 진영 대함 전력의 중심을 지켜왔다.',
+    '거대한 고래를 꿰뚫는 포경용 작살에서 따온 「하푼(작살)」이라는 애칭을 지닌다.',
+  ]);
+  setWpn(['slamer', 'SLAM-ER'], 'AGM-84H/K SLAM-ER', '미국 보잉 · 인간개입형 장거리 정밀 공대지 순항미사일', [
+    '하푼 대함 미사일의 검증된 기체를 바탕으로 주익 전개 구조와 정밀 유도 체계를 더해 완성한 장거리 스탠드오프 공대지·대함 순항 미사일이다.',
+    '접이식 평면 날개를 펼쳐 270km 이상을 순항하며, 티타늄 관통 탄두로 강화 콘크리트 시설과 대형 함정을 정밀 타격한다.',
+    '열영상(IIR) 탐색기가 보내오는 실시간 영상을 데이터링크로 조종석에 전송해, 조종사가 명중 직전까지 조준점을 수정하거나 다른 표적으로 전환하는 인간개입형(MITL) 유도가 가능하다.',
+    '적의 방공망 사거리 밖에서 핵심 지휘소와 이동 표적을 핀포인트로 타격하는 전략적 정밀 타격 수단으로 활약하고 있다.',
+    '사거리 연장 원거리 지상공격탄의 약어인 「슬램-ER(사거리 연장 원거리 지상공격탄)」으로 불린다.',
+  ]);
+  setWpn(['jassm', 'AGM-158B JASSM-ER'], 'AGM-158B JASSM-ER', '미국 록히드마틴 · 초장거리 저피탐 스텔스 공대지 순항미사일', [
+    '미국 록히드마틴이 삼엄한 적 방공망 너머의 전략 거점을 무력화하기 위해 개발한 장거리 스텔스 공대지 순항 미사일이다.',
+    '레이더 반사 면적을 극도로 억제하는 각진 저피탐 동체와 접이식 후퇴익, 고효율 터보팬 엔진을 결합해 약 900km 이상의 초장거리를 은밀히 침투한다.',
+    '항재밍 GPS 보강 관성 항법으로 경로를 따라 비행한 뒤, 종말 단계에서는 자율 열영상(IIR) 탐색기가 사전에 입력된 표적 형상을 대조해 정확한 취약 지점에 450kg급 관통 탄두를 꽂아 넣는다.',
+    '적의 방공 레이더가 탐지하기도 전에 핵심 지휘부와 활주로, 방공 거점을 무력화하는 현대 개전 초기 타격의 핵심 전력이다.',
+    '합동 공대지 원거리 순항탄의 약어인 「재즘-ER(합동 공대지 원거리 순항탄)」으로 불린다.',
+  ]);
+  setWpn(['lrasm', 'AGM-158C LRASM'], 'AGM-158C LRASM', '미국 록히드마틴 · 자율 인공지능 스텔스 장거리 대함 미사일', [
+    'JASSM-ER의 스텔스 기체를 기반으로 차세대 대함전을 위해 개발된 자율 지능형 장거리 대함 순항 미사일이다.',
+    'GPS와 데이터링크가 전면 차단된 극심한 전자전 환경에서도 수동 전자파 탐지기와 열영상 센서를 융합해 스스로 적 함대의 레이더 방출원을 추적하고 위협 구역을 회피한다.',
+    '함대 편대 속에서 아군 함정과 민간 선박을 배제하고 항공모함이나 이지스 구축함 같은 최우선 고가치 함정을 자율 식별해 동시 다방향 포화 공격을 조율한다.',
+    '레이더 전파를 거의 내지 않고 초저공 스텔스 접근을 수행하므로 현대 함대 방공망이 가장 까다로워하는 대함 위협으로 꼽힌다.',
+    '장거리 대함 미사일의 약어인 「라즘(장거리 대함 미사일)」이라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['Kh-31P'], 'Kh-31P Krypton', '러시아 즈베즈다-스트렐라 · 마하 3.5 초음속 램제트 대레이더 미사일', [
+    '소련 즈베즈다-스트렐라 설계국이 서방의 장거리 지대공 방공망을 초고속으로 돌파·파괴하기 위해 개발한 초음속 대레이더 미사일이다.',
+    '초반 고체 부스터로 가속한 뒤 동체 사방의 4개 공기흡입구를 통해 액체 연료 램제트 엔진을 점화하여 마하 3.5급 고속으로 표적 레이더에 돌진한다.',
+    '압도적인 돌입 속도 덕분에 적 방공 포대가 요격 대응이나 레이더 이동을 시도하기 전에 발사원 안테나를 파괴한다.',
+    '표적 레이더 주파수 대역에 맞춰 수동 탐색기 모듈을 교체할 수 있어 다양한 방공망에 유연하게 대응한다.',
+    '강력한 에너지를 연상시키는 NATO 코드명 「크립톤(크립톤)」으로 널리 불린다.',
+  ]);
+  setWpn(['Kh-29TE'], 'Kh-29TE Kedge', '러시아 빔펠 · 대구경 전자광학 정밀 공대지 미사일', [
+    '교량과 강화 항공기 엄폐호, 철도 거점, 대형 함정 같은 견고한 전술 목표물을 파괴하기 위해 개발된 러시아의 중량급 공대지 미사일이다.',
+    '전체 중량의 절반에 가까운 약 320kg의 거대한 고폭 관통 탄두를 탑재해, 단 한 발로도 콘크리트 벙커와 중형 함정에 치명적인 타격을 입힌다.',
+    'TE형은 전자광학 TV 자동 추적 탐색기를 장착하고 추진부를 개량해 발사 후 망각 교전과 연장된 스탠드오프 사거리를 실현했다.',
+    '러시아 공군의 전폭기와 공격기가 강화 표적을 정밀 격파할 때 즐겨 사용하는 신뢰성 높은 중화력 무장이다.',
+    '배를 고정하는 작은 닻에서 유래한 NATO 코드명 「케지(소형 닻)」로 알려져 있다.',
+  ]);
+  setWpn(['Kh-59ME'], 'Kh-59ME Ovod-ME', '러시아 라두가 · 장거리 전자광학 지령유도 공대지 미사일', [
+    '러시아 라두가 설계국이 적의 단·중거리 방공망 밖에서 중요 지상·해상 목표를 정밀 타격하기 위해 개발한 장거리 공대지 순항 미사일이다.',
+    '동체 하부에 매달린 소형 터보젯 엔진으로 장거리를 저공 순항하며, 320kg급 대형 관통 탄두로 지휘소와 산업 시설, 대형 함정을 파괴한다.',
+    '기수부의 전자광학 TV 카메라가 실시간 표적 영상을 데이터링크 포드로 전송해, 조종사가 원거리에서 정밀 조준점을 직접 지정할 수 있다.',
+    'Su-24와 Su-30, Su-34 같은 러시아 전술 전폭기의 주력 원거리 정밀 타격 수단으로 활약했다.',
+    '끈질기게 표적에 달라붙는 곤충을 뜻하는 러시아 원어 애칭 「오보드(쇠파리)」로 불린다.',
+  ]);
+  setWpn(['Kh-69'], 'Kh-69', '러시아 라두가 · 스텔스 내부수납 각형 공대지 순항미사일', [
+    'Su-57 같은 5세대 스텔스 전투기의 내부 무장창에 수납할 수 있도록 개발된 러시아의 차세대 저피탐 공대지 순항 미사일이다.',
+    '내부 무장창 공간을 최대한 활용하면서 레이더 반사파를 분산시키는 독특한 사각형 단면 동체와 접이식 주익을 채택했다.',
+    '항재밍 위성 항법과 관성 유도, 광학 지형 대조 시스템을 결합해 초저고도로 약 300km 이상을 은밀히 비행하며 310kg급 탄두를 정확히 투사한다.',
+    '스텔스 전투기뿐 아니라 기존 4.5세대 전투기에도 외장 운용이 가능해 러시아 장거리 정밀 타격 교리의 핵심으로 부상했다.',
+    '차세대 스텔스 순항 체계로서 「카-69(스텔스 순항탄)」이라는 이름으로 불린다.',
+  ]);
+  setWpn(['Kh-47M2'], 'Kh-47M2 Kinzhal', '러시아 KBM · 공중발사 극초음속 준탄도 미사일', [
+    '지상 발사 탄도 미사일 이스칸데르를 고속 전투기·요격기에서 공중 발사할 수 있도록 개량한 러시아의 극초음속 공대지·대함 미사일이다.',
+    'MiG-31K 같은 초음속 모기가 고고도에서 초음속으로 가속해 투하하면, 대형 고체 로켓이 점화되어 최고 마하 10에 육박하는 극초음속으로 성층권을 주파한다.',
+    '비행 전 구간에서 불규칙한 회피 기동을 수행하는 준탄도 궤적을 그려 현대 대공·미사일 방어망의 요격 계산을 극도로 어렵게 만든다.',
+    '약 480kg급 고폭 관통 탄두와 극초음속 운동에너지가 결합되어 강화 지하 시설과 대형 항공모함 전단에 치명적인 전략 위협을 가한다.',
+    '순식간에 심장을 찌르는 코카서스 전통 단검에서 이름을 딴 「킨잘(단검)」이라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['Kh-35'], 'Kh-35 Uran', '러시아 즈베즈다 · 전천후 아음속 시스키밍 대함 미사일', [
+    '러시아 즈베즈다 설계국이 중·소형 수상함과 상륙함, 수송선단을 효율적으로 격침하기 위해 개발한 경량 아음속 대함 미사일이다.',
+    '미국의 하푼 미사일과 유사한 설계 사상을 바탕으로 소형 터보젯 엔진과 접이식 십자익을 채택해, 전술 전투기와 해상 초계기에도 다수 탑재할 수 있다.',
+    '종말 접근 단계에서는 해수면 3~4미터 높이까지 극단적으로 고도를 낮추는 시스키밍 비행으로 함정 근접 방어 체계의 대응 시간을 최소화한다.',
+    '145kg급 고폭 관통 탄두와 능동 레이더 탐색기를 갖추어 기상 조건에 구애받지 않는 안정적인 해상 타격력을 발휘한다.',
+    '러시아어로 천왕성을 뜻하는 공식 프로젝트명 「우란(천왕성)」이라는 애칭으로 불린다.',
+  ]);
+  setWpn(['vikhr', '9K121 Vikhr-1'], '9K121 Vikhr-1', '러시아 KBP · 초음속 레이저 빔라이딩 대전차 미사일', [
+    '소련과 러시아 KBP 설계국이 공격 헬기와 Su-25T 같은 근접지원 공격기를 위해 개발한 초음속 레이저 빔라이딩 대전차 미사일이다.',
+    '표적에 반사된 빛이 아니라 모기가 투사하는 변조 레이저 빔의 중심축을 후방 센서로 따라가는 방식을 채택해, 연막과 전자전 방해에 매우 강한 내성을 지닌다.',
+    '마하 1.8에 달하는 빠른 비행 속도 덕분에 발사 후 짧은 시간 안에 표적에 도달해, 조종사가 적 대공 화망에 노출되는 시간을 크게 줄여 준다.',
+    '이중 성형작약 탠덤 탄두와 파편 슬리브를 겸비해 반응장갑을 두른 주력 전차는 물론 저속 항공기까지 파괴할 수 있다.',
+    '모든 것을 휩쓰는 돌풍을 뜻하는 러시아 원어 애칭 「비흐르(회오리바람)」로 불린다.',
+  ]);
+  setWpn(['SCALP-EG'], 'MBDA SCALP-EG', '유럽 MBDA · 저피탐 장거리 정밀 공대지 순항미사일', [
+    '프랑스와 영국이 공동 개발해 유럽 공군의 핵심 전략 타격 전력으로 배치한 저피탐 장거리 공대지 순항 미사일이다.',
+    '스텔스 형상 동체와 고효율 터보젯 엔진으로 500km 이상을 지형 추적 저공 비행하며, 위성·관성 항법과 지형 대조 시스템을 조합해 악천후에서도 정밀하게 침투한다.',
+    '종말 단계에서는 노즈 콘을 분리하고 고해상도 열영상(IIR) 탐색기로 표적을 자동 대조해 오차 수 미터 이내로 돌입한다.',
+    '전방 성형작약으로 콘크리트 외벽을 뚫고 후속 주탄두가 내부에서 폭발하는 BROACH 이중 탄두로 강화 지하 지휘소와 교량을 완벽히 파괴한다.',
+    '프랑스 공군 제식 약어인 「스칼프(장거리 정밀 순항탄)」라는 애칭으로 널리 알려져 있다.',
+  ]);
+  setWpn(['AM39 Exocet'], 'MBDA AM39 Exocet', '프랑스 MBDA · 전천후 아음속 시스키밍 대함 미사일', [
+    '프랑스 아에로스파시알과 MBDA가 개발해 포클랜드 전쟁 등 실전에서 명성을 떨친 공중 발사 대함 미사일이다.',
+    '고체 로켓 부스터와 지속 추진 모터를 사용해 발사 직후 빠르게 해수면 초저고도로 내려앉은 뒤, 파도 위를 스치듯 비행해 적 함정의 탐지를 회피한다.',
+    '종말 단계에서만 능동 레이더를 짧게 작동시켜 표적 함정을 포착하며, 165kg급 지연 신관 반철갑 탄두가 선체 내부 깊숙이 파고들어 치명적인 화재와 침수를 일으킨다.',
+    '간편한 운용성과 검증된 실전 전과 덕분에 수많은 해군 항공대의 상징적 대함 무장으로 자리 잡았다.',
+    '수면 위를 낮게 활공하는 물고기의 프랑스어 이름인 「엑조세(날치)」라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['AM39 Exocet Blk2'], 'MBDA AM39 Exocet Block 2', '프랑스 MBDA · 디지털 시커·연안 대응 개량형 대함 미사일', [
+    '검증된 AM39 엑조세의 탄체에 디지털 신호처리 탐색기와 신형 비행 제어 소프트웨어를 통합한 현대화 개량형이다.',
+    '해안선 클러터와 채프, 전자전 재밍이 극심한 연안 해역에서도 군함과 지형 반사파를 정밀하게 구분해 표적을 놓치지 않는다.',
+    '종말 회피 기동 패턴과 다중 경유지 설정 능력이 추가되어 현대 이지스 함정의 근접 방어 체계 돌파율을 크게 끌어올렸다.',
+    '프랑스 해군 라팔 M과 쉬페르 에탕다르의 주력 해상 타격 무장으로 실전 운용되고 있다.',
+    '바다 위를 스치는 명품 대함탄의 계보를 잇는 「엑조세(날치)」의 최신 개량형이다.',
+  ]);
+  setWpn(['spear3', 'MBDA SPEAR 3'], 'MBDA SPEAR 3', '유럽 MBDA · 스텔스 내부수납 소형 터보젯 정밀 미사일', [
+    '유럽 MBDA가 F-35B와 차세대 스텔스 전투기의 내부 무장창 탑재 효율을 극대화하기 위해 개발한 초소형 터보젯 순항 미사일이다.',
+    '소형 체구 덕분에 단일 무장창 스테이션에 4발씩 묶어 다량 탑재할 수 있으며, 접이식 날개와 소형 제트 엔진으로 100km 이상을 원거리 활공·순항한다.',
+    '밀리미터파 레이더, 반능동 레이더, 레이저 추적을 통합한 3중 모드 탐색기를 갖춰 이동 중인 전차와 방공 포대, 고속정을 악천후 속에서도 정밀 타격한다.',
+    '양방향 데이터링크를 통해 여러 발이 서로 정보를 공유하며 적 방공망을 동시 포화 제압하는 네트워크 전술을 구현한다.',
+    '날카롭게 적의 방패를 꿰뚫는 무기에서 이름을 딴 「스피어 3(창)」이라는 애칭을 지닌다.',
+  ]);
+  setWpn(['taurus', 'TAURUS KEPD 350'], 'TAURUS KEPD 350', '독일·스웨덴 타우러스 · 장거리 벙커버스터 스텔스 순항미사일', [
+    '독일과 스웨덴이 공동 개발해 대한민국 공군 F-15K와 독일 토네이도·유로파이터의 전략 타격 전력으로 운용 중인 장거리 스텔스 순항 미사일이다.',
+    '스텔스 설계 동체와 터보팬 엔진으로 500km 이상을 초저공 지형 추적 비행하며, GPS가 교란되어도 지형 대조와 영상 대조, 관성 항법의 삼중 항법으로 경로를 잃지 않는다.',
+    '480kg급 메피스토(MEPHISTO) 이중 관통 탄두는 강화 콘크리트 수 미터를 뚫고 지나간 뒤 내부 층수를 자동 계산해 원하는 지하 층에서 정확히 폭발한다.',
+    '적의 핵심 지하 지휘소와 방공 본부를 사거리 밖에서 일격에 무력화하는 최강의 정밀 벙커버스터로 평가받는다.',
+    '강인한 황소자리 별자리에서 유래한 「타우러스(황소자리)」라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['cheonryong', '천룡 ALCM'], 'Cheonryong ALCM', '대한민국 ADD·LIG넥스원 · 차세대 국산 스텔스 장거리 순항미사일', [
+    '대한민국 국방과학연구소와 방산 기업들이 KF-21 보라매와 주력 전투기의 전략 정밀 타격을 위해 독자 개발한 공대지 스텔스 순항 미사일이다.',
+    '레이더 반사 면적을 최소화한 각진 저피탐 동체와 접이식 주익을 채택해 적 방공망을 초저고도로 은밀히 돌파한다.',
+    '항재밍 위성·관성 항법과 지형 대조, 종말 열영상(IIR) 표적 식별 기술을 결합해 악천후와 전자전 속에서도 핀포인트 명중률을 달성한다.',
+    '고강도 철근 콘크리트를 관통하는 이중 탄두로 적의 핵심 전략 거점과 이동식 발사대를 원거리에서 정밀 제압한다.',
+    '하늘을 누비며 적진을 타격하는 용의 기상을 담은 「천룡(하늘의 용)」이라는 공식 애칭을 지닌다.',
+  ]);
+  setWpn(['YJ-83K'], 'YJ-83K', '중국 CASIC · 아음속 시스키밍 공대함 순항미사일', [
+    '중국이 해군 항공대와 공군 전폭기의 표준 해상 타격 전력으로 대량 배치한 공중 발사 아음속 대함 미사일이다.',
+    '접이식 십자익과 소형 터보젯 엔진을 조합해 180km 이상의 사거리를 확보했으며, 중간 관성 항법과 종말 능동 레이더 유도로 적 함대를 추적한다.',
+    '표적 함정에 접근하면 해수면 수 미터 높이로 내려앉는 시스키밍 비행을 수행하고, 165kg급 반철갑 고폭 탄두로 흘수선 부근을 직격한다.',
+    'JH-7과 J-15, J-16 등 다양한 중국군 함재기 및 전폭기에 폭넓게 통합되어 핵심 대함 화력을 담당한다.',
+    '매가 사냥감을 덮치는 일격을 뜻하는 중국 제식명 「응격-83(매의 일격)」이라는 애칭으로 불린다.',
+  ]);
+  setWpn(['yj12', 'YJ-12'], 'YJ-12', '중국 CASIC · 마하 3.5 초음속 램제트 대함 미사일', [
+    '중국이 대형 항공모함 전단과 이지스 방공망을 압도적인 속도로 돌파하기 위해 개발한 초음속 액체 램제트 대함 미사일이다.',
+    '동체 사방에 배치된 4개의 초음속 공기흡입구와 램제트 엔진을 통해 고고도 순항 시 마하 4, 초저공 시스키밍 돌입 시에도 마하 3급 고속을 유지한다.',
+    '종말 단계에서 불규칙한 고속 S자 회피 기동을 펼쳐 적 함정의 요격 미사일과 근접 방어 화기의 대응을 극도로 어렵게 만든다.',
+    '약 200kg 이상의 중량급 관통 탄두와 초음속 운동에너지가 합쳐져 대형 수상함에도 치명적인 타격을 가한다.',
+    '매의 맹렬한 급강하를 상징하는 「응격-12(매의 일격)」이라는 제식 애칭을 지닌다.',
+  ]);
+  setWpn(['starfire', 'Starfire ASM'], 'Starfire ASM', '에루지아 항공병기국 · 저피탐 극초음속 대함 순항미사일', [
+    'X-02S 스트라이크 와이번의 해상 제압 임무를 위해 설계된 차세대 저피탐 초음속 대함 미사일이다.',
+    '스텔스 성형 동체와 고출력 램제트 추진을 결합해 마하 4급 고속으로 해수면 위를 질주하며, 함대 방공 레이더의 탐지 거리를 극도로 단축한다.',
+    '능동 레이더와 적외선 영상을 융합한 다중모드 탐색기가 채프와 전자전 기만을 걸러내고 표적 함정의 중앙 선체를 정확히 겨냥한다.',
+    '초고속 돌입 에너지와 중량급 반철갑 탄두의 시너지로 이지스 순양함과 항공모함까지 단숨에 무력화한다.',
+    '수평선 너머로 쏟아지는 별빛의 화염을 뜻하는 「스타파이어(성염)」라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['ADMM'], 'ADMM', '에스토바키아 특수병기국 · 전방위 다목표 동시발사 소형 미사일', [
+    'CFA-44 노스페라투의 대형 내장 무장창을 가득 채우는 전방위 다목표 동시 교전 미사일 포드 체계이다.',
+    '단 한 번의 사격 명령으로 최대 12발의 초소형 고기동 미사일을 일제히 사출해, 시야 내의 다수 공중·지상 표적을 동시에 분산 타격한다.',
+    '각 자탄은 독립 추력편향 제어와 광각 탐색기를 갖추어 발사 직후 부채꼴로 확산된 뒤 각자 지정된 표적을 향해 급선회한다.',
+    '압도적인 수적 열세나 밀집된 적 편대·지상 방어선을 순식간에 초토화하는 전설적인 화력 투사 병기이다.',
+    '전방위 다목표 미사일의 약어인 「ADMM(전방위 다목표 미사일)」이라는 이름으로 불린다.',
+  ]);
+  setWpn(['MPBM (Hypersthene)'], 'MPBM Hypersthene', '벨카 특수병기국 · 공중폭발 광역 열압력 순항탄', [
+    'ADFX-02 모르간의 광역 섬멸 임무를 위해 개발된 특수 공중폭발 다목적 탄도·순항 미사일이다.',
+    '발사 후 고속으로 목표 공역에 도달하면 특수 열압력·플라즈마 계열 광역 탄두가 기폭하며, 거대한 구형 충격파와 고열 화구를 형성한다.',
+    '폭발 반경 내에 들어온 적 전투기 편대와 미사일, 지상 표적을 가리지 않고 한꺼번에 휩쓸어 버리는 전략급 위력을 발휘한다.',
+    '긴 재장전 시간과 제한된 탑재량에도 불구하고, 단 한 발로 전장의 국면을 뒤집는 공포의 결전 병기이다.',
+    '광물 자소휘석에서 이름을 따온 코드명 「하이퍼스신(자소휘석)」으로 알려져 있다.',
+  ]);
+  setWpn(['BML-U'], 'BML-U', '이카루스 아머리 · 초다연장 전방위 포화 마이크로 미사일', [
+    'PW-Mk.I의 압도적인 화력 투사를 상징하는 초대형 범용 마이크로 미사일 포화 발사 체계이다.',
+    '기체 등부와 무장창에 수납된 수십 발의 소형 추적 미사일을 순차 고속 사출해, 하늘 전체를 미사일 궤적으로 뒤덮는 포화 공격을 전개한다.',
+    '개별 미사일은 공중과 지상의 다수 표적에 자동 분배되어 적기의 회피 기동 공간을 원천 봉쇄한다.',
+    '단기 전투기가 함대나 대규모 편대 전체를 홀로 제압할 수 있게 만드는 궁극의 물량 압도 병기이다.',
+    '대용량 범용 발사체의 약자인 「BML-U(대용량 범용 발사체)」라는 이름으로 불린다.',
+  ]);
+  setWpn(['Mk.54 경어뢰'], 'Mk.54 / APR-3E Torpedo', '미국 레이시온 · 항공투하 음향유도 대잠 경어뢰', [
+    'P-8 포세이돈과 대잠 항공기가 적 잠수함을 정밀 추적·격침하기 위해 운용하는 최신형 항공 투하 음향 유도 경어뢰이다.',
+    '투하 시 낙하산으로 수면에 안정적으로 입수한 뒤, 고성능 능동·수동 디지털 소나로 얕은 연안 해역의 잡음 속에서도 정숙한 디젤·원자력 잠수함을 정확히 식별한다.',
+    '재래식 기만기(디코이)를 걸러내는 첨단 신호처리 알고리즘과 고속 추격 추진 기관을 갖추어 회피 기동 중인 잠수함을 끝까지 추격한다.',
+    '수중 폭발 충격파로 잠수함의 내압 선체를 파열시키는 현대 대잠전의 핵심 마무리 타격 수단이다.',
+    '표준 대잠 경어뢰 제식명인 「마크 54(대잠 경어뢰)」라는 이름으로 불린다.',
+  ]);
+
+  // === C. 유도폭탄·무유도폭탄·핵탄두·집속탄·로켓 (21종) ===
+  setWpn(['mk83'], 'Mk 83', '미국 해군 · 1,000파운드 저저항 범용 무유도 폭탄', [
+    '미국 해군과 해병대 함재기가 주력 범용 폭격 무장으로 운용하는 1,000파운드급 저저항 자유낙하 폭탄이다.',
+    '초음속 전투기의 외부 무장창착 시 공기저항을 최소화하도록 유선형 에어로 탄체를 채택해 고속 침투 폭격에 적합하다.',
+    '약 200kg의 고폭 작약을 내장해 차량 종대, 야포 진지, 경장갑 시설과 소형 함정에 강력한 폭압과 파편 피해를 입힌다.',
+    '유도 키트를 결합하면 정밀 유도폭탄으로 손쉽게 전환할 수 있는 유연한 설계로 수십 년간 서방 공중 화력의 기본 단위가 되었다.',
+    '미 해군 표준 중형 범용탄 제식명인 「마크 83(1,000파운드 저저항 폭탄)」으로 불린다.',
+  ]);
+  setWpn(['mk84'], 'Mk 84', '미국 공군·해군 · 2,000파운드 중량급 범용 무유도 폭탄', [
+    '마크 80 시리즈 범용 폭탄 가운데 최대 구경을 자랑하는 2,000파운드급 중량 자유낙하 고폭탄이다.',
+    '약 430kg에 달하는 막대한 고폭 작약은 폭발 시 직경 십수 미터의 대형 분화구를 형성하며, 강화 벙커와 교량, 활주로, 대형 군수 시설을 일격에 파괴한다.',
+    '무거운 중량으로 인해 탑재 수량과 기동성에 제약이 따르지만, 단 한 발의 파괴력은 소형 폭탄 여러 발을 압도한다.',
+    'JDAM과 페이브웨이 등 현대 중량급 정밀 유도폭탄의 핵심 탄체로도 폭넓게 활용되고 있다.',
+    '서방 중폭격 화력의 기준점인 「마크 84(2,000파운드 저저항 폭탄)」라는 제식명으로 불린다.',
+  ]);
+  setWpn(['fab1500'], 'FAB-1500', '러시아 바잘트 · 1.5톤급 초대형 고폭 항공폭탄', [
+    '소련과 러시아 공군이 강화 요새와 대규모 지하 시설, 중공업 거점을 완전히 지워 버리기 위해 운용하는 1,500kg급 초대형 고폭 항공폭탄이다.',
+    '약 675kg에 이르는 엄청난 폭약이 만들어 내는 충격파와 파편 반경은 광범위한 방어 진지를 단숨에 무력화한다.',
+    '거대한 크기와 중량으로 인해 대형 전폭기나 폭격기에서만 제한적으로 운용할 수 있으나, 한 번 투하되면 전장의 지형을 바꿀 만큼 압도적인 파괴력을 발휘한다.',
+    '최근에는 활공 유도 키트와 결합되어 원거리 정밀 타격 수단으로도 재조명받고 있다.',
+    '고폭 항공폭탄을 뜻하는 러시아 제식명 「파브-1500(1.5톤 고폭 항공폭탄)」으로 불린다.',
+  ]);
+  setWpn(['GBU-32', 'gbu32'], 'GBU-32/B JDAM', '미국 보잉 · 1,000파운드 GPS·관성 정밀 유도폭탄', [
+    '기존 Mk 83 1,000파운드 무유도 폭탄의 후미에 위성·관성 항법(INS/GPS) 유도 키트와 가동 미익을 결합한 전천후 정밀 유도폭탄이다.',
+    '레이저 지시나 구름 없는 시계가 필요했던 기존 유도폭탄과 달리, 짙은 구름과 폭우, 연막 속에서도 입력된 표적 좌표를 향해 정확히 활공 명중한다.',
+    '발사 후 망각 방식으로 투하되므로 전투기가 한 번의 패스에서 서로 다른 좌표의 표적 여러 곳을 동시에 타격할 수 있다.',
+    '낮은 단가와 높은 신뢰성으로 현대 항공전 정밀 폭격의 표준을 세운 혁신적인 무장이다.',
+    '합동직격탄의 약어인 「제이담(합동직격탄)」이라는 애칭으로 전 세계에 알려져 있다.',
+  ]);
+  setWpn(['GBU-31', 'gbu31'], 'GBU-31/B JDAM', '미국 보잉 · 2,000파운드 중량급 GPS·관성 정밀 유도폭탄', [
+    '2,000파운드급 Mk 84 고폭탄 또는 BLU-109 벙커 관통탄에 JDAM 위성·관성 유도(INS/GPS) 키트를 장착한 중량급 정밀 유도폭탄이다.',
+    '강화 콘크리트 방호시설, 지하 지휘부, 대형 교량 교각처럼 소형 무장으로 파괴할 수 없는 견고한 고정 표적을 악천후 속에서도 정확히 타격한다.',
+    'F-35와 F-22 같은 스텔스 전투기의 내부 무장창에도 수납할 수 있어 적 방공망 깊숙한 곳의 핵심 거점을 은밀히 제거할 수 있다.',
+    '압도적인 1톤급 파괴력과 전천후 정밀도를 겸비한 현대 공중 타격의 결정적 중화력 수단이다.',
+    '정밀 폭격의 대명사로 자리 잡은 「제이담(합동직격탄)」의 최중량 모델이다.',
+  ]);
+  setWpn(['GBU-39'], 'GBU-39/B SDB', '미국 보잉 · 250파운드 소구경 장거리 정밀 활공폭탄', [
+    '스텔스 전투기의 내부 무장창 탑재 수량을 획기적으로 늘리고 부수 피해를 줄이기 위해 개발된 250파운드급 초정밀 활공 폭탄이다.',
+    '투하 직후 동체 등부의 다이아몬드형 날개가 전개되어 고고도 고속 투하 시 100km 이상을 활공하며 적 방공망 밖에서 표적을 타격한다.',
+    '작은 체구에도 특수 고강도 강철 관통 탄두를 내장해 약 1미터 두께의 철근 콘크리트 엄폐호를 뚫고 내부를 파괴할 수 있다.',
+    '기존 2,000파운드 폭탄 1발 자리에 4발씩 묶어 탑재할 수 있어 단 한 번의 출격으로 수많은 고정 표적을 정밀 제압한다.',
+    '소구경 폭탄의 약어인 「SDB(소구경 정밀 활공탄)」이라는 애칭으로 불린다.',
+  ]);
+  setWpn(['jsow', 'AGM-154C JSOW'], 'AGM-154C JSOW', '미국 레이시온 · 저피탐 장거리 열영상 활공유도폭탄', [
+    '미국 해군과 공군이 적 방공망 밖에서 안전하게 고가치 지상·해상 표적을 타격하기 위해 개발한 1,000파운드급 스텔스 활공 유도무장이다.',
+    '각진 저피탐 동체와 접이식 대형 날개를 펼쳐 무동력 활공만으로 100km 이상을 은밀히 비행하며, 엔진 열원이 없어 적외선 탐지도 극도로 어렵다.',
+    'C형은 위성·관성 유도에 자율 열영상(IIR) 탐색기와 이중 관통 탄두를 결합해 강화 벙커와 방공 포대, 정박 함정을 핀포인트로 파괴한다.',
+    'F/A-18과 F-35 내부 무장창, KF-21 등 다양한 기체에서 운용되는 핵심 스탠드오프 활공 무장이다.',
+    '합동 원거리 활공무장의 약어인 「제이소우(합동 원거리 활공무장)」으로 불린다.',
+  ]);
+  setWpn(['kggb', 'KGGB'], 'KGGB', '대한민국 ADD·LIG넥스원 · 국산 중거리 GPS 활공 유도폭탄', [
+    '대한민국 국방과학연구소와 LIG넥스원이 기존 500파운드 Mk 82 무유도 폭탄에 전개식 활공 날개와 GPS 유도 키트를 결합해 독자 개발한 정밀 유도폭탄이다.',
+    '전투기의 화력통제 컴퓨터를 대대적으로 개조하지 않아도 휴대용 연동 장치만으로 구형 전투기부터 최신 기체까지 폭넓게 운용할 수 있는 탁월한 확장성을 자랑한다.',
+    '투하 후 날개를 펼쳐 최대 100km 이상을 활공하며, 능선 너머 은폐된 장사정포 갱도 진지나 방공 포대를 선회 진입해 후면에서 타격하는 우회 공격도 가능하다.',
+    '저렴한 비용으로 재래식 폭탄을 장거리 스탠드오프 정밀 무장으로 탈바꿈시킨 한국형 정밀 타격의 대표 성과이다.',
+    '한국형 GPS 유도폭탄의 영문 약어인 「KGGB(한국형 GPS 유도폭탄)」으로 불린다.',
+  ]);
+  setWpn(['AASM'], 'AASM Hammer 1000', '프랑스 사프란 · 로켓추진 중량급 정밀 유도폭탄', [
+    '프랑스 사프란이 범용 항공폭탄에 정밀 유도 노즈 키트와 후방 고체 로켓 부스터를 결합해 완성한 추진식 정밀 유도무장이다.',
+    '로켓 부스터의 추가 추력 덕분에 초저고도에서 투하하더라도 50km 이상의 원거리 표적을 상승·강하 궤적으로 타격할 수 있다.',
+    '1000형은 1톤급 중량 탄두에 위성·관성 항법과 적외선·레이저 종말 유도를 결합해 강화 벙커와 지하 시설, 이동 표적까지 높은 정밀도로 파괴한다.',
+    '라팔 전투기가 적 방공망의 위협을 최소화하면서 다양한 표적을 동시 정밀 폭격할 때 핵심 역할을 수행한다.',
+    '적의 방어진을 단숨에 내려치는 망치를 뜻하는 「해머(망치)」라는 강렬한 애칭을 가지고 있다.',
+  ]);
+  setWpn(['kab500'], 'KAB-500Kr', '러시아 KTRV · 500kg 전자광학 영상대조 유도폭탄', [
+    '소련과 러시아가 강화 콘크리트 시설과 교량, 함정, 활주로를 정밀 타격하기 위해 개발한 500kg급 전자광학 유도폭탄이다.',
+    '기수부의 전자광학 TV 탐색기가 표적 주변의 지형 대비와 형상을 기억해 스스로 추적하는 상관 대조 알고리즘을 적용해, 발사 후 망각 방식의 정밀 공격을 수행한다.',
+    '강화 강철 관통 탄두는 두께 1.5미터 이상의 철근 콘크리트 구조물을 뚫고 내부에서 폭발하도록 설계되었다.',
+    '레이저 조사 유지가 필요 없어 공격기가 투하 직후 빠르게 적 방공 구역을 이탈할 수 있는 실전적 강점을 지닌다.',
+    '러시아어 유도 항공폭탄 약어에서 나온 「카브-500(광학 유도 폭탄)」으로 불린다.',
+  ]);
+  setWpn(['umpk500', 'FAB-500 UMPK', 'UMPK-500'], 'FAB-500 UMPK', '러시아 전술미사일공사 · 500kg 통합 활공·유도 폭탄', [
+    '러시아가 대량 보유한 500kg급 FAB-500 재래식 고폭탄에 접이식 활공 날개와 위성·관성 항법(INS/GPS) 유도 모듈을 장착해 만든 스탠드오프 활공폭탄이다.',
+    '고고도 고속 비행 중인 전폭기에서 투하되면 배면으로 회전하며 날개를 펼쳐 60km 이상을 활공해 적의 중·단거리 방공망 밖에서 지상 거점을 타격한다.',
+    '압도적인 저비용과 빠른 대량 생산성 덕분에 소모전 환경에서도 지속적인 원거리 정밀 폭격을 가능하게 한다.',
+    'Su-34와 Su-35S 등 러시아 전술 항공 전력의 현대 주력 공대지 무장으로 광범위하게 운용되고 있다.',
+    '통합 활공·유도 모듈의 러시아 약어인 「UMPK(통합 활공·유도 키트)」로 불린다.',
+  ]);
+  setWpn(['umpk1500', 'FAB-1500 UMPK', 'UMPK-1500'], 'FAB-1500 UMPK', '러시아 전술미사일공사 · 1.5톤 초대형 활공 유도폭탄', [
+    '초대형 1.5톤 고폭탄 FAB-1500에 강화형 대형 활공 날개와 위성·관성 유도 키트를 결합한 중량급 스탠드오프 활공폭탄이다.',
+    '유선형 노즈 페어링을 추가해 거대한 중량에도 공기저항을 줄이고 수십 킬로미터 밖에서 강화 방어선과 산업 거점을 정밀 폭격할 수 있게 만들었다.',
+    '거대한 작약량이 쏟아내는 폭압은 견고한 콘크리트 요새와 넓은 참호선을 단 한 발로 초토화할 만큼 압도적이다.',
+    '순항 미사일보다 훨씬 저렴한 비용으로 전략급 파괴력을 원거리 투사하는 러시아 전폭기의 대표 중화력 무장이다.',
+    '대형 활공 키트 체계인 「UMPK(통합 활공·유도 키트)」의 최중량 사양으로 불린다.',
+  ]);
+  setWpn(['ls6', 'LS-6/250'], 'LS-6/250', '중국 낙양광전기술연구소 · 250kg 위성유도 활공폭탄', [
+    '중국이 기존 250kg급 항공폭탄을 원거리 정밀 타격 무장으로 전환하기 위해 개발한 전개익 위성·관성 활공폭탄이다.',
+    '투하와 동시에 동체 상부의 접이식 날개가 펼쳐져 고고도 투하 시 60km 이상을 안정적으로 활공하며 표적 좌표에 돌입한다.',
+    '위성 항법과 관성 유도 외에도 필요 시 레이저·적외선 종말 시커를 추가할 수 있어 고정 시설뿐 아니라 이동 표적 타격에도 유연하게 대응한다.',
+    '소형 경량 규격 덕분에 J-10과 J-16, 스텔스기 내부 무장창까지 다수 탑재가 가능한 범용 정밀 무장이다.',
+    '천둥과 바위의 위력을 결합한 중국 제식명 「뇌석-6(천둥돌)」이라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['cbu87'], 'CBU-87/B CEM', '미국 아에로젯 · 1,000파운드 복합효과 자탄 집속탄', [
+    '광범위한 지역에 산개한 장갑 차량 종대와 방공 포대, 야전 병력을 일거에 제압하기 위해 개발된 미국의 표준 다목적 집속탄이다.',
+    '전술 무장 디스펜서 내부에 202발의 BLU-97 복합효과 자탄을 수납하고 있으며, 설정 고도에서 회전 분산되어 축구장 수 개 면적을 고르게 덮는다.',
+    '각 자탄은 성형작약 대전차 관통체, 파편 화약, 지르코늄 소이 링을 모두 갖추어 장갑차·보병·연료 차량을 동시에 파괴한다.',
+    '단일 고폭탄으로 일일이 조준하기 어려운 대규모 지상 기갑 종대를 단 한 번의 폭격으로 마비시키는 광역 제압 화력을 자랑한다.',
+    '복합효과 탄약의 약어인 「CEM(복합효과 자탄 집속탄)」으로 불린다.',
+  ]);
+  setWpn(['cbu105', 'CBU-105 WCMD'], 'CBU-105 WCMD', '미국 텍스트론 · 지능형 열·레이저 대전차 집속탄', [
+    '강풍 보정 유도 미익 키트(WCMD)와 지능형 대전차 자탄을 결합해 기갑 사단 전체를 단 한 번의 폭격으로 괴멸시킬 수 있는 첨단 집속탄이다.',
+    '모탄이 공중에서 열리면 10개의 자탄이 낙하산을 펴고 하강한 뒤, 각 자탄에서 4발씩 총 40발의 스키트(Skeet) 지능형 탄두가 회전하며 지상을 스캔한다.',
+    '적외선과 레이저 센서가 전차와 장갑차의 상부 열원을 포착하는 순간 고속 폭발성형관통자(EFP)를 직하방으로 발사해 가장 취약한 상부 장갑을 꿰뚫는다.',
+    '표적을 찾지 못한 자탄은 자동 자폭해 불발탄 피해를 최소화하도록 설계된 최첨단 지능형 대전차 무장이다.',
+    '센서로 표적을 찾아 타격하는 원리에서 유래한 「센서 퓨즈드(지능형 대전차 자탄)」로 불린다.',
+  ]);
+  setWpn(['rbk500', 'RBK-500'], 'RBK-500', '러시아 바잘트 · 500kg 광역 살포 집속탄 카세트', [
+    '소련과 러시아 전술 항공기가 광활한 지역에 전개된 기갑 부대와 활주로, 방공 진지를 광역 제압하기 위해 운용하는 500kg급 일회용 집속탄 카세트이다.',
+    '임무 목적에 따라 대전차 자탄, 파편 살상 자탄, 활주로 파괴용 관통 자탄 등 다양한 내부 자탄 모듈을 조합해 탑재할 수 있다.',
+    '투하 후 공중에서 카세트 외피가 분리되며 수십에서 수백 발의 자탄이 넓은 타원형 영역에 쏟아져 적 지상군의 기동을 즉각 마비시킨다.',
+    '단순하고 견고한 구조로 러시아 공격기와 전폭기의 표준 광역 지상 제압 수단으로 오래도록 활약해 왔다.',
+    '일회용 폭탄 카세트의 러시아 제식 약어인 「RBK-500(500kg 일회용 폭탄 카세트)」으로 불린다.',
+  ]);
+  setWpn(['pbk500u', 'PBK-500U Drel'], 'PBK-500U Drel', '러시아 바잘트 · 저피탐 지능형 활공 대전차 집속탄', [
+    '러시아 바잘트가 적 방공망 밖에서 기갑 부대와 방공 포대를 정밀 섬멸하기 위해 개발한 차세대 저피탐 활공 집속탄이다.',
+    '각진 스텔스 형상 동체와 전개식 활공 날개, 글로나스 위성 항법을 결합해 30km 이상을 무동력으로 은밀히 활공한다.',
+    '표적 상공에 도달하면 내부에 수납된 15발의 지능형 자탄을 방출해 열영상과 레이더 센서로 적 전차와 레이더 차량을 스스로 식별·관통한다.',
+    '엔진 열원이 없고 레이더 반사 면적이 작아 적 야전 방공망이 요격하기 매우 까다로운 현대화 대전차 집속 무장이다.',
+    '장갑을 뚫고 들어가는 공구에서 이름을 딴 러시아 애칭 「드렐(드릴)」로 불린다.',
+  ]);
+  setWpn(['b61'], 'B61-12', '미국 샌디아·보잉 · 정밀 유도 전술핵 중력폭탄', [
+    '미국이 냉전기부터 운용해 온 B61 계열 전술핵폭탄을 현대화해 단일 표준 모델로 통합한 최신형 정밀 유도 전술핵폭탄이다.',
+    '후미에 관성 유도(INS) 기반 정밀 조종 미익 키트를 장착해 과거 자유낙하 핵폭탄보다 명중 오차를 획기적으로 줄였으며, 필요에 따라 폭발 위력을 단계적으로 조절할 수 있다.',
+    '높은 명중 정밀도 덕분에 과도한 방사능 낙진을 줄이면서도 지하 강화 지휘부와 전략 거점을 확실히 무력화할 수 있다.',
+    'F-35A와 F-35C의 내부 무장창에 은밀히 수납할 수 있도록 인증되어 현대 전술핵 억제력의 핵심 수단을 이룬다.',
+    '12번째 현대화 개량형을 뜻하는 「B61-12(정밀 전술핵폭탄)」이라는 제식명으로 불린다.',
+  ]);
+  setWpn(['b61_13', 'B61-13'], 'B61-13', '미국 샌디아·보잉 · 광역 고위력 전술핵 활공폭탄', [
+    'B61-12의 정밀 유도 미익 체계와 최신 안전 장치를 유지하면서, 기존 B61-7급의 압도적인 고위력 탄두를 결합한 차세대 광역 전술핵폭탄이다.',
+    '위성·관성 유도(INS/GPS)를 통해 지정된 작전 지도 좌표로 장거리 활공하며, 초강화 지하 요새와 대규모 군사 기지 전체를 단 한 발의 충격파로 무력화한다.',
+    '직격 구역의 완전 증발뿐 아니라 광대한 반경에 걸쳐 정직하고 파괴적인 폭풍파를 투사해 전술핵의 압도적 억제력을 그대로 보여 준다.',
+    '특수 개량된 F-35C의 내부 무장창에 수납되어 적 방공망을 돌파한 뒤 결정적 일격을 가하는 전략급 무장이다.',
+    '고위력 현대화 파생형 제식명인 「B61-13(광역 전략·전술핵폭탄)」으로 불린다.',
+  ]);
+  setWpn(['hydra70', 'Hydra-70'], 'Hydra 70', '미국 제너럴 다이내믹스 · 70mm 다목적 무유도 항공로켓', [
+    '2차 세계대전 이후 서방 항공 근접지원의 대명사로 자리 잡은 70mm 구경 접이식 핀 무유도 항공 로켓 체계이다.',
+    '7연장 또는 19연장 로켓 포드에서 단시간에 집중 일제 사격하여 경장갑 차량, 보병 참호, 야포 진지를 화망으로 제압한다.',
+    '고폭탄, 성형작약 대전차탄, 백린 연막탄, 조명탄 등 다양한 탄두를 임무에 맞춰 손쉽게 교체할 수 있어 전술적 유연성이 탁월하다.',
+    '단순하고 저렴하면서도 압도적인 순간 제압 화력을 제공해 공격기와 헬리콥터의 필수 근접 화력으로 활약하고 있다.',
+    '머리가 끊임없이 솟아나는 그리스 신화의 괴물에서 이름을 딴 「하이드라 70(히드라)」이라는 애칭을 지닌다.',
+  ]);
+  setWpn(['s8kom', 'S-8KOM'], 'S-8KOM', '소련·러시아 토치마시 · 80mm 성형작약 대전차 항공로켓', [
+    '소련과 러시아 공격기 및 공격 헬기가 근접항공지원 임무에서 주력으로 운용하는 80mm 구경 무유도 항공 로켓의 성형작약 파편형이다.',
+    'B-8M1 20연장 로켓 포드에서 고속 연사되어 목표 구역에 막대한 화력을 쏟아부으며, 근거리 돌입 시 강력한 충격과 제압 효과를 발휘한다.',
+    'KOM 탄두는 성형작약 제트로 최대 400mm급 장갑을 관통하는 동시에 사방으로 파편을 비산시켜 장갑차와 보병을 함께 타격한다.',
+    '거친 야전 환경에서도 높은 신뢰성을 유지하며 Su-25와 MiG-29, Su-34 등 러시아 전술기의 단골 근접 무장으로 쓰인다.',
+    '소련 80mm 항공 로켓 제식명인 「S-8(성형작약 대전차 로켓)」으로 불린다.',
+  ]);
+
+  // === D. 기관포·건십 화포 및 에너지·레일건·무인기 병기 (44종) ===
+  setWpn(['M61'], 'M61A1 / M61A2 Vulcan', '미국 제너럴 다이내믹스 · 20mm 6열 회전식 개틀링 기관포', [
+    '미국 공군과 해군이 반세기 넘게 주력 전투기의 표준 고정 무장으로 운용해 온 20mm 6열 회전식 개틀링 기관포이다.',
+    '분당 최대 6,000발에 달하는 경이로운 발사 속도로 짧은 사격 창에서도 공중에 조밀한 탄막을 펼쳐 고속 기동 중인 적기를 단숨에 찢어 놓는다.',
+    '유압 또는 공압 구동으로 탄 걸림이 극도로 적고, 초당 1,050m를 넘는 높은 포구 초속 덕분에 탄도 낙차가 작아 근접 공중전에서 사격 제원을 잡기 쉽다.',
+    'F-14·F-15·F-16·F-18·F-22 등 서방권 대표 전투기 전반에 걸쳐 검증된 신뢰성을 자랑한다.',
+    '로마 신화의 불과 대장장이의 신에서 이름을 딴 「발칸(불의 신)」이라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['M61A1', 'M61A1 20mm'], 'M61A1 Vulcan 20mm', '미국 제너럴 다이내믹스 · 20mm 6열 유압식 개틀링 기관포', [
+    '베트남전 이후 미국 공군과 해군 전술기의 표준 내장 기관포로 확고히 자리매김한 20mm 6열 회전식 개틀링 기관포이다.',
+    '링크리스 급탄 드럼과 결합해 고기동 선회 중에도 분당 6,000발의 압도적인 연사 속도를 안정적으로 유지한다.',
+    '고폭소이탄과 철갑소이탄을 혼용해 공중 표적뿐 아니라 경장갑 지상 차량과 대공 진지 소탕에도 폭넓게 활용된다.',
+    'F-4E 팬텀에 처음 고정 내장된 이래 F-15와 F-16의 근접 공중전 신화를 함께 써 내려갔다.',
+    '화염을 내뿜는 불의 신의 이름을 딴 「발칸(불의 신)」이라는 전통의 애칭을 지닌다.',
+  ]);
+  setWpn(['M61A2', 'M61A2 20mm'], 'M61A2 Vulcan 20mm', '미국 제너럴 다이내믹스 · 20mm 경량화 고속 개틀링 기관포', [
+    'F-22 랩터와 F/A-18E/F 슈퍼 호넷 같은 현대 전투기의 중량 절감을 위해 기존 M61A1의 총열과 구동부를 대폭 경량화한 개량형 기관포이다.',
+    '총열 벽면을 얇게 가공하고 경량 합금을 적용해 무게를 약 20% 이상 줄이면서도, 회전 가속 응답을 오히려 끌어올려 방아쇠를 당긴 직후 0.4초 만에 최대 연사 속도에 도달한다.',
+    'F-22에서는 사격 순간에만 열리는 스텔스 포구 덮개 뒤에 수납되어 평상시 기체의 저피탐 성능을 완벽히 보존한다.',
+    '짧은 교전 기회에 최대한 많은 탄환을 표적에 집중시키는 차세대 근접 공중전 최적화 화포이다.',
+    '진화한 경량 개틀링으로서 「경량 발칸(불의 신)」이라는 애칭으로 불린다.',
+  ]);
+  setWpn(['M61A2(X-40 varient)'], 'M61A2 Vulcan 20mm', '미국·가상 개량 · X-40 초고속 사통 연동 경량 20mm 개틀링', [
+    '차세대 스텔스 실험기 X-40의 사격통제 체계에 맞춰 총열 냉각과 구동 응답을 극한까지 다듬은 M61A2 파생형 기관포이다.',
+    '고속 선회와 초고기동 중에도 흔들림 없는 급탄 안정성을 유지하며, 정밀 광학·레이더 사통과 연동해 스냅샷 명중률을 극대화한다.',
+    '평상시에는 기체 외피 내부에 완전히 매립되어 스텔스 형상을 해치지 않고, 사격 순간에만 개폐 도어를 열어 치명적인 20mm 탄막을 쏟아붓는다.',
+    '에너지 무기의 재충전 공백을 완벽히 메워 주는 신뢰성 높은 고정 근접 화력이다.',
+    '발칸의 정밀 개량 계보를 잇는 「경량 발칸(불의 신)」이라는 애칭을 지닌다.',
+  ]);
+  setWpn(['M197 20mm'], 'M197 Vulcan 20mm', '미국 제너럴 일렉트릭 · 20mm 3열 초경량 회전식 개틀링 기관포', [
+    '6열 M61 발칸을 탑재하기 어려운 경전투기와 공격 헬기를 위해 총열을 3개로 줄여 극단적으로 경량화한 20mm 회전식 기관포이다.',
+    '반동과 중량을 대폭 낮추면서도 분당 750~1,500발의 안정적인 연사 속도를 유지해 기체 구조에 무리를 주지 않고 정확한 조준 사격이 가능하다.',
+    'M61과 동일한 20mm 탄약을 공용하므로 보급 효율이 뛰어나며, FA-50과 경공격기의 근접전 및 대지 소탕 화력으로 실전 운용되고 있다.',
+    '경량 전술기에 개틀링 기관포의 신뢰성과 화력을 그대로 이식한 실용적인 설계가 돋보인다.',
+    '3열 경량 회전포의 대표명인 「M197 발칸(3열 경량 발칸)」으로 불린다.',
+  ]);
+  setWpn(['2x M39A2 20mm'], 'Pontiac M39A2 20mm x2', '미국 폰티악 · 20mm 쌍열 고속 리볼버 기관포', [
+    '한국전쟁의 교훈을 바탕으로 개발되어 F-5 타이거 II 기수 상단에 2문이 대칭 탑재된 20mm 리볼버 기관포이다.',
+    '회전식 약실 드럼을 이용하는 리볼버 방식을 채택해, 개틀링포와 달리 방아쇠를 당기는 즉시 지연 시간 없이 문당 분당 1,500발의 최고 연사 속도로 탄환을 발사한다.',
+    '기수 중앙축에 바짝 붙여 장착되어 좌우 편차가 거의 없으며, 경량 전투기의 기민한 기수 지향성과 맞물려 날카로운 근접 사격 정밀도를 발휘한다.',
+    '수십 년간 F-5 시리즈의 상징적 고정 무장으로 수많은 조종사들에게 신뢰받았다.',
+    '단순하고 즉각적인 응답성으로 이름난 「M39A2(고속 리볼버포)」로 불린다.',
+  ]);
+  setWpn(['Colt Mk 12 20mm x4'], 'Colt Mk 12 20mm x4', '미국 콜트 · F-8E 기수 4연장 20mm 함재 기관포', [
+    'F-8E 크루세이더가 최후의 건파이터라는 명성을 얻게 만든 기수 좌우 대칭 4연장 20mm 리볼버 기관포이다.',
+    '미 해군이 2차 세계대전의 히스파노 기관포를 개량해 완성했으며, 4문이 동시에 불을 뿜으면 분당 4,000발에 달하는 두꺼운 20mm 화망을 형성한다.',
+    '초기형 공대공 미사일의 신뢰도가 낮았던 베트남전 당시, 크루세이더 조종사들은 4연장 기관포의 즉각적인 화력에 의지해 적 미그기를 격추했다.',
+    '고G 기동 시 탄 걸림 위험을 감수하고서라도 근접 도그파이트를 주도했던 냉전기 해군 항공전의 상징적 화포이다.',
+    '미 해군 표준 20mm 제식명인 「마크 12(4연장 함재 기관포)」으로 불린다.',
+  ]);
+  setWpn(['Colt Mk 12 20mm x2'], 'Colt Mk 12 20mm x2', '미국 콜트 · A-4M 주익 뿌리 쌍열 20mm 함재 기관포', [
+    'A-4 스카이호크 경공격기의 좌우 주익 뿌리에 1문씩 매립 장착된 20mm 함재 리볼버 기관포이다.',
+    '가벼운 기체 중량을 해치지 않으면서도 지상 표적 기총소사와 긴급 근접 공중전 자위에 필요한 직사 화력을 제공한다.',
+    '고폭탄을 사용해 적 방공 진지와 보급 차량, 연안 고속정을 신속히 제압하며, 중동전 등 실전에서는 적 전투기 격추 전과까지 기록했다.',
+    '간결하고 튼튼한 구조로 미 해군·해병대 경공격기의 신뢰할 수 있는 보조 화력으로 오래도록 쓰였다.',
+    '함재 공격기 표준 화포 제식명인 「마크 12(쌍열 함재 기관포)」으로 불린다.',
+  ]);
+  setWpn(['GAU-12/U 25mm'], 'GAU-12/U Equalizer 25mm', '미국 제너럴 다이내믹스 · 해리어 II 전용 25mm 5열 개틀링 기관포', [
+    'AV-8B 해리어 II의 동체 하부 전용 포드에 탑재하기 위해 개발된 25mm 5열 회전식 개틀링 기관포이다.',
+    '20mm 발칸보다 훨씬 묵직한 25mm 탄자를 분당 3,600발로 쏟아부어, 경장갑 차량과 강화 참호를 관통하는 강력한 근접지원 화력을 발휘한다.',
+    '동체 하부 좌측에 기관포 본체, 우측에 300발 탄약통을 대칭 배치하고 연결 브리지로 급탄하는 독창적인 구조로 기체 무게중심을 완벽히 맞췄다.',
+    '높은 포구 초속과 평탄한 탄도 덕분에 해병대 상륙 작전 지원에서 탁월한 정밀 타격 능력을 입증했다.',
+    '전장의 불균형을 화력으로 평정한다는 의미를 담은 「이퀄라이저(균형자)」라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['GAU-22/A 25mm'], 'GAU-22/A Equalizer 25mm', '미국 제너럴 다이내믹스 · F-35A 내장 25mm 4열 스텔스 개틀링', [
+    'F-35A 라이트닝 II의 좌측 주익 뿌리 내부에 완전 매립되도록 GAU-12/U를 4열로 경량 재설계한 25mm 개틀링 기관포이다.',
+    '평상시에는 스텔스 코팅된 매립형 도어 뒤에 숨어 레이더 반사를 차단하며, 사격 시에만 순간 개방되어 분당 3,300발의 25mm 고속 탄환을 발사한다.',
+    'PGU-48/B 파편관통탄을 사용해 공중 표적뿐 아니라 지상 장갑차량과 강화 시설까지 단시간 점사로 파괴할 수 있다.',
+    '총열 수 감축으로 중량과 반동을 크게 줄이면서도 20mm를 압도하는 단발 파괴력을 확보했다.',
+    '전작의 계보를 이어받은 「이퀄라이저(균형자)」라는 공식 애칭을 지닌다.',
+  ]);
+  setWpn(['GAU-22/A'], 'GAU-22/A Equalizer Gun Pod', '미국 제너럴 다이내믹스 · F-35B/C 외장 저피탐 25mm 건포드', [
+    '내장 기관포가 없는 F-35B와 F-35C를 위해 동체 중앙 하부 파일런에 장착하도록 설계된 스텔스 형상 25mm 기관포 포드이다.',
+    '각진 저피탐 외피 내부에 4열 GAU-22/A 개틀링포와 220발의 25mm 탄약을 통합해, 스텔스 특성을 최대한 유지하면서 근접지원과 공중전 직사 화력을 제공한다.',
+    '필요한 임무에만 선택 장착하고 완전 은밀 침투 임무 시에는 분리할 수 있어 함재기 및 수직이착륙기의 중량 관리에 유리하다.',
+    '분당 3,300발의 고속 25mm 탄막은 미사일 소진 이후의 근접 교전과 지상 소탕에서 든든한 보험이 된다.',
+    '스텔스 외장 화포 패키지인 「이퀄라이저 건포드(균형자 포드)」로 불린다.',
+  ]);
+  setWpn(['GAU-8/A'], 'GAU-8/A Avenger 30mm', '미국 제너럴 일렉트릭 · A-10 전용 30mm 7열 대전차 개틀링포', [
+    '전차 부대를 공중에서 직접 분쇄하기 위해 설계되어, 아예 이 기관포를 중심으로 A-10 공격기를 만들었다고 일컬어지는 전설적인 30mm 7열 개틀링 기관포이다.',
+    '분당 3,900발의 속도로 발사되는 30mm 열화우라늄 철갑소이탄은 주력 전차의 상부·후면 장갑을 손쉽게 관통하며, 특유의 웅장한 사격음은 전장의 적군에게 극심한 공포를 안긴다.',
+    '발사 시 발생하는 엄청난 반동은 A-10 엔진 1기의 추력에 맞먹을 정도이며, 사격 시 기수가 흔들리지 않도록 발사 위치의 총열을 기체 중심축과 정확히 일치시켰다.',
+    '1,100발이 넘는 대용량 탄약 드럼과 압도적인 장갑 관통력으로 역사상 가장 강력한 항공 대전차 화포로 군림하고 있다.',
+    '적의 기갑 전력을 단죄하는 「어벤저(복수자)」라는 상징적인 애칭을 가지고 있다.',
+  ]);
+  setWpn(['105mm M102'], '105mm M102 Howitzer', '미국 록아일랜드 조병창 · 건십 측면탑재 105mm 항공 곡사포', [
+    '육군 경량 견인 곡사포 M102를 AC-130 건십의 좌측 동체에 탑재할 수 있도록 개조한 항공기 장착 최대 구경 직사 화포이다.',
+    '선회 궤도를 그리며 지상 표적 상공을 맴도는 건십에서 디지털 화력통제 체계의 유도를 받아, 105mm 고폭탄과 성형작약 대전차탄을 포병에 버금가는 화력으로 정밀 투사한다.',
+    '단 한 발의 착탄만으로도 적의 강화 진지와 장갑차량, 건물 거점을 순식간에 무너뜨리는 압도적인 파괴력을 발휘한다.',
+    '특수 반동 흡수 장치와 자동 장전 보조 체계로 비행 안정성을 유지하며 야간 특수작전 지원의 핵심 화력으로 활약한다.',
+    '하늘을 나는 야포의 상징인 「M102(105mm 항공 곡사포)」으로 불린다.',
+  ]);
+  setWpn(['40mm L/60'], '40mm L/60 Bofors', '스웨덴·미국 보포스 · 건십 측면탑재 40mm 자동 속사포', [
+    '2차 세계대전부터 명성을 떨친 스웨덴 보포스 40mm 대공포를 AC-130 건십의 중구경 정밀 지원 화포로 개조한 자동 기관포이다.',
+    '분당 약 100발의 안정적인 연사 속도로 고폭소이탄과 철갑탄을 정확히 꽂아 넣어, 105mm 곡사포보다 정밀하고 20mm 기관포보다 훨씬 묵직한 타격력을 제공한다.',
+    '이동 중인 차량 종대, 경장갑 표적, 적 박격포 진지를 신속하게 소탕할 때 가장 균형 잡힌 위력과 탄약 효율을 보여 준다.',
+    '야간 열영상 사통 장치와 결합해 구름 아래 숨은 적 지상군을 끊임없이 압박한다.',
+    '시대를 초월한 명품 중기관포인 「보포스 40mm(속사 대공·대지포)」로 불린다.',
+  ]);
+  setWpn(['20mm M61 HE'], '20mm M61A1 Vulcan HEI', '미국 제너럴 다이내믹스 · 건십 탑재 20mm 고폭소이 개틀링포', [
+    'AC-130 건십의 근접 광역 제압용으로 좌측 동체에 장착된 20mm M61A1 발칸 기관포의 고폭소이탄 운용 사양이다.',
+    '분당 수천 발의 고속 고폭소이(HEI) 탄막을 넓은 지역에 쏟아부어, 아군 특수부대에 밀착 접근한 적 보병과 비장갑 차량을 순식간에 제압한다.',
+    '부수 피해를 정밀하게 통제하면서도 압도적인 순간 화력 밀도를 만들어 낼 수 있어 근접 위험 근접지원에 최적화되어 있다.',
+    '건십의 3단계 중첩 화력망에서 가장 빠른 반응 속도와 탄막 밀도를 책임진다.',
+    '화염 탄막을 쏟아내는 「발칸 HEI(고폭소이 기관포)」라는 이름으로 불린다.',
+  ]);
+  setWpn(['GSh-23L 23mm'], 'GSh-23L 23mm', '소련 KBP · 23mm 쌍열 가스작동 고속 기관포', [
+    '소련 그랴제프-시푸노프 설계국이 독일 가스트 원리를 발전시켜 개발한 23mm 쌍열 가스작동식 기관포이다.',
+    '한쪽 총열의 발사 반동과 가스압이 다른 쪽 총열의 장전과 격발을 교대로 구동하는 독창적인 구조 덕분에, 외부 동력 없이도 분당 3,400발의 경이로운 연사 속도를 낸다.',
+    '매우 가볍고 콤팩트한 설계로 MiG-21과 MiG-23 같은 냉전기 소련 전술기의 동체 하부에 손쉽게 탑재되었다.',
+    '고폭소이탄과 철갑소이탄의 높은 화력 밀도로 근접 공중전과 지상 기총소사 양면에서 실전 가치를 입증했다.',
+    '설계자 이름의 앞글자를 딴 제식명 「GSh-23L(쌍열 가스작동포)」으로 불린다.',
+  ]);
+  setWpn(['GSh-23'], 'UK-9A GSh-23 Tail Turret', '소련·러시아 KBP · 전략폭격기 후방 원격 23mm 방어 포탑', [
+    'Tu-22M3 백파이어 등 소련 대형 폭격기의 꼬리 끝단에 장착되어 후방 사각지대를 방어하는 원격 조종 23mm 쌍열 기관포 포탑이다.',
+    '후방 사격통제 레이더와 텔레비전 광학 조준경에 연동되어, 폭격기의 6시 방향으로 접근하는 적 요격기나 추격 미사일을 향해 고속 23mm 탄막을 투사한다.',
+    '폭격기 특유의 둔중한 기동성을 보완해 후방 추격기를 견제하고 사격선을 흔드는 최후의 자위 화력으로 기능한다.',
+    '필요 시 채프·플레어 탄약까지 사출할 수 있어 대형 폭격기의 생존성을 다각도로 뒷받침한다.',
+    '후방 방어 포탑 제식명인 「UK-9A(후방 방어 포탑)」으로 불린다.',
+  ]);
+  setWpn(['Gsh-6-23M'], 'GSh-6-23M 23mm', '러시아 KBP · 분당 9,000발 세계 최속 23mm 6열 개틀링포', [
+    '소련이 MiG-31 초음속 요격기와 Su-24 전폭기를 위해 개발한 세계 최고 연사 속도의 23mm 6열 가스작동 개틀링 기관포이다.',
+    '외부 전기·유압 모터 대신 발사 화약 가스 자체로 6개 총열을 회전시켜, 방아쇠를 당기는 순간 분당 9,000발 이상이라는 압도적인 탄막을 순식간에 쏟아붓는다.',
+    '초음속으로 스쳐 지나가는 찰나의 교전 기회에도 수십 발의 23mm 탄환을 표적에 집중 명중시켜 단번에 기체를 산산조각 낸다.',
+    '극단적인 고속 연사 때문에 반동과 탄약 소모가 매우 빠르지만, 단시간 순간 화력만큼은 인류 항공기관포 역사상 정점에 서 있다.',
+    '초고속 6열 가스식 개틀링 제식명인 「GSh-6-23M(초고속 6열 개틀링)」으로 불린다.',
+  ]);
+  setWpn(['NR-30 30mm x2'], 'NR-30 30mm x2', '소련 누델만-리히터 · 30mm 쌍열 장포신 대구경 기관포', [
+    '소련이 대형 전략 폭격기를 단 몇 발의 명중만으로 격추하기 위해 개발해 Su-17 등 냉전기 전폭기의 양 주익 뿌리에 대칭 장착한 30mm 기관포이다.',
+    '약 400그램에 달하는 무거운 30mm 탄자를 초속 780m로 발사해, 단발 파괴력이 20mm 기관포의 수 배에 이른다.',
+    '대공 교전뿐 아니라 지상 경장갑 차량과 강화 벙커, 철도 수송선 타격에서도 소형 포탄 수준의 위력을 발휘한다.',
+    '연사 속도는 다소 느리지만 묵직한 한 방의 충격력으로 소련 냉전기 중구경 화포 사상을 대변한다.',
+    '설계자 이름에서 유래한 제식명 「NR-30(대구경 장포신 기관포)」으로 불린다.',
+  ]);
+  setWpn(['Gsh-30-1', 'GSh-30-1 30mm'], 'GSh-30-1 30mm', '러시아 KBP · 초경량 수랭식 단포신 30mm 항공 기관포', [
+    'Su-27 플랭커와 MiG-29 펄크럼부터 Su-57까지 현대 러시아 주력 전투기 전반에 탑재된 세계 최경량급 30mm 단포신 기관포이다.',
+    '전체 중량이 불과 46kg에 지나지 않으면서도 30mm 대구경 고폭소이탄을 분당 1,500~1,800발로 발사하는 경이로운 중량 대비 화력을 자랑한다.',
+    '단포신 고속 연사 시 발생하는 막대한 총열 열을 식히기 위해 총열 외부를 감싸는 증발식 수랭 재킷을 도입한 독창적 설계를 채택했다.',
+    '휴대 탄약은 150발 내외로 적지만, 30mm 탄자 2~3발만 명중해도 적 전투기를 공중 분해할 만큼 치명적인 단발 위력을 지닌다.',
+    '러시아 전투기의 상징적 내장 화포 제식명인 「GSh-30-1(초경량 단포신 30mm)」으로 불린다.',
+  ]);
+  setWpn(['GSh-30-1M 30mm'], 'GSh-30-1M 30mm', '러시아 KBP · 6세대 요격기용 개량형 30mm 고속 기관포', [
+    '검증된 GSh-30-1의 경량 단포신 구조를 차세대 극초음속·6세대 요격기 운용 환경에 맞춰 내열성과 정밀도를 대폭 강화한 개량형 기관포이다.',
+    '신소재 총열과 개선된 냉각 구조를 적용해 연속 사격 시 탄착군 분산을 억제하고 포구 초속을 높여 고속 교전 명중률을 끌어올렸다.',
+    '스텔스 매립형 포구 덮개와 고속 사격통제 레이더가 연동되어 근거리 요격 시 순간 화력을 정밀하게 집중한다.',
+    '적은 탄약으로도 단 한 번의 스냅샷으로 표적을 확실히 무력화하는 러시아 대구경 기관포 철학의 최신 결실이다.',
+    '개량형 30mm 내장 화포 제식명인 「GSh-30-1M(개량형 30mm 기관포)」으로 불린다.',
+  ]);
+  setWpn(['GSh-30-2'], 'GSh-30-2 30mm', '러시아 KBP · Su-25 전용 30mm 쌍열 대전차 기관포', [
+    'Su-25 프로그풋 근접항공지원기의 기수 하부에 고정 장착된 30mm 쌍열 가스작동식 대전차 기관포이다.',
+    '두 개의 총열이 가스트 원리로 교대 발사하여 분당 3,000발의 맹렬한 연사 속도로 30mm 철갑소이탄과 고폭탄을 지상 표적에 퍼붓는다.',
+    '별도의 외부 전원 없이 화약 가스만으로 작동해 피탄이 잦은 저고도 전장에서도 극한의 신뢰성을 유지한다.',
+    '장갑차량과 방공 진지, 강화 참호를 단숨에 갈아엎는 러시아 지상군 근접지원의 든든한 상징이다.',
+    '쌍열 30mm 근접지원 화포 제식명인 「GSh-30-2(근접지원 쌍열 기관포)」으로 불린다.',
+  ]);
+  setWpn(['BK-27 27mm'], 'Mauser BK-27 27mm', '독일 마우저 · 27mm 링크리스 고속 리볼버 기관포', [
+    '유로파이터 타이푼과 JAS-39 그리펜 등 유럽 주력 전투기의 표준 고정 무장으로 채택된 독일 마우저사의 27mm 리볼버 기관포이다.',
+    '20mm 기관포의 높은 포구 초속과 30mm 기관포의 강력한 단발 파괴력 사이의 최적 균형점인 27mm 구경을 채택해, 공중전과 대지 타격 모두에서 탁월한 효율을 발휘한다.',
+    '리볼버 방식 특유의 즉각적인 초기 발사 응답 덕분에 사격 기회가 찰나에 불과한 현대 공중전에서 높은 초탄 명중률을 자랑한다.',
+    '강화된 장갑 관통탄과 고폭탄을 분당 1,700발로 투사하는 유럽 항공기관포의 교과서적 명작이다.',
+    '보어드카노네 27mm의 약어인 「BK-27(27mm 리볼버포)」으로 불린다.',
+  ]);
+  setWpn(['BK-27 27mm x2'], 'Mauser BK-27 27mm x2', '독일 마우저 · 토네이도 기수 하부 쌍열 27mm 리볼버 기관포', [
+    '파나비아 토네이도 전폭기의 기수 좌우 하부에 2문이 대칭 내장된 27mm 쌍열 리볼버 기관포 체계이다.',
+    '초저공 고속 침투 도중 마주치는 적 방공 진지, 차량 종대, 적 전투기를 향해 합산 분당 3,400발의 압도적인 27mm 화망을 쏟아붓는다.',
+    '양측 대칭 배치 덕분에 연사 시 기수 편향이 거의 없고, 단시간 점사만으로도 강화 표적을 완전히 무력화한다.',
+    '고속 저공 타격 임무에서 토네이도의 생존과 근접 제압을 책임진 강력한 직사 화력이다.',
+    '유럽 쌍열 리볼버 체계인 「BK-27(쌍열 리볼버포)」으로 불린다.',
+  ]);
+  setWpn(['BK-27M 27mm'], 'Mauser BK-27M 27mm', '독일·유럽 라인메탈 · 6세대 스텔스기용 개량형 27mm 리볼버포', [
+    '검증된 BK-27 리볼버 기관포를 유럽 차세대 6세대 전투기의 스텔스 매립형 무장창에 맞춰 개량한 최신형 27mm 기관포이다.',
+    '신형 전기 점화 방식과 프로그램 가능 공중폭발 신관 탄약을 지원해, 소형 고속 무인기 군집이나 근접 미사일 위협에도 효과적으로 대응한다.',
+    '경량 복합재 급탄 시스템과 저반동 마운트를 결합해 스텔스 기체 구조에 미치는 진동을 최소화했다.',
+    '유럽 항공 화포의 정밀도와 다목적성을 차세대 전장으로 확장한 첨단 고정 화력이다.',
+    '현대화 27mm 리볼버 제식명인 「BK-27M(차세대 리볼버포)」으로 불린다.',
+  ]);
+  setWpn(['GIAT 30/M791'], 'GIAT 30/M791 30mm', '프랑스 넥스터 · 라팔 전용 고초속 30mm 리볼버 기관포', [
+    '프랑스 라팔 다목적 전투기를 위해 넥스터가 개발한 초고속 30mm 리볼버 기관포이다.',
+    '기존 프랑스 30mm 기관포의 단점이었던 낮은 포구 초속을 초당 1,025m로 비약적으로 끌어올리고, 연사 속도 역시 분당 2,500발로 높여 단 0.5초 점사로 21발의 30mm 탄을 꽂아 넣는다.',
+    '리볼버 특유의 무지연 격발과 높은 탄속, 묵직한 30mm 탄두 위력이 결합되어 현대 전투기 내장 기관포 중 최상위권의 공대공 살상력을 평가받는다.',
+    '125발의 제한된 탄약으로도 조종사가 원하는 순간 정확히 표적을 끝장내는 정교한 화포이다.',
+    '프랑스 차세대 30mm 제식명인 「M791(고초속 30mm 리볼버포)」으로 불린다.',
+  ]);
+  setWpn(['GIAT 30/M791(CFA-44 varient)'], 'GIAT 30/M791 30mm', '에스토바키아 개량 · CFA-44 전용 고연사 30mm 리볼버 기관포', [
+    'CFA-44 노스페라투의 고속 기동전과 특수 무장 공백을 메우기 위해 고초속 GIAT 30/M791을 기체 사통 체계에 통합한 개량형 30mm 기관포이다.',
+    '분당 2,500발의 맹렬한 연사 속도와 1,025m/s의 평탄한 탄도 덕분에 극단적인 급선회 중에도 정밀한 리드 사격이 가능하다.',
+    '레일건이나 다목표 미사일 재장전 사이에 파고드는 적 전투기를 30mm 고폭소이탄 몇 발로 단번에 격추한다.',
+    '무거운 특수 병기를 운용하는 슈퍼플레인에 민첩한 근접 결정력을 더해 주는 신뢰성 높은 고정 화력이다.',
+    '프랑스계 30mm 명포의 파생형인 「M791(고초속 30mm 리볼버포)」으로 불린다.',
+  ]);
+  setWpn(['DEFA 552 30mm ×2'], 'DEFA 552 30mm x2', '프랑스 DEFA · 냉전기 미라주 전용 30mm 쌍열 리볼버포', [
+    '프랑스 미라주 III와 초기 전술기들의 동체 하부에 2문이 나란히 탑재된 전통의 30mm 리볼버 기관포이다.',
+    '독일 Mauser MG 213 기술을 토대로 완성되었으며, 2문이 동시에 분당 2,400발의 묵직한 30mm 고폭탄을 발사해 중동전 실전에서 수많은 적 전투기를 격추했다.',
+    '초탄 발사 지연이 없는 리볼버 구조 덕분에 델타익 전투기의 순간 급선회 스냅샷 전술과 환상적인 궁합을 보였다.',
+    '프랑스 공군이 30mm 대구경 기관포의 위력을 세계에 각인시킨 역사적인 화포이다.',
+    '프랑스 국영병기창 약어에서 유래한 「데파 552(프랑스 전통 리볼버포)」으로 불린다.',
+  ]);
+  setWpn(['DEFA 553 30mm x2'], 'DEFA 553 30mm x2', '프랑스 DEFA · 미라주 F1·쉬페르 에탕다르용 개량 30mm 쌍열포', [
+    '기존 DEFA 552의 신뢰성과 탄도 성능을 전면 개량해 미라주 F1과 해군 함재기 쉬페르 에탕다르에 장착된 30mm 쌍열 리볼버 기관포이다.',
+    '신형 니트로셀룰로스 추진제 탄약과 강화된 총열을 도입해 연사 시 안정성과 수명을 크게 높였다.',
+    '동체 하부 2문의 동시 사격은 적 전투기뿐 아니라 해상 경비정과 지상 레이더 진지를 단번에 파괴할 위력을 제공한다.',
+    '프랑스 육·해군 전술기의 중반기 공중전과 근접지원을 책임진 검증된 화력이다.',
+    '프랑스 리볼버포 중흥기의 주역인 「데파 553(강화형 30mm 리볼버포)」으로 불린다.',
+  ]);
+  setWpn(['DEFA 554 30mm ×2'], 'DEFA 554 30mm x2', '프랑스 GIAT · 미라주 2000 전용 고연사 30mm 쌍열 리볼버포', [
+    '미라주 2000의 고성능 비행 특성에 맞춰 DEFA 계열의 연사 속도와 전기 격발 응답을 극대화한 최종 진화형 30mm 쌍열 리볼버 기관포이다.',
+    '3개의 약실 동시 장전 기구로 문당 연사 속도를 분당 1,800발까지 끌어올려, 2문 합산 분당 3,600발이라는 압도적인 30mm 탄막을 만들어 낸다.',
+    '조종사가 공대공 고속 연사와 공대지 정밀 연사 모드를 선택할 수 있어 다양한 임무에서 탄약 효율을 극대화한다.',
+    '라팔의 M791 시대가 열리기 전까지 프랑스 제공 전투기의 근접전 최강 화력으로 군림했다.',
+    'DEFA 계열의 완성형인 「데파 554(고연사 30mm 리볼버포)」으로 불린다.',
+  ]);
+  setWpn(['ADEN 30mm x2'], 'ADEN 30mm x2', '영국 왕립병기창 · 해리어 하부 장착 쌍열 30mm 리볼버 포드', [
+    '영국 왕립병기창이 독일 리볼버포 설계를 독자 발전시켜 완성하고, 해리어 GR.3 동체 하부에 2문 병렬 포드로 장착한 30mm 기관포 체계이다.',
+    '2문이 합산 분당 2,400발의 대구경 30mm 고폭탄을 쏟아부어, 포클랜드 전쟁 등 실전에서 적 항공기와 지상 방어 진지를 정밀 파괴했다.',
+    '포드 형상 자체가 수직이착륙 시 배기가스의 양력을 모으는 양력 증강 스트레이크 역할까지 겸하는 영리한 공기역학 설계가 돋보인다.',
+    '영국 항공 화포의 강인함과 대구경 위력을 상징하는 대표적인 리볼버 기관포이다.',
+    '개발 기관과 공장 약어를 결합한 「아덴(영국 30mm 쌍발 건포드)」으로 불린다.',
+  ]);
+  setWpn(['Type 23-2K 23mm x2'], 'Type 23-2K 23mm x2', '중국 노린코 · Q-5 주익 뿌리 쌍열 23mm 항공 기관포', [
+    '중국이 소련 NR-23 기관포를 바탕으로 개량해 Q-5 강-5 공격기의 양 주익 뿌리에 대칭 장착한 23mm 기관포이다.',
+    '저고도 고속 침투 공격 시 적 방공 포대와 보급 수송대, 야전 진지를 향해 묵직한 23mm 고폭탄을 직사 투사한다.',
+    '구조가 단순하고 정비가 쉬워 거친 야전 기지에서도 높은 가동률을 유지하며 중국 전술 공격기의 기본 화력을 떠받쳤다.',
+    '오랜 운용 기간 동안 안정적인 내구성과 직관적인 탄도 특성으로 실전 가치를 증명했다.',
+    '중국군 제식 명칭인 「23-2K식(쌍열 23mm 기관포)」으로 불린다.',
+  ]);
+  setWpn(['Type 23-3 23mm'], 'Type 23-3 23mm', '중국 노린코 · J-7·J-8·JF-17용 쌍열 23mm 가스작동 기관포', [
+    '소련 GSh-23L의 쌍열 가스작동 원리를 중국이 독자 국산화해 J-7, J-8, JH-7, JF-17 등 수많은 전투기에 탑재한 23mm 고속 기관포이다.',
+    '두 총열이 교대 구동하며 분당 3,000발 이상의 높은 연사 속도로 근접 공중전에서 치명적인 탄막을 형성한다.',
+    '소형 경량 체구 덕분에 경전투기의 좁은 동체 내부에도 무리 없이 통합할 수 있으며, 신뢰성 높은 근접 호신 화력을 제공한다.',
+    '중국 전술 항공 전력의 현대화 과도기 전반을 책임진 다용도 기관포이다.',
+    '중국군 표준 23mm 제식명인 「23-3식(쌍열 가스작동포)」으로 불린다.',
+  ]);
+  setWpn(['Type 30-1 30mm'], 'Type 30-1 30mm', '중국 노린코 · J-10·J-11·J-15·J-16용 경량 30mm 기관포', [
+    '중국이 현대 주력 전투기의 표준 고정 무장으로 배치한 경량 단포신 30mm 고속 항공 기관포이다.',
+    '가벼운 중량에도 불구하고 대구경 30mm 고폭소이탄을 분당 1,500발 이상으로 발사해 단 몇 발의 명중만으로 적 전투기를 격추한다.',
+    '증발 냉각식 총열과 강화된 디지털 사통 연동을 통해 J-10C, J-15, J-16 등 중국군 주력기의 근접 도그파이트 화력을 책임진다.',
+    '높은 단발 파괴력과 낮은 탑재 중량 부담으로 현대 중국 제공기의 핵심 근접 무장으로 자리 잡았다.',
+    '중국군 표준 30mm 제식명인 「30-1식(단포신 30mm 기관포)」으로 불린다.',
+  ]);
+  setWpn(['Type 30-2 30mm'], 'Type 30-2 30mm', '중국 노린코 · 5·6세대 스텔스기용 차세대 경량 30mm 기관포', [
+    'J-20 후기 개량형과 차세대 6세대 스텔스기의 매립형 화포 운용에 맞춰 개발된 최신형 30mm 항공 기관포이다.',
+    '개량된 총열 소재와 저반동 완충 기구를 적용해 스텔스 동체의 진동과 열 방출을 억제하며, 초고속 사통 체계와 결합해 정밀 스냅샷을 구현한다.',
+    '사격 순간에만 포구 도어가 개방되어 평소 기체의 레이더 반사 면적을 손상시키지 않는다.',
+    '차세대 스텔스기 근접 교전의 최후 결정력을 담보하는 고효율 30mm 화포이다.',
+    '차세대 중국 30mm 제식명인 「30-2식(차세대 30mm 기관포)」으로 불린다.',
+  ]);
+  setWpn(['EML 레일건'], 'EML Railgun', '차세대 특수병기 · 초고속 전자기 가속 투사포', [
+    '화약 추진 대신 강력한 전자기 로렌츠 힘으로 금속 탄자를 극초음속으로 가속해 발사하는 차세대 항공 탑재 레일건이다.',
+    '탄속이 초당 수 킬로미터에 달해 원거리 표적에도 사실상 즉시에 가까운 탄도 특성을 보이며, 적기가 회피 기동을 시작하기도 전에 기체를 관통한다.',
+    '탄두 화약 없이 순수 운동에너지 충격만으로 중장갑 함정과 적 에이스 전투기를 일격에 파괴하는 압도적 관통력을 자랑한다.',
+    '발사 후 대용량 축전기 재충전이 필요하므로 정확한 조준 타이밍과 사격 절제가 요구되는 고난도 결전 병기이다.',
+    '전자기 발사기의 영문 약어인 「EML(전자기 투사포)」이라는 이름으로 불린다.',
+  ]);
+  setWpn(['쌍열 EML'], 'Twin EML Railgun', '에스토바키아 특수병기국 · CFA-44 등부 장착 쌍열 전자기 레일건', [
+    'CFA-44 노스페라투의 등부 전용 마운트에 2문의 전자기 레일건을 병렬 통합한 극한의 장거리 저격 화력 체계이다.',
+    '쌍열 구조 덕분에 연속 사격과 이중 탄자 집중 투사가 가능하며, 단 한 번의 정밀 조준으로 대형 전함과 보스급 에이스 기체까지 일거에 무력화한다.',
+    '극초음속으로 날아가는 텅스텐 관통자는 미사일 경보조차 울리지 않으므로 원거리에서 적의 핵심 전력을 저격하는 데 절대적인 위력을 발휘한다.',
+    '압도적인 전력 소모와 긴 재충전 주기를 감수하고서라도 전장의 흐름을 단숨에 끊어 버리는 상징적 슈퍼웨폰이다.',
+    '쌍발 전자기 투사포인 「트윈 EML(쌍열 전자기 투사포)」으로 불린다.',
+  ]);
+  setWpn(['Arclight EML'], 'Arclight EML', '에루지아 항공병기국 · X-02S 동체 매립형 초정밀 전자기 레일건', [
+    'X-02S 스트라이크 와이번의 동체 중앙 하부 무장창에 완전 매립되어 전개되는 차세대 항공 전자기 레일건이다.',
+    '전방위 광학 사통 체계와 완벽히 연동되어 초장거리에서도 오차 없는 직선 탄도를 그리며, 극초음속 운동에너지 탄자로 적기와 함정의 중추를 꿰뚫는다.',
+    '기존 대형 외장 레일건과 달리 소형·고효율 축전기를 적용해 기체의 공기역학적 선회 성능을 해치지 않으면서도 빠른 재충전 주기를 확보했다.',
+    '적의 대공 방어망과 미사일 기만 수단을 모조리 무력화하는 에루지아 항공 병기 기술의 정점이다.',
+    '발사 순간 번쩍이는 푸른 전격의 섬광에서 유래한 「아크라이트(아크 방전광)」이라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['코디움 RG', '저출력 EML'], 'Cordium Railgun', '이카루스 아머리 · 코디움 에너지 가속 고열 전자기 레일건', [
+    '고밀도 지열 자원 코디움 에너지 셀을 동력원으로 사용해 초고열 플라즈마 탄자를 가속하는 PW-Mk.I 전용 전자기 레일건이다.',
+    '탄자가 비행 경로를 따라 붉은 코디움 입자 궤적을 남기며 극초음속으로 돌진하고, 명중 순간 막대한 운동에너지와 고열 충격파를 동시에 해방한다.',
+    '기존 화약식 무장은 물론 일반 레일건마저 뛰어넘는 압도적 에너지 밀도로 대형 공중전함과 장갑 표적을 단숨에 녹여 버린다.',
+    '강력한 출력만큼 축전기 냉각 관리가 중요하지만, 숙련된 파일럿의 손에서는 하늘의 모든 표적을 단죄하는 절대 병기가 된다.',
+    '코디움 동력 전자기포인 「코디움 레일건(고열 전자기포)」으로 불린다.',
+  ]);
+  setWpn(['Dual HGP'], 'Dual HGP', '이카루스 아머리 · 쌍발 대구경 고속 중기관포 포드', [
+    'PW-Mk.I의 근접 도그파이트 화력을 극한까지 끌어올리기 위해 기체에 통합된 쌍발 대구경 중기관포(HGP) 체계이다.',
+    '일반 20mm 기관포를 아득히 상회하는 중량급 고속 탄자를 양측 포구에서 동시에 쏟아부어, 짧은 점사만으로도 적 전투기를 공중 분해한다.',
+    '높은 포구 초속과 조밀한 탄막 밀도 덕분에 포스트 스톨 기동 직후의 찰나적인 사격 각도에서도 압도적인 결정력을 발휘한다.',
+    '레일건과 포화 미사일 사이의 근접 공백을 완벽히 지배하는 무자비한 직사 화력이다.',
+    '쌍발 중기관포 포드의 약어인 「듀얼 HGP(쌍발 중기관포 포드)」으로 불린다.',
+  ]);
+  setWpn(['ZOI-TLS 레이저'], 'ZOI-TLS', '벨카 특수병기국 · ADFX-02 등부 고출력 전술 레이저 체계', [
+    'ADFX-02 모르간의 등부 포드에 탑재되어 빛의 속도로 표적을 절단하는 고출력 화학·고체 전술 레이저(TLS) 병기이다.',
+    '발사 즉시 광속으로 도달하므로 탄도 리드 계산이 필요 없으며, 조준선을 적기나 함정 위에 몇 초간 유지하는 것만으로 기체 외피와 내부 구조를 태워 절단한다.',
+    '장거리에서 미사일 요격 없이 공중 표적을 직접 소각할 수 있으나, 짙은 구름이나 수증기 층에서는 광선 출력이 감쇄되는 물리적 특성을 지닌다.',
+    '하늘을 가로지르는 진홍빛 광선으로 전장의 공포를 상징한 차세대 지향성 에너지 병기의 시초이다.',
+    '전술 레이저 체계의 코드명인 「조이-TLS(전술 레이저 체계)」으로 불린다.',
+  ]);
+  setWpn(['PLSL 펄스 레이저'], 'PLSL Pulse Laser', '그룬더 인더스트리 · ADF-11F 고정 장비 초고속 펄스 레이저포', [
+    'ADF-11F 레이븐이 화약식 기관포를 완전히 대체해 표준 고정 무장으로 탑재한 고출력 펄스 레이저(PLSL) 화포이다.',
+    '초당 2,600m급 초고속 에너지 펄스를 반동 없이 고속 연사하며, 중력 낙차가 거의 없는 직선 탄도로 기존 기관포 사거리의 두 배 이상 떨어진 적기까지 정밀 타격한다.',
+    '광학 에너지 특성상 짙은 구름 속에서는 출력이 다소 감쇄되지만, 맑은 공역에서는 적기가 회피 기동을 펼칠 여유조차 주지 않는 압도적인 명중률을 보인다.',
+    '탄도학과 에너지 병기의 장점을 결합해 7세대 공중전의 직사 화력 기준을 완전히 새로 썼다.',
+    '펄스 레이저의 영문 약어인 「PLSL(고출력 펄스 레이저)」이라는 이름으로 불린다.',
+  ]);
+  setWpn(['X-40 TLS UAV'], 'X-40 Wing-Unit TLS UAV', '차세대 무인전술 · X-40 연계 자율 레이저 호위 무인기', [
+    'X-40 스텔스 실험기의 주익 유닛과 데이터링크로 연동되어 출격하는 자율 전술 레이저(TLS) 무인 전투기 체계이다.',
+    '사출과 동시에 독자적인 비행 경로로 적기의 측후방을 포위 기동하며, 소형화된 고출력 전술 레이저로 표적을 정밀 조사해 모기의 화력을 극대화한다.',
+    '모기가 회피 기동이나 다른 표적 교전에 집중하는 동안에도 자율 인공지능이 표적을 추적하며 지속적인 압박을 가한다.',
+    '유인기와 무인기가 하나의 유기적 전투 단위로 호흡하는 차세대 유·무인 복합 전술의 선구적 병기이다.',
+    '레이저 탑재 자율 드론 체계인 「TLS UAV(레이저 자율 무인기)」으로 불린다.',
+  ]);
+  setWpn(['UAV-45'], 'UAV-45 Malebolge', '에스토바키아 특수병기국 · CFA-44 전용 자율 전투 무인기 편대', [
+    'CFA-44 노스페라투의 대형 무장창에서 사출되어 공역을 장악하는 고속 자율 전투 무인기(UAV) 편대 체계이다.',
+    '기체에서 분리된 무인기들은 전자전 링크를 통해 표적 정보를 실시간 공유하며, 날렵한 고기동 선회로 적기의 사각지대를 파고들어 다방향 집중 공격을 퍼붓는다.',
+    '조종사가 일일이 조종하지 않아도 적 편대의 대형을 붕괴시키고 시선을 분산시켜 모기에 완벽한 공격 기회를 열어 준다.',
+    '단독 전투기가 일개 편대 이상의 전술적 지배력을 발휘하게 만드는 비대칭 무인 전력이다.',
+    '단테 신곡의 지옥 제8원에서 이름을 딴 코드명 「말레볼제(지옥의 구렁)」로 불린다.',
+  ]);
+  setWpn(['Weapon UAV'], 'PLSL Weapon UAV', '그룬더 인더스트리 · ADF-11F 양익 사출 펄스 레이저 자율 무인기', [
+    'ADF-11F 레이븐의 대형 RAW-F 주익 양측 포드에서 2기 편대로 사출되는 자율 펄스 레이저(PLSL) 공격 드론 체계이다.',
+    '사출 직후 초고속으로 표적 주변에 전개되어 각기 다른 각도에서 무반동 PLSL 점사를 쏟아부으며, 적 전투기가 어느 방향으로 회피하든 교차 사격망에 가둔다.',
+    'COFFIN 전방위 광학 사통과 직결된 분산 인공지능 제어로, 모기의 표적 전환에 즉각 연동해 협동 포위 공격을 수행한다.',
+    '임무를 마친 뒤에도 전장 데이터를 실시간 환류해 7세대 유·무인 통합 전투의 완성형을 구현한다.',
+    '전술 무인 공격 유닛을 뜻하는 「웨폰 UAV(펄스 레이저 무인기)」으로 불린다.',
+  ]);
+
+  // === E. 타게팅포드·IRST·전자전·특수 기체 체계 (41종) ===
+  setWpn(['LANTIRN', 'AN/AAQ-14 LANTIRN 타게팅포드'], 'AN/AAQ-14 LANTIRN', '미국 마틴마리에타 · 저고도 야간 항법·레이저 표적지시 포드', [
+    '미국 공군이 F-15E와 F-16의 전천후 야간 저고도 침투 및 정밀 폭격 능력을 확립하기 위해 개발한 전설적인 타게팅 포드이다.',
+    '고해상도 전방 감시 적외선(FLIR) 열영상 센서와 레이저 표적 지시기를 하나의 포드에 통합해, 칠흑 같은 어둠과 악천후 속에서도 지상 표적을 정밀 식별·조준한다.',
+    '걸프전 당시 야간 정밀 유도폭탄 투하의 주역으로 활약하며 현대 공군력의 야간 작전 패러다임을 완전히 바꾸어 놓았다.',
+    '후속 세대 포드가 등장한 뒤에도 정밀 타게팅 포드 설계의 원형으로 높이 평가받는다.',
+    '저고도 야간 항법·적외선 조준의 약어인 「랜턴(저고도 야간 항법·조준 포드)」이라는 애칭을 가지고 있다.',
+  ]);
+  setWpn(['AN/AAQ-28 LITENING + 기수 FLIR'], 'AN/AAQ-28 LITENING', '이스라엘·미국 라파엘·노스럽 · 전천후 다중센서 타게팅포드', [
+    '이스라엘 라파엘과 미국 노스럽그루먼이 공동 개발해 해리어 II와 F/A-18 등 다수의 서방 전술기에 통합된 다목적 타게팅 포드 체계이다.',
+    '고해상도 열영상 카메라, 주간 CCD 카메라, 레이저 거리측정·지시기, 자동 표적 추적기를 결합해 원거리 이동 표적을 흔들림 없이 포착한다.',
+    '기수 내장 전방 감시 적외선(FLIR) 센서와 연동하면 저고도 야간 비행 안전성과 정밀 폭탄·미사일 유도 능력을 동시에 극대화한다.',
+    '실전에서의 뛰어난 신뢰성과 유지보수 편의성으로 전 세계 20여 개국 공군의 표준 포드로 채택되었다.',
+    '밤하늘을 밝히는 번개에서 착안한 「라이트닝(전천후 표적지시 포드)」이라는 애칭으로 불린다.',
+  ]);
+  setWpn(['AN/AAQ-28 LITENING III 타게팅포드'], 'AN/AAQ-28 LITENING III', '이스라엘·미국 라파엘·노스럽 · 고해상도 3세대 다중센서 포드', [
+    '기존 라이트닝 포드에 3세대 초고해상도 열영상 센서와 확장된 레이저 지시 사거리를 결합한 현대화 타게팅 포드이다.',
+    '고고도 안전 영역에서 비행하면서도 지상의 개별 전차와 방공 차량의 세부 형상을 선명하게 판독해 아군 오폭 위험을 극도로 낮춘다.',
+    '토네이도 GR.4와 유로파이터, 그리펜 등 유럽 주력 전술기의 정밀 유도무장 운용과 전술 정찰 임무를 동시에 수행한다.',
+    '강화된 데이터링크 영상 전송 기능으로 지상 전술통제관과의 실시간 표적 공유를 매끄럽게 지원한다.',
+    '3세대 고해상도 진화형인 「라이트닝 III(다중센서 표적지시 포드)」으로 불린다.',
+  ]);
+  setWpn(['AN/AAQ-33 Sniper ATP 포드', 'AN/AAQ-33 Sniper XR 타게팅포드', 'AN/AAQ-33 Sniper · LANTIRN'], 'AN/AAQ-33 Sniper ATP', '미국 록히드마틴 · 초장거리 고속 정밀 타게팅포드', [
+    '미국 록히드마틴이 초음속 전투기의 고속 비행 중에도 공기저항과 진동을 최소화하도록 유선형 사파이어 창 구조로 설계한 차세대 타게팅 포드이다.',
+    '기존 포드 대비 3배 이상 향상된 고배율 광학·열영상 해상도로, 적 방공망 밖의 초고고도에서도 소형 이동 표적을 정밀 추적하고 레이저·좌표를 동시 산출한다.',
+    '공대지 정밀 유도뿐 아니라 원거리 적 전투기를 전파 방출 없이 광학으로 식별하는 공대공 수동 추적 보조 기능까지 갖추었다.',
+    'F-15E·F-16·F-15K·KF-21 등 현대 서방 주력 전투기의 눈 역할을 수행하는 최고봉급 표적지시 체계이다.',
+    '원거리 표적을 정밀 포착하는 저격수에 빗댄 「스나이퍼(저격수 표적지시 포드)」라는 애칭을 지닌다.',
+  ]);
+  setWpn(['Talios · Damocles 타게팅포드', 'Talios NG 타게팅포드'], 'Thales Talios / Damocles', '프랑스 탈레스 · 라팔 전용 장거리 정밀 표적지시·정찰 포드', [
+    '프랑스 탈레스가 라팔과 미라주 2000의 전천후 정밀 타격 및 전술 정찰을 위해 완성한 다기능 전자광학 타게팅 포드 계열이다.',
+    '초고해상도 열영상과 주간 컬러 영상 센서를 융합해 원거리 이동 표적을 자동 추적하며, 인공지능 기반 표적 식별 보조로 조종사의 업무 부담을 크게 줄인다.',
+    '단일 포드로 초장거리 정밀 폭격 유도와 광역 실시간 정찰 영상 수집을 동시에 처리할 수 있어 라팔의 옴니롤 임무 능력을 완성한다.',
+    '차세대 NG 사양에서는 공대공 수동 식별과 네트워크 표적 공유 기능까지 한층 고도화되었다.',
+    '장거리 식별·표적지시 광학 체계의 약어인 「탈리오스(차세대 표적지시 포드)」로 불린다.',
+  ]);
+  setWpn(['K/JDC01A 타게팅포드'], 'K/JDC01A Targeting Pod', '중국 AVIC · 중국 주력 전술기용 주야간 레이저·열영상 포드', [
+    '중국이 J-10과 J-16, JH-7 전폭기의 독자적인 주야간 정밀 유도무장 운용을 위해 개발한 전술 타게팅 포드이다.',
+    '전방 감시 적외선(FLIR) 센서와 주간 고배율 광학 카메라, 레이저 거리측정·지시기를 통합해 악천후와 야간에도 레이저·위성 유도폭탄의 정밀 좌표를 산출한다.',
+    '고속 선회 중에도 안정적인 짐벌 추적 성능을 유지해 이동 중인 지상 차량과 해상 표적을 지속적으로 조준한다.',
+    '중국 공군 전술기의 정밀 타격 전환을 뒷받침한 핵심 외부 광학 센서 체계이다.',
+    '중국군 제식 타게팅 포드 명칭인 「K/JDC01A(중국 전술 표적지시 포드)」으로 불린다.',
+  ]);
+  setWpn(['SOLT-25 EO/IR 타게팅포드'], 'SOLT-25 EO/IR Pod', '러시아 UOMZ · Su-25SM3 전용 내장형 열상·레이저 조준체계', [
+    'Su-25SM3 근접항공지원기의 기수에 통합되어 주야간 전천후 정밀 타격 능력을 부여하는 러시아의 전자광학·열상·레이저 표적지시 체계이다.',
+    '열영상 카메라와 고배율 TV 센서, 레이저 거리측정·지시기를 하나로 묶어 짙은 연막과 야간 전장에서도 최대 16배 광학 확대로 적 전차와 방공 진지를 식별한다.',
+    '저고도 고속 비행 중에도 자동 표적 추적 기능으로 조종사가 조종에 집중하면서 정밀 유도 미사일과 폭탄을 투사할 수 있게 돕는다.',
+    '구형 공격기를 현대 디지털 근접지원 플랫폼으로 탈바꿈시킨 핵심 항전 장비이다.',
+    '광학·레이저·열상 시스템의 약어인 「솔트-25(수호이 전술 광학 포드)」으로 불린다.',
+  ]);
+  setWpn(['AN/AAQ-40 EOTS 광학표적지시', 'EOTS 내장 광학·레이저'], 'AN/AAQ-40 EOTS', '미국 록히드마틴 · F-35 기수 매립형 스텔스 전자광학 조준기', [
+    '외부 타게팅 포드 장착 시 발생하는 레이더 반사를 완전히 없애기 위해 F-35 기수 하단에 매립 통합된 세계 최초의 스텔스 내장 전자광학 표적지시 체계이다.',
+    '다이아몬드 다면체 형상의 고강도 사파이어 광학 창 뒤에 스나이퍼급 정밀 열영상 센서와 공대공 적외선 탐색추적(IRST) 기능을 하나로 압축했다.',
+    '공대지 레이저 정밀 폭격 유도와 장거리 공중 표적 수동 열추적을 동시에 수행하며, 기체의 스텔스 외형과 고속 비행 성능을 전혀 해치지 않는다.',
+    '5세대 스텔스 전투기의 통합 센서 융합 철학을 가장 잘 보여 주는 상징적 광학 장비이다.',
+    '전자광학 표적지시 체계의 약어인 「EOTS(매립형 전자광학 조준체계)」로 불린다.',
+  ]);
+  setWpn(['EOTS-86 내장 광학·레이저'], 'EOTS-86', '중국 AVIC · J-20·J-35 기수 하단 매립형 스텔스 광학 조준기', [
+    '중국이 J-20과 함재 스텔스기 J-35의 기수 하단에 매립 장착하기 위해 독자 개발한 저피탐 전자광학 표적지시 체계이다.',
+    '각진 다면체 사파이어 창 내부에 고해상도 열영상 카메라와 레이저 표적지시기, 장거리 수동 적외선 탐색추적(IRST) 기능을 통합했다.',
+    '레이더 전파를 침묵시킨 채 원거리 스텔스 전투기의 미세한 기체 마찰열을 탐지하거나, 해상의 적 함정과 지상 거점을 정밀 조준한다.',
+    '외장 포드의 공기저항과 스텔스 저하를 원천 차단한 차세대 중국 5세대기의 핵심 광학 눈이다.',
+    '중국 스텔스 내장 광학 제식명인 「EOTS-86(함재 스텔스 전자광학 조준기)」으로 불린다.',
+  ]);
+  setWpn(['TRAM A-6E FLIR/레이저'], 'TRAM A-6E EO/Laser', '미국 그루먼 · A-6E 기수 내장 전천후 표적식별·레이저 터렛', [
+    '전천후 함재 공격기 A-6E 인트루더의 기수 하단 구형 터렛에 내장된 적외선 열영상 및 레이저 표적지시 체계이다.',
+    '당시로서는 혁신적인 회전식 전방 감시 적외선(FLIR)과 레이저 거리측정·지시기를 결합해, 칠흑 같은 야간과 악천후 해상에서도 단독으로 레이저 유도폭탄을 정밀 투하할 수 있었다.',
+    '항법·공격수가 전용 열영상 화면으로 표적을 확인하며 조종사와 협동 폭격을 수행해 미 해군 정밀 타격 전술의 새 지평을 열었다.',
+    '외장 포드 이전 시대부터 함재 공격기의 전천후 정밀 타격 능력을 증명한 선구적 광학 터렛이다.',
+    '표적식별·공격 다중센서의 약어인 「트램(표적식별·공격 다중센서)」이라는 애칭을 지닌다.',
+  ]);
+  setWpn(['Platan 내장 광학·레이저 포드'], 'Platan EO/Laser', '러시아 UOMZ · Su-34 동체 매립형 고속 광학·레이저 조준기', [
+    'Su-34 풀백 전폭기의 전방 랜딩기어 격납고 뒤 동체 하부에 접이식으로 완전 내장된 러시아 독자 광학·레이저 표적지시 체계이다.',
+    '외부 포드를 달지 않고도 필요할 때만 광학 터렛을 전개해 고속 침투 중 공기저항을 줄이며, 고배율 TV 카메라와 레이저 지시기로 정밀 유도폭탄과 미사일을 유도한다.',
+    '병렬 복좌 조종석의 무장 통제사가 전용 다기능 시현기를 통해 원거리 지상·해상 표적을 안정적으로 조준할 수 있도록 설계되었다.',
+    '전선 폭격기의 고속성과 정밀 유도 능력을 동시에 챙긴 실용적인 내장 광학 시스템이다.',
+    '러시아어로 버즘나무를 뜻하는 공식 프로젝트명 「플라탄(버즘나무 광학 조준체계)」으로 불린다.',
+  ]);
+  setWpn(['AN/DAS-4 · MX-20 EO/IR'], 'AN/DAS-4 / MX-20 EO/IR', '미국 레이시온·L3 · 건십·초계기용 초장거리 다중스펙트럼 터렛', [
+    'AC-130 건십과 P-8 포세이돈 해상초계기의 동체 하부에 장착되는 초고배율 자이로 안정화 다중스펙트럼 전자광학·적외선(EO/IR) 감시 터렛이다.',
+    '수십 킬로미터 밖 고고도에서도 지상의 인원과 차량, 해상의 잠수함 잠망경까지 흔들림 없이 선명하게 식별하며 레이저 표적 지시와 실시간 좌표 추출을 수행한다.',
+    '적외선, 단파장 적외선, 저조도 컬러 영상을 융합해 연막과 해무, 야간 악천후를 뚫고 정밀 사격통제 데이터를 공급한다.',
+    '대형 특수임무기가 장시간 공중에서 전장을 꿰뚫어 보는 궁극의 광학 감시 눈이다.',
+    '초장거리 광학 터렛 제식명인 「MX-20(장거리 다중스펙트럼 터렛)」으로 불린다.',
+  ]);
+  setWpn(['OLS-30 내장 광학·열상 추적'], 'OLS-30 IRST', '러시아 UOMZ · Su-27·30 계열 기수 내장 수동 열상추적 체계', [
+    '러시아 플랭커 계열 전투기의 조종석 전면 우측에 특징적인 유리 돔 형태로 장착된 수동 적외선 탐색추적(IRST) 및 레이저 거리측정 체계이다.',
+    '레이더 전파를 단 한 줄기도 방출하지 않고 적 전투기의 엔진 배기열과 기체 마찰열을 포착해, 상대의 레이더 경보 수신기를 침묵시킨 채 은밀히 접근·교전한다.',
+    '강력한 전자전 재밍이나 지면 클러터로 레이더가 교란될 때에도 광학 추적으로 안정적인 표적 정보를 유지한다.',
+    '러시아 전투기 특유의 침묵 사냥 전술을 가능하게 만든 상징적인 수동 광학 센서이다.',
+    '광학 위치탐지 스테이션의 약어인 「OLS-30(광학·열상 추적체계)」으로 불린다.',
+  ]);
+  setWpn(['OLS-30M 광학·열상 추적'], 'OLS-30M IRST', '러시아 UOMZ · Su-30SM2·Su-35용 강화형 수동 열상추적 체계', [
+    '기존 OLS-30의 적외선 소자와 신호처리 장치를 최신 디지털 사양으로 교체해 탐지 거리와 해상도를 크게 끌어올린 강화형 광학 추적 체계이다.',
+    '전방 접근 중인 전투기뿐 아니라 저피탐 스텔스기의 미세한 공기역학적 마찰열까지 원거리에서 수동 포착하며, 공대지 레이저 거리측정 및 표적 지시 기능까지 겸한다.',
+    '주 레이더와 센서 융합되어 표적의 거리·속도·방위를 교차 검증함으로써 극심한 전자전 속에서도 추적 정확도를 유지한다.',
+    '현대 러시아 4.5세대 다목적 전투기의 은밀 공중전과 정밀 타격을 동시에 끌어올린 핵심 센서이다.',
+    '강화 개량형 광학 스테이션 제식명인 「OLS-30M(강화형 광학·열상 추적체계)」으로 불린다.',
+  ]);
+  setWpn(['OLS-UEM 내장 광학·열상 추적'], 'OLS-UEM IRST', '러시아 UOMZ · MiG-29KR 함재기용 다기능 수동 열상추적 체계', [
+    'MiG-29K/KR 함재기와 MiG-35를 위해 소형·고성능으로 전면 재설계된 신세대 적외선 탐색추적(IRST) 및 레이저 표적지시 센서이다.',
+    '열영상 카메라, 주간 TV 카메라, 레이저 거리측정·지시기를 소형 돔 안에 집약해 공중 표적의 은밀 추적과 해상·지상 표적 정밀 조준을 모두 수행한다.',
+    '해면 반사파가 복잡한 해상 작전 환경에서도 수동 광학 추적으로 저고도 적 항공기와 소형 고속정을 안정적으로 식별한다.',
+    '함재 전투기에 전천후 다목적 정밀 교전 능력을 부여하는 현대화 항전 패키지이다.',
+    '현대화 소형 광학 스테이션 제식명인 「OLS-UEM(함재 광학·열상 추적체계)」으로 불린다.',
+  ]);
+  setWpn(['NGAD 내장 다중스펙트럼 EOTS'], 'NGAD Multi-Spectrum EOTS', '미국 차세대 방산 · 6세대 F-47 기수 매립형 다중대역 광학 체계', [
+    '미국 6세대 제공기 F-47의 스텔스 외피에 완전 융합된 차세대 다중스펙트럼 전자광학 표적지시(EOTS) 및 분산 개구 센서 체계이다.',
+    '가시광, 중파장·장파장 적외선, 자외선 대역을 실시간 인공지능으로 융합해 스텔스 전투기와 극초음속 미사일을 전파 침묵 상태에서 초장거리 포착한다.',
+    '유인 모기뿐 아니라 동반 비행하는 협동 무인 전투기(CCA)들과 표적 광학 데이터를 즉각 공유해 거대한 분산 센서망을 형성한다.',
+    '레이더가 불필요할 정도의 은밀 전장 인식을 제공하는 6세대 공중전의 핵심 광학 두뇌이다.',
+    '차세대 제공 광학 체계인 「NGAD EOTS(다중대역 전자광학 조준기)」으로 불린다.',
+  ]);
+  setWpn(['EOTS-60 내장 광학표적지시'], 'EOTS-60', '중국 AVIC · 6세대 J-50 기수 매립형 사파이어 다중대역 광학 체계', [
+    '중국 6세대 무미익 스텔스기 J-50의 저피탐 기수에 매립된 차세대 다중대역 사파이어 윈도우 전자광학 표적지시 체계이다.',
+    '기존 EOTS-86을 뛰어넘는 초고감도 양자우물 적외선 소자를 적용해, 초장거리에서 상대 5·6세대 스텔스기의 미세한 열신호와 미사일 발사 섬광을 즉각 탐지한다.',
+    '전파 방출 없이 장거리 능동 미사일의 중간 표적 좌표를 산출하고 지상·해상 고가치 표적을 핀포인트로 레이저 지시한다.',
+    '무미익 스텔스 형상의 은밀성을 극대화하면서 전방위 광학 감시 능력을 완성한 차세대 센서이다.',
+    '중국 6세대 내장 광학 제식명인 「EOTS-60(차세대 사파이어 광학 조준기)」으로 불린다.',
+  ]);
+  setWpn(['OLS-41 장거리 열상추적'], 'OLS-41 IRST', '러시아 UOMZ · 6세대 PAK-DP 성층권 초장거리 광학 추적 체계', [
+    '러시아 6세대 극초음속 요격기 PAK-DP가 성층권 고고도에서 극초음속 표적과 스텔스 전략기를 포착하기 위해 탑재한 초장거리 광학·열상 추적 체계이다.',
+    '공기가 희박하고 수증기가 적은 고고도 환경을 활용해 수백 킬로미터 밖 표적의 공력 가열과 엔진 배기열을 전파 침묵 상태로 추적한다.',
+    '고출력 레이저 거리측정 및 광학 통신 모듈을 겸비해 강력한 전자전 환경에서도 초장거리 요격 미사일에 정확한 사격 제원을 공급한다.',
+    '레이더 회피 설계가 극대화된 차세대 적기를 순수 물리 열원으로 잡아내는 성층권 사냥꾼의 눈이다.',
+    '초장거리 광학 스테이션 제식명인 「OLS-41(성층권 초장거리 열상추적기)」으로 불린다.',
+  ]);
+  setWpn(['ISANKE 통합 전자광학 EOTS'], 'ISANKE Integrated EOTS', '영국·이탈리아·일본 레오나르도 · 6세대 GCAP 통합 센서·비공격 광학 체계', [
+    '영국·이탈리아·일본 3국 공동 6세대 전투기 GCAP를 위해 개발된 통합 센서·비공격·전자광학 융합 아키텍처이다.',
+    '기체 외피 곳곳에 분산 배치된 광학·적외선·전자전 수신기를 하나의 고속 광섬유 신경망으로 묶어, 기존 전투기의 수만 배에 달하는 데이터를 실시간 처리한다.',
+    '단순한 표적 조준을 넘어 다중 스텔스 표적 동시 추적, 접근 미사일 경보, 지향성 광학 방해까지 하나의 통합 시스템으로 제어한다.',
+    '유럽과 아시아 첨단 항전 기술이 집약된 6세대 네트워크전의 결정체이다.',
+    '통합 센서 및 비공격 전자체계의 약어인 「이산케(통합 센서·전자광학 체계)」로 불린다.',
+  ]);
+  setWpn(['Erusean 전방위 광학·레이저 사통'], 'Erusean Omnidirectional EOTS', '에루지아 항공병기국 · X-02S 전용 360도 분산 광학·레일건 사통', [
+    'X-02S 스트라이크 와이번의 기체 전면에 분산 배치된 360도 전자광학 센서와 레일건 정밀 탄도 연산 사격통제 체계이다.',
+    '가변익 전개 각도와 극한의 고기동 중 발생하는 기체 변형까지 실시간 보정해, 아크라이트 전자기 레일건의 극초음속 탄도를 오차 없이 계산한다.',
+    '전방위 광학·열상 융합으로 사각지대 없이 공중과 해상의 모든 표적을 동시 추적하며 다표적 장거리 교전을 매끄럽게 지휘한다.',
+    '차세대 슈퍼플레인의 압도적인 기동성과 정밀 저격 화력을 하나로 연결하는 핵심 두뇌이다.',
+    '360도 광학 사통 시스템인 「전방위 광학 사통(에루지아 광학 조준체계)」으로 불린다.',
+  ]);
+  setWpn(['COFFIN 전방위 광학 사통'], 'COFFIN Optical Interface', '그룬더 인더스트리 · ADF-11F 전용 360도 무창 광학 조종·사통 체계', [
+    '외부 캐노피 창을 완전히 없애고 기체 외피의 초고해상도 광학 센서 영상을 조종석 내부 전방위 디스플레이로 투사하는 차세대 무창 조종 인터페이스이다.',
+    '기체 구조물이 시야를 가리지 않는 완벽한 360도 투시 시계를 제공하며, 조종사의 신경·시선 반응과 직결되어 초고기동과 PLSL 정밀 조준을 즉각 실행한다.',
+    '동시에 사출된 2기의 무인기 편대와 실시간 광학 전장 정보를 공유하며 유·무인 협동 교전을 직관적으로 통제한다.',
+    '인간 조종사의 감각 한계를 기체 센서망으로 확장한 7세대 항공 인터페이스의 정점이다.',
+    '밀폐형 전방위 조종 인터페이스의 영문 약어인 「코핀(전방위 무창 조종 체계)」으로 불린다.',
+  ]);
+  setWpn(['ALQ-99'], 'AN/ALQ-99 TJS', '미국 레이시온 · EA-18G 전용 광역 전술 전자전 재밍 체계', [
+    'EA-18G 그라울러 전자전기의 주익과 동체 하부에 다수 탑재되어 적 통합 방공망 전체를 마비시키는 고출력 전술 전자전 재밍(TJS) 체계이다.',
+    '각 포드 선단의 소형 램에어 터빈으로 자체 발전하며, 광대역 수신기가 포착한 적 조기경보·지대공 레이더의 주파수를 실시간 분석해 강력한 방해 전파를 집중 방사한다.',
+    '단독 전투기 방호를 넘어 아군 타격 편대 전체를 거대한 전자 방패로 감싸 적 레이더 화면을 노이즈와 허위 표적으로 뒤덮는다.',
+    '현대 항공전에서 단 한 발의 미사일도 쏘지 않고 적 방공망의 눈을 멀게 만드는 보이지 않는 최강의 무기이다.',
+    '미 해군 표준 전자전 포드 제식명인 「ALQ-99(전술 전자전 재밍 체계)」으로 불린다.',
+  ]);
+  setWpn(['ALQ-131'], 'AN/ALQ-131 ECM Pod', '미국 노스럽그루먼 · 전술기 자위용 모듈형 전자전 방해 포드', [
+    '미국 공군과 동맹국 F-16·A-10·F-15 전술기들이 적 지대공 미사일과 전투기 레이더의 락온을 교란하기 위해 장착하는 모듈형 전자대항(ECM) 포드이다.',
+    '전장의 위협 레이더 특성에 맞춰 내부 재밍 모듈을 현장에서 신속히 교체·재프로그래밍할 수 있어 다양한 적 방공망에 유연하게 대응한다.',
+    '전력 관리 시스템이 위협 신호를 자동 우선순위화해 가장 위험한 추적 레이더에 방해 출력을 집중함으로써 기체의 생존율을 크게 높인다.',
+    '수십 년간 서방 전술기의 대표적인 외장 자위 전자전 포드로 검증된 신뢰성을 쌓았다.',
+    '서방 표준 자위 재머 제식명인 「ALQ-131(자체방호 전자전 포드)」으로 불린다.',
+  ]);
+  setWpn(['AN/ALE-50'], 'AN/ALE-50 Towed Decoy', '미국 레이시온 · 기체 후방 예인형 고출력 레이더 기만체', [
+    'F/A-18E/F 슈퍼 호넷과 F-16, B-1B 폭격기가 접근하는 능동·반능동 레이더 유도 미사일을 유인해 대신 맞도록 설계한 예인형 레이더 디코이 체계이다.',
+    '위협이 감지되면 동체 후방에서 광섬유·전력 케이블에 매달린 소형 기만체를 수십 미터 뒤로 전개하고, 모기보다 훨씬 큰 가짜 레이더 반사 신호를 증폭 송출한다.',
+    '적 레이더 미사일은 전투기 본체 대신 후방의 예인 기만체를 진짜 표적으로 오인해 추격·폭발하므로, 조종사에게 결정적인 생존 기회를 제공한다.',
+    '코소보전 실전에서 다수의 지대공 미사일을 성공적으로 유인해 전투기를 구해 내며 그 가치를 극적으로 입증했다.',
+    '조종사들 사이에서 목숨을 지켜 주는 든든한 동반자라는 뜻의 「리틀 버디(작은 친구 예인 기만체)」로 불린다.',
+  ]);
+  setWpn(['Ariel'], 'Leonardo Ariel Decoy', '영국·이탈리아 레오나르도 · 유로파이터 전용 광섬유 예인 기만체', [
+    '유로파이터 타이푼의 우측 주익 끝단 방어 포드에서 광섬유 케이블로 사출되는 유럽 최신형 예인 레이더 기만체 체계이다.',
+    '초음속 고속 비행과 고G 회피 기동 중에도 안정적인 비행 자세를 유지하며, 모기의 통합 방어체계(DASS)가 생성한 정교한 기만 파형을 광섬유로 전달받아 방사한다.',
+    '단순 잡음 재밍을 넘어 모노펄스 레이더와 최신 능동 미사일 탐색기의 추적 각도를 교묘히 비틀어 버리는 지능형 전자 기만을 수행한다.',
+    '전투기 자체 재머와 결합해 현대 초장거리 레이더 미사일 위협에 대한 다층 방어막을 완성한다.',
+    '셰익스피어 희곡의 공기의 정령에서 이름을 딴 「아리엘(광섬유 예인 기만체)」이라는 애칭을 지닌다.',
+  ]);
+  setWpn(['DIRCM'], '101KS-O DIRCM', '러시아 UOMZ · Su-57 전용 적외선 지향성 레이저 방해체계', [
+    '러시아 5세대 전투기 Su-57의 조종석 후방 등부와 기수 하단에 장착된 전방위 적외선 지향성 방해(DIRCM) 레이저 방어 터렛이다.',
+    '자외선 미사일 접근 경보 센서가 적 적외선 미사일의 발사 섬광을 포착하는 즉시, 변조된 고출력 적외선 레이저 빔을 미사일 탐색기에 정밀 조준 조사한다.',
+    '강렬한 레이저 펄스는 최신 열영상(IIR) 탐색기까지 눈멀게 해 플레어만으로 따돌리기 어려운 5세대 단거리 미사일을 궤도 밖으로 이탈시킨다.',
+    '전투기급 고속 기체에 실전 배치된 보기 드문 능동 광학 자위 체계로 Su-57의 근접 생존성을 크게 끌어올린다.',
+    '적외선 방해 체계 제식명인 「아톨 DIRCM(적외선 지향성 방해체계)」으로 불린다.',
+  ]);
+  setWpn(['Vitebsk-25'], 'L-370P2 Vitebsk-25 DIRCM', '러시아 에크란 · Su-25SM3 전용 통합 미사일 경보·레이저 방호체계', [
+    '저고도 대공 위협이 극심한 전장을 누비는 Su-25SM3 공격기의 생존성을 비약적으로 높이기 위해 개발된 통합 자위 방호 체계이다.',
+    '디지털 레이더 경보, 자외선 미사일 접근 탐지, 능동 전자전 재밍, 그리고 휴대용 지대공 미사일의 열추적 시커를 무력화하는 지향성 레이저(DIRCM)를 하나로 통합했다.',
+    '사방에서 날아오는 적외선·레이더 미사일을 자동 탐지해 채프·플레어와 레이저 교란을 즉각 조합 대응한다.',
+    '근접항공지원 임무 중 지상의 수많은 대공 화망을 뚫고 귀환하게 만드는 러시아 공격기의 방패이다.',
+    '도시 이름에서 유래한 제식명 「비텝스크-25(전방위 미사일 방호체계)」으로 불린다.',
+  ]);
+  setWpn(['IEPWS (ECM+DIRCM)'], 'IEPWS', '벨카 특수병기국 · ADFX-02 전용 광역 전자전·레이저 통합 방호체계', [
+    'ADFX-02 모르간에 탑재되어 레이더 재밍과 지향성 적외선 방해(DIRCM)를 동시에 전개하는 차세대 통합 전자 방호(IEPWS) 체계이다.',
+    '발동 시 기체 주변에 강력한 다중대역 전자전 교란막을 형성해 적 전투기의 레이더 락온과 미사일 유도를 광범위하게 붕괴시킨다.',
+    '동시에 접근하는 적외선·열영상 미사일의 탐색기를 광학 방해 펄스로 교란해 사방에서 쇄도하는 집중 공격 속에서도 생존 공간을 열어 낸다.',
+    '압도적인 화력뿐 아니라 난공불락의 전자전 생존성까지 겸비한 실험 슈퍼플레인의 궁극적 방어 수단이다.',
+    '통합 전자방호 체계의 약어인 「IEPWS(통합 전자방호 체계)」으로 불린다.',
+  ]);
+  setWpn(['TFR'], 'Terrain-Following Radar', '전술 항전 · 초저공 자동 지형추적 침투 레이더 체계', [
+    'F-111, 토네이도, Su-24, F-15E 같은 저공 침투 전폭기가 적 방공 레이더의 사각지대인 초저고도를 고속으로 돌파하기 위해 탑재하는 지형추적 레이더(TFR)이다.',
+    '전방의 산악 능선과 계곡, 장애물 고도를 실시간 스캔해 자동 조종 장치와 연동함으로써, 칠흑 같은 야간과 폭우 속에서도 지표면 수십 미터 위를 아슬아슬하게 스치며 비행한다.',
+    '지형 차폐(Terrain Masking)를 극대화해 장거리 지대공 미사일과 조기경보기의 탐지를 피하고 목표 지점에 기습 도달한다.',
+    '조종사가 수동으로 감당하기 힘든 초저공 고속 비행의 긴장을 덜어 주는 전략 침투 임무의 핵심 항전 장비이다.',
+    '지형추적 레이더의 영문 약어인 「TFR(저공 지형추적 레이더)」으로 불린다.',
+  ]);
+  setWpn(['VL-ASROC 유도장비'], 'AN/ASQ-233 VL-ASROC Datalink', '미국 보잉·록히드 · 대잠초계기·구축함 협동 대잠 미사일 유도 체계', [
+    'P-8 포세이돈 해상초계기가 소노부이와 자기탐지기로 포착한 적 잠수함의 실시간 위치를 아군 이지스 구축함에 전송해 원격 대잠 타격을 유도하는 데이터링크 체계이다.',
+    '구축함의 수직발사관에서 발사된 대잠 로켓(VL-ASROC)이 초계기의 실시간 표적 좌표에 맞춰 비행해 잠수함 상공에서 경어뢰를 정확히 투하하도록 중계한다.',
+    '항공기의 광역 탐색 능력과 수상함의 막대한 수직발사 화력을 하나로 결합해, 광활한 대양에서 은밀히 활동하는 적 잠수함의 퇴로를 원천 봉쇄한다.',
+    '현대 해군 대잠전 네트워크 교리의 정수를 보여 주는 합동 지휘·유도 장비이다.',
+    '대잠 데이터링크 제식명인 「ASQ-233(대잠 미사일 데이터링크)」으로 불린다.',
+  ]);
+  setWpn(['STOVL / VIFF'], 'STOVL / Pegasus VIFF', '영국·미국 롤스로이스·프랫 · 추력편향 수직이착륙 및 공중 제동 체계', [
+    '해리어의 페가수스 4노즐 회전식 추력편향과 F-35B의 리프트팬 수직이착륙(STOVL) 추진을 아우르는 혁신적 비행 제어 체계이다.',
+    '활주로가 파괴된 전선 야전 기지나 소형 강습상륙함의 짧은 갑판에서도 수직 이착륙과 단거리 발진이 가능해 압도적인 전술 전개 유연성을 제공한다.',
+    '특히 해리어 계열에서는 비행 중 노즐을 전방으로 꺾는 공중 추력편향(VIFF) 기동으로 급감속과 수직 부양을 일으켜, 꼬리에 붙은 적 전투기를 순식간에 앞으로 흘려보내는 독창적 공중전 전술을 구사한다.',
+    '고정익 전투기에 수직 차원의 기동 자유도를 부여한 항공 공학의 걸작이다.',
+    '날개 달린 천마에서 유래한 엔진 애칭 「페가수스(추력편향 수직이착륙 체계)」으로 불린다.',
+  ]);
+  setWpn(['함재기 어레스팅 & 강화기어'], 'Carrier Arresting & Landing Gear', '해군 항공체계 · 항공모함 사출·어레스팅 착함 강화 패키지', [
+    '좁고 흔들리는 항공모함 비행갑판 위에서 고속으로 강하해 단 수십 미터 만에 완전 정지해야 하는 함재기 전용 구조 강화 패키지이다.',
+    '거친 갑판 충격 착함을 견디는 고강도 랜딩기어와 강화 동체 격벽, 강철 제동 와이어를 걸어 기체를 붙잡는 어레스팅 후크, 그리고 저속 접근 시 양력을 극대화하는 대형 플랩과 슬랫을 통합했다.',
+    '착함 실패 시 즉시 최대 추력으로 재이륙할 수 있는 신속한 엔진 응답성과 넓은 저속 받음각 여유를 보장한다.',
+    '대양 한가운데 떠 있는 움직이는 활주로에서 작전할 수 있게 만드는 해군 항공전의 필수 기반 체계이다.',
+    '함재기 전용 착함 구조인 「어레스팅 패키지(함재기 착함 강화체계)」으로 불린다.',
+  ]);
+  setWpn(['DROP_TANK'], 'External Drop Fuel Tanks', '항공 범용장비 · 항속거리 연장 및 전투 시 투하식 보조연료탱크', [
+    '전투기와 전폭기의 작전 반경과 초계 체공 시간을 대폭 늘리기 위해 동체 하부와 주익 파일런에 장착하는 유선형 외부 연료탱크이다.',
+    '장거리 순항 구간에서는 내부 연료를 아끼고 외부 탱크의 연료를 먼저 소모함으로써, 적 방공망 깊숙한 목표 지점까지 도달한 뒤에도 충분한 애프터버너 전투 연료를 보존한다.',
+    '예기치 못한 공중전이 벌어지면 즉시 공중 투하(제티슨)하여 기체 중량과 공기저항을 단숨에 털어내고 본래의 최고 기동 성능을 되찾는다.',
+    '전투기의 다리를 길게 늘려 주는 가장 실용적이고 보편적인 현대 항공전 필수 장비이다.',
+    '전투 시 투하할 수 있는 외부 연료통인 「드롭 탱크(외부 투하식 보조연료탱크)」으로 불린다.',
+  ]);
+  setWpn(['AOA 리미터'], 'AOA Limiter Module', '이카루스 아머리 · 비행제어 받음각 제한 해제 초고기동 모듈', [
+    '전투기의 디지털 비행제어(FBW)가 기체 보호를 위해 걸어 둔 받음각(AoA) 안전 한계를 의도적으로 해제해, 물리 한계 너머의 초고기동을 가능하게 만드는 특수 제어 모듈이다.',
+    '활성화 시 기체가 진행 방향과 무관하게 기수를 자유자재로 휘두르는 극단적인 드리프트 선회와 순간 역기동을 펼쳐, 6시에 붙은 추격기를 순식간에 정면 조준선 안으로 끌어들인다.',
+    '극한의 급선회와 자세 변경을 수행하면서도 특수 항전 보정으로 기체의 회복 안정성을 뒷받침한다.',
+    '초인적인 반사신경과 에너지 관리를 갖춘 에이스 파일럿만이 진가를 끌어낼 수 있는 궁극의 도그파이트 기동 장치이다.',
+    '받음각 안전 제한을 푸는 제어 모듈인 「AoA 리미터 해제(초고기동 제어 모듈)」으로 불린다.',
+  ]);
+  setWpn(['RAW-F 코어 분리'], 'RAW-F Core Separation', '그룬더 인더스트리 · ADF-11F 치명타 시 주익 분리 2차 생존 체계', [
+    'ADF-11F 레이븐이 치명적인 피탄으로 대형 주익 유닛 RAW-F의 비행이 불가능해질 때, 전방 독립 코어 기체 ADF-11을 즉각 분리해 전투를 속행하는 7세대 고유 생존 구조이다.',
+    '분리 직후 무거운 외장 무장과 손상된 주익을 떨쳐 낸 소형 코어 기체는 압도적인 추중비와 극한의 선회 기동성을 얻어 적의 추격을 뿌리치고 고정 PLSL 펄스 레이저로 반격을 이어간다.',
+    '코어 단독 상태로 아군 기지나 항공모함에 귀환해 재보급을 받으면 새로운 RAW-F 주익 유닛과 재결합해 완전한 전력을 복구할 수 있다.',
+    '단 한 번의 치명타로 추락하는 기존 전투기의 한계를 근본적으로 넘어선 차세대 모듈형 생존 설계이다.',
+    '독립 코어 전환 구조인 「RAW-F 코어 분리(2차 독립 생존 체계)」으로 불린다.',
+  ]);
+}
+
+// --- 18.6 도감 전체 외부 괄호 자동 정화 패스 (AC_FLAVOR·WPN_FLAVOR 본문은 핵심 약어 괄호 최대 2개 보존 · 「...」 보존) ---
+(function sanitizeAllEncyclopediaParentheses() {
+  const stripOuterParens = (str) => {
+    if (typeof str !== 'string') return str;
+    // 「...」 내부는 보존하고 외부의 괄호와 부가 표기를 자연스럽게 정리
+    const tokens = [];
+    const masked = str.replace(/「[^」]*」/g, (m) => {
+      const idx = tokens.length;
+      tokens.push(m);
+      return `__NICK_${idx}__`;
+    });
+    const cleaned = masked
+      .replace(/\s*\([^()]*\)/g, (match) => {
+        const inner = match.replace(/^\s*\(|\)$/g, '').trim();
+        if (!inner) return '';
+        return ' ' + inner;
+      })
+      .replace(/[()]/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    return cleaned.replace(/__NICK_(\d+)__/g, (_, i) => tokens[Number(i)]);
+  };
+
+  // AC_FLAVOR / WPN_FLAVOR 전용: 「...」 내부는 항상 보존하고, 본문 외곽 핵심 약어 괄호는 항목당 최대 2쌍까지만 유지
+  const capAcFlavorParens = (lines, maxOuter) => {
+    let used = 0;
+    return lines.map((str) => {
+      if (typeof str !== 'string') return str;
+      const tokens = [];
+      const masked = str.replace(/「[^」]*」/g, (m) => {
+        const idx = tokens.length;
+        tokens.push(m);
+        return `__NICK_${idx}__`;
+      });
+      const cleaned = masked.replace(/\s*\([^()]*\)/g, (match) => {
+        if (used < maxOuter) {
+          used++;
+          return match;
+        }
+        const inner = match.replace(/^\s*\(|\)$/g, '').trim();
+        return inner ? ' ' + inner : '';
+      }).replace(/\s{2,}/g, ' ').trim();
+      return cleaned.replace(/__NICK_(\d+)__/g, (_, i) => tokens[Number(i)]);
+    });
+  };
+
+  const cleanDesc = (typeof stripOuterParentheses === 'function') ? stripOuterParentheses : stripOuterParens;
+
+  if (typeof AIRCRAFT !== 'undefined') {
+    for (const k of Object.keys(AIRCRAFT)) {
+      const a = AIRCRAFT[k];
+      if (!a) continue;
+      if (typeof a.desc === 'string') a.desc = cleanDesc(a.desc);
+      if (typeof a.special === 'string') a.special = cleanDesc(a.special);
+    }
+  }
+  if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+    for (const k of Object.keys(THROTTLE_AIRBRAKE_PROFILE)) {
+      const t = THROTTLE_AIRBRAKE_PROFILE[k];
+      if (t && typeof t.desc === 'string') t.desc = cleanDesc(t.desc);
+    }
+  }
+  if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+    for (const k of Object.keys(SPEED_AGILITY_PROFILE)) {
+      const s = SPEED_AGILITY_PROFILE[k];
+      if (s && typeof s.label === 'string') s.label = cleanDesc(s.label);
+    }
+  }
+  if (typeof AC_FLAVOR !== 'undefined') {
+    for (const k of Object.keys(AC_FLAVOR)) {
+      if (Array.isArray(AC_FLAVOR[k])) {
+        AC_FLAVOR[k] = capAcFlavorParens(AC_FLAVOR[k], 2);
+      }
+    }
+  }
+  if (typeof WPN_FLAVOR !== 'undefined') {
+    const visited = new Set();
+    for (const k of Object.keys(WPN_FLAVOR)) {
+      const entry = WPN_FLAVOR[k];
+      if (!entry || visited.has(entry)) continue;
+      visited.add(entry);
+      if (typeof entry.title === 'string') entry.title = stripOuterParens(entry.title);
+      if (typeof entry.sub === 'string') entry.sub = stripOuterParens(entry.sub);
+      if (Array.isArray(entry.lines)) entry.lines = capAcFlavorParens(entry.lines, 2);
+    }
+  }
+})();
+
