@@ -646,12 +646,17 @@ async function createApp() {
   });
 
   app.get('/api/mp/info', (_req: Request, res: Response) => {
+    const rooms = mpWs.engine.listRooms() as Array<{ playerCount?: number }>;
+    const onlinePlayers = rooms.reduce((sum, r) => sum + (r.playerCount || 0), 0);
     res.json({
       ok: true,
+      cloudReady: true,
       wsPath: '/ws/mp',
       port: PORT,
+      onlinePlayers,
+      maxCapitalConquestPlayers: 20,
       localIps: listLocalNetworkAddresses(),
-      rooms: mpWs.engine.listRooms(),
+      rooms,
     });
   });
 

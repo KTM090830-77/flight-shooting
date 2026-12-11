@@ -4677,11 +4677,19 @@ function spawnMission2Reinforcement(W) {
 function stepGround(W, dt) {   // ai.js: AAG / SAM 사이트 + SAM 미사일
   const P = W.player;
   // kind==='silo'는 반격하지 않는 정적 목표물이라 둘 다 건너뛴다(그 외 kind가 생겨도 안전하게 무시).
-  for (const g of W.ground) if (g.alive) { if (g.kind === 'aag') aiAag(W, g, dt); else if (g.kind === 'sam') aiSam(W, g, dt); }
+  for (const g of W.ground) {
+    if (!g.alive) continue;
+    if (g.friendly) {
+      if (g.kind === 'sam') { g.state = 'IDLE'; g.lockT = 0; }
+      continue;
+    }
+    if (g.kind === 'aag') aiAag(W, g, dt);
+    else if (g.kind === 'sam') aiSam(W, g, dt);
+  }
   // 스텔스 모드(무장창 닫힘) 상태에서는 지상 SAM이 플레이어를 락온할 수 없도록 즉시 해제
   if (P && P.alive && typeof isStealthAc === 'function' && isStealthAc(P) && !(P.bayOpenT > 0)) {
     for (const g of W.ground) {
-      if (g.alive && g.kind === 'sam' && isStealthBlocked(g, P)) {
+      if (g.alive && !g.friendly && g.kind === 'sam' && isStealthBlocked(g, P)) {
         g.state = 'IDLE'; g.lockT = 0;
       }
     }

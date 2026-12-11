@@ -1713,6 +1713,15 @@ function killAc(W, a, src) {
   else {
     W.kills++;
     if (a.cred && a.cred.by === 'player') recordHitFeedback(W, { kill: true });
+    if (W && W.isMultiplayer && a.isMpBot && !a.friendly && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
+      const pd = a.pDmg || {};
+      let totP = 0;
+      for (const k in pd) totP += pd[k];
+      const byPlayer = (a.cred && a.cred.by === 'player') || a.aesaJamCred || totP >= 0.35 * (a.pMax || a.hpMax || 1);
+      if (byPlayer && typeof window.MP_NET.sendBotKill === 'function') {
+        window.MP_NET.sendBotKill(a.mpBotId || a.id, a.callsign || 'AI BANDIT', src || 'MISSILE');
+      }
+    }
     if (typeof recordBlackboxKill === 'function') recordBlackboxKill(W, a, src, (a.cred && a.cred.type) || null);
     masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
     const causeTag = a.ejected
@@ -1947,6 +1956,22 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
     if (a.isRemotePlayer) {
       if (cred && cred.by === 'player') {
         window.MP_NET.sendHitClaim(a.peerId, amt, src);
+      }
+      return;
+    }
+    if (a.mpBaseTeam) {
+      const fromPlayer = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
+      if (fromPlayer && a.mpBaseTeam !== W.mpTeam && typeof window.MP_NET.sendBaseHit === 'function') {
+        window.MP_NET.sendBaseHit(a.mpBaseTeam, amt, src, !!(cred && cred.isNuke), cred && cred.nukeEventId);
+        if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: false });
+      }
+      return;
+    }
+    if (a.mpDefenseId) {
+      const fromPlayer = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
+      if (fromPlayer && !a.friendly && a.mpDefenseOwner !== W.mpTeam && typeof window.MP_NET.sendDefenseHit === 'function') {
+        window.MP_NET.sendDefenseHit(a.mpDefenseId, amt, src);
+        if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: false });
       }
       return;
     }
@@ -5843,7 +5868,7 @@ function resolveSdbPoint(W, P, rawPt, idx) {
   let bestG = null, bestD = 1500;
   const sdbPool = [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
   for (const g of sdbPool) {
-    if (!g.alive) continue;
+    if (!g.alive || g.friendly) continue;
     const d = Math.hypot(g.pos[0] - pt[0], g.pos[2] - pt[2]);
     if (d < bestD) { bestG = g; bestD = d; }
   }
@@ -5889,7 +5914,7 @@ function getSdbSolution(W, P) {
   let best = null, bestScore = Infinity;
   const sdbPool = [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
   for (const g of sdbPool) {
-    if (!g.alive) continue;
+    if (!g.alive || g.friendly) continue;
     const rel = V.sub(g.pos, P.pos), d = V.len(rel);
     const ang = V.angle(rel, dir);
     if (ang > S.autoSnapConeDeg * D2R) continue;
@@ -6057,11 +6082,17 @@ function sdbExplode(W, a, pos) {
       name: S.name,
     };
     let hit = 0;
+    const nukeEventId = `b61_${Math.round((W.t || 0) * 1000)}_${Math.round(pos[0])}_${Math.round(pos[2])}`;
+    const hitBaseTeams = new Set();
     for (const A of pool) {
       if (!A || !A.alive) continue;
+      if (A.mpBaseTeam) {
+        if (hitBaseTeams.has(A.mpBaseTeam)) continue;
+      }
       const d = V.dist(A.pos, pos);
       const effR = A.radius || 0;
       if (d > shockR + effR) continue;
+      if (A.mpBaseTeam) hitBaseTeams.add(A.mpBaseTeam);
       let dmg = 0;
       let cause = 'B61-13 전술핵 열폭풍';
       if (d <= lethalR + effR) {
@@ -6072,7 +6103,7 @@ function sdbExplode(W, a, pos) {
         dmg = Math.round(1400 * (1 - 0.90 * frac));
         cause = 'B61-13 전술핵 외곽 충격파';
       }
-      hurt(W, A, dmg, cause);
+      hurt(W, A, dmg, cause, { by: 'player', type: 'b61_13', isNuke: true, nukeEventId });
       if (!A.friendly) hit++;
     }
     // 치명 핵반경 내 비행 중인 적 미사일·SAM만 정직하게 소멸
@@ -6090,15 +6121,18 @@ function sdbExplode(W, a, pos) {
 
   W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: true });
   let hit = 0;
+  const hitBaseTeams = new Set();
   for (const A of pool) {
     if (!A.alive) continue;
+    if (A.mpBaseTeam && hitBaseTeams.has(A.mpBaseTeam)) continue;
     const d = V.dist(A.pos, pos);
     if (d > S.radius + (A.radius || 0)) continue;
+    if (A.mpBaseTeam) hitBaseTeams.add(A.mpBaseTeam);
     const k = clamp(d / S.radius, 0, 1);
     const resMul = A.isSubPart ? subBombResistMul(a.type) : 1.0;
     const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(a.type || 'sdb', A) : 1.0;
     const dmg = (A.kind === 'ship' ? S.dmg : S.dmg * (1 - 0.35 * k)) * resMul * matchMul;
-    hurt(W, A, dmg, S.name);
+    hurt(W, A, dmg, S.name, { by: 'player', type: a.type || 'sdb' });
     if (!A.friendly) hit++;
   }
   if (hit > 0 && W.stats && W.stats.hits) {
@@ -6681,14 +6715,17 @@ function kh69Explode(W, a, pos) {
   W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: true });
   const pool = [...W.bombers, ...W.escorts, ...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []), ...W.allies];
   let hit = 0;
+  const hitBaseTeams = new Set();
   for (const A of pool) {
     if (!A.alive) continue;
+    if (A.mpBaseTeam && hitBaseTeams.has(A.mpBaseTeam)) continue;
     const d = V.dist(A.pos, pos);
     if (d > S.radius + (A.radius || 0)) continue;
+    if (A.mpBaseTeam) hitBaseTeams.add(A.mpBaseTeam);
     const k = clamp(d / S.radius, 0, 1);
     const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(a.type || 'kh69', A) : 1.0;
     const dmg = (A.kind === 'ship' ? S.dmg : S.dmg * (1 - 0.35 * k)) * matchMul;
-    hurt(W, A, dmg, S.name);
+    hurt(W, A, dmg, S.name, { by: 'player', type: a.type || 'kh69' });
     if (!A.friendly) hit++;
   }
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
@@ -8185,7 +8222,7 @@ function updateSeeker(W, P) {
       if (P.tgpTgt) {
         if (!P.tgpTgt.alive) {
           const prevPos = P.tgpPt || P.tgpTgt.pos;
-          const next = (W.ground || []).filter((g) => g.alive && V.dist(g.pos, prevPos) < 4000).sort((a, b) => V.dist(a.pos, prevPos) - V.dist(b.pos, prevPos))[0] || null;
+          const next = (W.ground || []).filter((g) => g.alive && !g.friendly && V.dist(g.pos, prevPos) < 4000).sort((a, b) => V.dist(a.pos, prevPos) - V.dist(b.pos, prevPos))[0] || null;
           if (next) {
             P.tgpTgt = next; P.tgpPt = next.pos.slice(); P.tgpMode = 'POINT';
           } else {
@@ -8201,7 +8238,7 @@ function updateSeeker(W, P) {
         if (ptLook) {
           let snap = null, bestD = 320;
           for (const g of (W.ground || [])) {
-            if (!g.alive) continue;
+            if (!g.alive || g.friendly) continue;
             const d = Math.hypot(g.pos[0] - ptLook[0], g.pos[2] - ptLook[2]);
             if (d < bestD) { snap = g; bestD = d; }
           }
@@ -8209,7 +8246,7 @@ function updateSeeker(W, P) {
           else { P.tgpTgt = null; P.tgpPt = ptLook; P.tgpMode = 'AREA'; }
         }
       } else if (!P.tgpPt) {
-        const autoG = (W.ground || []).filter((g) => g.alive && V.dist(g.pos, P.pos) <= maxR && V.angle(V.sub(g.pos, P.pos), P.f) <= 35 * D2R)
+        const autoG = (W.ground || []).filter((g) => g.alive && !g.friendly && V.dist(g.pos, P.pos) <= maxR && V.angle(V.sub(g.pos, P.pos), P.f) <= 35 * D2R)
           .sort((a, b) => V.angle(V.sub(a.pos, P.pos), P.f) - V.angle(V.sub(b.pos, P.pos), P.f))[0];
         if (autoG) { P.tgpTgt = autoG; P.tgpPt = autoG.pos.slice(); P.tgpMode = 'POINT'; }
       }
@@ -8298,7 +8335,7 @@ function stepRwr(W, P, dt) {
     out.push({ brg: brgOf(m.pos), missile: true, irMissile: m.w && m.w.seek === 'IR', d, dy: m.pos[1] - P.pos[1], cat: 'П', pwr: pwrOf(d, 'MSL', 14000), maws: true });
   }
   // 지상 SAM / 함정 레이더: 탐색(RWS 심볼) / 록온(STT, 점멸) / 발사된 미사일(M). 심볼 코드 'S' + SPO-15 키릴 분류(З/X/H/F)
-  for (const g of W.ground) if (g.alive && (g.kind === 'sam' || g.kind === 'ship') && ((g.state && g.state !== 'IDLE') || (g.essmState && g.essmState !== 'IDLE'))) {
+  for (const g of W.ground) if (g.alive && !g.friendly && (g.kind === 'sam' || g.kind === 'ship') && ((g.state && g.state !== 'IDLE') || (g.essmState && g.essmState !== 'IDLE'))) {
     const d = V.dist(g.pos, P.pos);
     const dy = g.pos[1] - P.pos[1];
     const essmLock = (g.essmState === 'LOCK' && g.essmTgt === P);
@@ -9944,7 +9981,7 @@ function findArmEmitter(W, P) {
       if (dPin <= S.range) {
         let nearG = null, nearD = 2500;
         for (const g of (W.ground || [])) {
-          if (!g.alive) continue;
+          if (!g.alive || g.friendly) continue;
           const dg = Math.hypot(g.pos[0] - P.kh29Pt[0], g.pos[2] - P.kh29Pt[2]);
           if (dg < nearD) { nearG = g; nearD = dg; }
         }
@@ -9954,7 +9991,7 @@ function findArmEmitter(W, P) {
     }
     const aargmPool = [...(W.ground || []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
     for (const g of aargmPool) {
-      if (!g.alive) continue;
+      if (!g.alive || g.friendly) continue;
       const d = V.dist(g.pos, P.pos);
       if (d > S.range) continue;
       const ang = V.angle(V.sub(g.pos, P.pos), dir);

@@ -5508,6 +5508,39 @@ function drawMap(ctx, W, view) {
       ctx.beginPath(); ctx.arc(lx, ly, 3.5, 0, Math.PI * 2); ctx.fill();
       txt(ctx, `${al.callsign}${al.state === 'GO_AROUND' ? ' [복행]' : ''}`, lx, ly - 7, '#7cd8ff', 'center', 9.5);
     }
+  } else if (W.isMultiplayer && W.mpMatch && W.mpMatch.mode === 'CAPITAL_CONQUEST' && W.mpMatch.conquest) {
+    const cq = W.mpMatch.conquest;
+    const rs = cq.radarSite;
+    if (rs && rs.pos) {
+      const [rx, ry] = toMap(rs.pos[0], rs.pos[2]);
+      const rCol = rs.contested ? '#ffea55' : rs.owner === 'BLUE' ? '#4da6ff' : rs.owner === 'RED' ? '#ff5c6c' : '#cde8df';
+      ctx.strokeStyle = rCol;
+      ctx.fillStyle = rs.owner === 'BLUE' ? 'rgba(77,166,255,0.12)' : rs.owner === 'RED' ? 'rgba(255,92,108,0.12)' : 'rgba(205,232,223,0.08)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rx, ry, Math.max(12, (rs.radius || 4500) * scale), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      const aliveDefs = (rs.defenses || []).filter((d) => d.alive).length;
+      txt(ctx, `RADAR SITE (${rs.owner} ${Math.abs(Math.round(rs.progress || 0))}% · 방공 ${aliveDefs}/4)`, rx, ry - Math.max(14, (rs.radius || 4500) * scale) - 6, rCol, 'center', 11);
+    }
+    for (const sideKey of ['BLUE', 'RED']) {
+      const b = cq.bases && cq.bases[sideKey];
+      if (!b || !b.pos) continue;
+      const [bx, by] = toMap(b.pos[0], b.pos[2]);
+      const bCol = sideKey === 'BLUE' ? '#4da6ff' : '#ff5c6c';
+      ctx.strokeStyle = bCol; ctx.lineWidth = 2.4;
+      ctx.strokeRect(bx - 10, by - 10, 20, 20);
+      const hpPct = Math.round(((b.hp || 0) / Math.max(1, b.hpMax || 12000)) * 100);
+      txt(ctx, `★ ${sideKey} HQ (${hpPct}%)`, bx, by - 15, bCol, 'center', 11.5);
+    }
+    for (const g of W.ground || []) {
+      if (!g.alive) continue;
+      const [sx, sy] = toMap(g.pos[0], g.pos[2]);
+      ctx.fillStyle = g.friendly ? '#4da6ff' : '#ff5c6c';
+      const sz = g.mpBaseTeam ? (zoom > 1 ? 6 : 4) : (zoom > 1 ? 4.5 : 3);
+      ctx.fillRect(sx - sz, sy - sz, sz * 2, sz * 2);
+    }
   } else {
     for (const g of W.ground || []) {
       if (!g.alive) continue;
@@ -7197,9 +7230,95 @@ function drawArclightJamGlitch(ctx, W, P) {
   ctx.restore();
 }
 
-// 멀티플레이 공중 점령전(Domination) 3D 광역 거점 링 & 비콘 렌더링
+// 멀티플레이 공중 점령전(Domination) & 공방전(Capital Conquest) 3D 거점·본진 링 & 비콘 렌더링
 function drawMpDominationZones3D(ctx, W) {
-  const zones = (W.mpMatch && W.mpMatch.zones) || [];
+  const m = W.mpMatch;
+  if (!m) return;
+
+  if (m.mode === 'CAPITAL_CONQUEST' && m.conquest) {
+    const cq = m.conquest;
+    const rs = cq.radarSite;
+    const myTeam = W.mpTeam || 'BLUE';
+    ctx.save();
+
+    // 1. 중앙 레이더 사이트 3D 점령 링 & 비콘
+    if (rs && rs.pos) {
+      const col = rs.contested ? '#ffea55' : rs.owner === 'BLUE' ? '#4da6ff' : rs.owner === 'RED' ? '#ff4a5a' : '#d8f0e8';
+      const segs = 32;
+      const alts = [rs.minAlt + 350, rs.pos[1], Math.min((rs.maxAlt || 8000) - 1400, 5600)];
+      ctx.strokeStyle = col;
+      for (let ai = 0; ai < alts.length; ai++) {
+        ctx.globalAlpha = ai === 1 ? 0.52 : 0.24;
+        ctx.lineWidth = ai === 1 ? 2.2 : 1.2;
+        let prev = null;
+        for (let i = 0; i <= segs; i++) {
+          const ang = (i / segs) * Math.PI * 2;
+          const pt = [rs.pos[0] + Math.cos(ang) * rs.radius, alts[ai], rs.pos[2] + Math.sin(ang) * rs.radius];
+          const s = proj(pt);
+          if (s && prev) {
+            ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(s[0], s[1]); ctx.stroke();
+          }
+          prev = s;
+        }
+      }
+      const cTop = proj([rs.pos[0], rs.pos[1] + 1300, rs.pos[2]]);
+      const cBot = proj([rs.pos[0], Math.max(40, terrainH(rs.pos[0], rs.pos[2])), rs.pos[2]]);
+      if (cTop && cBot) {
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath(); ctx.moveTo(cBot[0], cBot[1]); ctx.lineTo(cTop[0], cTop[1]); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      const labelPt = proj([rs.pos[0], rs.pos[1] + 750, rs.pos[2]]);
+      if (labelPt) {
+        ctx.globalAlpha = 0.95;
+        const distKm = (V.dist(W.player.pos, rs.pos) / 1000).toFixed(1);
+        const pct = Math.abs(Math.round(rs.progress || 0));
+        const aliveDefs = (rs.defenses || []).filter((d) => d.alive).length;
+        drawChamferBox(ctx, labelPt[0] - 72, labelPt[1] - 20, 144, 34, 'rgba(5, 16, 20, 0.85)', col, 5, 1.5);
+        txt(ctx, `[RADAR] ${rs.owner === 'NEUTRAL' ? '중립 ' + pct + '%' : rs.owner + ' ' + pct + '%'}`, labelPt[0], labelPt[1] - 5, col, 'center', 10.5);
+        txt(ctx, `방공 ${aliveDefs}/4 · ${distKm}km`, labelPt[0], labelPt[1] + 9, '#cfe8de', 'center', 9.5);
+      }
+    }
+
+    // 2. BLUE / RED 본진 HQ 3D 비콘 & 타격 가능 여부 표식
+    for (const sideKey of ['BLUE', 'RED']) {
+      const b = cq.bases && cq.bases[sideKey];
+      if (!b || !b.pos) continue;
+      const isFriendly = sideKey === myTeam;
+      const col = sideKey === 'BLUE' ? '#4da6ff' : '#ff4a5a';
+      const groundY = Math.max(0, terrainH(b.pos[0], b.pos[2]));
+      const bBot = proj([b.pos[0], groundY + 40, b.pos[2]]);
+      const bTop = proj([b.pos[0], groundY + 1800, b.pos[2]]);
+      if (bBot && bTop) {
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.4;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.moveTo(bBot[0], bBot[1]); ctx.lineTo(bTop[0], bTop[1]); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      const lbl = proj([b.pos[0], groundY + 1100, b.pos[2]]);
+      if (lbl) {
+        ctx.globalAlpha = 0.96;
+        const distKm = (V.dist(W.player.pos, b.pos) / 1000).toFixed(1);
+        const hpPct = Math.max(0, Math.round(((b.hp || 0) / Math.max(1, b.hpMax || 12000)) * 100));
+        const strikeOpen = !isFriendly && rs && rs.owner === myTeam;
+        const subTxt = isFriendly
+          ? `아군 본진 · ${distKm}km`
+          : (strikeOpen ? `⚡ 타격 가능 · ${distKm}km` : `레이더 점령 필요 · ${distKm}km`);
+        drawChamferBox(ctx, lbl[0] - 74, lbl[1] - 20, 148, 34, 'rgba(6, 14, 18, 0.86)', strikeOpen ? '#ffea55' : col, 5, 1.6);
+        txt(ctx, `★ ${sideKey} HQ ${hpPct}%`, lbl[0], lbl[1] - 5, col, 'center', 11);
+        txt(ctx, subTxt, lbl[0], lbl[1] + 9, strikeOpen ? '#ffea55' : '#cfe8de', 'center', 9.5);
+      }
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  const zones = m.zones || [];
   if (!zones.length) return;
   ctx.save();
   for (const z of zones) {
@@ -7243,7 +7362,7 @@ function drawMpDominationZones3D(ctx, W) {
   ctx.restore();
 }
 
-// 멀티플레이 상단 매치 HUD (TDM / 티켓전 / FFA·1v1 / 점령전 거점·티켓 바 + 킬피드 + 리스폰 + Tab 스코어보드)
+// 멀티플레이 상단 매치 HUD (공방전 / TDM / 티켓전 / FFA·1v1 / 점령전 + 킬피드 + 리스폰 + Tab 스코어보드)
 function drawMpMatchHud(ctx, W, P) {
   const m = W.mpMatch;
   if (!m) return;
@@ -7252,63 +7371,170 @@ function drawMpMatchHud(ctx, W, P) {
   const timeLeft = Math.max(0, Math.floor(m.timeLeftSec || 0));
   const mm = String(Math.floor(timeLeft / 60)).padStart(2, '0');
   const ss = String(timeLeft % 60).padStart(2, '0');
+  const myTeam = W.mpTeam || 'BLUE';
 
-  const bx = VW / 2 - 220, by = 44, bw = 440, bh = mode === 'DOMINATION' ? 54 : 38;
-  drawChamferBox(ctx, bx, by, bw, bh, 'rgba(5, 16, 20, 0.86)', 'rgba(85, 216, 255, 0.55)', 6, 1.5);
+  if (mode === 'CAPITAL_CONQUEST' && m.conquest) {
+    const cq = m.conquest;
+    const bBase = (cq.bases && cq.bases.BLUE) || { hp: 12000, hpMax: 12000 };
+    const rBase = (cq.bases && cq.bases.RED) || { hp: 12000, hpMax: 12000 };
+    const bFrac = clamp((bBase.hp || 0) / Math.max(1, bBase.hpMax || 12000), 0, 1);
+    const rFrac = clamp((rBase.hp || 0) / Math.max(1, rBase.hpMax || 12000), 0, 1);
+    const rs = cq.radarSite || { owner: 'NEUTRAL', progress: 0, contested: false, defenses: [] };
+    const aliveDefs = (rs.defenses || []).filter((d) => d.alive).length;
 
-  if (mode === 'FFA') {
-    const myScore = Math.round(W.mpScore || 0);
-    const goalScore = ((W.mpRules && W.mpRules.targetKills) || 10) * 100;
-    txt(ctx, `FFA / 1v1 · ${mm}:${ss}`, VW / 2, by + 15, '#ffea55', 'center', 11.5);
-    txt(ctx, `내 점수: ${myScore} / ${goalScore} PT  (K:${W.mpKills || 0} D:${W.mpDeaths || 0})  [TAB] 스코어보드`, VW / 2, by + 31, '#cfe8de', 'center', 10.5);
-  } else {
-    const isTicket = mode === 'TDM_TICKET' || mode === 'DOMINATION';
-    const bVal = isTicket ? Math.ceil((m.tickets && m.tickets.BLUE) || 0) : ((m.scores && m.scores.BLUE) || 0);
-    const rVal = isTicket ? Math.ceil((m.tickets && m.tickets.RED) || 0) : ((m.scores && m.scores.RED) || 0);
-    const unit = isTicket ? 'TKT' : 'KILL';
-    const bleedB = m.bleedTeam === 'BLUE' ? ' ▼' : '';
-    const bleedR = m.bleedTeam === 'RED' ? ' ▼' : '';
-    txt(ctx, `BLUE ${bVal} ${unit}${bleedB}`, bx + 16, by + 16, '#4da6ff', 'left', 12.5);
-    txt(ctx, `${mode === 'DOMINATION' ? 'DOMINATION' : mode === 'TDM_TICKET' ? 'TICKET TDM' : 'TDM'}  ${mm}:${ss}`, VW / 2, by + 16, '#dff6ff', 'center', 11.5);
-    txt(ctx, `${bleedR}${rVal} ${unit} RED`, bx + bw - 16, by + 16, '#ff5c6c', 'right', 12.5);
+    const bw = Math.min(640, VW - 32), bh = 64;
+    const bx = VW / 2 - bw / 2, by = 40;
+    drawChamferBox(ctx, bx, by, bw, bh, 'rgba(5, 16, 20, 0.88)', 'rgba(85, 216, 255, 0.6)', 7, 1.5);
 
-    if (mode === 'DOMINATION' && Array.isArray(m.zones)) {
-      m.zones.forEach((z, idx) => {
-        const zx = VW / 2 + (idx - 1) * 74;
-        const zy = by + 38;
-        const zCol = z.contested ? '#ffea55' : z.owner === 'BLUE' ? '#4da6ff' : z.owner === 'RED' ? '#ff4a5a' : '#b8d0c8';
-        ctx.strokeStyle = zCol; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(zx, zy, 11, 0, Math.PI * 2); ctx.stroke();
-        const progFrac = Math.min(1, Math.abs(z.progress || 0) / 100);
-        if (progFrac > 0.02) {
-          ctx.fillStyle = (z.progress || 0) >= 0 ? 'rgba(77,166,255,0.35)' : 'rgba(255,74,90,0.35)';
-          ctx.beginPath(); ctx.moveTo(zx, zy); ctx.arc(zx, zy, 10, -Math.PI / 2, -Math.PI / 2 + progFrac * Math.PI * 2); ctx.closePath(); ctx.fill();
-        }
-        txt(ctx, z.id, zx, zy + 4, zCol, 'center', 11);
-      });
-    } else {
-      txt(ctx, `소속: ${W.mpTeam || 'BLUE'} · [TAB] 스코어보드 · [ESC] 나가기`, VW / 2, by + 32, '#8eb8aa', 'center', 10);
+    // BLUE HQ HP 바 (좌측)
+    const barW = Math.floor((bw - 240) / 2);
+    const bBarX = bx + 14, bBarY = by + 26, barH = 12;
+    const bEm = cq.slots && cq.slots.BLUE;
+    const bTag = bEm && bEm.lindwurmPeerId ? ' [린드부름]' : (bEm && bEm.bomberPeerId ? ' [폭격기]' : '');
+    txt(ctx, `BLUE HQ ${Math.round(bFrac * 100)}%${bTag}`, bBarX, by + 18, '#4da6ff', 'left', 11.5);
+    ctx.fillStyle = 'rgba(77, 166, 255, 0.16)';
+    ctx.fillRect(bBarX, bBarY, barW, barH);
+    ctx.fillStyle = bFrac <= 0.05 ? '#ff384c' : bFrac <= 0.20 ? '#ffaa33' : '#4da6ff';
+    ctx.fillRect(bBarX, bBarY, Math.round(barW * bFrac), barH);
+    ctx.strokeStyle = 'rgba(130, 195, 255, 0.55)'; ctx.lineWidth = 1;
+    ctx.strokeRect(bBarX, bBarY, barW, barH);
+    // 20% / 5% 긴급 전력 해금 눈금선
+    ctx.fillStyle = '#ffd24a'; ctx.fillRect(bBarX + Math.round(barW * 0.20), bBarY - 2, 1.5, barH + 4);
+    ctx.fillStyle = '#ff4455'; ctx.fillRect(bBarX + Math.round(barW * 0.05), bBarY - 2, 1.5, barH + 4);
+    txt(ctx, `${Math.ceil(bBase.hp || 0).toLocaleString()} / ${(bBase.hpMax || 12000).toLocaleString()}`, bBarX, by + 53, '#8fb8cc', 'left', 9.5);
+
+    // RED HQ HP 바 (우측, 오른쪽 기준 축소)
+    const rBarX = bx + bw - 14 - barW;
+    const rEm = cq.slots && cq.slots.RED;
+    const rTag = rEm && rEm.lindwurmPeerId ? '[린드부름] ' : (rEm && rEm.bomberPeerId ? '[폭격기] ' : '');
+    txt(ctx, `${rTag}${Math.round(rFrac * 100)}% RED HQ`, bx + bw - 14, by + 18, '#ff5c6c', 'right', 11.5);
+    ctx.fillStyle = 'rgba(255, 92, 108, 0.16)';
+    ctx.fillRect(rBarX, bBarY, barW, barH);
+    const rFillW = Math.round(barW * rFrac);
+    ctx.fillStyle = rFrac <= 0.05 ? '#ff2233' : rFrac <= 0.20 ? '#ffaa33' : '#ff5c6c';
+    ctx.fillRect(rBarX + (barW - rFillW), bBarY, rFillW, barH);
+    ctx.strokeStyle = 'rgba(255, 130, 145, 0.55)'; ctx.lineWidth = 1;
+    ctx.strokeRect(rBarX, bBarY, barW, barH);
+    ctx.fillStyle = '#ffd24a'; ctx.fillRect(rBarX + Math.round(barW * 0.80), bBarY - 2, 1.5, barH + 4);
+    ctx.fillStyle = '#ff4455'; ctx.fillRect(rBarX + Math.round(barW * 0.95), bBarY - 2, 1.5, barH + 4);
+    txt(ctx, `${Math.ceil(rBase.hp || 0).toLocaleString()} / ${(rBase.hpMax || 12000).toLocaleString()}`, bx + bw - 14, by + 53, '#c89ca4', 'right', 9.5);
+
+    // 중앙 레이더 사이트 상태 & 타이머
+    const rCol = rs.contested ? '#ffea55' : rs.owner === 'BLUE' ? '#4da6ff' : rs.owner === 'RED' ? '#ff5c6c' : '#d0ebe2';
+    txt(ctx, `공방전  ${mm}:${ss}`, VW / 2, by + 16, '#dff6ff', 'center', 11.5);
+    const capW = 176, capX = VW / 2 - capW / 2, capY = by + 24;
+    ctx.fillStyle = 'rgba(10, 26, 32, 0.9)';
+    ctx.fillRect(capX, capY, capW, 14);
+    const pVal = clamp((rs.progress || 0) / 100, -1, 1);
+    if (pVal > 0) {
+      ctx.fillStyle = 'rgba(77, 166, 255, 0.72)';
+      ctx.fillRect(VW / 2, capY + 1, Math.round((capW / 2) * pVal), 12);
+    } else if (pVal < 0) {
+      const rw = Math.round((capW / 2) * Math.abs(pVal));
+      ctx.fillStyle = 'rgba(255, 92, 108, 0.72)';
+      ctx.fillRect(VW / 2 - rw, capY + 1, rw, 12);
     }
-  }
-  W._hudTopY = Math.max(W._hudTopY || 72, by + bh + 8);
+    ctx.strokeStyle = rCol; ctx.lineWidth = 1.2;
+    ctx.strokeRect(capX, capY, capW, 14);
+    txt(ctx, `RADAR ${rs.owner === 'NEUTRAL' ? Math.abs(Math.round(rs.progress || 0)) + '%' : rs.owner} · 방공 ${aliveDefs}/4`, VW / 2, capY + 11, '#eefaff', 'center', 9.5);
 
-  // 점령 구역 내부 체류 시 중앙 하단 점령 게이지 표시
-  if (mode === 'DOMINATION' && P.alive && Array.isArray(m.zones)) {
-    const inZone = m.zones.find((z) => {
-      const dx = P.pos[0] - z.pos[0], dz = P.pos[2] - z.pos[2];
-      return dx * dx + dz * dz <= z.radius * z.radius && P.pos[1] >= z.minAlt && P.pos[1] <= z.maxAlt;
-    });
-    if (inZone) {
-      const pct = Math.abs(Math.round(inZone.progress || 0));
-      const zCol = inZone.contested ? '#ffea55' : (inZone.progress >= 0 ? '#4da6ff' : '#ff4a5a');
-      const gx = VW / 2 - 150, gy = VH * 0.72;
-      drawChamferBox(ctx, gx, gy, 300, 34, 'rgba(5, 18, 24, 0.86)', zCol, 6, 1.6);
-      ctx.fillStyle = zCol;
-      ctx.globalAlpha = 0.28;
-      ctx.fillRect(gx + 3, gy + 3, (294 * pct) / 100, 28);
-      ctx.globalAlpha = 1;
-      const stTxt = inZone.contested ? `경합 중 (${inZone.label})` : `거점 ${inZone.id} (${inZone.label}) 점령 ${pct}% · +10 PT/s`;
-      txt(ctx, stTxt, VW / 2, gy + 21, '#eef9ff', 'center', 11.5);
+    const strikeStatus = rs.owner === myTeam
+      ? '⚡ 적 본진 타격 가능!'
+      : (rs.owner === 'NEUTRAL' ? '레이더 사이트 점령 시 본진 타격 해금' : '⚠ 경고: 적 레이더 점령 · 아군 본진 방어!');
+    txt(ctx, strikeStatus, VW / 2, by + 54, rs.owner === myTeam ? '#7dff8a' : (rs.owner === 'NEUTRAL' ? '#b8d8ce' : '#ff7784'), 'center', 10);
+
+    // 개인 공대공 연킬(F-35C NUKE 킬스트릭) & 아군 긴급 전력 알림 스트립
+    const mePeer = (W.mpPeerList || []).find((p) => p.id === W.mpPeerId);
+    const streak = (mePeer && mePeer.a2aStreak) || 0;
+    const nukeReady = !!(mePeer && mePeer.nukeReady);
+    const myBaseFrac = myTeam === 'BLUE' ? bFrac : rFrac;
+    const emHint = myBaseFrac <= 0.05 ? ' · ☠ 린드부름 해금(5%↓)' : (myBaseFrac <= 0.20 ? ' · ✈ 긴급 폭격기 해금(20%↓)' : '');
+    const streakStr = nukeReady
+      ? `☢ F-35C NUKE 해금 완료 (리스폰 시 탑승 · 사용 전 영구 유지)${emHint} · [TAB] 전황`
+      : `A2A 연킬: ${streak}/8 (F-35C NUKE)${emHint} · [TAB] 전황 · [M] 전술지도`;
+    const subY = by + bh + 15;
+    txt(ctx, streakStr, VW / 2, subY, nukeReady ? '#ffea55' : '#9ec4b8', 'center', 10.5);
+
+    W._hudTopY = Math.max(W._hudTopY || 72, subY + 8);
+
+    // 레이더 사이트 내부 체류 시 중앙 하단 점령 진행 게이지
+    if (P.alive && rs && rs.pos) {
+      const dx = P.pos[0] - rs.pos[0], dz = P.pos[2] - rs.pos[2];
+      const inRad = dx * dx + dz * dz <= (rs.radius || 4500) * (rs.radius || 4500) && P.pos[1] >= (rs.minAlt || 150) && P.pos[1] <= (rs.maxAlt || 8500);
+      if (inRad) {
+        const pct = Math.abs(Math.round(rs.progress || 0));
+        const gx = VW / 2 - 170, gy = VH * 0.72;
+        const gCol = rs.contested ? '#ffea55' : ((rs.progress || 0) >= 0 ? '#4da6ff' : '#ff5c6c');
+        drawChamferBox(ctx, gx, gy, 340, 36, 'rgba(5, 18, 24, 0.88)', gCol, 6, 1.6);
+        ctx.fillStyle = gCol;
+        ctx.globalAlpha = 0.28;
+        ctx.fillRect(gx + 3, gy + 3, Math.round((334 * pct) / 100), 30);
+        ctx.globalAlpha = 1;
+        const speedMul = (1 + ((4 - aliveDefs) / 4) * 0.85).toFixed(2);
+        const stTxt = rs.contested
+          ? `레이더 사이트 공역 경합 중 · 방공 ${aliveDefs}/4`
+          : `중앙 레이더 사이트 점령 ${pct}% (방공 ${aliveDefs}/4 · 속도 x${speedMul})`;
+        txt(ctx, stTxt, VW / 2, gy + 22, '#eef9ff', 'center', 11);
+      }
+    }
+  } else {
+    const bx = VW / 2 - 220, by = 44, bw = 440, bh = mode === 'DOMINATION' ? 54 : 38;
+    drawChamferBox(ctx, bx, by, bw, bh, 'rgba(5, 16, 20, 0.86)', 'rgba(85, 216, 255, 0.55)', 6, 1.5);
+
+    if (mode === 'FFA') {
+      const myScore = Math.round(W.mpScore || 0);
+      const goalScore = ((W.mpRules && W.mpRules.targetKills) || 10) * 100;
+      txt(ctx, `FFA / 1v1 · ${mm}:${ss}`, VW / 2, by + 15, '#ffea55', 'center', 11.5);
+      txt(ctx, `내 점수: ${myScore} / ${goalScore} PT  (K:${W.mpKills || 0} D:${W.mpDeaths || 0})  [TAB] 스코어보드`, VW / 2, by + 31, '#cfe8de', 'center', 10.5);
+    } else {
+      const isTicket = mode === 'TDM_TICKET' || mode === 'DOMINATION';
+      const bVal = isTicket ? Math.ceil((m.tickets && m.tickets.BLUE) || 0) : ((m.scores && m.scores.BLUE) || 0);
+      const rVal = isTicket ? Math.ceil((m.tickets && m.tickets.RED) || 0) : ((m.scores && m.scores.RED) || 0);
+      const unit = isTicket ? 'TKT' : 'KILL';
+      const bleedB = m.bleedTeam === 'BLUE' ? ' ▼' : '';
+      const bleedR = m.bleedTeam === 'RED' ? ' ▼' : '';
+      txt(ctx, `BLUE ${bVal} ${unit}${bleedB}`, bx + 16, by + 16, '#4da6ff', 'left', 12.5);
+      txt(ctx, `${mode === 'DOMINATION' ? 'DOMINATION' : mode === 'TDM_TICKET' ? 'TICKET TDM' : 'TDM'}  ${mm}:${ss}`, VW / 2, by + 16, '#dff6ff', 'center', 11.5);
+      txt(ctx, `${bleedR}${rVal} ${unit} RED`, bx + bw - 16, by + 16, '#ff5c6c', 'right', 12.5);
+
+      if (mode === 'DOMINATION' && Array.isArray(m.zones)) {
+        m.zones.forEach((z, idx) => {
+          const zx = VW / 2 + (idx - 1) * 74;
+          const zy = by + 38;
+          const zCol = z.contested ? '#ffea55' : z.owner === 'BLUE' ? '#4da6ff' : z.owner === 'RED' ? '#ff4a5a' : '#b8d0c8';
+          ctx.strokeStyle = zCol; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(zx, zy, 11, 0, Math.PI * 2); ctx.stroke();
+          const progFrac = Math.min(1, Math.abs(z.progress || 0) / 100);
+          if (progFrac > 0.02) {
+            ctx.fillStyle = (z.progress || 0) >= 0 ? 'rgba(77,166,255,0.35)' : 'rgba(255,74,90,0.35)';
+            ctx.beginPath(); ctx.moveTo(zx, zy); ctx.arc(zx, zy, 10, -Math.PI / 2, -Math.PI / 2 + progFrac * Math.PI * 2); ctx.closePath(); ctx.fill();
+          }
+          txt(ctx, z.id, zx, zy + 4, zCol, 'center', 11);
+        });
+      } else {
+        txt(ctx, `소속: ${W.mpTeam || 'BLUE'} · [TAB] 스코어보드 · [ESC] 나가기`, VW / 2, by + 32, '#8eb8aa', 'center', 10);
+      }
+    }
+    W._hudTopY = Math.max(W._hudTopY || 72, by + bh + 8);
+
+    // 점령 구역 내부 체류 시 중앙 하단 점령 게이지 표시
+    if (mode === 'DOMINATION' && P.alive && Array.isArray(m.zones)) {
+      const inZone = m.zones.find((z) => {
+        const dx = P.pos[0] - z.pos[0], dz = P.pos[2] - z.pos[2];
+        return dx * dx + dz * dz <= z.radius * z.radius && P.pos[1] >= z.minAlt && P.pos[1] <= z.maxAlt;
+      });
+      if (inZone) {
+        const pct = Math.abs(Math.round(inZone.progress || 0));
+        const zCol = inZone.contested ? '#ffea55' : (inZone.progress >= 0 ? '#4da6ff' : '#ff4a5a');
+        const gx = VW / 2 - 150, gy = VH * 0.72;
+        drawChamferBox(ctx, gx, gy, 300, 34, 'rgba(5, 18, 24, 0.86)', zCol, 6, 1.6);
+        ctx.fillStyle = zCol;
+        ctx.globalAlpha = 0.28;
+        ctx.fillRect(gx + 3, gy + 3, (294 * pct) / 100, 28);
+        ctx.globalAlpha = 1;
+        const stTxt = inZone.contested ? `경합 중 (${inZone.label})` : `거점 ${inZone.id} (${inZone.label}) 점령 ${pct}% · +10 PT/s`;
+        txt(ctx, stTxt, VW / 2, gy + 21, '#eef9ff', 'center', 11.5);
+      }
     }
   }
 
@@ -7318,8 +7544,9 @@ function drawMpMatchHud(ctx, W, P) {
     txt(ctx, it.text, VW - 22, 92 + idx * 18, '#e0f5ec', 'right', 11);
   });
 
-  // 격추 후 리스폰 카운트다운 / 관전 안내
-  if (!P.alive && W.over !== 'MP_OVER') {
+  // 격추 후 리스폰 카운트다운 / 관전 안내 (공방전 리스폰 기체 선택 모달이 열려 있으면 중복 박스 생략)
+  const respawnDomOpen = typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.isRespawnOverlayOpen === 'function' && window.MP_NET.isRespawnOverlayOpen();
+  if (!P.alive && W.over !== 'MP_OVER' && !respawnDomOpen) {
     const rw = 360, rh = 62;
     drawChamferBox(ctx, VW / 2 - rw / 2, VH / 2 - rh / 2, rw, rh, 'rgba(28, 8, 12, 0.90)', '#ff4a5a', 7, 1.8);
     if (W.mpCanRespawn && (W.mpRespawnT || 0) >= 0) {
@@ -7331,31 +7558,68 @@ function drawMpMatchHud(ctx, W, P) {
     }
   }
 
-  // TAB 실시간 스코어보드
+  // TAB 실시간 스코어보드 (공방전 / 10v10 대규모 교전은 좌 BLUE / 우 RED 2열 컴팩트 보드)
   if (W.mpScoreboardOpen && Array.isArray(W.mpPeerList)) {
     const peers = W.mpPeerList.slice().sort((a, b) => (b.score || 0) - (a.score || 0) || (b.kills || 0) - (a.kills || 0));
-    const sw = 620, sh = 74 + peers.length * 24;
-    const sx = VW / 2 - sw / 2, sy = VH / 2 - sh / 2;
-    drawChamferBox(ctx, sx, sy, sw, sh, 'rgba(4, 14, 18, 0.93)', '#55d8ff', 8, 1.8);
-    txt(ctx, `SCOREBOARD // ${mode} · ROOM ${W.mpRoomId || ''}`, VW / 2, sy + 22, '#55d8ff', 'center', 13);
-    txt(ctx, 'CALLSIGN', sx + 18, sy + 44, '#8cb8aa', 'left', 10.5);
-    txt(ctx, 'TEAM', sx + 175, sy + 44, '#8cb8aa', 'center', 10.5);
-    txt(ctx, 'AIRCRAFT', sx + 265, sy + 44, '#8cb8aa', 'center', 10.5);
-    txt(ctx, 'K / D', sx + 370, sy + 44, '#8cb8aa', 'center', 10.5);
-    txt(ctx, 'CAP PT', sx + 445, sy + 44, '#8cb8aa', 'center', 10.5);
-    txt(ctx, 'SCORE', sx + 520, sy + 44, '#8cb8aa', 'center', 10.5);
-    txt(ctx, 'PING', sx + 585, sy + 44, '#8cb8aa', 'center', 10.5);
-    peers.forEach((p, idx) => {
-      const py = sy + 66 + idx * 24;
-      const col = p.team === 'BLUE' ? '#4da6ff' : p.team === 'RED' ? '#ff5c6c' : '#ffea55';
-      txt(ctx, `${p.alive ? '●' : '✕'} ${p.callsign}`, sx + 18, py, p.id === W.mpPeerId ? '#7dff8a' : '#e6fff4', 'left', 11.5);
-      txt(ctx, p.team, sx + 175, py, col, 'center', 11);
-      txt(ctx, String(p.aircraft || '').toUpperCase(), sx + 265, py, '#b8e4f5', 'center', 11);
-      txt(ctx, `${p.kills || 0} / ${p.deaths || 0}`, sx + 370, py, '#e6fff4', 'center', 11);
-      txt(ctx, `${p.capPts || 0}`, sx + 445, py, '#55d8ff', 'center', 11);
-      txt(ctx, `${p.score || 0}`, sx + 520, py, '#7dff8a', 'center', 11.5);
-      txt(ctx, `${p.pingMs || 0}ms`, sx + 585, py, (p.pingMs || 0) < 80 ? '#7dff8a' : '#ffd24a', 'center', 10.5);
-    });
+    if (mode === 'CAPITAL_CONQUEST' || peers.length > 10) {
+      const blues = peers.filter((p) => p.team === 'BLUE');
+      const reds = peers.filter((p) => p.team !== 'BLUE');
+      const rows = Math.max(1, Math.min(10, Math.max(blues.length, reds.length)));
+      const sw = Math.min(900, VW - 36);
+      const colW = Math.floor((sw - 28) / 2);
+      const sh = 76 + rows * 21;
+      const sx = VW / 2 - sw / 2, sy = Math.max(96, VH / 2 - sh / 2);
+      drawChamferBox(ctx, sx, sy, sw, sh, 'rgba(4, 14, 18, 0.94)', '#55d8ff', 8, 1.8);
+      txt(ctx, `CAPITAL CONQUEST SCOREBOARD (10v10) · ROOM ${W.mpRoomId || ''}`, VW / 2, sy + 21, '#55d8ff', 'center', 12.5);
+
+      const drawTeamCol = (list, cx, title, titleCol) => {
+        txt(ctx, `${title} (${list.length})`, cx + 6, sy + 42, titleCol, 'left', 11);
+        txt(ctx, 'JET', cx + Math.floor(colW * 0.39), sy + 42, '#8cb8aa', 'center', 9.5);
+        txt(ctx, 'K/D', cx + Math.floor(colW * 0.56), sy + 42, '#8cb8aa', 'center', 9.5);
+        txt(ctx, 'BASE', cx + Math.floor(colW * 0.72), sy + 42, '#8cb8aa', 'center', 9.5);
+        txt(ctx, 'SCR', cx + Math.floor(colW * 0.85), sy + 42, '#8cb8aa', 'center', 9.5);
+        txt(ctx, 'MS', cx + colW - 8, sy + 42, '#8cb8aa', 'right', 9.5);
+        list.slice(0, 10).forEach((p, idx) => {
+          const py = sy + 63 + idx * 21;
+          const isMe = p.id === W.mpPeerId;
+          const nukeMark = p.nukeReady ? '☢ ' : '';
+          txt(ctx, `${p.alive ? '●' : '✕'} ${nukeMark}${String(p.callsign || '').slice(0, 11)}`, cx + 6, py, isMe ? '#7dff8a' : '#e6fff4', 'left', 10.5);
+          txt(ctx, String(p.aircraft || '').toUpperCase().slice(0, 9), cx + Math.floor(colW * 0.39), py, '#b8e4f5', 'center', 10);
+          txt(ctx, `${p.kills || 0}/${p.deaths || 0}`, cx + Math.floor(colW * 0.56), py, '#e6fff4', 'center', 10);
+          txt(ctx, `${Math.round(p.baseDmg || 0)}`, cx + Math.floor(colW * 0.72), py, '#ffd24a', 'center', 10);
+          txt(ctx, `${p.score || 0}`, cx + Math.floor(colW * 0.85), py, '#7dff8a', 'center', 10);
+          txt(ctx, `${p.pingMs || 0}`, cx + colW - 8, py, (p.pingMs || 0) < 80 ? '#7dff8a' : '#ffd24a', 'right', 9.5);
+        });
+      };
+
+      drawTeamCol(blues, sx + 10, 'BLUE SQUADRON', '#4da6ff');
+      ctx.strokeStyle = 'rgba(85, 216, 255, 0.25)';
+      ctx.beginPath(); ctx.moveTo(VW / 2, sy + 32); ctx.lineTo(VW / 2, sy + sh - 10); ctx.stroke();
+      drawTeamCol(reds, VW / 2 + 4, 'RED SQUADRON', '#ff5c6c');
+    } else {
+      const sw = 620, sh = 74 + peers.length * 24;
+      const sx = VW / 2 - sw / 2, sy = VH / 2 - sh / 2;
+      drawChamferBox(ctx, sx, sy, sw, sh, 'rgba(4, 14, 18, 0.93)', '#55d8ff', 8, 1.8);
+      txt(ctx, `SCOREBOARD // ${mode} · ROOM ${W.mpRoomId || ''}`, VW / 2, sy + 22, '#55d8ff', 'center', 13);
+      txt(ctx, 'CALLSIGN', sx + 18, sy + 44, '#8cb8aa', 'left', 10.5);
+      txt(ctx, 'TEAM', sx + 175, sy + 44, '#8cb8aa', 'center', 10.5);
+      txt(ctx, 'AIRCRAFT', sx + 265, sy + 44, '#8cb8aa', 'center', 10.5);
+      txt(ctx, 'K / D', sx + 370, sy + 44, '#8cb8aa', 'center', 10.5);
+      txt(ctx, 'CAP PT', sx + 445, sy + 44, '#8cb8aa', 'center', 10.5);
+      txt(ctx, 'SCORE', sx + 520, sy + 44, '#8cb8aa', 'center', 10.5);
+      txt(ctx, 'PING', sx + 585, sy + 44, '#8cb8aa', 'center', 10.5);
+      peers.forEach((p, idx) => {
+        const py = sy + 66 + idx * 24;
+        const col = p.team === 'BLUE' ? '#4da6ff' : p.team === 'RED' ? '#ff5c6c' : '#ffea55';
+        txt(ctx, `${p.alive ? '●' : '✕'} ${p.callsign}`, sx + 18, py, p.id === W.mpPeerId ? '#7dff8a' : '#e6fff4', 'left', 11.5);
+        txt(ctx, p.team, sx + 175, py, col, 'center', 11);
+        txt(ctx, String(p.aircraft || '').toUpperCase(), sx + 265, py, '#b8e4f5', 'center', 11);
+        txt(ctx, `${p.kills || 0} / ${p.deaths || 0}`, sx + 370, py, '#e6fff4', 'center', 11);
+        txt(ctx, `${p.capPts || 0}`, sx + 445, py, '#55d8ff', 'center', 11);
+        txt(ctx, `${p.score || 0}`, sx + 520, py, '#7dff8a', 'center', 11.5);
+        txt(ctx, `${p.pingMs || 0}ms`, sx + 585, py, (p.pingMs || 0) < 80 ? '#7dff8a' : '#ffd24a', 'center', 10.5);
+      });
+    }
   }
   ctx.restore();
 }
@@ -7920,18 +8184,45 @@ function drawRadar(ctx, W) {
     const x = x0 + w / 2 + (az / 60) * (w / 2 - 10), y = y0 + h - 6 - (d / RNG) * (h - 26), sel = R.tgt === l.e.id;
     ctx.strokeStyle = sel ? '#ffea55' : '#6cf'; ctx.lineWidth = 1.5; octagon(ctx, x, y, 5); ctx.stroke();
   }
-  if (W.isMultiplayer && W.mpMatch && Array.isArray(W.mpMatch.zones) && W.mpMatch.zones.length) {
+  if (W.isMultiplayer && W.mpMatch) {
     const hf = V.norm([P.f[0], 0, P.f[2]]) || [0, 0, -1], hr = [hf[2], 0, -hf[0]];
-    for (const z of W.mpMatch.zones) {
-      const rel = V.sub(z.pos, P.pos), d = Math.hypot(rel[0], rel[2]);
-      const az = Math.atan2(rel[0] * hr[0] + rel[2] * hr[2], rel[0] * hf[0] + rel[2] * hf[2]) * R2D;
-      if (Math.abs(az) > 62 || d > RNG) continue;
-      const zx = x0 + w / 2 + (az / 60) * (w / 2 - 10);
-      const zy = y0 + h - 6 - (d / RNG) * (h - 26);
-      const zCol = z.contested ? '#ffea55' : z.owner === 'BLUE' ? '#4da6ff' : z.owner === 'RED' ? '#ff4a5a' : '#dcebe4';
-      ctx.strokeStyle = zCol; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(zx, zy, 8, 0, Math.PI * 2); ctx.stroke();
-      txt(ctx, z.id, zx, zy + 3.5, zCol, 'center', 9.5);
+    if (Array.isArray(W.mpMatch.zones) && W.mpMatch.zones.length) {
+      for (const z of W.mpMatch.zones) {
+        const rel = V.sub(z.pos, P.pos), d = Math.hypot(rel[0], rel[2]);
+        const az = Math.atan2(rel[0] * hr[0] + rel[2] * hr[2], rel[0] * hf[0] + rel[2] * hf[2]) * R2D;
+        if (Math.abs(az) > 62 || d > RNG) continue;
+        const zx = x0 + w / 2 + (az / 60) * (w / 2 - 10);
+        const zy = y0 + h - 6 - (d / RNG) * (h - 26);
+        const zCol = z.contested ? '#ffea55' : z.owner === 'BLUE' ? '#4da6ff' : z.owner === 'RED' ? '#ff4a5a' : '#dcebe4';
+        ctx.strokeStyle = zCol; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(zx, zy, 8, 0, Math.PI * 2); ctx.stroke();
+        txt(ctx, z.id, zx, zy + 3.5, zCol, 'center', 9.5);
+      }
+    }
+    if (W.mpMatch.mode === 'CAPITAL_CONQUEST' && W.mpMatch.conquest) {
+      const cq = W.mpMatch.conquest;
+      const plotObj = (pos, sym, col, isCircle) => {
+        if (!pos) return;
+        const rel = V.sub(pos, P.pos), d = Math.hypot(rel[0], rel[2]);
+        const az = Math.atan2(rel[0] * hr[0] + rel[2] * hr[2], rel[0] * hf[0] + rel[2] * hf[2]) * R2D;
+        if (Math.abs(az) > 62 || d > RNG) return;
+        const ox = x0 + w / 2 + (az / 60) * (w / 2 - 10);
+        const oy = y0 + h - 6 - (d / RNG) * (h - 26);
+        ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+        if (isCircle) {
+          ctx.beginPath(); ctx.arc(ox, oy, 8, 0, Math.PI * 2); ctx.stroke();
+        } else {
+          ctx.strokeRect(ox - 6, oy - 6, 12, 12);
+        }
+        txt(ctx, sym, ox, oy + 3.5, col, 'center', 9);
+      };
+      const rs = cq.radarSite;
+      if (rs) {
+        const rCol = rs.contested ? '#ffea55' : rs.owner === 'BLUE' ? '#4da6ff' : rs.owner === 'RED' ? '#ff5c6c' : '#dcebe4';
+        plotObj(rs.pos, 'R', rCol, true);
+      }
+      if (cq.bases && cq.bases.BLUE) plotObj(cq.bases.BLUE.pos, 'B', '#4da6ff', false);
+      if (cq.bases && cq.bases.RED) plotObj(cq.bases.RED.pos, 'H', '#ff5c6c', false);
     }
   }
 }
@@ -8884,7 +9175,7 @@ function renderFrame(ctx, W, view, frameDt) {
   drawTerrain(ctx, W);
   if (typeof drawWeatherClouds3D === 'function') drawWeatherClouds3D(ctx, W, pal);
   drawWorld(ctx, W);
-  if (W.isMultiplayer && W.mpMatch && Array.isArray(W.mpMatch.zones) && W.mpMatch.zones.length) {
+  if (W.isMultiplayer && W.mpMatch && ((Array.isArray(W.mpMatch.zones) && W.mpMatch.zones.length) || (W.mpMatch.mode === 'CAPITAL_CONQUEST' && W.mpMatch.conquest))) {
     drawMpDominationZones3D(ctx, W);
   }
   if (typeof drawWeatherScreenEffects === 'function') drawWeatherScreenEffects(ctx, W, pal);

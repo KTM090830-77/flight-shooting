@@ -2,11 +2,69 @@
   'use strict';
 
   const MODE_META = {
-    TDM:        { name: '팀 데스매치',           short: 'TDM',        desc: 'BLUE vs RED 무제한 리스폰 · 목표 킬 선점 팀 승리', teamMode: true },
-    TDM_TICKET: { name: '팀 데스매치 (티켓전)',   short: 'TICKET TDM', desc: 'BLUE vs RED 리스폰마다 티켓 -1 · 티켓 소진 후 전멸 시 패배', teamMode: true },
-    FFA:        { name: 'FFA (프리포올 / 1대1)', short: 'FFA / 1v1',  desc: '2~8인 개인 점수전 (전원 적대) · 격추 +100pt · 목표 점수 선점 승리', teamMode: false },
-    DOMINATION: { name: '공중 점령전 (A·B·C)',    short: 'DOMINATION', desc: '광역 공중 거점 점령(포인트 지급) · 우세 거점만큼 상대 티켓 감소 · 리스폰 티켓 필요', teamMode: true },
+    CAPITAL_CONQUEST: {
+      name: '공방전 (10 vs 10)',
+      short: '공방전 10v10',
+      desc: '중앙 레이더 점령 → 적 본진 파괴 승리 · 전폭·공격 100% / 다목적 50% / 제공 7% · 긴급 폭격기·린드부름·F-35C NUKE',
+      teamMode: true,
+      maxCap: 20,
+    },
+    TDM:        { name: '팀 데스매치',           short: 'TDM',        desc: 'BLUE vs RED 무제한 리스폰 · 목표 킬 선점 팀 승리', teamMode: true, maxCap: 8 },
+    TDM_TICKET: { name: '팀 데스매치 (티켓전)',   short: 'TICKET TDM', desc: 'BLUE vs RED 리스폰마다 티켓 -1 · 티켓 소진 후 전멸 시 패배', teamMode: true, maxCap: 8 },
+    FFA:        { name: 'FFA (프리포올 / 1대1)', short: 'FFA / 1v1',  desc: '2~8인 개인 점수전 (전원 적대) · 격추 +100pt · 목표 점수 선점 승리', teamMode: false, maxCap: 8 },
+    DOMINATION: { name: '공중 점령전 (A·B·C)',    short: 'DOMINATION', desc: '광역 공중 거점 점령(포인트 지급) · 우세 거점만큼 상대 티켓 감소 · 리스폰 티켓 필요', teamMode: true, maxCap: 8 },
   };
+
+  const EMERGENCY_BOMBERS = ['b1b', 'tu22', 'h6k', 'h20', 'pakda'];
+  const LINDWURM_KEY = 'bm335';
+  const NUKE_KEY = 'f35c_nuke';
+
+  function getRoleMetaForAc(acKey) {
+    if (typeof getAircraftRoleClass === 'function') {
+      const r = getAircraftRoleClass(acKey);
+      return r ? r.id : 'MULTIROLE';
+    }
+    return 'MULTIROLE';
+  }
+
+  function getBaseDmgEfficiencyLabel(acKey) {
+    const k = String(acKey || '').toLowerCase();
+    if (k === NUKE_KEY) return '전술핵 40%';
+    if (k === LINDWURM_KEY) return '기지 260%';
+    const role = getRoleMetaForAc(k);
+    if (role === 'BOMBER') return '기지 180%';
+    if (role === 'STRIKE' || role === 'ATTACK') return '기지 100%';
+    if (role === 'MULTIROLE') return '기지 50%';
+    return '기지 7%';
+  }
+
+  function getInviteUrlForRoom(roomId) {
+    if (typeof window === 'undefined' || !window.location) return roomId;
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set('room', roomId);
+      return u.toString();
+    } catch {
+      return roomId;
+    }
+  }
+
+  function readInviteRoomFromUrl() {
+    if (typeof window === 'undefined') return null;
+    try {
+      const p = new URLSearchParams(window.location.search || '');
+      const r = p.get('room');
+      if (r && r.trim()) return r.trim().toUpperCase().slice(0, 12);
+    } catch { /* ignore */ }
+    try {
+      if (window.parent && window.parent !== window && window.parent.location) {
+        const p2 = new URLSearchParams(window.parent.location.search || '');
+        const r2 = p2.get('room');
+        if (r2 && r2.trim()) return r2.trim().toUpperCase().slice(0, 12);
+      }
+    } catch { /* cross-origin safe */ }
+    return null;
+  }
 
   function getDesktopBridge() {
     if (typeof window === 'undefined') return null;
@@ -46,15 +104,21 @@
     return 4.0;
   }
 
-  function getPlayableAircraftList() {
+  function getPlayableAircraftList(opts) {
     if (typeof AIRCRAFT === 'undefined') return [];
+    const forConquestStandard = !!(opts && opts.conquestStandard);
     const skip = new Set(['f35c_nuke', 'bm335', 'ac130']);
+    if (forConquestStandard) {
+      for (const bk of EMERGENCY_BOMBERS) skip.add(bk);
+    }
     return Object.keys(AIRCRAFT)
       .filter((k) => !skip.has(k) && AIRCRAFT[k] && AIRCRAFT[k].name)
       .map((k) => ({
         key: k,
         name: AIRCRAFT[k].name,
         gen: getAircraftGenSafe(k),
+        role: getRoleMetaForAc(k),
+        baseEff: getBaseDmgEfficiencyLabel(k),
         hp: AIRCRAFT[k].hp || 160,
         hasRailgun: !!AIRCRAFT[k].hasRailgun,
       }))
@@ -67,6 +131,8 @@
 
   const MP_STATE = {
     open: false,
+    respawnOpen: false,
+    respawnRoleFilter: 'ALL',
     ws: null,
     wsUrl: defaultWsUrl(),
     connected: false,
@@ -76,8 +142,11 @@
     callsign: (typeof localStorage !== 'undefined' && localStorage.getItem('ua_mp_callsign')) || 'VIPER-1',
     selectedAc: 'f16',
     acSearch: '',
+    _createMode: 'CAPITAL_CONQUEST',
+    pendingInviteCode: readInviteRoomFromUrl(),
     room: null,
     roomList: [],
+    onlinePlayers: 0,
     localIps: [],
     hostingLan: false,
     hostPort: 41740,
@@ -93,6 +162,9 @@
     lastSendT: 0,
     remoteSnapshots: new Map(), // peerId -> { pos, vel, fwd, up, spd, ab, hp, hpMax, alive, rg, rxT }
     eventSeq: 0,
+    a2aStreak: 0,
+    nukeReady: false,
+    pendingRespawnAc: null,
   };
 
   function showToast(text, isErr) {
@@ -133,6 +205,7 @@
           const data = await resp.json();
           if (Array.isArray(data.localIps)) MP_STATE.localIps = data.localIps;
           if (Array.isArray(data.rooms)) MP_STATE.roomList = data.rooms;
+          if (typeof data.onlinePlayers === 'number') MP_STATE.onlinePlayers = data.onlinePlayers;
         }
       } catch { /* offline ok */ }
     }
@@ -193,6 +266,21 @@
         });
       } else {
         sendWs({ type: 'room:list' });
+        if (MP_STATE.pendingInviteCode) {
+          const code = MP_STATE.pendingInviteCode;
+          MP_STATE.pendingInviteCode = null;
+          const acKey = MP_STATE.selectedAc || (typeof window.getCurrentHangarAcKey === 'function' ? window.getCurrentHangarAcKey() : 'f16');
+          const acObj = typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey];
+          sendWs({
+            type: 'room:join',
+            roomId: code,
+            callsign: MP_STATE.callsign,
+            aircraft: acKey,
+            gen: getAircraftGenSafe(acKey),
+            hpMax: (acObj && acObj.hp) || 160,
+          });
+          showToast(`초대 코드(${code})로 자동 입장 중...`, false);
+        }
       }
       MP_STATE.pingTimer = setInterval(() => {
         sendWs({ type: 'ping', clientT: Date.now(), rttMs: MP_STATE.pingMs });
@@ -301,6 +389,106 @@
     };
   }
 
+  function buildCapitalConquestGround(w, myTeam, conquest) {
+    if (!conquest || typeof mkGround !== 'function') return;
+    const baseOffsets = [
+      { dx: 0, dz: 0, kind: 'silo', suffix: 'HQ 사령부', rad: 210 },
+      { dx: -480, dz: 260, kind: 'silo', suffix: '지휘 격납고', rad: 165 },
+      { dx: 480, dz: 260, kind: 'silo', suffix: '전략 연료고', rad: 165 },
+      { dx: 0, dz: -460, kind: 'silo', suffix: '관제 센터', rad: 155 },
+    ];
+    for (const sideKey of ['BLUE', 'RED']) {
+      const b = conquest.bases && conquest.bases[sideKey];
+      if (!b) continue;
+      const isFriendly = sideKey === myTeam;
+      for (let i = 0; i < baseOffsets.length; i++) {
+        const off = baseOffsets[i];
+        const bx = b.pos[0] + off.dx;
+        const bz = b.pos[2] + off.dz;
+        const g = mkGround(off.kind, bx, bz, {
+          side: isFriendly ? 0 : 1,
+          friendly: isFriendly,
+          hp: b.hpMax || 12000,
+          hpMax: b.hpMax || 12000,
+          radius: off.rad,
+          mpBaseTeam: sideKey,
+          mpBasePartIdx: i,
+          name: `${sideKey} ${off.suffix}`,
+          callsign: `${sideKey} ${off.suffix}`,
+        });
+        g.alive = (b.hp || 0) > 0;
+        w.ground.push(g);
+      }
+    }
+    syncCapitalConquestDefenses(w, conquest);
+  }
+
+  function syncCapitalConquestDefenses(w, conquest) {
+    if (!w || !conquest || !conquest.radarSite || typeof mkGround !== 'function') return;
+    const defs = conquest.radarSite.defenses || [];
+    for (const d of defs) {
+      let ent = w.ground.find((g) => g.mpDefenseId === d.id);
+      const isFriendly = d.owner === w.mpTeam;
+      if (!ent) {
+        const kind = d.kind === 'sam' ? 'sam' : 'aag';
+        const extra = kind === 'sam'
+          ? { state: 'IDLE', lockT: 0, stock: 12, reloadT: 0, rtick: 0, blockT: 0, zeroT: 0, lost: 0 }
+          : { burstT: 0, pauseT: 0.4, gunAcc: 0 };
+        ent = mkGround(kind, d.pos[0], d.pos[2], Object.assign(extra, {
+          side: isFriendly ? 0 : 1,
+          friendly: isFriendly,
+          hp: d.hp,
+          hpMax: d.hpMax,
+          mpDefenseId: d.id,
+          mpDefenseOwner: d.owner,
+          name: d.label,
+          callsign: d.label,
+        }));
+        w.ground.push(ent);
+      }
+      ent.alive = !!d.alive;
+      ent.hp = d.hp;
+      ent.hpMax = d.hpMax;
+      ent.mpDefenseOwner = d.owner;
+      ent.friendly = isFriendly;
+      ent.side = isFriendly ? 0 : 1;
+    }
+    // Also sync base structure alive/HP readouts for target lock boxes
+    for (const sideKey of ['BLUE', 'RED']) {
+      const b = conquest.bases && conquest.bases[sideKey];
+      if (!b) continue;
+      for (const g of w.ground) {
+        if (g.mpBaseTeam === sideKey) {
+          g.hp = b.hp;
+          g.hpMax = b.hpMax;
+          g.alive = b.hp > 0;
+        }
+      }
+    }
+  }
+
+  function spawnCapitalConquestBot(w, isEnemy, idx) {
+    const myTeam = w.mpTeam || 'BLUE';
+    const sideTeam = isEnemy ? (myTeam === 'BLUE' ? 'RED' : 'BLUE') : myTeam;
+    const sign = sideTeam === 'BLUE' ? 1 : -1;
+    const x = ((idx % 5) - 2) * 1200 + (Math.random() - 0.5) * 400;
+    const y = 2600 + (idx % 4) * 280;
+    const z = sign * (22500 + (idx % 2) * 1800);
+    const fwd = [0, 0, -sign];
+    if (isEnemy && typeof mkEscort === 'function') {
+      const botTypes = ['16', '35', '15', '27'];
+      const bot = mkEscort(botTypes[idx % botTypes.length], [x, y, z], idx % 2 ? 1 : -1, fwd);
+      bot.hunt = true;
+      bot.callsign = `${sideTeam}-AI-${idx + 1}`;
+      bot.isMpBot = true;
+      bot.mpBotId = `BOT_${sideTeam}_${Date.now().toString(36)}_${idx}`;
+      bot.team = sideTeam;
+      w.escorts.push(bot);
+      return bot;
+    }
+    return null;
+  }
+
   function launchMultiplayerWorld(startMsg) {
     if (typeof newWorld !== 'function' || typeof window.enterMultiplayerFlight !== 'function') {
       showToast('비행 엔진 초기화 준비가 완료되지 않았습니다.', true);
@@ -338,6 +526,9 @@
     w.mpRespawnT = 0;
     w.mpCanRespawn = true;
     w.mpScoreboardOpen = false;
+    w.mpA2aStreak = 0;
+    w.mpNukeReady = false;
+    w.mpBaseDmg = 0;
     w.phase = 'MP_COMBAT';
     w.over = null;
     w.escorts = [];
@@ -388,31 +579,47 @@
       });
     }
 
+    // Capital Conquest battlefield bases & central radar site SAM/AAA defenses
+    if (rules.mode === 'CAPITAL_CONQUEST' && startMsg.match && startMsg.match.conquest) {
+      buildCapitalConquestGround(w, me.team, startMsg.match.conquest);
+    }
+
     // Optional AI Bot Fill for empty team slots
     if (rules.botFill && rules.mode !== 'FFA') {
-      const targetPerTeam = Math.max(1, Math.min(4, Math.floor((rules.maxPlayers || 8) / 2)));
+      const isConquest = rules.mode === 'CAPITAL_CONQUEST';
+      const maxBotsPerSide = isConquest ? Math.min(6, Math.floor((rules.maxPlayers || 20) / 2)) : Math.min(4, Math.floor((rules.maxPlayers || 8) / 2));
       const myTeamCount = spawns.filter((s) => s.team === me.team).length;
       const oppTeamCount = spawns.filter((s) => s.team !== me.team).length;
-      const fillEnemies = Math.max(0, targetPerTeam - oppTeamCount);
+      const fillEnemies = Math.max(0, maxBotsPerSide - oppTeamCount);
       for (let i = 0; i < fillEnemies; i++) {
-        const sign = me.team === 'BLUE' ? -1 : 1;
-        const bPos = [(i - 1.5) * 1100, 3000 + i * 160, sign * ((rules.startDistKm || 24) * 500)];
-        const bFwd = [0, 0, -sign];
-        const bot = mkEscort('16', bPos, i % 2 ? 1 : -1, bFwd);
-        bot.hunt = true;
-        bot.callsign = `BOT-${i + 1}`;
-        bot.isMpBot = true;
-        w.escorts.push(bot);
+        if (isConquest) {
+          spawnCapitalConquestBot(w, true, i);
+        } else {
+          const sign = me.team === 'BLUE' ? -1 : 1;
+          const bPos = [(i - 1.5) * 1100, 3000 + i * 160, sign * ((rules.startDistKm || 24) * 500)];
+          const bFwd = [0, 0, -sign];
+          const bot = mkEscort('16', bPos, i % 2 ? 1 : -1, bFwd);
+          bot.hunt = true;
+          bot.callsign = `BOT-${i + 1}`;
+          bot.isMpBot = true;
+          w.escorts.push(bot);
+        }
       }
-      if (typeof spawnWingmen === 'function' && targetPerTeam > myTeamCount) {
-        spawnWingmen(w, true, targetPerTeam - myTeamCount, myAcKey);
+      if (typeof spawnWingmen === 'function' && maxBotsPerSide > myTeamCount) {
+        const allyBotCnt = Math.min(4, maxBotsPerSide - myTeamCount);
+        if (allyBotCnt > 0) spawnWingmen(w, true, allyBotCnt, myAcKey);
       }
     }
 
     MP_STATE.inMatch = true;
     MP_STATE.matchResult = null;
     MP_STATE.open = false;
+    MP_STATE.respawnOpen = false;
+    MP_STATE.a2aStreak = 0;
+    MP_STATE.nukeReady = false;
+    MP_STATE.pendingRespawnAc = null;
     renderMpOverlay();
+    renderRespawnOverlay();
     window.enterMultiplayerFlight(w);
     if (typeof call === 'function') {
       const modeName = (MODE_META[w.mpMode] && MODE_META[w.mpMode].name) || w.mpMode;
@@ -485,17 +692,27 @@
         if (!W || !W.isMultiplayer) return;
         W.mpMatch = msg.match || W.mpMatch;
         W.mpPeerList = msg.peers || [];
+        if (W.mpMode === 'CAPITAL_CONQUEST' && W.mpMatch && W.mpMatch.conquest) {
+          syncCapitalConquestDefenses(W, W.mpMatch.conquest);
+        }
         const now = performance.now();
         for (const p of (msg.peers || [])) {
           if (p.id === MP_STATE.peerId) {
             W.mpRespawnT = p.respawnT || 0;
             W.mpScore = p.score || 0;
             W.mpCapPts = p.capPts || 0;
+            W.mpBaseDmg = p.baseDmg || 0;
             W.mpKills = p.kills || 0;
             W.mpDeaths = p.deaths || 0;
+            W.mpA2aStreak = p.a2aStreak || 0;
+            W.mpNukeReady = !!p.nukeReady;
+            MP_STATE.a2aStreak = W.mpA2aStreak;
+            MP_STATE.nukeReady = W.mpNukeReady;
+            MP_STATE.pendingRespawnAc = p.pendingAircraft || MP_STATE.pendingRespawnAc;
             if (W.player && p.alive && typeof p.hp === 'number') {
               W.player.hp = Math.min(W.player.hpMax, p.hp);
             }
+            if (MP_STATE.respawnOpen) renderRespawnOverlay();
             continue;
           }
           MP_STATE.remoteSnapshots.set(p.id, {
@@ -526,6 +743,13 @@
             rec.ent.alive = !!p.alive;
             rec.ent.ab = !!p.ab;
             rec.ent.rg = p.rg || null;
+            if (p.aircraft && rec.ent.acKey !== p.aircraft && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[p.aircraft]) {
+              rec.ent.ac = AIRCRAFT[p.aircraft];
+              rec.ent.acKey = p.aircraft;
+              rec.ent.model = p.aircraft;
+              rec.ent.callsign = `${p.callsign} [${AIRCRAFT[p.aircraft].name.split(' ')[0]}]`;
+              rec.ent.name = rec.ent.callsign;
+            }
           }
         }
         break;
@@ -605,6 +829,73 @@
         break;
       }
 
+      case 'conquest:base_blocked': {
+        const W = getActiveWorld();
+        if (W && W.isMultiplayer) {
+          if (typeof call === 'function') call(W, 'TARGET PROTECTED — CAPTURE RADAR SITE FIRST', '#ffaa44');
+          if (typeof window.msg === 'function') window.msg(W, msg.message || '중앙 레이더 사이트를 점령해야 적 본진을 공격할 수 있습니다!', 2.6);
+        }
+        break;
+      }
+
+      case 'conquest:defense_damaged': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.match) W.mpMatch = msg.match;
+        if (W.mpMatch && W.mpMatch.conquest) syncCapitalConquestDefenses(W, W.mpMatch.conquest);
+        if (msg.shooterId === MP_STATE.peerId) {
+          W.hitSeq = (W.hitSeq || 0) + 1;
+          W.hitInfo = { t: W.t, kill: !!msg.destroyed, crit: !!msg.destroyed };
+          if (msg.destroyed && typeof call === 'function') {
+            call(W, 'RADAR SITE DEFENSE DESTROYED (+75 PT)', '#7dff8a');
+          }
+        }
+        break;
+      }
+
+      case 'conquest:base_damaged': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.match) W.mpMatch = msg.match;
+        if (W.mpMatch && W.mpMatch.conquest) syncCapitalConquestDefenses(W, W.mpMatch.conquest);
+        const pctLeft = Math.max(0, (msg.hpLeft / Math.max(1, msg.hpMax)) * 100).toFixed(1);
+        if (msg.shooterId === MP_STATE.peerId) {
+          W.hitSeq = (W.hitSeq || 0) + 1;
+          W.hitInfo = { t: W.t, kill: msg.hpLeft <= 0, crit: msg.isNukeStrike || msg.dmg >= 400 };
+          if (typeof call === 'function') {
+            const tag = msg.isNukeStrike ? '☢ TACTICAL NUKE DIRECT HIT' : (msg.role === 'FIGHTER' || msg.role === 'SPECIAL' ? 'BASE HIT (LOW EFF 7%)' : 'BASE HIT');
+            call(W, `${tag} -${msg.dmg} (${pctLeft}%)`, msg.isNukeStrike ? '#ff9e44' : '#7dff8a');
+          }
+        } else if (msg.targetTeam === W.mpTeam && typeof call === 'function') {
+          call(W, `⚠ 아군 본진 피격! 잔여 내구도 ${pctLeft}%`, '#ff5566');
+        }
+        if (msg.isNukeStrike && typeof window.msg === 'function') {
+          window.msg(W, `☢ ${msg.shooterCallsign}의 F-35C NUKE 전술핵이 ${msg.targetTeam} 본진에 직격! (-${msg.dmg})`, 5.0);
+        }
+        break;
+      }
+
+      case 'conquest:alert': {
+        const W = getActiveWorld();
+        if (W && W.isMultiplayer) {
+          const col = msg.kind && msg.kind.includes('NUKE') ? '#ff9e44' : '#ffea55';
+          if (typeof call === 'function') call(W, msg.text || 'CONQUEST ALERT', col);
+          if (typeof window.msg === 'function') window.msg(W, msg.text || 'CONQUEST ALERT', 5.0);
+        }
+        if (MP_STATE.respawnOpen) renderRespawnOverlay();
+        break;
+      }
+
+      case 'player:respawn_aircraft_confirmed': {
+        MP_STATE.pendingRespawnAc = msg.aircraft;
+        if (msg.match) {
+          const W = getActiveWorld();
+          if (W) W.mpMatch = msg.match;
+        }
+        renderRespawnOverlay();
+        break;
+      }
+
       case 'player:killed': {
         const W = getActiveWorld();
         if (!W || !W.isMultiplayer) return;
@@ -614,11 +905,16 @@
         if (msg.victimId === MP_STATE.peerId) {
           W.player.alive = false;
           W.player.hp = 0;
-          W.mpRespawnT = msg.respawnT != null ? msg.respawnT : 5.0;
+          W.mpRespawnT = msg.respawnT != null ? msg.respawnT : 6.0;
           W.mpCanRespawn = W.mpRespawnT >= 0;
+          MP_STATE.pendingRespawnAc = null;
           if (W.fx) W.fx.push({ type: 'boom', pos: W.player.pos.slice(), t: 0, big: true });
           if (typeof call === 'function') {
             call(W, W.mpCanRespawn ? `SHOT DOWN — RESPAWN IN ${W.mpRespawnT.toFixed(0)}s` : 'SHOT DOWN — NO TICKETS LEFT', '#ff3344');
+          }
+          if (W.mpMode === 'CAPITAL_CONQUEST' && W.mpCanRespawn) {
+            MP_STATE.respawnOpen = true;
+            renderRespawnOverlay();
           }
         } else if (W.mpPeers && W.mpPeers.has(msg.victimId)) {
           const rec = W.mpPeers.get(msg.victimId);
@@ -640,8 +936,18 @@
         if (!W || !W.isMultiplayer) return;
         W.mpMatch = msg.match || W.mpMatch;
         if (msg.peerId === MP_STATE.peerId) {
+          MP_STATE.respawnOpen = false;
+          MP_STATE.pendingRespawnAc = null;
+          renderRespawnOverlay();
+          const nextAcKey = msg.aircraft || (W.player && W.player.ac && W.player.ac.key) || MP_STATE.selectedAc || 'f16';
+          if (typeof makePlayer === 'function' && W.player && W.player.ac && W.player.ac.key !== nextAcKey) {
+            const rebuilt = makePlayer(true, msg.presetIdx || 0, nextAcKey, 5, false, msg.customLoadout || null);
+            W.player = rebuilt;
+            W.aircraft = nextAcKey;
+          }
           const P = W.player;
           P.alive = true;
+          P.hpMax = msg.hpMax || P.hpMax;
           P.hp = msg.hp || P.hpMax;
           P.pos = (msg.pos || [0, 3000, 10000]).slice();
           P.f = V.norm(msg.fwd || [0, 0, -1]);
@@ -653,11 +959,18 @@
           if (P.st && P.stMax) Object.assign(P.st, P.stMax);
           W.mpRespawnT = 0;
           W.over = null;
-          if (typeof call === 'function') call(W, 'RESPAWNED — BACK IN ACTION', '#7dff8a');
+          const acLabel = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[nextAcKey] && AIRCRAFT[nextAcKey].name) || nextAcKey.toUpperCase();
+          if (typeof call === 'function') call(W, `RESPAWNED — ${acLabel}`, '#7dff8a');
         } else if (W.mpPeers && W.mpPeers.has(msg.peerId)) {
           const rec = W.mpPeers.get(msg.peerId);
           if (rec && rec.ent) {
+            if (msg.aircraft && rec.ent.acKey !== msg.aircraft && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[msg.aircraft]) {
+              rec.ent.ac = AIRCRAFT[msg.aircraft];
+              rec.ent.acKey = msg.aircraft;
+              rec.ent.model = msg.aircraft;
+            }
             rec.ent.alive = true;
+            rec.ent.hpMax = msg.hpMax || rec.ent.hpMax;
             rec.ent.hp = msg.hp || rec.ent.hpMax;
             rec.ent.pos = (msg.pos || rec.ent.pos).slice();
             rec.ent.vel = (msg.vel || rec.ent.vel).slice();
@@ -672,7 +985,7 @@
         if (!W || !W.isMultiplayer) return;
         const col = msg.owner === 'BLUE' ? '#4da6ff' : msg.owner === 'RED' ? '#ff4a5a' : '#ffea55';
         if (typeof call === 'function') call(W, msg.text || `ZONE ${msg.zoneId}`, col);
-        if (typeof msg === 'object' && typeof window.msg === 'function') window.msg(W, msg.text, 3.0);
+        if (typeof msg === 'object' && typeof window.msg === 'function') window.msg(W, msg.text, 3.8);
         break;
       }
 
@@ -682,6 +995,8 @@
           W.mpMatch = msg.match || W.mpMatch;
           W.over = 'MP_OVER';
         }
+        MP_STATE.respawnOpen = false;
+        renderRespawnOverlay();
         MP_STATE.matchResult = msg;
         MP_STATE.open = true;
         renderMpOverlay();
@@ -778,12 +1093,26 @@
         });
       }
     }
+    // 3) Periodically replenish AI bots in Capital Conquest when botFill is enabled
+    if (W.mpMode === 'CAPITAL_CONQUEST' && W.mpRules && W.mpRules.botFill) {
+      W._mpBotReplenishT = (W._mpBotReplenishT || 0) + dt;
+      if (W._mpBotReplenishT >= 6.0) {
+        W._mpBotReplenishT = 0;
+        const aliveEnemyBots = (W.escorts || []).filter((e) => e.isMpBot && e.alive).length;
+        const oppHumans = Array.from(W.mpPeers ? W.mpPeers.values() : []).filter((r) => r.hostile).length;
+        const targetBots = Math.max(0, Math.min(6, Math.floor((W.mpRules.maxPlayers || 20) / 2)) - oppHumans);
+        if (aliveEnemyBots < targetBots) {
+          spawnCapitalConquestBot(W, true, aliveEnemyBots);
+        }
+      }
+    }
   }
 
   // Expose network combat hooks used by sim.js
   window.MP_NET = {
     isActive: () => MP_STATE.inMatch && MP_STATE.connected,
-    isModalOpen: () => MP_STATE.open,
+    isModalOpen: () => MP_STATE.open || MP_STATE.respawnOpen,
+    isRespawnOverlayOpen: () => MP_STATE.respawnOpen,
     getState: () => MP_STATE,
     step: stepMultiplayerClient,
     sendWeaponFire(payload) {
@@ -805,6 +1134,50 @@
         weapon: String(weapon || 'MISSILE').slice(0, 40),
       });
     },
+    sendBaseHit(targetTeam, dmg, weapon, isNuke, explicitEventId) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !targetTeam) return;
+      MP_STATE.eventSeq++;
+      sendWs({
+        type: 'conquest:base_hit',
+        eventId: explicitEventId || `${MP_STATE.peerId}_b_${MP_STATE.eventSeq}`,
+        targetTeam,
+        dmg: Math.round(dmg || 0),
+        weapon: String(weapon || 'ORDNANCE').slice(0, 48),
+        isNuke: !!isNuke,
+      });
+    },
+    sendDefenseHit(defenseId, dmg, weapon) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !defenseId) return;
+      MP_STATE.eventSeq++;
+      sendWs({
+        type: 'conquest:defense_hit',
+        eventId: `${MP_STATE.peerId}_d_${MP_STATE.eventSeq}`,
+        defenseId,
+        dmg: Math.round(dmg || 0),
+        weapon: String(weapon || 'AGM').slice(0, 40),
+      });
+    },
+    sendBotKill(botId, botCallsign, weapon) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return;
+      MP_STATE.eventSeq++;
+      sendWs({
+        type: 'conquest:bot_kill',
+        eventId: `${MP_STATE.peerId}_bk_${botId || MP_STATE.eventSeq}`,
+        botId: String(botId || 'BOT').slice(0, 32),
+        botCallsign: String(botCallsign || 'AI BANDIT').slice(0, 24),
+        weapon: String(weapon || 'MISSILE').slice(0, 40),
+      });
+    },
+    selectRespawnAircraft(acKey) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !acKey) return;
+      const acObj = typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey];
+      sendWs({
+        type: 'player:select_respawn_aircraft',
+        aircraft: acKey,
+        gen: getAircraftGenSafe(acKey),
+        hpMax: (acObj && acObj.hp) || 180,
+      });
+    },
     sendCrash(cause) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;
       sendWs({ type: 'player:crash', cause: String(cause || 'TERRAIN IMPACT').slice(0, 40) });
@@ -817,6 +1190,8 @@
     leaveMatchToLobby() {
       MP_STATE.inMatch = false;
       MP_STATE.matchResult = null;
+      MP_STATE.respawnOpen = false;
+      renderRespawnOverlay();
       MP_STATE.open = true;
       if (MP_STATE.room && MP_STATE.room.hostId === MP_STATE.peerId) {
         sendWs({ type: 'room:return_lobby' });
@@ -923,6 +1298,34 @@
         padding: 8px 10px; font-size: 11.5px; border: 1px solid rgba(85,216,255,0.4); background: rgba(12, 36, 46, 0.72);
       }
       .mp-bal-box.err { border-color: #ff4a5a; background: rgba(65, 16, 22, 0.8); color: #ffb4bc; }
+      .mp-team-scroll { display: flex; flex-direction: column; gap: 5px; max-height: 250px; overflow-y: auto; padding-right: 3px; }
+      .mp-adv { border-top: 1px solid rgba(110,175,165,0.2); padding-top: 8px; margin-top: 4px; font-size: 11.5px; color: #8cb7a8; }
+      .mp-adv summary { cursor: pointer; color: #89c9dc; font-weight: 700; user-select: none; }
+      #mp-respawn-overlay {
+        position: fixed; inset: 0; z-index: 46;
+        background: rgba(4, 10, 14, 0.84);
+        backdrop-filter: blur(5px);
+        display: none; align-items: center; justify-content: center;
+        font-family: Consolas, "Malgun Gothic", "Apple SD Gothic Neo", monospace;
+        color: #dcebe4;
+      }
+      #mp-respawn-overlay.open { display: flex; }
+      .mp-respawn-modal {
+        width: min(980px, 94vw);
+        max-height: 86vh;
+        background: #071310;
+        border: 1px solid rgba(85, 216, 255, 0.55);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+        display: flex; flex-direction: column; overflow: hidden;
+      }
+      .mp-special-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+      .mp-special-card {
+        background: rgba(10, 26, 24, 0.92);
+        border: 1px solid rgba(110, 175, 165, 0.3);
+        padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+      }
+      .mp-special-card.ready { border-color: #ffaa33; background: rgba(48, 28, 8, 0.72); }
+      .mp-special-card.selected { border-color: #7dff8a; background: rgba(14, 52, 34, 0.85); }
     `;
     document.head.appendChild(st);
   }
@@ -937,6 +1340,146 @@
       document.body.appendChild(el);
     }
     return el;
+  }
+
+  function ensureRespawnOverlayEl() {
+    ensureStyles();
+    let el = document.getElementById('mp-respawn-overlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'mp-respawn-overlay';
+      el.innerHTML = '<div class="mp-respawn-modal" id="mp-respawn-modal"></div>';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function renderRespawnOverlay() {
+    const el = ensureRespawnOverlayEl();
+    const W = getActiveWorld();
+    if (!MP_STATE.respawnOpen || !W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST' || W.over === 'MP_OVER') {
+      el.classList.remove('open');
+      return;
+    }
+    el.classList.add('open');
+    const modal = document.getElementById('mp-respawn-modal');
+    if (!modal) return;
+
+    const c = W.mpMatch && W.mpMatch.conquest;
+    const myTeam = W.mpTeam || 'BLUE';
+    const myBase = c && c.bases && c.bases[myTeam];
+    const mySlots = c && c.slots && c.slots[myTeam];
+    const basePct = myBase ? Number(myBase.pct || 0) : 100;
+    const bomberUnlocked = basePct <= 20.0;
+    const lindwurmUnlocked = basePct <= 5.0;
+    const bomberTakenByOther = !!(mySlots && mySlots.bomberPeerId && mySlots.bomberPeerId !== MP_STATE.peerId);
+    const lindwurmTakenByOther = !!(mySlots && mySlots.lindwurmPeerId && mySlots.lindwurmPeerId !== MP_STATE.peerId);
+    const curSel = MP_STATE.pendingRespawnAc || (W.player && W.player.ac && W.player.ac.key) || MP_STATE.selectedAc || 'f16';
+    const respawnT = Math.max(0, Number(W.mpRespawnT || 0));
+
+    const bomberBtns = EMERGENCY_BOMBERS.map((bk) => {
+      const acObj = typeof AIRCRAFT !== 'undefined' && AIRCRAFT[bk];
+      if (!acObj) return '';
+      const disabled = !bomberUnlocked || bomberTakenByOther;
+      const isSel = curSel === bk;
+      return `<button class="mp-btn ${isSel ? 'primary' : 'cyan'}" data-respawn-ac="${escHtml(bk)}" ${disabled ? 'disabled' : ''}>${escHtml(acObj.name.split(' ')[0])}</button>`;
+    }).join('');
+
+    const stdList = getPlayableAircraftList({ conquestStandard: true }).filter((a) => {
+      const f = MP_STATE.respawnRoleFilter || 'ALL';
+      if (f === 'STRIKE') return a.role === 'STRIKE' || a.role === 'ATTACK';
+      if (f === 'MULTIROLE') return a.role === 'MULTIROLE';
+      if (f === 'FIGHTER') return a.role === 'FIGHTER' || a.role === 'SPECIAL';
+      return true;
+    });
+
+    modal.innerHTML = `
+      <div class="mp-hdr">
+        <div>
+          <div class="mp-title">공방전 재출격 기체 편성</div>
+          <div class="mp-sub">아군 본진 내구도 ${basePct.toFixed(1)}% · 자동 리스폰까지 ${respawnT.toFixed(1)}초 · 선택 기체: ${escHtml(curSel.toUpperCase())}</div>
+        </div>
+        <div class="mp-row">
+          <span class="mp-sub">공대공 연속 킬 ${MP_STATE.a2aStreak}/8</span>
+        </div>
+      </div>
+      <div style="padding:14px 18px;display:flex;flex-direction:column;gap:12px;overflow:auto;">
+        <div class="mp-special-grid">
+          <div class="mp-special-card ${bomberUnlocked && !bomberTakenByOther ? 'ready' : ''} ${EMERGENCY_BOMBERS.includes(curSel) ? 'selected' : ''}">
+            <div style="font-size:12.5px;font-weight:700;color:#7ae4ff;">긴급 전략폭격기 (기지 20% 이하)</div>
+            <div class="mp-sub">
+              ${!bomberUnlocked
+                ? `잠금 — 아군 본진 20% 이하 시 해금 (현재 ${basePct.toFixed(1)}%)`
+                : bomberTakenByOther
+                  ? `팀 슬롯 점유 중: ${escHtml(mySlots.bomberCallsign || '아군')} (1/1)`
+                  : '출격 가능 (팀당 1대 선착순 · 세대 제한 예외 · 기지 피해 180%)'}
+            </div>
+            <div class="mp-row">${bomberBtns}</div>
+          </div>
+
+          <div class="mp-special-card ${lindwurmUnlocked && !lindwurmTakenByOther ? 'ready' : ''} ${curSel === LINDWURM_KEY ? 'selected' : ''}">
+            <div style="font-size:12.5px;font-weight:700;color:#ff9e44;">BM-335 린드부름 (기지 5% 이하)</div>
+            <div class="mp-sub">
+              ${!lindwurmUnlocked
+                ? `잠금 — 아군 본진 5% 이하 극한 상황 해금 (현재 ${basePct.toFixed(1)}%)`
+                : lindwurmTakenByOther
+                  ? `팀 슬롯 점유 중: ${escHtml(mySlots.lindwurmCallsign || '아군')} (1/1)`
+                  : '출격 가능 (팀당 1대 선착순 · 세대 제한 예외 · 기지 피해 260%)'}
+            </div>
+            <div class="mp-row">
+              <button class="mp-btn ${curSel === LINDWURM_KEY ? 'primary' : 'danger'}" data-respawn-ac="${LINDWURM_KEY}" ${(!lindwurmUnlocked || lindwurmTakenByOther) ? 'disabled' : ''}>BM-335 린드부름 탑승</button>
+            </div>
+          </div>
+
+          <div class="mp-special-card ${MP_STATE.nukeReady ? 'ready' : ''} ${curSel === NUKE_KEY ? 'selected' : ''}">
+            <div style="font-size:12.5px;font-weight:700;color:#ffea55;">F-35C NUKE 킬스트릭 (무사망 8연킬)</div>
+            <div class="mp-sub">
+              ${MP_STATE.nukeReady
+                ? '활성화 완료 — 출격 사용 전까지 유지 · B61-13 전술핵 본진 치명타'
+                : `현재 연속 공대공 킬 ${MP_STATE.a2aStreak} / 8 (격추 없이 8킬 달성 시 해금)`}
+            </div>
+            <div class="mp-row">
+              <button class="mp-btn ${curSel === NUKE_KEY ? 'primary' : 'cyan'}" data-respawn-ac="${NUKE_KEY}" ${MP_STATE.nukeReady ? '' : 'disabled'}>F-35C NUKE 전술핵 출격</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mp-card" style="gap:8px;">
+          <div class="mp-row" style="justify-content:space-between;">
+            <span style="font-size:12.5px;font-weight:700;color:#7dff8a;">일반 전술기 교체 (세대 밸런스 준수)</span>
+            <div class="mp-row">
+              ${[
+                ['ALL', '전체'],
+                ['STRIKE', '전폭·공격 100%'],
+                ['MULTIROLE', '다목적 50%'],
+                ['FIGHTER', '제공·특수 7%'],
+              ].map(([k, lbl]) => `<button class="mp-btn ${MP_STATE.respawnRoleFilter === k ? 'cyan' : ''}" data-respawn-filter="${k}">${lbl}</button>`).join('')}
+            </div>
+          </div>
+          <div class="mp-ac-grid" style="max-height:220px;">
+            ${stdList.map((a) => `
+              <div class="mp-ac-item ${a.key === curSel ? 'sel' : ''}" data-respawn-ac="${escHtml(a.key)}">
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(a.name)}</span>
+                <span style="color:#8cc8d8;font-size:10px;white-space:nowrap;">${a.gen.toFixed(1)}G · ${escHtml(a.baseEff)}</span>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    modal.querySelectorAll('[data-respawn-ac]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        const acKey = btn.getAttribute('data-respawn-ac');
+        if (acKey) window.MP_NET.selectRespawnAircraft(acKey);
+      });
+    });
+    modal.querySelectorAll('[data-respawn-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        MP_STATE.respawnRoleFilter = btn.getAttribute('data-respawn-filter') || 'ALL';
+        renderRespawnOverlay();
+      });
+    });
   }
 
   function escHtml(s) {
@@ -965,19 +1508,20 @@
 
     if (MP_STATE.matchResult) {
       const mr = MP_STATE.matchResult;
+      const isConquestRes = !!(mr.match && mr.match.mode === 'CAPITAL_CONQUEST');
       const rows = (mr.scoreboard || []).map((r, i) => `
         <div class="mp-slot">
-          <span>#${i + 1} <b style="color:${r.team === 'BLUE' ? '#4da6ff' : r.team === 'RED' ? '#ff5c6c' : '#ffea55'}">${escHtml(r.callsign)}</b> (${escHtml(r.aircraft.toUpperCase())})</span>
-          <span>K:${r.kills} / D:${r.deaths} / A:${r.assists} · CAP:${r.capPts} · <b style="color:#7dff8a">${r.score} PT</b></span>
+          <span>#${i + 1} <b style="color:${r.team === 'BLUE' ? '#4da6ff' : r.team === 'RED' ? '#ff5c6c' : '#ffea55'}">${escHtml(r.callsign)}</b> · ${escHtml(r.aircraft.toUpperCase())}</span>
+          <span>K:${r.kills} / D:${r.deaths} / A:${r.assists}${isConquestRes ? ` · 기지피해 ${r.baseDmg || 0}` : ''} · 점령 ${r.capPts} · <b style="color:#7dff8a">${r.score} PT</b></span>
         </div>`).join('');
       bodyHtml = `
         <div class="mp-body" style="grid-template-columns:1fr;">
           <div class="mp-card">
-            <div class="mp-card-title">MATCH COMPLETE // ${escHtml((MODE_META[mr.match && mr.match.mode] || {}).name || 'MULTIPLAYER')}</div>
-            <div style="font-size:20px;font-weight:700;color:#7dff8a;padding:6px 0;">
+            <div class="mp-card-title">전투 결과 · ${escHtml((MODE_META[mr.match && mr.match.mode] || {}).name || '멀티플레이')}</div>
+            <div style="font-size:19px;font-weight:700;color:#7dff8a;padding:6px 0;">
               승리: ${escHtml(mr.winner)} — ${escHtml(mr.winReason)}
             </div>
-            <div style="display:flex;flex-direction:column;gap:6px;">${rows}</div>
+            <div style="display:flex;flex-direction:column;gap:6px;max-height:420px;overflow-y:auto;">${rows}</div>
             <div class="mp-row" style="margin-top:10px;">
               ${isHost ? '<button class="mp-btn primary" data-act="returnLobby">로비로 복귀 (재경기)</button>' : '<span class="mp-sub">호스트가 로비로 복귀하면 재경기할 수 있습니다.</span>'}
               <button class="mp-btn danger" data-act="leaveRoom">방 나가기</button>
@@ -985,69 +1529,75 @@
           </div>
         </div>`;
     } else if (!room) {
-      // Connection + Room Browser / Create Room screen
+      // Cloud-first Connection + Public Room Browser / Create Room screen
       const ipChips = (MP_STATE.localIps || []).map((item) => {
         const port = (isElectron || MP_STATE.hostingLan) ? (MP_STATE.hostPort || 41740) : (window.location.port || 3000);
         const addr = `${item.ip}:${port}`;
-        return `<span class="mp-chip" data-copy="${escHtml(addr)}" title="클릭하여 주소 복사">[${escHtml(item.kind)}] ${escHtml(addr)} 📋</span>`;
+        return `<span class="mp-chip" data-copy="${escHtml(addr)}" title="클릭하여 주소 복사">[${escHtml(item.kind)}] ${escHtml(addr)}</span>`;
       }).join('');
 
       const roomItems = (MP_STATE.roomList || []).length
         ? MP_STATE.roomList.map((r) => `
             <div class="mp-slot">
               <div>
-                <b style="color:#55d8ff">[${escHtml(r.roomId)}]</b> ${escHtml(r.name)}
-                <span class="mp-badge" style="color:#7dff8a;margin-left:6px;">${escHtml((MODE_META[r.mode] || {}).short || r.mode)}</span>
-                <div class="mp-sub">호스트: ${escHtml(r.hostCallsign)} · 인원 ${r.playerCount}/${r.maxPlayers}</div>
+                <b style="color:#55d8ff">${escHtml(r.roomId)}</b> · ${escHtml(r.name)}
+                <div class="mp-sub">
+                  ${escHtml((MODE_META[r.mode] || {}).short || r.mode)} · 호스트 ${escHtml(r.hostCallsign)} · ${r.playerCount}/${r.maxPlayers}명${r.status === 'PLAYING' ? ' · 교전 중(난입 가능)' : ' · 대기 중'}${r.botFill ? ' · AI 보충' : ''}
+                </div>
               </div>
-              <button class="mp-btn cyan" data-join="${escHtml(r.roomId)}">참가</button>
+              <button class="mp-btn cyan" data-join="${escHtml(r.roomId)}">${r.status === 'PLAYING' ? '난입 참가' : '참가'}</button>
             </div>`).join('')
-        : '<div class="mp-sub" style="padding:10px 0;">현재 열린 방이 없습니다. 새 방을 만들거나 호스트 방 코드를 입력하세요.</div>';
+        : '<div class="mp-sub" style="padding:10px 0;">현재 열린 공개 방이 없습니다. 왼쪽에서 새 방을 만들고 초대 링크를 공유하세요.</div>';
 
       bodyHtml = `
         <div class="mp-body">
           <div class="mp-card">
-            <div class="mp-card-title">1. 네트워크 연결 (LAN · VPN · 웹)</div>
-            <div class="mp-row">
-              <label style="font-size:12px;color:#9fc4b8;">콜사인</label>
-              <input id="mp-callsign" class="mp-input" style="width:150px;" value="${escHtml(MP_STATE.callsign)}" maxlength="18" />
-              <span class="mp-badge" style="color:${MP_STATE.connected ? '#7dff8a' : '#ffaa44'};">
-                ${MP_STATE.connected ? `연결됨 (${MP_STATE.pingMs}ms)` : (MP_STATE.connecting ? '연결 중...' : '미연결')}
-              </span>
+            <div class="mp-card-title">1. 파일럿 프로필 및 클라우드 서버</div>
+            <div class="mp-row" style="justify-content:space-between;">
+              <div class="mp-row">
+                <label style="font-size:12px;color:#9fc4b8;">콜사인</label>
+                <input id="mp-callsign" class="mp-input" style="width:155px;" value="${escHtml(MP_STATE.callsign)}" maxlength="18" />
+              </div>
+              <div class="mp-sub" style="color:${MP_STATE.connected ? '#7dff8a' : '#ffaa44'};font-weight:700;">
+                ${MP_STATE.connected ? `클라우드 서버 연결됨 · ${MP_STATE.pingMs}ms · 접속 ${MP_STATE.onlinePlayers}명` : (MP_STATE.connecting ? '클라우드 서버 연결 중...' : '서버 미연결')}
+              </div>
             </div>
-            <div class="mp-row">
-              <label style="font-size:12px;color:#9fc4b8;">서버 주소</label>
-              <input id="mp-ws-url" class="mp-input" style="flex:1;min-width:220px;" value="${escHtml(MP_STATE.wsUrl)}" placeholder="예: 26.x.x.x:41740 또는 현재 서버" />
-              <button class="mp-btn cyan" data-act="connect">연결</button>
-              <button class="mp-btn" data-act="useDefaultUrl">기본 서버</button>
-            </div>
-            ${isElectron ? `
-              <div class="mp-row" style="padding-top:4px;border-top:1px solid rgba(85,216,255,0.18);">
-                <button class="mp-btn ${MP_STATE.hostingLan ? 'danger' : 'primary'}" data-act="toggleLanHost">
-                  ${MP_STATE.hostingLan ? `LAN/VPN 호스트 중지 (:${MP_STATE.hostPort})` : 'LAN/VPN 호스트 서버 열기 (:41740)'}
-                </button>
-                <span class="mp-sub">${MP_STATE.hostingLan ? '같은 Wi-Fi·Radmin·Tailscale·Hamachi 친구에게 아래 IP를 공유하세요' : '방장은 먼저 호스트 서버를 열고, 참가자는 방장의 IP:41740을 입력해 연결하세요'}</span>
-              </div>` : `
-              <div class="mp-sub">같은 Wi-Fi/VPN에서 로컬 서버(<b>http://호스트IP:3000</b>)로 열거나, 같은 웹 주소에서 방 코드로 즉시 합류할 수 있습니다.</div>`}
-            ${ipChips ? `<div class="mp-row">${ipChips}</div>` : ''}
+            <div class="mp-sub">VPN·Radmin·동일 Wi-Fi 없이 현재 웹 서버에서 전 세계 누구나 방 코드나 초대 링크로 즉시 합류할 수 있습니다.</div>
 
-            <div class="mp-card-title" style="margin-top:8px;">2. 방 만들기 (4개 공식 모드)</div>
+            <div class="mp-card-title" style="margin-top:6px;">2. 방 만들기 (5개 공식 모드 · 공방전 최대 10v10)</div>
             <div class="mp-mode-grid">
               ${Object.entries(MODE_META).map(([k, m]) => `
-                <button class="mp-mode-card ${k === (MP_STATE._createMode || 'TDM') ? 'active' : ''}" data-create-mode="${k}">
-                  <div style="font-weight:700;color:#7dff8a;font-size:12px;">${escHtml(m.name)}</div>
+                <button class="mp-mode-card ${k === (MP_STATE._createMode || 'CAPITAL_CONQUEST') ? 'active' : ''}" data-create-mode="${k}" style="${k === 'CAPITAL_CONQUEST' ? 'grid-column:1 / -1;' : ''}">
+                  <div style="font-weight:700;color:${k === 'CAPITAL_CONQUEST' ? '#ffea55' : '#7dff8a'};font-size:12.5px;">${escHtml(m.name)}</div>
                   <div style="font-size:10.5px;color:#9ec2b8;margin-top:3px;">${escHtml(m.desc)}</div>
                 </button>`).join('')}
             </div>
             <div class="mp-row">
-              <button class="mp-btn primary" data-act="createRoom" ${MP_STATE.connected ? '' : 'disabled'}>새 방 만들기 (방 코드 생성)</button>
+              <button class="mp-btn primary" data-act="createRoom" ${MP_STATE.connected ? '' : 'disabled'}>새 방 만들기</button>
+              ${!MP_STATE.connected ? '<button class="mp-btn cyan" data-act="useDefaultUrl">클라우드 서버 재연결</button>' : ''}
             </div>
+
+            <details class="mp-adv">
+              <summary>고급 네트워크 설정 (커스텀 서버 주소 / 로컬 LAN 호스트)</summary>
+              <div class="mp-row" style="margin-top:8px;">
+                <input id="mp-ws-url" class="mp-input" style="flex:1;min-width:200px;" value="${escHtml(MP_STATE.wsUrl)}" placeholder="wss://your-server.onrender.com/ws/mp" />
+                <button class="mp-btn cyan" data-act="connect">연결</button>
+                <button class="mp-btn" data-act="useDefaultUrl">기본 서버</button>
+              </div>
+              ${isElectron ? `
+                <div class="mp-row" style="margin-top:6px;">
+                  <button class="mp-btn ${MP_STATE.hostingLan ? 'danger' : 'primary'}" data-act="toggleLanHost">
+                    ${MP_STATE.hostingLan ? `LAN 호스트 중지 (:${MP_STATE.hostPort})` : 'LAN 호스트 서버 열기 (:41740)'}
+                  </button>
+                </div>
+                ${ipChips ? `<div class="mp-row" style="margin-top:6px;">${ipChips}</div>` : ''}` : ''}
+            </details>
           </div>
 
           <div class="mp-card">
-            <div class="mp-card-title">3. 방 참가 (방 코드 / 열린 방 목록)</div>
+            <div class="mp-card-title">3. 공개 방 브라우저 및 코드 입장</div>
             <div class="mp-row">
-              <input id="mp-join-code" class="mp-input" style="width:140px;text-transform:uppercase;" placeholder="4자리 방 코드" maxlength="6" />
+              <input id="mp-join-code" class="mp-input" style="width:150px;text-transform:uppercase;" placeholder="방 코드 입력" maxlength="8" />
               <button class="mp-btn cyan" data-act="joinCode" ${MP_STATE.connected ? '' : 'disabled'}>코드로 입장</button>
               <button class="mp-btn" data-act="refreshRooms" ${MP_STATE.connected ? '' : 'disabled'}>새로고침</button>
             </div>
@@ -1055,15 +1605,15 @@
               ${roomItems}
             </div>
             <div class="mp-bal-box">
-              <b style="color:#55d8ff;">±0.5세대 자동 밸런스 규칙</b><br>
-              상대 팀(또는 FFA 타 참가자)의 <b>최대 세대 ±0.5세대</b> 이내 기체만 출격 가능합니다.<br>
-              예: 상대 최대 4.5G → 4.0G~5.0G 허용 · 5.0G vs 6.0G 차단
+              <b style="color:#55d8ff;">공방전(10v10) 핵심 규칙 요약</b><br>
+              중앙 레이더 사이트 방공망 파괴 + 공역 점령 시 적 본진 타격 해금 · 전폭·공격기 100% / 다목적기 50% / 제공기 7% 피해 · 아군 기지 20% 이하 전략폭격기(팀 1대), 5% 이하 린드부름(팀 1대), 무사망 공대공 8연킬 F-35C NUKE 해금
             </div>
           </div>
         </div>`;
     } else {
       // Inside Room Lobby
       const rules = room.rules || {};
+      const isConquest = rules.mode === 'CAPITAL_CONQUEST';
       const bal = room.balance || { ok: true, allowedRangeByPeer: {}, violations: [] };
       const myRange = (bal.allowedRangeByPeer && bal.allowedRangeByPeer[MP_STATE.peerId]) || [3.0, 7.0];
       const violSet = new Set((bal.violations || []).map((v) => v.peerId));
@@ -1071,36 +1621,42 @@
       const blueList = (room.players || []).filter((p) => p.team === 'BLUE');
       const redList = (room.players || []).filter((p) => p.team === 'RED');
       const allList = room.players || [];
+      const inviteUrl = getInviteUrlForRoom(room.roomId);
 
       const renderSlot = (p) => `
         <div class="mp-slot ${violSet.has(p.id) ? 'viol' : ''}">
-          <div>
+          <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
             <b>${p.id === room.hostId ? '★ ' : ''}${escHtml(p.callsign)}</b>
-            <span class="mp-badge" style="color:#55d8ff;margin-left:4px;">${escHtml(p.aircraft.toUpperCase())} · ${Number(p.gen).toFixed(1)}G</span>
-            ${violSet.has(p.id) ? '<span class="mp-badge" style="color:#ff5566;margin-left:4px;">세대 초과/미달</span>' : ''}
+            <span style="color:#55d8ff;margin-left:6px;font-size:11px;">${escHtml(p.aircraft.toUpperCase())} · ${Number(p.gen).toFixed(1)}G${isConquest ? ` · ${escHtml(getBaseDmgEfficiencyLabel(p.aircraft))}` : ''}</span>
+            ${violSet.has(p.id) ? '<span style="color:#ff5566;margin-left:6px;font-size:10.5px;">세대 초과</span>' : ''}
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
             <span style="font-size:10.5px;color:${p.pingMs < 60 ? '#7dff8a' : p.pingMs < 140 ? '#ffd24a' : '#ff6666'};">${p.pingMs || 0}ms</span>
-            <span class="mp-badge" style="color:${p.ready || p.id === room.hostId ? '#7dff8a' : '#889'};">${p.id === room.hostId ? 'HOST' : (p.ready ? 'READY' : 'WAIT')}</span>
+            <span style="font-size:10.5px;font-weight:700;color:${p.ready || p.id === room.hostId ? '#7dff8a' : '#889'};">${p.id === room.hostId ? 'HOST' : (p.ready ? 'READY' : 'WAIT')}</span>
           </div>
         </div>`;
 
-      const acList = getPlayableAircraftList().filter((a) => {
+      const acList = getPlayableAircraftList({ conquestStandard: isConquest }).filter((a) => {
         if (!MP_STATE.acSearch) return true;
         const q = MP_STATE.acSearch.toLowerCase();
-        return a.name.toLowerCase().includes(q) || a.key.toLowerCase().includes(q) || `${a.gen}g`.includes(q);
+        return a.name.toLowerCase().includes(q) || a.key.toLowerCase().includes(q) || `${a.gen}g`.includes(q) || a.role.toLowerCase().includes(q);
       });
 
       const balText = bal.ok
-        ? `✓ 세대 밸런스 충족 (내 허용 범위: ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G` + (isFfa ? ')' : ` · BLUE 최대 ${bal.blueMaxGen ? bal.blueMaxGen.toFixed(1) + 'G' : '-'} / RED 최대 ${bal.redMaxGen ? bal.redMaxGen.toFixed(1) + 'G' : '-'})`)
-        : `⚠ 세대 밸런스 위반 (±0.5G 초과): ${(bal.violations || []).map((v) => `${v.callsign}(${v.gen.toFixed(1)}G → 허용 ${v.allowedMin.toFixed(1)}~${v.allowedMax.toFixed(1)}G)`).join(', ')}`;
+        ? `세대 밸런스 충족 · 허용 범위 ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G` + (isFfa ? '' : ` · BLUE 최대 ${bal.blueMaxGen ? bal.blueMaxGen.toFixed(1) + 'G' : '-'} / RED 최대 ${bal.redMaxGen ? bal.redMaxGen.toFixed(1) + 'G' : '-'}`)
+        : `세대 밸런스 위반 (±0.5G 초과): ${(bal.violations || []).map((v) => `${v.callsign}(${v.gen.toFixed(1)}G → 허용 ${v.allowedMin.toFixed(1)}~${v.allowedMax.toFixed(1)}G)`).join(', ')}`;
+
+      const maxOpts = isConquest ? [4, 8, 12, 16, 20] : [2, 4, 6, 8];
 
       bodyHtml = `
         <div class="mp-body">
           <div class="mp-card">
-            <div class="mp-card-title" style="display:flex;justify-content:space-between;align-items:center;">
-              <span>방 코드: <b style="color:#55d8ff;font-size:15px;">${escHtml(room.roomId)}</b> · ${escHtml((MODE_META[rules.mode] || {}).name || rules.mode)}</span>
-              <button class="mp-btn" data-copy="${escHtml(room.roomId)}">코드 복사 📋</button>
+            <div class="mp-card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>방 코드 <b style="color:#55d8ff;font-size:15px;">${escHtml(room.roomId)}</b> · ${escHtml((MODE_META[rules.mode] || {}).name || rules.mode)}</span>
+              <div class="mp-row">
+                <button class="mp-btn cyan" data-copy="${escHtml(inviteUrl)}">초대 링크 복사</button>
+                <button class="mp-btn" data-copy="${escHtml(room.roomId)}">코드 복사</button>
+              </div>
             </div>
 
             ${room.status === 'COUNTDOWN' ? `<div class="mp-toast">출격 카운트다운: ${(room.countdownT || 0).toFixed(1)}초...</div>` : ''}
@@ -1112,20 +1668,24 @@
                   ${Object.entries(MODE_META).map(([k, m]) => `<option value="${k}" ${rules.mode === k ? 'selected' : ''}>${escHtml(m.name)}</option>`).join('')}
                 </select>
                 <select id="mp-rule-max" class="mp-select">
-                  ${[2, 4, 6, 8].map((n) => `<option value="${n}" ${rules.maxPlayers === n ? 'selected' : ''}>최대 ${n}명 (${n / 2}v${n / 2})</option>`).join('')}
+                  ${maxOpts.map((n) => `<option value="${n}" ${rules.maxPlayers === n ? 'selected' : ''}>최대 ${n}명 (${n / 2}v${n / 2})</option>`).join('')}
                 </select>
-                ${(rules.mode === 'TDM' || rules.mode === 'FFA') ? `
+                ${isConquest ? `
+                  <select id="mp-rule-basehp" class="mp-select">
+                    ${[8000, 12000, 18000].map((h) => `<option value="${h}" ${(rules.baseMaxHp || 12000) === h ? 'selected' : ''}>본진 내구도 ${h.toLocaleString()}</option>`).join('')}
+                  </select>` : (rules.mode === 'TDM' || rules.mode === 'FFA') ? `
                   <select id="mp-rule-kills" class="mp-select">
                     ${[5, 10, 15, 25].map((k) => `<option value="${k}" ${rules.targetKills === k ? 'selected' : ''}>목표 ${k}킬</option>`).join('')}
                   </select>` : `
                   <select id="mp-rule-tickets" class="mp-select">
                     ${[10, 16, 24, 36].map((t) => `<option value="${t}" ${rules.startTickets === t ? 'selected' : ''}>티켓 ${t}장</option>`).join('')}
                   </select>`}
-                <select id="mp-rule-dist" class="mp-select">
-                  <option value="8" ${rules.startDistKm === 8 ? 'selected' : ''}>WVR 8km</option>
-                  <option value="24" ${rules.startDistKm === 24 ? 'selected' : ''}>BVR 24km</option>
-                  <option value="50" ${rules.startDistKm === 50 ? 'selected' : ''}>장거리 50km</option>
-                </select>
+                ${!isConquest ? `
+                  <select id="mp-rule-dist" class="mp-select">
+                    <option value="8" ${rules.startDistKm === 8 ? 'selected' : ''}>WVR 8km</option>
+                    <option value="24" ${rules.startDistKm === 24 ? 'selected' : ''}>BVR 24km</option>
+                    <option value="50" ${rules.startDistKm === 50 ? 'selected' : ''}>장거리 50km</option>
+                  </select>` : ''}
                 <select id="mp-rule-terrain" class="mp-select">
                   <option value="FLAT" ${rules.terrain === 'FLAT' ? 'selected' : ''}>평지·해상</option>
                   <option value="MOUNTAIN" ${rules.terrain === 'MOUNTAIN' ? 'selected' : ''}>산악</option>
@@ -1135,24 +1695,24 @@
                   <input id="mp-rule-bot" type="checkbox" ${rules.botFill ? 'checked' : ''} /> 빈 슬롯 AI 보충
                 </label>
               </div>` : `
-              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 거리 ${rules.startDistKm}km · 지형 ${rules.terrain}</div>`}
+              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · 지형 ${rules.terrain}</div>`}
 
             ${isFfa ? `
-              <div style="display:flex;flex-direction:column;gap:6px;">
+              <div class="mp-team-scroll">
                 <div class="mp-sub" style="color:#ffea55;">FFA 참가자 (${allList.length}/${rules.maxPlayers})</div>
                 ${allList.map(renderSlot).join('')}
               </div>` : `
               <div class="mp-team-grid">
-                <div style="display:flex;flex-direction:column;gap:6px;">
+                <div class="mp-team-scroll">
                   <div class="mp-row" style="justify-content:space-between;">
-                    <b style="color:#4da6ff;">BLUE SQUADRON (${blueList.length})</b>
+                    <b style="color:#4da6ff;">BLUE 편대 (${blueList.length}/${Math.ceil(rules.maxPlayers / 2)})</b>
                     <button class="mp-btn blue" data-team="BLUE">BLUE 이동</button>
                   </div>
                   ${blueList.map(renderSlot).join('') || '<div class="mp-sub">대기 중...</div>'}
                 </div>
-                <div style="display:flex;flex-direction:column;gap:6px;">
+                <div class="mp-team-scroll">
                   <div class="mp-row" style="justify-content:space-between;">
-                    <b style="color:#ff5c6c;">RED SQUADRON (${redList.length})</b>
+                    <b style="color:#ff5c6c;">RED 편대 (${redList.length}/${Math.ceil(rules.maxPlayers / 2)})</b>
                     <button class="mp-btn red" data-team="RED">RED 이동</button>
                   </div>
                   ${redList.map(renderSlot).join('') || '<div class="mp-sub">대기 중...</div>'}
@@ -1161,16 +1721,17 @@
 
             <div class="mp-row" style="margin-top:auto;padding-top:8px;border-top:1px solid rgba(110,175,165,0.2);">
               ${isHost
-                ? `<button class="mp-btn primary" data-act="launch" ${bal.ok ? '' : 'disabled'}>출격 (LAUNCH)</button>`
-                : `<button class="mp-btn ${me && me.ready ? 'danger' : 'primary'}" data-act="toggleReady" ${bal.ok || (me && me.ready) ? '' : 'disabled'}>${me && me.ready ? '준비 취소' : '출격 준비 (READY)'}</button>`}
+                ? `<button class="mp-btn primary" data-act="launch" ${bal.ok ? '' : 'disabled'}>출격 시작</button>`
+                : `<button class="mp-btn ${me && me.ready ? 'danger' : 'primary'}" data-act="toggleReady" ${bal.ok || (me && me.ready) ? '' : 'disabled'}>${me && me.ready ? '준비 취소' : '출격 준비'}</button>`}
               <button class="mp-btn danger" data-act="leaveRoom">방 나가기</button>
             </div>
           </div>
 
           <div class="mp-card">
-            <div class="mp-card-title">기체 선택 (허용 세대: ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G)</div>
+            <div class="mp-card-title">기체 선택 · 허용 ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G</div>
+            ${isConquest ? '<div class="mp-sub">폭격기(20%↓)·린드부름(5%↓)·F-35C NUKE(무사망 8연킬)는 교전 중 조건 달성 시 리스폰 화면에서 탑승합니다.</div>' : ''}
             <div class="mp-row">
-              <input id="mp-ac-search" class="mp-input" style="flex:1;" placeholder="기체 검색 (예: F-22, X-02S, 4.5g)..." value="${escHtml(MP_STATE.acSearch)}" />
+              <input id="mp-ac-search" class="mp-input" style="flex:1;" placeholder="기체·역할 검색 (예: F-15E, A-10, STRIKE, 4.5g)..." value="${escHtml(MP_STATE.acSearch)}" />
               <button class="mp-btn cyan" data-act="syncHangarAc">격납고 기체 가져오기</button>
             </div>
             <div class="mp-ac-grid">
@@ -1179,7 +1740,7 @@
                 const selCls = a.key === MP_STATE.selectedAc ? 'sel' : '';
                 return `<div class="mp-ac-item ${selCls} ${ok ? '' : 'blocked'}" data-ac="${escHtml(a.key)}" title="${ok ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외'}">
                   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(a.name)}</span>
-                  <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;">${a.gen.toFixed(1)}G</span>
+                  <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;white-space:nowrap;">${a.gen.toFixed(1)}G${isConquest ? ` · ${escHtml(a.baseEff)}` : ''}</span>
                 </div>`;
               }).join('')}
             </div>
@@ -1199,8 +1760,8 @@
     modal.innerHTML = `
       <div class="mp-hdr">
         <div>
-          <div class="mp-title">THE UNSUNG ACE // LAN · VPN MULTIPLAYER (1v1 ~ 4v4)</div>
-          <div class="mp-sub">TDM · 티켓전 · FFA/1v1 · 공중 점령전(A·B·C) · 상대 최대 세대 ±0.5세대 자동 밸런스</div>
+          <div class="mp-title">THE UNSUNG ACE 온라인 멀티플레이</div>
+          <div class="mp-sub">공방전 (최대 10v10) · TDM · 티켓전 · FFA · 공중 점령전 · 클라우드 실시간 서버</div>
         </div>
         <div class="mp-row">
           ${MP_STATE.connected ? '<button class="mp-btn" data-act="disconnect">연결 해제</button>' : ''}
@@ -1287,6 +1848,7 @@
     const pushRules = () => {
       const mEl = document.getElementById('mp-rule-mode');
       const maxEl = document.getElementById('mp-rule-max');
+      const bHpEl = document.getElementById('mp-rule-basehp');
       const kEl = document.getElementById('mp-rule-kills');
       const tEl = document.getElementById('mp-rule-tickets');
       const dEl = document.getElementById('mp-rule-dist');
@@ -1296,6 +1858,7 @@
         type: 'room:update_rules',
         mode: mEl ? mEl.value : undefined,
         maxPlayers: maxEl ? Number(maxEl.value) : undefined,
+        baseMaxHp: bHpEl ? Number(bHpEl.value) : undefined,
         targetKills: kEl ? Number(kEl.value) : undefined,
         startTickets: tEl ? Number(tEl.value) : undefined,
         startDistKm: dEl ? Number(dEl.value) : undefined,
@@ -1303,7 +1866,7 @@
         botFill: botEl ? !!botEl.checked : undefined,
       });
     };
-    ['mp-rule-mode', 'mp-rule-max', 'mp-rule-kills', 'mp-rule-tickets', 'mp-rule-dist', 'mp-rule-terrain', 'mp-rule-bot'].forEach((id) => {
+    ['mp-rule-mode', 'mp-rule-max', 'mp-rule-basehp', 'mp-rule-kills', 'mp-rule-tickets', 'mp-rule-dist', 'mp-rule-terrain', 'mp-rule-bot'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', pushRules);
     });
@@ -1458,7 +2021,7 @@
   };
 
   window.isMultiplayerModalOpen = function () {
-    return !!MP_STATE.open;
+    return !!(MP_STATE.open || MP_STATE.respawnOpen);
   };
 
   window.addEventListener('keydown', (e) => {
@@ -1468,4 +2031,15 @@
       e.stopPropagation();
     }
   });
+
+  // Auto-open cloud multiplayer modal if the page was opened via a shareable ?room=XXXXX invite link
+  if (MP_STATE.pendingInviteCode && typeof window !== 'undefined') {
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        if (MP_STATE.pendingInviteCode && !MP_STATE.inMatch) {
+          window.openMultiplayerModal();
+        }
+      }, 350);
+    });
+  }
 })();
