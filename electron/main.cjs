@@ -12,12 +12,18 @@ const {
   isAllowedLoopbackOrigin,
   listSafeBgmFiles,
 } = require('./security.cjs');
+const {
+  startStandaloneLanHost,
+  listLocalNetworkAddresses,
+} = require('./mp-server.cjs');
 
 const PREFERRED_LOOPBACK_PORT = 41739;
+const DEFAULT_MP_HOST_PORT = 41740;
 const BGM_ROUTE_PREFIX = '/__desktop_bgm__/';
 
 let mainWindow = null;
 let localServer = null;
+let mpHostServer = null;
 let allowedOrigin = '';
 let desktopConfig = {
   windowBounds: {width: 1440, height: 900, maximized: false},
@@ -297,6 +303,52 @@ function registerIpcHandlers() {
     const err = await shell.openPath(desktopConfig.bgmFolderPath);
     return {ok: err === ''};
   });
+
+  ipcMain.handle('desktop:mp-get-local-ips', () => ({
+    localIps: listLocalNetworkAddresses(),
+    hosting: Boolean(mpHostServer),
+    port: mpHostServer ? mpHostServer.port : DEFAULT_MP_HOST_PORT,
+  }));
+
+  ipcMain.handle('desktop:mp-host-start', async (_event, reqPort) => {
+    const port = Number.isInteger(reqPort) && reqPort >= 1024 && reqPort <= 65535 ? reqPort : DEFAULT_MP_HOST_PORT;
+    if (mpHostServer) {
+      return {
+        ok: true,
+        hosting: true,
+        port: mpHostServer.port,
+        localIps: listLocalNetworkAddresses(),
+      };
+    }
+    try {
+      mpHostServer = await startStandaloneLanHost(port);
+      return {
+        ok: true,
+        hosting: true,
+        port: mpHostServer.port,
+        localIps: mpHostServer.localIps,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        hosting: false,
+        error: err && err.message ? String(err.message) : 'LAN 호스트 서버 시작 실패',
+        localIps: listLocalNetworkAddresses(),
+      };
+    }
+  });
+
+  ipcMain.handle('desktop:mp-host-stop', async () => {
+    if (mpHostServer) {
+      try {
+        await mpHostServer.close();
+      } catch {
+        // ignore close error
+      }
+      mpHostServer = null;
+    }
+    return {ok: true, hosting: false, localIps: listLocalNetworkAddresses()};
+  });
 }
 
 function createMainWindow(startUrl) {
@@ -449,6 +501,10 @@ if (!gotSingleInstanceLock) {
   });
 
   app.on('window-all-closed', () => {
+    if (mpHostServer) {
+      void mpHostServer.close();
+      mpHostServer = null;
+    }
     if (localServer) {
       localServer.close();
       localServer = null;

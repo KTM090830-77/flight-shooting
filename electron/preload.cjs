@@ -13,6 +13,9 @@ const desktopApp = Object.freeze({
   scanBgmFolder: () => ipcRenderer.invoke('desktop:scan-bgm-folder'),
   clearBgmFolder: () => ipcRenderer.invoke('desktop:clear-bgm-folder'),
   openBgmFolder: () => ipcRenderer.invoke('desktop:open-bgm-folder'),
+  mpGetLocalIps: () => ipcRenderer.invoke('desktop:mp-get-local-ips'),
+  mpHostStart: (port) => ipcRenderer.invoke('desktop:mp-host-start', port),
+  mpHostStop: () => ipcRenderer.invoke('desktop:mp-host-stop'),
   onFullscreenChange: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, isFullscreen) => callback(Boolean(isFullscreen));

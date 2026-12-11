@@ -109,8 +109,10 @@ test('All 49 aircraft have complete data, profiles, 3D models, 4-gen tags, and 5
     }
   }
 
-  // Every aircraft in AIRCRAFT must belong to TECH_TREE_AIRCRAFT with valid generation index 0..4 (3G..6G)
+  // Every regular aircraft in AIRCRAFT must belong to TECH_TREE_AIRCRAFT with valid generation index 0..5 (special auto-unlock bm335 is intentionally outside the tech tree)
+  assert.equal(TECH_TREE_AIRCRAFT.bm335, undefined, 'bm335 must NOT appear in TECH_TREE_AIRCRAFT (auto-unlock special aircraft)');
   for (const k of allAcKeys) {
+    if (k === 'bm335') continue;
     const node = TECH_TREE_AIRCRAFT[k];
     assert.ok(node, `TECH_TREE_AIRCRAFT missing entry for ${k}`);
     assert.ok(node.genIdx >= 0 && node.genIdx <= 5, `${k} invalid genIdx ${node.genIdx}`);
@@ -134,12 +136,12 @@ test('All 49 aircraft have complete data, profiles, 3D models, 4-gen tags, and 5
   assert.ok(WPN_FLAVOR.pl12, 'WPN_FLAVOR.pl12 missing');
 });
 
-test('Fresh Tech Tree starts with 13 role-line 3rd-gen starters and supports free-choice KP spending', () => {
+test('Fresh Tech Tree starts with 16 role-line 3rd-gen starters and supports free-choice KP spending', () => {
   const { ctx, ev } = createGameSandbox(false);
   ctx.loadTechTree();
   assert.equal(ev('TECH_TREE_CFG.enabled'), true);
 
-  const starters = ['f4e', 'a7d', 'f8e', 'a4m', 'mig21', 'su17m4', 'yak38m', 'kf5e', 'mirage3', 'jaguar', 'harrier_gr3', 'j7e', 'q5e'];
+  const starters = ['f4e', 'a7d', 'f8e', 'a4m', 'mig21', 'su17m4', 'yak38m', 'kf5e', 'mirage3', 'jaguar', 'harrier_gr3', 'j35j', 'j7e', 'q5e', 'f4ej_kai', 'f1_jp'];
   for (const k of starters) {
     assert.equal(ctx.isTreeAircraftUnlocked(k), true, `3rd-gen starter ${k} should be unlocked`);
   }
@@ -463,10 +465,10 @@ test('Legacy mastery and clears migrate into initial Nation KP once and remain i
   assert.deepEqual({ ...ev<Record<string, number>>('TECH_TREE_STATE.kp') }, snapshot);
 });
 
-test('All 83 aircraft define a valid real-world datalink standard and honor interoperability matrix', () => {
+test('All 106 aircraft define a valid real-world datalink standard and honor interoperability matrix', () => {
   const { ev } = createGameSandbox(true);
   const allKeys = ev<string[]>('Object.keys(AIRCRAFT)');
-  assert.equal(allKeys.length, 83, 'Should have 83 playable aircraft');
+  assert.equal(allKeys.length, 106, 'Should have 106 playable aircraft');
   const validStds = new Set(['NONE', 'LINK16', 'TKS2', 'JIDS', 'OMNI']);
 
   for (const k of allKeys) {
@@ -696,7 +698,7 @@ test('Real-world missile additions and 49-aircraft spec/loadout/radar/MAWS audit
   }
 
   // Real-world aircraft spec & loadout corrections
-  assert.equal(RADAR_PROFILE.f15.radar, 'AN/APG-70', 'F-15E uses AN/APG-70 radar');
+  assert.equal(RADAR_PROFILE.f15.radar, 'AN/APG-63(V)1', 'F-15C Eagle uses AN/APG-63(V)1 radar');
   assert.equal(!!AIRCRAFT.rafale.maws, true, 'Rafale must have SPECTRA MAWS');
 
   // Su-27S Flanker-B: no R-77/ARH; slot 2 only carries long-range IR R-27ET (alongside R-27ER + R-73)
@@ -845,8 +847,8 @@ test('All 49 aircraft have dedicated custom pylon schemas, Tech Tree gating, and
 
   // Verify dedicated station counts for all 14 newly added aircraft (no generic 4-slot fallback)
   const expectedCounts: Record<string, number> = {
-    f4e: 9, mig21: 5, su75: 7, mirage3: 5, m2000: 9, f35a_eur: 10, j7e: 5,
-    kf5e: 7, fa50: 7, kf16u: 9, f15k: 9, f15k_upg: 9, j10c: 9, j16: 11,
+    f4e: 11, mig21: 5, su75: 7, mirage3: 5, m2000: 9, f35a_eur: 10, j7e: 5,
+    kf5e: 7, fa50: 7, kf16u: 9, f15k: 11, f15k_upg: 11, j10c: 9, j16: 11,
   };
   for (const [k, cnt] of Object.entries(expectedCounts)) {
     const schema = ctx.getPylonSchema(AIRCRAFT[k], 1);
@@ -952,10 +954,10 @@ test('2-tier era scaling adjusts SAM, AAG, and Naval Fleet profiles by unlocked 
   assert.equal(ctx.resolveShipProfileForWorld(W1m4), null);
 });
 
-test('All 83 aircraft define valid 6-class roles, explicit energy profiles, gun ballistics, and authentic system parity', () => {
+test('All 106 aircraft define valid 6-class roles, explicit energy profiles, gun ballistics, and authentic system parity', () => {
   const { ev } = createGameSandbox(false);
   const allKeys = ev<string[]>('Object.keys(AIRCRAFT)');
-  assert.equal(allKeys.length, 83, 'Should have 83 playable aircraft');
+  assert.equal(allKeys.length, 106, 'Should have 106 playable aircraft');
 
   const validRoles = new Set(['FIGHTER', 'MULTIROLE', 'STRIKE', 'ATTACK', 'BOMBER', 'SPECIAL']);
   for (const k of allKeys) {
@@ -981,12 +983,12 @@ test('All 83 aircraft define valid 6-class roles, explicit energy profiles, gun 
     }
   }
 
-  // TFR 16-aircraft authentic list (+F-15E, Tornado IDS/GR.4)
-  const expectedTfr = ['su24', 'su34', 'b1b', 'f15', 'f15e', 'f15ex', 'f15k', 'f15k_upg', 'rafale', 'rafale_f5', 'tornado_ids', 'tornado_gr4', 'x40', 'cfa44', 'pwmk1', 'adfx02'];
+  // TFR authentic strike/penetrator list (F-15E Strike Eagle has TFR; F-15C Eagle air-superiority fighter does not)
+  const expectedTfr = ['su24', 'su34', 'b1b', 'f15e', 'f15ex', 'f15k', 'f15k_upg', 'rafale', 'rafale_f5', 'tornado_ids', 'tornado_gr4', 'x40', 'cfa44', 'pwmk1', 'adfx02'];
   for (const k of expectedTfr) {
     assert.equal(ev(`hasTfrSystem('${k}')`), true, `${k} must support TFR`);
   }
-  for (const k of ['f4e', 'f16', 'mig21', 'mirage3', 'j7e', 'su25sm3', 'mig31']) {
+  for (const k of ['f4e', 'f15', 'f16', 'mig21', 'mirage3', 'j7e', 'su25sm3', 'mig31']) {
     assert.equal(ev(`hasTfrSystem('${k}')`), false, `${k} must not have TFR`);
   }
 
@@ -996,18 +998,20 @@ test('All 83 aircraft define valid 6-class roles, explicit energy profiles, gun 
   }
   assert.equal(ev(`isAttackAc('f16')`), false);
 
-  // CCRP bombers & modern strike fighters / SVP-24 attacker
-  for (const k of ['tu22', 'b1b', 'su24', 'su34', 'f15', 'f15ex', 'f15k', 'f15k_upg', 'j16', 'su25sm3']) {
+  // CCRP bombers & modern strike fighters / SVP-24 attacker (F-15E yes, F-15C no)
+  for (const k of ['tu22', 'b1b', 'su24', 'su34', 'f15e', 'f15ex', 'f15k', 'f15k_upg', 'j16', 'su25sm3']) {
     assert.equal(ev(`isCcrpBomberAc('${k}')`), true, `${k} must support CCRP`);
   }
+  assert.equal(ev(`isCcrpBomberAc('f15')`), false);
   assert.equal(ev(`isCcrpBomberAc('f4e')`), false);
   assert.equal(ev(`isCcrpBomberAc('mig21')`), false);
 
-  // Authentic TGP pod coverage
-  for (const k of ['a10', 'f15', 'f15k', 'f15ex', 'su34', 'j16', 'rafale', 'f35c', 'f35a_eur', 'f16v', 'kf16u', 'su25sm3']) {
+  // Authentic TGP pod coverage (F-15E Strike Eagle yes, F-15C Eagle no)
+  for (const k of ['a10', 'f15e', 'f15k', 'f15ex', 'su34', 'j16', 'rafale', 'f35c', 'f35a_eur', 'f16v', 'kf16u', 'su25sm3']) {
     assert.equal(ev(`Boolean(AIRCRAFT['${k}'].hasTgp)`), true, `${k} must have TGP`);
     assert.ok(ev<string>(`AIRCRAFT['${k}'].tgpName || ''`).length > 0, `${k} must have real tgpName`);
   }
+  assert.equal(ev(`Boolean(AIRCRAFT['f15'].hasTgp)`), false, 'F-15C Eagle must not have strike TGP');
 
   // Internal bays, zero control lag, B-1B supersonic bonus, and digital FBW RSS
   assert.equal(ev(`STORES.internalAc.includes('f35a_eur')`), true);
@@ -1475,10 +1479,10 @@ test('Part A: Flown-aircraft matching, per-wave stealth <=1 & non-stealth/KF-21 
   assert.equal(boss6Res.genDelta, 2);
   assert.equal(boss6Res.kp, 8);
 
-  // Mission Clear Bonus KP: M1-3 = +6, M4-6 = +8, SP1-6 = +12, Training/Arena = 0
-  assert.equal(ctx.getMissionClearKpBonus({ mission: 1 }), 6);
-  assert.equal(ctx.getMissionClearKpBonus({ mission: 4 }), 8);
-  assert.equal(ctx.getMissionClearKpBonus({ mission: 9 }), 12);
+  // Mission Clear Bonus KP: M1-3 = +10, M4-6 (incl. 5.5/5.6/6.5) = +14, SP1-6 = +20, Training/Arena = 0
+  assert.equal(ctx.getMissionClearKpBonus({ mission: 1 }), 10);
+  assert.equal(ctx.getMissionClearKpBonus({ mission: 4 }), 14);
+  assert.equal(ctx.getMissionClearKpBonus({ mission: 9 }), 20);
   assert.equal(ctx.getMissionClearKpBonus({ mission: 1, isTraining: true }), 0);
   assert.equal(ctx.getMissionClearKpBonus({ mission: 1, isArena: true }), 0);
 });
@@ -1616,7 +1620,7 @@ test('Part C: Gun RoF & role DPS audit, Magic 2 rework, F-15K exclusive SLAM-ER 
   assert.equal(mitl.retargetUsed, 2);
 });
 
-test('Part D: All fictional aircraft are 6th-gen (6.0), 4 real-world 6G fighters exist (USA/CHN/RUS/EUR), and NO Korean 6G exists', () => {
+test('Part D: All fictional aircraft are 6th-gen (6.0), 9 real-world 6G aircraft exist (USA/CHN/RUS/EUR x2 + ROK x1)', () => {
   const { ctx, ev } = createGameSandbox(false);
   const AIRCRAFT = ev('AIRCRAFT');
   const TECH_TREE_AIRCRAFT = ev('TECH_TREE_AIRCRAFT');
@@ -1628,7 +1632,13 @@ test('Part D: All fictional aircraft are 6th-gen (6.0), 4 real-world 6G fighters
     assert.equal(ctx.getAircraftGenNum(k), 6.0, `${k} must have genNum 6.0`);
   }
 
-  const real6g: Record<string, string> = { f47: 'usa', j50: 'chn', pakdp: 'rus', gcap: 'eur' };
+  const real6g: Record<string, string> = {
+    f47: 'usa', faxx: 'usa',
+    j50: 'chn', j36: 'chn',
+    pakdp: 'rus', pakda: 'rus',
+    gcap: 'eur', fcas: 'eur',
+    kfxx: 'rok',
+  };
   for (const [k, nat] of Object.entries(real6g)) {
     assert.ok(AIRCRAFT[k], `AIRCRAFT.${k} must exist`);
     assert.equal(TECH_TREE_AIRCRAFT[k].nation, nat);
@@ -1640,7 +1650,8 @@ test('Part D: All fictional aircraft are 6th-gen (6.0), 4 real-world 6G fighters
   assert.equal(AIRCRAFT.f47.loadouts[0].aim120Type, 'aim260');
 
   const rok6g = Object.values(TECH_TREE_AIRCRAFT).filter((n: any) => n.nation === 'rok' && (n.gen === '6' || n.genIdx >= 4));
-  assert.equal(rok6g.length, 0, 'ROK must NOT have a 6th-gen fighter (KF-21 B3 remains ROK top tier)');
+  assert.equal(rok6g.length, 1, 'ROK must have exactly 1 6th-gen aircraft (KF-XX)');
+  assert.equal((rok6g[0] as any).key, 'kfxx');
 });
 
 test('Su-47 Berkut: Russia 4.5G fighter chain (Su-33->Su-47->Su-75->PAK-DP), internal bay kept, NO stealth, 3D model & WPN_FLAVOR', () => {
@@ -1684,7 +1695,7 @@ test('Su-47 Berkut: Russia 4.5G fighter chain (Su-33->Su-47->Su-75->PAK-DP), int
   assert.ok(/「[^」]+\([^)]+\)」/.test(fl.lines[fl.lines.length - 1]), 'OLS-30 WPN_FLAVOR must end with translated nickname');
 });
 
-test('10-Planform Wing Aerodynamics covers all 83 aircraft (F-15 & F-16 as TAILED_DELTA) and swing-wing defaults to AUTO', () => {
+test('10-Planform Wing Aerodynamics covers all 106 aircraft (F-15 & F-16 as TAILED_DELTA) and swing-wing defaults to AUTO', () => {
   const { ctx, ev } = createGameSandbox(false);
   const AIRCRAFT = ev('AIRCRAFT');
   const WING_PLANFORM_TYPES = ev('WING_PLANFORM_TYPES');
@@ -1692,7 +1703,7 @@ test('10-Planform Wing Aerodynamics covers all 83 aircraft (F-15 & F-16 as TAILE
 
   assert.equal(Object.keys(WING_PLANFORM_TYPES).length, 10, 'Must define exactly 10 wing planform types');
   const allKeys = Object.keys(AIRCRAFT);
-  assert.equal(allKeys.length, 83);
+  assert.equal(allKeys.length, 106);
   for (const k of allKeys) {
     const tid = AIRCRAFT_WING_TYPE[k];
     assert.ok(tid && WING_PLANFORM_TYPES[tid], `${k} must map to a valid wing planform`);
@@ -2020,7 +2031,7 @@ test('8 Signature Maneuver Training Drills cover all 57 aircraft, preserve selec
   })()`);
 
   assert.equal(summary.specCount, 8, 'Must define exactly 8 signature maneuver specs');
-  assert.equal(summary.totalAc, 83);
+  assert.equal(summary.totalAc, 106);
   assert.deepEqual([...summary.unmapped], [], 'Every single playable aircraft must map to a valid 3-stage signature maneuver');
   assert.equal(summary.iconicMap.su27, 'SIG_COBRA');
   assert.equal(summary.iconicMap.su35, 'SIG_COBRA');
@@ -2117,8 +2128,8 @@ test('18 new role-diversified aircraft, 13 free starters, swimlanes, China carri
     };
   })()`);
 
-  assert.equal(audit.totalAc, 83);
-  assert.equal(audit.starterKeys.length, 13, 'Must have exactly 13 free 3G role-line starters');
+  assert.equal(audit.totalAc, 106);
+  assert.equal(audit.starterKeys.length, 16, 'Must have exactly 16 free 3G role-line starters');
   assert.deepEqual([...audit.collisions], [], 'Tech Tree grid must have zero (col, row) collisions');
   assert.deepEqual([...audit.missingSwimlanes], [], 'All 5 nations must define TECH_TREE_SWIMLANES');
   assert.equal(audit.f18Gen, '4.5', 'F/A-18E/F Super Hornet must be classified as 4.5G');
@@ -2126,7 +2137,7 @@ test('18 new role-diversified aircraft, 13 free starters, swimlanes, China carri
   assert.deepEqual([...audit.j15tPrereq], ['j15']);
   assert.equal(audit.j20Mode, 'ANY');
   assert.ok([...audit.j20Prereq].includes('j15t') && [...audit.j20Prereq].includes('j16'));
-  assert.equal(audit.rokCount, 8, 'ROK remains Air Force-only with 8 aircraft');
+  assert.equal(audit.rokCount, 9, 'ROK remains Air Force-only with 9 aircraft (including 6G KF-XX)');
   assert.equal(audit.rokCarrierCount, 0, 'ROK has zero carrier aircraft');
   assert.equal(audit.aim54Exists, true, 'AIM-54C Phoenix must exist in WPN and USA weapons tree');
   assert.equal(audit.a6eGun, 0, 'A-6E Intruder must be gunless');
@@ -2612,7 +2623,7 @@ test('F-35C(Nuke) isolates Mission 5.5 EAM B61-12 from general-combat JDAM-guide
   assert.equal(res.waveIsTactical, true, 'B61-13 detonation must spawn tactical W.nukeWave VFX');
 });
 
-test('All 83 AC_FLAVOR encyclopedia entries obey Ace Combat prose, <=2 acronym parens, translated nickname, and zero-meta-jargon standards', () => {
+test('All 84 AC_FLAVOR encyclopedia entries obey Ace Combat prose, <=2 acronym parens, translated nickname, and zero-meta-jargon standards', () => {
   const { ev } = createGameSandbox(false);
   const audit = ev<{
     totalAc: number;
@@ -2669,7 +2680,7 @@ test('All 83 AC_FLAVOR encyclopedia entries obey Ace Combat prose, <=2 acronym p
     return { totalAc: allKeys.length, missing, thin, tooManyParens, missingNickname, hasMeta, wpnErrors };
   })()`);
 
-  assert.equal(audit.totalAc, 83);
+  assert.equal(audit.totalAc, 106);
   assert.deepEqual([...audit.missing], [], 'Every aircraft must have an AC_FLAVOR entry');
   assert.deepEqual([...audit.thin], [], 'Every AC_FLAVOR entry must have >=5 prose sentences');
   assert.deepEqual([...audit.tooManyParens], [], 'Every AC_FLAVOR entry may contain at most 2 outer acronym parentheses outside 「...」');
@@ -3031,11 +3042,832 @@ test('5G / 6G / 7G enemy wave matching: progressive 5G stealth scaling + 1~2 rea
   assert.equal(res.g6Max6g, 0, '6G player must not face 6G enemy pool');
   assert.ok(res.g7Avg5gShare >= 0.35, `7G player must face ~50% 5G enemies (got ${(res.g7Avg5gShare * 100).toFixed(1)}%)`);
   assert.ok(res.g7Min6g >= 1 && res.g7Max6g <= 2, `7G player must face 1~2 real-world 6G enemies per wave, got min=${res.g7Min6g}, max=${res.g7Max6g}`);
-  const real6gSet = new Set(['f47', 'gc', 'j50', 'pd']);
+  const real6gSet = new Set(['f47', 'fx', 'gc', 'fc', 'kx', 'f3', 'j50', 'j36', 'pd', 'pda']);
   for (const c of [...res.g7Codes6g]) {
-    assert.ok(real6gSet.has(c), `Unexpected 6G enemy code ${c} (must be real-world f47/gc/j50/pd)`);
+    assert.ok(real6gSet.has(c), `Unexpected 6G enemy code ${c} (must be real-world 6G pool)`);
   }
 });
+
+test('5 New 6th-Gen Carrier & Strike Aircraft (F/A-XX, J-36, FCAS NGF, PAK-DA, KF-XX): specs, 3D models, traits, pylons & unchanged ADF-11F unlock', () => {
+  const { ctx, ev } = createGameSandbox(true);
+  ctx.loadTechTree();
+
+  const res = ev<{
+    keysOk: boolean;
+    carrierFaxx: boolean;
+    carrierFcas: boolean;
+    carrierJ36: boolean;
+    carrierPakda: boolean;
+    carrierKfxx: boolean;
+    pakdaGun: number;
+    pakdaStructG: number;
+    j36FlameCount: number;
+    modelsOk: boolean;
+    selColOk: boolean;
+    flavorOk: boolean;
+    pylonsOk: boolean;
+    traitsCycleOk: boolean;
+    faxxDeckMode: string;
+    faxxStrikeMode: string;
+    j36CruiseMode: string;
+    j36TrijetMode: string;
+    fcasCloudMode: string;
+    fcasCombatMode: string;
+    pakdaStealthMode: string;
+    pakdaEvadeMode: string;
+    kfxxCruiseMode: string;
+    kfxxDogMode: string;
+    adfReqs: string[];
+    adfLockedWithNew6gOnly: boolean;
+    gloc6gOnsets: number[];
+  }>(`(() => {
+    const new5 = ['faxx', 'j36', 'fcas', 'pakda', 'kfxx'];
+    const keysOk = new5.every((k) => Boolean(AIRCRAFT[k] && TECH_TREE_AIRCRAFT[k] && TECH_TREE_AIRCRAFT[k].gen === '6' && RADAR_PROFILE[k] && AIRCRAFT_WING_TYPE[k] === 'STEALTH_TAILLESS'));
+    const modelsOk = new5.every((k) => Boolean(MODELS[k] && MODELS[k].parts && MODELS[k].parts.length >= 10));
+    const selColOk = new5.every((k) => Array.isArray(SEL_COL[k]) && SEL_COL[k].length === 3);
+    const flavorOk = new5.every((k) => Array.isArray(AC_FLAVOR[k]) && AC_FLAVOR[k].length >= 5);
+    const pylonsOk = new5.every((k) => {
+      const s = getPylonSchema(AIRCRAFT[k], 3);
+      return Boolean(s && Array.isArray(s.stations) && s.stations.length >= 6);
+    });
+
+    // Verify all 5 dedicated 6G traits cycle cleanly via [N]
+    let traitsCycleOk = true;
+    for (const k of new5) {
+      if (!GEN6_TRAIT_SPEC[k]) { traitsCycleOk = false; break; }
+      const W = newWorld({ mission: 1, aircraft: k, air: true });
+      if (W.player.gen6Override !== 'AUTO') traitsCycleOk = false;
+      cycleGen6TraitMode(W);
+      if (W.player.gen6Override !== 'A' || W.player.gen6Trait.modeId !== GEN6_TRAIT_SPEC[k].modeA.id) traitsCycleOk = false;
+      cycleGen6TraitMode(W);
+      if (W.player.gen6Override !== 'B' || W.player.gen6Trait.modeId !== GEN6_TRAIT_SPEC[k].modeB.id) traitsCycleOk = false;
+      cycleGen6TraitMode(W);
+      if (W.player.gen6Override !== 'AUTO') traitsCycleOk = false;
+    }
+
+    // Verify AUTO mode switches for all 5 dedicated traits
+    const faxxDeckMode = evalGen6Trait('faxx', { override: 'AUTO', mach: 0.35, gear: true }).modeId;
+    const faxxStrikeMode = evalGen6Trait('faxx', { override: 'AUTO', mach: 1.45, gear: false }).modeId;
+    const j36CruiseMode = evalGen6Trait('j36', { override: 'AUTO', mach: 0.85, thr: 0.72, ab: false }).modeId;
+    const j36TrijetMode = evalGen6Trait('j36', { override: 'AUTO', mach: 1.65, thr: 1.0, ab: true }).modeId;
+    const fcasCloudMode = evalGen6Trait('fcas', { override: 'AUTO', mach: 0.95, tgtDistM: 28000 }).modeId;
+    const fcasCombatMode = evalGen6Trait('fcas', { override: 'AUTO', mach: 0.72, tgtDistM: 6000, aoaDeg: 18 }).modeId;
+    const pakdaStealthMode = evalGen6Trait('pakda', { override: 'AUTO', mach: 0.78, mslThreat: false }).modeId;
+    const pakdaEvadeMode = evalGen6Trait('pakda', { override: 'AUTO', mach: 0.78, mslThreat: true }).modeId;
+    const kfxxCruiseMode = evalGen6Trait('kfxx', { override: 'AUTO', mach: 1.25, aoaDeg: 3 }).modeId;
+    const kfxxDogMode = evalGen6Trait('kfxx', { override: 'AUTO', mach: 0.68, aoaDeg: 19 }).modeId;
+
+    // Critical invariant: ADF-11F Raven unlock requirements remain strictly unchanged
+    TECH_TREE_STATE.unlockedAc = { faxx: true, j36: true, fcas: true, pakda: true, kfxx: true };
+    checkAutoUnlockAircraft();
+    const adfLockedWithNew6gOnly = !isTreeAircraftUnlocked('adf11f');
+
+    const gloc6gOnsets = new5.map((k) => getGlocProfile(AIRCRAFT[k], false).posOnset);
+
+    return {
+      keysOk,
+      carrierFaxx: isCarrierCapableAc('faxx'),
+      carrierFcas: isCarrierCapableAc('fcas'),
+      carrierJ36: isCarrierCapableAc('j36'),
+      carrierPakda: isCarrierCapableAc('pakda'),
+      carrierKfxx: isCarrierCapableAc('kfxx'),
+      pakdaGun: AIRCRAFT.pakda.gun,
+      pakdaStructG: AIRCRAFT.pakda.structG,
+      j36FlameCount: (MODELS.j36 && MODELS.j36.flames) ? MODELS.j36.flames.length : 0,
+      modelsOk,
+      selColOk,
+      flavorOk,
+      pylonsOk,
+      traitsCycleOk,
+      faxxDeckMode,
+      faxxStrikeMode,
+      j36CruiseMode,
+      j36TrijetMode,
+      fcasCloudMode,
+      fcasCombatMode,
+      pakdaStealthMode,
+      pakdaEvadeMode,
+      kfxxCruiseMode,
+      kfxxDogMode,
+      adfReqs: Array.from(TECH_TREE_AIRCRAFT.adf11f.autoUnlockReqs),
+      adfLockedWithNew6gOnly,
+      gloc6gOnsets,
+    };
+  })()`);
+
+  assert.equal(res.keysOk, true, 'All 5 new 6G aircraft must exist in AIRCRAFT, TECH_TREE_AIRCRAFT, RADAR_PROFILE, and STEALTH_TAILLESS wing type');
+  assert.equal(res.carrierFaxx, true, 'F/A-XX must be carrier-capable');
+  assert.equal(res.carrierFcas, true, 'FCAS NGF must be carrier-capable');
+  assert.equal(res.carrierJ36, false, 'J-36 is land-based heavy strike');
+  assert.equal(res.carrierPakda, false, 'PAK-DA is land-based strategic flying-wing bomber');
+  assert.equal(res.carrierKfxx, false, 'KF-XX is land-based ROKAF fighter');
+  assert.equal(res.pakdaGun, 0, 'PAK-DA stealth bomber must be gunless');
+  assert.equal(res.pakdaStructG, 7.5, 'PAK-DA flying wing structural G-limit must be 7.5G');
+  assert.equal(res.j36FlameCount, 3, 'J-36 trijet 3D model must define 3 engine nozzle flames');
+  assert.equal(res.modelsOk, true, 'All 5 new 6G aircraft must define procedural 3D models');
+  assert.equal(res.selColOk, true, 'All 5 new 6G aircraft must define SEL_COL colors');
+  assert.equal(res.flavorOk, true, 'All 5 new 6G aircraft must define 5-line AC_FLAVOR entries');
+  assert.equal(res.pylonsOk, true, 'All 5 new 6G aircraft must define rich custom pylon schemas');
+  assert.equal(res.traitsCycleOk, true, 'All 5 new 6G aircraft must cycle dedicated traits via [N] key');
+  assert.equal(res.faxxDeckMode, 'DECK-LIFT');
+  assert.equal(res.faxxStrikeMode, 'STRIKE-SC');
+  assert.equal(res.j36CruiseMode, 'CENTER-OFF');
+  assert.equal(res.j36TrijetMode, 'TRI-SURGE');
+  assert.equal(res.fcasCloudMode, 'GHOST-NET');
+  assert.equal(res.fcasCombatMode, 'OMNI-BURST');
+  assert.equal(res.pakdaStealthMode, 'DEEP-CLOAK');
+  assert.equal(res.pakdaEvadeMode, 'EW-BARRAGE');
+  assert.equal(res.kfxxCruiseMode, 'STRIKE-LO');
+  assert.equal(res.kfxxDogMode, 'BORAMAE-DF');
+  assert.deepEqual([...res.adfReqs], ['f47', 'pakdp', 'gcap', 'j50', 'x02s'], 'ADF-11F unlock requirements MUST remain strictly unchanged');
+  assert.equal(res.adfLockedWithNew6gOnly, true, 'Owning only the 5 new 6G aircraft must NOT unlock ADF-11F');
+  assert.ok(res.gloc6gOnsets.every((g) => g >= 11.0), 'All 5 new real 6G aircraft must receive 6G G-LOC profile');
+});
+
+test('17-Aircraft Global Expansion (Japan 6th Nation, China EW/Bombers, Europe Tornado ECR & Swedish Saab Line): specs, gimmicks, migration & unchanged ADF-11F', () => {
+  const { ctx, ev, store } = createGameSandbox(true);
+
+  // 1. Legacy 5-nation save migration -> jpn KP initialized to 0 & 3 new starters auto-unlocked
+  store.set('fs_tech_tree_v1', JSON.stringify({
+    kp: { usa: 40, rus: 15, rok: 10, eur: 20, chn: 12 },
+    unlockedAc: { f4e: true },
+    unlockedWpn: {},
+  }));
+  ctx.loadTechTree();
+
+  const res = ev<{
+    regularNations: string[];
+    migJpnKp: number;
+    migStartersOk: boolean;
+    jpnAcCount: number;
+    jpnWpnCount: number;
+    wpnsOk: boolean;
+    asm3Speed: number;
+    all17ModelsOk: boolean;
+    all17SelColOk: boolean;
+    all17FlavorOk: boolean;
+    all17PylonsOk: boolean;
+    f35bJpCarrier: boolean;
+    f35bJpStovl: boolean;
+    f3SeaMode: string;
+    f3DogMode: string;
+    f3CycleOk: boolean;
+    f3GlocOnset: number;
+    j16dOk: boolean;
+    tornadoEcrOk: boolean;
+    h6kOk: boolean;
+    h20Ok: boolean;
+    viggenRevOn: boolean;
+    viggenDecelFaster: boolean;
+    viggenReverseVel: number;
+    gripenFasterResupply: boolean;
+    gripenFeedsGcap: boolean;
+    transferJpnOk: boolean;
+    adfReqs: string[];
+    adfLockedWithF3: boolean;
+  }>(`(() => {
+    const new17 = [
+      'f4ej_kai', 'f1_jp', 'f15j', 'f2a', 'x2_jp', 'f15jsi', 'f35a_jp', 'f35b_jp', 'f3_jp',
+      'j16d', 'h6k', 'h20',
+      'tornado_ecr', 'j35j', 'ja37', 'gripen_c', 'gripen_e',
+    ];
+    const migJpnKp = TECH_TREE_STATE.kp.jpn;
+    const migStartersOk = Boolean(
+      isTreeAircraftUnlocked('f4ej_kai') &&
+      isTreeAircraftUnlocked('f1_jp') &&
+      isTreeAircraftUnlocked('j35j')
+    );
+
+    const jpnAcCount = Object.values(TECH_TREE_AIRCRAFT).filter((n) => n.nation === 'jpn').length;
+    const jpnWpnCount = (TECH_TREE_WEAPONS.jpn || []).length;
+
+    const wpnsOk = Boolean(
+      WPN.aam3 && WPN.aam5 && WPN.aam4b &&
+      typeof ASHM_ASM2 === 'object' && ASHM_ASM2.name === 'ASM-2' &&
+      typeof ASHM_ASM3 === 'object' && ASHM_ASM3.name === 'ASM-3' &&
+      typeof ASHM_RBS15 === 'object' && ASHM_RBS15.name === 'RBS-15F'
+    );
+    const asm3Speed = ASHM_ASM3.speed;
+
+    const all17ModelsOk = new17.every((k) => Boolean(MODELS[k] && MODELS[k].parts && MODELS[k].parts.length >= 8));
+    const all17SelColOk = new17.every((k) => Array.isArray(SEL_COL[k]) && SEL_COL[k].length === 3);
+    const all17FlavorOk = new17.every((k) => Array.isArray(AC_FLAVOR[k]) && AC_FLAVOR[k].length >= 5);
+    const all17PylonsOk = new17.every((k) => {
+      const s = getPylonSchema(AIRCRAFT[k], 3);
+      return Boolean(s && Array.isArray(s.stations) && s.stations.length >= 4);
+    });
+
+    // F-35B JASDF carrier + STOVL
+    const f35bJpCarrier = isCarrierCapableAc('f35b_jp');
+    const f35bJpStovl = Boolean(
+      AIRCRAFT.f35b_jp &&
+      AIRCRAFT.f35b_jp.hasViff &&
+      AIRCRAFT.f35b_jp.viffMode === 'STOVL_ONLY' &&
+      AIRCRAFT.f35b_jp.viffMaxKt === 200
+    );
+
+    // F-3 ISANKE-JP 6G trait + 14G G-LOC
+    const f3SeaMode = evalGen6Trait('f3_jp', { override: 'AUTO', mach: 1.35, altM: 400, aoaDeg: 4 }).modeId;
+    const f3DogMode = evalGen6Trait('f3_jp', { override: 'AUTO', mach: 0.72, altM: 2500, aoaDeg: 18 }).modeId;
+    const Wf3 = newWorld({ mission: 1, aircraft: 'f3_jp', air: true });
+    let f3CycleOk = Wf3.player.gen6Override === 'AUTO';
+    cycleGen6TraitMode(Wf3);
+    f3CycleOk = f3CycleOk && Wf3.player.gen6Override === 'A' && Wf3.player.gen6Trait.modeId === 'SEA_INTERCEPT';
+    cycleGen6TraitMode(Wf3);
+    f3CycleOk = f3CycleOk && Wf3.player.gen6Override === 'B' && Wf3.player.gen6Trait.modeId === 'DOGFIGHT_TV';
+    cycleGen6TraitMode(Wf3);
+    f3CycleOk = f3CycleOk && Wf3.player.gen6Override === 'AUTO';
+    const f3GlocOnset = getGlocProfile(AIRCRAFT.f3_jp, false).posOnset;
+
+    // China EW & Bombers + Europe Tornado ECR
+    const j16dOk = Boolean(AIRCRAFT.j16d.hasJammer && AIRCRAFT.j16d.gun === 0 && getAircraftDatalink('j16d').id === 'JIDS');
+    const tornadoEcrOk = Boolean(
+      AIRCRAFT.tornado_ecr.hasJammer &&
+      AIRCRAFT.tornado_ecr.gun === 0 &&
+      AIRCRAFT_WING_TYPE.tornado_ecr === 'SWING_WING' &&
+      Array.isArray(TFR_SPEC.capableAc) && TFR_SPEC.capableAc.includes('tornado_ecr')
+    );
+    const h6kOk = Boolean(AIRCRAFT.h6k.gun === 0 && AIRCRAFT.h6k.structG === 6.5 && AIRCRAFT_CLASS.h6k.cat === 'BOMBER');
+    const h20Ok = Boolean(AIRCRAFT.h20.gun === 0 && AIRCRAFT.h20.structG === 7.5 && AIRCRAFT_WING_TYPE.h20 === 'STEALTH_TAILLESS');
+
+    // JA 37 Viggen Thrust Reverser: faster ground braking & reverse taxi from standstill
+    const Wv = newWorld({ mission: 1, aircraft: 'ja37', air: false });
+    const Wf = newWorld({ mission: 1, aircraft: 'f16', air: false });
+    const fDirV = Wv.player.f.slice();
+    const fDirF = Wf.player.f.slice();
+    Wv.player.onGround = true; Wv.player.gear = true; Wv.player.thr = 0; Wv.player.vel = V.mul(fDirV, 65);
+    Wf.player.onGround = true; Wf.player.gear = true; Wf.player.thr = 0; Wf.player.vel = V.mul(fDirF, 65);
+    const brkInput = { pitch: 0, roll: 0, yaw: 0, thrUp: false, thrDn: false, ab: false, brake: true, fire: false };
+    for (let i = 0; i < 60; i++) {
+      stepPlayer(Wv, Wv.player, brkInput, 1 / 60);
+      stepPlayer(Wf, Wf.player, brkInput, 1 / 60);
+    }
+    const viggenRevOn = Boolean(Wv.player.thrustRevOn);
+    const viggenSpdAfter = V.dot(Wv.player.vel, Wv.player.f);
+    const f16SpdAfter = V.dot(Wf.player.vel, Wf.player.f);
+    const viggenDecelFaster = viggenSpdAfter < f16SpdAfter - 4;
+
+    // Reverse taxi test from standstill
+    const WvRev = newWorld({ mission: 1, aircraft: 'ja37', air: false });
+    WvRev.player.onGround = true; WvRev.player.gear = true; WvRev.player.thr = 0; WvRev.player.vel = [0, 0, 0];
+    for (let i = 0; i < 90; i++) stepPlayer(WvRev, WvRev.player, brkInput, 1 / 60);
+    const viggenReverseVel = V.dot(WvRev.player.vel, WvRev.player.f);
+
+    // Gripen Bas 90 fast resupply (~35% faster than F-16) & GCAP progression link
+    const Wg = newWorld({ mission: 1, aircraft: 'gripen_e', air: false });
+    const WfRes = newWorld({ mission: 1, aircraft: 'f16', air: false });
+    for (const Wtmp of [Wg, WfRes]) {
+      Wtmp.player.pos = [0, 0, 0];
+      Wtmp.player.onGround = true;
+      Wtmp.player.vel = [0, 0, 0];
+      Wtmp.player.fuel = 10;
+      Wtmp.player.rsT = 0;
+    }
+    // 1.9s = 114 frames: Gripen E (~1.62s) finishes rearm, F-16 (~2.5s) is still rearming
+    for (let i = 0; i < 114; i++) {
+      stepResupply(Wg, Wg.player, 1 / 60);
+      stepResupply(WfRes, WfRes.player, 1 / 60);
+    }
+    const gripenFasterResupply = Boolean(
+      AIRCRAFT.gripen_e.resupplyMul > 1.4 &&
+      Wg.player.subsys && Wg.player.subsys.rearmDone === true &&
+      (!WfRes.player.subsys || !WfRes.player.subsys.rearmDone)
+    );
+    const gripenFeedsGcap = Array.isArray(TECH_TREE_AIRCRAFT.gcap.prereq) && TECH_TREE_AIRCRAFT.gcap.prereq.includes('gripen_e');
+
+    // Cross-nation 3:1 KP transfer into Japan
+    const beforeUsa = TECH_TREE_STATE.kp.usa;
+    const beforeJpn = TECH_TREE_STATE.kp.jpn;
+    const xfer = transferNationKillPoints('usa', 'jpn', 5);
+    const transferJpnOk = Boolean(xfer && xfer.ok && TECH_TREE_STATE.kp.usa === beforeUsa - 15 && TECH_TREE_STATE.kp.jpn === beforeJpn + 5);
+
+    // Critical invariant: ADF-11F unlock requirements MUST remain strictly unchanged
+    TECH_TREE_STATE.unlockedAc = { f3_jp: true, faxx: true, j36: true, fcas: true, pakda: true, kfxx: true };
+    checkAutoUnlockAircraft();
+    const adfLockedWithF3 = !isTreeAircraftUnlocked('adf11f');
+
+    return {
+      regularNations: Array.from(REGULAR_NATIONS),
+      migJpnKp,
+      migStartersOk,
+      jpnAcCount,
+      jpnWpnCount,
+      wpnsOk,
+      asm3Speed,
+      all17ModelsOk,
+      all17SelColOk,
+      all17FlavorOk,
+      all17PylonsOk,
+      f35bJpCarrier,
+      f35bJpStovl,
+      f3SeaMode,
+      f3DogMode,
+      f3CycleOk,
+      f3GlocOnset,
+      j16dOk,
+      tornadoEcrOk,
+      h6kOk,
+      h20Ok,
+      viggenRevOn,
+      viggenDecelFaster,
+      viggenReverseVel,
+      gripenFasterResupply,
+      gripenFeedsGcap,
+      transferJpnOk,
+      adfReqs: Array.from(TECH_TREE_AIRCRAFT.adf11f.autoUnlockReqs),
+      adfLockedWithF3,
+    };
+  })()`);
+
+  assert.deepEqual([...res.regularNations], ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'], 'REGULAR_NATIONS must include Japan as the 6th regular nation');
+  assert.equal(res.migJpnKp, 0, 'Legacy 5-nation save migration must initialize jpn KP to 0');
+  assert.equal(res.migStartersOk, true, 'Legacy save migration must auto-unlock f4ej_kai, f1_jp, and j35j starters');
+  assert.equal(res.jpnAcCount, 9, 'Japan tree must contain 9 playable aircraft');
+  assert.equal(res.jpnWpnCount, 15, 'Japan weapons tree must contain 15 weapon nodes');
+  assert.equal(res.wpnsOk, true, 'Japanese & Swedish domestic weapons (AAM-3/5/4B, ASM-2/3, RBS-15F) must be defined');
+  assert.equal(res.asm3Speed, 1020, 'ASM-3 supersonic ramjet anti-ship missile must cruise at 1020 m/s (Mach 3)');
+  assert.equal(res.all17ModelsOk, true, 'All 17 new aircraft must define procedural 3D models');
+  assert.equal(res.all17SelColOk, true, 'All 17 new aircraft must define SEL_COL colors');
+  assert.equal(res.all17FlavorOk, true, 'All 17 new aircraft must define 5-line AC_FLAVOR entries');
+  assert.equal(res.all17PylonsOk, true, 'All 17 new aircraft must define custom pylon schemas');
+  assert.equal(res.f35bJpCarrier, true, 'F-35B JASDF must be carrier-capable');
+  assert.equal(res.f35bJpStovl, true, 'F-35B JASDF must have STOVL capability');
+  assert.equal(res.f3SeaMode, 'SEA_INTERCEPT', 'F-3 ISANKE-JP AUTO mode must enter SEA_INTERCEPT at high speed / maritime altitude');
+  assert.equal(res.f3DogMode, 'DOGFIGHT_TV', 'F-3 ISANKE-JP AUTO mode must enter DOGFIGHT_TV at high AoA dogfight');
+  assert.equal(res.f3CycleOk, true, 'F-3 ISANKE-JP must cycle cleanly via [N] key');
+  assert.ok(res.f3GlocOnset >= 11.0, 'F-3 must receive real 6G G-LOC profile');
+  assert.equal(res.j16dOk, true, 'J-16D must be gunless EW jammer on JIDS datalink');
+  assert.equal(res.tornadoEcrOk, true, 'Tornado ECR must be gunless swing-wing TFR EW jammer');
+  assert.equal(res.h6kOk, true, 'H-6K must be gunless 6.5G heavy bomber');
+  assert.equal(res.h20Ok, true, 'H-20 must be gunless 7.5G stealth flying-wing bomber');
+  assert.equal(res.viggenRevOn, true, 'JA 37 Viggen must activate thrust reverser under ground braking');
+  assert.equal(res.viggenDecelFaster, true, 'JA 37 Viggen thrust reverser must decelerate significantly faster than F-16 on ground');
+  assert.ok(res.viggenReverseVel < -1.0, `JA 37 Viggen must support reverse taxi from standstill (got ${res.viggenReverseVel.toFixed(2)} m/s)`);
+  assert.equal(res.gripenFasterResupply, true, 'Gripen Bas 90 turnaround must resupply significantly faster than F-16');
+  assert.equal(res.gripenFeedsGcap, true, 'Gripen E must feed into GCAP prerequisites');
+  assert.equal(res.transferJpnOk, true, 'Cross-nation 3:1 KP transfer into Japan must work cleanly');
+  assert.deepEqual([...res.adfReqs], ['f47', 'pakdp', 'gcap', 'j50', 'x02s'], 'ADF-11F unlock requirements MUST remain strictly unchanged');
+  assert.equal(res.adfLockedWithF3, true, 'Owning F-3 and other new 6G aircraft without the original 5 prerequisites must NOT unlock ADF-11F');
+});
+
+test('Subsystem FCS-off NaN collapse fix: all RSS_PROFILE entries are complete, rotateBasis self-heals, and 13 repaired jets stay controllable with FCS OFF', () => {
+  const { ev } = createGameSandbox(false);
+
+  const res = ev<{
+    malformedRss: string[];
+    nanRecovered: boolean;
+    collinearRecovered: boolean;
+    failedJets: string[];
+  }>(`(() => {
+    const malformedRss = [];
+    for (const [k, r] of Object.entries(RSS_PROFILE)) {
+      if (!r || !Number.isFinite(r.div) || r.div <= 0 || !Number.isFinite(r.pitchBoost) || r.pitchBoost <= 0 || !Number.isFinite(r.damp) || r.damp <= 0) {
+        malformedRss.push(k);
+      }
+    }
+
+    // 1) rotateBasis direct NaN & degenerate basis recovery
+    const b1 = { f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0] };
+    rotateBasis(b1, [NaN, NaN, NaN], 1 / 60);
+    const nanRecovered = (
+      b1.f.every(Number.isFinite) && b1.r.every(Number.isFinite) && b1.u.every(Number.isFinite) &&
+      Math.abs(V.len(b1.f) - 1) < 1e-4 && Math.abs(V.len(b1.r) - 1) < 1e-4 && Math.abs(V.len(b1.u) - 1) < 1e-4 &&
+      Math.abs(V.dot(V.cross(b1.u, b1.f), b1.r) - 1) < 1e-3
+    );
+
+    const b2 = { f: [0, 0, 1], r: [0, 0, 1], u: [0, 0, 0] };
+    rotateBasis(b2, [0.5, 0.2, 0.3], 1 / 60);
+    const collinearRecovered = (
+      b2.f.every(Number.isFinite) && b2.r.every(Number.isFinite) && b2.u.every(Number.isFinite) &&
+      Math.abs(V.len(b2.u) - 1) < 1e-4 &&
+      Math.abs(V.dot(V.cross(b2.u, b2.f), b2.r) - 1) < 1e-3
+    );
+
+    // 2) All 13 previously malformed RSS aircraft stay finite, orthonormal, and responsive under FCS OFF
+    const targets = ['f15e', 'mig29kr', 'tornado_gr4', 'j15', 'j15t', 'rafale_m', 'f35b_eur', 'f35a', 'yak141', 'su30sm2', 'j35', 'x02s', 'adf11f'];
+    const failedJets = [];
+    for (const k of targets) {
+      const W = newWorld({ mission: 11, aircraft: k, air: true });
+      const P = W.player;
+      if (k === 'adf11f') P.ravenCoreDetached = true; // test detached core directly with FCS OFF too
+      const sys = initSubsystems(P);
+      sys.computer.dmg = sys.computer.max;
+      sys.computer.ratio = 1;
+      sys.computer.sev = 1;
+      sys.computer.dead = true;
+      P.fcs = false;
+      const f0 = P.f.slice();
+      for (let i = 0; i < 60; i++) {
+        stepPlayer(W, P, { pitch: 0.7, roll: 0.4, yaw: 0.1, thr: 0.8 }, 1 / 60);
+      }
+      const finiteOk = P.w.every(Number.isFinite) && P.f.every(Number.isFinite) && P.r.every(Number.isFinite) && P.u.every(Number.isFinite) && P.pos.every(Number.isFinite);
+      const orthoOk = Math.abs(V.len(P.u) - 1) < 1e-3 && Math.abs(V.dot(V.cross(P.u, P.f), P.r) - 1) < 1e-2;
+      const movedOk = V.dist(P.f, f0) > 0.05;
+      if (!finiteOk || !orthoOk || !movedOk) {
+        failedJets.push(k + ':' + JSON.stringify({ finiteOk, orthoOk, movedOk, w: P.w, u: P.u }));
+      }
+    }
+
+    return { malformedRss, nanRecovered, collinearRecovered, failedJets };
+  })()`);
+
+  assert.deepEqual([...res.malformedRss], [], 'Every RSS_PROFILE entry must define finite positive div, pitchBoost, and damp');
+  assert.equal(res.nanRecovered, true, 'rotateBasis must reject NaN angular velocity without collapsing basis');
+  assert.equal(res.collinearRecovered, true, 'rotateBasis must recover from degenerate collinear r===f / u===0 basis');
+  assert.deepEqual([...res.failedJets], [], 'All 13 repaired RSS aircraft must stay orthonormal and controllable with FCS OFF');
+});
+
+test('ADF-11F Raven auto-detaches RAW-F on catastrophic damage (wing/engines/FCS), clears RAW-F fires, and switches core to single-engine mode', () => {
+  const { ev } = createGameSandbox(true);
+
+  const res = ev<{
+    twinBeforeDetach: boolean;
+    wingDetachOk: boolean;
+    wingFiresCleared: boolean;
+    wingFcsRestored: boolean;
+    singleAfterDetach: boolean;
+    coreFlameCount: number;
+    engDetachOk: boolean;
+    engFaultsCleared: boolean;
+    fcsDetachOk: boolean;
+    secondCoreEngDeadNoReDetach: boolean;
+    secondCoreEngFlameout: boolean;
+  }>(`(() => {
+    const makeRaven = () => {
+      const W = newWorld({ mission: 11, aircraft: 'adf11f', air: true });
+      const P = W.player;
+      initSubsystems(P);
+      return { W, P };
+    };
+
+    // Case A: Wing severed while on fire & FCS off -> immediate RAW-F detach, fires cleared, FCS restored, single-engine active
+    const a = makeRaven();
+    const twinBeforeDetach = isSingleEngineAc(a.P.ac, a.P) === false;
+    igniteAircraftPart(a.W, a.P, 'wingL', null, true);
+    igniteAircraftPart(a.W, a.P, 'engL', null, true);
+    a.P.fcs = false;
+    a.P.w = [NaN, 1.5, -2.0];
+    addSubsysDmg(a.W, a.P, 'wingL', a.P.subsys.wingL.max * 1.2);
+    const wingDetachOk = a.P.ravenCoreDetached === true && a.P.alive === true;
+    const wingFiresCleared = getActiveFireParts(a.P).length === 0;
+    const wingFcsRestored = a.P.fcs === true && a.P.w.every(Number.isFinite);
+    const singleAfterDetach = isSingleEngineAc(a.P.ac, a.P) === true;
+    const coreFlameCount = Array.isArray(MODELS.adf11_core && MODELS.adf11_core.flames) ? MODELS.adf11_core.flames.length : -1;
+
+    // Case B: Both RAW-F engines inoperable (extinguished + dead) while HP > 0 -> immediate RAW-F detach, core engine fresh
+    const b = makeRaven();
+    b.P.engExtinguished = { L: true, R: false };
+    b.P.subsys.engL.dead = true;
+    b.P.subsys.engL.ratio = 1;
+    b.P.engFuelCut = { L: true, R: true };
+    addSubsysDmg(b.W, b.P, 'engR', b.P.subsys.engR.max * 1.2);
+    const engDetachOk = b.P.ravenCoreDetached === true && b.P.alive === true;
+    const engFaultsCleared = !b.P.engExtinguished.L && !b.P.engExtinguished.R && !b.P.engFuelCut.L && !b.P.engFuelCut.R && !b.P.subsys.engL.dead && !b.P.subsys.engR.dead;
+
+    // Case C: FCS computer destroyed on intact RAW-F -> immediate RAW-F detach & core FCS restored
+    const c = makeRaven();
+    addSubsysDmg(c.W, c.P, 'computer', c.P.subsys.computer.max * 1.2);
+    const fcsDetachOk = c.P.ravenCoreDetached === true && c.P.fcs === true && !c.P.subsys.computer.dead;
+
+    // Case D: Once detached, ADF-11 core behaves as single-engine (destroying engL knocks out engR too, no 2nd detach)
+    const hpBefore = a.P.hp;
+    addSubsysDmg(a.W, a.P, 'engL', a.P.subsys.engL.max * 1.2);
+    const secondCoreEngDeadNoReDetach = a.P.ravenCoreDetached === true && a.P.subsys.engL.dead === true && a.P.subsys.engR.dead === true && a.P.hp === hpBefore;
+    stepPlayer(a.W, a.P, { pitch: 0, roll: 0, yaw: 0, thr: 0.8 }, 1 / 60);
+    const secondCoreEngFlameout = a.P.heat <= 0.23 && a.P.ab === false;
+
+    return {
+      twinBeforeDetach,
+      wingDetachOk,
+      wingFiresCleared,
+      wingFcsRestored,
+      singleAfterDetach,
+      coreFlameCount,
+      engDetachOk,
+      engFaultsCleared,
+      fcsDetachOk,
+      secondCoreEngDeadNoReDetach,
+      secondCoreEngFlameout,
+    };
+  })()`);
+
+  assert.equal(res.twinBeforeDetach, true, 'Intact ADF-11F (with RAW-F) must be twin-engine');
+  assert.equal(res.wingDetachOk, true, 'Severing a RAW-F wing must auto-detach into ADF-11 core');
+  assert.equal(res.wingFiresCleared, true, 'RAW-F fires must be cleared upon core detachment');
+  assert.equal(res.wingFcsRestored, true, 'ADF-11 core must restore FCS ON and finite angular velocity upon detachment');
+  assert.equal(res.singleAfterDetach, true, 'Detached ADF-11 core must be judged as a single-engine aircraft');
+  assert.equal(res.coreFlameCount, 1, 'MODELS.adf11_core must render a single central exhaust flame');
+  assert.equal(res.engDetachOk, true, 'Total RAW-F propulsion loss must auto-detach into ADF-11 core');
+  assert.equal(res.engFaultsCleared, true, 'Core detachment must clear RAW-F engine cut/extinguished/dead flags');
+  assert.equal(res.fcsDetachOk, true, 'Destroying RAW-F FCS computer must auto-detach into ADF-11 core with FCS restored');
+  assert.equal(res.secondCoreEngDeadNoReDetach, true, 'After detach, destroying core engine must follow single-engine failure without a second detach');
+  assert.equal(res.secondCoreEngFlameout, true, 'After detached core engine dies, propulsion heat must drop to flameout floor (0.22)');
+});
+
+test('Datalink integrity: X-02S and ADF-11F use OMNI-DL, J-35 uses JIDS, and every aircraft maps to a valid DATALINK_STANDARDS key', () => {
+  const { ev } = createGameSandbox(false);
+
+  const res = ev<{
+    x02sId: string;
+    adf11fId: string;
+    j35Id: string;
+    f35aId: string;
+    f35bEurId: string;
+    invalidKeys: string[];
+  }>(`(() => {
+    const invalidKeys = [];
+    for (const [k, dlId] of Object.entries(AIRCRAFT_DATALINK)) {
+      if (!DATALINK_STANDARDS[dlId]) invalidKeys.push(k + '->' + dlId);
+    }
+    return {
+      x02sId: getAircraftDatalink('x02s').id,
+      adf11fId: getAircraftDatalink('adf11f').id,
+      j35Id: getAircraftDatalink('j35').id,
+      f35aId: getAircraftDatalink('f35a').id,
+      f35bEurId: getAircraftDatalink('f35b_eur').id,
+      invalidKeys,
+    };
+  })()`);
+
+  assert.equal(res.x02sId, 'OMNI', 'X-02S Strike Wyvern must use OMNI-DL');
+  assert.equal(res.adf11fId, 'OMNI', 'ADF-11F Raven must use OMNI-DL');
+  assert.equal(res.j35Id, 'JIDS', 'J-35 must use valid Chinese JIDS datalink');
+  assert.equal(res.f35aId, 'LINK16', 'F-35A must resolve to valid LINK16 datalink');
+  assert.equal(res.f35bEurId, 'LINK16', 'F-35B (EUR) must resolve to valid LINK16 datalink');
+  assert.deepEqual([...res.invalidKeys], [], 'Every AIRCRAFT_DATALINK entry must reference a valid key in DATALINK_STANDARDS');
+});
+
+test('Hangar top header 2-row action toolbar has zero button overlaps and stays inside viewport bounds across 1024px–1920px', () => {
+  const { ev } = createGameSandbox(true);
+
+  const res = ev<{
+    overlaps: string[];
+    outOfBounds: string[];
+    shellCollisions: string[];
+    checkedViewports: number[];
+  }>(`(() => {
+    const stubCtx = {
+      save() {}, restore() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {},
+      arc() {}, rect() {}, clip() {}, fill() {}, stroke() {}, fillRect() {}, strokeRect() {},
+      fillText() {}, strokeText() {}, setLineDash() {}, translate() {}, rotate() {}, scale() {},
+      measureText(s) { return { width: String(s || '').length * 6.2 }; },
+      createLinearGradient() { return { addColorStop() {} }; },
+      createRadialGradient() { return { addColorStop() {} }; },
+    };
+
+    const overlaps = [];
+    const outOfBounds = [];
+    const shellCollisions = [];
+    const viewports = [1024, 1280, 1366, 1920];
+    const headerActs = new Set(['openMultiplayer', 'openWingmanConfig', 'openTechTree', 'openBgmManager', 'toggleMute', 'openReplayArchive', 'openResetModal', 'toggleSpMode']);
+
+    for (const w of viewports) {
+      VW = w;
+      VH = 800;
+      const sel = {
+        t: 1, mission: 1, ai: 0, lo: new Array(128).fill(0), acUp: new Array(128).fill(false),
+        diff: 'normal', spMode: false, hits: [], m5DropOpen: false, acScroll: 0, nationFilter: 'all',
+      };
+      drawSelect(stubCtx, sel);
+      const padX = Math.max(24, Math.floor((VW - 1360) / 2));
+      const usableW = VW - padX * 2;
+      const hdrHits = sel.hits.filter((h) => h.y < 142 && (h.diff || h.ms != null || headerActs.has(h.act)));
+
+      // Must include 6 difficulty + 7 mission tabs + at least 7 utility buttons (8 if SP unlocked)
+      if (hdrHits.length < 20) {
+        outOfBounds.push('VW=' + w + ':expected>=20_got_' + hdrHits.length);
+      }
+
+      for (const h of hdrHits) {
+        if (h.x < padX || (h.x + h.w) > (padX + usableW) || h.w <= 0 || h.h <= 0) {
+          outOfBounds.push('VW=' + w + ':' + (h.act || h.diff || h.ms) + '@x=' + h.x + ',w=' + h.w);
+        }
+        // Check Row 1 right edge does not collide with DesktopHudShell fullscreen button (fixed top:10..38, right:12..112)
+        if (h.y < 40 && (h.x + h.w) > (VW - 115)) {
+          shellCollisions.push('VW=' + w + ':' + (h.act || h.diff) + '@right=' + (h.x + h.w) + 'vs' + (VW - 115));
+        }
+      }
+
+      for (let i = 0; i < hdrHits.length; i++) {
+        for (let j = i + 1; j < hdrHits.length; j++) {
+          const a = hdrHits[i], b = hdrHits[j];
+          const xOv = a.x < b.x + b.w && b.x < a.x + a.w;
+          const yOv = a.y < b.y + b.h && b.y < a.y + a.h;
+          if (xOv && yOv) {
+            overlaps.push('VW=' + w + ':' + (a.act || a.diff || a.ms) + '<->' + (b.act || b.diff || b.ms));
+          }
+        }
+      }
+    }
+    return { overlaps, outOfBounds, shellCollisions, checkedViewports: viewports };
+  })()`);
+
+  assert.deepEqual([...res.overlaps], [], 'Hangar top header buttons must have 0 overlaps at all tested viewports');
+  assert.deepEqual([...res.outOfBounds], [], 'All Hangar top header buttons must stay inside [padX, padX + usableW]');
+  assert.deepEqual([...res.shellCollisions], [], 'Row 1 buttons must stay clear of top-right DesktopHudShell fullscreen button');
+});
+
+test('Pylon Airframe Cap Engine & Deduplication: 0 duplicates, 100% official presets valid, over-cap blocked & auto-clamped across all 106 aircraft', () => {
+  const { ev } = createGameSandbox(false);
+
+  const res = ev<{
+    totalAc: number;
+    duplicates: string[];
+    presetViolations: string[];
+    f47OverCapBlocked: boolean;
+    f47SanitizedArh: number;
+    f47CompiledAim120: number;
+    harrierOverCapBlocked: boolean;
+    harrierCompiledAim120: number;
+  }>(`(() => {
+    const keys = Object.keys(AIRCRAFT);
+    const duplicates = [];
+    const presetViolations = [];
+
+    for (const k of keys) {
+      const ac = AIRCRAFT[k];
+      const sch = getPylonSchema(ac, 1);
+      for (const st of sch.stations) {
+        const seen = new Set();
+        for (const o of st.options) {
+          if (o.wpnId === 'empty') continue;
+          const m = getPylonOptMeta(ac, o.wpnId, o.qty);
+          const sig = m.name + '#' + o.qty;
+          if (seen.has(sig)) duplicates.push(k + ':' + st.id + ':' + sig);
+          seen.add(sig);
+        }
+      }
+      const missionLists = [
+        [1, ac.loadouts],
+        [2, ac.loadouts2],
+        [3, ac.loadouts3],
+        [4, ac.loadouts4],
+      ];
+      for (const [m, arr] of missionLists) {
+        if (!Array.isArray(arr)) continue;
+        arr.forEach((lo, idx) => {
+          const sel = presetToPylonConfig(ac, lo, m);
+          const val = validatePylonSelection(ac, sel, m);
+          if (!val.ok) presetViolations.push(k + ':M' + m + '#' + idx + ':' + val.reason);
+        });
+      }
+    }
+
+    // F-47 over-cap stress test: try stuffing every internal bay with max AIM-260 JATM
+    const f47 = AIRCRAFT.f47;
+    const f47Sch = getPylonSchema(f47, 1);
+    const f47Stuffed = {};
+    for (const st of f47Sch.stations) {
+      const maxArhOpt = st.options
+        .filter((o) => o.wpnId !== 'empty' && getPylonOptMeta(f47, o.wpnId, o.qty).cat === 'arh')
+        .sort((a, b) => b.qty - a.qty)[0];
+      if (maxArhOpt) f47Stuffed[st.id] = maxArhOpt.key;
+    }
+    const f47Val = validatePylonSelection(f47, f47Stuffed, 1, f47Sch);
+    const f47San = sanitizePylonSelections(f47, f47Stuffed, 1, f47Sch);
+    const f47SanUse = evaluatePylonUsage(f47, f47San.selections, 1, f47Sch);
+    const f47Compiled = compilePylonLoadout(f47, f47Stuffed, 1);
+
+    // Harrier II Plus over-cap stress test
+    const h2 = AIRCRAFT.harrier2p;
+    const h2Sch = getPylonSchema(h2, 1);
+    const h2Stuffed = {};
+    for (const st of h2Sch.stations) {
+      const heavyOpt = st.options
+        .filter((o) => o.wpnId !== 'empty')
+        .sort((a, b) => getPylonOptMeta(h2, b.wpnId, b.qty).totalLb - getPylonOptMeta(h2, a.wpnId, a.qty).totalLb)[0];
+      if (heavyOpt) h2Stuffed[st.id] = heavyOpt.key;
+    }
+    const h2Val = validatePylonSelection(h2, h2Stuffed, 1, h2Sch);
+    const h2Compiled = compilePylonLoadout(h2, h2Stuffed, 1);
+
+    return {
+      totalAc: keys.length,
+      duplicates,
+      presetViolations,
+      f47OverCapBlocked: !f47Val.ok,
+      f47SanitizedArh: f47SanUse.arh,
+      f47CompiledAim120: f47Compiled.aim120,
+      harrierOverCapBlocked: !h2Val.ok,
+      harrierCompiledAim120: h2Compiled.aim120,
+    };
+  })()`);
+
+  assert.equal(res.totalAc, 106);
+  assert.deepEqual([...res.duplicates], [], 'All 106 aircraft pylon schemas must have 0 duplicate weapon options');
+  assert.deepEqual([...res.presetViolations], [], 'All official M1-M4 presets across 106 aircraft must pass airframe cap validation');
+  assert.equal(res.f47OverCapBlocked, true, 'Stuffing all F-47 bays with JATM must fail airframe cap validation');
+  assert.ok(res.f47SanitizedArh <= 10, `F-47 sanitized ARH must be <= 10, got ${res.f47SanitizedArh}`);
+  assert.ok(res.f47CompiledAim120 <= 10, `F-47 compilePylonLoadout must auto-clamp aim120 <= 10, got ${res.f47CompiledAim120}`);
+  assert.equal(res.harrierOverCapBlocked, true, 'Stuffing all Harrier II+ pylons with heaviest stores must exceed max payload');
+  assert.ok(res.harrierCompiledAim120 <= 4, `Harrier II+ compiled AMRAAM must be <= 4, got ${res.harrierCompiledAim120}`);
+});
+
+test('Pylon Blueprint Anti-Overlap Solver produces 0 overlapping station cards across all 106 aircraft and viewports', () => {
+  const { ev } = createGameSandbox(true);
+
+  const res = ev<{ overlaps: string[]; outOfBounds: string[]; checkedCount: number }>(`(() => {
+    const viewports = [
+      { vw: 1280, vh: 720 },
+      { vw: 1600, vh: 900 },
+      { vw: 1920, vh: 1080 },
+    ];
+    const overlaps = [];
+    const outOfBounds = [];
+    let checkedCount = 0;
+
+    for (const vp of viewports) {
+      const mx = Math.max(14, Math.floor((vp.vw - 1220) / 2));
+      const mw = Math.min(1220, vp.vw - mx * 2);
+      const my = Math.max(12, Math.floor((vp.vh - 760) / 2));
+      const mh = Math.min(760, vp.vh - my * 2);
+      const hdrH = 48, footH = 74;
+      const bodyY = my + hdrH + 6;
+      const bodyH = mh - hdrH - footH - 12;
+      const bpX = mx + 12;
+      const bpW = Math.floor(mw * 0.56);
+
+      for (const k of Object.keys(AIRCRAFT)) {
+        const sch = getPylonSchema(AIRCRAFT[k], 1);
+        const layout = computePylonCardLayout(sch.stations, bpX, bodyY, bpW, bodyH);
+        const nw = layout.nodeW, nh = layout.nodeH;
+        const rects = layout.coords.map((c, idx) => ({
+          id: sch.stations[idx].id,
+          rx: c.sx - nw / 2,
+          ry: c.sy - nh / 2,
+          w: nw,
+          h: nh,
+        }));
+        checkedCount++;
+
+        for (const p of rects) {
+          if (p.rx < bpX + 2 || p.rx + p.w > bpX + bpW - 2 || p.ry < bodyY + 18 || p.ry + p.h > bodyY + bodyH - 18) {
+            outOfBounds.push(vp.vw + 'x' + vp.vh + ':' + k + ':' + p.id);
+          }
+        }
+        for (let i = 0; i < rects.length; i++) {
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i], b = rects[j];
+            if (a.rx < b.rx + b.w && b.rx < a.rx + a.w && a.ry < b.ry + b.h && b.ry < a.ry + a.h) {
+              overlaps.push(vp.vw + 'x' + vp.vh + ':' + k + ':' + a.id + '<->' + b.id);
+            }
+          }
+        }
+      }
+    }
+    return { overlaps, outOfBounds, checkedCount };
+  })()`);
+
+  assert.equal(res.checkedCount, 106 * 3);
+  assert.deepEqual([...res.overlaps], [], 'All 106 aircraft pylon blueprint cards must have 0 overlaps across 1280/1600/1920 viewports');
+  assert.deepEqual([...res.outOfBounds], [], 'All 106 aircraft pylon blueprint cards must stay inside blueprint canvas bounds');
+});
+
+test('F-15C Eagle (f15) vs F-15E Strike Eagle (f15e) disambiguation and zero duplicate aircraft display names', () => {
+  const { ev } = createGameSandbox(false);
+
+  const res = ev<{
+    f15Name: string;
+    f15eName: string;
+    f15Class: string;
+    f15eClass: string;
+    f15Radar: string;
+    dupNames: string[];
+  }>(`(() => {
+    const seen = new Map();
+    const dupNames = [];
+    for (const [k, ac] of Object.entries(AIRCRAFT)) {
+      const nm = String(ac.name || '').trim();
+      if (seen.has(nm)) dupNames.push(seen.get(nm) + '==' + k + ' (' + nm + ')');
+      seen.set(nm, k);
+    }
+    return {
+      f15Name: AIRCRAFT.f15.name,
+      f15eName: AIRCRAFT.f15e.name,
+      f15Class: AIRCRAFT_CLASS.f15.cat,
+      f15eClass: AIRCRAFT_CLASS.f15e.cat,
+      f15Radar: RADAR_PROFILE.f15.radar,
+      dupNames,
+    };
+  })()`);
+
+  assert.equal(res.f15Name, 'F-15C Eagle');
+  assert.equal(res.f15eName, 'F-15E Strike Eagle');
+  assert.equal(res.f15Class, 'FIGHTER');
+  assert.equal(res.f15eClass, 'STRIKE');
+  assert.equal(res.f15Radar, 'AN/APG-63(V)1');
+  assert.deepEqual([...res.dupNames], [], 'All 106 aircraft must have unique display names');
+
+  // Verify zero-cost cloud deployment artifacts exist and are well-formed
+  assert.equal(fs.existsSync(path.resolve('Dockerfile')), true, 'Dockerfile must exist');
+  assert.equal(fs.existsSync(path.resolve('render.yaml')), true, 'render.yaml must exist');
+  assert.equal(fs.existsSync(path.resolve('DEPLOYMENT_GUIDE.md')), true, 'DEPLOYMENT_GUIDE.md must exist');
+  const serverSrc = fs.readFileSync(path.resolve('server.ts'), 'utf8');
+  assert.ok(serverSrc.includes("'/healthz'"), 'server.ts must expose /healthz endpoint');
+  assert.ok(serverSrc.includes("'trust proxy'"), 'server.ts must configure trust proxy for reverse-proxy cloud hosts');
+});
+
+
 
 
 

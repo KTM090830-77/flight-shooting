@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: the-unsung-ace
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ELECTRON_SKIP_BINARY_DOWNLOAD
+        value: "1"
+      # 선택 사항: GEMINI_API_KEY를 비워두면 무료 로컬 전술 디브리핑 엔진으로 자동 동작합니다.
+      - key: GEMINI_API_KEY
+        sync: false

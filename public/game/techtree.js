@@ -598,7 +598,8 @@
       const fictional = ['x40', 'cfa44', 'pwmk1', 'adfx02'].map((k) => TECH_TREE_AIRCRAFT[k]).filter(Boolean);
       const realBosses = ['f22', 'su35', 'su57'].map((k) => TECH_TREE_AIRCRAFT[k]).filter(Boolean);
       const tgt = TECH_TREE_STATE.bossKpTarget || 'usa';
-      const natBtns = ['usa', 'rus', 'rok', 'eur', 'chn'].map((nid) => {
+      const _regNatIds = (typeof REGULAR_NATIONS !== 'undefined' && Array.isArray(REGULAR_NATIONS)) ? REGULAR_NATIONS : ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
+      const natBtns = _regNatIds.map((nid) => {
         const nm = TECH_TREE_NATIONS.find((n) => n.id === nid);
         return `<button class="tt-mini-btn ${tgt === nid ? 'active' : ''}" data-tt-boss-target="${nid}">${nm.flag} ${nm.name}</button>`;
       }).join('');
@@ -642,7 +643,7 @@
         const pct = Math.min(100, Math.round((totalKp / Math.max(1, needKp)) * 100));
         const plan = typeof planCombinedKpDeduction === 'function' ? planCombinedKpDeduction(needKp) : { ok: false, plan: {} };
         const dedObj = plan.plan || plan.deductions || {};
-        const planParts = ['usa', 'rus', 'rok', 'eur', 'chn']
+        const planParts = _regNatIds
           .map((nid) => {
             const nm = TECH_TREE_NATIONS.find((n) => n.id === nid);
             const cur = (TECH_TREE_STATE.kp && TECH_TREE_STATE.kp[nid]) || 0;
@@ -652,7 +653,7 @@
         x02sStripHtml = `
           <div class="tt-combined-strip">
             <div class="tt-sec-hdr">
-              <span style="color:#7ad8ff;">★ 5개국 통합 킬 포인트 해금 6세대 슈퍼기 (X-02S Strike Wyvern)</span>
+              <span style="color:#7ad8ff;">★ 전 국가 통합 킬 포인트 해금 6세대 슈퍼기 (X-02S Strike Wyvern)</span>
               <span style="color:${xOpen ? '#54f0a0' : totalKp >= needKp ? '#f2b84b' : '#7ad8ff'};">${xOpen ? 'UNLOCKED' : `${totalKp} / ${needKp} KP (${pct}%)`}</span>
             </div>
             <div class="tt-boss-row" style="align-items:center;">
@@ -902,7 +903,7 @@
       ctaHtml = `<button class="tt-cta boss-lock" disabled>★ ${escHtml(node.bossHint || '보스 격추 시 해금')}</button>`;
     } else if (node.combinedCost > 0) {
       if (chk.ok) {
-        ctaHtml = `<button class="tt-cta unlock" data-tt-action-buy-ac="${escHtml(node.key)}">🔓 5개국 합산 ${node.combinedCost} KP로 해금</button>`;
+        ctaHtml = `<button class="tt-cta unlock" data-tt-action-buy-ac="${escHtml(node.key)}">🔓 전 국가 합산 ${node.combinedCost} KP로 해금</button>`;
       } else {
         ctaHtml = `<button class="tt-cta disabled" disabled>${escHtml(chk.reason || `전 국가 합산 ${node.combinedCost} KP 필요`)}</button>`;
       }
@@ -938,6 +939,8 @@
     if (ac.hasViff) {
       traitParts.push(ac.viffMode === 'COMBAT_VIFF' ? '전속도 실전 VIFF(98° 역추력)' : `STOVL 수직이착륙(${ac.viffMaxKt || 200}kt 이하 제한)`);
     }
+    if (ac.hasThrustReverser) traitParts.push('역추력 착륙 제동(2.6×·후진 택싱)');
+    if ((ac.resupplyMul || 1) > 1.05) traitParts.push(`Bas 90 고속 보급(-${Math.round((1 - 1 / ac.resupplyMul) * 100)}%)`);
     const sigSpec = (typeof getSignatureManeuverForAc === 'function') ? getSignatureManeuverForAc(node.key) : null;
     if (sigSpec) traitParts.push(`고유 기동: ${sigSpec.shortName}`);
     const orPrereqHtml = (node.prereqMode === 'ANY' && Array.isArray(node.prereq) && node.prereq.length > 1)
@@ -999,8 +1002,9 @@
 
     let migHtml = '';
     const ms = TECH_TREE_STATE.migrationSummary;
+    const regNations = (typeof REGULAR_NATIONS !== 'undefined' && Array.isArray(REGULAR_NATIONS)) ? REGULAR_NATIONS : ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
     if (ms && ms.totalAdded > 0 && !migrationBannerDismissed) {
-      const parts = ['usa', 'rus', 'rok', 'eur', 'chn']
+      const parts = regNations
         .filter((k) => (ms.bonus && ms.bonus[k] > 0))
         .map((k) => {
           const m = TECH_TREE_NATIONS.find((n) => n.id === k);
@@ -1024,7 +1028,6 @@
     const genTierColor = (genWin && typeof GEN_TIERS !== 'undefined' && GEN_TIERS[genWin.playerGenIdx != null ? genWin.playerGenIdx : genWin.maxGenIdx])
       ? GEN_TIERS[genWin.playerGenIdx != null ? genWin.playerGenIdx : genWin.maxGenIdx].color : '#7ad8ff';
 
-    const regNations = ['usa', 'rus', 'rok', 'eur', 'chn'];
     if (kpXferFrom === kpXferTo) {
       kpXferTo = regNations.find((id) => id !== kpXferFrom) || 'rus';
     }
@@ -1074,7 +1077,7 @@
             <div>
               <span class="tt-kv-lbl">${escHtml(natMeta.flag + ' ' + natMeta.name)}</span>
               ${isBossTab
-                ? `<span class="tt-kv-val" style="color:#ff8a8a;">에이스·SP 보스 격추 &amp; X-02S 5개국 합산 KP</span>`
+                ? `<span class="tt-kv-val" style="color:#ff8a8a;">에이스·SP 보스 격추 &amp; X-02S 전 국가 합산 KP</span>`
                 : `<span class="tt-kv-lbl">보유 킬 포인트</span><span class="tt-kv-kp">${natKp} KP</span>`
               }
             </div>
@@ -1129,7 +1132,8 @@
         if (kpXferOpen && activeNation !== 'boss') {
           kpXferTo = activeNation;
           if (kpXferFrom === kpXferTo) {
-            kpXferFrom = ['usa', 'rus', 'rok', 'eur', 'chn'].find((id) => id !== kpXferTo) || 'usa';
+            const _rn = (typeof REGULAR_NATIONS !== 'undefined' && Array.isArray(REGULAR_NATIONS)) ? REGULAR_NATIONS : ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
+            kpXferFrom = _rn.find((id) => id !== kpXferTo) || 'usa';
           }
         }
         playCue(640, 0.04);
@@ -1198,13 +1202,15 @@
       if (sel.hasAttribute('data-tt-xfer-from')) {
         kpXferFrom = sel.value;
         if (kpXferTo === kpXferFrom) {
-          kpXferTo = ['usa', 'rus', 'rok', 'eur', 'chn'].find((id) => id !== kpXferFrom) || 'rus';
+          const _rn = (typeof REGULAR_NATIONS !== 'undefined' && Array.isArray(REGULAR_NATIONS)) ? REGULAR_NATIONS : ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
+          kpXferTo = _rn.find((id) => id !== kpXferFrom) || 'rus';
         }
         renderTechTreeModal();
       } else if (sel.hasAttribute('data-tt-xfer-to')) {
         kpXferTo = sel.value;
         if (kpXferFrom === kpXferTo) {
-          kpXferFrom = ['usa', 'rus', 'rok', 'eur', 'chn'].find((id) => id !== kpXferTo) || 'usa';
+          const _rn = (typeof REGULAR_NATIONS !== 'undefined' && Array.isArray(REGULAR_NATIONS)) ? REGULAR_NATIONS : ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
+          kpXferFrom = _rn.find((id) => id !== kpXferTo) || 'usa';
         }
         renderTechTreeModal();
       }

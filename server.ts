@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import http from 'node:http';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
@@ -8,6 +9,17 @@ import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const require = createRequire(import.meta.url);
+const {
+  attachMultiplayerWsServer,
+  listLocalNetworkAddresses,
+} = require('./electron/mp-server.cjs') as {
+  attachMultiplayerWsServer: (server: http.Server, opts?: { path?: string }) => {
+    engine: { listRooms: () => unknown[] };
+    close: () => void;
+  };
+  listLocalNetworkAddresses: () => Array<{ iface: string; ip: string; kind: string }>;
+};
 
 const PORT = Number(process.env.PORT || 3000);
 // 디브리핑 전용 모델 (OMEGA AWACS는 100% 고빈도 로컬 전술엔진으로 전환해 쿼터 100% 격리)
@@ -617,7 +629,31 @@ async function createApp() {
     }
   });
 
+  app.set('trust proxy', 1);
+
   const httpServer = http.createServer(app);
+  const mpWs = attachMultiplayerWsServer(httpServer, { path: '/ws/mp' });
+  const serverBootAt = Date.now();
+
+  app.get('/healthz', (_req: Request, res: Response) => {
+    const rooms = mpWs.engine.listRooms();
+    res.status(200).json({
+      ok: true,
+      uptimeSec: Math.floor((Date.now() - serverBootAt) / 1000),
+      activeRooms: rooms.length,
+      aiMode: getGenAiClient() ? 'gemini' : 'local',
+    });
+  });
+
+  app.get('/api/mp/info', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      wsPath: '/ws/mp',
+      port: PORT,
+      localIps: listLocalNetworkAddresses(),
+      rooms: mpWs.engine.listRooms(),
+    });
+  });
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -632,15 +668,40 @@ async function createApp() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, {
+      maxAge: '1h',
+      setHeaders(res, filePath) {
+        if (filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    }));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on http://0.0.0.0:${PORT}`);
+    console.log(`Server running on http://0.0.0.0:${PORT} (env=${process.env.NODE_ENV || 'development'})`);
   });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[server] ${signal} received, shutting down gracefully...`);
+    try {
+      mpWs.close();
+    } catch {
+      // ignore WS close errors during shutdown
+    }
+    httpServer.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5_000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 createApp().catch((err) => {

@@ -4457,7 +4457,16 @@ function aiEscort(W, e, dt) {
       spd = 305;
       if (e.st.aim120 <= 0 && e.mslT <= -8) e.st.aim120 = 2; // 함재 라팔 대함 타격탄 주기적 재장전
     }
-    if (!e.fcsStall && !e.crippledSpin) {
+    if (e.arclightJam) {
+      e.arclightJam.activeT = Math.max(0, (e.arclightJam.activeT || 0) - dt);
+      e.arclightJam.sideLockT = Math.max(0, (e.arclightJam.sideLockT || 0) - dt);
+      e.arclightJam.fireDelayT = Math.max(0, (e.arclightJam.fireDelayT || 0) - dt);
+      if (e.arclightJam.activeT <= 0 && e.arclightJam.fireDelayT <= 0) {
+        e.arclightJam = null;
+      }
+    }
+    const arclightFireBlocked = !!(e.arclightJam && e.arclightJam.fireDelayT > 0);
+    if (!e.fcsStall && !e.crippledSpin && !arclightFireBlocked) {
       if (useApexAi) {
         apexFireWeapons(W, e, tgt, rel, d, dt, effEngageRange, rm);
       } else {
@@ -4515,9 +4524,26 @@ function aiEscort(W, e, dt) {
     dd = V.norm(V.sub(slot, e.pos)); if (V.dist(slot, e.pos) < 400) dd = (fwd && fwd.slice) ? fwd.slice() : [0, 0, -1];
     spd = lead ? 250 : 260;
   }
+  if (e.arclightJam && e.arclightJam.activeT > 0) {
+    const aj = e.arclightJam;
+    const ad = aj.aimDir || [0, 0, -1];
+    const horizRight = V.norm([ad[2], 0, -ad[0]]) || [1, 0, 0];
+    const agl = e.pos[1] - terrainH(e.pos[0], e.pos[2]);
+    const climbBias = agl < 900 ? 0.38 : (e.pos[1] > 8500 ? -0.22 : (aj.stage >= 3 ? 0.16 : 0.06));
+    const breakDir = V.norm([
+      horizRight[0] * (aj.breakSide || 1),
+      climbBias,
+      horizRight[2] * (aj.breakSide || 1),
+    ]);
+    const blend = [0.45, 0.72, 0.90, 1.0][clamp((aj.stage || 1) - 1, 0, 3)];
+    dd = V.norm(V.add(V.mul(dd, 1 - blend), V.mul(breakDir, blend)));
+    spd = Math.max(spd, 295 + (aj.stage || 1) * 18);
+    nmax = Math.max(nmax, (e.gMax || 9) * (aj.breakGMul || 0.85));
+  }
   flyAI(e, dd, spd, nmax, dt);
 }
 function stepMission(W, dt) {
+  if (W.mission === 5.5 || W.mission === 5.6) return;
   if (W.mission === 2) return stepMission2(W, dt);
   if (W.mission === 3 && typeof stepMission10 === 'function') return stepMission10(W, dt);
   if (W.mission === 4) return stepMission3Fleet(W, dt);
@@ -5522,6 +5548,37 @@ function assignWingTargets(W) {
     return;
   }
 
+  // 미션 5.6 ESF 호위 전투기(Su-27·MiG-29SMT): 긴급발진기 교전 + 폭격 구간/잔여 표적 발생 시 공대지 합동 마무리
+  if (W.mission === 5.6) {
+    const airCand = aliveEscorts.filter((e) => e.alive);
+    const gndCand = (W.ground || []).filter((g) => g && g.alive && !g.friendly);
+    const cleanupPhase = !!(P && P.pos[2] >= 16500);
+    const takenAir = new Set(), takenGnd = new Set();
+    for (const w of ws) {
+      const ord = getWingmanOrder(W, w);
+      if (ord === 'HOLD' || ord === 'RTB') { wingSetTgt(w, null, ord === 'RTB' ? 'RTB' : 'WAIT'); continue; }
+      let t = null;
+      // 폭격 구역 이전에는 공중 긴급발진기 우선 교전, 폭격 구역 후반 이후(또는 공중 위협 제거 시)엔 잔여 공항 지상 표적 적극 소탕!
+      const preferGround = gndCand.length > 0 && (airCand.length === 0 || (cleanupPhase && (w.idx % 2 === 0 || airCand.length <= 2)));
+      if (!preferGround && airCand.length > 0) {
+        const freeA = airCand.filter((e) => !takenAir.has(e)), fromA = freeA.length ? freeA : airCand;
+        fromA.sort((a, b) => V.dist(a.pos, w.pos) - V.dist(b.pos, w.pos));
+        t = fromA[0];
+      }
+      if (!t && gndCand.length > 0 && (P && P.pos[2] >= 13500 || airCand.length === 0)) {
+        const freeG = gndCand.filter((g) => !takenGnd.has(g)), fromG = freeG.length ? freeG : gndCand;
+        fromG.sort((a, b) => V.dist(a.pos, w.pos) - V.dist(b.pos, w.pos));
+        t = fromG[0];
+      }
+      if (t) {
+        if (t.kind === 'silo' || t.kind === 'aag' || t.kind === 'sam') takenGnd.add(t);
+        else takenAir.add(t);
+      }
+      wingSetTgt(w, t, t ? 'ENGAGE' : 'COVER');
+    }
+    return;
+  }
+
   const hasUav45 = ws.some((w) => w.isUav45);
   const allAirTargets = [...W.bombers, ...aliveEscorts, ...m9Ground].filter((e) => e.alive);
   const ground = W.mission === 3 || (hasUav45 && allAirTargets.length === 0 && W.ground.some((g) => g.alive));
@@ -5832,22 +5889,29 @@ function aiWingman(W, w, dt) {
         dd = V.norm(V.add(rel, [0, aimOff, 0]));
         spd = w.isUav45 ? 340 : (hasBomb && d < 4200 ? 245 : 295);
       }
-      // 미션 2 멀티롤 편대 및 조커 편대 등 공대지 무장(AGM-65 / 자유낙하폭탄 CCIP) 사격
-      if (!w.isUav45 && w.egressT <= 0 && !wingCapped(T)) {
-        if ((w.st.agm || 0) > 0 && w.agmT <= 0 && d < 14000 && d > 2200 && ang < 32 * D2R) {
+      // 미션 2 멀티롤 편대 및 미션 5.6 ESF 호위 전투기 공대지 마무리(AGM / 유도폭탄 KAB-500 / 기총 소사)
+      if (!w.isUav45 && w.egressT <= 0 && (w.m56Cleanup || !wingCapped(T))) {
+        const agmMaxD = w.m56Cleanup ? 16000 : 14000;
+        const agmMinD = w.m56Cleanup ? 1600 : 2200;
+        if ((w.st.agm || 0) > 0 && w.agmT <= 0 && d < agmMaxD && d > agmMinD && ang < 36 * D2R) {
           w.st.agm--;
-          w.agmT = 7.5;
+          w.agmT = w.m56Cleanup ? 3.8 : 7.5;
           if (typeof launchAgm === 'function') {
             const agm = launchAgm(W, w, T.pos);
             agm.targetEntity = T;
+            if (w.m56Cleanup) agm.wingMul = 1.0;
           }
-          msg(W, `${w.squadLabel || w.code}: RIFLE (AGM-65)`, 2);
-        } else if ((w.st.bomb || 0) > 0 && w.bombCd <= 0 && d < 4600 && d > 550 && ang < 26 * D2R && agl > 200) {
+          msg(W, `${w.squadLabel || w.code}: RIFLE (${w.m56Cleanup ? 'Kh-29T' : 'AGM-65'})`, 2);
+        } else if ((w.st.bomb || 0) > 0 && w.bombCd <= 0 && d < (w.m56Cleanup ? 6200 : 4600) && d > 550 && ang < 30 * D2R && agl > 180) {
           const bType = w.bombType || 'mk84';
           const relPos = V.madd(w.pos, w.u, -1.0);
           if (bType === 'kab500') {
-            w.st.bomb--; w.bombCd = 8.0;
-            W.bombs.push({ id: ++_id, fromWing: true, type: bType, pos: relPos, vel: w.vel.slice(), t: 0, alive: true, trail: [], target: T.pos.slice() });
+            w.st.bomb--; w.bombCd = w.m56Cleanup ? 3.4 : 8.0;
+            W.bombs.push({
+              id: ++_id, fromWing: true, wingMul: w.m56Cleanup ? 1.0 : 0.5,
+              stealthGuided: !!w.m56Cleanup, guideGmax: 7.0, targetEntity: T,
+              type: bType, pos: relPos, vel: w.vel.slice(), t: 0, alive: true, trail: [], target: T.pos.slice(),
+            });
             msg(W, `${w.squadLabel || w.code}: BOMBS AWAY (KAB-500)`, 2);
           } else {
             const imp = typeof bombImpact === 'function' ? bombImpact(bType, relPos, w.vel, 1 / 30, 35) : null;
@@ -5859,6 +5923,9 @@ function aiWingman(W, w, dt) {
               msg(W, `${w.squadLabel || w.code}: BOMBS AWAY (${bType.toUpperCase()})`, 2);
             }
           }
+        }
+        if (w.m56Cleanup && (w.st.gun || 0) > 0 && d < 2200 && d > 380 && ang < 8.5 * D2R) {
+          gunFire(W, w, dt, 0.006, 22, 45);
         }
       }
       // 스커트가 아닌 육상전함 부위는 공대공 미사일(AIM-120 / AIM-9X)로도 사격 가능
@@ -6003,8 +6070,35 @@ function beginMission55Transition(W, killedAceKey) {
   W.radioQueue = [];
   W.radioCur = null;
 
-  // 전환 직후에는 현재 무장과 연료를 그대로 유지한 채 기지(30km)까지 비행! (단, 30km 비행에 필요한 최소 비상 연료만 보장)
-  P.fuel = Math.max(P.fuel, Math.min(P.ac.fuelLb, 2800));
+  // M6 -> M6.5 긴급 공중 재보급·응급 복구 완충: 연료·탄약·기만체 100% 보충, 기체 내구도 최소 75% 회복
+  P.fuel = P.ac.fuelLb;
+  if (P.extFuelMax > 0) P.extFuel = P.extFuelMax;
+  P.hp = Math.max(P.hp, Math.ceil(P.ac.hp * 0.75));
+  if (P.subsys) {
+    for (const sk of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR']) {
+      const sb = P.subsys[sk];
+      if (!sb) continue;
+      sb.dead = false;
+      if (sb.ratio > 0.25) {
+        sb.ratio = 0.25;
+        sb.dmg = (sb.maxDmg || 100) * 0.25;
+        sb.sev = Math.min(sb.sev || 0, 1);
+      }
+    }
+  }
+  const refList = typeof loadoutsOf === 'function' ? loadoutsOf(P.ac, 6) : null;
+  const refL = P.customLoadout || (refList && refList[clamp(P.loadoutIdx || 0, 0, Math.max(0, refList.length - 1))]);
+  if (refL && typeof loadoutStores === 'function' && P.st) {
+    const fullSt = loadoutStores(P.ac, refL);
+    for (const k of Object.keys(fullSt)) {
+      P.st[k] = Math.max(P.st[k] || 0, fullSt[k] || 0);
+    }
+  } else if (P.st) {
+    const cmMax = (P.ac && P.ac.cmMax) || 30;
+    P.st.cm = Math.max(P.st.cm || 0, cmMax);
+    P.st.chaff = Math.max(P.st.chaff || 0, cmMax);
+    P.st.flare = Math.max(P.st.flare || 0, cmMax);
+  }
 
   const hv = V.len([P.f[0], 0, P.f[2]]) > 0.1 ? V.norm([P.f[0], 0, P.f[2]]) : [0, 0, -1];
   const navDir = hv[2] <= 0 ? hv : [0, 0, -1];
@@ -6014,8 +6108,8 @@ function beginMission55Transition(W, killedAceKey) {
   if (typeof saveCheckpoint === 'function') {
     saveCheckpoint(W, 'X-40 긴급 요격 (기지 30km 복귀)', { resupplyOnLoad: true, persistent: true });
   }
-  call(W, 'EMERGENCY — FLY 30KM SOUTH TO BASE!', '#ff3a3a');
-  msg(W, '긴급 경보: 기지 상공에 미확인 실험기(X-40) 포착! 남쪽 기지 상공(30km)까지 비행하면 공중 재급유 및 대공 무장 재보급 후 교전에 돌입합니다!', 9);
+  call(W, 'EMERGENCY RESUPPLY COMPLETE — FLY 30KM SOUTH TO BASE!', '#ff3a3a');
+  msg(W, '긴급 공중 재보급·응급 복구 완료(연료·탄약·기만체 100% · 내구도 75%+)! 기지 상공에 미확인 실험기(X-40) 포착 — 남쪽 기지(30km)로 복귀하라!', 9);
 }
 
 // 기지 상공(30km 지점) 도달 및 등장 컷신 완료 시: 대공 무장 세팅 강제 변경 + 연료 만재 재보급 + 보스 스폰!
