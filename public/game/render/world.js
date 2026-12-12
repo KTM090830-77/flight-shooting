@@ -88,8 +88,8 @@ function updateCamera(W, mode, dt, view) {
   // Multiplayer Battlefield Alert Closeup (Bomber / Lindwurm / Nuke / ASM Strike -> TGT / DEFEND)
   if (W.isMultiplayer && W.mpFocusCam && W.mpFocusCam.t > 0) {
     const fc = W.mpFocusCam;
-    let ent = null;
-    if (W.mpPeers && fc.peerId) {
+    let ent = fc.botRef && fc.botRef.alive ? fc.botRef : null;
+    if (!ent && W.mpPeers && fc.peerId) {
       const rec = W.mpPeers.get(fc.peerId);
       if (rec && rec.ent && rec.ent.alive && rec.ent.pos) ent = rec.ent;
     }

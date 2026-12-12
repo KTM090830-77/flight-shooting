@@ -808,6 +808,7 @@
     w.mpTeam = me.team;
     w.mpMode = rules.mode || 'TDM';
     w.mpBaseAircraft = me.baseAircraft || myAcKey;
+    w.mpBotTestNoFire = true; // 테스트용: 멀티 AI 봇 DFM/ASM 동작 확인 중 무장 발사 억제
     w.mpRules = Object.assign({}, rules);
     w.mpMatch = startMsg.match || null;
     w.mpConquestMapId = conquestMeta ? conquestMeta.mapId : null;

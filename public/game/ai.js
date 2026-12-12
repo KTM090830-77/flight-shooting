@@ -2647,24 +2647,25 @@ function stepAntiKiteLeash(W, e, tgt, rel, d, dt) {
   const align = V.dot(velDir, toTgt);
   const closingRate = -rangeRate(e.pos, e.vel, tgt.pos, tgt.vel);
   const defending = !!(e.def && W.t >= e.def.react);
-  const flyingCold = align < -0.15 && closingRate < -15;
+  // 80° 드래그·사선 이탈까지 포함해 멀어지는 패턴을 정확히 포착
+  const flyingCold = align < 0.10 && closingRate < -10;
 
   if (flyingCold && !defending) {
     e.coldStreakT += dt;
-  } else if (align > 0.25 && closingRate > 10) {
+  } else if (align > 0.30 && closingRate > 10) {
     e.coldStreakT = Math.max(0, e.coldStreakT - dt * 2.2);
   } else {
-    e.coldStreakT = Math.max(0, e.coldStreakT - dt * 0.55);
+    e.coldStreakT = Math.max(0, e.coldStreakT - dt * 0.45);
   }
 
   const hasBvrMsl = (((e.st && e.st.aim120) || 0) + ((e.st && e.st.aim7) || 0)) > 0;
   const isSoloOrAce = !!(e.ace || (e.apex && e.apex.role === 'SOLO'));
-  const maxLeashD = !hasBvrMsl ? 8500 : (isSoloOrAce ? 16000 : 24000);
+  const maxLeashD = e.isMpBot ? 13000 : (!hasBvrMsl ? 8500 : (isSoloOrAce ? 15000 : 21000));
 
   const shouldTrigger = (
-    e.coldStreakT >= 7.5
+    e.coldStreakT >= (e.isMpBot ? 5.0 : 6.5)
     || (flyingCold && d > maxLeashD)
-    || (d > maxLeashD + 4000 && align < 0.35)
+    || (d > maxLeashD + 3500 && align < 0.40)
   );
 
   if (shouldTrigger && e.recommitT <= 0) {
@@ -2675,10 +2676,18 @@ function stepAntiKiteLeash(W, e, tgt, rel, d, dt) {
       e.apex.extendT = 0;
       e.apex.zoomT = 0;
     }
-    if (e.sig && e.sig.active && e.sig.kind === 'STEALTH_JTURN' && e.sig.phase === 'ZOOM_CLIMB') {
-      e.sig.phase = 'RECOMMIT_CURVE';
-      e.sig.t = 0;
-      e.sigSupercruise = false;
+    // 이탈성 시그니처/공용 BFM 기동 즉시 취소하여 강제 재돌입 보장
+    if (e.sig && e.sig.active) {
+      if (e.sig.kind === 'STEALTH_JTURN' && e.sig.phase === 'ZOOM_CLIMB') {
+        e.sig.phase = 'RECOMMIT_CURVE';
+        e.sig.t = 0;
+        e.sigSupercruise = false;
+      } else if (e.sig.phase === 'EXTEND' || e.sig.phase === 'LOW_EXTEND' || e.sig.phase === 'CRANK_EXTEND') {
+        e.sig.active = false;
+      }
+    }
+    if (e.cb && e.cb.active && e.cb.phase === 'EXTEND') {
+      e.cb.active = false;
     }
   }
   return e.recommitT > 0;
@@ -3953,6 +3962,93 @@ function aiEscort(W, e, dt) {
   aiDefense(W, e);
   const rel = V.sub(tgt.pos, e.pos), d = V.len(rel);
 
+  // [0-MP] 멀티플레이 AI 봇 전용 DFM 추격 / 공방전 ASM 고속 침투 컨트롤러 (테스트 모드: W.mpBotTestNoFire 시 무장 미발사)
+  if (e.isMpBot && W.isMultiplayer) {
+    const testNoFire = W.mpBotTestNoFire !== false;
+    const cq = W.mpMatch && W.mpMatch.conquest;
+    const myTeam = W.mpTeam || 'BLUE';
+    const myBase = cq && cq.bases && cq.bases[myTeam];
+    const isAsmBot = !!(W.mpMode === 'CAPITAL_CONQUEST' && myBase && myBase.pos && ((e.mpBotSlot || 0) % 3 === 2));
+
+    if (isAsmBot) {
+      // 공방전 ASM 침투 봇: 플레이어 본진 앞 고속 저공 코리도어 진입 -> 풀업 반복
+      const dirToCenter = myTeam === 'BLUE' ? -1 : 1; // BLUE 본진은 +Z, 중앙은 -Z 방향
+      const dzAlong = (e.pos[2] - myBase.pos[2]) * dirToCenter;
+      const dx = Math.abs(e.pos[0] - myBase.pos[0]);
+      e.mpAsmPullUpT = Math.max(0, (e.mpAsmPullUpT || 0) - dt);
+      let goalPt, botSpd = 310, botG = 7.5;
+      if (e.mpAsmPullUpT > 0) {
+        e.asmActive = false;
+        goalPt = [myBase.pos[0] + ((e.mpBotSlot || 1) % 2 ? 4200 : -4200), 2400, myBase.pos[2] + dirToCenter * 13500];
+        botSpd = 325;
+      } else if (dzAlong > 9800 || dx > 1500) {
+        // 코리도어 입구로 정렬 접근
+        e.asmActive = false;
+        goalPt = [myBase.pos[0], 720, myBase.pos[2] + dirToCenter * 9400];
+        botSpd = 335;
+      } else if (dzAlong > 850) {
+        // 고속 ASM 코리도어 직선 침투
+        if (!e.asmActive) {
+          e.asmActive = true;
+          const nowMs = Date.now();
+          if (!W._lastAiAsmAlertMs || nowMs - W._lastAiAsmAlertMs > 25000) {
+            W._lastAiAsmAlertMs = nowMs;
+            if (!W.mpFocusCam) {
+              W.mpFocusCam = {
+                t: 2.2, dur: 2.2, peerId: null,
+                callsign: e.callsign || 'AI-STRIKE',
+                aircraft: String(e.code || 'STRIKE').toUpperCase(),
+                kind: 'ASM_STRIKE_ALERT',
+                text: `⚡ 경보! 적 AI ${e.callsign || 'STRIKE'} 고속 ASM 본진 침투 돌입!`,
+                isHostile: true, label: 'TGT', col: '#ff3844',
+                pos: e.pos.slice(), fwd: (e.f || [0, 0, 1]).slice(),
+                livePos: e.pos.slice(),
+                botRef: e,
+              };
+              if (typeof call === 'function') call(W, `⚡ 적 AI ${e.callsign} 고속 ASM 본진 침투! 요격하라!`, '#ffea55');
+            }
+          }
+        }
+        goalPt = [myBase.pos[0], 420, myBase.pos[2] + dirToCenter * 450];
+        botSpd = 315;
+        botG = 6.5;
+      } else {
+        // 본진 통과 직전 풀업 (테스트 모드 무장 미발사)
+        e.asmActive = false;
+        e.mpAsmPullUpT = 6.0;
+        goalPt = [myBase.pos[0] + 3000, 2600, myBase.pos[2] + dirToCenter * 12000];
+        botSpd = 320;
+      }
+      if (W.mpFocusCam && W.mpFocusCam.botRef === e) W.mpFocusCam.livePos = e.pos.slice();
+      const ddAsm = V.norm(V.sub(goalPt, e.pos));
+      flyAI(e, ddAsm, botSpd, botG, dt);
+      if (testNoFire) return;
+    } else if (P && P.alive) {
+      // 멀티플레이 전투기 봇: 절대 멀어지지 않고 적극적으로 플레이어 후방(DFM) 추격
+      e.asmActive = false;
+      const pSpd = V.len(P.vel || ZERO);
+      const tailPt = d < 5500 ? V.madd(P.pos, P.f || [0, 0, 1], -clamp(d * 0.25, 220, 750)) : P.pos;
+      const aimPt = [tailPt[0], clamp(tailPt[1], terrainH(tailPt[0], tailPt[2]) + 350, 9500), tailPt[2]];
+      const ddDfm = V.norm(V.sub(aimPt, e.pos));
+      const behindP = V.dot(V.norm(V.sub(P.pos, e.pos)), e.f || [0, 0, 1]) > 0.72 && V.dot(P.f || [0, 0, 1], e.f || [0, 0, 1]) > 0.30;
+      e.mpAiDfmActive = !!(behindP && d <= 2600);
+      const botSpd = e.mpAiDfmActive
+        ? clamp(pSpd + (d - 650) * 0.22, 165, 360)
+        : (d > 4000 ? 355 : 315);
+      const botG = d < 3500 ? 9.5 : 8.2;
+      flyAI(e, ddDfm, botSpd, botG, dt);
+      if (testNoFire) return;
+    } else {
+      // 플레이어 리스폰 대기 중에는 전장 중앙 선회 초계
+      e.asmActive = false;
+      e.mpAiDfmActive = false;
+      const ang = (e.t || 0) * 0.22 + (e.mpBotSlot || 0) * 1.1;
+      const patrolPt = [Math.cos(ang) * 3200, 3000, Math.sin(ang) * 3200];
+      flyAI(e, V.norm(V.sub(patrolPt, e.pos)), 275, 6.5, dt);
+      return;
+    }
+  }
+
   // [0] 미션 6 AAS 함재 무인기 MQ-101 전용 패턴 AI (1: 주익 하부 수직 콜드런치 사출 -> 2: SHIELD 프로펠러 방어막 선회 / HUNTER 15G 고기동 추격)
   if (e.isM6Uav && P.alive && typeof AAS_SPEC !== 'undefined') {
     const USPEC = AAS_SPEC.uav;
@@ -4254,8 +4350,8 @@ function aiEscort(W, e, dt) {
   // [2-A] 전역 무한 도주 원천 차단 리시 (Anti-Kite Combat Leash — 전 난이도·전 에이스 공통)
   const antiKiteRecommit = (tgt === P) ? stepAntiKiteLeash(W, e, P, rel, d, dt) : false;
 
-  // [2-B] 시그니처 기동 + 공용 BFM(NORMAL+) 상태 머신 (콤보 연계 포함)
-  const sigOut = (tgt === P)
+  // [2-B] 시그니처 기동 + 공용 BFM(NORMAL+) 상태 머신 (단, antiKiteRecommit 강제 재돌입 중이거나 MP 봇은 건너뜀)
+  const sigOut = (tgt === P && !antiKiteRecommit && !e.isMpBot)
     ? (stepAceSignatureManeuver(W, e, P, rel, d, dt)
       || stepStandardSignatureManeuver(W, e, P, rel, d, dt)
       || stepCommonBfmManeuver(W, e, P, rel, d, dt))
@@ -4400,7 +4496,7 @@ function aiEscort(W, e, dt) {
       }
     } else {
       e.bfmMode = null;
-      const tof = d / 600, lp = V.madd(tgt.pos, tgt.vel, tof);
+      const tof = Math.min(d / 600, 2.5), lp = V.madd(tgt.pos, tgt.vel, tof);
       dd = V.norm(V.sub(lp, e.pos));
       const wvAmp = e.ace && d < 6000 ? 1.5 : (4 + e.evade * 60);
       const wv = Math.sin(e.t * 0.9 + e.weave) * wvAmp * D2R; dd = rotV(dd, [0, 1, 0], wv);
@@ -4519,10 +4615,22 @@ function aiEscort(W, e, dt) {
     }
   }
   else {
-    let slot = e.pos;
-    if (lead && lead.form && e.sta) { slot = V.madd(V.madd(lead.pos, fwd, e.sta.fo - lead.form.fo), sideV, e.sta.so - lead.form.so); slot[1] = e.sta.y; }
-    dd = V.norm(V.sub(slot, e.pos)); if (V.dist(slot, e.pos) < 400) dd = (fwd && fwd.slice) ? fwd.slice() : [0, 0, -1];
-    spd = lead ? 250 : 260;
+    let slot = null;
+    if (lead && lead.form && e.sta) {
+      slot = V.madd(V.madd(lead.pos, fwd, e.sta.fo - lead.form.fo), sideV, e.sta.so - lead.form.so);
+      slot[1] = e.sta.y;
+    } else if (e.isMpBot || W.isMultiplayer) {
+      // 멀티플레이 봇은 타겟 부재/리스폰 대기 중에도 맵 밖으로 직진하지 않고 전장 중앙을 선회 초계
+      const ang = (e.t || 0) * 0.18 + (e.mpBotSlot || 0) * 1.1;
+      slot = [Math.cos(ang) * 3200, 3200, Math.sin(ang) * 3200];
+    } else if (P && P.alive) {
+      slot = P.pos;
+    } else {
+      slot = [0, 3500, 0];
+    }
+    dd = V.norm(V.sub(slot, e.pos));
+    if (V.dist(slot, e.pos) < 400) dd = V.norm([-(slot[2] - e.pos[2]) || 1, 0, (slot[0] - e.pos[0]) || 0]);
+    spd = lead ? 250 : 270;
   }
   if (e.arclightJam && e.arclightJam.activeT > 0) {
     const aj = e.arclightJam;
