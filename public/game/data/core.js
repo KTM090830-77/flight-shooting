@@ -524,8 +524,9 @@ const AIRCRAFT = {
     S: 56.5, cd0: 0.015, k: 0.10,
     clA: 0.085 * R2D, aStall: 17 * D2R, clMax: 1.5, maxAoA: 22 * D2R, fcsAoA: 21 * D2R,
     pr: 45 * D2R, rr: 130 * D2R, yr: 24 * D2R,
-    fcsG: 9, structG: 12, hp: 170, gearH: 1.9,
+    fcsG: 9, structG: 12, hp: 188, gearH: 1.9,
     gun: 512, rwrDeg: 1.0,
+    maxStt: 6, sttPeriphery: 3.0, twsPenalty: 0.28, maws: { range: 8500 },
     aim120Penalty: { atFull: 22, capRoll: 0.5, capPitch: 0.5, capYaw: 0.5 },   // 22발 만재 시 롤/피치/요 x0.5 (쏠수록 선형 회복)
     // 슬라이더 무장: AIM-120을 0~22발까지 2발 단위(12단계, slider.step)로 조정한다. loadouts[level].aim120 = level*step.
     // 기존 인덱스 기반 선택(sel.lo, 화살표/숫자키) 구조를 그대로 재사용하고, 선택 화면(render.js drawSelect)만 막대(슬라이더)로 다르게 그린다.
@@ -542,7 +543,7 @@ const AIRCRAFT = {
     pr: 65 * D2R, rr: 150 * D2R, yr: 32 * D2R,
     fcsG: 7.5, structG: 12, hp: 150, gearH: 1.8,
     gun: 411, rwrDeg: 1.5,
-    maxStt: 6, sttPeriphery: 5.0, twsPenalty: 0.75,   // 동시 STT 6기(스텔스/TVC가 없는 대신 각색) / STT 중 주변 표적을 5초 간격으로 느리게 갱신 / TWS 다표적 갱신 지연을 75%만 받음
+    maxStt: 6, sttPeriphery: 5.0, twsPenalty: 0.40,   // 동시 STT 6기(스텔스/TVC가 없는 대신 각색) / STT 중 주변 표적을 5초 간격으로 느리게 갱신 / TWS 다표적 갱신 지연 40%
     loadouts: [{ aim120: 8, aim7: 0, aim9: 2 }, { aim120: 0, aim7: 8, aim9: 2 }],   // 2번 구성: AIM-7M x8 (킬로 AIM-7P 마스터리, MASTERY)
   },
   // Su-24M "펜서": 가변익 전술타격기. cd0/clA/aStall/clMax/maxAoA/pr/rr/yr는 날개를 최대로 펼친(swing.min=16°) 상태의 기준값이고,
@@ -946,7 +947,7 @@ AIRCRAFT.mig31 = {
   fcsG: 5.0, structG: 7.0, hp: 200, gearH: 2.2,
   gun: 260, gunName: 'Gsh-6-23M', gunRate: 150, gunDmg: 10, rwrDeg: 1.5,
   gunOverheat: { fillT: 1.5, coolT: 2.0, dmg: 120 },
-  maxStt: 1, twsPenalty: 0.7,
+  maxStt: 1, twsPenalty: 0.55,
   ammoNames: { aim120: 'R-77M', aim9: 'R-73' },
   loadouts: MIG31_LOADOUTS,
   loadouts2: MIG31_LOADOUTS,
@@ -1310,7 +1311,7 @@ AIRCRAFT.su27 = {
   pr: 55 * D2R, rr: 145 * D2R, yr: 32 * D2R,
   fcsG: 9.0, structG: 12.0, hp: 165, gearH: 2.0,
   gun: 150, gunName: 'Gsh-30-1', gunRate: 30, gunDmgMul: 3, rwrDeg: 1.8,
-  maxStt: 1, twsPenalty: 0.75, hasIrst: true,
+  maxStt: 1, twsPenalty: 0.52, hasIrst: true,
   ammoNames: { aim7: 'R-27ER', aim9: 'R-73' },
   loadouts: SU27_AA_LOADOUTS,
   loadouts2: SU27_AG_LOADOUTS,
@@ -1346,7 +1347,7 @@ AIRCRAFT.su33 = {
   pr: 57 * D2R, rr: 138 * D2R, yr: 34 * D2R,
   fcsG: 8.0, structG: 10.5, hp: 175, gearH: 2.05,
   gun: 150, gunName: 'Gsh-30-1', gunRate: 30, gunDmgMul: 3, rwrDeg: 1.8,
-  maxStt: 1, twsPenalty: 0.72, hasIrst: true,
+  maxStt: 1, twsPenalty: 0.54, hasIrst: true,
   ammoNames: { aim7: 'R-27ER', aim9: 'R-73' },
   loadouts: SU33_AA_LOADOUTS,
   loadouts2: SU33_AG_LOADOUTS,
@@ -1366,7 +1367,7 @@ const WPN = {
     name: 'AIM-9X', seek: 'IR', guid: 'APN', massKg: 85, dryMassKg: 56, propMassKg: 29, lengthM: 3.0, diaM: 0.13,
     thrustN: 2800 * LBF, burn: 6.0, gmax: 75, aeroGmax: 34, turn: 48, aeroTurn: 48, tvc: true, life: 28, minMach: 0.60,
     cdSub: 0.28, cdTrans: 0.55, cdSup: 0.32, turnLoss: 0.004, fov: 45, hmdConeDeg: 80, turnL: 150, boostT: 3.0, lb: 190,
-    irccm: { type: 'IIR', fullLockT: 3.5, flareMul: 1.0, preFlareConeDeg: 2.2 },
+    irccm: { type: 'IIR', fullLockT: 3.2, flareMul: 0.78, preFlareConeDeg: 2.0 },
   },
   // QAAM: 고기동 전방위 단거리 공대공 미사일 (ADF-11F Raven 특화 · 62G TVC + 장기 연소 재추적 능력)
   qaam: {
@@ -1375,7 +1376,7 @@ const WPN = {
     cdSub: 0.25, cdTrans: 0.48, cdSup: 0.29, turnLoss: 0.003, fov: 55, gimbal: 65, hmdConeDeg: 95, turnL: 165, boostT: 4.5, lb: 215,
     lockRangeMul: 1.25,
     reattackMax: 2, reattackMinSpeed: 185,
-    irccm: { type: 'IIR', fullLockT: 2.6, flareMul: 1.12, preFlareConeDeg: 1.8 },
+    irccm: { type: 'IIR', fullLockT: 2.4, flareMul: 0.65, preFlareConeDeg: 1.8 },
   },
   // AIM-9M: TVC 없음(순수 공력 35G) + Tracking Suspension IRCCM 탑재 + 시커 짐벌 추적 한계각 42°.
   aim9m: {
@@ -1407,7 +1408,7 @@ const WPN = {
     thrustN: 3000 * LBF, burn: 6.2, gmax: 72, aeroGmax: 33, turn: 48, aeroTurn: 48, tvc: true, life: 28, minMach: 0.60,
     cdSub: 0.28, cdTrans: 0.55, cdSup: 0.32, turnLoss: 0.004, fov: 48, hmdConeDeg: 80, turnL: 150, boostT: 3.0, lb: 231,
     lockRangeMul: 1.0,
-    irccm: { type: 'IIR', fullLockT: 3.2, flareMul: 0.58, gateDeg: 2.6, preFlareConeDeg: 2.0 },
+    irccm: { type: 'IIR', fullLockT: 3.2, flareMul: 0.72, gateDeg: 6.0, preFlareConeDeg: 2.0 },
   },
   // AIM-120C-5 공개: 161.5kg, 3.65m, Ø178mm, Mach4, 약90km, 40G. 추진계 수치는 보정 추정.
   aim120: {
@@ -1418,7 +1419,7 @@ const WPN = {
     // gimbal: 33 - 능동 시커의 추적 한계각(시선 이탈 시 유도 상실/재탐색 수용각). fov와 별개다: 횡이동 표적을 요격하는 충돌 항로는 미사일 속도벡터(=시커 보어사이트)가 시선보다
     //   asin(표적횡속도/미사일속도)만큼 앞서므로(횡속 410m/s vs 850m/s = 29°) 이 각이 25°면 빔 기동 표적에 PITBULL 직후 전탄이 이탈한다(진단: 30km 6발 전부 빗나감).
     //   측정(미션 3 호위기 방어 AI 상대, 30km 사격): 25°=0/18, 28°=5/28, 30°=10/28, 40°=28/28 명중 -> 33°로 빔 기동이 일부 먹히되 정상 조준은 맞도록 절충.
-    cdSub: 0.25, cdTrans: 0.53, cdSup: 0.28, turnLoss: 0.003, fov: 25, gimbal: 33, pit: 7000, lb: 356, // cd 약 6~8% 완화(장거리 코스트 보존)
+    cdSub: 0.25, cdTrans: 0.53, cdSup: 0.28, turnLoss: 0.003, fov: 25, gimbal: 33, pit: 7000, lb: 356, chaffMul: 0.55, // cd 약 6~8% 완화(장거리 코스트 보존)
   },
   // AIM-7M 공개: 230kg, 3.7m, Ø200mm, Mach4, 약70km. Hercules MK-58 평균추력/추진제는 보정 추정.
   aim7: {
@@ -1434,7 +1435,7 @@ const WPN = {
     thrustN: 1550 * LBF, burn: 3.8, gmax: 30, aeroGmax: 30, turn: 40, aeroTurn: 40, tvc: false, life: 18, minMach: 0.55,
     cdSub: 0.30, cdTrans: 0.58, cdSup: 0.35, turnLoss: 0.006, fov: 36, hmdConeDeg: 34, turnL: 38, boostT: 0, lb: 96, noIir: true,
     lockRangeMul: 0.62,
-    irccm: { type: 'NONE', flareMul: 0.18, preFlareConeDeg: 5.5 },
+    irccm: { type: 'NONE', flareMul: 1.5, preFlareConeDeg: 5.5 },
   },
   // Matra R.550 Magic 2: 프랑스 3~4세대 초근접 전방위 IR(비-IIR) — SNPE Romeo 2.2초 초고추력 부스터(폭발적 가속)·50G 급기동·게이트위드 IRCCM, 대신 짧은 락온거리와 실사거리
   magic2: {
@@ -1577,14 +1578,16 @@ WPN.darkfire = {
 
 WPN.aam3 = Object.assign({}, WPN.aim9, {
   name: 'AAM-3', massKg: 91, dryMassKg: 62, propMassKg: 29, lb: 201,
-  gmax: 42, turn: 40, fov: 45, gimbal: 45, hmdConeDeg: 45,
+  gmax: 42, aeroGmax: 42, turn: 40, aeroTurn: 40, tvc: false, boostT: 0,
+  fov: 45, gimbal: 45, hmdConeDeg: 45,
   noIir: true,
   irccm: { type: 'GATEWIDTH', nearGateDeg: 1.5, farGateDeg: 6.8, nearDist: 1000, farDist: 5500, maxGateDeg: 8.5, flareMul: 0.34, preFlareConeDeg: 2.2 },
 });
 
 WPN.aam5 = Object.assign({}, WPN.iris_t || WPN.aim9, {
   name: 'AAM-5', massKg: 95, dryMassKg: 64, propMassKg: 31, lb: 209,
-  gmax: 54, turn: 52, fov: 85, gimbal: 85, hmdConeDeg: 85, noIir: false, linkGuide: true,
+  gmax: 72, turn: 50, fov: 50, gimbal: 60, hmdConeDeg: 85, noIir: false, linkGuide: true,
+  irccm: { type: 'IIR', fullLockT: 3.1, flareMul: 0.78, preFlareConeDeg: 2.0 },
 });
 
 WPN.aam4b = Object.assign({}, WPN.aim120d, {
@@ -1617,29 +1620,29 @@ WPN.meteor = {
     yawAuthority: 0.22,
     aoaPerG: 0.58,
   },
-  cdSub: 0.23, cdTrans: 0.46, cdSup: 0.24, turnLoss: 0.0022, fov: 25, gimbal: 36, pit: 12000, lb: 419, chaffMul: 0.38, launchRange: 115000,
+  cdSub: 0.23, cdTrans: 0.46, cdSup: 0.24, turnLoss: 0.0022, fov: 25, gimbal: 36, pit: 12000, lb: 419, chaffMul: 0.34, launchRange: 115000,
 };
 
 WPN.mica_ir = {
   name: 'MICA IR', seek: 'IR', guid: 'APN', massKg: 112, dryMassKg: 70, propMassKg: 42, lengthM: 3.1, diaM: 0.16,
   thrustN: 3100 * LBF, burn: 8.2, gmax: 65, aeroGmax: 32, turn: 46, aeroTurn: 46, tvc: true, life: 42, minMach: 0.60,
   cdSub: 0.26, cdTrans: 0.52, cdSup: 0.30, turnLoss: 0.0035, fov: 45, hmdConeDeg: 80, turnL: 150, boostT: 3.2, lb: 247,
-  loalRange: 25000, loalSeekerRange: 10000, iirFullT: 3.5,
-  irccm: { type: 'IIR', fullLockT: 3.5, flareMul: 0.85, preFlareConeDeg: 2.0 },
+  loalRange: 25000, loalSeekerRange: 10000, iirFullT: 3.2,
+  irccm: { type: 'IIR', fullLockT: 3.2, flareMul: 0.80, preFlareConeDeg: 2.0 },
 };
 
 WPN.mica_ir_ng = Object.assign({}, WPN.mica_ir, {
   name: 'MICA IR NG', burn: 7.5, propMassKg: 48, massKg: 112, dryMassKg: 64,
   dualPulse: { p1Dur: 4.5, p1Thrust: 15000, p1PropKg: 28, p2Dur: 3.0, p2Thrust: 13000, p2PropKg: 20, reigniteMach: 1.2, reigniteDist: 10000, minCoastT: 1.4 },
-  loalRange: 30000, loalSeekerRange: 11000, iirFullT: 1.8,
-  irccm: { type: 'IIR', fullLockT: 1.8, flareMul: 0.70, preFlareConeDeg: 1.8 },
+  loalRange: 30000, loalSeekerRange: 11000, iirFullT: 2.0,
+  irccm: { type: 'IIR', fullLockT: 2.0, flareMul: 0.65, preFlareConeDeg: 1.8 },
 });
 
 WPN.mica_em = {
   name: 'MICA EM', seek: 'ARH', guid: 'APN', apnN: 5.5, brk: 0.45,
   massKg: 112, dryMassKg: 72, propMassKg: 40, lengthM: 3.1, diaM: 0.16,
   thrustN: 14200, burn: 6.8, gmax: 50, aeroGmax: 34, turn: 38, aeroTurn: 38, tvc: true, life: 70, minMach: 0.80,
-  cdSub: 0.25, cdTrans: 0.52, cdSup: 0.28, turnLoss: 0.003, fov: 25, gimbal: 35, pit: 8000, lb: 247, chaffMul: 0.55,
+  cdSub: 0.25, cdTrans: 0.52, cdSup: 0.28, turnLoss: 0.003, fov: 25, gimbal: 35, pit: 8000, lb: 247, chaffMul: 0.42,
   baseRange: [48000, 82000, 3.0],
 };
 
@@ -1647,7 +1650,7 @@ WPN.mica_em_ng = Object.assign({}, WPN.mica_em, {
   name: 'MICA EM NG', burn: 7.5, thrustN: 17500, propMassKg: 48, dryMassKg: 64, massKg: 112,
   dualPulse: { p1Dur: 4.2, p1Thrust: 17500, p1PropKg: 29, p2Dur: 3.3, p2Thrust: 14500, p2PropKg: 19, reigniteMach: 1.2, reigniteDist: 15000, minCoastT: 1.4 },
   cdSub: WPN.mica_em.cdSub * 0.85, cdTrans: WPN.mica_em.cdTrans * 0.85, cdSup: WPN.mica_em.cdSup * 0.85,
-  launchPlus: 18000, linkGuide: true, insFlyout: true, insPitRange: 8000, pit: 8000, chaffMul: 0.35, brk: 0.30, life: 85,
+  launchPlus: 18000, linkGuide: true, insFlyout: true, insPitRange: 8000, pit: 8000, chaffMul: 0.28, brk: 0.30, life: 85,
 });
 
 const MASTERY = { aim7: { need: 20, name: 'AIM-7P', label: 'AIM-7' }, aim120: { need: 30, name: 'AIM-120D', label: 'AIM-120' }, mica_ir: { need: 30, name: 'MICA IR NG', label: 'MICA IR' }, mica_em: { need: 30, name: 'MICA EM NG', label: 'MICA EM' }, assistFrac: 0.7 };

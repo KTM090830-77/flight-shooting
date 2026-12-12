@@ -3581,11 +3581,27 @@ function stepMissile(W, m, dt) {
             }
             tp = m.tgt.pos; tv = m.tgt.vel; ta = m.tgt.acc || ZERO;
           }
-          // [3] IIR (AIM-9X / R-74 / MICA IR / MICA IR NG): 플레이어는 사전 락온(lockT) 면역 적용, 적기는 기본 flareMul/게이트만 적용
+          // [3] NONE (R-60M 등 비-IRCCM 구형 시커): 게이트 축소나 IIR 락온 면역 없이 플레어에 취약
+          else if (irccm.type === 'NONE') {
+            const fMul = (irccm && irccm.flareMul != null) ? irccm.flareMul : 1.5;
+            if (doTick && T.kind) {
+              for (const d of W.decoys) {
+                if (d.alive && d.type === 'flare' && V.dist(d.pos, T.pos) < 1600) {
+                  const dm = V.sub(d.pos, m.pos);
+                  if (V.angle(dm, dir) < gimbalLim) {
+                    const ch = clamp(d.heat * (1 - d.t / d.life) / (T.heat || 1) * 0.05 * fMul, 0, 0.85) * (V.angle(dm, rel) < 25 * D2R ? 1 : 0.35);
+                    if (rnd() < ch) { m.tgt = d; break; }
+                  }
+                }
+              }
+            }
+            tp = m.tgt.pos; tv = m.tgt.vel; ta = m.tgt.acc || ZERO;
+          }
+          // [4] IIR (AIM-9X / R-74 / MICA IR / IRIS-T / PL-10 / AAM-5 / QAAM): 사전 락온 시간(lockT)에 비례해 플레어 저항 상승
           else {
             const iir = isIirAim9(m);
-            const fMul = (irccm && irccm.flareMul != null) ? irccm.flareMul : 1.0;
-            const subGateDeg = (irccm && irccm.gateDeg) || 20;
+            const fMul = (irccm && irccm.flareMul != null) ? irccm.flareMul : 0.80;
+            const subGateDeg = (irccm && irccm.gateDeg) || 18;
             if (doTick && T.kind) {
               for (const d of W.decoys) {
                 if (d.alive && d.type === 'flare' && V.dist(d.pos, T.pos) < 1500) {

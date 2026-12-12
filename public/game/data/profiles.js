@@ -4044,7 +4044,7 @@ WPN.r77_1 = {
   massKg: 190, dryMassKg: 132, propMassKg: 58, lengthM: 3.71, diaM: 0.20,
   thrustN: 17500, burn: 8.2, gmax: 44, turn: 34, life: 85, minMach: 0.80,
   cdSub: 0.27, cdTrans: 0.68, cdSup: 0.28, turnLoss: 0.0032,
-  fov: 25, gimbal: 34, pit: 7500, lb: 419, chaffMul: 0.72,
+  fov: 25, gimbal: 34, pit: 7500, lb: 419, chaffMul: 0.58,
 };
 
 WPN.r77m = {
@@ -4053,7 +4053,7 @@ WPN.r77m = {
   dualPulse: { p1Dur: 5.0, p1Thrust: 22500, p1PropKg: 44, p2Dur: 4.0, p2Thrust: 16000, p2PropKg: 28, reigniteMach: 1.2, reigniteDist: 15000, minCoastT: 1.5 },
   thrustN: 22500, burn: 9.0, gmax: 45, turn: 35, life: 105, minMach: 0.80,
   cdSub: 0.23, cdTrans: 0.47, cdSup: 0.25, turnLoss: 0.0028,
-  fov: 25, gimbal: 35, pit: 10000, lb: 419, chaffMul: 0.45,
+  fov: 25, gimbal: 35, pit: 10000, lb: 419, chaffMul: 0.40,
   linkGuide: true, launchRange: 105000,
   loft: { bands: [[28000, 0], [50000, 56000 * FT_M], [Infinity, 64000 * FT_M]], lead: 10000, climbT: 5.0 },
 };
@@ -4064,8 +4064,8 @@ WPN.iris_t = {
   thrustN: 2900 * LBF, burn: 6.0, gmax: 80, aeroGmax: 36, turn: 52, aeroTurn: 52, tvc: true, life: 30, minMach: 0.58,
   cdSub: 0.27, cdTrans: 0.53, cdSup: 0.31, turnLoss: 0.0038,
   fov: 50, hmdConeDeg: 90, turnL: 160, boostT: 3.1, lb: 193,
-  loalRange: 18000, loalSeekerRange: 9000, iirFullT: 3.0,
-  irccm: { type: 'IIR', fullLockT: 3.0, flareMul: 0.82, preFlareConeDeg: 1.9 },
+  loalRange: 18000, loalSeekerRange: 9000, iirFullT: 2.9,
+  irccm: { type: 'IIR', fullLockT: 2.9, flareMul: 0.74, preFlareConeDeg: 1.9 },
 };
 
 WPN.pl15 = {
@@ -4075,7 +4075,7 @@ WPN.pl15 = {
   thrustN: 27000, burn: 10.0,
   gmax: 38, turn: 28, life: 130, minMach: 0.85,
   cdSub: 0.21, cdTrans: 0.44, cdSup: 0.23, turnLoss: 0.0026,
-  fov: 25, gimbal: 34, pit: 11000, lb: 463, chaffMul: 0.38,
+  fov: 25, gimbal: 34, pit: 11000, lb: 463, chaffMul: 0.36,
   linkGuide: true, launchRange: 115000,
   loft: { bands: [[28000, 0], [55000, 58000 * FT_M], [Infinity, 66000 * FT_M]], lead: 11000, climbT: 5.5 },
 };
@@ -4086,8 +4086,8 @@ WPN.pl10 = {
   thrustN: 3050 * LBF, burn: 6.4, gmax: 78, aeroGmax: 34, turn: 50, aeroTurn: 50, tvc: true, life: 32, minMach: 0.58,
   cdSub: 0.27, cdTrans: 0.54, cdSup: 0.31, turnLoss: 0.0038,
   fov: 48, hmdConeDeg: 85, turnL: 155, boostT: 3.1, lb: 231,
-  loalRange: 17000, loalSeekerRange: 8500, iirFullT: 3.1,
-  irccm: { type: 'IIR', fullLockT: 3.1, flareMul: 0.85, preFlareConeDeg: 2.0 },
+  loalRange: 17000, loalSeekerRange: 8500, iirFullT: 3.0,
+  irccm: { type: 'IIR', fullLockT: 3.0, flareMul: 0.76, preFlareConeDeg: 2.0 },
 };
 
 const UMPK500 = {
