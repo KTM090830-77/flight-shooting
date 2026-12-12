@@ -261,6 +261,41 @@ function _acMixCol(a, b, t) {
   ];
 }
 
+// 프란틀-글라우어트 천음속 수증기 응결 원뿔 (Prandtl-Glauert Vapor Cone) 3D 렌더링
+function drawMachVaporCone(ctx, a, scale) {
+  if (!a || !(a.vaporCone > 0.04) || !a.pos || !a.f || !a.r || !a.u) return;
+  const intensity = clamp(a.vaporCone, 0, 1);
+  const sc = (scale && scale[0]) ? scale[0] : 1;
+  const segs = 14;
+  const phase = ((typeof W !== 'undefined' && W && W.t) ? W.t : 0) * 18;
+
+  const drawConeLayer = (apexZ, baseZ, baseR, alphaScale, colRgb) => {
+    const apex = V.madd(a.pos, a.f, apexZ * sc);
+    const ring = [];
+    for (let i = 0; i < segs; i++) {
+      const ang = (i / segs) * Math.PI * 2;
+      const ripple = 1 + 0.10 * Math.sin(i * 2.7 + phase) + 0.05 * Math.cos(i * 4.1 - phase * 1.3);
+      const rr = baseR * sc * ripple;
+      const pt = V.add(
+        V.madd(a.pos, a.f, baseZ * sc),
+        V.add(V.mul(a.r, Math.cos(ang) * rr), V.mul(a.u, Math.sin(ang) * rr))
+      );
+      ring.push(pt);
+    }
+    for (let i = 0; i < segs; i++) {
+      const p1 = ring[i];
+      const p2 = ring[(i + 1) % segs];
+      const sh = 0.72 + 0.28 * Math.sin((i / segs) * Math.PI * 2 + 0.6);
+      const aVal = clamp(intensity * alphaScale * sh, 0.02, 0.78);
+      poly(ctx, [apex, p1, p2], `rgba(${colRgb},${aVal.toFixed(3)})`, null);
+    }
+  };
+
+  // 외곽 수증기 원뿔(넓고 부드러운 응결 구름) + 내부 고밀도 충격파 칼라
+  drawConeLayer(1.8, -5.8, 9.6, 0.44, '232,244,255');
+  drawConeLayer(2.6, -3.2, 5.4, 0.56, '248,252,255');
+}
+
 function drawAc(ctx, a, col, scale, dist, model) {
   const sys = (a && a.subsys) ? a.subsys : null;
   const hasSeveredPart = !!(sys && (sys.wingL.dead || sys.wingR.dead || sys.radome.dead || sys.engL.dead || sys.engR.dead));
@@ -270,6 +305,7 @@ function drawAc(ctx, a, col, scale, dist, model) {
   const effModel = isRavenCore ? MODELS.adf11_core : (isX02sFolded ? MODELS.x02s_folded : model);
   if (!hasSeveredPart && !isX02sFolded && !isRavenCore && window.Model3D && window.Model3D.canRender(a, effModel)) {
     window.Model3D.drawSingleAircraft(ctx, a, scale, effModel);
+    if (a && a.vaporCone > 0.04) drawMachVaporCone(ctx, a, scale);
     return;
   }
 
@@ -488,6 +524,7 @@ function drawAc(ctx, a, col, scale, dist, model) {
     const q = queue[i];
     poly(ctx, q.w, q.fill, q.stroke);
   }
+  if (a && a.vaporCone > 0.04) drawMachVaporCone(ctx, a, scale);
 }
 
 function cellColor(h00, h10, h01, h11, S) {
@@ -1458,6 +1495,34 @@ function drawWorld(ctx, W) {
     }
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(s[0], s[1], scrR, 0, 7); ctx.fill();
+    ctx.restore();
+  });
+  for (const f of W.fx) if (f.type === 'sonicRing') add(f.pos, () => {
+    const frac = clamp(f.t / Math.max(0.1, f.dur || 0.55), 0, 1);
+    const alpha = Math.max(0, (1 - frac) * 0.78);
+    if (alpha <= 0.01) return;
+    const rad = 7 + frac * 34;
+    const dirN = V.norm(f.dir || [0, 0, 1]);
+    const refU = Math.abs(dirN[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const rV = V.norm(V.cross(refU, dirN));
+    const uV = V.cross(dirN, rV);
+    const pts = [];
+    const segs = 20;
+    for (let i = 0; i <= segs; i++) {
+      const ang = (i / segs) * Math.PI * 2;
+      const wp = V.add(f.pos, V.add(V.mul(rV, Math.cos(ang) * rad), V.mul(uV, Math.sin(ang) * rad)));
+      const sp = proj(wp);
+      if (sp) pts.push(sp);
+    }
+    if (pts.length < 4) return;
+    ctx.save();
+    ctx.strokeStyle = `rgba(235, 248, 255, ${alpha.toFixed(2)})`;
+    ctx.lineWidth = Math.max(1.2, 4.5 * (1 - frac));
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.stroke();
     ctx.restore();
   });
   for (const f of W.fx) if (f.type === 'sigVapor' || f.type === 'sigSnap') add(f.pos, () => {

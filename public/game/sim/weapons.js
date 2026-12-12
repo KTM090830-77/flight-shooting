@@ -1120,6 +1120,9 @@ function launch(W, owner, type, tgt) {
   }
   triggerStealthBayOpen(owner);
   W.missiles.push(m); W.stats.launched++;
+  if (owner.kind === 'player' && typeof window !== 'undefined' && window.SFX) {
+    window.SFX.playMissileLaunch(!!(w && w.lb >= 450));
+  }
   if (owner.kind === 'player' && W.stats && W.stats.shotsFired) W.stats.shotsFired.aam++;
   if (W && W.isMultiplayer && owner.kind === 'player' && W.mpDfmState && W.mpDfmState.active && W.mpDfmState.redLock) {
     // 레드 락 상태에서 미사일 발사 시 레드 락 해제 -> 어설트 서클 초기 락부터 다시 축적
@@ -1457,6 +1460,9 @@ function gunFire(W, a, dt, spread, dmg, rate) {
       alive: true, wing: a.kind === 'wingman' ? a : undefined,
       wingMul: (a.kind === 'wingman' && a.isCasWingman && typeof casWingDmgMul === 'function') ? casWingDmgMul() : undefined,
     });
+    if (a && a.kind === 'player' && typeof window !== 'undefined' && window.SFX) {
+      window.SFX.playGun(vis.caliberMm || 20, isPlsl);
+    }
     if (W.muzzleFlashes) {
       if (W.muzzleFlashes.length >= 64) W.muzzleFlashes.shift();
       W.muzzleFlashes.push({
@@ -4888,6 +4894,37 @@ function stepWorld(W, inp) {
   if (typeof stepRadio === 'function') stepRadio(W, dt);
   if (W.over && W.over !== 'CLEAR') {
     updatePlayerEwRadarEffects(W);
+  // 천음속 수증기 응결 원뿔(Prandtl-Glauert Vapor Cone) & 음속 돌파 소닉 붐(Sonic Boom) 처리
+  const updateTransonicVapor = (ac, isPl) => {
+    if (!ac || !ac.alive || !ac.pos || !ac.vel) { if (ac) ac.vaporCone = 0; return; }
+    const sp = V.len(ac.vel);
+    const mach = sp / Math.max(250, soundSpd(ac.pos[1]));
+    const altHumidity = clamp(1.15 - (ac.pos[1] / 12500), 0.25, 1.0);
+    const weatherBoost = (W.env && (W.env.weather === 'CLOUDY' || W.env.weather === 'STORM' || W.env.inCloud > 0.1)) ? 1.25 : 1.0;
+    // 마하 0.95 ~ 1.05 천음속 구간에서 삼각형 피크로 수증기 응결 원뿔 형성
+    const distFromM1 = Math.abs(mach - 1.0);
+    const targetCone = distFromM1 < 0.065 ? clamp((1 - distFromM1 / 0.065) * altHumidity * weatherBoost, 0, 1) : 0;
+    ac.vaporCone = (ac.vaporCone || 0) + (targetCone - (ac.vaporCone || 0)) * Math.min(1, dt * 8.5);
+    if (isPl) {
+      ac._sonicCd = Math.max(0, (ac._sonicCd || 0) - dt);
+      if (ac._prevMach != null && ac._prevMach < 1.0 && mach >= 1.0 && ac._sonicCd <= 0) {
+        ac._sonicCd = 4.5;
+        W.fx.push({ type: 'sonicRing', pos: ac.pos.slice(), dir: (ac.f || [0, 0, 1]).slice(), t: 0, dur: 0.55 });
+        W.camShake = Math.max(W.camShake || 0, 0.55);
+        W.camShakeT = Math.max(W.camShakeT || 0, 0.22);
+        W.camShakeDur = Math.max(W.camShakeDur || 0.22, 0.22);
+        if (typeof window !== 'undefined' && window.SFX) {
+          const isCk = (typeof view !== 'undefined' && view && view.mode === 'cockpit');
+          window.SFX.playSonicBoom(isCk);
+        }
+      }
+      ac._prevMach = mach;
+    }
+  };
+  updateTransonicVapor(W.player, true);
+  for (const e of (W.escorts || [])) updateTransonicVapor(e, false);
+  for (const w of (W.wingmen || [])) updateTransonicVapor(w, false);
+
   W.playerHojThreat = false;
   for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt); W.missiles = W.missiles.filter((m) => m.alive);
     for (const b of W.bombs) if (b.alive) stepBomb(W, b, dt); W.bombs = W.bombs.filter((b) => b.alive);
@@ -5007,6 +5044,37 @@ function stepWorld(W, inp) {
     }
   }
   updatePlayerEwRadarEffects(W);
+  // 천음속 수증기 응결 원뿔(Prandtl-Glauert Vapor Cone) & 음속 돌파 소닉 붐(Sonic Boom) 처리
+  const updateTransonicVapor = (ac, isPl) => {
+    if (!ac || !ac.alive || !ac.pos || !ac.vel) { if (ac) ac.vaporCone = 0; return; }
+    const sp = V.len(ac.vel);
+    const mach = sp / Math.max(250, soundSpd(ac.pos[1]));
+    const altHumidity = clamp(1.15 - (ac.pos[1] / 12500), 0.25, 1.0);
+    const weatherBoost = (W.env && (W.env.weather === 'CLOUDY' || W.env.weather === 'STORM' || W.env.inCloud > 0.1)) ? 1.25 : 1.0;
+    // 마하 0.95 ~ 1.05 천음속 구간에서 삼각형 피크로 수증기 응결 원뿔 형성
+    const distFromM1 = Math.abs(mach - 1.0);
+    const targetCone = distFromM1 < 0.065 ? clamp((1 - distFromM1 / 0.065) * altHumidity * weatherBoost, 0, 1) : 0;
+    ac.vaporCone = (ac.vaporCone || 0) + (targetCone - (ac.vaporCone || 0)) * Math.min(1, dt * 8.5);
+    if (isPl) {
+      ac._sonicCd = Math.max(0, (ac._sonicCd || 0) - dt);
+      if (ac._prevMach != null && ac._prevMach < 1.0 && mach >= 1.0 && ac._sonicCd <= 0) {
+        ac._sonicCd = 4.5;
+        W.fx.push({ type: 'sonicRing', pos: ac.pos.slice(), dir: (ac.f || [0, 0, 1]).slice(), t: 0, dur: 0.55 });
+        W.camShake = Math.max(W.camShake || 0, 0.55);
+        W.camShakeT = Math.max(W.camShakeT || 0, 0.22);
+        W.camShakeDur = Math.max(W.camShakeDur || 0.22, 0.22);
+        if (typeof window !== 'undefined' && window.SFX) {
+          const isCk = (typeof view !== 'undefined' && view && view.mode === 'cockpit');
+          window.SFX.playSonicBoom(isCk);
+        }
+      }
+      ac._prevMach = mach;
+    }
+  };
+  updateTransonicVapor(W.player, true);
+  for (const e of (W.escorts || [])) updateTransonicVapor(e, false);
+  for (const w of (W.wingmen || [])) updateTransonicVapor(w, false);
+
   W.playerHojThreat = false;
   for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt);
   for (const b of W.bullets) if (b.alive) stepBullet(W, b, dt);
@@ -5200,7 +5268,8 @@ function stepWorld(W, inp) {
               gatesPassed = Math.min(5, gatesPassed + 1);
               W.camShake = Math.max(W.camShake || 0, 0.55 + gatesPassed * 0.08);
               W.camShakeT = 0.20; W.camShakeDur = 0.20;
-              if (typeof beep === 'function') beep(560 + gatesPassed * 95, 0.07, 0.03);
+              if (typeof window !== 'undefined' && window.SFX) window.SFX.playAsmGate(gatesPassed);
+              else if (typeof beep === 'function') beep(560 + gatesPassed * 95, 0.07, 0.03);
               // Forced speed boost proportional to aircraft vMax per gate passed (maintained until weapon release)
               if (!boostConsumed) {
                 const maxCap = acVMax * 1.18;
@@ -5444,7 +5513,9 @@ function stepWorld(W, inp) {
       counterCd = 8.0;
       counterSuccessT = 2.6;
       threatT = 0;
-      if (typeof beep === 'function') {
+      if (typeof window !== 'undefined' && window.SFX) {
+        window.SFX.playPsmCounter(isPsm);
+      } else if (typeof beep === 'function') {
         if (isPsm) { beep(210, 0.16, 0.06); beep(1040, 0.12, 0.05); }
         else beep(980, 0.12, 0.05);
       }
@@ -5572,7 +5643,10 @@ function stepWorld(W, inp) {
       const circleDur = roleProf.strictDfmAsm ? 2.6 : 2.1;
       circleProg = clamp(dfmHoldT / circleDur, 0, 1);
       redLock = circleProg >= 0.85;
-      if (redLock && !prevDfm.redLock && typeof beep === 'function') beep(1120, 0.10, 0.04);
+      if (redLock && !prevDfm.redLock) {
+        if (typeof window !== 'undefined' && window.SFX) window.SFX.playRedLock();
+        else if (typeof beep === 'function') beep(1120, 0.10, 0.04);
+      }
       // Hard-DFM pursuit assist: gentle nose lead tracking + throttle speed matching
       if (P.w) {
         const leadPos = V.madd(dfmTgt.pos, dfmTgt.vel || ZERO, clamp(bestDist / 1100, 0.08, 0.55));

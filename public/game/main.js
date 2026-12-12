@@ -2857,12 +2857,16 @@ function frame(now) {
     }
     document.getElementById('help').style.visibility = 'hidden';
     if (story.active) {
+      if (typeof window.SFX !== 'undefined' && window.SFX.silenceLoops) window.SFX.silenceLoops();
       renderStoryScene(ctx, story, W, view);
       requestAnimationFrame(frame);
       return;
     }
   }
 
+  if (view.paused || briefing) {
+    if (typeof window.SFX !== 'undefined' && window.SFX.silenceLoops) window.SFX.silenceLoops();
+  }
   if (!view.paused && !briefing) {
     if (W.isMultiplayer && W.tutorial) W.tutorial = null;
     if (!W.isMultiplayer && W.tutorial && typeof stepTutorialRealTime === 'function') {
@@ -2872,6 +2876,9 @@ function frame(now) {
     readInput(simDt); acc += simDt;
     W.player.seekDir = view.look ? CAM.f.slice() : null;
     while (acc >= DT) { stepWorld(W, inp); acc -= DT; }
+    if (typeof window.SFX !== 'undefined' && window.SFX.updateFlight) {
+      window.SFX.updateFlight(W, W.player, view.mode, dt);
+    }
     if (W && W.isMultiplayer && typeof window.MP_NET !== 'undefined' && typeof window.MP_NET.step === 'function') {
       window.MP_NET.step(W, dt);
     }

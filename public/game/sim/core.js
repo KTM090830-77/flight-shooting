@@ -1482,7 +1482,12 @@ function killAc(W, a, src) {
     triggerMission5EsfBranch(W, a, src || '착륙 조건 미달 비상 탈출');
     return;
   }
-  a.alive = false; a.hp = Math.min(a.hp, 0);
+  a.alive = false;
+  if (W && W.player && W.player.pos && a.pos && typeof window !== 'undefined' && window.SFX) {
+    const dKill = V.dist(W.player.pos, a.pos);
+    window.SFX.playExplosion(dKill, a.kind === 'bomber' || a.kind === 'boss' || a.kind === 'player');
+    if (a.side === 1 && a.kind !== 'player') window.SFX.playHitConfirm(true);
+  } a.hp = Math.min(a.hp, 0);
   destroyChildUavsOfMothership(W, a);
   if (a.ejected) {
     spawnEjectChuteFx(W, a);
