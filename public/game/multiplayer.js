@@ -786,7 +786,7 @@
   }
 
   function pickGenMatchedBotCode(w, slotIdx, preferredCode) {
-    const pKey = (w && w.player && w.player.acKey) || (w && w.mpBaseAircraft) || MP_STATE.selectedAc || 'f16';
+    const pKey = (w && w.player && (w.player.acKey || (w.player.ac && w.player.ac.key))) || (w && w.mpBaseAircraft) || MP_STATE.selectedAc || 'f16';
     const pAc = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[pKey]) || null;
     const pGen = (typeof getAircraftGen === 'function')
       ? getAircraftGen(pKey)

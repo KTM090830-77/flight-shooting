@@ -253,7 +253,7 @@ const CONQUEST_BOT_POOLS = {
  * Deterministically allocates AI bots for a Capital Conquest team strictly within
  * remaining cost budget (CONQUEST_TEAM_COST_BUDGET - humanCost) and empty team slots.
  */
-function computeConquestTeamBotPlan(team, humanCount, humanCost, maxPerTeam, botFill) {
+function computeConquestTeamBotPlan(team, humanCount, humanCost, maxPerTeam, botFill, maxBotTier) {
   const safeSide = team === 'RED' ? 'RED' : 'BLUE';
   if (!botFill) {
     return { bots: [], botCount: 0, botCost: 0 };
@@ -265,7 +265,12 @@ function computeConquestTeamBotPlan(team, humanCount, humanCost, maxPerTeam, bot
     return { bots: [], botCount: 0, botCost: 0 };
   }
 
-  // Fit as many empty slots as possible at 3.0 PT base, then upgrade tiers (3.0 -> 4.0 -> 4.5 -> 5.0)
+  // Cap bot generation tier to match human players' generation (e.g., 3G player -> 3.0 PT bots)
+  const tierCap = (typeof maxBotTier === 'number' && Number.isFinite(maxBotTier))
+    ? clamp(roundHalf(maxBotTier), 3.0, 5.0)
+    : 5.0;
+
+  // Fit as many empty slots as possible at 3.0 PT base, then upgrade tiers up to tierCap (3.0 -> 4.0 -> 4.5 -> 5.0)
   const count = Math.min(maxSlots, Math.floor((remBudget + 0.0001) / 3.0));
   const tiers = new Array(count).fill(3.0);
   let used = roundHalf(count * 3.0);
@@ -275,6 +280,7 @@ function computeConquestTeamBotPlan(team, humanCount, humanCost, maxPerTeam, bot
     { from: 4.5, to: 5.0, delta: 0.5 },
   ];
   for (const step of upgradeSteps) {
+    if (step.to > tierCap + 0.001) continue;
     for (let i = 0; i < count; i++) {
       if (tiers[i] === step.from && roundHalf(used + step.delta) <= remBudget + 0.0001) {
         tiers[i] = step.to;
@@ -334,6 +340,21 @@ function validateGenerationBalance(playersList, mode, rules) {
     const blue = allNonSpec.filter((p) => p.team === 'BLUE');
     const red = allNonSpec.filter((p) => p.team === 'RED');
 
+    // Match AI bot generation tier to human players' highest selected generation in the room
+    let roomHumanMaxGen = null;
+    for (const p of allNonSpec) {
+      const ac = getConquestPlayerBudgetAircraft(p);
+      if (getSpecialConquestAssetKind(ac)) continue;
+      const g = roundHalf(resolveAircraftGen(ac, p.gen));
+      if (g > 0) roomHumanMaxGen = roomHumanMaxGen == null ? g : Math.max(roomHumanMaxGen, g);
+    }
+    const botTierCap = roomHumanMaxGen == null
+      ? 4.0
+      : roomHumanMaxGen < 3.75 ? 3.0
+      : roomHumanMaxGen < 4.35 ? 4.0
+      : roomHumanMaxGen < 4.85 ? 4.5
+      : 5.0;
+
     const buildTeamSummary = (side, list) => {
       let humanCost = 0;
       let maxGen = null;
@@ -346,7 +367,7 @@ function validateGenerationBalance(playersList, mode, rules) {
       const overBudget = humanCost > CONQUEST_TEAM_COST_BUDGET + 0.001;
       const botPlan = overBudget
         ? { bots: [], botCount: 0, botCost: 0 }
-        : computeConquestTeamBotPlan(side, list.length, humanCost, maxPerTeam, botFill);
+        : computeConquestTeamBotPlan(side, list.length, humanCost, maxPerTeam, botFill, botTierCap);
       const totalCost = roundHalf(humanCost + botPlan.botCost);
       const remainingForHumans = roundHalf(CONQUEST_TEAM_COST_BUDGET - humanCost);
       const remainingTotal = roundHalf(CONQUEST_TEAM_COST_BUDGET - totalCost);
