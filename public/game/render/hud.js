@@ -2795,6 +2795,11 @@ function drawMpMatchHud(ctx, W, P) {
         ctx.stroke();
       }
       ctx.restore();
+    } else if (P.alive && W.mpAsmState && W.mpAsmState.lockedOut && W.mpAsmState.unlocked) {
+      const aw = 370, ah = 28;
+      const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
+      drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(38, 10, 12, 0.86)', '#ff4d5a', 5, 1.4);
+      txt(ctx, '🚫 DFM 피격으로 ASM 차단됨 — 이번 턴 ASM 사용 불가', VW / 2, ay + 18, '#ff9aa2', 'center', 11);
     } else if (P.alive && W.mpAsmState && W.mpAsmState.inCorridorBox && !W.mpAsmState.speedOk) {
       const asm = W.mpAsmState;
       const aw = 370, ah = 28;
@@ -4642,6 +4647,12 @@ function renderFrame(ctx, W, view, frameDt) {
   FOCAL = VH * 1.25 * (view.zoom || 1) * agmZoom;
   if (W.cutscene) FOCAL = VH * 1.25 * CUTSCENE.focalMul;   // 컷신: 망원
   else if (W.isMultiplayer && W.mpFocusCam && W.mpFocusCam.t > 0) FOCAL = VH * 1.25 * 1.85;
+  else if (W.isMultiplayer && W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0) {
+    const ex = W.mpDfmThreat.exec;
+    const frac = 1 - ex.t / Math.max(0.1, ex.dur);
+    // Wide FOV pullback during PSM snap-back, then punch-in zoom as CRA locks on!
+    FOCAL *= ex.isPsm ? (frac < 0.5 ? (0.76 + frac * 0.14) : (0.88 + (frac - 0.5) * 0.56)) : (0.90 + frac * 0.24);
+  }
   else if (W.isMultiplayer && W.mpDfmState && W.mpDfmState.active) FOCAL *= 1.12 + 0.14 * (W.mpDfmState.circleProg || 0);
   else if (W.isMultiplayer && W.mpAsmState && W.mpAsmState.active) FOCAL *= 0.88 - 0.04 * (W.mpAsmState.progress || 0);
   updateCamera(W, view.mode, frameDt || (1 / 60), view);

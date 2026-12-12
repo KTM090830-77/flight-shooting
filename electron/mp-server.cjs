@@ -2491,6 +2491,34 @@ function createMultiplayerEngine(engineOpts = {}) {
           break;
         }
 
+        case 'dfm:engage': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive) return;
+          const targetId = cleanStr(msg.targetId, 24, '');
+          const target = targetId ? room.players.get(targetId) : null;
+          if (!target || !target.alive || target.team === peer.team) return;
+          peer.dfmTargetId = target.id;
+          // If target is currently in ASM corridor during Capital Conquest, wipe all ASM stacks and lock out ASM for this turn!
+          const cq = room.match && room.match.conquest;
+          if (cq && target.pos) {
+            const targetEnemyTeam = target.team === 'BLUE' ? 'RED' : 'BLUE';
+            const inAsm = isPointInAsmCorridor(cq, targetEnemyTeam, target.pos);
+            if (inAsm) {
+              const turnKey = `${cq.strikeWindowUntil || 0}_${(cq.radarSite && cq.radarSite.owner) || ''}`;
+              target.asmLockedOutTurn = turnKey;
+              broadcastRoom(room, {
+                type: 'dfm:asm_broken',
+                attackerId: peer.id,
+                attackerCallsign: peer.callsign,
+                targetId: target.id,
+                targetCallsign: target.callsign,
+                turnKey,
+              });
+            }
+          }
+          break;
+        }
+
         case 'player:crash': {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room || room.status !== 'PLAYING' || !peer.alive) return;

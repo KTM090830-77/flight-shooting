@@ -1433,6 +1433,36 @@
         break;
       }
 
+      case 'dfm:asm_broken': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.targetId && msg.targetId === MP_STATE.peerId) {
+          // Enemy engaged DFM on us during ASM: wipe all ASM stacks/boost and lock out ASM for the rest of this turn!
+          W.mpAsmLockedOutTurn = W.mpAsmTurnSeq || 1;
+          if (W.mpAsmState) {
+            W.mpAsmState.active = false;
+            W.mpAsmState.gatesPassed = 0;
+            W.mpAsmState.passedMask = 0;
+            W.mpAsmState.boostFloorSpd = 0;
+            W.mpAsmState.boostKt = 0;
+            W.mpAsmState.boostConsumed = true;
+            W.mpAsmState.lockedOut = true;
+          }
+          W.camShake = Math.max(W.camShake || 0, 1.1);
+          W.camShakeT = 0.35; W.camShakeDur = 0.35;
+          if (typeof beep === 'function') beep(360, 0.16, 0.05);
+          if (typeof call === 'function') {
+            call(W, `🚫 ${msg.attackerCallsign || '적기'} DFM 피격! ASM 중첩 소멸 · 이번 턴 ASM 사용 불가!`, '#ff4455');
+          }
+        } else if (msg.attackerId && msg.attackerId === MP_STATE.peerId) {
+          if (typeof beep === 'function') beep(1180, 0.12, 0.05);
+          if (typeof call === 'function') {
+            call(W, `⚡ ASM 강제 차단! ${msg.targetCallsign || '적기'} 중첩 소멸 · 이번 턴 ASM 봉쇄!`, '#7dff8a');
+          }
+        }
+        break;
+      }
+
       case 'conquest:alert': {
         const W = getActiveWorld();
         if (W && W.isMultiplayer) {
@@ -1785,6 +1815,13 @@
         type: 'dfm:counter',
         pursuerId: pursuerId || null,
         maneuverName: String(maneuverName || 'COUNTER MANEUVER').slice(0, 48),
+      });
+    },
+    sendDfmEngage(targetId) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !targetId) return;
+      sendWs({
+        type: 'dfm:engage',
+        targetId,
       });
     },
     sendHitClaim(victimId, dmg, weapon) {

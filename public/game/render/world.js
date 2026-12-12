@@ -171,6 +171,19 @@ function updateCamera(W, mode, dt, view) {
   CAM.f = f; CAM.r = r; CAM.u = u;
   if (mode === 'cockpit') {
     CAM.pos = V.madd(V.madd(P.pos, P.f, 4), P.u, 1.3);
+  } else if (W.isMultiplayer && W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0 && !ly && !lp) {
+    // Visceral PSM/VIFF/Counter pullback camera: sweeps wide & low-side so you feel the jet snap backward as the enemy blasts past!
+    const ex = W.mpDfmThreat.exec;
+    const frac = 1 - ex.t / Math.max(0.1, ex.dur);
+    const atkPos = (ex.attacker && ex.attacker.alive && ex.attacker.pos) ? ex.attacker.pos : V.madd(P.pos, f, 320);
+    const pullBack = ex.isPsm ? (45 - frac * 18) : (36 - frac * 10);
+    const sideSwing = (ex.isPsm ? 13 : 8) * Math.sin(frac * Math.PI);
+    const camP = V.madd(V.madd(V.madd(P.pos, f, -pullBack), r, sideSwing), u, 5.2 + (1 - frac) * 3.0);
+    const lookTarget = V.add(V.mul(P.pos, 0.58), V.mul(atkPos, 0.42));
+    const cf = V.norm(V.sub(lookTarget, camP));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || r;
+    const cu = V.cross(cf, cr);
+    CAM.pos = camP; CAM.f = cf; CAM.r = cr; CAM.u = cu;
   } else if (W.isMultiplayer && W.mpDfmCountered && W.mpDfmCountered.t > 0 && !ly && !lp) {
     // Pursuer got countered: brief overshoot camera glancing toward the enemy slipping behind our six
     const ct = W.mpDfmCountered;

@@ -4881,7 +4881,12 @@ function stepWorld(W, inp) {
     const enemyTeam = W.mpTeam === 'BLUE' ? 'RED' : 'BLUE';
     const enemyBase = cq && cq.bases && cq.bases[enemyTeam];
     const targetUnlocked = !!(cq && enemyBase && (cq.isNaval ? ((cq.aliveEscorts && cq.aliveEscorts[enemyTeam]) === 0) : (cq.radarSite && cq.radarSite.owner === W.mpTeam)));
-    const asmEligible = !!roleProf.canAsm;
+    if (targetUnlocked && !W._prevAsmTargetUnlocked) {
+      W.mpAsmTurnSeq = (W.mpAsmTurnSeq || 0) + 1;
+    }
+    W._prevAsmTargetUnlocked = targetUnlocked;
+    const asmLockedOut = !!(W.mpAsmTurnSeq && W.mpAsmLockedOutTurn === W.mpAsmTurnSeq);
+    const asmEligible = !!roleProf.canAsm && !asmLockedOut;
     const dirFromBase = W.mpTeam === 'BLUE' ? 1 : -1;
     const prevAsm = W.mpAsmState || { active: false, gatesPassed: 0, passedMask: 0, tracerT: 0, boostFloorSpd: 0, boostKt: 0, boostConsumed: false };
     let asmActive = false;
@@ -5020,6 +5025,7 @@ function stepWorld(W, inp) {
       curSpdKt: Math.round(curSpd * 1.94384),
       minSpdKt: Math.round(roleProf.minAsmSpd * 1.94384),
       eligible: asmEligible,
+      lockedOut: asmLockedOut,
       strict: !!roleProf.strictDfmAsm,
       unlocked: targetUnlocked,
       targetPos: enemyBase ? enemyBase.pos : null,
@@ -5041,42 +5047,55 @@ function stepWorld(W, inp) {
       if (W.mpDfmCountered.t <= 0) W.mpDfmCountered = null;
     }
 
-    // Resolve aircraft-authentic Counter Maneuver (VIFF / TVC Signature / Barrel Roll or BFM Scissors)
+    // Resolve aircraft-authentic Counter Maneuver (VIFF / TVC Signature PSM / Barrel Roll or BFM Scissors)
     const resolveCounterManeuver = (ac) => {
-      if (!ac) return { kind: 'BARREL_ROLL', name: '고G 배럴 롤 역전', brakeMul: 0.72, pitchRate: 1.65, rollRate: 2.6 };
+      if (!ac) return { kind: 'BARREL_ROLL', name: '고G 배럴 롤 역전', brakeMul: 0.72, pitchRate: 1.65, rollRate: 2.6, pullbackSpd: 0, dur: 1.05 };
       if (ac.hasViff) {
-        return { kind: 'VIFF', name: 'VIFF 노즐 급제동 반전', brakeMul: 0.56, pitchRate: 1.9, rollRate: 0.8 };
+        return { kind: 'VIFF', name: 'VIFF 노즐 급제동 반전', brakeMul: 0.36, pitchRate: 3.4, rollRate: 0.9, pullbackSpd: 260, dur: 0.92 };
       }
       if (ac.tvc) {
         const sig = (typeof getSignatureManeuverForAc === 'function') ? getSignatureManeuverForAc(ac) : null;
-        const sigName = (sig && (sig.name || sig.title)) ? `${sig.name || sig.title} (TVC 반격)` : 'TVC 고받음각 시그니처 반전';
-        return { kind: 'TVC_SIG', name: sigName, brakeMul: 0.60, pitchRate: 2.35, rollRate: 1.35 };
+        const sigName = (sig && (sig.name || sig.title)) ? `${sig.name || sig.title} (PSM 반격)` : '코브라·쿨비트 급제동 반전 (PSM)';
+        return { kind: 'TVC_SIG', name: sigName, brakeMul: 0.34, pitchRate: 4.4, rollRate: 1.5, pullbackSpd: 295, dur: 0.92 };
       }
       const fastRoll = (ac.rr || 0) >= 150 * D2R;
       return fastRoll
-        ? { kind: 'BARREL_ROLL', name: '고G 배럴 롤 역전 (BFM)', brakeMul: 0.72, pitchRate: 1.6, rollRate: 2.7 }
-        : { kind: 'BFM_SCISSORS', name: '롤링 시저스 역전 (BFM)', brakeMul: 0.70, pitchRate: 1.85, rollRate: 1.85 };
+        ? { kind: 'BARREL_ROLL', name: '고G 배럴 롤 역전 (BFM)', brakeMul: 0.72, pitchRate: 1.6, rollRate: 2.7, pullbackSpd: 0, dur: 1.05 }
+        : { kind: 'BFM_SCISSORS', name: '롤링 시저스 역전 (BFM)', brakeMul: 0.70, pitchRate: 1.85, rollRate: 1.85, pullbackSpd: 0, dur: 1.05 };
     };
 
-    // Defender DFM Threat detection + Strict Counter Zone + Aircraft-Authentic Counter Maneuver -> Role Reversal
+    // Defender DFM Threat detection + Strict Counter Zone + Aircraft-Authentic Counter Maneuver -> Immediate Forced CRA
     const prevThreat = W.mpDfmThreat || { active: false, attacker: null, threatT: 0, counterReady: false, counterCd: 0, counterSuccessT: 0, exec: null };
     let counterCd = Math.max(0, (prevThreat.counterCd || 0) - dt);
     let counterSuccessT = Math.max(0, (prevThreat.counterSuccessT || 0) - dt);
     let counterExec = prevThreat.exec || null;
     let autoEngageDfmTgt = null;
+    let autoEngageManeuverName = '';
     let dfmTriggerConsumed = false;
 
     if (counterExec && P.alive) {
       counterExec.t = Math.max(0, counterExec.t - dt);
       const frac = 1 - counterExec.t / Math.max(0.1, counterExec.dur);
       const mv = counterExec.maneuver;
+      const isPsm = mv.kind === 'TVC_SIG' || mv.kind === 'VIFF';
+      if (isPsm && frac < 0.48 && P.pos && P.f) {
+        // Visceral PSM/VIFF snap-backwards aerodynamic slam so the enemy visibly blasts past your canopy
+        const slipDecay = 1 - frac / 0.48;
+        P.pos = V.madd(P.pos, P.f, -(mv.pullbackSpd || 280) * (0.45 + 0.55 * slipDecay) * dt);
+        if (P.vel) {
+          const spNow = V.len(P.vel);
+          const minKeep = Math.max(92, (P.ac && P.ac.vMin ? P.ac.vMin * 1.15 : 95));
+          if (spNow > minKeep) P.vel = V.mul(P.vel, Math.max(minKeep / spNow, 1 - 1.55 * dt));
+        }
+      }
       if (P.w) {
         if (mv.kind === 'VIFF') {
-          P.w[0] += (frac < 0.55 ? mv.pitchRate : -mv.pitchRate * 0.45) * dt * 2.2;
-          P.w[2] += mv.rollRate * dt;
+          P.w[0] += (frac < 0.48 ? mv.pitchRate : -mv.pitchRate * 0.95) * dt * 2.8;
+          P.w[2] += (frac > 0.4 ? mv.rollRate : 0.25) * dt * 1.6;
         } else if (mv.kind === 'TVC_SIG') {
-          P.w[0] += (frac < 0.5 ? mv.pitchRate : -mv.pitchRate * 0.6) * dt * 2.4;
-          P.w[2] += (frac > 0.35 ? mv.rollRate : 0.4) * dt * 2.0;
+          // Sharp Cobra/PSM nose snap-up -> hard nose slam onto overshot enemy's 6 o'clock
+          P.w[0] += (frac < 0.46 ? mv.pitchRate : -mv.pitchRate * 1.05) * dt * 3.1;
+          P.w[2] += (frac > 0.42 ? mv.rollRate : 0.3) * dt * 2.2;
         } else if (mv.kind === 'BARREL_ROLL') {
           P.w[0] += mv.pitchRate * dt * 1.6;
           P.w[2] += mv.rollRate * dt * 2.4;
@@ -5086,10 +5105,17 @@ function stepWorld(W, inp) {
           P.w[2] += (frac < 0.5 ? mv.rollRate : -mv.rollRate) * dt * 2.2;
         }
       }
+      // Second half: actively snap nose toward the overshooting attacker so CRA lock feels immediate
+      if (frac >= 0.48 && counterExec.attacker && counterExec.attacker.alive && P.w) {
+        const toAtk = V.norm(V.sub(counterExec.attacker.pos, P.pos));
+        P.w[0] += clamp(V.dot(toAtk, P.u) * 4.5, -2.2, 2.2) * dt * 3.0;
+        P.w[1] += clamp(V.dot(toAtk, P.r) * 3.5, -1.8, 1.8) * dt * 2.6;
+      }
       if (counterExec.t <= 0) {
-        // Role reversal complete: defender becomes the NEW DFM pursuer if eligible!
-        if (counterExec.attacker && counterExec.attacker.alive && roleProf.canDfm) {
+        // Role reversal complete: IMMEDIATELY force CRA (DFM lock) onto the overshot attacker!
+        if (counterExec.attacker && counterExec.attacker.alive) {
           autoEngageDfmTgt = counterExec.attacker;
+          autoEngageManeuverName = mv.name || 'COUNTER';
         }
         counterExec = null;
       }
@@ -5115,27 +5141,39 @@ function stepWorld(W, inp) {
     const previewManeuver = resolveCounterManeuver(P.ac);
     if (inCounterZone && inp.dfmTrigger && P.vel && P.w) {
       dfmTriggerConsumed = true;
-      P.vel = V.mul(P.vel, previewManeuver.brakeMul);
-      P.w[0] += previewManeuver.pitchRate * 0.9;
+      const isPsm = previewManeuver.kind === 'TVC_SIG' || previewManeuver.kind === 'VIFF';
+      const targetSpd = Math.max(95, curSpd * previewManeuver.brakeMul);
+      P.vel = curSpd > 1 ? V.mul(P.vel, targetSpd / curSpd) : V.mul(P.f, targetSpd);
+      P.w[0] += previewManeuver.pitchRate * (isPsm ? 1.15 : 0.9);
       P.w[2] += previewManeuver.rollRate * 0.7;
       if (previewManeuver.kind === 'VIFF' && P.ac && P.ac.hasViff) {
         P.viffAngle = Math.min(98, (P.viffAngle || 0) + 75);
       }
-      // If pursuer is a local AI bot, push it slightly ahead so the overshoot feels immediate
+      // If pursuer is a local AI bot, blast them cleanly past our canopy so the overshoot feels immediate & dramatic!
       if (threatAttacker && !threatAttacker.isRemotePlayer && threatAttacker.vel && threatAttacker.pos) {
         const pDir = V.norm(threatAttacker.vel);
-        threatAttacker.pos = V.madd(threatAttacker.pos, pDir, Math.min(260, threatDist * 0.55));
+        const overshootAhead = isPsm ? clamp(threatDist + 420, 480, 960) : Math.min(320, threatDist * 0.65);
+        threatAttacker.pos = V.madd(threatAttacker.pos, pDir, overshootAhead);
+        if (isPsm) {
+          threatAttacker.vel = V.mul(pDir, Math.max(V.len(threatAttacker.vel), curSpd * 1.18, 310));
+        }
       }
       if (typeof MP !== 'undefined' && typeof MP.sendDfmCounter === 'function' && threatAttacker && threatAttacker.peerId) {
         MP.sendDfmCounter(threatAttacker.peerId, previewManeuver.name);
       }
-      counterExec = { t: 1.15, dur: 1.15, attacker: threatAttacker, maneuver: previewManeuver };
-      W.camShake = 1.4; W.camShakeT = 0.38; W.camShakeDur = 0.38;
-      W.flash = 0.28;
+      const dur = previewManeuver.dur || 1.05;
+      counterExec = { t: dur, dur, attacker: threatAttacker, maneuver: previewManeuver, isPsm };
+      W.camShake = isPsm ? 2.1 : 1.4;
+      W.camShakeT = isPsm ? 0.52 : 0.38;
+      W.camShakeDur = isPsm ? 0.52 : 0.38;
+      W.flash = isPsm ? 0.42 : 0.28;
       counterCd = 8.0;
       counterSuccessT = 2.6;
       threatT = 0;
-      if (typeof beep === 'function') beep(980, 0.12, 0.05);
+      if (typeof beep === 'function') {
+        if (isPsm) { beep(210, 0.16, 0.06); beep(1040, 0.12, 0.05); }
+        else beep(980, 0.12, 0.05);
+      }
       call(W, `⚡ COUNTER [${previewManeuver.name}]! 공수 교대!`, '#ffea55');
     }
     W.mpDfmThreat = {
@@ -5150,9 +5188,10 @@ function stepWorld(W, inp) {
       exec: counterExec,
     };
 
-    // Hard-DFM (manual key trigger [Space+B / Shift+Space] + Assault Circle + Red Lock + gentle lead assist)
-    const prevDfm = W.mpDfmState || { active: false, tgt: null, ready: false, readyTgt: null, holdT: 0, circleProg: 0, redLock: false, dist: 0, offDeg: 0 };
-    const dfmBreaking = !P.alive || !roleProf.canDfm || P.cobra || P.aoaLimiterOff || asmActive || !!counterExec;
+    // Hard-DFM (manual key trigger [Space+B / Shift+Space] + Assault Circle + Red Lock + gentle lead assist + Forced CRA after Counter)
+    const prevDfm = W.mpDfmState || { active: false, tgt: null, ready: false, readyTgt: null, holdT: 0, circleProg: 0, redLock: false, dist: 0, offDeg: 0, forcedCra: false };
+    const allowForcedCra = !!(autoEngageDfmTgt || prevDfm.forcedCra);
+    const dfmBreaking = !P.alive || (!roleProf.canDfm && !allowForcedCra) || P.cobra || P.aoaLimiterOff || asmActive || !!counterExec;
     let bestTgt = null, bestScore = Infinity, bestDist = 0, bestOffDeg = 0;
     if (!dfmBreaking) {
       const baseD = roleProf.strictDfmAsm ? 2000 : 2600;
@@ -5179,22 +5218,24 @@ function stepWorld(W, inp) {
     let circleProg = 0;
     let redLock = false;
     let readyTgt = null;
+    let forcedCra = false;
 
     if (autoEngageDfmTgt && autoEngageDfmTgt.alive && !dfmBreaking) {
-      // Counter Maneuver role-reversal automatically starts DFM on the overshot enemy!
+      // Counter Maneuver role-reversal IMMEDIATELY forces CRA (DFM Lock) on the overshot enemy!
       dfmActive = true;
       dfmTgt = autoEngageDfmTgt;
-      dfmHoldT = 0.8;
+      dfmHoldT = 1.75; // Instant high Assault Circle progress -> fast Red Lock
+      forcedCra = true;
       bestDist = V.dist(dfmTgt.pos, P.pos);
       bestOffDeg = V.angle(V.sub(dfmTgt.pos, P.pos), P.f) * R2D;
-      if (typeof beep === 'function') beep(880, 0.10, 0.04);
-      call(W, '🔥 COUNTER DFM LOCK — 역공 개시!', '#38e8ff');
+      if (typeof beep === 'function') beep(960, 0.11, 0.05);
+      call(W, `🔥 강제 CRA 발동 [${autoEngageManeuverName || 'COUNTER'}] — 적기 후방 락온!`, '#38e8ff');
     } else if (prevDfm.active && prevDfm.tgt && prevDfm.tgt.alive && !dfmBreaking) {
       const rel = V.sub(prevDfm.tgt.pos, P.pos);
       const d = V.len(rel);
       const offDeg = V.angle(rel, P.f) * R2D;
-      const keepMaxD = roleProf.strictDfmAsm ? 2500 : 3200;
-      const keepMaxDeg = roleProf.strictDfmAsm ? 40 : 52;
+      const keepMaxD = prevDfm.forcedCra ? 3200 : (roleProf.strictDfmAsm ? 2500 : 3200);
+      const keepMaxDeg = prevDfm.forcedCra ? 56 : (roleProf.strictDfmAsm ? 40 : 52);
       if (!dfmTriggerConsumed && inp.dfmTrigger) {
         // Manual disengage
         dfmActive = false;
@@ -5202,6 +5243,7 @@ function stepWorld(W, inp) {
       } else if (d >= 75 && d <= keepMaxD && offDeg <= keepMaxDeg) {
         dfmActive = true;
         dfmTgt = prevDfm.tgt;
+        forcedCra = !!prevDfm.forcedCra;
         bestDist = d;
         bestOffDeg = offDeg;
         dfmHoldT = Math.min(6.0, (prevDfm.holdT || 0) + dt);
@@ -5216,6 +5258,20 @@ function stepWorld(W, inp) {
         W.camShake = Math.max(W.camShake || 0, 0.55);
         W.camShakeT = 0.18; W.camShakeDur = 0.18;
         if (typeof beep === 'function') beep(780, 0.09, 0.04);
+      }
+    }
+
+    // DFM engaged on an enemy -> notify server & immediately break/lockout enemy ASM for the rest of this turn!
+    if (dfmActive && dfmTgt && (!prevDfm.active || prevDfm.tgt !== dfmTgt)) {
+      if (dfmTgt.peerId && typeof MP !== 'undefined' && typeof MP.sendDfmEngage === 'function') {
+        MP.sendDfmEngage(dfmTgt.peerId);
+      }
+      if (dfmTgt.asmActive) {
+        dfmTgt.asmActive = false;
+        dfmTgt.mpAsmLockedOutTurn = true;
+        dfmTgt.mpAsmPullUpT = 999;
+        if (typeof beep === 'function') beep(1180, 0.12, 0.05);
+        call(W, `⚡ ASM 강제 차단! ${dfmTgt.callsign || '적기'} 중첩 소멸 · 이번 턴 ASM 사용 불가!`, '#7dff8a');
       }
     }
 
@@ -5254,6 +5310,7 @@ function stepWorld(W, inp) {
       holdT: dfmHoldT,
       circleProg,
       redLock,
+      forcedCra,
       dist: bestDist,
       offDeg: bestOffDeg,
       strict: !!roleProf.strictDfmAsm,
