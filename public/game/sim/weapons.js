@@ -1120,6 +1120,12 @@ function launch(W, owner, type, tgt) {
   triggerStealthBayOpen(owner);
   W.missiles.push(m); W.stats.launched++;
   if (owner.kind === 'player' && W.stats && W.stats.shotsFired) W.stats.shotsFired.aam++;
+  if (W && W.isMultiplayer && owner.kind === 'player' && W.mpDfmState && W.mpDfmState.active && W.mpDfmState.redLock) {
+    // 레드 락 상태에서 미사일 발사 시 레드 락 해제 -> 어설트 서클 초기 락부터 다시 축적
+    W.mpDfmState.holdT = 0;
+    W.mpDfmState.circleProg = 0;
+    W.mpDfmState.redLock = false;
+  }
   if (W && W.isMultiplayer && owner.kind === 'player' && !m._fromRemote && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
     window.MP_NET.sendWeaponFire({
       kind: 'missile',
@@ -5408,6 +5414,24 @@ function stepWorld(W, inp) {
     }
 
     if (dfmActive && dfmTgt) {
+      // DFM 중인 타겟에 자동으로 레이더 STT 락온 부여 (수동 락온 불필요)
+      if (P.radar && !P.ac.noRadar && P.radar.sensor !== 'OFF' && dfmTgt.id != null) {
+        const R = P.radar;
+        if (!R.tracks) R.tracks = {};
+        if (!R.tracks[dfmTgt.id]) {
+          R.tracks[dfmTgt.id] = { e: dfmTgt, pos: dfmTgt.pos.slice(), vel: (dfmTgt.vel || ZERO).slice(), age: 0, tws: true };
+        } else {
+          R.tracks[dfmTgt.id].e = dfmTgt;
+          R.tracks[dfmTgt.id].pos = dfmTgt.pos.slice();
+          R.tracks[dfmTgt.id].vel = (dfmTgt.vel || ZERO).slice();
+          R.tracks[dfmTgt.id].age = 0;
+          R.tracks[dfmTgt.id].tws = true;
+        }
+        R.tgt = dfmTgt.id;
+        if (R.mode !== 'STT' || !isStt(R, dfmTgt.id)) {
+          setStt(R, [dfmTgt.id]);
+        }
+      }
       const circleDur = roleProf.strictDfmAsm ? 2.6 : 2.1;
       circleProg = clamp(dfmHoldT / circleDur, 0, 1);
       redLock = circleProg >= 0.85;
