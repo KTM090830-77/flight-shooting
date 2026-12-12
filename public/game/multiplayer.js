@@ -492,48 +492,117 @@
       [96, 104, 114],
       [74, 88, 102],
       [108, 112, 118],
+      [60, 74, 92],
     ];
-    const pushCluster = (cx, cz, rings, keepoutR, seedBase) => {
+    const slalomGates = [
+      { dz: 14500, xOff: 0 },
+      { dz: 11400, xOff: 1050 },
+      { dz: 8300, xOff: -1050 },
+      { dz: 5200, xOff: 900 },
+      { dz: 2100, xOff: 0 },
+    ];
+    const getSlalomCenterX = (dzAlong, dirFromBase) => {
+      if (dzAlong >= slalomGates[0].dz) return slalomGates[0].xOff * dirFromBase;
+      const last = slalomGates[slalomGates.length - 1];
+      if (dzAlong <= last.dz) return last.xOff * dirFromBase;
+      for (let i = 0; i < slalomGates.length - 1; i++) {
+        const g0 = slalomGates[i];
+        const g1 = slalomGates[i + 1];
+        if (dzAlong <= g0.dz && dzAlong >= g1.dz) {
+          const t = (g0.dz - dzAlong) / Math.max(1, g0.dz - g1.dz);
+          return (g0.xOff + (g1.xOff - g0.xOff) * t) * dirFromBase;
+        }
+      }
+      return 0;
+    };
+    const isBlockedByKeepout = (x, z) => {
+      // Keep BLUE/RED capital bases & central radar site clear
+      if (Math.hypot(x, z - baseZ) < 720) return true;
+      if (Math.hypot(x, z + baseZ) < 720) return true;
+      if (Math.hypot(x, z) < 1120) return true;
+      // Keep both S-curve ASM slalom trenches clear (BLUE approaching -baseZ, RED approaching +baseZ)
+      const dzRed = z - (-baseZ); // dirFromBase = +1
+      if (dzRed >= 300 && dzRed <= 15200) {
+        const cx = getSlalomCenterX(dzRed, 1);
+        if (Math.abs(x - cx) < 560) return true;
+      }
+      const dzBlue = baseZ - z; // dirFromBase = -1
+      if (dzBlue >= 300 && dzBlue <= 15200) {
+        const cx = getSlalomCenterX(dzBlue, -1);
+        if (Math.abs(x - cx) < 560) return true;
+      }
+      return false;
+    };
+    const tryPush = (x, z, hw, hd, h, seed) => {
+      const rx = Math.round(x);
+      const rz = Math.round(z);
+      if (isBlockedByKeepout(rx, rz)) return false;
+      out.push({
+        x: rx, y: 0, z: rz,
+        hw: Math.round(hw),
+        hd: Math.round(hd),
+        h: Math.round(h),
+        col: palette[Math.abs(seed) % palette.length],
+        beacon: h >= 260,
+      });
+      return true;
+    };
+    // 1) Dense global urban grid across entire battlefield (X ±14km, Z ±30km) favoring low-altitude terrain/building masking
+    let cellIdx = 0;
+    for (let gz = -29000; gz <= 29000; gz += 2350) {
+      for (let gx = -13200; gx <= 13200; gx += 2200) {
+        cellIdx++;
+        const hash = (cellIdx * 2654435761) >>> 0;
+        const jx = (((hash & 255) / 255) - 0.5) * 1200;
+        const jz = ((((hash >>> 8) & 255) / 255) - 0.5) * 1300;
+        const bx = gx + jx;
+        const bz = gz + jz;
+        const coreBoost = (Math.abs(bx) < 4200 || Math.abs(bz) < 4200 || Math.abs(Math.abs(bz) - baseZ) < 4500) ? 1.28 : 1.0;
+        const hFrac = ((hash >>> 16) & 255) / 255;
+        const wFrac = ((hash >>> 24) & 255) / 255;
+        const h = Math.min(500, (115 + hFrac * 245) * coreBoost);
+        const hw = 44 + wFrac * 42;
+        const hd = 44 + (((wFrac + 0.41) % 1) * 42);
+        tryPush(bx, bz, hw, hd, h, cellIdx);
+      }
+    }
+    // 2) Tall urban canyon towers flanking both S-curve ASM slalom trenches for dramatic low-altitude slalom runs
+    for (const dirFromBase of [1, -1]) {
+      const basePosZ = dirFromBase === 1 ? -baseZ : baseZ;
+      for (let step = 0; step <= 13; step++) {
+        const dz = 1600 + step * 1020;
+        const z = basePosZ + dirFromBase * dz;
+        const cx = getSlalomCenterX(dz, dirFromBase);
+        for (const side of [-1, 1]) {
+          const seed = step * 17 + (side > 0 ? 5 : 11) + (dirFromBase > 0 ? 100 : 200);
+          const lateral = 680 + ((seed * 37) % 240);
+          const h = 290 + ((seed * 53) % 215); // 290~505m skyscrapers framing the slalom canyon
+          const hw = 52 + ((seed * 19) % 34);
+          const hd = 52 + ((seed * 29) % 34);
+          tryPush(cx + side * lateral, z, hw, hd, h, seed);
+        }
+      }
+    }
+    // 3) Tight inner skylines around BLUE/RED HQs and Central Radar
+    const pushCluster = (cx, cz, rings, seedBase) => {
       let idx = 0;
       for (const ring of rings) {
         const { r, count, minH, maxH, minW, maxW } = ring;
         for (let i = 0; i < count; i++) {
           const ang = (i / count) * Math.PI * 2 + (seedBase * 0.37) + ((idx % 3) * 0.08);
           const rad = r + (((idx * 173 + seedBase * 31) % 7) - 3) * 55;
-          const x = Math.round(cx + Math.cos(ang) * rad);
-          const z = Math.round(cz + Math.sin(ang) * rad);
-          // Keep central ASM approach corridor trench clear enough for thrilling low-level runs
-          if (Math.hypot(x - cx, z - cz) < keepoutR) { idx++; continue; }
-          if (Math.abs(x) < 340 && Math.abs(z - cz) < 3200) { idx++; continue; }
+          const x = cx + Math.cos(ang) * rad;
+          const z = cz + Math.sin(ang) * rad;
           const hFrac = ((idx * 53 + seedBase * 19) % 100) / 100;
           const wFrac = ((idx * 29 + seedBase * 11) % 100) / 100;
-          const h = Math.round(minH + (maxH - minH) * hFrac);
-          const hw = Math.round(minW + (maxW - minW) * wFrac);
-          const hd = Math.round(minW + (maxW - minW) * ((wFrac + 0.37) % 1));
-          out.push({
-            x, y: 0, z,
-            hw, hd, h,
-            col: palette[(idx + seedBase) % palette.length],
-            beacon: h >= 220,
-          });
+          tryPush(x, z, minW + (maxW - minW) * wFrac, minW + (maxW - minW) * ((wFrac + 0.37) % 1), minH + (maxH - minH) * hFrac, idx + seedBase);
           idx++;
         }
       }
     };
-    // BLUE & RED Capital Skylines
-    pushCluster(0, baseZ, [
-      { r: 1050, count: 10, minH: 170, maxH: 350, minW: 48, maxW: 78 },
-      { r: 1950, count: 14, minH: 120, maxH: 270, minW: 42, maxW: 72 },
-    ], 700, 1);
-    pushCluster(0, -baseZ, [
-      { r: 1050, count: 10, minH: 170, maxH: 350, minW: 48, maxW: 78 },
-      { r: 1950, count: 14, minH: 120, maxH: 270, minW: 42, maxW: 72 },
-    ], 700, 7);
-    // Central Civic District flanking the Radar Site
-    pushCluster(0, 0, [
-      { r: 1450, count: 10, minH: 160, maxH: 330, minW: 46, maxW: 76 },
-      { r: 2550, count: 10, minH: 110, maxH: 240, minW: 40, maxW: 68 },
-    ], 1150, 13);
+    pushCluster(0, baseZ, [{ r: 1080, count: 10, minH: 210, maxH: 430, minW: 50, maxW: 82 }], 1);
+    pushCluster(0, -baseZ, [{ r: 1080, count: 10, minH: 210, maxH: 430, minW: 50, maxW: 82 }], 7);
+    pushCluster(0, 0, [{ r: 1450, count: 10, minH: 200, maxH: 410, minW: 48, maxW: 80 }], 13);
     return out;
   }
 
@@ -716,6 +785,28 @@
     }
   }
 
+  function pickGenMatchedBotCode(w, slotIdx, preferredCode) {
+    const pKey = (w && w.player && w.player.acKey) || (w && w.mpBaseAircraft) || MP_STATE.selectedAc || 'f16';
+    const pAc = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[pKey]) || null;
+    const pGen = (typeof getAircraftGen === 'function')
+      ? getAircraftGen(pKey)
+      : (pAc && typeof pAc.gen === 'number' ? pAc.gen : 4.0);
+    const targetGenIdx = pGen < 3.75 ? 0 : pGen < 4.35 ? 1 : pGen < 4.85 ? 2 : pGen < 5.75 ? 3 : 4;
+    if (preferredCode && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[preferredCode]) {
+      const prefGenIdx = ENEMY_TYPES[preferredCode].genIdx != null ? ENEMY_TYPES[preferredCode].genIdx : 1;
+      if (prefGenIdx === targetGenIdx) return preferredCode;
+    }
+    const genPools = [
+      ['f4', 'f5', '21', 'j7', 'm3'],                         // 3G
+      ['16', '15', '18', '27', '29', '33', 'm2', 'j10'],      // 4G
+      ['16v', '15x', 'ef', 'rf', 'j16', '47', 'k21', 'f2a'],  // 4.5G
+      ['35', '35c', '22s', '75', 'j20', '57s', 'k21b3'],      // 5G
+      ['f47', 'fx', 'gc', 'fc', 'kx', 'j50', 'j36', 'pd'],    // 6G+
+    ];
+    const pool = genPools[targetGenIdx] || genPools[1];
+    return pool[Math.abs(slotIdx || 0) % pool.length];
+  }
+
   function spawnCapitalConquestBot(w, isEnemy, idx, botSpec) {
     const myTeam = w.mpTeam || 'BLUE';
     const sideTeam = isEnemy ? (myTeam === 'BLUE' ? 'RED' : 'BLUE') : myTeam;
@@ -728,11 +819,11 @@
     const z = sign * (baseSpawnZ + (slotIdx % 2) * 1800);
     const fwd = [0, 0, -sign];
     if (isEnemy && typeof mkEscort === 'function') {
-      const fallbackTypes = ['16', '35', '15', '27'];
-      const code = (botSpec && botSpec.code) || fallbackTypes[slotIdx % fallbackTypes.length];
+      const code = pickGenMatchedBotCode(w, slotIdx, botSpec && botSpec.code);
       const bot = mkEscort(code, [x, y, z], slotIdx % 2 ? 1 : -1, fwd);
       bot.hunt = true;
-      const tag = botSpec && botSpec.name ? ` [${botSpec.name}]` : '';
+      const etName = (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || (botSpec && botSpec.name) || '';
+      const tag = etName ? ` [${etName}]` : '';
       bot.callsign = `${sideTeam}-AI-${slotIdx + 1}${tag}`;
       bot.isMpBot = true;
       bot.mpBotSlot = slotIdx;
@@ -754,10 +845,11 @@
     const distZ = ((w.mpRules && w.mpRules.startDistKm) || 24) * 500;
     const bPos = [((idx % 4) - 1.5) * 1100 + (Math.random() - 0.5) * 350, 2800 + (idx % 4) * 240, sign * distZ];
     const bFwd = [0, 0, -sign];
-    const botTypes = ['16', '15', '18', '27'];
-    const bot = mkEscort(botTypes[idx % botTypes.length], bPos, idx % 2 ? 1 : -1, bFwd);
+    const code = pickGenMatchedBotCode(w, idx, null);
+    const bot = mkEscort(code, bPos, idx % 2 ? 1 : -1, bFwd);
     bot.hunt = true;
-    bot.callsign = `${oppTeam}-AI-${idx + 1}`;
+    const etName = (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || '';
+    bot.callsign = `${oppTeam}-AI-${idx + 1}${etName ? ` [${etName}]` : ''}`;
     bot.isMpBot = true;
     bot.mpBotId = `BOT_${oppTeam}_${Date.now().toString(36)}_${idx}`;
     bot.mpBotTeam = oppTeam;
@@ -808,7 +900,9 @@
     w.mpTeam = me.team;
     w.mpMode = rules.mode || 'TDM';
     w.mpBaseAircraft = me.baseAircraft || myAcKey;
-    w.mpBotTestNoFire = true; // 테스트용: 멀티 AI 봇 DFM/ASM 동작 확인 중 무장 발사 억제
+    const testNoFire = rules.testNoEnemyFire !== false;
+    w.mpBotTestNoFire = testNoFire;
+    w.testNoEnemyFire = testNoFire; // 테스트 모드: 적 AI 미사일/무장 발사 억제
     w.mpRules = Object.assign({}, rules);
     w.mpMatch = startMsg.match || null;
     w.mpConquestMapId = conquestMeta ? conquestMeta.mapId : null;
@@ -1445,6 +1539,8 @@
           P.alive = true;
           P.hpMax = msg.hpMax || P.hpMax;
           P.hp = msg.hp || P.hpMax;
+          P.subsys = null;
+          if (typeof initSubsystems === 'function') initSubsystems(P);
           P.pos = (msg.pos || [0, 3000, 10000]).slice();
           P.f = V.norm(msg.fwd || [0, 0, -1]);
           P.r = V.norm(V.cross([0, 1, 0], P.f)) || [1, 0, 0];
@@ -2884,8 +2980,11 @@
                 <label style="font-size:11.5px;display:flex;align-items:center;gap:4px;">
                   <input id="mp-rule-bot" type="checkbox" ${rules.botFill ? 'checked' : ''} /> ${isConquest ? '빈 슬롯 AI 보충 (50점 내)' : '빈 슬롯 AI 보충'}
                 </label>
+                <label style="font-size:11.5px;display:flex;align-items:center;gap:4px;color:#ffd24a;">
+                  <input id="mp-rule-nofire" type="checkbox" ${rules.testNoEnemyFire !== false ? 'checked' : ''} /> 테스트: 적 AI 미사일 발사 금지
+                </label>
               </div>` : `
-              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · ${isConquest ? '전장 4종 랜덤 · 리스폰 20초' : `지형 ${rules.terrain}`}</div>`}
+              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · ${isConquest ? '전장 4종 랜덤 · 리스폰 20초' : `지형 ${rules.terrain}`}${rules.testNoEnemyFire !== false ? ' · [테스트: 적 AI 비무장]' : ''}</div>`}
 
             ${isFfa ? `
               <div class="mp-team-scroll">
@@ -3067,6 +3166,7 @@
       const dEl = document.getElementById('mp-rule-dist');
       const terEl = document.getElementById('mp-rule-terrain');
       const botEl = document.getElementById('mp-rule-bot');
+      const noFireEl = document.getElementById('mp-rule-nofire');
       sendWs({
         type: 'room:update_rules',
         mode: mEl ? mEl.value : undefined,
@@ -3077,9 +3177,10 @@
         startDistKm: dEl ? Number(dEl.value) : undefined,
         terrain: terEl ? terEl.value : undefined,
         botFill: botEl ? !!botEl.checked : undefined,
+        testNoEnemyFire: noFireEl ? !!noFireEl.checked : undefined,
       });
     };
-    ['mp-rule-mode', 'mp-rule-max', 'mp-rule-basehp', 'mp-rule-kills', 'mp-rule-tickets', 'mp-rule-dist', 'mp-rule-terrain', 'mp-rule-bot'].forEach((id) => {
+    ['mp-rule-mode', 'mp-rule-max', 'mp-rule-basehp', 'mp-rule-kills', 'mp-rule-tickets', 'mp-rule-dist', 'mp-rule-terrain', 'mp-rule-bot', 'mp-rule-nofire'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', pushRules);
     });

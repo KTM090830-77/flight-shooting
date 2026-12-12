@@ -1470,6 +1470,7 @@ function destroyChildUavsOfMothership(W, parent) {
 
 function killAc(W, a, src) {
   if (!a.alive) return;
+  if (W && W._mpSubsysNoKill && a.kind === 'player') return;
   if (
     a.kind === 'player' && !a.ejected &&
     a.ac && a.ac.key === 'adf11f' && !a.ravenCoreDetached &&
@@ -2005,8 +2006,16 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
     }
     if (a.kind === 'player') {
       if (cred && cred.fromServer) {
-        // Server-authoritative player HP update & impact feedback (never desync or trigger single-player death)
+        // Server-authoritative player HP update + full subsystem damage (부파/화재/실루엣)
         const nextHp = cred.serverHpLeft != null ? Math.max(0, cred.serverHpLeft) : Math.max(0, a.hp - amt);
+        if (amt > 0 && typeof applyPlayerSubsystemHit === 'function') {
+          W._mpSubsysNoKill = true;
+          try {
+            applyPlayerSubsystemHit(W, a, amt, src || 'HOSTILE', atkPos, atkVel);
+          } finally {
+            W._mpSubsysNoKill = false;
+          }
+        }
         a.hp = nextHp;
         W.flash = Math.max(W.flash || 0, amt >= 40 ? 0.65 : 0.35);
         W.camShake = Math.max(W.camShake || 0, amt >= 40 ? 0.65 : 0.32);
@@ -2118,14 +2127,25 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
 function hasLOS(a, b) {
   const d = V.sub(b, a), dist = V.len(d);
   const bld = typeof window !== 'undefined' ? window._activeMpCityBuildings : null;
-  const stepDist = bld ? 450 : 1500;
-  const n = Math.max(2, Math.min(bld ? 70 : 40, Math.floor(dist / stepDist)));
+  let nearBld = null;
+  if (bld && bld.length && (a[1] < 560 || b[1] < 560)) {
+    const minX = Math.min(a[0], b[0]) - 150, maxX = Math.max(a[0], b[0]) + 150;
+    const minZ = Math.min(a[2], b[2]) - 150, maxZ = Math.max(a[2], b[2]) + 150;
+    nearBld = [];
+    for (let k = 0; k < bld.length; k++) {
+      const s = bld[k];
+      if (s.x >= minX && s.x <= maxX && s.z >= minZ && s.z <= maxZ) nearBld.push(s);
+    }
+    if (!nearBld.length) nearBld = null;
+  }
+  const stepDist = nearBld ? 380 : 1500;
+  const n = Math.max(2, Math.min(nearBld ? 64 : 40, Math.floor(dist / stepDist)));
   for (let i = 1; i < n; i++) {
     const t = i / n, x = a[0] + d[0] * t, z = a[2] + d[2] * t, y = a[1] + d[1] * t;
     if (y < terrainH(x, z)) return false;
-    if (bld && y < 365) {
-      for (let k = 0; k < bld.length; k++) {
-        const s = bld[k];
+    if (nearBld && y < 540) {
+      for (let k = 0; k < nearBld.length; k++) {
+        const s = nearBld[k];
         if (y < s.h && Math.abs(x - s.x) < s.hw && Math.abs(z - s.z) < s.hd) return false;
       }
     }

@@ -1371,7 +1371,7 @@ function stepCockpitWarnings(W, dt) {
 }
 
 function togglePauseMenu(forceState) {
-  if (briefing || story.active || (W && (W.over || W.cutscene))) return;
+  if (briefing || story.active || (W && (W.over || W.cutscene || W.isMultiplayer))) return;
   const next = typeof forceState === 'boolean' ? forceState : !view.paused;
   view.paused = next;
   PAUSE_UI.draggingVol = false;
@@ -2035,6 +2035,10 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Escape' && !W.over && !W.cutscene) {
     e.preventDefault();
+    if (W.isMultiplayer) {
+      if (view.map) view.map = false;
+      return;
+    }
     togglePauseMenu();
     return;
   }
@@ -2163,11 +2167,11 @@ window.addEventListener('keydown', (e) => {
     case 'Digit7': selectWeapon(W, 7); break;
     case 'Digit8': selectWeapon(W, 8); break;
     case 'Digit9': selectWeapon(W, 9); break;
-    case 'F1': e.preventDefault(); wingCommand(W, 1); break;
-    case 'F2': e.preventDefault(); wingCommand(W, 2); break;
-    case 'F3': e.preventDefault(); wingCommand(W, 3); break;
-    case 'F4': e.preventDefault(); wingCommand(W, 4); break;
-    case 'F6': e.preventDefault(); wingCommand(W, 5); break;
+    case 'F1': e.preventDefault(); if (!W.isMultiplayer) wingCommand(W, 1); break;
+    case 'F2': e.preventDefault(); if (!W.isMultiplayer) wingCommand(W, 2); break;
+    case 'F3': e.preventDefault(); if (!W.isMultiplayer) wingCommand(W, 3); break;
+    case 'F4': e.preventDefault(); if (!W.isMultiplayer) wingCommand(W, 4); break;
+    case 'F6': e.preventDefault(); if (!W.isMultiplayer) wingCommand(W, 5); break;
     case 'F7': case 'Minus': case 'NumpadSubtract':
       e.preventDefault();
       if (typeof toggleCcrpArm === 'function') {
@@ -2190,11 +2194,11 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'Numpad1': case 'Numpad2': case 'Numpad3': case 'Numpad4': case 'Numpad5':
-      wingCommand(W, +e.code.slice(6));
+      if (!W.isMultiplayer) wingCommand(W, +e.code.slice(6));
       break;
     case 'Quote': case 'Slash': case 'NumpadDecimal':
       e.preventDefault();
-      if (typeof cycleWingmanSelect === 'function') cycleWingmanSelect(W);
+      if (!W.isMultiplayer && typeof cycleWingmanSelect === 'function') cycleWingmanSelect(W);
       break;
     case 'KeyN':
       if (P && P.ac && P.ac.swing) cycleSweep(W);

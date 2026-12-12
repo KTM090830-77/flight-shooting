@@ -1584,6 +1584,14 @@ function ccipPoint(p) {
   const s = bombReleaseState(p); return bombImpact(p.bombType, s.pos, s.vel, 1 / 30, 80);
 }
 
+function consumeAsmSpeedBoost(W) {
+  if (W && W.mpAsmState && W.mpAsmState.active && !W.mpAsmState.boostConsumed) {
+    W.mpAsmState.boostConsumed = true;
+    W.mpAsmState.boostFloorSpd = 0;
+    W.mpAsmState.boostKt = 0;
+  }
+}
+
 function dropBomb(W, opts) {
   const P = W.player; if (!P.alive) return false;
   if (!P.bombType || (P.st.bomb || 0) <= 0) { msg(W, '폭탄 없음', 1.5); return false; }
@@ -1677,6 +1685,7 @@ function dropBomb(W, opts) {
   if (P.ac && P.ac.holdBombDrop) {
     P.bombHoldCd = P.ac.bombSalvoInterval || 0.18;
   }
+  consumeAsmSpeedBoost(W);
   return true;
 }
 
@@ -2120,7 +2129,8 @@ function resolveSdbPoint(W, P, rawPt, idx) {
   }
   const maxR = calcSdbMaxRange(P, pt[1]);
   const d = Math.hypot(pt[0] - P.pos[0], pt[2] - P.pos[2]);
-  const ok = d <= maxR && d >= S.minRange && !P.onGround;
+  const asmNoMin = !!(W && W.mpAsmState && W.mpAsmState.active);
+  const ok = d <= maxR && (asmNoMin || d >= S.minRange) && !P.onGround;
   return { pt, entity, label, d, maxRange: maxR, ok, rawPt };
 }
 
@@ -2171,7 +2181,8 @@ function getSdbSolution(W, P) {
   const maxPinCnt = getSdbPinCap(P);
   if (!pt) return { ok: false, maxRange: maxR, mode: 'NO TGT', label: `맵(M) 좌표 지정(최대 ${maxPinCnt}개) 또는 전방 표적 조준 필요` };
   const d = Math.hypot(pt[0] - P.pos[0], pt[2] - P.pos[2]);
-  const inRange = d <= maxR && d >= S.minRange && !P.onGround;
+  const asmNoMin = !!(W && W.mpAsmState && W.mpAsmState.active);
+  const inRange = d <= maxR && (asmNoMin || d >= S.minRange) && !P.onGround;
   return { multi: false, ok: inRange, pt, entity, d, maxRange: maxR, mode, label };
 }
 
@@ -2207,6 +2218,7 @@ function launchSingleSdb(W, P, tgtPt, tgtEntity, idxOffset) {
     if ((P.hasGbu31 && !P.hasAasm) || P.hasB61_13) W.stats.shotsFired.bomb++;
     else W.stats.shotsFired.agm++;
   }
+  consumeAsmSpeedBoost(W);
 }
 
 function fireSdb(W) {
@@ -2540,6 +2552,7 @@ function fireAgm(W) {
     const kMnt = (typeof resolveWeaponLaunchMount === 'function') ? resolveWeaponLaunchMount(P, 'bomb', bType, relK, side) : null;
     W.bombs.push({ id: ++_id, type: bType, pos: kMnt ? kMnt.pos : V.madd(P.pos, P.u, -0.8), vel: kMnt ? V.add(P.vel.slice(), kMnt.ejectVel || [0, 0, 0]) : P.vel.slice(), mountType: kMnt ? kMnt.mountType : 'underwing', t: 0, alive: true, trail: [], target: P.agmPt.slice() });
     W.stats.bombs = (W.stats.bombs || 0) + 1; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
+    consumeAsmSpeedBoost(W);
     call(W, bType === 'walleye' ? 'WALLEYE AWAY' : 'KAB AWAY', '#fff'); return;
   }
   P.st.agm--; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
@@ -2548,7 +2561,7 @@ function fireAgm(W) {
   if (typeof applyStoreReleaseRollImpulse === 'function') {
     applyStoreReleaseRollImpulse(P, S.lb, relAgm ? (relAgm.arm < 0 ? -1 : relAgm.arm > 0 ? 1 : side) : side, relAgm ? Math.abs(relAgm.arm) : 0.55);
   }
-  launchAgm(W, P, P.agmPt, S, relAgm, side); call(W, 'RIFLE (' + S.name + ' AWAY)', '#fff');
+  launchAgm(W, P, P.agmPt, S, relAgm, side); consumeAsmSpeedBoost(W); call(W, 'RIFLE (' + S.name + ' AWAY)', '#fff');
   // LANTIRN 타게팅 포드 POINT TRACK 중 발사 시, 다음 생존 표적으로 자동 인계(Auto-Handoff)하여 연속 사격 지원
   if (P.ac && P.ac.hasTgp && P.tgpTgt) {
     const prevTgt = P.tgpTgt;
@@ -2618,6 +2631,7 @@ function fireKh59(W) {
     capMach: launchMach + KH59.machBonus, yaw, pitch, pr: 0, yr: 0, t: 0, alive: true, trail: [],
   };
   W.kh59s.push(m); W.guidedMissile = m; P.st.kh59--; P.wsel = 7;
+  consumeAsmSpeedBoost(W);
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++; call(W, 'Kh-59 MANUAL GUIDANCE', '#fa5');
   msg(W, 'Kh-59ME 발사 - 화살표키로 조종 (↑하강 ↓상승 ←좌선회 →우선회)', 4);
 }
@@ -2684,10 +2698,11 @@ function fireKh29(W) {
     const dir = P.seekDir || P.f;
     const scanMax = isSlamEr ? 65000 : 48000;
     let bestG = null, bestAng = 55 * D2R;
+    const asmNoMin = !!(W && W.mpAsmState && W.mpAsmState.active);
     for (const g of kh29TargetPool(W)) {
       if (!g.alive || g.friendly) continue;
       const d = V.dist(g.pos, P.pos);
-      if (d < 1500 || d > scanMax) continue;
+      if ((!asmNoMin && d < 1500) || d > scanMax) continue;
       const ang = V.angle(V.sub(g.pos, P.pos), dir);
       if (ang < bestAng) { bestAng = ang; bestG = g; }
     }
@@ -2718,6 +2733,7 @@ function fireKh29(W) {
     aimPt: wp.slice(), loalDir: null, desYaw: 0, desPitch: 0, trail: [],
   };
   W.kh29s.push(m); P.st.kh29--; P.wsel = 6;
+  consumeAsmSpeedBoost(W);
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
   call(W, isSlamEr ? 'SLAM-ER MITL AWAY' : 'Kh-29TE LOAL AWAY', '#fa5');
   msg(W, isSlamEr
@@ -2936,6 +2952,7 @@ function fireKh69(W) {
     applyStoreReleaseRollImpulse(P, S.lb, relCr.arm < 0 ? -1 : relCr.arm > 0 ? 1 : sideCr, Math.abs(relCr.arm));
   }
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
+  consumeAsmSpeedBoost(W);
   call(W, `${S.name} CRUISE AWAY`, '#5cf');
   msg(W, `${S.name} 저피탐 순항미사일 발사 - ${P.hasLrasm ? '해상 18m 초저공 시스키밍 및 스텔스 종말 회피기동!' : P.hasTaurus ? '초장거리 TERCOM 비행 후 MEPHISTO 이중 관통탄두로 강화·대형 표적을 정밀 관통 타격합니다!' : '자동 지형회피(TERCOM) 및 종말 3차원 회피기동 후 타격합니다'}`, 3.5);
 }
@@ -4866,39 +4883,88 @@ function stepWorld(W, inp) {
     const targetUnlocked = !!(cq && enemyBase && (cq.isNaval ? ((cq.aliveEscorts && cq.aliveEscorts[enemyTeam]) === 0) : (cq.radarSite && cq.radarSite.owner === W.mpTeam)));
     const asmEligible = !!roleProf.canAsm;
     const dirFromBase = W.mpTeam === 'BLUE' ? 1 : -1;
-    const prevAsm = W.mpAsmState || { active: false, gatesPassed: 0, passedMask: 0, tracerT: 0 };
+    const prevAsm = W.mpAsmState || { active: false, gatesPassed: 0, passedMask: 0, tracerT: 0, boostFloorSpd: 0, boostKt: 0, boostConsumed: false };
     let asmActive = false;
     let inCorridorBox = false;
     let asmProgress = 0;
     let gatesPassed = prevAsm.gatesPassed || 0;
     let passedMask = prevAsm.passedMask || 0;
+    let boostFloorSpd = prevAsm.boostFloorSpd || 0;
+    let boostKt = prevAsm.boostKt || 0;
+    let boostConsumed = !!prevAsm.boostConsumed;
+    const ASM_GATE_BOOST_MPS = 25 / 1.94384; // +25kt forced speed boost per gate passed
+    const ASM_SLALOM_GATES = [
+      { dz: 14500, xOff: 0, y: 1050 },
+      { dz: 11400, xOff: 1050, y: 820 },
+      { dz: 8300, xOff: -1050, y: 620 },
+      { dz: 5200, xOff: 900, y: 440 },
+      { dz: 2100, xOff: 0, y: 280 },
+    ];
+    const getAsmSlalomCenterX = (dzAlongVal) => {
+      if (dzAlongVal >= ASM_SLALOM_GATES[0].dz) return ASM_SLALOM_GATES[0].xOff * dirFromBase;
+      const last = ASM_SLALOM_GATES[ASM_SLALOM_GATES.length - 1];
+      if (dzAlongVal <= last.dz) return last.xOff * dirFromBase;
+      for (let i = 0; i < ASM_SLALOM_GATES.length - 1; i++) {
+        const g0 = ASM_SLALOM_GATES[i];
+        const g1 = ASM_SLALOM_GATES[i + 1];
+        if (dzAlongVal <= g0.dz && dzAlongVal >= g1.dz) {
+          const t = (g0.dz - dzAlongVal) / Math.max(1, g0.dz - g1.dz);
+          return (g0.xOff + (g1.xOff - g0.xOff) * t) * dirFromBase;
+        }
+      }
+      return 0;
+    };
     const curSpd = P.alive ? V.len(P.vel || ZERO) : 0;
     const speedOk = curSpd >= roleProf.minAsmSpd;
-    const maxDx = roleProf.strictDfmAsm ? 820 : 1200;
-    const maxAlt = roleProf.strictDfmAsm ? 900 : 1250;
+    const maxDx = roleProf.strictDfmAsm ? 980 : 1380;
+    const maxAlt = roleProf.strictDfmAsm ? 1180 : 1480;
     if (P.alive && targetUnlocked && asmEligible && enemyBase && enemyBase.pos) {
       const dzAlong = (P.pos[2] - enemyBase.pos[2]) * dirFromBase;
-      const dx = Math.abs(P.pos[0] - enemyBase.pos[0]);
+      const slalomCenterX = enemyBase.pos[0] + getAsmSlalomCenterX(dzAlong);
+      const dx = Math.abs(P.pos[0] - slalomCenterX);
       const alt = P.pos[1];
-      const headingOk = V.dot(P.f, [0, 0, -dirFromBase]) > 0.72;
-      if (dzAlong >= 300 && dzAlong <= 9800 && dx <= maxDx && alt >= 20 && alt <= maxAlt && headingOk) {
+      const headingOk = V.dot(P.f, [0, 0, -dirFromBase]) > 0.55;
+      if (dzAlong >= 300 && dzAlong <= 15200 && dx <= maxDx && alt >= 20 && alt <= maxAlt && headingOk) {
         inCorridorBox = true;
         if (speedOk) {
           asmActive = true;
-          asmProgress = clamp(1 - dzAlong / 9800, 0, 1);
-          // 5-gate sequential combo tracking (8900 -> 7100 -> 5300 -> 3500 -> 1700m)
-          const gateDists = [8900, 7100, 5300, 3500, 1700];
-          for (let gi = 0; gi < gateDists.length; gi++) {
+          asmProgress = clamp(1 - dzAlong / 15200, 0, 1);
+          // 5-gate S-curve slalom combo tracking (14.5 -> 11.4 -> 8.3 -> 5.2 -> 2.1km)
+          for (let gi = 0; gi < ASM_SLALOM_GATES.length; gi++) {
             const bit = 1 << gi;
-            if (!(passedMask & bit) && dzAlong <= gateDists[gi] + 120) {
+            const g = ASM_SLALOM_GATES[gi];
+            const gx = enemyBase.pos[0] + g.xOff * dirFromBase;
+            const gateDx = Math.abs(P.pos[0] - gx);
+            if (!(passedMask & bit) && dzAlong <= g.dz + 220 && gateDx <= maxDx * 1.1) {
               passedMask |= bit;
               gatesPassed = Math.min(5, gatesPassed + 1);
               W.camShake = Math.max(W.camShake || 0, 0.55 + gatesPassed * 0.08);
               W.camShakeT = 0.20; W.camShakeDur = 0.20;
               if (typeof beep === 'function') beep(560 + gatesPassed * 95, 0.07, 0.03);
+              // Forced +25kt speed boost per gate passed (maintained until weapon release)
+              if (!boostConsumed) {
+                const maxCap = (P.ac && P.ac.vMax ? P.ac.vMax * 1.32 : 760);
+                const baseFloor = boostFloorSpd > 0 ? boostFloorSpd : Math.max(curSpd, roleProf.minAsmSpd);
+                boostFloorSpd = Math.min(maxCap, baseFloor + ASM_GATE_BOOST_MPS);
+                boostKt = Math.min(125, boostKt + 25);
+                if (P.vel && curSpd > 1) {
+                  const boostedSpd = Math.min(maxCap, curSpd + ASM_GATE_BOOST_MPS);
+                  const dirV = V.mul(P.vel, 1 / curSpd);
+                  P.vel = V.mul(dirV, boostedSpd);
+                }
+              }
             }
           }
           if (gatesPassed < 1) gatesPassed = 1;
+          // Maintain forced ASM gate speed boost until weapon release
+          if (!boostConsumed && boostFloorSpd > 0 && P.vel) {
+            const nowSpd = V.len(P.vel);
+            if (nowSpd > 1 && nowSpd < boostFloorSpd) {
+              const targetSpd = Math.min(boostFloorSpd, nowSpd + 160 * dt);
+              const dirV = V.mul(P.vel, 1 / nowSpd);
+              P.vel = V.mul(dirV, targetSpd);
+            }
+          }
           // Roll stabilization + soft low-altitude TFR cushion for thrilling low-level penetration
           if (P.w && Math.abs(inp.roll || 0) < 0.18) P.w[2] *= Math.max(0, 1 - 2.4 * dt);
           if (alt < 130 && P.vel && P.vel[1] < -6 && P.w && (inp.pitch || 0) <= 0.1) {
@@ -4922,6 +4988,9 @@ function stepWorld(W, inp) {
     if (!asmActive) {
       gatesPassed = 0;
       passedMask = 0;
+      boostFloorSpd = 0;
+      boostKt = 0;
+      boostConsumed = false;
     }
     if (W.mpAsmTracers && W.mpAsmTracers.length) {
       for (const tr of W.mpAsmTracers) {
@@ -4956,6 +5025,9 @@ function stepWorld(W, inp) {
       progress: asmProgress,
       gatesPassed,
       passedMask,
+      boostFloorSpd,
+      boostKt,
+      boostConsumed,
       dmgMul: asmDmgMul,
       ewCover,
       tracerT: prevAsm.tracerT || 0,
@@ -5229,6 +5301,7 @@ function fireKh47(W) {
     trail: [],
   };
   W.kh47s.push(m); P.st.kh47--;
+  consumeAsmSpeedBoost(W);
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.kh47++; call(W, 'Kh-47M2 KINZHAL AWAY', '#fa5');
   msg(W, 'Kh-47M2 킨잘 발사 - 고고도 상승 후 종말 나선 회피 기동으로 극초음속 급강하합니다', 4);
 }
@@ -5782,6 +5855,7 @@ function fireAshm(W) {
   };
   if (!W.ashms) W.ashms = [];
   W.ashms.push(m); P.st.ashm--;
+  consumeAsmSpeedBoost(W);
   if (W.isTraining && W.trainingKey === 'T3_ASHM_FLEET') {
     // [안전장치] 대함 미사일 발사 즉시 플레이어 기체 무적 판정 및 고도 10,000m 상공으로 자동 이동 (충돌 원천 차단)
     W.god = true;

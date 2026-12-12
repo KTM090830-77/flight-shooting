@@ -2775,11 +2775,12 @@ function drawMpMatchHud(ctx, W, P) {
     if (P.alive && W.mpAsmState && W.mpAsmState.active) {
       const asm = W.mpAsmState;
       const pct = Math.round(((asm.dmgMul || 1.15) - 1) * 100);
-      const aw = asm.ewCover ? 460 : 390, ah = 32;
+      const boostTag = (!asm.boostConsumed && asm.boostKt > 0) ? ` · 🚀 +${asm.boostKt}kt` : '';
+      const ewTag = asm.ewCover ? ' · 📡 EW 엄호(-25%)' : '';
+      const aw = 410 + (asm.ewCover ? 85 : 0) + (boostTag ? 75 : 0), ah = 32;
       const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
       drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(28, 18, 4, 0.88)', '#f59e0b', 5, 1.8);
-      const ewTag = asm.ewCover ? ' · 📡 EW 엄호(-25%)' : '';
-      txt(ctx, `⚡ ASM 고속 침투 · GATE ${asm.gatesPassed || 1}/5 · 화력 +${pct}%${ewTag}`, VW / 2, ay + 20, '#ffd24a', 'center', 11.5);
+      txt(ctx, `⚡ ASM 고속 침투 · GATE ${asm.gatesPassed || 1}/5 · 화력 +${pct}%${boostTag}${ewTag}`, VW / 2, ay + 20, '#ffd24a', 'center', 11.5);
       // High-speed ASM peripheral speedlines
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 200, 72, 0.28)';
@@ -3457,7 +3458,7 @@ function drawWingmen(ctx, W) {
   }
 
   const aliveWs = ws.filter((w) => w.alive);
-  if (!aliveWs.length) return;
+  if (!aliveWs.length || W.isMultiplayer) return;
   const core = typeof getCoreWingmen === 'function' ? getCoreWingmen(W) : ws.filter((w) => !w.isUav45 && !w.squadLabel).slice(0, 4);
   let sel = W.wingSel || 0;
   if (sel > core.length || (sel > 0 && (!core[sel - 1] || !core[sel - 1].alive))) sel = 0;

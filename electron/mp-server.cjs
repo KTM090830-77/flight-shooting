@@ -16,6 +16,7 @@ const DEFAULT_RULES = {
   startDistKm: 24,       // 8 (WVR), 24 (BVR), 50 (Long), 56 (Capital Conquest)
   terrain: 'FLAT',       // FLAT, MOUNTAIN, CANYON
   botFill: false,
+  testNoEnemyFire: true, // 테스트용: 적 AI 미사일/무장 발사 억제
   baseMaxHp: 12000,      // CAPITAL_CONQUEST HQ HP per side
 };
 
@@ -572,17 +573,38 @@ function createNavalEscorts(team, baseZ, reinforceSec = ESCORT_REINFORCE_DEFAULT
   ];
 }
 
+const ASM_SLALOM_GATES = [
+  { dist: 14500, xOff: 0 },
+  { dist: 11400, xOff: 1050 },
+  { dist: 8300, xOff: -1050 },
+  { dist: 5200, xOff: 900 },
+  { dist: 2100, xOff: 0 },
+];
+
+function getAsmSlalomCenterX(dzAlong, dirFromBase) {
+  if (dzAlong >= ASM_SLALOM_GATES[0].dist) return ASM_SLALOM_GATES[0].xOff * dirFromBase;
+  for (let i = 0; i < ASM_SLALOM_GATES.length - 1; i++) {
+    const a = ASM_SLALOM_GATES[i], b = ASM_SLALOM_GATES[i + 1];
+    if (dzAlong <= a.dist && dzAlong >= b.dist) {
+      const f = (a.dist - dzAlong) / Math.max(1, a.dist - b.dist);
+      return (a.xOff + (b.xOff - a.xOff) * f) * dirFromBase;
+    }
+  }
+  return 0;
+}
+
 function isPointInAsmCorridor(pos, basePos, shooterTeam, spd, strictMode) {
   if (!Array.isArray(pos) || pos.length < 3 || !Array.isArray(basePos) || basePos.length < 3) return false;
   const dirFromBase = shooterTeam === 'BLUE' ? 1 : -1;
   const dzAlong = (pos[2] - basePos[2]) * dirFromBase;
-  const dx = Math.abs(pos[0] - basePos[0]);
+  const centerX = basePos[0] + getAsmSlalomCenterX(dzAlong, dirFromBase);
+  const dx = Math.abs(pos[0] - centerX);
   const alt = pos[1];
-  const minSpd = strictMode ? 285 : 195; // slight tolerance below client threshold for latency
+  const minSpd = strictMode ? 285 : 195;
   if (spd != null && spd < minSpd) return false;
-  const maxDx = strictMode ? 960 : 1350;
-  const maxAlt = strictMode ? 1020 : 1380;
-  return dzAlong >= 250 && dzAlong <= 10200 && dx <= maxDx && alt >= 15 && alt <= maxAlt;
+  const maxDx = strictMode ? 1050 : 1450;
+  const maxAlt = strictMode ? 1250 : 1550;
+  return dzAlong >= 250 && dzAlong <= 15200 && dx <= maxDx && alt >= 15 && alt <= maxAlt;
 }
 
 function createCapitalConquestState(baseMaxHp = 12000, mapId = 'URBAN_CAPITAL', escortReinforceSec = ESCORT_REINFORCE_DEFAULT_SEC) {
@@ -1944,6 +1966,7 @@ function createMultiplayerEngine(engineOpts = {}) {
               startDistKm: clamp(msg.startDistKm || (isConquest ? 56 : DEFAULT_RULES.startDistKm), 8, 60),
               terrain: ['FLAT', 'MOUNTAIN', 'CANYON'].includes(msg.terrain) ? msg.terrain : 'FLAT',
               botFill: msg.botFill != null ? !!msg.botFill : isConquest,
+              testNoEnemyFire: msg.testNoEnemyFire != null ? !!msg.testNoEnemyFire : DEFAULT_RULES.testNoEnemyFire,
               baseMaxHp: clamp(msg.baseMaxHp || DEFAULT_RULES.baseMaxHp, 4000, 40000),
             },
             players: new Map(),
@@ -2121,6 +2144,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (msg.baseMaxHp != null) room.rules.baseMaxHp = clamp(msg.baseMaxHp, 4000, 40000);
           if (['FLAT', 'MOUNTAIN', 'CANYON'].includes(msg.terrain)) room.rules.terrain = msg.terrain;
           if (msg.botFill != null) room.rules.botFill = !!msg.botFill;
+          if (msg.testNoEnemyFire != null) room.rules.testNoEnemyFire = !!msg.testNoEnemyFire;
           reassignTeamsForMode(room);
           for (const p of room.players.values()) {
             p.ready = false;

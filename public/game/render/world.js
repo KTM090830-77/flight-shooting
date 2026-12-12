@@ -947,21 +947,21 @@ function drawWorld(ctx, W) {
   }
   for (const pt of (W.patrols || [])) if (pt.alive) add(pt.pos, () => drawEnemy(ctx, pt, [110, 180, 195], [1.75, 1.45, 1.75], MODELS.su24));
   for (const g of W.ground) if (inCamFrustum(g.pos, 130) && isTargetVisibleFromPos(CAM.pos, g.pos, g.kind === 'ship' ? 22 : 12)) add(g.pos, () => drawGround(ctx, g));
-  // Capital Conquest: Urban Capital 3D Skyscrapers (physical collision + LOS masking)
+  // Capital Conquest: Urban Capital 3D Skyscrapers (physical collision + LOS masking, 26km cull for high-density 60fps)
   if (W.isMultiplayer && Array.isArray(W.mpCityBuildings) && W.mpCityBuildings.length) {
     for (let i = 0; i < W.mpCityBuildings.length; i++) {
       const b = W.mpCityBuildings[i];
       const bCenter = [b.x, b.h * 0.5, b.z];
       const d = V.dist(CAM.pos, bCenter);
-      if (d > 42000 || !inCamFrustum(bCenter, Math.max(b.h, 110))) continue;
+      if (d > 26000 || !inCamFrustum(bCenter, Math.max(b.h, 130))) continue;
       add(bCenter, () => {
-        const fog = Math.min(0.72, d / 75000);
+        const fog = Math.min(0.76, d / 48000);
         drawBlock(ctx, [b.x, 0, b.z], b.hw, b.h, b.hd, 0, b.col || [82, 94, 108], fog);
         // Subtle illuminated architectural crown strip on taller towers
-        if (b.h >= 160 && d < 22000) {
+        if (b.h >= 200 && d < 12000) {
           drawBlock(ctx, [b.x, b.h - 14, b.z], b.hw * 1.01, 5, b.hd * 1.01, 0, [118, 178, 212], fog * 0.5);
         }
-        if (b.beacon && d < 18000 && Math.sin(W.t * 4.5 + i) > 0.1) {
+        if (b.beacon && d < 14000 && Math.sin(W.t * 4.5 + i) > 0.1) {
           const topP = proj([b.x, b.h + 5, b.z]);
           if (topP) {
             ctx.fillStyle = '#ff3b4f';
@@ -971,27 +971,35 @@ function drawWorld(ctx, W) {
       });
     }
   }
-  // Capital Conquest: 3D Holographic ASM Approach Corridor Rings (when enemy HQ/CVN is vulnerable)
+  // Capital Conquest: 3D Holographic S-Curve ASM Approach Corridor Rings (14.5km ~ 2.1km, spaced 3.1km apart)
   if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && W.mpAsmState && W.mpAsmState.unlocked && W.mpAsmState.eligible && W.mpAsmState.targetPos) {
     const tp = W.mpAsmState.targetPos;
     const dirZ = W.mpAsmState.dirFromBase || 1;
     const engaged = !!W.mpAsmState.active;
     const passedMask = W.mpAsmState.passedMask || 0;
-    const gateDists = [8900, 7100, 5300, 3500, 1700];
-    for (let gi = 0; gi < gateDists.length; gi++) {
-      const gz = tp[2] + dirZ * gateDists[gi];
-      const gy = 760 - gi * 95;
-      const gPos = [tp[0], gy, gz];
+    const asmGates = W.mpAsmState.gates || [
+      { dist: 14500, xOff: 0, y: 1050 },
+      { dist: 11400, xOff: 1050, y: 820 },
+      { dist: 8300, xOff: -1050, y: 620 },
+      { dist: 5200, xOff: 900, y: 440 },
+      { dist: 2100, xOff: 0, y: 280 },
+    ];
+    for (let gi = 0; gi < asmGates.length; gi++) {
+      const g = asmGates[gi];
+      const gx = tp[0] + g.xOff * dirZ;
+      const gz = tp[2] + dirZ * g.dist;
+      const gy = g.y;
+      const gPos = [gx, gy, gz];
       const gd = V.dist(CAM.pos, gPos);
-      if (gd > 26000 || !inCamFrustum(gPos, 650)) continue;
+      if (gd > 34000 || !inCamFrustum(gPos, 650)) continue;
       const isPassed = !!(passedMask & (1 << gi));
       add(gPos, () => {
         const hw = W.mpAsmState.strict ? 300 : 370, hh = W.mpAsmState.strict ? 155 : 185;
         const corners = [
-          proj([tp[0] - hw, gy - hh, gz]),
-          proj([tp[0] + hw, gy - hh, gz]),
-          proj([tp[0] + hw, gy + hh, gz]),
-          proj([tp[0] - hw, gy + hh, gz]),
+          proj([gx - hw, gy - hh, gz]),
+          proj([gx + hw, gy - hh, gz]),
+          proj([gx + hw, gy + hh, gz]),
+          proj([gx - hw, gy + hh, gz]),
         ];
         if (!corners[0] || !corners[1] || !corners[2] || !corners[3]) return;
         const pulse = 0.55 + 0.25 * Math.sin(W.t * 6 - gi * 0.9);
