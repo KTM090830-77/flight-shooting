@@ -1781,8 +1781,8 @@
       }
       #mp-overlay.open { display: flex; }
       #mp-modal {
-        width: min(1240px, 95vw);
-        height: min(820px, 92vh);
+        width: min(1480px, 97vw);
+        height: min(900px, 94vh);
         background: #06120e;
         border: 1px solid rgba(85, 216, 255, 0.45);
         box-shadow: 0 24px 72px rgba(0, 0, 0, 0.85);
@@ -1795,7 +1795,7 @@
       }
       .mp-title { font-size: 16px; font-weight: 700; letter-spacing: 0.08em; color: #55d8ff; }
       .mp-sub { font-size: 12px; color: #8cb7a8; }
-      .mp-body { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; padding: 14px 18px; overflow: auto; }
+      .mp-body { flex: 1; display: grid; grid-template-columns: 0.92fr 1.35fr; gap: 14px; padding: 14px 18px; overflow: auto; }
       .mp-card {
         background: rgba(10, 24, 22, 0.88); border: 1px solid rgba(110, 175, 165, 0.25);
         padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
@@ -1839,12 +1839,16 @@
         padding: 6px 8px; background: #081515; border: 1px solid rgba(120, 170, 165, 0.22); font-size: 11.5px;
       }
       .mp-slot.viol { border-color: #ff4455; background: rgba(68, 14, 20, 0.55); }
-      .mp-ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 210px; overflow-y: auto; padding-right: 4px; }
+      .mp-ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 8px; max-height: 410px; overflow-y: auto; padding-right: 6px; }
       .mp-ac-item {
-        padding: 6px 8px; background: #081816; border: 1px solid rgba(110, 180, 165, 0.28);
-        font-size: 11px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 4px;
+        padding: 8px 10px; background: #081816; border: 1px solid rgba(110, 180, 165, 0.28);
+        font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: stretch; gap: 4px;
       }
+      .mp-ac-item-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+      .mp-ac-item-name { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mp-ac-item-sub { font-size: 10.5px; color: #8cb7a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .mp-ac-item.sel { border-color: #7dff8a; background: #103326; color: #b8ffda; }
+      .mp-ac-item.sel .mp-ac-item-sub { color: #9cf5c4; }
       .mp-ac-item.blocked { opacity: 0.42; border-color: rgba(255, 74, 90, 0.35); }
       .mp-toast {
         padding: 7px 14px; font-size: 12px; font-weight: 700;
@@ -1869,8 +1873,8 @@
       }
       #mp-respawn-overlay.open { display: flex; }
       .mp-respawn-modal {
-        width: min(1080px, 95vw);
-        max-height: 88vh;
+        width: min(1320px, 96vw);
+        max-height: 92vh;
         background: #071310;
         border: 1px solid rgba(85, 216, 255, 0.52);
         box-shadow: 0 24px 68px rgba(0, 0, 0, 0.88);
@@ -2393,13 +2397,16 @@
                 ['STRIKE', '공격·전폭'],
               ].map(([k, lbl]) => `<button class="mp-btn ${MP_STATE.respawnRoleFilter === k ? 'cyan' : ''}" data-respawn-filter="${k}">${lbl}</button>`).join('')}
             </div>
-            <div class="mp-ac-grid" style="max-height:265px;">
+            <div class="mp-ac-grid" style="max-height:400px;">
               ${stdList.map((a) => {
                 const outOfRange = a.gen < allowMin - 0.01 || a.gen > allowMax + 0.01;
                 return `
                   <div class="mp-ac-item ${a.key === curSel ? 'sel' : ''} ${outOfRange ? 'blocked' : ''}" data-respawn-ac="${escHtml(a.key)}">
-                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(a.name)}</span>
-                    <span style="color:#8cc8d8;font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums;">${a.gen.toFixed(1)}G</span>
+                    <div class="mp-ac-item-top">
+                      <span class="mp-ac-item-name">${escHtml(a.name)}</span>
+                      <span style="color:#8cc8d8;font-size:11px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;">${a.gen.toFixed(1)}G</span>
+                    </div>
+                    <div class="mp-ac-item-sub">${escHtml(a.baseEff || '')}</div>
                   </div>`;
               }).join('')}
             </div>
@@ -2903,8 +2910,11 @@
                   ? (ok ? `선택 가능 (${a.gen.toFixed(1)} PT)` : `선택 시 아군 50점 코스트 초과 (최대 ${myMaxCost.toFixed(1)} PT)`)
                   : (ok ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외');
                 return `<div class="mp-ac-item ${selCls} ${ok ? '' : 'blocked'}" data-ac="${escHtml(a.key)}" title="${escHtml(tip)}">
-                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(a.name)}</span>
-                  <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;white-space:nowrap;">${isCostMode ? `${a.gen.toFixed(1)} PT` : `${a.gen.toFixed(1)}G`}${isConquest ? ` · ${escHtml(a.baseEff)}` : ''}</span>
+                  <div class="mp-ac-item-top">
+                    <span class="mp-ac-item-name">${escHtml(a.name)}</span>
+                    <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;font-size:11.5px;white-space:nowrap;">${isCostMode ? `${a.gen.toFixed(1)} PT` : `${a.gen.toFixed(1)}G`}</span>
+                  </div>
+                  ${isConquest ? `<div class="mp-ac-item-sub">${escHtml(a.baseEff)}</div>` : ''}
                 </div>`;
               }).join('')}
             </div>
