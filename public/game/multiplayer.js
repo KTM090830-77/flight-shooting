@@ -1254,6 +1254,34 @@
         break;
       }
 
+      case 'dfm:countered': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.pursuerId && msg.pursuerId === MP_STATE.peerId) {
+          // Our DFM target executed a Counter Maneuver — break our DFM and glance back at the overshot enemy!
+          if (W.mpDfmState) {
+            W.mpDfmState.active = false;
+            W.mpDfmState.tgt = null;
+            W.mpDfmState.redLock = false;
+            W.mpDfmState.circleProg = 0;
+          }
+          W.mpDfmCountered = {
+            t: 1.6,
+            dur: 1.6,
+            defenderId: msg.defenderId || null,
+            callsign: msg.defenderCallsign || 'BANDIT',
+            maneuverName: msg.maneuverName || 'COUNTER MANEUVER',
+          };
+          W.camShake = Math.max(W.camShake || 0, 0.9);
+          W.camShakeT = 0.30; W.camShakeDur = 0.30;
+          if (typeof beep === 'function') beep(420, 0.14, 0.045);
+          if (typeof call === 'function') {
+            call(W, `⚠ 적기 카운터 [${msg.maneuverName}]! 오버슈트 — 후방 주의!`, '#ff4455');
+          }
+        }
+        break;
+      }
+
       case 'conquest:alert': {
         const W = getActiveWorld();
         if (W && W.isMultiplayer) {
@@ -1597,6 +1625,14 @@
         type: 'weapon:fire',
         eventId: `${MP_STATE.peerId}_w_${MP_STATE.eventSeq}`,
       }, payload));
+    },
+    sendDfmCounter(pursuerId, maneuverName) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return;
+      sendWs({
+        type: 'dfm:counter',
+        pursuerId: pursuerId || null,
+        maneuverName: String(maneuverName || 'COUNTER MANEUVER').slice(0, 48),
+      });
     },
     sendHitClaim(victimId, dmg, weapon) {
       if (!MP_STATE.inMatch || !MP_STATE.connected || !victimId) return;

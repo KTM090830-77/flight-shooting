@@ -2802,6 +2802,27 @@ function drawMpMatchHud(ctx, W, P) {
       txt(ctx, `⚡ ASM 가속 필요 (${asm.curSpdKt}kt / 필요 ${asm.minSpdKt}kt 이상)`, VW / 2, ay + 18, '#fdba74', 'center', 11);
     }
 
+    // Hard-DFM 진입 가능 안내 ([Space+B / Shift+Space] 수동 진입)
+    if (P.alive && W.mpDfmState && W.mpDfmState.ready && W.mpDfmState.readyTgt && W.mpDfmState.readyTgt.alive) {
+      const rt = W.mpDfmState.readyTgt;
+      const rw = 370, rh = 28;
+      const rx = VW / 2 - rw / 2, ry = VH * 0.77;
+      drawChamferBox(ctx, rx, ry, rw, rh, 'rgba(4, 22, 32, 0.84)', '#38e8ff', 5, 1.6);
+      txt(ctx, `🎯 DFM 진입 가능 (${Math.round(W.mpDfmState.dist || 0)}m) · [Space+B / Shift+Space]`, VW / 2, ry + 18, '#7ae4ff', 'center', 11);
+      const sp = proj(rt.pos);
+      if (sp) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 232, 255, 0.9)';
+        ctx.lineWidth = 2.0;
+        const r = 26;
+        ctx.beginPath();
+        ctx.arc(sp[0], sp[1], r, 0, Math.PI * 2);
+        ctx.stroke();
+        txt(ctx, 'DFM READY [Space+B]', sp[0], sp[1] - r - 7, '#7ae4ff', 'center', 9.5);
+        ctx.restore();
+      }
+    }
+
     // Hard-DFM 근접 추격 어시스트 HUD (어설트 서클 수축 + RED LOCK 화력 보너스 + 스피드라인)
     if (P.alive && W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt && W.mpDfmState.tgt.alive) {
       const dfm = W.mpDfmState;
@@ -2856,18 +2877,29 @@ function drawMpMatchHud(ctx, W, P) {
       }
     }
 
-    // 수비자 DFM 피격 경보 & 카운터 마뉴버 타이밍 바
-    if (P.alive && W.mpDfmThreat && W.mpDfmThreat.active) {
+    // 수비자 DFM 피격 경보 & 조건부 카운터 마뉴버 타이밍 바 (실기 기동명 표시)
+    if (P.alive && W.mpDfmThreat && (W.mpDfmThreat.active || W.mpDfmThreat.exec)) {
       const th = W.mpDfmThreat;
-      const cw = 390, ch = 32;
+      const cw = 450, ch = 34;
       const cx = VW / 2 - cw / 2, cy = VH * 0.825;
       const pulse = 0.65 + 0.35 * Math.sin(W.t * 16);
-      const col = th.counterReady ? `rgba(255, 224, 64, ${pulse.toFixed(2)})` : '#ff4455';
-      drawChamferBox(ctx, cx, cy, cw, ch, 'rgba(42, 6, 10, 0.88)', col, 5, 2.0);
-      const label = th.counterReady
-        ? `⚠ DFM 피격 경보 (${Math.round(th.dist)}m) · [B + W/S] 카운터 마뉴버!`
-        : `⚠ 적기 DFM 추격 중 (${Math.round(th.dist)}m) — 회피 기동!`;
-      txt(ctx, label, VW / 2, cy + 20, th.counterReady ? '#ffea55' : '#ff6b78', 'center', 11.2);
+      const col = th.exec ? '#7dff8a' : (th.counterReady ? `rgba(255, 224, 64, ${pulse.toFixed(2)})` : '#ff4455');
+      drawChamferBox(ctx, cx, cy, cw, ch, th.exec ? 'rgba(8, 34, 18, 0.90)' : 'rgba(42, 6, 10, 0.88)', col, 5, 2.0);
+      const label = th.exec
+        ? `⚡ 카운터 실행 중 [${th.exec.maneuver.name}] — 오버슈트 유도 & DFM 역공!`
+        : th.counterReady
+          ? `⚡ 카운터 가능 [${th.maneuverName}] · [Space+B / Shift+Space]!`
+          : `⚠ 적기 DFM 추격 (${Math.round(th.dist)}m) — 680m 이내 근접 시 카운터 가능`;
+      txt(ctx, label, VW / 2, cy + 21, th.exec ? '#7dff8a' : (th.counterReady ? '#ffea55' : '#ff6b78'), 'center', 11.2);
+    }
+
+    // 추격자가 반격당해 오버슈트됐을 때 경보
+    if (P.alive && W.mpDfmCountered && W.mpDfmCountered.t > 0) {
+      const ct = W.mpDfmCountered;
+      const cw = 430, ch = 32;
+      const cx = VW / 2 - cw / 2, cy = VH * 0.72;
+      drawChamferBox(ctx, cx, cy, cw, ch, 'rgba(48, 6, 10, 0.90)', '#ff3844', 5, 2.2);
+      txt(ctx, `⚠ ${ct.callsign} 카운터 [${ct.maneuverName}]! 오버슈트 — 후방 주의!`, VW / 2, cy + 20, '#ff6b78', 'center', 11.5);
     }
 
     // 전장 전체 경보 클로즈업 오버레이 (적군: 빨간 박스 TGT / 아군: 파란 박스 DEFEND)

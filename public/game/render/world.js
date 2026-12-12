@@ -171,6 +171,17 @@ function updateCamera(W, mode, dt, view) {
   CAM.f = f; CAM.r = r; CAM.u = u;
   if (mode === 'cockpit') {
     CAM.pos = V.madd(V.madd(P.pos, P.f, 4), P.u, 1.3);
+  } else if (W.isMultiplayer && W.mpDfmCountered && W.mpDfmCountered.t > 0 && !ly && !lp) {
+    // Pursuer got countered: brief overshoot camera glancing toward the enemy slipping behind our six
+    const ct = W.mpDfmCountered;
+    const rec = (W.mpPeers && ct.defenderId) ? W.mpPeers.get(ct.defenderId) : null;
+    const defPos = (rec && rec.ent && rec.ent.pos) ? rec.ent.pos : V.madd(P.pos, P.f, -220);
+    const camP = V.madd(V.madd(P.pos, f, 20), u, 7.5);
+    const lookTarget = V.add(V.mul(P.pos, 0.55), V.mul(defPos, 0.45));
+    const cf = V.norm(V.sub(lookTarget, camP));
+    const cr = V.norm(V.cross([0, 1, 0], cf)) || r;
+    const cu = V.cross(cf, cr);
+    CAM.pos = camP; CAM.f = cf; CAM.r = cr; CAM.u = cu;
   } else if (W.isMultiplayer && W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt && W.mpDfmState.tgt.alive && !ly && !lp) {
     // Hard-DFM dynamic tight chase camera: pulls closer behind tail and biases sightline toward target
     const prog = W.mpDfmState.circleProg || 0;

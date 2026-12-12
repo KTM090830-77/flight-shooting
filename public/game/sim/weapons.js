@@ -4961,68 +4961,70 @@ function stepWorld(W, inp) {
       tracerT: prevAsm.tracerT || 0,
     };
 
-    // Hard-DFM (tactical rear-hemisphere pursuit + Assault Circle + Red Lock + gentle lead assist)
-    const prevDfm = W.mpDfmState || { active: false, tgt: null, holdT: 0, circleProg: 0, redLock: false, dist: 0, offDeg: 0 };
-    const dfmBreaking = !P.alive || !roleProf.canDfm || P.cobra || P.aoaLimiterOff || asmActive;
-    let bestTgt = null, bestScore = Infinity, bestDist = 0, bestOffDeg = 0;
-    if (!dfmBreaking) {
-      const baseD = roleProf.strictDfmAsm ? 1050 : 1350;
-      const baseDeg = roleProf.strictDfmAsm ? 26 : 38;
-      const maxD = prevDfm.active ? (baseD + 160) : baseD;
-      const maxDeg = prevDfm.active ? (baseDeg + 6) : baseDeg;
-      for (const e of (W.escorts || [])) {
-        if (!e.alive) continue;
-        const rel = V.sub(e.pos, P.pos);
-        const d = V.len(rel);
-        if (d < 85 || d > maxD) continue;
-        const offDeg = V.angle(rel, P.f) * R2D;
-        if (offDeg > maxDeg) continue;
-        const tailDot = V.dot(P.f, e.f || P.f);
-        if (tailDot < 0.30) continue; // rear-hemisphere pursuit only
-        const sc = d + offDeg * 18 - (prevDfm.tgt === e ? 260 : 0);
-        if (sc < bestScore) { bestScore = sc; bestTgt = e; bestDist = d; bestOffDeg = offDeg; }
-      }
-    }
-    if (bestTgt) {
-      const engageSec = roleProf.strictDfmAsm ? 0.85 : 0.45;
-      const holdT = prevDfm.tgt === bestTgt ? Math.min(6.0, (prevDfm.holdT || 0) + dt) : dt;
-      const engaged = prevDfm.active && prevDfm.tgt === bestTgt ? true : (holdT >= engageSec);
-      const circleProg = engaged ? clamp((holdT - engageSec) / 2.2, 0, 1) : 0;
-      const redLock = engaged && circleProg >= 0.85;
-      if (engaged && !prevDfm.active && typeof beep === 'function') beep(760, 0.08, 0.035);
-      if (redLock && !prevDfm.redLock && typeof beep === 'function') beep(1120, 0.10, 0.04);
-      // Hard-DFM pursuit assist: gentle nose lead tracking + throttle speed matching (player stick always overrides)
-      if (engaged && P.w) {
-        const leadPos = V.madd(bestTgt.pos, bestTgt.vel || ZERO, clamp(bestDist / 1100, 0.08, 0.55));
-        const toLead = V.norm(V.sub(leadPos, P.pos));
-        const localPitch = V.dot(toLead, P.u);
-        const localYaw = V.dot(toLead, P.r);
-        const stickMag = Math.hypot(inp.pitch || 0, inp.roll || 0);
-        const assistGain = stickMag < 0.25 ? 1.55 : 0.45;
-        P.w[0] += clamp(localPitch * assistGain, -0.75, 0.75) * dt * 2.2;
-        P.w[1] += clamp(localYaw * assistGain, -0.55, 0.55) * dt * 2.0;
-        if (!inp.thrUp && !inp.thrDn && bestTgt.vel) {
-          const tgtSpd = V.len(bestTgt.vel);
-          if (curSpd > tgtSpd + 35) P.thr = Math.max(0.25, P.thr - 0.35 * dt);
-          else if (curSpd < tgtSpd - 35) P.thr = Math.min(1.0, P.thr + 0.35 * dt);
-        }
-        if (redLock) {
-          W.camShake = Math.max(W.camShake || 0, 0.18);
-          W.camShakeT = Math.max(W.camShakeT || 0, 0.08);
-          W.camShakeDur = Math.max(W.camShakeDur || 0.1, 0.1);
-        }
-      }
-      W.mpDfmState = { active: engaged, tgt: bestTgt, holdT, circleProg, redLock, dist: bestDist, offDeg: bestOffDeg, strict: !!roleProf.strictDfmAsm };
-    } else {
-      W.mpDfmState = { active: false, tgt: null, holdT: 0, circleProg: 0, redLock: false, dist: 0, offDeg: 0, strict: !!roleProf.strictDfmAsm };
+    // Tick countered state for pursuer
+    if (W.mpDfmCountered && W.mpDfmCountered.t > 0) {
+      W.mpDfmCountered.t = Math.max(0, W.mpDfmCountered.t - dt);
+      if (W.mpDfmCountered.t <= 0) W.mpDfmCountered = null;
     }
 
-    // Defender DFM Threat detection + Counter Maneuver (Brake + Pitch reversal)
-    const prevThreat = W.mpDfmThreat || { active: false, attacker: null, threatT: 0, counterReady: false, counterCd: 0, counterSuccessT: 0 };
+    // Resolve aircraft-authentic Counter Maneuver (VIFF / TVC Signature / Barrel Roll or BFM Scissors)
+    const resolveCounterManeuver = (ac) => {
+      if (!ac) return { kind: 'BARREL_ROLL', name: '고G 배럴 롤 역전', brakeMul: 0.72, pitchRate: 1.65, rollRate: 2.6 };
+      if (ac.hasViff) {
+        return { kind: 'VIFF', name: 'VIFF 노즐 급제동 반전', brakeMul: 0.56, pitchRate: 1.9, rollRate: 0.8 };
+      }
+      if (ac.tvc) {
+        const sig = (typeof getSignatureManeuverForAc === 'function') ? getSignatureManeuverForAc(ac) : null;
+        const sigName = (sig && (sig.name || sig.title)) ? `${sig.name || sig.title} (TVC 반격)` : 'TVC 고받음각 시그니처 반전';
+        return { kind: 'TVC_SIG', name: sigName, brakeMul: 0.60, pitchRate: 2.35, rollRate: 1.35 };
+      }
+      const fastRoll = (ac.rr || 0) >= 150 * D2R;
+      return fastRoll
+        ? { kind: 'BARREL_ROLL', name: '고G 배럴 롤 역전 (BFM)', brakeMul: 0.72, pitchRate: 1.6, rollRate: 2.7 }
+        : { kind: 'BFM_SCISSORS', name: '롤링 시저스 역전 (BFM)', brakeMul: 0.70, pitchRate: 1.85, rollRate: 1.85 };
+    };
+
+    // Defender DFM Threat detection + Strict Counter Zone + Aircraft-Authentic Counter Maneuver -> Role Reversal
+    const prevThreat = W.mpDfmThreat || { active: false, attacker: null, threatT: 0, counterReady: false, counterCd: 0, counterSuccessT: 0, exec: null };
     let counterCd = Math.max(0, (prevThreat.counterCd || 0) - dt);
     let counterSuccessT = Math.max(0, (prevThreat.counterSuccessT || 0) - dt);
+    let counterExec = prevThreat.exec || null;
+    let autoEngageDfmTgt = null;
+    let dfmTriggerConsumed = false;
+
+    if (counterExec && P.alive) {
+      counterExec.t = Math.max(0, counterExec.t - dt);
+      const frac = 1 - counterExec.t / Math.max(0.1, counterExec.dur);
+      const mv = counterExec.maneuver;
+      if (P.w) {
+        if (mv.kind === 'VIFF') {
+          P.w[0] += (frac < 0.55 ? mv.pitchRate : -mv.pitchRate * 0.45) * dt * 2.2;
+          P.w[2] += mv.rollRate * dt;
+        } else if (mv.kind === 'TVC_SIG') {
+          P.w[0] += (frac < 0.5 ? mv.pitchRate : -mv.pitchRate * 0.6) * dt * 2.4;
+          P.w[2] += (frac > 0.35 ? mv.rollRate : 0.4) * dt * 2.0;
+        } else if (mv.kind === 'BARREL_ROLL') {
+          P.w[0] += mv.pitchRate * dt * 1.6;
+          P.w[2] += mv.rollRate * dt * 2.4;
+        } else {
+          // BFM Rolling Scissors
+          P.w[0] += mv.pitchRate * dt * 1.9;
+          P.w[2] += (frac < 0.5 ? mv.rollRate : -mv.rollRate) * dt * 2.2;
+        }
+      }
+      if (counterExec.t <= 0) {
+        // Role reversal complete: defender becomes the NEW DFM pursuer if eligible!
+        if (counterExec.attacker && counterExec.attacker.alive && roleProf.canDfm) {
+          autoEngageDfmTgt = counterExec.attacker;
+        }
+        counterExec = null;
+      }
+    } else if (!P.alive) {
+      counterExec = null;
+    }
+
     let threatAttacker = null, threatDist = Infinity;
-    if (P.alive) {
+    if (P.alive && !counterExec) {
       for (const e of (W.escorts || [])) {
         if (!e.alive || !e.pos) continue;
         const eToP = V.sub(P.pos, e.pos);
@@ -5035,28 +5037,152 @@ function stepWorld(W, inp) {
       }
     }
     let threatT = threatAttacker ? Math.min(3.5, (prevThreat.threatT || 0) + dt) : Math.max(0, (prevThreat.threatT || 0) - dt * 2.5);
-    const counterReady = !!(threatAttacker && threatT >= 0.45 && counterCd <= 0 && !asmActive);
-    if (counterReady && inp.brake && Math.abs(inp.pitch || 0) > 0.35 && P.vel && P.w) {
-      // Execute Counter Maneuver!
-      P.vel = V.mul(P.vel, 0.72);
-      P.w[0] += Math.sign(inp.pitch) * 2.2;
-      P.w[2] += (inp.roll ? Math.sign(inp.roll) : 1) * 1.4;
+    const inCounterZone = !!(threatAttacker && threatDist <= 680 && threatT >= 0.85 && curSpd >= 115 && counterCd <= 0 && !asmActive && !counterExec);
+    const previewManeuver = resolveCounterManeuver(P.ac);
+    if (inCounterZone && inp.dfmTrigger && P.vel && P.w) {
+      dfmTriggerConsumed = true;
+      P.vel = V.mul(P.vel, previewManeuver.brakeMul);
+      P.w[0] += previewManeuver.pitchRate * 0.9;
+      P.w[2] += previewManeuver.rollRate * 0.7;
+      if (previewManeuver.kind === 'VIFF' && P.ac && P.ac.hasViff) {
+        P.viffAngle = Math.min(98, (P.viffAngle || 0) + 75);
+      }
+      // If pursuer is a local AI bot, push it slightly ahead so the overshoot feels immediate
+      if (threatAttacker && !threatAttacker.isRemotePlayer && threatAttacker.vel && threatAttacker.pos) {
+        const pDir = V.norm(threatAttacker.vel);
+        threatAttacker.pos = V.madd(threatAttacker.pos, pDir, Math.min(260, threatDist * 0.55));
+      }
+      if (typeof MP !== 'undefined' && typeof MP.sendDfmCounter === 'function' && threatAttacker && threatAttacker.peerId) {
+        MP.sendDfmCounter(threatAttacker.peerId, previewManeuver.name);
+      }
+      counterExec = { t: 1.15, dur: 1.15, attacker: threatAttacker, maneuver: previewManeuver };
       W.camShake = 1.4; W.camShakeT = 0.38; W.camShakeDur = 0.38;
       W.flash = 0.28;
-      counterCd = 7.0;
-      counterSuccessT = 2.2;
+      counterCd = 8.0;
+      counterSuccessT = 2.6;
       threatT = 0;
       if (typeof beep === 'function') beep(980, 0.12, 0.05);
-      call(W, '⚡ COUNTER MANEUVER! 공수 교대 성공!', '#ffea55');
+      call(W, `⚡ COUNTER [${previewManeuver.name}]! 공수 교대!`, '#ffea55');
     }
     W.mpDfmThreat = {
       active: !!(threatAttacker && threatT >= 0.35),
       attacker: threatAttacker,
       dist: threatAttacker ? threatDist : 0,
       threatT,
-      counterReady,
+      counterReady: inCounterZone,
+      maneuverName: previewManeuver.name,
       counterCd,
       counterSuccessT,
+      exec: counterExec,
+    };
+
+    // Hard-DFM (manual key trigger [Space+B / Shift+Space] + Assault Circle + Red Lock + gentle lead assist)
+    const prevDfm = W.mpDfmState || { active: false, tgt: null, ready: false, readyTgt: null, holdT: 0, circleProg: 0, redLock: false, dist: 0, offDeg: 0 };
+    const dfmBreaking = !P.alive || !roleProf.canDfm || P.cobra || P.aoaLimiterOff || asmActive || !!counterExec;
+    let bestTgt = null, bestScore = Infinity, bestDist = 0, bestOffDeg = 0;
+    if (!dfmBreaking) {
+      const baseD = roleProf.strictDfmAsm ? 1050 : 1350;
+      const baseDeg = roleProf.strictDfmAsm ? 26 : 38;
+      const maxD = prevDfm.active ? (baseD + 220) : baseD;
+      const maxDeg = prevDfm.active ? (baseDeg + 10) : baseDeg;
+      for (const e of (W.escorts || [])) {
+        if (!e.alive) continue;
+        const rel = V.sub(e.pos, P.pos);
+        const d = V.len(rel);
+        if (d < 85 || d > maxD) continue;
+        const offDeg = V.angle(rel, P.f) * R2D;
+        if (offDeg > maxDeg) continue;
+        const tailDot = V.dot(P.f, e.f || P.f);
+        if (tailDot < 0.25) continue; // rear-hemisphere pursuit only
+        const sc = d + offDeg * 18 - (prevDfm.tgt === e ? 320 : 0);
+        if (sc < bestScore) { bestScore = sc; bestTgt = e; bestDist = d; bestOffDeg = offDeg; }
+      }
+    }
+
+    let dfmActive = false;
+    let dfmTgt = null;
+    let dfmHoldT = 0;
+    let circleProg = 0;
+    let redLock = false;
+    let readyTgt = null;
+
+    if (autoEngageDfmTgt && autoEngageDfmTgt.alive && !dfmBreaking) {
+      // Counter Maneuver role-reversal automatically starts DFM on the overshot enemy!
+      dfmActive = true;
+      dfmTgt = autoEngageDfmTgt;
+      dfmHoldT = 0.8;
+      bestDist = V.dist(dfmTgt.pos, P.pos);
+      bestOffDeg = V.angle(V.sub(dfmTgt.pos, P.pos), P.f) * R2D;
+      if (typeof beep === 'function') beep(880, 0.10, 0.04);
+      call(W, '🔥 COUNTER DFM LOCK — 역공 개시!', '#38e8ff');
+    } else if (prevDfm.active && prevDfm.tgt && prevDfm.tgt.alive && !dfmBreaking) {
+      const rel = V.sub(prevDfm.tgt.pos, P.pos);
+      const d = V.len(rel);
+      const offDeg = V.angle(rel, P.f) * R2D;
+      const keepMaxD = roleProf.strictDfmAsm ? 1320 : 1650;
+      const keepMaxDeg = roleProf.strictDfmAsm ? 40 : 52;
+      if (!dfmTriggerConsumed && inp.dfmTrigger) {
+        // Manual disengage
+        dfmActive = false;
+        if (typeof beep === 'function') beep(440, 0.06, 0.03);
+      } else if (d >= 75 && d <= keepMaxD && offDeg <= keepMaxDeg) {
+        dfmActive = true;
+        dfmTgt = prevDfm.tgt;
+        bestDist = d;
+        bestOffDeg = offDeg;
+        dfmHoldT = Math.min(6.0, (prevDfm.holdT || 0) + dt);
+      }
+    } else if (bestTgt && !dfmBreaking) {
+      readyTgt = bestTgt;
+      if (!dfmTriggerConsumed && inp.dfmTrigger) {
+        // Manual engage!
+        dfmActive = true;
+        dfmTgt = bestTgt;
+        dfmHoldT = 0.1;
+        W.camShake = Math.max(W.camShake || 0, 0.55);
+        W.camShakeT = 0.18; W.camShakeDur = 0.18;
+        if (typeof beep === 'function') beep(780, 0.09, 0.04);
+      }
+    }
+
+    if (dfmActive && dfmTgt) {
+      const circleDur = roleProf.strictDfmAsm ? 2.6 : 2.1;
+      circleProg = clamp(dfmHoldT / circleDur, 0, 1);
+      redLock = circleProg >= 0.85;
+      if (redLock && !prevDfm.redLock && typeof beep === 'function') beep(1120, 0.10, 0.04);
+      // Hard-DFM pursuit assist: gentle nose lead tracking + throttle speed matching
+      if (P.w) {
+        const leadPos = V.madd(dfmTgt.pos, dfmTgt.vel || ZERO, clamp(bestDist / 1100, 0.08, 0.55));
+        const toLead = V.norm(V.sub(leadPos, P.pos));
+        const localPitch = V.dot(toLead, P.u);
+        const localYaw = V.dot(toLead, P.r);
+        const stickMag = Math.hypot(inp.pitch || 0, inp.roll || 0);
+        const assistGain = stickMag < 0.25 ? 1.65 : 0.45;
+        P.w[0] += clamp(localPitch * assistGain, -0.78, 0.78) * dt * 2.2;
+        P.w[1] += clamp(localYaw * assistGain, -0.58, 0.58) * dt * 2.0;
+        if (!inp.thrUp && !inp.thrDn && dfmTgt.vel) {
+          const tgtSpd = V.len(dfmTgt.vel);
+          if (curSpd > tgtSpd + 35) P.thr = Math.max(0.25, P.thr - 0.35 * dt);
+          else if (curSpd < tgtSpd - 35) P.thr = Math.min(1.0, P.thr + 0.35 * dt);
+        }
+        if (redLock) {
+          W.camShake = Math.max(W.camShake || 0, 0.18);
+          W.camShakeT = Math.max(W.camShakeT || 0, 0.08);
+          W.camShakeDur = Math.max(W.camShakeDur || 0.1, 0.1);
+        }
+      }
+    }
+    W.mpDfmState = {
+      active: dfmActive,
+      tgt: dfmTgt,
+      ready: !dfmActive && !!readyTgt,
+      readyTgt,
+      holdT: dfmHoldT,
+      circleProg,
+      redLock,
+      dist: bestDist,
+      offDeg: bestOffDeg,
+      strict: !!roleProf.strictDfmAsm,
     };
   }
   if (W.isTraining && typeof stepTrainingWorld === 'function') stepTrainingWorld(W, dt);

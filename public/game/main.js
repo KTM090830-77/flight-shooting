@@ -2805,6 +2805,9 @@ function readInput(dt) {
   const wantThrDn = !wantThrUp && !!(keys.ControlLeft || keys.ControlRight || keys.ShiftLeft);
   thr = clamp(thr + (wantThrUp ? tbSpec.thrUp : 0) * dt - (wantThrDn ? tbSpec.thrDn : 0) * dt, 0, 1);
   inp.thr = thr; inp.brake = !!keys.KeyB; inp.gun = mouseDown; inp.bombHold = mouseDown;
+  const dfmComboHeld = !!(keys.Space && (keys.KeyB || keys.ShiftLeft || keys.ShiftRight));
+  inp.dfmTrigger = dfmComboHeld && !inp._dfmComboPrev;
+  inp._dfmComboPrev = dfmComboHeld;
   if (W && W.player && W.player.alive && typeof stepJettisonHold === 'function') {
     stepJettisonHold(W, W.player, !!keys.KeyJ, dt);
   }

@@ -2425,6 +2425,27 @@ function createMultiplayerEngine(engineOpts = {}) {
           break;
         }
 
+        case 'dfm:counter': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive) return;
+          const pursuerId = cleanStr(msg.pursuerId, 24, '');
+          const maneuverName = cleanStr(msg.maneuverName, 48, 'COUNTER MANEUVER');
+          const pursuer = pursuerId ? room.players.get(pursuerId) : null;
+          if (pursuer) {
+            pursuer.dfmTargetId = null;
+          }
+          peer.dfmTargetId = pursuerId || null;
+          broadcastRoom(room, {
+            type: 'dfm:countered',
+            defenderId: peer.id,
+            defenderCallsign: peer.callsign,
+            defenderAircraft: peer.aircraft,
+            pursuerId: pursuerId || null,
+            maneuverName,
+          }, peer.id);
+          break;
+        }
+
         case 'player:crash': {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room || room.status !== 'PLAYING' || !peer.alive) return;
