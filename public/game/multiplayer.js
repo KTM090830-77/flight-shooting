@@ -104,6 +104,22 @@
     return 4.0;
   }
 
+  function isMpAircraftUnlocked(acKey) {
+    if (!acKey) return false;
+    if (typeof isTreeAircraftUnlocked === 'function') {
+      return !!isTreeAircraftUnlocked(acKey);
+    }
+    return true;
+  }
+
+  function getFallbackUnlockedAc() {
+    const starters = ['f4e', 'mig21', 'kf5e', 'mirage3', 'j7e', 'f4ej_kai'];
+    for (const s of starters) {
+      if (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[s] && isMpAircraftUnlocked(s)) return s;
+    }
+    return 'f4e';
+  }
+
   function getPlayableAircraftList(opts) {
     if (typeof AIRCRAFT === 'undefined') return [];
     const forConquestStandard = !!(opts && opts.conquestStandard);
@@ -121,8 +137,9 @@
         baseEff: getBaseDmgEfficiencyLabel(k),
         hp: AIRCRAFT[k].hp || 160,
         hasRailgun: !!AIRCRAFT[k].hasRailgun,
+        unlocked: isMpAircraftUnlocked(k),
       }))
-      .sort((a, b) => a.gen - b.gen || a.name.localeCompare(b.name));
+      .sort((a, b) => (Number(b.unlocked) - Number(a.unlocked)) || (a.gen - b.gen) || a.name.localeCompare(b.name));
   }
 
   function uid(prefix) {
@@ -193,7 +210,7 @@
     peerId: null,
     sessionToken: null,
     callsign: (typeof localStorage !== 'undefined' && localStorage.getItem('ua_mp_callsign')) || 'VIPER-1',
-    selectedAc: 'f16',
+    selectedAc: 'f4e',
     acSearch: '',
     _createMode: 'CAPITAL_CONQUEST',
     pendingInviteCode: readInviteRoomFromUrl(),
@@ -2399,12 +2416,15 @@
             </div>
             <div class="mp-ac-grid" style="max-height:400px;">
               ${stdList.map((a) => {
+                const locked = !a.unlocked;
                 const outOfRange = a.gen < allowMin - 0.01 || a.gen > allowMax + 0.01;
+                const blocked = locked || outOfRange;
+                const tip = locked ? '싱글 테크트리/보스/배틀패스에서 먼저 해금 필요' : (outOfRange ? '세대 허용 범위 외' : '선택 가능');
                 return `
-                  <div class="mp-ac-item ${a.key === curSel ? 'sel' : ''} ${outOfRange ? 'blocked' : ''}" data-respawn-ac="${escHtml(a.key)}">
+                  <div class="mp-ac-item ${a.key === curSel ? 'sel' : ''} ${blocked ? 'blocked' : ''}" data-respawn-ac="${escHtml(a.key)}" title="${escHtml(tip)}">
                     <div class="mp-ac-item-top">
-                      <span class="mp-ac-item-name">${escHtml(a.name)}</span>
-                      <span style="color:#8cc8d8;font-size:11px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;">${a.gen.toFixed(1)}G</span>
+                      <span class="mp-ac-item-name">${locked ? '🔒 ' : ''}${escHtml(a.name)}</span>
+                      <span style="color:${locked ? '#ff6677' : '#8cc8d8'};font-size:11px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;">${locked ? '미해금' : `${a.gen.toFixed(1)}G`}</span>
                     </div>
                     <div class="mp-ac-item-sub">${escHtml(a.baseEff || '')}</div>
                   </div>`;
@@ -2497,6 +2517,11 @@
         if (btn.disabled) return;
         const acKey = btn.getAttribute('data-respawn-ac');
         if (acKey) {
+          const isSpecialAsset = EMERGENCY_BOMBERS.includes(acKey) || acKey === LINDWURM_KEY || acKey === NUKE_KEY;
+          if (!isSpecialAsset && !isMpAircraftUnlocked(acKey)) {
+            showToast('🔒 싱글(테크트리/보스/배틀패스)에서 먼저 해금한 기체만 멀티플레이에서 사용할 수 있습니다.', true);
+            return;
+          }
           const isBackToBase = isConquest && acKey === lockedBaseAc;
           MP_STATE.pendingRespawnPresetIdx = isBackToBase ? (MP_STATE.pendingRespawnPresetIdx || 0) : 0;
           const sendCustom = isBackToBase ? (MP_STATE.pendingRespawnCustomLoadout || null) : null;
@@ -2902,17 +2927,21 @@
             </div>
             <div class="mp-ac-grid">
               ${acList.map((a) => {
-                const ok = isCostMode
+                const locked = !a.unlocked;
+                const rangeOk = isCostMode
                   ? (a.gen <= myMaxCost + 0.001)
                   : (a.gen >= myRange[0] - 0.001 && a.gen <= myRange[1] + 0.001);
+                const ok = !locked && rangeOk;
                 const selCls = a.key === MP_STATE.selectedAc ? 'sel' : '';
-                const tip = isCostMode
-                  ? (ok ? `선택 가능 (${a.gen.toFixed(1)} PT)` : `선택 시 아군 50점 코스트 초과 (최대 ${myMaxCost.toFixed(1)} PT)`)
-                  : (ok ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외');
+                const tip = locked
+                  ? '🔒 싱글 테크트리(또는 보스/배틀패스)에서 먼저 해금해야 멀티플레이에서 사용할 수 있습니다.'
+                  : isCostMode
+                    ? (rangeOk ? `선택 가능 (${a.gen.toFixed(1)} PT)` : `선택 시 아군 50점 코스트 초과 (최대 ${myMaxCost.toFixed(1)} PT)`)
+                    : (rangeOk ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외');
                 return `<div class="mp-ac-item ${selCls} ${ok ? '' : 'blocked'}" data-ac="${escHtml(a.key)}" title="${escHtml(tip)}">
                   <div class="mp-ac-item-top">
-                    <span class="mp-ac-item-name">${escHtml(a.name)}</span>
-                    <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;font-size:11.5px;white-space:nowrap;">${isCostMode ? `${a.gen.toFixed(1)} PT` : `${a.gen.toFixed(1)}G`}</span>
+                    <span class="mp-ac-item-name">${locked ? '🔒 ' : ''}${escHtml(a.name)}</span>
+                    <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;font-size:11.5px;white-space:nowrap;">${locked ? '미해금' : (isCostMode ? `${a.gen.toFixed(1)} PT` : `${a.gen.toFixed(1)}G`)}</span>
                   </div>
                   ${isConquest ? `<div class="mp-ac-item-sub">${escHtml(a.baseEff)}</div>` : ''}
                 </div>`;
@@ -3003,6 +3032,10 @@
     modal.querySelectorAll('[data-ac]').forEach((item) => {
       item.addEventListener('click', () => {
         const key = item.getAttribute('data-ac');
+        if (!isMpAircraftUnlocked(key)) {
+          showToast('🔒 싱글(테크트리/보스/배틀패스)에서 먼저 해금한 기체만 멀티플레이에서 사용할 수 있습니다.', true);
+          return;
+        }
         MP_STATE.selectedAc = key;
         const acObj = typeof AIRCRAFT !== 'undefined' && AIRCRAFT[key];
         sendWs({
@@ -3158,6 +3191,10 @@
         } else if (act === 'syncHangarAc') {
           if (typeof window.getCurrentHangarAcKey === 'function') {
             const hk = window.getCurrentHangarAcKey();
+            if (!isMpAircraftUnlocked(hk)) {
+              showToast('🔒 현재 격납고 기체는 싱글에서 미해금 상태라 멀티에 적용할 수 없습니다.', true);
+              return;
+            }
             MP_STATE.selectedAc = hk;
             const acObj = typeof AIRCRAFT !== 'undefined' && AIRCRAFT[hk];
             sendWs({
@@ -3183,7 +3220,11 @@
 
   window.openMultiplayerModal = function () {
     if (typeof window.getCurrentHangarAcKey === 'function') {
-      MP_STATE.selectedAc = window.getCurrentHangarAcKey() || MP_STATE.selectedAc;
+      const hk = window.getCurrentHangarAcKey();
+      if (hk && isMpAircraftUnlocked(hk)) MP_STATE.selectedAc = hk;
+    }
+    if (!isMpAircraftUnlocked(MP_STATE.selectedAc)) {
+      MP_STATE.selectedAc = getFallbackUnlockedAc();
     }
     const isDesktop = !!getDesktopBridge();
     if (isDesktop && /127\.0\.0\.1:41739/.test(MP_STATE.wsUrl || '')) {
