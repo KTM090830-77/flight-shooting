@@ -2889,7 +2889,7 @@ function drawMpMatchHud(ctx, W, P) {
         ? `⚡ 카운터 실행 중 [${th.exec.maneuver.name}] — 오버슈트 유도 & DFM 역공!`
         : th.counterReady
           ? `⚡ 카운터 가능 [${th.maneuverName}] · [Space+B / Shift+Space]!`
-          : `⚠ 적기 DFM 추격 (${Math.round(th.dist)}m) — 680m 이내 근접 시 카운터 가능`;
+          : `⚠ 적기 DFM 추격 (${Math.round(th.dist)}m) — 1250m 이내 근접 시 카운터 가능`;
       txt(ctx, label, VW / 2, cy + 21, th.exec ? '#7dff8a' : (th.counterReady ? '#ffea55' : '#ff6b78'), 'center', 11.2);
     }
 

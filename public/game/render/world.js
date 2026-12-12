@@ -986,7 +986,7 @@ function drawWorld(ctx, W) {
       if (gd > 26000 || !inCamFrustum(gPos, 650)) continue;
       const isPassed = !!(passedMask & (1 << gi));
       add(gPos, () => {
-        const hw = W.mpAsmState.strict ? 360 : 440, hh = W.mpAsmState.strict ? 185 : 220;
+        const hw = W.mpAsmState.strict ? 300 : 370, hh = W.mpAsmState.strict ? 155 : 185;
         const corners = [
           proj([tp[0] - hw, gy - hh, gz]),
           proj([tp[0] + hw, gy - hh, gz]),

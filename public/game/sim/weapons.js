@@ -4848,16 +4848,16 @@ function stepWorld(W, inp) {
     const isNukeAc = acKey === 'f35c_nuke';
     const isLindwurmAc = acKey === 'bm335';
     const roleProf = isNukeAc
-      ? { role: 'MULTIROLE', airMul: 1.00, groundMul: 1.00, canDfm: false, canAsm: true, strictDfmAsm: true, minAsmSpd: 265 }
+      ? { role: 'MULTIROLE', airMul: 1.00, groundMul: 1.00, canDfm: false, canAsm: true, strictDfmAsm: true, minAsmSpd: 305 }
       : isLindwurmAc
-        ? { role: 'LINDWURM', airMul: 0.25, groundMul: 2.20, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 180 }
+        ? { role: 'LINDWURM', airMul: 0.25, groundMul: 2.20, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 205 }
         : acCls === 'BOMBER'
-          ? { role: 'BOMBER', airMul: 0.50, groundMul: 1.80, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 195 }
+          ? { role: 'BOMBER', airMul: 0.50, groundMul: 1.80, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 225 }
           : acCls === 'ATTACK'
-            ? { role: 'ATTACK', airMul: 0.80, groundMul: 1.20, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 210 }
+            ? { role: 'ATTACK', airMul: 0.80, groundMul: 1.20, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 245 }
             : acCls === 'FIGHTER'
               ? { role: 'FIGHTER', airMul: 1.20, groundMul: 0.80, canDfm: true, canAsm: false, strictDfmAsm: false, minAsmSpd: 9999 }
-              : { role: acCls, airMul: 1.00, groundMul: 1.00, canDfm: true, canAsm: true, strictDfmAsm: true, minAsmSpd: 265 };
+              : { role: acCls, airMul: 1.00, groundMul: 1.00, canDfm: true, canAsm: true, strictDfmAsm: true, minAsmSpd: 305 };
     W.mpRoleProf = roleProf;
 
     const cq = W.mpMatch && W.mpMatch.conquest;
@@ -4874,13 +4874,13 @@ function stepWorld(W, inp) {
     let passedMask = prevAsm.passedMask || 0;
     const curSpd = P.alive ? V.len(P.vel || ZERO) : 0;
     const speedOk = curSpd >= roleProf.minAsmSpd;
-    const maxDx = roleProf.strictDfmAsm ? 1350 : 1900;
-    const maxAlt = roleProf.strictDfmAsm ? 1450 : 1950;
+    const maxDx = roleProf.strictDfmAsm ? 820 : 1200;
+    const maxAlt = roleProf.strictDfmAsm ? 900 : 1250;
     if (P.alive && targetUnlocked && asmEligible && enemyBase && enemyBase.pos) {
       const dzAlong = (P.pos[2] - enemyBase.pos[2]) * dirFromBase;
       const dx = Math.abs(P.pos[0] - enemyBase.pos[0]);
       const alt = P.pos[1];
-      const headingOk = V.dot(P.f, [0, 0, -dirFromBase]) > 0.45;
+      const headingOk = V.dot(P.f, [0, 0, -dirFromBase]) > 0.72;
       if (dzAlong >= 300 && dzAlong <= 9800 && dx <= maxDx && alt >= 20 && alt <= maxAlt && headingOk) {
         inCorridorBox = true;
         if (speedOk) {
@@ -5029,7 +5029,7 @@ function stepWorld(W, inp) {
         if (!e.alive || !e.pos) continue;
         const eToP = V.sub(P.pos, e.pos);
         const d = V.len(eToP);
-        if (d < 80 || d > 1300) continue;
+        if (d < 80 || d > 2600) continue;
         const eFwd = e.f || [0, 0, 1];
         if (V.dot(V.norm(eToP), eFwd) > 0.72 && V.dot(P.f, eFwd) > 0.30) {
           if (d < threatDist) { threatDist = d; threatAttacker = e; }
@@ -5037,7 +5037,7 @@ function stepWorld(W, inp) {
       }
     }
     let threatT = threatAttacker ? Math.min(3.5, (prevThreat.threatT || 0) + dt) : Math.max(0, (prevThreat.threatT || 0) - dt * 2.5);
-    const inCounterZone = !!(threatAttacker && threatDist <= 680 && threatT >= 0.85 && curSpd >= 115 && counterCd <= 0 && !asmActive && !counterExec);
+    const inCounterZone = !!(threatAttacker && threatDist <= 1250 && threatT >= 0.85 && curSpd >= 115 && counterCd <= 0 && !asmActive && !counterExec);
     const previewManeuver = resolveCounterManeuver(P.ac);
     if (inCounterZone && inp.dfmTrigger && P.vel && P.w) {
       dfmTriggerConsumed = true;
@@ -5081,9 +5081,9 @@ function stepWorld(W, inp) {
     const dfmBreaking = !P.alive || !roleProf.canDfm || P.cobra || P.aoaLimiterOff || asmActive || !!counterExec;
     let bestTgt = null, bestScore = Infinity, bestDist = 0, bestOffDeg = 0;
     if (!dfmBreaking) {
-      const baseD = roleProf.strictDfmAsm ? 1050 : 1350;
+      const baseD = roleProf.strictDfmAsm ? 2000 : 2600;
       const baseDeg = roleProf.strictDfmAsm ? 26 : 38;
-      const maxD = prevDfm.active ? (baseD + 220) : baseD;
+      const maxD = prevDfm.active ? (baseD + 500) : baseD;
       const maxDeg = prevDfm.active ? (baseDeg + 10) : baseDeg;
       for (const e of (W.escorts || [])) {
         if (!e.alive) continue;
@@ -5119,7 +5119,7 @@ function stepWorld(W, inp) {
       const rel = V.sub(prevDfm.tgt.pos, P.pos);
       const d = V.len(rel);
       const offDeg = V.angle(rel, P.f) * R2D;
-      const keepMaxD = roleProf.strictDfmAsm ? 1320 : 1650;
+      const keepMaxD = roleProf.strictDfmAsm ? 2500 : 3200;
       const keepMaxDeg = roleProf.strictDfmAsm ? 40 : 52;
       if (!dfmTriggerConsumed && inp.dfmTrigger) {
         // Manual disengage

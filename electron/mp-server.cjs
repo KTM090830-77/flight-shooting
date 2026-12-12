@@ -578,10 +578,10 @@ function isPointInAsmCorridor(pos, basePos, shooterTeam, spd, strictMode) {
   const dzAlong = (pos[2] - basePos[2]) * dirFromBase;
   const dx = Math.abs(pos[0] - basePos[0]);
   const alt = pos[1];
-  const minSpd = strictMode ? 245 : 170; // slight tolerance below client threshold for latency
+  const minSpd = strictMode ? 285 : 195; // slight tolerance below client threshold for latency
   if (spd != null && spd < minSpd) return false;
-  const maxDx = strictMode ? 1550 : 2050;
-  const maxAlt = strictMode ? 1600 : 2050;
+  const maxDx = strictMode ? 960 : 1350;
+  const maxAlt = strictMode ? 1020 : 1380;
   return dzAlong >= 250 && dzAlong <= 10200 && dx <= maxDx && alt >= 15 && alt <= maxAlt;
 }
 
