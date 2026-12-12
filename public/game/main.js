@@ -858,7 +858,8 @@ function syncParentUiState() {
   const ttOpen = typeof isTechTreeOpen === 'function' && isTechTreeOpen();
   const wmOpen = typeof isWingmanModalOpen === 'function' && isWingmanModalOpen();
   const mpOpen = typeof isMultiplayerModalOpen === 'function' && isMultiplayerModalOpen();
-  const inFlight = !briefing && !view.paused && !(W && W.over) && !story.active && !replayActive && !bgmOpen && !ttOpen && !wmOpen && !mpOpen;
+  const bpOpen = typeof isBattlePassModalOpen === 'function' && isBattlePassModalOpen();
+  const inFlight = !briefing && !view.paused && !(W && W.over) && !story.active && !replayActive && !bgmOpen && !ttOpen && !wmOpen && !mpOpen && !bpOpen;
   if (inFlight !== _lastPostedInFlight) {
     _lastPostedInFlight = inFlight;
     try {
@@ -1695,6 +1696,7 @@ window.addEventListener('keydown', (e) => {
   if (typeof isTechTreeOpen === 'function' && isTechTreeOpen()) return;
   if (typeof isWingmanModalOpen === 'function' && isWingmanModalOpen()) return;
   if (typeof isMultiplayerModalOpen === 'function' && isMultiplayerModalOpen()) return;
+  if (typeof isBattlePassModalOpen === 'function' && isBattlePassModalOpen()) return;
   if (typeof BGM !== 'undefined') BGM.unlockFromUserGesture();
   if (e.code === 'KeyR' && (e.ctrlKey || e.metaKey || e.shiftKey)) e.preventDefault();
   if (e.code === 'AltLeft' || e.code === 'AltRight' || ['Space', 'Tab', 'CapsLock', 'ControlLeft', 'ControlRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F7', 'F8', 'F9'].includes(e.code)) e.preventDefault();
@@ -1980,6 +1982,11 @@ window.addEventListener('keydown', (e) => {
       sel.hoverWpn = null;
       openMultiplayerModal();
     }
+    else if (e.code === 'KeyB' && typeof openBattlePassModal === 'function') {
+      sel.inspect = false;
+      sel.hoverWpn = null;
+      openBattlePassModal();
+    }
     else if (e.code === 'KeyT' && typeof TRAINING_COURSES !== 'undefined') {
       sel.trainingMenu = true;
       sel.inspect = false;
@@ -2198,7 +2205,7 @@ window.addEventListener('keydown', (e) => {
     case 'Period': if (P.alive && typeof toggleCmProg === 'function') { toggleCmProg(W); beep(P.cmProg === 'BURST' ? 820 : 540, 0.04, 0.03); } break;
     case 'KeyT': cycleTarget(W); break;
     case 'KeyE':
-      if (W.over && !W.isTraining && typeof openReplayStudio === 'function') {
+      if (W.over && !W.isTraining && !W.isMultiplayer && typeof openReplayStudio === 'function') {
         const rec = W.lastReplayRecord || (typeof finalizeAndSaveSortieReplay === 'function' ? finalizeAndSaveSortieReplay(W) : null);
         if (rec) openReplayStudio(rec, false);
         break;
@@ -2206,14 +2213,14 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyR':
       e.preventDefault();
-      if (W.over === 'BRANCH_ESF') { retryMission5FromBranch(); break; }
-      if (W.over && W.over !== 'CLEAR') { restart(); break; }
+      if (!W.isMultiplayer && W.over === 'BRANCH_ESF') { retryMission5FromBranch(); break; }
+      if (!W.isMultiplayer && W.over && W.over !== 'CLEAR') { restart(); break; }
       if (e.ctrlKey || e.metaKey || e.shiftKey) lockAllStt(W); else pressR(W);
       break;
     case 'KeyY': dropTws(W); break;
     case 'KeyI': case 'KeyO': toggleRadarSensor(W); break;
     case 'KeyV':
-      if (W.over === 'CLEAR') startStory('outro', W);
+      if (!W.isMultiplayer && W.over === 'CLEAR') startStory('outro', W);
       else toggleFcs(W);
       break;
     case 'KeyX': toggleTvc(W); break;
@@ -2237,13 +2244,13 @@ window.addEventListener('keydown', (e) => {
         P.tfrDestDist = null;
         P.tfrDestBrg = null;
         msg(W, P.hasSdb ? (sdbSpec(P).name + ' 다중 타겟 핀 및 전술 핑 초기화 완료') : (P.hasTfr ? '전술 핑 / TFR 최종 목적지 초기화 완료' : '전술 핑 초기화 완료'), 2);
-      } else if (W.over && W.over !== 'CLEAR' && W.checkpoint && W.checkpoint.saved) retryFromCheckpoint();
+      } else if (!W.isMultiplayer && W.over && W.over !== 'CLEAR' && W.checkpoint && W.checkpoint.saved) retryFromCheckpoint();
       else view.mode = view.mode === 'chase' ? 'cockpit' : 'chase';
       break;
     case 'KeyP': togglePauseMenu(); break;
     case 'KeyH': document.getElementById('help').classList.toggle('hide'); break;
     case 'Enter':
-      if (W.over) {
+      if (W.over && !W.isMultiplayer) {
         if (W.over === 'BRANCH_ESF') launchMission56();
         else if (W.over !== 'CLEAR' && W.checkpoint && W.checkpoint.saved) retryFromCheckpoint();
         else restart();
@@ -2332,6 +2339,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (typeof isTechTreeOpen === 'function' && isTechTreeOpen()) return;
   if (typeof isWingmanModalOpen === 'function' && isWingmanModalOpen()) return;
   if (typeof isMultiplayerModalOpen === 'function' && isMultiplayerModalOpen()) return;
+  if (typeof isBattlePassModalOpen === 'function' && isBattlePassModalOpen()) return;
   if (typeof BGM !== 'undefined') BGM.unlockFromUserGesture();
   if (typeof REPLAY_UI !== 'undefined' && (REPLAY_UI.active || REPLAY_UI.archiveOpen)) {
     const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
@@ -2537,6 +2545,8 @@ canvas.addEventListener('mousedown', (e) => {
           if (typeof openWingmanModal === 'function') openWingmanModal();
         } else if (h.act === 'openMultiplayer') {
           if (typeof openMultiplayerModal === 'function') openMultiplayerModal();
+        } else if (h.act === 'openBattlePass') {
+          if (typeof openBattlePassModal === 'function') openBattlePassModal();
         } else if (h.act === 'openTrainingMenu') {
           sel.trainingMenu = true; sel.inspect = false; sel.hoverWpn = null;
           beep(680, 0.05, 0.03);
@@ -2617,7 +2627,7 @@ canvas.addEventListener('mousedown', (e) => {
     handlePauseClick(mx, my);
     return;
   }
-  if (W.over && W.debriefHits && W.debriefHits.length) {
+  if (!W.isMultiplayer && W.over && W.debriefHits && W.debriefHits.length) {
     const mx = e.offsetX * view.w / canvas.clientWidth, my = e.offsetY * view.h / canvas.clientHeight;
     for (const h of W.debriefHits) {
       if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) {
@@ -2810,10 +2820,11 @@ function frame(now) {
   }
 
   if (!view.paused && !briefing) {
-    if (W.tutorial && typeof stepTutorialRealTime === 'function') {
+    if (W.isMultiplayer && W.tutorial) W.tutorial = null;
+    if (!W.isMultiplayer && W.tutorial && typeof stepTutorialRealTime === 'function') {
       stepTutorialRealTime(W, dt);
     }
-    const simDt = W.tutorial ? dt * (W.tutorial.timeScale || 0.08) : dt;
+    const simDt = (!W.isMultiplayer && W.tutorial) ? dt * (W.tutorial.timeScale || 0.08) : dt;
     readInput(simDt); acc += simDt;
     W.player.seekDir = view.look ? CAM.f.slice() : null;
     while (acc >= DT) { stepWorld(W, inp); acc -= DT; }

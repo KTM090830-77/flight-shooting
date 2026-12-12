@@ -2972,7 +2972,7 @@ function pickOmegaInterceptLine(eventType, directive, isSolo) {
 }
 
 function emitOmegaInterceptRadio(W, cmd, eventType, directive, isSolo) {
-  if (!W || !cmd || W.over || W.cutscene || W.isTraining) return false;
+  if (!W || !cmd || W.over || W.cutscene || W.isTraining || W.isMultiplayer) return false;
   // 절대 비중복 가드: 현재 무전이 재생 중이거나 대기열이 1건이라도 있으면 감청 대사는 즉시 생략
   if (W.radioCur || (W.radioQueue && W.radioQueue.length > 0)) return false;
 

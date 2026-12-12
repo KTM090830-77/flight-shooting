@@ -90,8 +90,7 @@ export default function App() {
         src="/game/index.html"
         title="The Unsung Ace"
         className="w-full h-full border-0 block bg-black"
-        allow="autoplay; pointer-lock; fullscreen"
-        allowFullScreen
+        allow="autoplay; fullscreen"
       />
       <DesktopHudShell
         inFlight={inFlight}
