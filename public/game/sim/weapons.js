@@ -361,7 +361,8 @@ function irstDetectRange(sh, e) {
   // Dry: 정면 minR(20km) ~ 직후방 minR+0.38*span(43km) / AB: 정면 minR+0.30*span(38km) ~ 직후방 maxR(80km) 연속 보간
   const dryR = minR + 0.38 * span * aspect;
   const abR  = (minR + 0.30 * span) + 0.70 * span * aspect;
-  return isAb ? abR : dryR;
+  const cloudCov = (typeof getCloudCoverAt === 'function' && typeof W !== 'undefined') ? getCloudCoverAt(W, e.pos) : 0;
+  return (isAb ? abR : dryR) * (1 - 0.55 * cloudCov);
 }
 
 function getEffectiveRadarRanges(P, e) {
@@ -389,6 +390,102 @@ function getEffectiveRadarRanges(P, e) {
     fovRad: (rProf.fovDeg || 60) * D2R,
     rProf,
   };
+}
+
+// 실기 기반 RCS(m²) 데이터베이스 & 3단계 NCTR(비협조 표적 식별: 소/중/대형기 · 계열기 · 정밀 기종)
+const AIRCRAFT_RCS_M2 = {
+  // 5~6세대 스텔스기 (극소 RCS -> RCS 기반 크기 분류 시 소형기로 오판 가능)
+  f22: 0.001, '22s': 0.001, f35a: 0.005, f35a_eur: 0.005, f35b: 0.006, f35c: 0.006, f35c_nuke: 0.006,
+  '35': 0.005, '35c': 0.006, su57: 0.12, '57s': 0.12, su75: 0.10, '75': 0.10,
+  j20: 0.05, j36: 0.02, j50: 0.02, f47: 0.001, fx: 0.002, faxx: 0.002, gc: 0.003, gcap: 0.003,
+  fc: 0.003, fcas: 0.003, kx: 0.004, kfxx: 0.004, f3: 0.003, f3_jp: 0.003, pd: 0.08, pakdp: 0.08,
+  pda: 0.02, pakda: 0.02, h20: 0.02, k21b3: 0.08, kf21_b3: 0.08, x02s: 0.02, adf11f: 0.04, cfa44: 0.05, pw_mk1: 0.05, x40: 0.03,
+  // 소형 경전투기 (1.0 ~ 3.0 m²)
+  f5: 1.0, kf5e: 1.0, '21': 1.8, mig21: 1.8, j7: 1.8, j7e: 1.8, '16': 1.2, f16: 1.2, '16v': 1.1, f16v: 1.1,
+  grpe: 1.1, gripen_c: 1.2, gripen_e: 1.0, m3: 1.6, mirage3: 1.6, m2: 1.8, m2000: 1.8,
+  fa50: 1.3, a4m: 1.5, f8e: 2.4, f1_jp: 2.0, q5e: 2.6, j35j: 2.2, yak38m: 2.5, jaguar: 2.8,
+  harrier_gr3: 2.6, harrier_na: 2.6, harrier2p: 2.8, x2_jp: 0.6,
+  // 중형 전투기 · 공격기 (3.5 ~ 8.5 m²)
+  '18': 3.5, f18: 3.5, ea18g: 4.0, '29': 4.5, mig29smt: 4.5, mig29kr: 4.2, rf: 3.2, rafale: 3.2, rafale_m: 3.2, rafale_f5: 2.8,
+  ef: 3.2, ef2000: 3.2, j10: 3.5, j10c: 3.2, k21: 2.2, kf21: 2.2, f2a: 2.5,
+  f4: 6.5, f4e: 6.5, f4ej_kai: 6.5, a7d: 4.8, a6e: 6.2, a10: 8.5, su25sm3: 7.5, su17m4: 5.5,
+  tornado_ids: 6.8, tornado_gr4: 6.8, tornado_ecr: 6.8, jh7a: 7.2, jh7a2: 7.2, super_etendard: 3.0, ja37: 4.2, yak141: 4.5,
+  // 대형 중전투기 · 폭격기 (10 ~ 45 m²)
+  '15': 12.0, f15: 12.0, f15j: 12.0, f15e: 12.5, '15x': 11.5, f15ex: 11.5, f15smtd: 12.0, f15jsi: 11.5, f14d: 14.0,
+  '27': 14.0, su27: 14.0, '33': 15.0, su33: 15.0, '34': 12.0, su34: 12.0, su35: 10.5, su30sm2: 14.5, '47': 9.5, su47: 9.5,
+  '31': 18.0, mig31: 18.0, mig31k: 18.0, j15: 15.0, j16: 13.0,
+  su24: 11.0, b1b: 14.0, tu22: 28.0, h6k: 32.0, ac130: 42.0, bm335: 36.0,
+};
+
+function getAircraftRcsM2(ent) {
+  if (!ent) return 5.0;
+  if (ent.kind === 'bomber') return 30.0;
+  const k = String((ent.ac && ent.ac.key) || ent.acKey || ent.model || ent.code || '').toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(AIRCRAFT_RCS_M2, k)) return AIRCRAFT_RCS_M2[k];
+  if (ent.stealthLock || (ent.ac && ent.ac.stealthLock)) return 0.08;
+  return 5.0;
+}
+
+function getAircraftFamilyName(ent) {
+  if (!ent) return '미식별 기체';
+  if (ent.kind === 'bomber') return '전략폭격기 계열';
+  const k = String((ent.ac && ent.ac.key) || ent.acKey || ent.model || ent.code || '').toLowerCase();
+  if (/^(f15|15)/.test(k)) return 'F-15 계열';
+  if (/^(f16|16)/.test(k)) return 'F-16 계열';
+  if (/^(f18|18|ea18)/.test(k)) return 'F/A-18 계열';
+  if (/^(f35|35)/.test(k)) return 'F-35 계열';
+  if (/^(f22|22)/.test(k)) return 'F-22 계열';
+  if (/^(f4|f4e)/.test(k)) return 'F-4 계열';
+  if (/^(f5|kf5)/.test(k)) return 'F-5 계열';
+  if (/^(su27|27|su30|su33|33|su35|j15|j16)/.test(k)) return 'Su-27 플랭커 계열';
+  if (/^(su34|34)/.test(k)) return 'Su-34 계열';
+  if (/^(su57|57)/.test(k)) return 'Su-57 계열';
+  if (/^(su75|75)/.test(k)) return 'Su-75 계열';
+  if (/^(mig29|29)/.test(k)) return 'MiG-29 계열';
+  if (/^(mig31|31|pakdp|pd)/.test(k)) return 'MiG-31 계열';
+  if (/^(mig21|21|j7)/.test(k)) return 'MiG-21 계열';
+  if (/^(j20|j36|j50)/.test(k)) return '스텔스 전투기 계열';
+  if (/^(j10)/.test(k)) return 'J-10 계열';
+  if (/^(ef|ef2000|rf|rafale|grpe|gripen)/.test(k)) return '유럽 델타카나드 계열';
+  if (/^(k21|kf21|kx|kfxx)/.test(k)) return 'KF-21 계열';
+  if (/^(m3|mirage|m2)/.test(k)) return '미라주 계열';
+  if (/^(harrier)/.test(k)) return '해리어 계열';
+  if (/^(tornado)/.test(k)) return '토네이도 계열';
+  if (/^(b1b|tu22|h6k|h20|pakda|pda|bm335)/.test(k)) return '대형 폭격기 계열';
+  if (/^(f47|fx|faxx|gc|gcap|fc|fcas|f3)/.test(k)) return '6세대 차세대기 계열';
+  return '전투기 계열';
+}
+
+function getNctrTier(ac) {
+  if (!ac || ac.noRadar) return 'SIZE';
+  const rProf = (typeof getRadarProfile === 'function') ? getRadarProfile(ac) : null;
+  if (rProf && rProf.gen === 'AESA') return 'EXACT';
+  if (rProf && (rProf.gen === 'PESA' || (!rProf.noTws && (ac.gen || 4.0) >= 4.0))) return 'FAMILY';
+  return 'SIZE';
+}
+
+function getNctrDisplayLabel(P, ent, distM) {
+  if (!ent) return 'UNKNOWN';
+  const exactName = ent.callsign || (ent.kind === 'bomber'
+    ? (ent.shortName || ent.name || 'BOMBER')
+    : (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[ent.code] ? ENEMY_TYPES[ent.code].name : ((ent.ac && ent.ac.name) || 'FIGHTER')));
+  // 육안 식별 거리(4.5km 이내) 또는 EOTS 근거리 광학(12km 이내) 시 즉시 정밀 기종 식별
+  if (distM <= 4500) return exactName;
+  if (P && P.radar && P.radar.sensor === 'IRST' && P.ac && P.ac.eotsRange && distM <= 12000) return exactName;
+
+  const rcs = getAircraftRcsM2(ent);
+  const sizeLabel = rcs < 3.2 ? '소형기' : (rcs <= 9.5 ? '중형기' : '대형기');
+  const tier = getNctrTier(P && P.ac);
+  if (tier === 'EXACT') {
+    if (distM <= 65000) return exactName;
+    if (distM <= 95000) return `${getAircraftFamilyName(ent)} [NCTR]`;
+    return `${sizeLabel} [RCS]`;
+  }
+  if (tier === 'FAMILY') {
+    if (distM <= 48000) return `${getAircraftFamilyName(ent)} [NCTR]`;
+    return `${sizeLabel} [RCS]`;
+  }
+  return `${sizeLabel} [RCS]`;
 }
 
 function isStealthBlocked(sh, e, keepIfStt) {
@@ -3399,16 +3496,86 @@ function guideHoj(m, tp, N, dt) {
   return V.sub(a, V.mul(vDir, V.dot(a, vDir)));
 }
 
-function applyMultipathOffset(m, tp, T) {
-  if (!tp || !T || !T.pos) return tp;
+function getCloudCoverAt(W, pos) {
+  if (!W || !pos) return 0;
+  const env = W.env;
+  if (W.player && W.player.pos && V.dist(pos, W.player.pos) < 80 && env && env.inCloud > 0.05) {
+    return clamp(env.inCloud, 0, 1);
+  }
+  const wx = (env && env.weather) || W.weather || 'CLEAR';
+  const wxDens = (wx === 'STORM') ? 0.95 : (wx === 'RAIN' || wx === 'OVERCAST' || wx === 'CANYON_OVERCAST') ? 0.75 : (wx === 'CLOUDY') ? 0.55 : 0;
+  if (wxDens <= 0) return 0;
+  const alt = pos[1];
+  if (alt < 2200 || alt > 5000) return wx === 'STORM' ? 0.28 : 0;
+  const centerDist = Math.abs(alt - 3600) / 1400;
+  return clamp((1 - centerDist) * wxDens, 0, 1);
+}
+
+function getMultipathEnv(W, T) {
+  if (!T || !T.pos) return { active: false, seaGroundK: 0, isSea: false, building: null, nearChaff: null, synergyMul: 1 };
   const surfH = Math.max(0, terrainH(T.pos[0], T.pos[2]));
   const agl = T.pos[1] - surfH;
-  if (agl > 35 || agl < -5) return tp;
-  const k = clamp(1 - agl / 35, 0, 1); // 초저공일수록 1.0에 근접
+  const isSea = surfH <= 2.5;
+  const seaGroundK = (agl >= -5 && agl <= 55) ? clamp(1 - agl / 55, 0, 1) : 0;
+  let building = null;
+  let bDist = Infinity;
+  const blds = (typeof window !== 'undefined' && Array.isArray(window._activeMpCityBuildings)) ? window._activeMpCityBuildings : null;
+  if (blds && blds.length && T.pos[1] < 560) {
+    for (let i = 0; i < blds.length; i++) {
+      const b = blds[i];
+      if (T.pos[1] > b.h + 45) continue;
+      const dx = Math.abs(T.pos[0] - b.x) - b.hw;
+      const dz = Math.abs(T.pos[2] - b.z) - b.hd;
+      if (dx > 220 || dz > 220) continue;
+      const dEdge = Math.hypot(Math.max(0, dx), Math.max(0, dz));
+      if (dEdge < 220 && dEdge < bDist) { bDist = dEdge; building = b; }
+    }
+  }
+  let nearChaff = null;
+  let cDist = Infinity;
+  if (W && W.decoys && W.decoys.length) {
+    for (let i = 0; i < W.decoys.length; i++) {
+      const d = W.decoys[i];
+      if (!d.alive || d.type !== 'chaff' || d.t > 2.8) continue;
+      const cd = V.dist(d.pos, T.pos);
+      if (cd < 420 && cd < cDist) { cDist = cd; nearChaff = d; }
+    }
+  }
+  const active = seaGroundK > 0.08 || !!building;
+  const synergyMul = (active && nearChaff) ? 1.85 : 1.0;
+  return { active, seaGroundK, isSea, building, bDist, nearChaff, cDist, synergyMul };
+}
+
+function applyMultipathOffset(W, m, tp, T) {
+  if (!tp || !T || !T.pos) return tp;
+  const mp = getMultipathEnv(W, T);
+  let ox = tp[0], oy = tp[1], oz = tp[2];
   const phase = (m.t || 0) * 9.5 + (m.id || 0) * 1.9;
-  const downBias = (15 + 11 * Math.sin(phase) * 0.5 + 6 * k) * k;
-  const latGlint = Math.cos(phase * 1.3) * 14 * k;
-  return [tp[0] + latGlint, tp[1] - downBias, tp[2] - latGlint * 0.7];
+  if (mp.seaGroundK > 0.05) {
+    // 해수면(거울 반사) / 지면 초저공 멀티패스: 하향 반사 허상으로 미사일을 지표로 유도
+    const k = mp.seaGroundK;
+    const seaBoost = mp.isSea ? 1.32 : 1.0;
+    const downBias = (22 + 12 * Math.sin(phase) * 0.5 + 10 * k) * k * seaBoost * mp.synergyMul;
+    const latGlint = Math.cos(phase * 1.3) * 18 * k * mp.synergyMul;
+    ox += latGlint; oy -= downBias; oz -= latGlint * 0.7;
+  }
+  if (mp.building) {
+    // 도시 빌딩숲 멀티패스: 인접 초고층 빌딩 벽면 쪽으로 레이더 반사 중심 이탈
+    const bk = clamp(1 - (mp.bDist || 0) / 220, 0.15, 1.0) * mp.synergyMul;
+    const pull = clamp(0.42 * bk, 0, 0.78);
+    ox += (mp.building.x - ox) * pull;
+    oz += (mp.building.z - oz) * pull;
+    oy = Math.max(12, oy - 14 * bk);
+  }
+  if (mp.nearChaff) {
+    // 채프 클라우드 물리 반사체: 채프가 퍼진 구름 중심 쪽으로 미사일 추적점 편향
+    const spreadFrac = clamp((mp.nearChaff.spreadR || 24) / 95, 0.25, 1.0);
+    const ck = clamp(1 - (mp.cDist || 0) / 420, 0.12, 1.0) * spreadFrac * (mp.active ? 0.62 : 0.34);
+    ox += (mp.nearChaff.pos[0] - ox) * ck;
+    oy += (mp.nearChaff.pos[1] - oy) * ck;
+    oz += (mp.nearChaff.pos[2] - oz) * ck;
+  }
+  return [ox, oy, oz];
 }
 
 function reacquire(W, m, dir, maxAng) {
@@ -3623,11 +3790,14 @@ function stepMissile(W, m, dt) {
           else if (irccm.type === 'NONE') {
             const fMul = (irccm && irccm.flareMul != null) ? irccm.flareMul : 1.5;
             if (doTick && T.kind) {
+              const cloudCov = getCloudCoverAt(W, T.pos);
+              if (cloudCov > 0.35 && rnd() < 0.14 * cloudCov) { m.lost = true; }
+              const cloudFlareMul = 1 + 1.2 * cloudCov;
               for (const d of W.decoys) {
                 if (d.alive && d.type === 'flare' && V.dist(d.pos, T.pos) < 1600) {
                   const dm = V.sub(d.pos, m.pos);
                   if (V.angle(dm, dir) < gimbalLim) {
-                    const ch = clamp(d.heat * (1 - d.t / d.life) / (T.heat || 1) * 0.05 * fMul, 0, 0.85) * (V.angle(dm, rel) < 25 * D2R ? 1 : 0.35);
+                    const ch = clamp(d.heat * (1 - d.t / d.life) / (T.heat || 1) * 0.05 * fMul * cloudFlareMul, 0, 0.88) * (V.angle(dm, rel) < 25 * D2R ? 1 : 0.35);
                     if (rnd() < ch) { m.tgt = d; break; }
                   }
                 }
@@ -3641,11 +3811,14 @@ function stepMissile(W, m, dt) {
             const fMul = (irccm && irccm.flareMul != null) ? irccm.flareMul : 0.80;
             const subGateDeg = (irccm && irccm.gateDeg) || 18;
             if (doTick && T.kind) {
+              const cloudCov = getCloudCoverAt(W, T.pos);
+              if (cloudCov > 0.40 && rnd() < (iir ? 0.045 : 0.11) * cloudCov) { m.lost = true; }
+              const cloudFlareMul = 1 + 1.15 * cloudCov;
               for (const d of W.decoys) {
                 if (d.alive && d.type === 'flare' && V.dist(d.pos, T.pos) < 1500) {
                   const dm = V.sub(d.pos, m.pos);
                   if (V.angle(dm, dir) < gimbalLim) {
-                    let ch = clamp(d.heat * (1 - d.t / d.life) / (T.heat || 1) * 0.05, 0, 0.7) * fMul * (V.angle(dm, rel) < subGateDeg * D2R ? 1 : 0.25);
+                    let ch = clamp(d.heat * (1 - d.t / d.life) / (T.heat || 1) * 0.05 * cloudFlareMul, 0, 0.78) * fMul * (V.angle(dm, rel) < subGateDeg * D2R ? 1 : 0.25);
                     if (iir) ch *= 1 - clamp(m.lockT / iirFullLockT(m), 0, 1);
                     if (rnd() < ch) { m.tgt = d; break; }
                   }
@@ -3946,7 +4119,7 @@ function stepMissile(W, m, dt) {
     const isEnemyMsl = !(m.owner.kind === 'player' || m.owner.kind === 'wingman');
     const useHoj = !!(isRadarMsl && m.hojMode && !isIepwsActiveOn(m.orig));
 
-    const effTp = isRadarMsl ? applyMultipathOffset(m, tp, (useHoj && m.hojTgt) || m.tgt || m.orig) : tp;
+    const effTp = isRadarMsl ? applyMultipathOffset(W, m, tp, (useHoj && m.hojTgt) || m.tgt || m.orig) : tp;
     if (m.reattacking) {
       // QAAM 재선회 추격 기동: 표적 방향으로 최대 횡가속(TVC/공력 G한계)을 인가해 180° 급선회 복귀
       const toT = V.norm(V.sub(effTp, m.pos));
@@ -4078,7 +4251,36 @@ function stepMissile(W, m, dt) {
     }
   }
   const missMsg = (why) => { if (m.owner.kind === 'player') msg(W, wpnDisplayName(m.owner, m.type) + ' ' + why + ' (MISS)', 2.5); };
-  if (m.pos[1] < terrainH(m.pos[0], m.pos[2])) { m.alive = false; W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 }); missMsg('지면 충돌'); return; }
+  if (m.pos[1] < terrainH(m.pos[0], m.pos[2])) {
+    m.alive = false; W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
+    if (m.owner && m.owner.kind !== 'player' && m.orig === W.player && W.player && W.player.alive && W.player._multipathActive) {
+      if (!W.mpBonusPopups) W.mpBonusPopups = [];
+      W.mpBonusPopups.push({ label: '🌊 멀티패스 미사일 회피', pts: 80, col: '#55d8ff', t: 0, dur: 2.5 });
+      call(W, '🌊 MULTIPATH EVADE! 적 미사일 지면 추락 (+80 PT)', '#55d8ff');
+    }
+    missMsg('지면 충돌'); return;
+  }
+  // 도시 빌딩숲 미사일 물리 충돌 판정 (빌딩 뒤로 꺾거나 멀티패스로 적 미사일 자폭 유도)
+  const bldsM = (typeof window !== 'undefined' && Array.isArray(window._activeMpCityBuildings)) ? window._activeMpCityBuildings : null;
+  if (bldsM && bldsM.length && m.pos[1] < 540) {
+    for (let bi = 0; bi < bldsM.length; bi++) {
+      const b = bldsM[bi];
+      if (m.pos[1] <= b.h && Math.abs(m.pos[0] - b.x) <= b.hw + 3 && Math.abs(m.pos[2] - b.z) <= b.hd + 3) {
+        m.alive = false;
+        W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
+        if (typeof window !== 'undefined' && window.SFX && W.player && W.player.pos) {
+          window.SFX.playExplosion(V.dist(W.player.pos, m.pos), false);
+        }
+        if (m.owner && m.owner.kind !== 'player' && m.orig === W.player && W.player && W.player.alive) {
+          if (!W.mpBonusPopups) W.mpBonusPopups = [];
+          W.mpBonusPopups.push({ label: '🏙 빌딩 차폐 미사일 회피', pts: 80, col: '#7dff8a', t: 0, dur: 2.5 });
+          call(W, '🏙 BUILDING SHIELD! 적 미사일 빌딩 충돌 (+80 PT)', '#7dff8a');
+        }
+        missMsg('빌딩 충돌');
+        return;
+      }
+    }
+  }
   const motorExhausted = w.dualPulse ? (m.pulsePhase === 'DONE')
     : w.ductedRocket ? (m.ramState === 'DONE' || (m.ramState === 'FLAMEOUT' && machM < (w.ductedRocket.relightMinMach || 1.65) * 0.72))
     : (m.t > w.burn);
@@ -4094,9 +4296,11 @@ function chaffSeduce(W, m, dir, doTick, fov) {
   const jamSrcC = findActiveJammerSource(W, m.pos, m.orig);
   const inJam = !!jamSrcC;
   const isEnemyChaffMsl = !(m.owner && (m.owner.kind === 'player' || m.owner.kind === 'wingman'));
-  // RPVGO 기만 중(비-HOJ 또는 미탐지 DRFM) 거리 감쇄 반영 채프 유인 배율
+  // RPVGO 기만 중(비-HOJ 또는 미탐지 DRFM) 거리 감쇄 반영 채프 유인 배율 + 초저공/빌딩 멀티패스 채프 시너지(×2.4)
   const rpvgoChaffMul = (inJam && isEnemyChaffMsl && !m.hojMode) ? (1 + 1.8 * (jamSrcC.jamEff || 0.5)) : 1.0;
-  const jamMul = (inJam ? (isEnemyChaffMsl ? JAM.enemyChaffMul : JAM.allyChaffMul) : 1) * g6EwChaff * rpvgoChaffMul;
+  const mpEnvC = getMultipathEnv(W, T);
+  const mpChaffSynergy = mpEnvC.active ? 2.4 : 1.0;
+  const jamMul = (inJam ? (isEnemyChaffMsl ? JAM.enemyChaffMul : JAM.allyChaffMul) : 1) * g6EwChaff * rpvgoChaffMul * mpChaffSynergy;
   for (const d of W.decoys) if (d.alive && d.type === 'chaff' && V.dist(d.pos, T.pos) < 800 && V.angle(V.sub(d.pos, m.pos), dir) < fd * D2R) {
     if (V.angle(V.sub(d.pos, m.pos), rel) < 10 * D2R && rnd() < (0.02 + (Math.abs(rr) < 60 ? 0.12 : 0)) * (T.kind === 'player' ? CHAFF.player : CHAFF.enemy) * ((m.w && m.w.chaffMul) || 1) * jamMul) { m.tgt = d; return; }
   }
@@ -4215,6 +4419,11 @@ function updatePlayerEwRadarEffects(W) {
   P._radarJamLevel = clamp(totalJamLvl, 0, 1);
   P._radarJamAzFrac = hostileJamLvl >= friendlyJamInterfere * 2.2 ? hostileJamAzFrac : null;
   P._radarJamKind = hostileJamLvl > 0.10 ? 'HOSTILE' : (friendlyJamInterfere > 0.05 ? 'FRIENDLY' : null);
+  // 능동 환경 전술 상태 캐시 (구름 IR 차폐 / 초저공·빌딩 멀티패스 방패)
+  P._cloudCover = getCloudCoverAt(W, P.pos);
+  const mpP = getMultipathEnv(W, P);
+  P._multipathActive = !!mpP.active;
+  P._multipathBuilding = !!mpP.building;
 }
 
 function missileSupportsHoj(w) {
@@ -4441,7 +4650,22 @@ function stepBullet(W, b, dt) {
 
 function stepDecoy(d, dt) {
   d.t += dt;
-  if (d.type === 'chaff') d.vel = V.mul(d.vel, Math.exp(-1.2 * dt)); else { d.vel = V.mul(d.vel, Math.exp(-0.25 * dt)); d.vel[1] -= 3 * dt; }
+  if (d.type === 'chaff') {
+    // 채프: 강한 공기저항으로 빠르게 감속, 시간 경과에 따라 확산(spreadR), 속도 0 상태가 일정 시간 지속 시 즉시 소멸
+    d.vel = V.mul(d.vel, Math.exp(-3.4 * dt));
+    d.vel[1] -= 1.6 * dt;
+    d.spreadR = Math.min(95, (d.spreadR || 12) + 34 * dt);
+    const hSpd = Math.hypot(d.vel[0], d.vel[2]);
+    if (hSpd < 12) {
+      d.zeroSpdT = (d.zeroSpdT || 0) + dt;
+      if (d.zeroSpdT >= 2.2) { d.alive = false; return; }
+    } else {
+      d.zeroSpdT = 0;
+    }
+  } else {
+    d.vel = V.mul(d.vel, Math.exp(-0.25 * dt));
+    d.vel[1] -= 3 * dt;
+  }
   d.pos = V.madd(d.pos, d.vel, dt);
   if (d.t >= d.life) d.alive = false;
 }

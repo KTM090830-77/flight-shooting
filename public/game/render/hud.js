@@ -2853,6 +2853,23 @@ function drawMpMatchHud(ctx, W, P) {
       txt(ctx, `⚠ 아군 EW 재밍 간섭 중 (레이더 -${Math.round(P._ewAllyInterfere * 100)}%)`, VW / 2, Math.max(82, VH * 0.145) + 15, '#fdba74', 'center', 10);
     }
 
+    // 능동 환경 전술 상태 배지 (구름 IR/광학 차폐 · 초저공/빌딩 멀티패스 방패)
+    if (P.alive && ((P._cloudCover || 0) > 0.35 || P._multipathActive)) {
+      let ey = Math.max(112, VH * 0.182);
+      if ((P._cloudCover || 0) > 0.35) {
+        const cw = 280, ch = 22;
+        drawChamferBox(ctx, 18, ey, cw, ch, 'rgba(14, 28, 36, 0.80)', '#8de4ff', 4, 1.1);
+        txt(ctx, `☁ CLOUD COVER (${Math.round(P._cloudCover * 100)}%) — IR·광학 차폐`, 18 + cw / 2, ey + 15, '#bcefff', 'center', 10);
+        ey += 26;
+      }
+      if (P._multipathActive) {
+        const mw = 310, mh = 22;
+        const mTxt = P._multipathBuilding ? '🏙 BUILDING MULTIPATH — 레이더 미사일 빌딩 유도' : '🌊 MULTIPATH SHIELD — 레이더 미사일 지면 유도';
+        drawChamferBox(ctx, 18, ey, mw, mh, 'rgba(10, 30, 24, 0.82)', '#55f0b5', 4, 1.1);
+        txt(ctx, mTxt, 18 + mw / 2, ey + 15, '#8ff7cf', 'center', 10);
+      }
+    }
+
     // ASM 고속 저공 침투 루트 진입 HUD 표시 (최소 속도 + 5단계 게이트 콤보 + EW 엄호 + 스피드라인)
     if (P.alive && W.mpAsmState && W.mpAsmState.active) {
       const asm = W.mpAsmState;
@@ -3311,7 +3328,9 @@ function drawHud(ctx, W, view) {
     const lines = showDistTag ? [distLabel] : [], x = s[0] + sz + 7;
     if (sel || stt) {
       const rv = V.sub(tr.vel, P.vel), rr = rangeRate(P.pos, P.vel, est, tr.vel);
-      const tName = tr.e.callsign || (tr.e.kind === 'bomber' ? (tr.e.shortName || tr.e.name || 'BOMBER') : (ENEMY_TYPES[tr.e.code] ? ENEMY_TYPES[tr.e.code].name : 'FIGHTER'));
+      const tName = (typeof getNctrDisplayLabel === 'function')
+        ? getNctrDisplayLabel(P, tr.e, d)
+        : (tr.e.callsign || (tr.e.kind === 'bomber' ? (tr.e.shortName || tr.e.name || 'BOMBER') : (ENEMY_TYPES[tr.e.code] ? ENEMY_TYPES[tr.e.code].name : 'FIGHTER')));
       lines.push(noRng ? `${tName} [IR]` : `${tName}  Vc ${(-rr * 1.944).toFixed(0)}kt`);
       if (stt) {
         const hpRatio = clamp(tr.e.hp / (tr.e.hpMax || 100), 0, 1);
@@ -3768,6 +3787,33 @@ function drawRadar(ctx, W) {
     const jamLbl = P._radarJamKind === 'FRIENDLY' ? '⚠ ALLY JAM NOISE' : '⚠ ECM JAMMING';
     if (((W.t * 6) | 0) % 2 === 0) {
       txt(ctx, jamLbl, x0 + w - 8, y0 + 15, '#ff9e44', 'right', 10);
+    }
+    ctx.restore();
+  }
+
+  // 확산 중인 채프 구름: B-Scope 레이더에 종종 허위 표적(블립)으로 표시
+  if (!isIrst && !isOff && W.decoys && W.decoys.length) {
+    const fwdH = V.norm([P.f[0], 0, P.f[2]]) || [0, 0, 1];
+    const rgtH = [fwdH[2], 0, -fwdH[0]];
+    const tickSeed = Math.floor(W.t * 5);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x0 + 3, y0 + 3, w - 6, h - 6); ctx.clip();
+    for (let ci = 0; ci < W.decoys.length; ci++) {
+      const d = W.decoys[ci];
+      if (!d.alive || d.type !== 'chaff' || (d.spreadR || 0) < 16) continue;
+      // 간헐적 깜빡임으로 레이더 허위 에코 연출
+      if (((tickSeed + ci * 7) % 3) === 0) continue;
+      const rel = V.sub(d.pos, P.pos);
+      const distC = V.len(rel);
+      if (distC < 120 || distC > RNG * 0.75) continue;
+      const az = Math.atan2(rel[0] * rgtH[0] + rel[2] * rgtH[2], rel[0] * fwdH[0] + rel[2] * fwdH[2]);
+      if (Math.abs(az) > 60 * D2R) continue;
+      const cx2 = x0 + w * (0.5 + (az / (60 * D2R)) * 0.46);
+      const cy2 = y0 + h - 8 - (distC / RNG) * (h - 20);
+      ctx.fillStyle = 'rgba(130, 255, 165, 0.72)';
+      ctx.fillRect(cx2 - 3, cy2 - 2, 6, 4);
+      ctx.fillStyle = 'rgba(255, 220, 110, 0.55)';
+      ctx.fillRect(cx2 - 5, cy2 - 1, 10, 2);
     }
     ctx.restore();
   }
