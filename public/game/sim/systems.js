@@ -2341,6 +2341,8 @@ function deployUav45(W) {
     uav.isUav45 = true;
     uav.isX40TlsUav = isX40Tls;
     uav.isRavenPlslUav = isRavenPlsl;
+    uav.uavParent = P;
+    uav.uavParentId = P.id;
     uav.uavSpec = spec;
     uav.autonomousSightHunt = true; // 편대 명령(HOLD 등)과 무관하게 시야 내 표적 자율 추적
     uav.ace = '16';
@@ -8716,6 +8718,14 @@ function stepTfrAutopilot(W, p, inp, dt) {
 }
 
 function stepUav45SuperAgility(W, u, dt) {
+  if (!u || !u.alive) return;
+  const parentDead = (u.uavParent && !u.uavParent.alive) || (!u.uavParent && W && W.player && !W.player.alive);
+  if (parentDead) {
+    u.alive = false;
+    u.hp = 0;
+    if (W && W.fx && u.pos) W.fx.push({ type: 'boom', pos: u.pos.slice(), t: 0, big: false });
+    return;
+  }
   if (!u || !u.alive) return;
   const S = u.uavSpec || (u.isX40TlsUav && typeof X40_TLS_UAV_SPEC !== 'undefined' ? X40_TLS_UAV_SPEC : (typeof UAV45_SPEC !== 'undefined' ? UAV45_SPEC : {
     gMax: 28, turnDeg: 155, evadeTurnDeg: 245, minSpd: 135, cornerSpd: 195, maxSpd: 580,

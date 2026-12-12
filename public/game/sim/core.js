@@ -1437,6 +1437,37 @@ function checkRavenCatastrophicDetach(W, P, reason) {
   return triggerRavenCoreDetach(W, P, reason);
 }
 
+function destroyChildUavsOfMothership(W, parent) {
+  if (!W || !parent) return 0;
+  let killed = 0;
+  const isPlayerParent = parent.kind === 'player' || parent === W.player;
+  const killPool = (list, isEnemyPool) => {
+    if (!Array.isArray(list)) return;
+    for (const u of list) {
+      if (!u || !u.alive || u === parent) continue;
+      const ownedByParent = (u.uavParent === parent) || (parent.id != null && u.uavParentId === parent.id);
+      const matchPlayerUav = isPlayerParent && !isEnemyPool && !!(u.isUav45 || u.isRavenPlslUav || u.isX40TlsUav);
+      const matchX40Uav = !!parent.isX40 && isEnemyPool && !!u.isUav;
+      if (ownedByParent || matchPlayerUav || matchX40Uav) {
+        u.alive = false;
+        u.hp = 0;
+        if (W.fx && u.pos) W.fx.push({ type: 'boom', pos: u.pos.slice(), t: 0, big: false });
+        killed++;
+      }
+    }
+  };
+  killPool(W.wingmen, false);
+  killPool(W.escorts, true);
+  if (killed > 0 && typeof msg === 'function') {
+    if (isPlayerParent) {
+      msg(W, `모기 격추 — 연계 무인기(UAV) ${killed}기 데이터링크 단절로 동반 파괴!`, 4.0);
+    } else if (parent.isX40) {
+      msg(W, `모기 X-40 격추 — 호위 무인기(UAV) ${killed}기 통제 상실 자폭!`, 4.0);
+    }
+  }
+  return killed;
+}
+
 function killAc(W, a, src) {
   if (!a.alive) return;
   if (
@@ -1451,6 +1482,7 @@ function killAc(W, a, src) {
     return;
   }
   a.alive = false; a.hp = Math.min(a.hp, 0);
+  destroyChildUavsOfMothership(W, a);
   if (a.ejected) {
     spawnEjectChuteFx(W, a);
   } else {
