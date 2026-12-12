@@ -4024,18 +4024,48 @@ function aiEscort(W, e, dt) {
       flyAI(e, ddAsm, botSpd, botG, dt);
       if (testNoFire) return;
     } else if (P && P.alive) {
-      // 멀티플레이 전투기 봇: 절대 멀어지지 않고 적극적으로 플레이어 후방(DFM) 추격
+      // 멀티플레이 전투기 봇: 테스트 모드에서는 후미 추격기(TAIL) 1기 + 전방 표적기(LEAD) 1기로 역할 분담
       e.asmActive = false;
       const pSpd = V.len(P.vel || ZERO);
-      const tailPt = d < 5500 ? V.madd(P.pos, P.f || [0, 0, 1], -clamp(d * 0.25, 220, 750)) : P.pos;
+      const pFwd = P.f || [0, 0, 1];
+      const pRight = P.r || [1, 0, 0];
+      const isPlayerChasingMe = !!(W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt === e);
+      const role = testNoFire ? (e.mpBotTestRole || ((e.mpBotSlot || 0) === 0 ? 'TAIL' : (e.mpBotSlot || 0) === 1 ? 'LEAD' : 'TAIL')) : 'TAIL';
+
+      if (testNoFire && (role === 'LEAD' || isPlayerChasingMe)) {
+        // [TEST-LEAD] 내 앞쪽으로 와서 같은 방향으로 비행하며 DFM 진입·추격 테스트를 돕는 전방 표적기
+        e.mpAiDfmActive = false;
+        const weave = Math.sin((e.t || 0) * 0.55 + (e.mpBotSlot || 0)) * 260;
+        const leadDist = isPlayerChasingMe ? 1150 : 1350;
+        const leadPtRaw = V.madd(V.madd(P.pos, pFwd, leadDist), pRight, weave);
+        const leadPt = [leadPtRaw[0], clamp(leadPtRaw[1], terrainH(leadPtRaw[0], leadPtRaw[2]) + 350, 9500), leadPtRaw[2]];
+        const toLead = V.sub(leadPt, e.pos);
+        const dLead = V.len(toLead);
+        const inFront = V.dot(V.norm(V.sub(e.pos, P.pos)), pFwd) > 0.35 && d < 2600;
+        // 전방 위치에 자리잡으면 플레이어와 같은 방향으로 살짝 느리게 순항, 멀면 빠르게 전방으로 이동
+        const aimDir = (inFront && dLead < 650)
+          ? V.norm(V.add(V.mul(pFwd, 0.72), V.mul(V.norm(toLead), 0.28)))
+          : V.norm(toLead);
+        const botSpd = inFront
+          ? clamp(pSpd * 0.94 + (dLead - 250) * 0.08, 175, 340)
+          : clamp(Math.max(pSpd + 85, 340), 260, 440);
+        flyAI(e, aimDir, botSpd, inFront ? 7.0 : 10.0, dt);
+        return;
+      }
+
+      // [TEST-TAIL / 일반 전투기 봇] 절대 멀어지지 않고 적극적으로 플레이어 후방(6시 방향 DFM 반격 구역) 추격
+      const tailOffset = testNoFire ? 850 : clamp(d * 0.25, 220, 750);
+      const tailPt = (testNoFire || d < 5500) ? V.madd(P.pos, pFwd, -tailOffset) : P.pos;
       const aimPt = [tailPt[0], clamp(tailPt[1], terrainH(tailPt[0], tailPt[2]) + 350, 9500), tailPt[2]];
-      const ddDfm = V.norm(V.sub(aimPt, e.pos));
-      const behindP = V.dot(V.norm(V.sub(P.pos, e.pos)), e.f || [0, 0, 1]) > 0.72 && V.dot(P.f || [0, 0, 1], e.f || [0, 0, 1]) > 0.30;
+      const toTail = V.sub(aimPt, e.pos);
+      const dTail = V.len(toTail);
+      const ddDfm = dTail > 60 ? V.norm(toTail) : pFwd;
+      const behindP = V.dot(V.norm(V.sub(P.pos, e.pos)), e.f || [0, 0, 1]) > 0.72 && V.dot(pFwd, e.f || [0, 0, 1]) > 0.30;
       e.mpAiDfmActive = !!(behindP && d <= 2600);
       const botSpd = e.mpAiDfmActive
-        ? clamp(pSpd + (d - 650) * 0.22, 165, 360)
-        : (d > 4000 ? 355 : 315);
-      const botG = d < 3500 ? 9.5 : 8.2;
+        ? clamp(pSpd + (d - 820) * 0.28, 165, 390)
+        : (testNoFire ? clamp(Math.max(pSpd + 90, 345), 260, 450) : (d > 4000 ? 355 : 315));
+      const botG = (testNoFire || d < 3500) ? 10.2 : 8.2;
       flyAI(e, ddDfm, botSpd, botG, dt);
       if (testNoFire) return;
     } else {
@@ -5024,6 +5054,10 @@ function aiAag(W, g, dt) {
 // 록온 해제 조건: 지형 차폐(LOS), 저고도(AGL <= minAGL), PD 노칭(시선 속도 폭 이내), ACE+ 대레이더 미사일 회피 EMCON 소등
 function samAnt(g) { return [g.pos[0], g.pos[1] + SAM.antennaH, g.pos[2]]; }
 function aiSam(W, g, dt) {
+  if (typeof isTestCeasefire === 'function' && isTestCeasefire(W)) {
+    g.state = 'IDLE'; g.lockT = 0; g.samTgt = null;
+    return;
+  }
   g.reloadT = Math.max(0, g.reloadT - dt);
   g.emconOffT = Math.max(0, (g.emconOffT || 0) - dt);
   g.emconCdT = Math.max(0, (g.emconCdT || 0) - dt);

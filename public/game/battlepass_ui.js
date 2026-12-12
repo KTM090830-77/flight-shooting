@@ -305,10 +305,18 @@
     modal.innerHTML = `
       <div class="bp-hdr">
         <div>
-          <div class="bp-title">★ ${esc(BP_SEASON.name)}</div>
+          <div class="bp-title" id="bp-secret-title" style="cursor:default;user-select:none;">★ ${esc(BP_SEASON.name)}</div>
           <div class="bp-sub">${esc(BP_SEASON.subtitle)}</div>
         </div>
-        <button class="bp-btn danger" data-bp-act="close">닫기 [ESC]</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          ${BP_UI.devBoxOpen ? `
+            <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid rgba(255,216,88,0.45);border-radius:6px;background:rgba(12,24,18,0.88);">
+              <input id="bp-dev-code-in" type="text" maxlength="14" placeholder="12자리 코드" style="width:128px;padding:4px 7px;border:1px solid rgba(110,190,155,0.45);border-radius:4px;background:rgba(6,12,10,0.92);color:#ffd858;font-family:monospace;font-size:12px;text-transform:uppercase;" />
+              <button class="bp-btn" id="bp-dev-code-btn" style="padding:4px 10px;font-size:11.5px;">적용</button>
+              ${BP_UI.devMsg ? `<span style="font-size:11px;color:${BP_UI.devErr ? '#ff6b7a' : '#7dff8a'};">${esc(BP_UI.devMsg)}</span>` : ''}
+            </div>` : ''}
+          <button class="bp-btn danger" data-bp-act="close">닫기 [ESC]</button>
+        </div>
       </div>
       <div class="bp-tabs">
         <button class="bp-tab ${BP_UI.tab === 'pass' ? 'active' : ''}" data-bp-tab="pass">시즌 패스 (30 티어)</button>
@@ -317,6 +325,40 @@
       </div>
       <div class="bp-body">${bodyHtml}</div>
     `;
+
+    const secretTitle = modal.querySelector('#bp-secret-title');
+    if (secretTitle) {
+      secretTitle.addEventListener('click', () => {
+        BP_UI.secretClicks = (BP_UI.secretClicks || 0) + 1;
+        if (BP_UI.secretClicks >= 5) {
+          BP_UI.secretClicks = 0;
+          BP_UI.devBoxOpen = !BP_UI.devBoxOpen;
+          BP_UI.devMsg = '';
+          renderBpModal();
+        }
+      });
+    }
+    const devBtn = modal.querySelector('#bp-dev-code-btn');
+    const devIn = modal.querySelector('#bp-dev-code-in');
+    const submitDevCode = () => {
+      if (!devIn || typeof bpRedeemHiddenCode !== 'function') return;
+      const res = bpRedeemHiddenCode(devIn.value);
+      if (res && res.ok) {
+        BP_UI.devErr = false;
+        BP_UI.devMsg = `TIER ${res.newTier} 달성!`;
+        if (typeof window.syncMpCosmetics === 'function') window.syncMpCosmetics();
+      } else {
+        BP_UI.devErr = true;
+        BP_UI.devMsg = (res && res.reason) || '코드 오류';
+      }
+      renderBpModal();
+    };
+    if (devBtn) devBtn.addEventListener('click', submitDevCode);
+    if (devIn) {
+      devIn.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); submitDevCode(); }
+      });
+    }
 
     modal.querySelectorAll('[data-bp-tab]').forEach((b) => {
       b.addEventListener('click', () => {

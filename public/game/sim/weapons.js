@@ -4970,18 +4970,20 @@ function stepWorld(W, inp) {
           if (alt < 130 && P.vel && P.vel[1] < -6 && P.w && (inp.pitch || 0) <= 0.1) {
             P.w[0] = Math.min(P.w[0] + 1.4 * dt, 0.55);
           }
-          // Visual AAA flak tracers crisscrossing ASM corridor
-          let tAcc = (prevAsm.tracerT || 0) - dt;
-          if (!W.mpAsmTracers) W.mpAsmTracers = [];
-          if (tAcc <= 0) {
-            tAcc = 0.14;
-            const origin = [enemyBase.pos[0] + rsym(650), 25 + Math.random() * 45, enemyBase.pos[2] + dirFromBase * (200 + Math.random() * 1400)];
-            const aimPt = [P.pos[0] + rsym(240), Math.max(50, P.pos[1] + rsym(140)), P.pos[2] - dirFromBase * (120 + Math.random() * 450)];
-            const tDir = V.norm(V.sub(aimPt, origin));
-            W.mpAsmTracers.push({ pos: origin, vel: V.mul(tDir, 920), t: 0, life: 1.4 });
-            if (W.mpAsmTracers.length > 28) W.mpAsmTracers.shift();
+          // Visual AAA flak tracers crisscrossing ASM corridor (suppressed in test ceasefire mode)
+          if (!isTestCeasefire(W)) {
+            let tAcc = (prevAsm.tracerT || 0) - dt;
+            if (!W.mpAsmTracers) W.mpAsmTracers = [];
+            if (tAcc <= 0) {
+              tAcc = 0.14;
+              const origin = [enemyBase.pos[0] + rsym(650), 25 + Math.random() * 45, enemyBase.pos[2] + dirFromBase * (200 + Math.random() * 1400)];
+              const aimPt = [P.pos[0] + rsym(240), Math.max(50, P.pos[1] + rsym(140)), P.pos[2] - dirFromBase * (120 + Math.random() * 450)];
+              const tDir = V.norm(V.sub(aimPt, origin));
+              W.mpAsmTracers.push({ pos: origin, vel: V.mul(tDir, 920), t: 0, life: 1.4 });
+              if (W.mpAsmTracers.length > 28) W.mpAsmTracers.shift();
+            }
+            prevAsm.tracerT = tAcc;
           }
-          prevAsm.tracerT = tAcc;
         }
       }
     }

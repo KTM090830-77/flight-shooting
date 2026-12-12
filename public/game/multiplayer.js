@@ -818,15 +818,35 @@
     const y = 2600 + (slotIdx % 4) * 280;
     const z = sign * (baseSpawnZ + (slotIdx % 2) * 1800);
     const fwd = [0, 0, -sign];
+    let spawnPos = [x, y, z];
+    let spawnFwd = fwd;
+    let testRole = null;
+    if (isEnemy && w && w.mpBotTestNoFire && w.player && w.player.pos) {
+      const pf = w.player.f || [0, 0, -1];
+      const pr = w.player.r || [1, 0, 0];
+      if (slotIdx === 0) {
+        testRole = 'TAIL';
+        const pTail = V.madd(w.player.pos, pf, -1450);
+        spawnPos = [pTail[0], Math.max(1200, pTail[1]), pTail[2]];
+        spawnFwd = pf.slice();
+      } else if (slotIdx === 1) {
+        testRole = 'LEAD';
+        const pLead = V.madd(V.madd(w.player.pos, pf, 1850), pr, 180);
+        spawnPos = [pLead[0], Math.max(1200, pLead[1]), pLead[2]];
+        spawnFwd = pf.slice();
+      }
+    }
     if (isEnemy && typeof mkEscort === 'function') {
       const code = pickGenMatchedBotCode(w, slotIdx, botSpec && botSpec.code);
-      const bot = mkEscort(code, [x, y, z], slotIdx % 2 ? 1 : -1, fwd);
+      const bot = mkEscort(code, spawnPos, slotIdx % 2 ? 1 : -1, spawnFwd);
       bot.hunt = true;
       const etName = (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || (botSpec && botSpec.name) || '';
+      const roleTag = testRole === 'TAIL' ? ' [후미추격]' : testRole === 'LEAD' ? ' [전방표적]' : '';
       const tag = etName ? ` [${etName}]` : '';
-      bot.callsign = `${sideTeam}-AI-${slotIdx + 1}${tag}`;
+      bot.callsign = `${sideTeam}-AI-${slotIdx + 1}${tag}${roleTag}`;
       bot.isMpBot = true;
       bot.mpBotSlot = slotIdx;
+      bot.mpBotTestRole = testRole;
       bot.mpBotCost = botSpec ? botSpec.cost : null;
       bot.mpBotId = `BOT_${sideTeam}_${Date.now().toString(36)}_${slotIdx}`;
       bot.mpBotTeam = sideTeam;
@@ -843,14 +863,33 @@
     const oppTeam = myTeam === 'BLUE' ? 'RED' : 'BLUE';
     const sign = myTeam === 'BLUE' ? -1 : 1;
     const distZ = ((w.mpRules && w.mpRules.startDistKm) || 24) * 500;
-    const bPos = [((idx % 4) - 1.5) * 1100 + (Math.random() - 0.5) * 350, 2800 + (idx % 4) * 240, sign * distZ];
-    const bFwd = [0, 0, -sign];
+    let bPos = [((idx % 4) - 1.5) * 1100 + (Math.random() - 0.5) * 350, 2800 + (idx % 4) * 240, sign * distZ];
+    let bFwd = [0, 0, -sign];
+    let testRole = null;
+    if (w && w.mpBotTestNoFire && w.player && w.player.pos) {
+      const pf = w.player.f || [0, 0, -1];
+      const pr = w.player.r || [1, 0, 0];
+      if (idx === 0) {
+        testRole = 'TAIL';
+        const pTail = V.madd(w.player.pos, pf, -1450);
+        bPos = [pTail[0], Math.max(1200, pTail[1]), pTail[2]];
+        bFwd = pf.slice();
+      } else if (idx === 1) {
+        testRole = 'LEAD';
+        const pLead = V.madd(V.madd(w.player.pos, pf, 1850), pr, 180);
+        bPos = [pLead[0], Math.max(1200, pLead[1]), pLead[2]];
+        bFwd = pf.slice();
+      }
+    }
     const code = pickGenMatchedBotCode(w, idx, null);
     const bot = mkEscort(code, bPos, idx % 2 ? 1 : -1, bFwd);
     bot.hunt = true;
     const etName = (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || '';
-    bot.callsign = `${oppTeam}-AI-${idx + 1}${etName ? ` [${etName}]` : ''}`;
+    const roleTag = testRole === 'TAIL' ? ' [후미추격]' : testRole === 'LEAD' ? ' [전방표적]' : '';
+    bot.callsign = `${oppTeam}-AI-${idx + 1}${etName ? ` [${etName}]` : ''}${roleTag}`;
     bot.isMpBot = true;
+    bot.mpBotSlot = idx;
+    bot.mpBotTestRole = testRole;
     bot.mpBotId = `BOT_${oppTeam}_${Date.now().toString(36)}_${idx}`;
     bot.mpBotTeam = oppTeam;
     bot.team = oppTeam;
@@ -2734,7 +2773,11 @@
           <span>K:${r.kills} / D:${r.deaths} / A:${r.assists}${isConquestRes ? ` · 기지피해 ${r.baseDmg || 0}` : ''} · 점령 ${r.capPts} · <b style="color:#7dff8a">${r.score} PT</b></span>
         </div>`).join('');
       const bps = MP_STATE.lastBpSummary;
-      const bpCardHtml = bps ? `
+      const bpCardHtml = bps ? (bps.skippedTestMode ? `
+        <div style="margin-top:10px;padding:12px 14px;border:1px solid rgba(255,154,85,0.45);border-radius:8px;background:rgba(36,24,14,0.75);">
+          <b style="color:#ff9a55;font-size:13px;">⚠ 테스트 모드(적 AI 비무장) — 배틀패스 XP 및 챌린지가 적립되지 않습니다.</b>
+          <div style="margin-top:4px;font-size:11.5px;color:#d6c2a8;">현재 배틀패스 티어: TIER ${bps.newTier}/${typeof BP_SEASON !== 'undefined' ? BP_SEASON.maxTier : 30} (정상 매치에서만 XP 적립)</div>
+        </div>` : `
         <div style="margin-top:10px;padding:12px 14px;border:1px solid rgba(255,210,74,0.45);border-radius:8px;background:rgba(28,36,24,0.75);">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <b style="color:#ffd24a;font-size:14px;">★ 배틀패스 시즌 1 정산 · TIER ${bps.newTier}/${typeof BP_SEASON !== 'undefined' ? BP_SEASON.maxTier : 30}${bps.tierUps > 0 ? ` <span style="color:#7dff8a;">(+${bps.tierUps} UP!)</span>` : ''}</b>
@@ -2754,7 +2797,7 @@
             <span>${bps.completedChallenges && bps.completedChallenges.length ? `달성 챌린지: ${bps.completedChallenges.map(c => c.title).join(', ')}` : ''}</span>
           </div>
           ${bps.newlyUnlocked && bps.newlyUnlocked.length ? `<div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(255,210,74,0.25);font-size:12px;color:#ffd858;">신규 해금 보상: ${bps.newlyUnlocked.map(u => `[T${u.tier}] ${escHtml(u.label)}`).join(' · ')}</div>` : ''}
-        </div>` : '';
+        </div>`) : '';
       bodyHtml = `
         <div class="mp-body" style="grid-template-columns:1fr;">
           <div class="mp-card">
@@ -2981,7 +3024,7 @@
                   <input id="mp-rule-bot" type="checkbox" ${rules.botFill ? 'checked' : ''} /> ${isConquest ? '빈 슬롯 AI 보충 (50점 내)' : '빈 슬롯 AI 보충'}
                 </label>
                 <label style="font-size:11.5px;display:flex;align-items:center;gap:4px;color:#ffd24a;">
-                  <input id="mp-rule-nofire" type="checkbox" ${rules.testNoEnemyFire !== false ? 'checked' : ''} /> 테스트: 적 AI 미사일 발사 금지
+                  <input id="mp-rule-nofire" type="checkbox" ${rules.testNoEnemyFire !== false ? 'checked' : ''} /> 테스트: 적·SAM·대공포 비무장 (배패 미적립)
                 </label>
               </div>` : `
               <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · ${isConquest ? '전장 4종 랜덤 · 리스폰 20초' : `지형 ${rules.terrain}`}${rules.testNoEnemyFire !== false ? ' · [테스트: 적 AI 비무장]' : ''}</div>`}

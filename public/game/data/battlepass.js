@@ -400,9 +400,36 @@ function _bpAwardSmallKp(amount, activeAcKey) {
   return amt;
 }
 
-// 멀티 매치 종료 시 배틀패스 XP 정산 (중복 처리 방지 · 유저 수 배율 · AI 단독 50% 반감)
+// 멀티 매치 종료 시 배틀패스 XP 정산 (중복 처리 방지 · 유저 수 배율 · AI 단독 50% 반감 · 테스트 모드 적립 차단)
 function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
   if (!matchOverMsg || !Array.isArray(matchOverMsg.scoreboard)) return null;
+  const isTestNoFire = !!(
+    (matchOverMsg && matchOverMsg.testNoEnemyFire) ||
+    (roomSnapshot && roomSnapshot.rules && roomSnapshot.rules.testNoEnemyFire) ||
+    (typeof window !== 'undefined' && window.W && (window.W.testNoEnemyFire || window.W.mpBotTestNoFire))
+  );
+  if (isTestNoFire) {
+    return {
+      skippedTestMode: true,
+      humanCount: 1,
+      mul: 0,
+      mulLabel: '테스트 모드 (적립 불가)',
+      mulColor: '#ff9a55',
+      rawMatchXp: 0,
+      matchXp: 0,
+      challengeBonusXp: 0,
+      totalGainXp: 0,
+      completedChallenges: [],
+      prevTier: bpGetCurrentTier(),
+      newTier: bpGetCurrentTier(),
+      tierUps: 0,
+      newlyUnlocked: [],
+      totalKpGained: 0,
+      won: false,
+      isMvp: false,
+      progress: bpGetTierProgress(),
+    };
+  }
   const matchKey = `${matchOverMsg.roomId || 'r'}_${(matchOverMsg.match && matchOverMsg.match.startedAt) || ''}_${matchOverMsg.winReason || ''}_${matchOverMsg.scoreboard.map(r => r.score).join(',')}`;
   if (BP_STATE.processedMatchIds.includes(matchKey)) return null;
 
@@ -513,6 +540,34 @@ function bpResetProgress() {
   BP_STATE = _makeInitialBpState();
   bpSave();
 }
+
+// 개발자 테스트용 숨겨진 12자리 코드 검증 및 즉시 티어 30(최대) 달성 (사용자 로컬 저장소 영구 반영)
+function _bpHashCode(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function bpRedeemHiddenCode(rawCode) {
+  const norm = String(rawCode || '').trim().toUpperCase().replace(/[\s-]/g, '');
+  if (norm.length !== 12 || _bpHashCode(norm) !== 3544812238) {
+    return { ok: false, reason: '유효하지 않은 코드입니다.' };
+  }
+  const maxXp = BP_SEASON.maxTier * BP_SEASON.xpPerTier;
+  const prevTier = bpGetCurrentTier();
+  BP_STATE.xp = Math.max(BP_STATE.xp || 0, maxXp);
+  const newTier = bpGetCurrentTier();
+  for (const rw of BP_TIERS) {
+    if (rw.tier <= newTier) BP_STATE.claimedTiers[rw.tier] = true;
+  }
+  BP_STATE.devBoosted = true;
+  bpSave();
+  return { ok: true, prevTier, newTier };
+}
+if (typeof window !== 'undefined') window.bpRedeemHiddenCode = bpRedeemHiddenCode;
 
 bpLoad();
 
