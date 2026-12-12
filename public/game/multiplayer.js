@@ -942,6 +942,10 @@
     const testNoFire = rules.testNoEnemyFire !== false;
     w.mpBotTestNoFire = testNoFire;
     w.testNoEnemyFire = testNoFire; // 테스트 모드: 적 AI 미사일/무장 발사 억제
+    if (rules.presetLimit === 'WVR' && w.player && w.player.st) {
+      // WVR 프리셋 제한: 장거리 BVR/순항/폭탄 제거 -> 기총·단거리 IR 중심 근접전
+      w.player.st.aim120 = 0; w.player.st.aim7 = 0; w.player.st.kh69 = 0; w.player.st.kh47 = 0; w.player.st.ashm = 0;
+    }
     w.mpRules = Object.assign({}, rules);
     w.mpMatch = startMsg.match || null;
     w.mpConquestMapId = conquestMeta ? conquestMeta.mapId : null;
@@ -2809,6 +2813,60 @@
           <span>#${i + 1} ${r.titleTag ? `<span style="color:#ffd858;font-size:11px;margin-right:4px;">${escHtml(r.titleTag)}</span>` : ''}<b style="color:${r.team === 'BLUE' ? '#4da6ff' : r.team === 'RED' ? '#ff5c6c' : '#ffea55'}">${escHtml(r.callsign)}</b> · ${escHtml(r.aircraft.toUpperCase())}</span>
           <span>K:${r.kills} / D:${r.deaths} / A:${r.assists}${isConquestRes ? ` · 기지피해 ${r.baseDmg || 0}` : ''} · 점령 ${r.capPts} · <b style="color:#7dff8a">${r.score} PT</b></span>
         </div>`).join('');
+      // 병과별 MVP 선정 및 실기 가능 시그니처 기동 쇼케이스
+      const resolveRealManeuver = (acKey) => {
+        const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey]) || null;
+        if (ac && ac.hasViff) return { kind: 'VIFF', name: 'VIFF 노즐 추력편향 호버 반전', desc: '실기 페가수스 노즐 98° 편향 급제동 선회' };
+        if (ac && ac.tvc) {
+          const sig = (typeof getSignatureManeuverForAc === 'function') ? getSignatureManeuverForAc(ac) : null;
+          return { kind: 'PSM', name: (sig && (sig.name || sig.title)) || '푸가초프 코브라 · 쿨비트 PSM', desc: '추력편향 노즐 고받음각 초저속 기수 반전' };
+        }
+        if (ac && ac.swing) return { kind: 'SWING', name: '가변익 최대 후퇴 초저공 고속 패스', desc: '주익 후퇴각 68° 초음속 저공 돌파 & 줌 클라임' };
+        const role = (ac && ac.role) || 'FIGHTER';
+        if (role === 'ATTACK' || role === 'BOMBER' || acKey === 'bm335') {
+          return { kind: 'STRIKE', name: '저공 침투 플레어 살보 & 급상승 이탈', desc: '대지 타격 완료 후 고각 브레이크어웨이 & 플레어 전개' };
+        }
+        return { kind: 'ROLL', name: '하이-G 빅토리 배럴 롤 & 줌 클라임', desc: '최대 애프터버너 연속 배럴 롤 축하 비행' };
+      };
+      const mvpBuckets = [
+        { key: 'FIGHTER', title: '제공 전투기 MVP', col: '#38e8ff', test: (r) => { const c = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[r.aircraft] && AIRCRAFT[r.aircraft].role) || 'FIGHTER'; return c === 'FIGHTER'; } },
+        { key: 'MULTI', title: '멀티롤·전폭기 MVP', col: '#a78bfa', test: (r) => { const c = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[r.aircraft] && AIRCRAFT[r.aircraft].role) || ''; return c === 'MULTIROLE' || c === 'STRIKE' || c === 'SPECIAL'; } },
+        { key: 'STRIKER', title: '공격기·폭격기 MVP', col: '#f59e0b', test: (r) => { const c = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[r.aircraft] && AIRCRAFT[r.aircraft].role) || ''; return c === 'ATTACK' || c === 'BOMBER' || r.aircraft === 'bm335'; } },
+      ];
+      const classMvps = [];
+      for (const bk of mvpBuckets) {
+        const cands = (mr.scoreboard || []).filter(bk.test).sort((a, b) => (b.score || 0) - (a.score || 0));
+        if (cands.length) {
+          const top = cands[0];
+          classMvps.push({ ...bk, player: top, maneuver: resolveRealManeuver(top.aircraft) });
+        }
+      }
+      if (!classMvps.length && mr.scoreboard && mr.scoreboard.length) {
+        const top = mr.scoreboard[0];
+        classMvps.push({ key: 'OVERALL', title: '종합 에이스 MVP', col: '#ffd24a', player: top, maneuver: resolveRealManeuver(top.aircraft) });
+      }
+      MP_STATE._classMvps = classMvps;
+      const mvpShowcaseHtml = classMvps.length ? `
+        <div style="margin-top:10px;padding:12px 14px;border:1px solid rgba(85,216,255,0.42);border-radius:8px;background:rgba(8,20,28,0.82);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <b style="color:#55d8ff;font-size:13.5px;">🏆 병과별 MVP · 실기 시그니처 기동 쇼케이스</b>
+            <span style="font-size:11px;color:#9fc4b8;">실제 기체 가용 기동 연출</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:10px;align-items:stretch;">
+            <canvas id="mp-mvp-canvas" width="520" height="170" style="width:100%;height:170px;border-radius:6px;border:1px solid rgba(110,190,210,0.3);background:radial-gradient(circle at 50% 60%, #102a3c 0%, #060e16 100%);"></canvas>
+            <div style="display:flex;flex-direction:column;gap:6px;justify-content:center;">
+              ${classMvps.map((m, idx) => `
+                <div style="padding:7px 10px;border-radius:6px;border:1px solid ${m.col}55;background:rgba(12,24,30,0.75);">
+                  <div style="display:flex;justify-content:space-between;font-size:11.5px;">
+                    <b style="color:${m.col};">${m.title}</b>
+                    <span style="color:#ffd24a;font-weight:700;">${m.player.score || 0} PT</span>
+                  </div>
+                  <div style="font-size:12.5px;color:#ffffff;font-weight:700;margin-top:2px;">${escHtml(m.player.callsign)} · ${escHtml(m.player.aircraft.toUpperCase())}</div>
+                  <div style="font-size:11px;color:#8ee8ff;margin-top:2px;">✈ ${escHtml(m.maneuver.name)}</div>
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>` : '';
       const bps = MP_STATE.lastBpSummary;
       const bpCardHtml = bps ? (bps.skippedTestMode ? `
         <div style="margin-top:10px;padding:12px 14px;border:1px solid rgba(255,154,85,0.45);border-radius:8px;background:rgba(36,24,14,0.75);">
@@ -2842,7 +2900,8 @@
             <div style="font-size:19px;font-weight:700;color:#7dff8a;padding:6px 0;">
               승리: ${escHtml(mr.winner)} — ${escHtml(mr.winReason)}
             </div>
-            <div style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;">${rows}</div>
+            <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;">${rows}</div>
+            ${mvpShowcaseHtml}
             ${bpCardHtml}
             <div class="mp-row" style="margin-top:10px;">
               ${isHost ? '<button class="mp-btn primary" data-act="returnLobby">로비로 복귀 (재경기)</button>' : '<span class="mp-sub">호스트가 로비로 복귀하면 재경기할 수 있습니다.</span>'}
@@ -3057,6 +3116,19 @@
                     <option value="MOUNTAIN" ${rules.terrain === 'MOUNTAIN' ? 'selected' : ''}>산악</option>
                     <option value="CANYON" ${rules.terrain === 'CANYON' ? 'selected' : ''}>협곡</option>
                   </select>`}
+                <select id="mp-rule-genlimit" class="mp-select">
+                  <option value="ALL" ${(rules.genLimit || 'ALL') === 'ALL' ? 'selected' : ''}>세대: 무제한</option>
+                  <option value="3G" ${rules.genLimit === '3G' ? 'selected' : ''}>세대: 3세대 한정</option>
+                  <option value="4G" ${rules.genLimit === '4G' ? 'selected' : ''}>세대: 4세대 이하</option>
+                  <option value="4.5G" ${rules.genLimit === '4.5G' ? 'selected' : ''}>세대: 4.5세대 이하</option>
+                  <option value="5G" ${rules.genLimit === '5G' ? 'selected' : ''}>세대: 5세대 이하</option>
+                </select>
+                <select id="mp-rule-presetlimit" class="mp-select">
+                  <option value="ALL" ${(rules.presetLimit || 'ALL') === 'ALL' ? 'selected' : ''}>프리셋: 무제한</option>
+                  <option value="WVR" ${rules.presetLimit === 'WVR' ? 'selected' : ''}>프리셋: WVR(기총·IR)</option>
+                  <option value="BVR" ${rules.presetLimit === 'BVR' ? 'selected' : ''}>프리셋: BVR 표준</option>
+                  <option value="CONQUEST" ${rules.presetLimit === 'CONQUEST' ? 'selected' : ''}>프리셋: 공방전 풀무장</option>
+                </select>
                 <label style="font-size:11.5px;display:flex;align-items:center;gap:4px;">
                   <input id="mp-rule-bot" type="checkbox" ${rules.botFill ? 'checked' : ''} /> ${isConquest ? '빈 슬롯 AI 보충 (50점 내)' : '빈 슬롯 AI 보충'}
                 </label>
@@ -3064,7 +3136,7 @@
                   <input id="mp-rule-nofire" type="checkbox" ${rules.testNoEnemyFire !== false ? 'checked' : ''} /> 테스트: 적·SAM·대공포 비무장 (배패 미적립)
                 </label>
               </div>` : `
-              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · ${isConquest ? '전장 4종 랜덤 · 리스폰 20초' : `지형 ${rules.terrain}`}${rules.testNoEnemyFire !== false ? ' · [테스트: 적 AI 비무장]' : ''}</div>`}
+              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · 세대 ${escHtml(rules.genLimit || 'ALL')} · 프리셋 ${escHtml(rules.presetLimit || 'ALL')}${rules.testNoEnemyFire !== false ? ' · [테스트: 적 AI 비무장]' : ''}</div>`}
 
             ${isFfa ? `
               <div class="mp-team-scroll">
@@ -3108,16 +3180,20 @@
             <div class="mp-ac-grid">
               ${acList.map((a) => {
                 const locked = !a.unlocked;
-                const rangeOk = isCostMode
+                const roomGenCap = rules.genLimit === '3G' ? 3.0 : rules.genLimit === '4G' ? 4.0 : rules.genLimit === '4.5G' ? 4.5 : rules.genLimit === '5G' ? 5.0 : 99;
+                const genLimitOk = a.gen <= roomGenCap + 0.001;
+                const rangeOk = genLimitOk && (isCostMode
                   ? (a.gen <= myMaxCost + 0.001)
-                  : (a.gen >= myRange[0] - 0.001 && a.gen <= myRange[1] + 0.001);
+                  : (a.gen >= myRange[0] - 0.001 && a.gen <= myRange[1] + 0.001));
                 const ok = !locked && rangeOk;
                 const selCls = a.key === MP_STATE.selectedAc ? 'sel' : '';
                 const tip = locked
                   ? '🔒 싱글 테크트리(또는 보스/배틀패스)에서 먼저 해금해야 멀티플레이에서 사용할 수 있습니다.'
-                  : isCostMode
-                    ? (rangeOk ? `선택 가능 (${a.gen.toFixed(1)} PT)` : `선택 시 아군 50점 코스트 초과 (최대 ${myMaxCost.toFixed(1)} PT)`)
-                    : (rangeOk ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외');
+                  : !genLimitOk
+                    ? `방 세대 제한(${rules.genLimit}) 초과`
+                    : isCostMode
+                      ? (rangeOk ? `선택 가능 (${a.gen.toFixed(1)} PT)` : `선택 시 아군 50점 코스트 초과 (최대 ${myMaxCost.toFixed(1)} PT)`)
+                      : (rangeOk ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외');
                 return `<div class="mp-ac-item ${selCls} ${ok ? '' : 'blocked'}" data-ac="${escHtml(a.key)}" title="${escHtml(tip)}">
                   <div class="mp-ac-item-top">
                     <span class="mp-ac-item-name">${locked ? '🔒 ' : ''}${escHtml(a.name)}</span>
@@ -3247,6 +3323,8 @@
       const terEl = document.getElementById('mp-rule-terrain');
       const botEl = document.getElementById('mp-rule-bot');
       const noFireEl = document.getElementById('mp-rule-nofire');
+      const genLimEl = document.getElementById('mp-rule-genlimit');
+      const preLimEl = document.getElementById('mp-rule-presetlimit');
       sendWs({
         type: 'room:update_rules',
         mode: mEl ? mEl.value : undefined,
@@ -3258,9 +3336,11 @@
         terrain: terEl ? terEl.value : undefined,
         botFill: botEl ? !!botEl.checked : undefined,
         testNoEnemyFire: noFireEl ? !!noFireEl.checked : undefined,
+        genLimit: genLimEl ? genLimEl.value : undefined,
+        presetLimit: preLimEl ? preLimEl.value : undefined,
       });
     };
-    ['mp-rule-mode', 'mp-rule-max', 'mp-rule-basehp', 'mp-rule-kills', 'mp-rule-tickets', 'mp-rule-dist', 'mp-rule-terrain', 'mp-rule-bot', 'mp-rule-nofire'].forEach((id) => {
+    ['mp-rule-mode', 'mp-rule-max', 'mp-rule-basehp', 'mp-rule-kills', 'mp-rule-tickets', 'mp-rule-dist', 'mp-rule-terrain', 'mp-rule-bot', 'mp-rule-nofire', 'mp-rule-genlimit', 'mp-rule-presetlimit'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', pushRules);
     });
@@ -3398,6 +3478,118 @@
         }
       });
     });
+
+    // 병과별 MVP 실기 시그니처 기동 캔버스 애니메이션 (4.5초마다 병과별 MVP 순환)
+    const mvpCanvas = document.getElementById('mp-mvp-canvas');
+    if (MP_STATE._mvpRaf) { cancelAnimationFrame(MP_STATE._mvpRaf); MP_STATE._mvpRaf = null; }
+    if (mvpCanvas && Array.isArray(MP_STATE._classMvps) && MP_STATE._classMvps.length) {
+      const mCtx = mvpCanvas.getContext('2d');
+      const mvps = MP_STATE._classMvps;
+      const startMs = performance.now();
+      const drawMvpFrame = (nowMs) => {
+        if (!document.body.contains(mvpCanvas) || !MP_STATE.open || !MP_STATE.matchResult) {
+          MP_STATE._mvpRaf = null;
+          return;
+        }
+        const elapsed = (nowMs - startMs) / 1000;
+        const idx = Math.floor(elapsed / 4.5) % mvps.length;
+        const t = (elapsed % 4.5) / 4.5; // 0..1
+        const cur = mvps[idx];
+        const Wc = mvpCanvas.width, Hc = mvpCanvas.height;
+        mCtx.clearRect(0, 0, Wc, Hc);
+        // Subtle horizon & tactical grid
+        mCtx.strokeStyle = 'rgba(85,216,255,0.12)';
+        mCtx.lineWidth = 1;
+        for (let y = 34; y < Hc; y += 34) { mCtx.beginPath(); mCtx.moveTo(0, y); mCtx.lineTo(Wc, y); mCtx.stroke(); }
+        for (let x = 52; x < Wc; x += 52) { mCtx.beginPath(); mCtx.moveTo(x, 0); mCtx.lineTo(x, Hc); mCtx.stroke(); }
+
+        const kind = cur.maneuver.kind;
+        const samplePt = (u) => {
+          const px = 45 + u * (Wc - 90);
+          let py = Hc * 0.56, ang = 0;
+          if (kind === 'PSM') {
+            // Pugachev Cobra / Kulbit high-AoA pitch loop
+            const loop = u > 0.32 && u < 0.72 ? Math.sin(((u - 0.32) / 0.40) * Math.PI) : 0;
+            py = Hc * 0.62 - loop * 58 - u * 18;
+            ang = u > 0.32 && u < 0.68 ? -((u - 0.32) / 0.36) * Math.PI * 1.15 : -0.06;
+          } else if (kind === 'VIFF') {
+            // Harrier VIFF hover stop & nose-up pivot
+            const hover = Math.sin(u * Math.PI);
+            py = Hc * 0.64 - hover * 42;
+            ang = -hover * 0.72;
+          } else if (kind === 'STRIKE') {
+            // Low-altitude pass then sharp break-away climb
+            py = u < 0.55 ? (Hc * 0.74 - u * 8) : (Hc * 0.70 - Math.pow((u - 0.55) / 0.45, 1.5) * 90);
+            ang = u < 0.55 ? -0.04 : -0.68 * ((u - 0.55) / 0.45);
+          } else {
+            // Victory high-G barrel roll & zoom climb
+            py = Hc * 0.62 - Math.sin(u * Math.PI * 2.5) * 26 - u * 30;
+            ang = -0.18 - Math.cos(u * Math.PI * 2.5) * 0.32;
+          }
+          return { x: px, y: py, ang };
+        };
+
+        // Draw ribbon trail
+        mCtx.save();
+        mCtx.strokeStyle = cur.col || '#55d8ff';
+        mCtx.lineWidth = 2.4;
+        mCtx.beginPath();
+        for (let s = 0; s <= 40; s++) {
+          const u = (s / 40) * t;
+          const pt = samplePt(u);
+          if (s === 0) mCtx.moveTo(pt.x, pt.y); else mCtx.lineTo(pt.x, pt.y);
+        }
+        mCtx.stroke();
+        // Flare salvo particles for STRIKE / PSM
+        if (kind === 'STRIKE' || kind === 'PSM') {
+          for (let f = 1; f <= 6; f++) {
+            const fu = Math.max(0, t - f * 0.065);
+            if (fu <= 0.05) continue;
+            const fp = samplePt(fu);
+            const drop = f * 7.5;
+            mCtx.fillStyle = `rgba(255,214,88,${Math.max(0.15, 1 - f * 0.14).toFixed(2)})`;
+            mCtx.beginPath(); mCtx.arc(fp.x - f * 3, fp.y + drop, 2.6, 0, Math.PI * 2); mCtx.fill();
+          }
+        }
+        // Draw MVP aircraft vector silhouette
+        const curPt = samplePt(t);
+        mCtx.translate(curPt.x, curPt.y);
+        mCtx.rotate(curPt.ang);
+        // Afterburner flame
+        mCtx.fillStyle = '#ff9e44';
+        mCtx.beginPath(); mCtx.moveTo(-14, -3); mCtx.lineTo(-27 - Math.sin(elapsed * 40) * 5, 0); mCtx.lineTo(-14, 3); mCtx.closePath(); mCtx.fill();
+        // Swept jet silhouette
+        mCtx.fillStyle = '#e8f7ff';
+        mCtx.strokeStyle = cur.col || '#55d8ff';
+        mCtx.lineWidth = 1.4;
+        mCtx.beginPath();
+        mCtx.moveTo(20, 0);
+        mCtx.lineTo(3, -5);
+        mCtx.lineTo(-8, -14);
+        mCtx.lineTo(-13, -12);
+        mCtx.lineTo(-9, -4);
+        mCtx.lineTo(-16, -6);
+        mCtx.lineTo(-16, 6);
+        mCtx.lineTo(-9, 4);
+        mCtx.lineTo(-13, 12);
+        mCtx.lineTo(-8, 14);
+        mCtx.lineTo(3, 5);
+        mCtx.closePath();
+        mCtx.fill(); mCtx.stroke();
+        mCtx.restore();
+
+        // Overlay caption
+        mCtx.fillStyle = cur.col || '#55d8ff';
+        mCtx.font = 'bold 12px monospace';
+        mCtx.fillText(`${cur.title}: ${cur.player.callsign} (${cur.player.aircraft.toUpperCase()})`, 12, 20);
+        mCtx.fillStyle = '#ffd858';
+        mCtx.font = '11px monospace';
+        mCtx.fillText(`✈ ${cur.maneuver.name} — ${cur.maneuver.desc}`, 12, Hc - 10);
+
+        MP_STATE._mvpRaf = requestAnimationFrame(drawMvpFrame);
+      };
+      MP_STATE._mvpRaf = requestAnimationFrame(drawMvpFrame);
+    }
   }
 
   window.openMultiplayerModal = function () {

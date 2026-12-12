@@ -1320,15 +1320,22 @@ function calcPlayerGunAimAssist(W, P) {
   if (!W || !P || P.kind !== 'player' || !P.alive || P.wsel !== 4) return null;
   const s = gunLeadSolution(W, P);
   if (!s || !s.inRange) return null;
-  const cfg = (typeof GUN_AIM_ASSIST !== 'undefined') ? GUN_AIM_ASSIST : { coneDeg: 4.2, maxDeflectDeg: 2.4, centerPull: 0.62 };
+  const baseCfg = (typeof GUN_AIM_ASSIST !== 'undefined') ? GUN_AIM_ASSIST : { coneDeg: 4.2, maxDeflectDeg: 2.4, centerPull: 0.62 };
+  const inDfm = !!(W.isMultiplayer && W.mpDfmState && W.mpDfmState.active);
+  const inRedLock = !!(inDfm && W.mpDfmState.redLock);
+  // 일반 비행: 소폭 강화 (×1.25) / DFM 활성: 대폭 강화 / DFM 레드 락: 최대 정밀 리드 유도
+  const coneDeg = inRedLock ? 11.5 : (inDfm ? 8.5 : baseCfg.coneDeg * 1.25);
+  const maxDeflectDeg = inRedLock ? 9.0 : (inDfm ? 6.2 : baseCfg.maxDeflectDeg * 1.25);
+  const centerPull = inRedLock ? 0.98 : (inDfm ? 0.92 : Math.min(0.88, baseCfg.centerPull * 1.18));
+  const maxBlend = inRedLock ? 0.98 : (inDfm ? 0.95 : 0.88);
   const errDeg = s.errDeg || 0;
-  if (errDeg > cfg.coneDeg) return { active: false, sol: s, deflectDeg: 0, coneDeg: cfg.coneDeg };
-  const edgeFrac = clamp(1 - errDeg / Math.max(0.1, cfg.coneDeg), 0, 1);
-  const smoothFactor = 0.35 + 0.65 * edgeFrac;
-  const deflectDeg = Math.min(cfg.maxDeflectDeg, errDeg * cfg.centerPull * smoothFactor);
-  const blend = errDeg > 1e-4 ? clamp(deflectDeg / errDeg, 0, 0.85) : 0;
+  if (errDeg > coneDeg) return { active: false, sol: s, deflectDeg: 0, coneDeg };
+  const edgeFrac = clamp(1 - errDeg / Math.max(0.1, coneDeg), 0, 1);
+  const smoothFactor = inDfm ? (0.55 + 0.45 * edgeFrac) : (0.40 + 0.60 * edgeFrac);
+  const deflectDeg = Math.min(maxDeflectDeg, errDeg * centerPull * smoothFactor);
+  const blend = errDeg > 1e-4 ? clamp(deflectDeg / errDeg, 0, maxBlend) : 0;
   const dir = blend > 1e-5 ? V.norm(V.add(V.mul(P.f, 1 - blend), V.mul(s.dir, blend))) : P.f.slice();
-  return { active: true, sol: s, dir, deflectDeg, coneDeg: cfg.coneDeg };
+  return { active: true, sol: s, dir, deflectDeg, coneDeg, inDfm, inRedLock };
 }
 
 function gunFire(W, a, dt, spread, dmg, rate) {
@@ -3811,25 +3818,52 @@ function stepMissile(W, m, dt) {
             else m.lost = true;
           } else {
             chaffSeduce(W, m, dir, doTick, w.fov);
-            // 재밍 여부 판정 (IEPWS는 위에서 이미 m.lost = true 처리되므로 여기서는 일반 ECM인 EA-18G/베리타스/ALQ-131만 HOJ 전환 대상)
+            // 실제 EW(재밍 번스루/RGPO) + 수동 HOJ(Home-on-Jam) 판정
             const isEnemyMsl = !(m.owner.kind === 'player' || m.owner.kind === 'wingman');
-            const ecmJammed = (w.seek === 'ARH' || w.seek === 'SARH') && (
-              (isEnemyMsl && inJamRange(W, m.pos)) ||
-              (m.orig && m.orig.alive && m.orig.ac && m.orig.ac.alq131 && V.dist(m.pos, m.orig.pos) <= (typeof ALQ131 !== 'undefined' ? ALQ131.range : 15000)) ||
-              (!isEnemyMsl && m.orig && m.orig.aesaJammed)
-            );
+            const isRadarSeek = (w.seek === 'ARH' || w.seek === 'SARH');
+            const jamSrc = isRadarSeek ? (isEnemyMsl ? findActiveJammerSource(W, m.pos, m.orig) : null) : null;
+            const aesaJammedEnemy = !isEnemyMsl && m.orig && m.orig.aesaJammed;
+            const ecmJammed = isRadarSeek && (!!jamSrc || aesaJammedEnemy) && !isIepwsActiveOn(m.orig);
+            const burnThroughR = calcBurnThroughRange(w, jamSrc);
             const distToTgtNow = V.dist(m.pos, m.tgt.pos);
-            // 번스루(Burn-through, 2.2km) 바깥에서 재밍 전파를 받으면 HOJ(Home-on-Jam) 모드로 작동하며, 재밍 전파가 비콘 역할을 하므로 도플러 노칭으로 락이 풀리지 않는다
-            m.hojMode = !!(ecmJammed && distToTgtNow > 2200 && !isIepwsActiveOn(m.orig));
+            const canHoj = missileSupportsHoj(w);
+            // EMCON 소등 카운터: 직전까지 HOJ로 재밍원을 역추적하다가 재밍이 꺼지면 번스루 바깥에서 즉시 락 상실!
+            if (m.wasHojMode && !ecmJammed && distToTgtNow > burnThroughR) {
+              m.hojMode = false;
+              m.wasHojMode = false;
+              m.hojTgt = null;
+              m.lost = true;
+            } else if (ecmJammed && distToTgtNow > burnThroughR) {
+              if (canHoj) {
+                m.hojMode = true;
+                m.wasHojMode = true;
+                // HOJ는 실제 재밍 전파를 쏘는 기체(예: 호위 EA-18G)로 방위각을 직접 역추적(시야 48° 이내)
+                if (jamSrc && jamSrc.ent && jamSrc.ent.alive && V.angle(V.sub(jamSrc.pos, m.pos), dir) < 48 * D2R) {
+                  m.hojTgt = jamSrc.ent;
+                  m.tgt = jamSrc.ent;
+                }
+              } else {
+                // 구형 SARH 등 HOJ 미지원 미사일: RGPO(거리게이트 이탈) 및 각도 기만으로 락 붕괴 + 채프 기만 급증
+                m.hojMode = false;
+                if (doTick && rnd() < 0.18) m.lost = true;
+              }
+            } else {
+              // 번스루(Burn-through) 이내 진입: 능동/반능동 레이더가 재밍을 뚫고 정상 정밀 추적으로 복귀
+              m.hojMode = false;
+              m.hojTgt = null;
+            }
             // PITBULL도 노칭 가능 (단, HOJ 모드에서는 재밍 전파 방위각을 직접 역추적하므로 노칭 면제)
-            if (doTick && m.tgt.kind && !m.hojMode) {
+            if (!m.lost && doTick && m.tgt.kind && !m.hojMode) {
               const rrp = V.dot(m.tgt.vel, V.norm(V.sub(m.tgt.pos, m.pos)));
               m.zeroP = Math.abs(rrp) < 5 ? (m.zeroP || 0) + 0.1 : 0;
               const sigNotchP = !!(m.tgt && m.tgt.sig && m.tgt.sig.active && m.tgt.sig.dopplerNotch);
               const notchP = notchProb(rrp) * NOTCH.probMul + (sigNotchP ? 0.24 : 0);
               if (rnd() < notchP || m.zeroP >= NOTCH.holdT) m.lost = true;
             }
-            if (!m.lost) { tp = m.tgt.pos; tv = m.tgt.vel; ta = m.tgt.acc || ZERO; }
+            if (!m.lost) {
+              const trackEnt = (m.hojMode && m.hojTgt && m.hojTgt.alive) ? m.hojTgt : m.tgt;
+              tp = trackEnt.pos; tv = trackEnt.vel; ta = trackEnt.acc || ZERO;
+            }
           }
         }
       }
@@ -3871,15 +3905,9 @@ function stepMissile(W, m, dt) {
   if (tp) {
     const isRadarMsl = (w.seek === 'ARH' || w.seek === 'SARH');
     const isEnemyMsl = !(m.owner.kind === 'player' || m.owner.kind === 'wingman');
-    const inEcm = isRadarMsl && (
-      (isEnemyMsl && inJamRange(W, m.pos)) ||
-      (m.orig && m.orig.alive && m.orig.ac && m.orig.ac.alq131 && V.dist(m.pos, m.orig.pos) <= (typeof ALQ131 !== 'undefined' ? ALQ131.range : 15000))
-    );
-    const dCurr = V.dist(m.pos, tp);
-    const useHoj = isRadarMsl && inEcm && dCurr > 2200 && !isIepwsActiveOn(m.orig);
-    m.hojMode = useHoj;
+    const useHoj = !!(isRadarMsl && m.hojMode && !isIepwsActiveOn(m.orig));
 
-    const effTp = isRadarMsl ? applyMultipathOffset(m, tp, m.tgt || m.orig) : tp;
+    const effTp = isRadarMsl ? applyMultipathOffset(m, tp, (useHoj && m.hojTgt) || m.tgt || m.orig) : tp;
     if (m.reattacking) {
       // QAAM 재선회 추격 기동: 표적 방향으로 최대 횡가속(TVC/공력 G한계)을 인가해 180° 급선회 복귀
       const toT = V.norm(V.sub(effTp, m.pos));
@@ -3889,8 +3917,11 @@ function stepMissile(W, m, dt) {
         : (Math.abs(dir[1]) < 0.9 ? V.norm(V.cross(dir, [0, 1, 0])) : [1, 0, 0]);
       a = V.mul(turnAxis, m.curGmax * G0);
     } else if (useHoj) {
-      // HOJ: 거리·폐쇄속도·표적가속도 없이 오직 시선 단위벡터 각도 변화율(LOS Rate)에만 비례하는 순수 비례항법(Angle-Only Pure PN)
-      a = guideHoj(m, effTp, w.apnN || 4, dt);
+      // HOJ: 거리·폐쇄속도 미상 수동 방위 추적(0.68x 기동 효율 + 각도 지터) -> 고속 횡기동으로 회피 여지 증가, EW 소등 시 락 해제
+      a = V.mul(guideHoj(m, effTp, w.apnN || 4, dt), 0.68);
+      if (isEnemyMsl && (m.hojTgt === W.player || m.tgt === W.player)) {
+        W.playerHojThreat = true;
+      }
     } else {
       // TPNG: 폐쇄속도(Vc)와 시선각 변화율(Ω), 시선 법선(Rh) 기반 참비례항법
       a = guide(m, effTp, tv, ta, w.apnN || 4, w.guid === 'APN');
@@ -4021,30 +4052,78 @@ function chaffSeduce(W, m, dir, doTick, fov) {
   const fd = fov == null ? 40 : fov;
   const T = m.tgt, rel = V.sub(T.pos, m.pos), rr = rangeRate(m.pos, m.vel, T.pos, T.vel);
   const g6EwChaff = (T && T.kind === 'player' && T.gen6Trait && T.gen6Trait.mods && T.gen6Trait.mods.jamMul) ? T.gen6Trait.mods.jamMul : 1.0;
-  const jamMul = (inJamRange(W, m.pos) ? ((m.owner && (m.owner.kind === 'player' || m.owner.kind === 'wingman')) ? JAM.allyChaffMul : JAM.enemyChaffMul) : 1) * g6EwChaff;   // EA-18G 재밍 + 6세대 EW 재밍 보정
+  const inJam = inJamRange(W, m.pos);
+  const nonHojRgpoMul = (inJam && !(m.owner && (m.owner.kind === 'player' || m.owner.kind === 'wingman')) && !missileSupportsHoj(m.w)) ? 2.8 : 1.0;
+  const jamMul = (inJam ? ((m.owner && (m.owner.kind === 'player' || m.owner.kind === 'wingman')) ? JAM.allyChaffMul : JAM.enemyChaffMul) : 1) * g6EwChaff * nonHojRgpoMul;   // EA-18G 재밍 + RGPO 비-HOJ 기만 + 6세대 EW 보정
   for (const d of W.decoys) if (d.alive && d.type === 'chaff' && V.dist(d.pos, T.pos) < 800 && V.angle(V.sub(d.pos, m.pos), dir) < fd * D2R) {
     if (V.angle(V.sub(d.pos, m.pos), rel) < 10 * D2R && rnd() < (0.02 + (Math.abs(rr) < 60 ? 0.12 : 0)) * (T.kind === 'player' ? CHAFF.player : CHAFF.enemy) * ((m.w && m.w.chaffMul) || 1) * jamMul) { m.tgt = d; return; }
   }
 }
 
-function inJamRange(W, pos) {
-  if (W.player && W.player.alive && W.player.jamT > 0 && V.dist(pos, W.player.pos) <= JAM.range) return true;
+function findActiveJammerSource(W, pos, origTgt) {
+  let best = null;
+  let bestDist = Infinity;
+  const checkCand = (ent, range, burnThrough, isEscort) => {
+    if (!ent || !ent.alive || !ent.pos) return;
+    const d = V.dist(pos, ent.pos);
+    if (d <= range && d < bestDist) {
+      bestDist = d;
+      best = { ent, pos: ent.pos, dist: d, range, burnThrough, isEscort };
+    }
+  };
+  if (W.player && W.player.alive && W.player.jamT > 0) {
+    checkCand(W.player, JAM.range, 4600, true);
+  }
   if (W.wingmen && W.wingmen.length) {
     for (const w of W.wingmen) {
-      if (w.alive && w.hasJamAura && V.dist(pos, w.pos) <= JAM.range) return true;
+      if (w.alive && (w.hasJamAura || w.ewJamming)) checkCand(w, JAM.range, 4600, true);
     }
+  }
+  if (origTgt && origTgt.alive && origTgt.ac && origTgt.ac.alq131) {
+    const r = (typeof ALQ131 !== 'undefined' ? ALQ131.range : 15000);
+    checkCand(origTgt, r, 2600, false);
+  }
+  return best;
+}
+
+function missileSupportsHoj(w) {
+  if (!w) return false;
+  if (w.seek === 'ARH') return true;
+  if (w.seek === 'SARH') {
+    const nm = String(w.name || '').toUpperCase();
+    // Only late-gen monopulse SARH (AIM-7M/P, R-27ER) support passive HOJ; early SARH suffers RGPO lock break
+    return nm.includes('7M') || nm.includes('7P') || nm.includes('27ER') || !!w.hojCapable;
   }
   return false;
 }
 
+function calcBurnThroughRange(w, jamSrc) {
+  const baseBt = (jamSrc && jamSrc.burnThrough) || 3200;
+  // Modern AESA / dual-mode ARH seekers burn through jamming slightly further out
+  const isModernAesa = !!(w && (w.dualPulse || w.ductedRocket || (w.chaffMul != null && w.chaffMul <= 0.45)));
+  return isModernAesa ? Math.round(baseBt * 0.78) : baseBt;
+}
+
+function inJamRange(W, pos) {
+  return !!findActiveJammerSource(W, pos, null);
+}
+
 function toggleJam(W) {
   const P = W.player; if (!P.alive || !P.ac.hasJammer) { if (P.alive) msg(W, '재밍 포드 없음', 1.5); return; }
-  if (P.jamT > 0) { msg(W, '재밍 포드 이미 작동 중 (' + P.jamT.toFixed(0) + 's)', 1.2); return; }
+  if (P.jamT > 0) {
+    // Allow tactical EMCON shutoff to immediately break incoming HOJ missile lock!
+    P.jamT = 0;
+    call(W, 'ECM STANDBY (EW 소등)', '#9fc8ba');
+    msg(W, '재밍 포드 즉시 소등 — HOJ 역추적 미사일 방위 락온 차단!', 2.4);
+    if (typeof beep === 'function') beep(420, 0.08, 0.03);
+    return;
+  }
   if (!P.jamReady) P.jamReady = Array(JAM.charges).fill(0);
   const k = P.jamReady.findIndex((r) => W.t >= r);
   if (k < 0) { msg(W, '재밍 포드 재충전 중 (' + (Math.min(...P.jamReady) - W.t).toFixed(0) + 's)', 1.5); return; }
   P.jamReady[k] = W.t + JAM.cooldown; P.jamT = JAM.duration;
-  call(W, 'JAMMING ACTIVE', '#8f8'); msg(W, '재밍 포드 작동 - ' + JAM.duration + 's간 반경 ' + (JAM.range / 1000) + 'km 교란', 3);
+  call(W, 'JAMMING ACTIVE (EW ON)', '#8f8');
+  msg(W, '재밍 포드 가동 — ' + JAM.duration + 's간 반경 ' + (JAM.range / 1000) + 'km 전자전 교란 (HOJ 접근 시 [J]로 즉시 소등)', 3.2);
 }
 
 function stepBullet(W, b, dt) {
@@ -4667,7 +4746,8 @@ function stepWorld(W, inp) {
   stepCamShake(W, dt);
   if (typeof stepRadio === 'function') stepRadio(W, dt);
   if (W.over && W.over !== 'CLEAR') {
-    for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt); W.missiles = W.missiles.filter((m) => m.alive);
+    W.playerHojThreat = false;
+  for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt); W.missiles = W.missiles.filter((m) => m.alive);
     for (const b of W.bombs) if (b.alive) stepBomb(W, b, dt); W.bombs = W.bombs.filter((b) => b.alive);
     for (const a of (W.sdbs || [])) if (a.alive) stepSdbBomb(W, a, dt); if (W.sdbs) W.sdbs = W.sdbs.filter((a) => a.alive);
     stepTacticalNukeWave(W, dt);
@@ -4784,6 +4864,7 @@ function stepWorld(W, inp) {
       killAc(W, w, wCause);
     }
   }
+  W.playerHojThreat = false;
   for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt);
   for (const b of W.bullets) if (b.alive) stepBullet(W, b, dt);
   for (const d of W.decoys) if (d.alive) stepDecoy(d, dt);
@@ -4888,6 +4969,30 @@ function stepWorld(W, inp) {
     const asmLockedOut = !!(W.mpAsmTurnSeq && W.mpAsmLockedOutTurn === W.mpAsmTurnSeq);
     const asmEligible = !!roleProf.canAsm && !asmLockedOut;
     const dirFromBase = W.mpTeam === 'BLUE' ? 1 : -1;
+    // Helper for Ace Combat-style special action bonus score popups
+    const pushMpBonus = (label, pts, col) => {
+      if (!W.mpBonusPopups) W.mpBonusPopups = [];
+      W.mpBonusPopups.push({ label, pts, col: col || '#ffd24a', t: 0, dur: 2.6 });
+      if (W.mpBonusPopups.length > 5) W.mpBonusPopups.shift();
+      W.mpBonusScoreTotal = (W.mpBonusScoreTotal || 0) + (pts || 0);
+    };
+    if (W.mpBonusPopups && W.mpBonusPopups.length) {
+      for (const bp of W.mpBonusPopups) bp.t += dt;
+      W.mpBonusPopups = W.mpBonusPopups.filter((bp) => bp.t < bp.dur);
+    }
+    // Tick Attack 30s DFM Immunity & Bomber 6s Emergency Escape Speed Boost
+    W.mpDfmImmuneT = Math.max(0, (W.mpDfmImmuneT || 0) - dt);
+    if (W.mpBomberBoostT > 0) {
+      W.mpBomberBoostT = Math.max(0, W.mpBomberBoostT - dt);
+      if (P.alive && P.vel) {
+        const bSpd = V.len(P.vel);
+        const bCap = Math.max(330, ((P.ac && P.ac.vMax) ? P.ac.vMax * 1.38 : 420));
+        if (bSpd > 1 && bSpd < bCap) {
+          P.vel = V.mul(V.mul(P.vel, 1 / bSpd), Math.min(bCap, bSpd + 135 * dt));
+        }
+      }
+    }
+
     const prevAsm = W.mpAsmState || { active: false, gatesPassed: 0, passedMask: 0, tracerT: 0, boostFloorSpd: 0, boostKt: 0, boostConsumed: false };
     let asmActive = false;
     let inCorridorBox = false;
@@ -4897,14 +5002,21 @@ function stepWorld(W, inp) {
     let boostFloorSpd = prevAsm.boostFloorSpd || 0;
     let boostKt = prevAsm.boostKt || 0;
     let boostConsumed = !!prevAsm.boostConsumed;
-    const ASM_GATE_BOOST_MPS = 25 / 1.94384; // +25kt forced speed boost per gate passed
-    const ASM_SLALOM_GATES = [
-      { dz: 14500, xOff: 0, y: 1050 },
-      { dz: 11400, xOff: 1050, y: 820 },
-      { dz: 8300, xOff: -1050, y: 620 },
-      { dz: 5200, xOff: 900, y: 440 },
-      { dz: 2100, xOff: 0, y: 280 },
+    // Proportional ASM speed boost based on each aircraft's top speed (vMax)
+    const acVMax = (P.ac && P.ac.vMax) ? P.ac.vMax : 380;
+    const ASM_GATE_BOOST_MPS = clamp(acVMax * 0.042, 6.2, 16.5); // ~12kt (A-10) ~ +32kt (high-speed interceptors)
+    const ASM_GATE_BOOST_KT = Math.round(ASM_GATE_BOOST_MPS * 1.94384);
+    // Dynamic S-Curve ASM routes that rotate every ASM turn/window
+    const ASM_ROUTE_VARIANTS = [
+      { name: 'ALPHA S-SLALOM', gates: [{ dz: 14500, xOff: 0, y: 1050 }, { dz: 11400, xOff: 1050, y: 820 }, { dz: 8300, xOff: -1050, y: 620 }, { dz: 5200, xOff: 900, y: 440 }, { dz: 2100, xOff: 0, y: 280 }] },
+      { name: 'BRAVO INV-SLALOM', gates: [{ dz: 14500, xOff: 0, y: 1050 }, { dz: 11400, xOff: -1100, y: 820 }, { dz: 8300, xOff: 1050, y: 620 }, { dz: 5200, xOff: -900, y: 440 }, { dz: 2100, xOff: 0, y: 280 }] },
+      { name: 'CHARLIE WIDE-HOOK', gates: [{ dz: 14500, xOff: -700, y: 1080 }, { dz: 11400, xOff: 1250, y: 840 }, { dz: 8300, xOff: 850, y: 630 }, { dz: 5200, xOff: -1050, y: 450 }, { dz: 2100, xOff: 0, y: 280 }] },
+      { name: 'DELTA DOUBLE-CHICANE', gates: [{ dz: 14500, xOff: 800, y: 1060 }, { dz: 11400, xOff: -950, y: 830 }, { dz: 8300, xOff: 1150, y: 620 }, { dz: 5200, xOff: -800, y: 440 }, { dz: 2100, xOff: 0, y: 280 }] },
+      { name: 'ECHO DEEP-FLANK', gates: [{ dz: 14500, xOff: -900, y: 1080 }, { dz: 11400, xOff: -1200, y: 840 }, { dz: 8300, xOff: 950, y: 620 }, { dz: 5200, xOff: 850, y: 440 }, { dz: 2100, xOff: 0, y: 280 }] },
     ];
+    const routeSeed = ((W.mpAsmTurnSeq || 1) + (W.mpRoomId ? W.mpRoomId.charCodeAt(0) : 0)) % ASM_ROUTE_VARIANTS.length;
+    const activeRoute = ASM_ROUTE_VARIANTS[Math.abs(routeSeed) % ASM_ROUTE_VARIANTS.length];
+    const ASM_SLALOM_GATES = activeRoute.gates;
     const getAsmSlalomCenterX = (dzAlongVal) => {
       if (dzAlongVal >= ASM_SLALOM_GATES[0].dz) return ASM_SLALOM_GATES[0].xOff * dirFromBase;
       const last = ASM_SLALOM_GATES[ASM_SLALOM_GATES.length - 1];
@@ -4946,12 +5058,12 @@ function stepWorld(W, inp) {
               W.camShake = Math.max(W.camShake || 0, 0.55 + gatesPassed * 0.08);
               W.camShakeT = 0.20; W.camShakeDur = 0.20;
               if (typeof beep === 'function') beep(560 + gatesPassed * 95, 0.07, 0.03);
-              // Forced +25kt speed boost per gate passed (maintained until weapon release)
+              // Forced speed boost proportional to aircraft vMax per gate passed (maintained until weapon release)
               if (!boostConsumed) {
-                const maxCap = (P.ac && P.ac.vMax ? P.ac.vMax * 1.32 : 760);
+                const maxCap = acVMax * 1.18;
                 const baseFloor = boostFloorSpd > 0 ? boostFloorSpd : Math.max(curSpd, roleProf.minAsmSpd);
                 boostFloorSpd = Math.min(maxCap, baseFloor + ASM_GATE_BOOST_MPS);
-                boostKt = Math.min(125, boostKt + 25);
+                boostKt = Math.min(ASM_GATE_BOOST_KT * 5, boostKt + ASM_GATE_BOOST_KT);
                 if (P.vel && curSpd > 1) {
                   const boostedSpd = Math.min(maxCap, curSpd + ASM_GATE_BOOST_MPS);
                   const dirV = V.mul(P.vel, 1 / curSpd);
@@ -5033,6 +5145,8 @@ function stepWorld(W, inp) {
       progress: asmProgress,
       gatesPassed,
       passedMask,
+      gates: ASM_SLALOM_GATES,
+      routeName: activeRoute.name,
       boostFloorSpd,
       boostKt,
       boostConsumed,
@@ -5112,10 +5226,27 @@ function stepWorld(W, inp) {
         P.w[1] += clamp(V.dot(toAtk, P.r) * 3.5, -1.8, 1.8) * dt * 2.6;
       }
       if (counterExec.t <= 0) {
-        // Role reversal complete: IMMEDIATELY force CRA (DFM lock) onto the overshot attacker!
-        if (counterExec.attacker && counterExec.attacker.alive) {
+        // Role-specific Counter Maneuver payoff:
+        // - ATTACK: 30s DFM Immunity
+        // - BOMBER / LINDWURM: 6s massive Emergency Escape Speed Boost
+        // - FIGHTER / MULTIROLE / STRIKE / SPECIAL: Immediate Forced CRA (DFM lock) on overshot enemy!
+        if (roleProf.role === 'ATTACK') {
+          W.mpDfmImmuneT = 30.0;
+          pushMpBonus('🛡 공격기 카운터 이탈 · 30초 DFM 면역', 100, '#7dff8a');
+          call(W, '🛡 DFM 반격 성공! 30초간 DFM 면역 활성화!', '#7dff8a');
+        } else if (roleProf.role === 'BOMBER' || roleProf.role === 'LINDWURM') {
+          W.mpBomberBoostT = 6.0;
+          if (P.vel) {
+            const bSpd = V.len(P.vel);
+            const bTarget = Math.max(bSpd + 60, acVMax * 1.38);
+            if (bSpd > 1) P.vel = V.mul(V.mul(P.vel, 1 / bSpd), bTarget);
+          }
+          pushMpBonus('🚀 폭격기 긴급 이탈 부스트', 100, '#ffd24a');
+          call(W, '🚀 폭격기 긴급 이탈 부스트! 고속 이탈 개시!', '#ffd24a');
+        } else if (counterExec.attacker && counterExec.attacker.alive) {
           autoEngageDfmTgt = counterExec.attacker;
           autoEngageManeuverName = mv.name || 'COUNTER';
+          pushMpBonus(`⚡ ${mv.name || 'COUNTER'} · 강제 CRA 역전`, 100, '#38e8ff');
         }
         counterExec = null;
       }
@@ -5124,7 +5255,7 @@ function stepWorld(W, inp) {
     }
 
     let threatAttacker = null, threatDist = Infinity;
-    if (P.alive && !counterExec) {
+    if (P.alive && !counterExec && !(W.mpDfmImmuneT > 0)) {
       for (const e of (W.escorts || [])) {
         if (!e.alive || !e.pos) continue;
         const eToP = V.sub(P.pos, e.pos);
@@ -5270,6 +5401,7 @@ function stepWorld(W, inp) {
         dfmTgt.asmActive = false;
         dfmTgt.mpAsmLockedOutTurn = true;
         dfmTgt.mpAsmPullUpT = 999;
+        pushMpBonus('⚡ ASM 강제 차단 (턴 봉쇄)', 150, '#7dff8a');
         if (typeof beep === 'function') beep(1180, 0.12, 0.05);
         call(W, `⚡ ASM 강제 차단! ${dfmTgt.callsign || '적기'} 중첩 소멸 · 이번 턴 ASM 사용 불가!`, '#7dff8a');
       }

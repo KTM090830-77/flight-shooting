@@ -655,6 +655,43 @@ function drawMap(ctx, W, view) {
     ctx.beginPath(); ctx.moveTo(0, gz); ctx.lineTo(VW, gz); ctx.stroke();
   }
 
+  // 멀티플레이 공방전: 전술 지도(M) 전용 동적 S자 ASM 침투 경로 & 5개 게이트 표시 (매 ASM 턴마다 경로 변경)
+  if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && W.mpAsmState && W.mpAsmState.unlocked && W.mpAsmState.targetPos && Array.isArray(W.mpAsmState.gates)) {
+    const tp = W.mpAsmState.targetPos;
+    const dirZ = W.mpAsmState.dirFromBase || 1;
+    const gates = W.mpAsmState.gates;
+    const passedMask = W.mpAsmState.passedMask || 0;
+    const lockedOut = !!W.mpAsmState.lockedOut;
+    ctx.save();
+    ctx.strokeStyle = lockedOut ? 'rgba(255, 77, 90, 0.65)' : (W.mpAsmState.active ? '#7dff8a' : '#f59e0b');
+    ctx.lineWidth = W.mpAsmState.active ? 3.2 : 2.2;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath();
+    for (let gi = 0; gi < gates.length; gi++) {
+      const g = gates[gi];
+      const [mx, my] = toMap(tp[0] + g.xOff * dirZ, tp[2] + dirZ * g.dz);
+      if (gi === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
+    }
+    const [bx, by] = toMap(tp[0], tp[2]);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let gi = 0; gi < gates.length; gi++) {
+      const g = gates[gi];
+      const [mx, my] = toMap(tp[0] + g.xOff * dirZ, tp[2] + dirZ * g.dz);
+      const passed = !!(passedMask & (1 << gi));
+      ctx.fillStyle = passed ? 'rgba(85,216,255,0.28)' : (lockedOut ? 'rgba(255,77,90,0.22)' : 'rgba(245,158,11,0.25)');
+      ctx.strokeStyle = passed ? '#55d8ff' : (lockedOut ? '#ff4d5a' : '#ffd24a');
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mx, my, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      txt(ctx, `${gi + 1}`, mx, my + 4, '#ffffff', 'center', 10);
+      if (gi === 0) {
+        txt(ctx, `⚡ ASM [${W.mpAsmState.routeName || 'SLALOM'}]${lockedOut ? ' (이번 턴 봉쇄됨)' : ' 진입점'}`, mx, my - 14, lockedOut ? '#ff8890' : '#ffd24a', 'center', 11);
+      }
+    }
+    ctx.restore();
+  }
+
   // 미션 5 에이스전(Su-35S / F-22A) 후방 15km 아군 대공포대 안전 퇴각 라인 표시
   if (W.mission === 6 && W.phase === 'ACE' && W.aceKey && W.aceKey !== 'su57') {
     const escZ = MISSION4.aceEscapeZ != null ? MISSION4.aceEscapeZ : (MISSION4.entryDist - 300 - 15000);
@@ -2771,6 +2808,29 @@ function drawMpMatchHud(ctx, W, P) {
       txt(ctx, `⚡ STRIKE WINDOW ${swMin}:${swRem} · ${isOurs ? '적 본진 ASM 총공격 개방!' : '적군 본진 타격 경보 — 방어 집중!'}`, VW / 2, swY + 17, swCol, 'center', 11);
     }
 
+    // 리스폰 대기 중 아군 관전 HUD 배지 (DFM/ASM 우선 관전)
+    if (W.isMultiplayer && !P.alive && W.mpSpectateTarget && W.mpSpectateTarget.alive) {
+      const sp = W.mpSpectateTarget;
+      const modeTag = (sp.asmActive || sp.mpAsmActive) ? ' · ⚡ ASM 침투 중' : (sp.dfmActive || sp.mpAiDfmActive) ? ' · 🎯 DFM 교전 중' : ' · 편대 비행 중';
+      const sw = 420, sh = 30;
+      drawChamferBox(ctx, VW / 2 - sw / 2, VH - 68, sw, sh, 'rgba(6, 18, 28, 0.88)', '#55d8ff', 5, 1.5);
+      txt(ctx, `🎥 아군 관전: ${sp.callsign || 'ALLY'}${modeTag}`, VW / 2, VH - 49, '#8ee8ff', 'center', 11.5);
+    }
+
+    // 실제 EW 재밍 / HOJ 역추적 미사일 경고 배너
+    if (P.alive && W.playerHojThreat) {
+      const pulse = Math.sin(W.t * 16) > 0;
+      const hw = 430, hh = 30;
+      const hx = VW / 2 - hw / 2, hy = Math.max(82, VH * 0.145);
+      drawChamferBox(ctx, hx, hy, hw, hh, pulse ? 'rgba(64, 8, 14, 0.92)' : 'rgba(34, 8, 12, 0.86)', '#ff3844', 5, 1.8);
+      txt(ctx, '⚠ HOJ 역추적 미사일 접근! [J] 재밍 소등으로 락 해제!', VW / 2, hy + 19, '#ff8890', 'center', 11.5);
+    } else if (P.alive && P.jamT > 0) {
+      const jw = 340, jh = 24;
+      const jx = VW / 2 - jw / 2, jy = Math.max(82, VH * 0.145);
+      drawChamferBox(ctx, jx, jy, jw, jh, 'rgba(8, 28, 24, 0.80)', '#55f0b5', 4, 1.2);
+      txt(ctx, `📡 EW 재밍 가동 중 (${P.jamT.toFixed(0)}s) · 번스루 4.6km · [J] 소등`, VW / 2, jy + 16, '#8ff7cf', 'center', 10.5);
+    }
+
     // ASM 고속 저공 침투 루트 진입 HUD 표시 (최소 속도 + 5단계 게이트 콤보 + EW 엄호 + 스피드라인)
     if (P.alive && W.mpAsmState && W.mpAsmState.active) {
       const asm = W.mpAsmState;
@@ -2806,6 +2866,48 @@ function drawMpMatchHud(ctx, W, P) {
       const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
       drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(32, 16, 4, 0.84)', '#fb923c', 5, 1.4);
       txt(ctx, `⚡ ASM 가속 필요 (${asm.curSpdKt}kt / 필요 ${asm.minSpdKt}kt 이상)`, VW / 2, ay + 18, '#fdba74', 'center', 11);
+    }
+
+    // 특수 행동 보너스 점수 팝업 (에이스 컴뱃 스타일)
+    if (W.mpBonusPopups && W.mpBonusPopups.length) {
+      let by = Math.max(118, VH * 0.195);
+      for (const bp of W.mpBonusPopups) {
+        const alpha = clamp(1 - Math.max(0, bp.t - (bp.dur - 0.55)) / 0.55, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const bw = 310, bh = 26;
+        drawChamferBox(ctx, VW - bw - 18, by, bw, bh, 'rgba(10, 20, 16, 0.86)', bp.col || '#ffd24a', 4, 1.4);
+        txt(ctx, `${bp.label}  +${bp.pts} PT`, VW - bw / 2 - 18, by + 17, bp.col || '#ffd24a', 'center', 11);
+        ctx.restore();
+        by += 32;
+      }
+    }
+
+    // DFM 반격 조건 게이지 · 공격기 30초 DFM 면역 · 폭격기 긴급 이탈 부스트 시각화
+    if (P.alive && (W.mpDfmImmuneT > 0 || W.mpBomberBoostT > 0 || (W.mpDfmThreat && (W.mpDfmThreat.active || W.mpDfmThreat.counterCd > 0)))) {
+      const gx = VW / 2 - 175, gy = VH * 0.815, gw = 350, gh = 34;
+      if (W.mpDfmImmuneT > 0) {
+        drawChamferBox(ctx, gx, gy, gw, 26, 'rgba(8, 34, 20, 0.86)', '#7dff8a', 4, 1.5);
+        txt(ctx, `🛡 DFM 면역 활성 (${W.mpDfmImmuneT.toFixed(1)}s) — 적기 DFM 진입 불가`, VW / 2, gy + 17, '#7dff8a', 'center', 11);
+      } else if (W.mpBomberBoostT > 0) {
+        drawChamferBox(ctx, gx, gy, gw, 26, 'rgba(38, 24, 6, 0.88)', '#ffd24a', 4, 1.5);
+        txt(ctx, `🚀 폭격기 긴급 이탈 부스트 (${W.mpBomberBoostT.toFixed(1)}s) — 고속 이탈!`, VW / 2, gy + 17, '#ffd24a', 'center', 11);
+      } else if (W.mpDfmThreat) {
+        const th = W.mpDfmThreat;
+        const pct = th.counterCd > 0 ? clamp(1 - th.counterCd / 8.0, 0, 1) : clamp((th.threatT || 0) / 0.85, 0, 1);
+        const col = th.counterReady ? '#ffea55' : (th.counterCd > 0 ? '#7d9b94' : '#ff6b7a');
+        drawChamferBox(ctx, gx, gy, gw, gh, 'rgba(16, 12, 16, 0.84)', col, 4, 1.3);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(gx + 10, gy + 22, gw - 20, 6);
+        ctx.fillStyle = col;
+        ctx.fillRect(gx + 10, gy + 22, Math.round((gw - 20) * pct), 6);
+        const statusTxt = th.counterReady
+          ? `⚡ 반격 준비 완료! [Space+B / Shift+Space] (${th.maneuverName})`
+          : th.counterCd > 0
+            ? `반격 재충전 중 (${th.counterCd.toFixed(1)}s)`
+            : `후방 피추격 ${Math.round(th.dist || 0)}m · 반격 게이지 ${Math.round(pct * 100)}% (≤1250m 필요)`;
+        txt(ctx, statusTxt, VW / 2, gy + 15, col, 'center', 10.5);
+      }
     }
 
     // Hard-DFM 진입 가능 안내 ([Space+B / Shift+Space] 수동 진입)

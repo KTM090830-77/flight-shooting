@@ -17,6 +17,8 @@ const DEFAULT_RULES = {
   terrain: 'FLAT',       // FLAT, MOUNTAIN, CANYON
   botFill: false,
   testNoEnemyFire: true, // 테스트용: 적 AI 미사일/무장 발사 억제
+  genLimit: 'ALL',       // ALL, 3G, 4G, 4.5G, 5G
+  presetLimit: 'ALL',    // ALL, WVR, BVR, CONQUEST
   baseMaxHp: 12000,      // CAPITAL_CONQUEST HQ HP per side
 };
 
@@ -348,12 +350,18 @@ function validateGenerationBalance(playersList, mode, rules) {
       const g = roundHalf(resolveAircraftGen(ac, p.gen));
       if (g > 0) roomHumanMaxGen = roomHumanMaxGen == null ? g : Math.max(roomHumanMaxGen, g);
     }
-    const botTierCap = roomHumanMaxGen == null
+    const genLimitMax = (rules && rules.genLimit === '3G') ? 3.0
+      : (rules && rules.genLimit === '4G') ? 4.0
+      : (rules && rules.genLimit === '4.5G') ? 4.5
+      : (rules && rules.genLimit === '5G') ? 5.0
+      : 5.0;
+    const rawBotTierCap = roomHumanMaxGen == null
       ? 4.0
       : roomHumanMaxGen < 3.75 ? 3.0
       : roomHumanMaxGen < 4.35 ? 4.0
       : roomHumanMaxGen < 4.85 ? 4.5
       : 5.0;
+    const botTierCap = Math.min(rawBotTierCap, genLimitMax);
 
     const buildTeamSummary = (side, list) => {
       let humanCost = 0;
@@ -1988,6 +1996,8 @@ function createMultiplayerEngine(engineOpts = {}) {
               terrain: ['FLAT', 'MOUNTAIN', 'CANYON'].includes(msg.terrain) ? msg.terrain : 'FLAT',
               botFill: msg.botFill != null ? !!msg.botFill : isConquest,
               testNoEnemyFire: msg.testNoEnemyFire != null ? !!msg.testNoEnemyFire : DEFAULT_RULES.testNoEnemyFire,
+              genLimit: ['ALL', '3G', '4G', '4.5G', '5G'].includes(msg.genLimit) ? msg.genLimit : 'ALL',
+              presetLimit: ['ALL', 'WVR', 'BVR', 'CONQUEST'].includes(msg.presetLimit) ? msg.presetLimit : 'ALL',
               baseMaxHp: clamp(msg.baseMaxHp || DEFAULT_RULES.baseMaxHp, 4000, 40000),
             },
             players: new Map(),
@@ -2166,6 +2176,8 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (['FLAT', 'MOUNTAIN', 'CANYON'].includes(msg.terrain)) room.rules.terrain = msg.terrain;
           if (msg.botFill != null) room.rules.botFill = !!msg.botFill;
           if (msg.testNoEnemyFire != null) room.rules.testNoEnemyFire = !!msg.testNoEnemyFire;
+          if (['ALL', '3G', '4G', '4.5G', '5G'].includes(msg.genLimit)) room.rules.genLimit = msg.genLimit;
+          if (['ALL', 'WVR', 'BVR', 'CONQUEST'].includes(msg.presetLimit)) room.rules.presetLimit = msg.presetLimit;
           reassignTeamsForMode(room);
           for (const p of room.players.values()) {
             p.ready = false;

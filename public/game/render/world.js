@@ -169,6 +169,27 @@ function updateCamera(W, mode, dt, view) {
     f = V.norm(f); r = V.norm(V.cross(u, f)); u = V.cross(f, r);
   }
   CAM.f = f; CAM.r = r; CAM.u = u;
+  if (W.isMultiplayer && !P.alive && Array.isArray(W.wingmen) && W.wingmen.length) {
+    // 리스폰 대기 중 아군 관전 카메라: ASM/DFM 중인 아군 기체를 최우선으로 자동 포커스
+    const aliveAllies = W.wingmen.filter((a) => a && a.alive && a.pos);
+    if (aliveAllies.length) {
+      aliveAllies.sort((a, b) => {
+        const score = (x) => ((x.asmActive || x.mpAsmActive) ? 100 : 0) + ((x.dfmActive || x.mpAiDfmActive) ? 60 : 0);
+        return score(b) - score(a);
+      });
+      const sp = aliveAllies[0];
+      W.mpSpectateTarget = sp;
+      const sf = V.norm(sp.f || [0, 0, -1]);
+      const sr = V.norm(V.cross([0, 1, 0], sf)) || [1, 0, 0];
+      const su = V.cross(sf, sr);
+      CAM.pos = V.madd(V.madd(sp.pos, sf, -28), su, 7.2);
+      CAM.f = sf; CAM.r = sr; CAM.u = su;
+      applyCamShake(W, 0.25);
+      CAM.init = true;
+      return;
+    }
+  }
+  W.mpSpectateTarget = null;
   if (mode === 'cockpit') {
     CAM.pos = V.madd(V.madd(P.pos, P.f, 4), P.u, 1.3);
   } else if (W.isMultiplayer && W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0 && !ly && !lp) {
@@ -984,8 +1005,8 @@ function drawWorld(ctx, W) {
       });
     }
   }
-  // Capital Conquest: 3D Holographic S-Curve ASM Approach Corridor Rings (14.5km ~ 2.1km, spaced 3.1km apart)
-  if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && W.mpAsmState && W.mpAsmState.unlocked && W.mpAsmState.eligible && W.mpAsmState.targetPos) {
+  // Capital Conquest: Dynamic S-Curve ASM Approach Corridor is rendered on Tactical Map (M) only (no 3D rings)
+  if (false && W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && W.mpAsmState && W.mpAsmState.unlocked && W.mpAsmState.eligible && W.mpAsmState.targetPos) {
     const tp = W.mpAsmState.targetPos;
     const dirZ = W.mpAsmState.dirFromBase || 1;
     const engaged = !!W.mpAsmState.active;
