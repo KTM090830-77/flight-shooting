@@ -54,6 +54,20 @@ function clearPersistedCheckpoint(onlyMission) {
   } catch (_) { /* 무시 */ }
 }
 
+// subsys(부위 손상/화재) 안전 복제: fires[*].attacker 등 엔티티 참조는 순환 구조를 만들므로 스냅샷에서 제외
+function cloneSubsysSafe(sys) {
+  if (!sys || typeof sys !== 'object') return null;
+  const seen = new WeakSet();
+  return JSON.parse(JSON.stringify(sys, function (key, value) {
+    if (key === 'attacker') return null;
+    if (value && typeof value === 'object') {
+      if (seen.has(value)) return undefined;
+      seen.add(value);
+    }
+    return value;
+  }));
+}
+
 function cloneEntitySnap(e) {
   return {
     id: e.id, kind: e.kind, code: e.code, slot: e.slot, side: e.side, slot1: e.slot1 || null,
@@ -80,7 +94,7 @@ function cloneEntitySnap(e) {
     isCasWingman: !!e.isCasWingman, isMultiRoleWingman: !!e.isMultiRoleWingman,
     laneX: e.laneX != null ? e.laneX : null, bombType: e.bombType || null, rocketKind: e.rocketKind || null,
     rtbState: e.rtbState || null, dmgRtb: !!e.dmgRtb, rearmT: e.rearmT || 0, rearmCount: e.rearmCount || 0,
-    subsys: e.subsys ? JSON.parse(JSON.stringify(e.subsys)) : null,
+    subsys: e.subsys ? cloneSubsysSafe(e.subsys) : null,
     crippledSpin: e.crippledSpin || 0, fcsStall: e.fcsStall || 0, flameout: !!e.flameout, radomeDead: !!e.radomeDead, fcsDead: !!e.fcsDead, ejected: !!e.ejected,
     squadName: e.squadName || null, squadLabel: e.squadLabel || null, aiTier: e.aiTier || null,
     gMax: e.gMax || null, fuel: e.fuel, fuelMax: e.fuelMax, baseSt: e.baseSt ? Object.assign({}, e.baseSt) : null,
@@ -131,7 +145,7 @@ function restoreEntityList(snapList, isWingmanList) {
     if (s.form) e.form = Object.assign({}, s.form);
     if (s.sta) e.sta = Object.assign({}, s.sta);
     if (s.pDmg) e.pDmg = Object.assign({}, s.pDmg);
-    if (s.subsys) e.subsys = JSON.parse(JSON.stringify(s.subsys));
+    if (s.subsys) e.subsys = cloneSubsysSafe(s.subsys);
     if (s.rg) e.rg = Object.assign({}, s.rg, { aimDir: s.rg.aimDir.slice() });
     if (isWingmanList && typeof AIRCRAFT !== 'undefined') {
       e.ac = (e.model && AIRCRAFT[e.model]) || AIRCRAFT.f15;
@@ -356,7 +370,7 @@ function saveCheckpoint(W, label, opts) {
       ravenCoreDetachT: P.ravenCoreDetachT || 0,
       tvcToggle: P.tvcToggle, abToggle: P.abToggle, kh29Pt: P.kh29Pt ? P.kh29Pt.slice() : null,
       sdbPts: (P.sdbPts || []).map((pt) => pt.slice()),
-      subsys: P.subsys ? JSON.parse(JSON.stringify(P.subsys)) : null,
+      subsys: P.subsys ? cloneSubsysSafe(P.subsys) : null,
       pal: P.pal ? JSON.parse(JSON.stringify(P.pal)) : null,
       madActive: !!P.madActive, madSignal: P.madSignal || 0, madHoldT: P.madHoldT || 0,
       hasDropTank: !!P.hasDropTank, dropTankCount: P.dropTankCount || 0, extFuel: P.extFuel || 0, extFuelMax: P.extFuelMax || 0, jettisonDone: !!P.jettisonDone,
@@ -523,7 +537,7 @@ function loadCheckpoint(W) {
   P.ravenCoreDetachT = sp.ravenCoreDetachT || 0;
   P.tvcToggle = sp.tvcToggle; P.abToggle = !!sp.abToggle; P.kh29Pt = sp.kh29Pt ? sp.kh29Pt.slice() : null;
   P.sdbPts = (sp.sdbPts || []).map((pt) => pt.slice());
-  if (sp.subsys) P.subsys = JSON.parse(JSON.stringify(sp.subsys));
+  if (sp.subsys) P.subsys = cloneSubsysSafe(sp.subsys);
   if ('pal' in sp) P.pal = sp.pal ? JSON.parse(JSON.stringify(sp.pal)) : null;
   P.madActive = !!sp.madActive; P.madSignal = sp.madSignal || 0; P.madHoldT = sp.madHoldT || 0;
   P.hasDropTank = !!sp.hasDropTank; P.dropTankCount = sp.dropTankCount != null ? sp.dropTankCount : (P.hasDropTank ? (DROP_TANK_SPEC.count || 2) : 0);
