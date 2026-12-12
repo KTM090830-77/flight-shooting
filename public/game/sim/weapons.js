@@ -381,7 +381,8 @@ function getEffectiveRadarRanges(P, e) {
   const csMul = (P && P.ac && P.ac.counterStealth) ? P.ac.counterStealth.normalMul : 1.0;
   const iepwsMul = (P && P.hasIepws && typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.equipRcsMul != null) ? IEPWS_SPEC.equipRcsMul : 1.0;
   const g6RadarMul = (P && P.gen6Trait && P.gen6Trait.mods && P.gen6Trait.mods.radarRangeMul) || 1.0;
-  const totalMul = bomberMul * lookDown * radomeMul * csMul * iepwsMul * g6RadarMul;
+  const ewRadarMul = (P && P._ewRadarRangeMul != null) ? P._ewRadarRangeMul : 1.0;
+  const totalMul = bomberMul * lookDown * radomeMul * csMul * iepwsMul * g6RadarMul * ewRadarMul;
   return {
     detR: baseDet * totalMul,
     lockR: baseLock * totalMul,
@@ -3824,39 +3825,53 @@ function stepMissile(W, m, dt) {
             else m.lost = true;
           } else {
             chaffSeduce(W, m, dir, doTick, w.fov);
-            // 실제 EW(재밍 번스루/RGPO) + 수동 HOJ(Home-on-Jam) 판정
+            // 실제 EW(거리별 감쇄 + RPVGO 거리·속도 게이트 이탈) + 확률 기반 HOJ(Home-on-Jam) 판정
             const isEnemyMsl = !(m.owner.kind === 'player' || m.owner.kind === 'wingman');
             const isRadarSeek = (w.seek === 'ARH' || w.seek === 'SARH');
             const jamSrc = isRadarSeek ? (isEnemyMsl ? findActiveJammerSource(W, m.pos, m.orig) : null) : null;
             const aesaJammedEnemy = !isEnemyMsl && m.orig && m.orig.aesaJammed;
             const ecmJammed = isRadarSeek && (!!jamSrc || aesaJammedEnemy) && !isIepwsActiveOn(m.orig);
+            const jamEff = jamSrc ? (jamSrc.jamEff || 0.5) : (aesaJammedEnemy ? 0.75 : 0);
             const burnThroughR = calcBurnThroughRange(w, jamSrc);
             const distToTgtNow = V.dist(m.pos, m.tgt.pos);
             const canHoj = missileSupportsHoj(w);
-            // EMCON 소등 카운터: 직전까지 HOJ로 재밍원을 역추적하다가 재밍이 꺼지면 번스루 바깥에서 즉시 락 상실!
+            // EMCON(ESM 전환) 카운터: 직전까지 HOJ로 재밍원을 역추적하다가 재밍이 꺼지면 번스루 바깥에서 즉시 락 상실!
             if (m.wasHojMode && !ecmJammed && distToTgtNow > burnThroughR) {
               m.hojMode = false;
               m.wasHojMode = false;
               m.hojTgt = null;
+              m._hojRollMode = null;
               m.lost = true;
             } else if (ecmJammed && distToTgtNow > burnThroughR) {
-              if (canHoj) {
+              const curModeKey = (jamSrc && jamSrc.mode) || 'AESA';
+              // 확률 기반 HOJ 전환: 최신 DRFM 재머(특히 SPOT)는 미사일이 속고 있는지조차 모르게 RPVGO 기만
+              if (m._hojRollMode !== curModeKey) {
+                m._hojRollMode = curModeKey;
+                const hojBase = (jamSrc && jamSrc.hojDetectBase != null) ? jamSrc.hojDetectBase : 0.30;
+                const hojProb = canHoj ? clamp(hojBase * (0.65 + 0.55 * jamEff), 0, 0.75) : 0;
+                m._hojDetected = rnd() < hojProb;
+              }
+              if (m._hojDetected) {
                 m.hojMode = true;
                 m.wasHojMode = true;
-                // HOJ는 실제 재밍 전파를 쏘는 기체(예: 호위 EA-18G)로 방위각을 직접 역추적(시야 48° 이내)
+                m.rpvgoT = 0;
                 if (jamSrc && jamSrc.ent && jamSrc.ent.alive && V.angle(V.sub(jamSrc.pos, m.pos), dir) < 48 * D2R) {
                   m.hojTgt = jamSrc.ent;
                   m.tgt = jamSrc.ent;
                 }
               } else {
-                // 구형 SARH 등 HOJ 미지원 미사일: RGPO(거리게이트 이탈) 및 각도 기만으로 락 붕괴 + 채프 기만 급증
+                // RPVGO (Range-Velocity Gate Pull-Off): 미사일이 속고 있는지 모른 채 거리·속도 게이트가 서서히 이탈
                 m.hojMode = false;
-                if (doTick && rnd() < 0.18) m.lost = true;
+                m.rpvgoT = (m.rpvgoT || 0) + (doTick ? 0.1 : dt) * (0.75 + 1.05 * jamEff);
+                if (m.rpvgoT * 145 * jamEff > 460 && doTick && rnd() < 0.25 * jamEff) {
+                  m.lost = true; // 게이트 완전 이탈 시 락 상실
+                }
               }
             } else {
               // 번스루(Burn-through) 이내 진입: 능동/반능동 레이더가 재밍을 뚫고 정상 정밀 추적으로 복귀
               m.hojMode = false;
               m.hojTgt = null;
+              m.rpvgoT = Math.max(0, (m.rpvgoT || 0) - dt * 2.5);
             }
             // PITBULL도 노칭 가능 (단, HOJ 모드에서는 재밍 전파 방위각을 직접 역추적하므로 노칭 면제)
             if (!m.lost && doTick && m.tgt.kind && !m.hojMode) {
@@ -3868,7 +3883,19 @@ function stepMissile(W, m, dt) {
             }
             if (!m.lost) {
               const trackEnt = (m.hojMode && m.hojTgt && m.hojTgt.alive) ? m.hojTgt : m.tgt;
-              tp = trackEnt.pos; tv = trackEnt.vel; ta = trackEnt.acc || ZERO;
+              if (!m.hojMode && m.rpvgoT > 0.05 && jamEff > 0) {
+                // RPVGO 위장 표적 위치(거리 게이트 이탈) 및 속도(도플러 속도 게이트 이탈) 생성
+                const losU = V.norm(V.sub(trackEnt.pos, m.pos));
+                const sideU = V.norm(V.cross(losU, [0, 1, 0])) || [1, 0, 0];
+                const signR = (m.id % 2 === 0) ? 1 : -1;
+                const rangePull = clamp(m.rpvgoT * 145 * jamEff, 0, 520);
+                const velPull = clamp(m.rpvgoT * 85 * jamEff, 0, 260);
+                tp = V.madd(V.madd(trackEnt.pos, losU, rangePull * 0.72), sideU, signR * rangePull * 0.58);
+                tv = V.madd(V.madd(trackEnt.vel, losU, -velPull * 0.75), sideU, signR * velPull * 0.45);
+                ta = ZERO;
+              } else {
+                tp = trackEnt.pos; tv = trackEnt.vel; ta = trackEnt.acc || ZERO;
+              }
             }
           }
         }
@@ -4058,38 +4085,105 @@ function chaffSeduce(W, m, dir, doTick, fov) {
   const fd = fov == null ? 40 : fov;
   const T = m.tgt, rel = V.sub(T.pos, m.pos), rr = rangeRate(m.pos, m.vel, T.pos, T.vel);
   const g6EwChaff = (T && T.kind === 'player' && T.gen6Trait && T.gen6Trait.mods && T.gen6Trait.mods.jamMul) ? T.gen6Trait.mods.jamMul : 1.0;
-  const inJam = inJamRange(W, m.pos);
-  const nonHojRgpoMul = (inJam && !(m.owner && (m.owner.kind === 'player' || m.owner.kind === 'wingman')) && !missileSupportsHoj(m.w)) ? 2.8 : 1.0;
-  const jamMul = (inJam ? ((m.owner && (m.owner.kind === 'player' || m.owner.kind === 'wingman')) ? JAM.allyChaffMul : JAM.enemyChaffMul) : 1) * g6EwChaff * nonHojRgpoMul;   // EA-18G 재밍 + RGPO 비-HOJ 기만 + 6세대 EW 보정
+  const jamSrcC = findActiveJammerSource(W, m.pos, m.orig);
+  const inJam = !!jamSrcC;
+  const isEnemyChaffMsl = !(m.owner && (m.owner.kind === 'player' || m.owner.kind === 'wingman'));
+  // RPVGO 기만 중(비-HOJ 또는 미탐지 DRFM) 거리 감쇄 반영 채프 유인 배율
+  const rpvgoChaffMul = (inJam && isEnemyChaffMsl && !m.hojMode) ? (1 + 1.8 * (jamSrcC.jamEff || 0.5)) : 1.0;
+  const jamMul = (inJam ? (isEnemyChaffMsl ? JAM.enemyChaffMul : JAM.allyChaffMul) : 1) * g6EwChaff * rpvgoChaffMul;
   for (const d of W.decoys) if (d.alive && d.type === 'chaff' && V.dist(d.pos, T.pos) < 800 && V.angle(V.sub(d.pos, m.pos), dir) < fd * D2R) {
     if (V.angle(V.sub(d.pos, m.pos), rel) < 10 * D2R && rnd() < (0.02 + (Math.abs(rr) < 60 ? 0.12 : 0)) * (T.kind === 'player' ? CHAFF.player : CHAFF.enemy) * ((m.w && m.w.chaffMul) || 1) * jamMul) { m.tgt = d; return; }
   }
 }
 
+const EW_MODES = {
+  ESM:     { name: 'ESM (전자지원·EMCON)', range: 30000, burnThrough: 0,    falloffPow: 1.0,  coneDeg: 180, hojDetectBase: 0,    emcon: true },
+  BARRAGE: { name: 'BARRAGE (광대역 전방위)', range: 16000, burnThrough: 4200, falloffPow: 1.25, coneDeg: 180, hojDetectBase: 0.42, emcon: false },
+  SPOT:    { name: 'SPOT (협대역 전방집중)',  range: 36000, burnThrough: 1600, falloffPow: 2.20, coneDeg: 16,  hojDetectBase: 0.18, emcon: false },
+};
+
 function findActiveJammerSource(W, pos, origTgt) {
   let best = null;
-  let bestDist = Infinity;
-  const checkCand = (ent, range, burnThrough, isEscort) => {
+  let bestEff = 0;
+  const checkJammer = (ent, modeKey, range, burnThrough, falloffPow, coneDeg, hojDetectBase, isEscort) => {
     if (!ent || !ent.alive || !ent.pos) return;
-    const d = V.dist(pos, ent.pos);
-    if (d <= range && d < bestDist) {
-      bestDist = d;
-      best = { ent, pos: ent.pos, dist: d, range, burnThrough, isEscort };
+    const rel = V.sub(pos, ent.pos);
+    const d = V.len(rel);
+    if (d > range) return;
+    if (coneDeg < 180 && ent.f && d > 50) {
+      const angDeg = V.angle(rel, ent.f) * R2D;
+      if (angDeg > coneDeg) return;
+    }
+    // 거리별 재밍 정도 감소: 사거리 끝으로 갈수록 재밍 위력 감쇄 (Spot은 감쇄가 적음)
+    const jamEff = clamp(1 - Math.pow(clamp(d / Math.max(1, range), 0, 1), falloffPow), 0.12, 1.0);
+    if (jamEff > bestEff) {
+      bestEff = jamEff;
+      best = { ent, pos: ent.pos, dist: d, range, burnThrough, jamEff, mode: modeKey, coneDeg, hojDetectBase, isEscort };
     }
   };
-  if (W.player && W.player.alive && W.player.jamT > 0) {
-    checkCand(W.player, JAM.range, 4600, true);
+  if (W.player && W.player.alive && W.player.ac && W.player.ac.hasJammer) {
+    const pm = W.player.ewMode || 'ESM';
+    if (pm === 'BARRAGE' || pm === 'SPOT') {
+      const cfg = EW_MODES[pm];
+      checkJammer(W.player, pm, cfg.range, cfg.burnThrough, cfg.falloffPow, cfg.coneDeg, cfg.hojDetectBase, true);
+    }
   }
   if (W.wingmen && W.wingmen.length) {
     for (const w of W.wingmen) {
-      if (w.alive && (w.hasJamAura || w.ewJamming)) checkCand(w, JAM.range, 4600, true);
+      if (!w.alive) continue;
+      if (w.hasJamAura || w.ewJamming) {
+        const wm = w.ewMode || 'BARRAGE';
+        const cfg = EW_MODES[wm] || EW_MODES.BARRAGE;
+        if (!cfg.emcon) checkJammer(w, wm, cfg.range, cfg.burnThrough, cfg.falloffPow, cfg.coneDeg, cfg.hojDetectBase, true);
+      }
     }
   }
   if (origTgt && origTgt.alive && origTgt.ac && origTgt.ac.alq131) {
     const r = (typeof ALQ131 !== 'undefined' ? ALQ131.range : 15000);
-    checkCand(origTgt, r, 2600, false);
+    checkJammer(origTgt, 'ALQ131', r, 2600, 1.35, 180, 0.36, false);
   }
   return best;
+}
+
+// 아군 레이더에 대한 ESM 보너스 및 Barrage/Spot 재밍 간섭 계산 (매 프레임 플레이어 레이더 보정용)
+function updatePlayerEwRadarEffects(W) {
+  const P = W && W.player;
+  if (!P || !P.alive) return;
+  let rangeMul = 1.0;
+  let twsPenMul = 1.0;
+  // 1) ESM 모드(자신 또는 반경 30km 내 아군 EW기): 탐지거리 +22%, TWS 패널티 50% 완화
+  const selfEsm = !!(P.ac && P.ac.hasJammer && (P.ewMode || 'ESM') === 'ESM');
+  let allyEsm = false;
+  let friendlyJamInterfere = 0;
+  for (const w of (W.wingmen || [])) {
+    if (!w || !w.alive || !w.pos) continue;
+    const isEw = !!(w.hasJamAura || w.ewJamming || (w.ac && w.ac.hasJammer));
+    if (!isEw) continue;
+    const d = V.dist(P.pos, w.pos);
+    const wm = w.ewMode || 'ESM';
+    if (wm === 'ESM' && d <= EW_MODES.ESM.range) {
+      allyEsm = true;
+    } else if (wm === 'BARRAGE' && d <= EW_MODES.BARRAGE.range) {
+      const eff = clamp(1 - Math.pow(d / EW_MODES.BARRAGE.range, EW_MODES.BARRAGE.falloffPow), 0.12, 1.0);
+      friendlyJamInterfere = Math.max(friendlyJamInterfere, 0.24 * eff);
+    } else if (wm === 'SPOT' && d <= EW_MODES.SPOT.range && w.f) {
+      const angDeg = V.angle(V.sub(P.pos, w.pos), w.f) * R2D;
+      if (angDeg <= EW_MODES.SPOT.coneDeg) {
+        const eff = clamp(1 - Math.pow(d / EW_MODES.SPOT.range, EW_MODES.SPOT.falloffPow), 0.12, 1.0);
+        friendlyJamInterfere = Math.max(friendlyJamInterfere, 0.30 * eff);
+      }
+    }
+  }
+  if (selfEsm || allyEsm) {
+    rangeMul *= 1.22;
+    twsPenMul *= 0.50;
+  }
+  if (friendlyJamInterfere > 0) {
+    rangeMul *= (1 - friendlyJamInterfere);
+  }
+  P._ewRadarRangeMul = rangeMul;
+  P._ewTwsPenMul = twsPenMul;
+  P._ewAllyInterfere = friendlyJamInterfere;
 }
 
 function missileSupportsHoj(w) {
@@ -4097,7 +4191,6 @@ function missileSupportsHoj(w) {
   if (w.seek === 'ARH') return true;
   if (w.seek === 'SARH') {
     const nm = String(w.name || '').toUpperCase();
-    // Only late-gen monopulse SARH (AIM-7M/P, R-27ER) support passive HOJ; early SARH suffers RGPO lock break
     return nm.includes('7M') || nm.includes('7P') || nm.includes('27ER') || !!w.hojCapable;
   }
   return false;
@@ -4105,9 +4198,8 @@ function missileSupportsHoj(w) {
 
 function calcBurnThroughRange(w, jamSrc) {
   const baseBt = (jamSrc && jamSrc.burnThrough) || 3200;
-  // Modern AESA / dual-mode ARH seekers burn through jamming slightly further out
   const isModernAesa = !!(w && (w.dualPulse || w.ductedRocket || (w.chaffMul != null && w.chaffMul <= 0.45)));
-  return isModernAesa ? Math.round(baseBt * 0.78) : baseBt;
+  return isModernAesa ? Math.round(baseBt * 0.80) : baseBt;
 }
 
 function inJamRange(W, pos) {
@@ -4116,20 +4208,22 @@ function inJamRange(W, pos) {
 
 function toggleJam(W) {
   const P = W.player; if (!P.alive || !P.ac.hasJammer) { if (P.alive) msg(W, '재밍 포드 없음', 1.5); return; }
-  if (P.jamT > 0) {
-    // Allow tactical EMCON shutoff to immediately break incoming HOJ missile lock!
-    P.jamT = 0;
-    call(W, 'ECM STANDBY (EW 소등)', '#9fc8ba');
-    msg(W, '재밍 포드 즉시 소등 — HOJ 역추적 미사일 방위 락온 차단!', 2.4);
-    if (typeof beep === 'function') beep(420, 0.08, 0.03);
-    return;
+  const order = ['ESM', 'BARRAGE', 'SPOT'];
+  const cur = P.ewMode || 'ESM';
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  P.ewMode = next;
+  P.jamT = next === 'ESM' ? 0 : 9999; // ESM은 EMCON, Barrage/Spot은 능동 재밍
+  if (typeof beep === 'function') beep(next === 'ESM' ? 420 : next === 'BARRAGE' ? 680 : 920, 0.08, 0.035);
+  if (next === 'ESM') {
+    call(W, 'EW MODE: ESM (EMCON)', '#7dff8a');
+    msg(W, 'ESM 모드(EMCON): 재밍 소등(HOJ 락 해제) · 아군 레이더 탐지거리 +22% & TWS 패널티 50% 완화', 3.0);
+  } else if (next === 'BARRAGE') {
+    call(W, 'EW MODE: BARRAGE JAMMING', '#ffd24a');
+    msg(W, 'BARRAGE 재밍: 전방위 16km 광대역 RPVGO 교란 (주의: 반경 내 아군 레이더도 간섭)', 3.0);
+  } else {
+    call(W, 'EW MODE: SPOT JAMMING', '#38e8ff');
+    msg(W, 'SPOT 재밍: 화면 중앙 ±16° 36km 집중 RPVGO 교란 · 초단 번스루(1.6km) · 감쇄 최소', 3.0);
   }
-  if (!P.jamReady) P.jamReady = Array(JAM.charges).fill(0);
-  const k = P.jamReady.findIndex((r) => W.t >= r);
-  if (k < 0) { msg(W, '재밍 포드 재충전 중 (' + (Math.min(...P.jamReady) - W.t).toFixed(0) + 's)', 1.5); return; }
-  P.jamReady[k] = W.t + JAM.cooldown; P.jamT = JAM.duration;
-  call(W, 'JAMMING ACTIVE (EW ON)', '#8f8');
-  msg(W, '재밍 포드 가동 — ' + JAM.duration + 's간 반경 ' + (JAM.range / 1000) + 'km 전자전 교란 (HOJ 접근 시 [J]로 즉시 소등)', 3.2);
 }
 
 function stepBullet(W, b, dt) {
@@ -4347,7 +4441,8 @@ function stepRadar(W, P, dt) {
   if (R.mode === 'STT' && !R.sttSet.length && R.tgt != null) R.sttSet = [R.tgt];
   const isIrst = R.sensor === 'IRST';
   const sttN = R.sttSet.length, per = P.ac.sttPeriphery || 0;
-  const twsN = Object.values(R.tracks).filter((t) => t.tws && t.e.alive).length, twsPen = (P.hasIepws && typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.equipTwsPenalty != null) ? Math.max(P.ac.twsPenalty || 0.3, IEPWS_SPEC.equipTwsPenalty) : (P.ac.twsPenalty != null ? P.ac.twsPenalty : 1);
+  const ewTwsMul = (P && P._ewTwsPenMul != null) ? P._ewTwsPenMul : 1.0;
+  const twsN = Object.values(R.tracks).filter((t) => t.tws && t.e.alive).length, twsPen = ((P.hasIepws && typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.equipTwsPenalty != null) ? Math.max(P.ac.twsPenalty || 0.3, IEPWS_SPEC.equipTwsPenalty) : (P.ac.twsPenalty != null ? P.ac.twsPenalty : 1)) * ewTwsMul;
   const rProf = (typeof getRadarProfile === 'function') ? getRadarProfile(P.ac) : { gen: 'MECH', notchGateMs: 36, notchBlockT: 2.4 };
   if (!R._notchBlock) R._notchBlock = {};
   for (const e of [...W.bombers, ...W.escorts]) {
@@ -4752,7 +4847,8 @@ function stepWorld(W, inp) {
   stepCamShake(W, dt);
   if (typeof stepRadio === 'function') stepRadio(W, dt);
   if (W.over && W.over !== 'CLEAR') {
-    W.playerHojThreat = false;
+    updatePlayerEwRadarEffects(W);
+  W.playerHojThreat = false;
   for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt); W.missiles = W.missiles.filter((m) => m.alive);
     for (const b of W.bombs) if (b.alive) stepBomb(W, b, dt); W.bombs = W.bombs.filter((b) => b.alive);
     for (const a of (W.sdbs || [])) if (a.alive) stepSdbBomb(W, a, dt); if (W.sdbs) W.sdbs = W.sdbs.filter((a) => a.alive);
@@ -4870,6 +4966,7 @@ function stepWorld(W, inp) {
       killAc(W, w, wCause);
     }
   }
+  updatePlayerEwRadarEffects(W);
   W.playerHojThreat = false;
   for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt);
   for (const b of W.bullets) if (b.alive) stepBullet(W, b, dt);

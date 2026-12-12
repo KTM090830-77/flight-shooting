@@ -2817,18 +2817,40 @@ function drawMpMatchHud(ctx, W, P) {
       txt(ctx, `🎥 아군 관전: ${sp.callsign || 'ALLY'}${modeTag}`, VW / 2, VH - 49, '#8ee8ff', 'center', 11.5);
     }
 
-    // 실제 EW 재밍 / HOJ 역추적 미사일 경고 배너
+    // 실제 EW 3모드(ESM / BARRAGE / SPOT) 상태 · 아군 간섭 · HOJ 역추적 경고 배너
     if (P.alive && W.playerHojThreat) {
       const pulse = Math.sin(W.t * 16) > 0;
-      const hw = 430, hh = 30;
+      const hw = 450, hh = 30;
       const hx = VW / 2 - hw / 2, hy = Math.max(82, VH * 0.145);
       drawChamferBox(ctx, hx, hy, hw, hh, pulse ? 'rgba(64, 8, 14, 0.92)' : 'rgba(34, 8, 12, 0.86)', '#ff3844', 5, 1.8);
-      txt(ctx, '⚠ HOJ 역추적 미사일 접근! [J] 재밍 소등으로 락 해제!', VW / 2, hy + 19, '#ff8890', 'center', 11.5);
-    } else if (P.alive && P.jamT > 0) {
-      const jw = 340, jh = 24;
+      txt(ctx, '⚠ HOJ 역추적 미사일 접근! [J] ESM(EMCON) 전환으로 락 해제!', VW / 2, hy + 19, '#ff8890', 'center', 11.5);
+    } else if (P.alive && P.ac && P.ac.hasJammer) {
+      const ewM = P.ewMode || 'ESM';
+      const jw = 430, jh = 24;
       const jx = VW / 2 - jw / 2, jy = Math.max(82, VH * 0.145);
-      drawChamferBox(ctx, jx, jy, jw, jh, 'rgba(8, 28, 24, 0.80)', '#55f0b5', 4, 1.2);
-      txt(ctx, `📡 EW 재밍 가동 중 (${P.jamT.toFixed(0)}s) · 번스루 4.6km · [J] 소등`, VW / 2, jy + 16, '#8ff7cf', 'center', 10.5);
+      const col = ewM === 'ESM' ? '#7dff8a' : (ewM === 'BARRAGE' ? '#ffd24a' : '#38e8ff');
+      const label = ewM === 'ESM'
+        ? '📡 EW: ESM (EMCON · 아군 레이더 +22% · TWS 완화) · [J] 전환'
+        : ewM === 'BARRAGE'
+          ? '📡 EW: BARRAGE (전방위 16km RPVGO · 아군 간섭) · [J] 전환'
+          : '📡 EW: SPOT (전방 ±16° 36km 집중 RPVGO · 번스루 1.6km) · [J] 전환';
+      drawChamferBox(ctx, jx, jy, jw, jh, 'rgba(8, 22, 24, 0.82)', col, 4, 1.2);
+      txt(ctx, label, VW / 2, jy + 16, col, 'center', 10.5);
+      // SPOT 재밍 모드: 화면 중앙 ±16° 집중 재밍 구역 원형 표시
+      if (ewM === 'SPOT') {
+        const spotR = Math.tan(16 * D2R) * FOCAL;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 232, 255, 0.42)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath(); ctx.arc(VW / 2, VH / 2, clamp(spotR, 48, Math.min(VW, VH) * 0.34), 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    } else if (P.alive && P._ewAllyInterfere > 0.05) {
+      const iw = 330, ih = 22;
+      drawChamferBox(ctx, VW / 2 - iw / 2, Math.max(82, VH * 0.145), iw, ih, 'rgba(36, 24, 8, 0.78)', '#fb923c', 4, 1.1);
+      txt(ctx, `⚠ 아군 EW 재밍 간섭 중 (레이더 -${Math.round(P._ewAllyInterfere * 100)}%)`, VW / 2, Math.max(82, VH * 0.145) + 15, '#fdba74', 'center', 10);
     }
 
     // ASM 고속 저공 침투 루트 진입 HUD 표시 (최소 속도 + 5단계 게이트 콤보 + EW 엄호 + 스피드라인)

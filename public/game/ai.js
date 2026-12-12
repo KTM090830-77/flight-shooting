@@ -141,10 +141,13 @@ function aiRadar(W, e, T) {
     return;
   }
   const iepwsFrontDelay = (typeof isIepwsActiveOn === 'function' && isIepwsActiveOn(P) && typeof IEPWS_SPEC !== 'undefined') ? (IEPWS_SPEC.frontLockTimeMul || 1.9) : 1.0;
-  // 실제 EW 원거리 재밍 우산 효과: 번스루(6.5km) 바깥의 적기 레이더 탐지거리 45% 축소 & 락온 속도 55% 저하
-  const ewSuppressed = (e.side === 1 && d > 6500 && typeof inJamRange === 'function' && (inJamRange(W, e.pos) || inJamRange(W, P.pos)));
-  const ewRangeMul = ewSuppressed ? 0.55 : 1.0;
-  const ewLockDelay = ewSuppressed ? 2.2 : 1.0;
+  // 실제 EW 거리별 감쇄 재밍 효과: 사거리 끝으로 갈수록 재밍 약화(레이더 효율 회복), 락온 속도 저하는 제거
+  const jamSrcE = (e.side === 1 && typeof findActiveJammerSource === 'function')
+    ? (findActiveJammerSource(W, e.pos, P) || findActiveJammerSource(W, P.pos, P))
+    : null;
+  const jamBt = (jamSrcE && jamSrcE.burnThrough) || 4200;
+  const ewJamEff = (jamSrcE && d > jamBt) ? (jamSrcE.jamEff || 0) : 0;
+  const ewRangeMul = 1 - 0.52 * ewJamEff;
   let det = P.alive && d < 60000 * rm * ewRangeMul && V.angle(rel, e.f) < 60 * D2R && hasLOS(e.pos, P.pos);
   // PD 레이더 기체별 노칭 속도 폭: 임계 이내 진입 시 RWS/TWS/STT 즉시 완전 소실
   const rProf = typeof getRadarProfile === 'function' ? getRadarProfile(e.ac || e.ace || e.model || e.code) : { notchGateMs: 26, notchBlockT: 2.8 };
@@ -161,7 +164,7 @@ function aiRadar(W, e, T) {
     }
   }
   if (det) {
-    R.lost = 0; R.t += 0.1 / (iepwsFrontDelay * ewLockDelay);
+    R.lost = 0; R.t += 0.1 / iepwsFrontDelay;
     if (R.state === 'NONE') { R.state = 'RWS'; R.t = 0; }
     else if (R.state === 'RWS' && (R.t >= 2 || bayExposed) && d < Math.min(55000 * rm * ewRangeMul, lockR)) { R.state = 'TWS'; R.t = 0; }
     else if (R.state === 'TWS' && R.t >= 0.8 && d < Math.min(38000 * rm * ewRangeMul, lockR) && (e.st.aim7 > 0 || bayExposed)) { R.state = 'STT'; R.t = 0; }
