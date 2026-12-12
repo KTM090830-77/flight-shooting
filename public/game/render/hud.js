@@ -4847,9 +4847,17 @@ function renderFrame(ctx, W, view, frameDt) {
   else if (W.isMultiplayer && W.mpFocusCam && W.mpFocusCam.t > 0) FOCAL = VH * 1.25 * 1.85;
   else if (W.isMultiplayer && W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0) {
     const ex = W.mpDfmThreat.exec;
-    const frac = 1 - ex.t / Math.max(0.1, ex.dur);
-    // Wide FOV pullback during PSM snap-back, then punch-in zoom as CRA locks on!
-    FOCAL *= ex.isPsm ? (frac < 0.5 ? (0.76 + frac * 0.14) : (0.88 + (frac - 0.5) * 0.56)) : (0.90 + frac * 0.24);
+    const frac = clamp(1 - ex.t / Math.max(0.1, ex.dur), 0, 1);
+    // 반격 시전 FOV 다이내믹스: 초반 광각 풀백 -> 오버슈트 순간 스냅 펀치인 줌
+    FOCAL *= ex.isPsm
+      ? (frac < 0.45 ? (0.74 + frac * 0.12) : (0.80 + ((frac - 0.45) / 0.55) * 0.36))
+      : (frac < 0.45 ? (0.82 + frac * 0.10) : (0.87 + ((frac - 0.45) / 0.55) * 0.28));
+  }
+  else if (W.isMultiplayer && W.mpDfmCountered && W.mpDfmCountered.t > 0) {
+    const ct = W.mpDfmCountered;
+    const frac = clamp(1 - ct.t / Math.max(0.1, ct.dur || 1.6), 0, 1);
+    // 반격 피격(코브라 오버슈트 쇼크) FOV: 급격한 광각 충격(0.76) -> 정상 시점(1.0) 복귀
+    FOCAL *= 0.76 + 0.24 * Math.pow(frac, 1.4);
   }
   else if (W.isMultiplayer && W.mpDfmState && W.mpDfmState.active) FOCAL *= 1.12 + 0.14 * (W.mpDfmState.circleProg || 0);
   else if (W.isMultiplayer && W.mpAsmState && W.mpAsmState.active) FOCAL *= 0.88 - 0.04 * (W.mpAsmState.progress || 0);
