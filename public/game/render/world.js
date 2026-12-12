@@ -85,6 +85,33 @@ function applyCamShake(W, scaleMul) {
 
 function updateCamera(W, mode, dt, view) {
   if (W.cutscene) { const c = W.cutscene.cam; CAM.pos = c.pos.slice(); CAM.f = c.f; CAM.r = c.r; CAM.u = c.u; applyCamShake(W, 1.0); CAM.init = true; return; }
+  // Multiplayer Battlefield Alert Closeup (Bomber / Lindwurm / Nuke / ASM Strike -> TGT / DEFEND)
+  if (W.isMultiplayer && W.mpFocusCam && W.mpFocusCam.t > 0) {
+    const fc = W.mpFocusCam;
+    let ent = null;
+    if (W.mpPeers && fc.peerId) {
+      const rec = W.mpPeers.get(fc.peerId);
+      if (rec && rec.ent && rec.ent.alive && rec.ent.pos) ent = rec.ent;
+    }
+    const tPos = ent ? ent.pos : fc.pos;
+    const tFwd = V.norm((ent && ent.f) ? ent.f : (fc.fwd || [0, 0, 1]));
+    if (tPos) {
+      fc.livePos = tPos.slice();
+      const tRight = V.norm(V.cross([0, 1, 0], tFwd)) || [1, 0, 0];
+      const tUp = V.cross(tFwd, tRight);
+      const frac = 1 - clamp(fc.t / Math.max(0.1, fc.dur || 2.3), 0, 1);
+      const sideSign = fc.isHostile ? 1 : -1;
+      const distF = 30 - frac * 8;
+      const distR = sideSign * (15 - frac * 3);
+      CAM.pos = V.add(tPos, V.add(V.mul(tFwd, distF), V.add(V.mul(tRight, distR), V.mul(tUp, 5.5))));
+      CAM.f = V.norm(V.sub(tPos, CAM.pos));
+      CAM.r = V.norm(V.cross([0, 1, 0], CAM.f)) || [1, 0, 0];
+      CAM.u = V.cross(CAM.f, CAM.r);
+      applyCamShake(W, 0.35);
+      CAM.init = true;
+      return;
+    }
+  }
   if (W.isTraining && W.ashmCamActive) {
     const m = (W.ashmCamTarget && W.ashmCamTarget.alive) ? W.ashmCamTarget : null;
     const mPos = m ? m.pos : (W.ashmCamLastPos || W.player.pos);
@@ -142,7 +169,24 @@ function updateCamera(W, mode, dt, view) {
     f = V.norm(f); r = V.norm(V.cross(u, f)); u = V.cross(f, r);
   }
   CAM.f = f; CAM.r = r; CAM.u = u;
-  CAM.pos = mode === 'cockpit' ? V.madd(V.madd(P.pos, P.f, 4), P.u, 1.3) : V.madd(V.madd(P.pos, f, -32), u, 8);
+  if (mode === 'cockpit') {
+    CAM.pos = V.madd(V.madd(P.pos, P.f, 4), P.u, 1.3);
+  } else if (W.isMultiplayer && W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt && W.mpDfmState.tgt.alive && !ly && !lp) {
+    // Hard-DFM dynamic tight chase camera: pulls closer behind tail and biases sightline toward target
+    const prog = W.mpDfmState.circleProg || 0;
+    const toTgt = V.norm(V.sub(W.mpDfmState.tgt.pos, P.pos));
+    const df = V.norm(V.add(V.mul(f, 0.80), V.mul(toTgt, 0.20)));
+    const dr = V.norm(V.cross(u, df)) || r;
+    const du = V.cross(df, dr);
+    CAM.f = df; CAM.r = dr; CAM.u = du;
+    CAM.pos = V.madd(V.madd(P.pos, df, -(23.5 - prog * 3.0)), du, 5.4 - prog * 0.6);
+  } else if (W.isMultiplayer && W.mpAsmState && W.mpAsmState.active && !ly && !lp) {
+    // High-speed ASM low-level penetration camera: low & wide behind aircraft
+    const prog = W.mpAsmState.progress || 0;
+    CAM.pos = V.madd(V.madd(P.pos, f, -(25.5 - prog * 2.5)), u, 4.5);
+  } else {
+    CAM.pos = V.madd(V.madd(P.pos, f, -32), u, 8);
+  }
   applyCamShake(W, mode === 'cockpit' ? 0.35 : 1.0);
   CAM.init = true;
 }
@@ -921,15 +965,17 @@ function drawWorld(ctx, W) {
     const tp = W.mpAsmState.targetPos;
     const dirZ = W.mpAsmState.dirFromBase || 1;
     const engaged = !!W.mpAsmState.active;
-    const gateDists = [1700, 3500, 5300, 7100, 8900];
+    const passedMask = W.mpAsmState.passedMask || 0;
+    const gateDists = [8900, 7100, 5300, 3500, 1700];
     for (let gi = 0; gi < gateDists.length; gi++) {
       const gz = tp[2] + dirZ * gateDists[gi];
-      const gy = 380 + gi * 95;
+      const gy = 760 - gi * 95;
       const gPos = [tp[0], gy, gz];
       const gd = V.dist(CAM.pos, gPos);
       if (gd > 26000 || !inCamFrustum(gPos, 650)) continue;
+      const isPassed = !!(passedMask & (1 << gi));
       add(gPos, () => {
-        const hw = 420, hh = 210;
+        const hw = W.mpAsmState.strict ? 360 : 440, hh = W.mpAsmState.strict ? 185 : 220;
         const corners = [
           proj([tp[0] - hw, gy - hh, gz]),
           proj([tp[0] + hw, gy - hh, gz]),
@@ -937,16 +983,39 @@ function drawWorld(ctx, W) {
           proj([tp[0] - hw, gy + hh, gz]),
         ];
         if (!corners[0] || !corners[1] || !corners[2] || !corners[3]) return;
-        const pulse = 0.55 + 0.25 * Math.sin(W.t * 5 - gi * 0.9);
+        const pulse = 0.55 + 0.25 * Math.sin(W.t * 6 - gi * 0.9);
         ctx.save();
-        ctx.strokeStyle = engaged ? `rgba(125, 255, 138, ${pulse.toFixed(2)})` : `rgba(245, 158, 11, ${(pulse * 0.85).toFixed(2)})`;
-        ctx.lineWidth = engaged ? 2.6 : 1.9;
+        ctx.strokeStyle = isPassed
+          ? `rgba(85, 216, 255, ${(pulse * 0.65).toFixed(2)})`
+          : engaged
+            ? `rgba(125, 255, 138, ${pulse.toFixed(2)})`
+            : `rgba(245, 158, 11, ${(pulse * 0.85).toFixed(2)})`;
+        ctx.lineWidth = isPassed ? 1.6 : (engaged ? 2.8 : 2.0);
         ctx.beginPath();
         ctx.moveTo(corners[0][0], corners[0][1]);
         ctx.lineTo(corners[1][0], corners[1][1]);
         ctx.lineTo(corners[2][0], corners[2][1]);
         ctx.lineTo(corners[3][0], corners[3][1]);
         ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+  }
+  // ASM Corridor AAA flak visual tracers
+  if (W.isMultiplayer && W.mpAsmTracers && W.mpAsmTracers.length) {
+    for (const tr of W.mpAsmTracers) {
+      const p1 = proj(tr.pos);
+      const tail = V.madd(tr.pos, tr.vel, -0.055);
+      const p2 = proj(tail);
+      if (!p1 || !p2) continue;
+      add(tr.pos, () => {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 176, 66, 0.82)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(p1[0], p1[1]);
+        ctx.lineTo(p2[0], p2[1]);
         ctx.stroke();
         ctx.restore();
       });

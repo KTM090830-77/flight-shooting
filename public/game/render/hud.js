@@ -2758,27 +2758,77 @@ function drawMpMatchHud(ctx, W, P) {
       ctx.restore();
     }
 
-    // ASM 저공 정밀 타격 루트 진입 HUD 표시 (공방전 전용)
-    if (P.alive && W.mpAsmState && W.mpAsmState.active) {
-      const aw = 350, ah = 30;
-      const ax = VW / 2 - aw / 2, ay = Math.max(subY + 16, VH * 0.21);
-      drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(28, 18, 4, 0.84)', '#f59e0b', 5, 1.5);
-      txt(ctx, `⚡ ASM 정밀 타격 루트 진입 · ${isNaval ? '항모' : '본진'} 화력 +25%`, VW / 2, ay + 19, '#ffd24a', 'center', 11.5);
+    // 스트라이크 윈도우 카운트다운 표시 (레이더 점령 후 75초 본진 타격 페이즈)
+    if (cq && cq.strikeWindowT > 0 && cq.strikeWindowTeam) {
+      const swSec = Math.ceil(cq.strikeWindowT);
+      const swMin = Math.floor(swSec / 60);
+      const swRem = String(swSec % 60).padStart(2, '0');
+      const isOurs = cq.strikeWindowTeam === W.mpTeam;
+      const swCol = isOurs ? '#7dff8a' : '#ff5c6c';
+      const swW = 360, swH = 26;
+      const swX = VW / 2 - swW / 2, swY = Math.max(subY + 12, VH * 0.165);
+      drawChamferBox(ctx, swX, swY, swW, swH, isOurs ? 'rgba(6, 26, 16, 0.86)' : 'rgba(34, 8, 12, 0.86)', swCol, 5, 1.5);
+      txt(ctx, `⚡ STRIKE WINDOW ${swMin}:${swRem} · ${isOurs ? '적 본진 ASM 총공격 개방!' : '적군 본진 타격 경보 — 방어 집중!'}`, VW / 2, swY + 17, swCol, 'center', 11);
     }
 
-    // Soft-DFM 근접 추격 어시스트 HUD (비강제 자유비행 · AIM-9X 등 IIR 학습시간 x1.65)
+    // ASM 고속 저공 침투 루트 진입 HUD 표시 (최소 속도 + 5단계 게이트 콤보 + EW 엄호 + 스피드라인)
+    if (P.alive && W.mpAsmState && W.mpAsmState.active) {
+      const asm = W.mpAsmState;
+      const pct = Math.round(((asm.dmgMul || 1.15) - 1) * 100);
+      const aw = asm.ewCover ? 460 : 390, ah = 32;
+      const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
+      drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(28, 18, 4, 0.88)', '#f59e0b', 5, 1.8);
+      const ewTag = asm.ewCover ? ' · 📡 EW 엄호(-25%)' : '';
+      txt(ctx, `⚡ ASM 고속 침투 · GATE ${asm.gatesPassed || 1}/5 · 화력 +${pct}%${ewTag}`, VW / 2, ay + 20, '#ffd24a', 'center', 11.5);
+      // High-speed ASM peripheral speedlines
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 200, 72, 0.28)';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2 + (W.t * 0.6);
+        const r0 = Math.min(VW, VH) * (0.38 + 0.04 * Math.sin(W.t * 14 + i));
+        const r1 = Math.max(VW, VH) * 0.72;
+        ctx.beginPath();
+        ctx.moveTo(VW / 2 + Math.cos(ang) * r0, VH / 2 + Math.sin(ang) * r0);
+        ctx.lineTo(VW / 2 + Math.cos(ang) * r1, VH / 2 + Math.sin(ang) * r1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (P.alive && W.mpAsmState && W.mpAsmState.inCorridorBox && !W.mpAsmState.speedOk) {
+      const asm = W.mpAsmState;
+      const aw = 370, ah = 28;
+      const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
+      drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(32, 16, 4, 0.84)', '#fb923c', 5, 1.4);
+      txt(ctx, `⚡ ASM 가속 필요 (${asm.curSpdKt}kt / 필요 ${asm.minSpdKt}kt 이상)`, VW / 2, ay + 18, '#fdba74', 'center', 11);
+    }
+
+    // Hard-DFM 근접 추격 어시스트 HUD (어설트 서클 수축 + RED LOCK 화력 보너스 + 스피드라인)
     if (P.alive && W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt && W.mpDfmState.tgt.alive) {
-      const tgt = W.mpDfmState.tgt;
-      const dw = 330, dh = 28;
+      const dfm = W.mpDfmState;
+      const tgt = dfm.tgt;
+      const prog = dfm.circleProg || 0;
+      const isRed = !!dfm.redLock;
+      const dfmCol = isRed ? '#ff3844' : (prog >= 0.45 ? '#fb923c' : '#38e8ff');
+      const dw = isRed ? 410 : 350, dh = 30;
       const dxBox = VW / 2 - dw / 2, dyBox = VH * 0.77;
-      drawChamferBox(ctx, dxBox, dyBox, dw, dh, 'rgba(4, 20, 28, 0.82)', '#06b6d4', 5, 1.5);
-      txt(ctx, `SOFT-DFM 추격 락 (${Math.round(W.mpDfmState.dist || 0)}m) · IIR 학습 x1.65`, VW / 2, dyBox + 18, '#7ae4ff', 'center', 11);
+      drawChamferBox(ctx, dxBox, dyBox, dw, dh, isRed ? 'rgba(38, 6, 10, 0.88)' : 'rgba(4, 20, 28, 0.84)', dfmCol, 5, 1.8);
+      const dfmTxt = isRed
+        ? `🔥 DFM RED LOCK (${Math.round(dfm.dist || 0)}m) · 기총 +35% · IIR x1.85`
+        : `DFM 추격 락 (${Math.round(dfm.dist || 0)}m) · 서클 ${Math.round(prog * 100)}% · IIR x1.85`;
+      txt(ctx, dfmTxt, VW / 2, dyBox + 19, dfmCol, 'center', 11.2);
       const sp = proj(tgt.pos);
       if (sp) {
         ctx.save();
-        ctx.strokeStyle = '#06b6d4';
-        ctx.lineWidth = 1.8;
-        const r = 20;
+        // Contracting Assault Circle
+        const outerR = 54 - prog * 30;
+        ctx.strokeStyle = dfmCol;
+        ctx.lineWidth = isRed ? 2.8 : 2.0;
+        ctx.beginPath();
+        ctx.arc(sp[0], sp[1], outerR, 0, Math.PI * 2);
+        ctx.stroke();
+        // Inner diamond lock
+        const r = 18;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(sp[0], sp[1] - r);
         ctx.lineTo(sp[0] + r, sp[1]);
@@ -2786,9 +2836,73 @@ function drawMpMatchHud(ctx, W, P) {
         ctx.lineTo(sp[0] - r, sp[1]);
         ctx.closePath();
         ctx.stroke();
-        txt(ctx, 'DFM LOCK', sp[0], sp[1] - r - 6, '#7ae4ff', 'center', 9.5);
+        txt(ctx, isRed ? 'DFM RED LOCK' : 'DFM ASSAULT', sp[0], sp[1] - outerR - 8, dfmCol, 'center', 10);
         ctx.restore();
       }
+      if (isRed) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 56, 68, 0.22)';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2 + (W.t * 0.9);
+          const r0 = Math.min(VW, VH) * 0.40;
+          const r1 = Math.max(VW, VH) * 0.72;
+          ctx.beginPath();
+          ctx.moveTo(VW / 2 + Math.cos(ang) * r0, VH / 2 + Math.sin(ang) * r0);
+          ctx.lineTo(VW / 2 + Math.cos(ang) * r1, VH / 2 + Math.sin(ang) * r1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 수비자 DFM 피격 경보 & 카운터 마뉴버 타이밍 바
+    if (P.alive && W.mpDfmThreat && W.mpDfmThreat.active) {
+      const th = W.mpDfmThreat;
+      const cw = 390, ch = 32;
+      const cx = VW / 2 - cw / 2, cy = VH * 0.825;
+      const pulse = 0.65 + 0.35 * Math.sin(W.t * 16);
+      const col = th.counterReady ? `rgba(255, 224, 64, ${pulse.toFixed(2)})` : '#ff4455';
+      drawChamferBox(ctx, cx, cy, cw, ch, 'rgba(42, 6, 10, 0.88)', col, 5, 2.0);
+      const label = th.counterReady
+        ? `⚠ DFM 피격 경보 (${Math.round(th.dist)}m) · [B + W/S] 카운터 마뉴버!`
+        : `⚠ 적기 DFM 추격 중 (${Math.round(th.dist)}m) — 회피 기동!`;
+      txt(ctx, label, VW / 2, cy + 20, th.counterReady ? '#ffea55' : '#ff6b78', 'center', 11.2);
+    }
+
+    // 전장 전체 경보 클로즈업 오버레이 (적군: 빨간 박스 TGT / 아군: 파란 박스 DEFEND)
+    if (W.mpFocusCam && W.mpFocusCam.t > 0) {
+      const fc = W.mpFocusCam;
+      const barH = Math.round(VH * 0.085);
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+      ctx.fillRect(0, 0, VW, barH);
+      ctx.fillRect(0, VH - barH, VW, barH);
+      const bannerCol = fc.col || (fc.isHostile ? '#ff3844' : '#38b6ff');
+      txt(ctx, fc.isHostile ? '⚠ PRIORITY HOSTILE ALERT // INTERCEPT' : '🛡 ALLIED PRIORITY ASSET // ESCORT & DEFEND', VW / 2, Math.round(barH * 0.62), bannerCol, 'center', 13);
+      txt(ctx, `${fc.callsign} [${fc.aircraft || 'AIRCRAFT'}] — ${fc.text || ''}`, VW / 2, VH - Math.round(barH * 0.38), '#eef8f4', 'center', 12);
+      const sp = fc.livePos ? proj(fc.livePos) : [VW / 2, VH / 2];
+      if (sp) {
+        const bx = sp[0], by = sp[1];
+        const half = 44;
+        const corner = 13;
+        ctx.strokeStyle = bannerCol;
+        ctx.lineWidth = 3.0;
+        // 4-corner tactical lock box
+        ctx.beginPath();
+        ctx.moveTo(bx - half, by - half + corner); ctx.lineTo(bx - half, by - half); ctx.lineTo(bx - half + corner, by - half);
+        ctx.moveTo(bx + half - corner, by - half); ctx.lineTo(bx + half, by - half); ctx.lineTo(bx + half, by - half + corner);
+        ctx.moveTo(bx + half, by + half - corner); ctx.lineTo(bx + half, by + half); ctx.lineTo(bx + half - corner, by + half);
+        ctx.moveTo(bx - half + corner, by + half); ctx.lineTo(bx - half, by + half); ctx.lineTo(bx - half, by + half - corner);
+        ctx.stroke();
+        // Solid tag pill above box: TGT (red) or DEFEND (blue)
+        const tagW = fc.isHostile ? 58 : 82, tagH = 20;
+        ctx.fillStyle = bannerCol;
+        ctx.fillRect(bx - tagW / 2, by - half - tagH - 6, tagW, tagH);
+        txt(ctx, fc.label || (fc.isHostile ? 'TGT' : 'DEFEND'), bx, by - half - 11, '#04080a', 'center', 12.5);
+        txt(ctx, `${fc.callsign} · ${fc.aircraft}`, bx, by + half + 18, bannerCol, 'center', 11);
+      }
+      ctx.restore();
     }
 
     // 육상 전장: 레이더 사이트 내부 체류 시 중앙 하단 점령 진행 게이지
@@ -4494,6 +4608,9 @@ function renderFrame(ctx, W, view, frameDt) {
   const agmZoom = (W.player.alive && W.player.wsel === 6 && (typeof isAgmActiveOnSlot6 === 'function' ? isAgmActiveOnSlot6(W.player) : W.player.hasAgm)) ? AGM.zoom : 1; // AGM-65 활성 시에만 추가 확대 (우클릭 확대와 중첩)
   FOCAL = VH * 1.25 * (view.zoom || 1) * agmZoom;
   if (W.cutscene) FOCAL = VH * 1.25 * CUTSCENE.focalMul;   // 컷신: 망원
+  else if (W.isMultiplayer && W.mpFocusCam && W.mpFocusCam.t > 0) FOCAL = VH * 1.25 * 1.85;
+  else if (W.isMultiplayer && W.mpDfmState && W.mpDfmState.active) FOCAL *= 1.12 + 0.14 * (W.mpDfmState.circleProg || 0);
+  else if (W.isMultiplayer && W.mpAsmState && W.mpAsmState.active) FOCAL *= 0.88 - 0.04 * (W.mpAsmState.progress || 0);
   updateCamera(W, view.mode, frameDt || (1 / 60), view);
   const pal = typeof computeSkyPalette === 'function' ? computeSkyPalette(W) : { top: [70, 120, 190], hor: [170, 205, 235], fog: [205, 224, 242], lightMul: 1 };
   const g = ctx.createLinearGradient(0, 0, 0, VH);

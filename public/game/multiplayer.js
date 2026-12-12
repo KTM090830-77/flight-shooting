@@ -29,13 +29,13 @@
 
   function getBaseDmgEfficiencyLabel(acKey) {
     const k = String(acKey || '').toLowerCase();
-    if (k === NUKE_KEY) return '전술핵 40%';
-    if (k === LINDWURM_KEY) return '기지 260%';
+    if (k === NUKE_KEY) return '멀티롤·전술핵 40% [ASM]';
+    if (k === LINDWURM_KEY) return '공중25%·지상220% [ASM]';
     const role = getRoleMetaForAc(k);
-    if (role === 'BOMBER') return '기지 180%';
-    if (role === 'STRIKE' || role === 'ATTACK') return '기지 100%';
-    if (role === 'MULTIROLE') return '기지 50%';
-    return '기지 7%';
+    if (role === 'BOMBER') return '공중50%·지상180% [ASM]';
+    if (role === 'ATTACK') return '공중80%·지상120% [ASM]';
+    if (role === 'FIGHTER') return '공중120%·지상80% [DFM]';
+    return '공중100%·지상100% [DFM·ASM]';
   }
 
   function getInviteUrlForRoom(roomId) {
@@ -1080,6 +1080,10 @@
             rec.ent.alive = !!p.alive;
             rec.ent.ab = !!p.ab;
             rec.ent.rg = p.rg || null;
+            rec.ent.asmActive = !!p.asmActive;
+            rec.ent.asmGates = p.asmGates || 0;
+            rec.ent.ewJamming = !!p.ewJamming;
+            rec.ent.dfmTargetId = p.dfmTargetId || null;
             if (p.aircraft && rec.ent.acKey !== p.aircraft && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[p.aircraft]) {
               rec.ent.ac = AIRCRAFT[p.aircraft];
               rec.ent.acKey = p.aircraft;
@@ -1233,11 +1237,12 @@
           W.hitInfo = { t: W.t, kill: msg.hpLeft <= 0, crit: msg.isNukeStrike || msg.asmBonus || msg.dmg >= 400 };
           if (typeof call === 'function') {
             const baseTag = isNaval ? 'CARRIER HIT' : 'BASE HIT';
+            const asmPct = msg.asmBonus ? (15 + Math.max(0, (msg.asmGates || 1) - 1) * 10) : 0;
             const tag = msg.isNukeStrike
               ? '☢ TACTICAL NUKE DIRECT HIT'
               : msg.asmBonus
-                ? `⚡ ASM ${baseTag} (+25%)`
-                : (msg.role === 'FIGHTER' || msg.role === 'SPECIAL' ? `${baseTag} (LOW EFF 7%)` : baseTag);
+                ? `⚡ ASM ${baseTag} (GATE x${msg.asmGates || 1} · +${asmPct}%)`
+                : (msg.role === 'FIGHTER' ? `${baseTag} (FIGHTER 80%)` : baseTag);
             call(W, `${tag} -${msg.dmg} (${pctLeft}%)`, msg.isNukeStrike ? '#ff9e44' : (msg.asmBonus ? '#ffea55' : '#7dff8a'));
           }
         } else if (msg.targetTeam === W.mpTeam && typeof call === 'function') {
@@ -1254,11 +1259,30 @@
         if (W && W.isMultiplayer) {
           if (W.mpMatch && W.mpMatch.conquest) syncCapitalConquestDefenses(W, W.mpMatch.conquest);
           const col = msg.kind && msg.kind.includes('NUKE') ? '#ff9e44'
-            : msg.kind === 'CARRIER_EXPOSED' ? '#7dff8a'
+            : msg.kind === 'CARRIER_EXPOSED' || msg.kind === 'STRIKE_WINDOW_OPEN' || msg.kind === 'ASM_INTERCEPTED' ? '#7dff8a'
             : msg.kind === 'ESCORT_REINFORCED' ? '#55d8ff'
             : '#ffea55';
           if (typeof call === 'function') call(W, msg.text || 'CONQUEST ALERT', col);
           if (typeof window.msg === 'function') window.msg(W, msg.text || 'CONQUEST ALERT', 5.0);
+          // Battlefield-wide alert closeup (enemy -> red TGT box, ally -> blue DEFEND box)
+          if (msg.focusCloseup && msg.peerId && msg.peerId !== MP_STATE.peerId) {
+            const isHostile = (W.mpMode === 'FFA') || (msg.team && msg.team !== W.mpTeam);
+            W.mpFocusCam = {
+              t: 2.3,
+              dur: 2.3,
+              peerId: msg.peerId,
+              callsign: msg.callsign || 'BANDIT',
+              aircraft: String(msg.aircraft || '').toUpperCase(),
+              kind: msg.kind || 'ALERT',
+              text: msg.text || '',
+              isHostile,
+              label: isHostile ? 'TGT' : 'DEFEND',
+              col: isHostile ? '#ff3844' : '#38b6ff',
+              pos: Array.isArray(msg.pos) ? msg.pos.slice() : null,
+              fwd: Array.isArray(msg.fwd) ? msg.fwd.slice() : [0, 0, 1],
+            };
+            if (typeof beep === 'function') beep(isHostile ? 880 : 660, 0.14, 0.045);
+          }
         }
         if (MP_STATE.respawnOpen) renderRespawnOverlay();
         break;
@@ -1510,6 +1534,7 @@
             aimDir: P.rg.aimDir ? P.rg.aimDir.slice() : P.f.slice(),
           };
         }
+        const dfmPeerId = (W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt && W.mpDfmState.tgt.peerId) ? W.mpDfmState.tgt.peerId : null;
         sendWs({
           type: 'state:update',
           pos: P.pos.map((n) => +n.toFixed(1)),
@@ -1519,6 +1544,10 @@
           spd: Math.round(V.len(P.vel)),
           ab: !!P.ab,
           lockTargetId,
+          asmActive: !!(W.mpAsmState && W.mpAsmState.active),
+          asmGates: (W.mpAsmState && W.mpAsmState.active) ? (W.mpAsmState.gatesPassed || 1) : 0,
+          ewJamming: !!(P.jamT > 0),
+          dfmTargetId: dfmPeerId,
           rg: rgPayload,
         });
       }
@@ -1585,6 +1614,7 @@
       MP_STATE.eventSeq++;
       const W = getActiveWorld();
       const inAsm = asmCorridor != null ? !!asmCorridor : !!(W && W.mpAsmState && W.mpAsmState.active);
+      const asmGates = inAsm && W && W.mpAsmState ? (W.mpAsmState.gatesPassed || 1) : 0;
       sendWs({
         type: 'conquest:base_hit',
         eventId: explicitEventId || `${MP_STATE.peerId}_b_${MP_STATE.eventSeq}`,
@@ -1593,6 +1623,7 @@
         weapon: String(weapon || 'ORDNANCE').slice(0, 48),
         isNuke: !!isNuke,
         asmCorridor: inAsm,
+        asmGates,
       });
     },
     sendEscortHit(escortId, dmg, weapon) {

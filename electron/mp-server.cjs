@@ -101,20 +101,54 @@ function resolveAircraftRole(acKey) {
   return 'MULTIROLE';
 }
 
-function getCapitalBaseDamageProfile(acKey, weaponLabel, isNukeFlag) {
+const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'tornado_ecr']);
+
+function getCapitalRoleDamageProfile(acKey, weaponLabel, isNukeFlag) {
   const k = String(acKey || 'f16').trim().toLowerCase();
   const wpn = String(weaponLabel || '').toLowerCase();
-  if (k === NUKE_KEY && (isNukeFlag || /b61|nuke|핵|tactical/i.test(wpn))) {
-    return { role: 'NUKE', mul: 1.0, isNukeStrike: true, nukeHpFrac: 0.40 };
+  if (k === NUKE_KEY) {
+    const isNukeStrike = !!(isNukeFlag || /b61|nuke|핵|tactical/i.test(wpn));
+    return {
+      role: 'MULTIROLE',
+      airMul: 1.00,
+      groundMul: 1.00,
+      mul: 1.00,
+      canDfm: false,
+      canAsm: true,
+      strictDfmAsm: true,
+      isNukeStrike,
+      nukeHpFrac: isNukeStrike ? 0.40 : 0,
+    };
   }
   if (k === LINDWURM_KEY) {
-    return { role: 'LINDWURM', mul: 2.60, isNukeStrike: false, nukeHpFrac: 0 };
+    return {
+      role: 'LINDWURM',
+      airMul: 0.25,
+      groundMul: 2.20,
+      mul: 2.20,
+      canDfm: false,
+      canAsm: true,
+      strictDfmAsm: false,
+      isNukeStrike: false,
+      nukeHpFrac: 0,
+    };
   }
   const role = resolveAircraftRole(k);
-  if (role === 'BOMBER') return { role, mul: 1.80, isNukeStrike: false, nukeHpFrac: 0 };
-  if (role === 'STRIKE' || role === 'ATTACK') return { role, mul: 1.00, isNukeStrike: false, nukeHpFrac: 0 };
-  if (role === 'MULTIROLE') return { role, mul: 0.50, isNukeStrike: false, nukeHpFrac: 0 };
-  return { role, mul: 0.07, isNukeStrike: false, nukeHpFrac: 0 };
+  if (role === 'BOMBER') {
+    return { role, airMul: 0.50, groundMul: 1.80, mul: 1.80, canDfm: false, canAsm: true, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  if (role === 'ATTACK') {
+    return { role, airMul: 0.80, groundMul: 1.20, mul: 1.20, canDfm: false, canAsm: true, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  if (role === 'FIGHTER') {
+    return { role, airMul: 1.20, groundMul: 0.80, mul: 0.80, canDfm: true, canAsm: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  // MULTIROLE / STRIKE / SPECIAL: 공중 100%, 지상/해상 100%, DFM·ASM 둘 다 가능(대신 조건 까다로움)
+  return { role, airMul: 1.00, groundMul: 1.00, mul: 1.00, canDfm: true, canAsm: true, strictDfmAsm: true, isNukeStrike: false, nukeHpFrac: 0 };
+}
+
+function getCapitalBaseDamageProfile(acKey, weaponLabel, isNukeFlag) {
+  return getCapitalRoleDamageProfile(acKey, weaponLabel, isNukeFlag);
 }
 
 function resolveAircraftGen(acKey, fallbackGen) {
@@ -538,16 +572,17 @@ function createNavalEscorts(team, baseZ, reinforceSec = ESCORT_REINFORCE_DEFAULT
   ];
 }
 
-function isPointInAsmCorridor(pos, basePos, shooterTeam) {
+function isPointInAsmCorridor(pos, basePos, shooterTeam, spd, strictMode) {
   if (!Array.isArray(pos) || pos.length < 3 || !Array.isArray(basePos) || basePos.length < 3) return false;
-  // Shooter approaches enemy base from center toward enemy base:
-  // BLUE attacks RED at -baseZ (approaching from +Z side, so dzAlong = pos.z - basePos.z > 0)
-  // RED attacks BLUE at +baseZ (approaching from -Z side, so dzAlong = basePos.z - pos.z > 0)
   const dirFromBase = shooterTeam === 'BLUE' ? 1 : -1;
   const dzAlong = (pos[2] - basePos[2]) * dirFromBase;
   const dx = Math.abs(pos[0] - basePos[0]);
   const alt = pos[1];
-  return dzAlong >= 350 && dzAlong <= 9800 && dx <= 1900 && alt >= 20 && alt <= 1950;
+  const minSpd = strictMode ? 245 : 170; // slight tolerance below client threshold for latency
+  if (spd != null && spd < minSpd) return false;
+  const maxDx = strictMode ? 1550 : 2050;
+  const maxAlt = strictMode ? 1600 : 2050;
+  return dzAlong >= 250 && dzAlong <= 10200 && dx <= maxDx && alt >= 15 && alt <= maxAlt;
 }
 
 function createCapitalConquestState(baseMaxHp = 12000, mapId = 'URBAN_CAPITAL', escortReinforceSec = ESCORT_REINFORCE_DEFAULT_SEC) {
@@ -565,6 +600,10 @@ function createCapitalConquestState(baseMaxHp = 12000, mapId = 'URBAN_CAPITAL', 
     isNaval,
     baseZ,
     spawnZ: mapDef.spawnZ || 24500,
+    strikeWindowT: 0,
+    strikeWindowMax: 75,
+    strikeWindowTeam: null,
+    _lastAsmAlertMs: { BLUE: 0, RED: 0 },
     bases: {
       BLUE: {
         team: 'BLUE',
@@ -769,6 +808,9 @@ function createMultiplayerEngine(engineOpts = {}) {
         BLUE: blueEscorts.filter((e) => e.alive).length,
         RED: redEscorts.filter((e) => e.alive).length,
       },
+      strikeWindowT: +(c.strikeWindowT || 0).toFixed(1),
+      strikeWindowMax: c.strikeWindowMax || 75,
+      strikeWindowTeam: c.strikeWindowTeam || null,
       radarSite: {
         id: rs.id,
         enabled: rs.enabled !== false,
@@ -1192,6 +1234,12 @@ function createMultiplayerEngine(engineOpts = {}) {
     const mode = room.rules.mode;
     const isTicketMode = mode === 'TDM_TICKET' || mode === 'DOMINATION';
 
+    const victimWasAsm = !!victim.asmActive;
+    victim.asmActive = false;
+    victim.asmGates = 0;
+    victim.ewJamming = false;
+    victim.dfmTargetId = null;
+
     if (killer && killer.isAi) {
       if (mode !== 'FFA' && (killer.team === 'BLUE' || killer.team === 'RED') && killer.team !== victim.team) {
         m.scores[killer.team] = (m.scores[killer.team] || 0) + 1;
@@ -1203,6 +1251,17 @@ function createMultiplayerEngine(engineOpts = {}) {
         m.scores[killer.team] = (m.scores[killer.team] || 0) + 1;
       }
       awardAirToAirKillStreak(room, killer);
+      if (mode === 'CAPITAL_CONQUEST' && victimWasAsm && killer.team !== victim.team) {
+        killer.score = (killer.score || 0) + 150;
+        broadcastRoom(room, {
+          type: 'conquest:alert',
+          kind: 'ASM_INTERCEPTED',
+          team: killer.team,
+          peerId: killer.id,
+          callsign: killer.callsign,
+          text: `🛡 ${killer.callsign} — ASM 침투 적기(${victim.callsign}) 요격 성공! (+150 PT 방어 보너스)`,
+        });
+      }
       // Award assists to other recent attackers
       if (victim.damageBy) {
         for (const [attId, dmg] of victim.damageBy.entries()) {
@@ -1361,6 +1420,24 @@ function createMultiplayerEngine(engineOpts = {}) {
 
     const rs = c.radarSite;
 
+    // Climax Strike Window countdown (75s window after radar capture before auto-neutralization)
+    if (rs.owner !== 'NEUTRAL' && c.strikeWindowT > 0) {
+      c.strikeWindowT = Math.max(0, c.strikeWindowT - dt);
+      if (c.strikeWindowT <= 0) {
+        const prevTeam = rs.owner;
+        rs.owner = 'NEUTRAL';
+        rs.progress = 0;
+        rs.rebuildT = 0;
+        c.strikeWindowTeam = null;
+        broadcastRoom(room, {
+          type: 'conquest:alert',
+          kind: 'STRIKE_WINDOW_END',
+          team: prevTeam,
+          text: `⏱ ${prevTeam} 본진 타격 윈도우 종료! 중앙 레이더 사이트 재쟁탈전 개시!`,
+        });
+      }
+    }
+
     // Rebuild radar site defenses for the current owner after ownership flip
     if (rs.owner !== 'NEUTRAL' && rs.rebuildT > 0) {
       rs.rebuildT = Math.max(0, rs.rebuildT - dt);
@@ -1429,13 +1506,19 @@ function createMultiplayerEngine(engineOpts = {}) {
       if (rs.progress >= 100 && rs.owner !== 'BLUE') {
         rs.owner = 'BLUE';
         rs.rebuildT = 18.0;
+        c.strikeWindowT = c.strikeWindowMax || 75;
+        c.strikeWindowTeam = 'BLUE';
         for (const cp of bPilots) { cp.capPts += 200; cp.score += 200; }
-        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'BLUE', text: 'BLUE 팀 중앙 레이더 사이트 점령! RED 본진 타격 권한 해금!' });
+        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'BLUE', text: 'BLUE 팀 중앙 레이더 사이트 점령! RED 본진 타격 권한 해금! (75초 스트라이크 윈도우)' });
+        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_OPEN', team: 'BLUE', text: '⚡ BLUE 팀 스트라이크 윈도우 개방 (75초) — RED 본진 고속 ASM 총공격!' });
       } else if (rs.progress <= -100 && rs.owner !== 'RED') {
         rs.owner = 'RED';
         rs.rebuildT = 18.0;
+        c.strikeWindowT = c.strikeWindowMax || 75;
+        c.strikeWindowTeam = 'RED';
         for (const cp of rPilots) { cp.capPts += 200; cp.score += 200; }
-        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'RED', text: 'RED 팀 중앙 레이더 사이트 점령! BLUE 본진 타격 권한 해금!' });
+        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'RED', text: 'RED 팀 중앙 레이더 사이트 점령! BLUE 본진 타격 권한 해금! (75초 스트라이크 윈도우)' });
+        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_OPEN', team: 'RED', text: '⚡ RED 팀 스트라이크 윈도우 개방 (75초) — BLUE 본진 고속 ASM 총공격!' });
       }
     }
   }
@@ -1457,6 +1540,7 @@ function createMultiplayerEngine(engineOpts = {}) {
     // Apply pending aircraft switch across ALL modes (Capital Conquest locks standard aircraft to baseAircraft, allowing only 3 special assets)
     const isConquestMode = room.rules.mode === 'CAPITAL_CONQUEST';
     let respawnedAsSpecial = false;
+    let pendingSpecialAlert = null;
     if (p.pendingAircraft) {
       const nextAc = p.pendingAircraft;
       const kind = isConquestMode ? getSpecialConquestAssetKind(nextAc) : null;
@@ -1469,14 +1553,16 @@ function createMultiplayerEngine(engineOpts = {}) {
           p.a2aStreak = 0;
           p.bypassGenBalance = true;
           respawnedAsSpecial = true;
-          broadcastRoom(room, {
+          pendingSpecialAlert = {
             type: 'conquest:alert',
             kind: 'NUKE_LAUNCHED',
             team: p.team,
             peerId: p.id,
             callsign: p.callsign,
+            aircraft: p.aircraft,
+            focusCloseup: true,
             text: `☢ 경보! ${p.team} 팀 ${p.callsign} F-35C NUKE 전술핵 타격 출격!`,
-          });
+          };
         }
       } else if (kind === 'LINDWURM') {
         const c = m.conquest;
@@ -1486,14 +1572,16 @@ function createMultiplayerEngine(engineOpts = {}) {
           p.hpMax = clamp(p.pendingHpMax || 520, 260, 900);
           p.bypassGenBalance = true;
           respawnedAsSpecial = true;
-          broadcastRoom(room, {
+          pendingSpecialAlert = {
             type: 'conquest:alert',
             kind: 'LINDWURM_LAUNCHED',
             team: p.team,
             peerId: p.id,
             callsign: p.callsign,
+            aircraft: p.aircraft,
+            focusCloseup: true,
             text: `⚠ 긴급 결전! ${p.team} 팀 ${p.callsign} BM-335 린드부름 출격!`,
-          });
+          };
         }
       } else if (kind === 'BOMBER') {
         const c = m.conquest;
@@ -1503,14 +1591,16 @@ function createMultiplayerEngine(engineOpts = {}) {
           p.hpMax = clamp(p.pendingHpMax || 380, 200, 800);
           p.bypassGenBalance = true;
           respawnedAsSpecial = true;
-          broadcastRoom(room, {
+          pendingSpecialAlert = {
             type: 'conquest:alert',
             kind: 'BOMBER_LAUNCHED',
             team: p.team,
             peerId: p.id,
             callsign: p.callsign,
+            aircraft: p.aircraft,
+            focusCloseup: true,
             text: `⚡ 긴급 반격! ${p.team} 팀 ${p.callsign} 전략폭격기(${nextAc.toUpperCase()}) 출격!`,
-          });
+          };
         }
       } else if (isConquestMode) {
         // Capital Conquest: strictly keep locked baseAircraft; only update preset/customLoadout below
@@ -1543,6 +1633,11 @@ function createMultiplayerEngine(engineOpts = {}) {
     p.pos = sp.pos.slice();
     p.fwd = sp.fwd.slice();
     p.up = [0, 1, 0];
+    if (pendingSpecialAlert) {
+      pendingSpecialAlert.pos = p.pos.slice();
+      pendingSpecialAlert.fwd = p.fwd.slice();
+      broadcastRoom(room, pendingSpecialAlert);
+    }
     p.vel = sp.vel.slice();
     p.spd = 240;
     p.hp = p.hpMax;
@@ -1644,6 +1739,10 @@ function createMultiplayerEngine(engineOpts = {}) {
           respawnT: +(p.respawnT || 0).toFixed(1),
           holdRespawn: !!p.holdRespawn,
           lockTargetId: p.lockTargetId || null,
+          asmActive: !!p.asmActive,
+          asmGates: p.asmGates || 0,
+          ewJamming: !!p.ewJamming,
+          dfmTargetId: p.dfmTargetId || null,
           rg: p.rg || null,
           kills: p.kills || 0,
           deaths: p.deaths || 0,
@@ -2220,6 +2319,31 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (msg.spd != null) peer.spd = clamp(msg.spd, 0, 2500);
           peer.ab = !!msg.ab;
           peer.lockTargetId = msg.lockTargetId ? cleanStr(msg.lockTargetId, 24, '') : null;
+          const prevAsmActive = !!peer.asmActive;
+          peer.asmActive = !!msg.asmActive;
+          peer.asmGates = clamp(msg.asmGates || 0, 0, 5);
+          peer.ewJamming = !!msg.ewJamming;
+          peer.dfmTargetId = msg.dfmTargetId ? cleanStr(msg.dfmTargetId, 24, '') : null;
+          if (!prevAsmActive && peer.asmActive && room.rules.mode === 'CAPITAL_CONQUEST' && room.match && room.match.conquest) {
+            const c = room.match.conquest;
+            const nowMs = Date.now();
+            if (!c._lastAsmAlertMs) c._lastAsmAlertMs = { BLUE: 0, RED: 0 };
+            if (nowMs - (c._lastAsmAlertMs[peer.team] || 0) >= 18000) {
+              c._lastAsmAlertMs[peer.team] = nowMs;
+              broadcastRoom(room, {
+                type: 'conquest:alert',
+                kind: 'ASM_STRIKE_ALERT',
+                team: peer.team,
+                peerId: peer.id,
+                callsign: peer.callsign,
+                aircraft: peer.aircraft,
+                pos: peer.pos.slice(),
+                fwd: peer.fwd.slice(),
+                focusCloseup: true,
+                text: `⚡ 경보! ${peer.team} 팀 ${peer.callsign}(${String(peer.aircraft || '').toUpperCase()}) 고속 ASM 본진 침투 돌입!`,
+              });
+            }
+          }
           if (msg.rg && typeof msg.rg === 'object') {
             peer.rg = {
               state: cleanStr(msg.rg.state, 16, 'IDLE'),
@@ -2264,7 +2388,23 @@ function createMultiplayerEngine(engineOpts = {}) {
           const victim = room.players.get(cleanStr(msg.victimId, 24, ''));
           if (!victim || !victim.alive || victim.id === peer.id) return;
           if (room.rules.mode !== 'FFA' && victim.team === peer.team) return; // no friendly fire
-          const dmg = clamp(msg.dmg || 0, 1, 600);
+          const rawDmg = clamp(msg.dmg || 0, 1, 600);
+          const shooterProf = getCapitalRoleDamageProfile(peer.aircraft, msg.weapon, false);
+          let ewCoverMul = 1.0;
+          if (room.rules.mode === 'CAPITAL_CONQUEST' && victim.asmActive && victim.pos) {
+            for (const ally of room.players.values()) {
+              if (!ally.alive || ally.team !== victim.team || !ally.ewJamming || !ally.pos) continue;
+              if (!EW_JAM_AIRCRAFT.has(String(ally.aircraft || '').toLowerCase())) continue;
+              const dx = ally.pos[0] - victim.pos[0];
+              const dy = ally.pos[1] - victim.pos[1];
+              const dz = ally.pos[2] - victim.pos[2];
+              if (dx * dx + dy * dy + dz * dz <= 25000 * 25000) {
+                ewCoverMul = 0.75;
+                break;
+              }
+            }
+          }
+          const dmg = Math.max(1, Math.round(rawDmg * shooterProf.airMul * ewCoverMul));
           victim.hp = Math.max(0, victim.hp - dmg);
           const prevDmg = victim.damageBy.get(peer.id) || 0;
           victim.damageBy.set(peer.id, prevDmg + dmg);
@@ -2336,7 +2476,8 @@ function createMultiplayerEngine(engineOpts = {}) {
           const rs = room.match.conquest.radarSite;
           const def = rs.defenses.find((d) => d.id === cleanStr(msg.defenseId, 32, ''));
           if (!def || !def.alive || def.owner === peer.team) return;
-          const dmg = clamp(msg.dmg || 0, 1, 800);
+          const defProf = getCapitalRoleDamageProfile(peer.aircraft, msg.weapon, false);
+          const dmg = Math.max(1, Math.round(clamp(msg.dmg || 0, 1, 800) * defProf.groundMul));
           def.hp = Math.max(0, def.hp - dmg);
           const destroyed = def.hp <= 0;
           if (destroyed) {
@@ -2381,7 +2522,8 @@ function createMultiplayerEngine(engineOpts = {}) {
           }
           if (!esc || !esc.alive || targetSide === peer.team) return;
 
-          const dmg = clamp(msg.dmg || 0, 1, 1400);
+          const escProf = getCapitalRoleDamageProfile(peer.aircraft, msg.weapon, false);
+          const dmg = Math.max(1, Math.round(clamp(msg.dmg || 0, 1, 1400) * escProf.groundMul));
           esc.hp = Math.max(0, esc.hp - dmg);
           peer.baseDmg = (peer.baseDmg || 0) + Math.round(dmg);
           peer.score = (peer.score || 0) + Math.max(4, Math.round(dmg * 0.35));
@@ -2456,16 +2598,16 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (!base || base.hp <= 0) return;
 
           const weapon = cleanStr(msg.weapon, 48, 'ORDNANCE');
-          const prof = getCapitalBaseDamageProfile(peer.aircraft, weapon, !!msg.isNuke);
-          const asmEligibleRole = prof.role === 'STRIKE' || prof.role === 'ATTACK' || prof.role === 'MULTIROLE' || prof.role === 'BOMBER' || prof.role === 'LINDWURM' || prof.role === 'SPECIAL';
-          const asmBonus = !!(msg.asmCorridor && !prof.isNukeStrike && asmEligibleRole && isPointInAsmCorridor(peer.pos, base.pos, peer.team));
+          const prof = getCapitalRoleDamageProfile(peer.aircraft, weapon, !!msg.isNuke);
+          const asmBonus = !!(msg.asmCorridor && !prof.isNukeStrike && prof.canAsm && isPointInAsmCorridor(peer.pos, base.pos, peer.team, peer.spd, prof.strictDfmAsm));
+          const asmGates = asmBonus ? clamp(msg.asmGates || peer.asmGates || 1, 1, 5) : 0;
           let effectiveDmg;
           if (prof.isNukeStrike) {
             effectiveDmg = Math.round(base.hpMax * prof.nukeHpFrac);
           } else {
             const raw = clamp(msg.dmg || 0, 1, 1800);
-            const asmMul = asmBonus ? 1.25 : 1.0;
-            effectiveDmg = Math.max(1, Math.round(raw * prof.mul * asmMul));
+            const asmMul = asmBonus ? (1.15 + Math.max(0, asmGates - 1) * 0.10) : 1.0; // 1.15x ~ 1.55x
+            effectiveDmg = Math.max(1, Math.round(raw * prof.groundMul * asmMul));
           }
 
           base.hp = Math.max(0, base.hp - effectiveDmg);
@@ -2502,6 +2644,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             role: prof.role,
             isNukeStrike: prof.isNukeStrike,
             asmBonus,
+            asmGates,
             targetTeam,
             dmg: effectiveDmg,
             hpLeft: Math.round(base.hp),
