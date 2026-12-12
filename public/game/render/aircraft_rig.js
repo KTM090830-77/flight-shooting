@@ -498,81 +498,788 @@
     }
   }
 
-  // 7) 에어브레이크 실시간 구동 (dorsal / tailSplit / ventral / deceleron)
-  function buildAirbrakes(parts, a, M, rig) {
-    const sb = _clamp(a.sb || 0, 0, 1);
-    if (sb <= 0.02) return;
-    const d = M.dims || { noseZ: 10, tailZ: -9, bodyW: 1.5, topH: 0.75, botH: 0.58, wingSpan: 6 };
-    const type = rig.airbrakeType || 'tailSplit';
+  // 7) 전 기종(113종) 실기 고증 에어브레이크 & 조종면 공력제동(FBW) 실시간 3D 구동 엔진
+  const AIRBRAKE_META = {
+    dorsal:           { label: '등면 대형 척추형 브레이크', isCtrl: false },
+    interEngineSplit: { label: '엔진 간 비버테일 상·하 클램셸', isCtrl: false },
+    ventralTwin:      { label: '복부 전·중앙 쌍문 브레이크', isCtrl: false },
+    ventralGearDoor:  { label: '복부 메인기어 도어 일체형', isCtrl: false },
+    underwingTwin:    { label: '주익 내측 하면 쌍문 브레이크', isCtrl: false },
+    ventralSingle:    { label: '복부 중앙 대형 하향 브레이크', isCtrl: false },
+    ventralAft:       { label: '후방 복부 단일 하향 브레이크', isCtrl: false },
+    ventralTriple:    { label: '복부 3엽 (전방 쌍문+후방 중앙)', isCtrl: false },
+    tailClamshell4:   { label: '노즐 좌우 4엽 분할 클램셸', isCtrl: false },
+    rearPetal4:       { label: '후방 동체 사방 4엽 페탈', isCtrl: false },
+    dorsalTwinTail:   { label: '수직미익 양옆 후방 상단 쌍문', isCtrl: false },
+    wingBox4:         { label: '델타익 내측 상·하 4매 브레이크', isCtrl: false },
+    fuselageSide:     { label: '후방 동체 측면 쌍문 브레이크', isCtrl: false },
+    gripenSplit:      { label: '후방 측면 쌍문 + 카나드 제동', isCtrl: false },
+    ventralRearTwin:  { label: '후방 동체 하측면 쌍문', isCtrl: false },
+    wingtipSplit:     { label: '익단 상·하 분할 디셀러론', isCtrl: false },
+    wingSpoiler:      { label: '주익 상면 다중 스포일러', isCtrl: false },
+    ctrl_rudderIn:    { label: '공력 제동 · 쌍발 러더 내측+플래퍼론', isCtrl: true },
+    ctrl_rudderOut:   { label: '공력 제동 · 쌍발 러더 외측+플래퍼론', isCtrl: true },
+    ctrl_canard:      { label: '공력 제동 · 카나드+엘레본/러더', isCtrl: true },
+    ctrl_elevon:      { label: '공력 제동 · 주익 엘레본/플랩', isCtrl: true },
+  };
 
-    if (type === 'deceleron') {
-      // A-10C 익단 분할 디셀러론 (상·하 양방향 동시 전개)
-      const x1 = rig.deceleronX || 8.55;
-      const x0 = x1 - 1.55;
-      const y = rig.deceleronY != null ? rig.deceleronY : 0.15;
-      const zH = rig.deceleronZ != null ? rig.deceleronZ : -1.45;
-      const cLen = 1.15;
-      const ang = sb * 52 * DEG;
-      const dz = -cLen * Math.cos(ang);
-      const dy = cLen * Math.sin(ang);
-      for (const sgn of [-1, 1]) {
-        parts.push([[[sgn * x0, y + 0.04, zH], [sgn * x1, y + 0.04, zH], [sgn * x1, y + 0.04 + dy, zH + dz], [sgn * x0, y + 0.04 + dy, zH + dz]], 0.92, 'accent']);
-        parts.push([[[sgn * x0, y - 0.04, zH], [sgn * x1, y - 0.04, zH], [sgn * x1, y - 0.04 - dy, zH + dz], [sgn * x0, y - 0.04 - dy, zH + dz]], 0.74, 'bodyDark']);
+  // 전 113종 계열별 에어브레이크 실기 고증 매핑 테이블 (Single Source of Truth)
+  const AIRBRAKE_MAP = {
+    // 1. 등면 대형 단일 척추형 (dorsal)
+    // - F-15 계열: 조종석 직후방 등면 중앙 대형 단일 유압 패널
+    f15: 'dorsal', f15e: 'dorsal', f15ex: 'dorsal', f15j: 'dorsal',
+    f15jsi: 'dorsal', f15k: 'dorsal', f15k_upg: 'dorsal', f15smtd: 'dorsal',
+    // - Su-27 / 플랭커 계열(Su-35S 제외): 조종석 뒤 등면 대형 단일 패널
+    su27: 'dorsal', su30sm2: 'dorsal', su33: 'dorsal', su34: 'dorsal',
+    j15: 'dorsal', j15t: 'dorsal', j16: 'dorsal', j16d: 'dorsal',
+    // - MiG-29KR (9-41R 신형 함재기): 구형 엔진 간 하부 판을 제거하고 등면 대형 단일 패널로 변경
+    mig29kr: 'dorsal',
+    // - 유로파이터 타이푼: 조종석 직후방 등면 중앙 대형 단일 패널
+    ef2000: 'dorsal',
+    // - ADFX-02 모르간: 대형 등면 에어브레이크
+    adfx02: 'dorsal',
+
+    // 2. 쌍발 엔진 간 비버테일 상·하 클램셸 (interEngineSplit)
+    // - F-14D 톰캣: 쌍발 엔진 나셀 사이 비버테일 상판 1매 + 하판 2분할 클램셸
+    f14d: 'interEngineSplit',
+    // - MiG-29SMT (9-19/9-13 계보): 쌍발 배기구 사이 후방 상판+하판 클램셸 (기어 전개 시 하판 개도 제한)
+    mig29smt: 'interEngineSplit',
+
+    // 3. 전·중앙 복부 쌍문 (ventralTwin)
+    // - KF-5E (F-5E Tiger II): 동체 전·중앙 하단(메인기어 베이 직전) 좌우 2매 복부 에어브레이크
+    kf5e: 'ventralTwin',
+
+    // 4. 메인 랜딩기어 도어 일체형 복부 쌍문 (ventralGearDoor)
+    // - MiG-31 / MiG-31K: 메인기어 전방 도어가 에어브레이크를 겸해 감속·기어 전개 시 모두 복부 하향 개방
+    mig31: 'ventralGearDoor', mig31k: 'ventralGearDoor',
+    // - Su-24M 펜서: 메인기어 베이 인접 동체 하측면 대형 쌍문 (기어 전개 연동)
+    su24: 'ventralGearDoor',
+
+    // 5. 주익 내측 하면 쌍문 (underwingTwin)
+    // - F-4E / F-4EJ Kai 팬텀 II: 양 주익 내측 하면(메인기어 외측) 유압 사각 패널 2매
+    f4e: 'underwingTwin', f4ej_kai: 'underwingTwin',
+
+    // 6. 복부 중앙 단일 대형 하향판 (ventralSingle)
+    // - F-8E 크루세이더 · A-7D 코르세어 II: 동체 복부 중앙 대형 단일 "다림판" 하향 에어브레이크
+    f8e: 'ventralSingle', a7d: 'ventralSingle',
+
+    // 7. 후방 복부 단일 하향판 (ventralAft)
+    // - 해리어 3종: 중앙 자전거형 메인기어 베이 직후방 복부 단일 하향 패널
+    harrier_gr3: 'ventralAft', harrier_na: 'ventralAft', harrier2p: 'ventralAft',
+
+    // 8. 복부 3엽 (ventralTriple)
+    // - MiG-21 / J-7E: 전방 복부 좌우 2매 + 후방 복부 중앙 1매의 3엽 복부 구조
+    mig21: 'ventralTriple', j7e: 'ventralTriple',
+
+    // 9. 노즐 좌우 4엽 분할 클램셸 (tailClamshell4)
+    // - F-16 계열 · F-2A · FA-50: 배기 노즐 좌우 상·하 각 2매 총 4엽 클램셸 (기어 전개 시 하부 개도 제한)
+    f16: 'tailClamshell4', f16v: 'tailClamshell4', kf16u: 'tailClamshell4',
+    f2a: 'tailClamshell4', fa50: 'tailClamshell4',
+
+    // 10. 후방 동체 사방 4엽 페탈 (rearPetal4)
+    // - Su-17M4(후방 사방 4엽), J-10C(수직미익 양측 상부 2 + 하부 2 총 4엽)
+    su17m4: 'rearPetal4', j10c: 'rearPetal4',
+
+    // 11. 수직미익 기저부 상단 쌍문 (dorsalTwinTail)
+    // - 토네이도 3종: 수직미익 기저부 양옆 후방 동체 상단 좌우 2매
+    tornado_ids: 'dorsalTwinTail', tornado_gr4: 'dorsalTwinTail', tornado_ecr: 'dorsalTwinTail',
+
+    // 12. 델타 주익 내측 상·하 4매 사각판 (wingBox4)
+    // - 미라주 III / 미라주 2000: 주익 내측 전연 부근 상면 2 + 하면 2 총 4매 수직 기립판
+    mirage3: 'wingBox4', m2000: 'wingBox4',
+
+    // 13. 후방 동체 좌우 측면 쌍문 (fuselageSide / gripenSplit)
+    // - A-4M 스카이호크 · JH-7A/A2 · H-6K: 후방 동체 좌우 측면 대형 유압 도어 2매
+    a4m: 'fuselageSide', jh7a: 'fuselageSide', jh7a2: 'fuselageSide', h6k: 'fuselageSide',
+    // - 그리펜 C/E: 후방 동체 좌우 측면 쌍문 + 전방 카나드 하향 제동 연동
+    gripen_c: 'gripenSplit', gripen_e: 'gripenSplit',
+
+    // 14. 후방 동체 하측면 쌍문 (ventralRearTwin)
+    // - 재규어 · 미쓰비시 F-1 · 쉬페르 에탕다르 · Q-5E: 후방 동체 하측면 타공 쌍문 2매
+    jaguar: 'ventralRearTwin', f1_jp: 'ventralRearTwin', super_etendard: 'ventralRearTwin', q5e: 'ventralRearTwin',
+
+    // 15. 익단 상·하 분할 디셀러론 / 스플릿 드래그 러더 (wingtipSplit)
+    // - A-10C · A-6E · Su-25SM3: 주익 양단 상·하 분할 클램셸
+    a10: 'wingtipSplit', a6e: 'wingtipSplit', su25sm3: 'wingtipSplit',
+    // - 전익기·무미익 스텔스기: 외측 주익 후연 스플릿 드래그 러더 대칭 개방
+    pakda: 'wingtipSplit', h20: 'wingtipSplit', bm335: 'wingtipSplit',
+    f47: 'wingtipSplit', j50: 'wingtipSplit', j36: 'wingtipSplit', mq101: 'wingtipSplit',
+
+    // 16. 주익 상면 다중 스포일러 (wingSpoiler)
+    // - B-1B · Tu-22M3 (가변익 후퇴각 실시간 연동) · AC-130J · 민항기
+    b1b: 'wingSpoiler', tu22: 'wingSpoiler', ac130: 'wingSpoiler', airliner: 'wingSpoiler',
+
+    // 17. 조종면 공력제동: 쌍발 러더 내측 편향(Toe-in) + 플래퍼론 (ctrl_rudderIn)
+    // - F/A-18E/F · EA-18G (레거시 등면 브레이크 삭제), Su-35S (Su-27 등면 삭제), Su-57 (전가동 경사 미익)
+    f18: 'ctrl_rudderIn', ea18g: 'ctrl_rudderIn', su35: 'ctrl_rudderIn', su57: 'ctrl_rudderIn',
+
+    // 18. 조종면 공력제동: 쌍발 V자 러더 외측 편향(Toe-out) + 플래퍼론 (ctrl_rudderOut)
+    // - F-22A · F-35 전 계열 · J-35 · Su-75 · KF-21 3종 · X-2 · Su-47 · 6세대/슈퍼기
+    f22: 'ctrl_rudderOut',
+    f35a: 'ctrl_rudderOut', f35b: 'ctrl_rudderOut', f35c: 'ctrl_rudderOut', f35c_nuke: 'ctrl_rudderOut',
+    f35a_eur: 'ctrl_rudderOut', f35b_eur: 'ctrl_rudderOut', f35a_jp: 'ctrl_rudderOut', f35b_jp: 'ctrl_rudderOut',
+    j35: 'ctrl_rudderOut', su75: 'ctrl_rudderOut',
+    kf21: 'ctrl_rudderOut', kf21_b2: 'ctrl_rudderOut', kf21_b3: 'ctrl_rudderOut',
+    x2_jp: 'ctrl_rudderOut', su47: 'ctrl_rudderOut',
+    pakdp: 'ctrl_rudderOut', gcap: 'ctrl_rudderOut', faxx: 'ctrl_rudderOut',
+    fcas: 'ctrl_rudderOut', kfxx: 'ctrl_rudderOut', f3_jp: 'ctrl_rudderOut',
+    xfa27: 'ctrl_rudderOut', x40: 'ctrl_rudderOut', x40uav: 'ctrl_rudderOut',
+    cfa44: 'ctrl_rudderOut', pwmk1: 'ctrl_rudderOut',
+    x02s: 'ctrl_rudderOut', x02s_folded: 'ctrl_rudderOut',
+    adf11f: 'ctrl_rudderOut', adf11_core: 'ctrl_rudderOut',
+
+    // 19. 조종면 공력제동: 전방 카나드 하향 + 델타 엘레본/러더 (ctrl_canard)
+    // - 라팔 3종 (카나드+엘레본 협조), J-20 (카나드 하향 + 쌍발 경사 러더 외측 + 플래퍼론)
+    rafale: 'ctrl_canard', rafale_f5: 'ctrl_canard', rafale_m: 'ctrl_canard', j20: 'ctrl_canard',
+
+    // 20. 조종면 공력제동: 델타 엘레본 / 플랩 · 역추력/VTOL 연계 (ctrl_elevon)
+    // - JA 37 비겐 (역추력+엘레본), J 35J 드라켄 (더블델타 엘레본), Yak-38M/141 (전용 브레이크 없음)
+    ja37: 'ctrl_elevon', j35j: 'ctrl_elevon', yak38m: 'ctrl_elevon', yak141: 'ctrl_elevon',
+  };
+
+  function _lerp(a, b, t) { return a + (b - a) * t; }
+
+  // 주익 기하 앵커에서 스팬 비율(u: 0=루트..1=익단)과 시위 비율(v: 0=전연..1=후연)의 3D 점 보간 (우측 기준 x>0)
+  function _wingPt(wg, u, v, innerOnly) {
+    const x0 = wg.rx;
+    const x1 = innerOnly ? wg.inSpan : wg.span;
+    const y0 = wg.ry;
+    const y1 = innerOnly ? wg.inTy : wg.ty;
+    const zLE = _lerp(wg.rLE, innerOnly ? wg.inTLE : wg.tLE, u);
+    const zTE = _lerp(wg.rTE, innerOnly ? wg.inTTE : wg.tTE, u);
+    return [_lerp(x0, x1, u), _lerp(y0, y1, u), _lerp(zLE, zTE, v)];
+  }
+
+  // 양면(외면+내면) 브레이크 패널 생성 헬퍼
+  function _pushDoubleQuad(parts, p0, p1, p2, p3, shadeA, matA, shadeB, matB) {
+    parts.push([[p0, p1, p2, p3], shadeA, matA]);
+    parts.push([[p0, p3, p2, p1], shadeB, matB]);
+  }
+
+  // 전방 카나드 하향 제동 편향 (라팔 · J-20 · 그리펜 · 카나드 스텔스기)
+  function _pushCanardBrake(parts, cn, sb, maxDeg) {
+    if (!cn || sb <= 0.02) return;
+    const ang = sb * (maxDeg || 38) * DEG;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const zH = (cn.zF + cn.zR) * 0.5;
+    const zTipH = (cn.tipZF + cn.tipZR) * 0.5;
+    const rotZ = (yBase, zBase, zRef) => {
+      const dz = zBase - zRef;
+      return [yBase + dz * s, zRef + dz * c];
+    };
+    const [rFY, rFZ] = rotZ(cn.y, cn.zF, zH);
+    const [rRY, rRZ] = rotZ(cn.y, cn.zR, zH);
+    const tipY = cn.y + cn.dih;
+    const [tFY, tFZ] = rotZ(tipY, cn.tipZF, zTipH);
+    const [tRY, tRZ] = rotZ(tipY, cn.tipZR, zTipH);
+    for (const sgn of [-1, 1]) {
+      _pushDoubleQuad(
+        parts,
+        [sgn * cn.rx, rFY + 0.04, rFZ],
+        [sgn * cn.span, tFY + 0.04, tFZ],
+        [sgn * cn.span * 0.94, tRY + 0.04, tRZ],
+        [sgn * cn.rx * 1.04, rRY + 0.04, rRZ],
+        0.94, 'accent', 0.68, 'bodyDark'
+      );
+    }
+  }
+
+  // 쌍발 수직미익 러더 대칭 내측(toeDir=-1) / 외측(toeDir=+1) 공력제동 편향
+  function _pushTwinRudderBrake(parts, tg, sb, toeDir) {
+    if (!tg || tg.type === 'single' || tg.type === 'tailless' || sb <= 0.02) return;
+    const ang = sb * 34 * DEG;
+    const s = Math.sin(ang), c = Math.cos(ang);
+    // 수직미익 면의 법선 방향 (우측 핀 기준 외측 법선 = [nx, ny, 0])
+    const tx = tg.tipX - tg.bx;
+    const ty = tg.finY - tg.baseY;
+    const tl = Math.hypot(tx, ty) || 1;
+    // 우측 핀의 바깥쪽(+X, 약간 -Y) 법선
+    const outNx = ty / tl;
+    const outNy = -tx / tl;
+    const dir = toeDir; // +1 = 외측(Toe-out), -1 = 내측(Toe-in)
+
+    // 러더 구간: 수직미익 높이 10%~90%, 후연 38% 폭
+    const h0 = 0.10, h1 = 0.90;
+    const x0 = _lerp(tg.bx, tg.tipX, h0), y0 = _lerp(tg.baseY, tg.finY, h0);
+    const x1 = _lerp(tg.bx, tg.tipX, h1), y1 = _lerp(tg.baseY, tg.finY, h1);
+    const zF0 = _lerp(tg.zF, tg.tipZF, h0), zR0 = _lerp(tg.zR, tg.tipZR, h0);
+    const zF1 = _lerp(tg.zF, tg.tipZF, h1), zR1 = _lerp(tg.zR, tg.tipZR, h1);
+    const zH0 = _lerp(zF0, zR0, 0.58), zH1 = _lerp(zF1, zR1, 0.58);
+    const ch0 = Math.max(0.55, zH0 - zR0);
+    const ch1 = Math.max(0.45, zH1 - zR1);
+
+    const dx0 = dir * outNx * ch0 * s, dy0 = dir * outNy * ch0 * s;
+    const dx1 = dir * outNx * ch1 * s, dy1 = dir * outNy * ch1 * s;
+    const zTip0 = zH0 - ch0 * c;
+    const zTip1 = zH1 - ch1 * c;
+
+    for (const sgn of [-1, 1]) {
+      _pushDoubleQuad(
+        parts,
+        [sgn * x0, y0, zH0],
+        [sgn * x1, y1, zH1],
+        [sgn * (x1 + dx1), y1 + dy1, zTip1],
+        [sgn * (x0 + dx0), y0 + dy0, zTip0],
+        0.92, 'accent', 0.68, 'bodyDark'
+      );
+    }
+  }
+
+  // 주익 후연 플래퍼론·엘레본 차동(crow) / 대칭 공력제동 편향
+  function _pushWingControlBrakes(parts, wg, sw, a, sb, crowMode) {
+    if (sb <= 0.02) return;
+    if (sw) {
+      // 가변익 보유 스텔스기(XFA-27 등): 현재 후퇴각에 맞춘 주익 후연 플래퍼론 편향
+      const rawSweep = (a && typeof a.sweep === 'number') ? a.sweep : sw.defaultDeg;
+      const deg = _clamp(rawSweep, sw.minDeg, sw.maxDeg);
+      const rad = deg * DEG;
+      const cs = Math.cos(rad), sn = Math.sin(rad);
+      const [px, py, pz] = sw.pivot;
+      const rTE = [px - 0.12, py, pz - sw.rootTrail];
+      const tLE = [px + sw.spanLen * cs, py + (sw.tipDy || 0), pz + sw.rootLead - sw.spanLen * sn];
+      const tTE = [tLE[0] - sw.chordTip * Math.sin(rad * 0.42), py + (sw.tipDy || 0), tLE[2] - sw.chordTip * Math.cos(rad * 0.42)];
+      const segs = crowMode ? [[0.14, 0.54, -1], [0.58, 0.90, 1]] : [[0.18, 0.84, -1]];
+      for (const [u0, u1, dirY] of segs) {
+        const ang = sb * 34 * DEG;
+        const cLen = 0.72;
+        const dy = dirY * cLen * Math.sin(ang);
+        const dz = -cLen * Math.cos(ang);
+        const a0 = [_lerp(rTE[0], tTE[0], u0), _lerp(rTE[1], tTE[1], u0), _lerp(rTE[2], tTE[2], u0)];
+        const a1 = [_lerp(rTE[0], tTE[0], u1), _lerp(rTE[1], tTE[1], u1), _lerp(rTE[2], tTE[2], u1)];
+        for (const sgn of [-1, 1]) {
+          _pushDoubleQuad(
+            parts,
+            [sgn * a0[0], a0[1], a0[2] + 0.18],
+            [sgn * a1[0], a1[1], a1[2] + 0.18],
+            [sgn * a1[0], a1[1] + dy, a1[2] + 0.18 + dz],
+            [sgn * a0[0], a0[1] + dy, a0[2] + 0.18 + dz],
+            0.90, 'accent', 0.66, 'bodyDark'
+          );
+        }
       }
       return;
     }
+    if (!wg) return;
+    // 고정익 주익 후연: 내측 플래퍼론 하향(-32°) + 외측 에일러론 상향(+28°) 차동(Crow) 제동
+    const segs = crowMode ? [[0.14, 0.54, -1], [0.58, 0.90, 1]] : [[0.18, 0.86, -1]];
+    for (const [u0, u1, dirY] of segs) {
+      const p0 = _wingPt(wg, u0, 0.84, false);
+      const p1 = _wingPt(wg, u1, 0.84, false);
+      const te0 = _wingPt(wg, u0, 1.0, false);
+      const te1 = _wingPt(wg, u1, 1.0, false);
+      const c0 = Math.max(0.55, Math.abs(p0[2] - te0[2]) * 1.35);
+      const c1 = Math.max(0.42, Math.abs(p1[2] - te1[2]) * 1.35);
+      const ang = sb * (dirY < 0 ? 34 : 28) * DEG;
+      const sa = Math.sin(ang), ca = Math.cos(ang);
+      for (const sgn of [-1, 1]) {
+        _pushDoubleQuad(
+          parts,
+          [sgn * p0[0], p0[1], p0[2]],
+          [sgn * p1[0], p1[1], p1[2]],
+          [sgn * p1[0], p1[1] + dirY * c1 * sa, p1[2] - c1 * ca],
+          [sgn * p0[0], p0[1] + dirY * c0 * sa, p0[2] - c0 * ca],
+          0.90, 'accent', 0.64, 'bodyDark'
+        );
+      }
+    }
+  }
 
+  function buildAirbrakes(parts, a, M, rig) {
+    const sb = _clamp(a.sb || 0, 0, 1);
+    const gearVal = _clamp(a.visGear != null ? a.visGear : (a.gear ? 1 : 0), 0, 1);
+    const type = rig.airbrakeType || 'fuselageSide';
+    // MiG-31·Su-24M 메인기어 도어 일체형은 에어브레이크가 0이어도 랜딩기어 전개 시 함께 개방!
+    if (sb <= 0.02 && !(type === 'ventralGearDoor' && gearVal > 0.02)) return;
+
+    const d = M.dims || { noseZ: 10, tailZ: -9, bodyW: 1.5, topH: 0.75, botH: 0.58, wingSpan: 6 };
+    const anc = M.anchors || {};
+    const wg = anc.wing || null;
+    const tg = anc.tail || null;
+    const cn = anc.canard || null;
+    const bodyLen = d.noseZ - d.tailZ;
+
+    // 1) 등면 대형 단일 척추형 (F-15 계열, Su-27/30/33/34/J-15/J-16, MiG-29KR, 유로파이터, ADFX-02)
     if (type === 'dorsal') {
-      // F-15 / 플랭커 / Su-57 / F-14 등면 대형 척추형 에어브레이크 (전방 경첩 -> 후방 상향 전개)
-      const w = Math.min(0.95, d.bodyW * 0.42);
-      const zF = d.noseZ * 0.08;
-      const L = Math.min(3.4, (d.noseZ - d.tailZ) * 0.15);
+      const w = Math.min(0.96, d.bodyW * 0.44);
+      const zF = d.noseZ * 0.14;
+      const L = Math.min(3.5, bodyLen * 0.16);
       const y0 = d.topH * 1.02;
       const ang = sb * 54 * DEG;
       const yTip = y0 + L * Math.sin(ang);
       const zTip = zF - L * Math.cos(ang);
-      // 암부 작동 베이 + 유압 실린더
-      parts.push([[[-w * 0.85, y0 - 0.02, zF - 0.08], [w * 0.85, y0 - 0.02, zF - 0.08], [w * 0.72, y0 - 0.02, zF - L], [-w * 0.72, y0 - 0.02, zF - L]], 0.30, 'intake']);
-      parts.push([[[-0.08, y0, zF - L * 0.65], [0.08, y0, zF - L * 0.65], [0.08, y0 + L * 0.58 * Math.sin(ang), zF - L * 0.58 * Math.cos(ang)], [-0.08, y0 + L * 0.58 * Math.sin(ang), zF - L * 0.58 * Math.cos(ang)]], 0.82, 'nozzle']);
-      // 대형 브레이크 패들 (외면 body + 내면 accent)
-      parts.push([[[-w, y0 + 0.05, zF], [w, y0 + 0.05, zF], [w * 0.76, yTip + 0.04, zTip], [-w * 0.76, yTip + 0.04, zTip]], 0.94, 'body']);
-      parts.push([[[-w, y0, zF], [-w * 0.76, yTip, zTip], [w * 0.76, yTip, zTip], [w, y0, zF]], 0.80, 'accent']);
+      parts.push([[[-w * 0.86, y0 - 0.02, zF - 0.08], [w * 0.86, y0 - 0.02, zF - 0.08], [w * 0.72, y0 - 0.02, zF - L], [-w * 0.72, y0 - 0.02, zF - L]], 0.30, 'intake']);
+      parts.push([[[-0.08, y0, zF - L * 0.64], [0.08, y0, zF - L * 0.64], [0.08, y0 + L * 0.58 * Math.sin(ang), zF - L * 0.58 * Math.cos(ang)], [-0.08, y0 + L * 0.58 * Math.sin(ang), zF - L * 0.58 * Math.cos(ang)]], 0.82, 'nozzle']);
+      _pushDoubleQuad(
+        parts,
+        [-w, y0 + 0.04, zF], [w, y0 + 0.04, zF], [w * 0.76, yTip + 0.04, zTip], [-w * 0.76, yTip + 0.04, zTip],
+        0.94, 'body', 0.80, 'accent'
+      );
       return;
     }
 
-    if (type === 'ventral') {
-      // 해리어 / A-4 / F-4 복부 하향 에어브레이크
-      const w = Math.min(0.62, d.bodyW * 0.44);
-      const zF = d.tailZ * 0.46;
-      const L = Math.min(2.2, (d.noseZ - d.tailZ) * 0.11);
+    // 2) 쌍발 엔진 간 비버테일 상·하 클램셸 (F-14D: 상판 1 + 하판 2분할 / MiG-29SMT: 상판 1 + 하판 1)
+    if (type === 'interEngineSplit') {
+      const fl = M.flames && M.flames.length >= 2 ? Math.abs(M.flames[0]) : d.bodyW * 0.68;
+      const halfW = _clamp(fl - (M.nozzleR || 0.52) - 0.12, 0.34, 0.96);
+      const L = Math.min(2.45, bodyLen * 0.115);
+      const zF = d.tailZ + L + 0.25;
+      const yTop = d.topH * 0.64;
+      const yBot = -d.botH * 0.56;
+      const upAng = sb * 56 * DEG;
+      const isF14 = M.modelKey === 'f14d';
+      // MiG-29SMT는 랜딩기어 전개 시 하부 패널 지상 접촉 방지를 위해 각도 제한
+      const loAng = sb * (isF14 ? 54 : 52 * (1 - 0.68 * gearVal)) * DEG;
+
+      // 상부 비버테일 에어브레이크 1매 + 암부 베이
+      parts.push([[[-halfW * 0.9, yTop - 0.02, zF], [halfW * 0.9, yTop - 0.02, zF], [halfW * 0.72, yTop - 0.02, zF - L], [-halfW * 0.72, yTop - 0.02, zF - L]], 0.30, 'intake']);
+      _pushDoubleQuad(
+        parts,
+        [-halfW, yTop + 0.03, zF], [halfW, yTop + 0.03, zF],
+        [halfW * 0.76, yTop + L * Math.sin(upAng), zF - L * Math.cos(upAng)],
+        [-halfW * 0.76, yTop + L * Math.sin(upAng), zF - L * Math.cos(upAng)],
+        0.93, 'body', 0.82, 'accent'
+      );
+
+      // 하부 에어브레이크: F-14D는 좌우 2분할, MiG-29SMT는 단일 하판
+      if (isF14) {
+        for (const sgn of [-1, 1]) {
+          const xIn = sgn * 0.07;
+          const xOut = sgn * halfW;
+          const xOutTip = sgn * halfW * 0.78;
+          _pushDoubleQuad(
+            parts,
+            [xIn, yBot, zF], [xOut, yBot, zF],
+            [xOutTip, yBot - L * Math.sin(loAng), zF - L * Math.cos(loAng)],
+            [xIn, yBot - L * Math.sin(loAng), zF - L * Math.cos(loAng)],
+            0.78, 'accent', 0.62, 'bodyDark'
+          );
+        }
+      } else if (loAng > 0.04) {
+        _pushDoubleQuad(
+          parts,
+          [-halfW * 0.88, yBot, zF], [halfW * 0.88, yBot, zF],
+          [halfW * 0.70, yBot - L * Math.sin(loAng), zF - L * Math.cos(loAng)],
+          [-halfW * 0.70, yBot - L * Math.sin(loAng), zF - L * Math.cos(loAng)],
+          0.78, 'accent', 0.62, 'bodyDark'
+        );
+      }
+      return;
+    }
+
+    // 3) 전·중앙 복부 쌍문 (KF-5E / F-5E: 동체 전·중앙 하단 메인기어 직전 좌우 2매)
+    if (type === 'ventralTwin') {
+      const zF = d.noseZ * 0.22;
+      const L = Math.min(2.05, bodyLen * 0.115);
       const y0 = -d.botH * 0.96;
-      const ang = sb * 52 * DEG;
+      const ang = sb * 54 * DEG;
       const yTip = y0 - L * Math.sin(ang);
       const zTip = zF - L * Math.cos(ang);
-      parts.push([[[-w, y0, zF], [w, y0, zF], [w * 0.82, yTip, zTip], [-w * 0.82, yTip, zTip]], 0.72, 'accent']);
+      const xIn = 0.08;
+      const xOut = Math.max(0.42, d.bodyW * 0.74);
+      for (const sgn of [-1, 1]) {
+        parts.push([[[sgn * xIn, y0 + 0.02, zF], [sgn * xOut, y0 + 0.02, zF], [sgn * xOut * 0.9, y0 + 0.02, zF - L], [sgn * xIn, y0 + 0.02, zF - L]], 0.30, 'intake']);
+        _pushDoubleQuad(
+          parts,
+          [sgn * xIn, y0, zF], [sgn * xOut, y0, zF],
+          [sgn * xOut * 0.90, yTip, zTip], [sgn * xIn, yTip, zTip],
+          0.80, 'accent', 0.64, 'bodyDark'
+        );
+      }
       return;
     }
 
-    // 기본 tailSplit: F-16 / F-35 / 라팔 / 토네이도 / 그리펜 후방 동체 좌우 분할 스플릿 페탈
-    const zF = d.tailZ + 2.4;
-    const L = 1.65;
+    // 4) 메인 랜딩기어 베이 도어 일체형 복부 쌍문 (MiG-31, MiG-31K, Su-24M)
+    if (type === 'ventralGearDoor') {
+      const eff = Math.max(sb, gearVal * 0.88);
+      const zF = d.noseZ * 0.22;
+      const L = Math.min(3.35, bodyLen * 0.145);
+      const y0 = -d.botH * 0.96;
+      const ang = eff * 56 * DEG;
+      const yTip = y0 - L * Math.sin(ang);
+      const zTip = zF - L * Math.cos(ang);
+      const xIn = d.bodyW * 0.18;
+      const xOut = d.bodyW * 0.84;
+      for (const sgn of [-1, 1]) {
+        // 복부 메인기어 전방 베이 암부 + 유압 실린더 + 대형 하향 브레이크 도어
+        parts.push([[[sgn * xIn, y0 + 0.02, zF], [sgn * xOut, y0 + 0.02, zF], [sgn * xOut * 0.94, y0 + 0.02, zF - L], [sgn * xIn, y0 + 0.02, zF - L]], 0.28, 'intake']);
+        const midX = sgn * (xIn + xOut) * 0.5;
+        parts.push([[[midX - 0.06, y0, zF - L * 0.58], [midX + 0.06, y0, zF - L * 0.58], [midX + 0.06, y0 - L * 0.54 * Math.sin(ang), zF - L * 0.54 * Math.cos(ang)], [midX - 0.06, y0 - L * 0.54 * Math.sin(ang), zF - L * 0.54 * Math.cos(ang)]], 0.80, 'nozzle']);
+        _pushDoubleQuad(
+          parts,
+          [sgn * xIn, y0, zF], [sgn * xOut, y0, zF],
+          [sgn * (xOut * 0.94 + 0.12 * eff), yTip, zTip], [sgn * (xIn + 0.06 * eff), yTip, zTip],
+          0.82, 'accent', 0.66, 'bodyDark'
+        );
+      }
+      return;
+    }
+
+    // 5) 주익 내측 하면 쌍문 (F-4E, F-4EJ Kai)
+    if (type === 'underwingTwin') {
+      const ang = sb * 54 * DEG;
+      const L = 1.65;
+      const dy = -L * Math.sin(ang);
+      const dz = -L * Math.cos(ang);
+      for (const sgn of [-1, 1]) {
+        let pIn, pOut;
+        if (wg) {
+          pIn = _wingPt(wg, 0.26, 0.66, true);
+          pOut = _wingPt(wg, 0.62, 0.66, true);
+        } else {
+          pIn = [d.bodyW * 1.1, 0.05, -2.0];
+          pOut = [d.bodyW * 2.1, 0.05, -2.6];
+        }
+        const yIn = pIn[1] - 0.10, yOut = pOut[1] - 0.10;
+        _pushDoubleQuad(
+          parts,
+          [sgn * pIn[0], yIn, pIn[2]], [sgn * pOut[0], yOut, pOut[2]],
+          [sgn * pOut[0], yOut + dy, pOut[2] + dz], [sgn * pIn[0], yIn + dy, pIn[2] + dz],
+          0.82, 'accent', 0.64, 'bodyDark'
+        );
+      }
+      return;
+    }
+
+    // 6) 복부 중앙 단일 대형 하향판 (F-8E, A-7D — 일명 "다림판")
+    if (type === 'ventralSingle') {
+      const w = Math.min(0.76, d.bodyW * 0.64);
+      const zF = d.noseZ * 0.12;
+      const L = Math.min(2.75, bodyLen * 0.145);
+      const y0 = -d.botH * 0.96;
+      const ang = sb * 56 * DEG;
+      const yTip = y0 - L * Math.sin(ang);
+      const zTip = zF - L * Math.cos(ang);
+      parts.push([[[-w * 0.88, y0 + 0.02, zF], [w * 0.88, y0 + 0.02, zF], [w * 0.80, y0 + 0.02, zF - L], [-w * 0.80, y0 + 0.02, zF - L]], 0.28, 'intake']);
+      _pushDoubleQuad(
+        parts,
+        [-w, y0, zF], [w, y0, zF], [w * 0.88, yTip, zTip], [-w * 0.88, yTip, zTip],
+        0.82, 'accent', 0.64, 'bodyDark'
+      );
+      return;
+    }
+
+    // 7) 후방 복부 단일 하향판 (해리어 3종 — 중앙 메인기어 뒤)
+    if (type === 'ventralAft') {
+      const w = Math.min(0.62, d.bodyW * 0.48);
+      const zF = d.tailZ * 0.36;
+      const L = Math.min(2.15, bodyLen * 0.115);
+      const y0 = -d.botH * 0.94;
+      const ang = sb * 54 * DEG;
+      const yTip = y0 - L * Math.sin(ang);
+      const zTip = zF - L * Math.cos(ang);
+      parts.push([[[-w * 0.86, y0 + 0.02, zF], [w * 0.86, y0 + 0.02, zF], [w * 0.78, y0 + 0.02, zF - L], [-w * 0.78, y0 + 0.02, zF - L]], 0.28, 'intake']);
+      _pushDoubleQuad(
+        parts,
+        [-w, y0, zF], [w, y0, zF], [w * 0.82, yTip, zTip], [-w * 0.82, yTip, zTip],
+        0.80, 'accent', 0.64, 'bodyDark'
+      );
+      return;
+    }
+
+    // 8) 복부 3엽 (MiG-21, J-7E: 전방 복부 좌우 2매 + 후방 복부 중앙 1매)
+    if (type === 'ventralTriple') {
+      const y0 = -d.botH * 0.92;
+      const angF = sb * 50 * DEG;
+      const angR = sb * 48 * DEG;
+      // 전방 좌우 하측면 2매
+      const zFF = d.noseZ * 0.26;
+      const LF = 1.65;
+      for (const sgn of [-1, 1]) {
+        const bx = sgn * d.bodyW * 0.56;
+        const tx = bx + sgn * LF * 0.35 * Math.sin(angF);
+        const ty = y0 - LF * 0.88 * Math.sin(angF);
+        const tz = zFF - LF * Math.cos(angF);
+        _pushDoubleQuad(
+          parts,
+          [sgn * 0.14, y0, zFF], [bx, y0 + 0.10, zFF],
+          [tx, ty + 0.08, tz], [sgn * 0.14, ty, tz],
+          0.80, 'accent', 0.62, 'bodyDark'
+        );
+      }
+      // 후방 중앙 복부 1매
+      const zFR = d.tailZ * 0.42;
+      const LR = 1.55;
+      const wR = d.bodyW * 0.48;
+      _pushDoubleQuad(
+        parts,
+        [-wR, y0, zFR], [wR, y0, zFR],
+        [wR * 0.84, y0 - LR * Math.sin(angR), zFR - LR * Math.cos(angR)],
+        [-wR * 0.84, y0 - LR * Math.sin(angR), zFR - LR * Math.cos(angR)],
+        0.80, 'accent', 0.62, 'bodyDark'
+      );
+      return;
+    }
+
+    // 9) 노즐 좌우 4엽 분할 클램셸 (F-16 계열, F-2A, FA-50: 좌우 각 상·하 2매 총 4매, 기어 전개 시 하부 각도 제한)
+    if (type === 'tailClamshell4') {
+      const zF = d.tailZ + 1.55;
+      const L = 1.38;
+      const xIn = (M.nozzleR || 0.48) + 0.10;
+      const xOut = Math.max(xIn + 0.52, d.bodyW * 0.94);
+      const yC = 0.02;
+      const upAng = sb * 54 * DEG;
+      const loAng = sb * 54 * (1 - 0.58 * gearVal) * DEG;
+      for (const sgn of [-1, 1]) {
+        // 상부 페탈 (상·외측으로 개방)
+        const uY = yC + 0.06 + L * Math.sin(upAng);
+        const uZ = zF - L * Math.cos(upAng);
+        const uX = sgn * (xOut + L * 0.22 * Math.sin(upAng));
+        _pushDoubleQuad(
+          parts,
+          [sgn * xIn, yC + 0.08, zF], [sgn * xOut, yC + 0.06, zF],
+          [uX, uY, uZ], [sgn * xIn, uY * 0.95, uZ],
+          0.90, 'accent', 0.68, 'bodyDark'
+        );
+        // 하부 페탈 (하·외측으로 개방, 기어 전개 시 지상 접촉 방지 개도 제한)
+        const lY = yC - 0.06 - L * Math.sin(loAng);
+        const lZ = zF - L * Math.cos(loAng);
+        const lX = sgn * (xOut + L * 0.22 * Math.sin(loAng));
+        _pushDoubleQuad(
+          parts,
+          [sgn * xIn, yC - 0.08, zF], [sgn * xOut, yC - 0.06, zF],
+          [lX, lY, lZ], [sgn * xIn, lY * 0.95, lZ],
+          0.78, 'accent', 0.60, 'bodyDark'
+        );
+      }
+      return;
+    }
+
+    // 10) 후방 동체 사방 4엽 페탈 (Su-17M4, J-10C)
+    if (type === 'rearPetal4') {
+      const zF = d.tailZ + 2.15;
+      const L = 1.55;
+      const ang = sb * 48 * DEG;
+      const rx = d.bodyW * 0.78;
+      const ry = d.topH * 0.66;
+      const angles = [42 * DEG, 138 * DEG, 222 * DEG, 318 * DEG];
+      const hw = 0.34;
+      for (const a0 of angles) {
+        const ca = Math.cos(a0), sa = Math.sin(a0);
+        const tx = -sa, ty = ca;
+        const bx = ca * rx, by = sa * ry;
+        const tipX = bx + ca * L * Math.sin(ang);
+        const tipY = by + sa * L * Math.sin(ang);
+        const tipZ = zF - L * Math.cos(ang);
+        _pushDoubleQuad(
+          parts,
+          [bx - tx * hw, by - ty * hw, zF], [bx + tx * hw, by + ty * hw, zF],
+          [tipX + tx * hw * 0.8, tipY + ty * hw * 0.8, tipZ], [tipX - tx * hw * 0.8, tipY - ty * hw * 0.8, tipZ],
+          0.86, 'accent', 0.64, 'bodyDark'
+        );
+      }
+      return;
+    }
+
+    // 11) 수직미익 기저부 양옆 후방 상단 쌍문 (토네이도 3종)
+    if (type === 'dorsalTwinTail') {
+      const zF = d.tailZ + 4.4;
+      const L = 2.15;
+      const y0 = d.topH * 0.96;
+      const ang = sb * 52 * DEG;
+      const xIn = 0.24;
+      const xOut = d.bodyW * 0.78;
+      for (const sgn of [-1, 1]) {
+        const yTip = y0 + L * Math.sin(ang) * 0.88;
+        const xTip = sgn * (xOut + L * Math.sin(ang) * 0.38);
+        const zTip = zF - L * Math.cos(ang);
+        parts.push([[[sgn * xIn, y0 - 0.02, zF], [sgn * xOut, y0 - 0.02, zF], [sgn * xOut * 0.86, y0 - 0.02, zF - L], [sgn * xIn, y0 - 0.02, zF - L]], 0.30, 'intake']);
+        _pushDoubleQuad(
+          parts,
+          [sgn * xIn, y0 + 0.04, zF], [sgn * xOut, y0 + 0.04, zF],
+          [xTip, yTip, zTip], [sgn * (xIn + 0.14), yTip, zTip],
+          0.92, 'body', 0.80, 'accent'
+        );
+      }
+      return;
+    }
+
+    // 12) 델타 주익 내측 상·하 4매 사각판 (미라주 III, 미라주 2000)
+    if (type === 'wingBox4') {
+      const ang = sb * 74 * DEG;
+      const h = 0.72;
+      const wSpan = 0.78;
+      for (const sgn of [-1, 1]) {
+        const p0 = wg ? _wingPt(wg, 0.20, 0.30, true) : [d.bodyW * 1.15, 0.12, -1.0];
+        const p1 = wg ? _wingPt(wg, 0.38, 0.30, true) : [d.bodyW * 1.15 + wSpan, 0.12, -1.6];
+        const dy = h * Math.sin(ang);
+        const dz = -h * Math.cos(ang);
+        // 상면 사각 에어브레이크
+        _pushDoubleQuad(
+          parts,
+          [sgn * p0[0], p0[1] + 0.08, p0[2]], [sgn * p1[0], p1[1] + 0.08, p1[2]],
+          [sgn * p1[0], p1[1] + 0.08 + dy, p1[2] + dz], [sgn * p0[0], p0[1] + 0.08 + dy, p0[2] + dz],
+          0.92, 'accent', 0.68, 'bodyDark'
+        );
+        // 하면 사각 에어브레이크
+        _pushDoubleQuad(
+          parts,
+          [sgn * p0[0], p0[1] - 0.08, p0[2]], [sgn * p1[0], p1[1] - 0.08, p1[2]],
+          [sgn * p1[0], p1[1] - 0.08 - dy, p1[2] + dz], [sgn * p0[0], p0[1] - 0.08 - dy, p0[2] + dz],
+          0.80, 'accent', 0.62, 'bodyDark'
+        );
+      }
+      return;
+    }
+
+    // 13) 익단 상·하 분할 디셀러론 / 전익기 스플릿 드래그 러더 (A-10C, A-6E, Su-25SM3, PAK DA, H-20, BM-335, F-47, J-50, J-36, MQ-101)
+    if (type === 'wingtipSplit') {
+      const ang = sb * 54 * DEG;
+      const sa = Math.sin(ang), ca = Math.cos(ang);
+      for (const sgn of [-1, 1]) {
+        let pIn, pOut, cLen;
+        if (wg) {
+          pIn = _wingPt(wg, 0.74, 0.88, false);
+          pOut = _wingPt(wg, 0.98, 0.88, false);
+          const teOut = _wingPt(wg, 0.98, 1.0, false);
+          cLen = _clamp(Math.abs(pOut[2] - teOut[2]) * 2.4, 0.95, 2.25);
+        } else {
+          pIn = [d.wingSpan * 0.78, d.wingY || 0.1, -1.5];
+          pOut = [d.wingSpan * 0.98, d.wingY || 0.1, -1.5];
+          cLen = 1.15;
+        }
+        const dy = cLen * sa;
+        const dz = -cLen * ca;
+        // 상부 조(Jaw)
+        _pushDoubleQuad(
+          parts,
+          [sgn * pIn[0], pIn[1] + 0.05, pIn[2]], [sgn * pOut[0], pOut[1] + 0.05, pOut[2]],
+          [sgn * pOut[0], pOut[1] + 0.05 + dy, pOut[2] + dz], [sgn * pIn[0], pIn[1] + 0.05 + dy, pIn[2] + dz],
+          0.92, 'accent', 0.72, 'bodyDark'
+        );
+        // 하부 조(Jaw)
+        _pushDoubleQuad(
+          parts,
+          [sgn * pIn[0], pIn[1] - 0.05, pIn[2]], [sgn * pOut[0], pOut[1] - 0.05, pOut[2]],
+          [sgn * pOut[0], pOut[1] - 0.05 - dy, pOut[2] + dz], [sgn * pIn[0], pIn[1] - 0.05 - dy, pIn[2] + dz],
+          0.76, 'accent', 0.60, 'bodyDark'
+        );
+      }
+      return;
+    }
+
+    // 14) 주익 상면 다중 스포일러 (B-1B, Tu-22M3 가변익 연동 / AC-130J, 민항기 고정익)
+    if (type === 'wingSpoiler') {
+      const ang = sb * 48 * DEG;
+      const sa = Math.sin(ang), ca = Math.cos(ang);
+      const sw = rig.swingWing || null;
+      const segs = [[0.18, 0.36], [0.40, 0.58], [0.62, 0.78]];
+      if (sw) {
+        const rawSweep = (a && typeof a.sweep === 'number') ? a.sweep : sw.defaultDeg;
+        const deg = _clamp(rawSweep, sw.minDeg, sw.maxDeg);
+        const rad = deg * DEG;
+        const cs = Math.cos(rad), sn = Math.sin(rad);
+        const [px, py, pz] = sw.pivot;
+        const rLE = [px - 0.12, py, pz + sw.rootLead];
+        const rTE = [px - 0.12, py, pz - sw.rootTrail];
+        const tLE = [px + sw.spanLen * cs, py + (sw.tipDy || 0), pz + sw.rootLead - sw.spanLen * sn];
+        const tTE = [tLE[0] - sw.chordTip * Math.sin(rad * 0.42), py + (sw.tipDy || 0), tLE[2] - sw.chordTip * Math.cos(rad * 0.42)];
+        const spPt = (u, v) => [
+          _lerp(_lerp(rLE[0], tLE[0], u), _lerp(rTE[0], tTE[0], u), v),
+          _lerp(rLE[1], tLE[1], u) + (sw.thick || 0.2) * 0.55,
+          _lerp(_lerp(rLE[2], tLE[2], u), _lerp(rTE[2], tTE[2], u), v),
+        ];
+        for (const [u0, u1] of segs) {
+          const p0 = spPt(u0, 0.56), p1 = spPt(u1, 0.56);
+          const q0 = spPt(u0, 0.82), q1 = spPt(u1, 0.82);
+          const c0 = Math.max(0.55, Math.hypot(q0[0] - p0[0], q0[2] - p0[2]));
+          const c1 = Math.max(0.45, Math.hypot(q1[0] - p1[0], q1[2] - p1[2]));
+          for (const sgn of [-1, 1]) {
+            _pushDoubleQuad(
+              parts,
+              [sgn * p0[0], p0[1], p0[2]], [sgn * p1[0], p1[1], p1[2]],
+              [sgn * p1[0], p1[1] + c1 * sa, p1[2] - c1 * ca], [sgn * p0[0], p0[1] + c0 * sa, p0[2] - c0 * ca],
+              0.92, 'accent', 0.70, 'bodyDark'
+            );
+          }
+        }
+      } else if (wg) {
+        for (const [u0, u1] of segs) {
+          const p0 = _wingPt(wg, u0, 0.56, false);
+          const p1 = _wingPt(wg, u1, 0.56, false);
+          const q0 = _wingPt(wg, u0, 0.82, false);
+          const q1 = _wingPt(wg, u1, 0.82, false);
+          const c0 = Math.max(0.65, Math.abs(p0[2] - q0[2]));
+          const c1 = Math.max(0.50, Math.abs(p1[2] - q1[2]));
+          const yOff = (wg.thick || 0.22) * 0.55 + 0.04;
+          for (const sgn of [-1, 1]) {
+            _pushDoubleQuad(
+              parts,
+              [sgn * p0[0], p0[1] + yOff, p0[2]], [sgn * p1[0], p1[1] + yOff, p1[2]],
+              [sgn * p1[0], p1[1] + yOff + c1 * sa, p1[2] - c1 * ca], [sgn * p0[0], p0[1] + yOff + c0 * sa, p0[2] - c0 * ca],
+              0.92, 'accent', 0.70, 'bodyDark'
+            );
+          }
+        }
+      }
+      return;
+    }
+
+    // 15) 후방 동체 하측면 쌍문 (재규어, 미쓰비시 F-1, 쉬페르 에탕다르, Q-5E)
+    if (type === 'ventralRearTwin') {
+      const zF = d.tailZ + 3.2;
+      const L = 1.65;
+      const xBase = d.bodyW * 0.76;
+      const yBase = -d.botH * 0.68;
+      const ang = sb * 50 * DEG;
+      for (const sgn of [-1, 1]) {
+        const xTip = sgn * (xBase + L * 0.58 * Math.sin(ang));
+        const yTip = yBase - L * 0.82 * Math.sin(ang);
+        const zTip = zF - L * Math.cos(ang);
+        _pushDoubleQuad(
+          parts,
+          [sgn * (xBase * 0.52), yBase - 0.14, zF], [sgn * xBase, yBase + 0.18, zF],
+          [xTip, yTip + 0.14, zTip], [sgn * (xBase * 0.52 + L * 0.35 * Math.sin(ang)), yTip - 0.12, zTip],
+          0.82, 'accent', 0.64, 'bodyDark'
+        );
+      }
+      return;
+    }
+
+    // 16) 조종면 공력제동 (FBW: ctrl_rudderIn / ctrl_rudderOut / ctrl_canard / ctrl_elevon)
+    if (type === 'ctrl_rudderIn') {
+      _pushTwinRudderBrake(parts, tg, sb, -1); // 쌍발 러더 내측(Toe-in)
+      _pushWingControlBrakes(parts, wg, rig.swingWing, a, sb, true);
+      return;
+    }
+    if (type === 'ctrl_rudderOut') {
+      _pushTwinRudderBrake(parts, tg, sb, 1); // 쌍발 V자 러더 외측(Toe-out)
+      _pushWingControlBrakes(parts, wg, rig.swingWing, a, sb, true);
+      if (cn) _pushCanardBrake(parts, cn, sb, 34);
+      return;
+    }
+    if (type === 'ctrl_canard') {
+      _pushCanardBrake(parts, cn, sb, 42);
+      if (tg && tg.type !== 'single' && tg.type !== 'tailless') {
+        _pushTwinRudderBrake(parts, tg, sb, 1); // J-20 쌍발 경사 러더 외측 병행
+      }
+      _pushWingControlBrakes(parts, wg, rig.swingWing, a, sb, true);
+      return;
+    }
+    if (type === 'ctrl_elevon') {
+      _pushWingControlBrakes(parts, wg, rig.swingWing, a, sb, false);
+      if (cn) _pushCanardBrake(parts, cn, sb, 28);
+      return;
+    }
+
+    // 17) 후방 동체 좌우 측면 쌍문 (fuselageSide: A-4M, JH-7A/A2, H-6K / gripenSplit: 그리펜 C/E + 카나드 연동)
+    const zF = d.tailZ + Math.min(3.4, bodyLen * 0.18);
+    const L = Math.min(1.95, bodyLen * 0.10);
     const xBase = d.bodyW * 0.86;
     const yC = 0.04;
     const hh = Math.min(0.46, d.topH * 0.54);
-    const ang = sb * 46 * DEG;
+    const ang = sb * 48 * DEG;
     for (const sgn of [-1, 1]) {
       const xTip = sgn * (xBase + L * Math.sin(ang));
       const zTip = zF - L * Math.cos(ang);
-      parts.push([
-        [[sgn * xBase, yC + hh, zF], [xTip, yC + hh * 0.82, zTip], [xTip, yC - hh * 0.82, zTip], [sgn * xBase, yC - hh, zF]],
-        0.84,
-        'accent',
-      ]);
-      parts.push([
-        [[sgn * xBase, yC - hh, zF], [xTip, yC - hh * 0.82, zTip], [xTip, yC + hh * 0.82, zTip], [sgn * xBase, yC + hh, zF]],
-        0.64,
-        'bodyDark',
-      ]);
+      _pushDoubleQuad(
+        parts,
+        [sgn * xBase, yC + hh, zF], [xTip, yC + hh * 0.84, zTip],
+        [xTip, yC - hh * 0.84, zTip], [sgn * xBase, yC - hh, zF],
+        0.86, 'accent', 0.64, 'bodyDark'
+      );
+    }
+    if (type === 'gripenSplit' && cn) {
+      _pushCanardBrake(parts, cn, sb, 40);
     }
   }
 
@@ -704,9 +1411,7 @@
     }
   }
 
-  // 9) 모델별 자동 Rig 초기화 (113종 전 기체 자동 연결 + TVC 정적 노즐 중복 제거)
-  const DORSAL_BRAKE_PREFIXES = ['f15', 'su27', 'su30', 'su33', 'su34', 'su35', 'su47', 'su57', 'mig29', 'f18', 'ea18g', 'f14', 'f22', 'j20', 'j35', 'kf21', 'pakdp', 'x02s', 'xfa27', 'cfa44', 'adfx02', 'tu22', 'b1b'];
-  const VENTRAL_BRAKE_KEYS = new Set(['a4m', 'f4e', 'f4ej_kai', 'f8e', 'a7d', 'mig21', 'harrier_gr3', 'harrier_na', 'harrier2p']);
+  // 9) 모델별 자동 Rig 초기화 (113종 전 기체 고증 에어브레이크 연결 + TVC 정적 노즐 중복 제거)
   const HEAVY_GEAR_KEYS = new Set(['b1b', 'tu22', 'h6k', 'ac130', 'pakda', 'h20', 'bm335', 'airliner']);
   const REVERSER_KEYS = new Set(['ja37', 'tornado_ids', 'tornado_gr4', 'tornado_ecr', 'f15smtd']);
 
@@ -720,12 +1425,11 @@
       if (!M.rig) M.rig = {};
       const rig = M.rig;
 
-      // 에어브레이크 타입 자동 지정
-      if (!rig.airbrakeType) {
-        if (VENTRAL_BRAKE_KEYS.has(key)) rig.airbrakeType = 'ventral';
-        else if (DORSAL_BRAKE_PREFIXES.some((p) => key.startsWith(p))) rig.airbrakeType = 'dorsal';
-        else rig.airbrakeType = 'tailSplit';
-      }
+      // 전 113종 고증 에어브레이크 단일 매핑 테이블 적용
+      rig.airbrakeType = AIRBRAKE_MAP[key] || rig.airbrakeType || 'fuselageSide';
+      const abMeta = AIRBRAKE_META[rig.airbrakeType];
+      rig.airbrakeLabel = abMeta ? abMeta.label : '에어브레이크';
+      rig.airbrakeIsCtrl = !!(abMeta && abMeta.isCtrl);
 
       // 랜딩기어 타입 자동 지정
       if (!rig.gearType) {
@@ -801,6 +1505,8 @@
     return {
       hasGear: true,
       hasBrake: true,
+      airbrakeLabel: rig.airbrakeLabel || '에어브레이크',
+      airbrakeIsCtrl: !!rig.airbrakeIsCtrl,
       hasSwing: !!(rig.swingWing || (ac && ac.swing)),
       hasVtol: !!(rig.vtol || (ac && ac.hasViff)),
       hasTvc: !!(rig.tvc || (ac && ac.tvc)),
@@ -833,7 +1539,7 @@
     if (demo.mode === 'off') return { activeLabel: '' };
 
     if (demo.mode === 'auto') {
-      // 기체가 보유한 고유 기능을 2.6초 주기로 순차 시연
+      // 기체가 보유한 고유 기능을 2.8초 주기로 순차 시연
       const stages = [];
       if (caps.hasVtol) stages.push('vtol');
       if (caps.hasTvc) stages.push('tvc');
@@ -884,7 +1590,7 @@
       if (st === 'brake') {
         fake.sb = _clamp(wave * 1.2, 0, 1);
         fake.ab = false;
-        return { activeLabel: '에어브레이크 전개' };
+        return { activeLabel: caps.airbrakeIsCtrl ? caps.airbrakeLabel : `에어브레이크 · ${caps.airbrakeLabel}` };
       }
       if (st === 'gear') {
         fake.visGear = _clamp(wave * 1.25, 0, 1);
@@ -897,7 +1603,7 @@
     // 수동 개별 토글 모드
     const labels = [];
     if (demo.gear) { fake.visGear = 1; fake.gear = true; labels.push('기어'); }
-    if (demo.brake) { fake.sb = 1; fake.ab = false; labels.push('브레이크'); }
+    if (demo.brake) { fake.sb = 1; fake.ab = false; labels.push(caps.airbrakeLabel); }
     if (demo.reverser && caps.hasReverser) { fake.visReverser = 1; fake.ab = false; labels.push('역추력'); }
     if (demo.sweep && caps.hasSwing) {
       const sw = (model && model.rig && model.rig.swingWing) || (ac && ac.swing);

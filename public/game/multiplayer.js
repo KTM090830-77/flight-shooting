@@ -5,7 +5,7 @@
     CAPITAL_CONQUEST: {
       name: '공방전 (10 vs 10)',
       short: '공방전 10v10',
-      desc: '중앙 레이더 점령 → 적 본진 파괴 승리 · 전폭·공격 100% / 다목적 50% / 제공 7% · 긴급 폭격기·린드부름·F-35C NUKE',
+      desc: '팀당 50점 세대 코스트제(AI 봇 포함) · 최초 기체 고정(폭격기·린드부름·F-35C NUKE 예외) · 리스폰 20초 & 파일런 재무장',
       teamMode: true,
       maxCap: 20,
     },
@@ -217,8 +217,11 @@
     eventSeq: 0,
     a2aStreak: 0,
     nukeReady: false,
+    lockedBaseAc: null,
     pendingRespawnAc: null,
     pendingRespawnPresetIdx: null,
+    pendingRespawnCustomLoadout: null,
+    pylonEditor: null,
     _lastConquestSnapSig: '',
   };
 
@@ -696,23 +699,28 @@
     }
   }
 
-  function spawnCapitalConquestBot(w, isEnemy, idx) {
+  function spawnCapitalConquestBot(w, isEnemy, idx, botSpec) {
     const myTeam = w.mpTeam || 'BLUE';
     const sideTeam = isEnemy ? (myTeam === 'BLUE' ? 'RED' : 'BLUE') : myTeam;
     const sign = sideTeam === 'BLUE' ? 1 : -1;
     const cq = w.mpMatch && w.mpMatch.conquest;
     const baseSpawnZ = (cq && cq.isNaval) ? 36000 : 22500;
-    const x = ((idx % 5) - 2) * 1200 + (Math.random() - 0.5) * 400;
-    const y = 2600 + (idx % 4) * 280;
-    const z = sign * (baseSpawnZ + (idx % 2) * 1800);
+    const slotIdx = (botSpec && typeof botSpec.slot === 'number') ? botSpec.slot : idx;
+    const x = ((slotIdx % 5) - 2) * 1200 + (Math.random() - 0.5) * 400;
+    const y = 2600 + (slotIdx % 4) * 280;
+    const z = sign * (baseSpawnZ + (slotIdx % 2) * 1800);
     const fwd = [0, 0, -sign];
     if (isEnemy && typeof mkEscort === 'function') {
-      const botTypes = ['16', '35', '15', '27'];
-      const bot = mkEscort(botTypes[idx % botTypes.length], [x, y, z], idx % 2 ? 1 : -1, fwd);
+      const fallbackTypes = ['16', '35', '15', '27'];
+      const code = (botSpec && botSpec.code) || fallbackTypes[slotIdx % fallbackTypes.length];
+      const bot = mkEscort(code, [x, y, z], slotIdx % 2 ? 1 : -1, fwd);
       bot.hunt = true;
-      bot.callsign = `${sideTeam}-AI-${idx + 1}`;
+      const tag = botSpec && botSpec.name ? ` [${botSpec.name}]` : '';
+      bot.callsign = `${sideTeam}-AI-${slotIdx + 1}${tag}`;
       bot.isMpBot = true;
-      bot.mpBotId = `BOT_${sideTeam}_${Date.now().toString(36)}_${idx}`;
+      bot.mpBotSlot = slotIdx;
+      bot.mpBotCost = botSpec ? botSpec.cost : null;
+      bot.mpBotId = `BOT_${sideTeam}_${Date.now().toString(36)}_${slotIdx}`;
       bot.mpBotTeam = sideTeam;
       bot.team = sideTeam;
       w.escorts.push(bot);
@@ -782,6 +790,7 @@
     w.mpPeerId = MP_STATE.peerId;
     w.mpTeam = me.team;
     w.mpMode = rules.mode || 'TDM';
+    w.mpBaseAircraft = me.baseAircraft || myAcKey;
     w.mpRules = Object.assign({}, rules);
     w.mpMatch = startMsg.match || null;
     w.mpConquestMapId = conquestMeta ? conquestMeta.mapId : null;
@@ -864,22 +873,51 @@
     }
 
     // Optional AI Bot Fill for empty team slots
+    // In Capital Conquest, strictly follow server-computed 50.0 PT teamBudgets bot rosters!
     if (rules.botFill && rules.mode !== 'FFA') {
       const isConquest = rules.mode === 'CAPITAL_CONQUEST';
-      const maxBotsPerSide = isConquest ? Math.min(6, Math.floor((rules.maxPlayers || 20) / 2)) : Math.min(4, Math.floor((rules.maxPlayers || 8) / 2));
-      const myTeamCount = spawns.filter((s) => s.team === me.team).length;
-      const oppTeamCount = spawns.filter((s) => s.team !== me.team).length;
-      const fillEnemies = Math.max(0, maxBotsPerSide - oppTeamCount);
-      for (let i = 0; i < fillEnemies; i++) {
-        if (isConquest) {
-          spawnCapitalConquestBot(w, true, i);
-        } else {
-          spawnStandardMpBot(w, i);
+      if (isConquest && conquestMeta && conquestMeta.teamBudgets) {
+        const oppTeam = me.team === 'BLUE' ? 'RED' : 'BLUE';
+        const oppBots = (conquestMeta.teamBudgets[oppTeam] && Array.isArray(conquestMeta.teamBudgets[oppTeam].bots))
+          ? conquestMeta.teamBudgets[oppTeam].bots
+          : [];
+        const allyBots = (conquestMeta.teamBudgets[me.team] && Array.isArray(conquestMeta.teamBudgets[me.team].bots))
+          ? conquestMeta.teamBudgets[me.team].bots
+          : [];
+        for (let i = 0; i < oppBots.length; i++) {
+          spawnCapitalConquestBot(w, true, i, oppBots[i]);
         }
-      }
-      if (typeof spawnWingmen === 'function' && maxBotsPerSide > myTeamCount) {
-        const allyBotCnt = Math.min(4, maxBotsPerSide - myTeamCount);
-        if (allyBotCnt > 0) spawnWingmen(w, true, allyBotCnt, myAcKey);
+        const allySpawnCap = Math.min(4, allyBots.length);
+        for (let i = 0; i < allySpawnCap; i++) {
+          const bSpec = allyBots[i];
+          if (typeof mkWingman === 'function' && typeof WINGMAN !== 'undefined') {
+            const sl = WINGMAN.slots[i % WINGMAN.slots.length];
+            const wPos = V.add(P.pos, [sl[0], sl[2], sl[1]]);
+            const wm = mkWingman(i, wPos, P.vel.slice(), bSpec.acKey || myAcKey);
+            wm.callsign = `${me.team}-AI-${i + 1} [${bSpec.name}]`;
+            wm.isMpBot = true;
+            if (typeof initAirSubsystems === 'function') initAirSubsystems(wm);
+            w.wingmen.push(wm);
+          } else if (typeof spawnWingmen === 'function') {
+            spawnWingmen(w, true, 1, bSpec.acKey || myAcKey);
+          }
+        }
+      } else {
+        const maxBotsPerSide = isConquest ? Math.min(6, Math.floor((rules.maxPlayers || 20) / 2)) : Math.min(4, Math.floor((rules.maxPlayers || 8) / 2));
+        const myTeamCount = spawns.filter((s) => s.team === me.team).length;
+        const oppTeamCount = spawns.filter((s) => s.team !== me.team).length;
+        const fillEnemies = Math.max(0, maxBotsPerSide - oppTeamCount);
+        for (let i = 0; i < fillEnemies; i++) {
+          if (isConquest) {
+            spawnCapitalConquestBot(w, true, i);
+          } else {
+            spawnStandardMpBot(w, i);
+          }
+        }
+        if (typeof spawnWingmen === 'function' && maxBotsPerSide > myTeamCount) {
+          const allyBotCnt = Math.min(4, maxBotsPerSide - myTeamCount);
+          if (allyBotCnt > 0) spawnWingmen(w, true, allyBotCnt, myAcKey);
+        }
       }
     }
 
@@ -891,8 +929,11 @@
     MP_STATE.lastKillMeta = null;
     MP_STATE.a2aStreak = 0;
     MP_STATE.nukeReady = false;
+    MP_STATE.lockedBaseAc = me.baseAircraft || myAcKey;
     MP_STATE.pendingRespawnAc = null;
     MP_STATE.pendingRespawnPresetIdx = me.presetIdx || 0;
+    MP_STATE.pendingRespawnCustomLoadout = me.customLoadout || null;
+    MP_STATE.pylonEditor = null;
     renderMpOverlay();
     renderRespawnOverlay();
     window.enterMultiplayerFlight(w);
@@ -995,14 +1036,14 @@
               W.player.hp = Math.min(W.player.hpMax, p.hp);
             }
             if (MP_STATE.respawnOpen) {
-              // Lightweight partial DOM update preserves search input focus & scroll position
+              // Lightweight partial DOM update preserves search input focus, pylon editor state, and scroll position
               const c = W.mpMatch && W.mpMatch.conquest;
               const myBase = c && c.bases && c.bases[W.mpTeam || 'BLUE'];
               const mySlots = c && c.slots && c.slots[W.mpTeam || 'BLUE'];
               const cSig = c
                 ? `${myBase && myBase.pct <= 20 ? 1 : 0}_${myBase && myBase.pct <= 5 ? 1 : 0}_${mySlots && mySlots.bomberPeerId || ''}_${mySlots && mySlots.lindwurmPeerId || ''}_${MP_STATE.nukeReady ? 1 : 0}`
                 : '';
-              if (cSig !== MP_STATE._lastConquestSnapSig) {
+              if (cSig !== MP_STATE._lastConquestSnapSig && !(MP_STATE.pylonEditor && MP_STATE.pylonEditor.open)) {
                 MP_STATE._lastConquestSnapSig = cSig;
                 renderRespawnOverlay();
               } else {
@@ -1225,6 +1266,7 @@
 
       case 'player:respawn_aircraft_confirmed': {
         MP_STATE.pendingRespawnAc = msg.aircraft;
+        if (msg.baseAircraft) MP_STATE.lockedBaseAc = msg.baseAircraft;
         if (msg.presetIdx != null) MP_STATE.pendingRespawnPresetIdx = msg.presetIdx;
         if (msg.match) {
           const W = getActiveWorld();
@@ -1255,11 +1297,18 @@
           W.player.alive = false;
           W.player.hp = 0;
           W.over = null; // Never fall into single-player Mission Failed / Hangar state
-          W.mpRespawnT = msg.respawnT != null ? msg.respawnT : 5.0;
+          const fallbackWait = W.mpMode === 'CAPITAL_CONQUEST' ? 20.0 : 5.0;
+          W.mpRespawnT = msg.respawnT != null ? msg.respawnT : fallbackWait;
           W.mpCanRespawn = W.mpRespawnT >= 0;
           W.mpHoldRespawn = false;
           MP_STATE.respawnHold = false;
-          MP_STATE.pendingRespawnAc = null;
+          MP_STATE.pylonEditor = null;
+          if (msg.victimBaseAircraft) {
+            MP_STATE.lockedBaseAc = msg.victimBaseAircraft;
+            W.mpBaseAircraft = msg.victimBaseAircraft;
+          }
+          const isCq = W.mpMode === 'CAPITAL_CONQUEST';
+          MP_STATE.pendingRespawnAc = isCq ? (MP_STATE.lockedBaseAc || W.mpBaseAircraft || null) : null;
           MP_STATE.pendingRespawnPresetIdx = (W.player && W.player.loadoutIdx != null) ? W.player.loadoutIdx : 0;
           MP_STATE.lastKillMeta = {
             killerCallsign: msg.killerCallsign || 'TERRAIN',
@@ -1297,6 +1346,11 @@
         if (msg.peerId === MP_STATE.peerId) {
           MP_STATE.respawnOpen = false;
           MP_STATE.respawnHold = false;
+          MP_STATE.pylonEditor = null;
+          if (msg.baseAircraft) {
+            MP_STATE.lockedBaseAc = msg.baseAircraft;
+            W.mpBaseAircraft = msg.baseAircraft;
+          }
           MP_STATE.pendingRespawnAc = null;
           MP_STATE.pendingRespawnPresetIdx = null;
           renderRespawnOverlay();
@@ -1304,11 +1358,18 @@
           const curPresetIdx = (W.player && W.player.loadoutIdx != null) ? W.player.loadoutIdx : 0;
           const nextAcKey = msg.aircraft || curAcKey;
           const nextPresetIdx = msg.presetIdx != null ? msg.presetIdx : curPresetIdx;
-          if (typeof makePlayer === 'function' && (curAcKey !== nextAcKey || curPresetIdx !== nextPresetIdx || msg.customLoadout)) {
+          const nextCustom = msg.customLoadout || null;
+          const hadCustom = !!(W.player && W.player.isCustomPylon);
+          const customChanged = !!nextCustom !== hadCustom || !!nextCustom;
+          if (typeof makePlayer === 'function' && (curAcKey !== nextAcKey || curPresetIdx !== nextPresetIdx || customChanged)) {
             const respawnMission = W.mpConquestIsNaval ? 3 : 5;
-            const rebuilt = makePlayer(true, nextPresetIdx, nextAcKey, respawnMission, false, msg.customLoadout || null);
+            const rebuilt = makePlayer(true, nextPresetIdx, nextAcKey, respawnMission, false, nextCustom);
+            rebuilt.isCustomPylon = !!nextCustom;
             W.player = rebuilt;
             W.aircraft = nextAcKey;
+          }
+          if (W.mpMode === 'CAPITAL_CONQUEST' && nextAcKey === (W.mpBaseAircraft || MP_STATE.lockedBaseAc)) {
+            MP_STATE.pendingRespawnCustomLoadout = nextCustom;
           }
           const P = W.player;
           P.alive = true;
@@ -1326,7 +1387,7 @@
           W.mpHoldRespawn = false;
           W.over = null;
           const acLabel = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[nextAcKey] && AIRCRAFT[nextAcKey].name) || nextAcKey.toUpperCase();
-          if (typeof call === 'function') call(W, `REDEPLOYED — ${acLabel}`, '#7dff8a');
+          if (typeof call === 'function') call(W, `REDEPLOYED — ${acLabel}${nextCustom ? ' [CUSTOM PYLON]' : ''}`, '#7dff8a');
         } else if (W.mpPeers && W.mpPeers.has(msg.peerId)) {
           const rec = W.mpPeers.get(msg.peerId);
           if (rec && rec.ent) {
@@ -1462,19 +1523,32 @@
         });
       }
     }
-    // 3) Periodically replenish AI bots in ALL botFill team modes (TDM, Ticket TDM, Domination, Capital Conquest)
+    // 3) Periodically replenish AI bots in ALL botFill team modes (Conquest strictly respects server 50-PT teamBudgets)
     if (W.mpMode !== 'FFA' && W.mpRules && W.mpRules.botFill) {
       W._mpBotReplenishT = (W._mpBotReplenishT || 0) + dt;
       if (W._mpBotReplenishT >= 6.0) {
         W._mpBotReplenishT = 0;
         const isConquest = W.mpMode === 'CAPITAL_CONQUEST';
-        const cap = isConquest ? Math.min(6, Math.floor((W.mpRules.maxPlayers || 20) / 2)) : Math.min(4, Math.floor((W.mpRules.maxPlayers || 8) / 2));
-        const aliveEnemyBots = (W.escorts || []).filter((e) => e.isMpBot && e.alive).length;
-        const oppHumans = Array.from(W.mpPeers ? W.mpPeers.values() : []).filter((r) => r.hostile).length;
-        const targetBots = Math.max(0, cap - oppHumans);
-        if (aliveEnemyBots < targetBots) {
-          if (isConquest) spawnCapitalConquestBot(W, true, aliveEnemyBots);
-          else spawnStandardMpBot(W, aliveEnemyBots);
+        const cqBudgets = isConquest && W.mpMatch && W.mpMatch.conquest && W.mpMatch.conquest.teamBudgets;
+        if (isConquest && cqBudgets) {
+          const oppTeam = (W.mpTeam || 'BLUE') === 'BLUE' ? 'RED' : 'BLUE';
+          const oppBots = (cqBudgets[oppTeam] && Array.isArray(cqBudgets[oppTeam].bots)) ? cqBudgets[oppTeam].bots : [];
+          const aliveSlots = new Set(
+            (W.escorts || []).filter((e) => e.isMpBot && e.alive && typeof e.mpBotSlot === 'number').map((e) => e.mpBotSlot)
+          );
+          const missing = oppBots.find((b) => !aliveSlots.has(b.slot));
+          if (missing) {
+            spawnCapitalConquestBot(W, true, missing.slot, missing);
+          }
+        } else {
+          const cap = isConquest ? Math.min(6, Math.floor((W.mpRules.maxPlayers || 20) / 2)) : Math.min(4, Math.floor((W.mpRules.maxPlayers || 8) / 2));
+          const aliveEnemyBots = (W.escorts || []).filter((e) => e.isMpBot && e.alive).length;
+          const oppHumans = Array.from(W.mpPeers ? W.mpPeers.values() : []).filter((r) => r.hostile).length;
+          const targetBots = Math.max(0, cap - oppHumans);
+          if (aliveEnemyBots < targetBots) {
+            if (isConquest) spawnCapitalConquestBot(W, true, aliveEnemyBots);
+            else spawnStandardMpBot(W, aliveEnemyBots);
+          }
         }
       }
     }
@@ -1568,16 +1642,20 @@
         weapon: String(weapon || 'MISSILE').slice(0, 40),
       });
     },
-    selectRespawnAircraft(acKey, presetIdx) {
+    selectRespawnAircraft(acKey, presetIdx, customLoadout) {
       if (!MP_STATE.inMatch || !MP_STATE.connected || !acKey) return;
       const acObj = typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey];
-      sendWs({
+      const payload = {
         type: 'player:select_respawn_aircraft',
         aircraft: acKey,
         presetIdx: presetIdx != null ? presetIdx : 0,
         gen: getAircraftGenSafe(acKey),
         hpMax: (acObj && acObj.hp) || 180,
-      });
+      };
+      if (customLoadout !== undefined) {
+        payload.customLoadout = customLoadout;
+      }
+      sendWs(payload);
     },
     setRedeployHold(hold) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;
@@ -1769,6 +1847,40 @@
       }
       .mp-special-card.ready { border-color: #ffaa33; background: rgba(48, 28, 8, 0.72); }
       .mp-special-card.selected { border-color: #7dff8a; background: rgba(14, 52, 34, 0.85); }
+      .mp-cost-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      @media (max-width: 780px) { .mp-cost-grid { grid-template-columns: 1fr; } }
+      .mp-cost-card {
+        padding: 9px 11px; background: #081816; border: 1px solid rgba(110, 175, 165, 0.32);
+        display: flex; flex-direction: column; gap: 6px;
+      }
+      .mp-cost-card.over { border-color: rgba(255, 76, 98, 0.72); background: rgba(48, 12, 18, 0.72); }
+      .mp-cost-bar {
+        height: 8px; background: rgba(255, 255, 255, 0.1); display: flex; overflow: hidden;
+      }
+      .mp-cost-seg-human { height: 100%; transition: width 0.2s ease; }
+      .mp-cost-seg-bot { height: 100%; opacity: 0.58; transition: width 0.2s ease; }
+      .mp-locked-card {
+        padding: 13px 14px; background: rgba(9, 25, 22, 0.94);
+        border: 1px solid rgba(125, 255, 138, 0.42);
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .mp-pylon-wrap {
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .mp-pylon-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+        gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 4px;
+      }
+      .mp-pylon-st {
+        padding: 8px 10px; background: #091a17; border: 1px solid rgba(110, 180, 165, 0.3);
+        display: flex; flex-direction: column; gap: 5px;
+      }
+      .mp-pylon-st.locked { opacity: 0.65; border-color: rgba(255, 190, 68, 0.38); }
+      .mp-pylon-metrics {
+        display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 11px;
+        background: #0a1e1a; border: 1px solid rgba(85, 216, 255, 0.32);
+        font-size: 11.5px; font-variant-numeric: tabular-nums;
+      }
     `;
     document.head.appendChild(st);
   }
@@ -1849,6 +1961,177 @@
     }
   }
 
+  function getPylonOptionDisplayLabel(ac, opt) {
+    if (!opt || opt.wpnId === 'empty' || !opt.qty) return '비어 있음 (장착 안 함)';
+    if (typeof getPylonOptMeta === 'function') {
+      const meta = getPylonOptMeta(ac, opt.wpnId, opt.qty);
+      if (meta) {
+        const lbTxt = meta.totalLb > 0 ? ` · ${Math.round(meta.totalLb).toLocaleString()}lb` : '';
+        return `${meta.shortName || meta.name}${lbTxt}`;
+      }
+    }
+    return `${opt.wpnId.toUpperCase()} ×${opt.qty}`;
+  }
+
+  function openMpPylonEditor(acKey, presetIdx, isNaval) {
+    if (typeof AIRCRAFT === 'undefined' || typeof getPylonSchema !== 'function' || typeof presetToPylonConfig !== 'function') {
+      showToast('파일런 편집 모듈을 불러올 수 없습니다.', true);
+      return;
+    }
+    const ac = AIRCRAFT[acKey];
+    if (!ac) return;
+    const missionNum = isNaval ? 3 : 5;
+    const schema = getPylonSchema(ac, missionNum);
+    if (!schema || schema.lockedAll || !Array.isArray(schema.stations) || !schema.stations.length) {
+      showToast('이 기체는 고정 무장 구성으로 파일런 편집이 지원되지 않습니다.', true);
+      return;
+    }
+    let selections = null;
+    if (typeof getCustomPylonState === 'function') {
+      const saved = getCustomPylonState(ac.key, missionNum);
+      if (saved && saved.selections) {
+        const hasAny = schema.stations.some((st) => {
+          const v = saved.selections[st.id];
+          return v && v !== 'empty' && st.options.some((o) => o.key === v);
+        });
+        if (hasAny) {
+          selections = {};
+          for (const st of schema.stations) {
+            const v = saved.selections[st.id];
+            selections[st.id] = (v && st.options.some((o) => o.key === v)) ? v : (st.options[0] ? st.options[0].key : 'empty');
+          }
+        }
+      }
+    }
+    if (!selections) {
+      const list = (typeof loadoutsOf === 'function' ? loadoutsOf(ac, missionNum) : null) || ac.loadouts || [];
+      const curL = list[Math.max(0, Math.min(presetIdx || 0, Math.max(0, list.length - 1)))] || list[0];
+      selections = presetToPylonConfig(ac, curL, missionNum, false);
+    }
+    let capNotice = '';
+    if (typeof sanitizePylonSelections === 'function') {
+      const san = sanitizePylonSelections(ac, selections, missionNum, schema);
+      selections = san.selections;
+      if (san.changed && san.clampedStations && san.clampedStations.length) {
+        capNotice = `상한 초과 스테이션 자동 보정: ${san.clampedStations.join(', ')}`;
+      }
+    }
+    const autoHeld = !MP_STATE.respawnHold;
+    if (autoHeld && window.MP_NET) {
+      window.MP_NET.setRedeployHold(true);
+    }
+    MP_STATE.pylonEditor = {
+      open: true,
+      acKey: ac.key,
+      missionNum,
+      presetIdx: presetIdx || 0,
+      selections,
+      capNotice,
+      mutexNotice: '',
+      autoHeld,
+    };
+    renderRespawnOverlay();
+  }
+
+  function closeMpPylonEditor(apply) {
+    const ed = MP_STATE.pylonEditor;
+    if (!ed) return;
+    const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[ed.acKey]) || null;
+    if (apply && ac && typeof compilePylonLoadout === 'function') {
+      let finalSel = Object.assign({}, ed.selections || {});
+      if (typeof sanitizePylonSelections === 'function') {
+        finalSel = sanitizePylonSelections(ac, finalSel, ed.missionNum).selections;
+      }
+      if (typeof setCustomPylonState === 'function') {
+        setCustomPylonState(ac.key, ed.missionNum, finalSel, true);
+      }
+      const compiled = compilePylonLoadout(ac, finalSel, ed.missionNum);
+      MP_STATE.pendingRespawnCustomLoadout = compiled;
+      MP_STATE.pendingRespawnAc = ac.key;
+      if (window.MP_NET) {
+        window.MP_NET.selectRespawnAircraft(ac.key, ed.presetIdx || 0, compiled);
+      }
+      showToast(`파일런 커스텀 무장 적용 완료 (${(typeof customPylonSummary === 'function' && customPylonSummary(ac, compiled)) || formatLoadoutSummary(ac, compiled)})`, false);
+    }
+    MP_STATE.pylonEditor = null;
+    renderRespawnOverlay();
+  }
+
+  function renderMpPylonEditorBody(ed) {
+    const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[ed.acKey]) || null;
+    if (!ac || typeof getPylonSchema !== 'function') return '';
+    const schema = getPylonSchema(ac, ed.missionNum);
+    const val = (typeof validatePylonSelection === 'function')
+      ? validatePylonSelection(ac, ed.selections, ed.missionNum, schema)
+      : { ok: true, usage: { totalLb: 0, arh: 0, ir: 0, aamTotal: 0, cruise: 0, ashm: 0, hyp: 0 }, limits: { maxPayloadLb: 18000, maxArh: 8, maxIr: 6, maxAamTotal: 12 }, violations: [] };
+    const u = val.usage;
+    const lim = val.limits;
+    const compiledPreview = (typeof compilePylonLoadout === 'function') ? compilePylonLoadout(ac, ed.selections, ed.missionNum) : null;
+    const summaryLine = compiledPreview
+      ? ((typeof customPylonSummary === 'function' && customPylonSummary(ac, compiledPreview)) || formatLoadoutSummary(ac, compiledPreview))
+      : '';
+
+    const zoneLabel = (z) => ({
+      internal: '내부창',
+      wingtip: '익단',
+      wing: '주익',
+      fuselage: '동체',
+      center: '중앙',
+      special: '특수',
+    }[z] || z || '파일런');
+
+    const stationCards = (schema.stations || []).map((st) => {
+      const optIdx = (typeof resolvePylonOptIdx === 'function') ? resolvePylonOptIdx(st, ed.selections[st.id]) : 0;
+      const curOpt = (st.options && st.options[optIdx]) || (st.options && st.options[0]);
+      const curKey = curOpt ? curOpt.key : 'empty';
+      return `
+        <div class="mp-pylon-st ${st.locked ? 'locked' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span style="font-size:11.5px;font-weight:700;color:#dcebe4;">${escHtml(st.name || st.id)}</span>
+            <span style="font-size:10px;color:#7ae4ff;padding:1px 5px;border:1px solid rgba(85,216,255,0.3);">${escHtml(zoneLabel(st.zone))}</span>
+          </div>
+          ${st.locked
+            ? `<div class="mp-sub" style="color:#ffd24a;">고정: ${escHtml(getPylonOptionDisplayLabel(ac, curOpt))}${st.lockReason ? ` (${escHtml(st.lockReason)})` : ''}</div>`
+            : `<select class="mp-select" style="width:100%;" data-pylon-st="${escHtml(st.id)}">
+                ${(st.options || []).map((o) => `<option value="${escHtml(o.key)}" ${o.key === curKey ? 'selected' : ''}>${escHtml(getPylonOptionDisplayLabel(ac, o))}</option>`).join('')}
+              </select>`}
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="mp-pylon-wrap">
+        <div class="mp-row" style="justify-content:space-between;">
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#7dff8a;">파일런 수정 (커스텀 무장) · ${escHtml(ac.name)}</div>
+            <div class="mp-sub">고정 기체의 스테이션별 무장을 재편성합니다. 편집 중에는 자동 출격 대기(HOLD)가 유지됩니다.</div>
+          </div>
+          <div class="mp-row">
+            <button type="button" class="mp-btn" data-pylon-act="resetPreset">프리셋 기준 초기화</button>
+            ${!val.ok ? '<button type="button" class="mp-btn cyan" data-pylon-act="autoFix">상한 자동 보정</button>' : ''}
+            <button type="button" class="mp-btn danger" data-pylon-act="cancel">취소</button>
+            <button type="button" class="mp-btn primary" data-pylon-act="apply" ${val.ok ? '' : 'disabled'}>무장 적용 및 저장</button>
+          </div>
+        </div>
+
+        <div class="mp-pylon-metrics">
+          <span>중량: <b style="color:${u.totalLb > lim.maxPayloadLb ? '#ff5c6c' : '#7dff8a'}">${Math.round(u.totalLb).toLocaleString()} / ${Math.round(lim.maxPayloadLb).toLocaleString()} lb</b></span>
+          <span>ARH: <b style="color:${u.arh > lim.maxArh ? '#ff5c6c' : '#55d8ff'}">${u.arh}/${lim.maxArh}</b></span>
+          <span>IR: <b style="color:${u.ir > lim.maxIr ? '#ff5c6c' : '#55d8ff'}">${u.ir}/${lim.maxIr}</b></span>
+          <span>총 AAM: <b style="color:${u.aamTotal > lim.maxAamTotal ? '#ff5c6c' : '#55d8ff'}">${u.aamTotal}/${lim.maxAamTotal}</b></span>
+          ${lim.maxAshm > 0 ? `<span>대함: <b style="color:${u.ashm > lim.maxAshm ? '#ff5c6c' : '#ffea55'}">${u.ashm}/${lim.maxAshm}</b></span>` : ''}
+          ${lim.maxCruise > 0 ? `<span>순항: <b style="color:${u.cruise > lim.maxCruise ? '#ff5c6c' : '#ffea55'}">${u.cruise}/${lim.maxCruise}</b></span>` : ''}
+          ${summaryLine ? `<span style="color:#cfe8dc;">구성: <b>${escHtml(summaryLine)}</b></span>` : ''}
+        </div>
+
+        ${ed.capNotice ? `<div class="mp-bal-box" style="border-color:rgba(255,210,74,0.45);color:#ffd858;">${escHtml(ed.capNotice)}</div>` : ''}
+        ${ed.mutexNotice ? `<div class="mp-bal-box" style="border-color:rgba(85,216,255,0.45);color:#7ae4ff;">${escHtml(ed.mutexNotice)}</div>` : ''}
+        ${!val.ok ? `<div class="mp-bal-box err">${val.violations.map((v) => escHtml(v.label)).join(' · ')}</div>` : ''}
+
+        <div class="mp-pylon-grid">${stationCards}</div>
+      </div>
+    `;
+  }
+
   function renderRespawnOverlay() {
     const el = ensureRespawnOverlayEl();
     const W = getActiveWorld();
@@ -1864,7 +2147,8 @@
     const modeInfo = MODE_META[W.mpMode] || { name: W.mpMode || '멀티플레이' };
     const myTeam = W.mpTeam || 'BLUE';
     const canRespawn = W.mpCanRespawn !== false && (W.mpRespawnT == null || W.mpRespawnT >= 0);
-    const curSel = MP_STATE.pendingRespawnAc || (W.player && W.player.ac && W.player.ac.key) || MP_STATE.selectedAc || 'f16';
+    const lockedBaseAc = MP_STATE.lockedBaseAc || W.mpBaseAircraft || (W.player && W.player.ac && W.player.ac.key) || MP_STATE.selectedAc || 'f16';
+    const curSel = MP_STATE.pendingRespawnAc || (isConquest ? lockedBaseAc : ((W.player && W.player.ac && W.player.ac.key) || MP_STATE.selectedAc || 'f16'));
     const curPresetIdx = MP_STATE.pendingRespawnPresetIdx != null
       ? MP_STATE.pendingRespawnPresetIdx
       : ((W.player && W.player.loadoutIdx != null) ? W.player.loadoutIdx : 0);
@@ -1875,157 +2159,213 @@
       ? `격추: ${escHtml(km.killerCallsign)}${km.killerIsAi ? ' (AI)' : ''} · 무장: ${escHtml(km.weapon)}`
       : '기체 격추됨 — 재출격 대기 중';
 
-    // Compute ±0.5G allowed range against opposing players if present
-    let allowRangeText = '±0.5G 세대 밸런스 적용';
-    let allowMin = -Infinity;
-    let allowMax = Infinity;
     const peers = Array.isArray(W.mpPeerList) ? W.mpPeerList : [];
-    const oppGens = peers
-      .filter((p) => p.id !== MP_STATE.peerId && (W.mpMode === 'FFA' || p.team !== myTeam) && p.aircraft)
-      .map((p) => getAircraftGenSafe(p.aircraft));
-    if (oppGens.length) {
-      const oppMaxG = Math.max(...oppGens);
-      allowMin = Math.max(1.0, oppMaxG - 0.5);
-      allowMax = oppMaxG + 0.5;
-      allowRangeText = `허용 세대: ${allowMin.toFixed(1)}G ~ ${allowMax.toFixed(1)}G`;
-    }
+    const isNavalNow = !!(W && W.mpConquestIsNaval);
+    const isEditingPylons = !!(canRespawn && MP_STATE.pylonEditor && MP_STATE.pylonEditor.open);
 
-    let conquestSpecialHtml = '';
-    if (isConquest && canRespawn) {
-      const c = W.mpMatch && W.mpMatch.conquest;
-      const myBase = c && c.bases && c.bases[myTeam];
-      const mySlots = c && c.slots && c.slots[myTeam];
-      const basePct = myBase ? Number(myBase.pct || 0) : 100;
-      const bomberUnlocked = basePct <= 20.0;
-      const lindwurmUnlocked = basePct <= 5.0;
-      const bomberTakenByOther = !!(mySlots && mySlots.bomberPeerId && mySlots.bomberPeerId !== MP_STATE.peerId);
-      const lindwurmTakenByOther = !!(mySlots && mySlots.lindwurmPeerId && mySlots.lindwurmPeerId !== MP_STATE.peerId);
+    let bodyHtml = '';
 
-      const bomberBtns = EMERGENCY_BOMBERS.map((bk) => {
-        const acObj = typeof AIRCRAFT !== 'undefined' && AIRCRAFT[bk];
-        if (!acObj) return '';
-        const disabled = !bomberUnlocked || bomberTakenByOther;
-        const isSel = curSel === bk;
-        return `<button class="mp-btn ${isSel ? 'primary' : 'cyan'}" data-respawn-ac="${escHtml(bk)}" ${disabled ? 'disabled' : ''}>${escHtml(acObj.name.split(' ')[0])}</button>`;
-      }).join('');
-
-      conquestSpecialHtml = `
-        <div class="mp-special-grid">
-          <div class="mp-special-card ${bomberUnlocked && !bomberTakenByOther ? 'ready' : ''} ${EMERGENCY_BOMBERS.includes(curSel) ? 'selected' : ''}">
-            <div style="font-size:12.5px;font-weight:700;color:#7ae4ff;">긴급 전략폭격기 (기지 20% 이하)</div>
-            <div class="mp-sub">
-              ${!bomberUnlocked
-                ? `잠금 — 아군 본진 20% 이하 시 해금 (현재 ${basePct.toFixed(1)}%)`
-                : bomberTakenByOther
-                  ? `팀 슬롯 점유 중: ${escHtml(mySlots.bomberCallsign || '아군')} (1/1)`
-                  : '출격 가능 (팀당 1대 선착순 · 세대 제한 예외 · 기지 피해 180%)'}
-            </div>
-            <div class="mp-row">${bomberBtns}</div>
+    if (!canRespawn) {
+      bodyHtml = `
+        <div class="mp-card" style="gap:10px;">
+          <div class="mp-card-title">아군 리스폰 티켓 소진 — 관전 모드</div>
+          <div class="mp-sub">남은 아군 파일럿이 전투를 마칠 때까지 관전하거나 방을 나갈 수 있습니다.</div>
+          <div style="display:flex;flex-direction:column;gap:5px;max-height:260px;overflow-y:auto;">
+            ${peers.slice().sort((a, b) => (b.score || 0) - (a.score || 0)).map((p, idx) => `
+              <div class="mp-slot">
+                <span>#${idx + 1} <b style="color:${p.team === 'BLUE' ? '#4da6ff' : p.team === 'RED' ? '#ff5c6c' : '#ffea55'}">${escHtml(p.callsign)}</b> · ${escHtml((p.aircraft || '').toUpperCase())} ${p.alive ? '· 비행 중' : '· 격추'}</span>
+                <span style="font-variant-numeric:tabular-nums;">K:${p.kills || 0} / D:${p.deaths || 0} · <b style="color:#7dff8a">${Math.round(p.score || 0)} PT</b></span>
+              </div>`).join('')}
           </div>
+          <div class="mp-row">
+            <button class="mp-btn cyan" data-redeploy-act="spectate">관전 화면으로 돌아가기</button>
+            <button class="mp-btn danger" data-redeploy-act="leaveToHangar">방 나가기 (격납고)</button>
+          </div>
+        </div>`;
+    } else if (isEditingPylons) {
+      bodyHtml = renderMpPylonEditorBody(MP_STATE.pylonEditor);
+    } else {
+      let conquestSpecialHtml = '';
+      if (isConquest) {
+        const c = W.mpMatch && W.mpMatch.conquest;
+        const myBase = c && c.bases && c.bases[myTeam];
+        const mySlots = c && c.slots && c.slots[myTeam];
+        const basePct = myBase ? Number(myBase.pct || 0) : 100;
+        const bomberUnlocked = basePct <= 20.0;
+        const lindwurmUnlocked = basePct <= 5.0;
+        const bomberTakenByOther = !!(mySlots && mySlots.bomberPeerId && mySlots.bomberPeerId !== MP_STATE.peerId);
+        const lindwurmTakenByOther = !!(mySlots && mySlots.lindwurmPeerId && mySlots.lindwurmPeerId !== MP_STATE.peerId);
 
-          <div class="mp-special-card ${lindwurmUnlocked && !lindwurmTakenByOther ? 'ready' : ''} ${curSel === LINDWURM_KEY ? 'selected' : ''}">
-            <div style="font-size:12.5px;font-weight:700;color:#ff9e44;">BM-335 린드부름 (기지 5% 이하)</div>
+        const bomberBtns = EMERGENCY_BOMBERS.map((bk) => {
+          const acObj = typeof AIRCRAFT !== 'undefined' && AIRCRAFT[bk];
+          if (!acObj) return '';
+          const disabled = !bomberUnlocked || bomberTakenByOther;
+          const isSel = curSel === bk;
+          return `<button class="mp-btn ${isSel ? 'primary' : 'cyan'}" data-respawn-ac="${escHtml(bk)}" ${disabled ? 'disabled' : ''}>${escHtml(acObj.name.split(' ')[0])}</button>`;
+        }).join('');
+
+        conquestSpecialHtml = `
+          <div class="mp-special-grid">
+            <div class="mp-special-card ${bomberUnlocked && !bomberTakenByOther ? 'ready' : ''} ${EMERGENCY_BOMBERS.includes(curSel) ? 'selected' : ''}">
+              <div style="font-size:12.5px;font-weight:700;color:#7ae4ff;">긴급 전략폭격기 (기지 20% 이하 · 예외)</div>
+              <div class="mp-sub">
+                ${!bomberUnlocked
+                  ? `잠금 — 아군 본진 20% 이하 시 해금 (현재 ${basePct.toFixed(1)}%)`
+                  : bomberTakenByOther
+                    ? `팀 슬롯 점유 중: ${escHtml(mySlots.bomberCallsign || '아군')} (1/1)`
+                    : '출격 가능 (팀당 1대 · 50점 코스트·기체 고정 예외 · 기지 피해 180%)'}
+              </div>
+              <div class="mp-row">${bomberBtns}</div>
+            </div>
+
+            <div class="mp-special-card ${lindwurmUnlocked && !lindwurmTakenByOther ? 'ready' : ''} ${curSel === LINDWURM_KEY ? 'selected' : ''}">
+              <div style="font-size:12.5px;font-weight:700;color:#ff9e44;">BM-335 린드부름 (기지 5% 이하 · 예외)</div>
+              <div class="mp-sub">
+                ${!lindwurmUnlocked
+                  ? `잠금 — 아군 본진 5% 이하 극한 상황 해금 (현재 ${basePct.toFixed(1)}%)`
+                  : lindwurmTakenByOther
+                    ? `팀 슬롯 점유 중: ${escHtml(mySlots.lindwurmCallsign || '아군')} (1/1)`
+                    : '출격 가능 (팀당 1대 · 50점 코스트·기체 고정 예외 · 기지 피해 260%)'}
+              </div>
+              <div class="mp-row">
+                <button class="mp-btn ${curSel === LINDWURM_KEY ? 'primary' : 'danger'}" data-respawn-ac="${LINDWURM_KEY}" ${(!lindwurmUnlocked || lindwurmTakenByOther) ? 'disabled' : ''}>BM-335 린드부름 탑승</button>
+              </div>
+            </div>
+
+            <div class="mp-special-card ${MP_STATE.nukeReady ? 'ready' : ''} ${curSel === NUKE_KEY ? 'selected' : ''}">
+              <div style="font-size:12.5px;font-weight:700;color:#ffea55;">F-35C NUKE 킬스트릭 (무사망 8연킬 · 예외)</div>
+              <div class="mp-sub">
+                ${MP_STATE.nukeReady
+                  ? '활성화 완료 — 50점 코스트·기체 고정 예외 · B61-13 전술핵 본진 치명타'
+                  : `현재 연속 공대공 킬 ${MP_STATE.a2aStreak} / 8 (격추 없이 8킬 달성 시 해금)`}
+              </div>
+              <div class="mp-row">
+                <button class="mp-btn ${curSel === NUKE_KEY ? 'primary' : 'cyan'}" data-respawn-ac="${NUKE_KEY}" ${MP_STATE.nukeReady ? '' : 'disabled'}>F-35C NUKE 전술핵 출격</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const curAcObj = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[curSel]) || null;
+      const curAcName = (curAcObj && curAcObj.name) || curSel.toUpperCase();
+      const presets = getPresetsForAircraft(curSel, isNavalNow);
+      const activePresetIdx = Math.min(Math.max(0, curPresetIdx), Math.max(0, presets.length - 1));
+      const isSpecialSel = EMERGENCY_BOMBERS.includes(curSel) || curSel === LINDWURM_KEY || curSel === NUKE_KEY;
+      const customL = !isSpecialSel ? MP_STATE.pendingRespawnCustomLoadout : null;
+      const pylonMissionNum = isNavalNow ? 3 : 5;
+      const pylonSchema = (curAcObj && typeof getPylonSchema === 'function') ? getPylonSchema(curAcObj, pylonMissionNum) : null;
+      const canEditPylon = !!(pylonSchema && !pylonSchema.lockedAll && Array.isArray(pylonSchema.stations) && pylonSchema.stations.length);
+
+      let leftPanelHtml = '';
+      if (isConquest) {
+        const baseObj = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[lockedBaseAc]) || null;
+        const baseName = (baseObj && baseObj.name) || lockedBaseAc.toUpperCase();
+        const baseCost = getAircraftGenSafe(lockedBaseAc);
+        const baseEff = getBaseDmgEfficiencyLabel(lockedBaseAc);
+        const c = W.mpMatch && W.mpMatch.conquest;
+        const tB = c && c.teamBudgets && c.teamBudgets[myTeam];
+        leftPanelHtml = `
+          <div class="mp-locked-card">
+            <div class="mp-row" style="justify-content:space-between;">
+              <span style="font-size:13px;font-weight:700;color:#7dff8a;">최초 출격 기체 고정 (공방전 규칙)</span>
+              <span style="font-size:11.5px;font-weight:700;color:#ffea55;padding:2px 7px;border:1px solid rgba(255,234,85,0.45);">${baseCost.toFixed(1)} PT</span>
+            </div>
+            <div style="font-size:18px;font-weight:700;color:#e6f6ef;">${escHtml(baseName)}</div>
             <div class="mp-sub">
-              ${!lindwurmUnlocked
-                ? `잠금 — 아군 본진 5% 이하 극한 상황 해금 (현재 ${basePct.toFixed(1)}%)`
-                : lindwurmTakenByOther
-                  ? `팀 슬롯 점유 중: ${escHtml(mySlots.lindwurmCallsign || '아군')} (1/1)`
-                  : '출격 가능 (팀당 1대 선착순 · 세대 제한 예외 · 기지 피해 260%)'}
+              세대 코스트 ${baseCost.toFixed(1)}점 · 내구도 ${(baseObj && baseObj.hp) || 160} HP · ${escHtml(baseEff)}
+              ${tB ? ` · 아군 팀 예산 ${Number(tB.totalCost || 0).toFixed(1)} / 50.0 PT (유저 ${Number(tB.humanCost || 0).toFixed(1)} + AI ${Number(tB.botCost || 0).toFixed(1)})` : ''}
+            </div>
+            <div class="mp-bal-box" style="margin:0;">
+              공방전에서는 한 번 출격한 기체를 다른 일반 기체로 교체할 수 없습니다.<br>
+              20초 리스폰 대기 중 <b>파일런 수정(커스텀 무장)</b>으로 무장을 재편성하거나, 조건 충족 시 상단의 <b>긴급 폭격기 · 린드부름 · F-35C NUKE</b> 예외 출격을 선택할 수 있습니다.
             </div>
             <div class="mp-row">
-              <button class="mp-btn ${curSel === LINDWURM_KEY ? 'primary' : 'danger'}" data-respawn-ac="${LINDWURM_KEY}" ${(!lindwurmUnlocked || lindwurmTakenByOther) ? 'disabled' : ''}>BM-335 린드부름 탑승</button>
+              ${isSpecialSel
+                ? `<button type="button" class="mp-btn primary" data-respawn-ac="${escHtml(lockedBaseAc)}">고정 기체(${escHtml(baseName)})로 복귀</button>`
+                : `<button type="button" class="mp-btn primary" data-redeploy-act="openPylon" ${canEditPylon ? '' : 'disabled'}>파일런 수정 (커스텀 무장)</button>`}
+              ${customL
+                ? `<span style="font-size:11.5px;color:#7dff8a;font-weight:700;">★ 커스텀 파일런 무장 적용 중</span>`
+                : `<span class="mp-sub">현재 프리셋 #${activePresetIdx + 1} 사용 중</span>`}
             </div>
-          </div>
-
-          <div class="mp-special-card ${MP_STATE.nukeReady ? 'ready' : ''} ${curSel === NUKE_KEY ? 'selected' : ''}">
-            <div style="font-size:12.5px;font-weight:700;color:#ffea55;">F-35C NUKE 킬스트릭 (무사망 8연킬)</div>
-            <div class="mp-sub">
-              ${MP_STATE.nukeReady
-                ? '활성화 완료 — 출격 사용 전까지 유지 · B61-13 전술핵 본진 치명타'
-                : `현재 연속 공대공 킬 ${MP_STATE.a2aStreak} / 8 (격추 없이 8킬 달성 시 해금)`}
+          </div>`;
+      } else {
+        // Non-Conquest modes keep ±0.5G standard aircraft switching
+        let allowRangeText = '±0.5G 세대 밸런스 적용';
+        let allowMin = -Infinity;
+        let allowMax = Infinity;
+        const oppGens = peers
+          .filter((p) => p.id !== MP_STATE.peerId && (W.mpMode === 'FFA' || p.team !== myTeam) && p.aircraft)
+          .map((p) => getAircraftGenSafe(p.aircraft));
+        if (oppGens.length) {
+          const oppMaxG = Math.max(...oppGens);
+          allowMin = Math.max(1.0, oppMaxG - 0.5);
+          allowMax = oppMaxG + 0.5;
+          allowRangeText = `허용 세대: ${allowMin.toFixed(1)}G ~ ${allowMax.toFixed(1)}G`;
+        }
+        const searchQ = (MP_STATE.respawnSearch || '').trim().toLowerCase();
+        const stdList = getPlayableAircraftList({ conquestStandard: false }).filter((a) => {
+          const f = MP_STATE.respawnRoleFilter || 'ALL';
+          if (f === 'STRIKE' && !(a.role === 'STRIKE' || a.role === 'ATTACK' || a.role === 'BOMBER')) return false;
+          if (f === 'MULTIROLE' && a.role !== 'MULTIROLE') return false;
+          if (f === 'FIGHTER' && !(a.role === 'FIGHTER' || a.role === 'SPECIAL')) return false;
+          if (searchQ && !a.name.toLowerCase().includes(searchQ) && !a.key.toLowerCase().includes(searchQ)) return false;
+          return true;
+        });
+        leftPanelHtml = `
+          <div class="mp-card" style="gap:8px;">
+            <div class="mp-row" style="justify-content:space-between;">
+              <span style="font-size:12.5px;font-weight:700;color:#7dff8a;">기체 선택 · ${escHtml(allowRangeText)}</span>
+              <input id="mp-respawn-search" class="mp-input" style="width:155px;padding:4px 8px;" placeholder="기체 검색..." value="${escHtml(MP_STATE.respawnSearch || '')}" />
             </div>
             <div class="mp-row">
-              <button class="mp-btn ${curSel === NUKE_KEY ? 'primary' : 'cyan'}" data-respawn-ac="${NUKE_KEY}" ${MP_STATE.nukeReady ? '' : 'disabled'}>F-35C NUKE 전술핵 출격</button>
+              ${[
+                ['ALL', '전체'],
+                ['FIGHTER', '제공·특수'],
+                ['MULTIROLE', '다목적'],
+                ['STRIKE', '공격·전폭'],
+              ].map(([k, lbl]) => `<button class="mp-btn ${MP_STATE.respawnRoleFilter === k ? 'cyan' : ''}" data-respawn-filter="${k}">${lbl}</button>`).join('')}
+            </div>
+            <div class="mp-ac-grid" style="max-height:265px;">
+              ${stdList.map((a) => {
+                const outOfRange = a.gen < allowMin - 0.01 || a.gen > allowMax + 0.01;
+                return `
+                  <div class="mp-ac-item ${a.key === curSel ? 'sel' : ''} ${outOfRange ? 'blocked' : ''}" data-respawn-ac="${escHtml(a.key)}">
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(a.name)}</span>
+                    <span style="color:#8cc8d8;font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums;">${a.gen.toFixed(1)}G</span>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }
+
+      bodyHtml = `
+        ${conquestSpecialHtml}
+        <div class="mp-redeploy-grid">
+          ${leftPanelHtml}
+          <div class="mp-card" style="gap:8px;">
+            <div class="mp-row" style="justify-content:space-between;">
+              <div class="mp-card-title" style="margin:0;">무장 구성 · ${escHtml(curAcName)}</div>
+              ${canEditPylon ? '<button type="button" class="mp-btn cyan" data-redeploy-act="openPylon">파일런 수정</button>' : ''}
+            </div>
+            <div class="mp-sub">선택 기체 HP ${(curAcObj && curAcObj.hp) || 160} · ${getAircraftGenSafe(curSel).toFixed(1)}G · 재출격 시 선택한 무장으로 탄약 완충</div>
+            ${customL ? `
+              <div class="mp-preset-item sel" style="cursor:default;">
+                <div style="font-size:12px;font-weight:700;color:#7dff8a;">★ 커스텀 파일런 무장 (적용됨)</div>
+                <div style="font-size:11px;color:#cfe8dc;">${escHtml((typeof customPylonSummary === 'function' && customPylonSummary(curAcObj, customL)) || formatLoadoutSummary(curAcObj, customL))}</div>
+              </div>` : ''}
+            <div class="mp-preset-list">
+              ${presets.length ? presets.map((pr) => `
+                <button type="button" class="mp-preset-item ${!customL && pr.idx === activePresetIdx ? 'sel' : ''}" data-respawn-preset="${pr.idx}">
+                  <div style="font-size:12px;font-weight:700;color:${!customL && pr.idx === activePresetIdx ? '#7dff8a' : '#dcebe4'};">${escHtml(pr.name)}</div>
+                  <div style="font-size:11px;color:#8cc8d8;">${escHtml(pr.summary)}</div>
+                </button>`).join('')
+                : '<div class="mp-sub">기본 표준 무장 프리셋으로 출격합니다.</div>'}
             </div>
           </div>
         </div>
       `;
     }
-
-    const searchQ = (MP_STATE.respawnSearch || '').trim().toLowerCase();
-    const stdList = getPlayableAircraftList({ conquestStandard: isConquest }).filter((a) => {
-      const f = MP_STATE.respawnRoleFilter || 'ALL';
-      if (f === 'STRIKE' && !(a.role === 'STRIKE' || a.role === 'ATTACK' || a.role === 'BOMBER')) return false;
-      if (f === 'MULTIROLE' && a.role !== 'MULTIROLE') return false;
-      if (f === 'FIGHTER' && !(a.role === 'FIGHTER' || a.role === 'SPECIAL')) return false;
-      if (searchQ && !a.name.toLowerCase().includes(searchQ) && !a.key.toLowerCase().includes(searchQ)) return false;
-      return true;
-    });
-
-    const curAcObj = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[curSel]) || null;
-    const curAcName = (curAcObj && curAcObj.name) || curSel.toUpperCase();
-    const isNavalNow = !!(W && W.mpConquestIsNaval);
-    const presets = getPresetsForAircraft(curSel, isNavalNow);
-    const activePresetIdx = Math.min(Math.max(0, curPresetIdx), Math.max(0, presets.length - 1));
-
-    const bodyHtml = canRespawn ? `
-      ${conquestSpecialHtml}
-      <div class="mp-redeploy-grid">
-        <div class="mp-card" style="gap:8px;">
-          <div class="mp-row" style="justify-content:space-between;">
-            <span style="font-size:12.5px;font-weight:700;color:#7dff8a;">기체 선택 · ${escHtml(allowRangeText)}</span>
-            <input id="mp-respawn-search" class="mp-input" style="width:155px;padding:4px 8px;" placeholder="기체 검색..." value="${escHtml(MP_STATE.respawnSearch || '')}" />
-          </div>
-          <div class="mp-row">
-            ${[
-              ['ALL', '전체'],
-              ['FIGHTER', isConquest ? '제공·특수 7%' : '제공·특수'],
-              ['MULTIROLE', isConquest ? '다목적 50%' : '다목적'],
-              ['STRIKE', isConquest ? '전폭·공격 100%' : '공격·전폭'],
-            ].map(([k, lbl]) => `<button class="mp-btn ${MP_STATE.respawnRoleFilter === k ? 'cyan' : ''}" data-respawn-filter="${k}">${lbl}</button>`).join('')}
-          </div>
-          <div class="mp-ac-grid" style="max-height:265px;">
-            ${stdList.map((a) => {
-              const outOfRange = a.gen < allowMin - 0.01 || a.gen > allowMax + 0.01;
-              return `
-                <div class="mp-ac-item ${a.key === curSel ? 'sel' : ''} ${outOfRange ? 'blocked' : ''}" data-respawn-ac="${escHtml(a.key)}">
-                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(a.name)}</span>
-                  <span style="color:#8cc8d8;font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums;">${a.gen.toFixed(1)}G${isConquest ? ` · ${escHtml(a.baseEff)}` : ''}</span>
-                </div>`;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="mp-card" style="gap:8px;">
-          <div class="mp-card-title">무장 프리셋 · ${escHtml(curAcName)}</div>
-          <div class="mp-sub">선택 기체 HP ${(curAcObj && curAcObj.hp) || 160} · ${getAircraftGenSafe(curSel).toFixed(1)}G · 재출격 시 선택한 프리셋으로 탄약 완충</div>
-          <div class="mp-preset-list">
-            ${presets.length ? presets.map((pr) => `
-              <button type="button" class="mp-preset-item ${pr.idx === activePresetIdx ? 'sel' : ''}" data-respawn-preset="${pr.idx}">
-                <div style="font-size:12px;font-weight:700;color:${pr.idx === activePresetIdx ? '#7dff8a' : '#dcebe4'};">${escHtml(pr.name)}</div>
-                <div style="font-size:11px;color:#8cc8d8;">${escHtml(pr.summary)}</div>
-              </button>`).join('')
-              : '<div class="mp-sub">기본 표준 무장 프리셋으로 출격합니다.</div>'}
-          </div>
-        </div>
-      </div>
-    ` : `
-      <div class="mp-card" style="gap:10px;">
-        <div class="mp-card-title">아군 리스폰 티켓 소진 — 관전 모드</div>
-        <div class="mp-sub">남은 아군 파일럿이 전투를 마칠 때까지 관전하거나 방을 나갈 수 있습니다.</div>
-        <div style="display:flex;flex-direction:column;gap:5px;max-height:260px;overflow-y:auto;">
-          ${peers.slice().sort((a, b) => (b.score || 0) - (a.score || 0)).map((p, idx) => `
-            <div class="mp-slot">
-              <span>#${idx + 1} <b style="color:${p.team === 'BLUE' ? '#4da6ff' : p.team === 'RED' ? '#ff5c6c' : '#ffea55'}">${escHtml(p.callsign)}</b> · ${escHtml((p.aircraft || '').toUpperCase())} ${p.alive ? '· 비행 중' : '· 격추'}</span>
-              <span style="font-variant-numeric:tabular-nums;">K:${p.kills || 0} / D:${p.deaths || 0} · <b style="color:#7dff8a">${Math.round(p.score || 0)} PT</b></span>
-            </div>`).join('')}
-        </div>
-        <div class="mp-row">
-          <button class="mp-btn cyan" data-redeploy-act="spectate">관전 화면으로 돌아가기</button>
-          <button class="mp-btn danger" data-redeploy-act="leaveToHangar">방 나가기 (격납고)</button>
-        </div>
-      </div>
-    `;
 
     modal.innerHTML = `
       <div class="mp-redeploy-bar">
@@ -2039,7 +2379,7 @@
             ${!canRespawn ? '티켓 소진' : (held && respawnT <= 0.05 ? '출격 대기' : `${respawnT.toFixed(1)}s`)}
           </div>
           ${canRespawn ? `
-            <label id="mp-redeploy-hold-lbl" class="mp-hold-toggle ${held ? 'active' : ''}" title="켜두면 카운트다운 종료 후에도 자동 출격하지 않고 기체·무장 선택을 마칠 때까지 대기합니다.">
+            <label id="mp-redeploy-hold-lbl" class="mp-hold-toggle ${held ? 'active' : ''}" title="켜두면 카운트다운 종료 후에도 자동 출격하지 않고 무장·파일런 선택을 마칠 때까지 대기합니다.">
               <input id="mp-redeploy-hold-chk" type="checkbox" ${held ? 'checked' : ''} style="margin:0;accent-color:#ffbe44;" />
               <span>출격 대기</span>
             </label>
@@ -2083,8 +2423,10 @@
         if (btn.disabled) return;
         const acKey = btn.getAttribute('data-respawn-ac');
         if (acKey) {
-          MP_STATE.pendingRespawnPresetIdx = 0;
-          window.MP_NET.selectRespawnAircraft(acKey, 0);
+          const isBackToBase = isConquest && acKey === lockedBaseAc;
+          MP_STATE.pendingRespawnPresetIdx = isBackToBase ? (MP_STATE.pendingRespawnPresetIdx || 0) : 0;
+          const sendCustom = isBackToBase ? (MP_STATE.pendingRespawnCustomLoadout || null) : null;
+          window.MP_NET.selectRespawnAircraft(acKey, MP_STATE.pendingRespawnPresetIdx, sendCustom);
         }
       });
     });
@@ -2092,7 +2434,8 @@
       btn.addEventListener('click', () => {
         const idx = parseInt(btn.getAttribute('data-respawn-preset') || '0', 10) || 0;
         MP_STATE.pendingRespawnPresetIdx = idx;
-        window.MP_NET.selectRespawnAircraft(curSel, idx);
+        MP_STATE.pendingRespawnCustomLoadout = null;
+        window.MP_NET.selectRespawnAircraft(curSel, idx, null);
       });
     });
     modal.querySelectorAll('[data-respawn-filter]').forEach((btn) => {
@@ -2109,9 +2452,57 @@
         } else if (act === 'spectate') {
           MP_STATE.respawnOpen = false;
           renderRespawnOverlay();
+        } else if (act === 'openPylon') {
+          openMpPylonEditor(curSel, curPresetIdx, isNavalNow);
         }
       });
     });
+
+    // Bind in-respawn Pylon Editor controls
+    if (isEditingPylons && MP_STATE.pylonEditor) {
+      const ed = MP_STATE.pylonEditor;
+      const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[ed.acKey]) || null;
+      modal.querySelectorAll('[data-pylon-st]').forEach((selEl) => {
+        selEl.addEventListener('change', () => {
+          const stId = selEl.getAttribute('data-pylon-st');
+          if (!stId || !ac) return;
+          const next = Object.assign({}, ed.selections, { [stId]: selEl.value });
+          if (typeof enforcePylonMutualExclusion === 'function') {
+            const mx = enforcePylonMutualExclusion(ac, next, stId, ed.missionNum);
+            ed.selections = mx.selections;
+            ed.mutexNotice = (mx.cleared && mx.cleared.length)
+              ? `상호 배타 무장 규칙으로 일부 스테이션이 비워졌습니다 (${mx.cleared.join(', ')})`
+              : '';
+          } else {
+            ed.selections = next;
+          }
+          ed.capNotice = '';
+          renderRespawnOverlay();
+        });
+      });
+      modal.querySelectorAll('[data-pylon-act]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.getAttribute('data-pylon-act');
+          if (act === 'apply') {
+            closeMpPylonEditor(true);
+          } else if (act === 'cancel') {
+            closeMpPylonEditor(false);
+          } else if (act === 'autoFix' && ac && typeof sanitizePylonSelections === 'function') {
+            const san = sanitizePylonSelections(ac, ed.selections, ed.missionNum);
+            ed.selections = san.selections;
+            ed.capNotice = san.changed ? `자동 보정 완료 (${(san.clampedStations || []).join(', ')})` : '이미 제한 범위 내입니다.';
+            renderRespawnOverlay();
+          } else if (act === 'resetPreset' && ac && typeof presetToPylonConfig === 'function') {
+            const list = (typeof loadoutsOf === 'function' ? loadoutsOf(ac, ed.missionNum) : null) || ac.loadouts || [];
+            const curL = list[Math.max(0, Math.min(ed.presetIdx || 0, Math.max(0, list.length - 1)))] || list[0];
+            ed.selections = presetToPylonConfig(ac, curL, ed.missionNum, false);
+            ed.capNotice = '선택 프리셋 기준으로 파일런을 초기화했습니다.';
+            ed.mutexNotice = '';
+            renderRespawnOverlay();
+          }
+        });
+      });
+    }
   }
 
   function escHtml(s) {
@@ -2262,7 +2653,7 @@
             </div>
             <div class="mp-bal-box">
               <b style="color:#55d8ff;">공방전(10v10) 핵심 규칙 요약</b><br>
-              중앙 레이더 사이트 방공망 파괴 + 공역 점령 시 적 본진 타격 해금 · 전폭·공격기 100% / 다목적기 50% / 제공기 7% 피해 · 아군 기지 20% 이하 전략폭격기(팀 1대), 5% 이하 린드부름(팀 1대), 무사망 공대공 8연킬 F-35C NUKE 해금
+              양 팀 각각 <b>50점 세대 코스트제</b>(세대=점수 · AI 봇 포함 총합 50점 내 자동 편성 · ±0.5세대 제한 해제) · <b>최초 출격 기체 고정</b> · 리스폰 <b>20초</b> &amp; <b>파일런 수정</b> 지원 · 아군 기지 20%↓ 전략폭격기(팀 1대), 5%↓ 린드부름(팀 1대), 무사망 8연킬 F-35C NUKE 예외 출격
             </div>
           </div>
         </div>`;
@@ -2271,6 +2662,7 @@
       const rules = room.rules || {};
       const isConquest = rules.mode === 'CAPITAL_CONQUEST';
       const bal = room.balance || { ok: true, allowedRangeByPeer: {}, violations: [] };
+      const isCostMode = isConquest || bal.ruleType === 'COST_BUDGET';
       const myRange = (bal.allowedRangeByPeer && bal.allowedRangeByPeer[MP_STATE.peerId]) || [3.0, 7.0];
       const violSet = new Set((bal.violations || []).map((v) => v.peerId));
       const isFfa = rules.mode === 'FFA';
@@ -2279,30 +2671,70 @@
       const allList = room.players || [];
       const inviteUrl = getInviteUrlForRoom(room.roomId);
 
-      const renderSlot = (p) => `
+      const renderSlot = (p) => {
+        const pCost = Number(p.cost != null ? p.cost : p.gen);
+        return `
         <div class="mp-slot ${violSet.has(p.id) ? 'viol' : ''}">
           <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
             <b>${p.id === room.hostId ? '★ ' : ''}${escHtml(p.callsign)}</b>
-            <span style="color:#55d8ff;margin-left:6px;font-size:11px;">${escHtml(p.aircraft.toUpperCase())} · ${Number(p.gen).toFixed(1)}G${isConquest ? ` · ${escHtml(getBaseDmgEfficiencyLabel(p.aircraft))}` : ''}</span>
-            ${violSet.has(p.id) ? '<span style="color:#ff5566;margin-left:6px;font-size:10.5px;">세대 초과</span>' : ''}
+            <span style="color:#55d8ff;margin-left:6px;font-size:11px;">${escHtml(p.aircraft.toUpperCase())} · ${isCostMode ? `${pCost.toFixed(1)} PT` : `${Number(p.gen).toFixed(1)}G`}${isConquest ? ` · ${escHtml(getBaseDmgEfficiencyLabel(p.aircraft))}` : ''}</span>
+            ${violSet.has(p.id) ? `<span style="color:#ff5566;margin-left:6px;font-size:10.5px;">${isCostMode ? '팀 예산 초과' : '세대 초과'}</span>` : ''}
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
             <span style="font-size:10.5px;color:${p.pingMs < 60 ? '#7dff8a' : p.pingMs < 140 ? '#ffd24a' : '#ff6666'};">${p.pingMs || 0}ms</span>
             <span style="font-size:10.5px;font-weight:700;color:${p.ready || p.id === room.hostId ? '#7dff8a' : '#889'};">${p.id === room.hostId ? 'HOST' : (p.ready ? 'READY' : 'WAIT')}</span>
           </div>
         </div>`;
+      };
 
       const acList = getPlayableAircraftList({ conquestStandard: isConquest }).filter((a) => {
         if (!MP_STATE.acSearch) return true;
         const q = MP_STATE.acSearch.toLowerCase();
-        return a.name.toLowerCase().includes(q) || a.key.toLowerCase().includes(q) || `${a.gen}g`.includes(q) || a.role.toLowerCase().includes(q);
+        return a.name.toLowerCase().includes(q) || a.key.toLowerCase().includes(q) || `${a.gen}g`.includes(q) || `${a.gen}pt`.includes(q) || a.role.toLowerCase().includes(q);
       });
 
-      const balText = bal.ok
-        ? `세대 밸런스 충족 · 허용 범위 ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G` + (isFfa ? '' : ` · BLUE 최대 ${bal.blueMaxGen ? bal.blueMaxGen.toFixed(1) + 'G' : '-'} / RED 최대 ${bal.redMaxGen ? bal.redMaxGen.toFixed(1) + 'G' : '-'}`)
-        : `세대 밸런스 위반 (±0.5G 초과): ${(bal.violations || []).map((v) => `${v.callsign}(${v.gen.toFixed(1)}G → 허용 ${v.allowedMin.toFixed(1)}~${v.allowedMax.toFixed(1)}G)`).join(', ')}`;
+      const renderTeamBudgetCard = (side, color) => {
+        const t = bal.teams && bal.teams[side];
+        if (!t) return '';
+        const cap = Number(t.budgetCap || 50);
+        const hPct = Math.min(100, (t.humanCost / cap) * 100);
+        const bPct = Math.min(Math.max(0, 100 - hPct), (t.botCost / cap) * 100);
+        const botPreview = (t.bots && t.bots.length)
+          ? `AI ${t.botCount}기 (${t.botCost.toFixed(1)}PT): ${t.bots.map((b) => `${b.name}(${b.cost})`).join(', ')}`
+          : (rules.botFill ? (t.overBudget ? '예산 초과로 AI 미배정' : '잔여 예산/슬롯 부족 (AI 0기)') : 'AI 보충 꺼짐');
+        return `
+          <div class="mp-cost-card ${t.overBudget ? 'over' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+              <b style="color:${color};">${side} 팀 코스트</b>
+              <span style="font-variant-numeric:tabular-nums;font-weight:700;color:${t.overBudget ? '#ff5c6c' : '#7dff8a'};">
+                ${t.totalCost.toFixed(1)} / ${cap.toFixed(1)} PT${t.overBudget ? ` (+${t.overBy.toFixed(1)} 초과!)` : ''}
+              </span>
+            </div>
+            <div class="mp-cost-bar">
+              <div class="mp-cost-seg-human" style="width:${hPct.toFixed(1)}%;background:${t.overBudget ? '#ff4d63' : color};"></div>
+              <div class="mp-cost-seg-bot" style="width:${bPct.toFixed(1)}%;background:#ffea55;"></div>
+            </div>
+            <div class="mp-sub" style="font-size:10.5px;">유저 ${t.humanCount}명 ${t.humanCost.toFixed(1)} PT + AI ${t.botCount}기 ${t.botCost.toFixed(1)} PT (유저 잔여 ${Math.max(0, t.remainingForHumans).toFixed(1)} PT)</div>
+            <div class="mp-sub" style="font-size:10px;color:#8cb8b0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(botPreview)}">${escHtml(botPreview)}</div>
+          </div>`;
+      };
+
+      const balBannerHtml = isCostMode
+        ? `
+          <div class="mp-cost-grid">
+            ${renderTeamBudgetCard('BLUE', '#4da6ff')}
+            ${renderTeamBudgetCard('RED', '#ff5c6c')}
+          </div>
+          ${!bal.ok ? `<div class="mp-bal-box err">공방전 50.0 PT 팀 예산 초과! 초과 팀의 파일럿들이 기체 세대를 조정해 50.0 PT 이하로 맞춰야 출격할 수 있습니다.</div>` : ''}
+        `
+        : `<div class="mp-bal-box ${bal.ok ? '' : 'err'}">${escHtml(
+            bal.ok
+              ? `세대 밸런스 충족 · 허용 범위 ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G` + (isFfa ? '' : ` · BLUE 최대 ${bal.blueMaxGen ? bal.blueMaxGen.toFixed(1) + 'G' : '-'} / RED 최대 ${bal.redMaxGen ? bal.redMaxGen.toFixed(1) + 'G' : '-'}`)
+              : `세대 밸런스 위반 (±0.5G 초과): ${(bal.violations || []).map((v) => `${v.callsign}(${v.gen.toFixed(1)}G → 허용 ${v.allowedMin.toFixed(1)}~${v.allowedMax.toFixed(1)}G)`).join(', ')}`
+          )}</div>`;
 
       const maxOpts = isConquest ? [4, 8, 12, 16, 20] : [2, 4, 6, 8];
+      const myMaxCost = Number(myRange[1] != null ? myRange[1] : 7.0);
 
       bodyHtml = `
         <div class="mp-body">
@@ -2316,7 +2748,7 @@
             </div>
 
             ${room.status === 'COUNTDOWN' ? `<div class="mp-toast">출격 카운트다운: ${(room.countdownT || 0).toFixed(1)}초...</div>` : ''}
-            <div class="mp-bal-box ${bal.ok ? '' : 'err'}">${escHtml(balText)}</div>
+            ${balBannerHtml}
 
             ${isHost ? `
               <div class="mp-row">
@@ -2343,17 +2775,17 @@
                     <option value="50" ${rules.startDistKm === 50 ? 'selected' : ''}>장거리 50km</option>
                   </select>` : ''}
                 ${isConquest ? `
-                  <span class="mp-badge" style="color:#ffea55;border-color:rgba(255,234,85,0.45);background:rgba(255,234,85,0.08);">전장: 4종 올 랜덤 (도시·항모·산악·협곡 / 고정 불가)</span>` : `
+                  <span class="mp-badge" style="color:#ffea55;border-color:rgba(255,234,85,0.45);background:rgba(255,234,85,0.08);">전장 4종 랜덤 · 리스폰 20초 · 기체 고정</span>` : `
                   <select id="mp-rule-terrain" class="mp-select">
                     <option value="FLAT" ${rules.terrain === 'FLAT' ? 'selected' : ''}>평지·해상</option>
                     <option value="MOUNTAIN" ${rules.terrain === 'MOUNTAIN' ? 'selected' : ''}>산악</option>
                     <option value="CANYON" ${rules.terrain === 'CANYON' ? 'selected' : ''}>협곡</option>
                   </select>`}
                 <label style="font-size:11.5px;display:flex;align-items:center;gap:4px;">
-                  <input id="mp-rule-bot" type="checkbox" ${rules.botFill ? 'checked' : ''} /> 빈 슬롯 AI 보충
+                  <input id="mp-rule-bot" type="checkbox" ${rules.botFill ? 'checked' : ''} /> ${isConquest ? '빈 슬롯 AI 보충 (50점 내)' : '빈 슬롯 AI 보충'}
                 </label>
               </div>` : `
-              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · ${isConquest ? '전장 4종 올 랜덤 (고정 불가)' : `지형 ${rules.terrain}`}</div>`}
+              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · ${isConquest ? '전장 4종 랜덤 · 리스폰 20초' : `지형 ${rules.terrain}`}</div>`}
 
             ${isFfa ? `
               <div class="mp-team-scroll">
@@ -2386,19 +2818,26 @@
           </div>
 
           <div class="mp-card">
-            <div class="mp-card-title">기체 선택 · 허용 ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G</div>
-            ${isConquest ? '<div class="mp-sub">폭격기(20%↓)·린드부름(5%↓)·F-35C NUKE(무사망 8연킬)는 교전 중 조건 달성 시 리스폰 화면에서 탑승합니다.</div>' : ''}
+            <div class="mp-card-title">${isCostMode
+              ? `기체 선택 · 팀 50점 코스트제 (내 최대 ${myMaxCost.toFixed(1)} PT)`
+              : `기체 선택 · 허용 ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G`}</div>
+            ${isConquest ? '<div class="mp-sub">출격 후 최초 기체로 고정되며(재출격 시 파일런 수정 가능), 폭격기(20%↓)·린드부름(5%↓)·F-35C NUKE(8연킬)만 예외 출격합니다.</div>' : ''}
             <div class="mp-row">
               <input id="mp-ac-search" class="mp-input" style="flex:1;" placeholder="기체·역할 검색 (예: F-15E, A-10, STRIKE, 4.5g)..." value="${escHtml(MP_STATE.acSearch)}" />
               <button class="mp-btn cyan" data-act="syncHangarAc">격납고 기체 가져오기</button>
             </div>
             <div class="mp-ac-grid">
               ${acList.map((a) => {
-                const ok = a.gen >= myRange[0] - 0.001 && a.gen <= myRange[1] + 0.001;
+                const ok = isCostMode
+                  ? (a.gen <= myMaxCost + 0.001)
+                  : (a.gen >= myRange[0] - 0.001 && a.gen <= myRange[1] + 0.001);
                 const selCls = a.key === MP_STATE.selectedAc ? 'sel' : '';
-                return `<div class="mp-ac-item ${selCls} ${ok ? '' : 'blocked'}" data-ac="${escHtml(a.key)}" title="${ok ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외'}">
+                const tip = isCostMode
+                  ? (ok ? `선택 가능 (${a.gen.toFixed(1)} PT)` : `선택 시 아군 50점 코스트 초과 (최대 ${myMaxCost.toFixed(1)} PT)`)
+                  : (ok ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외');
+                return `<div class="mp-ac-item ${selCls} ${ok ? '' : 'blocked'}" data-ac="${escHtml(a.key)}" title="${escHtml(tip)}">
                   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(a.name)}</span>
-                  <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;white-space:nowrap;">${a.gen.toFixed(1)}G${isConquest ? ` · ${escHtml(a.baseEff)}` : ''}</span>
+                  <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;white-space:nowrap;">${isCostMode ? `${a.gen.toFixed(1)} PT` : `${a.gen.toFixed(1)}G`}${isConquest ? ` · ${escHtml(a.baseEff)}` : ''}</span>
                 </div>`;
               }).join('')}
             </div>

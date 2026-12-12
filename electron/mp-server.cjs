@@ -23,6 +23,13 @@ const EMERGENCY_BOMBERS = ['b1b', 'tu22', 'h6k', 'h20', 'pakda'];
 const LINDWURM_KEY = 'bm335';
 const NUKE_KEY = 'f35c_nuke';
 const NUKE_STREAK_REQ = 8;
+const CONQUEST_TEAM_COST_BUDGET = 50.0;
+const CONQUEST_RESPAWN_SEC = 20.0;
+const CONQUEST_MAX_BOTS_PER_SIDE = 6;
+
+function roundHalf(n) {
+  return Math.round((Number(n) || 0) * 2) / 2;
+}
 
 function getModeMaxPlayersCap(mode) {
   return mode === 'CAPITAL_CONQUEST' ? 20 : 8;
@@ -36,28 +43,30 @@ function getSpecialConquestAssetKind(acKey) {
   return null;
 }
 
-// Canonical aircraft generation numbers matching public/game/data.js (GEN_NUM_BY_IDX = [3, 4, 4.5, 5, 6, 7])
+// Canonical aircraft generation numbers synced 100% with public/game/data/techtree.js (GEN_NUM_BY_IDX = [3, 4, 4.5, 5, 6, 7])
 const AIRCRAFT_GEN_MAP = {
-  // 3.0G - 3.5G
-  f4e: 3.0, f4ej_kai: 3.5, f1_jp: 3.5, mig21: 3.0, mirage3: 3.0, j7e: 3.0, kf5e: 3.0, f8e: 3.0,
-  a4m: 3.0, a6e: 3.0, a7d: 3.0, harrier_gr3: 3.0, harrier_na: 3.0,
-  su17m4: 3.0, yak38m: 3.0, jaguar: 3.0, super_etendard: 3.0, q5e: 3.0, j35: 3.0, j35j: 3.0, ja37: 3.5,
-  // 4.0G
-  f16: 4.0, f15: 4.0, f15j: 4.0, f18: 4.0, f14d: 4.0, f15e: 4.0, a10: 4.0, ac130: 4.0, b1b: 4.0,
-  su24: 4.0, su27: 4.0, su33: 4.0, tu22: 4.0, h6k: 4.0, mig29smt: 4.0, mig29kr: 4.0, mig31: 4.0,
-  su25sm3: 4.0, m2000: 4.0, tornado_ids: 4.0, tornado_gr4: 4.0, tornado_ecr: 4.0, harrier2p: 4.0,
-  fa50: 4.0, kf16u: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0,
-  // 4.5G
-  f16v: 4.5, f15ex: 4.5, f15smtd: 4.5, f15jsi: 4.5, f2a: 4.5, ea18g: 4.5, su34: 4.5, su35: 4.5, su30sm2: 4.5, su47: 4.5,
-  mig31k: 4.5, rafale: 4.5, rafale_m: 4.5, rafale_f5: 4.5, ef2000: 4.5, gripen_c: 4.5, gripen_e: 4.5,
-  kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j10c: 4.5, j16: 4.5, j16d: 4.5, jh7a2: 4.5, j15t: 4.5,
-  // 5.0G
+  // 3.0G (3 PT)
+  f4e: 3.0, f4ej_kai: 3.0, f1_jp: 3.0, mig21: 3.0, mirage3: 3.0, j7e: 3.0, kf5e: 3.0, f8e: 3.0,
+  a4m: 3.0, a7d: 3.0, harrier_gr3: 3.0,
+  su17m4: 3.0, yak38m: 3.0, jaguar: 3.0, q5e: 3.0, j35j: 3.0,
+  // 4.0G (4 PT)
+  f16: 4.0, f15: 4.0, f15j: 4.0, f14d: 4.0, a6e: 4.0, a10: 4.0, ac130: 4.0, b1b: 4.0,
+  su24: 4.0, su27: 4.0, su33: 4.0, tu22: 4.0, h6k: 4.0, mig29smt: 4.0, mig31: 4.0,
+  su25sm3: 4.0, m2000: 4.0, tornado_ids: 4.0, harrier_na: 4.0, super_etendard: 4.0, ja37: 4.0,
+  fa50: 4.0, j10c: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0,
+  // 4.5G (4.5 PT)
+  f16v: 4.5, f15e: 4.5, f15ex: 4.5, f15smtd: 4.5, f15jsi: 4.5, f18: 4.5, f2a: 4.5, ea18g: 4.5, x2_jp: 4.5,
+  su34: 4.5, su35: 4.5, su30sm2: 4.5, su47: 4.5, mig29kr: 4.5, mig31k: 4.5,
+  rafale: 4.5, rafale_m: 4.5, rafale_f5: 4.5, ef2000: 4.5, gripen_c: 4.5, gripen_e: 4.5,
+  tornado_gr4: 4.5, tornado_ecr: 4.5, harrier2p: 4.5,
+  kf16u: 4.5, kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j16: 4.5, j16d: 4.5, jh7a2: 4.5, j15t: 4.5,
+  // 5.0G (5 PT)
   f22: 5.0, f35a: 5.0, f35b: 5.0, f35c: 5.0, f35a_eur: 5.0, f35b_eur: 5.0, f35a_jp: 5.0, f35b_jp: 5.0, f35c_nuke: 5.0,
-  su57: 5.0, su75: 5.0, j20: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0, x2_jp: 5.0,
-  // 6.0G (Next-Gen & Superplanes)
+  su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0,
+  // 6.0G (6 PT — Next-Gen & Superplanes)
   f47: 6.0, faxx: 6.0, gcap: 6.0, fcas: 6.0, kfxx: 6.0, f3_jp: 6.0, j50: 6.0, j36: 6.0, pakdp: 6.0, pakda: 6.0,
   x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, x02s: 6.0, xfa27: 6.0,
-  // 7.0G
+  // 7.0G (7 PT)
   adf11f: 7.0,
 };
 
@@ -151,13 +160,227 @@ function listLocalNetworkAddresses() {
   return out;
 }
 
+// AI Bot pools keyed by team & exact generation cost (matching ENEMY_TYPES codes in public/game/data/core.js)
+const CONQUEST_BOT_POOLS = {
+  BLUE: {
+    '3.0': [
+      { code: 'f4', acKey: 'f4e', name: 'F-4E', cost: 3.0 },
+      { code: 'f5', acKey: 'kf5e', name: 'F-5E', cost: 3.0 },
+      { code: 'm3', acKey: 'mirage3', name: 'Mirage III', cost: 3.0 },
+    ],
+    '4.0': [
+      { code: '16', acKey: 'f16', name: 'F-16', cost: 4.0 },
+      { code: '15', acKey: 'f15', name: 'F-15', cost: 4.0 },
+      { code: 'm2', acKey: 'm2000', name: 'Mirage 2000', cost: 4.0 },
+    ],
+    '4.5': [
+      { code: '16v', acKey: 'f16v', name: 'F-16V', cost: 4.5 },
+      { code: '15x', acKey: 'f15ex', name: 'F-15EX', cost: 4.5 },
+      { code: 'ef', acKey: 'ef2000', name: 'EF2000', cost: 4.5 },
+      { code: 'rf', acKey: 'rafale', name: 'Rafale F4', cost: 4.5 },
+      { code: 'k21', acKey: 'kf21', name: 'KF-21', cost: 4.5 },
+    ],
+    '5.0': [
+      { code: '35', acKey: 'f35a', name: 'F-35A', cost: 5.0 },
+      { code: '22s', acKey: 'f22', name: 'F-22A', cost: 5.0 },
+      { code: '35c', acKey: 'f35c', name: 'F-35C', cost: 5.0 },
+      { code: 'k21b3', acKey: 'kf21_b3', name: 'KF-21 B3', cost: 5.0 },
+    ],
+  },
+  RED: {
+    '3.0': [
+      { code: '21', acKey: 'mig21', name: 'MiG-21bis', cost: 3.0 },
+      { code: 'j7', acKey: 'j7e', name: 'J-7E', cost: 3.0 },
+      { code: 'f4', acKey: 'f4e', name: 'F-4E', cost: 3.0 },
+    ],
+    '4.0': [
+      { code: '27', acKey: 'su27', name: 'Su-27', cost: 4.0 },
+      { code: '29', acKey: 'mig29smt', name: 'MiG-29SMT', cost: 4.0 },
+      { code: 'j10', acKey: 'j10c', name: 'J-10C', cost: 4.0 },
+      { code: '33', acKey: 'su33', name: 'Su-33', cost: 4.0 },
+    ],
+    '4.5': [
+      { code: '34', acKey: 'su34', name: 'Su-34', cost: 4.5 },
+      { code: 'j16', acKey: 'j16', name: 'J-16', cost: 4.5 },
+      { code: '47', acKey: 'su47', name: 'Su-47', cost: 4.5 },
+      { code: 'rf', acKey: 'rafale', name: 'Rafale F4', cost: 4.5 },
+    ],
+    '5.0': [
+      { code: '57s', acKey: 'su57', name: 'Su-57', cost: 5.0 },
+      { code: 'j20', acKey: 'j20', name: 'J-20', cost: 5.0 },
+      { code: '75', acKey: 'su75', name: 'Su-75', cost: 5.0 },
+      { code: '35', acKey: 'f35a', name: 'F-35A', cost: 5.0 },
+    ],
+  },
+};
+
 /**
- * Validates the ±0.5 generation balance rule relative to opposing side's maximum generation:
- * - Team modes (TDM, TDM_TICKET, DOMINATION): each player must satisfy |playerGen - oppMaxGen| <= 0.5
- * - FFA: each player must satisfy |playerGen - otherMaxGen| <= 0.5
+ * Deterministically allocates AI bots for a Capital Conquest team strictly within
+ * remaining cost budget (CONQUEST_TEAM_COST_BUDGET - humanCost) and empty team slots.
  */
-function validateGenerationBalance(playersList, mode) {
-  const active = (playersList || []).filter((p) => p && !p.isSpectator && !p.bypassGenBalance);
+function computeConquestTeamBotPlan(team, humanCount, humanCost, maxPerTeam, botFill) {
+  const safeSide = team === 'RED' ? 'RED' : 'BLUE';
+  if (!botFill) {
+    return { bots: [], botCount: 0, botCost: 0 };
+  }
+  const emptySlots = Math.max(0, (maxPerTeam || 10) - (humanCount || 0));
+  const maxSlots = Math.min(CONQUEST_MAX_BOTS_PER_SIDE, emptySlots);
+  const remBudget = roundHalf(Math.max(0, CONQUEST_TEAM_COST_BUDGET - (humanCost || 0)));
+  if (maxSlots <= 0 || remBudget < 3.0) {
+    return { bots: [], botCount: 0, botCost: 0 };
+  }
+
+  // Fit as many empty slots as possible at 3.0 PT base, then upgrade tiers (3.0 -> 4.0 -> 4.5 -> 5.0)
+  const count = Math.min(maxSlots, Math.floor((remBudget + 0.0001) / 3.0));
+  const tiers = new Array(count).fill(3.0);
+  let used = roundHalf(count * 3.0);
+  const upgradeSteps = [
+    { from: 3.0, to: 4.0, delta: 1.0 },
+    { from: 4.0, to: 4.5, delta: 0.5 },
+    { from: 4.5, to: 5.0, delta: 0.5 },
+  ];
+  for (const step of upgradeSteps) {
+    for (let i = 0; i < count; i++) {
+      if (tiers[i] === step.from && roundHalf(used + step.delta) <= remBudget + 0.0001) {
+        tiers[i] = step.to;
+        used = roundHalf(used + step.delta);
+      }
+    }
+  }
+
+  const sidePools = CONQUEST_BOT_POOLS[safeSide] || CONQUEST_BOT_POOLS.BLUE;
+  const bots = tiers.map((tier, idx) => {
+    const pool = sidePools[tier.toFixed(1)] || sidePools['4.0'];
+    const pick = pool[idx % pool.length];
+    return {
+      slot: idx,
+      code: pick.code,
+      acKey: pick.acKey,
+      name: pick.name,
+      cost: tier,
+    };
+  });
+  return {
+    bots,
+    botCount: bots.length,
+    botCost: roundHalf(used),
+  };
+}
+
+function getConquestPlayerBudgetAircraft(p) {
+  if (!p) return 'f16';
+  // During match, special assets (Bomber / Lindwurm / F-35C NUKE) are cost exceptions;
+  // the player keeps their locked baseAircraft cost.
+  if (p.baseAircraft) return p.baseAircraft;
+  return p.aircraft || 'f16';
+}
+
+function getAffordableStandardAircraftForBudget(remBudget) {
+  const rem = roundHalf(remBudget);
+  if (rem >= 5.0) return 'f35a';
+  if (rem >= 4.5) return 'f15ex';
+  if (rem >= 4.0) return 'f16';
+  if (rem >= 3.0) return 'f4e';
+  return null;
+}
+
+/**
+ * Validates balance rules by mode:
+ * - CAPITAL_CONQUEST: 50.0 PT team cost budget per team (exact generation = cost; AI bots auto-allocated within remaining budget; ±0.5G rule removed)
+ * - Other modes (TDM, TDM_TICKET, FFA, DOMINATION): ±0.5 generation difference relative to opposing side's maximum generation
+ */
+function validateGenerationBalance(playersList, mode, rules) {
+  const allNonSpec = (playersList || []).filter((p) => p && !p.isSpectator);
+
+  if (mode === 'CAPITAL_CONQUEST') {
+    const maxPlayers = clamp((rules && rules.maxPlayers) || 20, 2, 20);
+    const maxPerTeam = Math.max(1, Math.ceil(maxPlayers / 2));
+    const botFill = !!(rules && rules.botFill);
+    const blue = allNonSpec.filter((p) => p.team === 'BLUE');
+    const red = allNonSpec.filter((p) => p.team === 'RED');
+
+    const buildTeamSummary = (side, list) => {
+      let humanCost = 0;
+      let maxGen = null;
+      for (const p of list) {
+        const ac = getConquestPlayerBudgetAircraft(p);
+        const c = getSpecialConquestAssetKind(ac) ? 0 : roundHalf(resolveAircraftGen(ac, p.gen));
+        humanCost = roundHalf(humanCost + c);
+        if (c > 0) maxGen = maxGen == null ? c : Math.max(maxGen, c);
+      }
+      const overBudget = humanCost > CONQUEST_TEAM_COST_BUDGET + 0.001;
+      const botPlan = overBudget
+        ? { bots: [], botCount: 0, botCost: 0 }
+        : computeConquestTeamBotPlan(side, list.length, humanCost, maxPerTeam, botFill);
+      const totalCost = roundHalf(humanCost + botPlan.botCost);
+      const remainingForHumans = roundHalf(CONQUEST_TEAM_COST_BUDGET - humanCost);
+      const remainingTotal = roundHalf(CONQUEST_TEAM_COST_BUDGET - totalCost);
+      return {
+        team: side,
+        humanCount: list.length,
+        humanCost,
+        botCount: botPlan.botCount,
+        botCost: botPlan.botCost,
+        totalCost,
+        remainingForHumans,
+        remaining: remainingTotal,
+        budgetCap: CONQUEST_TEAM_COST_BUDGET,
+        overBudget,
+        overBy: overBudget ? roundHalf(humanCost - CONQUEST_TEAM_COST_BUDGET) : 0,
+        maxGen,
+        bots: botPlan.bots,
+      };
+    };
+
+    const blueTeam = buildTeamSummary('BLUE', blue);
+    const redTeam = buildTeamSummary('RED', red);
+    const teams = { BLUE: blueTeam, RED: redTeam };
+
+    const allowedRangeByPeer = {};
+    const violations = [];
+    for (const p of allNonSpec) {
+      const tInfo = p.team === 'RED' ? redTeam : blueTeam;
+      const ac = getConquestPlayerBudgetAircraft(p);
+      const myCost = getSpecialConquestAssetKind(ac) ? 0 : roundHalf(resolveAircraftGen(ac, p.gen));
+      const othersCost = roundHalf(tInfo.humanCost - myCost);
+      const maxAffordable = roundHalf(Math.max(0, CONQUEST_TEAM_COST_BUDGET - othersCost));
+      allowedRangeByPeer[p.id] = [3.0, Math.min(7.0, maxAffordable)];
+      if (tInfo.overBudget) {
+        violations.push({
+          peerId: p.id,
+          callsign: p.callsign,
+          team: p.team,
+          gen: myCost,
+          cost: myCost,
+          teamCost: tInfo.humanCost,
+          budgetCap: CONQUEST_TEAM_COST_BUDGET,
+          overBy: tInfo.overBy,
+          allowedMin: 3.0,
+          allowedMax: Math.min(7.0, maxAffordable),
+          reason: 'COST_BUDGET',
+        });
+      }
+    }
+
+    const overallMaxGen = (blueTeam.maxGen != null || redTeam.maxGen != null)
+      ? Math.max(blueTeam.maxGen || 0, redTeam.maxGen || 0)
+      : null;
+
+    return {
+      ok: !blueTeam.overBudget && !redTeam.overBudget,
+      mode,
+      ruleType: 'COST_BUDGET',
+      budgetCap: CONQUEST_TEAM_COST_BUDGET,
+      teams,
+      blueMaxGen: blueTeam.maxGen,
+      redMaxGen: redTeam.maxGen,
+      overallMaxGen,
+      allowedRangeByPeer,
+      violations,
+    };
+  }
+
+  const active = allNonSpec.filter((p) => !p.bypassGenBalance);
   const isFfa = mode === 'FFA';
   const blue = active.filter((p) => p.team === 'BLUE');
   const red = active.filter((p) => p.team === 'RED');
@@ -221,6 +444,7 @@ function validateGenerationBalance(playersList, mode) {
   return {
     ok: violations.length === 0,
     mode,
+    ruleType: 'GEN_DIFF',
     blueMaxGen,
     redMaxGen,
     overallMaxGen,
@@ -586,12 +810,14 @@ function createMultiplayerEngine(engineOpts = {}) {
           lindwurmCallsign: getCallsign(c.slots.RED.lindwurmPeerId),
         },
       },
+      budgetCap: CONQUEST_TEAM_COST_BUDGET,
+      teamBudgets: validateGenerationBalance(Array.from(room.players.values()), 'CAPITAL_CONQUEST', room.rules).teams,
     };
   }
 
   function serializeRoomState(room) {
     const list = Array.from(room.players.values());
-    const balance = validateGenerationBalance(list, room.rules.mode);
+    const balance = validateGenerationBalance(list, room.rules.mode, room.rules);
     return {
       type: 'room:state',
       roomId: room.id,
@@ -609,8 +835,10 @@ function createMultiplayerEngine(engineOpts = {}) {
         titleTag: p.titleTag || '',
         team: p.team,
         aircraft: p.aircraft,
+        baseAircraft: p.baseAircraft || null,
         role: resolveAircraftRole(p.aircraft),
         gen: resolveAircraftGen(p.aircraft, p.gen),
+        cost: resolveAircraftGen(getConquestPlayerBudgetAircraft(p), p.gen),
         presetIdx: p.presetIdx || 0,
         customLoadout: p.customLoadout || null,
         ready: !!p.ready,
@@ -770,10 +998,12 @@ function createMultiplayerEngine(engineOpts = {}) {
       p.pendingAircraft = null;
       p.pendingHpMax = null;
       p.pendingPresetIdx = null;
-      p.pendingCustomLoadout = null;
+      p.pendingCustomLoadout = undefined;
       p.bypassGenBalance = false;
       p.baseAircraft = p.aircraft;
       p.baseHpMax = p.hpMax;
+      p.basePresetIdx = p.presetIdx || 0;
+      p.baseCustomLoadout = p.customLoadout || null;
       p.damageBy = new Map();
       p.rg = null;
       p.lockTargetId = null;
@@ -794,6 +1024,7 @@ function createMultiplayerEngine(engineOpts = {}) {
         titleTag: p.titleTag || '',
         team: p.team,
         aircraft: p.aircraft,
+        baseAircraft: p.baseAircraft || p.aircraft,
         role: resolveAircraftRole(p.aircraft),
         gen: resolveAircraftGen(p.aircraft, p.gen),
         presetIdx: p.presetIdx || 0,
@@ -947,11 +1178,13 @@ function createMultiplayerEngine(engineOpts = {}) {
     victim.a2aStreak = 0;
     if (room.rules.mode === 'CAPITAL_CONQUEST') {
       releaseEmergencySlotsForPeer(room, victim.id);
-      // Revert back to standard aircraft if shot down in an emergency bomber or nuke jet
+      // Revert back to locked base aircraft & loadout if shot down in an emergency bomber, Lindwurm, or nuke jet
       if (getSpecialConquestAssetKind(victim.aircraft) && victim.baseAircraft) {
         victim.aircraft = victim.baseAircraft;
         victim.gen = resolveAircraftGen(victim.aircraft, 4.0);
         victim.hpMax = victim.baseHpMax || 160;
+        victim.presetIdx = victim.basePresetIdx != null ? victim.basePresetIdx : (victim.presetIdx || 0);
+        victim.customLoadout = victim.baseCustomLoadout !== undefined ? victim.baseCustomLoadout : null;
         victim.bypassGenBalance = false;
       }
     }
@@ -990,7 +1223,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       canRespawn = m.tickets[victim.team] >= 1;
     }
     victim.holdRespawn = false;
-    victim.respawnT = canRespawn ? clamp(room.rules.respawnSec || (mode === 'CAPITAL_CONQUEST' ? 6.0 : 5.0), 2.0, 15.0) : -1;
+    victim.respawnT = canRespawn ? clamp(room.rules.respawnSec || (mode === 'CAPITAL_CONQUEST' ? CONQUEST_RESPAWN_SEC : 5.0), 2.0, 30.0) : -1;
 
     broadcastRoom(room, {
       type: 'player:killed',
@@ -998,6 +1231,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       victimId: victim.id,
       victimCallsign: victim.callsign,
       victimTeam: victim.team,
+      victimBaseAircraft: victim.baseAircraft || victim.aircraft,
       killerId: killer ? killer.id : null,
       killerCallsign: killer ? killer.callsign : 'TERRAIN',
       killerTeam: killer ? killer.team : null,
@@ -1220,10 +1454,12 @@ function createMultiplayerEngine(engineOpts = {}) {
       m.tickets[p.team] = Math.max(0, m.tickets[p.team] - 1);
     }
 
-    // Apply pending aircraft switch across ALL modes (and Capital Conquest special assets)
+    // Apply pending aircraft switch across ALL modes (Capital Conquest locks standard aircraft to baseAircraft, allowing only 3 special assets)
+    const isConquestMode = room.rules.mode === 'CAPITAL_CONQUEST';
+    let respawnedAsSpecial = false;
     if (p.pendingAircraft) {
       const nextAc = p.pendingAircraft;
-      const kind = room.rules.mode === 'CAPITAL_CONQUEST' ? getSpecialConquestAssetKind(nextAc) : null;
+      const kind = isConquestMode ? getSpecialConquestAssetKind(nextAc) : null;
       if (kind === 'NUKE') {
         if (p.nukeReady) {
           p.aircraft = NUKE_KEY;
@@ -1232,6 +1468,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           p.nukeReady = false;
           p.a2aStreak = 0;
           p.bypassGenBalance = true;
+          respawnedAsSpecial = true;
           broadcastRoom(room, {
             type: 'conquest:alert',
             kind: 'NUKE_LAUNCHED',
@@ -1248,6 +1485,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           p.gen = resolveAircraftGen(LINDWURM_KEY, 4.0);
           p.hpMax = clamp(p.pendingHpMax || 520, 260, 900);
           p.bypassGenBalance = true;
+          respawnedAsSpecial = true;
           broadcastRoom(room, {
             type: 'conquest:alert',
             kind: 'LINDWURM_LAUNCHED',
@@ -1264,6 +1502,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           p.gen = resolveAircraftGen(nextAc, 4.5);
           p.hpMax = clamp(p.pendingHpMax || 380, 200, 800);
           p.bypassGenBalance = true;
+          respawnedAsSpecial = true;
           broadcastRoom(room, {
             type: 'conquest:alert',
             kind: 'BOMBER_LAUNCHED',
@@ -1273,6 +1512,12 @@ function createMultiplayerEngine(engineOpts = {}) {
             text: `⚡ 긴급 반격! ${p.team} 팀 ${p.callsign} 전략폭격기(${nextAc.toUpperCase()}) 출격!`,
           });
         }
+      } else if (isConquestMode) {
+        // Capital Conquest: strictly keep locked baseAircraft; only update preset/customLoadout below
+        p.aircraft = p.baseAircraft || p.aircraft;
+        p.gen = resolveAircraftGen(p.aircraft, 4.0);
+        p.hpMax = clamp(p.baseHpMax || p.hpMax || 160, 80, 450);
+        p.bypassGenBalance = false;
       } else {
         p.aircraft = nextAc;
         p.gen = resolveAircraftGen(nextAc, 4.0);
@@ -1284,6 +1529,10 @@ function createMultiplayerEngine(engineOpts = {}) {
     }
     if (p.pendingPresetIdx != null) p.presetIdx = p.pendingPresetIdx;
     if (p.pendingCustomLoadout !== undefined) p.customLoadout = p.pendingCustomLoadout;
+    if (isConquestMode && !respawnedAsSpecial) {
+      p.basePresetIdx = p.presetIdx || 0;
+      p.baseCustomLoadout = p.customLoadout || null;
+    }
     p.pendingAircraft = null;
     p.pendingHpMax = null;
     p.pendingPresetIdx = null;
@@ -1307,6 +1556,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       peerId: p.id,
       team: p.team,
       aircraft: p.aircraft,
+      baseAircraft: p.baseAircraft || p.aircraft,
       role: resolveAircraftRole(p.aircraft),
       presetIdx: p.presetIdx || 0,
       customLoadout: p.customLoadout || null,
@@ -1591,7 +1841,7 @@ function createMultiplayerEngine(engineOpts = {}) {
               targetKills: clamp(msg.targetKills || DEFAULT_RULES.targetKills, 3, 100),
               startTickets: clamp(msg.startTickets || DEFAULT_RULES.startTickets, 4, 100),
               timeLimitSec: clamp(msg.timeLimitSec || (isConquest ? 900 : DEFAULT_RULES.timeLimitSec), 120, 1800),
-              respawnSec: clamp(msg.respawnSec || (isConquest ? 6.0 : DEFAULT_RULES.respawnSec), 2, 15),
+              respawnSec: clamp(msg.respawnSec || (isConquest ? CONQUEST_RESPAWN_SEC : DEFAULT_RULES.respawnSec), 2, 30),
               startDistKm: clamp(msg.startDistKm || (isConquest ? 56 : DEFAULT_RULES.startDistKm), 8, 60),
               terrain: ['FLAT', 'MOUNTAIN', 'CANYON'].includes(msg.terrain) ? msg.terrain : 'FLAT',
               botFill: msg.botFill != null ? !!msg.botFill : isConquest,
@@ -1627,9 +1877,49 @@ function createMultiplayerEngine(engineOpts = {}) {
             sendJson(ws, { type: 'error', code: 'ROOM_FULL', message: '방 인원이 가득 찼습니다.' });
             return;
           }
-          leaveCurrentRoom(peer, false);
+
           let joinAc = cleanStr(msg.aircraft, 24, 'f16');
           if (room.rules.mode === 'CAPITAL_CONQUEST' && getSpecialConquestAssetKind(joinAc)) joinAc = 'f16';
+          let assignedTeam = autoAssignTeam(room);
+
+          // In Capital Conquest late-join, enforce team 50.0 PT cost budget before admitting player
+          if (allowLateJoin && room.match) {
+            const curBal = validateGenerationBalance(Array.from(room.players.values()), 'CAPITAL_CONQUEST', room.rules);
+            const maxPerTeam = Math.max(1, Math.ceil(room.rules.maxPlayers / 2));
+            const canJoinSide = (side) => {
+              const t = curBal.teams[side];
+              return t && t.humanCount < maxPerTeam && t.remainingForHumans >= 3.0 - 0.001;
+            };
+            if (!canJoinSide(assignedTeam)) {
+              const alt = assignedTeam === 'BLUE' ? 'RED' : 'BLUE';
+              if (canJoinSide(alt)) {
+                assignedTeam = alt;
+              } else {
+                sendJson(ws, {
+                  type: 'error',
+                  code: 'TEAM_BUDGET_FULL',
+                  message: '양 팀의 공방전 50점 코스트 예산(또는 정원)이 가득 차 중도 난입할 수 없습니다.',
+                });
+                return;
+              }
+            }
+            const remBudget = curBal.teams[assignedTeam].remainingForHumans;
+            const reqCost = resolveAircraftGen(joinAc, msg.gen);
+            if (reqCost > remBudget + 0.001) {
+              const fitted = getAffordableStandardAircraftForBudget(remBudget);
+              if (!fitted) {
+                sendJson(ws, {
+                  type: 'error',
+                  code: 'TEAM_BUDGET_FULL',
+                  message: `${assignedTeam} 팀 잔여 코스트(${remBudget.toFixed(1)} PT)가 부족해 입장할 수 없습니다.`,
+                });
+                return;
+              }
+              joinAc = fitted;
+            }
+          }
+
+          leaveCurrentRoom(peer, false);
           peer.callsign = cleanStr(msg.callsign, 18, peer.callsign || 'PILOT');
           peer.skinId = cleanStr(msg.skinId, 24, peer.skinId || 'default');
           peer.flameId = cleanStr(msg.flameId, 24, peer.flameId || 'default');
@@ -1640,7 +1930,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           peer.presetIdx = clamp(msg.presetIdx || 0, 0, 20);
           peer.customLoadout = msg.customLoadout || null;
           peer.ready = false;
-          peer.team = autoAssignTeam(room);
+          peer.team = assignedTeam;
           peer.roomId = room.id;
           room.players.set(peer.id, peer);
 
@@ -1665,6 +1955,8 @@ function createMultiplayerEngine(engineOpts = {}) {
             peer.nukeReady = false;
             peer.baseAircraft = peer.aircraft;
             peer.baseHpMax = peer.hpMax;
+            peer.basePresetIdx = peer.presetIdx || 0;
+            peer.baseCustomLoadout = peer.customLoadout || null;
             peer.spawnSlot = Math.max(0, teamIdx);
             sendJson(ws, {
               type: 'match:start',
@@ -1681,6 +1973,7 @@ function createMultiplayerEngine(engineOpts = {}) {
                 titleTag: p.titleTag || '',
                 team: p.team,
                 aircraft: p.aircraft,
+                baseAircraft: p.baseAircraft || p.aircraft,
                 role: resolveAircraftRole(p.aircraft),
                 gen: resolveAircraftGen(p.aircraft, p.gen),
                 presetIdx: p.presetIdx || 0,
@@ -1720,6 +2013,11 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (msg.startTickets != null) room.rules.startTickets = clamp(msg.startTickets, 4, 100);
           if (msg.timeLimitSec != null) room.rules.timeLimitSec = clamp(msg.timeLimitSec, 120, 1800);
           else if (prevMode !== room.rules.mode && room.rules.mode === 'CAPITAL_CONQUEST') room.rules.timeLimitSec = 900;
+          if (msg.respawnSec != null) {
+            room.rules.respawnSec = clamp(msg.respawnSec, 2, 30);
+          } else if (prevMode !== room.rules.mode) {
+            room.rules.respawnSec = room.rules.mode === 'CAPITAL_CONQUEST' ? CONQUEST_RESPAWN_SEC : DEFAULT_RULES.respawnSec;
+          }
           if (msg.startDistKm != null) room.rules.startDistKm = clamp(msg.startDistKm, 8, 60);
           if (msg.baseMaxHp != null) room.rules.baseMaxHp = clamp(msg.baseMaxHp, 4000, 40000);
           if (['FLAT', 'MOUNTAIN', 'CANYON'].includes(msg.terrain)) room.rules.terrain = msg.terrain;
@@ -1749,6 +2047,11 @@ function createMultiplayerEngine(engineOpts = {}) {
           }
           peer.team = want;
           peer.ready = false;
+          const balAfterTeam = validateGenerationBalance(Array.from(room.players.values()), room.rules.mode, room.rules);
+          const badAfterTeam = new Set(balAfterTeam.violations.map((v) => v.peerId));
+          for (const p of room.players.values()) {
+            if (badAfterTeam.has(p.id)) p.ready = false;
+          }
           broadcastRoom(room, serializeRoomState(room));
           break;
         }
@@ -1777,6 +2080,10 @@ function createMultiplayerEngine(engineOpts = {}) {
                 return;
               }
             }
+            if (room.status !== 'LOBBY' && room.rules.mode === 'CAPITAL_CONQUEST') {
+              sendJson(ws, { type: 'error', code: 'AIRCRAFT_LOCKED_CONQUEST', message: '공방전 교전 중에는 최초 출격 기체를 변경할 수 없습니다.' });
+              return;
+            }
             peer.aircraft = reqAc;
             peer.gen = resolveAircraftGen(peer.aircraft, msg.gen);
           }
@@ -1784,8 +2091,8 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (msg.presetIdx != null) peer.presetIdx = clamp(msg.presetIdx, 0, 20);
           if (msg.customLoadout !== undefined) peer.customLoadout = msg.customLoadout;
           if (room.status === 'LOBBY') {
-            // Re-validate ±0.5G balance across room; unready any player whose pick is now out of range
-            const bal = validateGenerationBalance(Array.from(room.players.values()), room.rules.mode);
+            // Re-validate balance (50 PT budget in Conquest / ±0.5G in other modes); unready violating peers
+            const bal = validateGenerationBalance(Array.from(room.players.values()), room.rules.mode, room.rules);
             const badIds = new Set(bal.violations.map((v) => v.peerId));
             for (const p of room.players.values()) {
               if (badIds.has(p.id)) p.ready = false;
@@ -1800,14 +2107,22 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (!room || room.status !== 'LOBBY') return;
           const wantReady = !!msg.ready;
           if (wantReady) {
-            const bal = validateGenerationBalance(Array.from(room.players.values()), room.rules.mode);
+            const bal = validateGenerationBalance(Array.from(room.players.values()), room.rules.mode, room.rules);
             const myViol = bal.violations.find((v) => v.peerId === peer.id);
             if (myViol) {
-              sendJson(ws, {
-                type: 'error',
-                code: 'GEN_BALANCE_VIOLATION',
-                message: `세대 밸런스 위반: 상대 최대 ${myViol.oppMaxGen.toFixed(1)}G 기준 허용 범위는 ${myViol.allowedMin.toFixed(1)}G ~ ${myViol.allowedMax.toFixed(1)}G 입니다.`,
-              });
+              if (bal.ruleType === 'COST_BUDGET') {
+                sendJson(ws, {
+                  type: 'error',
+                  code: 'COST_BUDGET_EXCEEDED',
+                  message: `${myViol.team} 팀 코스트 초과 (${myViol.teamCost.toFixed(1)} / ${myViol.budgetCap.toFixed(1)} PT) — 팀 합산을 50점 이하로 맞춰 주세요.`,
+                });
+              } else {
+                sendJson(ws, {
+                  type: 'error',
+                  code: 'GEN_BALANCE_VIOLATION',
+                  message: `세대 밸런스 위반: 상대 최대 ${myViol.oppMaxGen.toFixed(1)}G 기준 허용 범위는 ${myViol.allowedMin.toFixed(1)}G ~ ${myViol.allowedMax.toFixed(1)}G 입니다.`,
+                });
+              }
               return;
             }
           }
@@ -1832,15 +2147,27 @@ function createMultiplayerEngine(engineOpts = {}) {
               return;
             }
           }
-          const bal = validateGenerationBalance(players, room.rules.mode);
+          const bal = validateGenerationBalance(players, room.rules.mode, room.rules);
           if (!bal.ok) {
             const v = bal.violations[0];
-            sendJson(ws, {
-              type: 'error',
-              code: 'GEN_BALANCE_VIOLATION',
-              message: `세대 밸런스(±0.5세대) 불일치: ${v.callsign}(${v.gen.toFixed(1)}G) — 허용 ${v.allowedMin.toFixed(1)}~${v.allowedMax.toFixed(1)}G`,
-              violations: bal.violations,
-            });
+            if (bal.ruleType === 'COST_BUDGET') {
+              const overSides = ['BLUE', 'RED']
+                .filter((s) => bal.teams[s] && bal.teams[s].overBudget)
+                .map((s) => `${s} ${bal.teams[s].humanCost.toFixed(1)}/${bal.budgetCap.toFixed(1)}PT (+${bal.teams[s].overBy.toFixed(1)})`);
+              sendJson(ws, {
+                type: 'error',
+                code: 'COST_BUDGET_EXCEEDED',
+                message: `공방전 팀 코스트 50점 초과: ${overSides.join(', ')}`,
+                violations: bal.violations,
+              });
+            } else {
+              sendJson(ws, {
+                type: 'error',
+                code: 'GEN_BALANCE_VIOLATION',
+                message: `세대 밸런스(±0.5세대) 불일치: ${v.callsign}(${v.gen.toFixed(1)}G) — 허용 ${v.allowedMin.toFixed(1)}~${v.allowedMax.toFixed(1)}G`,
+                violations: bal.violations,
+              });
+            }
             return;
           }
           const notReady = players.filter((p) => p.id !== room.hostId && !p.ready);
@@ -1865,7 +2192,12 @@ function createMultiplayerEngine(engineOpts = {}) {
           room.status = 'LOBBY';
           room.match = null;
           room.countdownT = 0;
-          for (const p of room.players.values()) p.ready = false;
+          for (const p of room.players.values()) {
+            p.ready = false;
+            p.baseAircraft = null;
+            p.basePresetIdx = null;
+            p.baseCustomLoadout = undefined;
+          }
           broadcastRoom(room, serializeRoomState(room));
           break;
         }
@@ -2265,37 +2597,54 @@ function createMultiplayerEngine(engineOpts = {}) {
               if (mySlots.lindwurmPeerId === peer.id) mySlots.lindwurmPeerId = null;
               mySlots.bomberPeerId = peer.id;
             }
+          } else if (isConquest) {
+            // Capital Conquest: lock standard aircraft to initial baseAircraft; allow preset/customLoadout edits on locked jet
+            const lockedAc = peer.baseAircraft || peer.aircraft;
+            if (wantAc !== lockedAc) {
+              sendJson(ws, {
+                type: 'error',
+                code: 'AIRCRAFT_LOCKED_CONQUEST',
+                message: `공방전에서는 최초 출격 기체(${lockedAc.toUpperCase()})로 고정되어 다른 기체로 변경할 수 없습니다. (파일런 무장 수정 및 폭격기·린드부름·F-35C NUKE 예외만 가능)`,
+              });
+              return;
+            }
+            releaseEmergencySlotsForPeer(room, peer.id);
           } else {
-            if (!isConquest && (spKind === 'NUKE' || spKind === 'LINDWURM')) {
+            if (spKind === 'NUKE' || spKind === 'LINDWURM') {
               sendJson(ws, { type: 'error', code: 'SPECIAL_AIRCRAFT_RESTRICTED', message: '해당 특수 기체는 공방전 전용 조건부 출격 자산입니다.' });
               return;
             }
-            // Standard aircraft: enforce ±0.5G balance against opposing team's standard aircraft
+            // Standard aircraft in non-Conquest modes: enforce ±0.5G balance against opposing team's standard aircraft
             const simulated = Array.from(room.players.values()).map((p) => (
               p.id === peer.id ? Object.assign({}, p, { aircraft: wantAc, gen: resolveAircraftGen(wantAc, msg.gen), bypassGenBalance: false }) : p
             ));
-            const bal = validateGenerationBalance(simulated, room.rules.mode);
+            const bal = validateGenerationBalance(simulated, room.rules.mode, room.rules);
             const myViol = bal.violations.find((v) => v.peerId === peer.id);
             if (myViol) {
               sendJson(ws, {
                 type: 'error',
                 code: 'GEN_BALANCE_VIOLATION',
-                message: `세대 밸런스 초과: 허용 범위 ${myViol.allowedMin.toFixed(1)}G ~ ${myViol.allowedMax.toFixed(1)}G${isConquest ? ' (긴급 폭격기·전술핵은 예외)' : ''}`,
+                message: `세대 밸런스 초과: 허용 범위 ${myViol.allowedMin.toFixed(1)}G ~ ${myViol.allowedMax.toFixed(1)}G`,
               });
               return;
             }
-            if (isConquest) releaseEmergencySlotsForPeer(room, peer.id);
           }
 
           peer.pendingAircraft = wantAc;
           peer.pendingHpMax = msg.hpMax != null ? clamp(msg.hpMax, 80, 900) : null;
           peer.pendingPresetIdx = msg.presetIdx != null ? clamp(msg.presetIdx, 0, 20) : (peer.pendingPresetIdx != null ? peer.pendingPresetIdx : 0);
           peer.pendingCustomLoadout = msg.customLoadout !== undefined ? msg.customLoadout : null;
+          if (isConquest && !spKind) {
+            peer.basePresetIdx = peer.pendingPresetIdx;
+            peer.baseCustomLoadout = peer.pendingCustomLoadout;
+          }
 
           sendJson(ws, {
             type: 'player:respawn_aircraft_confirmed',
             aircraft: wantAc,
+            baseAircraft: peer.baseAircraft || peer.aircraft,
             presetIdx: peer.pendingPresetIdx,
+            hasCustomLoadout: !!peer.pendingCustomLoadout,
             specialKind: isConquest ? spKind : null,
             match: serializeMatchMeta(room),
           });
@@ -2477,10 +2826,14 @@ module.exports = {
   LINDWURM_KEY,
   NUKE_KEY,
   NUKE_STREAK_REQ,
+  CONQUEST_TEAM_COST_BUDGET,
+  CONQUEST_RESPAWN_SEC,
+  CONQUEST_BOT_POOLS,
   AIRCRAFT_GEN_MAP,
   AIRCRAFT_ROLE_MAP,
   getModeMaxPlayersCap,
   getSpecialConquestAssetKind,
+  computeConquestTeamBotPlan,
   resolveAircraftGen,
   resolveAircraftRole,
   getCapitalBaseDamageProfile,

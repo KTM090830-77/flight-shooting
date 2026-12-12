@@ -1184,8 +1184,11 @@ function drawWorld(ctx, W) {
     else { ctx.fillStyle = 'rgba(235,235,235,0.5)'; ctx.fillRect(s[0] - 2, s[1] - 2, 4, 4); }
   });
   for (const f of W.fx) if (f.type !== 'railBeam' && f.type !== 'sigVapor' && f.type !== 'sigSnap' && f.type !== 'dmgSmoke' && f.type !== 'dmgFire' && f.type !== 'fireFlame' && f.type !== 'ejectChute') add(f.pos, () => {
-    const c = toCam(f.pos), s = toScr(c), r = Math.min(200, (f.t * (f.big ? 90 : 60) + 6) * FOCAL / c[2]);
-    ctx.fillStyle = `rgba(255,${160 - f.t * 70 | 0},40,${Math.max(0, 0.8 - f.t * 0.4)})`; ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, 7); ctx.fill();
+    if (f.t < 0) return;
+    const c = toCam(f.pos); if (!c || c[2] <= 0.5) return;
+    const s = toScr(c), r = Math.min(200, (f.t * (f.big ? 90 : 60) + 6) * FOCAL / c[2]);
+    if (!s || !(r > 0) || !Number.isFinite(r)) return;
+    ctx.fillStyle = `rgba(255,${clamp(160 - f.t * 70, 0, 255) | 0},40,${Math.max(0, 0.8 - f.t * 0.4)})`; ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, 7); ctx.fill();
   });
   for (const f of W.fx) if (f.type === 'ejectChute') add(f.pos, () => {
     const c = toCam(f.pos); if (!c || c[2] < 2) return;

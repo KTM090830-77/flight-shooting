@@ -457,6 +457,71 @@
     const wingSpan = spec.wing ? (spec.wing.outer ? spec.wing.outer.span : spec.wing.span) : (bw * 3.5);
     const wingY = spec.wing ? (spec.wing.ry != null ? spec.wing.ry : 0.12) : 0.1;
     const wingZ = spec.wing ? ((spec.wing.rLE + spec.wing.rTE) * 0.5) : -1.5;
+
+    // 가동 파츠(에어브레이크·조종면 공력제동·스포일러·익단 분할) 정밀 밀착용 3D 기하 앵커 산출
+    let wingGeom = null;
+    if (spec.wing) {
+      const wg = spec.wing;
+      const ow = wg.outer || null;
+      wingGeom = {
+        rx: wg.rx != null ? wg.rx : bw * 0.92,
+        ry: wg.ry != null ? wg.ry : 0.12,
+        rLE: wg.rLE,
+        rTE: wg.rTE,
+        inSpan: wg.span,
+        inTy: wg.ty != null ? wg.ty : 0.06,
+        inTLE: wg.tLE,
+        inTTE: wg.tTE,
+        span: ow ? ow.span : wg.span,
+        ty: ow ? ow.ty : (wg.ty != null ? wg.ty : 0.06),
+        tLE: ow ? ow.tLE : wg.tLE,
+        tTE: ow ? ow.tTE : wg.tTE,
+        thick: wg.thick != null ? wg.thick : 0.15,
+      };
+    }
+    const tType = spec.tailType || 'single';
+    let tailGeom = null;
+    if (tType !== 'tailless') {
+      const tH = spec.tailH || 3.8;
+      const tZF = spec.tailZF != null ? spec.tailZF : tZ + 5.2;
+      const tZR = spec.tailZR != null ? spec.tailZR : tZ - 0.3;
+      const tTipZF = spec.tailTipZF != null ? spec.tailTipZF : tZ + 0.7;
+      const tTipZR = spec.tailTipZR != null ? spec.tailTipZR : tZ - 0.8;
+      const tBaseY = spec.tailBaseY != null ? spec.tailBaseY : th * 0.92;
+      const tBx = spec.tailX != null ? spec.tailX : bw * 0.76;
+      const tCant = tType === 'vtail' ? (spec.tailCant != null ? spec.tailCant : tH * 0.86)
+        : tType === 'canted' ? (spec.tailCant != null ? spec.tailCant : tH * 0.48)
+        : tType === 'htail' ? 0.12
+        : tType === 'single' ? 0
+        : (spec.tailCant != null ? spec.tailCant : 0.45);
+      const tFinY = tType === 'vtail' ? tBaseY + tH * 0.76 : tBaseY + tH;
+      tailGeom = {
+        type: tType,
+        bx: tType === 'single' ? 0 : tBx,
+        tipX: tType === 'single' ? 0 : (tBx + tCant),
+        baseY: tBaseY,
+        finY: tFinY,
+        zF: tZF,
+        zR: tZR,
+        tipZF: tTipZF,
+        tipZR: tTipZR,
+      };
+    }
+    let canardGeom = null;
+    if (spec.canard) {
+      const cn = spec.canard;
+      canardGeom = {
+        rx: cn.rx || bw * 0.78,
+        y: cn.y || 0.24,
+        span: cn.span,
+        dih: cn.dih || 0.06,
+        zF: cn.zF,
+        zR: cn.zR,
+        tipZF: cn.tipZF,
+        tipZR: cn.tipZR,
+      };
+    }
+
     return {
       tailZ: tZ,
       flames,
@@ -466,7 +531,8 @@
       canopyTint: spec.canopyTint || null,
       radomeCol: spec.radomeCol || null,
       accent: spec.accent || null,
-      dims: { noseZ: nZ, tailZ: tZ, bodyW: bw, topH: th, botH: bh, wingSpan, wingY, wingZ, tailType: spec.tailType || 'single' },
+      dims: { noseZ: nZ, tailZ: tZ, bodyW: bw, topH: th, botH: bh, wingSpan, wingY, wingZ, tailType: tType },
+      anchors: { wing: wingGeom, tail: tailGeom, canard: canardGeom },
       rig: spec.rig ? Object.assign({}, spec.rig) : null,
       parts,
     };
@@ -558,7 +624,6 @@
     ventral: { x: 1.78, zF: -7.0, zR: -10.2, h: 1.02, cant: 0.24 },
     flames: [-1.62, 1.62], nozzleR: 0.56,
     rig: {
-      airbrakeType: 'dorsal',
       swingWing: { pivot: [3.15, 0.16, -0.3], minDeg: 20, maxDeg: 68, defaultDeg: 32, spanLen: 6.45, rootLead: 1.15, rootTrail: 1.95, chordTip: 1.25, tipDy: -0.06, thick: 0.16, accentTip: true },
     },
   });
@@ -644,7 +709,6 @@
       ]),
     ],
     flames: [-1.55, 1.55], flameY: 1.15, nozzleR: 0.42,
-    rig: { airbrakeType: 'deceleron', deceleronX: 8.55, deceleronY: 0.15, deceleronZ: -1.45 },
   });
 
   // ===== 2. 러시아 / 소련 전투기·공격기·폭격기 =====
@@ -773,7 +837,6 @@
     tailType: 'single', tailH: 4.25, tailZF: -3.2, tailZR: -9.4, tailTipZF: -8.2, tailTipZR: -9.8,
     flames: [-1.05, 1.05], nozzleR: 0.48,
     rig: {
-      airbrakeType: 'tailSplit',
       swingWing: { pivot: [2.72, 0.34, -0.5], minDeg: 16, maxDeg: 69, defaultDeg: 35, spanLen: 5.15, rootLead: 1.05, rootTrail: 1.75, chordTip: 1.15, tipDy: -0.14, thick: 0.14, accentTip: true },
     },
   });
@@ -789,7 +852,6 @@
     flames: [-1.25, 1.25], nozzleR: 0.78,
     rig: {
       gearType: 'heavy',
-      airbrakeType: 'dorsal',
       swingWing: { pivot: [5.15, 0.18, -2.0], minDeg: 20, maxDeg: 65, defaultDeg: 35, spanLen: 9.6, rootLead: 1.5, rootTrail: 2.6, chordTip: 1.85, tipDy: -0.14, thick: 0.22, accentTip: true },
     },
   });
@@ -805,7 +867,6 @@
     tailType: 'single', tailH: 3.85, tailZF: -3.8, tailZR: -9.8, tailTipZF: -8.8, tailTipZR: -10.2,
     flames: [0], nozzleR: 0.52,
     rig: {
-      airbrakeType: 'tailSplit',
       swingWing: { pivot: [3.22, 0.06, -2.4], minDeg: 30, maxDeg: 63, defaultDeg: 40, spanLen: 4.15, rootLead: 0.9, rootTrail: 1.45, chordTip: 1.10, tipDy: -0.04, thick: 0.12, accentTip: true },
     },
   });
@@ -827,7 +888,6 @@
     tailType: 'single', tailH: 3.35, tailZF: -3.4, tailZR: -8.6, tailTipZF: -7.7, tailTipZR: -8.9,
     noNozzle: true, flames: [], nozzleR: 0.36,
     rig: {
-      airbrakeType: 'tailSplit',
       vtol: {
         type: 'yak38',
         door: { w: 0.50, y: 0.73, zF: 2.4, zR: -0.8 },
@@ -851,7 +911,6 @@
     ]),
     noNozzle: true, flames: [0], nozzleR: 0.56,
     rig: {
-      airbrakeType: 'tailSplit',
       vtol: {
         type: 'yak141',
         door: { w: 0.62, y: 0.83, zF: 2.6, zR: -1.2 },
@@ -930,7 +989,6 @@
       extraParts: extraPod ? [[[-0.32, -0.64, 7.6], [0.32, -0.64, 7.6], [0.34, -0.90, 5.8], [-0.34, -0.90, 5.8]], 0.72, 'bodyDark'] : null,
       flames: [-0.76, 0.76], nozzleR: 0.44,
       rig: {
-        airbrakeType: 'tailSplit',
         reverser: true,
         swingWing: { pivot: [2.25, 0.28, -0.5], minDeg: 25, maxDeg: 67, defaultDeg: 38, spanLen: 5.25, rootLead: 0.95, rootTrail: 1.65, chordTip: 1.15, tipDy: -0.08, thick: 0.14, accentTip: true },
       },
@@ -1001,7 +1059,6 @@
       noNozzle: true, flames: [], nozzleR: 0.38,
       rig: {
         gearType: 'harrier',
-        airbrakeType: 'ventral',
         vtol: {
           type: 'harrier',
           front: { x: 1.24, y: -0.22, z: 1.48, r: 0.38 },
@@ -1137,7 +1194,6 @@
       noNozzle: isB,
       flames: [0], nozzleR: 0.62, accent: accent || null,
       rig: isB ? {
-        airbrakeType: 'tailSplit',
         vtol: {
           type: 'f35b',
           door: { w: 0.86, y: 0.80, zF: 2.0, zR: -1.6 },
@@ -1146,7 +1202,7 @@
           nozzle: { x: 0, y: 0, z: -8.9, r: 0.62 },
           maxDeg: 95,
         },
-      } : { airbrakeType: 'tailSplit' },
+      } : null,
     });
   }
   MODELS.f35a = mkF35('a');
@@ -1326,7 +1382,6 @@
     flames: [-2.6, -1.7, 1.7, 2.6], flameY: -0.72, nozzleR: 0.46,
     rig: {
       gearType: 'heavy',
-      airbrakeType: 'dorsal',
       swingWing: { pivot: [4.05, 0.22, -1.4], minDeg: 15, maxDeg: 67.5, defaultDeg: 32, spanLen: 10.6, rootLead: 1.5, rootTrail: 2.4, chordTip: 1.65, tipDy: -0.14, thick: 0.22, accentTip: true },
     },
   });
@@ -1417,7 +1472,6 @@
     ventral: { x: 1.24, zF: -6.8, zR: -10.0, h: 0.92, cant: 0.56 },
     flames: [-1.02, 1.02], nozzleR: 0.50, nozzleStyle: 'tvc2d', accent: [228, 44, 56],
     rig: {
-      airbrakeType: 'dorsal',
       swingWing: { pivot: [3.95, 0.12, -1.8], minDeg: 20, maxDeg: 66, defaultDeg: 32, spanLen: 5.45, rootLead: 1.15, rootTrail: 1.95, chordTip: 1.35, tipDy: -0.05, thick: 0.13, accentTip: true },
     },
   });
