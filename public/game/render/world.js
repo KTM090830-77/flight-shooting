@@ -229,8 +229,51 @@ function drawAc(ctx, a, col, scale, dist, model) {
     queue.push({ depth, w, fill, stroke });
   };
 
-  // 1) 애프터버너 3D 교차 화염 플룸 (수평 + 수직 교차 삼각뿔로 전방위 입체감 확보)
-  if (a.ab && M.flames && M.flames.length) {
+  // 1) 실시간 가동 파츠(VTOL/TVC 노즐·가변익·에어브레이크·랜딩기어) 및 추력 편향 플룸 합성
+  const dynRig = (typeof buildArticulatedAircraftRig === 'function') ? buildArticulatedAircraftRig(a, M, dist) : null;
+
+  // 1-A) 추력 편향 3D 교차 화염/배기 플룸 (TVC 가변 AB 화염 · 해리어 4노즐 · F-35B 리프트팬/3BSD · 야크 리프트제트)
+  if (dynRig && dynRig.plumes && dynRig.plumes.length && typeof _rigMakeBasis === 'function') {
+    for (let i = 0; i < dynRig.plumes.length; i++) {
+      const pl = dynRig.plumes[i];
+      let outerCol, innerCol, jitter;
+      if (pl.kind === 'super') {
+        outerCol = customFlame ? customFlame.outer : 'rgba(110, 210, 255, 0.88)';
+        innerCol = customFlame ? customFlame.inner : 'rgba(235, 250, 255, 0.96)';
+        jitter = rnd() * 3.2;
+      } else if (pl.kind === 'ab') {
+        outerCol = customFlame ? customFlame.outer : 'rgba(255, 165, 55, 0.88)';
+        innerCol = customFlame ? customFlame.inner : 'rgba(255, 240, 195, 0.96)';
+        jitter = rnd() * 2.6;
+      } else if (pl.kind === 'jetCold') {
+        outerCol = 'rgba(178, 226, 255, 0.30)';
+        innerCol = 'rgba(235, 248, 255, 0.46)';
+        jitter = rnd() * 0.65;
+      } else if (pl.kind === 'liftJet') {
+        outerCol = 'rgba(255, 176, 82, 0.62)';
+        innerCol = 'rgba(255, 238, 190, 0.78)';
+        jitter = rnd() * 1.1;
+      } else {
+        // jetHot (해리어 후방 노즐 · 비-AB 제트 배기열 · 역추력 배기)
+        outerCol = 'rgba(255, 196, 128, 0.38)';
+        innerCol = 'rgba(255, 238, 212, 0.52)';
+        jitter = rnd() * 0.85;
+      }
+      const b = _rigMakeBasis(pl.dir);
+      const len = pl.len + jitter;
+      const rO = pl.r;
+      const rI = rO * 0.52;
+      const tipO = toW(_rigPt(pl.origin, b, 0, 0, len));
+      const tipI = toW(_rigPt(pl.origin, b, 0, 0, len * 0.58));
+      pushPoly([toW(_rigPt(pl.origin, b, -rO, 0, 0)), toW(_rigPt(pl.origin, b, rO, 0, 0)), tipO], outerCol, null);
+      pushPoly([toW(_rigPt(pl.origin, b, 0, -rO, 0)), toW(_rigPt(pl.origin, b, 0, rO, 0)), tipO], outerCol, null);
+      pushPoly([toW(_rigPt(pl.origin, b, -rI, 0, 0)), toW(_rigPt(pl.origin, b, rI, 0, 0)), tipI], innerCol, null);
+      pushPoly([toW(_rigPt(pl.origin, b, 0, -rI, 0)), toW(_rigPt(pl.origin, b, 0, rI, 0)), tipI], innerCol, null);
+    }
+  }
+
+  // 1-B) 일반 고정 노즐 기체의 애프터버너 3D 교차 화염 플룸
+  if (!(dynRig && dynRig.skipDefaultFlames) && a.ab && M.flames && M.flames.length) {
     const isSuper = !!a.sigSupercruise;
     const hasSideAb = (a.abL != null || a.abR != null);
     const outerCol = isSuper
@@ -259,91 +302,96 @@ function drawAc(ctx, a, col, scale, dist, model) {
     }
   }
 
-  // 2) 기체 3D 다면체 파트 수집 및 7종 재질 음영 처리
-  const parts = M.parts || [];
-  for (let pi = 0; pi < parts.length; pi++) {
-    const item = parts[pi];
-    const pts = item[0];
-    const k = item[1] != null ? item[1] : 0.9;
-    const mat = item[2] || 'body';
+  // 2) 기체 정적 다면체 + 실시간 가동 파츠 다면체 통합 수집 및 7종 재질 음영 처리
+  const staticParts = M.parts || [];
+  const partGroups = (dynRig && dynRig.parts && dynRig.parts.length) ? [staticParts, dynRig.parts] : [staticParts];
+  for (let gi = 0; gi < partGroups.length; gi++) {
+    const parts = partGroups[gi];
+    const isDynGroup = gi > 0;
+    for (let pi = 0; pi < parts.length; pi++) {
+      const item = parts[pi];
+      const pts = item[0];
+      const k = item[1] != null ? item[1] : 0.9;
+      const mat = item[2] || 'body';
 
-    let charred = false;
-    if (sys) {
-      let mx = 0, mz = 0;
-      for (let j = 0; j < pts.length; j++) { mx += pts[j][0]; mz += pts[j][2]; }
-      mx /= pts.length; mz /= pts.length;
-      if (sys.wingL.dead && mx < -1.8 && mz > -7.5 && mz < 4.5) continue;
-      if (sys.wingR.dead && mx >  1.8 && mz > -7.5 && mz < 4.5) continue;
-      if ((sys.radome.dead && mz > 4.2) ||
-          (sys.engL.dead && mz < -5.2 && mx <= 0.2) ||
-          (sys.engR.dead && mz < -5.2 && mx >= -0.2)) {
-        charred = true;
+      let charred = false;
+      if (sys && !isDynGroup) {
+        let mx = 0, mz = 0;
+        for (let j = 0; j < pts.length; j++) { mx += pts[j][0]; mz += pts[j][2]; }
+        mx /= pts.length; mz /= pts.length;
+        if (sys.wingL.dead && mx < -1.8 && mz > -7.5 && mz < 4.5) continue;
+        if (sys.wingR.dead && mx >  1.8 && mz > -7.5 && mz < 4.5) continue;
+        if ((sys.radome.dead && mz > 4.2) ||
+            (sys.engL.dead && mz < -5.2 && mx <= 0.2) ||
+            (sys.engR.dead && mz < -5.2 && mx >= -0.2)) {
+          charred = true;
+        }
       }
+
+      const w = pts.map(toW);
+      const e1 = V.sub(w[1], w[0]);
+      const e2 = V.sub(w[2], w[0]);
+      const cr = V.cross(e1, e2);
+      const clen = Math.hypot(cr[0], cr[1], cr[2]);
+      const n = clen > 1e-6 ? [cr[0] / clen, cr[1] / clen, cr[2] / clen] : [0, 1, 0];
+
+      let cx = 0, cy = 0, cz = 0;
+      for (let j = 0; j < w.length; j++) { cx += w[j][0]; cy += w[j][1]; cz += w[j][2]; }
+      cx /= w.length; cy /= w.length; cz /= w.length;
+      const vx = CAM.pos[0] - cx, vy = CAM.pos[1] - cy, vz = CAM.pos[2] - cz;
+      const vlen = Math.hypot(vx, vy, vz) || 1;
+      const vDir = [vx / vlen, vy / vlen, vz / vlen];
+
+      let nx = n[0], ny = n[1], nz = n[2];
+      if (nx * vDir[0] + ny * vDir[1] + nz * vDir[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
+
+      const ndotl = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
+      const hemi = 0.5 + 0.5 * ny;
+      const hx = LIGHT[0] + vDir[0], hy = LIGHT[1] + vDir[1], hz = LIGHT[2] + vDir[2];
+      const hlen = Math.hypot(hx, hy, hz) || 1;
+      const ndoth = Math.max(0, (nx * hx + ny * hy + nz * hz) / hlen);
+
+      let partCol = baseBody;
+      let sh = (0.36 + 0.22 * hemi + 0.48 * ndotl) * k;
+      let stroke = `rgba(18,22,28,${strokeAlpha})`;
+
+      if (charred) {
+        partCol = [20, 22, 25];
+        sh = 0.55 + 0.35 * ndotl;
+      } else if (mat === 'bodyDark') {
+        partCol = bodyDarkCol;
+        sh = (0.34 + 0.22 * hemi + 0.46 * ndotl) * k;
+      } else if (mat === 'canopy') {
+        const spec = Math.pow(ndoth, 12) * 0.72;
+        const rim = Math.pow(1 - Math.max(0, nx * vDir[0] + ny * vDir[1] + nz * vDir[2]), 2.5) * 0.28;
+        partCol = _acMixCol(canopyCol, [235, 248, 255], Math.min(0.85, spec + rim));
+        sh = 0.62 + 0.45 * ndotl + spec * 0.45;
+        stroke = `rgba(10,16,24,${Math.min(0.75, strokeAlpha + 0.24)})`;
+      } else if (mat === 'radome') {
+        partCol = radomeCol;
+        sh = (0.38 + 0.20 * hemi + 0.42 * ndotl) * k;
+        stroke = `rgba(14,16,20,${strokeAlpha * 0.85})`;
+      } else if (mat === 'intake') {
+        partCol = intakeCol;
+        sh = 0.32 + 0.22 * ndotl;
+        stroke = `rgba(8,10,14,${strokeAlpha * 0.9})`;
+      } else if (mat === 'nozzle') {
+        const spec = Math.pow(ndoth, 8) * 0.42;
+        partCol = a.ab ? _acMixCol(nozzleCol, [180, 95, 50], 0.26) : nozzleCol;
+        sh = 0.42 + 0.44 * ndotl + spec;
+        stroke = `rgba(12,14,18,${strokeAlpha})`;
+      } else if (mat === 'accent') {
+        const spec = Math.pow(ndoth, 10) * 0.18;
+        partCol = accentCol;
+        sh = (0.42 + 0.22 * hemi + 0.46 * ndotl + spec) * k;
+      } else {
+        const spec = Math.pow(ndoth, 10) * 0.14;
+        sh = (0.36 + 0.22 * hemi + 0.48 * ndotl + spec) * k;
+      }
+
+      const depth = (cx - CAM.pos[0]) * CAM.f[0] + (cy - CAM.pos[1]) * CAM.f[1] + (cz - CAM.pos[2]) * CAM.f[2];
+      queue.push({ depth, w, fill: rgb(partCol, sh, fog), stroke });
     }
-
-    const w = pts.map(toW);
-    const e1 = V.sub(w[1], w[0]);
-    const e2 = V.sub(w[2], w[0]);
-    const cr = V.cross(e1, e2);
-    const clen = Math.hypot(cr[0], cr[1], cr[2]);
-    const n = clen > 1e-6 ? [cr[0] / clen, cr[1] / clen, cr[2] / clen] : [0, 1, 0];
-
-    let cx = 0, cy = 0, cz = 0;
-    for (let j = 0; j < w.length; j++) { cx += w[j][0]; cy += w[j][1]; cz += w[j][2]; }
-    cx /= w.length; cy /= w.length; cz /= w.length;
-    const vx = CAM.pos[0] - cx, vy = CAM.pos[1] - cy, vz = CAM.pos[2] - cz;
-    const vlen = Math.hypot(vx, vy, vz) || 1;
-    const vDir = [vx / vlen, vy / vlen, vz / vlen];
-
-    let nx = n[0], ny = n[1], nz = n[2];
-    if (nx * vDir[0] + ny * vDir[1] + nz * vDir[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
-
-    const ndotl = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
-    const hemi = 0.5 + 0.5 * ny;
-    const hx = LIGHT[0] + vDir[0], hy = LIGHT[1] + vDir[1], hz = LIGHT[2] + vDir[2];
-    const hlen = Math.hypot(hx, hy, hz) || 1;
-    const ndoth = Math.max(0, (nx * hx + ny * hy + nz * hz) / hlen);
-
-    let partCol = baseBody;
-    let sh = (0.36 + 0.22 * hemi + 0.48 * ndotl) * k;
-    let stroke = `rgba(18,22,28,${strokeAlpha})`;
-
-    if (charred) {
-      partCol = [20, 22, 25];
-      sh = 0.55 + 0.35 * ndotl;
-    } else if (mat === 'bodyDark') {
-      partCol = bodyDarkCol;
-      sh = (0.34 + 0.22 * hemi + 0.46 * ndotl) * k;
-    } else if (mat === 'canopy') {
-      const spec = Math.pow(ndoth, 12) * 0.72;
-      const rim = Math.pow(1 - Math.max(0, nx * vDir[0] + ny * vDir[1] + nz * vDir[2]), 2.5) * 0.28;
-      partCol = _acMixCol(canopyCol, [235, 248, 255], Math.min(0.85, spec + rim));
-      sh = 0.62 + 0.45 * ndotl + spec * 0.45;
-      stroke = `rgba(10,16,24,${Math.min(0.75, strokeAlpha + 0.24)})`;
-    } else if (mat === 'radome') {
-      partCol = radomeCol;
-      sh = (0.38 + 0.20 * hemi + 0.42 * ndotl) * k;
-      stroke = `rgba(14,16,20,${strokeAlpha * 0.85})`;
-    } else if (mat === 'intake') {
-      partCol = intakeCol;
-      sh = 0.32 + 0.22 * ndotl;
-      stroke = `rgba(8,10,14,${strokeAlpha * 0.9})`;
-    } else if (mat === 'nozzle') {
-      const spec = Math.pow(ndoth, 8) * 0.42;
-      partCol = a.ab ? _acMixCol(nozzleCol, [180, 95, 50], 0.26) : nozzleCol;
-      sh = 0.42 + 0.44 * ndotl + spec;
-      stroke = `rgba(12,14,18,${strokeAlpha})`;
-    } else if (mat === 'accent') {
-      const spec = Math.pow(ndoth, 10) * 0.18;
-      partCol = accentCol;
-      sh = (0.42 + 0.22 * hemi + 0.46 * ndotl + spec) * k;
-    } else {
-      const spec = Math.pow(ndoth, 10) * 0.14;
-      sh = (0.36 + 0.22 * hemi + 0.48 * ndotl + spec) * k;
-    }
-
-    const depth = (cx - CAM.pos[0]) * CAM.f[0] + (cy - CAM.pos[1]) * CAM.f[1] + (cz - CAM.pos[2]) * CAM.f[2];
-    queue.push({ depth, w, fill: rgb(partCol, sh, fog), stroke });
   }
 
   queue.sort((p1, p2) => p2.depth - p1.depth);

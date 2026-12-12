@@ -1,4 +1,4 @@
-// [data/battlepass.js] 멀티플레이 배틀패스(시즌 1: SKY DOMINION) · 전용 도장/화염/칭호 · 배패 전용 기체 2종 (F-15S/MTD Active, XFA-27 Scarface)
+// [data/battlepass.js] 멀티플레이 배틀패스(시즌 1: SKY DOMINION) · 전용 도장/화염/칭호 · 배패 전용 기체 2종 (F-15S/MTD, XFA-27 Scarface)
 
 const BP_STORAGE_KEY = 'fs_mp_battlepass_v1';
 
@@ -200,7 +200,7 @@ const BP_TIERS = [
   { tier: 12, type: 'kp',       amount: 60,          label: '소량 보급 +60 KP' },
   { tier: 13, type: 'skin',     id: 'midnight',      label: '도장: 미드나잇 에이스' },
   { tier: 14, type: 'flame',    id: 'emerald',       label: '화염: 에메랄드 이온' },
-  { tier: 15, type: 'aircraft', id: 'f15smtd',       label: '전용 기체: F-15S/MTD Active', milestone: true },
+  { tier: 15, type: 'aircraft', id: 'f15smtd',       label: '전용 기체: F-15S/MTD', milestone: true },
   { tier: 16, type: 'title',    id: 'fleet_breaker', label: '칭호 [함대 격파자]' },
   { tier: 17, type: 'kp',       amount: 70,          label: '소량 보급 +70 KP' },
   { tier: 18, type: 'skin',     id: 'emerald',       label: '도장: 에메랄드 고스트' },
@@ -518,16 +518,16 @@ bpLoad();
 
 // ============================================================================
 // 배틀패스 전용 기체 2종 등록 (싱글·멀티 공용)
-//   1) Tier 15: F-15S/MTD Active (4.5세대 2D 추력편향 카나드 실험기)
+//   1) Tier 15: F-15S/MTD (4.5세대 2D 추력편향 카나드 실험기)
 //   2) Tier 30: XFA-27 Scarface  (6세대 가변익 카나드 스텔스 슈퍼기)
 // ============================================================================
 (function registerBattlePassAircraft() {
   if (typeof AIRCRAFT === 'undefined') return;
 
-  // 1) F-15S/MTD Active (Tier 15)
+  // 1) F-15S/MTD (Tier 15)
   AIRCRAFT.f15smtd = {
     key: 'f15smtd',
-    name: 'F-15S/MTD Active',
+    name: 'F-15S/MTD',
     desc: '배틀패스 티어 15 전용 · 전방 카나드와 2D 사각 추력편향 노즐을 결합한 초고기동 실험기',
     emptyLb: 31200,
     fuelLb: 14200,
@@ -562,6 +562,7 @@ bpLoad();
     hasIrst: true,
     hasTgp: true,
     tgpName: 'AN/AAQ-33 Sniper XR 타게팅포드',
+    hasThrustReverser: true,
     tvc: { g: 7.5, gNeg: 4.5, gYaw: 3.4, drag: 0.045 },
     ammoNames: { aim9: 'AIM-9X', aim120: 'AIM-120D' },
     loadouts: [
@@ -623,6 +624,7 @@ bpLoad();
     hasIrst: true,
     hasTgp: true,
     tgpName: 'AN/AAQ-40 EOTS 광학표적지시',
+    swing: { min: 20, max: 66, rate: 16, presets: [20, 42, 66], cd0Max: 0.0096, clAMax: 0.068 * R2D, aStallMax: 24 * D2R, clMaxMax: 1.58, maxAoAMax: 42 * D2R, rollMul: 1.24, autoMachMin: 0.65, autoMachMax: 1.28 },
     tvc: { g: 9.8, gNeg: 5.8, gYaw: 4.8, drag: 0.038 },
     ammoNames: { aim9: 'QAAM', aim120: 'Darkfire BVRAAM' },
     loadouts: [
@@ -652,7 +654,7 @@ bpLoad();
     AIRCRAFT_WING_TYPE.xfa27 = 'variable_sweep';
   }
   if (typeof AIRCRAFT_DATALINK !== 'undefined') {
-    AIRCRAFT_DATALINK.f15smtd = { family: 'LINK16', name: 'Link 16 / ACTIVE IFPC', tx: true, rx: true, rangeKm: 180 };
+    AIRCRAFT_DATALINK.f15smtd = { family: 'LINK16', name: 'Link 16 / S/MTD IFPC', tx: true, rx: true, rangeKm: 180 };
     AIRCRAFT_DATALINK.xfa27 = { family: 'MADL', name: 'SCARFACE Tactical Net', tx: true, rx: true, rangeKm: 240 };
   }
   if (typeof AIRCRAFT_RWR !== 'undefined') {
@@ -709,18 +711,18 @@ bpLoad();
   }
   if (typeof AC_FLAVOR !== 'undefined') {
     AC_FLAVOR.f15smtd = [
-      '단거리 이착륙과 초고기동 실증을 위해 F-15B 동체에 대형 전방 카나드와 2차원 사각 추력편향 노즐을 결합한 실험 전투기 F-15S/MTD Active다.',
-      '디지털 비행·추진 통합 제어 체계가 카나드와 추력편향 노즐을 실시간으로 협조시켜 저속 고받음각 영역에서도 기수가 칼날처럼 돌아간다.',
-      '노즐 역추력 제동과 폭발적인 쌍발 추중비 덕분에 근접 선회전에서 에너지 회복 속도가 일반 4세대기를 압도한다.',
-      '멀티플레이 시즌 1 배틀패스 티어 15 달성 파일럿에게 수여되는 실험비행단의 정수로, 싱글과 멀티 모든 전장에 즉시 투입할 수 있다.',
-      '하늘의 물리 법칙을 다시 쓰기 위해 태어난 능동 기동의 상징, 「액티브(능동 기동 실험기)」.',
+      '단거리 이착륙(STOL)과 초고기동 실증을 위해 F-15B 동체에 대형 전방 카나드와 2차원 추력편향 노즐을 결합한 기술 실증 전투기.',
+      '디지털 비행·추진 통합 제어 체계가 전방 카나드와 추력편향 노즐을 실시간으로 협조시켜 저속 고받음각 영역에서도 기수를 예리하게 제어한다.',
+      '노즐의 역추력 제동 기능으로 짧은 활주로에서도 단거리 착륙이 가능하며, 강력한 쌍발 추중비를 바탕으로 근접 선회전에서 압도적인 에너지 회복력을 발휘한다.',
+      '후기 개량 시험을 통해 다축 추력편향과 능동 비행 제어 기술까지 입증하며 차세대 초고기동 전투기 설계의 토대를 마련했다.',
+      '개발 목적을 그대로 담아 「S/MTD(단거리 이착륙 및 조종기술 시험기)」라는 애칭으로 불린다.',
     ];
     AC_FLAVOR.xfa27 = [
-      '전설적인 스카페이스 편대를 위해 극비리에 제작된 가변후퇴익·전방 카나드·스텔스 차인 동체 결합 6세대 슈퍼전투기 XFA-27이다.',
-      '고속 순항 시 주익을 예리하게 접어 초음속 침투력을 극대화하고, 도그파이트에서는 주익을 펼쳐 경이로운 선회율과 저속 제어력을 발휘한다.',
-      '내부 무장창에 통합된 다연장 고속 발사 체계와 6표적 동시 교전 레이더가 공중 우세와 함대 타격을 모두 단숨에 제압한다.',
-      '멀티플레이 시즌 1 배틀패스 티어 30을 정복한 최정상 에이스에게만 허락되는 궁극의 기체로 싱글 캠페인과 멀티플레이 양쪽에서 운용 가능하다.',
-      '불사조처럼 전장을 지배하는 스카페이스의 궁극의 날개, 「스카페이스(상처 난 불사조)」.',
+      '스카페이스 편대의 결전 운용을 목표로 가변후퇴익과 전방 카나드, 저피탐 차인 동체를 결합해 극비리에 개발한 6세대 함재 슈퍼플레인.',
+      '고속 침투 시에는 가변 주익을 날렵하게 후퇴시켜 공기저항을 줄이고, 근접 선회전에서는 주익을 전방으로 펼쳐 경이로운 선회율과 저속 기동성을 발휘한다.',
+      '동체 내부 무장창에 통합된 4연장 고속 발사 미사일 체계와 다표적 동시 교전 레이더가 공중 우세와 함대 타격을 모두 단숨에 제압한다.',
+      '전방향 추력편향 노즐과 초고강도 복합재 기골이 맞물려 극한의 고기동과 항공모함 이착함 작전을 동시에 소화한다.',
+      '전설적인 편대의 문장과 불사조의 상징을 이어받아 「스카페이스(상처 난 불사조)」라는 애칭으로 불린다.',
     ];
   }
 })();

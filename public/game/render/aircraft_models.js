@@ -168,11 +168,11 @@
       const fx = flames[i];
       if (style === 'tvc2d') {
         const hw = r * 1.25, hh = r * 0.66;
-        parts.push([[[fx - hw, cy + hh, z0], [fx + hw, cy + hh, z0], [fx + hw * 0.9, cy + hh * 0.72, z1], [fx - hw * 0.9, cy + hh * 0.72, z1]], 0.88, 'nozzle']);
-        parts.push([[[fx - hw, cy - hh, z0], [fx - hw * 0.9, cy - hh * 0.72, z1], [fx + hw * 0.9, cy - hh * 0.72, z1], [fx + hw, cy - hh, z0]], 0.62, 'nozzle']);
-        parts.push([[[fx + hw, cy + hh, z0], [fx + hw, cy - hh, z0], [fx + hw * 0.9, cy - hh * 0.72, z1], [fx + hw * 0.9, cy + hh * 0.72, z1]], 0.78, 'nozzle']);
-        parts.push([[[fx - hw, cy - hh, z0], [fx - hw, cy + hh, z0], [fx - hw * 0.9, cy + hh * 0.72, z1], [fx - hw * 0.9, cy - hh * 0.72, z1]], 0.78, 'nozzle']);
-        parts.push([[[fx - hw * 0.85, cy + hh * 0.65, z1], [fx + hw * 0.85, cy + hh * 0.65, z1], [fx + hw * 0.85, cy - hh * 0.65, z1], [fx - hw * 0.85, cy - hh * 0.65, z1]], 0.35, 'intake']);
+        parts.push([[[fx - hw, cy + hh, z0], [fx + hw, cy + hh, z0], [fx + hw * 0.9, cy + hh * 0.72, z1], [fx - hw * 0.9, cy + hh * 0.72, z1]], 0.88, 'nozzle', 'tailNozzle']);
+        parts.push([[[fx - hw, cy - hh, z0], [fx - hw * 0.9, cy - hh * 0.72, z1], [fx + hw * 0.9, cy - hh * 0.72, z1], [fx + hw, cy - hh, z0]], 0.62, 'nozzle', 'tailNozzle']);
+        parts.push([[[fx + hw, cy + hh, z0], [fx + hw, cy - hh, z0], [fx + hw * 0.9, cy - hh * 0.72, z1], [fx + hw * 0.9, cy + hh * 0.72, z1]], 0.78, 'nozzle', 'tailNozzle']);
+        parts.push([[[fx - hw, cy - hh, z0], [fx - hw, cy + hh, z0], [fx - hw * 0.9, cy + hh * 0.72, z1], [fx - hw * 0.9, cy - hh * 0.72, z1]], 0.78, 'nozzle', 'tailNozzle']);
+        parts.push([[[fx - hw * 0.85, cy + hh * 0.65, z1], [fx + hw * 0.85, cy + hh * 0.65, z1], [fx + hw * 0.85, cy - hh * 0.65, z1], [fx - hw * 0.85, cy - hh * 0.65, z1]], 0.35, 'intake', 'tailNozzle']);
       } else {
         const segs = 6;
         const r0 = r * 1.08, r1 = r * 0.84;
@@ -190,10 +190,11 @@
             ],
             0.78 + 0.14 * s0,
             'nozzle',
+            'tailNozzle',
           ]);
           backPts.push([fx + c0 * r1 * 0.88, cy + s0 * r1 * 0.88, z1]);
         }
-        parts.push([backPts, 0.34, 'intake']);
+        parts.push([backPts, 0.34, 'intake', 'tailNozzle']);
       }
     }
   }
@@ -453,14 +454,20 @@
       addNozzles(parts, flames, tZ, nozR, spec.nozzleStyle || 'round', spec.flameY || 0);
     }
 
+    const wingSpan = spec.wing ? (spec.wing.outer ? spec.wing.outer.span : spec.wing.span) : (bw * 3.5);
+    const wingY = spec.wing ? (spec.wing.ry != null ? spec.wing.ry : 0.12) : 0.1;
+    const wingZ = spec.wing ? ((spec.wing.rLE + spec.wing.rTE) * 0.5) : -1.5;
     return {
       tailZ: tZ,
       flames,
       flameY: spec.flameY || 0,
       nozzleR: nozR,
+      nozzleStyle: spec.nozzleStyle || 'round',
       canopyTint: spec.canopyTint || null,
       radomeCol: spec.radomeCol || null,
       accent: spec.accent || null,
+      dims: { noseZ: nZ, tailZ: tZ, bodyW: bw, topH: th, botH: bh, wingSpan, wingY, wingZ, tailType: spec.tailType || 'single' },
+      rig: spec.rig ? Object.assign({}, spec.rig) : null,
       parts,
     };
   }
@@ -516,7 +523,7 @@
   MODELS.f15k = mkF15({ tandem: true, cft: true });
   MODELS.f15k_upg = mkF15({ tandem: true, cft: true, canopyTint: [182, 158, 86] });
 
-  // 배틀패스 티어 15 전용 기체: F-15S/MTD Active (상향 카나드 + 2D 직사각 TVC + NASA 테스트 화이트·블루·레드 악센트)
+  // 배틀패스 티어 15 전용 기체: F-15S/MTD (상향 카나드 + 2D 직사각 TVC + NASA 테스트 화이트·블루·레드 악센트)
   MODELS.f15smtd = mkF15({
     tandem: true, canard: true, tvc2d: true,
     canopyTint: [76, 156, 212],
@@ -539,17 +546,21 @@
   MODELS.f18 = mkF18(false);
   MODELS.ea18g = mkF18(true);
 
-  // F-14D Super Tomcat (팬케이크 광폭 동체 + 가변후퇴 주익 + 쌍수직미익 + 하부 벤트럴 핀)
+  // F-14D Super Tomcat (팬케이크 광폭 동체 + 고정 글러브 + 실시간 가변후퇴 주익 + 쌍수직미익 + 하부 벤트럴 핀)
   MODELS.f14d = buildRealisticAirframe({
     noseZ: 11.4, tailZ: -10.4, bodyW: 2.52, topH: 0.82, botH: 0.62,
     canopy: 'tandem', canopyZF: 7.6, canopyZR: 2.4, canopyW: 0.78, canopyH: 0.88,
     intake: 'underTwin', intakeX: 1.15, intakeW: 1.25, intakeZF: 4.8, intakeZR: -8.8,
-    lex: { rx: 1.45, tx: 3.15, zF: 5.0, zM: 1.2, zR: -0.4 },
-    wing: { rx: 2.55, span: 8.75, rLE: 1.4, tLE: -3.6, tTE: -5.5, rTE: -4.4, thick: 0.16 },
+    lex: { rx: 1.45, tx: 3.35, zF: 5.0, zM: 1.2, zR: -2.2 },
+    wing: { rx: 2.45, ry: 0.18, span: 3.45, ty: 0.16, rLE: 2.2, tLE: 0.8, tTE: -3.2, rTE: -4.4, thick: 0.18, accent: false },
     hstab: { rx: 2.38, span: 5.85, rLE: -6.8, tLE: -9.8, tTE: -10.9, rTE: -10.1 },
     tailType: 'twin', tailX: 1.98, tailCant: 0.68, tailH: 4.05, tailZF: -5.0, tailZR: -10.4, tailTipZF: -9.4, tailTipZR: -10.7,
     ventral: { x: 1.78, zF: -7.0, zR: -10.2, h: 1.02, cant: 0.24 },
     flames: [-1.62, 1.62], nozzleR: 0.56,
+    rig: {
+      airbrakeType: 'dorsal',
+      swingWing: { pivot: [3.15, 0.16, -0.3], minDeg: 20, maxDeg: 68, defaultDeg: 32, spanLen: 6.45, rootLead: 1.15, rootTrail: 1.95, chordTip: 1.25, tipDy: -0.06, thick: 0.16, accentTip: true },
+    },
   });
 
   // F-4E Phantom II & F-4EJ Kai (상반각 외익 + 강한 하반각 수평미익 + 기수 하단 발칸)
@@ -633,6 +644,7 @@
       ]),
     ],
     flames: [-1.55, 1.55], flameY: 1.15, nozzleR: 0.42,
+    rig: { airbrakeType: 'deceleron', deceleronX: 8.55, deceleronY: 0.15, deceleronZ: -1.45 },
   });
 
   // ===== 2. 러시아 / 소련 전투기·공격기·폭격기 =====
@@ -751,41 +763,51 @@
     flames: [-1.32, 1.32], nozzleR: 0.54,
   });
 
-  // Su-24M Fencer (병렬 복좌 + 박스형 측면 흡입구 + 고익 가변익 + 단일 대형 수직미익)
+  // Su-24M Fencer (병렬 복좌 + 박스형 측면 흡입구 + 고익 고정 글러브 + 실시간 가변후퇴 주익 + 단일 대형 수직미익)
   MODELS.su24 = buildRealisticAirframe({
     noseZ: 10.6, tailZ: -9.4, bodyW: 1.92, topH: 0.84, botH: 0.64,
     canopy: 'sideBySide', canopyZF: 6.4, canopyZR: 2.2, canopyW: 1.26, canopyH: 0.72,
     intake: 'sideBox', intakeX: 1.18, intakeW: 0.84, intakeH: 0.64, intakeZF: 3.6, intakeZR: -7.4,
-    wing: { rx: 1.85, ry: 0.36, span: 7.15, ty: 0.24, rLE: 1.8, tLE: -3.2, tTE: -5.0, rTE: -4.6 },
+    wing: { rx: 1.85, ry: 0.36, span: 2.95, ty: 0.34, rLE: 2.2, tLE: 0.6, tTE: -3.2, rTE: -4.6, thick: 0.16, accent: false },
     hstab: { rx: 1.75, span: 4.65, rLE: -6.4, tLE: -8.9, tTE: -9.9, rTE: -9.2 },
     tailType: 'single', tailH: 4.25, tailZF: -3.2, tailZR: -9.4, tailTipZF: -8.2, tailTipZR: -9.8,
     flames: [-1.05, 1.05], nozzleR: 0.48,
+    rig: {
+      airbrakeType: 'tailSplit',
+      swingWing: { pivot: [2.72, 0.34, -0.5], minDeg: 16, maxDeg: 69, defaultDeg: 35, spanLen: 5.15, rootLead: 1.05, rootTrail: 1.75, chordTip: 1.15, tipDy: -0.14, thick: 0.14, accentTip: true },
+    },
   });
 
-  // Tu-22M3 Backfire (초장신 전략 폭격기 + 대형 쐐기형 측면 흡입구 + 대형 가변후퇴 주익 + 단일 대형 수직미익!)
+  // Tu-22M3 Backfire (초장신 전략 폭격기 + 대형 쐐기형 측면 흡입구 + 고정 글러브 + 대형 실시간 가변후퇴 주익)
   MODELS.tu22 = buildRealisticAirframe({
     noseZ: 16.4, tailZ: -14.8, bodyW: 2.35, topH: 1.12, botH: 0.88,
     canopy: 'bomber', canopyZF: 12.2, canopyZR: 7.8, canopyW: 1.38, canopyH: 0.78,
     intake: 'sideBox', intakeX: 1.36, intakeW: 1.35, intakeH: 0.92, intakeZF: 6.2, intakeZR: -12.8,
-    wing: { rx: 2.30, ry: 0.22, span: 13.8, ty: 0.08, rLE: 2.8, tLE: -6.4, tTE: -8.8, rTE: -5.6, thick: 0.24 },
+    wing: { rx: 2.30, ry: 0.22, span: 5.45, ty: 0.18, rLE: 3.4, tLE: -0.6, tTE: -5.4, rTE: -6.2, thick: 0.26, accent: false },
     hstab: { rx: 2.10, ry: 0.16, span: 6.6, rLE: -10.8, tLE: -14.2, tTE: -15.6, rTE: -14.6 },
     tailType: 'single', tailH: 6.45, tailZF: -7.2, tailZR: -14.8, tailTipZF: -13.6, tailTipZR: -15.8,
     flames: [-1.25, 1.25], nozzleR: 0.78,
+    rig: {
+      gearType: 'heavy',
+      airbrakeType: 'dorsal',
+      swingWing: { pivot: [5.15, 0.18, -2.0], minDeg: 20, maxDeg: 65, defaultDeg: 35, spanLen: 9.6, rootLead: 1.5, rootTrail: 2.6, chordTip: 1.85, tipDy: -0.14, thick: 0.22, accentTip: true },
+    },
   });
 
-  // Su-17M4, Su-25SM3, Yak-38M, Yak-141, Su-47
+  // Su-17M4 (고정 내익 + 외익 부분 가변후퇴익 고증!), Su-25SM3, Yak-38M, Yak-141, Su-47
   MODELS.su17m4 = buildRealisticAirframe({
     noseZ: 10.6, tailZ: -9.8, bodyW: 1.04, topH: 0.72, botH: 0.62,
     spine: { w: 0.40, h: 1.14, zF: 2.4, zR: -7.2 },
     canopy: 'bubble', canopyZF: 6.0, canopyZR: 2.4, canopyW: 0.54, canopyH: 0.74,
     intake: 'none',
-    wing: {
-      rx: 1.00, span: 3.30, rLE: 2.2, tLE: -2.0, tTE: -4.4, rTE: -4.6, accent: false,
-      outer: { rx: 3.25, ry: 0.06, rLE: -2.0, rTE: -4.4, span: 6.85, ty: 0.04, tLE: -5.2, tTE: -6.8 },
-    },
+    wing: { rx: 1.00, span: 3.35, rLE: 2.2, tLE: -1.8, tTE: -4.4, rTE: -4.6, accent: false },
     hstab: { rx: 0.96, span: 3.75, rLE: -6.8, tLE: -9.2, tTE: -10.2, rTE: -9.6 },
     tailType: 'single', tailH: 3.85, tailZF: -3.8, tailZR: -9.8, tailTipZF: -8.8, tailTipZR: -10.2,
     flames: [0], nozzleR: 0.52,
+    rig: {
+      airbrakeType: 'tailSplit',
+      swingWing: { pivot: [3.22, 0.06, -2.4], minDeg: 30, maxDeg: 63, defaultDeg: 40, spanLen: 4.15, rootLead: 0.9, rootTrail: 1.45, chordTip: 1.10, tipDy: -0.04, thick: 0.12, accentTip: true },
+    },
   });
   MODELS.su25sm3 = buildRealisticAirframe({
     noseZ: 9.6, tailZ: -9.2, bodyW: 1.28, topH: 0.84, botH: 0.68,
@@ -797,16 +819,23 @@
     flames: [-0.92, 0.92], nozzleR: 0.40,
   });
   MODELS.yak38m = buildRealisticAirframe({
-    noseZ: 9.4, tailZ: -8.6, bodyW: 1.02, topH: 0.70, botH: 0.58,
+    noseZ: 9.4, tailZ: -8.6, bodyW: 1.02, topH: 0.70, botH: 0.58, tailTaper: 0.46,
     canopy: 'bubble', canopyZF: 6.0, canopyZR: 2.6, canopyW: 0.50, canopyH: 0.70,
     intake: 'sideRound', intakeX: 0.82, intakeW: 0.44, intakeZF: 3.6, intakeZR: -2.4,
     wing: { rx: 0.96, ry: 0.22, span: 4.18, ty: -0.18, rLE: 1.0, tLE: -3.2, tTE: -4.6, rTE: -4.0 },
     hstab: { rx: 0.88, ry: 0.12, span: 2.78, ty: -0.10, rLE: -6.2, tLE: -8.2, tTE: -9.0, rTE: -8.4 },
     tailType: 'single', tailH: 3.35, tailZF: -3.4, tailZR: -8.6, tailTipZF: -7.7, tailTipZR: -8.9,
-    extraParts: [
-      [[[-0.48, 0.74, 2.4], [0.48, 0.74, 2.4], [0.52, 0.86, -0.8], [-0.52, 0.86, -0.8]], 0.72, 'bodyDark'],
-    ],
-    flames: [-0.58, 0.58], nozzleR: 0.36,
+    noNozzle: true, flames: [], nozzleR: 0.36,
+    rig: {
+      airbrakeType: 'tailSplit',
+      vtol: {
+        type: 'yak38',
+        door: { w: 0.50, y: 0.73, zF: 2.4, zR: -0.8 },
+        liftZ: [1.55, 0.05],
+        nozzle: { xs: [-0.76, 0.76], y: -0.12, z: -4.85, r: 0.35 },
+        maxDeg: 90,
+      },
+    },
   });
   MODELS.yak141 = buildRealisticAirframe({
     noseZ: 10.2, tailZ: -6.6, bodyW: 1.56, topH: 0.80, botH: 0.64,
@@ -815,15 +844,22 @@
     wing: { rx: 1.50, ry: 0.22, span: 5.88, ty: 0.12, rLE: 1.8, tLE: -2.6, tTE: -4.4, rTE: -4.2 },
     hstab: { rx: 1.58, ry: 0.18, span: 4.18, rLE: -7.2, tLE: -9.4, tTE: -10.4, rTE: -10.0 },
     tailType: 'twin', tailX: 1.44, tailCant: 0.24, tailH: 3.75, tailZF: -6.0, tailZR: -10.0, tailTipZF: -9.2, tailTipZR: -10.4,
-    extraParts: [
-      // 쌍 테일붐 + 리프트엔진 도어
-      [[[-0.60, 0.84, 2.6], [0.60, 0.84, 2.6], [0.66, 0.98, -1.2], [-0.66, 0.98, -1.2]], 0.76, 'bodyDark'],
-      ..._sym([
-        [[[1.10, 0.54, -4.6], [1.68, 0.54, -4.6], [1.64, 0.44, -10.2], [1.16, 0.44, -10.2]], 0.88, 'body'],
-        [[[1.68, 0.54, -4.6], [1.68, -0.22, -4.6], [1.64, -0.18, -10.2], [1.64, 0.44, -10.2]], 0.72, 'bodyDark'],
-      ]),
-    ],
-    flames: [0], nozzleR: 0.56,
+    extraParts: _sym([
+      // 쌍동 테일붐 (중앙 회전 주노즐을 양옆에서 감싸는 Yak-141 고유 구조)
+      [[[1.10, 0.54, -4.6], [1.68, 0.54, -4.6], [1.64, 0.44, -10.2], [1.16, 0.44, -10.2]], 0.88, 'body'],
+      [[[1.68, 0.54, -4.6], [1.68, -0.22, -4.6], [1.64, -0.18, -10.2], [1.64, 0.44, -10.2]], 0.72, 'bodyDark'],
+    ]),
+    noNozzle: true, flames: [0], nozzleR: 0.56,
+    rig: {
+      airbrakeType: 'tailSplit',
+      vtol: {
+        type: 'yak141',
+        door: { w: 0.62, y: 0.83, zF: 2.6, zR: -1.2 },
+        liftZ: [1.65, 0.05],
+        nozzle: { x: 0, y: 0.02, z: -6.65, r: 0.56 },
+        maxDeg: 95,
+      },
+    },
   });
   MODELS.su47 = buildRealisticAirframe({
     noseZ: 12.2, tailZ: -11.0, bodyW: 2.02, topH: 0.82, botH: 0.62,
@@ -888,11 +924,16 @@
       noseZ: 10.4, tailZ: -9.6, bodyW: 1.56, topH: 0.82, botH: 0.64,
       canopy: 'tandem', canopyZF: 6.4, canopyZR: 1.8, canopyW: 0.66, canopyH: 0.80,
       intake: 'sideBox', intakeX: 1.02, intakeW: 0.70, intakeH: 0.60, intakeZF: 3.8, intakeZR: -7.2,
-      wing: { rx: 1.50, ry: 0.30, span: 6.85, ty: 0.22, rLE: 2.0, tLE: -2.8, tTE: -4.6, rTE: -4.2 },
+      wing: { rx: 1.50, ry: 0.30, span: 2.48, ty: 0.28, rLE: 2.2, tLE: 0.5, tTE: -3.2, rTE: -4.2, thick: 0.16, accent: false },
       hstab: { rx: 1.48, span: 4.45, rLE: -6.6, tLE: -9.2, tTE: -10.2, rTE: -9.4 },
       tailType: 'single', tailH: 4.65, tailZF: -2.6, tailZR: -9.6, tailTipZF: -8.7, tailTipZR: -10.2,
       extraParts: extraPod ? [[[-0.32, -0.64, 7.6], [0.32, -0.64, 7.6], [0.34, -0.90, 5.8], [-0.34, -0.90, 5.8]], 0.72, 'bodyDark'] : null,
       flames: [-0.76, 0.76], nozzleR: 0.44,
+      rig: {
+        airbrakeType: 'tailSplit',
+        reverser: true,
+        swingWing: { pivot: [2.25, 0.28, -0.5], minDeg: 25, maxDeg: 67, defaultDeg: 38, spanLen: 5.25, rootLead: 0.95, rootTrail: 1.65, chordTip: 1.15, tipDy: -0.08, thick: 0.14, accentTip: true },
+      },
     });
   }
   MODELS.tornado_ids = mkTornado(false);
@@ -938,17 +979,36 @@
     flames: [0], nozzleR: 0.48,
   });
 
-  // Harrier 3종 (강한 하반각 고익 + 측면 대형 원형 페가수스 흡입구)
+  // Harrier 3종 (고증 반영: 후방 테일 노즐 없음! 동체 중앙 하단 좌우 4개 페가수스 회전 노즐 + 가느다란 RCS 테일콘 + 강한 하반각 고익 + 자전거형/익단 아웃리거 기어)
   function mkHarrier(noseLen, span, lexZF) {
     return buildRealisticAirframe({
-      noseZ: noseLen, tailZ: -8.4, bodyW: 1.22, topH: 0.80, botH: 0.62,
+      noseZ: noseLen, tailZ: -8.6, bodyW: 1.24, topH: 0.80, botH: 0.62, tailTaper: 0.34,
       canopy: 'bubble', canopyZF: 5.8, canopyZR: 2.2, canopyW: 0.56, canopyH: 0.82,
-      intake: 'sideRound', intakeX: 0.98, intakeW: 0.72, intakeZF: 3.6, intakeZR: -2.6,
+      intake: 'sideRound', intakeX: 0.98, intakeW: 0.74, intakeZF: 3.6, intakeZR: -2.4,
       lex: lexZF ? { rx: 1.12, tx: 2.28, y: 0.46, zF: lexZF, zM: 1.4, zR: 0.8 } : null,
       wing: { rx: 1.16, ry: 0.72, span: span, ty: -0.18, rLE: 1.8, tLE: -2.4, tTE: -4.2, rTE: -3.4 },
-      hstab: { rx: 0.94, ry: 0.18, span: 3.35, ty: -0.28, rLE: -5.8, tLE: -8.0, tTE: -9.0, rTE: -8.4 },
-      tailType: 'single', tailH: 3.65, tailZF: -3.4, tailZR: -8.4, tailTipZF: -7.7, tailTipZR: -8.9,
-      flames: [-0.98, 0.98], nozzleR: 0.38,
+      hstab: { rx: 0.72, ry: 0.18, span: 3.35, ty: -0.28, rLE: -5.8, tLE: -8.0, tTE: -9.0, rTE: -8.4 },
+      tailType: 'single', tailH: 3.65, tailZF: -3.4, tailZR: -8.6, tailTipZF: -7.7, tailTipZR: -9.1,
+      extraParts: [
+        // 가느다란 후방 RCS 테일콘 붐
+        [[[-0.22, 0.24, -8.2], [0.22, 0.24, -8.2], [0.08, 0.14, -9.8], [-0.08, 0.14, -9.8]], 0.82, 'bodyDark'],
+        // 동체 측면 페가수스 4노즐 배기 페어링 및 내열 차폐판
+        ..._sym([
+          [[[1.14, 0.08, 2.3], [1.34, -0.04, 1.9], [1.32, -0.44, -2.5], [1.14, -0.44, -2.7]], 0.76, 'bodyDark'],
+          [[[1.16, -0.08, -1.8], [1.26, -0.14, -1.8], [1.10, -0.42, -4.6], [1.02, -0.42, -4.6]], 0.62, 'nozzle'],
+        ]),
+      ],
+      noNozzle: true, flames: [], nozzleR: 0.38,
+      rig: {
+        gearType: 'harrier',
+        airbrakeType: 'ventral',
+        vtol: {
+          type: 'harrier',
+          front: { x: 1.24, y: -0.22, z: 1.48, r: 0.38 },
+          rear: { x: 1.18, y: -0.26, z: -1.32, r: 0.35 },
+          maxDeg: 98,
+        },
+      },
     });
   }
   MODELS.harrier_gr3 = mkHarrier(9.2, 5.20, 0);
@@ -1066,9 +1126,6 @@
     const extra = [];
     // 턱밑 EOTS 다이아몬드 프리즘
     extra.push([[[-0.22, -0.52, 7.2], [0.22, -0.52, 7.2], [0, -0.84, 6.2]], 0.82, 'canopy']);
-    if (isB) {
-      extra.push([[[-0.84, 0.78, 2.0], [0.84, 0.78, 2.0], [0.90, 1.06, -1.6], [-0.90, 1.06, -1.6]], 0.84, 'bodyDark']);
-    }
     return buildRealisticAirframe({
       noseZ: 9.4, tailZ: -8.9, bodyW: 1.84, topH: 0.78, botH: 0.62,
       canopy: 'stealth', canopyZF: 5.8, canopyZR: 2.0, canopyW: 0.78, canopyH: 0.76, canopyTint: [204, 168, 78],
@@ -1077,7 +1134,19 @@
       hstab: { rx: 1.74, span: isC ? 4.55 : 4.35, rLE: -6.0, tLE: -8.5, tTE: -9.5, rTE: -8.8 },
       tailType: 'canted', tailX: 1.18, tailCant: 1.65, tailH: 3.25, tailZF: -4.6, tailZR: -8.9, tailTipZF: -8.3, tailTipZR: -9.3,
       extraParts: extra,
+      noNozzle: isB,
       flames: [0], nozzleR: 0.62, accent: accent || null,
+      rig: isB ? {
+        airbrakeType: 'tailSplit',
+        vtol: {
+          type: 'f35b',
+          door: { w: 0.86, y: 0.80, zF: 2.0, zR: -1.6 },
+          fanZ: 0.25,
+          rollPost: { x: 4.10, y: -0.04, z: -1.9 },
+          nozzle: { x: 0, y: 0, z: -8.9, r: 0.62 },
+          maxDeg: 95,
+        },
+      } : { airbrakeType: 'tailSplit' },
     });
   }
   MODELS.f35a = mkF35('a');
@@ -1245,7 +1314,7 @@
     canopy: 'bomber', canopyZF: 14.0, canopyZR: 9.6, canopyW: 1.24, canopyH: 0.68,
     intake: 'none',
     canard: { rx: 1.05, span: 2.45, zF: 14.6, tipZF: 13.4, tipZR: 12.6, zR: 13.0, y: -0.10 },
-    wing: { rx: 1.85, ry: 0.25, span: 13.5, ty: 0.10, rLE: 2.8, tLE: -6.2, tTE: -8.8, rTE: -5.8, thick: 0.24 },
+    wing: { rx: 1.85, ry: 0.25, span: 4.35, ty: 0.22, rLE: 3.2, tLE: -0.2, tTE: -5.0, rTE: -6.0, thick: 0.26, accent: false },
     hstab: { rx: 0.42, ry: 3.25, span: 6.65, ty: 3.15, rLE: -12.6, tLE: -16.2, tTE: -17.6, rTE: -15.8 },
     tailType: 'single', tailH: 6.65, tailZF: -8.8, tailZR: -15.8, tailTipZF: -15.2, tailTipZR: -17.0,
     extraParts: _sym([
@@ -1255,6 +1324,11 @@
       [[[1.75, -0.40, -1.78], [3.20, -0.40, -1.78], [3.20, -1.06, -1.78], [1.75, -1.06, -1.78]], 0.40, 'intake'],
     ]),
     flames: [-2.6, -1.7, 1.7, 2.6], flameY: -0.72, nozzleR: 0.46,
+    rig: {
+      gearType: 'heavy',
+      airbrakeType: 'dorsal',
+      swingWing: { pivot: [4.05, 0.22, -1.4], minDeg: 15, maxDeg: 67.5, defaultDeg: 32, spanLen: 10.6, rootLead: 1.5, rootTrail: 2.4, chordTip: 1.65, tipDy: -0.14, thick: 0.22, accentTip: true },
+    },
   });
 
   MODELS.h6k = buildRealisticAirframe({
@@ -1337,14 +1411,15 @@
     canopy: 'stealth', canopyZF: 7.8, canopyZR: 3.0, canopyW: 0.78, canopyH: 0.74, canopyTint: [232, 174, 72],
     intake: 'dsi', intakeX: 1.20, intakeW: 0.88, intakeH: 0.54, intakeZF: 4.8, intakeZR: -8.2,
     canard: { rx: 1.24, span: 4.28, zF: 6.4, tipZF: 3.8, tipZR: 2.6, zR: 3.8, y: 0.28, dih: 0.10, accent: true },
-    wing: {
-      rx: 1.94, ry: 0.14, span: 4.45, ty: 0.12, rLE: 2.2, tLE: -1.6, tTE: -5.4, rTE: -6.4, accent: false,
-      outer: { rx: 4.35, ry: 0.12, rLE: -1.6, rTE: -5.4, span: 8.95, ty: 0.08, tLE: -5.8, tTE: -7.8 },
-    },
+    wing: { rx: 1.94, ry: 0.14, span: 4.15, ty: 0.12, rLE: 2.2, tLE: -0.8, tTE: -5.0, rTE: -6.4, accent: false },
     hstab: { rx: 1.88, span: 4.95, rLE: -6.8, tLE: -9.6, tTE: -10.7, rTE: -10.0 },
     tailType: 'canted', tailX: 1.46, tailCant: 2.25, tailH: 3.55, tailZF: -5.4, tailZR: -10.4, tailTipZF: -9.5, tailTipZR: -10.8,
     ventral: { x: 1.24, zF: -6.8, zR: -10.0, h: 0.92, cant: 0.56 },
     flames: [-1.02, 1.02], nozzleR: 0.50, nozzleStyle: 'tvc2d', accent: [228, 44, 56],
+    rig: {
+      airbrakeType: 'dorsal',
+      swingWing: { pivot: [3.95, 0.12, -1.8], minDeg: 20, maxDeg: 66, defaultDeg: 32, spanLen: 5.45, rootLead: 1.15, rootTrail: 1.95, chordTip: 1.35, tipDy: -0.05, thick: 0.13, accentTip: true },
+    },
   });
 
   MODELS.x40 = buildRealisticAirframe({

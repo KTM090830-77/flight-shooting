@@ -178,6 +178,7 @@ const sel = {
   inspectYaw: null,
   inspectPitch: 0.35,
   inspectZoom: 1.0,
+  demo: { mode: 'off', gear: false, brake: false, sweep: false, vtol: false, tvc: false, reverser: false, x02fold: false },
   flavorScrollY: 0,
   flavorScrollMax: 0,
   flavorBox: null,
@@ -1870,6 +1871,11 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'KeyE' && !sel.inspect) {
       openPylonEditor();
     }
+    else if (e.code === 'KeyM' && !sel.trainingMenu && !sel.pylonModal) {
+      if (!sel.demo) sel.demo = { mode: 'off' };
+      sel.demo.mode = sel.demo.mode === 'auto' ? 'off' : 'auto';
+      beep(sel.demo.mode === 'auto' ? 760 : 520, 0.05, 0.03);
+    }
     else if (e.code === 'Escape' && sel.m5DropOpen) {
       sel.m5DropOpen = false;
       beep(520, 0.04, 0.025);
@@ -2390,14 +2396,40 @@ canvas.addEventListener('mousedown', (e) => {
       }
       return;
     }
-    if (sel.inspect) {
-      if (mx >= 32 && mx <= 32 + Math.floor(view.w * 0.43) && my >= 86 && my <= view.h - 52) {
-        if (sel.inspectYaw == null) sel.inspectYaw = sel.t * 0.55;
-        sel.draggingModel = true;
+    const handleDemoAct = (h) => {
+      if (!sel.demo) sel.demo = { mode: 'off', gear: false, brake: false, sweep: false, vtol: false, tvc: false, reverser: false, x02fold: false };
+      if (h.act === 'demoSetOff') {
+        sel.demo.mode = 'off';
+        sel.demo.gear = sel.demo.brake = sel.demo.sweep = sel.demo.vtol = sel.demo.tvc = sel.demo.reverser = sel.demo.x02fold = false;
+        beep(480, 0.04, 0.025);
+        return true;
       }
+      if (h.act === 'demoToggleAuto') {
+        sel.demo.mode = sel.demo.mode === 'auto' ? 'off' : 'auto';
+        beep(sel.demo.mode === 'auto' ? 760 : 520, 0.05, 0.03);
+        return true;
+      }
+      if (h.act === 'demoToggle' && h.demoKey) {
+        if (sel.demo.mode !== 'manual') {
+          sel.demo.mode = 'manual';
+          sel.demo.gear = sel.demo.brake = sel.demo.sweep = sel.demo.vtol = sel.demo.tvc = sel.demo.reverser = sel.demo.x02fold = false;
+        }
+        sel.demo[h.demoKey] = !sel.demo[h.demoKey];
+        const anyOn = sel.demo.gear || sel.demo.brake || sel.demo.sweep || sel.demo.vtol || sel.demo.tvc || sel.demo.reverser || sel.demo.x02fold;
+        if (!anyOn) sel.demo.mode = 'off';
+        beep(sel.demo[h.demoKey] ? 680 : 500, 0.04, 0.025);
+        return true;
+      }
+      return false;
+    };
+    if (sel.inspect) {
+      let hitWpnBtn = false;
       for (const h of (sel.wpnHits || [])) {
         if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) {
-          if (h.act === 'closeInspect') {
+          hitWpnBtn = true;
+          if (handleDemoAct(h)) {
+            // handled
+          } else if (h.act === 'closeInspect') {
             sel.inspect = false; sel.inspectEnemy = false; sel.hoverWpn = null; beep(520, 0.06, 0.03);
           } else if (h.act === 'toggleEnemyInspect') {
             sel.inspectEnemy = !sel.inspectEnemy;
@@ -2414,6 +2446,10 @@ canvas.addEventListener('mousedown', (e) => {
           break;
         }
       }
+      if (!hitWpnBtn && mx >= 32 && mx <= 32 + Math.floor(view.w * 0.43) && my >= 86 && my <= view.h - 52) {
+        if (sel.inspectYaw == null) sel.inspectYaw = sel.t * 0.55;
+        sel.draggingModel = true;
+      }
       return;
     }
     let hitMatched = false;
@@ -2421,6 +2457,7 @@ canvas.addEventListener('mousedown', (e) => {
       const h = sel.hits[i];
       if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) {
         hitMatched = true;
+        if (handleDemoAct(h)) break;
         if (h.act === 'm5DropPick') {
           if (!h.unlocked) {
             beep(240, 0.08, 0.03);

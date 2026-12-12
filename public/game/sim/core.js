@@ -206,6 +206,7 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     twsSalvo: false, twsSalvoQueue: [], twsPinnedIds: [],
     decoy: ac.towedDecoy ? { active: false, t: 0, pos: [0, 0, 0], ent: null, ready: Array(ac.towedDecoy.charges || 2).fill(0), spec: ac.towedDecoy } : null,
     hasViff: !!ac.hasViff, viffIdx: 0, viffTarget: 0, viffAngle: 0,
+    visGear: air ? 0 : 1, visTvcPitch: 0, visTvcYaw: 0, visTvcRoll: 0, visReverser: 0,
     hasAgm: !!L.agm, hasKh59: !!L.kh59, hasKh69: !!(L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus), hasScalp: !!L.scalp, hasJassm: !!L.jassm, hasLrasm: !!L.lrasm, hasCheonryong: !!L.cheonryong, hasTaurus: !!L.taurus, hasKh29: !!(L.kh29 || L.slamer), hasSlamEr: !!L.slamer, hasKh47: !!L.kh47, hasAshm: !!L.ashm,
     hasKh31p: !!(L.kh31p || L.aargm), hasAargm: !!L.aargm, armKind: L.armKind || null,
     hasAdmm: !!(L.admm || L.bmlu), hasBmlu: !!L.bmlu, maxAdmm: (L.admm || L.bmlu) || 0, admmRegenT: -1, admmLocks: [],
@@ -2302,6 +2303,26 @@ function stepPlayer(W, p, inp, dt) {
       }
     }
     p.tvcOn = !!((p.ac.tvc && p.tvcToggle && !p.onGround) || (p.ac.hasAoaLimiter && p.aoaLimActive && !p.onGround));
+    // 실시간 3D 가동 파츠(랜딩기어·TVC 노즐/화염·역추력 베인) 유압 액추에이터 보간 상태 갱신
+    const gearGoal = (p.gear || p.onGround) ? 1 : 0;
+    if (p.onGround) p.visGear = 1;
+    else p.visGear = clamp((p.visGear != null ? p.visGear : gearGoal) + clamp(gearGoal - (p.visGear != null ? p.visGear : gearGoal), -0.58 * dt, 0.58 * dt), 0, 1);
+    const hasRev = !!(p.ac.hasThrustReverser || p.ac.key === 'f15smtd' || (p.ac.key && p.ac.key.startsWith('tornado')));
+    const revGoal = (hasRev && p.brake && (p.onGround || (p.sb || 0) > 0.35)) ? 1 : 0;
+    p.visReverser = clamp((p.visReverser || 0) + clamp(revGoal - (p.visReverser || 0), -2.4 * dt, 2.4 * dt), 0, 1);
+    const tvcSlew = 1 - Math.exp(-11 * dt);
+    if (p.ac.tvc || p.ac.hasAoaLimiter) {
+      const fullAuth = p.tvcOn ? 1.0 : (!p.onGround ? 0.38 : 0.15);
+      const canYaw = !!((p.ac.tvc && (p.ac.tvc.gYaw || 0) > 0) || p.aoaLimActive);
+      const tgtP = clamp(inp.pitch || 0, -1, 1) * fullAuth;
+      const tgtY = canYaw ? clamp(inp.yaw || 0, -1, 1) * fullAuth : 0;
+      const tgtR = clamp(inp.roll || 0, -1, 1) * fullAuth * 0.85;
+      p.visTvcPitch = (p.visTvcPitch || 0) + (tgtP - (p.visTvcPitch || 0)) * tvcSlew;
+      p.visTvcYaw = (p.visTvcYaw || 0) + (tgtY - (p.visTvcYaw || 0)) * tvcSlew;
+      p.visTvcRoll = (p.visTvcRoll || 0) + (tgtR - (p.visTvcRoll || 0)) * tvcSlew;
+    } else {
+      p.visTvcPitch = 0; p.visTvcYaw = 0; p.visTvcRoll = 0;
+    }
   }
   const m = massKg(p), spd = Math.max(V.len(p.vel), 0.01), alt = p.pos[1], rho = dens(alt), q = 0.5 * rho * spd * spd;
   const vl = V.dot(p.vel, p.f), vu = V.dot(p.vel, p.u), vr = V.dot(p.vel, p.r);

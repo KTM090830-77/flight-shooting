@@ -1,5 +1,42 @@
 // [render/ui.js] 격납고/무장/도감 UI · 무전/브리핑 · 보스 3D 렌더러 · 튜토리얼/터렛/실루엣/IFLOLS/TFR/기상
 
+function drawActuationDemoBar(ctx, x, y, w, h, ac, model, sel, hitArr) {
+  if (typeof getAircraftRigCapabilities !== 'function') return;
+  const caps = getAircraftRigCapabilities(ac, model);
+  const d = (sel && sel.demo) ? sel.demo : { mode: 'off' };
+  const isManual = d.mode === 'manual';
+  const chips = [
+    { label: '기본', act: 'demoSetOff', on: d.mode === 'off', col: '#7dff8a' },
+    { label: '[M] 자동시연', act: 'demoToggleAuto', on: d.mode === 'auto', col: '#ffd24a' },
+    { label: '기어', act: 'demoToggle', demoKey: 'gear', on: isManual && !!d.gear, col: '#5be3ff' },
+    { label: '브레이크', act: 'demoToggle', demoKey: 'brake', on: isManual && !!d.brake, col: '#5be3ff' },
+  ];
+  if (caps.hasSwing) chips.push({ label: '가변익', act: 'demoToggle', demoKey: 'sweep', on: isManual && !!d.sweep, col: '#7df9b8' });
+  if (caps.hasVtol) chips.push({ label: 'VTOL', act: 'demoToggle', demoKey: 'vtol', on: isManual && !!d.vtol, col: '#ffae52' });
+  if (caps.hasTvc) chips.push({ label: 'TVC·AB', act: 'demoToggle', demoKey: 'tvc', on: isManual && !!d.tvc, col: '#ff8e47' });
+  if (caps.hasReverser) chips.push({ label: '역추력', act: 'demoToggle', demoKey: 'reverser', on: isManual && !!d.reverser, col: '#ffb86c' });
+  if (caps.hasX02Fold) chips.push({ label: '고속수납', act: 'demoToggle', demoKey: 'x02fold', on: isManual && !!d.x02fold, col: '#9fe4ff' });
+
+  const gap = 4;
+  const totalGap = gap * Math.max(0, chips.length - 1);
+  const chipW = Math.min(82, Math.floor((w - totalGap) / chips.length));
+  const rowW = chipW * chips.length + totalGap;
+  let cx = x + Math.floor((w - rowW) / 2);
+
+  for (let i = 0; i < chips.length; i++) {
+    const ch = chips[i];
+    const bg = ch.on ? 'rgba(26, 62, 74, 0.94)' : 'rgba(8, 18, 22, 0.84)';
+    const bd = ch.on ? ch.col : 'rgba(95, 165, 145, 0.36)';
+    const tc = ch.on ? ch.col : '#a4c4bc';
+    drawChamferBox(ctx, cx, y, chipW, h, bg, bd, 4, ch.on ? 1.6 : 1.0);
+    txtFit(ctx, ch.label, cx + chipW / 2, y + h * 0.67, chipW - 8, tc, 'center', 10.5, 8);
+    if (hitArr) {
+      hitArr.push({ x: cx, y, w: chipW, h, act: ch.act, demoKey: ch.demoKey || null });
+    }
+    cx += chipW + gap;
+  }
+}
+
 function loadoutLabel(L, ac) {
   const parts = [];
   if (L.ac130) {
@@ -653,13 +690,17 @@ function drawSelect(ctx, sel) {
   const descStartBaseline = descBottomBaseline - Math.max(0, shortLines.length - 1) * descLineH;
   const descTopBound = descStartBaseline - 14;
 
-  // 중앙 대형 3D 회전 모델 렌더링 (상단 태그 및 하단 텍스트와 겹치지 않는 영역에 안전 클리핑)
+  // 중앙 대형 3D 회전 모델 렌더링 + 하단 가동 파츠 시연 컨트롤 바
+  const demoBarH = 24;
   const clipTop = Math.max(mainY + 96, (tags.length ? tagY + 24 : mainY + 76));
-  const clipBot = Math.max(clipTop + 60, descTopBound - 6);
+  const clipBot = Math.max(clipTop + 60, descTopBound - demoBarH - 10);
   const mCx = centerX + centerW / 2, mCy = (clipTop + clipBot) / 2;
   const ang = sel.t * 0.55 + 2.4;
   const fDir = [Math.sin(ang), 0, Math.cos(ang)];
   const fake = { pos: [0, 0, 0], f: fDir, r: V.norm(V.cross([0, 1, 0], fDir)), u: [0, 1, 0], ab: true, ac, isPlayerPreview: true };
+  const demoInfo = (typeof applyPreviewDemoState === 'function')
+    ? applyPreviewDemoState(fake, ac, MODELS[ac.key], sel)
+    : { activeLabel: '' };
   const oldF = FOCAL, oc = { pos: CAM.pos, r: CAM.r, u: CAM.u, f: CAM.f };
   FOCAL = Math.min(centerW, clipBot - clipTop + 90) * 1.05;
   CAM.pos = [0, 19, -31]; CAM.f = V.norm([0, -19, 31]); CAM.r = [1, 0, 0]; CAM.u = V.cross(CAM.f, CAM.r);
@@ -684,6 +725,12 @@ function drawSelect(ctx, sel) {
   drawAc(ctx, fake, SEL_COL[ac.key] || [140, 155, 170], null, 0, MODELS[ac.key]);
   ctx.restore();
   FOCAL = oldF; CAM.pos = oc.pos; CAM.r = oc.r; CAM.u = oc.u; CAM.f = oc.f;
+
+  // 실시간 파츠 작동 시연 상태 표시 + 토글 바
+  if (demoInfo.activeLabel) {
+    txtFit(ctx, `⚙ 작동 시연: ${demoInfo.activeLabel}`, centerX + centerW / 2, clipBot - 4, centerW - 24, '#ffd24a', 'center', 11, 8.5);
+  }
+  drawActuationDemoBar(ctx, centerX + 12, clipBot + 3, centerW - 24, demoBarH, ac, MODELS[ac.key], sel, sel.hits);
 
   // 중앙 패널 하단 렌더링: 기체 요약(최상) -> [C] 저장된 체크포인트 이어하기(존재 시) -> [T] 실습 훈련장 -> [I] 상세 도감(최하)
   shortLines.forEach((ln, idx) => {
@@ -2105,6 +2152,9 @@ function drawInspect(ctx, sel) {
 
   const f = [Math.sin(yaw), 0, Math.cos(yaw)];
   const fake = { pos: [0, 0, 0], f, r: V.norm(V.cross([0, 1, 0], f)), u: [0, 1, 0], ab: true, ac, isPlayerPreview: true };
+  const demoInfo = (typeof applyPreviewDemoState === 'function')
+    ? applyPreviewDemoState(fake, ac, MODELS[ac.key], sel)
+    : { activeLabel: '' };
   const oldF = FOCAL, oc = { pos: CAM.pos, r: CAM.r, u: CAM.u, f: CAM.f };
   const camDist = 34 / zoom;
   const camY = Math.sin(pitch) * camDist, camZ = -Math.cos(pitch) * camDist;
@@ -2132,8 +2182,13 @@ function drawInspect(ctx, sel) {
   ctx.restore();
   FOCAL = oldF; CAM.pos = oc.pos; CAM.r = oc.r; CAM.u = oc.u; CAM.f = oc.f;
 
-  // 좌측 뷰포트 하단: 기체 핵심 제원 요약
+  // 좌측 뷰포트 하단: 파츠 작동 시연 바 + 기체 핵심 제원 요약
   const specY = vpY + vpH - 96;
+  const demoY = specY - 30;
+  if (demoInfo.activeLabel) {
+    txtFit(ctx, `⚙ 작동 시연: ${demoInfo.activeLabel}`, vpX + vpW / 2, demoY - 6, vpW - 28, '#ffd24a', 'center', 11.5, 8.5);
+  }
+  drawActuationDemoBar(ctx, vpX + 12, demoY, vpW - 24, 24, ac, MODELS[ac.key], sel, sel.wpnHits);
   drawChamferBox(ctx, vpX + 12, specY, vpW - 24, 84, 'rgba(6, 14, 12, 0.88)', 'rgba(90, 180, 130, 0.4)', 8, 1);
 
   const sensorTxt = ac.noRadar ? '레이더 없음 · 육안 교전' : `RADAR 최대 STT ${ac.maxStt || 1}기${ac.hasIrst ? ' + IRST' : ''}`;
