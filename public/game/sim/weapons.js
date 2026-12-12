@@ -427,41 +427,49 @@ function getAircraftRcsM2(ent) {
 }
 
 function getAircraftFamilyName(ent) {
-  if (!ent) return '미식별 기체';
-  if (ent.kind === 'bomber') return '전략폭격기 계열';
+  if (!ent) return 'UNKNOWN';
+  if (ent.kind === 'bomber') return 'Tu-95/B-1';
   const k = String((ent.ac && ent.ac.key) || ent.acKey || ent.model || ent.code || '').toLowerCase();
-  if (/^(f15|15)/.test(k)) return 'F-15 계열';
-  if (/^(f16|16)/.test(k)) return 'F-16 계열';
-  if (/^(f18|18|ea18)/.test(k)) return 'F/A-18 계열';
-  if (/^(f35|35)/.test(k)) return 'F-35 계열';
-  if (/^(f22|22)/.test(k)) return 'F-22 계열';
-  if (/^(f4|f4e)/.test(k)) return 'F-4 계열';
-  if (/^(f5|kf5)/.test(k)) return 'F-5 계열';
-  if (/^(su27|27|su30|su33|33|su35|j15|j16)/.test(k)) return 'Su-27 플랭커 계열';
-  if (/^(su34|34)/.test(k)) return 'Su-34 계열';
-  if (/^(su57|57)/.test(k)) return 'Su-57 계열';
-  if (/^(su75|75)/.test(k)) return 'Su-75 계열';
-  if (/^(mig29|29)/.test(k)) return 'MiG-29 계열';
-  if (/^(mig31|31|pakdp|pd)/.test(k)) return 'MiG-31 계열';
-  if (/^(mig21|21|j7)/.test(k)) return 'MiG-21 계열';
-  if (/^(j20|j36|j50)/.test(k)) return '스텔스 전투기 계열';
-  if (/^(j10)/.test(k)) return 'J-10 계열';
-  if (/^(ef|ef2000|rf|rafale|grpe|gripen)/.test(k)) return '유럽 델타카나드 계열';
-  if (/^(k21|kf21|kx|kfxx)/.test(k)) return 'KF-21 계열';
-  if (/^(m3|mirage|m2)/.test(k)) return '미라주 계열';
-  if (/^(harrier)/.test(k)) return '해리어 계열';
-  if (/^(tornado)/.test(k)) return '토네이도 계열';
-  if (/^(b1b|tu22|h6k|h20|pakda|pda|bm335)/.test(k)) return '대형 폭격기 계열';
-  if (/^(f47|fx|faxx|gc|gcap|fc|fcas|f3)/.test(k)) return '6세대 차세대기 계열';
-  return '전투기 계열';
+  if (/^(f15|15)/.test(k)) return 'F-15';
+  if (/^(f16|16)/.test(k)) return 'F-16';
+  if (/^(f18|18|ea18)/.test(k)) return 'F/A-18';
+  if (/^(f35|35)/.test(k)) return 'F-35';
+  if (/^(f22|22)/.test(k)) return 'F-22';
+  if (/^(f4|f4e)/.test(k)) return 'F-4';
+  if (/^(f5|kf5)/.test(k)) return 'F-5';
+  if (/^(su27|27|su30|su33|33|su35|j15|j16)/.test(k)) return 'Su-27';
+  if (/^(su34|34)/.test(k)) return 'Su-34';
+  if (/^(su57|57)/.test(k)) return 'Su-57';
+  if (/^(su75|75)/.test(k)) return 'Su-75';
+  if (/^(mig29|29)/.test(k)) return 'MiG-29';
+  if (/^(mig31|31|pakdp|pd)/.test(k)) return 'MiG-31';
+  if (/^(mig21|21|j7)/.test(k)) return 'MiG-21';
+  if (/^(j20|j36|j50)/.test(k)) return 'J-20';
+  if (/^(j10)/.test(k)) return 'J-10';
+  if (/^(ef|ef2000)/.test(k)) return 'EF2000';
+  if (/^(rf|rafale)/.test(k)) return 'Rafale';
+  if (/^(grpe|gripen)/.test(k)) return 'JAS 39';
+  if (/^(k21|kf21|kx|kfxx)/.test(k)) return 'KF-21';
+  if (/^(m3|mirage|m2)/.test(k)) return 'Mirage';
+  if (/^(harrier)/.test(k)) return 'Harrier';
+  if (/^(tornado)/.test(k)) return 'Tornado';
+  if (/^(b1b|tu22|h6k|h20|pakda|pda|bm335)/.test(k)) return 'BOMBER';
+  if (/^(f47|fx|faxx|gc|gcap|fc|fcas|f3)/.test(k)) return 'NGAD/6G';
+  return 'FIGHTER';
 }
 
+// 4단계 NCTR 등급:
+// - NONE: 3세대 이하 (기종명 미표시, 육안 거리에서만 식별)
+// - SIZE: 4세대 초기/중기 (RCS 기반 소/중/대형기 분류)
+// - FAMILY: 4.5세대 본격 NCTR 실용화 (대표 기체명 분류 / 원거리 크기 분류)
+// - EXACT: 5~6세대 최신 AESA+HRRP (정밀 기종 / 원거리 대표 기체명 / 초원거리 크기 분류)
 function getNctrTier(ac) {
-  if (!ac || ac.noRadar) return 'SIZE';
-  const rProf = (typeof getRadarProfile === 'function') ? getRadarProfile(ac) : null;
-  if (rProf && rProf.gen === 'AESA') return 'EXACT';
-  if (rProf && (rProf.gen === 'PESA' || (!rProf.noTws && (ac.gen || 4.0) >= 4.0))) return 'FAMILY';
-  return 'SIZE';
+  if (!ac || ac.noRadar) return 'NONE';
+  const gen = (typeof getAircraftGen === 'function' && ac.key) ? getAircraftGen(ac.key) : (ac.gen || 4.0);
+  if (gen < 3.8) return 'NONE';
+  if (gen < 4.4) return 'SIZE';
+  if (gen < 4.9) return 'FAMILY';
+  return 'EXACT';
 }
 
 function getNctrDisplayLabel(P, ent, distM) {
@@ -473,18 +481,20 @@ function getNctrDisplayLabel(P, ent, distM) {
   if (distM <= 4500) return exactName;
   if (P && P.radar && P.radar.sensor === 'IRST' && P.ac && P.ac.eotsRange && distM <= 12000) return exactName;
 
+  const tier = getNctrTier(P && P.ac);
+  if (tier === 'NONE') return 'BOGEY';
+
   const rcs = getAircraftRcsM2(ent);
   const sizeLabel = rcs < 3.2 ? '소형기' : (rcs <= 9.5 ? '중형기' : '대형기');
-  const tier = getNctrTier(P && P.ac);
-  if (tier === 'EXACT') {
-    if (distM <= 65000) return exactName;
-    if (distM <= 95000) return `${getAircraftFamilyName(ent)} [NCTR]`;
-    return `${sizeLabel} [RCS]`;
-  }
+  if (tier === 'SIZE') return `${sizeLabel} [RCS]`;
+
   if (tier === 'FAMILY') {
-    if (distM <= 48000) return `${getAircraftFamilyName(ent)} [NCTR]`;
+    if (distM <= 55000) return `${getAircraftFamilyName(ent)} [NCTR]`;
     return `${sizeLabel} [RCS]`;
   }
+  // EXACT (5~6G)
+  if (distM <= 65000) return exactName;
+  if (distM <= 95000) return `${getAircraftFamilyName(ent)} [NCTR]`;
   return `${sizeLabel} [RCS]`;
 }
 
