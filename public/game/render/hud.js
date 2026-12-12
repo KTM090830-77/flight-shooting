@@ -2922,30 +2922,40 @@ function drawMpMatchHud(ctx, W, P) {
       }
     }
 
-    // DFM 반격 조건 게이지 · 공격기 30초 DFM 면역 · 폭격기 긴급 이탈 부스트 시각화
-    if (P.alive && (W.mpDfmImmuneT > 0 || W.mpBomberBoostT > 0 || (W.mpDfmThreat && (W.mpDfmThreat.active || W.mpDfmThreat.counterCd > 0)))) {
-      const gx = VW / 2 - 175, gy = VH * 0.815, gw = 350, gh = 34;
+    // 통합 DFM 피격 경보 · 반격 조건 게이지 · 공격기 30초 DFM 면역 · 폭격기 긴급 이탈 부스트 (단일 비겹침 패널)
+    if (P.alive && (W.mpDfmImmuneT > 0 || W.mpBomberBoostT > 0 || (W.mpDfmThreat && (W.mpDfmThreat.active || W.mpDfmThreat.exec || W.mpDfmThreat.counterCd > 0)))) {
+      const gw = 460, gh = 38;
+      const gx = VW / 2 - gw / 2;
+      const gy = Math.max(VH * 0.77 + 38, VH * 0.835); // 상단 DFM 진입/추격 배너(0.77, h=30) 아래 최소 8px 여백 보장
       if (W.mpDfmImmuneT > 0) {
-        drawChamferBox(ctx, gx, gy, gw, 26, 'rgba(8, 34, 20, 0.86)', '#7dff8a', 4, 1.5);
-        txt(ctx, `🛡 DFM 면역 활성 (${W.mpDfmImmuneT.toFixed(1)}s) — 적기 DFM 진입 불가`, VW / 2, gy + 17, '#7dff8a', 'center', 11);
+        drawChamferBox(ctx, gx, gy, gw, 28, 'rgba(8, 34, 20, 0.88)', '#7dff8a', 5, 1.6);
+        txt(ctx, `🛡 DFM 면역 활성 (${W.mpDfmImmuneT.toFixed(1)}s) — 적기 DFM 진입 불가`, VW / 2, gy + 18, '#7dff8a', 'center', 11);
       } else if (W.mpBomberBoostT > 0) {
-        drawChamferBox(ctx, gx, gy, gw, 26, 'rgba(38, 24, 6, 0.88)', '#ffd24a', 4, 1.5);
-        txt(ctx, `🚀 폭격기 긴급 이탈 부스트 (${W.mpBomberBoostT.toFixed(1)}s) — 고속 이탈!`, VW / 2, gy + 17, '#ffd24a', 'center', 11);
+        drawChamferBox(ctx, gx, gy, gw, 28, 'rgba(38, 24, 6, 0.90)', '#ffd24a', 5, 1.6);
+        txt(ctx, `🚀 폭격기 긴급 이탈 부스트 (${W.mpBomberBoostT.toFixed(1)}s) — 고속 이탈!`, VW / 2, gy + 18, '#ffd24a', 'center', 11);
       } else if (W.mpDfmThreat) {
         const th = W.mpDfmThreat;
-        const pct = th.counterCd > 0 ? clamp(1 - th.counterCd / 8.0, 0, 1) : clamp((th.threatT || 0) / 0.85, 0, 1);
-        const col = th.counterReady ? '#ffea55' : (th.counterCd > 0 ? '#7d9b94' : '#ff6b7a');
-        drawChamferBox(ctx, gx, gy, gw, gh, 'rgba(16, 12, 16, 0.84)', col, 4, 1.3);
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.fillRect(gx + 10, gy + 22, gw - 20, 6);
-        ctx.fillStyle = col;
-        ctx.fillRect(gx + 10, gy + 22, Math.round((gw - 20) * pct), 6);
-        const statusTxt = th.counterReady
-          ? `⚡ 반격 준비 완료! [Space+B / Shift+Space] (${th.maneuverName})`
+        const pulse = 0.65 + 0.35 * Math.sin(W.t * 16);
+        const pct = th.exec
+          ? clamp(1 - (th.exec.t / Math.max(0.1, th.exec.dur)), 0, 1)
           : th.counterCd > 0
-            ? `반격 재충전 중 (${th.counterCd.toFixed(1)}s)`
-            : `후방 피추격 ${Math.round(th.dist || 0)}m · 반격 게이지 ${Math.round(pct * 100)}% (≤1250m 필요)`;
-        txt(ctx, statusTxt, VW / 2, gy + 15, col, 'center', 10.5);
+            ? clamp(1 - th.counterCd / 8.0, 0, 1)
+            : clamp((th.threatT || 0) / 0.85, 0, 1);
+        const col = th.exec ? '#7dff8a' : (th.counterReady ? `rgba(255, 224, 64, ${pulse.toFixed(2)})` : (th.counterCd > 0 ? '#7d9b94' : '#ff4455'));
+        const bg = th.exec ? 'rgba(8, 34, 18, 0.90)' : (th.counterCd > 0 ? 'rgba(14, 18, 20, 0.84)' : 'rgba(42, 6, 10, 0.88)');
+        drawChamferBox(ctx, gx, gy, gw, gh, bg, col, 5, 1.8);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(gx + 12, gy + 26, gw - 24, 6);
+        ctx.fillStyle = th.exec ? '#7dff8a' : (th.counterReady ? '#ffea55' : (th.counterCd > 0 ? '#7d9b94' : '#ff5566'));
+        ctx.fillRect(gx + 12, gy + 26, Math.round((gw - 24) * pct), 6);
+        const statusTxt = th.exec
+          ? `⚡ 카운터 실행 중 [${th.exec.maneuver.name}] — 오버슈트 유도 & 역공!`
+          : th.counterReady
+            ? `⚡ 카운터 가능 [${th.maneuverName}] · [Space+B / Shift+Space]!`
+            : th.counterCd > 0
+              ? `반격 재충전 중 (${th.counterCd.toFixed(1)}s)`
+              : `⚠ 적기 DFM 추격 (${Math.round(th.dist || 0)}m) · 게이지 ${Math.round(pct * 100)}% (≤1250m 시 카운터)`;
+        txt(ctx, statusTxt, VW / 2, gy + 17, th.exec ? '#7dff8a' : (th.counterReady ? '#ffea55' : (th.counterCd > 0 ? '#9fc4b8' : '#ff6b78')), 'center', 10.8);
       }
     }
 
@@ -3022,22 +3032,6 @@ function drawMpMatchHud(ctx, W, P) {
         }
         ctx.restore();
       }
-    }
-
-    // 수비자 DFM 피격 경보 & 조건부 카운터 마뉴버 타이밍 바 (실기 기동명 표시)
-    if (P.alive && W.mpDfmThreat && (W.mpDfmThreat.active || W.mpDfmThreat.exec)) {
-      const th = W.mpDfmThreat;
-      const cw = 450, ch = 34;
-      const cx = VW / 2 - cw / 2, cy = VH * 0.825;
-      const pulse = 0.65 + 0.35 * Math.sin(W.t * 16);
-      const col = th.exec ? '#7dff8a' : (th.counterReady ? `rgba(255, 224, 64, ${pulse.toFixed(2)})` : '#ff4455');
-      drawChamferBox(ctx, cx, cy, cw, ch, th.exec ? 'rgba(8, 34, 18, 0.90)' : 'rgba(42, 6, 10, 0.88)', col, 5, 2.0);
-      const label = th.exec
-        ? `⚡ 카운터 실행 중 [${th.exec.maneuver.name}] — 오버슈트 유도 & DFM 역공!`
-        : th.counterReady
-          ? `⚡ 카운터 가능 [${th.maneuverName}] · [Space+B / Shift+Space]!`
-          : `⚠ 적기 DFM 추격 (${Math.round(th.dist)}m) — 1250m 이내 근접 시 카운터 가능`;
-      txt(ctx, label, VW / 2, cy + 21, th.exec ? '#7dff8a' : (th.counterReady ? '#ffea55' : '#ff6b78'), 'center', 11.2);
     }
 
     // 추격자가 반격당해 오버슈트됐을 때 경보

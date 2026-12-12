@@ -246,7 +246,8 @@ function liveTracks(P) {
 const maxStt = (P) => (P && P.hasIepws && typeof IEPWS_SPEC !== 'undefined') ? Math.min(P.ac.maxStt || 1, IEPWS_SPEC.equipMaxStt || 2) : (P.ac.maxStt || 1);
 
 function isStt(P, id) {
-  const R = P.radar;
+  const R = P && (P.radar || P);
+  if (!R) return false;
   return (R.sttSet && R.sttSet.includes(id)) || (R.mode === 'STT' && R.tgt === id && !(R.sttSet && R.sttSet.length));
 }
 
@@ -5870,7 +5871,7 @@ function stepWorld(W, inp) {
           R.tracks[dfmTgt.id].tws = true;
         }
         R.tgt = dfmTgt.id;
-        if (R.mode !== 'STT' || !isStt(R, dfmTgt.id)) {
+        if (R.mode !== 'STT' || !isStt(P, dfmTgt.id)) {
           setStt(R, [dfmTgt.id]);
         }
       }
