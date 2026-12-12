@@ -4181,9 +4181,34 @@ function updatePlayerEwRadarEffects(W) {
   if (friendlyJamInterfere > 0) {
     rangeMul *= (1 - friendlyJamInterfere);
   }
+  // 2) 적기 EW 재밍 수신 판정 (적 EW 기체가 플레이어 레이더를 재밍할 때 B-Scope 노이즈 + STT/RWS 교란 발생)
+  let hostileJamLvl = 0;
+  let hostileJamAzFrac = null;
+  for (const e of (W.escorts || [])) {
+    if (!e || !e.alive || !e.pos) continue;
+    const isEnemyEw = !!(e.ewJamming || e.hasJamAura || (e.ac && e.ac.hasJammer) || e.code === '34' || e.code === 'ef');
+    if (!isEnemyEw) continue;
+    const rel = V.sub(e.pos, P.pos);
+    const d = V.len(rel);
+    const maxR = 26000;
+    if (d > maxR || d < 2800) continue; // 번스루(2.8km) 이내면 정상 락온
+    const eff = clamp(1 - Math.pow(d / maxR, 1.45), 0.12, 1.0) * 0.85;
+    if (eff > hostileJamLvl) {
+      hostileJamLvl = eff;
+      const fwdHor = V.norm([P.f[0], 0, P.f[2]]) || [0, 0, 1];
+      const rightHor = [fwdHor[2], 0, -fwdHor[0]];
+      const azRad = Math.atan2(rel[0] * rightHor[0] + rel[2] * rightHor[2], rel[0] * fwdHor[0] + rel[2] * fwdHor[2]);
+      hostileJamAzFrac = clamp(azRad / (60 * D2R), -0.95, 0.95);
+    }
+  }
+  const totalJamLvl = Math.max(hostileJamLvl, friendlyJamInterfere * 2.2);
+  if (hostileJamLvl > 0) rangeMul *= (1 - 0.35 * hostileJamLvl);
   P._ewRadarRangeMul = rangeMul;
   P._ewTwsPenMul = twsPenMul;
   P._ewAllyInterfere = friendlyJamInterfere;
+  P._radarJamLevel = clamp(totalJamLvl, 0, 1);
+  P._radarJamAzFrac = hostileJamLvl >= friendlyJamInterfere * 2.2 ? hostileJamAzFrac : null;
+  P._radarJamKind = hostileJamLvl > 0.10 ? 'HOSTILE' : (friendlyJamInterfere > 0.05 ? 'FRIENDLY' : null);
 }
 
 function missileSupportsHoj(w) {
@@ -4467,6 +4492,21 @@ function stepRadar(W, P, dt) {
         if (hadStt) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 표적 PD 도플러 노치', 1.8); }
         if (R.tgt === e.id) R.tgt = null;
         continue;
+      }
+      // ECM 재밍 피격 효과: STT 락이 간헐적으로 RWS로 풀리거나, RWS 표적이 노치처럼 갑자기 소실됨
+      const pJam = P._radarJamLevel || 0;
+      if (pJam > 0.12) {
+        const isSttNow = R.sttSet.includes(e.id);
+        if (isSttNow && rnd() < 0.045 * pJam) {
+          R.sttSet = R.sttSet.filter((x) => x !== e.id);
+          if (!R.sttSet.length) R.mode = 'RWS';
+          msg(W, '⚠ ECM 재밍 간섭 — STT 락 소실 (RWS 복귀)', 1.8);
+        } else if (!isSttNow && R.tracks[e.id] && rnd() < 0.055 * pJam) {
+          R._notchBlock[e.id] = 1.0 + rnd() * 1.2;
+          delete R.tracks[e.id];
+          if (R.tgt === e.id) R.tgt = null;
+          continue;
+        }
       }
     }
     let tr = R.tracks[e.id];

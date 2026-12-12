@@ -3731,11 +3731,45 @@ function drawRadar(ctx, W) {
   }
 
   const isIrst = R.sensor === 'IRST', isOff = R.sensor === 'OFF';
-  drawChamferBox(ctx, x0, y0, w, h, 'rgba(4, 18, 12, 0.84)', isIrst ? '#d84' : 'rgba(90, 205, 135, 0.55)', 9, 1.5);
+  const rJamLvl = (!isIrst && !isOff && P._radarJamLevel > 0.10) ? P._radarJamLevel : 0;
+  drawChamferBox(ctx, x0, y0, w, h, 'rgba(4, 18, 12, 0.84)', rJamLvl > 0 ? '#ff6a4a' : (isIrst ? '#d84' : 'rgba(90, 205, 135, 0.55)'), 9, 1.5);
   if (P.ac.noRadar) {
     txt(ctx, 'NO RADAR EQUIPPED', x0 + w / 2, y0 + h / 2 - 4, '#887', 'center', 13);
     txt(ctx, 'VISUAL / IR COMBAT ONLY', x0 + w / 2, y0 + h / 2 + 14, '#665', 'center', 11);
     return;
+  }
+
+  // B-Scope 재밍 스트로브 노이즈 & 허위 고스트 에코 (재밍 피격/간섭 시각화)
+  if (rJamLvl > 0) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x0 + 3, y0 + 3, w - 6, h - 6); ctx.clip();
+    const azFrac = P._radarJamAzFrac;
+    const isDirectional = azFrac != null;
+    const strobeX = isDirectional ? (x0 + w * (0.5 + azFrac * 0.46)) : (x0 + w * 0.5);
+    const halfSpan = isDirectional ? (14 + rJamLvl * 24) : (w * 0.48);
+    // 수직 재밍 스트로브 밴드
+    const grad = ctx.createLinearGradient(strobeX - halfSpan, 0, strobeX + halfSpan, 0);
+    grad.addColorStop(0, 'rgba(255, 120, 40, 0)');
+    grad.addColorStop(0.5, `rgba(255, 185, 65, ${(0.16 + 0.24 * rJamLvl).toFixed(2)})`);
+    grad.addColorStop(1, 'rgba(255, 120, 40, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(strobeX - halfSpan, y0 + 4, halfSpan * 2, h - 8);
+    // 깜빡이는 스노우 노이즈 & 허위 고스트 블립
+    const dots = Math.floor(24 + rJamLvl * 48);
+    const seedT = Math.floor(W.t * 24);
+    for (let i = 0; i < dots; i++) {
+      const h1 = ((seedT * 1103515245 + i * 12345) >>> 0) % 1000 / 1000;
+      const h2 = ((seedT * 214013 + i * 2531011) >>> 0) % 1000 / 1000;
+      const nx = strobeX + (h1 * 2 - 1) * halfSpan;
+      const ny = y0 + 18 + h2 * (h - 24);
+      ctx.fillStyle = i % 7 === 0 ? 'rgba(255, 225, 110, 0.85)' : 'rgba(255, 130, 75, 0.55)';
+      ctx.fillRect(nx, ny, i % 7 === 0 ? 4 : 2, 2);
+    }
+    const jamLbl = P._radarJamKind === 'FRIENDLY' ? '⚠ ALLY JAM NOISE' : '⚠ ECM JAMMING';
+    if (((W.t * 6) | 0) % 2 === 0) {
+      txt(ctx, jamLbl, x0 + w - 8, y0 + 15, '#ff9e44', 'right', 10);
+    }
+    ctx.restore();
   }
 
   // B-Scope 격자 및 중앙 방위선
