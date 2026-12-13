@@ -271,10 +271,19 @@ function drawSelect(ctx, sel) {
   const dTotalW = dw * dOrder.length + dgap * (dOrder.length - 1);
   // 1440px 미만 뷰포트에서 우상단 고정 전체화면(DesktopHudShell) 버튼과 겹치지 않도록 1단 우측 안전 여백 확보
   const shellSafeR = Math.max(0, 122 - padX);
-  let dx = padX + usableW - dTotalW - 14 - shellSafeR;
+  const diffStartX = padX + usableW - dTotalW - 14 - shellSafeR;
+  let dx = diffStartX;
   const dy = topY + 8, dh = 22;
 
-  const maxHeaderLeftW = Math.max(180, dx - (padX + 18) - 14);
+  // [출격 연료 적재량 선택] 난이도 버튼 좌측에 비겹침 배치 (30% / 50% / 75% / 100%)
+  const showFuelBar = typeof getSelectedFuelPct === 'function';
+  const fOpts = [30, 50, 75, 100];
+  const fw = compactHdr ? 30 : 34, fh = dh, fgap = 3;
+  const fLabelW = compactHdr ? 38 : 42;
+  const totalFw = showFuelBar ? (fLabelW + fOpts.length * (fw + fgap) - fgap) : 0;
+  const fuelStartX = showFuelBar ? (diffStartX - totalFw - 10) : diffStartX;
+
+  const maxHeaderLeftW = Math.max(160, fuelStartX - (padX + 18) - 12);
   const showHeaderMast = usableW >= 940;
   const maxDiffDescW = showHeaderMast ? Math.max(240, Math.floor(usableW * 0.46)) : (usableW - 40);
   txtFit(ctx, campTitle, padX + 18, topY + 25, maxHeaderLeftW, sel.spMode ? '#ffd24a' : '#7dff8a', 'left', 18, 11);
@@ -282,6 +291,21 @@ function drawSelect(ctx, sel) {
     ? `난이도 [${curDiffObj.name}]: ${getAiProfileSummary(curDiff)} (F키 변경)`
     : `난이도 [${curDiffObj.name}]: ${curDiffObj.desc} (F키 변경)`;
   txtFit(ctx, diffDescLine, padX + 18, topY + 48, maxDiffDescW, diffCols[curDiff] || '#7dff8a', 'left', 12, 8.5);
+
+  if (showFuelBar) {
+    const curF = getSelectedFuelPct();
+    let fx = fuelStartX;
+    const fy = dy;
+    txt(ctx, '⛽연료', fx, fy + 15, '#8de4ff', 'left', compactHdr ? 8.5 : 9.5);
+    fx += fLabelW;
+    for (const fp of fOpts) {
+      const on = curF === fp;
+      drawChamferBox(ctx, fx, fy, fw, fh, on ? 'rgba(20, 72, 92, 0.94)' : 'rgba(14, 22, 26, 0.78)', on ? '#58e8ff' : '#355', 4, on ? 1.6 : 1);
+      txt(ctx, `${fp}%`, fx + fw / 2, fy + 15, on ? '#aef4ff' : '#7a9aa8', 'center', compactHdr ? 8.5 : 9.5);
+      sel.hits.push({ x: fx, y: fy, w: fw, h: fh, fuelPct: fp });
+      fx += fw + fgap;
+    }
+  }
 
   for (const dk of dOrder) {
     const dObj = DIFFICULTIES[dk], on = curDiff === dk, dc = diffCols[dk] || '#ff5';
@@ -306,24 +330,6 @@ function drawSelect(ctx, sel) {
     const kpMul = typeof getRealismKpMultiplier === 'function' ? getRealismKpMultiplier() : 1;
     if (kpMul > 1.001 && rx + 46 <= padX + usableW - 10) {
       txt(ctx, `+${Math.round((kpMul - 1) * 100)}%KP`, rx + 2, dy + 15, '#ffd24a', 'left', 9.5);
-    }
-  }
-  // [출격 연료 적재량 선택] 30% / 50% / 75% / 100% (적게 실을수록 경량화 기동성 상승!)
-  if (typeof getSelectedFuelPct === 'function') {
-    const curF = getSelectedFuelPct();
-    const fOpts = [30, 50, 75, 100];
-    const fw = 34, fh = 18, fgap = 3;
-    const totalFw = 54 + fOpts.length * (fw + fgap);
-    let fx = padX + usableW - totalFw - 14;
-    const fy = topY + 6;
-    txt(ctx, '⛽연료', fx, fy + 13, '#8de4ff', 'left', 9.5);
-    fx += 44;
-    for (const fp of fOpts) {
-      const on = curF === fp;
-      drawChamferBox(ctx, fx, fy, fw, fh, on ? 'rgba(20, 72, 92, 0.94)' : 'rgba(14, 22, 26, 0.78)', on ? '#58e8ff' : '#355', 3, on ? 1.6 : 1);
-      txt(ctx, `${fp}%`, fx + fw / 2, fy + 13, on ? '#aef4ff' : '#7a9aa8', 'center', 9);
-      sel.hits.push({ x: fx, y: fy, w: fw, h: fh, fuelPct: fp });
-      fx += fw + fgap;
     }
   }
 

@@ -3226,7 +3226,7 @@ function stepPlayer(W, p, inp, dt) {
         p.vel = V.madd(p.vel, p.f, 38 * dt); // 항모 캐터펄트 사출 가속
       }
     }
-    if (W.mission === 8) {
+    if (W.mission === 4 || W.mission === 8) {
       const abPos = MISSION7.airbasePos;
       if (Math.abs(p.pos[0] - abPos[0]) < MISSION7.airbaseHalfX + 220 && Math.abs(p.pos[2] - abPos[2]) < MISSION7.airbaseHalfZ + 300) {
         deckH = Math.max(deckH, 4);
@@ -3376,7 +3376,7 @@ function touchdown(W, p) {
     evaluateCarrierWireTouchdown(W, p, cPos);
     return true;
   }
-  if (W.mission === 8) {
+  if (W.mission === 4 || W.mission === 8) {
     const cPos = (W.carrier && W.carrier.alive) ? W.carrier.pos : null;
     const abPos = MISSION7.airbasePos;
     const inCarrier = !!(cPos && Math.abs(p.pos[0] - cPos[0]) < 140 && Math.abs(p.pos[2] - cPos[2]) < 520);
@@ -3442,7 +3442,7 @@ function getAutoLandTarget(W, p) {
     const cp = MISSION45.carrierPos;
     const appSign = (p.pos[2] > cp[2] + 300 && p.vel[2] < 0) ? -1 : 1;
     cands.push({ kind: 'carrier', name: 'PTOS 엔터프라이즈', pos: [cp[0] - 3.5, 16.08 + gearH, cp[2] + w3Rel * appSign], deckY: 16.08, appSign });
-  } else if (W.mission === 8) {
+  } else if (W.mission === 4 || W.mission === 8) {
     if (W.carrier && W.carrier.alive && (typeof isCarrierCapableAc !== 'function' || isCarrierCapableAc(p.ac))) {
       const cp = W.carrier.pos;
       const appSign = (p.pos[2] > cp[2] + 300 && p.vel[2] < 0) ? -1 : 1;
@@ -3559,7 +3559,7 @@ function stepResupply(W, p, dt) {
     const cPos = (W.carrier && W.carrier.alive) ? W.carrier.pos : null;
     const inCarrier = !!(cPos && Math.abs(p.pos[0] - cPos[0]) < 140 && Math.abs(p.pos[2] - cPos[2]) < 520);
     if (inCarrier && !p.carrierBolter && p.carrierTrapDone) { inBase = true; baseKind = 'CARRIER'; }
-    else if (W.mission === 8) {
+    else {
       const abPos = MISSION7.airbasePos;
       const inAirbase = Math.abs(p.pos[0] - abPos[0]) < MISSION7.airbaseHalfX && Math.abs(p.pos[2] - abPos[2]) < MISSION7.airbaseHalfZ;
       if (inAirbase) { inBase = true; baseKind = 'AIRBASE'; }

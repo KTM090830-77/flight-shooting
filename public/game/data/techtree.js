@@ -1403,7 +1403,12 @@ selAcOrder = function(mission) {
   if (mission === 5.5 && AIRCRAFT.f35c_nuke) return ['f35c_nuke'];
   if (mission === 5.6 && AIRCRAFT.bm335) return ['bm335'];
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) {
-    return _origSelAcOrderTechTree(mission);
+    const rawList = _origSelAcOrderTechTree(mission);
+    if (mission === 4 && typeof isCarrierCapableAc === 'function') {
+      const cOnly = rawList.filter((k) => isCarrierCapableAc(k));
+      return cOnly.length ? cOnly : ['f8e'];
+    }
+    return rawList;
   }
   const orderedKeys = [
     // 전 국가 역할군별 3세대 무료 기본 스타터 16종을 선두 배치
@@ -1434,8 +1439,10 @@ selAcOrder = function(mission) {
     if (node && node.bossKey && !TECH_TREE_STATE.unlockAll && typeof ACE_PLAYABLE !== 'undefined' && ACE_PLAYABLE[k]) {
       if (mission != null && !ACE_PLAYABLE[k].includes(mission)) continue;
     }
+    if (mission === 4 && typeof isCarrierCapableAc === 'function' && !isCarrierCapableAc(k)) continue;
     result.push(k);
   }
+  if (mission === 4) return result.length ? result : ['f8e'];
   return result.length ? result : ['f4e'];
 };
 

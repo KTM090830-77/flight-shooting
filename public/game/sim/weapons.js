@@ -6272,7 +6272,7 @@ function initMission3Fleet(W) {
     W.escorts.push(e);
   }
 
-  msg(W, `미션 4: 고래 사냥 작전 — 함재기 전용 출격! 맵(M) 남쪽 아군 항공모함에 착함해야 보급·수리가 가능합니다. ${ashmName(P.ac)}(Key 9)로 적 함대를 격파하세요!`, 8);
+  msg(W, `미션 4: 고래 사냥 작전 — 함재기 전용 출격! 맵(M) 남쪽 아군 항공모함 또는 섬 육상 활주로에 착륙하여 보급·수리가 가능합니다. ${ashmName(P.ac)}(Key 9)로 적 함대를 격파하세요!`, 8);
 }
 
 function stepMission3Fleet(W, dt) {
