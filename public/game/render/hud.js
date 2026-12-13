@@ -4848,10 +4848,9 @@ function renderFrame(ctx, W, view, frameDt) {
   else if (W.isMultiplayer && W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0) {
     const ex = W.mpDfmThreat.exec;
     const frac = clamp(1 - ex.t / Math.max(0.1, ex.dur), 0, 1);
-    // 반격 시전 FOV 다이내믹스: 초반 광각 풀백 -> 오버슈트 순간 스냅 펀치인 줌
-    FOCAL *= ex.isPsm
-      ? (frac < 0.45 ? (0.74 + frac * 0.12) : (0.80 + ((frac - 0.45) / 0.55) * 0.36))
-      : (frac < 0.45 ? (0.82 + frac * 0.10) : (0.87 + ((frac - 0.45) / 0.55) * 0.28));
+    const brakeDip = Math.sin(frac * Math.PI);
+    // 반격 시전 FOV: 급제동 순간 부드럽게 살짝 넓어졌다가(×0.88~0.90) 강제 CRA 줌(×1.12)으로 자연 연결
+    FOCAL *= (1.0 + 0.12 * frac) - (ex.isPsm ? 0.12 : 0.08) * brakeDip;
   }
   else if (W.isMultiplayer && W.mpDfmCountered && W.mpDfmCountered.t > 0) {
     const ct = W.mpDfmCountered;

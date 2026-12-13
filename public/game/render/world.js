@@ -193,42 +193,31 @@ function updateCamera(W, mode, dt, view) {
   if (mode === 'cockpit') {
     CAM.pos = V.madd(V.madd(P.pos, P.f, 4), P.u, 1.3);
   } else if (W.isMultiplayer && W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0 && !ly && !lp) {
-    // 내가 반격을 "할" 때 시네마틱 카메라 (참고: 에컴 어호 F-16 배럴 롤 반격 / PSM 코브라 반격)
-    // 1) 0~0.42: 윙팁 밀착 횡오빗(배럴롤) 또는 로우앵글 급후퇴(PSM) + 부드러운 뱅크 틸트
-    // 2) 0.42~0.74: 적기 오버슈트 휩팬(Whip-Pan) — 내 기체 하단 전경 + 지나가는 적기 상단 중앙 프레이밍
-    // 3) 0.74~1.00: 강제 CRA 6시 추격 시점(-23.5m, +5.4m)으로 매끄럽게 스냅 안착
+    // 내가 반격을 "할" 때 카메라: 내 꼬리 뒤를 계속 따라오면서 급제동 관성으로 기체가 렌즈 가까이 압축됐다가 강제 CRA로 자연스럽게 안착
     const ex = W.mpDfmThreat.exec;
     const frac = clamp(1 - ex.t / Math.max(0.1, ex.dur), 0, 1);
-    const atkPos = (ex.attacker && ex.attacker.alive && ex.attacker.pos) ? ex.attacker.pos : V.madd(P.pos, f, 360);
-    const settleT = frac > 0.74 ? clamp((frac - 0.74) / 0.26, 0, 1) : 0;
-    const settleEase = 1 - Math.pow(1 - settleT, 3);
-    let pullBack, sideSwing, upOff, bankTilt;
-    if (ex.isPsm) {
-      // PSM/VIFF: 초반 확 뒤로 빠지며 로우앵글로 적기가 머리 위를 스쳐가는 연출 -> 후방 안착
-      const peak = Math.sin(Math.min(1, frac / 0.74) * Math.PI);
-      pullBack = (26 + peak * 21) * (1 - settleEase) + 23.5 * settleEase;
-      sideSwing = (12.5 * Math.sin(frac * Math.PI)) * (1 - settleEase);
-      upOff = (1.5 + frac * 5.0 - peak * 2.8) * (1 - settleEase) + 5.4 * settleEase;
-      bankTilt = 0.22 * Math.sin(frac * Math.PI) * (1 - settleEase);
-    } else {
-      // 배럴 롤 / 시저스(F-16 스타일): 윙팁 바깥으로 감아 돌며 360° 입체감 + 적기 오버슈트 추적
-      const arc = Math.sin(frac * Math.PI);
-      pullBack = (24.5 + arc * 6.5) * (1 - settleEase) + 23.5 * settleEase;
-      sideSwing = (14.5 * Math.sin(frac * Math.PI * 1.08)) * (1 - settleEase);
-      upOff = (4.2 + 3.6 * Math.cos(frac * Math.PI * 1.8)) * (1 - settleEase) + 5.4 * settleEase;
-      bankTilt = 0.34 * Math.sin(frac * Math.PI * 1.15) * (1 - settleEase);
+    const brakePulse = Math.sin(frac * Math.PI); // 0 -> 1 -> 0 부드러운 급제동 관성 곡선
+    const settleEase = frac * frac * (3 - 2 * frac);
+    // 기본 추격(-32m) -> 급제동 시 관성으로 기체 가까이 압축(-18~20m) -> CRA 추격(-23.5m) 안착
+    const baseDist = 32.0 * (1 - settleEase) + 23.5 * settleEase;
+    const surgeClose = ex.isPsm ? (13.0 * brakePulse) : (10.0 * brakePulse);
+    const camDist = Math.max(16.5, baseDist - surgeClose);
+    const sideOff = (ex.isPsm ? 2.2 : 3.8) * brakePulse;
+    const upOff = (7.8 * (1 - settleEase) + 5.4 * settleEase) - (ex.isPsm ? 1.8 : 0.8) * brakePulse;
+
+    // 시선은 항상 내 진행 방향(f)을 유지하되, 적기가 내 전방으로 오버슈트했을 때만 부드럽게 0~20% 조준 보정 (절대 엉뚱한 곳으로 튀지 않음)
+    let df = f;
+    if (ex.attacker && ex.attacker.alive && ex.attacker.pos) {
+      const toAtk = V.norm(V.sub(ex.attacker.pos, P.pos));
+      if (V.dot(toAtk, f) > 0.35) {
+        const bias = 0.20 * settleEase;
+        df = V.norm(V.add(V.mul(f, 1 - bias), V.mul(toAtk, bias)));
+      }
     }
-    const camP = V.madd(V.madd(V.madd(P.pos, f, -pullBack), r, sideSwing), u, upOff);
-    // 휩팬 가중치: 오버슈트 순간(0.45~0.72) 적기 쪽으로 시선을 강하게 당겼다가 CRA 직전 정렬
-    const atkWeight = (frac < 0.42 ? (0.28 + frac * 0.65) : frac < 0.74 ? 0.56 : (0.56 - settleEase * 0.36));
-    const lookTarget = V.add(V.mul(P.pos, 1 - atkWeight), V.mul(atkPos, atkWeight));
-    const cf = V.norm(V.sub(lookTarget, camP));
-    const rawCr = V.norm(V.cross([0, 1, 0], cf)) || r;
-    const rawCu = V.cross(cf, rawCr);
-    // 시네마틱 뱅크 틸트 적용
-    const cr = V.norm(V.add(V.mul(rawCr, Math.cos(bankTilt)), V.mul(rawCu, Math.sin(bankTilt))));
-    const cu = V.cross(cf, cr);
-    CAM.pos = camP; CAM.f = cf; CAM.r = cr; CAM.u = cu;
+    const dr = V.norm(V.cross(u, df)) || r;
+    const du = V.cross(df, dr);
+    CAM.f = df; CAM.r = dr; CAM.u = du;
+    CAM.pos = V.madd(V.madd(V.madd(P.pos, df, -camDist), dr, sideOff), du, upOff);
   } else if (W.isMultiplayer && W.mpDfmCountered && W.mpDfmCountered.t > 0 && !ly && !lp) {
     // 내가 반격을 "당할" 때 시네마틱 카메라 (참고: 에컴 어호 Su-35S 코브라 카운터 피격)
     // 1) 0~0.44: 전방 측상방(+16m, +13m)에서 내 기체를 가로질러 뒤로 빠지는 적기를 정면 포착
