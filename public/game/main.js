@@ -1704,6 +1704,17 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Tab' && W && W.isMultiplayer && !briefing && typeof window.MP_NET !== 'undefined') {
     window.MP_NET.toggleScoreboard(true);
   }
+  // 전 유저 공용 병과별 빠른 무전 핑 ([T] 토글 -> [1~4] 즉시 전송)
+  if (!e.repeat && W && W.isMultiplayer && !briefing && typeof window.MP_NET !== 'undefined') {
+    if (e.code === 'KeyT' && typeof window.MP_NET.toggleRadioPingMenu === 'function') {
+      e.preventDefault(); window.MP_NET.toggleRadioPingMenu(); return;
+    }
+    if (W.mpPingMenuOpen && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code) && typeof window.MP_NET.sendRadioPing === 'function') {
+      e.preventDefault();
+      window.MP_NET.sendRadioPing(parseInt(e.code.slice(-1), 10) - 1);
+      return;
+    }
+  }
   // 공방전 AWACS 지휘관 역할 전환([F5]), 4대 지휘 스킬([F1]~[F4]), 편대 빠른명령([6]공대공/[7]공대지/[8]점령/[9]호위)
   if (!e.repeat && W && W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && !briefing && typeof window.MP_NET !== 'undefined') {
     if (e.code === 'F5' && typeof window.MP_NET.toggleAwacsRole === 'function') {
@@ -2722,6 +2733,28 @@ canvas.addEventListener('mousedown', (e) => {
     if (e.button === 0) {
       const pt = mapToWorld(W, view, mx, my);
       const P = W.player;
+      // AWACS 전술 지휘관 맵 좌클릭: 좌측 편대/명령 카드 클릭 또는 맵 위 적기 직접 클릭으로 HVT 지정!
+      if (W.isMultiplayer && W.mpIsAwacs && typeof window.MP_NET !== 'undefined') {
+        const hits = Array.isArray(W._awacsMapHits) ? W._awacsMapHits : [];
+        for (const h of hits) {
+          if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) {
+            if (h.act === 'selSquad') { W.mpAwacsSelSquadIdx = h.idx; beep(760, 0.04, 0.03); }
+            else if (h.act === 'order') { window.MP_NET.sendAwacsSquadOrder(h.orderKey); beep(860, 0.05, 0.04); }
+            else if (h.act === 'skill') { window.MP_NET.triggerAwacsSkill(h.skillKey); beep(820, 0.05, 0.04); }
+            return;
+          }
+        }
+        let nearE = null, bestD = 3200 / (view.mapZoom || 1);
+        for (const en of (W.escorts || [])) {
+          if (!en.alive) continue;
+          const de = Math.hypot(en.pos[0] - pt[0], en.pos[2] - pt[2]);
+          if (de < bestD) { bestD = de; nearE = en; }
+        }
+        if (nearE && typeof window.MP_NET.designateHvtById === 'function') {
+          window.MP_NET.designateHvtById(nearE.peerId || nearE.id, nearE.callsign || nearE.code || 'HOSTILE');
+          return;
+        }
+      }
       if (P.hasSdb && (typeof isSlotWeaponActive === 'function' ? isSlotWeaponActive(P, 5, 'SDB') : P.wsel === 5)) {
         if (!P.sdbPts) P.sdbPts = [];
         const zoom = view.mapZoom || 1;
@@ -2760,6 +2793,11 @@ canvas.addEventListener('mousedown', (e) => {
         }
       }
     } else if (e.button === 2) {
+      if (W.isMultiplayer && W.mpIsAwacs && typeof window.MP_NET !== 'undefined' && typeof window.MP_NET.sendMapWaypointPing === 'function') {
+        const wp = mapToWorld(W, view, mx, my);
+        window.MP_NET.sendMapWaypointPing(wp[0], wp[2]);
+        return;
+      }
       if (!view.mapZoom || view.mapZoom === 1) {
         view.mapCenter = mapToWorld(W, view, mx, my);
         view.mapZoom = 10;
@@ -2990,7 +3028,7 @@ window.enterMultiplayerFlight = function (mpWorld) {
   sel.m5DropOpen = false;
   story.active = false;
   view.paused = false;
-  view.map = false;
+  view.map = !!(mpWorld && mpWorld.mpIsAwacs);
   setWorld(mpWorld);
   thr = W.player.thr;
   CAM.init = false;

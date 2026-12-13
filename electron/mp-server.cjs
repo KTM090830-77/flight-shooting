@@ -1865,6 +1865,9 @@ function createMultiplayerEngine(engineOpts = {}) {
           asmActive: !!p.asmActive,
           asmGates: p.asmGates || 0,
           ewJamming: !!p.ewJamming,
+          ewMode: p.ewMode || 'ESM',
+          chaffSeq: p.chaffSeq || 0,
+          dfmCounter: p.dfmCounter || null,
           dfmTargetId: p.dfmTargetId || null,
           rg: p.rg || null,
           kills: p.kills || 0,
@@ -2461,6 +2464,15 @@ function createMultiplayerEngine(engineOpts = {}) {
           peer.asmActive = !!msg.asmActive;
           peer.asmGates = clamp(msg.asmGates || 0, 0, 5);
           peer.ewJamming = !!msg.ewJamming;
+          peer.ewMode = (msg.ewMode === 'SPOT' || msg.ewMode === 'BARRAGE') ? msg.ewMode : 'ESM';
+          if (typeof msg.chaffSeq === 'number') peer.chaffSeq = clamp(Math.floor(msg.chaffSeq), 0, 1e9);
+          if (msg.dfmCounter && typeof msg.dfmCounter === 'object') {
+            peer.dfmCounter = {
+              seq: clamp(Math.floor(msg.dfmCounter.seq || 0), 0, 1e9),
+              kind: cleanStr(msg.dfmCounter.kind, 20, 'BARREL'),
+              isPsm: !!msg.dfmCounter.isPsm,
+            };
+          }
           peer.dfmTargetId = msg.dfmTargetId ? cleanStr(msg.dfmTargetId, 24, '') : null;
           if (!prevAsmActive && peer.asmActive && room.rules.mode === 'CAPITAL_CONQUEST' && room.match && room.match.conquest) {
             const c = room.match.conquest;
@@ -3087,6 +3099,70 @@ function createMultiplayerEngine(engineOpts = {}) {
             tally,
           });
           broadcastRoom(room, serializeRoomState(room));
+          break;
+        }
+
+        case 'host:world_sync': {
+          // 호스트 권위 경량 동기화 (최대 10Hz 스로틀로 서버 렉 제로 유지 — AI 봇 · 공중급유기 · AWACS 위치/상태)
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || room.hostId !== peer.id) return;
+          const nowMs = Date.now();
+          if (room._lastHostSyncMs && nowMs - room._lastHostSyncMs < 95) return;
+          room._lastHostSyncMs = nowMs;
+          const bots = Array.isArray(msg.bots) ? msg.bots.slice(0, 16) : [];
+          const payload = {
+            type: 'host:world_sync',
+            t: nowMs,
+            bots,
+            tanker: msg.tanker || null,
+            awacs: msg.awacs || null,
+          };
+          for (const pl of room.players.values()) {
+            if (pl.id !== peer.id && pl.connected) {
+              const s = socketsByPeer.get(pl.id);
+              if (s) sendJson(s, payload);
+            }
+          }
+          break;
+        }
+
+        case 'mp:ping': {
+          // 전 유저 공용 병과별 빠른 무전 핑 & AWACS 맵 웨이포인트 핑 (아군 팀 전원에게 브로드캐스트)
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING') return;
+          const team = peer.team || 'BLUE';
+          const payload = {
+            type: 'mp:ping',
+            peerId: peer.id,
+            callsign: peer.callsign,
+            team,
+            role: resolveAircraftRole(peer.aircraft),
+            kind: cleanStr(msg.kind, 24, 'PING'),
+            text: cleanStr(msg.text, 90, '지원 요청!'),
+            pos: Array.isArray(msg.pos) && msg.pos.length === 3 ? msg.pos.map((n) => Math.round(clamp(n, -250000, 250000))) : (peer.pos ? peer.pos.slice() : [0, 2000, 0]),
+            t: Date.now(),
+          };
+          for (const pl of room.players.values()) {
+            if (pl.connected && (room.rules.mode === 'FFA' ? pl.id === peer.id : pl.team === team)) {
+              const s = socketsByPeer.get(pl.id);
+              if (s) sendJson(s, payload);
+            }
+          }
+          break;
+        }
+
+        case 'conquest:hvt_kill': {
+          // 서버 권위 HVT(+300pt) / AWACS(+500pt) 격추 보너스 정산
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !room.match) return;
+          const bonus = msg.isAwacs ? 500 : 300;
+          peer.score = (peer.score || 0) + bonus;
+          broadcastRoom(room, {
+            type: 'conquest:alert',
+            kind: 'HVT_DOWN',
+            team: peer.team,
+            text: `★ ${peer.callsign} — ${msg.isAwacs ? '적 AWACS [HVT]' : '고가치 목표(HVT)'} 격추! (+${bonus} PT)`,
+          });
           break;
         }
 

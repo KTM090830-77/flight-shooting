@@ -988,6 +988,10 @@
     w.mpSquadrons = (MP_STATE.room && MP_STATE.room.squadrons && MP_STATE.room.squadrons[w.mpTeam || 'BLUE']) || [];
     w.mpAwacsSelSquadIdx = 0;
     w.mpSquadOrders = {}; // squadId -> { orderKey, text, t }
+    w.mpPings = [];       // [{ callsign, role, kind, text, pos, t }]
+    w.mpPingMenuOpen = false;
+    // AWACS 지휘관은 출격 시 자동으로 전술 지휘 지도 화면 활성화!
+    if (w.mpIsAwacs && typeof view !== 'undefined' && view) view.map = true;
     if (w.mpIsAwacs && w.player) {
       // AWACS 지휘관으로 선출된 유저는 일반 기체 사용 불가 -> AWACS 고정 탑승(후방 원거리 관전 궤도 스폰, 공격 무장 비활성)
       w.player.isAwacsPlayer = true;
@@ -1651,6 +1655,69 @@
         break;
       }
 
+      case 'host:world_sync': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        const isHost = !!(MP_STATE.room && MP_STATE.room.hostId === MP_STATE.peerId);
+        if (isHost) return;
+        // 호스트 권위 스냅샷 적용: AI 봇 · 공중급유기 · AWACS 위치/상태 정밀 동기화
+        if (Array.isArray(msg.bots)) {
+          for (const sb of msg.bots) {
+            const bot = (W.escorts || []).find((e) => e.isMpBot && e.mpBotSlot === sb.slot && e.mpBotTeam === sb.team);
+            if (bot && Array.isArray(sb.pos)) {
+              bot.pos[0] += (sb.pos[0] - bot.pos[0]) * 0.45;
+              bot.pos[1] += (sb.pos[1] - bot.pos[1]) * 0.45;
+              bot.pos[2] += (sb.pos[2] - bot.pos[2]) * 0.45;
+              if (Array.isArray(sb.vel)) bot.vel = sb.vel.slice();
+              if (Array.isArray(sb.fwd)) bot.f = sb.fwd.slice();
+              bot.hp = sb.hp != null ? sb.hp : bot.hp;
+              bot.alive = !!sb.alive;
+              bot.asmActive = !!sb.asmActive;
+            }
+          }
+        }
+        if (msg.tanker && W.mpTanker) {
+          W.mpTanker.alive = !!msg.tanker.alive;
+          W.mpTanker.respawnT = msg.tanker.respawnT || 0;
+          if (Array.isArray(msg.tanker.pos)) W.mpTanker.pos = msg.tanker.pos.slice();
+          if (Array.isArray(msg.tanker.fwd)) W.mpTanker.f = msg.tanker.fwd.slice();
+        }
+        if (msg.awacs && W.mpAwacs) {
+          for (const side of ['BLUE', 'RED']) {
+            const sa = msg.awacs[side];
+            const la = W.mpAwacs[side];
+            if (sa && la && !(side === W.mpTeam && W.mpIsAwacs)) {
+              la.deployed = !!sa.deployed;
+              la.alive = !!sa.alive;
+              la.phase = sa.phase || la.phase;
+              la.t = sa.t || 0;
+              if (Array.isArray(sa.pos)) la.pos = sa.pos.slice();
+              if (Array.isArray(sa.fwd)) la.f = sa.fwd.slice();
+            }
+          }
+        }
+        break;
+      }
+
+      case 'mp:ping': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (!W.mpPings) W.mpPings = [];
+        W.mpPings.push({
+          peerId: msg.peerId,
+          callsign: msg.callsign || 'ALLY',
+          role: msg.role || 'FIGHTER',
+          kind: msg.kind || 'PING',
+          text: msg.text || '지원 요청!',
+          pos: Array.isArray(msg.pos) ? msg.pos.slice() : [0, 2000, 0],
+          t: W.t + 10.0,
+        });
+        if (W.mpPings.length > 8) W.mpPings.shift();
+        if (typeof call === 'function') call(W, `📻 [${msg.callsign}] ${msg.text}`, msg.kind === 'AWACS_WP' ? '#38f2ff' : '#ffd875');
+        if (typeof beep === 'function') beep(msg.kind === 'AWACS_WP' ? 920 : 740, 0.06, 0.04);
+        break;
+      }
+
       case 'awacs:squad_order': {
         const W = getActiveWorld();
         if (W && W.isMultiplayer && msg.team === (W.mpTeam || 'BLUE')) {
@@ -1808,6 +1875,28 @@
         ent.u = V.cross(ent.f, ent.r);
         ent.rg = snap.rg;
         ent.ab = snap.ab;
+        ent.ewMode = snap.ewMode || 'ESM';
+        // PvP 전자전(EW) 동기화: 적 유저가 SPOT/BARRAGE 재밍 시 우리 레이더에 실제 노이즈·RPVGO 적용
+        if (rec.hostile && W.player && W.player.alive && (snap.ewMode === 'SPOT' || snap.ewMode === 'BARRAGE')) {
+          const relJ = V.sub(W.player.pos, ent.pos);
+          const dJ = V.len(relJ);
+          const maxJR = snap.ewMode === 'SPOT' ? 36000 : 16000;
+          const inCone = snap.ewMode === 'BARRAGE' || V.angle(relJ, ent.f || [0, 0, 1]) < 18 * D2R;
+          if (dJ > 1600 && dJ < maxJR && inCone) {
+            const strJ = (snap.ewMode === 'SPOT' ? 0.88 : 0.52) * clamp(1 - dJ / maxJR, 0.15, 1.0);
+            W.player._radarJamLevel = Math.min(1.0, Math.max(W.player._radarJamLevel || 0, strJ));
+          }
+        }
+        // PvP 채프/플레어 사출 동기화
+        if (snap.chaffSeq && snap.chaffSeq > (ent._lastChaffSeq || 0)) {
+          ent._lastChaffSeq = snap.chaffSeq;
+          if (typeof dropCM === 'function') dropCM(W, ent, 2);
+        }
+        // PvP DFM 카운터 연출 동기화
+        if (snap.dfmCounter && snap.dfmCounter.seq > (ent._lastCounterSeq || 0)) {
+          ent._lastCounterSeq = snap.dfmCounter.seq;
+          if (W.fx) W.fx.push({ type: 'sigVapor', pos: ent.pos.slice(), t: 0, dur: 0.9, r0: 6, r1: 32 });
+        }
         // Generate contrail/trail points smoothly
         if (!Array.isArray(ent.trail)) ent.trail = [];
         ent._mpTrailT = (ent._mpTrailT || 0) + dt;
@@ -1850,7 +1939,12 @@
           lockTargetId,
           asmActive: !!(W.mpAsmState && W.mpAsmState.active),
           asmGates: (W.mpAsmState && W.mpAsmState.active) ? (W.mpAsmState.gatesPassed || 1) : 0,
-          ewJamming: !!(P.jamT > 0),
+          ewJamming: !!(P.jamT > 0 || P.ewMode === 'SPOT' || P.ewMode === 'BARRAGE'),
+          ewMode: P.ewMode || 'ESM',
+          chaffSeq: P._mpChaffSeq || (P.st ? (1000 - (P.st.cm || 0)) : 0),
+          dfmCounter: (W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0)
+            ? { seq: W.mpDfmThreat.exec.seq || 1, kind: W.mpDfmThreat.exec.kind || 'BARREL', isPsm: !!W.mpDfmThreat.exec.isPsm }
+            : null,
           dfmTargetId: dfmPeerId,
           rg: rgPayload,
         });
@@ -1888,6 +1982,35 @@
     // 4) 멀티플레이 공중급유기 랑데부·충돌·리스폰 + 레이더 사이트 활주로 재무장/재급유 + 공방전 AWACS 스킬/전개 스텝
     stepMpTankerAndRunway(W, dt);
     stepMpAwacs(W, dt);
+    if (Array.isArray(W.mpPings) && W.mpPings.length) {
+      W.mpPings = W.mpPings.filter((pg) => pg.t > W.t);
+    }
+    // 5) 호스트 권위 8Hz 경량 월드 동기화 (AI 봇 · 공중급유기 · AWACS) — 서버 렉 제로
+    const isHostNow = !!(MP_STATE.room && MP_STATE.room.hostId === MP_STATE.peerId);
+    if (isHostNow && now - (MP_STATE._lastHostWorldSyncT || 0) >= 125) {
+      MP_STATE._lastHostWorldSyncT = now;
+      const bots = (W.escorts || []).filter((e) => e.isMpBot).slice(0, 16).map((b) => ({
+        slot: b.mpBotSlot,
+        team: b.mpBotTeam,
+        pos: b.pos.map((n) => Math.round(n)),
+        vel: b.vel.map((n) => Math.round(n)),
+        fwd: b.f.map((n) => +n.toFixed(3)),
+        hp: Math.round(b.hp || 0),
+        alive: !!b.alive,
+        asmActive: !!b.asmActive,
+      }));
+      const tk = W.mpTanker ? {
+        alive: !!W.mpTanker.alive,
+        respawnT: +(W.mpTanker.respawnT || 0).toFixed(1),
+        pos: W.mpTanker.pos.map((n) => Math.round(n)),
+        fwd: W.mpTanker.f.map((n) => +n.toFixed(3)),
+      } : null;
+      const awSnap = W.mpAwacs ? {
+        BLUE: { deployed: !!W.mpAwacs.BLUE.deployed, alive: !!W.mpAwacs.BLUE.alive, phase: W.mpAwacs.BLUE.phase || 'STANDOFF', t: +(W.mpAwacs.BLUE.t || 0).toFixed(1), pos: W.mpAwacs.BLUE.pos.map((n) => Math.round(n)), fwd: (W.mpAwacs.BLUE.f || [1, 0, 0]).map((n) => +n.toFixed(3)) },
+        RED:  { deployed: !!W.mpAwacs.RED.deployed,  alive: !!W.mpAwacs.RED.alive,  phase: W.mpAwacs.RED.phase || 'STANDOFF',  t: +(W.mpAwacs.RED.t || 0).toFixed(1),  pos: W.mpAwacs.RED.pos.map((n) => Math.round(n)),  fwd: (W.mpAwacs.RED.f || [-1, 0, 0]).map((n) => +n.toFixed(3)) },
+      } : null;
+      sendWs({ type: 'host:world_sync', bots, tanker: tk, awacs: awSnap });
+    }
   }
 
   function refillAllPlayerWeapons(W, P) {
@@ -2313,6 +2436,89 @@
     if (typeof call === 'function') call(W, `📡 지령 대상 편대: ${sq.name} (★${sq.leaderCallsign}) ${modeTag}`, '#58e8ff');
   }
 
+  // 전 유저 공용 병과별 빠른 무전 핑 테이블 ([T] 키로 열기 -> [1~4] 즉시 전송)
+  const MP_ROLE_PINGS = {
+    FIGHTER: [
+      { kind: 'COVER',   text: '적기 교전 중 — 엄호 요청!' },
+      { kind: 'BVR',     text: 'BVR 락온 완료 · 요격 진입!' },
+      { kind: 'REFUEL',  text: '연료 부족 — 공중급유기 귀환 중' },
+      { kind: 'AWACS',   text: '적 AWACS 발견! 요격 지원 요망!' },
+    ],
+    MULTIROLE: [
+      { kind: 'CAPTURE', text: '중앙 레이더 점령 지원 진입!' },
+      { kind: 'SEAD',    text: '공대지·방공망(SEAD) 타격 돌입!' },
+      { kind: 'REARM',   text: '레이더 활주로 재무장 귀환 중' },
+      { kind: 'COVER',   text: '교전 중 — 편대 엄호 요청!' },
+    ],
+    ATTACK: [
+      { kind: 'ASM',     text: '⚡ ASM 본진 고속 침투 개시! 엄호 요망!' },
+      { kind: 'SAM',     text: '적 방공망(SAM) 제압 요청!' },
+      { kind: 'REARM',   text: '폭탄 소진 — 활주로 재보급 귀환 중' },
+      { kind: 'COVER',   text: '적 요격기 접근 — 긴급 호위 요청!' },
+    ],
+    SPECIAL: [
+      { kind: 'EW',      text: '📡 적 레이더·방공망 재밍 전개 중!' },
+      { kind: 'AWACS',   text: '적 AWACS 고속 요격 돌입!' },
+      { kind: 'COVER',   text: '특수기 호위 요청!' },
+      { kind: 'REFUEL',  text: '연료·무장 재보급 귀환 중' },
+    ],
+    AWACS: [
+      { kind: 'CAPTURE', text: '전군 중앙 레이더 공역 집결!' },
+      { kind: 'HVT',     text: '지정된 HVT 최우선 격추!' },
+      { kind: 'ESCORT',  text: 'AWACS 전장 진입 — 즉시 호위 요망!' },
+      { kind: 'ASM',     text: '스트라이크 윈도우 개방 — 본진 총공격(ASM)!' },
+    ],
+  };
+
+  function getMyPingRoleKey(W) {
+    if (W && W.mpIsAwacs) return 'AWACS';
+    const k = (W && W.player && W.player.ac && W.player.ac.key) || MP_STATE.selectedAc || 'f16';
+    if (['mig31', 'mig31k', 'f14d', 'pakdp', 'ea18g', 'j16d', 'tornado_ecr', 'f35c_nuke', 'ac130'].includes(k)) return 'SPECIAL';
+    const r = getRoleMetaForAc(k);
+    if (r === 'ATTACK' || r === 'BOMBER' || r === 'LINDWURM') return 'ATTACK';
+    if (r === 'MULTIROLE') return 'MULTIROLE';
+    return 'FIGHTER';
+  }
+
+  function getMyRolePingsLocal(W) {
+    return MP_ROLE_PINGS[getMyPingRoleKey(W)] || MP_ROLE_PINGS.FIGHTER;
+  }
+
+  function toggleRadioPingMenuLocal() {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer) return;
+    W.mpPingMenuOpen = !W.mpPingMenuOpen;
+  }
+
+  function sendRadioPingLocal(idx) {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer) return;
+    const list = getMyRolePingsLocal(W);
+    const item = list[clamp(idx | 0, 0, list.length - 1)];
+    if (!item) return;
+    W.mpPingMenuOpen = false;
+    const P = W.player;
+    const payload = {
+      type: 'mp:ping',
+      kind: item.kind,
+      text: item.text,
+      pos: (P && P.pos) ? P.pos.map((n) => Math.round(n)) : [0, 2000, 0],
+    };
+    if (MP_STATE.connected) sendWs(payload);
+  }
+
+  function sendMapWaypointPingLocal(wx, wz) {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer) return;
+    const payload = {
+      type: 'mp:ping',
+      kind: 'AWACS_WP',
+      text: `📍 AWACS 지정 웨이포인트 (${Math.round(wx / 1000)}km, ${Math.round(wz / 1000)}km)`,
+      pos: [Math.round(wx), 2500, Math.round(wz)],
+    };
+    if (MP_STATE.connected) sendWs(payload);
+  }
+
   function toggleAwacsRoleLocal() {
     const W = getActiveWorld();
     if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') return;
@@ -2334,6 +2540,20 @@
     triggerAwacsSkill: triggerAwacsSkillLocal,
     sendAwacsSquadOrder: sendAwacsSquadOrderLocal,
     cycleAwacsTargetSquad: cycleAwacsTargetSquadLocal,
+    getMyRolePings: getMyRolePingsLocal,
+    toggleRadioPingMenu: toggleRadioPingMenuLocal,
+    sendRadioPing: sendRadioPingLocal,
+    sendMapWaypointPing: sendMapWaypointPingLocal,
+    designateHvtById(targetId, targetName) {
+      const W = getActiveWorld();
+      if (!W || !W.isMultiplayer || !W.mpIsAwacs) return;
+      const cd = W.mpAwacsCd || (W.mpAwacsCd = { hvt: 0, resupply: 0, dlBoost: 0 });
+      if (cd.hvt > 0) { if (typeof msg === 'function') msg(W, `HVT 쿨다운: ${Math.ceil(cd.hvt)}초`, 1.8); return; }
+      cd.hvt = 45.0;
+      const payload = { type: 'awacs:skill', skill: 'HVT', team: W.mpTeam || 'BLUE', targetId, targetName: targetName || 'HOSTILE' };
+      if (MP_STATE.connected) sendWs(payload);
+      applyAwacsSkillEvent(W, payload);
+    },
     sendWeaponFire(payload) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;
       MP_STATE.eventSeq++;
@@ -3674,11 +3894,43 @@
               </div>
             </div>
 
-            ${room.status === 'COUNTDOWN' ? `
-              <div class="mp-toast" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <span>⏱ ${isConquest ? '내부 전략 수립 카운트다운' : '출격 카운트다운'}: <b>${(room.countdownT || 0).toFixed(1)}초</b> — 편대장·AWACS 작전 협의 후 자동 출격!</span>
-                ${isHost && isConquest ? '<button class="mp-btn primary" data-act="skipStrategy" style="padding:3px 9px;font-size:11px;">즉시 출격</button>' : ''}
-              </div>` : ''}
+            ${room.status === 'COUNTDOWN' ? (() => {
+              const myR = MP_STATE.isAwacs ? 'AWACS' : getRoleMetaForAc(MP_STATE.selectedAc);
+              const guides = {
+                AWACS: [
+                  '1) 출격 시 상시 전술 지휘 지도 활성 — 맵 적기 좌클릭(HVT) · 우클릭(웨이포인트 핑)',
+                  '2) [F3] 편대 선택 → [6]공대공 · [7]공대지 · [8]점령 · [9]AWACS호위(자동 급강하 진입)',
+                  '3) [F4] DL 강화 시 직접 급강하 돌입 후 60초간 수동 조종 가능 (아군 DL 규격 확인!)',
+                ],
+                FIGHTER: [
+                  '1) 공중 피해 120% · [DFM] 근접 추격 및 반격(강제 CRA)으로 적 제공기·요격기 제압',
+                  '2) EW 3모드(ESM/Barrage/Spot) 전환 및 아군 DL-CEC 정밀 BVR 사격 적극 활용',
+                  '3) AB 연료 페널티 주의 — 후방 공중급유기 랑데부(충돌 주의) · [T] 무전 핑 활용',
+                ],
+                MULTIROLE: [
+                  '1) 공중·지상 100% · DFM/ASM 양용 — 중앙 레이더 점령 후 본진 S자 ASM 침투',
+                  '2) 중앙 레이더 사이트 옆 보급 활주로 착륙 시 3.5초 만에 전 무장·연료 복구',
+                  '3) [T] 병과 빠른 무전 핑으로 AWACS·편대원과 점령/SEAD 타격 호흡 맞추기',
+                ],
+                ATTACK: [
+                  '1) 지상 피해 120~220% · 중앙 레이더 점령 시 150초 스트라이크 윈도우 개방!',
+                  '2) 초저공 S자 ASM 게이트 통과마다 강제 증속 — 채프+55m 멀티패스로 방공망 돌파',
+                  '3) [T] 무전 핑으로 아군 전투기에게 ASM 엄호 요청 및 폭탄 소진 시 활주로 재무장',
+                ],
+              };
+              const gLines = guides[myR] || guides[(myR === 'BOMBER' || myR === 'LINDWURM') ? 'ATTACK' : 'FIGHTER'];
+              return `
+                <div class="mp-toast" style="display:flex;flex-direction:column;gap:5px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <span>⏱ ${isConquest ? '내부 전략 수립 카운트다운' : '출격 카운트다운'}: <b>${(room.countdownT || 0).toFixed(1)}초</b> — 편대장·AWACS 작전 협의 후 자동 출격!</span>
+                    ${isHost && isConquest ? '<button class="mp-btn primary" data-act="skipStrategy" style="padding:3px 9px;font-size:11px;">즉시 출격</button>' : ''}
+                  </div>
+                  <div style="font-size:10.5px;color:#bfefff;background:rgba(8,22,34,0.75);padding:5px 8px;border-radius:4px;border-left:2px solid #38f2ff;line-height:1.45;">
+                    <b style="color:#ffd875;">📋 내 역할(${myR}) 3줄 핵심 가이드:</b><br/>
+                    ${gLines.map((ln) => escHtml(ln)).join('<br/>')}
+                  </div>
+                </div>`;
+            })() : ''}
             ${balBannerHtml}
 
             ${isHost ? `

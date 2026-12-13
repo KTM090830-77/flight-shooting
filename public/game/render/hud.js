@@ -911,6 +911,59 @@ function drawMap(ctx, W, view) {
     ctx.beginPath(); ctx.moveTo(rx0, ry0); ctx.lineTo(rx1, ry1); ctx.stroke();
     txt(ctx, '🛠 보급 활주로', rx0 + 8, (ry0 + ry1) * 0.5, '#9ce8ff', 'left', 9);
   }
+  // 멀티플레이 팀 무전 핑 & AWACS 웨이포인트 핑 표시
+  if (W.isMultiplayer && Array.isArray(W.mpPings)) {
+    for (const pg of W.mpPings) {
+      if (pg.t <= W.t || !pg.pos) continue;
+      const [gx, gy] = toMap(pg.pos[0], pg.pos[2]);
+      const pulse = 8 + Math.sin(W.t * 8) * 3;
+      const pCol = pg.kind === 'AWACS_WP' ? '#38f2ff' : '#ffd875';
+      ctx.strokeStyle = pCol; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(gx, gy, pulse, 0, Math.PI * 2); ctx.stroke();
+      txt(ctx, `📻 ${pg.callsign}: ${pg.text}`, gx, gy - pulse - 5, pCol, 'center', 9.5);
+    }
+  }
+  // AWACS 전술 지휘관 전용 좌측 클릭 패널 (4기 편대 선택 + 4종 빠른명령 + 스킬 버튼)
+  W._awacsMapHits = [];
+  if (W.isMultiplayer && W.mpIsAwacs) {
+    const px = 16, pw = 238;
+    let py2 = 66;
+    drawChamferBox(ctx, px, py2, pw, 28, 'rgba(8,28,44,0.92)', '#38f2ff', 5, 1.4);
+    txtFit(ctx, '📡 AWACS 지휘관 · 좌클릭 HVT · 우클릭 핑', px + pw / 2, py2 + 18, pw - 12, '#8ef5ff', 'center', 10, 8);
+    py2 += 34;
+    const squads = Array.isArray(W.mpSquadrons) ? W.mpSquadrons : [];
+    squads.forEach((sq, si) => {
+      const selSq = (W.mpAwacsSelSquadIdx || 0) === si;
+      drawChamferBox(ctx, px, py2, pw, 36, selSq ? 'rgba(18,56,78,0.94)' : 'rgba(10,20,30,0.85)', selSq ? '#ffd24a' : 'rgba(88,200,255,0.4)', 5, selSq ? 1.8 : 1);
+      txtFit(ctx, `${selSq ? '▶ ' : ''}${sq.name} (★${sq.leaderCallsign}${sq.leaderIsAi ? ' AI' : ''})`, px + 8, py2 + 14, pw - 16, selSq ? '#ffd24a' : '#cdeeff', 'left', 10.5, 8);
+      txtFit(ctx, sq.members.map((m) => String(m.aircraft || '').toUpperCase()).join(' · '), px + 8, py2 + 28, pw - 16, '#8bb8cc', 'left', 9, 7);
+      W._awacsMapHits.push({ x: px, y: py2, w: pw, h: 36, act: 'selSquad', idx: si });
+      py2 += 40;
+    });
+    const qOrders = [
+      { k: 'A2A', lbl: '[6] 공대공 교전 명령', col: '#38e8ff' },
+      { k: 'A2G', lbl: '[7] 공대지 타격 명령', col: '#f59e0b' },
+      { k: 'CAPTURE', lbl: '[8] 중앙 레이더 점령', col: '#7dff8a' },
+      { k: 'ESCORT_AWACS', lbl: '[9] AWACS 호위(자동 전장진입)', col: '#ff70d8' },
+    ];
+    for (const qo of qOrders) {
+      drawChamferBox(ctx, px, py2, pw, 26, 'rgba(12,26,38,0.9)', qo.col, 4, 1.2);
+      txtFit(ctx, qo.lbl, px + pw / 2, py2 + 17, pw - 14, qo.col, 'center', 10, 8);
+      W._awacsMapHits.push({ x: px, y: py2, w: pw, h: 26, act: 'order', orderKey: qo.k });
+      py2 += 30;
+    }
+    const cdM = W.mpAwacsCd || { hvt: 0, resupply: 0, dlBoost: 0 };
+    const skBtns = [
+      { k: 'RESUPPLY', lbl: `[F2] 전군 무장 재보급 ${cdM.resupply > 0 ? Math.ceil(cdM.resupply) + 's' : 'OK'}`, col: '#54f0a0' },
+      { k: 'DL_BOOST', lbl: `[F4] DL 강화(급강하) ${cdM.dlBoost > 0 ? Math.ceil(cdM.dlBoost) + 's' : 'OK'}`, col: '#38f2ff' },
+    ];
+    for (const sb of skBtns) {
+      drawChamferBox(ctx, px, py2, pw, 26, 'rgba(10,32,36,0.92)', sb.col, 4, 1.3);
+      txtFit(ctx, sb.lbl, px + pw / 2, py2 + 17, pw - 14, sb.col, 'center', 10, 8);
+      W._awacsMapHits.push({ x: px, y: py2, w: pw, h: 26, act: 'skill', skillKey: sb.k });
+      py2 += 30;
+    }
+  }
   const fdir = V.norm([P.f[0], 0, P.f[2]]) || [0, 0, 1];
   ctx.strokeStyle = '#5cf'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + fdir[0] * 14, py - fdir[2] * 14); ctx.stroke();
   ctx.fillStyle = '#5cf'; ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill();
@@ -4951,6 +5004,16 @@ function drawMpLogisticsAndAwacsHud(ctx, W) {
     const bw = 460, bx = (VW - bw) / 2, by = 82;
     drawChamferBox(ctx, bx, by, bw, 28, 'rgba(10,24,42,0.9)', '#38f2ff', 6, 1.4);
     txtFit(ctx, `⚡ AWACS 지령 [${W.mpDirectOrder.targetName}]: ${W.mpDirectOrder.text}`, VW / 2, by + 18, bw - 20, '#8ef5ff', 'center', 11, 9);
+  }
+  // 4-B) 전 유저 공용 병과별 빠른 무전 핑 메뉴 ([T] 토글 -> [1~4] 즉시 전송)
+  if (W.mpPingMenuOpen && typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.getMyRolePings === 'function') {
+    const pList = window.MP_NET.getMyRolePings(W);
+    const mw = 310, mh = 26 + pList.length * 24, mx = 18, my = Math.max(120, VH * 0.42);
+    drawChamferBox(ctx, mx, my, mw, mh, 'rgba(8,20,32,0.93)', '#ffd875', 6, 1.5);
+    txt(ctx, '📻 병과 빠른 무전 핑 [1~4 선택 · T 닫기]', mx + 10, my + 17, '#ffd875', 'left', 10.5);
+    pList.forEach((it, idx) => {
+      txtFit(ctx, `[${idx + 1}] ${it.text}`, mx + 12, my + 38 + idx * 24, mw - 24, '#e6f6ff', 'left', 10.5, 8);
+    });
   }
   // 5) 공방전 AWACS 지휘관 스킬 바 (하단 중앙)
   if (W.mpMode === 'CAPITAL_CONQUEST') {
