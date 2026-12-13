@@ -2654,8 +2654,10 @@ function stepAntiKiteLeash(W, e, tgt, rel, d, dt) {
   const align = V.dot(velDir, toTgt);
   const closingRate = -rangeRate(e.pos, e.vel, tgt.pos, tgt.vel);
   const defending = !!(e.def && W.t >= e.def.react);
-  // 80° 드래그·사선 이탈까지 포함해 멀어지는 패턴을 정확히 포착
-  const flyingCold = align < 0.10 && closingRate < -10;
+  // 플레이어가 비슷한/약간 빠른 속도로 추격 중(closingRate >= -10)이어도 적이 기수를 반대쪽으로 두고 도주(align < -0.20)하면 즉시 포착!
+  const runningAway = align < -0.20;
+  const draggingAway = align < 0.12 && closingRate < -5;
+  const flyingCold = runningAway || draggingAway;
 
   if (flyingCold && !defending) {
     e.coldStreakT += dt;
@@ -2667,16 +2669,17 @@ function stepAntiKiteLeash(W, e, tgt, rel, d, dt) {
 
   const hasBvrMsl = (((e.st && e.st.aim120) || 0) + ((e.st && e.st.aim7) || 0)) > 0;
   const isSoloOrAce = !!(e.ace || (e.apex && e.apex.role === 'SOLO'));
-  const maxLeashD = e.isMpBot ? 13000 : (!hasBvrMsl ? 8500 : (isSoloOrAce ? 15000 : 21000));
+  const maxLeashD = e.isMpBot ? 10500 : (!hasBvrMsl ? 7500 : (isSoloOrAce ? 13500 : 18000));
 
   const shouldTrigger = (
-    e.coldStreakT >= (e.isMpBot ? 5.0 : 6.5)
-    || (flyingCold && d > maxLeashD)
-    || (d > maxLeashD + 3500 && align < 0.40)
+    e.coldStreakT >= (e.isMpBot ? 3.5 : 4.5)
+    || (runningAway && !defending && d > (e.isMpBot ? 4500 : 6500) && e.coldStreakT >= 1.8)
+    || (flyingCold && !defending && d > maxLeashD)
+    || (d > maxLeashD + 2500 && align < 0.45)
   );
 
   if (shouldTrigger && e.recommitT <= 0) {
-    e.recommitT = 6.5;
+    e.recommitT = 7.0;
     e.coldStreakT = 0;
     if (e.apex) {
       e.apex.pumpT = 0;
@@ -3505,6 +3508,8 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
     || (angToTgt < 16 * D2R && d < 1850 && !headOn && curSpd > (myP.cornerSpd || 210) * 0.85)
   );
   const forceRecommit = (e.recommitT || 0) > 0;
+  const hasAliveBuddy = (W.escorts || []).some((o) => o !== e && o.alive && !o.retreating && !o.isUav && V.dist(o.pos, e.pos) < 22000);
+  const coldOk = (e.coldStreakT || 0) < 2.8;
 
   // 전술 상태 재평가 (히스테리시스 0.3초, 긴급 상황 즉시 전환)
   const urgentChange = forceRecommit
@@ -3518,13 +3523,13 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
       ax.tactic = 'FORCE_RECOMMIT';
     } else if (ax.counterPress && d < 26000) {
       ax.tactic = 'COUNTER_PRESS';
-    } else if (ax.role === 'DRAGGER' && d < 13000) {
+    } else if (hasAliveBuddy && coldOk && ax.role === 'DRAGGER' && d < 9500) {
       ax.tactic = 'DRAG_EVADE';
     } else if (d >= 7200) {
       if (ownFox3Guiding && d > 8200) {
         ax.tactic = 'BVR_CRANK';
         ax.crankSide = prof.turnBias >= 0.15 ? -1 : (prof.turnBias <= -0.15 ? 1 : ax.flankSide);
-      } else if (ax.pumpT > 0 || (hasBvrMsl && ax.pumpCd <= 0 && d < 13500 && dEs < -1700 && closingRate > 120 && ax.role !== 'COVER')) {
+      } else if (coldOk && (ax.pumpT > 0 || (hasBvrMsl && ax.pumpCd <= 0 && d < 13500 && dEs < -1700 && closingRate > 120 && ax.role !== 'COVER'))) {
         ax.tactic = 'BVR_PUMP';
         if (ax.pumpT <= 0) { ax.pumpT = 3.8; ax.pumpCd = 16.0; }
       } else if (ax.role === 'BRACKET') {
@@ -3541,7 +3546,7 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
       // WVR / BFM
       if (playerOnMyTail && d < 1850 && curAgl > 420) {
         ax.tactic = 'BFM_SCISSORS';
-      } else if (ax.doctrine === 'BOOM_AND_ZOOM' && !isCleanKillWindow && (ax.zoomT > 0 || (ax.zoomCd <= 0 && (d < 2600 || (d < Math.min(prefRangeM * 0.58, 5600) && curSpd < (myP.cornerSpd || 215) * 0.96))))) {
+      } else if (coldOk && ax.doctrine === 'BOOM_AND_ZOOM' && !isCleanKillWindow && (ax.zoomT > 0 || (ax.zoomCd <= 0 && (d < 2600 || (d < Math.min(prefRangeM * 0.58, 5600) && curSpd < (myP.cornerSpd || 215) * 0.96))))) {
         // 상황별 절충 붐앤줌: 킬각이 아니면 저속 선회전에 말려들기 전 고고도로 고속 이탈(Zoom)
         ax.tactic = 'BFM_BOOM_ZOOM_OUT';
         if (ax.zoomT <= 0) { ax.zoomT = 4.4; ax.zoomCd = 11.5; }
@@ -3565,7 +3570,7 @@ function apexTacticalDecision(W, e, tgt, rel, d, dt) {
         ax.tactic = 'BLIND_AMBUSH';
       } else if (ax.role === 'BAIT' && prof.tunnelVision > 0.45 && d > 1400 && d < 5000) {
         ax.tactic = 'BFM_BAIT';
-      } else if (ax.extendT > 0 || (ax.extendCd <= 0 && curSpd < Math.max(145, (myP.cornerSpd || 210) - 55) && d > 1550 && d < 6200 && !behindPlayer && curAgl > 550)) {
+      } else if (coldOk && (ax.extendT > 0 || (ax.extendCd <= 0 && curSpd < Math.max(145, (myP.cornerSpd || 210) - 55) && d > 1550 && d < 6200 && !behindPlayer && curAgl > 550))) {
         ax.tactic = 'BFM_EXTEND';
         if (ax.extendT <= 0) { ax.extendT = 4.2; ax.extendCd = 11.5; }
       } else {
@@ -4037,7 +4042,7 @@ function aiEscort(W, e, dt) {
       if (W.mpFocusCam && W.mpFocusCam.botRef === e) W.mpFocusCam.livePos = e.pos.slice();
       const ddAsm = V.norm(V.sub(goalPt, e.pos));
       flyAI(e, ddAsm, botSpd, botG, dt);
-      if (testNoFire) return;
+      return;
     } else if (P && P.alive) {
       // 멀티플레이 전투기 봇: 테스트 모드에서는 후미 추격기(TAIL) 1기 + 전방 표적기(LEAD) 1기로 역할 분담
       e.asmActive = false;
@@ -4051,20 +4056,24 @@ function aiEscort(W, e, dt) {
         // [TEST-LEAD] 내 앞쪽으로 와서 같은 방향으로 비행하며 DFM 진입·추격 테스트를 돕는 전방 표적기
         e.mpAiDfmActive = false;
         const weave = Math.sin((e.t || 0) * 0.55 + (e.mpBotSlot || 0)) * 260;
-        const leadDist = isPlayerChasingMe ? 1150 : 1350;
+        const leadDist = isPlayerChasingMe ? 1100 : 1250;
         const leadPtRaw = V.madd(V.madd(P.pos, pFwd, leadDist), pRight, weave);
         const leadPt = [leadPtRaw[0], clamp(leadPtRaw[1], terrainH(leadPtRaw[0], leadPtRaw[2]) + 350, 9500), leadPtRaw[2]];
         const toLead = V.sub(leadPt, e.pos);
         const dLead = V.len(toLead);
-        const inFront = V.dot(V.norm(V.sub(e.pos, P.pos)), pFwd) > 0.35 && d < 2600;
-        // 전방 위치에 자리잡으면 플레이어와 같은 방향으로 살짝 느리게 순항, 멀면 빠르게 전방으로 이동
+        const aheadDot = V.dot(V.norm(V.sub(e.pos, P.pos)), pFwd);
+        const aheadOfP = aheadDot > 0.25;
+        const inFront = aheadOfP && d <= 1850;
+        // 전방 너무 멀리(1.85km 초과) 앞서 있으면 감속하며 플레이어 쪽(leadPt)으로 선회 복귀 — 절대 도망치지 않음!
         const aimDir = (inFront && dLead < 650)
           ? V.norm(V.add(V.mul(pFwd, 0.72), V.mul(V.norm(toLead), 0.28)))
           : V.norm(toLead);
         const botSpd = inFront
-          ? clamp(pSpd * 0.94 + (dLead - 250) * 0.08, 175, 340)
-          : clamp(Math.max(pSpd + 85, 340), 260, 440);
-        flyAI(e, aimDir, botSpd, inFront ? 7.0 : 10.0, dt);
+          ? clamp(pSpd * 0.88, 165, Math.max(175, pSpd - 10))
+          : (aheadOfP
+            ? clamp(pSpd * 0.72, 160, 230)
+            : clamp(Math.max(pSpd + 70, 320), 250, 410));
+        flyAI(e, aimDir, botSpd, inFront ? 7.0 : 10.5, dt);
         return;
       }
 
@@ -4082,7 +4091,26 @@ function aiEscort(W, e, dt) {
         : (testNoFire ? clamp(Math.max(pSpd + 90, 345), 260, 450) : (d > 4000 ? 355 : 315));
       const botG = (testNoFire || d < 3500) ? 10.2 : 8.2;
       flyAI(e, ddDfm, botSpd, botG, dt);
-      if (testNoFire) return;
+      // 비테스트 멀티플레이 전투기 봇: 단일 flyAI 완료 후 여기서 무장 발사만 수행하고 즉시 return (싱글 AI 이중 이동·도주 오버라이드 방지)
+      if (!testNoFire && !e.fcsStall && !e.crippledSpin) {
+        const angMp = V.angle(rel, e.f);
+        if ((e.rad.state === 'TWS' || e.rad.state === 'STT') && d < 28000 && d > 3200 && e.st.aim120 > 0 && e.mslT <= 0 && angMp < 48 * D2R && canSquadFireMissile(W, e, P, false)) {
+          e.st.aim120--; e.mslT = 10.5;
+          const fox3Key = (e.slot2 && WPN[e.slot2] && WPN[e.slot2].seek === 'ARH') ? e.slot2 : 'aim120';
+          launch(W, e, fox3Key, P);
+          markSquadMissileFired(W, e, P);
+        }
+        if (d < 5400 && angMp < 32 * D2R && e.st.aim9 > 0 && e.msl9T <= 0 && irLockOK(e, P, null, AI_IR_CONE_DEG) && canSquadFireMissile(W, e, P, false)) {
+          e.st.aim9--; e.msl9T = 7.5;
+          const irKey = (e.slot1 && WPN[e.slot1] && WPN[e.slot1].seek === 'IR') ? e.slot1 : 'aim9';
+          launch(W, e, irKey, P);
+          markSquadMissileFired(W, e, P);
+        }
+        if (d < 1300 && angMp < 8.5 * D2R) {
+          gunFire(W, e, dt, 0.010, 4, 72);
+        }
+      }
+      return;
     } else {
       // 플레이어 리스폰 대기 중에는 전장 중앙 선회 초계
       e.asmActive = false;
