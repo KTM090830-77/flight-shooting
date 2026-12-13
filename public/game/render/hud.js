@@ -541,6 +541,22 @@ function drawTgtMarkers(ctx, W) {
   const P = W.player;
   const radarOff = P && P.radar && P.radar.sensor === 'OFF';
   const isIrst = P && P.radar && P.radar.sensor === 'IRST';
+  // 1~2세대 클래식 제트기(무레이더): 레이더가 없어도 LOS만 확보되면 거리에 관계없이 모든 공중 적기에 타겟 마커 표시!
+  if (P && P.alive && P.ac && P.ac.isClassicJet) {
+    for (const e of (W.escorts || [])) {
+      if (!e.alive || e.isFriendly || e.side === 0) continue;
+      if (typeof isHighAltAwacsProtected === 'function' && isHighAltAwacsProtected(W, e, P)) continue;
+      if (!isTargetVisibleFromPos(P.pos, e.pos, 4)) continue;
+      const s = proj(e.pos); if (!s) continue;
+      const dk = V.dist(e.pos, P.pos) / 1000;
+      const isAce = !!e.ace;
+      const col = isAce ? '#ff5555' : '#ffaa44';
+      ctx.strokeStyle = col; ctx.lineWidth = isAce ? 2.0 : 1.6;
+      ctx.strokeRect(s[0] - 11, s[1] - 11, 22, 22);
+      const nm = e.callsign || ((ENEMY_TYPES[e.code] || {}).name) || 'BANDIT';
+      txtHudMarker(ctx, `${nm} ${dk.toFixed(1)}km`, s[0], s[1] - 16, col, 'center', 10.5, -1);
+    }
+  }
   // 레이더 OFF 상태에서는 TGT 표시가 사라진다! IRST 모드에서는 거리를 확인할 수 없으므로 거리 숫자를 숨긴다.
   if (!radarOff) {
     if (W.mission === 5) for (const e of W.escorts) {   // 미션 5: 전멸시킬 적기 8기에 TGT 마커

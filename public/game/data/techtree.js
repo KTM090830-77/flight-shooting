@@ -6144,7 +6144,7 @@ loadoutsOf = function(ac, mission) {
   AIRCRAFT.f86f = mkClassic({
     key: 'f86f', modelKey: 'f8e', classicGen: 1,
     name: 'F-86F Sabre',
-    desc: '미국 1세대 공군 전투기 / J47-GE-27 · M3 12.7mm 6문 · 후방전용 AIM-9B · 기총 기수 정렬 특화',
+    desc: '미국 1세대 공군 전투기 / J47-GE-27 · M3 12.7mm 6문 · 후방전용 AIM-9B · 광학 리드 조준경',
     emptyLb: 11125, fuelLb: 3600, wetN: 5910 * LBF, dryN: 5910 * LBF, abMul: 1.0,
     S: 29.1, cd0: 0.0175, k: 0.095, pr: 62 * D2R, rr: 190 * D2R, yr: 36 * D2R, hp: 115,
     gun: 1800, gunName: 'M3 Browning 12.7mm x6', gunRate: 115, gunDmg: 7.2,
@@ -6160,7 +6160,7 @@ loadoutsOf = function(ac, mission) {
   AIRCRAFT.f84f = mkClassic({
     key: 'f84f', modelKey: 'a7d', classicGen: 1,
     name: 'F-84F Thunderstreak',
-    desc: '미국 1세대 공군 전폭기 / J65-W-3 · M3 12.7mm 6문 · 대량 무유도 폭탄/로켓 강습 · 기총 기수 정렬 특화',
+    desc: '미국 1세대 공군 전폭기 / J65-W-3 · M3 12.7mm 6문 · 대량 무유도 폭탄/로켓 저공 강습',
     emptyLb: 13830, fuelLb: 4800, wetN: 7220 * LBF, dryN: 7220 * LBF, abMul: 1.0,
     S: 30.2, cd0: 0.0192, k: 0.102, pr: 54 * D2R, rr: 165 * D2R, yr: 32 * D2R, hp: 132,
     gun: 1800, gunName: 'M3 Browning 12.7mm x6', gunRate: 115, gunDmg: 7.4,
@@ -6242,7 +6242,7 @@ loadoutsOf = function(ac, mission) {
   AIRCRAFT.f86f_rok = mkClassic(Object.assign({}, AIRCRAFT.f86f, {
     key: 'f86f_rok',
     name: 'F-86F 세이버 (ROKAF)',
-    desc: '대한민국 공군 최초의 제트 전투기 / M3 12.7mm 6문 · AIM-9B x2 · 기총 기수 정렬 특화',
+    desc: '대한민국 공군 최초의 제트 전투기 / M3 12.7mm 6문 · AIM-9B x2 · 광학 리드 조준경',
   }));
 
   // 🇪🇺 EUR (4)

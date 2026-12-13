@@ -5226,6 +5226,8 @@ function isAirTargetSpotted(W, P, e) {
   if (isHighAltAwacsProtected(W, e, P)) return false;
   if (W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt === e) return true;
   if (P.irTgt === e) return true;
+  // 0) 1~2세대 클래식 제트기(무레이더): 거리와 무관하게 시선(LOS)만 확보되면 표적 식별·마커 표시!
+  if (P.ac && P.ac.isClassicJet && isTargetVisibleFromPos(P.pos, e.pos, 4)) return true;
   // 1) 자체 레이더 / IRST 트랙
   const tr = P.radar && P.radar.tracks && P.radar.tracks[e.id];
   if (tr && tr.age < 4.0) return true;
