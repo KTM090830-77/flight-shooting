@@ -2302,7 +2302,7 @@ function cbuAirburst(W, b, burstPos) {
   }
 }
 
-// 2단계: BLU-108 / SPBE-K 스키트 캐니스터 회전 로켓 점화 → 4발의 고속 EFP(폭발성형관통자) 분리 사출!
+// 2단계: BLU-108 / SPBE-K 자탄 회전 로켓 점화 → 각 자탄에서 4개의 스키트(Skeet) 분리 후 EFP(폭발성형관통자) 탑어택!
 function cbuSkeetSplitEfp(W, b, splitPos) {
   b.alive = false;
   const B = BOMB[b.type] || BOMB.cbu105;
