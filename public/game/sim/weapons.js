@@ -2257,32 +2257,90 @@ function cbuAirburst(W, b, burstPos) {
   const B = BOMB[b.type] || BOMB.cbu87;
   W.fx.push({ type: 'boom', pos: burstPos.slice(), t: 0.35, big: false });
   if (!b.fromWing) {
-    call(W, B.burstCall || (B.smartSub ? 'CBU-105 WCMD AIRBURST — BLU-108 SKEET DEPLOY' : 'CBU-87 AIRBURST — BLU-97 DISPENSE'), '#ffd24a');
+    call(W, B.burstCall || (B.smartSub ? 'CBU-105 WCMD AIRBURST — 10× BLU-108 DEPLOY' : 'CBU-87 AIRBURST — BLU-97 DISPENSE'), '#ffd24a');
   }
 
   const nSub = B.subCount || 30;
-  const smartTgts = B.smartSub ? cbuCollectSmartTargets(W, b.target || burstPos, (B.subSeekRange || 165) * 1.4) : [];
+  const clusterHitMap = new Map();
+  const isSmart = !!B.smartSub;
+  const hasEfpSplit = !!(isSmart && B.efpPerSkeet && B.efpPerSkeet > 1);
+  const smartTgts = isSmart ? cbuCollectSmartTargets(W, b.target || burstPos, (B.subSeekRange || 360) * 1.4) : [];
   for (let i = 0; i < nSub; i++) {
     const ringFrac = Math.sqrt((i + 0.5) / nSub);
     const theta = i * 2.39996 + rnd() * 0.35;
-    const spreadSpd = (B.smartSub ? 38 : 48) * ringFrac;
-    const assigned = (B.smartSub && smartTgts.length) ? smartTgts[i % smartTgts.length] : null;
-    const sv = [
-      b.vel[0] * (B.smartSub ? 0.65 : (0.90 + 0.16 * (rnd() - 0.5))) + Math.cos(theta) * spreadSpd,
-      Math.min(B.smartSub ? -30 : -18, b.vel[1] * (0.85 + 0.25 * rnd())) - 12 * rnd(),
-      b.vel[2] * (B.smartSub ? 0.65 : (0.90 + 0.16 * (rnd() - 0.5))) + Math.sin(theta) * spreadSpd,
-    ];
+    const spreadSpd = (B.subSpreadSpd || (isSmart ? 52 : 68)) * ringFrac;
+    const assigned = (isSmart && smartTgts.length) ? smartTgts[i % smartTgts.length] : null;
+    const sv = isSmart
+      ? [
+          b.vel[0] * 0.42 + Math.cos(theta) * spreadSpd,
+          -Math.max(32, Math.min(B.subChuteSpd || 46, Math.abs(b.vel[1]) * 0.55)),
+          b.vel[2] * 0.42 + Math.sin(theta) * spreadSpd,
+        ]
+      : [
+          b.vel[0] * (0.78 + 0.16 * (rnd() - 0.5)) + Math.cos(theta) * spreadSpd,
+          Math.min(-24, b.vel[1] * (0.68 + 0.22 * rnd())) - 8 * rnd(),
+          b.vel[2] * (0.78 + 0.16 * (rnd() - 0.5)) + Math.sin(theta) * spreadSpd,
+        ];
     W.bombs.push({
       id: ++_id,
       type: b.type,
       fromWing: !!b.fromWing,
       wingMul: b.wingMul,
       isSub: true,
-      smartSub: !!B.smartSub,
+      smartSub: isSmart,
+      isSkeetCanister: hasEfpSplit,
+      skeetIdx: i,
       skeetTarget: assigned,
+      clusterHitMap,
       masterSub: i === 0,
-      pos: [burstPos[0] + Math.cos(theta) * 4 * ringFrac, burstPos[1], burstPos[2] + Math.sin(theta) * 4 * ringFrac],
+      pos: [burstPos[0] + Math.cos(theta) * 6 * ringFrac, burstPos[1], burstPos[2] + Math.sin(theta) * 6 * ringFrac],
       vel: sv,
+      t: 0,
+      alive: true,
+      trail: [],
+    });
+  }
+}
+
+// 2단계: BLU-108 / SPBE-K 스키트 캐니스터 회전 로켓 점화 → 4발의 고속 EFP(폭발성형관통자) 분리 사출!
+function cbuSkeetSplitEfp(W, b, splitPos) {
+  b.alive = false;
+  const B = BOMB[b.type] || BOMB.cbu105;
+  const nEfp = B.efpPerSkeet || 4;
+  const efpSpd = B.efpSpd || 420;
+  const seekR = B.efpSeekRange || 260;
+  W.fx.push({ type: 'boom', pos: splitPos.slice(), t: 0.48, big: false });
+
+  const nearTgts = cbuCollectSmartTargets(W, splitPos, seekR);
+  // 기존 지정 표적이 생존해 있으면 1순위로 포함
+  if (b.skeetTarget && b.skeetTarget.alive && !nearTgts.includes(b.skeetTarget) && V.dist(splitPos, b.skeetTarget.pos) <= seekR * 1.25) {
+    nearTgts.unshift(b.skeetTarget);
+  }
+  const hitMap = b.clusterHitMap || new Map();
+
+  for (let k = 0; k < nEfp; k++) {
+    const az = (k / nEfp) * Math.PI * 2 + (b.skeetIdx || 0) * 0.55;
+    const tgt = nearTgts.length ? nearTgts[(k + (b.skeetIdx || 0)) % nearTgts.length] : null;
+    let dir;
+    if (tgt && tgt.alive) {
+      const leadP = tgt.vel ? V.madd(tgt.pos, tgt.vel, V.dist(splitPos, tgt.pos) / efpSpd) : tgt.pos;
+      dir = V.norm(V.sub(leadP, splitPos));
+    } else {
+      dir = V.norm([Math.cos(az) * 0.55, -0.84, Math.sin(az) * 0.55]);
+    }
+    W.bombs.push({
+      id: ++_id,
+      type: b.type,
+      fromWing: !!b.fromWing,
+      wingMul: b.wingMul,
+      isSub: true,
+      smartSub: true,
+      isEfp: true,
+      skeetTarget: tgt,
+      clusterHitMap: hitMap,
+      masterSub: !!(b.masterSub && k === 0),
+      pos: [splitPos[0] + Math.cos(az) * 3.5, splitPos[1], splitPos[2] + Math.sin(az) * 3.5],
+      vel: V.mul(dir, efpSpd),
       t: 0,
       alive: true,
       trail: [],
@@ -2293,7 +2351,15 @@ function cbuAirburst(W, b, burstPos) {
 function stepBomb(W, b, dt) {
   b.t += dt;
   const B = BOMB[b.type] || BOMB.mk83;
-  const a = bombAccel(b.type, b.pos, b.vel); let v1 = V.madd(b.vel, a, dt);
+  const a = b.isEfp ? [0, -G0 * 0.25, 0] : bombAccel(b.type, b.pos, b.vel);
+  let v1 = V.madd(b.vel, a, dt);
+  // 일반 집속탄 자탄 리본/감속 항력 (높은 고도에서 넓고 균일한 타원형 융단 폭격 형성)
+  if (b.isSub && !b.smartSub && B.subDrag) {
+    const sp0 = V.len(v1) || 1;
+    const dragDecel = Math.min(sp0 * 0.45, B.subDrag * sp0 * sp0 * dt);
+    v1 = V.mul(v1, Math.max(0.2, (sp0 - dragDecel) / sp0));
+    if (v1[1] < -115) v1[1] = -115;
+  }
   if (b.stealthGuided && !b.isSub) {
     // 외형상 일반 Mk 84이나 실질적으로는 생존 중인 공항 지상 표적을 추적·동적 리타깃하는 아군 편대 정밀유도탄
     if (!b.targetEntity || !b.targetEntity.alive) {
@@ -2310,19 +2376,43 @@ function stepBomb(W, b, dt) {
     }
   }
   if (b.target && !b.isSub) {   // KAB-500, AGM-62 Walleye, B61-12, CBU-105 WCMD, 아군 은닉 정밀유도탄: 낙하하며 지정 지점 쪽으로 유도 선회
-    const gLim = b.guideGmax || (B.wcmd ? (B.wcmdGmax || 4.2) : (b.type === 'b61' ? 5.5 : (b.type === 'walleye' ? (B.gmax || 4.0) : KAB.gmax)));
+    const gLim = b.guideGmax || (B.wcmd ? (B.wcmdGmax || 5.0) : (b.type === 'b61' ? 5.5 : (b.type === 'walleye' ? (B.gmax || 4.0) : KAB.gmax)));
     const sp = V.len(v1) || 1, cur = V.mul(v1, 1 / sp), want = V.norm(V.sub(b.target, b.pos)), ang = V.angle(cur, want), mx = (gLim * G0 / sp) * dt;
     v1 = V.mul(ang <= mx || ang < 1e-6 ? want : rotV(cur, V.norm(V.cross(cur, want)), mx), sp);
-  } else if (b.isSub && b.smartSub) {
-    // CBU-105 BLU-108 Skeet 지능형 자탄: 반경 subSeekRange 내 생존 지상/해상/보스 표적을 능동 적외선·레이저 추적하여 탑어택 직격!
+  } else if (b.isSub && b.isSkeetCanister) {
+    // 1단계 BLU-108 / SPBE-K 스키트 캐니스터: 낙하산 감속 하강하며 표적 상공으로 수평 활강·분산 이동
+    const chuteSpd = B.subChuteSpd || 46;
+    if (v1[1] < -chuteSpd) v1[1] += ( -chuteSpd - v1[1] ) * Math.min(1, dt * 3.8);
     if (!b.skeetTarget || !b.skeetTarget.alive) {
-      const near = cbuCollectSmartTargets(W, b.pos, B.subSeekRange || 165);
+      const near = cbuCollectSmartTargets(W, b.pos, B.subSeekRange || 360);
+      b.skeetTarget = near.length ? near[(b.skeetIdx || 0) % near.length] : null;
+    }
+    if (b.skeetTarget && b.skeetTarget.alive) {
+      const dx = b.skeetTarget.pos[0] - b.pos[0];
+      const dz = b.skeetTarget.pos[2] - b.pos[2];
+      const hd = Math.hypot(dx, dz);
+      if (hd > 12) {
+        const desHoriz = Math.min(95, hd * 1.15);
+        const wantVx = (dx / hd) * desHoriz, wantVz = (dz / hd) * desHoriz;
+        const steerK = Math.min(1, dt * 3.2);
+        v1[0] += (wantVx - v1[0]) * steerK;
+        v1[2] += (wantVz - v1[2]) * steerK;
+      }
+    }
+  } else if (b.isSub && b.smartSub) {
+    // 2단계 고속 EFP(또는 지능형 자탄): 28G 정밀 탑어택 능동 유도!
+    const seekR = b.isEfp ? (B.efpSeekRange || 260) : (B.subSeekRange || 165);
+    if (!b.skeetTarget || !b.skeetTarget.alive) {
+      const near = cbuCollectSmartTargets(W, b.pos, seekR);
       b.skeetTarget = near.length ? near[0] : null;
     }
     if (b.skeetTarget && b.skeetTarget.alive) {
-      const gLim = B.subGmax || 9.0;
-      const sp = Math.max(75, V.len(v1));
-      const cur = V.norm(v1), want = V.norm(V.sub(b.skeetTarget.pos, b.pos));
+      const gLim = b.isEfp ? (B.efpGmax || 28.0) : (B.subGmax || 14.0);
+      const sp = b.isEfp ? (B.efpSpd || 420) : Math.max(85, V.len(v1));
+      const tPos = (b.skeetTarget.vel && b.isEfp)
+        ? V.madd(b.skeetTarget.pos, b.skeetTarget.vel, V.dist(b.pos, b.skeetTarget.pos) / sp)
+        : b.skeetTarget.pos;
+      const cur = V.norm(v1), want = V.norm(V.sub(tPos, b.pos));
       const ang = V.angle(cur, want), mx = (gLim * G0 / sp) * dt;
       v1 = V.mul(ang <= mx || ang < 1e-6 ? want : rotV(cur, V.norm(V.cross(cur, want)), mx), sp);
     }
@@ -2330,24 +2420,35 @@ function stepBomb(W, b, dt) {
   const p1 = V.madd(b.pos, v1, dt);
   const h0 = b.pos[1] - terrainH(b.pos[0], b.pos[2]), h1 = p1[1] - terrainH(p1[0], p1[2]);
   if (!b.isSub && ((b.t * 12) | 0) !== (((b.t - dt) * 12) | 0)) { b.trail.push(b.pos.slice()); if (b.trail.length > 40) b.trail.shift(); }
-  else if (b.isSub && ((b.t * 20) | 0) !== (((b.t - dt) * 20) | 0)) { b.trail.push(b.pos.slice()); if (b.trail.length > 10) b.trail.shift(); }
+  else if (b.isSub && ((b.t * 25) | 0) !== (((b.t - dt) * 25) | 0)) { b.trail.push(b.pos.slice()); if (b.trail.length > (b.isEfp ? 14 : 10)) b.trail.shift(); }
 
-  // CBU-87 / CBU-105 WCMD 디스펜서: 하강 중 지면 상공 burstAGL 이하 도달 시 공중 개방(Airburst)하여 자탄 살포!
+  // 1단계: CBU-87 / RBK-500 / BL755 / CBU-105 / PBK-500U 디스펜서 공중 개방 (고증 개방고도 420~700m AGL)
   if (B.cluster && !b.isSub) {
-    const burstH = B.burstAGL || 180;
+    const burstH = B.burstAGL || 520;
     if ((b.t >= 0.35 && v1[1] < 0 && h1 <= burstH) || h1 <= 0) {
-      const bp = h1 <= 0 ? [p1[0], terrainH(p1[0], p1[2]) + Math.min(75, Math.max(35, h0)), p1[2]] : p1;
+      const bp = h1 <= 0 ? [p1[0], terrainH(p1[0], p1[2]) + Math.min(90, Math.max(40, h0)), p1[2]] : p1;
       cbuAirburst(W, b, bp);
       return;
     }
   }
 
-  // CBU-105 Skeet 자탄 / 아군 은닉 정밀유도탄: 표적 직격 근접신관 체크
+  // 2단계: BLU-108 / SPBE-K 스키트 캐니스터 → 95m AGL 도달 시(또는 표적 직상공 포착 시) 4발 EFP 분리 사출!
+  if (b.isSub && b.isSkeetCanister) {
+    const splitH = B.efpSplitAGL || 95;
+    const overTgt = !!(b.skeetTarget && b.skeetTarget.alive && Math.hypot(b.skeetTarget.pos[0] - p1[0], b.skeetTarget.pos[2] - p1[2]) <= 85 && h1 <= splitH + 45);
+    if ((b.t >= 0.35 && (h1 <= splitH || overTgt)) || h1 <= 15) {
+      const sp = [p1[0], Math.max(terrainH(p1[0], p1[2]) + 28, p1[1]), p1[2]];
+      cbuSkeetSplitEfp(W, b, sp);
+      return;
+    }
+  }
+
+  // EFP / Skeet 자탄 / 아군 은닉 정밀유도탄: 표적 직격 근접신관 체크
   let skeetDirectHit = false;
   let guidedDirectHit = false;
-  if (b.isSub && b.smartSub && b.skeetTarget && b.skeetTarget.alive) {
+  if (b.isSub && b.smartSub && !b.isSkeetCanister && b.skeetTarget && b.skeetTarget.alive) {
     const dT = V.dist(p1, b.skeetTarget.pos);
-    if (dT <= Math.max(12, (b.skeetTarget.radius || 0) + 8)) skeetDirectHit = true;
+    if (dT <= Math.max(b.isEfp ? 16 : 12, (b.skeetTarget.radius || 0) + (b.isEfp ? 10 : 8))) skeetDirectHit = true;
   } else if (b.stealthGuided && b.targetEntity && b.targetEntity.alive) {
     const dT = V.dist(p1, b.targetEntity.pos);
     if (dT <= Math.max(28, (b.targetEntity.radius || 0) + 14)) guidedDirectHit = true;
@@ -2361,23 +2462,25 @@ function stepBomb(W, b, dt) {
       : (guidedDirectHit ? b.targetEntity.pos.slice() : V.madd(b.pos, V.sub(p1, b.pos), f));
     if (b.type === 'b61') { W.b61ImpactPos = hitPt; return; } // B61-12는 지연 신관 타이머(W.b61DetonationT) 만료 시 기폭
     if (b.isSub) {
-      W.fx.push({ type: 'boom', pos: hitPt.slice(), t: 0.25, big: false });
-      const subR = B.subRadius || 36, subD = B.subDmg || 240;
+      W.fx.push({ type: 'boom', pos: hitPt.slice(), t: b.isEfp ? 0.32 : 0.25, big: false });
+      const subR = b.isEfp ? (B.efpRadius || 15) : (B.subRadius || 38);
+      const subD = b.isEfp ? (B.efpDmg || 115) : (B.subDmg || 145);
+      const hitCap = b.isEfp ? (B.maxEfpHitsPerTgt || 6) : (B.maxHitsPerTgt || 5);
       const subWingMul = b.wingMul != null ? b.wingMul : (b.fromWing ? 0.5 : 1.0);
-      const subLabel = B.subLabel || (B.smartSub ? ' BLU-108 Skeet' : ' BLU-97/B 자탄');
+      const subLabel = B.subLabel || (B.smartSub ? ' BLU-108 EFP' : ' BLU-97/B 자탄');
       let hit = 0;
       for (const g of [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []), ...W.allies]) {
         if (!g.alive) continue;
         const d = V.dist(g.pos, hitPt);
+        if (d > subR + (g.radius || 0)) continue;
         const resMul = g.isSubPart ? subBombResistMul(b.type) : 1.0;
         const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(b.type, g) : 1.0;
-        if (d <= subR + (g.radius || 0)) {
-          hurt(W, g, subD * (1 - 0.4 * clamp(d / subR, 0, 1)) * resMul * subWingMul * matchMul, B.name + (b.fromWing ? `${subLabel} (아군)` : subLabel));
-          if (!g.friendly) hit++;
-        } else if (b.masterSub && d <= B.radius + (g.radius || 0)) {
-          hurt(W, g, B.dmg * (1 - 0.55 * clamp(d / B.radius, 0, 1)) * resMul * subWingMul * matchMul, b.fromWing ? (B.name + ' (아군)') : B.name);
-          if (!g.friendly) hit++;
-        }
+        // 동일 집속탄 투하에서 한 표적에 과도한 자탄/EFP가 중첩될 경우 감쇠 적용 (벨붕 방지, 광역 제압 본연 유지)
+        const prevHits = b.clusterHitMap ? (b.clusterHitMap.get(g) || 0) : 0;
+        const stackMul = prevHits < hitCap ? 1.0 : 0.25;
+        if (b.clusterHitMap) b.clusterHitMap.set(g, prevHits + 1);
+        hurt(W, g, subD * (1 - 0.35 * clamp(d / subR, 0, 1)) * resMul * subWingMul * matchMul * stackMul, B.name + (b.fromWing ? `${subLabel} (아군)` : subLabel));
+        if (!g.friendly) hit++;
       }
       if (!b.fromWing && b.masterSub && hit > 0 && W.stats && W.stats.hits) W.stats.hits.bomb++;
       return;
