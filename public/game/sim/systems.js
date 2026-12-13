@@ -8139,11 +8139,11 @@ function evaluateCarrierWireTouchdown(W, p, cPos) {
   const sys = initSubsystems(p);
   const C = typeof CARRIER_LANDING_SPEC !== 'undefined' ? CARRIER_LANDING_SPEC : null;
   const wires = (C && C.wires) || [
-    { num: 1, relDist: -250, snapR: 28, label: '1-WIRE (LOW / RAMP RISK)', col: '#ffaa44', fuselageDmgRatio: 0.16, decelRate: 88, timeMul: 1.0, masteryBonus: 0 },
-    { num: 2, relDist: -170, snapR: 28, label: '2-WIRE (FAIR PASS)',       col: '#7dff8a', fuselageDmgRatio: 0.00, decelRate: 88, timeMul: 1.0, masteryBonus: 0 },
-    { num: 3, relDist: -90,  snapR: 30, label: '★ OK 3-WIRE! (TARGET WIRE)', col: '#ffd24a', fuselageDmgRatio: 0.00, decelRate: 92, timeMul: 0.5, masteryBonus: 1 },
-    { num: 4, relDist: -10,  snapR: 28, label: '4-WIRE (FAIR PASS)',       col: '#7dff8a', fuselageDmgRatio: 0.00, decelRate: 88, timeMul: 1.0, masteryBonus: 0 },
-    { num: 5, relDist:  70,  snapR: 30, label: '5-WIRE (LONG / SLOW STOP)', col: '#55d8ff', fuselageDmgRatio: 0.00, decelRate: 46, timeMul: 1.0, masteryBonus: 0 },
+    { num: 1, relDist: -230, snapR: 22, label: '1-WIRE (LOW / RAMP RISK)', col: '#ffaa44', fuselageDmgRatio: 0.16, decelRate: 92, timeMul: 1.0, masteryBonus: 0 },
+    { num: 2, relDist: -190, snapR: 22, label: '2-WIRE (FAIR PASS)',       col: '#7dff8a', fuselageDmgRatio: 0.00, decelRate: 92, timeMul: 1.0, masteryBonus: 0 },
+    { num: 3, relDist: -150, snapR: 24, label: '★ OK 3-WIRE! (TARGET WIRE)', col: '#ffd24a', fuselageDmgRatio: 0.00, decelRate: 96, timeMul: 0.5, masteryBonus: 1 },
+    { num: 4, relDist: -110, snapR: 22, label: '4-WIRE (FAIR PASS)',       col: '#7dff8a', fuselageDmgRatio: 0.00, decelRate: 92, timeMul: 1.0, masteryBonus: 0 },
+    { num: 5, relDist:  -70, snapR: 22, label: '5-WIRE (LONG / SLOW STOP)', col: '#55d8ff', fuselageDmgRatio: 0.00, decelRate: 54, timeMul: 1.0, masteryBonus: 0 },
   ];
 
   // 플레이어의 진입 방향(북진 +z 진입이면 +1, 남진 -z 진입이면 -1)을 기준으로 갑판 상대 착함 위치 계산

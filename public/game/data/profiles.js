@@ -1255,13 +1255,13 @@ const CARRIER_LANDING_SPEC = {
   deckHalfX: 34,                  // 비행갑판 유효 반폭(m)
   deckHalfZ: 460,                 // 비행갑판 유효 반길이(m)
   // 진입 방향 기준 갑판 중심으로부터의 상대 거리(m): 음수(-)가 진입단(Ramp) 쪽, 양수(+)가 이탈단(Bow) 쪽
-  // 각 와이어 포착 반경(snapR: ±26m) 내에 접지하면 해당 번호의 와이어에 걸림
+  // 함미 착함 구역(-230m ~ -70m, 40m 간격, 반경 ±22~24m)에 5개 와이어를 집중 배치하여 와이어 사이 사각지대(공백) 제거
   wires: [
-    { num: 1, relDist: -250, snapR: 28, label: '1-WIRE (LOW / RAMP STRIKE RISK)', col: '#ffaa44', fuselageDmgRatio: 0.16, decelRate: 88, timeMul: 1.0, masteryBonus: 0 },
-    { num: 2, relDist: -170, snapR: 28, label: '2-WIRE (FAIR PASS)',              col: '#7dff8a', fuselageDmgRatio: 0.00, decelRate: 88, timeMul: 1.0, masteryBonus: 0 },
-    { num: 3, relDist: -90,  snapR: 30, label: '★ OK 3-WIRE! (TARGET WIRE · 보급/수리 50% 단축 · 무장 마스터리 +1)', col: '#ffd24a', fuselageDmgRatio: 0.00, decelRate: 92, timeMul: 0.5, masteryBonus: 1 },
-    { num: 4, relDist: -10,  snapR: 28, label: '4-WIRE (FAIR PASS)',              col: '#7dff8a', fuselageDmgRatio: 0.00, decelRate: 88, timeMul: 1.0, masteryBonus: 0 },
-    { num: 5, relDist:  70,  snapR: 30, label: '5-WIRE (LONG / SLOW ARRESTING)',  col: '#55d8ff', fuselageDmgRatio: 0.00, decelRate: 46, timeMul: 1.0, masteryBonus: 0 },
+    { num: 1, relDist: -230, snapR: 22, label: '1-WIRE (LOW / RAMP STRIKE RISK)', col: '#ffaa44', fuselageDmgRatio: 0.16, decelRate: 92, timeMul: 1.0, masteryBonus: 0 },
+    { num: 2, relDist: -190, snapR: 22, label: '2-WIRE (FAIR PASS)',              col: '#7dff8a', fuselageDmgRatio: 0.00, decelRate: 92, timeMul: 1.0, masteryBonus: 0 },
+    { num: 3, relDist: -150, snapR: 24, label: '★ OK 3-WIRE! (TARGET WIRE · 보급/수리 50% 단축 · 무장 마스터리 +1)', col: '#ffd24a', fuselageDmgRatio: 0.00, decelRate: 96, timeMul: 0.5, masteryBonus: 1 },
+    { num: 4, relDist: -110, snapR: 22, label: '4-WIRE (FAIR PASS)',              col: '#7dff8a', fuselageDmgRatio: 0.00, decelRate: 92, timeMul: 1.0, masteryBonus: 0 },
+    { num: 5, relDist:  -70, snapR: 22, label: '5-WIRE (LONG / SLOW ARRESTING)',  col: '#55d8ff', fuselageDmgRatio: 0.00, decelRate: 54, timeMul: 1.0, masteryBonus: 0 },
   ],
 };
 

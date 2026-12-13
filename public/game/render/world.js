@@ -680,12 +680,21 @@ function drawTerrain(ctx, W, opts) {
       const dx = mx - CAM.pos[0], dz = mz - CAM.pos[2], dd = Math.hypot(dx, dz);
       if (dd > R) continue;                         // 이 단계의 그리기 반경 밖
       if (skipR != null && dd < skipR) continue;     // 더 촘촘한 안쪽 단계가 이미 덮는 영역(여유 포함)
-      const cc = toCam([mx, 0, mz]);
-      if (cc[2] < -S * 1.5 || (cc[2] < dd * 0.2 && Math.abs(cc[0]) > cc[2] * 3 + S * 3)) continue;
+      // 카메라 바로 아래/인접 셀(2.8*S 이내)은 뱅크·피치·고도에 관계없이 절대 컬링하지 않음 (지형 소실 추락 원천 방지)
+      if (dd >= S * 2.8) {
+        const mh = terrainH(mx, mz);
+        const cc = toCam([mx, mh, mz]);
+        if (cc[2] < -S * 2.2 || (cc[2] < dd * 0.15 && Math.abs(cc[0]) > Math.max(0, cc[2]) * 3.5 + S * 4.5)) continue;
+      }
       cells.push([x0, z0, dd, S]);
     }
   }
   if (isSea) {
+    if (W.mission === 5.5 && typeof MISSION45 !== 'undefined' && MISSION45.carrierPos) {
+      // 미션 5.5 남쪽 해상(CAM.pos[2] < 4000) 진입 시에도 항모 갑판·선체·어레스팅 와이어가 절대 사라지지 않도록 렌더링
+      if (typeof drawCarrierArrestingWires3D === 'function') drawCarrierArrestingWires3D(ctx, W, MISSION45.carrierPos);
+      return;
+    }
     if (W.mission === 8) {
       const ab = MISSION7.airbasePos, hw = MISSION7.airbaseHalfX, hz = MISSION7.airbaseHalfZ;
       poly(ctx, [[ab[0] - hw - 260, 1.5, ab[2] - hz - 350], [ab[0] + hw + 260, 1.5, ab[2] - hz - 350], [ab[0] + hw + 260, 1.5, ab[2] + hz + 350], [ab[0] - hw - 260, 1.5, ab[2] + hz + 350]], 'rgb(88,118,82)');
@@ -695,10 +704,6 @@ function drawTerrain(ctx, W, opts) {
       }
       if (W.carrier && W.carrier.alive) {
         const cp = W.carrier.pos;
-        poly(ctx, [[cp[0] - 32, 16.2, cp[2] - 460], [cp[0] + 32, 16.2, cp[2] - 460], [cp[0] + 32, 16.2, cp[2] + 460], [cp[0] - 32, 16.2, cp[2] + 460]], 'rgb(52,56,62)');
-        for (let z = cp[2] - 400; z < cp[2] + 400; z += 90) {
-          poly(ctx, [[cp[0] - 1.2, 16.4, z], [cp[0] + 1.2, 16.4, z], [cp[0] + 1.2, 16.4, z + 40], [cp[0] - 1.2, 16.4, z + 40]], 'rgb(235,215,120)');
-        }
         if (typeof drawCarrierArrestingWires3D === 'function') drawCarrierArrestingWires3D(ctx, W, cp);
       }
       return;
@@ -760,10 +765,6 @@ function drawTerrain(ctx, W, opts) {
   if (W && W.mission === 5.5) {
     // 미션 5.5: 남쪽 해상 PTOS 엔터프라이즈 비행갑판 표시 + 적 전방 공군기지(x=-11000, z=42000) 활주로 표시
     const cp = MISSION45.carrierPos;
-    poly(ctx, [[cp[0] - 32, 16.2, cp[2] - 460], [cp[0] + 32, 16.2, cp[2] - 460], [cp[0] + 32, 16.2, cp[2] + 460], [cp[0] - 32, 16.2, cp[2] + 460]], 'rgb(52,56,62)');
-    for (let z = cp[2] - 400; z < cp[2] + 400; z += 90) {
-      poly(ctx, [[cp[0] - 1.2, 16.4, z], [cp[0] + 1.2, 16.4, z], [cp[0] + 1.2, 16.4, z + 40], [cp[0] - 1.2, 16.4, z + 40]], 'rgb(235,215,120)');
-    }
     if (typeof drawCarrierArrestingWires3D === 'function') drawCarrierArrestingWires3D(ctx, W, cp);
     const af = MISSION45.airfieldPos, afY = terrainH(af[0], af[2]) + 0.5;
     poly(ctx, [[af[0] - 35, afY, af[2] - 1200], [af[0] + 35, afY, af[2] - 1200], [af[0] + 35, afY, af[2] + 1200], [af[0] - 35, afY, af[2] + 1200]], 'rgb(60,55,55)');

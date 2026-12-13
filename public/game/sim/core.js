@@ -2973,8 +2973,9 @@ function stepPlayer(W, p, inp, dt) {
     let yaw = Math.atan2(p.f[0], p.f[2]), pit = Math.asin(clamp(p.f[1], -1, 1));
     const yawAuth = (p.ac.hasViff && p.viffAngle >= 20) ? Math.max(0.65, clamp(sf / 15, 0, 1)) : clamp(sf / 15, 0, 1);
     yaw += (inp.yaw + 0.6 * inp.roll) * 0.35 * yawAuth * dt;
-    const pmax = (p.ac.hasViff && p.viffAngle >= 25) ? 10 * D2R : (sf > 60 ? 14 * D2R : 0);
-    pit = clamp(pit + inp.pitch * 0.26 * dt, 0, pmax);
+    const wireHooked = !!(p.carrierWire && !p.carrierTrapDone);
+    const pmax = wireHooked ? 0 : ((p.ac.hasViff && p.viffAngle >= 25) ? 10 * D2R : (sf > 60 ? 14 * D2R : 0));
+    pit = wireHooked ? Math.max(0, pit - 3.5 * dt) : clamp(pit + inp.pitch * 0.26 * dt, 0, pmax);
     p.f = [Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)];
     p.r = V.norm(V.cross([0, 1, 0], p.f)); p.u = V.cross(p.f, p.r);
     p.w = [0, 0, 0];
@@ -3057,9 +3058,13 @@ function stepPlayer(W, p, inp, dt) {
       }
     }
   }
-  // 지면
+  // 지면 (어레스팅 와이어 포착 중에는 양력/고속에 의한 재이륙 및 기수 들림을 원천 차단하고 갑판에 밀착 유지)
   const gy = deckH + ac.gearH;
-  if (p.pos[1] <= gy) {
+  if (p.carrierWire && !p.carrierTrapDone) {
+    p.onGround = true;
+    p.pos[1] = gy;
+    p.vel[1] = 0;
+  } else if (p.pos[1] <= gy) {
     if (!p.onGround && !touchdown(W, p)) return;
     p.onGround = true; p.pos[1] = gy; if (p.vel[1] < 0) p.vel[1] = 0;
   } else {

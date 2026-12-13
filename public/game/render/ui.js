@@ -4154,12 +4154,25 @@ function drawCockpitInjuryOverlay(ctx, W, P) {
 
 function drawCarrierArrestingWires3D(ctx, W, cp) {
   const dCam = V.dist(CAM.pos, cp), fog = Math.min(0.68, dCam / 90000);
-  // 1) 항모 하부 선체 외벽 (y: 0 ~ 16m): 비행갑판보다 먼저 그리고, 백페이스 컬링이 적용된 drawBlock으로 측면/함미/함수 벽면만 깔끔하게 렌더링
-  drawBlock(ctx, [cp[0], 0, cp[2]], 34, 16.0, 460, 0, [74, 84, 96], fog);
-
-  // 2) 비행갑판 아스팔트 상면 (y = 16.08m): 긴 단일 폴리곤의 클리핑 왜곡을 막기 위해 8개 구간으로 분할 렌더링
+  // 1) 항모 하부 선체 외벽(측면/함미/함수만 8분할 렌더링 — 상면을 덮어쓰지 않고 근접 클리핑 소실 방지)
   const deckY = 16.08;
   const segLen = 115;
+  const hullL = rgb([74, 84, 96], 0.62, fog);
+  const hullR = rgb([74, 84, 96], 0.72, fog);
+  const hullEnd = rgb([74, 84, 96], 0.78, fog);
+  for (let z0 = -460; z0 < 460; z0 += segLen) {
+    const z1 = Math.min(460, z0 + segLen);
+    if (CAM.pos[0] < cp[0] - 20) {
+      poly(ctx, [[cp[0] - 34, 0, cp[2] + z0], [cp[0] - 34, 0, cp[2] + z1], [cp[0] - 34, deckY, cp[2] + z1], [cp[0] - 34, deckY, cp[2] + z0]], hullL);
+    }
+    if (CAM.pos[0] > cp[0] + 20) {
+      poly(ctx, [[cp[0] + 34, 0, cp[2] + z0], [cp[0] + 34, 0, cp[2] + z1], [cp[0] + 34, deckY, cp[2] + z1], [cp[0] + 34, deckY, cp[2] + z0]], hullR);
+    }
+  }
+  poly(ctx, [[cp[0] - 34, 0, cp[2] - 460], [cp[0] + 34, 0, cp[2] - 460], [cp[0] + 34, deckY, cp[2] - 460], [cp[0] - 34, deckY, cp[2] - 460]], hullEnd);
+  poly(ctx, [[cp[0] - 34, 0, cp[2] + 460], [cp[0] + 34, 0, cp[2] + 460], [cp[0] + 34, deckY, cp[2] + 460], [cp[0] - 34, deckY, cp[2] + 460]], hullEnd);
+
+  // 2) 비행갑판 아스팔트 상면 (y = 16.08m): 긴 단일 폴리곤의 클리핑 왜곡/소실을 막기 위해 8개 구간으로 분할 렌더링
   for (let z0 = -460; z0 < 460; z0 += segLen) {
     const z1 = Math.min(460, z0 + segLen);
     poly(ctx, [
@@ -4168,6 +4181,12 @@ function drawCarrierArrestingWires3D(ctx, W, cp) {
       [cp[0] + 33.5, deckY, cp[2] + z1],
       [cp[0] - 33.5, deckY, cp[2] + z1],
     ], rgb([46, 50, 56], 1.0, fog), 'rgba(30,34,40,0.45)');
+  }
+
+  // 2-B) 우현 아일랜드 함교(Island Superstructure) — 원거리/근접 착함 정렬 시 항모 시인성 대폭 향상
+  if (typeof drawBlock === 'function') {
+    drawBlock(ctx, [cp[0] + 27, deckY, cp[2] + 40], 5.5, 22, 34, 0, [96, 106, 118], fog);
+    drawBlock(ctx, [cp[0] + 27, deckY + 22, cp[2] + 46], 3.2, 12, 10, 0, [112, 122, 134], fog);
   }
 
   // 3) 활주로 좌·우 백색 안전 경계선 (x = ±28m) 및 함미 램프(Ramp) 적백 경고 임계선
@@ -4211,7 +4230,9 @@ function drawCarrierArrestingWires3D(ctx, W, cp) {
   const wireY = 16.24;
 
   // #3 타겟 와이어 주변 터치다운 존(Touchdown Box) 하이라이트 테두리
-  const w3Z = cp[2] - 90 * appSign;
+  const w3Spec = wires.find((w) => w.num === 3);
+  const w3Rel = (w3Spec && w3Spec.relDist != null) ? w3Spec.relDist : -150;
+  const w3Z = cp[2] + w3Rel * appSign;
   poly(ctx, [
     [cp[0] - 26, markY, w3Z - 24],
     [cp[0] + 18, markY, w3Z - 24],
@@ -4244,10 +4265,12 @@ function drawCarrierArrestingWires3D(ctx, W, cp) {
       ], isTarget ? '#ffea4a' : isFirst ? '#ff9a4a' : '#7dff8a');
     }
 
-    // (c) 2D 클리핑 투영 실선: 갑판 위 낮은 카메라 각도에서도 픽셀이 뭉개지지 않고 선명하게 와이어가 보이도록 이중 스트로크 처리
-    const cpLine = clipNear([toCam([cp[0] - 28, wireY + 0.12, wz]), toCam([cp[0] + 20, wireY + 0.12, wz])]);
-    if (cpLine.length >= 2) {
-      const s0 = toScr(cpLine[0]), s1 = toScr(cpLine[1]);
+    // (c) 2D 전용 선분 클리핑 투영 실선(clipBeam2D): 근접/저고도 시점에서도 와이어가 절대 사라지거나 깨지지 않도록 보정
+    const seg2d = (typeof clipBeam2D === 'function')
+      ? clipBeam2D([cp[0] - 28, wireY + 0.12, wz], [cp[0] + 20, wireY + 0.12, wz])
+      : null;
+    if (seg2d && seg2d.length >= 2) {
+      const s0 = seg2d[0], s1 = seg2d[1];
       ctx.save();
       ctx.strokeStyle = 'rgba(10, 15, 20, 0.85)';
       ctx.lineWidth = isTarget ? 5.5 : 4.0;
@@ -4280,9 +4303,11 @@ function drawCarrierIflolsHud(ctx, W, P) {
   const showIflols = P.gear || W.phase === 'RTB' || W.phase === 'ABORT_RTB' || dHoriz <= 3800 || P.onGround;
   if (!showIflols) return;
 
-  // 진입 방향 기준 #3 타겟 와이어(relDist = -90m)의 월드 좌표
+  // 진입 방향 기준 #3 타겟 와이어의 월드 좌표
   const appSign = (P.pos[2] > cp[2] + 300 && P.vel[2] < 0) ? -1 : 1;
-  const wire3Pos = [cp[0], C.deckY + (P.ac.gearH || 1.8), cp[2] - 90 * appSign];
+  const w3Ifl = (C && C.wires && C.wires.find((w) => w.num === 3));
+  const w3RelIfl = (w3Ifl && w3Ifl.relDist != null) ? w3Ifl.relDist : -150;
+  const wire3Pos = [cp[0], C.deckY + (P.ac.gearH || 1.8), cp[2] + w3RelIfl * appSign];
   const distToWire3 = Math.max(1, Math.hypot(P.pos[0] - wire3Pos[0], P.pos[2] - wire3Pos[2]));
   const altAboveDeck = P.pos[1] - wire3Pos[1];
   const curGlideDeg = Math.atan2(altAboveDeck, distToWire3) * R2D;
