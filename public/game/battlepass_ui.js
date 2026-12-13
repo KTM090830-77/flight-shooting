@@ -374,7 +374,7 @@
       const res = bpRedeemHiddenCode(devIn.value, viewDef.id);
       if (res && res.ok) {
         BP_UI.devErr = false;
-        BP_UI.devMsg = `${viewDef.shortName} T${res.newTier} 달성!${res.ticketEarned ? ' (+티켓1)' : ''}`;
+        BP_UI.devMsg = `${viewDef.shortName} T${res.newTier} 달성!${res.ticketEarned ? ' (+티켓1)' : ''}${res.kpGranted ? ' · 전 국가 KP 지급(전체 해금+50)' : ''}`;
         if (typeof window.syncMpCosmetics === 'function') window.syncMpCosmetics();
       } else {
         BP_UI.devErr = true;

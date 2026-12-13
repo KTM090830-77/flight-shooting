@@ -865,7 +865,11 @@ function bpRedeemHiddenCode(rawCode, targetSeasonId) {
   }
   BP_STATE.devBoosted = true;
   bpSave();
-  return { ok: true, seasonId: sid, prevTier, newTier, ticketEarned };
+  let kpRes = null;
+  if (typeof grantDevFullTreeKp === 'function') {
+    kpRes = grantDevFullTreeKp(50);
+  }
+  return { ok: true, seasonId: sid, prevTier, newTier, ticketEarned, kpGranted: !!(kpRes && kpRes.totalAdded >= 0), kpAdded: kpRes ? kpRes.totalAdded : 0 };
 }
 if (typeof window !== 'undefined') window.bpRedeemHiddenCode = bpRedeemHiddenCode;
 

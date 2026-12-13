@@ -538,6 +538,40 @@ function techTreeUnlockAll(persist) {
   }
 }
 
+// 개발자 테스트 코드(DEVBPMAX0030)용: 6개 국가별 미해금 기체·무장 전체 비용을 동적 합산해 +50 KP 여유분까지 보장 지급
+function grantDevFullTreeKp(sparePerNation) {
+  const spare = Number.isFinite(sparePerNation) ? sparePerNation : 50;
+  const nations = ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
+  const perNation = {};
+  let totalAdded = 0;
+  for (const nat of nations) {
+    let need = 0;
+    for (const k in TECH_TREE_AIRCRAFT) {
+      const ac = TECH_TREE_AIRCRAFT[k];
+      if (!ac || ac.nation !== nat) continue;
+      if (ac.starter || ac.bpUnlock || (ac.cost || 0) <= 0) continue;
+      if (!TECH_TREE_STATE.unlockedAc[k]) need += (ac.cost || 0);
+    }
+    const wpns = TECH_TREE_WEAPONS[nat] || [];
+    for (const w of wpns) {
+      if (!w || w.starter || (w.cost || 0) <= 0) continue;
+      if (!TECH_TREE_STATE.unlockedWpn[w.id]) need += (w.cost || 0);
+    }
+    const targetKp = need + spare;
+    const curKp = TECH_TREE_STATE.kp[nat] || 0;
+    const added = Math.max(0, targetKp - curKp);
+    if (added > 0) {
+      TECH_TREE_STATE.kp[nat] = targetKp;
+      TECH_TREE_STATE.totalKpEarned[nat] = (TECH_TREE_STATE.totalKpEarned[nat] || 0) + added;
+      totalAdded += added;
+    }
+    perNation[nat] = TECH_TREE_STATE.kp[nat] || 0;
+  }
+  if (totalAdded > 0) saveTechTree();
+  return { totalAdded, perNation };
+}
+if (typeof window !== 'undefined') window.grantDevFullTreeKp = grantDevFullTreeKp;
+
 function migrateLegacyToTechTree() {
   if (TECH_TREE_STATE.migrated) return null;
   const bonus = { usa: 0, rus: 0, rok: 0, eur: 0, chn: 0, jpn: 0 };
