@@ -3141,7 +3141,9 @@
         ${ed.mutexNotice ? `<div class="mp-bal-box" style="border-color:rgba(85,216,255,0.45);color:#7ae4ff;">${escHtml(ed.mutexNotice)}</div>` : ''}
         ${!val.ok ? `<div class="mp-bal-box err">${val.violations.map((v) => escHtml(v.label)).join(' · ')}</div>` : ''}
 
-        <div class="mp-pylon-grid">${stationCards}</div>
+        ${typeof drawPylonEditorModal === 'function'
+          ? `<canvas id="mp-pylon-canvas" width="1180" height="580" style="width:100%;height:auto;max-height:66vh;display:block;border-radius:6px;border:1px solid rgba(85,216,255,0.48);cursor:pointer;background:#050e12;"></canvas>`
+          : `<div class="mp-pylon-grid">${stationCards}</div>`}
       </div>
     `;
   }
@@ -3483,10 +3485,100 @@
       });
     });
 
-    // Bind in-respawn Pylon Editor controls
+    // Bind in-respawn Pylon Editor controls (싱글플레이와 동일한 인터랙티브 기체 도면 파일런 편집기 캔버스 연결!)
     if (isEditingPylons && MP_STATE.pylonEditor) {
       const ed = MP_STATE.pylonEditor;
       const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[ed.acKey]) || null;
+      const pCanvas = document.getElementById('mp-pylon-canvas');
+      if (pCanvas && ac && typeof drawPylonEditorModal === 'function' && typeof getPylonSchema === 'function') {
+        const schema = getPylonSchema(ac, ed.missionNum);
+        const pCtx = pCanvas.getContext('2d');
+        const fakeSel = {
+          pylonModal: {
+            open: true,
+            stationIdx: ed.stationIdx || 0,
+            selections: ed.selections,
+            mutexNotice: ed.mutexNotice || '',
+            capNotice: ed.capNotice || '',
+          },
+          hits: [],
+        };
+        const renderCanvas = () => {
+          fakeSel.hits = [];
+          fakeSel.pylonModal.stationIdx = ed.stationIdx || 0;
+          fakeSel.pylonModal.selections = ed.selections;
+          fakeSel.pylonModal.mutexNotice = ed.mutexNotice || '';
+          fakeSel.pylonModal.capNotice = ed.capNotice || '';
+          const prevVW = typeof VW !== 'undefined' ? VW : 1180;
+          const prevVH = typeof VH !== 'undefined' ? VH : 580;
+          try {
+            if (typeof VW !== 'undefined') VW = pCanvas.width;
+            if (typeof VH !== 'undefined') VH = pCanvas.height;
+            pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+            drawPylonEditorModal(pCtx, fakeSel, ac, ed.missionNum, schema, 'normal');
+          } finally {
+            if (typeof VW !== 'undefined') VW = prevVW;
+            if (typeof VH !== 'undefined') VH = prevVH;
+          }
+        };
+        renderCanvas();
+        pCanvas.addEventListener('click', (ev) => {
+          const rect = pCanvas.getBoundingClientRect();
+          const cx = (ev.clientX - rect.left) * (pCanvas.width / Math.max(1, rect.width));
+          const cy = (ev.clientY - rect.top) * (pCanvas.height / Math.max(1, rect.height));
+          for (let i = fakeSel.hits.length - 1; i >= 0; i--) {
+            const h = fakeSel.hits[i];
+            if (cx >= h.x && cx <= h.x + h.w && cy >= h.y && cy <= h.y + h.h) {
+              if (h.act === 'pylonSelectStation') {
+                ed.stationIdx = h.stationIdx;
+                if (typeof beep === 'function') beep(660, 0.04, 0.025);
+                renderCanvas();
+                return;
+              } else if (h.act === 'pylonPickOpt') {
+                const st = (schema.stations || [])[ed.stationIdx || 0];
+                if (st && !st.locked) {
+                  const opt = (st.options || [])[h.optIdx];
+                  const nextVal = opt ? (opt.key != null ? opt.key : h.optIdx) : h.optIdx;
+                  const next = Object.assign({}, ed.selections, { [st.id]: nextVal });
+                  if (typeof enforcePylonMutualExclusion === 'function') {
+                    const mx = enforcePylonMutualExclusion(ac, next, st.id, ed.missionNum);
+                    ed.selections = mx.selections;
+                    ed.mutexNotice = (mx.cleared && mx.cleared.length)
+                      ? `상호 배타 무장 규칙으로 일부 스테이션이 비워졌습니다 (${mx.cleared.join(', ')})`
+                      : '';
+                  } else {
+                    ed.selections = next;
+                  }
+                  ed.capNotice = '';
+                  if (typeof beep === 'function') beep(740, 0.04, 0.03);
+                  renderRespawnOverlay();
+                }
+                return;
+              } else if (h.act === 'pylonApply' || h.act === 'pylonSave') {
+                closeMpPylonEditor(true);
+                return;
+              } else if (h.act === 'pylonCancel' || h.act === 'pylonClose') {
+                closeMpPylonEditor(false);
+                return;
+              } else if (h.act === 'pylonReset' && typeof presetToPylonConfig === 'function') {
+                const list = (typeof loadoutsOf === 'function' ? loadoutsOf(ac, ed.missionNum) : null) || ac.loadouts || [];
+                const curL = list[Math.max(0, Math.min(ed.presetIdx || 0, Math.max(0, list.length - 1)))] || list[0];
+                ed.selections = presetToPylonConfig(ac, curL, ed.missionNum, false);
+                ed.capNotice = '선택 프리셋 기준으로 파일런을 초기화했습니다.';
+                ed.mutexNotice = '';
+                renderRespawnOverlay();
+                return;
+              } else if (h.act === 'pylonAutoFix' && typeof sanitizePylonSelections === 'function') {
+                const san = sanitizePylonSelections(ac, ed.selections, ed.missionNum);
+                ed.selections = san.selections;
+                ed.capNotice = san.changed ? `자동 보정 완료 (${(san.clampedStations || []).join(', ')})` : '이미 제한 범위 내입니다.';
+                renderRespawnOverlay();
+                return;
+              }
+            }
+          }
+        });
+      }
       modal.querySelectorAll('[data-pylon-st]').forEach((selEl) => {
         selEl.addEventListener('change', () => {
           const stId = selEl.getAttribute('data-pylon-st');
