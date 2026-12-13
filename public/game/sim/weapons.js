@@ -1929,6 +1929,34 @@ function dropBomb(W, opts) {
   const relArm = P.bombArms.length ? P.bombArms[0] : 0.6;
   const relSide = P.bombSide;
   const Bspec = BOMB[P.bombType];
+  // 토네이도 전용 MW-1 (112연장 초저공 횡방향 살포 포드): 투하 대신 기체 자체가 저공 통과하며 좌우 횡방향 연속 살포!
+  if (Bspec && Bspec.mw1Dispenser) {
+    if (P.mw1Active && P.mw1Active.waveIdx < P.mw1Active.waves) {
+      msg(W, 'MW-1: 현재 횡방향 살포 진행 중!', 1.2);
+      return false;
+    }
+    const aglNow = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
+    if (aglNow > 550) {
+      msg(W, `MW-1: 초저공(550m 이하)으로 강하해 표적 상공을 직접 통과하며 살포하십시오! (현재 ${Math.round(aglNow)}m AGL)`, 2.4);
+      return false;
+    }
+    consumePylonStore(P, 'bomb', P.bombType, relSide);
+    P.st.bomb--;
+    if (vaBomb && vaBomb[P.bombType] > 0) vaBomb[P.bombType]--;
+    P.bombArms.shift();
+    W.stats.bombs = (W.stats.bombs || 0) + 1;
+    if (W.stats && W.stats.shotsFired) W.stats.shotsFired.bomb++;
+    P.mw1Active = {
+      t: 0,
+      dur: Bspec.dispenseDur || 3.2,
+      waves: Bspec.waves || 14,
+      waveIdx: 0,
+      hitMap: new Map(),
+    };
+    call(W, Bspec.burstCall || 'MW-1 DISPENSER ACTIVE — 112-TUBE LATERAL CARPET RUN!', '#ff9f43');
+    msg(W, 'MW-1 112연장 횡방향 살포 개시! 표적 상공을 저공 고속 통과하십시오!', 3.0);
+    return true;
+  }
   let wcmdTarget = null;
   if (Bspec && Bspec.wcmd) {
     const maxR = Bspec.wcmdRange || 18000;
@@ -2252,10 +2280,58 @@ function cbuCollectSmartTargets(W, centerPos, maxR) {
   return out.map((o) => o.g);
 }
 
+function stepMw1Dispenser(W, dt) {
+  const P = W && W.player;
+  if (!P || !P.alive || !P.mw1Active) return;
+  const st = P.mw1Active;
+  const B = BOMB.mw1;
+  if (!B) { P.mw1Active = null; return; }
+  st.t += dt;
+  const interval = st.dur / Math.max(1, st.waves);
+  while (st.waveIdx < st.waves && st.t >= st.waveIdx * interval) {
+    const wIdx = st.waveIdx++;
+    const perSide = B.perSidePerWave || 4;
+    const minLat = B.lateralSpdMin || 35, maxLat = B.lateralSpdMax || 138;
+    const fwdV = P.vel || [0, 0, 0];
+    const right = P.r || [1, 0, 0];
+    const up = P.u || [0, 1, 0];
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < perSide; k++) {
+        const frac = (k + 0.5) / perSide;
+        const latSpd = minLat + (maxLat - minLat) * frac + (rnd() - 0.5) * 14;
+        const sv = [
+          fwdV[0] * 0.72 + right[0] * side * latSpd,
+          Math.min(-18, fwdV[1] * 0.6) - 10 - rnd() * 14,
+          fwdV[2] * 0.72 + right[2] * side * latSpd,
+        ];
+        W.bombs.push({
+          id: ++_id,
+          type: 'mw1',
+          isSub: true,
+          smartSub: false,
+          clusterHitMap: st.hitMap,
+          masterSub: wIdx === 0 && side === -1 && k === 0,
+          pos: V.add(V.madd(P.pos, up, -1.6), V.mul(right, side * (1.2 + k * 0.4))),
+          vel: sv,
+          t: 0,
+          alive: true,
+          trail: [],
+        });
+      }
+    }
+    W.camShake = Math.max(W.camShake || 0, 0.08);
+    if (wIdx % 3 === 0) W.fx.push({ type: 'boom', pos: V.madd(P.pos, up, -2.2), t: 0.55, big: false });
+  }
+  if (st.waveIdx >= st.waves) {
+    P.mw1Active = null;
+    msg(W, 'MW-1 112연장 횡방향 살포 완료 — 즉시 이탈하십시오!', 2.2);
+  }
+}
+
 function cbuAirburst(W, b, burstPos) {
   b.alive = false;
   const B = BOMB[b.type] || BOMB.cbu87;
-  W.fx.push({ type: 'boom', pos: burstPos.slice(), t: 0.35, big: false });
+  W.fx.push({ type: 'boom', pos: burstPos.slice(), t: 0.35, big: !!B.highAltCluster });
   if (!b.fromWing) {
     call(W, B.burstCall || (B.smartSub ? 'CBU-105 WCMD AIRBURST — 10× BLU-108 DEPLOY' : 'CBU-87 AIRBURST — BLU-97 DISPENSE'), '#ffd24a');
   }
@@ -2264,11 +2340,13 @@ function cbuAirburst(W, b, burstPos) {
   const clusterHitMap = new Map();
   const isSmart = !!B.smartSub;
   const hasEfpSplit = !!(isSmart && B.efpPerSkeet && B.efpPerSkeet > 1);
+  const aglBurst = Math.max(20, burstPos[1] - terrainH(burstPos[0], burstPos[2]));
+  const altScale = B.highAltCluster ? clamp(aglBurst / Math.max(300, B.burstAGL || 1550), 0.28, 1.08) : 1.0;
   const smartTgts = isSmart ? cbuCollectSmartTargets(W, b.target || burstPos, (B.subSeekRange || 360) * 1.4) : [];
   for (let i = 0; i < nSub; i++) {
     const ringFrac = Math.sqrt((i + 0.5) / nSub);
     const theta = i * 2.39996 + rnd() * 0.35;
-    const spreadSpd = (B.subSpreadSpd || (isSmart ? 52 : 68)) * ringFrac;
+    const spreadSpd = (B.subSpreadSpd || (isSmart ? 52 : 40)) * altScale * ringFrac;
     const assigned = (isSmart && smartTgts.length) ? smartTgts[i % smartTgts.length] : null;
     const sv = isSmart
       ? [
@@ -2277,9 +2355,9 @@ function cbuAirburst(W, b, burstPos) {
           b.vel[2] * 0.42 + Math.sin(theta) * spreadSpd,
         ]
       : [
-          b.vel[0] * (0.78 + 0.16 * (rnd() - 0.5)) + Math.cos(theta) * spreadSpd,
-          Math.min(-24, b.vel[1] * (0.68 + 0.22 * rnd())) - 8 * rnd(),
-          b.vel[2] * (0.78 + 0.16 * (rnd() - 0.5)) + Math.sin(theta) * spreadSpd,
+          b.vel[0] * (B.highAltCluster ? 0.52 : (0.82 + 0.14 * (rnd() - 0.5))) + Math.cos(theta) * spreadSpd,
+          Math.min(-24, b.vel[1] * (B.highAltCluster ? 0.55 : (0.72 + 0.20 * rnd()))) - 8 * rnd(),
+          b.vel[2] * (B.highAltCluster ? 0.52 : (0.82 + 0.14 * (rnd() - 0.5))) + Math.sin(theta) * spreadSpd,
         ];
     W.bombs.push({
       id: ++_id,
@@ -2353,12 +2431,13 @@ function stepBomb(W, b, dt) {
   const B = BOMB[b.type] || BOMB.mk83;
   const a = b.isEfp ? [0, -G0 * 0.25, 0] : bombAccel(b.type, b.pos, b.vel);
   let v1 = V.madd(b.vel, a, dt);
-  // 일반 집속탄 자탄 리본/감속 항력 (높은 고도에서 넓고 균일한 타원형 융단 폭격 형성)
+  // 일반/고고도 집속탄 자탄 리본/구형 감속 항력 (고고도 초광역 융단 및 저고도 집중 탄착군 형성)
   if (b.isSub && !b.smartSub && B.subDrag) {
     const sp0 = V.len(v1) || 1;
     const dragDecel = Math.min(sp0 * 0.45, B.subDrag * sp0 * sp0 * dt);
     v1 = V.mul(v1, Math.max(0.2, (sp0 - dragDecel) / sp0));
-    if (v1[1] < -115) v1[1] = -115;
+    const termFall = -(B.subTermSpd || 115);
+    if (v1[1] < termFall) v1[1] = termFall;
   }
   if (b.stealthGuided && !b.isSub) {
     // 외형상 일반 Mk 84이나 실질적으로는 생존 중인 공항 지상 표적을 추적·동적 리타깃하는 아군 편대 정밀유도탄
@@ -2477,7 +2556,7 @@ function stepBomb(W, b, dt) {
         const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(b.type, g) : 1.0;
         // 동일 집속탄 투하에서 한 표적에 과도한 자탄/EFP가 중첩될 경우 감쇠 적용 (벨붕 방지, 광역 제압 본연 유지)
         const prevHits = b.clusterHitMap ? (b.clusterHitMap.get(g) || 0) : 0;
-        const stackMul = prevHits < hitCap ? 1.0 : 0.25;
+        const stackMul = prevHits < hitCap ? 1.0 : (B.highAltCluster ? 0.15 : 0.25);
         if (b.clusterHitMap) b.clusterHitMap.set(g, prevHits + 1);
         hurt(W, g, subD * (1 - 0.35 * clamp(d / subR, 0, 1)) * resMul * subWingMul * matchMul * stackMul, B.name + (b.fromWing ? `${subLabel} (아군)` : subLabel));
         if (!g.friendly) hit++;
@@ -5651,7 +5730,8 @@ function stepWorld(W, inp) {
 
   W.playerHojThreat = false;
   for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt); W.missiles = W.missiles.filter((m) => m.alive);
-    for (const b of W.bombs) if (b.alive) stepBomb(W, b, dt); W.bombs = W.bombs.filter((b) => b.alive);
+    stepMw1Dispenser(W, dt);
+  for (const b of W.bombs) if (b.alive) stepBomb(W, b, dt); W.bombs = W.bombs.filter((b) => b.alive);
     for (const a of (W.sdbs || [])) if (a.alive) stepSdbBomb(W, a, dt); if (W.sdbs) W.sdbs = W.sdbs.filter((a) => a.alive);
     stepTacticalNukeWave(W, dt);
     for (const a of W.agms) if (a.alive) stepAgmMissile(W, a, dt); W.agms = W.agms.filter((a) => a.alive);
@@ -5803,6 +5883,7 @@ function stepWorld(W, inp) {
   for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt);
   for (const b of W.bullets) if (b.alive) stepBullet(W, b, dt);
   for (const d of W.decoys) if (d.alive) stepDecoy(d, dt);
+  stepMw1Dispenser(W, dt);
   for (const b of W.bombs) if (b.alive) stepBomb(W, b, dt);
   for (const a of (W.sdbs || [])) if (a.alive) stepSdbBomb(W, a, dt);
   for (const a of W.agms) if (a.alive) stepAgmMissile(W, a, dt);

@@ -2325,11 +2325,11 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'tornado_ids': {
-      // 유럽 4세대 가변익 전폭기 Panavia Tornado IDS: 7스테이션 (AIM-9M 자위, 대량 Mk.83/84, GBU-32, AGM, 대함, 연료탱크)
+      // 유럽 4세대 가변익 전폭기 Panavia Tornado IDS: 7스테이션 (AIM-9M 자위, MW-1 초저공 112연장 살포 포드, Mk.83/84, GBU-32, AGM, 대함, 연료탱크)
       const outOpts = [_mkOpt('aim9m', 1), _mkOpt('mk83', 2), _mkOpt('agm', 1)];
-      const inOpts  = [_mkOpt('mk84', 1), _mkOpt('gbu32', 2), _mkOpt('ashm', 1), _mkOpt('agm', 2), _mkOpt('droptank', 1)];
+      const inOpts  = [_mkOpt('mk84', 1), _mkOpt('gbu32', 2), _mkOpt('cbu58', 1), _mkOpt('ashm', 1), _mkOpt('agm', 2), _mkOpt('droptank', 1)];
       const belly   = [_mkOpt('mk84', 1), _mkOpt('mk83', 3), _mkOpt('gbu32', 2), _mkOpt('ashm', 1)];
-      const clOpts  = [_mkOpt('mk84', 1), _mkOpt('gbu32', 2), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('mw1', 1), _mkOpt('mk84', 1), _mkOpt('gbu32', 2), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('S1', '좌 회전 외익 S1', 'external', -0.76, -0.74, 0.08, outOpts),
         _mkStation('S2', '좌 회전 내익 S2', 'external', -0.48, -0.48, 0.02, inOpts, { wet: true }),
@@ -2343,11 +2343,11 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'tornado_gr4': {
-      // 유럽 4.5세대 정밀타격 가변익 Tornado GR.4: 7스테이션 (IRIS-T/AIM-9X, TAURUS/SCALP, GBU-32, SDB, AGM, 대함)
+      // 유럽 4.5세대 정밀타격 가변익 Tornado GR.4: 7스테이션 (IRIS-T/AIM-9X, MW-1 포드, TAURUS/SCALP, GBU-32, SDB, AGM, 대함)
       const outOpts = [_mkOpt('iris_t', 1), _mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
-      const inOpts  = [_mkOpt('gbu32', 2), _mkOpt('sdb', 4), _mkOpt('agm', 2), _mkOpt('ashm', 1), _mkOpt('droptank', 1)];
+      const inOpts  = [_mkOpt('gbu32', 2), _mkOpt('cbu58', 1), _mkOpt('sdb', 4), _mkOpt('agm', 2), _mkOpt('ashm', 1), _mkOpt('droptank', 1)];
       const belly   = [_mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('gbu32', 2), _mkOpt('sdb', 4)];
-      const clOpts  = [_mkOpt('gbu32', 2), _mkOpt('sdb', 4), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('mw1', 1), _mkOpt('gbu32', 2), _mkOpt('sdb', 4), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('S1', '좌 회전 외익 S1', 'external', -0.76, -0.74, 0.08, outOpts),
         _mkStation('S2', '좌 회전 내익 S2', 'external', -0.48, -0.48, 0.02, inOpts, { wet: true }),
@@ -2900,6 +2900,13 @@ function deduplicatePylonSchema(ac, schema) {
       }
     }
     st.options = order.map((sig) => bySig.get(sig).opt);
+    // CBU-87 탑재 스테이션에 고고도 초광역 CBU-58B 자동 병행 제공, RBK-500 탑재 스테이션에 RBK-500 AO-2.5RT 자동 병행 제공
+    const hasCbu58 = st.options.some((o) => o && o.wpnId === 'cbu58');
+    const hasRbkAo = st.options.some((o) => o && o.wpnId === 'rbk500ao');
+    const cbu87Opt = !hasCbu58 && st.options.find((o) => o && o.wpnId === 'cbu87');
+    if (cbu87Opt) st.options.push(_mkOpt('cbu58', cbu87Opt.qty));
+    const rbkOpt = !hasRbkAo && st.options.find((o) => o && o.wpnId === 'rbk500');
+    if (rbkOpt) st.options.push(_mkOpt('rbk500ao', rbkOpt.qty));
     if (st.defaultIdx >= st.options.length) st.defaultIdx = 0;
   }
   return schema;
@@ -3282,7 +3289,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
     const id = opt.wpnId;
     const qty = opt.qty;
     if (!id || id === 'empty' || id === 'droptank' || id === 'gunPod') return opt;
-    if (['mk83', 'mk84', 'fab1500', 'kab500', 'bl755', 'hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 'walleye', 'agm12', 'as30', 'kh23', 'agm45', 'martel', 'kh25mp', 'aim9b', 'r3s', 'aim9m', 'aim7', 'r60m', 'r3r', 'r27er', 'magic2', 'r530', 'super530d', 'pl5e'].includes(id)) {
+    if (['mk83', 'mk84', 'fab1500', 'kab500', 'bl755', 'mw1', 'hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 'walleye', 'agm12', 'as30', 'kh23', 'agm45', 'martel', 'kh25mp', 'aim9b', 'r3s', 'aim9m', 'aim7', 'r60m', 'r3r', 'r27er', 'magic2', 'r530', 'super530d', 'pl5e'].includes(id)) {
       return opt;
     }
     if (nation === 'usa') {
@@ -3293,7 +3300,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'gbu31' || id === 'gbu32') return hasW('us_jdam') ? opt : null;
       if (id === 'jsow') return hasW('us_jsow') ? opt : (hasW('us_jdam') ? _mkOpt('gbu32', qty) : null);
       if (id === 'sdb') return hasW('us_sdb') ? opt : null;
-      if (id === 'cbu87' || id === 'cbu105') return hasW('us_cluster') ? opt : null;
+      if (id === 'cbu87' || id === 'cbu58' || id === 'cbu105') return hasW('us_cluster') ? opt : null;
       if (['agm', 'aargm', 'jassm', 'lrasm', 'ashm'].includes(id)) return hasW('us_standoff') ? opt : null;
       return opt;
     }
@@ -3303,7 +3310,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'aim120' || id === 'r77' || id === 'r77_1') return hasW('ru_r77_1') ? opt : _mkOpt('r27er', Math.min(qty, 2));
       if (id === 'r27et') return hasW('ru_r27et') ? opt : null;
       if (id === 'r37') return hasW('ru_r37m') ? opt : _mkOpt('r27er', Math.min(qty, 2));
-      if (id === 'rbk500' || id === 'pbk500u') return hasW('ru_cluster') ? opt : null;
+      if (id === 'rbk500' || id === 'rbk500ao' || id === 'pbk500u') return hasW('ru_cluster') ? opt : null;
       if (['umpk500', 'umpk1500', 'vikhr', 'kh29', 'kh31p', 'ashm'].includes(id)) return hasW('ru_guided_ag') ? opt : null;
       if (id === 'kh59' || id === 'kh69') return hasW('ru_cruise') ? opt : null;
       if (id === 'kh47') return hasW('ru_kinzhal') ? opt : null;
@@ -3317,7 +3324,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'gbu31' || id === 'gbu32' || id === 'kggb') return hasW('kr_jdam') ? opt : null;
       if (id === 'jsow') return hasW('kr_jsow') ? opt : (hasW('kr_jdam') ? _mkOpt('gbu32', qty) : null);
       if (id === 'sdb') return hasW('kr_sdb') ? opt : null;
-      if (id === 'cbu105' || id === 'cbu87') return hasW('kr_cluster') ? opt : null;
+      if (id === 'cbu105' || id === 'cbu87' || id === 'cbu58') return hasW('kr_cluster') ? opt : null;
       if (['agm', 'aargm', 'ashm', 'cheonryong', 'taurus', 'slamer'].includes(id)) return hasW('kr_standoff') ? opt : null;
       return opt;
     }
@@ -3619,7 +3626,7 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
   const baseOrder = [
     'dual_eml', 'admm', 'bmlu', 'tls_pod', 'tls_raven', 'mpbm', 'x40tls', 'raven_plsl', 'uav45', 'gunPod',
     'kh47', 'taurus', 'cheonryong', 'scalp', 'jassm', 'lrasm', 'kh69', 'kh59', 'ashm',
-    'b61_13', 'fab5000', 'umpk1500', 'fab1500', 'gbu31', 'jsow', 'cbu105', 'pbk500u', 'cbu87', 'rbk500', 'bl755', 'mk84', 'mk83',
+    'b61_13', 'fab5000', 'mw1', 'umpk1500', 'fab1500', 'gbu31', 'jsow', 'cbu105', 'pbk500u', 'cbu87', 'cbu58', 'rbk500', 'rbk500ao', 'bl755', 'mk84', 'mk83',
     'slamer', 'kh29', 'aargm', 'kh31p', 'agm45', 'martel', 'kh25mp', 'kab500', 'walleye', 'agm12', 'as30', 'kh23', 'agm',
     'vikhr', 'zuni', 'sneb68', 's24b', 'type90', 's8kom', 'hydra70',
     'kggb', 'gbu32', 'aasm', 'umpk500', 'ls6', 'spear3', 'sdb',
@@ -4201,10 +4208,13 @@ const WEAPON_ARMOR_MATCHUP = {
   fab1500:    { SOFT: 1.10, RADAR: 1.05, ARMOR: 1.15, FORTIFIED: 1.15, SHIP: 1.00 },
   fab5000:    { SOFT: 1.35, RADAR: 1.30, ARMOR: 1.40, FORTIFIED: 1.50, SHIP: 1.35 },
   kab500:     { SOFT: 1.05, RADAR: 1.10, ARMOR: 1.15, FORTIFIED: 1.10, SHIP: 0.85 },
-  cbu87:      { SOFT: 1.25, RADAR: 1.15, ARMOR: 1.10, FORTIFIED: 0.65, SHIP: 0.55 },
+  cbu87:      { SOFT: 1.25, RADAR: 1.15, ARMOR: 1.15, FORTIFIED: 0.65, SHIP: 0.55 },
+  cbu58:      { SOFT: 1.45, RADAR: 1.35, ARMOR: 0.90, FORTIFIED: 0.45, SHIP: 0.40 },
   cbu105:     { SOFT: 1.10, RADAR: 1.15, ARMOR: 1.45, FORTIFIED: 0.70, SHIP: 0.75 },
-  rbk500:     { SOFT: 1.30, RADAR: 1.15, ARMOR: 1.15, FORTIFIED: 0.65, SHIP: 0.55 },
+  rbk500:     { SOFT: 1.30, RADAR: 1.15, ARMOR: 1.18, FORTIFIED: 0.65, SHIP: 0.55 },
+  rbk500ao:   { SOFT: 1.48, RADAR: 1.38, ARMOR: 0.92, FORTIFIED: 0.45, SHIP: 0.40 },
   pbk500u:    { SOFT: 1.10, RADAR: 1.15, ARMOR: 1.50, FORTIFIED: 0.72, SHIP: 0.78 },
+  mw1:        { SOFT: 1.55, RADAR: 1.45, ARMOR: 1.35, FORTIFIED: 1.15, SHIP: 0.70 },
   // 대전차 · 전술 공대지 미사일
   vikhr:      { SOFT: 1.05, RADAR: 1.00, ARMOR: 1.55, FORTIFIED: 0.55, SHIP: 0.40 },
   agm:        { SOFT: 1.00, RADAR: 1.05, ARMOR: 1.30, FORTIFIED: 0.95, SHIP: 0.85 },
