@@ -2674,8 +2674,24 @@ function stepPlayer(W, p, inp, dt) {
     tvcA = stk > 0 ? Math.max(0, stk * gp - Math.max(aero, 0)) : stk < 0 ? Math.min(0, stk * gn - Math.min(aero, 0)) : 0;
     tvcY = clamp(inp.yaw, -1, 1) * 5.0 * G0 * tvcPowerMul;
   } else if (p.tvcOn && ac.tvc && tvcPowerMul > 0.01) {
-    const gp = Math.min(ac.tvc.g, ac.fcsG) * G0 * tvcPowerMul, gn = Math.min(ac.tvc.gNeg, ac.fcsG) * G0 * tvcPowerMul, stk = clamp(inp.pitch, -1, 1), aero = L / m;
-    tvcA = stk > 0 ? Math.max(0, stk * gp - Math.max(aero, 0)) : stk < 0 ? Math.min(0, stk * gn - Math.min(aero, 0)) : 0;
+    // TVC 추력편향: 저속(공력 < ac.tvc.g)에서는 최소 ac.tvc.g(예: 7.5G)까지 보충,
+    // 고속(공력 >= ac.tvc.g)에서는 현재 공력 선회 G에 +2.0G를 추가로 가산!
+    const baseTvcG = Math.min(ac.tvc.g, ac.fcsG) * tvcPowerMul;
+    const baseNegG = Math.min(ac.tvc.gNeg, ac.fcsG) * tvcPowerMul;
+    const tvcBonusG = 2.0 * tvcPowerMul;
+    const stk = clamp(inp.pitch, -1, 1);
+    const aeroG = (L / m) / G0;
+    if (stk > 0) {
+      const targetG = (aeroG >= baseTvcG)
+        ? (aeroG + stk * tvcBonusG)
+        : Math.max(aeroG + stk * tvcBonusG * clamp(aeroG / Math.max(1, baseTvcG), 0, 1), stk * baseTvcG);
+      tvcA = Math.max(0, (targetG - Math.max(aeroG, 0)) * G0);
+    } else if (stk < 0) {
+      const targetNegG = (aeroG <= -baseNegG)
+        ? (aeroG + stk * (tvcBonusG * 0.5))
+        : Math.min(aeroG, stk * baseNegG);
+      tvcA = Math.min(0, (targetNegG - Math.min(aeroG, 0)) * G0);
+    }
     tvcY = clamp(inp.yaw, -1, 1) * ac.tvc.gYaw * G0 * tvcPowerMul;
   }
   const tvcDragCoeff = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.drag) || 0.055) : (ac.tvc ? ac.tvc.drag : 0);
@@ -2945,7 +2961,9 @@ function stepPlayer(W, p, inp, dt) {
     }
 
     const fcsDestroyed = !!(sys && sys.computer && sys.computer.dead);
-    const effFcsG = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxG) || 20) : ac.fcsG;
+    const effFcsG = aoaLimOn
+      ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxG) || 20)
+      : ((p.tvcOn && ac.tvc && tvcPowerMul > 0.01) ? (ac.fcsG + 2.0 * tvcPowerMul) : ac.fcsG);
     const fcsAoA = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxAoA) || 78 * D2R) : Math.min(ac.fcsAoA + (p.flapDStall || 0), sw.maxAoA + (p.flapDStall || 0) - 1 * D2R);
     if ((p.fcs || aoaLimOn) && !fcsDestroyed) {
       const a1g = clamp((Wt / Math.max(q * ac.S, 1) - (p.gear ? 0.3 : 0) - (p.flapDCl0 || 0)) / sw.clA, -0.1, 0.35);
@@ -3215,7 +3233,9 @@ function stepPlayer(W, p, inp, dt) {
       const vDir = V.mul(p.vel, 1 / vSpd);
       const angErr = V.angle(vDir, p.f);
       if (angErr > 0.015) {
-        const vecRate = clamp((1.35 + 1.85 * clamp(p.thr, 0.2, 1.0)) * dt, 0, 0.36);
+        // 고속에서는 받음각(공력 양력)이 유지되도록 벡터 정렬 강도를 완만하게 조절해 공력 G + TVC 2G가 정상 누적되도록 유지
+        const spdDamp = vSpd > 190 ? 0.45 : 1.0;
+        const vecRate = clamp((1.35 + 1.85 * clamp(p.thr, 0.2, 1.0)) * spdDamp * dt, 0, 0.28);
         const alignedDir = V.norm(V.add(V.mul(vDir, 1 - vecRate), V.mul(p.f, vecRate)));
         const bleed = Math.max(0.94, 1 - angErr * 0.14 * dt);
         p.vel = V.mul(alignedDir, vSpd * bleed);
@@ -3224,11 +3244,12 @@ function stepPlayer(W, p, inp, dt) {
   }
   p.pos = V.madd(p.pos, p.vel, dt);
 
-  // 과G 지속 피해 (FCS 리밋 해제 시에만 현실적으로 도달)
+  // 과G 지속 피해 (FCS 리밋 해제 시에만 현실적으로 도달; TVC ON +2G 보너스 구간은 FCS 보호)
   const gAbs = p.G >= 0 ? p.G : -p.G * 2;
-  if (gAbs > ac.structG && !aoaLimOn) {
+  const effStructG = (p.tvcOn && ac.tvc && p.fcs) ? Math.max(ac.structG, ac.fcsG + 2.2) : ac.structG;
+  if (gAbs > effStructG && !aoaLimOn) {
     p.gTime += dt;
-    if (p.gTime > 0.5) hurt(W, p, 100 * 0.6 * Math.pow(gAbs / ac.structG - 1, 2) * dt * 4 + 2 * dt, '과G 구조 손상 (FCS OFF 상태에서 ' + gAbs.toFixed(1) + 'G 지속)');
+    if (p.gTime > 0.5) hurt(W, p, 100 * 0.6 * Math.pow(gAbs / effStructG - 1, 2) * dt * 4 + 2 * dt, '과G 구조 손상 (FCS OFF 상태에서 ' + gAbs.toFixed(1) + 'G 지속)');
   } else p.gTime = Math.max(0, p.gTime - 2 * dt);
 
   // 미션 4, 미션 5.5 및 미션 8 항모 비행갑판 고도(해수면 위 16m) 및 증기 캐터펄트 사출 가속 / 미션 8 섬 기지 활주로(해수면 위 4m) 지원
