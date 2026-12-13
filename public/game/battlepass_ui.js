@@ -339,7 +339,7 @@
         <div style="display:flex;align-items:center;gap:8px;">
           ${BP_UI.devBoxOpen ? `
             <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid rgba(255,216,88,0.45);border-radius:6px;background:rgba(12,24,18,0.88);">
-              <input id="bp-dev-code-in" type="text" maxlength="14" placeholder="12자리 코드" style="width:128px;padding:4px 7px;border:1px solid rgba(110,190,155,0.45);border-radius:4px;background:rgba(6,12,10,0.92);color:#ffd858;font-family:monospace;font-size:12px;text-transform:uppercase;" />
+              <input id="bp-dev-code-in" type="text" maxlength="18" placeholder="12자리 코드" style="width:136px;padding:4px 7px;border:1px solid rgba(110,190,155,0.45);border-radius:4px;background:rgba(6,12,10,0.92);color:#ffd858;font-family:monospace;font-size:12px;text-transform:uppercase;" />
               <button class="bp-btn" id="bp-dev-code-btn" style="padding:4px 10px;font-size:11.5px;">적용</button>
               ${BP_UI.devMsg ? `<span style="font-size:11px;color:${BP_UI.devErr ? '#ff6b7a' : '#7dff8a'};">${esc(BP_UI.devMsg)}</span>` : ''}
             </div>` : ''}

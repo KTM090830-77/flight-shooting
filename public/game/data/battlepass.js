@@ -837,9 +837,12 @@ function _bpHashCode(str) {
   return h >>> 0;
 }
 
+// 개발자 테스트용 전 시즌 공용 고정 코드 검증 (기존 S1 코드 + 신규 전 시즌 고정 코드 모두 지원)
+const _BP_DEV_HASHES = new Set([3544812238, 3751736507]);
+
 function bpRedeemHiddenCode(rawCode, targetSeasonId) {
   const norm = String(rawCode || '').trim().toUpperCase().replace(/[\s-]/g, '');
-  if (norm.length !== 12 || _bpHashCode(norm) !== 3544812238) {
+  if (norm.length !== 12 || !_BP_DEV_HASHES.has(_bpHashCode(norm))) {
     return { ok: false, reason: '유효하지 않은 코드입니다.' };
   }
   const sid = (targetSeasonId && BP_SEASONS[targetSeasonId]) ? targetSeasonId : bpGetActiveSeasonId();
