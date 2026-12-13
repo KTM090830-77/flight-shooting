@@ -3974,13 +3974,16 @@ function aiEscort(W, e, dt) {
     const testNoFire = W.mpBotTestNoFire !== false;
     const cq = W.mpMatch && W.mpMatch.conquest;
     const myTeam = W.mpTeam || 'BLUE';
+    const enemyTeam = myTeam === 'BLUE' ? 'RED' : 'BLUE';
     const myBase = cq && cq.bases && cq.bases[myTeam];
     const radarOwnerSig = (cq && cq.radarSite && cq.radarSite.owner) || '';
     if (e._lastAsmRadarOwner !== radarOwnerSig) {
       e._lastAsmRadarOwner = radarOwnerSig;
       e.mpAsmLockedOutTurn = false; // 새 턴(레이더 소유권 변경) 시 ASM 잠금 해제
     }
-    const isAsmBot = !!(W.mpMode === 'CAPITAL_CONQUEST' && myBase && myBase.pos && ((e.mpBotSlot || 0) % 3 === 2) && !e.mpAsmLockedOutTurn);
+    // 적 팀이 실제로 레이더를 점령(또는 해상전 아군 호위함 전멸)해 ASM 공격 턴을 확보한 경우에만 적 AI ASM 진입 허용!
+    const enemyAsmUnlocked = !!(cq && (cq.isNaval ? ((cq.aliveEscorts && cq.aliveEscorts[myTeam]) === 0) : (cq.radarSite && cq.radarSite.owner === enemyTeam)));
+    const isAsmBot = !!(W.mpMode === 'CAPITAL_CONQUEST' && enemyAsmUnlocked && myBase && myBase.pos && ((e.mpBotSlot || 0) % 3 === 2) && !e.mpAsmLockedOutTurn);
 
     if (isAsmBot) {
       // 공방전 ASM 침투 봇: 플레이어 본진 앞 고속 저공 코리도어 진입 -> 풀업 반복

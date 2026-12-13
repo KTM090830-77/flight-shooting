@@ -1073,23 +1073,24 @@ function drawWorld(ctx, W) {
       });
     }
   }
-  // Capital Conquest: Dynamic S-Curve ASM Approach Corridor is rendered on Tactical Map (M) only (no 3D rings)
-  if (false && W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && W.mpAsmState && W.mpAsmState.unlocked && W.mpAsmState.eligible && W.mpAsmState.targetPos) {
+  // Capital Conquest: 3D Holographic Dynamic S-Curve ASM Approach Corridor Rings (matches Tactical Map M route)
+  if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && W.mpAsmState && W.mpAsmState.unlocked && W.mpAsmState.eligible && W.mpAsmState.targetPos) {
     const tp = W.mpAsmState.targetPos;
     const dirZ = W.mpAsmState.dirFromBase || 1;
     const engaged = !!W.mpAsmState.active;
     const passedMask = W.mpAsmState.passedMask || 0;
     const asmGates = W.mpAsmState.gates || [
-      { dist: 14500, xOff: 0, y: 1050 },
-      { dist: 11400, xOff: 1050, y: 820 },
-      { dist: 8300, xOff: -1050, y: 620 },
-      { dist: 5200, xOff: 900, y: 440 },
-      { dist: 2100, xOff: 0, y: 280 },
+      { dz: 14500, xOff: 0, y: 1050 },
+      { dz: 11400, xOff: 1050, y: 820 },
+      { dz: 8300, xOff: -1050, y: 620 },
+      { dz: 5200, xOff: 900, y: 440 },
+      { dz: 2100, xOff: 0, y: 280 },
     ];
     for (let gi = 0; gi < asmGates.length; gi++) {
       const g = asmGates[gi];
+      const gDz = g.dz != null ? g.dz : g.dist;
       const gx = tp[0] + g.xOff * dirZ;
-      const gz = tp[2] + dirZ * g.dist;
+      const gz = tp[2] + dirZ * gDz;
       const gy = g.y;
       const gPos = [gx, gy, gz];
       const gd = V.dist(CAM.pos, gPos);
