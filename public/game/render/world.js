@@ -329,11 +329,15 @@ function drawMachVaporCone(ctx, a, scale) {
 function drawAc(ctx, a, col, scale, dist, model) {
   const sys = (a && a.subsys) ? a.subsys : null;
   const hasSeveredPart = !!(sys && (sys.wingL.dead || sys.wingR.dead || sys.radome.dead || sys.engL.dead || sys.engR.dead));
+  // AWACS 탑승 플레이어·원격 AWACS·승리 컷신 AWACS는 플레이어 전투기 모델이 아닌 전용 AWACS 3D 모델(E-737/A-100/KJ-2000)로 렌더링!
+  const isAwacsEnt = !!(a && (a.isAwacsPlayer || a.isAwacs || a.awacsType));
+  const awacsKey = isAwacsEnt ? ('awacs_' + (a.awacsType || 'e737')) : null;
+  const awacsModel = (awacsKey && MODELS[awacsKey]) ? MODELS[awacsKey] : (isAwacsEnt ? (MODELS.awacs_e737 || MODELS.airliner) : null);
   // X-02S 스위치블레이드 초음속 수납(pick === 'B') 시 접힘 형상, ADF-11F RAW-F 분리 시 코어 단독 형상으로 동적 전환
-  const isX02sFolded = !!(a && a.ac && a.ac.key === 'x02s' && a.gen6Trait && a.gen6Trait.pick === 'B' && MODELS.x02s_folded);
-  const isRavenCore = !!(a && a.ac && a.ac.key === 'adf11f' && a.ravenCoreDetached && MODELS.adf11_core);
-  const effModel = isRavenCore ? MODELS.adf11_core : (isX02sFolded ? MODELS.x02s_folded : model);
-  if (!hasSeveredPart && !isX02sFolded && !isRavenCore && window.Model3D && window.Model3D.canRender(a, effModel)) {
+  const isX02sFolded = !isAwacsEnt && !!(a && a.ac && a.ac.key === 'x02s' && a.gen6Trait && a.gen6Trait.pick === 'B' && MODELS.x02s_folded);
+  const isRavenCore = !isAwacsEnt && !!(a && a.ac && a.ac.key === 'adf11f' && a.ravenCoreDetached && MODELS.adf11_core);
+  const effModel = awacsModel || (isRavenCore ? MODELS.adf11_core : (isX02sFolded ? MODELS.x02s_folded : model));
+  if (!isAwacsEnt && !hasSeveredPart && !isX02sFolded && !isRavenCore && window.Model3D && window.Model3D.canRender(a, effModel)) {
     window.Model3D.drawSingleAircraft(ctx, a, scale, effModel);
     if (a && a.vaporCone > 0.04) drawMachVaporCone(ctx, a, scale);
     return;
@@ -886,11 +890,12 @@ function drawWorld(ctx, W) {
       }
     });
   }
-  // 멀티플레이 전장 투입 아군 AWACS 3D 렌더링
+  // 멀티플레이 전장 투입 아군 AWACS 3D 렌더링 (본인 탑승 시 P가 이미 AWACS 모델로 그려지므로 중복 방지)
   const _myAw = W.isMultiplayer && W.mpAwacs && W.mpAwacs[W.mpTeam || 'BLUE'];
-  if (_myAw && _myAw.deployed && _myAw.alive && inCamFrustum(_myAw.pos, 240)) {
+  if (_myAw && _myAw.deployed && _myAw.alive && !(W.mpIsAwacs && W.player && W.player.isAwacsPlayer) && inCamFrustum(_myAw.pos, 240)) {
     add(_myAw.pos, () => {
-      drawEnemy(ctx, _myAw, [96, 175, 220], [2.6, 2.0, 2.8], MODELS.tu160 || undefined);
+      const awMod = MODELS['awacs_' + (_myAw.awacsType || 'e737')] || MODELS.awacs_e737;
+      drawAc(ctx, _myAw, [202, 214, 228], [1, 1, 1], V.dist(CAM.pos, _myAw.pos), awMod);
       const sp = proj(_myAw.pos);
       if (sp) txt(ctx, `📡 아군 AWACS (DL강화 ${Math.ceil(_myAw.t)}s)`, sp[0], sp[1] - 24, '#38f2ff', 'center', 11);
     });
@@ -1061,7 +1066,8 @@ function drawWorld(ctx, W) {
     if (cs.awacs) {
       const aw = cs.awacs;
       add(aw.pos, () => {
-        drawAc(ctx, aw, aw.col, aw.scale || [2, 2, 2], V.dist(CAM.pos, aw.pos), MODELS[aw.modelKey]);
+        const awMod = MODELS['awacs_' + (aw.awacsType || 'e737')] || MODELS.awacs_e737 || MODELS[aw.modelKey];
+        drawAc(ctx, aw, aw.col || [208, 218, 232], [1, 1, 1], V.dist(CAM.pos, aw.pos), awMod);
         drawCutsceneTrail(ctx, aw);
       });
     }

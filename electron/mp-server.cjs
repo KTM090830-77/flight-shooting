@@ -926,8 +926,9 @@ function createMultiplayerEngine(engineOpts = {}) {
           isAi: false,
           record: (p.careerWins || 0) * 100 + (p.careerKills || 0) * 10 + (p.score || 0),
         }));
-      const teamBots = (balance && balance.teamBudgets && balance.teamBudgets[team] && Array.isArray(balance.teamBudgets[team].bots))
-        ? balance.teamBudgets[team].bots.map((b, bi) => ({
+      const budgetMap = (balance && (balance.teams || balance.teamBudgets)) || null;
+      const teamBots = (budgetMap && budgetMap[team] && Array.isArray(budgetMap[team].bots))
+        ? budgetMap[team].bots.map((b, bi) => ({
             id: `AI_${team}_${b.slot != null ? b.slot : bi}`,
             callsign: `${team}-AI-${(b.slot != null ? b.slot : bi) + 1}`,
             aircraft: b.acKey || b.code || 'f16',

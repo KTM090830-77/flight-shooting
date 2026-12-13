@@ -1617,4 +1617,109 @@
     ]),
     flames: [-4.85, 4.85], flameY: -1.20, nozzleR: 0.44, accent: [46, 118, 206],
   });
+
+  // ===== 전용 조기경보통제기(AWACS) 3D 모델 3종 (E-737 / A-100 / KJ-2000) =====
+  // 1) E-737 Peace Eye: Boeing 737-700ER 쌍발 동체 + 등부 MESA "Top Hat" T자형 위상배열 레이더 + 하부 안정핀
+  MODELS.awacs_e737 = buildRealisticAirframe({
+    noseZ: 17.2, tailZ: -16.2, bodyW: 1.88, topH: 1.95, botH: 1.50, radomeIdx: 1, radomeCol: [196, 206, 218],
+    canopy: 'bomber', canopyZF: 15.2, canopyZR: 12.2, canopyW: 1.38, canopyH: 0.56, canopyTint: [26, 48, 72],
+    intake: 'none',
+    wing: { rx: 1.78, ry: -0.22, span: 17.0, ty: 0.80, rLE: 3.6, tLE: -5.6, tTE: -8.2, rTE: -3.2, thick: 0.30, winglet: { out: 0.75, h: 1.95, sweep: -1.5 } },
+    hstab: { rx: 1.08, ry: 0.74, span: 6.6, ty: 0.94, rLE: -12.8, tLE: -15.6, tTE: -17.2, rTE: -16.0 },
+    tailType: 'single', tailH: 6.6, tailZF: -10.0, tailZR: -16.2, tailTipZF: -15.2, tailTipZR: -17.2,
+    extraParts: [
+      ..._sym([
+        // 쌍발 주익 하부 터보팬
+        [[[4.3, -0.7, 2.3], [5.7, -0.7, 2.3], [5.7, -0.7, -2.1], [4.3, -0.7, -2.1]], 0.88, 'body'],
+        [[[5.7, -0.7, 2.3], [5.7, -1.75, 2.3], [5.7, -1.75, -2.1], [5.7, -0.7, -2.1]], 0.76, 'bodyDark'],
+        [[[4.3, -1.75, 2.3], [4.3, -1.75, -2.1], [5.7, -1.75, -2.1], [5.7, -1.75, 2.3]], 0.62, 'bodyDark'],
+        [[[4.4, -0.78, 2.32], [5.6, -0.78, 2.32], [5.6, -1.68, 2.32], [4.4, -1.68, 2.32]], 0.38, 'intake'],
+        // 후방 하부 벤추럴 안정핀(E-737 특징)
+        [[[1.15, -1.15, -10.2], [1.75, -2.35, -13.2], [1.75, -2.35, -15.0], [1.15, -1.15, -14.2]], 0.72, 'bodyDark'],
+        // MESA 레이더 수직 핀 좌/우 면
+        [[[0.42, 1.88, 1.6], [0.42, 4.35, 0.8], [0.42, 4.35, -8.8], [0.42, 1.88, -7.8]], 0.92, 'accent'],
+      ]),
+      // MESA 상단 "Top Hat" T자형 수평 위상배열 어레이 바
+      [[[-1.55, 4.42, 1.1], [1.55, 4.42, 1.1], [1.55, 4.42, -9.0], [-1.55, 4.42, -9.0]], 0.98, 'radome'],
+      [[[-1.55, 4.02, 1.1], [-1.55, 4.42, 1.1], [-1.55, 4.42, -9.0], [-1.55, 4.02, -9.0]], 0.80, 'bodyDark'],
+      [[[1.55, 4.02, 1.1], [1.55, 4.42, 1.1], [1.55, 4.42, -9.0], [1.55, 4.02, -9.0]], 0.80, 'bodyDark'],
+    ],
+    flames: [-5.0, 5.0], flameY: -1.22, nozzleR: 0.45, accent: [72, 152, 224],
+  });
+
+  // 원형 대형 등부 로토돔(A-100 / KJ-2000 공용 생성기)
+  function _buildRotodomeParts(radius, yBot, yTop, zCenter, withTriArray) {
+    const out = [];
+    const segs = 12;
+    const topPoly = [], botPoly = [];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const x0 = Math.cos(a0) * radius, z0 = zCenter + Math.sin(a0) * radius;
+      const x1 = Math.cos(a1) * radius, z1 = zCenter + Math.sin(a1) * radius;
+      topPoly.push([x0, yTop, z0]);
+      botPoly.unshift([x0, yBot, z0]);
+      out.push([[[x0, yBot, z0], [x1, yBot, z1], [x1, yTop, z1], [x0, yTop, z0]], 0.82, 'bodyDark']);
+    }
+    out.push([topPoly, 0.96, 'radome']);
+    out.push([botPoly, 0.64, 'bodyDark']);
+    // 로토돔 지지 쌍발 스트럿
+    out.push(..._sym([
+      [[[1.35, 2.05, zCenter + 1.4], [2.25, yBot + 0.05, zCenter + 0.9], [2.25, yBot + 0.05, zCenter - 1.5], [1.35, 2.05, zCenter - 2.0]], 0.78, 'bodyDark'],
+    ]));
+    if (withTriArray) {
+      // KJ-2000 특유의 삼각형 3면 고정식 위상배열 레이더 마킹
+      const tr = radius * 0.78;
+      out.push([[[0, yTop + 0.06, zCenter + tr], [tr * 0.866, yTop + 0.06, zCenter - tr * 0.5], [-tr * 0.866, yTop + 0.06, zCenter - tr * 0.5]], 0.95, 'accent']);
+    } else {
+      // A-100 회전식 레이더 빔 스트라이프
+      out.push([[[-radius * 0.92, yTop + 0.06, zCenter + 0.75], [radius * 0.92, yTop + 0.06, zCenter + 0.75], [radius * 0.92, yTop + 0.06, zCenter - 0.75], [-radius * 0.92, yTop + 0.06, zCenter - 0.75]], 0.95, 'accent']);
+    }
+    return out;
+  }
+
+  // 2) A-100 Premier: Il-76MD-90A 고익 4발 + T자 미익 + 등부 대형 회전 로토돔
+  MODELS.awacs_a100 = buildRealisticAirframe({
+    noseZ: 21.5, tailZ: -20.5, bodyW: 2.35, topH: 2.45, botH: 1.95, radomeIdx: 1, radomeCol: [172, 186, 198],
+    canopy: 'bomber', canopyZF: 19.2, canopyZR: 15.8, canopyW: 1.72, canopyH: 0.68, canopyTint: [30, 52, 72],
+    intake: 'none',
+    wing: { rx: 2.1, ry: 1.65, span: 23.0, ty: 0.85, rLE: 5.5, tLE: -4.5, tTE: -8.2, rTE: -3.2, thick: 0.36 },
+    hstab: { rx: 0.4, ry: 8.6, span: 8.2, ty: 8.6, rLE: -17.5, tLE: -20.5, tTE: -22.2, rTE: -20.8 },
+    tailType: 'single', tailH: 8.8, tailZF: -12.5, tailZR: -20.5, tailTipZF: -18.2, tailTipZR: -21.2,
+    extraParts: [
+      ..._sym([
+        // 4발 주익 하부 PS-90A 터보팬 (내측 + 외측)
+        [[[5.6, 0.8, 3.6], [7.0, 0.8, 3.6], [7.0, 0.8, -1.2], [5.6, 0.8, -1.2]], 0.86, 'body'],
+        [[[7.0, 0.8, 3.6], [7.0, -0.45, 3.6], [7.0, -0.45, -1.2], [7.0, 0.8, -1.2]], 0.74, 'bodyDark'],
+        [[[5.7, 0.72, 3.62], [6.9, 0.72, 3.62], [6.9, -0.38, 3.62], [5.7, -0.38, 3.62]], 0.38, 'intake'],
+        [[[11.0, 0.4, 1.0], [12.3, 0.4, 1.0], [12.3, 0.4, -3.6], [11.0, 0.4, -3.6]], 0.86, 'body'],
+        [[[12.3, 0.4, 1.0], [12.3, -0.8, 1.0], [12.3, -0.8, -3.6], [12.3, 0.4, -3.6]], 0.74, 'bodyDark'],
+        [[[11.1, 0.32, 1.02], [12.2, 0.32, 1.02], [12.2, -0.72, 1.02], [11.1, -0.72, 1.02]], 0.38, 'intake'],
+      ]),
+      ..._buildRotodomeParts(5.1, 4.9, 5.85, -3.8, false),
+    ],
+    flames: [-11.65, -6.3, 6.3, 11.65], flameY: 0.15, nozzleR: 0.48, accent: [120, 165, 200],
+  });
+
+  // 3) KJ-2000 Mainring: Il-76 고익 4발 + T자 미익 + 등부 대형 삼각 위상배열 원형 레이돔
+  MODELS.awacs_kj2000 = buildRealisticAirframe({
+    noseZ: 21.5, tailZ: -20.5, bodyW: 2.35, topH: 2.45, botH: 1.95, radomeIdx: 1, radomeCol: [212, 204, 182],
+    canopy: 'bomber', canopyZF: 19.2, canopyZR: 15.8, canopyW: 1.72, canopyH: 0.68, canopyTint: [34, 48, 66],
+    intake: 'none',
+    wing: { rx: 2.1, ry: 1.65, span: 23.0, ty: 0.85, rLE: 5.5, tLE: -4.5, tTE: -8.2, rTE: -3.2, thick: 0.36 },
+    hstab: { rx: 0.4, ry: 8.6, span: 8.2, ty: 8.6, rLE: -17.5, tLE: -20.5, tTE: -22.2, rTE: -20.8 },
+    tailType: 'single', tailH: 8.8, tailZF: -12.5, tailZR: -20.5, tailTipZF: -18.2, tailTipZR: -21.2,
+    extraParts: [
+      ..._sym([
+        [[[5.6, 0.8, 3.6], [7.0, 0.8, 3.6], [7.0, 0.8, -1.2], [5.6, 0.8, -1.2]], 0.86, 'body'],
+        [[[7.0, 0.8, 3.6], [7.0, -0.45, 3.6], [7.0, -0.45, -1.2], [7.0, 0.8, -1.2]], 0.74, 'bodyDark'],
+        [[[5.7, 0.72, 3.62], [6.9, 0.72, 3.62], [6.9, -0.38, 3.62], [5.7, -0.38, 3.62]], 0.38, 'intake'],
+        [[[11.0, 0.4, 1.0], [12.3, 0.4, 1.0], [12.3, 0.4, -3.6], [11.0, 0.4, -3.6]], 0.86, 'body'],
+        [[[12.3, 0.4, 1.0], [12.3, -0.8, 1.0], [12.3, -0.8, -3.6], [12.3, 0.4, -3.6]], 0.74, 'bodyDark'],
+        [[[11.1, 0.32, 1.02], [12.2, 0.32, 1.02], [12.2, -0.72, 1.02], [11.1, -0.72, 1.02]], 0.38, 'intake'],
+      ]),
+      ..._buildRotodomeParts(5.6, 4.9, 5.95, -3.8, true),
+    ],
+    flames: [-11.65, -6.3, 6.3, 11.65], flameY: 0.15, nozzleR: 0.48, accent: [204, 178, 112],
+  });
 })();

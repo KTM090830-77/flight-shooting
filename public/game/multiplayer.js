@@ -1031,17 +1031,41 @@
     w.missiles = [];
     w.bullets = [];
 
-    // Position local player at server-assigned spawn
+    // Position local player at server-assigned spawn (AWACS 지휘관은 시작부터 9,200m 초고고도 스탠드오프 궤도 유지!)
     const P = w.player;
-    P.pos = (me.pos || [0, 3000, 10000]).slice();
-    P.f = V.norm(me.fwd || [0, 0, -1]);
-    P.r = V.norm(V.cross([0, 1, 0], P.f)) || [1, 0, 0];
-    P.u = V.cross(P.f, P.r);
-    P.vel = (me.vel || V.mul(P.f, 240)).slice();
-    P.hp = me.hp || P.hpMax;
-    P.hpMax = me.hpMax || P.hpMax;
-    P.thr = 0.78;
-    P.alive = true;
+    const teamFighterSpawnPos = (me.pos || [0, 3000, mySign * 10000]).slice();
+    const teamFighterFwd = V.norm(me.fwd || [0, 0, -mySign]);
+    if (w.mpIsAwacs) {
+      const awStartPos = [0, 9200, mySign * 34000];
+      const awStartFwd = [mySign >= 0 ? 1 : -1, 0, 0];
+      P.pos = awStartPos.slice();
+      P.f = awStartFwd.slice();
+      P.r = V.norm(V.cross([0, 1, 0], P.f)) || [0, 0, 1];
+      P.u = V.cross(P.f, P.r);
+      P.vel = V.mul(P.f, 190);
+      P.hp = 450;
+      P.hpMax = 450;
+      P.thr = 0.72;
+      P.alive = true;
+      const myAwInit = w.mpAwacs && w.mpAwacs[w.mpTeam || 'BLUE'];
+      if (myAwInit) {
+        myAwInit.phase = 'STANDOFF';
+        myAwInit.pos = awStartPos.slice();
+        myAwInit.f = awStartFwd.slice();
+        myAwInit.vel = P.vel.slice();
+        myAwInit.alive = true;
+      }
+    } else {
+      P.pos = teamFighterSpawnPos.slice();
+      P.f = teamFighterFwd.slice();
+      P.r = V.norm(V.cross([0, 1, 0], P.f)) || [1, 0, 0];
+      P.u = V.cross(P.f, P.r);
+      P.vel = (me.vel || V.mul(P.f, 240)).slice();
+      P.hp = me.hp || P.hpMax;
+      P.hpMax = me.hpMax || P.hpMax;
+      P.thr = 0.78;
+      P.alive = true;
+    }
 
     // Register remote players (Enemies -> W.escorts, Allies -> W.wingmen)
     MP_STATE.remoteSnapshots.clear();
@@ -1092,15 +1116,18 @@
         for (let i = 0; i < oppBots.length; i++) {
           spawnCapitalConquestBot(w, true, i, oppBots[i]);
         }
-        const allySpawnCap = Math.min(4, allyBots.length);
+        const allySpawnCap = Math.min(8, allyBots.length);
+        const allyBaseVel = V.mul(teamFighterFwd, 235);
         for (let i = 0; i < allySpawnCap; i++) {
           const bSpec = allyBots[i];
           if (typeof mkWingman === 'function' && typeof WINGMAN !== 'undefined') {
             const sl = WINGMAN.slots[i % WINGMAN.slots.length];
-            const wPos = V.add(P.pos, [sl[0], sl[2], sl[1]]);
-            const wm = mkWingman(i, wPos, P.vel.slice(), bSpec.acKey || myAcKey);
+            const rowOff = Math.floor(i / 4) * 900;
+            const wPos = V.add(teamFighterSpawnPos, [sl[0] + (i >= 4 ? 320 : 0), sl[2], sl[1] + mySign * rowOff]);
+            const wm = mkWingman(i, wPos, allyBaseVel.slice(), bSpec.acKey || myAcKey);
             wm.callsign = `${me.team}-AI-${i + 1} [${bSpec.name}]`;
             wm.isMpBot = true;
+            wm.botSlot = bSpec.slot != null ? bSpec.slot : i;
             if (typeof initAirSubsystems === 'function') initAirSubsystems(wm);
             w.wingmen.push(wm);
           } else if (typeof spawnWingmen === 'function') {
@@ -1108,7 +1135,7 @@
           }
         }
       } else {
-        const maxBotsPerSide = isConquest ? Math.min(6, Math.floor((rules.maxPlayers || 20) / 2)) : Math.min(4, Math.floor((rules.maxPlayers || 8) / 2));
+        const maxBotsPerSide = isConquest ? Math.min(8, Math.floor((rules.maxPlayers || 20) / 2)) : Math.min(4, Math.floor((rules.maxPlayers || 8) / 2));
         const myTeamCount = spawns.filter((s) => s.team === me.team).length;
         const oppTeamCount = spawns.filter((s) => s.team !== me.team).length;
         const fillEnemies = Math.max(0, maxBotsPerSide - oppTeamCount);
@@ -1120,8 +1147,60 @@
           }
         }
         if (typeof spawnWingmen === 'function' && maxBotsPerSide > myTeamCount) {
-          const allyBotCnt = Math.min(4, maxBotsPerSide - myTeamCount);
+          const allyBotCnt = Math.min(8, maxBotsPerSide - myTeamCount);
           if (allyBotCnt > 0) spawnWingmen(w, true, allyBotCnt, myAcKey);
+        }
+      }
+    }
+    // AI끼리도 4기 1편대 자동 편성 (테스트 환경·솔로 AWACS 지휘 테스트 시에도 즉시 편대 명령 가능!)
+    if (!Array.isArray(w.mpSquadrons) || w.mpSquadrons.length === 0) {
+      const myTeamCode = w.mpTeam || 'BLUE';
+      const sqNames = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA'];
+      const aiList = (w.wingmen || []).filter((wm) => wm && wm.alive);
+      const built = [];
+      for (let i = 0; i < aiList.length; i += 4) {
+        const chunk = aiList.slice(i, i + 4);
+        const sqIdx = built.length;
+        const sqId = `${myTeamCode}_SQ_${sqIdx + 1}`;
+        // AI 편대장: 최고 세대 공중우세기 우선
+        const sorted = chunk.slice().sort((a, b) => {
+          const rA = (typeof getMpClassRole === 'function' && a.ac) ? (getMpClassRole(a.ac.key) === 'FIGHTER' ? 1 : 0) : 0;
+          const rB = (typeof getMpClassRole === 'function' && b.ac) ? (getMpClassRole(b.ac.key) === 'FIGHTER' ? 1 : 0) : 0;
+          if (rA !== rB) return rB - rA;
+          const gA = (typeof getAircraftGenNum === 'function' && a.ac) ? getAircraftGenNum(a.ac.key) : 4;
+          const gB = (typeof getAircraftGenNum === 'function' && b.ac) ? getAircraftGenNum(b.ac.key) : 4;
+          return gB - gA;
+        });
+        const ldr = sorted[0];
+        const members = chunk.map((wm, mi) => {
+          wm.squadId = sqId;
+          return {
+            id: `AI_${myTeamCode}_${wm.botSlot != null ? wm.botSlot : (i + mi)}`,
+            callsign: wm.callsign || `${myTeamCode}-AI-${i + mi + 1}`,
+            aircraft: (wm.ac && wm.ac.key) || 'f16',
+            role: (typeof getMpClassRole === 'function' && wm.ac) ? getMpClassRole(wm.ac.key) : 'MULTIROLE',
+            isAi: true,
+            botSlot: wm.botSlot != null ? wm.botSlot : (i + mi),
+          };
+        });
+        built.push({
+          id: sqId,
+          name: `${sqNames[sqIdx] || ('SQ-' + (sqIdx + 1))} 편대 (AI)`,
+          team: myTeamCode,
+          leaderId: members[0] ? members[0].id : null,
+          leaderCallsign: (ldr && ldr.callsign) || `${myTeamCode}-AI-1`,
+          leaderIsAi: true,
+          members,
+        });
+      }
+      w.mpSquadrons = built;
+    } else if (Array.isArray(w.wingmen) && w.wingmen.length > 0) {
+      // 서버 편대 목록과 로컬 아군 AI 편대원 squadId 매핑
+      for (const sq of w.mpSquadrons) {
+        for (const mem of (sq.members || [])) {
+          if (!mem.isAi) continue;
+          const wm = w.wingmen.find((b) => b && (b.botSlot === mem.botSlot || b.callsign === mem.callsign));
+          if (wm) wm.squadId = sq.id;
         }
       }
     }
