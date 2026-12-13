@@ -617,7 +617,7 @@ bpLoad();
     hasTgp: true,
     tgpName: 'AN/AAQ-33 Sniper XR 타게팅포드',
     hasThrustReverser: true,
-    tvc: { g: 7.5, gNeg: 4.5, gYaw: 3.4, drag: 0.045 },
+    tvc: { g: 7.5, gNeg: 4.5, gYaw: 0, drag: 0.045 }, // 실기 2D 사각형 노즐: 피치(±20°)·롤 차등·역추진만 가능, 요(Yaw) 추력편향 불가
     ammoNames: { aim9: 'AIM-9X', aim120: 'AIM-120D' },
     loadouts: [
       { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim120', aim7: 0 },
