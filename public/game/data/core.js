@@ -2322,7 +2322,13 @@ function selAcOrder(mission) {
   const raw = mission === 5 ? AC_ORDER4 : AC_ORDER;
   const base = raw.map((k) => (AC_MASTERY[k] && AC_MASTERY[k].swap && acMasteryOn(k)) ? AC_MASTERY[k].up : k);   // swap형 기체 마스터리 달성 시 카드를 상위 기체로 교체
   const extra = Object.keys(ACE_PLAYABLE).filter((k) => UNLOCKS[k] && ACE_PLAYABLE[k].includes(mission));
-  return extra.length ? base.concat(extra) : base;
+  const out = extra.length ? base.concat(extra) : base;
+  // 미션 4(해상 함대 돌파): 아군 항모 출격·착함 보급 임무 -> 함재기만 출격 가능!
+  if (mission === 4 && typeof isCarrierCapableAc === 'function') {
+    const carrierOnly = out.filter((k) => AIRCRAFT[k] && isCarrierCapableAc(AIRCRAFT[k]));
+    if (carrierOnly.length) return carrierOnly;
+  }
+  return out;
 }
 
 const DENS = { h0: 8500, knee: 9000, ft40k: 0.13 };

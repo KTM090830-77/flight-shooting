@@ -703,7 +703,7 @@ function drawMap(ctx, W, view) {
     ctx.beginPath(); ctx.moveTo(rx1, ry); ctx.lineTo(rx2, ry); ctx.stroke(); ctx.setLineDash([]);
     txt(ctx, '=== FRIENDLY AA DEFENSE LINE (남쪽 통과 시 에이스 추적 포기 클리어) ===', (rx1 + rx2) / 2, ry + 16, '#6cf', 'center', 12);
   }
-  if (W.mission === 8) {
+  if (W.mission === 4 || W.mission === 8) {
     const [abx, aby] = toMap(MISSION7.airbasePos[0], MISSION7.airbasePos[2]);
     ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 2;
     ctx.strokeRect(abx - 10, aby - 18, 20, 36);

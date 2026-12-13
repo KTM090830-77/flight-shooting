@@ -6228,6 +6228,12 @@ function initMission3Fleet(W) {
   if (P.hasAshm) P.wsel = 9;
   W.ground = []; W.escorts = []; W.bombers = []; W.ashms = [];
   W.fleetAlert = false; W.fleetReinfT = 0; W.fleetInited = true; W.cvnSunkMsg = false;
+  // 미션 4(해상 함대 돌파) 아군 항공모함 배치: 공중 재보급 대신 항모 착함으로만 보급·수리 가능!
+  W.carrier = {
+    id: ++_id, kind: 'carrier', name: '아군 항공모함 (CVN)',
+    alive: true, hp: 5000, hpMax: 5000,
+    pos: [0, 0, -24000], f: [0, 0, 1],
+  };
 
   const fc = MISSION3_FLEET.fleetCenter;
   const shipProf = typeof resolveShipProfileForWorld === 'function' ? resolveShipProfileForWorld(W) : null;
@@ -6266,7 +6272,7 @@ function initMission3Fleet(W) {
     W.escorts.push(e);
   }
 
-  msg(W, `미션 4: 고래 사냥 작전 - 맵(M)에서 함선 위치에 핑을 찍고 ${ashmName(P.ac)}(Key 9)를 발사하세요!`, 8);
+  msg(W, `미션 4: 고래 사냥 작전 — 함재기 전용 출격! 맵(M) 남쪽 아군 항공모함에 착함해야 보급·수리가 가능합니다. ${ashmName(P.ac)}(Key 9)로 적 함대를 격파하세요!`, 8);
 }
 
 function stepMission3Fleet(W, dt) {
@@ -6280,23 +6286,7 @@ function stepMission3Fleet(W, dt) {
     saveCheckpoint(W, '적 함선 3척 격침 완료');
   }
 
-  // 공중 재보급 라인 통과 판정
-  W.airResupplyCd = Math.max(0, (W.airResupplyCd || 0) - dt);
-  if (P.alive && !W.over && W.airResupplyCd <= 0 && P.pos[2] <= MISSION3_FLEET.resupplyLineZ && Math.abs(P.pos[0]) <= MISSION3_FLEET.resupplyHalfX) {
-    if (resupplyNeeds(W, P)) {
-      const L = loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
-      P.st = loadoutStores(P.ac, L);
-      P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
-      P.fuel = P.ac.fuelLb; P.regenT = -1; P.admmRegenT = -1; P.gunHeat = 0; P.gunOverheated = false; P.gunLockT = 0; P._fuelMsg = 0; P.dircmReady = null; P.dircmTgt = null; P.dircmTime = 0;
-      if (RESUPPLY.repair) {
-        P.hp = P.ac.hp;
-        if (typeof repairAllSubsystemsExceptCockpit === 'function') repairAllSubsystemsExceptCockpit(P);
-      }
-      W.airResupplyCd = MISSION3_FLEET.resupplyCooldown;
-      call(W, 'AIR RESUPPLY COMPLETE', '#7dff8a');
-      msg(W, '공중 재보급 라인 통과 - 모든 무장·연료·기만체 및 체력이 초기화되었습니다!', 5);
-    }
-  }
+  // 공중 재보급 라인 제거: 이제 남쪽 아군 항공모함(W.carrier)에 착함(어레스팅 와이어 포착)해야만 보급 및 수리 진행!
 
   // 항공모함 격침 시 추가 함재기 증원 중단 안내
   if (!cvnAlive && !W.cvnSunkMsg && ships.some((s) => s.shipType === 'cvn')) {

@@ -695,7 +695,11 @@ function drawTerrain(ctx, W, opts) {
       if (typeof drawCarrierArrestingWires3D === 'function') drawCarrierArrestingWires3D(ctx, W, MISSION45.carrierPos);
       return;
     }
-    if (W.mission === 8) {
+    if (W.mission === 4 && W.carrier && W.carrier.alive) {
+      if (typeof drawCarrierArrestingWires3D === 'function') drawCarrierArrestingWires3D(ctx, W, W.carrier.pos);
+      return;
+    }
+    if (W.mission === 4 || W.mission === 8) {
       const ab = MISSION7.airbasePos, hw = MISSION7.airbaseHalfX, hz = MISSION7.airbaseHalfZ;
       poly(ctx, [[ab[0] - hw - 260, 1.5, ab[2] - hz - 350], [ab[0] + hw + 260, 1.5, ab[2] - hz - 350], [ab[0] + hw + 260, 1.5, ab[2] + hz + 350], [ab[0] - hw - 260, 1.5, ab[2] + hz + 350]], 'rgb(88,118,82)');
       poly(ctx, [[ab[0] - 38, 4.1, ab[2] - hz], [ab[0] + 38, 4.1, ab[2] - hz], [ab[0] + 38, 4.1, ab[2] + hz], [ab[0] - 38, 4.1, ab[2] + hz]], 'rgb(58,60,66)');
@@ -3394,7 +3398,7 @@ function drawKh59MissileObj(ctx, a) {
 
 function drawGroundTargets(ctx, W) {
   const P = W.player;
-  if (W.mission === 8) {
+  if (W.mission === 4 || W.mission === 8) {
     if (W.carrier && W.carrier.alive) {
       const cs = proj([W.carrier.pos[0], 24, W.carrier.pos[2]]);
       const cdk = V.dist(W.carrier.pos, P.pos) / 1000;

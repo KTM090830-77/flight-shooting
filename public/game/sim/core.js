@@ -3216,10 +3216,10 @@ function stepPlayer(W, p, inp, dt) {
     if (p.gTime > 0.5) hurt(W, p, 100 * 0.6 * Math.pow(gAbs / ac.structG - 1, 2) * dt * 4 + 2 * dt, '과G 구조 손상 (FCS OFF 상태에서 ' + gAbs.toFixed(1) + 'G 지속)');
   } else p.gTime = Math.max(0, p.gTime - 2 * dt);
 
-  // 미션 4.5 및 미션 7 항모 비행갑판 고도(해수면 위 16m) 및 증기 캐터펄트 사출 가속 / 미션 7 섬 기지 활주로(해수면 위 4m) 지원
+  // 미션 4, 미션 5.5 및 미션 8 항모 비행갑판 고도(해수면 위 16m) 및 증기 캐터펄트 사출 가속 / 미션 8 섬 기지 활주로(해수면 위 4m) 지원
   let deckH = terrainH(p.pos[0], p.pos[2]);
-  if (W.mission === 5.5 || W.mission === 8) {
-    const cPos = W.mission === 8 ? (W.carrier && W.carrier.alive ? W.carrier.pos : null) : MISSION45.carrierPos;
+  if (W.mission === 4 || W.mission === 5.5 || W.mission === 8) {
+    const cPos = (W.mission === 4 || W.mission === 8) ? (W.carrier && W.carrier.alive ? W.carrier.pos : null) : MISSION45.carrierPos;
     if (cPos && Math.abs(p.pos[0] - cPos[0]) < 140 && Math.abs(p.pos[2] - cPos[2]) < 520) {
       deckH = Math.max(deckH, 16);
       if (p.onGround && W.phase === 'TAKEOFF' && p.thr >= 0.65 && V.len(p.vel) < 95) {
@@ -3555,13 +3555,15 @@ function resupplyNeeds(W, p) {
 function stepResupply(W, p, dt) {
   const sys = typeof initSubsystems === 'function' ? initSubsystems(p) : p.subsys;
   let inBase = false, baseKind = 'AIRPORT';
-  if (W.mission === 8) {
+  if (W.mission === 4 || W.mission === 8) {
     const cPos = (W.carrier && W.carrier.alive) ? W.carrier.pos : null;
-    const abPos = MISSION7.airbasePos;
     const inCarrier = !!(cPos && Math.abs(p.pos[0] - cPos[0]) < 140 && Math.abs(p.pos[2] - cPos[2]) < 520);
-    const inAirbase = Math.abs(p.pos[0] - abPos[0]) < MISSION7.airbaseHalfX && Math.abs(p.pos[2] - abPos[2]) < MISSION7.airbaseHalfZ;
     if (inCarrier && !p.carrierBolter && p.carrierTrapDone) { inBase = true; baseKind = 'CARRIER'; }
-    else if (inAirbase) { inBase = true; baseKind = 'AIRBASE'; }
+    else if (W.mission === 8) {
+      const abPos = MISSION7.airbasePos;
+      const inAirbase = Math.abs(p.pos[0] - abPos[0]) < MISSION7.airbaseHalfX && Math.abs(p.pos[2] - abPos[2]) < MISSION7.airbaseHalfZ;
+      if (inAirbase) { inBase = true; baseKind = 'AIRBASE'; }
+    }
   } else {
     inBase = Math.abs(p.pos[0]) < AIRPORT.halfX && Math.abs(p.pos[2]) < AIRPORT.halfZ;
   }
@@ -3622,10 +3624,22 @@ function stepResupply(W, p, dt) {
         } else {
           if (p.hasDropTank) { p.extFuel = p.extFuelMax || DROP_TANK_SPEC.totalFuelLb; p._extTankEmptyMsg = false; }
         }
-        p.fuel = p.ac.fuelLb; p.regenT = -1; p.admmRegenT = -1;
+        p.fuel = Math.round(p.ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(p.ac.key).fuelCapMul : 1) || 1) * (getSelectedFuelPct() / 100)); p.regenT = -1; p.admmRegenT = -1;
         if (typeof resetCcrpSeq === 'function') resetCcrpSeq(p);
         p.gunHeat = 0; p.gunOverheated = false; p.gunLockT = 0; p._fuelMsg = 0;
         p.dircmReady = null; p.dircmTgt = null; p.dircmTime = 0;
+        if (W.mission === 4 && baseKind === 'CARRIER' && W.carrier && W.carrier.alive) {
+          // 미션 5.5(핵폭격) 이륙 페이즈와 동일하게 캐터펄트 사출 위치로 이동 & 시점 리셋!
+          // 여기서 바로 스로틀 올려 이륙하면 2단계 수리 없음 / 그대로 대기하면 기체 수리 진행
+          const cp = W.carrier.pos;
+          p.pos = [cp[0] - 18, 16 + p.ac.gearH, cp[2] - 165];
+          p.vel = [0, 0, 0]; p.f = [0, 0, 1]; p.r = [1, 0, 0]; p.u = [0, 1, 0]; p.w = [0, 0, 0];
+          p.thr = 0; p.brake = false; p.gear = true; p.onGround = true; p.cV1 = 0; p.cVr = 0;
+          W.phase = 'TAKEOFF';
+          if (typeof CAM !== 'undefined') CAM.init = false;
+          call(W, '⚓ 보급 완료 — 캐터펄트 정렬! (즉시 이륙: 수리 없음 / 대기: 기체 수리)', '#7dff8a');
+          msg(W, '무장·연료 보급 완료! 캐터펄트 이륙 위치로 이동했습니다. 바로 이륙하면 수리 없이 출격하며, 그대로 대기하면 2단계 기체 수리가 진행됩니다.', 5.5);
+        }
         if (p.ac && p.ac.towedDecoy) {
           p.decoy = { active: false, t: 0, pos: p.pos.slice(), ent: null, ready: Array(p.ac.towedDecoy.charges || 2).fill(0), spec: p.ac.towedDecoy };
         }
