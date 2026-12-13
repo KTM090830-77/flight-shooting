@@ -83,33 +83,65 @@ function applyCamShake(W, scaleMul) {
   CAM.pos = V.add(CAM.pos, V.add(V.mul(CAM.r, ox), V.add(V.mul(CAM.u, oy), V.mul(CAM.f, oz))));
 }
 
+function isPlayerInCameraDangerState(W) {
+  const P = W && W.player;
+  if (!P || !P.alive) return false;
+  // 1) 이착륙 · 기어 전개 · 저공 침투 상황 (AGL < 380m)
+  if (P.onGround || P.gear) return true;
+  const gH = (typeof terrainH === 'function' && P.pos) ? terrainH(P.pos[0], P.pos[2]) : 0;
+  const agl = P.pos ? (P.pos[1] - gH) : 9999;
+  if (agl < 380) return true;
+  // 2) DFM / ASM / 카운터 기동 진행 중
+  if (W.mpDfmState && (W.mpDfmState.active || W.mpDfmState.pursuedBy)) return true;
+  if (W.mpAsmState && W.mpAsmState.active) return true;
+  if ((W.mpCounterAct && W.mpCounterAct.t > 0) || (W.mpCounteredAct && W.mpCounteredAct.t > 0)) return true;
+  // 3) 적 미사일 / SAM / HOJ 접근 경보 중 (14km 이내)
+  if (W.playerHojThreat) return true;
+  const mList = W.missiles || [];
+  for (let i = 0; i < mList.length; i++) {
+    const m = mList[i];
+    if (m && m.alive && !m.lost && m.tgt === P && m.pos && V.dist(m.pos, P.pos) < 14000) return true;
+  }
+  const sList = W.sams || [];
+  for (let i = 0; i < sList.length; i++) {
+    const s = sList[i];
+    if (s && s.alive && s.tgt === P && s.pos && V.dist(s.pos, P.pos) < 14000) return true;
+  }
+  return false;
+}
+
 function updateCamera(W, mode, dt, view) {
   if (W.cutscene) { const c = W.cutscene.cam; CAM.pos = c.pos.slice(); CAM.f = c.f; CAM.r = c.r; CAM.u = c.u; applyCamShake(W, 1.0); CAM.init = true; return; }
   // Multiplayer Battlefield Alert Closeup (Bomber / Lindwurm / Nuke / ASM Strike -> TGT / DEFEND)
+  // 단, 저공 침투 / DFM·ASM / 미사일 접근 / 이착륙 등 위험 상황에서는 카메라 뺏기 방지 (HUD 알림으로만 표시)
   if (W.isMultiplayer && W.mpFocusCam && W.mpFocusCam.t > 0) {
     const fc = W.mpFocusCam;
-    let ent = fc.botRef && fc.botRef.alive ? fc.botRef : null;
-    if (!ent && W.mpPeers && fc.peerId) {
-      const rec = W.mpPeers.get(fc.peerId);
-      if (rec && rec.ent && rec.ent.alive && rec.ent.pos) ent = rec.ent;
-    }
-    const tPos = ent ? ent.pos : fc.pos;
-    const tFwd = V.norm((ent && ent.f) ? ent.f : (fc.fwd || [0, 0, 1]));
-    if (tPos) {
-      fc.livePos = tPos.slice();
-      const tRight = V.norm(V.cross([0, 1, 0], tFwd)) || [1, 0, 0];
-      const tUp = V.cross(tFwd, tRight);
-      const frac = 1 - clamp(fc.t / Math.max(0.1, fc.dur || 2.3), 0, 1);
-      const sideSign = fc.isHostile ? 1 : -1;
-      const distF = 30 - frac * 8;
-      const distR = sideSign * (15 - frac * 3);
-      CAM.pos = V.add(tPos, V.add(V.mul(tFwd, distF), V.add(V.mul(tRight, distR), V.mul(tUp, 5.5))));
-      CAM.f = V.norm(V.sub(tPos, CAM.pos));
-      CAM.r = V.norm(V.cross([0, 1, 0], CAM.f)) || [1, 0, 0];
-      CAM.u = V.cross(CAM.f, CAM.r);
-      applyCamShake(W, 0.35);
-      CAM.init = true;
-      return;
+    if (isPlayerInCameraDangerState(W)) {
+      fc.alertOnly = true;
+    } else if (!fc.alertOnly) {
+      let ent = fc.botRef && fc.botRef.alive ? fc.botRef : null;
+      if (!ent && W.mpPeers && fc.peerId) {
+        const rec = W.mpPeers.get(fc.peerId);
+        if (rec && rec.ent && rec.ent.alive && rec.ent.pos) ent = rec.ent;
+      }
+      const tPos = ent ? ent.pos : fc.pos;
+      const tFwd = V.norm((ent && ent.f) ? ent.f : (fc.fwd || [0, 0, 1]));
+      if (tPos) {
+        fc.livePos = tPos.slice();
+        const tRight = V.norm(V.cross([0, 1, 0], tFwd)) || [1, 0, 0];
+        const tUp = V.cross(tFwd, tRight);
+        const frac = 1 - clamp(fc.t / Math.max(0.1, fc.dur || 2.3), 0, 1);
+        const sideSign = fc.isHostile ? 1 : -1;
+        const distF = 30 - frac * 8;
+        const distR = sideSign * (15 - frac * 3);
+        CAM.pos = V.add(tPos, V.add(V.mul(tFwd, distF), V.add(V.mul(tRight, distR), V.mul(tUp, 5.5))));
+        CAM.f = V.norm(V.sub(tPos, CAM.pos));
+        CAM.r = V.norm(V.cross([0, 1, 0], CAM.f)) || [1, 0, 0];
+        CAM.u = V.cross(CAM.f, CAM.r);
+        applyCamShake(W, 0.35);
+        CAM.init = true;
+        return;
+      }
     }
   }
   if (W.isTraining && W.ashmCamActive) {
@@ -860,7 +892,7 @@ function drawWorld(ctx, W) {
   if (P.alive && P.hasTfr && P.tfrOn && typeof drawTfrRibbon3D === 'function') {
     drawTfrRibbon3D(ctx, W, P);
   }
-  if (P.alive) add(P.pos, () => drawAc(ctx, P, (P.ac && typeof SEL_COL !== 'undefined' && SEL_COL[P.ac.key]) ? SEL_COL[P.ac.key] : [150, 160, 178], null, 0, MODELS[P.ac.key]));
+  if (P.alive) add(P.pos, () => drawAc(ctx, P, (P.ac && typeof SEL_COL !== 'undefined' && SEL_COL[P.ac.key]) ? SEL_COL[P.ac.key] : [150, 160, 178], null, 0, MODELS[P.ac.key] || (P.ac && P.ac.modelKey && MODELS[P.ac.modelKey])));
   for (const jo of (W.jettisonObjs || [])) if (jo.alive) add(jo.pos, () => {
     const s = proj(jo.pos); if (!s) return;
     ctx.fillStyle = '#89a'; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.2;

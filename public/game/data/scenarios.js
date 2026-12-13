@@ -1621,12 +1621,12 @@ SPEAKER_STYLE['렉스'] = { role: 'JOKER 1 / Federation of Central Usea Navy FAS
 SPEAKER_STYLE['연합 지원편대'] = { role: '연합군 증원 비행대', col: '#9ef5c0' };
 
 const CARRIER_CAPABLE_AC = [
-  // 미국 함재기 (10)
-  'f8e', 'f14d', 'f18', 'ea18g', 'a4m', 'a6e', 'f35c', 'f35b', 'f35c_nuke', 'faxx',
+  // 미국 함재기 (12 — 1G 클래식 F9F-8 / FJ-4B 포함)
+  'f9f', 'fj4b', 'f8e', 'f14d', 'f18', 'ea18g', 'a4m', 'a6e', 'f35c', 'f35b', 'f35c_nuke', 'faxx',
   // 러시아 함재기 (4)
   'yak38m', 'yak141', 'su33', 'mig29kr',
-  // 유럽 함재기 (7 — Rafale C F4/F5는 공군 전환, Rafale M F4 · F-35B(RN) · FCAS NGF(PANG) 함재 배치)
-  'harrier_gr3', 'harrier_na', 'harrier2p', 'super_etendard', 'rafale_m', 'f35b_eur', 'fcas',
+  // 유럽 함재기 (8 — 1G 클래식 Sea Hawk 포함)
+  'sea_hawk', 'harrier_gr3', 'harrier_na', 'harrier2p', 'super_etendard', 'rafale_m', 'f35b_eur', 'fcas',
   // 중국 함재기 (3)
   'j15', 'j15t', 'j35',
   // 일본 함재기 (1 — 이즈모급 경항모 STOVL)

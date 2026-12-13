@@ -1440,6 +1440,25 @@ const WPN = {
     // fov: 25(기존 40) - 시커 시야각을 좁혀, 시야각 밖 채프는 무시하게 한다(아래 chaffSeduce 참고).
     cdSub: 0.27, cdTrans: 0.55, cdSup: 0.30, turnLoss: 0.005, fov: 25, brk: 0.7, lb: 510, // cd 약 6~8% 완화(장거리 코스트 보존)
   },
+  // ---------- 1~2세대 초기형 후방 전용 IR 미사일 2종 ----------
+  // AIM-9B Sidewinder (1956): 초기형 후방 전용 IR 시커 — 10G 한계, 짧은 사거리, 태양·플레어 극취약
+  aim9b: {
+    name: 'AIM-9B', seek: 'IR', guid: 'PN', massKg: 70.4, dryMassKg: 49.0, propMassKg: 21.4, lengthM: 2.83, diaM: 0.127,
+    thrustN: 1750 * LBF, burn: 2.2, gmax: 10, aeroGmax: 10, turn: 24, aeroTurn: 24, tvc: false, life: 16, minMach: 0.50,
+    cdSub: 0.34, cdTrans: 0.62, cdSup: 0.40, turnLoss: 0.008, fov: 24, hmdConeDeg: 18, turnL: 22, boostT: 0, lb: 155, noIir: true,
+    rearAspectOnly: true,
+    lockRangeMul: 0.42,
+    irccm: { type: 'NONE', flareMul: 2.6, preFlareConeDeg: 9.0 },
+  },
+  // R-3S (K-13 / AA-2 Atoll): AIM-9B 소련 역설계판 — 후방 전용 IR 시커, 11G 한계, 플레어 취약
+  r3s: {
+    name: 'R-3S', seek: 'IR', guid: 'PN', massKg: 75.3, dryMassKg: 52.3, propMassKg: 23.0, lengthM: 2.84, diaM: 0.127,
+    thrustN: 1800 * LBF, burn: 2.3, gmax: 11, aeroGmax: 11, turn: 25, aeroTurn: 25, tvc: false, life: 16, minMach: 0.50,
+    cdSub: 0.34, cdTrans: 0.62, cdSup: 0.40, turnLoss: 0.008, fov: 25, hmdConeDeg: 18, turnL: 23, boostT: 0, lb: 166, noIir: true,
+    rearAspectOnly: true,
+    lockRangeMul: 0.44,
+    irccm: { type: 'NONE', flareMul: 2.5, preFlareConeDeg: 8.8 },
+  },
   // ---------- 3세대·초기 4세대 실기 고증 신규 미사일 6종 ----------
   // R-60M (AA-8 Aphid): 초경량 단거리 전방위 IR(비-IIR), 높은 근접 기동성(30G)이지만 짧은 연소(3.8s)·짧은 시커 탐지거리·플레어 취약
   r60m: {
@@ -1999,6 +2018,11 @@ const LAND_LIM = { maxSink: 10, maxSpeed: 150 };
 const RESUPPLY = { holdT: 4, maxSpeed: 3, repair: true };
 
 const ENEMY_TYPES = {
+  // 1~2세대 클래식 제트기 (genIdx: -1) — 기총 중심 도그파이트 · 구형 후방 IR(AIM-9B/R-3S)
+  'f86':  { name: 'F-86F Sabre',  hp: 72, g: 6.2, evade: 0.12, model: 'f8e',     irSlot: 'aim9b',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 2, radarMul: 0.25, cmMul: 0.0, genIdx: -1, bloc: 'west' },
+  'hnt':  { name: 'Hunter F.6',   hp: 78, g: 6.4, evade: 0.12, model: 'a4m',     irSlot: 'aim9b',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 2, radarMul: 0.25, cmMul: 0.0, genIdx: -1, bloc: 'west' },
+  'm17':  { name: 'MiG-17F',      hp: 70, g: 6.8, evade: 0.14, model: 'mig21',   irSlot: null,      bvrSlot: null,      aim120: 0, aim7: 0, aim9: 0, radarMul: 0.20, cmMul: 0.0, genIdx: -1, bloc: 'east' },
+  'm19':  { name: 'MiG-19P',      hp: 76, g: 6.5, evade: 0.13, model: 'mig21',   irSlot: 'r3s',     bvrSlot: null,      aim120: 0, aim7: 0, aim9: 2, radarMul: 0.30, cmMul: 0.0, genIdx: -1, bloc: 'east' },
   // 3세대 (genIdx: 0) — Fox-3 없음, Fox-1 또는 단거리 IR/기총 중심
   'f4':   { name: 'F-4E',       hp: 125, g: 6.6, evade: 0.08, model: 'f4e',     irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 2, aim9: 4, radarMul: 0.68, cmMul: 0.45, genIdx: 0, bloc: 'west' },
   'f5':   { name: 'F-5E',       hp: 88,  g: 7.2, evade: 0.14, model: 'kf5e',    irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.55, cmMul: 0.40, genIdx: 0, bloc: 'west' },
@@ -2048,6 +2072,12 @@ const ENEMY_TYPES = {
 };
 
 const ENEMY_BOMBER_TIERS = {
+  0: {
+    tier: 0,
+    label: '2차대전·초기냉전 폭격기 (1~2세대)',
+    std:  { name: 'Tu-4 / B-29 프로펠러 폭격기', short: 'Tu-4',    hp: 105, spd: 145, gunRange: 1100, gunCd: 0.11, cm: 0,  col: [132, 136, 128], scale: [3.0, 2.0, 3.2],   model: null },
+    fast: { name: 'Il-28 초기 제트 폭격기',      short: 'Il-28',   hp: 115, mach0: 0.62, mach1: 0.78, rampT: 220, gunRange: 1150, gunCd: 0.10, cm: 0, col: [118, 122, 118], scale: [2.4, 1.7, 2.5], model: null },
+  },
   1: {
     tier: 1,
     label: '구세대 폭격기 (3~4세대)',
@@ -2063,6 +2093,15 @@ const ENEMY_BOMBER_TIERS = {
 };
 
 const ENEMY_SAM_TIERS = {
+  0: {
+    tier: 0,
+    label: '2차대전 고사포망 (SAM 없음 · 88mm Flak)',
+    noSam: true,
+    hpMul: 0.65,
+    searchRangeMul: 0.0, lockRangeMul: 0.0,
+    lockTimeMul: 9.9, reloadMul: 9.9, minAGL: 9999,
+    msl: { name: 'NONE', vmaxMul: 0.5, accMul: 0.5, gmaxMul: 0.5, turnMul: 0.5, lifeMul: 0.5 },
+  },
   1: {
     tier: 1,
     label: '구세대 방공 (SA-6 Kub)',
@@ -2082,11 +2121,26 @@ const ENEMY_SAM_TIERS = {
 };
 
 const ENEMY_AAG_TIERS = {
+  0: { tier: 0, label: '2차대전 40mm/88mm 대공포', hpMul: 0.65, rangeMul: 0.70, rateMul: 0.68, sigmaMul: 1.55, dmgMul: 0.70 },
   1: { tier: 1, label: '구형 대공포 (광학 사통)', hpMul: 0.85, rangeMul: 0.82, rateMul: 0.80, sigmaMul: 1.35, dmgMul: 0.85 },
   2: { tier: 2, label: '현대 레이더 대공포',       hpMul: 1.10, rangeMul: 1.12, rateMul: 1.12, sigmaMul: 0.82, dmgMul: 1.05 },
 };
 
 const ENEMY_SHIP_TIERS = {
+  0: {
+    tier: 0,
+    label: '2차대전 함대 (전함·순양함·구축함 · 대공포 전용)',
+    ww2Fleet: true,
+    noSam: true,
+    noEssm: true,
+    hpMul: 0.55,
+    samName: 'NONE', essmName: 'NONE',
+    samRangeMul: 0.0, samLockTimeMul: 9.9, samReloadMul: 9.9, samSalvoCap: 0,
+    samVmaxMul: 0.5, samGmaxMul: 0.5, samTurnMul: 0.5,
+    essmRangeMul: 0.0, essmLockTimeMul: 9.9, essmReloadMul: 9.9,
+    essmVmaxMul: 0.5, essmGmaxMul: 0.5,
+    ciwsRangeMul: 0.72, ciwsRateMul: 0.58, ciwsSigmaMul: 1.65,
+  },
   1: {
     tier: 1,
     label: '냉전 함대 (SM-1 · 구형 CIWS)',
@@ -2116,8 +2170,11 @@ const _eraProfileCache = { sam: {}, aag: {}, ship: {} };
 function resolveEraTierForWorld(W) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return null;
   if (!W || W.isTraining) return null;
-  const raw = W.eraTier || W.bomberTier || (W.enemyGenWindow && W.enemyGenWindow.bomberTier);
-  if (!raw) return null;
+  const raw = (W.eraTier !== undefined && W.eraTier !== null) ? W.eraTier
+    : ((W.bomberTier !== undefined && W.bomberTier !== null) ? W.bomberTier
+      : (W.enemyGenWindow && W.enemyGenWindow.bomberTier));
+  if (raw === undefined || raw === null) return null;
+  if (raw <= 0) return 0;
   return raw >= 2 ? 2 : 1;
 }
 
@@ -2138,6 +2195,7 @@ function resolveSamProfileForWorld(W) {
   const prof = {
     tier,
     label: cfg.label,
+    noSam: !!cfg.noSam,
     hpMul: cfg.hpMul,
     searchRange: Math.round(SAM.searchRange * cfg.searchRangeMul),
     lockRange: Math.round(SAM.lockRange * cfg.lockRangeMul),
@@ -2160,6 +2218,7 @@ function resolveAagProfileForWorld(W) {
   const prof = {
     tier,
     label: cfg.label,
+    noSam: !!cfg.noSam,
     hpMul: cfg.hpMul,
     range: Math.round(AAG.range * cfg.rangeMul),
     minRange: AAG.minRange,
@@ -2192,6 +2251,9 @@ function resolveShipProfileForWorld(W) {
   const prof = {
     tier,
     label: cfg.label,
+    noSam: !!cfg.noSam,
+    ww2Fleet: !!cfg.ww2Fleet,
+    noEssm: !!cfg.noEssm,
     hpMul: cfg.hpMul,
     sam: Object.assign({}, SHIP_SAM, {
       searchRange: Math.round(SHIP_SAM.searchRange * cfg.samRangeMul),

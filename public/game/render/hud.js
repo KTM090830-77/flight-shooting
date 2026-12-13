@@ -3190,39 +3190,46 @@ function drawMpMatchHud(ctx, W, P) {
       txt(ctx, `⚠ ${ct.callsign} 카운터 [${ct.maneuverName}]! 오버슈트 — 후방 주의!`, VW / 2, cy + 20, '#ff6b78', 'center', 11.5);
     }
 
-    // 전장 전체 경보 클로즈업 오버레이 (적군: 빨간 박스 TGT / 아군: 파란 박스 DEFEND)
+    // 전장 전체 경보 클로즈업 오버레이 (위험 상황에서는 카메라 뺏기 대신 상단 전술 알림 배너로만 표시)
     if (W.mpFocusCam && W.mpFocusCam.t > 0) {
       const fc = W.mpFocusCam;
-      const barH = Math.round(VH * 0.085);
-      ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
-      ctx.fillRect(0, 0, VW, barH);
-      ctx.fillRect(0, VH - barH, VW, barH);
       const bannerCol = fc.col || (fc.isHostile ? '#ff3844' : '#38b6ff');
-      txt(ctx, fc.isHostile ? '⚠ PRIORITY HOSTILE ALERT // INTERCEPT' : '🛡 ALLIED PRIORITY ASSET // ESCORT & DEFEND', VW / 2, Math.round(barH * 0.62), bannerCol, 'center', 13);
-      txt(ctx, `${fc.callsign} [${fc.aircraft || 'AIRCRAFT'}] — ${fc.text || ''}`, VW / 2, VH - Math.round(barH * 0.38), '#eef8f4', 'center', 12);
-      const sp = fc.livePos ? proj(fc.livePos) : [VW / 2, VH / 2];
-      if (sp) {
-        const bx = sp[0], by = sp[1];
-        const half = 44;
-        const corner = 13;
-        ctx.strokeStyle = bannerCol;
-        ctx.lineWidth = 3.0;
-        // 4-corner tactical lock box
-        ctx.beginPath();
-        ctx.moveTo(bx - half, by - half + corner); ctx.lineTo(bx - half, by - half); ctx.lineTo(bx - half + corner, by - half);
-        ctx.moveTo(bx + half - corner, by - half); ctx.lineTo(bx + half, by - half); ctx.lineTo(bx + half, by - half + corner);
-        ctx.moveTo(bx + half, by + half - corner); ctx.lineTo(bx + half, by + half); ctx.lineTo(bx + half - corner, by + half);
-        ctx.moveTo(bx - half + corner, by + half); ctx.lineTo(bx - half, by + half); ctx.lineTo(bx - half, by + half - corner);
-        ctx.stroke();
-        // Solid tag pill above box: TGT (red) or DEFEND (blue)
-        const tagW = fc.isHostile ? 58 : 82, tagH = 20;
-        ctx.fillStyle = bannerCol;
-        ctx.fillRect(bx - tagW / 2, by - half - tagH - 6, tagW, tagH);
-        txt(ctx, fc.label || (fc.isHostile ? 'TGT' : 'DEFEND'), bx, by - half - 11, '#04080a', 'center', 12.5);
-        txt(ctx, `${fc.callsign} · ${fc.aircraft}`, bx, by + half + 18, bannerCol, 'center', 11);
+      const alertOnly = !!(fc.alertOnly || (typeof isPlayerInCameraDangerState === 'function' && isPlayerInCameraDangerState(W)));
+      if (alertOnly) {
+        const aw = 520, ah = 42;
+        const ax = VW / 2 - aw / 2, ay = Math.max(114, VH * 0.19);
+        drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(8, 12, 18, 0.88)', bannerCol, 5, 1.8);
+        txt(ctx, `[${fc.label || (fc.isHostile ? 'TGT' : 'DEFEND')}] ${fc.callsign} (${fc.aircraft || 'AIRCRAFT'}) — ${fc.isHostile ? '우선 표적 경보!' : '아군 주요 기체 호위!'}`, VW / 2, ay + 17, bannerCol, 'center', 12);
+        txt(ctx, `${fc.text || ''} (위험 상황 감지 · 시점 유지)`, VW / 2, ay + 34, '#d8e8f0', 'center', 10.5);
+      } else {
+        const barH = Math.round(VH * 0.085);
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+        ctx.fillRect(0, 0, VW, barH);
+        ctx.fillRect(0, VH - barH, VW, barH);
+        txt(ctx, fc.isHostile ? '⚠ PRIORITY HOSTILE ALERT // INTERCEPT' : '🛡 ALLIED PRIORITY ASSET // ESCORT & DEFEND', VW / 2, Math.round(barH * 0.62), bannerCol, 'center', 13);
+        txt(ctx, `${fc.callsign} [${fc.aircraft || 'AIRCRAFT'}] — ${fc.text || ''}`, VW / 2, VH - Math.round(barH * 0.38), '#eef8f4', 'center', 12);
+        const sp = fc.livePos ? proj(fc.livePos) : [VW / 2, VH / 2];
+        if (sp) {
+          const bx = sp[0], by = sp[1];
+          const half = 44;
+          const corner = 13;
+          ctx.strokeStyle = bannerCol;
+          ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          ctx.moveTo(bx - half, by - half + corner); ctx.lineTo(bx - half, by - half); ctx.lineTo(bx - half + corner, by - half);
+          ctx.moveTo(bx + half - corner, by - half); ctx.lineTo(bx + half, by - half); ctx.lineTo(bx + half, by - half + corner);
+          ctx.moveTo(bx + half, by + half - corner); ctx.lineTo(bx + half, by + half); ctx.lineTo(bx + half - corner, by + half);
+          ctx.moveTo(bx - half + corner, by + half); ctx.lineTo(bx - half, by + half); ctx.lineTo(bx - half, by + half - corner);
+          ctx.stroke();
+          const tagW = fc.isHostile ? 58 : 82, tagH = 20;
+          ctx.fillStyle = bannerCol;
+          ctx.fillRect(bx - tagW / 2, by - half - tagH - 6, tagW, tagH);
+          txt(ctx, fc.label || (fc.isHostile ? 'TGT' : 'DEFEND'), bx, by - half - 11, '#04080a', 'center', 12.5);
+          txt(ctx, `${fc.callsign} · ${fc.aircraft}`, bx, by + half + 18, bannerCol, 'center', 11);
+        }
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     // 육상 전장: 레이더 사이트 내부 체류 시 중앙 하단 점령 진행 게이지

@@ -100,6 +100,7 @@
   }
 
   function getAircraftGenSafe(acKey) {
+    if (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey] && AIRCRAFT[acKey].isClassicJet) return 0.5;
     if (typeof getAircraftGenNum === 'function') return getAircraftGenNum(acKey);
     return 4.0;
   }
@@ -3985,7 +3986,7 @@
       const isConquest = rules.mode === 'CAPITAL_CONQUEST';
       const bal = room.balance || { ok: true, allowedRangeByPeer: {}, violations: [] };
       const isCostMode = isConquest || bal.ruleType === 'COST_BUDGET';
-      const myRange = (bal.allowedRangeByPeer && bal.allowedRangeByPeer[MP_STATE.peerId]) || [3.0, 7.0];
+      const myRange = (bal.allowedRangeByPeer && bal.allowedRangeByPeer[MP_STATE.peerId]) || [0.5, 7.0];
       const violSet = new Set((bal.violations || []).map((v) => v.peerId));
       const isFfa = rules.mode === 'FFA';
       const blueList = (room.players || []).filter((p) => p.team === 'BLUE');

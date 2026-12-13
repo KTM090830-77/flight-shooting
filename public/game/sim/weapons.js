@@ -1170,6 +1170,8 @@ function irRange(sh, e, wpnKey) {
     const cDens = typeof calcEntityCloudDensity === 'function' ? Math.max(calcEntityCloudDensity(W_ref, sh.pos), calcEntityCloudDensity(W_ref, e.pos)) : 0;
     envIrMul = (wt.irMul || 1.0) * (1 - 0.26 * cDens);
   }
+  // 1~2세대 후방 전용 구형 IR(AIM-9B / R-3S): 적기 후방(배기구 노출, aspect >= 0.62)에서만 락온 가능!
+  if (w && w.rearAspectOnly && aspect < 0.62) return 0;
   // R-27ET 등 장거리 열추적 시커: 명시된 정면(24km) ~ 후면(50km) 비대칭 락온 거리 보간
   if (w && w.irFrontRange && w.irRearRange) {
     const baseAspectR = w.irFrontRange + (w.irRearRange - w.irFrontRange) * aspect;
@@ -1584,13 +1586,14 @@ function calcPlayerGunAimAssist(W, P) {
   const s = gunLeadSolution(W, P);
   if (!s || !s.inRange) return null;
   const baseCfg = (typeof GUN_AIM_ASSIST !== 'undefined') ? GUN_AIM_ASSIST : { coneDeg: 4.2, maxDeflectDeg: 2.4, centerPull: 0.62 };
+  const isClassic = !!(P.ac && P.ac.isClassicJet);
   const inDfm = !!(W.isMultiplayer && W.mpDfmState && W.mpDfmState.active);
   const inRedLock = !!(inDfm && W.mpDfmState.redLock);
-  // 일반 비행: 소폭 강화 (×1.25) / DFM 활성: 대폭 강화 / DFM 레드 락: 최대 정밀 리드 유도
-  const coneDeg = inRedLock ? 11.5 : (inDfm ? 8.5 : baseCfg.coneDeg * 1.25);
-  const maxDeflectDeg = inRedLock ? 9.0 : (inDfm ? 6.2 : baseCfg.maxDeflectDeg * 1.25);
-  const centerPull = inRedLock ? 0.98 : (inDfm ? 0.92 : Math.min(0.88, baseCfg.centerPull * 1.18));
-  const maxBlend = inRedLock ? 0.98 : (inDfm ? 0.95 : 0.88);
+  // 1~2세대 클래식 제트기 한정: 레일건식 강력한 기총 리드 보조 / 일반 비행: 소폭 강화 / DFM: 대폭 강화
+  const coneDeg = isClassic ? Math.max(18.0, inRedLock ? 18.0 : 18.0) : (inRedLock ? 11.5 : (inDfm ? 8.5 : baseCfg.coneDeg * 1.25));
+  const maxDeflectDeg = isClassic ? 12.0 : (inRedLock ? 9.0 : (inDfm ? 6.2 : baseCfg.maxDeflectDeg * 1.25));
+  const centerPull = isClassic ? 0.96 : (inRedLock ? 0.98 : (inDfm ? 0.92 : Math.min(0.88, baseCfg.centerPull * 1.18)));
+  const maxBlend = isClassic ? 0.96 : (inRedLock ? 0.98 : (inDfm ? 0.95 : 0.88));
   const errDeg = s.errDeg || 0;
   if (errDeg > coneDeg) return { active: false, sol: s, deflectDeg: 0, coneDeg };
   const edgeFrac = clamp(1 - errDeg / Math.max(0.1, coneDeg), 0, 1);
@@ -1613,6 +1616,22 @@ function gunFire(W, a, dt, spread, dmg, rate) {
   let fired = false;
   const mix = a.ac && a.ac.gunMix;
   const assist = (a && a.kind === 'player') ? calcPlayerGunAimAssist(W, a) : null;
+  // [1~2세대 클래식 제트기 한정]: 기총 사격 시 레일건 조준과 동일한 방식으로 기수를 리드 지점으로 정렬 보조!
+  if (a && a.kind === 'player' && a.ac && a.ac.isClassicJet && !a.onGround && assist && assist.active && assist.sol && assist.sol.dir) {
+    const leadDir = assist.sol.dir;
+    const angErr = V.angle(a.f, leadDir);
+    if (angErr > 1e-4 && angErr <= 22 * D2R) {
+      const stepAng = Math.min(angErr, 0.24 * dt * 6.5);
+      const axis = V.norm(V.cross(a.f, leadDir));
+      if (V.len(axis) > 1e-5 && typeof rotV === 'function') {
+        a.f = V.norm(rotV(a.f, axis, stepAng));
+        a.r = V.norm(rotV(a.r, axis, stepAng));
+        a.u = V.cross(a.f, a.r);
+        const spd = V.len(a.vel);
+        if (spd > 20) a.vel = V.mul(V.norm(V.add(V.mul(V.norm(a.vel), 1 - Math.min(1, dt * 6)), V.mul(a.f, Math.min(1, dt * 6)))), spd);
+      }
+    }
+  }
   const baseDir = (assist && assist.active && assist.dir) ? assist.dir : a.f;
   const inOvercastCloud = isPlsl && a.pos && a.pos[1] >= plslSpec.cloudAltMin && a.pos[1] <= plslSpec.cloudAltMax &&
     (W.weather === 'overcast' || W.weather === 'storm' || W.weather === 'rain');
@@ -6481,17 +6500,20 @@ function initMission3Fleet(W) {
   const fc = MISSION3_FLEET.fleetCenter;
   const shipProf = typeof resolveShipProfileForWorld === 'function' ? resolveShipProfileForWorld(W) : null;
   const shipHpMul = shipProf ? shipProf.hpMul : 1.0;
+  const isWw2Fleet = !!(shipProf && shipProf.ww2Fleet);
   for (const s of MISSION3_FLEET.ships) {
     const spec = SHIPS[s.type];
-    const korName = s.type === 'ddg' ? '캅카스급 구축함' : s.type === 'cg' ? '스푸트니크급 방공순양함' : 'ESF 기함 항공모함';
+    const korName = isWw2Fleet
+      ? (s.type === 'ddg' ? '플레처급 구축함 (WWII)' : s.type === 'cg' ? '볼티모어급 중순양함 (WWII)' : '에식스급 항공모함 (WWII)')
+      : (s.type === 'ddg' ? '캅카스급 구축함' : s.type === 'cg' ? '스푸트니크급 방공순양함' : 'ESF 기함 항공모함');
     const scaledHp = Math.round(spec.hp * shipHpMul);
     W.ground.push({
       id: ++_id, kind: 'ship', shipType: s.type, name: korName, eraTier: shipProf ? shipProf.tier : null,
       side: 1, alive: true, hp: scaledHp, hpMax: scaledHp, radius: spec.radius,
       pos: [fc[0] + s.dx, 0, fc[2] + s.dz], vel: [0, 0, 0],
-      state: 'IDLE', lockT: 0, reloadT: 1.5, stock: spec.samStock,
+      state: 'IDLE', lockT: 0, reloadT: 1.5, stock: isWw2Fleet ? 0 : spec.samStock,
       samBurstLeft: 0, samBurstT: 0, samBurstTgt: null,
-      essmState: 'IDLE', essmLockT: 0, essmReloadT: 1.0, essmStock: spec.essmStock || 0,
+      essmState: 'IDLE', essmLockT: 0, essmReloadT: 1.0, essmStock: isWw2Fleet ? 0 : (spec.essmStock || 0),
       essmBurstLeft: 0, essmBurstT: 0, essmBurstTgt: null, essmTgt: null,
       ciwsMounts: spec.ciwsMounts || 1, ciwsAmmo: spec.ciwsAmmo, burstT: 0, coolT: 0, gunAcc: 0, rtick: 0, blockT: 0, zeroT: 0, lost: 0
     });
@@ -6499,15 +6521,17 @@ function initMission3Fleet(W) {
 
   // 텐그리 스카이레이더 선봉 편대 3기(칸, 신풍, 신수) 초기 스폰
   const tengriDefs = [
-    { callsign: "텐그리 1 '칸'", dx: 0, dz: -12000, alt: 1200, isKhan: true, hp: 220 },
-    { callsign: "텐그리 2 '신풍'", dx: -1800, dz: -10500, alt: 900, isKhan: false, hp: 150 },
-    { callsign: "텐그리 3 '신수'", dx: 1800, dz: -10500, alt: 900, isKhan: false, hp: 150 },
+    { callsign: "텐그리 1 '칸'", dx: 0, dz: -12000, alt: 1200, isKhan: true, hp: isWw2Fleet ? 110 : 220 },
+    { callsign: "텐그리 2 '신풍'", dx: -1800, dz: -10500, alt: 900, isKhan: false, hp: isWw2Fleet ? 80 : 150 },
+    { callsign: "텐그리 3 '신수'", dx: 1800, dz: -10500, alt: 900, isKhan: false, hp: isWw2Fleet ? 80 : 150 },
   ];
   for (let i = 0; i < tengriDefs.length; i++) {
     const td = tengriDefs[i];
     const sp = [fc[0] + td.dx, td.alt, fc[2] + td.dz];
     const dir = [0, 0, -1];
-    const rCode = typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, '18', { isAce: !!td.isKhan, slotIdx: i, waveKey: 'm4_tengri' }) : '18';
+    const rCode = isWw2Fleet
+      ? (i === 0 ? 'm19' : 'm17')
+      : (typeof resolveEnemyCodeForWorld === 'function' ? resolveEnemyCodeForWorld(W, '18', { isAce: !!td.isKhan, slotIdx: i, waveKey: 'm4_tengri' }) : '18');
     const e = mkEscort(rCode, sp, i % 2 ? 1 : -1, dir);
     e.hfwd = dir; e.hside = [-dir[2], 0, dir[0]]; e.hunt = true;
     e.hp = e.hpMax = td.isKhan ? td.hp : e.hp; e.gMax = (ENEMY_TYPES[rCode] || ENEMY_TYPES['18']).g;
@@ -6515,7 +6539,9 @@ function initMission3Fleet(W) {
     W.escorts.push(e);
   }
 
-  msg(W, `미션 4: 고래 사냥 작전 — 함재기 전용 출격! 맵(M) 남쪽 아군 항공모함 또는 섬 육상 활주로에 착륙하여 보급·수리가 가능합니다. ${ashmName(P.ac)}(Key 9)로 적 함대를 격파하세요!`, 8);
+  msg(W, isWw2Fleet
+    ? '미션 4 (2차대전 함대 클래식): SAM 없는 2차대전기 함대 출현! 기총·로켓·폭탄으로 함대를 격파하고 항모/섬 활주로에서 보급하세요!'
+    : `미션 4: 고래 사냥 작전 — 함재기 전용 출격! 맵(M) 남쪽 아군 항공모함 또는 섬 육상 활주로에 착륙하여 보급·수리가 가능합니다. ${ashmName(P.ac)}(Key 9)로 적 함대를 격파하세요!`, 8);
 }
 
 function stepMission3Fleet(W, dt) {

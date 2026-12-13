@@ -104,31 +104,37 @@ const TECH_TREE_SWIMLANES = {
     { id: 'usa_nav_ftr', label: '함재 전투', icon: '⚓', service: 'NAVY', rowStart: 5, rowEnd: 6, color: '#38e8ff' },
     { id: 'usa_nav_atk', label: '함재 공격', icon: '⚓', service: 'NAVY', rowStart: 7, rowEnd: 7, color: '#22d3ee' },
     { id: 'usa_boss',    label: '보스 해금', icon: '★', service: 'BOSS', rowStart: 8, rowEnd: 8, color: '#ff6b6b' },
+    { id: 'usa_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 9, rowEnd: 9, color: '#d6c28b' },
   ],
   rus: [
     { id: 'rus_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#ff7b6b' },
     { id: 'rus_af_atk',  label: '공군 공격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 3, color: '#fb923c' },
     { id: 'rus_nav',     label: '해군 함재', icon: '⚓', service: 'NAVY', rowStart: 4, rowEnd: 4, color: '#38e8ff' },
     { id: 'rus_boss',    label: '보스 해금', icon: '★', service: 'BOSS', rowStart: 5, rowEnd: 5, color: '#ff6b6b' },
+    { id: 'rus_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 6, rowEnd: 6, color: '#d6c28b' },
   ],
   rok: [
     { id: 'rok_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#54f0a0' },
+    { id: 'rok_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 2, rowEnd: 2, color: '#d6c28b' },
   ],
   eur: [
     { id: 'eur_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#a896ff' },
     { id: 'eur_af_atk',  label: '공군 공격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 2, color: '#fb923c' },
     { id: 'eur_nav',     label: '해군 함재', icon: '⚓', service: 'NAVY', rowStart: 3, rowEnd: 4, color: '#38e8ff' },
     { id: 'eur_saab',    label: '스웨덴 사브', icon: '✈', service: 'AIR',  rowStart: 5, rowEnd: 5, color: '#38bdf8' },
+    { id: 'eur_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 6, rowEnd: 6, color: '#d6c28b' },
   ],
   chn: [
     { id: 'chn_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f2b84b' },
     { id: 'chn_nav',     label: '해군 함재', icon: '⚓', service: 'NAVY', rowStart: 1, rowEnd: 1, color: '#38e8ff' },
     { id: 'chn_af_atk',  label: '공군 공격·폭격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 3, color: '#fb923c' },
+    { id: 'chn_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 4, rowEnd: 4, color: '#d6c28b' },
   ],
   jpn: [
     { id: 'jpn_af_ftr',  label: '방공 제공', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f472b6' },
     { id: 'jpn_af_atk',  label: '지원 대함', icon: '✈', service: 'AIR',  rowStart: 1, rowEnd: 1, color: '#fb923c' },
     { id: 'jpn_nav_exp', label: '함재·실증', icon: '⚓', service: 'NAVY', rowStart: 2, rowEnd: 2, color: '#38e8ff' },
+    { id: 'jpn_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 3, rowEnd: 3, color: '#d6c28b' },
   ],
   boss: [
     { id: 'boss_super',  label: '가상 6·7세대', icon: '★', service: 'BOSS', rowStart: 0, rowEnd: 0, color: '#ff70d8' },
@@ -273,6 +279,28 @@ const TECH_TREE_AIRCRAFT = {
   adfx02:    { key: 'adfx02',    nation: 'boss', gen: '6', genIdx: 4, col: 3, row: 0, cost: 0, prereq: [], bossKey: 'adfx02', bossHint: 'SP6 ZERO 픽시 격추 시 해금', role: '6세대 TLS / MPBM 실험기' },
   x02s:      { key: 'x02s',      nation: 'boss', gen: '6', genIdx: 4, col: 4, row: 0, cost: 0, combinedCost: 350, prereq: [], role: '6세대 스위치블레이드 전진익' },
   adf11f:    { key: 'adf11f',    nation: 'boss', gen: '7', genIdx: 5, col: 5, row: 0, cost: 0, prereq: [], autoUnlockReqs: ['f47', 'pakdp', 'gcap', 'j50', 'x02s'], role: '7세대 유무인 코어분리 슈퍼기' },
+
+  // ★ 1~2세대 클래식 제트기 (무료 지급 · 멀티 0.5 PT · 기총 기수 정렬 특화 · 국가/역할군별 1기씩)
+  // 🇺🇸 USA Classic (공군전투 / 공군공격 / 함재전투 / 함재공격)
+  f86f:      { key: 'f86f',      nation: 'usa', gen: '1', genIdx: -1, col: 0, row: 9, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
+  f84f:      { key: 'f84f',      nation: 'usa', gen: '1', genIdx: -1, col: 1, row: 9, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 공격 (무료)' },
+  f9f:       { key: 'f9f',       nation: 'usa', gen: '1', genIdx: -1, col: 2, row: 9, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 함재 전투 (무료)' },
+  fj4b:      { key: 'fj4b',      nation: 'usa', gen: '1', genIdx: -1, col: 3, row: 9, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 함재 공격 (무료)' },
+  // 🇷🇺 RUS Classic (공군전투 / 공군공격 — 1~2G 함재 제트기 없음)
+  mig17f:    { key: 'mig17f',    nation: 'rus', gen: '1', genIdx: -1, col: 0, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
+  mig19s:    { key: 'mig19s',    nation: 'rus', gen: '2', genIdx: -1, col: 1, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '2G 공군 공격·요격 (무료)' },
+  // 🇰🇷 ROK Classic (공군전투)
+  f86f_rok:  { key: 'f86f_rok',  nation: 'rok', gen: '1', genIdx: -1, col: 0, row: 2, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
+  // 🇪🇺 EUR Classic (공군전투 / 공군공격 / 해군함재 / 스웨덴 사브)
+  hunter_f6: { key: 'hunter_f6', nation: 'eur', gen: '1', genIdx: -1, col: 0, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
+  mystere4:  { key: 'mystere4',  nation: 'eur', gen: '1', genIdx: -1, col: 1, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 공격 (무료)' },
+  sea_hawk:  { key: 'sea_hawk',  nation: 'eur', gen: '1', genIdx: -1, col: 2, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 해군 함재 (무료)' },
+  j29f:      { key: 'j29f',      nation: 'eur', gen: '1', genIdx: -1, col: 3, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 스웨덴 사브 (무료)' },
+  // 🇨🇳 CHN Classic (공군전투 / 공군공격 — 1~2G 함재기 없음)
+  j5:        { key: 'j5',        nation: 'chn', gen: '1', genIdx: -1, col: 0, row: 4, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
+  j6:        { key: 'j6',        nation: 'chn', gen: '2', genIdx: -1, col: 1, row: 4, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '2G 공군 공격·전투 (무료)' },
+  // 🇯🇵 JPN Classic (방공제공 — 1~2G 대함지원·함재기 없음)
+  f86f_jp:   { key: 'f86f_jp',   nation: 'jpn', gen: '1', genIdx: -1, col: 0, row: 3, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 방공 제공 (무료)' },
 };
 
 // 특수목적기(전자전기·핵타격기·극초음속 타격기 등)는 원형기(baseAc)의 세대를 자동 상속
@@ -1589,12 +1617,15 @@ function getNationGenerationWindow(acOrKey) {
   const node = TECH_TREE_AIRCRAFT[k];
   const nation = (node && node.nation) || 'usa';
   const playerGenIdx = (node && typeof node.genIdx === 'number')
-    ? Math.max(0, Math.min(5, node.genIdx))
+    ? Math.max(-1, Math.min(5, node.genIdx))
     : (nation === 'boss' ? 4 : 1);
-  const playerGenNum = GEN_NUM_BY_IDX[playerGenIdx] || 4.0;
+  const playerGenNum = playerGenIdx < 0 ? (node && node.gen === '2' ? 2.0 : 1.0) : (GEN_NUM_BY_IDX[playerGenIdx] || 4.0);
 
   let minEnemyIdx, maxEnemyIdx, rangeLabel;
-  if (playerGenIdx === 0) {
+  if (playerGenIdx < 0) {
+    minEnemyIdx = -1; maxEnemyIdx = -1;
+    rangeLabel = '1~2세대 클래식 제트기 · 2차대전 함대/고사포';
+  } else if (playerGenIdx === 0) {
     minEnemyIdx = 0; maxEnemyIdx = 1;
     rangeLabel = '3세대 주력 · 4세대 일부';
   } else if (playerGenIdx === 1) {
@@ -1614,7 +1645,7 @@ function getNationGenerationWindow(acOrKey) {
     rangeLabel = '5세대 절반 주력 · 현실 6세대 1~2기 혼성';
   }
 
-  const bomberTier = playerGenIdx >= 2 ? 2 : 1;
+  const bomberTier = playerGenIdx < 0 ? 0 : (playerGenIdx >= 2 ? 2 : 1);
   return {
     nation,
     playerGenIdx,
@@ -1624,7 +1655,7 @@ function getNationGenerationWindow(acOrKey) {
     maxEnemyIdx,
     bomberTier,
     eraTier: bomberTier,
-    maxGenLabel: (GEN_TIERS[playerGenIdx] || GEN_TIERS[4]).label,
+    maxGenLabel: playerGenIdx < 0 ? '1~2세대 클래식' : (GEN_TIERS[playerGenIdx] || GEN_TIERS[4]).label,
     enemyRangeLabel: rangeLabel,
     bomberLabel: ENEMY_BOMBER_TIERS[bomberTier].label,
     samLabel: ENEMY_SAM_TIERS[bomberTier].label,
@@ -1633,6 +1664,7 @@ function getNationGenerationWindow(acOrKey) {
 }
 
 const ENEMY_GEN_POOLS = {
+  '-1': { west: ['f86', 'hnt'],               east: ['m17', 'm19'] },
   0: { west: ['f4', 'f5', 'm3'],              east: ['21', 'j7'] },
   1: { west: ['16', '18', '15', 'm2'],        east: ['27', '29', '33', 'j10'] },
   2: { west: ['16v', '15x', 'ef', 'rf', 'k21', 'f2a', 'grpe'], east: ['34', 'j16', '47'] },
@@ -1710,7 +1742,10 @@ function resolveEnemyCodeForWorld(W, requestedCode, opts) {
   // 탑승 기체 세대별 목표 세대 결정
   let targetGen;
   const r = typeof opts.randVal === 'number' ? opts.randVal : Math.random();
-  if (pGen === 0) {
+  if (pGen < 0) {
+    // 1~2세대 클래식 제트기 탑승: 적도 1~2세대 클래식 제트기(F-86/Hunter/MiG-17/MiG-19)로 매칭
+    targetGen = -1;
+  } else if (pGen === 0) {
     // 3세대 탑승: 3세대 ~70% + 4세대 ~30%
     targetGen = (slotIdx % 3 === 1) ? 1 : 0;
   } else if (pGen === 1) {
@@ -6082,6 +6117,218 @@ loadoutsOf = function(ac, mission) {
   }
   return rawList;
 };
+
+// ============================================================================
+// ★ 1~2세대 클래식 제트기 14종 정의 (무료 지급 · 멀티 0.5 PT · 기총 기수 정렬 특화)
+// ============================================================================
+(function registerClassic1G2GJets() {
+  const mkClassic = (cfg) => Object.assign({
+    isClassicJet: true,
+    noRadar: true,
+    hasIrst: false,
+    hasTgp: false,
+    gearH: 1.75,
+    rwrDeg: 3.5,
+    burnDry: 0.42,
+    abMul: 1.8,
+    clA: 0.088 * R2D,
+    aStall: 21 * D2R,
+    clMax: 1.52,
+    maxAoA: 26 * D2R,
+    fcsAoA: 22 * D2R,
+    fcsG: 7.2,
+    structG: 10.2,
+  }, cfg);
+
+  // 🇺🇸 USA (4)
+  AIRCRAFT.f86f = mkClassic({
+    key: 'f86f', modelKey: 'f8e', classicGen: 1,
+    name: 'F-86F Sabre',
+    desc: '미국 1세대 공군 전투기 / J47-GE-27 · M3 12.7mm 6문 · 후방전용 AIM-9B · 기총 기수 정렬 특화',
+    emptyLb: 11125, fuelLb: 3600, wetN: 5910 * LBF, dryN: 5910 * LBF, abMul: 1.0,
+    S: 29.1, cd0: 0.0175, k: 0.095, pr: 62 * D2R, rr: 190 * D2R, yr: 36 * D2R, hp: 115,
+    gun: 1800, gunName: 'M3 Browning 12.7mm x6', gunRate: 115, gunDmg: 7.2,
+    ammoNames: { aim9: 'AIM-9B' },
+    loadouts: [
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0 },
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 16, rocketKind: 'hydra70' },
+    ],
+    loadouts2: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 'hydra70' }],
+    loadouts3: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 'hydra70' }],
+  });
+  AIRCRAFT.f84f = mkClassic({
+    key: 'f84f', modelKey: 'a7d', classicGen: 1,
+    name: 'F-84F Thunderstreak',
+    desc: '미국 1세대 공군 전폭기 / J65-W-3 · M3 12.7mm 6문 · 대량 무유도 폭탄/로켓 강습 · 기총 기수 정렬 특화',
+    emptyLb: 13830, fuelLb: 4800, wetN: 7220 * LBF, dryN: 7220 * LBF, abMul: 1.0,
+    S: 30.2, cd0: 0.0192, k: 0.102, pr: 54 * D2R, rr: 165 * D2R, yr: 32 * D2R, hp: 132,
+    gun: 1800, gunName: 'M3 Browning 12.7mm x6', gunRate: 115, gunDmg: 7.4,
+    loadouts: [
+      { aim9: 0, aim120: 0, aim7: 0, rockets: 24, rocketKind: 'hydra70' },
+      { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3] },
+    ],
+    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 24, rocketKind: 'hydra70' }],
+    loadouts3: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 24, rocketKind: 'hydra70' }],
+  });
+  AIRCRAFT.f9f = mkClassic({
+    key: 'f9f', modelKey: 'f8e', classicGen: 1, carrierCapable: true,
+    name: 'F9F-8 Cougar',
+    desc: '미국 1세대 함재 전투기 / J48-P-8A · 20mm AN/M3 4문 · AIM-9B x4 · 2차대전 함대 강습 특화',
+    emptyLb: 11866, fuelLb: 4600, wetN: 7250 * LBF, dryN: 7250 * LBF, abMul: 1.0,
+    S: 31.3, cd0: 0.0182, k: 0.096, pr: 60 * D2R, rr: 182 * D2R, yr: 35 * D2R, hp: 122,
+    gun: 760, gunName: 'AN/M3 20mm x4', gunRate: 68, gunDmg: 11.5,
+    ammoNames: { aim9: 'AIM-9B' },
+    loadouts: [
+      { aim9: 4, aim9Type: 'aim9b', aim120: 0, aim7: 0 },
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 16, rocketKind: 'hydra70' },
+    ],
+    loadouts2: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 'hydra70' }],
+    loadouts3: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3], rockets: 16, rocketKind: 'hydra70' }],
+  });
+  AIRCRAFT.fj4b = mkClassic({
+    key: 'fj4b', modelKey: 'a4m', classicGen: 1, carrierCapable: true,
+    name: 'FJ-4B Fury',
+    desc: '미국 1세대 함재 공격기 / J65-W-16A · Colt Mk 12 20mm 4문 · 함대 폭격/로켓 특화',
+    emptyLb: 13210, fuelLb: 5200, wetN: 7700 * LBF, dryN: 7700 * LBF, abMul: 1.0,
+    S: 31.5, cd0: 0.0190, k: 0.100, pr: 56 * D2R, rr: 172 * D2R, yr: 34 * D2R, hp: 134,
+    gun: 576, gunName: 'Colt Mk 12 20mm x4', gunRate: 66, gunDmg: 12.0,
+    ammoNames: { aim9: 'AIM-9B' },
+    loadouts: [
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 24, rocketKind: 'hydra70' },
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+    ],
+    loadouts2: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3], rockets: 24, rocketKind: 'hydra70' }],
+    loadouts3: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2] }],
+  });
+
+  // 🇷🇺 RUS (2)
+  AIRCRAFT.mig17f = mkClassic({
+    key: 'mig17f', modelKey: 'mig21', classicGen: 1,
+    name: 'MiG-17F Fresco',
+    desc: '소련 1세대 공군 전투기 / VK-1F 애프터버너 · N-37 37mm + NR-23 23mm x2 · 초근접 선회 괴물',
+    emptyLb: 8640, fuelLb: 3200, wetN: 7450 * LBF, dryN: 5730 * LBF, abMul: 2.2,
+    S: 22.6, cd0: 0.0172, k: 0.090, pr: 68 * D2R, rr: 195 * D2R, yr: 38 * D2R, hp: 112,
+    gun: 200, gunName: 'N-37 37mm + NR-23 23mm x2', gunRate: 34, gunDmg: 22.0,
+    loadouts: [
+      { aim9: 0, aim120: 0, aim7: 0 },
+      { aim9: 0, aim120: 0, aim7: 0, rockets: 16, rocketKind: 's8' },
+    ],
+    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 's8' }],
+    loadouts3: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 's8' }],
+  });
+  AIRCRAFT.mig19s = mkClassic({
+    key: 'mig19s', modelKey: 'mig21', classicGen: 2,
+    name: 'MiG-19P Farmer',
+    desc: '소련 2세대 쌍발 초음속 전투·공격기 / RD-9B x2 · NR-30 30mm x2 · 후방전용 R-3S · 로켓/폭탄 강습',
+    emptyLb: 11400, fuelLb: 4100, wetN: 14300 * LBF, dryN: 11400 * LBF, abMul: 2.4,
+    S: 25.0, cd0: 0.0178, k: 0.094, pr: 63 * D2R, rr: 185 * D2R, yr: 35 * D2R, hp: 124,
+    gun: 140, gunName: 'NR-30 30mm x2', gunRate: 30, gunDmg: 24.5,
+    ammoNames: { aim9: 'R-3S' },
+    loadouts: [
+      { aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0 },
+      { aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, rockets: 32, rocketKind: 's8' },
+    ],
+    loadouts2: [{ aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 32, rocketKind: 's8' }],
+    loadouts3: [{ aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 32, rocketKind: 's8' }],
+  });
+
+  // 🇰🇷 ROK (1)
+  AIRCRAFT.f86f_rok = mkClassic(Object.assign({}, AIRCRAFT.f86f, {
+    key: 'f86f_rok',
+    name: 'F-86F 세이버 (ROKAF)',
+    desc: '대한민국 공군 최초의 제트 전투기 / M3 12.7mm 6문 · AIM-9B x2 · 기총 기수 정렬 특화',
+  }));
+
+  // 🇪🇺 EUR (4)
+  AIRCRAFT.hunter_f6 = mkClassic({
+    key: 'hunter_f6', modelKey: 'a4m', classicGen: 1,
+    name: 'Hawker Hunter F.6',
+    desc: '영국 1세대 공군 전투기 / Avon 207 · ADEN 30mm 4문(1세대 최강 화력) · AIM-9B x2',
+    emptyLb: 14122, fuelLb: 4300, wetN: 10150 * LBF, dryN: 10150 * LBF, abMul: 1.0,
+    S: 32.4, cd0: 0.0176, k: 0.094, pr: 60 * D2R, rr: 185 * D2R, yr: 35 * D2R, hp: 126,
+    gun: 600, gunName: 'ADEN 30mm x4', gunRate: 80, gunDmg: 17.5,
+    ammoNames: { aim9: 'AIM-9B' },
+    loadouts: [
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0 },
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 24, rocketKind: 'sneb' },
+    ],
+    loadouts2: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 24, rocketKind: 'sneb' }],
+    loadouts3: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }],
+  });
+  AIRCRAFT.mystere4 = mkClassic({
+    key: 'mystere4', modelKey: 'mirage3', classicGen: 1,
+    name: 'Dassault Mystère IV A',
+    desc: '프랑스 1세대 공군 공격·전투기 / Verdon 350 · DEFA 30mm x2 · SNEB 로켓·폭탄 강습',
+    emptyLb: 12950, fuelLb: 4200, wetN: 7700 * LBF, dryN: 7700 * LBF, abMul: 1.0,
+    S: 32.0, cd0: 0.0184, k: 0.096, pr: 58 * D2R, rr: 178 * D2R, yr: 34 * D2R, hp: 122,
+    gun: 300, gunName: 'DEFA 551 30mm x2', gunRate: 44, gunDmg: 18.0,
+    loadouts: [
+      { aim9: 0, aim120: 0, aim7: 0, rockets: 36, rocketKind: 'sneb' },
+      { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 18, rocketKind: 'sneb' },
+    ],
+    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 18, rocketKind: 'sneb' }],
+    loadouts3: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 18, rocketKind: 'sneb' }],
+  });
+  AIRCRAFT.sea_hawk = mkClassic({
+    key: 'sea_hawk', modelKey: 'a4m', classicGen: 1, carrierCapable: true,
+    name: 'Hawker Sea Hawk FGA.6',
+    desc: '영국 해군 1세대 함재 전투공격기 / Nene 103 · Hispano 20mm x4 · 2차대전 함대 강습 특화',
+    emptyLb: 9280, fuelLb: 3900, wetN: 5200 * LBF, dryN: 5200 * LBF, abMul: 1.0,
+    S: 25.8, cd0: 0.0185, k: 0.098, pr: 60 * D2R, rr: 180 * D2R, yr: 35 * D2R, hp: 118,
+    gun: 800, gunName: 'Hispano Mk V 20mm x4', gunRate: 64, gunDmg: 11.2,
+    loadouts: [
+      { aim9: 0, aim120: 0, aim7: 0, rockets: 20, rocketKind: 'sneb' },
+      { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 10, rocketKind: 'sneb' },
+    ],
+    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3] }],
+    loadouts3: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 20, rocketKind: 'sneb' }],
+  });
+  AIRCRAFT.j29f = mkClassic({
+    key: 'j29f', modelKey: 'j35j', classicGen: 1,
+    name: 'Saab J 29F Tunnan',
+    desc: '스웨덴 1세대 후퇴익 전투기 / RM2B 애프터버너 · Akan 20mm x4 · Rb 24(AIM-9B) x2',
+    emptyLb: 10680, fuelLb: 3600, wetN: 6170 * LBF, dryN: 4750 * LBF, abMul: 2.1,
+    S: 24.1, cd0: 0.0178, k: 0.094, pr: 62 * D2R, rr: 186 * D2R, yr: 36 * D2R, hp: 118,
+    gun: 720, gunName: 'Akan m/47C 20mm x4', gunRate: 68, gunDmg: 11.4,
+    ammoNames: { aim9: 'AIM-9B' },
+    loadouts: [
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0 },
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 24, rocketKind: 'sneb' },
+    ],
+    loadouts2: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 24, rocketKind: 'sneb' }],
+    loadouts3: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
+    loadouts4: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 24, rocketKind: 'sneb' }],
+  });
+
+  // 🇨🇳 CHN (2)
+  AIRCRAFT.j5 = mkClassic(Object.assign({}, AIRCRAFT.mig17f, {
+    key: 'j5',
+    name: 'J-5 (歼-5)',
+    desc: '중국 1세대 공군 전투기 / WP-5 · 37mm + 23mm x2 · 초근접 선회전 특화',
+  }));
+  AIRCRAFT.j6 = mkClassic(Object.assign({}, AIRCRAFT.mig19s, {
+    key: 'j6',
+    name: 'J-6 (歼-6)',
+    desc: '중국 2세대 초음속 전투·공격기 / WP-6 x2 · 30mm x3 · PL-2(R-3S) x2 · 로켓/폭탄 강습',
+    gun: 210, gunName: 'Type 30-1 30mm x3', gunRate: 42, gunDmg: 24.0,
+  }));
+
+  // 🇯🇵 JPN (1)
+  AIRCRAFT.f86f_jp = mkClassic(Object.assign({}, AIRCRAFT.f86f, {
+    key: 'f86f_jp',
+    name: 'F-86F-40 Kyokko (JASDF)',
+    desc: '일본 항공자위대 1세대 방공 전투기 / 연장주익 · M3 12.7mm 6문 · AIM-9B x2',
+  }));
+})();
 
 // 최종 설명 텍스트 외부 괄호 정화 (AC_FLAVOR/WPN_FLAVOR는 data/flavor.js에 최종 정화본 수록)
 (function sanitizeFinalDescriptions() {

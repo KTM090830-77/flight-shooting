@@ -953,14 +953,21 @@ function buildMission2(W, opt) {
   W.sites = sites;
   const samEra = typeof resolveSamProfileForWorld === 'function' ? resolveSamProfileForWorld(W) : null;
   const aagEra = typeof resolveAagProfileForWorld === 'function' ? resolveAagProfileForWorld(W) : null;
+  const noSamEra = !!(samEra && samEra.noSam);
   sites.forEach((s, k) => {
     const u = V.norm([s.x, 0, s.z]), t = [-u[2], 0, u[0]], sp = C.spacing;
-    const sam = mkGround('sam', s.x, s.z, { cluster: k, state: 'IDLE', lockT: 0, stock: SAM.stock, reloadT: 0, rtick: 0, blockT: 0, zeroT: 0, lost: 0 });
+    const primary = noSamEra
+      ? mkGround('aag', s.x, s.z, { cluster: k, burstT: 0, pauseT: rnd() * 1.0, gunAcc: 0, name: '88mm 고사포 (Flak)' })
+      : mkGround('sam', s.x, s.z, { cluster: k, state: 'IDLE', lockT: 0, stock: SAM.stock, reloadT: 0, rtick: 0, blockT: 0, zeroT: 0, lost: 0 });
     const a1 = mkGround('aag', s.x + t[0] * sp + u[0] * 4, s.z + t[2] * sp + u[2] * 4, { cluster: k, burstT: 0, pauseT: rnd() * 1.0, gunAcc: 0 });
     const a2 = mkGround('aag', s.x - t[0] * sp * 0.9 - u[0] * 5, s.z - t[2] * sp * 0.9 - u[2] * 5, { cluster: k, burstT: 0, pauseT: rnd() * 1.0, gunAcc: 0 });
-    if (samEra) { sam.hp = sam.hpMax = Math.round(SAM.hp * samEra.hpMul); }
-    if (aagEra) { a1.hp = a1.hpMax = Math.round(AAG.hp * aagEra.hpMul); a2.hp = a2.hpMax = Math.round(AAG.hp * aagEra.hpMul); }
-    W.ground.push(sam, a1, a2);
+    if (!noSamEra && samEra) { primary.hp = primary.hpMax = Math.round(SAM.hp * samEra.hpMul); }
+    if (aagEra) {
+      if (noSamEra) primary.hp = primary.hpMax = Math.round(AAG.hp * aagEra.hpMul * 1.25);
+      a1.hp = a1.hpMax = Math.round(AAG.hp * aagEra.hpMul);
+      a2.hp = a2.hpMax = Math.round(AAG.hp * aagEra.hpMul);
+    }
+    W.ground.push(primary, a1, a2);
   });
   W.fwd = [0, 0, -1]; W.side = [1, 0, 0];
   msg(W, `이륙 → 대공망 제압: SAM ${W.ground.filter((g) => g.kind === 'sam').length} / AAG ${W.ground.filter((g) => g.kind === 'aag').length} 파괴 (폭탄 key 5, 좌클릭 투하, CCIP 십자 표시)`, 9);

@@ -48,6 +48,11 @@ function getSpecialConquestAssetKind(acKey) {
 
 // Canonical aircraft generation numbers synced 100% with public/game/data/techtree.js (GEN_NUM_BY_IDX = [3, 4, 4.5, 5, 6, 7])
 const AIRCRAFT_GEN_MAP = {
+  // 1~2G Classic Jets (0.5 PT)
+  f86f: 0.5, f84f: 0.5, f9f: 0.5, fj4b: 0.5,
+  mig17f: 0.5, mig19s: 0.5, f86f_rok: 0.5,
+  hunter_f6: 0.5, mystere4: 0.5, sea_hawk: 0.5, j29f: 0.5,
+  j5: 0.5, j6: 0.5, f86f_jp: 0.5,
   // 3.0G (3 PT)
   f4e: 3.0, f4ej_kai: 3.0, f1_jp: 3.0, mig21: 3.0, mirage3: 3.0, j7e: 3.0, kf5e: 3.0, f8e: 3.0,
   a4m: 3.0, a7d: 3.0, harrier_gr3: 3.0,
@@ -160,7 +165,7 @@ function resolveAircraftGen(acKey, fallbackGen) {
     return AIRCRAFT_GEN_MAP[k];
   }
   const n = Number(fallbackGen);
-  if (Number.isFinite(n) && n >= 3.0 && n <= 7.0) return Math.round(n * 2) / 2;
+  if (Number.isFinite(n) && n >= 0.5 && n <= 7.0) return Math.round(n * 2) / 2;
   return 4.0;
 }
 
@@ -408,7 +413,7 @@ function validateGenerationBalance(playersList, mode, rules) {
       const myCost = getSpecialConquestAssetKind(ac) ? 0 : roundHalf(resolveAircraftGen(ac, p.gen));
       const othersCost = roundHalf(tInfo.humanCost - myCost);
       const maxAffordable = roundHalf(Math.max(0, CONQUEST_TEAM_COST_BUDGET - othersCost));
-      allowedRangeByPeer[p.id] = [3.0, Math.min(7.0, maxAffordable)];
+      allowedRangeByPeer[p.id] = [0.5, Math.min(7.0, maxAffordable)];
       if (tInfo.overBudget) {
         violations.push({
           peerId: p.id,
@@ -419,7 +424,7 @@ function validateGenerationBalance(playersList, mode, rules) {
           teamCost: tInfo.humanCost,
           budgetCap: CONQUEST_TEAM_COST_BUDGET,
           overBy: tInfo.overBy,
-          allowedMin: 3.0,
+          allowedMin: 0.5,
           allowedMax: Math.min(7.0, maxAffordable),
           reason: 'COST_BUDGET',
         });
