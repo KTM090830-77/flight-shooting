@@ -4143,7 +4143,7 @@ function stepMissile(W, m, dt) {
         }
       }
       if (m.pit && !m.lost) { // 능동 탐색기
-        m.radiating = true;
+        if (!(m.passiveHoj && m.hojMode)) m.radiating = true;
         if (dTarget(m.tgt)) reacquire(W, m, dir, 8 * D2R);
         if (pa && !m.lost) {
           const o = m.orig;
@@ -4166,26 +4166,81 @@ function stepMissile(W, m, dt) {
           } else {
             chaffSeduce(W, m, dir, doTick, w.fov);
             // 실제 EW(거리별 감쇄 + RPVGO 거리·속도 게이트 이탈) + 확률 기반 HOJ(Home-on-Jam) 판정
+            // [ESM vs EMCON 분리]: 플레이어는 BARRAGE/SPOT/ESM, 적기는 BARRAGE/SPOT/EMCON 사용
             const isEnemyMsl = !(m.owner.kind === 'player' || m.owner.kind === 'wingman');
             const isRadarSeek = (w.seek === 'ARH' || w.seek === 'SARH');
-            const jamSrc = isRadarSeek ? (isEnemyMsl ? findActiveJammerSource(W, m.pos, m.orig) : null) : null;
+            let jamSrc = isRadarSeek ? (isEnemyMsl ? findActiveJammerSource(W, m.pos, m.orig) : null) : null;
+            // 플레이어 미사일도 적기의 능동 재밍(ewActive/jamT: BARRAGE/SPOT)을 정상 인식하도록 보강
+            if (!isEnemyMsl && isRadarSeek && !jamSrc) {
+              const je = (m.hojTgt && m.hojTgt.alive) ? m.hojTgt : m.orig;
+              if (je && je.alive && (je.ewActive || (je.jamT || 0) > 0) && je.ewMode !== 'EMCON') {
+                const em = je.ewMode === 'SPOT' ? 'SPOT' : 'BARRAGE';
+                const ecfg = EW_MODES[em] || EW_MODES.BARRAGE;
+                const dJe = V.dist(m.pos, je.pos);
+                const eEff = clamp(1 - Math.pow(clamp(dJe / Math.max(1, ecfg.range), 0, 1), ecfg.falloffPow), 0.12, 1.0);
+                jamSrc = { ent: je, pos: je.pos, dist: dJe, range: ecfg.range, burnThrough: ecfg.burnThrough, jamEff: eEff, mode: em, coneDeg: ecfg.coneDeg, hojDetectBase: ecfg.hojDetectBase, isEscort: false };
+              }
+            }
             const aesaJammedEnemy = !isEnemyMsl && m.orig && m.orig.aesaJammed;
             const ecmJammed = isRadarSeek && (!!jamSrc || aesaJammedEnemy) && !isIepwsActiveOn(m.orig);
             const jamEff = jamSrc ? (jamSrc.jamEff || 0.5) : (aesaJammedEnemy ? 0.75 : 0);
             const burnThroughR = calcBurnThroughRange(w, jamSrc);
             const distToTgtNow = V.dist(m.pos, m.tgt.pos);
             const canHoj = missileSupportsHoj(w);
-            // EMCON(ESM 전환) 카운터: 직전까지 HOJ로 재밍원을 역추적하다가 재밍이 꺼지면 번스루 바깥에서 즉시 락 상실!
+            // 재밍 중단 시 분기: 멀티플레이(ESM 즉각 회피) vs 싱글플레이(적 EMCON 시 ARH 능동 복귀/재탐색, 플레이어 ESM 시 시커 거리 판정)
             if (m.wasHojMode && !ecmJammed && distToTgtNow > burnThroughR) {
               m.hojMode = false;
               m.wasHojMode = false;
+              m.passiveHoj = false;
               m.hojTgt = null;
               m._hojRollMode = null;
-              m.lost = true;
+              if (W.isMultiplayer) {
+                // [멀티플레이 ESM 회피]: 번스루 바깥에서 ESM 전환 시 HOJ 락 즉시 해제
+                m.lost = true;
+              } else if (!isEnemyMsl) {
+                // [싱글플레이 적 EMCON]: 적이 재밍을 꺼도 ARH는 즉시 소멸하지 않고 능동 복귀 또는 INS 재탐색(reacq)으로 전환!
+                if (w.seek === 'ARH') {
+                  const o = m.orig;
+                  const ro = o && o.alive ? V.sub(o.pos, m.pos) : null;
+                  const pitLim = (w.insPitRange || w.pit || 12000);
+                  if (o && o.alive && V.len(ro) <= pitLim && V.angle(ro, dir) <= (w.gimbal || w.fov) * D2R && hasLOS(m.pos, o.pos)) {
+                    m.tgt = o;
+                    m.pit = true;
+                    m.radiating = true;
+                    m.est = { pos: o.pos.slice(), vel: o.vel.slice() };
+                    if (m.owner.kind === 'player') call(W, 'HOJ→ARH ACTIVE', '#ff5');
+                  } else if (o && o.alive) {
+                    m.tgt = o;
+                    m.pit = false;
+                    m.reacq = true;
+                    m.hold = true;
+                    m.reacqT = 0;
+                    m.est = { pos: o.pos.slice(), vel: o.vel.slice() };
+                    if (m.owner.kind === 'player') msg(W, wpnDisplayName(m.owner, m.type) + ' 적 EMCON — INS 능동 재탐색 전환', 2);
+                  } else {
+                    m.lost = true;
+                  }
+                } else {
+                  // SARH는 자체 능동 시커가 없으므로 모기 STT 조명이 없으면 락 상실
+                  if (!(m.owner && m.owner.alive && m.orig && isStt(m.owner, m.orig.id))) m.lost = true;
+                  else m.radiating = true;
+                }
+              } else {
+                // [싱글플레이 플레이어 ESM]: 번스루 바깥에서 ESM 전환 시 적 ARH가 자체 시커(pit) 사거리 안이면 능동 복귀(노칭 가능), 밖이면 락 해제
+                const pitLim = (w.pit || 10000);
+                if (w.seek === 'ARH' && distToTgtNow <= pitLim) {
+                  m.radiating = true;
+                } else {
+                  m.lost = true;
+                }
+              }
             } else if (ecmJammed && distToTgtNow > burnThroughR) {
               const curModeKey = (jamSrc && jamSrc.mode) || 'AESA';
-              // 확률 기반 HOJ 전환: 최신 DRFM 재머(특히 SPOT)는 미사일이 속고 있는지조차 모르게 RPVGO 기만
-              if (m._hojRollMode !== curModeKey) {
+              // 확률 기반 HOJ 전환: 최신 DRFM 재머(특히 SPOT)는 미사일이 속고 있는지조차 모르게 RPVGO 기만 (수동 패시브 HOJ 발사는 유지)
+              if (m.passiveHoj) {
+                m._hojRollMode = curModeKey;
+                m._hojDetected = true;
+              } else if (m._hojRollMode !== curModeKey) {
                 m._hojRollMode = curModeKey;
                 const hojBase = (jamSrc && jamSrc.hojDetectBase != null) ? jamSrc.hojDetectBase : 0.30;
                 const hojProb = canHoj ? clamp(hojBase * (0.65 + 0.55 * jamEff), 0, 0.75) : 0;
@@ -4209,6 +4264,11 @@ function stepMissile(W, m, dt) {
               }
             } else {
               // 번스루(Burn-through) 이내 진입: 능동/반능동 레이더가 재밍을 뚫고 정상 정밀 추적으로 복귀
+              if (m.hojMode && m.passiveHoj) {
+                m.passiveHoj = false;
+                m.radiating = true;
+                if (m.owner && m.owner.kind === 'player') call(W, 'BURN-THROUGH ARH', '#ff5');
+              }
               m.hojMode = false;
               m.hojTgt = null;
               m.rpvgoT = Math.max(0, (m.rpvgoT || 0) - dt * 2.5);
@@ -4478,9 +4538,10 @@ function chaffSeduce(W, m, dir, doTick, fov) {
 }
 
 const EW_MODES = {
-  ESM:     { name: 'ESM (전자지원·EMCON)', range: 30000, burnThrough: 0,    falloffPow: 1.0,  coneDeg: 180, hojDetectBase: 0,    emcon: true },
-  BARRAGE: { name: 'BARRAGE (광대역 전방위)', range: 16000, burnThrough: 4200, falloffPow: 1.25, coneDeg: 180, hojDetectBase: 0.42, emcon: false },
-  SPOT:    { name: 'SPOT (협대역 전방집중)',  range: 36000, burnThrough: 1600, falloffPow: 2.20, coneDeg: 16,  hojDetectBase: 0.18, emcon: false },
+  ESM:     { name: 'ESM (전자지원 · 아군 레이더 강화)', range: 30000, burnThrough: 0,    falloffPow: 1.0,  coneDeg: 180, hojDetectBase: 0,    emcon: false, isEsm: true },
+  EMCON:   { name: 'EMCON (적 전자침묵)',             range: 0,     burnThrough: 0,    falloffPow: 1.0,  coneDeg: 180, hojDetectBase: 0,    emcon: true,  isEsm: false },
+  BARRAGE: { name: 'BARRAGE (광대역 전방위)',          range: 16000, burnThrough: 4200, falloffPow: 1.25, coneDeg: 180, hojDetectBase: 0.42, emcon: false, isEsm: false },
+  SPOT:    { name: 'SPOT (협대역 전방집중)',           range: 36000, burnThrough: 1600, falloffPow: 2.20, coneDeg: 16,  hojDetectBase: 0.18, emcon: false, isEsm: false },
 };
 
 function findActiveJammerSource(W, pos, origTgt) {
@@ -4515,7 +4576,7 @@ function findActiveJammerSource(W, pos, origTgt) {
       if (w.hasJamAura || w.ewJamming) {
         const wm = w.ewMode || 'BARRAGE';
         const cfg = EW_MODES[wm] || EW_MODES.BARRAGE;
-        if (!cfg.emcon) checkJammer(w, wm, cfg.range, cfg.burnThrough, cfg.falloffPow, cfg.coneDeg, cfg.hojDetectBase, true);
+        if (!cfg.emcon && !cfg.isEsm) checkJammer(w, wm, cfg.range, cfg.burnThrough, cfg.falloffPow, cfg.coneDeg, cfg.hojDetectBase, true);
       }
     }
   }

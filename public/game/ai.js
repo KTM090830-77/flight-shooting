@@ -4010,9 +4010,10 @@ function aiEscort(W, e, dt) {
   aiDefense(W, e);
   const rel = V.sub(tgt.pos, e.pos), d = V.len(rel);
 
-  // [ACE+ 적기 능동 EW 재밍]: ACE(0.72) / APEX(1.00) / OMEGA(1.18) 난이도별 차등 재밍 + 수동 HOJ/AIR-ARM 확률 감지 시 EMCON 소등!
+  // [ACE+ 적기 능동 EW 재밍]: 적기 전용 3모드(BARRAGE / SPOT / EMCON) — ACE(0.72) / APEX(1.00) / OMEGA(1.18) 차등 재밍 + 수동 HOJ/AIR-ARM 확률 감지 시 EMCON 소등!
   if (e._ewEmconT > 0) {
     e._ewEmconT = Math.max(0, e._ewEmconT - dt);
+    e.ewMode = 'EMCON';
     e.ewActive = false;
     e.jamT = 0;
   } else if (typeof DIFF !== 'undefined' && (DIFF.ewPowerMul || 0) > 0 && tgt === P && P && P.alive && !e.isUav && !e.isM6Uav) {
@@ -4029,6 +4030,7 @@ function aiEscort(W, e, dt) {
           }
           if (e._hojDetectRoll['arm_' + armM.id]) {
             e._ewEmconT = 5.5;
+            e.ewMode = 'EMCON';
             e.ewActive = false;
             e.jamT = 0;
             break;
@@ -4042,11 +4044,18 @@ function aiEscort(W, e, dt) {
         if (d < maxJamR) {
           const atten = clamp(1 - d / maxJamR, 0.12, 1.0);
           const jamStr = (isSpot ? 0.85 : 0.48) * atten * DIFF.ewPowerMul;
+          e.ewMode = isSpot ? 'SPOT' : 'BARRAGE';
           e.ewActive = true;
           e.jamT = 0.5;
           P._radarJamLevel = Math.min(1.0, Math.max(P._radarJamLevel || 0, jamStr));
+        } else {
+          e.ewMode = 'EMCON';
+          e.ewActive = false;
         }
       }
+    } else if (isEwHostile) {
+      e.ewMode = 'EMCON';
+      e.ewActive = false;
     }
   }
 

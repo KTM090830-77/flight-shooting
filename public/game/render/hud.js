@@ -2952,14 +2952,16 @@ function drawMpMatchHud(ctx, W, P) {
       const hw = 450, hh = 30;
       const hx = VW / 2 - hw / 2, hy = Math.max(82, VH * 0.145);
       drawChamferBox(ctx, hx, hy, hw, hh, pulse ? 'rgba(64, 8, 14, 0.92)' : 'rgba(34, 8, 12, 0.86)', '#ff3844', 5, 1.8);
-      txt(ctx, '⚠ HOJ 역추적 미사일 접근! [J] ESM(EMCON) 전환으로 락 해제!', VW / 2, hy + 19, '#ff8890', 'center', 11.5);
+      txt(ctx, W.isMultiplayer
+        ? '⚠ HOJ 역추적 미사일 접근! [J] ESM 전환으로 즉시 락 해제!'
+        : '⚠ HOJ 역추적 미사일 접근! [J] ESM 전환 + 회피 기동!', VW / 2, hy + 19, '#ff8890', 'center', 11.5);
     } else if (P.alive && P.ac && P.ac.hasJammer) {
       const ewM = P.ewMode || 'ESM';
       const jw = 430, jh = 24;
       const jx = VW / 2 - jw / 2, jy = Math.max(82, VH * 0.145);
       const col = ewM === 'ESM' ? '#7dff8a' : (ewM === 'BARRAGE' ? '#ffd24a' : '#38e8ff');
       const label = ewM === 'ESM'
-        ? '📡 EW: ESM (EMCON · 아군 레이더 +22% · TWS 완화) · [J] 전환'
+        ? '📡 EW: ESM (전자지원 · 아군 레이더 +22% · TWS 완화) · [J] 전환'
         : ewM === 'BARRAGE'
           ? '📡 EW: BARRAGE (전방위 16km RPVGO · 아군 간섭) · [J] 전환'
           : '📡 EW: SPOT (전방 ±16° 36km 집중 RPVGO · 번스루 1.6km) · [J] 전환';
