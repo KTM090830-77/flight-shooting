@@ -3295,46 +3295,61 @@
       ];
       const classMvps = [];
       const fourClassOnly = [];
+      const winTeam = (mr.winner === 'BLUE' || mr.winner === 'RED') ? mr.winner : null;
+      // 승리 팀 기준으로 4대 병과 MVP 선정 (적군에게도 승리 팀의 5막 컷신이 동일하게 재생됨!)
+      const poolForMvp = winTeam
+        ? ((mr.scoreboard || []).filter((r) => r.team === winTeam).length ? (mr.scoreboard || []).filter((r) => r.team === winTeam) : (mr.scoreboard || []))
+        : (mr.scoreboard || []);
+      const classCutsceneMeta = {
+        FIGHTER: { kind: 'FIGHTER_EXTREME_BVR', name: '최극단 기동 → 중·장거리 미사일 격추', desc: '기체 한계 기동 직후 BVR 미사일 발사 · 적기 공중 격추' },
+        MULTI:   { kind: 'MULTI_STANDOFF_AGM',  name: '하부 장거리 공대지 미사일 원거리 타격', desc: '하부 파일런 순항/공대지 미사일 사출 · 적 핵심 표적 직격' },
+        ATTACK:  { kind: 'ATTACK_HQ_BOMBING',   name: '초저공 침투 · 적 지휘부 직접 폭격',   desc: '저공 돌파 폭탄 4연발 투하 & 적 지휘부(HQ) 완파' },
+        SPECIAL: { kind: 'SPECIAL_AWACS_GUNKILL', name: '초고속 급상승 · 적 AWACS 기총 격추', desc: '고속 줌클라임 상승 후 적 AWACS 기관포 소사 · 공중 폭파' },
+      };
       for (const bk of mvpBuckets) {
-        const cands = (mr.scoreboard || []).filter((r) => !r.isAwacs && bk.test(r)).sort((a, b) => (b.score || 0) - (a.score || 0));
+        const cands = poolForMvp.filter((r) => !r.isAwacs && bk.test(r)).sort((a, b) => (b.score || 0) - (a.score || 0));
         if (cands.length) {
           const top = cands[0];
-          const entry = { ...bk, player: top, maneuver: resolveRealManeuver(top.aircraft) };
+          const realM = resolveRealManeuver(top.aircraft);
+          const cm = classCutsceneMeta[bk.key];
+          const entry = {
+            ...bk,
+            player: top,
+            realManeuverKind: realM.kind,
+            maneuver: cm ? { kind: cm.kind, name: bk.key === 'FIGHTER' ? `${realM.name} → BVR 격추` : cm.name, desc: cm.desc } : realM,
+          };
           classMvps.push(entry);
           fourClassOnly.push(entry);
         }
       }
-      // 승리 팀 AWACS 지휘관은 병과 제한 없이 무조건 최우선 최종 MVP(4대 병과 MVP 호위기 순차 클로즈업 + 채프/플레어 대량 사출)로 등재!
-      const winTeam = (mr.winner === 'BLUE' || mr.winner === 'RED') ? mr.winner : null;
+      // 승리 팀 AWACS 지휘관은 병과 제한 없이 무조건 1막(5기 전체 편대 + 중앙 지휘관기 채프/플레어 대량 사출)로 등재 (양 팀 모두 시청!)
       if (winTeam) {
         const winAwLobby = MP_STATE.awacsLobby && MP_STATE.awacsLobby[winTeam];
         const winAwCmdId = winAwLobby && winAwLobby.commanderId;
         const winAwType = ((winAwLobby && winAwLobby.awacsType) || (MP_STATE.awacsType) || (winTeam === 'RED' ? 'a100' : 'e737')).toUpperCase();
-        const winAwPlayer = (mr.scoreboard || []).find((r) => r.team === winTeam && (r.isAwacs || (winAwCmdId && r.id === winAwCmdId) || (MP_STATE.isAwacs && r.id === MP_STATE.peerId)));
-        if (winAwPlayer) {
-          // 호위기 4기 슬롯을 4대 병과 MVP로 채움(빈 병과는 승리 팀 상위 파일럿으로 보충)
-          const escortLineup = fourClassOnly.slice(0, 4);
-          const fallbackPilots = (mr.scoreboard || []).filter((r) => r.team === winTeam && r.id !== winAwPlayer.id);
-          for (let fi = 0; escortLineup.length < 4 && fi < fallbackPilots.length; fi++) {
-            const fp = fallbackPilots[fi];
-            if (!escortLineup.some((e) => e.player.id === fp.id)) {
-              const bk = mvpBuckets[escortLineup.length] || mvpBuckets[0];
-              escortLineup.push({ ...bk, player: fp, maneuver: resolveRealManeuver(fp.aircraft) });
-            }
+        const winAwPlayer = (mr.scoreboard || []).find((r) => r.team === winTeam && (r.isAwacs || (winAwCmdId && r.id === winAwCmdId) || (MP_STATE.isAwacs && r.id === MP_STATE.peerId)))
+          || { id: 'AWACS_AI', callsign: `${winTeam} AWACS`, team: winTeam, aircraft: winAwType, score: 0 };
+        const escortLineup = fourClassOnly.slice(0, 4);
+        const fallbackPilots = poolForMvp.filter((r) => r.id !== winAwPlayer.id);
+        for (let fi = 0; escortLineup.length < 4 && fi < fallbackPilots.length; fi++) {
+          const fp = fallbackPilots[fi];
+          if (!escortLineup.some((e) => e.player.id === fp.id)) {
+            const bk = mvpBuckets[escortLineup.length] || mvpBuckets[0];
+            escortLineup.push({ ...bk, player: fp, maneuver: resolveRealManeuver(fp.aircraft) });
           }
-          classMvps.unshift({
-            key: 'AWACS_CMD',
-            title: '📡 승리 팀 AWACS 지휘관 MVP',
-            col: '#38f2ff',
-            player: Object.assign({}, winAwPlayer, { aircraft: winAwType }),
-            escorts: escortLineup,
-            maneuver: {
-              kind: 'AWACS_ESCORT',
-              name: '4대 병과 MVP 호위 편대 · 순차 클로즈업 & 채프/플레어 풀 살보',
-              desc: `${winTeam} 승리 지휘관(${winAwType}) + 4대 병과 MVP 호위기 순차 클로즈업`,
-            },
-          });
         }
+        classMvps.unshift({
+          key: 'AWACS_CMD',
+          title: '📡 승리 팀 AWACS 지휘관 MVP',
+          col: '#38f2ff',
+          player: Object.assign({}, winAwPlayer, { aircraft: winAwType }),
+          escorts: escortLineup,
+          maneuver: {
+            kind: 'AWACS_ESCORT',
+            name: '5기 편대 비행 · 지휘관기 채프/플레어 대량 축하 사출',
+            desc: `${winTeam} 지휘관(${winAwType}) & 4대 병과 MVP 편대 통과`,
+          },
+        });
         // 본인 AWACS 전적(승리/참가) 로컬 1회 기록
         if (MP_STATE.isAwacs && MP_STATE._lastAwacsStatMatchId !== (mr.matchId || mr.winReason)) {
           MP_STATE._lastAwacsStatMatchId = mr.matchId || mr.winReason || String(Date.now());
@@ -4109,81 +4124,50 @@
         }
         // Draw MVP aircraft vector silhouette
         if (kind === 'AWACS_ESCORT') {
-          // 승리 팀 AWACS 지휘관 + 4대 병과 MVP 호위 편대:
-          // 전반(0~28%): 전체 호위 편대 & 채프/플레어 대량 사출 와이드 샷 -> 후반(28~100%): 4대 병과 MVP 호위기 1기씩 순차 클로즈업!
-          const cx = Wc * 0.54;
-          const cy = Hc * 0.52 + Math.sin(elapsed * 2.0) * 6;
+          // [1막] 5기 전체 편대 비행 + 중앙 승리 지휘관기(AWACS) 채프/플레어 대량 사출
+          const cx = 110 + t * (Wc - 190);
+          const cy = Hc * 0.50 + Math.sin(elapsed * 2.0) * 5;
           const escSlots = [
-            { dx: -52, dy: -36 }, { dx: -52, dy: 36 },
-            { dx: -102, dy: -54 }, { dx: -102, dy: 54 },
+            { dx: -48, dy: -34 }, { dx: -48, dy: 34 },
+            { dx: -94, dy: -54 }, { dx: -94, dy: 54 },
           ];
           const lineup = Array.isArray(cur.escorts) ? cur.escorts : [];
-          // 순차 클로즈업 카메라 타겟 계산 (0: 와이드, 1~4: 병과별 호위기 클로즈업)
-          let camZoom = 1.0, camX = Wc * 0.5, camY = Hc * 0.5, focusEscIdx = -1;
-          if (t >= 0.28 && lineup.length > 0) {
-            const sub = (t - 0.28) / 0.72; // 0..1
-            const nEsc = Math.min(4, lineup.length);
-            focusEscIdx = Math.min(nEsc - 1, Math.floor(sub * nEsc));
-            const localU = (sub * nEsc) % 1;
-            const zoomEase = Math.sin(Math.min(1, localU / 0.18) * Math.PI * 0.5) * Math.sin(Math.min(1, (1 - localU) / 0.18) * Math.PI * 0.5);
-            camZoom = 1.0 + 1.05 * zoomEase;
-            const sl = escSlots[focusEscIdx];
-            const tx = cx + sl.dx, ty = cy + sl.dy;
-            camX = Wc * 0.5 + (tx - Wc * 0.5) * zoomEase;
-            camY = Hc * 0.5 + (ty - Hc * 0.5) * zoomEase;
-          }
-
-          mCtx.save();
-          mCtx.translate(Wc * 0.5, Hc * 0.5);
-          mCtx.scale(camZoom, camZoom);
-          mCtx.translate(-camX, -camY);
-
-          // 1) 대량 채프(은청색) & 플레어(황금-주황) 다중 아크 축하 사출
-          for (let i = 0; i < 30; i++) {
-            const age = ((elapsed * 2.5 + i * 0.12) % 1.6);
+          // 대량 채프 & 플레어 다중 아크 사출
+          for (let i = 0; i < 34; i++) {
+            const age = ((elapsed * 2.6 + i * 0.11) % 1.55);
             const side = (i % 2 === 0) ? -1 : 1;
             const isFlare = (i % 3 !== 0);
-            const fx = cx - 18 - age * 82;
+            const fx = cx - 20 - age * 86;
             const fy = cy + side * (10 + age * 28 + Math.sin(i * 1.9) * 8) + age * age * 14;
-            const alpha = Math.max(0, 1 - age / 1.6);
+            const alpha = Math.max(0, 1 - age / 1.55);
             if (isFlare) {
               mCtx.fillStyle = `rgba(255, ${190 + (i % 50)}, 70, ${alpha.toFixed(2)})`;
-              mCtx.beginPath(); mCtx.arc(fx, fy, 2.2 + (1 - alpha) * 2.2, 0, Math.PI * 2); mCtx.fill();
-              mCtx.fillStyle = `rgba(255, 240, 200, ${(alpha * 0.55).toFixed(2)})`;
-              mCtx.beginPath(); mCtx.arc(fx - 4, fy - 1, 1.5, 0, Math.PI * 2); mCtx.fill();
+              mCtx.beginPath(); mCtx.arc(fx, fy, 2.4 + (1 - alpha) * 2.2, 0, Math.PI * 2); mCtx.fill();
+              mCtx.fillStyle = `rgba(255, 245, 210, ${(alpha * 0.6).toFixed(2)})`;
+              mCtx.beginPath(); mCtx.arc(fx - 4, fy - 1, 1.6, 0, Math.PI * 2); mCtx.fill();
             } else {
-              mCtx.fillStyle = `rgba(170, 235, 255, ${(alpha * 0.85).toFixed(2)})`;
-              mCtx.fillRect(fx - 2, fy - 1, 4, 2);
+              mCtx.fillStyle = `rgba(175, 240, 255, ${(alpha * 0.88).toFixed(2)})`;
+              mCtx.fillRect(fx - 2.5, fy - 1, 5, 2);
             }
           }
-          // 2) 4대 병과 MVP 호위 전투기 4기 다이아몬드 편대 + 클로즈업 타겟 브래킷
+          // 4대 병과 MVP 호위기 편대
           for (let ei = 0; ei < 4; ei++) {
             const ef = escSlots[ei];
             const escMvp = lineup[ei] || null;
             const colE = (escMvp && escMvp.col) || '#38f2ff';
-            const ex = cx + ef.dx, ey = cy + ef.dy + Math.sin(elapsed * 3.0 + ef.dy) * 2.2;
-            const isFoc = (ei === focusEscIdx);
-            mCtx.strokeStyle = isFoc ? colE : 'rgba(120, 225, 255, 0.28)'; mCtx.lineWidth = isFoc ? 1.8 : 1.1;
+            const ex = cx + ef.dx, ey = cy + ef.dy + Math.sin(elapsed * 3.0 + ef.dy) * 2.0;
+            mCtx.strokeStyle = 'rgba(120, 225, 255, 0.25)'; mCtx.lineWidth = 1.2;
             mCtx.beginPath(); mCtx.moveTo(ex - 52, ey); mCtx.lineTo(ex - 8, ey); mCtx.stroke();
-            mCtx.save();
-            mCtx.translate(ex, ey);
-            mCtx.fillStyle = isFoc ? '#ffffff' : '#bfefff'; mCtx.strokeStyle = colE; mCtx.lineWidth = isFoc ? 1.6 : 1.1;
+            mCtx.save(); mCtx.translate(ex, ey);
+            mCtx.fillStyle = '#dff6ff'; mCtx.strokeStyle = colE; mCtx.lineWidth = 1.3;
             mCtx.beginPath();
             mCtx.moveTo(12, 0); mCtx.lineTo(-5, -9); mCtx.lineTo(-9, -7); mCtx.lineTo(-5, 0); mCtx.lineTo(-9, 7); mCtx.lineTo(-5, 9); mCtx.closePath();
             mCtx.fill(); mCtx.stroke();
-            if (isFoc && escMvp) {
-              mCtx.strokeStyle = colE; mCtx.lineWidth = 1.2;
-              mCtx.strokeRect(-16, -14, 34, 28);
-              mCtx.fillStyle = colE; mCtx.font = 'bold 8.5px monospace';
-              mCtx.fillText(`${escMvp.title}`, -16, -18);
-              mCtx.fillStyle = '#ffffff'; mCtx.font = '8px monospace';
-              mCtx.fillText(`${escMvp.player.callsign} · ${escMvp.player.aircraft.toUpperCase()}`, -16, 23);
-            }
+            if (escMvp) { mCtx.fillStyle = colE; mCtx.font = 'bold 8.5px monospace'; mCtx.fillText(escMvp.player.callsign, -18, ef.dy < 0 ? -12 : 18); }
             mCtx.restore();
           }
-          // 3) 중앙 대형 AWACS 본체 + 회전 레이돔
-          mCtx.save();
-          mCtx.translate(cx, cy);
+          // 중앙 AWACS + 회전 레이돔
+          mCtx.save(); mCtx.translate(cx, cy);
           mCtx.fillStyle = '#e8f6ff'; mCtx.strokeStyle = '#38f2ff'; mCtx.lineWidth = 1.6;
           mCtx.beginPath();
           mCtx.moveTo(28, 0); mCtx.lineTo(8, -5); mCtx.lineTo(-4, -24); mCtx.lineTo(-12, -22); mCtx.lineTo(-6, -5);
@@ -4193,12 +4177,147 @@
           mCtx.fill(); mCtx.stroke();
           mCtx.fillStyle = '#1b354a'; mCtx.strokeStyle = '#ffeb3b'; mCtx.lineWidth = 1.5;
           mCtx.beginPath(); mCtx.arc(-8, 0, 8.5, 0, Math.PI * 2); mCtx.fill(); mCtx.stroke();
-          const rAng = elapsed * 4.5;
+          const rAng = elapsed * 4.8;
           mCtx.strokeStyle = '#54f0a0'; mCtx.lineWidth = 2;
           mCtx.beginPath(); mCtx.moveTo(-8 - Math.cos(rAng) * 7, -Math.sin(rAng) * 7); mCtx.lineTo(-8 + Math.cos(rAng) * 7, Math.sin(rAng) * 7); mCtx.stroke();
           mCtx.restore();
-
           mCtx.restore();
+        } else if (kind === 'FIGHTER_EXTREME_BVR') {
+          // [2막] 공중우세 MVP: 최극단 기동(코브라/쿨비트/VIFF/하이-G) -> 중/장거리 미사일 발사 -> 적기 격추!
+          const fx = 65 + Math.min(t, 0.52) * 260 + Math.max(0, t - 0.52) * 120;
+          const isPsm = cur.realManeuverKind === 'PSM' || cur.realManeuverKind === 'VIFF';
+          const manU = clamp(t / 0.48, 0, 1);
+          const fy = Hc * 0.56 - Math.sin(manU * Math.PI) * (isPsm ? 42 : 34);
+          const fAng = isPsm ? (-Math.sin(manU * Math.PI) * 1.65) : (manU < 1 ? manU * Math.PI * 2 : 0);
+          // 기동 증기 궤적
+          mCtx.strokeStyle = 'rgba(56,232,255,0.45)'; mCtx.lineWidth = 2;
+          mCtx.beginPath(); mCtx.moveTo(35, Hc * 0.56); mCtx.quadraticCurveTo(fx - 30, fy - 24, fx, fy); mCtx.stroke();
+          // 공중우세기 실루엣
+          mCtx.save(); mCtx.translate(fx, fy); mCtx.rotate(fAng);
+          mCtx.fillStyle = '#ff9e44'; mCtx.beginPath(); mCtx.moveTo(-12, -3); mCtx.lineTo(-24, 0); mCtx.lineTo(-12, 3); mCtx.closePath(); mCtx.fill();
+          mCtx.fillStyle = '#e8f7ff'; mCtx.strokeStyle = '#38e8ff'; mCtx.lineWidth = 1.5;
+          mCtx.beginPath(); mCtx.moveTo(18, 0); mCtx.lineTo(-7, -13); mCtx.lineTo(-12, -10); mCtx.lineTo(-8, 0); mCtx.lineTo(-12, 10); mCtx.lineTo(-7, 13); mCtx.closePath();
+          mCtx.fill(); mCtx.stroke(); mCtx.restore();
+          // 우측 표적 적기 & BVR 미사일 발사 -> 격추 폭발!
+          const ex = Wc - 85 + t * 28, ey = Hc * 0.42;
+          if (t < 0.78) {
+            mCtx.save(); mCtx.translate(ex, ey);
+            mCtx.fillStyle = '#ff6b6b'; mCtx.strokeStyle = '#ff2a3a'; mCtx.lineWidth = 1.3;
+            mCtx.beginPath(); mCtx.moveTo(13, 0); mCtx.lineTo(-6, -9); mCtx.lineTo(-9, 0); mCtx.lineTo(-6, 9); mCtx.closePath(); mCtx.fill(); mCtx.stroke();
+            mCtx.restore();
+          }
+          if (t >= 0.45 && t < 0.78) {
+            const mu = (t - 0.45) / 0.33;
+            const mx = fx + (ex - fx) * mu, my = fy + (ey - fy) * mu - Math.sin(mu * Math.PI) * 18;
+            mCtx.strokeStyle = 'rgba(255,245,200,0.85)'; mCtx.lineWidth = 2.2;
+            mCtx.beginPath(); mCtx.moveTo(fx, fy); mCtx.lineTo(mx, my); mCtx.stroke();
+            mCtx.fillStyle = '#ffea55'; mCtx.beginPath(); mCtx.arc(mx, my, 3.5, 0, Math.PI * 2); mCtx.fill();
+          } else if (t >= 0.78) {
+            const bu = (t - 0.78) / 0.22;
+            mCtx.fillStyle = `rgba(255, 145, 45, ${(1 - bu * 0.85).toFixed(2)})`;
+            mCtx.beginPath(); mCtx.arc(ex, ey, 10 + bu * 34, 0, Math.PI * 2); mCtx.fill();
+            mCtx.fillStyle = '#fff5b0'; mCtx.font = 'bold 11px monospace'; mCtx.fillText('★ SPLASH ONE!', ex - 44, ey - 18);
+          }
+          mCtx.restore();
+        } else if (kind === 'MULTI_STANDOFF_AGM') {
+          // [3막] 멀티롤 MVP: 하부 장거리 공대지 미사일 발사 -> 저공 순항 -> 적 방공/기지 타격!
+          const fx = 60 + t * 230, fy = Hc * 0.32;
+          mCtx.save(); mCtx.translate(fx, fy);
+          mCtx.fillStyle = '#ff9e44'; mCtx.beginPath(); mCtx.moveTo(-12, -2.5); mCtx.lineTo(-22, 0); mCtx.lineTo(-12, 2.5); mCtx.closePath(); mCtx.fill();
+          mCtx.fillStyle = '#f0e8ff'; mCtx.strokeStyle = '#a78bfa'; mCtx.lineWidth = 1.5;
+          mCtx.beginPath(); mCtx.moveTo(18, 0); mCtx.lineTo(-7, -12); mCtx.lineTo(-12, -9); mCtx.lineTo(-8, 0); mCtx.lineTo(-12, 9); mCtx.lineTo(-7, 12); mCtx.closePath();
+          mCtx.fill(); mCtx.stroke(); mCtx.restore();
+          // 지면 & 원거리 적 레이더/방공 표적
+          const tx = Wc - 72, ty = Hc - 26;
+          mCtx.strokeStyle = 'rgba(130,190,160,0.35)'; mCtx.beginPath(); mCtx.moveTo(0, Hc - 22); mCtx.lineTo(Wc, Hc - 22); mCtx.stroke();
+          mCtx.fillStyle = '#c44'; mCtx.fillRect(tx - 16, ty - 14, 32, 14);
+          if (t >= 0.22 && t < 0.78) {
+            const mu = (t - 0.22) / 0.56;
+            const launchX = 60 + 0.22 * 230;
+            const mx = launchX + (tx - launchX) * mu;
+            const my = (mu < 0.25) ? (fy + 8 + (mu / 0.25) * 44) : (fy + 52 + ((mu - 0.25) / 0.75) * (ty - (fy + 52)));
+            mCtx.strokeStyle = 'rgba(210,180,255,0.85)'; mCtx.lineWidth = 2;
+            mCtx.beginPath(); mCtx.moveTo(mx - 28, my - 4); mCtx.lineTo(mx, my); mCtx.stroke();
+            mCtx.fillStyle = '#ffd24a'; mCtx.fillRect(mx - 4, my - 2, 8, 4);
+          } else if (t >= 0.78) {
+            const bu = (t - 0.78) / 0.22;
+            mCtx.fillStyle = `rgba(255, 120, 45, ${(1 - bu * 0.8).toFixed(2)})`;
+            mCtx.beginPath(); mCtx.arc(tx, ty - 8, 12 + bu * 36, 0, Math.PI * 2); mCtx.fill();
+            mCtx.fillStyle = '#ffd858'; mCtx.font = 'bold 11px monospace'; mCtx.fillText('⚡ DIRECT HIT!', tx - 48, ty - 34);
+          }
+          mCtx.restore();
+        } else if (kind === 'ATTACK_HQ_BOMBING') {
+          // [4막] 공격·폭격 MVP: 초저공 침투 -> 적 지휘부(HQ) 직접 폭격 4연발 -> 고각 풀업 이탈!
+          const hqx = Wc * 0.64, hqy = Hc - 24;
+          mCtx.strokeStyle = 'rgba(150,180,140,0.4)'; mCtx.beginPath(); mCtx.moveTo(0, hqy); mCtx.lineTo(Wc, hqy); mCtx.stroke();
+          // 적 지휘부(HQ) 건물
+          mCtx.fillStyle = t >= 0.62 ? '#422' : '#733'; mCtx.strokeStyle = '#ff6b6b'; mCtx.lineWidth = 1.2;
+          mCtx.fillRect(hqx - 24, hqy - 24, 48, 24); mCtx.strokeRect(hqx - 24, hqy - 24, 48, 24);
+          // 공격기 초저공 통과 -> 0.55 이후 급상승 풀업
+          const fx = 42 + t * (Wc - 85);
+          const pullU = Math.max(0, (t - 0.56) / 0.44);
+          const fy = (hqy - 46) - pullU * pullU * 90;
+          const fAng = -pullU * 0.65;
+          mCtx.save(); mCtx.translate(fx, fy); mCtx.rotate(fAng);
+          mCtx.fillStyle = '#ff9e44'; mCtx.beginPath(); mCtx.moveTo(-12, -2.5); mCtx.lineTo(-22, 0); mCtx.lineTo(-12, 2.5); mCtx.closePath(); mCtx.fill();
+          mCtx.fillStyle = '#fff0d8'; mCtx.strokeStyle = '#f59e0b'; mCtx.lineWidth = 1.5;
+          mCtx.beginPath(); mCtx.moveTo(18, 0); mCtx.lineTo(-6, -13); mCtx.lineTo(-12, -11); mCtx.lineTo(-8, 0); mCtx.lineTo(-12, 11); mCtx.lineTo(-6, 13); mCtx.closePath();
+          mCtx.fill(); mCtx.stroke(); mCtx.restore();
+          // 4연발 폭탄 투하 -> 지휘부 연쇄 폭발!
+          for (let bi = 0; bi < 4; bi++) {
+            const dropT = 0.42 + bi * 0.045;
+            if (t >= dropT && t < dropT + 0.16) {
+              const bu = (t - dropT) / 0.16;
+              const bx = (42 + dropT * (Wc - 85)) + bu * 36;
+              const by = (hqy - 44) + bu * bu * 44;
+              mCtx.fillStyle = '#ffd24a'; mCtx.beginPath(); mCtx.arc(bx, by, 2.8, 0, Math.PI * 2); mCtx.fill();
+            } else if (t >= dropT + 0.16) {
+              const exU = clamp((t - (dropT + 0.16)) / 0.35, 0, 1);
+              const bx = hqx - 18 + bi * 12;
+              mCtx.fillStyle = `rgba(255, ${130 + bi * 20}, 35, ${(1 - exU * 0.85).toFixed(2)})`;
+              mCtx.beginPath(); mCtx.arc(bx, hqy - 12 - exU * 14, 10 + exU * 26, 0, Math.PI * 2); mCtx.fill();
+            }
+          }
+          if (t >= 0.64) { mCtx.fillStyle = '#ffeb3b'; mCtx.font = 'bold 11px monospace'; mCtx.fillText('💥 HQ DESTROYED!', hqx - 46, hqy - 44); }
+          mCtx.restore();
+        } else if (kind === 'SPECIAL_AWACS_GUNKILL') {
+          // [5막] 요격·특수 MVP: 초고속 급상승(+35°) -> 적 AWACS 기총 소사 -> 공중 폭발 격추!
+          const ax = Wc * 0.68 + t * 40, ay = Hc * 0.34;
+          const fx = 55 + t * (Wc * 0.62);
+          const fy = Hc - 22 - t * (Hc - 52);
+          const fAng = -0.56;
+          // 적 AWACS 본체 (우측 상공)
+          if (t < 0.78) {
+            mCtx.save(); mCtx.translate(ax, ay);
+            mCtx.fillStyle = '#a8b8c8'; mCtx.strokeStyle = '#ff5c6c'; mCtx.lineWidth = 1.5;
+            mCtx.beginPath();
+            mCtx.moveTo(24, 0); mCtx.lineTo(6, -5); mCtx.lineTo(-4, -20); mCtx.lineTo(-10, -18); mCtx.lineTo(-6, -4);
+            mCtx.lineTo(-22, -4); mCtx.lineTo(-25, 0); mCtx.lineTo(-22, 4); mCtx.lineTo(-6, 4);
+            mCtx.lineTo(-10, 18); mCtx.lineTo(-4, 20); mCtx.lineTo(6, 5); mCtx.closePath();
+            mCtx.fill(); mCtx.stroke();
+            mCtx.fillStyle = '#3a2028'; mCtx.strokeStyle = '#ff5c6c'; mCtx.beginPath(); mCtx.arc(-6, 0, 7, 0, Math.PI * 2); mCtx.fill(); mCtx.stroke();
+            mCtx.restore();
+          }
+          // 고속 급상승 요격/특수기
+          mCtx.save(); mCtx.translate(fx, fy); mCtx.rotate(fAng);
+          mCtx.fillStyle = '#ff70d8'; mCtx.beginPath(); mCtx.moveTo(-12, -3); mCtx.lineTo(-28, 0); mCtx.lineTo(-12, 3); mCtx.closePath(); mCtx.fill();
+          mCtx.fillStyle = '#ffe8fa'; mCtx.strokeStyle = '#ff70d8'; mCtx.lineWidth = 1.5;
+          mCtx.beginPath(); mCtx.moveTo(19, 0); mCtx.lineTo(-7, -11); mCtx.lineTo(-13, -9); mCtx.lineTo(-9, 0); mCtx.lineTo(-13, 9); mCtx.lineTo(-7, 11); mCtx.closePath();
+          mCtx.fill(); mCtx.stroke(); mCtx.restore();
+          // 기총 예광탄 연사 스트림 -> 적 AWACS 폭파!
+          if (t >= 0.34 && t < 0.78) {
+            for (let gi = 0; gi < 9; gi++) {
+              const gu = ((t * 5.5 + gi * 0.12) % 1);
+              const gx = fx + (ax - fx) * gu, gy = fy + (ay - fy) * gu;
+              mCtx.strokeStyle = '#ffeb55'; mCtx.lineWidth = 2;
+              mCtx.beginPath(); mCtx.moveTo(gx - 8, gy + 5); mCtx.lineTo(gx + 4, gy - 2); mCtx.stroke();
+            }
+          } else if (t >= 0.78) {
+            const bu = (t - 0.78) / 0.22;
+            mCtx.fillStyle = `rgba(255, 110, 45, ${(1 - bu * 0.8).toFixed(2)})`;
+            mCtx.beginPath(); mCtx.arc(ax, ay, 14 + bu * 42, 0, Math.PI * 2); mCtx.fill();
+            mCtx.fillStyle = '#ffeb3b'; mCtx.font = 'bold 11px monospace'; mCtx.fillText('★ ENEMY AWACS DOWN!', ax - 64, ay - 22);
+          }
           mCtx.restore();
         } else {
         const curPt = samplePt(t);
