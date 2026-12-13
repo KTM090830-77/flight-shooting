@@ -3070,7 +3070,10 @@ function stepPlayer(W, p, inp, dt) {
   } else {
     p.onGround = false;
     if (p.pos[1] > gy + 3.5) { p.carrierBolter = false; p.carrierWire = null; p.carrierTrapDone = false; }
+    if (p.pos[1] > gy + 28) { p.usedAutoLand = false; p.manualLandBonusGiven = false; }
   }
+
+  if (p.autoLand) stepAutoLand(W, p, inp, dt);
 
   if (p.onGround && W.phase === 'TAKEOFF') { // V1 / Vr 콜아웃
     const vsp = vSpeeds(p), k = V.len(p.vel) * 1.944;
@@ -3216,6 +3219,11 @@ function touchdown(W, p) {
       return true;
     }
     p.resupplyTimeMul = 1.0;
+    if (!p.usedAutoLand && !p.manualLandBonusGiven) {
+      p.manualLandBonusGiven = true;
+      if (typeof _bpAwardSmallKp === 'function') _bpAwardSmallKp(20, p.ac && p.ac.key);
+      call(W, '★ 수동 활주로 착륙 보너스! (+20 KP)', '#ffd24a');
+    }
     if (!tailStruck) msg(W, '전방 활주로 안전 접지 - 정지하면 1단계 보급(4초) 후 즉시 재이륙하거나 계속 정지해 부위별 수리를 받을 수 있습니다', 4.5);
     return true;
   }
@@ -3236,9 +3244,108 @@ function touchdown(W, p) {
   }
   const tailStruck = applyTailstrikeEngineDmg(W, p, pit);
   p.resupplyTimeMul = 1.0;
+  if (!p.usedAutoLand && !p.manualLandBonusGiven) {
+    p.manualLandBonusGiven = true;
+    if (typeof _bpAwardSmallKp === 'function') _bpAwardSmallKp(20, p.ac && p.ac.key);
+    call(W, '★ 수동 착륙 보너스! (+20 KP)', '#ffd24a');
+  }
   if (W.mission === 5 && W.phase === 'LANDING') { W.phase = 'CLEAR'; W.m5Branch = 'PTO_NUKE'; msg(W, '안전 접지 - MISSION 5 CLEAR', 10); }
   else if (W.mission !== 6 && !tailStruck) msg(W, '안전 접지 - 정지하면 1단계 보급(4초) 후 즉시 이륙하거나 계속 정지해 기체 수리를 진행합니다', 4.5);
   return true;
+}
+
+function getAutoLandTarget(W, p) {
+  if (!W || !p || !p.pos || W.isMultiplayer) return null;
+  const cands = [];
+  const gearH = (p.ac && p.ac.gearH) || 1.8;
+  const C = typeof CARRIER_LANDING_SPEC !== 'undefined' ? CARRIER_LANDING_SPEC : null;
+  const w3 = C && C.wires && C.wires.find((w) => w.num === 3);
+  const w3Rel = (w3 && w3.relDist != null) ? w3.relDist : -150;
+  if (W.mission === 5.5 && typeof MISSION45 !== 'undefined' && MISSION45.carrierPos) {
+    const cp = MISSION45.carrierPos;
+    const appSign = (p.pos[2] > cp[2] + 300 && p.vel[2] < 0) ? -1 : 1;
+    cands.push({ kind: 'carrier', name: 'PTOS 엔터프라이즈', pos: [cp[0] - 3.5, 16.08 + gearH, cp[2] + w3Rel * appSign], deckY: 16.08, appSign });
+  } else if (W.mission === 8) {
+    if (W.carrier && W.carrier.alive && (typeof isCarrierCapableAc !== 'function' || isCarrierCapableAc(p.ac))) {
+      const cp = W.carrier.pos;
+      const appSign = (p.pos[2] > cp[2] + 300 && p.vel[2] < 0) ? -1 : 1;
+      cands.push({ kind: 'carrier', name: 'PTOS 엔터프라이즈', pos: [cp[0] - 3.5, 16.08 + gearH, cp[2] + w3Rel * appSign], deckY: 16.08, appSign });
+    }
+    if (typeof MISSION7 !== 'undefined' && MISSION7.airbasePos) {
+      const ab = MISSION7.airbasePos;
+      const appSign = (p.pos[2] > ab[2] && p.vel[2] < 0) ? -1 : 1;
+      cands.push({ kind: 'airbase', name: '아군 섬 활주로', pos: [ab[0], 4.1 + gearH, ab[2] - 280 * appSign], deckY: 4.1, appSign });
+    }
+  } else if (typeof AIRPORT !== 'undefined' && W.mission !== 4 && W.mission !== 7 && W.mission !== 10) {
+    const appSign = (p.pos[2] > 0 && p.vel[2] < 0) ? -1 : 1;
+    cands.push({ kind: 'airbase', name: '아군 기지 활주로', pos: [0, terrainH(0, 0) + gearH, -220 * appSign], deckY: terrainH(0, 0), appSign });
+  }
+  let best = null, bestD = Infinity;
+  for (const c of cands) {
+    const d = Math.hypot(p.pos[0] - c.pos[0], p.pos[2] - c.pos[2]);
+    if (d <= 7500 && d < bestD) { bestD = d; best = { ...c, dist: d }; }
+  }
+  return best;
+}
+
+function toggleAutoLand(W) {
+  const p = W && W.player;
+  if (!p || !p.alive) return;
+  if (p.autoLand) {
+    p.autoLand = false;
+    call(W, 'AUTO-LAND DISENGAGED (수동 조종)', '#ffd24a');
+    msg(W, '자동착함(ACLS) 해제 — 수동 조종으로 복귀했습니다', 2.0);
+    return;
+  }
+  if (p.onGround) { msg(W, '이미 지상에 접지한 상태입니다', 1.5); return; }
+  const tgt = getAutoLandTarget(W, p);
+  if (!tgt) {
+    msg(W, '자동착함(ACLS): 항모 또는 활주로 반경 7.5km 이내 공중에서 [Shift+G]를 누르세요', 2.5);
+    return;
+  }
+  p.autoLand = true;
+  p.usedAutoLand = true;
+  if (!p.gear && typeof toggleGear === 'function') toggleGear(W);
+  if (p.flap != null) p.flap = Math.max(p.flap, 2);
+  call(W, `🤖 ACLS AUTO-LAND ENGAGED (${tgt.name})`, '#55d8ff');
+  msg(W, `${tgt.name} 자동착함(ACLS) 가동 — 3.5° 글라이드슬로프 자동 유도 (조종간 입력 또는 [Shift+G]로 해제)`, 3.5);
+}
+
+function stepAutoLand(W, p, inp, dt) {
+  if (!p || !p.alive || !p.autoLand) return;
+  if (inp && (Math.abs(inp.pitch || 0) > 0.25 || Math.abs(inp.roll || 0) > 0.25)) {
+    p.autoLand = false;
+    call(W, 'AUTO-LAND OVERRIDE (수동 전환)', '#ffd24a');
+    return;
+  }
+  if (p.onGround) {
+    p.thr = 0;
+    p.brake = true;
+    if (V.len(p.vel || ZERO) < 2.0) p.autoLand = false;
+    return;
+  }
+  const tgt = getAutoLandTarget(W, p);
+  if (!tgt) { p.autoLand = false; return; }
+  if (!p.gear && typeof toggleGear === 'function') toggleGear(W);
+  const dx = tgt.pos[0] - p.pos[0];
+  const dz = tgt.pos[2] - p.pos[2];
+  const dH = Math.hypot(dx, dz);
+  const glideAlt = dH > 45 ? (tgt.pos[1] + dH * Math.tan(3.5 * D2R)) : (tgt.pos[1] - 0.8);
+  const leadZ = dH > 450 ? (tgt.pos[2] - tgt.appSign * Math.min(dH * 0.45, 900)) : tgt.pos[2];
+  const aimPt = [tgt.pos[0], Math.max(tgt.deckY + 0.5, glideAlt), leadZ];
+  const wantDir = V.norm(V.sub(aimPt, p.pos));
+  const turnK = Math.min(1, dt * 3.4);
+  const newF = V.norm(V.add(V.mul(p.f, 1 - turnK), V.mul(wantDir, turnK)));
+  const newR = V.norm(V.cross([0, 1, 0], newF)) || p.r;
+  const newU = V.cross(newF, newR);
+  p.f = newF; p.r = newR; p.u = newU; p.w = [0, 0, 0];
+
+  const targetSpd = dH > 900 ? 82 : (dH > 260 ? 72 : 66);
+  const curSpd = V.len(p.vel || ZERO);
+  const nextSpd = curSpd + (targetSpd - curSpd) * Math.min(1, dt * 2.2);
+  p.vel = V.mul(newF, nextSpd);
+  p.thr = clamp(nextSpd / 160, 0.25, 0.65);
+  p.brake = curSpd > targetSpd + 12;
 }
 
 function calcTotalRepairTime(p) {

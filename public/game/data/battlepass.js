@@ -184,33 +184,33 @@ const BP_TITLES = {
   scarface_ace:  { id: 'scarface_ace',  name: '불멸의 에이스',    tag: '[불멸의 에이스]',  tier: 30, color: '#ffd858' },
 };
 
-// 30티어 보상 트랙 (KP는 소량 보조, 중간 티어 스킨/화염/칭호, Tier 15·30 배패 전용 기체)
+// 30티어 보상 트랙 (KP는 상징적 소량 10 KP로 제한, 스킨/화염/칭호 및 Tier 15·30 배패 전용 기체 중심)
 const BP_TIERS = [
-  { tier: 1,  type: 'kp',       amount: 40,          label: '소량 보급 +40 KP' },
+  { tier: 1,  type: 'kp',       amount: 10,          label: '소량 보급 +10 KP' },
   { tier: 2,  type: 'title',    id: 'rookie_wing',   label: '칭호 [신예 윙맨]' },
   { tier: 3,  type: 'skin',     id: 'obsidian',      label: '도장: 옵시디언 스텔스' },
   { tier: 4,  type: 'flame',    id: 'cobalt',        label: '화염: 코발트 플라즈마' },
-  { tier: 5,  type: 'kp',       amount: 50,          label: '소량 보급 +50 KP' },
+  { tier: 5,  type: 'kp',       amount: 10,          label: '소량 보급 +10 KP' },
   { tier: 6,  type: 'skin',     id: 'arctic',        label: '도장: 북극 어그레서' },
-  { tier: 7,  type: 'kp',       amount: 50,          label: '소량 보급 +50 KP' },
+  { tier: 7,  type: 'kp',       amount: 10,          label: '소량 보급 +10 KP' },
   { tier: 8,  type: 'title',    id: 'sky_hunter',    label: '칭호 [창공의 사냥꾼]' },
   { tier: 9,  type: 'flame',    id: 'crimson',       label: '화염: 크림슨 애프터번' },
   { tier: 10, type: 'skin',     id: 'desert',        label: '도장: 사막 스플린터' },
-  { tier: 11, type: 'kp',       amount: 60,          label: '소량 보급 +60 KP' },
-  { tier: 12, type: 'kp',       amount: 60,          label: '소량 보급 +60 KP' },
+  { tier: 11, type: 'kp',       amount: 10,          label: '소량 보급 +10 KP' },
+  { tier: 12, type: 'kp',       amount: 10,          label: '소량 보급 +10 KP' },
   { tier: 13, type: 'skin',     id: 'midnight',      label: '도장: 미드나잇 에이스' },
   { tier: 14, type: 'flame',    id: 'emerald',       label: '화염: 에메랄드 이온' },
   { tier: 15, type: 'aircraft', id: 'f15smtd',       label: '전용 기체: F-15S/MTD', milestone: true },
   { tier: 16, type: 'title',    id: 'fleet_breaker', label: '칭호 [함대 격파자]' },
-  { tier: 17, type: 'kp',       amount: 70,          label: '소량 보급 +70 KP' },
+  { tier: 17, type: 'kp',       amount: 10,          label: '소량 보급 +10 KP' },
   { tier: 18, type: 'skin',     id: 'emerald',       label: '도장: 에메랄드 고스트' },
-  { tier: 19, type: 'kp',       amount: 70,          label: '소량 보급 +70 KP' },
+  { tier: 19, type: 'kp',       amount: 10,          label: '소량 보급 +10 KP' },
   { tier: 20, type: 'flame',    id: 'violet',        label: '화염: 바이올렛 노바' },
-  { tier: 21, type: 'kp',       amount: 80,          label: '소량 보급 +80 KP' },
+  { tier: 21, type: 'kp',       amount: 10,          label: '소량 보급 +10 KP' },
   { tier: 22, type: 'skin',     id: 'prototype',     label: '도장: 프로토타입 화이트' },
   { tier: 23, type: 'title',    id: 'iron_vanguard', label: '칭호 [수도 선봉대]' },
   { tier: 24, type: 'flame',    id: 'frost',         label: '화염: 프로스트 시안' },
-  { tier: 25, type: 'kp',       amount: 80,          label: '소량 보급 +80 KP' },
+  { tier: 25, type: 'kp',       amount: 10,          label: '소량 보급 +10 KP' },
   { tier: 26, type: 'skin',     id: 'crimson',       label: '도장: 스카페이스 크림슨' },
   { tier: 27, type: 'title',    id: 'sky_dominion',  label: '칭호 [창공의 패자]' },
   { tier: 28, type: 'flame',    id: 'gold',          label: '화염: 솔라 골드 코어' },
@@ -489,9 +489,8 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
   BP_STATE.xp = Math.min(BP_SEASON.maxTier * BP_SEASON.xpPerTier + 999999, (BP_STATE.xp || 0) + totalGainXp);
   const newTier = bpGetCurrentTier();
 
-  // 매치 소량 참여 KP 보너스 (유저 배율 반영, 소량 8~25 KP)
-  const matchSmallKp = Math.max(5, Math.round((won ? 16 : 10) * multInfo.mul));
-  let totalKpGained = _bpAwardSmallKp(matchSmallKp, me.aircraft);
+  // 매치당 기본 KP 지급 제거 (캠페인 KP 파밍과 분리 — 배틀패스 티어 마일스톤 소량 10 KP만 유지)
+  let totalKpGained = 0;
 
   // 새로 도달한 티어 보상 자동 수령
   const newlyUnlocked = [];

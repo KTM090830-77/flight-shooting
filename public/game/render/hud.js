@@ -2853,6 +2853,22 @@ function drawMpMatchHud(ctx, W, P) {
       txt(ctx, `⚠ 아군 EW 재밍 간섭 중 (레이더 -${Math.round(P._ewAllyInterfere * 100)}%)`, VW / 2, Math.max(82, VH * 0.145) + 15, '#fdba74', 'center', 10);
     }
 
+    // ACLS 자동착함(Shift+G) 안내 및 활성 상태 배너
+    if (P.alive && !W.isMultiplayer && !P.onGround && typeof getAutoLandTarget === 'function') {
+      const alTgt = getAutoLandTarget(W, P);
+      if (alTgt) {
+        const aw = 430, ah = 26;
+        const ax = VW / 2 - aw / 2, ay = VH * 0.785;
+        if (P.autoLand) {
+          drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(6, 26, 38, 0.90)', '#55d8ff', 5, 1.6);
+          txt(ctx, `🤖 ACLS 자동착함 유도 중 (${alTgt.name} · ${(alTgt.dist / 1000).toFixed(1)}km) — [Shift+G] 해제`, VW / 2, ay + 17, '#8ee8ff', 'center', 11);
+        } else {
+          drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(10, 22, 16, 0.80)', 'rgba(125,255,138,0.55)', 5, 1.2);
+          txt(ctx, `[Shift+G] 자동착함(ACLS) 가동 · 수동 착함 시 +25~35 KP 보너스`, VW / 2, ay + 17, '#bfead0', 'center', 10.5);
+        }
+      }
+    }
+
     // 능동 환경 전술 상태 배지 (구름 IR/광학 차폐 · 초저공/빌딩 멀티패스 방패)
     if (P.alive && ((P._cloudCover || 0) > 0.35 || P._multipathActive)) {
       let ey = Math.max(112, VH * 0.182);

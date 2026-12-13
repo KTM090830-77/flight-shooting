@@ -8209,6 +8209,15 @@ function completeCarrierWireTrap(W, p) {
   const wNum = (p.carrierWire && p.carrierWire.num) || 3;
   p.vel = [0, 0, 0];
   p.thr = 0;
+  p.autoLand = false;
+
+  // 수동 착함 보너스 KP 지급 (자동착함 ACLS 미사용 시 #3 와이어 +35 KP, 기타 와이어 +25 KP)
+  if (!p.usedAutoLand && !p.manualLandBonusGiven) {
+    p.manualLandBonusGiven = true;
+    const bonusKp = wNum === 3 ? 35 : 25;
+    if (typeof _bpAwardSmallKp === 'function') _bpAwardSmallKp(bonusKp, p.ac && p.ac.key);
+    call(W, `★ 수동 항모 착함 보너스! (+${bonusKp} KP)`, '#ffd24a');
+  }
 
   if (W.mission === 5.5) {
     if (W.phase === 'RTB' || W.b61Detonated) {

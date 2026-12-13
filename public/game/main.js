@@ -2235,7 +2235,10 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyX': toggleTvc(W); break;
     case 'KeyZ': case 'CapsLock': toggleAb(W); break;
-    case 'KeyG': toggleGear(W); break;
+    case 'KeyG':
+      if (e.shiftKey && typeof toggleAutoLand === 'function') toggleAutoLand(W);
+      else toggleGear(W);
+      break;
     case 'KeyM':
       view.map = !view.map;
       if (!view.map) { view.mapZoom = 1; view.mapCenter = null; }
