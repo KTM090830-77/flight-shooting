@@ -4142,7 +4142,7 @@ function toggleTvc(W) {
 
 function toggleAb(W) {
   const p = W.player; if (!p || !p.alive) return;
-  if (p.ac && p.ac.noAb) { msg(W, '애프터버너 미장착 기체입니다 (TF34 고바이패스 터보팬)', 2); return; }
+  if (p.ac && p.ac.noAb) { msg(W, '애프터버너 미장착 기체입니다', 2); return; }
   if (p.abToggle) {
     p.abToggle = false;
     call(W, 'AFTERBURNER OFF (MIL POWER)', '#8cf');
