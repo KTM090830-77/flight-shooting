@@ -41,7 +41,8 @@
 
 - 신규 미사일·폭탄·로켓·기총·포드를 추가할 때는 실기 중량(`lb`/`massKg`), 추진 시간(`burn`), 최대 G(`gmax`), 시커 특성(`rearAspectOnly`, `cagedOnly`, `noIir`, `irccm`, `gimbal`, `hmdConeDeg`)을 고증에 맞게 설정한다.
 - 특히 구형 초기 IR(`AIM-9B`, `R-3S` 등)은 **후방 전용(`rearAspectOnly: true`) + 영구 케이지드(`cagedOnly: true`, 발사 전 표적 추적·SEAM 불가)** 특성을 유지한다.
-- `WPN` 등록과 동시에 `pylons.js` 슬롯 분류, `resolveIrWpnKey` 등 리졸버, `flavor.js` `WPN_FLAVOR` 설명까지 누락 없이 한 번에 연동한다.
+- `WPN` / `BOMB` 등록과 동시에 `pylons.js` 슬롯 분류·테크트리 필터, `resolveIrWpnKey` 등 리졸버, `flavor.js` `WPN_FLAVOR` 설명까지 누락 없이 한 번에 연동한다.
+- **테크트리 항시 등록**: 신규 현실(비가상) 무장을 추가할 때는 반드시 운용하는 모든 국가의 `TECH_TREE_WEAPONS`(`public/game/data/techtree.js`)에 해금 노드를 추가하고 `pylons.js` 테크트리 필터(`mapOptForTechTree`)에 연동한다.
 
 ---
 

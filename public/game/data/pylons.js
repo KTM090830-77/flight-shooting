@@ -3289,7 +3289,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
     const id = opt.wpnId;
     const qty = opt.qty;
     if (!id || id === 'empty' || id === 'droptank' || id === 'gunPod') return opt;
-    if (['mk83', 'mk84', 'fab1500', 'kab500', 'bl755', 'mw1', 'hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 'walleye', 'agm12', 'as30', 'kh23', 'agm45', 'martel', 'kh25mp', 'aim9b', 'r3s', 'aim9m', 'aim7', 'r60m', 'r3r', 'r27er', 'magic2', 'r530', 'super530d', 'pl5e'].includes(id)) {
+    if (['mk83', 'mk84', 'fab1500', 'kab500', 'bl755', 'hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 'walleye', 'agm12', 'as30', 'kh23', 'agm45', 'martel', 'kh25mp', 'aim9b', 'r3s', 'aim9m', 'aim7', 'r60m', 'r3r', 'r27er', 'magic2', 'r530', 'super530d', 'pl5e'].includes(id)) {
       return opt;
     }
     if (nation === 'usa') {
@@ -3300,7 +3300,8 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'gbu31' || id === 'gbu32') return hasW('us_jdam') ? opt : null;
       if (id === 'jsow') return hasW('us_jsow') ? opt : (hasW('us_jdam') ? _mkOpt('gbu32', qty) : null);
       if (id === 'sdb') return hasW('us_sdb') ? opt : null;
-      if (id === 'cbu87' || id === 'cbu58' || id === 'cbu105') return hasW('us_cluster') ? opt : null;
+      if (id === 'cbu87' || id === 'cbu105') return hasW('us_cluster') ? opt : null;
+      if (id === 'cbu58') return hasW('us_cbu58') ? opt : null;
       if (['agm', 'aargm', 'jassm', 'lrasm', 'ashm'].includes(id)) return hasW('us_standoff') ? opt : null;
       return opt;
     }
@@ -3310,7 +3311,8 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'aim120' || id === 'r77' || id === 'r77_1') return hasW('ru_r77_1') ? opt : _mkOpt('r27er', Math.min(qty, 2));
       if (id === 'r27et') return hasW('ru_r27et') ? opt : null;
       if (id === 'r37') return hasW('ru_r37m') ? opt : _mkOpt('r27er', Math.min(qty, 2));
-      if (id === 'rbk500' || id === 'rbk500ao' || id === 'pbk500u') return hasW('ru_cluster') ? opt : null;
+      if (id === 'rbk500' || id === 'pbk500u') return hasW('ru_cluster') ? opt : null;
+      if (id === 'rbk500ao') return hasW('ru_rbk500ao') ? opt : null;
       if (['umpk500', 'umpk1500', 'vikhr', 'kh29', 'kh31p', 'ashm'].includes(id)) return hasW('ru_guided_ag') ? opt : null;
       if (id === 'kh59' || id === 'kh69') return hasW('ru_cruise') ? opt : null;
       if (id === 'kh47') return hasW('ru_kinzhal') ? opt : null;
@@ -3324,7 +3326,8 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'gbu31' || id === 'gbu32' || id === 'kggb') return hasW('kr_jdam') ? opt : null;
       if (id === 'jsow') return hasW('kr_jsow') ? opt : (hasW('kr_jdam') ? _mkOpt('gbu32', qty) : null);
       if (id === 'sdb') return hasW('kr_sdb') ? opt : null;
-      if (id === 'cbu105' || id === 'cbu87' || id === 'cbu58') return hasW('kr_cluster') ? opt : null;
+      if (id === 'cbu105' || id === 'cbu87') return hasW('kr_cluster') ? opt : null;
+      if (id === 'cbu58') return hasW('kr_cbu58') ? opt : null;
       if (['agm', 'aargm', 'ashm', 'cheonryong', 'taurus', 'slamer'].includes(id)) return hasW('kr_standoff') ? opt : null;
       return opt;
     }
@@ -3345,6 +3348,8 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'sdb') return hasW('eu_sdb') ? opt : null;
       if (id === 'aasm' || id === 'gbu32' || id === 'agm' || id === 'aargm') return hasW('eu_aasm') ? opt : null;
       if (id === 'scalp' || id === 'taurus' || id === 'ashm') return hasW('eu_scalp') ? opt : null;
+      if (id === 'cbu58') return hasW('eu_cbu58') ? opt : null;
+      if (id === 'mw1') return hasW('eu_mw1') ? opt : null;
       return opt;
     }
     if (nation === 'chn') {
@@ -3353,6 +3358,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'pl15') return hasW('cn_pl15') ? opt : (hasW('cn_pl12') ? _mkOpt('pl12', qty) : null);
       if (id === 'pl17') return hasW('cn_pl17') ? opt : (hasW('cn_pl15') ? _mkOpt('pl15', qty) : (hasW('cn_pl12') ? _mkOpt('pl12', qty) : null));
       if (id === 'ls6') return hasW('cn_ls6') ? opt : null;
+      if (id === 'rbk500' || id === 'rbk500ao') return hasW('cn_cluster') ? opt : null;
       if (['ashm', 'kh31p', 'agm', 'kh59', 'kh69'].includes(id)) return (ac.key === 'q5e' && id === 'ashm') ? opt : ((hasW('cn_ashm') || hasW('cn_yj12')) ? opt : null);
       return opt;
     }
@@ -3365,6 +3371,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'meteor') return hasW('jp_meteor') ? opt : (hasW('jp_aam4b') ? _mkOpt('aam4b', qty) : (hasW('jp_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2))));
       if (id === 'gbu31' || id === 'gbu32') return hasW('jp_jdam') ? opt : null;
       if (id === 'sdb') return hasW('jp_sdb') ? opt : null;
+      if (id === 'cbu87' || id === 'cbu58') return hasW('jp_cluster') ? opt : null;
       if (id === 'ashm') return (ac.key === 'f1_jp' || ac.key === 'f4ej_kai') ? opt : ((hasW('jp_asm2') || hasW('jp_asm3')) ? opt : null);
       if (['jassm', 'lrasm', 'agm', 'aargm'].includes(id)) return hasW('jp_standoff') ? opt : null;
       return opt;

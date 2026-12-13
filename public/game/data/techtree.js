@@ -328,7 +328,8 @@ const TECH_TREE_WEAPONS = {
     { id: 'us_jsow',     sharedKey: 'jsow',    name: 'AGM-154C JSOW',        cat: 'A2G',  cost: 22, desc: '64km급 저피탐 스텔스 활공 유도탄' },
     { id: 'us_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: '소구경 다표적 활공폭탄(M키 좌표 지정)' },
     { id: 'us_standoff',                       name: 'AGM-65·88 / JASSM / LRASM', cat: 'A2G', cost: 25, desc: '정밀 대지·대레이더·스텔스 순항·대함 미사일' },
-    { id: 'us_cluster',  sharedKey: 'cbu105',  name: 'CBU-87 / CBU-105 WCMD',cat: 'BOMB', cost: 25, desc: '공중폭발 집속탄 및 지능형 BLU-108 확산탄' },
+    { id: 'us_cluster',  sharedKey: 'cbu105',  name: 'CBU-87 / CBU-105 WCMD',cat: 'BOMB', cost: 25, desc: '저고도 집중 CBU-87 및 2단 40스키트 EFP CBU-105 WCMD' },
+    { id: 'us_cbu58',    sharedKey: 'cbu58',   name: 'CBU-58B 고고도 광역 집속탄', cat: 'BOMB', cost: 22, desc: '1,550m 상공 개방 · 650발 BLU-63/B 자탄 반경 580m 융단 폭격' },
     { id: 'us_nuke',                           name: 'B61-12 / B61-13',      cat: 'SPEC', cost: 45, desc: 'F-35C(Nuke) 전용 정밀 전술핵 활공폭탄' },
   ],
   rus: [
@@ -342,7 +343,8 @@ const TECH_TREE_WEAPONS = {
     { id: 'ru_r77m',                           name: 'R-77M',                cat: 'AAM',  cost: 30, grants: ['ru_r77_1'], desc: '이중펄스 AESA 차세대 장거리 ARH 미사일' },
     { id: 'ru_r37m',                           name: 'R-37M (RVV-BD)',       cat: 'AAM',  cost: 35, desc: '극초음속 초장거리 요격 미사일' },
     { id: 'ru_guided_ag',                      name: 'UMPK / Vikhr / Kh-29·31P·35', cat: 'A2G', cost: 20, desc: '활공폭탄·레이저 대전차·대레이더·대함 패키지' },
-    { id: 'ru_cluster',                        name: 'RBK-500 / PBK-500U 드렐', cat: 'BOMB', cost: 25, desc: '러시아제 집속탄 및 지능형 활공 자탄' },
+    { id: 'ru_cluster',                        name: 'RBK-500 / PBK-500U 드렐', cat: 'BOMB', cost: 25, desc: '저고도 집중 RBK-500 및 2단 40EFP 활공 자탄 PBK-500U 드렐' },
+    { id: 'ru_rbk500ao', sharedKey: 'rbk500ao',name: 'RBK-500 AO-2.5RT 광역 집속탄', cat: 'BOMB', cost: 22, desc: '1,650m 상공 개방 · 108발 고폭파편 자탄 반경 620m 융단 폭격' },
     { id: 'ru_cruise',                         name: 'Kh-59 / Kh-69 순항',    cat: 'A2G',  cost: 30, desc: '장거리 저피탐 지형추적 공대지 순항미사일' },
     { id: 'ru_kinzhal',                        name: 'Kh-47M2 킨잘',          cat: 'SPEC', cost: 40, desc: 'MiG-31K / Tu-22M3 극초음속 탄도미사일' },
   ],
@@ -358,7 +360,8 @@ const TECH_TREE_WEAPONS = {
     { id: 'kr_jsow',     sharedKey: 'jsow',    name: 'AGM-154C JSOW',        cat: 'A2G',  cost: 22, desc: '64km급 저피탐 스텔스 활공 유도탄' },
     { id: 'kr_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: '내부창·다연장 소구경 정밀 활공폭탄' },
     { id: 'kr_standoff',                       name: 'SLAM-ER / TAURUS / 천룡 ALCM', cat: 'A2G', cost: 25, desc: 'F-15K 전용 SLAM-ER·타우러스, KF-21 전용 천룡 및 대지·대함 패키지' },
-    { id: 'kr_cluster',  sharedKey: 'cbu105',  name: 'CBU-105 WCMD',         cat: 'BOMB', cost: 25, desc: 'BLU-108 지능형 대전차 확산탄' },
+    { id: 'kr_cluster',  sharedKey: 'cbu105',  name: 'CBU-87 / CBU-105 WCMD',cat: 'BOMB', cost: 25, desc: '저고도 집중 CBU-87 및 BLU-108 40스키트 EFP 지능형 확산탄' },
+    { id: 'kr_cbu58',    sharedKey: 'cbu58',   name: 'CBU-58B 고고도 광역 집속탄', cat: 'BOMB', cost: 22, desc: '1,550m 상공 개방 · 650발 BLU-63/B 자탄 반경 580m 융단 폭격' },
   ],
   eur: [
     { id: 'eu_magic2',                         name: 'Magic 2',              cat: 'AAM',  cost: 0,  starter: true, desc: '기본 구형 단거리 열추적 미사일 (Mirage IIIE / 2000-5F)' },
@@ -377,6 +380,8 @@ const TECH_TREE_WEAPONS = {
     { id: 'eu_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: '유럽 F-35A·EF2000 소구경 정밀 활공폭탄' },
     { id: 'eu_spear3',                         name: 'MBDA SPEAR 3',         cat: 'A2G',  cost: 28, desc: '터보젯 추진 85km급 소형 스탠드오프 군집 미사일' },
     { id: 'eu_scalp',                          name: 'SCALP-EG / TAURUS / Exocet', cat: 'A2G', cost: 30, desc: '장거리 스텔스 순항미사일(SCALP/TAURUS KEPD 350) 및 대함미사일' },
+    { id: 'eu_cbu58',    sharedKey: 'cbu58',   name: 'BL755 / CBU-58B 집속탄', cat: 'BOMB', cost: 20, desc: '영국 저고도 집중 BL755 및 고고도 초광역 CBU-58B 집속탄' },
+    { id: 'eu_mw1',                            name: 'MW-1 초저공 살포 포드',  cat: 'SPEC', cost: 28, desc: '토네이도 전용 112연장 초저공 횡방향 자탄 살포 포드 (4,536발)' },
   ],
   chn: [
     { id: 'cn_pl5e',                           name: 'PL-5E II (벽력-5E)',   cat: 'AAM',  cost: 0,  starter: true, desc: '기본 3세대 단거리 열추적 미사일 (J-7E)' },
@@ -388,6 +393,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'cn_ls6',                            name: 'LS-6/250 뇌석 활공폭탄', cat: 'A2G',  cost: 20, desc: '내부창 대응 장거리 정밀 활공폭탄' },
     { id: 'cn_ashm',                           name: 'YJ-83K 대함 · 대레이더', cat: 'A2G',  cost: 25, desc: '장거리 대함미사일 및 대레이더 타격 패키지' },
     { id: 'cn_yj12',                           name: 'YJ-12 초음속 대함',     cat: 'A2G',  cost: 30, grants: ['cn_ashm'], desc: '마하 3.5+ 램제트 초음속 시스키밍 대함미사일' },
+    { id: 'cn_cluster',  sharedKey: 'rbk500ao',name: 'RBK-500 / AO-2.5RT 집속탄', cat: 'BOMB', cost: 22, desc: '저고도 집중 및 1,650m 고고도 초광역 파편 집속탄' },
   ],
   jpn: [
     { id: 'jp_aim9m',    sharedKey: 'aim9m',   name: 'AIM-9L/M Sidewinder',  cat: 'AAM',  cost: 0,  starter: true, desc: '기본 단거리 열추적 미사일 (F-4EJ Kai / F-1)' },
@@ -405,6 +411,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'jp_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: 'F-35A/B·F-3 내부창 대응 소구경 활공폭탄' },
     { id: 'jp_asm3',                           name: 'ASM-3 초음속 램제트',  cat: 'A2G',  cost: 28, grants: ['jp_asm2'], desc: 'F-2A·F-3 시그니처 마하 3.0+ 초음속 시스키밍 대함미사일' },
     { id: 'jp_standoff',                       name: 'JASSM-ER / LRASM / JSM', cat: 'A2G', cost: 28, desc: 'F-15JSI·F-35A/B 스텔스 장거리 순항·대함 타격 패키지' },
+    { id: 'jp_cluster',  sharedKey: 'cbu58',   name: 'CBU-87 / CBU-58B 집속탄', cat: 'BOMB', cost: 22, desc: '저고도 집중 CBU-87 및 1,550m 고고도 초광역 CBU-58B 집속탄' },
   ],
   boss: [],
 };
