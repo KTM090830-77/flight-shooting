@@ -2623,6 +2623,47 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    case 'xfa27': {
+      // XFA-27 Scarface (배틀패스 T30 6세대 가변익 슈퍼기): 내부 스텔스창 6개 + 외부 습식 Beast 2개
+      // QAAM(고각도 기동 IR) · AIM-9X(표준 IR) · Darkfire BVRAAM(장거리 ARH) 완전 별개 무장으로 분리!
+      const sideBay = [_mkOpt('qaam', 2), _mkOpt('qaam', 1), _mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('darkfire', 1)];
+      const mainBay = [_mkOpt('darkfire', 2), _mkOpt('darkfire', 1), _mkOpt('qaam', 2), _mkOpt('qaam', 1), _mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('sdb', 4), _mkOpt('aargm', 1), _mkOpt('jassm', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1)];
+      const extWet  = [_mkOpt('droptank', 1), _mkOpt('jassm', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('aargm', 1), _mkOpt('sdb', 4)];
+      S.push(
+        _mkStation('IB-SL', '내부 좌측창 Side Bay',    'internal', -0.22, -0.44, 0.50, sideBay),
+        _mkStation('IB-FL', '내부 전방 좌주창',        'internal', -0.10, -0.20, 0.40, mainBay),
+        _mkStation('IB-AL', '내부 후방 좌주창',        'internal', -0.10, -0.18, 0.58, mainBay),
+        _mkStation('IB-FR', '내부 전방 우주창',        'internal',  0.10,  0.20, 0.40, mainBay),
+        _mkStation('IB-AR', '내부 후방 우주창',        'internal',  0.10,  0.18, 0.58, mainBay),
+        _mkStation('IB-SR', '내부 우측창 Side Bay',    'internal',  0.22,  0.44, 0.50, sideBay),
+        _mkStation('EX-L1', '외부 좌 내익 습식 Beast', 'external', -0.46, -0.46, 0.04, extWet, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 습식 Beast', 'external',  0.46,  0.46, 0.04, extWet, { wet: true }),
+      );
+      break;
+    }
+
+    case 'f15smtd': {
+      // F-15S/MTD (배틀패스 T15 4.5세대 2D TVC 카나드 실험기): 11스테이션 (4 레일 + 2 주익 습식 + 4 CFT + 중앙)
+      const railOpts = [_mkOpt('qaam', 1), _mkOpt('aim9', 1), _mkOpt('aim120', 1), _mkOpt('aim9m', 1)];
+      const wingWet  = [_mkOpt('droptank', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('jassm', 1), _mkOpt('aargm', 1), _mkOpt('ashm', 1), _mkOpt('agm', 2)];
+      const cftOpts  = [_mkOpt('aim120', 1), _mkOpt('qaam', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('gbu31', 1), _mkOpt('jassm', 1), _mkOpt('aargm', 1), _mkOpt('ashm', 1)];
+      const clWet    = [_mkOpt('droptank', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('jassm', 1), _mkOpt('mk84', 1)];
+      S.push(
+        _mkStation('S2A',   '좌 외측 레일 S2A', 'external', -0.84, -0.84, 0.08, railOpts),
+        _mkStation('S2',    '좌 주익 습식 S2',  'external', -0.60, -0.60, 0.02, wingWet, { wet: true }),
+        _mkStation('S2B',   '좌 내측 레일 S2B', 'external', -0.44, -0.44, -0.08, railOpts),
+        _mkStation('CFTL1', '좌 CFT 전방',      'external', -0.26, -0.28, 0.02, cftOpts),
+        _mkStation('CFTL2', '좌 CFT 후방',      'external', -0.22, -0.20, 0.14, cftOpts),
+        _mkStation('CL',    '동체 중앙 습식',   'external',  0.00,  0.00, 0.06, clWet, { wet: true }),
+        _mkStation('CFTR2', '우 CFT 후방',      'external',  0.22,  0.20, 0.14, cftOpts),
+        _mkStation('CFTR1', '우 CFT 전방',      'external',  0.26,  0.28, 0.02, cftOpts),
+        _mkStation('S8B',   '우 내측 레일 S8B', 'external',  0.44,  0.44, -0.08, railOpts),
+        _mkStation('S8',    '우 주익 습식 S8',  'external',  0.60,  0.60, 0.02, wingWet, { wet: true }),
+        _mkStation('S8A',   '우 외측 레일 S8A', 'external',  0.84,  0.84, 0.08, railOpts),
+      );
+      break;
+    }
+
     default: {
       // 안전 폴백
       const fb = [_mkOpt('aim9m', 1), _mkOpt('mk83', 1)];
@@ -3048,7 +3089,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss') return schema;
+  if (nation === 'boss' || ac.key === 'xfa27' || ac.key === 'f15smtd') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {

@@ -680,7 +680,7 @@ bpLoad();
     tgpName: 'AN/AAQ-40 EOTS 광학표적지시',
     swing: { min: 20, max: 66, rate: 16, presets: [20, 42, 66], cd0Max: 0.0096, clAMax: 0.068 * R2D, aStallMax: 24 * D2R, clMaxMax: 1.58, maxAoAMax: 42 * D2R, rollMul: 1.24, autoMachMin: 0.65, autoMachMax: 1.28 },
     tvc: { g: 9.8, gNeg: 5.8, gYaw: 4.8, drag: 0.038 },
-    ammoNames: { aim9: 'QAAM', aim120: 'Darkfire BVRAAM' },
+    ammoNames: { aim9: 'AIM-9X Sidewinder', aim120: 'Darkfire BVRAAM' },
     loadouts: [
       { aim9: 4, aim9Type: 'qaam', aim120: 8, aim120Type: 'darkfire', aim7: 0 },
       { aim9: 6, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0 },
