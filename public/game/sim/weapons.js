@@ -1459,6 +1459,31 @@ function fire(W) {
     e = W.link[R.tgt].e;
   }
   if (!e) {
+    // 능동 HOJ(Home-on-Jam): 레이더 재밍으로 트랙이 끊겼어도, 전방(±55°)에 재밍을 방사 중인 적 전자전기/재머가 있고 미사일이 HOJ를 지원하면 즉시 수동 역추적 발사 가능!
+    if (typeof missileSupportsHoj === 'function' && missileSupportsHoj(WPN[type])) {
+      let bestJam = null, bestJamAng = 55 * D2R;
+      for (const je of (W.escorts || [])) {
+        if (!je || !je.alive || je.isFriendly || !(je.ewActive || je.jamTgt === P || (je.jamT || 0) > 0)) continue;
+        const jRel = V.sub(je.pos, P.pos);
+        const jD = V.len(jRel);
+        if (jD > maxLaunchRange(type, P.pos[1], P) * 1.15) continue;
+        const jAng = V.angle(jRel, P.f);
+        if (jAng < bestJamAng) { bestJamAng = jAng; bestJam = je; }
+      }
+      if (bestJam) {
+        triggerStealthBayOpen(P);
+        P.st[sk]--; decAamVariant(type);
+        const hm = launch(W, P, type, bestJam);
+        hm.hojMode = true;
+        hm.wasHojMode = true;
+        hm.hojTgt = bestJam;
+        hm.radiating = false; // 수동 HOJ 역추적: 적 RWR에 발사/락온 경고가 뜨지 않음! (확률 감지·MAWS로만 탐지)
+        hm.passiveHoj = true;
+        call(W, arh ? 'FOX THREE (HOJ PASSIVE)' : 'FOX ONE (HOJ PASSIVE)', '#ff9a55');
+        msg(W, `⚡ HOJ 수동 역추적 발사! [${bestJam.callsign || bestJam.code || 'JAMMER'}] 재밍원 추적 중 (적 RWR 무경고)`, 2.6);
+        return;
+      }
+    }
     const ts = liveTracks(P).filter((t) => t.age < 2.5);
     if (ts.length) { R.tgt = ts[0].e.id; tr = ts[0]; e = tr.e; }
     else {
@@ -1481,11 +1506,12 @@ function fire(W) {
   }
   if (!isIrst && !dlAvailable && isStealthBlocked(P, e, isStt(P, e.id))) { stealthLockMsg(W, e); return; }
 
+  const isPassiveHojJammer = !!(e && (e.ewActive || (e.jamT || 0) > 0) && typeof missileSupportsHoj === 'function' && missileSupportsHoj(WPN[type]));
   if (tws) {
-    if (! arh && (isIrst || isRadarOff)) {
+    if (!arh && (isIrst || isRadarOff) && !isPassiveHojJammer) {
       msg(W, wpnDisplayName(P, type) + ': 반능동 미사일은 레이더 조명이 필수입니다 (레이더 ON 필요)', 2); return;
     }
-    if (!hasOwnRadarTrack && !hasIrstTrack && !dlAvailable) {
+    if (!hasOwnRadarTrack && !hasIrstTrack && !dlAvailable && !isPassiveHojJammer) {
       if (isRadarOff) {
         const canDl = (typeof playerCanUseDatalink === 'function') ? playerCanUseDatalink(P.ac) : true;
         msg(W, canDl ? '레이더 OFF: 호환 아군 데이터링크(DL) 표적이 있을 때만 발사 가능합니다' : '레이더 OFF: 현재 기체는 데이터링크(DL) 미탑재 기체입니다 (레이더 ON 필요)', 2.4);
@@ -1528,6 +1554,15 @@ function fire(W) {
   triggerStealthBayOpen(P);
   P.st[sk]--; decAamVariant(type);
   const m = launch(W, P, type, e);
+  if (isPassiveHojJammer && !hasOwnRadarTrack && !dlAvailable) {
+    m.hojMode = true;
+    m.wasHojMode = true;
+    m.hojTgt = e;
+    m.radiating = false; // 수동 HOJ 역추적: 적 RWR 무경고
+    m.passiveHoj = true;
+    call(W, arh ? 'FOX THREE (HOJ PASSIVE)' : 'FOX ONE (HOJ PASSIVE)', '#ff9a55');
+    return;
+  }
   // 자체 레이더 정밀 트랙 없이 DL 또는 IRST로 쏜 미사일:
   // 양방향 DL 특화탄(AIM-120D/AIM-260/Meteor/PL-15/R-77M) 또는 아군 AWACS DL 강화(precise) 상태에서는 정밀 중간유도 적용!
   const lEntry = W.link && W.link[e.id];

@@ -686,6 +686,19 @@ function findArmEmitter(W, P) {
     const score = ang * 20000 + d * 0.4 + inFlight * 35000;
     if (score < bestScore) { best = g; bestScore = score; }
   }
+  // 1-B) 공대공 대레이더(AIR-ARM): 재밍 방사 중인 적 전자전기(EA-18G/J-16D/Tornado ECR 등) 및 레이더 가동 적 AWACS 포착!
+  for (const e of (W.escorts || [])) {
+    if (!e || !e.alive || e.isFriendly) continue;
+    const isAirRad = !!(e.ewActive || (e.jamT || 0) > 0 || e.isAwacs || e.isAwacsPlayer);
+    if (!isAirRad) continue;
+    const d = V.dist(e.pos, P.pos);
+    if (d > S.range * 1.1) continue;
+    const ang = V.angle(V.sub(e.pos, P.pos), dir);
+    if (ang > 68 * D2R) continue;
+    const inFlight = (W.kh31ps || []).filter((m) => m.alive && m.target === e).length;
+    const score = ang * 19000 + d * 0.35 + inFlight * 35000;
+    if (score < bestScore) { best = e; bestScore = score; }
+  }
   if (best) return best;
 
   // 2) AGM-88G AARGM-ER 전용 다중모드(INS/GPS + 밀리미터파 능동 레이더 시커):
@@ -735,21 +748,27 @@ function fireKh31p(W) {
   const sideArm = (P.bombSide = -(P.bombSide || 1));
   const relArm = consumePylonStore(P, 'arm', armKey, sideArm);
   const mntArm = (typeof resolveWeaponLaunchMount === 'function') ? resolveWeaponLaunchMount(P, 'arm', armKey, relArm, sideArm) : null;
+  const isAirEmitter = !!(tgt && tgt.vel && (tgt.ewActive || (tgt.jamT || 0) > 0 || tgt.isAwacs || tgt.isAwacsPlayer));
   const m = {
     id: ++_id, type: armKey, name: S.name, spec: S, owner: P,
-    hp: S.hp, hpMax: S.hp, radius: 4, hitRadius: S.hitRadius,
+    hp: S.hp, hpMax: S.hp, radius: 4, hitRadius: isAirEmitter ? Math.max(38, S.hitRadius || 38) : S.hitRadius,
     weavePhase: rnd() * Math.PI * 2,
     pos: mntArm ? mntArm.pos : V.madd(V.madd(P.pos, P.f, 8), P.u, -1.0),
     vel: V.add(V.madd(P.vel, P.f, 45 + (typeof calcSupersonicLaunchBonus === 'function' ? calcSupersonicLaunchBonus(P.ac, V.len(P.vel), P.pos[1]).bonusVel : 0)), mntArm ? (mntArm.ejectVel || [0, 0, 0]) : [0, 0, 0]),
     mountType: mntArm ? mntArm.mountType : 'underwing', stationId: mntArm ? mntArm.stationId : null,
-    target: tgt, lastKnownPos: tgt.pos.slice(), emitting: true,
+    target: tgt, lastKnownPos: tgt.pos.slice(), emitting: true, isAirTarget: isAirEmitter, radiating: false, passiveArm: true,
     t: 0, alive: true, trail: []
   };
   if (!W.kh31ps) W.kh31ps = [];
   W.kh31ps.push(m); P.st.kh31p--;
+  if (P.variantAmmo && P.variantAmmo.arm && P.variantAmmo.arm[armKey] != null) {
+    P.variantAmmo.arm[armKey] = Math.max(0, P.variantAmmo.arm[armKey] - 1);
+  }
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
-  call(W, `MAGNUM (${S.name} AWAY)`, '#ff5');
-  msg(W, `${S.name} 발사! [${tgt.name || (tgt.kind ? tgt.kind.toUpperCase() : 'TGT')}] 대레이더 추적 개시`, 3.5);
+  call(W, isAirEmitter ? `MAGNUM AIR-ARM (${S.name})` : `MAGNUM (${S.name} AWAY)`, isAirEmitter ? '#ff9a55' : '#ff5');
+  msg(W, isAirEmitter
+    ? `${S.name} 공대공 대레이더 발사! [${tgt.callsign || tgt.name || 'EMITTER'}] 재밍/레이더원 수동 역추적 (적 RWR 무경고)`
+    : `${S.name} 발사! [${tgt.name || (tgt.kind ? tgt.kind.toUpperCase() : 'TGT')}] 대레이더 추적 개시`, 3.5);
 }
 
 function stepKh31pMissile(W, a, dt) {
@@ -769,22 +788,39 @@ function stepKh31pMissile(W, a, dt) {
   // 발신원이 살아있고 전파를 방사 중이거나 AGM-88G AARGM-ER(INS/GPS + 능동 밀리미터파 레이더 시커)이면 실시간 위치를 지속 갱신
   // ACE+ SAM EMCON 간헐 소등 시: Kh-31P는 마지막 좌표 기반 INS 기억 비행(±18~28m CEP 편차 발생), AARGM-ER은 MMW 종말 시커로 소등 포대 정밀 추적 유지!
   if (a.target && a.target.alive) {
-    const emconDark = (a.target.emconOffT || 0) > 0;
-    a.emitting = (a.type === 'aargm') || (!emconDark && (isEmitterLockingPlayer(W, a.target, P) || a.target.state === 'SEARCH' || a.target.state === 'LOCK'));
-    if (a.emitting) {
-      a.lastKnownPos = a.target.pos.slice();
-      a._emconScattered = false;
-    } else if (emconDark && a.type !== 'aargm' && !a._emconScattered) {
-      a._emconScattered = true;
-      const cep = 18 + rnd() * 10;
-      const th = rnd() * Math.PI * 2;
-      a.lastKnownPos = [a.lastKnownPos[0] + Math.cos(th) * cep, a.lastKnownPos[1], a.lastKnownPos[2] + Math.sin(th) * cep];
+    if (a.isAirTarget) {
+      const airEmitting = (a.type === 'aargm') || !!(a.target.ewActive || (a.target.jamT || 0) > 0 || a.target.isAwacs || a.target.isAwacsPlayer);
+      a.emitting = airEmitting;
+      if (airEmitting) {
+        const dAir = V.dist(a.pos, a.target.pos);
+        const leadT = clamp(dAir / Math.max(250, spd), 0, 2.6);
+        a.lastKnownPos = V.madd(a.target.pos, a.target.vel || [0, 0, 0], leadT * 0.72);
+        if (dAir <= (a.hitRadius || 38)) {
+          a.alive = false;
+          if (typeof hurt === 'function') hurt(W, a.target, (S.dmg || 260) * 1.15, `AIR-ARM ${S.name}`);
+          if (W.fx) W.fx.push({ type: 'exp', pos: a.target.pos.slice(), t: 0, dur: 0.9, r: 42 });
+          if (typeof call === 'function') call(W, `💥 AIR-ARM HIT [${a.target.callsign || a.target.code || 'EMITTER'}]!`, '#ff9a55');
+          return;
+        }
+      }
+    } else {
+      const emconDark = (a.target.emconOffT || 0) > 0;
+      a.emitting = (a.type === 'aargm') || (!emconDark && (isEmitterLockingPlayer(W, a.target, P) || a.target.state === 'SEARCH' || a.target.state === 'LOCK'));
+      if (a.emitting) {
+        a.lastKnownPos = a.target.pos.slice();
+        a._emconScattered = false;
+      } else if (emconDark && a.type !== 'aargm' && !a._emconScattered) {
+        a._emconScattered = true;
+        const cep = 18 + rnd() * 10;
+        const th = rnd() * Math.PI * 2;
+        a.lastKnownPos = [a.lastKnownPos[0] + Math.cos(th) * cep, a.lastKnownPos[1], a.lastKnownPos[2] + Math.sin(th) * cep];
+      }
     }
   } else {
     a.emitting = false;
   }
 
-  const aimBase = (a.target && a.target.alive && a.emitting) ? a.target.pos : a.lastKnownPos;
+  const aimBase = (a.target && a.target.alive && a.emitting && !a.isAirTarget) ? a.target.pos : a.lastKnownPos;
   const dTgt = V.dist(aimBase, a.pos);
 
   // 표적 주변 및 비행 경로상에 산악/지형 장애물이 있는지 검사 (해수면=0 위주로 평탄할 때만 종말 회피기동 수행)

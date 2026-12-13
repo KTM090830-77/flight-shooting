@@ -4,50 +4,56 @@ const LB = 0.45359237, LBF = 4.4482216;
 
 const DIFFICULTIES = {
   easy: {
-    key: 'easy', name: 'EASY', desc: '적 사거리 35% 감소 / 회피·기만체·방공망 대폭 완화 / 아군 화력 정상화',
+    key: 'easy', name: 'EASY', desc: '입문 난이도 / 적 특수 전술 비활성 · 회피·기만체·방공망 대폭 완화',
     rwrErr: 1.6, beamErr: 32, beamMinBias: 11, beamWobble: 14,
     cmErr: 0.52, precision: 0.40, reactDelay: 1.15, cmStock: 0.35,
-    rangeMul: 0.65, aceBfm: false, apexAi: false,
+    rangeMul: 0.65, irAbCut: false, fpoleCrank: false, aceBfm: false, apexAi: false, omegaAi: false,
+    ewPowerMul: 0, ewHojDetectProb: 0,
     samLockMul: 1.45, samReloadMul: 1.50, shipSalvoMax: 1, aaDispMul: 1.45,
     maxInFlightMsl: 2, squadShotGap: 4.5, staggerSalvo: false, iadsEmcon: false
   },
   normal: {
-    key: 'normal', name: 'NORMAL', desc: '표준 캠페인 밸런스 / 적 회피·기만체·방공 압박 완화 및 탄약 효율 개선',
-    rwrErr: 2.2, beamErr: 22, beamMinBias: 6.5, beamWobble: 9.5,
-    cmErr: 0.38, precision: 0.60, reactDelay: 0.72, cmStock: 0.50,
-    rangeMul: 0.92, aceBfm: false, apexAi: false,
-    samLockMul: 1.18, samReloadMul: 1.22, shipSalvoMax: 2, aaDispMul: 1.18,
-    maxInFlightMsl: 3, squadShotGap: 3.0, staggerSalvo: false, iadsEmcon: false
+    key: 'normal', name: 'NORMAL', desc: '표준 캠페인 / IR 피격 시 애프터버너 차단 회피 시작 · 완만한 방공망',
+    rwrErr: 2.2, beamErr: 20, beamMinBias: 6.0, beamWobble: 9.0,
+    cmErr: 0.36, precision: 0.62, reactDelay: 0.65, cmStock: 0.52,
+    rangeMul: 0.92, irAbCut: true, fpoleCrank: false, aceBfm: false, apexAi: false, omegaAi: false,
+    ewPowerMul: 0, ewHojDetectProb: 0,
+    samLockMul: 1.16, samReloadMul: 1.20, shipSalvoMax: 2, aaDispMul: 1.16,
+    maxInFlightMsl: 3, squadShotGap: 2.8, staggerSalvo: false, iadsEmcon: false
   },
   hard: {
-    key: 'hard', name: 'HARD', desc: '적 노칭·반응 상승 + 전 무장 중량별 기동·항력 페널티 적용',
-    rwrErr: 2.5, beamErr: 13, beamMinBias: 3.0, beamWobble: 5.5,
-    cmErr: 0.23, precision: 0.92, reactDelay: 0.36, cmStock: 0.75,
-    rangeMul: 1.00, aceBfm: false, apexAi: false,
+    key: 'hard', name: 'HARD', desc: 'IR AB 차단 + F-Pole 크랭크 + 편대 시차 발사 + 무장 중량 페널티',
+    rwrErr: 2.5, beamErr: 11, beamMinBias: 2.6, beamWobble: 5.0,
+    cmErr: 0.21, precision: 0.95, reactDelay: 0.32, cmStock: 0.75,
+    rangeMul: 1.00, irAbCut: true, fpoleCrank: true, aceBfm: false, apexAi: false, omegaAi: false,
+    ewPowerMul: 0, ewHojDetectProb: 0,
     samLockMul: 1.00, samReloadMul: 1.00, shipSalvoMax: 2, aaDispMul: 1.00,
-    maxInFlightMsl: 4, squadShotGap: 2.0, staggerSalvo: false, iadsEmcon: false
+    maxInFlightMsl: 4, squadShotGap: 1.9, staggerSalvo: true, iadsEmcon: false
   },
   ace: {
-    key: 'ace', name: 'ACE', desc: '고정밀 노칭 + 전 무장 중량 페널티 + 기체 상성 기반 전술 BFM AI + SAM EMCON',
-    rwrErr: 2.5, beamErr: 6.0, beamMinBias: 1.3, beamWobble: 2.6,
-    cmErr: 0.13, precision: 1.25, reactDelay: 0.20, cmStock: 0.88,
-    rangeMul: 1.00, aceBfm: true, apexAi: false,
-    samLockMul: 0.88, samReloadMul: 0.88, shipSalvoMax: 3, aaDispMul: 0.88,
+    key: 'ace', name: 'ACE', desc: '기체 상성 BFM + F-Pole 크랭크 + 중강도 EW 재밍 + SAM EMCON (APEX 가교)',
+    rwrErr: 2.5, beamErr: 4.5, beamMinBias: 1.0, beamWobble: 2.0,
+    cmErr: 0.09, precision: 1.35, reactDelay: 0.15, cmStock: 0.88,
+    rangeMul: 1.00, irAbCut: true, fpoleCrank: true, aceBfm: true, apexAi: false, omegaAi: false,
+    ewPowerMul: 0.72, ewHojDetectProb: 0.25,
+    samLockMul: 0.90, samReloadMul: 0.90, shipSalvoMax: 3, aaDispMul: 0.90,
     maxInFlightMsl: 6, squadShotGap: 1.2, staggerSalvo: true, iadsEmcon: true
   },
   apex: {
-    key: 'apex', name: 'APEX', desc: '스펙 치트 없음 · 인간급 로컬 적응형 AI + 편대 협공 + SAM EMCON',
-    rwrErr: 2.5, beamErr: 1.4, beamMinBias: 0.25, beamWobble: 0.7,
-    cmErr: 0.04, precision: 1.85, reactDelay: 0.06, cmStock: 1.00,
-    rangeMul: 1.00, aceBfm: true, apexAi: true, omegaAi: false, cmNoSkip: false,
-    samLockMul: 0.82, samReloadMul: 0.82, shipSalvoMax: 3, aaDispMul: 0.82,
-    maxInFlightMsl: 7, squadShotGap: 0.8, staggerSalvo: true, iadsEmcon: true
+    key: 'apex', name: 'APEX', desc: '무치트 적응형 AI + 2기 유인 협공(Drag&Bag) + 전자전 엄호 + 약점 압박',
+    rwrErr: 2.5, beamErr: 2.0, beamMinBias: 0.40, beamWobble: 0.9,
+    cmErr: 0.05, precision: 1.75, reactDelay: 0.09, cmStock: 1.00,
+    rangeMul: 1.00, irAbCut: true, fpoleCrank: true, aceBfm: true, apexAi: true, omegaAi: false, cmNoSkip: false,
+    ewPowerMul: 1.00, ewHojDetectProb: 0.45,
+    samLockMul: 0.84, samReloadMul: 0.84, shipSalvoMax: 3, aaDispMul: 0.84,
+    maxInFlightMsl: 7, squadShotGap: 0.85, staggerSalvo: true, iadsEmcon: true
   },
   omega: {
-    key: 'omega', name: 'OMEGA', desc: '고빈도 로컬 OMEGA AWACS 전술 지휘 · CM 누락 제거 · 무치트 공정 물리 · SAM EMCON',
+    key: 'omega', name: 'OMEGA', desc: 'OMEGA AWACS 지휘 · Grinder 교대 압박 · CM 무누락 · 하드코어 피해/방공망',
     rwrErr: 2.5, beamErr: 1.1, beamMinBias: 0.18, beamWobble: 0.5,
     cmErr: 0.03, precision: 1.95, reactDelay: 0.04, cmStock: 1.00,
-    rangeMul: 1.00, aceBfm: true, apexAi: true, omegaAi: true, cmNoSkip: true,
+    rangeMul: 1.00, irAbCut: true, fpoleCrank: true, aceBfm: true, apexAi: true, omegaAi: true, cmNoSkip: true,
+    ewPowerMul: 1.18, ewHojDetectProb: 0.65,
     samLockMul: 0.80, samReloadMul: 0.80, shipSalvoMax: 3, aaDispMul: 0.80,
     maxInFlightMsl: 8, squadShotGap: 0.65, staggerSalvo: true, iadsEmcon: true
   }
@@ -67,15 +73,20 @@ const SIG_DIFF_SCALE = {
 const DIFF = Object.assign({}, DIFFICULTIES.normal);
 
 function isHardcoreApexDiff() {
-  return !!(DIFF && (DIFF.key === 'apex' || DIFF.key === 'omega' || DIFF.apexAi || DIFF.omegaAi));
+  // ACE -> APEX 급격한 절벽 완화: 하드코어 피해/아군 너프/재보급 페널티는 최종 OMEGA 전용으로 분리
+  return !!(DIFF && (DIFF.key === 'omega' || DIFF.omegaAi));
 }
 
 function setDifficulty(key) {
   const d = DIFFICULTIES[key] || DIFFICULTIES.normal;
   Object.assign(DIFF, d);
+  DIFF.irAbCut = !!d.irAbCut;
+  DIFF.fpoleCrank = !!d.fpoleCrank;
   DIFF.apexAi = !!d.apexAi;
   DIFF.omegaAi = !!d.omegaAi;
   DIFF.cmNoSkip = !!d.cmNoSkip;
+  DIFF.ewPowerMul = d.ewPowerMul || 0;
+  DIFF.ewHojDetectProb = d.ewHojDetectProb || 0;
   BEAM.minBias = d.beamMinBias;
   BEAM.wobble = d.beamWobble;
   return DIFF;

@@ -221,6 +221,25 @@ function mkDef(W, m, tti, base, e) {
 function isEnemyRadarMissileDetected(e, m, d, defaultRadarD) {
   const mSpec = m.w || (typeof WPN !== 'undefined' ? WPN.sam : { seek: 'SARH' });
   if (mSpec.seek === 'IR') return d < 4500;
+  // 수동 HOJ(Home-on-Jam) 및 공대공 ARM은 RWR 경고가 뜨지 않음! (MAWS 근거리 또는 난이도별 1회 확률 감지로만 탐지)
+  if (m.passiveHoj || m.passiveArm || m.radiating === false) {
+    const hasMaws = !!(e && (e.ace || e.code === 'ea18g' || e.code === 'j16d' || e.code === 'su35' || e.code === 'su57' || e.code === 'f22' || e.code === 'f35'));
+    if (hasMaws && d < 7200) {
+      if (e) e._ewEmconT = Math.max(e._ewEmconT || 0, 5.5);
+      return true;
+    }
+    if (d < 12500 && e && typeof DIFF !== 'undefined' && (DIFF.ewHojDetectProb || 0) > 0) {
+      e._hojDetectRoll = e._hojDetectRoll || {};
+      if (e._hojDetectRoll[m.id] == null) {
+        e._hojDetectRoll[m.id] = rnd() < DIFF.ewHojDetectProb;
+      }
+      if (e._hojDetectRoll[m.id]) {
+        e._ewEmconT = Math.max(e._ewEmconT || 0, 5.5);
+        return true;
+      }
+    }
+    return false;
+  }
   const prof = (e && e.side === 1 && typeof getEnemyRwrEvasionProfile === 'function')
     ? getEnemyRwrEvasionProfile(e)
     : { detectDistMul: 1, lateNotch: false, lateNotchDist: 1200, lateNotchProbMul: 1 };
@@ -3991,19 +4010,42 @@ function aiEscort(W, e, dt) {
   aiDefense(W, e);
   const rel = V.sub(tgt.pos, e.pos), d = V.len(rel);
 
-  // [ACE+ 적기 능동 EW 재밍]: ACE/APEX/OMEGA 난이도에서 에이스·전자전기·편대장이 플레이어를 향해 실제 Spot/Barrage 재밍 방사
-  if (typeof DIFF !== 'undefined' && (DIFF.aceBfm || DIFF.apexAi || DIFF.omegaAi) && tgt === P && P && P.alive && !e.isUav && !e.isM6Uav) {
+  // [ACE+ 적기 능동 EW 재밍]: ACE(0.72) / APEX(1.00) / OMEGA(1.18) 난이도별 차등 재밍 + 수동 HOJ/AIR-ARM 확률 감지 시 EMCON 소등!
+  if (e._ewEmconT > 0) {
+    e._ewEmconT = Math.max(0, e._ewEmconT - dt);
+    e.ewActive = false;
+    e.jamT = 0;
+  } else if (typeof DIFF !== 'undefined' && (DIFF.ewPowerMul || 0) > 0 && tgt === P && P && P.alive && !e.isUav && !e.isM6Uav) {
     const isEwHostile = !!(e.ace || e.code === 'ea18g' || e.code === 'j16d' || e.code === 'tornado_ecr' || e.code === 'su35' || e.code === 'su34' || e.code === 'f22' || e.code === 'su57' || (e.apex && e.apex.role === 'COVER'));
     if (isEwHostile && d > 2800 && d < 34000) {
-      const angToP = V.angle(rel, e.f || [0, 0, 1]);
-      const isSpot = angToP < 20 * D2R;
-      const maxJamR = isSpot ? 34000 : 18000;
-      if (d < maxJamR) {
-        const atten = clamp(1 - d / maxJamR, 0.12, 1.0);
-        const jamStr = (isSpot ? 0.85 : 0.48) * atten * (DIFF.omegaAi ? 1.15 : 1.0);
-        e.ewActive = true;
-        e.jamT = 0.5;
-        P._radarJamLevel = Math.min(1.0, Math.max(P._radarJamLevel || 0, jamStr));
+      // 공대공 ARM(W.kh31ps)이 접근 중일 때도 RWR 무경고 -> 12.5km 이내에서 난이도 확률로만 감지해 EMCON 소등
+      for (const armM of (W.kh31ps || [])) {
+        if (!armM.alive || !armM.isAirTarget || armM.target !== e) continue;
+        const dArm = V.dist(armM.pos, e.pos);
+        if (dArm < 12500) {
+          e._hojDetectRoll = e._hojDetectRoll || {};
+          if (e._hojDetectRoll['arm_' + armM.id] == null) {
+            e._hojDetectRoll['arm_' + armM.id] = rnd() < (DIFF.ewHojDetectProb || 0.25);
+          }
+          if (e._hojDetectRoll['arm_' + armM.id]) {
+            e._ewEmconT = 5.5;
+            e.ewActive = false;
+            e.jamT = 0;
+            break;
+          }
+        }
+      }
+      if (!(e._ewEmconT > 0)) {
+        const angToP = V.angle(rel, e.f || [0, 0, 1]);
+        const isSpot = angToP < 20 * D2R;
+        const maxJamR = isSpot ? 34000 : 18000;
+        if (d < maxJamR) {
+          const atten = clamp(1 - d / maxJamR, 0.12, 1.0);
+          const jamStr = (isSpot ? 0.85 : 0.48) * atten * DIFF.ewPowerMul;
+          e.ewActive = true;
+          e.jamT = 0.5;
+          P._radarJamLevel = Math.min(1.0, Math.max(P._radarJamLevel || 0, jamStr));
+        }
       }
     }
   }
@@ -4655,9 +4697,29 @@ function aiEscort(W, e, dt) {
       const wvAmp = e.ace && d < 6000 ? 1.5 : (4 + e.evade * 60);
       const wv = Math.sin(e.t * 0.9 + e.weave) * wvAmp * D2R; dd = rotV(dd, [0, 1, 0], wv);
       spd = e.ace ? 350 : 310;
+      // [HARD+ F-Pole 크랭크]: BVR 미사일 발사 직후 무작정 돌진하지 않고 44° 비스듬히 틀어(Crank) 레이더 유도 유지 + 적 미사일 에너지 소모 유도
+      if (typeof DIFF !== 'undefined' && DIFF.fpoleCrank && e.mslT > 4.2 && d > 11000 && !e.def) {
+        const crankSign = (e.id || 1) % 2 ? 1 : -1;
+        dd = rotV(dd, [0, 1, 0], crankSign * 44 * D2R);
+        spd = Math.max(spd, 325);
+      }
+      // [APEX+ 플레이어 약점 압박]: 플레이어가 저속(에너지 고갈)이거나 엔진/레이돔 손상 시 공격 압박 강화
+      if (typeof DIFF !== 'undefined' && DIFF.apexAi && tgt === P && P && P.alive) {
+        const pSpdNow = V.len(P.vel || ZERO);
+        const pWeak = pSpdNow < 165 || !!(P.subsys && ((P.subsys.engL && P.subsys.engL.sev > 0.35) || (P.subsys.radome && P.subsys.radome.dead)));
+        if (pWeak && d < 18000) {
+          spd += 32;
+          nmax = Math.min(e.gLimit || 10, (nmax || 8.5) * 1.08);
+        }
+      }
       if (e.isX40) {
         nmax = Math.max(MISSION55.minG, e.gLimit * 0.35);
       }
+    }
+    // [NORMAL+ IR 피격 시 애프터버너 차단]: EASY 제외 NORMAL부터 IR 미사일 회피 중 AB를 꺼서 열신호 감소
+    if (typeof DIFF !== 'undefined' && DIFF.irAbCut && e.def && e.def.m && e.def.m.w && e.def.m.w.seek === 'IR') {
+      e.ab = false;
+      spd = Math.min(spd, 235);
     }
     if (e.m3tgt && d > MISSION3.spread.minD) {
       const SP = MISSION3.spread; let sx = 0, sy = 0, sz = 0;
