@@ -2431,12 +2431,14 @@ function stepBomb(W, b, dt) {
   const B = BOMB[b.type] || BOMB.mk83;
   const a = b.isEfp ? [0, -G0 * 0.25, 0] : bombAccel(b.type, b.pos, b.vel);
   let v1 = V.madd(b.vel, a, dt);
-  // 일반/고고도 집속탄 자탄 리본/구형 감속 항력 (고고도 초광역 융단 및 저고도 집중 탄착군 형성)
-  if (b.isSub && !b.smartSub && B.subDrag) {
-    const sp0 = V.len(v1) || 1;
-    const dragDecel = Math.min(sp0 * 0.45, B.subDrag * sp0 * sp0 * dt);
-    v1 = V.mul(v1, Math.max(0.2, (sp0 - dragDecel) / sp0));
-    const termFall = -(B.subTermSpd || 115);
+  // 일반/고고도 집속탄 자탄 물리: 수직은 중력 가속 후 종말속도(subTermSpd)만 제한, 수평은 완만한 지수 감속으로 넓은 확산 반경 유지
+  if (b.isSub && !b.smartSub) {
+    const hDrag = B.subHorizDrag || 0.18;
+    const hKeep = Math.exp(-hDrag * dt);
+    v1[0] *= hKeep;
+    v1[2] *= hKeep;
+    const termFall = -(B.subTermSpd || 145);
+    if (v1[1] > -55) v1[1] -= G0 * 1.4 * dt; // 개방 직후 공중에 머물지 않고 즉각 강하 가속
     if (v1[1] < termFall) v1[1] = termFall;
   }
   if (b.stealthGuided && !b.isSub) {

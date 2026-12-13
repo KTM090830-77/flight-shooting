@@ -3710,6 +3710,61 @@ function drawSdbBombObj(ctx, a) {
 
 function drawCcip(ctx, W) {
   const P = W.player;
+  // 토네이도 전용 MW-1 횡방향 살포 포드 전용 CCIP: 기체 주위·진행 경로 좌우에 3D 지상 카펫 회랑 투영!
+  if (P.wsel === 5 && P.alive && !P.onGround && P.bombType === 'mw1' && ((P.st.bomb || 0) > 0 || P.mw1Active) && (typeof isSlotWeaponActive !== 'function' || isSlotWeaponActive(P, 5, 'BOMB'))) {
+    const agl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
+    const inAlt = agl <= 550;
+    const active = !!P.mw1Active;
+    const spd = Math.max(120, Math.hypot(P.vel[0], P.vel[2]));
+    const hf = V.norm([P.f[0], 0, P.f[2]]) || [0, 0, 1];
+    const hr = [-hf[2], 0, hf[0]];
+    const halfW = clamp(120 + Math.min(agl, 550) * 0.32, 150, 260);
+    const backL = -60;
+    const fwdL = clamp(spd * 3.0, 520, 1150);
+    const col = active ? '#ffd166' : (inAlt ? '#4df0c0' : '#ff6b6b');
+    const ptAt = (fDist, rDist) => {
+      const x = P.pos[0] + hf[0] * fDist + hr[0] * rDist;
+      const z = P.pos[2] + hf[2] * fDist + hr[2] * rDist;
+      return [x, terrainH(x, z) + 3.0, z];
+    };
+    const drawGroundSeg = (a3, b3) => {
+      const sa = proj(a3), sb = proj(b3);
+      if (!sa || !sb) return;
+      ctx.beginPath(); ctx.moveTo(sa[0], sa[1]); ctx.lineTo(sb[0], sb[1]); ctx.stroke();
+    };
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = active ? 2.4 : 1.8;
+    // 좌·우 외곽 경계선 + 중앙선 (다분할로 지형 굴곡 추종)
+    const steps = 8;
+    for (const rMul of [-1, -0.5, 0, 0.5, 1]) {
+      ctx.globalAlpha = Math.abs(rMul) === 1 ? 0.92 : (rMul === 0 ? 0.55 : 0.35);
+      ctx.setLineDash(Math.abs(rMul) === 1 ? [] : [6, 5]);
+      for (let i = 0; i < steps; i++) {
+        const f0 = backL + (fwdL - backL) * (i / steps);
+        const f1 = backL + (fwdL - backL) * ((i + 1) / steps);
+        drawGroundSeg(ptAt(f0, halfW * rMul), ptAt(f1, halfW * rMul));
+      }
+    }
+    // 횡방향 살포 구간 가로선
+    ctx.setLineDash([5, 4]);
+    for (let i = 0; i <= 4; i++) {
+      const f = backL + (fwdL - backL) * (i / 4);
+      ctx.globalAlpha = (i === 0 || i === 4) ? 0.9 : 0.45;
+      drawGroundSeg(ptAt(f, -halfW), ptAt(f, halfW));
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1.0;
+    const lblPt = proj(ptAt(Math.min(220, fwdL * 0.3), 0));
+    if (lblPt) {
+      const statusTxt = active
+        ? `MW-1 횡방향 살포 중 (${Math.round((P.mw1Active.waveIdx / Math.max(1, P.mw1Active.waves)) * 100)}%)`
+        : (inAlt ? `MW-1 CARPET READY · 폭 ${Math.round(halfW * 2)}m × ${Math.round(fwdL)}m` : `MW-1 고도 높음 (${Math.round(agl)}m > 550m 강하 필요)`);
+      txt(ctx, statusTxt, lblPt[0], lblPt[1] - 12, col, 'center', 12);
+    }
+    ctx.restore();
+    return;
+  }
   if (P.wsel === 5 && P.alive && P.hasSdb && (typeof isSlotWeaponActive !== 'function' || isSlotWeaponActive(P, 5, 'SDB'))) {
     const sol = P.sdbSol || (typeof getSdbSolution === 'function' ? getSdbSolution(W, P) : null);
     if (!sol) return;
