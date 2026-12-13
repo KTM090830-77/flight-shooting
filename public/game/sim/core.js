@@ -2378,6 +2378,21 @@ function clOf(a, gear, aero, ac, p) {
 
 function stepPlayer(W, p, inp, dt) {
   p.t += dt;
+  // 멀티플레이 AWACS 지휘관기: 자동 공중선회(STANDOFF/DIVE_IN/CLIMB_OUT) 중에는 전투기 비행물리·조종간 입력을 완전 차단해 안정적인 공중선회만 수행!
+  if (W && W.isMultiplayer && (W.mpIsAwacs || p.isAwacsPlayer)) {
+    const _myAw = W.mpAwacs && W.mpAwacs[W.mpTeam || 'BLUE'];
+    if (!_myAw || _myAw.phase !== 'ORBIT_COMBAT') {
+      p.w = [0, 0, 0];
+      p.g = 1.0;
+      p.aoa = 0;
+      p.thr = 0.72;
+      p.cobra = false;
+      p.aoaLimiterOff = false;
+      p.onGround = false;
+      p.gear = false;
+      return;
+    }
+  }
   const sys = (typeof initSubsystems === 'function') ? initSubsystems(p) : null;
   if (sys) {
     if (sys.computer.dead) {

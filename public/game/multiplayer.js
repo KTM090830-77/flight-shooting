@@ -2285,10 +2285,13 @@
         if (!isPlayerAwacs) aw.alive = false;
       }
     } else {
-      aw.orbitAng = (aw.orbitAng || 0) + (195 / 5200) * dt;
-      goalPt = [Math.cos(aw.orbitAng) * 5200, 9200, sign * 38000 + Math.sin(aw.orbitAng) * 2400];
-      targetSpd = 195;
-      bankDeg = 15;
+      // 고고도 안전 공역(9,200m) 안정적 원형 공중선회만 수행 (급격한 기동·피치 변동 없음)
+      aw.orbitAng = (aw.orbitAng || 0) + (190 / 5600) * dt;
+      goalPt = [Math.cos(aw.orbitAng) * 5600, 9200, sign * 34000 + Math.sin(aw.orbitAng) * 5600];
+      targetSpd = 190;
+      bankDeg = 12;
+      maxPitchUp = 5 * D2R;
+      maxPitchDn = -5 * D2R;
     }
 
     const toG = V.sub(goalPt, aw.pos);
@@ -2395,15 +2398,16 @@
           myAw.u = P.u ? P.u.slice() : myAw.u;
         } else {
           myAw._manualNoticeDone = false;
-          myAw.pos = P.pos.slice();
-          myAw.vel = P.vel.slice();
-          myAw.f = P.f ? P.f.slice() : myAw.f;
           stepAwacsKinematics(myAw, sign, dt, true);
           P.pos = myAw.pos.slice();
           P.vel = myAw.vel.slice();
           P.f = myAw.f.slice();
           P.r = myAw.r.slice();
           P.u = myAw.u.slice();
+          P.w = [0, 0, 0];
+          P.g = 1.0;
+          P.aoa = 0;
+          P.thr = 0.72;
           if (myAw.phase === 'DIVE_IN' || myAw.phase === 'CLIMB_OUT') {
             W.camShake = Math.max(W.camShake || 0, myAw.phase === 'DIVE_IN' ? 0.14 : 0.09);
           }

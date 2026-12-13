@@ -5087,7 +5087,7 @@ function renderFrame(ctx, W, view, frameDt) {
   if (typeof drawTrainingHud === 'function') drawTrainingHud(ctx, W);
   if (view.map) drawMap(ctx, W, view);
   drawSituationalTutorial(ctx, W);
-  if (view.paused && !W.over) drawPauseMenu(ctx, W, view);
+  if (view.paused && !W.over && !W.isMultiplayer) drawPauseMenu(ctx, W, view);
   drawOverlay(ctx, W);
 }
 

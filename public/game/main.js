@@ -2840,7 +2840,7 @@ function autoPauseOnFocusLoss() {
   PAUSE_UI.draggingVol = false;
   PAUSE_UI.draggingBgmVol = false;
   const replayActive = !!(typeof REPLAY_UI !== 'undefined' && REPLAY_UI.active);
-  if (USER_SETTINGS.autoPauseOnBlur !== false && !briefing && !story.active && !replayActive && W && !W.over && !W.cutscene && !view.paused) {
+  if (USER_SETTINGS.autoPauseOnBlur !== false && !briefing && !story.active && !replayActive && W && !W.over && !W.cutscene && !W.isMultiplayer && !view.paused) {
     view.paused = true;
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch (_) {}
@@ -2934,6 +2934,7 @@ function frame(now) {
     }
   }
 
+  if (W && W.isMultiplayer && view.paused) view.paused = false;
   if (view.paused || briefing) {
     if (typeof window.SFX !== 'undefined' && window.SFX.silenceLoops) window.SFX.silenceLoops();
   }
