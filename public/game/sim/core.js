@@ -2315,7 +2315,8 @@ function stepPlayer(W, p, inp, dt) {
   }
   if (p.jamT > 0) p.jamT = Math.max(0, p.jamT - dt);   // EA-18G 재밍 포드 지속시간 감소
   if (p.iepwsT > 0) p.iepwsT = Math.max(0, p.iepwsT - dt); // ADFX-02 IEPWS 지속시간 감소
-  if (inp.thr != null) p.thr = clamp(inp.thr, 0, 1);
+  const hasRevCap = !!(p.ac.hasThrustReverser || p.ac.key === 'f15smtd' || (p.ac.key && p.ac.key.startsWith('tornado')));
+  if (inp.thr != null) p.thr = clamp(inp.thr, hasRevCap ? -0.20 : 0, 1);
   p.brake = !!inp.brake;
   if (p.ac.swing) { // 가변익 액추에이터: AUTO면 현재 마하수로 목표를 매 프레임 갱신, 아니면 수동 프리셋 그대로. swing.rate(°/s)로 서서히 수렴.
     if (p.sweepAutoMode) p.sweepTarget = swingAutoTarget(p.ac, V.len(p.vel) / soundSpd(p.pos[1]));
@@ -2365,7 +2366,7 @@ function stepPlayer(W, p, inp, dt) {
     if (p.onGround) p.visGear = 1;
     else p.visGear = clamp((p.visGear != null ? p.visGear : gearGoal) + clamp(gearGoal - (p.visGear != null ? p.visGear : gearGoal), -0.58 * dt, 0.58 * dt), 0, 1);
     const hasRev = !!(p.ac.hasThrustReverser || p.ac.key === 'f15smtd' || (p.ac.key && p.ac.key.startsWith('tornado')));
-    const revGoal = (hasRev && p.brake && (p.onGround || (p.sb || 0) > 0.35)) ? 1 : 0;
+    const revGoal = (hasRev && (p.thr < -0.01 || (p.brake && (p.onGround || (p.sb || 0) > 0.35)))) ? 1 : 0;
     p.visReverser = clamp((p.visReverser || 0) + clamp(revGoal - (p.visReverser || 0), -2.4 * dt, 2.4 * dt), 0, 1);
     const tvcSlew = 1 - Math.exp(-11 * dt);
     if (p.ac.tvc || p.ac.hasAoaLimiter) {
@@ -2682,6 +2683,12 @@ function stepPlayer(W, p, inp, dt) {
     const stovlT = p.ac.stovlMaxN * (0.08 + 0.92 * t) * altFactor * engMul;
     const blend = clamp(p.viffAngle / 45, 0, 1);
     T = T * (1 - blend) + Math.max(T, stovlT) * blend;
+  }
+  // 역추진(Thrust Reverser): 스로틀을 0% 이하(-20%까지)로 내리면 공중/지상 모두에서 역추력 제동 발생 (에어브레이크 감속과 완전 중첩)
+  if (hasRevCap && p.thr < -0.005 && p.fuel > 0 && engMul > 0.001) {
+    const revFrac = clamp(-p.thr / 0.20, 0, 1);
+    T = -ac.dryN * 0.42 * revFrac * altFactor * engMul;
+    p.thrustRevOn = true;
   }
   const Wt = m * G0;
   const vecFwdT = T * viffCos, vecUpT = T * viffSin;
@@ -3032,6 +3039,20 @@ function stepPlayer(W, p, inp, dt) {
   const a = V.add(V.mul(F, 1 / m), [0, -effG, 0]);
   p.acc = a;
   p.vel = V.madd(p.vel, a, dt);
+  // TVC 활성화 시(고속 비행 포함 게임적 허용): 속도 벡터 자체를 기수 방향(p.f)으로 더 적극적으로 전환하여 드리프트를 줄이고 코너링 반응성 극대화
+  if (p.tvcOn && !p.onGround && p.vel && p.f) {
+    const vSpd = V.len(p.vel);
+    if (vSpd > 30) {
+      const vDir = V.mul(p.vel, 1 / vSpd);
+      const angErr = V.angle(vDir, p.f);
+      if (angErr > 0.015) {
+        const vecRate = clamp((1.35 + 1.85 * clamp(p.thr, 0.2, 1.0)) * dt, 0, 0.36);
+        const alignedDir = V.norm(V.add(V.mul(vDir, 1 - vecRate), V.mul(p.f, vecRate)));
+        const bleed = Math.max(0.94, 1 - angErr * 0.14 * dt);
+        p.vel = V.mul(alignedDir, vSpd * bleed);
+      }
+    }
+  }
   p.pos = V.madd(p.pos, p.vel, dt);
 
   // 과G 지속 피해 (FCS 리밋 해제 시에만 현실적으로 도달)

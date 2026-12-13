@@ -2088,12 +2088,13 @@ function drawAircraftStatusPanel(ctx, W, P) {
   const isSupersonicMil = !P.ab && P.thr >= 0.85 && (spd / soundSpd(alt)) >= 1.0 && P.ac.supercruise;
   const isSingleEngHud = typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P);
   const asymAbTag = (!isSingleEngHud && P.ab && (!!P.abL !== !!P.abR)) ? (P.abL ? 'AB L-ONLY' : 'AB R-ONLY') : null;
-  const thrCol = asymAbTag ? '#ffaa44' : P.ab ? '#ff7b33' : isSupersonicMil ? '#5cf' : '#7dff8a';
-  const thrTag = P.ac.noAb ? 'MAX DRY' : asymAbTag ? asymAbTag : P.ab ? 'AB ON' : isSupersonicMil ? 'SCRUISE' : P.thr >= 0.5 ? 'MIL' : 'DRY';
-  txtFit(ctx, `THR ${(P.thr * 100).toFixed(0)}%`, rx, py + 40, rw * 0.54, '#9bc', 'left', 11, 8.5);
+  const isRevThr = P.thr < -0.005;
+  const thrCol = isRevThr ? '#38e8ff' : asymAbTag ? '#ffaa44' : P.ab ? '#ff7b33' : isSupersonicMil ? '#5cf' : '#7dff8a';
+  const thrTag = isRevThr ? 'REVERSE' : P.ac.noAb ? 'MAX DRY' : asymAbTag ? asymAbTag : P.ab ? 'AB ON' : isSupersonicMil ? 'SCRUISE' : P.thr >= 0.5 ? 'MIL' : 'DRY';
+  txtFit(ctx, isRevThr ? `REV ${(P.thr * 100).toFixed(0)}%` : `THR ${(P.thr * 100).toFixed(0)}%`, rx, py + 40, rw * 0.54, isRevThr ? '#38e8ff' : '#9bc', 'left', 11, 8.5);
   txtFit(ctx, thrTag, rx + rw, py + 40, rw * 0.44, thrCol, 'right', 11, 8.5);
   ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(rx, py + 44, rw, 7);
-  ctx.fillStyle = thrCol; ctx.fillRect(rx, py + 44, rw * clamp(P.thr, 0, 1), 7);
+  ctx.fillStyle = thrCol; ctx.fillRect(rx, py + 44, rw * (isRevThr ? clamp(-P.thr / 0.20, 0, 1) : clamp(P.thr, 0, 1)), 7);
 
   // (c) 연료(FUEL) 게이지 바 (보조 연료탱크 장착 시 외부 연료 + 내부 연료 이중 게이지 표시)
   const fuelPct = clamp(P.fuel / Math.max(1, P.ac.fuelLb), 0, 1);

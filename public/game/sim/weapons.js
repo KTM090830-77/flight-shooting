@@ -5658,19 +5658,54 @@ function stepWorld(W, inp) {
           P.w[0] += (frac < 0.46 ? mv.pitchRate : -mv.pitchRate * 1.05) * dt * 3.1;
           P.w[2] += (frac > 0.42 ? mv.rollRate : 0.3) * dt * 2.2;
         } else if (mv.kind === 'BARREL_ROLL') {
-          P.w[0] += mv.pitchRate * dt * 1.6;
-          P.w[2] += mv.rollRate * dt * 2.4;
+          // F-4 등 비-TVC 기체: 확실한 360° 고G 배럴 롤 직접 회전 + 코르크스크류 횡이동
+          const rollStep = 6.2 * dt;
+          P.r = V.norm(rotV(P.r, P.f, rollStep));
+          P.u = V.cross(P.f, P.r);
+          P.w[0] += mv.pitchRate * dt * 2.6;
+          P.w[2] += 4.2 * dt;
+          if (P.pos) {
+            const cork = Math.sin(frac * Math.PI);
+            P.pos = V.madd(V.madd(P.pos, P.r, 52 * cork * dt), P.u, 36 * Math.cos(frac * Math.PI * 2) * dt);
+          }
         } else {
-          // BFM Rolling Scissors
-          P.w[0] += mv.pitchRate * dt * 1.9;
-          P.w[2] += (frac < 0.5 ? mv.rollRate : -mv.rollRate) * dt * 2.2;
+          // BFM Rolling Scissors: 강렬한 좌·우 S자 고G 뱅크 반전
+          const scisDir = frac < 0.5 ? 1 : -1;
+          const rollStep = scisDir * 5.6 * dt;
+          P.r = V.norm(rotV(P.r, P.f, rollStep));
+          P.u = V.cross(P.f, P.r);
+          P.w[0] += mv.pitchRate * dt * 2.8;
+          P.w[2] += scisDir * 3.8 * dt;
         }
       }
-      // Second half: actively snap nose toward the overshooting attacker so CRA lock feels immediate
-      if (frac >= 0.48 && counterExec.attacker && counterExec.attacker.alive && P.w) {
-        const toAtk = V.norm(V.sub(counterExec.attacker.pos, P.pos));
-        P.w[0] += clamp(V.dot(toAtk, P.u) * 4.5, -2.2, 2.2) * dt * 3.0;
-        P.w[1] += clamp(V.dot(toAtk, P.r) * 3.5, -1.8, 1.8) * dt * 2.6;
+      // 전 기종 반격 중 양쪽 윙팁 고G 수증기(Vapor) 트레일 이펙트 방출
+      counterExec.fxAcc = (counterExec.fxAcc || 0) - dt;
+      if (counterExec.fxAcc <= 0 && W.fx && P.pos && P.r) {
+        counterExec.fxAcc = 0.055;
+        for (const side of [-1, 1]) {
+          W.fx.push({
+            type: 'sigVapor',
+            pos: V.madd(V.madd(P.pos, P.r, side * 6.8), P.f, -2.5),
+            t: 0, dur: 0.45, r0: 1.8, r1: 8.5,
+          });
+        }
+      }
+      // 반격 중 적기가 좌우로 빠져도 내 기체가 적기 바로 뒤(6시)까지 적극적으로 따라붙어 DFM/STT 유지!
+      if (frac >= 0.30 && counterExec.attacker && counterExec.attacker.alive && P.pos) {
+        const atk = counterExec.attacker;
+        const atkFwd = atk.f || P.f;
+        const tailGoal = V.madd(atk.pos, atkFwd, -240);
+        const toTail = V.sub(tailGoal, P.pos);
+        const dTail = V.len(toTail);
+        if (dTail > 40 && dTail < 2200) {
+          const trackK = clamp((frac - 0.30) / 0.70, 0, 1);
+          P.pos = V.madd(P.pos, V.mul(toTail, 1 / dTail), Math.min(dTail, 185 * trackK * dt));
+        }
+        if (P.w) {
+          const toAtk = V.norm(V.sub(atk.pos, P.pos));
+          P.w[0] += clamp(V.dot(toAtk, P.u) * 5.2, -2.8, 2.8) * dt * 3.4;
+          P.w[1] += clamp(V.dot(toAtk, P.r) * 4.5, -2.4, 2.4) * dt * 3.2;
+        }
       }
       if (counterExec.t <= 0) {
         // Role-specific Counter Maneuver payoff:
@@ -5814,8 +5849,8 @@ function stepWorld(W, inp) {
       const rel = V.sub(prevDfm.tgt.pos, P.pos);
       const d = V.len(rel);
       const offDeg = V.angle(rel, P.f) * R2D;
-      const keepMaxD = prevDfm.forcedCra ? 3200 : (roleProf.strictDfmAsm ? 2500 : 3200);
-      const keepMaxDeg = prevDfm.forcedCra ? 56 : (roleProf.strictDfmAsm ? 40 : 52);
+      const keepMaxD = prevDfm.forcedCra ? 3400 : (roleProf.strictDfmAsm ? 2700 : 3400);
+      const keepMaxDeg = prevDfm.forcedCra ? 78 : (roleProf.strictDfmAsm ? 62 : 72);
       if (!dfmTriggerConsumed && inp.dfmTrigger) {
         // Manual disengage
         dfmActive = false;
@@ -5882,16 +5917,29 @@ function stepWorld(W, inp) {
         if (typeof window !== 'undefined' && window.SFX) window.SFX.playRedLock();
         else if (typeof beep === 'function') beep(1120, 0.10, 0.04);
       }
-      // Hard-DFM pursuit assist: gentle nose lead tracking + throttle speed matching
+      // Hard-DFM pursuit assist: 적기가 좌우로 빠져도 꼬리 뒤까지 적극적으로 따라붙어 DFM/STT 유지
       if (P.w) {
-        const leadPos = V.madd(dfmTgt.pos, dfmTgt.vel || ZERO, clamp(bestDist / 1100, 0.08, 0.55));
+        const leadPos = V.madd(dfmTgt.pos, dfmTgt.vel || ZERO, clamp(bestDist / 1100, 0.08, 0.50));
         const toLead = V.norm(V.sub(leadPos, P.pos));
         const localPitch = V.dot(toLead, P.u);
         const localYaw = V.dot(toLead, P.r);
         const stickMag = Math.hypot(inp.pitch || 0, inp.roll || 0);
-        const assistGain = stickMag < 0.25 ? 1.65 : 0.45;
-        P.w[0] += clamp(localPitch * assistGain, -0.78, 0.78) * dt * 2.2;
-        P.w[1] += clamp(localYaw * assistGain, -0.58, 0.58) * dt * 2.0;
+        const assistGain = stickMag < 0.25 ? 3.4 : 1.45;
+        P.w[0] += clamp(localPitch * assistGain, -1.45, 1.45) * dt * 2.6;
+        P.w[1] += clamp(localYaw * assistGain, -1.20, 1.20) * dt * 2.4;
+        // 적기가 좌우로 강하게 꺾을 때 내 기체 속도 벡터도 적기 후미(6시) 쪽으로 자연스럽게 끌려가며 추격
+        if (P.vel && dfmTgt.pos) {
+          const tailPt = V.madd(dfmTgt.pos, dfmTgt.f || P.f, -210);
+          const toTailV = V.sub(tailPt, P.pos);
+          const dTailV = V.len(toTailV);
+          const curV = V.len(P.vel);
+          if (dTailV > 60 && curV > 40) {
+            const wantVDir = V.mul(toTailV, 1 / dTailV);
+            const curVDir = V.mul(P.vel, 1 / curV);
+            const pullK = clamp((stickMag < 0.25 ? 1.55 : 0.72) * dt, 0, 0.22);
+            P.vel = V.mul(V.norm(V.add(V.mul(curVDir, 1 - pullK), V.mul(wantVDir, pullK))), curV);
+          }
+        }
         if (!inp.thrUp && !inp.thrDn && dfmTgt.vel) {
           const tgtSpd = V.len(dfmTgt.vel);
           if (curSpd > tgtSpd + 35) P.thr = Math.max(0.25, P.thr - 0.35 * dt);

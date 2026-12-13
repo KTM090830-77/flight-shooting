@@ -2810,7 +2810,9 @@ function readInput(dt) {
   const tbSpec = (typeof getThrottleAirbrakeSpec === 'function' && W && W.player && W.player.ac) ? getThrottleAirbrakeSpec(W.player.ac) : { thrUp: 0.5, thrDn: 0.5 };
   const wantThrUp = !!keys.Space;
   const wantThrDn = !wantThrUp && !!(keys.ControlLeft || keys.ControlRight || keys.ShiftLeft);
-  thr = clamp(thr + (wantThrUp ? tbSpec.thrUp : 0) * dt - (wantThrDn ? tbSpec.thrDn : 0) * dt, 0, 1);
+  const hasRevAc = !!(W && W.player && W.player.ac && (W.player.ac.hasThrustReverser || W.player.ac.key === 'f15smtd' || (W.player.ac.key && W.player.ac.key.startsWith('tornado'))));
+  const minThrLim = hasRevAc ? -0.20 : 0;
+  thr = clamp(thr + (wantThrUp ? tbSpec.thrUp : 0) * dt - (wantThrDn ? tbSpec.thrDn : 0) * dt, minThrLim, 1);
   inp.thr = thr; inp.brake = !!keys.KeyB; inp.gun = mouseDown; inp.bombHold = mouseDown;
   const dfmComboHeld = !!(keys.Space && (keys.KeyB || keys.ShiftLeft || keys.ShiftRight));
   inp.dfmTrigger = dfmComboHeld && !inp._dfmComboPrev;
