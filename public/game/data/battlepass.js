@@ -965,7 +965,7 @@ bpLoad();
     hp: 195,
     gearH: 1.92,
     gun: 840,
-    gunName: 'M61A2 20mm',
+    gunName: 'M61A2(XFA-27 varient)',
     gunRate: 110,
     gunDmg: 10,
     rwrDeg: 0.5,

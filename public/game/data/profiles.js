@@ -382,6 +382,9 @@ const GUN_BALLISTICS_SPEC = {
   '20mm M61 HE':        { recoilN: 14700, xOff: -1.10, yOff: -0.40, vibFreq: 100, vibPitch: 0.025, vibYaw: 0.030, desc: '14.7kN 좌현 고정 20mm M61 HE' },
   'M61A2':              { recoilN: 14700, xOff:  0.75, yOff:  0.10, vibFreq: 100, vibPitch: 0.034, vibYaw: 0.038, desc: '14.7kN (3,300 lbf) 우측 날개 뿌리 경량 발칸' },
   'M61A2(X-40 varient)':{ recoilN: 16200, xOff:  0.00, yOff: -0.15, vibFreq: 110, vibPitch: 0.020, vibYaw: 0.020, desc: '16.2kN 중심선 내장 고속 발칸' },
+  'GSh-30-1(ADFX-02 varient)': { recoilN: 14800, xOff: 0.72, yOff: 0.08, vibFreq: 34, vibPitch: 0.032, vibYaw: 0.038, desc: '14.8kN 남벨카 병기창 개량 고연사 30mm 단신 기관포' },
+  'M61A2(X-02S varient)':{ recoilN: 15200, xOff:  0.60, yOff:  0.08, vibFreq: 100, vibPitch: 0.022, vibYaw: 0.024, desc: '15.2kN 에루지아 항공우주국 개량 고초속 20mm 발칸' },
+  'M61A2(XFA-27 varient)':{ recoilN: 13600, xOff: 0.42, yOff: -0.08, vibFreq: 110, vibPitch: 0.018, vibYaw: 0.018, desc: '13.6kN 유지아 특수개량 대용량 저반동 20mm 발칸' },
   'M197 20mm':          { recoilN:  6800, xOff: -0.45, yOff: -0.10, vibFreq:  50, vibPitch: 0.026, vibYaw: 0.028, desc: '6.8kN 20mm 3연장 경량 개틀링' },
   '2x M39A2 20mm':      { recoilN:  9800, xOff:  0.00, yOff:  0.08, vibFreq:  50, vibPitch: 0.034, vibYaw: 0.022, desc: '9.8kN 기수 좌우 대칭 쌍열 20mm 리볼버' },
   'GAU-22/A 25mm':      { recoilN: 14000, xOff: -0.58, yOff:  0.12, vibFreq:  55, vibPitch: 0.044, vibYaw: 0.036, desc: '14.0kN 좌측 주익 뿌리 내장 25mm 4연장' },
@@ -869,7 +872,7 @@ const AC_WEAPON_MOUNT_PROFILE = {
   x02s:           { halfSpan: 6.80, wingTipY: 0.00, wingTipZ: -1.2, wingY: -0.64, bellyY: -0.98, sweepZ: 2.2, sideBayX: 1.32, sideBayY: -0.22, mainBayY: -1.02, mainBayHalfW: 0.95, railgunPos: [0.0, -0.72, 5.2] },
   cfa44:          { halfSpan: 6.90, wingTipY: 0.00, wingTipZ: -1.4, wingY: -0.64, bellyY: -0.96, sweepZ: 2.4, mainBayY: -1.00, mainBayHalfW: 1.05, railgunBarrels: [[-1.45, 0.42, 3.8], [1.45, 0.42, 3.8]] },
   pwmk1:          { halfSpan: 7.20, wingTipY: 0.00, wingTipZ: -1.4, wingY: -0.66, bellyY: -1.02, sweepZ: 2.4, mainBayY: -1.04, mainBayHalfW: 1.05, railgunPos: [0.0, -0.82, 5.4] },
-  x40:            { halfSpan: 7.00, wingTipY: 0.00, wingTipZ: -1.2, wingY: -0.64, bellyY: -0.96, sweepZ: 2.0, mainBayY: -1.00, mainBayHalfW: 1.05, railgunPos: [0.0, -0.35, 6.5] },
+  x40:            { halfSpan: 11.10, wingTipY: 0.22, wingTipZ: -10.8, wingY: -0.58, bellyY: -0.96, sweepZ: 4.8, mainBayY: -1.00, mainBayHalfW: 1.15, railgunPos: [0.0, -0.48, 7.2] },
   adfx02:         { halfSpan: 7.15, wingTipY: 0.00, wingTipZ: -1.4, wingY: -0.66, bellyY: -1.02, sweepZ: 2.4, tlsPos: [0.0, 1.35, 1.5] }, // 등짝 TLS 포드!
   adf11f:         { halfSpan: 6.85, wingTipY: 0.00, wingTipZ: -1.2, wingY: -0.64, bellyY: -1.00, sweepZ: 2.2, sideBayX: 1.35, sideBayY: -0.22, mainBayY: -1.04, mainBayHalfW: 0.96, tlsPos: [0.0, -0.72, 5.2] }, // 기수 하단 턱 ZOI-TLS!
 };
@@ -2546,7 +2549,7 @@ AIRCRAFT.adfx02 = {
   hp: 165,
   gearH: 2.0,
   gun: 320,
-  gunName: 'Gsh-30-1',
+  gunName: 'GSh-30-1(ADFX-02 varient)',
   gunRate: 34,
   gunDmgMul: 3,
   rwrDeg: 0.4,

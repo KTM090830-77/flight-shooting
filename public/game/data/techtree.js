@@ -5328,7 +5328,7 @@ AIRCRAFT.x02s = {
   clA: 0.098 * R2D, aStall: 32 * D2R, clMax: 2.08, maxAoA: 52 * D2R, fcsAoA: 42 * D2R,
   pr: 76 * D2R, rr: 196 * D2R, yr: 46 * D2R,
   fcsG: 14.0, structG: 20.0, hp: 195, gearH: 1.96,
-  gun: 800, gunName: 'M61A2 20mm', gunRate: 100, gunDmg: 10, rwrDeg: 0.6,
+  gun: 800, gunName: 'M61A2(X-02S varient)', gunRate: 100, gunDmg: 11.5, rwrDeg: 0.6,
   stealthLock: 4500, maws: { range: 11000 }, maxStt: 6, sttPeriphery: 4.0, twsPenalty: 0.18,
   supercruise: true,
   hasIrst: true, hasTgp: true, tgpName: 'Erusean 전방위 광학·레이저 사통',
