@@ -4736,6 +4736,13 @@ function stepRadar(W, P, dt) {
       if (R.tgt === e.id) { R.tgt = null; if (!R.sttSet.length) R.mode = 'TWS'; }
       continue;
     }
+    // 고고도 AWACS 보호: 일반 기체 레이더에서는 표적 소거(요격기만 예외적으로 포착·추격 가능)
+    if (typeof isHighAltAwacsProtected === 'function' && isHighAltAwacsProtected(W, e, P)) {
+      delete R.tracks[e.id];
+      R.sttSet = R.sttSet.filter((id) => id !== e.id);
+      if (R.tgt === e.id) { R.tgt = null; if (!R.sttSet.length) R.mode = 'TWS'; }
+      continue;
+    }
     if (R._notchBlock[e.id] > 0) R._notchBlock[e.id] = Math.max(0, R._notchBlock[e.id] - 0.1);
     const rel = V.sub(e.pos, P.pos), d = V.len(rel);
     // 펄스 도플러(PD) 노치 게이트 완전 소거: 기체 레이더별 제로-도플러 폭(|rangeRate| <= notchGateMs) 진입 시 RWS·TWS·STT 전부에서 즉시 소거
@@ -4960,12 +4967,39 @@ function getVisualSpotRange(W, e) {
   return baseR;
 }
 
+// 고고도(7,200m 이상 또는 STANDOFF 궤도) AWACS는 일반 적기가 타겟팅·격추 불가(타겟에서 소거), 요격기만 예외적으로 격추 가능!
+function isHighAltInterceptorUnit(u) {
+  if (!u) return false;
+  const k = String((u.ac && u.ac.key) || u.acKey || u.model || u.code || '').toLowerCase();
+  if (typeof isInterceptorAc === 'function' && isInterceptorAc(k)) return true;
+  return ['mig31', 'mig31k', 'pakdp', 'f14d', 'f15jsi', 'ja37', 'j35j', '31'].includes(k);
+}
+
+function isHighAltAwacsProtected(W, target, attacker) {
+  if (!W || !W.isMultiplayer || !target) return false;
+  const isPlayerAw = !!(target === W.player && (W.mpIsAwacs || target.isAwacsPlayer));
+  const isEntAw = !!(target.isAwacs || target.isAwacsPlayer || target.awacsType);
+  if (!isPlayerAw && !isEntAw) return false;
+  const alt = (target.pos && target.pos[1]) || 0;
+  let inStandoff = false;
+  if (W.mpAwacs) {
+    const tSide = isPlayerAw ? (W.mpTeam || 'BLUE') : (target.team || (W.mpTeam === 'BLUE' ? 'RED' : 'BLUE'));
+    const awSt = W.mpAwacs[tSide];
+    if (awSt && (!awSt.deployed || awSt.phase === 'STANDOFF')) inStandoff = true;
+  }
+  if (!inStandoff && alt < 7200) return false;
+  // 요격기(MiG-31/PAK DP/F-14D/F-15JSI/JA-37/J-35J 등)는 예외적으로 고고도 AWACS 격추 가능!
+  if (isHighAltInterceptorUnit(attacker)) return false;
+  return true;
+}
+
 // 내 레이더/IRST, 아군 DL, 또는 육안 시인 거리 내에 있는 적기만 화면/HUD에 표시 (미탐지 기체 완전 제거)
 function isAirTargetSpotted(W, P, e) {
   if (!e || !e.alive) return false;
   if (!W || !P || !P.alive) return true;
   if (W.isTraining || W.cutscene) return true;
   if (e.side === 0 || e.isFriendly || e.isTanker) return true;
+  if (isHighAltAwacsProtected(W, e, P)) return false;
   if (W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt === e) return true;
   if (P.irTgt === e) return true;
   // 1) 자체 레이더 / IRST 트랙
@@ -5493,9 +5527,12 @@ function stepWorld(W, inp) {
     }
     const acKey = String((P.ac && P.ac.key) || W.aircraft || 'f16').toLowerCase();
     const acCls = (typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[acKey]) || 'MULTIROLE';
+    const isAwacsRole = !!(W.mpIsAwacs || P.isAwacsPlayer || P.isAwacs);
     const isNukeAc = acKey === 'f35c_nuke';
     const isLindwurmAc = acKey === 'bm335';
-    const roleProf = isNukeAc
+    const roleProf = isAwacsRole
+      ? { role: 'AWACS', airMul: 0.0, groundMul: 0.0, canDfm: false, canAsm: false, strictDfmAsm: false, minAsmSpd: 99999 }
+      : isNukeAc
       ? { role: 'MULTIROLE', airMul: 1.00, groundMul: 1.00, canDfm: false, canAsm: true, strictDfmAsm: true, minAsmSpd: 305 }
       : isLindwurmAc
         ? { role: 'LINDWURM', airMul: 0.25, groundMul: 2.20, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 205 }
@@ -5895,7 +5932,10 @@ function stepWorld(W, inp) {
       }
       call(W, `⚡ COUNTER [${previewManeuver.name}]! 공수 교대!`, '#ffea55');
     }
-    W.mpDfmThreat = {
+    W.mpDfmThreat = isAwacsRole ? {
+      active: false, attacker: null, dist: 0, threatT: 0,
+      counterReady: false, maneuverName: '', counterCd: 0, counterSuccessT: 0, exec: null,
+    } : {
       active: !!(threatAttacker && threatT >= 0.35),
       attacker: threatAttacker,
       dist: threatAttacker ? threatDist : 0,
@@ -5909,8 +5949,8 @@ function stepWorld(W, inp) {
 
     // Hard-DFM (manual key trigger [Space+B / Shift+Space] + Assault Circle + Red Lock + gentle lead assist + Forced CRA after Counter)
     const prevDfm = W.mpDfmState || { active: false, tgt: null, ready: false, readyTgt: null, holdT: 0, circleProg: 0, redLock: false, dist: 0, offDeg: 0, forcedCra: false };
-    const allowForcedCra = !!(autoEngageDfmTgt || prevDfm.forcedCra);
-    const dfmBreaking = !P.alive || (!roleProf.canDfm && !allowForcedCra) || P.cobra || P.aoaLimiterOff || asmActive || !!counterExec;
+    const allowForcedCra = !isAwacsRole && !!(autoEngageDfmTgt || prevDfm.forcedCra);
+    const dfmBreaking = !P.alive || isAwacsRole || (!roleProf.canDfm && !allowForcedCra) || P.cobra || P.aoaLimiterOff || asmActive || !!counterExec;
     let bestTgt = null, bestScore = Infinity, bestDist = 0, bestOffDeg = 0;
     if (!dfmBreaking) {
       const baseD = roleProf.strictDfmAsm ? 2000 : 2600;
@@ -5918,7 +5958,7 @@ function stepWorld(W, inp) {
       const maxD = prevDfm.active ? (baseD + 500) : baseD;
       const maxDeg = prevDfm.active ? (baseDeg + 10) : baseDeg;
       for (const e of (W.escorts || [])) {
-        if (!e.alive) continue;
+        if (!e.alive || e.isAwacs || e.isAwacsPlayer) continue;
         const rel = V.sub(e.pos, P.pos);
         const d = V.len(rel);
         if (d < 85 || d > maxD) continue;

@@ -4105,6 +4105,26 @@ function aiEscort(W, e, dt) {
       flyAI(e, ddAsm, botSpd, botG, dt);
       return;
     } else if (P && P.alive) {
+      // 고고도 AWACS 지휘관기 보호: 일반 적 AI는 타겟에서 제외되어 추격/격추 불가(요격기만 예외적으로 고고도 추격·요격 가능!)
+      const awacsProtected = (typeof isHighAltAwacsProtected === 'function') && isHighAltAwacsProtected(W, P, e);
+      if (awacsProtected) {
+        e.asmActive = false;
+        e.mpAiDfmActive = false;
+        const aliveWingmen = (W.wingmen || []).filter((wm) => wm && wm.alive);
+        if (aliveWingmen.length > 0) {
+          let nearW = aliveWingmen[0], nearD = V.dist(e.pos, aliveWingmen[0].pos);
+          for (let wi = 1; wi < aliveWingmen.length; wi++) {
+            const dw = V.dist(e.pos, aliveWingmen[wi].pos);
+            if (dw < nearD) { nearD = dw; nearW = aliveWingmen[wi]; }
+          }
+          flyAI(e, V.norm(V.sub(nearW.pos, e.pos)), 310, 7.8, dt);
+        } else {
+          const capCenter = (cq && cq.radarSite && cq.radarSite.pos) ? cq.radarSite.pos : [0, 3200, 0];
+          const orbPt = [capCenter[0] + Math.cos(W.t * 0.25 + (e.id || 1)) * 4500, 3200, capCenter[2] + Math.sin(W.t * 0.25 + (e.id || 1)) * 4500];
+          flyAI(e, V.norm(V.sub(orbPt, e.pos)), 290, 6.5, dt);
+        }
+        return;
+      }
       // 멀티플레이 전투기 봇: 테스트 모드에서는 후미 추격기(TAIL) 1기 + 전방 표적기(LEAD) 1기로 역할 분담
       e.asmActive = false;
       const pSpd = V.len(P.vel || ZERO);
