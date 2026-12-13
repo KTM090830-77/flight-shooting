@@ -3244,18 +3244,18 @@ function stepPlayer(W, p, inp, dt) {
   const a = V.add(V.mul(F, 1 / m), [0, -effG, 0]);
   p.acc = a;
   p.vel = V.madd(p.vel, a, dt);
-  // TVC 활성화 시(고속 비행 포함 게임적 허용): 속도 벡터 자체를 기수 방향(p.f)으로 더 적극적으로 전환하여 드리프트를 줄이고 코너링 반응성 극대화
+  // TVC 활성화 시 저속·포스트스톨(속도 < 165m/s 또는 받음각 > 19.5°)에서만 드리프트 억제용 속도벡터 정렬을 적용!
+  // (고속 선회 중 속도벡터를 기수에 강제 정렬하면 받음각(AoA)이 죽어 공력 G가 오히려 떨어지므로 고속 영역은 순수 tvcA(+2G) 법선력으로만 선회)
   if (p.tvcOn && !p.onGround && p.vel && p.f) {
     const vSpd = V.len(p.vel);
-    if (vSpd > 30) {
+    if (vSpd > 25) {
       const vDir = V.mul(p.vel, 1 / vSpd);
       const angErr = V.angle(vDir, p.f);
-      if (angErr > 0.015) {
-        // 고속에서는 받음각(공력 양력)이 유지되도록 벡터 정렬 강도를 완만하게 조절해 공력 G + TVC 2G가 정상 누적되도록 유지
-        const spdDamp = vSpd > 190 ? 0.45 : 1.0;
-        const vecRate = clamp((1.35 + 1.85 * clamp(p.thr, 0.2, 1.0)) * spdDamp * dt, 0, 0.28);
+      if ((vSpd < 165 && angErr > 0.04) || angErr > 0.34) {
+        const lowSpdWeight = vSpd < 165 ? clamp((165 - vSpd) / 85, 0.15, 1.0) : clamp((angErr - 0.34) / 0.45, 0.15, 0.75);
+        const vecRate = clamp((1.25 + 1.55 * clamp(p.thr, 0.2, 1.0)) * lowSpdWeight * dt, 0, 0.24);
         const alignedDir = V.norm(V.add(V.mul(vDir, 1 - vecRate), V.mul(p.f, vecRate)));
-        const bleed = Math.max(0.94, 1 - angErr * 0.14 * dt);
+        const bleed = Math.max(0.95, 1 - angErr * 0.10 * dt);
         p.vel = V.mul(alignedDir, vSpd * bleed);
       }
     }
