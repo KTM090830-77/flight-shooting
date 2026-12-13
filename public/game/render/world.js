@@ -497,6 +497,48 @@ function drawAc(ctx, a, col, scale, dist, model) {
     }
   }
 
+  // 1-C) 터보프롭 기체(AC-130 등) 전방 회전 4엽 프로펠러 및 블러 디스크 렌더링
+  if (M.props && M.props.length) {
+    const pR = M.propR || 1.50;
+    const nowT = (typeof performance !== 'undefined' ? performance.now() * 0.001 : Date.now() * 0.001);
+    const thrVal = clamp(a.thr != null ? a.thr : 0.6, 0.12, 1.0);
+    for (let pi = 0; pi < M.props.length; pi++) {
+      const [px, py, pz] = M.props[pi];
+      const engDead = !!(sys && ((px < 0 && sys.engL && sys.engL.dead) || (px > 0 && sys.engR && sys.engR.dead)));
+      const spinPhase = engDead ? (pi * 0.65) : (nowT * (16 + 22 * thrVal) + pi * 1.17);
+      // 회전 블러 디스크 (엔진 작동 중)
+      if (!engDead) {
+        const discPts = [];
+        for (let s = 0; s < 10; s++) {
+          const th = (s / 10) * Math.PI * 2;
+          discPts.push(toW([px + Math.cos(th) * pR, py + Math.sin(th) * pR, pz]));
+        }
+        pushPoly(discPts, 'rgba(180, 195, 210, 0.16)', 'rgba(225, 210, 110, 0.28)');
+      }
+      // 4엽 회전 프로펠러 블레이드
+      const bw = pR * 0.13;
+      for (let b = 0; b < 4; b++) {
+        const ba = spinPhase + b * (Math.PI * 0.5);
+        const ca = Math.cos(ba), sa = Math.sin(ba);
+        const nx = -sa * bw, ny = ca * bw;
+        pushPoly([
+          toW([px + nx * 0.6, py + ny * 0.6, pz + 0.04]),
+          toW([px - nx * 0.6, py - ny * 0.6, pz + 0.04]),
+          toW([px + ca * pR - nx * 0.45, py + sa * pR - ny * 0.45, pz + 0.04]),
+          toW([px + ca * pR + nx * 0.45, py + sa * pR + ny * 0.45, pz + 0.04]),
+        ], engDead ? 'rgba(32, 36, 40, 0.92)' : 'rgba(28, 32, 38, 0.72)', null);
+      }
+      // 중앙 스피너 허브
+      const hr = pR * 0.18;
+      pushPoly([
+        toW([px - hr, py, pz + 0.18]),
+        toW([px, py + hr, pz + 0.18]),
+        toW([px + hr, py, pz + 0.18]),
+        toW([px, py - hr, pz + 0.18]),
+      ], 'rgba(72, 78, 86, 0.95)', null);
+    }
+  }
+
   // 2) 기체 정적 다면체 + 실시간 가동 파츠 다면체 통합 수집 및 7종 재질 음영 처리
   const staticParts = M.parts || [];
   const partGroups = (dynRig && dynRig.parts && dynRig.parts.length) ? [staticParts, dynRig.parts] : [staticParts];

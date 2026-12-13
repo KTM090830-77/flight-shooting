@@ -531,6 +531,8 @@
       flameY: spec.flameY || 0,
       nozzleR: nozR,
       nozzleStyle: spec.nozzleStyle || 'round',
+      props: spec.props || null,
+      propR: spec.propR || 1.45,
       canopyTint: spec.canopyTint || null,
       radomeCol: spec.radomeCol || null,
       accent: spec.accent || null,
@@ -1422,7 +1424,10 @@
         [[[5.05, 1.10, 4.8], [5.05, 0.40, 4.8], [5.95, 0.40, 4.8], [5.95, 1.10, 4.8]], 0.44, 'nozzle'],
       ]),
     ],
-    flames: [[-5.5, 0.75, 1.0], [-2.9, 0.80, 1.2], [2.9, 0.80, 1.2], [5.5, 0.75, 1.0]], flameY: 0.80, nozzleR: 0.34,
+    noNozzle: true,
+    flames: [],
+    props: [[-5.5, 0.75, 4.92], [-2.9, 0.80, 5.32], [2.9, 0.80, 5.32], [5.5, 0.75, 4.92]],
+    propR: 1.55,
   });
 
   // 스텔스 전익 전략폭격기 (PAK DA, H-20)
