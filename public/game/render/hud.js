@@ -4956,16 +4956,19 @@ function drawMpLogisticsAndAwacsHud(ctx, W) {
   if (W.mpMode === 'CAPITAL_CONQUEST') {
     const cd = W.mpAwacsCd || { hvt: 0, resupply: 0, dlBoost: 0 };
     if (W.mpIsAwacs) {
-      const bw = 640, bx = (VW - bw) / 2, by = VH - 46;
-      drawChamferBox(ctx, bx, by, bw, 36, 'rgba(8,20,34,0.92)', '#38f2ff', 7, 1.5);
+      const squads = Array.isArray(W.mpSquadrons) ? W.mpSquadrons : [];
+      const sqCur = squads[clamp(W.mpAwacsSelSquadIdx || 0, 0, Math.max(0, squads.length - 1))] || null;
+      const sqTag = sqCur ? `${sqCur.name}(★${sqCur.leaderCallsign}${sqCur.leaderIsAi ? '·AI' : ''})` : '전 편대';
+      const bw = 780, bx = (VW - bw) / 2, by = VH - 62;
+      drawChamferBox(ctx, bx, by, bw, 52, 'rgba(8,20,34,0.92)', '#38f2ff', 7, 1.5);
       const items = [
-        `[F1] HVT지정 ${cd.hvt > 0 ? Math.ceil(cd.hvt) + 's' : 'READY'}`,
-        `[F2] 전군재보급 ${cd.resupply > 0 ? Math.ceil(cd.resupply) + 's' : 'READY'}`,
-        `[F3] 직접명령 (무제한)`,
-        `[F4] DL강화 ${cd.dlBoost > 0 ? Math.ceil(cd.dlBoost) + 's' : 'READY'}`,
-        `[F5] 해제`,
+        `[F1] HVT ${cd.hvt > 0 ? Math.ceil(cd.hvt) + 's' : 'OK'}`,
+        `[F2] 전군재보급 ${cd.resupply > 0 ? Math.ceil(cd.resupply) + 's' : 'OK'}`,
+        `[F3] 편대선택: ${sqTag}`,
+        `[F4] DL강화 ${cd.dlBoost > 0 ? Math.ceil(cd.dlBoost) + 's' : 'OK'}`,
       ];
-      txtFit(ctx, '📡 AWACS | ' + items.join('  ·  '), VW / 2, by + 22, bw - 18, '#a6f4ff', 'center', 11, 8);
+      txtFit(ctx, '📡 AWACS | ' + items.join(' · '), VW / 2, by + 19, bw - 18, '#a6f4ff', 'center', 10.5, 8);
+      txtFit(ctx, '빠른 명령: [6] 공대공 교전 · [7] 멀티롤/공격 공대지 타격 · [8] 레이더 점령 · [9] AWACS 호위(자동 전장진입)', VW / 2, by + 39, bw - 18, '#ffd875', 'center', 10, 8);
     } else {
       const bw = 230, bx = (VW - bw) / 2, by = VH - 34;
       drawChamferBox(ctx, bx, by, bw, 24, 'rgba(8,18,28,0.68)', 'rgba(88,232,255,0.45)', 5, 1);

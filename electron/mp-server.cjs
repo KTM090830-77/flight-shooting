@@ -908,9 +908,74 @@ function createMultiplayerEngine(engineOpts = {}) {
     };
   }
 
+  function buildTeamSquadrons(room, balance) {
+    const out = { BLUE: [], RED: [] };
+    if (!room || room.rules.mode !== 'CAPITAL_CONQUEST') return out;
+    const names = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA'];
+    const roleOrder = { FIGHTER: 0, MULTIROLE: 1, ATTACK: 2, BOMBER: 3, LINDWURM: 3, NUKE: 1 };
+    const list = Array.from(room.players.values());
+    for (const team of ['BLUE', 'RED']) {
+      const humans = list
+        .filter((p) => p.team === team && !p.isAwacs)
+        .map((p) => ({
+          id: p.id,
+          callsign: p.callsign,
+          aircraft: p.aircraft || 'f16',
+          role: resolveAircraftRole(p.aircraft),
+          gen: resolveAircraftGen(p.aircraft, p.gen),
+          isAi: false,
+          record: (p.careerWins || 0) * 100 + (p.careerKills || 0) * 10 + (p.score || 0),
+        }));
+      const teamBots = (balance && balance.teamBudgets && balance.teamBudgets[team] && Array.isArray(balance.teamBudgets[team].bots))
+        ? balance.teamBudgets[team].bots.map((b, bi) => ({
+            id: `AI_${team}_${b.slot != null ? b.slot : bi}`,
+            callsign: `${team}-AI-${(b.slot != null ? b.slot : bi) + 1}`,
+            aircraft: b.acKey || b.code || 'f16',
+            role: resolveAircraftRole(b.acKey || b.code),
+            gen: b.cost || resolveAircraftGen(b.acKey || b.code),
+            isAi: true,
+            botSlot: b.slot != null ? b.slot : bi,
+            record: 0,
+          }))
+        : [];
+      const members = [...humans, ...teamBots].sort((a, b) => {
+        const ra = roleOrder[a.role] != null ? roleOrder[a.role] : 1;
+        const rb = roleOrder[b.role] != null ? roleOrder[b.role] : 1;
+        if (ra !== rb) return ra - rb;
+        return (b.gen || 0) - (a.gen || 0);
+      });
+      for (let i = 0; i < members.length; i += 4) {
+        const chunk = members.slice(i, i + 4);
+        const sqIdx = out[team].length;
+        const humanChunk = chunk.filter((m) => !m.isAi);
+        let leader = chunk[0];
+        if (humanChunk.length > 0) {
+          // 유저가 있는 편대: 가장 전적이 좋은 유저가 편대장
+          leader = humanChunk.slice().sort((a, b) => (b.record || 0) - (a.record || 0))[0];
+        } else {
+          // AI 편대: 최고 단계(세대)의 공중우세기 탑승 AI가 편대장 (없으면 최고 세대 AI)
+          const fighters = chunk.filter((m) => m.role === 'FIGHTER');
+          const pool = fighters.length ? fighters : chunk;
+          leader = pool.slice().sort((a, b) => (b.gen || 0) - (a.gen || 0))[0];
+        }
+        out[team].push({
+          id: `${team}_SQ_${sqIdx + 1}`,
+          name: `${names[sqIdx] || ('SQ-' + (sqIdx + 1))} 편대`,
+          team,
+          leaderId: leader ? leader.id : null,
+          leaderCallsign: leader ? leader.callsign : '',
+          leaderIsAi: !!(leader && leader.isAi),
+          members: chunk,
+        });
+      }
+    }
+    return out;
+  }
+
   function serializeRoomState(room) {
     const list = Array.from(room.players.values());
     const balance = validateGenerationBalance(list, room.rules.mode, room.rules);
+    const squadrons = buildTeamSquadrons(room, balance);
     return {
       type: 'room:state',
       roomId: room.id,
@@ -920,6 +985,13 @@ function createMultiplayerEngine(engineOpts = {}) {
       countdownT: room.countdownT,
       rules: Object.assign({}, room.rules),
       balance,
+      squadrons,
+      awacs: {
+        candidates: room.awacsCandidates || { BLUE: [], RED: [] },
+        commander: room.awacsCommander || { BLUE: null, RED: null },
+        awacsType: room.awacsType || { BLUE: 'e737', RED: 'a100' },
+        votes: room.awacsVotes || { BLUE: {}, RED: {} },
+      },
       players: list.map((p) => ({
         id: p.id,
         callsign: p.callsign,
@@ -2335,10 +2407,19 @@ function createMultiplayerEngine(engineOpts = {}) {
             startMatchNow(room);
           } else {
             room.status = 'COUNTDOWN';
-            room.countdownT = 3.0;
+            const stratSec = room.rules.mode === 'CAPITAL_CONQUEST' ? 20.0 : 3.0;
+            room.countdownT = stratSec;
             broadcastRoom(room, serializeRoomState(room));
-            broadcastRoom(room, { type: 'room:countdown', countdownT: 3.0 });
+            broadcastRoom(room, { type: 'room:countdown', countdownT: stratSec });
           }
+          break;
+        }
+
+        case 'room:skip_strategy': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.hostId !== peer.id || room.status !== 'COUNTDOWN') return;
+          room.countdownT = Math.min(room.countdownT, 1.5);
+          broadcastRoom(room, serializeRoomState(room));
           break;
         }
 
@@ -2934,19 +3015,63 @@ function createMultiplayerEngine(engineOpts = {}) {
           break;
         }
 
+        case 'awacs:nominate': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.rules.mode !== 'CAPITAL_CONQUEST') return;
+          const team = peer.team || 'BLUE';
+          if (!room.awacsCandidates) room.awacsCandidates = { BLUE: [], RED: [] };
+          if (!room.awacsVotes) room.awacsVotes = { BLUE: {}, RED: {} };
+          if (!room.awacsCommander) room.awacsCommander = { BLUE: null, RED: null };
+          if (!room.awacsType) room.awacsType = { BLUE: 'e737', RED: 'a100' };
+          const cands = room.awacsCandidates[team];
+          const idx = cands.indexOf(peer.id);
+          if (idx >= 0) {
+            cands.splice(idx, 1);
+            if (room.awacsCommander[team] === peer.id) room.awacsCommander[team] = null;
+          } else {
+            if (cands.length >= 5) {
+              sendJson(ws, { type: 'chat:msg', peerId: 'SYS', callsign: 'SYSTEM', team, text: 'AWACS 지휘관 후보는 선착순 5명까지만 등록 가능합니다.', t: Date.now() });
+              return;
+            }
+            cands.push(peer.id);
+            // 후보자가 되면 기존 투표권 회수 (후보자는 투표 불가)
+            delete room.awacsVotes[team][peer.id];
+          }
+          // 후보자가 1명뿐이면 자동 선정!
+          if (cands.length === 1) {
+            room.awacsCommander[team] = cands[0];
+          } else if (cands.length === 0) {
+            room.awacsCommander[team] = null;
+          }
+          for (const pl of room.players.values()) {
+            if (pl.team === team) pl.isAwacs = (pl.id === room.awacsCommander[team]);
+          }
+          broadcastRoom(room, serializeRoomState(room));
+          break;
+        }
+
         case 'awacs:vote': {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room || room.rules.mode !== 'CAPITAL_CONQUEST') return;
           const team = peer.team || 'BLUE';
+          if (!room.awacsCandidates) room.awacsCandidates = { BLUE: [], RED: [] };
           if (!room.awacsVotes) room.awacsVotes = { BLUE: {}, RED: {} };
           if (!room.awacsCommander) room.awacsCommander = { BLUE: null, RED: null };
           if (!room.awacsType) room.awacsType = { BLUE: 'e737', RED: 'a100' };
-          const candId = msg.candidateId || peer.id;
+          const cands = room.awacsCandidates[team];
+          // 후보자는 투표 불가!
+          if (cands.includes(peer.id)) {
+            sendJson(ws, { type: 'chat:msg', peerId: 'SYS', callsign: 'SYSTEM', team, text: '지휘관 후보자는 투표할 수 없습니다.', t: Date.now() });
+            return;
+          }
+          const candId = msg.candidateId;
+          if (!cands.includes(candId)) return;
           room.awacsVotes[team][peer.id] = candId;
           const tally = {};
           for (const cid of Object.values(room.awacsVotes[team])) tally[cid] = (tally[cid] || 0) + 1;
-          let bestId = null, bestCnt = 0;
-          for (const [cid, cnt] of Object.entries(tally)) {
+          let bestId = cands[0] || null, bestCnt = -1;
+          for (const cid of cands) {
+            const cnt = tally[cid] || 0;
             if (cnt > bestCnt) { bestCnt = cnt; bestId = cid; }
           }
           room.awacsCommander[team] = bestId;
@@ -2958,7 +3083,26 @@ function createMultiplayerEngine(engineOpts = {}) {
             team,
             commanderId: bestId,
             awacsType: room.awacsType[team],
+            candidates: cands.slice(),
             tally,
+          });
+          broadcastRoom(room, serializeRoomState(room));
+          break;
+        }
+
+        case 'awacs:squad_order': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || !room.match || room.rules.mode !== 'CAPITAL_CONQUEST') return;
+          broadcastRoom(room, {
+            type: 'awacs:squad_order',
+            peerId: peer.id,
+            callsign: peer.callsign,
+            team: peer.team,
+            squadId: cleanStr(msg.squadId, 32, ''),
+            squadName: cleanStr(msg.squadName, 32, ''),
+            orderKey: cleanStr(msg.orderKey, 24, ''),
+            customText: cleanStr(msg.customText, 80, ''),
+            t: Date.now(),
           });
           break;
         }

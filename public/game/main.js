@@ -1704,15 +1704,24 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Tab' && W && W.isMultiplayer && !briefing && typeof window.MP_NET !== 'undefined') {
     window.MP_NET.toggleScoreboard(true);
   }
-  // 공방전 AWACS 지휘관 역할 전환([F5]) 및 4대 지휘 스킬([F1]~[F4])
+  // 공방전 AWACS 지휘관 역할 전환([F5]), 4대 지휘 스킬([F1]~[F4]), 편대 빠른명령([6]공대공/[7]공대지/[8]점령/[9]호위)
   if (!e.repeat && W && W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && !briefing && typeof window.MP_NET !== 'undefined') {
     if (e.code === 'F5' && typeof window.MP_NET.toggleAwacsRole === 'function') {
       e.preventDefault(); window.MP_NET.toggleAwacsRole(); return;
     }
-    if (['F1', 'F2', 'F3', 'F4'].includes(e.code) && typeof window.MP_NET.triggerAwacsSkill === 'function') {
+    if (e.code === 'F3' && typeof window.MP_NET.cycleAwacsTargetSquad === 'function') {
+      e.preventDefault(); window.MP_NET.cycleAwacsTargetSquad(); return;
+    }
+    if (['F1', 'F2', 'F4'].includes(e.code) && typeof window.MP_NET.triggerAwacsSkill === 'function') {
       e.preventDefault();
-      const map = { F1: 'HVT', F2: 'RESUPPLY', F3: 'DIRECT_ORDER', F4: 'DL_BOOST' };
+      const map = { F1: 'HVT', F2: 'RESUPPLY', F4: 'DL_BOOST' };
       window.MP_NET.triggerAwacsSkill(map[e.code]);
+      return;
+    }
+    if (W.mpIsAwacs && ['Digit6', 'Digit7', 'Digit8', 'Digit9'].includes(e.code) && typeof window.MP_NET.sendAwacsSquadOrder === 'function') {
+      e.preventDefault();
+      const oMap = { Digit6: 'A2A', Digit7: 'A2G', Digit8: 'CAPTURE', Digit9: 'ESCORT_AWACS' };
+      window.MP_NET.sendAwacsSquadOrder(oMap[e.code]);
       return;
     }
   }

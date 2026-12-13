@@ -4014,6 +4014,33 @@ function aiEscort(W, e, dt) {
     const cq = W.mpMatch && W.mpMatch.conquest;
     const myTeam = W.mpTeam || 'BLUE';
     const enemyTeam = myTeam === 'BLUE' ? 'RED' : 'BLUE';
+    // [AWACS 빠른 명령 추종]: 아군 AI 편대원은 현재 회피 기동(!e.def)이 없으면 AWACS 명령(공대공/공대지/점령/AWACS호위)을 최우선 수행!
+    if (e.isFriendly && !e.def && W.mpSquadOrders) {
+      const activeOrders = Object.values(W.mpSquadOrders).filter((o) => o && o.t > W.t);
+      const ord = activeOrders.length ? activeOrders[activeOrders.length - 1] : null;
+      if (ord) {
+        if (ord.orderKey === 'CAPTURE' && cq && cq.radarSite && cq.radarSite.pos) {
+          const capPt = [cq.radarSite.pos[0] + Math.cos(W.t * 0.4 + (e.id || 1)) * 1400, 2600, cq.radarSite.pos[2] + Math.sin(W.t * 0.4 + (e.id || 1)) * 1400];
+          flyAI(e, V.norm(V.sub(capPt, e.pos)), 305, 7.5, dt);
+          return;
+        }
+        if (ord.orderKey === 'ESCORT_AWACS') {
+          const myAw = W.mpAwacs && W.mpAwacs[myTeam];
+          const awPos = (myAw && myAw.pos) || (W.player && W.player.pos);
+          if (awPos) {
+            const escPt = [awPos[0] + Math.cos(W.t * 0.6 + (e.id || 1)) * 1200, Math.max(1500, awPos[1] - 120), awPos[2] + Math.sin(W.t * 0.6 + (e.id || 1)) * 1200];
+            flyAI(e, V.norm(V.sub(escPt, e.pos)), 260, 7.8, dt);
+            return;
+          }
+        }
+        if (ord.orderKey === 'A2G' && cq && cq.bases && cq.bases[enemyTeam] && cq.bases[enemyTeam].pos) {
+          const bPos = cq.bases[enemyTeam].pos;
+          const strikePt = [bPos[0], 750, bPos[2]];
+          flyAI(e, V.norm(V.sub(strikePt, e.pos)), 325, 7.2, dt);
+          return;
+        }
+      }
+    }
     const myBase = cq && cq.bases && cq.bases[myTeam];
     const radarOwnerSig = (cq && cq.radarSite && cq.radarSite.owner) || '';
     if (e._lastAsmRadarOwner !== radarOwnerSig) {

@@ -985,6 +985,9 @@
       RED:  { deployed: false, alive: false, hp: 450, hpMax: 450, t: 0, awacsType: (w.mpTeam === 'RED' ? w.mpAwacsType : 'a100'), pos: [0, 8500, -38000], vel: [-185, 0, 0], f: [-1, 0, 0], r: [0, 0, -1], u: [0, 1, 0], orbitAng: Math.PI },
     };
     w.mpDirectOrder = null;
+    w.mpSquadrons = (MP_STATE.room && MP_STATE.room.squadrons && MP_STATE.room.squadrons[w.mpTeam || 'BLUE']) || [];
+    w.mpAwacsSelSquadIdx = 0;
+    w.mpSquadOrders = {}; // squadId -> { orderKey, text, t }
     if (w.mpIsAwacs && w.player) {
       // AWACS 지휘관으로 선출된 유저는 일반 기체 사용 불가 -> AWACS 고정 탑승(후방 원거리 관전 궤도 스폰, 공격 무장 비활성)
       w.player.isAwacsPlayer = true;
@@ -1648,6 +1651,14 @@
         break;
       }
 
+      case 'awacs:squad_order': {
+        const W = getActiveWorld();
+        if (W && W.isMultiplayer && msg.team === (W.mpTeam || 'BLUE')) {
+          applyAwacsSquadOrderEvent(W, msg);
+        }
+        break;
+      }
+
       case 'awacs:skill': {
         const W = getActiveWorld();
         if (W && W.isMultiplayer) applyAwacsSkillEvent(W, msg);
@@ -2244,6 +2255,64 @@
     applyAwacsSkillEvent(W, payload);
   }
 
+  function applyAwacsSquadOrderEvent(W, ev) {
+    if (!W || !ev || !ev.orderKey) return;
+    if (!W.mpSquadOrders) W.mpSquadOrders = {};
+    const orderLabels = {
+      A2A: '공대공 교전 명령 (적 전투기 최우선 요격)',
+      A2G: '공대지 타격 명령 (멀티롤·공격·폭격기 본진/방공 타격)',
+      CAPTURE: '중앙 레이더 점령 명령 (중앙 공역 집결)',
+      ESCORT_AWACS: 'AWACS 지휘관기 밀착 호위 명령 (AWACS 전장 진입 연동)',
+    };
+    const sqId = ev.squadId || 'ALL';
+    const sqName = ev.squadName || '전 편대';
+    const desc = ev.customText || orderLabels[ev.orderKey] || ev.orderKey;
+    W.mpSquadOrders[sqId] = { orderKey: ev.orderKey, squadName: sqName, text: desc, t: W.t + 45.0 };
+    W.mpDirectOrder = { targetName: sqName, text: desc, orderKey: ev.orderKey, t: W.t + 12.0 };
+    if (typeof call === 'function') call(W, `⚡ AWACS 지령 [${sqName}]: ${desc}`, '#58e8ff');
+    if (typeof msg === 'function') msg(W, `AWACS 편대 지령 [${sqName}] → ${desc} (AI 편대원은 현재 기동 완료 후 즉시 수행)`, 3.6);
+  }
+
+  function sendAwacsSquadOrderLocal(orderKey, customText) {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST' || !W.mpIsAwacs) return;
+    const squads = Array.isArray(W.mpSquadrons) ? W.mpSquadrons : [];
+    const idx = clamp(W.mpAwacsSelSquadIdx || 0, 0, Math.max(0, squads.length - 1));
+    const sq = squads[idx] || { id: 'ALL', name: '전 편대', leaderIsAi: true };
+    const payload = {
+      type: 'awacs:squad_order',
+      team: W.mpTeam || 'BLUE',
+      squadId: sq.id,
+      squadName: sq.name,
+      orderKey,
+      customText: customText || '',
+    };
+    if (MP_STATE.connected) sendWs(payload);
+    applyAwacsSquadOrderEvent(W, payload);
+    // [본인 기체 호위 명령] 사용 시 자동으로 AWACS 저공/전장 진입 스킬([F4] DL 강화)을 사용한 것으로 판정!
+    if (orderKey === 'ESCORT_AWACS') {
+      const myTeam = W.mpTeam || 'BLUE';
+      const myAw = W.mpAwacs && W.mpAwacs[myTeam];
+      if (myAw && !myAw.deployed) {
+        triggerAwacsSkillLocal('DL_BOOST');
+      }
+    }
+  }
+
+  function cycleAwacsTargetSquadLocal() {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST' || !W.mpIsAwacs) return;
+    const squads = Array.isArray(W.mpSquadrons) ? W.mpSquadrons : [];
+    if (!squads.length) {
+      triggerAwacsSkillLocal('DIRECT_ORDER');
+      return;
+    }
+    W.mpAwacsSelSquadIdx = ((W.mpAwacsSelSquadIdx || 0) + 1) % squads.length;
+    const sq = squads[W.mpAwacsSelSquadIdx];
+    const modeTag = sq.leaderIsAi ? '[AI 편대장 · 빠른명령 자동선택: 6공대공 / 7공대지 / 8점령 / 9호위]' : '[유저 편대장 · 채팅/빠른명령(6~9) 가능]';
+    if (typeof call === 'function') call(W, `📡 지령 대상 편대: ${sq.name} (★${sq.leaderCallsign}) ${modeTag}`, '#58e8ff');
+  }
+
   function toggleAwacsRoleLocal() {
     const W = getActiveWorld();
     if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') return;
@@ -2263,6 +2332,8 @@
     step: stepMultiplayerClient,
     toggleAwacsRole: toggleAwacsRoleLocal,
     triggerAwacsSkill: triggerAwacsSkillLocal,
+    sendAwacsSquadOrder: sendAwacsSquadOrderLocal,
+    cycleAwacsTargetSquad: cycleAwacsTargetSquadLocal,
     sendWeaponFire(payload) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;
       MP_STATE.eventSeq++;
@@ -3603,7 +3674,11 @@
               </div>
             </div>
 
-            ${room.status === 'COUNTDOWN' ? `<div class="mp-toast">출격 카운트다운: ${(room.countdownT || 0).toFixed(1)}초...</div>` : ''}
+            ${room.status === 'COUNTDOWN' ? `
+              <div class="mp-toast" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span>⏱ ${isConquest ? '내부 전략 수립 카운트다운' : '출격 카운트다운'}: <b>${(room.countdownT || 0).toFixed(1)}초</b> — 편대장·AWACS 작전 협의 후 자동 출격!</span>
+                ${isHost && isConquest ? '<button class="mp-btn primary" data-act="skipStrategy" style="padding:3px 9px;font-size:11px;">즉시 출격</button>' : ''}
+              </div>` : ''}
             ${balBannerHtml}
 
             ${isHost ? `
@@ -3684,30 +3759,56 @@
             ${isConquest ? (() => {
               const myT = (me && me.team) || 'BLUE';
               const teamMates = myT === 'BLUE' ? blueList : redList;
-              const awState = (MP_STATE.awacsLobby && MP_STATE.awacsLobby[myT]) || { commanderId: null, awacsType: myT === 'RED' ? 'a100' : 'e737', tally: {} };
+              const srvAw = (room && room.awacs) || {};
+              const cands = (srvAw.candidates && srvAw.candidates[myT]) || [];
+              const cmdId = (srvAw.commander && srvAw.commander[myT]) || null;
+              const awTypeCur = (srvAw.awacsType && srvAw.awacsType[myT]) || (myT === 'RED' ? 'a100' : 'e737');
+              const votesMap = (srvAw.votes && srvAw.votes[myT]) || {};
+              const tally = {};
+              for (const cid of Object.values(votesMap)) tally[cid] = (tally[cid] || 0) + 1;
+              const amCand = cands.includes(MP_STATE.peerId);
+              if (room && room.awacs) {
+                MP_STATE.isAwacs = (cmdId === MP_STATE.peerId);
+                MP_STATE.awacsType = awTypeCur;
+              }
               const awStats = (() => { try { return JSON.parse(localStorage.getItem('fs_awacs_stats_v1') || '{"wins":0,"matches":0}'); } catch (_) { return { wins: 0, matches: 0 }; } })();
               const awTypes = [
                 { k: 'e737', label: 'E-737 (Link-16)' },
                 { k: 'a100', label: 'A-100 (TKS-2)' },
                 { k: 'kj2000', label: 'KJ-2000 (JIDS)' },
               ];
+              const mySquads = (room && room.squadrons && room.squadrons[myT]) || [];
               return `
                 <div style="margin-top:8px;padding:8px 10px;border:1px solid rgba(56,242,255,0.35);border-radius:6px;background:rgba(8,24,36,0.75);">
-                  <div class="mp-row" style="justify-content:space-between;margin-bottom:5px;">
-                    <b style="color:#58e8ff;font-size:11.5px;">📡 ${myT} 팀 AWACS 지휘관 투표 (팀당 1인 · 일반 기체 고정 불가)</b>
-                    <span style="font-size:10.5px;color:#ffd24a;">내 AWACS 전적: ${awStats.wins || 0}승 / ${awStats.matches || 0}전</span>
+                  <div class="mp-row" style="justify-content:space-between;margin-bottom:5px;flex-wrap:wrap;gap:4px;">
+                    <b style="color:#58e8ff;font-size:11.5px;">📡 ${myT} AWACS 지휘관 선정 (플레이어 전용 · 선착순 5명 후보 · 후보자 투표 불가)</b>
+                    <span style="font-size:10.5px;color:#ffd24a;">내 AWACS: ${awStats.wins || 0}승/${awStats.matches || 0}전</span>
                   </div>
-                  <div class="mp-row" style="flex-wrap:wrap;gap:5px;margin-bottom:6px;">
-                    ${teamMates.map((pl) => {
-                      const votes = (awState.tally && awState.tally[pl.id]) || 0;
-                      const elected = awState.commanderId === pl.id;
-                      return `<button class="mp-btn ${elected ? 'cyan' : ''}" data-awacs-vote="${escHtml(pl.id)}" style="font-size:10.5px;padding:3px 7px;">${elected ? '★ ' : ''}${escHtml(pl.callsign)} (${votes}표)</button>`;
-                    }).join('') || '<span class="mp-sub">팀원 대기 중...</span>'}
+                  <div class="mp-row" style="flex-wrap:wrap;gap:5px;margin-bottom:6px;align-items:center;">
+                    <button class="mp-btn ${amCand ? 'danger' : 'cyan'}" data-awacs-nominate="1" style="font-size:10.5px;padding:3px 8px;">${amCand ? '후보 등록 취소' : `✋ 지휘관 후보 등록 (${cands.length}/5)`}</button>
+                    ${cands.length === 1 ? '<span style="font-size:10.5px;color:#7dff8a;">★ 단일 후보 자동 선정!</span>' : ''}
+                    ${cands.map((cid) => {
+                      const pl = teamMates.find((x) => x.id === cid) || { id: cid, callsign: 'PILOT' };
+                      const votes = tally[cid] || 0;
+                      const elected = cmdId === cid;
+                      const canVote = !amCand && cands.length >= 2;
+                      return `<button class="mp-btn ${elected ? 'primary' : ''}" data-awacs-vote="${escHtml(cid)}" ${canVote ? '' : 'disabled'} style="font-size:10.5px;padding:3px 7px;">${elected ? '★ ' : ''}${escHtml(pl.callsign)} (${votes}표)</button>`;
+                    }).join('') || '<span class="mp-sub">후보 없음 (AI는 AWACS 탑승 불가)</span>'}
                   </div>
-                  <div class="mp-row" style="gap:5px;align-items:center;">
-                    <span style="font-size:10.5px;color:#9cc;">출격 AWACS 기종 (아군 DL 규격 확인):</span>
-                    ${awTypes.map((at) => `<button class="mp-btn ${awState.awacsType === at.k ? 'primary' : ''}" data-awacs-type="${at.k}" style="font-size:10.5px;padding:3px 7px;">${at.label}</button>`).join('')}
+                  <div class="mp-row" style="gap:5px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+                    <span style="font-size:10.5px;color:#9cc;">AWACS 기종 (아군 DL 규격):</span>
+                    ${awTypes.map((at) => `<button class="mp-btn ${awTypeCur === at.k ? 'primary' : ''}" data-awacs-type="${at.k}" style="font-size:10.5px;padding:3px 7px;">${at.label}</button>`).join('')}
                   </div>
+                  ${mySquads.length ? `
+                    <div style="border-top:1px solid rgba(88,232,255,0.2);padding-top:5px;margin-top:4px;">
+                      <div style="font-size:10.5px;color:#9ee8d8;margin-bottom:3px;">✈ ${myT} 4기 1편대 자동 편성 (유저 최고전적 / AI 최고 공중우세기 편대장)</div>
+                      <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                        ${mySquads.map((sq) => `
+                          <div style="font-size:10px;padding:3px 6px;border-radius:4px;background:rgba(16,32,44,0.8);border:1px solid rgba(110,190,210,0.3);">
+                            <b style="color:#ffd24a;">${escHtml(sq.name)}</b> (★${escHtml(sq.leaderCallsign)}${sq.leaderIsAi ? ' AI' : ''}): ${sq.members.map((m) => escHtml(String(m.aircraft || '').toUpperCase())).join(', ')}
+                          </div>`).join('')}
+                      </div>
+                    </div>` : ''}
                 </div>
               `;
             })() : ''}
@@ -3834,6 +3935,12 @@
     modal.querySelectorAll('[data-team]').forEach((btn) => {
       btn.addEventListener('click', () => {
         sendWs({ type: 'room:set_team', team: btn.getAttribute('data-team') });
+      });
+    });
+
+    modal.querySelectorAll('[data-awacs-nominate]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sendWs({ type: 'awacs:nominate' });
       });
     });
 
@@ -4013,6 +4120,8 @@
           sendWs({ type: 'room:ready', ready: !(meNow && meNow.ready) });
         } else if (act === 'launch') {
           sendWs({ type: 'room:launch' });
+        } else if (act === 'skipStrategy') {
+          sendWs({ type: 'room:skip_strategy' });
         } else if (act === 'leaveRoom') {
           sendWs({ type: 'room:leave' });
           MP_STATE.room = null;
