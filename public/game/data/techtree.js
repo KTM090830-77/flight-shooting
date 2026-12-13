@@ -1895,7 +1895,11 @@ const DATALINK_STANDARDS = {
 };
 
 const AIRCRAFT_DATALINK = {
-  // NONE (DL 미탑재 — 3세대 아날로그·냉전기 & 공대공 DL 미지원 공격·폭격기)
+  // NONE (DL 미탑재 — 1~2세대 클래식 제트기 14종 + 3세대 아날로그·냉전기 & 공대공 DL 미지원 공격·폭격기)
+  f86f: 'NONE', f84f: 'NONE', f9f: 'NONE', fj4b: 'NONE',
+  mig17f: 'NONE', mig19s: 'NONE', f86f_rok: 'NONE',
+  hunter_f6: 'NONE', mystere4: 'NONE', sea_hawk: 'NONE', j29f: 'NONE',
+  j5: 'NONE', j6: 'NONE', f86f_jp: 'NONE',
   f4e: 'NONE', a7d: 'NONE', f8e: 'NONE', a4m: 'NONE', a6e: 'NONE', ac130: 'NONE',
   mig21: 'NONE', su17m4: 'NONE', yak38m: 'NONE', su25sm3: 'NONE', su24: 'NONE', tu22: 'NONE', bm335: 'NONE',
   kf5e: 'NONE',
@@ -1922,7 +1926,8 @@ const AIRCRAFT_DATALINK = {
   j10c: 'JIDS', j16: 'JIDS', j16d: 'JIDS', j15: 'JIDS', j15t: 'JIDS', jh7a: 'JIDS', jh7a2: 'JIDS', h6k: 'JIDS', h20: 'JIDS', j20: 'JIDS', j50: 'JIDS', j36: 'JIDS',
 
   // OMNI (가상 슈퍼플레인 범용 전술 데이터링크)
-  x40: 'OMNI', cfa44: 'OMNI', pwmk1: 'OMNI', adfx02: 'OMNI',
+  x40: 'OMNI', cfa44: 'OMNI', pwmk1: 'OMNI', adfx02: 'OMNI', xfa27: 'OMNI', adf01: 'OMNI', x02s: 'OMNI', adf11f: 'OMNI',
+  f15smtd: 'LINK16', f16xl: 'LINK16',
   // AWACS 조기경보기 3종 (진영별 데이터링크 규격 엄격 대응)
   e737: 'LINK16',
   a100: 'TKS2',
@@ -1972,10 +1977,11 @@ function _resolveAcKeyForDl(acOrKey) {
 
 function getAircraftDatalink(acOrKey) {
   const k = _resolveAcKeyForDl(acOrKey);
-  const code = AIRCRAFT_DATALINK[k] || 'LINK16';
-  const base = DATALINK_STANDARDS[code] || DATALINK_STANDARDS.LINK16;
   const ac = (typeof acOrKey === 'object' && acOrKey && acOrKey.key) ? acOrKey : (AIRCRAFT[k] || null);
-  const rxOnly = !!(base.id !== 'NONE' && ac && ac.noRadar);
+  const code = (ac && ac.isClassicJet) ? 'NONE' : (AIRCRAFT_DATALINK[k] || 'LINK16');
+  const base = DATALINK_STANDARDS[code] || DATALINK_STANDARDS.LINK16;
+  // 일본 F-2A 고증: J/APG-2 AESA 레이더는 보유하나 Link-16은 수신 전용(RX-only)
+  const rxOnly = !!(base.id !== 'NONE' && ((ac && ac.noRadar) || k === 'f2a'));
   return Object.assign({}, base, { rxOnly });
 }
 
@@ -2006,7 +2012,8 @@ function getDatalinkCompatStatus(playerAcOrKey, wingmanAcOrKey) {
     return { ok: false, code: 'NO_WING_DL', label: '편대원 DL 미탑재', color: '#ff8a8a', pDl, wDl };
   }
   if (wDl.rxOnly) {
-    return { ok: false, code: 'WING_NO_RADAR', label: '공대공 레이더 미보유 (송신 불가)', color: '#f2b84b', pDl, wDl };
+    const isF2a = _resolveAcKeyForDl(wingmanAcOrKey) === 'f2a';
+    return { ok: false, code: 'WING_NO_RADAR', label: isF2a ? 'Link-16 수신 전용 (송신 불가)' : '공대공 레이더 미보유 (송신 불가)', color: '#f2b84b', pDl, wDl };
   }
   if (!areDatalinksCompatible(playerAcOrKey, wingmanAcOrKey)) {
     return { ok: false, code: 'MISMATCH', label: `규격 불일치 (${wDl.name} ≠ ${pDl.name})`, color: '#ff6e6e', pDl, wDl };
