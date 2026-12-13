@@ -109,14 +109,16 @@ function drawSeeker(ctx, W) {
   const irKey = typeof activeIrWpnKey === 'function' ? activeIrWpnKey(P) : (P.wsel === 1 ? (P.slot1 || 'aim9') : null);
   if (!irKey) return;
   const w1Spec = WPN[irKey] || WPN.aim9;
-  const maxHmdDeg = (w1Spec && (w1Spec.hmdConeDeg || w1Spec.gimbal)) || 80;
-  const slavedTgt = P.seekSlaved && (P.irSlaveTgt || (P.radar.tracks[P.radar.tgt] && P.radar.tracks[P.radar.tgt].e));
-  const rawLookDir = V.norm(P.seekDir || P.f);
-  const offBoreDeg = V.angle(rawLookDir, P.f) * R2D;
-  const overLimit = P.seekSlaved ? !!P.irSlaveOutOfGimbal : (offBoreDeg > maxHmdDeg);
+  const isCagedOnly = !!(w1Spec && w1Spec.cagedOnly); // AIM-9B / R-3S: 영구 케이지드 시커 (적기 포착 시에도 시커 원이 기수 중앙에 고정!)
+  const hasHmd = !isCagedOnly && (typeof hasHmdAc === 'function' ? hasHmdAc(P.ac) : true);
+  const maxHmdDeg = isCagedOnly ? IR_CONE_DEG : ((w1Spec && (w1Spec.hmdConeDeg || w1Spec.gimbal)) || 80);
+  const slavedTgt = (!isCagedOnly && P.seekSlaved) && (P.irSlaveTgt || (P.radar.tracks[P.radar.tgt] && P.radar.tracks[P.radar.tgt].e));
+  const rawLookDir = hasHmd ? V.norm(P.seekDir || P.f) : P.f;
+  const offBoreDeg = hasHmd ? (V.angle(rawLookDir, P.f) * R2D) : 0;
+  const overLimit = P.seekSlaved ? !!P.irSlaveOutOfGimbal : (hasHmd && offBoreDeg > maxHmdDeg);
 
-  // 1) 기수(P.f) 기준 시커 최대 회전각(HMD/Seeker Gimbal Limit: ±80° / ±45° / ±40°) 경계 원 표시
-  if (!P.seekSlaved || w1Spec.noLoal) {
+  // 1) 기수(P.f) 기준 시커 최대 회전각 경계 원 표시 (HMD 보유 기체 또는 SEAM 슬레이브 한계 시에만 표시)
+  if ((hasHmd && (!P.seekSlaved || w1Spec.noLoal)) || (P.seekSlaved && w1Spec.noLoal)) {
     const fd = P.f;
     const fa = V.norm(Math.abs(fd[1]) > 0.95 ? V.cross(fd, [1, 0, 0]) : V.cross(fd, [0, 1, 0]));
     const fb = V.cross(fd, fa);
@@ -148,9 +150,9 @@ function drawSeeker(ctx, W) {
     ctx.restore();
   }
 
-  // 2) 시커 조준원 (락온 대상 또는 슬레이브 표적/시선 방향 지향, 한계각 초과 시 빨간색 클램프)
-  const aimTgt = P.irTgt || slavedTgt;
-  let d = V.norm(aimTgt ? V.sub(aimTgt.pos, P.pos) : rawLookDir);
+  // 2) 시커 조준원 (AIM-9B/R-3S 영구 케이지드: 적기를 포착해도 기수 정면 고정! 일반 미사일: 락온/SEAM/HMD 방향 지향)
+  const aimTgt = isCagedOnly ? null : (P.irTgt || slavedTgt);
+  let d = isCagedOnly ? P.f : V.norm(aimTgt ? V.sub(aimTgt.pos, P.pos) : rawLookDir);
   if (overLimit) {
     const refDir = aimTgt ? V.norm(V.sub(aimTgt.pos, P.pos)) : rawLookDir;
     const axis = V.norm(V.cross(P.f, refDir));
@@ -172,9 +174,13 @@ function drawSeeker(ctx, W) {
     if (P.irPreFlared && !P.irTgt) {
       txt(ctx, 'PRE-FLARED (IR JAMMED)', s[0], s[1] + 24, '#ff9a3c', 'center', 11);
     }
-    if (P.seekSlaved) {
+    if (isCagedOnly) {
+      txt(ctx, P.irTgt ? 'CAGED LOCK' : 'CAGED', s[0], s[1] + 26, P.irTgt ? '#3f3' : 'rgba(195,210,200,0.75)', 'center', 10.5);
+    } else if (P.seekSlaved) {
       const slaveTag = (P.radar && P.radar.sensor === 'IRST') ? 'IRST SLAVE' : 'SEAM';
       txt(ctx, slaveTag, s[0], s[1] - 22, P.irTgt ? '#3f3' : '#5cf', 'center', 12);
+    } else if (!hasHmd) {
+      txt(ctx, P.irTgt ? 'BORESIGHT LOCK' : 'BORESIGHT', s[0], s[1] + 26, P.irTgt ? '#3f3' : 'rgba(195,210,200,0.75)', 'center', 10.5);
     } else if (overLimit) {
       txt(ctx, `HMD LIMIT EXCEEDED (${offBoreDeg.toFixed(0)}° / ${maxHmdDeg}°)`, s[0], s[1] - 24, '#ff4a4a', 'center', 12);
     } else if (offBoreDeg >= 8) {

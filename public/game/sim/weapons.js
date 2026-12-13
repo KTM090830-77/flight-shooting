@@ -5275,9 +5275,12 @@ function updateSeeker(W, P) {
     // 1번 단거리 IR(AIM-9X/R-73/R-74/MICA IR) 및 2번 장거리 열추적(R-27ET) 통합 시커 제어
     // SEAM / IRST 슬레이빙: 레이더 STT 표적 (R-27ET는 레이더 TWS / IRST 선택 표적 포함)이 있으면 그쪽으로 시커를 자동 지향한다.
     const wSpec = WPN[irKey] || WPN.aim9;
-    const maxGimbalDeg = (wSpec && (wSpec.hmdConeDeg || wSpec.gimbal)) || 80;
-    let slaved = sttLockedTarget(P);
-    if (!slaved && wSpec.irFrontRange && P.radar && P.radar.sensor !== 'OFF' && P.radar.tgt != null) {
+    const isCagedOnly = !!(wSpec && wSpec.cagedOnly); // AIM-9B / R-3S: 영구 케이지드(SEAM·언케이지·HMD 전부 불가, 기수 정면 고정)
+    const hasHmd = !isCagedOnly && (typeof hasHmdAc === 'function' ? hasHmdAc(P.ac) : true);
+    const maxGimbalDeg = isCagedOnly ? IR_CONE_DEG : ((wSpec && (wSpec.hmdConeDeg || wSpec.gimbal)) || 80);
+    // SEAM (Sidewinder Expanded Acquisition Mode): HMD 미탑재 기체라도 레이더 STT가 있으면 시커 슬레이빙은 여전히 유효! (단, 영구 케이지드 AIM-9B/R-3S 제외)
+    let slaved = isCagedOnly ? null : sttLockedTarget(P);
+    if (!isCagedOnly && !slaved && wSpec.irFrontRange && P.radar && P.radar.sensor !== 'OFF' && P.radar.tgt != null) {
       const tr = P.radar.tracks[P.radar.tgt];
       if (tr && tr.e && tr.e.alive && tr.age < 3.5) slaved = tr.e;
     }
@@ -5296,9 +5299,9 @@ function updateSeeker(W, P) {
         }
       }
     }
-    // 슬레이브 락이 없거나 보어사이트 직접 조준 모드일 때: 기수/자유시점 시커 원뿔 내 표적 직접 포착
+    // 슬레이브 락이 없거나 보어사이트 직접 조준 모드일 때: HMD 보유 시 자유시점(P.seekDir), HMD 미보유/케이지드 시 기수 정면(P.f) 고정!
     if (!P.irTgt && (!slaved || wSpec.noLoal)) {
-      const dir = P.seekDir || P.f; let best = null, ba = 9;
+      const dir = hasHmd ? (P.seekDir || P.f) : P.f; let best = null, ba = 9;
       for (const e of [...W.bombers, ...W.escorts]) {
         if (!e.alive) continue;
         const rel = V.sub(e.pos, P.pos), ang = V.angle(rel, dir);

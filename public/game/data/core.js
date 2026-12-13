@@ -1441,21 +1441,23 @@ const WPN = {
     cdSub: 0.27, cdTrans: 0.55, cdSup: 0.30, turnLoss: 0.005, fov: 25, brk: 0.7, lb: 510, // cd 약 6~8% 완화(장거리 코스트 보존)
   },
   // ---------- 1~2세대 초기형 후방 전용 IR 미사일 2종 ----------
-  // AIM-9B Sidewinder (1956): 초기형 후방 전용 IR 시커 — 10G 한계, 짧은 사거리, 태양·플레어 극취약
+  // AIM-9B Sidewinder (1956): 초기형 후방 전용 · 영구 케이지드(Caged) 시커 — 10G 한계, 짧은 사거리, 태양·플레어 극취약
   aim9b: {
     name: 'AIM-9B', seek: 'IR', guid: 'PN', massKg: 70.4, dryMassKg: 49.0, propMassKg: 21.4, lengthM: 2.83, diaM: 0.127,
     thrustN: 1750 * LBF, burn: 2.2, gmax: 10, aeroGmax: 10, turn: 24, aeroTurn: 24, tvc: false, life: 16, minMach: 0.50,
-    cdSub: 0.34, cdTrans: 0.62, cdSup: 0.40, turnLoss: 0.008, fov: 24, hmdConeDeg: 18, turnL: 22, boostT: 0, lb: 155, noIir: true,
+    cdSub: 0.34, cdTrans: 0.62, cdSup: 0.40, turnLoss: 0.008, fov: 24, hmdConeDeg: 4, turnL: 22, boostT: 0, lb: 155, noIir: true,
     rearAspectOnly: true,
+    cagedOnly: true,
     lockRangeMul: 0.42,
     irccm: { type: 'NONE', flareMul: 2.6, preFlareConeDeg: 9.0 },
   },
-  // R-3S (K-13 / AA-2 Atoll): AIM-9B 소련 역설계판 — 후방 전용 IR 시커, 11G 한계, 플레어 취약
+  // R-3S (K-13 / AA-2 Atoll): AIM-9B 소련 역설계판 — 후방 전용 · 영구 케이지드(Caged) 시커, 11G 한계, 플레어 취약
   r3s: {
     name: 'R-3S', seek: 'IR', guid: 'PN', massKg: 75.3, dryMassKg: 52.3, propMassKg: 23.0, lengthM: 2.84, diaM: 0.127,
     thrustN: 1800 * LBF, burn: 2.3, gmax: 11, aeroGmax: 11, turn: 25, aeroTurn: 25, tvc: false, life: 16, minMach: 0.50,
-    cdSub: 0.34, cdTrans: 0.62, cdSup: 0.40, turnLoss: 0.008, fov: 25, hmdConeDeg: 18, turnL: 23, boostT: 0, lb: 166, noIir: true,
+    cdSub: 0.34, cdTrans: 0.62, cdSup: 0.40, turnLoss: 0.008, fov: 25, hmdConeDeg: 4, turnL: 23, boostT: 0, lb: 166, noIir: true,
     rearAspectOnly: true,
+    cagedOnly: true,
     lockRangeMul: 0.44,
     irccm: { type: 'NONE', flareMul: 2.5, preFlareConeDeg: 8.8 },
   },

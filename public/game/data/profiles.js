@@ -1268,6 +1268,28 @@ function getEngineCountAc(acOrKey, unit) {
   return 2;
 }
 
+// 실기 고증 기반 HMD(헬멧 장착 조준기) 미탑재 기체 목록:
+// 1~3세대 전원 + 초기 4세대/폭격기/공격기 + 실기 HMD 미탑재 F-22A / F-15S/MTD / F-16XL
+const NO_HMD_AIRCRAFT = new Set([
+  // 1~2세대 클래식 전원
+  'f86f', 'f84f', 'f9f', 'fj4b', 'mig17f', 'mig19s', 'f86f_rok',
+  'hunter_f6', 'mystere4', 'sea_hawk', 'j29f', 'j5', 'j6', 'f86f_jp',
+  // 3세대 전원
+  'f4e', 'f8e', 'a4m', 'a7d', 'mig21', 'su17m4', 'yak38m', 'kf5e',
+  'mirage3', 'jaguar', 'harrier_gr3', 'j35j', 'j7e', 'q5e', 'f4ej_kai', 'f1_jp',
+  // 초기 4세대 · 폭격기 · 공격기 · 실기 HMD 미탑재(F-22A / F-15S/MTD / F-16XL)
+  'f14d', 'f15', 'f16', 'f16xl', 'f15smtd', 'f22', 'a6e', 'b1b', 'ac130',
+  'su24', 'su25sm3', 'tu22', 'bm335', 'mig31', 'mig31k',
+  'm2000', 'tornado_ids', 'super_etendard', 'ja37', 'fa50', 'jh7a', 'h6k', 'h20', 'f15j',
+]);
+
+function hasHmdAc(acOrKey) {
+  if (!acOrKey) return false;
+  if (typeof acOrKey === 'object' && acOrKey.isClassicJet) return false;
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey.key || '');
+  return !NO_HMD_AIRCRAFT.has(k);
+}
+
 function isAesaRadarAc(ac) {
   if (!ac || ac.noRadar) return false;
   if (typeof getRadarProfile === 'function') {
