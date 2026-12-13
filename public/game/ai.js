@@ -313,11 +313,28 @@ function defDir(W, e) {
   if (DIFF.apexAi && !e.isX40) {
     const dM = V.dist(m.pos, e.pos);
     if (mSpec && mSpec.seek === 'IR') {
-      // [APEX IR 방어]: 근접 시 AB 차단(열원 축소) + 직각 브레이크 강하 + 플레어
+      // [APEX/OMEGA IR 방어]: 근접 시 AB 차단(열원 축소) + 인근 구름층(W.clouds)이 있으면 구름 속으로 파고들어 IR 시커 차폐!
       if (dM < 3600) e._apexCutAb = true;
+      if (Array.isArray(W.clouds) && W.clouds.length) {
+        let bestCloud = null, bestCd = 4200;
+        for (const cl of W.clouds) {
+          const cd = V.dist(e.pos, cl.pos || [cl.x || 0, cl.y || 2400, cl.z || 0]);
+          if (cd < bestCd) { bestCd = cd; bestCloud = cl; }
+        }
+        if (bestCloud) {
+          const cp = bestCloud.pos || [bestCloud.x || 0, bestCloud.y || 2400, bestCloud.z || 0];
+          const toCl = V.norm(V.sub(cp, e.pos));
+          return V.norm(V.add(V.mul(perp, 0.55), V.mul(toCl, 0.45)));
+        }
+      }
       return V.norm([perp[0] * 0.86, curAgl > 900 ? -0.32 : -0.10, perp[2] * 0.86]);
     }
-    // [APEX BVR 레이더 방어]: 원거리(>6.5km)에서는 90° 노치 + 근중거리에서만 약한 콜드 이탈(Pump) (장거리/재돌입 강제 중에는 순수 90° 노치로 무한 도주 차단)
+    // [APEX/OMEGA BVR 레이더 방어]: 저고도/해수면 인근에서 미사일 접근 시 의도적으로 55m 멀티패스(Multipath) 고도로 급강하 + 빔 노칭!
+    if (curAgl < 1650 && dM < 9500) {
+      const targetAgl = 55;
+      const diveBias = clamp((targetAgl - curAgl) / 480, -0.46, 0.20);
+      return V.norm([perp[0] * 0.90, diveBias, perp[2] * 0.90]);
+    }
     const dPlayerDef = (W && W.player && W.player.alive) ? V.dist(W.player.pos, e.pos) : 0;
     const allowColdSkate = dM > 6500 && dPlayerDef < 13500 && (e.recommitT || 0) <= 0 && (e.coldStreakT || 0) < 4.5;
     if (allowColdSkate) {
@@ -3973,6 +3990,23 @@ function aiEscort(W, e, dt) {
   }
   aiDefense(W, e);
   const rel = V.sub(tgt.pos, e.pos), d = V.len(rel);
+
+  // [ACE+ 적기 능동 EW 재밍]: ACE/APEX/OMEGA 난이도에서 에이스·전자전기·편대장이 플레이어를 향해 실제 Spot/Barrage 재밍 방사
+  if (typeof DIFF !== 'undefined' && (DIFF.aceBfm || DIFF.apexAi || DIFF.omegaAi) && tgt === P && P && P.alive && !e.isUav && !e.isM6Uav) {
+    const isEwHostile = !!(e.ace || e.code === 'ea18g' || e.code === 'j16d' || e.code === 'tornado_ecr' || e.code === 'su35' || e.code === 'su34' || e.code === 'f22' || e.code === 'su57' || (e.apex && e.apex.role === 'COVER'));
+    if (isEwHostile && d > 2800 && d < 34000) {
+      const angToP = V.angle(rel, e.f || [0, 0, 1]);
+      const isSpot = angToP < 20 * D2R;
+      const maxJamR = isSpot ? 34000 : 18000;
+      if (d < maxJamR) {
+        const atten = clamp(1 - d / maxJamR, 0.12, 1.0);
+        const jamStr = (isSpot ? 0.85 : 0.48) * atten * (DIFF.omegaAi ? 1.15 : 1.0);
+        e.ewActive = true;
+        e.jamT = 0.5;
+        P._radarJamLevel = Math.min(1.0, Math.max(P._radarJamLevel || 0, jamStr));
+      }
+    }
+  }
 
   // [0-MP] 멀티플레이 AI 봇 전용 DFM 추격 / 공방전 ASM 고속 침투 컨트롤러 (테스트 모드: W.mpBotTestNoFire 시 무장 미발사)
   if (e.isMpBot && W.isMultiplayer) {

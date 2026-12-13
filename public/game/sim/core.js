@@ -2792,13 +2792,14 @@ function stepPlayer(W, p, inp, dt) {
     const tfrBoost = (p.hasTfr && p.tfrOn && !p.onGround && typeof TFR_SPEC !== 'undefined') ? (TFR_SPEC.turnBoost || 1.24) : 1.0;
     const flapTurn = (p.flapTurnMul || 1.0) * tfrBoost;
 
-    // 3단계 조종사 G-LOC 생리학 (3~5세대 5.5G / 현실 6세대 14.0G / 가상 6세대 24.0G+ / AoA 리미터 해제 중 완전 면역)
-    const glocOn = !(typeof window !== 'undefined' && window.USER_SETTINGS && window.USER_SETTINGS.glocEnabled === false)
+    // 3단계 조종사 G-LOC 생리학 (Hardcore 수정자: 레드아웃 시 콕핏 실피해 + 블랙아웃 횟수별 누적 피해)
+    const glocHc = typeof isRealismModOn === 'function' && isRealismModOn('glocHardcore');
+    const glocOn = (glocHc || !(typeof window !== 'undefined' && window.USER_SETTINGS && window.USER_SETTINGS.glocEnabled === false))
       && !W.god && !W.arenaGod && !p.onGround && !ac.isAc130;
     if (glocOn) {
       const gp = getGlocProfile(ac, aoaLimOn, p);
       if (p.gLocProtectT > 0) p.gLocProtectT = Math.max(0, p.gLocProtectT - dt);
-      if (gp.immune) {
+      if (gp.immune && !glocHc) {
         p.gLocT = 0;
         p.gStrain = Math.max(0, (p.gStrain || 0) - 0.36 * gp.recMul * dt);
         p.negStrain = Math.max(0, (p.negStrain || 0) - 0.48 * gp.recMul * dt);
@@ -2818,21 +2819,35 @@ function stepPlayer(W, p, inp, dt) {
           : (typeof DIFF !== 'undefined' && DIFF.key === 'normal') ? 0.85
           : (typeof DIFF !== 'undefined' && DIFF.key === 'hard') ? 0.93 : 1.0;
         if (p.G > gp.posOnset && !(p.gLocProtectT > 0)) {
-          const ratePos = Math.pow((p.G - (gp.posOnset - 0.3)) / gp.posDiv, 1.55) * 0.24 * gp.strainMul * glocDiffMul;
+          const ratePos = Math.pow((p.G - (gp.posOnset - 0.3)) / gp.posDiv, 1.55) * 0.24 * gp.strainMul * glocDiffMul * (glocHc ? 1.20 : 1.0);
           p.gStrain = clamp((p.gStrain || 0) + ratePos * dt, 0, 1);
         } else if (p.G <= gp.posOnset - 0.6) {
           p.gStrain = Math.max(0, (p.gStrain || 0) - 0.36 * gp.recMul * dt);
         }
         if (p.G < gp.negOnset && !(p.gLocProtectT > 0)) {
-          const rateNeg = Math.pow((-p.G - (-gp.negOnset - 0.3)) / gp.negDiv, 1.45) * 0.34 * gp.strainMul * glocDiffMul;
+          const rateNeg = Math.pow((-p.G - (-gp.negOnset - 0.3)) / gp.negDiv, 1.45) * 0.34 * gp.strainMul * glocDiffMul * (glocHc ? 1.25 : 1.0);
           p.negStrain = clamp((p.negStrain || 0) + rateNeg * dt, 0, 1);
+          // [G-LOC Hardcore] 레드아웃 진행 시 뇌압 상승으로 콕핏(조종사) 실제 피해 직접 발생!
+          if (glocHc && p.negStrain > 0.35 && typeof addSubsysDmg === 'function' && sys && sys.cockpit) {
+            const redDmg = (2.8 + 6.5 * p.negStrain) * dt;
+            addSubsysDmg(W, p, 'cockpit', redDmg);
+          }
         } else if (p.G >= gp.negOnset + 0.6) {
           p.negStrain = Math.max(0, (p.negStrain || 0) - 0.48 * gp.recMul * dt);
         }
         if ((p.gStrain >= 1.0 || p.negStrain >= 1.0) && !(p.gLocProtectT > 0)) {
-          p.gLocT = 2.4;
+          p.gLocT = glocHc ? 2.8 : 2.4;
           p.gInputMul = 0;
-          msg(W, '⚠ G-LOC! 조종사 일시 의식 상실 — 하중 해제 및 시야 회복 중 (2.4s)', 2.8);
+          p.glocCount = (p.glocCount || 0) + 1;
+          if (glocHc && typeof addSubsysDmg === 'function' && sys && sys.cockpit) {
+            // [G-LOC Hardcore] 블랙아웃/레드아웃 누적 횟수에 비례해 점차 큰 콕핏(조종사) 피해 누적
+            const isRedout = p.negStrain >= 1.0;
+            const cDmg = (isRedout ? 18 : 10) * (1 + 0.45 * (p.glocCount - 1));
+            addSubsysDmg(W, p, 'cockpit', cDmg);
+            msg(W, `⚠ HARDCORE ${isRedout ? 'RED-OUT' : 'G-LOC'} #${p.glocCount}! 조종사 피해 누적 (-${Math.round(cDmg)} 콕핏)`, 3.2);
+          } else {
+            msg(W, '⚠ G-LOC! 조종사 일시 의식 상실 — 하중 해제 및 시야 회복 중 (2.4s)', 2.8);
+          }
         } else {
           const effS = Math.max(p.gStrain || 0, p.negStrain || 0);
           p.gInputMul = effS <= 0.55 ? 1.0 : clamp(1.0 - ((effS - 0.55) / 0.45) * 0.52, 0.48, 1.0);
@@ -3188,8 +3203,10 @@ function stepPlayer(W, p, inp, dt) {
     if (!p.cVr && k >= vsp.vr) { p.cVr = 1; call(W, 'ROTATE', '#ff5'); }
   }
   stepResupply(W, p, dt);
-  // 재생(AIM-9 기본무장: 전량 소진 후 45s 일괄) / AIM-120,7 비재생
-  if (p.maxAim9 > 0 && p.st.aim9 === 0) { if (p.regenT < 0) p.regenT = 45; p.regenT -= dt; if (p.regenT <= 0) { p.st.aim9 = p.maxAim9; p.regenT = -1; msg(W, wpnDisplayName(p, resolveIrWpnKey(p)) + ' 재장전 완료', 3); } }
+  // 재생(AIM-9 기본무장: 전량 소진 후 45s 일괄) — 단, 리얼리즘 수정자 [탄약제한] 활성 시 IR 포함 모든 자동 재보급 완전 차단!
+  const _limAmmoRegen = typeof isRealismModOn === 'function' && isRealismModOn('limitedAmmo');
+  if (!_limAmmoRegen && p.maxAim9 > 0 && p.st.aim9 === 0) { if (p.regenT < 0) p.regenT = 45; p.regenT -= dt; if (p.regenT <= 0) { p.st.aim9 = p.maxAim9; p.regenT = -1; msg(W, wpnDisplayName(p, resolveIrWpnKey(p)) + ' 재장전 완료', 3); } }
+  else if (_limAmmoRegen) { p.regenT = -1; }
   if (p.hasMpbm && p.st.mpbm <= 0) {
     if (p.mpbmRegenT < 0) p.mpbmRegenT = MPBM_SPEC.reloadT;
     p.mpbmRegenT -= dt;

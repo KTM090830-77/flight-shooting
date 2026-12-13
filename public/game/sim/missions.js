@@ -1873,9 +1873,12 @@ function stepChandelier(W, dt) {
     const sys = P.subsys;
     const hasAnyDmg = (P.hp < P.ac.hp) || (sys && ['cockpit', 'computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR'].some((k) => sys[k] && sys[k].dmg > 0));
     if (resupplyNeeds(W, P) || hasAnyDmg) {
-      const L = loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
-      P.st = loadoutStores(P.ac, L);
-      P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
+      const _limAmmoM = typeof isRealismModOn === 'function' && isRealismModOn('limitedAmmo');
+      if (!_limAmmoM) {
+        const L = loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
+        P.st = loadoutStores(P.ac, L);
+        P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
+      }
       P.fuel = P.ac.fuelLb;
       if (P.hasDropTank) { P.extFuel = P.extFuelMax || 4000; P._extTankEmptyMsg = false; }
       P.regenT = -1; P.admmRegenT = -1; P.gunHeat = 0; P.gunOverheated = false; P.gunLockT = 0; P._fuelMsg = 0;
@@ -4460,9 +4463,12 @@ function stepStonehenge(W, dt) {
   W.airResupplyCd = Math.max(0, (W.airResupplyCd || 0) - dt);
   if (!W.over && W.airResupplyCd <= 0 && P.pos[2] <= C.resupplyLineZ && Math.abs(P.pos[0]) <= C.resupplyHalfX) {
     if (resupplyNeeds(W, P)) {
-      const L = loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
-      P.st = loadoutStores(P.ac, L);
-      P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
+      const _limAmmoM = typeof isRealismModOn === 'function' && isRealismModOn('limitedAmmo');
+      if (!_limAmmoM) {
+        const L = loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
+        P.st = loadoutStores(P.ac, L);
+        P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
+      }
       P.fuel = P.ac.fuelLb; P.regenT = -1; P.admmRegenT = -1;
       if (RESUPPLY.repair) {
         P.hp = P.ac.hp;

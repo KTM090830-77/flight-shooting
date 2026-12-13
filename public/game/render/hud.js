@@ -3646,18 +3646,21 @@ const WING_ORD_SHORT = { COVER: '호위', TAIL: '호위', FOCUS: '집중', ENGAG
 function drawWingmen(ctx, W) {
   const ws = W.wingmen || []; if (!ws.length) return;
   const P = W.player;
-  for (const w of ws) {
-    if (!w.alive) continue;
-    const s = proj(w.pos);
-    if (s) {
-      const d = V.dist(w.pos, P.pos);
-      ctx.strokeStyle = WING_COL; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(s[0] - 12, s[1] - 6); ctx.lineTo(s[0] - 12, s[1] - 14); ctx.lineTo(s[0] + 12, s[1] - 14); ctx.lineTo(s[0] + 12, s[1] - 6); ctx.stroke();
-      txtHudMarker(ctx, (w.squadLabel || w.code) + ' ' + (d / 1000).toFixed(1) + 'km', s[0], s[1] - 20, WING_COL, 'center', 11, -1);
-    }
-    if (w.tgt && w.tgt.alive) {
-      const t = proj(w.tgt.pos);
-      if (t) txt(ctx, '◀' + w.code, t[0] + 20 + (w.idx % 4) * 26, t[1] + 4, WING_COL, 'left', 11);
+  const hideAllyMarkers = typeof isRealismModOn === 'function' && isRealismModOn('noAllyMarkers');
+  if (!hideAllyMarkers) {
+    for (const w of ws) {
+      if (!w.alive) continue;
+      const s = proj(w.pos);
+      if (s) {
+        const d = V.dist(w.pos, P.pos);
+        ctx.strokeStyle = WING_COL; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(s[0] - 12, s[1] - 6); ctx.lineTo(s[0] - 12, s[1] - 14); ctx.lineTo(s[0] + 12, s[1] - 14); ctx.lineTo(s[0] + 12, s[1] - 6); ctx.stroke();
+        txtHudMarker(ctx, (w.squadLabel || w.code) + ' ' + (d / 1000).toFixed(1) + 'km', s[0], s[1] - 20, WING_COL, 'center', 11, -1);
+      }
+      if (w.tgt && w.tgt.alive) {
+        const t = proj(w.tgt.pos);
+        if (t) txt(ctx, '◀' + w.code, t[0] + 20 + (w.idx % 4) * 26, t[1] + 4, WING_COL, 'left', 11);
+      }
     }
   }
 

@@ -4774,7 +4774,8 @@ function stepRadar(W, P, dt) {
     const isS = R.sttSet.includes(e.id);
     if (sttN > 0 && !isS && !per) continue;
     if (!isS && tr.nt > 0) continue;
-    const iv = isS ? 0 : sttN > 0 ? per : tr.tws ? 0.9 + 0.35 * Math.max(0, twsN - 1) * twsPen : 2.4; tr.nt = iv;
+    const realRadOn = typeof isRealismModOn === 'function' && isRealismModOn('realisticRadar');
+    const iv = (isS ? 0 : sttN > 0 ? per : tr.tws ? 0.9 + 0.35 * Math.max(0, twsN - 1) * twsPen : 2.4) * (realRadOn && !isS ? 1.40 : 1.0); tr.nt = iv;
     let det = false;
     const eff = !isIrst ? getEffectiveRadarRanges(P, e) : null;
     const envModR = (typeof getEnvCombatModifiers === 'function') ? getEnvCombatModifiers(W, P) : null;
@@ -4787,7 +4788,8 @@ function stepRadar(W, P, dt) {
       const irFov = ((typeof IRST_SPEC !== 'undefined' && IRST_SPEC.fovDeg) || 40) * D2R;
       det = d <= maxIrD && V.angle(rel, P.f) < irFov && hasLOS(P.pos, e.pos);
     } else {
-      det = d < eff.detR * radEnvMul && V.angle(rel, P.f) < eff.fovRad && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
+      const effFov = eff.fovRad * (realRadOn ? 0.76 : 1.0);
+      det = d < eff.detR * radEnvMul && V.angle(rel, P.f) < effFov && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
     }
     if (det) { tr.pos = e.pos.slice(); tr.vel = e.vel.slice(); tr.age = 0; tr.noRange = isIrst; }
     // 레이더 기체별 최대 락온 거리(lockRangeM) 초과 시 STT 자동 해제
@@ -4896,11 +4898,13 @@ function stepLink(W, dt) {
     const dlRangeMul = docDlMul * awacsMul * wxRadarMul;
     const allTargets = [...(W.bombers || []), ...(W.escorts || [])];
 
-    // 1) 싱글 윙맨 + 멀티플레이 아군 편대기(W.allies) 전체에서 데이터링크 공유
+    // 1) 싱글 윙맨 + 멀티플레이 아군 편대기(W.allies) 전체에서 규격 호환 데이터링크만 엄격 공유 (LINK16 / TKS2 / JIDS / OMNI)
     const friendlySensors = [...(W.wingmen || []), ...(W.allies || [])];
     for (const w of friendlySensors) {
       if (!w.alive || w.gs || w.radomeDead) continue;
       if (w.dlCompat && !w.dlCompat.ok) continue;
+      const wAcKey = (w.ac && w.ac.key) || w.model || w.code || 'f15';
+      if (typeof areDatalinksCompatible === 'function' && !areDatalinksCompatible(pAc, wAcKey)) continue;
       const wFwd = w.f || [0, 0, 1];
       for (const e of allTargets) {
         if (!e.alive || isStealthBlocked(w, e)) continue;
@@ -4911,7 +4915,7 @@ function stepLink(W, dt) {
         }
       }
     }
-    // 2) 멀티플레이 아군 점령 레이더 사이트 및 전장 투입 AWACS의 360° 정밀 DL 공유
+    // 2) 멀티플레이 아군 점령 레이더 사이트 및 전장 투입 AWACS(E-737/A-100/KJ-2000 규격 호환 시에만!) 정밀 DL 공유
     const cq = W.mpMatch && W.mpMatch.conquest;
     if (cq && cq.radarSite && cq.radarSite.owner === myTeam && cq.radarSite.pos) {
       for (const e of allTargets) {
@@ -4921,11 +4925,13 @@ function stepLink(W, dt) {
         }
       }
     }
-    if (awacsBoosted && awacsTeam.pos) {
+    const awacsKey = (awacsTeam && awacsTeam.awacsType) || 'e737';
+    const awacsCompat = (typeof areDatalinksCompatible !== 'function') || areDatalinksCompatible(pAc, awacsKey);
+    if (awacsBoosted && awacsCompat && awacsTeam.pos) {
       for (const e of allTargets) {
         if (!e.alive) continue;
         if (V.dist(awacsTeam.pos, e.pos) < 68000 * wxRadarMul) {
-          W.link[e.id] = { e, pos: e.pos.slice(), vel: e.vel.slice(), t: W.t, by: 'AWACS-DL', precise: true };
+          W.link[e.id] = { e, pos: e.pos.slice(), vel: e.vel.slice(), t: W.t, by: awacsKey.toUpperCase() + '-DL', precise: true };
         }
       }
     }

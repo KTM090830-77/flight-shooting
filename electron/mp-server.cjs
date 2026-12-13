@@ -2934,6 +2934,53 @@ function createMultiplayerEngine(engineOpts = {}) {
           break;
         }
 
+        case 'awacs:vote': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.rules.mode !== 'CAPITAL_CONQUEST') return;
+          const team = peer.team || 'BLUE';
+          if (!room.awacsVotes) room.awacsVotes = { BLUE: {}, RED: {} };
+          if (!room.awacsCommander) room.awacsCommander = { BLUE: null, RED: null };
+          if (!room.awacsType) room.awacsType = { BLUE: 'e737', RED: 'a100' };
+          const candId = msg.candidateId || peer.id;
+          room.awacsVotes[team][peer.id] = candId;
+          const tally = {};
+          for (const cid of Object.values(room.awacsVotes[team])) tally[cid] = (tally[cid] || 0) + 1;
+          let bestId = null, bestCnt = 0;
+          for (const [cid, cnt] of Object.entries(tally)) {
+            if (cnt > bestCnt) { bestCnt = cnt; bestId = cid; }
+          }
+          room.awacsCommander[team] = bestId;
+          for (const pl of room.players.values()) {
+            if (pl.team === team) pl.isAwacs = (pl.id === bestId);
+          }
+          broadcastRoom(room, {
+            type: 'awacs:vote_state',
+            team,
+            commanderId: bestId,
+            awacsType: room.awacsType[team],
+            tally,
+          });
+          break;
+        }
+
+        case 'awacs:select_type': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.rules.mode !== 'CAPITAL_CONQUEST') return;
+          const team = peer.team || 'BLUE';
+          const allowed = ['e737', 'a100', 'kj2000'];
+          const tKey = allowed.includes(msg.awacsType) ? msg.awacsType : 'e737';
+          if (!room.awacsType) room.awacsType = { BLUE: 'e737', RED: 'a100' };
+          room.awacsType[team] = tKey;
+          broadcastRoom(room, {
+            type: 'awacs:vote_state',
+            team,
+            commanderId: (room.awacsCommander && room.awacsCommander[team]) || peer.id,
+            awacsType: tKey,
+            tally: {},
+          });
+          break;
+        }
+
         case 'awacs:role': {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room || room.rules.mode !== 'CAPITAL_CONQUEST') return;

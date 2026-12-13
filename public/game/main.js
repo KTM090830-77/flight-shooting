@@ -2647,6 +2647,9 @@ canvas.addEventListener('mousedown', (e) => {
           }
         } else if (h.diff) {
           sel.diff = h.diff; setDifficulty(sel.diff);
+        } else if (h.realismMod && typeof toggleRealismMod === 'function') {
+          const on = toggleRealismMod(h.realismMod);
+          beep(on ? 780 : 480, 0.05, 0.03);
         } else if (h.ms) {
           if (h.ms === 5 && !sel.spMode) {
             sel.m5DropOpen = !sel.m5DropOpen;

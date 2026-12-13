@@ -291,6 +291,23 @@ function drawSelect(ctx, sel) {
     sel.hits.push({ x: dx, y: dy, w: dw, h: dh, diff: dk });
     dx += dw + dgap;
   }
+  // [리얼리즘 커스텀 수정자 4종 토글 바] 난이도 우측에 컴팩트하게 배치 (+KP 배율 표시)
+  if (typeof REALISM_MODS_DEF !== 'undefined' && typeof isRealismModOn === 'function') {
+    let rx = dx + 6;
+    const rw = Math.min(72, Math.max(54, Math.floor((usableW - (rx - padX) - 18) / 4.6)));
+    for (const rm of REALISM_MODS_DEF) {
+      if (rx + rw > padX + usableW - 14) break;
+      const on = isRealismModOn(rm.key);
+      drawChamferBox(ctx, rx, dy, rw, dh, on ? 'rgba(62, 24, 24, 0.92)' : 'rgba(14, 22, 26, 0.72)', on ? '#ff8b4a' : '#334852', 4, on ? 1.8 : 1);
+      txtFit(ctx, rm.label, rx + rw / 2, dy + 15, rw - 6, on ? '#ffd280' : '#7a94a0', 'center', 9.5, 7);
+      sel.hits.push({ x: rx, y: dy, w: rw, h: dh, realismMod: rm.key });
+      rx += rw + 4;
+    }
+    const kpMul = typeof getRealismKpMultiplier === 'function' ? getRealismKpMultiplier() : 1;
+    if (kpMul > 1.001 && rx + 46 <= padX + usableW - 10) {
+      txt(ctx, `+${Math.round((kpMul - 1) * 100)}%KP`, rx + 2, dy + 15, '#ffd24a', 'left', 9.5);
+    }
+  }
 
   // [1단 하단 우측] 국가별 킬 포인트(KP) 요약 (테크트리 활성 시) 또는 기존 마스터리 현황
   if (showHeaderMast) {

@@ -891,7 +891,8 @@ function setBossKpTargetNation(nationId) {
 
 function awardNationKillPoints(acOrKey, pts, W) {
   if (!TECH_TREE_CFG.count) return null;
-  const amount = Math.max(1, Math.floor(+pts || 1));
+  const kpMul = (typeof getRealismKpMultiplier === 'function') ? getRealismKpMultiplier() : 1.0;
+  const amount = Math.max(1, Math.round((Math.max(1, Math.floor(+pts || 1))) * kpMul));
   let nation = getAircraftNation(acOrKey);
   if (nation === 'boss' || TECH_TREE_STATE.kp[nation] == null) {
     nation = (TECH_TREE_STATE.bossKpTarget && TECH_TREE_STATE.kp[TECH_TREE_STATE.bossKpTarget] != null)
@@ -1879,7 +1880,46 @@ const AIRCRAFT_DATALINK = {
 
   // OMNI (가상 슈퍼플레인 범용 전술 데이터링크)
   x40: 'OMNI', cfa44: 'OMNI', pwmk1: 'OMNI', adfx02: 'OMNI',
+  // AWACS 조기경보기 3종 (진영별 데이터링크 규격 엄격 대응)
+  e737: 'LINK16',
+  a100: 'TKS2',
+  kj2000: 'JIDS',
 };
+
+const AWACS_AIRCRAFT_DEF = {
+  e737:   { key: 'e737',   name: 'E-737 Peace Eye', short: 'E-737',   dl: 'LINK16', dlName: 'Link-16 (미·한·유럽·일)', col: [110, 175, 225] },
+  a100:   { key: 'a100',   name: 'A-100 Premier',   short: 'A-100',   dl: 'TKS2',   dlName: 'TKS-2 (러시아)',          col: [130, 155, 175] },
+  kj2000: { key: 'kj2000', name: 'KJ-2000 Mainring',short: 'KJ-2000', dl: 'JIDS',   dlName: 'JIDS (중국)',             col: [185, 165, 120] },
+};
+
+// 시뮬레이션 리얼리즘 커스텀 수정자 4종 (난이도 독립 · KP 배율 보너스 최대 +60%)
+const REALISM_MODS_KEY = 'fs_realism_mods_v1';
+const REALISM_MODS_DEF = [
+  { key: 'glocHardcore',   label: 'G-LOC(HC)',   kpBonus: 0.15, desc: '레드아웃 시 콕핏 실피해 · 블랙아웃 횟수 누적 피해' },
+  { key: 'limitedAmmo',    label: '탄약제한',    kpBonus: 0.20, desc: 'IR 포함 전 무장 자동/현장 재보급 전면 금지' },
+  { key: 'noAllyMarkers',  label: '아군마커OFF', kpBonus: 0.10, desc: '3D HUD 아군·윙맨 마커 제거 (육안/NCTR 식별)' },
+  { key: 'realisticRadar', label: '레이더현실화', kpBonus: 0.15, desc: '레이더 탐지콘 축소 · 스캔 주기 현실화' },
+];
+const REALISM_MODS = (() => {
+  const def = { glocHardcore: false, limitedAmmo: false, noAllyMarkers: false, realisticRadar: false };
+  try {
+    const raw = typeof localStorage !== 'undefined' && localStorage.getItem(REALISM_MODS_KEY);
+    if (raw) Object.assign(def, JSON.parse(raw));
+  } catch (_) {}
+  return def;
+})();
+function isRealismModOn(key) { return !!(REALISM_MODS && REALISM_MODS[key]); }
+function toggleRealismMod(key) {
+  if (!(key in REALISM_MODS)) return false;
+  REALISM_MODS[key] = !REALISM_MODS[key];
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(REALISM_MODS_KEY, JSON.stringify(REALISM_MODS)); } catch (_) {}
+  return REALISM_MODS[key];
+}
+function getRealismKpMultiplier() {
+  let bonus = 0;
+  for (const m of REALISM_MODS_DEF) if (REALISM_MODS[m.key]) bonus += m.kpBonus;
+  return 1 + bonus;
+}
 
 function _resolveAcKeyForDl(acOrKey) {
   if (!acOrKey) return 'f15';
