@@ -1228,15 +1228,25 @@ const SUBSYS_SPEC = {
     'f22', 'su57', 'j20', 'kf21', 'kf21_b2', 'kf21_b3',
     'cfa44', 'x40', 'pwmk1', 'adfx02',
   ],
-  // 단발 엔진 기체 목록 (총 14기 — 좌/우 엔진 구분 없이 단일 엔진으로 동작하되 내부적으로 engL/engR 동기화)
+  // 단발 엔진 기체 목록 (좌/우 엔진 구분 없이 단일 엔진으로 동작하되 내부적으로 engL/engR 동기화)
   singleEngineAc: [
-    'f16', 'f16v', 'kf16u',
-    'f35c', 'f35b', 'f35c_nuke', 'f35a_eur',
+    'f16', 'f16v', 'kf16u', 'f16xl',
+    'f35a', 'f35c', 'f35b', 'f35c_nuke', 'f35a_eur', 'f35b_eur',
     'fa50', 'j10c', 'mig21', 'j7e', 'su75', 'mirage3', 'm2000',
     'harrier_gr3', 'harrier_na', 'harrier2p',
     'a7d', 'f8e', 'a4m', 'su17m4', 'yak38m', 'super_etendard',
     'f2a', 'f35a_jp', 'f35b_jp', 'j35j', 'ja37', 'gripen_c', 'gripen_e',
+    'f86f', 'f84f', 'f9f', 'fj4b', 'mig17f', 'f86f_rok',
+    'hunter_f6', 'mystere4', 'sea_hawk', 'j29f', 'j5', 'f86f_jp',
   ],
+  // 3발·4발·6발 다발 엔진 기체 엔진 수 매핑 (린드부름 6발 / B-1B·AC-130·H-20 4발 / J-36 3발)
+  multiEngineCount: {
+    bm335: 6,
+    b1b: 4,
+    ac130: 4,
+    h20: 4,
+    j36: 3,
+  },
 };
 
 function isLiftingBodyAc(acOrKey) {
@@ -1249,6 +1259,13 @@ function isSingleEngineAc(acOrKey, unit) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
   if (k === 'adf11f' && unit && unit.ravenCoreDetached) return true;
   return SUBSYS_SPEC.singleEngineAc.includes(k);
+}
+
+function getEngineCountAc(acOrKey, unit) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  if (isSingleEngineAc(acOrKey, unit)) return 1;
+  if (SUBSYS_SPEC.multiEngineCount && SUBSYS_SPEC.multiEngineCount[k]) return SUBSYS_SPEC.multiEngineCount[k];
+  return 2;
 }
 
 function isAesaRadarAc(ac) {

@@ -4042,24 +4042,99 @@ function drawTopDownDamageDoll(ctx, P, cx, cy, scale) {
     ctx.stroke();
   };
 
-  // 1) 좌·우 주익 및 미익 (완파 시 아예 렌더링에서 지워 날개가 날아간 형상으로 표시!)
-  drawPart([[-5.5, -4], [-26, 7], [-24, 13], [-5.5, 9]], subsysColor(sys.wingL), true);
-  drawPart([[ 5.5, -4], [ 26, 7], [ 24, 13], [ 5.5, 9]], subsysColor(sys.wingR), true);
-  drawPart([[-4.5, 14], [-15, 21], [-14, 24], [-4.5, 20]], subsysColor(sys.wingL), true);
-  drawPart([[ 4.5, 14], [ 15, 21], [ 14, 24], [ 4.5, 20]], subsysColor(sys.wingR), true);
+  const acKey = (P && P.ac && P.ac.key) || '';
+  const engCount = (typeof getEngineCountAc === 'function')
+    ? getEngineCountAc(P.ac, P)
+    : ((typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P)) ? 1 : 2);
+  const cEngL = subsysColor(sys.engL);
+  const cEngR = subsysColor(sys.engR);
+  const cEngMid = ((sys.engL && sys.engL.ratio || 0) >= (sys.engR && sys.engR.ratio || 0)) ? cEngL : cEngR;
 
-  // 2) 중앙 동체 (Fuselage — 완파 시 검정색)
-  drawPart([[-5.5, -10], [5.5, -10], [6.2, 13], [-6.2, 13]], subsysColor(sys.fuselage), false);
-
-  // 3) 기수 레이돔 (Radome — 완파 시 검정색)
-  drawPart([[0, -25], [-4.8, -10], [4.8, -10]], subsysColor(sys.radome), false);
-
-  // 4) 좌·우 엔진 노즐 (Engines — 완파 시 검정색)
-  if (typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P)) {
-    drawPart([[-4.2, 13], [4.2, 13], [3.4, 24], [-3.4, 24]], subsysColor(sys.engL), false);
+  if (engCount === 6) {
+    // [6발 초대형 전략폭격기: BM-335 린드부름 전용 실루엣 — 좌 3발 + 우 3발 주익 하부 엔진 나셀]
+    drawPart([[-5.2, -7], [-29, 3], [-28, 9], [-5.2, 6]], subsysColor(sys.wingL), true);
+    drawPart([[ 5.2, -7], [ 29, 3], [ 28, 9], [ 5.2, 6]], subsysColor(sys.wingR), true);
+    drawPart([[-4.0, 15], [-16, 20], [-15, 24], [-4.0, 21]], subsysColor(sys.wingL), true);
+    drawPart([[ 4.0, 15], [ 16, 20], [ 15, 24], [ 4.0, 21]], subsysColor(sys.wingR), true);
+    drawPart([[-5.2, -14], [5.2, -14], [5.2, 22], [-5.2, 22]], subsysColor(sys.fuselage), false);
+    drawPart([[0, -26], [-5.0, -14], [5.0, -14]], subsysColor(sys.radome), false);
+    // 좌익 3발(engL) + 우익 3발(engR) 총 6개 엔진 포드!
+    for (const [ex, ey] of [[-10.5, -2], [-17.0, 0.5], [-23.2, 3.0]]) {
+      drawPart([[ex - 1.6, ey - 3.6], [ex + 1.6, ey - 3.6], [ex + 1.3, ey + 4.4], [ex - 1.3, ey + 4.4]], cEngL, false);
+    }
+    for (const [ex, ey] of [[ 10.5, -2], [ 17.0, 0.5], [ 23.2, 3.0]]) {
+      drawPart([[ex - 1.6, ey - 3.6], [ex + 1.6, ey - 3.6], [ex + 1.3, ey + 4.4], [ex - 1.3, ey + 4.4]], cEngR, false);
+    }
+  } else if (engCount === 4 && acKey === 'ac130') {
+    // [4발 터보프롭 건쉽: AC-130 전용 실루엣 — 직선 고익 + 좌 2발 / 우 2발 나셀]
+    drawPart([[-5.5, -6], [-29, -3], [-29, 3], [-5.5, 4]], subsysColor(sys.wingL), true);
+    drawPart([[ 5.5, -6], [ 29, -3], [ 29, 3], [ 5.5, 4]], subsysColor(sys.wingR), true);
+    drawPart([[-4.2, 16], [-15, 18], [-15, 22], [-4.2, 21]], subsysColor(sys.wingL), true);
+    drawPart([[ 4.2, 16], [ 15, 18], [ 15, 22], [ 4.2, 21]], subsysColor(sys.wingR), true);
+    drawPart([[-5.5, -14], [5.5, -14], [5.2, 22], [-5.2, 22]], subsysColor(sys.fuselage), false);
+    drawPart([[0, -25], [-5.2, -14], [5.2, -14]], subsysColor(sys.radome), false);
+    for (const [ex, ey] of [[-11.8, -5.5], [-20.5, -4.5]]) {
+      drawPart([[ex - 2.0, ey - 4.2], [ex + 2.0, ey - 4.2], [ex + 1.6, ey + 4.0], [ex - 1.6, ey + 4.0]], cEngL, false);
+    }
+    for (const [ex, ey] of [[ 11.8, -5.5], [ 20.5, -4.5]]) {
+      drawPart([[ex - 2.0, ey - 4.2], [ex + 2.0, ey - 4.2], [ex + 1.6, ey + 4.0], [ex - 1.6, ey + 4.0]], cEngR, false);
+    }
+  } else if (engCount === 4 && acKey === 'h20') {
+    // [4발 전익 스텔스 폭격기: H-20 전용 실루엣 — 전익기 + 4배기구]
+    drawPart([[0, -20], [-28, 8], [-18, 16], [-6, 10], [0, 14]], subsysColor(sys.wingL), true);
+    drawPart([[0, -20], [ 28, 8], [ 18, 16], [ 6, 10], [0, 14]], subsysColor(sys.wingR), true);
+    drawPart([[0, -20], [-7, -4], [-5, 12], [5, 12], [7, -4]], subsysColor(sys.fuselage), false);
+    drawPart([[0, -22], [-4.6, -12], [4.6, -12]], subsysColor(sys.radome), false);
+    for (const ex of [-9.5, -5.0]) drawPart([[ex - 1.6, 5], [ex + 1.6, 5], [ex + 1.3, 13], [ex - 1.3, 13]], cEngL, false);
+    for (const ex of [ 5.0,  9.5]) drawPart([[ex - 1.6, 5], [ex + 1.6, 5], [ex + 1.3, 13], [ex - 1.3, 13]], cEngR, false);
+  } else if (engCount === 4) {
+    // [4발 초음속 전략폭격기: B-1B Lancer 전용 실루엣 — 가변후퇴익 + 좌·우 쌍발 나셀 2쌍(총 4발)]
+    drawPart([[-4.8, -5], [-28, 6], [-26, 12], [-4.8, 7]], subsysColor(sys.wingL), true);
+    drawPart([[ 4.8, -5], [ 28, 6], [ 26, 12], [ 4.8, 7]], subsysColor(sys.wingR), true);
+    drawPart([[-3.8, 16], [-15, 21], [-14, 24], [-3.8, 21]], subsysColor(sys.wingL), true);
+    drawPart([[ 3.8, 16], [ 15, 21], [ 14, 24], [ 3.8, 21]], subsysColor(sys.wingR), true);
+    drawPart([[-4.6, -12], [4.6, -12], [4.8, 21], [-4.8, 21]], subsysColor(sys.fuselage), false);
+    drawPart([[0, -26], [-4.2, -12], [4.2, -12]], subsysColor(sys.radome), false);
+    for (const ex of [-9.6, -6.2]) drawPart([[ex - 1.4, 7], [ex + 1.4, 7], [ex + 1.1, 17], [ex - 1.1, 17]], cEngL, false);
+    for (const ex of [ 6.2,  9.6]) drawPart([[ex - 1.4, 7], [ex + 1.4, 7], [ex + 1.1, 17], [ex - 1.1, 17]], cEngR, false);
+  } else if (engCount === 3) {
+    // [3발 6세대 무미익 대형 타격기: J-36 전용 실루엣 — 다이아몬드 델타익 + 3연장 노즐!]
+    drawPart([[-5.5, -10], [-27, 10], [-18, 17], [-5.5, 13]], subsysColor(sys.wingL), true);
+    drawPart([[ 5.5, -10], [ 27, 10], [ 18, 17], [ 5.5, 13]], subsysColor(sys.wingR), true);
+    drawPart([[-6.5, -10], [6.5, -10], [7.2, 14], [-7.2, 14]], subsysColor(sys.fuselage), false);
+    drawPart([[0, -25], [-5.2, -10], [5.2, -10]], subsysColor(sys.radome), false);
+    drawPart([[-6.8, 14], [-2.8, 14], [-3.2, 23], [-6.2, 23]], cEngL, false);
+    drawPart([[-2.0, 14], [ 2.0, 14], [ 1.7, 24], [-1.7, 24]], cEngMid, false);
+    drawPart([[ 2.8, 14], [ 6.8, 14], [ 6.2, 23], [ 3.2, 23]], cEngR, false);
   } else {
-    drawPart([[-5.8, 13], [-0.8, 13], [-1.2, 24], [-5.0, 24]], subsysColor(sys.engL), false);
-    drawPart([[ 0.8, 13], [ 5.8, 13], [ 5.0, 24], [ 1.2, 24]], subsysColor(sys.engR), false);
+    // [일반 단발(1) / 쌍발(2) 전투기 실루엣]
+    // 1) 좌·우 주익 및 미익 (완파 시 아예 렌더링에서 지워 날개가 날아간 형상으로 표시!)
+    drawPart([[-5.5, -4], [-26, 7], [-24, 13], [-5.5, 9]], subsysColor(sys.wingL), true);
+    drawPart([[ 5.5, -4], [ 26, 7], [ 24, 13], [ 5.5, 9]], subsysColor(sys.wingR), true);
+    drawPart([[-4.5, 14], [-15, 21], [-14, 24], [-4.5, 20]], subsysColor(sys.wingL), true);
+    drawPart([[ 4.5, 14], [ 15, 21], [ 14, 24], [ 4.5, 20]], subsysColor(sys.wingR), true);
+
+    // 2) 중앙 동체 (Fuselage — 완파 시 검정색)
+    drawPart([[-5.5, -10], [5.5, -10], [6.2, 13], [-6.2, 13]], subsysColor(sys.fuselage), false);
+
+    // 3) 기수 레이돔 (Radome — 완파 시 검정색)
+    drawPart([[0, -25], [-4.8, -10], [4.8, -10]], subsysColor(sys.radome), false);
+
+    // 4) 좌·우 엔진 노즐 (Engines — 완파 시 검정색)
+    if (engCount === 1) {
+      drawPart([[-4.2, 13], [4.2, 13], [3.4, 24], [-3.4, 24]], cEngL, false);
+    } else {
+      drawPart([[-5.8, 13], [-0.8, 13], [-1.2, 24], [-5.0, 24]], cEngL, false);
+      drawPart([[ 0.8, 13], [ 5.8, 13], [ 5.0, 24], [ 1.2, 24]], cEngR, false);
+    }
+  }
+
+  // 다발기(3/4/6발) 엔진 수 소형 태그
+  if (engCount >= 3) {
+    ctx.fillStyle = 'rgba(140, 225, 255, 0.85)';
+    ctx.font = `700 ${Math.round(7.5 * S)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`${engCount}x ENG`, cx, cy + 30.5 * S);
   }
 
   // 5) 조종석 캐노피 (Cockpit — 수리 불가, 전방 상단 캡슐)
@@ -4071,15 +4146,17 @@ function drawTopDownDamageDoll(ctx, P, cx, cy, scale) {
   // 7) 화재 발생 부위 점멸 화염 마커
   const activeFires = (typeof getActiveFireParts === 'function') ? getActiveFireParts(P) : [];
   if (activeFires.length) {
-    const singleEng = typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P);
+    const singleEng = engCount === 1;
+    const engFirePosL = engCount === 6 ? [-17.0, 0.5] : (engCount === 4 ? (acKey === 'ac130' ? [-16.0, -5.0] : [-7.8, 12.0]) : (singleEng ? [0, 18.5] : [-3.4, 18.5]));
+    const engFirePosR = engCount === 6 ? [ 17.0, 0.5] : (engCount === 4 ? (acKey === 'ac130' ? [ 16.0, -5.0] : [ 7.8, 12.0]) : [3.4, 18.5]);
     const dollPos = {
       radome: [0, -16],
       cockpit: [0, -8],
       fuselage: [0, 1],
       wingL: [-15, 5],
       wingR: [15, 5],
-      engL: singleEng ? [0, 18.5] : [-3.4, 18.5],
-      engR: [3.4, 18.5],
+      engL: engFirePosL,
+      engR: engFirePosR,
     };
     const pulse = 0.65 + 0.35 * Math.sin((Date.now() * 0.015));
     for (const fk of activeFires) {

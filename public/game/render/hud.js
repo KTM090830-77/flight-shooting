@@ -2133,6 +2133,7 @@ function drawTopTacticalHeader(ctx, W, P) {
   const by = pipActive ? (14 + cardH + 6) : 14;
   W._pipRect = pipActive ? { x: VW - 320, y: 20, w: 300, h: 200 } : null;
   W._leftTopBottomY = pipActive ? (by + badgeH + 8) : (14 + cardH + 8);
+  W._rightTopBottomY = pipActive ? (20 + 200 + 8) : (by + badgeH + 8);
   const diffBadgeCol = { EASY: '#6cf', NORMAL: '#7dff8a', HARD: '#fa4', ACE: '#ff5a5a', APEX: '#e066ff', OMEGA: '#ff3399' }[DIFF.name] || '#7dff8a';
   drawChamferBox(ctx, bx, by, badgeW, badgeH, 'rgba(6, 18, 14, 0.78)', DIFF.omegaAi ? 'rgba(255, 51, 153, 0.65)' : 'rgba(125, 255, 138, 0.45)', 7, 1.4);
   const diffTag = DIFF.omegaAi
@@ -5017,8 +5018,9 @@ function drawMpLogisticsAndAwacsHud(ctx, W) {
     if (tags.length) {
       const txtStr = tags.join('  |  ');
       const bw = Math.min(VW - 40, Math.max(240, txtStr.length * 7.4 + 26));
-      drawChamferBox(ctx, VW - bw - 14, 52, bw, 22, em.flir && em.isNight ? 'rgba(8,32,22,0.82)' : 'rgba(10,18,28,0.72)', em.flir && em.isNight ? '#54f0a0' : 'rgba(120,200,255,0.45)', 5, 1);
-      txtFit(ctx, txtStr, VW - 14 - bw / 2, 67, bw - 14, em.flir && em.isNight ? '#8dffbe' : '#bfe6ff', 'center', 10, 8);
+      const envY = Math.max(52, W._rightTopBottomY || 92);
+      drawChamferBox(ctx, VW - bw - 14, envY, bw, 22, em.flir && em.isNight ? 'rgba(8,32,22,0.82)' : 'rgba(10,18,28,0.72)', em.flir && em.isNight ? '#54f0a0' : 'rgba(120,200,255,0.45)', 5, 1);
+      txtFit(ctx, txtStr, VW - 14 - bw / 2, envY + 15, bw - 14, em.flir && em.isNight ? '#8dffbe' : '#bfe6ff', 'center', 10, 8);
     }
   }
   if (!W.isMultiplayer) { ctx.restore(); return; }

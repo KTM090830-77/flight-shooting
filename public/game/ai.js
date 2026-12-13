@@ -6415,22 +6415,29 @@ function beginMission55Transition(W, killedAceKey) {
   W.radioQueue = [];
   W.radioCur = null;
 
-  // M6 -> M6.5 긴급 공중 재보급·응급 복구 완충: 연료·탄약·기만체 100% 보충, 기체 내구도 최소 75% 회복
+  // M6 -> M6.5 긴급 공중 재보급·완전 복구: 연료·탄약·기만체·기체 내구도 및 모든 서브시스템(레이더/FCS/엔진/주익/동체/화재) 100% 복구!
   P.fuel = P.ac.fuelLb;
   if (P.extFuelMax > 0) P.extFuel = P.extFuelMax;
-  P.hp = Math.max(P.hp, Math.ceil(P.ac.hp * 0.75));
+  P.hp = P.ac.hp;
   if (P.subsys) {
-    for (const sk of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR']) {
+    for (const sk of ['cockpit', 'computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR']) {
       const sb = P.subsys[sk];
       if (!sb) continue;
       sb.dead = false;
-      if (sb.ratio > 0.25) {
-        sb.ratio = 0.25;
-        sb.dmg = (sb.maxDmg || 100) * 0.25;
-        sb.sev = Math.min(sb.sev || 0, 1);
-      }
+      sb.ratio = 0;
+      sb.dmg = 0;
+      sb.sev = 0;
     }
+    P.subsys.fires = {};
   }
+  P.engFuelCut = { L: false, R: false };
+  P.engExtinguished = { L: false, R: false };
+  P.engExploded = { L: false, R: false };
+  P.engFireSec = { L: 0, R: 0 };
+  P.engThermalDmg = { L: null, R: null };
+  P.engSpoolT = { L: 0, R: 0 };
+  P.engVibAmp = 0;
+  P.fireFuelBurnLbPerSec = 0;
   const refList = typeof loadoutsOf === 'function' ? loadoutsOf(P.ac, 6) : null;
   const refL = P.customLoadout || (refList && refList[clamp(P.loadoutIdx || 0, 0, Math.max(0, refList.length - 1))]);
   if (refL && typeof loadoutStores === 'function' && P.st) {
@@ -6454,7 +6461,7 @@ function beginMission55Transition(W, killedAceKey) {
     saveCheckpoint(W, 'X-40 긴급 요격 (기지 30km 복귀)', { resupplyOnLoad: true, persistent: true });
   }
   call(W, 'EMERGENCY RESUPPLY COMPLETE — FLY 30KM SOUTH TO BASE!', '#ff3a3a');
-  msg(W, '긴급 공중 재보급·응급 복구 완료(연료·탄약·기만체 100% · 내구도 75%+)! 기지 상공에 미확인 실험기(X-40) 포착 — 남쪽 기지(30km)로 복귀하라!', 9);
+  msg(W, '긴급 공중 재보급·완전 복구 완료(연료·탄약·기만체·내구도·부위 100%)! 기지 상공에 미확인 실험기(X-40) 포착 — 남쪽 기지(30km)로 복귀하라!', 9);
 }
 
 // 기지 상공(30km 지점) 도달 및 등장 컷신 완료 시: 대공 무장 세팅 강제 변경 + 연료 만재 재보급 + 보스 스폰!
@@ -6491,6 +6498,25 @@ function applyMission55ResupplyAndSpawn(W) {
   P.wsel = P.st.aim120 > 0 ? 2 : P.st.aim7 > 0 ? 3 : 1;
   P.hp = Math.max(P.hp, P.ac.hp);
   P.fuel = P.ac.fuelLb;
+  if (P.subsys) {
+    for (const sk of ['cockpit', 'computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR']) {
+      const sb = P.subsys[sk];
+      if (!sb) continue;
+      sb.dead = false;
+      sb.ratio = 0;
+      sb.dmg = 0;
+      sb.sev = 0;
+    }
+    P.subsys.fires = {};
+  }
+  P.engFuelCut = { L: false, R: false };
+  P.engExtinguished = { L: false, R: false };
+  P.engExploded = { L: false, R: false };
+  P.engFireSec = { L: 0, R: 0 };
+  P.engThermalDmg = { L: null, R: null };
+  P.engSpoolT = { L: 0, R: 0 };
+  P.engVibAmp = 0;
+  P.fireFuelBurnLbPerSec = 0;
   P.regenT = -1;
   if (P.cmReady) P.cmReady.fill(0);
   if (P.dircmReady) P.dircmReady.fill(0);
