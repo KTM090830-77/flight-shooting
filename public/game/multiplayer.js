@@ -954,6 +954,35 @@
     w.mpMapRevealT = conquestMeta ? 6.5 : 0;
     w.mpAsmState = { active: false, eligible: false, targetPos: null, progress: 0 };
     w.mpDfmState = { active: false, tgt: null, holdT: 0, dist: 0, offDeg: 0 };
+    // 멀티플레이 공중급유기 (TEXACO-1 / KC-135·Il-78): 아군 후방 공역 선회, 충돌 시 양 기체 추락 후 45초 뒤 재등장
+    const mySign = (w.mpTeam || 'BLUE') === 'BLUE' ? 1 : -1;
+    w.mpTanker = {
+      id: 'TANKER_1',
+      name: (w.mpTeam === 'RED') ? 'IL-78 MIDAS (SHELL-1)' : 'KC-135R (TEXACO-1)',
+      alive: true,
+      respawnT: 0,
+      orbitCenter: [0, 4200, mySign * 14500],
+      orbitR: 4200,
+      orbitAng: 0,
+      spd: 195,
+      pos: [4200, 4200, mySign * 14500],
+      vel: [0, 0, -195],
+      f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0],
+      radius: 34,
+      isTanker: true,
+      isFriendly: true,
+    };
+    w.mpRefuelState = { active: false, pct: 100, dist: 9999 };
+    w.mpRunwayRearmT = 0;
+    w.mpRunwayRearmDone = false;
+    // 공방전 AWACS 지휘관 상태 및 4종 스킬 쿨다운
+    w.mpIsAwacs = !!MP_STATE.isAwacs;
+    w.mpAwacsCd = { hvt: 0, resupply: 0, dlBoost: 0 };
+    w.mpAwacs = {
+      BLUE: { deployed: false, alive: false, hp: 450, hpMax: 450, t: 0, pos: [0, 5800, 11000], vel: [185, 0, 0], f: [1, 0, 0], r: [0, 0, 1], u: [0, 1, 0], orbitAng: 0 },
+      RED:  { deployed: false, alive: false, hp: 450, hpMax: 450, t: 0, pos: [0, 5800, -11000], vel: [-185, 0, 0], f: [-1, 0, 0], r: [0, 0, -1], u: [0, 1, 0], orbitAng: Math.PI },
+    };
+    w.mpDirectOrder = null;
     w.mpPeers = new Map();
     w.mpKillFeed = [];
     w.mpRespawnT = 0;
@@ -1576,6 +1605,24 @@
         break;
       }
 
+      case 'awacs:role': {
+        const W = getActiveWorld();
+        if (msg.peerId === MP_STATE.peerId) {
+          MP_STATE.isAwacs = !!msg.enabled;
+          if (W) W.mpIsAwacs = !!msg.enabled;
+        }
+        if (W && typeof call === 'function') {
+          call(W, `📡 ${msg.callsign || 'PILOT'} (${msg.team}) AWACS 지휘관 ${msg.enabled ? '취임' : '해제'}`, '#58e8ff');
+        }
+        break;
+      }
+
+      case 'awacs:skill': {
+        const W = getActiveWorld();
+        if (W && W.isMultiplayer) applyAwacsSkillEvent(W, msg);
+        break;
+      }
+
       case 'player:respawn': {
         const W = getActiveWorld();
         if (!W || !W.isMultiplayer) return;
@@ -1796,6 +1843,268 @@
         }
       }
     }
+    // 4) 멀티플레이 공중급유기 랑데부·충돌·리스폰 + 레이더 사이트 활주로 재무장/재급유 + 공방전 AWACS 스킬/전개 스텝
+    stepMpTankerAndRunway(W, dt);
+    stepMpAwacs(W, dt);
+  }
+
+  function refillAllPlayerWeapons(W, P) {
+    if (!P || !P.ac) return;
+    const baseL = (P.loadout) || (P.ac.loadouts && P.ac.loadouts[P.loadoutIdx || 0]) || (P.ac.loadouts && P.ac.loadouts[0]);
+    if (baseL && typeof loadoutStores === 'function') {
+      P.st = loadoutStores(P.ac, baseL);
+    } else if (P.st) {
+      if (P.st.aim9 != null) P.st.aim9 = Math.max(P.st.aim9, 4);
+      if (P.st.aim120 != null) P.st.aim120 = Math.max(P.st.aim120, 4);
+      if (P.st.gun != null) P.st.gun = Math.max(P.st.gun, 500);
+      if (P.st.cm != null) P.st.cm = Math.max(P.st.cm, 30);
+    }
+    if (P.ac.fuelLb) {
+      const capMul = (typeof getNationDoctrine === 'function') ? (getNationDoctrine(P.ac.key).fuelCapMul || 1) : 1;
+      P.fuel = Math.round(P.ac.fuelLb * capMul);
+    }
+    if (P.hasDropTank && P.extFuelMax > 0) P.extFuel = P.extFuelMax;
+  }
+
+  function stepMpTankerAndRunway(W, dt) {
+    const P = W.player;
+    const tk = W.mpTanker;
+    const doc = (typeof getNationDoctrine === 'function' && P && P.ac) ? getNationDoctrine(P.ac.key) : null;
+    const resupMul = (doc && doc.resupplySpeedMul) ? doc.resupplySpeedMul : 1.0;
+
+    if (tk) {
+      if (!tk.alive) {
+        tk.respawnT = Math.max(0, (tk.respawnT || 0) - dt);
+        W.mpRefuelState = { active: false, pct: 0, dist: 9999 };
+        if (tk.respawnT <= 0) {
+          tk.alive = true;
+          tk.orbitAng = 0;
+          if (typeof call === 'function') call(W, `⛽ 공중급유기 ${tk.name} 공역 복귀!`, '#54f0a0');
+          if (typeof msg === 'function') msg(W, `공중급유기(${tk.name})가 아군 후방 공역(고도 4.2km)에 재진입했습니다.`, 3.5);
+        }
+      } else {
+        tk.orbitAng = (tk.orbitAng || 0) + (tk.spd / tk.orbitR) * dt;
+        const c = tk.orbitCenter;
+        const nx = c[0] + Math.cos(tk.orbitAng) * tk.orbitR;
+        const nz = c[2] + Math.sin(tk.orbitAng) * tk.orbitR;
+        const vx = -Math.sin(tk.orbitAng) * tk.spd;
+        const vz = Math.cos(tk.orbitAng) * tk.spd;
+        tk.pos = [nx, c[1], nz];
+        tk.vel = [vx, 0, vz];
+        tk.f = V.norm(tk.vel);
+        tk.r = V.norm(V.cross([0, 1, 0], tk.f)) || [1, 0, 0];
+        tk.u = V.cross(tk.f, tk.r);
+
+        if (P && P.alive && !P.onGround) {
+          const dCore = V.dist(P.pos, tk.pos);
+          const boomPt = [tk.pos[0] - tk.f[0] * 58, tk.pos[1] - 14, tk.pos[2] - tk.f[2] * 58];
+          const dBoom = V.dist(P.pos, boomPt);
+          const pSpd = V.len(P.vel || ZERO);
+          if (dCore < 38) {
+            tk.alive = false;
+            tk.respawnT = 45.0;
+            if (W.fx) {
+              W.fx.push({ type: 'boom', pos: tk.pos.slice(), t: 2.2, big: true });
+              W.fx.push({ type: 'boom', pos: P.pos.slice(), t: 1.8, big: true });
+            }
+            P.hp = 0;
+            P.alive = false;
+            if (typeof call === 'function') call(W, '💥 공중급유기 충돌 — 양 기체 추락!', '#ff3a3a');
+            if (typeof msg === 'function') msg(W, '공중급유기와 충돌하여 양 기체 모두 추락했습니다! (급유기 45초 후 재출격)', 4.5);
+          } else if (dBoom < 118 && Math.abs(pSpd - tk.spd) < 75) {
+            const capMul = (doc && doc.fuelCapMul) ? doc.fuelCapMul : 1.0;
+            const maxFuel = Math.round((P.ac.fuelLb || 10000) * capMul);
+            const rate = 640 * resupMul * dt;
+            if (P.fuel < maxFuel) {
+              P.fuel = Math.min(maxFuel, P.fuel + rate);
+            } else if (P.hasDropTank && P.extFuelMax > 0 && P.extFuel < P.extFuelMax) {
+              P.extFuel = Math.min(P.extFuelMax, (P.extFuel || 0) + rate);
+            }
+            const pct = Math.round((P.fuel / Math.max(1, maxFuel)) * 100);
+            W.mpRefuelState = { active: true, pct, dist: Math.round(dBoom) };
+            if (pct >= 100 && !W._mpTankerFullNotified) {
+              W._mpTankerFullNotified = true;
+              if (typeof call === 'function') call(W, '⛽ 공중급유 완료 (FUEL 100%)', '#54f0a0');
+            }
+          } else {
+            W.mpRefuelState = { active: false, pct: 0, dist: Math.round(dBoom) };
+            if (dBoom > 220) W._mpTankerFullNotified = false;
+          }
+        }
+      }
+    }
+
+    const cq = W.mpMatch && W.mpMatch.conquest;
+    if (P && P.alive && cq && !cq.isNaval && cq.radarSite && cq.radarSite.enabled !== false) {
+      const rs = cq.radarSite;
+      const myTeam = W.mpTeam || 'BLUE';
+      const agl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
+      const spd = V.len(P.vel || ZERO);
+      const onStrip = (P.onGround || (agl < 16 && spd < 88)) && Math.abs(P.pos[0] - 550) < 95 && Math.abs(P.pos[2]) < 920;
+      if (onStrip && (rs.owner === myTeam || rs.owner === 'NEUTRAL')) {
+        if (!W.mpRunwayRearmDone) {
+          W.mpRunwayRearmT = (W.mpRunwayRearmT || 0) + dt * resupMul;
+          if (W.mpRunwayRearmT >= 3.5) {
+            W.mpRunwayRearmDone = true;
+            refillAllPlayerWeapons(W, P);
+            P.hp = Math.round((P.ac.hp || 100) * ((doc && doc.hullMul) || 1));
+            if (typeof resetAirSubsystems === 'function') resetAirSubsystems(P);
+            if (typeof call === 'function') call(W, '🛠 레이더 사이트 활주로 재무장 · 재급유 완료!', '#54f0a0');
+            if (typeof msg === 'function') msg(W, '전진 활주로 보급 완료! 전 무장·연료·기체 내구도가 100% 복구되었습니다.', 3.8);
+          }
+        }
+      } else {
+        W.mpRunwayRearmT = 0;
+        if (agl > 40) W.mpRunwayRearmDone = false;
+      }
+    }
+  }
+
+  function applyAwacsSkillEvent(W, ev) {
+    if (!W || !ev || !ev.skill) return;
+    const myTeam = W.mpTeam || 'BLUE';
+    const sameTeam = ev.team === myTeam;
+    const P = W.player;
+
+    if (ev.skill === 'HVT') {
+      const tgt = (W.escorts || []).find((e) => e.alive && (String(e.id) === String(ev.targetId) || (e.peerId && e.peerId === ev.targetId)));
+      if (tgt && sameTeam) {
+        tgt.mpHvtUntil = W.t + 30.0;
+        if (typeof call === 'function') call(W, `★ AWACS 고가치 목표(HVT) 지정: ${tgt.callsign || tgt.code || 'HOSTILE'} (30초)`, '#ffeb3b');
+        if (typeof msg === 'function') msg(W, 'AWACS가 고가치 목표(HVT)를 지정했습니다! 30초 내 격추 시 보너스 포인트 지급!', 3.8);
+      }
+    } else if (ev.skill === 'RESUPPLY') {
+      if (sameTeam && P && P.alive) {
+        refillAllPlayerWeapons(W, P);
+        if (typeof call === 'function') call(W, '📦 AWACS 긴급 무장 재보급 — 전 아군 무장 100% 복구!', '#54f0a0');
+        if (typeof msg === 'function') msg(W, 'AWACS 무장 재보급 스킬 발동! 모든 미사일·폭탄·기총·기만체가 즉시 재보급되었습니다.', 3.8);
+      }
+    } else if (ev.skill === 'DIRECT_ORDER') {
+      if (sameTeam) {
+        W.mpDirectOrder = { text: ev.orderText || '목표 지점 요격 기동!', targetName: ev.targetName || 'ALL', t: W.t + 10.0 };
+        if (typeof call === 'function') call(W, `⚡ AWACS 직접 지령 [${ev.targetName || '편대'}]: ${ev.orderText || '목표 요격!'}`, '#58e8ff');
+      }
+    } else if (ev.skill === 'DL_BOOST') {
+      if (!W.mpAwacs) return;
+      const aw = W.mpAwacs[ev.team];
+      if (!aw) return;
+      const sign = ev.team === 'BLUE' ? 1 : -1;
+      aw.deployed = true;
+      aw.alive = true;
+      aw.hp = aw.hpMax || 450;
+      aw.t = 60.0;
+      aw.pos = [0, 5800, sign * 11000];
+      if (sameTeam) {
+        if (typeof call === 'function') call(W, '📡 아군 AWACS 전장 직접 투입! (초강력 ESM · 정밀 DL 60초 — 호위 필수!)', '#38f2ff');
+      } else {
+        const enemyAwacsEnt = mkAc('bomber', aw.pos.slice(), [185, 0, 0], {
+          side: 1, hp: 450, hpMax: 450, code: 'awacs', callsign: `${ev.team} AWACS [HVT]`,
+          isAwacs: true, isMpBot: true, mpAwacsTeam: ev.team, mpHvtUntil: W.t + 65.0,
+          scale: [2.8, 2.2, 3.0], col: [95, 115, 140],
+        });
+        W.escorts.push(enemyAwacsEnt);
+        aw.entRef = enemyAwacsEnt;
+        if (typeof call === 'function') call(W, `★ 경보! 적 ${ev.team} AWACS 전장 진입 — 자동 고가치 표적(HVT) 지정!`, '#ffeb3b');
+      }
+    }
+  }
+
+  function stepMpAwacs(W, dt) {
+    if (!W.mpAwacsCd) W.mpAwacsCd = { hvt: 0, resupply: 0, dlBoost: 0 };
+    W.mpAwacsCd.hvt = Math.max(0, W.mpAwacsCd.hvt - dt);
+    W.mpAwacsCd.resupply = Math.max(0, W.mpAwacsCd.resupply - dt);
+    W.mpAwacsCd.dlBoost = Math.max(0, W.mpAwacsCd.dlBoost - dt);
+    if (W.mpDirectOrder && W.t > W.mpDirectOrder.t) W.mpDirectOrder = null;
+
+    const myTeam = W.mpTeam || 'BLUE';
+    if (W.mpAwacs) {
+      for (const side of ['BLUE', 'RED']) {
+        const aw = W.mpAwacs[side];
+        if (!aw || !aw.deployed || !aw.alive) continue;
+        aw.t = Math.max(0, aw.t - dt);
+        aw.orbitAng = (aw.orbitAng || 0) + (185 / 5500) * dt;
+        const sign = side === 'BLUE' ? 1 : -1;
+        aw.pos = [Math.cos(aw.orbitAng) * 5500, 5800, sign * 11000 + Math.sin(aw.orbitAng) * 3200];
+        aw.vel = [-Math.sin(aw.orbitAng) * 185, 0, Math.cos(aw.orbitAng) * 185];
+        aw.f = V.norm(aw.vel);
+        aw.r = V.norm(V.cross([0, 1, 0], aw.f)) || [1, 0, 0];
+        aw.u = V.cross(aw.f, aw.r);
+        if (aw.entRef) {
+          if (!aw.entRef.alive) {
+            aw.alive = false;
+            aw.deployed = false;
+            if (typeof call === 'function') call(W, `💥 ${side} AWACS [HVT] 격추! +500pt 보너스!`, '#ffeb3b');
+            continue;
+          }
+          aw.entRef.pos = aw.pos.slice();
+          aw.entRef.vel = aw.vel.slice();
+          aw.entRef.f = aw.f.slice();
+          aw.entRef.r = aw.r.slice();
+          aw.entRef.u = aw.u.slice();
+        }
+        if (aw.t <= 0) {
+          aw.deployed = false;
+          aw.alive = false;
+          if (aw.entRef) aw.entRef.alive = false;
+          if (side === myTeam && typeof call === 'function') call(W, '📡 아군 AWACS 안전 공역으로 이탈 완료', '#9db4c0');
+        }
+      }
+      const myAw = W.mpAwacs[myTeam];
+      if (myAw && myAw.deployed && myAw.alive && W.player) {
+        W.player._ewTwsPenMul = Math.min(W.player._ewTwsPenMul || 1.0, 0.30);
+      }
+    }
+  }
+
+  function triggerAwacsSkillLocal(skillKey) {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') return;
+    if (!W.mpIsAwacs) {
+      if (typeof msg === 'function') msg(W, 'AWACS 지휘관 전용 스킬입니다 ([F5]로 AWACS 지휘관 전환 가능).', 2.4);
+      return;
+    }
+    const cd = W.mpAwacsCd || (W.mpAwacsCd = { hvt: 0, resupply: 0, dlBoost: 0 });
+    const myTeam = W.mpTeam || 'BLUE';
+    let payload = { type: 'awacs:skill', skill: skillKey, team: myTeam };
+
+    if (skillKey === 'HVT') {
+      if (cd.hvt > 0) { if (typeof msg === 'function') msg(W, `고가치 목표 설정 쿨다운: ${Math.ceil(cd.hvt)}초`, 1.8); return; }
+      const P = W.player;
+      const aliveEnemies = (W.escorts || []).filter((e) => e.alive);
+      if (!aliveEnemies.length) { if (typeof msg === 'function') msg(W, '지정할 적기가 없습니다.', 1.8); return; }
+      let pick = (P && P.radar && P.radar.tgt != null) ? aliveEnemies.find((e) => e.id === P.radar.tgt) : null;
+      if (!pick) pick = aliveEnemies.sort((a, b) => V.dist(a.pos, P.pos) - V.dist(b.pos, P.pos))[0];
+      cd.hvt = 45.0;
+      payload.targetId = pick.peerId || pick.id;
+      payload.targetName = pick.callsign || pick.code || 'HOSTILE';
+    } else if (skillKey === 'RESUPPLY') {
+      if (cd.resupply > 0) { if (typeof msg === 'function') msg(W, `무장 재보급 쿨다운: ${Math.ceil(cd.resupply)}초`, 1.8); return; }
+      cd.resupply = 120.0;
+    } else if (skillKey === 'DIRECT_ORDER') {
+      const allies = [...(W.allies || [])].filter((a) => a.alive);
+      W._awacsOrderIdx = ((W._awacsOrderIdx || 0) + 1) % Math.max(1, allies.length + 1);
+      const targetAlly = allies[W._awacsOrderIdx - 1] || null;
+      payload.targetName = targetAlly ? (targetAlly.callsign || targetAlly.code || 'ALLY') : '전 아군 편대';
+      payload.orderText = '중앙 레이더 공역 장악 및 적 HVT 집중 요격!';
+    } else if (skillKey === 'DL_BOOST') {
+      if (cd.dlBoost > 0) { if (typeof msg === 'function') msg(W, `DL 강화 쿨다운: ${Math.ceil(cd.dlBoost)}초`, 1.8); return; }
+      cd.dlBoost = 90.0;
+    } else {
+      return;
+    }
+
+    if (MP_STATE.connected) sendWs(payload);
+    applyAwacsSkillEvent(W, payload);
+  }
+
+  function toggleAwacsRoleLocal() {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') return;
+    const next = !W.mpIsAwacs;
+    W.mpIsAwacs = next;
+    MP_STATE.isAwacs = next;
+    if (MP_STATE.connected) sendWs({ type: 'awacs:role', enabled: next });
+    if (typeof call === 'function') call(W, next ? '📡 AWACS 지휘관 모드 활성! [F1]HVT [F2]재보급 [F3]직접명령 [F4]DL강화' : '✈ 일반 전투기 파일럿 모드 복귀', '#58e8ff');
   }
 
   // Expose network combat hooks used by sim.js
@@ -1805,6 +2114,8 @@
     isRespawnOverlayOpen: () => MP_STATE.respawnOpen,
     getState: () => MP_STATE,
     step: stepMultiplayerClient,
+    toggleAwacsRole: toggleAwacsRoleLocal,
+    triggerAwacsSkill: triggerAwacsSkillLocal,
     sendWeaponFire(payload) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;
       MP_STATE.eventSeq++;

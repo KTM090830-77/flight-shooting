@@ -17,6 +17,40 @@ function vSpeeds(p) {
 
 function msg(W, text, dur) { W.msgs.push({ text, t: dur || 4 }); if (W.msgs.length > 5) W.msgs.shift(); }
 
+// 야간 · 고도 · 기상 통합 전투 페널티/보너스 계산기 (전 시스템 공용)
+function getEnvCombatModifiers(W, p) {
+  const env = (W && W.env) || { clockMin: 14 * 60 + 30, weather: 'CLEAR' };
+  const clockMin = typeof env.clockMin === 'number' ? env.clockMin : 14 * 60 + 30;
+  const isNight = clockMin < 5 * 60 + 30 || clockMin >= 20 * 60;
+  const isDusk = !isNight && (clockMin < 7 * 60 || clockMin >= 18 * 60);
+  const wx = env.weather || 'CLEAR';
+  const alt = (p && p.pos) ? p.pos[1] : 3000;
+
+  let radarMul = 1.0, irMul = 1.0, fuelMul = 1.0, dragMul = 1.0, turnMul = 1.0, turb = 0;
+  if (alt > 6500) {
+    const hi = clamp((alt - 6500) / 5500, 0, 1);
+    fuelMul *= (1 - 0.22 * hi);
+    radarMul *= (1 + 0.14 * hi);
+  } else if (alt < 1800) {
+    const lo = clamp((1800 - alt) / 1600, 0, 1);
+    fuelMul *= (1 + 0.16 * lo);
+    turnMul *= (1 + 0.06 * lo);
+  }
+  if (isNight) irMul *= 1.28;
+  else if (isDusk) irMul *= 1.10;
+  if (wx === 'STORM' || wx === 'RAIN') {
+    radarMul *= 0.78;
+    irMul *= 0.70;
+    dragMul *= 1.06;
+    turb = wx === 'STORM' ? 1.0 : 0.45;
+  } else if (wx === 'CLOUDY' || wx === 'OVERCAST') {
+    radarMul *= 0.94;
+    irMul *= 0.88;
+    turb = 0.15;
+  }
+  return { isNight, isDusk, weather: wx, alt, radarMul, irMul, fuelMul, dragMul, turnMul, turb };
+}
+
 function mkAc(kind, pos, vel, extra) {
   const f = V.norm(vel), r = V.norm(V.cross([0, 1, 0], f)), u = V.cross(f, r);
   const ac = Object.assign({ id: ++_id, kind, pos, vel, f, r, u, alive: true, hp: 100, t: 0, heat: 1, ab: false, abToggle: false, radius: 6, acc: [0, 0, 0] }, extra);
@@ -234,7 +268,7 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     agmKind: L.agmKind || null, slot1: L.aim9Type ? ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim9Type === 'mica_ir' && micaIrNgUnlocked()) ? 'mica_ir_ng' : L.aim9Type) : null,
     slot2: typeof resolveSlot2Key === 'function' ? resolveSlot2Key(ac, L) : (L.aim120Type ? (L.aim120Type === 'mica_em' && micaEmNgUnlocked() ? 'mica_em_ng' : L.aim120Type) : (L.aim120 > 0 && aim120dUnlocked() ? 'aim120d' : null)),
     slot3: L.aim7Type || ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim7 > 0 && aim7pUnlocked()) ? 'aim7p' : null),   // agmKind: 6번 슬롯 무장(kab500), slot3: 3번 슬롯 무장(r37)
-    side: 0, hp: ac.hp, thr: air ? 0.8 : 0, fuel: ac.fuelLb, gear: !air, fcs: true, brake: false, onGround: !air,
+    side: 0, hp: Math.round(ac.hp * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).hullMul : 1) || 1)), thr: air ? 0.8 : 0, fuel: Math.round(ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1)), gear: !air, fcs: true, brake: false, onGround: !air,
     w: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm || L.vikhr || L.slamer) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus) ? 7 : (L.bombs || L.sdb || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13 || L.rockets) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : (L.aim120 > 0 ? 2 : L.aim7 > 0 ? 3 : L.aim9 > 0 ? 1 : 4), regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
     bombType: L.bomb || null, bombArms: (L.bombArms || []).slice().sort((a, b) => b - a), bombSide: 1,
     gunAcc: 0, side9: 1, lastSrc: '', radar: { mode: 'RWS', tgt: null, tracks: {}, timer: 0, sttSet: [] }, irLockT: 0, irLockPrev: null,
@@ -2587,14 +2621,19 @@ function stepPlayer(W, p, inp, dt) {
   const g6SupBlend = clamp((M - 0.90) / 0.55, 0, 1);
   const g6ThrustMul = g6m ? ((g6m.thrustMul || 1.0) * (1 + ((g6m.supThrustMul || 1.0) - 1) * g6SupBlend)) : 1.0;
   const g6BurnMul = g6m ? (g6m.burnMul || 1.0) : 1.0;
+  const docPhys = (typeof getNationDoctrine === 'function' && ac) ? getNationDoctrine(ac.key) : null;
+  const docThrustMul = (docPhys && docPhys.accelMul) ? docPhys.accelMul : 1.0;
+  const docFuelMul = (docPhys && docPhys.fuelBurnMul) ? docPhys.fuelBurnMul : 1.0;
+  const envPhys = getEnvCombatModifiers(W, p);
+  const envFuelMul = envPhys.fuelMul;
   if (p.fuel > 0 && engMul > 0.001) {
-    // Dry/Wet 기준 추력 및 연료 소모율 각각 계산 후 좌·우 엔진별 독립 합산 (정상 기체는 기존과 100% 동일)
+    // Dry/Wet 기준 추력 및 연료 소모율 각각 계산 후 좌·우 엔진별 독립 합산
     const ramDry = isSc
       ? (1 + 0.50 * clamp(M - 0.4, 0, 1.3))
       : (1 + 0.22 * clamp(M - 0.4, 0, 0.50)) * clamp(1 - 3.5 * Math.max(0, M - 0.92), 0.15, 1);
     const dfDry = altFactor * ramDry;
-    const dryFullT = ac.dryN * (0.04 + 0.96 * t) * dfDry * g6ThrustMul;
-    const dryFullBurn = ac.burnDry * (0.12 + 0.88 * t) * g6BurnMul;
+    const dryFullT = ac.dryN * (0.04 + 0.96 * t) * dfDry * g6ThrustMul * docThrustMul;
+    const dryFullBurn = ac.burnDry * (0.12 + 0.88 * t) * g6BurnMul * docFuelMul * envFuelMul;
 
     let wetFullT = dryFullT, wetFullBurn = dryFullBurn;
     if (p.ab) {
@@ -2604,8 +2643,9 @@ function stepPlayer(W, p, inp, dt) {
       const baseDryAt50 = ac.dryN * (0.04 + 0.96 * 0.5) * dfWet;
       const wetMin = Math.max(baseDryAt50 * 1.25, ac.wetN * 0.76 * dfWet);
       const wetMax = ac.wetN * dfWet;
-      wetFullT = (wetMin + (wetMax - wetMin) * abFrac) * g6ThrustMul;
-      wetFullBurn = ac.burnDry * ac.abMul * (0.75 + 0.25 * abFrac) * g6BurnMul;
+      wetFullT = (wetMin + (wetMax - wetMin) * abFrac) * g6ThrustMul * docThrustMul;
+      // 애프터버너 연료 페널티 대폭 강화 (×2.40): 상시 AB 억제 및 공중급유·보조연료탱크·순항 관리 중요도 상승
+      wetFullBurn = ac.burnDry * ac.abMul * 2.40 * (0.75 + 0.25 * abFrac) * g6BurnMul * docFuelMul * envFuelMul;
     }
 
     if (singleEng) {

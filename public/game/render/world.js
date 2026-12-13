@@ -862,8 +862,63 @@ function drawWorld(ctx, W) {
     ctx.fillStyle = '#89a'; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.ellipse(s[0], s[1], 6, 2.5, jo.t * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   });
-  for (const e of W.escorts) if (e.alive && inCamFrustum(e.pos, 110) && isTargetVisibleFromPos(CAM.pos, e.pos, 4)) add(e.pos, () => (e.ace && ACES[e.ace]) ? drawEnemy(ctx, e, ACES[e.ace].col, [1, 1, 1], MODELS[e.ace]) : e.isSubRafale ? drawEnemy(ctx, e, [122, 136, 152], [1, 1, 1], MODELS.rafale) : e.isM6Uav ? drawEnemy(ctx, e, e.uavRole === 'SHIELD' ? [85, 110, 135] : [62, 70, 84], [1, 1, 1], MODELS.mq101) : drawEnemy(ctx, e, [175, 85, 70], [1, 1, 1], (e.model && MODELS[e.model]) ? MODELS[e.model] : (ENEMY_TYPES[e.code] ? MODELS[ENEMY_TYPES[e.code].model] : undefined)));
+  for (const e of W.escorts) if (e.alive && inCamFrustum(e.pos, 110) && isTargetVisibleFromPos(CAM.pos, e.pos, 4) && (typeof isAirTargetSpotted !== 'function' || isAirTargetSpotted(W, P, e))) add(e.pos, () => (e.ace && ACES[e.ace]) ? drawEnemy(ctx, e, ACES[e.ace].col, [1, 1, 1], MODELS[e.ace]) : e.isSubRafale ? drawEnemy(ctx, e, [122, 136, 152], [1, 1, 1], MODELS.rafale) : e.isM6Uav ? drawEnemy(ctx, e, e.uavRole === 'SHIELD' ? [85, 110, 135] : [62, 70, 84], [1, 1, 1], MODELS.mq101) : drawEnemy(ctx, e, [175, 85, 70], [1, 1, 1], (e.model && MODELS[e.model]) ? MODELS[e.model] : (ENEMY_TYPES[e.code] ? MODELS[ENEMY_TYPES[e.code].model] : undefined)));
   for (const a of W.allies || []) if (inCamFrustum(a.pos, 110) && isTargetVisibleFromPos(CAM.pos, a.pos, 8)) add(a.pos, () => drawAlly(ctx, a));
+  // 멀티플레이 공중급유기(Tanker) 3D 렌더링 + 급유 붐/바스켓 가이드 링
+  if (W.isMultiplayer && W.mpTanker && W.mpTanker.alive && inCamFrustum(W.mpTanker.pos, 260)) {
+    const tk = W.mpTanker;
+    add(tk.pos, () => {
+      drawEnemy(ctx, tk, [120, 148, 178], [2.6, 2.0, 2.8], MODELS.tu160 || undefined);
+      const boomPt = [tk.pos[0] - tk.f[0] * 58, tk.pos[1] - 14, tk.pos[2] - tk.f[2] * 58];
+      const spT = proj(tk.pos), spB = proj(boomPt);
+      if (spT && spB) {
+        ctx.save();
+        ctx.strokeStyle = '#54f0a0'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(spT[0], spT[1]); ctx.lineTo(spB[0], spB[1]); ctx.stroke();
+        const dP = P && P.alive ? V.dist(P.pos, boomPt) : 9999;
+        if (dP < 4200) {
+          ctx.strokeStyle = (W.mpRefuelState && W.mpRefuelState.active) ? '#54f0a0' : 'rgba(84,240,160,0.75)';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(spB[0], spB[1], Math.max(8, Math.min(28, 12000 / Math.max(120, dP))), 0, Math.PI * 2); ctx.stroke();
+          txt(ctx, `⛽ ${tk.name} (${(dP / 1000).toFixed(1)}km)`, spT[0], spT[1] - 24, '#54f0a0', 'center', 11);
+        }
+        ctx.restore();
+      }
+    });
+  }
+  // 멀티플레이 전장 투입 아군 AWACS 3D 렌더링
+  const _myAw = W.isMultiplayer && W.mpAwacs && W.mpAwacs[W.mpTeam || 'BLUE'];
+  if (_myAw && _myAw.deployed && _myAw.alive && inCamFrustum(_myAw.pos, 240)) {
+    add(_myAw.pos, () => {
+      drawEnemy(ctx, _myAw, [96, 175, 220], [2.6, 2.0, 2.8], MODELS.tu160 || undefined);
+      const sp = proj(_myAw.pos);
+      if (sp) txt(ctx, `📡 아군 AWACS (DL강화 ${Math.ceil(_myAw.t)}s)`, sp[0], sp[1] - 24, '#38f2ff', 'center', 11);
+    });
+  }
+  // 멀티플레이 공방전 중앙 레이더 사이트 전진 보급 활주로 (x=550, z=0, 길이 1600m)
+  const _cqRw = W.isMultiplayer && W.mpMatch && W.mpMatch.conquest;
+  if (_cqRw && !_cqRw.isNaval && _cqRw.radarSite && _cqRw.radarSite.enabled !== false) {
+    const rwY = terrainH(550, 0) + 1.2;
+    const rwCenter = [550, rwY, 0];
+    if (V.dist(CAM.pos, rwCenter) < 16000) {
+      add(rwCenter, () => {
+        const segs = 8, halfL = 800, hw = 24;
+        for (let i = 0; i < segs; i++) {
+          const z0 = -halfL + (i / segs) * (halfL * 2);
+          const z1 = -halfL + ((i + 1) / segs) * (halfL * 2);
+          const y0 = terrainH(550, z0) + 1.2, y1 = terrainH(550, z1) + 1.2;
+          const p0 = proj([550 - hw, y0, z0]), p1 = proj([550 + hw, y0, z0]);
+          const p2 = proj([550 + hw, y1, z1]), p3 = proj([550 - hw, y1, z1]);
+          if (p0 && p1 && p2 && p3) {
+            ctx.fillStyle = '#2d333c';
+            ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]); ctx.closePath(); ctx.fill();
+            const c0 = proj([550, y0 + 0.3, z0]), c1 = proj([550, y1 + 0.3, z1]);
+            if (c0 && c1) { ctx.strokeStyle = 'rgba(240,245,255,0.65)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.stroke(); }
+          }
+        }
+      });
+    }
+  }
   if (W.mission === 5.6 && W.m56) {
     // 미션 5.6 동행 ESF BM-335 폭격기 대부대 10기
     for (const bm of (W.m56.armada || [])) {
@@ -1018,7 +1073,7 @@ function drawWorld(ctx, W) {
   if (W.stonehenge && W.stonehenge.alive) add(W.stonehenge.pos || MISSION12.centerPos, () => drawStonehengeObj(ctx, W, W.stonehenge));
   for (const shl of (W.shShells || [])) if (shl.alive) add(shl.pos, () => drawStonehengeShellObj(ctx, shl));
   for (const sw of (W.shShockwaves || [])) add(sw.pos, () => drawStonehengeShockwaveObj(ctx, sw));
-  for (const b of W.bombers) if (b.alive && !b.isAasPart && !b.isSubPart) add(b.pos, () => drawEnemy(ctx, b, b.col || [88, 94, 82], b.scale || [3.2, 2.2, 3.6], b.model && MODELS[b.model] ? MODELS[b.model] : undefined));
+  for (const b of W.bombers) if (b.alive && !b.isAasPart && !b.isSubPart && (typeof isAirTargetSpotted !== 'function' || isAirTargetSpotted(W, P, b))) add(b.pos, () => drawEnemy(ctx, b, b.col || [88, 94, 82], b.scale || [3.2, 2.2, 3.6], b.model && MODELS[b.model] ? MODELS[b.model] : undefined));
   for (const t of (W.torpedoes || [])) if (t.alive) add(t.pos, () => drawTorpedoObj(ctx, t));
   for (const r of (W.asrocs || [])) if (r.alive) add(r.pos, () => drawKh47MissileObj(ctx, r));
   for (const w of W.wingmen || []) if (w.alive) {

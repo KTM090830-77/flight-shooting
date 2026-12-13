@@ -35,7 +35,7 @@ function roundHalf(n) {
 }
 
 function getModeMaxPlayersCap(mode) {
-  return mode === 'CAPITAL_CONQUEST' ? 20 : 8;
+  return mode === 'CAPITAL_CONQUEST' ? 22 : 8; // 공방전: 양 팀 AWACS +1인 포함 최대 22인 (11 vs 11)
 }
 
 function getSpecialConquestAssetKind(acKey) {
@@ -336,7 +336,7 @@ function validateGenerationBalance(playersList, mode, rules) {
   const allNonSpec = (playersList || []).filter((p) => p && !p.isSpectator);
 
   if (mode === 'CAPITAL_CONQUEST') {
-    const maxPlayers = clamp((rules && rules.maxPlayers) || 20, 2, 20);
+    const maxPlayers = clamp((rules && rules.maxPlayers) || 22, 2, 22);
     const maxPerTeam = Math.max(1, Math.ceil(maxPlayers / 2));
     const botFill = !!(rules && rules.botFill);
     const blue = allNonSpec.filter((p) => p.team === 'BLUE');
@@ -589,7 +589,7 @@ const CONQUEST_MAPS = {
   },
 };
 const CONQUEST_MAP_IDS = Object.keys(CONQUEST_MAPS);
-const ESCORT_REINFORCE_DEFAULT_SEC = 60.0;
+const ESCORT_REINFORCE_DEFAULT_SEC = 120.0; // AB 연료 페널티 보완: 해군 기함 타격 윈도우 2배(120초)
 
 function createNavalEscorts(team, baseZ, reinforceSec = ESCORT_REINFORCE_DEFAULT_SEC) {
   const sign = team === 'BLUE' ? 1 : -1;
@@ -652,7 +652,7 @@ function createCapitalConquestState(baseMaxHp = 12000, mapId = 'URBAN_CAPITAL', 
     baseZ,
     spawnZ: mapDef.spawnZ || 24500,
     strikeWindowT: 0,
-    strikeWindowMax: 75,
+    strikeWindowMax: 150, // AB 연료 페널티 보완: 본진 타격 시간 2배 증가 (75초 -> 150초)
     strikeWindowTeam: null,
     _lastAsmAlertMs: { BLUE: 0, RED: 0 },
     bases: {
@@ -1557,19 +1557,19 @@ function createMultiplayerEngine(engineOpts = {}) {
       if (rs.progress >= 100 && rs.owner !== 'BLUE') {
         rs.owner = 'BLUE';
         rs.rebuildT = 18.0;
-        c.strikeWindowT = c.strikeWindowMax || 75;
+        c.strikeWindowT = c.strikeWindowMax || 150;
         c.strikeWindowTeam = 'BLUE';
         for (const cp of bPilots) { cp.capPts += 200; cp.score += 200; }
-        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'BLUE', text: 'BLUE 팀 중앙 레이더 사이트 점령! RED 본진 타격 권한 해금! (75초 스트라이크 윈도우)' });
-        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_OPEN', team: 'BLUE', text: '⚡ BLUE 팀 스트라이크 윈도우 개방 (75초) — RED 본진 고속 ASM 총공격!' });
+        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'BLUE', text: 'BLUE 팀 중앙 레이더 사이트 점령! RED 본진 타격 권한 해금! (150초 스트라이크 윈도우)' });
+        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_OPEN', team: 'BLUE', text: '⚡ BLUE 팀 스트라이크 윈도우 개방 (150초) — RED 본진 고속 ASM 총공격!' });
       } else if (rs.progress <= -100 && rs.owner !== 'RED') {
         rs.owner = 'RED';
         rs.rebuildT = 18.0;
-        c.strikeWindowT = c.strikeWindowMax || 75;
+        c.strikeWindowT = c.strikeWindowMax || 150;
         c.strikeWindowTeam = 'RED';
         for (const cp of rPilots) { cp.capPts += 200; cp.score += 200; }
-        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'RED', text: 'RED 팀 중앙 레이더 사이트 점령! BLUE 본진 타격 권한 해금! (75초 스트라이크 윈도우)' });
-        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_OPEN', team: 'RED', text: '⚡ RED 팀 스트라이크 윈도우 개방 (75초) — BLUE 본진 고속 ASM 총공격!' });
+        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'RED', text: 'RED 팀 중앙 레이더 사이트 점령! BLUE 본진 타격 권한 해금! (150초 스트라이크 윈도우)' });
+        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_OPEN', team: 'RED', text: '⚡ RED 팀 스트라이크 윈도우 개방 (150초) — BLUE 본진 고속 ASM 총공격!' });
       }
     }
   }
@@ -2931,6 +2931,48 @@ function createMultiplayerEngine(engineOpts = {}) {
             return;
           }
           respawnPeerNow(room, peer);
+          break;
+        }
+
+        case 'awacs:role': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.rules.mode !== 'CAPITAL_CONQUEST') return;
+          const wantAwacs = !!msg.enabled;
+          if (wantAwacs) {
+            // 팀당 AWACS 1인 제한
+            for (const other of room.players.values()) {
+              if (other.id !== peer.id && other.team === peer.team && other.isAwacs) {
+                sendWs(ws, { type: 'chat:msg', peerId: 'SYS', callsign: 'SYSTEM', team: peer.team, text: '이미 아군에 AWACS 지휘관이 배정되어 있습니다 (팀당 1인).', t: Date.now() });
+                return;
+              }
+            }
+          }
+          peer.isAwacs = wantAwacs;
+          broadcastRoom(room, {
+            type: 'awacs:role',
+            peerId: peer.id,
+            callsign: peer.callsign,
+            team: peer.team,
+            enabled: wantAwacs,
+          });
+          break;
+        }
+
+        case 'awacs:skill': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || !room.match || room.rules.mode !== 'CAPITAL_CONQUEST') return;
+          broadcastRoom(room, {
+            type: 'awacs:skill',
+            peerId: peer.id,
+            callsign: peer.callsign,
+            team: peer.team,
+            skill: cleanStr(msg.skill, 24, ''),
+            targetId: msg.targetId || null,
+            targetName: cleanStr(msg.targetName, 40, ''),
+            orderText: cleanStr(msg.orderText, 80, ''),
+            pos: Array.isArray(msg.pos) ? msg.pos.slice(0, 3) : null,
+            t: Date.now(),
+          });
           break;
         }
 

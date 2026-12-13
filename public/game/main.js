@@ -1704,6 +1704,18 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Tab' && W && W.isMultiplayer && !briefing && typeof window.MP_NET !== 'undefined') {
     window.MP_NET.toggleScoreboard(true);
   }
+  // 공방전 AWACS 지휘관 역할 전환([F5]) 및 4대 지휘 스킬([F1]~[F4])
+  if (!e.repeat && W && W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && !briefing && typeof window.MP_NET !== 'undefined') {
+    if (e.code === 'F5' && typeof window.MP_NET.toggleAwacsRole === 'function') {
+      e.preventDefault(); window.MP_NET.toggleAwacsRole(); return;
+    }
+    if (['F1', 'F2', 'F3', 'F4'].includes(e.code) && typeof window.MP_NET.triggerAwacsSkill === 'function') {
+      e.preventDefault();
+      const map = { F1: 'HVT', F2: 'RESUPPLY', F3: 'DIRECT_ORDER', F4: 'DL_BOOST' };
+      window.MP_NET.triggerAwacsSkill(map[e.code]);
+      return;
+    }
+  }
   if (e.repeat) return;
   keys[e.code] = true;
 

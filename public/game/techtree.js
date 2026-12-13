@@ -1090,6 +1090,10 @@
               <div><span class="tt-kv-lbl">M1 폭격기</span><span class="tt-kv-val" style="color:${genWin.bomberTier === 2 ? '#ff9d66' : '#8fd8b8'};">${escHtml(genWin.bomberLabel)}</span></div>
               <div><span class="tt-kv-lbl">방공·함대</span><span class="tt-kv-val" style="color:${genWin.bomberTier === 2 ? '#ff9d66' : '#8fd8b8'};">${genWin.bomberTier === 2 ? '현대화 (S-300·이지스)' : '구세대 (SA-6·초기 구축함)'}</span></div>
             ` : ''}
+            ${(typeof getNationDoctrine === 'function') ? (() => {
+              const doc = getNationDoctrine(activeNation);
+              return `<div style="border-left:1px solid rgba(120,180,220,.25);padding-left:8px;"><span class="tt-kv-lbl">국가 패시브</span><span class="tt-kv-val" style="color:#ffd875;">${escHtml(doc.name)}</span><span class="tt-kv-lbl" style="margin-left:4px;">(${escHtml(doc.summary)})</span></div>`;
+            })() : ''}
           </div>
           <div class="tt-toast">${escHtml(toastText)}</div>
         </div>

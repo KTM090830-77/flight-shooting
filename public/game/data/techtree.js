@@ -28,6 +28,75 @@ const TECH_TREE_NATIONS = [
   { id: 'boss', flag: '★',   name: '보스 해금', short: 'SPECIAL', starter: null,       accent: '#ff5a5a' },
 ];
 
+// 국가별 고유 교리 패시브 (테크트리 UI 표시 + 비행·레이더·DL·무장·재보급 실전 반영)
+const NATION_DOCTRINES = {
+  usa: {
+    name: '네트워크 중심 BVR 교리',
+    summary: 'DL 거리 +25% · 레이더 탐지 +8% · 연료 효율 +4%',
+    dlRangeMul: 1.25, radarRangeMul: 1.08, fuelBurnMul: 0.96,
+    irLockMul: 1.0, aoaTurnMul: 1.0, hullMul: 1.0, resupplySpeedMul: 1.0,
+    a2gDmgMul: 1.0, antiShipDmgMul: 1.0, ewPowerMul: 1.0, cmEffMul: 1.0,
+    bvrSpeedMul: 1.0, fuelCapMul: 1.0, accelMul: 1.0,
+  },
+  rus: {
+    name: '고기동·패시브 매복 교리',
+    summary: 'IRST/IR 락온 +15% · 고받음각 선회 +6% · 내구도 +8%',
+    dlRangeMul: 1.0, radarRangeMul: 1.0, fuelBurnMul: 1.0,
+    irLockMul: 1.15, aoaTurnMul: 1.06, hullMul: 1.08, resupplySpeedMul: 1.0,
+    a2gDmgMul: 1.0, antiShipDmgMul: 1.0, ewPowerMul: 1.0, cmEffMul: 1.0,
+    bvrSpeedMul: 1.0, fuelCapMul: 1.0, accelMul: 1.0,
+  },
+  rok: {
+    name: '정밀 타격·신속 재보급 교리',
+    summary: '재무장·재급유 +35% · 공대지 피해 +12% · DL 거리 +15%',
+    dlRangeMul: 1.15, radarRangeMul: 1.0, fuelBurnMul: 1.0,
+    irLockMul: 1.0, aoaTurnMul: 1.0, hullMul: 1.0, resupplySpeedMul: 1.35,
+    a2gDmgMul: 1.12, antiShipDmgMul: 1.05, ewPowerMul: 1.0, cmEffMul: 1.0,
+    bvrSpeedMul: 1.0, fuelCapMul: 1.0, accelMul: 1.0,
+  },
+  eur: {
+    name: '카나드 에너지·전자전 교리',
+    summary: 'EW/ESM 효율 +18% · 기만체 효율 +12% · 선회 유지 +6%',
+    dlRangeMul: 1.10, radarRangeMul: 1.0, fuelBurnMul: 1.0,
+    irLockMul: 1.0, aoaTurnMul: 1.06, hullMul: 1.0, resupplySpeedMul: 1.0,
+    a2gDmgMul: 1.0, antiShipDmgMul: 1.0, ewPowerMul: 1.18, cmEffMul: 1.12,
+    bvrSpeedMul: 1.0, fuelCapMul: 1.0, accelMul: 1.0,
+  },
+  chn: {
+    name: '장거리 요격·원정 항속 교리',
+    summary: '내부 연료 +10% · 중장거리 탄속 +6% · 레이더 탐지 +6%',
+    dlRangeMul: 1.10, radarRangeMul: 1.06, fuelBurnMul: 1.0,
+    irLockMul: 1.0, aoaTurnMul: 1.0, hullMul: 1.0, resupplySpeedMul: 1.0,
+    a2gDmgMul: 1.0, antiShipDmgMul: 1.05, ewPowerMul: 1.0, cmEffMul: 1.0,
+    bvrSpeedMul: 1.06, fuelCapMul: 1.10, accelMul: 1.0,
+  },
+  jpn: {
+    name: '방공 요격·대함 정밀 교리',
+    summary: '대함 피해 +18% · 스크램블 가속 +5% · 레이더 탐지 +8%',
+    dlRangeMul: 1.12, radarRangeMul: 1.08, fuelBurnMul: 1.0,
+    irLockMul: 1.0, aoaTurnMul: 1.0, hullMul: 1.0, resupplySpeedMul: 1.0,
+    a2gDmgMul: 1.0, antiShipDmgMul: 1.18, ewPowerMul: 1.0, cmEffMul: 1.0,
+    bvrSpeedMul: 1.0, fuelCapMul: 1.0, accelMul: 1.05,
+  },
+  boss: {
+    name: '프로토타입 오버드라이브',
+    summary: 'DL 거리 +20% · EW/ESM 효율 +12%',
+    dlRangeMul: 1.20, radarRangeMul: 1.04, fuelBurnMul: 1.0,
+    irLockMul: 1.05, aoaTurnMul: 1.0, hullMul: 1.0, resupplySpeedMul: 1.0,
+    a2gDmgMul: 1.0, antiShipDmgMul: 1.0, ewPowerMul: 1.12, cmEffMul: 1.0,
+    bvrSpeedMul: 1.0, fuelCapMul: 1.0, accelMul: 1.0,
+  },
+};
+
+function getNationDoctrine(acKeyOrNation) {
+  if (!acKeyOrNation) return NATION_DOCTRINES.usa;
+  const k = String(acKeyOrNation).toLowerCase();
+  if (NATION_DOCTRINES[k]) return NATION_DOCTRINES[k];
+  const node = (typeof TECH_TREE_AIRCRAFT !== 'undefined') ? TECH_TREE_AIRCRAFT[k] : null;
+  if (node && node.nation && NATION_DOCTRINES[node.nation]) return NATION_DOCTRINES[node.nation];
+  return NATION_DOCTRINES.usa;
+}
+
 const TECH_TREE_SWIMLANES = {
   usa: [
     { id: 'usa_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#58c8ff' },
@@ -87,13 +156,13 @@ const TECH_TREE_AIRCRAFT = {
   f14d:      { key: 'f14d',      nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 5, cost: 28,  prereq: ['f8e'],             role: '함재 장거리 요격' },
   f18:       { key: 'f18',       nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 5, cost: 38,  prereq: ['f14d', 'a6e'],     prereqMode: 'ANY', role: '4.5세대 함재 다목적' },
   f35c:      { key: 'f35c',      nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 5, cost: 70,  prereq: ['f18'],             role: '5세대 함재 스텔스' },
-  f35c_nuke: { key: 'f35c_nuke', nation: 'usa', gen: '5',   genIdx: 3, col: 4, row: 5, cost: 90,  prereq: ['f35c'],            role: '전술핵 타격' },
+  f35c_nuke: { key: 'f35c_nuke', nation: 'usa', gen: '5',   genIdx: 3, col: 4, row: 5, cost: 90,  prereq: ['f35c'],            baseAc: 'f35c', role: '전술핵 타격' },
   f35b:      { key: 'f35b',      nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 6, cost: 65,  prereq: ['f18'],             role: 'STOVL 스텔스' },
   faxx:      { key: 'faxx',      nation: 'usa', gen: '6',   genIdx: 4, col: 4, row: 6, cost: 125, prereq: ['f35c', 'f35b'],    prereqMode: 'ANY', role: '6세대 함재 다목적' },
   // [⚓ 함재 공격] Row 7
   a4m:       { key: 'a4m',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 7, cost: 0,   prereq: [],                  starter: true, role: '3세대 함재 공격' },
   a6e:       { key: 'a6e',       nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 7, cost: 20,  prereq: ['a4m'],             role: '전천후 함재 폭격' },
-  ea18g:     { key: 'ea18g',     nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 7, cost: 40,  prereq: ['f18', 'a6e'],      prereqMode: 'ANY', role: '함재 전자전기' },
+  ea18g:     { key: 'ea18g',     nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 7, cost: 40,  prereq: ['f18', 'a6e'],      prereqMode: 'ANY', baseAc: 'f18', role: '함재 전자전기' },
   // [★ 보스] Row 8
   f22:       { key: 'f22',       nation: 'usa', gen: '5',   genIdx: 3, col: 0, row: 8, cost: 0,   prereq: [], bossKey: 'f22', bossHint: '에이스 보스 F-22A 격추 시 해금', role: '5세대 보스 제공기' },
 
@@ -106,7 +175,7 @@ const TECH_TREE_AIRCRAFT = {
   su75:      { key: 'su75',      nation: 'rus', gen: '5',   genIdx: 3, col: 4, row: 0, cost: 62,  prereq: ['su47', 'su30sm2'], prereqMode: 'ANY', role: '5세대 단발 스텔스' },
   pakdp:     { key: 'pakdp',     nation: 'rus', gen: '6',   genIdx: 4, col: 5, row: 0, cost: 98,  prereq: ['su75'],            role: '6세대 초고속 요격' },
   mig31:     { key: 'mig31',     nation: 'rus', gen: '4',   genIdx: 1, col: 1, row: 1, cost: 24,  prereq: ['mig21'],           role: '초고속 요격기' },
-  mig31k:    { key: 'mig31k',    nation: 'rus', gen: '4.5', genIdx: 2, col: 2, row: 1, cost: 44,  prereq: ['mig31'],           role: '극초음속 타격기' },
+  mig31k:    { key: 'mig31k',    nation: 'rus', gen: '4',   genIdx: 1, col: 2, row: 1, cost: 44,  prereq: ['mig31'],           baseAc: 'mig31', role: '극초음속 타격기' },
   su30sm2:   { key: 'su30sm2',   nation: 'rus', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 40,  prereq: ['su27', 'mig31k'],  prereqMode: 'ANY', role: '4.5세대 3D TVC 다목적' },
   // [✈ 공군 공격] Row 2~3
   su17m4:    { key: 'su17m4',    nation: 'rus', gen: '3',   genIdx: 0, col: 0, row: 2, cost: 0,   prereq: [],                  starter: true, role: '3세대 가변익 공격' },
@@ -148,7 +217,7 @@ const TECH_TREE_AIRCRAFT = {
   jaguar:         { key: 'jaguar',         nation: 'eur', gen: '3',   genIdx: 0, col: 0, row: 2, cost: 0,   prereq: [],                           starter: true, role: '3세대 공군 공격' },
   tornado_ids:    { key: 'tornado_ids',    nation: 'eur', gen: '4',   genIdx: 1, col: 1, row: 2, cost: 20,  prereq: ['jaguar'],                   role: '4세대 가변익 전폭' },
   tornado_gr4:    { key: 'tornado_gr4',    nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 2, cost: 36,  prereq: ['tornado_ids'],              role: '4.5세대 정밀타격' },
-  tornado_ecr:    { key: 'tornado_ecr',    nation: 'eur', gen: '4.5', genIdx: 2, col: 3, row: 2, cost: 42,  prereq: ['tornado_ids', 'tornado_gr4'], prereqMode: 'ANY', role: '4.5세대 전자전·SEAD' },
+  tornado_ecr:    { key: 'tornado_ecr',    nation: 'eur', gen: '4.5', genIdx: 2, col: 3, row: 2, cost: 42,  prereq: ['tornado_ids', 'tornado_gr4'], prereqMode: 'ANY', baseAc: 'tornado_gr4', role: '4.5세대 전자전·SEAD' },
   // [⚓ 해군 함재] Row 3~4
   harrier_gr3:    { key: 'harrier_gr3',    nation: 'eur', gen: '3',   genIdx: 0, col: 0, row: 3, cost: 0,   prereq: [],                           starter: true, role: '3세대 함재 VIFF' },
   harrier_na:     { key: 'harrier_na',     nation: 'eur', gen: '4',   genIdx: 1, col: 1, row: 3, cost: 20,  prereq: ['harrier_gr3'],              role: '야간정밀 VIFF' },
@@ -168,7 +237,7 @@ const TECH_TREE_AIRCRAFT = {
   j7e:       { key: 'j7e',       nation: 'chn', gen: '3',   genIdx: 0, col: 0, row: 0, cost: 0,   prereq: [],                     starter: true, role: '3세대 이중델타' },
   j10c:      { key: 'j10c',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 0, cost: 20,  prereq: ['j7e'],                role: '카나드 다목적' },
   j16:       { key: 'j16',       nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 0, cost: 35,  prereq: ['j10c'],               role: '대형 쌍발 전폭' },
-  j16d:      { key: 'j16d',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 0, cost: 44,  prereq: ['j16'],                role: '4.5세대 광역 전자전기' },
+  j16d:      { key: 'j16d',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 0, cost: 44,  prereq: ['j16'],                baseAc: 'j16', role: '4.5세대 광역 전자전기' },
   j20:       { key: 'j20',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 0, cost: 75,  prereq: ['j16', 'j15t', 'j16d'], prereqMode: 'ANY', role: '5세대 장거리 스텔스' },
   j50:       { key: 'j50',       nation: 'chn', gen: '6',   genIdx: 4, col: 5, row: 0, cost: 100, prereq: ['j20', 'j35'],         prereqMode: 'ANY', role: '6세대 무미익 람다익' },
   // [⚓ 해군 함재] Row 1 (3세대 함재기 부재 — 4세대 공군기 J-10C에서 분기)
@@ -205,6 +274,16 @@ const TECH_TREE_AIRCRAFT = {
   x02s:      { key: 'x02s',      nation: 'boss', gen: '6', genIdx: 4, col: 4, row: 0, cost: 0, combinedCost: 350, prereq: [], role: '6세대 스위치블레이드 전진익' },
   adf11f:    { key: 'adf11f',    nation: 'boss', gen: '7', genIdx: 5, col: 5, row: 0, cost: 0, prereq: [], autoUnlockReqs: ['f47', 'pakdp', 'gcap', 'j50', 'x02s'], role: '7세대 유무인 코어분리 슈퍼기' },
 };
+
+// 특수목적기(전자전기·핵타격기·극초음속 타격기 등)는 원형기(baseAc)의 세대를 자동 상속
+for (const k in TECH_TREE_AIRCRAFT) {
+  const n = TECH_TREE_AIRCRAFT[k];
+  if (n && n.baseAc && TECH_TREE_AIRCRAFT[n.baseAc]) {
+    const base = TECH_TREE_AIRCRAFT[n.baseAc];
+    n.gen = base.gen;
+    n.genIdx = base.genIdx;
+  }
+}
 
 const TECH_TREE_WEAPONS = {
   usa: [

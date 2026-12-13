@@ -545,6 +545,7 @@ function drawTgtMarkers(ctx, W) {
   if (!radarOff) {
     if (W.mission === 5) for (const e of W.escorts) {   // 미션 5: 전멸시킬 적기 8기에 TGT 마커
       if (!e.alive || !e.m3tgt) continue;
+      if (typeof isAirTargetSpotted === 'function' && !isAirTargetSpotted(W, P, e)) continue;
       const s = proj(e.pos); if (!s) continue;
       if (!isTargetVisibleFromPos(P.pos, e.pos, 4)) continue;
       const dk = V.dist(e.pos, P.pos) / 1000;
@@ -559,6 +560,7 @@ function drawTgtMarkers(ctx, W) {
         }
         continue;
       }
+      if (!b.isAasPart && !b.isSubPart && typeof isAirTargetSpotted === 'function' && !isAirTargetSpotted(W, P, b)) continue;
       const s = proj(b.pos); if (!s) continue;
       if (!isTargetVisibleFromPos(P.pos, b.pos, 6)) continue;
       const dk = V.dist(b.pos, P.pos) / 1000;
@@ -863,9 +865,52 @@ function drawMap(ctx, W, view) {
       if (g.kind === 'ship') txt(ctx, `${g.name} (${g.hp})`, sx, sy - sz - 6, '#faa', 'center', 11);
     }
   }
-  for (const e of [...(W.bombers || []), ...(W.escorts || [])]) { if (!e.alive) continue; const [sx, sy] = toMap(e.pos[0], e.pos[2]); ctx.fillStyle = '#f66'; ctx.beginPath(); ctx.arc(sx, sy, 3, 0, 7); ctx.fill(); }
+  for (const e of [...(W.bombers || []), ...(W.escorts || [])]) {
+    if (!e.alive) continue;
+    const spotted = (typeof isAirTargetSpotted === 'function') ? isAirTargetSpotted(W, P, e) : true;
+    const isAwacsCmd = !!(W.isMultiplayer && W.mpIsAwacs);
+    if (!spotted && !isAwacsCmd) continue; // 내 레이더·아군 DL·육안 시인 범위 밖 적기는 전술 지도에서도 완전 제거
+    if (!spotted && isAwacsCmd) {
+      // AWACS 지휘관은 저분해능(오차 ±1.4km) 개략 위치 블립만 표시 (정확 위치는 아군 DL 필요)
+      const jitterX = Math.sin((e.id || 1) * 1.7 + Math.floor(W.t * 0.5) * 0.9) * 1350;
+      const jitterZ = Math.cos((e.id || 1) * 2.3 + Math.floor(W.t * 0.5) * 0.7) * 1350;
+      const [sx, sy] = toMap(e.pos[0] + jitterX, e.pos[2] + jitterZ);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,140,90,0.65)';
+      ctx.fillStyle = 'rgba(255,100,70,0.14)';
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.4;
+      const blurR = Math.max(10, 1400 * scale);
+      ctx.beginPath(); ctx.arc(sx, sy, blurR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    const [sx, sy] = toMap(e.pos[0], e.pos[2]);
+    const isHvt = !!(e.mpHvtUntil && e.mpHvtUntil > W.t);
+    ctx.fillStyle = isHvt ? '#ffeb3b' : '#f66';
+    ctx.beginPath(); ctx.arc(sx, sy, isHvt ? 5.2 : 3, 0, 7); ctx.fill();
+    if (isHvt) {
+      ctx.strokeStyle = '#ff3844'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.stroke();
+      txt(ctx, '★HVT', sx, sy - 11, '#ffeb3b', 'center', 10);
+    }
+  }
   
   const [px, py] = toMap(P.pos[0], P.pos[2]);
+  // 멀티플레이 공중급유기 & 중앙 레이더 사이트 보급 활주로 전술 지도 표시
+  if (W.isMultiplayer && W.mpTanker && W.mpTanker.alive) {
+    const [tx, ty] = toMap(W.mpTanker.pos[0], W.mpTanker.pos[2]);
+    ctx.fillStyle = '#54f0a0';
+    ctx.beginPath(); ctx.arc(tx, ty, 4.5, 0, Math.PI * 2); ctx.fill();
+    txt(ctx, '⛽ 급유기', tx, ty - 8, '#54f0a0', 'center', 10);
+  }
+  const cqMap = W.isMultiplayer && W.mpMatch && W.mpMatch.conquest;
+  if (cqMap && !cqMap.isNaval && cqMap.radarSite && cqMap.radarSite.enabled !== false) {
+    const [rx0, ry0] = toMap(550, -800), [rx1, ry1] = toMap(550, 800);
+    ctx.strokeStyle = '#9ce8ff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(rx0, ry0); ctx.lineTo(rx1, ry1); ctx.stroke();
+    txt(ctx, '🛠 보급 활주로', rx0 + 8, (ry0 + ry1) * 0.5, '#9ce8ff', 'left', 9);
+  }
   const fdir = V.norm([P.f[0], 0, P.f[2]]) || [0, 0, 1];
   ctx.strokeStyle = '#5cf'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + fdir[0] * 14, py - fdir[2] * 14); ctx.stroke();
   ctx.fillStyle = '#5cf'; ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill();
@@ -4855,6 +4900,72 @@ function drawPauseMenu(ctx, W, view) {
   ctx.restore();
 }
 
+function drawMpLogisticsAndAwacsHud(ctx, W) {
+  if (!W || !W.player) return;
+  const P = W.player;
+  ctx.save();
+  // 1) 야간 · 고도 · 기상 보너스/페널티 요약 배지 (상단 우측)
+  if (typeof getEnvCombatModifiers === 'function' && P.alive) {
+    const em = getEnvCombatModifiers(W, P);
+    const tags = [];
+    if (em.isNight) tags.push('야간: 시야↓ · IR+28%');
+    if (em.weather === 'STORM' || em.weather === 'RAIN') tags.push('악기상: 레이더-22% · IR-30%');
+    else if (em.weather === 'CLOUDY' || em.weather === 'OVERCAST') tags.push('구름: 레이더-6% · IR-12%');
+    if (em.alt > 6500) tags.push('고고도: 연비↑ · 레이더↑');
+    else if (em.alt < 1800) tags.push('저고도: 선회↑ · 연비↓');
+    if (tags.length) {
+      const txtStr = tags.join('  |  ');
+      const bw = Math.min(VW - 40, Math.max(220, txtStr.length * 7.2 + 24));
+      drawChamferBox(ctx, VW - bw - 14, 52, bw, 22, 'rgba(10,18,28,0.72)', 'rgba(120,200,255,0.45)', 5, 1);
+      txtFit(ctx, txtStr, VW - 14 - bw / 2, 67, bw - 14, '#bfe6ff', 'center', 10, 8);
+    }
+  }
+  if (!W.isMultiplayer) { ctx.restore(); return; }
+
+  // 2) 공중급유 중 HUD 배너
+  if (W.mpRefuelState && W.mpRefuelState.active) {
+    const bw = 340, bx = (VW - bw) / 2, by = 118;
+    drawChamferBox(ctx, bx, by, bw, 32, 'rgba(8,36,24,0.88)', '#54f0a0', 6, 1.5);
+    txt(ctx, `⛽ 공중급유 랑데부 중 — FUEL ${W.mpRefuelState.pct}% (${W.mpRefuelState.dist}m)`, VW / 2, by + 20, '#7dffb3', 'center', 12);
+  }
+  // 3) 중앙 레이더 사이트 활주로 재무장/재급유 진행 바
+  if (W.mpRunwayRearmT > 0 && !W.mpRunwayRearmDone) {
+    const frac = clamp(W.mpRunwayRearmT / 3.5, 0, 1);
+    const bw = 340, bx = (VW - bw) / 2, by = 156;
+    drawChamferBox(ctx, bx, by, bw, 34, 'rgba(10,28,44,0.9)', '#58e8ff', 6, 1.5);
+    ctx.fillStyle = 'rgba(84,240,160,0.35)';
+    ctx.fillRect(bx + 6, by + 22, (bw - 12) * frac, 6);
+    txt(ctx, `🛠 전진 활주로 재무장 · 재급유 중 (${Math.round(frac * 100)}%)`, VW / 2, by + 17, '#a8f2ff', 'center', 11);
+  }
+  // 4) AWACS 직접 지령 배너
+  if (W.mpDirectOrder && W.t <= W.mpDirectOrder.t) {
+    const bw = 460, bx = (VW - bw) / 2, by = 82;
+    drawChamferBox(ctx, bx, by, bw, 28, 'rgba(10,24,42,0.9)', '#38f2ff', 6, 1.4);
+    txtFit(ctx, `⚡ AWACS 지령 [${W.mpDirectOrder.targetName}]: ${W.mpDirectOrder.text}`, VW / 2, by + 18, bw - 20, '#8ef5ff', 'center', 11, 9);
+  }
+  // 5) 공방전 AWACS 지휘관 스킬 바 (하단 중앙)
+  if (W.mpMode === 'CAPITAL_CONQUEST') {
+    const cd = W.mpAwacsCd || { hvt: 0, resupply: 0, dlBoost: 0 };
+    if (W.mpIsAwacs) {
+      const bw = 640, bx = (VW - bw) / 2, by = VH - 46;
+      drawChamferBox(ctx, bx, by, bw, 36, 'rgba(8,20,34,0.92)', '#38f2ff', 7, 1.5);
+      const items = [
+        `[F1] HVT지정 ${cd.hvt > 0 ? Math.ceil(cd.hvt) + 's' : 'READY'}`,
+        `[F2] 전군재보급 ${cd.resupply > 0 ? Math.ceil(cd.resupply) + 's' : 'READY'}`,
+        `[F3] 직접명령 (무제한)`,
+        `[F4] DL강화 ${cd.dlBoost > 0 ? Math.ceil(cd.dlBoost) + 's' : 'READY'}`,
+        `[F5] 해제`,
+      ];
+      txtFit(ctx, '📡 AWACS | ' + items.join('  ·  '), VW / 2, by + 22, bw - 18, '#a6f4ff', 'center', 11, 8);
+    } else {
+      const bw = 230, bx = (VW - bw) / 2, by = VH - 34;
+      drawChamferBox(ctx, bx, by, bw, 24, 'rgba(8,18,28,0.68)', 'rgba(88,232,255,0.45)', 5, 1);
+      txt(ctx, '📡 [F5] AWACS 지휘관 모드 전환', VW / 2, by + 16, '#8ce8ff', 'center', 10);
+    }
+  }
+  ctx.restore();
+}
+
 function renderFrame(ctx, W, view, frameDt) {
   VW = view.w; VH = view.h;
   _losFrameCache.clear();
@@ -4893,6 +5004,7 @@ function renderFrame(ctx, W, view, frameDt) {
   if (typeof drawWeatherScreenEffects === 'function') drawWeatherScreenEffects(ctx, W, pal);
   if (W.cutscene) { drawCutsceneOverlay(ctx, W); return; }   // 컷신: HUD/오버레이 없음
   drawHud(ctx, W, view);
+  drawMpLogisticsAndAwacsHud(ctx, W);
   drawGlocOverlay(ctx, W);
   drawMissileCam(ctx, W);
   drawKh29Pip(ctx, W);
