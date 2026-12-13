@@ -75,9 +75,35 @@ function getSlotWeaponEntries(P, slot) {
     if (P.hasMpbm) list.push({ id: 'MPBM', name: 'MPBM 산탄', ammo: st.mpbm || 0, regen: true });
     if (P.hasAdmm) list.push({ id: 'ADMM', name: P.hasBmlu ? 'BML-U' : 'ADMM', ammo: st.admm || 0, regen: true });
     if (P.hasVikhr) list.push({ id: 'VIKHR', name: typeof VIKHR !== 'undefined' ? VIKHR.name : '9K121 Vikhr-1', ammo: st.vikhr || 0 });
-    if (P.hasAgm) list.push({ id: 'AGM', name: typeof agmSpec === 'function' ? agmSpec(P).name : 'AGM-65', ammo: st.agm || 0 });
+    if (P.hasAgm) {
+      const aKeys = (va && va.agm) ? Object.keys(va.agm) : [];
+      if (aKeys.length > 1) {
+        const aNames = {
+          agm: 'AGM-65 Maverick', kab500: 'KAB-500Kr', kh23: 'Kh-23M Grom',
+          agm12: 'AGM-12 Bullpup', walleye: 'AGM-62 Walleye', as30: 'AS-30L',
+        };
+        for (const sub of aKeys) {
+          list.push({ id: 'AGM:' + sub, name: aNames[sub] || sub.toUpperCase(), ammo: va.agm[sub] || 0 });
+        }
+      } else {
+        list.push({ id: 'AGM', name: typeof agmSpec === 'function' ? agmSpec(P).name : 'AGM-65', ammo: st.agm || 0 });
+      }
+    }
     if (P.hasKh29) list.push({ id: 'KH29', name: typeof kh29Spec === 'function' ? kh29Spec(P).name : 'Kh-29TE', ammo: st.kh29 || 0 });
-    if (P.hasKh31p) list.push({ id: 'KH31P', name: typeof armSpec === 'function' ? armSpec(P).name : 'Kh-31P', ammo: st.kh31p || 0 });
+    if (P.hasKh31p) {
+      const rKeys = (va && va.arm) ? Object.keys(va.arm) : [];
+      if (rKeys.length > 1) {
+        const rNames = {
+          kh31p: 'Kh-31P', kh25mp: 'Kh-25MP', aargm: 'AGM-88G AARGM-ER',
+          agm45: 'AGM-45 Shrike', martel: 'AS-37 Martel',
+        };
+        for (const sub of rKeys) {
+          list.push({ id: 'KH31P:' + sub, name: rNames[sub] || sub.toUpperCase(), ammo: va.arm[sub] || 0 });
+        }
+      } else {
+        list.push({ id: 'KH31P', name: typeof armSpec === 'function' ? armSpec(P).name : 'Kh-31P', ammo: st.kh31p || 0 });
+      }
+    }
     if (P.hasAsroc) list.push({ id: 'ASROC', name: typeof ASROC_SPEC !== 'undefined' ? ASROC_SPEC.name : 'VL-ASROC', ammo: st.asroc || 0 });
   } else if (slot === 7) {
     if (P.hasUav45) {
@@ -1356,8 +1382,9 @@ function fire(W) {
       if (actId === 'ADMM') return fireAdmm(W);
       if (actId === 'VIKHR') return fireVikhr(W);
       if (actId === 'ASROC') return callVlAsroc(W);
-      if (actId === 'KH31P') return fireKh31p(W);
+      if (actId === 'KH31P' || (actId && actId.startsWith('KH31P:'))) { syncPlayerVariantFlags(P, 6, actId); return fireKh31p(W); }
       if (actId === 'KH29') return fireKh29(W);
+      if (actId && actId.startsWith('AGM:')) syncPlayerVariantFlags(P, 6, actId);
       return fireAgm(W);
     }
     if (w === 7) {
@@ -2752,21 +2779,26 @@ function launchAgm(W, owner, point, specOpt, relOpt, fallbackSide) {
 function fireAgm(W) {
   const P = W.player; if (!P.alive) return;
   const S = agmSpec(P);
-  if ((P.st.agm || 0) <= 0) { msg(W, S.name + ' 소진', 1.5); return; }
+  const agmVaKey = P.agmKind || 'agm';
+  if ((P.st.agm || 0) <= 0 || (P.variantAmmo && P.variantAmmo.agm && P.variantAmmo.agm[agmVaKey] != null && P.variantAmmo.agm[agmVaKey] <= 0)) { msg(W, S.name + ' 소진', 1.5); return; }
   if (!P.agmPt) { msg(W, S.name + ': 조준 지점 없음', 1.5); return; }
   const dist = P.agmDist != null ? P.agmDist : V.dist(P.agmPt, P.pos);
   if (dist > S.range) { msg(W, S.name + ': 사거리 초과 (' + (S.range / 1000) + 'km)', 1.5); return; }
   if (P.agmKind === 'kab500' || P.agmKind === 'walleye') {   // KAB-500 / AGM-62 Walleye: 추진기관 없이 낙하·활공하는 광학유도 폭탄
     const bType = P.agmKind === 'walleye' ? 'walleye' : 'kab500';
     const side = (P.bombSide = -(P.bombSide || 1));
-    P.st.agm--; const relK = consumePylonStore(P, bType, bType, side);
+    P.st.agm--;
+    if (P.variantAmmo && P.variantAmmo.agm && P.variantAmmo.agm[bType] != null) P.variantAmmo.agm[bType] = Math.max(0, P.variantAmmo.agm[bType] - 1);
+    const relK = consumePylonStore(P, bType, bType, side);
     const kMnt = (typeof resolveWeaponLaunchMount === 'function') ? resolveWeaponLaunchMount(P, 'bomb', bType, relK, side) : null;
     W.bombs.push({ id: ++_id, type: bType, pos: kMnt ? kMnt.pos : V.madd(P.pos, P.u, -0.8), vel: kMnt ? V.add(P.vel.slice(), kMnt.ejectVel || [0, 0, 0]) : P.vel.slice(), mountType: kMnt ? kMnt.mountType : 'underwing', t: 0, alive: true, trail: [], target: P.agmPt.slice() });
     W.stats.bombs = (W.stats.bombs || 0) + 1; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
     consumeAsmSpeedBoost(W);
     call(W, bType === 'walleye' ? 'WALLEYE AWAY' : 'KAB AWAY', '#fff'); return;
   }
-  P.st.agm--; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
+  P.st.agm--;
+  if (P.variantAmmo && P.variantAmmo.agm && P.variantAmmo.agm[agmVaKey] != null) P.variantAmmo.agm[agmVaKey] = Math.max(0, P.variantAmmo.agm[agmVaKey] - 1);
+  if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
   const side = (P.bombSide = -(P.bombSide || 1));
   const relAgm = consumePylonStore(P, 'agm', S.key || 'agm', side);
   if (typeof applyStoreReleaseRollImpulse === 'function') {

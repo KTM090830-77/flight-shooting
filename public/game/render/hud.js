@@ -2373,15 +2373,28 @@ function drawWeaponRackPanel(ctx, W, P) {
     wl.push([6, P.st.admm > 0 ? mName : `${mName} (${Math.ceil(Math.max(0, P.admmRegenT))}s)`, P.st.admm, 'MLTI', 'ADMM', 6]);
   }
   if (P.hasAsroc) wl.push([P.hasAdmm ? 9 : 6, P.asrocCd > 0 ? `${ASROC_SPEC.name} (${Math.ceil(P.asrocCd)}s)` : ASROC_SPEC.name, P.st.asroc, 'VLS', 'ASROC', 6]);
-  if (P.bombType) wl.push([5, BOMB[P.bombType].name, P.st.bomb, 'BOMB', 'BOMB', 5]);
-  if (P.hasSdb) wl.push([5, sdbSpec(P).name, P.st.sdb, 'GPS', 'SDB', 5]);
+  const _e5 = typeof getSlotWeaponEntries === 'function' ? getSlotWeaponEntries(P, 5) : [];
+  const _e5Bombs = _e5.filter((it) => it.id && it.id.startsWith('BOMB:'));
+  const _e5Sdbs  = _e5.filter((it) => it.id && it.id.startsWith('SDB:'));
+  const _e6 = typeof getSlotWeaponEntries === 'function' ? getSlotWeaponEntries(P, 6) : [];
+  const _e6Agms  = _e6.filter((it) => it.id && it.id.startsWith('AGM:'));
+  const _e6Arms  = _e6.filter((it) => it.id && it.id.startsWith('KH31P:'));
+  const _e7 = typeof getSlotWeaponEntries === 'function' ? getSlotWeaponEntries(P, 7) : [];
+  const _e7Crs   = _e7.filter((it) => it.id && it.id.startsWith('KH69:'));
+  if (_e5Bombs.length > 1) { for (const it of _e5Bombs) wl.push([5, it.name, it.ammo, 'BOMB', it.id, 5]); }
+  else if (P.bombType) wl.push([5, BOMB[P.bombType].name, P.st.bomb, 'BOMB', 'BOMB', 5]);
+  if (_e5Sdbs.length > 1) { for (const it of _e5Sdbs) wl.push([5, it.name, it.ammo, 'GPS', it.id, 5]); }
+  else if (P.hasSdb) wl.push([5, sdbSpec(P).name, P.st.sdb, 'GPS', 'SDB', 5]);
   if (P.hasRocket) wl.push([5, (typeof rocketSpec === 'function' ? rocketSpec(P).name : 'Hydra-70'), P.st.rocket || 0, 'RKT', 'ROCKET', 5]);
-  if (P.hasAgm) wl.push([6, agmSpec(P).name, P.st.agm, 'AGM', 'AGM', 6]);
+  if (_e6Agms.length > 1) { for (const it of _e6Agms) wl.push([6, it.name, it.ammo, 'AGM', it.id, 6]); }
+  else if (P.hasAgm) wl.push([6, agmSpec(P).name, P.st.agm, 'AGM', 'AGM', 6]);
   if (P.hasVikhr) wl.push([6, (typeof VIKHR !== 'undefined' ? VIKHR.name : '9K121 Vikhr-1'), P.st.vikhr || 0, 'LASE', 'VIKHR', 6]);
   if (P.hasKh59) wl.push([7, KH59.name, P.st.kh59, 'TV', 'KH59', 7]);
-  if (P.hasKh69) wl.push([7, (typeof kh69Spec === 'function' ? kh69Spec(P) : KH69).name, P.st.kh69, 'ALCM', 'KH69', 7]);
+  if (_e7Crs.length > 1) { for (const it of _e7Crs) wl.push([7, it.name, it.ammo, 'ALCM', it.id, 7]); }
+  else if (P.hasKh69) wl.push([7, (typeof kh69Spec === 'function' ? kh69Spec(P) : KH69).name, P.st.kh69, 'ALCM', 'KH69', 7]);
   if (P.hasKh29) wl.push([6, KH29.name, P.st.kh29, 'ASM', 'KH29', 6]);
-  if (P.hasKh31p) wl.push([6, armSpec(P).name, P.st.kh31p, 'ARM', 'KH31P', 6]);
+  if (_e6Arms.length > 1) { for (const it of _e6Arms) wl.push([6, it.name, it.ammo, 'ARM', it.id, 6]); }
+  else if (P.hasKh31p) wl.push([6, armSpec(P).name, P.st.kh31p, 'ARM', 'KH31P', 6]);
   if (P.hasUav45) wl.push([7, P.uavType === 'raven_plsl' ? 'PLSL UAV' : (P.uavType === 'x40tls' || (P.ac && P.ac.key === 'x40')) ? 'X-40 TLS UAV' : 'UAV-45', P.st.uav45, 'UAV', 'UAV45', 7]);
   if (P.hasKh47) wl.push([8, KH47.name, P.st.kh47, 'ALBM']);
   if (P.hasAshm) wl.push([9, ashmName(P.ac) + (P.starfireRegenT > 0 ? ` (+1 ${Math.ceil(P.starfireRegenT)}s)` : ''), P.st.ashm, 'ASHM']);

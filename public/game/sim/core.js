@@ -270,6 +270,11 @@ function syncPlayerVariantFlags(p, slot, activeId) {
     p.hasJsow = (sub === 'jsow');
     p.hasSpear3 = (sub === 'spear3');
     p.hasB61_13 = (sub === 'b61_13');
+  } else if (slot === 6 && prefix === 'AGM') {
+    p.agmKind = (sub === 'agm') ? null : sub;
+  } else if (slot === 6 && prefix === 'KH31P') {
+    p.armKind = (sub === 'kh31p' || sub === 'aargm') ? null : sub;
+    p.hasAargm = (sub === 'aargm');
   } else if (slot === 7 && prefix === 'KH69') {
     p.hasScalp = (sub === 'scalp');
     p.hasJassm = (sub === 'jassm');
