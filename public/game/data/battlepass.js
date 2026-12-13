@@ -884,15 +884,15 @@ bpLoad();
     key: 'f15smtd',
     name: 'F-15S/MTD',
     desc: '배틀패스 티어 15 전용 · 전방 카나드와 2D 사각 추력편향 노즐을 결합한 초고기동 실험기',
-    emptyLb: 31200,
+    emptyLb: 32500,
     fuelLb: 14200,
-    wetN: 274000,
-    dryN: 168000,
-    burnDry: 6.1,
-    abMul: 2.85,
+    wetN: 47540 * LBF, // 실기 1988 F-15S/MTD 고증: F100-PW-220 x2 (23,770 lbf x2)
+    dryN: 29180 * LBF, // 실기 F100-PW-220 x2 밀리터리 추력 (14,590 lbf x2)
+    burnDry: (0.76 * 29180 / 3600) * 0.8,
+    abMul: 2.9,
     S: 58.2,
-    cd0: 0.0142,
-    k: 0.088,
+    cd0: 0.0175,       // 전방 카나드 + 2D 사각 추력편향/역추진 노즐 항력 반영
+    k: 0.092,
     clA: 5.35,
     aStall: 0.44,
     clMax: 1.88,
@@ -913,7 +913,7 @@ bpLoad();
     maws: { range: 8500 },
     maxStt: 4,
     twsSalvoMax: 4,
-    supercruise: true,
+    supercruise: false, // 실기 F-15S/MTD 고증: 슈퍼크루즈 미지원
     hasIrst: true,
     hasTgp: true,
     tgpName: 'AN/AAQ-33 Sniper XR 타게팅포드',
