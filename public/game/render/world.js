@@ -475,7 +475,11 @@ function drawAc(ctx, a, col, scale, dist, model) {
       : (customFlame ? customFlame.inner : 'rgba(255, 240, 195, 0.96)');
     const flameY = M.flameY || 0;
     const nozR = M.nozzleR || 0.48;
-    for (const fx of M.flames) {
+    for (const fItem of M.flames) {
+      const isVec = Array.isArray(fItem);
+      const fx = isVec ? fItem[0] : fItem;
+      const fy = isVec ? fItem[1] : flameY;
+      const fz = isVec ? fItem[2] : M.tailZ;
       if (hasSideAb) {
         if ((fx < -0.1 && !a.abL) || (fx > 0.1 && !a.abR) || (fx === 0 && !a.abL)) continue;
       } else if (sys && ((fx < -0.1 && sys.engL.dead) || (fx > 0.1 && sys.engR.dead) || (fx === 0 && sys.engL.dead))) {
@@ -484,12 +488,12 @@ function drawAc(ctx, a, col, scale, dist, model) {
       const len = (isSuper ? 10.5 : 6.4) + rnd() * (isSuper ? 3.2 : 2.6);
       const rO = nozR * (isSuper ? 1.15 : 0.96);
       const rI = rO * 0.52;
-      const tipO = toW([fx, flameY, M.tailZ - len]);
-      const tipI = toW([fx, flameY, M.tailZ - len * 0.58]);
-      pushPoly([toW([fx - rO, flameY, M.tailZ]), toW([fx + rO, flameY, M.tailZ]), tipO], outerCol, null);
-      pushPoly([toW([fx, flameY - rO, M.tailZ]), toW([fx, flameY + rO, M.tailZ]), tipO], outerCol, null);
-      pushPoly([toW([fx - rI, flameY, M.tailZ]), toW([fx + rI, flameY, M.tailZ]), tipI], innerCol, null);
-      pushPoly([toW([fx, flameY - rI, M.tailZ]), toW([fx, flameY + rI, M.tailZ]), tipI], innerCol, null);
+      const tipO = toW([fx, fy, fz - len]);
+      const tipI = toW([fx, fy, fz - len * 0.58]);
+      pushPoly([toW([fx - rO, fy, fz]), toW([fx + rO, fy, fz]), tipO], outerCol, null);
+      pushPoly([toW([fx, fy - rO, fz]), toW([fx, fy + rO, fz]), tipO], outerCol, null);
+      pushPoly([toW([fx - rI, fy, fz]), toW([fx + rI, fy, fz]), tipI], innerCol, null);
+      pushPoly([toW([fx, fy - rI, fz]), toW([fx, fy + rI, fz]), tipI], innerCol, null);
     }
   }
 
