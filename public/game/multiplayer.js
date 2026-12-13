@@ -2024,19 +2024,90 @@
       aw.alive = true;
       aw.hp = aw.hpMax || 450;
       aw.t = 60.0;
-      aw.pos = [0, 5800, sign * 11000];
+      aw.phase = 'DIVE_IN';
+      aw.pos = [0, 9200, sign * 32000];
+      aw.f = [0, -0.34, -sign * 0.94];
+      aw.vel = V.mul(aw.f, 275);
       if (sameTeam) {
-        if (typeof call === 'function') call(W, '📡 아군 AWACS 전장 직접 투입! (초강력 ESM · 정밀 DL 60초 — 호위 필수!)', '#38f2ff');
+        if (typeof call === 'function') call(W, '📉 아군 AWACS 전장 급강하 돌입! (PITCH -20° · 535kt · 초강력 ESM/DL)', '#38f2ff');
       } else {
-        const enemyAwacsEnt = mkAc('bomber', aw.pos.slice(), [185, 0, 0], {
+        const enemyAwacsEnt = mkAc('bomber', aw.pos.slice(), aw.vel.slice(), {
           side: 1, hp: 450, hpMax: 450, code: 'awacs', callsign: `${ev.team} AWACS [HVT]`,
-          isAwacs: true, isMpBot: true, mpAwacsTeam: ev.team, mpHvtUntil: W.t + 65.0,
+          isAwacs: true, isMpBot: true, mpAwacsTeam: ev.team, mpHvtUntil: W.t + 78.0,
           scale: [2.8, 2.2, 3.0], col: [95, 115, 140],
         });
         W.escorts.push(enemyAwacsEnt);
         aw.entRef = enemyAwacsEnt;
-        if (typeof call === 'function') call(W, `★ 경보! 적 ${ev.team} AWACS 전장 진입 — 자동 고가치 표적(HVT) 지정!`, '#ffeb3b');
+        if (typeof call === 'function') call(W, `★ 경보! 적 ${ev.team} AWACS 전장 급강하 진입 — 자동 고가치 표적(HVT) 지정!`, '#ffeb3b');
       }
+    }
+  }
+
+  function stepAwacsKinematics(aw, sign, dt, isPlayerAwacs) {
+    // 실기 대형 조기경보기(B737-700 / Il-76) 기동 한계 기반 4단계 전술 비행:
+    // STANDOFF(9.2km, ±38km) -> DIVE_IN(-20° 급강하, 535kt/275m/s, 28° 뱅크) -> ORBIT_COMBAT(5.2km, ±11km) -> CLIMB_OUT(+17° 최대추력 급상승 이탈, 225m/s)
+    const phase = aw.phase || (aw.deployed ? 'ORBIT_COMBAT' : 'STANDOFF');
+    let goalPt, targetSpd = 195, maxPitchUp = 17 * D2R, maxPitchDn = -20 * D2R, bankDeg = 16;
+
+    if (phase === 'DIVE_IN') {
+      aw.orbitAng = (aw.orbitAng || 0) + (215 / 5200) * dt;
+      goalPt = [Math.cos(aw.orbitAng) * 4200, 5200, sign * 11000];
+      targetSpd = 275; // Vmo/Mmo 535kt 급강하
+      bankDeg = 28;
+      if (aw.pos[1] <= 5450 && Math.abs(aw.pos[2] - sign * 11000) < 4800) {
+        aw.phase = 'ORBIT_COMBAT';
+      }
+    } else if (phase === 'ORBIT_COMBAT') {
+      aw.orbitAng = (aw.orbitAng || 0) + (215 / 5200) * dt;
+      goalPt = [Math.cos(aw.orbitAng) * 5200, 5200, sign * 11000 + Math.sin(aw.orbitAng) * 2600];
+      targetSpd = 215;
+      bankDeg = 22;
+    } else if (phase === 'CLIMB_OUT') {
+      goalPt = [0, 9200, sign * 38000];
+      targetSpd = 225; // TOGA 최대추력 급상승 이탈
+      bankDeg = 28;
+      if (aw.pos[1] >= 8950 && Math.abs(aw.pos[2]) >= 34000) {
+        aw.phase = 'STANDOFF';
+        aw.deployed = false;
+        if (!isPlayerAwacs) aw.alive = false;
+      }
+    } else {
+      aw.orbitAng = (aw.orbitAng || 0) + (195 / 5200) * dt;
+      goalPt = [Math.cos(aw.orbitAng) * 5200, 9200, sign * 38000 + Math.sin(aw.orbitAng) * 2400];
+      targetSpd = 195;
+      bankDeg = 15;
+    }
+
+    const toG = V.sub(goalPt, aw.pos);
+    const dG = V.len(toG);
+    if (dG > 40) {
+      const rawDir = V.mul(toG, 1 / dG);
+      // 실기 피치 각도 제한: 급강하 최대 -20°, 급상승 최대 +17° (대형 제트기 물리 한계)
+      const hLen = Math.max(0.001, Math.hypot(rawDir[0], rawDir[2]));
+      const rawPitch = Math.atan2(rawDir[1], hLen);
+      let clampedPitch = clamp(rawPitch, maxPitchDn, maxPitchUp);
+      if (phase === 'DIVE_IN' && aw.pos[1] > 5600) clampedPitch = Math.min(clampedPitch, -18 * D2R);
+      if (phase === 'CLIMB_OUT' && aw.pos[1] < 8900) clampedPitch = Math.max(clampedPitch, 15.5 * D2R);
+      const cp = Math.cos(clampedPitch), sp = Math.sin(clampedPitch);
+      const desiredF = [(rawDir[0] / hLen) * cp, sp, (rawDir[2] / hLen) * cp];
+
+      const curF = aw.f || desiredF;
+      const turnRate = (phase === 'DIVE_IN' || phase === 'CLIMB_OUT') ? 1.8 : 1.25;
+      const blend = clamp(turnRate * dt, 0.02, 0.25);
+      aw.f = V.norm(V.add(V.mul(curF, 1 - blend), V.mul(desiredF, blend)));
+
+      // 선회 방향에 맞춘 실기 수준 뱅크 롤(15°~28°) 계산
+      const crossY = curF[0] * desiredF[2] - curF[2] * desiredF[0];
+      const bankRad = clamp(crossY * 4.5, -1, 1) * (bankDeg * D2R);
+      const flatR = V.norm(V.cross([0, 1, 0], aw.f)) || [1, 0, 0];
+      const flatU = V.cross(aw.f, flatR);
+      aw.r = V.norm(V.add(V.mul(flatR, Math.cos(bankRad)), V.mul(flatU, Math.sin(bankRad))));
+      aw.u = V.cross(aw.f, aw.r);
+
+      const curSpd = aw.vel ? V.len(aw.vel) : targetSpd;
+      const nextSpd = curSpd + clamp(targetSpd - curSpd, -22 * dt, 26 * dt);
+      aw.vel = V.mul(aw.f, nextSpd);
+      aw.pos = V.madd(aw.pos, aw.vel, dt);
     }
   }
 
@@ -2051,20 +2122,32 @@
     if (W.mpAwacs) {
       for (const side of ['BLUE', 'RED']) {
         const aw = W.mpAwacs[side];
-        if (!aw || !aw.deployed || !aw.alive) continue;
-        aw.t = Math.max(0, aw.t - dt);
-        aw.orbitAng = (aw.orbitAng || 0) + (185 / 5500) * dt;
+        if (!aw || (!aw.deployed && aw.phase !== 'CLIMB_OUT') || !aw.alive) continue;
         const sign = side === 'BLUE' ? 1 : -1;
-        aw.pos = [Math.cos(aw.orbitAng) * 5500, 5800, sign * 11000 + Math.sin(aw.orbitAng) * 3200];
-        aw.vel = [-Math.sin(aw.orbitAng) * 185, 0, Math.cos(aw.orbitAng) * 185];
-        aw.f = V.norm(aw.vel);
-        aw.r = V.norm(V.cross([0, 1, 0], aw.f)) || [1, 0, 0];
-        aw.u = V.cross(aw.f, aw.r);
+        if (aw.deployed) {
+          aw.t = Math.max(0, aw.t - dt);
+          if (aw.t <= 0 && aw.phase !== 'CLIMB_OUT') {
+            aw.deployed = false;
+            aw.phase = 'CLIMB_OUT';
+            if (side === myTeam && typeof call === 'function') {
+              call(W, '📈 아군 AWACS 최대추력 급상승 이탈 개시! (PITCH +17° · 안전공역 복귀)', '#9db4c0');
+            }
+          }
+        }
+        const isLocalPlayerAwacs = !!(side === myTeam && W.mpIsAwacs && W.player && W.player.alive && W.player.isAwacsPlayer);
+        if (!isLocalPlayerAwacs) {
+          stepAwacsKinematics(aw, sign, dt, false);
+        }
         if (aw.entRef) {
           if (!aw.entRef.alive) {
             aw.alive = false;
             aw.deployed = false;
+            aw.phase = 'STANDOFF';
             if (typeof call === 'function') call(W, `💥 ${side} AWACS [HVT] 격추! +500pt 보너스!`, '#ffeb3b');
+            continue;
+          }
+          if (!aw.alive) {
+            aw.entRef.alive = false;
             continue;
           }
           aw.entRef.pos = aw.pos.slice();
@@ -2073,12 +2156,6 @@
           aw.entRef.r = aw.r.slice();
           aw.entRef.u = aw.u.slice();
         }
-        if (aw.t <= 0) {
-          aw.deployed = false;
-          aw.alive = false;
-          if (aw.entRef) aw.entRef.alive = false;
-          if (side === myTeam && typeof call === 'function') call(W, '📡 아군 AWACS 안전 공역으로 이탈 완료', '#9db4c0');
-        }
       }
       const myAw = W.mpAwacs[myTeam];
       if (myAw && myAw.deployed && myAw.alive && W.player) {
@@ -2086,26 +2163,22 @@
         const compatEsm = (typeof areDatalinksCompatible !== 'function') || areDatalinksCompatible(W.player.ac, awTypeKey);
         if (compatEsm) W.player._ewTwsPenMul = Math.min(W.player._ewTwsPenMul || 1.0, 0.30);
       }
-      // AWACS 지휘관 탑승 시: 평소엔 먼 안전 공역(±38km) 관전 궤도 비행 -> DL 강화([F4]) 시 탑승한 AWACS 자체가 전장(±11km)으로 직접 이동!
+      // AWACS 지휘관 탑승 시: 평소엔 안전 공역(9.2km, ±38km) 관전 궤도 -> [F4] DL 강화 시 -20° 급강하 돌입 -> 종료 시 +17° 최대추력 급상승 이탈!
       if (W.mpIsAwacs && W.player && W.player.alive && W.player.isAwacsPlayer && myAw) {
         const sign = myTeam === 'BLUE' ? 1 : -1;
-        const targetZ = (myAw.deployed && myAw.alive) ? (sign * 11000) : (sign * 38000);
-        const targetAlt = (myAw.deployed && myAw.alive) ? 5800 : 8500;
-        myAw.orbitAng = (myAw.orbitAng || 0) + (185 / 5200) * dt;
-        const gx = Math.cos(myAw.orbitAng) * 5200;
-        const gz = targetZ + Math.sin(myAw.orbitAng) * 2600;
         const P = W.player;
-        const toG = V.sub([gx, targetAlt, gz], P.pos);
-        const dG = V.len(toG);
-        if (dG > 60) {
-          const dir = V.mul(toG, 1 / dG);
-          P.f = V.norm(V.add(V.mul(P.f || dir, 0.92), V.mul(dir, 0.08)));
-          P.r = V.norm(V.cross([0, 1, 0], P.f)) || [1, 0, 0];
-          P.u = V.cross(P.f, P.r);
-          P.vel = V.mul(P.f, myAw.deployed ? 215 : 195);
-          P.pos = V.madd(P.pos, P.vel, dt);
-        }
         myAw.pos = P.pos.slice();
+        myAw.vel = P.vel.slice();
+        myAw.f = P.f ? P.f.slice() : myAw.f;
+        stepAwacsKinematics(myAw, sign, dt, true);
+        P.pos = myAw.pos.slice();
+        P.vel = myAw.vel.slice();
+        P.f = myAw.f.slice();
+        P.r = myAw.r.slice();
+        P.u = myAw.u.slice();
+        if (myAw.phase === 'DIVE_IN' || myAw.phase === 'CLIMB_OUT') {
+          W.camShake = Math.max(W.camShake || 0, myAw.phase === 'DIVE_IN' ? 0.14 : 0.09);
+        }
       }
     }
   }
