@@ -5,7 +5,40 @@ function getSlotWeaponEntries(P, slot) {
   const st = P.st || {};
   const va = P.variantAmmo || null;
   const list = [];
-  if (slot === 5) {
+  if (slot === 1) {
+    const irKeys = (va && va.ir) ? Object.keys(va.ir) : [];
+    if (irKeys.length > 1) {
+      for (const sub of irKeys) {
+        const nm = (typeof WPN !== 'undefined' && WPN[sub] && WPN[sub].name) ? WPN[sub].name : sub.toUpperCase();
+        list.push({ id: 'IR:' + sub, name: nm, ammo: va.ir[sub] || 0 });
+      }
+    } else if ((st.aim9 || 0) > 0 || irKeys.length === 1) {
+      const k1 = irKeys[0] || P.slot1 || 'aim9';
+      list.push({ id: 'IR:' + k1, name: typeof wpnDisplayName === 'function' ? wpnDisplayName(P, k1) : k1.toUpperCase(), ammo: st.aim9 || 0 });
+    }
+  } else if (slot === 2) {
+    const arhKeys = (va && va.arh) ? Object.keys(va.arh) : [];
+    if (arhKeys.length > 1) {
+      for (const sub of arhKeys) {
+        const nm = (typeof WPN !== 'undefined' && WPN[sub] && WPN[sub].name) ? WPN[sub].name : sub.toUpperCase();
+        list.push({ id: 'ARH:' + sub, name: nm, ammo: va.arh[sub] || 0 });
+      }
+    } else if ((st.aim120 || 0) > 0 || arhKeys.length === 1) {
+      const k2 = arhKeys[0] || P.slot2 || 'aim120';
+      list.push({ id: 'ARH:' + k2, name: typeof wpnDisplayName === 'function' ? wpnDisplayName(P, k2) : k2.toUpperCase(), ammo: st.aim120 || 0 });
+    }
+  } else if (slot === 3) {
+    const bvrKeys = (va && va.bvr) ? Object.keys(va.bvr) : [];
+    if (bvrKeys.length > 1) {
+      for (const sub of bvrKeys) {
+        const nm = (typeof WPN !== 'undefined' && WPN[sub] && WPN[sub].name) ? WPN[sub].name : sub.toUpperCase();
+        list.push({ id: 'BVR:' + sub, name: nm, ammo: va.bvr[sub] || 0 });
+      }
+    } else if ((st.aim7 || 0) > 0 || bvrKeys.length === 1) {
+      const k3 = bvrKeys[0] || P.slot3 || 'aim7';
+      list.push({ id: 'BVR:' + k3, name: (typeof WPN !== 'undefined' && WPN[k3] && WPN[k3].name) ? WPN[k3].name : 'AIM-7M', ammo: st.aim7 || 0 });
+    }
+  } else if (slot === 5) {
     if (P.hasTorpedo) list.push({ id: 'TORPEDO', name: typeof torpedoName === 'function' ? torpedoName(P.ac) : '경어뢰', ammo: st.torpedo || 0 });
     if (P.hasSdb) {
       const gKeys = (va && va.glide) ? Object.keys(va.glide) : [];
@@ -199,6 +232,28 @@ function selectWeapon(W, n) {
   if (n === 8 && !P.hasKh47) {
     msg(W, '8번 무장(Kh-47M2 킨잘) 없음', 1.5);
     return;
+  }
+
+  // 슬롯 1 / 2 / 3 혼재 무장(예: AIM-9M + Magic 2, AIM-9X + QAAM, AIM-120C + Darkfire) 동일 슬롯 재입력 순환 토글!
+  if (n === 1 || n === 2 || n === 3) {
+    const entriesAam = getSlotWeaponEntries(P, n);
+    if (entriesAam.length > 1) {
+      const curId = getActiveSlotWeapon(P, n);
+      if (P.wsel === n) {
+        const idx = entriesAam.findIndex((it) => it.id === curId);
+        const next = entriesAam[(idx + 1) % entriesAam.length];
+        setActiveSlotWeapon(P, n, next.id);
+        const afterNext = entriesAam[(idx + 2) % entriesAam.length];
+        msg(W, `${n}번 무장 전환: ${next.name} (${next.ammo}발 · ${n}번 재입력 시 ${afterNext.name} 전환)`, 2.2);
+      } else {
+        P.wsel = n;
+        const curEnt = entriesAam.find((it) => it.id === curId) || entriesAam[0];
+        setActiveSlotWeapon(P, n, curEnt.id);
+        const nextEnt = entriesAam[(entriesAam.indexOf(curEnt) + 1) % entriesAam.length];
+        msg(W, `${n}번 무장 선택: ${curEnt.name} (${curEnt.ammo}발 · ${n}번 재입력 시 ${nextEnt.name} 전환)`, 2.2);
+      }
+      return;
+    }
   }
 
   // 슬롯 5 / 6 / 7 / 0 통합 선택 & 동일 슬롯 재입력 순환 토글
@@ -1320,8 +1375,28 @@ function fire(W) {
   }
   if (w === 8) { triggerStealthBayOpen(P); return fireKh47(W); }
   if (w === 9) { triggerStealthBayOpen(P); return fireAshm(W); }
+  if (w === 1 || w === 2 || w === 3) {
+    const aamEntries = getSlotWeaponEntries(P, w);
+    if (aamEntries.length > 1) {
+      let actAam = getActiveSlotWeapon(P, w);
+      const curAamEnt = aamEntries.find((it) => it.id === actAam);
+      if (curAamEnt && curAamEnt.ammo <= 0) {
+        const altAam = aamEntries.find((it) => it.id !== actAam && it.ammo > 0);
+        if (altAam) {
+          actAam = setActiveSlotWeapon(P, w, altAam.id);
+          msg(W, `${w}번 무장 자동 전환: ${altAam.name} (${curAamEnt.name} 소진)`, 2.0);
+        }
+      }
+    }
+  }
+  const vaCatAam = w === 1 ? 'ir' : w === 2 ? 'arh' : 'bvr';
+  const decAamVariant = (wpnKey) => {
+    if (P.variantAmmo && P.variantAmmo[vaCatAam] && P.variantAmmo[vaCatAam][wpnKey] != null) {
+      P.variantAmmo[vaCatAam][wpnKey] = Math.max(0, P.variantAmmo[vaCatAam][wpnKey] - 1);
+    }
+  };
   const sk = w === 1 ? 'aim9' : w === 2 ? 'aim120' : 'aim7', type = w === 3 && P.slot3 ? P.slot3 : w === 2 && P.slot2 ? P.slot2 : w === 1 ? resolveIrWpnKey(P) : sk;
-  if (P.st[sk] <= 0) { msg(W, wpnDisplayName(P, type) + ' 소진', 1.5); return; }
+  if (P.st[sk] <= 0 || (P.variantAmmo && P.variantAmmo[vaCatAam] && P.variantAmmo[vaCatAam][type] != null && P.variantAmmo[vaCatAam][type] <= 0)) { msg(W, wpnDisplayName(P, type) + ' 소진', 1.5); return; }
   const isIrWeapon = (w === 1) || (WPN[type] && WPN[type].seek === 'IR');
   if (isIrWeapon) { // IR 시커 무장 (1번 AIM-9X/R-73/R-74/MICA IR 또는 2번 R-27ET 장거리 열추적)
     const wSpec = WPN[type] || WPN.aim9;
@@ -1335,7 +1410,7 @@ function fire(W) {
       const lt = loalTarget(P, W);
       if (lt && lt.ok) {
         triggerStealthBayOpen(P);
-        P.st[sk]--; const ml = launch(W, P, type, lt.e); ml.loal = true; ml.seekOn = false; ml.lockT = 0; P.irLockT = 0; P.irLockPrev = null;
+        P.st[sk]--; decAamVariant(type); const ml = launch(W, P, type, lt.e); ml.loal = true; ml.seekOn = false; ml.lockT = 0; P.irLockT = 0; P.irLockPrev = null;
         if (lt.link) ml.linkLoal = true;
         call(W, lt.link ? 'FOX TWO (LOAL/LINK)' : 'FOX TWO (LOAL)', '#fff'); return;
       }
@@ -1344,7 +1419,7 @@ function fire(W) {
     }
     triggerStealthBayOpen(P);
     const fullT = iirFullLockT(P);
-    P.st[sk]--; const m9 = launch(W, P, type, P.irTgt);
+    P.st[sk]--; decAamVariant(type); const m9 = launch(W, P, type, P.irTgt);
     m9.lockT = wSpec.noIir ? 0 : clamp(P.irLockT, 0, fullT); P.irLockT = 0; P.irLockPrev = null;
     call(W, type === 'r27et' ? 'FOX TWO (R-27ET)' : 'FOX TWO', '#fff'); return;
   }
@@ -1410,7 +1485,7 @@ function fire(W) {
     if (salvoTargets.length >= 2) {
       triggerStealthBayOpen(P);
       const firstTgt = salvoTargets[0];
-      P.st[sk]--;
+      P.st[sk]--; decAamVariant(type);
       launch(W, P, type, firstTgt);
       P.twsSalvoQueue = P.twsSalvoQueue || [];
       const maxMore = Math.min(salvoTargets.length - 1, P.st[sk]);
@@ -1424,7 +1499,7 @@ function fire(W) {
   }
 
   triggerStealthBayOpen(P);
-  P.st[sk]--;
+  P.st[sk]--; decAamVariant(type);
   const m = launch(W, P, type, e);
   // 자체 레이더 정밀 트랙 없이 DL 또는 IRST로 쏜 미사일:
   // 양방향 DL 특화탄(AIM-120D/AIM-260/Meteor/PL-15/R-77M) 또는 아군 AWACS DL 강화(precise) 상태에서는 정밀 중간유도 적용!

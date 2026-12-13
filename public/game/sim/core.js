@@ -251,7 +251,13 @@ function syncPlayerVariantFlags(p, slot, activeId) {
   if (idx < 0) return;
   const prefix = activeId.slice(0, idx);
   const sub = activeId.slice(idx + 1);
-  if (slot === 5 && prefix === 'BOMB') {
+  if (slot === 1 && prefix === 'IR') {
+    p.slot1 = sub;
+  } else if (slot === 2 && prefix === 'ARH') {
+    p.slot2 = sub;
+  } else if (slot === 3 && prefix === 'BVR') {
+    p.slot3 = sub;
+  } else if (slot === 5 && prefix === 'BOMB') {
     p.bombType = sub;
   } else if (slot === 5 && prefix === 'SDB') {
     p.hasGbu31 = (sub === 'gbu31' || sub === 'gbu32' || sub === 'aasm');

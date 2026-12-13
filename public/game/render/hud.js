@@ -2337,16 +2337,33 @@ function drawWeaponRackPanel(ctx, W, P) {
     [2, P.c105ReloadT > 0 ? `105mm [${c105Tag}] (장전 ${P.c105ReloadT.toFixed(1)}s)` : `105mm M102 [${c105Tag}] (2/U:탄종)`, P.st.c105 || 0, c105Tag],
     [3, P.c40ReloadT > 0 ? `40mm 보포스 (장전 ${P.c40ReloadT.toFixed(1)}s)` : `40mm L/60 [${P.c40Clip != null ? P.c40Clip : 5}/5]`, P.st.c40 || 0, '40MM'],
     [5, '20mm M61 HE (풀연사)', P.st.gun || 0, '20MM'],
-  ] : [
-    [1, P.slot1 ? wpnDisplayName(P, P.slot1) : wpnDisplayName(P, 'aim9'), P.st.aim9, 'IR'],
-    [2, (P.slot2 ? wpnDisplayName(P, P.slot2) : (P.ac.ammoNames && P.ac.ammoNames.aim120) || 'AIM-120C') + (P.darkfireRegenT > 0 ? ` (+1 ${Math.ceil(P.darkfireRegenT)}s)` : ''), P.st.aim120, (P.slot2 && WPN[P.slot2] && WPN[P.slot2].seek === 'IR') ? 'IR-BVR' : 'ARH'],
-    [3, P.slot3 ? WPN[P.slot3].name : 'AIM-7M', P.st.aim7, 'BVR'],
-    [4, (P.ac.hasRearTurret && P.turret)
+  ] : (() => {
+    const rows = [];
+    const e1 = typeof getSlotWeaponEntries === 'function' ? getSlotWeaponEntries(P, 1) : [];
+    if (e1.length > 1) {
+      for (const it of e1) rows.push([1, it.name, it.ammo, 'IR', it.id, 1]);
+    } else {
+      rows.push([1, P.slot1 ? wpnDisplayName(P, P.slot1) : wpnDisplayName(P, 'aim9'), P.st.aim9, 'IR']);
+    }
+    const e2 = typeof getSlotWeaponEntries === 'function' ? getSlotWeaponEntries(P, 2) : [];
+    if (e2.length > 1) {
+      for (const it of e2) rows.push([2, it.name, it.ammo, 'ARH', it.id, 2]);
+    } else {
+      rows.push([2, (P.slot2 ? wpnDisplayName(P, P.slot2) : (P.ac.ammoNames && P.ac.ammoNames.aim120) || 'AIM-120C') + (P.darkfireRegenT > 0 ? ` (+1 ${Math.ceil(P.darkfireRegenT)}s)` : ''), P.st.aim120, (P.slot2 && WPN[P.slot2] && WPN[P.slot2].seek === 'IR') ? 'IR-BVR' : 'ARH']);
+    }
+    const e3 = typeof getSlotWeaponEntries === 'function' ? getSlotWeaponEntries(P, 3) : [];
+    if (e3.length > 1) {
+      for (const it of e3) rows.push([3, it.name, it.ammo, 'BVR', it.id, 3]);
+    } else {
+      rows.push([3, P.slot3 ? WPN[P.slot3].name : 'AIM-7M', P.st.aim7, 'BVR']);
+    }
+    rows.push([4, (P.ac.hasRearTurret && P.turret)
       ? (P.turret.reloadT > 0 ? `GSh-23 (장전 ${Math.ceil(P.turret.reloadT)}s)` : `GSh-23 [${P.turret.mode}]`)
       : ((P.ac.gunName || 'M61') + (!P.ac.isPlslGun && P.gunBelt && typeof getGunBeltFamily === 'function' && getGunBeltFamily(P.ac, !!P.hasGunPod) ? ` [${P.gunBelt}]` : '')),
       (P.ac.hasRearTurret && P.turret) ? P.turret.ammo : P.st.gun,
-      P.ac.hasRearTurret ? 'TUR' : (P.ac.isPlslGun ? 'PLSL' : (P.gunBelt || 'GUN'))],
-  ];
+      P.ac.hasRearTurret ? 'TUR' : (P.ac.isPlslGun ? 'PLSL' : (P.gunBelt || 'GUN'))]);
+    return rows;
+  })();
   if (P.hasTorpedo) wl.push([5, torpedoName(P.ac), P.st.torpedo, 'ASW', 'TORPEDO', 5]);
   if (P.hasMpbm) {
     wl.push([6, P.st.mpbm > 0 ? 'MPBM 산탄' : `MPBM (${Math.ceil(Math.max(0, P.mpbmRegenT))}s)`, P.st.mpbm, 'MPBM', 'MPBM', 6]);
