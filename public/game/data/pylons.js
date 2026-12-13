@@ -210,7 +210,7 @@ function getPylonOptMeta(ac, optId, qty) {
   }
 
   // 공대공 IR (Slot 1)
-  if (['aim9', 'aim9m', 'qaam', 'iris_t', 'r60m', 'r73', 'r74', 'mica_ir', 'mica_ir_ng', 'magic2', 'pl5e', 'pl10', 'aam3', 'aam5'].includes(optId)) {
+  if (['aim9', 'aim9m', 'aim9b', 'r3s', 'qaam', 'iris_t', 'r60m', 'r73', 'r74', 'mica_ir', 'mica_ir_ng', 'magic2', 'pl5e', 'pl10', 'aam3', 'aam5'].includes(optId)) {
     const k = _pylonResolveIrKey(ac, optId);
     const spec = (typeof WPN !== 'undefined' && WPN[k]) || (typeof WPN !== 'undefined' && WPN[optId]) || WPN.aim9;
     const nm = (ac && optId === 'aim9' && ac.ammoNames && ac.ammoNames.aim9) ? ac.ammoNames.aim9 : spec.name;
@@ -2700,6 +2700,156 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    // ===== 1~2세대 클래식 제트기 14종 기체별 고유 파일런 (AIM-9B / R-3S / 무유도 로켓·폭탄 고증 분리) =====
+    case 'f86f':
+    case 'f86f_rok': {
+      // F-86F Sabre (4파일런): 외익 AIM-9B 레일 / Hydra 70, 내익 습식 폭탄·연료탱크
+      const outW = [_mkOpt('aim9b', 1), _mkOpt('hydra70', 19)];
+      const inW  = [_mkOpt('mk83', 1), _mkOpt('hydra70', 19), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.70, -0.70, 0.08, outW),
+        _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.36, -0.36, 0.02, inW, { wet: true }),
+        _mkStation('W-R1', '우 내익 W-R1', 'external',  0.36,  0.36, 0.02, inW, { wet: true }),
+        _mkStation('W-R2', '우 외익 W-R2', 'external',  0.70,  0.70, 0.08, outW),
+      );
+      break;
+    }
+
+    case 'f86f_jp': {
+      // F-86F-40 Kyokko (JASDF 연장주익): 외익 AIM-9B / Zuni, 내익 습식 연료탱크·폭탄
+      const outW = [_mkOpt('aim9b', 1), _mkOpt('zuni', 4), _mkOpt('hydra70', 19)];
+      const inW  = [_mkOpt('mk83', 1), _mkOpt('droptank', 1), _mkOpt('hydra70', 19)];
+      S.push(
+        _mkStation('W-L2', '좌 연장외익 W-L2', 'external', -0.78, -0.78, 0.10, outW),
+        _mkStation('W-L1', '좌 내익 W-L1',     'external', -0.38, -0.38, 0.02, inW, { wet: true }),
+        _mkStation('W-R1', '우 내익 W-R1',     'external',  0.38,  0.38, 0.02, inW, { wet: true }),
+        _mkStation('W-R2', '우 연장외익 W-R2', 'external',  0.78,  0.78, 0.10, outW),
+      );
+      break;
+    }
+
+    case 'f84f': {
+      // F-84F Thunderstreak (1G 공군 전폭기 · IR 미사일 없음): 4개 중무장 파일런 (Mk.83/84, Zuni, Hydra 70)
+      const outW = [_mkOpt('mk83', 1), _mkOpt('hydra70', 19), _mkOpt('zuni', 8)];
+      const inW  = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('zuni', 8), _mkOpt('hydra70', 19), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.74, -0.74, 0.06, outW),
+        _mkStation('S2', '좌 내익 S2', 'external', -0.38, -0.38, 0.00, inW, { wet: true }),
+        _mkStation('S3', '우 내익 S3', 'external',  0.38,  0.38, 0.00, inW, { wet: true }),
+        _mkStation('S4', '우 외익 S4', 'external',  0.74,  0.74, 0.06, outW),
+      );
+      break;
+    }
+
+    case 'f9f': {
+      // F9F-8 Cougar (1G 함재 전투기 · 6파일런): 외익/중익 AIM-9B 최대 4발 + 내익 습식 폭탄·로켓
+      const outW = [_mkOpt('aim9b', 1)];
+      const midW = [_mkOpt('aim9b', 1), _mkOpt('hydra70', 19), _mkOpt('zuni', 4)];
+      const inW  = [_mkOpt('mk83', 2), _mkOpt('mk83', 1), _mkOpt('zuni', 8), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('W-L3', '좌 외익 W-L3', 'external', -0.82, -0.82, 0.10, outW),
+        _mkStation('W-L2', '좌 중익 W-L2', 'external', -0.58, -0.58, 0.06, midW),
+        _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.32, -0.32, 0.02, inW, { wet: true }),
+        _mkStation('W-R1', '우 내익 W-R1', 'external',  0.32,  0.32, 0.02, inW, { wet: true }),
+        _mkStation('W-R2', '우 중익 W-R2', 'external',  0.58,  0.58, 0.06, midW),
+        _mkStation('W-R3', '우 외익 W-R3', 'external',  0.82,  0.82, 0.10, outW),
+      );
+      break;
+    }
+
+    case 'fj4b': {
+      // FJ-4B Fury (1G 함재 공격기 · 6파일런 대량 폭장): 외익 AIM-9B x2 + 중·내익 중폭장
+      const outW = [_mkOpt('aim9b', 1), _mkOpt('hydra70', 19)];
+      const midW = [_mkOpt('mk83', 2), _mkOpt('mk83', 1), _mkOpt('zuni', 8), _mkOpt('hydra70', 19)];
+      const inW  = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('zuni', 8), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.80, -0.80, 0.10, outW),
+        _mkStation('S2', '좌 중익 S2', 'external', -0.55, -0.55, 0.05, midW),
+        _mkStation('S3', '좌 내익 S3', 'external', -0.30, -0.30, 0.00, inW, { wet: true }),
+        _mkStation('S4', '우 내익 S4', 'external',  0.30,  0.30, 0.00, inW, { wet: true }),
+        _mkStation('S5', '우 중익 S5', 'external',  0.55,  0.55, 0.05, midW),
+        _mkStation('S6', '우 외익 S6', 'external',  0.80,  0.80, 0.10, outW),
+      );
+      break;
+    }
+
+    case 'mig17f':
+    case 'j5': {
+      // MiG-17F / J-5 (1G 순수 기총 전투기 · 2파일런 · 미사일 없음): S-8 로켓, S-24B, FAB-1500, 연료탱크
+      const wOpts = [_mkOpt('s8kom', 8), _mkOpt('s24b', 1), _mkOpt('fab1500', 1), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('W-L1', '좌 주익 W-L1', 'external', -0.46, -0.46, 0.04, wOpts, { wet: true }),
+        _mkStation('W-R1', '우 주익 W-R1', 'external',  0.46,  0.46, 0.04, wOpts, { wet: true }),
+      );
+      break;
+    }
+
+    case 'mig19s':
+    case 'j6': {
+      // MiG-19P / J-6 (2G 초음속 전투·공격기 · 4파일런): 외익 R-3S(PL-2) / S-8, 내익 습식 S-24B / FAB-1500
+      const outW = [_mkOpt('r3s', 1), _mkOpt('s8kom', 8)];
+      const inW  = [_mkOpt('s8kom', 20), _mkOpt('s24b', 1), _mkOpt('fab1500', 1), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.72, -0.72, 0.08, outW),
+        _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.38, -0.38, 0.02, inW, { wet: true }),
+        _mkStation('W-R1', '우 내익 W-R1', 'external',  0.38,  0.38, 0.02, inW, { wet: true }),
+        _mkStation('W-R2', '우 외익 W-R2', 'external',  0.72,  0.72, 0.08, outW),
+      );
+      break;
+    }
+
+    case 'hunter_f6': {
+      // Hawker Hunter F.6 (영국 1G 전투기 · 4파일런): 외익 AIM-9B / SNEB 68mm, 내익 습식 Mk.83 / 연료탱크
+      const outW = [_mkOpt('aim9b', 1), _mkOpt('sneb68', 18), _mkOpt('mk83', 1)];
+      const inW  = [_mkOpt('mk83', 2), _mkOpt('mk83', 1), _mkOpt('sneb68', 18), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.72, -0.72, 0.06, outW),
+        _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.38, -0.38, 0.00, inW, { wet: true }),
+        _mkStation('W-R1', '우 내익 W-R1', 'external',  0.38,  0.38, 0.00, inW, { wet: true }),
+        _mkStation('W-R2', '우 외익 W-R2', 'external',  0.72,  0.72, 0.06, outW),
+      );
+      break;
+    }
+
+    case 'mystere4': {
+      // Dassault Mystère IV A (프랑스 1G 공격기 · 4파일런 · IR 미사일 없음): SNEB 68mm 로켓·폭탄 특화
+      const outW = [_mkOpt('sneb68', 18), _mkOpt('mk83', 1)];
+      const inW  = [_mkOpt('mk83', 2), _mkOpt('mk83', 1), _mkOpt('sneb68', 18), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.70, -0.70, 0.06, outW),
+        _mkStation('S2', '좌 내익 S2', 'external', -0.36, -0.36, 0.00, inW, { wet: true }),
+        _mkStation('S3', '우 내익 S3', 'external',  0.36,  0.36, 0.00, inW, { wet: true }),
+        _mkStation('S4', '우 외익 S4', 'external',  0.70,  0.70, 0.06, outW),
+      );
+      break;
+    }
+
+    case 'sea_hawk': {
+      // Hawker Sea Hawk FGA.6 (영국 해군 1G 함재 공격기 · 4파일런 · IR 미사일 없음): 함대 폭격/로켓
+      const outW = [_mkOpt('sneb68', 18), _mkOpt('mk83', 1)];
+      const inW  = [_mkOpt('mk83', 2), _mkOpt('mk83', 1), _mkOpt('sneb68', 18), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.68, -0.68, 0.04, outW),
+        _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.34, -0.34, 0.00, inW, { wet: true }),
+        _mkStation('W-R1', '우 내익 W-R1', 'external',  0.34,  0.34, 0.00, inW, { wet: true }),
+        _mkStation('W-R2', '우 외익 W-R2', 'external',  0.68,  0.68, 0.04, outW),
+      );
+      break;
+    }
+
+    case 'j29f': {
+      // Saab J 29F Tunnan (스웨덴 1G 후퇴익 · 4파일런): 외익 Rb 24(AIM-9B) / SNEB, 내익 습식 폭탄·연료탱크
+      const outW = [_mkOpt('aim9b', 1), _mkOpt('sneb68', 18)];
+      const inW  = [_mkOpt('mk83', 1), _mkOpt('sneb68', 18), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.68, -0.68, 0.06, outW),
+        _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.34, -0.34, 0.02, inW, { wet: true }),
+        _mkStation('W-R1', '우 내익 W-R1', 'external',  0.34,  0.34, 0.02, inW, { wet: true }),
+        _mkStation('W-R2', '우 외익 W-R2', 'external',  0.68,  0.68, 0.06, outW),
+      );
+      break;
+    }
+
     default: {
       // 안전 폴백
       const fb = [_mkOpt('aim9m', 1), _mkOpt('mk83', 1)];
@@ -3125,14 +3275,14 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss' || ac.key === 'xfa27' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01') return schema;
+  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {
     const id = opt.wpnId;
     const qty = opt.qty;
     if (!id || id === 'empty' || id === 'droptank' || id === 'gunPod') return opt;
-    if (['mk83', 'mk84', 'fab1500', 'kab500', 'bl755', 'hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 'walleye', 'agm12', 'as30', 'kh23', 'agm45', 'martel', 'kh25mp', 'aim9m', 'aim7', 'r60m', 'r3r', 'r27er', 'magic2', 'r530', 'super530d', 'pl5e'].includes(id)) {
+    if (['mk83', 'mk84', 'fab1500', 'kab500', 'bl755', 'hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 'walleye', 'agm12', 'as30', 'kh23', 'agm45', 'martel', 'kh25mp', 'aim9b', 'r3s', 'aim9m', 'aim7', 'r60m', 'r3r', 'r27er', 'magic2', 'r530', 'super530d', 'pl5e'].includes(id)) {
       return opt;
     }
     if (nation === 'usa') {

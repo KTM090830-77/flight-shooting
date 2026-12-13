@@ -1761,4 +1761,173 @@
     ],
     flames: [-0.88, 0.88], flameY: -0.06, nozzleR: 0.50, accent: [192, 34, 46],
   });
+
+  // ===== 1~2세대 클래식 제트기 14종 전용 3D 모델 (기종별 실루엣·흡입구·주익·미익 완전 분리) =====
+  // 1) F-86F Sabre (USA / ROK / JASDF 연장주익): 기수 원형 흡입구 + 35° 후퇴익 + 버블 캐노피 + 전가동 수평미익
+  const _mkSabreModel = (spanExt, accentCol, wingBand) => buildRealisticAirframe({
+    noseZ: 6.4, tailZ: -6.0, bodyW: 0.78, topH: 0.76, botH: 0.64, radomeIdx: 0, radomeCol: [34, 38, 44],
+    canopy: 'bubble', canopyZF: 2.8, canopyZR: -0.6, canopyW: 0.48, canopyH: 0.56, canopyTint: [158, 198, 224],
+    intake: 'none',
+    wing: { rx: 0.74, ry: -0.22, span: 5.7 + spanExt, ty: -0.06, rLE: 1.6, tLE: -2.0, tTE: -3.2, rTE: -1.4, thick: 0.13 },
+    hstab: { rx: 0.46, ry: 0.16, span: 2.35, ty: 0.12, rLE: -4.2, tLE: -5.6, tTE: -6.4, rTE: -5.8 },
+    tailType: 'single', tailH: 2.85, tailZF: -2.8, tailZR: -5.8, tailTipZF: -5.0, tailTipZR: -6.1,
+    extraParts: [
+      // 기수 원형 흡입구 립 + 상단 검은 레이더 립
+      [[[-0.52, 0.36, 6.42], [0.52, 0.36, 6.42], [0.52, -0.44, 6.42], [-0.52, -0.44, 6.42]], 0.28, 'intake'],
+      [[[-0.46, 0.62, 6.38], [0.46, 0.62, 6.38], [0.56, 0.40, 5.4], [-0.56, 0.40, 5.4]], 0.78, 'radome'],
+      // 동체 노란/국가 식별 띠
+      ..._sym([[[[0.79, 0.48, -1.8], [0.79, 0.48, -3.1], [0.79, -0.42, -3.1], [0.79, -0.42, -1.8]], 0.96, 'accent']]),
+      ...(wingBand ? _sym([[[[2.4, -0.08, -0.2], [3.6, -0.06, -1.0], [3.6, -0.06, -2.0], [2.4, -0.08, -1.6]], 0.94, 'accent']]) : []),
+    ],
+    flames: [0], flameY: -0.02, nozzleR: 0.46, accent: accentCol,
+  });
+  MODELS.f86f     = _mkSabreModel(0.0, [238, 198, 42], true);   // USAF 한국전 노란 식별대
+  MODELS.f86f_rok = _mkSabreModel(0.0, [52, 178, 232], false);  // ROKAF 공군 블루 식별대
+  MODELS.f86f_jp  = _mkSabreModel(0.65, [218, 48, 56], true);   // JASDF F-86F-40 연장주익 + 히노마루 레드
+
+  // 2) F-84F Thunderstreak: 날렵한 장동체 + 기수 분할 흡입구 + 40° 강후퇴 중익 + 높은 등쪽 스파인
+  MODELS.f84f = buildRealisticAirframe({
+    noseZ: 7.4, tailZ: -6.4, bodyW: 0.80, topH: 0.80, botH: 0.66, radomeIdx: 0, radomeCol: [42, 46, 52],
+    canopy: 'bubble', canopyZF: 3.4, canopyZR: 0.2, canopyW: 0.48, canopyH: 0.50, canopyTint: [148, 186, 212],
+    intake: 'none',
+    wing: { rx: 0.76, ry: -0.10, span: 5.2, ty: -0.28, rLE: 1.8, tLE: -2.4, tTE: -3.7, rTE: -1.6, thick: 0.14 },
+    hstab: { rx: 0.48, ry: 0.05, span: 2.4, ty: -0.08, rLE: -4.4, tLE: -5.9, tTE: -6.7, rTE: -6.1 },
+    tailType: 'single', tailH: 2.95, tailZF: -2.8, tailZR: -6.2, tailTipZF: -5.3, tailTipZR: -6.5,
+    extraParts: [
+      [[[-0.50, 0.34, 7.42], [0.50, 0.34, 7.42], [0.50, -0.44, 7.42], [-0.50, -0.44, 7.42]], 0.26, 'intake'],
+      [[[-0.08, 0.36, 7.44], [0.08, 0.36, 7.44], [0.08, -0.46, 7.44], [-0.08, -0.46, 7.44]], 0.88, 'body'],
+      // 등쪽 도살 스파인
+      [[[-0.24, 0.80, 0.2], [0.24, 0.80, 0.2], [0.18, 0.74, -4.4], [-0.18, 0.74, -4.4]], 0.86, 'bodyDark'],
+    ],
+    flames: [0], flameY: 0.0, nozzleR: 0.48, accent: [224, 96, 44],
+  });
+
+  // 3) F9F-8 Cougar: 미 해군 함재기 — 뾰족한 기수 + 주익 근부 삼각 흡입구 + 후퇴익 + 넓은 꼬리날개
+  MODELS.f9f = buildRealisticAirframe({
+    noseZ: 7.2, tailZ: -6.0, bodyW: 0.82, topH: 0.74, botH: 0.64, radomeIdx: 1, radomeCol: [32, 46, 72],
+    canopy: 'bubble', canopyZF: 3.0, canopyZR: -0.4, canopyW: 0.48, canopyH: 0.54, canopyTint: [152, 194, 224],
+    intake: 'side', intakeW: 0.36, intakeH: 0.42, intakeZ: 2.0,
+    wing: { rx: 0.78, ry: -0.14, span: 5.4, ty: -0.02, rLE: 2.0, tLE: -1.6, tTE: -3.0, rTE: -1.4, thick: 0.14 },
+    hstab: { rx: 0.38, ry: 0.68, span: 2.45, ty: 0.68, rLE: -4.2, tLE: -5.4, tTE: -6.2, rTE: -5.7 },
+    tailType: 'single', tailH: 2.75, tailZF: -2.6, tailZR: -5.8, tailTipZF: -4.8, tailTipZR: -6.0,
+    extraParts: _sym([
+      // 주익 근부 함재기 삼각 흡입구 페어링
+      [[[0.78, 0.22, 2.2], [1.45, 0.08, 1.4], [1.45, -0.22, 1.4], [0.78, -0.26, 2.2]], 0.34, 'intake'],
+    ]),
+    flames: [0], flameY: 0.0, nozzleR: 0.46, accent: [54, 118, 198],
+  });
+
+  // 4) FJ-4B Fury: 두툼한 등쪽 연료동체(레이저백) + 기수 흡입구 + 넓은 함재 후퇴익 + 대면적 미익
+  MODELS.fj4b = buildRealisticAirframe({
+    noseZ: 6.5, tailZ: -5.8, bodyW: 0.86, topH: 0.92, botH: 0.68, radomeIdx: 0, radomeCol: [38, 42, 48],
+    canopy: 'bubble', canopyZF: 3.1, canopyZR: 0.0, canopyW: 0.50, canopyH: 0.54, canopyTint: [154, 196, 220],
+    intake: 'none',
+    wing: { rx: 0.82, ry: -0.26, span: 6.0, ty: -0.10, rLE: 1.8, tLE: -1.9, tTE: -3.4, rTE: -1.6, thick: 0.15 },
+    hstab: { rx: 0.50, ry: 0.14, span: 2.55, ty: 0.10, rLE: -4.0, tLE: -5.4, tTE: -6.3, rTE: -5.6 },
+    tailType: 'single', tailH: 3.15, tailZF: -2.4, tailZR: -5.6, tailTipZF: -4.6, tailTipZR: -5.9,
+    extraParts: [
+      [[[-0.56, 0.36, 6.52], [0.56, 0.36, 6.52], [0.56, -0.46, 6.52], [-0.56, -0.46, 6.52]], 0.26, 'intake'],
+      // FJ-4B 특유의 높게 솟은 등쪽 레이저백 페어링
+      [[[-0.42, 0.92, 0.0], [0.42, 0.92, 0.0], [0.22, 0.88, -4.2], [-0.22, 0.88, -4.2]], 0.92, 'body'],
+    ],
+    flames: [0], flameY: -0.04, nozzleR: 0.50, accent: [236, 128, 48],
+  });
+
+  // 5) MiG-17F Fresco / J-5: 짧고 통통한 동체 + 기수 흡입구 + 45° 강후퇴 주익 + 높은 T형 수평미익!
+  const _mkMig17Model = (accentCol) => buildRealisticAirframe({
+    noseZ: 5.5, tailZ: -5.6, bodyW: 0.78, topH: 0.78, botH: 0.68, radomeIdx: 0, radomeCol: [36, 40, 44],
+    canopy: 'bubble', canopyZF: 2.6, canopyZR: -0.2, canopyW: 0.46, canopyH: 0.50, canopyTint: [144, 186, 178],
+    intake: 'none',
+    wing: { rx: 0.74, ry: -0.06, span: 4.9, ty: -0.24, rLE: 1.9, tLE: -2.2, tTE: -3.5, rTE: -1.1, thick: 0.14 },
+    hstab: { rx: 0.26, ry: 2.25, span: 2.1, ty: 2.25, rLE: -4.1, tLE: -5.4, tTE: -6.1, rTE: -5.4 },
+    tailType: 'single', tailH: 3.25, tailZF: -2.1, tailZR: -5.4, tailTipZF: -4.7, tailTipZR: -5.9,
+    extraParts: [
+      [[[-0.50, 0.36, 5.52], [0.50, 0.36, 5.52], [0.50, -0.44, 5.52], [-0.50, -0.44, 5.52]], 0.24, 'intake'],
+      // 주익 상면 3열 윙 펜스 (MiG-17 시그니처)
+      ..._sym([
+        [[[2.2, 0.14, 0.1], [2.2, 0.14, -1.6], [2.2, -0.08, -1.6], [2.2, -0.08, 0.1]], 0.78, 'bodyDark'],
+        [[[3.5, 0.06, -1.0], [3.5, 0.06, -2.5], [3.5, -0.14, -2.5], [3.5, -0.14, -1.0]], 0.78, 'bodyDark'],
+      ]),
+    ],
+    flames: [0], flameY: 0.0, nozzleR: 0.48, accent: accentCol,
+  });
+  MODELS.mig17f = _mkMig17Model([206, 46, 46]); // 소련 적성 레드
+  MODELS.j5     = _mkMig17Model([228, 174, 42]); // 중국 공군 골드·레드
+
+  // 6) MiG-19P / J-6: 가늘고 긴 쌍발 초음속 동체 + 55° 초강후퇴 주익 + 쌍발 노즐 + 저배치 수평미익
+  const _mkMig19Model = (accentCol) => buildRealisticAirframe({
+    noseZ: 7.4, tailZ: -6.4, bodyW: 0.84, topH: 0.78, botH: 0.66, radomeIdx: 0, radomeCol: [40, 44, 48],
+    canopy: 'bubble', canopyZF: 3.2, canopyZR: 0.2, canopyW: 0.46, canopyH: 0.48, canopyTint: [148, 190, 184],
+    intake: 'none',
+    wing: { rx: 0.78, ry: -0.04, span: 4.65, ty: -0.26, rLE: 2.2, tLE: -2.9, tTE: -4.1, rTE: -1.4, thick: 0.13 },
+    hstab: { rx: 0.54, ry: -0.04, span: 2.3, ty: -0.12, rLE: -4.4, tLE: -6.0, tTE: -6.8, rTE: -6.0 },
+    tailType: 'single', tailH: 3.15, tailZF: -2.6, tailZR: -6.2, tailTipZF: -5.4, tailTipZR: -6.6,
+    extraParts: [
+      [[[-0.52, 0.34, 7.42], [0.52, 0.34, 7.42], [0.52, -0.44, 7.42], [-0.52, -0.44, 7.42]], 0.24, 'intake'],
+      // 복부 안정판(벤트럴 핀)
+      [[[-0.05, -0.64, -3.4], [0.05, -0.64, -3.4], [0.05, -1.12, -5.8], [-0.05, -1.12, -5.8]], 0.76, 'bodyDark'],
+    ],
+    flames: [-0.36, 0.36], flameY: -0.02, nozzleR: 0.34, accent: accentCol,
+  });
+  MODELS.mig19s = _mkMig19Model([210, 48, 48]);
+  MODELS.j6     = _mkMig19Model([232, 178, 44]);
+
+  // 7) Hawker Hunter F.6: 유려한 영국식 뾰족한 기수 + 주익 근부 타원 흡입구 + 우아한 후퇴익 + 중상단 수평미익
+  MODELS.hunter_f6 = buildRealisticAirframe({
+    noseZ: 7.4, tailZ: -6.6, bodyW: 0.76, topH: 0.74, botH: 0.62, radomeIdx: 1, radomeCol: [88, 96, 84],
+    canopy: 'bubble', canopyZF: 3.4, canopyZR: 0.4, canopyW: 0.44, canopyH: 0.48, canopyTint: [152, 192, 212],
+    intake: 'side', intakeW: 0.38, intakeH: 0.36, intakeZ: 1.8,
+    wing: { rx: 0.74, ry: -0.08, span: 5.3, ty: -0.14, rLE: 2.1, tLE: -1.9, tTE: -3.2, rTE: -1.5, thick: 0.13 },
+    hstab: { rx: 0.36, ry: 0.72, span: 2.35, ty: 0.72, rLE: -4.4, tLE: -5.8, tTE: -6.6, rTE: -6.0 },
+    tailType: 'single', tailH: 2.90, tailZF: -2.8, tailZR: -6.4, tailTipZF: -5.2, tailTipZR: -6.6,
+    extraParts: _sym([
+      // 하부 ADEN 30mm 4문 포신 벌지(Sabrinas)
+      [[[0.44, -0.58, 3.8], [0.66, -0.64, 3.2], [0.66, -0.64, 0.4], [0.44, -0.58, 0.2]], 0.76, 'bodyDark'],
+    ]),
+    flames: [0], flameY: 0.0, nozzleR: 0.46, accent: [74, 128, 86],
+  });
+
+  // 8) Dassault Mystère IV A: 프랑스식 타원 기수 흡입구 + 넓은 38° 후퇴 저익 + 둥근 수직미익
+  MODELS.mystere4 = buildRealisticAirframe({
+    noseZ: 6.4, tailZ: -6.0, bodyW: 0.82, topH: 0.78, botH: 0.66, radomeIdx: 0, radomeCol: [56, 60, 68],
+    canopy: 'bubble', canopyZF: 2.8, canopyZR: -0.2, canopyW: 0.48, canopyH: 0.50, canopyTint: [158, 192, 218],
+    intake: 'none',
+    wing: { rx: 0.78, ry: -0.20, span: 5.6, ty: -0.26, rLE: 2.0, tLE: -2.0, tTE: -3.5, rTE: -1.7, thick: 0.14 },
+    hstab: { rx: 0.44, ry: 0.36, span: 2.35, ty: 0.36, rLE: -4.2, tLE: -5.6, tTE: -6.4, rTE: -5.8 },
+    tailType: 'single', tailH: 2.95, tailZF: -2.4, tailZR: -5.8, tailTipZF: -4.6, tailTipZR: -6.0,
+    extraParts: [
+      [[[-0.54, 0.34, 6.42], [0.54, 0.34, 6.42], [0.54, -0.44, 6.42], [-0.54, -0.44, 6.42]], 0.26, 'intake'],
+    ],
+    flames: [0], flameY: 0.0, nozzleR: 0.46, accent: [64, 118, 212],
+  });
+
+  // 9) Hawker Sea Hawk FGA.6: 영국 해군 직선익(Straight Wing!) + 쌍발 측면 배기구 + 고배치 수평미익!
+  MODELS.sea_hawk = buildRealisticAirframe({
+    noseZ: 6.4, tailZ: -6.0, bodyW: 0.80, topH: 0.74, botH: 0.64, radomeIdx: 1, radomeCol: [62, 74, 86],
+    canopy: 'bubble', canopyZF: 3.4, canopyZR: 0.6, canopyW: 0.46, canopyH: 0.50, canopyTint: [158, 196, 218],
+    intake: 'side', intakeW: 0.42, intakeH: 0.34, intakeZ: 1.5,
+    wing: { rx: 0.78, ry: -0.06, span: 5.95, ty: 0.02, rLE: 1.4, tLE: 0.6, tTE: -1.0, rTE: -1.5, thick: 0.14 },
+    hstab: { rx: 0.30, ry: 1.15, span: 2.45, ty: 1.15, rLE: -4.6, tLE: -5.0, tTE: -6.0, rTE: -6.0 },
+    tailType: 'single', tailH: 2.65, tailZF: -3.0, tailZR: -5.9, tailTipZF: -4.6, tailTipZR: -6.0,
+    extraParts: _sym([
+      // Sea Hawk 특유의 주익 후연 양측 분할 제트 배기 페어링
+      [[[0.78, 0.16, -1.2], [1.18, 0.08, -1.6], [1.18, -0.18, -1.6], [0.78, -0.20, -1.2]], 0.32, 'intake'],
+    ]),
+    flames: [-0.95, 0.95], flameY: -0.04, nozzleR: 0.28, accent: [68, 142, 186],
+  });
+
+  // 10) Saab J 29F Tunnan ("날아다니는 술통"): 통통하고 짧은 술통 동체 + 얇은 후퇴 중익 + 높은 붐 꼬리날개!
+  MODELS.j29f = buildRealisticAirframe({
+    noseZ: 5.2, tailZ: -5.4, bodyW: 1.06, topH: 0.98, botH: 0.86, radomeIdx: 0, radomeCol: [42, 46, 52],
+    canopy: 'bubble', canopyZF: 2.6, canopyZR: -0.2, canopyW: 0.54, canopyH: 0.56, canopyTint: [154, 196, 224],
+    intake: 'none',
+    wing: { rx: 1.02, ry: 0.12, span: 5.4, ty: 0.06, rLE: 1.2, tLE: -1.4, tTE: -2.6, rTE: -1.1, thick: 0.13 },
+    hstab: { rx: 0.28, ry: 1.45, span: 2.25, ty: 1.45, rLE: -3.8, tLE: -4.8, tTE: -5.5, rTE: -5.1 },
+    tailType: 'single', tailH: 2.95, tailZF: -2.2, tailZR: -5.2, tailTipZF: -4.3, tailTipZR: -5.5,
+    extraParts: [
+      // Tunnan 특유의 거대한 정면 원형 흡입구
+      [[[-0.64, 0.44, 5.22], [0.64, 0.44, 5.22], [0.64, -0.52, 5.22], [-0.64, -0.52, 5.22]], 0.24, 'intake'],
+    ],
+    flames: [0], flameY: -0.18, nozzleR: 0.48, accent: [232, 198, 52],
+  });
 })();

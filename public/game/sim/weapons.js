@@ -1139,6 +1139,8 @@ function resolveIrWpnKey(u) {
   if (!u) return 'aim9';
   if (u.slot1 && WPN[u.slot1]) return u.slot1;
   const an = u.ac && u.ac.ammoNames && u.ac.ammoNames.aim9;
+  if (an === 'AIM-9B') return 'aim9b';
+  if (an === 'R-3S') return 'r3s';
   if (an === 'R-60M') return 'r60m';
   if (an === 'R-73') return 'r73';
   if (an === 'R-74' || an === 'R-74M') return 'r74';

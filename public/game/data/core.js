@@ -2019,10 +2019,10 @@ const RESUPPLY = { holdT: 4, maxSpeed: 3, repair: true };
 
 const ENEMY_TYPES = {
   // 1~2세대 클래식 제트기 (genIdx: -1) — 기총 중심 도그파이트 · 구형 후방 IR(AIM-9B/R-3S)
-  'f86':  { name: 'F-86F Sabre',  hp: 72, g: 6.2, evade: 0.12, model: 'f8e',     irSlot: 'aim9b',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 2, radarMul: 0.25, cmMul: 0.0, genIdx: -1, bloc: 'west' },
-  'hnt':  { name: 'Hunter F.6',   hp: 78, g: 6.4, evade: 0.12, model: 'a4m',     irSlot: 'aim9b',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 2, radarMul: 0.25, cmMul: 0.0, genIdx: -1, bloc: 'west' },
-  'm17':  { name: 'MiG-17F',      hp: 70, g: 6.8, evade: 0.14, model: 'mig21',   irSlot: null,      bvrSlot: null,      aim120: 0, aim7: 0, aim9: 0, radarMul: 0.20, cmMul: 0.0, genIdx: -1, bloc: 'east' },
-  'm19':  { name: 'MiG-19P',      hp: 76, g: 6.5, evade: 0.13, model: 'mig21',   irSlot: 'r3s',     bvrSlot: null,      aim120: 0, aim7: 0, aim9: 2, radarMul: 0.30, cmMul: 0.0, genIdx: -1, bloc: 'east' },
+  'f86':  { name: 'F-86F Sabre',  hp: 72, g: 6.2, evade: 0.12, model: 'f86f',      irSlot: 'aim9b',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 2, radarMul: 0.25, cmMul: 0.0, genIdx: -1, bloc: 'west' },
+  'hnt':  { name: 'Hunter F.6',   hp: 78, g: 6.4, evade: 0.12, model: 'hunter_f6', irSlot: 'aim9b',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 2, radarMul: 0.25, cmMul: 0.0, genIdx: -1, bloc: 'west' },
+  'm17':  { name: 'MiG-17F',      hp: 70, g: 6.8, evade: 0.14, model: 'mig17f',    irSlot: null,      bvrSlot: null,      aim120: 0, aim7: 0, aim9: 0, radarMul: 0.20, cmMul: 0.0, genIdx: -1, bloc: 'east' },
+  'm19':  { name: 'MiG-19P',      hp: 76, g: 6.5, evade: 0.13, model: 'mig19s',    irSlot: 'r3s',     bvrSlot: null,      aim120: 0, aim7: 0, aim9: 2, radarMul: 0.30, cmMul: 0.0, genIdx: -1, bloc: 'east' },
   // 3세대 (genIdx: 0) — Fox-3 없음, Fox-1 또는 단거리 IR/기총 중심
   'f4':   { name: 'F-4E',       hp: 125, g: 6.6, evade: 0.08, model: 'f4e',     irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 2, aim9: 4, radarMul: 0.68, cmMul: 0.45, genIdx: 0, bloc: 'west' },
   'f5':   { name: 'F-5E',       hp: 88,  g: 7.2, evade: 0.14, model: 'kf5e',    irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.55, cmMul: 0.40, genIdx: 0, bloc: 'west' },

@@ -941,7 +941,7 @@ function awardNationKillPoints(acOrKey, pts, W) {
 function resolveTreeLoadout(ac, L) {
   if (!ac || !L || !TECH_TREE_CFG.enabled || TECH_TREE_STATE.unlockAll) return L;
   const nation = getAircraftNation(ac.key);
-  if (nation === 'boss') return L; // 보스 전용 가상기는 고유 슈퍼무장 그대로 운용
+  if (nation === 'boss' || ac.isClassicJet) return L; // 보스 전용 가상기 및 1~2세대 클래식 기체는 고유 무장(AIM-9B/R-3S 등) 그대로 운용
 
   const out = Object.assign({}, L);
   const notes = [];
