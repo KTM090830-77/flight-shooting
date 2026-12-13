@@ -4259,7 +4259,17 @@ function stepMissile(W, m, dt) {
       if (m.owner.kind === 'player') { // 명중 피드백
         if (W.stats && W.stats.hits) W.stats.hits.aam++;
         recordHitFeedback(W, { kill: !A.alive });
-        if (A.alive) msg(W, 'HIT - ' + (A.ace ? A.callsign : A.kind === 'bomber' ? '폭격기' : '호위기') + ' 잔여 ' + Math.max(0, Math.round((A.hp / A.hpMax) * 100)) + '%', 3);
+        if (A.alive) {
+          const tgtLabel = A.callsign || (A.ace ? A.callsign : A.kind === 'bomber' ? '폭격기' : '호위기');
+          const hasValidHp = Number.isFinite(A.hp) && Number.isFinite(A.hpMax) && A.hpMax > 0;
+          if (W.isMultiplayer && (A.isRemotePlayer || !hasValidHp)) {
+            msg(W, `HIT - ${tgtLabel}`, 2.5);
+          } else if (hasValidHp) {
+            msg(W, `HIT - ${tgtLabel} 잔여 ${clamp(Math.round((A.hp / A.hpMax) * 100), 0, 100)}%`, 3);
+          } else {
+            msg(W, `HIT - ${tgtLabel}`, 2.5);
+          }
+        }
         if (A.ace && A.alive && typeof triggerScenarioEvent === 'function') {
           A.aceMslHits = (A.aceMslHits || 0) + 1;
           if (A.aceMslHits === 1) triggerScenarioEvent(W, 'aceHit_' + A.ace, true);
@@ -4923,20 +4933,24 @@ function stepLink(W, dt) {
   for (const id in W.link) { const l = W.link[id]; if (!l.e.alive || W.t - l.t > LINK.showT) delete W.link[id]; }
 }
 
-// 육안 시인 거리 계산 (기종 크기 · 야간/AB 화염 · 기상 반영)
+// 육안 시인 거리 계산 (기종 크기 · 야간/AB 화염 · 기상 · FLIR/NAVFLIR 탑재 여부 반영)
 function getVisualSpotRange(W, e) {
   let baseR = (e && (e.kind === 'bomber' || e.isAwacs || e.isTanker)) ? 6400 : ((e && (e.isUav || e.isM6Uav)) ? 2400 : 3800);
   const env = W && W.env;
   const clockMin = env && typeof env.clockMin === 'number' ? env.clockMin : 14 * 60 + 30;
   const isNight = clockMin < 5 * 60 + 30 || clockMin >= 20 * 60;
   const wx = (env && env.weather) || 'CLEAR';
+  const P = W && W.player;
+  const hasFlir = !!(P && typeof hasFlirSystem === 'function' && hasFlirSystem(P.ac));
+  const isHarrierNa = !!(P && P.ac && P.ac.key === 'harrier_na');
   if (isNight) {
-    baseR *= 0.52;
+    // FLIR 기체(특히 Harrier NA Night Attack)는 야간 시야 페널티 대신 열영상 시인 거리 대폭 확대!
+    baseR *= hasFlir ? (isHarrierNa ? 1.38 : 1.22) : 0.52;
     const spd = e && e.vel ? V.len(e.vel) : 0;
-    if ((e && e.ab) || spd > 305) baseR += 1450; // 야간 애프터버너 화염 시인성 증가
+    if ((e && e.ab) || spd > 305) baseR += hasFlir ? 2100 : 1450;
   }
-  if (wx === 'STORM' || wx === 'RAIN') baseR *= 0.48;
-  else if (wx === 'CLOUDY' || wx === 'OVERCAST') baseR *= 0.78;
+  if (wx === 'STORM' || wx === 'RAIN') baseR *= hasFlir ? 0.82 : 0.48;
+  else if (wx === 'CLOUDY' || wx === 'OVERCAST') baseR *= hasFlir ? 0.94 : 0.78;
   return baseR;
 }
 

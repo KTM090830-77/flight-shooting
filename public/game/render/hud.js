@@ -4904,20 +4904,26 @@ function drawMpLogisticsAndAwacsHud(ctx, W) {
   if (!W || !W.player) return;
   const P = W.player;
   ctx.save();
-  // 1) 야간 · 고도 · 기상 보너스/페널티 요약 배지 (상단 우측)
+  // 1) 야간 · 고도 · 기상 · FLIR 보너스/페널티 요약 배지 (상단 우측)
   if (typeof getEnvCombatModifiers === 'function' && P.alive) {
     const em = getEnvCombatModifiers(W, P);
     const tags = [];
-    if (em.isNight) tags.push('야간: 시야↓ · IR+28%');
-    if (em.weather === 'STORM' || em.weather === 'RAIN') tags.push('악기상: 레이더-22% · IR-30%');
+    if (em.isNight) {
+      tags.push(em.flir
+        ? (em.isNightAttack ? '🟢 NAVFLIR 야간특화: 시야+38% · IR+74%' : '🟢 FLIR 활성: 야간시야+22% · IR+58%')
+        : '야간: 시야↓ · IR+28%');
+    } else if (em.flir && (em.isDusk || em.weather === 'STORM' || em.weather === 'RAIN')) {
+      tags.push(em.isNightAttack ? '🟢 NAVFLIR 악기상 보정' : '🟢 FLIR 악기상 보정');
+    }
+    if (em.weather === 'STORM' || em.weather === 'RAIN') tags.push(em.flir ? '악기상: 레이더-22% · IR-14%' : '악기상: 레이더-22% · IR-30%');
     else if (em.weather === 'CLOUDY' || em.weather === 'OVERCAST') tags.push('구름: 레이더-6% · IR-12%');
     if (em.alt > 6500) tags.push('고고도: 연비↑ · 레이더↑');
     else if (em.alt < 1800) tags.push('저고도: 선회↑ · 연비↓');
     if (tags.length) {
       const txtStr = tags.join('  |  ');
-      const bw = Math.min(VW - 40, Math.max(220, txtStr.length * 7.2 + 24));
-      drawChamferBox(ctx, VW - bw - 14, 52, bw, 22, 'rgba(10,18,28,0.72)', 'rgba(120,200,255,0.45)', 5, 1);
-      txtFit(ctx, txtStr, VW - 14 - bw / 2, 67, bw - 14, '#bfe6ff', 'center', 10, 8);
+      const bw = Math.min(VW - 40, Math.max(240, txtStr.length * 7.4 + 26));
+      drawChamferBox(ctx, VW - bw - 14, 52, bw, 22, em.flir && em.isNight ? 'rgba(8,32,22,0.82)' : 'rgba(10,18,28,0.72)', em.flir && em.isNight ? '#54f0a0' : 'rgba(120,200,255,0.45)', 5, 1);
+      txtFit(ctx, txtStr, VW - 14 - bw / 2, 67, bw - 14, em.flir && em.isNight ? '#8dffbe' : '#bfe6ff', 'center', 10, 8);
     }
   }
   if (!W.isMultiplayer) { ctx.restore(); return; }

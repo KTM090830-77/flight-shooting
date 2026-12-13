@@ -839,6 +839,7 @@
     if (isEnemy && typeof mkEscort === 'function') {
       const code = pickGenMatchedBotCode(w, slotIdx, botSpec && botSpec.code);
       const bot = mkEscort(code, spawnPos, slotIdx % 2 ? 1 : -1, spawnFwd);
+      bot.hpMax = bot.hp || 100;
       bot.hunt = true;
       const etName = (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || (botSpec && botSpec.name) || '';
       const roleTag = testRole === 'TAIL' ? ' [후미추격]' : testRole === 'LEAD' ? ' [전방표적]' : '';
@@ -1414,7 +1415,9 @@
         if (!W || !W.isMultiplayer) return;
         if (msg.match) W.mpMatch = msg.match;
         if (W.mpMatch && W.mpMatch.conquest) syncCapitalConquestDefenses(W, W.mpMatch.conquest);
-        const pctLeft = Math.max(0, (msg.hpLeft / Math.max(1, msg.hpMax)) * 100).toFixed(1);
+        const safeHpLeft = Number.isFinite(msg.hpLeft) ? msg.hpLeft : 0;
+        const safeHpMax = Number.isFinite(msg.hpMax) && msg.hpMax > 0 ? msg.hpMax : 12000;
+        const pctLeft = Math.max(0, (safeHpLeft / safeHpMax) * 100).toFixed(1);
         const isNaval = !!(W.mpMatch && W.mpMatch.conquest && W.mpMatch.conquest.isNaval);
         if (msg.shooterId === MP_STATE.peerId) {
           W.hitSeq = (W.hitSeq || 0) + 1;

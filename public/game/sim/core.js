@@ -17,6 +17,22 @@ function vSpeeds(p) {
 
 function msg(W, text, dur) { W.msgs.push({ text, t: dur || 4 }); if (W.msgs.length > 5) W.msgs.shift(); }
 
+// 실기 FLIR / NAVFLIR / EOTS / OSF 열영상 탑재 기체 판별 (야간·악기상 시인성 및 열영상 탐지 대폭 강화)
+const FLIR_AIRCRAFT_SET = new Set([
+  'harrier_na', 'harrier2p', 'a6e', 'a10', 'f15e', 'f15ex', 'f15k', 'f15k_upg',
+  'f16v', 'f18', 'ea18g', 'f35a', 'f35b', 'f35c', 'f35c_nuke', 'f35a_eur', 'f35b_eur',
+  'f35a_jp', 'f35b_jp', 'f2a', 'rafale', 'rafale_m', 'rafale_f5', 'ef2000',
+  'tornado_gr4', 'tornado_ecr', 'gripen_c', 'gripen_e', 'su34', 'su30sm2', 'su35', 'su57',
+  'j16', 'j16d', 'j20', 'j35', 'kf21', 'kf21_b2', 'kf21_b3', 'f22',
+]);
+function hasFlirSystem(ac) {
+  if (!ac || !ac.key) return false;
+  const k = String(ac.key).toLowerCase();
+  if (FLIR_AIRCRAFT_SET.has(k)) return true;
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined' && TECH_TREE_AIRCRAFT[k] && TECH_TREE_AIRCRAFT[k].genIdx >= 4) return true;
+  return false;
+}
+
 // 야간 · 고도 · 기상 통합 전투 페널티/보너스 계산기 (전 시스템 공용)
 function getEnvCombatModifiers(W, p) {
   const env = (W && W.env) || { clockMin: 14 * 60 + 30, weather: 'CLEAR' };
@@ -25,8 +41,10 @@ function getEnvCombatModifiers(W, p) {
   const isDusk = !isNight && (clockMin < 7 * 60 || clockMin >= 18 * 60);
   const wx = env.weather || 'CLEAR';
   const alt = (p && p.pos) ? p.pos[1] : 3000;
+  const flir = !!(p && hasFlirSystem(p.ac));
+  const isNightAttack = !!(p && p.ac && p.ac.key === 'harrier_na');
 
-  let radarMul = 1.0, irMul = 1.0, fuelMul = 1.0, dragMul = 1.0, turnMul = 1.0, turb = 0;
+  let radarMul = 1.0, irMul = 1.0, fuelMul = 1.0, dragMul = 1.0, turnMul = 1.0, turb = 0, visMul = 1.0;
   if (alt > 6500) {
     const hi = clamp((alt - 6500) / 5500, 0, 1);
     fuelMul *= (1 - 0.22 * hi);
@@ -36,19 +54,30 @@ function getEnvCombatModifiers(W, p) {
     fuelMul *= (1 + 0.16 * lo);
     turnMul *= (1 + 0.06 * lo);
   }
-  if (isNight) irMul *= 1.28;
-  else if (isDusk) irMul *= 1.10;
+  if (isNight) {
+    irMul *= 1.28;
+    if (flir) {
+      // FLIR 탑재기: 야간 열영상 탐지 +24% 추가 및 육안 시야 페널티 완전 무효화(+22% 확장, Harrier NA는 NAVFLIR 특화 +38%!)
+      irMul *= isNightAttack ? 1.36 : 1.24;
+      visMul *= isNightAttack ? 1.38 : 1.22;
+    }
+  } else if (isDusk) {
+    irMul *= flir ? 1.20 : 1.10;
+    if (flir) visMul *= isNightAttack ? 1.18 : 1.10;
+  }
   if (wx === 'STORM' || wx === 'RAIN') {
     radarMul *= 0.78;
-    irMul *= 0.70;
+    irMul *= flir ? 0.86 : 0.70; // FLIR은 악기상 열영상 감쇄 절반 경감
+    if (flir) visMul *= 1.32;
     dragMul *= 1.06;
     turb = wx === 'STORM' ? 1.0 : 0.45;
   } else if (wx === 'CLOUDY' || wx === 'OVERCAST') {
     radarMul *= 0.94;
-    irMul *= 0.88;
+    irMul *= flir ? 0.95 : 0.88;
+    if (flir) visMul *= 1.12;
     turb = 0.15;
   }
-  return { isNight, isDusk, weather: wx, alt, radarMul, irMul, fuelMul, dragMul, turnMul, turb };
+  return { isNight, isDusk, weather: wx, alt, flir, isNightAttack, radarMul, irMul, fuelMul, dragMul, turnMul, turb, visMul };
 }
 
 function mkAc(kind, pos, vel, extra) {
@@ -2045,14 +2074,18 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
     }
     if (a.kind === 'player') {
       if (cred && cred.fromServer) {
-        // Server-authoritative player HP update + full subsystem damage (부파/화재/실루엣)
+        // Server-authoritative player HP update + full subsystem damage (부파/화재/실루엣 전부 적용, FCS 완파 시 즉각 추락 금지)
         const nextHp = cred.serverHpLeft != null ? Math.max(0, cred.serverHpLeft) : Math.max(0, a.hp - amt);
         if (amt > 0 && typeof applyPlayerSubsystemHit === 'function') {
           W._mpSubsysNoKill = true;
+          const useAtkPos = atkPos || W._mpLastAtkPos || null;
+          const useAtkVel = atkVel || W._mpLastAtkVel || null;
           try {
-            applyPlayerSubsystemHit(W, a, amt, src || 'HOSTILE', atkPos, atkVel);
+            applyPlayerSubsystemHit(W, a, amt, src || 'HOSTILE', useAtkPos, useAtkVel);
           } finally {
             W._mpSubsysNoKill = false;
+            W._mpLastAtkPos = null;
+            W._mpLastAtkVel = null;
           }
         }
         a.hp = nextHp;
@@ -2073,6 +2106,8 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
         return;
       }
       if (amt > 0 && typeof window.MP_NET.sendAiDamage === 'function') {
+        W._mpLastAtkPos = atkPos || null;
+        W._mpLastAtkVel = atkVel || null;
         const atkCallsign = (cred && cred.attackerCallsign)
           || (W.lastHitMeta && W.lastHitMeta.ownerName)
           || (/SAM|ESSM|SM-2/i.test(srcStr) ? 'SAM SITE' : /AAG|CIWS/i.test(srcStr) ? 'AAA BATTERY' : 'AI BANDIT');
@@ -2826,9 +2861,10 @@ function stepPlayer(W, p, inp, dt) {
       wy += Math.sin(p.t * 21.3) * 0.040 * fl;
     }
 
+    const fcsDestroyed = !!(sys && sys.computer && sys.computer.dead);
     const effFcsG = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxG) || 20) : ac.fcsG;
     const fcsAoA = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxAoA) || 78 * D2R) : Math.min(ac.fcsAoA + (p.flapDStall || 0), sw.maxAoA + (p.flapDStall || 0) - 1 * D2R);
-    if (p.fcs || aoaLimOn) {
+    if ((p.fcs || aoaLimOn) && !fcsDestroyed) {
       const a1g = clamp((Wt / Math.max(q * ac.S, 1) - (p.gear ? 0.3 : 0) - (p.flapDCl0 || 0)) / sw.clA, -0.1, 0.35);
       const stab = clamp(3 * (a1g - aoa), -0.5, 0.5);
       const gRate = Math.sqrt(effFcsG * effFcsG - 1) * G0 / Math.max(spd, 45) * ag.pitch * flapTurn * saTurn * (aoaLimOn ? 1.45 : 1.0);
@@ -2841,19 +2877,29 @@ function stepPlayer(W, p, inp, dt) {
     } else if (rss) {
       const qFactor = clamp(spd / 180, 0.25, 1.4);
       const aa = Math.abs(aoa);
-      const rssDiv = Number.isFinite(rss.div) ? rss.div : 2.0;
-      const rssDamp = Number.isFinite(rss.damp) ? rss.damp : 3.5;
+      // FCS 완파 시: 플레이어는 즉각 추락하지 않지만 RSS 기체의 정적불안정(발산 2.35배, 댐핑 0.42배, 롤-피치 연성 진동)이 극대화됨!
+      const fcsFailMul = fcsDestroyed ? 2.35 : 1.0;
+      const rssDiv = (Number.isFinite(rss.div) ? rss.div : 2.0) * fcsFailMul;
+      const rssDamp = (Number.isFinite(rss.damp) ? rss.damp : 3.5) * (fcsDestroyed ? 0.42 : 1.0);
+      if (fcsDestroyed && !p._rssFcsWarned) {
+        p._rssFcsWarned = true;
+        call(W, '⚠ FCS DESTROYED — RSS STATIC INSTABILITY SURGE!', '#ff3a3a');
+        msg(W, '비행제어 컴퓨터(FCS) 완파! 정적불안정(RSS) 기체의 피치/롤 발산이 극대화되었습니다 — 수동 자세 제어로 버티십시오!', 4.2);
+      }
       // 순방향 중·고받음각에서만 RSS 피치 발산 적용 (90°/±180° 부호 반전 고착 원천 차단)
       const rssFade = clamp(1 - Math.max(0, aa - 38 * D2R) / (24 * D2R), 0, 1);
-      const divergence = clamp(rssDiv * Math.sin(aoa) * Math.max(0, Math.cos(aoa)) * 1.15 * rssFade * qFactor, -0.95, 0.95);
-      // 딥스톨(|aoa| > 36°) 초과 시 자연 공력 복원 모멘트(풍향계 안정성)로 기수를 순방향 기류로 복원 (수동 트림 생환 가능)
+      const divClamp = fcsDestroyed ? 1.85 : 0.95;
+      const divergence = clamp(rssDiv * Math.sin(aoa) * Math.max(0, Math.cos(aoa)) * 1.15 * rssFade * qFactor, -divClamp, divClamp);
       const deepExcess = clamp((aa - 36 * D2R) / (30 * D2R), 0, 1);
       const aeroRestore = -Math.sin(aoa) * (1.25 * deepExcess + 0.55 * (vl < 0 ? 1 : 0)) * Math.max(0.45, qFactor);
-      // 역기류(vl < 0) ±180° 정점(sin π = 0) 불감대 탈출 편향
       const revEscape = vl < 0 ? -Math.sign(aoa || 1) * 0.95 * clamp(-vl / Math.max(spd, 15), 0.25, 1) * Math.max(0.5, qFactor) : 0;
       const buffetMul = (isCarrier && typeof LOW_SPEED_STABILITY_SPEC !== 'undefined') ? LOW_SPEED_STABILITY_SPEC.buffetDampMul : 1.0;
       const buffet = aa > sw.aStall ? Math.sin(p.t * 23) * 0.16 * buffetMul * clamp((aa - sw.aStall) / 0.3, 0, 1.35) : 0;
       wp += divergence + aeroRestore + revEscape + buffet;
+      if (fcsDestroyed) {
+        // FCS 완파 시 고속 롤-피치 연성 흔들림 추가
+        wr += Math.sin(p.t * 11.4 + aoa * 4.0) * 0.42 * qFactor;
+      }
       wDamp = rssDamp;
     } else {
       const stab = clamp(-1.0 * Math.sin(aoa), -0.35, 0.35) * (1 - Math.min(1, Math.abs(inp.pitch) * 4));
