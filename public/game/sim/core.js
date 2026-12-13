@@ -17,6 +17,23 @@ function vSpeeds(p) {
 
 function msg(W, text, dur) { W.msgs.push({ text, t: dur || 4 }); if (W.msgs.length > 5) W.msgs.shift(); }
 
+// 출격 연료 적재량 선택 (30% / 50% / 75% / 100% — 연료를 덜 싣거나 소모할수록 기동성·추중비 상승!)
+const FUEL_PCT_STORAGE_KEY = 'fs_fuel_pct_v1';
+let _selectedFuelPct = (() => {
+  try {
+    const v = parseInt(typeof localStorage !== 'undefined' ? localStorage.getItem(FUEL_PCT_STORAGE_KEY) : '100', 10);
+    if ([30, 50, 75, 100].includes(v)) return v;
+  } catch (_) {}
+  return 100;
+})();
+function getSelectedFuelPct() { return _selectedFuelPct; }
+function setSelectedFuelPct(pct) {
+  const v = [30, 50, 75, 100].includes(pct) ? pct : 100;
+  _selectedFuelPct = v;
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(FUEL_PCT_STORAGE_KEY, String(v)); } catch (_) {}
+  return v;
+}
+
 // 실기 FLIR / NAVFLIR / EOTS / OSF 열영상 탑재 기체 판별 (야간·악기상 시인성 및 열영상 탐지 대폭 강화)
 const FLIR_AIRCRAFT_SET = new Set([
   'harrier_na', 'harrier2p', 'a6e', 'a10', 'f15e', 'f15ex', 'f15k', 'f15k_upg',
@@ -323,7 +340,7 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     agmKind: L.agmKind || null, slot1: L.aim9Type ? ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim9Type === 'mica_ir' && micaIrNgUnlocked()) ? 'mica_ir_ng' : L.aim9Type) : null,
     slot2: typeof resolveSlot2Key === 'function' ? resolveSlot2Key(ac, L) : (L.aim120Type ? (L.aim120Type === 'mica_em' && micaEmNgUnlocked() ? 'mica_em_ng' : L.aim120Type) : (L.aim120 > 0 && aim120dUnlocked() ? 'aim120d' : null)),
     slot3: L.aim7Type || ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim7 > 0 && aim7pUnlocked()) ? 'aim7p' : null),   // agmKind: 6번 슬롯 무장(kab500), slot3: 3번 슬롯 무장(r37)
-    side: 0, hp: Math.round(ac.hp * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).hullMul : 1) || 1)), thr: air ? 0.8 : 0, fuel: Math.round(ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1)), gear: !air, fcs: true, brake: false, onGround: !air,
+    side: 0, hp: Math.round(ac.hp * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).hullMul : 1) || 1)), thr: air ? 0.8 : 0, fuel: Math.round(ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1) * (getSelectedFuelPct() / 100)), gear: !air, fcs: true, brake: false, onGround: !air,
     w: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm || L.vikhr || L.slamer) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus) ? 7 : (L.bombs || L.sdb || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13 || L.rockets) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : (L.aim120 > 0 ? 2 : L.aim7 > 0 ? 3 : L.aim9 > 0 ? 1 : 4), regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
     bombType: L.bomb || null, bombArms: (L.bombArms || []).slice().sort((a, b) => b - a), bombSide: 1,
     gunAcc: 0, side9: 1, lastSrc: '', radar: { mode: 'RWS', tgt: null, tracks: {}, timer: 0, sttSet: [] }, irLockT: 0, irLockPrev: null,
@@ -706,6 +723,16 @@ function storesAgility(p, diffKey) {
       hardMode
     };
   }
+  // 연료 경량화 기동성 보너스: 연료가 소모되거나 출격 시 덜 싣고 나올수록 피치/롤/요 기동성이 점차 상승!
+  const maxFuelRef = Math.max(1, (ac.fuelLb || 10000) * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1));
+  const curFuelLb = (p.fuel != null ? p.fuel : maxFuelRef) + (p.hasDropTank ? (p.extFuel || 0) : 0);
+  const fuelRatio = clamp(curFuelLb / maxFuelRef, 0, 1.35);
+  const fuelWeightShare = clamp((ac.fuelLb || 10000) / Math.max(4000, ac.emptyLb || 20000), 0.18, 0.75);
+  const lightBonus = (1 - fuelRatio) * (0.15 + 0.15 * fuelWeightShare); // 만재 0% -> 50% 연료 시 +10~13% -> 10% 연료 시 +18~24% 기동성 증가
+  res.roll = Math.max(0.25, res.roll * (1 + lightBonus * 1.12));
+  res.pitch = Math.max(0.25, res.pitch * (1 + lightBonus));
+  res.yaw = Math.max(0.25, res.yaw * (1 + lightBonus * 0.85));
+  res.fuelLightBonus = lightBonus;
   return res;
 }
 

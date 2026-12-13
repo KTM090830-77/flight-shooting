@@ -308,6 +308,24 @@ function drawSelect(ctx, sel) {
       txt(ctx, `+${Math.round((kpMul - 1) * 100)}%KP`, rx + 2, dy + 15, '#ffd24a', 'left', 9.5);
     }
   }
+  // [출격 연료 적재량 선택] 30% / 50% / 75% / 100% (적게 실을수록 경량화 기동성 상승!)
+  if (typeof getSelectedFuelPct === 'function') {
+    const curF = getSelectedFuelPct();
+    const fOpts = [30, 50, 75, 100];
+    const fw = 34, fh = 18, fgap = 3;
+    const totalFw = 54 + fOpts.length * (fw + fgap);
+    let fx = padX + usableW - totalFw - 14;
+    const fy = topY + 6;
+    txt(ctx, '⛽연료', fx, fy + 13, '#8de4ff', 'left', 9.5);
+    fx += 44;
+    for (const fp of fOpts) {
+      const on = curF === fp;
+      drawChamferBox(ctx, fx, fy, fw, fh, on ? 'rgba(20, 72, 92, 0.94)' : 'rgba(14, 22, 26, 0.78)', on ? '#58e8ff' : '#355', 3, on ? 1.6 : 1);
+      txt(ctx, `${fp}%`, fx + fw / 2, fy + 13, on ? '#aef4ff' : '#7a9aa8', 'center', 9);
+      sel.hits.push({ x: fx, y: fy, w: fw, h: fh, fuelPct: fp });
+      fx += fw + fgap;
+    }
+  }
 
   // [1단 하단 우측] 국가별 킬 포인트(KP) 요약 (테크트리 활성 시) 또는 기존 마스터리 현황
   if (showHeaderMast) {

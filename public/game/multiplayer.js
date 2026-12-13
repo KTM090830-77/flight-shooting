@@ -4081,6 +4081,11 @@
             <div class="mp-row">
               <input id="mp-ac-search" class="mp-input" style="flex:1;" placeholder="기체·역할 검색 (예: F-15E, A-10, STRIKE, 4.5g)..." value="${escHtml(MP_STATE.acSearch)}" />
               <button class="mp-btn cyan" data-act="syncHangarAc">격납고 기체 가져오기</button>
+              <span style="font-size:11px;color:#8de4ff;margin-left:4px;">⛽연료:</span>
+              ${[30, 50, 75, 100].map((fp) => {
+                const curFp = typeof getSelectedFuelPct === 'function' ? getSelectedFuelPct() : 100;
+                return `<button class="mp-btn ${curFp === fp ? 'primary' : ''}" data-fuel-pct="${fp}" style="padding:3px 7px;font-size:10.5px;">${fp}%</button>`;
+              }).join('')}
             </div>
             <div class="mp-ac-grid">
               ${acList.map((a) => {
@@ -4187,6 +4192,14 @@
     modal.querySelectorAll('[data-team]').forEach((btn) => {
       btn.addEventListener('click', () => {
         sendWs({ type: 'room:set_team', team: btn.getAttribute('data-team') });
+      });
+    });
+
+    modal.querySelectorAll('[data-fuel-pct]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fp = parseInt(btn.getAttribute('data-fuel-pct') || '100', 10);
+        if (typeof setSelectedFuelPct === 'function') setSelectedFuelPct(fp);
+        renderMpOverlay();
       });
     });
 
