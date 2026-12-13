@@ -726,6 +726,7 @@ const BOMB = {
   mk84: { name: 'Mk 84', lb: 2000, massKg: 907, cdA: 0.025, radius: 45, dmg: 1050 },
   // FAB-1500 (Su-35S/Su-34): 675kg 초중량 탄두 반영 (반경 55m, 피해 1,280)
   fab1500: { name: 'FAB-1500', lb: 3300, massKg: 1500, cdA: 0.032, radius: 55, dmg: 1280 },
+  faeb:    { name: 'FAEB 기화폭탄', lb: 1650, massKg: 750, cdA: 0.022, radius: 185, dmg: 1450 },
   // FAB-5000 (BM-335 Lindwurm 전용): 5,000kg급 초거대 전략 고폭 항공폭탄 (반경 260m 광역 초토화, 피해 2,400)
   fab5000: { name: 'FAB-5000', lb: 11000, massKg: 5000, cdA: 0.036, radius: 260, dmg: 2400, heavyBlast: true },
   kab500: { name: 'KAB-500', lb: 1100, massKg: 500, cdA: 0.022, radius: 38, dmg: 800 },

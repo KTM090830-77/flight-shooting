@@ -678,6 +678,7 @@ function isTreeAircraftUnlocked(acKey) {
     return node.autoUnlockReqs.every((rk) => isTreeAircraftUnlocked(rk));
   }
   if (node.bpTierReq > 0) {
+    if (typeof bpIsAircraftUnlocked === 'function') return bpIsAircraftUnlocked(acKey);
     return typeof bpGetCurrentTier === 'function' ? bpGetCurrentTier() >= node.bpTierReq : false;
   }
   if (node.bossKey) {
@@ -1425,8 +1426,8 @@ selAcOrder = function(mission) {
     'j10c', 'j16', 'j16d', 'j15', 'j15t', 'j35', 'jh7a', 'jh7a2', 'h6k', 'h20', 'j20', 'j50', 'j36',
     // JPN 트리 (방공제공·지원대함·함재실증)
     'f15j', 'f2a', 'x2_jp', 'f15jsi', 'f35a_jp', 'f35b_jp', 'f3_jp',
-    // BOSS & 6개국 합산 슈퍼플레인 (6~7세대) + 테크트리 외 자동해금 특수기(BM-335)
-    'x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f', 'bm335',
+    // BOSS & 6개국 합산 슈퍼플레인 (6~7세대) + 테크트리 외 자동해금 특수기(BM-335) + 배틀패스 Wave 1 (S1/S2)
+    'x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f', 'bm335', 'f15smtd', 'xfa27', 'f16xl', 'adf01',
   ];
   for (const k in TECH_TREE_AIRCRAFT) {
     if (!orderedKeys.includes(k)) orderedKeys.push(k);

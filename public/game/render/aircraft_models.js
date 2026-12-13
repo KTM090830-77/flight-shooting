@@ -1722,4 +1722,43 @@
     ],
     flames: [-11.65, -6.3, 6.3, 11.65], flameY: 0.15, nozzleR: 0.48, accent: [204, 178, 112],
   });
+
+  // ===== 배틀패스 Wave 1 Season 2 전용 3D 모델 (F-16XL Cranked-Arrow / ADF-01 FALKEN) =====
+  // 1) F-16XL Cranked-Arrow: 연장된 F-16 동체 + 대형 크랭크드-애로우 2단 후퇴 델타익 + 복부 흡입구 + 단발 수직미익
+  MODELS.f16xl = buildRealisticAirframe({
+    noseZ: 9.8, tailZ: -7.8, bodyW: 0.88, topH: 0.84, botH: 0.68, radomeIdx: 1, radomeCol: [66, 72, 82],
+    canopy: 'bubble', canopyZF: 6.4, canopyZR: 2.2, canopyW: 0.56, canopyH: 0.58, canopyTint: [215, 175, 78],
+    intake: 'chin', intakeW: 0.62, intakeH: 0.48, intakeZ: 3.4,
+    wing: { rx: 0.86, ry: -0.08, span: 5.25, ty: -0.06, rLE: 4.8, tLE: -5.4, tTE: -7.2, rTE: -6.8, thick: 0.14 },
+    tailType: 'single', tailH: 3.35, tailZF: -3.2, tailZR: -7.6, tailTipZF: -6.8, tailTipZR: -8.0,
+    extraParts: _sym([
+      // 크랭크드-애로우 외측 완만 후퇴 익단 확장부 (F-16XL 시그니처 실루엣)
+      [[[3.65, -0.02, -3.2], [5.45, -0.04, -5.0], [5.45, -0.04, -6.6], [3.65, -0.02, -6.8]], 0.90, 'body'],
+      [[[3.65, -0.14, -3.2], [3.65, -0.14, -6.8], [5.45, -0.10, -6.6], [5.45, -0.10, -5.0]], 0.64, 'bodyDark'],
+      // 복부 안정핀(벤추럴 핀)
+      [[[0.48, -0.58, -5.2], [0.76, -1.25, -6.4], [0.76, -1.25, -7.4], [0.48, -0.58, -7.2]], 0.72, 'bodyDark'],
+    ]),
+    flames: [0], flameY: -0.04, nozzleR: 0.56, accent: [216, 62, 52],
+  });
+
+  // 2) ADF-01 FALKEN: COFFIN 무캐노피 개폐식 분할 기수 + 전진익 + 대형 전방 카나드 + 쌍발 3D TVC + 쌍 벤추럴 핀
+  MODELS.adf01 = buildRealisticAirframe({
+    noseZ: 13.6, tailZ: -9.4, bodyW: 1.42, topH: 0.86, botH: 0.68, radomeIdx: 1, radomeCol: [148, 28, 36],
+    canopy: 'stealth', canopyZF: 8.8, canopyZR: 4.0, canopyW: 0.76, canopyH: 0.34, canopyTint: [42, 198, 238],
+    intake: 'dualChin', intakeW: 0.68, intakeH: 0.50, intakeZ: 3.6,
+    canard: { rx: 1.24, ry: 0.08, span: 3.45, rLE: 6.2, tLE: 4.4, tTE: 3.2, rTE: 4.0 },
+    wing: { rx: 1.38, ry: -0.04, span: 7.4, ty: 0.14, rLE: -1.4, tLE: 1.8, tTE: -0.2, rTE: -6.8, thick: 0.14 },
+    hstab: { rx: 1.32, ry: -0.02, span: 3.8, ty: -0.04, rLE: -6.8, tLE: -8.6, tTE: -9.6, rTE: -8.8 },
+    tailType: 'twin', tailX: 1.48, tailCant: 0.55, tailH: 2.35, tailZF: -5.4, tailZR: -9.2, tailTipZF: -8.2, tailTipZR: -9.6,
+    extraParts: [
+      // 개폐식 COFFIN 기수 TLS 발사구 상·하 슬릿 마킹
+      [[[-0.36, 0.42, 13.2], [0.36, 0.42, 13.2], [0.46, 0.62, 9.2], [-0.46, 0.62, 9.2]], 0.96, 'accent'],
+      ..._sym([
+        // COFFIN 측면 광학 센서 페어링 + 후방 대형 벤추럴 핀
+        [[[0.64, 0.32, 9.4], [0.88, 0.18, 8.6], [0.88, 0.18, 4.4], [0.64, 0.32, 4.2]], 0.82, 'canopy'],
+        [[[1.18, -0.58, -5.4], [1.62, -1.65, -7.8], [1.62, -1.65, -9.2], [1.18, -0.58, -8.8]], 0.72, 'bodyDark'],
+      ]),
+    ],
+    flames: [-0.88, 0.88], flameY: -0.06, nozzleR: 0.50, accent: [192, 34, 46],
+  });
 })();

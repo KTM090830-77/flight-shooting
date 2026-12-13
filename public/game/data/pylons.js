@@ -2664,6 +2664,42 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    case 'f16xl': {
+      // F-16XL Cranked-Arrow (배틀패스 S2 T15 · 4.5세대 델타 전폭기): 익단 2 + 동체 반매립 AMRAAM 4 + 주익 중무장 4 + 중앙 1
+      const tipOpts  = [_mkOpt('aim9', 1), _mkOpt('aim120', 1)];
+      const semiOpts = [_mkOpt('aim120', 1)];
+      const wingHvy  = [_mkOpt('sdb', 4), _mkOpt('mk83', 3), _mkOpt('mk83', 2), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('agm', 2), _mkOpt('aargm', 1), _mkOpt('jassm', 1), _mkOpt('ashm', 1), _mkOpt('droptank', 1)];
+      const clWet    = [_mkOpt('droptank', 1), _mkOpt('gbu31', 1), _mkOpt('mk84', 1), _mkOpt('sdb', 4)];
+      S.push(
+        _mkStation('WT-L', '좌 익단 WT-L',        'external', -0.94, -0.90, 0.16, tipOpts),
+        _mkStation('W-L2', '좌 외익 중무장 W-L2', 'external', -0.64, -0.62, 0.08, wingHvy),
+        _mkStation('W-L1', '좌 내익 중무장 W-L1', 'external', -0.38, -0.38, 0.02, wingHvy, { wet: true }),
+        _mkStation('S-FL', '동체 반매립 좌전',    'external', -0.18, -0.20, -0.14, semiOpts),
+        _mkStation('S-AL', '동체 반매립 좌후',    'external', -0.16, -0.18,  0.14, semiOpts),
+        _mkStation('CL',   '동체 중앙 습식 CL',   'external',  0.00,  0.00,  0.06, clWet, { wet: true }),
+        _mkStation('S-FR', '동체 반매립 우전',    'external',  0.18,  0.20, -0.14, semiOpts),
+        _mkStation('S-AR', '동체 반매립 우후',    'external',  0.16,  0.18,  0.14, semiOpts),
+        _mkStation('W-R1', '우 내익 중무장 W-R1', 'external',  0.38,  0.38, 0.02, wingHvy, { wet: true }),
+        _mkStation('W-R2', '우 외익 중무장 W-R2', 'external',  0.64,  0.62, 0.08, wingHvy),
+        _mkStation('WT-R', '우 익단 WT-R',        'external',  0.94,  0.90, 0.16, tipOpts),
+      );
+      break;
+    }
+
+    case 'adf01': {
+      // ADF-01 FALKEN (배틀패스 S2 T30 · 6세대 COFFIN 슈퍼기): 개폐식 기수 [TLS 전술 레이저 / FAEB 기화폭탄 x4] 택1 필수 + 내부창 4개
+      const sideBay = [_mkOpt('qaam', 2), _mkOpt('qaam', 1), _mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('darkfire', 1)];
+      const mainBay = [_mkOpt('darkfire', 3), _mkOpt('darkfire', 2), _mkOpt('darkfire', 1), _mkOpt('qaam', 2), _mkOpt('aim9', 2), _mkOpt('sdb', 4), _mkOpt('aargm', 1), _mkOpt('ashm', 1)];
+      S.push(
+        _mkStation('SP-NOSE', '개폐식 기수 · TLS 레이저 / FAEB 기화폭탄 택1', 'special', 0.00, 0.00, 0.42, [_mkOpt('tls_raven', 1), _mkOpt('faeb', 4)], { requiredChoice: true, noEmpty: true }),
+        _mkStation('IB-SL',   '내부 좌측창 Side Bay', 'internal', -0.22, -0.44, 0.50, sideBay),
+        _mkStation('IB-CL',   '내부 중앙 좌주창',     'internal', -0.09, -0.18, 0.50, mainBay),
+        _mkStation('IB-CR',   '내부 중앙 우주창',     'internal',  0.09,  0.18, 0.50, mainBay),
+        _mkStation('IB-SR',   '내부 우측창 Side Bay', 'internal',  0.22,  0.44, 0.50, sideBay),
+      );
+      break;
+    }
+
     default: {
       // 안전 폴백
       const fb = [_mkOpt('aim9m', 1), _mkOpt('mk83', 1)];
@@ -3089,7 +3125,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss' || ac.key === 'xfa27' || ac.key === 'f15smtd') return schema;
+  if (nation === 'boss' || ac.key === 'xfa27' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {

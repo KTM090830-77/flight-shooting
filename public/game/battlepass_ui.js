@@ -126,12 +126,50 @@
     const modal = document.getElementById('bp-modal');
     if (!modal || typeof bpGetTierProgress !== 'function') return;
 
-    const prog = bpGetTierProgress();
+    const activeSid = (typeof bpGetActiveSeasonId === 'function') ? bpGetActiveSeasonId() : 's1_sky_dominion';
+    if (!BP_UI.viewSeasonId || (typeof BP_SEASONS !== 'undefined' && !BP_SEASONS[BP_UI.viewSeasonId])) {
+      BP_UI.viewSeasonId = activeSid;
+    }
+    const viewDef = (typeof bpGetSeasonDef === 'function') ? bpGetSeasonDef(BP_UI.viewSeasonId) : BP_SEASON;
+    const prog = (typeof bpGetSeasonProgress === 'function') ? bpGetSeasonProgress(viewDef.id) : bpGetTierProgress();
+    const isUnlockedSeason = (typeof bpIsSeasonUnlocked === 'function') ? bpIsSeasonUnlocked(viewDef.id) : true;
+    const isActiveSeason = isUnlockedSeason && (activeSid === viewDef.id);
+    const tickets = (typeof bpGetTickets === 'function') ? bpGetTickets() : 0;
     const st = bpGetState();
     const eq = bpGetEquipped();
     const skinObj = BP_SKINS[eq.skinId] || BP_SKINS.default;
     const flameObj = BP_FLAMES[eq.flameId] || BP_FLAMES.default;
     const titleObj = BP_TITLES[eq.titleId] || BP_TITLES.default;
+
+    const seasonBarHtml = (typeof bpGetSeasonList === 'function') ? `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 18px;background:rgba(10,20,18,0.85);border-bottom:1px solid rgba(255,216,88,0.22);">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:11px;font-weight:700;color:#8de4ff;letter-spacing:0.6px;">WAVE 1 시즌 선택</span>
+          ${bpGetSeasonList().map((sd) => {
+            const sOpen = bpIsSeasonUnlocked(sd.id);
+            const sAct = sOpen && activeSid === sd.id;
+            const sTier = bpGetSeasonTier(sd.id);
+            const isSel = viewDef.id === sd.id;
+            const borderCol = isSel ? (sd.accent || '#ffd858') : (sOpen ? 'rgba(125,255,138,0.4)' : 'rgba(140,160,155,0.35)');
+            const bgCol = isSel ? 'rgba(42,36,18,0.92)' : 'rgba(12,22,20,0.82)';
+            const statusTag = sAct ? `★ 진행 중 T${sTier}` : (sOpen ? `✓ 해금됨 T${sTier}` : '🔒 미해금');
+            return `<button class="bp-btn" data-bp-view-season="${esc(sd.id)}" style="padding:6px 12px;border-color:${borderCol};background:${bgCol};color:#fff;display:flex;align-items:center;gap:8px;">
+              <b style="color:${sd.accent || '#ffd858'};">${esc(sd.shortName)}</b>
+              <span style="font-size:11px;color:${sAct ? '#7dff8a' : (sOpen ? '#a8d4c4' : '#ff9a55')};">${statusTag}</span>
+            </button>`;
+          }).join('')}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="padding:4px 10px;border-radius:5px;border:1px solid #ffd858;background:rgba(255,216,88,0.14);color:#ffd858;font-size:12px;font-weight:700;">🎫 시즌 해금 티켓: ${tickets}장</span>
+          ${!isUnlockedSeason
+            ? (tickets > 0
+                ? `<button class="bp-btn" data-bp-unlock-season="${esc(viewDef.id)}" style="border-color:#7dff8a;color:#7dff8a;background:rgba(40,120,75,0.35);">🎫 티켓 1장으로 ${esc(viewDef.shortName)} 해금·시작</button>`
+                : `<span style="font-size:11px;color:#ff9a55;">현재 시즌 T30 달성 시 티켓 +1 획득</span>`)
+            : (!isActiveSeason
+                ? `<button class="bp-btn" data-bp-activate-season="${esc(viewDef.id)}" style="border-color:#55d8ff;color:#55d8ff;">▶ 이 시즌을 활성 패스로 전환</button>`
+                : `<span style="font-size:11px;color:#7dff8a;font-weight:700;">★ 현재 XP 적립 활성 시즌</span>`)}
+        </div>
+      </div>` : '';
 
     let bodyHtml = '';
 
@@ -151,8 +189,9 @@
           </div>`;
       }).join('');
 
-      const tierHtml = BP_TIERS.map((rw) => {
-        const unlocked = prog.tier >= rw.tier;
+      const tierList = Array.isArray(viewDef.tiers) ? viewDef.tiers : BP_TIERS;
+      const tierHtml = tierList.map((rw) => {
+        const unlocked = isUnlockedSeason && prog.tier >= rw.tier;
         const typeColor = rw.type === 'aircraft' ? '#ffd858' : rw.type === 'skin' ? '#7dff8a' : rw.type === 'flame' ? '#55d8ff' : rw.type === 'title' ? '#d48cff' : '#ffbb55';
         const typeTag = rw.type === 'aircraft' ? '전용 기체' : rw.type === 'skin' ? '도장 스킨' : rw.type === 'flame' ? '화염 색상' : rw.type === 'title' ? '콜사인 칭호' : '소량 KP';
         let swatchHtml = '';
@@ -163,7 +202,7 @@
         }
         let actionHtml = unlocked
           ? `<span style="font-size:11px;color:#7dff8a;font-weight:700;">✓ 해금 완료</span>`
-          : `<span style="font-size:11px;color:#7d9b94;">🔒 티어 ${rw.tier} 필요</span>`;
+          : `<span style="font-size:11px;color:#7d9b94;">🔒 ${isUnlockedSeason ? `티어 ${rw.tier} 필요` : '시즌 해금 필요'}</span>`;
         if (unlocked && (rw.type === 'skin' || rw.type === 'flame' || rw.type === 'title')) {
           const isEq = (rw.type === 'skin' && eq.skinId === rw.id) || (rw.type === 'flame' && eq.flameId === rw.id) || (rw.type === 'title' && eq.titleId === rw.id);
           actionHtml = isEq
@@ -182,19 +221,21 @@
           </div>`;
       }).join('');
 
+      const t15Name = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[viewDef.t15Key]) ? AIRCRAFT[viewDef.t15Key].name : viewDef.t15Key;
+      const t30Name = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[viewDef.t30Key]) ? AIRCRAFT[viewDef.t30Key].name : viewDef.t30Key;
       bodyHtml = `
-        <div class="bp-hero">
+        <div class="bp-hero" style="border-color:${viewDef.accent || 'rgba(255,216,88,0.45)'};">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
-              <b style="font-size:16px;color:#ffd858;">TIER ${prog.tier} / ${BP_SEASON.maxTier}</b>
-              <span style="font-size:12px;color:#a8d4c4;margin-left:10px;">누적 ${prog.totalXp.toLocaleString()} XP · 멀티 ${st.stats.matches || 0}판 (${st.stats.wins || 0}승 · ${st.stats.kills || 0}킬)</span>
+              <b style="font-size:16px;color:${viewDef.accent || '#ffd858'};">${esc(viewDef.shortName)} · TIER ${prog.tier} / ${viewDef.maxTier}</b>
+              <span style="font-size:12px;color:#a8d4c4;margin-left:10px;">시즌 누적 ${prog.totalXp.toLocaleString()} XP · 전체 멀티 ${st.stats.matches || 0}판 (${st.stats.wins || 0}승 · ${st.stats.kills || 0}킬)</span>
             </div>
             <div style="font-size:12px;color:#7dff8a;">장착 중: ${esc(skinObj.name)} · ${esc(flameObj.name)}${titleObj.tag ? ` · ${esc(titleObj.tag)}` : ''}</div>
           </div>
           <div class="bp-bar"><div class="bp-bar-fill" style="width:${Math.round(prog.pct * 100)}%;"></div></div>
           <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#9fc8ba;">
-            <span>${prog.maxed ? '시즌 1 전 티어 달성 완료! 모든 전용 기체·도장 해금됨' : `현재 티어 진행도: ${prog.curXp} / ${prog.needXp} XP (다음 티어까지 ${prog.needXp - prog.curXp} XP)`}</span>
-            <span>Tier 15: F-15S/MTD · Tier 30: XFA-27</span>
+            <span>${!isUnlockedSeason ? '미해금 시즌 — 상단에서 🎫 시즌 해금 티켓 1장을 사용해 원하는 순서대로 바로 시작할 수 있습니다!' : (prog.maxed ? `${esc(viewDef.shortName)} 전 티어 달성 완료! (+시즌 해금 티켓 1장 지급됨)` : `현재 티어 진행도: ${prog.curXp} / ${prog.needXp} XP (다음 티어까지 ${prog.needXp - prog.curXp} XP)`)}</span>
+            <span>Tier 15: ${esc(t15Name)} · Tier 30: ${esc(t30Name)}</span>
           </div>
           <div class="bp-mult-strip">
             <span class="bp-pill" style="border-color:#ff9a55;color:#ff9a55;">AI 단독 방 ×0.50 (50% 반감)</span>
@@ -206,11 +247,11 @@
           </div>
         </div>
         <div>
-          <div class="bp-sec-title">반복 멀티 챌린지 (달성 시 자동 보상 · AI 단독 방 50% 효율)</div>
+          <div class="bp-sec-title">반복 멀티 챌린지 (현재 활성 시즌에 XP 적립 · AI 단독 방 50% 효율)</div>
           <div class="bp-ch-grid">${chHtml}</div>
         </div>
         <div>
-          <div class="bp-sec-title">시즌 1 보상 트랙 (싱글플레이 · 멀티플레이 100% 공용)</div>
+          <div class="bp-sec-title">${esc(viewDef.name)} 보상 트랙 (싱글플레이 · 멀티플레이 100% 공용)</div>
           <div class="bp-tier-grid">${tierHtml}</div>
         </div>`;
     } else if (BP_UI.tab === 'cosmetics') {
@@ -267,24 +308,11 @@
           <div class="bp-cos-grid">${titleCards}</div>
         </div>`;
     } else {
-      const exclusives = [
-        {
-          key: 'f15smtd',
-          tier: 15,
-          badge: 'TIER 15 중간 마일스톤',
-          highlights: '4.5세대 초고기동 TVC 실험기 · 전방 카나드 + 2D 사각 추력편향 노즐 · AIM-9X/QAAM · SDB/JASSM/LRASM',
-        },
-        {
-          key: 'xfa27',
-          tier: 30,
-          badge: 'TIER 30 시즌 최종 보상',
-          highlights: '6세대 가변익 카나드 스텔스 슈퍼기 · 6표적 동시 교전 · Darkfire BVRAAM · QAAM · 스텔스/슈퍼크루즈/TVC',
-        },
-      ];
+      const exclusives = Array.isArray(viewDef.exclusives) ? viewDef.exclusives : [];
       bodyHtml = exclusives.map((ex) => {
         const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[ex.key]) || { name: ex.key, desc: '' };
         const flavor = (typeof AC_FLAVOR !== 'undefined' && Array.isArray(AC_FLAVOR[ex.key])) ? AC_FLAVOR[ex.key] : [];
-        const unlocked = bpGetCurrentTier() >= ex.tier;
+        const unlocked = (typeof bpIsAircraftUnlocked === 'function') ? bpIsAircraftUnlocked(ex.key) : (prog.tier >= ex.tier);
         return `
           <div class="bp-hero" style="border-color:${unlocked ? '#7dff8a' : 'rgba(255,210,74,0.55)'};">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -293,7 +321,7 @@
                 <div style="font-size:18px;font-weight:700;color:#ffffff;margin-top:2px;">${esc(ac.name)}</div>
               </div>
               <span style="padding:5px 12px;border-radius:5px;font-size:12px;font-weight:700;background:${unlocked ? 'rgba(60,180,100,0.25)' : 'rgba(255,210,74,0.12)'};border:1px solid ${unlocked ? '#7dff8a' : '#ffd858'};color:${unlocked ? '#7dff8a' : '#ffd858'};">
-                ${unlocked ? '✓ 해금 완료 · 싱글/멀티 격납고 출격 가능' : `🔒 배틀패스 티어 ${ex.tier} 달성 시 자동 해금 (현재 T${prog.tier})`}
+                ${unlocked ? '✓ 해금 완료 · 싱글/멀티 격납고 출격 가능' : `🔒 ${esc(viewDef.shortName)} 티어 ${ex.tier} 달성 시 자동 해금 (현재 T${prog.tier})`}
               </span>
             </div>
             <div style="font-size:12px;color:#55d8ff;margin-top:8px;">${esc(ex.highlights)}</div>
@@ -305,8 +333,8 @@
     modal.innerHTML = `
       <div class="bp-hdr">
         <div>
-          <div class="bp-title" id="bp-secret-title" style="cursor:default;user-select:none;">★ ${esc(BP_SEASON.name)}</div>
-          <div class="bp-sub">${esc(BP_SEASON.subtitle)}</div>
+          <div class="bp-title" id="bp-secret-title" style="cursor:default;user-select:none;color:${viewDef.accent || '#ffd858'};">★ ${esc(viewDef.name)}</div>
+          <div class="bp-sub">${esc(viewDef.subtitle)}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           ${BP_UI.devBoxOpen ? `
@@ -318,10 +346,11 @@
           <button class="bp-btn danger" data-bp-act="close">닫기 [ESC]</button>
         </div>
       </div>
+      ${seasonBarHtml}
       <div class="bp-tabs">
         <button class="bp-tab ${BP_UI.tab === 'pass' ? 'active' : ''}" data-bp-tab="pass">시즌 패스 (30 티어)</button>
         <button class="bp-tab ${BP_UI.tab === 'cosmetics' ? 'active' : ''}" data-bp-tab="cosmetics">도장 · 화염 · 칭호 장착</button>
-        <button class="bp-tab ${BP_UI.tab === 'aircraft' ? 'active' : ''}" data-bp-tab="aircraft">배패 전용 기체 (2종)</button>
+        <button class="bp-tab ${BP_UI.tab === 'aircraft' ? 'active' : ''}" data-bp-tab="aircraft">시즌 전용 기체 (2종)</button>
       </div>
       <div class="bp-body">${bodyHtml}</div>
     `;
@@ -342,10 +371,10 @@
     const devIn = modal.querySelector('#bp-dev-code-in');
     const submitDevCode = () => {
       if (!devIn || typeof bpRedeemHiddenCode !== 'function') return;
-      const res = bpRedeemHiddenCode(devIn.value);
+      const res = bpRedeemHiddenCode(devIn.value, viewDef.id);
       if (res && res.ok) {
         BP_UI.devErr = false;
-        BP_UI.devMsg = `TIER ${res.newTier} 달성!`;
+        BP_UI.devMsg = `${viewDef.shortName} T${res.newTier} 달성!${res.ticketEarned ? ' (+티켓1)' : ''}`;
         if (typeof window.syncMpCosmetics === 'function') window.syncMpCosmetics();
       } else {
         BP_UI.devErr = true;
@@ -359,6 +388,34 @@
         if (ev.key === 'Enter') { ev.preventDefault(); submitDevCode(); }
       });
     }
+
+    modal.querySelectorAll('[data-bp-view-season]').forEach((b) => {
+      b.addEventListener('click', () => {
+        BP_UI.viewSeasonId = b.getAttribute('data-bp-view-season') || 's1_sky_dominion';
+        renderBpModal();
+      });
+    });
+    modal.querySelectorAll('[data-bp-unlock-season]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const sid = b.getAttribute('data-bp-unlock-season');
+        if (typeof bpUnlockSeasonWithTicket === 'function') {
+          const res = bpUnlockSeasonWithTicket(sid);
+          if (res && res.ok) {
+            BP_UI.viewSeasonId = sid;
+            renderBpModal();
+          }
+        }
+      });
+    });
+    modal.querySelectorAll('[data-bp-activate-season]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const sid = b.getAttribute('data-bp-activate-season');
+        if (typeof bpSetActiveSeason === 'function' && bpSetActiveSeason(sid)) {
+          BP_UI.viewSeasonId = sid;
+          renderBpModal();
+        }
+      });
+    });
 
     modal.querySelectorAll('[data-bp-tab]').forEach((b) => {
       b.addEventListener('click', () => {

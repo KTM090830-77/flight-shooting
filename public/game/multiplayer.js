@@ -3862,7 +3862,7 @@
         </div>` : `
         <div style="margin-top:10px;padding:12px 14px;border:1px solid rgba(255,210,74,0.45);border-radius:8px;background:rgba(28,36,24,0.75);">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <b style="color:#ffd24a;font-size:14px;">★ 배틀패스 시즌 1 정산 · TIER ${bps.newTier}/${typeof BP_SEASON !== 'undefined' ? BP_SEASON.maxTier : 30}${bps.tierUps > 0 ? ` <span style="color:#7dff8a;">(+${bps.tierUps} UP!)</span>` : ''}</b>
+            <b style="color:#ffd24a;font-size:14px;">★ 배틀패스 ${esc(bps.seasonName || 'S1')} 정산 · TIER ${bps.newTier}/${typeof BP_SEASON !== 'undefined' ? BP_SEASON.maxTier : 30}${bps.tierUps > 0 ? ` <span style="color:#7dff8a;">(+${bps.tierUps} UP!)</span>` : ''}${bps.ticketEarned ? ` <span style="color:#58e8ff;">[🎫 시즌 해금 티켓 +1!]</span>` : ''}</b>
             <span style="padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;background:rgba(0,0,0,0.45);color:${escHtml(bps.mulColor)};border:1px solid ${escHtml(bps.mulColor)};">${escHtml(bps.mulLabel)}</span>
           </div>
           <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:#cfe8dc;">

@@ -1,13 +1,21 @@
-// [data/battlepass.js] 멀티플레이 배틀패스(시즌 1: SKY DOMINION) · 전용 도장/화염/칭호 · 배패 전용 기체 2종 (F-15S/MTD, XFA-27 Scarface)
+// [data/battlepass.js] 멀티플레이 웨이브 배틀패스 프레임워크 (Wave 1: S1 SKY DOMINION + S2 CRIMSON HORIZON)
+//  - 동시 출시 2시즌 중 원하는 시즌을 시즌 티켓으로 먼저 해금하여 진행 (FOMO 제거)
+//  - 어느 시즌이든 Tier 30 최종 기체 달성 시 '시즌 해금 티켓 +1' 자동 지급 → 다른 시즌 즉시 해금 가능!
 
 const BP_STORAGE_KEY = 'fs_mp_battlepass_v1';
 
+// S1 기본 정의 (하위 호환용 BP_SEASON 참조 유지)
 const BP_SEASON = {
   id: 's1_sky_dominion',
+  wave: 1,
+  shortName: 'S1 · SKY DOMINION',
   name: 'SEASON 01 · SKY DOMINION',
-  subtitle: '멀티플레이 전적과 챌린지로 전용 도장·화염·칭호 및 싱글·멀티 공용 전용 기체 2종을 해금하세요.',
+  subtitle: '멀티플레이 전적과 챌린지로 전용 도장·화염·칭호 및 S1 전용 기체(F-15S/MTD · XFA-27)를 해금하세요.',
   maxTier: 30,
   xpPerTier: 1000,
+  t15Key: 'f15smtd',
+  t30Key: 'xfa27',
+  accent: '#ffd858',
 };
 
 // 전용 도장 스킨 (싱글·멀티 전 기체 공용 장착)
@@ -104,12 +112,62 @@ const BP_SKINS = {
     id: 'solargold',
     name: '솔라 골드 에디션',
     tier: 29,
-    desc: '티타늄 다크 건메탈과 순금 메탈릭 트림이 어우러진 시즌 마스터 도장.',
+    seasonId: 's1_sky_dominion',
+    desc: '티타늄 다크 건메탈과 순금 메탈릭 트림이 어우러진 S1 마스터 도장.',
     preview: ['#464c58', '#2a2e38', '#f5c64a'],
     body: [70, 76, 88],
     bodyDark: [42, 46, 56],
     accent: [245, 198, 74],
     canopyTint: [248, 208, 94],
+  },
+  // === SEASON 02 · CRIMSON HORIZON 전용 도장 ===
+  xl_nasa: {
+    id: 'xl_nasa',
+    name: 'NASA 델타 시험기',
+    tier: 3,
+    seasonId: 's2_crimson_horizon',
+    desc: '크랭크드-애로우 고속 시험비행단 순백·코발트·레드 스트라이프 도장.',
+    preview: ['#e8eef5', '#2a569c', '#d83838'],
+    body: [232, 238, 245],
+    bodyDark: [42, 86, 156],
+    accent: [216, 56, 56],
+    canopyTint: [64, 134, 206],
+  },
+  delta_sunset: {
+    id: 'delta_sunset',
+    name: '델타 선셋 앰버',
+    tier: 10,
+    seasonId: 's2_crimson_horizon',
+    desc: '황혼 저공 침투용 다크 슬레이트와 강렬한 오렌지-앰버 델타 라인.',
+    preview: ['#3a3c48', '#22242d', '#ff7b29'],
+    body: [58, 60, 72],
+    bodyDark: [34, 36, 45],
+    accent: [255, 123, 41],
+    canopyTint: [235, 158, 62],
+  },
+  coffin_onyx: {
+    id: 'coffin_onyx',
+    name: 'COFFIN 오닉스',
+    tier: 18,
+    seasonId: 's2_crimson_horizon',
+    desc: '광학 센서 동체 무광 카본 블랙과 딥 시안 COFFIN 인터링크 마킹.',
+    preview: ['#1e222a', '#101318', '#38e6ff'],
+    body: [30, 34, 42],
+    bodyDark: [16, 19, 24],
+    accent: [56, 230, 255],
+    canopyTint: [42, 198, 235],
+  },
+  falken_crimson: {
+    id: 'falken_crimson',
+    name: '그룬더 진홍 팔켄',
+    tier: 29,
+    seasonId: 's2_crimson_horizon',
+    desc: 'ADF-01 시제기의 상징적인 진홍색 스텔스 장갑과 다크 건메탈 액센트.',
+    preview: ['#9c1e26', '#561218', '#f2b84b'],
+    body: [156, 30, 38],
+    bodyDark: [86, 18, 24],
+    accent: [242, 184, 75],
+    canopyTint: [255, 196, 82],
   },
 };
 
@@ -167,21 +225,55 @@ const BP_FLAMES = {
     id: 'gold',
     name: '솔라 골드 코어',
     tier: 28,
+    seasonId: 's1_sky_dominion',
     outer: 'rgba(255, 206, 62, 0.92)',
     inner: 'rgba(255, 252, 224, 0.98)',
     swatch: '#ffce3e',
+  },
+  // === SEASON 02 · CRIMSON HORIZON 전용 화염 ===
+  thermobaric: {
+    id: 'thermobaric',
+    name: '기화폭풍 플레어',
+    tier: 6,
+    seasonId: 's2_crimson_horizon',
+    outer: 'rgba(255, 96, 24, 0.92)',
+    inner: 'rgba(255, 232, 160, 0.98)',
+    swatch: '#ff6018',
+  },
+  coffin_ruby: {
+    id: 'coffin_ruby',
+    name: '코핀 루비 레이저',
+    tier: 14,
+    seasonId: 's2_crimson_horizon',
+    outer: 'rgba(255, 32, 92, 0.94)',
+    inner: 'rgba(255, 210, 230, 0.98)',
+    swatch: '#ff205c',
+  },
+  laser_white: {
+    id: 'laser_white',
+    name: 'TLS 순백 광선 코어',
+    tier: 26,
+    seasonId: 's2_crimson_horizon',
+    outer: 'rgba(130, 225, 255, 0.94)',
+    inner: 'rgba(255, 255, 255, 0.99)',
+    swatch: '#9ae6ff',
   },
 };
 
 // 콜사인 칭호 (멀티 로비·스코어보드·킬피드·전술 HUD 표시)
 const BP_TITLES = {
-  default:       { id: 'default',       name: '칭호 없음',       tag: '',              tier: 0,  color: '#9fc4b8' },
-  rookie_wing:   { id: 'rookie_wing',   name: '신예 윙맨',       tag: '[신예 윙맨]',     tier: 2,  color: '#7dff8a' },
-  sky_hunter:    { id: 'sky_hunter',    name: '창공의 사냥꾼',    tag: '[창공의 사냥꾼]',  tier: 8,  color: '#55d8ff' },
-  fleet_breaker: { id: 'fleet_breaker', name: '함대 격파자',     tag: '[함대 격파자]',    tier: 16, color: '#ffbb44' },
-  iron_vanguard: { id: 'iron_vanguard', name: '수도 선봉대',     tag: '[수도 선봉대]',    tier: 23, color: '#ff7855' },
-  sky_dominion:  { id: 'sky_dominion',  name: '창공의 패자',     tag: '[창공의 패자]',    tier: 27, color: '#d48cff' },
-  scarface_ace:  { id: 'scarface_ace',  name: '불멸의 에이스',    tag: '[불멸의 에이스]',  tier: 30, color: '#ffd858' },
+  default:        { id: 'default',        name: '칭호 없음',       tag: '',               tier: 0,  color: '#9fc4b8' },
+  rookie_wing:    { id: 'rookie_wing',    name: '신예 윙맨',       tag: '[신예 윙맨]',      tier: 2,  seasonId: 's1_sky_dominion',    color: '#7dff8a' },
+  sky_hunter:     { id: 'sky_hunter',     name: '창공의 사냥꾼',    tag: '[창공의 사냥꾼]',   tier: 8,  seasonId: 's1_sky_dominion',    color: '#55d8ff' },
+  fleet_breaker:  { id: 'fleet_breaker',  name: '함대 격파자',     tag: '[함대 격파자]',     tier: 16, seasonId: 's1_sky_dominion',    color: '#ffbb44' },
+  iron_vanguard:  { id: 'iron_vanguard',  name: '수도 선봉대',     tag: '[수도 선봉대]',     tier: 23, seasonId: 's1_sky_dominion',    color: '#ff7855' },
+  sky_dominion:   { id: 'sky_dominion',   name: '창공의 패자',     tag: '[창공의 패자]',     tier: 27, seasonId: 's1_sky_dominion',    color: '#d48cff' },
+  scarface_ace:   { id: 'scarface_ace',   name: '불멸의 에이스',    tag: '[불멸의 에이스]',   tier: 30, seasonId: 's1_sky_dominion',    color: '#ffd858' },
+  // === SEASON 02 · CRIMSON HORIZON 전용 칭호 ===
+  delta_vanguard: { id: 'delta_vanguard', name: '델타 선봉',       tag: '[델타 선봉]',      tier: 2,  seasonId: 's2_crimson_horizon', color: '#ff9a55' },
+  coffin_pilot:   { id: 'coffin_pilot',   name: 'COFFIN 접속자',   tag: '[COFFIN 접속자]',  tier: 12, seasonId: 's2_crimson_horizon', color: '#55e8ff' },
+  crimson_falcon: { id: 'crimson_falcon', name: '진홍의 매',       tag: '[진홍의 매]',      tier: 22, seasonId: 's2_crimson_horizon', color: '#ff5268' },
+  falken_lord:    { id: 'falken_lord',    name: '지평선의 패왕',    tag: '[지평선의 패왕]',   tier: 30, seasonId: 's2_crimson_horizon', color: '#ff425e' },
 };
 
 // 30티어 보상 트랙 (KP는 상징적 소량 10 KP로 제한, 스킨/화염/칭호 및 Tier 15·30 배패 전용 기체 중심)
@@ -215,8 +307,72 @@ const BP_TIERS = [
   { tier: 27, type: 'title',    id: 'sky_dominion',  label: '칭호 [창공의 패자]' },
   { tier: 28, type: 'flame',    id: 'gold',          label: '화염: 솔라 골드 코어' },
   { tier: 29, type: 'skin',     id: 'solargold',     label: '도장: 솔라 골드 에디션' },
-  { tier: 30, type: 'aircraft', id: 'xfa27',         label: '최종 전용 기체: XFA-27 Scarface', milestone: true },
+  { tier: 30, type: 'aircraft', id: 'xfa27',         label: '최종 전용 기체: XFA-27 Scarface (+시즌 티켓 1)', milestone: true },
 ];
+
+// SEASON 02 · CRIMSON HORIZON 30티어 보상 트랙 (F-16XL · ADF-01 FALKEN)
+const BP_TIERS_S2 = [
+  { tier: 1,  type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 2,  type: 'title',    id: 'delta_vanguard',   label: '칭호 [델타 선봉]' },
+  { tier: 3,  type: 'skin',     id: 'xl_nasa',          label: '도장: NASA 델타 시험기' },
+  { tier: 4,  type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 5,  type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 6,  type: 'flame',    id: 'thermobaric',      label: '화염: 기화폭풍 플레어' },
+  { tier: 7,  type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 8,  type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 9,  type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 10, type: 'skin',     id: 'delta_sunset',     label: '도장: 델타 선셋 앰버' },
+  { tier: 11, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 12, type: 'title',    id: 'coffin_pilot',     label: '칭호 [COFFIN 접속자]' },
+  { tier: 13, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 14, type: 'flame',    id: 'coffin_ruby',      label: '화염: 코핀 루비 레이저' },
+  { tier: 15, type: 'aircraft', id: 'f16xl',            label: '전용 기체: F-16XL Cranked-Arrow', milestone: true },
+  { tier: 16, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 17, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 18, type: 'skin',     id: 'coffin_onyx',      label: '도장: COFFIN 오닉스' },
+  { tier: 19, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 20, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 21, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 22, type: 'title',    id: 'crimson_falcon',   label: '칭호 [진홍의 매]' },
+  { tier: 23, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 24, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 25, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 26, type: 'flame',    id: 'laser_white',      label: '화염: TLS 순백 광선 코어' },
+  { tier: 27, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 28, type: 'kp',       amount: 10,             label: '소량 보급 +10 KP' },
+  { tier: 29, type: 'skin',     id: 'falken_crimson',   label: '도장: 그룬더 진홍 팔켄' },
+  { tier: 30, type: 'aircraft', id: 'adf01',            label: '최종 전용 기체: ADF-01 FALKEN (+시즌 티켓 1)', milestone: true },
+];
+
+// 멀티 시즌 레지스트리 (Wave 1: S1 + S2 동시 출시 · FOMO 없는 영구 선택형 + T30 완주 시 시즌 티켓 +1)
+const BP_SEASONS = {
+  s1_sky_dominion: {
+    ...BP_SEASON,
+    tiers: BP_TIERS,
+    exclusives: [
+      { key: 'f15smtd', tier: 15, badge: 'S1 · TIER 15 중간 마일스톤', highlights: '4.5세대 2D TVC 카나드 실험기 · 피치/롤 차등 노즐 + 역추진 · AIM-9X/QAAM · SDB/JASSM' },
+      { key: 'xfa27',   tier: 30, badge: 'S1 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: '6세대 가변익 카나드 스텔스 슈퍼기 · 6표적 동시 교전 · Darkfire BVRAAM · QAAM · 3D TVC' },
+    ],
+  },
+  s2_crimson_horizon: {
+    id: 's2_crimson_horizon',
+    wave: 1,
+    shortName: 'S2 · CRIMSON HORIZON',
+    name: 'SEASON 02 · CRIMSON HORIZON',
+    subtitle: '크랭크드-애로우 델타 전폭기 F-16XL과 COFFIN 전술 레이저·기화폭탄 슈퍼기 ADF-01 FALKEN을 해금하세요.',
+    maxTier: 30,
+    xpPerTier: 1000,
+    t15Key: 'f16xl',
+    t30Key: 'adf01',
+    accent: '#ff5268',
+    tiers: BP_TIERS_S2,
+    exclusives: [
+      { key: 'f16xl', tier: 15, badge: 'S2 · TIER 15 중간 마일스톤', highlights: '4.5세대 크랭크드-애로우 델타 전폭기 · 내부 연료 +82% · 반매립 AMRAAM 4발 · 저저항 고속 ASM 폭장 특화' },
+      { key: 'adf01', tier: 30, badge: 'S2 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: '6세대 COFFIN 전진익 슈퍼기 · 개폐식 기수 [TLS 전술 레이저 / FAEB 기화폭탄] 택1 · 3D TVC · 초고속 선회' },
+    ],
+  },
+};
+const BP_SEASON_ORDER = ['s1_sky_dominion', 's2_crimson_horizon'];
 
 // 반복형 멀티 챌린지 3종 (달성 시 자동 보상 + 목표 초기화로 상시 순환)
 const BP_CHALLENGES = [
@@ -236,11 +392,18 @@ function bpGetHumanMultiplier(humanCount) {
   return { mul: 2.00, label: `대규모 유저 ${n}명 (×2.00)`, color: '#ff85d8' };
 }
 
+function _makeEmptySeasonState(unlocked) {
+  return { unlocked: !!unlocked, xp: 0, claimedTiers: {}, t30TicketGranted: false };
+}
+
 function _makeInitialBpState() {
+  const seasons = {};
+  for (const sid of BP_SEASON_ORDER) seasons[sid] = _makeEmptySeasonState(false);
   return {
-    seasonId: BP_SEASON.id,
-    xp: 0,
-    claimedTiers: {},
+    version: 2,
+    activeSeasonId: null, // 최초 진입 시 기본 티켓 1장으로 S1/S2 중 원하는 시즌 선택 해금!
+    tickets: 1,
+    seasons,
     equippedSkin: 'default',
     equippedFlame: 'default',
     equippedTitle: 'default',
@@ -252,6 +415,69 @@ function _makeInitialBpState() {
 
 let BP_STATE = _makeInitialBpState();
 
+function bpGetSeasonList() {
+  return BP_SEASON_ORDER.map((id) => BP_SEASONS[id]).filter(Boolean);
+}
+
+function bpGetSeasonDef(seasonId) {
+  return BP_SEASONS[seasonId] || BP_SEASONS[BP_STATE.activeSeasonId] || BP_SEASONS.s1_sky_dominion;
+}
+
+function bpGetActiveSeasonId() {
+  if (BP_STATE.activeSeasonId && BP_SEASONS[BP_STATE.activeSeasonId] && BP_STATE.seasons[BP_STATE.activeSeasonId] && BP_STATE.seasons[BP_STATE.activeSeasonId].unlocked) {
+    return BP_STATE.activeSeasonId;
+  }
+  const firstOpen = BP_SEASON_ORDER.find((id) => BP_STATE.seasons[id] && BP_STATE.seasons[id].unlocked);
+  return firstOpen || 's1_sky_dominion';
+}
+
+function bpGetActiveSeason() {
+  return bpGetSeasonDef(bpGetActiveSeasonId());
+}
+
+function bpGetSeasonState(seasonId) {
+  const sid = (seasonId && BP_SEASONS[seasonId]) ? seasonId : bpGetActiveSeasonId();
+  if (!BP_STATE.seasons) BP_STATE.seasons = {};
+  if (!BP_STATE.seasons[sid]) BP_STATE.seasons[sid] = _makeEmptySeasonState(false);
+  return BP_STATE.seasons[sid];
+}
+
+function bpIsSeasonUnlocked(seasonId) {
+  const s = bpGetSeasonState(seasonId);
+  return !!(s && s.unlocked);
+}
+
+function bpGetTickets() {
+  return Math.max(0, Math.floor(Number(BP_STATE.tickets) || 0));
+}
+
+function bpUnlockSeasonWithTicket(seasonId) {
+  if (!BP_SEASONS[seasonId]) return { ok: false, reason: '존재하지 않는 시즌입니다.' };
+  const ss = bpGetSeasonState(seasonId);
+  if (ss.unlocked) {
+    BP_STATE.activeSeasonId = seasonId;
+    bpSave();
+    return { ok: true, already: true, seasonId };
+  }
+  if (bpGetTickets() <= 0) {
+    return { ok: false, reason: '시즌 해금 티켓이 부족합니다. 현재 시즌 Tier 30 달성 시 티켓 1장을 획득합니다!' };
+  }
+  BP_STATE.tickets = bpGetTickets() - 1;
+  ss.unlocked = true;
+  BP_STATE.activeSeasonId = seasonId;
+  bpSave();
+  return { ok: true, seasonId, ticketsLeft: BP_STATE.tickets };
+}
+
+function bpSetActiveSeason(seasonId) {
+  if (!BP_SEASONS[seasonId]) return false;
+  const ss = bpGetSeasonState(seasonId);
+  if (!ss.unlocked) return false;
+  BP_STATE.activeSeasonId = seasonId;
+  bpSave();
+  return true;
+}
+
 function bpLoad() {
   try {
     const raw = localStorage.getItem(BP_STORAGE_KEY);
@@ -262,8 +488,40 @@ function bpLoad() {
     const parsed = JSON.parse(raw);
     const base = _makeInitialBpState();
     if (parsed && typeof parsed === 'object') {
-      base.xp = Math.max(0, Math.floor(Number(parsed.xp) || 0));
-      base.claimedTiers = (parsed.claimedTiers && typeof parsed.claimedTiers === 'object') ? parsed.claimedTiers : {};
+      // v1 -> v2 자동 마이그레이션: 기존 S1 XP가 있으면 S1 자동 해금 유지 (+ 이미 T30이면 티켓 +1 자동 지급!)
+      if (parsed.version === 2 && parsed.seasons && typeof parsed.seasons === 'object') {
+        base.tickets = Math.max(0, Math.floor(Number(parsed.tickets) || 0));
+        for (const sid of BP_SEASON_ORDER) {
+          const ps = parsed.seasons[sid];
+          if (ps && typeof ps === 'object') {
+            base.seasons[sid] = {
+              unlocked: !!ps.unlocked,
+              xp: Math.max(0, Math.floor(Number(ps.xp) || 0)),
+              claimedTiers: (ps.claimedTiers && typeof ps.claimedTiers === 'object') ? ps.claimedTiers : {},
+              t30TicketGranted: !!ps.t30TicketGranted,
+            };
+          }
+        }
+        base.activeSeasonId = (parsed.activeSeasonId && base.seasons[parsed.activeSeasonId] && base.seasons[parsed.activeSeasonId].unlocked)
+          ? parsed.activeSeasonId
+          : (BP_SEASON_ORDER.find((id) => base.seasons[id].unlocked) || null);
+      } else {
+        const oldXp = Math.max(0, Math.floor(Number(parsed.xp) || 0));
+        if (oldXp > 0 || (parsed.claimedTiers && Object.keys(parsed.claimedTiers).length > 0)) {
+          base.seasons.s1_sky_dominion = {
+            unlocked: true,
+            xp: oldXp,
+            claimedTiers: (parsed.claimedTiers && typeof parsed.claimedTiers === 'object') ? parsed.claimedTiers : {},
+            t30TicketGranted: false,
+          };
+          base.activeSeasonId = 's1_sky_dominion';
+          base.tickets = 0; // S1 해금에 기본 티켓 1장 사용 처리
+          if (oldXp >= BP_SEASON.maxTier * BP_SEASON.xpPerTier) {
+            base.seasons.s1_sky_dominion.t30TicketGranted = true;
+            base.tickets = 1; // 이미 S1 T30 달성 유저는 S2 해금용 티켓 1장 즉시 지급!
+          }
+        }
+      }
       base.equippedSkin = BP_SKINS[parsed.equippedSkin] ? parsed.equippedSkin : 'default';
       base.equippedFlame = BP_FLAMES[parsed.equippedFlame] ? parsed.equippedFlame : 'default';
       base.equippedTitle = BP_TITLES[parsed.equippedTitle] ? parsed.equippedTitle : 'default';
@@ -278,6 +536,7 @@ function bpLoad() {
       if (Array.isArray(parsed.processedMatchIds)) {
         base.processedMatchIds = parsed.processedMatchIds.slice(-30);
       }
+      if (parsed.devBoosted) base.devBoosted = true;
     }
     BP_STATE = base;
   } catch {
@@ -296,51 +555,67 @@ function bpGetState() {
   return BP_STATE;
 }
 
+function bpGetSeasonTier(seasonId) {
+  const def = bpGetSeasonDef(seasonId);
+  const ss = bpGetSeasonState(def.id);
+  if (!ss.unlocked) return 0;
+  return Math.min(def.maxTier, Math.floor((ss.xp || 0) / def.xpPerTier));
+}
+
 function bpGetCurrentTier() {
-  return Math.min(BP_SEASON.maxTier, Math.floor((BP_STATE.xp || 0) / BP_SEASON.xpPerTier));
+  return bpGetSeasonTier(bpGetActiveSeasonId());
+}
+
+function bpGetSeasonProgress(seasonId) {
+  const def = bpGetSeasonDef(seasonId);
+  const ss = bpGetSeasonState(def.id);
+  const tier = bpGetSeasonTier(def.id);
+  if (tier >= def.maxTier) {
+    return { seasonId: def.id, unlocked: ss.unlocked, tier, curXp: def.xpPerTier, needXp: def.xpPerTier, pct: 1, maxed: true, totalXp: ss.xp || 0 };
+  }
+  const curXp = (ss.xp || 0) % def.xpPerTier;
+  return {
+    seasonId: def.id,
+    unlocked: ss.unlocked,
+    tier,
+    curXp,
+    needXp: def.xpPerTier,
+    pct: ss.unlocked ? (curXp / def.xpPerTier) : 0,
+    maxed: false,
+    totalXp: ss.xp || 0,
+  };
 }
 
 function bpGetTierProgress() {
-  const tier = bpGetCurrentTier();
-  if (tier >= BP_SEASON.maxTier) {
-    return { tier, curXp: BP_SEASON.xpPerTier, needXp: BP_SEASON.xpPerTier, pct: 1, maxed: true, totalXp: BP_STATE.xp };
-  }
-  const curXp = (BP_STATE.xp || 0) % BP_SEASON.xpPerTier;
-  return {
-    tier,
-    curXp,
-    needXp: BP_SEASON.xpPerTier,
-    pct: curXp / BP_SEASON.xpPerTier,
-    maxed: false,
-    totalXp: BP_STATE.xp,
-  };
+  return bpGetSeasonProgress(bpGetActiveSeasonId());
 }
 
 function bpIsSkinUnlocked(skinId) {
   const s = BP_SKINS[skinId];
   if (!s) return false;
   if (s.tier <= 0) return true;
-  return bpGetCurrentTier() >= s.tier;
+  return bpGetSeasonTier(s.seasonId || 's1_sky_dominion') >= s.tier;
 }
 
 function bpIsFlameUnlocked(flameId) {
   const f = BP_FLAMES[flameId];
   if (!f) return false;
   if (f.tier <= 0) return true;
-  return bpGetCurrentTier() >= f.tier;
+  return bpGetSeasonTier(f.seasonId || 's1_sky_dominion') >= f.tier;
 }
 
 function bpIsTitleUnlocked(titleId) {
   const t = BP_TITLES[titleId];
   if (!t) return false;
   if (t.tier <= 0) return true;
-  return bpGetCurrentTier() >= t.tier;
+  return bpGetSeasonTier(t.seasonId || 's1_sky_dominion') >= t.tier;
 }
 
 function bpIsAircraftUnlocked(acKey) {
   const node = (typeof TECH_TREE_AIRCRAFT !== 'undefined') ? TECH_TREE_AIRCRAFT[acKey] : null;
   if (!node || !node.bpTierReq) return true;
-  return bpGetCurrentTier() >= node.bpTierReq;
+  const sid = node.bpSeasonId || 's1_sky_dominion';
+  return bpGetSeasonTier(sid) >= node.bpTierReq;
 }
 
 function bpGetEquipped() {
@@ -400,7 +675,7 @@ function _bpAwardSmallKp(amount, activeAcKey) {
   return amt;
 }
 
-// 멀티 매치 종료 시 배틀패스 XP 정산 (중복 처리 방지 · 유저 수 배율 · AI 단독 50% 반감 · 테스트 모드 적립 차단)
+// 멀티 매치 종료 시 현재 활성 시즌 배틀패스 XP 정산 (T30 달성 시 시즌 해금 티켓 +1 자동 지급!)
 function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
   if (!matchOverMsg || !Array.isArray(matchOverMsg.scoreboard)) return null;
   const isTestNoFire = !!(
@@ -408,9 +683,17 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
     (roomSnapshot && roomSnapshot.rules && roomSnapshot.rules.testNoEnemyFire) ||
     (typeof window !== 'undefined' && window.W && (window.W.testNoEnemyFire || window.W.mpBotTestNoFire))
   );
+  // 아직 어떤 시즌도 안 연 신규 유저가 매치를 끝냈다면 기본 티켓으로 S1 자동 활성화(유저가 나중에 S2부터 열었으면 S2 유지)
+  if (!BP_SEASON_ORDER.some((id) => bpIsSeasonUnlocked(id)) && bpGetTickets() > 0) {
+    bpUnlockSeasonWithTicket('s1_sky_dominion');
+  }
+  const activeSeason = bpGetActiveSeason();
+  const ss = bpGetSeasonState(activeSeason.id);
+
   if (isTestNoFire) {
     return {
       skippedTestMode: true,
+      seasonName: activeSeason.shortName,
       humanCount: 1,
       mul: 0,
       mulLabel: '테스트 모드 (적립 불가)',
@@ -420,14 +703,15 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
       challengeBonusXp: 0,
       totalGainXp: 0,
       completedChallenges: [],
-      prevTier: bpGetCurrentTier(),
-      newTier: bpGetCurrentTier(),
+      prevTier: bpGetSeasonTier(activeSeason.id),
+      newTier: bpGetSeasonTier(activeSeason.id),
       tierUps: 0,
       newlyUnlocked: [],
+      ticketEarned: false,
       totalKpGained: 0,
       won: false,
       isMvp: false,
-      progress: bpGetTierProgress(),
+      progress: bpGetSeasonProgress(activeSeason.id),
     };
   }
   const matchKey = `${matchOverMsg.roomId || 'r'}_${(matchOverMsg.match && matchOverMsg.match.startedAt) || ''}_${matchOverMsg.winReason || ''}_${matchOverMsg.scoreboard.map(r => r.score).join(',')}`;
@@ -436,7 +720,6 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
   const me = matchOverMsg.scoreboard.find((r) => r.id === myPlayerId);
   if (!me) return null;
 
-  // 실제 유저 수 계산 (서버 제공 humanCount 최우선, 미제공 시 roomSnapshot 폴백)
   let humanCount = Number(matchOverMsg.humanCount);
   if (!Number.isFinite(humanCount) || humanCount < 1) {
     if (roomSnapshot && Array.isArray(roomSnapshot.players)) {
@@ -451,7 +734,6 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
   const won = (matchOverMsg.winner === me.team) || (matchOverMsg.winner === me.id);
   const isMvp = matchOverMsg.scoreboard[0] && matchOverMsg.scoreboard[0].id === me.id && (me.score || 0) > 0;
 
-  // 기본 XP 계산
   const completeXp = 140;
   const killXp = (me.kills || 0) * 65;
   const assistXp = (me.assists || 0) * 30;
@@ -461,7 +743,6 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
   const rawMatchXp = completeXp + killXp + assistXp + objXp + winXp + mvpXp;
   const matchXp = Math.max(25, Math.round(rawMatchXp * multInfo.mul));
 
-  // 챌린지 진행 (AI 단독 방이면 50% 진행률 적용)
   const progScale = humanCount <= 1 ? 0.5 : 1.0;
   const completedChallenges = [];
   let challengeBonusXp = 0;
@@ -484,24 +765,28 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
     }
   }
 
-  const prevTier = bpGetCurrentTier();
+  const prevTier = bpGetSeasonTier(activeSeason.id);
   const totalGainXp = matchXp + challengeBonusXp;
-  BP_STATE.xp = Math.min(BP_SEASON.maxTier * BP_SEASON.xpPerTier + 999999, (BP_STATE.xp || 0) + totalGainXp);
-  const newTier = bpGetCurrentTier();
+  ss.xp = Math.min(activeSeason.maxTier * activeSeason.xpPerTier + 999999, (ss.xp || 0) + totalGainXp);
+  const newTier = bpGetSeasonTier(activeSeason.id);
 
-  // 매치당 기본 KP 지급 제거 (캠페인 KP 파밍과 분리 — 배틀패스 티어 마일스톤 소량 10 KP만 유지)
   let totalKpGained = 0;
-
-  // 새로 도달한 티어 보상 자동 수령
+  let ticketEarned = false;
   const newlyUnlocked = [];
-  for (const rw of BP_TIERS) {
-    if (rw.tier <= newTier && !BP_STATE.claimedTiers[rw.tier]) {
-      BP_STATE.claimedTiers[rw.tier] = true;
+  for (const rw of (activeSeason.tiers || [])) {
+    if (rw.tier <= newTier && !ss.claimedTiers[rw.tier]) {
+      ss.claimedTiers[rw.tier] = true;
       if (rw.type === 'kp') {
         totalKpGained += _bpAwardSmallKp(rw.amount, me.aircraft);
       }
       newlyUnlocked.push(rw);
     }
+  }
+  // Tier 30 최종 기체 최초 달성 시 '시즌 해금 티켓 +1' 자동 지급!
+  if (newTier >= activeSeason.maxTier && !ss.t30TicketGranted) {
+    ss.t30TicketGranted = true;
+    BP_STATE.tickets = bpGetTickets() + 1;
+    ticketEarned = true;
   }
 
   BP_STATE.stats.matches = (BP_STATE.stats.matches || 0) + 1;
@@ -515,6 +800,7 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
   bpSave();
 
   return {
+    seasonName: activeSeason.shortName,
     humanCount,
     mul: multInfo.mul,
     mulLabel: multInfo.label,
@@ -528,10 +814,11 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
     newTier,
     tierUps: Math.max(0, newTier - prevTier),
     newlyUnlocked,
+    ticketEarned,
     totalKpGained,
     won,
     isMvp,
-    progress: bpGetTierProgress(),
+    progress: bpGetSeasonProgress(activeSeason.id),
   };
 }
 
@@ -540,7 +827,7 @@ function bpResetProgress() {
   bpSave();
 }
 
-// 개발자 테스트용 숨겨진 12자리 코드 검증 및 즉시 티어 30(최대) 달성 (사용자 로컬 저장소 영구 반영)
+// 개발자 테스트용 숨겨진 12자리 코드 검증 및 현재 보고 있는(또는 활성) 시즌 즉시 Tier 30 달성 + T30 티켓 지급!
 function _bpHashCode(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -550,21 +837,32 @@ function _bpHashCode(str) {
   return h >>> 0;
 }
 
-function bpRedeemHiddenCode(rawCode) {
+function bpRedeemHiddenCode(rawCode, targetSeasonId) {
   const norm = String(rawCode || '').trim().toUpperCase().replace(/[\s-]/g, '');
   if (norm.length !== 12 || _bpHashCode(norm) !== 3544812238) {
     return { ok: false, reason: '유효하지 않은 코드입니다.' };
   }
-  const maxXp = BP_SEASON.maxTier * BP_SEASON.xpPerTier;
-  const prevTier = bpGetCurrentTier();
-  BP_STATE.xp = Math.max(BP_STATE.xp || 0, maxXp);
-  const newTier = bpGetCurrentTier();
-  for (const rw of BP_TIERS) {
-    if (rw.tier <= newTier) BP_STATE.claimedTiers[rw.tier] = true;
+  const sid = (targetSeasonId && BP_SEASONS[targetSeasonId]) ? targetSeasonId : bpGetActiveSeasonId();
+  const def = bpGetSeasonDef(sid);
+  const ss = bpGetSeasonState(sid);
+  ss.unlocked = true;
+  BP_STATE.activeSeasonId = sid;
+  const maxXp = def.maxTier * def.xpPerTier;
+  const prevTier = bpGetSeasonTier(sid);
+  ss.xp = Math.max(ss.xp || 0, maxXp);
+  const newTier = bpGetSeasonTier(sid);
+  for (const rw of (def.tiers || [])) {
+    if (rw.tier <= newTier) ss.claimedTiers[rw.tier] = true;
+  }
+  let ticketEarned = false;
+  if (newTier >= def.maxTier && !ss.t30TicketGranted) {
+    ss.t30TicketGranted = true;
+    BP_STATE.tickets = bpGetTickets() + 1;
+    ticketEarned = true;
   }
   BP_STATE.devBoosted = true;
   bpSave();
-  return { ok: true, prevTier, newTier };
+  return { ok: true, seasonId: sid, prevTier, newTier, ticketEarned };
 }
 if (typeof window !== 'undefined') window.bpRedeemHiddenCode = bpRedeemHiddenCode;
 
@@ -699,21 +997,153 @@ bpLoad();
     ],
   };
 
+  // 3) F-16XL Cranked-Arrow (S2 Tier 15 · 4.5세대 크랭크드-애로우 델타 전폭 실증기)
+  AIRCRAFT.f16xl = {
+    key: 'f16xl',
+    name: 'F-16XL Cranked-Arrow',
+    desc: '배틀패스 S2 티어 15 전용 · 크랭크드-애로우 델타익으로 내부 연료 +82% · 저저항 고속 폭장에 특화된 전폭 실증기',
+    S: 60.0,
+    dryMass: 10200,
+    fuelLb: 12750,
+    dryN: 79200,
+    abN: 129400,
+    sfcDry: 0.72,
+    sfcAb: 1.95,
+    cd0: 0.0155,
+    k: 0.088,
+    clA: 0.068 * R2D,
+    clMax: 1.48,
+    aStall: 25 * D2R,
+    fcsAoA: 24 * D2R,
+    maxAoA: 36 * D2R,
+    fcsG: 9.0,
+    structG: 13.0,
+    rollMax: 4.1,
+    pitchMax: 2.35,
+    yawMax: 1.15,
+    radarRange: 76000,
+    radarCone: 60 * D2R,
+    radarTrackMax: 6,
+    rcsRange: 30000,
+    irRange: 26000,
+    cm: 45,
+    hp: 165,
+    gearH: 1.75,
+    gun: 511,
+    gunName: 'M61A1 20mm',
+    gunRate: 100,
+    gunDmg: 8,
+    rwrDeg: 1.0,
+    maws: { range: 7000 },
+    maxStt: 4,
+    twsSalvoMax: 4,
+    supercruise: true,
+    hasTgp: true,
+    tgpName: 'AN/AAQ-33 Sniper XR 타게팅포드',
+    ammoNames: { aim9: 'AIM-9X', aim120: 'AIM-120C' },
+    loadouts: [
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0 },
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, sdb: 8, gbu32: 4 },
+    ],
+    loadouts2: [
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, sdb: 8, jassm: 2 },
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, gbu32: 4, aargm: 2 },
+    ],
+    loadouts3: [
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, ashm: 2, sdb: 8 },
+    ],
+    loadouts4: [
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, sdb: 12 },
+    ],
+  };
+
+  // 4) ADF-01 FALKEN (S2 Tier 30 · 6세대 COFFIN 전진익 슈퍼기 — TLS 전술 레이저 / FAEB 기화폭탄 택1)
+  AIRCRAFT.adf01 = {
+    key: 'adf01',
+    name: 'ADF-01 FALKEN',
+    desc: '배틀패스 S2 티어 30 최종 보상 · 전방 개폐식 COFFIN 기수에 TLS 전술 레이저 또는 FAEB 기화폭탄을 택1 탑재하는 6세대 슈퍼기',
+    S: 54.0,
+    dryMass: 17400,
+    fuelLb: 17800,
+    dryN: 242000,
+    abN: 368000,
+    sfcDry: 0.64,
+    sfcAb: 1.72,
+    cd0: 0.0112,
+    k: 0.068,
+    clA: 0.075 * R2D,
+    clMax: 1.72,
+    aStall: 30 * D2R,
+    fcsAoA: 29 * D2R,
+    maxAoA: 52 * D2R,
+    fcsG: 11.5,
+    structG: 16.5,
+    rollMax: 4.8,
+    pitchMax: 3.15,
+    yawMax: 1.55,
+    radarRange: 105000,
+    radarCone: 75 * D2R,
+    radarTrackMax: 8,
+    rcsRange: 18500,
+    irRange: 24000,
+    cm: 60,
+    hp: 215,
+    gearH: 1.9,
+    gun: 900,
+    gunName: '25mm COFFIN 고속기관포',
+    gunRate: 110,
+    gunDmg: 9.5,
+    rwrDeg: 0.4,
+    maws: { range: 11500 },
+    maxStt: 6,
+    twsSalvoMax: 6,
+    supercruise: true,
+    hasIrst: true,
+    hasTgp: true,
+    tgpName: 'COFFIN 360° 전방위 광학센서',
+    tvc: { g: 9.5, gNeg: 5.5, gYaw: 4.6, drag: 0.036 },
+    ammoNames: { aim9: 'AIM-9X Sidewinder', aim120: 'Darkfire BVRAAM' },
+    loadouts: [
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, hasTls: true },
+      { aim9: 4, aim9Type: 'qaam', aim120: 6, aim120Type: 'darkfire', aim7: 0, bombs: 4, bomb: 'faeb' },
+    ],
+    loadouts2: [
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, bombs: 4, bomb: 'faeb' },
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, hasTls: true, sdb: 8 },
+    ],
+    loadouts3: [
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, hasTls: true, ashm: 2 },
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, bombs: 4, bomb: 'faeb' },
+    ],
+    loadouts4: [
+      { aim9: 4, aim9Type: 'qaam', aim120: 6, aim120Type: 'darkfire', aim7: 0, hasTls: true },
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, bombs: 4, bomb: 'faeb' },
+    ],
+  };
+
   if (typeof AIRCRAFT_CLASS !== 'undefined') {
     AIRCRAFT_CLASS.f15smtd = 'multirole';
     AIRCRAFT_CLASS.xfa27 = 'multirole';
+    AIRCRAFT_CLASS.f16xl = 'multirole';
+    AIRCRAFT_CLASS.adf01 = 'multirole';
   }
   if (typeof AIRCRAFT_WING_TYPE !== 'undefined') {
     AIRCRAFT_WING_TYPE.f15smtd = 'canard_delta';
     AIRCRAFT_WING_TYPE.xfa27 = 'variable_sweep';
+    AIRCRAFT_WING_TYPE.f16xl = 'delta';
+    AIRCRAFT_WING_TYPE.adf01 = 'forward_swept';
   }
   if (typeof AIRCRAFT_DATALINK !== 'undefined') {
     AIRCRAFT_DATALINK.f15smtd = { family: 'LINK16', name: 'Link 16 / S/MTD IFPC', tx: true, rx: true, rangeKm: 180 };
     AIRCRAFT_DATALINK.xfa27 = { family: 'MADL', name: 'SCARFACE Tactical Net', tx: true, rx: true, rangeKm: 240 };
+    AIRCRAFT_DATALINK.f16xl = { family: 'LINK16', name: 'Link 16 / XL Strike Net', tx: true, rx: true, rangeKm: 180 };
+    AIRCRAFT_DATALINK.adf01 = { family: 'MADL', name: 'COFFIN Optical Datalink', tx: true, rx: true, rangeKm: 260 };
   }
   if (typeof AIRCRAFT_RWR !== 'undefined') {
     AIRCRAFT_RWR.f15smtd = AIRCRAFT_RWR.f15ex || AIRCRAFT_RWR.f15;
     AIRCRAFT_RWR.xfa27 = AIRCRAFT_RWR.x02s || AIRCRAFT_RWR.f22;
+    AIRCRAFT_RWR.f16xl = AIRCRAFT_RWR.f16v || AIRCRAFT_RWR.f16;
+    AIRCRAFT_RWR.adf01 = AIRCRAFT_RWR.adfx02 || AIRCRAFT_RWR.x02s;
   }
   if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
     TECH_TREE_AIRCRAFT.f15smtd = {
@@ -725,8 +1155,9 @@ bpLoad();
       row: 4,
       cost: 0,
       prereq: [],
+      bpSeasonId: 's1_sky_dominion',
       bpTierReq: 15,
-      role: '배틀패스 T15 · 2D TVC 실험기',
+      role: 'S1 T15 · 2D TVC 실험기',
     };
     TECH_TREE_AIRCRAFT.xfa27 = {
       key: 'xfa27',
@@ -737,13 +1168,42 @@ bpLoad();
       row: 4,
       cost: 0,
       prereq: [],
+      bpSeasonId: 's1_sky_dominion',
       bpTierReq: 30,
-      role: '배틀패스 T30 · 가변익 슈퍼기',
+      role: 'S1 T30 · 가변익 슈퍼기',
+    };
+    TECH_TREE_AIRCRAFT.f16xl = {
+      key: 'f16xl',
+      nation: 'usa',
+      gen: '4.5',
+      genIdx: 2,
+      col: 3,
+      row: 4,
+      cost: 0,
+      prereq: [],
+      bpSeasonId: 's2_crimson_horizon',
+      bpTierReq: 15,
+      role: 'S2 T15 · 크랭크드 델타 전폭기',
+    };
+    TECH_TREE_AIRCRAFT.adf01 = {
+      key: 'adf01',
+      nation: 'boss',
+      gen: '6',
+      genIdx: 4,
+      col: 5,
+      row: 4,
+      cost: 0,
+      prereq: [],
+      bpSeasonId: 's2_crimson_horizon',
+      bpTierReq: 30,
+      role: 'S2 T30 · COFFIN TLS/FAEB',
     };
   }
   if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') {
     PYLON_AIRFRAME_CAP_OVERRIDES.f15smtd = { maxPayloadLb: 15000, maxArh: 8, maxIr: 4, maxAamTotal: 10, maxCruise: 2, maxAshm: 4 };
     PYLON_AIRFRAME_CAP_OVERRIDES.xfa27 = { maxPayloadLb: 15500, maxArh: 10, maxIr: 6, maxAamTotal: 14, maxCruise: 2, maxAshm: 4 };
+    PYLON_AIRFRAME_CAP_OVERRIDES.f16xl = { maxPayloadLb: 18000, maxArh: 6, maxIr: 2, maxAamTotal: 6, maxCruise: 2, maxAshm: 2 };
+    PYLON_AIRFRAME_CAP_OVERRIDES.adf01 = { maxPayloadLb: 16500, maxArh: 8, maxIr: 4, maxAamTotal: 12, maxCruise: 2, maxAshm: 2 };
   }
   if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') {
     UNIFIED_M3_LOADOUTS.f15smtd = [
@@ -754,14 +1214,26 @@ bpLoad();
       { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'darkfire', aim7: 0, sdb: 8, jassm: 2 },
       { aim9: 2, aim9Type: 'qaam', aim120: 4, aim120Type: 'darkfire', aim7: 0, ashm: 4, sdb: 8 },
     ];
+    UNIFIED_M3_LOADOUTS.f16xl = [
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, sdb: 8, jassm: 2 },
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, gbu32: 4, aargm: 2 },
+    ];
+    UNIFIED_M3_LOADOUTS.adf01 = [
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, bombs: 4, bomb: 'faeb' },
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, hasTls: true },
+    ];
   }
   if (typeof GUN_MUZZLE_MOUNTS !== 'undefined') {
     GUN_MUZZLE_MOUNTS.f15smtd = { xOff: 1.05, yOff: 0.14 };
     GUN_MUZZLE_MOUNTS.xfa27 = { xOff: 0.82, yOff: 0.10 };
+    GUN_MUZZLE_MOUNTS.f16xl = { xOff: -0.78, yOff: 0.22 };
+    GUN_MUZZLE_MOUNTS.adf01 = { xOff: 0.90, yOff: 0.08 };
   }
   if (typeof WEAPON_MOUNT_PROFILES !== 'undefined') {
     WEAPON_MOUNT_PROFILES.f15smtd = WEAPON_MOUNT_PROFILES.f15ex || WEAPON_MOUNT_PROFILES.f15;
     WEAPON_MOUNT_PROFILES.xfa27 = WEAPON_MOUNT_PROFILES.x02s || WEAPON_MOUNT_PROFILES.f22;
+    WEAPON_MOUNT_PROFILES.f16xl = WEAPON_MOUNT_PROFILES.f16v || WEAPON_MOUNT_PROFILES.f16;
+    WEAPON_MOUNT_PROFILES.adf01 = WEAPON_MOUNT_PROFILES.adfx02 || WEAPON_MOUNT_PROFILES.x02s;
   }
   if (typeof AC_FLAVOR !== 'undefined') {
     AC_FLAVOR.f15smtd = [
@@ -777,6 +1249,16 @@ bpLoad();
       '동체 내부 무장창에 통합된 4연장 고속 발사 미사일 체계와 다표적 동시 교전 레이더가 공중 우세와 함대 타격을 모두 단숨에 제압한다.',
       '전방향 추력편향 노즐과 초고강도 복합재 기골이 맞물려 극한의 고기동과 항공모함 이착함 작전을 동시에 소화한다.',
       '전설적인 편대의 문장과 불사조의 상징을 이어받아 「스카페이스(상처 난 불사조)」라는 애칭으로 불린다.',
+    ];
+    AC_FLAVOR.f16xl = [
+      'F-16 동체를 연장하고 주익 면적이 2배에 달하는 크랭크드-애로우(Cranked-Arrow) 델타익을 결합해 개발한 미 공군 차기 전폭 실증기.',
+      '거대한 델타익 내부에 기존 F-16 대비 82% 증가한 대용량 연료를 수용하며, 동체 반매립 AMRAAM 4발과 저저항 폭장으로 초음속 순항 침투 능력을 확보했다.',
+      'F-15E와 경합 후 양산은 무산되었으나, NASA 초음속 층류 제어 시험기로 활약하며 고속 델타익 공력 설계의 전설로 남았다.',
+    ];
+    AC_FLAVOR.adf01 = [
+      '외부 캐노피를 완전히 제거하고 360° 광학 센서로 조종하는 차세대 COFFIN 콕핏과 전진익을 결합한 6세대 실험 슈퍼플레인.',
+      '전방 개폐식 기수 특수 무장창에 고출력 전술 레이저 시스템(TLS) 또는 광역 기화폭탄(FAEB)을 임무에 맞춰 택1 탑재할 수 있다.',
+      '3차원 추력편향 노즐과 전진익의 극한 선회력이 결합되어 공중전과 저공 ASM 폭격 양면에서 압도적인 존재감을 발휘한다.',
     ];
   }
 })();
