@@ -1806,6 +1806,20 @@
         break;
       }
 
+      case 'awacs:base_aa_fire': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer || msg.peerId === MP_STATE.peerId) break;
+        const isFriendlyEv = msg.team === W.mpTeam;
+        if (typeof call === 'function') {
+          if (msg.kind === 'ABM') {
+            call(W, `${isFriendlyEv ? '⚡ 아군' : '⚠ 적군'} 기지 ABM [${msg.wpnName}] 킨잘 요격 발사!`, isFriendlyEv ? '#00f0ff' : '#ff6b6b');
+          } else if (!isFriendlyEv && msg.targetId === MP_STATE.peerId) {
+            call(W, `⚠ 적 기지 특수 대공 [${msg.wpnName}] 락온 발사!`, '#ff5252');
+          }
+        }
+        break;
+      }
+
       case 'awacs:skill': {
         const W = getActiveWorld();
         if (W && W.isMultiplayer) applyAwacsSkillEvent(W, msg);
@@ -2059,9 +2073,10 @@
         }
       }
     }
-    // 4) 멀티플레이 공중급유기 랑데부·충돌·리스폰 + 레이더 사이트 활주로 재무장/재급유 + 공방전 AWACS 스킬/전개 스텝
+    // 4) 멀티플레이 공중급유기 랑데부·충돌·리스폰 + 레이더 사이트 활주로 재무장/재급유 + 공방전 AWACS 스킬/전개 + 기지 대공 스텝
     stepMpTankerAndRunway(W, dt);
     stepMpAwacs(W, dt);
+    stepMpBaseAa(W, dt);
     if (Array.isArray(W.mpPings) && W.mpPings.length) {
       W.mpPings = W.mpPings.filter((pg) => pg.t > W.t);
     }
@@ -2603,6 +2618,602 @@
     if (MP_STATE.connected) sendWs(payload);
   }
 
+  // =========================================================================
+  // 컨퀘스트 AWACS 기지 대공 직접 조작 체계 (진영별 CIWS + 특수 SAM + 킨잘 ABM)
+  // =========================================================================
+  const MP_BASE_AA_SPECS = {
+    e737: {
+      faction: '서방 연합 (Link-16)',
+      ciws: {
+        name: 'Phalanx Mk 15 Block 1B',
+        short: 'PHALANX 20mm',
+        caliber: '20mm 6연장',
+        range: 2500,
+        muzzle: 1150,
+        rate: 55,
+        dmg: 12,
+        mslDmg: 38,
+        spread: 0.011,
+        heatPerSec: 28,
+        coolPerSec: 26,
+        overheatLockT: 4.0,
+        hasShortSam: false,
+      },
+      sam: {
+        name: 'MIM-104F PAC-3 MSE',
+        short: 'PAC-3 MSE',
+        desc: '히트투킬 능동 ARH · 다표적 · 킨잘 ABM 최강',
+        range: 26000,
+        abmRange: 22000,
+        ammoMax: 6,
+        reloadT: 26.0,
+        fireCd: 1.4,
+        vmax: 1480,
+        acc: 420,
+        burn: 12,
+        life: 32,
+        dmg: 88,
+        mslDmg: 160,
+        fuze: 18,
+        gmax: 55,
+        turn: 70,
+        abmPk: 0.68,
+        mslPk: 0.65,
+        jamResist: 0.55,
+        guidance: 'ARH',
+      },
+    },
+    a100: {
+      faction: '동구 연합 (TKS-2)',
+      ciws: {
+        name: 'Pantsir-S1 (2A38M ×2)',
+        short: 'PANTSIR-S1 30mm',
+        caliber: '30mm 쌍열 근접신관 + 57E6-E',
+        range: 3500,
+        muzzle: 980,
+        rate: 24,
+        dmg: 30,
+        mslDmg: 52,
+        spread: 0.015,
+        heatPerSec: 36,
+        coolPerSec: 18,
+        overheatLockT: 9.5, // 극단적 장전/냉각 공백 (무력화 9.5초)
+        hasShortSam: true,
+        shortSam: {
+          name: '57E6-E 단거리 SAM',
+          short: '57E6-E',
+          range: 12000,
+          ammoMax: 4,
+          reloadT: 40.0, // 4발 소진 시 40초 무력화 공백
+          fireCd: 1.1,
+          vmax: 1300,
+          acc: 390,
+          burn: 7,
+          life: 18,
+          dmg: 76,
+          mslDmg: 130,
+          fuze: 20,
+          gmax: 45,
+          turn: 62,
+          mslPk: 0.52,
+        },
+      },
+      sam: {
+        name: 'S-400 (9M96E2 / 48N6E3)',
+        short: 'S-400',
+        desc: '초장거리 · TVC 급선회 · 조기 2차 ABM 가능',
+        range: 36000,
+        abmRange: 32000,
+        ammoMax: 4,
+        reloadT: 30.0,
+        fireCd: 2.2,
+        vmax: 1650,
+        acc: 460,
+        burn: 15,
+        life: 40,
+        dmg: 105,
+        mslDmg: 170,
+        fuze: 24,
+        gmax: 58,
+        turn: 72,
+        abmPk: 0.52,
+        mslPk: 0.58,
+        jamResist: 0.45,
+        guidance: 'SARH/DL',
+      },
+    },
+    kj2000: {
+      faction: '중국 연합 (JIDS)',
+      ciws: {
+        name: 'H/PJ-11 (Type 1130)',
+        short: 'H/PJ-11 30mm',
+        caliber: '30mm 11연장 초고속',
+        range: 3000,
+        muzzle: 1050,
+        rate: 72,
+        dmg: 16,
+        mslDmg: 44,
+        spread: 0.017,
+        heatPerSec: 52, // 순간 탄막 최강 / 과열 매우 빠름
+        coolPerSec: 22,
+        overheatLockT: 6.2,
+        hasShortSam: false,
+      },
+      sam: {
+        name: 'HQ-9B (듀얼 시커)',
+        short: 'HQ-9B',
+        desc: '레이더+광학/IR 듀얼 시커 · 재밍 저항 최상',
+        range: 30000,
+        abmRange: 26000,
+        ammoMax: 4,
+        reloadT: 32.0,
+        fireCd: 2.4,
+        vmax: 1420,
+        acc: 400,
+        burn: 13,
+        life: 35,
+        dmg: 92,
+        mslDmg: 155,
+        fuze: 20,
+        gmax: 52,
+        turn: 66,
+        abmPk: 0.56,
+        mslPk: 0.60,
+        jamResist: 0.90,
+        guidance: 'DUAL-IR/ARH',
+      },
+    },
+  };
+
+  function getBaseAaSpecForWorld(W) {
+    const myTeam = (W && W.mpTeam) || 'BLUE';
+    const awKey = (W && W.mpAwacs && W.mpAwacs[myTeam] && W.mpAwacs[myTeam].awacsType)
+      || (W && W.mpAwacsType)
+      || (myTeam === 'RED' ? 'a100' : 'e737');
+    return MP_BASE_AA_SPECS[awKey] || MP_BASE_AA_SPECS.e737;
+  }
+
+  function getFriendlyBaseAaPos(W) {
+    const myTeam = (W && W.mpTeam) || 'BLUE';
+    const cq = MP_STATE.room && MP_STATE.room.conquest;
+    const b = cq && cq.bases && cq.bases[myTeam];
+    if (b && Array.isArray(b.pos)) {
+      const th = (typeof terrainH === 'function') ? Math.max(0, terrainH(b.pos[0], b.pos[2])) : 0;
+      return [b.pos[0], th + (cq.isNaval ? 36 : 48), b.pos[2]];
+    }
+    const sign = myTeam === 'BLUE' ? 1 : -1;
+    const z = sign * 28000;
+    const th = (typeof terrainH === 'function') ? Math.max(0, terrainH(0, z)) : 0;
+    return [0, th + 48, z];
+  }
+
+  function isEnemyAsmThreatActive(W) {
+    const myTeam = (W && W.mpTeam) || 'BLUE';
+    const cq = MP_STATE.room && MP_STATE.room.conquest;
+    if (!cq) return false;
+    if (cq.isNaval) {
+      const aliveEsc = cq.aliveEscorts && cq.aliveEscorts[myTeam];
+      return aliveEsc != null ? aliveEsc <= 0 : false;
+    }
+    const rs = cq.radarSite;
+    return !!(rs && rs.owner && rs.owner !== myTeam);
+  }
+
+  function ensureMpBaseAaState(W) {
+    if (!W) return null;
+    const spec = getBaseAaSpecForWorld(W);
+    if (!W.mpBaseAa) {
+      const myTeam = W.mpTeam || 'BLUE';
+      W.mpBaseAa = {
+        active: false,
+        mode: 'CIWS', // 'CIWS' | 'SAM'
+        factionKey: (W.mpAwacsType || (myTeam === 'RED' ? 'a100' : 'e737')),
+        spec,
+        pos: getFriendlyBaseAaPos(W),
+        yaw: myTeam === 'BLUE' ? Math.PI : 0, // 전장 중앙을 향함
+        pitch: 0.16,
+        flir: false,
+        samZoom: false,
+        firing: false,
+        heat: 0,
+        overheated: false,
+        coolT: 0,
+        ciwsAcc: 0,
+        shortSamAmmo: spec.ciws.hasShortSam ? spec.ciws.shortSam.ammoMax : 0,
+        shortSamReloadT: 0,
+        shortSamFireCd: 0,
+        samAmmo: spec.sam.ammoMax,
+        samReloadT: 0,
+        samFireCd: 0,
+        abmCd: 0,
+        hp: 420,
+        hpMax: 420,
+        repairT: 0,
+        lockTgt: null,
+        lastAbmAlertT: 0,
+      };
+    } else {
+      W.mpBaseAa.spec = spec;
+      W.mpBaseAa.pos = getFriendlyBaseAaPos(W);
+    }
+    return W.mpBaseAa;
+  }
+
+  function canUseAwacsBaseAa(W) {
+    if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') {
+      return { ok: false, reason: '컨퀘스트(공방전) 모드에서만 사용할 수 있습니다.' };
+    }
+    if (!W.mpIsAwacs) {
+      return { ok: false, reason: 'AWACS 지휘관만 기지 대공을 조작할 수 있습니다.' };
+    }
+    const myTeam = W.mpTeam || 'BLUE';
+    const myAw = W.mpAwacs && W.mpAwacs[myTeam];
+    const inLowAltSupport = !!(myAw && (myAw.deployed || (myAw.phase && myAw.phase !== 'STANDOFF')));
+    if (inLowAltSupport) {
+      return { ok: false, reason: '저공 지원(DL 강화) 중에는 기지 대공을 조작할 수 없습니다.' };
+    }
+    if (!isEnemyAsmThreatActive(W)) {
+      return { ok: false, reason: '적이 레이더 사이트를 점령했을 때만 기지 대공을 조작할 수 있습니다.' };
+    }
+    const aa = ensureMpBaseAaState(W);
+    if (aa && aa.repairT > 0) {
+      return { ok: false, reason: `기지 대공 포대 수리 중 (${Math.ceil(aa.repairT)}초 후 복구)` };
+    }
+    return { ok: true, reason: '' };
+  }
+
+  function collectBaseAaTargets(W, maxRange) {
+    const aa = ensureMpBaseAaState(W);
+    if (!aa) return [];
+    const pos = aa.pos;
+    const out = [];
+    // 1) 적 접근 미사일 (킨잘 최우선, 대함/순항/ARM/SDB 등)
+    const mslPools = [W.kh47s, W.ashms, W.kh31ps, W.kh69s, W.sdbs, W.agms, W.kh59s, W.kh29s];
+    for (const pool of mslPools) {
+      for (const m of (pool || [])) {
+        if (!m || !m.alive) continue;
+        if (m.owner && m.owner.team && m.owner.team === W.mpTeam) continue;
+        if (m.owner === W.player) continue;
+        const d = V.dist(pos, m.pos);
+        if (d <= maxRange) out.push({ ent: m, d, isMsl: true, isKinzhal: m.type === 'kh47' });
+      }
+    }
+    // 2) 적 항공기 (AI 봇 + 적 유저)
+    for (const e of (W.escorts || [])) {
+      if (!e || !e.alive) continue;
+      if (e.mpBotTeam && e.mpBotTeam === W.mpTeam) continue;
+      const d = V.dist(pos, e.pos);
+      if (d <= maxRange) out.push({ ent: e, d, isMsl: false, isKinzhal: false });
+    }
+    if (W.mpPeers) {
+      for (const r of W.mpPeers.values()) {
+        if (!r || !r.alive || !r.hostile) continue;
+        const d = V.dist(pos, r.pos);
+        if (d <= maxRange) out.push({ ent: r, d, isMsl: false, isKinzhal: false });
+      }
+    }
+    out.sort((a, b) => {
+      if (a.isKinzhal !== b.isKinzhal) return a.isKinzhal ? -1 : 1;
+      if (a.isMsl !== b.isMsl) return a.isMsl ? -1 : 1;
+      return a.d - b.d;
+    });
+    return out;
+  }
+
+  function spawnBaseAaSamProjectile(W, aa, tgtEnt, samCfg, opts) {
+    if (!W || !aa || !tgtEnt || !tgtEnt.alive) return false;
+    const o = opts || {};
+    const startPos = [aa.pos[0], aa.pos[1] + 6, aa.pos[2]];
+    const dir = V.norm(V.sub(tgtEnt.pos, startPos));
+    const initVel = V.mul(dir, Math.max(220, samCfg.vmax * 0.35));
+    const wSpec = {
+      name: samCfg.name,
+      vmax: samCfg.vmax,
+      acc: samCfg.acc,
+      burn: samCfg.burn,
+      coastDecel: 18,
+      minSpd: 180,
+      life: samCfg.life,
+      dmg: samCfg.dmg,
+      mslDmg: samCfg.mslDmg,
+      fuze: samCfg.fuze,
+      gmax: samCfg.gmax,
+      turn: samCfg.turn,
+      mslGmax: Math.max(samCfg.gmax, 62),
+      mslTurn: Math.max(samCfg.turn, 82),
+      fov: 55,
+      mslFov: 60,
+      seekerRange: 12000,
+      terrainLook: 180,
+      terrainMargin: 8,
+      abmCpaR: 58,
+    };
+    if (!W.sams) W.sams = [];
+    W.sams.push({
+      id: Date.now() + Math.random(),
+      pos: startPos,
+      vel: initVel,
+      tgt: tgtEnt,
+      orig: tgtEnt,
+      w: wSpec,
+      site: null,
+      sitePos: startPos.slice(),
+      t: 0,
+      tick: 0.05,
+      supT: 0,
+      zeroP: 0,
+      la: 0,
+      lost: false,
+      active: samCfg.guidance === 'ARH' || !!o.isAbm,
+      radiating: true,
+      alive: true,
+      friendly: true,
+      isBaseSam: true,
+      isAbm: !!o.isAbm,
+      pkOverride: o.pkOverride != null ? o.pkOverride : (tgtEnt.type === 'kh47' ? samCfg.abmPk : samCfg.mslPk),
+      trail: [],
+    });
+    if (MP_STATE.connected) {
+      sendWs({
+        type: 'awacs:base_aa_fire',
+        kind: o.isAbm ? 'ABM' : (o.isShort ? 'SHORT_SAM' : 'SAM'),
+        team: W.mpTeam || 'BLUE',
+        wpnName: samCfg.name,
+        pos: startPos.map((n) => Math.round(n)),
+        targetId: tgtEnt.mpId || tgtEnt.id || null,
+      });
+    }
+    return true;
+  }
+
+  function toggleAwacsBaseAaLocal() {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') return;
+    if (!W.mpIsAwacs) {
+      // 비-AWACS 플레이어가 누른 경우 기존 안내 유지
+      if (typeof msg === 'function') msg(W, 'AWACS 지휘관만 [F5]로 기지 대공 화면에 진입할 수 있습니다.', 2.2);
+      return;
+    }
+    const aa = ensureMpBaseAaState(W);
+    if (aa.active) {
+      aa.active = false;
+      aa.firing = false;
+      if (typeof view !== 'undefined' && view) view.map = true;
+      try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
+      if (typeof call === 'function') call(W, '📡 AWACS 관제 화면 복귀 (기지 대공 AI 자동 방어 전환)', '#58e8ff');
+      return;
+    }
+    const chk = canUseAwacsBaseAa(W);
+    if (!chk.ok) {
+      if (typeof msg === 'function') msg(W, chk.reason, 2.6);
+      return;
+    }
+    aa.active = true;
+    aa.firing = false;
+    aa.pos = getFriendlyBaseAaPos(W);
+    aa.yaw = (W.mpTeam || 'BLUE') === 'BLUE' ? Math.PI : 0;
+    aa.pitch = 0.16;
+    if (typeof view !== 'undefined' && view) view.map = false;
+    if (typeof call === 'function') {
+      call(W, `🛡 기지 대공 사통 진입 [${aa.spec.ciws.short} / ${aa.spec.sam.short}] — [1]CIWS [2]특수SAM [F]FLIR [F5]복귀`, '#4df0c0');
+    }
+  }
+
+  function setBaseAaModeLocal(mode) {
+    const W = getActiveWorld();
+    const aa = W && W.mpBaseAa;
+    if (!aa || !aa.active) return;
+    const next = mode === 'SAM' ? 'SAM' : 'CIWS';
+    if (aa.mode === next) return;
+    aa.mode = next;
+    aa.firing = false;
+    if (next === 'CIWS') aa.samZoom = false; // CIWS는 줌 기능 없음
+    if (typeof call === 'function') {
+      call(W, next === 'SAM'
+        ? `🎯 특수 SAM 모드 [${aa.spec.sam.short}] — 킨잘 ABM 자동 요격 활성!`
+        : `🔫 CIWS 모드 [${aa.spec.ciws.short}] — 사거리 내 리드 조준원 표시${aa.spec.ciws.hasShortSam ? ' · 우클릭 57E6-E 발사' : ''}`,
+        next === 'SAM' ? '#ffd166' : '#4df0c0');
+    }
+  }
+
+  function cycleBaseAaTargetLocal() {
+    const W = getActiveWorld();
+    const aa = W && W.mpBaseAa;
+    if (!aa || !aa.active) return;
+    const list = collectBaseAaTargets(W, aa.spec.sam.range);
+    if (!list.length) { aa.lockTgt = null; return; }
+    const curIdx = list.findIndex((x) => x.ent === aa.lockTgt);
+    aa.lockTgt = list[(curIdx + 1) % list.length].ent;
+  }
+
+  function fireBaseAaSamLocal() {
+    const W = getActiveWorld();
+    const aa = W && W.mpBaseAa;
+    if (!aa || !aa.active || aa.mode !== 'SAM') return;
+    if (aa.repairT > 0) return;
+    const sam = aa.spec.sam;
+    if (aa.samReloadT > 0 || aa.samAmmo <= 0) {
+      if (typeof msg === 'function') msg(W, `${sam.short} 재장전 중 (${Math.ceil(aa.samReloadT)}초)`, 1.5);
+      return;
+    }
+    if (aa.samFireCd > 0) return;
+    if (!aa.lockTgt || !aa.lockTgt.alive || V.dist(aa.pos, aa.lockTgt.pos) > sam.range) {
+      const list = collectBaseAaTargets(W, sam.range);
+      aa.lockTgt = list.length ? list[0].ent : null;
+    }
+    if (!aa.lockTgt) {
+      if (typeof msg === 'function') msg(W, `${sam.short}: 사거리 내 락온 표적 없음`, 1.4);
+      return;
+    }
+    if (spawnBaseAaSamProjectile(W, aa, aa.lockTgt, sam, { isAbm: aa.lockTgt.type === 'kh47' })) {
+      aa.samAmmo--;
+      aa.samFireCd = sam.fireCd;
+      if (aa.samAmmo <= 0) aa.samReloadT = sam.reloadT;
+      if (typeof call === 'function') call(W, `🚀 ${sam.short} 발사! (잔탄 ${aa.samAmmo}/${sam.ammoMax})`, '#ffd166');
+    }
+  }
+
+  function firePantsirShortSamLocal() {
+    const W = getActiveWorld();
+    const aa = W && W.mpBaseAa;
+    if (!aa || !aa.active || aa.mode !== 'CIWS') return;
+    if (!aa.spec.ciws.hasShortSam) return;
+    const sSam = aa.spec.ciws.shortSam;
+    if (aa.shortSamReloadT > 0 || aa.shortSamAmmo <= 0) {
+      if (typeof msg === 'function') msg(W, `${sSam.short} 장전 공백 (${Math.ceil(aa.shortSamReloadT)}초)`, 1.6);
+      return;
+    }
+    if (aa.shortSamFireCd > 0) return;
+    // 조준선 근처 표적 우선 선택
+    const lookDir = [Math.sin(aa.yaw) * Math.cos(aa.pitch), Math.sin(aa.pitch), Math.cos(aa.yaw) * Math.cos(aa.pitch)];
+    const list = collectBaseAaTargets(W, sSam.range);
+    let best = null, bestScore = 999;
+    for (const item of list) {
+      const toTgt = V.norm(V.sub(item.ent.pos, aa.pos));
+      const ang = Math.acos(clamp(V.dot(lookDir, toTgt), -1, 1));
+      if (ang < 24 * D2R && ang < bestScore) { bestScore = ang; best = item.ent; }
+    }
+    if (!best && list.length) best = list[0].ent;
+    if (!best) {
+      if (typeof msg === 'function') msg(W, `${sSam.short}: 조준 범위 내 표적 없음`, 1.4);
+      return;
+    }
+    if (spawnBaseAaSamProjectile(W, aa, best, sSam, { isShort: true, pkOverride: sSam.mslPk })) {
+      aa.shortSamAmmo--;
+      aa.shortSamFireCd = sSam.fireCd;
+      if (aa.shortSamAmmo <= 0) {
+        aa.shortSamReloadT = sSam.reloadT;
+        if (typeof call === 'function') call(W, `⚠ ${sSam.short} 전탄 소진 — 40초 재장전 공백 진입!`, '#ff6b6b');
+      } else if (typeof call === 'function') {
+        call(W, `🚀 판치르 ${sSam.short} 발사! (잔탄 ${aa.shortSamAmmo}/${sSam.ammoMax})`, '#ff9f43');
+      }
+    }
+  }
+
+  function stepMpBaseAa(W, dt) {
+    if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST' || !W.mpIsAwacs) return;
+    const aa = ensureMpBaseAaState(W);
+    if (!aa) return;
+    const spec = aa.spec;
+    const ciws = spec.ciws;
+    const sam = spec.sam;
+
+    // 쿨타임 / 재장전 타이머 갱신
+    if (aa.repairT > 0) {
+      aa.repairT = Math.max(0, aa.repairT - dt);
+      if (aa.repairT <= 0) {
+        aa.hp = aa.hpMax;
+        if (typeof call === 'function') call(W, '🔧 기지 대공 포대 수리 완료 — [F5] 조작 가능!', '#54f0a0');
+      }
+    }
+    if (aa.samFireCd > 0) aa.samFireCd = Math.max(0, aa.samFireCd - dt);
+    if (aa.abmCd > 0) aa.abmCd = Math.max(0, aa.abmCd - dt);
+    if (aa.shortSamFireCd > 0) aa.shortSamFireCd = Math.max(0, aa.shortSamFireCd - dt);
+    if (aa.samReloadT > 0) {
+      aa.samReloadT = Math.max(0, aa.samReloadT - dt);
+      if (aa.samReloadT <= 0) aa.samAmmo = sam.ammoMax;
+    }
+    if (ciws.hasShortSam && aa.shortSamReloadT > 0) {
+      aa.shortSamReloadT = Math.max(0, aa.shortSamReloadT - dt);
+      if (aa.shortSamReloadT <= 0) aa.shortSamAmmo = ciws.shortSam.ammoMax;
+    }
+
+    // CIWS 과열/냉각 처리
+    if (aa.overheated) {
+      aa.coolT = Math.max(0, aa.coolT - dt);
+      aa.heat = Math.max(0, (aa.coolT / ciws.overheatLockT) * 100);
+      if (aa.coolT <= 0) {
+        aa.overheated = false;
+        aa.heat = 0;
+        if (aa.active && typeof call === 'function') call(W, `✅ ${ciws.short} 냉각/재장전 완료`, '#4df0c0');
+      }
+    } else if (!aa.firing || !aa.active || aa.mode !== 'CIWS') {
+      aa.heat = Math.max(0, aa.heat - ciws.coolPerSec * dt);
+    }
+
+    // 대공 화면 유지 조건 체크 (저공 지원 진입 / 레이더 재탈환 / 포대 파괴 시 강제 복귀)
+    if (aa.active) {
+      const chk = canUseAwacsBaseAa(W);
+      if (!chk.ok) {
+        aa.active = false;
+        aa.firing = false;
+        if (typeof view !== 'undefined' && view) view.map = true;
+        if (typeof call === 'function') call(W, `📡 AWACS 화면 강제 복귀: ${chk.reason}`, '#ff9f43');
+        return;
+      }
+
+      // 1) CIWS 수동 사격 (mode === 'CIWS', 과열 중 불가)
+      if (aa.mode === 'CIWS' && aa.firing && !aa.overheated) {
+        aa.heat = Math.min(100, aa.heat + ciws.heatPerSec * dt);
+        if (aa.heat >= 100) {
+          aa.overheated = true;
+          aa.coolT = ciws.overheatLockT;
+          aa.firing = false;
+          if (typeof call === 'function') {
+            call(W, `🔥 ${ciws.short} 과열/장전 공백! (${ciws.overheatLockT.toFixed(1)}초 사격 불가)`, '#ff5c5c');
+          }
+        } else {
+          const aimDir = [Math.sin(aa.yaw) * Math.cos(aa.pitch), Math.sin(aa.pitch), Math.cos(aa.yaw) * Math.cos(aa.pitch)];
+          aa.ciwsAcc += ciws.rate * dt;
+          while (aa.ciwsAcc >= 1) {
+            aa.ciwsAcc -= 1;
+            const jit = [rsym(ciws.spread), rsym(ciws.spread), rsym(ciws.spread)];
+            const fireDir = V.norm(V.add(aimDir, jit));
+            if (W.bullets) {
+              W.bullets.push({
+                pos: [aa.pos[0], aa.pos[1] + 2.5, aa.pos[2]],
+                vel: V.mul(fireDir, ciws.muzzle),
+                t: 0,
+                life: ciws.range / ciws.muzzle + 0.35,
+                side: 0,
+                friendly: true,
+                dmg: ciws.dmg,
+                mslDmg: ciws.mslDmg,
+                isCiws: true,
+                isFriendlyBaseCiws: true,
+                alive: true,
+                src: ciws.short,
+              });
+            }
+          }
+        }
+      } else {
+        aa.ciwsAcc = 0;
+      }
+
+      // 2) 특수 SAM 모드일 때: 표적 유효성 유지 + 킨잘(Kh-47M2) 자동 탄도탄 요격(ABM)!
+      // (CIWS 모드이거나 AWACS 관제 화면일 때는 킨잘 ABM 비작동)
+      if (aa.mode === 'SAM') {
+        if (aa.lockTgt && (!aa.lockTgt.alive || V.dist(aa.pos, aa.lockTgt.pos) > sam.range)) {
+          aa.lockTgt = null;
+        }
+        if (!aa.lockTgt) {
+          const list = collectBaseAaTargets(W, sam.range);
+          if (list.length) aa.lockTgt = list[0].ent;
+        }
+        // 킨잘(Kh-47M2) 자동 요격(ABM)
+        if (aa.abmCd <= 0 && aa.samReloadT <= 0 && aa.samAmmo > 0 && W.kh47s && W.kh47s.length) {
+          let kinzhal = null, minD = sam.abmRange;
+          for (const k of W.kh47s) {
+            if (!k || !k.alive) continue;
+            if (k.owner && k.owner.team === W.mpTeam) continue;
+            if (k.owner === W.player) continue;
+            const d = V.dist(aa.pos, k.pos);
+            if (d <= minD) { minD = d; kinzhal = k; }
+          }
+          if (kinzhal && spawnBaseAaSamProjectile(W, aa, kinzhal, sam, { isAbm: true, pkOverride: sam.abmPk })) {
+            aa.samAmmo--;
+            aa.abmCd = 3.8; // S-400 등 초장거리 진영은 1차 실패 시 2차 재요격 가능
+            if (aa.samAmmo <= 0) aa.samReloadT = sam.reloadT;
+            if (typeof call === 'function') {
+              call(W, `⚡ [ABM 자동요격] ${sam.short} → 킨잘(Kh-47M2) 요격 발사! (거리 ${(minD / 1000).toFixed(1)}km)`, '#00f0ff');
+            }
+          }
+        }
+      }
+    }
+  }
+
   function toggleAwacsRoleLocal() {
     const W = getActiveWorld();
     if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') return;
@@ -2621,6 +3232,23 @@
     getState: () => MP_STATE,
     step: stepMultiplayerClient,
     toggleAwacsRole: toggleAwacsRoleLocal,
+    toggleAwacsBaseAa: toggleAwacsBaseAaLocal,
+    setBaseAaMode: setBaseAaModeLocal,
+    cycleBaseAaTarget: cycleBaseAaTargetLocal,
+    fireBaseAaSam: fireBaseAaSamLocal,
+    firePantsirShortSam: firePantsirShortSamLocal,
+    collectBaseAaTargets,
+    canUseAwacsBaseAa,
+    toggleBaseAaFlir() {
+      const W = getActiveWorld();
+      if (W && W.mpBaseAa && W.mpBaseAa.active) W.mpBaseAa.flir = !W.mpBaseAa.flir;
+    },
+    toggleBaseAaSamZoom() {
+      const W = getActiveWorld();
+      if (W && W.mpBaseAa && W.mpBaseAa.active && W.mpBaseAa.mode === 'SAM') {
+        W.mpBaseAa.samZoom = !W.mpBaseAa.samZoom;
+      }
+    },
     triggerAwacsSkill: triggerAwacsSkillLocal,
     sendAwacsSquadOrder: sendAwacsSquadOrderLocal,
     cycleAwacsTargetSquad: cycleAwacsTargetSquadLocal,

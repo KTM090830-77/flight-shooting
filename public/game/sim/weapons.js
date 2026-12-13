@@ -4753,6 +4753,25 @@ function stepBullet(W, b, dt) {
       }
     }
   }
+  // 아군 AWACS 기지 CIWS 탄막: 접근 중인 적 공대지·대함·순항·활강탄 직접 요격!
+  if (b.side === 0 && b.isFriendlyBaseCiws) {
+    const fPool = [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.sdbs || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || [])];
+    for (const m of fPool) {
+      if (!m || !m.alive) continue;
+      if (m.owner === W.player || (m.owner && m.owner.team && m.owner.team === W.mpTeam)) continue;
+      const d0 = V.sub(V.madd(m.pos, m.vel, -dt), p0), sc = segClosest(d0, V.sub(m.vel, b.vel), dt);
+      if (sc.dist < (m.hitRadius || 2.5) + 5.0) {
+        b.alive = false;
+        m.hp = (m.hp == null ? 95 : m.hp) - (b.mslDmg || b.dmg || 35);
+        if (m.hp <= 0) {
+          m.alive = false;
+          W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
+          msg(W, `🛡 기지 CIWS(${b.src || 'CIWS'})가 ${m.name || '접근 미사일'}을(를) 격추했습니다!`, 2.5);
+        }
+        return;
+      }
+    }
+  }
   const applyHeiSplash = (hitPos, directTarget) => {
     if (!b.splashR || b.side !== 0) return;
     const is105 = b.isAc130Shell === '105mm';

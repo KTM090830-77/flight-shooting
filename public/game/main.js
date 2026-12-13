@@ -1715,10 +1715,24 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
-  // 공방전 AWACS 지휘관 역할 전환([F5]), 4대 지휘 스킬([F1]~[F4]), 편대 빠른명령([6]공대공/[7]공대지/[8]점령/[9]호위)
+  // 공방전 AWACS 기지 대공([F5]), 4대 지휘 스킬([F1]~[F4]), 편대 빠른명령([6]공대공/[7]공대지/[8]점령/[9]호위)
   if (!e.repeat && W && W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && !briefing && typeof window.MP_NET !== 'undefined') {
-    if (e.code === 'F5' && typeof window.MP_NET.toggleAwacsRole === 'function') {
-      e.preventDefault(); window.MP_NET.toggleAwacsRole(); return;
+    if (e.code === 'F5') {
+      e.preventDefault();
+      if (W.mpIsAwacs && typeof window.MP_NET.toggleAwacsBaseAa === 'function') {
+        window.MP_NET.toggleAwacsBaseAa();
+      } else if (typeof window.MP_NET.toggleAwacsRole === 'function') {
+        window.MP_NET.toggleAwacsRole();
+      }
+      return;
+    }
+    if (W.mpBaseAa && W.mpBaseAa.active) {
+      if (e.code === 'Digit1') { e.preventDefault(); window.MP_NET.setBaseAaMode('CIWS'); return; }
+      if (e.code === 'Digit2') { e.preventDefault(); window.MP_NET.setBaseAaMode('SAM'); return; }
+      if (e.code === 'KeyT' || e.code === 'Tab') { e.preventDefault(); window.MP_NET.cycleBaseAaTarget(); return; }
+      if (e.code === 'KeyF') { e.preventDefault(); window.MP_NET.toggleBaseAaFlir(); return; }
+      if (e.code === 'Space') { e.preventDefault(); window.MP_NET.fireBaseAaSam(); return; }
+      if (e.code === 'Escape') { e.preventDefault(); window.MP_NET.toggleAwacsBaseAa(); return; }
     }
     if (e.code === 'F3' && typeof window.MP_NET.cycleAwacsTargetSquad === 'function') {
       e.preventDefault(); window.MP_NET.cycleAwacsTargetSquad(); return;
@@ -2331,6 +2345,15 @@ canvas.addEventListener('mousemove', (e) => {
     }
     return;
   }
+  if (W && W.isMultiplayer && W.mpBaseAa && W.mpBaseAa.active) {
+    const aa = W.mpBaseAa;
+    const sens = (aa.mode === 'SAM' && aa.samZoom) ? 0.0014 : 0.0028;
+    if (Math.abs(e.movementX) > 0 || Math.abs(e.movementY) > 0) {
+      aa.yaw += e.movementX * sens;
+      aa.pitch = clamp(aa.pitch - e.movementY * sens, -0.05, 1.38);
+    }
+    return;
+  }
   if (W && W.player && W.player.alive && ((W.player.turret && W.player.turret.mode === 'MANUAL') || (typeof isAc130GunnerMode === 'function' && isAc130GunnerMode(W.player)))) {
     const isAc130G = typeof isAc130GunnerMode === 'function' && isAc130GunnerMode(W.player);
     const tr = isAc130G ? (typeof initAc130Turret === 'function' ? initAc130Turret(W.player) : W.player.ac130Turret) : W.player.turret;
@@ -2744,6 +2767,7 @@ canvas.addEventListener('mousedown', (e) => {
             if (h.act === 'selSquad') { W.mpAwacsSelSquadIdx = h.idx; beep(760, 0.04, 0.03); }
             else if (h.act === 'order') { window.MP_NET.sendAwacsSquadOrder(h.orderKey); beep(860, 0.05, 0.04); }
             else if (h.act === 'skill') { window.MP_NET.triggerAwacsSkill(h.skillKey); beep(820, 0.05, 0.04); }
+            else if (h.act === 'baseAa' && typeof window.MP_NET.toggleAwacsBaseAa === 'function') { window.MP_NET.toggleAwacsBaseAa(); beep(920, 0.06, 0.05); }
             return;
           }
         }
@@ -2811,10 +2835,33 @@ canvas.addEventListener('mousedown', (e) => {
     }
     return;
   }
+  if (W && W.isMultiplayer && W.mpBaseAa && W.mpBaseAa.active && typeof window.MP_NET !== 'undefined') {
+    const aa = W.mpBaseAa;
+    if (e.button === 0) {
+      if (aa.mode === 'CIWS') {
+        aa.firing = true;
+        try { if (!document.pointerLockElement && canvas.requestPointerLock) canvas.requestPointerLock(); } catch (_) {}
+      } else {
+        window.MP_NET.fireBaseAaSam();
+      }
+      return;
+    }
+    if (e.button === 2) {
+      // CIWS 모드: 줌 기능 없음! 동구 판치르-S1일 때만 우클릭으로 57E6-E 단거리 SAM 발사
+      if (aa.mode === 'CIWS') {
+        if (aa.spec && aa.spec.ciws && aa.spec.ciws.hasShortSam) {
+          window.MP_NET.firePantsirShortSam();
+        }
+      } else {
+        window.MP_NET.toggleBaseAaSamZoom();
+      }
+      return;
+    }
+  }
   if (e.button === 2) { view.zoom = 2.5; return; }
   if (e.button === 0) { mouseDown = true; if (!(W.player.turret && W.player.turret.mode === 'MANUAL') && W.player.wsel !== 4 && !view.paused) fire(W); }
 });
-window.addEventListener('mouseup', (e) => { sel.draggingModel = false; handlePauseMouseUp(); if (typeof handleReplayStudioMouseUp === 'function') handleReplayStudioMouseUp(); if (e.button === 2) { if (!view.map) view.zoom = 1; } else mouseDown = false; });
+window.addEventListener('mouseup', (e) => { sel.draggingModel = false; handlePauseMouseUp(); if (typeof handleReplayStudioMouseUp === 'function') handleReplayStudioMouseUp(); if (W && W.mpBaseAa) W.mpBaseAa.firing = false; if (e.button === 2) { if (!view.map) view.zoom = 1; } else mouseDown = false; });
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
   if (e.code === 'AltLeft') { e.preventDefault(); view.look = false; view.lookYaw = 0; view.lookPitch = 0; if (document.exitPointerLock) document.exitPointerLock(); }

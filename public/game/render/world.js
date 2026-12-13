@@ -112,6 +112,23 @@ function isPlayerInCameraDangerState(W) {
 
 function updateCamera(W, mode, dt, view) {
   if (W.cutscene) { const c = W.cutscene.cam; CAM.pos = c.pos.slice(); CAM.f = c.f; CAM.r = c.r; CAM.u = c.u; applyCamShake(W, 1.0); CAM.init = true; return; }
+  // 컨퀘스트 AWACS 기지 대공 직접 조작 1인칭 포탑 시점
+  if (W.isMultiplayer && W.mpBaseAa && W.mpBaseAa.active) {
+    const aa = W.mpBaseAa;
+    const cp = Math.cos(aa.pitch), sp = Math.sin(aa.pitch);
+    const sy = Math.sin(aa.yaw), cy = Math.cos(aa.yaw);
+    const f = V.norm([sy * cp, sp, cy * cp]);
+    const r = V.norm(V.cross([0, 1, 0], f)) || [1, 0, 0];
+    const u = V.cross(f, r);
+    CAM.pos = [aa.pos[0], aa.pos[1] + 2.8, aa.pos[2]];
+    CAM.f = f; CAM.r = r; CAM.u = u;
+    if (aa.mode === 'CIWS' && aa.firing && !aa.overheated) {
+      W.camShake = Math.max(W.camShake || 0, 0.045);
+    }
+    applyCamShake(W, 0.6);
+    CAM.init = true;
+    return;
+  }
   // Multiplayer Battlefield Alert Closeup (Bomber / Lindwurm / Nuke / ASM Strike -> TGT / DEFEND)
   // 단, 저공 침투 / DFM·ASM / 미사일 접근 / 이착륙 등 위험 상황에서는 카메라 뺏기 방지 (HUD 알림으로만 표시)
   if (W.isMultiplayer && W.mpFocusCam && W.mpFocusCam.t > 0) {

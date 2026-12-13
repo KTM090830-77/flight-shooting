@@ -975,14 +975,17 @@ function drawMap(ctx, W, view) {
       py2 += 30;
     }
     const cdM = W.mpAwacsCd || { hvt: 0, resupply: 0, dlBoost: 0 };
+    const aaChkM = (typeof window.MP_NET !== 'undefined' && typeof window.MP_NET.canUseAwacsBaseAa === 'function')
+      ? window.MP_NET.canUseAwacsBaseAa(W) : { ok: false, reason: '' };
     const skBtns = [
-      { k: 'RESUPPLY', lbl: `[F2] 전군 무장 재보급 ${cdM.resupply > 0 ? Math.ceil(cdM.resupply) + 's' : 'OK'}`, col: '#54f0a0' },
-      { k: 'DL_BOOST', lbl: `[F4] DL 강화(급강하) ${cdM.dlBoost > 0 ? Math.ceil(cdM.dlBoost) + 's' : 'OK'}`, col: '#38f2ff' },
+      { k: 'RESUPPLY', lbl: `[F2] 전군 무장 재보급 ${cdM.resupply > 0 ? Math.ceil(cdM.resupply) + 's' : 'OK'}`, col: '#54f0a0', act: 'skill' },
+      { k: 'DL_BOOST', lbl: `[F4] DL 강화(급강하) ${cdM.dlBoost > 0 ? Math.ceil(cdM.dlBoost) + 's' : 'OK'}`, col: '#38f2ff', act: 'skill' },
+      { k: 'BASE_AA', lbl: aaChkM.ok ? '[F5] 🛡 기지 대공 사통 진입 (가능!)' : '[F5] 기지 대공 (적 레이더 점령 시)', col: aaChkM.ok ? '#ffd166' : '#64748b', act: 'baseAa' },
     ];
     for (const sb of skBtns) {
       drawChamferBox(ctx, px, py2, pw, 26, 'rgba(10,32,36,0.92)', sb.col, 4, 1.3);
       txtFit(ctx, sb.lbl, px + pw / 2, py2 + 17, pw - 14, sb.col, 'center', 10, 8);
-      W._awacsMapHits.push({ x: px, y: py2, w: pw, h: 26, act: 'skill', skillKey: sb.k });
+      W._awacsMapHits.push({ x: px, y: py2, w: pw, h: 26, act: sb.act, skillKey: sb.k });
       py2 += 30;
     }
   }
@@ -5092,6 +5095,7 @@ function drawMpLogisticsAndAwacsHud(ctx, W) {
         `[F2] 전군재보급 ${cd.resupply > 0 ? Math.ceil(cd.resupply) + 's' : 'OK'}`,
         `[F3] 편대선택: ${sqTag}`,
         `[F4] DL강화 ${cd.dlBoost > 0 ? Math.ceil(cd.dlBoost) + 's' : 'OK'}`,
+        `[F5] 기지대공`,
       ];
       txtFit(ctx, '📡 AWACS | ' + items.join(' · '), VW / 2, by + 19, bw - 18, '#a6f4ff', 'center', 10.5, 8);
       txtFit(ctx, '빠른 명령: [6] 공대공 교전 · [7] 멀티롤/공격 공대지 타격 · [8] 레이더 점령 · [9] AWACS 호위(자동 전장진입)', VW / 2, by + 39, bw - 18, '#ffd875', 'center', 10, 8);
@@ -5104,12 +5108,162 @@ function drawMpLogisticsAndAwacsHud(ctx, W) {
   ctx.restore();
 }
 
+// 컨퀘스트 AWACS 기지 대공 사통 전용 HUD (진영별 CIWS + 사거리 점등 리드 조준원 + 특수 SAM + 킨잘 ABM + 미니 레이더)
+function drawMpBaseAaHud(ctx, W) {
+  const aa = W && W.mpBaseAa;
+  if (!aa || !aa.active) return;
+  const spec = aa.spec;
+  const ciws = spec.ciws;
+  const sam = spec.sam;
+  const isCiws = aa.mode === 'CIWS';
+
+  ctx.save();
+  // 1) FLIR 열영상 필터 오버레이
+  if (aa.flir) {
+    ctx.fillStyle = 'rgba(12, 48, 32, 0.24)';
+    ctx.fillRect(0, 0, VW, VH);
+    ctx.strokeStyle = 'rgba(84, 255, 168, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(18, 18, VW - 36, VH - 36);
+  }
+
+  // 2) 3D 표적 마커 & CIWS 최대 사거리 진입 시 점등되는 예측 리드 조준원
+  const targets = (typeof window.MP_NET !== 'undefined' && typeof window.MP_NET.collectBaseAaTargets === 'function')
+    ? window.MP_NET.collectBaseAaTargets(W, sam.range) : [];
+  for (const item of targets) {
+    const ent = item.ent;
+    const sc = proj(ent.pos);
+    if (!sc) continue;
+    const isLocked = (!isCiws && aa.lockTgt === ent);
+    const col = item.isKinzhal ? '#ff3878' : (item.isMsl ? '#ff9f43' : (isLocked ? '#ffd166' : '#ff5a5a'));
+    const r = item.isKinzhal ? 15 : (item.isMsl ? 11 : 13);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isLocked ? 2.2 : 1.5;
+    if (isLocked) {
+      ctx.strokeRect(sc[0] - r - 4, sc[1] - r - 4, (r + 4) * 2, (r + 4) * 2);
+      txt(ctx, `LOCK · ${sam.short}`, sc[0], sc[1] - r - 10, '#ffd166', 'center', 10);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(sc[0], sc[1] - r); ctx.lineTo(sc[0] + r, sc[1]);
+      ctx.lineTo(sc[0], sc[1] + r); ctx.lineTo(sc[0] - r, sc[1]);
+      ctx.closePath(); ctx.stroke();
+    }
+    const label = item.isKinzhal
+      ? `⚡ KINZHAL ${(item.d / 1000).toFixed(1)}km`
+      : `${item.isMsl ? (ent.name || 'MSL') : (ent.callsign || ent.name || 'HOSTILE')} ${(item.d / 1000).toFixed(1)}km`;
+    txt(ctx, label, sc[0], sc[1] + r + 13, col, 'center', 9.5);
+
+    // CIWS 모드: 표적이 CIWS 최대 사거리 이내로 진입했을 때부터만 예측 리드 조준원 점등!
+    if (isCiws && item.d <= ciws.range) {
+      const vel = ent.vel || [0, 0, 0];
+      const tof = item.d / Math.max(200, ciws.muzzle);
+      const leadPos = [
+        ent.pos[0] + vel[0] * tof,
+        ent.pos[1] + vel[1] * tof + 0.5 * G0 * tof * tof,
+        ent.pos[2] + vel[2] * tof,
+      ];
+      const ls = proj(leadPos);
+      if (ls) {
+        ctx.save();
+        ctx.strokeStyle = item.isMsl ? '#ffeb3b' : '#4df0c0';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(sc[0], sc[1]); ctx.lineTo(ls[0], ls[1]); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(ls[0], ls[1], 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ls[0], ls[1], 2.2, 0, Math.PI * 2); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // 3) 중앙 조준경 (CIWS 탄도 조준경 vs 특수 SAM 광학 조준경)
+  const cx = VW / 2, cy = VH / 2;
+  ctx.strokeStyle = isCiws ? (aa.overheated ? '#ff5252' : '#4df0c0') : '#ffd166';
+  ctx.lineWidth = 1.6;
+  if (isCiws) {
+    ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 42, cy); ctx.lineTo(cx - 12, cy);
+    ctx.moveTo(cx + 12, cy); ctx.lineTo(cx + 42, cy);
+    ctx.moveTo(cx, cy - 42); ctx.lineTo(cx, cy - 12);
+    ctx.moveTo(cx, cy + 12); ctx.lineTo(cx, cy + 42);
+    ctx.stroke();
+    // 과열 원호 게이지
+    if (aa.heat > 1) {
+      ctx.strokeStyle = aa.overheated ? '#ff3b3b' : (aa.heat > 75 ? '#ff9f43' : '#4df0c0');
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 33, -Math.PI / 2, -Math.PI / 2 + (aa.heat / 100) * Math.PI * 2);
+      ctx.stroke();
+    }
+  } else {
+    ctx.strokeRect(cx - 44, cy - 32, 88, 64);
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, cy); ctx.lineTo(cx + 16, cy);
+    ctx.moveTo(cx, cy - 16); ctx.lineTo(cx, cy + 16);
+    ctx.stroke();
+  }
+
+  // 4) 상단 상태 배너 (진영 · 모드 · 킨잘 ABM 상태)
+  const topW = 620, topX = (VW - topW) / 2, topY = 14;
+  drawChamferBox(ctx, topX, topY, topW, 46, 'rgba(6, 18, 28, 0.88)', isCiws ? '#4df0c0' : '#ffd166', 6, 1.5);
+  txtFit(ctx, `🛡 기지 대공 사통 | ${spec.faction} · ${isCiws ? ciws.name : sam.name}${aa.flir ? ' · [FLIR]' : ''}${!isCiws && aa.samZoom ? ' · [2.5x]' : ''}`, VW / 2, topY + 18, topW - 20, '#e6f9ff', 'center', 11.5, 9);
+  const abmTxt = isCiws
+    ? '킨잘 ABM 자동요격: 비작동 ([2] 특수 SAM 모드 전환 시 가동) · CIWS 줌 없음'
+    : `⚡ 킨잘 ABM 자동요격: 가동 중 (${sam.short} · 사거리 ${(sam.abmRange / 1000).toFixed(0)}km · 예상요격률 ${Math.round(sam.abmPk * 100)}%)`;
+  txtFit(ctx, abmTxt, VW / 2, topY + 37, topW - 20, isCiws ? '#94a3b8' : '#00f0ff', 'center', 10, 8);
+
+  // 5) 우상단 미니 전술 레이더 (관제 연속성 유지)
+  const mr = 74, mcx = VW - mr - 22, mcy = 84 + mr;
+  ctx.fillStyle = 'rgba(4, 18, 26, 0.84)';
+  ctx.beginPath(); ctx.arc(mcx, mcy, mr, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(77, 240, 192, 0.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.beginPath(); ctx.arc(mcx, mcy, mr * 0.5, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(77, 240, 192, 0.22)'; ctx.stroke();
+  // 포탑 시선 콘
+  const fovRad = 0.32;
+  ctx.fillStyle = 'rgba(77, 240, 192, 0.14)';
+  ctx.beginPath(); ctx.moveTo(mcx, mcy);
+  ctx.arc(mcx, mcy, mr, -aa.yaw - Math.PI / 2 - fovRad, -aa.yaw - Math.PI / 2 + fovRad);
+  ctx.closePath(); ctx.fill();
+  const rScale = mr / Math.max(12000, sam.range);
+  for (const item of targets) {
+    const dx = (item.ent.pos[0] - aa.pos[0]) * rScale;
+    const dz = -(item.ent.pos[2] - aa.pos[2]) * rScale;
+    if (Math.hypot(dx, dz) > mr - 4) continue;
+    ctx.fillStyle = item.isKinzhal ? '#ff3878' : (item.isMsl ? '#ffeb3b' : '#ff5a5a');
+    ctx.beginPath(); ctx.arc(mcx + dx, mcy + dz, item.isKinzhal ? 4 : 2.6, 0, Math.PI * 2); ctx.fill();
+  }
+  txt(ctx, `RADAR ${(sam.range / 1000).toFixed(0)}km`, mcx, mcy + mr + 14, '#7de8d0', 'center', 9.5);
+
+  // 6) 하단 무장 · 과열 · 장전 바
+  const bw = 760, bx = (VW - bw) / 2, by = VH - 72;
+  drawChamferBox(ctx, bx, by, bw, 60, 'rgba(6, 18, 28, 0.92)', isCiws ? '#4df0c0' : '#ffd166', 6, 1.5);
+  const ciwsStat = aa.overheated
+    ? `🔥 과열/장전 공백 ${aa.coolT.toFixed(1)}s`
+    : `열 ${Math.round(aa.heat)}% (사거리 ${(ciws.range / 1000).toFixed(1)}km)`;
+  const shortSamStat = ciws.hasShortSam
+    ? ` | [우클릭] 57E6-E: ${aa.shortSamReloadT > 0 ? `장전공백 ${Math.ceil(aa.shortSamReloadT)}s` : `${aa.shortSamAmmo}/${ciws.shortSam.ammoMax}`}`
+    : '';
+  const samStat = aa.samReloadT > 0
+    ? `재장전 ${Math.ceil(aa.samReloadT)}s`
+    : `${aa.samAmmo}/${sam.ammoMax}발`;
+  txtFit(ctx, `[1] CIWS: ${ciws.short} (${ciwsStat}${shortSamStat})   ||   [2] 특수 SAM: ${sam.short} (${samStat})`, VW / 2, by + 22, bw - 20, '#e6f9ff', 'center', 10.5, 8.5);
+  txtFit(ctx, isCiws
+    ? '[좌클릭] CIWS 사격 · [1/2] 모드 전환 · [F] FLIR · [F5 / ESC] AWACS 관제 복귀'
+    : '[Space / 좌클릭] 특수 SAM 발사 · [우클릭] 2.5x 줌 · [T] 표적 전환 · [F] FLIR · [F5 / ESC] AWACS 복귀',
+    VW / 2, by + 44, bw - 20, '#9bd6e8', 'center', 9.5, 8);
+  ctx.restore();
+}
+
 function renderFrame(ctx, W, view, frameDt) {
   VW = view.w; VH = view.h;
   _losFrameCache.clear();
+  const isBaseAaView = !!(W.isMultiplayer && W.mpBaseAa && W.mpBaseAa.active);
   const agmZoom = (W.player.alive && W.player.wsel === 6 && (typeof isAgmActiveOnSlot6 === 'function' ? isAgmActiveOnSlot6(W.player) : W.player.hasAgm)) ? AGM.zoom : 1; // AGM-65 활성 시에만 추가 확대 (우클릭 확대와 중첩)
   FOCAL = VH * 1.25 * (view.zoom || 1) * agmZoom;
-  if (W.cutscene) FOCAL = VH * 1.25 * CUTSCENE.focalMul;   // 컷신: 망원
+  if (isBaseAaView) FOCAL = VH * 1.25 * (W.mpBaseAa.mode === 'SAM' && W.mpBaseAa.samZoom ? 2.5 : 1.0);
+  else if (W.cutscene) FOCAL = VH * 1.25 * CUTSCENE.focalMul;   // 컷신: 망원
   else if (W.isMultiplayer && W.mpFocusCam && W.mpFocusCam.t > 0) FOCAL = VH * 1.25 * 1.85;
   else if (W.isMultiplayer && W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0) {
     const ex = W.mpDfmThreat.exec;
@@ -5141,8 +5295,12 @@ function renderFrame(ctx, W, view, frameDt) {
   }
   if (typeof drawWeatherScreenEffects === 'function') drawWeatherScreenEffects(ctx, W, pal);
   if (W.cutscene) { drawCutsceneOverlay(ctx, W); return; }   // 컷신: HUD/오버레이 없음
-  drawHud(ctx, W, view);
-  drawMpLogisticsAndAwacsHud(ctx, W);
+  if (isBaseAaView) {
+    drawMpBaseAaHud(ctx, W);
+  } else {
+    drawHud(ctx, W, view);
+    drawMpLogisticsAndAwacsHud(ctx, W);
+  }
   drawGlocOverlay(ctx, W);
   drawMissileCam(ctx, W);
   drawKh29Pip(ctx, W);

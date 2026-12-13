@@ -5349,10 +5349,16 @@ function stepSamMissile(W, s, dt) {
   const P = W.player, w = s.w || WPN.sam, g = s.site;
   if (!s.orig) s.orig = s.tgt;
   const orig = s.orig;
-  const isMslTgt = orig && (orig.type === 'ashm' || orig.type === 'kh47' || orig.type === 'kh31p');
-  const effFov = isMslTgt ? (w.mslFov || 18) : w.fov;
-  const effGmax = isMslTgt ? (w.mslGmax || 22) : w.gmax;
-  const effTurn = isMslTgt ? (w.mslTurn || 22) : w.turn;
+  const isMslTgt = !!(orig && (
+    orig.type === 'ashm' || orig.type === 'kh47' || orig.type === 'kh31p' ||
+    orig.type === 'kh69' || orig.type === 'jassm' || orig.type === 'cruise' ||
+    orig.type === 'sdb' || orig.type === 'agm' || orig.type === 'kh59' || orig.type === 'kh29' ||
+    orig.isIncomingOrd
+  ));
+  const isKinzhalTgt = !!(orig && orig.type === 'kh47');
+  const effFov = isMslTgt ? Math.max(w.mslFov || 45, 45) : w.fov;
+  const effGmax = isMslTgt ? Math.max(w.mslGmax || 42, isKinzhalTgt ? 68 : 42) : w.gmax;
+  const effTurn = isMslTgt ? Math.max(w.mslTurn || 55, isKinzhalTgt ? 88 : 55) : w.turn;
 
   s.t += dt; s.tick -= dt; const doTick = s.tick <= 0; if (doTick) s.tick += 0.1;
   let spd = V.len(s.vel); let dir = V.mul(s.vel, 1 / spd); const p0 = s.pos.slice();
@@ -5379,12 +5385,17 @@ function stepSamMissile(W, s, dt) {
         s.zeroP = Math.abs(rrp) < 5 ? s.zeroP + 0.1 : 0;
         if (rnd() < notchProb(rrp) * NOTCH.probMul || s.zeroP >= NOTCH.holdT) s.lost = true;
       }
-    } else if (doTick) { // 중간유도: 지상 SAM은 LOCK 유지 필요, 함선(이지스 다중채널)은 함선이 생존해 있고 가시선/최소고도가 유지되면 다중 유도 지속
-      const antH = g.kind === 'ship' ? SHIP_SAM.antennaH : SAM.antennaH;
-      const antPos = [g.pos[0], g.pos[1] + antH, g.pos[2]];
-      const aglOk = orig !== P || (orig.pos[1] - terrainH(orig.pos[0], orig.pos[2])) >= (g.kind === 'ship' ? SHIP_SAM.minAGL : SAM.minAGL);
-      const ok = g.alive && (g.kind === 'ship' ? aglOk : g.state === 'LOCK') && hasLOS(antPos, orig.pos);
-      s.supT = ok ? 0 : s.supT + 0.1; if (s.supT > (g.kind === 'ship' ? 2.0 : 0.8)) s.lost = true;
+    } else if (doTick) { // 중간유도: 지상 SAM은 LOCK 유지 필요, 함선(이지스 다중채널) 또는 기지 특수 SAM은 발사대 생존+LOS 유지 시 유도
+      if (s.isBaseSam) {
+        const ok = (!g || g.alive) && hasLOS(s.sitePos || (g ? g.pos : s.pos), orig.pos);
+        s.supT = ok ? 0 : s.supT + 0.1; if (s.supT > 2.2) s.lost = true;
+      } else {
+        const antH = g.kind === 'ship' ? SHIP_SAM.antennaH : SAM.antennaH;
+        const antPos = [g.pos[0], g.pos[1] + antH, g.pos[2]];
+        const aglOk = orig !== P || (orig.pos[1] - terrainH(orig.pos[0], orig.pos[2])) >= (g.kind === 'ship' ? SHIP_SAM.minAGL : SAM.minAGL);
+        const ok = g.alive && (g.kind === 'ship' ? aglOk : g.state === 'LOCK') && hasLOS(antPos, orig.pos);
+        s.supT = ok ? 0 : s.supT + 0.1; if (s.supT > (g.kind === 'ship' ? 2.0 : 0.8)) s.lost = true;
+      }
     }
     if (!s.lost) {
       if (!isMslTgt) chaffSeduce(W, s, dir, doTick, effFov);
@@ -5406,7 +5417,16 @@ function stepSamMissile(W, s, dt) {
       a = guideHoj(s, effTp, 4, dt);
     } else {
       s.hojMode = false;
-      a = guide(s, effTp, tv || ZERO, ZERO, 4, false);
+      let guideVel = tv || ZERO;
+      // 킨잘(Kh-47M2) 나선(스크류) 종말 강하 시 순간 나선 진동 대신 평균 탄도 중심축 속도로 예측 유도
+      if (isKinzhalTgt && orig && orig.target) {
+        const tgtSpd = V.len(guideVel) || 1800;
+        const axisDir = V.norm(V.sub(orig.target, effTp));
+        const curDir = V.len(guideVel) > 1 ? V.mul(guideVel, 1 / tgtSpd) : axisDir;
+        guideVel = V.mul(V.norm(V.add(V.mul(axisDir, 0.72), V.mul(curDir, 0.28))), tgtSpd);
+      }
+      const pnGain = isKinzhalTgt ? 5.5 : (isMslTgt ? 4.8 : 4);
+      a = guide(s, effTp, guideVel, ZERO, pnGain, false);
     }
     if (s.tgt === P && P.alive && P.aoaLimActive) {
       // PW-Mk.I AOA 리미터 활성화: 나를 향하는 지대공/함대공 SAM 미사일 유도력도 50% 반감!
@@ -5416,11 +5436,14 @@ function stepSamMissile(W, s, dt) {
     if (al > amax) a = V.mul(a, amax / al);
     s.la = Math.min(al, amax);
   }
-  { // 전방 지형/해수면 회피
-    const look = Math.max(w.terrainLook, spd * 0.6), fp = V.madd(s.pos, dir, look);
+  { // 전방 지형/해수면 회피 (미사일 요격 종말 구간에서는 시스키밍 표적 추격을 위해 해수면 마진 3m로 하향)
+    const dToOrig = (isMslTgt && orig && orig.alive) ? V.dist(s.pos, orig.pos) : 99999;
+    const effMargin = (isMslTgt && dToOrig < 2400) ? Math.min(w.terrainMargin || 18, 3.0) : (w.terrainMargin || 18);
+    const look = Math.max(isMslTgt && dToOrig < 2400 ? 120 : w.terrainLook, spd * (isMslTgt && dToOrig < 2400 ? 0.22 : 0.6));
+    const fp = V.madd(s.pos, dir, look);
     const clear = fp[1] - terrainH(fp[0], fp[2]);
-    if (clear < w.terrainMargin) {
-      const bias = clamp((w.terrainMargin - clear) / w.terrainMargin, 0, 1);
+    if (clear < effMargin) {
+      const bias = clamp((effMargin - clear) / Math.max(1, effMargin), 0, 1);
       dir = V.norm(V.add(V.mul(dir, 1 - bias * 0.6), [0, bias, 0]));
       a = V.mul(a, 1 - bias);
     }
@@ -5432,22 +5455,59 @@ function stepSamMissile(W, s, dt) {
   s.pos = V.madd(s.pos, s.vel, dt);
   if (((s.t * 20) | 0) !== (((s.t - dt) * 20) | 0)) { s.trail.push(s.pos.slice()); if (s.trail.length > 60) s.trail.shift(); }
 
-// 미사일 요격 판정 (Kh-35/하푼 및 Kh-47M2, 근접신관 12m 적용)
+  // 미사일 요격 판정 — 2단 구조 (1단계: CPA 물리 교차 + 2단계: 의도된 요격 확률 Pk 판정)
   if (isMslTgt && orig.alive) {
     const d0 = V.sub(V.madd(orig.pos, orig.vel, -dt), p0), sc = segClosest(d0, V.sub(orig.vel, s.vel), dt);
-    if (sc.dist < w.fuze + (orig.hitRadius || 2.5)) {
-      s.alive = false; W.fx.push({ type: 'boom', pos: s.pos.slice(), t: 0 });
-      orig.hp = (orig.hp == null ? 90 : orig.hp) - (w.mslDmg || 95);
-      if (orig.hp <= 0) {
-        orig.alive = false;
-        if (W.stats && W.stats.interceptedByEnemy) {
-          if (orig.type === 'ashm') W.stats.interceptedByEnemy.ashm++;
-          else if (orig.type === 'kh47') W.stats.interceptedByEnemy.kh47++;
-          else if (orig.type === 'kh31p') W.stats.interceptedByEnemy.agm++;
-        }
-        W.fx.push({ type: 'boom', pos: orig.pos.slice(), t: 0 });
-        msg(W, `${orig.name || '미사일'}이(가) 함대공 미사일(${w.name})에 요격당했습니다!`, 3);
+    const cpaR = isKinzhalTgt
+      ? (s.abmCpaR || w.abmCpaR || 56)
+      : Math.max((w.fuze || 12) + (orig.hitRadius || 2.5), 22);
+    if (sc.dist < cpaR && !s._pkChecked) {
+      s._pkChecked = true;
+      let pk;
+      if (s.pkOverride != null) {
+        pk = s.pkOverride;
+      } else if (isKinzhalTgt) {
+        pk = s.isAbm ? 0.60 : 0.28;
+      } else {
+        const basePk = s.isEssm ? 0.48 : 0.34;
+        const stealthPenalty = (orig.spec && orig.spec.ciwsInterceptMul != null && orig.spec.ciwsInterceptMul < 0.75) ? 0.62 : 1.0;
+        pk = basePk * stealthPenalty;
       }
+      if (s.friendly && s.isBaseSam && W.mpTeam && orig.owner && orig.owner.team === W.mpTeam) pk = 0;
+      s.alive = false;
+      W.fx.push({ type: 'boom', pos: s.pos.slice(), t: 0 });
+      if (rnd() < clamp(pk, 0, 0.96)) {
+        orig.hp = (orig.hp == null ? 90 : orig.hp) - (w.mslDmg || 120);
+        if (orig.hp <= 0) {
+          orig.alive = false;
+          if (!s.friendly && W.stats && W.stats.interceptedByEnemy) {
+            if (orig.type === 'ashm') W.stats.interceptedByEnemy.ashm++;
+            else if (orig.type === 'kh47') W.stats.interceptedByEnemy.kh47++;
+            else W.stats.interceptedByEnemy.agm++;
+          }
+          W.fx.push({ type: 'boom', pos: orig.pos.slice(), t: 0, big: isKinzhalTgt });
+          const prefix = s.isBaseSam ? '기지 특수 방공망' : '함대공 미사일';
+          msg(W, `${orig.name || '미사일'}이(가) ${prefix}(${w.name})에 요격되었습니다!`, 3);
+        }
+      } else if (s.isBaseSam) {
+        msg(W, `${w.name} 근접 기폭 — ${orig.name || '표적'} 요격 빗나감!`, 2.0);
+      }
+      return;
+    }
+  }
+  else if (s.friendly && orig && orig !== P && orig.alive) {
+    // 아군 기지 특수 SAM / 판치르 57E6-E가 적 항공기(AI 또는 멀티 적기)에 근접 기폭
+    const d0 = V.sub(V.madd(orig.pos, orig.vel || ZERO, -dt), p0), sc = segClosest(d0, V.sub(orig.vel || ZERO, s.vel), dt);
+    const fuzeR = (w.fuze || 16) + (orig.radius || 7);
+    if (sc.dist < fuzeR) {
+      s.alive = false; W.fx.push({ type: 'boom', pos: s.pos.slice(), t: 0, big: (w.dmg || 0) >= 85 });
+      const dmg = w.dmg || 78;
+      if (orig.mpId && typeof mpSendHit === 'function') {
+        mpSendHit(orig.mpId, dmg, w.name + ' (기지 방공)', null);
+      } else {
+        hurt(W, orig, dmg, w.name + ' (기지 방공)', { by: 'player', type: 'sam' }, p0, s.vel);
+      }
+      if (typeof call === 'function') call(W, `${w.name} SPLASH HIT`, '#4af');
       return;
     }
   }

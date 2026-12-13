@@ -3249,6 +3249,26 @@ function createMultiplayerEngine(engineOpts = {}) {
           break;
         }
 
+        case 'awacs:base_aa_fire': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || !room.match || room.rules.mode !== 'CAPITAL_CONQUEST') return;
+          const nowT = Date.now();
+          if (peer._lastBaseAaFireT && nowT - peer._lastBaseAaFireT < 350) return;
+          peer._lastBaseAaFireT = nowT;
+          broadcastRoom(room, {
+            type: 'awacs:base_aa_fire',
+            peerId: peer.id,
+            callsign: peer.callsign,
+            team: peer.team,
+            kind: cleanStr(msg.kind, 16, 'SAM'),
+            wpnName: cleanStr(msg.wpnName, 40, 'BASE SAM'),
+            pos: Array.isArray(msg.pos) ? msg.pos.slice(0, 3) : null,
+            targetId: msg.targetId || null,
+            t: nowT,
+          });
+          break;
+        }
+
         case 'chat:send': {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room) return;
