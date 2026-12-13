@@ -114,8 +114,34 @@ const armSpec = (p) => {
   return (p && p.hasAargm) ? AARGM : KH31P;
 };
 
+// 세대(낮을수록 증가) × 병과(공격기·폭격기·전자전기 배수) 기반 기만체(CM) 수량 산출
+function computeAircraftCmMax(ac) {
+  if (!ac) return 30;
+  const k = String(ac.key || '').toLowerCase();
+  const node = (typeof TECH_TREE_AIRCRAFT !== 'undefined') ? TECH_TREE_AIRCRAFT[k] : null;
+  const genIdx = (node && typeof node.genIdx === 'number') ? node.genIdx : 1;
+  // 3G:48, 4G:40, 4.5G:34, 5G:26, 6G:24, 7G:22
+  const genBase = [48, 40, 34, 26, 24, 22][clamp(genIdx, 0, 5)] || 34;
+
+  const isBomber = !!(ac.isAc130 || ac.role === 'BOMBER' || ['b1b', 'tu22', 'h6k', 'h20', 'pakda', 'bm335', 'ac130'].includes(k));
+  const isEw = ['ea18g', 'j16d', 'tornado_ecr'].includes(k);
+  const isInterceptor = ['mig31', 'mig31k', 'f14d', 'pakdp'].includes(k);
+  const isAttack = !isBomber && !isEw && (ac.role === 'ATTACK' || (typeof isAttackAc === 'function' && isAttackAc(ac)));
+  const isMulti = !isBomber && !isEw && !isAttack && !isInterceptor && (ac.role === 'MULTIROLE' || ac.role === 'STRIKE');
+
+  let roleMul = 1.0;
+  if (isBomber) roleMul = 2.0;
+  else if (isAttack) roleMul = 1.55;
+  else if (isEw) roleMul = 1.40;
+  else if (isMulti) roleMul = 1.15;
+  else if (isInterceptor) roleMul = 0.90;
+
+  const calc = Math.round(genBase * roleMul);
+  return (ac.cmMax && ac.cmMax > calc) ? ac.cmMax : calc;
+}
+
 function loadoutStores(ac, L) {
-  const cmBase = L.cm != null ? L.cm : ((ac && ac.cmMax) || 30);
+  const cmBase = L.cm != null ? L.cm : computeAircraftCmMax(ac);
   return {
     aim9: L.aim9 || 0, aim120: L.aim120 || 0, aim7: L.aim7 || 0,
     gun: L.gun != null ? L.gun : (L.gunPod ? GAU22_POD.gun : ac.gun),
