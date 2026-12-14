@@ -2983,14 +2983,25 @@ function stepPlayer(W, p, inp, dt) {
       ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxG) || 20)
       : ((p.tvcOn && ac.tvc && tvcPowerMul > 0.01) ? (ac.fcsG + 2.0 * tvcPowerMul) : ac.fcsG);
     const fcsAoA = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxAoA) || 78 * D2R) : Math.min(ac.fcsAoA + (p.flapDStall || 0), sw.maxAoA + (p.flapDStall || 0) - 1 * D2R);
+    const vtolHoverBlend = (!p.onGround && p.ac.hasViff && (p.viffAngle || 0) >= 50)
+      ? clamp(((p.viffAngle || 0) - 50) / 35, 0, 1) * clamp((75 - spd) / 45, 0, 1)
+      : 0;
     if ((p.fcs || aoaLimOn) && !fcsDestroyed) {
       const a1g = clamp((Wt / Math.max(q * ac.S, 1) - (p.gear ? 0.3 : 0) - (p.flapDCl0 || 0)) / sw.clA, -0.1, 0.35);
-      const stab = clamp(3 * (a1g - aoa), -0.5, 0.5);
+      // VTOL(90°) 저속 호버링 시 고정익 1G 양력 트림(a1g=+20°)이 기수를 뒤로 넘기는 버그 차단 → RCS 퍼퍼 제트 수평 자세 유지로 전환
+      const aeroStab = clamp(3 * (a1g - aoa), -0.5, 0.5) * (1 - vtolHoverBlend);
+      const hoverPitchStab = clamp(-p.f[1] * 2.2, -0.55, 0.55) * vtolHoverBlend;
+      const stab = aeroStab + hoverPitchStab;
       const gRate = Math.sqrt(effFcsG * effFcsG - 1) * G0 / Math.max(spd, 45) * ag.pitch * flapTurn * saTurn * (aoaLimOn ? 1.45 : 1.0);
       const ip = Math.min(1, Math.abs(effPitch) * 4);
       wp = Math.sign(wp) * Math.min(Math.abs(wp), gRate) * ip + stab * (1 - ip);
-      if (vl < 0 && !aoaLimOn) wp += -Math.sign(aoa || 1) * 0.85 * clamp(-vl / Math.max(spd, 15), 0.25, 1);
-      if (wp > 0 && ((!p.tvcOn && aoa >= fcsAoA) || p.G >= effFcsG)) wp = 0;
+      if (vtolHoverBlend > 0.05) {
+        const ir = Math.min(1, Math.abs(effRoll) * 4);
+        const hoverRollStab = clamp(-p.r[1] * 2.4, -0.65, 0.65) * vtolHoverBlend;
+        wr = wr * ir + hoverRollStab * (1 - ir);
+      }
+      if (vl < 0 && !aoaLimOn && vtolHoverBlend < 0.5) wp += -Math.sign(aoa || 1) * 0.85 * clamp(-vl / Math.max(spd, 15), 0.25, 1) * (1 - vtolHoverBlend * 2);
+      if (wp > 0 && ((!p.tvcOn && vtolHoverBlend < 0.3 && aoa >= fcsAoA) || p.G >= effFcsG)) wp = 0;
       if (wp > 0) wp *= clamp((effFcsG + 0.3 - p.G) / 1.2, 0, 1);
       if (wp < 0 && p.G <= (aoaLimOn ? -9 : -3)) wp = 0;
     } else if (rss) {
