@@ -1135,10 +1135,10 @@ bpLoad();
     AIRCRAFT_CLASS.adf01 = 'multirole';
   }
   if (typeof AIRCRAFT_WING_TYPE !== 'undefined') {
-    AIRCRAFT_WING_TYPE.f15smtd = 'canard_delta';
-    AIRCRAFT_WING_TYPE.xfa27 = 'variable_sweep';
-    AIRCRAFT_WING_TYPE.f16xl = 'delta';
-    AIRCRAFT_WING_TYPE.adf01 = 'forward_swept';
+    AIRCRAFT_WING_TYPE.f15smtd = 'CROPPED_DELTA';
+    AIRCRAFT_WING_TYPE.xfa27 = 'SWING_WING';
+    AIRCRAFT_WING_TYPE.f16xl = 'DOUBLE_DELTA';
+    AIRCRAFT_WING_TYPE.adf01 = 'FORWARD_SWEPT';
   }
   if (typeof AIRCRAFT_DATALINK !== 'undefined') {
     AIRCRAFT_DATALINK.f15smtd = { family: 'LINK16', name: 'Link 16 / S/MTD IFPC', tx: true, rx: true, rangeKm: 180 };

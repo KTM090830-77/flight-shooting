@@ -3354,6 +3354,33 @@ const WING_PLANFORM_TYPES = {
     pros: '실속각 +3.5° · 전 속도대 피치 +10% · 근접/초음속 균형',
     cons: '고받음각 지속 선회 시 유도항력 +12% · 카나드 RCS 미세 증가',
   },
+  DOUBLE_DELTA: {
+    id: 'DOUBLE_DELTA',
+    name: '더블 델타 (크랭크드 애로우)',
+    short: '더블 델타',
+    badge: 'D-DELTA',
+    color: '#38e8ff',
+    pros: '내익 와류 실속 지연(+3.5°) · 외익 저조파항력(-15%) · 저속/초음속 양립',
+    cons: '고받음각 급선회 시 피치업 경향 · 유도항력 소폭 증가',
+  },
+  CROPPED_DELTA: {
+    id: 'CROPPED_DELTA',
+    name: '크롭드 델타익',
+    short: '크롭드 델타',
+    badge: 'CROP-Δ',
+    color: '#60a5fa',
+    pros: '익단 실속 억제(+2°) · 유도항력 -8% · 빠른 롤(+8%)과 지속선회 균형',
+    cons: '순수 델타 대비 극초음속 조파항력 소폭 높음',
+  },
+  TAPERED_SWEPT: {
+    id: 'TAPERED_SWEPT',
+    name: '테이퍼 후퇴익 (LERX)',
+    short: '테이퍼 후퇴',
+    badge: 'T-SWEPT',
+    color: '#fb923c',
+    pros: 'LERX 동체 와류 양력(+8%) · 실속각 +3° · 고받음각 기수 지향(+8%) 우수',
+    cons: '깊은 고받음각 지속 선회 시 유도항력 증가(+12%)',
+  },
   TAILED_DELTA: {
     id: 'TAILED_DELTA',
     name: '미익 델타익',
@@ -3432,11 +3459,13 @@ const AIRCRAFT_WING_TYPE = {
   // 1. 전진익 (2)
   su47: 'FORWARD_SWEPT',
   adfx02: 'FORWARD_SWEPT',
-  // 2. 무미익 델타 (4)
+  // 2. 무미익 델타 (3)
   mirage3: 'TAILLESS_DELTA',
   m2000: 'TAILLESS_DELTA',
   a4m: 'TAILLESS_DELTA',
-  j35j: 'TAILLESS_DELTA',
+  // 2-B. 더블 델타 / 크랭크드 애로우 (2 + BP F-16XL)
+  j35j: 'DOUBLE_DELTA',
+  j7e: 'DOUBLE_DELTA',
   // 3. 스텔스 무미익 델타 (8)
   f47: 'STEALTH_TAILLESS',
   faxx: 'STEALTH_TAILLESS',
@@ -3452,8 +3481,9 @@ const AIRCRAFT_WING_TYPE = {
   pakda: 'FLYING_WING',
   // 3-C. 블렌디드 윙바디 BWB (1)
   bm335: 'BWB',
-  // 4. 카나드 델타 (9)
+  // 4. 카나드 델타 (10)
   rafale: 'CANARD_DELTA',
+  rafale_m: 'CANARD_DELTA',
   rafale_f5: 'CANARD_DELTA',
   ef2000: 'CANARD_DELTA',
   j10c: 'CANARD_DELTA',
@@ -3462,36 +3492,42 @@ const AIRCRAFT_WING_TYPE = {
   ja37: 'CANARD_DELTA',
   gripen_c: 'CANARD_DELTA',
   gripen_e: 'CANARD_DELTA',
-  // 5. 미익 델타 (15) — F-16 계열·F-15 계열(F-15E 포함) 변종 미익 델타
+  // 5. 미익 델타 (3) — 순수 미익 델타
   mig21: 'TAILED_DELTA',
-  j7e: 'TAILED_DELTA',
   su57: 'TAILED_DELTA',
   su75: 'TAILED_DELTA',
-  f16: 'TAILED_DELTA',
-  f16v: 'TAILED_DELTA',
-  kf16u: 'TAILED_DELTA',
-  f2a: 'TAILED_DELTA',
-  f15: 'TAILED_DELTA',
-  f15e: 'TAILED_DELTA',
-  f15ex: 'TAILED_DELTA',
-  f15k: 'TAILED_DELTA',
-  f15k_upg: 'TAILED_DELTA',
-  f15j: 'TAILED_DELTA',
-  f15jsi: 'TAILED_DELTA',
-  // 6. 후퇴익 (25)
+  // 5-B. 크롭드 델타 (11 + BP F-15S/MTD) — F-16 / F-15 / F-2A 계열
+  f16: 'CROPPED_DELTA',
+  f16v: 'CROPPED_DELTA',
+  kf16u: 'CROPPED_DELTA',
+  f2a: 'CROPPED_DELTA',
+  f15: 'CROPPED_DELTA',
+  f15e: 'CROPPED_DELTA',
+  f15ex: 'CROPPED_DELTA',
+  f15k: 'CROPPED_DELTA',
+  f15k_upg: 'CROPPED_DELTA',
+  f15j: 'CROPPED_DELTA',
+  f15jsi: 'CROPPED_DELTA',
+  // 5-C. 테이퍼 후퇴익 · LERX (12) — 플랭커·펄크럼 계열 통합
+  su27: 'TAPERED_SWEPT',
+  su30sm2: 'TAPERED_SWEPT',
+  su33: 'TAPERED_SWEPT',
+  su34: 'TAPERED_SWEPT',
+  su35: 'TAPERED_SWEPT',
+  j15: 'TAPERED_SWEPT',
+  j15t: 'TAPERED_SWEPT',
+  j15dt: 'TAPERED_SWEPT',
+  j16: 'TAPERED_SWEPT',
+  j16d: 'TAPERED_SWEPT',
+  mig29smt: 'TAPERED_SWEPT',
+  mig29kr: 'TAPERED_SWEPT',
+  // 6. 고후퇴익 (32) — 1~3세대 후퇴익 · 초고속 요격기 · 공격기
   f4e: 'SWEPT_WING',
   f4ej_kai: 'SWEPT_WING',
   f1_jp: 'SWEPT_WING',
   a7d: 'SWEPT_WING',
   f8e: 'SWEPT_WING',
   a6e: 'SWEPT_WING',
-  mig29smt: 'SWEPT_WING',
-  su27: 'SWEPT_WING',
-  su33: 'SWEPT_WING',
-  su34: 'SWEPT_WING',
-  su35: 'SWEPT_WING',
-  j16: 'SWEPT_WING',
-  j16d: 'SWEPT_WING',
   h6k: 'SWEPT_WING',
   mig31: 'SWEPT_WING',
   mig31k: 'SWEPT_WING',
@@ -3504,7 +3540,21 @@ const AIRCRAFT_WING_TYPE = {
   q5e: 'SWEPT_WING',
   jh7a: 'SWEPT_WING',
   jh7a2: 'SWEPT_WING',
-  // 7. 테이퍼/사다리꼴익 (19)
+  f86f: 'SWEPT_WING',
+  f84f: 'SWEPT_WING',
+  f9f: 'SWEPT_WING',
+  fj4b: 'SWEPT_WING',
+  mig17f: 'SWEPT_WING',
+  mig19s: 'SWEPT_WING',
+  f86f_rok: 'SWEPT_WING',
+  hunter_f6: 'SWEPT_WING',
+  mystere4: 'SWEPT_WING',
+  sea_hawk: 'SWEPT_WING',
+  j29f: 'SWEPT_WING',
+  j5: 'SWEPT_WING',
+  j6: 'SWEPT_WING',
+  f86f_jp: 'SWEPT_WING',
+  // 7. 테이퍼/사다리꼴익 (22)
   f18: 'TRAPEZOIDAL',
   f18c: 'TRAPEZOIDAL',
   ea18g: 'TRAPEZOIDAL',
@@ -3525,16 +3575,13 @@ const AIRCRAFT_WING_TYPE = {
   kf21_b2: 'TRAPEZOIDAL',
   kf21_b3: 'TRAPEZOIDAL',
   yak38m: 'TRAPEZOIDAL',
-  mig29kr: 'TRAPEZOIDAL',
-  j15: 'TRAPEZOIDAL',
-  j15t: 'TRAPEZOIDAL',
-  j15dt: 'TRAPEZOIDAL',
+  yak141: 'TRAPEZOIDAL',
   j35: 'TRAPEZOIDAL',
   // 8. 직선익 (3)
   a10: 'STRAIGHT_WING',
   ac130: 'STRAIGHT_WING',
   su25sm3: 'STRAIGHT_WING',
-  // 9. 가변후퇴익 (10)
+  // 9. 가변후퇴익 (10 + BP XFA-27)
   b1b: 'SWING_WING',
   tu22: 'SWING_WING',
   tu160m2: 'SWING_WING',
@@ -3545,9 +3592,11 @@ const AIRCRAFT_WING_TYPE = {
   tornado_ids: 'SWING_WING',
   tornado_gr4: 'SWING_WING',
   tornado_ecr: 'SWING_WING',
-  // 10. 특수 하이브리드익 (2)
+  // 10. 특수 하이브리드익 (4)
   x40: 'SPECIAL_WING',
   pwmk1: 'SPECIAL_WING',
+  x02s: 'SPECIAL_WING',
+  adf11f: 'SPECIAL_WING',
 };
 
 function getWingPlanformSpec(acKey) {
@@ -3623,6 +3672,36 @@ function evalWingPlanformAero(acKey, mach, aoaDeg, sweepDeg, acObj) {
       out.waveDragMul = 0.91;
       out.pitchMul = 1.10;
       out.rollMul = 1.06;
+      break;
+    }
+    case 'DOUBLE_DELTA': {
+      // 더블 델타 / 크랭크드 애로우 (J 35J, J-7E, F-16XL): 내익 고후퇴 와류(실속 +3.5°) + 외익 저조파항력(-15%)
+      out.stallBonusDeg = 3.5;
+      out.liftMul = 1.06 + hiAoa * 0.08;
+      out.inducedDragMul = 0.94 + hiAoa * 0.14;
+      out.waveDragMul = 0.85;
+      out.pitchMul = 1.09;
+      out.rollMul = 1.05;
+      break;
+    }
+    case 'CROPPED_DELTA': {
+      // 크롭드 델타 (F-16/F-15 계열, F-2A): 익단 실속 억제(+2°), 빠른 롤(+8%), 지속선회·초음속 균형
+      out.stallBonusDeg = 2.0;
+      out.liftMul = 1.04;
+      out.inducedDragMul = 0.92 + hiAoa * 0.05;
+      out.waveDragMul = 0.91;
+      out.pitchMul = 1.05 + sup * 0.04;
+      out.rollMul = 1.08;
+      break;
+    }
+    case 'TAPERED_SWEPT': {
+      // 테이퍼 후퇴익 · LERX (Su-27/30/33/34/35, J-15/16, MiG-29 계열): 동체 와류 양력(+8%), 실속 +3°, 고받음각 기수 지향 우수
+      out.stallBonusDeg = 3.0;
+      out.liftMul = 1.08 + hiAoa * 0.08;
+      out.inducedDragMul = 0.96 + hiAoa * 0.12;
+      out.waveDragMul = 0.93;
+      out.pitchMul = 1.08;
+      out.rollMul = 1.04;
       break;
     }
     case 'TAILED_DELTA': {
