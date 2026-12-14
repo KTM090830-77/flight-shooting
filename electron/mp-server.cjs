@@ -22,7 +22,12 @@ const DEFAULT_RULES = {
   baseMaxHp: 12000,      // CAPITAL_CONQUEST HQ HP per side
 };
 
-const EMERGENCY_BOMBERS = ['b1b', 'b2a', 'tu22', 'h6k', 'h20', 'pakda'];
+const EMERGENCY_BOMBERS = ['b1b', 'b2a', 'tu22', 'tu160m2', 'h6k', 'h20', 'pakda'];
+const AWACS_FACTION_BOMBERS = {
+  e737: ['b1b', 'b2a'],
+  a100: ['tu22', 'tu160m2', 'pakda'],
+  kj2000: ['h6k', 'h20'],
+};
 const LINDWURM_KEY = 'bm335';
 const NUKE_KEY = 'f35c_nuke';
 const NUKE_STREAK_REQ = 8;
@@ -64,7 +69,7 @@ const AIRCRAFT_GEN_MAP = {
   fa50: 4.0, j10c: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0,
   // 4.5G (4.5 PT)
   f16v: 4.5, f15e: 4.5, f15ex: 4.5, f15smtd: 4.5, f15jsi: 4.5, f18: 4.5, f2a: 4.5, ea18g: 4.5, x2_jp: 4.5,
-  su34: 4.5, su35: 4.5, su30sm2: 4.5, su47: 4.5, mig29kr: 4.5, mig31k: 4.5,
+  su34: 4.5, su35: 4.5, su30sm2: 4.5, su47: 4.5, mig29kr: 4.5, mig31k: 4.5, tu160m2: 4.5,
   rafale: 4.5, rafale_m: 4.5, rafale_f5: 4.5, ef2000: 4.5, gripen_c: 4.5, gripen_e: 4.5,
   tornado_gr4: 4.5, tornado_ecr: 4.5, harrier2p: 4.5,
   kf16u: 4.5, kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j16: 4.5, j16d: 4.5, jh7a2: 4.5, j15t: 4.5,
@@ -95,7 +100,7 @@ const AIRCRAFT_ROLE_MAP = {
   a7d: 'ATTACK', a4m: 'ATTACK', a6e: 'ATTACK', su17m4: 'ATTACK', yak38m: 'ATTACK',
   jaguar: 'ATTACK', super_etendard: 'ATTACK', q5e: 'ATTACK', j36: 'ATTACK', f1_jp: 'ATTACK',
   // BOMBER
-  b1b: 'BOMBER', tu22: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER',
+  b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER',
   // SPECIAL
   mig31: 'SPECIAL', mig31k: 'SPECIAL', ea18g: 'SPECIAL', j16d: 'SPECIAL', tornado_ecr: 'SPECIAL',
   x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', x02s: 'SPECIAL', adf11f: 'SPECIAL', pakdp: 'SPECIAL',
@@ -3027,6 +3032,12 @@ function createMultiplayerEngine(engineOpts = {}) {
             } else if (spKind === 'BOMBER') {
               if (hpPct > 20.0) {
                 sendJson(ws, { type: 'error', code: 'BOMBER_LOCKED', message: '전략폭격기는 아군 본진 내구도 20% 이하일 때만 출격할 수 있습니다.' });
+                return;
+              }
+              const teamAwType = (room.awacsType && room.awacsType[peer.team]) || (peer.team === 'RED' ? 'a100' : 'e737');
+              const allowedBombers = AWACS_FACTION_BOMBERS[teamAwType] || AWACS_FACTION_BOMBERS.e737;
+              if (!allowedBombers.includes(wantAc)) {
+                sendJson(ws, { type: 'error', code: 'BOMBER_FACTION_MISMATCH', message: `현재 아군 AWACS(${teamAwType.toUpperCase()}) 진영에서는 ${allowedBombers.map((x) => x.toUpperCase()).join(', ')} 폭격기만 출격할 수 있습니다.` });
                 return;
               }
               if (mySlots.bomberPeerId && mySlots.bomberPeerId !== peer.id) {

@@ -121,6 +121,7 @@ const AIRCRAFT_CLASS = {
   j15t:           { cat: 'MULTIROLE', sub: 'EMALS AESA 함재' },
   // 폭격기 (2)
   b1b:       { cat: 'BOMBER',    sub: '초음속 전략폭격' },
+  tu160m2:   { cat: 'BOMBER',    sub: '마하2 초음속 전략폭격' },
   tu22:      { cat: 'BOMBER',    sub: '초음속 전략폭격' },
   // 요격·특수기 (7)
   mig31:     { cat: 'SPECIAL',   sub: '초고속 요격기' },
@@ -263,6 +264,7 @@ const ENERGY_FIGHT_PROFILE = {
   mig29smt: { style: 'HIGH_ALPHA', turnDragMul: 0.90, diveAccMul: 1.06, zoomClimbGravityMul: 0.90, highAlphaLiftBonus: 1.13, highAltRetention: 0.24, highAltCap: 1.19 },
   su25sm3:  { style: 'LOW_BRUISER',turnDragMul: 0.92, diveAccMul: 1.00, zoomClimbGravityMul: 0.97, highAlphaLiftBonus: 1.06, highAltRetention: 0.06, highAltCap: 1.05 },
   b1b:      { style: 'BOMBER',     turnDragMul: 1.10, diveAccMul: 1.13, zoomClimbGravityMul: 0.93, highAlphaLiftBonus: 0.95, highAltRetention: 0.16, highAltCap: 1.12 },
+  tu160m2:  { style: 'BOMBER',     turnDragMul: 1.12, diveAccMul: 1.15, zoomClimbGravityMul: 0.91, highAlphaLiftBonus: 0.94, highAltRetention: 0.24, highAltCap: 1.24 },
   ac130:    { style: 'LOW_BRUISER',turnDragMul: 1.15, diveAccMul: 0.94, zoomClimbGravityMul: 1.02, highAlphaLiftBonus: 0.98, highAltRetention: 0.04, highAltCap: 1.03 },
   kf21:     { style: 'RATE_ALPHA', turnDragMul: 0.86, diveAccMul: 1.11, zoomClimbGravityMul: 0.89, highAlphaLiftBonus: 1.10, highAltRetention: 0.28, highAltCap: 1.22 },
   kf21_b2:  { style: 'RATE_ALPHA', turnDragMul: 0.86, diveAccMul: 1.11, zoomClimbGravityMul: 0.89, highAlphaLiftBonus: 1.10, highAltRetention: 0.28, highAltCap: 1.22 },
@@ -877,6 +879,7 @@ const AC_WEAPON_MOUNT_PROFILE = {
   gripen_c:       { halfSpan: 4.20, wingTipY: 0.00, wingTipZ: -1.2, wingY: -0.58, bellyY: -0.88, sweepZ: 2.2 },
   gripen_e:       { halfSpan: 4.31, wingTipY: 0.00, wingTipZ: -1.2, wingY: -0.60, bellyY: -0.92, sweepZ: 2.3 },
   b1b:            { halfSpan: 12.5, wingTipY: 0.00, wingTipZ: -2.0, wingY: -0.90, bellyY: -1.35, sweepZ: 3.5, mainBayY: -1.38, mainBayHalfW: 0.90 },
+  tu160m2:        { halfSpan: 14.2, wingTipY: 0.00, wingTipZ: -2.4, wingY: -0.95, bellyY: -1.45, sweepZ: 4.0, mainBayY: -1.48, mainBayHalfW: 1.00 },
   tu22:           { halfSpan: 11.8, wingTipY: 0.00, wingTipZ: -2.0, wingY: -0.90, bellyY: -1.35, sweepZ: 3.5, mainBayY: -1.38, mainBayHalfW: 0.90 },
   // 슈퍼플레인 전용 특수무장 마운트 (레일건 4종 & TLS 2종 실기/설정 고증!)
   x02s:           { halfSpan: 6.80, wingTipY: 0.00, wingTipZ: -1.2, wingY: -0.64, bellyY: -0.98, sweepZ: 2.2, sideBayX: 1.32, sideBayY: -0.22, mainBayY: -1.02, mainBayHalfW: 0.95, railgunPos: [0.0, -0.72, 5.2] },
@@ -1256,6 +1259,7 @@ const SUBSYS_SPEC = {
   multiEngineCount: {
     bm335: 6,
     b1b: 4,
+    tu160m2: 4,
     b2a: 4,
     ac130: 4,
     h20: 4,
@@ -2731,6 +2735,7 @@ const SPEED_AGILITY_PROFILE = {
   f15ex:     { band: 'HIGH', label: '고속 에너지전 특화', optKt: 495, bandHalfKt: 110, peakMul: 1.22, lowFloor: 0.76, highFloor: 0.94, dragRelief: 0.15 },
   su24:      { band: 'HIGH', label: '고속 저공돌파 특화', optKt: 500, bandHalfKt: 105, peakMul: 1.15, lowFloor: 0.74, highFloor: 0.90, dragRelief: 0.12 },
   b1b:       { band: 'HIGH', label: '저공 고속 침투 폭격 특화', optKt: 525, bandHalfKt: 115, peakMul: 1.15, lowFloor: 0.70, highFloor: 0.92, dragRelief: 0.11 },
+  tu160m2:   { band: 'HIGH', label: '고고도 마하2 초음속 대시 특화', optKt: 580, bandHalfKt: 130, peakMul: 1.16, lowFloor: 0.68, highFloor: 0.96, dragRelief: 0.14 },
   mig31:     { band: 'HIGH', label: '초고속 요격 기동 특화', optKt: 580, bandHalfKt: 135, peakMul: 1.20, lowFloor: 0.66, highFloor: 0.98, dragRelief: 0.14 },
   mig31k:    { band: 'HIGH', label: '초고속 타격 기동 특화', optKt: 590, bandHalfKt: 135, peakMul: 1.18, lowFloor: 0.65, highFloor: 0.98, dragRelief: 0.14 },
   tu22:      { band: 'HIGH', label: '고속 순항폭격 특화', optKt: 540, bandHalfKt: 120, peakMul: 1.14, lowFloor: 0.68, highFloor: 0.92, dragRelief: 0.10 },
@@ -4238,6 +4243,7 @@ if (typeof STORES !== 'undefined') {
   if (Array.isArray(STORES.internalAc)) {
     if (!STORES.internalAc.includes('j20')) STORES.internalAc.push('j20');
     if (!STORES.internalAc.includes('b1b')) STORES.internalAc.push('b1b');
+    if (!STORES.internalAc.includes('tu160m2')) STORES.internalAc.push('tu160m2');
   }
   if (STORES.missileArm) {
     STORES.missileArm.umpk500 = [0.55, 0.55, 0.30, 0.30];
@@ -4381,6 +4387,36 @@ AIRCRAFT.b1b = {
   loadouts4: B1B_LOADOUTS_STD,
 };
 
+const TU160M2_LOADOUTS_STD = [
+  { aim120: 0, aim7: 0, aim9: 0, kh69: 12 },
+  { aim120: 0, aim7: 0, aim9: 0, kh69: 6, umpk1500: 6 },
+  { aim120: 0, aim7: 0, aim9: 0, ashm: 8, kh69: 4 },
+  { aim120: 0, aim7: 0, aim9: 0, bomb: 'pbk500u', bombs: 12, bombArms: Array(12).fill(0.15) },
+  { aim120: 0, aim7: 0, aim9: 0, bomb: 'rbk500ao', bombs: 16, bombArms: Array(16).fill(0.15) },
+];
+
+AIRCRAFT.tu160m2 = {
+  key: 'tu160m2', name: 'Tu-160M2 Blackjack', desc: '4.5세대 마하2 가변익 전략폭격기 / Kh-101 12발·NK-32-02 4발',
+  emptyLb: 242500, fuelLb: 295000,
+  wetN: 220460 * LBF, dryN: 123440 * LBF,
+  burnDry: (0.72 * 123440 / 3600) * 0.8, abMul: 3.6,
+  S: 232.0, cd0: 0.0170, k: 0.044,
+  clA: 0.092 * R2D, aStall: 19 * D2R, clMax: 1.72, maxAoA: 19 * D2R, fcsAoA: 17 * D2R,
+  pr: 22 * D2R, rr: 52 * D2R, yr: 11 * D2R,
+  fcsG: 3.5, structG: 5.5, hp: 440, gearH: 3.0,
+  gun: 0, rwrDeg: 1.3,
+  maws: { range: 9000 },
+  hasKh101: true,
+  swing: { min: 20, max: 65, rate: 7.0, presets: [20, 35, 65], cd0Max: 0.0112, clAMax: 0.048 * R2D, aStallMax: 13 * D2R, clMaxMax: 0.92, maxAoAMax: 13 * D2R, rollMul: 1.25, autoMachMin: 0.55, autoMachMax: 1.15 },
+  loadouts: TU160M2_LOADOUTS_STD,
+  loadouts2: TU160M2_LOADOUTS_STD,
+  loadouts3: [
+    { aim120: 0, aim7: 0, aim9: 0, kh69: 12 },
+    { aim120: 0, aim7: 0, aim9: 0, ashm: 8, kh69: 4 },
+  ],
+  loadouts4: TU160M2_LOADOUTS_STD,
+};
+
 AIRCRAFT.j20 = {
   key: 'j20', name: 'J-20', desc: '5세대 장거리 스텔스 제공기 / PL-15 초장거리·PL-10·기총 없음',
   emptyLb: 38800, fuelLb: 25350,
@@ -4476,6 +4512,7 @@ if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
   THROTTLE_AIRBRAKE_PROFILE.su25sm3  = { thrUp: 0.36, thrDn: 0.42, sbIn: 2.30, sbOut: 2.90, desc: 'R-195 터보젯(안정적 저공 추력 / 익단 스플릿 에어브레이크 초고속 전개)' };
   THROTTLE_AIRBRAKE_PROFILE.ef2000   = { thrUp: 0.74, thrDn: 0.78, sbIn: 1.65, sbOut: 2.60, desc: 'EJ200 디지털 FADEC(초고속 추력 응답 / 등판 에어브레이크)' };
   THROTTLE_AIRBRAKE_PROFILE.b1b      = { thrUp: 0.28, thrDn: 0.30, sbIn: 0.70, sbOut: 1.15, desc: 'F101 4발 전략폭격기(대형 엔진 관성으로 묵직한 추력 변환)' };
+  THROTTLE_AIRBRAKE_PROFILE.tu160m2  = { thrUp: 0.25, thrDn: 0.28, sbIn: 0.65, sbOut: 1.10, desc: 'NK-32-02 초대형 4발 전략폭격기(압도적 추력과 묵직한 스풀 관성)' };
   THROTTLE_AIRBRAKE_PROFILE.j20      = { thrUp: 0.72, thrDn: 0.75, sbIn: 1.55, sbOut: 2.45, desc: '5세대 FADEC 쌍발(정밀 추력 제어 및 통합 공력 브레이크)' };
 }
 
@@ -4516,7 +4553,7 @@ const _origCanEquipDropTankExpansion = canEquipDropTank;
 
 canEquipDropTank = function(acOrKey, mission) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
-  if (k === 'b1b' || k === 'b2a' || k === 'bm335') return false;
+  if (k === 'b1b' || k === 'b2a' || k === 'tu160m2' || k === 'bm335') return false;
   return _origCanEquipDropTankExpansion(acOrKey, mission);
 };
 

@@ -607,7 +607,7 @@
 
     // 16. 주익 상면 다중 스포일러 (wingSpoiler)
     // - B-1B · Tu-22M3 (가변익 후퇴각 실시간 연동) · AC-130J · 민항기
-    b1b: 'wingSpoiler', tu22: 'wingSpoiler', ac130: 'wingSpoiler', airliner: 'wingSpoiler',
+    b1b: 'wingSpoiler', tu160m2: 'wingSpoiler', tu22: 'wingSpoiler', ac130: 'wingSpoiler', airliner: 'wingSpoiler',
 
     // 17. 조종면 공력제동: 쌍발 러더 내측 편향(Toe-in) + 플래퍼론 (ctrl_rudderIn)
     // - F/A-18E/F · EA-18G (레거시 등면 브레이크 삭제), Su-35S (Su-27 등면 삭제), Su-57 (전가동 경사 미익)
@@ -1412,7 +1412,7 @@
   }
 
   // 9) 모델별 자동 Rig 초기화 (113종 전 기체 고증 에어브레이크 연결 + TVC 정적 노즐 중복 제거)
-  const HEAVY_GEAR_KEYS = new Set(['b1b', 'b2a', 'tu22', 'h6k', 'ac130', 'pakda', 'h20', 'bm335', 'airliner']);
+  const HEAVY_GEAR_KEYS = new Set(['b1b', 'b2a', 'tu160m2', 'tu22', 'h6k', 'ac130', 'pakda', 'h20', 'bm335', 'airliner']);
   const REVERSER_KEYS = new Set(['ja37', 'tornado_ids', 'tornado_gr4', 'tornado_ecr', 'f15smtd']);
 
   function initAircraftRigs() {

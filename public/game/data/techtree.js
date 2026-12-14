@@ -200,8 +200,9 @@ const TECH_TREE_AIRCRAFT = {
   su24:      { key: 'su24',      nation: 'rus', gen: '4',   genIdx: 1, col: 2, row: 2, cost: 24,  prereq: ['su25sm3'],         role: '전술폭격기' },
   su34:      { key: 'su34',      nation: 'rus', gen: '4.5', genIdx: 2, col: 3, row: 2, cost: 40,  prereq: ['su24'],            role: '전투폭격기' },
   tu22:      { key: 'tu22',      nation: 'rus', gen: '4',   genIdx: 1, col: 3, row: 3, cost: 52,  prereq: ['su24'],            role: '초음속 폭격기' },
+  tu160m2:   { key: 'tu160m2',   nation: 'rus', gen: '4.5', genIdx: 2, col: 4, row: 3, cost: 72,  prereq: ['tu22'],            role: '4.5세대 초음속 전략폭격' },
   su24mp:    { key: 'su24mp',    nation: 'rus', gen: '4',   genIdx: 1, col: 2, row: 3, cost: 34,  prereq: ['su24'],            baseAc: 'su24', role: '4세대 전용 전자전기' },
-  pakda:     { key: 'pakda',     nation: 'rus', gen: '6',   genIdx: 4, col: 5, row: 2, cost: 106, prereq: ['su34', 'tu22'],    prereqMode: 'ANY', role: '6세대 전익 전략타격' },
+  pakda:     { key: 'pakda',     nation: 'rus', gen: '6',   genIdx: 4, col: 5, row: 2, cost: 106, prereq: ['su34', 'tu160m2'], prereqMode: 'ANY', role: '6세대 전익 전략타격' },
   // [⚓ 해군 함재] Row 4
   yak38m:    { key: 'yak38m',    nation: 'rus', gen: '3',   genIdx: 0, col: 0, row: 4, cost: 0,   prereq: [],                  starter: true, role: '3세대 함재 STOVL' },
   yak141:    { key: 'yak141',    nation: 'rus', gen: '4',   genIdx: 1, col: 1, row: 4, cost: 20,  prereq: ['yak38m'],          role: '초음속 함재 STOVL' },
@@ -1503,7 +1504,7 @@ selAcOrder = function(mission) {
     // USA 트리 (공군전투·공군공격·폭격·함재전투·함재공격)
     'f16', 'f16v', 'f35a', 'f15', 'f15e', 'f15ex', 'a10', 'ac130', 'b1b', 'b2a', 'f14d', 'f18c', 'f18', 'ea18g', 'a6e', 'f35b', 'f35c', 'f35c_nuke', 'f47', 'faxx', 'f22',
     // RUS 트리 (공군전투·공군공격·폭격·해군함재)
-    'mig29smt', 'su27', 'su47', 'su30sm2', 'su75', 'pakdp', 'su25sm3', 'su24', 'su24mp', 'su34', 'tu22', 'pakda', 'mig31', 'mig31k', 'yak141', 'su33', 'mig29kr', 'su35', 'su57',
+    'mig29smt', 'su27', 'su47', 'su30sm2', 'su75', 'pakdp', 'su25sm3', 'su24', 'su24mp', 'su34', 'tu22', 'tu160m2', 'pakda', 'mig31', 'mig31k', 'yak141', 'su33', 'mig29kr', 'su35', 'su57',
     // ROK 트리 (공군 전용)
     'fa50', 'kf16u', 'f15k', 'f15k_upg', 'f35a_rok', 'kf21', 'kf21_b2', 'kf21_b3', 'kfxx',
     // EUR 트리 (공군전투·공군공격·해군함재·스웨덴 사브)
@@ -3218,6 +3219,7 @@ if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
     j36:       { gen: 'AESA', radar: 'KLJ-9 Large-LPI',   detRangeM: 185000, lockRangeM: 150000, fovDeg: 78, lookDownMul: 1.00, stealthDetMul: 1.46, lpi: true,  noTws: false, notchGateMs: 9,  notchBlockT: 1.0 },
     pakdp:     { gen: 'AESA', radar: 'Zaslon-A6 AESA',    detRangeM: 195000, lockRangeM: 158000, fovDeg: 78, lookDownMul: 1.00, stealthDetMul: 1.48, lpi: true,  noTws: false, notchGateMs: 9,  notchBlockT: 1.0 },
     pakda:     { gen: 'AESA', radar: 'Novella-6M LPI',    detRangeM: 180000, lockRangeM: 142000, fovDeg: 80, lookDownMul: 1.00, stealthDetMul: 1.42, lpi: true,  noTws: false, notchGateMs: 10, notchBlockT: 1.0 },
+    tu160m2:   { gen: 'PESA', radar: 'Novella NV1.70',    detRangeM: 115000, lockRangeM: 85000,  fovDeg: 64, lookDownMul: 0.92, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 28, notchBlockT: 2.0 },
     gcap:      { gen: 'AESA', radar: 'ISANKE LPI-AESA',   detRangeM: 170000, lockRangeM: 142000, fovDeg: 80, lookDownMul: 1.00, stealthDetMul: 1.45, lpi: true,  noTws: false, notchGateMs: 9,  notchBlockT: 1.0 },
     fcas:      { gen: 'AESA', radar: 'RBE3-Cloud AESA',   detRangeM: 168000, lockRangeM: 140000, fovDeg: 78, lookDownMul: 1.00, stealthDetMul: 1.44, lpi: true,  noTws: false, notchGateMs: 9,  notchBlockT: 1.0 },
     kfxx:      { gen: 'AESA', radar: 'Hanwha AESA-6 LPI', detRangeM: 168000, lockRangeM: 140000, fovDeg: 76, lookDownMul: 1.00, stealthDetMul: 1.43, lpi: true,  noTws: false, notchGateMs: 9,  notchBlockT: 1.0 },
@@ -3397,6 +3399,24 @@ const WING_PLANFORM_TYPES = {
     pros: '저속 전개 시 양력+16%/실속+3° · 고속 후퇴 시 조파항력-18%(자동 조절)',
     cons: '가변 기구 중량 · 수동 저후퇴각으로 고속 비행 시 항력폭증 및 플러터',
   },
+  FLYING_WING: {
+    id: 'FLYING_WING',
+    name: '전익기',
+    short: '전익기',
+    badge: 'FLY-WING',
+    color: '#38bdf8',
+    pros: '유도항력 -22% · 동체 전체 양력(+14%) · 전방위 저피탐(스텔스) 순항',
+    cons: '수직미익 부재로 급선회·요 응답 둔화 · 마하 0.95+ 아음속 항력벽',
+  },
+  BWB: {
+    id: 'BWB',
+    name: '블렌디드 윙바디 (BWB)',
+    short: 'BWB',
+    badge: 'BWB',
+    color: '#a78bfa',
+    pros: '동체 일체 양력(+18%) · 유도항력 -16% · 초대형 폭장·내부연료 효율',
+    cons: '큰 관성으로 급격한 롤·피치 응답 둔화 · 마하 1.1+ 천음속 항력 증가',
+  },
   SPECIAL_WING: {
     id: 'SPECIAL_WING',
     name: '특수 하이브리드익',
@@ -3417,17 +3437,21 @@ const AIRCRAFT_WING_TYPE = {
   m2000: 'TAILLESS_DELTA',
   a4m: 'TAILLESS_DELTA',
   j35j: 'TAILLESS_DELTA',
-  // 3. 스텔스 무미익 델타 (10)
+  // 3. 스텔스 무미익 델타 (8)
   f47: 'STEALTH_TAILLESS',
   faxx: 'STEALTH_TAILLESS',
   j50: 'STEALTH_TAILLESS',
   j36: 'STEALTH_TAILLESS',
-  pakda: 'STEALTH_TAILLESS',
   gcap: 'STEALTH_TAILLESS',
   fcas: 'STEALTH_TAILLESS',
   kfxx: 'STEALTH_TAILLESS',
   f3_jp: 'STEALTH_TAILLESS',
-  h20: 'STEALTH_TAILLESS',
+  // 3-B. 전익기 (3)
+  b2a: 'FLYING_WING',
+  h20: 'FLYING_WING',
+  pakda: 'FLYING_WING',
+  // 3-C. 블렌디드 윙바디 BWB (1)
+  bm335: 'BWB',
   // 4. 카나드 델타 (9)
   rafale: 'CANARD_DELTA',
   rafale_f5: 'CANARD_DELTA',
@@ -3487,7 +3511,10 @@ const AIRCRAFT_WING_TYPE = {
   kf5e: 'TRAPEZOIDAL',
   fa50: 'TRAPEZOIDAL',
   f22: 'TRAPEZOIDAL',
+  f35a: 'TRAPEZOIDAL',
+  f35a_rok: 'TRAPEZOIDAL',
   f35b: 'TRAPEZOIDAL',
+  f35b_eur: 'TRAPEZOIDAL',
   f35c: 'TRAPEZOIDAL',
   f35c_nuke: 'TRAPEZOIDAL',
   f35a_eur: 'TRAPEZOIDAL',
@@ -3501,14 +3528,18 @@ const AIRCRAFT_WING_TYPE = {
   mig29kr: 'TRAPEZOIDAL',
   j15: 'TRAPEZOIDAL',
   j15t: 'TRAPEZOIDAL',
+  j15dt: 'TRAPEZOIDAL',
+  j35: 'TRAPEZOIDAL',
   // 8. 직선익 (3)
   a10: 'STRAIGHT_WING',
   ac130: 'STRAIGHT_WING',
   su25sm3: 'STRAIGHT_WING',
-  // 9. 가변후퇴익 (8)
+  // 9. 가변후퇴익 (10)
   b1b: 'SWING_WING',
   tu22: 'SWING_WING',
+  tu160m2: 'SWING_WING',
   su24: 'SWING_WING',
+  su24mp: 'SWING_WING',
   f14d: 'SWING_WING',
   su17m4: 'SWING_WING',
   tornado_ids: 'SWING_WING',
@@ -3622,6 +3653,28 @@ function evalWingPlanformAero(acKey, mach, aoaDeg, sweepDeg, acObj) {
       out.waveDragMul = M > 1.55 ? 1.10 : 1.04;
       out.pitchMul = 1.03;
       out.rollMul = 1.05;
+      break;
+    }
+    case 'FLYING_WING': {
+      // 전익기 (B-2A, H-20, PAK DA): 극저유도항력(-22%), 동체 전체 양력(+14%), 아음속 순항 특화, 마하 0.92+ 항력벽
+      out.stallBonusDeg = 1.0;
+      out.liftMul = 1.14;
+      out.inducedDragMul = 0.78;
+      out.waveDragMul = M > 0.92 ? 1.38 : 0.96;
+      if (M > 0.94) out.extraCd = Math.min(0.032, (M - 0.94) * 0.14);
+      out.pitchMul = 0.88;
+      out.rollMul = 0.86;
+      break;
+    }
+    case 'BWB': {
+      // 블렌디드 윙바디 (BM-335 린드부름): 동체 일체 양력(+18%), 유도항력 -16%, 초대형 폭장 안정성, 마하 1.05+ 천음속 항력 증가
+      out.stallBonusDeg = 2.0;
+      out.liftMul = 1.18;
+      out.inducedDragMul = 0.84;
+      out.waveDragMul = M > 1.05 ? 1.25 : 0.95;
+      if (M > 1.08) out.extraCd = Math.min(0.026, (M - 1.08) * 0.10);
+      out.pitchMul = 0.92;
+      out.rollMul = 0.88;
       break;
     }
     case 'STRAIGHT_WING': {

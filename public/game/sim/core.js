@@ -110,7 +110,7 @@ const sdbSpec = (p) => (p && p.hasB61_13 && typeof B61_13 !== 'undefined') ? B61
 
 const getSdbPinCap = (p) => (!p ? 8 : p.hasB61_13 ? 2 : (p.hasJsow || p.hasAasm) ? 4 : p.hasSpear3 ? 8 : p.hasGbu31 ? 2 : 8);
 
-const kh69Spec = (p) => (p && p.hasTaurus && typeof TAURUS !== 'undefined') ? TAURUS : (p && p.hasLrasm && typeof LRASM !== 'undefined') ? LRASM : (p && p.hasJassm && typeof JASSM !== 'undefined') ? JASSM : (p && p.hasCheonryong && typeof CHEONRYONG !== 'undefined') ? CHEONRYONG : (p && p.hasScalp && typeof SCALP !== 'undefined') ? SCALP : (p && (p.hasKh101 || (p.ac && p.ac.key === 'pakda')) && typeof KH101 !== 'undefined') ? KH101 : KH69;
+const kh69Spec = (p) => (p && p.hasTaurus && typeof TAURUS !== 'undefined') ? TAURUS : (p && p.hasLrasm && typeof LRASM !== 'undefined') ? LRASM : (p && p.hasJassm && typeof JASSM !== 'undefined') ? JASSM : (p && p.hasCheonryong && typeof CHEONRYONG !== 'undefined') ? CHEONRYONG : (p && p.hasScalp && typeof SCALP !== 'undefined') ? SCALP : (p && (p.hasKh101 || (p.ac && (p.ac.key === 'pakda' || p.ac.key === 'tu160m2'))) && typeof KH101 !== 'undefined') ? KH101 : KH69;
 const kh47Spec = (p) => (p && (p.hasYj21 || (p.ac && (p.ac.key === 'h20' || p.ac.key === 'h6k'))) && typeof YJ21 !== 'undefined') ? YJ21 : KH47;
 
 const kh29Spec = (p) => (p && p.hasSlamEr && typeof SLAM_ER !== 'undefined') ? SLAM_ER : KH29;

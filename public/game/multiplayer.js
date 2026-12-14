@@ -15,7 +15,12 @@
     DOMINATION: { name: '공중 점령전 (A·B·C)',    short: 'DOMINATION', desc: '광역 공중 거점 점령(포인트 지급) · 우세 거점만큼 상대 티켓 감소 · 리스폰 티켓 필요', teamMode: true, maxCap: 8 },
   };
 
-  const EMERGENCY_BOMBERS = ['b1b', 'b2a', 'tu22', 'h6k', 'h20', 'pakda'];
+  const EMERGENCY_BOMBERS = ['b1b', 'b2a', 'tu22', 'tu160m2', 'h6k', 'h20', 'pakda'];
+  const AWACS_FACTION_BOMBERS = {
+    e737: ['b1b', 'b2a'],
+    a100: ['tu22', 'tu160m2', 'pakda'],
+    kj2000: ['h6k', 'h20'],
+  };
   const LINDWURM_KEY = 'bm335';
   const NUKE_KEY = 'f35c_nuke';
 
@@ -4440,7 +4445,13 @@
         const bomberTakenByOther = !!(mySlots && mySlots.bomberPeerId && mySlots.bomberPeerId !== MP_STATE.peerId);
         const lindwurmTakenByOther = !!(mySlots && mySlots.lindwurmPeerId && mySlots.lindwurmPeerId !== MP_STATE.peerId);
 
-        const bomberBtns = EMERGENCY_BOMBERS.map((bk) => {
+        const myAwType = (MP_STATE.room && MP_STATE.room.awacs && MP_STATE.room.awacs.awacsType && MP_STATE.room.awacs.awacsType[myTeam])
+          || MP_STATE.awacsType
+          || (myTeam === 'RED' ? 'a100' : 'e737');
+        const factionBombers = AWACS_FACTION_BOMBERS[myAwType] || AWACS_FACTION_BOMBERS.e737;
+        const awFactionLbl = myAwType === 'a100' ? 'A-100 러시아' : (myAwType === 'kj2000' ? 'KJ-2000 중국' : 'E-737 서방');
+
+        const bomberBtns = factionBombers.map((bk) => {
           const acObj = typeof AIRCRAFT !== 'undefined' && AIRCRAFT[bk];
           if (!acObj) return '';
           const disabled = !bomberUnlocked || bomberTakenByOther;
@@ -4451,7 +4462,7 @@
         conquestSpecialHtml = `
           <div class="mp-special-grid">
             <div class="mp-special-card ${bomberUnlocked && !bomberTakenByOther ? 'ready' : ''} ${EMERGENCY_BOMBERS.includes(curSel) ? 'selected' : ''}">
-              <div style="font-size:12.5px;font-weight:700;color:#7ae4ff;">긴급 전략폭격기 (기지 20% 이하 · 예외)</div>
+              <div style="font-size:12.5px;font-weight:700;color:#7ae4ff;">긴급 전략폭격기 (${awFactionLbl} · 기지 20% 이하)</div>
               <div class="mp-sub">
                 ${!bomberUnlocked
                   ? `잠금 — 아군 본진 20% 이하 시 해금 (현재 ${basePct.toFixed(1)}%)`

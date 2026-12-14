@@ -1403,6 +1403,29 @@
     },
   });
 
+  // Tu-160M2 Blackjack ("백조 / White Swan": B-1B 대비 대형 블렌디드 글러브, 장신 기수, 주익 하부 2+2 대형 NK-32-02 나셀, 십자형 중위 수평미익, 가변후퇴익 20~65°)
+  MODELS.tu160m2 = buildRealisticAirframe({
+    noseZ: 21.4, tailZ: -17.8, bodyW: 2.25, topH: 1.28, botH: 1.02,
+    canopy: 'bomber', canopyZF: 16.4, canopyZR: 11.4, canopyW: 1.38, canopyH: 0.72,
+    intake: 'none',
+    lex: { rx: 1.45, tx: 4.95, zF: 8.6, zM: 2.2, zR: -4.2 },
+    wing: { rx: 2.15, ry: 0.28, span: 5.10, ty: 0.24, rLE: 3.8, tLE: 0.0, tTE: -5.6, rTE: -6.8, thick: 0.30, accent: false },
+    hstab: { rx: 0.48, ry: 4.15, span: 7.40, ty: 4.05, rLE: -14.2, tLE: -18.2, tTE: -19.8, rTE: -17.6 },
+    tailType: 'single', tailH: 7.80, tailZF: -9.8, tailZR: -17.8, tailTipZF: -16.8, tailTipZR: -19.2,
+    extraParts: _sym([
+      // 주익 글러브 하부 2+2 대형 NK-32-02 각진 쌍발 나셀
+      [[[1.85, -0.38, -2.0], [3.85, -0.38, -2.0], [3.78, -0.38, -11.2], [1.85, -0.38, -11.2]], 0.80, 'bodyDark'],
+      [[[3.85, -0.38, -2.0], [3.85, -1.26, -2.0], [3.78, -1.20, -11.2], [3.78, -0.38, -11.2]], 0.70, 'bodyDark'],
+      [[[1.90, -0.44, -1.98], [3.80, -0.44, -1.98], [3.80, -1.22, -1.98], [1.90, -1.22, -1.98]], 0.38, 'intake'],
+    ]),
+    flames: [[-3.35, -0.82, -11.2], [-2.20, -0.82, -11.2], [2.20, -0.82, -11.2], [3.35, -0.82, -11.2]], flameY: -0.82, nozzleR: 0.50,
+    accent: [204, 48, 44],
+    rig: {
+      gearType: 'heavy',
+      swingWing: { pivot: [4.80, 0.24, -1.6], minDeg: 20, maxDeg: 65, defaultDeg: 35, spanLen: 12.6, rootLead: 1.7, rootTrail: 2.7, chordTip: 1.85, tipDy: -0.16, thick: 0.25, accentTip: false },
+    },
+  });
+
   MODELS.h6k = buildRealisticAirframe({
     noseZ: 16.8, tailZ: -15.4, bodyW: 1.66, topH: 1.32, botH: 1.06,
     canopy: 'bomber', canopyZF: 14.2, canopyZR: 10.0, canopyW: 1.24, canopyH: 0.66,

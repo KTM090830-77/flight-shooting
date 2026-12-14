@@ -973,6 +973,16 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    case 'tu160m2': {
+      // 실기 Tu-160M2 회전식 내부창 2개(MKU-6-5U ×2): 창당 Kh-101 6발(총 12발), UMPK-1500, PBK-500U, RBK-500 AO-2.5RT, FAB-1500
+      const rotaryOpts = [_mkOpt('kh69', 6), _mkOpt('kh69', 4), _mkOpt('ashm', 4), _mkOpt('umpk1500', 6), _mkOpt('pbk500u', 6), _mkOpt('rbk500ao', 8), _mkOpt('fab1500', 6)];
+      S.push(
+        _mkStation('IB-FWD', '전방 회전식 내부창 (MKU-6-5U)', 'internal', 0.0, -0.26, 0.50, rotaryOpts),
+        _mkStation('IB-AFT', '후방 회전식 내부창 (MKU-6-5U)', 'internal', 0.0,  0.26, 0.50, rotaryOpts),
+      );
+      break;
+    }
+
     case 'b1b': {
       // 실기 B-1B 회전식 내부창 3개: 창당 JASSM/LRASM 최대 8발(총 24발), GBU-31 최대 8발, CBU-87/CBU-105 최대 8발
       const rotaryOpts = [_mkOpt('jassm', 8), _mkOpt('jassm', 4), _mkOpt('lrasm', 8), _mkOpt('lrasm', 4), _mkOpt('gbu31', 8), _mkOpt('gbu31', 4), _mkOpt('cbu87', 8), _mkOpt('cbu87', 4), _mkOpt('cbu105', 8), _mkOpt('cbu105', 4)];
@@ -4267,7 +4277,7 @@ function getWaveDragProfile(acOrKey) {
   const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k]) || (typeof acOrKey === 'object' ? acOrKey : null);
   if (k === 'x40' || k === 'pwmk1' || k === 'adfx02' || k === 'cfa44') return { peak: 0.014, supFloor: 0.006, center: 1.04, width: 0.11 };
   if (k === 'f22' || k === 'su57' || k === 'j20' || k === 'ef2000' || k === 'kf21_b3' || (ac && ac.supercruise)) return { peak: 0.017, supFloor: 0.008, center: 1.03, width: 0.11 };
-  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'b1b') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
+  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
   if (k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'j10c' || k === 'j16' || k === 'rafale' || k === 'rafale_f5' || k === 'kf21' || k === 'kf21_b2' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'mig29smt') {
     return { peak: 0.044, supFloor: 0.018, center: 1.02, width: 0.12 };
   }
