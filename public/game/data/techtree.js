@@ -3173,7 +3173,7 @@ if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
     fa50:      { gen: 'MECH', radar: 'EL/M-2032 PD',      detRangeM: 72000,  lockRangeM: 52000,  fovDeg: 55, lookDownMul: 0.88, stealthDetMul: 0.95, lpi: false, noTws: false, notchGateMs: 32, notchBlockT: 2.2 },
     // 4세대 주력 PD 전투기
     f16:       { gen: 'MECH', radar: 'AN/APG-68(V)9',     detRangeM: 88000,  lockRangeM: 66000,  fovDeg: 60, lookDownMul: 0.90, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 34, notchBlockT: 2.3 },
-    f18:       { gen: 'MECH', radar: 'AN/APG-73',         detRangeM: 94000,  lockRangeM: 72000,  fovDeg: 62, lookDownMul: 0.92, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 32, notchBlockT: 2.2 },
+    f18:       { gen: 'AESA', radar: 'AN/APG-79 AESA',    detRangeM: 126000, lockRangeM: 98000,  fovDeg: 66, lookDownMul: 0.98, stealthDetMul: 1.14, lpi: false, noTws: false, notchGateMs: 16, notchBlockT: 1.5 },
     f15:       { gen: 'MECH', radar: 'AN/APG-63(V)1',     detRangeM: 112000, lockRangeM: 88000,  fovDeg: 62, lookDownMul: 0.92, stealthDetMul: 1.04, lpi: false, noTws: false, notchGateMs: 31, notchBlockT: 2.2 },
     f15k:      { gen: 'MECH', radar: 'AN/APG-63(V)1',     detRangeM: 114000, lockRangeM: 90000,  fovDeg: 62, lookDownMul: 0.92, stealthDetMul: 1.05, lpi: false, noTws: false, notchGateMs: 30, notchBlockT: 2.1 },
     m2000:     { gen: 'MECH', radar: 'RDY Pulse-Doppler', detRangeM: 95000,  lockRangeM: 72000,  fovDeg: 60, lookDownMul: 0.92, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 28, notchBlockT: 2.0 },
