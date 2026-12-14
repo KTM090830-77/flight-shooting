@@ -1398,6 +1398,10 @@ function createMultiplayerEngine(engineOpts = {}) {
         killer.badges = killer.badges || {};
         killer.badges.denuke = true;
       }
+      if (victim && victim.aircraft === LINDWURM_KEY && killer.team !== victim.team) {
+        killer.badges = killer.badges || {};
+        killer.badges.giantSlayer = true;
+      }
       if (mode === 'CAPITAL_CONQUEST' && victimWasAsm && killer.team !== victim.team) {
         killer.score = (killer.score || 0) + 150;
         broadcastRoom(room, {
@@ -2553,9 +2557,33 @@ function createMultiplayerEngine(engineOpts = {}) {
             dir: Array.isArray(msg.dir) ? msg.dir.slice(0, 3) : peer.fwd.slice(),
             p1: Array.isArray(msg.p1) ? msg.p1.slice(0, 3) : null,
             targetPeerId: msg.targetPeerId ? cleanStr(msg.targetPeerId, 24, '') : null,
+            target: Array.isArray(msg.target) ? msg.target.slice(0, 3) : null,
+            bombId: msg.bombId ? cleanStr(msg.bombId, 80, '') : null,
+            isNuke: !!msg.isNuke,
             isFinisher: !!msg.isFinisher,
             cordiumTrail: !!msg.cordiumTrail,
           }, peer.id);
+          break;
+        }
+
+        case 'weapon:intercepted': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING') return;
+          const bombId = cleanStr(msg.bombId, 80, '');
+          if (msg.isNuke) {
+            peer.badges = peer.badges || {};
+            peer.badges.sdi = true;
+          }
+          if (bombId) {
+            broadcastRoom(room, {
+              type: 'weapon:intercepted',
+              interceptorId: peer.id,
+              interceptorCallsign: peer.callsign,
+              bombId,
+              isNuke: !!msg.isNuke,
+              weaponName: cleanStr(msg.weaponName, 48, '유도폭탄'),
+            }, peer.id);
+          }
           break;
         }
 
@@ -2933,6 +2961,10 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (msg.victimAircraft === NUKE_KEY && !msg.nukeDropped) {
             peer.badges = peer.badges || {};
             peer.badges.denuke = true;
+          }
+          if (msg.victimAircraft === LINDWURM_KEY) {
+            peer.badges = peer.badges || {};
+            peer.badges.giantSlayer = true;
           }
           broadcastRoom(room, {
             type: 'player:killed',
@@ -3338,6 +3370,12 @@ function createMultiplayerEngine(engineOpts = {}) {
             awacsEsmSec: Math.max(0, n(msg.awacsEsmSec, 36000)),
             isAwacs: !!msg.isAwacs,
           };
+          peer.badges = peer.badges || {};
+          if (msg.clutch) peer.badges.clutch = true;
+          if (msg.goalkeeper) peer.badges.goalkeeper = true;
+          if (msg.directHit) peer.badges.directHit = true;
+          if (msg.unsaturated) peer.badges.unsaturated = true;
+          if (msg.sdi) peer.badges.sdi = true;
           break;
         }
 

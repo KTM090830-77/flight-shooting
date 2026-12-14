@@ -5105,6 +5105,54 @@ function drawMpLogisticsAndAwacsHud(ctx, W) {
       txt(ctx, '📡 [F5] AWACS 지휘관 모드 전환', VW / 2, by + 16, '#8ce8ff', 'center', 10);
     }
   }
+  // 멀티플레이 적 유도폭탄·핵폭탄 수동 요격 마커 & 기총 리드 조준원 (무유도 폭탄 제외 · SAM 락온 불가)
+  if (W.isMultiplayer && P && P.alive && !W.mpIsAwacs && !view.map) {
+    const gPools = [W.sdbs, W.bombs];
+    const gunMuzzle = (P.ac && P.ac.gun && P.ac.gun.muzzle) ? P.ac.gun.muzzle : 1050;
+    for (const pool of gPools) {
+      for (const bm of (pool || [])) {
+        if (!bm || !bm.alive) continue;
+        if (pool === W.bombs && (typeof isGuidedBombObj !== 'function' || !isGuidedBombObj(bm))) continue;
+        if (bm.owner === P || (bm.owner && bm.owner.team && bm.owner.team === W.mpTeam)) continue;
+        const dBm = V.dist(P.pos, bm.pos);
+        if (dBm > 5500) continue;
+        const scB = proj(bm.pos);
+        if (!scB) continue;
+        const isNuke = (typeof isNukeBombObj === 'function') ? isNukeBombObj(bm) : !!(bm.isNuke || bm.type === 'b61' || bm.type === 'b61_13');
+        const colB = isNuke ? '#ff2a6d' : '#facc15';
+        const rB = isNuke ? 13 : 9;
+        ctx.strokeStyle = colB;
+        ctx.lineWidth = isNuke ? 2.0 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(scB[0], scB[1] - rB); ctx.lineTo(scB[0] + rB, scB[1]);
+        ctx.lineTo(scB[0], scB[1] + rB); ctx.lineTo(scB[0] - rB, scB[1]);
+        ctx.closePath(); ctx.stroke();
+        txt(ctx, `${isNuke ? '☢ NUKE' : '💣 유도폭탄'} ${(dBm / 1000).toFixed(1)}km`, scB[0], scB[1] + rB + 12, colB, 'center', 9);
+        if (dBm <= 2400) {
+          const relSpd = Math.max(300, gunMuzzle + V.len(P.vel));
+          const tof = dBm / relSpd;
+          const bVel = bm.vel || [0, 0, 0];
+          const leadP = [
+            bm.pos[0] + bVel[0] * tof,
+            bm.pos[1] + bVel[1] * tof + 0.5 * G0 * tof * tof,
+            bm.pos[2] + bVel[2] * tof,
+          ];
+          const lsB = proj(leadP);
+          if (lsB) {
+            ctx.save();
+            ctx.strokeStyle = colB;
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.moveTo(scB[0], scB[1]); ctx.lineTo(lsB[0], lsB[1]); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath(); ctx.arc(lsB[0], lsB[1], 9, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(lsB[0], lsB[1], 2, 0, Math.PI * 2); ctx.fillStyle = colB; ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+    }
+  }
   ctx.restore();
 }
 
@@ -5134,11 +5182,17 @@ function drawMpBaseAaHud(ctx, W) {
     const ent = item.ent;
     const sc = proj(ent.pos);
     if (!sc) continue;
-    const isLocked = (!isCiws && aa.lockTgt === ent);
-    const col = item.isKinzhal ? '#ff3878' : (item.isMsl ? '#ff9f43' : (isLocked ? '#ffd166' : '#ff5a5a'));
-    const r = item.isKinzhal ? 15 : (item.isMsl ? 11 : 13);
+    const isLocked = (!isCiws && !item.noSamLock && aa.lockTgt === ent);
+    const col = item.isNukeBomb
+      ? '#ff2a6d'
+      : item.isKinzhal
+        ? '#ff3878'
+        : item.isGuidedBomb
+          ? '#facc15'
+          : (item.isMsl ? '#ff9f43' : (isLocked ? '#ffd166' : '#ff5a5a'));
+    const r = (item.isNukeBomb || item.isKinzhal) ? 15 : ((item.isMsl || item.isGuidedBomb) ? 11 : 13);
     ctx.strokeStyle = col;
-    ctx.lineWidth = isLocked ? 2.2 : 1.5;
+    ctx.lineWidth = (isLocked || item.isNukeBomb) ? 2.2 : 1.5;
     if (isLocked) {
       ctx.strokeRect(sc[0] - r - 4, sc[1] - r - 4, (r + 4) * 2, (r + 4) * 2);
       txt(ctx, `LOCK · ${sam.short}`, sc[0], sc[1] - r - 10, '#ffd166', 'center', 10);
@@ -5147,13 +5201,20 @@ function drawMpBaseAaHud(ctx, W) {
       ctx.moveTo(sc[0], sc[1] - r); ctx.lineTo(sc[0] + r, sc[1]);
       ctx.lineTo(sc[0], sc[1] + r); ctx.lineTo(sc[0] - r, sc[1]);
       ctx.closePath(); ctx.stroke();
+      if (!isCiws && item.isGuidedBomb) {
+        txt(ctx, '수동요격 전용 (SAM 불가)', sc[0], sc[1] - r - 9, col, 'center', 9);
+      }
     }
-    const label = item.isKinzhal
-      ? `⚡ KINZHAL ${(item.d / 1000).toFixed(1)}km`
-      : `${item.isMsl ? (ent.name || 'MSL') : (ent.callsign || ent.name || 'HOSTILE')} ${(item.d / 1000).toFixed(1)}km`;
+    const label = item.isNukeBomb
+      ? `☢ NUKE ${(item.d / 1000).toFixed(1)}km`
+      : item.isKinzhal
+        ? `⚡ KINZHAL ${(item.d / 1000).toFixed(1)}km`
+        : item.isGuidedBomb
+          ? `💣 ${ent.name || '유도폭탄'} ${(item.d / 1000).toFixed(1)}km`
+          : `${item.isMsl ? (ent.name || 'MSL') : (ent.callsign || ent.name || 'HOSTILE')} ${(item.d / 1000).toFixed(1)}km`;
     txt(ctx, label, sc[0], sc[1] + r + 13, col, 'center', 9.5);
 
-    // CIWS 모드: 표적이 CIWS 최대 사거리 이내로 진입했을 때부터만 예측 리드 조준원 점등!
+    // CIWS 모드: 표적(미사일·유도폭탄·적기)이 CIWS 최대 사거리 이내로 진입했을 때부터 예측 리드 조준원 점등!
     if (isCiws && item.d <= ciws.range) {
       const vel = ent.vel || [0, 0, 0];
       const tof = item.d / Math.max(200, ciws.muzzle);
@@ -5165,7 +5226,7 @@ function drawMpBaseAaHud(ctx, W) {
       const ls = proj(leadPos);
       if (ls) {
         ctx.save();
-        ctx.strokeStyle = item.isMsl ? '#ffeb3b' : '#4df0c0';
+        ctx.strokeStyle = item.isNukeBomb ? '#ff2a6d' : ((item.isMsl || item.isGuidedBomb) ? '#ffeb3b' : '#4df0c0');
         ctx.lineWidth = 1.6;
         ctx.setLineDash([4, 3]);
         ctx.beginPath(); ctx.moveTo(sc[0], sc[1]); ctx.lineTo(ls[0], ls[1]); ctx.stroke();

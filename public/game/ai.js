@@ -5487,7 +5487,11 @@ function stepSamMissile(W, s, dt) {
           }
           W.fx.push({ type: 'boom', pos: orig.pos.slice(), t: 0, big: isKinzhalTgt });
           const prefix = s.isBaseSam ? '기지 특수 방공망' : '함대공 미사일';
-          if (s.isBaseSam && s.friendly && typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') window.mpRecordTelemetryEvent('baseAaIntercept', 1);
+          if (s.isBaseSam && s.friendly && typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') {
+            const refP = s.sitePos || (W.mpBaseAa && W.mpBaseAa.pos) || W.player.pos;
+            const dInt = refP ? V.dist(refP, orig.pos) : 9999;
+            window.mpRecordTelemetryEvent('intercept', { method: 'SAM', distM: dInt, isNuke: false });
+          }
           msg(W, `${orig.name || '미사일'}이(가) ${prefix}(${w.name})에 요격되었습니다!`, 3);
         }
       } else if (s.isBaseSam) {
@@ -5506,7 +5510,13 @@ function stepSamMissile(W, s, dt) {
       if (orig.mpId && typeof mpSendHit === 'function') {
         mpSendHit(orig.mpId, dmg, w.name + ' (기지 방공)', null);
       } else {
+        const wasAlive = orig.alive;
         hurt(W, orig, dmg, w.name + ' (기지 방공)', { by: 'player', type: 'sam' }, p0, s.vel);
+        if (wasAlive && !orig.alive && s.isBaseSam && typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') {
+          const refP = s.sitePos || (W.mpBaseAa && W.mpBaseAa.pos) || W.player.pos;
+          const dInt = refP ? V.dist(refP, orig.pos) : 9999;
+          window.mpRecordTelemetryEvent('intercept', { method: 'SAM', distM: dInt, isNuke: false });
+        }
       }
       if (typeof call === 'function') call(W, `${w.name} SPLASH HIT`, '#4af');
       return;

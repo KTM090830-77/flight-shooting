@@ -1428,6 +1428,92 @@
           }
         } else if (msg.kind === 'cm' && typeof dropCM === 'function') {
           dropCM(W, shooter, 2);
+        } else if (msg.kind === 'sdb' || msg.kind === 'bomb') {
+          const pos0 = Array.isArray(msg.origin) ? msg.origin.slice() : shooter.pos.slice();
+          const vel0 = Array.isArray(msg.vel) ? msg.vel.slice() : shooter.vel.slice();
+          const tgt0 = Array.isArray(msg.target) ? msg.target.slice() : null;
+          const bId = msg.bombId || msg.eventId || null;
+          if (msg.kind === 'sdb') {
+            if (!W.sdbs) W.sdbs = [];
+            const sMap = {
+              b61_13: typeof B61_13 !== 'undefined' ? B61_13 : null,
+              gbu31: typeof GBU31 !== 'undefined' ? GBU31 : null,
+              gbu32: typeof GBU32 !== 'undefined' ? GBU32 : null,
+              aasm: typeof AASM !== 'undefined' ? AASM : null,
+              umpk500: typeof UMPK500 !== 'undefined' ? UMPK500 : null,
+              umpk1500: typeof UMPK1500 !== 'undefined' ? UMPK1500 : null,
+              ls6: typeof LS6 !== 'undefined' ? LS6 : null,
+              kggb: typeof KGGB !== 'undefined' ? KGGB : null,
+              jsow: typeof JSOW !== 'undefined' ? JSOW : null,
+              spear3: typeof SPEAR3 !== 'undefined' ? SPEAR3 : null,
+            };
+            const S = sMap[msg.wpnKey] || (typeof SDB !== 'undefined' ? SDB : { name: msg.wpnKey || 'SDB', hp: 65, hitRadius: 3.5 });
+            W.sdbs.push({
+              id: Date.now() + Math.random(),
+              mpBombId: bId,
+              _fromRemote: true,
+              type: msg.wpnKey || 'sdb',
+              name: S.name || msg.wpnKey || '유도폭탄',
+              spec: S,
+              owner: shooter,
+              isNuke: !!msg.isNuke || msg.wpnKey === 'b61_13',
+              isGuidedBomb: true,
+              hp: S.hp || 65,
+              hpMax: S.hp || 65,
+              radius: msg.isNuke ? 5.2 : 3.5,
+              hitRadius: S.hitRadius || 3.5,
+              pos: pos0,
+              vel: vel0,
+              target: tgt0 || [pos0[0], 0, pos0[2]],
+              wingsOpen: true,
+              phase: 'GLIDE',
+              t: 0,
+              alive: true,
+              trail: [],
+            });
+          } else {
+            if (!W.bombs) W.bombs = [];
+            const Bspec = (typeof BOMB !== 'undefined' && BOMB[msg.wpnKey]) ? BOMB[msg.wpnKey] : null;
+            W.bombs.push({
+              id: Date.now() + Math.random(),
+              mpBombId: bId,
+              _fromRemote: true,
+              type: msg.wpnKey || 'gbu31',
+              name: (Bspec && Bspec.name) || msg.wpnKey || '유도폭탄',
+              owner: shooter,
+              isNuke: !!msg.isNuke || msg.wpnKey === 'b61',
+              isGuidedBomb: true,
+              hp: 65,
+              hpMax: 65,
+              hitRadius: 3.5,
+              pos: pos0,
+              vel: vel0,
+              target: tgt0,
+              t: 0,
+              alive: true,
+              trail: [],
+            });
+          }
+        }
+        break;
+      }
+
+      case 'weapon:intercepted': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer || !msg.bombId) return;
+        const pools = [W.sdbs, W.bombs];
+        for (const pool of pools) {
+          for (const b of (pool || [])) {
+            if (b && b.alive && b.mpBombId === msg.bombId) {
+              b.alive = false;
+              if (W.fx) W.fx.push({ type: 'boom', pos: b.pos.slice(), t: 0, big: !!msg.isNuke });
+              if (typeof window.msg === 'function') {
+                window.msg(W, msg.isNuke
+                  ? `☢ [SDI] ${msg.interceptorCallsign || '방공망'}이(가) 낙하 중인 핵폭탄(${msg.weaponName || 'B61'})을 공중 요격했습니다!`
+                  : `🛡 ${msg.interceptorCallsign || '방공망'}이(가) 유도폭탄(${msg.weaponName || '유도폭탄'})을 요격했습니다!`, 3.2);
+              }
+            }
+          }
         }
         break;
       }
@@ -1704,6 +1790,19 @@
           W.kills = (W.kills || 0) + 1;
           const pts = (W.mpMode === 'CAPITAL_CONQUEST' && msg.isBotVictim) ? 80 : 100;
           if (typeof call === 'function') call(W, `SPLASH ${msg.victimCallsign}! (+${pts} PT)`, '#7dff8a');
+          if (typeof window.mpRecordTelemetryEvent === 'function') {
+            const wStr = String(msg.weapon || '');
+            const recV = W.mpPeers && W.mpPeers.get(msg.victimId);
+            const refP = (W.mpBaseAa && W.mpBaseAa.pos) ? W.mpBaseAa.pos : (W.player ? W.player.pos : null);
+            const dKill = (recV && recV.ent && refP) ? V.dist(refP, recV.ent.pos) : 9999;
+            if (wStr.includes('기지 방공')) {
+              window.mpRecordTelemetryEvent('intercept', { method: 'SAM', distM: dKill, isNuke: false });
+            } else if (/CIWS|Phalanx|Pantsir|H\/PJ-11/i.test(wStr)) {
+              window.mpRecordTelemetryEvent('intercept', { method: 'CIWS', distM: dKill, isNuke: false });
+            } else {
+              window.mpRecordTelemetryEvent('targetKill', 1);
+            }
+          }
         }
         break;
       }
@@ -2867,20 +2966,38 @@
     return { ok: true, reason: '' };
   }
 
-  function collectBaseAaTargets(W, maxRange) {
+  function collectBaseAaTargets(W, maxRange, opts) {
     const aa = ensureMpBaseAaState(W);
     if (!aa) return [];
+    const forSam = !!(opts && opts.forSam);
     const pos = aa.pos;
     const out = [];
-    // 1) 적 접근 미사일 (킨잘 최우선, 대함/순항/ARM/SDB 등)
-    const mslPools = [W.kh47s, W.ashms, W.kh31ps, W.kh69s, W.sdbs, W.agms, W.kh59s, W.kh29s];
+    // 1) 적 접근 미사일 (킨잘 최우선, 대함/순항/ARM/AGM 등 — 유도폭탄은 SAM 락온 불가!)
+    const mslPools = [W.kh47s, W.ashms, W.kh31ps, W.kh69s, W.agms, W.kh59s, W.kh29s];
     for (const pool of mslPools) {
       for (const m of (pool || [])) {
         if (!m || !m.alive) continue;
         if (m.owner && m.owner.team && m.owner.team === W.mpTeam) continue;
         if (m.owner === W.player) continue;
         const d = V.dist(pos, m.pos);
-        if (d <= maxRange) out.push({ ent: m, d, isMsl: true, isKinzhal: m.type === 'kh47' });
+        if (d <= maxRange) out.push({ ent: m, d, isMsl: true, isGuidedBomb: false, isNukeBomb: false, isKinzhal: m.type === 'kh47', noSamLock: false });
+      }
+    }
+    // 1.5) 적 유도 폭탄 (SDB/JDAM/KAB/MOP/B61 핵폭탄 등 — 대공미사일 락온 불가, 수동 조준 + 리드각 표시 전용, 무유도 폭탄 제외)
+    if (!forSam) {
+      const guidedPools = [W.sdbs, W.bombs];
+      for (const pool of guidedPools) {
+        for (const bm of (pool || [])) {
+          if (!bm || !bm.alive) continue;
+          if (pool === W.bombs && (typeof isGuidedBombObj !== 'function' || !isGuidedBombObj(bm))) continue;
+          if (bm.owner && bm.owner.team && bm.owner.team === W.mpTeam) continue;
+          if (bm.owner === W.player) continue;
+          const d = V.dist(pos, bm.pos);
+          if (d <= maxRange) {
+            const isNuke = (typeof isNukeBombObj === 'function') ? isNukeBombObj(bm) : !!(bm.isNuke || bm.type === 'b61' || bm.type === 'b61_13');
+            out.push({ ent: bm, d, isMsl: false, isGuidedBomb: true, isNukeBomb: isNuke, isKinzhal: false, noSamLock: true });
+          }
+        }
       }
     }
     // 2) 적 항공기 (AI 봇 + 적 유저)
@@ -2888,18 +3005,20 @@
       if (!e || !e.alive) continue;
       if (e.mpBotTeam && e.mpBotTeam === W.mpTeam) continue;
       const d = V.dist(pos, e.pos);
-      if (d <= maxRange) out.push({ ent: e, d, isMsl: false, isKinzhal: false });
+      if (d <= maxRange) out.push({ ent: e, d, isMsl: false, isGuidedBomb: false, isNukeBomb: false, isKinzhal: false, noSamLock: false });
     }
     if (W.mpPeers) {
       for (const r of W.mpPeers.values()) {
         if (!r || !r.alive || !r.hostile) continue;
         const d = V.dist(pos, r.pos);
-        if (d <= maxRange) out.push({ ent: r, d, isMsl: false, isKinzhal: false });
+        if (d <= maxRange) out.push({ ent: r, d, isMsl: false, isGuidedBomb: false, isNukeBomb: false, isKinzhal: false, noSamLock: false });
       }
     }
     out.sort((a, b) => {
+      if (a.isNukeBomb !== b.isNukeBomb) return a.isNukeBomb ? -1 : 1;
       if (a.isKinzhal !== b.isKinzhal) return a.isKinzhal ? -1 : 1;
       if (a.isMsl !== b.isMsl) return a.isMsl ? -1 : 1;
+      if (a.isGuidedBomb !== b.isGuidedBomb) return a.isGuidedBomb ? -1 : 1;
       return a.d - b.d;
     });
     return out;
@@ -3025,7 +3144,7 @@
     const W = getActiveWorld();
     const aa = W && W.mpBaseAa;
     if (!aa || !aa.active) return;
-    const list = collectBaseAaTargets(W, aa.spec.sam.range);
+    const list = collectBaseAaTargets(W, aa.spec.sam.range, { forSam: true });
     if (!list.length) { aa.lockTgt = null; return; }
     const curIdx = list.findIndex((x) => x.ent === aa.lockTgt);
     aa.lockTgt = list[(curIdx + 1) % list.length].ent;
@@ -3043,7 +3162,7 @@
     }
     if (aa.samFireCd > 0) return;
     if (!aa.lockTgt || !aa.lockTgt.alive || V.dist(aa.pos, aa.lockTgt.pos) > sam.range) {
-      const list = collectBaseAaTargets(W, sam.range);
+      const list = collectBaseAaTargets(W, sam.range, { forSam: true });
       aa.lockTgt = list.length ? list[0].ent : null;
     }
     if (!aa.lockTgt) {
@@ -3069,9 +3188,9 @@
       return;
     }
     if (aa.shortSamFireCd > 0) return;
-    // 조준선 근처 표적 우선 선택
+    // 조준선 근처 표적 우선 선택 (유도폭탄은 대공미사일 락온 불가)
     const lookDir = [Math.sin(aa.yaw) * Math.cos(aa.pitch), Math.sin(aa.pitch), Math.cos(aa.yaw) * Math.cos(aa.pitch)];
-    const list = collectBaseAaTargets(W, sSam.range);
+    const list = collectBaseAaTargets(W, sSam.range, { forSam: true });
     let best = null, bestScore = 999;
     for (const item of list) {
       const toTgt = V.norm(V.sub(item.ent.pos, aa.pos));
@@ -3193,7 +3312,7 @@
           aa.lockTgt = null;
         }
         if (!aa.lockTgt) {
-          const list = collectBaseAaTargets(W, sam.range);
+          const list = collectBaseAaTargets(W, sam.range, { forSam: true });
           if (list.length) aa.lockTgt = list[0].ent;
         }
         // 킨잘(Kh-47M2) 자동 요격(ABM)
@@ -3253,6 +3372,12 @@
         silentFlightSec: 0,
         awacsResupplied: 0,
         awacsEsmSec: 0,
+        clutch: false,
+        goalkeeper: false,
+        directHit: false,
+        unsaturated: false,
+        sdi: false,
+        _killTimestamps: [],
         _prevHp: null,
         _trackedThreatMsls: new Set(),
         _lastSyncT: 0,
@@ -3261,16 +3386,47 @@
     return W.mpTelemetry;
   }
 
+  function recordMultiKillWindow(tel, nowSec) {
+    if (!tel) return;
+    if (!Array.isArray(tel._killTimestamps)) tel._killTimestamps = [];
+    const t = Number.isFinite(nowSec) ? nowSec : (performance.now() / 1000);
+    tel._killTimestamps.push(t);
+    while (tel._killTimestamps.length && tel._killTimestamps[0] < t - 10.0) {
+      tel._killTimestamps.shift();
+    }
+    if (tel._killTimestamps.length >= 3) {
+      tel.unsaturated = true;
+    }
+  }
+
   window.mpRecordTelemetryEvent = function (kind, amount) {
     const W = getActiveWorld();
     if (!W || !W.isMultiplayer) return;
     const tel = ensureMpTelemetry(W);
     if (!tel) return;
+    const nowSec = (typeof W.t === 'number') ? W.t : (performance.now() / 1000);
+    if (kind === 'intercept') {
+      const info = (amount && typeof amount === 'object') ? amount : { method: 'CIWS', distM: 9999, isNuke: false };
+      tel.baseAaIntercepts += 1;
+      if (info.distM > 0 && info.distM <= 1000) tel.clutch = true;
+      if (info.method === 'CIWS') tel.goalkeeper = true;
+      else if (info.method === 'SAM') tel.directHit = true;
+      if (info.isNuke) tel.sdi = true;
+      recordMultiKillWindow(tel, nowSec);
+      return;
+    }
+    if (kind === 'targetKill') {
+      recordMultiKillWindow(tel, nowSec);
+      return;
+    }
     const v = Number(amount) || 1;
     if (kind === 'seadKill') tel.seadKills += v;
     else if (kind === 'gunDmg') tel.gunDmg += v;
     else if (kind === 'baseDmg') tel.baseDmg += v;
-    else if (kind === 'baseAaIntercept') tel.baseAaIntercepts += v;
+    else if (kind === 'baseAaIntercept') {
+      tel.baseAaIntercepts += v;
+      recordMultiKillWindow(tel, nowSec);
+    }
     else if (kind === 'dfmCounter') tel.dfmCounters += v;
     else if (kind === 'fcsBreak') tel.fcsBreaks += v;
     else if (kind === 'wingBreak') tel.wingBreaks += v;
@@ -3438,6 +3594,11 @@
         awacsResupplied: tel.awacsResupplied,
         awacsEsmSec: +tel.awacsEsmSec.toFixed(1),
         isAwacs: !!W.mpIsAwacs,
+        clutch: !!tel.clutch,
+        goalkeeper: !!tel.goalkeeper,
+        directHit: !!tel.directHit,
+        unsaturated: !!tel.unsaturated,
+        sdi: !!tel.sdi,
       });
     }
   }
@@ -3496,7 +3657,6 @@
       { id: 'weasel',    icon: '🦅', title: '와일드 위즐',  col: '#facc15', desc: '대레이더 무장·폭탄으로 적 방공 최다 파괴', mode: 'max', min: 1,  get: (r) => r.seadKills,        fmt: (v) => `${v}기 파괴` },
       { id: 'counter',   icon: '🔥', title: '반격의 달인',  col: '#f472b6', desc: 'DFM 반격 기동을 가장 많이 성공했다',       mode: 'max', min: 1,  get: (r) => r.dfmCounters,      fmt: (v) => `${v}회 성공` },
       { id: 'gunsling',  icon: '🔫', title: '건슬링어',     col: '#fbbf24', desc: '기총 화력으로 가장 많은 피해를 입혔다',    mode: 'max', min: 20, get: (r) => r.gunDmg,           fmt: (v) => `기총 ${Math.round(v)} 피해` },
-      { id: 'shield',    icon: '🛡', title: '강철 방패',    col: '#38bdf8', desc: 'AWACS 기지 대공으로 최다 요격했다',        mode: 'max', min: 1,  get: (r) => r.baseAaIntercepts, fmt: (v) => `${v}기 요격` },
       { id: 'shotgun',   icon: '💥', title: '산탄사수',     col: '#fb923c', desc: '매치 내 최단거리 미사일 격추',             mode: 'min', min: 1,  eligible: (r) => r.minMslKillDistM > 0, get: (r) => r.minMslKillDistM, fmt: (v) => `${Math.round(v).toLocaleString()}m` },
       { id: 'sniper',    icon: '🎯', title: '스나이퍼',     col: '#38bdf8', desc: '매치 내 최장거리 미사일 격추',             mode: 'max', min: 1,  eligible: (r) => r.maxMslKillDistM > 0, get: (r) => r.maxMslKillDistM, fmt: (v) => `${(v / 1000).toFixed(1)}km` },
       { id: 'luddite',   icon: '🖥', title: '러다이트',     col: '#a78bfa', desc: '적기의 FCS를 가장 많이 파괴했다',          mode: 'max', min: 1,  get: (r) => r.fcsBreaks,        fmt: (v) => `FCS ${v}기 파괴` },
@@ -3511,9 +3671,16 @@
     ];
 
     const earned = [];
-    // 클러치·마일스톤 7종 뱃지 (횟수 비교 없이 달성자 전원/최초·최후 달성자에게 직접 지급)
+    // 클러치·마일스톤 13종 뱃지 (횟수 비교 없이 달성자 전원/최초·최후 달성자에게 직접 지급)
     const myBoardRow = board.find((r) => r.id === myPeerId);
-    const mb = (myBoardRow && myBoardRow.badges) || {};
+    const mb = Object.assign({}, (myBoardRow && myBoardRow.badges) || {});
+    if (localTel) {
+      if (localTel.clutch) mb.clutch = true;
+      if (localTel.goalkeeper) mb.goalkeeper = true;
+      if (localTel.directHit) mb.directHit = true;
+      if (localTel.unsaturated) mb.unsaturated = true;
+      if (localTel.sdi) mb.sdi = true;
+    }
     if (mb.defcon1) {
       earned.push({ icon: '🚨', title: '데프콘 1', col: '#ff2a4b', desc: '선제 핵공격을 성공했다', stat: 'FIRST STRIKE' });
     } else if (mb.mad) {
@@ -3521,10 +3688,16 @@
     } else if (mb.doomsday) {
       earned.push({ icon: '☢', title: '파멸의 날', col: '#ff3b3b', desc: '핵폭격을 성공했다', stat: '핵 투하 성공' });
     }
-    if (mb.grandReversal) earned.push({ icon: '🦅', title: '대역전',      col: '#ffd24a', desc: 'BM-335 린드부름 단일 소티로 적 기지 HP 60% 이상을 깎고 파괴했다', stat: 'LINDWURM 역전승' });
-    if (mb.denuke)        earned.push({ icon: '🕊', title: '비핵화',      col: '#38f2ff', desc: '핵폭격 시도 적기를 투하 전 격추했다',                             stat: '핵 타격 저지' });
-    if (mb.firstBlood)    earned.push({ icon: '⚡', title: '선제 타격',   col: '#ffd24a', desc: '매치에서 최초로 적을 격추했다',                                   stat: 'FIRST BLOOD' });
-    if (mb.lastStrike)    earned.push({ icon: '🏛', title: '최후의 일격', col: '#ff9f43', desc: '적 기지를 마지막으로 타격하여 파괴했다',                          stat: '기지 파괴 막타' });
+    if (mb.sdi)           earned.push({ icon: '🛰', title: '전략방위구상(SDI)', col: '#00f5ff', desc: '투하된 핵폭탄 자체를 공중에서 요격했다',                         stat: '핵탄두 직접 요격' });
+    if (mb.giantSlayer)   earned.push({ icon: '🗡', title: '거조 파괴',         col: '#f59e0b', desc: 'BM-335 린드부름을 격추했다',                                     stat: 'LINDWURM 격추' });
+    if (mb.grandReversal) earned.push({ icon: '🦅', title: '대역전',            col: '#ffd24a', desc: 'BM-335 린드부름 단일 소티로 적 기지 HP 60% 이상을 깎고 파괴했다', stat: 'LINDWURM 역전승' });
+    if (mb.denuke)        earned.push({ icon: '🕊', title: '비핵화',            col: '#38f2ff', desc: '핵폭격 시도 적기를 투하 전 격추했다',                             stat: '핵 타격 저지' });
+    if (mb.unsaturated)   earned.push({ icon: '⛈', title: '불포화 공격',       col: '#a78bfa', desc: '10초 이내에 3기 이상의 목표를 격추했다',                          stat: '10초 내 3+ 격추' });
+    if (mb.clutch)        earned.push({ icon: '⏱', title: '클러치',            col: '#fb7185', desc: '1km 이내로 접근한 물체를 요격했다',                               stat: '1km 이내 근접 요격' });
+    if (mb.goalkeeper)    earned.push({ icon: '🧤', title: '골키퍼',            col: '#4df0c0', desc: 'CIWS를 사용해 접근 목표를 요격했다',                              stat: 'CIWS 요격 성공' });
+    if (mb.directHit)     earned.push({ icon: '🎯', title: '직격',              col: '#38bdf8', desc: '대공미사일을 사용해 접근 목표를 요격했다',                        stat: 'SAM 요격 성공' });
+    if (mb.firstBlood)    earned.push({ icon: '⚡', title: '선제 타격',         col: '#ffd24a', desc: '매치에서 최초로 적을 격추했다',                                   stat: 'FIRST BLOOD' });
+    if (mb.lastStrike)    earned.push({ icon: '🏛', title: '최후의 일격',       col: '#ff9f43', desc: '적 기지를 마지막으로 타격하여 파괴했다',                          stat: '기지 파괴 막타' });
 
     for (const d of defs) {
       const elig = d.eligible ? rows.filter(d.eligible) : rows;
@@ -3601,6 +3774,15 @@
         type: 'weapon:fire',
         eventId: `${MP_STATE.peerId}_w_${MP_STATE.eventSeq}`,
       }, payload));
+    },
+    sendWeaponIntercepted(bombId, isNuke, weaponName) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return;
+      sendWs({
+        type: 'weapon:intercepted',
+        bombId: String(bombId || '').slice(0, 80),
+        isNuke: !!isNuke,
+        weaponName: String(weaponName || '유도폭탄').slice(0, 48),
+      });
     },
     sendDfmCounter(pursuerId, maneuverName) {
       const W = getActiveWorld();

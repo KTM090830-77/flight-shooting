@@ -1886,6 +1886,24 @@ function consumeAsmSpeedBoost(W) {
   }
 }
 
+// 유도 폭탄 판별 (유도폭탄은 수동 조준으로만 요격 가능 · 대공미사일 락온 불가 · 무유도 폭탄은 요격 불가)
+const GUIDED_BOMB_TYPES = new Set([
+  'kab500', 'gbu31', 'gbu32', 'gbu57', 'b61', 'b61_13', 'cbu105', 'pbk500u',
+  'sdb', 'aasm', 'umpk500', 'umpk1500', 'ls6', 'kggb', 'jsow', 'spear3',
+]);
+function isGuidedBombObj(b) {
+  if (!b || !b.alive) return false;
+  if (b.isGuidedBomb) return true;
+  if (b.spec && (b.spec.isNukeGlide || b.spec.wcmd || b.spec.glideLift)) return true;
+  if (b.type && GUIDED_BOMB_TYPES.has(b.type)) return true;
+  if (typeof BOMB !== 'undefined' && b.type && BOMB[b.type] && BOMB[b.type].wcmd) return true;
+  return false;
+}
+function isNukeBombObj(b) {
+  if (!b) return false;
+  return !!(b.isNuke || b.type === 'b61' || b.type === 'b61_13' || (b.spec && b.spec.isNukeGlide));
+}
+
 function dropBomb(W, opts) {
   const P = W.player; if (!P.alive) return false;
   if (!P.bombType || (P.st.bomb || 0) <= 0) { msg(W, '폭탄 없음', 1.5); return false; }
@@ -1988,7 +2006,21 @@ function dropBomb(W, opts) {
     : null;
   const bPos = bMnt ? bMnt.pos : s.pos;
   const bVel = bMnt ? V.add(s.vel, bMnt.ejectVel || [0, 0, 0]) : s.vel;
-  W.bombs.push({ id: ++_id, type: P.bombType, pos: bPos, vel: bVel, mountType: bMnt ? bMnt.mountType : 'underwing', stationId: bMnt ? bMnt.stationId : null, t: 0, alive: true, trail: [], target: wcmdTarget, fromCcrp: !!(opts && opts.ccrpSalvoTotal) });
+  const bombObj = { id: ++_id, type: P.bombType, name: Bspec ? Bspec.name : P.bombType, pos: bPos, vel: bVel, mountType: bMnt ? bMnt.mountType : 'underwing', stationId: bMnt ? bMnt.stationId : null, owner: P, hp: 65, hpMax: 65, hitRadius: 3.4, t: 0, alive: true, trail: [], target: wcmdTarget, fromCcrp: !!(opts && opts.ccrpSalvoTotal) };
+  W.bombs.push(bombObj);
+  if (W.isMultiplayer && isGuidedBombObj(bombObj) && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
+    const mpBombId = `bmb_${bombObj.id}_${Math.round((W.t || 0) * 1000)}`;
+    bombObj.mpBombId = mpBombId;
+    window.MP_NET.sendWeaponFire({
+      kind: 'bomb',
+      wpnKey: P.bombType,
+      origin: bPos.slice(),
+      vel: bVel.slice(),
+      target: wcmdTarget ? wcmdTarget.slice() : null,
+      bombId: mpBombId,
+      isNuke: isNukeBombObj(bombObj),
+    });
+  }
   P.st.bomb--; P.bombArms.shift(); P.bombSide = -P.bombSide; W.stats.bombs = (W.stats.bombs || 0) + 1;
   if (vaBomb && vaBomb[P.bombType] > 0) vaBomb[P.bombType]--;
   if (typeof applyStoreReleaseRollImpulse === 'function' && Bspec) {
@@ -2679,13 +2711,27 @@ function launchSingleSdb(W, P, tgtPt, tgtEntity, idxOffset) {
   const initBoost = isPowered ? V.mul(P.f, 35) : [0, 0, 0];
   const vel = V.add(V.add(V.add(P.vel.slice(), initBoost), sMnt ? (sMnt.ejectVel || [0, 0, 0]) : [0, 0, 0]), [side * (1.0 + (bayIdx % 3) * 0.4), isPowered ? -0.8 : (-2.0 - (bayIdx % 3) * 0.5), 0]);
   if (!W.sdbs) W.sdbs = [];
-  W.sdbs.push({
+  const sdbObj = {
     id: ++_id, type: bombType, name: S.name, spec: S, owner: P,
     hp: S.hp, hpMax: S.hp, radius: P.hasB61_13 ? 5.2 : P.hasGbu31 ? 4.5 : 3, hitRadius: S.hitRadius,
     pos, vel, mountType: sMnt ? sMnt.mountType : 'underwing', stationId: sMnt ? sMnt.stationId : null,
     target: tgtPt.slice(), targetEntity: tgtEntity || null,
     wingsOpen: false, rocketBoosting: isPowered, phase: 'DEPLOY', t: 0, alive: true, trail: []
-  });
+  };
+  W.sdbs.push(sdbObj);
+  if (W.isMultiplayer && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
+    const mpBombId = `sdb_${sdbObj.id}_${Math.round((W.t || 0) * 1000)}`;
+    sdbObj.mpBombId = mpBombId;
+    window.MP_NET.sendWeaponFire({
+      kind: 'sdb',
+      wpnKey: bombType,
+      origin: pos.slice(),
+      vel: vel.slice(),
+      target: tgtPt.slice(),
+      bombId: mpBombId,
+      isNuke: isNukeBombObj(sdbObj),
+    });
+  }
   P.st.sdb--;
   if (P.variantAmmo && P.variantAmmo.glide && P.variantAmmo.glide[glideKey] > 0) P.variantAmmo.glide[glideKey]--;
   if (relGlide && relGlide.zone === 'external' && S && S.lb >= 400 && typeof applyStoreReleaseRollImpulse === 'function') {
@@ -4937,21 +4983,40 @@ function stepBullet(W, b, dt) {
       }
     }
   }
-  // 아군 AWACS 기지 CIWS 탄막: 접근 중인 적 공대지·대함·순항·활강탄 직접 요격!
-  if (b.side === 0 && b.isFriendlyBaseCiws) {
-    const fPool = [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.sdbs || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || [])];
+  // 아군 AWACS 기지 CIWS 탄막 및 플레이어 수동 기총: 접근 중인 적 미사일 + 유도 폭탄 직접 요격! (무유도 폭탄은 요격 불가)
+  if (b.side === 0) {
+    const guidedBombs = (W.bombs || []).filter((bm) => bm && bm.alive && isGuidedBombObj(bm));
+    const fPool = b.isFriendlyBaseCiws
+      ? [...(W.kh47s || []), ...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.sdbs || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || []), ...guidedBombs]
+      : [...(W.sdbs || []), ...guidedBombs];
     for (const m of fPool) {
       if (!m || !m.alive) continue;
       if (m.owner === W.player || (m.owner && m.owner.team && m.owner.team === W.mpTeam)) continue;
-      const d0 = V.sub(V.madd(m.pos, m.vel, -dt), p0), sc = segClosest(d0, V.sub(m.vel, b.vel), dt);
-      if (sc.dist < (m.hitRadius || 2.5) + 5.0) {
+      const d0 = V.sub(V.madd(m.pos, m.vel || [0, 0, 0], -dt), p0), sc = segClosest(d0, V.sub(m.vel || [0, 0, 0], b.vel), dt);
+      if (sc.dist < (m.hitRadius || 2.8) + (b.isFriendlyBaseCiws ? 5.2 : 4.0)) {
         b.alive = false;
-        m.hp = (m.hp == null ? 95 : m.hp) - (b.mslDmg || b.dmg || 35);
+        m.hp = (m.hp == null ? 75 : m.hp) - (b.mslDmg || b.dmg || 35);
         if (m.hp <= 0) {
           m.alive = false;
-          W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
-          if (typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') window.mpRecordTelemetryEvent('baseAaIntercept', 1);
-          msg(W, `🛡 기지 CIWS(${b.src || 'CIWS'})가 ${m.name || '접근 미사일'}을(를) 격추했습니다!`, 2.5);
+          const isNuke = isNukeBombObj(m);
+          W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0, big: isNuke || m.type === 'kh47' });
+          const refPos = (b.isFriendlyBaseCiws && W.mpBaseAa && W.mpBaseAa.pos) ? W.mpBaseAa.pos : (W.player ? W.player.pos : p0);
+          const dInt = V.dist(refPos, m.pos);
+          if (typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') {
+            window.mpRecordTelemetryEvent('intercept', {
+              method: b.isFriendlyBaseCiws ? 'CIWS' : 'GUN',
+              distM: dInt,
+              isNuke,
+            });
+          }
+          if (m.mpBombId && typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.sendWeaponIntercepted === 'function') {
+            window.MP_NET.sendWeaponIntercepted(m.mpBombId, isNuke, m.name || m.type || '유도폭탄');
+          }
+          if (isNuke) {
+            msg(W, `☢ [SDI] ${b.isFriendlyBaseCiws ? `기지 CIWS(${b.src || 'CIWS'})` : '기총 수동 사격'}으로 낙하 중인 핵폭탄(${m.name || 'B61'})을 공중 요격했습니다!`, 4.0);
+          } else {
+            msg(W, `🛡 ${b.isFriendlyBaseCiws ? `기지 CIWS(${b.src || 'CIWS'})` : '수동 기총'}이(가) ${m.name || '유도무장'}을(를) 격추했습니다! (${Math.round(dInt)}m)`, 2.5);
+          }
         }
         return;
       }
