@@ -1248,6 +1248,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           score: Math.round(p.score),
           capPts: Math.round(p.capPts),
           baseDmg: Math.round(p.baseDmg || 0),
+          telemetry: p.telemetry || null,
         }))
         .sort((a, b) => b.score - a.score || b.kills - a.kills),
     });
@@ -3246,6 +3247,32 @@ function createMultiplayerEngine(engineOpts = {}) {
             pos: Array.isArray(msg.pos) ? msg.pos.slice(0, 3) : null,
             t: Date.now(),
           });
+          break;
+        }
+
+        case 'player:telemetry': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || !room.match) return;
+          const n = (v, maxV) => {
+            const x = Number(v);
+            return Number.isFinite(x) ? Math.max(-maxV, Math.min(maxV, x)) : 0;
+          };
+          peer.telemetry = {
+            flightSec: Math.max(0, n(msg.flightSec, 7200)),
+            avgAltM: Math.max(0, n(msg.avgAltM, 30000)),
+            stallSec: Math.max(0, n(msg.stallSec, 7200)),
+            missilesEvaded: Math.max(0, Math.round(n(msg.missilesEvaded, 999))),
+            radarCapSec: Math.max(0, n(msg.radarCapSec, 7200)),
+            dmgTaken: Math.max(0, Math.round(n(msg.dmgTaken, 999999))),
+            baseDmg: Math.max(0, Math.round(n(msg.baseDmg, 999999))),
+            ewNetSec: n(msg.ewNetSec, 36000),
+            ewEnemySec: Math.max(0, n(msg.ewEnemySec, 36000)),
+            ewFriendlySec: Math.max(0, n(msg.ewFriendlySec, 36000)),
+            seadKills: Math.max(0, Math.round(n(msg.seadKills, 999))),
+            dfmCounters: Math.max(0, Math.round(n(msg.dfmCounters, 999))),
+            gunDmg: Math.max(0, Math.round(n(msg.gunDmg, 999999))),
+            baseAaIntercepts: Math.max(0, Math.round(n(msg.baseAaIntercepts, 999))),
+          };
           break;
         }
 

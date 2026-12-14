@@ -5487,6 +5487,7 @@ function stepSamMissile(W, s, dt) {
           }
           W.fx.push({ type: 'boom', pos: orig.pos.slice(), t: 0, big: isKinzhalTgt });
           const prefix = s.isBaseSam ? '기지 특수 방공망' : '함대공 미사일';
+          if (s.isBaseSam && s.friendly && typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') window.mpRecordTelemetryEvent('baseAaIntercept', 1);
           msg(W, `${orig.name || '미사일'}이(가) ${prefix}(${w.name})에 요격되었습니다!`, 3);
         }
       } else if (s.isBaseSam) {

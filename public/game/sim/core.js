@@ -2112,6 +2112,22 @@ function checkAasWeaponDir(W, part, atkPos, atkVel) {
 
 function hurt(W, a, amt, src, cred, atkPos, atkVel) {
   if (!a.alive) return;
+  if (W && W.isMultiplayer && typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') {
+    const isFromPlayer = (cred && cred.by === 'player') || (!cred && a !== W.player && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
+    if (isFromPlayer && !a.friendly) {
+      if ((cred && cred.type === 'gun') || /기총|발칸|기관포|M61|GSh|GIAT|GAU|BK-27|ADEN|DEFA|NR-30|HGP|PLSL/i.test(String(src || ''))) {
+        window.mpRecordTelemetryEvent('gunDmg', amt);
+      }
+      if (a.mpBaseTeam && a.mpBaseTeam !== W.mpTeam) {
+        window.mpRecordTelemetryEvent('baseDmg', amt);
+      }
+      if ((a.kind === 'sam' || a.kind === 'radar' || a.kind === 'aag') && (a.hp - amt) <= 0) {
+        const isSeadOrBomb = (cred && ['arm', 'bomb', 'agm', 'sdb'].includes(cred.type))
+          || /Kh-31P|AARGM|HARM|Shrike|Martel|Kh-25MP|Mk 8|GBU|CBU|RBK|FAB|KAB|SDB|JSOW|MW-1|BL755|UMPK|폭탄|자탄/i.test(String(src || ''));
+        if (isSeadOrBomb) window.mpRecordTelemetryEvent('seadKill', 1);
+      }
+    }
+  }
   if (W && W.isMultiplayer && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
     if (a.isRemotePlayer) {
       if (cred && cred.by === 'player') {

@@ -4950,6 +4950,7 @@ function stepBullet(W, b, dt) {
         if (m.hp <= 0) {
           m.alive = false;
           W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
+          if (typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') window.mpRecordTelemetryEvent('baseAaIntercept', 1);
           msg(W, `🛡 기지 CIWS(${b.src || 'CIWS'})가 ${m.name || '접근 미사일'}을(를) 격추했습니다!`, 2.5);
         }
         return;

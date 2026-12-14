@@ -2073,10 +2073,11 @@
         }
       }
     }
-    // 4) 멀티플레이 공중급유기 랑데부·충돌·리스폰 + 레이더 사이트 활주로 재무장/재급유 + 공방전 AWACS 스킬/전개 + 기지 대공 스텝
+    // 4) 멀티플레이 공중급유기 랑데부·충돌·리스폰 + 레이더 사이트 활주로 재무장/재급유 + 공방전 AWACS 스킬/전개 + 기지 대공 + 뱃지 지표 스텝
     stepMpTankerAndRunway(W, dt);
     stepMpAwacs(W, dt);
     stepMpBaseAa(W, dt);
+    stepMpTelemetry(W, dt, now);
     if (Array.isArray(W.mpPings) && W.mpPings.length) {
       W.mpPings = W.mpPings.filter((pg) => pg.t > W.t);
     }
@@ -3214,6 +3215,219 @@
     }
   }
 
+  // =========================================================================
+  // 멀티플레이 전후 개인 전투 지표 추적 & 14종 뱃지 산출 엔진
+  // =========================================================================
+  function ensureMpTelemetry(W) {
+    if (!W) return null;
+    if (!W.mpTelemetry) {
+      W.mpTelemetry = {
+        flightSec: 0,
+        altSum: 0,
+        avgAltM: 0,
+        stallSec: 0,
+        missilesEvaded: 0,
+        radarCapSec: 0,
+        dmgTaken: 0,
+        baseDmg: 0,
+        ewEnemySec: 0,
+        ewFriendlySec: 0,
+        ewNetSec: 0,
+        seadKills: 0,
+        dfmCounters: 0,
+        gunDmg: 0,
+        baseAaIntercepts: 0,
+        _prevHp: null,
+        _trackedThreatMsls: new Set(),
+        _lastSyncT: 0,
+      };
+    }
+    return W.mpTelemetry;
+  }
+
+  window.mpRecordTelemetryEvent = function (kind, amount) {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer) return;
+    const tel = ensureMpTelemetry(W);
+    if (!tel) return;
+    const v = Number(amount) || 1;
+    if (kind === 'seadKill') tel.seadKills += v;
+    else if (kind === 'gunDmg') tel.gunDmg += v;
+    else if (kind === 'baseDmg') tel.baseDmg += v;
+    else if (kind === 'baseAaIntercept') tel.baseAaIntercepts += v;
+    else if (kind === 'dfmCounter') tel.dfmCounters += v;
+  };
+
+  function stepMpTelemetry(W, dt, now) {
+    if (!W || !W.isMultiplayer || W.over) return;
+    const P = W.player;
+    const tel = ensureMpTelemetry(W);
+    if (!tel || !P) return;
+
+    if (P.alive) {
+      tel.flightSec += dt;
+      tel.altSum += Math.max(0, P.pos[1] || 0) * dt;
+      tel.avgAltM = tel.altSum / Math.max(0.1, tel.flightSec);
+
+      // 실속(포스트 스톨) 시간 누적
+      const aStall = (P.ac && P.ac.aStall) || (24 * D2R);
+      if (P.stalled || Math.abs(P.aoa || 0) > aStall) {
+        tel.stallSec += dt;
+      }
+
+      // 피탄 피해 누적
+      if (tel._prevHp != null && P.hp < tel._prevHp) {
+        tel.dmgTaken += (tel._prevHp - P.hp);
+      }
+      tel._prevHp = P.hp;
+
+      // 컨퀘스트 레이더 사이트 점령 시간 누적
+      const cq = MP_STATE.room && MP_STATE.room.conquest;
+      if (cq && !cq.isNaval && cq.radarSite && Array.isArray(cq.radarSite.pos)) {
+        const rs = cq.radarSite;
+        const dRs = Math.hypot(P.pos[0] - rs.pos[0], P.pos[2] - rs.pos[2]);
+        if (dRs <= (rs.radius || 4200)) tel.radarCapSec += dt;
+      }
+
+      // 전파 통제관 지표: (적기 재밍 교란 초 [스팟 재밍 2배 · 동시 다표적 전부 가산]) - (아군 재밍 초)
+      const jamActive = !!(P.jamOn || P.aesaJamOn || (P.ewMode && P.ewMode !== 'OFF' && P.ewMode !== 'ESM' && (P.ac && (P.ac.hasJammer || P.ac.aesaJammer))));
+      if (jamActive) {
+        const isSpot = (P.ewMode === 'SPOT');
+        const jamR = (P.ac && P.ac.aesaJammer && P.ac.aesaJammer.range) ? P.ac.aesaJammer.range : 50000;
+        const enemyMul = isSpot ? 2.0 : 1.0;
+        // 적기(AI + 적 유저) 다표적 가산
+        for (const e of (W.escorts || [])) {
+          if (!e || !e.alive) continue;
+          if (e.mpBotTeam && e.mpBotTeam === W.mpTeam) continue;
+          if (V.dist(P.pos, e.pos) <= jamR) tel.ewEnemySec += dt * enemyMul;
+        }
+        if (W.mpPeers) {
+          for (const r of W.mpPeers.values()) {
+            if (!r || !r.alive) continue;
+            if (V.dist(P.pos, r.pos) > jamR) continue;
+            if (r.hostile) tel.ewEnemySec += dt * enemyMul;
+            else if (!isSpot) tel.ewFriendlySec += dt; // 광역 재밍 시 아군 재밍 페널티 차감
+          }
+        }
+        if (!isSpot) {
+          for (const al of (W.allies || [])) {
+            if (al && al.alive && V.dist(P.pos, al.pos) <= jamR) tel.ewFriendlySec += dt;
+          }
+        }
+        tel.ewNetSec = tel.ewEnemySec - tel.ewFriendlySec;
+      }
+
+      // 미사일 회피 카운트 (나를 향하던 적 미사일이 타격 없이 소멸/유도 이탈 시 +1)
+      const hostileMsls = [...(W.missiles || []), ...(W.sams || [])];
+      const liveThreatIds = new Set();
+      for (const m of hostileMsls) {
+        if (!m || !m.alive || m.owner === P) continue;
+        if (m.tgt === P || m.orig === P) {
+          const mid = m.id || m;
+          liveThreatIds.add(mid);
+          if (!m.lost) tel._trackedThreatMsls.add(mid);
+          else if (tel._trackedThreatMsls.has(mid)) {
+            tel._trackedThreatMsls.delete(mid);
+            tel.missilesEvaded++;
+          }
+        }
+      }
+      for (const oldId of Array.from(tel._trackedThreatMsls)) {
+        if (!liveThreatIds.has(oldId)) {
+          tel._trackedThreatMsls.delete(oldId);
+          // 직전 프레임에 피탄되지 않았다면 회피 성공으로 인정
+          if (tel._prevHp != null && P.hp >= tel._prevHp - 1) tel.missilesEvaded++;
+        }
+      }
+    } else {
+      tel._prevHp = null;
+      tel._trackedThreatMsls.clear();
+    }
+
+    // 2초마다 서버로 경량 텔레메트리 동기화
+    if (MP_STATE.connected && now - (tel._lastSyncT || 0) >= 2000) {
+      tel._lastSyncT = now;
+      sendWs({
+        type: 'player:telemetry',
+        flightSec: +tel.flightSec.toFixed(1),
+        avgAltM: Math.round(tel.avgAltM),
+        stallSec: +tel.stallSec.toFixed(1),
+        missilesEvaded: tel.missilesEvaded,
+        radarCapSec: +tel.radarCapSec.toFixed(1),
+        dmgTaken: Math.round(tel.dmgTaken),
+        baseDmg: Math.round(tel.baseDmg),
+        ewNetSec: +tel.ewNetSec.toFixed(1),
+        ewEnemySec: +tel.ewEnemySec.toFixed(1),
+        ewFriendlySec: +tel.ewFriendlySec.toFixed(1),
+        seadKills: tel.seadKills,
+        dfmCounters: tel.dfmCounters,
+        gunDmg: Math.round(tel.gunDmg),
+        baseAaIntercepts: tel.baseAaIntercepts,
+      });
+    }
+  }
+
+  function computePostMatchBadges(mr, myPeerId, localTel) {
+    const board = (mr && Array.isArray(mr.scoreboard)) ? mr.scoreboard : [];
+    if (!board.length) return [];
+    const rows = board.map((r) => {
+      const isMe = r.id === myPeerId;
+      const t = (isMe && localTel) ? Object.assign({}, r.telemetry || {}, localTel) : (r.telemetry || {});
+      return {
+        id: r.id,
+        kills: r.kills || 0,
+        deaths: r.deaths || 0,
+        baseDmg: Math.max(r.baseDmg || 0, t.baseDmg || 0),
+        flightSec: t.flightSec || 0,
+        avgAltM: t.avgAltM || 0,
+        stallSec: t.stallSec || 0,
+        missilesEvaded: t.missilesEvaded || 0,
+        radarCapSec: t.radarCapSec || 0,
+        dmgTaken: t.dmgTaken || 0,
+        ewNetSec: t.ewNetSec || 0,
+        seadKills: t.seadKills || 0,
+        dfmCounters: t.dfmCounters || 0,
+        gunDmg: t.gunDmg || 0,
+        baseAaIntercepts: t.baseAaIntercepts || 0,
+      };
+    });
+    const me = rows.find((r) => r.id === myPeerId);
+    if (!me) return [];
+
+    const defs = [
+      { id: 'ace',       icon: '🏆', title: '에이스',       col: '#ffd24a', desc: '가장 많은 적기를 격추했다',               mode: 'max', min: 1,  get: (r) => r.kills,            fmt: (v) => `${v}기 격추` },
+      { id: 'evader',    icon: '💨', title: '미사일 회피자', col: '#38e8ff', desc: '미사일을 가장 많이 회피했다',             mode: 'max', min: 1,  get: (r) => r.missilesEvaded,   fmt: (v) => `${v}발 회피` },
+      { id: 'highalt',   icon: '🌌', title: '고공 비행',    col: '#60a5fa', desc: '평균 비행고도가 가장 높았다',             mode: 'max', min: 1,  eligible: (r) => r.flightSec >= 10, get: (r) => r.avgAltM, fmt: (v) => `평균 ${Math.round(v).toLocaleString()}m` },
+      { id: 'lowalt',    icon: '🌊', title: '저공 비행',    col: '#34d399', desc: '평균 비행고도가 가장 낮았다',             mode: 'min', min: 0,  eligible: (r) => r.flightSec >= 10, get: (r) => r.avgAltM, fmt: (v) => `평균 ${Math.round(v).toLocaleString()}m` },
+      { id: 'poststall', icon: '🌀', title: '포스트 스톨',  col: '#c084fc', desc: '실속에 빠진 시간이 가장 길었다',           mode: 'max', min: 2,  get: (r) => r.stallSec,         fmt: (v) => `${v.toFixed(1)}초` },
+      { id: 'bunker',    icon: '💥', title: '벙커버스터',   col: '#f97316', desc: '적 기지에 준 피해가 가장 높았다',          mode: 'max', min: 1,  get: (r) => r.baseDmg,          fmt: (v) => `${Math.round(v).toLocaleString()} 피해` },
+      { id: 'airspace',  icon: '📡', title: '공역 통제',    col: '#a3e635', desc: '레이더 사이트 점령시간이 가장 길었다',     mode: 'max', min: 3,  get: (r) => r.radarCapSec,      fmt: (v) => `${v.toFixed(1)}초` },
+      { id: 'survivor',  icon: '🛡', title: '생존왕',       col: '#4ade80', desc: '격추당한 횟수가 가장 적었다',             mode: 'min', min: 0,  eligible: (r) => r.flightSec >= 15, get: (r) => r.deaths, fmt: (v) => `${v}회 피격추` },
+      { id: 'bulletspg', icon: '🎯', title: '피탄왕',       col: '#fb7185', desc: '입은 피해가 가장 높았다',                 mode: 'max', min: 10, get: (r) => r.dmgTaken,         fmt: (v) => `${Math.round(v)} 피해` },
+      { id: 'ewmaster',  icon: '⚡', title: '전파 통제관',  col: '#22d3ee', desc: '순 적기 재밍(스팟×2 − 아군재밍) 1위',     mode: 'max', min: 5,  get: (r) => r.ewNetSec,         fmt: (v) => `순 +${v.toFixed(1)}초` },
+      { id: 'weasel',    icon: '🦅', title: '와일드 위즐',  col: '#facc15', desc: '대레이더 무장·폭탄으로 적 방공 최다 파괴', mode: 'max', min: 1,  get: (r) => r.seadKills,        fmt: (v) => `${v}기 파괴` },
+      { id: 'counter',   icon: '🔥', title: '반격의 달인',  col: '#f472b6', desc: 'DFM 반격 기동을 가장 많이 성공했다',       mode: 'max', min: 1,  get: (r) => r.dfmCounters,      fmt: (v) => `${v}회 성공` },
+      { id: 'gunsling',  icon: '🔫', title: '건슬링어',     col: '#fbbf24', desc: '기총 화력으로 가장 많은 피해를 입혔다',    mode: 'max', min: 20, get: (r) => r.gunDmg,           fmt: (v) => `기총 ${Math.round(v)} 피해` },
+      { id: 'shield',    icon: '🛡', title: '강철 방패',    col: '#38bdf8', desc: 'AWACS 기지 대공으로 최다 요격했다',        mode: 'max', min: 1,  get: (r) => r.baseAaIntercepts, fmt: (v) => `${v}기 요격` },
+    ];
+
+    const earned = [];
+    for (const d of defs) {
+      const elig = d.eligible ? rows.filter(d.eligible) : rows;
+      if (!elig.includes(me)) continue;
+      const myVal = d.get(me);
+      if (d.mode === 'max') {
+        if (myVal < d.min) continue;
+        const best = Math.max(...elig.map(d.get));
+        if (myVal >= best - 1e-6) earned.push({ icon: d.icon, title: d.title, col: d.col, desc: d.desc, stat: d.fmt(myVal) });
+      } else {
+        const best = Math.min(...elig.map(d.get));
+        if (myVal <= best + 1e-6) earned.push({ icon: d.icon, title: d.title, col: d.col, desc: d.desc, stat: d.fmt(myVal) });
+      }
+    }
+    return earned;
+  }
+
   function toggleAwacsRoleLocal() {
     const W = getActiveWorld();
     if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') return;
@@ -3275,6 +3489,8 @@
       }, payload));
     },
     sendDfmCounter(pursuerId, maneuverName) {
+      const W = getActiveWorld();
+      if (W && W.mpTelemetry) W.mpTelemetry.dfmCounters = (W.mpTelemetry.dfmCounters || 0) + 1;
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;
       sendWs({
         type: 'dfm:counter',
@@ -4483,6 +4699,26 @@
             </div>
           </div>
         </div>` : '';
+      const Wnow = getActiveWorld();
+      const myBadges = computePostMatchBadges(mr, MP_STATE.peerId, Wnow && Wnow.mpTelemetry);
+      const badgesHtml = `
+        <div style="margin-top:10px;padding:12px 14px;border:1px solid rgba(255,210,74,0.38);border-radius:8px;background:rgba(10,18,26,0.84);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <b style="color:#ffd24a;font-size:13.5px;">🎖 내 전투 뱃지 (${myBadges.length}개 획득)</b>
+            <span style="font-size:11px;color:#9fc4b8;">매치 전체 1위 기록 · 중복 전부 표시</span>
+          </div>
+          ${myBadges.length ? `
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;max-height:165px;overflow-y:auto;padding-right:4px;">
+              ${myBadges.map((bg) => `
+                <div style="padding:8px 10px;border-radius:6px;border:1px solid ${bg.col}66;background:rgba(14,24,34,0.82);display:flex;flex-direction:column;gap:3px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <b style="color:${bg.col};font-size:12.5px;">${bg.icon} ${escHtml(bg.title)}</b>
+                    <span style="font-size:11px;color:#e6f9ff;font-weight:700;">${escHtml(bg.stat)}</span>
+                  </div>
+                  <div style="font-size:11px;color:#9fb8c6;">${escHtml(bg.desc)}</div>
+                </div>`).join('')}
+            </div>` : `<div style="font-size:12px;color:#8fa6b5;padding:4px 0;">이번 매치에서 달성한 전체 1위 뱃지가 없습니다.</div>`}
+        </div>`;
       const bps = MP_STATE.lastBpSummary;
       const bpCardHtml = bps ? (bps.skippedTestMode ? `
         <div style="margin-top:10px;padding:12px 14px;border:1px solid rgba(255,154,85,0.45);border-radius:8px;background:rgba(36,24,14,0.75);">
@@ -4518,6 +4754,7 @@
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;">${rows}</div>
             ${mvpShowcaseHtml}
+            ${badgesHtml}
             ${bpCardHtml}
             <div class="mp-row" style="margin-top:10px;">
               ${isHost ? '<button class="mp-btn primary" data-act="returnLobby">로비로 복귀 (재경기)</button>' : '<span class="mp-sub">호스트가 로비로 복귀하면 재경기할 수 있습니다.</span>'}
