@@ -2924,6 +2924,7 @@ function readInput(dt) {
   const wantThrDn = !wantThrUp && !!(keys.ControlLeft || keys.ControlRight || keys.ShiftLeft);
   const hasRevAc = !!(W && W.player && W.player.ac && (W.player.ac.hasThrustReverser || W.player.ac.key === 'f15smtd' || (W.player.ac.key && W.player.ac.key.startsWith('tornado'))));
   const minThrLim = hasRevAc ? -0.20 : 0;
+  if (W && W.player && W.player._syncThr != null) { thr = W.player._syncThr; W.player._syncThr = null; }
   thr = clamp(thr + (wantThrUp ? tbSpec.thrUp : 0) * dt - (wantThrDn ? tbSpec.thrDn : 0) * dt, minThrLim, 1);
   inp.thr = thr; inp.brake = !!keys.KeyB; inp.gun = mouseDown; inp.bombHold = mouseDown;
   const dfmComboHeld = !!(keys.Space && (keys.KeyB || keys.ShiftLeft || keys.ShiftRight));

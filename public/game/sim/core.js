@@ -3216,9 +3216,12 @@ function stepPlayer(W, p, inp, dt) {
   const netFwdT = netT * viffCos * carrierLaunchMul;
   let netUpT = netT * viffSin;
   if (!p.onGround && p.ac.hasViff && p.viffAngle >= 55 && spd < 75) {
-    // 저속 호버링(VTOL) 구간에서 스로틀 미세 조절만으로 부드럽게 호버링·수직 강하할 수 있도록 수직 속도 댐핑 보조
-    const hoverDamp = -p.vel[1] * m * 0.85 * clamp((p.viffAngle - 55) / 35, 0, 1);
-    netUpT = Math.max(0, netUpT + hoverDamp);
+    // 고증형 수직 낙하/상승 물리: 가상 낙하산 댐핑 제거 → 실제 동체·주익 하면 평판 공기저항(종말 -35~-45 m/s) + 호버링 근방(±3 m/s) 미세 안정화만 적용
+    const vtolFrac = clamp((p.viffAngle - 55) / 35, 0, 1);
+    const vy = p.vel[1];
+    const bellyDragN = -Math.sign(vy) * 0.5 * rho * vy * vy * (ac.S || 30) * 1.15 * vtolFrac;
+    const fineHoverDamp = (Math.abs(vy) < 4.5 && Math.abs(netUpT - Wt) < Wt * 0.14) ? (-vy * m * 0.18 * vtolFrac) : 0;
+    netUpT = Math.max(0, netUpT + bellyDragN + fineHoverDamp);
   }
   const viffBrakeMul = (p.ac.viffMode === 'COMBAT_VIFF' && (p.viffAngle || 0) >= 75)
     ? (1.45 + clamp(((p.viffAngle || 0) - 75) / 23, 0, 1) * 0.45)
@@ -4112,12 +4115,23 @@ function toggleTvc(W) {
       msg(W, `${nozLabel} ${p.viffTarget}° 전방 역추력 브레이킹 전개! 공중 급감속으로 후방 추격기 오버슈트를 유도합니다!`, 3.6);
     } else {
       const canVtol = maxV > wtN * 1.01;
+      // 저속(180kt 미만)에서 VTOL 90° 전개 시 현재 중량을 딱 호버링시킬 스로틀로 자동 맞춤 (중량 초과 시 MIL 100%)
+      let autoThrTxt = '';
+      if (spdKt < 180) {
+        const altFacNow = Math.pow(dens(p.pos[1]) / 1.225, 0.7);
+        const milMaxN = Math.max(p.ac.stovlMaxN || 0, p.ac.dryN || 0) * altFacNow * Math.sin(Math.min(90, p.viffTarget) * D2R);
+        const reqFrac = wtN / Math.max(1, milMaxN);
+        const hoverThr = reqFrac >= 1.0 ? 1.0 : clamp((reqFrac - 0.08) / 0.92, 0.15, 1.0);
+        p.thr = hoverThr;
+        p._syncThr = hoverThr;
+        autoThrTxt = reqFrac >= 1.0 ? ' · 스로틀 MIL 100% 자동 설정' : ` · 호버 스로틀 ${Math.round(hoverThr * 100)}% 자동 맞춤`;
+      }
       call(W, isHarrierViff
         ? `VIFF ${p.viffTarget}° — COMBAT & VTOL (T/W ${twPct}%)`
         : `STOVL ${p.viffTarget}° — VTOL MODE (T/W ${twPct}%)`, canVtol ? '#ffd24a' : '#ff9a3c');
       msg(W, canVtol
-        ? `${nozLabel} ${p.viffTarget}° 전환 중! (수직 추중비 ${twPct}% — ${isHarrierViff ? '공중 급감속 VIFF 및 제자리 VTOL 가능' : '200kt 이하 제자리 VTOL 수직 이착륙 가능'})`
-        : `${nozLabel} ${p.viffTarget}° 전환 중! (중무장 수직 추중비 ${twPct}% < 100% — 제자리 VTOL은 무장 경량화 필요)`, 3.8);
+        ? `${nozLabel} ${p.viffTarget}° 전환 중! (수직 추중비 ${twPct}%${autoThrTxt} — 이후 스로틀 조절로 수직 상승/강하)`
+        : `${nozLabel} ${p.viffTarget}° 전환 중! (중무장 수직 추중비 ${twPct}% < 100%${autoThrTxt} — 제자리 VTOL은 무장 경량화 필요)`, 3.8);
     }
     return;
   }
