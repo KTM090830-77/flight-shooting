@@ -48,6 +48,42 @@ function fireAgm(W) {
   const S = agmSpec(P);
   const agmVaKey = P.agmKind || 'agm';
   if ((P.st.agm || 0) <= 0 || (P.variantAmmo && P.variantAmmo.agm && P.variantAmmo.agm[agmVaKey] != null && P.variantAmmo.agm[agmVaKey] <= 0)) { msg(W, S.name + ' 소진', 1.5); return; }
+  // GMTI / 공대지 레이더 락온 필수 미사일 (MBDA Brimstone / Kh-25MR / CM-400AKG)
+  if (S.requiresGmti) {
+    if (typeof hasGmtiRadarAc !== 'function' || !hasGmtiRadarAc(P.ac)) {
+      msg(W, `${S.name}: GMTI 공대지 레이더 미탑재 기체는 발사할 수 없습니다`, 2.2);
+      return;
+    }
+    if (P.radar && P.radar.sensor === 'OFF') {
+      msg(W, `${S.name}: 레이더 OFF(EMCON) 상태 — I키로 레이더 ON 후 발사 가능`, 2.0);
+      return;
+    }
+    if ((!P.gmtiLock || !P.gmtiLock.alive) && typeof acquireGmtiRadarLock === 'function') {
+      acquireGmtiRadarLock(W, P, false);
+    }
+    if (!P.gmtiLock || !P.gmtiLock.alive) {
+      msg(W, `${S.name}: GMTI 지상 레이더 락온 필요 (R키로 지상/해상 표적 락온)`, 2.2);
+      return;
+    }
+    const gDist = V.dist(P.pos, P.gmtiLock.pos);
+    if (gDist > S.range) {
+      msg(W, `${S.name}: GMTI 표적 사거리 초과 (${(gDist / 1000).toFixed(1)}km / 최대 ${(S.range / 1000).toFixed(0)}km)`, 2.0);
+      return;
+    }
+    P.st.agm--;
+    if (P.variantAmmo && P.variantAmmo.agm && P.variantAmmo.agm[agmVaKey] != null) P.variantAmmo.agm[agmVaKey] = Math.max(0, P.variantAmmo.agm[agmVaKey] - 1);
+    if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
+    const sideG = (P.bombSide = -(P.bombSide || 1));
+    const relG = consumePylonStore(P, 'agm', S.key || 'agm', sideG);
+    if (typeof applyStoreReleaseRollImpulse === 'function') {
+      applyStoreReleaseRollImpulse(P, S.lb, relG ? (relG.arm < 0 ? -1 : relG.arm > 0 ? 1 : sideG) : sideG, relG ? Math.abs(relG.arm) : 0.55);
+    }
+    const aG = launchAgm(W, P, P.gmtiLock.pos.slice(), S, relG, sideG);
+    if (aG) { aG.targetEntity = P.gmtiLock; aG.gmtiGuided = true; }
+    consumeAsmSpeedBoost(W);
+    call(W, `RIFLE GMTI (${S.name} AWAY)`, '#7dff8a');
+    return;
+  }
   if (!P.agmPt) { msg(W, S.name + ': 조준 지점 없음', 1.5); return; }
   const dist = P.agmDist != null ? P.agmDist : V.dist(P.agmPt, P.pos);
   if (dist > S.range) { msg(W, S.name + ': 사거리 초과 (' + (S.range / 1000) + 'km)', 1.5); return; }

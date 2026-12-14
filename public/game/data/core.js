@@ -830,6 +830,11 @@ const KH23 = { key: 'kh23', name: 'Kh-23M', lb: 637, speed: 680, accel: 200, boo
 
 const AS30 = { key: 'as30', name: 'AS.30', lb: 1146, speed: 490, accel: 145, boostDur: 2.6, glideDecel: 10, minGlideSpd: 245, trackSnapRange: 280, turn: 15, radius: 17, dmg: 640, range: 11500, life: 48, zoom: 1.8, lookSensMul: 0.42 };
 
+// GMTI / A2G 레이더 락온 필수 현실 공대지 미사일 3종 (서방: MBDA Brimstone / 러시아: Kh-25MR / 중국: CM-400AKG)
+const BRIMSTONE = { key: 'brimstone', name: 'MBDA Brimstone', lb: 110, speed: 450, accel: 145, boostDur: 3.5, glideDecel: 6.0, minGlideSpd: 280, trackSnapRange: 900, turn: 32, radius: 10, dmg: 580, range: 28000, life: 75, requiresGmti: true, zoom: 2.0, lookSensMul: 0.35 };
+const KH25MR = { key: 'kh25mr', name: 'Kh-25MR', lb: 661, speed: 820, accel: 220, boostDur: 3.2, glideDecel: 12.0, minGlideSpd: 340, trackSnapRange: 850, turn: 26, radius: 16, dmg: 680, range: 20000, life: 55, requiresGmti: true, zoom: 2.0, lookSensMul: 0.35 };
+const CM400AKG = { key: 'cm400akg', name: 'CM-400AKG', lb: 2006, speed: 1250, accel: 310, boostDur: 5.0, glideDecel: 14.0, minGlideSpd: 520, trackSnapRange: 1100, turn: 24, radius: 26, dmg: 1050, range: 45000, life: 70, requiresGmti: true, zoom: 2.0, lookSensMul: 0.35 };
+
 const WALLEYE = { key: 'walleye', name: 'AGM-62 Walleye', lb: 1125, range: 18000, gmax: 4.0, radius: 28, dmg: 920, isGlideBomb: true, zoom: 2.0, lookSensMul: 0.38 };
 
 const AGM45 = { key: 'agm45', name: 'AGM-45 Shrike', lb: 390, speed: 680, speedSea: 540, speedHigh: 720, highAlt: 6000, accel: 185, turn: 22, hp: 55, hitRadius: 1.4, radius: 15, dmg: 520, range: 18000, weaveRange: 1800, weaveDeg: 8, weaveFreq: 2.0, life: 70 };
@@ -857,6 +862,9 @@ const agmSpec = (p) => {
   if (k === 'kh23') return KH23;
   if (k === 'as30') return AS30;
   if (k === 'walleye') return WALLEYE;
+  if (k === 'brimstone') return BRIMSTONE;
+  if (k === 'kh25mr') return KH25MR;
+  if (k === 'cm400akg') return CM400AKG;
   return AGM;
 };
 
@@ -1568,7 +1576,9 @@ function masteryVariant(base, up, over) {
   w.launchPlus = up.launchPlus; return w;
 }
 
-WPN.aim7p = masteryVariant(WPN.aim7, MASTERY_UPGRADE.aim7p, { name: 'AIM-7P', twsLaunch: true, terminalStt: 2000, brk: 0.4 });
+WPN.aim7p = masteryVariant(WPN.aim7, MASTERY_UPGRADE.aim7p, {
+  name: 'AIM-7P', twsLaunch: false, insCoastSarh: true, sttWarnDist: 5500, brk: 0.4,
+});
 
 WPN.r27er = {
   name: 'R-27ER', seek: 'SARH', guid: 'PN',
@@ -1577,7 +1587,7 @@ WPN.r27er = {
   gmax: 35, turn: 34, life: 85, minMach: 0.80,
   cdSub: 0.22, cdTrans: 0.46, cdSup: 0.21, turnLoss: 0.0042,
   fov: 25, brk: 0.4, lb: 772,
-  twsLaunch: true, manualTerminalStt: true, sttWarnDist: 5500, launchPlus: 20000,
+  twsLaunch: false, insCoastSarh: true, sttWarnDist: 5500, launchPlus: 20000,
 };
 
 WPN.r27et = {

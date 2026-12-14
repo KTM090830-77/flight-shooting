@@ -468,7 +468,97 @@ function stepDircm(W, a, dt) {
   }
 }
 
+function collectGmtiGroundTargets(W, P) {
+  if (!W || !P || !P.alive) return [];
+  const maxR = (typeof getGmtiRadarRangeM === 'function') ? getGmtiRadarRangeM(P.ac) : 85000;
+  const maxCone = 68 * D2R;
+  const pool = [
+    ...(W.ground || []),
+    ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
+    ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []) : []),
+    ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []) : []),
+    ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []) : []),
+  ];
+  const out = [];
+  for (const g of pool) {
+    if (!g || !g.alive || g.friendly || !g.pos) continue;
+    const rel = V.sub(g.pos, P.pos);
+    const d = V.len(rel);
+    if (d < 150 || d > maxR) continue;
+    const ang = V.angle(rel, P.f);
+    if (ang > maxCone) continue;
+    if (!hasLOS(P.pos, g.pos)) continue;
+    out.push({ ent: g, dist: d, ang });
+  }
+  out.sort((a, b) => (a.ang * 1.4 + a.dist / maxR) - (b.ang * 1.4 + b.dist / maxR));
+  return out;
+}
+
+function acquireGmtiRadarLock(W, P, cycleNext) {
+  if (!W || !P || !P.alive) return null;
+  if (typeof hasGmtiRadarAc !== 'function' || !hasGmtiRadarAc(P.ac)) {
+    msg(W, 'GMTI 공대지 레이더 미탑재 기체입니다', 1.8);
+    return null;
+  }
+  if (P.radar && P.radar.sensor === 'OFF') {
+    msg(W, '레이더 OFF(EMCON) 상태 — GMTI 지상 락온 불가 (I키로 레이더 ON)', 1.8);
+    return null;
+  }
+  const cands = collectGmtiGroundTargets(W, P);
+  if (!cands.length) {
+    P.gmtiLock = null;
+    if (cycleNext) msg(W, 'GMTI 레이더 탐지 범위 내 지상/해상 표적 없음', 1.6);
+    return null;
+  }
+  let pick = cands[0];
+  if (cycleNext && P.gmtiLock && P.gmtiLock.alive) {
+    const idx = cands.findIndex((c) => c.ent === P.gmtiLock);
+    pick = cands[(idx >= 0 ? (idx + 1) % cands.length : 0)];
+  }
+  P.gmtiLock = pick.ent;
+  P.tgpTgt = pick.ent;
+  P.tgpPt = pick.ent.pos.slice();
+  const nm = pick.ent.name || pick.ent.callsign || pick.ent.type || 'GROUND TGT';
+  if (cycleNext) {
+    call(W, `GMTI LOCK // ${nm} (${(pick.dist / 1000).toFixed(1)}KM)`, '#7dff8a');
+    msg(W, `GMTI 공대지 레이더 락온: ${nm} (${(pick.dist / 1000).toFixed(1)}km · 전천후 관통 추적)`, 1.8);
+  }
+  return pick.ent;
+}
+
+function stepGmtiRadar(W, P) {
+  if (!W || !P || !P.alive) return;
+  if (typeof hasGmtiRadarAc !== 'function' || !hasGmtiRadarAc(P.ac)) {
+    P.gmtiLock = null;
+    return;
+  }
+  if (P.radar && P.radar.sensor === 'OFF') {
+    P.gmtiLock = null;
+    return;
+  }
+  const maxR = (typeof getGmtiRadarRangeM === 'function') ? getGmtiRadarRangeM(P.ac) : 85000;
+  if (P.gmtiLock) {
+    const g = P.gmtiLock;
+    const d = (g.alive && g.pos) ? V.dist(P.pos, g.pos) : 999999;
+    const ang = (g.alive && g.pos) ? V.angle(V.sub(g.pos, P.pos), P.f) : 99;
+    if (!g.alive || d > maxR * 1.05 || ang > 74 * D2R || !hasLOS(P.pos, g.pos)) {
+      P.gmtiLock = null;
+    } else {
+      P.tgpPt = g.pos.slice();
+    }
+  }
+  // GMTI 필수 공대지 미사일 선택 중 락이 비어 있으면 전방 최우선 표적 자동 포착 보조
+  if (!P.gmtiLock && P.wsel === 6 && typeof agmSpec === 'function') {
+    const S = agmSpec(P);
+    if (S && S.requiresGmti) acquireGmtiRadarLock(W, P, false);
+  }
+}
+
 function toggleStt(W) {
+  if (typeof isA2gOnlyRadarAc === 'function' && isA2gOnlyRadarAc(W.player.ac)) {
+    acquireGmtiRadarLock(W, W.player, true);
+    return;
+  }
   if (W.player.ac.noRadar) { msg(W, '레이더 없음 - 육안 교전만 가능', 2); return; }
   if (W.player.radar.sensor === 'OFF') { msg(W, '레이더 OFF 상태입니다 (I키로 켜기)', 1.5); return; }
   const P = W.player, R = P.radar;
@@ -487,17 +577,35 @@ function toggleStt(W) {
 }
 
 function pressR(W) {
-  if (W.player.ac.noRadar) { msg(W, '레이더 없음 - 육안 교전만 가능', 2); return; }
-  if (W.player.radar.sensor === 'OFF') { msg(W, '레이더 OFF 상태입니다 - DL 표적은 T키로 선택 후 바로 발사 가능 (I키로 레이더 켜기)', 2); return; }
-  const P = W.player, R = P.radar, now = W.t, mx = maxStt(P);
+  const P = W.player;
+  if (typeof isA2gOnlyRadarAc === 'function' && isA2gOnlyRadarAc(P.ac)) {
+    acquireGmtiRadarLock(W, P, true);
+    return;
+  }
+  if (P.ac.noRadar) { msg(W, '레이더 없음 - 육안 교전만 가능', 2); return; }
+  if (P.radar.sensor === 'OFF') { msg(W, '레이더 OFF 상태입니다 - DL 표적은 T키로 선택 후 바로 발사 가능 (I키로 레이더 켜기)', 2); return; }
+  // 멀티모드 레이더 보유 기체가 공대지 무장 슬롯(5·6·8·9) 선택 중일 때는 R키로 GMTI 지상 레이더 락온
+  if (typeof hasGmtiRadarAc === 'function' && hasGmtiRadarAc(P.ac) && [5, 6, 8, 9].includes(P.wsel)) {
+    acquireGmtiRadarLock(W, P, true);
+    return;
+  }
+  const R = P.radar, now = W.t, mx = maxStt(P);
+  const modeLbl = (cnt) => (typeof getSttModeLabel === 'function') ? getSttModeLabel(cnt) : (cnt >= 3 ? 'MTT' : cnt === 2 ? 'DTT' : 'STT');
   if (mx === 1) {   // 단일 STT 기체: 기존 동작 (STT 중 R 한 번 = STT 해제)
     if (R.mode === 'STT') { setStt(R, []); msg(W, 'STT 해제 - TWS', 1.5); R.lastR = now; return; }
-  } else if (R.tgt != null && isStt(P, R.tgt) && R.sttSet.length) {   // 다중 STT: 선택 표적이 STT 중이면 한 번 눌러 그 락만 해제
-    setStt(R, R.sttSet.filter((id) => id !== R.tgt)); msg(W, 'STT 해제 (' + R.sttSet.length + '/' + mx + ')', 1.5); R.lastR = now; return;
+  } else if (R.tgt != null && isStt(P, R.tgt) && R.sttSet.length) {   // DTT/MTT: 선택 표적이 STT 중이면 한 번 눌러 그 락만 해제
+    setStt(R, R.sttSet.filter((id) => id !== R.tgt)); msg(W, `${modeLbl(R.sttSet.length)} 해제 (${R.sttSet.length}/${mx})`, 1.5); R.lastR = now; return;
   }
   const tr = R.tgt && R.tracks[R.tgt];
-  if (!tr || !tr.e.alive || tr.age > 6) { msg(W, '선택된 표적 없음', 1.5); return; }
-  const hasInFlightManualSarh = tr.tws && (W.missiles || []).some((m) => m.alive && !m.lost && m.owner === P && m.orig === tr.e && m.w && m.w.manualTerminalStt && !m.illum);
+  if (!tr || !tr.e.alive || tr.age > 6) {
+    if (typeof hasGmtiRadarAc === 'function' && hasGmtiRadarAc(P.ac)) {
+      acquireGmtiRadarLock(W, P, true);
+      return;
+    }
+    msg(W, '선택된 표적 없음', 1.5);
+    return;
+  }
+  const hasInFlightManualSarh = (tr.tws || R.mode !== 'STT') && (W.missiles || []).some((m) => m.alive && !m.lost && m.owner === P && m.orig === tr.e && m.w && (m.w.manualTerminalStt || m.w.insCoastSarh) && !m.illum);
   if (isIepwsRearBlocked(P.pos, tr.e)) { msg(W, 'LOCK 불가: ADFX-02 후방 IEPWS(ECM+DIRCM) 재밍 방어막 작동 중! (정면 헤드온 각도에서만 락온 가능)', 2.5); return; }
   if (isIepwsActiveOn(tr.e) && !tr.tws) {
     tr.iepwsLockProg = (tr.iepwsLockProg || 0) + 1;
@@ -523,10 +631,15 @@ function pressR(W) {
     R.lastR = null;
     return;
   }
-  if ((hasInFlightManualSarh || (R.lastR != null && now - R.lastR < 0.35)) && tr.tws) {
+  if ((hasInFlightManualSarh || (R.lastR != null && now - R.lastR < 0.35)) && (tr.tws || hasInFlightManualSarh)) {
     R.lastR = null;
-    if (mx > 1 && R.sttSet.length >= mx) { msg(W, 'STT 한도 (' + mx + '기 동시)', 2); return; }
-    if (tr.age < 2) { setStt(R, mx > 1 ? R.sttSet.concat([tr.e.id]) : [tr.e.id]); msg(W, 'STT LOCK' + (mx > 1 ? ' (' + R.sttSet.length + '/' + mx + ')' : ''), 1.5); } else msg(W, 'STT 불가: 트랙 갱신 대기', 2);
+    if (mx > 1 && R.sttSet.length >= mx) { msg(W, `${modeLbl(mx)} 한도 (${mx}기 동시)`, 2); return; }
+    if (tr.age < 2) {
+      tr.tws = true;
+      setStt(R, mx > 1 ? R.sttSet.concat([tr.e.id]) : [tr.e.id]);
+      const lbl = modeLbl(R.sttSet.length);
+      msg(W, `${lbl} LOCK${mx > 1 ? ` (${R.sttSet.length}/${mx})` : ''}`, 1.5);
+    } else msg(W, 'STT 불가: 트랙 갱신 대기', 2);
     return;
   }
   if (!tr.tws) { tr.tws = true; if (R.mode !== 'STT') R.mode = 'TWS'; msg(W, 'TWS 추적 추가 (재탭: STT)', 1.5); }
@@ -535,7 +648,12 @@ function pressR(W) {
 
 function lockAllStt(W) {
   const P = W.player;
-  if (!P || !P.alive || P.ac.noRadar || P.radar.sensor === 'OFF') return;
+  if (!P || !P.alive) return;
+  if (typeof isA2gOnlyRadarAc === 'function' && isA2gOnlyRadarAc(P.ac)) {
+    acquireGmtiRadarLock(W, P, true);
+    return;
+  }
+  if (P.ac.noRadar || P.radar.sensor === 'OFF') return;
   const R = P.radar, mx = maxStt(P);
   const cands = liveTracks(P).filter((tr) => {
     if (tr.age >= 2.5 || isStealthBlocked(P, tr.e)) return false;
@@ -549,8 +667,9 @@ function lockAllStt(W) {
   const ids = cands.slice(0, mx).map((tr) => { tr.tws = true; return tr.e.id; });
   setStt(R, ids);
   if (!ids.includes(R.tgt)) R.tgt = ids[0];
-  call(W, `MULTI-STT LOCK (${ids.length}/${mx})`, '#7dff8a');
-  msg(W, `시야 내 표적 ${ids.length}기 일괄 STT 락온 완료!`, 2);
+  const lbl = (typeof getSttModeLabel === 'function') ? getSttModeLabel(ids.length) : 'STT';
+  call(W, `${lbl} LOCK (${ids.length}/${mx})`, '#7dff8a');
+  msg(W, `시야 내 표적 ${ids.length}기 일괄 ${lbl} 락온 완료!`, 2);
 }
 
 function dropTws(W) {
@@ -894,9 +1013,16 @@ function stepRadar(W, P, dt) {
   }
   if (R.sensor === 'OFF') {
     R.mode = 'OFF'; R.tracks = {}; R.sttSet = [];
+    P.gmtiLock = null;
     return;
   }
   R.timer -= dt; if (R.timer > 0) return; R.timer += 0.1;
+  if (typeof stepGmtiRadar === 'function') stepGmtiRadar(W, P);
+  if (typeof isA2gOnlyRadarAc === 'function' && isA2gOnlyRadarAc(P.ac)) {
+    R.mode = (P.gmtiLock && P.gmtiLock.alive) ? 'GMTI' : 'A2G';
+    R.tracks = {}; R.sttSet = []; R.tgt = null;
+    return;
+  }
   if (!R.sttSet) R.sttSet = [];
   if (R.mode === 'STT' && !R.sttSet.length && R.tgt != null) R.sttSet = [R.tgt];
   const isIrst = R.sensor === 'IRST';

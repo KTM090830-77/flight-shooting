@@ -275,6 +275,9 @@ function getPylonOptMeta(ac, optId, qty) {
     agm12: { spec: typeof AGM_BULLPUP !== 'undefined' ? AGM_BULLPUP : { name: 'AGM-12B Bullpup', lb: 571 }, short: 'Bullpup' },
     as30: { spec: typeof AGM_AS30 !== 'undefined' ? AGM_AS30 : { name: 'Nord AS-30', lb: 1146 }, short: 'AS-30' },
     kh23: { spec: typeof AGM_KH23 !== 'undefined' ? AGM_KH23 : { name: 'Kh-23M', lb: 632 }, short: 'Kh-23M' },
+    brimstone: { spec: typeof BRIMSTONE !== 'undefined' ? BRIMSTONE : { name: 'MBDA Brimstone', lb: 110 }, short: 'Brimstone' },
+    kh25mr: { spec: typeof KH25MR !== 'undefined' ? KH25MR : { name: 'Kh-25MR', lb: 661 }, short: 'Kh-25MR' },
+    cm400akg: { spec: typeof CM400AKG !== 'undefined' ? CM400AKG : { name: 'CM-400AKG', lb: 2006 }, short: 'CM-400AKG' },
   };
   if (agmVarMap[optId]) {
     const v = agmVarMap[optId];
@@ -2966,6 +2969,22 @@ function getPylonSchema(ac, mission) {
     }
   }
 
+  // GMTI 공대지 레이더 보유 기체의 A2G 파일런에 국가별 레이더 유도 공대지 미사일 자동 연동
+  if (typeof hasGmtiRadarAc === 'function' && hasGmtiRadarAc(a)) {
+    const _natGmti = (typeof getAircraftNation === 'function') ? getAircraftNation(k) : 'usa';
+    const gmtiOpt = _natGmti === 'rus'
+      ? _mkOpt('kh25mr', 1)
+      : _natGmti === 'chn'
+        ? _mkOpt('cm400akg', 1)
+        : _mkOpt('brimstone', 3);
+    const a2gProbeIds = new Set(['agm', 'mk83', 'mk84', 'gbu31', 'gbu32', 'sdb', 'kh29', 'kab500', 'fab1500', 'umpk500', 'ls6', 'aasm', 'kggb', 'cbu87', 'rbk500']);
+    for (const st of S) {
+      if (!st || !Array.isArray(st.options)) continue;
+      const hasA2g = st.options.some((o) => o && a2gProbeIds.has(o.wpnId));
+      const already = st.options.some((o) => o && o.wpnId === gmtiOpt.wpnId);
+      if (hasA2g && !already) st.options.push(gmtiOpt);
+    }
+  }
   const mutexRules = k === 'adf11f'
     ? [{ groupA: ['raven_plsl'], groupB: ['qaam'], reason: 'PLSL Weapon UAV와 QAAM은 동시 탑재 불가' }]
     : [];
@@ -3406,6 +3425,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'cbu87' || id === 'cbu105') return hasW('us_cluster') ? opt : null;
       if (id === 'cbu58') return hasW('us_cbu58') ? opt : null;
       if (id === 'gbu57') return hasW('us_mop') ? opt : null;
+      if (id === 'brimstone') return hasW('us_brimstone') ? opt : null;
       if (['agm', 'aargm', 'jassm', 'lrasm', 'ashm'].includes(id)) return hasW('us_standoff') ? opt : null;
       return opt;
     }
@@ -3417,6 +3437,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'r37') return hasW('ru_r37m') ? opt : _mkOpt('r27er', Math.min(qty, 2));
       if (id === 'rbk500' || id === 'pbk500u') return hasW('ru_cluster') ? opt : null;
       if (id === 'rbk500ao') return hasW('ru_rbk500ao') ? opt : null;
+      if (id === 'kh25mr') return hasW('ru_kh25mr') ? opt : null;
       if (['umpk500', 'umpk1500', 'vikhr', 'kh29', 'kh31p', 'ashm'].includes(id)) return hasW('ru_guided_ag') ? opt : null;
       if (id === 'kh59' || id === 'kh69') return hasW('ru_cruise') ? opt : null;
       if (id === 'kh101') return hasW('ru_kh101') ? opt : null;
@@ -3433,6 +3454,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'sdb') return hasW('kr_sdb') ? opt : null;
       if (id === 'cbu105' || id === 'cbu87') return hasW('kr_cluster') ? opt : null;
       if (id === 'cbu58') return hasW('kr_cbu58') ? opt : null;
+      if (id === 'brimstone') return hasW('kr_brimstone') ? opt : null;
       if (['agm', 'aargm', 'ashm', 'cheonryong', 'taurus', 'slamer'].includes(id)) return hasW('kr_standoff') ? opt : null;
       return opt;
     }
@@ -3455,6 +3477,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'scalp' || id === 'taurus' || id === 'ashm') return hasW('eu_scalp') ? opt : null;
       if (id === 'cbu58') return hasW('eu_cbu58') ? opt : null;
       if (id === 'mw1') return hasW('eu_mw1') ? opt : null;
+      if (id === 'brimstone') return hasW('eu_brimstone') ? opt : null;
       return opt;
     }
     if (nation === 'chn') {
@@ -3465,6 +3488,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'ls6') return hasW('cn_ls6') ? opt : null;
       if (id === 'rbk500' || id === 'rbk500ao') return hasW('cn_cluster') ? opt : null;
       if (id === 'yj21') return hasW('cn_yj21') ? opt : null;
+      if (id === 'cm400akg') return hasW('cn_cm400akg') ? opt : null;
       if (['ashm', 'kh31p', 'agm', 'kh59', 'kh69'].includes(id)) return (ac.key === 'q5e' && id === 'ashm') ? opt : ((hasW('cn_ashm') || hasW('cn_yj12')) ? opt : null);
       return opt;
     }
@@ -3478,6 +3502,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'gbu31' || id === 'gbu32') return hasW('jp_jdam') ? opt : null;
       if (id === 'sdb') return hasW('jp_sdb') ? opt : null;
       if (id === 'cbu87' || id === 'cbu58') return hasW('jp_cluster') ? opt : null;
+      if (id === 'brimstone') return hasW('jp_brimstone') ? opt : null;
       if (id === 'ashm') return (ac.key === 'f1_jp' || ac.key === 'f4ej_kai') ? opt : ((hasW('jp_asm2') || hasW('jp_asm3')) ? opt : null);
       if (['jassm', 'lrasm', 'agm', 'aargm'].includes(id)) return hasW('jp_standoff') ? opt : null;
       return opt;
@@ -3740,7 +3765,7 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
     'dual_eml', 'admm', 'bmlu', 'tls_pod', 'tls_raven', 'mpbm', 'x40tls', 'raven_plsl', 'uav45', 'gunPod',
     'kh47', 'taurus', 'cheonryong', 'scalp', 'jassm', 'lrasm', 'kh69', 'kh59', 'ashm',
     'b61_13', 'fab5000', 'mw1', 'umpk1500', 'fab1500', 'gbu31', 'jsow', 'cbu105', 'pbk500u', 'cbu87', 'cbu58', 'rbk500', 'rbk500ao', 'bl755', 'mk84', 'mk83',
-    'slamer', 'kh29', 'aargm', 'kh31p', 'agm45', 'martel', 'kh25mp', 'kab500', 'walleye', 'agm12', 'as30', 'kh23', 'agm',
+    'slamer', 'kh29', 'aargm', 'kh31p', 'agm45', 'martel', 'kh25mp', 'brimstone', 'kh25mr', 'cm400akg', 'kab500', 'walleye', 'agm12', 'as30', 'kh23', 'agm',
     'vikhr', 'zuni', 'sneb68', 's24b', 'type90', 's8kom', 'hydra70',
     'kggb', 'gbu32', 'aasm', 'umpk500', 'ls6', 'spear3', 'sdb',
     'qaam', 'iris_t', 'pl10', 'pl5e', 'mica_ir', 'magic2', 'r73', 'r74', 'r60m', 'aim9m', 'aim9',

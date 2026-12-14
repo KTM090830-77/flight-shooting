@@ -285,6 +285,24 @@ try {
     });
 
     // 4e) Multiplayer modal + Result Modal + 3D MVP Cutscene smoke test (mp/ui.js & mp/cutscene.js)
+    tryRun('Radar STT/DTT/MTT, SARH INS & GMTI integrity', () => {
+      for (const [k, ac] of Object.entries(AIRCRAFT)) {
+        const rp = RADAR_PROFILE[k];
+        const isFic = FICTIONAL_AIRCRAFT_KEYS.has(k);
+        if (rp && (rp.gen === 'MECH' || rp.gen === 'PD') && (ac.maxStt || 1) > 1) {
+          throw new Error('MECH/PD aircraft ' + k + ' has maxStt=' + ac.maxStt);
+        }
+        if (!isFic && (ac.maxStt || 1) > 2) {
+          throw new Error('Non-fictional aircraft ' + k + ' exceeds DTT cap: maxStt=' + ac.maxStt);
+        }
+      }
+      if (!isA2gOnlyRadarAc('b2a') || !hasGmtiRadarAc('b2a')) throw new Error('B-2A should be A2G-only GMTI radar');
+      if (WPN.aim7p.twsLaunch || !WPN.aim7p.insCoastSarh) throw new Error('AIM-7P should require STT launch + INS coast');
+      if (WPN.r27er.twsLaunch || !WPN.r27er.insCoastSarh) throw new Error('R-27ER should require STT launch + INS coast');
+      if (!BRIMSTONE.requiresGmti || !KH25MR.requiresGmti || !CM400AKG.requiresGmti) throw new Error('GMTI AGMs missing requiresGmti');
+      if (!WPN_FLAVOR.brimstone || !WPN_FLAVOR.kh25mr || !WPN_FLAVOR.cm400akg) throw new Error('Missing WPN_FLAVOR for GMTI AGMs');
+    });
+
     tryRun('Multiplayer UI & 3D MVP Cutscene', () => {
       if (typeof window.openMultiplayerModal === 'function') {
         window.openMultiplayerModal();

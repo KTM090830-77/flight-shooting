@@ -1272,5 +1272,87 @@ bpLoad();
       '붉은 기체로 하늘을 호령하는 전설적인 전투 병기의 상징을 담아 「팔켄(매)」이라는 애칭으로 불린다.',
     ];
   }
+
+  // ---- 전 기체 레이더 프로파일 보완 · 기계식 STT / 현실 전자식 DTT(2) / 가상기 MTT(3+) · GMTI/A2G-Only 정규화 ----
+  const A2G_ONLY_RADAR_KEYS = new Set([
+    'b2a', 'b1b', 'su24', 'su24mp', 'tu22', 'tu160m2', 'h6k', 'h20', 'pakda',
+    'tornado', 'a7d', 'ac130', 'super_etendard', 'bm335',
+  ]);
+  const A2A_ONLY_NO_GMTI_KEYS = new Set([
+    'f15', 'f15j', 'f14d', 'mig31', 'mig31k', 'su27', 'su33', 'mig29', 'mig21',
+    'f4e', 'f4ej_kai', 'f8e', 'mirage3', 'j35j', 'j7e', 'q5e', 'kf5e', 'f5e',
+    'f86f', 'f86f_rok', 'f84f', 'f9f', 'fj4b', 'mig17f', 'mig19', 'j6', 'mystere4', 'j29f', 'j32b',
+    'a10', 'su25', 'su25sm3', 'a4m', 'harrier_gr3', 'harrier_na', 'yak38m', 'su17m4', 'f22',
+  ]);
+  if (typeof RADAR_PROFILE !== 'undefined') {
+    if (!RADAR_PROFILE.b2a) RADAR_PROFILE.b2a = { gen: 'AESA', radar: 'AN/APQ-181 AESA (A2G/GMTI)', detRangeM: 185000, lockRangeM: 140000, fovDeg: 70, lookDownMul: 1.0, stealthDetMul: 1.0, lpi: true, a2gOnly: true, gmti: true, gmtiRangeM: 160000 };
+    if (!RADAR_PROFILE.f35a_rok && RADAR_PROFILE.f35a) RADAR_PROFILE.f35a_rok = Object.assign({}, RADAR_PROFILE.f35a);
+    if (!RADAR_PROFILE.j15dt) RADAR_PROFILE.j15dt = { gen: 'AESA', radar: 'KLJ-7A / Type 1475 AESA', detRangeM: 205000, lockRangeM: 165000, fovDeg: 75, lookDownMul: 0.96, stealthDetMul: 1.25, lpi: true, gmti: true, gmtiRangeM: 135000 };
+    if (!RADAR_PROFILE.f15smtd) RADAR_PROFILE.f15smtd = { gen: 'MECH', radar: 'AN/APG-70', detRangeM: 155000, lockRangeM: 120000, fovDeg: 60, lookDownMul: 0.88, stealthDetMul: 0.92, lpi: false, gmti: true, gmtiRangeM: 95000 };
+    if (!RADAR_PROFILE.f16xl) RADAR_PROFILE.f16xl = { gen: 'MECH', radar: 'AN/APG-66/68', detRangeM: 115000, lockRangeM: 88000, fovDeg: 60, lookDownMul: 0.86, stealthDetMul: 0.90, lpi: false, gmti: true, gmtiRangeM: 80000 };
+    if (!RADAR_PROFILE.adf01) RADAR_PROFILE.adf01 = { gen: 'AESA', radar: 'COFFIN Omni-AESA', detRangeM: 225000, lockRangeM: 180000, fovDeg: 84, lookDownMul: 1.0, stealthDetMul: 1.55, lpi: true, gmti: true, gmtiRangeM: 160000 };
+    if (!RADAR_PROFILE.ac130) RADAR_PROFILE.ac130 = { gen: 'MECH', radar: 'AN/APQ-180 SAR/GMTI', detRangeM: 85000, lockRangeM: 65000, fovDeg: 65, lookDownMul: 0.92, stealthDetMul: 0.90, lpi: false, a2gOnly: true, gmti: true, gmtiRangeM: 75000 };
+    if (!RADAR_PROFILE.bm335) RADAR_PROFILE.bm335 = { gen: 'AESA', radar: 'ESF Wide-Area SAR/GMTI', detRangeM: 180000, lockRangeM: 140000, fovDeg: 75, lookDownMul: 1.0, stealthDetMul: 1.0, lpi: true, a2gOnly: true, gmti: true, gmtiRangeM: 165000 };
+  }
+  if (typeof AIRCRAFT !== 'undefined') {
+    const ficSet = (typeof FICTIONAL_AIRCRAFT_KEYS !== 'undefined') ? FICTIONAL_AIRCRAFT_KEYS : new Set();
+    for (const [k, ac] of Object.entries(AIRCRAFT)) {
+      if (!ac) continue;
+      const rp = (typeof RADAR_PROFILE !== 'undefined' && RADAR_PROFILE[k]) || null;
+      const isA2gOnly = A2G_ONLY_RADAR_KEYS.has(k);
+      if (rp) {
+        if (isA2gOnly) rp.a2gOnly = true;
+        const canGmti = !ac.noRadar && (isA2gOnly || !A2A_ONLY_NO_GMTI_KEYS.has(k));
+        if (rp.gmti === undefined) rp.gmti = canGmti;
+        if (rp.gmti && !rp.gmtiRangeM) {
+          rp.gmtiRangeM = isA2gOnly ? 120000 : (rp.gen === 'AESA' ? 130000 : rp.gen === 'PESA' ? 105000 : 80000);
+        }
+      }
+      if (isA2gOnly) {
+        ac.a2gOnlyRadar = true;
+        ac.maxStt = 1;
+      } else if (ac.noRadar) {
+        ac.maxStt = 1;
+      } else {
+        const gen = rp && rp.gen ? rp.gen : 'MECH';
+        if (gen === 'MECH' || gen === 'PD') {
+          ac.maxStt = 1;
+        } else if (!ficSet.has(k)) {
+          // 현실 PESA/AESA: Duty Cycle 고증상 최대 DTT(2표적)까지
+          ac.maxStt = Math.min(Math.max(1, ac.maxStt || 2), 2);
+        }
+        // 가상 슈퍼플레인(ficSet)은 MTT(3표적 이상) 유지
+      }
+    }
+  }
 })();
+
+function isA2gOnlyRadarAc(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  if (!k) return false;
+  if (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k] && AIRCRAFT[k].a2gOnlyRadar) return true;
+  return !!(typeof RADAR_PROFILE !== 'undefined' && RADAR_PROFILE[k] && RADAR_PROFILE[k].a2gOnly);
+}
+
+function hasGmtiRadarAc(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  if (!k) return false;
+  const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k]) || (typeof acOrKey === 'object' ? acOrKey : null);
+  if (ac && ac.noRadar && !ac.a2gOnlyRadar) return false;
+  return !!(typeof RADAR_PROFILE !== 'undefined' && RADAR_PROFILE[k] && RADAR_PROFILE[k].gmti);
+}
+
+function getGmtiRadarRangeM(acOrKey) {
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
+  if (!k || typeof RADAR_PROFILE === 'undefined' || !RADAR_PROFILE[k]) return 85000;
+  return RADAR_PROFILE[k].gmtiRangeM || 85000;
+}
+
+function getSttModeLabel(sttCount) {
+  const n = sttCount || 0;
+  if (n >= 3) return 'MTT';
+  if (n === 2) return 'DTT';
+  return 'STT';
+}
+
 

@@ -88,7 +88,7 @@ function getPlayerActiveAamTimers(W, P) {
     const pitDist = m.w.pit || 7000;
     const isPit = !!(isArh && (m.pit || d <= pitDist));
     const actSec = (isArh && !isPit) ? clamp((d - pitDist) / closing, 0.5, 99) : 0;
-    const manualSarh = !!(m.w.manualTerminalStt && !m.illum);
+    const manualSarh = !!((m.w.manualTerminalStt || m.w.insCoastSarh) && !m.illum);
     const sttNow = manualSarh && tti <= 6.5;
     list.push({
       name: (m.w.name || m.type || 'MSL').replace('AIM-120', '120').replace('AIM-7', '7').replace('AIM-9', '9'),
@@ -261,6 +261,7 @@ function launch(W, owner, type, tgt) {
     keBonus: ke.active ? ke : null,
     keDragCutT: ke.dragCutT || 0,
     t: 0, alive: true, pit: false, lost: false,
+    illum: !!(w && w.insCoastSarh),
     pulsePhase: (w && w.dualPulse) ? 'P1' : null, pulseT: 0, coastT: 0, propBurnedKg: 0, burning: true, p2Ignited: false,
     ramState: (w && w.ductedRocket) ? 'BOOST' : null,
     ramFuelKg: (w && w.ductedRocket) ? w.ductedRocket.ramPropKg : 0,
@@ -1247,7 +1248,7 @@ function stepMissile(W, m, dt) {
     }
   }
   const pa = m.owner.kind === 'player' && w.seek === 'ARH';
-  const sarhNow = () => w.seek === 'SARH' && (!w.twsLaunch || m.illum);   // AIM-7P는 종말 조명(m.illum) 전에는 SARH가 아니라 TWS 중간유도   // 플레이어 능동 레이더 미사일: 재포착(REACQ) 대상
+  const sarhNow = () => w.seek === 'SARH' && (!w.insCoastSarh ? (!w.twsLaunch || m.illum) : !!m.illum);   // 개량형 SARH(AIM-7P/R-27ER): STT/DTT 조명 중일 때만 SARH 유도, 락 이탈 시 INS 관성 직선 비행 후 재락 시 재포착
   if (!m.lost) {
     if (w.seek === 'IR') {
       if (m.loal && !m.seekOn) {   // LOAL 데이터링크 구간: 시커 꺼짐(플레어 무관). 발사기가 STT를 유지하면 표적 위치를 갱신, 아니면 마지막 추정을 외삽. 표적 8km 이내에서 시커 활성.
@@ -1421,7 +1422,45 @@ function stepMissile(W, m, dt) {
           }
           if (m.blind > 0) m.blind -= 0.1;
           m.fresh = fresh;
-          if (w.manualTerminalStt && !m.lost) {
+          if (w.insCoastSarh && !m.lost) {
+            // AIM-7P / R-27ER 정석 고증: STT/DTT로 발사 → 중간에 락이 끊어져 RWS/TWS가 되어도 즉시 자폭하지 않고 INS 관성 직선 비행(m.illum=false) 유지 → 표적이 시커 FOV 내일 때 STT/DTT를 다시 걸면 즉시 재포착(Re-illuminate)!
+            const distNow = V.dist(m.pos, o.pos);
+            const sttHeld = own.alive && los && ownerStt(own, o);
+            const relToTgt = V.sub(o.pos, m.pos);
+            const inSeekerFov = V.angle(relToTgt, dir) <= (w.gimbal || w.fov || 28) * D2R;
+            if (sttHeld && (m.t < 1.2 || (inSeekerFov && hasLOS(m.pos, o.pos)))) {
+              const wasCoasting = m._insCoasting;
+              m.illum = true;
+              m._insCoasting = false;
+              m.lostT = 0;
+              m.est = { pos: o.pos.slice(), vel: o.vel.slice() };
+              if (wasCoasting && own.kind === 'player') {
+                call(W, `${wpnDisplayName(own, m.type)} RE-ILLUMINATED!`, '#7dff8a');
+                msg(W, `${wpnDisplayName(own, m.type)} STT/DTT 재조명 포착! 종말 유도 재개 (${(distNow / 1000).toFixed(1)}km)`, 2.0);
+              }
+            } else {
+              if (m.illum && !sttHeld) {
+                m.illum = false;
+                m._insCoasting = true;
+                if (own.kind === 'player' && !m._coastMsg) {
+                  m._coastMsg = true;
+                  msg(W, `${wpnDisplayName(own, m.type)} 락 해제 — INS 관성 직선 비행 중 (종말 전 STT/DTT 재락 시 유도 재개)`, 2.4);
+                }
+              }
+              // 관성 비행 중에는 TWS 갱신 금지(순수 직선 외삽)
+              m.fresh = false;
+              if (distNow <= (w.sttWarnDist || 5500) && !m._sttPrompted && own.kind === 'player') {
+                m._sttPrompted = true;
+                call(W, `${wpnDisplayName(own, m.type)} COASTING — [R] RE-LOCK STT!`, '#ffd24a');
+                msg(W, `${wpnDisplayName(own, m.type)} 표적 ${(distNow / 1000).toFixed(1)}km 접근! 명중시키려면 [R키]로 STT/DTT 재조명을 거십시오!`, 2.6);
+              }
+              if (distNow <= 2200) {
+                // 표적 2.2km 이내까지 재조명이 복구되지 않으면 반능동 시커 반사파 부재로 유도 상실
+                m.lost = true;
+                if (own.kind === 'player') msg(W, `${wpnDisplayName(own, m.type)} 미조명 빗나감 (종말 단계 STT/DTT 재조명 필요)`, 2.2);
+              }
+            }
+          } else if (w.manualTerminalStt && !m.lost) {
             // R-27ER: 플레이어가 원하는 시점/거리에서 직접 STT를 걸면(또는 발사 시점부터 STT이면) 즉시 종말 연속파(CW) 조명 활성화!
             const distNow = V.dist(m.pos, o.pos);
             if (los && ownerStt(own, o)) {

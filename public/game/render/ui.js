@@ -642,7 +642,15 @@ function drawSelect(ctx, sel) {
     const effSt = ac.stealthLock + (curL && curL.gunPod ? GAU22_POD.stealthPenalty : 0);
     tags.push([`STEALTH · ${(effSt / 1000).toFixed(0)}km`, curL && curL.gunPod ? '#ffd24a' : '#7dff8a']);
   }
-  if (ac.maxStt && ac.maxStt > 1) tags.push([`MULTI-STT x${ac.maxStt}`, '#8de4ff']);
+  const isA2gOnlyTag = (typeof isA2gOnlyRadarAc === 'function') && isA2gOnlyRadarAc(ac);
+  const hasGmtiTag = (typeof hasGmtiRadarAc === 'function') && hasGmtiRadarAc(ac);
+  if (isA2gOnlyTag) {
+    tags.push(['A2G GMTI/SAR 레이더', '#ffd24a']);
+  } else {
+    if (ac.maxStt && ac.maxStt >= 3) tags.push([`MTT x${ac.maxStt}`, '#c084fc']);
+    else if (ac.maxStt === 2) tags.push(['DTT x2', '#8de4ff']);
+    if (hasGmtiTag) tags.push(['GMTI 지상 레이더', '#7dff8a']);
+  }
   if (ac.aesaSpotJam) tags.push(['AESA 스팟 재밍 · 주 STT 1기 · 6~35km', '#55ffff']);
   if (ac.hasRailgun) tags.push([ac.railgunSpec ? `${ac.railgunSpec.name} · DMG ${ac.railgunSpec.directDmg}` : 'EML 레일건 · 30km', '#ff5a5a']);
   else if (curL && curL.hasRailgun && curL.railgunSpec) tags.push([`${curL.railgunSpec.name}${curL.railgunSpec.charges > 1 ? ' x' + curL.railgunSpec.charges : ''} · DMG ${curL.railgunSpec.directDmg}`, '#ff5a5a']);
@@ -2232,7 +2240,14 @@ function drawInspect(ctx, sel) {
   drawActuationDemoBar(ctx, vpX + 12, demoY, vpW - 24, 24, ac, MODELS[ac.key], sel, sel.wpnHits);
   drawChamferBox(ctx, vpX + 12, specY, vpW - 24, 84, 'rgba(6, 14, 12, 0.88)', 'rgba(90, 180, 130, 0.4)', 8, 1);
 
-  const sensorTxt = ac.noRadar ? '레이더 없음 · 육안 교전' : `RADAR 최대 STT ${ac.maxStt || 1}기${ac.hasIrst ? ' + IRST' : ''}`;
+  const _isA2gOnly = (typeof isA2gOnlyRadarAc === 'function') && isA2gOnlyRadarAc(ac);
+  const _hasGmti = (typeof hasGmtiRadarAc === 'function') && hasGmtiRadarAc(ac);
+  const _sttLbl = (ac.maxStt || 1) >= 3 ? `MTT ${ac.maxStt}기` : (ac.maxStt || 1) === 2 ? 'DTT 2기' : '단일 STT';
+  const sensorTxt = _isA2gOnly
+    ? `공대지 GMTI/SAR 전용${ac.hasIrst ? ' + IRST' : ''}`
+    : ac.noRadar
+      ? '레이더 없음 · 육안 교전'
+      : `RADAR ${_sttLbl}${_hasGmti ? ' · GMTI' : ''}${ac.hasIrst ? ' + IRST' : ''}`;
   const specialTxt = [
     ac.supercruise ? '슈퍼크루징' : null,
     ac.tvc ? 'TVC 추력편향' : null,

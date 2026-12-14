@@ -2166,7 +2166,11 @@ function drawTopTacticalHeader(ctx, W, P) {
     : (DIFF.apexAi ? ' [ADAPTIVE]' : DIFF.aceBfm ? ' [BFM]' : '');
   txtFit(ctx, `DIFF: ${DIFF.name}${diffTag}`, bx + 12, by + 17, badgeW * 0.60, diffBadgeCol, 'left', 12, 8.5);
   const R = P.radar;
-  const senStr = P.ac.noRadar ? 'VISUAL' : R.sensor === 'IRST' ? 'IRST' : R.sensor === 'OFF' ? 'EMCON OFF' : `RADAR ${R.mode}`;
+  const _isA2gOnlyHud = (typeof isA2gOnlyRadarAc === 'function') && isA2gOnlyRadarAc(P.ac);
+  const _sttModeLbl = (R.mode === 'STT' && typeof getSttModeLabel === 'function') ? getSttModeLabel(R.sttSet.length) : R.mode;
+  const senStr = _isA2gOnlyHud
+    ? (R.sensor === 'OFF' ? 'EMCON OFF' : (P.gmtiLock && P.gmtiLock.alive ? 'A2G GMTI LOCK' : 'A2G GMTI/SAR'))
+    : P.ac.noRadar ? 'VISUAL' : R.sensor === 'IRST' ? 'IRST' : R.sensor === 'OFF' ? 'EMCON OFF' : `RADAR ${_sttModeLbl}`;
   const senCol = R.sensor === 'IRST' ? '#fa5' : R.sensor === 'OFF' ? '#aaa' : '#7dff8a';
   txtFit(ctx, senStr, bx + badgeW - 12, by + 17, badgeW * 0.36, senCol, 'right', 12, 9);
   txtFit(ctx, `SCORE / KILLS: ${W.kills}`, bx + 12, by + 33, badgeW - 24, '#cfe8d8', 'left', 11, 8.5);
@@ -3530,7 +3534,8 @@ function drawHud(ctx, W, view) {
     } else if (aesaSt === 'OUT_OF_RANGE') {
       txt(ctx, `AESA JAM OUT OF RANGE (>35km)`, s[0], s[1] - sz - 13, '#9bc', 'center', 11);
     } else if (stt && maxStt(P) > 1 && sel) {
-      txt(ctx, `STT ${R.sttSet.length}/${maxStt(P)}`, s[0], s[1] - sz - 12, GRN, 'center', 11);
+      const _lblStt = (typeof getSttModeLabel === 'function') ? getSttModeLabel(R.sttSet.length) : 'STT';
+      txt(ctx, `${_lblStt} ${R.sttSet.length}/${maxStt(P)}`, s[0], s[1] - sz - 12, GRN, 'center', 11);
     }
     if (tr.e.arclightJam && tr.e.arclightJam.activeT > 0 && ((W.t * 14) | 0) % 3 !== 0) {
       const ajY = s[1] - sz - ((stt || aesaSt !== 'NONE' || tIdx > 0) ? 26 : 12);
@@ -3540,6 +3545,27 @@ function drawHud(ctx, W, view) {
 
   drawLinkContacts(ctx, W);
   drawTgtMarkers(ctx, W);
+  // GMTI 공대지 레이더 락온 다이아몬드 (구름·악천후 관통 표시)
+  if (P && P.alive && P.gmtiLock && P.gmtiLock.alive && P.gmtiLock.pos && P.radar && P.radar.sensor !== 'OFF') {
+    const gs = proj(P.gmtiLock.pos);
+    if (gs && gs[2] > 0) {
+      const gd = V.dist(P.pos, P.gmtiLock.pos);
+      const sz = 14;
+      ctx.save();
+      ctx.strokeStyle = '#7dff8a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(gs[0], gs[1] - sz);
+      ctx.lineTo(gs[0] + sz, gs[1]);
+      ctx.lineTo(gs[0], gs[1] + sz);
+      ctx.lineTo(gs[0] - sz, gs[1]);
+      ctx.closePath();
+      ctx.stroke();
+      const gLbl = P.gmtiLock.name || P.gmtiLock.callsign || P.gmtiLock.type || 'GROUND';
+      txt(ctx, `[GMTI] ${gLbl} ${(gd / 1000).toFixed(1)}km`, gs[0], gs[1] - sz - 10, '#7dff8a', 'center', 10.5);
+      ctx.restore();
+    }
+  }
   drawCcip(ctx, W);
   drawGunHeat(ctx, W);
   drawGunSight(ctx, W);
@@ -4012,7 +4038,9 @@ function drawRadar(ctx, W) {
   } else {
     const twsMaxScope = (typeof getTwsSalvoMax === 'function') ? getTwsSalvoMax(P.ac) : (P.ac.twsSalvoMax || 0);
     const twsHdr = (P.twsSalvo && twsMaxScope >= 2) ? ` [TWS-AUTO×${twsMaxScope}]` : '';
-    txt(ctx, `B-SCOPE ${R.mode}${maxStt(P) > 1 && R.mode === 'STT' ? ' ' + R.sttSet.length + '/' + maxStt(P) : ''}${twsHdr} · 100km`, x0 + 10, y0 + 16, P.twsSalvo ? '#55ffff' : HG, 'left', 11);
+    const _bModeLbl = (R.mode === 'STT' && typeof getSttModeLabel === 'function') ? getSttModeLabel(R.sttSet.length) : R.mode;
+    const _gmtiHdr = (P.gmtiLock && P.gmtiLock.alive) ? ' [GMTI]' : '';
+    txt(ctx, `B-SCOPE ${_bModeLbl}${maxStt(P) > 1 && R.mode === 'STT' ? ' ' + R.sttSet.length + '/' + maxStt(P) : ''}${twsHdr}${_gmtiHdr} · 100km`, x0 + 10, y0 + 16, P.twsSalvo ? '#55ffff' : HG, 'left', 11);
   }
 
   const st = R.tgt && R.tracks[R.tgt];
