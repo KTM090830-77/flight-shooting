@@ -284,6 +284,39 @@ try {
       }
     });
 
+    // 4e) Multiplayer modal + Result Modal + 3D MVP Cutscene smoke test (mp/ui.js & mp/cutscene.js)
+    tryRun('Multiplayer UI & 3D MVP Cutscene', () => {
+      if (typeof window.openMultiplayerModal === 'function') {
+        window.openMultiplayerModal();
+        window.closeMultiplayerModal();
+      }
+      if (window._MP && typeof window._MP.buildClassMvpsFromResult === 'function' && typeof window._MP.renderMpOverlay === 'function') {
+        const fakeMr = {
+          mode: 'CAPITAL_CONQUEST',
+          winner: 'BLUE',
+          reason: 'ENEMY BASE DESTROYED',
+          scores: { BLUE: 12, RED: 8 },
+          durationSec: 420,
+          awacsTypes: { BLUE: 'e737', RED: 'a100' },
+          scoreboard: [
+            { id: 'p1', callsign: 'MOBIUS-1', team: 'BLUE', aircraft: 'f22', role: 'FIGHTER', kills: 6, deaths: 1, score: 1850, baseDmg: 0, isBot: false },
+            { id: 'ai1', callsign: 'STRIDER-2', team: 'BLUE', aircraft: 'f15e', role: 'MULTI', kills: 4, deaths: 2, score: 1320, baseDmg: 1200, isBot: true },
+            { id: 'ai_aw', callsign: 'AWACS SKYEYE', team: 'BLUE', aircraft: 'e737', role: 'AWACS', kills: 0, deaths: 0, score: 900, baseDmg: 0, isBot: true, isAwacs: true },
+            { id: 'p2', callsign: 'SOL-1', team: 'RED', aircraft: 'su30sm', role: 'FIGHTER', kills: 5, deaths: 2, score: 1400, baseDmg: 0, isBot: false },
+          ],
+        };
+        const mvps = window._MP.buildClassMvpsFromResult(fakeMr);
+        if (!Array.isArray(mvps) || mvps.length === 0) throw new Error('buildClassMvpsFromResult returned empty');
+        window._MP.MP_STATE.lastMatchResult = fakeMr;
+        window._MP.MP_STATE.open = true;
+        window._MP.renderMpOverlay();
+        window._MP.startMvpCutscene(fakeMr);
+        window._MP.finishMvpCutscene(true);
+        window._MP.MP_STATE.open = false;
+        window._MP.MP_STATE.lastMatchResult = null;
+      }
+    });
+
     return { acCount: acKeys.length, dataErrs, simErrs };
   })()`, ctx);
 
@@ -364,7 +397,7 @@ function collectDecls(clean, topOnly) {
   let m;
   const winExpRe = /\bwindow\.([A-Za-z_$][\w$]*)\s*=/g;
   while ((m = winExpRe.exec(clean))) ids.add(m[1]);
-  const multiDestRe = /\b(?:const|let|var)\s*\{([\s\S]{1,400}?)\}\s*=/g;
+  const multiDestRe = /\b(?:const|let|var)\s*\{([\s\S]{1,2000}?)\}\s*=/g;
   while ((m = multiDestRe.exec(clean))) {
     for (const part of m[1].split(',')) {
       const id = part.split('=')[0].split(':').pop().replace(/^\s*\.\.\./, '').trim();

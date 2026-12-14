@@ -1,0 +1,1420 @@
+// Extracted from sim/weapons.js — Radar, IRST, Stealth, NCTR, DIRCM, CM, EW/Jamming, Datalink, Seeker & RWR
+function liveTracks(P) {
+  return Object.values(P.radar.tracks).filter((tr) => tr.e.alive && tr.age < 8).sort((a, b) => V.dist(a.pos, P.pos) - V.dist(b.pos, P.pos));
+}
+
+const maxStt = (P) => (P && P.hasIepws && typeof IEPWS_SPEC !== 'undefined') ? Math.min(P.ac.maxStt || 1, IEPWS_SPEC.equipMaxStt || 2) : (P.ac.maxStt || 1);
+
+function isStt(P, id) {
+  const R = P && (P.radar || P);
+  if (!R) return false;
+  return (R.sttSet && R.sttSet.includes(id)) || (R.mode === 'STT' && R.tgt === id && !(R.sttSet && R.sttSet.length));
+}
+
+function setStt(R, ids) { R.sttSet = ids; if (ids.length) R.mode = 'STT'; else if (R.mode === 'STT') R.mode = 'TWS'; }
+
+function cycleTgpTarget(W, P) {
+  const maxR = (typeof LANTIRN !== 'undefined' ? LANTIRN.range : 28000);
+  const gimb = ((typeof LANTIRN !== 'undefined' ? LANTIRN.gimbalDeg : 135) * D2R);
+  const cands = (W.ground || []).filter((g) => {
+    if (!g.alive) return false;
+    const rel = V.sub(g.pos, P.pos), d = V.len(rel);
+    return d <= maxR && V.angle(rel, P.f) <= gimb && hasLOS(P.pos, [g.pos[0], g.pos[1] + 6, g.pos[2]]);
+  }).sort((a, b) => V.angle(V.sub(a.pos, P.pos), P.f) - V.angle(V.sub(b.pos, P.pos), P.f));
+  if (!cands.length) {
+    P.tgpTgt = null; P.tgpPt = null; P.tgpMode = 'BORE';
+    msg(W, 'LANTIRN TGP: 사거리(28km) 및 시야각 내 포착 가능한 지상 표적이 없습니다', 2);
+    return;
+  }
+  const curIdx = cands.indexOf(P.tgpTgt);
+  const next = cands[(curIdx + 1) % cands.length];
+  P.tgpTgt = next;
+  P.tgpPt = next.pos.slice();
+  P.tgpMode = 'POINT';
+  const tName = next.name || (next.kind === 'sam' ? 'SAM' : next.kind === 'aag' ? 'AAG' : next.kind.toUpperCase());
+  call(W, `LANTIRN POINT TRACK [${tName}]`, '#7dff8a');
+  msg(W, `LANTIRN 타게팅 포드 락온: ${tName} (${(V.dist(next.pos, P.pos) / 1000).toFixed(1)}km) — AGM-65 매버릭 자동 슬레이빙 완료`, 3);
+}
+
+function lockTgpArea(W) {
+  const P = W.player;
+  if (!P || !P.alive || !P.ac || !P.ac.hasTgp) return false;
+  if (P.tgpMode === 'POINT' || P.tgpMode === 'AREA') {
+    const pt = agmPoint(P.pos, V.norm(P.seekDir || P.f), 28000);
+    if (pt) {
+      let snap = null, bestD = 350;
+      for (const g of (W.ground || [])) {
+        if (!g.alive) continue;
+        const d = Math.hypot(g.pos[0] - pt[0], g.pos[2] - pt[2]);
+        if (d < bestD) { snap = g; bestD = d; }
+      }
+      if (snap) {
+        P.tgpTgt = snap; P.tgpPt = snap.pos.slice(); P.tgpMode = 'POINT';
+        msg(W, `LANTIRN POINT TRACK: ${snap.name || snap.kind.toUpperCase()} 표적 고정`, 2);
+      } else {
+        P.tgpTgt = null; P.tgpPt = pt.slice(); P.tgpMode = 'AREA';
+        msg(W, `LANTIRN AREA TRACK: 지면 좌표 고정 (${(V.dist(pt, P.pos) / 1000).toFixed(1)}km)`, 2);
+      }
+      return true;
+    }
+  }
+  cycleTgpTarget(W, P);
+  return true;
+}
+
+function recordHitFeedback(W, opts) {
+  if (!W) return;
+  const o = opts || {};
+  const prev = W.hitInfo;
+  if (prev && prev.t === W.t) {
+    if (prev.kill) return;
+    if (prev.crit && !o.kill && !o.crit) return;
+  }
+  W.hitSeq++;
+  W.hitInfo = { t: W.t, kill: !!o.kill, crit: !!o.crit, partTag: o.partTag || null };
+}
+
+function isAirTargetCrippled(e) {
+  return !!(e && (e.crippledSpin || e.fcsStall || e.flameout));
+}
+
+function cycleTarget(W) {
+  const P = W.player;
+  if (P.ac.hasTgp && (P.ac.noRadar || P.wsel === 5 || P.wsel === 6)) { cycleTgpTarget(W, P); return; }
+  if (P.ac.noRadar) return; // 레이더 없음: 추적 파일 자체가 없다
+  const R = P.radar;
+  const seen = new Set();
+  const activeIds = [], crippledIds = [];
+  const pushTrackEnt = (e) => {
+    if (!e || seen.has(e.id)) return;
+    seen.add(e.id);
+    if (isAirTargetCrippled(e)) crippledIds.push(e.id);
+    else activeIds.push(e.id);
+  };
+  for (const t of liveTracks(P)) pushTrackEnt(t.e);
+  for (const l of linkOnly(W)) pushTrackEnt(l.e);   // 윙맨이 찾은 링크 표적도 순환에 포함
+  // 정상 교전 가능 표적을 우선 순환하고, 이미 추락 중인 무력화 기체는 후순위 배치
+  const ids = activeIds.concat(crippledIds);
+  if (!ids.length) { R.tgt = null; if (P.twsSalvo) repinTwsToCurrentTarget(W, P); return; }
+  const i = ids.indexOf(R.tgt);
+  R.tgt = ids[(i + 1) % ids.length];
+  if (maxStt(P) === 1 && R.mode === 'STT') setStt(R, []);   // 단일 STT 기체는 표적을 바꾸면 STT가 풀린다
+  if (P.twsSalvo && R.sensor !== 'OFF' && R.sensor !== 'IRST') {
+    repinTwsToCurrentTarget(W, P);
+  }
+}
+
+function isStealthAc(a) {
+  return !!(a && ((a.ac && a.ac.stealthLock) || a.stealthLock));
+}
+
+function triggerStealthBayOpen(a) {
+  if (isStealthAc(a)) a.bayOpenT = (typeof STEALTH_BAY !== 'undefined' ? STEALTH_BAY.exposeDur : 2.0);
+}
+
+function irstDetectRange(sh, e) {
+  const rel = V.sub(e.pos, sh.pos), d = V.len(rel) || 1;
+  const aspect = clamp(0.5 * (1 - V.dot(e.f, V.mul(rel, -1 / d))), 0, 1); // 0=정면, 1=직후방
+  const isAb = !!(e.ab || (e.heat && e.heat > 1.3));
+  const minR = (typeof IRST_SPEC !== 'undefined' ? IRST_SPEC.minRange : 20000);
+  const maxR = (typeof IRST_SPEC !== 'undefined' ? IRST_SPEC.maxRange : 80000);
+  const span = Math.max(0, maxR - minR);
+  // Dry: 정면 minR(20km) ~ 직후방 minR+0.38*span(43km) / AB: 정면 minR+0.30*span(38km) ~ 직후방 maxR(80km) 연속 보간
+  const dryR = minR + 0.38 * span * aspect;
+  const abR  = (minR + 0.30 * span) + 0.70 * span * aspect;
+  const cloudCov = (typeof getCloudCoverAt === 'function' && typeof W !== 'undefined') ? getCloudCoverAt(W, e.pos) : 0;
+  return (isAb ? abR : dryR) * (1 - 0.55 * cloudCov);
+}
+
+function getEffectiveRadarRanges(P, e) {
+  const rProf = (typeof getRadarProfile === 'function' && P && P.ac)
+    ? getRadarProfile(P.ac)
+    : { gen: 'MECH', detRangeM: 100000, lockRangeM: 76000, fovDeg: 60, lookDownMul: 1.0, stealthDetMul: 1.0, lpi: false, noTws: false };
+  const baseDet = rProf.detRangeM || ((e && e.kind === 'bomber') ? 120000 : 100000);
+  const baseLock = rProf.lockRangeM || Math.round(baseDet * 0.78);
+  const bomberMul = (e && e.kind === 'bomber') ? 1.25 : 1.0;
+  let lookDown = 1.0;
+  if ((rProf.lookDownMul || 1.0) < 1.0 && P && e && e.pos && P.pos) {
+    const eAgl = e.pos[1] - (typeof terrainH === 'function' ? terrainH(e.pos[0], e.pos[2]) : 0);
+    if (e.pos[1] < P.pos[1] - 400 && eAgl < 3500) lookDown = rProf.lookDownMul;
+  }
+  const rSev = (P && P.subsys && P.subsys.radome) ? P.subsys.radome.sev : 0;
+  const radomeMul = 1 - 0.58 * rSev;
+  const csMul = (P && P.ac && P.ac.counterStealth) ? P.ac.counterStealth.normalMul : 1.0;
+  const iepwsMul = (P && P.hasIepws && typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.equipRcsMul != null) ? IEPWS_SPEC.equipRcsMul : 1.0;
+  const g6RadarMul = (P && P.gen6Trait && P.gen6Trait.mods && P.gen6Trait.mods.radarRangeMul) || 1.0;
+  const ewRadarMul = (P && P._ewRadarRangeMul != null) ? P._ewRadarRangeMul : 1.0;
+  const totalMul = bomberMul * lookDown * radomeMul * csMul * iepwsMul * g6RadarMul * ewRadarMul;
+  return {
+    detR: baseDet * totalMul,
+    lockR: baseLock * totalMul,
+    fovRad: (rProf.fovDeg || 60) * D2R,
+    rProf,
+  };
+}
+
+// 실기 기반 RCS(m²) 데이터베이스 & 3단계 NCTR(비협조 표적 식별: 소/중/대형기 · 계열기 · 정밀 기종)
+const AIRCRAFT_RCS_M2 = {
+  // 5~6세대 스텔스기 (극소 RCS -> RCS 기반 크기 분류 시 소형기로 오판 가능)
+  f22: 0.001, '22s': 0.001, f35a: 0.005, f35a_eur: 0.005, f35b: 0.006, f35c: 0.006, f35c_nuke: 0.006,
+  '35': 0.005, '35c': 0.006, su57: 0.12, '57s': 0.12, su75: 0.10, '75': 0.10,
+  j20: 0.05, j36: 0.02, j50: 0.02, f47: 0.001, fx: 0.002, faxx: 0.002, gc: 0.003, gcap: 0.003,
+  fc: 0.003, fcas: 0.003, kx: 0.004, kfxx: 0.004, f3: 0.003, f3_jp: 0.003, pd: 0.08, pakdp: 0.08,
+  pda: 0.02, pakda: 0.02, h20: 0.02, k21b3: 0.08, kf21_b3: 0.08, x02s: 0.02, adf11f: 0.04, cfa44: 0.05, pw_mk1: 0.05, x40: 0.03,
+  // 소형 경전투기 (1.0 ~ 3.0 m²)
+  f5: 1.0, kf5e: 1.0, '21': 1.8, mig21: 1.8, j7: 1.8, j7e: 1.8, '16': 1.2, f16: 1.2, '16v': 1.1, f16v: 1.1,
+  grpe: 1.1, gripen_c: 1.2, gripen_e: 1.0, m3: 1.6, mirage3: 1.6, m2: 1.8, m2000: 1.8,
+  fa50: 1.3, a4m: 1.5, f8e: 2.4, f1_jp: 2.0, q5e: 2.6, j35j: 2.2, yak38m: 2.5, jaguar: 2.8,
+  harrier_gr3: 2.6, harrier_na: 2.6, harrier2p: 2.8, x2_jp: 0.6,
+  // 중형 전투기 · 공격기 (3.5 ~ 8.5 m²)
+  '18': 3.5, f18: 3.5, ea18g: 4.0, '29': 4.5, mig29smt: 4.5, mig29kr: 4.2, rf: 3.2, rafale: 3.2, rafale_m: 3.2, rafale_f5: 2.8,
+  ef: 3.2, ef2000: 3.2, j10: 3.5, j10c: 3.2, k21: 2.2, kf21: 2.2, f2a: 2.5,
+  f4: 6.5, f4e: 6.5, f4ej_kai: 6.5, a7d: 4.8, a6e: 6.2, a10: 8.5, su25sm3: 7.5, su17m4: 5.5,
+  tornado_ids: 6.8, tornado_gr4: 6.8, tornado_ecr: 6.8, jh7a: 7.2, jh7a2: 7.2, super_etendard: 3.0, ja37: 4.2, yak141: 4.5,
+  // 대형 중전투기 · 폭격기 (10 ~ 45 m²)
+  '15': 12.0, f15: 12.0, f15j: 12.0, f15e: 12.5, '15x': 11.5, f15ex: 11.5, f15smtd: 12.0, f15jsi: 11.5, f14d: 14.0,
+  '27': 14.0, su27: 14.0, '33': 15.0, su33: 15.0, '34': 12.0, su34: 12.0, su35: 10.5, su30sm2: 14.5, '47': 9.5, su47: 9.5,
+  '31': 18.0, mig31: 18.0, mig31k: 18.0, j15: 15.0, j16: 13.0,
+  su24: 11.0, b1b: 14.0, tu22: 28.0, h6k: 32.0, ac130: 42.0, bm335: 36.0,
+};
+
+function getAircraftRcsM2(ent) {
+  if (!ent) return 5.0;
+  if (ent.kind === 'bomber') return 30.0;
+  const k = String((ent.ac && ent.ac.key) || ent.acKey || ent.model || ent.code || '').toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(AIRCRAFT_RCS_M2, k)) return AIRCRAFT_RCS_M2[k];
+  if (ent.stealthLock || (ent.ac && ent.ac.stealthLock)) return 0.08;
+  return 5.0;
+}
+
+function getAircraftFamilyName(ent) {
+  if (!ent) return 'UNKNOWN';
+  if (ent.kind === 'bomber') return 'Tu-95/B-1';
+  const k = String((ent.ac && ent.ac.key) || ent.acKey || ent.model || ent.code || '').toLowerCase();
+  if (/^(f15|15)/.test(k)) return 'F-15';
+  if (/^(f16|16)/.test(k)) return 'F-16';
+  if (/^(f18|18|ea18)/.test(k)) return 'F/A-18';
+  if (/^(f35|35)/.test(k)) return 'F-35';
+  if (/^(f22|22)/.test(k)) return 'F-22';
+  if (/^(f4|f4e)/.test(k)) return 'F-4';
+  if (/^(f5|kf5)/.test(k)) return 'F-5';
+  if (/^(su27|27|su30|su33|33|su35|j15|j16)/.test(k)) return 'Su-27';
+  if (/^(su34|34)/.test(k)) return 'Su-34';
+  if (/^(su57|57)/.test(k)) return 'Su-57';
+  if (/^(su75|75)/.test(k)) return 'Su-75';
+  if (/^(mig29|29)/.test(k)) return 'MiG-29';
+  if (/^(mig31|31|pakdp|pd)/.test(k)) return 'MiG-31';
+  if (/^(mig21|21|j7)/.test(k)) return 'MiG-21';
+  if (/^(j20|j36|j50)/.test(k)) return 'J-20';
+  if (/^(j10)/.test(k)) return 'J-10';
+  if (/^(ef|ef2000)/.test(k)) return 'EF2000';
+  if (/^(rf|rafale)/.test(k)) return 'Rafale';
+  if (/^(grpe|gripen)/.test(k)) return 'JAS 39';
+  if (/^(k21|kf21|kx|kfxx)/.test(k)) return 'KF-21';
+  if (/^(m3|mirage|m2)/.test(k)) return 'Mirage';
+  if (/^(harrier)/.test(k)) return 'Harrier';
+  if (/^(tornado)/.test(k)) return 'Tornado';
+  if (/^(b1b|tu22|h6k|h20|pakda|pda|bm335)/.test(k)) return 'BOMBER';
+  if (/^(f47|fx|faxx|gc|gcap|fc|fcas|f3)/.test(k)) return 'NGAD/6G';
+  return 'FIGHTER';
+}
+
+// 4단계 NCTR 등급:
+// - NONE: 3세대 이하 (기종명 미표시, 육안 거리에서만 식별)
+// - SIZE: 4세대 초기/중기 (RCS 기반 소/중/대형기 분류)
+// - FAMILY: 4.5세대 본격 NCTR 실용화 (대표 기체명 분류 / 원거리 크기 분류)
+// - EXACT: 5~6세대 최신 AESA+HRRP (정밀 기종 / 원거리 대표 기체명 / 초원거리 크기 분류)
+function getNctrTier(ac) {
+  if (!ac || ac.noRadar) return 'NONE';
+  const gen = (typeof getAircraftGen === 'function' && ac.key) ? getAircraftGen(ac.key) : (ac.gen || 4.0);
+  if (gen < 3.8) return 'NONE';
+  if (gen < 4.4) return 'SIZE';
+  if (gen < 4.9) return 'FAMILY';
+  return 'EXACT';
+}
+
+function getNctrDisplayLabel(P, ent, distM) {
+  if (!ent) return 'UNKNOWN';
+  const exactName = ent.callsign || (ent.kind === 'bomber'
+    ? (ent.shortName || ent.name || 'BOMBER')
+    : (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[ent.code] ? ENEMY_TYPES[ent.code].name : ((ent.ac && ent.ac.name) || 'FIGHTER')));
+  // 육안 식별 거리(4.5km 이내) 또는 EOTS 근거리 광학(12km 이내) 시 즉시 정밀 기종 식별
+  if (distM <= 4500) return exactName;
+  if (P && P.radar && P.radar.sensor === 'IRST' && P.ac && P.ac.eotsRange && distM <= 12000) return exactName;
+
+  const tier = getNctrTier(P && P.ac);
+  if (tier === 'NONE') return 'BOGEY';
+
+  const rcs = getAircraftRcsM2(ent);
+  const sizeLabel = rcs < 3.2 ? '소형기' : (rcs <= 9.5 ? '중형기' : '대형기');
+  if (tier === 'SIZE') return `${sizeLabel} [RCS]`;
+
+  if (tier === 'FAMILY') {
+    if (distM <= 55000) return `${getAircraftFamilyName(ent)} [NCTR]`;
+    return `${sizeLabel} [RCS]`;
+  }
+  // EXACT (5~6G)
+  if (distM <= 65000) return exactName;
+  if (distM <= 95000) return `${getAircraftFamilyName(ent)} [NCTR]`;
+  return `${sizeLabel} [RCS]`;
+}
+
+function isStealthBlocked(sh, e, keepIfStt) {
+  if (!e) return false;
+  if (sh && sh.kind === 'player' && sh.radar && sh.radar.sensor === 'IRST') return false;
+  if (e.bayOpenT && e.bayOpenT > 0) return false;
+  if (e.radarImmune) return true;
+  const baseLockDist = e.stealthLock || (e.ac && e.ac.stealthLock) || 0;
+  const g6StealthMul = (e.gen6Trait && e.gen6Trait.mods && e.gen6Trait.mods.stealthMul) || 1.0;
+  const lockDist = baseLockDist * g6StealthMul;
+  if (lockDist > 0) {
+    // 지상/함선 SAM은 스텔스 모드(무장창 닫힘) 상태의 스텔스기를 아예 락온할 수 없음
+    if (sh && (sh.kind === 'sam' || sh.kind === 'ship')) return true;
+    const csMul = (sh && sh.ac && sh.ac.counterStealth) ? sh.ac.counterStealth.stealthMul : 1;
+    const rProf = (sh && sh.ac && typeof getRadarProfile === 'function') ? getRadarProfile(sh.ac) : null;
+    const stMul = Math.max(csMul, (rProf && rProf.stealthDetMul) || 1.0);
+    if (sh && V.dist(sh.pos, e.pos) > lockDist * stMul) return true;
+  }
+  return false;
+}
+
+function stealthLockMsg(W, e) {
+  const lockDist = e && (e.stealthLock || (e.ac && e.ac.stealthLock));
+  if (lockDist) msg(W, `LOCK 불가: 스텔스 표적 (${(lockDist / 1000).toFixed(0)}km 이내 또는 무장 발사 직후 2초간만 레이더 락온 가능)`, 2.5);
+  else msg(W, 'LOCK 불가: 스텔스 표적 (레이더 TWS/STT 불가)', 2.5);
+}
+
+function toggleRadarSensor(W) {
+  const P = W.player; if (!P || !P.alive) return;
+  if (P.ac.noRadar) { msg(W, '레이더 및 IRST 미탑재 기체입니다', 1.5); return; }
+  const R = P.radar;
+  if (P.ac.hasIrst) {
+    R.sensor = R.sensor === 'IRST' ? 'RADAR' : 'IRST';
+    setStt(R, []);
+    for (const id in R.tracks) R.tracks[id].tws = false;
+    call(W, R.sensor === 'IRST' ? 'SENSOR: IRST' : 'SENSOR: RADAR', R.sensor === 'IRST' ? '#fa5' : '#5f5');
+    msg(W, R.sensor === 'IRST'
+      ? 'IRST 모드 전환 - 레이더 전파 차단 / 스텔스 무시 열원 추적 (20~80km, ±40°, 표적 거리 확인 불가)'
+      : '레이더(RADAR) 모드 복귀 - 전파 방사 재개 및 정밀 거리 측정 활성화', 3.5);
+  } else {
+    R.sensor = R.sensor === 'OFF' ? 'RADAR' : 'OFF';
+    setStt(R, []);
+    if (R.sensor === 'OFF') {
+      R.tracks = {}; R.tgt = null; R.mode = 'OFF';
+      call(W, 'RADAR OFF (SILENT)', '#aaa');
+      msg(W, '레이더 OFF - 자체 탐지 및 TGT 표시 비활성화 (아군 데이터링크 DL 부정확 유도만 가능)', 3.5);
+    } else {
+      R.mode = 'RWS';
+      call(W, 'RADAR ON', '#5f5');
+      msg(W, '레이더 ON - 자체 탐색 및 TGT 표시 재개', 2.5);
+    }
+  }
+}
+
+function stepStealthBay(W, a, dt) {
+  if (!a || !a.alive) return;
+  const wasOpen = a.bayOpenT > 0;
+  if (a.bayOpenT > 0) a.bayOpenT = Math.max(0, a.bayOpenT - dt);
+
+  // 스텔스 모드 유지 및 무장창 닫힘(2초 노출 종료) 순간 처리:
+  // STT가 걸려 있었더라도 스텔스 모드에 들어가면 즉시 해제되며, SAM도 락온할 수 없다!
+  // (단, 이미 PITBULL에 들어간 ARH 미사일 m.pit === true 는 자체 시커로 추적하므로 풀리지 않음)
+  if (isStealthAc(a) && !(a.bayOpenT > 0)) {
+    if (a.kind === 'player') {
+      // 1) 적기 레이더: 스텔스 거리 밖이면 TWS뿐만 아니라 STT까지 즉시 해제
+      for (const e of W.escorts) {
+        if (e.alive && e.rad && e.rad.state !== 'NONE' && isStealthBlocked(e, a)) {
+          e.rad.state = 'RWS'; e.rad.t = 0;
+        }
+      }
+      // 2) 지상 SAM 및 함선 SAM: 스텔스 모드에서는 플레이어를 절대 락온 불가 (기존 락온 및 반능동 SAM 유도 즉시 해제)
+      for (const g of W.ground) {
+        if (!g.alive) continue;
+        if (g.kind === 'sam' && isStealthBlocked(g, a)) {
+          g.state = 'IDLE'; g.lockT = 0; g.salvoLeft = 0;
+        } else if (g.kind === 'ship' && isStealthBlocked(g, a)) {
+          if (g.samTgt === a) { g.state = 'IDLE'; g.lockT = 0; g.samTgt = null; }
+          if (g.samBurstTgt === a) { g.samBurstLeft = 0; g.samBurstTgt = null; }
+          if (g.essmTgt === a) { g.essmState = 'IDLE'; g.essmLockT = 0; g.essmTgt = null; }
+          if (g.essmBurstTgt === a) { g.essmBurstLeft = 0; g.essmBurstTgt = null; }
+        }
+      }
+      for (const s of (W.sams || [])) {
+        if (s.alive && !s.lost && s.orig === a) {
+          s.lost = true; s.radiating = false;
+        }
+      }
+      // 3) 적기가 쏜 공대공 레이더 미사일: 아직 PITBULL에 들어가지 않은(!m.pit) SARH/ARH는 모기 STT/TWS가 풀렸으므로 유도 차단 (이미 m.pit 인 ARH는 유지!)
+      if (wasOpen) {
+        for (const m of W.missiles) {
+          if (m.alive && !m.lost && m.orig === a && (m.w.seek === 'SARH' || m.w.seek === 'ARH') && !m.pit) {
+            if (isStealthBlocked(m.owner, a)) {
+              if (m.w.seek === 'SARH') m.lost = true;
+              else m.fresh = false;
+            }
+          }
+        }
+      }
+    } else {
+      // 적 스텔스기(Su-57 / F-22A)의 무장창이 닫혔을 때: 플레이어가 IRST가 아닌 일반 RADAR 모드이고 스텔스 거리 밖이면 TWS와 STT 모두 즉시 해제!
+      // (단, 플레이어가 쏜 ARH 미사일 중 이미 PITBULL에 들어간 미사일은 풀리지 않음)
+      const P = W.player, R = P && P.radar;
+      if (R && R.sensor !== 'IRST' && isStealthBlocked(P, a)) {
+        const hadStt = isStt(P, a.id);
+        const hadTws = !!(R.tracks[a.id] && R.tracks[a.id].tws);
+        if (R.tracks[a.id]) R.tracks[a.id].tws = false;
+        if (hadStt) {
+          R.sttSet = (R.sttSet || []).filter((id) => id !== a.id);
+          R.mode = R.sttSet.length ? 'STT' : Object.values(R.tracks).some((t) => t.tws && t.e.alive) ? 'TWS' : 'RWS';
+        }
+        if (wasOpen && (hadStt || hadTws)) {
+          msg(W, (hadStt ? 'STT' : 'TWS') + ' LOST (적 스텔스 모드 진입)', 2);
+        }
+      }
+    }
+  }
+
+  // 플레이어 스텔스기 무장 발사 0.1초 딜레이 타이머
+  if (a.kind === 'player' && a.bayFireDelay > 0) {
+    a.bayFireDelay -= dt;
+    if (a.bayFireDelay <= 0) {
+      a.bayFireDelay = 0;
+      a._bayReadyFire = true;
+      fire(W);
+      a._bayReadyFire = false;
+    }
+  }
+}
+
+function hasDircm(a) {
+  return !!(a && a.alive && ((a.ac && a.ac.dircm) || a.dircm));
+}
+
+function isValidDircmMissile(a, m) {
+  if (!m || !m.alive || m.lost || !m.w || m.w.seek !== 'IR') return false;
+  // 시커가 켜진 IR/IIR 미사일로서 현재 이 기체(a)를 추적 중이어야 함 (플레어에 이미 속았거나 LOAL 시커 미작동 구간은 제외)
+  if (m.loal && !m.seekOn) return false;
+  if (m.tgt !== a) return false;
+  const rel = V.sub(m.pos, a.pos), d = V.len(rel);
+  const maxR = (typeof DIRCM !== 'undefined' ? DIRCM.range : 7000);
+  const dircmCfg = (a.ac && a.ac.dircmSpec) || (typeof DIRCM !== 'undefined' ? DIRCM : { range: 7000, fovDeg: 90, maxT: 1.5, cooldown: 30, charges: 3 });
+  if (d > (dircmCfg.range || maxR) || d < 1) return false;
+  // 기수 방향 180도(전방 반구, 반각 90도) 이내만 조사 가능 (단, AC-130·Su-25SM3 Vitebsk-25 등 dircm360 탑재기는 360도 전방위 조사!)
+  if (!(a.ac && a.ac.dircm360) && V.dot(rel, a.f) < 0) return false;
+  return hasLOS(a.pos, m.pos);
+}
+
+function stepDircm(W, a, dt) {
+  if (!hasDircm(a)) { a.dircmTgt = null; a.dircmTime = 0; return; }
+  const cfg = (a.ac && a.ac.dircmSpec) || (typeof DIRCM !== 'undefined' ? DIRCM : { range: 7000, fovDeg: 90, maxT: 1.5, cooldown: 30, charges: 3 });
+  if (!a.dircmReady) a.dircmReady = Array(cfg.charges).fill(0);
+
+  // 현재 레이저로 지지고 있는 대상이 여전히 유효한지 확인
+  if (a.dircmTgt) {
+    if (!isValidDircmMissile(a, a.dircmTgt)) {
+      a.dircmTgt = null;
+      a.dircmTime = 0;
+    }
+  }
+
+  // 대응 중인 미사일이 없으면, 전방 180도 내 가장 가까운 위협 IR/IIR 미사일 1기를 찾아 새 슬롯 소모 후 레이저 조사 개시
+  const isKulbitDircm = !!(a.sig && a.sig.active && a.sig.kind === 'KULBIT_DIRCM');
+  if (!a.dircmTgt) {
+    let slotIdx = a.dircmReady.findIndex((r) => W.t >= r);
+    // Su-57 쿨비트 시그니처 기동 중에는 기동당 1회 전방 DIRCM 축전기를 긴급 방전하여 전방 IR 회피 연계 강화 (후방 사각지대는 여전히 미작동)
+    if (slotIdx < 0 && isKulbitDircm && !a.sig.dircmBoosted) {
+      slotIdx = 0;
+      a.dircmReady[0] = W.t;
+      a.sig.dircmBoosted = true;
+    }
+    if (slotIdx >= 0) {
+      let best = null, bestD = Infinity;
+      for (const m of W.missiles) {
+        if (!isValidDircmMissile(a, m)) continue;
+        const d = V.dist(m.pos, a.pos);
+        if (d < bestD) { best = m; bestD = d; }
+      }
+      if (best) {
+        a.dircmReady[slotIdx] = W.t + cfg.cooldown;
+        a.dircmTgt = best;
+        a.dircmTime = best.dircmT || 0;
+        if (a.kind === 'player') {
+          call(W, 'DIRCM LASER ACTIVE', '#ff3a3a');
+          msg(W, `DIRCM 작동 - 전방 접근 ${wpnDisplayName(best.owner, best.type)} 시커에 레이저 조사 개시! (1.5초 유지 시 유도 완전 무력화)`, 2.5);
+        }
+      }
+    }
+  }
+
+  // 레이저 조사 중: 시간에 비례해 m.dircmT 누적 -> 1.5초 도달 시 미사일 유도 완전 상실(m.lost = true)
+  if (a.dircmTgt) {
+    const m = a.dircmTgt;
+    const sd = (typeof SIG_DIFF_SCALE !== 'undefined' && typeof DIFF !== 'undefined' && SIG_DIFF_SCALE[DIFF.key]) ? SIG_DIFF_SCALE[DIFF.key] : { powerMul: 1 };
+    const kulbitRate = isKulbitDircm ? clamp(1.15 * sd.powerMul, 0.95, 1.45) : 1.0;
+    m.dircmT = (m.dircmT || 0) + dt * kulbitRate;
+    a.dircmTime = m.dircmT;
+    if (m.dircmT >= cfg.maxT - 1e-6) {
+      m.dircmT = cfg.maxT;
+      m.lost = true;
+      a.dircmTgt = null;
+      a.dircmTime = 0;
+      if (a.kind === 'player') {
+        call(W, 'DIRCM JAMMED (IR LOST)', '#7dff8a');
+        msg(W, 'DIRCM 레이저 1.5초 조사 완료 - 적 적외선 미사일의 시커가 완전히 무력화되었습니다!', 3);
+      } else if (m.owner && m.owner.kind === 'player') {
+        msg(W, `적 ${a.callsign || 'Su-57'}의 DIRCM 레이저에 의해 ${wpnDisplayName(m.owner, m.type)} 시커가 무력화되었습니다!`, 3);
+      }
+    }
+  }
+}
+
+function toggleStt(W) {
+  if (W.player.ac.noRadar) { msg(W, '레이더 없음 - 육안 교전만 가능', 2); return; }
+  if (W.player.radar.sensor === 'OFF') { msg(W, '레이더 OFF 상태입니다 (I키로 켜기)', 1.5); return; }
+  const P = W.player, R = P.radar;
+  if (R.mode === 'STT') { setStt(R, []); msg(W, 'TWS', 1.5); return; }
+  const tr = R.tgt && R.tracks[R.tgt];
+  if (tr && isIepwsRearBlocked(P.pos, tr.e)) { msg(W, 'LOCK 불가: ADFX-02 후방 IEPWS(ECM+DIRCM) 재밍 방어막 작동 중! (정면 헤드온 각도에서만 락온 가능)', 2.5); return; }
+  if (tr && isStealthBlocked(P, tr.e)) { stealthLockMsg(W, tr.e); return; }
+  if (tr && tr.e.alive && R.sensor !== 'IRST') {
+    const eff = getEffectiveRadarRanges(P, tr.e);
+    if (V.dist(P.pos, tr.e.pos) > eff.lockR) {
+      msg(W, `LOCK 불가: 레이더 락온 거리 초과 (최대 ${Math.round(eff.lockR / 1000)}km)`, 2.0);
+      return;
+    }
+  }
+  if (tr && tr.age < 2 && tr.e.alive) { tr.tws = true; setStt(R, [tr.e.id]); msg(W, 'STT LOCK', 1.5); } else msg(W, 'STT 불가: 표적 트랙 없음', 2);
+}
+
+function pressR(W) {
+  if (W.player.ac.noRadar) { msg(W, '레이더 없음 - 육안 교전만 가능', 2); return; }
+  if (W.player.radar.sensor === 'OFF') { msg(W, '레이더 OFF 상태입니다 - DL 표적은 T키로 선택 후 바로 발사 가능 (I키로 레이더 켜기)', 2); return; }
+  const P = W.player, R = P.radar, now = W.t, mx = maxStt(P);
+  if (mx === 1) {   // 단일 STT 기체: 기존 동작 (STT 중 R 한 번 = STT 해제)
+    if (R.mode === 'STT') { setStt(R, []); msg(W, 'STT 해제 - TWS', 1.5); R.lastR = now; return; }
+  } else if (R.tgt != null && isStt(P, R.tgt) && R.sttSet.length) {   // 다중 STT: 선택 표적이 STT 중이면 한 번 눌러 그 락만 해제
+    setStt(R, R.sttSet.filter((id) => id !== R.tgt)); msg(W, 'STT 해제 (' + R.sttSet.length + '/' + mx + ')', 1.5); R.lastR = now; return;
+  }
+  const tr = R.tgt && R.tracks[R.tgt];
+  if (!tr || !tr.e.alive || tr.age > 6) { msg(W, '선택된 표적 없음', 1.5); return; }
+  const hasInFlightManualSarh = tr.tws && (W.missiles || []).some((m) => m.alive && !m.lost && m.owner === P && m.orig === tr.e && m.w && m.w.manualTerminalStt && !m.illum);
+  if (isIepwsRearBlocked(P.pos, tr.e)) { msg(W, 'LOCK 불가: ADFX-02 후방 IEPWS(ECM+DIRCM) 재밍 방어막 작동 중! (정면 헤드온 각도에서만 락온 가능)', 2.5); return; }
+  if (isIepwsActiveOn(tr.e) && !tr.tws) {
+    tr.iepwsLockProg = (tr.iepwsLockProg || 0) + 1;
+    if (tr.iepwsLockProg < 2) {
+      msg(W, 'IEPWS 정면 재밍 간섭 중 — 락온에 시간이 더 걸립니다 (R키를 한 번 더 눌러 정면 락온 확정)', 2.0);
+      return;
+    }
+  }
+  if (isStealthBlocked(P, tr.e)) { stealthLockMsg(W, tr.e); return; }
+  const eff = getEffectiveRadarRanges(P, tr.e);
+  if (R.sensor !== 'IRST' && V.dist(P.pos, tr.e.pos) > eff.lockR) {
+    msg(W, `LOCK 불가: 레이더 락온 거리 초과 (최대 ${Math.round(eff.lockR / 1000)}km)`, 2.0);
+    return;
+  }
+  if (R.sensor !== 'IRST' && eff.rProf && eff.rProf.noTws) {
+    if (tr.age < 2) {
+      tr.tws = true;
+      setStt(R, [tr.e.id]);
+      msg(W, 'STT LOCK (TWS 미지원 3세대 레이더 — 단일 직접 락온)', 1.8);
+    } else {
+      msg(W, 'STT 불가: 트랙 갱신 대기', 2);
+    }
+    R.lastR = null;
+    return;
+  }
+  if ((hasInFlightManualSarh || (R.lastR != null && now - R.lastR < 0.35)) && tr.tws) {
+    R.lastR = null;
+    if (mx > 1 && R.sttSet.length >= mx) { msg(W, 'STT 한도 (' + mx + '기 동시)', 2); return; }
+    if (tr.age < 2) { setStt(R, mx > 1 ? R.sttSet.concat([tr.e.id]) : [tr.e.id]); msg(W, 'STT LOCK' + (mx > 1 ? ' (' + R.sttSet.length + '/' + mx + ')' : ''), 1.5); } else msg(W, 'STT 불가: 트랙 갱신 대기', 2);
+    return;
+  }
+  if (!tr.tws) { tr.tws = true; if (R.mode !== 'STT') R.mode = 'TWS'; msg(W, 'TWS 추적 추가 (재탭: STT)', 1.5); }
+  R.lastR = now;
+}
+
+function lockAllStt(W) {
+  const P = W.player;
+  if (!P || !P.alive || P.ac.noRadar || P.radar.sensor === 'OFF') return;
+  const R = P.radar, mx = maxStt(P);
+  const cands = liveTracks(P).filter((tr) => {
+    if (tr.age >= 2.5 || isStealthBlocked(P, tr.e)) return false;
+    if (R.sensor !== 'IRST') {
+      const eff = getEffectiveRadarRanges(P, tr.e);
+      if (V.dist(P.pos, tr.e.pos) > eff.lockR) return false;
+    }
+    return true;
+  });
+  if (!cands.length) { msg(W, '일괄 STT 실패: 락온 거리 내 유효한 트랙이 없습니다', 1.5); return; }
+  const ids = cands.slice(0, mx).map((tr) => { tr.tws = true; return tr.e.id; });
+  setStt(R, ids);
+  if (!ids.includes(R.tgt)) R.tgt = ids[0];
+  call(W, `MULTI-STT LOCK (${ids.length}/${mx})`, '#7dff8a');
+  msg(W, `시야 내 표적 ${ids.length}기 일괄 STT 락온 완료!`, 2);
+}
+
+function dropTws(W) {
+  if (W.player.ac.noRadar) { msg(W, '레이더 없음 - 육안 교전만 가능', 2); return; }
+  const R = W.player.radar, tr = R.tgt != null && R.tracks[R.tgt];
+  if (!tr || !tr.e.alive) { msg(W, '선택된 표적 없음', 1.5); return; }
+  const wasStt = isStt(W.player, tr.e.id);
+  if (!tr.tws && !wasStt) { msg(W, '선택 표적이 TWS 추적 중이 아님', 1.5); return; }
+  if (wasStt) setStt(R, R.sttSet.filter((id) => id !== tr.e.id));
+  tr.tws = false; R.lastR = null;
+  R.mode = R.sttSet.length ? 'STT' : Object.values(R.tracks).some((t) => t.tws && t.e.alive) ? 'TWS' : 'RWS';
+  msg(W, 'TWS 해제' + (wasStt ? ' (STT 포함)' : ''), 1.5);
+}
+
+function ensureSplitCm(a) {
+  if (!a || !a.st) return;
+  const st = a.st;
+  if (st.flare == null || st.chaff == null) {
+    const base = Math.max(0, st.cm || 0);
+    if (st.flare == null) st.flare = base;
+    if (st.chaff == null) st.chaff = base;
+  }
+  // 미션 스크립트 등에서 st.cm을 직접 보충한 경우 분리 탄창도 자동 동기화
+  if (st.cm > Math.max(st.flare, st.chaff)) {
+    st.flare = Math.max(st.flare, st.cm);
+    st.chaff = Math.max(st.chaff, st.cm);
+  }
+  st.cm = Math.max(st.flare, st.chaff);
+}
+
+function cycleCmMode(W) {
+  const P = W && W.player; if (!P || !P.alive) return;
+  const modes = ['AUTO', 'FLARE', 'CHAFF', 'BOTH'];
+  const cur = P.cmMode || 'AUTO';
+  const next = modes[(modes.indexOf(cur) + 1) % modes.length];
+  P.cmMode = next;
+  const labels = {
+    AUTO: 'AUTO (위협별 플레어/채프 자동 분배)',
+    FLARE: 'FLARE ONLY (적외선 미사일 전용)',
+    CHAFF: 'CHAFF ONLY (레이더·SAM 노칭 전용)',
+    BOTH: 'BOTH (플레어+채프 동시 사출)',
+  };
+  msg(W, `기만체 모드: ${labels[next]}`, 2.2);
+}
+
+function toggleCmProg(W) {
+  const P = W && W.player; if (!P || !P.alive) return;
+  P.cmProg = (P.cmProg === 'BURST') ? 'STD' : 'BURST';
+  if (P.cmProg === 'STD') { P.cmBurstLeft = 0; P.cmBurstT = 0; }
+  msg(W, P.cmProg === 'BURST' ? '기만체 프로그램: BURST (F키 1회당 0.45초 간격 3연사)' : '기만체 프로그램: STD (단발 수동 사출)', 2.4);
+}
+
+function resolveAutoCmTypes(W, P) {
+  const rwr = W.rwr || [];
+  const hasRadarThreat = rwr.some((it) => (it.missile && !it.irMissile) || (!it.missile && it.mode === 'STT'))
+    || (W.sams || []).some((s) => s.alive && s.radiating)
+    || (W.altMissiles || []).some((m) => m.alive && !m.lost);
+  const hasIrThreat = (W.missiles || []).some((m) => m.alive && m.tgt === P && !m.radiating && m.w && m.w.seek === 'IR' && V.dist(m.pos, P.pos) < 8500)
+    || rwr.some((it) => it.irMissile);
+  const closeEnemyNoStt = !hasRadarThreat && (W.escorts || []).some((e) => e.alive && V.dist(e.pos, P.pos) < 4200);
+  if (hasRadarThreat && hasIrThreat) return ['flare', 'chaff'];
+  if (hasIrThreat || closeEnemyNoStt) return ['flare'];
+  if (hasRadarThreat) return ['chaff'];
+  return ['flare', 'chaff'];
+}
+
+function triggerPlayerCM(W, P) {
+  if (!P || !P.alive) return false;
+  ensureSplitCm(P);
+  if (P.cmProg === 'BURST') {
+    const ok = dropCM(W, P, 3, null, true);
+    if (ok) {
+      P.cmBurstLeft = 2;
+      P.cmBurstT = 0.45;
+    }
+    return ok;
+  }
+  return dropCM(W, P, 3);
+}
+
+function stepCmBurst(W, P, dt) {
+  if (!P || !P.alive || !(P.cmBurstLeft > 0)) return;
+  P.cmBurstT -= dt;
+  if (P.cmBurstT <= 0) {
+    const ok = dropCM(W, P, 2, null, true);
+    if (ok) {
+      P.cmBurstLeft--;
+      P.cmBurstT = 0.45;
+    } else {
+      P.cmBurstLeft = 0;
+    }
+  }
+}
+
+function dropCM(W, a, pairs, forcedMode, bypassSlotLimit) { // pairs: 1회 사출당 발수. 플레이어는 플레어/채프 분리 운용
+  const st = a.st;
+  if (a.kind !== 'player') {
+    if (st.cm <= 0) return false;
+    const numCmSlots = CM_BUNDLE.slots;
+    if (!a.cmReady || a.cmReady.length !== numCmSlots) a.cmReady = Array(numCmSlots).fill(0);
+    const k = a.cmReady.findIndex((r) => W.t >= r);
+    if (k < 0) return false;
+    a.cmReady[k] = W.t + CM_BUNDLE.reload;
+    st.cm--;
+    for (let i = 0; i < (pairs || 3); i++) {
+      for (const type of ['flare', 'chaff']) {
+        const off = V.add(V.mul(a.r, rsym(10)), V.mul(a.u, rsym(8)));
+        W.decoys.push({ type, pos: V.madd(V.madd(a.pos, a.f, -12 - i * 6), off, 0.3), vel: V.add(V.mul(a.vel, 0.9), off), t: 0, life: type === 'flare' ? 5 : 4, alive: true, heat: 3, ownerId: a.id });
+      }
+    }
+    return true;
+  }
+
+  ensureSplitCm(a);
+  const mode = forcedMode || a.cmMode || 'AUTO';
+  let types = mode === 'FLARE' ? ['flare'] : mode === 'CHAFF' ? ['chaff'] : mode === 'BOTH' ? ['flare', 'chaff'] : resolveAutoCmTypes(W, a);
+  // 선택한 탄창이 비었을 때 AUTO/BOTH는 잔여 탄창으로 안전 폴백, 수동 전용 모드는 경고 표시
+  types = types.filter((tp) => (tp === 'flare' ? st.flare > 0 : st.chaff > 0));
+  if (types.length === 0) {
+    if (mode === 'AUTO') {
+      if (st.flare > 0) types = ['flare'];
+      else if (st.chaff > 0) types = ['chaff'];
+    }
+    if (types.length === 0) {
+      msg(W, mode === 'FLARE' ? 'FLARE EMPTY (,키로 모드 전환)' : mode === 'CHAFF' ? 'CHAFF EMPTY (,키로 모드 전환)' : 'CM EMPTY', 1.5);
+      return false;
+    }
+  }
+
+  const numCmSlots = (a.ac && a.ac.cmSlots) || CM_BUNDLE.playerSlots;
+  if (!a.cmReady || a.cmReady.length !== numCmSlots) a.cmReady = Array(numCmSlots).fill(0);
+  if (!bypassSlotLimit) {
+    const k = a.cmReady.findIndex((r) => W.t >= r);
+    if (k < 0) { msg(W, 'CM 재장전 중 (' + (Math.min(...a.cmReady) - W.t).toFixed(1) + 's)', 1.2); return false; }
+    const cmReloadSec = (a.ac && a.ac.cmReload) ? a.ac.cmReload : CM_BUNDLE.reload;
+    a.cmReady[k] = W.t + cmReloadSec;
+  } else {
+    const k = a.cmReady.findIndex((r) => W.t >= r);
+    if (k >= 0) {
+      const cmReloadSec = (a.ac && a.ac.cmReload) ? a.ac.cmReload : CM_BUNDLE.reload;
+      a.cmReady[k] = W.t + cmReloadSec * 0.75;
+    }
+  }
+
+  for (const tp of types) {
+    if (tp === 'flare') st.flare = Math.max(0, st.flare - 1);
+    else st.chaff = Math.max(0, st.chaff - 1);
+  }
+  st.cm = Math.max(st.flare, st.chaff);
+  if (typeof recordBlackboxCm === 'function') recordBlackboxCm(W, a);
+
+  const count = pairs || 3;
+  for (let i = 0; i < count; i++) {
+    for (const type of types) {
+      const off = V.add(V.mul(a.r, rsym(10)), V.mul(a.u, rsym(8)));
+      W.decoys.push({ type, pos: V.madd(V.madd(a.pos, a.f, -12 - i * 6), off, 0.3), vel: V.add(V.mul(a.vel, 0.9), off), t: 0, life: type === 'flare' ? 5 : 4, alive: true, heat: 3, ownerId: a.id });
+    }
+  }
+  return true;
+}
+
+
+const EW_MODES = {
+  ESM:     { name: 'ESM (전자지원 · 아군 레이더 강화)', range: 30000, burnThrough: 0,    falloffPow: 1.0,  coneDeg: 180, hojDetectBase: 0,    emcon: false, isEsm: true },
+  EMCON:   { name: 'EMCON (적 전자침묵)',             range: 0,     burnThrough: 0,    falloffPow: 1.0,  coneDeg: 180, hojDetectBase: 0,    emcon: true,  isEsm: false },
+  BARRAGE: { name: 'BARRAGE (광대역 전방위)',          range: 16000, burnThrough: 4200, falloffPow: 1.25, coneDeg: 180, hojDetectBase: 0.42, emcon: false, isEsm: false },
+  SPOT:    { name: 'SPOT (협대역 전방집중)',           range: 36000, burnThrough: 1600, falloffPow: 2.20, coneDeg: 16,  hojDetectBase: 0.18, emcon: false, isEsm: false },
+};
+
+function findActiveJammerSource(W, pos, origTgt) {
+  let best = null;
+  let bestEff = 0;
+  const checkJammer = (ent, modeKey, range, burnThrough, falloffPow, coneDeg, hojDetectBase, isEscort) => {
+    if (!ent || !ent.alive || !ent.pos) return;
+    const rel = V.sub(pos, ent.pos);
+    const d = V.len(rel);
+    if (d > range) return;
+    if (coneDeg < 180 && ent.f && d > 50) {
+      const angDeg = V.angle(rel, ent.f) * R2D;
+      if (angDeg > coneDeg) return;
+    }
+    // 거리별 재밍 정도 감소: 사거리 끝으로 갈수록 재밍 위력 감쇄 (Spot은 감쇄가 적음)
+    const jamEff = clamp(1 - Math.pow(clamp(d / Math.max(1, range), 0, 1), falloffPow), 0.12, 1.0);
+    if (jamEff > bestEff) {
+      bestEff = jamEff;
+      best = { ent, pos: ent.pos, dist: d, range, burnThrough, jamEff, mode: modeKey, coneDeg, hojDetectBase, isEscort };
+    }
+  };
+  if (W.player && W.player.alive && W.player.ac && W.player.ac.hasJammer) {
+    const pm = W.player.ewMode || 'ESM';
+    if (pm === 'BARRAGE' || pm === 'SPOT') {
+      const cfg = EW_MODES[pm];
+      checkJammer(W.player, pm, cfg.range, cfg.burnThrough, cfg.falloffPow, cfg.coneDeg, cfg.hojDetectBase, true);
+    }
+  }
+  if (W.wingmen && W.wingmen.length) {
+    for (const w of W.wingmen) {
+      if (!w.alive) continue;
+      if (w.hasJamAura || w.ewJamming) {
+        const wm = w.ewMode || 'BARRAGE';
+        const cfg = EW_MODES[wm] || EW_MODES.BARRAGE;
+        if (!cfg.emcon && !cfg.isEsm) checkJammer(w, wm, cfg.range, cfg.burnThrough, cfg.falloffPow, cfg.coneDeg, cfg.hojDetectBase, true);
+      }
+    }
+  }
+  if (origTgt && origTgt.alive && origTgt.ac && origTgt.ac.alq131) {
+    const r = (typeof ALQ131 !== 'undefined' ? ALQ131.range : 15000);
+    checkJammer(origTgt, 'ALQ131', r, 2600, 1.35, 180, 0.36, false);
+  }
+  return best;
+}
+
+// 아군 레이더에 대한 ESM 보너스 및 Barrage/Spot 재밍 간섭 계산 (매 프레임 플레이어 레이더 보정용)
+function updatePlayerEwRadarEffects(W) {
+  const P = W && W.player;
+  if (!P || !P.alive) return;
+  let rangeMul = 1.0;
+  let twsPenMul = 1.0;
+  // 1) ESM 모드(자신 또는 반경 30km 내 아군 EW기): 탐지거리 +22%, TWS 패널티 50% 완화
+  const selfEsm = !!(P.ac && P.ac.hasJammer && (P.ewMode || 'ESM') === 'ESM');
+  let allyEsm = false;
+  let friendlyJamInterfere = 0;
+  for (const w of (W.wingmen || [])) {
+    if (!w || !w.alive || !w.pos) continue;
+    const isEw = !!(w.hasJamAura || w.ewJamming || (w.ac && w.ac.hasJammer));
+    if (!isEw) continue;
+    const d = V.dist(P.pos, w.pos);
+    const wm = w.ewMode || 'ESM';
+    if (wm === 'ESM' && d <= EW_MODES.ESM.range) {
+      allyEsm = true;
+    } else if (wm === 'BARRAGE' && d <= EW_MODES.BARRAGE.range) {
+      const eff = clamp(1 - Math.pow(d / EW_MODES.BARRAGE.range, EW_MODES.BARRAGE.falloffPow), 0.12, 1.0);
+      friendlyJamInterfere = Math.max(friendlyJamInterfere, 0.24 * eff);
+    } else if (wm === 'SPOT' && d <= EW_MODES.SPOT.range && w.f) {
+      const angDeg = V.angle(V.sub(P.pos, w.pos), w.f) * R2D;
+      if (angDeg <= EW_MODES.SPOT.coneDeg) {
+        const eff = clamp(1 - Math.pow(d / EW_MODES.SPOT.range, EW_MODES.SPOT.falloffPow), 0.12, 1.0);
+        friendlyJamInterfere = Math.max(friendlyJamInterfere, 0.30 * eff);
+      }
+    }
+  }
+  if (selfEsm || allyEsm) {
+    rangeMul *= 1.22;
+    twsPenMul *= 0.50;
+  }
+  if (friendlyJamInterfere > 0) {
+    rangeMul *= (1 - friendlyJamInterfere);
+  }
+  // 2) 적기 EW 재밍 수신 판정 (적 EW 기체가 플레이어 레이더를 재밍할 때 B-Scope 노이즈 + STT/RWS 교란 발생)
+  let hostileJamLvl = 0;
+  let hostileJamAzFrac = null;
+  for (const e of (W.escorts || [])) {
+    if (!e || !e.alive || !e.pos) continue;
+    const isEnemyEw = !!(e.ewJamming || e.hasJamAura || (e.ac && e.ac.hasJammer) || e.code === '34' || e.code === 'ef');
+    if (!isEnemyEw) continue;
+    const rel = V.sub(e.pos, P.pos);
+    const d = V.len(rel);
+    const maxR = 26000;
+    if (d > maxR || d < 2800) continue; // 번스루(2.8km) 이내면 정상 락온
+    const eff = clamp(1 - Math.pow(d / maxR, 1.45), 0.12, 1.0) * 0.85;
+    if (eff > hostileJamLvl) {
+      hostileJamLvl = eff;
+      const fwdHor = V.norm([P.f[0], 0, P.f[2]]) || [0, 0, 1];
+      const rightHor = [fwdHor[2], 0, -fwdHor[0]];
+      const azRad = Math.atan2(rel[0] * rightHor[0] + rel[2] * rightHor[2], rel[0] * fwdHor[0] + rel[2] * fwdHor[2]);
+      hostileJamAzFrac = clamp(azRad / (60 * D2R), -0.95, 0.95);
+    }
+  }
+  const totalJamLvl = Math.max(hostileJamLvl, friendlyJamInterfere * 2.2);
+  if (hostileJamLvl > 0) rangeMul *= (1 - 0.35 * hostileJamLvl);
+  P._ewRadarRangeMul = rangeMul;
+  P._ewTwsPenMul = twsPenMul;
+  P._ewAllyInterfere = friendlyJamInterfere;
+  P._radarJamLevel = clamp(totalJamLvl, 0, 1);
+  P._radarJamAzFrac = hostileJamLvl >= friendlyJamInterfere * 2.2 ? hostileJamAzFrac : null;
+  P._radarJamKind = hostileJamLvl > 0.10 ? 'HOSTILE' : (friendlyJamInterfere > 0.05 ? 'FRIENDLY' : null);
+  // 능동 환경 전술 상태 캐시 (구름 IR 차폐 / 초저공·빌딩 멀티패스 방패)
+  P._cloudCover = getCloudCoverAt(W, P.pos);
+  const mpP = getMultipathEnv(W, P);
+  P._multipathActive = !!mpP.active;
+  P._multipathBuilding = !!mpP.building;
+}
+
+function missileSupportsHoj(w) {
+  if (!w) return false;
+  if (w.seek === 'ARH') return true;
+  if (w.seek === 'SARH') {
+    const nm = String(w.name || '').toUpperCase();
+    return nm.includes('7M') || nm.includes('7P') || nm.includes('27ER') || !!w.hojCapable;
+  }
+  return false;
+}
+
+function calcBurnThroughRange(w, jamSrc) {
+  const baseBt = (jamSrc && jamSrc.burnThrough) || 3200;
+  const isModernAesa = !!(w && (w.dualPulse || w.ductedRocket || (w.chaffMul != null && w.chaffMul <= 0.45)));
+  return isModernAesa ? Math.round(baseBt * 0.80) : baseBt;
+}
+
+function inJamRange(W, pos) {
+  return !!findActiveJammerSource(W, pos, null);
+}
+
+function toggleJam(W) {
+  const P = W.player; if (!P.alive || !P.ac.hasJammer) { if (P.alive) msg(W, '재밍 포드 없음', 1.5); return; }
+  const order = ['ESM', 'BARRAGE', 'SPOT'];
+  const cur = P.ewMode || 'ESM';
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  P.ewMode = next;
+  P.jamT = next === 'ESM' ? 0 : 9999; // ESM은 EMCON, Barrage/Spot은 능동 재밍
+  if (typeof beep === 'function') beep(next === 'ESM' ? 420 : next === 'BARRAGE' ? 680 : 920, 0.08, 0.035);
+  if (next === 'ESM') {
+    call(W, 'EW MODE: ESM (EMCON)', '#7dff8a');
+    msg(W, 'ESM 모드(EMCON): 재밍 소등(HOJ 락 해제) · 아군 레이더 탐지거리 +22% & TWS 패널티 50% 완화', 3.0);
+  } else if (next === 'BARRAGE') {
+    call(W, 'EW MODE: BARRAGE JAMMING', '#ffd24a');
+    msg(W, 'BARRAGE 재밍: 전방위 16km 광대역 RPVGO 교란 (주의: 반경 내 아군 레이더도 간섭)', 3.0);
+  } else {
+    call(W, 'EW MODE: SPOT JAMMING', '#38e8ff');
+    msg(W, 'SPOT 재밍: 화면 중앙 ±16° 36km 집중 RPVGO 교란 · 초단 번스루(1.6km) · 감쇄 최소', 3.0);
+  }
+}
+
+
+const RCS_RANGE = { bomber: 120000, escort: 100000 };
+
+function stepRadar(W, P, dt) {
+  const R = P.radar;
+  if (P.ac.noRadar) { R.mode = 'NONE'; R.tgt = null; return; }
+  if (!R.sensor) R.sensor = 'RADAR';
+  const rSys = (P.subsys && P.subsys.radome) ? P.subsys.radome : null;
+  if (rSys && rSys.dead && R.sensor === 'RADAR') {
+    if (P.ac.hasIrst) {
+      R.sensor = 'IRST';
+      setStt(R, []);
+      msg(W, '레이돔 완파로 레이더가 고장나 IRST 광학 모드로 자동 전환되었습니다', 3);
+    } else {
+      R.mode = 'FAIL'; R.tracks = {}; R.sttSet = []; R.tgt = null;
+      return;
+    }
+  }
+  if (R.sensor === 'OFF') {
+    R.mode = 'OFF'; R.tracks = {}; R.sttSet = [];
+    return;
+  }
+  R.timer -= dt; if (R.timer > 0) return; R.timer += 0.1;
+  if (!R.sttSet) R.sttSet = [];
+  if (R.mode === 'STT' && !R.sttSet.length && R.tgt != null) R.sttSet = [R.tgt];
+  const isIrst = R.sensor === 'IRST';
+  const sttN = R.sttSet.length, per = P.ac.sttPeriphery || 0;
+  const ewTwsMul = (P && P._ewTwsPenMul != null) ? P._ewTwsPenMul : 1.0;
+  const twsN = Object.values(R.tracks).filter((t) => t.tws && t.e.alive).length, twsPen = ((P.hasIepws && typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.equipTwsPenalty != null) ? Math.max(P.ac.twsPenalty || 0.3, IEPWS_SPEC.equipTwsPenalty) : (P.ac.twsPenalty != null ? P.ac.twsPenalty : 1)) * ewTwsMul;
+  const rProf = (typeof getRadarProfile === 'function') ? getRadarProfile(P.ac) : { gen: 'MECH', notchGateMs: 36, notchBlockT: 2.4 };
+  if (!R._notchBlock) R._notchBlock = {};
+  for (const e of [...W.bombers, ...W.escorts]) {
+    if (!e.alive) {
+      delete R.tracks[e.id]; delete R._notchBlock[e.id];
+      R.sttSet = R.sttSet.filter((id) => id !== e.id);
+      if (R.tgt === e.id) { R.tgt = null; if (!R.sttSet.length) R.mode = 'TWS'; }
+      continue;
+    }
+    // 고고도 AWACS 보호: 일반 기체 레이더에서는 표적 소거(요격기만 예외적으로 포착·추격 가능)
+    if (typeof isHighAltAwacsProtected === 'function' && isHighAltAwacsProtected(W, e, P)) {
+      delete R.tracks[e.id];
+      R.sttSet = R.sttSet.filter((id) => id !== e.id);
+      if (R.tgt === e.id) { R.tgt = null; if (!R.sttSet.length) R.mode = 'TWS'; }
+      continue;
+    }
+    if (R._notchBlock[e.id] > 0) R._notchBlock[e.id] = Math.max(0, R._notchBlock[e.id] - 0.1);
+    const rel = V.sub(e.pos, P.pos), d = V.len(rel);
+    // 펄스 도플러(PD) 노치 게이트 완전 소거: 기체 레이더별 제로-도플러 폭(|rangeRate| <= notchGateMs) 진입 시 RWS·TWS·STT 전부에서 즉시 소거
+    if (!isIrst && d > 4500) {
+      const rrNow = rangeRate(P.pos, P.vel, e.pos, e.vel);
+      const inPdNotch = Math.abs(rrNow) <= rProf.notchGateMs;
+      const inSigNotch = !!(e.sig && e.sig.active && e.sig.dopplerNotch);
+      if (inPdNotch || inSigNotch || R._notchBlock[e.id] > 0) {
+        if (inPdNotch) R._notchBlock[e.id] = Math.max(R._notchBlock[e.id] || 0, rProf.notchBlockT || 2.0);
+        if (inSigNotch) R._notchBlock[e.id] = Math.max(R._notchBlock[e.id] || 0, 0.55);
+        const hadStt = R.sttSet.includes(e.id);
+        delete R.tracks[e.id];
+        if (hadStt) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 표적 PD 도플러 노치', 1.8); }
+        if (R.tgt === e.id) R.tgt = null;
+        continue;
+      }
+      // ECM 재밍 피격 효과: STT 락이 간헐적으로 RWS로 풀리거나, RWS 표적이 노치처럼 갑자기 소실됨
+      const pJam = P._radarJamLevel || 0;
+      if (pJam > 0.12) {
+        const isSttNow = R.sttSet.includes(e.id);
+        if (isSttNow && rnd() < 0.045 * pJam) {
+          R.sttSet = R.sttSet.filter((x) => x !== e.id);
+          if (!R.sttSet.length) R.mode = 'RWS';
+          msg(W, '⚠ ECM 재밍 간섭 — STT 락 소실 (RWS 복귀)', 1.8);
+        } else if (!isSttNow && R.tracks[e.id] && rnd() < 0.055 * pJam) {
+          R._notchBlock[e.id] = 1.0 + rnd() * 1.2;
+          delete R.tracks[e.id];
+          if (R.tgt === e.id) R.tgt = null;
+          continue;
+        }
+      }
+    }
+    let tr = R.tracks[e.id];
+    if (!tr) tr = R.tracks[e.id] = { e, age: 99, pos: e.pos.slice(), vel: e.vel.slice(), nt: 0, blockT: 0, zeroT: 0, noRange: isIrst };
+    tr.age += 0.1; tr.nt -= 0.1; tr.blockT = Math.max(0, tr.blockT - 0.1); if (tr.age > 8) tr.tws = false;
+    const isS = R.sttSet.includes(e.id);
+    if (sttN > 0 && !isS && !per) continue;
+    if (!isS && tr.nt > 0) continue;
+    const realRadOn = typeof isRealismModOn === 'function' && isRealismModOn('realisticRadar');
+    const iv = (isS ? 0 : sttN > 0 ? per : tr.tws ? 0.9 + 0.35 * Math.max(0, twsN - 1) * twsPen : 2.4) * (realRadOn && !isS ? 1.40 : 1.0); tr.nt = iv;
+    let det = false;
+    const eff = !isIrst ? getEffectiveRadarRanges(P, e) : null;
+    const envModR = (typeof getEnvCombatModifiers === 'function') ? getEnvCombatModifiers(W, P) : null;
+    const docR = (typeof getNationDoctrine === 'function' && P.ac) ? getNationDoctrine(P.ac.key) : null;
+    const radEnvMul = (envModR ? envModR.radarMul : 1) * (docR ? (docR.radarRangeMul || 1) : 1);
+    const irEnvMul = (envModR ? envModR.irMul : 1) * (docR ? (docR.irLockMul || 1) : 1);
+    if (isIrst) {
+      // IRST 모드: 스텔스·도플러 노치 무관, 적의 열원(AB/Dry) 및 야간/기상·국가 교리 반영
+      const maxIrD = irstDetectRange(P, e) * irEnvMul;
+      const irFov = ((typeof IRST_SPEC !== 'undefined' && IRST_SPEC.fovDeg) || 40) * D2R;
+      det = d <= maxIrD && V.angle(rel, P.f) < irFov && hasLOS(P.pos, e.pos);
+    } else {
+      const effFov = eff.fovRad * (realRadOn ? 0.76 : 1.0);
+      det = d < eff.detR * radEnvMul && V.angle(rel, P.f) < effFov && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
+    }
+    if (det) { tr.pos = e.pos.slice(); tr.vel = e.vel.slice(); tr.age = 0; tr.noRange = isIrst; }
+    // 레이더 기체별 최대 락온 거리(lockRangeM) 초과 시 STT 자동 해제
+    if (!isIrst && R.sttSet.includes(e.id) && d > eff.lockR * radEnvMul * 1.08) {
+      R.sttSet = R.sttSet.filter((x) => x !== e.id);
+      msg(W, `STT LOST — 레이더 락온 거리 이탈 (최대 ${Math.round((eff.lockR * radEnvMul) / 1000)}km)`, 2);
+    }
+    // ADFX-02 IEPWS 후방·측면 락온 완전 봉인
+    if (isIepwsRearBlocked(P.pos, e)) {
+      tr.tws = false;
+      tr.iepwsLockProg = 0;
+      if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 적 후방 IEPWS 재밍 영역 진입', 2); }
+    }
+    // 스텔스기 거리 제한
+    if (!isIrst && isStealthBlocked(P, e, isS)) {
+      tr.tws = false;
+      if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 스텔스 거리 이탈', 2); }
+    }
+  }
+  for (const id of R.sttSet.slice()) { const tr = R.tracks[id]; if (!tr || tr.age > 3) { R.sttSet = R.sttSet.filter((x) => x !== id); msg(W, 'STT LOST', 2); } }
+  if (P.twsSalvo && !isIrst && R.sensor !== 'OFF' && !R.sttSet.length) {
+    const curTr = R.tgt ? R.tracks[R.tgt] : null;
+    const pinned0 = Array.isArray(P.twsPinnedIds) ? P.twsPinnedIds[0] : null;
+    if (!curTr || !curTr.e || !curTr.e.alive || curTr.age > 3.0 || pinned0 !== R.tgt || !curTr.tws) {
+      repinTwsToCurrentTarget(W, P);
+    }
+  }
+  R.mode = R.sttSet.length ? 'STT' : Object.values(R.tracks).some((t) => t.tws && t.e.alive) ? 'TWS' : 'RWS';
+
+  // F-16V AESA 스팟 재밍(aesaSpotJam): 주 STT 표적 1기(6~35km, 6km 미만 번스루)의 레이더를 먹통(NONE)으로 만들고 유도 중인 비능동 레이더 미사일 차단!
+  for (const e of [...W.bombers, ...W.escorts]) {
+    if (!e || !e.alive) continue;
+    const jammed = isAesaSpotJammed(W, e);
+    e.aesaJammed = jammed;
+    if (jammed) {
+      e.aesaJamCred = true; // 아군 윙맨이 격추하더라도 플레이어의 전자전 어시스트 전과로 인정
+      if (e.rad && e.rad.state !== 'NONE') {
+        e.rad.state = 'NONE'; e.rad.t = 0; e.rad.lost = 99;
+      }
+      for (const m of (W.missiles || [])) {
+        if (m.alive && !m.lost && m.owner === e && (m.w.seek === 'ARH' || m.w.seek === 'SARH') && !m.pit) {
+          m.fresh = false;
+          if (m.w.seek === 'SARH') m.lost = true;
+        }
+      }
+    }
+  }
+}
+
+function sttLockedTarget(P) {
+  if (P.ac.noRadar) return null; // 레이더가 없는 기체는 STT 자체가 불가능 -> SEAM 슬레이빙도 불가
+  const R = P.radar, ids = R.sttSet && R.sttSet.length ? R.sttSet : (R.mode === 'STT' && R.tgt != null ? [R.tgt] : []);   // 다중 STT면 선택 표적(없으면 첫 STT 표적)으로 슬레이빙
+  const id = ids.includes(R.tgt) ? R.tgt : ids[0], tr = id != null ? R.tracks[id] : null;
+  return tr && tr.e.alive ? tr.e : null;
+}
+
+function stepLink(W, dt) {
+  if (!W.link) W.link = {};
+  const P = W.player;
+  const pAc = P && P.ac;
+  const pDl = (typeof getAircraftDatalink === 'function') ? getAircraftDatalink(pAc) : { id: 'LINK16', name: 'Link-16', short: 'L16', color: '#54f0a0' };
+  const pCanDl = (typeof playerCanUseDatalink === 'function') ? playerCanUseDatalink(pAc) : true;
+  const stats = {
+    playerDl: pDl.id,
+    playerDlName: pDl.name,
+    playerDlShort: pDl.short,
+    playerDlColor: pDl.color,
+    playerCanDl: pCanDl,
+    linked: 0,
+    total: 0,
+    mismatch: 0,
+    noWingDl: 0,
+    rxOnlyWing: 0,
+  };
+  for (const w of W.wingmen || []) {
+    if (!w.alive) continue;
+    const wAc = w.ac || (w.isUav45 ? pAc : (typeof AIRCRAFT !== 'undefined' ? AIRCRAFT.f15 : null));
+    const compat = (typeof getDatalinkCompatStatus === 'function')
+      ? getDatalinkCompatStatus(pAc, wAc)
+      : { ok: true, reason: 'ok', playerDl: pDl.id, wingDl: 'LINK16', label: 'DL 연동' };
+    w.dlCompat = compat;
+    stats.total++;
+    if (compat.ok && !w.radomeDead) stats.linked++;
+    else if (compat.code === 'MISMATCH') stats.mismatch++;
+    else if (compat.code === 'NO_WING_DL') stats.noWingDl++;
+    else if (compat.code === 'WING_NO_RADAR') stats.rxOnlyWing++;
+  }
+  W.dlStats = stats;
+
+  if (!pCanDl) {
+    W.link = {};
+    return;
+  }
+
+  W.linkT = (W.linkT || 0) - dt;
+  if (W.linkT <= 0) {
+    W.linkT += LINK.period;
+    const doc = (typeof getNationDoctrine === 'function' && pAc) ? getNationDoctrine(pAc.key) : null;
+    const docDlMul = (doc && doc.dlRangeMul) ? doc.dlRangeMul : 1.0;
+    const myTeam = W.mpTeam || 'BLUE';
+    const awacsTeam = W.mpAwacs && W.mpAwacs[myTeam];
+    const awacsBoosted = !!(awacsTeam && awacsTeam.deployed && awacsTeam.alive);
+    const awacsMul = awacsBoosted ? 1.35 : 1.0;
+    const envMod = (typeof getEnvCombatModifiers === 'function') ? getEnvCombatModifiers(W, P) : null;
+    const wxRadarMul = (envMod && envMod.radarMul) ? envMod.radarMul : 1.0;
+    const dlRangeMul = docDlMul * awacsMul * wxRadarMul;
+    const allTargets = [...(W.bombers || []), ...(W.escorts || [])];
+
+    // 1) 싱글 윙맨 + 멀티플레이 아군 편대기(W.allies) 전체에서 규격 호환 데이터링크만 엄격 공유 (LINK16 / TKS2 / JIDS / OMNI)
+    const friendlySensors = [...(W.wingmen || []), ...(W.allies || [])];
+    for (const w of friendlySensors) {
+      if (!w.alive || w.gs || w.radomeDead) continue;
+      if (w.dlCompat && !w.dlCompat.ok) continue;
+      const wAcKey = (w.ac && w.ac.key) || w.model || w.code || 'f15';
+      if (typeof areDatalinksCompatible === 'function' && !areDatalinksCompatible(pAc, wAcKey)) continue;
+      const wFwd = w.f || [0, 0, 1];
+      for (const e of allTargets) {
+        if (!e.alive || isStealthBlocked(w, e)) continue;
+        const rel = V.sub(e.pos, w.pos);
+        const maxR = (RCS_RANGE[e.kind] || 42000) * dlRangeMul;
+        if (V.len(rel) < maxR && V.angle(rel, wFwd) < (LINK.radarDeg + (awacsBoosted ? 15 : 0)) * D2R && hasLOS(w.pos, e.pos)) {
+          W.link[e.id] = { e, pos: e.pos.slice(), vel: e.vel.slice(), t: W.t, by: w.code || w.callsign || 'ALLY', precise: awacsBoosted || docDlMul >= 1.15 };
+        }
+      }
+    }
+    // 2) 멀티플레이 아군 점령 레이더 사이트 및 전장 투입 AWACS(E-737/A-100/KJ-2000 규격 호환 시에만!) 정밀 DL 공유
+    const cq = W.mpMatch && W.mpMatch.conquest;
+    if (cq && cq.radarSite && cq.radarSite.owner === myTeam && cq.radarSite.pos) {
+      for (const e of allTargets) {
+        if (!e.alive) continue;
+        if (V.dist(cq.radarSite.pos, e.pos) < 38000 * dlRangeMul && hasLOS([cq.radarSite.pos[0], cq.radarSite.pos[1] + 60, cq.radarSite.pos[2]], e.pos)) {
+          W.link[e.id] = { e, pos: e.pos.slice(), vel: e.vel.slice(), t: W.t, by: 'RADAR-SITE', precise: true };
+        }
+      }
+    }
+    const awacsKey = (awacsTeam && awacsTeam.awacsType) || 'e737';
+    const awacsCompat = (typeof areDatalinksCompatible !== 'function') || areDatalinksCompatible(pAc, awacsKey);
+    if (awacsBoosted && awacsCompat && awacsTeam.pos) {
+      for (const e of allTargets) {
+        if (!e.alive) continue;
+        if (V.dist(awacsTeam.pos, e.pos) < 68000 * wxRadarMul) {
+          W.link[e.id] = { e, pos: e.pos.slice(), vel: e.vel.slice(), t: W.t, by: awacsKey.toUpperCase() + '-DL', precise: true };
+        }
+      }
+    }
+  }
+  for (const id in W.link) { const l = W.link[id]; if (!l.e.alive || W.t - l.t > LINK.showT) delete W.link[id]; }
+}
+
+// 육안 시인 거리 계산 (기종 크기 · 야간/AB 화염 · 기상 · FLIR/NAVFLIR 탑재 여부 반영)
+function getVisualSpotRange(W, e) {
+  let baseR = (e && (e.kind === 'bomber' || e.isAwacs || e.isTanker)) ? 6400 : ((e && (e.isUav || e.isM6Uav)) ? 2400 : 3800);
+  const env = W && W.env;
+  const clockMin = env && typeof env.clockMin === 'number' ? env.clockMin : 14 * 60 + 30;
+  const isNight = clockMin < 5 * 60 + 30 || clockMin >= 20 * 60;
+  const wx = (env && env.weather) || 'CLEAR';
+  const P = W && W.player;
+  const hasFlir = !!(P && typeof hasFlirSystem === 'function' && hasFlirSystem(P.ac));
+  const isHarrierNa = !!(P && P.ac && P.ac.key === 'harrier_na');
+  if (isNight) {
+    // FLIR 기체(특히 Harrier NA Night Attack)는 야간 시야 페널티 대신 열영상 시인 거리 대폭 확대!
+    baseR *= hasFlir ? (isHarrierNa ? 1.38 : 1.22) : 0.52;
+    const spd = e && e.vel ? V.len(e.vel) : 0;
+    if ((e && e.ab) || spd > 305) baseR += hasFlir ? 2100 : 1450;
+  }
+  if (wx === 'STORM' || wx === 'RAIN') baseR *= hasFlir ? 0.82 : 0.48;
+  else if (wx === 'CLOUDY' || wx === 'OVERCAST') baseR *= hasFlir ? 0.94 : 0.78;
+  return baseR;
+}
+
+// 고고도(7,200m 이상 또는 STANDOFF 궤도) AWACS는 일반 적기가 타겟팅·격추 불가(타겟에서 소거), 요격기만 예외적으로 격추 가능!
+function isHighAltInterceptorUnit(u) {
+  if (!u) return false;
+  const k = String((u.ac && u.ac.key) || u.acKey || u.model || u.code || '').toLowerCase();
+  if (typeof isInterceptorAc === 'function' && isInterceptorAc(k)) return true;
+  return ['mig31', 'mig31k', 'pakdp', 'f14d', 'f15jsi', 'ja37', 'j35j', '31'].includes(k);
+}
+
+function isHighAltAwacsProtected(W, target, attacker) {
+  if (!W || !W.isMultiplayer || !target) return false;
+  const isPlayerAw = !!(target === W.player && (W.mpIsAwacs || target.isAwacsPlayer));
+  const isEntAw = !!(target.isAwacs || target.isAwacsPlayer || target.awacsType);
+  if (!isPlayerAw && !isEntAw) return false;
+  const alt = (target.pos && target.pos[1]) || 0;
+  let inStandoff = false;
+  if (W.mpAwacs) {
+    const tSide = isPlayerAw ? (W.mpTeam || 'BLUE') : (target.team || (W.mpTeam === 'BLUE' ? 'RED' : 'BLUE'));
+    const awSt = W.mpAwacs[tSide];
+    if (awSt && (!awSt.deployed || awSt.phase === 'STANDOFF')) inStandoff = true;
+  }
+  if (!inStandoff && alt < 7200) return false;
+  // 요격기(MiG-31/PAK DP/F-14D/F-15JSI/JA-37/J-35J 등)는 예외적으로 고고도 AWACS 격추 가능!
+  if (isHighAltInterceptorUnit(attacker)) return false;
+  return true;
+}
+
+// 내 레이더/IRST, 아군 DL, 또는 육안 시인 거리 내에 있는 적기만 화면/HUD에 표시 (미탐지 기체 완전 제거)
+function isAirTargetSpotted(W, P, e) {
+  if (!e || !e.alive) return false;
+  if (!W || !P || !P.alive) return true;
+  if (W.isTraining || W.cutscene) return true;
+  if (e.side === 0 || e.isFriendly || e.isTanker) return true;
+  if (isHighAltAwacsProtected(W, e, P)) return false;
+  if (W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt === e) return true;
+  if (P.irTgt === e) return true;
+  // 0) 1~2세대 클래식 제트기(무레이더): 거리와 무관하게 시선(LOS)만 확보되면 표적 식별·마커 표시!
+  if (P.ac && P.ac.isClassicJet && isTargetVisibleFromPos(P.pos, e.pos, 4)) return true;
+  // 1) 자체 레이더 / IRST 트랙
+  const tr = P.radar && P.radar.tracks && P.radar.tracks[e.id];
+  if (tr && tr.age < 4.0) return true;
+  // 2) 아군 데이터링크(DL)
+  if (linkFresh(W, e)) return true;
+  // 3) 육안 시인 거리 이내 (기상/야간/지형 차폐 반영)
+  const d = V.dist(P.pos, e.pos);
+  const visR = getVisualSpotRange(W, e);
+  if (d <= visR && isTargetVisibleFromPos(P.pos, e.pos, 4)) return true;
+  return false;
+}
+
+function linkFresh(W, e) {
+  if (!W || !W.player || (typeof playerCanUseDatalink === 'function' && !playerCanUseDatalink(W.player.ac))) return false;
+  const l = W.link && W.link[e.id];
+  return !!l && e.alive && W.t - l.t <= LINK.holdT;
+}
+
+function linkOnly(W) {
+  const P = W && W.player;
+  if (!P || (typeof playerCanUseDatalink === 'function' && !playerCanUseDatalink(P.ac))) return [];
+  const R = P.radar, out = [];
+  for (const id in (W.link || {})) { const l = W.link[id], tr = R.tracks[id]; if (l.e.alive && !(tr && tr.age < 2.5)) out.push(l); }
+  return out.sort((a, b) => V.dist(a.pos, P.pos) - V.dist(b.pos, P.pos));
+}
+
+function loalTarget(P, W) {
+  const w1 = WPN[resolveIrWpnKey(P)] || WPN.aim9;
+  if (P.ac.noRadar || (w1 && w1.noIir)) return null;
+  let e = sttLockedTarget(P), link = false;
+  if (!e && W && P.radar.tgt != null) { const l = W.link && W.link[P.radar.tgt]; if (l && linkFresh(W, l.e)) { e = l.e; link = true; } }   // STT가 없으면 선택한 링크 표적(윙맨이 찾은 적)으로
+  if (!e) return null;
+  const d = V.dist(e.pos, P.pos);
+  const maxRange = (w1 && w1.loalRange) || LOAL.range;
+  const seekerRange = (w1 && w1.loalSeekerRange) || LOAL.seekerRange;
+  return { e, d, link, maxRange, seekerRange, ok: d <= maxRange && (link || hasLOS(P.pos, e.pos)) };
+}
+
+function updateSeeker(W, P) {
+  P.loalTgt = null; P.irTgt = null; W.irLock = false; P.agmPt = null; P.agmDist = null; P.seekSlaved = false;
+  P.irPreFlared = false; P.irSlaveTgt = null; P.irSlaveLockR = 0; P.irSlaveOutOfGimbal = false;
+  if (!P.alive) return;
+  const irKey = activeIrWpnKey(P);
+  if (irKey) {
+    // 1번 단거리 IR(AIM-9X/R-73/R-74/MICA IR) 및 2번 장거리 열추적(R-27ET) 통합 시커 제어
+    // SEAM / IRST 슬레이빙: 레이더 STT 표적 (R-27ET는 레이더 TWS / IRST 선택 표적 포함)이 있으면 그쪽으로 시커를 자동 지향한다.
+    const wSpec = WPN[irKey] || WPN.aim9;
+    const isCagedOnly = !!(wSpec && wSpec.cagedOnly); // AIM-9B / R-3S: 영구 케이지드(SEAM·언케이지·HMD 전부 불가, 기수 정면 고정)
+    const hasHmd = !isCagedOnly && (typeof hasHmdAc === 'function' ? hasHmdAc(P.ac) : true);
+    const maxGimbalDeg = isCagedOnly ? IR_CONE_DEG : ((wSpec && (wSpec.hmdConeDeg || wSpec.gimbal)) || 80);
+    // SEAM (Sidewinder Expanded Acquisition Mode): HMD 미탑재 기체라도 레이더 STT가 있으면 시커 슬레이빙은 여전히 유효! (단, 영구 케이지드 AIM-9B/R-3S 제외)
+    let slaved = isCagedOnly ? null : sttLockedTarget(P);
+    if (!isCagedOnly && !slaved && wSpec.irFrontRange && P.radar && P.radar.sensor !== 'OFF' && P.radar.tgt != null) {
+      const tr = P.radar.tracks[P.radar.tgt];
+      if (tr && tr.e && tr.e.alive && tr.age < 3.5) slaved = tr.e;
+    }
+    if (slaved) {
+      P.seekSlaved = true;
+      P.irSlaveTgt = slaved;
+      const relS = V.sub(slaved.pos, P.pos);
+      const offGimbal = wSpec.noLoal && (V.angle(relS, P.f) > maxGimbalDeg * D2R);
+      P.irSlaveOutOfGimbal = offGimbal;
+      P.irSlaveLockR = irRange(P, slaved, irKey);
+      if (!offGimbal) {
+        if (isPreFlared(W, P, slaved, null, wSpec)) P.irPreFlared = true;
+        if (irLockOK(P, slaved, null, wSpec.noLoal ? maxGimbalDeg : 180, W, irKey)) {
+          P.irTgt = slaved;
+          W.irLock = true;
+        }
+      }
+    }
+    // 슬레이브 락이 없거나 보어사이트 직접 조준 모드일 때: HMD 보유 시 자유시점(P.seekDir), HMD 미보유/케이지드 시 기수 정면(P.f) 고정!
+    if (!P.irTgt && (!slaved || wSpec.noLoal)) {
+      const dir = hasHmd ? (P.seekDir || P.f) : P.f; let best = null, ba = 9;
+      for (const e of [...W.bombers, ...W.escorts]) {
+        if (!e.alive) continue;
+        const rel = V.sub(e.pos, P.pos), ang = V.angle(rel, dir);
+        if (ang < IR_CONE_DEG * D2R && V.angle(rel, P.f) < maxGimbalDeg * D2R && isPreFlared(W, P, e, dir, wSpec)) {
+          P.irPreFlared = true;
+        }
+        if (ang < ba && V.angle(rel, P.f) < maxGimbalDeg * D2R && irLockOK(P, e, dir, null, W, irKey)) { best = e; ba = ang; }
+      }
+      if (best) { P.irTgt = best; W.irLock = true; }
+    }
+    // 발사 전 락온 유지 시간(dwell): IIR 미사일 전용 (R-27ET/R-73 등 noIir는 누적 생략)
+    // 공방전 전용 Hard-DFM 근접 추격 중에는 AIM-9X/IRIS-T 등 IIR 학습시간을 1.85배 가속 (카운터 직후 역락온 보너스 포함)
+    const dfmIirMul = (W && W.isMultiplayer && W.mpDfmState && W.mpDfmState.active && P.irTgt && P.irTgt === W.mpDfmState.tgt) ? 1.85 : ((W && W.mpDfmThreat && W.mpDfmThreat.counterSuccessT > 0) ? 1.65 : 1.0);
+    P.irLockT = (!wSpec.noIir && P.irTgt && P.irTgt === P.irLockPrev) ? P.irLockT + DT * dfmIirMul : 0;
+    P.irLockPrev = P.irTgt;
+    if (!P.irTgt && !wSpec.noLoal) P.loalTgt = loalTarget(P, W);
+  } else {
+    P.irLockT = 0; P.irLockPrev = null; // 시커를 다른 데로 돌리면(무장 변경) 추적이 끊긴 것으로 간주
+    // AN/AAQ-14 LANTIRN 타게팅 포드 업데이트 (A-10C 등 hasTgp 기체)
+    if (P.ac && P.ac.hasTgp) {
+      const maxR = (typeof LANTIRN !== 'undefined' ? LANTIRN.range : 28000);
+      const gimb = ((typeof LANTIRN !== 'undefined' ? LANTIRN.gimbalDeg : 135) * D2R);
+      if (P.tgpTgt) {
+        if (!P.tgpTgt.alive) {
+          const prevPos = P.tgpPt || P.tgpTgt.pos;
+          const next = (W.ground || []).filter((g) => g.alive && !g.friendly && V.dist(g.pos, prevPos) < 4000).sort((a, b) => V.dist(a.pos, prevPos) - V.dist(b.pos, prevPos))[0] || null;
+          if (next) {
+            P.tgpTgt = next; P.tgpPt = next.pos.slice(); P.tgpMode = 'POINT';
+          } else {
+            P.tgpTgt = null; P.tgpMode = P.tgpPt ? 'AREA' : 'BORE';
+          }
+        } else {
+          P.tgpPt = P.tgpTgt.pos.slice();
+          P.tgpMode = 'POINT';
+        }
+      }
+      if (P.seekDir) {
+        const ptLook = agmPoint(P.pos, V.norm(P.seekDir), maxR);
+        if (ptLook) {
+          let snap = null, bestD = 320;
+          for (const g of (W.ground || [])) {
+            if (!g.alive || g.friendly) continue;
+            const d = Math.hypot(g.pos[0] - ptLook[0], g.pos[2] - ptLook[2]);
+            if (d < bestD) { snap = g; bestD = d; }
+          }
+          if (snap) { P.tgpTgt = snap; P.tgpPt = snap.pos.slice(); P.tgpMode = 'POINT'; }
+          else { P.tgpTgt = null; P.tgpPt = ptLook; P.tgpMode = 'AREA'; }
+        }
+      } else if (!P.tgpPt) {
+        const autoG = (W.ground || []).filter((g) => g.alive && !g.friendly && V.dist(g.pos, P.pos) <= maxR && V.angle(V.sub(g.pos, P.pos), P.f) <= 35 * D2R)
+          .sort((a, b) => V.angle(V.sub(a.pos, P.pos), P.f) - V.angle(V.sub(b.pos, P.pos), P.f))[0];
+        if (autoG) { P.tgpTgt = autoG; P.tgpPt = autoG.pos.slice(); P.tgpMode = 'POINT'; }
+      }
+      if (P.tgpPt && (V.dist(P.tgpPt, P.pos) > maxR * 1.15 || V.angle(V.sub(P.tgpPt, P.pos), P.f) > gimb)) {
+        P.tgpTgt = null; P.tgpPt = null; P.tgpMode = 'BORE';
+      }
+    }
+    if (P.wsel === 6 && isAsrocActiveOnSlot6(P)) {
+      if (P.kh29Pt) {
+        P.asrocPt = [P.kh29Pt[0], 0, P.kh29Pt[2]];
+      } else {
+        const pt = agmPoint(P.pos, V.norm(P.seekDir || P.f), ASROC_SPEC.range);
+        const fallbackSubPt = W.sub ? (W.sub.detected ? [W.sub.pos[0], 0, W.sub.pos[2]] : (W.sub.searchCenter || [W.sub.pos[0], 0, W.sub.pos[2]])) : null;
+        P.asrocPt = pt ? [pt[0], 0, pt[2]] : fallbackSubPt;
+      }
+      P.asrocDist = P.asrocPt ? V.dist(P.asrocPt, P.pos) : null;
+    } else {
+      P.asrocPt = null; P.asrocDist = null;
+    }
+    if (P.wsel === 6 && isAgmActiveOnSlot6(P)) { // AGM-65: LANTIRN 타게팅 포드 락온 표적이 있으면 포드로 자동 슬레이빙, 없으면 프리캠/기수 시선 지형 교차점 사용
+      if (P.ac && P.ac.hasTgp && P.tgpPt && !P.seekDir) {
+        P.agmPt = P.tgpPt.slice();
+        P.agmDist = V.dist(P.agmPt, P.pos);
+      } else {
+        const pt = agmPoint(P.pos, V.norm(P.seekDir || P.f));
+        if (pt) { P.agmPt = pt; P.agmDist = V.dist(pt, P.pos); }
+        else { P.agmPt = null; P.agmDist = null; }
+      }
+    } else {
+      P.agmPt = null; P.agmDist = null;
+    }
+    const armSlotActive = (P.wsel === 6 && isKh31pActiveOnSlot6(P)) || (P.wsel === 0 && P.hasKh31p && !getSlotWeaponEntries(P, 0).length);
+    if (armSlotActive) {
+      P.armTgt = findArmEmitter(W, P);
+    } else {
+      P.armTgt = null;
+    }
+    if (P.wsel === 5 && isSlotWeaponActive(P, 5, 'SDB')) {
+      P.sdbSol = getSdbSolution(W, P);
+    } else {
+      P.sdbSol = null;
+    }
+    if (P.wsel === 6 && isAdmmActiveOnSlot6(P)) {
+      P.admmLocks = calcAdmmSmartLocks(W, P);
+    } else {
+      P.admmLocks = [];
+    }
+  }
+}
+
+function stepRwr(W, P, dt) {
+  W.rwrT -= dt; if (W.rwrT > 0) return; W.rwrT += 0.4;
+  const out = [];
+  // 롤/피치에 영향받지 않도록 기수 방향(수평 투영)을 기준으로 방위 계산
+  const hf = V.norm([P.f[0], 0, P.f[2]]), hr = [hf[2], 0, -hf[0]];
+  const rwrSpec = (typeof getAircraftRwrSpec === 'function') ? getAircraftRwrSpec(P.ac) : { type: 'DIGITAL' };
+  const isWestAnalog = rwrSpec && rwrSpec.type === 'WEST_ANALOG';
+  const coarseRad = isWestAnalog ? ((rwrSpec.coarseAzDeg || 15) * D2R) : 0;
+  const effRwrDeg = (typeof isL150Upgraded === 'function' && isL150Upgraded(P.ac)) ? (P.ac.rwrDeg * 0.65) : P.ac.rwrDeg;
+  const brgOf = (pos) => {
+    const rel = V.sub(pos, P.pos);
+    let ang = Math.atan2(V.dot(rel, hr), V.dot(rel, hf)) + rsym(effRwrDeg * D2R) * DIFF.rwrErr;
+    if (coarseRad > 0) ang = Math.round(ang / coarseRad) * coarseRad;
+    return ang;
+  };
+  const pwrOf = (d, mode, maxR) => {
+    const base = clamp(1 - d / (maxR || 55000), 0.06, 1);
+    if (mode === 'MSL') return clamp(0.45 + clamp(1 - d / 28000, 0, 1) * 0.55, 0.45, 1);
+    if (mode === 'STT') return clamp(base * 0.82 + 0.24, 0.28, 1);
+    return clamp(base * 0.78, 0.06, 0.82);
+  };
+  for (const e of W.escorts) if (e.alive && e.rad.state !== 'NONE') {
+    const d = V.dist(e.pos, P.pos);
+    const dy = e.pos[1] - P.pos[1];
+    const isAw = !!(e.isAwacs || e.code === 'AWACS' || /AWACS/i.test(e.callsign || ''));
+    const cat = isAw ? 'C' : 'П';
+    const rCode = isWestAnalog ? 'A' : (d > RWR_ID_RANGE ? '?' : e.code);
+    out.push({ brg: brgOf(e.pos), code: rCode, mode: e.rad.state, d, dy, cat, pwr: pwrOf(d, e.rad.state, 56000) });
+  }
+  for (const m of W.missiles) if (m.alive && m.tgt === P && m.radiating) {
+    const d = V.dist(m.pos, P.pos);
+    out.push({ brg: brgOf(m.pos), missile: true, d, dy: m.pos[1] - P.pos[1], cat: 'П', pwr: pwrOf(d, 'MSL', 28000) });
+  }
+  // MAWS(현대기 전용, 구형 서방/동구 아날로그 RWR 미지원): IR 미사일 접근 시 RWR에 `IR` 마커 표시
+  if (P.ac.maws && !isWestAnalog) for (const m of W.missiles) if (m.alive && m.tgt === P && !m.radiating && V.dist(m.pos, P.pos) < P.ac.maws.range) {
+    const d = V.dist(m.pos, P.pos);
+    out.push({ brg: brgOf(m.pos), missile: true, irMissile: m.w && m.w.seek === 'IR', d, dy: m.pos[1] - P.pos[1], cat: 'П', pwr: pwrOf(d, 'MSL', 14000), maws: true });
+  }
+  // 지상 SAM / 함정 레이더: 탐색(RWS 심볼) / 록온(STT, 점멸) / 발사된 미사일(M). 심볼 코드 'S' + SPO-15 키릴 분류(З/X/H/F)
+  for (const g of W.ground) if (g.alive && !g.friendly && (g.kind === 'sam' || g.kind === 'ship') && ((g.state && g.state !== 'IDLE') || (g.essmState && g.essmState !== 'IDLE'))) {
+    const d = V.dist(g.pos, P.pos);
+    const dy = g.pos[1] - P.pos[1];
+    const essmLock = (g.essmState === 'LOCK' && g.essmTgt === P);
+    const isStt = ((g.state === 'LOCK' && (g.kind !== 'ship' || g.samTgt === P)) || essmLock);
+    const mode = isStt ? 'STT' : 'RWS';
+    let cat = 'X';
+    if (g.isEw || g.kind === 'radar') cat = 'F';
+    else if (g.kind === 'ship') cat = essmLock ? 'X' : 'З';
+    else if (g.shortRange || (g.range && g.range < 14000)) cat = 'H';
+    else if (g.range && g.range >= 32000) cat = 'З';
+    out.push({ brg: brgOf(g.pos), code: 'S', mode, d, dy, cat, pwr: pwrOf(d, mode, 52000) });
+  }
+  for (const s of W.sams) if (s.alive && s.radiating) {
+    const d = V.dist(s.pos, P.pos);
+    const cat = (s.site && s.site.kind === 'ship' && !s.isEssm) ? 'З' : 'X';
+    out.push({ brg: brgOf(s.pos), missile: true, d, dy: s.pos[1] - P.pos[1], cat, pwr: pwrOf(d, 'MSL', 28000) });
+  }
+  for (const m of W.altMissiles) if (m.alive && !m.lost) {
+    const d = V.dist(m.pos, P.pos);
+    out.push({ brg: brgOf(m.pos), missile: true, d, dy: m.pos[1] - P.pos[1], cat: 'З', pwr: pwrOf(d, 'MSL', 30000) });
+  }
+  W.rwr = out;
+}
+

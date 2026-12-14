@@ -1,0 +1,1456 @@
+// Extracted from sim/systems.js — Special weapons (Kh-31P ARM, Railgun/EML, ADMM, UAV-45)
+function isEmitterLockingPlayer(W, g, P) {
+  if (!g || !g.alive || (g.kind !== 'sam' && g.kind !== 'ship')) return false;
+  if (g.kind === 'sam' && g.state === 'LOCK') return true;
+  if (g.kind === 'ship' && ((g.state === 'LOCK' && g.samTgt === P) || (g.essmState === 'LOCK' && g.essmTgt === P))) return true;
+  // 이미 발사되어 나를 향해 날아오는 반능동(SARH) 함대공/지대공 미사일을 유도(조명) 중인 발사대도 전파 발신원으로 인정
+  if ((W.sams || []).some((s) => s.alive && !s.lost && s.site === g && s.orig === P)) return true;
+  return false;
+}
+
+function findArmEmitter(W, P) {
+  if (!P || !P.alive) return null;
+  const S = armSpec(P);
+  const dir = P.seekDir || P.f;
+  let best = null, bestScore = Infinity;
+  // 1) 나를 락온/유도 중인 활성 레이더 발신원 우선 탐색 (Kh-31P 및 AGM-88G 공통)
+  const armPool = [...(W.ground || []), ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []).filter((p) => p.alive) : [])];
+  for (const g of armPool) {
+    if (!g.isSubPart && !isEmitterLockingPlayer(W, g, P)) continue;
+    if (g.isSubPart && g.wpnKind !== 'sm2' && g.wpnKind !== 'ciws' && g.wpnKind !== 'railgun' && !P.hasAargm) continue;
+    const d = V.dist(g.pos, P.pos);
+    if (d > S.range) continue;
+    const ang = V.angle(V.sub(g.pos, P.pos), dir);
+    if (ang > 75 * D2R) continue;
+    const inFlight = (W.kh31ps || []).filter((m) => m.alive && m.target === g).length;
+    const score = ang * 20000 + d * 0.4 + inFlight * 35000;
+    if (score < bestScore) { best = g; bestScore = score; }
+  }
+  // 1-B) 공대공 대레이더(AIR-ARM): 재밍 방사 중인 적 전자전기(EA-18G/J-16D/Tornado ECR 등) 및 레이더 가동 적 AWACS 포착!
+  for (const e of (W.escorts || [])) {
+    if (!e || !e.alive || e.isFriendly) continue;
+    const isAirRad = !!(e.ewActive || (e.jamT || 0) > 0 || e.isAwacs || e.isAwacsPlayer);
+    if (!isAirRad) continue;
+    const d = V.dist(e.pos, P.pos);
+    if (d > S.range * 1.1) continue;
+    const ang = V.angle(V.sub(e.pos, P.pos), dir);
+    if (ang > 68 * D2R) continue;
+    const inFlight = (W.kh31ps || []).filter((m) => m.alive && m.target === e).length;
+    const score = ang * 19000 + d * 0.35 + inFlight * 35000;
+    if (score < bestScore) { best = e; bestScore = score; }
+  }
+  if (best) return best;
+
+  // 2) AGM-88G AARGM-ER 전용 다중모드(INS/GPS + 밀리미터파 능동 레이더 시커):
+  //    적 레이더가 꺼져 있어도 전술 지도(M키) 지정 좌표 근처 표적이나 기수 전방(±65°)의 적 함선/SAM/사일로/대공포를 즉시 포착!
+  if (P.hasAargm) {
+    if (P.kh29Pt) {
+      const dPin = V.dist(P.kh29Pt, P.pos);
+      if (dPin <= S.range) {
+        let nearG = null, nearD = 2500;
+        for (const g of (W.ground || [])) {
+          if (!g.alive || g.friendly) continue;
+          const dg = Math.hypot(g.pos[0] - P.kh29Pt[0], g.pos[2] - P.kh29Pt[2]);
+          if (dg < nearD) { nearG = g; nearD = dg; }
+        }
+        if (nearG) return nearG;
+        return { alive: true, pos: P.kh29Pt.slice(), name: 'GPS 지정 좌표', isCoord: true };
+      }
+    }
+    const aargmPool = [...(W.ground || []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
+    for (const g of aargmPool) {
+      if (!g.alive || g.friendly) continue;
+      const d = V.dist(g.pos, P.pos);
+      if (d > S.range) continue;
+      const ang = V.angle(V.sub(g.pos, P.pos), dir);
+      if (ang > 65 * D2R) continue;
+      const inFlight = (W.kh31ps || []).filter((m) => m.alive && m.target === g).length;
+      const priority = (g.kind === 'ship' || g.kind === 'sam' || g.kind === 'silo') ? 0 : 12000;
+      const score = priority + ang * 22000 + d * 0.35 + inFlight * 35000;
+      if (score < bestScore) { best = g; bestScore = score; }
+    }
+  }
+  return best;
+}
+
+function fireKh31p(W) {
+  const P = W.player; if (!P.alive) return;
+  const S = armSpec(P);
+  if ((P.st.kh31p || 0) <= 0) { msg(W, `${S.name} 소진`, 1.5); return; }
+  const tgt = findArmEmitter(W, P);
+  if (!tgt) {
+    msg(W, P.hasAargm
+      ? `${S.name}: 전방 ±65° 내 적 지상/함선 표적을 바라보거나 전술 맵(M)에서 좌표를 지정하세요`
+      : `${S.name}: 현재 나를 락온/유도 중인 적 레이더(SAM/함선) 전파가 없습니다! (적 락온 시 발사 가능)`, 2.5);
+    return;
+  }
+  const armKey = P.hasAargm ? 'aargm' : (P.armKind || 'kh31p');
+  const sideArm = (P.bombSide = -(P.bombSide || 1));
+  const relArm = consumePylonStore(P, 'arm', armKey, sideArm);
+  const mntArm = (typeof resolveWeaponLaunchMount === 'function') ? resolveWeaponLaunchMount(P, 'arm', armKey, relArm, sideArm) : null;
+  const isAirEmitter = !!(tgt && tgt.vel && (tgt.ewActive || (tgt.jamT || 0) > 0 || tgt.isAwacs || tgt.isAwacsPlayer));
+  const m = {
+    id: ++_id, type: armKey, name: S.name, spec: S, owner: P,
+    hp: S.hp, hpMax: S.hp, radius: 4, hitRadius: isAirEmitter ? Math.max(38, S.hitRadius || 38) : S.hitRadius,
+    weavePhase: rnd() * Math.PI * 2,
+    pos: mntArm ? mntArm.pos : V.madd(V.madd(P.pos, P.f, 8), P.u, -1.0),
+    vel: V.add(V.madd(P.vel, P.f, 45 + (typeof calcSupersonicLaunchBonus === 'function' ? calcSupersonicLaunchBonus(P.ac, V.len(P.vel), P.pos[1]).bonusVel : 0)), mntArm ? (mntArm.ejectVel || [0, 0, 0]) : [0, 0, 0]),
+    mountType: mntArm ? mntArm.mountType : 'underwing', stationId: mntArm ? mntArm.stationId : null,
+    target: tgt, lastKnownPos: tgt.pos.slice(), emitting: true, isAirTarget: isAirEmitter, radiating: false, passiveArm: true,
+    t: 0, alive: true, trail: []
+  };
+  if (!W.kh31ps) W.kh31ps = [];
+  W.kh31ps.push(m); P.st.kh31p--;
+  if (P.variantAmmo && P.variantAmmo.arm && P.variantAmmo.arm[armKey] != null) {
+    P.variantAmmo.arm[armKey] = Math.max(0, P.variantAmmo.arm[armKey] - 1);
+  }
+  W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
+  call(W, isAirEmitter ? `MAGNUM AIR-ARM (${S.name})` : `MAGNUM (${S.name} AWAY)`, isAirEmitter ? '#ff9a55' : '#ff5');
+  msg(W, isAirEmitter
+    ? `${S.name} 공대공 대레이더 발사! [${tgt.callsign || tgt.name || 'EMITTER'}] 재밍/레이더원 수동 역추적 (적 RWR 무경고)`
+    : `${S.name} 발사! [${tgt.name || (tgt.kind ? tgt.kind.toUpperCase() : 'TGT')}] 대레이더 추적 개시`, 3.5);
+}
+
+function stepKh31pMissile(W, a, dt) {
+  const S = a.spec || KH31P;
+  a.t += dt;
+  const prevPos = a.pos.slice();
+  let spd = V.len(a.vel) || 1, dir = V.mul(a.vel, 1 / spd);
+  const highAlt = S.highAlt || 6000;
+  const altFrac = clamp(a.pos[1] / highAlt, 0, 1);
+  const maxSpdAtAlt = (S.speedSea != null && S.speedHigh != null)
+    ? (S.speedSea + (S.speedHigh - S.speedSea) * altFrac)
+    : S.speed;
+  if (spd < maxSpdAtAlt) spd = Math.min(maxSpdAtAlt, spd + S.accel * dt);
+  else spd = Math.max(maxSpdAtAlt, spd - 85 * dt);
+
+  const P = W.player;
+  // 발신원이 살아있고 전파를 방사 중이거나 AGM-88G AARGM-ER(INS/GPS + 능동 밀리미터파 레이더 시커)이면 실시간 위치를 지속 갱신
+  // ACE+ SAM EMCON 간헐 소등 시: Kh-31P는 마지막 좌표 기반 INS 기억 비행(±18~28m CEP 편차 발생), AARGM-ER은 MMW 종말 시커로 소등 포대 정밀 추적 유지!
+  if (a.target && a.target.alive) {
+    if (a.isAirTarget) {
+      const airEmitting = (a.type === 'aargm') || !!(a.target.ewActive || (a.target.jamT || 0) > 0 || a.target.isAwacs || a.target.isAwacsPlayer);
+      a.emitting = airEmitting;
+      if (airEmitting) {
+        const dAir = V.dist(a.pos, a.target.pos);
+        const leadT = clamp(dAir / Math.max(250, spd), 0, 2.6);
+        a.lastKnownPos = V.madd(a.target.pos, a.target.vel || [0, 0, 0], leadT * 0.72);
+        if (dAir <= (a.hitRadius || 38)) {
+          a.alive = false;
+          if (typeof hurt === 'function') hurt(W, a.target, (S.dmg || 260) * 1.15, `AIR-ARM ${S.name}`);
+          if (W.fx) W.fx.push({ type: 'exp', pos: a.target.pos.slice(), t: 0, dur: 0.9, r: 42 });
+          if (typeof call === 'function') call(W, `💥 AIR-ARM HIT [${a.target.callsign || a.target.code || 'EMITTER'}]!`, '#ff9a55');
+          return;
+        }
+      }
+    } else {
+      const emconDark = (a.target.emconOffT || 0) > 0;
+      a.emitting = (a.type === 'aargm') || (!emconDark && (isEmitterLockingPlayer(W, a.target, P) || a.target.state === 'SEARCH' || a.target.state === 'LOCK'));
+      if (a.emitting) {
+        a.lastKnownPos = a.target.pos.slice();
+        a._emconScattered = false;
+      } else if (emconDark && a.type !== 'aargm' && !a._emconScattered) {
+        a._emconScattered = true;
+        const cep = 18 + rnd() * 10;
+        const th = rnd() * Math.PI * 2;
+        a.lastKnownPos = [a.lastKnownPos[0] + Math.cos(th) * cep, a.lastKnownPos[1], a.lastKnownPos[2] + Math.sin(th) * cep];
+      }
+    }
+  } else {
+    a.emitting = false;
+  }
+
+  const aimBase = (a.target && a.target.alive && a.emitting && !a.isAirTarget) ? a.target.pos : a.lastKnownPos;
+  const dTgt = V.dist(aimBase, a.pos);
+
+  // 표적 주변 및 비행 경로상에 산악/지형 장애물이 있는지 검사 (해수면=0 위주로 평탄할 때만 종말 회피기동 수행)
+  let nearTerrain = terrainH(aimBase[0], aimBase[2]) > 5 || terrainH(a.pos[0], a.pos[2]) > 5;
+  if (!nearTerrain && dTgt < S.weaveRange) {
+    for (const f of [0.25, 0.5, 0.75]) {
+      const mx = a.pos[0] + (aimBase[0] - a.pos[0]) * f, mz = a.pos[2] + (aimBase[2] - a.pos[2]) * f;
+      if (terrainH(mx, mz) > 5) { nearTerrain = true; break; }
+    }
+  }
+
+  // 중거리 구간 및 산악 지형에서는 지형 충돌 방지를 위해 고도 여유를 확보하며 직선/상부 타격 유도
+  let aimPt = [aimBase[0], aimBase[1] + 2, aimBase[2]];
+  const groundY = Math.max(terrainH(a.pos[0], a.pos[2]), 0);
+  if (dTgt > 4500) {
+    aimPt[1] = Math.max(aimPt[1], groundY + 140);
+  } else if (nearTerrain && dTgt > 450) {
+    // 산악 지형(미션 2 등)에 위치한 지상 SAM 타격 시 능선에 박지 않도록 전방 지형보다 높은 고도를 유지하며 내려꽂음
+    const lookX = a.pos[0] + dir[0] * Math.min(dTgt * 0.5, 900), lookZ = a.pos[2] + dir[2] * Math.min(dTgt * 0.5, 900);
+    const clearH = Math.max(groundY, terrainH(lookX, lookZ)) + 65;
+    if (a.pos[1] < clearH) aimPt[1] = Math.max(aimPt[1], clearH + 40);
+  }
+
+  let wantDir = V.norm(V.sub(aimPt, a.pos));
+  // 종말 회피 기동(Weave)은 주변에 지형 장애물이 없는 개활지/해상(함선 타격 등)에서만 수행
+  if (!nearTerrain && dTgt < S.weaveRange && dTgt > 350) {
+    const env = clamp((dTgt - 350) / 1400, 0, 1);
+    const wAng = Math.sin(a.t * S.weaveFreq + (a.weavePhase || 0)) * S.weaveDeg * D2R * env;
+    const vAng = Math.cos(a.t * S.weaveFreq * 0.8 + (a.weavePhase || 0)) * (S.weaveDeg * 0.35) * D2R * env;
+    wantDir = rotV(wantDir, [0, 1, 0], wAng);
+    const rt = V.norm(V.cross([0, 1, 0], wantDir));
+    wantDir = V.norm(rotV(wantDir, rt, vAng));
+  }
+
+  const ang = Math.acos(clamp(V.dot(dir, wantDir), -1, 1));
+  const maxTurn = ((dTgt < S.weaveRange) ? S.turn * 1.5 : S.turn) * D2R * dt;
+  dir = ang <= maxTurn ? wantDir : rotV(dir, V.norm(V.cross(dir, wantDir)), maxTurn);
+
+  a.vel = V.mul(dir, spd);
+  a.pos = V.madd(a.pos, a.vel, dt);
+
+  if (((a.t * 20) | 0) !== (((a.t - dt) * 20) | 0)) {
+    a.trail.push(a.pos.slice());
+    if (a.trail.length > 45) a.trail.shift();
+  }
+
+  const armKey = a.type === 'aargm' ? 'aargm' : 'kh31p';
+  // 좌표 지정 발사 시 목표 좌표 도달 판정
+  if (a.target && a.target.isCoord && V.dist(a.pos, a.lastKnownPos) <= S.radius) {
+    a.alive = false;
+    W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, big: true });
+    let hitC = 0;
+    for (const o of W.ground) {
+      if (o.alive && V.dist(o.pos, a.pos) <= S.radius * 2.2) {
+        const mMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(armKey, o) : 1.0;
+        hurt(W, o, S.dmg * mMul, S.name); hitC++;
+      }
+    }
+    if (hitC > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
+    return;
+  }
+  // 지상/해상 표적 및 부상 잠수함 부위 명중 판정 (스윕 판정)
+  const armHitPool = [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
+  for (const g of armHitPool) {
+    if (!g.alive) continue;
+    const d0 = V.sub(g.pos, prevPos), sc = segClosest(d0, V.sub(g.vel || ZERO, a.vel), dt);
+    if (sc.dist <= (g.radius || 15) + S.radius) {
+      a.alive = false;
+      if (W.stats && W.stats.hits) W.stats.hits.agm++;
+      W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, big: true });
+      const mMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(armKey, g) : 1.0;
+      hurt(W, g, S.dmg * mMul, S.name);
+      // 주변 밀집 대공포(AAG)에도 파편 스플래시 피해 부여
+      for (const o of W.ground) {
+        if (o !== g && o.alive && V.dist(o.pos, g.pos) <= S.radius * 2.2) {
+          const oMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(armKey, o) : 1.0;
+          hurt(W, o, S.dmg * 0.5 * oMul, S.name);
+        }
+      }
+      return;
+    }
+  }
+
+  // 지면/해수면 충돌 또는 수명 종료
+  if (a.pos[1] <= terrainH(a.pos[0], a.pos[2])) {
+    a.alive = false;
+    W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, big: true });
+    return;
+  }
+  if (a.t > S.life) { a.alive = false; msg(W, `${S.name} 연료 소진`, 2); }
+}
+
+
+function getRailgunSpec(u) {
+  return (u && (u.railgunSpec || (u.ac && u.ac.railgunSpec))) || RAILGUN;
+}
+
+function ensureRailgunState(u, RSPEC) {
+  const ch = (RSPEC && RSPEC.charges > 1) ? RSPEC.charges : 1;
+  const magMax = (RSPEC && RSPEC.magSize > 0) ? RSPEC.magSize : 0;
+  if (!u.rg) {
+    u.rg = {
+      state: 'IDLE', timer: 0, burstLeft: 0, burstT: 0, cd: 0,
+      chargeCds: ch > 1 ? Array(ch).fill(0) : null,
+      magAmmo: magMax, magMax, magReloading: false,
+      holdT: 0, chargedShots: 0, totalBurst: 0, shotsFired: 0, finisherWait: false,
+      barrelSide: -1,
+      aimDir: (u.f || [0, 0, 1]).slice(),
+    };
+  } else {
+    if (ch > 1 && (!Array.isArray(u.rg.chargeCds) || u.rg.chargeCds.length !== ch)) {
+      u.rg.chargeCds = Array(ch).fill(0);
+    } else if (ch <= 1 && u.rg.chargeCds) {
+      u.rg.chargeCds = null;
+    }
+    if (magMax > 0 && (u.rg.magMax !== magMax || u.rg.magAmmo == null)) {
+      u.rg.magMax = magMax;
+      u.rg.magAmmo = magMax;
+      u.rg.magReloading = false;
+    }
+    if (u.rg.barrelSide == null) u.rg.barrelSide = -1;
+  }
+  return u.rg;
+}
+
+function calcRailgunDamageAtDist(RSPEC, distM, isFinisher) {
+  let dDmg = (isFinisher && RSPEC.finisherDmg != null) ? RSPEC.finisherDmg : RSPEC.directDmg;
+  let gDmg = RSPEC.grazeDmg;
+  if (RSPEC.falloffStart != null && RSPEC.falloffEnd != null && RSPEC.minDirectDmg != null) {
+    const span = Math.max(1, RSPEC.falloffEnd - RSPEC.falloffStart);
+    const f = clamp((distM - RSPEC.falloffStart) / span, 0, 1);
+    dDmg = Math.round(dDmg + (RSPEC.minDirectDmg - dDmg) * f);
+    const minG = RSPEC.minGrazeDmg != null ? RSPEC.minGrazeDmg : Math.round(gDmg * (RSPEC.minDirectDmg / Math.max(1, RSPEC.directDmg)));
+    gDmg = Math.round(gDmg + (minG - gDmg) * f);
+  }
+  return { directDmg: dDmg, grazeDmg: gDmg };
+}
+
+function calcRailgunAimDir(shooter, tgt) {
+  if (!tgt || !tgt.alive) return shooter.f.slice();
+  const RSPEC = getRailgunSpec(shooter);
+  const rel = V.sub(tgt.pos, shooter.pos), d = V.len(rel);
+  const tof = d / RSPEC.muzzle;
+  let leadPt = V.madd(tgt.pos, V.sub(tgt.vel || ZERO, shooter.vel || ZERO), tof);
+
+  // [에이스 AI 전용] 플레이어 예측 위치에서 미세하게 틀어진 오프셋 조준
+  if (shooter.kind !== 'player') {
+    const seed = (shooter.rg && shooter.rg.biasSeed != null) ? shooter.rg.biasSeed : (shooter.id || 1);
+    const tOsc = (shooter.t || 0) * 1.15 + seed;
+    const errMag = 18 + d * 0.0016;
+    const perpR = shooter.r || [1, 0, 0];
+    const perpU = shooter.u || [0, 1, 0];
+    leadPt = V.add(
+      leadPt,
+      V.add(V.mul(perpR, Math.cos(tOsc) * errMag), V.mul(perpU, Math.sin(tOsc * 0.85) * errMag * 0.85))
+    );
+  }
+
+  return V.norm(V.sub(leadPt, shooter.pos));
+}
+
+function startPlayerRailgun(W) {
+  const P = W.player;
+  if (!P || !P.alive || !(P.hasRailgun || (P.ac && P.ac.hasRailgun))) return;
+  const RSPEC = getRailgunSpec(P);
+  const rg = ensureRailgunState(P, RSPEC);
+  if (RSPEC.magSize > 0 && rg.magReloading) {
+    msg(W, `${RSPEC.name} 탄창 전체 재장전 중 (${rg.cd.toFixed(1)}s 남음)`, 1.5);
+    return;
+  }
+  const hasReadyCharge = Array.isArray(rg.chargeCds) ? rg.chargeCds.some((c) => c <= 0) : (rg.cd <= 0);
+  if (!hasReadyCharge) {
+    const rem = Array.isArray(rg.chargeCds) ? Math.min(...rg.chargeCds) : rg.cd;
+    msg(W, `${RSPEC.name} 냉각·재장전 중 (${rem.toFixed(1)}s 남음)`, 1.5);
+    return;
+  }
+  if (rg.state !== 'IDLE') {
+    if (rg.state !== 'HOLD_CHARGE') msg(W, `${RSPEC.name} 조준·차징 진행 중입니다`, 1.2);
+    return;
+  }
+  const t = sttLockedTarget(P);
+  if (t && V.dist(t.pos, P.pos) > RSPEC.range) {
+    msg(W, `${RSPEC.name}: 사거리 초과 (${(RSPEC.range / 1000).toFixed(0)}km 이내 표적 필요)`, 2);
+    return;
+  }
+  // X-02S Arclight EML: 길게 누르고 있으면 1 -> 2 -> 3 -> +1 순차 장전, 떼면 발사 (3발 고속점사 + 마지막 1발 시간차)
+  if (RSPEC.holdCharge) {
+    rg.state = 'HOLD_CHARGE';
+    rg.holdT = 0;
+    rg.chargedShots = 1;
+    rg.totalBurst = 0;
+    rg.shotsFired = 0;
+    rg.finisherWait = false;
+    rg.aimDir = t ? calcRailgunAimDir(P, t) : P.f.slice();
+    call(W, `${RSPEC.name.toUpperCase()} HOLD CHARGE [1/3]`, '#5cf');
+    return;
+  }
+  rg.state = 'CHARGE';
+  rg.timer = RSPEC.chargeT;
+  rg.aimDir = t ? calcRailgunAimDir(P, t) : P.f.slice();
+  const barrelTag = RSPEC.twinBarrels ? (rg.barrelSide < 0 ? ' [L]' : ' [R]') : '';
+  const magTag = RSPEC.magSize > 0 ? ` [${rg.magAmmo}/${RSPEC.magSize}]` : '';
+  if (RSPEC.chargeT >= 0.35) {
+    call(W, `${RSPEC.name.toUpperCase()}${barrelTag}${magTag} CHARGING (${RSPEC.chargeT.toFixed(2)}s)`, '#ff4a4a');
+    msg(W, `${RSPEC.name}${barrelTag} 차징 개시 — ${RSPEC.chargeT.toFixed(2)}초 후 ${RSPEC.burstCnt > 1 ? RSPEC.burstCnt + '점사' : '발사'}!`, 2.0);
+  }
+}
+
+function triggerCamShake(W, mag, dur) {
+  if (!W || !(mag > 0)) return;
+  const d = dur || 0.3;
+  W.camShake = Math.max(W.camShake || 0, mag);
+  W.camShakeDur = Math.max(W.camShakeDur || 0, d);
+  W.camShakeT = Math.max(W.camShakeT || 0, d);
+  W.camShakeSeed = ((W.camShakeSeed || 0) + 1.37) % 100;
+}
+
+function stepCamShake(W, dt) {
+  if (!W || !(W.camShakeT > 0)) return;
+  W.camShakeT = Math.max(0, W.camShakeT - dt);
+  if (W.camShakeT <= 0) {
+    W.camShake = 0;
+    W.camShakeDur = 0;
+  }
+}
+
+function triggerRailgunShake(W, originPos, scale, isPlayerShooter, fixedMag, fixedDur) {
+  if (!W) return;
+  if (fixedMag != null) {
+    triggerCamShake(W, fixedMag, fixedDur || 0.65);
+    return;
+  }
+  if (isPlayerShooter) {
+    triggerCamShake(W, 0.36 + scale * 0.22, 0.24 + scale * 0.06);
+    return;
+  }
+  const refPos = (W.cutscene && W.cutscene.cam) ? W.cutscene.cam.pos : (W.player ? W.player.pos : null);
+  if (!refPos || !originPos) return;
+  const d = V.dist(originPos, refPos);
+  const maxDist = 2600 + scale * 2200;
+  if (d > maxDist) return;
+  const atten = 1 / (1 + d / (650 + scale * 320));
+  const mag = Math.min(2.2, (0.55 + scale * 0.42) * atten);
+  if (mag >= 0.08) triggerCamShake(W, mag, 0.32 + Math.min(0.45, scale * 0.09));
+}
+
+function emitRailgunFx(W, opts) {
+  const p0 = opts.p0.slice();
+  const p1 = opts.p1.slice();
+  const delta = V.sub(p1, p0);
+  const len = V.len(delta);
+  const dir = len > 1e-4 ? V.mul(delta, 1 / len) : [0, 0, 1];
+  const refUp = Math.abs(dir[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const perpU = V.norm(V.cross(refUp, dir));
+  const perpV = V.cross(dir, perpU);
+  const scale = opts.scale || 1.0;
+  const dur = opts.dur || (1.6 + Math.min(1.2, scale * 0.22));
+  const fxObj = {
+    type: 'railBeam',
+    pos: p0.slice(),
+    p0,
+    p1,
+    dir,
+    perpU,
+    perpV,
+    len,
+    t: 0,
+    dur,
+    scale,
+    palette: opts.palette || 'eml_cyan',
+    cordiumTrail: !!opts.cordiumTrail,
+    trailRadius: opts.trailRadius || 0,
+    impactPts: Array.isArray(opts.impactPts) ? opts.impactPts.slice() : [],
+    owner: opts.owner || null,
+    seed: (Math.random() * 1000) | 0,
+  };
+  W.fx.push(fxObj);
+  return fxObj;
+}
+
+function fireRailgunShot(W, shooter, aimDir, opts) {
+  if (shooter && shooter.side === 1 && isTestCeasefire(W)) return;
+  const RSPEC = getRailgunSpec(shooter);
+  const isFinisher = !!(opts && opts.isFinisher);
+  const acId = (shooter && ((shooter.ac && (shooter.ac.key || shooter.ac.id)) || shooter.ace)) || '';
+  const rgAc = (shooter && shooter.ac) || (acId && typeof AIRCRAFT !== 'undefined' ? AIRCRAFT[acId] : null);
+  const rgProf = (typeof getWeaponMountProfile === 'function' && rgAc) ? getWeaponMountProfile(rgAc) : null;
+  const rVec = shooter.r || [1, 0, 0], uVec = shooter.u || [0, 1, 0], fVec = shooter.f || [0, 0, 1];
+  let p0;
+  if (rgProf && rgProf.railgunBarrels && rgProf.railgunBarrels.length >= 2) {
+    const side = (shooter.rg && shooter.rg.barrelSide) ? shooter.rg.barrelSide : -1;
+    const b = side < 0 ? rgProf.railgunBarrels[0] : rgProf.railgunBarrels[1];
+    p0 = [
+      shooter.pos[0] + rVec[0] * b[0] + uVec[0] * b[1] + fVec[0] * b[2],
+      shooter.pos[1] + rVec[1] * b[0] + uVec[1] * b[1] + fVec[1] * b[2],
+      shooter.pos[2] + rVec[2] * b[0] + uVec[2] * b[1] + fVec[2] * b[2],
+    ];
+  } else if (rgProf && rgProf.railgunPos) {
+    const b = rgProf.railgunPos;
+    p0 = [
+      shooter.pos[0] + rVec[0] * b[0] + uVec[0] * b[1] + fVec[0] * b[2],
+      shooter.pos[1] + rVec[1] * b[0] + uVec[1] * b[1] + fVec[1] * b[2],
+      shooter.pos[2] + rVec[2] * b[0] + uVec[2] * b[1] + fVec[2] * b[2],
+    ];
+  } else {
+    p0 = V.madd(shooter.pos, fVec, 10);
+    if (RSPEC.twinBarrels && RSPEC.barrelOffset) {
+      const side = (shooter.rg && shooter.rg.barrelSide) ? shooter.rg.barrelSide : -1;
+      p0 = V.madd(p0, rVec, side * RSPEC.barrelOffset);
+    }
+  }
+  const p1 = V.madd(p0, aimDir, RSPEC.range);
+  const isCordium = acId === 'pwmk1' || (RSPEC.name && RSPEC.name.includes('코디움')) || (RSPEC.trailDur > 0);
+  let rgScale = isFinisher ? 1.38 : 1.0, rgPalette = 'eml_cyan', rgDur = isFinisher ? 2.1 : 1.7;
+  if (isCordium) {
+    rgScale = 1.45; rgPalette = 'cordium_orange'; rgDur = RSPEC.trailDur || 8.0;
+  } else if (acId === 'cfa44' || RSPEC.twinBarrels) {
+    rgScale = 1.08; rgPalette = 'cfa_gold'; rgDur = 1.25;
+  }
+  const fxObj = emitRailgunFx(W, {
+    p0, p1, scale: rgScale, palette: rgPalette, dur: rgDur, owner: shooter,
+    cordiumTrail: isCordium && (RSPEC.trailDur > 0),
+    trailRadius: RSPEC.trailRadius || 0,
+  });
+  triggerRailgunShake(W, p0, rgScale, shooter.kind === 'player');
+  if (shooter.kind === 'player' && W.stats && W.stats.shotsFired) W.stats.shotsFired.aam++;
+  if (W && W.isMultiplayer && shooter.kind === 'player' && !(opts && opts.fromRemote) && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
+    window.MP_NET.sendWeaponFire({
+      kind: 'railgun',
+      wpnKey: acId,
+      origin: p0.slice(),
+      dir: aimDir.slice(),
+      p1: p1.slice(),
+      isFinisher,
+      cordiumTrail: isCordium && (RSPEC.trailDur > 0),
+    });
+  }
+
+  const pool = shooter.side === 0
+    ? [...W.bombers, ...W.escorts, ...W.ground, ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])]
+    : [W.player];
+  const directHitSet = new Set();
+  const aoeCenters = [];
+  let maxImpactProj = 0;
+
+  for (const A of pool) {
+    if (!A || !A.alive) continue;
+    const distToA = V.dist(A.pos, p0);
+    const tof = distToA / RSPEC.muzzle;
+    const futurePos = V.madd(A.pos, A.vel || ZERO, tof);
+
+    const toFuture = V.sub(futurePos, p0);
+    const projLen = V.dot(toFuture, aimDir);
+    if (projLen < 0 || projLen > RSPEC.range) continue;
+    const closestPt = V.madd(p0, aimDir, projLen);
+    const dist = V.dist(futurePos, closestPt);
+    const dmgPair = calcRailgunDamageAtDist(RSPEC, distToA, isFinisher);
+
+    if (dist <= RSPEC.directR + (A.radius || 6)) {
+      directHitSet.add(A);
+      aoeCenters.push(A.pos.slice());
+      if (projLen > maxImpactProj) maxImpactProj = projLen;
+      if (A.isAasPart && A.hitDirRule && !checkAasWeaponDir(W, A, p0, aimDir).ok) {
+        hurt(W, A, dmgPair.directDmg, `${RSPEC.name} (직격)`, shooter.kind === 'player' ? { by: 'player', type: 'gun' } : null, p0, aimDir);
+        continue;
+      }
+      if (shooter.kind === 'player') {
+        recordPlayerDmg(A, 'gun', dmgPair.directDmg);
+        if (W.stats && W.stats.hits) W.stats.hits.aam++;
+        W.hitSeq++; W.hitInfo = { t: W.t, kill: A.hp <= dmgPair.directDmg };
+      }
+      fxObj.impactPts.push({ pos: A.pos.slice(), big: true, scale: rgScale });
+      hurt(W, A, dmgPair.directDmg, `${RSPEC.name} (${isFinisher ? '+1 피니시 직격' : '직격'})`, shooter.kind === 'player' ? { by: 'player', type: 'gun' } : null, p0, aimDir);
+      W.fx.push({ type: 'boom', pos: A.pos.slice(), t: 0, big: true });
+      if (A.kind === 'player') call(W, `RAILGUN DIRECT HIT (-${dmgPair.directDmg})`, '#ff2222');
+    } else if (dist <= RSPEC.grazeR + (A.radius || 6)) {
+      if (A.isAasPart && A.hitDirRule && !checkAasWeaponDir(W, A, p0, aimDir).ok) continue;
+      if (RSPEC.aoeRadius > 0) aoeCenters.push(closestPt.slice());
+      if (projLen > maxImpactProj) maxImpactProj = projLen;
+      if (shooter.kind === 'player') {
+        recordPlayerDmg(A, 'gun', dmgPair.grazeDmg);
+        if (W.stats && W.stats.hits) W.stats.hits.aam++;
+        W.hitSeq++; W.hitInfo = { t: W.t, kill: A.hp <= dmgPair.grazeDmg };
+      }
+      fxObj.impactPts.push({ pos: closestPt.slice(), big: false, scale: rgScale * 0.72 });
+      hurt(W, A, dmgPair.grazeDmg, `${RSPEC.name} (충격파 스침)`, shooter.kind === 'player' ? { by: 'player', type: 'gun' } : null, p0, aimDir);
+      if (A.kind === 'player') {
+        A.w[2] += rsym(2.5);
+        call(W, `RAILGUN GRAZE (-${dmgPair.grazeDmg})`, '#ffaa33');
+      }
+    }
+  }
+
+  // PW-Mk.I 코디움 RG: 탄착점/지면 교차점 코디움 광역 폭발 + 8초 잔류 피해 궤적 생성
+  if (RSPEC.aoeRadius > 0 && RSPEC.aoeDmg > 0) {
+    if (aimDir[1] < -0.02) {
+      const groundT = clamp((p0[1] - 0) / (-aimDir[1]), 0, RSPEC.trailMaxLen || RSPEC.range);
+      const gPt = V.madd(p0, aimDir, groundT);
+      if (typeof terrainH === 'function') gPt[1] = Math.max(0, terrainH(gPt[0], gPt[2]));
+      aoeCenters.push(gPt);
+      fxObj.impactPts.push({ pos: gPt, big: true, scale: rgScale * 1.15 });
+      if (groundT > maxImpactProj) maxImpactProj = groundT;
+    }
+    const aoeHitSet = new Set();
+    for (const cPt of aoeCenters) {
+      W.fx.push({ type: 'boom', pos: cPt.slice(), t: 0, big: true });
+      for (const A of pool) {
+        if (!A || !A.alive || directHitSet.has(A) || aoeHitSet.has(A)) continue;
+        const dA = V.dist(A.pos, cPt);
+        const effR = RSPEC.aoeRadius + (A.radius || 6);
+        if (dA <= effR) {
+          aoeHitSet.add(A);
+          const splashDmg = Math.max(18, Math.round(RSPEC.aoeDmg * (1 - 0.45 * (dA / Math.max(1, effR)))));
+          if (shooter.kind === 'player') {
+            recordPlayerDmg(A, 'gun', splashDmg);
+            W.hitSeq++; W.hitInfo = { t: W.t, kill: A.hp <= splashDmg };
+          }
+          hurt(W, A, splashDmg, `${RSPEC.name} (코디움 광역 폭발)`, shooter.kind === 'player' ? { by: 'player', type: 'gun' } : null, cPt, aimDir);
+          if (A.kind === 'player') call(W, `CORDIUM BLAST (-${splashDmg})`, '#ff6622');
+        }
+      }
+    }
+  }
+
+  if (RSPEC.trailDur > 0 && RSPEC.trailDps > 0 && RSPEC.trailRadius > 0) {
+    if (!W.cordiumTrails) W.cordiumTrails = [];
+    const trailLen = clamp(maxImpactProj > 400 ? Math.min(RSPEC.trailMaxLen || 18000, maxImpactProj + 600) : (RSPEC.trailMaxLen || 18000), 1500, RSPEC.range);
+    W.cordiumTrails.push({
+      p0: p0.slice(),
+      dir: aimDir.slice(),
+      len: trailLen,
+      radius: RSPEC.trailRadius,
+      dps: RSPEC.trailDps,
+      t: 0,
+      dur: RSPEC.trailDur,
+      tickAcc: 0,
+      side: shooter.side,
+      owner: shooter,
+      name: RSPEC.name,
+    });
+  }
+}
+
+function stepCordiumTrails(W, dt) {
+  if (!W || !W.cordiumTrails || !W.cordiumTrails.length) return;
+  const tickStep = 0.25;
+  for (let i = W.cordiumTrails.length - 1; i >= 0; i--) {
+    const tr = W.cordiumTrails[i];
+    tr.t += dt;
+    if (tr.t >= tr.dur) {
+      W.cordiumTrails.splice(i, 1);
+      continue;
+    }
+    tr.tickAcc += dt;
+    if (tr.tickAcc < tickStep) continue;
+    const ticks = Math.floor(tr.tickAcc / tickStep);
+    tr.tickAcc -= ticks * tickStep;
+    const tickDmg = tr.dps * tickStep * ticks;
+    const pool = tr.side === 0
+      ? [...W.bombers, ...W.escorts, ...W.ground, ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])]
+      : [W.player];
+    for (const A of pool) {
+      if (!A || !A.alive) continue;
+      const toA = V.sub(A.pos, tr.p0);
+      const projLen = V.dot(toA, tr.dir);
+      if (projLen < 0 || projLen > tr.len) continue;
+      const closestPt = V.madd(tr.p0, tr.dir, projLen);
+      const dist = V.dist(A.pos, closestPt);
+      if (dist <= tr.radius + (A.radius || 6)) {
+        if (tr.owner && tr.owner.kind === 'player') {
+          recordPlayerDmg(A, 'gun', tickDmg);
+          W.hitSeq++; W.hitInfo = { t: W.t, kill: A.hp <= tickDmg };
+        }
+        const trCred = (tr.owner && tr.owner.kind === 'player')
+          ? { by: 'player', type: 'gun' }
+          : { by: (tr.owner && tr.owner.isRemotePlayer) ? 'remote_player' : 'ai', fromRemoteMp: !!(tr.owner && tr.owner.isRemotePlayer), type: 'gun' };
+        hurt(W, A, tickDmg, `${tr.name} (잔류 코디움 궤적)`, trCred, closestPt, tr.dir);
+        if (W.fx) W.fx.push({ type: 'boom', pos: A.pos.slice(), t: 0, big: false });
+        if (A.kind === 'player') call(W, `CORDIUM WAKE BURN (-${Math.round(tickDmg)})`, '#ff6622');
+      }
+    }
+  }
+}
+
+function stepRailgun(W, u, dt, inp) {
+  if (!u || !u.alive || (!u.hasRailgun && !(u.ac && u.ac.hasRailgun))) return;
+  const RSPEC = getRailgunSpec(u);
+  const rg = ensureRailgunState(u, RSPEC);
+  if (Array.isArray(rg.chargeCds)) {
+    for (let i = 0; i < rg.chargeCds.length; i++) {
+      if (rg.chargeCds[i] > 0) rg.chargeCds[i] = Math.max(0, rg.chargeCds[i] - dt);
+    }
+    rg.cd = Math.min(...rg.chargeCds);
+  } else if (rg.cd > 0) {
+    rg.cd = Math.max(0, rg.cd - dt);
+    if (RSPEC.magSize > 0 && rg.magReloading && rg.cd <= 0) {
+      rg.magAmmo = RSPEC.magSize;
+      rg.magMax = RSPEC.magSize;
+      rg.magReloading = false;
+      if (u.kind === 'player') {
+        call(W, `${RSPEC.name.toUpperCase()} RELOADED (${rg.magAmmo}/${RSPEC.magSize})`, '#7dff8a');
+        msg(W, `${RSPEC.name} 탄창 재장전 완료 (${rg.magAmmo}/${RSPEC.magSize})`, 2.2);
+      }
+    }
+  }
+
+  const tgt = u.kind === 'player' ? sttLockedTarget(u) : W.player;
+
+  if (u.kind === 'player' && !u.onGround && tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) {
+    const activeAim = (u.wsel === 0 && rg.cd <= 0 && !rg.magReloading) || rg.state === 'CHARGE' || rg.state === 'HOLD_CHARGE' || rg.state === 'BURST';
+    if (activeAim) {
+      const leadDir = calcRailgunAimDir(u, tgt);
+      const angErr = V.angle(u.f, leadDir);
+      const maxCone = (RSPEC.assistConeDeg || 28) * D2R;
+      if (angErr > 1e-4 && angErr <= maxCone) {
+        const pullRate = (rg.state === 'CHARGE' || rg.state === 'HOLD_CHARGE' || rg.state === 'BURST' ? (RSPEC.assistRate || 0.12) * 1.35 : (RSPEC.assistRate || 0.12)) * dt;
+        const stepAng = Math.min(angErr, pullRate);
+        const axis = V.norm(V.cross(u.f, leadDir));
+        if (V.len(axis) > 1e-5) {
+          u.f = V.norm(rotV(u.f, axis, stepAng));
+          u.r = V.norm(rotV(u.r, axis, stepAng));
+          u.u = V.cross(u.f, u.r);
+          const spd = V.len(u.vel);
+          if (spd > 20) u.vel = V.mul(V.norm(V.add(V.mul(V.norm(u.vel), 1 - Math.min(1, dt * 8)), V.mul(u.f, Math.min(1, dt * 8)))), spd);
+        }
+      }
+    }
+  }
+
+  if (rg.state === 'HOLD_CHARGE') {
+    const holding = !!(inp && inp.gun && u.wsel === 0);
+    rg.aimDir = (tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) ? calcRailgunAimDir(u, tgt) : u.f.slice();
+    if (holding) {
+      const prevStage = rg.chargedShots || 1;
+      rg.holdT = (rg.holdT || 0) + dt;
+      const stages = RSPEC.stageTimes || [0.0, 0.50, 1.00, 1.75];
+      let stg = 1;
+      for (let i = 1; i < stages.length; i++) {
+        if (rg.holdT >= stages[i]) stg = i + 1;
+      }
+      rg.chargedShots = stg;
+      if (stg > prevStage && u.kind === 'player') {
+        const lbl = stg === 4 ? '3+1 MAX OVERCHARGE!' : `${stg}/3`;
+        call(W, `${RSPEC.name.toUpperCase()} [${lbl}]`, stg === 4 ? '#ff4a4a' : '#7dffea');
+      }
+    } else {
+      const cnt = clamp(rg.chargedShots || 1, 1, RSPEC.burstCnt || 4);
+      rg.state = 'BURST';
+      rg.burstLeft = cnt;
+      rg.totalBurst = cnt;
+      rg.shotsFired = 0;
+      rg.finisherWait = false;
+      rg.burstT = 0;
+    }
+  } else if (rg.state === 'CHARGE') {
+    rg.timer -= dt;
+    if (u.kind === 'player') {
+      rg.aimDir = (tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) ? calcRailgunAimDir(u, tgt) : u.f.slice();
+    } else if (tgt && tgt.alive) {
+      if (rg.biasSeed == null) rg.biasSeed = rnd() * 6.28;
+      const wantDir = calcRailgunAimDir(u, tgt);
+      const maxTrackRate = (rg.timer < 0.55 ? 8 : 52) * D2R * dt;
+      const ang = V.angle(rg.aimDir, wantDir);
+      rg.aimDir = ang <= maxTrackRate ? wantDir : rotV(rg.aimDir, V.norm(V.cross(rg.aimDir, wantDir)), maxTrackRate);
+    }
+    if (rg.timer <= 0) {
+      rg.state = 'BURST';
+      rg.burstLeft = RSPEC.burstCnt;
+      rg.totalBurst = RSPEC.burstCnt;
+      rg.shotsFired = 0;
+      rg.finisherWait = false;
+      rg.burstT = 0;
+      rg.biasSeed = null;
+    }
+  } else if (rg.state === 'BURST') {
+    rg.burstT -= dt;
+    if (rg.burstT <= 0 && rg.burstLeft > 0) {
+      if (u.kind === 'player' && tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) {
+        rg.aimDir = calcRailgunAimDir(u, tgt);
+      }
+      const isFinisherShot = !!(RSPEC.holdCharge && rg.totalBurst >= 4 && rg.shotsFired === 3);
+      fireRailgunShot(W, u, rg.aimDir, { isFinisher: isFinisherShot });
+      rg.shotsFired = (rg.shotsFired || 0) + 1;
+      rg.burstLeft--;
+      if (RSPEC.holdCharge && rg.totalBurst >= 4 && rg.shotsFired === 3 && rg.burstLeft === 1) {
+        rg.burstT = RSPEC.finisherGap || 0.72;
+        rg.finisherWait = true;
+        if (u.kind === 'player') call(W, `${RSPEC.name.toUpperCase()} +1 FINISHER LOCK...`, '#ff4a4a');
+      } else {
+        rg.burstT = RSPEC.burstGap;
+        rg.finisherWait = false;
+      }
+      if (rg.burstLeft <= 0) {
+        rg.state = 'IDLE';
+        rg.finisherWait = false;
+        if (RSPEC.magSize > 0) {
+          rg.magAmmo = Math.max(0, (rg.magAmmo != null ? rg.magAmmo : RSPEC.magSize) - 1);
+          rg.barrelSide = -(rg.barrelSide || -1);
+          if (rg.magAmmo <= 0) {
+            rg.magReloading = true;
+            rg.cd = RSPEC.magReloadT || 28.0;
+            if (u.kind === 'player') {
+              call(W, `${RSPEC.name.toUpperCase()} MAG EMPTY — RELOAD ${rg.cd.toFixed(0)}s`, '#ffaa33');
+              msg(W, `${RSPEC.name} ${RSPEC.magSize}발 탄창 소진 — 전체 재장전(${rg.cd.toFixed(0)}초) 개시`, 2.5);
+            }
+          } else {
+            rg.cd = RSPEC.shotCd || 1.0;
+          }
+        } else if (RSPEC.holdCharge && Array.isArray(RSPEC.cooldownsByShots)) {
+          const idx = clamp((rg.totalBurst || 1) - 1, 0, RSPEC.cooldownsByShots.length - 1);
+          rg.cd = RSPEC.cooldownsByShots[idx];
+        } else if (Array.isArray(rg.chargeCds)) {
+          const slotIdx = rg.chargeCds.findIndex((c) => c <= 0);
+          rg.chargeCds[slotIdx >= 0 ? slotIdx : 0] = RSPEC.cooldown;
+          rg.cd = Math.min(...rg.chargeCds);
+          rg.barrelSide = -(rg.barrelSide || -1);
+        } else {
+          rg.cd = RSPEC.cooldown;
+        }
+      }
+    }
+  }
+
+  if (RSPEC && (RSPEC.jamConeR > 0 || RSPEC.jamVisualGlitch)) {
+    const isPreFireJam = rg.state === 'HOLD_CHARGE' || rg.state === 'CHARGE' || (rg.state === 'BURST' && rg.finisherWait);
+    if (isPreFireJam) {
+      applyArclightLineJamming(W, u, RSPEC, rg, dt);
+    }
+  }
+}
+
+function applyArclightLineJamming(W, u, RSPEC, rg, dt) {
+  if (!W || !u || !u.alive || !RSPEC || !rg) return;
+  const aimDir = (rg.aimDir && V.len(rg.aimDir) > 1e-4) ? V.norm(rg.aimDir) : (u.f ? V.norm(u.f) : [0, 0, -1]);
+  const jamConeR = RSPEC.jamConeR || 340;
+  const maxRange = RSPEC.range || 46000;
+  let stage = 1;
+  if (rg.state === 'BURST' && rg.finisherWait) {
+    stage = 4;
+  } else if (rg.state === 'HOLD_CHARGE') {
+    stage = clamp(rg.chargedShots || 1, 1, 4);
+  } else if (rg.state === 'CHARGE') {
+    const dur = Math.max(0.25, RSPEC.chargeT || 1.2);
+    const prog = clamp(1 - (rg.timer || 0) / dur, 0, 1);
+    stage = clamp(1 + Math.floor(prog * 3.99), 1, 4);
+  }
+  const stageIdx = clamp(stage - 1, 0, 3);
+  const fireDelays = RSPEC.jamStageFireDelay || [0.5, 0.9, 1.4, 2.0];
+  const breakGs = RSPEC.jamStageBreakG || [0.55, 0.85, 1.08, 1.25];
+  const fireDelay = fireDelays[stageIdx] || 0.9;
+  const breakGMul = breakGs[stageIdx] || 0.85;
+
+  if (u.kind === 'player') {
+    const targets = [];
+    if (Array.isArray(W.escorts)) for (const e of W.escorts) if (e && e.alive && !e.isRemotePlayer) targets.push(e);
+    if (Array.isArray(W.bombers)) for (const b of W.bombers) if (b && b.alive) targets.push(b);
+    for (const e of targets) {
+      const toE = V.sub(e.pos, u.pos);
+      const projL = V.dot(toE, aimDir);
+      if (projL <= 0 || projL > maxRange) continue;
+      const closestPt = V.madd(u.pos, aimDir, projL);
+      const perpVec = V.sub(e.pos, closestPt);
+      const perpDist = V.len(perpVec);
+      if (perpDist > jamConeR) continue;
+      const prox = clamp(1 - perpDist / jamConeR, 0.2, 1.0);
+      const intensity = clamp((0.35 + stage * 0.16) * (0.65 + 0.35 * prox), 0.25, 1.0);
+      const prev = e.arclightJam;
+      let breakSide = prev && prev.sideLockT > 0 ? prev.breakSide : 0;
+      if (!breakSide) {
+        const horizRight = V.norm([aimDir[2], 0, -aimDir[0]]) || [1, 0, 0];
+        const latOff = V.dot(perpVec, horizRight);
+        const velLat = e.vel ? V.dot(e.vel, horizRight) : 0;
+        const score = Math.abs(latOff) > 12 ? latOff : (Math.abs(velLat) > 5 ? velLat : ((e.id || 0) % 2 === 0 ? 1 : -1));
+        breakSide = score >= 0 ? 1 : -1;
+      }
+      e.arclightJam = {
+        activeT: Math.max((prev && prev.activeT) || 0, 0.38),
+        sideLockT: Math.max((prev && prev.sideLockT) || 0, prev && prev.sideLockT > 0 ? prev.sideLockT : 1.15),
+        stage,
+        intensity,
+        breakGMul,
+        aimDir: aimDir.slice(),
+        breakSide,
+        fireDelayT: Math.max((prev && prev.fireDelayT) || 0, fireDelay),
+      };
+      if (typeof e.mslT === 'number') e.mslT = Math.max(e.mslT, fireDelay);
+      if (typeof e.msl9T === 'number') e.msl9T = Math.max(e.msl9T, fireDelay * 0.85);
+    }
+  } else if (RSPEC.jamVisualGlitch && W.player && W.player.alive) {
+    const P = W.player;
+    const toP = V.sub(P.pos, u.pos);
+    const projL = V.dot(toP, aimDir);
+    if (projL > 0 && projL <= maxRange) {
+      const perpDist = V.dist(P.pos, V.madd(u.pos, aimDir, projL));
+      if (perpDist <= jamConeR) {
+        const prox = clamp(1 - perpDist / jamConeR, 0.18, 1.0);
+        const targetGlitch = clamp((0.30 + stage * 0.175) * (0.55 + 0.45 * prox), 0.20, 1.0);
+        const riseRate = Math.min(1, (dt || 0.016) * 8.5);
+        W.arclightGlitch = Math.max(W.arclightGlitch || 0, (W.arclightGlitch || 0) + (targetGlitch - (W.arclightGlitch || 0)) * riseRate);
+        W.arclightGlitch = Math.max(W.arclightGlitch, Math.min(targetGlitch, 0.25 + stage * 0.12));
+        W.arclightGlitchStage = Math.max(W.arclightGlitchStage || 0, stage);
+        W._arclightGlitchHit = true;
+      }
+    }
+  }
+}
+
+
+function getMultiMslSpec(P) {
+  return (P && P.hasBmlu && typeof BMLU_SPEC !== 'undefined') ? BMLU_SPEC : ADMM_SPEC;
+}
+
+function calcAdmmSmartLocks(W, P) {
+  if (!P || !P.alive || !P.hasAdmm) return [];
+  const avail = P.st.admm || 0;
+  if (avail <= 0) return [];
+
+  const SPEC = getMultiMslSpec(P);
+  const dir = P.seekDir || P.f;
+  const maxR = SPEC.range;
+  const maxAng = SPEC.fovDeg * D2R;
+
+  const cands = [];
+  const pool = [...(W.bombers || []), ...(W.escorts || []), ...(W.ground || []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
+  for (const e of pool) {
+    if (!e || !e.alive || e.friendly || e.side === 0) continue;
+    if (e.isAasPart && e.hitDirRule && !checkAasWeaponDir(W, e, P.pos, P.f).ok) continue;
+    const rel = V.sub(e.pos, P.pos), d = V.len(rel);
+    if (d > maxR || d < 80) continue;
+    const ang = V.angle(rel, dir);
+    if (ang > maxAng) continue;
+    if (!hasLOS(P.pos, [e.pos[0], e.pos[1] + 5, e.pos[2]])) continue;
+    const score = ang * 14000 + d * 0.45;
+    cands.push({ e, d, ang, score });
+  }
+  cands.sort((a, b) => a.score - b.score);
+
+  const inFlightDmg = {};
+  for (const m of (W.admms || [])) {
+    if (m.alive && !m.lost && m.tgt && m.tgt.alive) {
+      const mDmg = (m.spec && m.spec.dmg) || ADMM_SPEC.dmg;
+      inFlightDmg[m.tgt.id] = (inFlightDmg[m.tgt.id] || 0) + mDmg;
+    }
+  }
+
+  let budget = Math.min(avail, SPEC.maxLocks);
+  const locks = [];
+  for (const c of cands) {
+    if (budget <= 0) break;
+    const alreadyIncomingDmg = inFlightDmg[c.e.id] || 0;
+    const effHp = Math.max(0, c.e.hp - alreadyIncomingDmg);
+    if (effHp <= 0 && !P.hasBmlu) continue;
+    let need = Math.min(budget, Math.max(1, Math.ceil(Math.max(1, effHp) / SPEC.dmg)));
+    // AAS 중장갑 추진기/코어는 열원 분산 설계로 1차 배분 시 부위별 마이크로 미사일 락온 수가 제한됨 (남은 미사일은 무인기 및 타 부위로 분산)
+    if (c.e.isAasPart) {
+      const partCap = P.hasBmlu ? 7 : 2;
+      need = Math.min(need, partCap);
+    }
+    locks.push({ e: c.e, count: need, d: c.d });
+    budget -= need;
+  }
+  // [BML-U 원작 고증: 46발 전탄 일제 사격(Full Salvo) 메커니즘]
+  // 1차 격파 필요량 배분 후 남은 미사일이 있으면, 포착된 표적들에게 라운드로빈으로 끝까지 배분하여 무조건 46발 전탄을 일제 락온·사격한다!
+  if (P.hasBmlu && budget > 0 && locks.length > 0) {
+    const nonAasLocks = locks.filter((lk) => !lk.e.isAasPart);
+    const poolLocks = nonAasLocks.length > 0 ? nonAasLocks : locks;
+    let idx = 0;
+    while (budget > 0) {
+      poolLocks[idx % poolLocks.length].count++;
+      budget--;
+      idx++;
+    }
+  }
+  return locks;
+}
+
+function fireAdmm(W) {
+  const P = W.player; if (!P || !P.alive) return;
+  const SPEC = getMultiMslSpec(P);
+  if ((P.st.admm || 0) <= 0) {
+    const rem = P.admmRegenT > 0 ? ` (${P.admmRegenT.toFixed(1)}s 후 재장전)` : '';
+    msg(W, `${SPEC.name} 재장전 중입니다${rem}`, 1.5);
+    return;
+  }
+  const locks = calcAdmmSmartLocks(W, P);
+  if (!locks.length) {
+    msg(W, `${SPEC.name}: 전방 ±${SPEC.fovDeg}° (${SPEC.range / 1000}km) 내 락온된 표적이 없습니다`, 1.5);
+    return;
+  }
+  if (!W.admms) W.admms = [];
+
+  let totalFired = 0;
+  const gapDelay = P.hasBmlu ? 0.015 : 0.03;
+  for (const lk of locks) {
+    for (let k = 0; k < lk.count; k++) {
+      const isTop = (totalFired % 2 === 0);
+      const vSign = isTop ? 1 : -1;
+      const latSign = ((totalFired >> 1) % 2 === 0 ? 1 : -1) * (0.6 + ((totalFired % 4) * 0.35));
+
+      const ejectDir = V.norm(V.add(V.mul(P.u, vSign * 0.92), V.add(V.mul(P.r, latSign * 0.32), V.mul(P.f, 0.15))));
+      const spawnPos = V.add(P.pos, V.add(V.mul(P.u, vSign * 1.8), V.add(V.mul(P.r, latSign * 1.1), V.mul(P.f, -1.2 + (totalFired % 4) * 0.7))));
+      const initVel = V.madd(P.vel, ejectDir, SPEC.coldSpd + (totalFired % 4) * 4);
+
+      W.admms.push({
+        id: ++_id,
+        type: P.hasBmlu ? 'bmlu' : 'admm',
+        name: SPEC.name,
+        spec: SPEC,
+        owner: P,
+        tgt: lk.e,
+        orig: lk.e,
+        pos: spawnPos,
+        vel: initVel,
+        fDir: P.f.slice(),
+        isTop,
+        delayT: totalFired * gapDelay,
+        ignited: false,
+        t: 0,
+        alive: true,
+        lost: false,
+        trail: [],
+      });
+      P.st.admm--;
+      totalFired++;
+      W.stats.launched++;
+      if (W.stats && W.stats.shotsFired) {
+        if (lk.e.kind === 'bomber' || lk.e.kind === 'escort') W.stats.shotsFired.aam++;
+        else W.stats.shotsFired.agm++;
+      }
+    }
+  }
+
+  // BML-U는 1회 살보 시 잔여 탄수와 무관하게 즉시 35초 전체 재장전에 돌입!
+  if (P.hasBmlu) {
+    P.st.admm = 0;
+    P.admmRegenT = SPEC.reloadT;
+  } else if (P.st.admm <= 0 && P.admmRegenT < 0) {
+    P.admmRegenT = SPEC.reloadT;
+  }
+
+  call(W, `${SPEC.name} SALVO (${totalFired} LAUNCHED)`, P.hasBmlu ? '#ff9a3c' : '#ff4a6a');
+  msg(W, `${SPEC.name} ${totalFired}발 일제 콜드런치 사출! (${locks.length}개 표적 스마트 배분 타격${P.hasBmlu ? ' — 35초 재장전 개시' : ''})`, 3);
+}
+
+function stepAdmmMissile(W, m, dt) {
+  const SPEC = m.spec || ADMM_SPEC;
+  if (m.delayT > 0) {
+    m.delayT -= dt;
+    m.pos = V.madd(m.pos, m.owner ? m.owner.vel : m.vel, dt);
+    return;
+  }
+  m.t += dt;
+  const prevPos = m.pos.slice();
+  const T = m.tgt;
+  if (!T || !T.alive) m.lost = true;
+
+  let spd = V.len(m.vel) || 1;
+  let dir = V.mul(m.vel, 1 / spd);
+
+  if (m.t < SPEC.coldT) {
+    m.vel[1] -= G0 * 0.35 * dt;
+  } else {
+    if (!m.ignited) {
+      m.ignited = true;
+      W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 1.6, big: false });
+    }
+    spd = Math.min(SPEC.speed, spd + SPEC.accel * dt);
+    if (!m.lost && T && T.alive) {
+      const isAir = T.kind === 'bomber' || T.kind === 'escort';
+      const tof = clamp(V.dist(T.pos, m.pos) / Math.max(spd, 350), 0, 1.4);
+      const leadPt = isAir ? V.madd(T.pos, T.vel || ZERO, tof * 0.72) : [T.pos[0], T.pos[1] + 2, T.pos[2]];
+      const wantDir = V.norm(V.sub(leadPt, m.pos));
+      const ang = Math.acos(clamp(V.dot(dir, wantDir), -1, 1));
+      const maxTurn = (m.t < SPEC.coldT + 0.8 ? SPEC.turn * 1.7 : SPEC.turn) * D2R * dt;
+      dir = ang <= maxTurn ? wantDir : rotV(dir, V.norm(V.cross(dir, wantDir)), maxTurn);
+    }
+    m.vel = V.mul(dir, spd);
+  }
+
+  m.pos = V.madd(m.pos, m.vel, dt);
+  if (m.ignited && ((m.t * 25) | 0) !== (((m.t - dt) * 25) | 0)) {
+    m.trail.push(m.pos.slice());
+    if (m.trail.length > 42) m.trail.shift();
+  }
+
+  if (!m.lost && T && T.alive) {
+    const d0 = V.sub(V.madd(T.pos, T.vel || ZERO, -dt), prevPos);
+    const sc = segClosest(d0, V.sub(T.vel || ZERO, m.vel), dt);
+    const hitR = (T.radius || 8) + SPEC.radius;
+    if (sc.dist <= hitR) {
+      m.alive = false;
+      W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0, big: T.kind !== 'escort' && SPEC.dmg >= 50 });
+      const isAir = T.kind === 'bomber' || T.kind === 'escort';
+      if (T.isAasPart && T.hitDirRule && !checkAasWeaponDir(W, T, prevPos, m.vel).ok) {
+        hurt(W, T, SPEC.dmg, `${SPEC.name} (다목적 마이크로 유도탄)`, { by: 'player', type: 'aim120' }, prevPos, m.vel);
+        return;
+      }
+      if (isAir) recordPlayerDmg(T, 'aim120', SPEC.dmg);
+      hurt(W, T, SPEC.dmg, `${SPEC.name} (다목적 마이크로 유도탄)`, { by: 'player', type: 'aim120' }, prevPos, m.vel);
+      if (W.stats && W.stats.hits) {
+        if (isAir) W.stats.hits.aam++;
+        else W.stats.hits.agm++;
+      }
+      recordHitFeedback(W, { kill: !T.alive });
+      return;
+    }
+  }
+
+  const gh = terrainH(m.pos[0], m.pos[2]);
+  if (m.pos[1] <= gh) {
+    m.alive = false;
+    W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0, big: false });
+    return;
+  }
+  if (m.t > SPEC.life) m.alive = false;
+}
+
+function pickUav45FirstSightTarget(W, uav, assignedSet) {
+  const P = W.player;
+  const refPos = uav ? uav.pos : (P ? P.pos : [0, 0, 0]);
+  const refFwd = (uav && uav.f && V.len(uav.f) > 0.1) ? uav.f : (P ? (P.seekDir || P.f) : [0, 0, 1]);
+  const pool = [
+    ...(W.escorts || []),
+    ...(W.bombers || []),
+    ...(W.ground || []),
+  ].filter((e) => e && e.alive && !e.friendly && e.side !== 0);
+  if (!pool.length) return null;
+
+  // 1순위: 시야(전방 콘 ±65° 및 가시선 hasLOS) 안에서 기수 정면에 가장 먼저 들어오고 가까운 적
+  let bestSight = null, bestSightScore = Infinity;
+  let bestAny = null, bestAnyScore = Infinity;
+
+  for (const e of pool) {
+    const rel = V.sub(e.pos, refPos), d = V.len(rel) || 1;
+    const ang = V.angle(rel, refFwd);
+    const hasSight = hasLOS(refPos, [e.pos[0], e.pos[1] + 5, e.pos[2]]);
+    const dupPenalty = (assignedSet && assignedSet.has(e) && pool.length > 1) ? 14000 : 0;
+    const airBonus = (e.kind === 'escort' || e.kind === 'bomber') ? 0 : 4500;
+
+    if (ang <= 65 * D2R && hasSight) {
+      const score = ang * 18000 + d * 0.45 + dupPenalty + airBonus;
+      if (score < bestSightScore) {
+        bestSightScore = score;
+        bestSight = e;
+      }
+    }
+    const anyScore = ang * 9000 + d * 0.65 + (hasSight ? 0 : 12000) + dupPenalty + airBonus;
+    if (anyScore < bestAnyScore) {
+      bestAnyScore = anyScore;
+      bestAny = e;
+    }
+  }
+  return bestSight || bestAny;
+}
+
+function deployUav45(W) {
+  const P = W.player; if (!P || !P.alive) return;
+  const isRavenPlsl = P.uavType === 'raven_plsl' || (P.ac && P.ac.key === 'adf11f' && P.uavType !== 'x40tls');
+  const isX40Tls = !isRavenPlsl && (P.uavType === 'x40tls' || (P.ac && P.ac.key === 'x40'));
+  const spec = (isRavenPlsl && typeof RAVEN_UAV_SPEC !== 'undefined')
+    ? RAVEN_UAV_SPEC
+    : ((isX40Tls && typeof X40_TLS_UAV_SPEC !== 'undefined') ? X40_TLS_UAV_SPEC : UAV45_SPEC);
+  if ((P.st.uav45 || 0) <= 0) {
+    msg(W, isRavenPlsl
+      ? `${spec.name}: 이미 ${spec.maxCount}기를 모두 사출했습니다 (PLSL 펄스 레이저 자율 교전 중)`
+      : isX40Tls
+        ? `${spec.name}: 이미 ${spec.maxCount}기를 모두 사출했습니다 (저출력 TLS 자율 교전 중)`
+        : 'UAV-45 Malebolge: 이미 2기를 모두 사출했습니다 (명령 무관 시야 내 적 자율 교전 중)', 2);
+    return;
+  }
+  if (!W.wingmen) W.wingmen = [];
+  const count = P.st.uav45;
+  const assigned = new Set();
+  for (let i = 0; i < count; i++) {
+    const side = (i % 2 === 0) ? -1 : 1;
+    const latOff = isX40Tls ? (i < 2 ? 16 : 28) : (isRavenPlsl ? 22 : 18);
+    const vOff = isX40Tls ? (i < 2 ? -1.8 : 1.6) : -2.5;
+    const spawnPos = V.add(P.pos, V.add(V.mul(P.r, side * latOff), V.mul(P.u, vOff)));
+    const idx = W.wingmen.length;
+    const uav = mkWingman(idx, spawnPos, V.madd(P.vel, P.r, side * 12), 'f16');
+    uav.isUav45 = true;
+    uav.isX40TlsUav = isX40Tls;
+    uav.isRavenPlslUav = isRavenPlsl;
+    uav.uavParent = P;
+    uav.uavParentId = P.id;
+    uav.uavSpec = spec;
+    uav.autonomousSightHunt = true; // 편대 명령(HOLD 등)과 무관하게 시야 내 표적 자율 추적
+    uav.ace = '16';
+    uav.code = isRavenPlsl ? `WPN-UAV-${i + 1}` : (isX40Tls ? `TLS-UAV-${i + 1}` : `UAV-${i + 1}`);
+    uav.model = (isRavenPlsl || isX40Tls) ? (spec.model || 'x40uav') : 'f16';
+    uav.hp = uav.hpMax = spec.hp;
+    uav.gMax = spec.gMax || 28;
+    uav.fuel = uav.fuelMax = spec.fuelLb;
+    if (isRavenPlsl) {
+      uav.st = { aim120: 0, aim7: 0, aim9: 0, gun: 9999, cm: 0 };
+      uav.ravenPlsl = { burstLeft: 0, burstT: 0, cd: 0 };
+    } else if (isX40Tls) {
+      uav.st = { aim120: 0, aim7: 0, aim9: 0, gun: 0, cm: 0 };
+      uav.uavTls = { activeT: 0, cd: 0, beamP0: null, beamP1: null };
+    } else {
+      uav.st = { aim120: 0, aim7: 0, aim9: 0, gun: spec.gun, cm: 0 };
+    }
+    uav.baseSt = Object.assign({}, uav.st);
+    const firstTgt = pickUav45FirstSightTarget(W, uav, assigned);
+    if (firstTgt) {
+      uav.tgt = firstTgt;
+      uav.status = 'ENGAGE';
+      assigned.add(firstTgt);
+    }
+    W.wingmen.push(uav);
+  }
+  P.st.uav45 = 0;
+  if (isRavenPlsl) {
+    call(W, `PLSL WEAPON UAV x${count} DEPLOYED!`, '#38f2ff');
+    msg(W, `ADF-11F PLSL Weapon UAV ${count}기 사출 완료! (HP ${spec.hp} · ${spec.gMax}G 초고기동 · 2.6km 청백색 PLSL 4연발 점사 자율 교전!)`, 5);
+  } else if (isX40Tls) {
+    call(W, `X-40 WING-UNIT TLS UAV x${count} DEPLOYED!`, '#ff6a8a');
+    msg(W, `X-40 윙 유닛 저출력 TLS UAV ${count}기 사출 완료! (HP ${spec.hp} · ${spec.gMax}G 초고기동 · 장탄 무제한 저출력 TLS ${spec.tlsDps} DPS 자율 교전!)`, 5);
+  } else {
+    call(W, 'UAV-45 MALEBOLGE DEPLOYED — AUTONOMOUS HUNT!', '#6cf');
+    msg(W, 'UAV-45 말레볼제 2기 사출 완료! (편대 명령과 무관하게 사출 직후 시야에서 가장 먼저 보이는 적부터 자율 추적·격멸합니다!)', 5);
+  }
+}
+
+if (typeof window !== 'undefined' && !window._cfa44KeyHooked) {
+  window._cfa44KeyHooked = true;
+  window.addEventListener('keydown', (ev) => {
+    if (ev.repeat) return;
+    const k = ev.code || ev.key;
+    const is6 = k === 'Digit6' || k === '6';
+    const is7 = k === 'Digit7' || k === '7';
+    if (!is6 && !is7) return;
+    setTimeout(() => {
+      try {
+        const W = window.W || (typeof getWorld === 'function' ? getWorld() : null);
+        const P = W && W.player;
+        if (!P || !P.alive) return;
+        if (is6 && (P.hasAdmm || P.hasMpbm)) {
+          P.wsel = 6;
+          if (W.msgs) W.msgs = W.msgs.filter((m) => !String(m.text).includes('6번 무장'));
+        } else if (is7 && P.hasUav45) {
+          P.wsel = 7;
+          if (W.msgs) W.msgs = W.msgs.filter((m) => !String(m.text).includes('7번 무장'));
+        }
+      } catch (e) {}
+    }, 0);
+  }, true);
+}
+
+
+function stepUav45SuperAgility(W, u, dt) {
+  if (!u || !u.alive) return;
+  const parentDead = (u.uavParent && !u.uavParent.alive) || (!u.uavParent && W && W.player && !W.player.alive);
+  if (parentDead) {
+    u.alive = false;
+    u.hp = 0;
+    if (W && W.fx && u.pos) W.fx.push({ type: 'boom', pos: u.pos.slice(), t: 0, big: false });
+    return;
+  }
+  if (!u || !u.alive) return;
+  const S = u.uavSpec || (u.isX40TlsUav && typeof X40_TLS_UAV_SPEC !== 'undefined' ? X40_TLS_UAV_SPEC : (typeof UAV45_SPEC !== 'undefined' ? UAV45_SPEC : {
+    gMax: 28, turnDeg: 155, evadeTurnDeg: 245, minSpd: 135, cornerSpd: 195, maxSpd: 580,
+    accel: 185, decel: 225, evadeDetectR: 4200, evadeBreakR: 980,
+  }));
+  u.t = (u.t || 0) + dt;
+  u.gMax = S.gMax || 28;
+  if (u.isX40TlsUav) {
+    if (!u.uavTls) u.uavTls = { activeT: 0, cd: 0, beamP0: null, beamP1: null };
+    u.uavTls.beamP0 = null;
+    u.uavTls.beamP1 = null;
+    if (u.uavTls.cd > 0) u.uavTls.cd = Math.max(0, u.uavTls.cd - dt);
+  }
+
+  let spd = V.len(u.vel) || 220;
+  let dir = V.norm(u.vel) || u.f || [0, 0, 1];
+
+  // 1) 나를 노리는 모든 미사일(AAM / SAM) 감지 및 직교 스냅 징크(Snap-Jink) 회피
+  let threat = null, bestD = S.evadeDetectR || 4200;
+  for (const m of [...(W.missiles || []), ...(W.sams || [])]) {
+    if (!m || !m.alive || m.lost) continue;
+    if (m.tgt === u || m.orig === u) {
+      const d = V.dist(m.pos, u.pos);
+      if (d < bestD) { bestD = d; threat = m; }
+    }
+  }
+
+  let wantDir = dir.slice();
+  let targetSpd = S.cornerSpd || 195;
+  let maxTurnRate = (S.turnDeg || 155) * D2R;
+  u.uavEvading = false;
+
+  if (threat) {
+    // [미사일 회피 모드] 미사일 진행 벡터에 직교(90°)하는 방향으로 배럴롤 스냅 기동 + 급가감속 변칙 기동!
+    u.uavEvading = true;
+    if (u.isX40TlsUav && u.uavTls && u.uavTls.activeT > 0) {
+      u.uavTls.activeT = 0;
+      u.uavTls.cd = Math.max(u.uavTls.cd, (S.tlsCooldown || 2.4) * 0.5);
+    }
+    maxTurnRate = (S.evadeTurnDeg || 245) * D2R;
+    const mDir = V.norm(threat.vel || V.sub(u.pos, threat.pos));
+    const sideSign = ((u.id + ((u.t * 4.5) | 0)) % 2 === 0) ? 1 : -1;
+    const ortho = V.norm(V.cross(mDir, [0, 1, 0])) || [1, 0, 0];
+    const vertJink = Math.sin(u.t * 11 + u.id) * 0.55;
+    wantDir = V.norm(V.add(V.mul(ortho, sideSign), [0, vertJink, 0]));
+    // 종말 구간에서는 급브레이크/급가속을 교차하며 미사일 리드각을 완전히 무너뜨림
+    targetSpd = (bestD < (S.evadeBreakR || 980)) ? (S.minSpd || 135) : (S.maxSpd || 580) * 0.88;
+    if (bestD <= (S.evadeBreakR || 980)) threat.lost = true;
+  } else if (u.tgt && u.tgt.alive) {
+    // [자율 추적·격멸 모드] 거리와 각도에 따라 폭발적으로 가속하거나 코너 속도로 급감속하여 적기 꼬리를 즉각 점유
+    u.status = 'ENGAGE';
+    const T = u.tgt;
+    const rel = V.sub(T.pos, u.pos), d = V.len(rel) || 1;
+    const tlsDirectDir = V.norm(rel);
+    if (u.isX40TlsUav) {
+      // 저출력 TLS는 광속 직사 무장이므로 표적 중심을 직접 지향
+      wantDir = tlsDirectDir;
+    } else if (u.isRavenPlslUav) {
+      const pSpd = S.plslSpeed || 2600;
+      const tof = clamp(d / pSpd, 0, 1.2);
+      const leadPt = V.madd(T.pos, T.vel || ZERO, tof);
+      wantDir = V.norm(V.sub(leadPt, u.pos));
+    } else {
+      const tof = clamp(d / GUN_MUZZLE, 0, 1.5);
+      const leadPt = V.add(V.madd(T.pos, V.sub(T.vel || ZERO, u.vel), tof), [0, 0.5 * G0 * tof * tof, 0]);
+      wantDir = V.norm(V.sub(leadPt, u.pos));
+    }
+
+    const offBore = V.angle(dir, wantDir);
+    const tSpd = V.len(T.vel || ZERO);
+    if (d > ((u.isX40TlsUav || u.isRavenPlslUav) ? 2800 : 2400)) {
+      targetSpd = S.maxSpd || 580;
+    } else if (offBore > 38 * D2R) {
+      targetSpd = S.minSpd || 135;
+      maxTurnRate = (S.evadeTurnDeg || 245) * 0.9 * D2R;
+    } else if (d < ((u.isX40TlsUav || u.isRavenPlslUav) ? 580 : 420)) {
+      targetSpd = Math.max(S.minSpd || 135, tSpd * 0.95);
+    } else {
+      targetSpd = Math.max(S.cornerSpd || 195, tSpd + 45);
+    }
+
+    if (u.isRavenPlslUav) {
+      // ADF-11F PLSL Weapon UAV: 사거리 2.6km · 정면 ±18° 내 4연발 청백색 PLSL 펄스 레이저 자율 점사
+      if (!u.ravenPlsl) u.ravenPlsl = { burstLeft: 0, burstT: 0, cd: 0 };
+      const rp = u.ravenPlsl;
+      if (rp.cd > 0) rp.cd = Math.max(0, rp.cd - dt);
+      if (rp.burstT > 0) rp.burstT = Math.max(0, rp.burstT - dt);
+      const pRange = S.plslRange || 2600;
+      const pCone = (S.plslConeDeg || 18) * D2R;
+      const inArc = d <= pRange && offBore <= pCone && hasLOS(u.pos, T.pos);
+      if (rp.burstLeft <= 0 && rp.cd <= 0 && inArc) {
+        rp.burstLeft = S.plslBurstN || 4;
+        rp.burstT = 0;
+      }
+      if (rp.burstLeft > 0 && rp.burstT <= 0 && inArc) {
+        const pSpd = S.plslSpeed || 2600;
+        const shotDir = V.norm(V.add(V.add(wantDir, V.mul(u.r || [1, 0, 0], rsym(0.002))), V.mul(u.u || [0, 1, 0], rsym(0.002))));
+        W.bullets.push({
+          pos: V.madd(u.pos, dir, 5),
+          vel: V.mul(shotDir, pSpd),
+          t: 0, life: pRange / pSpd,
+          side: 0, dmg: S.plslDmg || 28, splashR: 0, splashDmg: 0, isDu: false,
+          isPlsl: true, isPulseLaser: true, noGravity: true,
+          src: 'PLSL Weapon UAV',
+          owner: u, ownerId: u.id, ownerName: u.code || 'WPN-UAV',
+          alive: true, wing: u, wingMul: 1.0,
+        });
+        rp.burstLeft--;
+        if (rp.burstLeft > 0) rp.burstT = S.plslBurstInt || 0.08;
+        else rp.cd = S.plslCooldown || 1.25;
+      } else if (!inArc && rp.burstLeft > 0) {
+        rp.burstLeft = 0;
+        rp.cd = Math.max(rp.cd, (S.plslCooldown || 1.25) * 0.5);
+      }
+    } else if (u.isX40TlsUav) {
+      // X-40 TLS UAV: 장탄 무제한 저출력 TLS (사거리 3.2km · 정면 ±20° · 2.2초 연속 × 65 DPS · 냉각 2.4초)
+      const tlsRange = S.tlsRange || 3200;
+      const tlsCone = (S.tlsConeDeg || 20) * D2R;
+      const inArc = d <= tlsRange && V.angle(dir, tlsDirectDir) <= tlsCone && hasLOS(u.pos, T.pos);
+      if (u.uavTls.activeT > 0) {
+        if (inArc) {
+          const dmg = (S.tlsDps || 65) * dt;
+          const podPos = V.add(u.pos, V.add(V.mul(u.u || [0, 1, 0], -0.55), V.mul(dir, 2.4)));
+          u.uavTls.beamP0 = podPos;
+          u.uavTls.beamP1 = T.pos.slice();
+          if (typeof recordPlayerDmg === 'function') recordPlayerDmg(T, 'gun', dmg);
+          hurt(W, T, dmg, 'X-40 TLS UAV 저출력 레이저', { by: 'player', type: 'uav_tls' }, podPos, tlsDirectDir);
+          u.uavTls.activeT -= dt;
+          if (u.uavTls.activeT <= 0 || !T.alive) {
+            u.uavTls.activeT = 0;
+            u.uavTls.cd = S.tlsCooldown || 2.4;
+          }
+        } else {
+          u.uavTls.activeT = 0;
+          u.uavTls.cd = S.tlsCooldown || 2.4;
+        }
+      } else if (u.uavTls.cd <= 0 && inArc) {
+        u.uavTls.activeT = Math.max(0, (S.tlsDur || 2.2) - dt);
+        const dmg = (S.tlsDps || 65) * dt;
+        const podPos = V.add(u.pos, V.add(V.mul(u.u || [0, 1, 0], -0.55), V.mul(dir, 2.4)));
+        u.uavTls.beamP0 = podPos;
+        u.uavTls.beamP1 = T.pos.slice();
+        if (typeof recordPlayerDmg === 'function') recordPlayerDmg(T, 'gun', dmg);
+        hurt(W, T, dmg, 'X-40 TLS UAV 저출력 레이저', { by: 'player', type: 'uav_tls' }, podPos, tlsDirectDir);
+        if (!T.alive) {
+          u.uavTls.activeT = 0;
+          u.uavTls.cd = S.tlsCooldown || 2.4;
+        }
+      }
+    } else if (d <= 1800 && offBore <= 9 * D2R && (u.st.gun || 0) > 0 && hasLOS(u.pos, T.pos)) {
+      // UAV-45 말레볼제: 사거리 1.8km 이내 & 기수 오차 9° 이내에서 M61A2 기관포 고밀도 사격
+      gunFire(W, u, dt, 0.0028, 7.5, 115);
+    }
+  } else {
+    // 표적 없을 때: 모기(플레이어) 상공 고속 초계
+    u.status = 'WAIT';
+    if (u.isX40TlsUav && u.uavTls && u.uavTls.activeT > 0) {
+      u.uavTls.activeT = 0;
+      u.uavTls.cd = S.tlsCooldown || 2.4;
+    }
+    const P = W.player;
+    if (P && P.alive) {
+      const side = (u.idx % 2 === 0 ? -1 : 1) * (u.isX40TlsUav ? (150 + (u.idx % 4) * 35) : 180);
+      const formPt = V.add(P.pos, V.add(V.mul(P.r, side), [0, 65, 0]));
+      const dForm = V.dist(formPt, u.pos);
+      wantDir = dForm > 60 ? V.norm(V.sub(formPt, u.pos)) : P.f.slice();
+      targetSpd = dForm > 600 ? (S.maxSpd || 580) : Math.max(160, V.len(P.vel));
+    }
+  }
+
+  // 2) 저공 지형 충돌 방지 자동 풀업
+  const gh = terrainH(u.pos[0] + dir[0] * spd * 0.9, u.pos[2] + dir[2] * spd * 0.9);
+  const minAlt = gh + 95;
+  if (u.pos[1] < minAlt && wantDir[1] < 0.45) {
+    wantDir = V.norm([wantDir[0], Math.max(0.55, (minAlt - u.pos[1]) / 120), wantDir[2]]);
+    maxTurnRate = (S.evadeTurnDeg || 245) * D2R;
+  }
+
+  // 3) 28G 초고각 선회 및 급가감속 적분
+  const gTurnCap = ((S.gMax || 28) * G0) / Math.max(spd, 110);
+  const effTurn = Math.min(maxTurnRate, gTurnCap) * dt;
+  const ang = V.angle(dir, wantDir);
+  if (ang > 1e-5) {
+    const axis = V.norm(V.cross(dir, wantDir));
+    dir = (ang <= effTurn || V.len(axis) < 1e-5) ? wantDir : V.norm(rotV(dir, axis, effTurn));
+  }
+
+  if (spd < targetSpd) spd = Math.min(targetSpd, spd + (S.accel || 185) * dt);
+  else spd = Math.max(targetSpd, spd - (S.decel || 225) * dt);
+
+  u.ab = spd > 310 || targetSpd > spd + 35;
+  u.vel = V.mul(dir, spd);
+  u.pos = V.madd(u.pos, u.vel, dt);
+  u.f = dir.slice();
+  const baseR = V.norm(V.cross([0, 1, 0], u.f)) || [1, 0, 0];
+  const baseU = V.cross(u.f, baseR);
+  const bankAng = u.uavEvading ? (u.t * 14) : clamp(V.dot(wantDir, baseR) * 2.4, -1.35, 1.35);
+  u.r = rotV(baseR, u.f, bankAng);
+  u.u = rotV(baseU, u.f, bankAng);
+
+  // 연료 소모
+  if (u.fuel > 0) {
+    const burn = (S.burnDry || 1.8) * (u.ab ? 1.8 : 0.85) * dt;
+    u.fuel = Math.max(0, u.fuel - burn);
+    if (u.fuel <= 0) killAc(W, u, '연료 소진');
+  }
+}
+
+function stepWingmenWithUav45Autonomy(W, dt) {
+  const ws = W.wingmen || [];
+  const uavs = ws.filter((w) => w && w.alive && w.isUav45);
+  const hasRemote = ws.some((w) => w && w.isRemotePlayer);
+  if (!uavs.length && !hasRemote) {
+    stepWingmen(W, dt);
+    return;
+  }
+
+  // 1) 일반 AI 윙맨만 기존 W.order 명령대로 스텝 실행 (멀티플레이 원격 아군 제외)
+  const normalWings = ws.filter((w) => !w || (!w.isUav45 && !w.isRemotePlayer));
+  W.wingmen = normalWings;
+  stepWingmen(W, dt);
+  W.wingmen = ws;
+
+  // 2) UAV-45 말레볼제는 편대 명령과 무관하게 시야 내 최우선 표적을 잡고 28G 초고기동·급가감속·미사일 스냅 회피 스텝 실행!
+  const assigned = new Set();
+  for (const u of uavs) {
+    if (!u.tgt || !u.tgt.alive) {
+      u.tgt = pickUav45FirstSightTarget(W, u, assigned);
+    }
+    if (u.tgt) assigned.add(u.tgt);
+    stepUav45SuperAgility(W, u, dt);
+  }
+}
+
