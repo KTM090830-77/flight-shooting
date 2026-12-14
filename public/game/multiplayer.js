@@ -794,9 +794,7 @@
   function pickGenMatchedBotCode(w, slotIdx, preferredCode) {
     const pKey = (w && w.player && (w.player.acKey || (w.player.ac && w.player.ac.key))) || (w && w.mpBaseAircraft) || MP_STATE.selectedAc || 'f16';
     const pAc = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[pKey]) || null;
-    const pGen = (typeof getAircraftGen === 'function')
-      ? getAircraftGen(pKey)
-      : (pAc && typeof pAc.gen === 'number' ? pAc.gen : 4.0);
+    const pGen = getAircraftGenSafe(pKey);
     const targetGenIdx = pGen < 3.75 ? 0 : pGen < 4.35 ? 1 : pGen < 4.85 ? 2 : pGen < 5.75 ? 3 : 4;
     if (preferredCode && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[preferredCode]) {
       const prefGenIdx = ENEMY_TYPES[preferredCode].genIdx != null ? ENEMY_TYPES[preferredCode].genIdx : 1;

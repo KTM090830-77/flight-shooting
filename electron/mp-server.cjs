@@ -3426,7 +3426,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             // 팀당 AWACS 1인 제한
             for (const other of room.players.values()) {
               if (other.id !== peer.id && other.team === peer.team && other.isAwacs) {
-                sendWs(ws, { type: 'chat:msg', peerId: 'SYS', callsign: 'SYSTEM', team: peer.team, text: '이미 아군에 AWACS 지휘관이 배정되어 있습니다 (팀당 1인).', t: Date.now() });
+                sendJson(ws, { type: 'chat:msg', peerId: 'SYS', callsign: 'SYSTEM', team: peer.team, text: '이미 아군에 AWACS 지휘관이 배정되어 있습니다 (팀당 1인).', t: Date.now() });
                 return;
               }
             }

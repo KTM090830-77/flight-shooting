@@ -5507,8 +5507,8 @@ function stepSamMissile(W, s, dt) {
     if (sc.dist < fuzeR) {
       s.alive = false; W.fx.push({ type: 'boom', pos: s.pos.slice(), t: 0, big: (w.dmg || 0) >= 85 });
       const dmg = w.dmg || 78;
-      if (orig.mpId && typeof mpSendHit === 'function') {
-        mpSendHit(orig.mpId, dmg, w.name + ' (기지 방공)', null);
+      if (orig.isRemotePlayer && orig.peerId && typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.sendHitClaim === 'function') {
+        window.MP_NET.sendHitClaim(orig.peerId, dmg, w.name + ' (기지 방공)');
       } else {
         const wasAlive = orig.alive;
         hurt(W, orig, dmg, w.name + ' (기지 방공)', { by: 'player', type: 'sam' }, p0, s.vel);

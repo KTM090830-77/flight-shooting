@@ -797,7 +797,7 @@ function newWorld(opt) {
     t: 0, player: null, bombers: [], escorts: [], missiles: [], decoys: [], bullets: [], muzzleFlashes: [], debris: [], fx: [], msgs: [],
     mission, ground: [], bombs: [], sdbs: [], sams: [], agms: [], kh59s: [], kh69s: [], kh29s: [], kh47s: [], ashms: [], kh31ps: [], admms: [], torpedoes: [], asrocs: [], mpbms: [], mpbmBlasts: [], cordiumTrails: [], rockets: [], vikhrs: [], altMissiles: [], altWarnT: 0, altReloadT: 0, silo: null, guidedMissile: null, kh29Guide: null,
     _pendingFireMeta: null,
-    testNoEnemyFire: !!(opt.test || (typeof window !== 'undefined' && window.location && window.location.search.includes('test'))),
+    testNoEnemyFire: !!(opt.test || (typeof window !== 'undefined' && window.location && String(window.location.search || '').includes('test'))),
     phase: mission === 10 ? 'CHAND_COOLING' : mission === 9 ? 'XANXUS_BLOCKADE' : mission === 8 ? (opt.air ? 'SUB_HUNT' : 'TAKEOFF') : mission === 7 ? 'AAS_RAID' : mission === 6 ? 'CANYON' : mission === 5.6 ? 'APPROACH' : (mission === 4 || mission === 5) ? 'COMBAT' : mission === 3 ? 'STRIKE' : opt.air ? (mission === 2 ? 'STRIKE' : 'INTERCEPT') : 'TAKEOFF', over: null, deathCause: '', kills: 0, god: !!opt.god,
     wingmen: [], order: 'HOLD', orderT: -99, wingT: 0, allies: [], alliesTotal: 0, friendlyLost: 0, cutscene: null,
     rwr: [], rwrT: 0, retreatT: -1, hitSeq: 0, callout: null, hitInfo: null, gunHitT: -9, flash: 0, irLock: false,
