@@ -2173,22 +2173,21 @@ window.addEventListener('keydown', (e) => {
     lockKh29(W);
     return;
   }
-  // 엔진 화재 대응 단축키: Shift+F (엔진 소화기 - 즉시 소화·엔진 포기), Shift+1/2 (좌·우 엔진 연료 차단/재시동)
+  // 엔진 화재 대응 단축키: Shift+F (엔진 소화기 - 즉시 소화·엔진 포기), Shift+1~6 (개별 엔진 연료 차단/재시동)
   if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && P && P.alive) {
     if (e.code === 'KeyF' && typeof triggerPlayerEngineExtinguisher === 'function') {
       e.preventDefault();
       if (triggerPlayerEngineExtinguisher(W, P)) beep(880, 0.08, 0.04);
       return;
     }
-    if (e.code === 'Digit1' && typeof togglePlayerEngineFuelCut === 'function') {
-      e.preventDefault();
-      if (togglePlayerEngineFuelCut(W, P, 'L')) beep(540, 0.05, 0.035);
-      return;
-    }
-    if (e.code === 'Digit2' && typeof togglePlayerEngineFuelCut === 'function') {
-      e.preventDefault();
-      if (togglePlayerEngineFuelCut(W, P, 'R')) beep(540, 0.05, 0.035);
-      return;
+    if (/^Digit[1-6]$/.test(e.code) && typeof togglePlayerEngineFuelCut === 'function') {
+      const slotNum = parseInt(e.code.slice(5), 10);
+      const maxEng = (typeof getPlayerEngineCount === 'function') ? getPlayerEngineCount(P) : 2;
+      if (slotNum <= maxEng) {
+        e.preventDefault();
+        if (togglePlayerEngineFuelCut(W, P, slotNum)) beep(540, 0.05, 0.035);
+        return;
+      }
     }
   }
   switch (e.code) {

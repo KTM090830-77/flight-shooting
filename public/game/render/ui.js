@@ -4047,65 +4047,77 @@ function drawTopDownDamageDoll(ctx, P, cx, cy, scale) {
     ? getEngineCountAc(P.ac, P)
     : ((typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P)) ? 1 : 2);
   const cEngL = subsysColor(sys.engL);
-  const cEngR = subsysColor(sys.engR);
-  const cEngMid = ((sys.engL && sys.engL.ratio || 0) >= (sys.engR && sys.engR.ratio || 0)) ? cEngL : cEngR;
+  const engSlotColor = (idx1) => {
+    const slotK = engCount >= 3 ? String(idx1) : (idx1 === 1 ? 'L' : 'R');
+    const pk = engCount >= 3 ? ('eng' + idx1) : (idx1 === 1 ? 'engL' : 'engR');
+    const pt = sys[pk] || (idx1 <= Math.ceil(engCount / 2) ? sys.engL : sys.engR);
+    if (P.engFuelCut && P.engFuelCut[slotK] && !(pt && pt.dead)) {
+      return { fill: 'rgba(85, 130, 155, 0.45)', stroke: '#7cc4e0', dead: false };
+    }
+    return subsysColor(pt);
+  };
+  const cEngR = engSlotColor(2);
+  const cEngMid = engCount >= 3 ? engSlotColor(2) : (((sys.engL && sys.engL.ratio || 0) >= (sys.engR && sys.engR.ratio || 0)) ? cEngL : cEngR);
 
   if (engCount === 6) {
-    // [6발 초대형 전략폭격기: BM-335 린드부름 전용 실루엣 — 좌 3발 + 우 3발 주익 하부 엔진 나셀]
+    // [6발 초대형 전략폭격기: BM-335 린드부름 전용 실루엣 — 좌 3발(1·2·3) + 우 3발(4·5·6) 독립 엔진 나셀]
     drawPart([[-5.2, -7], [-29, 3], [-28, 9], [-5.2, 6]], subsysColor(sys.wingL), true);
     drawPart([[ 5.2, -7], [ 29, 3], [ 28, 9], [ 5.2, 6]], subsysColor(sys.wingR), true);
     drawPart([[-4.0, 15], [-16, 20], [-15, 24], [-4.0, 21]], subsysColor(sys.wingL), true);
     drawPart([[ 4.0, 15], [ 16, 20], [ 15, 24], [ 4.0, 21]], subsysColor(sys.wingR), true);
     drawPart([[-5.2, -14], [5.2, -14], [5.2, 22], [-5.2, 22]], subsysColor(sys.fuselage), false);
     drawPart([[0, -26], [-5.0, -14], [5.0, -14]], subsysColor(sys.radome), false);
-    // 좌익 3발(engL) + 우익 3발(engR) 총 6개 엔진 포드!
-    for (const [ex, ey] of [[-10.5, -2], [-17.0, 0.5], [-23.2, 3.0]]) {
-      drawPart([[ex - 1.6, ey - 3.6], [ex + 1.6, ey - 3.6], [ex + 1.3, ey + 4.4], [ex - 1.3, ey + 4.4]], cEngL, false);
-    }
-    for (const [ex, ey] of [[ 10.5, -2], [ 17.0, 0.5], [ 23.2, 3.0]]) {
-      drawPart([[ex - 1.6, ey - 3.6], [ex + 1.6, ey - 3.6], [ex + 1.3, ey + 4.4], [ex - 1.3, ey + 4.4]], cEngR, false);
+    const pods6 = [[-23.2, 3.0], [-17.0, 0.5], [-10.5, -2], [10.5, -2], [17.0, 0.5], [23.2, 3.0]];
+    for (let i = 0; i < 6; i++) {
+      const [ex, ey] = pods6[i];
+      drawPart([[ex - 1.6, ey - 3.6], [ex + 1.6, ey - 3.6], [ex + 1.3, ey + 4.4], [ex - 1.3, ey + 4.4]], engSlotColor(i + 1), false);
     }
   } else if (engCount === 4 && acKey === 'ac130') {
-    // [4발 터보프롭 건쉽: AC-130 전용 실루엣 — 직선 고익 + 좌 2발 / 우 2발 나셀]
+    // [4발 터보프롭 건쉽: AC-130 전용 실루엣 — 직선 고익 + 좌 2발(1·2) / 우 2발(3·4) 독립 나셀]
     drawPart([[-5.5, -6], [-29, -3], [-29, 3], [-5.5, 4]], subsysColor(sys.wingL), true);
     drawPart([[ 5.5, -6], [ 29, -3], [ 29, 3], [ 5.5, 4]], subsysColor(sys.wingR), true);
     drawPart([[-4.2, 16], [-15, 18], [-15, 22], [-4.2, 21]], subsysColor(sys.wingL), true);
     drawPart([[ 4.2, 16], [ 15, 18], [ 15, 22], [ 4.2, 21]], subsysColor(sys.wingR), true);
     drawPart([[-5.5, -14], [5.5, -14], [5.2, 22], [-5.2, 22]], subsysColor(sys.fuselage), false);
     drawPart([[0, -25], [-5.2, -14], [5.2, -14]], subsysColor(sys.radome), false);
-    for (const [ex, ey] of [[-11.8, -5.5], [-20.5, -4.5]]) {
-      drawPart([[ex - 2.0, ey - 4.2], [ex + 2.0, ey - 4.2], [ex + 1.6, ey + 4.0], [ex - 1.6, ey + 4.0]], cEngL, false);
+    const podsAc = [[-20.5, -4.5], [-11.8, -5.5], [11.8, -5.5], [20.5, -4.5]];
+    for (let i = 0; i < 4; i++) {
+      const [ex, ey] = podsAc[i];
+      drawPart([[ex - 2.0, ey - 4.2], [ex + 2.0, ey - 4.2], [ex + 1.6, ey + 4.0], [ex - 1.6, ey + 4.0]], engSlotColor(i + 1), false);
     }
-    for (const [ex, ey] of [[ 11.8, -5.5], [ 20.5, -4.5]]) {
-      drawPart([[ex - 2.0, ey - 4.2], [ex + 2.0, ey - 4.2], [ex + 1.6, ey + 4.0], [ex - 1.6, ey + 4.0]], cEngR, false);
-    }
-  } else if (engCount === 4 && acKey === 'h20') {
-    // [4발 전익 스텔스 폭격기: H-20 전용 실루엣 — 전익기 + 4배기구]
+  } else if (engCount === 4 && (acKey === 'h20' || acKey === 'b2a')) {
+    // [4발 전익 스텔스 폭격기: B-2A / H-20 전용 실루엣 — 전익기 + 4배기구(1·2·3·4) 독립]
     drawPart([[0, -20], [-28, 8], [-18, 16], [-6, 10], [0, 14]], subsysColor(sys.wingL), true);
     drawPart([[0, -20], [ 28, 8], [ 18, 16], [ 6, 10], [0, 14]], subsysColor(sys.wingR), true);
     drawPart([[0, -20], [-7, -4], [-5, 12], [5, 12], [7, -4]], subsysColor(sys.fuselage), false);
     drawPart([[0, -22], [-4.6, -12], [4.6, -12]], subsysColor(sys.radome), false);
-    for (const ex of [-9.5, -5.0]) drawPart([[ex - 1.6, 5], [ex + 1.6, 5], [ex + 1.3, 13], [ex - 1.3, 13]], cEngL, false);
-    for (const ex of [ 5.0,  9.5]) drawPart([[ex - 1.6, 5], [ex + 1.6, 5], [ex + 1.3, 13], [ex - 1.3, 13]], cEngR, false);
+    const xsFw = [-9.5, -5.0, 5.0, 9.5];
+    for (let i = 0; i < 4; i++) {
+      const ex = xsFw[i];
+      drawPart([[ex - 1.6, 5], [ex + 1.6, 5], [ex + 1.3, 13], [ex - 1.3, 13]], engSlotColor(i + 1), false);
+    }
   } else if (engCount === 4) {
-    // [4발 초음속 전략폭격기: B-1B Lancer 전용 실루엣 — 가변후퇴익 + 좌·우 쌍발 나셀 2쌍(총 4발)]
+    // [4발 초음속 전략폭격기: B-1B / Tu-160M2 전용 실루엣 — 가변후퇴익 + 1·2·3·4번 독립 나셀]
     drawPart([[-4.8, -5], [-28, 6], [-26, 12], [-4.8, 7]], subsysColor(sys.wingL), true);
     drawPart([[ 4.8, -5], [ 28, 6], [ 26, 12], [ 4.8, 7]], subsysColor(sys.wingR), true);
     drawPart([[-3.8, 16], [-15, 21], [-14, 24], [-3.8, 21]], subsysColor(sys.wingL), true);
     drawPart([[ 3.8, 16], [ 15, 21], [ 14, 24], [ 3.8, 21]], subsysColor(sys.wingR), true);
     drawPart([[-4.6, -12], [4.6, -12], [4.8, 21], [-4.8, 21]], subsysColor(sys.fuselage), false);
     drawPart([[0, -26], [-4.2, -12], [4.2, -12]], subsysColor(sys.radome), false);
-    for (const ex of [-9.6, -6.2]) drawPart([[ex - 1.4, 7], [ex + 1.4, 7], [ex + 1.1, 17], [ex - 1.1, 17]], cEngL, false);
-    for (const ex of [ 6.2,  9.6]) drawPart([[ex - 1.4, 7], [ex + 1.4, 7], [ex + 1.1, 17], [ex - 1.1, 17]], cEngR, false);
+    const xs4 = [-9.6, -6.2, 6.2, 9.6];
+    for (let i = 0; i < 4; i++) {
+      const ex = xs4[i];
+      drawPart([[ex - 1.4, 7], [ex + 1.4, 7], [ex + 1.1, 17], [ex - 1.1, 17]], engSlotColor(i + 1), false);
+    }
   } else if (engCount === 3) {
-    // [3발 6세대 무미익 대형 타격기: J-36 전용 실루엣 — 다이아몬드 델타익 + 3연장 노즐!]
+    // [3발 6세대 무미익 대형 타격기: J-36 전용 실루엣 — 다이아몬드 델타익 + 1·2·3번 독립 노즐!]
     drawPart([[-5.5, -10], [-27, 10], [-18, 17], [-5.5, 13]], subsysColor(sys.wingL), true);
     drawPart([[ 5.5, -10], [ 27, 10], [ 18, 17], [ 5.5, 13]], subsysColor(sys.wingR), true);
     drawPart([[-6.5, -10], [6.5, -10], [7.2, 14], [-7.2, 14]], subsysColor(sys.fuselage), false);
     drawPart([[0, -25], [-5.2, -10], [5.2, -10]], subsysColor(sys.radome), false);
-    drawPart([[-6.8, 14], [-2.8, 14], [-3.2, 23], [-6.2, 23]], cEngL, false);
-    drawPart([[-2.0, 14], [ 2.0, 14], [ 1.7, 24], [-1.7, 24]], cEngMid, false);
-    drawPart([[ 2.8, 14], [ 6.8, 14], [ 6.2, 23], [ 3.2, 23]], cEngR, false);
+    drawPart([[-6.8, 14], [-2.8, 14], [-3.2, 23], [-6.2, 23]], engSlotColor(1), false);
+    drawPart([[-2.0, 14], [ 2.0, 14], [ 1.7, 24], [-1.7, 24]], engSlotColor(2), false);
+    drawPart([[ 2.8, 14], [ 6.8, 14], [ 6.2, 23], [ 3.2, 23]], engSlotColor(3), false);
   } else {
     // [일반 단발(1) / 쌍발(2) 전투기 실루엣]
     // 1) 좌·우 주익 및 미익 (완파 시 아예 렌더링에서 지워 날개가 날아간 형상으로 표시!)
@@ -4149,6 +4161,15 @@ function drawTopDownDamageDoll(ctx, P, cx, cy, scale) {
     const singleEng = engCount === 1;
     const engFirePosL = engCount === 6 ? [-17.0, 0.5] : (engCount === 4 ? (acKey === 'ac130' ? [-16.0, -5.0] : [-7.8, 12.0]) : (singleEng ? [0, 18.5] : [-3.4, 18.5]));
     const engFirePosR = engCount === 6 ? [ 17.0, 0.5] : (engCount === 4 ? (acKey === 'ac130' ? [ 16.0, -5.0] : [ 7.8, 12.0]) : [3.4, 18.5]);
+    const engDollPts = engCount === 6
+      ? [[-23.2, 3.0], [-17.0, 0.5], [-10.5, -2.0], [10.5, -2.0], [17.0, 0.5], [23.2, 3.0]]
+      : (engCount === 4
+        ? (acKey === 'ac130'
+          ? [[-20.5, -4.5], [-11.8, -5.5], [11.8, -5.5], [20.5, -4.5]]
+          : ((acKey === 'h20' || acKey === 'b2a')
+            ? [[-9.5, 9.0], [-5.0, 9.0], [5.0, 9.0], [9.5, 9.0]]
+            : [[-9.6, 12.0], [-6.2, 12.0], [6.2, 12.0], [9.6, 12.0]]))
+        : (engCount === 3 ? [[-4.8, 18.5], [0, 19.0], [4.8, 18.5]] : []));
     const dollPos = {
       radome: [0, -16],
       cockpit: [0, -8],
@@ -4158,6 +4179,7 @@ function drawTopDownDamageDoll(ctx, P, cx, cy, scale) {
       engL: engFirePosL,
       engR: engFirePosR,
     };
+    for (let i = 0; i < engDollPts.length; i++) dollPos['eng' + (i + 1)] = engDollPts[i];
     const pulse = 0.65 + 0.35 * Math.sin((Date.now() * 0.015));
     for (const fk of activeFires) {
       const pt = dollPos[fk];
@@ -4216,13 +4238,14 @@ function drawCockpitInjuryOverlay(ctx, W, P) {
   if (fireParts.length) {
     ctx.save();
     const blink = 0.55 + 0.45 * Math.sin(W.t * 11.0);
-    const hasEngFire = fireParts.includes('engL') || fireParts.includes('engR');
-    const singleEng = typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P);
+    const hasEngFire = fireParts.some((k) => k === 'engL' || k === 'engR' || /^eng[1-6]$/.test(k));
+    const engCntF = (typeof getPlayerEngineCount === 'function') ? getPlayerEngineCount(P) : ((typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P)) ? 1 : 2);
+    const singleEng = engCntF <= 1;
     const partNames = fireParts.map((k) => {
       if (singleEng && k === 'engL') return '엔진';
       return (typeof SUBSYS_LABELS !== 'undefined' && SUBSYS_LABELS[k]) ? SUBSYS_LABELS[k].replace(/\s*\(.*?\)/g, '') : k;
     });
-    const bw = hasEngFire ? 450 : 340;
+    const bw = hasEngFire ? 470 : 340;
     const bh = hasEngFire ? 50 : 34;
     const bx = VW / 2 - bw / 2, by = 92;
     ctx.fillStyle = `rgba(120, 16, 8, ${(0.65 + 0.25 * blink).toFixed(2)})`;
@@ -4233,16 +4256,17 @@ function drawCockpitInjuryOverlay(ctx, W, P) {
     const fuelTxt = (P.fireFuelBurnLbPerSec || 0) > 1 ? ` · 연료 급속연소 -${Math.round(P.fireFuelBurnLbPerSec)}lb/s` : '';
     txtFit(ctx, `🔥 MASTER FIRE WARNING: ${partNames.join(' · ')}${fuelTxt}`, VW / 2, by + 20, bw - 18, '#fff2b0', 'center', 13, 9.5);
     if (hasEngFire) {
-      const cutGuide = singleEng ? '[Shift+1] 연료차단(저확률 소화)' : '[Shift+1/2] 좌·우 연료차단(저확률 소화)';
+      const cutGuide = singleEng
+        ? '[Shift+1] 연료차단(저확률 소화)'
+        : (engCntF === 2 ? '[Shift+1/2] 좌·우 연료차단(저확률 소화)' : `[Shift+1~${engCntF}] 개별 엔진 연료차단(저확률 소화)`);
       txtFit(ctx, `[Shift+F] 엔진 소화기(즉시 소화·엔진 포기)  |  ${cutGuide}`, VW / 2, by + 40, bw - 18, '#ffd27a', 'center', 11, 8.5);
     }
     ctx.restore();
-  } else if (P.engFuelCut && (P.engFuelCut.L || P.engFuelCut.R) && typeof getPlayerEngineRestartRisk === 'function') {
-    // 엔진 화재 소화 완료 후 연료 차단 상태: 공중 재시동 결정 전 간략 위험 등급(LOW/MED/HIGH/CRITICAL) 안내
-    const singleEng = !!(P.ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P));
-    const cutSides = singleEng
-      ? (P.engFuelCut.L && !(P.engExploded && P.engExploded.L) && !(P.engExtinguished && P.engExtinguished.L) ? ['L'] : [])
-      : ['L', 'R'].filter((s) => P.engFuelCut[s] && !(P.engExploded && P.engExploded[s]) && !(P.engExtinguished && P.engExtinguished[s]));
+  } else if (P.engFuelCut && typeof getPlayerEngineRestartRisk === 'function') {
+    // 엔진 화재 소화 완료 후 연료 차단 상태: 공중 재시동 결정 전 개별 엔진별 위험 등급(LOW/MED/HIGH/CRITICAL) 안내
+    const engSlotsUi = (typeof getEngineSlotKeys === 'function') ? getEngineSlotKeys(P) : ['L', 'R'];
+    const singleEng = engSlotsUi.length <= 1;
+    const cutSides = engSlotsUi.filter((s) => P.engFuelCut[s] && !(P.engExploded && P.engExploded[s]) && !(P.engExtinguished && P.engExtinguished[s]));
     const risky = cutSides
       .map((s) => ({ s, risk: getPlayerEngineRestartRisk(P, s) }))
       .filter((it) => it.risk && it.risk.tier !== 'NONE');
@@ -4254,14 +4278,16 @@ function drawCockpitInjuryOverlay(ctx, W, P) {
         const order = { LOW: 1, MED: 2, HIGH: 3, CRITICAL: 4 };
         return (order[it.risk.tier] || 0) > (order[best.tier] || 0) ? it.risk : best;
       }, risky[0].risk).col;
-      const bw = 390, bh = 36, bx = VW / 2 - bw / 2, by = 92;
+      const bw = 440, bh = 36, bx = VW / 2 - bw / 2, by = 92;
       ctx.fillStyle = `rgba(22, 16, 10, ${(0.76 * pulse).toFixed(2)})`;
       ctx.fillRect(bx, by, bw, bh);
       ctx.strokeStyle = topCol;
       ctx.lineWidth = 1.6;
       ctx.strokeRect(bx, by, bw, bh);
       const tags = risky.map((it) => {
-        const lbl = singleEng ? 'ENG' : (it.s === 'L' ? 'ENG L[Shift+1]' : 'ENG R[Shift+2]');
+        const lbl = singleEng
+          ? 'ENG[Shift+1]'
+          : (it.s === 'L' ? 'ENG L[Shift+1]' : (it.s === 'R' ? 'ENG R[Shift+2]' : `ENG ${it.s}[Shift+${it.s}]`));
         return `${lbl} RESTART RISK: ${it.risk.tier}`;
       }).join('  |  ');
       txtFit(ctx, tags, VW / 2, by + 22, bw - 18, topCol, 'center', 12, 9);

@@ -492,15 +492,24 @@ function drawAc(ctx, a, col, scale, dist, model) {
       : (customFlame ? customFlame.inner : 'rgba(255, 240, 195, 0.96)');
     const flameY = M.flameY || 0;
     const nozR = M.nozzleR || 0.48;
-    for (const fItem of M.flames) {
+    for (let fi = 0; fi < M.flames.length; fi++) {
+      const fItem = M.flames[fi];
       const isVec = Array.isArray(fItem);
       const fx = isVec ? fItem[0] : fItem;
       const fy = isVec ? fItem[1] : flameY;
       const fz = isVec ? fItem[2] : M.tailZ;
-      if (hasSideAb) {
+      if (Array.isArray(a.abEngs) && a.abEngs.length === M.flames.length) {
+        if (!a.abEngs[fi]) continue;
+      } else if (hasSideAb) {
         if ((fx < -0.1 && !a.abL) || (fx > 0.1 && !a.abR) || (fx === 0 && !a.abL)) continue;
-      } else if (sys && ((fx < -0.1 && sys.engL.dead) || (fx > 0.1 && sys.engR.dead) || (fx === 0 && sys.engL.dead))) {
-        continue;
+      } else if (sys) {
+        const eInd = M.flames.length >= 3 ? sys['eng' + (fi + 1)] : null;
+        if (eInd) {
+          const cutInd = !!(a.engFuelCut && a.engFuelCut[String(fi + 1)]);
+          if (eInd.dead || cutInd) continue;
+        } else if ((fx < -0.1 && sys.engL.dead) || (fx > 0.1 && sys.engR.dead) || (fx === 0 && sys.engL.dead)) {
+          continue;
+        }
       }
       const len = (isSuper ? 10.5 : 6.4) + rnd() * (isSuper ? 3.2 : 2.6);
       const rO = nozR * (isSuper ? 1.15 : 0.96);
@@ -521,7 +530,11 @@ function drawAc(ctx, a, col, scale, dist, model) {
     const thrVal = clamp(a.thr != null ? a.thr : 0.6, 0.12, 1.0);
     for (let pi = 0; pi < M.props.length; pi++) {
       const [px, py, pz] = M.props[pi];
-      const engDead = !!(sys && ((px < 0 && sys.engL && sys.engL.dead) || (px > 0 && sys.engR && sys.engR.dead)));
+      const eProp = (sys && M.props.length >= 3) ? sys['eng' + (pi + 1)] : null;
+      const cutProp = !!(a.engFuelCut && M.props.length >= 3 && a.engFuelCut[String(pi + 1)]);
+      const engDead = eProp
+        ? (eProp.dead || cutProp)
+        : !!(sys && ((px < 0 && sys.engL && sys.engL.dead) || (px > 0 && sys.engR && sys.engR.dead)));
       const spinPhase = engDead ? (pi * 0.65) : (nowT * (16 + 22 * thrVal) + pi * 1.17);
       // 회전 블러 디스크 (엔진 작동 중)
       if (!engDead) {

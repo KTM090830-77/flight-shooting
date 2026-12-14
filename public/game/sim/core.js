@@ -2693,8 +2693,10 @@ function stepPlayer(W, p, inp, dt) {
   if (!p.engFireSec) p.engFireSec = { L: 0, R: 0 };
   if (!p.engThermalDmg) p.engThermalDmg = { L: null, R: null };
   if (!p.engSpoolT) p.engSpoolT = { L: 0, R: 0 };
-  if (p.engSpoolT.L > 0) p.engSpoolT.L = Math.max(0, p.engSpoolT.L - dt);
-  if (p.engSpoolT.R > 0) p.engSpoolT.R = Math.max(0, p.engSpoolT.R - dt);
+  const engSlots = (typeof getEngineSlotKeys === 'function') ? getEngineSlotKeys(p) : (singleEng ? ['L'] : ['L', 'R']);
+  for (const sk of engSlots) {
+    if (p.engSpoolT[sk] > 0) p.engSpoolT[sk] = Math.max(0, p.engSpoolT[sk] - dt);
+  }
   // ADF-11F Raven 비행 중 RAW-F 치명 손상(주익 절단·양발 엔진 불능·FCS 완파) 감지 시 즉시 독립 단발 코어로 자동 분리
   if (p.alive && !p.onGround && ac.key === 'adf11f' && !p.ravenCoreDetached) {
     const rawEngInopL = !!(p.engExtinguished.L || p.engExploded.L || (sys && sys.engL.dead));
@@ -2708,19 +2710,42 @@ function stepPlayer(W, p, inp, dt) {
     }
   }
   const spoolDur = (typeof AIR_FIRE_SPEC !== 'undefined' && AIR_FIRE_SPEC.extinguisherSpoolRestartSec) || 3.5;
-  const spoolMulL = p.engSpoolT.L > 0 ? clamp(1 - p.engSpoolT.L / spoolDur, 0.12, 1) : 1;
-  const spoolMulR = p.engSpoolT.R > 0 ? clamp(1 - p.engSpoolT.R / spoolDur, 0.12, 1) : 1;
-  const cutL = !!(p.engFuelCut.L || p.engExtinguished.L || p.engExploded.L);
-  const cutR = singleEng ? cutL : !!(p.engFuelCut.R || p.engExtinguished.R || p.engExploded.R);
-  const tdL = p.engThermalDmg.L;
-  const tdR = singleEng ? tdL : p.engThermalDmg.R;
-  const thThrustL = tdL ? tdL.thrustMul : 1;
-  const thThrustR = tdR ? tdR.thrustMul : 1;
-  const thFuelL = tdL ? tdL.fuelMul : 1;
-  const thFuelR = tdR ? tdR.fuelMul : 1;
-  const effL = cutL ? 0 : ((sys ? (sys.engL.dead ? 0 : (1 - 0.42 * sys.engL.sev)) : 1) * spoolMulL * thThrustL);
-  const effR = singleEng ? effL : (cutR ? 0 : ((sys ? (sys.engR.dead ? 0 : (1 - 0.42 * sys.engR.sev)) : 1) * spoolMulR * thThrustR));
-  const engMul = singleEng ? effL : 0.5 * (effL + effR);
+  const engEffList = [];
+  const engCutList = [];
+  const engThFuelList = [];
+  for (const sk of engSlots) {
+    const pk = (typeof engSlotToPartKey === 'function') ? engSlotToPartKey(sk) : (sk === 'L' ? 'engL' : 'engR');
+    const pt = sys && (sys[pk] || (sk === 'L' ? sys.engL : sys.engR));
+    const cutS = !!(p.engFuelCut[sk] || p.engExtinguished[sk] || p.engExploded[sk]);
+    const tdS = p.engThermalDmg[sk] || null;
+    const spoolMulS = p.engSpoolT[sk] > 0 ? clamp(1 - p.engSpoolT[sk] / spoolDur, 0.12, 1) : 1;
+    const thThrustS = tdS ? tdS.thrustMul : 1;
+    const effS = cutS ? 0 : ((pt ? (pt.dead ? 0 : (1 - 0.42 * pt.sev)) : 1) * spoolMulS * thThrustS);
+    engEffList.push(effS);
+    engCutList.push(cutS);
+    engThFuelList.push(tdS ? tdS.fuelMul : 1);
+  }
+  const effL = engSlots.length >= 3
+    ? (engEffList.slice(0, Math.floor(engSlots.length / 2)).reduce((a, b) => a + b, 0) / Math.max(1, Math.floor(engSlots.length / 2)))
+    : (engEffList[0] != null ? engEffList[0] : 1);
+  const effR = singleEng
+    ? effL
+    : (engSlots.length >= 3
+      ? (engEffList.slice(Math.floor(engSlots.length / 2)).reduce((a, b) => a + b, 0) / Math.max(1, engSlots.length - Math.floor(engSlots.length / 2)))
+      : (engEffList[1] != null ? engEffList[1] : effL));
+  const cutL = engSlots.length >= 3
+    ? engCutList.slice(0, Math.floor(engSlots.length / 2)).every(Boolean)
+    : !!engCutList[0];
+  const cutR = singleEng
+    ? cutL
+    : (engSlots.length >= 3
+      ? engCutList.slice(Math.floor(engSlots.length / 2)).every(Boolean)
+      : !!engCutList[1]);
+  const tdL = p.engThermalDmg[engSlots[0]] || null;
+  const tdR = singleEng ? tdL : (p.engThermalDmg[engSlots[engSlots.length - 1]] || null);
+  const thFuelL = engThFuelList[0] || 1;
+  const thFuelR = singleEng ? thFuelL : (engThFuelList[engThFuelList.length - 1] || 1);
+  const engMul = engEffList.reduce((a, b) => a + b, 0) / Math.max(1, engEffList.length);
   const tvcPowerMul = p.fuel > 0 ? clamp(engMul, 0, 1) : 0;
 
   // 추력편향(TVC, X 토글): 공기력만으로는 못 내는 낮은 속도에서도 스틱 입력에 비례해 최대 ac.tvc.g(7G, fcsG 이하)의 법선 가속을 노즐 힘으로 보충한다
@@ -2765,19 +2790,32 @@ function stepPlayer(W, p, inp, dt) {
     msg(W, 'AFTERBURNER OFF (스로틀 50% 미만 자동 해제)', 1.5);
   }
   const abBlockRatio = (typeof SUBSYS_SPEC !== 'undefined' && SUBSYS_SPEC.abBlockRatio != null) ? SUBSYS_SPEC.abBlockRatio : 0.60;
-  const canAbL = !ac.noAb && !cutL && !(p.engSpoolT.L > 0.2) && !(tdL && tdL.abLocked) && (!sys || (!sys.engL.dead && sys.engL.ratio < abBlockRatio));
-  const canAbR = singleEng ? canAbL : (!ac.noAb && !cutR && !(p.engSpoolT.R > 0.2) && !(tdR && tdR.abLocked) && (!sys || (!sys.engR.dead && sys.engR.ratio < abBlockRatio)));
-  const engAbBlocked = !(canAbL || canAbR);
+  const canAbList = engSlots.map((sk, idx) => {
+    const pk = (typeof engSlotToPartKey === 'function') ? engSlotToPartKey(sk) : (sk === 'L' ? 'engL' : 'engR');
+    const pt = sys && (sys[pk] || (sk === 'L' ? sys.engL : sys.engR));
+    const tdS = p.engThermalDmg[sk] || null;
+    return !ac.noAb && !engCutList[idx] && !(p.engSpoolT[sk] > 0.2) && !(tdS && tdS.abLocked) && (!pt || (!pt.dead && pt.ratio < abBlockRatio));
+  });
+  const canAbL = engSlots.length >= 3
+    ? canAbList.slice(0, Math.floor(engSlots.length / 2)).some(Boolean)
+    : !!canAbList[0];
+  const canAbR = singleEng
+    ? canAbL
+    : (engSlots.length >= 3
+      ? canAbList.slice(Math.floor(engSlots.length / 2)).some(Boolean)
+      : !!canAbList[1]);
+  const engAbBlocked = !canAbList.some(Boolean);
   if (engAbBlocked && p.abToggle) {
     p.abToggle = false;
     msg(W, singleEng
       ? 'AFTERBURNER FAIL (단발 엔진 60%+ 손상 또는 정지로 애프터버너 점화 불가)'
-      : 'AFTERBURNER FAIL (양쪽 엔진 모두 60%+ 손상 또는 정지로 애프터버너 점화 불가)', 2.0);
+      : 'AFTERBURNER FAIL (전 엔진 60%+ 손상 또는 정지로 애프터버너 점화 불가)', 2.0);
   }
   const wantAb = !!(!ac.noAb && !engAbBlocked && p.abToggle && t >= 0.5 - 1e-6 && p.fuel > 0);
+  p.abEngs = canAbList.map((ok) => !!(wantAb && ok));
   p.abL = !!(wantAb && canAbL);
   p.abR = !!(wantAb && canAbR);
-  p.ab = !!(p.abL || p.abR);
+  p.ab = !!(wantAb && canAbList.some(Boolean));
 
   // IR 열원(heat): 실제 가동 중인 엔진 생존 효율 및 좌·우 독립 AB 상태 반영 (전 엔진 정지 또는 연료 고갈 시 냉각 바닥값 0.22)
   if (p.fuel <= 0 || engMul <= 0.001) {

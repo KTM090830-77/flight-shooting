@@ -6781,8 +6781,103 @@ const SUBSYS_LABELS = {
   fuselage: '중앙 동체(FUSELAGE)',
   engL: '좌측 엔진(L-ENG)',
   engR: '우측 엔진(R-ENG)',
+  eng1: '1번 엔진(ENG-1)',
+  eng2: '2번 엔진(ENG-2)',
+  eng3: '3번 엔진(ENG-3)',
+  eng4: '4번 엔진(ENG-4)',
+  eng5: '5번 엔진(ENG-5)',
+  eng6: '6번 엔진(ENG-6)',
   computer: '비행·무장 컴퓨터(FCS)',
 };
+
+function getPlayerEngineCount(P) {
+  if (!P || !P.ac) return 2;
+  if (typeof getEngineCount === 'function') return Math.max(1, getEngineCount(P.ac, P));
+  return (typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P)) ? 1 : 2;
+}
+
+function getEngineSlotKeys(P) {
+  const n = getPlayerEngineCount(P);
+  if (n <= 1) return ['L'];
+  if (n === 2) return ['L', 'R'];
+  const out = [];
+  for (let i = 1; i <= n; i++) out.push(String(i));
+  return out;
+}
+
+function engSlotToPartKey(slotKey) {
+  if (slotKey === 'L') return 'engL';
+  if (slotKey === 'R') return 'engR';
+  return 'eng' + String(slotKey);
+}
+
+function engPartKeyToSlot(partKey) {
+  if (partKey === 'engL') return 'L';
+  if (partKey === 'engR') return 'R';
+  if (typeof partKey === 'string' && /^eng[1-6]$/.test(partKey)) return partKey.slice(3);
+  return 'L';
+}
+
+function isEnginePartKey(partKey) {
+  return partKey === 'engL' || partKey === 'engR' || (typeof partKey === 'string' && /^eng[1-6]$/.test(partKey));
+}
+
+function resolveEngineSlotArg(P, arg) {
+  const n = getPlayerEngineCount(P);
+  if (n <= 1) {
+    if (arg === 'L' || arg === 1 || arg === '1' || arg == null) return 'L';
+    return null;
+  }
+  if (n === 2) {
+    if (arg === 'L' || arg === 1 || arg === '1') return 'L';
+    if (arg === 'R' || arg === 2 || arg === '2') return 'R';
+    return null;
+  }
+  if (arg === 'L') return '1';
+  if (arg === 'R') return String(n);
+  const idx = parseInt(arg, 10);
+  if (idx >= 1 && idx <= n) return String(idx);
+  return null;
+}
+
+function getEngineSlotLabel(P, slotKey) {
+  const n = getPlayerEngineCount(P);
+  if (n <= 1) return '단발 엔진';
+  if (n === 2) return slotKey === 'L' ? '좌측 엔진(1번)' : '우측 엔진(2번)';
+  return `${slotKey}번 엔진`;
+}
+
+function syncMultiEngineAggregates(P) {
+  if (!P || !P.subsys) return;
+  const n = getPlayerEngineCount(P);
+  if (n < 3) return;
+  const sys = P.subsys;
+  const half = Math.floor(n / 2);
+  const leftKeys = [];
+  const rightKeys = [];
+  for (let i = 1; i <= n; i++) {
+    const pk = 'eng' + i;
+    if (!sys[pk]) continue;
+    if (i <= half) leftKeys.push(pk);
+    else rightKeys.push(pk);
+  }
+  const agg = (dst, keys) => {
+    if (!dst || !keys.length) return;
+    let sumRatio = 0, sumSev = 0, allDead = true;
+    for (const k of keys) {
+      const pt = sys[k];
+      sumRatio += pt.ratio || 0;
+      sumSev += pt.sev || 0;
+      if (!pt.dead) allDead = false;
+    }
+    dst.ratio = clamp(sumRatio / keys.length, 0, 1);
+    dst.dmg = dst.max * dst.ratio;
+    dst.sev = clamp(sumSev / keys.length, 0, 1);
+    dst.dead = allDead;
+  };
+  agg(sys.engL, leftKeys);
+  agg(sys.engR, rightKeys);
+}
 
 function initSubsystems(P) {
   if (!P || !P.ac) return null;
@@ -6810,6 +6905,12 @@ function initSubsystems(P) {
       repairElapsedT: 0,
       fires: {},
     };
+    const engCnt = getPlayerEngineCount(P);
+    if (engCnt >= 3) {
+      for (let i = 1; i <= engCnt; i++) {
+        P.subsys['eng' + i] = mkPart(R.engL, 1);
+      }
+    }
   }
   return P.subsys;
 }
@@ -6817,17 +6918,20 @@ function initSubsystems(P) {
 function repairAllSubsystemsExceptCockpit(P) {
   const sys = initSubsystems(P);
   if (!sys) return;
-  for (const k of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR']) {
+  for (const k of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR', 'eng1', 'eng2', 'eng3', 'eng4', 'eng5', 'eng6']) {
     const pt = sys[k];
     if (pt) { pt.dmg = 0; pt.ratio = 0; pt.sev = 0; pt.dead = false; }
   }
   sys.fires = {};
-  if (P.engFuelCut) { P.engFuelCut.L = false; P.engFuelCut.R = false; }
-  if (P.engExtinguished) { P.engExtinguished.L = false; P.engExtinguished.R = false; }
-  if (P.engExploded) { P.engExploded.L = false; P.engExploded.R = false; }
-  if (P.engFireSec) { P.engFireSec.L = 0; P.engFireSec.R = 0; }
-  if (P.engThermalDmg) { P.engThermalDmg.L = null; P.engThermalDmg.R = null; }
-  if (P.engSpoolT) { P.engSpoolT.L = 0; P.engSpoolT.R = 0; }
+  const allSlots = ['L', 'R', '1', '2', '3', '4', '5', '6'];
+  for (const s of allSlots) {
+    if (P.engFuelCut) P.engFuelCut[s] = false;
+    if (P.engExtinguished) P.engExtinguished[s] = false;
+    if (P.engExploded) P.engExploded[s] = false;
+    if (P.engFireSec) P.engFireSec[s] = 0;
+    if (P.engThermalDmg) P.engThermalDmg[s] = null;
+    if (P.engSpoolT) P.engSpoolT[s] = 0;
+  }
   P.engVibAmp = 0;
   P.fireFuelBurnLbPerSec = 0;
   P.hp = Math.max(1, Math.round(P.ac.hp * (1 - sys.cockpit.ratio)));
@@ -6988,12 +7092,14 @@ function addSubsysDmg(W, P, key, amount) {
         ? `${SUBSYS_LABELS[key]} 완파(절단)! 리프팅 바디 기체입니다 — FCS ON 및 255kt 이상 고속을 유지하면 스핀을 억제하고 생환할 수 있습니다!`
         : `${SUBSYS_LABELS[key]} 완파(절단)! 비대칭 양력 상실로 급격한 스핀 추락에 들어갑니다!`, 5);
       applySeveredWingStoreLoss(W, P, key);
-    } else if (key === 'engL' || key === 'engR') {
+    } else if (isEnginePartKey(key)) {
+      syncMultiEngineAggregates(P);
       const inopL = !!(sys.engL.dead || (P.engExtinguished && P.engExtinguished.L) || (P.engExploded && P.engExploded.L));
       const inopR = !!(sys.engR.dead || (P.engExtinguished && P.engExtinguished.R) || (P.engExploded && P.engExploded.R));
       if (inopL && inopR && checkRavenCatastrophicDetach(W, P, 'RAW-F 양발 엔진 동작 불능')) return;
-      call(W, `${key === 'engL' ? 'LEFT' : 'RIGHT'} ENGINE DESTROYED!`, '#ff5533');
-      msg(W, `${SUBSYS_LABELS[key]} 완파! 단발 추력 비행 및 비대칭 요잉이 발생합니다!`, 4);
+      const eLbl = getEngineSlotLabel(P, engPartKeyToSlot(key));
+      call(W, `${eLbl} DESTROYED!`, '#ff5533');
+      msg(W, `${eLbl} 완파! 잔여 엔진 추력 비행 및 비대칭 요잉이 발생합니다!`, 4);
     } else if (key === 'computer') {
       if (checkRavenCatastrophicDetach(W, P, 'RAW-F FCS 컴퓨터 완파')) return;
       P.fcs = false;
@@ -7092,7 +7198,15 @@ function applyPlayerSubsystemHit(W, P, amt, src, atkPos, atkVel) {
       } else if (lz >= 1.5 && ly > 0.42 && Math.abs(lx) < 1.1) {
         primary = 'cockpit';
       } else if (lz <= -2.4) {
-        primary = lx < 0 ? 'engL' : 'engR';
+        const engCnt = getPlayerEngineCount(P);
+        if (engCnt >= 3) {
+          // 다발기(3/4/6발): 좌·우 피탄 횡방향 좌표(lx)에 따라 정확히 개별 엔진(eng1..engN) 1기만 타격!
+          const normX = clamp((lx + 4.5) / 9.0, 0, 0.9999);
+          const eIdx = Math.min(engCnt, Math.max(1, Math.floor(normX * engCnt) + 1));
+          primary = 'eng' + eIdx;
+        } else {
+          primary = lx < 0 ? 'engL' : 'engR';
+        }
       } else {
         primary = 'fuselage';
       }
@@ -7106,8 +7220,9 @@ function applyPlayerSubsystemHit(W, P, amt, src, atkPos, atkVel) {
       } else {
         addSubsysDmg(W, P, primary, amt * 0.78);
         addSubsysDmg(W, P, 'fuselage', amt * 0.32);
-        if (primary === 'engL' || primary === 'engR') {
-          addSubsysDmg(W, P, primary === 'engL' ? 'wingL' : 'wingR', amt * 0.25);
+        if (isEnginePartKey(primary)) {
+          const isLeftSide = primary === 'engL' || (parseInt(primary.slice(3), 10) <= Math.floor(getPlayerEngineCount(P) / 2));
+          addSubsysDmg(W, P, isLeftSide ? 'wingL' : 'wingR', amt * 0.25);
         } else if (primary === 'radome') {
           addSubsysDmg(W, P, 'cockpit', amt * 0.22);
         }
@@ -7515,6 +7630,7 @@ function isEngineFuelCut(unit, partKey) {
   if (singleEng) return !!unit.engFuelCut.L;
   if (partKey === 'engL') return !!unit.engFuelCut.L;
   if (partKey === 'engR') return !!unit.engFuelCut.R;
+  if (typeof partKey === 'string' && /^eng[1-6]$/.test(partKey)) return !!unit.engFuelCut[partKey.slice(3)];
   return false;
 }
 
@@ -7561,7 +7677,8 @@ function igniteAircraftPart(W, unit, partKey, attacker, isPlayer) {
 function tryIgnitePart(W, unit, partKey, baseFireProb, rateNorm, attacker, isPlayer) {
   if (!unit || !unit.alive || typeof AIR_FIRE_SPEC === 'undefined') return false;
   if (!(baseFireProb > 0)) return false;
-  const mul = (AIR_FIRE_SPEC.partIgnitionMul && AIR_FIRE_SPEC.partIgnitionMul[partKey]) || 0;
+  const mulKey = (typeof partKey === 'string' && /^eng[1-6]$/.test(partKey)) ? 'engL' : partKey;
+  const mul = (AIR_FIRE_SPEC.partIgnitionMul && AIR_FIRE_SPEC.partIgnitionMul[mulKey]) || 0;
   if (!(mul > 0)) return false;
   const rn = rateNorm != null ? rateNorm : 1.0;
   const prob = clamp(baseFireProb * rn * mul, 0, 0.85);
@@ -7575,16 +7692,21 @@ function triggerPlayerEngineExtinguisher(W, P) {
   if (!P || !P.alive) return false;
   const sys = initSubsystems(P);
   const fires = ensureSubsysFires(sys);
-  const burningEngs = ['engL', 'engR'].filter((k) => fires[k] && fires[k].active);
-  if (!burningEngs.length) {
+  const slots = getEngineSlotKeys(P);
+  const burningSlots = slots.filter((s) => {
+    const pk = engSlotToPartKey(s);
+    return fires[pk] && fires[pk].active;
+  });
+  if (!burningSlots.length) {
     msg(W, '소화할 엔진 화재가 없습니다.', 2.0);
     return false;
   }
-  const singleEng = typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P);
+  const singleEng = slots.length === 1;
   if (!P.engExtinguished) P.engExtinguished = { L: false, R: false };
   if (!P.engFuelCut) P.engFuelCut = { L: false, R: false };
   const extNames = [];
-  for (const ek of burningEngs) {
+  for (const s of burningSlots) {
+    const ek = engSlotToPartKey(s);
     delete fires[ek];
     if (singleEng) {
       P.engExtinguished.L = true;
@@ -7594,12 +7716,13 @@ function triggerPlayerEngineExtinguisher(W, P) {
       }
       extNames.push('단발 엔진');
     } else {
-      const sideKey = ek === 'engL' ? 'L' : 'R';
-      P.engExtinguished[sideKey] = true;
+      P.engExtinguished[s] = true;
+      P.engFuelCut[s] = true;
       if (sys[ek]) { sys[ek].dmg = sys[ek].max; sys[ek].ratio = 1; sys[ek].sev = 1; sys[ek].dead = true; }
-      extNames.push(ek === 'engL' ? '좌측 엔진' : '우측 엔진');
+      extNames.push(getEngineSlotLabel(P, s));
     }
   }
+  syncMultiEngineAggregates(P);
   const inopL = !!(sys.engL.dead || P.engExtinguished.L || (P.engExploded && P.engExploded.L));
   const inopR = !!(sys.engR.dead || P.engExtinguished.R || (P.engExploded && P.engExploded.R));
   if (inopL && inopR && checkRavenCatastrophicDetach(W, P, 'RAW-F 양발 엔진 소화 정지')) return true;
@@ -7609,9 +7732,8 @@ function triggerPlayerEngineExtinguisher(W, P) {
 }
 
 function getPlayerEngineRestartRisk(P, side) {
-  const singleEng = !!(P && P.ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P));
-  const s = singleEng ? 'L' : (side === 'R' ? 'R' : 'L');
-  const partKey = s === 'L' ? 'engL' : 'engR';
+  const s = resolveEngineSlotArg(P, side) || 'L';
+  const partKey = engSlotToPartKey(s);
   const fireSec = (P && P.engFireSec && P.engFireSec[s]) || 0;
   const fires = P && P.subsys && P.subsys.fires;
   const isStillBurning = !!(fires && fires[partKey] && fires[partKey].active);
@@ -7639,11 +7761,13 @@ function computeEngineThermalDegradation(fireSec) {
 function triggerUncontainedEngineExplosion(W, P, side) {
   const sys = initSubsystems(P);
   const fires = ensureSubsysFires(sys);
-  const singleEng = typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P);
-  const s = singleEng ? 'L' : (side === 'R' ? 'R' : 'L');
-  const ek = s === 'L' ? 'engL' : 'engR';
-  const oppEk = s === 'L' ? 'engR' : 'engL';
-  const adjWing = s === 'L' ? 'wingL' : 'wingR';
+  const engCnt = getPlayerEngineCount(P);
+  const singleEng = engCnt <= 1;
+  const s = resolveEngineSlotArg(P, side) || 'L';
+  const ek = engSlotToPartKey(s);
+  const isLeftSide = s === 'L' || (engCnt >= 3 && parseInt(s, 10) <= Math.floor(engCnt / 2));
+  const oppEk = engCnt >= 3 ? null : (s === 'L' ? 'engR' : 'engL');
+  const adjWing = isLeftSide ? 'wingL' : 'wingR';
   if (!P.engExploded) P.engExploded = { L: false, R: false };
   if (!P.engFuelCut) P.engFuelCut = { L: false, R: false };
   if (!P.engSpoolT) P.engSpoolT = { L: 0, R: 0 };
@@ -7660,6 +7784,7 @@ function triggerUncontainedEngineExplosion(W, P, side) {
   } else {
     P.engExploded[s] = true;
     if (sys[ek]) { sys[ek].dmg = sys[ek].max; sys[ek].ratio = 1; sys[ek].sev = 1; sys[ek].dead = true; }
+    syncMultiEngineAggregates(P);
   }
 
   // 비격납 엔진 폭발(Uncontained Failure): 인접 부위 고정 폭압 피해 (이미 손상된 기체는 즉사 가능)
@@ -7669,7 +7794,7 @@ function triggerUncontainedEngineExplosion(W, P, side) {
   if (sys.fuselage && !sys.fuselage.dead) addSubsysDmg(W, P, 'fuselage', sys.fuselage.max * bl.fuselageRatio);
   if (sys[adjWing] && !sys[adjWing].dead) addSubsysDmg(W, P, adjWing, sys[adjWing].max * bl.wingRatio);
   if (sys.computer && !sys.computer.dead) addSubsysDmg(W, P, 'computer', sys.computer.max * bl.computerRatio);
-  if (!singleEng && sys[oppEk] && !sys[oppEk].dead) addSubsysDmg(W, P, oppEk, sys[oppEk].max * bl.oppEngRatio);
+  if (!singleEng && oppEk && sys[oppEk] && !sys[oppEk].dead) addSubsysDmg(W, P, oppEk, sys[oppEk].max * bl.oppEngRatio);
   if (P.ac && P.ac.key === 'adf11f' && P.ravenCoreDetached) return;
   const inopL = !!(sys.engL.dead || (P.engExtinguished && P.engExtinguished.L) || P.engExploded.L);
   const inopR = !!(sys.engR.dead || (P.engExtinguished && P.engExtinguished.R) || P.engExploded.R);
@@ -7678,12 +7803,12 @@ function triggerUncontainedEngineExplosion(W, P, side) {
   // 폭발 충격(자세 요동) 및 3D 폭발 화구 FX
   if (P.w) {
     P.w[0] += rsym(0.55);
-    P.w[1] += (s === 'L' ? -0.45 : 0.45);
-    P.w[2] += (s === 'L' ? 0.65 : -0.65);
+    P.w[1] += (isLeftSide ? -0.45 : 0.45);
+    P.w[2] += (isLeftSide ? 0.65 : -0.65);
   }
   if (W && W.fx && P.pos) {
     const rVec = P.r || [1, 0, 0], uVec = P.u || [0, 1, 0], fVec = P.f || [0, 0, 1];
-    const lx = singleEng ? 0 : (s === 'L' ? -1.25 : 1.25);
+    const lx = singleEng ? 0 : (isLeftSide ? -1.25 : 1.25);
     const fxPos = [
       P.pos[0] + rVec[0] * lx + uVec[0] * (-0.10) + fVec[0] * (-5.6),
       P.pos[1] + rVec[1] * lx + uVec[1] * (-0.10) + fVec[1] * (-5.6),
@@ -7692,7 +7817,7 @@ function triggerUncontainedEngineExplosion(W, P, side) {
     W.fx.push({ type: 'boom', pos: fxPos, t: 0, big: true });
   }
 
-  const label = singleEng ? '단발 엔진' : (s === 'L' ? '좌측 엔진(1번)' : '우측 엔진(2번)');
+  const label = getEngineSlotLabel(P, s);
   call(W, `💥 UNCONTAINED ENGINE FAILURE — ${label} 폭발!`, '#ff2211');
   msg(W, `치명적 사고! ${label} 재시동 중 비격납 터빈 폭발 발생! 엔진 영구 완파 및 동체·인접 주익에 심대한 폭압 피해!`, 5.5);
 
@@ -7710,9 +7835,10 @@ function triggerUncontainedEngineExplosion(W, P, side) {
 
 function togglePlayerEngineFuelCut(W, P, side, opts) {
   if (!P || !P.alive) return false;
-  const singleEng = typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P);
-  const s = singleEng ? 'L' : (side === 'R' ? 'R' : 'L');
-  const ek = s === 'L' ? 'engL' : 'engR';
+  const engCnt = getPlayerEngineCount(P);
+  const s = resolveEngineSlotArg(P, side);
+  if (!s) return false;
+  const ek = engSlotToPartKey(s);
   if (!P.engFuelCut) P.engFuelCut = { L: false, R: false };
   if (!P.engExtinguished) P.engExtinguished = { L: false, R: false };
   if (!P.engExploded) P.engExploded = { L: false, R: false };
@@ -7720,14 +7846,15 @@ function togglePlayerEngineFuelCut(W, P, side, opts) {
   if (!P.engThermalDmg) P.engThermalDmg = { L: null, R: null };
   if (!P.engSpoolT) P.engSpoolT = { L: 0, R: 0 };
   if (P.engExploded[s]) {
-    msg(W, '비격납 폭발로 완파된 엔진은 공중 재시동할 수 없습니다 (기지 수리 필요).', 3.0);
+    msg(W, `${getEngineSlotLabel(P, s)}: 비격납 폭발로 완파된 엔진은 공중 재시동할 수 없습니다 (기지 수리 필요).`, 3.0);
     return false;
   }
   if (P.engExtinguished[s]) {
-    msg(W, '소화기로 영구 정지된 엔진은 공중 재시동할 수 없습니다 (기지 수리 필요).', 3.0);
+    msg(W, `${getEngineSlotLabel(P, s)}: 소화기로 영구 정지된 엔진은 공중 재시동할 수 없습니다 (기지 수리 필요).`, 3.0);
     return false;
   }
-  const label = singleEng ? '단발 엔진' : (s === 'L' ? '좌측 엔진(1번)' : '우측 엔진(2번)');
+  const label = getEngineSlotLabel(P, s);
+  const cutHint = engCnt <= 1 ? '[Shift+1]' : (engCnt === 2 ? '[Shift+1/2]' : `[Shift+1~${engCnt}]`);
   P.engFuelCut[s] = !P.engFuelCut[s];
   if (P.engFuelCut[s]) {
     P.engSpoolT[s] = 0;
@@ -7756,7 +7883,7 @@ function togglePlayerEngineFuelCut(W, P, side, opts) {
       P.engSpoolT[s] = 0;
       igniteAircraftPart(W, P, ek, null, true);
       call(W, `🔥 ENGINE FIRE REIGNITED — ${label} 재시동 중 화재 재발!`, '#ff3318');
-      msg(W, `${label} 재시동 실패! 잔열에 연료가 점화되어 화재가 재발했습니다! 즉시 [Shift+F] 소화기 또는 [Shift+1/2] 연료 차단을 실행하세요!`, 5.0);
+      msg(W, `${label} 재시동 실패! 잔열에 연료가 점화되어 화재가 재발했습니다! 즉시 [Shift+F] 소화기 또는 ${cutHint} 연료 차단을 실행하세요!`, 5.0);
       P.lastEngRestartOutcome = { side: s, outcome: 'reignited', risk };
       return true;
     }
@@ -7819,16 +7946,17 @@ function stepAircraftFires(W, unit, dt, isPlayer) {
     f.t += dt;
     f.tickT -= dt;
 
-    const isEng = (partKey === 'engL' || partKey === 'engR');
+    const isEng = isEnginePartKey(partKey);
     const fuelCut = isEng && isEngineFuelCut(unit, partKey);
     const intensityMul = fuelCut ? 0.45 : 1.0;
-    const baseRate = AIR_FIRE_SPEC.partBurnRatioPerSec[partKey] || 0.02;
+    const burnSpecKey = (isEng && partKey !== 'engL' && partKey !== 'engR') ? 'engL' : partKey;
+    const baseRate = AIR_FIRE_SPEC.partBurnRatioPerSec[burnSpecKey] || 0.02;
 
     // 0) 엔진 화재 지속 시간 누적 (재시동 시 폭발·재발화 확률 및 열손상 후유증 산정 기준)
     if (isEng) {
       if (!unit.engFireSec) unit.engFireSec = { L: 0, R: 0 };
       const expMul = fuelCut ? ((AIR_FIRE_SPEC.fireExposureCutMul != null) ? AIR_FIRE_SPEC.fireExposureCutMul : 0.35) : 1.0;
-      const sideK = singleEng ? 'L' : (partKey === 'engL' ? 'L' : 'R');
+      const sideK = singleEng ? 'L' : engPartKeyToSlot(partKey);
       unit.engFireSec[sideK] = (unit.engFireSec[sideK] || 0) + dt * expMul;
     }
 
@@ -7839,7 +7967,10 @@ function stepAircraftFires(W, unit, dt, isPlayer) {
     }
 
     // 2) 인접 부위 화염/열 확산 피해
-    const adjs = (AIR_FIRE_SPEC.adjacentParts && AIR_FIRE_SPEC.adjacentParts[partKey]) || [];
+    const adjSpecKey = (isEng && partKey !== 'engL' && partKey !== 'engR')
+      ? (parseInt(partKey.slice(3), 10) <= Math.floor(getPlayerEngineCount(unit) / 2) ? 'engL' : 'engR')
+      : partKey;
+    const adjs = (AIR_FIRE_SPEC.adjacentParts && AIR_FIRE_SPEC.adjacentParts[adjSpecKey]) || [];
     for (const adjKey of adjs) {
       if (singleEng && adjKey === 'engR') continue;
       const apt = sys[adjKey];
