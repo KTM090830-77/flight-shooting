@@ -3691,7 +3691,11 @@
     if (mb.sdi)           earned.push({ icon: '🛰', title: '전략방위구상(SDI)', col: '#00f5ff', desc: '투하된 핵폭탄 자체를 공중에서 요격했다',                         stat: '핵탄두 직접 요격' });
     if (mb.giantSlayer)   earned.push({ icon: '🗡', title: '거조 파괴',         col: '#f59e0b', desc: 'BM-335 린드부름을 격추했다',                                     stat: 'LINDWURM 격추' });
     if (mb.grandReversal) earned.push({ icon: '🦅', title: '대역전',            col: '#ffd24a', desc: 'BM-335 린드부름 단일 소티로 적 기지 HP 60% 이상을 깎고 파괴했다', stat: 'LINDWURM 역전승' });
-    if (mb.denuke)        earned.push({ icon: '🕊', title: '비핵화',            col: '#38f2ff', desc: '핵폭격 시도 적기를 투하 전 격추했다',                             stat: '핵 타격 저지' });
+    if (mb.uad) {
+      earned.push({ icon: '☢', title: '일방확증파괴', col: '#ff4d8d', desc: '아군 선제 핵공격(데프콘 1) 이후 날아오는 적 보복 핵폭격기를 투하 전 격추했다', stat: '보복 핵 원천 차단' });
+    } else if (mb.denuke) {
+      earned.push({ icon: '🕊', title: '비핵화', col: '#38f2ff', desc: '핵폭격 시도 적기를 투하 전 격추했다', stat: '핵 타격 저지' });
+    }
     if (mb.unsaturated)   earned.push({ icon: '⛈', title: '불포화 공격',       col: '#a78bfa', desc: '10초 이내에 3기 이상의 목표를 격추했다',                          stat: '10초 내 3+ 격추' });
     if (mb.clutch)        earned.push({ icon: '⏱', title: '클러치',            col: '#fb7185', desc: '1km 이내로 접근한 물체를 요격했다',                               stat: '1km 이내 근접 요격' });
     if (mb.goalkeeper)    earned.push({ icon: '🧤', title: '골키퍼',            col: '#4df0c0', desc: 'CIWS를 사용해 접근 목표를 요격했다',                              stat: 'CIWS 요격 성공' });

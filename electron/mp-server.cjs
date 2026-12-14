@@ -1397,6 +1397,9 @@ function createMultiplayerEngine(engineOpts = {}) {
       if (victim && victim.aircraft === NUKE_KEY && !victim.nukeDropped && killer.team !== victim.team) {
         killer.badges = killer.badges || {};
         killer.badges.denuke = true;
+        if (m.firstNukeTeam === killer.team && !m.retaliationNukeDone) {
+          killer.badges.uad = true;
+        }
       }
       if (victim && victim.aircraft === LINDWURM_KEY && killer.team !== victim.team) {
         killer.badges = killer.badges || {};
@@ -2961,6 +2964,9 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (msg.victimAircraft === NUKE_KEY && !msg.nukeDropped) {
             peer.badges = peer.badges || {};
             peer.badges.denuke = true;
+            if (room.match && room.match.firstNukeTeam === peer.team && !room.match.retaliationNukeDone) {
+              peer.badges.uad = true;
+            }
           }
           if (msg.victimAircraft === LINDWURM_KEY) {
             peer.badges = peer.badges || {};
