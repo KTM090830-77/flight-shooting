@@ -1133,6 +1133,8 @@ function createMultiplayerEngine(engineOpts = {}) {
       conquest: isConquest ? createCapitalConquestState(room.rules.baseMaxHp || 12000, conquestMapId, escortReinforceSec) : null,
       winner: null,
       winReason: '',
+      firstNukeTeam: null,
+      retaliationNukeDone: false,
       seenEventIds: new Set(),
       eventOrder: [],
       seed: crypto.randomInt(1000, 999999),
@@ -1167,6 +1169,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       p.a2aStreak = 0;
       p.nukeReady = false;
       p.nukeDropped = false;
+      p.lindwurmSortieBaseDmg = 0;
       p.badges = {};
       p.telemetry = null;
       p.pendingAircraft = null;
@@ -1352,6 +1355,7 @@ function createMultiplayerEngine(engineOpts = {}) {
 
     // Reset current unbroken A2A streak on death, but preserve nukeReady until actually deployed!
     victim.a2aStreak = 0;
+    victim.lindwurmSortieBaseDmg = 0;
     if (room.rules.mode === 'CAPITAL_CONQUEST') {
       releaseEmergencySlotsForPeer(room, victim.id);
       // Revert back to locked base aircraft & loadout if shot down in an emergency bomber, Lindwurm, or nuke jet
@@ -1694,6 +1698,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           p.hpMax = clamp(p.pendingHpMax || 180, 120, 450);
           p.nukeReady = false;
       p.nukeDropped = false;
+      p.lindwurmSortieBaseDmg = 0;
       p.badges = {};
       p.telemetry = null;
           p.a2aStreak = 0;
@@ -2829,17 +2834,31 @@ function createMultiplayerEngine(engineOpts = {}) {
             peer.nukeDropped = true;
             peer.badges = peer.badges || {};
             peer.badges.doomsday = true;
+            if (!room.match.firstNukeTeam) {
+              room.match.firstNukeTeam = peer.team;
+              peer.badges.defcon1 = true;
+            } else if (room.match.firstNukeTeam !== peer.team && !room.match.retaliationNukeDone) {
+              room.match.retaliationNukeDone = true;
+              peer.badges.mad = true;
+            }
           } else {
             const raw = clamp(msg.dmg || 0, 1, 1800);
             const asmMul = asmBonus ? (1.15 + Math.max(0, asmGates - 1) * 0.10) : 1.0; // 1.15x ~ 1.55x
             effectiveDmg = Math.max(1, Math.round(raw * prof.groundMul * asmMul));
           }
 
+          const actualBaseDmg = Math.min(base.hp, effectiveDmg);
           base.hp = Math.max(0, base.hp - effectiveDmg);
+          if (peer.aircraft === LINDWURM_KEY) {
+            peer.lindwurmSortieBaseDmg = (peer.lindwurmSortieBaseDmg || 0) + actualBaseDmg;
+          }
           if (base.hp <= 0 && !room.match.baseFinisherId) {
             room.match.baseFinisherId = peer.id;
             peer.badges = peer.badges || {};
             peer.badges.lastStrike = true;
+            if (peer.aircraft === LINDWURM_KEY && (peer.lindwurmSortieBaseDmg || 0) >= base.hpMax * 0.60) {
+              peer.badges.grandReversal = true;
+            }
           }
           peer.baseDmg = (peer.baseDmg || 0) + effectiveDmg;
           peer.score = (peer.score || 0) + Math.max(2, Math.round(effectiveDmg * 0.25));
