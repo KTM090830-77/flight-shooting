@@ -7577,7 +7577,8 @@ function applyAirSubsystemHit(W, a, amt, src, cred, atkPos, atkVel) {
   }
 
   updateAirSubsysState(a);
-  const isRavenAir = !!(ac && ac.key === 'adf11f');
+  const airAcSpec = (typeof resolveAirAcSpec === 'function') ? resolveAirAcSpec(a) : (a && a.ac);
+  const isRavenAir = !!((airAcSpec && airAcSpec.key === 'adf11f') || (a && (a.model === 'adf11f' || a.ace === 'adf11f')));
   const coreRem = isRavenAir ? (1 - sys.fuselage.ratio) : Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
   a.hp = Math.max(1, Math.round((a.hpMax || baseHp) * coreRem));
 
