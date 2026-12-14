@@ -1155,11 +1155,11 @@ bpLoad();
   if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
     TECH_TREE_AIRCRAFT.f15smtd = {
       key: 'f15smtd',
-      nation: 'usa',
+      nation: 'bp',
       gen: '4.5',
       genIdx: 2,
-      col: 2,
-      row: 4,
+      col: 0,
+      row: 0,
       cost: 0,
       prereq: [],
       bpSeasonId: 's1_sky_dominion',
@@ -1168,11 +1168,11 @@ bpLoad();
     };
     TECH_TREE_AIRCRAFT.xfa27 = {
       key: 'xfa27',
-      nation: 'boss',
+      nation: 'bp',
       gen: '6',
       genIdx: 4,
-      col: 4,
-      row: 4,
+      col: 1,
+      row: 0,
       cost: 0,
       prereq: [],
       bpSeasonId: 's1_sky_dominion',
@@ -1181,11 +1181,11 @@ bpLoad();
     };
     TECH_TREE_AIRCRAFT.f16xl = {
       key: 'f16xl',
-      nation: 'usa',
+      nation: 'bp',
       gen: '4.5',
       genIdx: 2,
-      col: 3,
-      row: 4,
+      col: 0,
+      row: 1,
       cost: 0,
       prereq: [],
       bpSeasonId: 's2_crimson_horizon',
@@ -1194,11 +1194,11 @@ bpLoad();
     };
     TECH_TREE_AIRCRAFT.adf01 = {
       key: 'adf01',
-      nation: 'boss',
+      nation: 'bp',
       gen: '6',
       genIdx: 4,
-      col: 5,
-      row: 4,
+      col: 1,
+      row: 1,
       cost: 0,
       prereq: [],
       bpSeasonId: 's2_crimson_horizon',

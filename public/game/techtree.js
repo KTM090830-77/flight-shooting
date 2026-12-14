@@ -538,7 +538,9 @@
     const isCombined = node.combinedCost > 0;
     const isAuto7g = Array.isArray(node.autoUnlockReqs) && node.autoUnlockReqs.length > 0;
     if (unlocked) {
-      statusHtml = `<span class="tt-node-status tt-st-open">${node.starter ? '기본 해금' : isAuto7g ? '★ 7G 자동 해금' : node.bossKey ? '★ 보스 해금' : isCombined ? '★ 합산 해금' : '● 해금됨'}</span>`;
+      statusHtml = `<span class="tt-node-status tt-st-open">${node.starter ? '기본 해금' : node.bpTierReq ? `🎖 BP T${node.bpTierReq} 해금` : isAuto7g ? '★ 7G 자동 해금' : node.bossKey ? '★ 보스 해금' : isCombined ? '★ 합산 해금' : '● 해금됨'}</span>`;
+    } else if (node.bpTierReq) {
+      statusHtml = `<span class="tt-node-status tt-st-lock" style="color:#facc15;">🔒 BP T${node.bpTierReq}</span>`;
     } else if (isAuto7g) {
       const prog = typeof getAutoUnlockProgress === 'function' ? getAutoUnlockProgress(node.key) : { ownedCount: 0, total: node.autoUnlockReqs.length };
       statusHtml = `<span class="tt-node-status tt-st-lock" style="color:#38f2ff;">🔒 6G ${prog.ownedCount}/${prog.total}</span>`;
@@ -592,6 +594,52 @@
   }
 
   function renderTreeGraph(nationId, currentHangarKey) {
+    if (nationId === 'bp') {
+      const bpNodes = Object.values(TECH_TREE_AIRCRAFT).filter((n) => n && (n.nation === 'bp' || !!n.bpTierReq));
+      const tgt = TECH_TREE_STATE.bossKpTarget || 'usa';
+      const _regNatIds = (typeof REGULAR_NATIONS !== 'undefined' && Array.isArray(REGULAR_NATIONS)) ? REGULAR_NATIONS : ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
+      const natBtns = _regNatIds.map((nid) => {
+        const nm = TECH_TREE_NATIONS.find((n) => n.id === nid);
+        return `<button class="tt-mini-btn ${tgt === nid ? 'active' : ''}" data-tt-boss-target="${nid}">${nm.flag} ${nm.name}</button>`;
+      }).join('');
+
+      // 시즌별 자동 그룹화 (향후 시즌 추가 시에도 자동 반영)
+      const bySeason = new Map();
+      for (const n of bpNodes) {
+        const sid = n.bpSeasonId || 'other';
+        if (!bySeason.has(sid)) bySeason.set(sid, []);
+        bySeason.get(sid).push(n);
+      }
+      const seasonStrips = [];
+      for (const [sid, list] of bySeason.entries()) {
+        list.sort((a, b) => (a.bpTierReq || 0) - (b.bpTierReq || 0));
+        const sMeta = (typeof BP_SEASONS !== 'undefined' && BP_SEASONS[sid]) ? BP_SEASONS[sid] : null;
+        const sTitle = sMeta
+          ? `🎖 ${sMeta.code || ''} · ${sMeta.name || sid}${sMeta.subtitle ? ` (${sMeta.subtitle})` : ''}`
+          : `🎖 배틀패스 (${sid})`;
+        const curTier = (typeof bpGetSeasonTier === 'function') ? bpGetSeasonTier(sid) : 0;
+        const maxTier = (sMeta && sMeta.maxTier) || 30;
+        const openCnt = list.filter((n) => isTreeAircraftUnlocked(n.key)).length;
+        seasonStrips.push(`
+          <div class="tt-boss-strip" style="border-color:rgba(250,204,21,0.38); background:linear-gradient(135deg,rgba(32,26,10,0.58),rgba(14,22,30,0.68));">
+            <div class="tt-sec-hdr">
+              <span style="color:#facc15;">${escHtml(sTitle)} · 현재 TIER ${curTier}/${maxTier}</span>
+              <span style="color:${openCnt === list.length ? '#54f0a0' : '#facc15'};">${openCnt} / ${list.length} UNLOCKED</span>
+            </div>
+            <div class="tt-boss-row">${list.map((n) => renderAcCard(n, currentHangarKey, true)).join('')}</div>
+          </div>
+        `);
+      }
+
+      return `
+        <div class="tt-boss-target-bar">
+          <span>🎖 배틀패스 기체 출격 시 획득 KP 적립 대상 국가:</span>
+          ${natBtns}
+        </div>
+        ${seasonStrips.join('')}
+      `;
+    }
+
     if (nationId === 'boss') {
       const adf11fNode = TECH_TREE_AIRCRAFT.adf11f;
       const x02sNode = TECH_TREE_AIRCRAFT.x02s;
@@ -793,6 +841,12 @@
   }
 
   function renderWeaponList(nationId) {
+    if (nationId === 'bp') {
+      return `<div style="padding:18px 4px; color:#d8d0a8; font-size:12px; line-height:1.6;">
+        배틀패스(BP) 전용 기체는 각 시즌 목표 티어 달성 시 영구 해금되며, 국가별 정규 테크트리와 분리되어 관리됩니다.<br><br>
+        현실 실험기(F-15S/MTD, F-16XL 등)와 가상 슈퍼플레인(XFA-27, ADF-01 등) 모두 해금 즉시 전용 무장(QAAM, Darkfire BVRAAM, ZOI-TLS, FAEB 등)을 제한 없이 운용할 수 있습니다.
+      </div>`;
+    }
     const list = TECH_TREE_WEAPONS[nationId] || [];
     if (!list.length) {
       return `<div style="padding:18px 4px; color:#7fa098; font-size:12px; line-height:1.6;">

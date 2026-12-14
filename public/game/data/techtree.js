@@ -26,6 +26,7 @@ const TECH_TREE_NATIONS = [
   { id: 'chn',  flag: '🇨🇳', name: '중국',      short: 'CHN',     starter: 'j7e',      accent: '#f2b84b' },
   { id: 'jpn',  flag: '🇯🇵', name: '일본',      short: 'JPN',     starter: 'f4ej_kai', accent: '#f472b6' },
   { id: 'boss', flag: '★',   name: '보스 해금', short: 'SPECIAL', starter: null,       accent: '#ff5a5a' },
+  { id: 'bp',   flag: '🎖',  name: 'BP 기체',   short: 'BP',      starter: null,       accent: '#facc15' },
 ];
 
 // 국가별 고유 교리 패시브 (테크트리 UI 표시 + 비행·레이더·DL·무장·재보급 실전 반영)
@@ -84,6 +85,14 @@ const NATION_DOCTRINES = {
     dlRangeMul: 1.20, radarRangeMul: 1.04, fuelBurnMul: 1.0,
     irLockMul: 1.05, aoaTurnMul: 1.0, hullMul: 1.0, resupplySpeedMul: 1.0,
     a2gDmgMul: 1.0, antiShipDmgMul: 1.0, ewPowerMul: 1.12, cmEffMul: 1.0,
+    bvrSpeedMul: 1.0, fuelCapMul: 1.0, accelMul: 1.0,
+  },
+  bp: {
+    name: '배틀패스 시험비행대 교리',
+    summary: 'DL 거리 +20% · EW/ESM 효율 +10% · 레이더 탐지 +5%',
+    dlRangeMul: 1.20, radarRangeMul: 1.05, fuelBurnMul: 1.0,
+    irLockMul: 1.04, aoaTurnMul: 1.0, hullMul: 1.0, resupplySpeedMul: 1.0,
+    a2gDmgMul: 1.0, antiShipDmgMul: 1.0, ewPowerMul: 1.10, cmEffMul: 1.0,
     bvrSpeedMul: 1.0, fuelCapMul: 1.0, accelMul: 1.0,
   },
 };
