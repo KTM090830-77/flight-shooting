@@ -3511,6 +3511,14 @@
     ];
 
     const earned = [];
+    // 클러치·마일스톤 4종 뱃지 (횟수 비교 없이 달성자 전원/최초·최후 달성자에게 직접 지급)
+    const myBoardRow = board.find((r) => r.id === myPeerId);
+    const mb = (myBoardRow && myBoardRow.badges) || {};
+    if (mb.doomsday)   earned.push({ icon: '☢', title: '파멸의 날',   col: '#ff3b3b', desc: '핵폭격을 성공했다',                                stat: '핵 투하 성공' });
+    if (mb.denuke)     earned.push({ icon: '🕊', title: '비핵화',      col: '#38f2ff', desc: '핵폭격 시도 적기를 투하 전 격추했다',              stat: '핵 타격 저지' });
+    if (mb.firstBlood) earned.push({ icon: '⚡', title: '선제 타격',   col: '#ffd24a', desc: '매치에서 최초로 적을 격추했다',                    stat: 'FIRST BLOOD' });
+    if (mb.lastStrike) earned.push({ icon: '🏛', title: '최후의 일격', col: '#ff9f43', desc: '적 기지를 마지막으로 타격하여 파괴했다',           stat: '기지 파괴 막타' });
+
     for (const d of defs) {
       const elig = d.eligible ? rows.filter(d.eligible) : rows;
       if (!elig.includes(me)) continue;

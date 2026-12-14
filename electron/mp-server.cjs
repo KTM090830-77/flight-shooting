@@ -1166,6 +1166,9 @@ function createMultiplayerEngine(engineOpts = {}) {
       p.baseDmg = 0;
       p.a2aStreak = 0;
       p.nukeReady = false;
+      p.nukeDropped = false;
+      p.badges = {};
+      p.telemetry = null;
       p.pendingAircraft = null;
       p.pendingHpMax = null;
       p.pendingPresetIdx = null;
@@ -1249,6 +1252,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           capPts: Math.round(p.capPts),
           baseDmg: Math.round(p.baseDmg || 0),
           telemetry: p.telemetry || null,
+          badges: p.badges || {},
         }))
         .sort((a, b) => b.score - a.score || b.kills - a.kills),
     });
@@ -1381,6 +1385,15 @@ function createMultiplayerEngine(engineOpts = {}) {
         m.scores[killer.team] = (m.scores[killer.team] || 0) + 1;
       }
       awardAirToAirKillStreak(room, killer);
+      if (!m.firstBloodId) {
+        m.firstBloodId = killer.id;
+        killer.badges = killer.badges || {};
+        killer.badges.firstBlood = true;
+      }
+      if (victim && victim.aircraft === NUKE_KEY && !victim.nukeDropped && killer.team !== victim.team) {
+        killer.badges = killer.badges || {};
+        killer.badges.denuke = true;
+      }
       if (mode === 'CAPITAL_CONQUEST' && victimWasAsm && killer.team !== victim.team) {
         killer.score = (killer.score || 0) + 150;
         broadcastRoom(room, {
@@ -1680,6 +1693,9 @@ function createMultiplayerEngine(engineOpts = {}) {
           p.gen = resolveAircraftGen(NUKE_KEY, 5.0);
           p.hpMax = clamp(p.pendingHpMax || 180, 120, 450);
           p.nukeReady = false;
+      p.nukeDropped = false;
+      p.badges = {};
+      p.telemetry = null;
           p.a2aStreak = 0;
           p.bypassGenBalance = true;
           respawnedAsSpecial = true;
@@ -2810,6 +2826,9 @@ function createMultiplayerEngine(engineOpts = {}) {
           let effectiveDmg;
           if (prof.isNukeStrike) {
             effectiveDmg = Math.round(base.hpMax * prof.nukeHpFrac);
+            peer.nukeDropped = true;
+            peer.badges = peer.badges || {};
+            peer.badges.doomsday = true;
           } else {
             const raw = clamp(msg.dmg || 0, 1, 1800);
             const asmMul = asmBonus ? (1.15 + Math.max(0, asmGates - 1) * 0.10) : 1.0; // 1.15x ~ 1.55x
@@ -2817,6 +2836,11 @@ function createMultiplayerEngine(engineOpts = {}) {
           }
 
           base.hp = Math.max(0, base.hp - effectiveDmg);
+          if (base.hp <= 0 && !room.match.baseFinisherId) {
+            room.match.baseFinisherId = peer.id;
+            peer.badges = peer.badges || {};
+            peer.badges.lastStrike = true;
+          }
           peer.baseDmg = (peer.baseDmg || 0) + effectiveDmg;
           peer.score = (peer.score || 0) + Math.max(2, Math.round(effectiveDmg * 0.25));
 
@@ -2882,6 +2906,15 @@ function createMultiplayerEngine(engineOpts = {}) {
             }
           }
           awardAirToAirKillStreak(room, peer);
+          if (room.match && !room.match.firstBloodId) {
+            room.match.firstBloodId = peer.id;
+            peer.badges = peer.badges || {};
+            peer.badges.firstBlood = true;
+          }
+          if (msg.victimAircraft === NUKE_KEY && !msg.nukeDropped) {
+            peer.badges = peer.badges || {};
+            peer.badges.denuke = true;
+          }
           broadcastRoom(room, {
             type: 'player:killed',
             roomId: room.id,
