@@ -2235,6 +2235,10 @@
         if (typeof msg === 'function') msg(W, 'AWACS가 고가치 목표(HVT)를 지정했습니다! 30초 내 격추 시 보너스 포인트 지급!', 3.8);
       }
     } else if (ev.skill === 'RESUPPLY') {
+      if (sameTeam && W.mpIsAwacs && typeof window.mpRecordTelemetryEvent === 'function') {
+        const allyCnt = 1 + (W.allies ? W.allies.filter((a) => a && a.alive).length : 0) + (W.mpPeers ? Array.from(W.mpPeers.values()).filter((r) => r && r.alive && !r.hostile).length : 0);
+        window.mpRecordTelemetryEvent('awacsResupply', Math.max(8, allyCnt * 10));
+      }
       if (sameTeam && P && P.alive) {
         refillAllPlayerWeapons(W, P);
         if (typeof call === 'function') call(W, '📦 AWACS 긴급 무장 재보급 — 전 아군 무장 100% 복구!', '#54f0a0');
@@ -3237,6 +3241,18 @@
         dfmCounters: 0,
         gunDmg: 0,
         baseAaIntercepts: 0,
+        minMslKillDistM: 0,
+        maxMslKillDistM: 0,
+        fcsBreaks: 0,
+        wingBreaks: 0,
+        firesCaused: 0,
+        engineBreaks: 0,
+        fuelLeakedLb: 0,
+        shotsFired: 0,
+        shotsHit: 0,
+        silentFlightSec: 0,
+        awacsResupplied: 0,
+        awacsEsmSec: 0,
         _prevHp: null,
         _trackedThreatMsls: new Set(),
         _lastSyncT: 0,
@@ -3256,6 +3272,15 @@
     else if (kind === 'baseDmg') tel.baseDmg += v;
     else if (kind === 'baseAaIntercept') tel.baseAaIntercepts += v;
     else if (kind === 'dfmCounter') tel.dfmCounters += v;
+    else if (kind === 'fcsBreak') tel.fcsBreaks += v;
+    else if (kind === 'wingBreak') tel.wingBreaks += v;
+    else if (kind === 'engBreak') tel.engineBreaks += v;
+    else if (kind === 'fireCaused') tel.firesCaused += v;
+    else if (kind === 'awacsResupply') tel.awacsResupplied += v;
+    else if (kind === 'mslKillDist' && v > 0) {
+      if (!tel.minMslKillDistM || v < tel.minMslKillDistM) tel.minMslKillDistM = v;
+      if (v > tel.maxMslKillDistM) tel.maxMslKillDistM = v;
+    }
   };
 
   function stepMpTelemetry(W, dt, now) {
@@ -3273,6 +3298,43 @@
       const aStall = (P.ac && P.ac.aStall) || (24 * D2R);
       if (P.stalled || Math.abs(P.aoa || 0) > aStall) {
         tel.stallSec += dt;
+      }
+
+      // 전파 침묵(EMCON / IRST / EOTS / 레이더 OFF) 비행 시간 누적
+      const radarSilent = !!(
+        (P.radar && (P.radar.mode === 'OFF' || P.radar.emcon)) ||
+        P.emcon || P.irstMode || P.eotsMode || P.radarOff
+      );
+      if (radarSilent) tel.silentFlightSec += dt;
+
+      // 자신 기체 연료 누출량(lb) 누적
+      if (P.subsys && P.subsys.fuelTank && P.subsys.fuelTank.sev > 0.05 && (P.fuel || 0) > 0) {
+        tel.fuelLeakedLb += P.subsys.fuelTank.sev * 22 * dt;
+      }
+
+      // 전체 무장 발사 수 / 명중 수 (W.stats 연동)
+      if (W.stats) {
+        const sf = W.stats.shotsFired || {};
+        const ht = W.stats.hits || {};
+        const sumObj = (o) => Object.values(o).reduce((acc, x) => acc + (Number(x) || 0), 0);
+        tel.shotsFired = Math.max(tel.shotsFired, sumObj(sf));
+        tel.shotsHit = Math.max(tel.shotsHit, sumObj(ht));
+      }
+
+      // AWACS 저고도 급강하 ESM 실질 아군 지원 시간 누적
+      if (W.mpIsAwacs && W.mpAwacs) {
+        const myAw = W.mpAwacs[W.mpTeam || 'BLUE'];
+        if (myAw && myAw.deployed && myAw.alive) {
+          const awPos = myAw.pos || P.pos;
+          for (const al of (W.allies || [])) {
+            if (al && al.alive && V.dist(awPos, al.pos) <= 55000) tel.awacsEsmSec += dt;
+          }
+          if (W.mpPeers) {
+            for (const r of W.mpPeers.values()) {
+              if (r && r.alive && !r.hostile && V.dist(awPos, r.pos) <= 55000) tel.awacsEsmSec += dt;
+            }
+          }
+        }
       }
 
       // 피탄 피해 누적
@@ -3363,6 +3425,19 @@
         dfmCounters: tel.dfmCounters,
         gunDmg: Math.round(tel.gunDmg),
         baseAaIntercepts: tel.baseAaIntercepts,
+        minMslKillDistM: Math.round(tel.minMslKillDistM || 0),
+        maxMslKillDistM: Math.round(tel.maxMslKillDistM || 0),
+        fcsBreaks: tel.fcsBreaks,
+        wingBreaks: tel.wingBreaks,
+        firesCaused: tel.firesCaused,
+        engineBreaks: tel.engineBreaks,
+        fuelLeakedLb: Math.round(tel.fuelLeakedLb || 0),
+        shotsFired: tel.shotsFired,
+        shotsHit: tel.shotsHit,
+        silentFlightSec: +tel.silentFlightSec.toFixed(1),
+        awacsResupplied: tel.awacsResupplied,
+        awacsEsmSec: +tel.awacsEsmSec.toFixed(1),
+        isAwacs: !!W.mpIsAwacs,
       });
     }
   }
@@ -3389,6 +3464,19 @@
         dfmCounters: t.dfmCounters || 0,
         gunDmg: t.gunDmg || 0,
         baseAaIntercepts: t.baseAaIntercepts || 0,
+        minMslKillDistM: t.minMslKillDistM || 0,
+        maxMslKillDistM: t.maxMslKillDistM || 0,
+        fcsBreaks: t.fcsBreaks || 0,
+        wingBreaks: t.wingBreaks || 0,
+        firesCaused: t.firesCaused || 0,
+        engineBreaks: t.engineBreaks || 0,
+        fuelLeakedLb: t.fuelLeakedLb || 0,
+        shotsFired: t.shotsFired || 0,
+        shotsHit: t.shotsHit || 0,
+        hitRatePct: (t.shotsFired || 0) > 0 ? Math.min(100, ((t.shotsHit || 0) / t.shotsFired) * 100) : 0,
+        silentFlightSec: t.silentFlightSec || 0,
+        isAwacs: !!(r.isAwacs || t.isAwacs || (isMe && MP_STATE.isAwacs)),
+        awacsCmdScore: ((t.awacsResupplied || 0) + (t.awacsEsmSec || 0)) / Math.max(1, r.deaths || 0),
       };
     });
     const me = rows.find((r) => r.id === myPeerId);
@@ -3409,6 +3497,17 @@
       { id: 'counter',   icon: '🔥', title: '반격의 달인',  col: '#f472b6', desc: 'DFM 반격 기동을 가장 많이 성공했다',       mode: 'max', min: 1,  get: (r) => r.dfmCounters,      fmt: (v) => `${v}회 성공` },
       { id: 'gunsling',  icon: '🔫', title: '건슬링어',     col: '#fbbf24', desc: '기총 화력으로 가장 많은 피해를 입혔다',    mode: 'max', min: 20, get: (r) => r.gunDmg,           fmt: (v) => `기총 ${Math.round(v)} 피해` },
       { id: 'shield',    icon: '🛡', title: '강철 방패',    col: '#38bdf8', desc: 'AWACS 기지 대공으로 최다 요격했다',        mode: 'max', min: 1,  get: (r) => r.baseAaIntercepts, fmt: (v) => `${v}기 요격` },
+      { id: 'shotgun',   icon: '💥', title: '산탄사수',     col: '#fb923c', desc: '매치 내 최단거리 미사일 격추',             mode: 'min', min: 1,  eligible: (r) => r.minMslKillDistM > 0, get: (r) => r.minMslKillDistM, fmt: (v) => `${Math.round(v).toLocaleString()}m` },
+      { id: 'sniper',    icon: '🎯', title: '스나이퍼',     col: '#38bdf8', desc: '매치 내 최장거리 미사일 격추',             mode: 'max', min: 1,  eligible: (r) => r.maxMslKillDistM > 0, get: (r) => r.maxMslKillDistM, fmt: (v) => `${(v / 1000).toFixed(1)}km` },
+      { id: 'luddite',   icon: '🖥', title: '러다이트',     col: '#a78bfa', desc: '적기의 FCS를 가장 많이 파괴했다',          mode: 'max', min: 1,  get: (r) => r.fcsBreaks,        fmt: (v) => `FCS ${v}기 파괴` },
+      { id: 'wingcut',   icon: '✂',  title: '주익 절단기',  col: '#f43f5e', desc: '적기의 주익을 가장 많이 파괴했다',         mode: 'max', min: 1,  get: (r) => r.wingBreaks,       fmt: (v) => `주익 ${v}기 절단` },
+      { id: 'pyro',      icon: '🔥', title: '방화광',       col: '#f97316', desc: '적기 화재를 가장 많이 유발했다',           mode: 'max', min: 1,  get: (r) => r.firesCaused,      fmt: (v) => `화재 ${v}회 유발` },
+      { id: 'engkill',   icon: '⚙',  title: '엔진 파괴자',  col: '#eab308', desc: '적기의 엔진을 가장 많이 파괴했다',         mode: 'max', min: 1,  get: (r) => r.engineBreaks,     fmt: (v) => `엔진 ${v}기 파괴` },
+      { id: 'fuelleak',  icon: '⛽', title: '연료 누출',    col: '#94a3b8', desc: '자신 기체에서 누출된 연료가 가장 많았다',  mode: 'max', min: 50, get: (r) => r.fuelLeakedLb,     fmt: (v) => `${Math.round(v).toLocaleString()} lb` },
+      { id: 'bullseye',  icon: '🏅', title: '백발백중',     col: '#4ade80', desc: '모든 무장의 총합 명중률이 가장 높았다',    mode: 'max', min: 1,  eligible: (r) => r.shotsFired >= 5, get: (r) => r.hitRatePct, fmt: (v) => `명중률 ${v.toFixed(1)}%` },
+      { id: 'spammer',   icon: '💣', title: '난사',         col: '#f59e0b', desc: '모든 무장 발사 수가 가장 높았다',          mode: 'max', min: 5,  get: (r) => r.shotsFired,       fmt: (v) => `총 ${v}발 발사` },
+      { id: 'silent',    icon: '🔇', title: '전파 침묵',    col: '#818cf8', desc: 'EMCON/IRST/EOTS 비행 시간이 가장 길었다', mode: 'max', min: 10, get: (r) => r.silentFlightSec,  fmt: (v) => `${v.toFixed(1)}초` },
+      { id: 'supreme',   icon: '👑', title: '최고 지휘관',  col: '#ffd24a', desc: 'AWACS 대결(재보급+저공ESM / 피격추) 1위', mode: 'max', min: 1,  eligible: (r) => r.isAwacs, get: (r) => r.awacsCmdScore, fmt: (v) => `지휘점수 ${v.toFixed(1)}` },
     ];
 
     const earned = [];

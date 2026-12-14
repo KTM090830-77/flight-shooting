@@ -2270,7 +2270,31 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
         amt *= armorMul;
       }
     }
+    const mpTrackSub = !!(W && W.isMultiplayer && !a.friendly && typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function' && ((cred && cred.by === 'player') || (!cred && a !== W.player)));
+    const prevS = (mpTrackSub && a.subsys) ? {
+      comp: !!(a.subsys.computer && a.subsys.computer.dead),
+      wL: !!(a.subsys.wingL && a.subsys.wingL.dead),
+      wR: !!(a.subsys.wingR && a.subsys.wingR.dead),
+      eL: !!(a.subsys.engL && a.subsys.engL.dead),
+      eR: !!(a.subsys.engR && a.subsys.engR.dead),
+      fires: Array.isArray(a.subsys.fires) ? a.subsys.fires.length : 0,
+    } : null;
+    const wasAliveSub = a.alive;
     applyAirSubsystemHit(W, a, amt, src, cred, atkPos, atkVel);
+    if (mpTrackSub && prevS && a.subsys) {
+      if (!prevS.comp && a.subsys.computer && a.subsys.computer.dead) window.mpRecordTelemetryEvent('fcsBreak', 1);
+      if (!prevS.wL && a.subsys.wingL && a.subsys.wingL.dead) window.mpRecordTelemetryEvent('wingBreak', 1);
+      if (!prevS.wR && a.subsys.wingR && a.subsys.wingR.dead) window.mpRecordTelemetryEvent('wingBreak', 1);
+      if (!prevS.eL && a.subsys.engL && a.subsys.engL.dead) window.mpRecordTelemetryEvent('engBreak', 1);
+      if (!prevS.eR && a.subsys.engR && a.subsys.engR.dead) window.mpRecordTelemetryEvent('engBreak', 1);
+      const curFires = Array.isArray(a.subsys.fires) ? a.subsys.fires.length : 0;
+      if (curFires > prevS.fires) window.mpRecordTelemetryEvent('fireCaused', curFires - prevS.fires);
+    }
+    if (mpTrackSub && wasAliveSub && !a.alive && W.player && W.player.pos && a.pos) {
+      const isMslKill = (cred && ['aim9', 'aim120', 'aim7', 'msl', 'admm', 'mpbm'].includes(cred.type))
+        || /AIM-|R-\d|PL-\d|MICA|IRIS|Meteor|AAM-|Magic|Super 530|Darkfire|QAAM|ADMM|MPBM/i.test(String(src || ''));
+      if (isMslKill) window.mpRecordTelemetryEvent('mslKillDist', V.dist(W.player.pos, a.pos));
+    }
     return;
   }
   // 대형기 5방향 잔해 피탄각 배제용 입사 방향(표적 -> 공격원) 기록

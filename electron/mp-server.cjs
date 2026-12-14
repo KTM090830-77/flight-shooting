@@ -3272,6 +3272,19 @@ function createMultiplayerEngine(engineOpts = {}) {
             dfmCounters: Math.max(0, Math.round(n(msg.dfmCounters, 999))),
             gunDmg: Math.max(0, Math.round(n(msg.gunDmg, 999999))),
             baseAaIntercepts: Math.max(0, Math.round(n(msg.baseAaIntercepts, 999))),
+            minMslKillDistM: Math.max(0, Math.round(n(msg.minMslKillDistM, 500000))),
+            maxMslKillDistM: Math.max(0, Math.round(n(msg.maxMslKillDistM, 500000))),
+            fcsBreaks: Math.max(0, Math.round(n(msg.fcsBreaks, 999))),
+            wingBreaks: Math.max(0, Math.round(n(msg.wingBreaks, 999))),
+            firesCaused: Math.max(0, Math.round(n(msg.firesCaused, 999))),
+            engineBreaks: Math.max(0, Math.round(n(msg.engineBreaks, 999))),
+            fuelLeakedLb: Math.max(0, Math.round(n(msg.fuelLeakedLb, 999999))),
+            shotsFired: Math.max(0, Math.round(n(msg.shotsFired, 99999))),
+            shotsHit: Math.max(0, Math.round(n(msg.shotsHit, 99999))),
+            silentFlightSec: Math.max(0, n(msg.silentFlightSec, 7200)),
+            awacsResupplied: Math.max(0, Math.round(n(msg.awacsResupplied, 9999))),
+            awacsEsmSec: Math.max(0, n(msg.awacsEsmSec, 36000)),
+            isAwacs: !!msg.isAwacs,
           };
           break;
         }
