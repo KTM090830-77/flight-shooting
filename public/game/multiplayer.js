@@ -15,7 +15,7 @@
     DOMINATION: { name: '공중 점령전 (A·B·C)',    short: 'DOMINATION', desc: '광역 공중 거점 점령(포인트 지급) · 우세 거점만큼 상대 티켓 감소 · 리스폰 티켓 필요', teamMode: true, maxCap: 8 },
   };
 
-  const EMERGENCY_BOMBERS = ['b1b', 'tu22', 'h6k', 'h20', 'pakda'];
+  const EMERGENCY_BOMBERS = ['b1b', 'b2a', 'tu22', 'h6k', 'h20', 'pakda'];
   const LINDWURM_KEY = 'bm335';
   const NUKE_KEY = 'f35c_nuke';
 

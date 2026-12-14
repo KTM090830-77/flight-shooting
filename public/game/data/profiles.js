@@ -4509,7 +4509,7 @@ const _origCanEquipDropTankExpansion = canEquipDropTank;
 
 canEquipDropTank = function(acOrKey, mission) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
-  if (k === 'b1b' || k === 'bm335') return false;
+  if (k === 'b1b' || k === 'b2a' || k === 'bm335') return false;
   return _origCanEquipDropTankExpansion(acOrKey, mission);
 };
 

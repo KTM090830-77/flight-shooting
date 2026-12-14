@@ -22,7 +22,7 @@ const DEFAULT_RULES = {
   baseMaxHp: 12000,      // CAPITAL_CONQUEST HQ HP per side
 };
 
-const EMERGENCY_BOMBERS = ['b1b', 'tu22', 'h6k', 'h20', 'pakda'];
+const EMERGENCY_BOMBERS = ['b1b', 'b2a', 'tu22', 'h6k', 'h20', 'pakda'];
 const LINDWURM_KEY = 'bm335';
 const NUKE_KEY = 'f35c_nuke';
 const NUKE_STREAK_REQ = 8;

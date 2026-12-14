@@ -99,19 +99,19 @@ function getNationDoctrine(acKeyOrNation) {
 
 const TECH_TREE_SWIMLANES = {
   usa: [
-    { id: 'usa_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#58c8ff' },
-    { id: 'usa_af_atk',  label: '공군 공격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 4, color: '#fb923c' },
-    { id: 'usa_nav_ftr', label: '함재 전투', icon: '⚓', service: 'NAVY', rowStart: 5, rowEnd: 6, color: '#38e8ff' },
-    { id: 'usa_nav_atk', label: '함재 공격', icon: '⚓', service: 'NAVY', rowStart: 7, rowEnd: 7, color: '#22d3ee' },
-    { id: 'usa_boss',    label: '보스 해금', icon: '★', service: 'BOSS', rowStart: 8, rowEnd: 8, color: '#ff6b6b' },
-    { id: 'usa_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 9, rowEnd: 9, color: '#d6c28b' },
+    { id: 'usa_af_ftr',  label: '공군 전투',     icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#58c8ff' },
+    { id: 'usa_af_atk',  label: '공군 공격·폭격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 4, color: '#fb923c' },
+    { id: 'usa_nav_ftr', label: '함재 전투',     icon: '⚓', service: 'NAVY', rowStart: 5, rowEnd: 6, color: '#38e8ff' },
+    { id: 'usa_nav_atk', label: '함재 공격',     icon: '⚓', service: 'NAVY', rowStart: 7, rowEnd: 7, color: '#22d3ee' },
+    { id: 'usa_classic', label: '클래식 1·2G',   icon: '★', service: 'AIR',  rowStart: 8, rowEnd: 8, color: '#d6c28b' },
+    { id: 'usa_boss',    label: '보스 해금',     icon: '★', service: 'BOSS', rowStart: 9, rowEnd: 9, color: '#ff6b6b' },
   ],
   rus: [
-    { id: 'rus_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#ff7b6b' },
-    { id: 'rus_af_atk',  label: '공군 공격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 3, color: '#fb923c' },
-    { id: 'rus_nav',     label: '해군 함재', icon: '⚓', service: 'NAVY', rowStart: 4, rowEnd: 4, color: '#38e8ff' },
-    { id: 'rus_boss',    label: '보스 해금', icon: '★', service: 'BOSS', rowStart: 5, rowEnd: 5, color: '#ff6b6b' },
-    { id: 'rus_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 6, rowEnd: 6, color: '#d6c28b' },
+    { id: 'rus_af_ftr',  label: '공군 전투',     icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#ff7b6b' },
+    { id: 'rus_af_atk',  label: '공군 공격·폭격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 3, color: '#fb923c' },
+    { id: 'rus_nav',     label: '해군 함재',     icon: '⚓', service: 'NAVY', rowStart: 4, rowEnd: 4, color: '#38e8ff' },
+    { id: 'rus_classic', label: '클래식 1·2G',   icon: '★', service: 'AIR',  rowStart: 5, rowEnd: 5, color: '#d6c28b' },
+    { id: 'rus_boss',    label: '보스 해금',     icon: '★', service: 'BOSS', rowStart: 6, rowEnd: 6, color: '#ff6b6b' },
   ],
   rok: [
     { id: 'rok_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#54f0a0' },
@@ -125,10 +125,10 @@ const TECH_TREE_SWIMLANES = {
     { id: 'eur_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 6, rowEnd: 6, color: '#d6c28b' },
   ],
   chn: [
-    { id: 'chn_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f2b84b' },
-    { id: 'chn_nav',     label: '해군 함재', icon: '⚓', service: 'NAVY', rowStart: 1, rowEnd: 1, color: '#38e8ff' },
-    { id: 'chn_af_atk',  label: '공군 공격·폭격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 3, color: '#fb923c' },
-    { id: 'chn_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 4, rowEnd: 4, color: '#d6c28b' },
+    { id: 'chn_af_ftr',  label: '공군 전투',     icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f2b84b' },
+    { id: 'chn_nav',     label: '해군 함재',     icon: '⚓', service: 'NAVY', rowStart: 1, rowEnd: 2, color: '#38e8ff' },
+    { id: 'chn_af_atk',  label: '공군 공격·폭격', icon: '✈', service: 'AIR',  rowStart: 3, rowEnd: 4, color: '#fb923c' },
+    { id: 'chn_classic', label: '클래식 1·2G',   icon: '★', service: 'AIR',  rowStart: 5, rowEnd: 5, color: '#d6c28b' },
   ],
   jpn: [
     { id: 'jpn_af_ftr',  label: '방공 제공', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f472b6' },
@@ -170,8 +170,8 @@ const TECH_TREE_AIRCRAFT = {
   a4m:       { key: 'a4m',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 7, cost: 0,   prereq: [],                  starter: true, role: '3세대 함재 공격' },
   a6e:       { key: 'a6e',       nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 7, cost: 20,  prereq: ['a4m'],             role: '전천후 함재 폭격' },
   ea18g:     { key: 'ea18g',     nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 7, cost: 40,  prereq: ['f18', 'a6e'],      prereqMode: 'ANY', baseAc: 'f18', role: '함재 전자전기' },
-  // [★ 보스] Row 8
-  f22:       { key: 'f22',       nation: 'usa', gen: '5',   genIdx: 3, col: 0, row: 8, cost: 0,   prereq: [], bossKey: 'f22', bossHint: '에이스 보스 F-22A 격추 시 해금', role: '5세대 보스 제공기' },
+  // [★ 보스] Row 9 (bossStripHtml 별도 렌더)
+  f22:       { key: 'f22',       nation: 'usa', gen: '5',   genIdx: 3, col: 0, row: 9, cost: 0,   prereq: [], bossKey: 'f22', bossHint: '에이스 보스 F-22A 격추 시 해금', role: '5세대 보스 제공기' },
 
   // 🇷🇺 USSR / Russia (20기: 공군전투 9 + 공군공격 5 + 해군함재 4 + 보스 2 · 무료 시작 3기)
   // [✈ 공군 전투] Row 0~1
@@ -197,9 +197,9 @@ const TECH_TREE_AIRCRAFT = {
   yak141:    { key: 'yak141',    nation: 'rus', gen: '4',   genIdx: 1, col: 1, row: 4, cost: 20,  prereq: ['yak38m'],          role: '초음속 함재 STOVL' },
   su33:      { key: 'su33',      nation: 'rus', gen: '4',   genIdx: 1, col: 2, row: 4, cost: 28,  prereq: ['yak141', 'su27'],  prereqMode: 'ANY', role: '함상 대형 제공기' },
   mig29kr:   { key: 'mig29kr',   nation: 'rus', gen: '4.5', genIdx: 2, col: 3, row: 4, cost: 38,  prereq: ['su33'],            role: '4.5세대 함재 다목적' },
-  // [★ 보스] Row 5
-  su35:      { key: 'su35',      nation: 'rus', gen: '4.5', genIdx: 2, col: 0, row: 5, cost: 0,   prereq: [], bossKey: 'su35', bossHint: '에이스 보스 Su-35S 격추 시 해금', role: '4.5++ 보스 제공기' },
-  su57:      { key: 'su57',      nation: 'rus', gen: '5',   genIdx: 3, col: 1, row: 5, cost: 0,   prereq: [], bossKey: 'su57', bossHint: '에이스 보스 Su-57 격추 시 해금', role: '5세대 보스 스텔스' },
+  // [★ 보스] Row 6 (bossStripHtml 별도 렌더)
+  su35:      { key: 'su35',      nation: 'rus', gen: '4.5', genIdx: 2, col: 0, row: 6, cost: 0,   prereq: [], bossKey: 'su35', bossHint: '에이스 보스 Su-35S 격추 시 해금', role: '4.5++ 보스 제공기' },
+  su57:      { key: 'su57',      nation: 'rus', gen: '5',   genIdx: 3, col: 1, row: 6, cost: 0,   prereq: [], bossKey: 'su57', bossHint: '에이스 보스 Su-57 격추 시 해금', role: '5세대 보스 스텔스' },
 
   // 🇰🇷 South Korea (8기: KF-16U 기준 국산 스텔스 라인 / F-15K 전폭 라인 2분기 · 무료 시작 1기 · 최단 5G 145 KP)
   kf5e:      { key: 'kf5e',      nation: 'rok', gen: '3',   genIdx: 0, col: 0, row: 0, cost: 0,  prereq: [],                  starter: true, role: '3세대 경량 기본기' },
@@ -249,18 +249,18 @@ const TECH_TREE_AIRCRAFT = {
   j16d:      { key: 'j16d',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 0, cost: 44,  prereq: ['j16'],                baseAc: 'j16', role: '4.5세대 광역 전자전기' },
   j20:       { key: 'j20',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 0, cost: 75,  prereq: ['j16', 'j15t', 'j16d'], prereqMode: 'ANY', role: '5세대 장거리 스텔스' },
   j50:       { key: 'j50',       nation: 'chn', gen: '6',   genIdx: 4, col: 5, row: 0, cost: 100, prereq: ['j20', 'j35'],         prereqMode: 'ANY', role: '6세대 무미익 람다익' },
-  // [⚓ 해군 함재] Row 1 (3세대 함재기 부재 — 4세대 공군기 J-10C에서 분기)
+  // [⚓ 해군 함재] Row 1~2 (3세대 함재기 부재 — 4세대 공군기 J-10C에서 분기 · J-15DT는 Row 2로 분리)
   j15:       { key: 'j15',       nation: 'chn', gen: '4',   genIdx: 1, col: 2, row: 1, cost: 24,  prereq: ['j10c'],               role: '4세대 함재 전투' },
   j15t:      { key: 'j15t',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 40,  prereq: ['j15'],                role: '4.5세대 EMALS AESA' },
-  j15dt:     { key: 'j15dt',     nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 46,  prereq: ['j15t'],               baseAc: 'j15t', role: '4.5세대 CATOBAR 함재 전자전' },
+  j15dt:     { key: 'j15dt',     nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 2, cost: 46,  prereq: ['j15t'],               baseAc: 'j15t', role: '4.5세대 CATOBAR 함재 전자전' },
   j35:       { key: 'j35',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 1, cost: 66,  prereq: ['j15t', 'j15dt'],      prereqMode: 'ANY', role: '5세대 EMALS 스텔스' },
-  // [✈ 공군 공격·폭격] Row 2~3
-  q5e:       { key: 'q5e',       nation: 'chn', gen: '3',   genIdx: 0, col: 0, row: 2, cost: 0,   prereq: [],                     starter: true, role: '3세대 공군 공격' },
-  jh7a:      { key: 'jh7a',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 2, cost: 20,  prereq: ['q5e'],                role: '4세대 쌍발 전폭' },
-  jh7a2:     { key: 'jh7a2',     nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 2, cost: 36,  prereq: ['jh7a'],               role: '4.5세대 정밀전폭' },
-  j36:       { key: 'j36',       nation: 'chn', gen: '6',   genIdx: 4, col: 5, row: 2, cost: 112, prereq: ['jh7a2', 'j20', 'h20'], prereqMode: 'ANY', role: '6세대 3발 대형타격' },
-  h6k:       { key: 'h6k',       nation: 'chn', gen: '4',   genIdx: 1, col: 2, row: 3, cost: 38,  prereq: ['jh7a'],               role: '4세대 장거리 미사일폭격' },
-  h20:       { key: 'h20',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 3, cost: 82,  prereq: ['h6k', 'jh7a2'],       prereqMode: 'ANY', role: '5세대 전익 스텔스폭격' },
+  // [✈ 공군 공격·폭격] Row 3~4
+  q5e:       { key: 'q5e',       nation: 'chn', gen: '3',   genIdx: 0, col: 0, row: 3, cost: 0,   prereq: [],                     starter: true, role: '3세대 공군 공격' },
+  jh7a:      { key: 'jh7a',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 3, cost: 20,  prereq: ['q5e'],                role: '4세대 쌍발 전폭' },
+  jh7a2:     { key: 'jh7a2',     nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 3, cost: 36,  prereq: ['jh7a'],               role: '4.5세대 정밀전폭' },
+  j36:       { key: 'j36',       nation: 'chn', gen: '6',   genIdx: 4, col: 5, row: 3, cost: 112, prereq: ['jh7a2', 'j20', 'h20'], prereqMode: 'ANY', role: '6세대 3발 대형타격' },
+  h6k:       { key: 'h6k',       nation: 'chn', gen: '4',   genIdx: 1, col: 2, row: 4, cost: 38,  prereq: ['jh7a'],               role: '4세대 장거리 미사일폭격' },
+  h20:       { key: 'h20',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 4, cost: 82,  prereq: ['h6k', 'jh7a2'],       prereqMode: 'ANY', role: '5세대 전익 스텔스폭격' },
 
   // 🇯🇵 Japan (9기: 방공제공 5 + 지원대함 2 + 함재·실증 2 · 무료 시작 2기)
   // [✈ 방공 제공] Row 0
@@ -286,13 +286,13 @@ const TECH_TREE_AIRCRAFT = {
 
   // ★ 1~2세대 클래식 제트기 (무료 지급 · 멀티 0.5 PT · 기총 기수 정렬 특화 · 국가/역할군별 1기씩)
   // 🇺🇸 USA Classic (공군전투 / 공군공격 / 함재전투 / 함재공격)
-  f86f:      { key: 'f86f',      nation: 'usa', gen: '1', genIdx: -1, col: 0, row: 9, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
-  f84f:      { key: 'f84f',      nation: 'usa', gen: '1', genIdx: -1, col: 1, row: 9, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 공격 (무료)' },
-  f9f:       { key: 'f9f',       nation: 'usa', gen: '1', genIdx: -1, col: 2, row: 9, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 함재 전투 (무료)' },
-  fj4b:      { key: 'fj4b',      nation: 'usa', gen: '1', genIdx: -1, col: 3, row: 9, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 함재 공격 (무료)' },
+  f86f:      { key: 'f86f',      nation: 'usa', gen: '1', genIdx: -1, col: 0, row: 8, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
+  f84f:      { key: 'f84f',      nation: 'usa', gen: '1', genIdx: -1, col: 1, row: 8, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 공격 (무료)' },
+  f9f:       { key: 'f9f',       nation: 'usa', gen: '1', genIdx: -1, col: 2, row: 8, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 함재 전투 (무료)' },
+  fj4b:      { key: 'fj4b',      nation: 'usa', gen: '1', genIdx: -1, col: 3, row: 8, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 함재 공격 (무료)' },
   // 🇷🇺 RUS Classic (공군전투 / 공군공격 — 1~2G 함재 제트기 없음)
-  mig17f:    { key: 'mig17f',    nation: 'rus', gen: '1', genIdx: -1, col: 0, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
-  mig19s:    { key: 'mig19s',    nation: 'rus', gen: '2', genIdx: -1, col: 1, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '2G 공군 공격·요격 (무료)' },
+  mig17f:    { key: 'mig17f',    nation: 'rus', gen: '1', genIdx: -1, col: 0, row: 5, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
+  mig19s:    { key: 'mig19s',    nation: 'rus', gen: '2', genIdx: -1, col: 1, row: 5, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '2G 공군 공격·요격 (무료)' },
   // 🇰🇷 ROK Classic (공군전투)
   f86f_rok:  { key: 'f86f_rok',  nation: 'rok', gen: '1', genIdx: -1, col: 0, row: 2, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
   // 🇪🇺 EUR Classic (공군전투 / 공군공격 / 해군함재 / 스웨덴 사브)
@@ -301,8 +301,8 @@ const TECH_TREE_AIRCRAFT = {
   sea_hawk:  { key: 'sea_hawk',  nation: 'eur', gen: '1', genIdx: -1, col: 2, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 해군 함재 (무료)' },
   j29f:      { key: 'j29f',      nation: 'eur', gen: '1', genIdx: -1, col: 3, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 스웨덴 사브 (무료)' },
   // 🇨🇳 CHN Classic (공군전투 / 공군공격 — 1~2G 함재기 없음)
-  j5:        { key: 'j5',        nation: 'chn', gen: '1', genIdx: -1, col: 0, row: 4, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
-  j6:        { key: 'j6',        nation: 'chn', gen: '2', genIdx: -1, col: 1, row: 4, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '2G 공군 공격·전투 (무료)' },
+  j5:        { key: 'j5',        nation: 'chn', gen: '1', genIdx: -1, col: 0, row: 5, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
+  j6:        { key: 'j6',        nation: 'chn', gen: '2', genIdx: -1, col: 1, row: 5, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '2G 공군 공격·전투 (무료)' },
   // 🇯🇵 JPN Classic (방공제공 — 1~2G 대함지원·함재기 없음)
   f86f_jp:   { key: 'f86f_jp',   nation: 'jpn', gen: '1', genIdx: -1, col: 0, row: 3, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 방공 제공 (무료)' },
 };
@@ -1490,16 +1490,16 @@ selAcOrder = function(mission) {
   const orderedKeys = [
     // 전 국가 역할군별 3세대 무료 기본 스타터 16종을 선두 배치
     'f4e', 'a7d', 'f8e', 'a4m', 'mig21', 'su17m4', 'yak38m', 'kf5e', 'mirage3', 'jaguar', 'harrier_gr3', 'j35j', 'j7e', 'q5e', 'f4ej_kai', 'f1_jp',
-    // USA 트리 (공군전투·공군공격·함재전투·함재공격)
-    'f16', 'f16v', 'f35a', 'f15', 'f15e', 'f15ex', 'a10', 'ac130', 'b1b', 'f14d', 'f18', 'ea18g', 'a6e', 'f35b', 'f35c', 'f35c_nuke', 'f47', 'faxx', 'f22',
-    // RUS 트리 (공군전투·공군공격·해군함재)
-    'mig29smt', 'su27', 'su47', 'su30sm2', 'su75', 'pakdp', 'su25sm3', 'su24', 'su34', 'tu22', 'pakda', 'mig31', 'mig31k', 'yak141', 'su33', 'mig29kr', 'su35', 'su57',
+    // USA 트리 (공군전투·공군공격·폭격·함재전투·함재공격)
+    'f16', 'f16v', 'f35a', 'f15', 'f15e', 'f15ex', 'a10', 'ac130', 'b1b', 'b2a', 'f14d', 'f18', 'ea18g', 'a6e', 'f35b', 'f35c', 'f35c_nuke', 'f47', 'faxx', 'f22',
+    // RUS 트리 (공군전투·공군공격·폭격·해군함재)
+    'mig29smt', 'su27', 'su47', 'su30sm2', 'su75', 'pakdp', 'su25sm3', 'su24', 'su24mp', 'su34', 'tu22', 'pakda', 'mig31', 'mig31k', 'yak141', 'su33', 'mig29kr', 'su35', 'su57',
     // ROK 트리 (공군 전용)
-    'fa50', 'kf16u', 'f15k', 'f15k_upg', 'kf21', 'kf21_b2', 'kf21_b3', 'kfxx',
+    'fa50', 'kf16u', 'f15k', 'f15k_upg', 'f35a_rok', 'kf21', 'kf21_b2', 'kf21_b3', 'kfxx',
     // EUR 트리 (공군전투·공군공격·해군함재·스웨덴 사브)
     'm2000', 'ef2000', 'rafale', 'rafale_f5', 'tornado_ids', 'tornado_gr4', 'tornado_ecr', 'harrier_na', 'harrier2p', 'super_etendard', 'rafale_m', 'f35a_eur', 'f35b_eur', 'ja37', 'gripen_c', 'gripen_e', 'gcap', 'fcas',
     // CHN 트리 (공군전투·해군함재·공군공격·폭격)
-    'j10c', 'j16', 'j16d', 'j15', 'j15t', 'j35', 'jh7a', 'jh7a2', 'h6k', 'h20', 'j20', 'j50', 'j36',
+    'j10c', 'j16', 'j16d', 'j15', 'j15t', 'j15dt', 'j35', 'jh7a', 'jh7a2', 'h6k', 'h20', 'j20', 'j50', 'j36',
     // JPN 트리 (방공제공·지원대함·함재실증)
     'f15j', 'f2a', 'x2_jp', 'f15jsi', 'f35a_jp', 'f35b_jp', 'f3_jp',
     // BOSS & 6개국 합산 슈퍼플레인 (6~7세대) + 테크트리 외 자동해금 특수기(BM-335) + 배틀패스 Wave 1 (S1/S2)

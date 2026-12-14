@@ -1412,7 +1412,7 @@
   }
 
   // 9) 모델별 자동 Rig 초기화 (113종 전 기체 고증 에어브레이크 연결 + TVC 정적 노즐 중복 제거)
-  const HEAVY_GEAR_KEYS = new Set(['b1b', 'tu22', 'h6k', 'ac130', 'pakda', 'h20', 'bm335', 'airliner']);
+  const HEAVY_GEAR_KEYS = new Set(['b1b', 'b2a', 'tu22', 'h6k', 'ac130', 'pakda', 'h20', 'bm335', 'airliner']);
   const REVERSER_KEYS = new Set(['ja37', 'tornado_ids', 'tornado_gr4', 'tornado_ecr', 'f15smtd']);
 
   function initAircraftRigs() {
