@@ -1140,10 +1140,42 @@ function createMultiplayerEngine(engineOpts = {}) {
       winReason: '',
       firstNukeTeam: null,
       retaliationNukeDone: false,
+      aiRoster: new Map(),
+      aiAwacs: {},
       seenEventIds: new Set(),
       eventOrder: [],
       seed: crypto.randomInt(1000, 999999),
     };
+    // 컨퀘스트 모드: 팀에 인간 AWACS 지휘관이 없으면 AI AWACS 자동 착임 (플레이어 동등 판정)
+    if (isConquest) {
+      if (!room.awacsCommander) room.awacsCommander = { BLUE: null, RED: null };
+      if (!room.awacsType) room.awacsType = { BLUE: 'e737', RED: 'a100' };
+      for (const tm of ['BLUE', 'RED']) {
+        const cmdId = room.awacsCommander[tm];
+        const hasHumanCmd = !!(cmdId && room.players.has(cmdId));
+        if (!hasHumanCmd) {
+          const awT = room.awacsType[tm] || (tm === 'RED' ? 'a100' : 'e737');
+          room.match.aiAwacs[tm] = {
+            id: `AI_AWACS_${tm}`,
+            callsign: tm === 'BLUE' ? 'AWACS SKYEYE' : 'AWACS LONGBOW',
+            titleTag: 'AI 지휘관',
+            team: tm,
+            aircraft: awT,
+            role: 'SPECIAL',
+            isBot: true,
+            isAwacs: true,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
+            score: 0,
+            capPts: 0,
+            baseDmg: 0,
+            telemetry: { awacsResupplied: 0, awacsEsmSec: 0, isAwacs: true },
+            badges: {},
+          };
+        }
+      }
+    }
 
     const teamCounters = { BLUE: 0, RED: 0, FFA: 0 };
     for (const p of room.players.values()) {
@@ -1238,6 +1270,43 @@ function createMultiplayerEngine(engineOpts = {}) {
     }
     const humanPlayers = Array.from(room.players.values()).filter((p) => !p.isBot && p.connected !== false);
     const humanCount = Math.max(1, humanPlayers.length);
+    const humanRows = Array.from(room.players.values()).map((p) => ({
+      id: p.id,
+      callsign: p.callsign,
+      titleTag: p.titleTag || '',
+      team: p.team,
+      aircraft: p.aircraft,
+      role: resolveAircraftRole(p.aircraft),
+      isBot: false,
+      isAwacs: !!p.isAwacs,
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      score: Math.round(p.score),
+      capPts: Math.round(p.capPts),
+      baseDmg: Math.round(p.baseDmg || 0),
+      telemetry: p.telemetry || null,
+      badges: p.badges || {},
+    }));
+    const aiRows = [];
+    const seenIds = new Set(humanRows.map((r) => r.id));
+    if (room.match.aiRoster && room.match.aiRoster.size) {
+      for (const bot of room.match.aiRoster.values()) {
+        if (!bot || !bot.id || seenIds.has(bot.id)) continue;
+        seenIds.add(bot.id);
+        aiRows.push(bot);
+      }
+    }
+    if (room.match.aiAwacs) {
+      for (const tm of ['BLUE', 'RED']) {
+        const aw = room.match.aiAwacs[tm];
+        if (aw && !seenIds.has(aw.id)) {
+          seenIds.add(aw.id);
+          aiRows.push(aw);
+        }
+      }
+    }
+    const combinedBoard = humanRows.concat(aiRows).sort((a, b) => b.score - a.score || b.kills - a.kills);
     broadcastRoom(room, {
       type: 'match:over',
       roomId: room.id,
@@ -1245,24 +1314,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       winReason,
       humanCount,
       match: serializeMatchMeta(room),
-      scoreboard: Array.from(room.players.values())
-        .map((p) => ({
-          id: p.id,
-          callsign: p.callsign,
-          titleTag: p.titleTag || '',
-          team: p.team,
-          aircraft: p.aircraft,
-          role: resolveAircraftRole(p.aircraft),
-          kills: p.kills,
-          deaths: p.deaths,
-          assists: p.assists,
-          score: Math.round(p.score),
-          capPts: Math.round(p.capPts),
-          baseDmg: Math.round(p.baseDmg || 0),
-          telemetry: p.telemetry || null,
-          badges: p.badges || {},
-        }))
-        .sort((a, b) => b.score - a.score || b.kills - a.kills),
+      scoreboard: combinedBoard,
     });
     broadcastRoom(room, serializeRoomState(room));
   }
@@ -3393,6 +3445,42 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (msg.directHit) peer.badges.directHit = true;
           if (msg.unsaturated) peer.badges.unsaturated = true;
           if (msg.sdi) peer.badges.sdi = true;
+          break;
+        }
+
+        case 'bot:stats_sync': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || !room.match || room.hostId !== peer.id) return;
+          if (!room.match.aiRoster) room.match.aiRoster = new Map();
+          const list = Array.isArray(msg.bots) ? msg.bots.slice(0, 32) : [];
+          for (const b of list) {
+            if (!b || !b.id) continue;
+            const bid = cleanStr(b.id, 40, '');
+            if (!bid) continue;
+            const acKey = cleanStr(b.aircraft, 24, 'f16').toLowerCase();
+            const row = {
+              id: bid,
+              callsign: cleanStr(b.callsign, 24, 'AI WINGMAN'),
+              titleTag: b.isAwacs ? 'AI 지휘관' : 'AI',
+              team: b.team === 'RED' ? 'RED' : (b.team === 'BLUE' ? 'BLUE' : 'FFA'),
+              aircraft: acKey,
+              role: resolveAircraftRole(acKey),
+              isBot: true,
+              isAwacs: !!b.isAwacs,
+              kills: Math.max(0, Math.round(Number(b.kills) || 0)),
+              deaths: Math.max(0, Math.round(Number(b.deaths) || 0)),
+              assists: Math.max(0, Math.round(Number(b.assists) || 0)),
+              score: Math.max(0, Math.round(Number(b.score) || 0)),
+              capPts: Math.max(0, Math.round(Number(b.capPts) || 0)),
+              baseDmg: Math.max(0, Math.round(Number(b.baseDmg) || 0)),
+              telemetry: b.telemetry && typeof b.telemetry === 'object' ? b.telemetry : null,
+              badges: {},
+            };
+            room.match.aiRoster.set(bid, row);
+            if (row.isAwacs && room.match.aiAwacs && room.match.aiAwacs[row.team]) {
+              room.match.aiAwacs[row.team] = row;
+            }
+          }
           break;
         }
 
