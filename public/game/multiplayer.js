@@ -1374,6 +1374,7 @@
             rec.ent.asmActive = !!p.asmActive;
             rec.ent.asmGates = p.asmGates || 0;
             rec.ent.ewJamming = !!p.ewJamming;
+            rec.ent.ravenCoreDetached = !!p.ravenCoreDetached;
             rec.ent.dfmTargetId = p.dfmTargetId || null;
             if (p.aircraft && rec.ent.acKey !== p.aircraft && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[p.aircraft]) {
               rec.ent.ac = AIRCRAFT[p.aircraft];
@@ -1529,16 +1530,24 @@
         if (!W || !W.isMultiplayer) return;
         if (msg.shooterId === MP_STATE.peerId) {
           W.hitSeq = (W.hitSeq || 0) + 1;
-          W.hitInfo = { t: W.t, kill: msg.hpLeft <= 0, crit: msg.dmg >= 120 };
+          W.hitInfo = { t: W.t, kill: !msg.ravenDetached && msg.hpLeft <= 0, crit: !!msg.ravenDetached || msg.dmg >= 120 };
         }
         if (msg.victimId === MP_STATE.peerId && W.player && W.player.alive) {
-          if (typeof hurt === 'function') {
+          if (msg.ravenDetached && typeof triggerRavenCoreDetach === 'function') {
+            W._mpFromServerRavenDetach = true;
+            try {
+              if (!W.player.ravenCoreDetached) triggerRavenCoreDetach(W, W.player, msg.weapon || 'HOSTILE');
+              W.player.hp = Math.max(1, msg.hpLeft || W.player.hp);
+            } finally {
+              W._mpFromServerRavenDetach = false;
+            }
+          } else if (typeof hurt === 'function') {
             hurt(W, W.player, msg.dmg || 0, msg.weapon || 'HOSTILE', { fromServer: true, serverHpLeft: msg.hpLeft });
           } else {
             W.flash = 0.35;
             W.player.hp = Math.max(0, msg.hpLeft);
           }
-          if (typeof call === 'function') {
+          if (typeof call === 'function' && !msg.ravenDetached) {
             const srcTag = msg.shooterIsAi && msg.shooterCallsign ? `${msg.shooterCallsign} ` : '';
             call(W, `HIT BY ${srcTag}${msg.weapon || 'HOSTILE'} (-${msg.dmg})`, '#ff4444');
           }
@@ -1546,7 +1555,53 @@
           const rec = W.mpPeers.get(msg.victimId);
           if (rec && rec.ent) {
             rec.ent.hp = Math.max(0, msg.hpLeft);
-            if (W.fx) W.fx.push({ type: 'boom', pos: rec.ent.pos.slice(), t: 0, big: msg.hpLeft <= 0 });
+            if (msg.ravenDetached) rec.ent.ravenCoreDetached = true;
+            if (W.fx) W.fx.push({ type: 'boom', pos: rec.ent.pos.slice(), t: 0, big: !!msg.ravenDetached || msg.hpLeft <= 0 });
+          }
+        }
+        break;
+      }
+
+      case 'raven:detached': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.peerId === MP_STATE.peerId && W.player && W.player.alive) {
+          W._mpFromServerRavenDetach = true;
+          try {
+            if (!W.player.ravenCoreDetached && typeof triggerRavenCoreDetach === 'function') {
+              triggerRavenCoreDetach(W, W.player, msg.reason || '전투 피해');
+            }
+            if (msg.hp != null) W.player.hp = Math.max(1, msg.hp);
+          } finally {
+            W._mpFromServerRavenDetach = false;
+          }
+        } else if (W.mpPeers && W.mpPeers.has(msg.peerId)) {
+          const rec = W.mpPeers.get(msg.peerId);
+          if (rec && rec.ent) {
+            rec.ent.ravenCoreDetached = true;
+            if (msg.hp != null) rec.ent.hp = Math.max(1, msg.hp);
+            if (W.fx && rec.ent.pos) {
+              W.fx.push({ type: 'boom', pos: rec.ent.pos.slice(), t: 0, big: true });
+            }
+          }
+          if (typeof call === 'function') {
+            call(W, `${msg.callsign || 'ADF-11F'} — RAW-F JETTISONED! CORE ESCAPE`, '#38f2ff');
+          }
+        }
+        break;
+      }
+
+      case 'raven:redocked': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.peerId === MP_STATE.peerId && W.player) {
+          W.player.ravenCoreDetached = false;
+          if (msg.hp != null) W.player.hp = msg.hp;
+        } else if (W.mpPeers && W.mpPeers.has(msg.peerId)) {
+          const rec = W.mpPeers.get(msg.peerId);
+          if (rec && rec.ent) {
+            rec.ent.ravenCoreDetached = false;
+            if (msg.hp != null) rec.ent.hp = msg.hp;
           }
         }
         break;
@@ -1953,7 +2008,8 @@
           const nextCustom = msg.customLoadout || null;
           const hadCustom = !!(W.player && W.player.isCustomPylon);
           const customChanged = !!nextCustom !== hadCustom || !!nextCustom;
-          if (typeof makePlayer === 'function' && (curAcKey !== nextAcKey || curPresetIdx !== nextPresetIdx || customChanged)) {
+          const wasRavenDetached = !!(W.player && W.player.ravenCoreDetached);
+          if (typeof makePlayer === 'function' && (curAcKey !== nextAcKey || curPresetIdx !== nextPresetIdx || customChanged || wasRavenDetached)) {
             const respawnMission = W.mpConquestIsNaval ? 3 : 5;
             const rebuilt = makePlayer(true, nextPresetIdx, nextAcKey, respawnMission, false, nextCustom);
             rebuilt.isCustomPylon = !!nextCustom;
@@ -1965,6 +2021,8 @@
           }
           const P = W.player;
           P.alive = true;
+          P.ravenCoreDetached = false;
+          P.ravenCoreDetachT = 0;
           P.hpMax = msg.hpMax || P.hpMax;
           P.hp = msg.hp || P.hpMax;
           P.subsys = null;
@@ -1991,6 +2049,7 @@
               rec.ent.model = msg.aircraft;
             }
             rec.ent.alive = true;
+            rec.ent.ravenCoreDetached = false;
             rec.ent.hpMax = msg.hpMax || rec.ent.hpMax;
             rec.ent.hp = msg.hp || rec.ent.hpMax;
             rec.ent.pos = (msg.pos || rec.ent.pos).slice();
@@ -4649,6 +4708,18 @@
         attackerCallsign: String(attackerCallsign || 'AI BANDIT').slice(0, 28),
         attackerTeam: attackerTeam || null,
       });
+    },
+    sendRavenDetach(reason, hp) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return;
+      sendWs({
+        type: 'raven:detach_req',
+        reason: String(reason || 'SUBSYS CRITICAL').slice(0, 60),
+        hp: Math.round(hp || 0),
+      });
+    },
+    sendRavenRedock() {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return;
+      sendWs({ type: 'raven:redock_req' });
     },
     sendBotKill(botId, botCallsign, weapon) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;

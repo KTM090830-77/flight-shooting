@@ -1196,6 +1196,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       p.hpMax = clamp(p.hpMax || 160, 80, 900);
       p.hp = p.hpMax;
       p.alive = true;
+      p.ravenCoreDetached = false;
       p.respawnT = 0;
       p.kills = 0;
       p.deaths = 0;
@@ -1402,6 +1403,25 @@ function createMultiplayerEngine(engineOpts = {}) {
     }
   }
 
+  function tryServerRavenDetach(room, victim, reason) {
+    if (!room || !room.match || !victim || !victim.alive) return false;
+    if (String(victim.aircraft || '').toLowerCase() !== 'adf11f' || victim.ravenCoreDetached) return false;
+    victim.ravenCoreDetached = true;
+    const coreHp = Math.max(1, Math.round((victim.hpMax || 230) * 0.45));
+    victim.hp = coreHp;
+    broadcastRoom(room, {
+      type: 'raven:detached',
+      peerId: victim.id,
+      callsign: victim.callsign,
+      team: victim.team,
+      hp: coreHp,
+      hpMax: victim.hpMax || 230,
+      reason: cleanStr(reason, 60, 'CRITICAL DAMAGE'),
+      pos: victim.pos ? victim.pos.slice() : null,
+    });
+    return true;
+  }
+
   function handlePeerDowned(room, victim, killer, weaponLabel) {
     if (!room.match || !victim || !victim.alive) return;
     const m = room.match;
@@ -1433,6 +1453,7 @@ function createMultiplayerEngine(engineOpts = {}) {
     victim.asmActive = false;
     victim.asmGates = 0;
     victim.ewJamming = false;
+    victim.ravenCoreDetached = false;
     victim.dfmTargetId = null;
 
     if (killer && killer.isAi) {
@@ -1857,6 +1878,7 @@ function createMultiplayerEngine(engineOpts = {}) {
     p.spd = 240;
     p.hp = p.hpMax;
     p.alive = true;
+    p.ravenCoreDetached = false;
     p.respawnT = 0;
     p.rg = null;
     if (p.damageBy) p.damageBy.clear();
@@ -1958,6 +1980,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           asmGates: p.asmGates || 0,
           ewJamming: !!p.ewJamming,
           ewMode: p.ewMode || 'ESM',
+          ravenCoreDetached: !!p.ravenCoreDetached,
           chaffSeq: p.chaffSeq || 0,
           dfmCounter: p.dfmCounter || null,
           dfmTargetId: p.dfmTargetId || null,
@@ -2675,6 +2698,11 @@ function createMultiplayerEngine(engineOpts = {}) {
           const prevDmg = victim.damageBy.get(peer.id) || 0;
           victim.damageBy.set(peer.id, prevDmg + dmg);
 
+          let ravenDetached = false;
+          if (victim.hp <= 0) {
+            ravenDetached = tryServerRavenDetach(room, victim, msg.weapon || 'MISSILE');
+          }
+
           broadcastRoom(room, {
             type: 'hit:confirmed',
             eventId: cleanStr(msg.eventId, 80, ''),
@@ -2682,10 +2710,11 @@ function createMultiplayerEngine(engineOpts = {}) {
             victimId: victim.id,
             dmg: Math.round(dmg),
             hpLeft: Math.round(victim.hp),
+            ravenDetached,
             weapon: cleanStr(msg.weapon, 40, 'MISSILE'),
           });
 
-          if (victim.hp <= 0) {
+          if (!ravenDetached && victim.hp <= 0) {
             handlePeerDowned(room, victim, peer, msg.weapon || 'MISSILE');
           }
           break;
@@ -2761,6 +2790,10 @@ function createMultiplayerEngine(engineOpts = {}) {
               : 'AI');
 
           peer.hp = Math.max(0, peer.hp - dmg);
+          let ravenDetached = false;
+          if (peer.hp <= 0) {
+            ravenDetached = tryServerRavenDetach(room, peer, weapon);
+          }
           broadcastRoom(room, {
             type: 'hit:confirmed',
             eventId: cleanStr(msg.eventId, 80, ''),
@@ -2770,10 +2803,11 @@ function createMultiplayerEngine(engineOpts = {}) {
             victimId: peer.id,
             dmg: Math.round(dmg),
             hpLeft: Math.round(peer.hp),
+            ravenDetached,
             weapon,
           });
 
-          if (peer.hp <= 0) {
+          if (!ravenDetached && peer.hp <= 0) {
             handlePeerDowned(room, peer, {
               id: 'AI_BOT',
               isAi: true,
@@ -2781,6 +2815,29 @@ function createMultiplayerEngine(engineOpts = {}) {
               team: attackerTeam,
             }, weapon);
           }
+          break;
+        }
+
+        case 'raven:detach_req': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive) return;
+          tryServerRavenDetach(room, peer, msg.reason || 'SUBSYS CRITICAL');
+          break;
+        }
+
+        case 'raven:redock_req': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive) return;
+          if (String(peer.aircraft || '').toLowerCase() !== 'adf11f' || !peer.ravenCoreDetached) return;
+          peer.ravenCoreDetached = false;
+          peer.hp = peer.hpMax || 230;
+          broadcastRoom(room, {
+            type: 'raven:redocked',
+            peerId: peer.id,
+            callsign: peer.callsign,
+            hp: peer.hp,
+            hpMax: peer.hpMax || 230,
+          });
           break;
         }
 

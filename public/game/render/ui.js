@@ -4008,7 +4008,10 @@ function getSubsysStatusSummary(P) {
   else if (sys.radome.sev > 0) alerts.push(['RADAR DEG', '#ffea55']);
   if (sys.computer.dead) alerts.push(['FCS FAIL', '#ff3355']);
   else if (sys.computer.sev > 0) alerts.push(['FCS ERR', '#ffea55']);
-  if (sys.cockpit.sev > 0) alerts.push(['PILOT INJURY', '#ff5577']);
+  if (sys.cockpit.sev > 0) {
+    if (P && P.ac && P.ac.key === 'adf11f') alerts.push(['CORE OPTICS DMG', '#ffaa44']);
+    else alerts.push(['PILOT INJURY', '#ff5577']);
+  }
   if (!alerts.length) return { text: 'SYS: ALL NOMINAL (<30%)', col: '#7dff8a' };
   return { text: alerts.slice(0, 2).map((a) => a[0]).join(' · '), col: alerts[0][1] };
 }
@@ -4200,7 +4203,8 @@ function drawTopDownDamageDoll(ctx, P, cx, cy, scale) {
 function drawCockpitInjuryOverlay(ctx, W, P) {
   const sys = P && P.subsys;
   if (!sys || !P.alive) return;
-  const cSev = sys.cockpit.sev || 0;
+  const isRavenAc = !!(P.ac && P.ac.key === 'adf11f');
+  const cSev = isRavenAc ? 0 : (sys.cockpit.sev || 0);
   const compSev = sys.computer.sev || 0;
 
   if (cSev > 0) {

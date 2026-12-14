@@ -6934,7 +6934,11 @@ function repairAllSubsystemsExceptCockpit(P) {
   }
   P.engVibAmp = 0;
   P.fireFuelBurnLbPerSec = 0;
-  P.hp = Math.max(1, Math.round(P.ac.hp * (1 - sys.cockpit.ratio)));
+  const isRavenAc = !!(P.ac && P.ac.key === 'adf11f');
+  if (isRavenAc && sys.cockpit) {
+    sys.cockpit.dmg = 0; sys.cockpit.ratio = 0; sys.cockpit.sev = 0; sys.cockpit.dead = false;
+  }
+  P.hp = Math.max(1, Math.round(P.ac.hp * (isRavenAc ? 1 : (1 - sys.cockpit.ratio))));
 }
 
 function applySeveredWingStoreLoss(W, P, wingKey) {
@@ -7242,10 +7246,19 @@ function applyPlayerSubsystemHit(W, P, amt, src, atkPos, atkVel) {
 
   // 새로운 피해 발생 시 1단계 보급 플래그 리셋(기지 착륙 시 수리 가능하도록)
   sys.rearmDone = false;
-  const coreRem = Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
+  const isRavenAc = !!(P.ac && P.ac.key === 'adf11f');
+  const coreRem = isRavenAc ? (1 - sys.fuselage.ratio) : Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
   P.hp = Math.max(1, Math.round(P.ac.hp * coreRem));
 
-  if (sys.cockpit.dead) {
+  if (isRavenAc) {
+    // ADF-11F는 무인 AI 코어(컴퓨터)로 파일럿 즉사 판정이 없으며, 콕핏(광학 코어 모듈) 중파(60%+) 시 RAW-F를 즉시 분리·제거한다.
+    if (!P.ravenCoreDetached && (sys.cockpit.ratio >= 0.60 || sys.cockpit.dead)) {
+      if (typeof triggerRavenCoreDetach === 'function') {
+        triggerRavenCoreDetach(W, P, `${src} — Z.O.E. 광학 코어 모듈 중파`);
+      }
+      return;
+    }
+  } else if (sys.cockpit.dead) {
     P.hp = 0;
     killAc(W, P, `${src} — 조종석(Cockpit) 완파 / 파일럿 전사`);
     return;
@@ -7564,10 +7577,11 @@ function applyAirSubsystemHit(W, a, amt, src, cred, atkPos, atkVel) {
   }
 
   updateAirSubsysState(a);
-  const coreRem = Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
+  const isRavenAir = !!(ac && ac.key === 'adf11f');
+  const coreRem = isRavenAir ? (1 - sys.fuselage.ratio) : Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
   a.hp = Math.max(1, Math.round((a.hpMax || baseHp) * coreRem));
 
-  if (sys.cockpit.dead) {
+  if (!isRavenAir && sys.cockpit.dead) {
     a.hp = 0;
     const isUnmanned = !!(a.isUav || a.isM6Uav || a.isSluav || a.isUav45 || a.isX40TlsUav);
     a.pilotKilled = !isUnmanned;
@@ -7821,9 +7835,10 @@ function triggerUncontainedEngineExplosion(W, P, side) {
   call(W, `💥 UNCONTAINED ENGINE FAILURE — ${label} 폭발!`, '#ff2211');
   msg(W, `치명적 사고! ${label} 재시동 중 비격납 터빈 폭발 발생! 엔진 영구 완파 및 동체·인접 주익에 심대한 폭압 피해!`, 5.5);
 
-  const coreRem = Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
+  const isRavenAc = !!(P.ac && P.ac.key === 'adf11f');
+  const coreRem = isRavenAc ? (1 - sys.fuselage.ratio) : Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
   P.hp = Math.max(1, Math.round(P.ac.hp * coreRem));
-  if (sys.fuselage.dead || sys.cockpit.dead || (sys.wingL.dead && sys.wingR.dead)) {
+  if (sys.fuselage.dead || (!isRavenAc && sys.cockpit.dead) || (sys.wingL.dead && sys.wingR.dead)) {
     P.hp = 0;
     killAc(W, P, `${label} 재시동 비격납 폭발 — 동체 완파`);
     return;
@@ -8051,9 +8066,22 @@ function stepAircraftFires(W, unit, dt, isPlayer) {
 
   if (isPlayer) {
     unit.fireFuelBurnLbPerSec = totalFuelBurnLbPerSec;
-    const coreRem = Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
+    const isRavenAc = !!(unit.ac && unit.ac.key === 'adf11f');
+    const coreRem = isRavenAc ? (1 - sys.fuselage.ratio) : Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
     unit.hp = Math.max(1, Math.round(unit.ac.hp * coreRem));
-    if (sys.cockpit.dead) {
+    if (isRavenAc) {
+      if (!unit.ravenCoreDetached && (sys.cockpit.ratio >= 0.60 || sys.cockpit.dead)) {
+        if (typeof triggerRavenCoreDetach === 'function') {
+          triggerRavenCoreDetach(W, unit, '기체 화재 연소 — 광학 코어 모듈 중파');
+        }
+      } else if (sys.fuselage.dead) {
+        unit.hp = 0;
+        killAc(W, unit, '기체 화재 연소 — 중앙 동체 완파 및 폭발');
+      } else if (sys.wingL.dead && sys.wingR.dead) {
+        unit.hp = 0;
+        killAc(W, unit, '기체 화재 연소 — 양측 주익 완파');
+      }
+    } else if (sys.cockpit.dead) {
       unit.hp = 0;
       killAc(W, unit, '기체 화재 연소 — 조종석 완파');
     } else if (sys.fuselage.dead) {
@@ -8065,10 +8093,11 @@ function stepAircraftFires(W, unit, dt, isPlayer) {
     }
   } else {
     updateAirSubsysState(unit);
+    const isRavenAir = !!(ac && ac.key === 'adf11f');
     const baseHp = Math.max(85, unit.hpMax || unit.hp || (ac && ac.hp) || 100);
-    const coreRem = Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
+    const coreRem = isRavenAir ? (1 - sys.fuselage.ratio) : Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
     unit.hp = Math.max(1, Math.round(baseHp * coreRem));
-    if (sys.cockpit.dead || sys.fuselage.dead || (sys.wingL.dead && sys.wingR.dead)) {
+    if ((!isRavenAir && sys.cockpit.dead) || sys.fuselage.dead || (sys.wingL.dead && sys.wingR.dead)) {
       if (!unit.cred && lastAttacker && lastAttacker === W.player) {
         unit.cred = { by: 'player', type: 'gun' };
       }

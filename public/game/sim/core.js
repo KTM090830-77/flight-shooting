@@ -1562,6 +1562,9 @@ function triggerRavenCoreDetach(W, P, src) {
     }
     call(W, 'RAW-F JETTISONED // ADF-11 CORE ACTIVE', '#38f2ff');
     msg(W, `치명 손상(${src || '전투 피해'})! RAW-F 주익·추진 유닛 긴급 분리 — ADF-11 독립 단발 코어 전환 (HP ${newHp} · FCS/엔진 복구 · 내장 PLSL 유지 · G-LOC 면역)`, 5.5);
+    if (W.isMultiplayer && !W._mpFromServerRavenDetach && typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.sendRavenDetach === 'function') {
+      window.MP_NET.sendRavenDetach(src || 'SUBSYS CRITICAL', newHp);
+    }
   }
   return true;
 }
@@ -2697,12 +2700,13 @@ function stepPlayer(W, p, inp, dt) {
   for (const sk of engSlots) {
     if (p.engSpoolT[sk] > 0) p.engSpoolT[sk] = Math.max(0, p.engSpoolT[sk] - dt);
   }
-  // ADF-11F Raven 비행 중 RAW-F 치명 손상(주익 절단·양발 엔진 불능·FCS 완파) 감지 시 즉시 독립 단발 코어로 자동 분리
+  // ADF-11F Raven 비행 중 RAW-F 치명 손상(콕핏 광학 코어 중파·주익 절단·양발 엔진 불능·FCS 완파) 감지 시 즉시 독립 단발 코어로 자동 분리
   if (p.alive && !p.onGround && ac.key === 'adf11f' && !p.ravenCoreDetached) {
     const rawEngInopL = !!(p.engExtinguished.L || p.engExploded.L || (sys && sys.engL.dead));
     const rawEngInopR = !!(p.engExtinguished.R || p.engExploded.R || (sys && sys.engR.dead));
     let detachReason = null;
-    if (sys && (sys.wingL.dead || sys.wingR.dead)) detachReason = sys.wingL.dead ? '좌측 주익 절단' : '우측 주익 절단';
+    if (sys && sys.cockpit && (sys.cockpit.ratio >= 0.60 || sys.cockpit.dead)) detachReason = 'Z.O.E. 광학 코어 모듈 중파';
+    else if (sys && (sys.wingL.dead || sys.wingR.dead)) detachReason = sys.wingL.dead ? '좌측 주익 절단' : '우측 주익 절단';
     else if (sys && sys.computer.dead) detachReason = 'RAW-F FCS 컴퓨터 완파';
     else if (rawEngInopL && rawEngInopR) detachReason = 'RAW-F 양발 엔진 동작 불능';
     if (detachReason && checkRavenCatastrophicDetach(W, p, detachReason)) {
@@ -3801,6 +3805,9 @@ function stepResupply(W, p, dt) {
           p.stealthLock = p.ac.stealthLock || 3800;
           p.hp = p.ac.hp;
           call(W, 'RAW-F WING UNIT RE-ATTACHED // ADF-11F RESTORED', '#38f2ff');
+          if (W && W.isMultiplayer && typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.sendRavenRedock === 'function') {
+            window.MP_NET.sendRavenRedock();
+          }
         }
         if (p.turret) { p.turret.ammo = p.turret.ammoMax; p.turret.reloadT = -1; }
         for (const w of (W.wingmen || [])) {
@@ -3826,17 +3833,21 @@ function stepResupply(W, p, dt) {
     sys.repairElapsedT = (sys.repairElapsedT || 0) + dt;
     const R = SUBSYS_SPEC.repairSec;
     const reviveRatio = (typeof SUBSYS_SPEC !== 'undefined' && SUBSYS_SPEC.repairReviveRatio != null) ? SUBSYS_SPEC.repairReviveRatio : 0.50;
-    for (const k of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR']) {
+    const isRavenAc = !!(p.ac && p.ac.key === 'adf11f');
+    const repKeys = isRavenAc
+      ? ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR', 'cockpit']
+      : ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR'];
+    for (const k of repKeys) {
       const pt = sys[k];
       if (!pt || pt.dmg <= 0) continue;
-      const fullSec = (R[k] || 3.0) * timeMul;
+      const fullSec = (R[k] || 2.5) * timeMul;
       pt.dmg = Math.max(0, pt.dmg - (pt.max / Math.max(0.2, fullSec)) * dt);
       pt.ratio = clamp(pt.dmg / pt.max, 0, 1);
       pt.sev = subsysSeverity(pt.ratio);
       // 완파(dead) 부위는 0.1초 수리 꼼수를 막기 위해 손상률이 50% 미만으로 회복될 때 비로소 복구 해제
       if (pt.dead && pt.ratio < reviveRatio) pt.dead = false;
     }
-    p.hp = Math.max(1, Math.round(p.ac.hp * Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio)));
+    p.hp = Math.max(1, Math.round(p.ac.hp * (isRavenAc ? (1 - sys.fuselage.ratio) : Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio))));
     if (calcTotalRepairTime(p) <= 0.02) {
       call(W, 'STAGE 2 AIRFRAME REPAIR COMPLETE!', '#5cf');
       msg(W, '기체 전 계통 정밀 수리 완료! (조종석 파일럿 부상은 수리 불가)', 4);
