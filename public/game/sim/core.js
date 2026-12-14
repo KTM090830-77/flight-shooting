@@ -110,7 +110,8 @@ const sdbSpec = (p) => (p && p.hasB61_13 && typeof B61_13 !== 'undefined') ? B61
 
 const getSdbPinCap = (p) => (!p ? 8 : p.hasB61_13 ? 2 : (p.hasJsow || p.hasAasm) ? 4 : p.hasSpear3 ? 8 : p.hasGbu31 ? 2 : 8);
 
-const kh69Spec = (p) => (p && p.hasTaurus && typeof TAURUS !== 'undefined') ? TAURUS : (p && p.hasLrasm && typeof LRASM !== 'undefined') ? LRASM : (p && p.hasJassm && typeof JASSM !== 'undefined') ? JASSM : (p && p.hasCheonryong && typeof CHEONRYONG !== 'undefined') ? CHEONRYONG : (p && p.hasScalp && typeof SCALP !== 'undefined') ? SCALP : KH69;
+const kh69Spec = (p) => (p && p.hasTaurus && typeof TAURUS !== 'undefined') ? TAURUS : (p && p.hasLrasm && typeof LRASM !== 'undefined') ? LRASM : (p && p.hasJassm && typeof JASSM !== 'undefined') ? JASSM : (p && p.hasCheonryong && typeof CHEONRYONG !== 'undefined') ? CHEONRYONG : (p && p.hasScalp && typeof SCALP !== 'undefined') ? SCALP : (p && (p.hasKh101 || (p.ac && p.ac.key === 'pakda')) && typeof KH101 !== 'undefined') ? KH101 : KH69;
+const kh47Spec = (p) => (p && (p.hasYj21 || (p.ac && (p.ac.key === 'h20' || p.ac.key === 'h6k'))) && typeof YJ21 !== 'undefined') ? YJ21 : KH47;
 
 const kh29Spec = (p) => (p && p.hasSlamEr && typeof SLAM_ER !== 'undefined') ? SLAM_ER : KH29;
 
@@ -3231,7 +3232,7 @@ function stepPlayer(W, p, inp, dt) {
     : 0;
   // 지상 활주(onGround) 및 대형 전략폭격기(B-1B, Tu-22M3, AC-130)는 양력(L)을 기체 상방(p.u) 대신 실제 공기역학대로 속도 벡터에 수직인 방향으로 작용시켜,
   // 이륙 회전 및 저속 상승 시 L*sin(AoA) 가짜 후방 항력으로 가속이 고착되거나 이륙 직후 실속하는 문제를 방지한다 (전투기 공중 고G 선회 에너지 소모 특성은 그대로 유지).
-  const useTrueLiftDir = p.onGround || ac.key === 'b1b' || ac.key === 'tu22' || ac.key === 'ac130' || ac.key === 'h6k' || ac.key === 'h20' || ac.key === 'pakda';
+  const useTrueLiftDir = p.onGround || ac.key === 'b1b' || ac.key === 'b2a' || ac.key === 'tu22' || ac.key === 'ac130' || ac.key === 'h6k' || ac.key === 'h20' || ac.key === 'pakda';
   let liftDir = p.u;
   if (useTrueLiftDir && spd >= 5) {
     const vh = V.norm(p.vel);

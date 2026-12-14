@@ -157,6 +157,7 @@ const TECH_TREE_AIRCRAFT = {
   f15e:      { key: 'f15e',      nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 2, cost: 45,  prereq: ['a10', 'f15'],      prereqMode: 'ANY', role: '4.5세대 전폭기' },
   ac130:     { key: 'ac130',     nation: 'usa', gen: '4',   genIdx: 1, col: 2, row: 3, cost: 35,  prereq: ['a10'],             role: '중무장 건쉽' },
   b1b:       { key: 'b1b',       nation: 'usa', gen: '4',   genIdx: 1, col: 2, row: 4, cost: 55,  prereq: ['a10'],             role: '전략폭격기' },
+  b2a:       { key: 'b2a',       nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 4, cost: 90,  prereq: ['b1b'],             role: '5세대 전익 스텔스폭격' },
   // [⚓ 함재 전투] Row 5~6
   f8e:       { key: 'f8e',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 5, cost: 0,   prereq: [],                  starter: true, role: '3세대 함재 전투' },
   f14d:      { key: 'f14d',      nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 5, cost: 28,  prereq: ['f8e'],             role: '함재 장거리 요격' },
@@ -189,6 +190,7 @@ const TECH_TREE_AIRCRAFT = {
   su24:      { key: 'su24',      nation: 'rus', gen: '4',   genIdx: 1, col: 2, row: 2, cost: 24,  prereq: ['su25sm3'],         role: '전술폭격기' },
   su34:      { key: 'su34',      nation: 'rus', gen: '4.5', genIdx: 2, col: 3, row: 2, cost: 40,  prereq: ['su24'],            role: '전투폭격기' },
   tu22:      { key: 'tu22',      nation: 'rus', gen: '4',   genIdx: 1, col: 3, row: 3, cost: 52,  prereq: ['su24'],            role: '초음속 폭격기' },
+  su24mp:    { key: 'su24mp',    nation: 'rus', gen: '4',   genIdx: 1, col: 2, row: 3, cost: 34,  prereq: ['su24'],            baseAc: 'su24', role: '4세대 전용 전자전기' },
   pakda:     { key: 'pakda',     nation: 'rus', gen: '6',   genIdx: 4, col: 5, row: 2, cost: 106, prereq: ['su34', 'tu22'],    prereqMode: 'ANY', role: '6세대 전익 전략타격' },
   // [⚓ 해군 함재] Row 4
   yak38m:    { key: 'yak38m',    nation: 'rus', gen: '3',   genIdx: 0, col: 0, row: 4, cost: 0,   prereq: [],                  starter: true, role: '3세대 함재 STOVL' },
@@ -208,7 +210,8 @@ const TECH_TREE_AIRCRAFT = {
   kf21_b3:   { key: 'kf21_b3',   nation: 'rok', gen: '5',   genIdx: 3, col: 5, row: 0, cost: 48, prereq: ['kf21_b2'],         role: '5세대 스텔스' },
   f15k:      { key: 'f15k',      nation: 'rok', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 32, prereq: ['kf16u'],           role: '대형 전폭·제공' },
   f15k_upg:  { key: 'f15k_upg',  nation: 'rok', gen: '4.5', genIdx: 2, col: 4, row: 1, cost: 52, prereq: ['f15k'],            role: 'AESA·EPAWSS 전폭' },
-  kfxx:      { key: 'kfxx',      nation: 'rok', gen: '6',   genIdx: 4, col: 6, row: 0, cost: 105,prereq: ['kf21_b3', 'f15k_upg'], prereqMode: 'ANY', role: '6세대 국산 전폭' },
+  f35a_rok:  { key: 'f35a_rok',  nation: 'rok', gen: '5',   genIdx: 3, col: 5, row: 1, cost: 72, prereq: ['kf16u', 'f15k_upg'], prereqMode: 'ANY', role: '5세대 공군 스텔스' },
+  kfxx:      { key: 'kfxx',      nation: 'rok', gen: '6',   genIdx: 4, col: 6, row: 0, cost: 105,prereq: ['kf21_b3', 'f15k_upg', 'f35a_rok'], prereqMode: 'ANY', role: '6세대 국산 전폭' },
 
   // 🇪🇺 Europe (16기: 공군전투 7 + 공군공격 3 + 해군함재 6 · 무료 시작 3기)
   // [✈ 공군 전투] Row 0~1 (Rafale C F4/F5 공군 전용 분리)
@@ -249,7 +252,8 @@ const TECH_TREE_AIRCRAFT = {
   // [⚓ 해군 함재] Row 1 (3세대 함재기 부재 — 4세대 공군기 J-10C에서 분기)
   j15:       { key: 'j15',       nation: 'chn', gen: '4',   genIdx: 1, col: 2, row: 1, cost: 24,  prereq: ['j10c'],               role: '4세대 함재 전투' },
   j15t:      { key: 'j15t',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 40,  prereq: ['j15'],                role: '4.5세대 EMALS AESA' },
-  j35:       { key: 'j35',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 1, cost: 66,  prereq: ['j15t'],               role: '5세대 EMALS 스텔스' },
+  j15dt:     { key: 'j15dt',     nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 46,  prereq: ['j15t'],               baseAc: 'j15t', role: '4.5세대 CATOBAR 함재 전자전' },
+  j35:       { key: 'j35',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 1, cost: 66,  prereq: ['j15t', 'j15dt'],      prereqMode: 'ANY', role: '5세대 EMALS 스텔스' },
   // [✈ 공군 공격·폭격] Row 2~3
   q5e:       { key: 'q5e',       nation: 'chn', gen: '3',   genIdx: 0, col: 0, row: 2, cost: 0,   prereq: [],                     starter: true, role: '3세대 공군 공격' },
   jh7a:      { key: 'jh7a',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 2, cost: 20,  prereq: ['q5e'],                role: '4세대 쌍발 전폭' },
@@ -330,6 +334,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'us_standoff',                       name: 'AGM-65·88 / JASSM / LRASM', cat: 'A2G', cost: 25, desc: '정밀 대지·대레이더·스텔스 순항·대함 미사일' },
     { id: 'us_cluster',  sharedKey: 'cbu105',  name: 'CBU-87 / CBU-105 WCMD',cat: 'BOMB', cost: 25, desc: '저고도 집중 CBU-87 및 2단 40스키트 EFP CBU-105 WCMD' },
     { id: 'us_cbu58',    sharedKey: 'cbu58',   name: 'CBU-58B 고고도 광역 집속탄', cat: 'BOMB', cost: 22, desc: '1,550m 상공 개방 · 650발 BLU-63/B 자탄 반경 580m 융단 폭격' },
+    { id: 'us_mop',                            name: 'GBU-57A/B MOP',        cat: 'SPEC', cost: 35, desc: 'B-2A 전용 30,000lb(13.6톤) 초대형 GPS 관통 벙커버스터 (최대 2발)' },
     { id: 'us_nuke',                           name: 'B61-12 / B61-13',      cat: 'SPEC', cost: 45, desc: 'F-35C(Nuke) 전용 정밀 전술핵 활공폭탄' },
   ],
   rus: [
@@ -346,6 +351,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'ru_cluster',                        name: 'RBK-500 / PBK-500U 드렐', cat: 'BOMB', cost: 25, desc: '저고도 집중 RBK-500 및 2단 40EFP 활공 자탄 PBK-500U 드렐' },
     { id: 'ru_rbk500ao', sharedKey: 'rbk500ao',name: 'RBK-500 AO-2.5RT 광역 집속탄', cat: 'BOMB', cost: 22, desc: '1,650m 상공 개방 · 108발 고폭파편 자탄 반경 620m 융단 폭격' },
     { id: 'ru_cruise',                         name: 'Kh-59 / Kh-69 순항',    cat: 'A2G',  cost: 30, desc: '장거리 저피탐 지형추적 공대지 순항미사일' },
+    { id: 'ru_kh101',                          name: 'Kh-101 전략 스텔스 순항', cat: 'SPEC', cost: 36, desc: 'PAK DA 전용 초저피탐·초저공 장거리 전략 순항미사일 (방공 회피 최상)' },
     { id: 'ru_kinzhal',                        name: 'Kh-47M2 킨잘',          cat: 'SPEC', cost: 40, desc: 'MiG-31K / Tu-22M3 극초음속 탄도미사일' },
   ],
   rok: [
@@ -393,6 +399,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'cn_ls6',                            name: 'LS-6/250 뇌석 활공폭탄', cat: 'A2G',  cost: 20, desc: '내부창 대응 장거리 정밀 활공폭탄' },
     { id: 'cn_ashm',                           name: 'YJ-83K 대함 · 대레이더', cat: 'A2G',  cost: 25, desc: '장거리 대함미사일 및 대레이더 타격 패키지' },
     { id: 'cn_yj12',                           name: 'YJ-12 초음속 대함',     cat: 'A2G',  cost: 30, grants: ['cn_ashm'], desc: '마하 3.5+ 램제트 초음속 시스키밍 대함미사일' },
+    { id: 'cn_yj21',                           name: 'YJ-21 극초음속 대함탄도', cat: 'SPEC', cost: 38, desc: 'H-20·H-6K 전용 마하 8+ 공중발사 극초음속 대함 탄도미사일' },
     { id: 'cn_cluster',  sharedKey: 'rbk500ao',name: 'RBK-500 / AO-2.5RT 집속탄', cat: 'BOMB', cost: 22, desc: '저고도 집중 및 1,650m 고고도 초광역 파편 집속탄' },
   ],
   jpn: [
@@ -2818,15 +2825,15 @@ AIRCRAFT.h20 = {
   dircm: true, maws: { range: 11200 },
   ammoNames: { aim9: 'PL-10', aim120: 'PL-15', aim7: 'PL-12' },
   loadouts: [
-    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh69: 4, ashm: 4 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh47: 4, kh69: 4 },
     { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh69: 6, ls6: 12 },
   ],
   loadouts2: [
-    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh69: 6, ls6: 12 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh47: 4, ls6: 12 },
     { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 4, kh31p: 4, ls6: 8 },
   ],
   loadouts3: [
-    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 6, kh69: 4 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh47: 6, ashm: 4 },
   ],
   loadouts4: [
     { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh69: 6, ls6: 12 },
@@ -5252,6 +5259,135 @@ AIRCRAFT.f35a = Object.assign({}, AIRCRAFT.f35c, {
     { aim9: 0, aim120: 2, aim7: 0, jsow: 2 },
   ],
 });
+
+// 🇺🇸 B-2A Spirit (5세대 전익 스텔스 전략폭격기 · F118-GE-100 4발 무후연 · GBU-57 MOP 전용)
+AIRCRAFT.b2a = {
+  key: 'b2a',
+  name: 'B-2A Spirit',
+  desc: '미국 5세대 전익 스텔스 전략폭격기 / F118-GE-100 4발 무후연 · GBU-57 MOP · JASSM-ER 16발',
+  emptyLb: 158000, fuelLb: 167000,
+  wetN: 69200 * LBF, dryN: 69200 * LBF,
+  burnDry: (0.48 * 69200 / 3600) * 0.56, abMul: 1.0, noAb: true,
+  S: 478.0, cd0: 0.0145, k: 0.068,
+  clA: 0.088 * R2D, aStall: 20 * D2R, clMax: 1.56, maxAoA: 24 * D2R, fcsAoA: 20 * D2R,
+  pr: 28 * D2R, rr: 68 * D2R, yr: 18 * D2R,
+  fcsG: 3.0, structG: 4.8, hp: 300, gearH: 3.2,
+  gun: 0, rwrDeg: 0.6,
+  maxStt: 6, twsPenalty: 0.24, stealthLock: 2600,
+  hasIrst: false, hasTgp: true, tgpName: 'AN/APQ-181 LPI-AESA SAR',
+  dircm: true, maws: { range: 12000 }, holdBombDrop: true,
+  loadouts: [
+    { aim9: 0, aim120: 0, aim7: 0, bomb: 'gbu57', bombs: 2, bombArms: [0.22, 0.22] },
+    { aim9: 0, aim120: 0, aim7: 0, jassm: 16 },
+  ],
+  loadouts2: [
+    { aim9: 0, aim120: 0, aim7: 0, bomb: 'gbu57', bombs: 2, bombArms: [0.22, 0.22] },
+    { aim9: 0, aim120: 0, aim7: 0, gbu31: 16 },
+    { aim9: 0, aim120: 0, aim7: 0, sdb: 32 },
+  ],
+  loadouts3: [
+    { aim9: 0, aim120: 0, aim7: 0, jassm: 16 },
+    { aim9: 0, aim120: 0, aim7: 0, jsow: 16 },
+  ],
+  loadouts4: [
+    { aim9: 0, aim120: 0, aim7: 0, bomb: 'gbu57', bombs: 2, bombArms: [0.22, 0.22] },
+    { aim9: 0, aim120: 0, aim7: 0, jassm: 16 },
+  ],
+};
+
+// 🇷🇺 Su-24MP Fencer-F (4세대 전용 전자전·SEAD기 · 기총 탈거 · SPS-5 광역 재밍 · 초저공 TFR)
+AIRCRAFT.su24mp = Object.assign({}, AIRCRAFT.su24, {
+  key: 'su24mp',
+  name: 'Su-24MP Fencer-F',
+  desc: '러시아 4세대 전용 전자전·SEAD기 / SPS-5 50km 광역 재밍 · Kh-31P 대레이더 · 초저공 TFR',
+  emptyLb: 49600, fuelLb: 21600,
+  gun: 0, gunName: null, gunRate: 0, gunDmg: 0,
+  hasJammer: true,
+  hasIrst: false,
+  ammoNames: { aim9: 'R-60M', aim120: 'R-60M' },
+  loadouts: [
+    { aim9: 4, aim9Type: 'r60m', aim120: 0, aim7: 0, kh31p: 4 },
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, kh31p: 6 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, kh31p: 4, agm: 2, agmKind: 'kab500' },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, kh31p: 4 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 0, kh31p: 6 },
+  ],
+});
+
+// 🇰🇷 F-35A Freedom Knight (ROKAF) (대한민국 공군 5세대 스텔스 다목적기 · 내장 GAU-22/A · EOTS · HMDS)
+AIRCRAFT.f35a_rok = Object.assign({}, AIRCRAFT.f35a, {
+  key: 'f35a_rok',
+  name: 'F-35A (ROKAF)',
+  desc: '대한민국 공군 5세대 스텔스 다목적기 / F135 단발 · 내장 GAU-22/A 25mm · GBU-31/SDB/JSOW',
+  loadouts: [
+    { aim9: 0, aim120: 4, aim7: 0 },
+    { aim9: 0, aim120: 6, aim7: 0 },
+  ],
+  loadouts2: [
+    { aim9: 0, aim120: 2, aim7: 0, gbu31: 2 },
+    { aim9: 0, aim120: 2, aim7: 0, sdb: 8 },
+    { aim9: 0, aim120: 2, aim7: 0, jsow: 2 },
+  ],
+  loadouts3: [
+    { aim9: 0, aim120: 2, aim7: 0, jsow: 2 },
+  ],
+  loadouts4: [
+    { aim9: 0, aim120: 2, aim7: 0, aargm: 2 },
+    { aim9: 0, aim120: 2, aim7: 0, sdb: 8 },
+  ],
+});
+
+// 🇨🇳 J-15DT (중국 해군 4.5세대 EMALS/CATOBAR 함재 전자전기 · 복좌 · 윙팁 고정 EW 포드 · 기총/IRST 제거)
+AIRCRAFT.j15dt = {
+  key: 'j15dt',
+  name: 'J-15DT',
+  desc: '중국 해군 4.5세대 CATOBAR 함재 전자전기 / EMALS 사출 · 50km 광역 재밍 · Kh-31P 대레이더',
+  emptyLb: 40400, fuelLb: 20700,
+  wetN: 61200 * LBF, dryN: 37400 * LBF,
+  burnDry: (0.74 * 37400 / 3600) * 0.78, abMul: 3.1,
+  S: 62.0, cd0: 0.0204, k: 0.098,
+  clA: 0.090 * R2D, aStall: 26 * D2R, clMax: 1.80, maxAoA: 37 * D2R, fcsAoA: 31 * D2R,
+  pr: 60 * D2R, rr: 158 * D2R, yr: 34 * D2R,
+  fcsG: 8.6, structG: 11.8, hp: 192, gearH: 2.10,
+  gun: 0, gunName: null, gunRate: 0, gunDmg: 0, rwrDeg: 0.75,
+  maxStt: 6, sttPeriphery: 3.4, twsPenalty: 0.30,
+  hasJammer: true, hasIrst: false, hasTgp: true, tgpName: 'K/JDC01A 타게팅포드',
+  maws: { range: 9000 },
+  ammoNames: { aim9: 'PL-10', aim120: 'PL-15', aim7: 'PL-12' },
+  loadouts: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh31p: 4 },
+    { aim9: 2, aim9Type: 'pl10', aim120: 6, aim120Type: 'pl15', aim7: 0, kh31p: 2 },
+  ],
+  loadouts2: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl15', aim7: 0, kh31p: 4, ls6: 4 },
+  ],
+  loadouts3: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl15', aim7: 0, kh31p: 4, ashm: 2 },
+  ],
+  loadouts4: [
+    { aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, kh31p: 4 },
+  ],
+};
+
+if (typeof AIRCRAFT_DATALINK !== 'undefined') {
+  AIRCRAFT_DATALINK.b2a = 'LINK16';
+  AIRCRAFT_DATALINK.su24mp = 'TKS2';
+  AIRCRAFT_DATALINK.f35a_rok = 'LINK16';
+  AIRCRAFT_DATALINK.j15dt = 'JIDS';
+}
+if (typeof SUBSYS_SPEC !== 'undefined' && Array.isArray(SUBSYS_SPEC.singleEngineAc) && !SUBSYS_SPEC.singleEngineAc.includes('f35a_rok')) {
+  SUBSYS_SPEC.singleEngineAc.push('f35a_rok');
+}
+if (typeof ATTACK_AC !== 'undefined' && !ATTACK_AC.includes('su24mp')) ATTACK_AC.push('su24mp');
+if (typeof CCRP_SPEC !== 'undefined' && Array.isArray(CCRP_SPEC.bomberAc)) {
+  for (const k of ['b2a', 'su24mp']) if (!CCRP_SPEC.bomberAc.includes(k)) CCRP_SPEC.bomberAc.push(k);
+}
 
 AIRCRAFT.yak141 = {
   key: 'yak141',

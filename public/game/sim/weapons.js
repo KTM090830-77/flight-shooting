@@ -3396,7 +3396,7 @@ function fireKh69(W) {
   const S = kh69Spec(P);
   if ((P.st.kh69 || 0) <= 0) { msg(W, `${S.name} 소진`, 1.5); return; }
   let tgtPt = P.kh29Pt ? P.kh29Pt.slice() : null;
-  if (!tgtPt && (P.hasScalp || P.hasJassm || P.hasLrasm || P.hasCheonryong || P.hasTaurus)) {
+  if (!tgtPt && (P.hasScalp || P.hasJassm || P.hasLrasm || P.hasCheonryong || P.hasTaurus || S === KH101)) {
     // SCALP-EG / 천룡 ALCM / TAURUS / JASSM-ER / LRASM 편의 기능: 맵 좌표가 없으면 전방 시야 내 가장 가까운 지상/함선/보스 부위를 자동 타겟팅 (LRASM은 함선·해상 보스 최우선)
     const dir = P.seekDir || P.f;
     let bestG = null, bestScore = Infinity;
@@ -6571,38 +6571,54 @@ function stepWorld(W, inp) {
 
 function fireKh47(W) {
   const P = W.player; if (!P.alive) return;
-  if ((P.st.kh47 || 0) <= 0) { msg(W, 'Kh-47M2 킨잘 소진', 1.5); return; }
-  if (!P.kh29Pt) { msg(W, 'Kh-47M2: 맵(M)에서 타격 목표 지점을 먼저 지정하세요', 2); return; }
-  
-  const rel47 = consumePylonStore(P, 'kh47', 'kh47', 0);
-  const mnt47 = (typeof resolveWeaponLaunchMount === 'function') ? resolveWeaponLaunchMount(P, 'kh47', 'kh47', rel47, 0) : null;
+  const S = typeof kh47Spec === 'function' ? kh47Spec(P) : KH47;
+  const isYj21 = !!(S && S.isAntiShipBallistic);
+  if ((P.st.kh47 || 0) <= 0) { msg(W, `${S.name} 소진`, 1.5); return; }
+  let tgtPt = P.kh29Pt ? P.kh29Pt.slice() : null;
+  if (!tgtPt && isYj21) {
+    // YJ-21 극초음속 대함 탄도탄: 맵 핑이 없어도 전방/최근접 적 함선(항모·구축함)을 자동 표적화!
+    const ships = (W.ground || []).filter((g) => g && g.alive && !g.friendly && g.kind === 'ship');
+    if (ships.length) {
+      ships.sort((a, b) => V.dist(P.pos, a.pos) - V.dist(P.pos, b.pos));
+      tgtPt = ships[0].pos.slice();
+    }
+  }
+  if (!tgtPt) { msg(W, `${S.name}: 맵(M)에서 타격 목표 지점을 먼저 지정하세요`, 2); return; }
+
+  const rel47 = consumePylonStore(P, 'kh47', isYj21 ? 'yj21' : 'kh47', 0);
+  const mnt47 = (typeof resolveWeaponLaunchMount === 'function') ? resolveWeaponLaunchMount(P, 'kh47', isYj21 ? 'yj21' : 'kh47', rel47, 0) : null;
   const m = {
-    id: ++_id, type: 'kh47', name: KH47.name, owner: P,
-    hp: KH47.hp || 90, hpMax: KH47.hp || 90, radius: 5, hitRadius: 2.5,
+    id: ++_id, type: 'kh47', name: S.name, spec: S, owner: P,
+    hp: S.hp || 90, hpMax: S.hp || 90, radius: 5, hitRadius: 2.5,
     spiralPhase: rnd() * Math.PI * 2,
     pos: mnt47 ? mnt47.pos : V.madd(V.madd(P.pos, P.f, 10), P.u, -1.0),
     vel: V.add(V.madd(P.vel, P.f, 50 + ((typeof calcSupersonicLaunchBonus === 'function' ? calcSupersonicLaunchBonus(P.ac, V.len(P.vel), P.pos[1]).bonusVel : 0) * 1.5)), mnt47 ? (mnt47.ejectVel || [0, 0, 0]) : [0, 0, 0]),
     mountType: mnt47 ? mnt47.mountType : 'centerline', stationId: mnt47 ? mnt47.stationId : null,
-    target: P.kh29Pt.slice(), t: 0, alive: true,
+    target: tgtPt, t: 0, alive: true,
     phase: 'CLIMB',
     trail: [],
   };
   W.kh47s.push(m); P.st.kh47--;
   consumeAsmSpeedBoost(W);
-  W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.kh47++; call(W, 'Kh-47M2 KINZHAL AWAY', '#fa5');
-  msg(W, 'Kh-47M2 킨잘 발사 - 고고도 상승 후 종말 나선 회피 기동으로 극초음속 급강하합니다', 4);
+  W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.kh47++;
+  call(W, isYj21 ? 'YJ-21 HYPERSONIC ASBM AWAY' : 'Kh-47M2 KINZHAL AWAY', isYj21 ? '#ff7043' : '#fa5');
+  msg(W, isYj21
+    ? 'YJ-21 공중발사 극초음속 대함 탄도탄 발사! 마하 8+ 급강하로 적 함대를 강타합니다'
+    : 'Kh-47M2 킨잘 발사 - 고고도 상승 후 종말 나선 회피 기동으로 극초음속 급강하합니다', 4);
 }
 
 function kh47Explode(W, a, pos) {
   a.alive = false;
+  const S = a.spec || KH47;
   W.fx.push({ type: 'boom', pos: pos.slice(), t: 0, big: true });
   const pool = [...W.bombers, ...W.escorts, ...W.ground, ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []), ...W.allies];
   let hit = 0;
   for (const A of pool) {
     if (!A.alive) continue;
-    if (V.dist(A.pos, pos) > KH47.radius + (A.radius || 0)) continue;
-    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul('kh47', A) : 1.0;
-    hurt(W, A, KH47.dmg * matchMul, KH47.name); if (!A.friendly) hit++;
+    if (V.dist(A.pos, pos) > (S.radius || KH47.radius) + (A.radius || 0)) continue;
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(S.isAntiShipBallistic ? 'yj21' : 'kh47', A) : 1.0;
+    const shipBonus = (S.isAntiShipBallistic && (A.kind === 'ship' || A.isSubPart)) ? 1.55 : 1.0;
+    hurt(W, A, (S.dmg || KH47.dmg) * matchMul * shipBonus, S.name); if (!A.friendly) hit++;
   }
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.kh47++;
   if (!hit) msg(W, KH47.name + ' 목표 주변 낙하 폭발', 3);

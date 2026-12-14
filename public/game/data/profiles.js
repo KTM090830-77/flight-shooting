@@ -861,6 +861,10 @@ const AC_WEAPON_MOUNT_PROFILE = {
   j16d:           { halfSpan: 7.35, wingTipY: 0.02, wingTipZ: -1.8, wingY: -0.70, bellyY: -1.02, sweepZ: 3.0 },
   h6k:            { halfSpan: 16.5, wingTipY: 0.00, wingTipZ: -2.8, wingY: -0.92, bellyY: -1.42, sweepZ: 4.0, mainBayY: -1.46, mainBayHalfW: 1.15 },
   h20:            { halfSpan: 16.0, wingTipY: 0.00, wingTipZ: -2.6, wingY: -0.84, bellyY: -1.40, sweepZ: 3.4, sideBayX: 2.50, sideBayY: -0.35, mainBayY: -1.44, mainBayHalfW: 1.55 },
+  b2a:            { halfSpan: 24.5, wingTipY: 0.00, wingTipZ: -4.2, wingY: -0.78, bellyY: -1.35, sweepZ: 6.2, mainBayY: -1.38, mainBayHalfW: 1.95 },
+  su24mp:         { halfSpan: 8.20, wingTipY: 0.00, wingTipZ: -1.4, wingY: -0.62, bellyY: -0.96, sweepZ: 2.2 },
+  f35a_rok:       { halfSpan: 5.35, wingTipY: 0.00, wingTipZ: -1.0, wingY: -0.58, bellyY: -0.94, sweepZ: 1.8, mainBayY: -0.98, mainBayHalfW: 0.90 },
+  j15dt:          { halfSpan: 7.50, wingTipY: 0.00, wingTipZ: -1.5, wingY: -0.64, bellyY: -0.98, sweepZ: 2.3 },
   tornado_ecr:    { halfSpan: 6.95, wingTipY: 0.02, wingTipZ: -1.4, wingY: -0.66, bellyY: -1.00, sweepZ: 2.6 },
   j35j:           { halfSpan: 4.70, wingTipY: 0.00, wingTipZ: -1.6, wingY: -0.58, bellyY: -0.88, sweepZ: 2.8 },
   ja37:           { halfSpan: 5.30, wingTipY: 0.00, wingTipZ: -1.5, wingY: -0.62, bellyY: -0.94, sweepZ: 2.6 },
@@ -1246,6 +1250,7 @@ const SUBSYS_SPEC = {
   multiEngineCount: {
     bm335: 6,
     b1b: 4,
+    b2a: 4,
     ac130: 4,
     h20: 4,
     j36: 3,
@@ -1280,9 +1285,9 @@ const NO_HMD_AIRCRAFT = new Set([
   // 3세대 전원
   'f4e', 'f8e', 'a4m', 'a7d', 'mig21', 'su17m4', 'yak38m', 'kf5e',
   'mirage3', 'jaguar', 'harrier_gr3', 'j35j', 'j7e', 'q5e', 'f4ej_kai', 'f1_jp',
-  // 초기 4세대 · 폭격기 · 공격기 · 실기 HMD 미탑재(F-22A / F-15S/MTD / F-16XL)
-  'f14d', 'f15', 'f16', 'f16xl', 'f15smtd', 'f22', 'a6e', 'b1b', 'ac130',
-  'su24', 'su25sm3', 'tu22', 'bm335', 'mig31', 'mig31k',
+  // 초기 4세대 · 폭격기 · 공격기 · 실기 HMD 미탑재(F-22A / F-15S/MTD / F-16XL / B-2A / Su-24MP)
+  'f14d', 'f15', 'f16', 'f16xl', 'f15smtd', 'f22', 'a6e', 'b1b', 'b2a', 'ac130',
+  'su24', 'su24mp', 'su25sm3', 'tu22', 'bm335', 'mig31', 'mig31k',
   'm2000', 'tornado_ids', 'super_etendard', 'ja37', 'fa50', 'jh7a', 'h6k', 'h20', 'f15j',
 ]);
 

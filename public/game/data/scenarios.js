@@ -1628,7 +1628,7 @@ const CARRIER_CAPABLE_AC = [
   // 유럽 함재기 (8 — 1G 클래식 Sea Hawk 포함)
   'sea_hawk', 'harrier_gr3', 'harrier_na', 'harrier2p', 'super_etendard', 'rafale_m', 'f35b_eur', 'fcas',
   // 중국 함재기 (3)
-  'j15', 'j15t', 'j35',
+  'j15', 'j15t', 'j15dt', 'j35',
   // 일본 함재기 (1 — 이즈모급 경항모 STOVL)
   'f35b_jp',
   // 보스 가상 함재기 (1)

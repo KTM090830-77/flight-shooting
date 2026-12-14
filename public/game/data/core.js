@@ -743,6 +743,8 @@ const BOMB = {
   kab500: { name: 'KAB-500', lb: 1100, massKg: 500, cdA: 0.022, radius: 38, dmg: 800 },
   gbu31: { name: 'GBU-31 JDAM', lb: 2036, massKg: 924, cdA: 0.021, radius: 48, dmg: 1100 },
   gbu32: { name: 'GBU-32 JDAM', lb: 1013, massKg: 459, cdA: 0.017, radius: 37, dmg: 780 },
+  // GBU-57A/B MOP (초대형 관통 폭탄): B-2A Spirit 전용 30,000lb(13.6톤) GPS/INS 유도 벙커버스터 — 강화 구조물 직격 최강
+  gbu57: { name: 'GBU-57A/B MOP', lb: 30000, massKg: 13608, cdA: 0.032, radius: 55, dmg: 4400, wcmd: true, wcmdRange: 14000, wcmdGmax: 3.0, isMop: true },
   b61: { name: 'B-61 Mod 12', lb: 825, massKg: 374, cdA: 0.012, radius: 6000, dmg: 99999 },
   // CBU-87 CEM (저고도 집중형 집속탄): SUU-65B 디스펜서가 260m AGL에서 개방되어 좁고 밀도 높은 탄착군에 BLU-97/B 자탄 32발을 집중 살포한다.
   cbu87: { name: 'CBU-87', lb: 950, massKg: 430, cdA: 0.024, radius: 135, dmg: 860, cluster: true, burstAGL: 260, subCount: 32, subSpreadSpd: 42, subHorizDrag: 0.22, subTermSpd: 155, subRadius: 34, subDmg: 225, maxHitsPerTgt: 7 },
@@ -768,7 +770,7 @@ const BOMB = {
 const STORES = {
   rollK: 2.4, pitchK: 1.15, pitchArm: 0.42, dragMul: 3.0,
   cdAPerLb: 0.000009, // 외부 파일런 장착 미사일 1lb당 항력면적(m^2): 예) 500lb 미사일 = 0.0045m^2, 4500lb 킨잘 = 0.0405m^2
-  internalAc: ['f22', 'su57', 'f35c', 'f35b', 'f35c_nuke', 'f35a_eur', 'su75', 'x40', 'cfa44', 'pwmk1'], // 내부 무장창 탑재 기체(외부 파일런 기생항력 면제 및 동체 중심 가까이에 수납되어 롤 관성 팔 길이 축소)
+  internalAc: ['f22', 'su57', 'f35c', 'f35b', 'f35c_nuke', 'f35a', 'f35a_eur', 'f35a_rok', 'f35a_jp', 'b2a', 'su75', 'x40', 'cfa44', 'pwmk1'], // 내부 무장창 탑재 기체(외부 파일런 기생항력 면제 및 동체 중심 가까이에 수납되어 롤 관성 팔 길이 축소)
   missileArm: {
     aim9:  [0.75, 0.75, 0.50, 0.50],
     aim120:[0.55, 0.55, 0.35, 0.35, 0.20, 0.20],
@@ -935,6 +937,18 @@ const SCALP = {
   terrainMargin: 95, seaSkimAlt: 22, climbRate: 175, diveDist: 3800,
   hp: 135, hitRadius: 2.0, radius: 42, dmg: 1300, life: 400,
   weaveRange: 4400, weaveYawDeg: 28, weavePitchDeg: 20, jinkInterval: [0.20, 0.44]
+};
+// Kh-101 (러시아 PAK DA 시그니처 초저피탐 전략 순항미사일): 초저공 지형추적 + 극저피탐 방공망 회피 특화
+const KH101 = {
+  name: 'Kh-101', lb: 2400 / LB, speed: 345, accel: 92, turn: 44,
+  terrainMargin: 75, seaSkimAlt: 18, climbRate: 180, diveDist: 4200,
+  hp: 160, hitRadius: 1.7, radius: 46, dmg: 1450, life: 480, ciwsInterceptMul: 0.35,
+  weaveRange: 4800, weaveYawDeg: 32, weavePitchDeg: 22, jinkInterval: [0.18, 0.40]
+};
+// YJ-21 (중국 H-20 / H-6K 시그니처 공중발사 극초음속 대함 탄도미사일): 마하 8+ 급강하 함대·항모 킬러
+const YJ21 = {
+  name: 'YJ-21', hp: 135, lb: 4200, speed: 2850, speedLow: 1650, decelAlt: 12000, accel: 680,
+  turn: 62, cruiseAlt: 20500, diveDist: 21000, radius: 44, dmg: 2200, life: 220, isAntiShipBallistic: true
 };
 
 const MISSION2 = {
