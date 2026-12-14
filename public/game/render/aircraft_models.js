@@ -617,6 +617,18 @@
   MODELS.f18 = mkF18(false);
   MODELS.ea18g = mkF18(true);
 
+  // F/A-18C Hornet (레거시 호넷: 슈퍼 호넷 대비 약 15% 소형·날렵한 동체, 둥근 반원형 측면 흡입구, 곡선형 LEX, 외경사 쌍수직미익)
+  MODELS.f18c = buildRealisticAirframe({
+    noseZ: 8.9, tailZ: -8.1, bodyW: 1.54, topH: 0.72, botH: 0.52,
+    canopy: 'bubble', canopyZF: 6.0, canopyZR: 2.5, canopyW: 0.62, canopyH: 0.78,
+    intake: 'sideTwin', intakeX: 0.74, intakeW: 0.68, intakeZF: 2.9, intakeZR: -6.5,
+    lex: { rx: 0.82, tx: 1.82, zF: 6.4, zM: 1.7, zR: 0.8 },
+    wing: { rx: 1.50, span: 5.85, rLE: 1.5, tLE: -2.6, tTE: -4.4, rTE: -5.4, tipPod: 'rail' },
+    hstab: { rx: 1.44, span: 4.15, rLE: -5.6, tLE: -7.9, tTE: -8.9, rTE: -8.1 },
+    tailType: 'canted', tailX: 1.12, tailCant: 1.32, tailH: 3.35, tailZF: -4.0, tailZR: -8.1, tailTipZF: -7.2, tailTipZR: -8.4,
+    flames: [-0.70, 0.70], nozzleR: 0.40,
+  });
+
   // F-14D Super Tomcat (팬케이크 광폭 동체 + 고정 글러브 + 실시간 가변후퇴 주익 + 쌍수직미익 + 하부 벤트럴 핀)
   MODELS.f14d = buildRealisticAirframe({
     noseZ: 11.4, tailZ: -10.4, bodyW: 2.52, topH: 0.82, botH: 0.62,

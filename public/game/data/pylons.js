@@ -538,6 +538,27 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    case 'f18c': {
+      // 실기 F/A-18C 레거시 호넷 고증: 9스테이션 (익단 2 + 주익 4 + 동체 측면 2 + 중앙 1, 최대 13,700lb, LRASM 미탑재)
+      const tipOpts = [_mkOpt('aim9', 1)];
+      const outOpts = [_mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('aim9', 1), _mkOpt('agm', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('cbu87', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('ashm', 1), _mkOpt('agm', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('cbu87', 1)];
+      const cheek = [_mkOpt('aim120', 1), _mkOpt('aim7', 1)];
+      const clOpts = [_mkOpt('droptank', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1)];
+      S.push(
+        _mkStation('S1', '좌 익단 S1', 'external', -0.96, -0.92, 0.10, tipOpts),
+        _mkStation('S2', '좌 외익 S2', 'external', -0.68, -0.66, 0.03, outOpts),
+        _mkStation('S3', '좌 내익 습식 S3', 'external', -0.40, -0.38, -0.02, inWet, { wet: true }),
+        _mkStation('S4L', '좌 동체 측면', 'external', -0.18, -0.18, -0.14, cheek),
+        _mkStation('S5C', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clOpts, { wet: true }),
+        _mkStation('S6R', '우 동체 측면', 'external', 0.18, 0.18, -0.14, cheek),
+        _mkStation('S7', '우 내익 습식 S7', 'external', 0.40, 0.38, -0.02, inWet, { wet: true }),
+        _mkStation('S8', '우 외익 S8', 'external', 0.68, 0.66, 0.03, outOpts),
+        _mkStation('S9', '우 익단 S9', 'external', 0.96, 0.92, 0.10, tipOpts),
+      );
+      break;
+    }
+
     case 'f18':
     case 'ea18g': {
       // 실기 F/A-18E: 11스테이션, AIM-120 최대 12발, LRASM 4발 / EA-18G: 익단 AN/ALQ-218 고정으로 9무장 스테이션
@@ -4201,6 +4222,7 @@ const RADAR_PROFILE = {
   // 현대 AESA 능동전자주사 레이더 (좁은 고정밀 도플러 게이트: 11~17 m/s)
   f16v:      { gen: 'AESA', radar: 'AN/APG-83',     notchGateMs: 17, notchBlockT: 1.5 },
   f18:       { gen: 'AESA', radar: 'AN/APG-79',     notchGateMs: 16, notchBlockT: 1.5 },
+  f18c:      { gen: 'MECH', radar: 'AN/APG-73',     notchGateMs: 32, notchBlockT: 2.2 },
   '18':      { gen: 'AESA', radar: 'AN/APG-79',     notchGateMs: 16, notchBlockT: 1.5 },
   ea18g:     { gen: 'AESA', radar: 'AN/APG-79',     notchGateMs: 16, notchBlockT: 1.5 },
   rafale:    { gen: 'AESA', radar: 'RBE2-AA',       notchGateMs: 16, notchBlockT: 1.5 },
@@ -4249,7 +4271,7 @@ function getWaveDragProfile(acOrKey) {
   if (k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'j10c' || k === 'j16' || k === 'rafale' || k === 'rafale_f5' || k === 'kf21' || k === 'kf21_b2' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'mig29smt') {
     return { peak: 0.044, supFloor: 0.018, center: 1.02, width: 0.12 };
   }
-  if (k === 'f35c' || k === 'f35b' || k === 'f35c_nuke' || k === 'f18' || k === 'ea18g' || k === 'fa50' || k === 'su24' || k === 'su34') {
+  if (k === 'f35c' || k === 'f35b' || k === 'f35c_nuke' || k === 'f18' || k === 'f18c' || k === 'ea18g' || k === 'fa50' || k === 'su24' || k === 'su34') {
     return { peak: 0.056, supFloor: 0.024, center: 1.02, width: 0.13 };
   }
   return { peak: 0.088, supFloor: 0.042, center: 0.98, width: 0.14 }; // 아음속 공격기 (A-10, Su-25SM3, AC-130)
@@ -4262,7 +4284,7 @@ function getHighAoaBleedMul(acOrKey) {
   // 5세대/가상기 스러스트-벡터링 및 통합 동체 양력
   if (k === 'f22' || k === 'su57' || k === 'x40' || k === 'pwmk1' || k === 'adfx02' || k === 'cfa44') return 0.90;
   // LERX/고받음각 기동 특화(순간 기수 지향 우수, 대신 깊은 고받음각에서 에너지 급감)
-  if (k === 'f18' || k === 'ea18g' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'j16' || k === 'mig29smt' || k === 'f35c' || k === 'f35b' || k === 'f35c_nuke') return 1.18;
+  if (k === 'f18' || k === 'f18c' || k === 'ea18g' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'j16' || k === 'mig29smt' || k === 'f35c' || k === 'f35b' || k === 'f35c_nuke') return 1.18;
   // 순수 델타·카나드(강한 와류 양력 + 고받음각 급감속 특성)
   if (k === 'rafale' || k === 'rafale_f5' || k === 'ef2000' || k === 'j10c' || k === 'j20') return 1.24;
   return 1.05;

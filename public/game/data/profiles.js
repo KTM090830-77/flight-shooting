@@ -12,6 +12,7 @@ const THROTTLE_AIRBRAKE_PROFILE = {
   mig31k:   { thrUp: 0.30, thrDn: 0.36, sbIn: 0.72, sbOut: 1.35, desc: '극초음속 타격 플랫폼 묵직한 스풀업 / 완만 에어브레이크' },
   // 함재 다목적기: 착함 어프로치 및 웨이브오프 대응용 빠른 추력·에어브레이크
   f18:      { thrUp: 0.62, thrDn: 0.68, sbIn: 1.50, sbOut: 2.40, desc: '함재 전투기 착함 복행용 빠른 추력 응답 및 고속 에어브레이크' },
+  f18c:     { thrUp: 0.65, thrDn: 0.70, sbIn: 1.55, sbOut: 2.45, desc: '경량 레거시 호넷 F404 빠른 스풀업 및 등면 에어브레이크' },
   ea18g:    { thrUp: 0.58, thrDn: 0.65, sbIn: 1.45, sbOut: 2.35, desc: '함재 전자전기 빠른 추력 응답 및 고속 에어브레이크' },
   rafale:   { thrUp: 0.68, thrDn: 0.72, sbIn: 1.50, sbOut: 2.50, desc: '경량 쌍발 M88 민첩한 스풀업 및 디지털 공력 브레이크' },
   rafale_f5:{ thrUp: 0.72, thrDn: 0.75, sbIn: 1.58, sbOut: 2.55, desc: '개량형 M88-4E FADEC 초민첩 추력 응답 및 통합 공력 브레이크' },
@@ -68,6 +69,7 @@ const AIRCRAFT_CLASS = {
   f16:       { cat: 'MULTIROLE', sub: '경량 다목적' },
   f16v:      { cat: 'MULTIROLE', sub: 'AESA 다목적' },
   f18:       { cat: 'MULTIROLE', sub: '함상 다목적' },
+  f18c:      { cat: 'MULTIROLE', sub: '4세대 함상 다목적' },
   f35c:      { cat: 'MULTIROLE', sub: '함상 스텔스 다목적' },
   f35b:      { cat: 'MULTIROLE', sub: 'STOVL 스텔스 다목적' },
   f35c_nuke: { cat: 'MULTIROLE', sub: '핵침투 특수사양' },
@@ -236,6 +238,7 @@ const ENERGY_FIGHT_PROFILE = {
   tu22:     { style: 'BOMBER',     turnDragMul: 1.12, diveAccMul: 1.14, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 0.95, highAltRetention: 0.15, highAltCap: 1.12 },
   // 고받음각 최소반경(One-Circle / High-Alpha) 특화기
   f18:      { style: 'HIGH_ALPHA', turnDragMul: 0.92, diveAccMul: 1.02, zoomClimbGravityMul: 0.95, highAlphaLiftBonus: 1.16, highAltRetention: 0.18, highAltCap: 1.15 },
+  f18c:     { style: 'HIGH_ALPHA', turnDragMul: 0.91, diveAccMul: 1.04, zoomClimbGravityMul: 0.94, highAlphaLiftBonus: 1.17, highAltRetention: 0.19, highAltCap: 1.17 },
   ea18g:    { style: 'HIGH_ALPHA', turnDragMul: 0.94, diveAccMul: 1.02, zoomClimbGravityMul: 0.96, highAlphaLiftBonus: 1.14, highAltRetention: 0.18, highAltCap: 1.15 },
   f35c:     { style: 'HIGH_ALPHA', turnDragMul: 0.90, diveAccMul: 1.06, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.13, highAltRetention: 0.24, highAltCap: 1.19 },
   f35b:     { style: 'HIGH_ALPHA', turnDragMul: 0.89, diveAccMul: 1.05, zoomClimbGravityMul: 0.93, highAlphaLiftBonus: 1.16, highAltRetention: 0.22, highAltCap: 1.18 },
@@ -427,6 +430,7 @@ const AC_GUN_MOUNT_OVERRIDE = {
   f15k_upg:       { xOff:  1.12, yOff:  0.14 },
   f14d:           { xOff: -0.62, yOff: -0.26 }, // F-14D: 좌측 전방 기수 하부 M61A1
   f18:            { xOff:  0.00, yOff:  0.30 }, // F/A-18E: 기수 레이돔 상단 정중앙 장착
+  f18c:           { xOff:  0.00, yOff:  0.28 }, // F/A-18C: 기수 레이돔 상단 정중앙 M61A1 장착
   f22:            { xOff:  1.18, yOff:  0.20 }, // F-22A: 우측 상부 날개 뿌리 스텔스 도어 내장
   f35a:           { xOff: -0.95, yOff:  0.22 }, // F-35A: 좌측 상부 주익 뿌리 내장 GAU-22/A
   f35a_eur:       { xOff: -0.95, yOff:  0.22 },
@@ -573,6 +577,7 @@ const AC_GUN_MUZZLES = {
   j35:     { convergenceM: 750, barrels: [[-0.47, -0.36, 4.6], [-0.29, -0.36, 4.6]] },
   // 대표 단발 기체 전방 길이 정밀 지정
   f18:     { convergenceM: 800, barrels: [[ 0.00,  0.30, 6.2]] },
+  f18c:    { convergenceM: 800, barrels: [[ 0.00,  0.28, 5.6]] },
   f4e:     { convergenceM: 800, barrels: [[ 0.00, -0.48, 6.8]] },
   a10:     { convergenceM: 800, barrels: [[-0.06, -0.44, 6.4]] },
   f14d:    { convergenceM: 800, barrels: [[-0.62, -0.26, 5.6]] },
@@ -804,6 +809,7 @@ const AC_WEAPON_MOUNT_PROFILE = {
   f15k_upg:       { halfSpan: 6.50, wingTipY: 0.05, wingTipZ: -1.4, wingY: -0.68, bellyY: -0.98, sweepZ: 2.8 },
   f14d:           { halfSpan: 7.40, wingTipY: 0.04, wingTipZ: -1.2, wingY: -0.64, bellyY: -1.04, sweepZ: 2.6 },
   f18:            { halfSpan: 6.80, wingTipY: 0.04, wingTipZ: -1.0, wingY: -0.64, bellyY: -0.96, sweepZ: 2.2 },
+  f18c:           { halfSpan: 5.85, wingTipY: 0.04, wingTipZ: -0.9, wingY: -0.58, bellyY: -0.88, sweepZ: 2.0 },
   ea18g:          { halfSpan: 6.80, wingTipY: 0.04, wingTipZ: -1.0, wingY: -0.64, bellyY: -0.96, sweepZ: 2.2 },
   f22:            { halfSpan: 6.75, wingTipY: 0.00, wingTipZ: -1.2, wingY: -0.68, bellyY: -1.02, sweepZ: 2.6, sideBayX: 1.38, sideBayY: -0.22, mainBayY: -1.04, mainBayHalfW: 0.95 },
   f35a:           { halfSpan: 5.35, wingTipY: 0.00, wingTipZ: -0.8, wingY: -0.64, bellyY: -1.02, sweepZ: 2.0, mainBayY: -1.06, mainBayHalfW: 0.92 },
@@ -2692,6 +2698,7 @@ const SPEED_AGILITY_PROFILE = {
   su25sm3:   { band: 'LOW',  label: '저속 근접지원 선회 특화', optKt: 295, bandHalfKt: 80,  peakMul: 1.22, lowFloor: 0.95, highFloor: 0.70, dragRelief: 0.15 },
   ac130:     { band: 'LOW',  label: '저속 선회 특화', optKt: 240, bandHalfKt: 65,  peakMul: 1.15, lowFloor: 0.95, highFloor: 0.72, dragRelief: 0.12 },
   f18:       { band: 'LOW',  label: '저속·고받음각 특화', optKt: 335, bandHalfKt: 85,  peakMul: 1.24, lowFloor: 0.96, highFloor: 0.78, dragRelief: 0.15 },
+  f18c:      { band: 'LOW',  label: '저속·고받음각 특화', optKt: 330, bandHalfKt: 85,  peakMul: 1.25, lowFloor: 0.96, highFloor: 0.80, dragRelief: 0.15 },
   ea18g:     { band: 'LOW',  label: '저속·고받음각 특화', optKt: 345, bandHalfKt: 85,  peakMul: 1.20, lowFloor: 0.94, highFloor: 0.76, dragRelief: 0.14 },
   su33:      { band: 'LOW',  label: '함재 카나드 저속 기동 특화', optKt: 350, bandHalfKt: 92,  peakMul: 1.24, lowFloor: 0.96, highFloor: 0.83, dragRelief: 0.15 },
   su35:      { band: 'LOW',  label: '저속·포스트스톨 특화', optKt: 355, bandHalfKt: 95,  peakMul: 1.26, lowFloor: 0.98, highFloor: 0.85, dragRelief: 0.16 },

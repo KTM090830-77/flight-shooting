@@ -97,6 +97,7 @@ const BFM_PROFILE = {
   f16:   { rateScore: 9.5, radiusScore: 6.0, energyScore: 8.0, cornerSpd: 225, style: 'TWO_CIRCLE' },
   f16v:  { rateScore: 9.8, radiusScore: 6.2, energyScore: 8.2, cornerSpd: 225, style: 'TWO_CIRCLE' },
   f18:   { rateScore: 6.2, radiusScore: 9.5, energyScore: 6.5, cornerSpd: 175, style: 'ONE_CIRCLE' },
+  f18c:  { rateScore: 6.8, radiusScore: 9.6, energyScore: 6.8, cornerSpd: 170, style: 'ONE_CIRCLE' },
   ea18g: { rateScore: 5.8, radiusScore: 8.8, energyScore: 6.2, cornerSpd: 180, style: 'ONE_CIRCLE' },
   f15:   { rateScore: 7.4, radiusScore: 5.8, energyScore: 9.4, cornerSpd: 245, style: 'VERTICAL' },
   f15ex: { rateScore: 7.2, radiusScore: 5.6, energyScore: 9.2, cornerSpd: 245, style: 'VERTICAL' },
@@ -266,8 +267,8 @@ function getAirframeCombatProfile(acOrKey) {
     doctrineKo = '고추중비 에너지전·BVR 압박과 필요 시 TVC/원서클 고받음각 마무리';
   } else {
     // 4세대 전투기 세부 조정
-    if (k === 'f18' || k === 'ea18g' || k === '18') {
-      powerRating = 73;
+    if (k === 'f18' || k === 'f18c' || k === 'ea18g' || k === '18') {
+      powerRating = k === 'f18c' ? 72 : 73;
       optimalBandKt = [270, 400];
       stallWarnMs = 84;
       doctrineKo = '저속 고받음각 원서클 기동 우위 및 안정적 기수 지향';
@@ -438,6 +439,7 @@ const RSS_PROFILE = {
   f16:   { div: 2.2, pitchBoost: 1.45, damp: 3.5 }, // 세계 최초 정적 불안정 FBW 전투기
   f16v:  { div: 2.3, pitchBoost: 1.45, damp: 3.5 },
   f18:   { div: 1.5, pitchBoost: 1.35, damp: 4.5 }, // 고받음각 특화
+  f18c:  { div: 1.45, pitchBoost: 1.38, damp: 4.5 }, // 레거시 호넷 고받음각 특화
   ea18g: { div: 1.4, pitchBoost: 1.30, damp: 4.5 },
   su34:  { div: 1.1, pitchBoost: 1.25, damp: 5.0 }, // 카나드 장착 불안정 설계
   su27:  { div: 2.2, pitchBoost: 1.48, damp: 3.2 }, // 플랭커 기본형 정적 불안정 FBW (코브라 기동 특화)
@@ -557,6 +559,20 @@ const AIRCRAFT = {
     maxStt: 6, sttPeriphery: 5.0, twsPenalty: 0.40,   // 동시 STT 6기(스텔스/TVC가 없는 대신 각색) / STT 중 주변 표적을 5초 간격으로 느리게 갱신 / TWS 다표적 갱신 지연 40%
     loadouts: [{ aim120: 8, aim7: 0, aim9: 2 }, { aim120: 0, aim7: 8, aim9: 2 }],   // 2번 구성: AIM-7M x8 (킬로 AIM-7P 마스터리, MASTERY)
   },
+  // F/A-18C Hornet (Legacy Hornet, Lot 16+ / AN/APG-73 기계식 레이더 · F404-GE-402 EPE 쌍발 · 경량 고기동)
+  f18c: {
+    key: 'f18c', name: 'F/A-18C Hornet', desc: '레거시 함재 다목적기 / AN/APG-73 기계식·고받음각 7.5G',
+    emptyLb: 23000, fuelLb: 10860,
+    wetN: 35400 * LBF, dryN: 22000 * LBF,
+    burnDry: (0.81 * 22000 / 3600) * 0.8, abMul: 3,
+    S: 38.0, cd0: 0.0185, k: 0.118,
+    clA: 0.072 * R2D, aStall: 26 * D2R, clMax: 1.82, maxAoA: 42 * D2R, fcsAoA: 38 * D2R,
+    pr: 68 * D2R, rr: 162 * D2R, yr: 34 * D2R,
+    fcsG: 7.5, structG: 12, hp: 140, gearH: 1.75,
+    gun: 578, rwrDeg: 1.8,
+    maxStt: 4, sttPeriphery: 5.5, twsPenalty: 0.48,
+    loadouts: [{ aim120: 6, aim7: 0, aim9: 2 }, { aim120: 0, aim7: 4, aim9: 2, aim9Type: 'aim9m' }],
+  },
   // Su-24M "펜서": 가변익 전술타격기. cd0/clA/aStall/clMax/maxAoA/pr/rr/yr는 날개를 최대로 펼친(swing.min=16°) 상태의 기준값이고,
   // swing 블록이 접은(swing.max=69°) 상태에서의 수치를 함께 정의해 stepPlayer가 현재 p.sweep 각도로 둘을 보간한다(swingAero 참고).
   // 펼치면 양력·저속 기동성이 좋아지고(이착륙/저속 선회), 접으면 항력이 줄어 고속에 유리해지되 선회는 둔해진다(rollMul>1=롤은 오히려 빨라짐, 무게가 안쪽으로 몰려 관성↓).
@@ -649,6 +665,7 @@ AIRCRAFT.f15.loadouts2 = [{ bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.
 AIRCRAFT.f15ex.loadouts2 = [{ bomb: 'mk84', bombs: 6, bombArms: [0.6, 0.6, 0.6, 0.2, 0.2, 0.2], aim120: 2, aim7: 0, aim9: 2, agm: 4 }];
 
 AIRCRAFT.f18.loadouts2 = [{ bomb: 'mk84', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim7: 0, aim9: 2, agm: 2 }];
+AIRCRAFT.f18c.loadouts2 = [{ bomb: 'mk83', bombs: 2, bombArms: [0.6, 0.6], aim120: 2, aim7: 0, aim9: 2, agm: 2 }];
 
 AIRCRAFT.su24.loadouts2 = [
   { bomb: 'mk83', bombs: 2, bombArms: [0.6, 0.6], aim120: 0, aim7: 0, aim9: 4, agm: 0, kh59: 2 },
@@ -657,6 +674,7 @@ AIRCRAFT.su24.loadouts2 = [
 ];
 
 AIRCRAFT.f18.loadouts4 = [{ bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], aim120: 2, aim7: 0, aim9: 4 }];
+AIRCRAFT.f18c.loadouts4 = [{ bomb: 'mk83', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], aim120: 2, aim7: 0, aim9: 2 }];
 
 AIRCRAFT.su24.loadouts4 = [
   { bomb: 'mk83', bombs: 2, bombArms: [0.6, 0.6], aim120: 0, aim7: 0, aim9: 4, kh59: 2 },
@@ -1792,6 +1810,7 @@ const AIRCRAFT_RWR = {
   f15:       { type: 'DIGITAL',     model: 'AN/ALR-56C',               short: 'ALR-56C',  evasionTier: 3 },
   f15ex:     { type: 'DIGITAL',     model: 'AN/ALQ-250 EPAWSS',        short: 'EPAWSS',   evasionTier: 4 },
   f18:       { type: 'DIGITAL',     model: 'AN/ALR-67(V)3',            short: 'ALR-67',   evasionTier: 3 },
+  f18c:      { type: 'DIGITAL',     model: 'AN/ALR-67(V)2',            short: 'ALR-67',   evasionTier: 2 },
   ea18g:     { type: 'DIGITAL',     model: 'AN/ALQ-218 EW',            short: 'ALQ-218',  evasionTier: 4 },
   a10:       { type: 'DIGITAL',     model: 'AN/ALR-69A',               short: 'ALR-69A',  evasionTier: 3 },
   ac130:     { type: 'DIGITAL',     model: 'AN/ALR-69A',               short: 'ALR-69A',  evasionTier: 3 },

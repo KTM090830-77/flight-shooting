@@ -168,9 +168,10 @@ const TECH_TREE_AIRCRAFT = {
   b1b:       { key: 'b1b',       nation: 'usa', gen: '4',   genIdx: 1, col: 2, row: 4, cost: 55,  prereq: ['a10'],             role: '전략폭격기' },
   b2a:       { key: 'b2a',       nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 4, cost: 90,  prereq: ['b1b'],             role: '5세대 전익 스텔스폭격' },
   // [⚓ 함재 전투] Row 5~6
-  f8e:       { key: 'f8e',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 5, cost: 0,   prereq: [],                  starter: true, role: '3세대 함재 전투' },
-  f14d:      { key: 'f14d',      nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 5, cost: 28,  prereq: ['f8e'],             role: '함재 장거리 요격' },
-  f18:       { key: 'f18',       nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 5, cost: 38,  prereq: ['f14d', 'a6e'],     prereqMode: 'ANY', role: '4.5세대 함재 다목적' },
+  f8e:       { key: 'f8e',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 5, cost: 0,   prereq: [],                      starter: true, role: '3세대 함재 전투' },
+  f14d:      { key: 'f14d',      nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 5, cost: 28,  prereq: ['f8e'],                 role: '함재 장거리 요격' },
+  f18c:      { key: 'f18c',      nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 6, cost: 22,  prereq: ['f8e', 'a4m'],          prereqMode: 'ANY', role: '4세대 함재 다목적' },
+  f18:       { key: 'f18',       nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 5, cost: 38,  prereq: ['f14d', 'f18c', 'a6e'], prereqMode: 'ANY', role: '4.5세대 함재 다목적' },
   f35c:      { key: 'f35c',      nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 5, cost: 70,  prereq: ['f18'],             role: '5세대 함재 스텔스' },
   f35c_nuke: { key: 'f35c_nuke', nation: 'usa', gen: '5',   genIdx: 3, col: 4, row: 5, cost: 90,  prereq: ['f35c'],            baseAc: 'f35c', role: '전술핵 타격' },
   f35b:      { key: 'f35b',      nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 6, cost: 65,  prereq: ['f18'],             role: 'STOVL 스텔스' },
@@ -1500,7 +1501,7 @@ selAcOrder = function(mission) {
     // 전 국가 역할군별 3세대 무료 기본 스타터 16종을 선두 배치
     'f4e', 'a7d', 'f8e', 'a4m', 'mig21', 'su17m4', 'yak38m', 'kf5e', 'mirage3', 'jaguar', 'harrier_gr3', 'j35j', 'j7e', 'q5e', 'f4ej_kai', 'f1_jp',
     // USA 트리 (공군전투·공군공격·폭격·함재전투·함재공격)
-    'f16', 'f16v', 'f35a', 'f15', 'f15e', 'f15ex', 'a10', 'ac130', 'b1b', 'b2a', 'f14d', 'f18', 'ea18g', 'a6e', 'f35b', 'f35c', 'f35c_nuke', 'f47', 'faxx', 'f22',
+    'f16', 'f16v', 'f35a', 'f15', 'f15e', 'f15ex', 'a10', 'ac130', 'b1b', 'b2a', 'f14d', 'f18c', 'f18', 'ea18g', 'a6e', 'f35b', 'f35c', 'f35c_nuke', 'f47', 'faxx', 'f22',
     // RUS 트리 (공군전투·공군공격·폭격·해군함재)
     'mig29smt', 'su27', 'su47', 'su30sm2', 'su75', 'pakdp', 'su25sm3', 'su24', 'su24mp', 'su34', 'tu22', 'pakda', 'mig31', 'mig31k', 'yak141', 'su33', 'mig29kr', 'su35', 'su57',
     // ROK 트리 (공군 전용)
@@ -1966,7 +1967,7 @@ const AIRCRAFT_DATALINK = {
 
   // LINK16 (서방·NATO·한국·일본·스웨덴 표준 Link-16 MIDS/JTIDS — 미·한·유럽·일본 호환)
   f16: 'LINK16', f16v: 'LINK16', f15: 'LINK16', f15e: 'LINK16', f15ex: 'LINK16',
-  f14d: 'LINK16', f18: 'LINK16', ea18g: 'LINK16', f35b: 'LINK16', f35c: 'LINK16', f35c_nuke: 'LINK16',
+  f14d: 'LINK16', f18c: 'LINK16', f18: 'LINK16', ea18g: 'LINK16', f35b: 'LINK16', f35c: 'LINK16', f35c_nuke: 'LINK16',
   f22: 'LINK16', f47: 'LINK16', faxx: 'LINK16', a10: 'LINK16', b1b: 'LINK16',
   fa50: 'LINK16', kf16u: 'LINK16', f15k: 'LINK16', f15k_upg: 'LINK16',
   kf21: 'LINK16', kf21_b2: 'LINK16', kf21_b3: 'LINK16', kfxx: 'LINK16',
@@ -3102,6 +3103,7 @@ if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
     f16v:      { gunRate: 100, gunDmg: 6  },
     kf16u:     { gunRate: 100, gunDmg: 6  },
     f18:       { gunRate: 100, gunDmg: 6  },
+    f18c:      { gunRate: 100, gunDmg: 6  },
     f22:       { gunRate: 100, gunDmg: 6.5 }, // M61A2 (6000 RPM, 650 DPS)
     kf21:      { gunRate: 100, gunDmg: 6.2 }, // M61A2
     kf21_b2:   { gunRate: 100, gunDmg: 6.2 },
@@ -3174,6 +3176,7 @@ if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
     // 4세대 주력 PD 전투기
     f16:       { gen: 'MECH', radar: 'AN/APG-68(V)9',     detRangeM: 88000,  lockRangeM: 66000,  fovDeg: 60, lookDownMul: 0.90, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 34, notchBlockT: 2.3 },
     f18:       { gen: 'AESA', radar: 'AN/APG-79 AESA',    detRangeM: 126000, lockRangeM: 98000,  fovDeg: 66, lookDownMul: 0.98, stealthDetMul: 1.14, lpi: false, noTws: false, notchGateMs: 16, notchBlockT: 1.5 },
+    f18c:      { gen: 'MECH', radar: 'AN/APG-73',         detRangeM: 94000,  lockRangeM: 72000,  fovDeg: 62, lookDownMul: 0.92, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 32, notchBlockT: 2.2 },
     f15:       { gen: 'MECH', radar: 'AN/APG-63(V)1',     detRangeM: 112000, lockRangeM: 88000,  fovDeg: 62, lookDownMul: 0.92, stealthDetMul: 1.04, lpi: false, noTws: false, notchGateMs: 31, notchBlockT: 2.2 },
     f15k:      { gen: 'MECH', radar: 'AN/APG-63(V)1',     detRangeM: 114000, lockRangeM: 90000,  fovDeg: 62, lookDownMul: 0.92, stealthDetMul: 1.05, lpi: false, noTws: false, notchGateMs: 30, notchBlockT: 2.1 },
     m2000:     { gen: 'MECH', radar: 'RDY Pulse-Doppler', detRangeM: 95000,  lockRangeM: 72000,  fovDeg: 60, lookDownMul: 0.92, stealthDetMul: 1.00, lpi: false, noTws: false, notchGateMs: 28, notchBlockT: 2.0 },
@@ -3479,6 +3482,7 @@ const AIRCRAFT_WING_TYPE = {
   jh7a2: 'SWEPT_WING',
   // 7. 테이퍼/사다리꼴익 (19)
   f18: 'TRAPEZOIDAL',
+  f18c: 'TRAPEZOIDAL',
   ea18g: 'TRAPEZOIDAL',
   kf5e: 'TRAPEZOIDAL',
   fa50: 'TRAPEZOIDAL',

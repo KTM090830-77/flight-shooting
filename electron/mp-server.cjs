@@ -58,7 +58,7 @@ const AIRCRAFT_GEN_MAP = {
   a4m: 3.0, a7d: 3.0, harrier_gr3: 3.0,
   su17m4: 3.0, yak38m: 3.0, jaguar: 3.0, q5e: 3.0, j35j: 3.0,
   // 4.0G (4 PT)
-  f16: 4.0, f15: 4.0, f15j: 4.0, f14d: 4.0, a6e: 4.0, a10: 4.0, ac130: 4.0, b1b: 4.0,
+  f16: 4.0, f15: 4.0, f15j: 4.0, f14d: 4.0, f18c: 4.0, a6e: 4.0, a10: 4.0, ac130: 4.0, b1b: 4.0,
   su24: 4.0, su27: 4.0, su33: 4.0, tu22: 4.0, h6k: 4.0, mig29smt: 4.0, mig31: 4.0,
   su25sm3: 4.0, m2000: 4.0, tornado_ids: 4.0, harrier_na: 4.0, super_etendard: 4.0, ja37: 4.0,
   fa50: 4.0, j10c: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0,

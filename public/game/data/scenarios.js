@@ -1632,6 +1632,7 @@ const CARRIER_CAPABLE_AC = [
   // 일본 함재기 (1 — 이즈모급 경항모 STOVL)
   'f35b_jp',
   // 보스 가상 함재기 (1)
+  'f18c',
   'cfa44',
 ];
 
