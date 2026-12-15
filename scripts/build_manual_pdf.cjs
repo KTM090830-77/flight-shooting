@@ -2,28 +2,38 @@
 'use strict';
 
 /**
- * TUA Technical Manual HTML -> PDF Builder
- * Zero external npm dependencies: uses local Microsoft Edge or Google Chrome headless --print-to-pdf.
+ * TUA Manuals HTML -> PDF Builder
+ * Zero external npm dependencies: uses local Google Chrome or Microsoft Edge headless --print-to-pdf.
  *
  * Usage:
- *   node scripts/build_manual_pdf.cjs
- *   node scripts/build_manual_pdf.cjs --in=docs/TUA-Technical-Manual.html --out=docs/TUA-Technical-Manual.pdf
- *   node scripts/build_manual_pdf.cjs --browser="C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+ *   node scripts/build_manual_pdf.cjs                       (Technical + Training 2권 일괄 빌드)
+ *   node scripts/build_manual_pdf.cjs --in=docs/A.html --out=docs/A.pdf
+ *   node scripts/build_manual_pdf.cjs --browser="C:\Program Files\Google\Chrome\Application\chrome.exe"
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 
-function parseArgs(argv) {
-  const opts = {
+const DEFAULT_JOBS = [
+  {
+    name: 'Technical Manual (TO 1F-TUA-1)',
     inFile: path.join(ROOT, 'docs', 'TUA-Technical-Manual.html'),
     outFile: path.join(ROOT, 'docs', 'TUA-Technical-Manual.pdf'),
-    browser: null,
-  };
+  },
+  {
+    name: 'Training Manual (TO 1F-TUA-34)',
+    inFile: path.join(ROOT, 'docs', 'TUA-Training-Manual.html'),
+    outFile: path.join(ROOT, 'docs', 'TUA-Training-Manual.pdf'),
+  },
+];
+
+function parseArgs(argv) {
+  const opts = { inFile: null, outFile: null, browser: null };
   for (const arg of argv.slice(2)) {
     if (arg.startsWith('--in=')) opts.inFile = path.resolve(ROOT, arg.slice(5));
     else if (arg.startsWith('--out=')) opts.outFile = path.resolve(ROOT, arg.slice(6));
@@ -64,26 +74,23 @@ function findBrowsers(explicitPath) {
   return found;
 }
 
-function main() {
-  const opts = parseArgs(process.argv);
-
-  if (!fs.existsSync(opts.inFile)) {
-    throw new Error(`입력 HTML 파일이 존재하지 않습니다: ${opts.inFile}`);
+function buildOne(job, browsers) {
+  if (!fs.existsSync(job.inFile)) {
+    throw new Error(`입력 HTML 파일이 존재하지 않습니다: ${job.inFile}`);
   }
 
-  fs.mkdirSync(path.dirname(opts.outFile), { recursive: true });
-  const browsers = findBrowsers(opts.browser);
-  const fileUrl = pathToFileURL(opts.inFile).href;
-  const os = require('os');
+  fs.mkdirSync(path.dirname(job.outFile), { recursive: true });
+  const fileUrl = pathToFileURL(job.inFile).href;
 
-  console.log(`[PDF BUILD] Input   : ${opts.inFile}`);
-  console.log(`[PDF BUILD] Output  : ${opts.outFile}`);
+  console.log(`\n[PDF BUILD] === ${job.name} ===`);
+  console.log(`[PDF BUILD] Input   : ${job.inFile}`);
+  console.log(`[PDF BUILD] Output  : ${job.outFile}`);
 
   let built = false;
   for (const browserPath of browsers) {
     console.log(`[PDF BUILD] Trying  : ${browserPath}`);
-    if (fs.existsSync(opts.outFile)) {
-      try { fs.unlinkSync(opts.outFile); } catch {}
+    if (fs.existsSync(job.outFile)) {
+      try { fs.unlinkSync(job.outFile); } catch {}
     }
     const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'tua-pdf-'));
     const args = [
@@ -95,7 +102,7 @@ function main() {
       '--no-default-browser-check',
       `--user-data-dir=${tmpProfile}`,
       '--no-pdf-header-footer',
-      `--print-to-pdf=${opts.outFile}`,
+      `--print-to-pdf=${job.outFile}`,
       fileUrl,
     ];
 
@@ -107,18 +114,35 @@ function main() {
       try { fs.rmSync(tmpProfile, { recursive: true, force: true }); } catch {}
     }
 
-    if (fs.existsSync(opts.outFile) && fs.statSync(opts.outFile).size >= 1024) {
+    if (fs.existsSync(job.outFile) && fs.statSync(job.outFile).size >= 1024) {
       built = true;
       break;
     }
   }
 
   if (!built) {
-    throw new Error('사용 가능한 브라우저로 PDF 파일을 생성하지 못했습니다.');
+    throw new Error(`사용 가능한 브라우저로 PDF 파일을 생성하지 못했습니다: ${job.outFile}`);
   }
 
-  const stats = fs.statSync(opts.outFile);
-  console.log(`[PDF BUILD] SUCCESS — ${(stats.size / 1024).toFixed(1)} KB written to ${opts.outFile}`);
+  const stats = fs.statSync(job.outFile);
+  console.log(`[PDF BUILD] SUCCESS — ${(stats.size / 1024).toFixed(1)} KB written to ${job.outFile}`);
+}
+
+function main() {
+  const opts = parseArgs(process.argv);
+  const browsers = findBrowsers(opts.browser);
+
+  const jobs = (opts.inFile || opts.outFile)
+    ? [{
+        name: 'Custom Manual',
+        inFile: opts.inFile || DEFAULT_JOBS[0].inFile,
+        outFile: opts.outFile || (opts.inFile ? opts.inFile.replace(/\.html?$/i, '.pdf') : DEFAULT_JOBS[0].outFile),
+      }]
+    : DEFAULT_JOBS;
+
+  for (const job of jobs) {
+    buildOne(job, browsers);
+  }
 }
 
 try {
