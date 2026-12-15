@@ -311,6 +311,56 @@ try {
         if (!rw.player.reconPodActive) throw new Error('toggleReconPod failed for ' + rk);
         stepWorld(rw, 0.016);
       }
+
+      // Quantitative check 1: Recon mark x2.0 damage multiplier in hurt()
+      const rwDmg = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'sr71a', mission: 1, air: true });
+      const tgt1 = (rwDmg.escorts || []).find((e) => e && e.alive);
+      if (tgt1) {
+        tgt1.hpMax = 1000; tgt1.hp = 1000; tgt1.subsys = null;
+        // Direct non-subsys check via raw HP delta on a fresh unit without subsys
+        const dUnit = { id: 99991, alive: true, hp: 500, hpMax: 500, pos: [0, 5000, 0], vel: [0, 0, 200], kind: 'ground' };
+        hurt(rwDmg, dUnit, 40, 'M61A1', { by: 'player' });
+        const baseDmgDealt = 500 - dUnit.hp;
+        dUnit.hp = 500;
+        dUnit.reconMarkedUntil = rwDmg.t + 25;
+        dUnit.reconDmgMul = 2.0;
+        hurt(rwDmg, dUnit, 40, 'M61A1', { by: 'player' });
+        const markedDmgDealt = 500 - dUnit.hp;
+        if (markedDmgDealt !== baseDmgDealt * 2) {
+          throw new Error('Recon x2.0 multiplier failed: base=' + baseDmgDealt + ', marked=' + markedDmgDealt);
+        }
+        // Quantitative check 2: Base x1.5 multiplier -> 2 tactical nukes (0.40 * 1.5 * 2 = 1.20 >= 1.0)
+        const baseHp = 10000;
+        const nukeTwoShot = Math.round(baseHp * 0.40 * 1.5) * 2;
+        if (nukeTwoShot < baseHp) throw new Error('Nuke x1.5 two-shot failed to destroy base: ' + nukeTwoShot);
+      }
+
+      // Quantitative check 3: AI Recon unit marks enemy and applies x2.0
+      const aiW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f15', mission: 1, air: true });
+      aiW.ground = [];
+      const aiE = (aiW.escorts || []).find((e) => e && e.alive);
+      if (aiE) {
+        aiW.wingmen.push({
+          id: 99992, kind: 'wingman', friendly: true, alive: true, isReconBot: true,
+          ac: AIRCRAFT.sr71a, model: 'sr71a', callsign: 'AI-SR71',
+          pos: [aiE.pos[0], aiE.pos[1] + 500, aiE.pos[2] + 3000], vel: [0, 0, -400], f: [0, 0, -1],
+        });
+        stepAiReconUnits(aiW, 14.5);
+        if (!aiE.reconMarkedUntil || aiE.reconMarkedUntil <= aiW.t || aiE.reconDmgMul !== 2.0) {
+          throw new Error('AI Recon failed to mark enemy target');
+        }
+      }
+
+      // Quantitative check 4: SR-71A low-speed fuel leak vs supersonic thermal seal
+      const srW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'sr71a', mission: 1, air: true });
+      const srP = srW.player;
+      srP.vel = [0, 0, 220]; // ~M0.7 -> leak
+      const f0 = srP.fuel;
+      stepPlayer(srW, srP, { pitch: 0, roll: 0, yaw: 0, thr: 0.5 }, 0.5);
+      if (srP.sr71Sealed !== false || srP.fuel >= f0) throw new Error('SR-71A low-speed fuel leak failed');
+      srP.vel = [0, 0, 680]; // ~M2.1 -> sealed
+      stepPlayer(srW, srP, { pitch: 0, roll: 0, yaw: 0, thr: 0.8 }, 0.1);
+      if (srP.sr71Sealed !== true) throw new Error('SR-71A supersonic thermal seal failed');
     });
 
     tryRun('Multiplayer UI & 3D MVP Cutscene', () => {

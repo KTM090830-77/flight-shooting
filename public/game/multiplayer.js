@@ -847,9 +847,16 @@
       bot.hpMax = bot.hp || 100;
       bot.hunt = true;
       const etName = (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || (botSpec && botSpec.name) || '';
-      const roleTag = testRole === 'TAIL' ? ' [후미추격]' : testRole === 'LEAD' ? ' [전방표적]' : '';
+      const roleTag = testRole === 'TAIL' ? ' [후미추격]' : testRole === 'LEAD' ? ' [전방표적]' : (botSpec && botSpec.isRecon ? ' [RECON]' : '');
       const tag = etName ? ` [${etName}]` : '';
       bot.callsign = `${sideTeam}-AI-${slotIdx + 1}${tag}${roleTag}`;
+      if (botSpec && botSpec.isRecon && botSpec.acKey && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[botSpec.acKey]) {
+        bot.ac = AIRCRAFT[botSpec.acKey];
+        bot.model = botSpec.acKey;
+        bot.isReconBot = true;
+        bot.hpMax = bot.ac.hp || 165;
+        bot.hp = bot.hpMax;
+      }
       bot.isMpBot = true;
       bot.mpBotSlot = slotIdx;
       bot.mpBotTestRole = testRole;

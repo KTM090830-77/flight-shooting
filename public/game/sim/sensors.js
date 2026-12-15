@@ -679,6 +679,85 @@ function stepReconPodAndDl(W, P, dt) {
   P.reconActiveTargets = activeList;
 }
 
+// AI 정찰기(RECON) 자율 정찰 행동 — 플레이어보다 낮은 빈도(14초 주기)와 효율(1회 1표적, 지속 15초, 패시브 DL 6초)
+function stepAiReconUnits(W, dt) {
+  if (!W) return;
+  const reconKeys = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
+  const allAi = [...(W.wingmen || []), ...(W.escorts || [])];
+  for (const u of allAi) {
+    if (!u || !u.alive || !u.pos) continue;
+    const acKey = (u.ac && u.ac.key) || u.model || '';
+    if (!u.isReconBot && !(u.ac && u.ac.isRecon) && !reconKeys.has(acKey)) continue;
+    const acSpec = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey]) || u.ac || {};
+    const sp = acSpec.reconSpec || { airMaxAltM: 18000, gndMaxAltM: 20000, dlMaxAltM: 24000 };
+    const alt = u.pos[1] || 0;
+    const isFriendly = u.kind === 'wingman' || !!u.friendly || (W.mpTeam && u.team === W.mpTeam);
+
+    // 1) 저빈도 패시브 DL (6초 주기, 스캔 한도 + 4km 이하)
+    u._aiReconDlT = (u._aiReconDlT || 0) + dt;
+    if (isFriendly && alt <= (sp.dlMaxAltM || 24000) && u._aiReconDlT >= 6.0) {
+      u._aiReconDlT = 0;
+      for (const e of [...(W.escorts || []), ...(W.bombers || [])]) {
+        if (!e || !e.alive || e.friendly || !e.pos) continue;
+        if (V.dist(u.pos, e.pos) <= 95000 && hasLOS(u.pos, e.pos)) {
+          e._reconDlSeenT = W.t;
+          if (W.link && W.link.contacts) {
+            W.link.contacts[e.id] = { e, pos: e.pos.slice(), vel: (e.vel || ZERO).slice(), t: W.t, by: 'AI_RECON' };
+          }
+        }
+      }
+    }
+
+    // 2) AI 정찰 스캔 (14초마다 1표적만 마킹, 지속 15초)
+    u._aiReconScanT = (u._aiReconScanT || 0) + dt;
+    if (u._aiReconScanT < 14.0) continue;
+    u._aiReconScanT = 0;
+    if (alt > sp.gndMaxAltM) continue;
+
+    const canAir = alt <= sp.airMaxAltM;
+    const targets = [];
+    if (isFriendly) {
+      if (canAir) {
+        for (const e of [...(W.escorts || []), ...(W.bombers || [])]) {
+          if (e && e.alive && !e.friendly && e.pos) targets.push({ ent: e, isBase: false, isAir: true });
+        }
+      }
+      for (const g of (W.ground || [])) {
+        if (g && g.alive && !g.friendly && g.pos) targets.push({ ent: g, isBase: !!g.mpBaseTeam, isAir: false });
+      }
+    } else if (canAir && W.player && W.player.alive && W.player.pos) {
+      targets.push({ ent: W.player, isBase: false, isAir: true });
+    }
+
+    let best = null, bestD = 55000;
+    for (const c of targets) {
+      const d = V.dist(u.pos, c.ent.pos);
+      if (d < bestD && hasLOS(u.pos, c.ent.pos)) {
+        bestD = d;
+        best = c;
+      }
+    }
+    if (!best) continue;
+    const tgt = best.ent;
+    const dmgMul = best.isBase ? 1.5 : 2.0;
+    tgt.reconMarkedUntil = W.t + 15.0;
+    tgt.reconDmgMul = dmgMul;
+    tgt.reconMarkedBy = u.callsign || 'AI RECON';
+    if (W.isMultiplayer && typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.sendReconMark === 'function') {
+      window.MP_NET.sendReconMark({
+        fromAiRecon: true,
+        byTeam: u.team || (isFriendly ? W.mpTeam : null),
+        byCallsign: u.callsign || 'AI RECON',
+        targetKind: best.isBase ? 'base' : (tgt.isRemotePlayer ? 'peer' : (best.isAir ? 'air' : 'ground')),
+        targetId: String(tgt.peerId || tgt.mpBaseTeam || tgt.mpEscortId || tgt.mpDefenseId || tgt.id || ''),
+        targetName: tgt.callsign || tgt.name || tgt.type || 'TARGET',
+        dmgMul,
+        durationSec: 15,
+      });
+    }
+  }
+}
+
 function toggleStt(W) {
   if (typeof isA2gOnlyRadarAc === 'function' && isA2gOnlyRadarAc(W.player.ac)) {
     acquireGmtiRadarLock(W, W.player, true);

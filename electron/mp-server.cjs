@@ -124,6 +124,11 @@ function hasTeamReconAirborne(room, team) {
   for (const pl of room.players.values()) {
     if (pl && pl.alive && pl.team === team && RECON_AIRCRAFT.has(String(pl.aircraft || '').toLowerCase())) return true;
   }
+  if (room.match && room.match.aiRoster) {
+    for (const bot of room.match.aiRoster.values()) {
+      if (bot && bot.alive && bot.team === team && RECON_AIRCRAFT.has(String(bot.aircraft || '').toLowerCase())) return true;
+    }
+  }
   return false;
 }
 
@@ -333,6 +338,22 @@ function computeConquestTeamBotPlan(team, humanCount, humanCost, maxPerTeam, bot
       cost: tier,
     };
   });
+  // 팀당 AI 봇이 2기 이상이면 마지막 슬롯 1기를 전술 정찰기(2.0 PT)로 자동 편성
+  if (bots.length >= 2 && tierCap >= 3.5) {
+    const last = bots[bots.length - 1];
+    used = roundHalf(used - last.cost + 2.0);
+    const reconPick = safeSide === 'RED'
+      ? { code: 'MIG25RB', acKey: 'mig25rb', name: 'MiG-25RB Foxbat' }
+      : { code: 'SR71A', acKey: 'sr71a', name: 'SR-71A Blackbird' };
+    bots[bots.length - 1] = {
+      slot: last.slot,
+      code: reconPick.code,
+      acKey: reconPick.acKey,
+      name: reconPick.name,
+      cost: 2.0,
+      isRecon: true,
+    };
+  }
   return {
     bots,
     botCount: bots.length,
@@ -2876,21 +2897,23 @@ function createMultiplayerEngine(engineOpts = {}) {
 
         case 'recon:mark': {
           const room = peer.roomId && rooms.get(peer.roomId);
-          if (!room || room.status !== 'PLAYING' || !peer.alive || !room.match) return;
-          if (!RECON_AIRCRAFT.has(String(peer.aircraft || '').toLowerCase())) return;
+          if (!room || room.status !== 'PLAYING' || !room.match) return;
+          const isHostAiRecon = !!(msg.fromAiRecon && peer.id === room.hostId);
+          if (!isHostAiRecon && (!peer.alive || !RECON_AIRCRAFT.has(String(peer.aircraft || '').toLowerCase()))) return;
           const targetId = cleanStr(msg.targetId, 48, '');
           if (!targetId) return;
           const isBase = msg.targetKind === 'base';
           const dmgMul = isBase ? 1.5 : 2.0;
-          const durSec = clamp(msg.durationSec || 25, 10, 30);
+          const durSec = isHostAiRecon ? clamp(msg.durationSec || 15, 8, 18) : clamp(msg.durationSec || 25, 10, 30);
+          const markTeam = (isHostAiRecon && (msg.byTeam === 'BLUE' || msg.byTeam === 'RED')) ? msg.byTeam : peer.team;
           if (!room.match.reconMarks) room.match.reconMarks = new Map();
           room.match.reconMarks.set(targetId, {
             untilMs: Date.now() + durSec * 1000,
             dmgMul,
-            byTeam: peer.team,
-            byId: peer.id,
+            byTeam: markTeam,
+            byId: isHostAiRecon ? 'AI_RECON' : peer.id,
           });
-          peer.score = (peer.score || 0) + 35;
+          if (!isHostAiRecon) peer.score = (peer.score || 0) + 35;
           broadcastRoom(room, {
             type: 'recon:marked',
             targetKind: cleanStr(msg.targetKind, 16, 'air'),
@@ -2898,8 +2921,8 @@ function createMultiplayerEngine(engineOpts = {}) {
             targetName: cleanStr(msg.targetName, 36, 'TARGET'),
             dmgMul,
             durationSec: durSec,
-            byTeam: peer.team,
-            byCallsign: peer.callsign,
+            byTeam: markTeam,
+            byCallsign: isHostAiRecon ? cleanStr(msg.byCallsign, 28, 'AI RECON') : peer.callsign,
           });
           break;
         }

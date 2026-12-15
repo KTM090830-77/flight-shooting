@@ -585,6 +585,7 @@ function stepWorld(W, inp) {
   if (W.debris) W.debris = W.debris.filter((d) => d.alive);
   W.altMissiles = W.altMissiles.filter((m) => m.alive);
   if (P.alive) { stepRadar(W, P, dt); stepLink(W, dt); stepRwr(W, P, dt); updateSeeker(W, P); updateVikhrSeeker(W, P); }
+  if (typeof stepAiReconUnits === 'function') stepAiReconUnits(W, dt);
   if (typeof window !== 'undefined') {
     window._activeMpCityBuildings = (W.isMultiplayer && Array.isArray(W.mpCityBuildings) && W.mpCityBuildings.length) ? W.mpCityBuildings : null;
   }
