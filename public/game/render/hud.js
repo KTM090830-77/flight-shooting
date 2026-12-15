@@ -1471,17 +1471,18 @@ function drawFlightTapes(ctx, W, P) {
 
   // 속도 테이프 하단: 마하수, G-포스 바, AoA
   const subY = cy + tapeH / 2 + 18;
-  drawChamferBox(ctx, lx - 4, subY - 13, tapeW + 16, 62, 'rgba(6, 18, 14, 0.78)', 'rgba(125, 255, 138, 0.4)', 5, 1.2);
-  txt(ctx, `MACH ${mach.toFixed(2)}`, lx + 4, subY + 2, mach >= 1.0 ? '#5cf' : '#7dff8a', 'left', 12);
+  const subW = tapeW + 38;
+  drawChamferBox(ctx, lx - 4, subY - 13, subW, 62, 'rgba(6, 18, 14, 0.78)', 'rgba(125, 255, 138, 0.4)', 5, 1.2);
+  txtFit(ctx, `MACH ${mach.toFixed(2)}`, lx + 4, subY + 2, subW - 14, mach >= 1.0 ? '#5cf' : '#7dff8a', 'left', 12, 9);
   const gCol = Math.abs(P.G) > P.ac.fcsG * 0.95 ? '#ff5555' : P.G > 6 ? '#ffaa44' : '#7dff8a';
-  txt(ctx, `G ${P.G.toFixed(1)} / ${P.ac.fcsG}G`, lx + 4, subY + 20, gCol, 'left', 12);
+  txtFit(ctx, `G ${P.G.toFixed(1)} / ${P.ac.fcsG}G`, lx + 4, subY + 20, subW - 14, gCol, 'left', 12, 9);
   const aoaDeg = P.aoa * R2D;
   const aoaAbs = Math.abs(aoaDeg);
   const aoaStall = swingAero(P).aStall * R2D;
   const isRevFlow = !P.onGround && aoaAbs > 90 && spdKt > 25;
   const aoaLabel = isRevFlow ? `REV ${aoaDeg.toFixed(0)}°` : `AoA ${aoaDeg.toFixed(0)}°`;
   const aoaCol = isRevFlow ? '#ff3344' : aoaAbs > aoaStall ? '#ff5555' : '#9cf';
-  txt(ctx, aoaLabel, lx + 4, subY + 38, aoaCol, 'left', 12);
+  txtFit(ctx, aoaLabel, lx + 4, subY + 38, subW - 14, aoaCol, 'left', 12, 9);
 
   // 이륙 V1/Vr 또는 착륙 Vref 보조 박스
   const vsp = vSpeeds(P);
