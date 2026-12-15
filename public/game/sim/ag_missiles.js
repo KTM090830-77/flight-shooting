@@ -129,7 +129,9 @@ function agmExplode(W, a, pos) {
     if (!g.alive) continue;
     if (V.dist(g.pos, pos) > S.radius + g.radius) continue;
     const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(S.key || 'agm', g) : 1.0;
-    hurt(W, g, S.dmg * wingMul * matchMul, S.name); if (!g.friendly) hit++;
+    const buddyA = (typeof getBuddyLaserBonusForPos === 'function') ? getBuddyLaserBonusForPos(W, g.pos) : { active: false, dmgMul: 1.0 };
+    hurt(W, g, S.dmg * wingMul * matchMul * buddyA.dmgMul, S.name); if (!g.friendly) hit++;
+    if (buddyA.active && !a.fromWing && typeof call === 'function') call(W, '🎯 BUDDY LASE AGM HIT (+20% DMG)', '#7dff8a');
   }
   if (hit > 0 && !a.fromWing && W.stats && W.stats.hits) W.stats.hits.agm++;
   if (!hit && !a.fromWing && W.mission === 2) msg(W, S.name + ' 빗나감 (표적에서 ' + (W.ground.filter((g) => g.alive).reduce((m, g) => Math.min(m, V.dist(g.pos, pos)), 1e9) | 0) + 'm)', 3);

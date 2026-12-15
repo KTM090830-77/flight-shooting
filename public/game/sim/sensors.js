@@ -108,8 +108,160 @@ function isStealthAc(a) {
   return !!(a && ((a.ac && a.ac.stealthLock) || a.stealthLock));
 }
 
-function triggerStealthBayOpen(a) {
-  if (isStealthAc(a)) a.bayOpenT = (typeof STEALTH_BAY !== 'undefined' ? STEALTH_BAY.exposeDur : 2.0);
+function triggerStealthBayOpen(a, W) {
+  if (!a || !isStealthAc(a)) return;
+  a.bayOpenT = (typeof STEALTH_BAY !== 'undefined' ? STEALTH_BAY.exposeDur : 2.0);
+  a._bayOpenRem = 5.0;
+  const nowT = (W && typeof W.t === 'number')
+    ? W.t
+    : (typeof window !== 'undefined' && typeof window._curWorldTime === 'number' ? window._curWorldTime : null);
+  if (nowT != null) a._bayOpenUntil = Math.max(a._bayOpenUntil || 0, nowT + 5.0);
+}
+
+const STEALTH_TIER_6G_KEYS = new Set([
+  'f117a', 'b2a', 'h20', 'pakda', 'pda',
+  'f47', 'fx', 'faxx', 'gc', 'gcap', 'fc', 'fcas', 'kx', 'kfxx',
+  'j50', 'j36', 'pd', 'pakdp', 'f3', 'f3_jp',
+  'x02s', 'adf11f', 'x40', 'cfa44', 'pwmk1', 'pw_mk1', 'xfa27', 'adf01',
+]);
+const STEALTH_TIER_5G_KEYS = new Set([
+  'f22', '22s', 'f35a', 'f35b', 'f35c', 'f35c_nuke', 'f35a_eur', 'f35b_eur',
+  'f35a_rok', 'f35a_jp', 'f35b_jp', '35', '35c',
+  'j20', 'j35', 'su57', '57s', 'su75', '75', 'kf21_b3', 'k21b3',
+]);
+const STEALTH_TIER_SEMI_KEYS = new Set([
+  'kf21', 'kf21_b2', 'k21', 'rafale', 'rafale_m', 'rafale_f5', 'rf',
+  'ef2000', 'ef', 'gripen_e', 'grpe', 'x2_jp', 'f18', '18', 'ea18g', 'j10c',
+]);
+
+function getStealthTier(e) {
+  if (!e) return 'none';
+  const k = String((e.ac && e.ac.key) || e.acKey || e.model || e.code || '').toLowerCase();
+  if (STEALTH_TIER_6G_KEYS.has(k)) return 'gen6';
+  if (STEALTH_TIER_5G_KEYS.has(k)) return 'gen5';
+  if (STEALTH_TIER_SEMI_KEYS.has(k)) return 'semi';
+  const sl = e.stealthLock || (e.ac && e.ac.stealthLock) || 0;
+  if (sl > 0) return sl <= 5800 ? 'gen6' : 'gen5';
+  return 'none';
+}
+
+function isStealthBayPenaltyActive(e, W) {
+  if (!e) return false;
+  if (e._bayOpenUntil != null) {
+    if (W && typeof W.t === 'number') {
+      if (e._bayOpenUntil > W.t) return true;
+    } else if (typeof window !== 'undefined' && typeof window._curWorldTime === 'number') {
+      if (e._bayOpenUntil > window._curWorldTime) return true;
+    } else if (e._bayOpenUntil > 0) {
+      return true;
+    }
+  }
+  return !!((e._bayOpenRem && e._bayOpenRem > 0) || (e.bayOpenT && e.bayOpenT > 0));
+}
+
+function getDynamicStealthRwsRange(P, e, W) {
+  const tier = getStealthTier(e);
+  if (tier === 'none') return null;
+  const k = String((e.ac && e.ac.key) || e.acKey || e.model || e.code || '').toLowerCase();
+  const rawLock = e.stealthLock || (e.ac && e.ac.stealthLock) || 0;
+  let baseRws;
+  let baseLock;
+  if (tier === 'gen6') {
+    if (k === 'f117a') {
+      baseRws = 9500;
+      baseLock = rawLock > 0 ? Math.min(rawLock, 4600) : 4200;
+    } else if (k === 'b2a' || k === 'h20' || k === 'pakda' || k === 'pda') {
+      baseRws = 9200;
+      baseLock = rawLock > 0 ? Math.min(rawLock, 5200) : 4600;
+    } else {
+      baseRws = 10200;
+      baseLock = rawLock > 0 ? Math.min(rawLock, 6000) : 5200;
+    }
+  } else if (tier === 'gen5') {
+    baseRws = (k === 'f22' || k === '22s') ? 12400
+      : (k.startsWith('f35') || k === '35' || k === '35c') ? 13200
+        : 14200;
+    baseLock = rawLock > 0 ? Math.min(rawLock, 8000) : ((k === 'f22' || k === '22s') ? 6200 : 7200);
+  } else {
+    baseRws = (k === 'kf21' || k === 'kf21_b2' || k === 'k21' || k === 'x2_jp' || k === 'rafale_f5') ? 45000 : 52000;
+    baseLock = Math.round(baseRws * 0.78);
+  }
+
+  // 관측 각도 계수 M_aspect (정면 ±45°: 1.00 / 측면 45~135°: 1.75 / 후방 ±45°: 1.45)
+  let aspectMul = 1.00;
+  if (P && P.pos && e && e.pos && e.f) {
+    const toObs = V.sub(P.pos, e.pos);
+    const dist = V.len(toObs);
+    if (dist > 1) {
+      const dot = V.dot(e.f, V.mul(toObs, 1 / dist));
+      if (dot >= 0.7071) aspectMul = 1.00;
+      else if (dot <= -0.7071) aspectMul = 1.45;
+      else aspectMul = 1.75;
+    }
+  }
+
+  // 애프터버너 점화 계수 M_ab
+  const isAb = !!(e.ab || (e.thr != null && e.thr > 1.02) || (e.heat && e.heat > 1.35));
+  const abMul = isAb ? 1.25 : 1.00;
+
+  // 관측 레이더 세대 계수 M_sensor
+  let sensorMul = 1.00;
+  if (P && P.ac) {
+    const rProf = (typeof getRadarProfile === 'function') ? getRadarProfile(P.ac) : null;
+    const obsGen = (typeof getAircraftGen === 'function' && P.ac.key) ? getAircraftGen(P.ac.key) : (P.ac.gen || 4.0);
+    if (P.ac.counterStealth || obsGen >= 5.9) sensorMul = 1.30;
+    else if (rProf && rProf.gen === 'AESA' && obsGen >= 4.9) sensorMul = 1.18;
+    else if (rProf && (rProf.gen === 'AESA' || rProf.gen === 'PESA')) sensorMul = 1.08;
+    else if (obsGen >= 3.9) sensorMul = 1.00;
+    else sensorMul = 0.78;
+  }
+
+  const g6StealthMul = (e.gen6Trait && e.gen6Trait.mods && e.gen6Trait.mods.stealthMul) || 1.0;
+  const bayOpen = isStealthBayPenaltyActive(e, W);
+  const extCount = Math.max(0, Number(e.externalStoreCount) || 0);
+  const deltaBayRws = bayOpen ? 12000 : 0;
+  const deltaBayLock = bayOpen ? 6000 : 0;
+  const deltaPylonRws = Math.min(18000, extCount * 2500);
+  const deltaPylonLock = Math.min(9000, extCount * 1250);
+
+  const effRwsDet = baseRws * g6StealthMul * aspectMul * abMul * sensorMul + deltaBayRws + deltaPylonRws;
+  const effLock = baseLock * g6StealthMul * aspectMul * abMul * sensorMul + deltaBayLock + deltaPylonLock;
+  return {
+    tier,
+    baseRws,
+    baseLock,
+    aspectMul,
+    abMul,
+    sensorMul,
+    bayOpen,
+    extCount,
+    deltaBayRws,
+    deltaPylonRws,
+    effRwsDet,
+    effLock,
+  };
+}
+
+function getStealthReconResist(e, W) {
+  const tier = getStealthTier(e);
+  if (tier !== 'gen5' && tier !== 'gen6') {
+    return { tier: 'none', rangeMul: 1.0, scanTimeMul: 1.0, durMul: 1.0, weakened: false };
+  }
+  const baseRangeMul = tier === 'gen6' ? 0.55 : 0.70;
+  const baseScanMul = tier === 'gen6' ? 1.45 : 1.25;
+  const baseDurMul = tier === 'gen6' ? 0.50 : 0.65;
+  const weakened = isStealthBayPenaltyActive(e, W) || (Number(e.externalStoreCount) || 0) > 0;
+  if (!weakened) {
+    return { tier, rangeMul: baseRangeMul, scanTimeMul: baseScanMul, durMul: baseDurMul, weakened: false };
+  }
+  // 무장창 개방 또는 외부 파일런 탑재 시 스텔스 정찰 저항 50% 약화
+  return {
+    tier,
+    rangeMul: 1.0 - (1.0 - baseRangeMul) * 0.5,
+    scanTimeMul: 1.0 + (baseScanMul - 1.0) * 0.5,
+    durMul: 1.0 - (1.0 - baseDurMul) * 0.5,
+    weakened: true,
+  };
 }
 
 function irstDetectRange(sh, e) {
@@ -126,7 +278,7 @@ function irstDetectRange(sh, e) {
   return (isAb ? abR : dryR) * (1 - 0.55 * cloudCov);
 }
 
-function getEffectiveRadarRanges(P, e) {
+function getEffectiveRadarRanges(P, e, W) {
   const rProf = (typeof getRadarProfile === 'function' && P && P.ac)
     ? getRadarProfile(P.ac)
     : { gen: 'MECH', detRangeM: 100000, lockRangeM: 76000, fovDeg: 60, lookDownMul: 1.0, stealthDetMul: 1.0, lpi: false, noTws: false };
@@ -144,21 +296,35 @@ function getEffectiveRadarRanges(P, e) {
   const iepwsMul = (P && P.hasIepws && typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.equipRcsMul != null) ? IEPWS_SPEC.equipRcsMul : 1.0;
   const g6RadarMul = (P && P.gen6Trait && P.gen6Trait.mods && P.gen6Trait.mods.radarRangeMul) || 1.0;
   const ewRadarMul = (P && P._ewRadarRangeMul != null) ? P._ewRadarRangeMul : 1.0;
+  // INTERCEPTOR 역할군 패시브: 레이더 락온 거리 +20%
+  const obsRole = (P && P.ac && typeof getAircraftRoleClass === 'function') ? getAircraftRoleClass(P.ac).id : null;
+  const interceptorLockMul = obsRole === 'INTERCEPTOR' ? 1.20 : 1.0;
   const totalMul = bomberMul * lookDown * radomeMul * csMul * iepwsMul * g6RadarMul * ewRadarMul;
+  const isObsHeli = !!(P && P.ac && P.ac.isHeli);
+  const heliClutterMul = (!isObsHeli && e && typeof getHeliRadarClutterFactor === 'function') ? getHeliRadarClutterFactor(W, e) : 1.0;
+  let detR = baseDet * totalMul * heliClutterMul;
+  let lockR = baseLock * totalMul * interceptorLockMul * heliClutterMul;
+  const stealthDyn = e ? getDynamicStealthRwsRange(P, e, W) : null;
+  if (stealthDyn) {
+    detR = Math.min(detR, stealthDyn.effRwsDet * radomeMul * ewRadarMul);
+    lockR = Math.min(lockR, stealthDyn.effLock * radomeMul * ewRadarMul * interceptorLockMul);
+  }
   return {
-    detR: baseDet * totalMul,
-    lockR: baseLock * totalMul,
+    detR,
+    lockR,
     fovRad: (rProf.fovDeg || 60) * D2R,
     rProf,
+    stealthDyn,
   };
 }
 
 // 실기 기반 RCS(m²) 데이터베이스 & 3단계 NCTR(비협조 표적 식별: 소/중/대형기 · 계열기 · 정밀 기종)
 const AIRCRAFT_RCS_M2 = {
-  // 5~6세대 스텔스기 (극소 RCS -> RCS 기반 크기 분류 시 소형기로 오판 가능)
+  // 5~6세대 및 스텔스 침투기 (극소 RCS -> RCS 기반 크기 분류 시 소형기로 오판 가능)
+  f117a: 0.001, b2a: 0.001,
   f22: 0.001, '22s': 0.001, f35a: 0.005, f35a_eur: 0.005, f35b: 0.006, f35c: 0.006, f35c_nuke: 0.006,
   '35': 0.005, '35c': 0.006, su57: 0.12, '57s': 0.12, su75: 0.10, '75': 0.10,
-  j20: 0.05, j36: 0.02, j50: 0.02, f47: 0.001, fx: 0.002, faxx: 0.002, gc: 0.003, gcap: 0.003,
+  j20: 0.05, j35: 0.02, j36: 0.02, j50: 0.02, f47: 0.001, fx: 0.002, faxx: 0.002, gc: 0.003, gcap: 0.003,
   fc: 0.003, fcas: 0.003, kx: 0.004, kfxx: 0.004, f3: 0.003, f3_jp: 0.003, pd: 0.08, pakdp: 0.08,
   pda: 0.02, pakda: 0.02, h20: 0.02, k21b3: 0.08, kf21_b3: 0.08, x02s: 0.02, adf11f: 0.04, cfa44: 0.05, pw_mk1: 0.05, x40: 0.03,
   // 소형 경전투기 (1.0 ~ 3.0 m²)
@@ -195,6 +361,7 @@ function getAircraftFamilyName(ent) {
   if (/^(f16|16)/.test(k)) return 'F-16';
   if (/^(f18|18|ea18)/.test(k)) return 'F/A-18';
   if (/^(f35|35)/.test(k)) return 'F-35';
+  if (/^(f117)/.test(k)) return 'F-117';
   if (/^(f22|22)/.test(k)) return 'F-22';
   if (/^(f4|f4e)/.test(k)) return 'F-4';
   if (/^(f5|kf5)/.test(k)) return 'F-5';
@@ -259,28 +426,34 @@ function getNctrDisplayLabel(P, ent, distM) {
   return `${sizeLabel} [RCS]`;
 }
 
-function isStealthBlocked(sh, e, keepIfStt) {
+function isStealthBlocked(sh, e, keepIfStt, W) {
   if (!e) return false;
   if (sh && sh.kind === 'player' && sh.radar && sh.radar.sensor === 'IRST') return false;
   if (e.bayOpenT && e.bayOpenT > 0) return false;
   if (e.radarImmune) return true;
   const baseLockDist = e.stealthLock || (e.ac && e.ac.stealthLock) || 0;
-  const g6StealthMul = (e.gen6Trait && e.gen6Trait.mods && e.gen6Trait.mods.stealthMul) || 1.0;
-  const lockDist = baseLockDist * g6StealthMul;
-  if (lockDist > 0) {
-    // 지상/함선 SAM은 스텔스 모드(무장창 닫힘) 상태의 스텔스기를 아예 락온할 수 없음
-    if (sh && (sh.kind === 'sam' || sh.kind === 'ship')) return true;
-    const csMul = (sh && sh.ac && sh.ac.counterStealth) ? sh.ac.counterStealth.stealthMul : 1;
-    const rProf = (sh && sh.ac && typeof getRadarProfile === 'function') ? getRadarProfile(sh.ac) : null;
-    const stMul = Math.max(csMul, (rProf && rProf.stealthDetMul) || 1.0);
-    if (sh && V.dist(sh.pos, e.pos) > lockDist * stMul) return true;
+  if (baseLockDist > 0) {
+    const bayPen = isStealthBayPenaltyActive(e, W);
+    const extCount = Math.max(0, Number(e.externalStoreCount) || 0);
+    // 지상/함선 SAM은 클린 스텔스(무장창 닫힘 & 외부 파일런 없음) 상태의 스텔스기를 원거리에서 락온 불가
+    if (sh && (sh.kind === 'sam' || sh.kind === 'ship')) {
+      if (!bayPen && extCount === 0) return true;
+      const samMaxLock = baseLockDist + (bayPen ? 6000 : 0) + Math.min(9000, extCount * 1250);
+      return V.dist(sh.pos, e.pos) > samMaxLock;
+    }
+    const dyn = getDynamicStealthRwsRange(sh, e, W);
+    const obsRole = (sh && sh.ac && typeof getAircraftRoleClass === 'function') ? getAircraftRoleClass(sh.ac).id : null;
+    const interceptorLockMul = obsRole === 'INTERCEPTOR' ? 1.20 : 1.0;
+    const lockLimit = dyn ? (dyn.effLock * interceptorLockMul) : baseLockDist;
+    if (sh && sh.pos && e.pos && V.dist(sh.pos, e.pos) > lockLimit) return true;
   }
   return false;
 }
 
 function stealthLockMsg(W, e) {
-  const lockDist = e && (e.stealthLock || (e.ac && e.ac.stealthLock));
-  if (lockDist) msg(W, `LOCK 불가: 스텔스 표적 (${(lockDist / 1000).toFixed(0)}km 이내 또는 무장 발사 직후 2초간만 레이더 락온 가능)`, 2.5);
+  const dyn = (W && W.player) ? getDynamicStealthRwsRange(W.player, e, W) : null;
+  const lockDist = dyn ? dyn.effLock : (e && (e.stealthLock || (e.ac && e.ac.stealthLock)));
+  if (lockDist) msg(W, `LOCK 불가: 스텔스 표적 (${(lockDist / 1000).toFixed(1)}km 이내 접근 또는 무장창 개방 시 레이더 락온 가능)`, 2.5);
   else msg(W, 'LOCK 불가: 스텔스 표적 (레이더 TWS/STT 불가)', 2.5);
 }
 
@@ -313,26 +486,28 @@ function toggleRadarSensor(W) {
 
 function stepStealthBay(W, a, dt) {
   if (!a || !a.alive) return;
+  if (W && typeof W.t === 'number' && typeof window !== 'undefined') window._curWorldTime = W.t;
   const wasOpen = a.bayOpenT > 0;
   if (a.bayOpenT > 0) a.bayOpenT = Math.max(0, a.bayOpenT - dt);
+  if (a._bayOpenRem > 0) a._bayOpenRem = Math.max(0, a._bayOpenRem - dt);
 
-  // 스텔스 모드 유지 및 무장창 닫힘(2초 노출 종료) 순간 처리:
+  // 스텔스 모드 유지 및 무장창 닫힘 순간 처리:
   // STT가 걸려 있었더라도 스텔스 모드에 들어가면 즉시 해제되며, SAM도 락온할 수 없다!
   // (단, 이미 PITBULL에 들어간 ARH 미사일 m.pit === true 는 자체 시커로 추적하므로 풀리지 않음)
   if (isStealthAc(a) && !(a.bayOpenT > 0)) {
     if (a.kind === 'player') {
       // 1) 적기 레이더: 스텔스 거리 밖이면 TWS뿐만 아니라 STT까지 즉시 해제
       for (const e of W.escorts) {
-        if (e.alive && e.rad && e.rad.state !== 'NONE' && isStealthBlocked(e, a)) {
+        if (e.alive && e.rad && e.rad.state !== 'NONE' && isStealthBlocked(e, a, false, W)) {
           e.rad.state = 'RWS'; e.rad.t = 0;
         }
       }
       // 2) 지상 SAM 및 함선 SAM: 스텔스 모드에서는 플레이어를 절대 락온 불가 (기존 락온 및 반능동 SAM 유도 즉시 해제)
       for (const g of W.ground) {
         if (!g.alive) continue;
-        if (g.kind === 'sam' && isStealthBlocked(g, a)) {
+        if (g.kind === 'sam' && isStealthBlocked(g, a, false, W)) {
           g.state = 'IDLE'; g.lockT = 0; g.salvoLeft = 0;
-        } else if (g.kind === 'ship' && isStealthBlocked(g, a)) {
+        } else if (g.kind === 'ship' && isStealthBlocked(g, a, false, W)) {
           if (g.samTgt === a) { g.state = 'IDLE'; g.lockT = 0; g.samTgt = null; }
           if (g.samBurstTgt === a) { g.samBurstLeft = 0; g.samBurstTgt = null; }
           if (g.essmTgt === a) { g.essmState = 'IDLE'; g.essmLockT = 0; g.essmTgt = null; }
@@ -340,7 +515,7 @@ function stepStealthBay(W, a, dt) {
         }
       }
       for (const s of (W.sams || [])) {
-        if (s.alive && !s.lost && s.orig === a) {
+        if (s.alive && !s.lost && s.orig === a && isStealthBlocked(s.launcher || { kind: 'sam', pos: s.pos }, a, false, W)) {
           s.lost = true; s.radiating = false;
         }
       }
@@ -348,7 +523,7 @@ function stepStealthBay(W, a, dt) {
       if (wasOpen) {
         for (const m of W.missiles) {
           if (m.alive && !m.lost && m.orig === a && (m.w.seek === 'SARH' || m.w.seek === 'ARH') && !m.pit) {
-            if (isStealthBlocked(m.owner, a)) {
+            if (isStealthBlocked(m.owner, a, false, W)) {
               if (m.w.seek === 'SARH') m.lost = true;
               else m.fresh = false;
             }
@@ -359,7 +534,7 @@ function stepStealthBay(W, a, dt) {
       // 적 스텔스기(Su-57 / F-22A)의 무장창이 닫혔을 때: 플레이어가 IRST가 아닌 일반 RADAR 모드이고 스텔스 거리 밖이면 TWS와 STT 모두 즉시 해제!
       // (단, 플레이어가 쏜 ARH 미사일 중 이미 PITBULL에 들어간 미사일은 풀리지 않음)
       const P = W.player, R = P && P.radar;
-      if (R && R.sensor !== 'IRST' && isStealthBlocked(P, a)) {
+      if (R && R.sensor !== 'IRST' && isStealthBlocked(P, a, false, W)) {
         const hadStt = isStt(P, a.id);
         const hadTws = !!(R.tracks[a.id] && R.tracks[a.id].tws);
         if (R.tracks[a.id]) R.tracks[a.id].tws = false;
@@ -639,20 +814,23 @@ function stepReconPodAndDl(W, P, dt) {
     const e = c.ent;
     const rel = V.sub(e.pos, P.pos);
     const d = V.len(rel);
-    if (d < 120 || d > 95000) continue;
+    const stResist = c.isAir ? getStealthReconResist(e, W) : { rangeMul: 1.0, scanTimeMul: 1.0, durMul: 1.0 };
+    const maxReconRange = 95000 * stResist.rangeMul;
+    if (d < 120 || d > maxReconRange) continue;
     if (V.angle(rel, podDir) > fovRad) continue;
     if (!hasLOS(P.pos, e.pos)) continue;
     const key = e.peerId || e.mpBaseTeam || e.mpEscortId || e.mpDefenseId || e.id;
     inFovIds.add(key);
-    const reqSec = Math.max(0.8, (c.isAir ? (sp.scanAirSec || 2.5) : (sp.scanGndSec || 3.2)) / lowMul);
+    const reqSec = Math.max(0.8, ((c.isAir ? (sp.scanAirSec || 2.5) : (sp.scanGndSec || 3.2)) * stResist.scanTimeMul) / lowMul);
     const prev = P.reconScanMap.get(key) || 0;
     const next = clamp(prev + dt / reqSec, 0, 1);
     P.reconScanMap.set(key, next);
     activeList.push({ ent: e, prog: next, isAir: c.isAir, isBase: c.isBase });
 
-    if (next >= 1 && (!e.reconMarkedUntil || e.reconMarkedUntil < W.t + 18)) {
+    const markDur = Math.max(6.0, +(25.0 * stResist.durMul).toFixed(1));
+    if (next >= 1 && (!e.reconMarkedUntil || e.reconMarkedUntil < W.t + markDur * 0.72)) {
       const dmgMul = c.isBase ? 1.5 : 2.0;
-      e.reconMarkedUntil = W.t + 25.0;
+      e.reconMarkedUntil = W.t + markDur;
       e.reconDmgMul = dmgMul;
       e.reconMarkedBy = 'player';
       if (!P._reconBatch || (W.t - P._reconBatch.t) > 4.0) {
@@ -669,11 +847,11 @@ function stepReconPodAndDl(W, P, dt) {
           targetId: String(e.peerId || e.mpBaseTeam || e.mpEscortId || e.mpDefenseId || e.id || ''),
           targetName: nm,
           dmgMul,
-          durationSec: 25,
+          durationSec: Math.round(markDur),
         });
       }
       call(W, `RECON MARKED: ${nm} (DMG ×${dmgMul.toFixed(1)})`, '#55ffff');
-      msg(W, `정찰 스캔 완료! ${nm} — 25초간 받는 피해 ×${dmgMul.toFixed(1)} & 아군 데이터링크 공유`, 2.2);
+      msg(W, `정찰 스캔 완료! ${nm} — ${Math.round(markDur)}초간 받는 피해 ×${dmgMul.toFixed(1)} & 아군 데이터링크 공유`, 2.2);
     }
   }
   for (const [k, v] of P.reconScanMap.entries()) {
@@ -736,18 +914,22 @@ function stepAiReconUnits(W, dt) {
       targets.push({ ent: W.player, isBase: false, isAir: true });
     }
 
-    let best = null, bestD = 55000;
+    let best = null, bestD = 55000, bestResist = null;
     for (const c of targets) {
+      const stResist = c.isAir ? getStealthReconResist(c.ent, W) : { rangeMul: 1.0, scanTimeMul: 1.0, durMul: 1.0 };
+      const maxD = 55000 * stResist.rangeMul;
       const d = V.dist(u.pos, c.ent.pos);
-      if (d < bestD && hasLOS(u.pos, c.ent.pos)) {
+      if (d <= maxD && d < bestD && hasLOS(u.pos, c.ent.pos)) {
         bestD = d;
         best = c;
+        bestResist = stResist;
       }
     }
     if (!best) continue;
     const tgt = best.ent;
     const dmgMul = best.isBase ? 1.5 : 2.0;
-    tgt.reconMarkedUntil = W.t + 15.0;
+    const aiMarkDur = Math.max(5.0, +(15.0 * (bestResist ? bestResist.durMul : 1.0)).toFixed(1));
+    tgt.reconMarkedUntil = W.t + aiMarkDur;
     tgt.reconDmgMul = dmgMul;
     tgt.reconMarkedBy = u.callsign || 'AI RECON';
     if (W.isMultiplayer && typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.sendReconMark === 'function') {
@@ -759,7 +941,7 @@ function stepAiReconUnits(W, dt) {
         targetId: String(tgt.peerId || tgt.mpBaseTeam || tgt.mpEscortId || tgt.mpDefenseId || tgt.id || ''),
         targetName: tgt.callsign || tgt.name || tgt.type || 'TARGET',
         dmgMul,
-        durationSec: 15,
+        durationSec: Math.round(aiMarkDur),
       });
     }
   }
@@ -1298,7 +1480,7 @@ function stepRadar(W, P, dt) {
     const realRadOn = typeof isRealismModOn === 'function' && isRealismModOn('realisticRadar');
     const iv = (isS ? 0 : sttN > 0 ? per : tr.tws ? 0.9 + 0.35 * Math.max(0, twsN - 1) * twsPen : 2.4) * (realRadOn && !isS ? 1.40 : 1.0); tr.nt = iv;
     let det = false;
-    const eff = !isIrst ? getEffectiveRadarRanges(P, e) : null;
+    const eff = !isIrst ? getEffectiveRadarRanges(P, e, W) : null;
     const envModR = (typeof getEnvCombatModifiers === 'function') ? getEnvCombatModifiers(W, P) : null;
     const docR = (typeof getNationDoctrine === 'function' && P.ac) ? getNationDoctrine(P.ac.key) : null;
     const radEnvMul = (envModR ? envModR.radarMul : 1) * (docR ? (docR.radarRangeMul || 1) : 1);
@@ -1325,7 +1507,7 @@ function stepRadar(W, P, dt) {
       if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 적 후방 IEPWS 재밍 영역 진입', 2); }
     }
     // 스텔스기 거리 제한
-    if (!isIrst && isStealthBlocked(P, e, isS)) {
+    if (!isIrst && isStealthBlocked(P, e, isS, W)) {
       tr.tws = false;
       if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 스텔스 거리 이탈', 2); }
     }

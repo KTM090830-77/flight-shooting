@@ -594,6 +594,105 @@ function drawAc(ctx, a, col, scale, dist, model) {
     }
   }
 
+  // 1-D) 헬리콥터 회전 메인 로터(단일/동축반전) 및 테일 로터 렌더링
+  if (M.mainRotors && M.mainRotors.length) {
+    const nowT = (typeof performance !== 'undefined' ? performance.now() * 0.001 : Date.now() * 0.001);
+    const rpmFrac = clamp(a.heliRotorRpm != null ? a.heliRotorRpm : (0.72 + 0.28 * (a.thr != null ? a.thr : 0.5)), 0.15, 1.15);
+    for (let ri = 0; ri < M.mainRotors.length; ri++) {
+      const mr = M.mainRotors[ri];
+      const [rx, ry, rz] = mr.pos || [0, 1.5, 0.2];
+      const rad = mr.radius || 6.5;
+      const blades = mr.blades || 4;
+      const dir = mr.dir || 1;
+      const phase = nowT * (18.5 * rpmFrac) * dir + ri * 0.9;
+      // 수평 회전 블러 디스크 (XZ 평면)
+      if (rpmFrac > 0.35) {
+        const discPts = [];
+        for (let s = 0; s < 14; s++) {
+          const th = (s / 14) * Math.PI * 2;
+          discPts.push(toW([rx + Math.cos(th) * rad, ry, rz + Math.sin(th) * rad]));
+        }
+        pushPoly(discPts, 'rgba(155, 175, 185, 0.14)', 'rgba(215, 225, 145, 0.24)');
+      }
+      // 개별 메인 로터 블레이드
+      const bw = Math.max(0.18, rad * 0.042);
+      for (let b = 0; b < blades; b++) {
+        const ba = phase + (b / blades) * Math.PI * 2;
+        const ca = Math.cos(ba), sa = Math.sin(ba);
+        const nx = -sa * bw, nz = ca * bw;
+        pushPoly([
+          toW([rx + nx * 0.5, ry + 0.03, rz + nz * 0.5]),
+          toW([rx - nx * 0.5, ry + 0.03, rz - nz * 0.5]),
+          toW([rx + ca * rad - nx * 0.45, ry + 0.06, rz + sa * rad - nz * 0.45]),
+          toW([rx + ca * rad + nx * 0.45, ry + 0.06, rz + sa * rad + nz * 0.45]),
+        ], 'rgba(28, 34, 38, 0.78)', null);
+      }
+      // 중앙 로터 허브 캡
+      const hr = 0.36;
+      pushPoly([
+        toW([rx - hr, ry + 0.10, rz]),
+        toW([rx, ry + 0.10, rz + hr]),
+        toW([rx + hr, ry + 0.10, rz]),
+        toW([rx, ry + 0.10, rz - hr]),
+      ], 'rgba(62, 68, 74, 0.95)', null);
+    }
+  }
+  if (M.tailRotors && M.tailRotors.length) {
+    const nowT = (typeof performance !== 'undefined' ? performance.now() * 0.001 : Date.now() * 0.001);
+    const rpmFrac = clamp(a.heliRotorRpm != null ? a.heliRotorRpm : 0.9, 0.15, 1.15);
+    for (let ti = 0; ti < M.tailRotors.length; ti++) {
+      const tr = M.tailRotors[ti];
+      const [tx, ty, tz] = tr.pos || [-0.35, 1.4, -7.2];
+      const rad = tr.radius || 1.35;
+      const blades = tr.blades || 4;
+      const phase = nowT * (32.0 * rpmFrac) * (tr.dir || 1) + ti * 1.1;
+      const tilt = (tr.tiltDeg || 0) * D2R;
+      const ct = Math.cos(tilt), st = Math.sin(tilt);
+      if (rpmFrac > 0.35) {
+        const discPts = [];
+        for (let s = 0; s < 10; s++) {
+          const th = (s / 10) * Math.PI * 2;
+          const cy = Math.cos(th) * rad, cz = Math.sin(th) * rad;
+          discPts.push(toW([tx + cy * st, ty + cy * ct, tz + cz]));
+        }
+        pushPoly(discPts, 'rgba(170, 185, 195, 0.18)', 'rgba(235, 210, 120, 0.30)');
+      }
+      const bw = Math.max(0.08, rad * 0.08);
+      for (let b = 0; b < blades; b++) {
+        const ba = phase + (b / blades) * Math.PI * 2;
+        const ca = Math.cos(ba), sa = Math.sin(ba);
+        const ny = -sa * bw, nz = ca * bw;
+        const py1 = ca * rad - ny * 0.5, pz1 = sa * rad - nz * 0.5;
+        const py2 = ca * rad + ny * 0.5, pz2 = sa * rad + nz * 0.5;
+        pushPoly([
+          toW([tx + ny * 0.5 * st, ty + ny * 0.5 * ct, tz + nz * 0.5]),
+          toW([tx - ny * 0.5 * st, ty - ny * 0.5 * ct, tz - nz * 0.5]),
+          toW([tx + py1 * st, ty + py1 * ct, tz + pz1]),
+          toW([tx + py2 * st, ty + py2 * ct, tz + pz2]),
+        ], 'rgba(30, 36, 42, 0.80)', null);
+      }
+    }
+  }
+
+  // 1-E) 헬리콥터 시선연동 터렛(AH-64E/Z-10ME) 및 반고정 마운트(Ka-52) 가동 포신 3D 렌더링
+  if (a && a.ac && a.ac.isHeli && typeof getHeliGunMount === 'function') {
+    const hMount = getHeliGunMount(a.ac);
+    if (hMount && hMount.mode !== 'FIXED' && hMount.pivot && hMount.barrelLen) {
+      const gDir = (a.heliGunDir && V.len(a.heliGunDir) > 0.1) ? a.heliGunDir : a.f;
+      const p0 = toW(hMount.pivot);
+      const p1 = V.madd(p0, gDir, hMount.barrelLen);
+      const sideV = V.norm(V.cross(gDir, a.u || [0, 1, 0]));
+      const sw = sideV && V.len(sideV) > 0.1 ? sideV : (a.r || [1, 0, 0]);
+      const bw = 0.08;
+      pushPoly([
+        V.madd(p0, sw, -bw),
+        V.madd(p0, sw, bw),
+        V.madd(p1, sw, bw * 0.65),
+        V.madd(p1, sw, -bw * 0.65),
+      ], 'rgba(34, 40, 44, 0.96)', 'rgba(120, 132, 138, 0.55)');
+    }
+  }
+
   // 2) 기체 정적 다면체 + 실시간 가동 파츠 다면체 통합 수집 및 7종 재질 음영 처리
   const staticParts = M.parts || [];
   const partGroups = (dynRig && dynRig.parts && dynRig.parts.length) ? [staticParts, dynRig.parts] : [staticParts];
@@ -1056,6 +1155,159 @@ function drawWorld(ctx, W) {
         }
       });
     }
+  }
+  // 멀티플레이 공방전 BLUE/RED 진영 활주로 (2200m x 90m) · 독립 헬리패드 · 파괴 크레이터 · FARP · EW 비콘 · 버디 레이징 3D 렌더링
+  if (_cqRw && !_cqRw.isNaval && _cqRw.runways) {
+    for (const sideKey of ['BLUE', 'RED']) {
+      const rw = _cqRw.runways[sideKey];
+      if (!rw || !rw.enabled || !rw.pos) continue;
+      const rwX = rw.pos[0], rwZ = rw.pos[2];
+      const rwHalfL = rw.halfL || 1100, rwHalfW = rw.halfW || 45;
+      const rwCenter = [rwX, terrainH(rwX, rwZ) + 1.2, rwZ];
+      const teamCol = sideKey === 'BLUE' ? '#4da6ff' : '#ff5566';
+      if (V.dist(CAM.pos, rwCenter) < 22000) {
+        add(rwCenter, () => {
+          const segs = 10;
+          const isDown = (rw.disabledT || 0) > 0;
+          for (let i = 0; i < segs; i++) {
+            const z0 = rwZ - rwHalfL + (i / segs) * (rwHalfL * 2);
+            const z1 = rwZ - rwHalfL + ((i + 1) / segs) * (rwHalfL * 2);
+            const y0 = terrainH(rwX, z0) + 1.2, y1 = terrainH(rwX, z1) + 1.2;
+            const p0 = proj([rwX - rwHalfW, y0, z0]), p1 = proj([rwX + rwHalfW, y0, z0]);
+            const p2 = proj([rwX + rwHalfW, y1, z1]), p3 = proj([rwX - rwHalfW, y1, z1]);
+            if (p0 && p1 && p2 && p3) {
+              ctx.fillStyle = isDown ? '#261e20' : '#2a303a';
+              ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]); ctx.closePath(); ctx.fill();
+              ctx.strokeStyle = isDown ? 'rgba(255,75,90,0.45)' : (sideKey === 'BLUE' ? 'rgba(95,180,255,0.45)' : 'rgba(255,105,120,0.45)');
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+              if (!isDown) {
+                const c0 = proj([rwX, y0 + 0.35, z0]), c1 = proj([rwX, y1 + 0.35, z1]);
+                if (c0 && c1) {
+                  ctx.strokeStyle = 'rgba(245,248,255,0.72)'; ctx.lineWidth = 1.5;
+                  ctx.setLineDash([8, 8]);
+                  ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.stroke();
+                  ctx.setLineDash([]);
+                }
+              }
+            }
+          }
+          // 파괴 시 크레이터·화염·연기 및 적색 폐쇄 X 마킹
+          if (isDown) {
+            const craters = rw.craters || [{ dx: 0, dz: 0, r: 28 }];
+            for (let ci = 0; ci < craters.length; ci++) {
+              const cr = craters[ci];
+              const cx = rwX + (cr.dx || 0), cz = rwZ + (cr.dz || 0);
+              const cy = terrainH(cx, cz) + 1.6;
+              const sp = proj([cx, cy, cz]);
+              if (!sp) continue;
+              const sc = clamp(FOCAL / Math.max(80, sp[2]), 0.12, 2.2);
+              const rad = Math.max(5, (cr.r || 24) * sc);
+              ctx.fillStyle = '#120d0e';
+              ctx.beginPath(); ctx.ellipse(sp[0], sp[1], rad, rad * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+              const flick = 0.72 + 0.28 * Math.sin(W.t * 11 + ci * 2.1);
+              ctx.fillStyle = `rgba(255,120,30,${(0.75 * flick).toFixed(2)})`;
+              ctx.beginPath(); ctx.ellipse(sp[0], sp[1] - rad * 0.15, rad * 0.45, rad * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+              const smokeTop = proj([cx + Math.sin(W.t * 1.4 + ci) * 14, cy + 48 + (ci % 3) * 12, cz]);
+              if (smokeTop) {
+                ctx.strokeStyle = 'rgba(42,42,46,0.52)';
+                ctx.lineWidth = Math.max(4, rad * 0.7);
+                ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(sp[0], sp[1]); ctx.lineTo(smokeTop[0], smokeTop[1]); ctx.stroke();
+              }
+            }
+            // 활주로 중앙 적색 폐쇄 X 마킹
+            const xA = proj([rwX - 36, terrainH(rwX, rwZ) + 2, rwZ - 140]);
+            const xB = proj([rwX + 36, terrainH(rwX, rwZ) + 2, rwZ + 140]);
+            const xC = proj([rwX + 36, terrainH(rwX, rwZ) + 2, rwZ - 140]);
+            const xD = proj([rwX - 36, terrainH(rwX, rwZ) + 2, rwZ + 140]);
+            if (xA && xB && xC && xD) {
+              ctx.strokeStyle = '#ff384c'; ctx.lineWidth = 3.2;
+              ctx.beginPath(); ctx.moveTo(xA[0], xA[1]); ctx.lineTo(xB[0], xB[1]); ctx.moveTo(xC[0], xC[1]); ctx.lineTo(xD[0], xD[1]); ctx.stroke();
+            }
+            // 수송헬기 공병 신속 복구 가동 중 녹색 펄스 링
+            if ((rw.repairBoostMul || 1) > 1.1) {
+              const pulseR = 95 + Math.sin(W.t * 6) * 18;
+              ctx.strokeStyle = '#54f0a0'; ctx.lineWidth = 2.4;
+              let prev = null;
+              for (let k = 0; k <= 16; k++) {
+                const ang = (k / 16) * Math.PI * 2;
+                const pt = proj([rwX + Math.cos(ang) * pulseR, terrainH(rwX, rwZ) + 3, rwZ + Math.sin(ang) * pulseR]);
+                if (pt && prev) { ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke(); }
+                prev = pt;
+              }
+            }
+          }
+          // 독립 헬리패드 (H 마킹 — 활주로 파괴와 무관하게 상시 가동)
+          if (rw.helipadPos) {
+            const hx = rw.helipadPos[0], hz = rw.helipadPos[2], hy = terrainH(hx, hz) + 1.3;
+            const hr = 42;
+            const p0 = proj([hx - hr, hy, hz - hr]), p1 = proj([hx + hr, hy, hz - hr]);
+            const p2 = proj([hx + hr, hy, hz + hr]), p3 = proj([hx - hr, hy, hz + hr]);
+            if (p0 && p1 && p2 && p3) {
+              ctx.fillStyle = '#363d47';
+              ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]); ctx.closePath(); ctx.fill();
+              ctx.strokeStyle = teamCol; ctx.lineWidth = 2; ctx.stroke();
+              const hc = proj([hx, hy + 0.5, hz]);
+              if (hc) txt(ctx, 'H', hc[0], hc[1] + 5, '#ffd24a', 'center', 13);
+            }
+          }
+        });
+      }
+    }
+  }
+  // 수송헬기 전방 야전 보급기지(FARP) · 이동식 EW 비콘 · 공격헬기 버디 레이징 3D 렌더링
+  const _farpZones = [].concat((_cqRw && _cqRw.fieldSupplies) || [], (W.localFarp && W.localFarp.expiresT > W.t) ? [W.localFarp] : []);
+  for (const fz of _farpZones) {
+    if (!fz || !fz.pos || V.dist(CAM.pos, fz.pos) > 16000) continue;
+    add([fz.pos[0], terrainH(fz.pos[0], fz.pos[2]) + 2, fz.pos[2]], () => {
+      const fx = fz.pos[0], fzZ = fz.pos[2], fy = terrainH(fx, fzZ) + 1.5;
+      const pulse = 36 + Math.sin(W.t * 4.5) * 6;
+      ctx.strokeStyle = '#54f0a0'; ctx.lineWidth = 2.0;
+      let prev = null;
+      for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const pt = proj([fx + Math.cos(a) * pulse, fy + 1, fzZ + Math.sin(a) * pulse]);
+        if (pt && prev) { ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke(); }
+        prev = pt;
+      }
+      const sp = proj([fx, fy + 14, fzZ]);
+      if (sp) txt(ctx, `📦 FARP [${fz.team || 'ALLY'}]`, sp[0], sp[1], '#54f0a0', 'center', 10.5);
+    });
+  }
+  const _ewZones = [].concat((_cqRw && _cqRw.ewBeacons) || [], (W.localEwBeacon && W.localEwBeacon.expiresT > W.t) ? [W.localEwBeacon] : []);
+  for (const ez of _ewZones) {
+    if (!ez || !ez.pos || V.dist(CAM.pos, ez.pos) > 20000) continue;
+    add([ez.pos[0], terrainH(ez.pos[0], ez.pos[2]) + 4, ez.pos[2]], () => {
+      const ex = ez.pos[0], ezZ = ez.pos[2], ey = terrainH(ex, ezZ) + 2;
+      const rad = 180 + Math.sin(W.t * 5) * 28;
+      ctx.strokeStyle = 'rgba(192,132,252,0.78)'; ctx.lineWidth = 2.0;
+      let prev = null;
+      for (let i = 0; i <= 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        const pt = proj([ex + Math.cos(a) * rad, ey + 18, ezZ + Math.sin(a) * rad]);
+        if (pt && prev) { ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke(); }
+        prev = pt;
+      }
+      const sp = proj([ex, ey + 34, ezZ]);
+      if (sp) txt(ctx, `📡 EW BEACON (${ez.team || 'ALLY'})`, sp[0], sp[1], '#d8b4fe', 'center', 10.5);
+    });
+  }
+  const _laseMarks = [].concat((_cqRw && _cqRw.laserMarks) || [], (W.localLaserMark && W.localLaserMark.expiresT > W.t) ? [W.localLaserMark] : []);
+  for (const lm of _laseMarks) {
+    if (!lm || !lm.pos || V.dist(CAM.pos, lm.pos) > 22000) continue;
+    add(lm.pos, () => {
+      const lx = lm.pos[0], lz = lm.pos[2], ly = Math.max(lm.pos[1] || 0, terrainH(lx, lz) + 2);
+      const pBot = proj([lx, ly, lz]), pTop = proj([lx, ly + 420, lz]);
+      if (pBot && pTop) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(125,255,138,0.85)'; ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(pBot[0], pBot[1]); ctx.lineTo(pTop[0], pTop[1]); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    });
   }
   if (W.mission === 5.6 && W.m56) {
     // 미션 5.6 동행 ESF BM-335 폭격기 대부대 10기
@@ -3806,9 +4058,9 @@ function drawCcip(ctx, W) {
   if (P.wsel === 5 && P.alive && P.hasSdb && (typeof isSlotWeaponActive !== 'function' || isSlotWeaponActive(P, 5, 'SDB'))) {
     const sol = P.sdbSol || (typeof getSdbSolution === 'function' ? getSdbSolution(W, P) : null);
     if (!sol) return;
-    const shortTag = P.hasB61_13 ? 'B61-13' : P.hasSpear3 ? 'SPEAR 3' : P.hasJsow ? 'JSOW' : P.hasAasm ? 'AASM' : P.hasGbu31 ? 'JDAM' : 'SDB';
-    const rngKind = P.hasB61_13 ? '전술핵 활공 사거리' : P.hasSpear3 ? '터보젯 추진 사거리' : P.hasJsow ? '스텔스 활공 사거리' : P.hasAasm ? '로켓추진 사거리' : '활공 사거리';
-    const readyTag = P.hasB61_13 ? '  [NUKE GLIDE READY]' : P.hasSpear3 ? '  [TURBOJET READY]' : P.hasAasm ? '  [BOOSTER READY]' : '  [GLIDE READY]';
+    const shortTag = P.hasB61_13 ? 'B61-13' : P.hasSpear3 ? 'SPEAR 3' : P.hasJsow ? 'JSOW' : P.hasAasm ? 'AASM' : P.hasGbu27 ? 'GBU-27' : P.hasGbu31 ? 'JDAM' : 'SDB';
+    const rngKind = P.hasB61_13 ? '전술핵 활공 사거리' : P.hasSpear3 ? '터보젯 추진 사거리' : P.hasJsow ? '스텔스 활공 사거리' : P.hasAasm ? '로켓추진 사거리' : P.hasGbu27 ? 'FLIR 레이저 유도 사거리' : '활공 사거리';
+    const readyTag = P.hasB61_13 ? '  [NUKE GLIDE READY]' : P.hasSpear3 ? '  [TURBOJET READY]' : P.hasAasm ? '  [BOOSTER READY]' : P.hasGbu27 ? '  [FLIR LGB READY]' : '  [GLIDE READY]';
     const maxRk = (sol.maxRange / 1000).toFixed(1);
     if (sol.multi && sol.targets && sol.targets.length > 0) {
       sol.targets.forEach((t, idx) => {

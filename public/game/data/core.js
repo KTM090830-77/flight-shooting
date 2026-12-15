@@ -185,6 +185,13 @@ const BFM_PROFILE = {
   '35':  { rateScore: 8.6, radiusScore: 9.8, energyScore: 9.0, cornerSpd: 185, style: 'ONE_CIRCLE' },
   '22':  { rateScore: 9.4, radiusScore: 9.6, energyScore: 10.0, cornerSpd: 200, style: 'VERTICAL' },
   '57':  { rateScore: 9.2, radiusScore: 9.4, energyScore: 9.5, cornerSpd: 195, style: 'ONE_CIRCLE' },
+  // 공격·수송 헬리콥터 (전용 로터 물리 · 저속 호버링/스트레이핑 특화)
+  ah64e:    { rateScore: 6.2, radiusScore: 10.0, energyScore: 2.8, cornerSpd: 58, style: 'ONE_CIRCLE' },
+  uh60m:    { rateScore: 5.0, radiusScore: 9.5,  energyScore: 2.2, cornerSpd: 55, style: 'ONE_CIRCLE' },
+  ka52:     { rateScore: 6.8, radiusScore: 10.0, energyScore: 3.1, cornerSpd: 62, style: 'ONE_CIRCLE' },
+  mi8amtsh: { rateScore: 4.5, radiusScore: 9.0,  energyScore: 2.0, cornerSpd: 50, style: 'ONE_CIRCLE' },
+  z10me:    { rateScore: 6.4, radiusScore: 10.0, energyScore: 2.9, cornerSpd: 60, style: 'ONE_CIRCLE' },
+  z20:      { rateScore: 5.1, radiusScore: 9.5,  energyScore: 2.3, cornerSpd: 55, style: 'ONE_CIRCLE' },
 };
 
 function getAirframeCombatProfile(acOrKey) {
@@ -194,8 +201,9 @@ function getAirframeCombatProfile(acOrKey) {
   const acObj = isObj ? acOrKey : (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k] ? AIRCRAFT[k] : null);
   const bfm = BFM_PROFILE[k] || BFM_PROFILE[rawKey] || BFM_PROFILE['16'];
 
+  const isHeli = !!(acObj && acObj.isHeli) || ['ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20'].includes(k);
   const isGunship = k === 'ac130' || !!(acObj && acObj.isAc130);
-  const isSubsonicAttacker = k === 'a10' || (acObj && acObj.noAb && !isGunship);
+  const isSubsonicAttacker = !isHeli && (k === 'a10' || (acObj && acObj.noAb && !isGunship));
   const isHeavyBomber = k === 'tu22' || k === 'su24' || k === 'su34' || k === '34';
   const isInterceptor = k === 'mig31' || k === 'mig31k' || k === '31';
   const isExperimental = ['x40', 'cfa44', 'pwmk1', 'adfx02'].includes(k);
@@ -210,7 +218,18 @@ function getAirframeCombatProfile(acOrKey) {
   let stallWarnMs = 102;
   let doctrineKo = '코너 속도 유지와 에너지 관리·BVR/WVR 균형 교전';
 
-  if (isGunship) {
+  if (isHeli) {
+    const isTrans = !!(acObj && acObj.isTransportHeli) || ['uh60m', 'mi8amtsh', 'z20'].includes(k);
+    airframeClass = isTrans ? 'TRANSPORT_HELI' : 'ATTACK_HELI';
+    classLabelKo = isTrans ? '전술 수송·공병 헬기' : '중무장 공격 헬기';
+    powerRating = isTrans ? 28 : 44;
+    maxKt = isTrans ? 155 : 168;
+    optimalBandKt = [0, 120];
+    stallWarnMs = 0;
+    doctrineKo = isTrans
+      ? '초저공 은폐 침투, 아군 활주로 공병 복구 가속(×2.5), FARP 야전 보급 및 이동식 EW 비콘 전개'
+      : '능선 은엄폐·호버링 팝업 사격, 저속 도플러 클러터 은폐, 방공망 정밀 제압 및 아군 스텔스 버디 레이징';
+  } else if (isGunship) {
     airframeClass = 'GUNSHIP';
     classLabelKo = '저속 중무장 화력지원 건십';
     powerRating = 34;
@@ -789,7 +808,7 @@ const BOMB = {
 const STORES = {
   rollK: 2.4, pitchK: 1.15, pitchArm: 0.42, dragMul: 3.0,
   cdAPerLb: 0.000009, // 외부 파일런 장착 미사일 1lb당 항력면적(m^2): 예) 500lb 미사일 = 0.0045m^2, 4500lb 킨잘 = 0.0405m^2
-  internalAc: ['f22', 'su57', 'f35c', 'f35b', 'f35c_nuke', 'f35a', 'f35a_eur', 'f35a_rok', 'f35a_jp', 'b2a', 'su75', 'x40', 'cfa44', 'pwmk1'], // 내부 무장창 탑재 기체(외부 파일런 기생항력 면제 및 동체 중심 가까이에 수납되어 롤 관성 팔 길이 축소)
+  internalAc: ['f22', 'su57', 'f35c', 'f35b', 'f35c_nuke', 'f35a', 'f35a_eur', 'f35a_rok', 'f35a_jp', 'b2a', 'f117a', 'su75', 'x40', 'cfa44', 'pwmk1'], // 내부 무장창 탑재 기체(외부 파일런 기생항력 면제 및 동체 중심 가까이에 수납되어 롤 관성 팔 길이 축소)
   missileArm: {
     aim9:  [0.75, 0.75, 0.50, 0.50],
     aim120:[0.55, 0.55, 0.35, 0.35, 0.20, 0.20],
@@ -802,6 +821,7 @@ const STORES = {
     kh29:  [0.60, 0.60],
     kh31p: [0.65, 0.65, 0.45, 0.45, 0.25, 0.25],
     aargm: [0.20, 0.20],
+    gbu27: [0.18, 0.18],
     gbu31: [0.20, 0.20],
     gunPod:[0.15],
     kh47:  [0.25, 0.45, 0.45, 0.60],
@@ -834,6 +854,9 @@ const AS30 = { key: 'as30', name: 'AS.30', lb: 1146, speed: 490, accel: 145, boo
 const BRIMSTONE = { key: 'brimstone', name: 'MBDA Brimstone', lb: 110, speed: 450, accel: 145, boostDur: 3.5, glideDecel: 6.0, minGlideSpd: 280, trackSnapRange: 900, turn: 32, radius: 10, dmg: 580, range: 28000, life: 75, requiresGmti: true, zoom: 2.0, lookSensMul: 0.35 };
 const KH25MR = { key: 'kh25mr', name: 'Kh-25MR', lb: 661, speed: 820, accel: 220, boostDur: 3.2, glideDecel: 12.0, minGlideSpd: 340, trackSnapRange: 850, turn: 26, radius: 16, dmg: 680, range: 20000, life: 55, requiresGmti: true, zoom: 2.0, lookSensMul: 0.35 };
 const CM400AKG = { key: 'cm400akg', name: 'CM-400AKG', lb: 2006, speed: 1250, accel: 310, boostDur: 5.0, glideDecel: 14.0, minGlideSpd: 520, trackSnapRange: 1100, turn: 24, radius: 26, dmg: 1050, range: 45000, life: 70, requiresGmti: true, zoom: 2.0, lookSensMul: 0.35 };
+// 헬기 전용 정밀 대전차 미사일 2종 (서방: AGM-114L/R Hellfire / 중국: AKD-10)
+const HELLFIRE = { key: 'hellfire', name: 'AGM-114L/R Hellfire', lb: 108, speed: 450, accel: 165, boostDur: 3.0, glideDecel: 6.2, minGlideSpd: 260, trackSnapRange: 800, turn: 36, radius: 12, dmg: 520, range: 11000, life: 45, isLaserGuided: true, zoom: 2.4, lookSensMul: 0.35 };
+const AKD10 = { key: 'akd10', name: 'AKD-10', lb: 104, speed: 430, accel: 155, boostDur: 2.9, glideDecel: 6.4, minGlideSpd: 250, trackSnapRange: 750, turn: 34, radius: 12, dmg: 500, range: 10000, life: 44, isLaserGuided: true, zoom: 2.4, lookSensMul: 0.35 };
 
 const WALLEYE = { key: 'walleye', name: 'AGM-62 Walleye', lb: 1125, range: 18000, gmax: 4.0, radius: 28, dmg: 920, isGlideBomb: true, zoom: 2.0, lookSensMul: 0.38 };
 
@@ -865,6 +888,8 @@ const agmSpec = (p) => {
   if (k === 'brimstone') return BRIMSTONE;
   if (k === 'kh25mr') return KH25MR;
   if (k === 'cm400akg') return CM400AKG;
+  if (k === 'hellfire') return HELLFIRE;
+  if (k === 'akd10') return AKD10;
   return AGM;
 };
 
@@ -875,6 +900,15 @@ const SDB = {
   hp: 65, hitRadius: 1.5, radius: 18, dmg: 560,
   samDetectMul: 0.45, ciwsInterceptMul: 0.50,
   minRange: 1200, maxCapRange: 55000, autoSnapConeDeg: 35, life: 260
+};
+
+const GBU27 = {
+  name: 'GBU-27 Paveway III', lb: 2170, massKg: 984,
+  deployT: 0.35, glideLD: 6.4, turn: 28, gmax: 5.0,
+  minGlideSpd: 150, diveDist: 1450, terrainMargin: 55,
+  hp: 105, hitRadius: 2.0, radius: 42, dmg: 1250,
+  laserGuided: true, bunkerBuster: true,
+  minRange: 500, maxCapRange: 19000, autoSnapConeDeg: 45, life: 165
 };
 
 const GBU31 = {
@@ -1569,6 +1603,31 @@ const WPN = {
     linkGuide: true, loft: { t: 28, alt: 24000, minRange: 30000, lead: 22000 },
     launchPlus: 95000,
   },
+  // ---------- 헬기 전용 단거리 공대공 자위·요격 미사일 3종 ----------
+  // AIM-92 Stinger ATAS: 10.1kg 경량 공대공 스팅어 — IR/UV 2파장 로제트 스캔 시커(IRCCM), 18G, 사거리 ~6km
+  stinger: {
+    name: 'AIM-92 Stinger', seek: 'IR', guid: 'APN', massKg: 10.1, dryMassKg: 7.0, propMassKg: 3.1, lengthM: 1.52, diaM: 0.070,
+    thrustN: 980 * LBF, burn: 2.2, gmax: 18, aeroGmax: 18, turn: 36, aeroTurn: 36, tvc: false, life: 16, minMach: 0.45,
+    cdSub: 0.30, cdTrans: 0.56, cdSup: 0.34, turnLoss: 0.006, fov: 36, gimbal: 38, hmdConeDeg: 42, turnL: 36, boostT: 0, lb: 34, noIir: true,
+    lockRangeMul: 0.52,
+    irccm: { type: 'SUSPEND', suspendDur: 0.95, triggerRange: 1300, triggerProb: 0.82, flareMul: 0.42, preFlareConeDeg: 3.2 },
+  },
+  // 9K338 Igla-S (9M342): 러시아 헬기용 2파장 IR/UV 단거리 자위 미사일 — 18G, 사거리 ~6km
+  igla_s: {
+    name: '9K338 Igla-S', seek: 'IR', guid: 'APN', massKg: 11.7, dryMassKg: 8.1, propMassKg: 3.6, lengthM: 1.63, diaM: 0.072,
+    thrustN: 1050 * LBF, burn: 2.4, gmax: 18, aeroGmax: 18, turn: 36, aeroTurn: 36, tvc: false, life: 17, minMach: 0.45,
+    cdSub: 0.30, cdTrans: 0.56, cdSup: 0.34, turnLoss: 0.006, fov: 36, gimbal: 38, hmdConeDeg: 42, turnL: 36, boostT: 0, lb: 26, noIir: true,
+    lockRangeMul: 0.54,
+    irccm: { type: 'SUSPEND', suspendDur: 0.90, triggerRange: 1250, triggerProb: 0.80, flareMul: 0.44, preFlareConeDeg: 3.3 },
+  },
+  // TY-90 (천연-90): 세계 최초 헬기 공중전 전용 설계 AAM — 20kg, 20G, 3.2초 연소, 2파장 IRCCM, 사거리 ~7.5km
+  ty90: {
+    name: 'TY-90', seek: 'IR', guid: 'APN', massKg: 20.0, dryMassKg: 13.5, propMassKg: 6.5, lengthM: 1.86, diaM: 0.090,
+    thrustN: 1450 * LBF, burn: 3.2, gmax: 20, aeroGmax: 20, turn: 40, aeroTurn: 40, tvc: false, life: 20, minMach: 0.48,
+    cdSub: 0.28, cdTrans: 0.54, cdSup: 0.32, turnLoss: 0.005, fov: 40, gimbal: 44, hmdConeDeg: 48, turnL: 40, boostT: 0, lb: 44, noIir: true,
+    lockRangeMul: 0.64,
+    irccm: { type: 'GATEWIDTH', nearGateDeg: 1.6, farGateDeg: 7.0, nearDist: 750, farDist: 4000, maxGateDeg: 8.0, flareMul: 0.38, preFlareConeDeg: 2.8 },
+  },
 };
 
 WPN.sam = { name: 'SAM', seek: 'SARH', guid: 'PN', burn: 10, acc: 180, vmax: 1000, coastDecel: 15, turn: 35, gmax: 35, life: 50, minSpd: 280, fov: 40, fuze: 20, seekerRange: 5000, terrainLook: 150, terrainMargin: 40 };
@@ -2110,25 +2169,25 @@ const ENEMY_TYPES = {
   'j16':  { name: 'J-16',       hp: 190, g: 8.5, evade: 0.16, model: 'j16',     irSlot: 'pl10',    bvrSlot: 'pl15',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.18, cmMul: 1.10, genIdx: 2, bloc: 'east' },
   '47':   { name: 'Su-47',      hp: 175, g: 9.2, evade: 0.21, model: 'su47',    irSlot: 'r74',     bvrSlot: 'r77m',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.16, cmMul: 1.10, genIdx: 2, genNum: 4.5, bloc: 'east', family: 'su47' },
   'k21':  { name: 'KF-21',      hp: 165, g: 8.8, evade: 0.19, model: 'kf21',    irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 4, aim7: 0, aim9: 4, radarMul: 1.16, cmMul: 1.10, genIdx: 2, bloc: 'west' },
-  // 5세대 (genIdx: 3) — 스텔스 RCS·최신 BVR·HMD IR (서방 4종 / 동방 3종 다양화 일반 스텔스 풀)
-  '35':   { name: 'F-35A',      hp: 175, g: 8.8, evade: 0.20, model: 'f35a_eur',irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.24, cmMul: 1.20, stealthLock: 28000, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'f35' },
-  '35c':  { name: 'F-35C',      hp: 180, g: 8.7, evade: 0.19, model: 'f35c',    irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.24, cmMul: 1.20, stealthLock: 28000, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'f35' },
-  '22s':  { name: 'F-22A',      hp: 195, g: 9.2, evade: 0.21, model: 'f22',     irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.28, cmMul: 1.22, stealthLock: 26000, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'f22' },
-  '75':   { name: 'Su-75',      hp: 170, g: 9.0, evade: 0.21, model: 'su75',    irSlot: 'r74',     bvrSlot: 'r77m',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.22, cmMul: 1.20, stealthLock: 30000, genIdx: 3, genNum: 5.0, bloc: 'east', family: 'su75' },
-  'j20':  { name: 'J-20',       hp: 195, g: 8.9, evade: 0.20, model: 'j20',     irSlot: 'pl10',    bvrSlot: 'pl15',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.26, cmMul: 1.20, stealthLock: 29000, genIdx: 3, genNum: 5.0, bloc: 'east', family: 'j20' },
-  '57s':  { name: 'Su-57',      hp: 200, g: 9.2, evade: 0.21, model: 'su57',    irSlot: 'r74',     bvrSlot: 'r77m',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.27, cmMul: 1.22, stealthLock: 27000, genIdx: 3, genNum: 5.0, bloc: 'east', family: 'su57' },
-  'k21b3':{ name: 'KF-21 B3',   hp: 185, g: 9.1, evade: 0.21, model: 'kf21_b3', irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 4, aim7: 0, aim9: 4, radarMul: 1.24, cmMul: 1.20, stealthLock: 29000, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'kf21' },
-  // 6세대 (genIdx: 4) — 현실 6세대 9종 (7세대 ADF-11F 탑승 시 웨이브당 1~2기 투입)
-  'f47':  { name: 'F-47 NGAD',  hp: 215, g: 9.8, evade: 0.23, model: 'f47',     irSlot: 'aim9',    bvrSlot: 'aim260',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.38, cmMul: 1.32, stealth: true, stealthLock: 21000, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'f47' },
-  'fx':   { name: 'F/A-XX',     hp: 215, g: 9.6, evade: 0.22, model: 'faxx',    irSlot: 'aim9',    bvrSlot: 'aim260',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.37, cmMul: 1.32, stealth: true, stealthLock: 21500, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'faxx' },
-  'gc':   { name: 'GCAP Tempest',hp: 215, g: 9.6, evade: 0.22, model: 'gcap',    irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.36, cmMul: 1.30, stealth: true, stealthLock: 22000, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'gcap' },
-  'fc':   { name: 'FCAS NGF',   hp: 210, g: 9.7, evade: 0.23, model: 'fcas',    irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.36, cmMul: 1.31, stealth: true, stealthLock: 21500, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'fcas' },
-  'kx':   { name: 'KF-XX',      hp: 210, g: 9.6, evade: 0.22, model: 'kfxx',    irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.35, cmMul: 1.30, stealth: true, stealthLock: 22000, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'kfxx' },
-  'j50':  { name: 'J-50',       hp: 210, g: 9.7, evade: 0.23, model: 'j50',     irSlot: 'pl10',    bvrSlot: 'pl17',    aim120: 5, aim7: 0, aim9: 4, radarMul: 1.36, cmMul: 1.30, stealth: true, stealthLock: 21500, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'j50' },
-  'j36':  { name: 'J-36',       hp: 235, g: 9.1, evade: 0.20, model: 'j36',     irSlot: 'pl10',    bvrSlot: 'pl17',    aim120: 6, aim7: 0, aim9: 4, radarMul: 1.40, cmMul: 1.32, stealth: true, stealthLock: 21000, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'j36' },
-  'pd':   { name: 'PAK-DP',     hp: 225, g: 9.5, evade: 0.21, model: 'pakdp',   irSlot: 'r74',     bvrSlot: 'r37',     aim120: 5, aim7: 0, aim9: 4, radarMul: 1.40, cmMul: 1.32, stealth: true, stealthLock: 23000, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'pakdp' },
-  'pda':  { name: 'PAK-DA',     hp: 265, g: 6.8, evade: 0.16, model: 'pakda',   irSlot: 'r74',     bvrSlot: 'r37',     aim120: 4, aim7: 0, aim9: 2, radarMul: 1.38, cmMul: 1.36, stealth: true, stealthLock: 18500, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'pakda' },
-  'f3':   { name: 'F-3',        hp: 215, g: 9.7, evade: 0.23, model: 'f3_jp',   irSlot: 'aam5',    bvrSlot: 'meteor',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.37, cmMul: 1.32, stealth: true, stealthLock: 21500, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'f3_jp' },
+  // 5세대 (genIdx: 3) — 스텔스 RCS·최신 BVR·HMD IR (5세대 기준 락온 6,000~8,000m / 동적 RWS 10~16km)
+  '35':   { name: 'F-35A',      hp: 175, g: 8.8, evade: 0.20, model: 'f35a_eur',irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.24, cmMul: 1.20, stealthLock: 7000, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'f35' },
+  '35c':  { name: 'F-35C',      hp: 180, g: 8.7, evade: 0.19, model: 'f35c',    irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.24, cmMul: 1.20, stealthLock: 7200, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'f35' },
+  '22s':  { name: 'F-22A',      hp: 195, g: 9.2, evade: 0.21, model: 'f22',     irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.28, cmMul: 1.22, stealthLock: 6200, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'f22' },
+  '75':   { name: 'Su-75',      hp: 170, g: 9.0, evade: 0.21, model: 'su75',    irSlot: 'r74',     bvrSlot: 'r77m',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.22, cmMul: 1.20, stealthLock: 7800, genIdx: 3, genNum: 5.0, bloc: 'east', family: 'su75' },
+  'j20':  { name: 'J-20',       hp: 195, g: 8.9, evade: 0.20, model: 'j20',     irSlot: 'pl10',    bvrSlot: 'pl15',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.26, cmMul: 1.20, stealthLock: 7400, genIdx: 3, genNum: 5.0, bloc: 'east', family: 'j20' },
+  '57s':  { name: 'Su-57',      hp: 200, g: 9.2, evade: 0.21, model: 'su57',    irSlot: 'r74',     bvrSlot: 'r77m',    aim120: 4, aim7: 0, aim9: 4, radarMul: 1.27, cmMul: 1.22, stealthLock: 7800, genIdx: 3, genNum: 5.0, bloc: 'east', family: 'su57' },
+  'k21b3':{ name: 'KF-21 B3',   hp: 185, g: 9.1, evade: 0.21, model: 'kf21_b3', irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 4, aim7: 0, aim9: 4, radarMul: 1.24, cmMul: 1.20, stealthLock: 7600, genIdx: 3, genNum: 5.0, bloc: 'west', family: 'kf21' },
+  // 6세대 (genIdx: 4) — 현실 6세대 9종 (6세대 기준 락온 4,500~6,000m / 동적 RWS 8~12km)
+  'f47':  { name: 'F-47 NGAD',  hp: 215, g: 9.8, evade: 0.23, model: 'f47',     irSlot: 'aim9',    bvrSlot: 'aim260',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.38, cmMul: 1.32, stealth: true, stealthLock: 4800, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'f47' },
+  'fx':   { name: 'F/A-XX',     hp: 215, g: 9.6, evade: 0.22, model: 'faxx',    irSlot: 'aim9',    bvrSlot: 'aim260',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.37, cmMul: 1.32, stealth: true, stealthLock: 5000, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'faxx' },
+  'gc':   { name: 'GCAP Tempest',hp: 215, g: 9.6, evade: 0.22, model: 'gcap',    irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.36, cmMul: 1.30, stealth: true, stealthLock: 5200, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'gcap' },
+  'fc':   { name: 'FCAS NGF',   hp: 210, g: 9.7, evade: 0.23, model: 'fcas',    irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.36, cmMul: 1.31, stealth: true, stealthLock: 5200, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'fcas' },
+  'kx':   { name: 'KF-XX',      hp: 210, g: 9.6, evade: 0.22, model: 'kfxx',    irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.35, cmMul: 1.30, stealth: true, stealthLock: 5400, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'kfxx' },
+  'j50':  { name: 'J-50',       hp: 210, g: 9.7, evade: 0.23, model: 'j50',     irSlot: 'pl10',    bvrSlot: 'pl17',    aim120: 5, aim7: 0, aim9: 4, radarMul: 1.36, cmMul: 1.30, stealth: true, stealthLock: 5000, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'j50' },
+  'j36':  { name: 'J-36',       hp: 235, g: 9.1, evade: 0.20, model: 'j36',     irSlot: 'pl10',    bvrSlot: 'pl17',    aim120: 6, aim7: 0, aim9: 4, radarMul: 1.40, cmMul: 1.32, stealth: true, stealthLock: 5200, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'j36' },
+  'pd':   { name: 'PAK-DP',     hp: 225, g: 9.5, evade: 0.21, model: 'pakdp',   irSlot: 'r74',     bvrSlot: 'r37',     aim120: 5, aim7: 0, aim9: 4, radarMul: 1.40, cmMul: 1.32, stealth: true, stealthLock: 5800, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'pakdp' },
+  'pda':  { name: 'PAK-DA',     hp: 265, g: 6.8, evade: 0.16, model: 'pakda',   irSlot: 'r74',     bvrSlot: 'r37',     aim120: 4, aim7: 0, aim9: 2, radarMul: 1.38, cmMul: 1.36, stealth: true, stealthLock: 4600, genIdx: 4, genNum: 6.0, bloc: 'east', family: 'pakda' },
+  'f3':   { name: 'F-3',        hp: 215, g: 9.7, evade: 0.23, model: 'f3_jp',   irSlot: 'aam5',    bvrSlot: 'meteor',  aim120: 5, aim7: 0, aim9: 4, radarMul: 1.37, cmMul: 1.32, stealth: true, stealthLock: 5100, genIdx: 4, genNum: 6.0, bloc: 'west', family: 'f3_jp' },
   'f2a':  { name: 'F-2A',       hp: 155, g: 8.8, evade: 0.19, model: 'f2a',     irSlot: 'aam5',    bvrSlot: 'aam4b',   aim120: 4, aim7: 0, aim9: 4, radarMul: 1.15, cmMul: 1.10, genIdx: 2, bloc: 'west' },
   'grpe': { name: 'JAS 39E',    hp: 162, g: 9.0, evade: 0.21, model: 'gripen_e',irSlot: 'iris_t',  bvrSlot: 'meteor',  aim120: 4, aim7: 0, aim9: 4, radarMul: 1.20, cmMul: 1.16, genIdx: 2, bloc: 'west' },
 };

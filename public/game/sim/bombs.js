@@ -43,7 +43,7 @@ function consumeAsmSpeedBoost(W) {
 
 // 유도 폭탄 판별 (유도폭탄은 수동 조준으로만 요격 가능 · 대공미사일 락온 불가 · 무유도 폭탄은 요격 불가)
 const GUIDED_BOMB_TYPES = new Set([
-  'kab500', 'gbu31', 'gbu32', 'gbu57', 'b61', 'b61_13', 'cbu105', 'pbk500u',
+  'kab500', 'gbu27', 'gbu31', 'gbu32', 'gbu57', 'b61', 'b61_13', 'cbu105', 'pbk500u',
   'sdb', 'aasm', 'umpk500', 'umpk1500', 'ls6', 'kggb', 'jsow', 'spear3',
 ]);
 function isGuidedBombObj(b) {
@@ -80,6 +80,7 @@ function dropBomb(W, opts) {
       return false;
     }
     const s = bombReleaseState(P);
+    if (typeof triggerStealthBayOpen === 'function') triggerStealthBayOpen(P, W);
     W.bombs.push({ id: ++_id, type: 'b61', pos: s.pos, vel: s.vel, t: 0, alive: true, trail: [], target: tgtPos.slice() });
     P.st.bomb--; P.bombArms.shift(); P.bombSide = -P.bombSide; W.stats.bombs = (W.stats.bombs || 0) + 1;
     if (W.stats && W.stats.shotsFired) W.stats.shotsFired.bomb++;
@@ -163,6 +164,7 @@ function dropBomb(W, opts) {
   const bVel = bMnt ? V.add(s.vel, bMnt.ejectVel || [0, 0, 0]) : s.vel;
   const bombObj = { id: ++_id, type: P.bombType, name: Bspec ? Bspec.name : P.bombType, pos: bPos, vel: bVel, mountType: bMnt ? bMnt.mountType : 'underwing', stationId: bMnt ? bMnt.stationId : null, owner: P, hp: 65, hpMax: 65, hitRadius: 3.4, t: 0, alive: true, trail: [], target: wcmdTarget, fromCcrp: !!(opts && opts.ccrpSalvoTotal) };
   W.bombs.push(bombObj);
+  if (typeof triggerStealthBayOpen === 'function') triggerStealthBayOpen(P, W);
   if (W.isMultiplayer && isGuidedBombObj(bombObj) && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
     const mpBombId = `bmb_${bombObj.id}_${Math.round((W.t || 0) * 1000)}`;
     bombObj.mpBombId = mpBombId;
@@ -422,7 +424,7 @@ function subBombResistMul(type) {
   if (type === 'bl755') return 0.38;
   if (type === 'cbu105') return 0.72;
   if (type === 'pbk500u') return 0.76;
-  if (type === 'kab500' || type === 'walleye' || type === 'gbu31' || type === 'sdb' || type === 'kggb') return 0.80;
+  if (type === 'kab500' || type === 'walleye' || type === 'gbu27' || type === 'gbu31' || type === 'sdb' || type === 'kggb') return 0.80;
   return 0.55; // Mk 83, Mk 84, FAB-1500 등 일반 자유낙하 폭탄
 }
 
@@ -445,8 +447,10 @@ function bombExplode(W, b, pos) {
     const k = clamp(d / B.radius, 0, 1);
     const resMul = g.isSubPart ? subBombResistMul(b.type) : 1.0;
     const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(b.type, g) : 1.0;
-    const dmg = B.dmg * (1 - 0.7 * k) * resMul * wingMul * matchMul;
+    const buddyB = (typeof getBuddyLaserBonusForPos === 'function') ? getBuddyLaserBonusForPos(W, g.pos) : { active: false, dmgMul: 1.0 };
+    const dmg = B.dmg * (1 - 0.7 * k) * resMul * wingMul * matchMul * buddyB.dmgMul;
     hurt(W, g, dmg, b.fromWing ? (B.name + ' (아군)') : B.name); if (!g.friendly) hit++;
+    if (buddyB.active && !b.fromWing && typeof call === 'function') call(W, '🎯 BUDDY LASE HIT (+20% DMG)', '#7dff8a');
   }
   if (hit > 0 && !b.fromWing && W.stats && W.stats.hits) {
     if (b.type === 'kab500' || b.type === 'walleye') W.stats.hits.agm++;
@@ -772,8 +776,8 @@ function calcSdbMaxRange(P, tgtY) {
     return clamp(rocketBase + altBonus + spdBonus, rocketBase, S.maxCapRange || 42000);
   }
   const glideFromAlt = hDiff * S.glideLD * 0.78;
-  const speedBoost = Math.max(0, (spd * spd - 160 * 160) / (2 * G0)) * (P.hasB61_13 ? 2.6 : P.hasGbu31 ? 1.8 : 3.2);
-  const minCap = P.hasB61_13 ? 3800 : P.hasGbu31 ? 2500 : 3500;
+  const speedBoost = Math.max(0, (spd * spd - 160 * 160) / (2 * G0)) * (P.hasB61_13 ? 2.6 : (P.hasGbu27 || P.hasGbu31) ? 1.8 : 3.2);
+  const minCap = P.hasB61_13 ? 3800 : (P.hasGbu27 || P.hasGbu31) ? 2000 : 3500;
   return clamp(glideFromAlt + speedBoost, minCap, S.maxCapRange);
 }
 
@@ -838,7 +842,7 @@ function getSdbSolution(W, P) {
   if (best) {
     entity = best;
     pt = best.pos.slice();
-    mode = P.hasB61_13 ? 'NUKE-GPS' : P.hasSpear3 ? 'TRI-AUTO' : P.hasJsow ? 'JSOW-AUTO' : P.hasAasm ? 'IIR-AUTO' : P.hasGbu31 ? 'EOTS-AUTO' : 'AUTO-TGT';
+    mode = P.hasB61_13 ? 'NUKE-GPS' : P.hasSpear3 ? 'TRI-AUTO' : P.hasJsow ? 'JSOW-AUTO' : P.hasAasm ? 'IIR-AUTO' : P.hasGbu27 ? 'FLIR-LGB' : P.hasGbu31 ? 'EOTS-AUTO' : 'AUTO-TGT';
     label = best.name || (best.kind === 'silo' ? 'SILO' : best.kind.toUpperCase());
   }
 
@@ -855,8 +859,8 @@ function launchSingleSdb(W, P, tgtPt, tgtEntity, idxOffset) {
   const S = sdbSpec(P);
   const side = (P.bombSide = -(P.bombSide || 1));
   const bayIdx = idxOffset || 0;
-  const glideKey = P.hasB61_13 ? 'b61_13' : P.hasSpear3 ? 'spear3' : P.hasJsow ? 'jsow' : P.hasKggb ? 'kggb' : P.hasLs6 ? 'ls6' : P.hasUmpk1500 ? 'umpk1500' : P.hasUmpk500 ? 'umpk500' : P.hasAasm ? 'aasm' : P.hasGbu32 ? 'gbu32' : P.hasGbu31 ? 'gbu31' : 'sdb';
-  const bombType = P.hasB61_13 ? 'b61_13' : P.hasSpear3 ? 'spear3' : P.hasJsow ? 'jsow' : P.hasAasm ? 'aasm' : P.hasGbu31 ? 'gbu31' : glideKey;
+  const glideKey = P.hasB61_13 ? 'b61_13' : P.hasSpear3 ? 'spear3' : P.hasJsow ? 'jsow' : P.hasKggb ? 'kggb' : P.hasLs6 ? 'ls6' : P.hasUmpk1500 ? 'umpk1500' : P.hasUmpk500 ? 'umpk500' : P.hasAasm ? 'aasm' : P.hasGbu27 ? 'gbu27' : P.hasGbu32 ? 'gbu32' : P.hasGbu31 ? 'gbu31' : 'sdb';
+  const bombType = P.hasB61_13 ? 'b61_13' : P.hasSpear3 ? 'spear3' : P.hasJsow ? 'jsow' : P.hasAasm ? 'aasm' : P.hasGbu27 ? 'gbu27' : P.hasGbu31 ? 'gbu31' : glideKey;
   const relGlide = consumePylonStore(P, 'glide', glideKey, side);
   const sMnt = (typeof resolveWeaponLaunchMount === 'function')
     ? resolveWeaponLaunchMount(P, 'sdb', glideKey, relGlide, side)
@@ -868,12 +872,13 @@ function launchSingleSdb(W, P, tgtPt, tgtEntity, idxOffset) {
   if (!W.sdbs) W.sdbs = [];
   const sdbObj = {
     id: ++_id, type: bombType, name: S.name, spec: S, owner: P,
-    hp: S.hp, hpMax: S.hp, radius: P.hasB61_13 ? 5.2 : P.hasGbu31 ? 4.5 : 3, hitRadius: S.hitRadius,
+    hp: S.hp, hpMax: S.hp, radius: P.hasB61_13 ? 5.2 : (P.hasGbu27 || P.hasGbu31) ? 4.5 : 3, hitRadius: S.hitRadius,
     pos, vel, mountType: sMnt ? sMnt.mountType : 'underwing', stationId: sMnt ? sMnt.stationId : null,
     target: tgtPt.slice(), targetEntity: tgtEntity || null,
     wingsOpen: false, rocketBoosting: isPowered, phase: 'DEPLOY', t: 0, alive: true, trail: []
   };
   W.sdbs.push(sdbObj);
+  if (typeof triggerStealthBayOpen === 'function') triggerStealthBayOpen(P, W);
   if (W.isMultiplayer && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
     const mpBombId = `sdb_${sdbObj.id}_${Math.round((W.t || 0) * 1000)}`;
     sdbObj.mpBombId = mpBombId;
@@ -894,7 +899,7 @@ function launchSingleSdb(W, P, tgtPt, tgtEntity, idxOffset) {
   }
   W.stats.launched++;
   if (W.stats && W.stats.shotsFired) {
-    if ((P.hasGbu31 && !P.hasAasm) || P.hasB61_13) W.stats.shotsFired.bomb++;
+    if (P.hasGbu27 || (P.hasGbu31 && !P.hasAasm) || P.hasB61_13) W.stats.shotsFired.bomb++;
     else W.stats.shotsFired.agm++;
   }
   consumeAsmSpeedBoost(W);
@@ -911,14 +916,16 @@ function fireSdb(W) {
     return;
   }
 
-  const wTag = P.hasB61_13 ? 'B61-13 NUKE' : P.hasSpear3 ? 'SPEAR 3' : P.hasJsow ? 'JSOW' : P.hasKggb ? 'KGGB' : P.hasAasm ? 'AASM HAMMER' : P.hasGbu31 ? 'JDAM' : 'SDB';
+  const wTag = P.hasB61_13 ? 'B61-13 NUKE' : P.hasSpear3 ? 'SPEAR 3' : P.hasJsow ? 'JSOW' : P.hasKggb ? 'KGGB' : P.hasAasm ? 'AASM HAMMER' : P.hasGbu27 ? 'GBU-27 LGB' : P.hasGbu31 ? 'JDAM' : 'SDB';
   const guideTxt = P.hasB61_13
     ? 'INS/GPS 전술핵 활공 유도 (치명 9.0km · 충격파 14.5km — 안전 이탈 권고)'
     : P.hasSpear3
       ? '소형 터보젯 추진 및 삼중모드 INS/GPS'
       : P.hasAasm
         ? '로켓 부스터 점화 및 INS/GPS+IIR'
-        : 'INS/GPS';
+        : P.hasGbu27
+          ? 'FLIR/DLIR 정밀 레이저 유도 (BLU-109 벙커버스터)'
+          : 'INS/GPS';
 
   // [다중 표적 동시 일제 투하 모드 (MULTI-GPS SALVO)]
   if (sol.multi) {
@@ -1059,12 +1066,14 @@ function sdbExplode(W, a, pos) {
     const k = clamp(d / S.radius, 0, 1);
     const resMul = A.isSubPart ? subBombResistMul(a.type) : 1.0;
     const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(a.type || 'sdb', A) : 1.0;
-    const dmg = (A.kind === 'ship' ? S.dmg : S.dmg * (1 - 0.35 * k)) * resMul * matchMul;
+    const buddyS = (typeof getBuddyLaserBonusForPos === 'function') ? getBuddyLaserBonusForPos(W, A.pos) : { active: false, dmgMul: 1.0 };
+    const dmg = (A.kind === 'ship' ? S.dmg : S.dmg * (1 - 0.35 * k)) * resMul * matchMul * buddyS.dmgMul;
     hurt(W, A, dmg, S.name, { by: 'player', type: a.type || 'sdb' });
+    if (buddyS.active && typeof call === 'function') call(W, '🎯 BUDDY LASE PRECISION HIT (+20% DMG)', '#7dff8a');
     if (!A.friendly) hit++;
   }
   if (hit > 0 && W.stats && W.stats.hits) {
-    if (a.type === 'gbu31') W.stats.hits.bomb++;
+    if (a.type === 'gbu27' || a.type === 'gbu31') W.stats.hits.bomb++;
     else W.stats.hits.agm++;
   }
   if (!hit) msg(W, `${S.name} 착탄 폭발`, 2);

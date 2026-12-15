@@ -116,6 +116,9 @@ function resolveIrWpnKey(u) {
   if (an === 'AIM-9M') return 'aim9m';
   if (an === 'IRIS-T') return 'iris_t';
   if (an === 'MICA IR') return 'mica_ir';
+  if (an === 'AIM-92 Stinger') return 'stinger';
+  if (an === '9K338 Igla-S') return 'igla_s';
+  if (an === 'TY-90') return 'ty90';
   return 'aim9';
 }
 
@@ -278,7 +281,7 @@ function launch(W, owner, type, tgt) {
       applyStoreReleaseRollImpulse(owner, w.lb, impSide, impArm);
     }
   }
-  triggerStealthBayOpen(owner);
+  triggerStealthBayOpen(owner, W);
   W.missiles.push(m); W.stats.launched++;
   if (owner.kind === 'player' && typeof window !== 'undefined' && window.SFX) {
     window.SFX.playMissileLaunch(!!(w && w.lb >= 450));
@@ -341,7 +344,7 @@ function fire(W) {
       }
     }
     if (w === 5) {
-      triggerStealthBayOpen(P);
+      triggerStealthBayOpen(P, W);
       if (actId === 'TORPEDO') return dropTorpedo(W);
       if (actId === 'SDB' || (actId && actId.startsWith('SDB:'))) { syncPlayerVariantFlags(P, 5, actId); return fireSdb(W); }
       if (actId === 'ROCKET') return fireRocketSingle(W, P);
@@ -349,7 +352,7 @@ function fire(W) {
       return dropBomb(W);
     }
     if (w === 6) {
-      triggerStealthBayOpen(P);
+      triggerStealthBayOpen(P, W);
       if (actId === 'MPBM') return fireMpbm(W);
       if (actId === 'ADMM') return fireAdmm(W);
       if (actId === 'VIKHR') return fireVikhr(W);
@@ -360,20 +363,20 @@ function fire(W) {
       return fireAgm(W);
     }
     if (w === 7) {
-      triggerStealthBayOpen(P);
+      triggerStealthBayOpen(P, W);
       if (actId === 'UAV45') return deployUav45(W);
       if (actId === 'KH69' || (actId && actId.startsWith('KH69:'))) { syncPlayerVariantFlags(P, 7, actId); return fireKh69(W); }
       return fireKh59(W);
     }
     if (w === 0) {
-      if (actId === 'TLS') { triggerStealthBayOpen(P); return startPlayerAdfxTls(W); }
-      if (actId === 'RAILGUN') { triggerStealthBayOpen(P); return startPlayerRailgun(W); }
-      if (P.hasKh31p) { triggerStealthBayOpen(P); return fireKh31p(W); }
+      if (actId === 'TLS') { triggerStealthBayOpen(P, W); return startPlayerAdfxTls(W); }
+      if (actId === 'RAILGUN') { triggerStealthBayOpen(P, W); return startPlayerRailgun(W); }
+      if (P.hasKh31p) { triggerStealthBayOpen(P, W); return fireKh31p(W); }
       return;
     }
   }
-  if (w === 8) { triggerStealthBayOpen(P); return fireKh47(W); }
-  if (w === 9) { triggerStealthBayOpen(P); return fireAshm(W); }
+  if (w === 8) { triggerStealthBayOpen(P, W); return fireKh47(W); }
+  if (w === 9) { triggerStealthBayOpen(P, W); return fireAshm(W); }
   if (w === 1 || w === 2 || w === 3) {
     const aamEntries = getSlotWeaponEntries(P, w);
     if (aamEntries.length > 1) {
@@ -553,6 +556,8 @@ function fire(W) {
 
 function calcPlayerGunAimAssist(W, P) {
   if (!W || !P || P.kind !== 'player' || !P.alive || P.wsel !== 4) return null;
+  // 헬리콥터는 실기 기총 마운트(HMD 시선연동 터렛 / Ka-52 반고정 마운트 / 수송헬기 전방 고정 포드)가 직접 조준을 담당
+  if (P.ac && P.ac.isHeli) return null;
   const s = gunLeadSolution(W, P);
   if (!s || !s.inRange) return null;
   const baseCfg = (typeof GUN_AIM_ASSIST !== 'undefined') ? GUN_AIM_ASSIST : { coneDeg: 4.2, maxDeflectDeg: 2.4, centerPull: 0.62 };
@@ -581,7 +586,8 @@ function gunFire(W, a, dt, spread, dmg, rate) {
   const g6m = (a && a.gen6Trait && a.gen6Trait.mods) || null;
   const effRate = isPlsl && g6m && g6m.plslRateMul ? rate * g6m.plslRateMul : rate;
   const effDmgBase = isPlsl && g6m && g6m.plslDmgMul ? dmg * g6m.plslDmgMul : dmg;
-  const effSpread = isPlsl ? spread * 0.25 : spread;
+  const hMount = (a && a.ac && a.ac.isHeli && typeof getHeliGunMount === 'function') ? getHeliGunMount(a.ac) : null;
+  const effSpread = (isPlsl ? spread * 0.25 : spread) * ((hMount && hMount.spreadMul) ? hMount.spreadMul : 1.0);
   a.gunAcc = (a.gunAcc || 0) + effRate * dt;
   let fired = false;
   const mix = a.ac && a.ac.gunMix;
@@ -602,7 +608,8 @@ function gunFire(W, a, dt, spread, dmg, rate) {
       }
     }
   }
-  const baseDir = (assist && assist.active && assist.dir) ? assist.dir : a.f;
+  const useHeliTurretDir = !!(hMount && hMount.mode !== 'FIXED' && a.heliGunDir && V.len(a.heliGunDir) > 0.1);
+  const baseDir = useHeliTurretDir ? a.heliGunDir : ((assist && assist.active && assist.dir) ? assist.dir : a.f);
   const inOvercastCloud = isPlsl && a.pos && a.pos[1] >= plslSpec.cloudAltMin && a.pos[1] <= plslSpec.cloudAltMax &&
     (W.weather === 'overcast' || W.weather === 'storm' || W.weather === 'rain');
   const layout = (typeof getGunMuzzleLayout === 'function')
@@ -613,8 +620,11 @@ function gunFire(W, a, dt, spread, dmg, rate) {
   const belt = (!isPlsl && typeof getGunBeltSpec === 'function')
     ? getGunBeltSpec(a.ac, a.gunBelt || null, !!a.hasGunPod)
     : null;
-  const lcosDist = (assist && assist.sol && assist.sol.d) ? assist.sol.d : 0;
-  const convDist = lcosDist > 0 ? clamp(lcosDist, 350, 1200) : ((layout && layout.convergenceM) || 750);
+  const heliTrackDist = (useHeliTurretDir && a.heliGunTrackTgt && a.heliGunTrackTgt.alive && a.heliGunTrackTgt.pos)
+    ? V.dist(a.pos, a.heliGunTrackTgt.pos)
+    : 0;
+  const lcosDist = (assist && assist.sol && assist.sol.d) ? assist.sol.d : heliTrackDist;
+  const convDist = lcosDist > 0 ? clamp(lcosDist, 250, 1600) : ((layout && layout.convergenceM) || 750);
   const convPt = V.madd(a.pos, baseDir, convDist);
   const rateNorm = clamp(18 / Math.max(10, effRate || 30), 0.22, 1.0);
   const rVec = a.r || [1, 0, 0], uVec = a.u || [0, 1, 0], fVec = a.f || [0, 0, 1];
@@ -1094,7 +1104,12 @@ function getMultipathEnv(W, T) {
   const surfH = Math.max(0, terrainH(T.pos[0], T.pos[2]));
   const agl = T.pos[1] - surfH;
   const isSea = surfH <= 2.5;
-  const seaGroundK = (agl >= -5 && agl <= 55) ? clamp(1 - agl / 55, 0, 1) : 0;
+  // 지면·해수면 멀티패스 고도 상향: ~60m AGL 최대 강도(1.0), 60~150m 선형 감쇠(1.0→0.12), 150m 초과 비활성
+  const seaGroundK = (agl >= -5 && agl <= 60)
+    ? 1.0
+    : (agl > 60 && agl <= 150)
+      ? clamp(1.0 - ((agl - 60) / 90) * 0.88, 0.12, 1.0)
+      : 0;
   let building = null;
   let bDist = Infinity;
   const blds = (typeof window !== 'undefined' && Array.isArray(window._activeMpCityBuildings)) ? window._activeMpCityBuildings : null;

@@ -24,7 +24,7 @@
       return { kind: 'ROLL', name: '하이-G 빅토리 배럴 롤 & 줌 클라임', desc: '최대 애프터버너 연속 배럴 롤 축하 비행' };
     };
     const reconAcSet = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
-    const specialAcSet = new Set(['mig31', 'mig31k', 'f14d', 'pakdp', 'ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr', 'f35c_nuke', 'ac130', 'x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f', 'xfa27', 'adf01', 'sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
+    const specialAcSet = new Set(['mig31', 'mig31k', 'f14d', 'f15jsi', 'pakdp', 'ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr', 'f35c_nuke', 'ac130', 'x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f', 'xfa27', 'adf01', 'sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
     const getCat = (r) => {
       const k = String(r.aircraft || '').toLowerCase();
       if (typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[k] && AIRCRAFT_CLASS[k].cat) return AIRCRAFT_CLASS[k].cat;
@@ -33,9 +33,9 @@
     };
     const mvpBuckets = [
       { key: 'FIGHTER', title: '공중우세 MVP', col: '#38e8ff', test: (r) => !specialAcSet.has(String(r.aircraft || '').toLowerCase()) && getCat(r) === 'FIGHTER' },
-      { key: 'MULTI',   title: '멀티롤 MVP',   col: '#a78bfa', test: (r) => !specialAcSet.has(String(r.aircraft || '').toLowerCase()) && (getCat(r) === 'MULTIROLE' || getCat(r) === 'STRIKE') },
-      { key: 'ATTACK',  title: '공격·폭격 MVP', col: '#f59e0b', test: (r) => !specialAcSet.has(String(r.aircraft || '').toLowerCase()) && (getCat(r) === 'ATTACK' || getCat(r) === 'BOMBER' || String(r.aircraft || '').toLowerCase() === 'bm335') },
-      { key: 'SPECIAL', title: '요격·특수 MVP', col: '#ff70d8', test: (r) => specialAcSet.has(String(r.aircraft || '').toLowerCase()) || getCat(r) === 'SPECIAL' },
+      { key: 'MULTI',   title: '멀티롤·전폭 MVP', col: '#a78bfa', test: (r) => !specialAcSet.has(String(r.aircraft || '').toLowerCase()) && (getCat(r) === 'MULTIROLE' || getCat(r) === 'STRIKE') },
+      { key: 'ATTACK',  title: '침투·공격·폭격 MVP', col: '#f59e0b', test: (r) => !specialAcSet.has(String(r.aircraft || '').toLowerCase()) && (getCat(r) === 'PENETRATOR' || getCat(r) === 'ATTACK' || getCat(r) === 'ATTACK_HELI' || getCat(r) === 'BOMBER' || String(r.aircraft || '').toLowerCase() === 'bm335') },
+      { key: 'SPECIAL', title: '요격·전자전·지원 MVP', col: '#ff70d8', test: (r) => specialAcSet.has(String(r.aircraft || '').toLowerCase()) || ['SPECIAL', 'INTERCEPTOR', 'SEAD_EW', 'RECON', 'TRANSPORT_HELI'].includes(getCat(r)) },
     ];
     const classMvps = [];
     const fourClassOnly = [];

@@ -689,7 +689,7 @@ const mk = (overrideMission) => {
     const aaL = loadoutsOf(P.ac, 1)[0];
     P.st = loadoutStores(P.ac, aaL);
     P.maxAim9 = aaL.aim9;
-    P.bombType = null; P.bombArms = []; P.hasSdb = false; P.hasGbu31 = false; P.hasJsow = false; P.hasSpear3 = false; P.hasB61_13 = false;
+    P.bombType = null; P.bombArms = []; P.hasSdb = false; P.hasGbu27 = false; P.hasGbu31 = false; P.hasJsow = false; P.hasSpear3 = false; P.hasB61_13 = false;
     P.wsel = 2;
     beginMission55Transition(w, qs.get('ace') || 'su57');
   }
@@ -1344,11 +1344,12 @@ function stepCockpitWarnings(W, dt) {
 
   const alt = P.pos[1];
   const spd = V.len(P.vel);
-  const pullUp = !P.onGround && terrainH(P.pos[0] + P.vel[0] * 5, P.pos[2] + P.vel[2] * 5) > alt - 80
+  const isHeliP = !!(P.ac && P.ac.isHeli);
+  const pullUp = !isHeliP && !P.onGround && terrainH(P.pos[0] + P.vel[0] * 5, P.pos[2] + P.vel[2] * 5) > alt - 80
     && (alt - terrainH(P.pos[0], P.pos[2])) < 1500 && P.vel[1] < 20;
   const inGloc = (P.gLocT || 0) > 0.1;
   const overG = !P.onGround && (Math.abs(P.G || 0) > (P.ac ? P.ac.fcsG : 9) * 0.96 || (P.gStrain || 0) > 0.78);
-  const stall = !P.onGround && spd > 35 && typeof swingAero === 'function' && Math.abs(P.aoa) > swingAero(P).aStall;
+  const stall = !isHeliP && !P.onGround && spd > 35 && typeof swingAero === 'function' && Math.abs(P.aoa) > swingAero(P).aStall;
   const bingo = !P.onGround && P.ac && P.ac.fuelLb > 0 && (P.fuel / P.ac.fuelLb) < 0.15;
 
   let dmgLvl = 0;
@@ -2302,9 +2303,13 @@ window.addEventListener('keydown', (e) => {
     case 'KeyI': case 'KeyO': toggleRadarSensor(W); break;
     case 'KeyV':
       if (!W.isMultiplayer && W.over === 'CLEAR') startStory('outro', W);
+      else if (P && P.ac && P.ac.isHeli && typeof toggleHeliAutoHover === 'function') toggleHeliAutoHover(W);
       else toggleFcs(W);
       break;
-    case 'KeyX': toggleTvc(W); break;
+    case 'KeyX':
+      if (P && P.ac && P.ac.isHeli && typeof triggerHeliTacticalAction === 'function') triggerHeliTacticalAction(W, e.shiftKey);
+      else toggleTvc(W);
+      break;
     case 'KeyZ': case 'CapsLock': toggleAb(W); break;
     case 'KeyG':
       if (e.shiftKey && typeof toggleAutoLand === 'function') toggleAutoLand(W);
@@ -2815,7 +2820,7 @@ canvas.addEventListener('mousedown', (e) => {
         if (hitIdx >= 0) {
           P.sdbPts.splice(hitIdx, 1);
         } else {
-          const pinCap = typeof getSdbPinCap === 'function' ? getSdbPinCap(P) : (P.hasB61_13 ? 2 : (P.hasJsow || P.hasAasm) ? 4 : P.hasSpear3 ? 8 : P.hasGbu31 ? 2 : 8);
+          const pinCap = typeof getSdbPinCap === 'function' ? getSdbPinCap(P) : (P.hasB61_13 ? 2 : (P.hasJsow || P.hasAasm) ? 4 : P.hasSpear3 ? 8 : (P.hasGbu27 || P.hasGbu31) ? 2 : 8);
           const maxPins = Math.min(pinCap, Math.max(1, P.st.sdb || pinCap));
           if (P.sdbPts.length >= maxPins) P.sdbPts.shift();
           P.sdbPts.push(pt);
@@ -2951,7 +2956,7 @@ function readInput(dt) {
   const minThrLim = hasRevAc ? -0.20 : 0;
   if (W && W.player && W.player._syncThr != null) { thr = W.player._syncThr; W.player._syncThr = null; }
   thr = clamp(thr + (wantThrUp ? tbSpec.thrUp : 0) * dt - (wantThrDn ? tbSpec.thrDn : 0) * dt, minThrLim, 1);
-  inp.thr = thr; inp.brake = !!keys.KeyB; inp.gun = mouseDown; inp.bombHold = mouseDown;
+  inp.thr = thr; inp.collUp = wantThrUp; inp.collDn = wantThrDn; inp.brake = !!keys.KeyB; inp.gun = mouseDown; inp.bombHold = mouseDown;
   const dfmComboHeld = !!(keys.Space && (keys.KeyB || keys.ShiftLeft || keys.ShiftRight));
   inp.dfmTrigger = dfmComboHeld && !inp._dfmComboPrev;
   inp._dfmComboPrev = dfmComboHeld;

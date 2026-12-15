@@ -5311,7 +5311,8 @@ function aiSam(W, g, dt) {
   }
   const iepwsBlocked = typeof isIepwsRearBlocked === 'function' && isIepwsRearBlocked(ant, P);
   const canLock = !iepwsBlocked && det && d < sLockR * rm && agl > sMinAgl && g.stock >= 0;
-  const effLockT = sLockTime * ((typeof DIFF !== 'undefined' && DIFF.samLockMul) || 1.0);
+  const ewBeaconMul = (typeof getEwBeaconSamDelayMul === 'function') ? getEwBeaconSamDelayMul(W, P) : 1.0;
+  const effLockT = sLockTime * ((typeof DIFF !== 'undefined' && DIFF.samLockMul) || 1.0) * ewBeaconMul;
   if (det) {
     g.lost = 0;
     if (g.state === 'IDLE') g.state = 'SEARCH';

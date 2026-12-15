@@ -427,6 +427,293 @@ try {
       }
     });
 
+    tryRun('Stealth / 150m Multipath / F-117A / 10 Role Classes', () => {
+      // 1) 150m AGL Terrain Multipath curve
+      const mpW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const mpP = mpW.player;
+      const gH = terrainH(0, 0);
+      mpP.pos = [0, gH + 50, 0];
+      const mp50 = getMultipathEnv(mpW, mpP);
+      if (!mp50.active || mp50.factor < 0.99) throw new Error('Multipath <=60m AGL should have factor 1.0, got ' + JSON.stringify(mp50));
+      mpP.pos = [0, gH + 140, 0];
+      const mp140 = getMultipathEnv(mpW, mpP);
+      if (!mp140.active || mp140.factor <= 0.1) throw new Error('Multipath at 140m AGL should be active, got ' + JSON.stringify(mp140));
+      mpP.pos = [0, gH + 160, 0];
+      const mp160 = getMultipathEnv(mpW, mpP);
+      if (mp160.active) throw new Error('Multipath at 160m AGL should be inactive, got ' + JSON.stringify(mp160));
+
+      // 2) Dynamic Stealth RWS Range & 5s Bay-Open Penalty (+12,000m) & External Store Penalty
+      const f22Target = {
+        id: 88001, alive: true, acKey: 'f22', type: 'f22', ac: AIRCRAFT.f22,
+        stealthLock: AIRCRAFT.f22.stealthLock, pos: [0, 5000, 12000], vel: [0, 0, -250], f: [0, 0, -1], ab: false, externalStoreCount: 0,
+      };
+      const f117Target = {
+        id: 88002, alive: true, acKey: 'f117a', type: 'f117a', ac: AIRCRAFT.f117a,
+        stealthLock: AIRCRAFT.f117a.stealthLock, pos: [0, 5000, 12000], vel: [0, 0, -220], f: [0, 0, -1], ab: false, externalStoreCount: 0,
+      };
+      const scanner = makePlayer(true, 0, 'f15', 1, false, null);
+      scanner.pos = [0, 5000, 0]; scanner.f = [0, 0, 1];
+      const rwsF22 = getDynamicStealthRwsRange(scanner, f22Target, mpW);
+      if (!rwsF22 || rwsF22.effRwsDet < 9000 || rwsF22.effRwsDet > 17000) {
+        throw new Error('F-22 clean head-on RWS range out of expected 10-16km band: ' + JSON.stringify(rwsF22));
+      }
+      const rwsF117 = getDynamicStealthRwsRange(scanner, f117Target, mpW);
+      if (!rwsF117 || rwsF117.effRwsDet < 7000 || rwsF117.effRwsDet > 12000) {
+        throw new Error('F-117A clean head-on RWS range out of expected 8-11km band: ' + JSON.stringify(rwsF117));
+      }
+      triggerStealthBayOpen(f22Target, mpW);
+      const rwsF22Bay = getDynamicStealthRwsRange(scanner, f22Target, mpW);
+      if (!rwsF22Bay.bayOpen || Math.round(rwsF22Bay.effRwsDet - rwsF22.effRwsDet) !== 12000) {
+        throw new Error('Stealth bay-open should add +12,000m RWS penalty: ' + JSON.stringify({ clean: rwsF22, bay: rwsF22Bay }));
+      }
+      if (Math.round(rwsF22Bay.effLock - rwsF22.effLock) !== 6000) {
+        throw new Error('Stealth bay-open should add +6,000m lock penalty');
+      }
+      const f22Ext = Object.assign({}, f22Target, { _bayOpenUntil: 0, _bayOpenRem: 0, bayOpenT: 0, externalStoreCount: 2 });
+      const rwsF22Ext = getDynamicStealthRwsRange(scanner, f22Ext, mpW);
+      if (Math.round(rwsF22Ext.effRwsDet - rwsF22.effRwsDet) !== 5000) {
+        throw new Error('2 external stores should add +5,000m RWS penalty: ' + JSON.stringify({ clean: rwsF22, ext: rwsF22Ext }));
+      }
+
+      // 3) Stealth Recon Marking Resistance (5G vs 6G/F-117A + bay-open/ext-store halving)
+      const cleanF22 = { acKey: 'f22', ac: AIRCRAFT.f22, stealthLock: AIRCRAFT.f22.stealthLock, externalStoreCount: 0 };
+      const res5g = getStealthReconResist(cleanF22, mpW);
+      if (res5g.rangeMul !== 0.70 || res5g.scanTimeMul !== 1.25 || res5g.durMul !== 0.65) {
+        throw new Error('5G recon resistance mismatch: ' + JSON.stringify(res5g));
+      }
+      const resF117 = getStealthReconResist(f117Target, mpW);
+      if (resF117.rangeMul !== 0.55 || resF117.scanTimeMul !== 1.45 || resF117.durMul !== 0.50) {
+        throw new Error('F-117A recon resistance mismatch: ' + JSON.stringify(resF117));
+      }
+      const res5gBay = getStealthReconResist(f22Target, mpW);
+      if (!(res5gBay.rangeMul > res5g.rangeMul && res5gBay.scanTimeMul < res5g.scanTimeMul && res5gBay.durMul > res5g.durMul)) {
+        throw new Error('Bay-open should weaken stealth recon resistance by 50%: ' + JSON.stringify({ clean: res5g, bay: res5gBay }));
+      }
+
+      // 4) F-117A Nighthawk integrity (engine, stealth, wing, model, GBU-27, 5-paragraph flavor)
+      const f117 = AIRCRAFT.f117a;
+      if (!f117) throw new Error('AIRCRAFT.f117a missing');
+      if (!f117.noAb || !f117.noRadar || f117.gun !== 0 || f117.stealthLock !== 4200 || !f117.hasIrst || !f117.hasTgp) {
+        throw new Error('AIRCRAFT.f117a core realism spec mismatch');
+      }
+      if (AIRCRAFT_WING_TYPE.f117a !== 'STEALTH_DELTA') throw new Error('AIRCRAFT_WING_TYPE.f117a should be STEALTH_DELTA');
+      if (!MODELS.f117a) throw new Error('MODELS.f117a missing');
+      const f117Flavor = AC_FLAVOR.f117a;
+      const f117Paras = Array.isArray(f117Flavor)
+        ? f117Flavor.filter((p) => String(p || '').trim().length > 0)
+        : String(f117Flavor || '').split(/\\n\\s*\\n/).filter((p) => p.trim().length > 0);
+      if (f117Paras.length < 5) throw new Error('AC_FLAVOR.f117a should have 5 paragraphs, got ' + f117Paras.length);
+      if (!WPN_FLAVOR.gbu27) throw new Error('WPN_FLAVOR.gbu27 missing');
+      const f117P = makePlayer(true, 0, 'f117a', 2, false, { gbu27: 2 });
+      if (!f117P.hasGbu27 || (f117P.st.sdb || 0) !== 2) {
+        throw new Error('F-117A GBU-27 loadout player should carry 2x GBU-27');
+      }
+      const f117DefP = makePlayer(true, 0, 'f117a', 2, false, null);
+      if (((f117DefP.st.sdb || 0) + (f117DefP.st.bomb || 0)) !== 2) {
+        throw new Error('F-117A default mission 2 player should carry 2 internal bay bombs');
+      }
+
+      // 5) All 10 role classes registered & canonical aircraft mappings
+      const reqRoles = ['FIGHTER', 'INTERCEPTOR', 'SEAD_EW', 'PENETRATOR', 'STRIKE', 'MULTIROLE', 'ATTACK', 'BOMBER', 'RECON', 'SPECIAL'];
+      for (const rk of reqRoles) {
+        if (!AIRCRAFT_ROLE_CLASSES[rk]) throw new Error('Missing role class in AIRCRAFT_ROLE_CLASSES: ' + rk);
+      }
+      const roleChecks = [
+        ['f22', 'FIGHTER'],
+        ['mig31', 'INTERCEPTOR'],
+        ['f14d', 'INTERCEPTOR'],
+        ['f15jsi', 'INTERCEPTOR'],
+        ['ea18g', 'SEAD_EW'],
+        ['tornado_ecr', 'SEAD_EW'],
+        ['su24mp', 'SEAD_EW'],
+        ['j16d', 'SEAD_EW'],
+        ['j15dt', 'SEAD_EW'],
+        ['f117a', 'PENETRATOR'],
+        ['tornado_ids', 'PENETRATOR'],
+        ['su24', 'PENETRATOR'],
+        ['a6e', 'PENETRATOR'],
+        ['jh7a', 'PENETRATOR'],
+        ['f15e', 'STRIKE'],
+        ['f16xl', 'STRIKE'],
+        ['f35a', 'MULTIROLE'],
+        ['a10', 'ATTACK'],
+        ['b2a', 'BOMBER'],
+        ['sr71a', 'RECON'],
+        ['x02s', 'SPECIAL'],
+        ['xfa27', 'SPECIAL'],
+      ];
+      for (const [k, want] of roleChecks) {
+        const got = getAircraftRoleClass(k).id;
+        if (got !== want) throw new Error('Role class mismatch for ' + k + ': expected ' + want + ', got ' + got);
+      }
+    });
+
+    // 4f) Helicopters, Dedicated Rotorcraft Physics Engine, 5 New Weapons & Combined-Arms Synergy
+    tryRun('Helicopters, Rotorcraft Physics & Combined-Arms Synergy', () => {
+      const helis = [
+        ['ah64e', 'ATTACK_HELI'],
+        ['uh60m', 'TRANSPORT_HELI'],
+        ['ka52', 'ATTACK_HELI'],
+        ['mi8amtsh', 'TRANSPORT_HELI'],
+        ['z10me', 'ATTACK_HELI'],
+        ['z20', 'TRANSPORT_HELI'],
+      ];
+      for (const [hk, wantRole] of helis) {
+        const ac = AIRCRAFT[hk];
+        if (!ac || !ac.isHeli || !ac.rotorSpec) throw new Error('Helicopter spec incomplete: ' + hk);
+        if (AIRCRAFT_WING_TYPE[hk] !== 'ROTORCRAFT') throw new Error('AIRCRAFT_WING_TYPE mismatch for ' + hk);
+        if (!MODELS[hk] || !Array.isArray(MODELS[hk].mainRotors) || !MODELS[hk].mainRotors.length) {
+          throw new Error('Helicopter 3D model missing mainRotors: ' + hk);
+        }
+        const fl = AC_FLAVOR[hk];
+        const paras = Array.isArray(fl)
+          ? fl.filter((s) => String(s || '').trim().length > 0)
+          : String(fl || '').split(/\\n\\s*\\n/).filter((s) => s.trim().length > 0);
+        if (paras.length < 5) throw new Error('AC_FLAVOR.' + hk + ' requires 5 paragraphs, got ' + paras.length);
+        const gotRole = getAircraftRoleClass(hk).id;
+        if (gotRole !== wantRole) throw new Error('Helicopter role mismatch for ' + hk + ': expected ' + wantRole + ', got ' + gotRole);
+      }
+      for (const wk of ['stinger', 'igla_s', 'ty90', 'hellfire', 'akd10']) {
+        if (!WPN_FLAVOR[wk]) throw new Error('Missing WPN_FLAVOR for helicopter weapon: ' + wk);
+      }
+      if (!WPN.stinger || !WPN.igla_s || !WPN.ty90) throw new Error('Missing helicopter AAM WPN specs');
+      if (typeof HELLFIRE === 'undefined' || typeof AKD10 === 'undefined') throw new Error('Missing HELLFIRE/AKD10 specs');
+
+      // Dedicated physics smoke test: hover, climb, forward flight, IGE, VRS, zero NaN, and HUD/World render
+      const hw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'ah64e', mission: 1, air: true });
+      const hp = hw.player;
+      hp.pos = [0, terrainH(0, 0) + 120, 0];
+      hp.vel = [0, 0, 0];
+      hp.heliCollective = 0.50;
+      for (let i = 0; i < 30; i++) stepPlayer(hw, hp, { pitch: 0, roll: 0, yaw: 0, thr: 0.50 }, 0.033);
+      if (!Number.isFinite(hp.pos[1]) || Math.abs(hp.vel[1]) > 2.5) {
+        throw new Error('Heli hover equilibrium failed: vy=' + hp.vel[1]);
+      }
+      // Collective climb
+      const yBeforeClimb = hp.pos[1];
+      for (let i = 0; i < 30; i++) stepPlayer(hw, hp, { pitch: 0, roll: 0, yaw: 0, thr: 0.90 }, 0.033);
+      if (!(hp.pos[1] > yBeforeClimb + 3)) throw new Error('Heli collective climb failed: dy=' + (hp.pos[1] - yBeforeClimb));
+      // Forward cyclic acceleration (W = pitch -1) over ~3s
+      for (let i = 0; i < 90; i++) stepPlayer(hw, hp, { pitch: -1, roll: 0, yaw: 0, thr: 0.62 }, 0.033);
+      const fwdSpd = Math.hypot(hp.vel[0], hp.vel[2]);
+      if (!(fwdSpd > 12 && fwdSpd <= 95)) throw new Error('Heli forward cyclic speed out of range: ' + fwdSpd);
+      // IGE at 10m AGL
+      hp.pos = [0, terrainH(0, 0) + 10, 0];
+      hp.vel = [0, 0, 0];
+      stepPlayer(hw, hp, { pitch: 0, roll: 0, yaw: 0, thr: 0.50 }, 0.033);
+      if (!hp.heliIge) throw new Error('Heli IGE should activate at 10m AGL');
+      // VRS warning on rapid vertical descent at low horizontal speed
+      hp.pos = [0, terrainH(0, 0) + 80, 0];
+      hp.vel = [0, -8.5, 0];
+      stepPlayer(hw, hp, { pitch: 0, roll: 0, yaw: 0, thr: 0.52 }, 0.033);
+      if (!hp.heliVrs) throw new Error('Heli VRS should trigger at -8.5 m/s vertical sink with low airspeed');
+      // Low-speed clutter stealth mask (-55%)
+      hp.pos = [0, terrainH(0, 0) + 60, 0];
+      hp.vel = [0, 0, 12];
+      const clutterMul = getHeliRadarClutterFactor(hw, hp);
+      if (Math.abs(clutterMul - 0.45) > 0.02) throw new Error('Heli NOE clutter factor expected 0.45, got ' + clutterMul);
+      // EW beacon SAM delay (+40%) & Buddy Lase (+20%)
+      hw.localEwBeacon = { id: 'T_EW', team: 'BLUE', pos: [0, 0, 0], radius: 3500, expiresT: hw.t + 60 };
+      if (getEwBeaconSamDelayMul(hw, hp) !== 1.40) throw new Error('EW beacon SAM lock delay should be 1.40');
+      hw.localLaserMark = { id: 'T_LASE', team: 'BLUE', pos: [200, 0, 200], targetLabel: 'TEST SAM', expiresT: hw.t + 25 };
+      if (getBuddyLaserBonusForPos(hw, [210, 0, 210]).dmgMul !== 1.20) throw new Error('Buddy Lase bonus should be 1.20');
+      // Render helicopter + HUD without error
+      hp.wsel = 4;
+      if (typeof drawWorld === 'function') drawWorld(rctx, hw);
+      if (typeof drawHud === 'function') drawHud(rctx, hw);
+
+      // Authentic helicopter gun mount checks: HMD_TURRET (AH-64E/Z-10ME) vs LIMITED_MOUNT (Ka-52) vs FIXED (UH-60M/Mi-8AMTSh/Z-20)
+      const lookDirAt = (pl, azDeg, elDeg) => {
+        const ca = Math.cos(azDeg * D2R), sa = Math.sin(azDeg * D2R);
+        const ce = Math.cos(elDeg * D2R), se = Math.sin(elDeg * D2R);
+        const lx = sa * ce, ly = se, lz = ca * ce;
+        return V.norm([
+          pl.r[0] * lx + pl.u[0] * ly + pl.f[0] * lz,
+          pl.r[1] * lx + pl.u[1] * ly + pl.f[1] * lz,
+          pl.r[2] * lx + pl.u[2] * ly + pl.f[2] * lz,
+        ]);
+      };
+      // 1) AH-64E IHADSS HMD chin turret: slews freely to +45° az / -20° el and fires off-boresight
+      hp.seekDir = lookDirAt(hp, 45, -20);
+      for (let i = 0; i < 45; i++) stepHeliGunTurret(hw, hp, 0.033);
+      if (Math.abs(hp.heliGunAz * R2D - 45) > 2 || Math.abs(hp.heliGunEl * R2D - (-20)) > 2 || hp.heliGunClamped) {
+        throw new Error('AH-64E HMD turret failed to slew to +45/-20: az=' + (hp.heliGunAz * R2D).toFixed(1) + ', el=' + (hp.heliGunEl * R2D).toFixed(1));
+      }
+      const bBefore = hw.bullets.length;
+      hp.wsel = 4;
+      gunFire(hw, hp, 0.25, 0.002, 30, 12);
+      const bNew = hw.bullets[hw.bullets.length - 1];
+      if (!bNew || hw.bullets.length <= bBefore) throw new Error('AH-64E gunFire produced no bullets');
+      const bulletAim = V.norm(V.sub(bNew.vel, hp.vel));
+      if (V.angle(bulletAim, hp.heliGunDir) * R2D > 4.0) {
+        throw new Error('AH-64E bullets did not follow slewed HMD turret direction');
+      }
+
+      // 2) Z-10ME HMS chin turret: slews to -50°, clamps at -65° when looking -85°
+      const z10w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'z10me', mission: 1, air: true });
+      const z10p = z10w.player;
+      z10p.seekDir = lookDirAt(z10p, -50, -15);
+      for (let i = 0; i < 45; i++) stepHeliGunTurret(z10w, z10p, 0.033);
+      if (Math.abs(z10p.heliGunAz * R2D - (-50)) > 2 || z10p.heliGunClamped) {
+        throw new Error('Z-10ME turret failed to slew to -50°: az=' + (z10p.heliGunAz * R2D).toFixed(1));
+      }
+      z10p.seekDir = lookDirAt(z10p, -85, 0);
+      for (let i = 0; i < 30; i++) stepHeliGunTurret(z10w, z10p, 0.033);
+      if (!z10p.heliGunClamped || Math.abs(z10p.heliGunAz * R2D - (-65)) > 1.5) {
+        throw new Error('Z-10ME turret failed to clamp at -65°: az=' + (z10p.heliGunAz * R2D).toFixed(1));
+      }
+
+      // 3) Ka-52 NPPU-80 starboard semi-fixed mount: clamps at -2.5° when looking left, tracks +6°/-25° cleanly
+      const kaW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'ka52', mission: 1, air: true });
+      const kaP = kaW.player;
+      kaP.wsel = 4;
+      kaP.seekDir = lookDirAt(kaP, -40, 0);
+      for (let i = 0; i < 30; i++) stepHeliGunTurret(kaW, kaP, 0.033);
+      if (!kaP.heliGunClamped || Math.abs(kaP.heliGunAz * R2D - (-2.5)) > 0.6) {
+        throw new Error('Ka-52 NPPU-80 mount should clamp left at -2.5°: az=' + (kaP.heliGunAz * R2D).toFixed(2));
+      }
+      kaP.seekDir = lookDirAt(kaP, 6, -25);
+      for (let i = 0; i < 45; i++) stepHeliGunTurret(kaW, kaP, 0.033);
+      if (kaP.heliGunClamped || Math.abs(kaP.heliGunAz * R2D - 6) > 1.0 || Math.abs(kaP.heliGunEl * R2D - (-25)) > 1.5) {
+        throw new Error('Ka-52 NPPU-80 mount failed inside +6°/-25° window: az=' + (kaP.heliGunAz * R2D).toFixed(1) + ', el=' + (kaP.heliGunEl * R2D).toFixed(1));
+      }
+      if (typeof drawWorld === 'function') drawWorld(rctx, kaW);
+      if (typeof drawHud === 'function') drawHud(rctx, kaW);
+
+      // 4) Transport helis (UH-60M / Mi-8AMTSh / Z-20): strictly FIXED forward pods
+      for (const tk of ['uh60m', 'mi8amtsh', 'z20']) {
+        const tw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: tk, mission: 1, air: true });
+        const tp = tw.player;
+        tp.wsel = 4;
+        tp.seekDir = lookDirAt(tp, 45, -20);
+        stepHeliGunTurret(tw, tp, 0.033);
+        if (tp.heliGunMode !== 'FIXED' || tp.heliGunAz !== 0 || tp.heliGunEl !== 0 || V.angle(tp.heliGunDir, tp.f) > 1e-4) {
+          throw new Error('Transport heli ' + tk + ' should stay FIXED boresight');
+        }
+        if (typeof drawHud === 'function') drawHud(rctx, tw);
+      }
+
+      // 5) Full 141-aircraft gun & loadout WPN_FLAVOR completeness audit (zero missing descriptions)
+      for (const [k, ac] of Object.entries(AIRCRAFT)) {
+        const gn = ac.gunName || 'M61';
+        if ((ac.gun || 0) > 0 && !WPN_FLAVOR[gn]) {
+          throw new Error('Missing WPN_FLAVOR for aircraft gun: ' + k + ' -> ' + gn);
+        }
+        if (typeof getLoadoutWeaponsForInspect === 'function') {
+          for (const prop of ['loadouts', 'loadouts2', 'loadouts3', 'loadouts4']) {
+            if (!Array.isArray(ac[prop])) continue;
+            for (const L of ac[prop]) {
+              for (const it of getLoadoutWeaponsForInspect(ac, L)) {
+                if (!WPN_FLAVOR[it.key]) {
+                  throw new Error('Missing WPN_FLAVOR for inspect item: ' + k + ' -> ' + it.key);
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
     return { acCount: acKeys.length, dataErrs, simErrs };
   })()`, ctx);
 
@@ -435,6 +722,32 @@ try {
   for (const s of report.simErrs) fail('SIM', s);
 } catch (e) {
   fail('SIM', e.stack || e.message);
+}
+
+// 4g) Server-side mp-server.cjs Destructible Faction Runways (240s) & Helicopter Role Profiles
+try {
+  const mpSrv = require(path.join(REPO, 'electron', 'mp-server.cjs'));
+  const cqState = mpSrv.createCapitalConquestState(12000, 'URBAN_CAPITAL');
+  if (!cqState.runways || !cqState.runways.BLUE || !cqState.runways.RED) {
+    fail('MP-SERVER', 'createCapitalConquestState missing BLUE/RED faction runways');
+  } else {
+    for (const side of ['BLUE', 'RED']) {
+      const rw = cqState.runways[side];
+      if (!rw.enabled || rw.hpMax !== 2400 || rw.disableDur !== 240 || !Array.isArray(rw.helipadPos)) {
+        fail('MP-SERVER', `Faction runway ${side} spec mismatch: hpMax=${rw.hpMax}, disableDur=${rw.disableDur}`);
+      }
+    }
+  }
+  const atkHeliProf = mpSrv.getCapitalBaseDamageProfile('ah64e', 'AGM-114L', false);
+  if (atkHeliProf.role !== 'ATTACK_HELI' || atkHeliProf.adMul !== 1.45 || atkHeliProf.groundMul !== 1.30) {
+    fail('MP-SERVER', `ATTACK_HELI damage profile mismatch: ${JSON.stringify(atkHeliProf)}`);
+  }
+  const trnHeliProf = mpSrv.getCapitalBaseDamageProfile('uh60m', 'Hydra-70', false);
+  if (trnHeliProf.role !== 'TRANSPORT_HELI' || mpSrv.resolveAircraftGen('uh60m') !== 2.5) {
+    fail('MP-SERVER', `TRANSPORT_HELI profile/cost mismatch: ${JSON.stringify(trnHeliProf)}`);
+  }
+} catch (e) {
+  fail('MP-SERVER', e.stack || e.message);
 }
 
 // ---------------------------------------------------------------------------

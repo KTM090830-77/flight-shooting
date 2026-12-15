@@ -1129,10 +1129,10 @@ bpLoad();
   };
 
   if (typeof AIRCRAFT_CLASS !== 'undefined') {
-    AIRCRAFT_CLASS.f15smtd = 'multirole';
-    AIRCRAFT_CLASS.xfa27 = 'multirole';
-    AIRCRAFT_CLASS.f16xl = 'multirole';
-    AIRCRAFT_CLASS.adf01 = 'multirole';
+    AIRCRAFT_CLASS.f15smtd = { cat: 'FIGHTER', sub: '2D TVC 실험 제공기' };
+    AIRCRAFT_CLASS.xfa27   = { cat: 'SPECIAL', sub: '가변익 함재 슈퍼플레인' };
+    AIRCRAFT_CLASS.f16xl   = { cat: 'STRIKE',  sub: '크랭크드 애로우 고속 전폭' };
+    AIRCRAFT_CLASS.adf01   = { cat: 'SPECIAL', sub: 'COFFIN 6세대 슈퍼플레인' };
   }
   if (typeof AIRCRAFT_WING_TYPE !== 'undefined') {
     AIRCRAFT_WING_TYPE.f15smtd = 'CROPPED_DELTA';

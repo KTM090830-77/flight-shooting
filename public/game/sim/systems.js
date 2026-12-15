@@ -345,7 +345,7 @@ function saveCheckpoint(W, label, opts) {
       slot1: P.slot1 || null, slot2: P.slot2 || null, slot3: P.slot3 || null,
       bombType: P.bombType || null,
       maxAim9: P.maxAim9 || 0, maxAdmm: P.maxAdmm || 0,
-      hasSdb: !!P.hasSdb, hasGbu31: !!P.hasGbu31, hasGbu32: !!P.hasGbu32, hasAasm: !!P.hasAasm,
+      hasSdb: !!P.hasSdb, hasGbu27: !!P.hasGbu27, hasGbu31: !!P.hasGbu31, hasGbu32: !!P.hasGbu32, hasAasm: !!P.hasAasm,
       hasJsow: !!P.hasJsow, hasSpear3: !!P.hasSpear3, hasB61_13: !!P.hasB61_13,
       hasUmpk500: !!P.hasUmpk500, hasUmpk1500: !!P.hasUmpk1500, hasLs6: !!P.hasLs6,
       hasRocket: !!P.hasRocket, rocketKind: P.rocketKind || null, hasVikhr: !!P.hasVikhr, armKind: P.armKind || null,
@@ -514,7 +514,7 @@ function loadCheckpoint(W) {
   if ('bombType' in sp) P.bombType = sp.bombType;
   if (sp.maxAim9 != null) P.maxAim9 = sp.maxAim9;
   if (sp.maxAdmm != null) P.maxAdmm = sp.maxAdmm;
-  for (const fk of ['hasSdb', 'hasGbu31', 'hasGbu32', 'hasAasm', 'hasUmpk500', 'hasUmpk1500', 'hasLs6', 'hasKggb', 'hasJsow', 'hasSpear3', 'hasB61_13', 'hasRocket', 'hasVikhr', 'hasAgm', 'hasKh59', 'hasKh69', 'hasScalp', 'hasJassm', 'hasLrasm', 'hasCheonryong', 'hasTaurus', 'hasKh29', 'hasSlamEr', 'hasKh47', 'hasAshm', 'hasKh31p', 'hasAargm', 'hasAdmm', 'hasBmlu', 'hasUav45', 'hasTorpedo', 'hasAsroc', 'hasB61', 'hasRailgun', 'hasTls', 'hasIepws', 'hasMpbm', 'twsSalvo']) {
+  for (const fk of ['hasSdb', 'hasGbu27', 'hasGbu31', 'hasGbu32', 'hasAasm', 'hasUmpk500', 'hasUmpk1500', 'hasLs6', 'hasKggb', 'hasJsow', 'hasSpear3', 'hasB61_13', 'hasRocket', 'hasVikhr', 'hasAgm', 'hasKh59', 'hasKh69', 'hasScalp', 'hasJassm', 'hasLrasm', 'hasCheonryong', 'hasTaurus', 'hasKh29', 'hasSlamEr', 'hasKh47', 'hasAshm', 'hasKh31p', 'hasAargm', 'hasAdmm', 'hasBmlu', 'hasUav45', 'hasTorpedo', 'hasAsroc', 'hasB61', 'hasRailgun', 'hasTls', 'hasIepws', 'hasMpbm', 'twsSalvo']) {
     if (fk in sp) P[fk] = !!sp[fk];
   }
   if ('rocketKind' in sp) P.rocketKind = sp.rocketKind;
@@ -2183,7 +2183,8 @@ function applyMission7PhaseResupplyAndTakeoff(W, p, baseKind, noRepair) {
   p.asrocCd = 0;
   p.bombType = L.bomb || null;
   p.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
-  p.hasSdb = !!(L.sdb || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13);
+  p.hasSdb = !!(L.sdb || L.gbu27 || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13);
+  p.hasGbu27 = !!L.gbu27;
   p.hasGbu31 = !!(L.gbu31 || L.gbu32 || L.aasm);
   p.hasGbu32 = !!L.gbu32;
   p.hasAasm = !!L.aasm;

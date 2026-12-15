@@ -114,6 +114,7 @@ const TECH_TREE_SWIMLANES = {
     { id: 'usa_nav_atk', label: '함재 공격',     icon: '⚓', service: 'NAVY', rowStart: 7, rowEnd: 7, color: '#22d3ee' },
     { id: 'usa_classic', label: '클래식 1·2G',   icon: '★', service: 'AIR',  rowStart: 8, rowEnd: 8, color: '#d6c28b' },
     { id: 'usa_boss',    label: '보스 해금',     icon: '★', service: 'BOSS', rowStart: 9, rowEnd: 9, color: '#ff6b6b' },
+    { id: 'usa_heli',    label: '회전익 (헬기)', icon: '🚁', service: 'HELI', rowStart: 10, rowEnd: 10, color: '#4ade80' },
   ],
   rus: [
     { id: 'rus_af_ftr',  label: '공군 전투',     icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#ff7b6b' },
@@ -121,6 +122,7 @@ const TECH_TREE_SWIMLANES = {
     { id: 'rus_nav',     label: '해군 함재',     icon: '⚓', service: 'NAVY', rowStart: 4, rowEnd: 4, color: '#38e8ff' },
     { id: 'rus_classic', label: '클래식 1·2G',   icon: '★', service: 'AIR',  rowStart: 5, rowEnd: 5, color: '#d6c28b' },
     { id: 'rus_boss',    label: '보스 해금',     icon: '★', service: 'BOSS', rowStart: 6, rowEnd: 6, color: '#ff6b6b' },
+    { id: 'rus_heli',    label: '회전익 (헬기)', icon: '🚁', service: 'HELI', rowStart: 7, rowEnd: 7, color: '#4ade80' },
   ],
   rok: [
     { id: 'rok_af_ftr',  label: '공군 전투', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#54f0a0' },
@@ -131,13 +133,14 @@ const TECH_TREE_SWIMLANES = {
     { id: 'eur_af_atk',  label: '공군 공격', icon: '✈', service: 'AIR',  rowStart: 2, rowEnd: 2, color: '#fb923c' },
     { id: 'eur_nav',     label: '해군 함재', icon: '⚓', service: 'NAVY', rowStart: 3, rowEnd: 4, color: '#38e8ff' },
     { id: 'eur_saab',    label: '스웨덴 사브', icon: '✈', service: 'AIR',  rowStart: 5, rowEnd: 5, color: '#38bdf8' },
-    { id: 'eur_classic', label: '클래식 1·2G', icon: '★', service: 'AIR', rowStart: 6, rowEnd: 6, color: '#d6c28b' },
+    { id: 'eur_classic', label: '클래식 1·2G', icon: '★', service: 'AIR',  rowStart: 6, rowEnd: 6, color: '#d6c28b' },
   ],
   chn: [
     { id: 'chn_af_ftr',  label: '공군 전투',     icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f2b84b' },
     { id: 'chn_nav',     label: '해군 함재',     icon: '⚓', service: 'NAVY', rowStart: 1, rowEnd: 2, color: '#38e8ff' },
     { id: 'chn_af_atk',  label: '공군 공격·폭격', icon: '✈', service: 'AIR',  rowStart: 3, rowEnd: 4, color: '#fb923c' },
     { id: 'chn_classic', label: '클래식 1·2G',   icon: '★', service: 'AIR',  rowStart: 5, rowEnd: 5, color: '#d6c28b' },
+    { id: 'chn_heli',    label: '회전익 (헬기)', icon: '🚁', service: 'HELI', rowStart: 7, rowEnd: 7, color: '#4ade80' },
   ],
   jpn: [
     { id: 'jpn_af_ftr',  label: '방공 제공', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f472b6' },
@@ -164,6 +167,7 @@ const TECH_TREE_AIRCRAFT = {
   a7d:       { key: 'a7d',       nation: 'usa', gen: '3',   genIdx: 0, col: 0, row: 2, cost: 0,   prereq: [],                  starter: true, role: '3세대 공군 공격' },
   a10:       { key: 'a10',       nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 2, cost: 15,  prereq: ['a7d'],             role: '근접지원기' },
   f15e:      { key: 'f15e',      nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 2, cost: 45,  prereq: ['a10', 'f15'],      prereqMode: 'ANY', role: '4.5세대 전폭기' },
+  f117a:     { key: 'f117a',     nation: 'usa', gen: '4',   genIdx: 1, col: 1, row: 3, cost: 32,  prereq: ['a7d'],             role: '4세대 스텔스 침투기' },
   ac130:     { key: 'ac130',     nation: 'usa', gen: '4',   genIdx: 1, col: 2, row: 3, cost: 35,  prereq: ['a10'],             role: '중무장 건쉽' },
   b1b:       { key: 'b1b',       nation: 'usa', gen: '4',   genIdx: 1, col: 2, row: 4, cost: 55,  prereq: ['a10'],             role: '전략폭격기' },
   b2a:       { key: 'b2a',       nation: 'usa', gen: '5',   genIdx: 3, col: 3, row: 4, cost: 90,  prereq: ['b1b'],             role: '5세대 전익 스텔스폭격' },
@@ -322,6 +326,14 @@ const TECH_TREE_AIRCRAFT = {
   mig25rb:      { key: 'mig25rb',      nation: 'rus', gen: '4', genIdx: 1, col: 1, row: 6, cost: 26, prereq: ['mig21'],   isRecon: true, role: '요격 겸용 초고속 정찰 (M3.0+)' },
   tornado_gr4a: { key: 'tornado_gr4a', nation: 'eur', gen: '4', genIdx: 1, col: 1, row: 7, cost: 24, prereq: ['tornado'], isRecon: true, role: '초저공 TFR 전술정찰' },
   j8fr:         { key: 'j8fr',         nation: 'chn', gen: '4', genIdx: 1, col: 1, row: 6, cost: 22, prereq: ['j7e'],     isRecon: true, role: '전투 겸용 전술정찰' },
+
+  // ★ 진영별 공격헬기 · 수송헬기 6종 (회전익 전용 물리 · 공방전 합동 전술 특화)
+  uh60m:        { key: 'uh60m',        nation: 'usa', gen: '4',   genIdx: 1, col: 0, row: 10, cost: 0,  prereq: [],           starter: true, isHeli: true, role: '전술 수송·공병 헬기' },
+  ah64e:        { key: 'ah64e',        nation: 'usa', gen: '4.5', genIdx: 2, col: 1, row: 10, cost: 26, prereq: ['uh60m'],    isHeli: true, role: '롱보우 공격헬기' },
+  mi8amtsh:     { key: 'mi8amtsh',     nation: 'rus', gen: '4',   genIdx: 1, col: 0, row: 7,  cost: 0,  prereq: [],           starter: true, isHeli: true, role: '전술 수송·공병 헬기' },
+  ka52:         { key: 'ka52',         nation: 'rus', gen: '4.5', genIdx: 2, col: 1, row: 7,  cost: 26, prereq: ['mi8amtsh'], isHeli: true, role: '동축반전 공격헬기' },
+  z20:          { key: 'z20',          nation: 'chn', gen: '4',   genIdx: 1, col: 0, row: 7,  cost: 0,  prereq: [],           starter: true, isHeli: true, role: '전술 수송·공병 헬기' },
+  z10me:        { key: 'z10me',        nation: 'chn', gen: '4.5', genIdx: 2, col: 1, row: 7,  cost: 26, prereq: ['z20'],      isHeli: true, role: 'MMW 레이더 공격헬기' },
 };
 
 // 특수목적기(전자전기·핵타격기·극초음속 타격기 등)는 원형기(baseAc)의 세대를 자동 상속
@@ -346,6 +358,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'us_aim120d',  sharedKey: 'aim120d', name: 'AIM-120D AMRAAM',      cat: 'AAM',  cost: 30, grants: ['us_aim120c'], desc: '장거리 양방향 데이터링크 최신형 AMRAAM' },
     { id: 'us_aim174',                         name: 'AIM-174B Gunslinger',  cat: 'AAM',  cost: 34, grants: ['us_aim120c'], desc: 'F/A-18E 전용 SM-6 공중발사 200km+ 초장거리 AESA 고고도 요격 미사일' },
     { id: 'us_aim260',                         name: 'AIM-260 JATM',         cat: 'AAM',  cost: 40, grants: ['us_aim120d', 'us_aim120c'], desc: 'F-47 차세대 이중펄스 초장거리 공대공 미사일' },
+    { id: 'us_gbu27',    sharedKey: 'gbu27',   name: 'GBU-27 Paveway III',   cat: 'A2G',  cost: 12, desc: 'F-117A 내부 무장창 전용 2,000lb 레이저 유도 관통 폭탄' },
     { id: 'us_jdam',     sharedKey: 'jdam',    name: 'GBU-31 / 32 JDAM',     cat: 'A2G',  cost: 15, desc: 'GPS/INS 정밀유도폭탄 패키지' },
     { id: 'us_jsow',     sharedKey: 'jsow',    name: 'AGM-154C JSOW',        cat: 'A2G',  cost: 22, desc: '64km급 저피탐 스텔스 활공 유도탄' },
     { id: 'us_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: '소구경 다표적 활공폭탄(M키 좌표 지정)' },
@@ -355,6 +368,8 @@ const TECH_TREE_WEAPONS = {
     { id: 'us_cbu58',    sharedKey: 'cbu58',   name: 'CBU-58B 고고도 광역 집속탄', cat: 'BOMB', cost: 22, desc: '1,550m 상공 개방 · 650발 BLU-63/B 자탄 반경 580m 융단 폭격' },
     { id: 'us_mop',                            name: 'GBU-57A/B MOP',        cat: 'SPEC', cost: 35, desc: 'B-2A 전용 30,000lb(13.6톤) 초대형 GPS 관통 벙커버스터 (최대 2발)' },
     { id: 'us_nuke',                           name: 'B61-12 / B61-13',      cat: 'SPEC', cost: 45, desc: 'F-35C(Nuke) 전용 정밀 전술핵 활공폭탄' },
+    { id: 'us_stinger',                        name: 'AIM-92 Stinger ATAS',  cat: 'AAM',  cost: 8,  desc: 'AH-64E·헬기용 2파장 IR/UV 단거리 자위 공대공 미사일' },
+    { id: 'us_hellfire',                       name: 'AGM-114L/R Hellfire',  cat: 'A2G',  cost: 14, desc: 'AH-64E·UH-60M 전용 레이저/밀리미터파 정밀 대전차 미사일' },
   ],
   rus: [
     { id: 'ru_r60m',                           name: 'R-60M (아피드)',        cat: 'AAM',  cost: 0,  starter: true, desc: '기본 3세대 단거리 열추적 미사일 (MiG-21bis / Su-24M)' },
@@ -373,6 +388,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'ru_cruise',                         name: 'Kh-59 / Kh-69 순항',    cat: 'A2G',  cost: 30, desc: '장거리 저피탐 지형추적 공대지 순항미사일' },
     { id: 'ru_kh101',                          name: 'Kh-101 전략 스텔스 순항', cat: 'SPEC', cost: 36, desc: 'PAK DA 전용 초저피탐·초저공 장거리 전략 순항미사일 (방공 회피 최상)' },
     { id: 'ru_kinzhal',                        name: 'Kh-47M2 킨잘',          cat: 'SPEC', cost: 40, desc: 'MiG-31K / Tu-22M3 극초음속 탄도미사일' },
+    { id: 'ru_igla_s',                         name: '9K338 Igla-S',          cat: 'AAM',  cost: 8,  desc: 'Ka-52·Mi-8AMTSh 전용 2파장 IR/UV 단거리 자위 미사일' },
   ],
   rok: [
     { id: 'kr_aim9m',    sharedKey: 'aim9m',   name: 'AIM-9M',               cat: 'AAM',  cost: 0,  starter: true, desc: '기본 단거리 열추적 미사일' },
@@ -424,6 +440,8 @@ const TECH_TREE_WEAPONS = {
     { id: 'cn_yj21',                           name: 'YJ-21 극초음속 대함탄도', cat: 'SPEC', cost: 38, desc: 'H-20·H-6K 전용 마하 8+ 공중발사 극초음속 대함 탄도미사일' },
     { id: 'cn_cm400akg',                       name: 'CM-400AKG (GMTI)',      cat: 'A2G',  cost: 28, desc: 'GMTI 공대지 레이더 락온 필수 · 마하 4.0 초음속 정밀 공대지·대함 타격 미사일' },
     { id: 'cn_cluster',  sharedKey: 'rbk500ao',name: 'RBK-500 / AO-2.5RT 집속탄', cat: 'BOMB', cost: 22, desc: '저고도 집중 및 1,650m 고고도 초광역 파편 집속탄' },
+    { id: 'cn_ty90',                           name: 'TY-90 (천연-90)',        cat: 'AAM',  cost: 10, desc: 'Z-10ME·Z-20 헬기 공중전 전용 설계 2파장 IRCCM 단거리 AAM' },
+    { id: 'cn_akd10',                          name: 'AKD-10 (청전-7)',        cat: 'A2G',  cost: 14, desc: 'Z-10ME·Z-20 전용 레이저 유도 탠덤 탄두 정밀 대전차 미사일' },
   ],
   jpn: [
     { id: 'jp_aim9m',    sharedKey: 'aim9m',   name: 'AIM-9L/M Sidewinder',  cat: 'AAM',  cost: 0,  starter: true, desc: '기본 단거리 열추적 미사일 (F-4EJ Kai / F-1)' },
@@ -1036,7 +1054,9 @@ function resolveTreeLoadout(ac, L) {
     // IR (Slot 1)
     if ((out.aim9 || 0) > 0) {
       const req9 = out.aim9Type || 'aim9';
-      if (req9 !== 'aim9m' && !hasW('us_aim9x')) {
+      if (req9 === 'stinger') {
+        if (!hasW('us_stinger')) { out.aim9 = 0; delete out.aim9Type; notes.push('AIM-92 Stinger 미해금'); }
+      } else if (req9 !== 'aim9m' && !hasW('us_aim9x')) {
         out.aim9Type = 'aim9m';
         notes.push('AIM-9X → AIM-9M');
       }
@@ -1078,7 +1098,10 @@ function resolveTreeLoadout(ac, L) {
     if ((out.aim7 || 0) > 0 && !out.aim7Type) {
       if (hasW('us_aim7p')) out.aim7Type = 'aim7p';
     }
-    // JDAM / JSOW / SDB / Cluster / Standoff / Nuke
+    // Paveway III / JDAM / JSOW / SDB / Cluster / Standoff / Nuke
+    if ((out.gbu27 || 0) > 0 && !hasW('us_gbu27')) {
+      const c = out.gbu27; out.gbu27 = 0; ensureFallbackBomb('mk84', c, 'GBU-27 → Mk 84');
+    }
     if ((out.gbu31 || 0) > 0 && !hasW('us_jdam')) {
       const c = out.gbu31; out.gbu31 = 0; ensureFallbackBomb('mk84', c, 'GBU-31 → Mk 84');
     }
@@ -1113,6 +1136,11 @@ function resolveTreeLoadout(ac, L) {
         ensureFallbackBomb('mk84', Math.min(4, c), 'ARM → Mk 84');
       }
     }
+    if (out.agmKind === 'hellfire' && (out.agm || 0) > 0 && !hasW('us_hellfire')) {
+      out.agm = 0; delete out.agmKind;
+      out.rockets = (out.rockets || 0) + 19; out.rocketKind = out.rocketKind || 'hydra70';
+      notes.push('Hellfire → Hydra-70');
+    }
     if ((out.nuke || 0) > 0 && !hasW('us_nuke')) {
       out.nuke = 0;
       ensureFallbackBomb('mk84', 4, 'B-61 → Mk 84');
@@ -1123,7 +1151,9 @@ function resolveTreeLoadout(ac, L) {
   else if (nation === 'rus') {
     if ((out.aim9 || 0) > 0) {
       const req9 = out.aim9Type || ((ac.ammoNames && ac.ammoNames.aim9 === 'R-74') ? 'r74' : (ac.ammoNames && ac.ammoNames.aim9 === 'R-60M') ? 'r60m' : 'r73');
-      if (req9 === 'r60m') {
+      if (req9 === 'igla_s') {
+        if (!hasW('ru_igla_s')) { out.aim9 = 0; delete out.aim9Type; notes.push('9K338 Igla-S 미해금'); }
+      } else if (req9 === 'r60m') {
         out.aim9Type = 'r60m';
       } else if (req9 === 'r74' || req9 === 'r74m') {
         if (!hasW('ru_r74m')) {
@@ -1172,7 +1202,12 @@ function resolveTreeLoadout(ac, L) {
         if (f === 'kh31p' && isGen3StarterArm(out.armKind)) continue;
         if ((out[f] || 0) > 0) {
           const c = out[f]; out[f] = 0;
-          ensureFallbackBomb('fab1500', Math.min(4, Math.ceil(c / 2)), `${f.toUpperCase()} → FAB-1500`);
+          if (ac.isHeli) {
+            out.rockets = (out.rockets || 0) + 20; out.rocketKind = out.rocketKind || 's8kom';
+            notes.push(`${f.toUpperCase()} → S-8KOM`);
+          } else {
+            ensureFallbackBomb('fab1500', Math.min(4, Math.ceil(c / 2)), `${f.toUpperCase()} → FAB-1500`);
+          }
         }
       }
     }
@@ -1368,10 +1403,17 @@ function resolveTreeLoadout(ac, L) {
   else if (nation === 'chn') {
     if ((out.aim9 || 0) > 0) {
       const req9 = out.aim9Type || 'pl5e';
-      if (req9 === 'pl10' && !hasW('cn_pl10')) {
+      if (req9 === 'ty90') {
+        if (!hasW('cn_ty90')) { out.aim9 = 0; delete out.aim9Type; notes.push('TY-90 미해금'); }
+      } else if (req9 === 'pl10' && !hasW('cn_pl10')) {
         out.aim9Type = 'pl5e';
         notes.push('PL-10 → PL-5E II');
       }
+    }
+    if (out.agmKind === 'akd10' && (out.agm || 0) > 0 && !hasW('cn_akd10')) {
+      out.agm = 0; delete out.agmKind;
+      out.rockets = (out.rockets || 0) + 14; out.rocketKind = out.rocketKind || 'type90';
+      notes.push('AKD-10 → Type 90-1');
     }
     if ((out.aim120 || 0) > 0) {
       const irFallback = hasW('cn_pl10') ? 'pl10' : 'pl5e';
@@ -3358,6 +3400,15 @@ const WING_PLANFORM_TYPES = {
     pros: '최저 초음속 항력(-22%) · 광대역 무미익 스텔스 · 슈퍼크루즈 최적',
     cons: '순수 공력 고받음각 항력(+14%) — 디지털 FBW·TVC 의존도 높음',
   },
+  STEALTH_DELTA: {
+    id: 'STEALTH_DELTA',
+    name: '다면체 스텔스 델타익',
+    short: '스텔스 델타',
+    badge: 'F-DELTA',
+    color: '#64748b',
+    pros: '극단적 레이더 산란(다면체 패싯 67.5°) · 아음속 저고도 안정 침투',
+    cons: '마하 0.92+ 천음속 항력 급증 · 고받음각 에너지 손실 및 선회 한계',
+  },
   CANARD_DELTA: {
     id: 'CANARD_DELTA',
     name: '카나드 델타익',
@@ -3465,6 +3516,15 @@ const WING_PLANFORM_TYPES = {
     color: '#c084fc',
     pros: '유도항력 -16% · 조파항력 -14% · 실속 +4° · 전 영역 하이브리드 공력',
     cons: '마하 2.2+ 초고속 대G 기동 시 미세 공탄성 진동',
+  },
+  ROTORCRAFT: {
+    id: 'ROTORCRAFT',
+    name: '회전익 (메인 로터)',
+    short: '회전익 (HELI)',
+    badge: 'ROTOR',
+    color: '#4ade80',
+    pros: '제자리 호버링·전후좌우 360° 스트레이핑·지면효과(IGE)·초저공 도플러 클러터 은폐',
+    cons: '최고속도 ~300km/h 제한 · 고속 고정익 BVR 추격 불가 · 급강하 와류링(VRS) 주의',
   },
 };
 
@@ -3675,6 +3735,17 @@ function evalWingPlanformAero(acKey, mach, aoaDeg, sweepDeg, acObj) {
       out.waveDragMul = 0.78;
       out.pitchMul = 1.05;
       out.rollMul = 1.04;
+      break;
+    }
+    case 'STEALTH_DELTA': {
+      // 다면체 스텔스 델타 (F-117A): 67.5° 급후퇴 다면체, 아음속 침투 안정, 마하 0.92+ 천음속 항력벽
+      out.stallBonusDeg = 0.5;
+      out.liftMul = 0.94;
+      out.inducedDragMul = 1.12 + hiAoa * 0.22;
+      out.waveDragMul = M > 0.90 ? 1.48 : 0.98;
+      if (M > 0.92) out.extraCd = Math.min(0.042, (M - 0.92) * 0.18);
+      out.pitchMul = 0.88;
+      out.rollMul = 0.90;
       break;
     }
     case 'CANARD_DELTA': {
@@ -6779,12 +6850,210 @@ loadoutsOf = function(ac, mission) {
     if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE[rk] = rm.wing;
     if (typeof RADAR_PROFILE !== 'undefined') RADAR_PROFILE[rk] = rm.r;
     if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK[rk] = rm.dl;
-    if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS[rk] = { cat: 'SPECIAL', sub: '전술·전략 정찰기' };
+    if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS[rk] = { cat: 'RECON', sub: '전술·전략 정찰기' };
     if (typeof NO_HMD_AIRCRAFT !== 'undefined') NO_HMD_AIRCRAFT.add(rk);
     if (typeof ACE_PLAYABLE !== 'undefined') ACE_PLAYABLE[rk] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
   }
   if (typeof TFR_SPEC !== 'undefined' && Array.isArray(TFR_SPEC.capableAc) && !TFR_SPEC.capableAc.includes('tornado_gr4a')) {
     TFR_SPEC.capableAc.push('tornado_gr4a');
+  }
+
+  // ── ★ F-117A Nighthawk (4세대 스텔스 야간 침투 타격기 · PENETRATOR) 등록 ──
+  AIRCRAFT.f117a = {
+    key: 'f117a',
+    name: 'F-117A Nighthawk',
+    desc: '스텔스 야간 침투 타격기 / GE F404-F1D2 x2(비AB · M0.92) · 내부 무장창 GBU-27 x2 · 레이더/기총/AAM 없음 · FLIR/DLIR 광학 조준',
+    emptyLb: 29500,
+    fuelLb: 18000,
+    wetN: 21600 * LBF,
+    dryN: 21600 * LBF,
+    burnDry: 3.1,
+    abMul: 1.0,
+    noAb: true,
+    supercruise: false,
+    S: 73.0,
+    cd0: 0.0235,
+    k: 0.115,
+    clA: 3.3,
+    clMax: 1.18,
+    aStall: 16,
+    maxAoA: 19,
+    pr: 42 * D2R,
+    rr: 118 * D2R,
+    yr: 22 * D2R,
+    fcsG: 6.0,
+    structG: 8.0,
+    hp: 155,
+    gun: 0,
+    gunName: '기총 미탑재 (스텔스 전용)',
+    gunRate: 0,
+    gunDmg: 0,
+    stealthLock: 4200,
+    noRadar: true,
+    hasIrst: true,
+    hasTgp: true,
+    tgpName: 'FLIR/DLIR 적외선·레이저 표적 지시기',
+    cm: 60,
+    ammoNames: { gbu27: 'GBU-27 Paveway III', gbu31: 'GBU-31 JDAM' },
+    loadouts: [
+      { aim9: 0, aim120: 0, aim7: 0, gbu27: 2 },
+      { aim9: 0, aim120: 0, aim7: 0, gbu31: 2 },
+    ],
+    loadouts2: [
+      { aim9: 0, aim120: 0, aim7: 0, gbu27: 2 },
+      { aim9: 0, aim120: 0, aim7: 0, gbu31: 2 },
+    ],
+    loadouts3: [
+      { aim9: 0, aim120: 0, aim7: 0, gbu27: 2 },
+      { aim9: 0, aim120: 0, aim7: 0, gbu31: 2 },
+    ],
+    loadouts4: [
+      { aim9: 0, aim120: 0, aim7: 0, gbu27: 2 },
+      { aim9: 0, aim120: 0, aim7: 0, gbu31: 2 },
+    ],
+  };
+  if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE.f117a = 'STEALTH_DELTA';
+  if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK.f117a = 'NONE';
+  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.f117a = { cat: 'PENETRATOR', sub: '스텔스 야간 침투 타격기' };
+  if (typeof NO_HMD_AIRCRAFT !== 'undefined') NO_HMD_AIRCRAFT.add('f117a');
+  if (typeof ACE_PLAYABLE !== 'undefined') ACE_PLAYABLE.f117a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+
+  // ── ★ 진영별 공격헬기 · 수송헬기 6종 등록 (전용 헬기 물리 엔진 isHeli: true) ──
+  AIRCRAFT.ah64e = {
+    key: 'ah64e', name: 'AH-64E Apache Guardian',
+    desc: '미 육군 롱보우 공격헬기 / T700-701D 쌍발 · AGM-114 Hellfire · M230 30mm · 버디 레이징',
+    isHeli: true, isAttackHeli: true,
+    emptyLb: 11387, fuelLb: 2540,
+    wetN: 29500 * LBF, dryN: 24800 * LBF,
+    burnDry: 0.42, abMul: 1.0, noAb: true, supercruise: false,
+    S: 42.0, cd0: 0.048, k: 0.14,
+    clA: 3.4, clMax: 1.4, aStall: 22 * D2R, maxAoA: 26 * D2R, fcsAoA: 24 * D2R,
+    pr: 52 * D2R, rr: 84 * D2R, yr: 95 * D2R,
+    fcsG: 3.5, structG: 4.5, hp: 235,
+    gun: 1200, gunName: 'M230 30mm Chain Gun', gunRate: 10.4, gunDmg: 30,
+    noRadar: false, hasGmti: true, hasIrst: true, hasTgp: true,
+    tgpName: 'M-TADS/PNVS (Arrowhead)', dircm: true, cm: 90,
+    rotorSpec: { maxLiftN: 132000, maxSpeedMs: 84, cruiseSpeedMs: 74, hoverThrottle: 0.50, maxPitchDeg: 44, maxRollDeg: 54, yawRateDeg: 95, coaxial: false, blades: 4, rotorRadiusM: 7.32, etlSpeedMs: 11, vrsSinkMs: -6.5, autoHoverDamp: 3.4 },
+    ammoNames: { aim9: 'AIM-92 Stinger', agm: 'AGM-114L/R Hellfire' },
+    loadouts:  [{ aim9: 4, aim9Type: 'stinger', aim120: 0, aim7: 0, agm: 8, agmKind: 'hellfire', rockets: 38, rocketKind: 'hydra70' }],
+    loadouts2: [{ aim9: 4, aim9Type: 'stinger', aim120: 0, aim7: 0, agm: 12, agmKind: 'hellfire', rockets: 19, rocketKind: 'hydra70' }],
+    loadouts3: [{ aim9: 4, aim9Type: 'stinger', aim120: 0, aim7: 0, agm: 8, agmKind: 'hellfire', rockets: 38, rocketKind: 'hydra70' }],
+    loadouts4: [{ aim9: 4, aim9Type: 'stinger', aim120: 0, aim7: 0, agm: 12, agmKind: 'hellfire', rockets: 19, rocketKind: 'hydra70' }],
+  };
+
+  AIRCRAFT.uh60m = {
+    key: 'uh60m', name: 'UH-60M Black Hawk',
+    desc: '미 육군 전술 수송·공병 헬기 / 활주로 2.5배 긴급복구 · FARP 야전보급 · EW 비콘 전개',
+    isHeli: true, isTransportHeli: true,
+    emptyLb: 10624, fuelLb: 2450,
+    wetN: 28000 * LBF, dryN: 24000 * LBF,
+    burnDry: 0.40, abMul: 1.0, noAb: true, supercruise: false,
+    S: 44.0, cd0: 0.052, k: 0.14,
+    clA: 3.2, clMax: 1.35, aStall: 22 * D2R, maxAoA: 25 * D2R, fcsAoA: 22 * D2R,
+    pr: 44 * D2R, rr: 68 * D2R, yr: 80 * D2R,
+    fcsG: 3.0, structG: 4.0, hp: 260,
+    gun: 3000, gunName: 'M134D 7.62mm Minigun x2', gunRate: 30, gunDmg: 8,
+    noRadar: true, hasIrst: false, hasTgp: false, dircm: true, cm: 120,
+    rotorSpec: { maxLiftN: 126000, maxSpeedMs: 82, cruiseSpeedMs: 72, hoverThrottle: 0.50, maxPitchDeg: 38, maxRollDeg: 48, yawRateDeg: 80, coaxial: false, blades: 4, rotorRadiusM: 8.18, etlSpeedMs: 11, vrsSinkMs: -6.2, autoHoverDamp: 3.6 },
+    ammoNames: { agm: 'AGM-114L/R Hellfire' },
+    loadouts:  [{ aim9: 0, aim120: 0, aim7: 0, rockets: 38, rocketKind: 'hydra70' }],
+    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, rockets: 38, rocketKind: 'hydra70', agm: 4, agmKind: 'hellfire' }],
+    loadouts3: [{ aim9: 0, aim120: 0, aim7: 0, rockets: 38, rocketKind: 'hydra70' }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, rockets: 38, rocketKind: 'hydra70', agm: 4, agmKind: 'hellfire' }],
+  };
+
+  AIRCRAFT.ka52 = {
+    key: 'ka52', name: 'Ka-52 Alligator',
+    desc: '러시아 동축반전 공격헬기 / VK-2500 쌍발 · 9K121 Vikhr-1 x12 · 2A42 30mm · L370 Vitebsk DIRCM',
+    isHeli: true, isAttackHeli: true,
+    emptyLb: 16975, fuelLb: 3280,
+    wetN: 36500 * LBF, dryN: 31500 * LBF,
+    burnDry: 0.48, abMul: 1.0, noAb: true, supercruise: false,
+    S: 46.0, cd0: 0.046, k: 0.14,
+    clA: 3.5, clMax: 1.45, aStall: 22 * D2R, maxAoA: 26 * D2R, fcsAoA: 24 * D2R,
+    pr: 56 * D2R, rr: 92 * D2R, yr: 110 * D2R,
+    fcsG: 3.6, structG: 4.6, hp: 255,
+    gun: 460, gunName: '2A42 30mm Autocannon', gunRate: 9.2, gunDmg: 34,
+    noRadar: false, hasGmti: true, hasIrst: true, hasTgp: true,
+    tgpName: 'GOES-451 광학·레이저 조준기', dircm: true, cm: 128,
+    rotorSpec: { maxLiftN: 162000, maxSpeedMs: 86, cruiseSpeedMs: 75, hoverThrottle: 0.50, maxPitchDeg: 46, maxRollDeg: 58, yawRateDeg: 110, coaxial: true, blades: 3, rotorRadiusM: 7.25, etlSpeedMs: 11, vrsSinkMs: -6.8, autoHoverDamp: 3.5 },
+    ammoNames: { aim9: '9K338 Igla-S', vikhr: '9K121 Vikhr-1' },
+    loadouts:  [{ aim9: 4, aim9Type: 'igla_s', aim120: 0, aim7: 0, vikhr: 12, rockets: 40, rocketKind: 's8kom' }],
+    loadouts2: [{ aim9: 4, aim9Type: 'igla_s', aim120: 0, aim7: 0, vikhr: 12, rockets: 40, rocketKind: 's8kom' }],
+    loadouts3: [{ aim9: 4, aim9Type: 'igla_s', aim120: 0, aim7: 0, vikhr: 12, rockets: 40, rocketKind: 's8kom' }],
+    loadouts4: [{ aim9: 4, aim9Type: 'igla_s', aim120: 0, aim7: 0, vikhr: 12, rockets: 40, rocketKind: 's8kom' }],
+  };
+
+  AIRCRAFT.mi8amtsh = {
+    key: 'mi8amtsh', name: 'Mi-8AMTSh Terminator',
+    desc: '러시아 무장 수송·공병 헬기 / 활주로 2.5배 긴급복구 · FARP 야전보급 · S-8KOM & Igla-S 자위',
+    isHeli: true, isTransportHeli: true,
+    emptyLb: 16200, fuelLb: 4100,
+    wetN: 37500 * LBF, dryN: 32500 * LBF,
+    burnDry: 0.52, abMul: 1.0, noAb: true, supercruise: false,
+    S: 54.0, cd0: 0.056, k: 0.15,
+    clA: 3.1, clMax: 1.32, aStall: 22 * D2R, maxAoA: 24 * D2R, fcsAoA: 22 * D2R,
+    pr: 40 * D2R, rr: 62 * D2R, yr: 72 * D2R,
+    fcsG: 2.8, structG: 3.8, hp: 295,
+    gun: 500, gunName: 'UPK-23-250 23mm Pod x2', gunRate: 18, gunDmg: 16,
+    noRadar: true, hasIrst: false, hasTgp: false, dircm: true, cm: 128,
+    rotorSpec: { maxLiftN: 168000, maxSpeedMs: 74, cruiseSpeedMs: 65, hoverThrottle: 0.50, maxPitchDeg: 34, maxRollDeg: 44, yawRateDeg: 72, coaxial: false, blades: 5, rotorRadiusM: 10.65, etlSpeedMs: 10.5, vrsSinkMs: -5.8, autoHoverDamp: 3.5 },
+    ammoNames: { aim9: '9K338 Igla-S', vikhr: '9K121 Vikhr-1' },
+    loadouts:  [{ aim9: 4, aim9Type: 'igla_s', aim120: 0, aim7: 0, rockets: 40, rocketKind: 's8kom' }],
+    loadouts2: [{ aim9: 4, aim9Type: 'igla_s', aim120: 0, aim7: 0, rockets: 40, rocketKind: 's8kom', vikhr: 4 }],
+    loadouts3: [{ aim9: 4, aim9Type: 'igla_s', aim120: 0, aim7: 0, rockets: 40, rocketKind: 's8kom' }],
+    loadouts4: [{ aim9: 4, aim9Type: 'igla_s', aim120: 0, aim7: 0, rockets: 40, rocketKind: 's8kom', vikhr: 4 }],
+  };
+
+  AIRCRAFT.z10me = {
+    key: 'z10me', name: 'Z-10ME',
+    desc: '중국 최신 개량 공격헬기 / 마스트 MMW 레이더 · AKD-10 · TY-90 헬기 공중전 AAM · PX-10A 23mm',
+    isHeli: true, isAttackHeli: true,
+    emptyLb: 11240, fuelLb: 2420,
+    wetN: 28500 * LBF, dryN: 24200 * LBF,
+    burnDry: 0.41, abMul: 1.0, noAb: true, supercruise: false,
+    S: 40.0, cd0: 0.046, k: 0.14,
+    clA: 3.4, clMax: 1.42, aStall: 22 * D2R, maxAoA: 26 * D2R, fcsAoA: 24 * D2R,
+    pr: 54 * D2R, rr: 88 * D2R, yr: 98 * D2R,
+    fcsG: 3.5, structG: 4.5, hp: 225,
+    gun: 500, gunName: 'PX-10A 23mm Chin Cannon', gunRate: 11, gunDmg: 24,
+    noRadar: false, hasGmti: true, hasIrst: true, hasTgp: true,
+    tgpName: 'YH-96 광학·레이저 조준 포드', dircm: true, cm: 96,
+    rotorSpec: { maxLiftN: 128000, maxSpeedMs: 85, cruiseSpeedMs: 75, hoverThrottle: 0.50, maxPitchDeg: 45, maxRollDeg: 56, yawRateDeg: 98, coaxial: false, blades: 5, rotorRadiusM: 6.50, etlSpeedMs: 11, vrsSinkMs: -6.5, autoHoverDamp: 3.5 },
+    ammoNames: { aim9: 'TY-90', agm: 'AKD-10' },
+    loadouts:  [{ aim9: 4, aim9Type: 'ty90', aim120: 0, aim7: 0, agm: 8, agmKind: 'akd10', rockets: 14, rocketKind: 'type90' }],
+    loadouts2: [{ aim9: 4, aim9Type: 'ty90', aim120: 0, aim7: 0, agm: 8, agmKind: 'akd10', rockets: 14, rocketKind: 'type90' }],
+    loadouts3: [{ aim9: 4, aim9Type: 'ty90', aim120: 0, aim7: 0, agm: 8, agmKind: 'akd10', rockets: 14, rocketKind: 'type90' }],
+    loadouts4: [{ aim9: 4, aim9Type: 'ty90', aim120: 0, aim7: 0, agm: 8, agmKind: 'akd10', rockets: 14, rocketKind: 'type90' }],
+  };
+
+  AIRCRAFT.z20 = {
+    key: 'z20', name: 'Z-20',
+    desc: '중국 다목적 전술 수송·공병 헬기 / 5엽 로터 · 활주로 2.5배 긴급복구 · FARP 야전보급 · EW 비콘',
+    isHeli: true, isTransportHeli: true,
+    emptyLb: 11020, fuelLb: 2540,
+    wetN: 29200 * LBF, dryN: 25000 * LBF,
+    burnDry: 0.41, abMul: 1.0, noAb: true, supercruise: false,
+    S: 44.0, cd0: 0.051, k: 0.14,
+    clA: 3.2, clMax: 1.35, aStall: 22 * D2R, maxAoA: 25 * D2R, fcsAoA: 22 * D2R,
+    pr: 45 * D2R, rr: 70 * D2R, yr: 82 * D2R,
+    fcsG: 3.0, structG: 4.0, hp: 265,
+    gun: 3000, gunName: 'CS/LM12 7.62mm Gatling x2', gunRate: 28, gunDmg: 8,
+    noRadar: true, hasIrst: false, hasTgp: false, dircm: true, cm: 120,
+    rotorSpec: { maxLiftN: 130000, maxSpeedMs: 82, cruiseSpeedMs: 72, hoverThrottle: 0.50, maxPitchDeg: 38, maxRollDeg: 48, yawRateDeg: 82, coaxial: false, blades: 5, rotorRadiusM: 8.10, etlSpeedMs: 11, vrsSinkMs: -6.2, autoHoverDamp: 3.6 },
+    ammoNames: { aim9: 'TY-90', agm: 'AKD-10' },
+    loadouts:  [{ aim9: 2, aim9Type: 'ty90', aim120: 0, aim7: 0, rockets: 14, rocketKind: 'type90' }],
+    loadouts2: [{ aim9: 2, aim9Type: 'ty90', aim120: 0, aim7: 0, rockets: 14, rocketKind: 'type90', agm: 4, agmKind: 'akd10' }],
+    loadouts3: [{ aim9: 2, aim9Type: 'ty90', aim120: 0, aim7: 0, rockets: 14, rocketKind: 'type90' }],
+    loadouts4: [{ aim9: 2, aim9Type: 'ty90', aim120: 0, aim7: 0, rockets: 14, rocketKind: 'type90', agm: 4, agmKind: 'akd10' }],
+  };
+
+  const _heliWingKeys = ['ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20'];
+  const _heliDlMap = { ah64e: 'LINK16', uh60m: 'LINK16', ka52: 'TKS2', mi8amtsh: 'TKS2', z10me: 'JIDS', z20: 'JIDS' };
+  for (const hk of _heliWingKeys) {
+    if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE[hk] = 'ROTORCRAFT';
+    if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK[hk] = _heliDlMap[hk];
+    if (typeof ACE_PLAYABLE !== 'undefined') ACE_PLAYABLE[hk] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
   }
 })();
 

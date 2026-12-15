@@ -45,6 +45,7 @@ function getSlotWeaponEntries(P, slot) {
       if (gKeys.length > 1) {
         const gNames = {
           sdb: (typeof SDB !== 'undefined' && SDB.name) || 'GBU-39 SDB',
+          gbu27: (typeof GBU27 !== 'undefined' && GBU27.name) || 'GBU-27 Paveway III',
           gbu31: (typeof GBU31 !== 'undefined' && GBU31.name) || 'GBU-31 JDAM',
           gbu32: (typeof GBU32 !== 'undefined' && GBU32.name) || 'GBU-32 JDAM',
           aasm: (typeof AASM !== 'undefined' && AASM.name) || 'AASM Hammer',
@@ -613,33 +614,47 @@ function stepWorld(W, inp) {
       if (W.mpFocusCam.t <= 0) W.mpFocusCam = null;
     }
     const acKey = String((P.ac && P.ac.key) || W.aircraft || 'f16').toLowerCase();
-    const acCls = (typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[acKey]) || 'MULTIROLE';
+    const acRoleObj = (typeof getAircraftRoleClass === 'function') ? getAircraftRoleClass(acKey) : null;
+    const acCls = (acRoleObj && acRoleObj.id)
+      || ((typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[acKey] && AIRCRAFT_CLASS[acKey].cat) || (typeof AIRCRAFT_CLASS !== 'undefined' && typeof AIRCRAFT_CLASS[acKey] === 'string' ? AIRCRAFT_CLASS[acKey] : 'MULTIROLE'));
     const isAwacsRole = !!(W.mpIsAwacs || P.isAwacsPlayer || P.isAwacs);
-    const isReconAc = !!(P.ac && P.ac.isRecon);
-    const reconCanDfm = !!(isReconAc && (acKey === 'tornado_gr4a' || acKey === 'j8fr'));
+    const isReconAc = !!(P.ac && P.ac.isRecon) || acCls === 'RECON';
+    const reconCanDfm = !!(isReconAc && (acKey === 'j8fr' || acKey === 'mig25rb'));
     const isNukeAc = acKey === 'f35c_nuke';
     const isLindwurmAc = acKey === 'bm335';
     const roleProf = isAwacsRole
-      ? { role: 'AWACS', airMul: 0.0, groundMul: 0.0, canDfm: false, canAsm: false, canCounter: false, strictDfmAsm: false, minAsmSpd: 99999 }
+      ? { role: 'AWACS', airMul: 0.0, groundMul: 0.0, adMul: 0.0, canDfm: false, canAsm: false, canCounter: false, strictDfmAsm: false, minAsmSpd: 99999 }
       : isReconAc
-        ? { role: 'RECON', airMul: reconCanDfm ? 0.95 : 0.85, groundMul: 0.50, canDfm: reconCanDfm, canAsm: false, canCounter: reconCanDfm, strictDfmAsm: false, minAsmSpd: 99999 }
+        ? { role: 'RECON', airMul: reconCanDfm ? 0.95 : 0.85, groundMul: 0.50, adMul: 0.50, canDfm: reconCanDfm, canAsm: false, canCounter: reconCanDfm, strictDfmAsm: false, minAsmSpd: 99999 }
       : isNukeAc
-      ? { role: 'MULTIROLE', airMul: 1.00, groundMul: 1.00, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: true, minAsmSpd: 305 }
+        ? { role: 'MULTIROLE', airMul: 1.00, groundMul: 1.00, adMul: 1.00, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: true, minAsmSpd: 305 }
       : isLindwurmAc
-        ? { role: 'LINDWURM', airMul: 0.25, groundMul: 2.20, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 205 }
-        : acCls === 'BOMBER'
-          ? { role: 'BOMBER', airMul: 0.50, groundMul: 1.80, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 225 }
-          : acCls === 'ATTACK'
-            ? { role: 'ATTACK', airMul: 0.80, groundMul: 1.20, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 245 }
-            : acCls === 'FIGHTER'
-              ? { role: 'FIGHTER', airMul: 1.20, groundMul: 0.80, canDfm: true, canAsm: false, canCounter: true, strictDfmAsm: false, minAsmSpd: 9999 }
-              : { role: acCls, airMul: 1.00, groundMul: 1.00, canDfm: true, canAsm: true, canCounter: true, strictDfmAsm: true, minAsmSpd: 305 };
+        ? { role: 'LINDWURM', airMul: 0.25, groundMul: 2.20, adMul: 2.20, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 205 }
+      : acCls === 'BOMBER'
+        ? { role: 'BOMBER', airMul: 0.50, groundMul: 1.80, adMul: 1.80, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 225 }
+      : acCls === 'ATTACK'
+        ? { role: 'ATTACK', airMul: 0.80, groundMul: 1.25, adMul: 1.25, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 235 }
+      : acCls === 'PENETRATOR'
+        ? { role: 'PENETRATOR', airMul: 0.75, groundMul: 1.30, adMul: 1.30, canDfm: false, canAsm: true, canPreStrikeBase: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 185 }
+      : acCls === 'SEAD_EW'
+        ? { role: 'SEAD_EW', airMul: 0.90, groundMul: 1.05, adMul: 1.60, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 255 }
+      : acCls === 'STRIKE'
+        ? { role: 'STRIKE', airMul: 0.95, groundMul: 1.35, adMul: 1.35, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 270 }
+      : acCls === 'INTERCEPTOR'
+        ? { role: 'INTERCEPTOR', airMul: 1.15, specialAirMul: 1.25, groundMul: 0.70, adMul: 0.70, canDfm: false, canAsm: false, canCounter: true, strictDfmAsm: false, minAsmSpd: 9999 }
+      : acCls === 'FIGHTER'
+        ? { role: 'FIGHTER', airMul: 1.20, groundMul: 0.80, adMul: 0.80, canDfm: true, canAsm: false, canCounter: true, strictDfmAsm: false, minAsmSpd: 9999 }
+      : acCls === 'SPECIAL'
+        ? { role: 'SPECIAL', airMul: 1.10, groundMul: 1.10, adMul: 1.10, canDfm: true, canAsm: true, canCounter: true, strictDfmAsm: true, minAsmSpd: 305 }
+      : { role: 'MULTIROLE', airMul: 1.00, groundMul: 1.00, adMul: 1.00, canDfm: true, canAsm: true, canCounter: true, strictDfmAsm: true, minAsmSpd: 305 };
     W.mpRoleProf = roleProf;
 
     const cq = W.mpMatch && W.mpMatch.conquest;
     const enemyTeam = W.mpTeam === 'BLUE' ? 'RED' : 'BLUE';
     const enemyBase = cq && cq.bases && cq.bases[enemyTeam];
     const targetUnlocked = !!(cq && enemyBase && (cq.isNaval ? ((cq.aliveEscorts && cq.aliveEscorts[enemyTeam]) === 0) : (cq.radarSite && cq.radarSite.owner === W.mpTeam)));
+    const distToEnemyBase = (P.alive && enemyBase && enemyBase.pos) ? V.dist(P.pos, enemyBase.pos) : Infinity;
+    const penetratorPreStrike = !!(roleProf.canPreStrikeBase && !targetUnlocked && enemyBase && distToEnemyBase <= 8000);
     if (targetUnlocked && !W._prevAsmTargetUnlocked) {
       W.mpAsmTurnSeq = (W.mpAsmTurnSeq || 0) + 1;
     }
@@ -713,13 +728,15 @@ function stepWorld(W, inp) {
     const speedOk = curSpd >= roleProf.minAsmSpd;
     const maxDx = roleProf.strictDfmAsm ? 980 : 1380;
     const maxAlt = roleProf.strictDfmAsm ? 1180 : 1480;
-    if (P.alive && targetUnlocked && asmEligible && enemyBase && enemyBase.pos) {
+    const canRunAsmNow = targetUnlocked || penetratorPreStrike;
+    if (P.alive && canRunAsmNow && asmEligible && enemyBase && enemyBase.pos) {
       const dzAlong = (P.pos[2] - enemyBase.pos[2]) * dirFromBase;
       const slalomCenterX = enemyBase.pos[0] + getAsmSlalomCenterX(dzAlong);
       const dx = Math.abs(P.pos[0] - slalomCenterX);
       const alt = P.pos[1];
       const headingOk = V.dot(P.f, [0, 0, -dirFromBase]) > 0.55;
-      if (dzAlong >= 300 && dzAlong <= 15200 && dx <= maxDx && alt >= 20 && alt <= maxAlt && headingOk) {
+      const maxCorridorZ = penetratorPreStrike ? 8000 : 15200;
+      if (dzAlong >= 300 && dzAlong <= maxCorridorZ && dx <= maxDx && alt >= 20 && alt <= maxAlt && headingOk) {
         inCorridorBox = true;
         if (speedOk) {
           asmActive = true;
@@ -809,8 +826,15 @@ function stepWorld(W, inp) {
       }
     }
     const asmDmgMul = asmActive ? (1.15 + Math.max(0, gatesPassed - 1) * 0.10) : 1.0;
+    const isStealthMultirole = !!(roleProf.role === 'MULTIROLE' && P.ac && P.ac.stealthLock > 0);
+    const isReconMarkedNow = !!(P.reconMarkedUntil && W.t < P.reconMarkedUntil);
+    const asmSilent = !!(asmActive && isStealthMultirole && !isReconMarkedNow);
+    const asmReconExposed = !!(asmActive && isStealthMultirole && isReconMarkedNow);
     W.mpAsmState = {
       active: asmActive,
+      silent: asmSilent,
+      reconExposed: asmReconExposed,
+      penetratorPreStrike,
       inCorridorBox,
       speedOk,
       curSpdKt: Math.round(curSpd * 1.94384),
@@ -818,7 +842,7 @@ function stepWorld(W, inp) {
       eligible: asmEligible,
       lockedOut: asmLockedOut,
       strict: !!roleProf.strictDfmAsm,
-      unlocked: targetUnlocked,
+      unlocked: targetUnlocked || penetratorPreStrike,
       targetPos: enemyBase ? enemyBase.pos : null,
       dirFromBase,
       progress: asmProgress,
@@ -943,7 +967,10 @@ function stepWorld(W, inp) {
         // Role-specific Counter Maneuver payoff:
         // - ATTACK: 30s DFM Immunity
         // - BOMBER / LINDWURM: 6s massive Emergency Escape Speed Boost
-        // - FIGHTER / MULTIROLE / STRIKE / SPECIAL: Immediate Forced CRA (DFM lock) on overshot enemy!
+        // - INTERCEPTOR: 4.5s AB Emergency Escape Surge
+        // - SEAD_EW: 4.0s ECM Pulse (disrupts hostile lock & breaks DFM)
+        // - PENETRATOR / STRIKE: Low-alt Chaff & Flare Burst Escape + brief surge
+        // - FIGHTER / MULTIROLE / SPECIAL / RECON(DFM): Immediate Forced CRA (DFM lock) on overshot enemy!
         if (roleProf.role === 'ATTACK') {
           W.mpDfmImmuneT = 30.0;
           pushMpBonus('🛡 공격기 카운터 이탈 · 30초 DFM 면역', 100, '#7dff8a');
@@ -957,6 +984,32 @@ function stepWorld(W, inp) {
           }
           pushMpBonus('🚀 폭격기 긴급 이탈 부스트', 100, '#ffd24a');
           call(W, '🚀 폭격기 긴급 이탈 부스트! 고속 이탈 개시!', '#ffd24a');
+        } else if (roleProf.role === 'INTERCEPTOR') {
+          W.mpBomberBoostT = 4.5;
+          if (P.vel) {
+            const bSpd = V.len(P.vel);
+            const bTarget = Math.max(bSpd + 75, acVMax * 1.24);
+            if (bSpd > 1) P.vel = V.mul(V.mul(P.vel, 1 / bSpd), bTarget);
+          }
+          P.abToggle = true;
+          pushMpBonus('🔥 요격기 애프터버너 긴급 이탈', 100, '#38e8ff');
+          call(W, '🔥 요격기 AB 긴급 이탈! 고속 분리 성공!', '#38e8ff');
+        } else if (roleProf.role === 'SEAD_EW') {
+          P.jamT = Math.max(P.jamT || 0, 4.0);
+          W.mpDfmImmuneT = Math.max(W.mpDfmImmuneT || 0, 6.0);
+          if (typeof dropCM === 'function') dropCM(W, P, 3);
+          pushMpBonus('📡 ECM 펄스 4초 · 추격 락온 교란', 100, '#c084fc');
+          call(W, '📡 ECM 펄스(4초) 방출! 적 추격 락온 무력화!', '#c084fc');
+        } else if (roleProf.role === 'PENETRATOR' || roleProf.role === 'STRIKE') {
+          W.mpDfmImmuneT = Math.max(W.mpDfmImmuneT || 0, 8.0);
+          if (typeof dropCM === 'function') dropCM(W, P, 4);
+          if (P.vel) {
+            const bSpd = V.len(P.vel);
+            const bTarget = Math.min(acVMax * 1.15, bSpd + 45);
+            if (bSpd > 1) P.vel = V.mul(V.mul(P.vel, 1 / bSpd), bTarget);
+          }
+          pushMpBonus(roleProf.role === 'PENETRATOR' ? '🗡 침투기 채프·플레어 이탈' : '💨 전폭기 채프 연발 이탈', 100, '#ffb444');
+          call(W, roleProf.role === 'PENETRATOR' ? '🗡 침투기 저공 채프·플레어 연발 이탈!' : '💨 전폭기 채프·플레어 연발 이탈!', '#ffb444');
         } else if (counterExec.attacker && counterExec.attacker.alive) {
           autoEngageDfmTgt = counterExec.attacker;
           autoEngageManeuverName = mv.name || 'COUNTER';

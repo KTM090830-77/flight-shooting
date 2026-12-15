@@ -106,9 +106,9 @@ function mkAc(kind, pos, vel, extra) {
   return ac;
 }
 
-const sdbSpec = (p) => (p && p.hasB61_13 && typeof B61_13 !== 'undefined') ? B61_13 : (p && p.hasSpear3 && typeof SPEAR3 !== 'undefined') ? SPEAR3 : (p && p.hasJsow && typeof JSOW !== 'undefined') ? JSOW : (p && p.hasKggb && typeof KGGB !== 'undefined') ? KGGB : (p && p.hasUmpk1500 && typeof UMPK1500 !== 'undefined') ? UMPK1500 : (p && p.hasUmpk500 && typeof UMPK500 !== 'undefined') ? UMPK500 : (p && p.hasLs6 && typeof LS6 !== 'undefined') ? LS6 : (p && p.hasAasm && typeof AASM !== 'undefined') ? AASM : (p && p.hasGbu32 && typeof GBU32 !== 'undefined') ? GBU32 : (p && p.hasGbu31 ? GBU31 : SDB);
+const sdbSpec = (p) => (p && p.hasB61_13 && typeof B61_13 !== 'undefined') ? B61_13 : (p && p.hasSpear3 && typeof SPEAR3 !== 'undefined') ? SPEAR3 : (p && p.hasJsow && typeof JSOW !== 'undefined') ? JSOW : (p && p.hasKggb && typeof KGGB !== 'undefined') ? KGGB : (p && p.hasUmpk1500 && typeof UMPK1500 !== 'undefined') ? UMPK1500 : (p && p.hasUmpk500 && typeof UMPK500 !== 'undefined') ? UMPK500 : (p && p.hasLs6 && typeof LS6 !== 'undefined') ? LS6 : (p && p.hasAasm && typeof AASM !== 'undefined') ? AASM : (p && p.hasGbu27 && typeof GBU27 !== 'undefined') ? GBU27 : (p && p.hasGbu32 && typeof GBU32 !== 'undefined') ? GBU32 : (p && p.hasGbu31 ? GBU31 : SDB);
 
-const getSdbPinCap = (p) => (!p ? 8 : p.hasB61_13 ? 2 : (p.hasJsow || p.hasAasm) ? 4 : p.hasSpear3 ? 8 : p.hasGbu31 ? 2 : 8);
+const getSdbPinCap = (p) => (!p ? 8 : p.hasB61_13 ? 2 : (p.hasJsow || p.hasAasm) ? 4 : p.hasSpear3 ? 8 : (p.hasGbu27 || p.hasGbu31) ? 2 : 8);
 
 const kh69Spec = (p) => (p && p.hasTaurus && typeof TAURUS !== 'undefined') ? TAURUS : (p && p.hasLrasm && typeof LRASM !== 'undefined') ? LRASM : (p && p.hasJassm && typeof JASSM !== 'undefined') ? JASSM : (p && p.hasCheonryong && typeof CHEONRYONG !== 'undefined') ? CHEONRYONG : (p && p.hasScalp && typeof SCALP !== 'undefined') ? SCALP : (p && (p.hasKh101 || (p.ac && (p.ac.key === 'pakda' || p.ac.key === 'tu160m2'))) && typeof KH101 !== 'undefined') ? KH101 : KH69;
 const kh47Spec = (p) => (p && (p.hasYj21 || (p.ac && (p.ac.key === 'h20' || p.ac.key === 'h6k'))) && typeof YJ21 !== 'undefined') ? YJ21 : KH47;
@@ -141,10 +141,10 @@ function computeAircraftCmMax(ac) {
   // 3G:48, 4G:40, 4.5G:34, 5G:26, 6G:24, 7G:22
   const genBase = [48, 40, 34, 26, 24, 22][clamp(genIdx, 0, 5)] || 34;
 
-  const isBomber = !!(ac.isAc130 || ac.role === 'BOMBER' || ['b1b', 'tu22', 'h6k', 'h20', 'pakda', 'bm335', 'ac130'].includes(k));
-  const isEw = ['ea18g', 'j16d', 'tornado_ecr'].includes(k);
-  const isInterceptor = ['mig31', 'mig31k', 'f14d', 'pakdp'].includes(k);
-  const isAttack = !isBomber && !isEw && (ac.role === 'ATTACK' || (typeof isAttackAc === 'function' && isAttackAc(ac)));
+  const isBomber = !!(ac.isAc130 || ac.role === 'BOMBER' || ['b1b', 'b2a', 'tu22', 'tu160m2', 'h6k', 'h20', 'pakda', 'bm335', 'ac130'].includes(k));
+  const isEw = ['ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr'].includes(k);
+  const isInterceptor = ['mig31', 'mig31k', 'f14d', 'f15jsi', 'pakdp'].includes(k);
+  const isAttack = !isBomber && !isEw && (ac.role === 'ATTACK' || ac.role === 'PENETRATOR' || (typeof isAttackAc === 'function' && isAttackAc(ac)));
   const isMulti = !isBomber && !isEw && !isAttack && !isInterceptor && (ac.role === 'MULTIROLE' || ac.role === 'STRIKE');
 
   let roleMul = 1.0;
@@ -165,7 +165,7 @@ function loadoutStores(ac, L) {
     gun: L.gun != null ? L.gun : (L.gunPod ? GAU22_POD.gun : ac.gun),
     cm: cmBase, flare: cmBase, chaff: cmBase,
     bomb: L.bombs || 0,
-    sdb: (L.sdb || 0) + (L.gbu31 || 0) + (L.gbu32 || 0) + (L.aasm || 0) + (L.umpk500 || 0) + (L.umpk1500 || 0) + (L.ls6 || 0) + (L.kggb || 0) + (L.jsow || 0) + (L.spear3 || 0) + (L.b61_13 || 0),
+    sdb: (L.sdb || 0) + (L.gbu27 || 0) + (L.gbu31 || 0) + (L.gbu32 || 0) + (L.aasm || 0) + (L.umpk500 || 0) + (L.umpk1500 || 0) + (L.ls6 || 0) + (L.kggb || 0) + (L.jsow || 0) + (L.spear3 || 0) + (L.b61_13 || 0),
     rocket: L.rockets || 0,
     vikhr: L.vikhr || 0,
     agm: L.agm || 0, kh59: L.kh59 || 0, kh69: (L.kh69 || 0) + (L.scalp || 0) + (L.jassm || 0) + (L.lrasm || 0) + (L.cheonryong || 0) + (L.taurus || 0), kh29: (L.kh29 || 0) + (L.slamer || 0), kh47: L.kh47 || 0, ashm: L.ashm || 0,
@@ -261,6 +261,7 @@ function syncPlayerVariantFlags(p, slot, activeId) {
   } else if (slot === 5 && prefix === 'BOMB') {
     p.bombType = sub;
   } else if (slot === 5 && prefix === 'SDB') {
+    p.hasGbu27 = (sub === 'gbu27');
     p.hasGbu31 = (sub === 'gbu31' || sub === 'gbu32' || sub === 'aasm');
     p.hasGbu32 = (sub === 'gbu32');
     p.hasAasm = (sub === 'aasm');
@@ -313,10 +314,11 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     ? (pm.extFuelMax || (initDtCnt * dtUnitFuel))
     : (initDtCnt > 0 ? DROP_TANK_SPEC.totalFuelLb : 0);
   const isReconAir = !!(air && ac && ac.isRecon);
+  const isHeliAc = !!(ac && ac.isHeli);
   const reconProf = isReconAir ? getReconSpawnProfile(ac) : null;
   const p = mkAc('player',
-    air ? [0, isReconAir ? reconProf.altM : 3000, -6000] : [0, ac.gearH, AIRPORT.rwStartZ],
-    air ? [0, 0, isReconAir ? reconProf.spd : 230] : [0, 0, 0.01], {
+    air ? [0, isReconAir ? reconProf.altM : (isHeliAc ? 140 : 3000), -6000] : [0, ac.gearH, AIRPORT.rwStartZ],
+    air ? [0, 0, isReconAir ? reconProf.spd : (isHeliAc ? 28 : 230)] : [0, 0, 0.01], {
     ac, loadoutIdx: li, maxAim9: L.aim9 || 0,
     customLoadout: useCustom ? L : null,
     pylonItems: pm && pm.pylonItems ? pm.pylonItems.map((it) => Object.assign({}, it)) : null,
@@ -328,8 +330,8 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     c40Clip: 5, c40ReloadT: 0, c40Acc: 0,
     ac130AutoEvadeT: 0, ac130AutoMode: '',
     hasGunPod, externalStrike: hasExternalStrike, stealthLock: effStealthLock,
-    hasSdb: !!(L.sdb || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13),
-    hasGbu31: !!(L.gbu31 || L.gbu32 || L.aasm), hasGbu32: !!L.gbu32, hasAasm: !!L.aasm,
+    hasSdb: !!(L.sdb || L.gbu27 || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13),
+    hasGbu27: !!L.gbu27, hasGbu31: !!(L.gbu31 || L.gbu32 || L.aasm), hasGbu32: !!L.gbu32, hasAasm: !!L.aasm,
     hasUmpk500: !!L.umpk500, hasUmpk1500: !!L.umpk1500, hasLs6: !!L.ls6, hasKggb: !!L.kggb,
     hasJsow: !!L.jsow, hasSpear3: !!L.spear3, hasB61_13: !!L.b61_13,
     hasRocket: !!L.rockets, rocketKind: L.rocketKind || (ac && ac.key === 'su25sm3' ? 's8kom' : 'hydra70'), rocketCd: 0,
@@ -366,7 +368,7 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     slot2: typeof resolveSlot2Key === 'function' ? resolveSlot2Key(ac, L) : (L.aim120Type ? (L.aim120Type === 'mica_em' && micaEmNgUnlocked() ? 'mica_em_ng' : L.aim120Type) : (L.aim120 > 0 && aim120dUnlocked() ? 'aim120d' : null)),
     slot3: L.aim7Type || ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim7 > 0 && aim7pUnlocked()) ? 'aim7p' : null),   // agmKind: 6번 슬롯 무장(kab500), slot3: 3번 슬롯 무장(r37)
     side: 0, hp: Math.round(ac.hp * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).hullMul : 1) || 1)), thr: air ? (isReconAir ? reconProf.thr : 0.8) : 0, fuel: Math.round(ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1) * (getSelectedFuelPct() / 100)), gear: !air, fcs: true, brake: false, onGround: !air,
-    w: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm || L.vikhr || L.slamer) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus) ? 7 : (L.bombs || L.sdb || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13 || L.rockets) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : (L.aim120 > 0 ? 2 : L.aim7 > 0 ? 3 : L.aim9 > 0 ? 1 : 4), regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
+    w: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm || L.vikhr || L.slamer) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus) ? 7 : (L.bombs || L.sdb || L.gbu27 || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13 || L.rockets) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : (L.aim120 > 0 ? 2 : L.aim7 > 0 ? 3 : L.aim9 > 0 ? 1 : 4), regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
     bombType: L.bomb || null, bombArms: (L.bombArms || []).slice().sort((a, b) => b - a), bombSide: 1,
     gunAcc: 0, side9: 1, lastSrc: '', radar: { mode: 'RWS', tgt: null, tracks: {}, timer: 0, sttSet: [] }, irLockT: 0, irLockPrev: null,
     gunHeat: 0, gunLockT: 0, gunOverheated: false,
@@ -406,6 +408,7 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
   });
   if (p.pylonItems) recalcPlayerPylonState(p);
   if (!air) p.f = V.norm([0, 0, 1]);
+  if (isHeliAc && typeof initHeliState === 'function') initHeliState(p, air);
   return p;
 }
 
@@ -640,7 +643,7 @@ function collectStoreItems(p, includeMissiles) {
   else addMsl(s.aim120, w2.lb * 0.45, armsCfg.aim120, false);
   addMsl(s.aim7, w3.lb, arm3, false);
   addMsl(s.agm, agmSpec(p).lb, armsCfg.agm, false);
-  addMsl(s.sdb, sdbSpec(p).lb, p.hasKggb ? (armsCfg.kggb || armsCfg.sdb) : (p.hasGbu31 ? armsCfg.gbu31 : armsCfg.sdb), !!(p.hasKggb || p.externalStrike));
+  addMsl(s.sdb, sdbSpec(p).lb, p.hasKggb ? (armsCfg.kggb || armsCfg.sdb) : (p.hasGbu27 ? (armsCfg.gbu27 || armsCfg.gbu31) : p.hasGbu31 ? armsCfg.gbu31 : armsCfg.sdb), !!(p.hasKggb || p.externalStrike));
   addMsl(s.kh59, KH59.lb, armsCfg.kh59, true);
   addMsl(s.kh69, kh69Spec(p).lb, p.hasTaurus ? (armsCfg.taurus || armsCfg.kh69) : p.hasCheonryong ? (armsCfg.cheonryong || armsCfg.kh69) : armsCfg.kh69, !!(p.hasCheonryong || p.hasTaurus || p.externalStrike));
   addMsl(s.kh29, kh29Spec(p).lb, p.hasSlamEr ? (armsCfg.slamer || armsCfg.kh29) : armsCfg.kh29, true);
@@ -2128,6 +2131,24 @@ function checkAasWeaponDir(W, part, atkPos, atkVel) {
 
 function hurt(W, a, amt, src, cred, atkPos, atkVel) {
   if (!a.alive) return;
+  // 역할군 특화 피해 보정 (싱글/비-멀티플레이어 로컬 판정 포함):
+  // - INTERCEPTOR: 특수기(AWACS/정찰기/전략폭격기/핵탑재기/린드부름) 대상 공대공 피해 +25%
+  // - SEAD_EW: 방공망(SAM/레이더/AAA/본진 방어 포대) 대상 피해 160%
+  if (W && W.player && a !== W.player && !a.friendly && !a.isRemotePlayer && !a.mpBaseTeam && !a.mpDefenseId) {
+    const fromP = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
+    if (fromP && typeof getAircraftRoleClass === 'function' && W.player.ac) {
+      const pRole = getAircraftRoleClass(W.player.ac.key).id;
+      if (pRole === 'INTERCEPTOR') {
+        const tKey = String(a.acKey || a.aircraft || a.type || '').toLowerCase();
+        const tRole = tKey ? getAircraftRoleClass(tKey).id : '';
+        const isSpecialAir = !!(a.isAwacs || a.isRecon || a.kind === 'bomber' || a.kind === 'awacs' || tRole === 'BOMBER' || tRole === 'RECON' || tKey === 'f35c_nuke' || tKey === 'bm335');
+        if (isSpecialAir) amt = Math.round(amt * 1.25);
+      } else if (pRole === 'SEAD_EW') {
+        const isAirDef = !!(a.kind === 'sam' || a.kind === 'radar' || a.kind === 'aag' || a.kind === 'ciws' || /sam|radar|aaa|aag|방공/i.test(String(a.name || a.kind || '')));
+        if (isAirDef) amt = Math.round(amt * 1.60);
+      }
+    }
+  }
   // 정찰기(RECON) 스캔 마킹 피해 배율 (일반 적기/지상/함선 ×2.0, 본진 ×1.5)
   if (a.reconMarkedUntil && W && W.t < a.reconMarkedUntil && a !== W.player && !a.isRemotePlayer && !a.mpBaseTeam) {
     amt = Math.round(amt * (a.reconDmgMul || 2.0));
@@ -2176,6 +2197,14 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
       const fromPlayer = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
       if (fromPlayer && !a.friendly && a.mpDefenseOwner !== W.mpTeam && typeof window.MP_NET.sendDefenseHit === 'function') {
         window.MP_NET.sendDefenseHit(a.mpDefenseId, amt, src);
+        if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: false });
+      }
+      return;
+    }
+    if (a.mpRunwayTeam) {
+      const fromPlayer = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
+      if (fromPlayer && !a.friendly && a.mpRunwayTeam !== W.mpTeam && typeof window.MP_NET.sendRunwayHit === 'function') {
+        window.MP_NET.sendRunwayHit(a.mpRunwayTeam, amt, src);
         if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: false });
       }
       return;
@@ -2471,6 +2500,11 @@ function stepPlayer(W, p, inp, dt) {
       p.gear = false;
       return;
     }
+  }
+  // 전용 회전익(헬리콥터) 물리 엔진 완전 분기 — 고정익 양력/실속/VIFF 로직과 분리
+  if (p.ac && p.ac.isHeli && typeof stepHelicopterPlayer === 'function') {
+    stepHelicopterPlayer(W, p, inp, dt);
+    return;
   }
   const sys = (typeof initSubsystems === 'function') ? initSubsystems(p) : null;
   if (sys) {

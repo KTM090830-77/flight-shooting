@@ -38,14 +38,20 @@
     if (k === LINDWURM_KEY) return '공중25%·지상220% [ASM]';
     const isRecon = !!(typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k] && AIRCRAFT[k].isRecon);
     if (isRecon) {
-      const canDfm = (k === 'tornado_gr4a' || k === 'j8fr');
+      const canDfm = (k === 'j8fr' || k === 'mig25rb');
       return canDfm ? '정찰·마킹×2.0 [RECON·DFM]' : '정찰·마킹×2.0 [RECON]';
     }
     const role = getRoleMetaForAc(k);
     if (role === 'BOMBER') return '공중50%·지상180% [ASM]';
-    if (role === 'ATTACK') return '공중80%·지상120% [ASM]';
-    if (role === 'FIGHTER') return '공중120%·지상80% [DFM]';
-    return '공중100%·지상100% [DFM·ASM]';
+    if (role === 'ATTACK') return '공중80%·지상125% [ASM]';
+    if (role === 'PENETRATOR') return '침투·공중75%·지상130% [선제ASM≤8km]';
+    if (role === 'STRIKE') return '전폭·공중95%·지상135% [고속ASM]';
+    if (role === 'SEAD_EW') return '전자전·방공160%·공중90% [ASM·ECM]';
+    if (role === 'INTERCEPTOR') return '요격·공중115%(특수+25%)·지상70%';
+    if (role === 'FIGHTER') return '제공·공중120%·지상80% [DFM]';
+    if (role === 'SPECIAL') return '특수기·공중110%·지상110% [DFM·ASM]';
+    const isStealthMulti = !!(typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k] && AIRCRAFT[k].stealthLock > 0);
+    return isStealthMulti ? '스텔스 다목적 100% [DFM·은밀ASM]' : '다목적 100%·100% [DFM·ASM]';
   }
 
   function getInviteUrlForRoom(roomId) {
@@ -528,10 +534,12 @@
       return 0;
     };
     const isBlockedByKeepout = (x, z) => {
-      // Keep BLUE/RED capital bases & central radar site clear
+      // Keep BLUE/RED capital bases, faction runways/helipads & central radar site clear
       if (Math.hypot(x, z - baseZ) < 720) return true;
       if (Math.hypot(x, z + baseZ) < 720) return true;
       if (Math.hypot(x, z) < 1120) return true;
+      // Faction runways (x=-1250, z=±baseZ, halfL=1100) + adjacent helipads (x=-1440)
+      if (Math.abs(x - (-1280)) < 360 && (Math.abs(z - baseZ) < 1350 || Math.abs(z + baseZ) < 1350)) return true;
       // Keep both S-curve ASM slalom trenches clear (BLUE approaching -baseZ, RED approaching +baseZ)
       const dzRed = z - (-baseZ); // dirFromBase = +1
       if (dzRed >= 300 && dzRed <= 15200) {
@@ -792,6 +800,41 @@
           g.hp = b.hp;
           g.hpMax = b.hpMax;
           g.alive = b.hp > 0;
+        }
+      }
+    }
+
+    // Sync BLUE/RED destructible faction runway targetable hitboxes (3 strip nodes per runway)
+    if (conquest.runways && !conquest.isNaval) {
+      const stripOffsets = [-620, 0, 620];
+      for (const sideKey of ['BLUE', 'RED']) {
+        const rw = conquest.runways[sideKey];
+        if (!rw || !rw.enabled) continue;
+        const isFriendly = sideKey === w.mpTeam;
+        const isOperational = !(rw.disabledT > 0) && (rw.hp > 0);
+        for (let idx = 0; idx < stripOffsets.length; idx++) {
+          const rwId = `RW_${sideKey}_${idx}`;
+          let ent = w.ground.find((g) => g.mpRunwayNodeId === rwId);
+          if (!ent) {
+            ent = mkGround('silo', rw.pos[0], rw.pos[2] + stripOffsets[idx], {
+              side: isFriendly ? 0 : 1,
+              friendly: isFriendly,
+              hp: rw.hp,
+              hpMax: rw.hpMax,
+              radius: 135,
+              mpRunwayTeam: sideKey,
+              mpRunwayNodeId: rwId,
+              isFactionRunwayNode: true,
+              name: `${sideKey} 진영 활주로`,
+              callsign: `${sideKey} RUNWAY`,
+            });
+            w.ground.push(ent);
+          }
+          ent.alive = isOperational;
+          ent.hp = rw.hp;
+          ent.hpMax = rw.hpMax;
+          ent.friendly = isFriendly;
+          ent.side = isFriendly ? 0 : 1;
         }
       }
     }
@@ -1122,6 +1165,10 @@
         P.pos[1] = rp.altM;
         P.vel = V.mul(P.f, rp.spd);
         P.thr = rp.thr;
+      } else if (P.ac && P.ac.isHeli) {
+        P.vel = V.mul(P.f, 26);
+        P.thr = 0.50;
+        if (typeof initHeliState === 'function') initHeliState(P, true);
       } else {
         P.vel = (me.vel || V.mul(P.f, 240)).slice();
         P.thr = 0.78;
@@ -1502,6 +1549,7 @@
             if (!W.sdbs) W.sdbs = [];
             const sMap = {
               b61_13: typeof B61_13 !== 'undefined' ? B61_13 : null,
+              gbu27: typeof GBU27 !== 'undefined' ? GBU27 : null,
               gbu31: typeof GBU31 !== 'undefined' ? GBU31 : null,
               gbu32: typeof GBU32 !== 'undefined' ? GBU32 : null,
               aasm: typeof AASM !== 'undefined' ? AASM : null,
@@ -1743,6 +1791,37 @@
         break;
       }
 
+      case 'conquest:runway_updated': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.match) W.mpMatch = msg.match;
+        if (W.mpMatch && W.mpMatch.conquest) syncCapitalConquestDefenses(W, W.mpMatch.conquest);
+        if (msg.shooterId === MP_STATE.peerId) {
+          W.hitSeq = (W.hitSeq || 0) + 1;
+          W.hitInfo = { t: W.t, kill: !!msg.justDisabled, crit: !!msg.justDisabled };
+          if (typeof call === 'function') {
+            if (msg.justDisabled) {
+              call(W, `💥 ${msg.team} 활주로 파괴! (4분 기능 정지 +250 PT)`, '#ffea55');
+            } else if (msg.dmg > 0 && msg.runway) {
+              const pct = Math.round((msg.runway.hp / Math.max(1, msg.runway.hpMax)) * 100);
+              call(W, `RUNWAY HIT -${msg.dmg} (${pct}%)`, '#7dff8a');
+            }
+          }
+        } else if (msg.team === W.mpTeam && msg.dmg > 0 && !msg.justDisabled && typeof call === 'function' && msg.runway) {
+          const pct = Math.round((msg.runway.hp / Math.max(1, msg.runway.hpMax)) * 100);
+          call(W, `⚠ 아군 활주로 피격! 잔여 내구도 ${pct}%`, '#ff6677');
+        }
+        break;
+      }
+
+      case 'conquest:support_updated':
+      case 'conquest:laser_updated': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.match) W.mpMatch = msg.match;
+        break;
+      }
+
       case 'conquest:base_damaged': {
         const W = getActiveWorld();
         if (!W || !W.isMultiplayer) return;
@@ -1836,6 +1915,10 @@
         const W = getActiveWorld();
         if (W && W.isMultiplayer) {
           if (W.mpMatch && W.mpMatch.conquest) syncCapitalConquestDefenses(W, W.mpMatch.conquest);
+          // 스텔스 다목적기 Silent ASM: 정찰 마킹되지 않은 적 스텔스기의 ASM 진입은 적팀에게 경보·클로즈업 미발령
+          if (msg.silent === true && msg.team && msg.team !== W.mpTeam) {
+            break;
+          }
           const col = msg.kind && msg.kind.includes('NUKE') ? '#ff9e44'
             : msg.kind === 'CARRIER_EXPOSED' || msg.kind === 'STRIKE_WINDOW_OPEN' || msg.kind === 'ASM_INTERCEPTED' ? '#7dff8a'
             : msg.kind === 'ESCORT_REINFORCED' ? '#55d8ff'
@@ -2122,6 +2205,11 @@
             P.pos[1] = rp.altM;
             P.vel = V.mul(P.f, rp.spd);
             P.thr = rp.thr;
+          } else if (!W.mpIsAwacs && P.ac && P.ac.isHeli) {
+            P.vel = V.mul(P.f, 26);
+            P.thr = 0.50;
+            P._heliSyncBasis = true;
+            if (typeof initHeliState === 'function') initHeliState(P, true);
           } else {
             P.vel = (msg.vel || V.mul(P.f, 240)).slice();
             P.thr = 0.78;
@@ -2297,6 +2385,7 @@
           ab: !!P.ab,
           lockTargetId,
           asmActive: !!(W.mpAsmState && W.mpAsmState.active),
+          asmSilent: !!(W.mpAsmState && W.mpAsmState.active && W.mpAsmState.silent),
           asmGates: (W.mpAsmState && W.mpAsmState.active) ? (W.mpAsmState.gatesPassed || 1) : 0,
           ewJamming: !!(P.jamT > 0 || P.ewMode === 'SPOT' || P.ewMode === 'BARRAGE'),
           ewMode: P.ewMode || 'ESM',
@@ -2467,22 +2556,88 @@
     }
 
     const cq = W.mpMatch && W.mpMatch.conquest;
-    if (P && P.alive && cq && !cq.isNaval && cq.radarSite && cq.radarSite.enabled !== false) {
-      const rs = cq.radarSite;
+    if (P && P.alive && cq && !cq.isNaval) {
       const myTeam = W.mpTeam || 'BLUE';
       const agl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
       const spd = V.len(P.vel || ZERO);
-      const onStrip = (P.onGround || (agl < 16 && spd < 88)) && Math.abs(P.pos[0] - 550) < 95 && Math.abs(P.pos[2]) < 920;
-      if (onStrip && (rs.owner === myTeam || rs.owner === 'NEUTRAL')) {
+      const isHeliP = !!(P.ac && P.ac.isHeli);
+      const myRole = (typeof getAircraftRole === 'function' && P.ac) ? getAircraftRole(P.ac.key) : '';
+      let rearmSource = null;
+
+      // 1) 중앙 전진 활주로 (기존)
+      if (cq.radarSite && cq.radarSite.enabled !== false) {
+        const rs = cq.radarSite;
+        const onCenterStrip = (P.onGround || (agl < 16 && spd < 88)) && Math.abs(P.pos[0] - 550) < 95 && Math.abs(P.pos[2]) < 920;
+        if (onCenterStrip && (rs.owner === myTeam || rs.owner === 'NEUTRAL')) {
+          rearmSource = '전진 활주로';
+        }
+      }
+
+      // 2) 아군 진영 활주로 (피격 파괴 시 4분간 고정익 기능 정지) 및 독립 헬리패드 (상시 가동)
+      const myRw = cq.runways && cq.runways[myTeam];
+      if (myRw && myRw.enabled) {
+        const onFactionRw = (P.onGround || (agl < 16 && spd < 95))
+          && Math.abs(P.pos[0] - myRw.pos[0]) < (myRw.halfW + 30)
+          && Math.abs(P.pos[2] - myRw.pos[2]) < (myRw.halfL + 80);
+        if (onFactionRw) {
+          if (myRw.disabledT > 0 && !isHeliP) {
+            if (!W._mpRwWarnT || W.t - W._mpRwWarnT > 2.2) {
+              W._mpRwWarnT = W.t;
+              const mm = String(Math.floor(myRw.disabledT / 60)).padStart(2, '0');
+              const ss = String(Math.floor(myRw.disabledT % 60)).padStart(2, '0');
+              if (typeof call === 'function') call(W, `⚠ 아군 활주로 마비 (${mm}:${ss}) — 고정익 착륙·재보급 불가!`, '#ff4b5c');
+            }
+          } else if (myRw.disabledT <= 0) {
+            rearmSource = '진영 활주로';
+          }
+        }
+        // 독립 헬리패드 (활주로 파괴 중에도 헬리콥터는 상시 재무장/수리 가능)
+        if (isHeliP && myRw.helipadPos) {
+          const dPad = Math.hypot(P.pos[0] - myRw.helipadPos[0], P.pos[2] - myRw.helipadPos[2]);
+          if (dPad < 110 && (P.onGround || (agl < 14 && spd < 18))) {
+            rearmSource = '진영 헬리패드';
+          }
+        }
+        // 수송헬기 공병 신속 복구 자동 펄스 (아군 활주로 마비 중 [X] 활성화 상태에서 근접 호버/착륙 유지)
+        if (myRole === 'TRANSPORT_HELI' && myRw.disabledT > 0) {
+          const nearRw = Math.abs(P.pos[0] - myRw.pos[0]) < 460 && Math.abs(P.pos[2] - myRw.pos[2]) < (myRw.halfL + 360) && agl <= 55 && spd <= 22;
+          if (nearRw && P.heliRepairActive) {
+            W._mpHeliRepairPulseT = (W._mpHeliRepairPulseT || 0) + dt;
+            if (W._mpHeliRepairPulseT >= 1.2) {
+              W._mpHeliRepairPulseT = 0;
+              if (window.MP_NET && typeof window.MP_NET.sendHeliRunwayRepair === 'function') {
+                window.MP_NET.sendHeliRunwayRepair(P.pos);
+              }
+            }
+          } else if (!nearRw) {
+            P.heliRepairActive = false;
+          }
+        } else {
+          P.heliRepairActive = false;
+        }
+      }
+
+      // 3) 수송헬기 전방 야전 보급기지 (FARP — 반경 1.2km 저고도/헬기 야전 재보급)
+      const farpList = cq.fieldSupplies || [];
+      for (const fz of farpList) {
+        if (fz.team !== myTeam) continue;
+        const dFarp = Math.hypot(P.pos[0] - fz.pos[0], P.pos[2] - fz.pos[2]);
+        if (dFarp <= (fz.radius || 1200) && (isHeliP ? agl <= 95 : (P.onGround || (agl <= 55 && spd <= 95)))) {
+          rearmSource = '전방 보급기지(FARP)';
+          break;
+        }
+      }
+
+      if (rearmSource) {
         if (!W.mpRunwayRearmDone) {
           W.mpRunwayRearmT = (W.mpRunwayRearmT || 0) + dt * resupMul;
-          if (W.mpRunwayRearmT >= 3.5) {
+          if (W.mpRunwayRearmT >= 3.2) {
             W.mpRunwayRearmDone = true;
             refillAllPlayerWeapons(W, P);
             P.hp = Math.round((P.ac.hp || 100) * ((doc && doc.hullMul) || 1));
             if (typeof resetAirSubsystems === 'function') resetAirSubsystems(P);
-            if (typeof call === 'function') call(W, '🛠 레이더 사이트 활주로 재무장 · 재급유 완료!', '#54f0a0');
-            if (typeof msg === 'function') msg(W, '전진 활주로 보급 완료! 전 무장·연료·기체 내구도가 100% 복구되었습니다.', 3.8);
+            if (typeof call === 'function') call(W, `🛠 ${rearmSource} 재무장 · 재급유 완료!`, '#54f0a0');
+            if (typeof msg === 'function') msg(W, `${rearmSource} 보급 완료! 전 무장·연료·기체 내구도가 100% 복구되었습니다.`, 3.8);
           }
         }
       } else {
@@ -4192,6 +4347,35 @@
         dmg: Math.round(dmg || 0),
         weapon: String(weapon || 'AGM').slice(0, 40),
       });
+    },
+    sendRunwayHit(team, dmg, weapon) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !team) return;
+      MP_STATE.eventSeq++;
+      sendWs({
+        type: 'conquest:runway_hit',
+        eventId: `${MP_STATE.peerId}_rw_${MP_STATE.eventSeq}`,
+        team,
+        dmg: Math.round(dmg || 0),
+        weapon: String(weapon || 'ORDNANCE').slice(0, 40),
+      });
+    },
+    sendHeliRunwayRepair(pos) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return;
+      sendWs({ type: 'heli:runway_repair', pos: Array.isArray(pos) ? pos.slice(0, 3) : null });
+    },
+    sendHeliDeploySupport(kind, pos) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !kind) return;
+      MP_STATE.eventSeq++;
+      sendWs({
+        type: 'heli:deploy_support',
+        kind,
+        zoneId: `${kind}_${MP_STATE.peerId}_${MP_STATE.eventSeq}`,
+        pos: Array.isArray(pos) ? pos.slice(0, 3) : null,
+      });
+    },
+    sendHeliLaserMark(payload) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return;
+      sendWs(Object.assign({ type: 'heli:laser_mark' }, payload || {}));
     },
     sendAiDamage(dmg, weapon, attackerCallsign, attackerTeam) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;

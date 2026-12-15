@@ -656,9 +656,10 @@
         const searchQ = (MP_STATE.respawnSearch || '').trim().toLowerCase();
         const stdList = getPlayableAircraftList({ conquestStandard: false }).filter((a) => {
           const f = MP_STATE.respawnRoleFilter || 'ALL';
-          if (f === 'STRIKE' && !(a.role === 'STRIKE' || a.role === 'ATTACK' || a.role === 'BOMBER')) return false;
+          if (f === 'STRIKE' && !['STRIKE', 'PENETRATOR', 'ATTACK', 'BOMBER', 'SEAD_EW'].includes(a.role)) return false;
           if (f === 'MULTIROLE' && a.role !== 'MULTIROLE') return false;
-          if (f === 'FIGHTER' && !(a.role === 'FIGHTER' || a.role === 'SPECIAL')) return false;
+          if (f === 'FIGHTER' && !['FIGHTER', 'INTERCEPTOR', 'RECON', 'SPECIAL'].includes(a.role)) return false;
+          if (f === 'HELI' && !['ATTACK_HELI', 'TRANSPORT_HELI'].includes(a.role)) return false;
           if (searchQ && !a.name.toLowerCase().includes(searchQ) && !a.key.toLowerCase().includes(searchQ)) return false;
           return true;
         });
@@ -674,6 +675,7 @@
                 ['FIGHTER', '제공·특수'],
                 ['MULTIROLE', '다목적'],
                 ['STRIKE', '공격·전폭'],
+                ['HELI', '헬리콥터'],
               ].map(([k, lbl]) => `<button class="mp-btn ${MP_STATE.respawnRoleFilter === k ? 'cyan' : ''}" data-respawn-filter="${k}">${lbl}</button>`).join('')}
             </div>
             <div class="mp-ac-grid" style="max-height:400px;">
@@ -1257,18 +1259,53 @@
                   '2) EW 3모드(ESM/Barrage/Spot) 전환 및 아군 DL-CEC 정밀 BVR 사격 적극 활용',
                   '3) AB 연료 페널티 주의 — 후방 공중급유기 랑데부(충돌 주의) · [T] 무전 핑 활용',
                 ],
+                INTERCEPTOR: [
+                  '1) 공중 피해 115% · 특수기(AWACS·정찰기·전략폭격기·핵탑재기·린드부름) 대상 +25% 추가 피해!',
+                  '2) 레이더 락온 사거리 +20% 보너스로 고고도 장거리 BVR 선제 요격 담당',
+                  '3) DFM 추격 시 반격으로 애프터버너 긴급 이탈 후 재교전 각도 확보',
+                ],
+                SEAD_EW: [
+                  '1) 방공망(SAM·레이더·AAA·본진 포대) 피해 160% · ARM 명중 시 방공망 재구축 시간 +50% 연장!',
+                  '2) [J] 전자전 재밍으로 아군 ASM 돌입기 피탄 피해 -25% 엄호',
+                  '3) DFM 위기 시 반격으로 4초 ECM 펄스 방출 — 추격자 락온 교란 후 이탈',
+                ],
+                PENETRATOR: [
+                  '1) 레이더 점령/호위함 격파 전에도 적 본진 8km 이내 접근 시 단독 선제 본진 타격 & ASM 가능!',
+                  '2) 지상 피해 130% · 초저공 150m 멀티패스 또는 스텔스(F-117A)로 적 방공망 우회 침투',
+                  '3) 무장창 개방 시 5초간 RCS 급증(+12km) — 투하 직후 저공 채프 이탈 권장',
+                ],
+                STRIKE: [
+                  '1) 지상 피해 135% · 중앙 레이더 점령 시 고속 S자 ASM 돌파로 대량 폭장 투하',
+                  '2) 150m 이하 저공 멀티패스 + 채프 시너지(×1.85)로 방공망과 장거리 BVR 회피',
+                  '3) DFM 추격 시 반격 채프·플레어 연발 이탈 후 아군 엄호 구역으로 복귀',
+                ],
                 MULTIROLE: [
-                  '1) 공중·지상 100% · DFM/ASM 양용 — 중앙 레이더 점령 후 본진 S자 ASM 침투',
+                  '1) 공중·지상 100% · DFM/ASM 양용 — 스텔스 기체는 정찰 마킹 없을 때 은밀 ASM(경보 생략)!',
                   '2) 중앙 레이더 사이트 옆 보급 활주로 착륙 시 3.5초 만에 전 무장·연료 복구',
                   '3) [T] 병과 빠른 무전 핑으로 AWACS·편대원과 점령/SEAD 타격 호흡 맞추기',
                 ],
+                RECON: [
+                  '1) 고고도 광역 정찰 스캔으로 적기 마킹(피해 ×2.0) 및 본진 마킹(피해 ×1.5) 지원',
+                  '2) 스텔스 적기는 정찰 마킹 시 스텔스 은밀 ASM 경보 생략이 즉시 무력화됩니다!',
+                  '3) 적 요격기(INTERCEPTOR)의 고고도 장거리 요격에 주의하며 후방 고공 유지',
+                ],
                 ATTACK: [
-                  '1) 지상 피해 120~220% · 중앙 레이더 점령 시 150초 스트라이크 윈도우 개방!',
-                  '2) 초저공 S자 ASM 게이트 통과마다 강제 증속 — 채프+55m 멀티패스로 방공망 돌파',
-                  '3) [T] 무전 핑으로 아군 전투기에게 ASM 엄호 요청 및 폭탄 소진 시 활주로 재무장',
+                  '1) 지상 피해 125~220% · 중앙 레이더 점령 시 150초 스트라이크 윈도우 개방!',
+                  '2) 초저공 S자 ASM 게이트 통과마다 강제 증속 — 채프+150m 멀티패스로 방공망 돌파',
+                  '3) DFM 반격 성공 시 공격기 30초 DFM 면역 · 폭격기 6초 긴급 이탈 부스트 발동',
+                ],
+                ATTACK_HELI: [
+                  '1) 방공망(SAM·AAA) 피해 145% · 지상 피해 130% · 초저공(≤120m)·저속 비행 시 도플러 클러터 은폐(-55%)!',
+                  '2) [X] 버디 레이징으로 적 방공·본진을 조사하면 아군 스텔스기/침투기 유도폭탄 피해 +20%!',
+                  '3) [V] 자동 호버(SAS)/수동 기동 전환 · 아군 활주로 파괴 시에도 헬리패드에서 상시 재보급 가능',
+                ],
+                TRANSPORT_HELI: [
+                  '1) 아군 진영 활주로 피격 마비(4분) 시 근접 호버 후 [X] 공병 신속 복구 투입 → 복구 속도 ×2.5!',
+                  '2) [X] 저공 전방 보급기지(FARP) 투하(90초 · 반경 1.2km 재보급 · 중앙 레이더 점령 속도 +80%)',
+                  '3) [Shift+X] 이동식 EW 재밍 비콘 전개(60초 · 반경 3.5km 적 방공망 락온 +40% 지연)로 침투기 엄호!',
                 ],
               };
-              const gLines = guides[myR] || guides[(myR === 'BOMBER' || myR === 'LINDWURM') ? 'ATTACK' : 'FIGHTER'];
+              const gLines = guides[myR] || guides[(myR === 'BOMBER' || myR === 'LINDWURM') ? 'ATTACK' : (myR === 'SPECIAL' ? 'MULTIROLE' : 'FIGHTER')];
               return `
                 <div class="mp-toast" style="display:flex;flex-direction:column;gap:5px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">

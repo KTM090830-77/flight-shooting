@@ -63,8 +63,8 @@ const AIRCRAFT_GEN_MAP = {
   a4m: 3.0, a7d: 3.0, harrier_gr3: 3.0,
   su17m4: 3.0, yak38m: 3.0, jaguar: 3.0, q5e: 3.0, j35j: 3.0,
   // 4.0G (4 PT)
-  f16: 4.0, f15: 4.0, f15j: 4.0, f14d: 4.0, f18c: 4.0, a6e: 4.0, a10: 4.0, ac130: 4.0, b1b: 4.0,
-  su24: 4.0, su27: 4.0, su33: 4.0, tu22: 4.0, h6k: 4.0, mig29smt: 4.0, mig31: 4.0,
+  f16: 4.0, f15: 4.0, f15j: 4.0, f14d: 4.0, f18c: 4.0, a6e: 4.0, a10: 4.0, ac130: 4.0, b1b: 4.0, f117a: 4.0, f16xl: 4.0,
+  su24: 4.0, su24mp: 4.0, su27: 4.0, su33: 4.0, tu22: 4.0, h6k: 4.0, mig29smt: 4.0, mig31: 4.0,
   su25sm3: 4.0, m2000: 4.0, tornado_ids: 4.0, harrier_na: 4.0, super_etendard: 4.0, ja37: 4.0,
   fa50: 4.0, j10c: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0,
   // 4.5G (4.5 PT)
@@ -72,40 +72,56 @@ const AIRCRAFT_GEN_MAP = {
   su34: 4.5, su35: 4.5, su30sm2: 4.5, su47: 4.5, mig29kr: 4.5, mig31k: 4.5, tu160m2: 4.5,
   rafale: 4.5, rafale_m: 4.5, rafale_f5: 4.5, ef2000: 4.5, gripen_c: 4.5, gripen_e: 4.5,
   tornado_gr4: 4.5, tornado_ecr: 4.5, harrier2p: 4.5,
-  kf16u: 4.5, kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j16: 4.5, j16d: 4.5, jh7a2: 4.5, j15t: 4.5,
+  kf16u: 4.5, kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j16: 4.5, j16d: 4.5, j15dt: 4.5, jh7a2: 4.5, j15t: 4.5,
   // 5.0G (5 PT)
-  f22: 5.0, f35a: 5.0, f35b: 5.0, f35c: 5.0, f35a_eur: 5.0, f35b_eur: 5.0, f35a_jp: 5.0, f35b_jp: 5.0, f35c_nuke: 5.0,
-  su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0,
+  f22: 5.0, f35a: 5.0, f35b: 5.0, f35c: 5.0, f35a_eur: 5.0, f35b_eur: 5.0, f35a_jp: 5.0, f35b_jp: 5.0, f35a_rok: 5.0, f35c_nuke: 5.0,
+  b2a: 5.0, su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0,
   // 6.0G (6 PT — Next-Gen & Superplanes)
   f47: 6.0, faxx: 6.0, gcap: 6.0, fcas: 6.0, kfxx: 6.0, f3_jp: 6.0, j50: 6.0, j36: 6.0, pakdp: 6.0, pakda: 6.0,
-  x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, x02s: 6.0, xfa27: 6.0,
+  x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, adf01: 6.0, x02s: 6.0, xfa27: 6.0,
   // 7.0G (7 PT)
   adf11f: 7.0,
   sr71a: 2.0, mig25rb: 2.0, tornado_gr4a: 2.0, j8fr: 2.0,
+  // Helicopters (Attack: 3.5 PT, Transport: 2.5 PT)
+  ah64e: 3.5, ka52: 3.5, z10me: 3.5,
+  uh60m: 2.5, mi8amtsh: 2.5, z20: 2.5,
 };
 
-// Canonical aircraft role categories matching AIRCRAFT_CLASS in public/game/data.js
+// Canonical 10-role categories synced with AIRCRAFT_CLASS in public/game/data/profiles.js
 const AIRCRAFT_ROLE_MAP = {
-  // FIGHTER
-  f22: 'FIGHTER', f15: 'FIGHTER', f15j: 'FIGHTER', f14d: 'FIGHTER', f8e: 'FIGHTER',
+  // FIGHTER (제공기)
+  f22: 'FIGHTER', f15: 'FIGHTER', f15j: 'FIGHTER', f15smtd: 'FIGHTER', f8e: 'FIGHTER',
   su27: 'FIGHTER', su33: 'FIGHTER', su47: 'FIGHTER', su35: 'FIGHTER', su57: 'FIGHTER',
   ef2000: 'FIGHTER', j20: 'FIGHTER', kf21: 'FIGHTER', kf5e: 'FIGHTER', mig21: 'FIGHTER',
   mirage3: 'FIGHTER', j7e: 'FIGHTER', yak141: 'FIGHTER', f47: 'FIGHTER', j50: 'FIGHTER',
   x2_jp: 'FIGHTER', f3_jp: 'FIGHTER', j35j: 'FIGHTER',
-  // STRIKE
-  f4e: 'STRIKE', f15e: 'STRIKE', f15ex: 'STRIKE', f15k: 'STRIKE', f15k_upg: 'STRIKE', f15jsi: 'STRIKE',
-  su34: 'STRIKE', j16: 'STRIKE', tornado_ids: 'STRIKE', tornado_gr4: 'STRIKE', jh7a: 'STRIKE', jh7a2: 'STRIKE',
-  // ATTACK
-  a10: 'ATTACK', ac130: 'ATTACK', su24: 'ATTACK', su25sm3: 'ATTACK',
+  f86f: 'FIGHTER', f86f_rok: 'FIGHTER', f86f_jp: 'FIGHTER', mig17f: 'FIGHTER', mig19s: 'FIGHTER',
+  hunter_f6: 'FIGHTER', mystere4: 'FIGHTER', sea_hawk: 'FIGHTER', j29f: 'FIGHTER', j5: 'FIGHTER', j6: 'FIGHTER',
+  // INTERCEPTOR (요격기)
+  mig31: 'INTERCEPTOR', mig31k: 'INTERCEPTOR', pakdp: 'INTERCEPTOR', f14d: 'INTERCEPTOR', f15jsi: 'INTERCEPTOR',
+  // SEAD_EW (전자전기)
+  ea18g: 'SEAD_EW', tornado_ecr: 'SEAD_EW', su24mp: 'SEAD_EW', j16d: 'SEAD_EW', j15dt: 'SEAD_EW',
+  // PENETRATOR (침투공격기)
+  f117a: 'PENETRATOR', tornado_ids: 'PENETRATOR', su24: 'PENETRATOR', a6e: 'PENETRATOR', jh7a: 'PENETRATOR',
+  // STRIKE (전폭기)
+  f4e: 'STRIKE', f15e: 'STRIKE', f15ex: 'STRIKE', f15k: 'STRIKE', f15k_upg: 'STRIKE', f16xl: 'STRIKE',
+  su34: 'STRIKE', tornado_gr4: 'STRIKE', j16: 'STRIKE', j36: 'STRIKE', jh7a2: 'STRIKE',
+  f84f: 'STRIKE', fj4b: 'STRIKE', f9f: 'STRIKE',
+  // ATTACK (공격기)
+  a10: 'ATTACK', ac130: 'ATTACK', su25sm3: 'ATTACK',
   harrier_gr3: 'ATTACK', harrier_na: 'ATTACK', harrier2p: 'ATTACK',
-  a7d: 'ATTACK', a4m: 'ATTACK', a6e: 'ATTACK', su17m4: 'ATTACK', yak38m: 'ATTACK',
-  jaguar: 'ATTACK', super_etendard: 'ATTACK', q5e: 'ATTACK', j36: 'ATTACK', f1_jp: 'ATTACK',
-  // BOMBER
+  a7d: 'ATTACK', a4m: 'ATTACK', su17m4: 'ATTACK', yak38m: 'ATTACK',
+  jaguar: 'ATTACK', super_etendard: 'ATTACK', q5e: 'ATTACK', f1_jp: 'ATTACK',
+  // BOMBER (전략폭격기)
   b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER',
-  // SPECIAL
-  mig31: 'SPECIAL', mig31k: 'SPECIAL', ea18g: 'SPECIAL', j16d: 'SPECIAL', tornado_ecr: 'SPECIAL',
-  x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', x02s: 'SPECIAL', adf11f: 'SPECIAL', pakdp: 'SPECIAL',
-  sr71a: 'SPECIAL', mig25rb: 'SPECIAL', tornado_gr4a: 'SPECIAL', j8fr: 'SPECIAL',
+  // RECON (정찰기)
+  sr71a: 'RECON', mig25rb: 'RECON', tornado_gr4a: 'RECON', j8fr: 'RECON',
+  // ATTACK_HELI (공격헬기)
+  ah64e: 'ATTACK_HELI', ka52: 'ATTACK_HELI', z10me: 'ATTACK_HELI',
+  // TRANSPORT_HELI (수송헬기)
+  uh60m: 'TRANSPORT_HELI', mi8amtsh: 'TRANSPORT_HELI', z20: 'TRANSPORT_HELI',
+  // SPECIAL (가상 슈퍼플레인 전용)
+  x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', adf01: 'SPECIAL', x02s: 'SPECIAL', xfa27: 'SPECIAL', adf11f: 'SPECIAL',
 };
 
 function resolveAircraftRole(acKey) {
@@ -116,11 +132,13 @@ function resolveAircraftRole(acKey) {
   return 'MULTIROLE';
 }
 
-const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'tornado_ecr']);
+const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr']);
 const RECON_AIRCRAFT = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
-const INTERCEPTOR_AIRCRAFT = new Set([
-  'mig31', 'mig31k', 'f14d', 'pakdp', 'f15', 'f15j', 'f15jsi', 'f15ex',
-  'f22', 'j20', 'f47', 'su27', 'su35', 'su57', 'mig25rb', 'j8fr',
+const INTERCEPTOR_AIRCRAFT = new Set(['mig31', 'mig31k', 'f14d', 'f15jsi', 'pakdp']);
+const HELI_AIRCRAFT = new Set(['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20']);
+const STEALTH_MULTIROLE_AIRCRAFT = new Set([
+  'f35a', 'f35b', 'f35c', 'f35a_eur', 'f35b_eur', 'f35a_jp', 'f35b_jp', 'f35a_rok', 'f35c_nuke',
+  'su75', 'j35', 'j35_cn', 'kf21_b3', 'faxx', 'gcap', 'fcas', 'kfxx',
 ]);
 
 function hasTeamReconAirborne(room, team) {
@@ -145,6 +163,14 @@ function getActiveReconMarkMul(room, team, key) {
   return rec.dmgMul || 1.0;
 }
 
+function isPeerReconMarkedByOpponents(room, peer) {
+  const m = room && room.match && room.match.reconMarks;
+  if (!m || !peer || !peer.id) return false;
+  const rec = m.get(String(peer.id));
+  if (!rec || rec.untilMs <= Date.now()) return false;
+  return !rec.byTeam || rec.byTeam !== peer.team;
+}
+
 function getCapitalRoleDamageProfile(acKey, weaponLabel, isNukeFlag) {
   const k = String(acKey || 'f16').trim().toLowerCase();
   const wpn = String(weaponLabel || '').toLowerCase();
@@ -153,10 +179,13 @@ function getCapitalRoleDamageProfile(acKey, weaponLabel, isNukeFlag) {
     return {
       role: 'MULTIROLE',
       airMul: 1.00,
+      specialAirMul: 1.00,
       groundMul: 1.00,
+      adMul: 1.00,
       mul: 1.00,
       canDfm: false,
       canAsm: true,
+      canPreStrikeBase: false,
       strictDfmAsm: true,
       isNukeStrike,
       nukeHpFrac: isNukeStrike ? 0.40 : 0,
@@ -166,10 +195,13 @@ function getCapitalRoleDamageProfile(acKey, weaponLabel, isNukeFlag) {
     return {
       role: 'LINDWURM',
       airMul: 0.25,
+      specialAirMul: 1.00,
       groundMul: 2.20,
+      adMul: 2.20,
       mul: 2.20,
       canDfm: false,
       canAsm: true,
+      canPreStrikeBase: false,
       strictDfmAsm: false,
       isNukeStrike: false,
       nukeHpFrac: 0,
@@ -177,16 +209,41 @@ function getCapitalRoleDamageProfile(acKey, weaponLabel, isNukeFlag) {
   }
   const role = resolveAircraftRole(k);
   if (role === 'BOMBER') {
-    return { role, airMul: 0.50, groundMul: 1.80, mul: 1.80, canDfm: false, canAsm: true, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+    return { role, airMul: 0.50, specialAirMul: 1.00, groundMul: 1.80, adMul: 1.80, mul: 1.80, canDfm: false, canAsm: true, canPreStrikeBase: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
   }
   if (role === 'ATTACK') {
-    return { role, airMul: 0.80, groundMul: 1.20, mul: 1.20, canDfm: false, canAsm: true, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+    return { role, airMul: 0.80, specialAirMul: 1.00, groundMul: 1.25, adMul: 1.25, mul: 1.25, canDfm: false, canAsm: true, canPreStrikeBase: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  if (role === 'PENETRATOR') {
+    return { role, airMul: 0.75, specialAirMul: 1.00, groundMul: 1.30, adMul: 1.30, mul: 1.30, canDfm: false, canAsm: true, canPreStrikeBase: true, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  if (role === 'STRIKE') {
+    return { role, airMul: 0.95, specialAirMul: 1.00, groundMul: 1.35, adMul: 1.35, mul: 1.35, canDfm: false, canAsm: true, canPreStrikeBase: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  if (role === 'SEAD_EW') {
+    return { role, airMul: 0.90, specialAirMul: 1.00, groundMul: 1.05, adMul: 1.60, mul: 1.05, canDfm: false, canAsm: true, canPreStrikeBase: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  if (role === 'INTERCEPTOR') {
+    return { role, airMul: 1.15, specialAirMul: 1.25, groundMul: 0.70, adMul: 0.70, mul: 0.70, canDfm: false, canAsm: false, canPreStrikeBase: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
   }
   if (role === 'FIGHTER') {
-    return { role, airMul: 1.20, groundMul: 0.80, mul: 0.80, canDfm: true, canAsm: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+    return { role, airMul: 1.20, specialAirMul: 1.00, groundMul: 0.80, adMul: 0.80, mul: 0.80, canDfm: true, canAsm: false, canPreStrikeBase: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
   }
-  // MULTIROLE / STRIKE / SPECIAL: 공중 100%, 지상/해상 100%, DFM·ASM 둘 다 가능(대신 조건 까다로움)
-  return { role, airMul: 1.00, groundMul: 1.00, mul: 1.00, canDfm: true, canAsm: true, strictDfmAsm: true, isNukeStrike: false, nukeHpFrac: 0 };
+  if (role === 'RECON') {
+    const canDfm = (k === 'j8fr' || k === 'mig25rb');
+    return { role, airMul: canDfm ? 0.95 : 0.85, specialAirMul: 1.00, groundMul: 0.50, adMul: 0.50, mul: 0.50, canDfm, canAsm: false, canPreStrikeBase: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  if (role === 'ATTACK_HELI') {
+    return { role, airMul: 0.75, specialAirMul: 1.00, groundMul: 1.30, adMul: 1.45, mul: 0.90, canDfm: false, canAsm: false, canPreStrikeBase: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  if (role === 'TRANSPORT_HELI') {
+    return { role, airMul: 0.65, specialAirMul: 1.00, groundMul: 0.85, adMul: 0.85, mul: 0.70, canDfm: false, canAsm: false, canPreStrikeBase: false, strictDfmAsm: false, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  if (role === 'SPECIAL') {
+    return { role, airMul: 1.10, specialAirMul: 1.00, groundMul: 1.10, adMul: 1.10, mul: 1.10, canDfm: true, canAsm: true, canPreStrikeBase: false, strictDfmAsm: true, isNukeStrike: false, nukeHpFrac: 0 };
+  }
+  // MULTIROLE: 공중 100%, 지상/해상 100%, DFM·ASM 양용 (스텔스 기종은 은밀 ASM)
+  return { role: 'MULTIROLE', airMul: 1.00, specialAirMul: 1.00, groundMul: 1.00, adMul: 1.00, mul: 1.00, canDfm: true, canAsm: true, canPreStrikeBase: false, strictDfmAsm: true, isNukeStrike: false, nukeHpFrac: 0 };
 }
 
 function getCapitalBaseDamageProfile(acKey, weaponLabel, isNukeFlag) {
@@ -684,7 +741,7 @@ function isPointInAsmCorridor(pos, basePos, shooterTeam, spd, strictMode) {
   const centerX = basePos[0] + getAsmSlalomCenterX(dzAlong, dirFromBase);
   const dx = Math.abs(pos[0] - centerX);
   const alt = pos[1];
-  const minSpd = strictMode ? 285 : 195;
+  const minSpd = strictMode ? 285 : 180;
   if (spd != null && spd < minSpd) return false;
   const maxDx = strictMode ? 1050 : 1450;
   const maxAlt = strictMode ? 1250 : 1550;
@@ -759,6 +816,45 @@ function createCapitalConquestState(baseMaxHp = 12000, mapId = 'URBAN_CAPITAL', 
       rebuildT: 0,
       defenses: isNaval ? [] : createRadarDefenses('NEUTRAL'),
     },
+    runways: {
+      BLUE: {
+        team: 'BLUE',
+        enabled: !isNaval,
+        label: 'BLUE 진영 활주로',
+        pos: [-1250, 0, baseZ],
+        helipadPos: [-1440, 0, baseZ - 260],
+        halfL: 1100,
+        halfW: 45,
+        hp: 2400,
+        hpMax: 2400,
+        disabledT: 0,
+        disableDur: 240,
+        repairBoostMul: 1.0,
+        repairActiveUntil: 0,
+        repairPilot: '',
+        craters: [],
+      },
+      RED: {
+        team: 'RED',
+        enabled: !isNaval,
+        label: 'RED 진영 활주로',
+        pos: [-1250, 0, -baseZ],
+        helipadPos: [-1440, 0, -baseZ + 260],
+        halfL: 1100,
+        halfW: 45,
+        hp: 2400,
+        hpMax: 2400,
+        disabledT: 0,
+        disableDur: 240,
+        repairBoostMul: 1.0,
+        repairActiveUntil: 0,
+        repairPilot: '',
+        craters: [],
+      },
+    },
+    fieldSupplies: [],
+    ewBeacons: [],
+    laserMarks: [],
     slots: {
       BLUE: { bomberPeerId: null, lindwurmPeerId: null },
       RED:  { bomberPeerId: null, lindwurmPeerId: null },
@@ -771,13 +867,24 @@ function computeSpawnPoint(room, peer, slotIdx) {
     const c = room.match && room.match.conquest;
     const baseSpawnZ = (c && c.spawnZ) || 24500;
     const sideSign = peer.team === 'BLUE' ? 1 : -1;
+    const isHeliPeer = HELI_AIRCRAFT.has(String(peer.aircraft || '').toLowerCase());
+    if (isHeliPeer && c && c.runways && c.runways[peer.team] && c.runways[peer.team].enabled) {
+      const hp = c.runways[peer.team].helipadPos;
+      const fz = -sideSign;
+      const latOff = ((slotIdx % 3) - 1) * 65;
+      return {
+        pos: [hp[0] + latOff, 85 + (slotIdx % 3) * 20, hp[2]],
+        fwd: [0, 0, fz],
+        vel: [0, 0, fz * 26],
+      };
+    }
     const col = slotIdx % 5;
     const row = Math.floor(slotIdx / 5);
     const x = (col - 2) * (c && c.isNaval ? 1150 : 950);
     const z = sideSign * (baseSpawnZ + row * 1400);
-    const alt = (c && c.isNaval ? 2600 : 2400) + (col % 3) * 220 + row * 180;
+    const alt = isHeliPeer ? 140 + (col % 3) * 30 : ((c && c.isNaval ? 2600 : 2400) + (col % 3) * 220 + row * 180);
     const fz = -sideSign;
-    return { pos: [x, alt, z], fwd: [0, 0, fz], vel: [0, 0, fz * 245] };
+    return { pos: [x, alt, z], fwd: [0, 0, fz], vel: [0, 0, fz * (isHeliPeer ? 28 : 245)] };
   }
   const distM = clamp(room.rules.startDistKm || 24, 6, 60) * 500; // half distance from origin
   const alt = 2800 + (slotIdx % 4) * 180;
@@ -917,6 +1024,53 @@ function createMultiplayerEngine(engineOpts = {}) {
       strikeWindowT: +(c.strikeWindowT || 0).toFixed(1),
       strikeWindowMax: c.strikeWindowMax || 75,
       strikeWindowTeam: c.strikeWindowTeam || null,
+      runways: c.runways ? {
+        BLUE: {
+          team: 'BLUE',
+          enabled: !!c.runways.BLUE.enabled,
+          label: c.runways.BLUE.label,
+          pos: c.runways.BLUE.pos,
+          helipadPos: c.runways.BLUE.helipadPos,
+          halfL: c.runways.BLUE.halfL,
+          halfW: c.runways.BLUE.halfW,
+          hp: Math.round(c.runways.BLUE.hp),
+          hpMax: Math.round(c.runways.BLUE.hpMax),
+          disabledT: +(c.runways.BLUE.disabledT || 0).toFixed(1),
+          disableDur: c.runways.BLUE.disableDur || 240,
+          repairBoostMul: c.runways.BLUE.repairBoostMul || 1.0,
+          repairPilot: c.runways.BLUE.repairPilot || '',
+          craters: c.runways.BLUE.craters || [],
+        },
+        RED: {
+          team: 'RED',
+          enabled: !!c.runways.RED.enabled,
+          label: c.runways.RED.label,
+          pos: c.runways.RED.pos,
+          helipadPos: c.runways.RED.helipadPos,
+          halfL: c.runways.RED.halfL,
+          halfW: c.runways.RED.halfW,
+          hp: Math.round(c.runways.RED.hp),
+          hpMax: Math.round(c.runways.RED.hpMax),
+          disabledT: +(c.runways.RED.disabledT || 0).toFixed(1),
+          disableDur: c.runways.RED.disableDur || 240,
+          repairBoostMul: c.runways.RED.repairBoostMul || 1.0,
+          repairPilot: c.runways.RED.repairPilot || '',
+          craters: c.runways.RED.craters || [],
+        },
+      } : null,
+      fieldSupplies: (c.fieldSupplies || []).map((z) => ({
+        id: z.id, team: z.team, pos: z.pos, radius: z.radius,
+        pilot: z.pilot || '', ttlSec: +Math.max(0, (z.expiresAt - Date.now()) / 1000).toFixed(1),
+      })),
+      ewBeacons: (c.ewBeacons || []).map((z) => ({
+        id: z.id, team: z.team, pos: z.pos, radius: z.radius,
+        pilot: z.pilot || '', ttlSec: +Math.max(0, (z.expiresAt - Date.now()) / 1000).toFixed(1),
+      })),
+      laserMarks: (c.laserMarks || []).map((lm) => ({
+        id: lm.id, team: lm.team, pilotId: lm.pilotId, pilot: lm.pilot || '',
+        pos: lm.pos, targetId: lm.targetId || '', targetLabel: lm.targetLabel || '',
+        ttlSec: +Math.max(0, (lm.expiresAt - Date.now()) / 1000).toFixed(1),
+      })),
       radarSite: {
         id: rs.id,
         enabled: rs.enabled !== false,
@@ -1575,7 +1729,16 @@ function createMultiplayerEngine(engineOpts = {}) {
       canRespawn = m.tickets[victim.team] >= 1;
     }
     victim.holdRespawn = false;
-    victim.respawnT = canRespawn ? clamp(room.rules.respawnSec || (mode === 'CAPITAL_CONQUEST' ? CONQUEST_RESPAWN_SEC : 5.0), 2.0, 30.0) : -1;
+    let baseRespawn = clamp(room.rules.respawnSec || (mode === 'CAPITAL_CONQUEST' ? CONQUEST_RESPAWN_SEC : 5.0), 2.0, 30.0);
+    // 아군 진영 활주로 마비 시 고정익 긴급 출격 +5초 지연 (헬리콥터는 독립 헬리패드 운용으로 면제)
+    if (mode === 'CAPITAL_CONQUEST' && m.conquest && m.conquest.runways && m.conquest.runways[victim.team]) {
+      const myRw = m.conquest.runways[victim.team];
+      const isHeliVictim = HELI_AIRCRAFT.has(String(victim.aircraft || '').toLowerCase());
+      if (myRw.enabled && myRw.disabledT > 0 && !isHeliVictim) {
+        baseRespawn = clamp(baseRespawn + 5.0, 2.0, 35.0);
+      }
+    }
+    victim.respawnT = canRespawn ? baseRespawn : -1;
 
     broadcastRoom(room, {
       type: 'player:killed',
@@ -1711,6 +1874,65 @@ function createMultiplayerEngine(engineOpts = {}) {
       return;
     }
 
+    // 진영 활주로 4분(240초) 복구 타이머 및 수송헬기 FARP/EW 비콘/공격헬기 버디 레이징 만료 처리
+    const nowMs = Date.now();
+    if (c.runways) {
+      for (const side of ['BLUE', 'RED']) {
+        const rw = c.runways[side];
+        if (!rw || !rw.enabled) continue;
+        if (rw.disabledT > 0) {
+          const boostActive = nowMs < (rw.repairActiveUntil || 0);
+          rw.repairBoostMul = boostActive ? 2.5 : 1.0;
+          if (!boostActive) rw.repairPilot = '';
+          rw.disabledT = Math.max(0, rw.disabledT - dt * rw.repairBoostMul);
+          if (rw.disabledT <= 0) {
+            rw.disabledT = 0;
+            rw.hp = rw.hpMax;
+            rw.craters = [];
+            rw.repairBoostMul = 1.0;
+            rw.repairActiveUntil = 0;
+            rw.repairPilot = '';
+            broadcastRoom(room, {
+              type: 'conquest:runway_updated',
+              team: side,
+              runway: serializeConquestState(room).runways[side],
+              match: serializeMatchMeta(room),
+            });
+            broadcastRoom(room, {
+              type: 'conquest:alert',
+              kind: 'RUNWAY_RESTORED',
+              team: side,
+              text: `🛠 ${side} 진영 활주로 긴급 복구 완료! 고정익 착륙·재보급 정상화!`,
+            });
+          }
+        } else {
+          rw.repairBoostMul = 1.0;
+          rw.repairPilot = '';
+        }
+      }
+    }
+    if (Array.isArray(c.fieldSupplies) && c.fieldSupplies.length) {
+      const before = c.fieldSupplies.length;
+      c.fieldSupplies = c.fieldSupplies.filter((z) => z.expiresAt > nowMs);
+      if (c.fieldSupplies.length !== before) {
+        broadcastRoom(room, { type: 'conquest:support_updated', match: serializeMatchMeta(room) });
+      }
+    }
+    if (Array.isArray(c.ewBeacons) && c.ewBeacons.length) {
+      const before = c.ewBeacons.length;
+      c.ewBeacons = c.ewBeacons.filter((z) => z.expiresAt > nowMs);
+      if (c.ewBeacons.length !== before) {
+        broadcastRoom(room, { type: 'conquest:support_updated', match: serializeMatchMeta(room) });
+      }
+    }
+    if (Array.isArray(c.laserMarks) && c.laserMarks.length) {
+      const before = c.laserMarks.length;
+      c.laserMarks = c.laserMarks.filter((lm) => lm.expiresAt > nowMs);
+      if (c.laserMarks.length !== before) {
+        broadcastRoom(room, { type: 'conquest:laser_updated', match: serializeMatchMeta(room) });
+      }
+    }
+
     const rs = c.radarSite;
 
     // Climax Strike Window countdown (75s window after radar capture before auto-neutralization)
@@ -1771,7 +1993,10 @@ function createMultiplayerEngine(engineOpts = {}) {
       // Alive defenses belonging to neutral or opposing team slow airspace capture; destroying them doubles speed
       const hostileDefAlive = rs.defenses.filter((d) => d.alive && d.owner !== pushingTeam).length;
       const defFactor = hostileDefAlive === 0 ? 1.85 : Math.max(0.55, 1.35 - hostileDefAlive * 0.2);
-      const baseRate = (8.0 + 3.2 * Math.min(4, Math.abs(diff) - 1)) * defFactor;
+      // 수송헬기 전방 보급기지(FARP)가 중앙 레이더 사이트 3.8km 이내에 전개되어 있으면 점령 속도 +80%
+      const farpActive = (c.fieldSupplies || []).some((z) => z.team === pushingTeam && Math.hypot(z.pos[0] - rs.groundPos[0], z.pos[2] - rs.groundPos[2]) <= 3800);
+      const farpMul = farpActive ? 1.80 : 1.0;
+      const baseRate = (8.0 + 3.2 * Math.min(4, Math.abs(diff) - 1)) * defFactor * farpMul;
       const prevOwner = rs.owner;
       const prevProg = rs.progress;
       rs.progress = clamp(rs.progress + dir * baseRate * dt, -100, 100);
@@ -1798,7 +2023,9 @@ function createMultiplayerEngine(engineOpts = {}) {
 
       if (rs.progress >= 100 && rs.owner !== 'BLUE') {
         rs.owner = 'BLUE';
-        rs.rebuildT = 18.0;
+        const armMulB = rs.armParalysisMul || 1.0;
+        rs.rebuildT = 18.0 * armMulB;
+        rs.armParalysisMul = 1.0;
         c.strikeWindowT = c.strikeWindowMax || 150;
         c.strikeWindowTeam = 'BLUE';
         for (const cp of bPilots) { cp.capPts += 200; cp.score += 200; }
@@ -1806,7 +2033,9 @@ function createMultiplayerEngine(engineOpts = {}) {
         broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_OPEN', team: 'BLUE', text: '⚡ BLUE 팀 스트라이크 윈도우 개방 (150초) — RED 본진 고속 ASM 총공격!' });
       } else if (rs.progress <= -100 && rs.owner !== 'RED') {
         rs.owner = 'RED';
-        rs.rebuildT = 18.0;
+        const armMulR = rs.armParalysisMul || 1.0;
+        rs.rebuildT = 18.0 * armMulR;
+        rs.armParalysisMul = 1.0;
         c.strikeWindowT = c.strikeWindowMax || 150;
         c.strikeWindowTeam = 'RED';
         for (const cp of rPilots) { cp.capPts += 200; cp.score += 200; }
@@ -2666,11 +2895,32 @@ function createMultiplayerEngine(engineOpts = {}) {
             const c = room.match.conquest;
             const nowMs = Date.now();
             if (!c._lastAsmAlertMs) c._lastAsmAlertMs = { BLUE: 0, RED: 0 };
-            if (nowMs - (c._lastAsmAlertMs[peer.team] || 0) >= 18000) {
+            const peerAcLower = String(peer.aircraft || '').toLowerCase();
+            const peerRole = resolveAircraftRole(peerAcLower);
+            const isStealthMultiEligible = (peerRole === 'MULTIROLE' && STEALTH_MULTIROLE_AIRCRAFT.has(peerAcLower));
+            const isReconMarked = isPeerReconMarkedByOpponents(room, peer);
+            const isSilentAsm = !!(msg.asmSilent && isStealthMultiEligible && !isReconMarked);
+            if (isSilentAsm) {
+              // Silent ASM: 적 팀 경보 및 클로즈업 생략 — 아군 팀에게만 silent: true 통보
+              broadcastRoom(room, {
+                type: 'conquest:alert',
+                kind: 'ASM_STRIKE_ALERT',
+                silent: true,
+                team: peer.team,
+                peerId: peer.id,
+                callsign: peer.callsign,
+                aircraft: peer.aircraft,
+                pos: peer.pos.slice(),
+                fwd: peer.fwd.slice(),
+                focusCloseup: false,
+                text: `🕶 SILENT ASM — ${peer.callsign}(${String(peer.aircraft || '').toUpperCase()}) 스텔스 은밀 본진 침투 돌입 (적 경보 미발령)`,
+              });
+            } else if (nowMs - (c._lastAsmAlertMs[peer.team] || 0) >= 18000) {
               c._lastAsmAlertMs[peer.team] = nowMs;
               broadcastRoom(room, {
                 type: 'conquest:alert',
                 kind: 'ASM_STRIKE_ALERT',
+                silent: false,
                 team: peer.team,
                 peerId: peer.id,
                 callsign: peer.callsign,
@@ -2678,7 +2928,9 @@ function createMultiplayerEngine(engineOpts = {}) {
                 pos: peer.pos.slice(),
                 fwd: peer.fwd.slice(),
                 focusCloseup: true,
-                text: `⚡ 경보! ${peer.team} 팀 ${peer.callsign}(${String(peer.aircraft || '').toUpperCase()}) 고속 ASM 본진 침투 돌입!`,
+                text: isStealthMultiEligible && isReconMarked
+                  ? `⚠ 정찰 마킹 감지! ${peer.team} 팀 스텔스기 ${peer.callsign}(${String(peer.aircraft || '').toUpperCase()}) ASM 본진 침투 발각!`
+                  : `⚡ 경보! ${peer.team} 팀 ${peer.callsign}(${String(peer.aircraft || '').toUpperCase()}) 고속 ASM 본진 침투 돌입!`,
               });
             }
           }
@@ -2767,7 +3019,17 @@ function createMultiplayerEngine(engineOpts = {}) {
             }
           }
           const reconMul = getActiveReconMarkMul(room, peer.team, victim.id);
-          const dmg = Math.max(1, Math.round(rawDmg * shooterProf.airMul * ewCoverMul * reconMul));
+          const victimAcLower = String(victim.aircraft || '').toLowerCase();
+          const victimRole = resolveAircraftRole(victimAcLower);
+          const isSpecialAirTarget = !!(
+            victim.isAwacs
+            || victimRole === 'RECON'
+            || victimRole === 'BOMBER'
+            || victimAcLower === NUKE_KEY
+            || victimAcLower === LINDWURM_KEY
+          );
+          const specialAirBonus = (shooterProf.role === 'INTERCEPTOR' && isSpecialAirTarget) ? (shooterProf.specialAirMul || 1.25) : 1.0;
+          const dmg = Math.max(1, Math.round(rawDmg * shooterProf.airMul * specialAirBonus * ewCoverMul * reconMul));
           victim.hp = Math.max(0, victim.hp - dmg);
           const prevDmg = victim.damageBy.get(peer.id) || 0;
           victim.damageBy.set(peer.id, prevDmg + dmg);
@@ -2966,8 +3228,15 @@ function createMultiplayerEngine(engineOpts = {}) {
           const def = rs.defenses.find((d) => d.id === cleanStr(msg.defenseId, 32, ''));
           if (!def || !def.alive || def.owner === peer.team) return;
           const defProf = getCapitalRoleDamageProfile(peer.aircraft, msg.weapon, false);
-          const dmg = Math.max(1, Math.round(clamp(msg.dmg || 0, 1, 800) * defProf.groundMul));
+          const defMul = defProf.adMul != null ? defProf.adMul : defProf.groundMul;
+          const isArmWeapon = /kh-?31p|aargm|agm-?88|harm|agm-?45|shrike|kh-?25mp|martel|arm|대레이더/i.test(String(msg.weapon || ''));
+          const dmg = Math.max(1, Math.round(clamp(msg.dmg || 0, 1, 800) * defMul));
           def.hp = Math.max(0, def.hp - dmg);
+          if (defProf.role === 'SEAD_EW' && isArmWeapon) {
+            // SEAD_EW ARM 명중 시 방공망 재구축/마비 시간 +50% 연장
+            rs.armParalysisMul = 1.5;
+            if (rs.rebuildT > 0) rs.rebuildT = Math.min(45.0, rs.rebuildT * 1.5);
+          }
           const destroyed = def.hp <= 0;
           if (destroyed) {
             def.alive = false;
@@ -2991,6 +3260,186 @@ function createMultiplayerEngine(engineOpts = {}) {
             defenseId: def.id,
             hpLeft: Math.round(def.hp),
             destroyed,
+            armParalysis: !!(defProf.role === 'SEAD_EW' && isArmWeapon),
+            match: serializeMatchMeta(room),
+          });
+          break;
+        }
+
+        case 'conquest:runway_hit': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive || room.rules.mode !== 'CAPITAL_CONQUEST' || !room.match || !room.match.conquest) return;
+          const c = room.match.conquest;
+          if (!c.runways) return;
+          if (!recordEventId(room, msg.eventId)) return;
+          const targetTeam = cleanStr(msg.team, 8, '').toUpperCase();
+          if (targetTeam !== 'BLUE' && targetTeam !== 'RED') return;
+          if (targetTeam === peer.team) return;
+          const rw = c.runways[targetTeam];
+          if (!rw || !rw.enabled || rw.disabledT > 0) return;
+
+          const rwProf = getCapitalRoleDamageProfile(peer.aircraft, msg.weapon, false);
+          const reconMul = getActiveReconMarkMul(room, peer.team, `RUNWAY_${targetTeam}`);
+          const dmg = Math.max(1, Math.round(clamp(msg.dmg || 0, 1, 1800) * (rwProf.groundMul || 1.0) * reconMul));
+          rw.hp = Math.max(0, rw.hp - dmg);
+          peer.baseDmg = (peer.baseDmg || 0) + dmg;
+          peer.score = (peer.score || 0) + Math.round(dmg * 0.35);
+
+          let justDisabled = false;
+          if (rw.hp <= 0) {
+            rw.hp = 0;
+            rw.disabledT = rw.disableDur || 240; // 4분(240초) 기능 정지
+            rw.repairBoostMul = 1.0;
+            rw.repairActiveUntil = 0;
+            rw.repairPilot = '';
+            rw.craters = [
+              { dx: -12, dz: -680, r: 24 },
+              { dx: 14, dz: -320, r: 28 },
+              { dx: -6, dz: 30, r: 30 },
+              { dx: 16, dz: 380, r: 26 },
+              { dx: -10, dz: 710, r: 24 },
+            ];
+            justDisabled = true;
+            peer.score = (peer.score || 0) + 250;
+          }
+
+          broadcastRoom(room, {
+            type: 'conquest:runway_updated',
+            eventId: cleanStr(msg.eventId, 80, ''),
+            team: targetTeam,
+            shooterId: peer.id,
+            shooterCallsign: peer.callsign,
+            dmg,
+            justDisabled,
+            runway: serializeConquestState(room).runways[targetTeam],
+            match: serializeMatchMeta(room),
+          });
+          if (justDisabled) {
+            broadcastRoom(room, {
+              type: 'conquest:alert',
+              kind: 'RUNWAY_DESTROYED',
+              team: targetTeam,
+              text: `💥 ${peer.callsign}의 정밀 타격으로 ${targetTeam} 진영 활주로 파괴! 4분(240초)간 기능 정지 — 수송헬기 공병 복구 필요!`,
+            });
+          }
+          break;
+        }
+
+        case 'heli:runway_repair': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive || room.rules.mode !== 'CAPITAL_CONQUEST' || !room.match || !room.match.conquest) return;
+          if (resolveAircraftRole(peer.aircraft) !== 'TRANSPORT_HELI') return;
+          const c = room.match.conquest;
+          const rw = c.runways && c.runways[peer.team];
+          if (!rw || !rw.enabled || rw.disabledT <= 0) return;
+          const pPos = Array.isArray(msg.pos) && msg.pos.length === 3 ? msg.pos : peer.pos;
+          if (!pPos) return;
+          const dx = Math.abs(Number(pPos[0]) - rw.pos[0]);
+          const dz = Math.abs(Number(pPos[2]) - rw.pos[2]);
+          if (dx > 520 || dz > (rw.halfL + 420)) return;
+          const now = Date.now();
+          rw.repairActiveUntil = now + 3600;
+          rw.repairBoostMul = 2.5;
+          rw.repairPilot = peer.callsign;
+          if (!peer._lastRepairScoreMs || (now - peer._lastRepairScoreMs) >= 1200) {
+            peer._lastRepairScoreMs = now;
+            peer.capPts = (peer.capPts || 0) + 18;
+            peer.score = (peer.score || 0) + 18;
+          }
+          broadcastRoom(room, {
+            type: 'conquest:runway_updated',
+            team: peer.team,
+            runway: serializeConquestState(room).runways[peer.team],
+            match: serializeMatchMeta(room),
+          });
+          break;
+        }
+
+        case 'heli:deploy_support': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive || room.rules.mode !== 'CAPITAL_CONQUEST' || !room.match || !room.match.conquest) return;
+          if (resolveAircraftRole(peer.aircraft) !== 'TRANSPORT_HELI') return;
+          const c = room.match.conquest;
+          const kind = cleanStr(msg.kind, 16, '').toUpperCase();
+          if (kind !== 'FARP' && kind !== 'EW_BEACON') return;
+          const now = Date.now();
+          if (peer._lastSupportDeployMs && (now - peer._lastSupportDeployMs) < 18000) return;
+          peer._lastSupportDeployMs = now;
+          const rawPos = Array.isArray(msg.pos) && msg.pos.length === 3 ? msg.pos : (peer.pos || [0, 0, 0]);
+          const pos = [
+            clamp(Number(rawPos[0]) || 0, -45000, 45000),
+            0,
+            clamp(Number(rawPos[2]) || 0, -45000, 45000),
+          ];
+          const zoneId = cleanStr(msg.zoneId, 48, `${kind}_${peer.team}_${now}`);
+          if (kind === 'FARP') {
+            c.fieldSupplies = (c.fieldSupplies || []).filter((z) => z.team !== peer.team);
+            c.fieldSupplies.push({
+              id: zoneId,
+              team: peer.team,
+              pos,
+              radius: 1200,
+              pilot: peer.callsign,
+              expiresAt: now + 90000,
+            });
+          } else {
+            c.ewBeacons = (c.ewBeacons || []).filter((z) => z.team !== peer.team);
+            c.ewBeacons.push({
+              id: zoneId,
+              team: peer.team,
+              pos,
+              radius: 3500,
+              pilot: peer.callsign,
+              expiresAt: now + 60000,
+            });
+          }
+          peer.capPts = (peer.capPts || 0) + 45;
+          peer.score = (peer.score || 0) + 45;
+          broadcastRoom(room, {
+            type: 'conquest:support_updated',
+            kind,
+            team: peer.team,
+            pilot: peer.callsign,
+            match: serializeMatchMeta(room),
+          });
+          broadcastRoom(room, {
+            type: 'conquest:alert',
+            kind: kind === 'FARP' ? 'FARP_DEPLOYED' : 'EW_BEACON_DEPLOYED',
+            team: peer.team,
+            text: kind === 'FARP'
+              ? `📦 ${peer.callsign}(수송헬기) 전방 보급기지(FARP) 투하 완료! (90초 · 반경 1.2km 재보급 · 점령 +80%)`
+              : `📡 ${peer.callsign}(수송헬기) 이동식 EW 재밍 비콘 전개! (60초 · 반경 3.5km 적 방공 락온 +40% 지연)`,
+          });
+          break;
+        }
+
+        case 'heli:laser_mark': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive || room.rules.mode !== 'CAPITAL_CONQUEST' || !room.match || !room.match.conquest) return;
+          if (resolveAircraftRole(peer.aircraft) !== 'ATTACK_HELI') return;
+          const c = room.match.conquest;
+          const now = Date.now();
+          c.laserMarks = (c.laserMarks || []).filter((lm) => lm.pilotId !== peer.id && lm.expiresAt > now);
+          if (!msg.clear) {
+            const rawPos = Array.isArray(msg.pos) && msg.pos.length === 3 ? msg.pos : null;
+            if (!rawPos) return;
+            c.laserMarks.push({
+              id: `LASE_${peer.id}`,
+              team: peer.team,
+              pilotId: peer.id,
+              pilot: peer.callsign,
+              pos: [clamp(Number(rawPos[0]) || 0, -45000, 45000), clamp(Number(rawPos[1]) || 0, 0, 5000), clamp(Number(rawPos[2]) || 0, -45000, 45000)],
+              targetId: cleanStr(msg.targetId, 48, ''),
+              targetLabel: cleanStr(msg.targetLabel, 48, '지상 표적'),
+              expiresAt: now + 25000,
+            });
+            peer.score = (peer.score || 0) + 15;
+          }
+          broadcastRoom(room, {
+            type: 'conquest:laser_updated',
+            team: peer.team,
+            pilot: peer.callsign,
+            clear: !!msg.clear,
             match: serializeMatchMeta(room),
           });
           break;
@@ -3064,30 +3513,46 @@ function createMultiplayerEngine(engineOpts = {}) {
           const targetTeam = msg.targetTeam === 'RED' ? 'RED' : msg.targetTeam === 'BLUE' ? 'BLUE' : null;
           if (!targetTeam || targetTeam === peer.team) return;
           const c = room.match.conquest;
+          const base = c.bases[targetTeam];
+          if (!base || base.hp <= 0) return;
+          const weapon = cleanStr(msg.weapon, 48, 'ORDNANCE');
+          const prof = getCapitalRoleDamageProfile(peer.aircraft, weapon, !!msg.isNuke);
+          const distToBase = (peer.pos && base.pos)
+            ? Math.hypot(peer.pos[0] - base.pos[0], peer.pos[1] - base.pos[1], peer.pos[2] - base.pos[2])
+            : Infinity;
+          let isPreCapturePenetratorStrike = false;
           if (c.isNaval) {
             const aliveEscorts = ((c.escorts && c.escorts[targetTeam]) || []).filter((e) => e.alive).length;
             if (aliveEscorts > 0) {
+              if (prof.canPreStrikeBase && distToBase <= 8000) {
+                isPreCapturePenetratorStrike = true;
+              } else {
+                sendJson(ws, {
+                  type: 'conquest:base_blocked',
+                  reason: 'ESCORTS_REQUIRED',
+                  aliveEscorts,
+                  message: prof.canPreStrikeBase
+                    ? `침투공격기 선제 타격: 기함 항공모함 8km 이내로 직접 침투해야 타격할 수 있습니다! (현재 ${(distToBase / 1000).toFixed(1)}km)`
+                    : `적 호위구축함(잔여 ${aliveEscorts}척)을 모두 격침해야 기함 항공모함을 타격할 수 있습니다!`,
+                });
+                return;
+              }
+            }
+          } else if (c.radarSite.owner !== peer.team) {
+            if (prof.canPreStrikeBase && distToBase <= 8000) {
+              isPreCapturePenetratorStrike = true;
+            } else {
               sendJson(ws, {
                 type: 'conquest:base_blocked',
-                reason: 'ESCORTS_REQUIRED',
-                aliveEscorts,
-                message: `적 호위구축함(잔여 ${aliveEscorts}척)을 모두 격침해야 기함 항공모함을 타격할 수 있습니다!`,
+                reason: 'RADAR_REQUIRED',
+                message: prof.canPreStrikeBase
+                  ? `침투공격기 선제 타격: 적 본진 8km 이내로 직접 침투해야 타격할 수 있습니다! (현재 ${(distToBase / 1000).toFixed(1)}km)`
+                  : '중앙 레이더 사이트를 점령해야 적 본진을 공격할 수 있습니다!',
               });
               return;
             }
-          } else if (c.radarSite.owner !== peer.team) {
-            sendJson(ws, {
-              type: 'conquest:base_blocked',
-              reason: 'RADAR_REQUIRED',
-              message: '중앙 레이더 사이트를 점령해야 적 본진을 공격할 수 있습니다!',
-            });
-            return;
           }
-          const base = c.bases[targetTeam];
-          if (!base || base.hp <= 0) return;
 
-          const weapon = cleanStr(msg.weapon, 48, 'ORDNANCE');
-          const prof = getCapitalRoleDamageProfile(peer.aircraft, weapon, !!msg.isNuke);
           const asmBonus = !!(msg.asmCorridor && !prof.isNukeStrike && prof.canAsm && isPointInAsmCorridor(peer.pos, base.pos, peer.team, peer.spd, prof.strictDfmAsm));
           const asmGates = asmBonus ? clamp(msg.asmGates || peer.asmGates || 1, 1, 5) : 0;
           const reconBaseMul = getActiveReconMarkMul(room, peer.team, targetTeam);
@@ -3109,6 +3574,14 @@ function createMultiplayerEngine(engineOpts = {}) {
             const raw = clamp(msg.dmg || 0, 1, 1800);
             const asmMul = asmBonus ? (1.15 + Math.max(0, asmGates - 1) * 0.10) : 1.0; // 1.15x ~ 1.55x
             effectiveDmg = Math.max(1, Math.round(raw * prof.groundMul * asmMul * reconBaseMul));
+            if (String(peer.aircraft || '').toLowerCase() === 'f117a') {
+              // F-117A 1회 출격(2발)당 적 본진 HP의 6~10% 피해 수준(1발당 3~5%)으로 균형 보정
+              const minHit = Math.round(base.hpMax * 0.03);
+              const maxHit = Math.round(base.hpMax * 0.05);
+              effectiveDmg = clamp(Math.round(effectiveDmg * 0.34), minHit, maxHit);
+            } else if (isPreCapturePenetratorStrike) {
+              effectiveDmg = Math.max(1, Math.round(effectiveDmg * 0.60));
+            }
           }
 
           const actualBaseDmg = Math.min(base.hp, effectiveDmg);
@@ -3832,6 +4305,7 @@ module.exports = {
   resolveAircraftGen,
   resolveAircraftRole,
   getCapitalBaseDamageProfile,
+  createCapitalConquestState,
   isPointInAsmCorridor,
   validateGenerationBalance,
   listLocalNetworkAddresses,

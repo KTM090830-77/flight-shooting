@@ -34,6 +34,13 @@ const THROTTLE_AIRBRAKE_PROFILE = {
   cfa44:    { thrUp: 0.78, thrDn: 0.82, sbIn: 1.65, sbOut: 2.60, desc: '함재 초고기동 실험기(초고속 추력 응답 및 급감속 에어브레이크)' },
   x40:      { thrUp: 0.90, thrDn: 0.95, sbIn: 1.85, sbOut: 3.00, desc: 'ENSI 신경 직결 실험기(즉각적인 추력 변환 및 초고속 에어브레이크)' },
   pwmk1:    { thrUp: 0.95, thrDn: 0.95, sbIn: 2.00, sbOut: 3.20, desc: '코디움 반응로 직결(지연 없는 추력 변환 및 초고속 에어브레이크)' },
+  // 공격·수송 헬리콥터 (콜렉티브 집단 피치 즉각 응답)
+  ah64e:    { thrUp: 0.72, thrDn: 0.78, sbIn: 1.20, sbOut: 1.80, desc: '공격헬기 T700 쌍발 터보샤프트 콜렉티브 제어' },
+  uh60m:    { thrUp: 0.64, thrDn: 0.70, sbIn: 1.00, sbOut: 1.60, desc: '수송헬기 T700 쌍발 터보샤프트 콜렉티브 제어' },
+  ka52:     { thrUp: 0.76, thrDn: 0.80, sbIn: 1.30, sbOut: 1.90, desc: '동축반전 VK-2500 쌍발 터보샤프트 콜렉티브 제어' },
+  mi8amtsh: { thrUp: 0.56, thrDn: 0.62, sbIn: 0.90, sbOut: 1.40, desc: '중형 수송헬기 VK-2500 콜렉티브 제어' },
+  z10me:    { thrUp: 0.74, thrDn: 0.78, sbIn: 1.25, sbOut: 1.85, desc: '공격헬기 WZ-9G 쌍발 터보샤프트 콜렉티브 제어' },
+  z20:      { thrUp: 0.66, thrDn: 0.72, sbIn: 1.05, sbOut: 1.65, desc: '수송헬기 WZ-10 5엽 로터 콜렉티브 제어' },
 };
 
 function getThrottleAirbrakeSpec(acOrKey) {
@@ -42,17 +49,28 @@ function getThrottleAirbrakeSpec(acOrKey) {
 }
 
 const AIRCRAFT_ROLE_CLASSES = {
-  FIGHTER:   { id: 'FIGHTER',   label: '제공전투기', short: '제공',   col: '#55d8ff', desc: '공중 우세·근접전·고고도 에너지전 특화' },
-  MULTIROLE: { id: 'MULTIROLE', label: '다목적기',   short: '다목적', col: '#7dff8a', desc: '제공·정밀타격 전천후 스윙롤 운용' },
-  STRIKE:    { id: 'STRIKE',    label: '전폭기',     short: '전폭',   col: '#ffd24a', desc: '장거리 고하중 정밀타격·종심 침투' },
-  ATTACK:    { id: 'ATTACK',    label: '공격기',     short: '공격',   col: '#ff9a3c', desc: '근접항공지원(CAS)·장갑 방호·저고도 지면효과' },
-  BOMBER:    { id: 'BOMBER',    label: '폭격기',     short: '폭격',   col: '#ff6a6a', desc: '전략 대량 폭장·CCRP 자동 투하·초음속 타격' },
-  SPECIAL:   { id: 'SPECIAL',   label: '요격·특수기', short: '특수',   col: '#c48bff', desc: '고속 요격·전자전·차세대 실험기 특수 플랫폼' },
+  FIGHTER:     { id: 'FIGHTER',     label: '제공전투기',   short: '제공',   col: '#55d8ff', desc: '공중 우세·근접전·고고도 에너지전 특화 (공중 120% / 지상 80%)' },
+  INTERCEPTOR: { id: 'INTERCEPTOR', label: '초고속 요격기', short: '요격',   col: '#38bdf8', desc: '고속 BVR 요격·특수기(+25%) 사냥·락온 거리 +20% (공중 115% / 지상 70%)' },
+  SEAD_EW:     { id: 'SEAD_EW',     label: '전자전·SEAD',  short: '전자전', col: '#a78bfa', desc: '대레이더·방공망 제압(160%)·ECM 펄스 카운터·ARM 마비 연장 (+50%)' },
+  PENETRATOR:  { id: 'PENETRATOR',  label: '침투 타격기',   short: '침투',   col: '#34d399', desc: '레이더 미점령 시에도 8km 이내 본진 직접 타격·사전 ASM 침투 (지상 130%)' },
+  STRIKE:      { id: 'STRIKE',      label: '전폭기',       short: '전폭',   col: '#ffd24a', desc: '장거리 고하중 정밀타격·고속 ASM 돌파 (공중 95% / 지상 135%)' },
+  MULTIROLE:   { id: 'MULTIROLE',   label: '다목적기',     short: '다목적', col: '#7dff8a', desc: '제공·정밀타격 스윙롤 운용 · 스텔스 다목적기 Silent ASM (100%/100%)' },
+  ATTACK:      { id: 'ATTACK',      label: '공격기',       short: '공격',   col: '#ff9a3c', desc: '근접항공지원(CAS)·장갑 방호·30초 DFM 면역 카운터 (공중 80% / 지상 125%)' },
+  BOMBER:      { id: 'BOMBER',      label: '폭격기',       short: '폭격',   col: '#ff6a6a', desc: '전략 대량 폭장·CCRP 자동 투하·6초 비상 가속 카운터 (공중 50% / 지상 180%)' },
+  RECON:          { id: 'RECON',          label: '정찰기',         short: '정찰',   col: '#22d3ee', desc: '고고도·저공 정찰 포드 스캔(피해 ×2.0 / 본진 ×1.5) · 데이터링크 중계' },
+  ATTACK_HELI:    { id: 'ATTACK_HELI',    label: '공격헬기',       short: '공격헬기', col: '#4ade80', desc: '전용 로터 물리·저속 클러터 은폐(-55%)·방공망 제압(145%)·버디 레이징([X])' },
+  TRANSPORT_HELI: { id: 'TRANSPORT_HELI', label: '수송헬기',       short: '수송헬기', col: '#2dd4bf', desc: '활주로 공병 복구(×2.5)·FARP 야전 보급(+80% 점령)·이동식 EW 비콘([X])' },
+  SPECIAL:        { id: 'SPECIAL',        label: '가상 슈퍼플레인', short: '특수',   col: '#f472b6', desc: '6·7세대 오리지널 실험기 특수 플랫폼 (공중 110% / 지상 110%)' },
 };
 
 const AIRCRAFT_CLASS = {
-  // 제공전투기 (12)
+  // 1. 제공전투기 (FIGHTER)
   f22:       { cat: 'FIGHTER',   sub: '스텔스 제공' },
+  f15:       { cat: 'FIGHTER',   sub: '대형 제공' },
+  f15j:      { cat: 'FIGHTER',   sub: '자위대 주력 제공 전투기' },
+  f15smtd:   { cat: 'FIGHTER',   sub: '2D TVC 실험 제공기' },
+  f8e:       { cat: 'FIGHTER',   sub: '함재 건파이터' },
+  f47:       { cat: 'FIGHTER',   sub: '6세대 NGAD 제공' },
   su27:      { cat: 'FIGHTER',   sub: '대형 제공' },
   su33:      { cat: 'FIGHTER',   sub: '함상 제공' },
   su47:      { cat: 'FIGHTER',   sub: '전진익 제공기' },
@@ -60,112 +78,160 @@ const AIRCRAFT_CLASS = {
   su57:      { cat: 'FIGHTER',   sub: '스텔스 제공' },
   ef2000:    { cat: 'FIGHTER',   sub: '슈퍼크루즈 제공' },
   j20:       { cat: 'FIGHTER',   sub: '스텔스 제공' },
+  j50:       { cat: 'FIGHTER',   sub: '6세대 람다익 제공' },
   kf21:      { cat: 'FIGHTER',   sub: '4.5세대 제공' },
   kf5e:      { cat: 'FIGHTER',   sub: '경량 제공' },
   mig21:     { cat: 'FIGHTER',   sub: '경량 요격·제공' },
   mirage3:   { cat: 'FIGHTER',   sub: '델타 제공·요격' },
   j7e:       { cat: 'FIGHTER',   sub: '이중델타 경량 제공' },
-  // 다목적기 (17)
+  j35j:      { cat: 'FIGHTER',   sub: '이중델타 코브라 요격기' },
+  x2_jp:     { cat: 'FIGHTER',   sub: '3D-TVC 스텔스 기술실증기' },
+  f3_jp:     { cat: 'FIGHTER',   sub: '6세대 차세대 대양 제공기' },
+  f86f:      { cat: 'FIGHTER',   sub: '1G 후퇴익 제공' },
+  f9f:       { cat: 'FIGHTER',   sub: '1G 함재 제공' },
+  mig17f:    { cat: 'FIGHTER',   sub: '1G 기총 제공' },
+  mig19s:    { cat: 'FIGHTER',   sub: '2G 초음속 제공' },
+  f86f_rok:  { cat: 'FIGHTER',   sub: '1G 건국 제공' },
+  hunter_f6: { cat: 'FIGHTER',   sub: '1G 4연장 아덴 제공' },
+  mystere4:  { cat: 'FIGHTER',   sub: '1G 후퇴익 제공' },
+  sea_hawk:  { cat: 'FIGHTER',   sub: '1G 함재 제공' },
+  j29f:      { cat: 'FIGHTER',   sub: '1G 스웨덴 후퇴익' },
+  j5:        { cat: 'FIGHTER',   sub: '1G 국산 제공' },
+  j6:        { cat: 'FIGHTER',   sub: '2G 초음속 제공' },
+  f86f_jp:   { cat: 'FIGHTER',   sub: '1G 자위대 제공' },
+
+  // 2. 초고속 요격기 (INTERCEPTOR)
+  mig31:     { cat: 'INTERCEPTOR', sub: '초고속 장거리 요격기' },
+  mig31k:    { cat: 'INTERCEPTOR', sub: '극초음속 타격 요격기' },
+  pakdp:     { cat: 'INTERCEPTOR', sub: '6세대 초고속 요격기' },
+  f14d:      { cat: 'INTERCEPTOR', sub: '가변익 함재 장거리 요격' },
+  f15jsi:    { cat: 'INTERCEPTOR', sub: '슈퍼 인터셉터 대형 요격기' },
+
+  // 3. 전자전·SEAD 전용 (SEAD_EW)
+  ea18g:       { cat: 'SEAD_EW', sub: '함상 전자전·SEAD기' },
+  tornado_ecr: { cat: 'SEAD_EW', sub: '가변익 전자전·SEAD기' },
+  su24mp:      { cat: 'SEAD_EW', sub: '4세대 전용 전자전기' },
+  j16d:        { cat: 'SEAD_EW', sub: '전술 전자전·SEAD기' },
+  j15dt:       { cat: 'SEAD_EW', sub: '함재 전자전·SEAD기' },
+
+  // 4. 침투 타격기 (PENETRATOR)
+  f117a:       { cat: 'PENETRATOR', sub: '스텔스 야간 침투 타격기' },
+  tornado_ids: { cat: 'PENETRATOR', sub: '가변익 초저공 침투기' },
+  su24:        { cat: 'PENETRATOR', sub: '가변익 저공 침투 타격' },
+  a6e:         { cat: 'PENETRATOR', sub: '전천후 야간 함재 침투' },
+  jh7a:        { cat: 'PENETRATOR', sub: '쌍발 저공 대함·침투기' },
+
+  // 5. 전폭기 (STRIKE)
+  f4e:         { cat: 'STRIKE', sub: '3세대 전천후 전폭' },
+  f15e:        { cat: 'STRIKE', sub: '전천후 중전폭기' },
+  f15ex:       { cat: 'STRIKE', sub: '대형 다목적 전폭' },
+  f15k:        { cat: 'STRIKE', sub: '대형 정밀 전폭' },
+  f15k_upg:    { cat: 'STRIKE', sub: 'AESA·EPAWSS 전폭' },
+  f16xl:       { cat: 'STRIKE', sub: '크랭크드 애로우 고속 전폭' },
+  su34:        { cat: 'STRIKE', sub: '장갑 전투폭격' },
+  tornado_gr4: { cat: 'STRIKE', sub: '정밀 스탠드오프 전폭' },
+  j16:         { cat: 'STRIKE', sub: '복좌 AESA 전폭' },
+  j36:         { cat: 'STRIKE', sub: '6세대 3발 대형타격' },
+  jh7a2:       { cat: 'STRIKE', sub: '정밀 스탠드오프 전폭' },
+
+  // 6. 다목적기 (MULTIROLE)
   f16:       { cat: 'MULTIROLE', sub: '경량 다목적' },
   f16v:      { cat: 'MULTIROLE', sub: 'AESA 다목적' },
   f18:       { cat: 'MULTIROLE', sub: '함상 다목적' },
   f18c:      { cat: 'MULTIROLE', sub: '4세대 함상 다목적' },
+  f35a:      { cat: 'MULTIROLE', sub: '5세대 공군 스텔스 다목적' },
   f35c:      { cat: 'MULTIROLE', sub: '함상 스텔스 다목적' },
   f35b:      { cat: 'MULTIROLE', sub: 'STOVL 스텔스 다목적' },
   f35c_nuke: { cat: 'MULTIROLE', sub: '핵침투 특수사양' },
   f35a_eur:  { cat: 'MULTIROLE', sub: '스텔스 다목적' },
-  rafale:    { cat: 'MULTIROLE', sub: '옴니롤 함상' },
+  f35b_eur:  { cat: 'MULTIROLE', sub: '유럽 함재 STOVL 스텔스' },
+  f35a_rok:  { cat: 'MULTIROLE', sub: '한국 공군 스텔스 다목적' },
+  f35a_jp:   { cat: 'MULTIROLE', sub: '5세대 자위대 스텔스 다목적' },
+  f35b_jp:   { cat: 'MULTIROLE', sub: '이즈모 함재 STOVL 스텔스' },
+  rafale:    { cat: 'MULTIROLE', sub: '옴니롤 다목적' },
+  rafale_m:  { cat: 'MULTIROLE', sub: '함상 옴니롤' },
   rafale_f5: { cat: 'MULTIROLE', sub: '옴니롤 함상 F5' },
   m2000:     { cat: 'MULTIROLE', sub: 'FBW 델타 다목적' },
   mig29smt:  { cat: 'MULTIROLE', sub: '전선 다목적' },
+  mig29kr:   { cat: 'MULTIROLE', sub: '4.5G 함재 다목적' },
+  su30sm2:   { cat: 'MULTIROLE', sub: '4.5G 3D TVC 다목적' },
   su75:      { cat: 'MULTIROLE', sub: '단발 스텔스 다목적' },
+  yak141:    { cat: 'MULTIROLE', sub: '초음속 함재 STOVL' },
   fa50:      { cat: 'MULTIROLE', sub: '경공격·다목적' },
   kf16u:     { cat: 'MULTIROLE', sub: 'AESA 다목적' },
   kf21_b2:   { cat: 'MULTIROLE', sub: '완전 다목적' },
   kf21_b3:   { cat: 'MULTIROLE', sub: '스텔스 다목적' },
   j10c:      { cat: 'MULTIROLE', sub: '카나드 AESA 다목적' },
-  // 전폭기 (7)
-  f4e:       { cat: 'STRIKE',    sub: '3세대 전천후 전폭' },
-  f15:       { cat: 'FIGHTER',   sub: '대형 제공' },
-  f15ex:     { cat: 'STRIKE',    sub: '대형 다목적 전폭' },
-  f15k:      { cat: 'STRIKE',    sub: '대형 정밀 전폭' },
-  f15k_upg:  { cat: 'STRIKE',    sub: 'AESA·EPAWSS 전폭' },
-  su34:      { cat: 'STRIKE',    sub: '장갑 전투폭격' },
-  j16:       { cat: 'STRIKE',    sub: '복좌 AESA 전폭' },
-  // 공격기 (7)
-  a10:       { cat: 'ATTACK',    sub: '중장갑 CAS' },
-  ac130:     { cat: 'ATTACK',    sub: '대형 건십' },
-  su24:      { cat: 'ATTACK',    sub: '저공 침투 타격' },
-  su25sm3:   { cat: 'ATTACK',    sub: '중장갑 CAS' },
-  harrier_gr3: { cat: 'ATTACK',  sub: 'VIFF 함재 공격' },
-  harrier_na:  { cat: 'ATTACK',  sub: 'VIFF 야간 함재' },
-  harrier2p:   { cat: 'ATTACK',  sub: 'VIFF 레이더 함재' },
-  // 신규 18기체 역할군 분류
-  a7d:            { cat: 'ATTACK',    sub: '공군 전술공격' },
-  f15e:           { cat: 'STRIKE',    sub: '전천후 중전폭기' },
-  f8e:            { cat: 'FIGHTER',   sub: '함재 건파이터' },
-  f14d:           { cat: 'FIGHTER',   sub: '가변익 함재 요격' },
-  a4m:            { cat: 'ATTACK',    sub: '경량 델타 함재공격' },
-  a6e:            { cat: 'ATTACK',    sub: '전천후 중함재공격' },
-  su17m4:         { cat: 'ATTACK',    sub: '가변익 전술공격' },
-  yak38m:         { cat: 'ATTACK',    sub: 'STOVL 함재공격' },
-  mig29kr:        { cat: 'MULTIROLE', sub: '4.5G 함재 다목적' },
-  jaguar:         { cat: 'ATTACK',    sub: '저공 전술공격' },
-  tornado_ids:    { cat: 'STRIKE',    sub: '가변익 저공전폭' },
-  tornado_gr4:    { cat: 'STRIKE',    sub: '정밀 스탠드오프 전폭' },
-  super_etendard: { cat: 'ATTACK',    sub: '대함 함재공격' },
-  q5e:            { cat: 'ATTACK',    sub: '초음속 전술공격' },
-  jh7a:           { cat: 'STRIKE',    sub: '쌍발 대함전폭' },
-  jh7a2:          { cat: 'STRIKE',    sub: '정밀 스탠드오프 전폭' },
-  j15:            { cat: 'MULTIROLE', sub: '4G 함재 다목적' },
-  j15t:           { cat: 'MULTIROLE', sub: 'EMALS AESA 함재' },
-  // 폭격기 (2)
-  b1b:       { cat: 'BOMBER',    sub: '초음속 전략폭격' },
-  tu160m2:   { cat: 'BOMBER',    sub: '마하2 초음속 전략폭격' },
-  tu22:      { cat: 'BOMBER',    sub: '초음속 전략폭격' },
-  // 요격·특수기 (7)
-  mig31:     { cat: 'SPECIAL',   sub: '초고속 요격기' },
-  mig31k:    { cat: 'SPECIAL',   sub: '극초음속 타격 요격' },
-  ea18g:     { cat: 'SPECIAL',   sub: '함상 전자전기' },
-  x40:       { cat: 'SPECIAL',   sub: '차세대 실험기' },
-  cfa44:     { cat: 'SPECIAL',   sub: '함상 실험기' },
-  pwmk1:     { cat: 'SPECIAL',   sub: '코디움 실험기' },
-  adfx02:    { cat: 'SPECIAL',   sub: '전술 실험기' },
-  // 6세대 현실 전투·함재·타격기 (9)
-  f47:       { cat: 'FIGHTER',   sub: '6세대 NGAD 제공' },
+  j15:       { cat: 'MULTIROLE', sub: '4G 함재 다목적' },
+  j15t:      { cat: 'MULTIROLE', sub: 'EMALS AESA 함재' },
+  j35:       { cat: 'MULTIROLE', sub: '5세대 함재 스텔스' },
   faxx:      { cat: 'MULTIROLE', sub: '6세대 함재 다목적' },
-  j50:       { cat: 'FIGHTER',   sub: '6세대 람다익 제공' },
-  j36:       { cat: 'ATTACK',    sub: '6세대 3발 대형타격' },
-  pakdp:     { cat: 'SPECIAL',   sub: '6세대 초고속 요격기' },
-  pakda:     { cat: 'BOMBER',    sub: '6세대 전익 전략타격' },
   gcap:      { cat: 'MULTIROLE', sub: '6세대 대형 다목적' },
   fcas:      { cat: 'MULTIROLE', sub: '6세대 함재 옴니롤' },
   kfxx:      { cat: 'MULTIROLE', sub: '6세대 국산 전폭·다목적' },
-  // 일본 항공자위대 (9)
   f4ej_kai:  { cat: 'MULTIROLE', sub: '방공·대함 개량 팬텀' },
-  f1_jp:     { cat: 'ATTACK',    sub: '초음속 지원·대함 공격기' },
-  f15j:      { cat: 'FIGHTER',   sub: '자위대 주력 제공 전투기' },
   f2a:       { cat: 'MULTIROLE', sub: 'AESA 대함·다목적 지원기' },
-  x2_jp:     { cat: 'FIGHTER',   sub: '3D-TVC 스텔스 기술실증기' },
-  f15jsi:    { cat: 'STRIKE',    sub: '슈퍼 인터셉터 대형 전폭기' },
-  f35a_jp:   { cat: 'MULTIROLE', sub: '5세대 자위대 스텔스 다목적' },
-  f35b_jp:   { cat: 'MULTIROLE', sub: '이즈모 함재 STOVL 스텔스' },
-  f3_jp:     { cat: 'FIGHTER',   sub: '6세대 차세대 대양 제공기' },
-  // 중국 전자전·폭격기 (3)
-  j16d:      { cat: 'SPECIAL',   sub: '전술 전자전·SEAD기' },
-  h6k:       { cat: 'BOMBER',    sub: '장거리 순항·대함 폭격기' },
-  h20:       { cat: 'BOMBER',    sub: '5세대 전익 스텔스 폭격기' },
-  // 유럽 전자전·스웨덴 사브 (5)
-  tornado_ecr:{ cat: 'SPECIAL',  sub: '가변익 전자전·SEAD기' },
-  j35j:      { cat: 'FIGHTER',   sub: '이중델타 코브라 요격기' },
   ja37:      { cat: 'MULTIROLE', sub: '카나드·역추력 전천후기' },
   gripen_c:  { cat: 'MULTIROLE', sub: '경량 카나드 다목적 전투기' },
   gripen_e:  { cat: 'MULTIROLE', sub: '광각 AESA·Arexis 다목적' },
+
+  // 7. 공격기 (ATTACK)
+  a10:            { cat: 'ATTACK', sub: '중장갑 CAS' },
+  ac130:          { cat: 'ATTACK', sub: '대형 건십' },
+  su25sm3:        { cat: 'ATTACK', sub: '중장갑 CAS' },
+  harrier_gr3:    { cat: 'ATTACK', sub: 'VIFF 함재 공격' },
+  harrier_na:     { cat: 'ATTACK', sub: 'VIFF 야간 함재' },
+  harrier2p:      { cat: 'ATTACK', sub: 'VIFF 레이더 함재' },
+  a7d:            { cat: 'ATTACK', sub: '공군 전술공격' },
+  a4m:            { cat: 'ATTACK', sub: '경량 델타 함재공격' },
+  su17m4:         { cat: 'ATTACK', sub: '가변익 전술공격' },
+  yak38m:         { cat: 'ATTACK', sub: 'STOVL 함재공격' },
+  jaguar:         { cat: 'ATTACK', sub: '저공 전술공격' },
+  super_etendard: { cat: 'ATTACK', sub: '대함 함재공격' },
+  q5e:            { cat: 'ATTACK', sub: '초음속 전술공격' },
+  f1_jp:          { cat: 'ATTACK', sub: '초음속 지원·대함 공격기' },
+  f84f:           { cat: 'ATTACK', sub: '1G 전술 공격기' },
+  fj4b:           { cat: 'ATTACK', sub: '1G 함재 공격기' },
+
+  // 8. 폭격기 (BOMBER)
+  b1b:     { cat: 'BOMBER', sub: '초음속 전략폭격' },
+  b2a:     { cat: 'BOMBER', sub: '전익 스텔스 전략폭격' },
+  tu160m2: { cat: 'BOMBER', sub: '마하2 초음속 전략폭격' },
+  tu22:    { cat: 'BOMBER', sub: '초음속 전략폭격' },
+  pakda:   { cat: 'BOMBER', sub: '6세대 전익 전략타격' },
+  h6k:     { cat: 'BOMBER', sub: '장거리 순항·대함 폭격기' },
+  h20:     { cat: 'BOMBER', sub: '5세대 전익 스텔스 폭격기' },
+  bm335:   { cat: 'BOMBER', sub: '초대형 결전 전략폭격기' },
+
+  // 9. 정찰기 (RECON)
+  sr71a:        { cat: 'RECON', sub: '마하 3.2 전략 정찰기' },
+  mig25rb:      { cat: 'RECON', sub: '고속 정찰·요격기' },
+  tornado_gr4a: { cat: 'RECON', sub: '초저공 TFR 전술정찰기' },
+  j8fr:         { cat: 'RECON', sub: '전투 겸용 전술정찰기' },
+
+  // 10. 공격헬기 · 수송헬기 (ATTACK_HELI / TRANSPORT_HELI)
+  ah64e:    { cat: 'ATTACK_HELI',    sub: '롱보우 중무장 공격헬기' },
+  ka52:     { cat: 'ATTACK_HELI',    sub: '동축반전 전천후 공격헬기' },
+  z10me:    { cat: 'ATTACK_HELI',    sub: 'MMW 레이더 공격헬기' },
+  uh60m:    { cat: 'TRANSPORT_HELI', sub: '전술 공병·수송 헬기' },
+  mi8amtsh: { cat: 'TRANSPORT_HELI', sub: '무장 수송·공병 헬기' },
+  z20:      { cat: 'TRANSPORT_HELI', sub: '전술 다목적 수송헬기' },
+
+  // 11. 가상 슈퍼플레인 (SPECIAL)
+  x40:    { cat: 'SPECIAL', sub: '차세대 실험기' },
+  cfa44:  { cat: 'SPECIAL', sub: '함상 실험기' },
+  pwmk1:  { cat: 'SPECIAL', sub: '코디움 실험기' },
+  adfx02: { cat: 'SPECIAL', sub: '전술 실험기' },
+  adf01:  { cat: 'SPECIAL', sub: 'COFFIN 6세대 슈퍼플레인' },
+  adf11f: { cat: 'SPECIAL', sub: '7세대 무인 코어 슈퍼플레인' },
+  x02s:   { cat: 'SPECIAL', sub: '가변익 레일건 슈퍼플레인' },
+  xfa27:  { cat: 'SPECIAL', sub: '가변익 함재 슈퍼플레인' },
 };
 
 function getAircraftRoleClass(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
-  const entry = (k && AIRCRAFT_CLASS[k]) || { cat: 'MULTIROLE', sub: '전술기' };
+  const raw = (k && AIRCRAFT_CLASS[k]) || { cat: 'MULTIROLE', sub: '전술기' };
+  const entry = typeof raw === 'string' ? { cat: raw.toUpperCase(), sub: '전술기' } : raw;
   const meta = AIRCRAFT_ROLE_CLASSES[entry.cat] || AIRCRAFT_ROLE_CLASSES.MULTIROLE;
   return { id: meta.id, label: meta.label, short: meta.short, col: meta.col, desc: meta.desc, sub: entry.sub };
 }
@@ -340,7 +406,7 @@ function getEnergyFightSpec(acOrKey) {
   return (k && ENERGY_FIGHT_PROFILE[k]) || { style: 'STANDARD', turnDragMul: 1.0, diveAccMul: 1.0, zoomClimbGravityMul: 1.0, highAlphaLiftBonus: 1.0, highAltRetention: 0.15, highAltCap: 1.12 };
 }
 
-const INTERCEPTOR_AC = ['mig31', 'mig31k', 'pakdp'];
+const INTERCEPTOR_AC = ['mig31', 'mig31k', 'pakdp', 'f14d', 'f15jsi'];
 
 function isInterceptorAc(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
@@ -419,6 +485,12 @@ const GUN_BALLISTICS_SPEC = {
   'Type 23-2K 23mm x2': { recoilN: 14800, xOff:  0.00, yOff: -0.16, vibFreq:  46, vibPitch: 0.042, vibYaw: 0.022, desc: '14.8kN 주익 뿌리 대칭 쌍열 23mm 기관포' },
   'ADEN 30mm':          { recoilN:  9200, xOff:  0.92, yOff: -0.22, vibFreq:  22, vibPitch: 0.044, vibYaw: 0.046, desc: '9.2kN 우측 주익 뿌리 단발 30mm 리볼버 기관포' },
   'Oerlikon KCA 30mm':  { recoilN: 15800, xOff:  0.00, yOff: -0.56, vibFreq:  23, vibPitch: 0.056, vibYaw: 0.026, desc: '15.8kN 복부 중심선 고속 30×173mm 장포신 리볼버 기관포' },
+  'M230 30mm Chain Gun':      { recoilN:  6400, xOff:  0.00, yOff: -0.82, vibFreq:  11, vibPitch: 0.026, vibYaw: 0.018, desc: '6.4kN 기수 하단 IHADSS 시선연동 30×113mmB 체인건 터렛' },
+  'M134D 7.62mm Minigun x2':  { recoilN:  2400, xOff:  0.00, yOff: -0.18, vibFreq:  60, vibPitch: 0.010, vibYaw: 0.008, desc: '2.4kN 스텁 윙 고정 쌍열 7.62mm 6연장 미니건 포드' },
+  '2A42 30mm Autocannon':     { recoilN: 11500, xOff:  0.88, yOff: -0.38, vibFreq:  10, vibPitch: 0.022, vibYaw: 0.032, desc: '11.5kN 우현 무게중심 NPPU-80 반고정 30×165mm 정밀 기관포' },
+  'UPK-23-250 23mm Pod x2':   { recoilN: 12500, xOff:  0.00, yOff: -0.36, vibFreq:  42, vibPitch: 0.028, vibYaw: 0.014, desc: '12.5kN 외장 고정 쌍열 GSh-23L 23mm 건포드' },
+  'PX-10A 23mm Chin Cannon':  { recoilN:  5200, xOff:  0.00, yOff: -0.76, vibFreq:  12, vibPitch: 0.022, vibYaw: 0.016, desc: '5.2kN 기수 하단 HMS 시선연동 23mm 체인 기관포 터렛' },
+  'CS/LM12 7.62mm Gatling x2':{ recoilN:  2400, xOff:  0.00, yOff: -0.18, vibFreq:  58, vibPitch: 0.010, vibYaw: 0.008, desc: '2.4kN 스텁 윙 고정 쌍열 7.62mm 6연장 개틀링 포드' },
 };
 
 const AC_GUN_MOUNT_OVERRIDE = {
@@ -512,6 +584,7 @@ function getGunBallisticsSpec(ac, hasGunPod) {
 }
 
 const GUN_CALIBER_VISUALS = {
+  mg762:     { caliberMm: 7.62, nation: 'WEST', widthPx: 1.0, nonTracerPx: 0.65, streakSec: 0.020, nonTracerAlpha: 0.20, tracerCol: '#ffe680', coreCol: '#fffbe6', flashCol: '#ffd866', flashScale: 0.60 },
   west20:    { caliberMm: 20, nation: 'WEST', widthPx: 1.5, nonTracerPx: 0.90, streakSec: 0.025, nonTracerAlpha: 0.24, tracerCol: '#ffe87a', coreCol: '#fffbe0', flashCol: '#ffd866', flashScale: 0.95 },
   west25:    { caliberMm: 25, nation: 'WEST', widthPx: 2.3, nonTracerPx: 1.15, streakSec: 0.032, nonTracerAlpha: 0.26, tracerCol: '#ffd25a', coreCol: '#fff5cc', flashCol: '#ffc44d', flashScale: 1.15 },
   euro27:    { caliberMm: 27, nation: 'EUR',  widthPx: 2.6, nonTracerPx: 1.30, streakSec: 0.034, nonTracerAlpha: 0.28, tracerCol: '#ffbc4a', coreCol: '#fff0c2', flashCol: '#ffb238', flashScale: 1.25 },
@@ -613,18 +686,50 @@ const AC_GUN_MUZZLES = {
   ja37:        { convergenceM: 780, barrels: [[ 0.00, -0.56, 3.8]] },
   gripen_c:    { convergenceM: 780, barrels: [[-0.58, -0.34, 3.9]] },
   gripen_e:    { convergenceM: 780, barrels: [[-0.58, -0.34, 4.0]] },
+  // 공격·수송 헬리콥터 실기 기총 총구 배치
+  ah64e:       { convergenceM: 650, barrels: [[ 0.00, -0.82, 3.4]] },
+  uh60m:       { convergenceM: 520, barrels: [[-1.18, -0.18, 1.5], [ 1.18, -0.18, 1.5]] },
+  ka52:        { convergenceM: 680, barrels: [[ 0.88, -0.38, 2.2]] },
+  mi8amtsh:    { convergenceM: 550, barrels: [[-1.48, -0.36, 1.2], [ 1.48, -0.36, 1.2]] },
+  z10me:       { convergenceM: 640, barrels: [[ 0.00, -0.76, 3.6]] },
+  z20:         { convergenceM: 520, barrels: [[-1.16, -0.18, 1.5], [ 1.16, -0.18, 1.5]] },
 };
+
+// 실기 고증 기반 헬리콥터 기총 마운트 / 시선연동 터렛 규격:
+// - AH-64E (M230): IHADSS 헬멧 시선연동 기수 터렛 (±86° 방위 / +11°~-60° 고각)
+// - Z-10ME (PX-10A): HMS 헬멧 시선연동 기수 터렛 (±65° 방위 / +12°~-45° 고각)
+// - Ka-52 (2A42): 우현 무게중심 NPPU-80 반고정 마운트 (-2.5°~+9° 방위 / +3.5°~-37° 고각 · 고정밀 저반동)
+// - UH-60M / Mi-8AMTSh / Z-20: 스텁 윙·아우트리거 전방 고정 건포드 (터렛 회전 불가)
+const HELI_GUN_MOUNTS = {
+  ah64e:    { mode: 'HMD_TURRET',    label: 'IHADSS 시선연동 터렛',        azMinDeg: -86,  azMaxDeg: 86,  elMinDeg: -60, elMaxDeg: 11,  slewDegS: 115, canHmdSlave: true,  autoTrackRangeM: 3200, spreadMul: 0.95, pivot: [0.00, -0.82, 2.75], barrelLen: 1.55 },
+  z10me:    { mode: 'HMD_TURRET',    label: 'HMS 시선연동 터렛',           azMinDeg: -65,  azMaxDeg: 65,  elMinDeg: -45, elMaxDeg: 12,  slewDegS:  95, canHmdSlave: true,  autoTrackRangeM: 2900, spreadMul: 0.95, pivot: [0.00, -0.74, 3.05], barrelLen: 1.45 },
+  ka52:     { mode: 'LIMITED_MOUNT', label: 'NPPU-80 우현 반고정 마운트',  azMinDeg: -2.5, azMaxDeg: 9.0, elMinDeg: -37, elMaxDeg: 3.5, slewDegS:  48, canHmdSlave: false, autoTrackRangeM: 3400, spreadMul: 0.65, pivot: [0.88, -0.32, 1.65], barrelLen: 2.05 },
+  uh60m:    { mode: 'FIXED',         label: '전방 고정 M134D 포드',        azMinDeg: 0,    azMaxDeg: 0,   elMinDeg: 0,   elMaxDeg: 0,   slewDegS:   0, canHmdSlave: false, autoTrackRangeM: 0,    spreadMul: 1.15 },
+  mi8amtsh: { mode: 'FIXED',         label: '전방 고정 UPK-23 포드',       azMinDeg: 0,    azMaxDeg: 0,   elMinDeg: 0,   elMaxDeg: 0,   slewDegS:   0, canHmdSlave: false, autoTrackRangeM: 0,    spreadMul: 1.10 },
+  z20:      { mode: 'FIXED',         label: '전방 고정 CS/LM12 포드',      azMinDeg: 0,    azMaxDeg: 0,   elMinDeg: 0,   elMaxDeg: 0,   slewDegS:   0, canHmdSlave: false, autoTrackRangeM: 0,    spreadMul: 1.15 },
+};
+
+function getHeliGunMount(acOrKey) {
+  if (!acOrKey) return null;
+  const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey.key || '');
+  if (HELI_GUN_MOUNTS[k]) return HELI_GUN_MOUNTS[k];
+  if (typeof acOrKey === 'object' && acOrKey.isHeli) {
+    return { mode: 'FIXED', label: '전방 고정 기총', azMinDeg: 0, azMaxDeg: 0, elMinDeg: 0, elMaxDeg: 0, slewDegS: 0, canHmdSlave: false, autoTrackRangeM: 0, spreadMul: 1.0 };
+  }
+  return null;
+}
 
 function getGunCaliberVisual(ac, hasGunPod) {
   if (ac && ac.isPlslGun) return GUN_CALIBER_VISUALS.plsl;
   const gName = hasGunPod ? 'GAU-22/A' : String((ac && ac.gunName) || 'M61');
+  if (/M134|CS\/LM12|7\.62mm/i.test(gName)) return GUN_CALIBER_VISUALS.mg762;
   if (/GAU-8/i.test(gName)) return GUN_CALIBER_VISUALS.gau8_30;
   if (/Dual HGP/i.test(gName)) return GUN_CALIBER_VISUALS.hgp;
   if (/GAU-22|GAU-12|25mm/i.test(gName)) return GUN_CALIBER_VISUALS.west25;
   if (/BK-27|27mm/i.test(gName)) return GUN_CALIBER_VISUALS.euro27;
-  if (/GIAT|DEFA|ADEN|Oerlikon|KCA/i.test(gName)) return GUN_CALIBER_VISUALS.euro30;
-  if (/GSh-30|Gsh-30|NR-30|Type 30/i.test(gName)) return GUN_CALIBER_VISUALS.east30;
-  if (/GSh-23|Gsh-6-23|Type 23|23mm/i.test(gName)) return GUN_CALIBER_VISUALS.east23;
+  if (/GIAT|DEFA|ADEN|Oerlikon|KCA|M230/i.test(gName)) return GUN_CALIBER_VISUALS.euro30;
+  if (/GSh-30|Gsh-30|NR-30|Type 30|2A42/i.test(gName)) return GUN_CALIBER_VISUALS.east30;
+  if (/GSh-23|Gsh-6-23|Type 23|UPK-23|PX-10A|23mm/i.test(gName)) return GUN_CALIBER_VISUALS.east23;
   return GUN_CALIBER_VISUALS.west20;
 }
 
@@ -1295,10 +1400,12 @@ const NO_HMD_AIRCRAFT = new Set([
   // 3세대 전원
   'f4e', 'f8e', 'a4m', 'a7d', 'mig21', 'su17m4', 'yak38m', 'kf5e',
   'mirage3', 'jaguar', 'harrier_gr3', 'j35j', 'j7e', 'q5e', 'f4ej_kai', 'f1_jp',
-  // 초기 4세대 · 폭격기 · 공격기 · 실기 HMD 미탑재(F-22A / F-15S/MTD / F-16XL / B-2A / Su-24MP)
-  'f14d', 'f15', 'f16', 'f16xl', 'f15smtd', 'f22', 'a6e', 'b1b', 'b2a', 'ac130',
+  // 초기 4세대 · 폭격기 · 공격기 · 실기 HMD 미탑재(F-22A / F-117A / F-15S/MTD / F-16XL / B-2A / Su-24MP)
+  'f14d', 'f15', 'f16', 'f16xl', 'f15smtd', 'f22', 'f117a', 'a6e', 'b1b', 'b2a', 'ac130',
   'su24', 'su24mp', 'su25sm3', 'tu22', 'bm335', 'mig31', 'mig31k',
   'm2000', 'tornado_ids', 'super_etendard', 'ja37', 'fa50', 'jh7a', 'h6k', 'h20', 'f15j',
+  // 수송헬기 3종은 HMD 미탑재 (공격헬기 AH-64E/Ka-52/Z-10ME는 실기 HMD/IHADSS 탑재)
+  'uh60m', 'mi8amtsh', 'z20',
 ]);
 
 function hasHmdAc(acOrKey) {
