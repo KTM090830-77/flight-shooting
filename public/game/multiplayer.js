@@ -36,6 +36,11 @@
     const k = String(acKey || '').toLowerCase();
     if (k === NUKE_KEY) return '멀티롤·전술핵 40% [ASM]';
     if (k === LINDWURM_KEY) return '공중25%·지상220% [ASM]';
+    const isRecon = !!(typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k] && AIRCRAFT[k].isRecon);
+    if (isRecon) {
+      const canDfm = (k === 'tornado_gr4a' || k === 'j8fr');
+      return canDfm ? '정찰·마킹×2.0 [RECON·DFM]' : '정찰·마킹×2.0 [RECON]';
+    }
     const role = getRoleMetaForAc(k);
     if (role === 'BOMBER') return '공중50%·지상180% [ASM]';
     if (role === 'ATTACK') return '공중80%·지상120% [ASM]';
