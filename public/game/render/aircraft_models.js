@@ -2103,4 +2103,72 @@
     ];
     for (const ep of ewPods) MODELS.j15dt.parts.push(ep);
   }
+
+  // ── ★ 정찰기 (RECON) 4종 전용 3D 모델 ──
+  // 1) SR-71A Blackbird: 초장형 블렌디드 차인 동체 + 주익 중간 대형 J58 나셀(쇼크콘) + 내측 경사 쌍수직미익
+  MODELS.sr71a = buildRealisticAirframe({
+    noseZ: 15.8, tailZ: -9.8, bodyW: 1.05, topH: 0.62, botH: 0.44, radomeIdx: 1, radomeCol: [32, 36, 42],
+    canopy: 'tandem', canopyZF: 9.2, canopyZR: 5.4, canopyW: 0.62, canopyH: 0.44, canopyTint: [46, 62, 78],
+    intake: 'none',
+    wing: { rx: 1.05, ry: -0.05, span: 8.6, ty: -0.10, rLE: 3.5, tLE: -5.2, tTE: -9.4, rTE: -9.6, thick: 0.14 },
+    hstab: null,
+    tailType: 'twin', tailX: 4.15, tailH: 2.85, tailCant: -14 * D2R, tailZF: -4.2, tailZR: -9.4, tailTipZF: -6.8, tailTipZR: -9.5,
+    extraParts: [
+      ..._sym([
+        // 전방 동체 블렌디드 차인(Chine) 스트레이크
+        [[[0.62, 0.00, 15.8], [1.45, -0.04, 10.5], [1.72, -0.06, 3.5], [1.05, -0.05, 3.5]], 0.78, 'body'],
+        // 주익 중간 대형 원통형 J58-P4 터보램제트 나셀 + 전방 쇼크콘
+        [[[3.55, 0.56, 0.6], [4.75, 0.56, 0.6], [4.75, 0.56, -9.6], [3.55, 0.56, -9.6]], 0.72, 'bodyDark'],
+        [[[3.55, -0.56, -9.6], [4.75, -0.56, -9.6], [4.75, -0.56, 0.6], [3.55, -0.56, 0.6]], 0.48, 'bodyDark'],
+        [[[4.15, 0.00, 2.2], [3.62, 0.48, 0.6], [4.68, 0.48, 0.6]], 0.85, 'accent'],
+      ]),
+    ],
+    flames: [[-4.15, 0.0, -9.7], [4.15, 0.0, -9.7]], nozzleR: 0.62, accent: [175, 42, 42],
+  });
+
+  // 2) MiG-25RB Foxbat: 대형 사각 측면 흡입구 + 고익 사다리꼴 주익 + 외측 경사 쌍수직미익 + 정찰 기수
+  MODELS.mig25rb = buildRealisticAirframe({
+    noseZ: 12.2, tailZ: -7.4, bodyW: 1.55, topH: 0.78, botH: 0.62, radomeIdx: 1, radomeCol: [188, 194, 200],
+    canopy: 'bubble', canopyZF: 8.0, canopyZR: 5.0, canopyW: 0.64, canopyH: 0.54, canopyTint: [78, 128, 156],
+    intake: 'sideBox', intakeX: 1.48, intakeW: 0.88, intakeH: 0.92, intakeZF: 4.8, intakeZR: -7.2,
+    wing: { rx: 1.75, ry: 0.36, span: 7.1, ty: 0.14, rLE: 2.2, tLE: -2.0, tTE: -4.6, rTE: -4.2, thick: 0.16 },
+    hstab: { rx: 1.42, ry: -0.08, span: 4.35, ty: -0.14, rLE: -4.8, tLE: -6.9, tTE: -8.0, rTE: -7.2 },
+    tailType: 'twin', tailX: 1.42, tailH: 3.15, tailCant: 11 * D2R, tailZF: -3.2, tailZR: -7.2, tailTipZF: -5.6, tailTipZR: -7.4,
+    extraParts: [
+      // 기수 하부 정찰 카메라 윈도우 페어링
+      [[[-0.36, -0.58, 10.2], [0.36, -0.58, 10.2], [0.42, -0.86, 6.2], [-0.42, -0.86, 6.2]], 0.58, 'bodyDark'],
+    ],
+    flames: [-0.82, 0.82], nozzleR: 0.56, accent: [142, 154, 166],
+  });
+
+  // 3) Panavia Tornado GR4A: 가변후퇴익 + 대형 단일 수직미익 + 복부 TIRRS 적외선 정찰 블리스터
+  MODELS.tornado_gr4a = buildRealisticAirframe({
+    noseZ: 9.4, tailZ: -6.0, bodyW: 1.12, topH: 0.68, botH: 0.58, radomeIdx: 1, radomeCol: [64, 68, 74],
+    canopy: 'tandem', canopyZF: 5.8, canopyZR: 2.4, canopyW: 0.68, canopyH: 0.52, canopyTint: [74, 118, 142],
+    intake: 'sideBox', intakeX: 1.05, intakeW: 0.58, intakeH: 0.62, intakeZF: 2.8, intakeZR: -5.4,
+    wing: { rx: 1.25, ry: 0.28, span: 7.0, ty: 0.18, rLE: 1.8, tLE: -1.8, tTE: -3.4, rTE: -2.4, thick: 0.15 },
+    hstab: { rx: 1.02, ry: -0.06, span: 3.45, ty: -0.10, rLE: -3.8, tLE: -5.4, tTE: -6.2, rTE: -5.7 },
+    tailType: 'single', tailH: 3.35, tailZF: -2.0, tailZR: -5.8, tailTipZF: -4.8, tailTipZR: -6.0,
+    extraParts: [
+      // 동체 하부 TIRRS 적외선 정찰 센서 블리스터
+      [[[-0.32, -0.68, 4.4], [0.32, -0.68, 4.4], [0.36, -1.04, 1.4], [-0.36, -1.04, 1.4]], 0.62, 'bodyDark'],
+    ],
+    flames: [-0.52, 0.52], nozzleR: 0.40, accent: [118, 128, 134],
+  });
+
+  // 4) Shenyang J-8FR Finback-B: 초장형 바늘 기수 + 측면 흡입구 + 크롭드 델타 주익 + 대형 단일 미익 + 복부 핀
+  MODELS.j8fr = buildRealisticAirframe({
+    noseZ: 11.2, tailZ: -6.8, bodyW: 0.96, topH: 0.66, botH: 0.54, radomeIdx: 1, radomeCol: [58, 66, 72],
+    canopy: 'bubble', canopyZF: 6.8, canopyZR: 4.2, canopyW: 0.56, canopyH: 0.48, canopyTint: [82, 132, 158],
+    intake: 'sideBox', intakeX: 0.96, intakeW: 0.52, intakeH: 0.60, intakeZF: 4.0, intakeZR: -6.2,
+    wing: { rx: 1.08, ry: 0.02, span: 5.2, ty: -0.06, rLE: 2.6, tLE: -2.6, tTE: -4.2, rTE: -4.0, thick: 0.14 },
+    hstab: { rx: 0.96, ry: -0.04, span: 3.1, ty: -0.10, rLE: -4.6, tLE: -6.0, tTE: -6.8, rTE: -6.4 },
+    tailType: 'single', tailH: 2.95, tailZF: -2.8, tailZR: -6.6, tailTipZF: -5.4, tailTipZR: -6.8,
+    extraParts: [
+      // 복부 대형 안정 핀 + 정찰 카메라 베이
+      [[[-0.06, -0.66, -3.2], [0.06, -0.66, -3.2], [0.06, -1.45, -5.8], [-0.06, -1.45, -5.8]], 0.58, 'bodyDark'],
+      [[[-0.32, -0.62, 6.2], [0.32, -0.62, 6.2], [0.34, -0.92, 3.0], [-0.34, -0.92, 3.0]], 0.60, 'bodyDark'],
+    ],
+    flames: [-0.46, 0.46], nozzleR: 0.38, accent: [182, 190, 198],
+  });
 })();

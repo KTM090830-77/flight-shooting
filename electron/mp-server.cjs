@@ -81,6 +81,7 @@ const AIRCRAFT_GEN_MAP = {
   x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, x02s: 6.0, xfa27: 6.0,
   // 7.0G (7 PT)
   adf11f: 7.0,
+  sr71a: 2.0, mig25rb: 2.0, tornado_gr4a: 2.0, j8fr: 2.0,
 };
 
 // Canonical aircraft role categories matching AIRCRAFT_CLASS in public/game/data.js
@@ -104,6 +105,7 @@ const AIRCRAFT_ROLE_MAP = {
   // SPECIAL
   mig31: 'SPECIAL', mig31k: 'SPECIAL', ea18g: 'SPECIAL', j16d: 'SPECIAL', tornado_ecr: 'SPECIAL',
   x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', x02s: 'SPECIAL', adf11f: 'SPECIAL', pakdp: 'SPECIAL',
+  sr71a: 'SPECIAL', mig25rb: 'SPECIAL', tornado_gr4a: 'SPECIAL', j8fr: 'SPECIAL',
 };
 
 function resolveAircraftRole(acKey) {
@@ -115,6 +117,24 @@ function resolveAircraftRole(acKey) {
 }
 
 const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'tornado_ecr']);
+const RECON_AIRCRAFT = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
+
+function hasTeamReconAirborne(room, team) {
+  if (!room || !room.players || !team) return false;
+  for (const pl of room.players.values()) {
+    if (pl && pl.alive && pl.team === team && RECON_AIRCRAFT.has(String(pl.aircraft || '').toLowerCase())) return true;
+  }
+  return false;
+}
+
+function getActiveReconMarkMul(room, team, key) {
+  const m = room && room.match && room.match.reconMarks;
+  if (!m || !key) return 1.0;
+  const rec = m.get(String(key));
+  if (!rec || rec.untilMs <= Date.now()) return 1.0;
+  if (rec.byTeam && team && rec.byTeam !== team) return 1.0;
+  return rec.dmgMul || 1.0;
+}
 
 function getCapitalRoleDamageProfile(acKey, weaponLabel, isNukeFlag) {
   const k = String(acKey || 'f16').trim().toLowerCase();
@@ -1872,7 +1892,19 @@ function createMultiplayerEngine(engineOpts = {}) {
     if (pendingSpecialAlert) {
       pendingSpecialAlert.pos = p.pos.slice();
       pendingSpecialAlert.fwd = p.fwd.slice();
-      broadcastRoom(room, pendingSpecialAlert);
+      // 아군 팀에는 항상 출격 알림, 상대 팀에는 해당 팀에 정찰기(RECON)가 공중에 떠 있을 때만 조기경보 발신!
+      const oppTeam = p.team === 'BLUE' ? 'RED' : 'BLUE';
+      const oppHasRecon = hasTeamReconAirborne(room, oppTeam);
+      for (const pl of room.players.values()) {
+        if (!pl || !pl.ws) continue;
+        if (pl.team === p.team) {
+          sendJson(pl.ws, pendingSpecialAlert);
+        } else if (oppHasRecon) {
+          sendJson(pl.ws, Object.assign({}, pendingSpecialAlert, {
+            text: `🛰 [RECON 조기경보] ${pendingSpecialAlert.text || '적 특수기 출격 감지!'}`,
+          }));
+        }
+      }
     }
     p.vel = sp.vel.slice();
     p.spd = 240;
@@ -2693,7 +2725,8 @@ function createMultiplayerEngine(engineOpts = {}) {
               }
             }
           }
-          const dmg = Math.max(1, Math.round(rawDmg * shooterProf.airMul * ewCoverMul));
+          const reconMul = getActiveReconMarkMul(room, peer.team, victim.id);
+          const dmg = Math.max(1, Math.round(rawDmg * shooterProf.airMul * ewCoverMul * reconMul));
           victim.hp = Math.max(0, victim.hp - dmg);
           const prevDmg = victim.damageBy.get(peer.id) || 0;
           victim.damageBy.set(peer.id, prevDmg + dmg);
@@ -2837,6 +2870,36 @@ function createMultiplayerEngine(engineOpts = {}) {
             callsign: peer.callsign,
             hp: peer.hp,
             hpMax: peer.hpMax || 230,
+          });
+          break;
+        }
+
+        case 'recon:mark': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive || !room.match) return;
+          if (!RECON_AIRCRAFT.has(String(peer.aircraft || '').toLowerCase())) return;
+          const targetId = cleanStr(msg.targetId, 48, '');
+          if (!targetId) return;
+          const isBase = msg.targetKind === 'base';
+          const dmgMul = isBase ? 1.5 : 2.0;
+          const durSec = clamp(msg.durationSec || 25, 10, 30);
+          if (!room.match.reconMarks) room.match.reconMarks = new Map();
+          room.match.reconMarks.set(targetId, {
+            untilMs: Date.now() + durSec * 1000,
+            dmgMul,
+            byTeam: peer.team,
+            byId: peer.id,
+          });
+          peer.score = (peer.score || 0) + 35;
+          broadcastRoom(room, {
+            type: 'recon:marked',
+            targetKind: cleanStr(msg.targetKind, 16, 'air'),
+            targetId,
+            targetName: cleanStr(msg.targetName, 36, 'TARGET'),
+            dmgMul,
+            durationSec: durSec,
+            byTeam: peer.team,
+            byCallsign: peer.callsign,
           });
           break;
         }
@@ -2989,7 +3052,8 @@ function createMultiplayerEngine(engineOpts = {}) {
           } else {
             const raw = clamp(msg.dmg || 0, 1, 1800);
             const asmMul = asmBonus ? (1.15 + Math.max(0, asmGates - 1) * 0.10) : 1.0; // 1.15x ~ 1.55x
-            effectiveDmg = Math.max(1, Math.round(raw * prof.groundMul * asmMul));
+            const reconBaseMul = getActiveReconMarkMul(room, peer.team, targetTeam);
+            effectiveDmg = Math.max(1, Math.round(raw * prof.groundMul * asmMul * reconBaseMul));
           }
 
           const actualBaseDmg = Math.min(base.hp, effectiveDmg);

@@ -218,7 +218,7 @@ function getPylonOptMeta(ac, optId, qty) {
     return { id: optId, resolvedKey: WPN[k] ? k : (WPN[optId] ? optId : 'aim9'), qty: q, name: `${nm} x${q}`, shortName: `${nm.split(' ')[0]} x${q}`, cat: 'ir', slot: '1', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 1800 * q };
   }
   // 공대공 ARH (Slot 2)
-  if (['aim120', 'aim120d', 'aim260', 'aim54', 'r77', 'r77_1', 'r77m', 'r27et', 'meteor', 'mica_em', 'mica_em_ng', 'pl12', 'pl15', 'pl17', 'darkfire', 'aam4b'].includes(optId)) {
+  if (['aim120', 'aim120d', 'aim260', 'aim54', 'aim174', 'r77', 'r77_1', 'r77m', 'r27et', 'meteor', 'mica_em', 'mica_em_ng', 'pl12', 'pl15', 'pl17', 'darkfire', 'aam4b'].includes(optId)) {
     const k = _pylonResolveArhKey(ac, optId);
     const spec = (typeof WPN !== 'undefined' && WPN[k]) || (typeof WPN !== 'undefined' && WPN[optId]) || WPN.aim120;
     const nm = (WPN[k] ? WPN[k].name : (typeof k === 'string' && k.includes('-') ? k : spec.name));
@@ -572,10 +572,10 @@ function getPylonSchema(ac, mission) {
         : [_mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('aim9', 1), _mkOpt('agm', 1), _mkOpt('mk84', 1)];
       const midWet = isG
         ? [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('agm', 1), _mkOpt('mk84', 1)]
-        : [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 1), _mkOpt('agm', 1)];
+        : [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim174', 1), _mkOpt('aim7', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 1), _mkOpt('agm', 1)];
       const inWet = isG
         ? [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('aim120', 1)]
-        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('aim120', 1)];
+        : [_mkOpt('droptank', 1), _mkOpt('aim174', 1), _mkOpt('mk84', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('aim120', 1)];
       const cheek = [_mkOpt('aim120', 1), _mkOpt('aim7', 1)];
       const clOpts = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
       if (!isG) S.push(_mkStation('S1', '좌 익단 S1', 'external', -0.96, -0.92, 0.10, tipOpts));
@@ -2956,6 +2956,53 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    case 'sr71a': {
+      // 실기 SR-71A 고증: 완전 비무장 전략 정찰기 (내부 SAR/EO 센서 베이 고정)
+      S.push(
+        _mkStation('BAY-F', '기수 광학·SAR 정찰 베이 (고정)', 'internal', 0.0, 0.0, 0.50, [], { locked: true }),
+      );
+      break;
+    }
+
+    case 'mig25rb': {
+      // 요격 겸용 고속 정찰기: 폭격 불가, 주익 4스테이션에 공대공 요격 무장만 탑재
+      const outW = [_mkOpt('r60m', 2), _mkOpt('r60m', 1), _mkOpt('r27er', 1)];
+      const inW  = [_mkOpt('r27er', 1), _mkOpt('r60m', 2)];
+      S.push(
+        _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.68, -0.68, 0.06, outW),
+        _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.38, -0.38, 0.02, inW),
+        _mkStation('W-R1', '우 내익 W-R1', 'external',  0.38,  0.38, 0.02, inW),
+        _mkStation('W-R2', '우 외익 W-R2', 'external',  0.68,  0.68, 0.06, outW),
+      );
+      break;
+    }
+
+    case 'tornado_gr4a': {
+      // 실기 Tornado GR4A: TIRRS 적외선 정찰장비 탑재 + 외익 자위용 IR 미사일 2발 + 내익 증조
+      const outW = [_mkOpt('aim9m', 1), _mkOpt('iris_t', 1)];
+      const inW  = [_mkOpt('droptank', 1), _mkOpt('aim9m', 1)];
+      S.push(
+        _mkStation('W-L2', '좌 외익 자위레일', 'external', -0.66, -0.66, 0.06, outW),
+        _mkStation('W-L1', '좌 내익 습식',     'external', -0.36, -0.36, 0.02, inW, { wet: true }),
+        _mkStation('W-R1', '우 내익 습식',     'external',  0.36,  0.36, 0.02, inW, { wet: true }),
+        _mkStation('W-R2', '우 외익 자위레일', 'external',  0.66,  0.66, 0.06, outW),
+      );
+      break;
+    }
+
+    case 'j8fr': {
+      // 실기 J-8FR: 기수 정찰 베이 + 주익 4스테이션에 PL-5E/PL-10 단거리 & PL-12 중거리 운용
+      const outW = [_mkOpt('pl5e', 1), _mkOpt('pl10', 1)];
+      const inW  = [_mkOpt('pl12', 1), _mkOpt('pl5e', 1), _mkOpt('pl10', 1), _mkOpt('droptank', 1)];
+      S.push(
+        _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.68, -0.68, 0.06, outW),
+        _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.36, -0.36, 0.02, inW, { wet: true }),
+        _mkStation('W-R1', '우 내익 W-R1', 'external',  0.36,  0.36, 0.02, inW, { wet: true }),
+        _mkStation('W-R2', '우 외익 W-R2', 'external',  0.68,  0.68, 0.06, outW),
+      );
+      break;
+    }
+
     default: {
       // 안전 폴백
       const fb = [_mkOpt('aim9m', 1), _mkOpt('mk83', 1)];
@@ -3417,6 +3464,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
     if (nation === 'usa') {
       if (id === 'aim9') return hasW('us_aim9x') ? opt : _mkOpt('aim9m', qty);
       if (id === 'aim54') return hasW('us_aim54') ? opt : (hasW('us_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2)));
+      if (id === 'aim174') return hasW('us_aim174') ? opt : (hasW('us_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2)));
       if (id === 'aim260') return hasW('us_aim260') ? opt : (hasW('us_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2)));
       if (id === 'aim120') return hasW('us_aim120c') ? opt : _mkOpt('aim7', Math.min(qty, 2));
       if (id === 'gbu31' || id === 'gbu32') return hasW('us_jdam') ? opt : null;
@@ -3769,7 +3817,7 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
     'vikhr', 'zuni', 'sneb68', 's24b', 'type90', 's8kom', 'hydra70',
     'kggb', 'gbu32', 'aasm', 'umpk500', 'ls6', 'spear3', 'sdb',
     'qaam', 'iris_t', 'pl10', 'pl5e', 'mica_ir', 'magic2', 'r73', 'r74', 'r60m', 'aim9m', 'aim9',
-    'r37', 'meteor_s3', 'r27er', 'r3r', 'super530d', 'r530', 'aim7', 'r27et', 'aim54', 'aim260', 'darkfire', 'pl17', 'meteor', 'pl15', 'pl12', 'mica_em', 'r77_1', 'r77m', 'aim120',
+    'r37', 'meteor_s3', 'r27er', 'r3r', 'super530d', 'r530', 'aim7', 'r27et', 'aim54', 'aim174', 'aim260', 'darkfire', 'pl17', 'meteor', 'pl15', 'pl12', 'mica_em', 'r77_1', 'r77m', 'aim120',
     'droptank',
   ];
 

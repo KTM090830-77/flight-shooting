@@ -2115,6 +2115,10 @@ function checkAasWeaponDir(W, part, atkPos, atkVel) {
 
 function hurt(W, a, amt, src, cred, atkPos, atkVel) {
   if (!a.alive) return;
+  // 정찰기(RECON) 스캔 마킹 피해 배율 (일반 적기/지상/함선 ×2.0, 본진 ×1.5)
+  if (a.reconMarkedUntil && W && W.t < a.reconMarkedUntil && a !== W.player && !a.isRemotePlayer && !a.mpBaseTeam) {
+    amt = Math.round(amt * (a.reconDmgMul || 2.0));
+  }
   if (W && W.isMultiplayer && typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') {
     const isFromPlayer = (cred && cred.by === 'player') || (!cred && a !== W.player && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
     if (isFromPlayer && !a.friendly) {
@@ -2835,6 +2839,40 @@ function stepPlayer(W, p, inp, dt) {
     p.heat = Math.max(0.22, p.heat * g6m.heatMul);
   }
 
+  // SR-71A Blackbird 고증: 저속(M < 1.6)에서는 티타늄 열팽창 간극으로 JP-7 연료 지속 누출, M 1.8+에서는 열팽창 밀봉으로 누출 중단
+  if (ac && ac.sr71ThermalSeal && p.alive) {
+    if (M >= 1.80) {
+      p.sr71Sealed = true;
+    } else if (M < 1.60) {
+      p.sr71Sealed = false;
+      p.fuel = Math.max(0, p.fuel - 3.8 * dt);
+    }
+  }
+  // MiG-25RB Foxbat 고증: 기본 마하 3.0 리미터 자동 추력 제한 / Shift+0 리미트 해제 시 마하 3.22 돌파 가능(단 M>3.0 초과 시 엔진 열손상 + 틱당 화재 확률)
+  let mig25ThrustLimMul = 1.0;
+  if (ac && ac.mig25MachLimit && p.alive) {
+    const mLim = ac.mig25MachLimit;
+    if (!p.mig25LimiterOff) {
+      if (M > mLim - 0.04) {
+        mig25ThrustLimMul = clamp(1 - (M - (mLim - 0.04)) / 0.06, 0.06, 1.0);
+      }
+    } else if (M > mLim) {
+      const mMax = ac.mig25MaxMach || 3.22;
+      if (M > mMax - 0.03) mig25ThrustLimMul = clamp(1 - (M - (mMax - 0.03)) / 0.05, 0.08, 1.0);
+      p._mig25OverT = (p._mig25OverT || 0) + dt;
+      if (p._mig25OverT >= 0.5) {
+        p._mig25OverT = 0;
+        if (typeof addSubsysDmg === 'function') {
+          addSubsysDmg(W, p, 'engL', 2.8);
+          addSubsysDmg(W, p, 'engR', 2.8);
+        }
+        if (typeof igniteAircraftPart === 'function' && rnd() < 0.16) {
+          igniteAircraftPart(W, p, rnd() < 0.5 ? 'engL' : 'engR', null, true);
+        }
+      }
+    }
+  }
+
   let T = 0, burn = 0, tL = 0, tR = 0;
   const altExp = 0.7 * (1 - clamp((g6m && g6m.altDecayRelief) || 0, 0, 0.65));
   const altFactor = Math.pow(rho / 1.225, altExp);
@@ -2852,7 +2890,7 @@ function stepPlayer(W, p, inp, dt) {
       ? (1 + 0.50 * clamp(M - 0.4, 0, 1.3))
       : (1 + 0.22 * clamp(M - 0.4, 0, 0.50)) * clamp(1 - 3.5 * Math.max(0, M - 0.92), 0.15, 1);
     const dfDry = altFactor * ramDry;
-    const dryFullT = ac.dryN * (0.04 + 0.96 * t) * dfDry * g6ThrustMul * docThrustMul;
+    const dryFullT = ac.dryN * (0.04 + 0.96 * t) * dfDry * g6ThrustMul * docThrustMul * mig25ThrustLimMul;
     const dryFullBurn = ac.burnDry * (0.12 + 0.88 * t) * g6BurnMul * docFuelMul * envFuelMul;
 
     let wetFullT = dryFullT, wetFullBurn = dryFullBurn;
@@ -2861,8 +2899,8 @@ function stepPlayer(W, p, inp, dt) {
       const ramWet = isSc ? (1 + 0.55 * clamp(M - 0.4, 0, 1.8)) : (1 + 0.45 * clamp(M - 0.4, 0, 1.6));
       const dfWet = altFactor * ramWet;
       const baseDryAt50 = ac.dryN * (0.04 + 0.96 * 0.5) * dfWet;
-      const wetMin = Math.max(baseDryAt50 * 1.25, ac.wetN * 0.76 * dfWet);
-      const wetMax = ac.wetN * dfWet;
+      const wetMin = Math.max(baseDryAt50 * 1.25, ac.wetN * 0.76 * dfWet * mig25ThrustLimMul);
+      const wetMax = ac.wetN * dfWet * mig25ThrustLimMul;
       wetFullT = (wetMin + (wetMax - wetMin) * abFrac) * g6ThrustMul * docThrustMul;
       // 애프터버너 연료 페널티 대폭 강화 (×2.40): 상시 AB 억제 및 공중급유·보조연료탱크·순항 관리 중요도 상승
       wetFullBurn = ac.burnDry * ac.abMul * 2.40 * (0.75 + 0.25 * abFrac) * g6BurnMul * docFuelMul * envFuelMul;

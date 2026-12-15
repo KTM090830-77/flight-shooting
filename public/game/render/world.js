@@ -239,6 +239,17 @@ function updateCamera(W, mode, dt, view) {
     }
   }
   W.mpSpectateTarget = null;
+  if (P && P.alive && P.ac && P.ac.isRecon && P.reconPodActive) {
+    // 정찰 포드 전용 광학/SAR 하방 14° 전방 시점
+    CAM.pos = V.add(P.pos, V.add(V.mul(P.f, 5.2), V.mul(P.u, -1.2)));
+    const podF = V.norm(V.add(P.f, V.mul(P.u, -0.24)));
+    const podR = V.norm(V.cross(podF, P.u)) || P.r.slice();
+    const podU = V.norm(V.cross(podR, podF)) || P.u.slice();
+    CAM.f = podF; CAM.r = podR; CAM.u = podU;
+    applyCamShake(W, 0.35);
+    CAM.init = true;
+    return;
+  }
   if (mode === 'cockpit') {
     CAM.pos = V.madd(V.madd(P.pos, P.f, 4), P.u, 1.3);
   } else if (W.isMultiplayer && W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0 && !ly && !lp) {

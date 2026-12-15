@@ -1559,6 +1559,16 @@ const WPN = {
     thrustN: 22500, boostThrustN: 36000, sustainThrustN: 17500, boostTime: 2.2, burn: 8.8, gmax: 30, turn: 32, life: 64, minMach: 0.80,
     cdSub: 0.27, cdTrans: 0.54, cdSup: 0.30, turnLoss: 0.005, fov: 25, brk: 0.65, lb: 595,
   },
+  // AIM-174B Gunslinger: F/A-18E/F 슈퍼 호넷 전용 SM-6 공중발사 초장거리 AESA 능동 요격 미사일 (마하 3.5+, 200km+ 고고도 정찰기·AWACS·폭격기 요격 특화)
+  aim174: {
+    name: 'AIM-174B', seek: 'ARH', guid: 'APN', massKg: 860, dryMassKg: 430, propMassKg: 430, lengthM: 6.55, diaM: 0.343,
+    thrustN: 46000, boostThrustN: 72000, sustainThrustN: 34000, boostTime: 4.5, burn: 18.0,
+    gmax: 34, turn: 34, life: 135, minMach: 0.85,
+    cdSub: 0.21, cdTrans: 0.44, cdSup: 0.19, turnLoss: 0.0038,
+    pit: 24000, fov: 38, gimbal: 42, brk: 0.22, lb: 1890,
+    linkGuide: true, loft: { t: 28, alt: 24000, minRange: 30000, lead: 22000 },
+    launchPlus: 95000,
+  },
 };
 
 WPN.sam = { name: 'SAM', seek: 'SARH', guid: 'PN', burn: 10, acc: 180, vmax: 1000, coastDecel: 15, turn: 35, gmax: 35, life: 50, minSpd: 280, fov: 40, fuze: 20, seekerRange: 5000, terrainLook: 150, terrainMargin: 40 };

@@ -106,6 +106,7 @@
 
   function getAircraftGenSafe(acKey) {
     if (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey] && AIRCRAFT[acKey].isClassicJet) return 0.5;
+    if (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey] && AIRCRAFT[acKey].isRecon) return 2.0;
     if (typeof getAircraftGenNum === 'function') return getAircraftGenNum(acKey);
     return 4.0;
   }
@@ -1601,6 +1602,34 @@
             rec.ent.ravenCoreDetached = false;
             if (msg.hp != null) rec.ent.hp = msg.hp;
           }
+        }
+        break;
+      }
+
+      case 'recon:marked': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.byTeam && W.mpTeam && msg.byTeam !== W.mpTeam) return;
+        const dur = msg.durationSec || 25;
+        const mul = msg.dmgMul || (msg.targetKind === 'base' ? 1.5 : 2.0);
+        if (msg.targetKind === 'peer' && W.mpPeers && W.mpPeers.has(msg.targetId)) {
+          const rec = W.mpPeers.get(msg.targetId);
+          if (rec && rec.ent) {
+            rec.ent.reconMarkedUntil = W.t + dur;
+            rec.ent.reconDmgMul = mul;
+          }
+        } else {
+          for (const g of [...(W.ground || []), ...(W.escorts || [])]) {
+            if (!g) continue;
+            const gid = String(g.mpBaseTeam || g.mpEscortId || g.mpDefenseId || g.id || '');
+            if (gid && gid === String(msg.targetId)) {
+              g.reconMarkedUntil = W.t + dur;
+              g.reconDmgMul = mul;
+            }
+          }
+        }
+        if (typeof call === 'function') {
+          call(W, `🛰 RECON MARKED: ${msg.targetName || 'TARGET'} (DMG ×${mul.toFixed(1)})`, '#55ffff');
         }
         break;
       }
@@ -4111,6 +4140,10 @@
     sendRavenRedock() {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;
       sendWs({ type: 'raven:redock_req' });
+    },
+    sendReconMark(payload) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !payload) return;
+      sendWs(Object.assign({ type: 'recon:mark' }, payload));
     },
     sendBotKill(botId, botCallsign, weapon) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;

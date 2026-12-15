@@ -554,6 +554,131 @@ function stepGmtiRadar(W, P) {
   }
 }
 
+function toggleReconPod(W) {
+  const P = W && W.player;
+  if (!P || !P.alive || !P.ac || !P.ac.isRecon) return;
+  P.reconPodActive = !P.reconPodActive;
+  if (P.reconPodActive) {
+    const sp = P.ac.reconSpec || { airMaxAltM: 18000, gndMaxAltM: 20000 };
+    call(W, 'RECON POD VIEW ACTIVE', '#55ffff');
+    msg(W, `정찰 포드 시점 전환 (R키: 복귀 · 공중≤${Math.round(sp.airMaxAltM / 1000)}km / 지상≤${Math.round(sp.gndMaxAltM / 1000)}km · 시야 내 전 표적 동시 스캔)`, 2.5);
+  } else {
+    call(W, 'STANDARD FLIGHT VIEW', '#7dff8a');
+  }
+}
+
+function stepReconPodAndDl(W, P, dt) {
+  if (!W || !P || !P.alive || !P.ac || !P.ac.isRecon) return;
+  const sp = P.ac.reconSpec || { airMaxAltM: 18000, gndMaxAltM: 20000, dlMaxAltM: 24000, fovDeg: 14, scanAirSec: 2.5, scanGndSec: 3.2, lowAltBonusMul: 1.0 };
+  const alt = P.pos[1] || 0;
+  if (!P.reconScanMap) P.reconScanMap = new Map();
+
+  // 1) 패시브 저빈도 데이터링크 송출 (스캔 한도 고도 + 4km 이하에서만 송출)
+  const dlMaxAlt = sp.dlMaxAltM || (sp.gndMaxAltM + 4000);
+  P.reconDlActive = alt <= dlMaxAlt;
+  P._reconDlT = (P._reconDlT || 0) + dt;
+  if (P.reconDlActive && P._reconDlT >= 2.5) {
+    P._reconDlT = 0;
+    const airPool = [...(W.escorts || []), ...(W.bombers || [])];
+    for (const e of airPool) {
+      if (!e || !e.alive || e.friendly || !e.pos) continue;
+      if (V.dist(P.pos, e.pos) <= 135000 && hasLOS(P.pos, e.pos)) {
+        e._reconDlSeenT = W.t;
+        if (W.link && W.link.contacts) {
+          W.link.contacts[e.id] = { e, pos: e.pos.slice(), vel: (e.vel || ZERO).slice(), t: W.t, by: 'RECON' };
+        }
+      }
+    }
+  }
+
+  // 2) 정찰 포드 다중 동시 스캔 (R키 활성 시, 포드 시야각 내 모든 공중/지상/함선/본진 표적 동시 진행!)
+  if (!P.reconPodActive) {
+    P.reconScanMap.clear();
+    P.reconActiveTargets = [];
+    P.reconAltStatus = alt > sp.gndMaxAltM ? 'ALL_BLOCKED' : (alt > sp.airMaxAltM ? 'AIR_BLOCKED' : 'OK');
+    return;
+  }
+
+  const canScanAir = alt <= sp.airMaxAltM;
+  const canScanGnd = alt <= sp.gndMaxAltM;
+  P.reconAltStatus = !canScanGnd ? 'ALL_BLOCKED' : (!canScanAir ? 'AIR_BLOCKED' : 'OK');
+  if (!canScanGnd) {
+    P.reconScanMap.clear();
+    P.reconActiveTargets = [];
+    return;
+  }
+
+  // 포드 시선 벡터: CAM.f 우선 사용(실제 화면 중앙), 없으면 기체 전방 하향 14°
+  const podDir = (typeof CAM !== 'undefined' && CAM && CAM.f)
+    ? V.norm(CAM.f)
+    : V.norm(V.add(P.f, V.mul(P.u, -0.24)));
+  const fovRad = (sp.fovDeg || 14) * D2R;
+  const lowMul = (sp.lowAltBonusMul && sp.lowAltThreshM && alt <= sp.lowAltThreshM) ? sp.lowAltBonusMul : 1.0;
+
+  const candidates = [];
+  if (canScanAir) {
+    for (const e of [...(W.escorts || []), ...(W.bombers || [])]) {
+      if (e && e.alive && !e.friendly && e.pos) candidates.push({ ent: e, isAir: true, isBase: false });
+    }
+  }
+  for (const g of [
+    ...(W.ground || []),
+    ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
+    ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []) : []),
+    ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []) : []),
+    ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []) : []),
+  ]) {
+    if (g && g.alive && !g.friendly && g.pos) {
+      candidates.push({ ent: g, isAir: false, isBase: !!g.mpBaseTeam });
+    }
+  }
+
+  const inFovIds = new Set();
+  const activeList = [];
+  for (const c of candidates) {
+    const e = c.ent;
+    const rel = V.sub(e.pos, P.pos);
+    const d = V.len(rel);
+    if (d < 120 || d > 95000) continue;
+    if (V.angle(rel, podDir) > fovRad) continue;
+    if (!hasLOS(P.pos, e.pos)) continue;
+    const key = e.peerId || e.mpBaseTeam || e.mpEscortId || e.mpDefenseId || e.id;
+    inFovIds.add(key);
+    const reqSec = Math.max(0.8, (c.isAir ? (sp.scanAirSec || 2.5) : (sp.scanGndSec || 3.2)) / lowMul);
+    const prev = P.reconScanMap.get(key) || 0;
+    const next = clamp(prev + dt / reqSec, 0, 1);
+    P.reconScanMap.set(key, next);
+    activeList.push({ ent: e, prog: next, isAir: c.isAir, isBase: c.isBase });
+
+    if (next >= 1 && (!e.reconMarkedUntil || e.reconMarkedUntil < W.t + 18)) {
+      const dmgMul = c.isBase ? 1.5 : 2.0;
+      e.reconMarkedUntil = W.t + 25.0;
+      e.reconDmgMul = dmgMul;
+      e.reconMarkedBy = 'player';
+      const nm = e.callsign || e.name || e.type || 'TARGET';
+      if (W.isMultiplayer && typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.sendReconMark === 'function') {
+        window.MP_NET.sendReconMark({
+          targetKind: c.isBase ? 'base' : (e.isRemotePlayer ? 'peer' : (c.isAir ? 'air' : 'ground')),
+          targetId: String(e.peerId || e.mpBaseTeam || e.mpEscortId || e.mpDefenseId || e.id || ''),
+          targetName: nm,
+          dmgMul,
+          durationSec: 25,
+        });
+      }
+      call(W, `RECON MARKED: ${nm} (DMG ×${dmgMul.toFixed(1)})`, '#55ffff');
+      msg(W, `정찰 스캔 완료! ${nm} — 25초간 받는 피해 ×${dmgMul.toFixed(1)} & 아군 데이터링크 공유`, 2.2);
+    }
+  }
+  for (const [k, v] of P.reconScanMap.entries()) {
+    if (!inFovIds.has(k)) {
+      const nv = v - dt * 0.35;
+      if (nv <= 0) P.reconScanMap.delete(k);
+      else P.reconScanMap.set(k, nv);
+    }
+  }
+  P.reconActiveTargets = activeList;
+}
+
 function toggleStt(W) {
   if (typeof isA2gOnlyRadarAc === 'function' && isA2gOnlyRadarAc(W.player.ac)) {
     acquireGmtiRadarLock(W, W.player, true);
@@ -1018,6 +1143,7 @@ function stepRadar(W, P, dt) {
   }
   R.timer -= dt; if (R.timer > 0) return; R.timer += 0.1;
   if (typeof stepGmtiRadar === 'function') stepGmtiRadar(W, P);
+  if (typeof stepReconPodAndDl === 'function') stepReconPodAndDl(W, P, 0.1);
   if (typeof isA2gOnlyRadarAc === 'function' && isA2gOnlyRadarAc(P.ac)) {
     R.mode = (P.gmtiLock && P.gmtiLock.alive) ? 'GMTI' : 'A2G';
     R.tracks = {}; R.sttSet = []; R.tgt = null;

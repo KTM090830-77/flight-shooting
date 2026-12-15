@@ -301,6 +301,16 @@ try {
       if (WPN.r27er.twsLaunch || !WPN.r27er.insCoastSarh) throw new Error('R-27ER should require STT launch + INS coast');
       if (!BRIMSTONE.requiresGmti || !KH25MR.requiresGmti || !CM400AKG.requiresGmti) throw new Error('GMTI AGMs missing requiresGmti');
       if (!WPN_FLAVOR.brimstone || !WPN_FLAVOR.kh25mr || !WPN_FLAVOR.cm400akg) throw new Error('Missing WPN_FLAVOR for GMTI AGMs');
+      if (!WPN.aim174 || !WPN_FLAVOR.aim174) throw new Error('Missing AIM-174B weapon or flavor');
+      for (const rk of ['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']) {
+        if (!AIRCRAFT[rk] || !AIRCRAFT[rk].isRecon || !MODELS[rk] || !AC_FLAVOR[rk]) {
+          throw new Error('Recon aircraft incomplete: ' + rk);
+        }
+        const rw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: rk, mission: 1, air: true });
+        toggleReconPod(rw);
+        if (!rw.player.reconPodActive) throw new Error('toggleReconPod failed for ' + rk);
+        stepWorld(rw, 0.016);
+      }
     });
 
     tryRun('Multiplayer UI & 3D MVP Cutscene', () => {

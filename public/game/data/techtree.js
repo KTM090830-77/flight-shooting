@@ -316,6 +316,12 @@ const TECH_TREE_AIRCRAFT = {
   j6:        { key: 'j6',        nation: 'chn', gen: '2', genIdx: -1, col: 1, row: 5, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '2G 공군 공격·전투 (무료)' },
   // 🇯🇵 JPN Classic (방공제공 — 1~2G 대함지원·함재기 없음)
   f86f_jp:   { key: 'f86f_jp',   nation: 'jpn', gen: '1', genIdx: -1, col: 0, row: 3, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 방공 제공 (무료)' },
+
+  // ★ 멀티·싱글 전술·전략 정찰기 (RECON · 공방전 2.0 PT · 정찰 포드 다중 스캔 피해 ×2.0 / 본진 ×1.5 · 특수기 조기경보)
+  sr71a:        { key: 'sr71a',        nation: 'usa', gen: '4', genIdx: 1, col: 1, row: 9, cost: 28, prereq: ['f4e'],     isRecon: true, role: '전략 초고속 정찰 (M3.2)' },
+  mig25rb:      { key: 'mig25rb',      nation: 'rus', gen: '4', genIdx: 1, col: 1, row: 6, cost: 26, prereq: ['mig21'],   isRecon: true, role: '요격 겸용 초고속 정찰 (M3.0+)' },
+  tornado_gr4a: { key: 'tornado_gr4a', nation: 'eur', gen: '4', genIdx: 1, col: 1, row: 7, cost: 24, prereq: ['tornado'], isRecon: true, role: '초저공 TFR 전술정찰' },
+  j8fr:         { key: 'j8fr',         nation: 'chn', gen: '4', genIdx: 1, col: 1, row: 6, cost: 22, prereq: ['j7e'],     isRecon: true, role: '전투 겸용 전술정찰' },
 };
 
 // 특수목적기(전자전기·핵타격기·극초음속 타격기 등)는 원형기(baseAc)의 세대를 자동 상속
@@ -338,6 +344,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'us_aim120c',  sharedKey: 'aim120c', name: 'AIM-120C AMRAAM',      cat: 'AAM',  cost: 15, desc: '중거리 능동 레이더 유도(ARH) 미사일' },
     { id: 'us_aim54',                          name: 'AIM-54C Phoenix',      cat: 'AAM',  cost: 20, desc: 'F-14D 전용 155km 초장거리 함대방공 능동 레이더 미사일' },
     { id: 'us_aim120d',  sharedKey: 'aim120d', name: 'AIM-120D AMRAAM',      cat: 'AAM',  cost: 30, grants: ['us_aim120c'], desc: '장거리 양방향 데이터링크 최신형 AMRAAM' },
+    { id: 'us_aim174',                         name: 'AIM-174B Gunslinger',  cat: 'AAM',  cost: 34, grants: ['us_aim120c'], desc: 'F/A-18E 전용 SM-6 공중발사 200km+ 초장거리 AESA 고고도 요격 미사일' },
     { id: 'us_aim260',                         name: 'AIM-260 JATM',         cat: 'AAM',  cost: 40, grants: ['us_aim120d', 'us_aim120c'], desc: 'F-47 차세대 이중펄스 초장거리 공대공 미사일' },
     { id: 'us_jdam',     sharedKey: 'jdam',    name: 'GBU-31 / 32 JDAM',     cat: 'A2G',  cost: 15, desc: 'GPS/INS 정밀유도폭탄 패키지' },
     { id: 'us_jsow',     sharedKey: 'jsow',    name: 'AGM-154C JSOW',        cat: 'A2G',  cost: 22, desc: '64km급 저피탐 스텔스 활공 유도탄' },
@@ -6663,6 +6670,102 @@ loadoutsOf = function(ac, mission) {
     name: 'F-86F-40 Kyokko (JASDF)',
     desc: '일본 항공자위대 1세대 방공 전투기 / 연장주익 · M3 12.7mm 6문 · AIM-9B x2',
   }));
+
+  // ── ★ 정찰기 (RECON) 4종: SR-71A / MiG-25RB / Tornado GR4A / J-8FR ──
+  // 1) SR-71A Blackbird (J58-P4 x2, 공허 67,500 lb, 연료 80,000 lb, 마하 3.2+, 비무장, 저속 연료 누출 고증)
+  AIRCRAFT.sr71a = {
+    key: 'sr71a', name: 'SR-71A Blackbird',
+    desc: '전략 초고속 정찰기 / J58-P4 x2 · 마하 3.2 · 비무장 · R키 정찰포드(18/20km) · 저속 JP-7 누출',
+    emptyLb: 67500, fuelLb: 80000, wetN: 68000 * LBF, dryN: 46000 * LBF,
+    burnDry: 11.2, abMul: 2.35, S: 167.2, cd0: 0.0085, k: 0.085,
+    clA: 3.1, clMax: 0.95, aStall: 14, maxAoA: 17,
+    pr: 28 * D2R, rr: 68 * D2R, yr: 18 * D2R, fcsG: 3.5, structG: 4.5, hp: 175,
+    gun: 0, gunName: '비무장 (정찰 전용)', gunRate: 0, gunDmg: 0,
+    supercruise: true, stealthLock: 18000, noRadar: false, a2gOnlyRadar: true,
+    isRecon: true, sr71ThermalSeal: true,
+    reconSpec: { airMaxAltM: 18000, gndMaxAltM: 20000, dlMaxAltM: 24000, fovDeg: 14, scanAirSec: 2.5, scanGndSec: 3.2, lowAltBonusMul: 1.0 },
+    loadouts: [{ aim9: 0, aim120: 0, aim7: 0 }],
+    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0 }],
+    loadouts3: [{ aim9: 0, aim120: 0, aim7: 0 }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0 }],
+  };
+  // 2) MiG-25RB Foxbat (요격 겸용 고속 정찰기 — 폭격 불가, R-15B-300 x2, 마하 3.0 리미터 / Shift+0 해제 시 마하 3.2 돌파 & 엔진 열손상/화재)
+  AIRCRAFT.mig25rb = {
+    key: 'mig25rb', name: 'MiG-25RB Foxbat',
+    desc: '요격 겸용 초고속 정찰기 / R-15B-300 x2 · 마하 3.0 리미트(Shift+0 해제→M3.2) · R-27ER/R-60M · 폭격 불가',
+    emptyLb: 44100, fuelLb: 33000, wetN: 49400 * LBF, dryN: 33000 * LBF,
+    burnDry: 9.8, abMul: 2.65, S: 61.4, cd0: 0.0115, k: 0.092,
+    clA: 3.4, clMax: 1.08, aStall: 15, maxAoA: 18,
+    pr: 36 * D2R, rr: 96 * D2R, yr: 22 * D2R, fcsG: 5.0, structG: 6.5, hp: 185,
+    gun: 0, gunName: '기총 미탑재', gunRate: 0, gunDmg: 0,
+    isRecon: true, mig25MachLimit: 3.0, mig25MaxMach: 3.22,
+    reconSpec: { airMaxAltM: 18000, gndMaxAltM: 20000, dlMaxAltM: 24000, fovDeg: 13, scanAirSec: 2.6, scanGndSec: 3.4, lowAltBonusMul: 1.0 },
+    ammoNames: { aim9: 'R-60M', aim7: 'R-27ER' },
+    loadouts: [
+      { aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 2, aim7Type: 'r27er' },
+      { aim9: 4, aim9Type: 'r60m', aim120: 0, aim7: 0 },
+    ],
+    loadouts2: [{ aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 2, aim7Type: 'r27er' }],
+    loadouts3: [{ aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 2, aim7Type: 'r27er' }],
+    loadouts4: [{ aim9: 2, aim9Type: 'r60m', aim120: 0, aim7: 2, aim7Type: 'r27er' }],
+  };
+  // 3) Panavia Tornado GR4A (초저공 TFR 고속 침투 정찰기 — 기관포 제거+TIRRS 적외선 정찰장비, 가변익, 저공 스캔 보너스)
+  AIRCRAFT.tornado_gr4a = {
+    key: 'tornado_gr4a', name: 'Tornado GR4A',
+    desc: '초저공 TFR 전술정찰기 / 가변익 · TIRRS 광각 정찰(저공 스캔 +35%) · BOZ-107 대량 기만체 · 자위 IR x2',
+    emptyLb: 30600, fuelLb: 11200, wetN: 34400 * LBF, dryN: 19600 * LBF,
+    burnDry: 4.5, abMul: 2.25, S: 26.6, cd0: 0.0175, k: 0.088,
+    clA: 4.1, clMax: 1.38, aStall: 17, maxAoA: 21,
+    pr: 52 * D2R, rr: 148 * D2R, yr: 30 * D2R, fcsG: 7.5, structG: 9.5, hp: 165,
+    gun: 0, gunName: '기관포 제거 (TIRRS 탑재)', gunRate: 0, gunDmg: 0,
+    hasJammer: true, a2gOnlyRadar: true, isRecon: true,
+    swing: { min: 25, max: 67, cd0Max: 0.0138, clAMax: 3.1, aStallMax: 14, clMaxMax: 1.05, maxAoAMax: 18, rollMul: 1.18 },
+    reconSpec: { airMaxAltM: 15000, gndMaxAltM: 16000, dlMaxAltM: 20000, fovDeg: 20, scanAirSec: 2.2, scanGndSec: 2.6, lowAltBonusMul: 1.35, lowAltThreshM: 1800 },
+    ammoNames: { aim9: 'AIM-9M' },
+    loadouts: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0 }],
+    loadouts2: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0 }],
+    loadouts3: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0 }],
+    loadouts4: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0 }],
+  };
+  // 4) Shenyang J-8FR (J-8F 기반 전투 겸용 정찰기 — 단거리 IR + 중거리 능동 PL-12 운용, 대신 저속·저유효고도)
+  AIRCRAFT.j8fr = {
+    key: 'j8fr', name: 'J-8FR Finback-B',
+    desc: '전투 겸용 전술정찰기 / WP-13BII x2 · PL-5E/10 + PL-12 운용 · 정찰포드(14/16km)',
+    emptyLb: 22900, fuelLb: 9200, wetN: 30900 * LBF, dryN: 21200 * LBF,
+    burnDry: 4.8, abMul: 2.35, S: 42.2, cd0: 0.0168, k: 0.094,
+    clA: 3.8, clMax: 1.24, aStall: 16, maxAoA: 20,
+    pr: 50 * D2R, rr: 142 * D2R, yr: 28 * D2R, fcsG: 7.0, structG: 9.0, hp: 150,
+    gun: 0, gunName: '기관포 제거 (정찰 베이)', gunRate: 0, gunDmg: 0,
+    isRecon: true,
+    reconSpec: { airMaxAltM: 14000, gndMaxAltM: 16000, dlMaxAltM: 20000, fovDeg: 15, scanAirSec: 2.5, scanGndSec: 3.2, lowAltBonusMul: 1.0 },
+    ammoNames: { aim9: 'PL-5E II', aim120: 'PL-12' },
+    loadouts: [
+      { aim9: 2, aim9Type: 'pl5e', aim120: 2, aim120Type: 'pl12', aim7: 0 },
+      { aim9: 4, aim9Type: 'pl5e', aim120: 0, aim7: 0 },
+    ],
+    loadouts2: [{ aim9: 2, aim9Type: 'pl5e', aim120: 2, aim120Type: 'pl12', aim7: 0 }],
+    loadouts3: [{ aim9: 2, aim9Type: 'pl5e', aim120: 2, aim120Type: 'pl12', aim7: 0 }],
+    loadouts4: [{ aim9: 2, aim9Type: 'pl5e', aim120: 2, aim120Type: 'pl12', aim7: 0 }],
+  };
+
+  // 정찰기 4종 프로파일·익형·레이더·데이터링크·HMD·TFR 일괄 등록
+  const reconMeta = {
+    sr71a:        { wing: 'DOUBLE_DELTA', dl: 'LINK16', r: { gen: 'AESA', radar: 'AN/ASQ-181 SAR/EO Recon', detRangeM: 180000, lockRangeM: 120000, fovDeg: 60, lookDownMul: 0.95, stealthDetMul: 1.35, lpi: true, a2gOnly: true, gmti: true, gmtiRangeM: 165000 } },
+    mig25rb:      { wing: 'TRAPEZOID',    dl: 'TKS2',   r: { gen: 'MECH', radar: 'RP-25M Sapfir-25 + SRS-9', detRangeM: 125000, lockRangeM: 88000, fovDeg: 55, lookDownMul: 0.80, stealthDetMul: 0.90, lpi: false, gmti: true, gmtiRangeM: 110000 } },
+    tornado_gr4a: { wing: 'SWING',        dl: 'LINK16', r: { gen: 'MECH', radar: 'TFR / TIRRS Recon Suite', detRangeM: 90000, lockRangeM: 60000, fovDeg: 65, lookDownMul: 0.92, stealthDetMul: 0.95, lpi: false, a2gOnly: true, gmti: true, gmtiRangeM: 95000 } },
+    j8fr:         { wing: 'DELTA_TAIL',   dl: 'JIDS',   r: { gen: 'MECH', radar: 'Type 1492 PD + Recon Pod', detRangeM: 95000, lockRangeM: 70000, fovDeg: 55, lookDownMul: 0.84, stealthDetMul: 0.92, lpi: false, gmti: true, gmtiRangeM: 80000 } },
+  };
+  for (const [rk, rm] of Object.entries(reconMeta)) {
+    if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE[rk] = rm.wing;
+    if (typeof RADAR_PROFILE !== 'undefined') RADAR_PROFILE[rk] = rm.r;
+    if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK[rk] = rm.dl;
+    if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS[rk] = { cat: 'SPECIAL', sub: '전술·전략 정찰기' };
+    if (typeof NO_HMD_AIRCRAFT !== 'undefined') NO_HMD_AIRCRAFT.add(rk);
+    if (typeof ACE_PLAYABLE !== 'undefined') ACE_PLAYABLE[rk] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+  }
+  if (typeof TFR_SPEC !== 'undefined' && Array.isArray(TFR_SPEC.capableAc) && !TFR_SPEC.capableAc.includes('tornado_gr4a')) {
+    TFR_SPEC.capableAc.push('tornado_gr4a');
+  }
 })();
 
 // 최종 설명 텍스트 외부 괄호 정화 (AC_FLAVOR/WPN_FLAVOR는 data/flavor.js에 최종 정화본 수록)

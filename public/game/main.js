@@ -2207,7 +2207,20 @@ window.addEventListener('keydown', (e) => {
       else if (P && P.isAc130 && typeof toggleAc130ShellMode === 'function') toggleAc130ShellMode(W, P);
       else if (typeof toggleTwsSalvo === 'function') toggleTwsSalvo(W);
       break;
-    case 'Digit0': selectWeapon(W, 0); break;
+    case 'Digit0':
+      if (e.shiftKey && P && P.ac && P.ac.mig25MachLimit) {
+        P.mig25LimiterOff = !P.mig25LimiterOff;
+        if (P.mig25LimiterOff) {
+          call(W, '⚠ MACH 3.0 LIMITER OVERRIDE (MAX M3.2 · ENGINE OVERHEAT RISK)', '#ff5533');
+          msg(W, 'MiG-25RB 마하 3.0 속도 리미터 해제! 마하 3.2까지 가속 가능하지만 초과 시 엔진 손상 및 화재 위험!', 3.2);
+        } else {
+          call(W, 'MACH 3.0 LIMITER ENGAGED', '#7dff8a');
+          msg(W, 'MiG-25RB 마하 3.0 자동 속도 리미터 재가동', 2.0);
+        }
+      } else {
+        selectWeapon(W, 0);
+      }
+      break;
     case 'Digit6': selectWeapon(W, 6); break;
     case 'Digit7': selectWeapon(W, 7); break;
     case 'Digit8': selectWeapon(W, 8); break;
@@ -2270,7 +2283,13 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault();
       if (!W.isMultiplayer && W.over === 'BRANCH_ESF') { retryMission5FromBranch(); break; }
       if (!W.isMultiplayer && W.over && W.over !== 'CLEAR') { restart(); break; }
-      if (e.ctrlKey || e.metaKey || e.shiftKey) lockAllStt(W); else pressR(W);
+      if (P && P.ac && P.ac.isRecon && !e.ctrlKey && !e.metaKey && !e.shiftKey && typeof toggleReconPod === 'function') {
+        toggleReconPod(W);
+      } else if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        lockAllStt(W);
+      } else {
+        pressR(W);
+      }
       break;
     case 'KeyY': dropTws(W); break;
     case 'KeyI': case 'KeyO': toggleRadarSensor(W); break;

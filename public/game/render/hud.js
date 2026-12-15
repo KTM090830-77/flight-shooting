@@ -3566,6 +3566,58 @@ function drawHud(ctx, W, view) {
       ctx.restore();
     }
   }
+  // 정찰기(RECON) 포드 오버레이 · 다중 동시 스캔 진행률 · SR-71A/MiG-25RB 고유 상태 표시
+  if (P && P.alive && P.ac && P.ac.isRecon) {
+    const rsp = P.ac.reconSpec || { airMaxAltM: 18000, gndMaxAltM: 20000, dlMaxAltM: 24000, fovDeg: 14 };
+    const altM = P.pos[1] || 0;
+    const dlTag = P.reconDlActive ? `DL ON (≤${Math.round((rsp.dlMaxAltM || 24000) / 1000)}km)` : `DL OFF (> ${Math.round((rsp.dlMaxAltM || 24000) / 1000)}km)`;
+    let extraTag = '';
+    if (P.ac.sr71ThermalSeal) extraTag = P.sr71Sealed ? ' · JP-7 SEALED' : ' · ⚠ JP-7 LEAK (LOW SPD)';
+    if (P.ac.mig25MachLimit) extraTag = P.mig25LimiterOff ? ' · ⚠ M3.0 OVERRIDE [Shift+0]' : ' · M3.0 LIMIT [Shift+0]';
+    txt(ctx, `RECON ${P.reconPodActive ? '[POD ACTIVE]' : '[R: POD]'} · ${dlTag}${extraTag}`, VW / 2, 108, P.reconPodActive ? '#55ffff' : '#a8e6cf', 'center', 11);
+
+    if (P.reconPodActive) {
+      ctx.save();
+      const fovR = Math.min(VW, VH) * clamp((rsp.fovDeg || 14) / 56, 0.18, 0.36);
+      ctx.strokeStyle = P.reconAltStatus === 'ALL_BLOCKED' ? 'rgba(255,80,80,0.75)' : 'rgba(85,255,255,0.68)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(VW / 2, VH / 2, fovR, 0, Math.PI * 2); ctx.stroke();
+      // 포드 십자선
+      ctx.beginPath();
+      ctx.moveTo(VW / 2 - fovR - 14, VH / 2); ctx.lineTo(VW / 2 - fovR + 10, VH / 2);
+      ctx.moveTo(VW / 2 + fovR - 10, VH / 2); ctx.lineTo(VW / 2 + fovR + 14, VH / 2);
+      ctx.moveTo(VW / 2, VH / 2 - fovR - 14); ctx.lineTo(VW / 2, VH / 2 - fovR + 10);
+      ctx.moveTo(VW / 2, VH / 2 + fovR - 10); ctx.lineTo(VW / 2, VH / 2 + fovR + 14);
+      ctx.stroke();
+      if (P.reconAltStatus === 'ALL_BLOCKED') {
+        txt(ctx, `⚠ ALT ${(altM / 1000).toFixed(1)}KM > ${(rsp.gndMaxAltM / 1000).toFixed(0)}KM — 정찰 불가 (강하 필요)`, VW / 2, VH / 2 - fovR - 16, '#ff5555', 'center', 12);
+      } else if (P.reconAltStatus === 'AIR_BLOCKED') {
+        txt(ctx, `⚠ ALT ${(altM / 1000).toFixed(1)}KM > ${(rsp.airMaxAltM / 1000).toFixed(0)}KM — 공중 스캔 불가 (지상 정찰만 가능)`, VW / 2, VH / 2 - fovR - 16, '#ffd24a', 'center', 11.5);
+      } else {
+        const cnt = (P.reconActiveTargets || []).length;
+        txt(ctx, `RECON SAR/EO POD · 시야 내 동시 스캔 ${cnt}표적`, VW / 2, VH / 2 - fovR - 16, '#55ffff', 'center', 11);
+      }
+      for (const item of (P.reconActiveTargets || [])) {
+        if (!item.ent || !item.ent.alive || !item.ent.pos) continue;
+        const ps = proj(item.ent.pos);
+        if (!ps || ps[2] <= 0) continue;
+        const pct = Math.round(clamp(item.prog || 0, 0, 1) * 100);
+        const done = item.ent.reconMarkedUntil && W.t < item.ent.reconMarkedUntil;
+        ctx.strokeStyle = done ? '#ffd24a' : '#55ffff';
+        ctx.strokeRect(ps[0] - 12, ps[1] - 12, 24, 24);
+        txt(ctx, done ? `MARKED ×${(item.ent.reconDmgMul || 2).toFixed(1)}` : `SCAN ${pct}%`, ps[0], ps[1] - 18, done ? '#ffd24a' : '#55ffff', 'center', 10);
+      }
+      ctx.restore();
+    }
+  }
+  // 스캔 마킹된 표적 [RECON ×2.0 / ×1.5] 전 아군 표시
+  for (const me of [...(W.escorts || []), ...(W.bombers || []), ...(W.ground || [])]) {
+    if (!me || !me.alive || !me.pos || !me.reconMarkedUntil || W.t >= me.reconMarkedUntil) continue;
+    const ms = proj(me.pos);
+    if (!ms || ms[2] <= 0) continue;
+    const remS = Math.ceil(me.reconMarkedUntil - W.t);
+    txt(ctx, `[RECON ×${(me.reconDmgMul || 2).toFixed(1)} · ${remS}s]`, ms[0], ms[1] + 18, '#55ffff', 'center', 10);
+  }
   drawCcip(ctx, W);
   drawGunHeat(ctx, W);
   drawGunSight(ctx, W);
