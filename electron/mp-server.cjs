@@ -3036,9 +3036,11 @@ function createMultiplayerEngine(engineOpts = {}) {
           const prof = getCapitalRoleDamageProfile(peer.aircraft, weapon, !!msg.isNuke);
           const asmBonus = !!(msg.asmCorridor && !prof.isNukeStrike && prof.canAsm && isPointInAsmCorridor(peer.pos, base.pos, peer.team, peer.spd, prof.strictDfmAsm));
           const asmGates = asmBonus ? clamp(msg.asmGates || peer.asmGates || 1, 1, 5) : 0;
+          const reconBaseMul = getActiveReconMarkMul(room, peer.team, targetTeam);
           let effectiveDmg;
           if (prof.isNukeStrike) {
-            effectiveDmg = Math.round(base.hpMax * prof.nukeHpFrac);
+            // 정찰기 본진 스캔 마킹(×1.5) 시 핵폭탄 1발 40%→60% (2발 전부 명중 시 본진 완파 — 8연킬 + 정찰 협동 보상)
+            effectiveDmg = Math.round(base.hpMax * prof.nukeHpFrac * reconBaseMul);
             peer.nukeDropped = true;
             peer.badges = peer.badges || {};
             peer.badges.doomsday = true;
@@ -3052,7 +3054,6 @@ function createMultiplayerEngine(engineOpts = {}) {
           } else {
             const raw = clamp(msg.dmg || 0, 1, 1800);
             const asmMul = asmBonus ? (1.15 + Math.max(0, asmGates - 1) * 0.10) : 1.0; // 1.15x ~ 1.55x
-            const reconBaseMul = getActiveReconMarkMul(room, peer.team, targetTeam);
             effectiveDmg = Math.max(1, Math.round(raw * prof.groundMul * asmMul * reconBaseMul));
           }
 
