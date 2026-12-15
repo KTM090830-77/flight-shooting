@@ -655,6 +655,13 @@ function stepReconPodAndDl(W, P, dt) {
       e.reconMarkedUntil = W.t + 25.0;
       e.reconDmgMul = dmgMul;
       e.reconMarkedBy = 'player';
+      if (!P._reconBatch || (W.t - P._reconBatch.t) > 4.0) {
+        P._reconBatch = { t: W.t, ids: new Set() };
+      }
+      P._reconBatch.ids.add(key);
+      if (P._reconBatch.ids.size >= 5 && typeof window !== 'undefined' && typeof window.mpRecordTelemetryEvent === 'function') {
+        window.mpRecordTelemetryEvent('reconMultiSpot', 1);
+      }
       const nm = e.callsign || e.name || e.type || 'TARGET';
       if (W.isMultiplayer && typeof window !== 'undefined' && window.MP_NET && typeof window.MP_NET.sendReconMark === 'function') {
         window.MP_NET.sendReconMark({

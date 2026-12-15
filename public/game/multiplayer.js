@@ -3648,6 +3648,10 @@
     const tel = ensureMpTelemetry(W);
     if (!tel) return;
     const nowSec = (typeof W.t === 'number') ? W.t : (performance.now() / 1000);
+    if (kind === 'reconMultiSpot') {
+      tel.reconMultiSpot = true;
+      return;
+    }
     if (kind === 'intercept') {
       const info = (amount && typeof amount === 'object') ? amount : { method: 'CIWS', distM: 9999, isNuke: false };
       tel.baseAaIntercepts += 1;
@@ -3923,6 +3927,7 @@
       if (localTel.directHit) mb.directHit = true;
       if (localTel.unsaturated) mb.unsaturated = true;
       if (localTel.sdi) mb.sdi = true;
+      if (localTel.reconMultiSpot) mb.reconMultiSpot = true;
     }
     if (mb.defcon1) {
       earned.push({ icon: '🚨', title: '데프콘 1', col: '#ff2a4b', desc: '선제 핵공격을 성공했다', stat: 'FIRST STRIKE' });
@@ -3943,8 +3948,12 @@
     if (mb.clutch)        earned.push({ icon: '⏱', title: '클러치',            col: '#fb7185', desc: '1km 이내로 접근한 물체를 요격했다',                               stat: '1km 이내 근접 요격' });
     if (mb.goalkeeper)    earned.push({ icon: '🧤', title: '골키퍼',            col: '#4df0c0', desc: 'CIWS를 사용해 접근 목표를 요격했다',                              stat: 'CIWS 요격 성공' });
     if (mb.directHit)     earned.push({ icon: '🎯', title: '직격',              col: '#38bdf8', desc: '대공미사일을 사용해 접근 목표를 요격했다',                        stat: 'SAM 요격 성공' });
-    if (mb.firstBlood)    earned.push({ icon: '⚡', title: '선제 타격',         col: '#ffd24a', desc: '매치에서 최초로 적을 격추했다',                                   stat: 'FIRST BLOOD' });
-    if (mb.lastStrike)    earned.push({ icon: '🏛', title: '최후의 일격',       col: '#ff9f43', desc: '적 기지를 마지막으로 타격하여 파괴했다',                          stat: '기지 파괴 막타' });
+    if (mb.firstBlood)     earned.push({ icon: '⚡', title: '선제 타격',         col: '#ffd24a', desc: '매치에서 최초로 적을 격추했다',                                   stat: 'FIRST BLOOD' });
+    if (mb.lastStrike)     earned.push({ icon: '🏛', title: '최후의 일격',       col: '#ff9f43', desc: '적 기지를 마지막으로 타격하여 파괴했다',                          stat: '기지 파괴 막타' });
+    if (mb.reconMultiSpot) earned.push({ icon: '🛰', title: '적 다수 포착',      col: '#38f2ff', desc: '단일 정찰 마킹으로 적 5기 이상을 동시에 포착했다',                stat: '단일 마킹 5+ 포착' });
+    if (mb.blackout)       earned.push({ icon: '🌑', title: '암전 (Blackout)',   col: '#94a3b8', desc: '적 정찰기를 격추했다',                                           stat: 'BLACKOUT' });
+    if (mb.reconVsRecon)   earned.push({ icon: '🎁', title: '깜짝 선물',         col: '#f472b6', desc: '정찰기로 적 정찰기를 격추했다',                                  stat: 'RECON vs RECON' });
+    if (mb.reconCounter)   earned.push({ icon: '⚔', title: '반격',              col: '#ff9f43', desc: '정찰기로 적 요격기를 격추했다',                                  stat: '요격기 역격추' });
 
     for (const d of defs) {
       const elig = d.eligible ? rows.filter(d.eligible) : rows;

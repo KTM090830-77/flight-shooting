@@ -379,12 +379,25 @@ try {
           scoreboard: [
             { id: 'p1', callsign: 'MOBIUS-1', team: 'BLUE', aircraft: 'f22', role: 'FIGHTER', kills: 6, deaths: 1, score: 1850, baseDmg: 0, isBot: false },
             { id: 'ai1', callsign: 'STRIDER-2', team: 'BLUE', aircraft: 'f15e', role: 'MULTI', kills: 4, deaths: 2, score: 1320, baseDmg: 1200, isBot: true },
+            { id: 'rec1', callsign: 'HABU-1', team: 'BLUE', aircraft: 'sr71a', role: 'SPECIAL', kills: 0, deaths: 0, score: 1600, baseDmg: 0, isBot: false, badges: { reconMultiSpot: true, blackout: true, reconVsRecon: true, reconCounter: true } },
             { id: 'ai_aw', callsign: 'AWACS SKYEYE', team: 'BLUE', aircraft: 'e737', role: 'AWACS', kills: 0, deaths: 0, score: 900, baseDmg: 0, isBot: true, isAwacs: true },
             { id: 'p2', callsign: 'SOL-1', team: 'RED', aircraft: 'su30sm', role: 'FIGHTER', kills: 5, deaths: 2, score: 1400, baseDmg: 0, isBot: false },
           ],
         };
         const mvps = window._MP.buildClassMvpsFromResult(fakeMr);
         if (!Array.isArray(mvps) || mvps.length === 0) throw new Error('buildClassMvpsFromResult returned empty');
+        const awAct = mvps.find((a) => a.key === 'AWACS_CMD');
+        if (awAct && (awAct.escorts || []).some((e) => e.player && e.player.aircraft === 'sr71a')) {
+          throw new Error('Recon MVP should be excluded from Act 1 formation flyby');
+        }
+        const spAct = mvps.find((a) => a.key === 'SPECIAL');
+        if (!spAct || spAct.maneuver.kind !== 'RECON_STRATO_ZOOM') {
+          throw new Error('Recon MVP should use RECON_STRATO_ZOOM in SPECIAL act');
+        }
+        const reconBadges = window._MP.computePostMatchBadges(fakeMr, 'rec1', null);
+        for (const reqTitle of ['적 다수 포착', '암전 (Blackout)', '깜짝 선물', '반격']) {
+          if (!reconBadges.some((b) => b.title === reqTitle)) throw new Error('Missing recon badge: ' + reqTitle);
+        }
         window._MP.MP_STATE.lastMatchResult = fakeMr;
         window._MP.MP_STATE.open = true;
         window._MP.renderMpOverlay();

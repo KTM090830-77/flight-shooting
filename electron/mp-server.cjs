@@ -118,6 +118,10 @@ function resolveAircraftRole(acKey) {
 
 const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'tornado_ecr']);
 const RECON_AIRCRAFT = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
+const INTERCEPTOR_AIRCRAFT = new Set([
+  'mig31', 'mig31k', 'f14d', 'pakdp', 'f15', 'f15j', 'f15jsi', 'f15ex',
+  'f22', 'j20', 'f47', 'su27', 'su35', 'su57', 'mig25rb', 'j8fr',
+]);
 
 function hasTeamReconAirborne(room, team) {
   if (!room || !room.players || !team) return false;
@@ -1520,6 +1524,22 @@ function createMultiplayerEngine(engineOpts = {}) {
           killer.badges.uad = true;
         }
       }
+      // 정찰기 관련 킬 훈장: 암전(Blackout) / 깜짝 선물(정찰기 vs 정찰기) / 반격(정찰기 vs 요격기)
+      if (victim && killer.team !== victim.team) {
+        const vAc = String(victim.aircraft || '').toLowerCase();
+        const kAc = String(killer.aircraft || '').toLowerCase();
+        const vRecon = RECON_AIRCRAFT.has(vAc);
+        const kRecon = RECON_AIRCRAFT.has(kAc);
+        if (vRecon) {
+          killer.badges = killer.badges || {};
+          killer.badges.blackout = true;
+          if (kRecon) killer.badges.reconVsRecon = true;
+        }
+        if (kRecon && INTERCEPTOR_AIRCRAFT.has(vAc)) {
+          killer.badges = killer.badges || {};
+          killer.badges.reconCounter = true;
+        }
+      }
       if (victim && victim.aircraft === LINDWURM_KEY && killer.team !== victim.team) {
         killer.badges = killer.badges || {};
         killer.badges.giantSlayer = true;
@@ -2913,7 +2933,18 @@ function createMultiplayerEngine(engineOpts = {}) {
             byTeam: markTeam,
             byId: isHostAiRecon ? 'AI_RECON' : peer.id,
           });
-          if (!isHostAiRecon) peer.score = (peer.score || 0) + 35;
+          if (!isHostAiRecon) {
+            peer.score = (peer.score || 0) + 35;
+            const nowMs = Date.now();
+            if (!peer._reconBatch || nowMs - peer._reconBatch.tMs > 4000) {
+              peer._reconBatch = { tMs: nowMs, ids: new Set() };
+            }
+            peer._reconBatch.ids.add(targetId);
+            if (peer._reconBatch.ids.size >= 5) {
+              peer.badges = peer.badges || {};
+              peer.badges.reconMultiSpot = true;
+            }
+          }
           broadcastRoom(room, {
             type: 'recon:marked',
             targetKind: cleanStr(msg.targetKind, 16, 'air'),

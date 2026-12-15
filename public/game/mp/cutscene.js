@@ -23,7 +23,8 @@
       }
       return { kind: 'ROLL', name: '하이-G 빅토리 배럴 롤 & 줌 클라임', desc: '최대 애프터버너 연속 배럴 롤 축하 비행' };
     };
-    const specialAcSet = new Set(['mig31', 'mig31k', 'f14d', 'pakdp', 'ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr', 'f35c_nuke', 'ac130', 'x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f', 'xfa27', 'adf01']);
+    const reconAcSet = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
+    const specialAcSet = new Set(['mig31', 'mig31k', 'f14d', 'pakdp', 'ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr', 'f35c_nuke', 'ac130', 'x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f', 'xfa27', 'adf01', 'sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
     const getCat = (r) => {
       const k = String(r.aircraft || '').toLowerCase();
       if (typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[k] && AIRCRAFT_CLASS[k].cat) return AIRCRAFT_CLASS[k].cat;
@@ -72,7 +73,11 @@
             actionDesc = '전방 지상 표적을 향해 기관포·로켓 포드 집중 화력 소사 · 연쇄 폭발';
           }
         } else if (bk.key === 'SPECIAL') {
-          if (beamAcSet.has(k)) {
+          if (reconAcSet.has(k)) {
+            actionKind = 'RECON_STRATO_ZOOM';
+            actionName = '성층권 초고속 정찰 패스 · 전장 감시';
+            actionDesc = '시야가 성층권 상공으로 올라가며 줌인 · 고고도 초고속 비행 중인 정찰기 포착';
+          } else if (beamAcSet.has(k)) {
             actionKind = 'SPECIAL_BEAM';
             actionName = (k === 'adfx02' || k === 'adf01' || k === 'adf11f') ? '전술 레이저(TLS) 직격 조사 · 적기 관통' : '초고속 레일건(EML) 일격 관통 격추';
             actionDesc = '전방 적기를 향해 고에너지 빔/레일건 직격 발사 · 공중 폭파';
@@ -105,8 +110,9 @@
       const winAwType = ((srvAw.awacsType && srvAw.awacsType[winTeam]) || (winAwLobby && winAwLobby.awacsType) || (winTeam === 'RED' ? 'a100' : 'e737')).toLowerCase();
       const winAwPlayer = allBoard.find((r) => r.team === winTeam && (r.isAwacs || (winAwCmdId && r.id === winAwCmdId)))
         || { id: `AI_AWACS_${winTeam}`, callsign: winTeam === 'BLUE' ? 'AWACS SKYEYE' : 'AWACS LONGBOW', team: winTeam, aircraft: winAwType, score: 0, isBot: true, isAwacs: true };
-      const escortLineup = fourClassOnly.slice(0, 4);
-      const fallbackPilots = poolForMvp.filter((r) => r.id !== winAwPlayer.id && !r.isAwacs);
+      // 정찰기 MVP는 저고도 편대비행에서 제외 (마지막 특수기 차례에서 성층권 줌인으로 단독 등장!)
+      const escortLineup = fourClassOnly.filter((e) => !reconAcSet.has(String((e.player && e.player.aircraft) || '').toLowerCase())).slice(0, 4);
+      const fallbackPilots = poolForMvp.filter((r) => r.id !== winAwPlayer.id && !r.isAwacs && !reconAcSet.has(String(r.aircraft || '').toLowerCase()));
       for (let fi = 0; escortLineup.length < 4 && fi < fallbackPilots.length; fi++) {
         const fp = fallbackPilots[fi];
         if (!escortLineup.some((e) => e.player.id === fp.id)) {
@@ -376,7 +382,68 @@
 
       // 2) 막별 3D 기체 연출
       const kind = act.maneuver.kind;
-      if (kind === 'AWACS_ESCORT') {
+      if (kind === 'RECON_STRATO_ZOOM') {
+        // [정찰기 MVP 전용 막] 저고도 하늘에서 성층권 상공으로 시야가 올라가며 줌인 → 고고도 초고속 비행 정찰기 클로즈업!
+        const acK = String(act.player.aircraft || 'sr71a').toLowerCase();
+        const panU = Math.min(1, u / 0.48);
+        const easeU = panU * panU * (3 - 2 * panU);
+        // 성층권 어두운 남색~우주 경계 하늘 오버레이 + 고고도 별빛
+        ctx.save();
+        const stratoSky = ctx.createLinearGradient(0, 0, 0, Hc);
+        stratoSky.addColorStop(0, `rgba(2, 5, 16, ${(0.25 + easeU * 0.72).toFixed(3)})`);
+        stratoSky.addColorStop(0.55, `rgba(6, 18, 44, ${(0.18 + easeU * 0.65).toFixed(3)})`);
+        stratoSky.addColorStop(1, `rgba(18, 46, 82, ${(0.12 + easeU * 0.45).toFixed(3)})`);
+        ctx.fillStyle = stratoSky;
+        ctx.fillRect(0, 0, Wc, Hc);
+        if (easeU > 0.25) {
+          ctx.fillStyle = `rgba(210,235,255,${((easeU - 0.25) * 0.75).toFixed(3)})`;
+          for (let si = 0; si < 38; si++) {
+            const sx = ((si * 173) % 997) / 997 * Wc;
+            const sy = ((si * 311) % 613) / 613 * Hc * 0.52;
+            ctx.fillRect(sx, sy, 1.8 * dpr, 1.8 * dpr);
+          }
+        }
+        ctx.restore();
+
+        // 카메라가 아래에서 위로 시야를 치켜올리며 망원 줌인(focal 증가)
+        const zoomFocal = focal * (0.72 + easeU * 0.85);
+        const heroPos = [-12 + u * 26, 22 - easeU * 4, 8 - u * 16];
+        const lookY = 2 + easeU * (heroPos[1] - 2);
+        const camDist = 62 - easeU * 34;
+        const cam = buildCam(
+          [heroPos[0] - 10 + u * 14, heroPos[1] - 18 + easeU * 14, heroPos[2] + camDist],
+          [heroPos[0], lookY, heroPos[2]]
+        );
+        drawModel3D(acK, heroPos, 0.08, 0.02, Math.sin(u * Math.PI) * 0.14, 1.05, cam.camP, cam.camF, cam.camR, cam.camU, zoomFocal, true);
+
+        // 마하 3+ 초고속 기류 스트릭 & 하방 정찰 SAR 스캔 빔
+        const hp2d = projW(cam, heroPos);
+        if (hp2d && easeU > 0.3) {
+          ctx.save();
+          // 하방 정찰 스캔 펄스 콘
+          const beamG = ctx.createLinearGradient(hp2d[0], hp2d[1], hp2d[0], Hc);
+          beamG.addColorStop(0, 'rgba(56,242,255,0.28)');
+          beamG.addColorStop(1, 'rgba(56,242,255,0)');
+          ctx.fillStyle = beamG;
+          ctx.beginPath();
+          ctx.moveTo(hp2d[0], hp2d[1] + 6 * dpr);
+          ctx.lineTo(hp2d[0] - 85 * dpr, Hc);
+          ctx.lineTo(hp2d[0] + 85 * dpr, Hc);
+          ctx.closePath();
+          ctx.fill();
+          // 초고속 성층권 콘트레일 스트릭
+          ctx.strokeStyle = 'rgba(200,235,255,0.42)';
+          ctx.lineWidth = 2.2 * dpr;
+          for (const side of [-1, 1]) {
+            const tp0 = projW(cam, [heroPos[0] + side * 4.2, heroPos[1], heroPos[2] - 8]);
+            const tp1 = projW(cam, [heroPos[0] + side * 4.2, heroPos[1], heroPos[2] - 75]);
+            if (tp0 && tp1) {
+              ctx.beginPath(); ctx.moveTo(tp0[0], tp0[1]); ctx.lineTo(tp1[0], tp1[1]); ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+      } else if (kind === 'AWACS_ESCORT') {
         // [1막] 승리 편대 풀스크린 통과 (AWACS 중앙 + 4대 병과 MVP V자 편대 + 축하 플레어/채프 살보!)
         const zLead = -110 + u * 235;
         const cam = buildCam([28 - u * 18, 12 + Math.sin(u * Math.PI) * 5, 42 - u * 26], [0, 2, zLead + 6]);
