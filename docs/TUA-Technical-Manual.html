@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TO 1F-TUA-1 — THE UNSUNG ACE 기술·전술 비행교범</title>
+  <style>
+    /* =========================================================================
+       THE UNSUNG ACE — TECHNICAL ORDER STYLE SHEET (FALCON BMS MANUAL FORMAT)
+       수정 안내:
+       - 폰트, 색상, 여백은 :root 변수를 변경하여 일괄 조정할 수 있다.
+       - 인쇄/PDF 변환 시 A4 용지 기준 @page 규칙과 .page-break 가 자동 적용된다.
+       ========================================================================= */
+    :root {
+      --ink: #14181f;
+      --ink-muted: #4a5568;
+      --accent: #0f2c4c;
+      --accent-light: #e8eef5;
+      --border: #c5ceda;
+      --border-strong: #1c2d42;
+      --bg-page: #ffffff;
+      --bg-surface: #f7f9fc;
+      --warn-bg: #fff5f5;
+      --warn-border: #c53030;
+      --caut-bg: #fffaf0;
+      --caut-border: #b7791f;
+      --note-bg: #f0f6fc;
+      --note-border: #2b6cb0;
+      --font-body: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+      --font-mono: "Consolas", "D2Coding", "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #e9edf2;
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 10pt;
+      line-height: 1.6;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* 화면 열람 시 A4 문서 시트 표현 */
+    .document-wrap {
+      max-width: 210mm;
+      margin: 16px auto;
+      background: var(--bg-page);
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.14);
+      padding: 18mm 17mm 20mm 17mm;
+    }
+
+    /* 인쇄 / PDF 변환 규칙 */
+    @page {
+      size: A4 portrait;
+      margin: 16mm 15mm 18mm 15mm;
+    }
+
+    @media print {
+      html, body {
+        background: #ffffff;
+        font-size: 9.5pt;
+      }
+      .document-wrap {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+      .no-print { display: none !important; }
+      .page-break { page-break-before: always; break-before: page; }
+      h1, h2, h3, h4 { page-break-after: avoid; break-after: avoid; }
+      table, .callout, .doc-box { page-break-inside: avoid; break-inside: avoid; }
+      tr { page-break-inside: avoid; break-inside: avoid; }
+    }
+
+    /* 상단 웹 전용 툴바 (인쇄 제외) */
+    .web-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--accent);
+      color: #ffffff;
+      padding: 8px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9pt;
+      border-bottom: 2px solid #091b30;
+    }
+    .web-toolbar button {
+      background: #ffffff;
+      color: var(--accent);
+      border: none;
+      padding: 5px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 3px;
+      font-family: var(--font-body);
+    }
+    .web-toolbar button:hover { background: #e2e8f0; }
+
+    /* 표지 (Cover Page) */
+    .cover-page {
+      min-height: 252mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 2px solid var(--border-strong);
+      padding: 16mm 14mm;
+    }
+    .cover-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 3px double var(--border-strong);
+      padding-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 9pt;
+      font-weight: 700;
+    }
+    .cover-class {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--accent);
+      font-size: 9.5pt;
+      padding: 4px 0;
+      border-top: 1px solid var(--border-strong);
+      border-bottom: 1px solid var(--border-strong);
+      margin: 12px 0;
+    }
+    .cover-hero {
+      text-align: center;
+      margin: 26mm 0 18mm 0;
+    }
+    .cover-to-num {
+      font-family: var(--font-mono);
+      font-size: 13pt;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .cover-title {
+      font-size: 26pt;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--ink);
+      margin: 0 0 8px 0;
+      line-height: 1.25;
+    }
+    .cover-subtitle {
+      font-size: 14pt;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0 0 14px 0;
+    }
+    .cover-eng {
+      font-family: var(--font-mono);
+      font-size: 10pt;
+      color: var(--ink-muted);
+      letter-spacing: 1px;
+    }
+    .cover-meta-box {
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-surface);
+      padding: 12px 14px;
+      font-size: 9pt;
+    }
+    .cover-meta-box p { margin: 4px 0; }
+    .cover-footer {
+      border-top: 2px solid var(--border-strong);
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.5pt;
+      font-family: var(--font-mono);
+      color: var(--ink-muted);
+    }
+
+    /* 장·절 제목 스타일 (군사 교범 체계) */
+    .running-header {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 8pt;
+      color: var(--ink-muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      margin-bottom: 14px;
+    }
+    .chapter-banner {
+      background: var(--accent);
+      color: #ffffff;
+      padding: 10px 14px;
+      margin: 0 0 16px 0;
+      border-left: 6px solid #4a90d9;
+    }
+    .chapter-banner .ch-num {
+      font-family: var(--font-mono);
+      font-size: 8.5pt;
+      letter-spacing: 2px;
+      opacity: 0.85;
+      display: block;
+      margin-bottom: 2px;
+    }
+    .chapter-banner h1 {
+      margin: 0;
+      font-size: 15.5pt;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    h2 {
+      font-size: 12pt;
+      font-weight: 800;
+      color: var(--accent);
+      border-bottom: 1.5px solid var(--accent);
+      padding-bottom: 3px;
+      margin: 18px 0 8px 0;
+    }
+    h3 {
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 13px 0 5px 0;
+    }
+    p {
+      margin: 0 0 8px 0;
+      text-align: justify;
+    }
+    ul, ol {
+      margin: 4px 0 10px 0;
+      padding-left: 20px;
+    }
+    li { margin-bottom: 3.5px; }
+
+    /* 목차 (TOC) */
+    .toc-list {
+      list-style: none;
+      padding: 0;
+      margin: 8px 0;
+    }
+    .toc-list li {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dotted var(--border);
+      padding: 4px 0;
+      font-size: 9.5pt;
+    }
+    .toc-list li.toc-ch {
+      font-weight: 700;
+      color: var(--accent);
+      margin-top: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .toc-list li.toc-sub {
+      padding-left: 16px;
+      color: var(--ink);
+    }
+    .toc-list a {
+      color: inherit;
+      text-decoration: none;
+    }
+    .toc-list a:hover { text-decoration: underline; }
+
+    /* 표 (Technical Tables) */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 14px 0;
+      font-size: 8.8pt;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 5px 7px;
+      text-align: left;
+      vertical-align: top;
+    }
+    thead th {
+      background: var(--accent-light);
+      color: var(--accent);
+      font-weight: 700;
+      border-bottom: 1.5px solid var(--border-strong);
+    }
+    tbody tr:nth-child(even) { background: var(--bg-surface); }
+    .col-mono { font-family: var(--font-mono); font-size: 8.3pt; }
+    .col-center { text-align: center; }
+
+    /* 교범 경고 / 주의 / 참고 박스 (WARNING / CAUTION / NOTE) */
+    .callout {
+      border: 1px solid var(--border);
+      border-left-width: 5px;
+      padding: 8px 11px;
+      margin: 10px 0 12px 0;
+      font-size: 9.1pt;
+    }
+    .callout-title {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 8.8pt;
+      letter-spacing: 0.8px;
+      margin-bottom: 3px;
+      display: block;
+    }
+    .callout.warning {
+      background: var(--warn-bg);
+      border-color: #feb2b2;
+      border-left-color: var(--warn-border);
+    }
+    .callout.warning .callout-title { color: var(--warn-border); }
+
+    .callout.caution {
+      background: var(--caut-bg);
+      border-color: #fbd38d;
+      border-left-color: var(--caut-border);
+    }
+    .callout.caution .callout-title { color: var(--caut-border); }
+
+    .callout.note {
+      background: var(--note-bg);
+      border-color: #bee3f8;
+      border-left-color: var(--note-border);
+    }
+    .callout.note .callout-title { color: var(--note-border); }
+
+    /* 키캡 및 코드 */
+    kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-family: var(--font-mono);
+      font-size: 8.2pt;
+      font-weight: 700;
+      color: var(--ink);
+      background: #edf2f7;
+      border: 1px solid #a0aec0;
+      border-bottom-width: 2px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    code {
+      font-family: var(--font-mono);
+      font-size: 8.6pt;
+      background: #edf2f7;
+      padding: 1px 4px;
+      border-radius: 2px;
+    }
+    pre {
+      background: #1a202c;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 8.4pt;
+      overflow-x: auto;
+      border-radius: 3px;
+      margin: 8px 0 12px 0;
+      line-height: 1.45;
+    }
+
+    .doc-box {
+      border: 1px solid var(--border-strong);
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      margin: 10px 0;
+    }
+    .badge-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 7.8pt;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 2px;
+      background: var(--accent-light);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 웹 브라우저 열람 시 인쇄용 상단 바 (PDF 출력 시 자동 숨김) -->
+  <div class="web-toolbar no-print">
+    <span><strong>TO 1F-TUA-1</strong> — THE UNSUNG ACE 기술·전술 비행교범 (HTML 원본)</span>
+    <button type="button" onclick="window.print()">인쇄 / PDF 저장</button>
+  </div>
+
+  <div class="document-wrap">
+
+    <!-- =======================================================================
+         표지 (COVER PAGE)
+         ======================================================================= -->
+    <section class="cover-page">
+      <div>
+        <div class="cover-top">
+          <span>TECHNICAL ORDER 1F-TUA-1</span>
+          <span>EDITION 2026.12 / REV 1.0</span>
+        </div>
+        <div class="cover-class">UNCLASSIFIED // FOR FLIGHT SIMULATION &amp; TACTICAL TRAINING USE ONLY</div>
+      </div>
+
+      <div class="cover-hero">
+        <div class="cover-to-num">TO 1F-TUA-1</div>
+        <h1 class="cover-title">THE UNSUNG ACE<br />기술·전술 비행교범</h1>
+        <div class="cover-subtitle">기체 역학 · 항전/센서 · 무장 운용 · 전자전/정찰 · 공방전 작전 지침서</div>
+        <div class="cover-eng">TECHNICAL &amp; TACTICAL FLIGHT MANUAL — SYSTEMS, AVIONICS, WEAPONS &amp; MULTIPLAYER OPERATIONS</div>
+      </div>
+
+      <div class="cover-meta-box">
+        <p><strong>적용 대상:</strong> The Unsung Ace 3D 전투비행 시뮬레이터 (웹 / PWA / Electron 데스크톱 빌드 및 멀티플레이어 서버)</p>
+        <p><strong>문서 목적:</strong> 본 교범은 Falcon BMS 기술교범(Technical Manual)의 문서 체계를 준용하여, 본 시뮬레이터에 구현된 전 기체(134종), 15종 익형 공력 모델, 레이더/센서, 공대공·공대지·특수 무장, 전자전(EW) 및 정찰(RECON) 체계, 손상 통제 비상 절차, 멀티플레이어 공방전(Capital Conquest) 운용 규정을 기술한다.</p>
+        <p><strong>개정 및 유지보수:</strong> 본 문서의 원본은 <code>docs/TUA-Technical-Manual.html</code>이며, <code>node scripts/build_manual_pdf.cjs</code> 명령으로 인쇄용 PDF(<code>docs/TUA-Technical-Manual.pdf</code>)를 재생성할 수 있다.</p>
+      </div>
+
+      <div class="cover-footer">
+        <span>PUBLISHED BY: THE UNSUNG ACE FLIGHT SYSTEMS</span>
+        <span>DOCUMENT ID: TUA-TM-001</span>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         문서 관리, 범례 및 목차 (FRONT MATTER & TOC)
+         ======================================================================= -->
+    <section class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>문서 관리 및 목차</span>
+      </div>
+
+      <h2>문서 개정 이력 (RECORD OF REVISIONS)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:12%;">개정 번호</th>
+            <th style="width:18%;">발행 일자</th>
+            <th style="width:24%;">적용 기준</th>
+            <th>주요 변경 내용</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="col-mono col-center">REV 1.0</td>
+            <td class="col-mono col-center">2026-12-15</td>
+            <td class="col-mono">134 Aircraft / 38 Modules</td>
+            <td>초판 발행. 15종 익형 모델, STT/DTT/MTT 및 GMTI 레이더, INS 관성·재조명 SARH, 정찰기 4종 및 정찰 포드 체계, AWACS 비무장 및 기지 방공(CIWS/SAM), 공방전 50 PT 예산제 및 훈장 체계 반영.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>경고·주의·참고 표기 기준 (SAFETY &amp; ADVISORY NOTICES)</h2>
+      <p>본 교범은 조종사의 안전과 전술적 정확성을 확보하기 위하여 다음과 같은 세 단계의 강조 구문을 사용한다.</p>
+
+      <div class="callout warning">
+        <span class="callout-title">경고 (WARNING)</span>
+        절차를 준수하지 않을 경우 기체의 즉각적인 파괴, 엔진 비격납 폭발, 조종사 의식 상실(G-LOC) 또는 임무 실패로 직결되는 치명적 위험 사항을 명시한다.
+      </div>
+      <div class="callout caution">
+        <span class="callout-title">주의 (CAUTION)</span>
+        장비의 기능 저하, 무장 유도 실패, 연료 과소모, 아군 오인 재밍 또는 전술적 불이익을 초래할 수 있는 운용상 주의 사항을 명시한다.
+      </div>
+      <div class="callout note">
+        <span class="callout-title">참고 (NOTE)</span>
+        체계의 설계 의도, 실기 고증 배경, 보조 단축키 또는 전술 운용 시 유용한 보충 정보를 제공한다.
+      </div>
+
+      <h2>목차 (TABLE OF CONTENTS)</h2>
+      <ul class="toc-list">
+        <li class="toc-ch"><a href="#ch1">제1장 일반 개요 및 체계 구성</a><span>CH 1</span></li>
+        <li class="toc-sub"><a href="#sec1-1">1.1 시뮬레이터 아키텍처 및 모듈 구성</a><span>1.1</span></li>
+        <li class="toc-sub"><a href="#sec1-2">1.2 기체 트리, 세대 분류 및 배틀 패스 체계</a><span>1.2</span></li>
+        <li class="toc-sub"><a href="#sec1-3">1.3 난이도 설정 및 고증 원칙</a><span>1.3</span></li>
+
+        <li class="toc-ch"><a href="#ch2">제2장 비행 역학, 익형 특성 및 특수 기동</a><span>CH 2</span></li>
+        <li class="toc-sub"><a href="#sec2-1">2.1 15종 익형(Wing Planform) 공력 특성표</a><span>2.1</span></li>
+        <li class="toc-sub"><a href="#sec2-2">2.2 FCS, 과G(Over-G) 한계 및 G-LOC 생리 모델</a><span>2.2</span></li>
+        <li class="toc-sub"><a href="#sec2-3">2.3 추력편향(TVC), 가변익 및 VTOL/STOVL 운용</a><span>2.3</span></li>
+        <li class="toc-sub"><a href="#sec2-4">2.4 지형추적레이더(TFR) 및 항공모함 착함 절차</a><span>2.4</span></li>
+
+        <li class="toc-ch"><a href="#ch3">제3장 항전 장비, 레이더 및 센서 운용</a><span>CH 3</span></li>
+        <li class="toc-sub"><a href="#sec3-1">3.1 레이더 소자별 동시 추적 한계 (STT / DTT / MTT)</a><span>3.1</span></li>
+        <li class="toc-sub"><a href="#sec3-2">3.2 공대공 탐색·추적 모드 및 공대지 GMTI/SAR 레이더</a><span>3.2</span></li>
+        <li class="toc-sub"><a href="#sec3-3">3.3 IRST/EOTS, 스텔스(RCS), NCTR 및 데이터링크</a><span>3.3</span></li>
+
+        <li class="toc-ch"><a href="#ch4">제4장 무장 체계 및 교전 절차</a><span>CH 4</span></li>
+        <li class="toc-sub"><a href="#sec4-1">4.1 공대공 유도 미사일 (SARH / INS-SARH / ARH)</a><span>4.1</span></li>
+        <li class="toc-sub"><a href="#sec4-2">4.2 적외선 유도 미사일 및 IRCCM 체계</a><span>4.2</span></li>
+        <li class="toc-sub"><a href="#sec4-3">4.3 공대지 정밀타격, 집속탄(CBU/MW-1) 및 GMTI 무장</a><span>4.3</span></li>
+        <li class="toc-sub"><a href="#sec4-4">4.4 특수 무장(EML/TLS/ADMM/UAV) 및 전술핵 투하</a><span>4.4</span></li>
+
+        <li class="toc-ch"><a href="#ch5">제5장 전자전(EW), 방어 기만체 및 정찰(RECON) 작전</a><span>CH 5</span></li>
+        <li class="toc-sub"><a href="#sec5-1">5.1 ESM/EMCON 분리 및 재밍(Spot/Barrage)·HOJ 교전</a><span>5.1</span></li>
+        <li class="toc-sub"><a href="#sec5-2">5.2 채프·플레어·DIRCM 및 견인 디코이 운용</a><span>5.2</span></li>
+        <li class="toc-sub"><a href="#sec5-3">5.3 정찰기(RECON) 4종 운용 및 정찰 포드 다중 스캔</a><span>5.3</span></li>
+
+        <li class="toc-ch"><a href="#ch6">제6장 손상 통제 및 비상 절차 (EMERGENCY PROCEDURES)</a><span>CH 6</span></li>
+        <li class="toc-sub"><a href="#sec6-1">6.1 8부위 독립 손상 모델 및 비행 특성 열화</a><span>6.1</span></li>
+        <li class="toc-sub"><a href="#sec6-2">6.2 다발 엔진(1~6발) 화재 진압 및 개별 연료 차단 절차</a><span>6.2</span></li>
+        <li class="toc-sub"><a href="#sec6-3">6.3 활주로 2단계 보급/수리 및 ADF-11F RAW-F 비상 분리</a><span>6.3</span></li>
+
+        <li class="toc-ch"><a href="#ch7">제7장 멀티플레이어 및 공방전(Capital Conquest) 작전 교범</a><span>CH 7</span></li>
+        <li class="toc-sub"><a href="#sec7-1">7.1 멀티플레이어 5대 모드 및 50 PT 예산제</a><span>7.1</span></li>
+        <li class="toc-sub"><a href="#sec7-2">7.2 AWACS 지휘관 비무장 운용, 지휘 스킬 및 기지 방공(CIWS/SAM)</a><span>7.2</span></li>
+        <li class="toc-sub"><a href="#sec7-3">7.3 정찰기 조기경보 연동, 전술 훈장 및 3D MVP 컷신</a><span>7.3</span></li>
+
+        <li class="toc-ch"><a href="#appa">부록 A: 전체 조작키 및 콜백 일람표 (KEYBIND REFERENCE)</a><span>APP A</span></li>
+        <li class="toc-ch"><a href="#appb">부록 B: 기술 유지보수, 자동 감사 및 PDF 빌드 절차</a><span>APP B</span></li>
+      </ul>
+    </section>
+
+    <!-- =======================================================================
+         제1장 일반 개요 및 체계 구성
+         ======================================================================= -->
+    <section id="ch1" class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>제1장 일반 개요 및 체계 구성</span>
+      </div>
+      <div class="chapter-banner">
+        <span class="ch-num">CHAPTER 1 // GENERAL OVERVIEW &amp; SYSTEM ARCHITECTURE</span>
+        <h1>제1장 일반 개요 및 체계 구성</h1>
+      </div>
+
+      <h2 id="sec1-1">1.1 시뮬레이터 아키텍처 및 모듈 구성</h2>
+      <p><strong>The Unsung Ace</strong>는 브라우저(WebGL/Three.js), PWA 및 Electron 데스크톱 환경에서 구동되는 3차원 현대·근미래 공중전 시뮬레이터이다. 클라이언트 엔진은 <code>public/game/</code> 하위 34개 브라우저 스크립트로 모듈화되어 있으며, 멀티플레이어 세션은 Node.js WebSocket 서버(<code>electron/mp-server.cjs</code>)를 통해 상태 동기화 및 서버 권한 판정을 수행한다.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:26%;">계층 / 디렉터리</th>
+            <th style="width:34%;">핵심 모듈</th>
+            <th>기능 및 책임 범위</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="col-mono">데이터 계층</td>
+            <td class="col-mono">aircraft.js, weapons_data.js, missions_data.js, battlepass.js</td>
+            <td>134종 기체 제원, 무장·기관포·IRCCM 특성, 싱글 캠페인/프리플라이트 임무 및 배틀 패스 정의.</td>
+          </tr>
+          <tr>
+            <td class="col-mono">비행·시스템 계층</td>
+            <td class="col-mono">core.js, damage.js, sensors.js, systems.js, sp_weapons.js</td>
+            <td>6자유도 비행 역학, 15종 익형 공력, 8부위 손상·엔진 화재, 레이더/IRST/EW/정찰 포드, 특수 무장.</td>
+          </tr>
+          <tr>
+            <td class="col-mono">무장 탄도 계층</td>
+            <td class="col-mono">aa_missiles.js, ag_missiles.js, bombs.js, weapons.js</td>
+            <td>공대공(SARH/ARH/IR), 공대지(GMTI/ARM/순항), 유도·무유도·집속탄(CBU/MW-1) 탄도 및 요격 판정.</td>
+          </tr>
+          <tr>
+            <td class="col-mono">렌더링·HUD·UI</td>
+            <td class="col-mono">models.js, hud.js, world.js, hangar.js, main.js</td>
+            <td>절차적 3D 기체 모델링, B-Scope/RWR/CCIP/CCRP HUD, 지형/항모, 격납고/테크트리 및 입력 처리.</td>
+          </tr>
+          <tr>
+            <td class="col-mono">멀티플레이어·AI</td>
+            <td class="col-mono">multiplayer.js, mp/ui.js, mp/cutscene.js, ai.js, mp-server.cjs</td>
+            <td>5대 멀티 모드, AI 편대/AWACS/정찰기, 기지 방공(CIWS/SAM), 훈장 집계 및 3D MVP 컷신 연출.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="sec1-2">1.2 기체 트리, 세대 분류 및 배틀 패스 체계</h2>
+      <p>본 시뮬레이터에는 총 <strong>134종</strong>의 운용 가능 기체가 수록되어 있으며, 미국(USAF/USN), 러시아(VKS), 유럽(EU), 중국(PLAAF), 한국/동아시아(ROKAF/JASDF 등), 특수·가상기(SP/BP) 6개 트리로 분류된다. 기체는 항전 및 공력 세대에 따라 <strong>1세대~6세대(1G~6G)</strong>로 구분되며, 세대 차이는 레이더 탐색 거리, 데이터링크(DL) 유무, 시커 조준 방식, 멀티플레이어 출격 비용(PT)에 직접 반영된다.</p>
+      <ul>
+        <li><strong>정규 테크트리:</strong> 전투기(제공·다목적), 공격기·전폭기, 전략폭격기, 조기경보기(AWACS), 고속·전술 정찰기(RECON)로 역할이 분화되어 있다.</li>
+        <li><strong>배틀 패스(BP) 및 전용 트리:</strong> 실험기 및 에이스 컴뱃·프로젝트 윙맨 계열 가상 슈퍼플레인은 별도 BP 기체란으로 분리 관리된다.</li>
+        <li><strong>진영별 전략폭격기 연동:</strong> 공방전에서 출격 가능한 전략폭격기는 아군 AWACS 진영에 따라 자동 결정된다. 서방(E-737)은 B-2A/B-1B, 러시아(A-100)는 Tu-22M3/Tu-160M2/PAK DA, 중국(KJ-2000)은 H-6K/H-20을 운용하며, <code>BM-335 린드부름</code>은 진영과 무관한 예외 기체로 취급된다.</li>
+      </ul>
+
+      <h2 id="sec1-3">1.3 난이도 설정 및 고증 원칙</h2>
+      <p>시뮬레이터는 <code>CASUAL</code>, <code>NORMAL</code>, <code>REALISTIC</code>, <code>ACE</code> 4단계 난이도를 제공한다. 모든 실존 기체는 실제 엔진 드라이/애프터버너 추력, 연료 탑재량, 기총 구경 및 탑재 위치, 레이더 소자 형식, 파일런별 허용 무장을 철저히 고증한다. 실존하지 않는 6세대 가상기 및 슈퍼플레인은 동급 기체군과 균형을 이루는 기준 스탯을 적용하되, 고유 무장 또는 특수 항전 능력 한두 가지에서 차별화된 우위를 갖도록 설계되었다.</p>
+    </section>
+
+    <!-- =======================================================================
+         제2장 비행 역학, 익형 특성 및 특수 기동
+         ======================================================================= -->
+    <section id="ch2" class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>제2장 비행 역학, 익형 특성 및 특수 기동</span>
+      </div>
+      <div class="chapter-banner">
+        <span class="ch-num">CHAPTER 2 // FLIGHT DYNAMICS, WING PLANFORMS &amp; SPECIAL MANEUVERS</span>
+        <h1>제2장 비행 역학, 익형 특성 및 특수 기동</h1>
+      </div>
+
+      <h2 id="sec2-1">2.1 15종 익형(Wing Planform) 공력 특성표</h2>
+      <p>모든 기체는 주익 형상에 따라 15종 익형 중 하나에 배정되며, 각 익형은 실속 받음각(AoA), 유도항력, 천음속~초음속 조파항력, 순간선회율(ITR) 및 지속선회율(STR)에 독립적인 공력 계수를 적용한다.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:18%;">익형 코드</th>
+            <th style="width:18%;">명칭</th>
+            <th style="width:32%;">주요 공력 우위</th>
+            <th style="width:32%;">공력 약점 및 운용 유의사항</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="col-mono">STRAIGHT</td><td>직선익</td><td>저속 양력 극대화, 단거리 이착륙, 최소 실속속도</td><td>천음속 조파항력 급증, 고속 돌파 불가</td></tr>
+          <tr><td class="col-mono">SWEPT</td><td>후퇴익</td><td>천음속~초음속 가속 안정, 에너지 기동 균형</td><td>고받음각 익단 실속 경향, 극저속 양력 불리</td></tr>
+          <tr><td class="col-mono">TAPERED_SWEPT</td><td>테이퍼드 후퇴익</td><td>광속역 양항비 우수, 고받음각 LERX 와류 유지 (Su-27계열)</td><td>순수 델타 대비 극초음속 항력 소폭 열세</td></tr>
+          <tr><td class="col-mono">TRAPEZOIDAL</td><td>사다리꼴익</td><td>초음속 순항·스텔스·고G 기동 균형 (F-22/F-35/YF-23)</td><td>저속 착륙 시 높은 접근 속도 요구</td></tr>
+          <tr><td class="col-mono">TAILLESS_DELTA</td><td>무미익 델타익</td><td>초음속 저항력, 높은 순간선회율 (Mirage III/2000)</td><td>고받음각 급선회 시 유도항력·속도 손실 극심</td></tr>
+          <tr><td class="col-mono">TAILED_DELTA</td><td>미익 델타익</td><td>델타익 고속성과 수평미익 피치 안정성 병행 (MiG-21/F-15/F-16)</td><td>순수 카나드 델타 대비 저속 기수 지향력 소폭 열세</td></tr>
+          <tr><td class="col-mono">CANARD_DELTA</td><td>카나드 델타익</td><td>카나드 와류로 고받음각 양력·순간선회 극대화 (Rafale/Typhoon/J-20)</td><td>급기동 시 에너지 급감, 스텔스 RCS 소폭 불리</td></tr>
+          <tr><td class="col-mono">DOUBLE_DELTA</td><td>더블 델타익</td><td>내익 급후퇴 와류 + 외익 양력으로 광속역 대응 (J-35/Draken/Tejas)</td><td>천음속 구간 트림 변화 및 항력 증가</td></tr>
+          <tr><td class="col-mono">CRANKED_ARROW</td><td>크랭크드 애로우</td><td>초음속 저항력 및 대용량 익내 연료 (F-16XL)</td><td>저속 고받음각 시 침하율 증가</td></tr>
+          <tr><td class="col-mono">FORWARD_SWEPT</td><td>전진익</td><td>익근 실속으로 극한 고받음각 제어 및 롤 기동성 (Su-47/ADF-01)</td><td>고속 공탄성 하중 증가, 초음속 가속 열세</td></tr>
+          <tr><td class="col-mono">SWING_WING</td><td>가변익</td><td>전개 시 저속 양력, 후퇴 시 초음속 저공 돌파 (F-14/Tornado/B-1B/Tu-160)</td><td>수동/자동 후퇴각 관리 미흡 시 항력·실속 패널티</td></tr>
+          <tr><td class="col-mono">FLYING_WING</td><td>전익기</td><td>극저 RCS 및 장거리 아음속 양항비 극대화 (B-2A/H-20/PAK DA)</td><td>고G 기동 및 초음속 비행 불가, 요(Yaw) 안정성 의존</td></tr>
+          <tr><td class="col-mono">BWB</td><td>블렌디드 윙바디</td><td>동체 양력 통합, 대용량 내부 무장창·연료 (X-40 등)</td><td>특수 공력 특성으로 저속 착륙 자세 관리 필수</td></tr>
+          <tr><td class="col-mono">STEALTH_DELTA</td><td>스텔스 람다/다이아몬드</td><td>6세대 초음속 순항 및 전방위 저피탐 (F-47/J-36 등)</td><td>고받음각 실속 회복에 추력 의존도 높음</td></tr>
+          <tr><td class="col-mono">BOX_JOINED</td><td>결합익/특수익</td><td>구조 강성 및 특수 가상기 고기동 대응</td><td>고속 항력 특성 고유 편차 존재</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="sec2-2">2.2 FCS, 과G(Over-G) 한계 및 G-LOC 생리 모델</h2>
+      <p>현대전투기는 비행제어컴퓨터(FCS)가 기본 활성화되어 기체의 허용 기동 하중(통상 +9G, 폭격기·대형기는 +2.5G~+5G) 및 최대 받음각을 자동 제한한다. 조종사는 <kbd>V</kbd> 키로 FCS 제한을 해제할 수 있다.</p>
+
+      <div class="callout warning">
+        <span class="callout-title">경고 (WARNING) — 구조 파손 및 G-LOC</span>
+        FCS 해제 상태에서 구조 한계 G(통상 FCS 한계의 1.3~1.45배)를 초과하는 기동을 지속할 경우 주익 절단 또는 기체 구조 파손이 발생한다. 또한 고G(+) 지속 시 시야가 협소해지는 <strong>블랙아웃(Blackout)</strong> 및 의식 상실(<strong>G-LOC</strong>)이, 음(-)G 지속 시 <strong>레드아웃(Redout)</strong>이 발생하여 일시적으로 조종 불능 상태에 빠진다.
+      </div>
+
+      <h2 id="sec2-3">2.3 추력편향(TVC), 가변익 및 VTOL/STOVL 운용</h2>
+      <ul>
+        <li><strong>추력편향(TVC) 및 포스트 스톨 기동(PSM):</strong> TVC 장착 기체는 <kbd>X</kbd> 키로 추력편향을 활성화하여 실속 이하 저속 영역에서도 코브라(Cobra), 쿨빗(Kulbit) 등 고받음각 기수 지향 기동을 수행할 수 있다. 단, 기동 직후 대기속도가 급락하므로 적 미사일·기관포에 취약해진다.</li>
+        <li><strong>가변익(Swing-Wing):</strong> <kbd>N</kbd> 키로 주익 후퇴각 모드(자동 / 저속 전개 / 고속 후퇴)를 전환한다. 고속 저공 침투 시 최대 후퇴각을 유지해야 조파항력과 돌풍 하중을 억제할 수 있다.</li>
+        <li><strong>VTOL / STOVL 수직이착륙:</strong> 해리어(AV-8B/FRS.1), Yak-38/141, F-35B 등은 <kbd>X</kbd> 키로 노즐 각도를 단계적으로 변경한다(0° 순항 → 45° 단거리/VIFF → 90° 수직 호버링). 저속 상태에서 노즐을 90°로 전개하면 스로틀이 현재 기체 중량을 지탱하는 호버링 추력(불가 시 MIL 100%)으로 자동 정합되며, 이후 조종사의 스로틀 조작에 따라 현실적인 수직 상승·강하율로 반응한다.</li>
+      </ul>
+
+      <h2 id="sec2-4">2.4 지형추적레이더(TFR) 및 항공모함 착함 절차</h2>
+      <p><strong>지형추적레이더(TFR):</strong> 토네이도 IDS/GR4, F-111, F-15E, B-1B, Su-24 등 TFR 탑재 기체는 <kbd>\</kbd> (또는 <kbd>Numpad 0</kbd>, <kbd>;</kbd>) 키로 자동 저공 지형추적 비행을 활성화할 수 있다. TFR 작동 중에는 기체가 지형 기복을 따라 저고도 안전 고도를 자동 유지한다.</p>
+      <p><strong>항공모함 착함(CATOBAR):</strong> 함재기는 착함 접근 시 <kbd>G</kbd> 키로 착륙장치와 어레스팅 후크를 전개하고 <kbd>K</kbd> 키로 착륙 플랩을 전개해야 한다. 비행갑판 후미에는 <strong>1번~5번 어레스팅 와이어</strong>가 배치되어 있으며, 표준 강하각(3°~3.5°)과 적정 접근 속도를 유지하여 <strong>3번 와이어</strong>에 포착되는 것을 표준 착함으로 규정한다. 자동 착륙 보조가 필요한 경우 <kbd>Shift+G</kbd> 키를 사용한다.</p>
+    </section>
+
+    <!-- =======================================================================
+         제3장 항전 장비, 레이더 및 센서 운용
+         ======================================================================= -->
+    <section id="ch3" class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>제3장 항전 장비, 레이더 및 센서 운용</span>
+      </div>
+      <div class="chapter-banner">
+        <span class="ch-num">CHAPTER 3 // AVIONICS, RADAR &amp; SENSOR OPERATIONS</span>
+        <h1>제3장 항전 장비, 레이더 및 센서 운용</h1>
+      </div>
+
+      <h2 id="sec3-1">3.1 레이더 소자별 동시 추적 한계 (STT / DTT / MTT)</h2>
+      <p>본 시뮬레이터는 레이더 안테나 소자 기술과 현실 전파 시분할(Duty Cycle) 한계를 엄격히 고증하여, 기체별 동시 집중 추적(Lock) 가능 표적 수를 다음 세 등급으로 구분한다.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:18%;">추적 등급</th>
+            <th style="width:22%;">적용 레이더 / 기체군</th>
+            <th style="width:16%;">동시 집중 추적</th>
+            <th>운용 특성 및 제약</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="col-mono"><strong>STT</strong></td>
+            <td>기계식(MECH) / 펄스도플러(PD)</td>
+            <td class="col-center"><strong>최대 1기</strong></td>
+            <td>단일 표적 연속 조사(Single Target Track). F/A-18C, F-15C, F-16C, MiG-29 등.</td>
+          </tr>
+          <tr>
+            <td class="col-mono"><strong>DTT</strong></td>
+            <td>현실 PESA / AESA 레이더</td>
+            <td class="col-center"><strong>최대 2기</strong></td>
+            <td>이중 표적 동시 추적(Dual Target Track). 3중 이상은 반능동 조사 Duty Cycle 한계로 실존기에서 배제.</td>
+          </tr>
+          <tr>
+            <td class="col-mono"><strong>MTT</strong></td>
+            <td>6세대 가상기 / 슈퍼플레인</td>
+            <td class="col-center"><strong>3기 이상</strong></td>
+            <td>다표적 동시 집중 추적(Multi Target Track). ADF-01, CFA-44, X-40 등 가상 항전 체계 전용.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="sec3-2">3.2 공대공 탐색·추적 모드 및 공대지 GMTI/SAR 레이더</h2>
+      <ul>
+        <li><strong>RWS (Range While Search):</strong> 광역 탐색 모드. 적기 RWR에 탐색 핑만 송출하며 락온 경보를 유발하지 않는다.</li>
+        <li><strong>TWS (Track While Scan):</strong> 탐색을 유지하면서 다수 표적의 항적을 동시 추적한다. 능동 레이더 미사일(ARH) 운용 시 <kbd>U</kbd> (또는 <kbd>`</kbd>) 키로 <strong>TWS 다표적 살보 모드</strong>를 활성화하면 복수 표적에 순차 발사가 가능하다.</li>
+        <li><strong>STT / DTT / MTT 전환:</strong> <kbd>R</kbd> 키로 현재 지정 표적을 집중 추적하며, <kbd>Shift+R</kbd> 또는 <kbd>Ctrl+R</kbd>로 허용 한도 내 표적을 일괄 락온한다. <kbd>Y</kbd> 키로 TWS/락온을 해제한다.</li>
+        <li><strong>공대지 레이더(GMTI / SAR):</strong> 멀티모드 레이더 또는 공대지 전용 레이더(예: A-6E, Su-24M, B-2A, F-15E, 토네이도 등)를 탑재한 기체는 공대지 무장 슬롯 선택 상태에서 <kbd>R</kbd> 키를 눌러 지상·해상 이동 표적을 <strong>GMTI/SAR 레이더 락온</strong>할 수 있다. 격납고 제원창과 HUD에는 <code>A2G GMTI/SAR</code> 지원 여부가 명시된다.</li>
+      </ul>
+
+      <h2 id="sec3-3">3.3 IRST/EOTS, 스텔스(RCS), NCTR 및 데이터링크</h2>
+      <ul>
+        <li><strong>패시브 광학 센서(IRST / EOTS):</strong> <kbd>I</kbd> 또는 <kbd>O</kbd> 키로 <code>RADAR → IRST/EOTS → EMCON OFF</code> 순으로 센서 모드를 순환한다. IRST/EOTS는 전파를 방출하지 않으므로 적 RWR에 탐지되지 않으나, 탐지 거리가 레이더 대비 짧고 구름·기상 및 표적 발열량(애프터버너 여부)의 영향을 받는다.</li>
+        <li><strong>RCS 및 스텔스:</strong> 레이더 탐지 거리는 표적 RCS의 4제곱근(RCS<sup>0.25</sup>)에 비례한다. 5·6세대 스텔스기는 내부 무장창을 유지할 때 극저 RCS를 달성하지만, 외부 파일런 무장 탑재 또는 무장창 개방 순간 RCS가 일시 급증한다.</li>
+        <li><strong>NCTR (비협조 표적 식별):</strong> 일정 거리 이내에서 표적을 STT 추적하면 제트 엔진 압축기 블레이드 반사파(JEM)를 분석하여 적 기종을 자동 식별한다.</li>
+        <li><strong>데이터링크(DL) 및 1~2세대 제약:</strong> 4세대 이상 기체는 아군 AWACS·정찰기·편대기로부터 전술 상황도를 실시간 공유받는다. 반면 <strong>1~2세대 기체</strong>는 데이터링크가 부재하며, 가시선(LOS) 및 기수 전방 정렬 범위 내 표적만 식별 가능하다.</li>
+      </ul>
+    </section>
+
+    <!-- =======================================================================
+         제4장 무장 체계 및 교전 절차
+         ======================================================================= -->
+    <section id="ch4" class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>제4장 무장 체계 및 교전 절차</span>
+      </div>
+      <div class="chapter-banner">
+        <span class="ch-num">CHAPTER 4 // WEAPONS SYSTEMS &amp; EMPLOYMENT PROCEDURES</span>
+        <h1>제4장 무장 체계 및 교전 절차</h1>
+      </div>
+
+      <h2 id="sec4-1">4.1 공대공 유도 미사일 (SARH / INS-SARH / ARH)</h2>
+      <p>중·장거리 공대공 미사일은 유도 방식에 따라 세 가지 체계로 엄격히 구분된다.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:20%;">유도 체계</th>
+            <th style="width:26%;">대표 무장</th>
+            <th>발사 조건 및 비행 중 유도 특성</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>구형 SARH</strong><br /><span class="badge-tag">연속 조사 필수</span></td>
+            <td>AIM-7E/F/M, R-23R/24R, R-27R, Skyflash</td>
+            <td>STT/DTT 락온 필수. 발사 후 명중 시까지 모기 레이더 조사를 유지해야 하며, 락온이 끊기면 즉시 유도 상실.</td>
+          </tr>
+          <tr>
+            <td><strong>INS 관성·재조명 SARH</strong><br /><span class="badge-tag">고증 구현</span></td>
+            <td><strong>AIM-7P</strong>, <strong>R-27ER</strong></td>
+            <td>발사 시 반드시 STT/DTT 락온 필요(TWS 발사 불가). 비행 중 TWS/RWS 전환 또는 락온 상실 시 내부 INS로 예측 요격점을 향해 <strong>관성 비행(Coast)</strong>하며, 표적에 STT/DTT를 재조사하면 유도가 즉시 복구된다. 단, 표적 <strong>2.2km 이내</strong> 진입 시점까지 재조명이 없으면 종말 명중에 실패한다.</td>
+          </tr>
+          <tr>
+            <td><strong>능동 레이더 (ARH)</strong><br /><span class="badge-tag">Fire &amp; Forget</span></td>
+            <td>AIM-120C/D, R-77/77-1, PL-15, Meteor, <strong>AIM-174B Gunslinger</strong></td>
+            <td>TWS 또는 STT/DTT 발사 가능. 중간 단계는 모기 데이터링크(DL)로 보정되며, 종말 능동 거리(Pitbull) 진입 시 자체 시커로 전환하여 독자 추적한다.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout note">
+        <span class="callout-title">참고 (NOTE) — AIM-174B Gunslinger</span>
+        F/A-18E 슈퍼 호넷에 탑재되는 초장거리 공대공 미사일 <code>AIM-174B</code>는 SM-6 공중발사 파생형으로, 고고도 고속 발사 시 압도적인 BVR 사거리를 발휘하나 대형 탄체로 인해 근접 고G 회피 표적에 대한 종말 기동성은 중거리 AMRAAM 대비 제한된다.
+      </div>
+
+      <h2 id="sec4-2">4.2 적외선 유도 미사일 및 IRCCM 체계</h2>
+      <p>단거리 적외선(IR) 미사일은 세대별 시커 구조와 적외선 대항방지(IRCCM) 알고리즘이 개별 구현되어 있다.</p>
+      <ul>
+        <li><strong>1~2세대 고정 시커(Caged Seeker):</strong> <code>AIM-9B</code> 및 <code>R-3S</code>는 시커가 기수 정면에 고정(Caged)되어 있어, 적기를 포착하더라도 시커가 표적을 자동 추종하지 않는다. 발사 직전까지 조종사가 기수를 표적에 정확히 정렬해야 하며, 후방 배기구(Rear-Aspect) 교전으로 제한된다. (후기형 AIM-9D/G/H/L 이후는 SEAM 확장 조준 및 언케이지드 추종을 지원한다.)</li>
+        <li><strong>IRCCM 3대 알고리즘:</strong>
+          <ol>
+            <li><code>SUSPEND</code> (추적 일시 중단 — R-73, Magic 2 등): 플레어 급발광 감지 시 시커 추적을 순간 차단하고 관성 비행 후 재포착한다.</li>
+            <li><code>GATEWIDTH</code> (시야각 축소 — AIM-9M, Python-4 등): 종말 접근 시 시커 FOV를 극도로 좁혀 외곽으로 이탈하는 플레어를 배제한다.</li>
+            <li><code>IIR</code> (영상 적외선 — AIM-9X, IRIS-T, ASRAAM, PL-10 등): 표적 기체 형상과 열화상 패턴을 식별하여 일반 플레어에 대한 극강의 기만 저항성을 발휘한다.</li>
+          </ol>
+        </li>
+      </ul>
+
+      <h2 id="sec4-3">4.3 공대지 정밀타격, 집속탄(CBU/MW-1) 및 GMTI 무장</h2>
+      <ul>
+        <li><strong>CCIP / CCRP 투하:</strong> 무유도 폭탄 및 집속탄은 급강하 시 HUD에 <strong>CCIP</strong>(연속 탄착점 계산) 십자선이 표시된다. 수평·고고도 정밀 폭격 시에는 <kbd>F7</kbd>(또는 <kbd>-</kbd>)로 <strong>CCRP</strong>를 무장하고, <kbd>F8</kbd>/<kbd>F9</kbd>로 연속 투하 수량과 간격을 설정한 뒤 투하 신호에 맞춰 발사한다.</li>
+        <li><strong>집속탄 3종 및 MW-1 살포기:</strong>
+          <ul>
+            <li><code>CBU-87 CEM</code>: 저고도 확산형 집속탄. 정밀 조준 시 단일 표적 및 밀집 구역에 집중 타격을 가한다.</li>
+            <li><code>CBU-58B</code>: 고고도 대량 자탄 확산형. 광범위한 면적 제압에 적합하나 단일 중장갑 표적 극대화 피해는 제한된다.</li>
+            <li><code>CBU-105 SFW</code>: 지능형 센서 신관 무장. 낙하산 자탄에서 <strong>4발의 스키트(Skeet)</strong>가 추가 분리되어 각 스키트가 적외선·레이저 센서로 차량/함선을 독립 추적하고 <strong>EFP(폭발성형관통자)</strong>로 상부 장갑을 관통한다.</li>
+            <li><code>MW-1 Dispenser</code> (토네이도 전용): 동체 하부 횡방향 살포기. 저고도 고속 통과 시 기체 좌우 주위로 표시되는 <strong>전용 광역 CCIP</strong>를 활용하여 적 방공망·활주로를 일거에 초토화한다.</li>
+          </ul>
+        </li>
+        <li><strong>소구경 활공폭탄(SDB / XSDB):</strong> 전술 지도(<kbd>M</kbd>)에서 다수 좌표에 핀을 지정하여 동시 다표적 투하가 가능하다. 가상 무장 <code>XSDB</code>는 핀 지정 없이도 동시 다표적 발사를 지원한다.</li>
+        <li><strong>GMTI 레이더 유도 공대지 미사일 3종:</strong> 공대지 레이더 락온(<kbd>R</kbd>)이 필수적인 실존 정밀 무장으로 <code>MBDA Brimstone</code>(서방/유럽), <code>Kh-25MR</code>(러시아), <code>CM-400AKG</code>(중국 초음속 대지/대함)가 구현되어 있다.</li>
+      </ul>
+
+      <h2 id="sec4-4">4.4 특수 무장(EML/TLS/ADMM/UAV) 및 전술핵 투하</h2>
+      <p>슈퍼플레인 및 특수 임무기는 <code>EML</code>(전자기 레일건), <code>TLS</code>(전술 레이저 시스템), <code>PLSL</code>(펄스 레이저), <code>ADMM</code>(다목적 전방위 미사일), <code>FAEB</code>(열압력탄), <code>UAV-45</code>(무인 공격 드론) 등을 운용한다. 전략핵/전술핵 폭탄(<code>B61-12</code>, <code>RN-40</code> 등)은 극심한 광역 파괴력을 지니며, 멀티플레이어 공방전에서 본진 타격 시 전용 훈장(데프콘 1 / 상호확증파괴)과 연동된다.</p>
+
+      <div class="callout caution">
+        <span class="callout-title">주의 (CAUTION) — 유도 폭탄 및 핵폭탄 요격 위험</span>
+        본 시뮬레이터에서는 <strong>모든 유도 폭탄과 핵폭탄(탄체 자체)이 적 전투기 또는 기지 CIWS의 수동 조준 사격으로 요격 가능</strong>하다(리드각 표시 지원, 대공미사일 자동 락온 불가, 무유도 폭탄은 요격 불가). 고가치 폭탄 투하 시 적 방공망 제압(SEAD) 또는 포화 공격을 병행해야 한다.
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         제5장 전자전(EW), 방어 기만체 및 정찰(RECON) 작전
+         ======================================================================= -->
+    <section id="ch5" class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>제5장 전자전(EW), 방어 기만체 및 정찰(RECON) 작전</span>
+      </div>
+      <div class="chapter-banner">
+        <span class="ch-num">CHAPTER 5 // ELECTRONIC WARFARE, COUNTERMEASURES &amp; RECON OPERATIONS</span>
+        <h1>제5장 전자전(EW), 방어 기만체 및 정찰(RECON) 작전</h1>
+      </div>
+
+      <h2 id="sec5-1">5.1 ESM/EMCON 분리 및 재밍(Spot/Barrage)·HOJ 교전</h2>
+      <ul>
+        <li><strong>EMCON(전파 침묵)과 ESM:</strong> 레이더를 <code>EMCON OFF</code>로 전환하면 자체 전파 방출을 완전히 차단하여 적 RWR 탐지를 회피할 수 있다. 이 상태에서도 패시브 <strong>ESM(전자지원)</strong> 수신기는 정상 작동하여 적 레이더 방위 및 위협 경보를 수신한다.</li>
+        <li><strong>재밍(ECM) 운용:</strong> 전자전기(EA-18G, Su-24MP, J-15DT 등) 및 재밍 포드 장착기는 <kbd>J</kbd> 키로 <strong>스팟 재밍(단일 집중)</strong> 또는 <strong>배라지 재밍(광역 방해)</strong>을 가동한다. 재밍 구역 내 적기는 레이더 탐지·락온 거리가 대폭 축소된다.</li>
+        <li><strong>번스루(Burn-Through) 및 HOJ:</strong> 표적이 일정 근거리 이내로 접근하면 레이더 출력이 재밍을 뚫는 <strong>번스루</strong>가 발생한다. 또한 최신 ARH/대레이더 미사일은 재밍 전파원을 역추적하는 <strong>HOJ(Home-On-Jam)</strong> 유도를 수행하므로, 미사일 경보 시 재밍을 일시 중단하는 전술 판단이 요구된다.</li>
+      </ul>
+
+      <div class="callout caution">
+        <span class="callout-title">주의 (CAUTION) — 아군 오인 재밍</span>
+        광역 배라지 재밍은 재밍 반경 내에 위치한 아군기의 레이더 운용에도 간섭을 일으킬 수 있으며, 멀티플레이어 <code>전파 통제관</code> 훈장 산정 시 아군 재밍 시간은 감점 처리된다.
+      </div>
+
+      <h2 id="sec5-2">5.2 채프·플레어·DIRCM 및 견인 디코이 운용</h2>
+      <p>조종사는 <kbd>F</kbd> 키로 기만체를 사출하고, <kbd>,</kbd> 키로 기만체 모드(채프 / 플레어 / 혼합)를 전환하며, <kbd>.</kbd> 키로 자동 연속 사출 프로그램(Burst)을 설정한다. 레이더 유도 미사일 회피 시에는 적 레이더 대비 90° 측면으로 기동하는 <strong>노칭(Notching)</strong>과 채프 사출을 병행해야 한다. 대형기·최신기에 탑재된 <strong>DIRCM</strong>은 접근하는 IR 미사일에 레이저를 자동 조사하여 시커를 교란하며, <strong>견인 디코이(Towed Decoy)</strong>는 <kbd>J</kbd> 키로 전개하여 레이더 유도 미사일을 기체 후방으로 유인한다.</p>
+
+      <h2 id="sec5-3">5.3 정찰기(RECON) 4종 운용 및 정찰 포드 다중 스캔</h2>
+      <p>멀티플레이어 및 전술 임무에서는 출격 비용 <strong>2.0 PT</strong>의 전용 <strong>정찰기(RECON)</strong> 병과 4종을 운용할 수 있다. 정찰기는 적 공중·지상·해상 표적과 본진을 스캔하여 아군 전체의 화력을 증폭시키고, 적 특수 전력 출현에 대한 조기경보를 제공하는 핵심 전력이다.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:18%;">기종</th>
+            <th style="width:14%;">진영 / 역할</th>
+            <th style="width:20%;">스캔 / DL 한도 고도</th>
+            <th>고유 고증 특성 및 무장 운용</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="col-mono"><strong>SR-71A Blackbird</strong></td>
+            <td>미국<br />초고속 전략정찰</td>
+            <td class="col-center">공중 18km / 지상 20km<br />(저빈도 DL +4km)</td>
+            <td>비무장·마하 3.2+ 초고속 순항. <strong>마하 1.8 미만 저속 비행 시 기체 팽창 간극으로 인해 JP-7 연료가 지속 누출</strong>되며, 마하 1.8 이상 가속 시 열팽창 밀봉으로 누출이 중단된다.</td>
+          </tr>
+          <tr>
+            <td class="col-mono"><strong>MiG-25RB Foxbat</strong></td>
+            <td>러시아<br />정찰·요격 겸용</td>
+            <td class="col-center">공중 18km / 지상 20km<br />(저빈도 DL +4km)</td>
+            <td>기본 엔진 제어기가 <strong>마하 3.0</strong>을 자동 제한한다. <kbd>Shift+0</kbd> 이중 키로 <strong>리미트를 해제하여 마하 3.2까지 가속</strong>할 수 있으나, 마하 3.0 초과 순간부터 엔진 과열 손상이 누적되며 틱당 중확률로 엔진 화재가 발생한다.</td>
+          </tr>
+          <tr>
+            <td class="col-mono"><strong>Tornado GR4A</strong></td>
+            <td>유럽<br />저고도 전술정찰</td>
+            <td class="col-center">공중 18km / 지상 20km<br />(저빈도 DL +4km)</td>
+            <td>가변익 + TFR 저고도 고속 침투 정찰 및 자위용 단거리 공대공 미사일·방어 기만체 운용.</td>
+          </tr>
+          <tr>
+            <td class="col-mono"><strong>J-8FR Finback-B</strong></td>
+            <td>중국<br />무장 전술정찰</td>
+            <td class="col-center">타국 대비 저속·저고도</td>
+            <td>J-8F 기반 기체로 단거리 열추적 및 중거리 레이더 공대공 미사일을 동시 운용하여 자위·요격 능력이 우수하다.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>정찰 포드(Recon Pod) 운용 절차</h3>
+      <ol>
+        <li>정찰기 탑승 상태에서 <kbd>R</kbd> 키를 누르면 <strong>정찰 포드 시점</strong>으로 전환된다(다시 <kbd>R</kbd> 키를 누르면 기본 시점 복귀).</li>
+        <li>포드 시야각(FOV) 내에 표적을 유지하면 스캔 게이지가 상승하며, <strong>시야각 내에 진입한 공중·지상·해상 모든 적 표적이 동시에 스캔</strong>된다.</li>
+        <li><strong>유효 거리 및 고도 제약:</strong> 공중 표적은 18km 초과 시, 지상·해상 표적은 20km 초과 시 스캔이 불가하다. 단, 스캔을 수행하지 않더라도 각 기체의 스캔 한도 고도 +4km 이내에서는 아군에게 <strong>저빈도 패시브 데이터링크(DL)</strong>를 상시 송출한다.</li>
+        <li><strong>마킹(Marking) 전술 효과:</strong> 스캔이 완료된 일반 적기·지상·해상 표적은 일정 시간 동안 아군으로부터 받는 모든 피해가 <strong>2.0배</strong>로 증폭되며, 적 <strong>본진(Base)은 1.5배</strong>로 증폭된다.</li>
+      </ol>
+
+      <div class="callout note">
+        <span class="callout-title">참고 (NOTE) — 정찰 마킹 + F-35C NUKE 협동 타격</span>
+        적 본진이 정찰기에 의해 마킹(피해 1.5배)되고 ASM 회랑 보너스가 최대치에 도달한 상태에서, <code>F-35C NUKE</code>가 전술핵 2발을 모두 명중시키면 적 본진을 일격에 완파할 수 있다. 이는 8연속 킬 보상과 정찰기·핵폭격기 간 협동 작전을 유도하기 위한 의도된 전술 설계이다.
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         제6장 손상 통제 및 비상 절차
+         ======================================================================= -->
+    <section id="ch6" class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>제6장 손상 통제 및 비상 절차 (EMERGENCY PROCEDURES)</span>
+      </div>
+      <div class="chapter-banner">
+        <span class="ch-num">CHAPTER 6 // DAMAGE CONTROL &amp; EMERGENCY PROCEDURES</span>
+        <h1>제6장 손상 통제 및 비상 절차</h1>
+      </div>
+
+      <h2 id="sec6-1">6.1 8부위 독립 손상 모델 및 비행 특성 열화</h2>
+      <p>기체 피탄 시 단순 내구도 감소에 그치지 않고 다음 8개 핵심 계통이 독립적으로 손상되어 비행 및 전투 성능에 즉각 반영된다.</p>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:18%;">손상 부위</th>
+            <th style="width:42%;">성능 열화 및 증상</th>
+            <th style="width:40%;">조종사 대응 절차</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>엔진 (1~6발)</strong></td><td>개별 추력 저하, 비대칭 요(Yaw) 모멘트, 과열 및 화재 발생</td><td>해당 엔진 개별 연료 차단(<kbd>Shift+1~6</kbd>) 또는 소화기 분사(<kbd>Shift+F</kbd>)</td></tr>
+          <tr><td><strong>좌/우 주익</strong></td><td>양력 손실, 지속적인 롤(Roll) 편향, 익내 연료 누출</td><td>반대측 에일러론 트림 유지 및 저G 선회로 귀환</td></tr>
+          <tr><td><strong>미익 / 조종면</strong></td><td>피치·요 응답성 둔화 및 고속 플러터 위험</td><td>급기동 금지, 감속 후 안정 강하 접근</td></tr>
+          <tr><td><strong>FCS (비행제어)</strong></td><td>자세 안정화 상실, 자동 G 제한 해제</td><td>수동 미세 조종 전환, 과G 주의</td></tr>
+          <tr><td><strong>레이더 / 항전</strong></td><td>탐지 거리 축소, STT 유지 불가 또는 B-Scope 마비</td><td>IRST/EOTS 전환(<kbd>I</kbd>) 또는 아군 DL 의존 교전</td></tr>
+          <tr><td><strong>연료 탱크</strong></td><td>지속적인 연료 누출(백색 분무 궤적 발생)</td><td>애프터버너 즉시 해제, 최단 거리 기지 복귀</td></tr>
+          <tr><td><strong>착륙장치</strong></td><td>기어 전개 불능 또는 착륙 충격 흡수 저하</td><td>동체 착륙 대비 최저 실속 직전 속도로 완만 접지</td></tr>
+          <tr><td><strong>콕핏</strong></td><td>조종사 부상·시야 저하 또는 치명타 시 즉사</td><td>유인기 피탄 회피 최우선 (ADF-11F 예외는 6.3절 참조)</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="sec6-2">6.2 다발 엔진(1~6발) 화재 진압 및 개별 연료 차단 절차</h2>
+      <p>쌍발기, 4발기(B-1B, Tu-160M2, AC-130J 등), 6발기(BM-335 린드부름)는 <strong>모든 엔진이 개별 피해·화재·연료 차단 상태</strong>를 독립적으로 유지한다.</p>
+
+      <div class="callout warning">
+        <span class="callout-title">경고 (WARNING) — 엔진 화재 방치 시 비격납 폭발</span>
+        엔진 화재가 발생한 상태에서 연료를 차단하지 않고 방치할 경우, 인접 연료 탱크로 화염이 번져 <strong>비격납 엔진 폭발(Uncontained Engine Failure)</strong>로 기체가 즉시 파괴된다.
+      </div>
+
+      <ol>
+        <li><strong>화재 엔진 식별:</strong> HUD 좌하단 기체 상태도 및 경고등에서 화재가 발생한 엔진 번호(<code>ENG 1</code> ~ <code>ENG 6</code>)를 확인한다.</li>
+        <li><strong>개별 연료 차단:</strong> 해당 엔진 번호에 대응하는 <kbd>Shift+1</kbd> ~ <kbd>Shift+6</kbd> 키를 눌러 연료 공급을 즉시 차단한다. 정상 작동 중인 나머지 엔진은 영향을 받지 않는다.</li>
+        <li><strong>소화기 분사(필요 시):</strong> 연료 차단만으로 진화되지 않거나 긴급 진화가 필요할 경우 <kbd>Shift+F</kbd> 키로 엔진 소화기를 작동한다. <em>주의: 소화기를 사용한 엔진은 비행 중 재시동이 영구 불가하다.</em></li>
+        <li><strong>공중 재시동:</strong> 연료 차단만으로 화재가 진압되고 엔진이 치명적 파손 상태가 아니라면, 동일한 <kbd>Shift+1</kbd>~<kbd>Shift+6</kbd> 키를 다시 눌러 해당 엔진을 재시동할 수 있다.</li>
+      </ol>
+
+      <h2 id="sec6-3">6.3 활주로 2단계 보급/수리 및 ADF-11F RAW-F 비상 분리</h2>
+      <p><strong>활주로 2단계 보급 및 수리:</strong> 아군 활주로 또는 항공모함에 착륙하여 완전 정지하면 <strong>1단계(무장·연료·기만체 재보급)</strong>가 먼저 신속히 완료되며, 기체 손상이 남아 있을 경우 이어서 <strong>2단계(구조·엔진·항전 완전 수리)</strong>가 진행된다. 긴급 출격이 필요할 경우 1단계 완료 직후 이륙할 수 있다.</p>
+      <p><strong>ADF-11F 무인 코어 비상 분리:</strong> 무인 전투기 <code>ADF-11F 레이븐</code>은 콕핏에 인간 조종사가 탑승하지 않으므로 <strong>콕핏 즉사 판정이 존재하지 않는다</strong>. 대신 콕핏(전방 코어) 손상도가 <strong>60% 이상(중파)</strong>에 도달하면 주익 유닛 <strong>RAW-F가 즉시 자동 분리</strong>되며, 소형 고기동 본체 <code>ADF-11</code> 코어 단독으로 전투를 지속한다(멀티플레이어 서버 권한 동기화 지원).</p>
+    </section>
+
+    <!-- =======================================================================
+         제7장 멀티플레이어 및 공방전(Capital Conquest) 작전 교범
+         ======================================================================= -->
+    <section id="ch7" class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>제7장 멀티플레이어 및 공방전 작전 교범</span>
+      </div>
+      <div class="chapter-banner">
+        <span class="ch-num">CHAPTER 7 // MULTIPLAYER &amp; CAPITAL CONQUEST OPERATIONS</span>
+        <h1>제7장 멀티플레이어 및 공방전(Capital Conquest) 작전 교범</h1>
+      </div>
+
+      <h2 id="sec7-1">7.1 멀티플레이어 5대 모드 및 50 PT 예산제</h2>
+      <p>멀티플레이어는 <strong>팀 데스매치(TDM)</strong>, <strong>제공권 장악</strong>, <strong>공방전(Capital Conquest)</strong>, <strong>함대 돌파</strong>, <strong>협동 방어</strong> 5대 모드를 지원한다. 핵심 모드인 <strong>공방전(Capital Conquest)</strong>에서는 양 진영 플레이어에게 <strong>총 50 PT</strong>의 기체 출격 예산이 부여되며, 세대·병과별 차등 비용(예: 저세대기 1.0~2.0 PT, 정찰기 2.0 PT, 5~6세대기 및 중폭격기 고비용)을 전략적으로 배분하여 적 본진을 파괴해야 한다.</p>
+      <ul>
+        <li><strong>레이더 사이트 점령:</strong> 중앙 및 외곽 레이더 사이트를 점령하면 적 본진 방공망 약화 및 아군 공역 통제 이점을 획득한다.</li>
+        <li><strong>ASM 회랑 보너스:</strong> 지정된 저공 침투 회랑을 확보하면 아군 대지/대함 및 본진 타격 배수가 단계적으로 상승한다.</li>
+        <li><strong>연속 킬 특수 출격:</strong> 격추되지 않고 8연속 킬을 달성하면 <code>F-35C NUKE</code> 등 전략 특수 기체 출격 권한이 해금된다.</li>
+      </ul>
+
+      <h2 id="sec7-2">7.2 AWACS 지휘관 비무장 운용, 지휘 스킬 및 기지 방공(CIWS/SAM)</h2>
+      <p>공방전에서는 각 진영당 1명의 플레이어(부재 시 <strong>AI AWACS 자동 지휘관</strong>이 투입)가 조기경보기(E-737, A-100, KJ-2000 등)에 탑승하여 전장 전체를 지휘한다.</p>
+
+      <div class="callout note">
+        <span class="callout-title">참고 (NOTE) — AWACS 비무장 규정</span>
+        조기경보기 탑승 시 격납고에서 사전 선택했던 전투기의 파일런·미사일·기관포는 전부 자동 제거(비무장화)되며, 기총 발사 및 무장 슬롯 전환이 차단된다. 오직 지휘 스킬과 기지 방공 통제에 전념한다.
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:14%;">단축키</th>
+            <th style="width:24%;">지휘 스킬 / 기능</th>
+            <th>전술 효과 및 운용 조건</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="col-center"><kbd>F1</kbd></td><td><strong>HVT (고부가가치 표적)</strong></td><td>핵심 적기를 전장 전체에 강조 지정하여 아군 집중 교전을 유도한다.</td></tr>
+          <tr><td class="col-center"><kbd>F2</kbd></td><td><strong>공중 무장 재보급</strong></td><td>지정 아군기의 무장·기만체를 공중에서 긴급 보급한다.</td></tr>
+          <tr><td class="col-center"><kbd>F3</kbd></td><td><strong>직접 작전 지시</strong></td><td>아군 AI 편대 및 플레이어에게 공격·방어·호위 목표를 하달한다.</td></tr>
+          <tr><td class="col-center"><kbd>F4</kbd></td><td><strong>저고도 급강하 DL 부스트</strong></td><td>AWACS가 저고도로 급강하하여 아군 전체에 강력한 ESM/DL 지원을 제공한다. <em>(주의: 저공 지원 중에는 F5 기지 방공 전환 불가)</em></td></tr>
+          <tr><td class="col-center"><kbd>F5</kbd></td><td><strong>아군 기지 방공 통제</strong></td><td>적이 레이더 사이트를 점령한 위기 상황에서 AWACS 시점과 <strong>기지 대공 포대(CIWS / 특수 SAM)</strong> 시점을 상호 전환하여 직접 요격한다.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>기지 방공 체계 (CIWS 및 진영별 특수 SAM)</h3>
+      <ul>
+        <li><strong>CIWS (근접방어무기체계):</strong> 최대 사거리 진입 시점부터 적기·미사일·유도폭탄의 리드각이 표시된다. 수동 조준 사격으로 접근하는 순항미사일, 유도폭탄 및 핵폭탄 탄체를 직접 요격할 수 있다.</li>
+        <li><strong>판치르-S1 (Pantsir-S1):</strong> 러시아 진영 기지 방공 포대는 CIWS 시점에서 <strong>마우스 우클릭</strong>으로 단거리 지대공미사일을 직접 발사할 수 있다(줌 기능 대체). 대신 탄약 소진 후 <strong>장전 중에는 완전 무력화되며 재장전 시간이 길다</strong>는 명확한 취약점을 지닌다.</li>
+        <li><strong>진영별 특수 지대공미사일(Patriot / S-400 / HQ-9):</strong> MiG-31K가 발사하는 극초음속 <code>킨잘(Kinzhal)</code> 탄도미사일에 대한 자동 요격 기능을 보유한다. 단, 플레이어가 CIWS 포대 또는 AWACS 조종석에 직접 착석 중인 상태에서는 자동 요격이 비활성화된다.</li>
+      </ul>
+
+      <h2 id="sec7-3">7.3 정찰기 조기경보 연동, 전술 훈장 및 3D MVP 컷신</h2>
+      <p><strong>정찰기 조기경보 연동:</strong> 적 진영이 전략폭격기, 핵폭격기(<code>F-35C NUKE</code>), <code>BM-335 린드부름</code> 등 특수 기체를 출격시킬 때, <strong>아군 정찰기가 공중에 전개되어 있는 경우에만</strong> 실시간 조기경보가 발령된다. 아군 정찰기가 전무하다면 경보가 전혀 표시되지 않으므로, 상시 1기 이상의 정찰기 체공 유지가 필수적이다.</p>
+
+      <h3>주요 전술 훈장(Badges) 일람</h3>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:22%;">분류</th>
+            <th>대표 훈장 및 달성 조건</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>공중전 / 정밀 사격</strong></td><td><code>에이스</code>(최다 격추), <code>선제 타격</code>(최초 킬), <code>스나이퍼</code>(최장거리 킬), <code>산탄사수</code>(최단거리 킬), <code>백발백중</code>(최고 명중률), <code>난사</code>(최다 발사), <code>미사일 회피자</code></td></tr>
+          <tr><td><strong>부위 파괴 / 생존</strong></td><td><code>러다이트</code>(FCS 최다 파괴), <code>주익 절단기</code>, <code>방화광</code>(화재 최다 유발), <code>엔진 파괴자</code>, <code>연료 누출</code>, <code>생존왕</code>, <code>피탄왕</code>, <code>고공/저공 비행</code>, <code>포스트 스톨</code></td></tr>
+          <tr><td><strong>전자전 / 정찰 / 지휘</strong></td><td><code>전파 통제관</code>(적 재밍-아군 재밍 최장, 스팟 2배), <code>와일드 위즐</code>(ARM 최다 파괴), <code>전파 침묵</code>(EMCON/IRST 최장), <code>최고 지휘관</code>(AWACS), <code>적 다수 포착</code>(단일 마킹 5기+), <code>암전(Blackout)</code>(적 정찰기 격추), <code>깜짝 선물</code>(정찰기로 정찰기 격추), <code>반격</code>(정찰기로 요격기 격추)</td></tr>
+          <tr><td><strong>기지 방공 / 요격</strong></td><td><code>클러치</code>(1km 이내 요격), <code>골키퍼</code>(CIWS 요격), <code>직격</code>(SAM 요격), <code>불포화 공격</code>(10초 내 3목표+ 격추), <code>전략방위구상(SDI)</code>(핵폭탄 탄체 격추), <code>거조 파괴</code>(린드부름 격추)</td></tr>
+          <tr><td><strong>전략 타격 / 핵전쟁</strong></td><td><code>벙커버스터</code>, <code>최후의 일격</code>, <code>대역전</code>(린드부름 1소티로 본진 60%+ 타격 및 파괴), <code>파멸의 날</code>(핵폭격 성공), <code>데프콘 1</code>(선제 핵공격), <code>상호확증파괴</code>(보복 핵공격), <code>비핵화</code>(핵폭격기 투하 전 격추), <code>일방확증파괴</code>(데프콘 1 달성 후 적 보복 핵폭격기 투하 전 격추)</td></tr>
+        </tbody>
+      </table>
+
+      <p><strong>3D MVP 컷신:</strong> 매치 종료 후 결과창이 표시되기 직전, 전체 화면 3D MVP 시네마틱 컷신이 자동 재생된다. 승리 진영 편대가 상공을 통과하며 각 부문 에이스 기체를 병과별 고유 액션(기관포 소사, 공대지 발사, 로켓 공격 등)과 함께 클로즈업한다. 정찰기가 MVP로 선정된 경우 편대비행 열에서 제외되고 마지막 특수기 차례에 카메라가 상공으로 상승·줌인하여 성층권 고속 비행 중인 정찰기를 조명한다(AI 플레이어도 동일하게 MVP 자격 부여).</p>
+    </section>
+
+    <!-- =======================================================================
+         부록 A: 전체 조작키 및 콜백 일람표
+         ======================================================================= -->
+    <section id="appa" class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>부록 A: 전체 조작키 및 콜백 일람표</span>
+      </div>
+      <div class="chapter-banner">
+        <span class="ch-num">APPENDIX A // COMPLETE KEYBIND &amp; CALLBACK REFERENCE</span>
+        <h1>부록 A: 전체 조작키 및 콜백 일람표</h1>
+      </div>
+      <p>아래 표는 <code>public/game/main.js</code> 입력 핸들러에 등록된 표준 키보드 콜백 일람이다.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:20%;">분류</th>
+            <th style="width:24%;">키 입력</th>
+            <th>동작 및 상세 설명</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td rowspan="6"><strong>무장 선택 및 특수 제어</strong></td><td><kbd>1</kbd> ~ <kbd>9</kbd>, <kbd>0</kbd></td><td>무장 슬롯 선택 (후방 포탑 폭격기에서 <kbd>4</kbd>는 자동 포탑 토글)</td></tr>
+          <tr><td><kbd>=</kbd> / <kbd>Numpad +</kbd></td><td>후방 포탑 수동 사격 시점 전환</td></tr>
+          <tr><td><kbd>Shift+0</kbd></td><td><code>MiG-25RB</code> 마하 3.0 엔진 리미트 해제 / 복귀 (마하 3.2 과부하)</td></tr>
+          <tr><td><kbd>U</kbd> / <kbd>`</kbd></td><td>TWS 다표적 살보 토글 / AC-130 포탄 전환 / 후방 포탑 조기 재장전</td></tr>
+          <tr><td><kbd>F7</kbd> / <kbd>-</kbd></td><td>CCRP 정밀 폭격 모드 무장 / 해제</td></tr>
+          <tr><td><kbd>F8</kbd>·<kbd>PgUp</kbd> / <kbd>F9</kbd>·<kbd>PgDn</kbd></td><td>CCRP 연속 투하 수량(QTY) / 투하 간격(Spacing) 조절</td></tr>
+
+          <tr><td rowspan="5"><strong>레이더 · 센서 · 정찰</strong></td><td><kbd>R</kbd></td><td>STT/DTT/MTT 락온 · A2G GMTI 락온 · <strong>정찰기 정찰 포드 토글</strong></td></tr>
+          <tr><td><kbd>Shift+R</kbd> / <kbd>Ctrl+R</kbd></td><td>허용 한도 내 복수 표적 일괄 STT/DTT/MTT 락온</td></tr>
+          <tr><td><kbd>Y</kbd></td><td>현재 TWS / STT / GMTI 락온 해제</td></tr>
+          <tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>센서 모드 순환 (<code>RADAR → IRST/EOTS → EMCON OFF</code>)</td></tr>
+          <tr><td><kbd>T</kbd></td><td>다음 표적 순환 선택</td></tr>
+
+          <tr><td rowspan="4"><strong>기만체 · 전자전</strong></td><td><kbd>F</kbd></td><td>기만체(채프/플레어) 사출</td></tr>
+          <tr><td><kbd>,</kbd></td><td>기만체 사출 모드 순환 (채프 / 플레어 / 혼합)</td></tr>
+          <tr><td><kbd>.</kbd></td><td>기만체 자동 연속 사출 프로그램(Burst) 토글</td></tr>
+          <tr><td><kbd>J</kbd></td><td>재머(ECM) / 견인 디코이 토글 (길게 누름: 외부 무장·연료탱크 비상 투하)</td></tr>
+
+          <tr><td rowspan="8"><strong>비행 · 공력 · 시점</strong></td><td><kbd>V</kbd></td><td>FCS 비행제어컴퓨터 G/AoA 제한 토글</td></tr>
+          <tr><td><kbd>X</kbd></td><td>추력편향(TVC) 토글 / VTOL·STOVL 노즐 각도 전환</td></tr>
+          <tr><td><kbd>Z</kbd> / <kbd>CapsLock</kbd></td><td>애프터버너(AB) 토글</td></tr>
+          <tr><td><kbd>G</kbd> / <kbd>Shift+G</kbd></td><td>착륙장치·어레스팅 후크 전개 / 자동 착륙 보조 토글</td></tr>
+          <tr><td><kbd>K</kbd> / <kbd>]</kbd> / <kbd>[</kbd></td><td>플랩 전개·격납 단계 조절</td></tr>
+          <tr><td><kbd>N</kbd></td><td>가변익(Swing-Wing) 후퇴각 전환 / 6세대 기체 특성 모드 전환</td></tr>
+          <tr><td><kbd>\</kbd> / <kbd>Numpad 0</kbd> / <kbd>;</kbd></td><td>TFR 지형추적레이더 자동 저공 비행 토글</td></tr>
+          <tr><td><kbd>M</kbd> / <kbd>C</kbd> / <kbd>E</kbd></td><td>전술 지도 토글 / 시점 전환(지도 내 핀 초기화) / 임무 종료 후 리플레이</td></tr>
+
+          <tr><td rowspan="2"><strong>비상 엔진 통제</strong></td><td><kbd>Shift+1</kbd> ~ <kbd>Shift+6</kbd></td><td>1~6번 엔진 개별 연료 차단 및 공중 재시동</td></tr>
+          <tr><td><kbd>Shift+F</kbd></td><td>엔진 화재 소화기 분사 (해당 엔진 영구 정지)</td></tr>
+
+          <tr><td rowspan="2"><strong>편대 / AWACS 지휘</strong></td><td><kbd>F1</kbd>~<kbd>F4</kbd>, <kbd>F6</kbd>, <kbd>'</kbd>/<kbd>/</kbd></td><td>싱글: AI 윙맨 작전 명령 및 윙맨 순환</td></tr>
+          <tr><td><kbd>F1</kbd>~<kbd>F5</kbd></td><td>멀티 AWACS: HVT(<kbd>F1</kbd>), 재보급(<kbd>F2</kbd>), 지시(<kbd>F3</kbd>), DL 부스트(<kbd>F4</kbd>), <strong>기지 방공 전환(<kbd>F5</kbd>)</strong></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- =======================================================================
+         부록 B: 기술 유지보수 및 PDF 빌드 절차
+         ======================================================================= -->
+    <section id="appb" class="page-break">
+      <div class="running-header">
+        <span>TO 1F-TUA-1</span>
+        <span>부록 B: 기술 유지보수 및 PDF 빌드 절차</span>
+      </div>
+      <div class="chapter-banner">
+        <span class="ch-num">APPENDIX B // MAINTENANCE, AUTOMATED AUDIT &amp; PDF BUILD</span>
+        <h1>부록 B: 기술 유지보수, 자동 감사 및 PDF 빌드 절차</h1>
+      </div>
+
+      <h2>B.1 HTML 교범 수정 및 PDF 변환 절차</h2>
+      <p>본 교범은 유지보수 편의성을 위해 단일 HTML 문서(<code>docs/TUA-Technical-Manual.html</code>)로 관리된다. 내용을 수정한 뒤 아래 명령을 실행하면 시스템에 설치된 Chromium 기반 브라우저(Microsoft Edge 또는 Google Chrome)의 헤드리스 인쇄 엔진을 호출하여 추가 패키지 설치 없이 A4 규격 PDF를 즉시 생성한다.</p>
+
+      <pre># 프로젝트 루트에서 표준 PDF 빌드 실행
+node scripts/build_manual_pdf.cjs
+
+# 입출력 경로 또는 브라우저 경로를 수동 지정하는 경우
+node scripts/build_manual_pdf.cjs --in=docs/TUA-Technical-Manual.html --out=docs/TUA-Technical-Manual.pdf</pre>
+
+      <h2>B.2 코드베이스 무결성 자동 감사 (<code>scripts/audit.cjs</code>)</h2>
+      <p>본 시뮬레이터의 모든 코드 수정, 신규 기체·무장 추가, 멀티플레이어 프로토콜 변경 이후에는 반드시 5단계 정적·동적 검증 스크립트(<code>scripts/audit.cjs</code>)를 실행하여 오류 0건(<code>AUDIT PASSED: 0 errors</code>)을 확인해야 한다.</p>
+
+      <pre>node scripts/audit.cjs</pre>
+      <ul>
+        <li><strong>Stage 1:</strong> 전체 JS/CJS 파일 구문 검사 (<code>node --check</code>).</li>
+        <li><strong>Stage 2:</strong> <code>public/index.html</code> 스크립트 로드 순서 및 전역 심볼 일관성 검증.</li>
+        <li><strong>Stage 3:</strong> 134종 기체·무장·익형·레이더 제원 및 정찰기/AWACS 규칙 무결성 검증.</li>
+        <li><strong>Stage 4:</strong> 멀티플레이어 <code>mp-server.cjs</code> ↔ 클라이언트 메시지 핸들러 정합성 검증.</li>
+        <li><strong>Stage 5:</strong> 브라우저 전역 객체 스모크 테스트 및 미정의 참조 탐지.</li>
+      </ul>
+
+      <div class="doc-box" style="margin-top:18px; text-align:center;">
+        <strong>— END OF TECHNICAL ORDER TO 1F-TUA-1 —</strong><br />
+        <span style="font-size:8.5pt; color:#4a5568;">THE UNSUNG ACE FLIGHT SYSTEMS // ALL PROCEDURES VERIFIED AGAINST LIVE SOURCE</span>
+      </div>
+    </section>
+
+  </div>
+</body>
+</html>
