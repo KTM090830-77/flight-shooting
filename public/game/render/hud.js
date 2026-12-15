@@ -5179,10 +5179,6 @@ function drawMpLogisticsAndAwacsHud(ctx, W) {
       ];
       txtFit(ctx, '📡 AWACS | ' + items.join(' · '), VW / 2, by + 19, bw - 18, '#a6f4ff', 'center', 10.5, 8);
       txtFit(ctx, '빠른 명령: [6] 공대공 교전 · [7] 멀티롤/공격 공대지 타격 · [8] 레이더 점령 · [9] AWACS 호위(자동 전장진입)', VW / 2, by + 39, bw - 18, '#ffd875', 'center', 10, 8);
-    } else {
-      const bw = 230, bx = (VW - bw) / 2, by = VH - 34;
-      drawChamferBox(ctx, bx, by, bw, 24, 'rgba(8,18,28,0.68)', 'rgba(88,232,255,0.45)', 5, 1);
-      txt(ctx, '📡 [F5] AWACS 지휘관 모드 전환', VW / 2, by + 16, '#8ce8ff', 'center', 10);
     }
   }
   // 멀티플레이 적 유도폭탄·핵폭탄 수동 요격 마커 & 기총 리드 조준원 (무유도 폭탄 제외 · SAM 락온 불가)

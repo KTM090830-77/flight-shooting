@@ -307,6 +307,14 @@ try {
           throw new Error('Recon aircraft incomplete: ' + rk);
         }
         const rw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: rk, mission: 1, air: true });
+        if (Math.abs((rw.player.pos[1] || 0) - 16000) > 1) {
+          throw new Error('Recon air spawn alt must be 16000m for ' + rk + ', got ' + rw.player.pos[1]);
+        }
+        const expSpd = soundSpd(16000);
+        const gotSpd = V.len(rw.player.vel);
+        if (Math.abs(gotSpd - expSpd) > 2) {
+          throw new Error('Recon air spawn speed must be Mach 1.0 (' + expSpd.toFixed(1) + ') for ' + rk + ', got ' + gotSpd.toFixed(1));
+        }
         toggleReconPod(rw);
         if (!rw.player.reconPodActive) throw new Error('toggleReconPod failed for ' + rk);
         stepWorld(rw, 0.016);
@@ -345,7 +353,7 @@ try {
           ac: AIRCRAFT.sr71a, model: 'sr71a', callsign: 'AI-SR71',
           pos: [aiE.pos[0], aiE.pos[1] + 500, aiE.pos[2] + 3000], vel: [0, 0, -400], f: [0, 0, -1],
         });
-        stepAiReconUnits(aiW, 14.5);
+        stepAiReconUnits(aiW, 25.0);
         if (!aiE.reconMarkedUntil || aiE.reconMarkedUntil <= aiW.t || aiE.reconDmgMul !== 2.0) {
           throw new Error('AI Recon failed to mark enemy target');
         }

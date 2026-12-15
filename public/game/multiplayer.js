@@ -851,11 +851,15 @@
       const tag = etName ? ` [${etName}]` : '';
       bot.callsign = `${sideTeam}-AI-${slotIdx + 1}${tag}${roleTag}`;
       if (botSpec && botSpec.isRecon && botSpec.acKey && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[botSpec.acKey]) {
+        const rAlt = 16000;
+        const rSpd = (typeof soundSpd === 'function') ? soundSpd(rAlt) : 295.1;
         bot.ac = AIRCRAFT[botSpec.acKey];
         bot.model = botSpec.acKey;
         bot.isReconBot = true;
         bot.hpMax = bot.ac.hp || 165;
         bot.hp = bot.hpMax;
+        bot.pos[1] = rAlt;
+        bot.vel = V.mul(spawnFwd, rSpd);
       }
       bot.isMpBot = true;
       bot.mpBotSlot = slotIdx;
@@ -1109,7 +1113,14 @@
       P.f = teamFighterFwd.slice();
       P.r = V.norm(V.cross([0, 1, 0], P.f)) || [1, 0, 0];
       P.u = V.cross(P.f, P.r);
-      P.vel = (me.vel || V.mul(P.f, 240)).slice();
+      if (P.ac && P.ac.isRecon) {
+        const rAlt = 16000;
+        const rSpd = (typeof soundSpd === 'function') ? soundSpd(rAlt) : 295.1;
+        P.pos[1] = rAlt;
+        P.vel = V.mul(P.f, rSpd);
+      } else {
+        P.vel = (me.vel || V.mul(P.f, 240)).slice();
+      }
       P.hp = me.hp || P.hpMax;
       P.hpMax = me.hpMax || P.hpMax;
       P.thr = 0.78;
@@ -2102,7 +2113,14 @@
           P.f = V.norm(msg.fwd || [0, 0, -1]);
           P.r = V.norm(V.cross([0, 1, 0], P.f)) || [1, 0, 0];
           P.u = V.cross(P.f, P.r);
-          P.vel = (msg.vel || V.mul(P.f, 240)).slice();
+          if (!W.mpIsAwacs && P.ac && P.ac.isRecon) {
+            const rAlt = 16000;
+            const rSpd = (typeof soundSpd === 'function') ? soundSpd(rAlt) : 295.1;
+            P.pos[1] = rAlt;
+            P.vel = V.mul(P.f, rSpd);
+          } else {
+            P.vel = (msg.vel || V.mul(P.f, 240)).slice();
+          }
           P.thr = 0.78;
           P.fuel = P.fuelMax || P.fuel;
           if (P.st && P.stMax) Object.assign(P.st, P.stMax);
@@ -2694,7 +2712,7 @@
     const W = getActiveWorld();
     if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') return;
     if (!W.mpIsAwacs) {
-      if (typeof msg === 'function') msg(W, 'AWACS 지휘관 전용 스킬입니다 ([F5]로 AWACS 지휘관 전환 가능).', 2.4);
+      if (typeof msg === 'function') msg(W, 'AWACS 지휘관 전용 스킬입니다.', 2.4);
       return;
     }
     const cd = W.mpAwacsCd || (W.mpAwacsCd = { hvt: 0, resupply: 0, dlBoost: 0 });
@@ -4039,13 +4057,10 @@
   }
 
   function toggleAwacsRoleLocal() {
+    // AWACS 지휘관은 로비 선출로만 배정되며, 전투 중 일반 파일럿의 F5 전환을 차단한다.
     const W = getActiveWorld();
     if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST') return;
-    const next = !W.mpIsAwacs;
-    W.mpIsAwacs = next;
-    MP_STATE.isAwacs = next;
-    if (MP_STATE.connected) sendWs({ type: 'awacs:role', enabled: next });
-    if (typeof call === 'function') call(W, next ? '📡 AWACS 지휘관 모드 활성! [F1]HVT [F2]재보급 [F3]직접명령 [F4]DL강화' : '✈ 일반 전투기 파일럿 모드 복귀', '#58e8ff');
+    if (!W.mpIsAwacs) return;
   }
 
   // Expose network combat hooks used by sim.js

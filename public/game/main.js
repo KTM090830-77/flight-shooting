@@ -511,8 +511,16 @@ function makeArenaWorld() {
     const startZ = terObj.key === 'CANYON' ? MISSION4.entryDist : 0;
     const startX = terObj.key === 'CANYON' ? canyonCenterX(startZ) : 0;
     const gH = terrainH(startX, startZ);
-    P.pos = [startX, gH + altVal, startZ];
-    P.vel = [0, 0, P.ac.noAb ? 175 : 240]; P.f = [0, 0, 1]; P.r = [1, 0, 0]; P.u = [0, 1, 0]; P.w = [0, 0, 0];
+    if (P.ac && P.ac.isRecon) {
+      const rAlt = 16000;
+      const rSpd = (typeof soundSpd === 'function') ? soundSpd(rAlt) : 295.1;
+      P.pos = [startX, rAlt, startZ];
+      P.vel = [0, 0, rSpd];
+    } else {
+      P.pos = [startX, gH + altVal, startZ];
+      P.vel = [0, 0, P.ac.noAb ? 175 : 240];
+    }
+    P.f = [0, 0, 1]; P.r = [1, 0, 0]; P.u = [0, 1, 0]; P.w = [0, 0, 0];
     P.onGround = false; P.gear = false; P.thr = 0.85;
   } else {
     MISSION3_ACTIVE = false; MISSION4_ACTIVE = false; MISSION45_ACTIVE = false;
@@ -1721,8 +1729,6 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault();
       if (W.mpIsAwacs && typeof window.MP_NET.toggleAwacsBaseAa === 'function') {
         window.MP_NET.toggleAwacsBaseAa();
-      } else if (typeof window.MP_NET.toggleAwacsRole === 'function') {
-        window.MP_NET.toggleAwacsRole();
       }
       return;
     }

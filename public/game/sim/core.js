@@ -303,7 +303,12 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
   const initExtFuelMax = pm
     ? (pm.extFuelMax || (initDtCnt * dtUnitFuel))
     : (initDtCnt > 0 ? DROP_TANK_SPEC.totalFuelLb : 0);
-  const p = mkAc('player', air ? [0, 3000, -6000] : [0, ac.gearH, AIRPORT.rwStartZ], air ? [0, 0, 230] : [0, 0, 0.01], {
+  const isReconAir = !!(air && ac && ac.isRecon);
+  const reconSpawnAlt = 16000;
+  const reconSpawnSpd = (typeof soundSpd === 'function') ? soundSpd(reconSpawnAlt) : 295.1;
+  const p = mkAc('player',
+    air ? [0, isReconAir ? reconSpawnAlt : 3000, -6000] : [0, ac.gearH, AIRPORT.rwStartZ],
+    air ? [0, 0, isReconAir ? reconSpawnSpd : 230] : [0, 0, 0.01], {
     ac, loadoutIdx: li, maxAim9: L.aim9 || 0,
     customLoadout: useCustom ? L : null,
     pylonItems: pm && pm.pylonItems ? pm.pylonItems.map((it) => Object.assign({}, it)) : null,

@@ -3539,7 +3539,7 @@ function createMultiplayerEngine(engineOpts = {}) {
 
         case 'awacs:role': {
           const room = peer.roomId && rooms.get(peer.roomId);
-          if (!room || room.rules.mode !== 'CAPITAL_CONQUEST') return;
+          if (!room || room.rules.mode !== 'CAPITAL_CONQUEST' || room.match) return;
           const wantAwacs = !!msg.enabled;
           if (wantAwacs) {
             // 팀당 AWACS 1인 제한
