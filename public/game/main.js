@@ -511,17 +511,18 @@ function makeArenaWorld() {
     const startZ = terObj.key === 'CANYON' ? MISSION4.entryDist : 0;
     const startX = terObj.key === 'CANYON' ? canyonCenterX(startZ) : 0;
     const gH = terrainH(startX, startZ);
-    if (P.ac && P.ac.isRecon) {
-      const rAlt = 16000;
-      const rSpd = (typeof soundSpd === 'function') ? soundSpd(rAlt) : 295.1;
-      P.pos = [startX, rAlt, startZ];
-      P.vel = [0, 0, rSpd];
+    if (P.ac && P.ac.isRecon && typeof getReconSpawnProfile === 'function') {
+      const rp = getReconSpawnProfile(P.ac);
+      P.pos = [startX, rp.altM, startZ];
+      P.vel = [0, 0, rp.spd];
+      P.thr = rp.thr;
     } else {
       P.pos = [startX, gH + altVal, startZ];
       P.vel = [0, 0, P.ac.noAb ? 175 : 240];
+      P.thr = 0.85;
     }
     P.f = [0, 0, 1]; P.r = [1, 0, 0]; P.u = [0, 1, 0]; P.w = [0, 0, 0];
-    P.onGround = false; P.gear = false; P.thr = 0.85;
+    P.onGround = false; P.gear = false;
   } else {
     MISSION3_ACTIVE = false; MISSION4_ACTIVE = false; MISSION45_ACTIVE = false;
     P.pos = [0, P.ac.gearH, AIRPORT.rwStartZ];
@@ -1772,7 +1773,7 @@ window.addEventListener('keydown', (e) => {
 
   if (checkDebugCheatKey(e)) return;
 
-  if (e.code === 'AltLeft') { view.look = true; view.lookYaw = 0; view.lookPitch = 0; try { canvas.requestPointerLock(); } catch (_) { /* 무시 */ } }
+  if (e.code === 'AltLeft' || e.code === 'AltRight') { view.look = true; view.lookYaw = 0; view.lookPitch = 0; try { canvas.requestPointerLock(); } catch (_) { /* 무시 */ } }
   const P = W.player;
   if (briefing) {
     // [EAM 'D-E-L-E-T-E' 데이터 전체 초기화 모달 입력 처리: 순서에 맞지 않는 키를 누르면 즉시 취소!]
@@ -2888,7 +2889,7 @@ canvas.addEventListener('mousedown', (e) => {
 window.addEventListener('mouseup', (e) => { sel.draggingModel = false; handlePauseMouseUp(); if (typeof handleReplayStudioMouseUp === 'function') handleReplayStudioMouseUp(); if (W && W.mpBaseAa) W.mpBaseAa.firing = false; if (e.button === 2) { if (!view.map) view.zoom = 1; } else mouseDown = false; });
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
-  if (e.code === 'AltLeft') { e.preventDefault(); view.look = false; view.lookYaw = 0; view.lookPitch = 0; if (document.exitPointerLock) document.exitPointerLock(); }
+  if (e.code === 'AltLeft' || e.code === 'AltRight') { e.preventDefault(); view.look = false; view.lookYaw = 0; view.lookPitch = 0; if (document.exitPointerLock) document.exitPointerLock(); }
 });
 
 // 브라우저 수식어 키(Ctrl/Shift/Alt) keyup 누락으로 인한 스로틀 고착 방지

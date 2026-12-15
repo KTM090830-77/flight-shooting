@@ -851,15 +851,14 @@
       const tag = etName ? ` [${etName}]` : '';
       bot.callsign = `${sideTeam}-AI-${slotIdx + 1}${tag}${roleTag}`;
       if (botSpec && botSpec.isRecon && botSpec.acKey && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[botSpec.acKey]) {
-        const rAlt = 16000;
-        const rSpd = (typeof soundSpd === 'function') ? soundSpd(rAlt) : 295.1;
         bot.ac = AIRCRAFT[botSpec.acKey];
+        const rp = (typeof getReconSpawnProfile === 'function') ? getReconSpawnProfile(bot.ac) : { altM: 14000, spd: 360 };
         bot.model = botSpec.acKey;
         bot.isReconBot = true;
         bot.hpMax = bot.ac.hp || 165;
         bot.hp = bot.hpMax;
-        bot.pos[1] = rAlt;
-        bot.vel = V.mul(spawnFwd, rSpd);
+        bot.pos[1] = rp.altM;
+        bot.vel = V.mul(spawnFwd, rp.spd);
       }
       bot.isMpBot = true;
       bot.mpBotSlot = slotIdx;
@@ -1114,16 +1113,16 @@
       P.r = V.norm(V.cross([0, 1, 0], P.f)) || [1, 0, 0];
       P.u = V.cross(P.f, P.r);
       if (P.ac && P.ac.isRecon) {
-        const rAlt = 16000;
-        const rSpd = (typeof soundSpd === 'function') ? soundSpd(rAlt) : 295.1;
-        P.pos[1] = rAlt;
-        P.vel = V.mul(P.f, rSpd);
+        const rp = (typeof getReconSpawnProfile === 'function') ? getReconSpawnProfile(P.ac) : { altM: 14000, spd: 360, thr: 0.90 };
+        P.pos[1] = rp.altM;
+        P.vel = V.mul(P.f, rp.spd);
+        P.thr = rp.thr;
       } else {
         P.vel = (me.vel || V.mul(P.f, 240)).slice();
+        P.thr = 0.78;
       }
       P.hp = me.hp || P.hpMax;
       P.hpMax = me.hpMax || P.hpMax;
-      P.thr = 0.78;
       P.alive = true;
     }
 
@@ -2114,14 +2113,14 @@
           P.r = V.norm(V.cross([0, 1, 0], P.f)) || [1, 0, 0];
           P.u = V.cross(P.f, P.r);
           if (!W.mpIsAwacs && P.ac && P.ac.isRecon) {
-            const rAlt = 16000;
-            const rSpd = (typeof soundSpd === 'function') ? soundSpd(rAlt) : 295.1;
-            P.pos[1] = rAlt;
-            P.vel = V.mul(P.f, rSpd);
+            const rp = (typeof getReconSpawnProfile === 'function') ? getReconSpawnProfile(P.ac) : { altM: 14000, spd: 360, thr: 0.90 };
+            P.pos[1] = rp.altM;
+            P.vel = V.mul(P.f, rp.spd);
+            P.thr = rp.thr;
           } else {
             P.vel = (msg.vel || V.mul(P.f, 240)).slice();
+            P.thr = 0.78;
           }
-          P.thr = 0.78;
           P.fuel = P.fuelMax || P.fuel;
           if (P.st && P.stMax) Object.assign(P.st, P.stMax);
           if (W.mpIsAwacs) applyAwacsUnarmedConfig(P, W.mpAwacsType);

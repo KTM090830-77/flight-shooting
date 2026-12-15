@@ -285,6 +285,15 @@ function syncPlayerVariantFlags(p, slot, activeId) {
   }
 }
 
+function getReconSpawnProfile(ac) {
+  const sp = (ac && ac.reconSpec) || {};
+  const altM = sp.spawnAltM != null ? sp.spawnAltM : 14000;
+  const mach = sp.spawnMach != null ? sp.spawnMach : 1.2;
+  const spd = ((typeof soundSpd === 'function') ? soundSpd(altM) : 295.1) * mach;
+  const thr = sp.spawnThr != null ? sp.spawnThr : 0.90;
+  return { altM, mach, spd, thr };
+}
+
 function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
   const ac = AIRCRAFT[acKey] || AIRCRAFT.f16, list = loadoutsOf(ac, mission || 1);
   const li = clamp(lo === 'B' ? 1 : typeof lo === 'number' ? lo : 0, 0, list.length - 1);
@@ -304,11 +313,10 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     ? (pm.extFuelMax || (initDtCnt * dtUnitFuel))
     : (initDtCnt > 0 ? DROP_TANK_SPEC.totalFuelLb : 0);
   const isReconAir = !!(air && ac && ac.isRecon);
-  const reconSpawnAlt = 16000;
-  const reconSpawnSpd = (typeof soundSpd === 'function') ? soundSpd(reconSpawnAlt) : 295.1;
+  const reconProf = isReconAir ? getReconSpawnProfile(ac) : null;
   const p = mkAc('player',
-    air ? [0, isReconAir ? reconSpawnAlt : 3000, -6000] : [0, ac.gearH, AIRPORT.rwStartZ],
-    air ? [0, 0, isReconAir ? reconSpawnSpd : 230] : [0, 0, 0.01], {
+    air ? [0, isReconAir ? reconProf.altM : 3000, -6000] : [0, ac.gearH, AIRPORT.rwStartZ],
+    air ? [0, 0, isReconAir ? reconProf.spd : 230] : [0, 0, 0.01], {
     ac, loadoutIdx: li, maxAim9: L.aim9 || 0,
     customLoadout: useCustom ? L : null,
     pylonItems: pm && pm.pylonItems ? pm.pylonItems.map((it) => Object.assign({}, it)) : null,
@@ -357,7 +365,7 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     agmKind: L.agmKind || null, slot1: L.aim9Type ? ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim9Type === 'mica_ir' && micaIrNgUnlocked()) ? 'mica_ir_ng' : L.aim9Type) : null,
     slot2: typeof resolveSlot2Key === 'function' ? resolveSlot2Key(ac, L) : (L.aim120Type ? (L.aim120Type === 'mica_em' && micaEmNgUnlocked() ? 'mica_em_ng' : L.aim120Type) : (L.aim120 > 0 && aim120dUnlocked() ? 'aim120d' : null)),
     slot3: L.aim7Type || ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim7 > 0 && aim7pUnlocked()) ? 'aim7p' : null),   // agmKind: 6번 슬롯 무장(kab500), slot3: 3번 슬롯 무장(r37)
-    side: 0, hp: Math.round(ac.hp * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).hullMul : 1) || 1)), thr: air ? 0.8 : 0, fuel: Math.round(ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1) * (getSelectedFuelPct() / 100)), gear: !air, fcs: true, brake: false, onGround: !air,
+    side: 0, hp: Math.round(ac.hp * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).hullMul : 1) || 1)), thr: air ? (isReconAir ? reconProf.thr : 0.8) : 0, fuel: Math.round(ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1) * (getSelectedFuelPct() / 100)), gear: !air, fcs: true, brake: false, onGround: !air,
     w: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm || L.vikhr || L.slamer) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus) ? 7 : (L.bombs || L.sdb || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13 || L.rockets) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : (L.aim120 > 0 ? 2 : L.aim7 > 0 ? 3 : L.aim9 > 0 ? 1 : 4), regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
     bombType: L.bomb || null, bombArms: (L.bombArms || []).slice().sort((a, b) => b - a), bombSide: 1,
     gunAcc: 0, side9: 1, lastSrc: '', radar: { mode: 'RWS', tgt: null, tracks: {}, timer: 0, sttSet: [] }, irLockT: 0, irLockPrev: null,

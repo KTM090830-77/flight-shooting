@@ -3574,7 +3574,9 @@ function drawHud(ctx, W, view) {
     let extraTag = '';
     if (P.ac.sr71ThermalSeal) extraTag = P.sr71Sealed ? ' · JP-7 SEALED' : ' · ⚠ JP-7 LEAK (LOW SPD)';
     if (P.ac.mig25MachLimit) extraTag = P.mig25LimiterOff ? ' · ⚠ M3.0 OVERRIDE [Shift+0]' : ' · M3.0 LIMIT [Shift+0]';
-    txt(ctx, `RECON ${P.reconPodActive ? '[POD ACTIVE]' : '[R: POD]'} · ${dlTag}${extraTag}`, VW / 2, 108, P.reconPodActive ? '#55ffff' : '#a8e6cf', 'center', 11);
+    const reconHudY = Math.max(108, (W._hudTopY || 92) + 14);
+    const podHint = P.reconPodActive ? `[POD ACTIVE · -${rsp.podPitchDeg || 18}° · Alt+마우스]` : '[R: POD]';
+    txt(ctx, `RECON ${podHint} · ${dlTag}${extraTag}`, VW / 2, reconHudY, P.reconPodActive ? '#55ffff' : '#a8e6cf', 'center', 11);
 
     if (P.reconPodActive) {
       ctx.save();

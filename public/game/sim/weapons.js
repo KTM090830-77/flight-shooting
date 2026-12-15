@@ -615,21 +615,25 @@ function stepWorld(W, inp) {
     const acKey = String((P.ac && P.ac.key) || W.aircraft || 'f16').toLowerCase();
     const acCls = (typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[acKey]) || 'MULTIROLE';
     const isAwacsRole = !!(W.mpIsAwacs || P.isAwacsPlayer || P.isAwacs);
+    const isReconAc = !!(P.ac && P.ac.isRecon);
+    const reconCanDfm = !!(isReconAc && (acKey === 'tornado_gr4a' || acKey === 'j8fr'));
     const isNukeAc = acKey === 'f35c_nuke';
     const isLindwurmAc = acKey === 'bm335';
     const roleProf = isAwacsRole
-      ? { role: 'AWACS', airMul: 0.0, groundMul: 0.0, canDfm: false, canAsm: false, strictDfmAsm: false, minAsmSpd: 99999 }
+      ? { role: 'AWACS', airMul: 0.0, groundMul: 0.0, canDfm: false, canAsm: false, canCounter: false, strictDfmAsm: false, minAsmSpd: 99999 }
+      : isReconAc
+        ? { role: 'RECON', airMul: reconCanDfm ? 0.95 : 0.85, groundMul: 0.50, canDfm: reconCanDfm, canAsm: false, canCounter: reconCanDfm, strictDfmAsm: false, minAsmSpd: 99999 }
       : isNukeAc
-      ? { role: 'MULTIROLE', airMul: 1.00, groundMul: 1.00, canDfm: false, canAsm: true, strictDfmAsm: true, minAsmSpd: 305 }
+      ? { role: 'MULTIROLE', airMul: 1.00, groundMul: 1.00, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: true, minAsmSpd: 305 }
       : isLindwurmAc
-        ? { role: 'LINDWURM', airMul: 0.25, groundMul: 2.20, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 205 }
+        ? { role: 'LINDWURM', airMul: 0.25, groundMul: 2.20, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 205 }
         : acCls === 'BOMBER'
-          ? { role: 'BOMBER', airMul: 0.50, groundMul: 1.80, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 225 }
+          ? { role: 'BOMBER', airMul: 0.50, groundMul: 1.80, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 225 }
           : acCls === 'ATTACK'
-            ? { role: 'ATTACK', airMul: 0.80, groundMul: 1.20, canDfm: false, canAsm: true, strictDfmAsm: false, minAsmSpd: 245 }
+            ? { role: 'ATTACK', airMul: 0.80, groundMul: 1.20, canDfm: false, canAsm: true, canCounter: true, strictDfmAsm: false, minAsmSpd: 245 }
             : acCls === 'FIGHTER'
-              ? { role: 'FIGHTER', airMul: 1.20, groundMul: 0.80, canDfm: true, canAsm: false, strictDfmAsm: false, minAsmSpd: 9999 }
-              : { role: acCls, airMul: 1.00, groundMul: 1.00, canDfm: true, canAsm: true, strictDfmAsm: true, minAsmSpd: 305 };
+              ? { role: 'FIGHTER', airMul: 1.20, groundMul: 0.80, canDfm: true, canAsm: false, canCounter: true, strictDfmAsm: false, minAsmSpd: 9999 }
+              : { role: acCls, airMul: 1.00, groundMul: 1.00, canDfm: true, canAsm: true, canCounter: true, strictDfmAsm: true, minAsmSpd: 305 };
     W.mpRoleProf = roleProf;
 
     const cq = W.mpMatch && W.mpMatch.conquest;
@@ -965,7 +969,8 @@ function stepWorld(W, inp) {
     }
 
     let threatAttacker = null, threatDist = Infinity;
-    if (P.alive && !counterExec && !(W.mpDfmImmuneT > 0)) {
+    const counterAllowed = !isAwacsRole && (roleProf.canCounter !== false);
+    if (P.alive && counterAllowed && !counterExec && !(W.mpDfmImmuneT > 0)) {
       for (const e of (W.escorts || [])) {
         if (!e.alive || !e.pos) continue;
         const eToP = V.sub(P.pos, e.pos);
@@ -978,7 +983,7 @@ function stepWorld(W, inp) {
       }
     }
     let threatT = threatAttacker ? Math.min(3.5, (prevThreat.threatT || 0) + dt) : Math.max(0, (prevThreat.threatT || 0) - dt * 2.5);
-    const inCounterZone = !!(threatAttacker && threatDist <= 1250 && threatT >= 0.85 && curSpd >= 115 && counterCd <= 0 && !asmActive && !counterExec);
+    const inCounterZone = !!(counterAllowed && threatAttacker && threatDist <= 1250 && threatT >= 0.85 && curSpd >= 115 && counterCd <= 0 && !asmActive && !counterExec);
     const previewManeuver = resolveCounterManeuver(P.ac);
     if (inCounterZone && inp.dfmTrigger && P.vel && P.w) {
       dfmTriggerConsumed = true;

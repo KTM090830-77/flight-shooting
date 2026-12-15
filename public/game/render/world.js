@@ -240,11 +240,25 @@ function updateCamera(W, mode, dt, view) {
   }
   W.mpSpectateTarget = null;
   if (P && P.alive && P.ac && P.ac.isRecon && P.reconPodActive) {
-    // 정찰 포드 전용 광학/SAR 하방 14° 전방 시점
+    // 정찰 포드 전용 광학/SAR 기체별 고유 하향각 + Alt+마우스 시선 회전(짐벌)
+    const rsp = P.ac.reconSpec || {};
+    const basePitch = (rsp.podPitchDeg != null ? rsp.podPitchDeg : 18) * D2R;
+    const maxYaw = (rsp.podMaxYawDeg || 75) * D2R;
+    const podYaw = clamp(ly || 0, -maxYaw, maxYaw);
+    const pitchRot = clamp(basePitch - (lp || 0), -25 * D2R, 82 * D2R);
     CAM.pos = V.add(P.pos, V.add(V.mul(P.f, 5.2), V.mul(P.u, -1.2)));
-    const podF = V.norm(V.add(P.f, V.mul(P.u, -0.24)));
-    const podR = V.norm(V.cross(podF, P.u)) || P.r.slice();
-    const podU = V.norm(V.cross(podR, podF)) || P.u.slice();
+    let podF = P.f.slice(), podR = P.r.slice(), podU = P.u.slice();
+    if (podYaw) {
+      podF = rotV(podF, podU, podYaw);
+      podR = rotV(podR, podU, podYaw);
+    }
+    if (pitchRot) {
+      podF = rotV(podF, podR, pitchRot);
+      podU = rotV(podU, podR, pitchRot);
+    }
+    podF = V.norm(podF);
+    podR = V.norm(V.cross(podU, podF)) || P.r.slice();
+    podU = V.norm(V.cross(podF, podR)) || P.u.slice();
     CAM.f = podF; CAM.r = podR; CAM.u = podU;
     applyCamShake(W, 0.35);
     CAM.init = true;

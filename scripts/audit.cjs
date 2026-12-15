@@ -307,13 +307,13 @@ try {
           throw new Error('Recon aircraft incomplete: ' + rk);
         }
         const rw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: rk, mission: 1, air: true });
-        if (Math.abs((rw.player.pos[1] || 0) - 16000) > 1) {
-          throw new Error('Recon air spawn alt must be 16000m for ' + rk + ', got ' + rw.player.pos[1]);
+        const expProf = getReconSpawnProfile(AIRCRAFT[rk]);
+        if (Math.abs((rw.player.pos[1] || 0) - expProf.altM) > 1) {
+          throw new Error('Recon air spawn alt mismatch for ' + rk + ': expected ' + expProf.altM + ', got ' + rw.player.pos[1]);
         }
-        const expSpd = soundSpd(16000);
         const gotSpd = V.len(rw.player.vel);
-        if (Math.abs(gotSpd - expSpd) > 2) {
-          throw new Error('Recon air spawn speed must be Mach 1.0 (' + expSpd.toFixed(1) + ') for ' + rk + ', got ' + gotSpd.toFixed(1));
+        if (Math.abs(gotSpd - expProf.spd) > 2) {
+          throw new Error('Recon air spawn speed mismatch for ' + rk + ': expected ' + expProf.spd.toFixed(1) + ', got ' + gotSpd.toFixed(1));
         }
         toggleReconPod(rw);
         if (!rw.player.reconPodActive) throw new Error('toggleReconPod failed for ' + rk);
@@ -346,8 +346,10 @@ try {
       // Quantitative check 3: AI Recon unit marks enemy and applies x2.0
       const aiW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f15', mission: 1, air: true });
       aiW.ground = [];
+      aiW.bombers = [];
       const aiE = (aiW.escorts || []).find((e) => e && e.alive);
       if (aiE) {
+        aiW.escorts = [aiE];
         aiW.wingmen.push({
           id: 99992, kind: 'wingman', friendly: true, alive: true, isReconBot: true,
           ac: AIRCRAFT.sr71a, model: 'sr71a', callsign: 'AI-SR71',
