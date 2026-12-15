@@ -910,6 +910,49 @@
     return bot;
   }
 
+  function applyAwacsUnarmedConfig(P, awacsType) {
+    if (!P) return;
+    const awKey = String(awacsType || 'e737').toLowerCase();
+    const awNames = { e737: 'E-737 Peace Eye AWACS', a100: 'A-100 Premier AWACS', kj2000: 'KJ-2000 Mainring AWACS' };
+    P.isAwacsPlayer = true;
+    P.awacsType = awKey;
+    P.hp = 450;
+    P.hpMax = 450;
+    if (P.ac) {
+      P.ac = Object.assign({}, P.ac, {
+        name: awNames[awKey] || 'AWACS',
+        gun: 0, gunName: '비무장 (AWACS)', gunRate: 0, gunDmg: 0,
+        hasTgp: false, hasRailgun: false, hasTls: false, hasRearTurret: false,
+      });
+    }
+    const zeroKeys = ['aim9', 'aim120', 'aim7', 'gun', 'bombs', 'agm', 'sdb', 'ashm', 'kh29', 'kh31p', 'kh59', 'kh69', 'kh47', 'rockets', 'vikhr', 'admm', 'mpbm', 'uav45', 'torpedoes', 'asroc', 'mw1'];
+    if (P.st) {
+      for (const zk of zeroKeys) if (zk in P.st) P.st[zk] = 0;
+      P.st.aim9 = 0; P.st.aim120 = 0; P.st.aim7 = 0; P.st.gun = 0; P.st.bombs = 0; P.st.agm = 0;
+      P.st.cm = Math.max(P.st.cm || 0, 60);
+      P.st.flare = Math.max(P.st.flare || 0, 30);
+      P.st.chaff = Math.max(P.st.chaff || 0, 30);
+    }
+    if (P.stMax) {
+      for (const zk of zeroKeys) if (zk in P.stMax) P.stMax[zk] = 0;
+      P.stMax.aim9 = 0; P.stMax.aim120 = 0; P.stMax.aim7 = 0; P.stMax.gun = 0; P.stMax.bombs = 0; P.stMax.agm = 0;
+      P.stMax.cm = Math.max(P.stMax.cm || 0, 60);
+      P.stMax.flare = Math.max(P.stMax.flare || 0, 30);
+      P.stMax.chaff = Math.max(P.stMax.chaff || 0, 30);
+    }
+    P.slot1 = null;
+    P.slot2 = null;
+    P.agmKind = null;
+    P.pylonStores = [];
+    P.variantAmmo = {};
+    P.turret = null;
+    P.hasSdb = false; P.hasAshm = false; P.hasKh29 = false; P.hasKh31p = false;
+    P.hasKh59 = false; P.hasKh69 = false; P.hasKh47 = false; P.hasAdmm = false;
+    P.hasMpbm = false; P.hasUav45 = false; P.hasTls = false; P.hasRailgun = false;
+    P.hasRocket = false; P.hasVikhr = false; P.hasMw1 = false; P.hasCcrp = false;
+    P.wsel = 0;
+  }
+
   function launchMultiplayerWorld(startMsg) {
     if (typeof newWorld !== 'function' || typeof window.enterMultiplayerFlight !== 'function') {
       showToast('비행 엔진 초기화 준비가 완료되지 않았습니다.', true);
@@ -1005,14 +1048,8 @@
     // AWACS 지휘관은 출격 시 자동으로 전술 지휘 지도 화면 활성화!
     if (w.mpIsAwacs && typeof view !== 'undefined' && view) view.map = true;
     if (w.mpIsAwacs && w.player) {
-      // AWACS 지휘관으로 선출된 유저는 일반 기체 사용 불가 -> AWACS 고정 탑승(후방 원거리 관전 궤도 스폰, 공격 무장 비활성)
-      w.player.isAwacsPlayer = true;
-      w.player.awacsType = w.mpAwacsType;
-      w.player.hp = 450; w.player.hpMax = 450;
-      if (w.player.st) {
-        w.player.st.aim9 = 0; w.player.st.aim120 = 0; w.player.st.aim7 = 0; w.player.st.gun = 0;
-        w.player.st.bombs = 0; w.player.st.agm = 0; w.player.st.cm = Math.max(w.player.st.cm || 0, 60);
-      }
+      // AWACS 지휘관으로 선출된 유저는 일반 기체 사용 불가 -> AWACS 고정 탑승(전 공격 무장·파일런·stMax 완전 제거)
+      applyAwacsUnarmedConfig(w.player, w.mpAwacsType);
       w.player.pos = [0, 8500, mySign * 38000];
       w.player.vel = [185, 0, 0];
     }
@@ -2069,6 +2106,7 @@
           P.thr = 0.78;
           P.fuel = P.fuelMax || P.fuel;
           if (P.st && P.stMax) Object.assign(P.st, P.stMax);
+          if (W.mpIsAwacs) applyAwacsUnarmedConfig(P, W.mpAwacsType);
           W.mpRespawnT = 0;
           W.mpHoldRespawn = false;
           W.over = null;
@@ -2317,6 +2355,11 @@
 
   function refillAllPlayerWeapons(W, P) {
     if (!P || !P.ac) return;
+    if ((W && W.mpIsAwacs) || P.isAwacsPlayer) {
+      applyAwacsUnarmedConfig(P, (W && W.mpAwacsType) || P.awacsType);
+      if (P.fuelMax) P.fuel = P.fuelMax;
+      return;
+    }
     const baseL = (P.loadout) || (P.ac.loadouts && P.ac.loadouts[P.loadoutIdx || 0]) || (P.ac.loadouts && P.ac.loadouts[0]);
     if (baseL && typeof loadoutStores === 'function') {
       P.st = loadoutStores(P.ac, baseL);
@@ -4255,5 +4298,6 @@
     refreshNetworkInfo,
     getActiveWorld,
     computePostMatchBadges,
+    applyAwacsUnarmedConfig,
   });
 })();

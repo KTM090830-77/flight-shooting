@@ -305,6 +305,7 @@ function launch(W, owner, type, tgt) {
 
 function fire(W) {
   const P = W.player; if (!P.alive) return;
+  if (P.isAwacsPlayer) { msg(W, 'AWACS 지휘관기는 비무장 기체입니다 (F1~F4 지휘 스킬 / F5 기지 방공 사용)', 1.8); return; }
   const R = P.radar, w = P.wsel;
   if (P.isAc130) {
     if (w === 1) { msg(W, '현재 1번 [직접 조종 모드]입니다 — 사격하려면 2번(105mm), 3번(40mm), 5번(20mm) 포수 모드로 전환하세요', 1.8); return; }
@@ -764,7 +765,7 @@ function gunSolve(P, e, tp, tv, range) {
 }
 
 function stepPlayerGun(W, P, inp, dt) {
-  if (P && P.isAc130) { P.gunRecoilActive = false; P.gunRecoilN = 0; return; }
+  if (P && (P.isAc130 || P.isAwacsPlayer)) { P.gunRecoilActive = false; P.gunRecoilN = 0; return; }
   // 5번 슬롯 CAS 다연장 로켓 포드(Hydra-70 / S-8KOM): 좌클릭 홀드 시 0.11초 간격 연속 살보 발사
   if (P.rocketCd > 0) P.rocketCd = Math.max(0, P.rocketCd - dt);
   if (inp.gun && P.wsel === 5 && P.hasRocket && isSlotWeaponActive(P, 5, 'ROCKET') && (P.st.rocket || 0) > 0 && P.rocketCd <= 0) {

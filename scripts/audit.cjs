@@ -398,6 +398,15 @@ try {
         for (const reqTitle of ['적 다수 포착', '암전 (Blackout)', '깜짝 선물', '반격']) {
           if (!reconBadges.some((b) => b.title === reqTitle)) throw new Error('Missing recon badge: ' + reqTitle);
         }
+        // AWACS unarmed config test (F-4E base -> zero weapons/pylons/stMax, preserve AIRCRAFT.f4e)
+        if (typeof window._MP.applyAwacsUnarmedConfig === 'function') {
+          const awP = makePlayer(true, 0, 'f4e', 5, false, null);
+          window._MP.applyAwacsUnarmedConfig(awP, 'e737');
+          if (awP.st.aim9 !== 0 || awP.st.aim7 !== 0 || awP.st.gun !== 0 || (awP.stMax && awP.stMax.gun !== 0) || awP.pylonStores.length !== 0 || awP.ac.gun !== 0) {
+            throw new Error('AWACS player still has weapons after applyAwacsUnarmedConfig');
+          }
+          if ((AIRCRAFT.f4e.gun || 0) <= 0) throw new Error('applyAwacsUnarmedConfig mutated global AIRCRAFT.f4e');
+        }
         window._MP.MP_STATE.lastMatchResult = fakeMr;
         window._MP.MP_STATE.open = true;
         window._MP.renderMpOverlay();
