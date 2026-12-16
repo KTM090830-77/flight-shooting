@@ -1393,6 +1393,14 @@ function stepRadar(W, P, dt) {
   const R = P.radar;
   if (P.ac.noRadar) { R.mode = 'NONE'; R.tgt = null; return; }
   if (!R.sensor) R.sensor = 'RADAR';
+  if ((P.radarEmpT || 0) > 0) {
+    R.mode = 'EMP';
+    R.tracks = {};
+    R.sttSet = [];
+    R.tgt = null;
+    P.gmtiLock = null;
+    return;
+  }
   const rSys = (P.subsys && P.subsys.radome) ? P.subsys.radome : null;
   if (rSys && rSys.dead && R.sensor === 'RADAR') {
     if (P.ac.hasIrst) {

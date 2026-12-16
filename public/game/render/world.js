@@ -129,6 +129,12 @@ function updateCamera(W, mode, dt, view) {
     CAM.init = true;
     return;
   }
+  // 멀티플레이 육·해군(기갑/함정) 3인칭 / 광학 조준경 카메라
+  if (W.player && W.player.isSurface && W.player.alive && typeof updateSurfaceCamera === 'function') {
+    updateSurfaceCamera(W, W.player);
+    applyCamShake(W, 0.5);
+    return;
+  }
   // Multiplayer Battlefield Alert Closeup (Bomber / Lindwurm / Nuke / ASM Strike -> TGT / DEFEND)
   // 단, 저공 침투 / DFM·ASM / 미사일 접근 / 이착륙 등 위험 상황에서는 카메라 뺏기 방지 (HUD 알림으로만 표시)
   if (W.isMultiplayer && W.mpFocusCam && W.mpFocusCam.t > 0) {
@@ -451,15 +457,15 @@ function drawAc(ctx, a, col, scale, dist, model) {
   const nozzleCol = [46, 50, 58];
   const strokeAlpha = dist > 5500 ? 0.14 : (dist > 1800 ? 0.24 : 0.36);
 
-  // Painter's Algorithm (카메라 거리 내림차순: 먼 면부터 가까운 면 순으로 정렬해 입체 가림 구현)
+  // 오프스크린 WebGL 하드웨어 Z-Buffer 수집 큐 (WebGL 불가 환경에서는 레이어 보강 Canvas 2D 폴백)
   const queue = [];
-  const pushPoly = (w, fill, stroke) => {
+  const pushPoly = (w, fill, stroke, layerOpt) => {
     let cx = 0, cy = 0, cz = 0;
     const len = w.length;
     for (let i = 0; i < len; i++) { cx += w[i][0]; cy += w[i][1]; cz += w[i][2]; }
     cx /= len; cy /= len; cz /= len;
     const depth = (cx - CAM.pos[0]) * CAM.f[0] + (cy - CAM.pos[1]) * CAM.f[1] + (cz - CAM.pos[2]) * CAM.f[2];
-    queue.push({ depth, w, fill, stroke });
+    queue.push({ depth, w, fill, stroke, layer: layerOpt || 'translucent' });
   };
 
   // 1) 실시간 가동 파츠(VTOL/TVC 노즐·가변익·에어브레이크·랜딩기어) 및 추력 편향 플룸 합성
@@ -689,7 +695,7 @@ function drawAc(ctx, a, col, scale, dist, model) {
         V.madd(p0, sw, bw),
         V.madd(p1, sw, bw * 0.65),
         V.madd(p1, sw, -bw * 0.65),
-      ], 'rgba(34, 40, 44, 0.96)', 'rgba(120, 132, 138, 0.55)');
+      ], 'rgba(34, 40, 44, 0.98)', 'rgba(120, 132, 138, 0.55)', 'opaque');
     }
   }
 
@@ -745,6 +751,8 @@ function drawAc(ctx, a, col, scale, dist, model) {
       let partCol = baseBody;
       let sh = (0.36 + 0.22 * hemi + 0.48 * ndotl) * k;
       let stroke = `rgba(18,22,28,${strokeAlpha})`;
+      let strokeRgba = [18 / 255, 22 / 255, 28 / 255, strokeAlpha];
+      let layer = 'opaque';
 
       if (charred) {
         partCol = [20, 22, 25];
@@ -757,38 +765,65 @@ function drawAc(ctx, a, col, scale, dist, model) {
         const rim = Math.pow(1 - Math.max(0, nx * vDir[0] + ny * vDir[1] + nz * vDir[2]), 2.5) * 0.28;
         partCol = _acMixCol(canopyCol, [235, 248, 255], Math.min(0.85, spec + rim));
         sh = 0.62 + 0.45 * ndotl + spec * 0.45;
-        stroke = `rgba(10,16,24,${Math.min(0.75, strokeAlpha + 0.24)})`;
+        const ca = Math.min(0.75, strokeAlpha + 0.24);
+        stroke = `rgba(10,16,24,${ca})`;
+        strokeRgba = [10 / 255, 16 / 255, 24 / 255, ca];
       } else if (mat === 'radome') {
         partCol = radomeCol;
         sh = (0.38 + 0.20 * hemi + 0.42 * ndotl) * k;
-        stroke = `rgba(14,16,20,${strokeAlpha * 0.85})`;
+        const ra = strokeAlpha * 0.85;
+        stroke = `rgba(14,16,20,${ra})`;
+        strokeRgba = [14 / 255, 16 / 255, 20 / 255, ra];
       } else if (mat === 'intake') {
         partCol = intakeCol;
         sh = 0.32 + 0.22 * ndotl;
-        stroke = `rgba(8,10,14,${strokeAlpha * 0.9})`;
+        const ia = strokeAlpha * 0.9;
+        stroke = `rgba(8,10,14,${ia})`;
+        strokeRgba = [8 / 255, 10 / 255, 14 / 255, ia];
       } else if (mat === 'nozzle') {
         const spec = Math.pow(ndoth, 8) * 0.42;
         partCol = a.ab ? _acMixCol(nozzleCol, [180, 95, 50], 0.26) : nozzleCol;
         sh = 0.42 + 0.44 * ndotl + spec;
         stroke = `rgba(12,14,18,${strokeAlpha})`;
+        strokeRgba = [12 / 255, 14 / 255, 18 / 255, strokeAlpha];
       } else if (mat === 'accent') {
         const spec = Math.pow(ndoth, 10) * 0.18;
         partCol = accentCol;
         sh = (0.42 + 0.22 * hemi + 0.46 * ndotl + spec) * k;
+        layer = 'accent';
       } else {
         const spec = Math.pow(ndoth, 10) * 0.14;
         sh = (0.36 + 0.22 * hemi + 0.48 * ndotl + spec) * k;
       }
 
+      const fFog = fog || 0;
+      const r01 = Math.max(0, Math.min(255, Math.round((partCol[0] * sh) * (1 - fFog) + SKY[0] * fFog))) / 255;
+      const g01 = Math.max(0, Math.min(255, Math.round((partCol[1] * sh) * (1 - fFog) + SKY[1] * fFog))) / 255;
+      const b01 = Math.max(0, Math.min(255, Math.round((partCol[2] * sh) * (1 - fFog) + SKY[2] * fFog))) / 255;
       const depth = (cx - CAM.pos[0]) * CAM.f[0] + (cy - CAM.pos[1]) * CAM.f[1] + (cz - CAM.pos[2]) * CAM.f[2];
-      queue.push({ depth, w, fill: rgb(partCol, sh, fog), stroke });
+      queue.push({
+        depth,
+        w,
+        layer,
+        rgba: [r01, g01, b01, 1.0],
+        strokeRgba,
+        fill: rgb(partCol, sh, fog),
+        stroke,
+      });
     }
   }
 
-  queue.sort((p1, p2) => p2.depth - p1.depth);
-  for (let i = 0; i < queue.length; i++) {
-    const q = queue[i];
-    poly(ctx, q.w, q.fill, q.stroke);
+  const glRendered = (typeof AircraftGL !== 'undefined' && AircraftGL && typeof AircraftGL.renderQueue === 'function')
+    ? AircraftGL.renderQueue(ctx, queue, CAM, VW, VH, FOCAL)
+    : false;
+  if (!glRendered) {
+    // WebGL 불가 환경 안전 폴백 (레이어 우선순위 미세 보정 포함)
+    const layerBias = (ly) => (ly === 'accent' ? -0.35 : (ly === 'translucent' ? -0.15 : 0));
+    queue.sort((p1, p2) => (p2.depth + layerBias(p2.layer)) - (p1.depth + layerBias(p1.layer)));
+    for (let i = 0; i < queue.length; i++) {
+      const q = queue[i];
+      poly(ctx, q.w, q.fill, q.stroke);
+    }
   }
   if (a && a.vaporCone > 0.04) drawMachVaporCone(ctx, a, scale);
 }
@@ -1092,13 +1127,30 @@ function drawWorld(ctx, W) {
   if (P.alive && P.hasTfr && P.tfrOn && typeof drawTfrRibbon3D === 'function') {
     drawTfrRibbon3D(ctx, W, P);
   }
-  if (P.alive) add(P.pos, () => drawAc(ctx, P, (P.ac && typeof SEL_COL !== 'undefined' && SEL_COL[P.ac.key]) ? SEL_COL[P.ac.key] : [150, 160, 178], null, 0, MODELS[P.ac.key] || (P.ac && P.ac.modelKey && MODELS[P.ac.modelKey])));
+  if (P.alive) {
+    if (P.isSurface && typeof drawSurfaceUnit3D === 'function') {
+      if (!P.surfZoom) add(P.pos, () => drawSurfaceUnit3D(ctx, P, V.dist(CAM.pos, P.pos)));
+    } else {
+      add(P.pos, () => drawAc(ctx, P, (P.ac && typeof SEL_COL !== 'undefined' && SEL_COL[P.ac.key]) ? SEL_COL[P.ac.key] : [150, 160, 178], null, 0, MODELS[P.ac.key] || (P.ac && P.ac.modelKey && MODELS[P.ac.modelKey])));
+    }
+  }
   for (const jo of (W.jettisonObjs || [])) if (jo.alive) add(jo.pos, () => {
     const s = proj(jo.pos); if (!s) return;
     ctx.fillStyle = '#89a'; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.ellipse(s[0], s[1], 6, 2.5, jo.t * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   });
-  for (const e of W.escorts) if (e.alive && inCamFrustum(e.pos, 110) && isTargetVisibleFromPos(CAM.pos, e.pos, 4) && (typeof isAirTargetSpotted !== 'function' || isAirTargetSpotted(W, P, e))) add(e.pos, () => (e.ace && ACES[e.ace]) ? drawEnemy(ctx, e, ACES[e.ace].col, [1, 1, 1], MODELS[e.ace]) : e.isSubRafale ? drawEnemy(ctx, e, [122, 136, 152], [1, 1, 1], MODELS.rafale) : e.isM6Uav ? drawEnemy(ctx, e, e.uavRole === 'SHIELD' ? [85, 110, 135] : [62, 70, 84], [1, 1, 1], MODELS.mq101) : drawEnemy(ctx, e, [175, 85, 70], [1, 1, 1], (e.model && MODELS[e.model]) ? MODELS[e.model] : (ENEMY_TYPES[e.code] ? MODELS[ENEMY_TYPES[e.code].model] : undefined)));
+  for (const e of W.escorts) if (e.alive && inCamFrustum(e.pos, 110) && isTargetVisibleFromPos(CAM.pos, e.pos, 4) && (e.isSurface || typeof isAirTargetSpotted !== 'function' || isAirTargetSpotted(W, P, e))) {
+    if (e.isSurface && typeof drawSurfaceUnit3D === 'function') {
+      add(e.pos, () => {
+        const dE = V.dist(CAM.pos, e.pos);
+        drawSurfaceUnit3D(ctx, e, dE);
+        const spE = proj([e.pos[0], e.pos[1] + (e.isNaval ? 18 : 5), e.pos[2]]);
+        if (spE && dE < 14000) txt(ctx, `${e.callsign || e.surfaceClass} ${(dE / 1000).toFixed(1)}km`, spE[0], spE[1] - 10, '#ff6b6b', 'center', 10);
+      });
+    } else {
+      add(e.pos, () => (e.ace && ACES[e.ace]) ? drawEnemy(ctx, e, ACES[e.ace].col, [1, 1, 1], MODELS[e.ace]) : e.isSubRafale ? drawEnemy(ctx, e, [122, 136, 152], [1, 1, 1], MODELS.rafale) : e.isM6Uav ? drawEnemy(ctx, e, e.uavRole === 'SHIELD' ? [85, 110, 135] : [62, 70, 84], [1, 1, 1], MODELS.mq101) : drawEnemy(ctx, e, [175, 85, 70], [1, 1, 1], (e.model && MODELS[e.model]) ? MODELS[e.model] : (ENEMY_TYPES[e.code] ? MODELS[ENEMY_TYPES[e.code].model] : undefined)));
+    }
+  }
   for (const a of W.allies || []) if (inCamFrustum(a.pos, 110) && isTargetVisibleFromPos(CAM.pos, a.pos, 8)) add(a.pos, () => drawAlly(ctx, a));
   // 멀티플레이 공중급유기(Tanker) 3D 렌더링 + 급유 붐/바스켓 가이드 링
   if (W.isMultiplayer && W.mpTanker && W.mpTanker.alive && inCamFrustum(W.mpTanker.pos, 260)) {
@@ -1464,10 +1516,56 @@ function drawWorld(ctx, W) {
   if (W.stonehenge && W.stonehenge.alive) add(W.stonehenge.pos || MISSION12.centerPos, () => drawStonehengeObj(ctx, W, W.stonehenge));
   for (const shl of (W.shShells || [])) if (shl.alive) add(shl.pos, () => drawStonehengeShellObj(ctx, shl));
   for (const sw of (W.shShockwaves || [])) add(sw.pos, () => drawStonehengeShockwaveObj(ctx, sw));
-  for (const b of W.bombers) if (b.alive && !b.isAasPart && !b.isSubPart && (typeof isAirTargetSpotted !== 'function' || isAirTargetSpotted(W, P, b))) add(b.pos, () => drawEnemy(ctx, b, b.col || [88, 94, 82], b.scale || [3.2, 2.2, 3.6], b.model && MODELS[b.model] ? MODELS[b.model] : undefined));
+  for (const b of W.bombers) if (b.alive && !b.isAasPart && !b.isSubPart && (typeof isAirTargetSpotted !== 'function' || isAirTargetSpotted(W, P, b))) add(b.pos, () => {
+    drawEnemy(ctx, b, b.col || [88, 94, 82], b.scale || [3.2, 2.2, 3.6], b.model && MODELS[b.model] ? MODELS[b.model] : undefined);
+    if (b.isMpEnemyTanker) {
+      const sp = proj(b.pos);
+      if (sp) txt(ctx, `⛽ ${b.name || 'ENEMY TANKER'} (${Math.max(0, Math.round(b.hp || 0))} HP)`, sp[0], sp[1] - 26, '#ff6b78', 'center', 11);
+    }
+  });
+  // 폭풍우 3D 벼락(Lightning Bolts) 렌더링
+  for (const lb of (W.lightningBolts || [])) {
+    if (!lb || !Array.isArray(lb.segs) || lb.segs.length < 2) continue;
+    const alpha = clamp(1 - (lb.t / Math.max(0.08, lb.dur || 0.4)), 0, 1);
+    if (alpha <= 0.02) continue;
+    add([lb.x, (lb.topY + lb.botY) * 0.5, lb.z], () => {
+      const pts = [];
+      for (const s of lb.segs) {
+        const p2 = proj(s);
+        if (p2) pts.push(p2);
+      }
+      if (pts.length < 2) return;
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = lb.hitPlayer
+        ? `rgba(170, 225, 255, ${(alpha * 0.72).toFixed(2)})`
+        : `rgba(140, 185, 255, ${(alpha * 0.50).toFixed(2)})`;
+      ctx.lineWidth = lb.hitPlayer ? 9.5 : 6.0;
+      ctx.beginPath();
+      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])));
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, alpha * 1.15).toFixed(2)})`;
+      ctx.lineWidth = lb.hitPlayer ? 3.2 : 2.0;
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
   for (const t of (W.torpedoes || [])) if (t.alive) add(t.pos, () => drawTorpedoObj(ctx, t));
   for (const r of (W.asrocs || [])) if (r.alive) add(r.pos, () => drawKh47MissileObj(ctx, r));
   for (const w of W.wingmen || []) if (w.alive) {
+    if (w.isSurface && typeof drawSurfaceUnit3D === 'function') {
+      add(w.pos, () => {
+        const dW = V.dist(CAM.pos, w.pos);
+        drawSurfaceUnit3D(ctx, w, dW);
+        const spW = proj([w.pos[0], w.pos[1] + (w.isNaval ? 18 : 5), w.pos[2]]);
+        if (spW && dW < 18000) {
+          const deckTag = (w.isNaval && w.surfaceClass === 'APC') ? ' ⚓[헬기갑판]' : '';
+          txt(ctx, `${w.code || w.surfaceClass}${deckTag}`, spW[0], spW[1] - 10, '#62d4ff', 'center', 10);
+        }
+      });
+      continue;
+    }
     const wCol = w.isX40TlsUav ? [210, 218, 228] : w.isRavenPlslUav ? [44, 54, 72] : [70, 130, 200];
     add(w.pos, () => drawEnemy(ctx, w, wCol, [1, 1, 1], w.model ? MODELS[w.model] : undefined));
     if (w.isX40TlsUav && w.uavTls && w.uavTls.beamP0 && w.uavTls.beamP1) {
@@ -1495,6 +1593,77 @@ function drawWorld(ctx, W) {
   }
   for (const pt of (W.patrols || [])) if (pt.alive) add(pt.pos, () => drawEnemy(ctx, pt, [110, 180, 195], [1.75, 1.45, 1.75], MODELS.su24));
   for (const g of W.ground) if (inCamFrustum(g.pos, 130) && isTargetVisibleFromPos(CAM.pos, g.pos, g.kind === 'ship' ? 22 : 12)) add(g.pos, () => drawGround(ctx, g));
+  // 15+5+1 합동전 AI 육·해군 유닛 (기갑/함정 3D 모델 + 구축함 헬기 비행갑판 표지)
+  if (W.isMultiplayer && Array.isArray(W.mpSurfaceUnits) && typeof drawSurfaceUnit3D === 'function') {
+    for (const su of W.mpSurfaceUnits) {
+      if (!su || !su.alive || !su.pos) continue;
+      if (!inCamFrustum(su.pos, su.isNaval ? 160 : 40)) continue;
+      add(su.pos, () => {
+        const dS = V.dist(CAM.pos, su.pos);
+        drawSurfaceUnit3D(ctx, su, dS);
+        const sp = proj([su.pos[0], su.pos[1] + (su.isNaval ? 20 : 5.2), su.pos[2]]);
+        if (sp && dS < (su.isNaval ? 22000 : 12000)) {
+          const isAlly = su.side === 0;
+          const col = isAlly ? '#62d4ff' : '#ff6b6b';
+          const deckTag = (isAlly && su.isNaval && su.surfaceClass === 'APC') ? ' ⚓[헬기갑판]' : '';
+          txt(ctx, `${su.name || su.surfaceClass}${deckTag} ${(dS / 1000).toFixed(1)}km`, sp[0], sp[1] - 10, col, 'center', 9.5);
+        }
+      });
+    }
+  }
+  // APC 하차 보병 분대 (맨패즈 반 / 대전차 반) 3D 마커
+  if (W.isMultiplayer && Array.isArray(W.mpInfantrySquads)) {
+    for (const iq of W.mpInfantrySquads) {
+      if (!iq || !iq.alive || !iq.pos) continue;
+      if (!inCamFrustum(iq.pos, 25)) continue;
+      add(iq.pos, () => {
+        const dI = V.dist(CAM.pos, iq.pos);
+        if (dI > 9000) return;
+        const sp = proj([iq.pos[0], iq.pos[1] + 2.2, iq.pos[2]]);
+        if (!sp) return;
+        const isAlly = iq.side === 0;
+        const col = isAlly ? '#7dff8a' : '#ff6b6b';
+        ctx.save();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(sp[0], sp[1] - 6); ctx.lineTo(sp[0] + 5, sp[1] + 4); ctx.lineTo(sp[0] - 5, sp[1] + 4);
+        ctx.closePath(); ctx.fill();
+        txt(ctx, (iq.role || iq.kind) === 'MANPADS' ? '🪖MANPADS' : '🚀AT', sp[0], sp[1] - 10, col, 'center', 9);
+        ctx.restore();
+      });
+    }
+  }
+  // 육·해군 포탄 / 76mm 대공포 / MLRS 로켓 / 맨패즈 / 재블린 3D 궤적 렌더링
+  if (Array.isArray(W.surfaceProjectiles) && W.surfaceProjectiles.length) {
+    for (const pr of W.surfaceProjectiles) {
+      if (!pr || !pr.alive || !pr.pos) continue;
+      add(pr.pos, () => {
+        const sp = proj(pr.pos);
+        if (!sp) return;
+        ctx.save();
+        const isRocket = pr.kind === 'rocket' || pr.kind === 'manpads' || pr.kind === 'javelin' || pr.kind === 'sam';
+        if (Array.isArray(pr.trail) && pr.trail.length >= 2) {
+          ctx.strokeStyle = isRocket ? 'rgba(255, 215, 130, 0.72)' : 'rgba(255, 240, 170, 0.55)';
+          ctx.lineWidth = isRocket ? 2.4 : 1.4;
+          ctx.beginPath();
+          let started = false;
+          for (let ti = 0; ti < pr.trail.length; ti++) {
+            const tp = proj(pr.trail[ti]);
+            if (!tp) continue;
+            if (!started) { ctx.moveTo(tp[0], tp[1]); started = true; }
+            else ctx.lineTo(tp[0], tp[1]);
+          }
+          ctx.lineTo(sp[0], sp[1]);
+          ctx.stroke();
+        }
+        ctx.fillStyle = pr.kind === 'javelin' ? '#55f5ff' : pr.kind === 'manpads' ? '#ff9f43' : isRocket ? '#ffd24a' : '#fff2a8';
+        ctx.beginPath();
+        ctx.arc(sp[0], sp[1], isRocket ? 3.4 : (pr.caliberMm >= 76 ? 2.8 : 1.8), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+  }
   // Capital Conquest: Urban Capital 3D Skyscrapers (physical collision + LOS masking, 26km cull for high-density 60fps)
   if (W.isMultiplayer && Array.isArray(W.mpCityBuildings) && W.mpCityBuildings.length) {
     for (let i = 0; i < W.mpCityBuildings.length; i++) {

@@ -3,11 +3,11 @@
 
   const MODE_META = {
     CAPITAL_CONQUEST: {
-      name: '공방전 (10 vs 10)',
-      short: '공방전 10v10',
-      desc: '팀당 50점 세대 코스트제(AI 봇 포함) · 최초 기체 고정(폭격기·린드부름·F-35C NUKE 예외) · 리스폰 20초 & 파일런 재무장',
+      name: '공방전 (15+5+1 vs 15+5+1)',
+      short: '공방전 21v21',
+      desc: '전술기 15(65PT) + 육·해군 5(18PT) + AWACS 1 · 지상전 레이더 점령·보병하차 / 항모전 함대전·구축함 헬기출격',
       teamMode: true,
-      maxCap: 20,
+      maxCap: 42,
     },
     TDM:        { name: '팀 데스매치',           short: 'TDM',        desc: 'BLUE vs RED 무제한 리스폰 · 목표 킬 선점 팀 승리', teamMode: true, maxCap: 8 },
     TDM_TICKET: { name: '팀 데스매치 (티켓전)',   short: 'TICKET TDM', desc: 'BLUE vs RED 리스폰마다 티켓 -1 · 티켓 소진 후 전멸 시 패배', teamMode: true, maxCap: 8 },
@@ -463,6 +463,22 @@
     e.alive = peerData.alive !== false;
     e.rg = peerData.rg || null;
     e.ab = !!peerData.ab;
+    if (peerData.branch === 'SURFACE') {
+      const awMap = (MP_STATE.room && MP_STATE.room.awacs && MP_STATE.room.awacs.awacsType) || {};
+      const awType = awMap[peerData.team] || (peerData.team === 'RED' ? 'a100' : 'e737');
+      const isNav = !!(MP_STATE.room && MP_STATE.room.match && MP_STATE.room.match.conquest && MP_STATE.room.match.conquest.isNaval);
+      const sSpec = (typeof getSurfaceSpec === 'function') ? getSurfaceSpec(peerData.surfaceClass || 'MBT', awType, isNav) : null;
+      e.isSurface = true;
+      e.isNaval = isNav;
+      e.surfaceClass = (sSpec && sSpec.classKey) || peerData.surfaceClass || 'MBT';
+      e.awacsType = awType;
+      e.surfaceSpec = sSpec;
+      e.heading = Math.atan2((e.f && e.f[0]) || 0, (e.f && e.f[2]) || -1);
+      e.turretYaw = peerData.turretYaw != null ? peerData.turretYaw : e.heading;
+      e.turretPitch = peerData.turretPitch != null ? peerData.turretPitch : 0.05;
+      e.callsign = `${titlePrefix}${peerData.callsign} [${(sSpec && sSpec.name) || e.surfaceClass}]`;
+      e.name = e.callsign;
+    }
     return e;
   }
 
@@ -472,7 +488,7 @@
     const fwd = (peerData.fwd || [0, 0, -1]).slice();
     const up = [0, 1, 0];
     const right = (typeof V !== 'undefined') ? (V.norm(V.cross(up, fwd)) || [1, 0, 0]) : [1, 0, 0];
-    return {
+    const wEnt = {
       id: 90000 + idx,
       idx,
       kind: 'wingman',
@@ -499,6 +515,23 @@
       trail: [],
       t: 0,
     };
+    if (peerData.branch === 'SURFACE') {
+      const awMap = (MP_STATE.room && MP_STATE.room.awacs && MP_STATE.room.awacs.awacsType) || {};
+      const awType = awMap[peerData.team] || (peerData.team === 'RED' ? 'a100' : 'e737');
+      const isNav = !!(MP_STATE.room && MP_STATE.room.match && MP_STATE.room.match.conquest && MP_STATE.room.match.conquest.isNaval);
+      const sSpec = (typeof getSurfaceSpec === 'function') ? getSurfaceSpec(peerData.surfaceClass || 'MBT', awType, isNav) : null;
+      wEnt.isSurface = true;
+      wEnt.isNaval = isNav;
+      wEnt.surfaceClass = (sSpec && sSpec.classKey) || peerData.surfaceClass || 'MBT';
+      wEnt.awacsType = awType;
+      wEnt.surfaceSpec = sSpec;
+      wEnt.heading = Math.atan2(fwd[0] || 0, fwd[2] || -1);
+      wEnt.turretYaw = peerData.turretYaw != null ? peerData.turretYaw : wEnt.heading;
+      wEnt.turretPitch = peerData.turretPitch != null ? peerData.turretPitch : 0.05;
+      wEnt.code = `${peerData.callsign} [${(sSpec && sSpec.name) || wEnt.surfaceClass}]`;
+      wEnt.squadLabel = wEnt.code;
+    }
+    return wEnt;
   }
 
   function buildUrbanSkyscrapers(conquest) {
@@ -838,6 +871,152 @@
         }
       }
     }
+
+    // Sync server-authoritative Friendly & Enemy Aerial Refueling Tankers (Enemy Tanker is targetable & shootable!)
+    if (conquest.tankers) {
+      const myTeam = w.mpTeam || 'BLUE';
+      const enemyTeam = myTeam === 'BLUE' ? 'RED' : 'BLUE';
+      const myTk = conquest.tankers[myTeam];
+      if (myTk && w.mpTanker) {
+        w.mpTanker.alive = !!myTk.alive;
+        w.mpTanker.hp = myTk.hp;
+        w.mpTanker.hpMax = myTk.hpMax;
+        w.mpTanker.respawnT = myTk.respawnT || 0;
+        if (Array.isArray(myTk.pos)) w.mpTanker.pos = myTk.pos.slice();
+        if (Array.isArray(myTk.vel)) w.mpTanker.vel = myTk.vel.slice();
+        if (Array.isArray(myTk.f)) {
+          w.mpTanker.f = myTk.f.slice();
+          w.mpTanker.r = V.norm(V.cross([0, 1, 0], w.mpTanker.f)) || [1, 0, 0];
+          w.mpTanker.u = V.cross(w.mpTanker.f, w.mpTanker.r);
+        }
+        w.mpTanker._serverDriven = true;
+      }
+      const enTk = conquest.tankers[enemyTeam];
+      if (enTk && Array.isArray(w.bombers)) {
+        let ent = w.bombers.find((b) => b && b.isMpEnemyTanker && b.mpTankerTeam === enemyTeam);
+        if (!ent) {
+          const ef = Array.isArray(enTk.f) ? enTk.f.slice() : [1, 0, 0];
+          const er = V.norm(V.cross([0, 1, 0], ef)) || [0, 0, 1];
+          const eu = V.cross(ef, er);
+          ent = {
+            id: `MP_TANKER_${enemyTeam}`,
+            kind: 'bomber',
+            code: 'tanker',
+            name: enTk.name || `${enemyTeam} TANKER`,
+            callsign: enTk.name || `${enemyTeam} TANKER`,
+            pos: (enTk.pos || [0, 4400, 0]).slice(),
+            vel: (enTk.vel || [195, 0, 0]).slice(),
+            f: ef, r: er, u: eu,
+            hp: enTk.hp,
+            hpMax: enTk.hpMax || 420,
+            alive: !!enTk.alive,
+            radius: 44,
+            heat: 2.2,
+            rcs: 28,
+            model: 'tu160',
+            scale: [2.6, 2.0, 2.8],
+            col: [188, 92, 92],
+            isMpEnemyTanker: true,
+            mpTankerTeam: enemyTeam,
+            friendly: false,
+            side: 1,
+          };
+          w.bombers.push(ent);
+        }
+        ent.alive = !!enTk.alive;
+        ent.hp = enTk.hp;
+        ent.hpMax = enTk.hpMax || 420;
+        if (Array.isArray(enTk.pos)) ent.pos = enTk.pos.slice();
+        if (Array.isArray(enTk.vel)) ent.vel = enTk.vel.slice();
+        if (Array.isArray(enTk.f)) {
+          ent.f = enTk.f.slice();
+          ent.r = V.norm(V.cross([0, 1, 0], ent.f)) || [1, 0, 0];
+          ent.u = V.cross(ent.f, ent.r);
+        }
+      }
+    }
+
+    // Sync Dynamic Battlefield Events (CONVOY, SAM_SITE, ACE_FLIGHT, TANKER_RAID)
+    const ev = conquest.dynamicEvent || null;
+    const activeEventId = ev ? ev.id : null;
+    if (Array.isArray(w.ground)) {
+      for (let i = w.ground.length - 1; i >= 0; i--) {
+        if (w.ground[i] && w.ground[i].isMpEventUnit && w.ground[i].mpEventId !== activeEventId) {
+          w.ground.splice(i, 1);
+        }
+      }
+    }
+    if (Array.isArray(w.escorts)) {
+      for (let i = w.escorts.length - 1; i >= 0; i--) {
+        if (w.escorts[i] && w.escorts[i].isMpEventUnit && w.escorts[i].mpEventId !== activeEventId) {
+          w.escorts.splice(i, 1);
+        }
+      }
+    }
+    if (ev && Array.isArray(ev.units)) {
+      for (const u of ev.units) {
+        if (!u || !u.id) continue;
+        if (ev.kind === 'ACE_FLIGHT') {
+          let ent = (w.escorts || []).find((e) => e && e.mpEventUnitId === u.id);
+          if (!ent && typeof mkEscort === 'function') {
+            ent = mkEscort('57s', (u.pos || [0, 4200, 0]).slice(), 1, [0, 0, 1]);
+            ent.isMpEventUnit = true;
+            ent.mpEventUnitId = u.id;
+            ent.mpEventId = ev.id;
+            ent.isEventAce = true;
+            ent.callsign = u.label || 'MERCENARY ACE';
+            ent.name = ent.callsign;
+            ent.hpMax = u.hpMax || 220;
+            ent.hp = u.hp;
+            w.escorts.push(ent);
+          }
+          if (ent) {
+            ent.alive = !!u.alive;
+            ent.hp = u.hp;
+            ent.hpMax = u.hpMax || 220;
+            if (Array.isArray(u.pos)) ent.pos = u.pos.slice();
+          }
+        } else {
+          let ent = (w.ground || []).find((g) => g && g.mpEventUnitId === u.id);
+          if (!ent) {
+            const gKind = u.kind === 'sam' ? 'sam' : 'tank';
+            const extra = gKind === 'sam'
+              ? { state: 'IDLE', lockT: 0, stock: 12, reloadT: 0, rtick: 0, blockT: 0, zeroT: 0, lost: 0 }
+              : {};
+            ent = mkGround(gKind, u.pos[0], u.pos[2], Object.assign(extra, {
+              side: 1,
+              friendly: false,
+              hp: u.hp,
+              hpMax: u.hpMax,
+              radius: gKind === 'sam' ? 42 : 36,
+              isMpEventUnit: true,
+              mpEventUnitId: u.id,
+              mpEventId: ev.id,
+              name: u.label || 'EVENT TARGET',
+              callsign: u.label || 'EVENT TARGET',
+            }));
+            w.ground.push(ent);
+          }
+          ent.alive = !!u.alive;
+          ent.hp = u.hp;
+          ent.hpMax = u.hpMax;
+          if (Array.isArray(u.pos)) {
+            ent.pos[0] = u.pos[0];
+            ent.pos[2] = u.pos[2];
+            ent.pos[1] = typeof terrainH === 'function' ? terrainH(u.pos[0], u.pos[2]) : (u.pos[1] || 0);
+          }
+        }
+      }
+    }
+
+    // Sync AWACS Tactical Pings & Squad Directives
+    const myTeamKey = w.mpTeam || 'BLUE';
+    if (conquest.tacticalPings && Array.isArray(conquest.tacticalPings[myTeamKey])) {
+      w.mpTacticalPings = conquest.tacticalPings[myTeamKey].slice();
+    }
+    if (conquest.squadDirectives && conquest.squadDirectives[myTeamKey]) {
+      w.mpSquadDirectives = Object.assign({}, conquest.squadDirectives[myTeamKey]);
+    }
   }
 
   function pickGenMatchedBotCode(w, slotIdx, preferredCode) {
@@ -865,16 +1044,24 @@
     const sideTeam = isEnemy ? (myTeam === 'BLUE' ? 'RED' : 'BLUE') : myTeam;
     const sign = sideTeam === 'BLUE' ? 1 : -1;
     const cq = w.mpMatch && w.mpMatch.conquest;
-    const baseSpawnZ = (cq && cq.isNaval) ? 36000 : 22500;
+    const baseSpawnZ = (cq && cq.spawnZ) ? cq.spawnZ : ((cq && cq.isNaval) ? 51500 : 36200);
     const slotIdx = (botSpec && typeof botSpec.slot === 'number') ? botSpec.slot : idx;
-    const x = ((slotIdx % 5) - 2) * 1200 + (Math.random() - 0.5) * 400;
-    const y = 2600 + (slotIdx % 4) * 280;
+    const isHeliSpec = !!(botSpec && (botSpec.isHeli || botSpec.role === 'ATTACK_HELI' || botSpec.role === 'TRANSPORT_HELI'));
+    const x = ((slotIdx % 5) - 2) * 1400 + (Math.random() - 0.5) * 400;
+    const y = isHeliSpec ? 22 : (2600 + (slotIdx % 4) * 280);
     const z = sign * (baseSpawnZ + (slotIdx % 2) * 1800);
     const fwd = [0, 0, -sign];
     let spawnPos = [x, y, z];
     let spawnFwd = fwd;
+    if (isHeliSpec && cq && cq.runways && cq.runways[sideTeam] && cq.runways[sideTeam].helipadPos) {
+      const hp = cq.runways[sideTeam].helipadPos;
+      const hx = hp[0] + ((slotIdx % 3) - 1) * 85;
+      const hz = hp[2] + (Math.floor(slotIdx / 3) % 3) * 85;
+      const gy = typeof terrainH === 'function' ? terrainH(hx, hz) : 0;
+      spawnPos = [hx, gy + 3.0, hz];
+    }
     let testRole = null;
-    if (isEnemy && w && w.mpBotTestNoFire && w.player && w.player.pos) {
+    if (isEnemy && !isHeliSpec && w && w.mpBotTestNoFire && w.player && w.player.pos) {
       const pf = w.player.f || [0, 0, -1];
       const pr = w.player.r || [1, 0, 0];
       if (slotIdx === 0) {
@@ -890,26 +1077,38 @@
       }
     }
     if (isEnemy && typeof mkEscort === 'function') {
-      const code = pickGenMatchedBotCode(w, slotIdx, botSpec && botSpec.code);
+      const code = (botSpec && botSpec.code && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[botSpec.code])
+        ? botSpec.code
+        : pickGenMatchedBotCode(w, slotIdx, botSpec && botSpec.code);
       const bot = mkEscort(code, spawnPos, slotIdx % 2 ? 1 : -1, spawnFwd);
       bot.hpMax = bot.hp || 100;
       bot.hunt = true;
-      const etName = (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || (botSpec && botSpec.name) || '';
-      const roleTag = testRole === 'TAIL' ? ' [후미추격]' : testRole === 'LEAD' ? ' [전방표적]' : (botSpec && botSpec.isRecon ? ' [RECON]' : '');
+      const etName = (botSpec && botSpec.name) || (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[code] && ENEMY_TYPES[code].name) || '';
+      const roleTag = testRole === 'TAIL' ? ' [후미추격]' : testRole === 'LEAD' ? ' [전방표적]' : (botSpec && botSpec.role ? ` [${botSpec.role}]` : '');
       const tag = etName ? ` [${etName}]` : '';
       bot.callsign = `${sideTeam}-AI-${slotIdx + 1}${tag}${roleTag}`;
-      if (botSpec && botSpec.isRecon && botSpec.acKey && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[botSpec.acKey]) {
+      if (botSpec && botSpec.acKey && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[botSpec.acKey]) {
         bot.ac = AIRCRAFT[botSpec.acKey];
-        const rp = (typeof getReconSpawnProfile === 'function') ? getReconSpawnProfile(bot.ac) : { altM: 14000, spd: 360 };
         bot.model = botSpec.acKey;
-        bot.isReconBot = true;
-        bot.hpMax = bot.ac.hp || 165;
-        bot.hp = bot.hpMax;
-        bot.pos[1] = rp.altM;
-        bot.vel = V.mul(spawnFwd, rp.spd);
+        if (botSpec.isRecon) {
+          const rp = (typeof getReconSpawnProfile === 'function') ? getReconSpawnProfile(bot.ac) : { altM: 14000, spd: 360 };
+          bot.isReconBot = true;
+          bot.hpMax = bot.ac.hp || 165;
+          bot.hp = bot.hpMax;
+          bot.pos[1] = rp.altM;
+          bot.vel = V.mul(spawnFwd, rp.spd);
+        } else if (isHeliSpec) {
+          bot.isHeliBot = true;
+          bot.canDfm = false;
+          bot.canAsm = false;
+          bot.hpMax = bot.ac.hp || 190;
+          bot.hp = bot.hpMax;
+          bot.vel = [0, 0, 0];
+        }
       }
       bot.isMpBot = true;
       bot.mpBotSlot = slotIdx;
+      bot.mpBotRole = (botSpec && botSpec.role) || 'MULTIROLE';
       bot.mpBotTestRole = testRole;
       bot.mpBotCost = botSpec ? botSpec.cost : null;
       bot.mpBotId = `BOT_${sideTeam}_${Date.now().toString(36)}_${slotIdx}`;
@@ -1055,8 +1254,12 @@
     }
     w.mpRules = Object.assign({}, rules);
     w.mpMatch = startMsg.match || null;
+    w.mpConquest = conquestMeta;
     w.mpConquestMapId = conquestMeta ? conquestMeta.mapId : null;
     w.mpConquestIsNaval = isNavalConquest;
+    w.mpSurfaceUnits = [];
+    w.mpInfantrySquads = [];
+    w.surfaceProjectiles = [];
     w.mpCityBuildings = (conquestMeta && conquestMeta.mapId === 'URBAN_CAPITAL') ? buildUrbanSkyscrapers(conquestMeta) : [];
     w.mpMapRevealT = conquestMeta ? 6.5 : 0;
     w.mpAsmState = { active: false, eligible: false, targetPos: null, progress: 0 };
@@ -1091,9 +1294,19 @@
       RED:  { deployed: false, alive: false, hp: 450, hpMax: 450, t: 0, awacsType: (w.mpTeam === 'RED' ? w.mpAwacsType : 'a100'), pos: [0, 8500, -38000], vel: [-185, 0, 0], f: [-1, 0, 0], r: [0, 0, -1], u: [0, 1, 0], orbitAng: Math.PI },
     };
     w.mpDirectOrder = null;
-    w.mpSquadrons = (MP_STATE.room && MP_STATE.room.squadrons && MP_STATE.room.squadrons[w.mpTeam || 'BLUE']) || [];
+    w.mpSquadrons = (startMsg.squadrons && startMsg.squadrons[w.mpTeam || 'BLUE']) || (MP_STATE.room && MP_STATE.room.squadrons && MP_STATE.room.squadrons[w.mpTeam || 'BLUE']) || [];
+    w.mpSquadId = me.squadId || null;
+    w.mpSquadName = me.squadName || null;
+    w.mpIsSquadLeader = !!me.isSquadLeader;
     w.mpAwacsSelSquadIdx = 0;
+    w.mpAwacsPingKind = 'CAP';
     w.mpSquadOrders = {}; // squadId -> { orderKey, text, t }
+    w.mpSquadDirectives = {};
+    w.mpTacticalPings = [];
+    w.mpCmdChatLog = [];
+    w.mpChatOpen = false;
+    w.mpChatText = '';
+    w.mpChatChannelIdx = 0;
     w.mpPings = [];       // [{ callsign, role, kind, text, pos, t }]
     w.mpPingMenuOpen = false;
     // AWACS 지휘관은 출격 시 자동으로 전술 지휘 지도 화면 활성화!
@@ -1155,6 +1368,16 @@
         myAwInit.vel = P.vel.slice();
         myAwInit.alive = true;
       }
+    } else if (me.branch === 'SURFACE' && typeof initSurfacePlayer === 'function') {
+      const awMap = (MP_STATE.room && MP_STATE.room.awacs && MP_STATE.room.awacs.awacsType) || {};
+      const myTeamAw = awMap[me.team] || (me.team === 'RED' ? 'a100' : 'e737');
+      const surfH = Math.atan2(teamFighterFwd[0] || 0, teamFighterFwd[2] || -mySign);
+      initSurfacePlayer(P, me.surfaceClass || 'MBT', myTeamAw, isNavalConquest, teamFighterSpawnPos, surfH);
+      P.hp = me.hp || P.hpMax;
+      P.hpMax = me.hpMax || P.hpMax;
+      P.alive = true;
+      w.mpIsSurface = true;
+      w.mpSurfaceClass = P.surfaceClass;
     } else {
       P.pos = teamFighterSpawnPos.slice();
       P.f = teamFighterFwd.slice();
@@ -1166,9 +1389,19 @@
         P.vel = V.mul(P.f, rp.spd);
         P.thr = rp.thr;
       } else if (P.ac && P.ac.isHeli) {
-        P.vel = V.mul(P.f, 26);
-        P.thr = 0.50;
-        if (typeof initHeliState === 'function') initHeliState(P, true);
+        // 헬기는 항상 지상(헬리패드/활주로 계류장) 또는 해상전 구축함/항모 비행갑판에서 스폰
+        const onDestroyer = isNavalConquest && me.spawnDeck === 'DESTROYER';
+        const deckY = onDestroyer ? 11.5 : (isNavalConquest ? 16 : (typeof terrainH === 'function' ? terrainH(P.pos[0], P.pos[2]) : 0));
+        P.pos[1] = deckY + (P.ac.gearH || 2.8);
+        P.vel = [0, 0, 0];
+        P.onGround = true;
+        P.gear = true;
+        P.thr = 0.25;
+        P._heliSyncBasis = true;
+        if (typeof initHeliState === 'function') initHeliState(P, false);
+        if (onDestroyer && typeof call === 'function') {
+          call(w, `⚓ 아군 구축함 비행갑판(${me.spawnDeckLabel || 'DESTROYER'})에서 헬기 출격!`, '#4de8ff');
+        }
       } else {
         P.vel = (me.vel || V.mul(P.f, 240)).slice();
         P.thr = 0.78;
@@ -1227,17 +1460,31 @@
         for (let i = 0; i < oppBots.length; i++) {
           spawnCapitalConquestBot(w, true, i, oppBots[i]);
         }
-        const allySpawnCap = Math.min(8, allyBots.length);
+        const allySpawnCap = Math.min(20, allyBots.length);
         const allyBaseVel = V.mul(teamFighterFwd, 235);
         for (let i = 0; i < allySpawnCap; i++) {
           const bSpec = allyBots[i];
+          const isHeliAlly = !!(bSpec && (bSpec.isHeli || bSpec.role === 'ATTACK_HELI' || bSpec.role === 'TRANSPORT_HELI'));
           if (typeof mkWingman === 'function' && typeof WINGMAN !== 'undefined') {
             const sl = WINGMAN.slots[i % WINGMAN.slots.length];
             const rowOff = Math.floor(i / 4) * 900;
-            const wPos = V.add(teamFighterSpawnPos, [sl[0] + (i >= 4 ? 320 : 0), sl[2], sl[1] + mySign * rowOff]);
-            const wm = mkWingman(i, wPos, allyBaseVel.slice(), bSpec.acKey || myAcKey);
+            let wPos = V.add(teamFighterSpawnPos, [sl[0] + (i >= 4 ? 320 : 0), sl[2], sl[1] + mySign * rowOff]);
+            let wVel = allyBaseVel.slice();
+            if (isHeliAlly && conquestMeta && conquestMeta.runways && conquestMeta.runways[me.team] && conquestMeta.runways[me.team].helipadPos) {
+              const hp = conquestMeta.runways[me.team].helipadPos;
+              const hx = hp[0] + ((i % 3) - 1) * 75;
+              const hz = hp[2] + (Math.floor(i / 3) % 3) * 75;
+              const gy = typeof terrainH === 'function' ? terrainH(hx, hz) : 0;
+              wPos = [hx, gy + 3.0, hz];
+              wVel = [0, 0, 0];
+            }
+            const wm = mkWingman(i, wPos, wVel, bSpec.acKey || myAcKey);
             wm.callsign = `${me.team}-AI-${i + 1} [${bSpec.name}]`;
             wm.isMpBot = true;
+            wm.mpBotTeam = me.team;
+            wm.mpBotRole = bSpec.role || 'MULTIROLE';
+            wm.isHeliBot = isHeliAlly;
+            if (isHeliAlly) { wm.canDfm = false; wm.canAsm = false; }
             wm.botSlot = bSpec.slot != null ? bSpec.slot : i;
             if (typeof initAirSubsystems === 'function') initAirSubsystems(wm);
             w.wingmen.push(wm);
@@ -1246,7 +1493,7 @@
           }
         }
       } else {
-        const maxBotsPerSide = isConquest ? Math.min(8, Math.floor((rules.maxPlayers || 20) / 2)) : Math.min(4, Math.floor((rules.maxPlayers || 8) / 2));
+        const maxBotsPerSide = isConquest ? Math.min(20, Math.floor((rules.maxPlayers || 42) / 2)) : Math.min(4, Math.floor((rules.maxPlayers || 8) / 2));
         const myTeamCount = spawns.filter((s) => s.team === me.team).length;
         const oppTeamCount = spawns.filter((s) => s.team !== me.team).length;
         const fillEnemies = Math.max(0, maxBotsPerSide - oppTeamCount);
@@ -1258,15 +1505,79 @@
           }
         }
         if (typeof spawnWingmen === 'function' && maxBotsPerSide > myTeamCount) {
-          const allyBotCnt = Math.min(8, maxBotsPerSide - myTeamCount);
+          const allyBotCnt = Math.min(20, maxBotsPerSide - myTeamCount);
           if (allyBotCnt > 0) spawnWingmen(w, true, allyBotCnt, myAcKey);
         }
+      }
+      // 15+5+1 공방전 AI 육군/해군 유닛 스폰 (서버 시드된 conquestMeta.surfaceUnits 우선 사용)
+      if (isConquest && conquestMeta && typeof getSurfaceSpec === 'function') {
+        const awMap = (MP_STATE.room && MP_STATE.room.awacs && MP_STATE.room.awacs.awacsType) || {};
+        const seeded = Array.isArray(conquestMeta.surfaceUnits) && conquestMeta.surfaceUnits.length
+          ? conquestMeta.surfaceUnits
+          : (() => {
+              const out = [];
+              for (const side of ['BLUE', 'RED']) {
+                const sbList = (conquestMeta.teamBudgets && conquestMeta.teamBudgets[side] && conquestMeta.teamBudgets[side].surfaceBots) || [];
+                const signS = side === 'BLUE' ? 1 : -1;
+                sbList.forEach((sb, idx) => {
+                  const spreadX = (idx - (sbList.length - 1) / 2) * (isNavalConquest ? 1800 : 420);
+                  const zBase = isNavalConquest ? signS * 14500 : signS * 4200;
+                  out.push({
+                    id: `SURF_${side}_${sb.slot != null ? sb.slot : idx}`,
+                    team: side,
+                    surfaceClass: sb.surfaceClass || 'MBT',
+                    slot: sb.slot != null ? sb.slot : idx,
+                    pos: [spreadX, 0, zBase],
+                    hp: sb.hpMax || 380,
+                    hpMax: sb.hpMax || 380,
+                    alive: true,
+                  });
+                });
+              }
+              return out;
+            })();
+        seeded.forEach((su, idx) => {
+          const awT = awMap[su.team] || (su.team === 'RED' ? 'a100' : 'e737');
+          const spec = getSurfaceSpec(su.surfaceClass || 'MBT', awT, isNavalConquest);
+          const sx = (su.pos && su.pos[0]) || 0;
+          const sz = (su.pos && su.pos[2]) || (su.team === 'BLUE' ? 4200 : -4200);
+          const sy = isNavalConquest ? 0 : ((typeof terrainH === 'function' ? terrainH(sx, sz) : 0) + 0.35);
+          const h0 = su.team === 'BLUE' ? Math.PI : 0;
+          w.mpSurfaceUnits.push({
+            id: su.id || `SURF_${su.team}_${idx}`,
+            isSurface: true,
+            isSurfaceUnit: true,
+            isNaval: isNavalConquest,
+            team: su.team,
+            side: su.team === me.team ? 0 : 1,
+            slotIdx: su.slot != null ? su.slot : idx,
+            surfaceClass: spec.classKey,
+            awacsType: awT,
+            surfaceSpec: spec,
+            name: `${su.team === me.team ? '아군' : '적'} ${spec.name}`,
+            callsign: `${su.team}-GND-${(su.slot != null ? su.slot : idx) + 1} [${spec.name}]`,
+            pos: [sx, sy, sz],
+            vel: [0, 0, 0],
+            heading: h0,
+            turretYaw: h0,
+            turretPitch: 0.05,
+            surfSpd: 0,
+            surfGunCd: 1.5 + (idx % 3) * 0.6,
+            surfInfantryCd: 4.0,
+            surfRockets: spec.rocketLauncher ? spec.rocketLauncher.maxRockets : 0,
+            surfAmmoIdx: 0,
+            hp: su.hp != null ? su.hp : spec.hp,
+            hpMax: su.hpMax != null ? su.hpMax : spec.hp,
+            alive: su.alive !== false,
+            radius: isNavalConquest ? 34 : 7.5,
+          });
+        });
       }
     }
     // AI끼리도 4기 1편대 자동 편성 (테스트 환경·솔로 AWACS 지휘 테스트 시에도 즉시 편대 명령 가능!)
     if (!Array.isArray(w.mpSquadrons) || w.mpSquadrons.length === 0) {
       const myTeamCode = w.mpTeam || 'BLUE';
-      const sqNames = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA'];
+      const sqNames = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO'];
       const aiList = (w.wingmen || []).filter((wm) => wm && wm.alive);
       const built = [];
       for (let i = 0; i < aiList.length; i += 4) {
@@ -1406,6 +1717,7 @@
         const W = getActiveWorld();
         if (!W || !W.isMultiplayer) return;
         W.mpMatch = msg.match || W.mpMatch;
+        if (W.mpMatch && W.mpMatch.conquest) W.mpConquest = W.mpMatch.conquest;
         W.mpPeerList = msg.peers || [];
         if (W.mpMode === 'CAPITAL_CONQUEST' && W.mpMatch && W.mpMatch.conquest) {
           syncCapitalConquestDefenses(W, W.mpMatch.conquest);
@@ -1424,6 +1736,9 @@
             W.mpDeaths = p.deaths || 0;
             W.mpA2aStreak = p.a2aStreak || 0;
             W.mpNukeReady = !!p.nukeReady;
+            if (p.squadId) W.mpSquadId = p.squadId;
+            if (p.squadName) W.mpSquadName = p.squadName;
+            if (p.isSquadLeader != null) W.mpIsSquadLeader = !!p.isSquadLeader;
             MP_STATE.a2aStreak = W.mpA2aStreak;
             MP_STATE.nukeReady = W.mpNukeReady;
             if (p.pendingAircraft) MP_STATE.pendingRespawnAc = p.pendingAircraft;
@@ -1460,6 +1775,11 @@
             alive: !!p.alive,
             rg: p.rg || null,
             lockTargetId: p.lockTargetId || null,
+            turretYaw: p.turretYaw != null ? p.turretYaw : null,
+            turretPitch: p.turretPitch != null ? p.turretPitch : null,
+            ammoIdx: p.ammoIdx || 0,
+            branch: p.branch || 'AIR',
+            surfaceClass: p.surfaceClass || null,
             rxT: now,
           });
           let rec = W.mpPeers && W.mpPeers.get(p.id);
@@ -1481,7 +1801,12 @@
             rec.ent.ewJamming = !!p.ewJamming;
             rec.ent.ravenCoreDetached = !!p.ravenCoreDetached;
             rec.ent.dfmTargetId = p.dfmTargetId || null;
-            if (p.aircraft && rec.ent.acKey !== p.aircraft && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[p.aircraft]) {
+            if (p.branch === 'SURFACE') {
+              rec.ent.isSurface = true;
+              if (p.turretYaw != null) rec.ent.turretYaw = p.turretYaw;
+              if (p.turretPitch != null) rec.ent.turretPitch = p.turretPitch;
+            }
+            if (!rec.ent.isSurface && p.aircraft && rec.ent.acKey !== p.aircraft && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[p.aircraft]) {
               rec.ent.ac = AIRCRAFT[p.aircraft];
               rec.ent.acKey = p.aircraft;
               rec.ent.model = p.aircraft;
@@ -1822,6 +2147,94 @@
         break;
       }
 
+      case 'awacs:ping': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.team && msg.team !== W.mpTeam) break;
+        if (!Array.isArray(W.mpTacticalPings)) W.mpTacticalPings = [];
+        const pingObj = msg.ping || msg;
+        const idx = W.mpTacticalPings.findIndex((p) => p.kind === pingObj.kind);
+        if (idx >= 0) W.mpTacticalPings[idx] = pingObj;
+        else W.mpTacticalPings.push(pingObj);
+        if (W.mpTacticalPings.length > 4) W.mpTacticalPings.shift();
+        if (typeof beep === 'function') beep(920, 0.06, 0.04);
+        if (typeof call === 'function') call(W, `📡 AWACS 전술 핑 [${pingObj.label || pingObj.kind}]`, '#58e8ff');
+        if (typeof window.msg === 'function') window.msg(W, `📡 AWACS 전술 핑 [${pingObj.label || pingObj.kind}] 지정 — 해당 역할군 AI 편대 즉시 출동!`, 3.4);
+        break;
+      }
+
+      case 'cmd:chat': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.team && msg.team !== W.mpTeam) break;
+        if (!Array.isArray(W.mpCmdChatLog)) W.mpCmdChatLog = [];
+        W.mpCmdChatLog.push({
+          id: msg.id || String(Date.now()),
+          senderRole: msg.senderRole || 'COMMAND',
+          senderCallsign: msg.senderCallsign || 'CMD',
+          scope: msg.scope || 'TEAM',
+          squadId: msg.squadId || null,
+          squadName: msg.squadName || '전체 아군',
+          text: msg.text || '',
+          intent: msg.intent || 'GENERAL',
+          ts: Date.now(),
+        });
+        if (W.mpCmdChatLog.length > 18) W.mpCmdChatLog.shift();
+        if (!W.mpSquadDirectives) W.mpSquadDirectives = {};
+        const dirKey = msg.scope === 'SQUAD' && msg.squadId ? msg.squadId : 'ALL';
+        if (msg.intent && msg.intent !== 'GENERAL') {
+          W.mpSquadDirectives[dirKey] = {
+            intent: msg.intent,
+            text: msg.text || '',
+            from: msg.senderCallsign || 'CMD',
+            expiresAt: Date.now() + 45000,
+          };
+        }
+        if (typeof beep === 'function') beep(840, 0.05, 0.035);
+        const prefix = msg.senderRole === 'AWACS'
+          ? (msg.scope === 'SQUAD' ? `[AWACS → ${msg.squadName || msg.squadId}]` : '[AWACS → 전체 아군]')
+          : `[편대장 ${msg.senderCallsign} → ${msg.squadName || '내 편대'}]`;
+        if (typeof call === 'function') call(W, `💬 ${prefix} ${msg.text}`, msg.senderRole === 'AWACS' ? '#58e8ff' : '#7dff8a');
+        break;
+      }
+
+      case 'conquest:tanker_down': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.match) W.mpMatch = msg.match;
+        if (W.mpMatch && W.mpMatch.conquest) syncCapitalConquestDefenses(W, W.mpMatch.conquest);
+        if (msg.pos && W.fx) W.fx.push({ type: 'boom', pos: msg.pos.slice(), t: 2.4, big: true });
+        if (msg.shooterId === MP_STATE.peerId) {
+          W.hitSeq = (W.hitSeq || 0) + 1;
+          W.hitInfo = { t: W.t, kill: true, crit: true };
+        }
+        const isEnemyDown = msg.targetTeam !== W.mpTeam;
+        if (typeof call === 'function') {
+          call(W, `💥 ${msg.targetTeam} 공중급유기 격추! (${msg.respawnSec || 150}초 공중급유 마비${isEnemyDown ? ' · +400 PT' : ''})`, isEnemyDown ? '#ffea55' : '#ff4b5c');
+        }
+        if (typeof window.msg === 'function') {
+          window.msg(W, `💥 ${msg.shooterCallsign || '전투기'}가 ${msg.targetTeam} 공중급유기를 격추했습니다! (${msg.respawnSec || 150}초 급유 중단 및 활주로 복구 지연)`, 4.5);
+        }
+        break;
+      }
+
+      case 'conquest:event_updated': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.match) W.mpMatch = msg.match;
+        if (W.mpMatch && W.mpMatch.conquest) syncCapitalConquestDefenses(W, W.mpMatch.conquest);
+        if (msg.shooterId === MP_STATE.peerId) {
+          W.hitSeq = (W.hitSeq || 0) + 1;
+          W.hitInfo = { t: W.t, kill: !!msg.destroyed, crit: !!msg.completed };
+          if (msg.completed && typeof call === 'function') {
+            call(W, `🏆 돌발 전장 이벤트 완료! +${msg.rewardPts || 400} PT`, '#ffea55');
+          } else if (msg.destroyed && typeof call === 'function') {
+            call(W, `🎯 이벤트 목표 격파! (+120 PT)`, '#7dff8a');
+          }
+        }
+        break;
+      }
+
       case 'conquest:base_damaged': {
         const W = getActiveWorld();
         if (!W || !W.isMultiplayer) return;
@@ -2105,6 +2518,108 @@
             }
           }
         }
+        if (Array.isArray(msg.surfaceUnits) && Array.isArray(W.mpSurfaceUnits)) {
+          for (const su of msg.surfaceUnits) {
+            const lu = W.mpSurfaceUnits.find((u) => u && u.id === su.id);
+            if (lu && Array.isArray(su.pos)) {
+              lu.pos[0] += (su.pos[0] - lu.pos[0]) * 0.5;
+              lu.pos[1] = su.pos[1];
+              lu.pos[2] += (su.pos[2] - lu.pos[2]) * 0.5;
+              if (su.heading != null) lu.heading = su.heading;
+              if (su.turretYaw != null) lu.turretYaw = su.turretYaw;
+              if (su.turretPitch != null) lu.turretPitch = su.turretPitch;
+              if (su.hp != null) lu.hp = su.hp;
+              lu.alive = !!su.alive;
+            }
+          }
+        }
+        if (Array.isArray(msg.infantrySquads)) {
+          if (!Array.isArray(W.mpInfantrySquads)) W.mpInfantrySquads = [];
+          for (const si of msg.infantrySquads) {
+            let li = W.mpInfantrySquads.find((q) => q && q.id === si.id);
+            if (!li && si.alive) {
+              const rRole = si.role || si.kind || 'MANPADS';
+              W.mpInfantrySquads.push({
+                id: si.id,
+                role: rRole,
+                kind: rRole,
+                team: si.team || 'BLUE',
+                side: si.team === W.mpTeam ? 0 : 1,
+                pos: Array.isArray(si.pos) ? si.pos.slice() : [0, 0, 0],
+                hp: si.hp || 75,
+                hpMax: si.hpMax || 75,
+                alive: true,
+                expiresT: (W.t || 0) + 150,
+                fireCd: 1.5,
+                ammo: 4,
+                recoillessAmmo: 6,
+                javelinAmmo: 3,
+                rangeHeliM: 4600,
+                rangeJetM: 3600,
+                rangeRecoillessM: 950,
+                rangeJavelinM: 2600,
+              });
+            } else if (li) {
+              if (Array.isArray(si.pos)) li.pos = si.pos.slice();
+              if (si.hp != null) li.hp = si.hp;
+              li.alive = !!si.alive;
+            }
+          }
+        }
+        break;
+      }
+
+      case 'surface:infantry_deployed': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.peerId !== MP_STATE.peerId && Array.isArray(msg.squads)) {
+          if (!Array.isArray(W.mpInfantrySquads)) W.mpInfantrySquads = [];
+          for (const sq of msg.squads) {
+            if (W.mpInfantrySquads.some((q) => q.id === sq.id)) continue;
+            const gy = typeof terrainH === 'function' ? terrainH(sq.pos[0], sq.pos[2]) : 0;
+            const rRole = sq.role || sq.kind || 'MANPADS';
+            W.mpInfantrySquads.push({
+              id: sq.id,
+              role: rRole,
+              kind: rRole,
+              team: msg.team || 'BLUE',
+              side: msg.team === W.mpTeam ? 0 : 1,
+              pos: [sq.pos[0], gy + 1.2, sq.pos[2]],
+              hp: sq.hp || 75,
+              hpMax: sq.hpMax || 75,
+              alive: true,
+              expiresT: (W.t || 0) + 180,
+              fireCd: 1.5,
+              ammo: 4,
+              recoillessAmmo: 6,
+              javelinAmmo: 3,
+              rangeHeliM: 4600,
+              rangeJetM: 3600,
+              rangeRecoillessM: 950,
+              rangeJavelinM: 2600,
+            });
+          }
+        }
+        if (msg.team === W.mpTeam && typeof call === 'function') {
+          call(W, `🪖 [${msg.callsign || 'APC'}] 보병 분대(MANPADS · 대전차반) 하차 완료!`, '#7dff8a');
+        }
+        break;
+      }
+
+      case 'surface:damaged': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer || !Array.isArray(W.mpSurfaceUnits)) return;
+        const lu = W.mpSurfaceUnits.find((u) => u && u.id === msg.unitId);
+        if (lu) {
+          lu.hp = msg.hp != null ? msg.hp : lu.hp;
+          lu.alive = msg.alive !== false;
+          if (!lu.alive && W.fx) {
+            W.fx.push({ type: 'boom', pos: lu.pos.slice(), t: 0, dur: 1.8, r0: 4, r1: lu.isNaval ? 46 : 18 });
+            if (typeof call === 'function') {
+              call(W, `💥 ${lu.name || lu.surfaceClass} 격파! (${msg.attackerCallsign || 'ALLY'})`, lu.side === 1 ? '#ffd24a' : '#ff5555');
+            }
+          }
+        }
         break;
       }
 
@@ -2189,6 +2704,21 @@
             MP_STATE.pendingRespawnCustomLoadout = nextCustom;
           }
           const P = W.player;
+          if (msg.branch === 'SURFACE' && typeof initSurfacePlayer === 'function') {
+            const awMap = (MP_STATE.room && MP_STATE.room.awacs && MP_STATE.room.awacs.awacsType) || {};
+            const myTeamAw = awMap[W.mpTeam || 'BLUE'] || (W.mpTeam === 'RED' ? 'a100' : 'e737');
+            const f0 = V.norm(msg.fwd || [0, 0, -1]);
+            const surfH = Math.atan2(f0[0] || 0, f0[2] || -1);
+            initSurfacePlayer(P, msg.surfaceClass || W.mpSurfaceClass || 'MBT', myTeamAw, !!W.mpConquestIsNaval, msg.pos || [0, 0, 4200], surfH);
+            P.hpMax = msg.hpMax || P.hpMax;
+            P.hp = msg.hp || P.hpMax;
+            P.alive = true;
+            W.mpRespawnT = 0;
+            W.mpHoldRespawn = false;
+            W.over = null;
+            if (typeof call === 'function') call(W, `🛡 재출격 — ${(P.surfaceSpec && P.surfaceSpec.name) || P.surfaceClass}`, '#7dff8a');
+            break;
+          }
           P.alive = true;
           P.ravenCoreDetached = false;
           P.ravenCoreDetachT = 0;
@@ -2206,10 +2736,19 @@
             P.vel = V.mul(P.f, rp.spd);
             P.thr = rp.thr;
           } else if (!W.mpIsAwacs && P.ac && P.ac.isHeli) {
-            P.vel = V.mul(P.f, 26);
-            P.thr = 0.50;
+            // 헬기는 재출격 시에도 항상 지상(헬리패드/활주로 계류장) 또는 해상전 구축함/항모 비행갑판에서 스폰
+            const onDestroyer = !!W.mpConquestIsNaval && msg.spawnDeck === 'DESTROYER';
+            const deckY = onDestroyer ? 11.5 : (W.mpConquestIsNaval ? 16 : (typeof terrainH === 'function' ? terrainH(P.pos[0], P.pos[2]) : 0));
+            P.pos[1] = deckY + (P.ac.gearH || 2.8);
+            P.vel = [0, 0, 0];
+            P.onGround = true;
+            P.gear = true;
+            P.thr = 0.25;
             P._heliSyncBasis = true;
-            if (typeof initHeliState === 'function') initHeliState(P, true);
+            if (typeof initHeliState === 'function') initHeliState(P, false);
+            if (onDestroyer && typeof call === 'function') {
+              call(W, `⚓ 아군 구축함 비행갑판(${msg.spawnDeckLabel || 'DESTROYER'})에서 재출격!`, '#4de8ff');
+            }
           } else {
             P.vel = (msg.vel || V.mul(P.f, 240)).slice();
             P.thr = 0.78;
@@ -2225,7 +2764,7 @@
         } else if (W.mpPeers && W.mpPeers.has(msg.peerId)) {
           const rec = W.mpPeers.get(msg.peerId);
           if (rec && rec.ent) {
-            if (msg.aircraft && rec.ent.acKey !== msg.aircraft && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[msg.aircraft]) {
+            if (!rec.ent.isSurface && msg.aircraft && rec.ent.acKey !== msg.aircraft && typeof AIRCRAFT !== 'undefined' && AIRCRAFT[msg.aircraft]) {
               rec.ent.ac = AIRCRAFT[msg.aircraft];
               rec.ent.acKey = msg.aircraft;
               rec.ent.model = msg.aircraft;
@@ -2237,6 +2776,9 @@
             rec.ent.pos = (msg.pos || rec.ent.pos).slice();
             rec.ent.vel = (msg.vel || rec.ent.vel).slice();
             rec.ent.f = V.norm(msg.fwd || rec.ent.f);
+            if (rec.ent.isSurface) {
+              rec.ent.heading = Math.atan2(rec.ent.f[0] || 0, rec.ent.f[2] || -1);
+            }
           }
         }
         break;
@@ -2323,6 +2865,11 @@
         ent.rg = snap.rg;
         ent.ab = snap.ab;
         ent.ewMode = snap.ewMode || 'ESM';
+        if (ent.isSurface) {
+          ent.heading = Math.atan2(ent.f[0] || 0, ent.f[2] || -1);
+          if (snap.turretYaw != null) ent.turretYaw = snap.turretYaw;
+          if (snap.turretPitch != null) ent.turretPitch = snap.turretPitch;
+        }
         // PvP 전자전(EW) 동기화: 적 유저가 SPOT/BARRAGE 재밍 시 우리 레이더에 실제 노이즈·RPVGO 적용
         if (rec.hostile && W.player && W.player.alive && (snap.ewMode === 'SPOT' || snap.ewMode === 'BARRAGE')) {
           const relJ = V.sub(W.player.pos, ent.pos);
@@ -2374,7 +2921,7 @@
             aimDir: P.rg.aimDir ? P.rg.aimDir.slice() : P.f.slice(),
           };
         }
-        const dfmPeerId = (W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt && W.mpDfmState.tgt.peerId) ? W.mpDfmState.tgt.peerId : null;
+        const dfmPeerId = (!P.isSurface && W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt && W.mpDfmState.tgt.peerId) ? W.mpDfmState.tgt.peerId : null;
         sendWs({
           type: 'state:update',
           pos: P.pos.map((n) => +n.toFixed(1)),
@@ -2384,9 +2931,9 @@
           spd: Math.round(V.len(P.vel)),
           ab: !!P.ab,
           lockTargetId,
-          asmActive: !!(W.mpAsmState && W.mpAsmState.active),
-          asmSilent: !!(W.mpAsmState && W.mpAsmState.active && W.mpAsmState.silent),
-          asmGates: (W.mpAsmState && W.mpAsmState.active) ? (W.mpAsmState.gatesPassed || 1) : 0,
+          asmActive: !P.isSurface && !!(W.mpAsmState && W.mpAsmState.active),
+          asmSilent: !P.isSurface && !!(W.mpAsmState && W.mpAsmState.active && W.mpAsmState.silent),
+          asmGates: (!P.isSurface && W.mpAsmState && W.mpAsmState.active) ? (W.mpAsmState.gatesPassed || 1) : 0,
           ewJamming: !!(P.jamT > 0 || P.ewMode === 'SPOT' || P.ewMode === 'BARRAGE'),
           ewMode: P.ewMode || 'ESM',
           chaffSeq: P._mpChaffSeq || (P.st ? (1000 - (P.st.cm || 0)) : 0),
@@ -2395,6 +2942,9 @@
             : null,
           dfmTargetId: dfmPeerId,
           rg: rgPayload,
+          turretYaw: P.isSurface ? +(P.turretYaw || 0).toFixed(3) : undefined,
+          turretPitch: P.isSurface ? +(P.turretPitch || 0).toFixed(3) : undefined,
+          ammoIdx: P.isSurface ? (P.surfAmmoIdx || 0) : undefined,
         });
       }
     }
@@ -2440,7 +2990,7 @@
     const isHostNow = !!(MP_STATE.room && MP_STATE.room.hostId === MP_STATE.peerId);
     if (isHostNow && now - (MP_STATE._lastHostWorldSyncT || 0) >= 125) {
       MP_STATE._lastHostWorldSyncT = now;
-      const bots = (W.escorts || []).filter((e) => e.isMpBot).slice(0, 16).map((b) => ({
+      const bots = (W.escorts || []).filter((e) => e.isMpBot).slice(0, 40).map((b) => ({
         slot: b.mpBotSlot,
         team: b.mpBotTeam,
         pos: b.pos.map((n) => Math.round(n)),
@@ -2460,7 +3010,29 @@
         BLUE: { deployed: !!W.mpAwacs.BLUE.deployed, alive: !!W.mpAwacs.BLUE.alive, phase: W.mpAwacs.BLUE.phase || 'STANDOFF', t: +(W.mpAwacs.BLUE.t || 0).toFixed(1), pos: W.mpAwacs.BLUE.pos.map((n) => Math.round(n)), fwd: (W.mpAwacs.BLUE.f || [1, 0, 0]).map((n) => +n.toFixed(3)) },
         RED:  { deployed: !!W.mpAwacs.RED.deployed,  alive: !!W.mpAwacs.RED.alive,  phase: W.mpAwacs.RED.phase || 'STANDOFF',  t: +(W.mpAwacs.RED.t || 0).toFixed(1),  pos: W.mpAwacs.RED.pos.map((n) => Math.round(n)),  fwd: (W.mpAwacs.RED.f || [-1, 0, 0]).map((n) => +n.toFixed(3)) },
       } : null;
-      sendWs({ type: 'host:world_sync', bots, tanker: tk, awacs: awSnap });
+      const surfUnits = Array.isArray(W.mpSurfaceUnits) ? W.mpSurfaceUnits.slice(0, 16).map((u) => ({
+        id: u.id,
+        team: u.team,
+        surfaceClass: u.surfaceClass,
+        pos: u.pos.map((n) => Math.round(n)),
+        heading: +(u.heading || 0).toFixed(3),
+        turretYaw: +(u.turretYaw || 0).toFixed(3),
+        turretPitch: +(u.turretPitch || 0).toFixed(3),
+        hp: Math.round(u.hp || 0),
+        hpMax: Math.round(u.hpMax || 100),
+        alive: !!u.alive,
+      })) : [];
+      const infSquads = Array.isArray(W.mpInfantrySquads) ? W.mpInfantrySquads.slice(0, 20).map((q) => ({
+        id: q.id,
+        role: q.role || q.kind || 'MANPADS',
+        kind: q.role || q.kind || 'MANPADS',
+        team: q.team,
+        pos: q.pos.map((n) => Math.round(n)),
+        hp: Math.round(q.hp || 0),
+        hpMax: Math.round(q.hpMax || 75),
+        alive: !!q.alive,
+      })) : [];
+      sendWs({ type: 'host:world_sync', bots, tanker: tk, awacs: awSnap, surfaceUnits: surfUnits, infantrySquads: infSquads });
     }
   }
 
@@ -2504,17 +3076,19 @@
           if (typeof msg === 'function') msg(W, `공중급유기(${tk.name})가 아군 후방 공역(고도 4.2km)에 재진입했습니다.`, 3.5);
         }
       } else {
-        tk.orbitAng = (tk.orbitAng || 0) + (tk.spd / tk.orbitR) * dt;
-        const c = tk.orbitCenter;
-        const nx = c[0] + Math.cos(tk.orbitAng) * tk.orbitR;
-        const nz = c[2] + Math.sin(tk.orbitAng) * tk.orbitR;
-        const vx = -Math.sin(tk.orbitAng) * tk.spd;
-        const vz = Math.cos(tk.orbitAng) * tk.spd;
-        tk.pos = [nx, c[1], nz];
-        tk.vel = [vx, 0, vz];
-        tk.f = V.norm(tk.vel);
-        tk.r = V.norm(V.cross([0, 1, 0], tk.f)) || [1, 0, 0];
-        tk.u = V.cross(tk.f, tk.r);
+        if (!tk._serverDriven) {
+          tk.orbitAng = (tk.orbitAng || 0) + (tk.spd / tk.orbitR) * dt;
+          const c = tk.orbitCenter;
+          const nx = c[0] + Math.cos(tk.orbitAng) * tk.orbitR;
+          const nz = c[2] + Math.sin(tk.orbitAng) * tk.orbitR;
+          const vx = -Math.sin(tk.orbitAng) * tk.spd;
+          const vz = Math.cos(tk.orbitAng) * tk.spd;
+          tk.pos = [nx, c[1], nz];
+          tk.vel = [vx, 0, vz];
+          tk.f = V.norm(tk.vel);
+          tk.r = V.norm(V.cross([0, 1, 0], tk.f)) || [1, 0, 0];
+          tk.u = V.cross(tk.f, tk.r);
+        }
 
         if (P && P.alive && !P.onGround) {
           const dCore = V.dist(P.pos, tk.pos);
@@ -3037,16 +3611,62 @@
     if (MP_STATE.connected) sendWs(payload);
   }
 
-  function sendMapWaypointPingLocal(wx, wz) {
+  function sendAwacsPingLocal(kind, pos, label) {
     const W = getActiveWorld();
-    if (!W || !W.isMultiplayer) return;
+    if (!W || !W.isMultiplayer || !W.mpIsAwacs) return false;
+    const validKind = ['CAP', 'SEAD', 'CAS', 'HELI_SUPPORT', 'RUNWAY_REPAIR', 'EVENT'].includes(kind) ? kind : 'CAP';
     const payload = {
-      type: 'mp:ping',
-      kind: 'AWACS_WP',
-      text: `📍 AWACS 지정 웨이포인트 (${Math.round(wx / 1000)}km, ${Math.round(wz / 1000)}km)`,
-      pos: [Math.round(wx), 2500, Math.round(wz)],
+      type: 'awacs:ping',
+      kind: validKind,
+      pos: Array.isArray(pos) ? pos.map((n) => Math.round(n)) : [0, 1500, 0],
+      label: label || undefined,
     };
     if (MP_STATE.connected) sendWs(payload);
+    return true;
+  }
+
+  function sendMapWaypointPingLocal(wx, wz) {
+    const W = getActiveWorld();
+    if (!W || !W.isMultiplayer || !W.mpIsAwacs) return;
+    const kind = W.mpAwacsPingKind || 'CAP';
+    sendAwacsPingLocal(kind, [Math.round(wx), 1500, Math.round(wz)]);
+  }
+
+  function getCmdChatChannelsLocal(W) {
+    if (!W || !W.isMultiplayer) return [];
+    if (W.mpIsAwacs) {
+      const list = [{ scope: 'TEAM', squadId: null, squadName: '전체 아군', label: 'AWACS → 전체 아군' }];
+      const squads = Array.isArray(W.mpSquadrons) ? W.mpSquadrons : [];
+      for (const sq of squads) {
+        list.push({ scope: 'SQUAD', squadId: sq.id, squadName: sq.name, label: `AWACS → ${sq.name} 편대` });
+      }
+      return list;
+    }
+    if (W.mpIsSquadLeader) {
+      const sqName = W.mpSquadName || '내 편대';
+      return [{ scope: 'SQUAD', squadId: W.mpSquadId || 'MY_SQUAD', squadName: sqName, label: `편대장 → ${sqName} 편대` }];
+    }
+    return [];
+  }
+
+  function submitInGameCmdChatLocal(W) {
+    if (!W || !W.isMultiplayer) return false;
+    const txt = String(W.mpChatText || '').trim();
+    if (!txt) return false;
+    const chans = getCmdChatChannelsLocal(W);
+    if (!chans.length) return false;
+    const ch = chans[clamp(W.mpChatChannelIdx || 0, 0, chans.length - 1)];
+    if (!ch) return false;
+    if (MP_STATE.connected) {
+      sendWs({
+        type: 'cmd:chat',
+        scope: ch.scope,
+        squadId: ch.squadId,
+        squadName: ch.squadName,
+        text: txt.slice(0, 140),
+      });
+    }
+    return true;
   }
 
   // =========================================================================
@@ -3687,6 +4307,7 @@
             hvtCd: 18,
             resupCd: 55,
             dlCd: 34,
+            pingCd: 24,
             score: 0,
             resupplied: 0,
             esmSec: 0,
@@ -3705,6 +4326,30 @@
         st.hvtCd -= dt;
         st.resupCd -= dt;
         st.dlCd -= dt;
+        st.pingCd = (st.pingCd != null ? st.pingCd : 24) - dt;
+
+        if (st.pingCd <= 0 && W.mpMatch && W.mpMatch.conquest) {
+          st.pingCd = 28;
+          const cqNow = W.mpMatch.conquest;
+          const myRw = cqNow.runways && cqNow.runways[tm];
+          let pKind = 'CAP';
+          let pPos = [0, 2000, 0];
+          if (myRw && myRw.disabledT > 0 && myRw.pos) {
+            pKind = 'RUNWAY_REPAIR';
+            pPos = myRw.pos.slice();
+          } else if (cqNow.dynamicEvent && cqNow.dynamicEvent.pos) {
+            pKind = 'EVENT';
+            pPos = cqNow.dynamicEvent.pos.slice();
+          } else if (cqNow.radarSite && cqNow.radarSite.owner !== tm && cqNow.radarSite.pos) {
+            pKind = 'SEAD';
+            pPos = cqNow.radarSite.pos.slice();
+          }
+          if (tm === (W.mpTeam || 'BLUE')) {
+            if (!Array.isArray(W.mpTacticalPings)) W.mpTacticalPings = [];
+            W.mpTacticalPings = W.mpTacticalPings.filter((p) => p.kind !== pKind);
+            W.mpTacticalPings.push({ id: `AI_AW_${Date.now()}`, kind: pKind, pos: pPos, label: pKind, by: `${tm}-AI-AWACS`, expiresAt: Date.now() + 30000 });
+          }
+        }
 
         if (st.hvtCd <= 0) {
           st.hvtCd = 52;
@@ -4359,6 +5004,41 @@
         weapon: String(weapon || 'ORDNANCE').slice(0, 40),
       });
     },
+    sendTankerHit(targetTeam, dmg, weapon) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !targetTeam) return;
+      MP_STATE.eventSeq++;
+      sendWs({
+        type: 'mp:tanker_hit',
+        eventId: `${MP_STATE.peerId}_tk_${MP_STATE.eventSeq}`,
+        targetTeam,
+        dmg: Math.round(dmg || 0),
+        weapon: String(weapon || 'MISSILE').slice(0, 40),
+      });
+    },
+    sendEventHit(unitId, dmg, weapon) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !unitId) return;
+      MP_STATE.eventSeq++;
+      sendWs({
+        type: 'mp:event_hit',
+        eventId: `${MP_STATE.peerId}_ev_${MP_STATE.eventSeq}`,
+        unitId,
+        dmg: Math.round(dmg || 0),
+        weapon: String(weapon || 'ORDNANCE').slice(0, 40),
+      });
+    },
+    sendAwacsPing: sendAwacsPingLocal,
+    sendCmdChat(scope, squadId, squadName, text) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !text) return;
+      sendWs({
+        type: 'cmd:chat',
+        scope: scope || 'TEAM',
+        squadId: squadId || null,
+        squadName: squadName || null,
+        text: String(text).slice(0, 140),
+      });
+    },
+    getCmdChatChannels: getCmdChatChannelsLocal,
+    submitInGameCmdChat: submitInGameCmdChatLocal,
     sendHeliRunwayRepair(pos) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;
       sendWs({ type: 'heli:runway_repair', pos: Array.isArray(pos) ? pos.slice(0, 3) : null });
@@ -4376,6 +5056,21 @@
     sendHeliLaserMark(payload) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;
       sendWs(Object.assign({ type: 'heli:laser_mark' }, payload || {}));
+    },
+    sendDeployInfantry(pos) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return;
+      sendWs({ type: 'surface:deploy_infantry', pos: Array.isArray(pos) ? pos.slice(0, 3) : null });
+    },
+    sendSurfaceHit(unitId, dmg, weapon) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !unitId) return;
+      MP_STATE.eventSeq++;
+      sendWs({
+        type: 'surface:hit',
+        eventId: `${MP_STATE.peerId}_sf_${MP_STATE.eventSeq}`,
+        unitId: String(unitId),
+        dmg: Math.round(dmg || 0),
+        weapon: String(weapon || 'ORDNANCE').slice(0, 40),
+      });
     },
     sendAiDamage(dmg, weapon, attackerCallsign, attackerTeam) {
       if (!MP_STATE.inMatch || !MP_STATE.connected) return;

@@ -1710,6 +1710,52 @@ window.addEventListener('keydown', (e) => {
   if (typeof isBattlePassModalOpen === 'function' && isBattlePassModalOpen()) return;
   if (typeof BGM !== 'undefined') BGM.unlockFromUserGesture();
   if (e.code === 'KeyR' && (e.ctrlKey || e.metaKey || e.shiftKey)) e.preventDefault();
+  // 멀티플레이 인게임 Enter/Tab 자연어 전술 지령 채팅 (AWACS: 전체/각 편대, 편대장: 내 편대 전용)
+  if (W && W.isMultiplayer && !briefing && typeof window.MP_NET !== 'undefined') {
+    if (W.mpChatOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code === 'Escape') {
+        W.mpChatOpen = false;
+        W.mpChatText = '';
+        return;
+      }
+      if (e.code === 'Tab') {
+        const chans = (typeof window.MP_NET.getCmdChatChannels === 'function') ? window.MP_NET.getCmdChatChannels(W) : [];
+        if (chans.length > 0) W.mpChatChannelIdx = ((W.mpChatChannelIdx || 0) + 1) % chans.length;
+        return;
+      }
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+        if (typeof window.MP_NET.submitInGameCmdChat === 'function') {
+          window.MP_NET.submitInGameCmdChat(W);
+        }
+        W.mpChatOpen = false;
+        W.mpChatText = '';
+        return;
+      }
+      if (e.code === 'Backspace') {
+        W.mpChatText = String(W.mpChatText || '').slice(0, -1);
+        return;
+      }
+      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const cur = String(W.mpChatText || '');
+        if (cur.length < 140) W.mpChatText = cur + e.key;
+      }
+      return;
+    }
+    if (!e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.altKey) {
+      e.preventDefault();
+      if (W.mpIsAwacs || W.mpIsSquadLeader) {
+        W.mpChatOpen = true;
+        W.mpChatText = '';
+        if (typeof W.mpChatChannelIdx !== 'number') W.mpChatChannelIdx = 0;
+        for (const k in keys) keys[k] = false;
+      } else if (typeof msg === 'function') {
+        msg(W, '전술 지령 채팅(Enter/Tab)은 AWACS 또는 편대장만 사용할 수 있습니다.', 2.2);
+      }
+      return;
+    }
+  }
   if (e.code === 'AltLeft' || e.code === 'AltRight' || ['Space', 'Tab', 'CapsLock', 'ControlLeft', 'ControlRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F7', 'F8', 'F9'].includes(e.code)) e.preventDefault();
   if (e.code === 'Tab' && W && W.isMultiplayer && !briefing && typeof window.MP_NET !== 'undefined') {
     window.MP_NET.toggleScoreboard(true);
@@ -1760,6 +1806,39 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.repeat) return;
   keys[e.code] = true;
+
+  // 멀티플레이 육·해군(기갑/함정) 전용 조작 단축키 (1~3 탄종, R 표적 락온, G APC 보병하차, V 조준경)
+  if (!briefing && !story.active && W && W.player && W.player.isSurface && W.player.alive) {
+    const SP = W.player;
+    const spec = SP.surfaceSpec;
+    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
+      const idx = parseInt(e.code.slice(-1), 10) - 1;
+      const types = (spec && spec.rocketLauncher && spec.rocketLauncher.ammoTypes)
+        || (spec && spec.ammoModes)
+        || null;
+      if (types && types[idx]) {
+        SP.surfAmmoIdx = idx;
+        if (typeof call === 'function') call(W, `탄종 전환: [${idx + 1}] ${types[idx].label || types[idx].id}`, '#ffd24a');
+        if (typeof beep === 'function') beep(780, 0.04, 0.03);
+      }
+      return;
+    }
+    if (e.code === 'KeyR') {
+      if (typeof acquireSurfaceTarget === 'function') acquireSurfaceTarget(W, SP, true);
+      if (typeof beep === 'function') beep(880, 0.05, 0.03);
+      return;
+    }
+    if (e.code === 'KeyG') {
+      if (!SP.isNaval && SP.surfaceClass === 'APC' && typeof deployApcInfantrySquad === 'function') {
+        deployApcInfantrySquad(W, SP);
+      }
+      return;
+    }
+    if (e.code === 'KeyV') {
+      SP.surfZoom = !SP.surfZoom;
+      return;
+    }
+  }
 
   if (typeof REPLAY_UI !== 'undefined' && (REPLAY_UI.active || REPLAY_UI.archiveOpen)) {
     if (typeof handleReplayStudioKey === 'function' && handleReplayStudioKey(e.code)) return;
@@ -2384,6 +2463,14 @@ canvas.addEventListener('mousemove', (e) => {
     }
     return;
   }
+  if (W && W.player && W.player.isSurface && W.player.alive && !view.map) {
+    const sens = W.player.surfZoom ? 0.0012 : 0.0026;
+    if (Math.abs(e.movementX) > 0 || Math.abs(e.movementY) > 0) {
+      inp.turretYawDelta = (inp.turretYawDelta || 0) + e.movementX * sens;
+      inp.turretPitchDelta = (inp.turretPitchDelta || 0) - e.movementY * sens;
+    }
+    return;
+  }
   if (W && W.player && W.player.alive && ((W.player.turret && W.player.turret.mode === 'MANUAL') || (typeof isAc130GunnerMode === 'function' && isAc130GunnerMode(W.player)))) {
     const isAc130G = typeof isAc130GunnerMode === 'function' && isAc130GunnerMode(W.player);
     const tr = isAc130G ? (typeof initAc130Turret === 'function' ? initAc130Turret(W.player) : W.player.ac130Turret) : W.player.turret;
@@ -2795,6 +2882,7 @@ canvas.addEventListener('mousedown', (e) => {
         for (const h of hits) {
           if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) {
             if (h.act === 'selSquad') { W.mpAwacsSelSquadIdx = h.idx; beep(760, 0.04, 0.03); }
+            else if (h.act === 'pingKind') { W.mpAwacsPingKind = h.pingKind || 'CAP'; beep(790, 0.04, 0.03); }
             else if (h.act === 'order') { window.MP_NET.sendAwacsSquadOrder(h.orderKey); beep(860, 0.05, 0.04); }
             else if (h.act === 'skill') { window.MP_NET.triggerAwacsSkill(h.skillKey); beep(820, 0.05, 0.04); }
             else if (h.act === 'baseAa' && typeof window.MP_NET.toggleAwacsBaseAa === 'function') { window.MP_NET.toggleAwacsBaseAa(); beep(920, 0.06, 0.05); }
@@ -2811,6 +2899,17 @@ canvas.addEventListener('mousedown', (e) => {
           window.MP_NET.designateHvtById(nearE.peerId || nearE.id, nearE.callsign || nearE.code || 'HOSTILE');
           return;
         }
+      }
+      // MLRS / 유도탄고속함 전술 맵 좌클릭: 정밀유도탄(PGM) 좌표 지정
+      if (P && P.isSurface && P.surfaceClass === 'MLRS') {
+        const gy = typeof terrainH === 'function' ? terrainH(pt[0], pt[2]) : 0;
+        P.surfPgmPos = [pt[0], P.isNaval ? 0 : gy, pt[2]];
+        P.surfAmmoIdx = 2; // 정밀유도탄(PGM) 자동 선택
+        const dk = (Math.hypot(pt[0] - P.pos[0], pt[2] - P.pos[2]) / 1000).toFixed(1);
+        if (typeof call === 'function') call(W, `🎯 MLRS 정밀유도탄(PGM) 목표 좌표 지정 (${dk}km)`, '#4de8ff');
+        if (typeof msg === 'function') msg(W, `PGM 탄착 좌표 지정 완료 (${dk}km) · [M] 지도를 닫고 좌클릭으로 정밀유도 로켓을 발사하세요.`, 3.0);
+        if (typeof beep === 'function') beep(880, 0.06, 0.04);
+        return;
       }
       if (P.hasSdb && (typeof isSlotWeaponActive === 'function' ? isSlotWeaponActive(P, 5, 'SDB') : P.wsel === 5)) {
         if (!P.sdbPts) P.sdbPts = [];
@@ -2888,6 +2987,18 @@ canvas.addEventListener('mousedown', (e) => {
       return;
     }
   }
+  if (W && W.player && W.player.isSurface && W.player.alive && !view.paused) {
+    if (e.button === 2) {
+      W.player.surfZoom = !W.player.surfZoom;
+      return;
+    }
+    if (e.button === 0) {
+      mouseDown = true;
+      try { if (!document.pointerLockElement && canvas.requestPointerLock) canvas.requestPointerLock(); } catch (_) {}
+      if (typeof fireSurfaceMainWeapon === 'function') fireSurfaceMainWeapon(W, W.player);
+      return;
+    }
+  }
   if (e.button === 2) { view.zoom = 2.5; return; }
   if (e.button === 0) { mouseDown = true; if (!(W.player.turret && W.player.turret.mode === 'MANUAL') && W.player.wsel !== 4 && !view.paused) fire(W); }
 });
@@ -2943,6 +3054,15 @@ function readInput(dt) {
     inp.turretPitch = 0;
     inp.turretFire = false;
   }
+  if (W && W.player && W.player.isSurface) {
+    inp.surfDrive = clamp(ax('KeyS', 'KeyW') + ax('ArrowDown', 'ArrowUp'), -1, 1);
+    inp.surfSteer = clamp(ax('KeyA', 'KeyD') + ax('ArrowLeft', 'ArrowRight'), -1, 1);
+    inp.surfMainFire = mouseDown && !view.map;
+    inp.surfCoaxFire = !!keys.Space && !view.map;
+    inp.pitch = 0; inp.roll = 0; inp.yaw = 0; inp.gun = false; inp.bombHold = false; inp.dfmTrigger = false;
+    return;
+  }
+  inp.surfDrive = 0; inp.surfSteer = 0; inp.surfMainFire = false; inp.surfCoaxFire = false;
   const tp = manualTurret ? 0 : (ax('KeyW', 'KeyS') + ((guiding || kh29pip) ? 0 : ax('ArrowUp', 'ArrowDown')));
   const tr = manualTurret ? 0 : (ax('KeyA', 'KeyD') + ((guiding || kh29pip) ? 0 : ax('ArrowLeft', 'ArrowRight')));
   const ty = manualTurret ? 0 : ax('KeyQ', 'KeyE');

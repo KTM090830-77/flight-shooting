@@ -1,0 +1,1719 @@
+// [sim/surface_units.js] 수도 공방전 15+5+1 합동전 전용 육군 기갑 5종 · 항모전 함선 5종 데이터, 물리, 무장, 보병하차, 3D 모델 및 전용 HUD
+// - 싱글 테크트리에는 미수록되는 멀티플레이 전용 자산
+// - AWACS 기종(e737 서방 / a100 러시아 / kj2000 중국)에 따라 진영별 실기 명칭·색상·디테일 자동 매핑
+
+(function (global) {
+  'use strict';
+
+  const SURFACE_CLASS_ORDER = ['MBT', 'IFV', 'APC', 'SPAAG', 'MLRS'];
+
+  // 체급별 차등 코스트 (육·해군 별도 예산 18.0 PT 기준: 5병과 균형 편제 = 4.5 + 3.5 + 2.5 + 4.0 + 3.5 = 18.0 PT)
+  const SURFACE_CLASSES = {
+    MBT: {
+      id: 'MBT',
+      cost: 4.5,
+      land: {
+        roleLabel: '주력 전차',
+        shortLabel: 'MBT',
+        maxKmh: 60,
+        accel: 7.2,
+        turnRateDegS: 38,
+        hp: 640,
+        armorLabel: '두꺼움 (복합장갑)',
+        smallCalMul: 0.25,
+        splashMul: 0.55,
+        captureMul: 1.15,
+        mainGun: {
+          name: '120mm 활강포',
+          caliberMm: 120,
+          dmg: 145,
+          splashR: 18,
+          muzzle: 1580,
+          reloadSec: 5.2,
+          elevMinDeg: -8,
+          elevMaxDeg: 22,
+          turretRateDegS: 44,
+          canAA: false,
+        },
+        coax: { name: '7.62mm 동축기관총', dmg: 6, muzzle: 850, rof: 0.09, ammoMax: 900 },
+        radarRangeM: 3200,
+        desc: '최고 60km/h · 120mm 활강포 + 동축기관총 · 두꺼운 장갑으로 전선 돌파와 거점 사수 담당',
+      },
+      naval: {
+        roleLabel: '전함',
+        shortLabel: 'BB',
+        maxKt: 31,
+        accel: 2.8,
+        turnRateDegS: 10,
+        hp: 1420,
+        armorLabel: '초중장갑 (전함 벨트)',
+        smallCalMul: 0.20,
+        splashMul: 0.50,
+        captureMul: 1.0,
+        mainGun: {
+          name: '406mm 3연장 주포',
+          caliberMm: 406,
+          dmg: 220,
+          splashR: 34,
+          muzzle: 920,
+          reloadSec: 7.5,
+          elevMinDeg: -4,
+          elevMaxDeg: 42,
+          turretRateDegS: 18,
+          salvo: 3,
+          canAA: false,
+        },
+        coax: { name: '127mm 부포/CIWS', dmg: 14, muzzle: 880, rof: 0.14, ammoMax: 1200 },
+        radarRangeM: 12000,
+        desc: '압도적 장갑과 대구경 함포 일제사격으로 적 함대와 기함을 압박하는 해상 주력함',
+      },
+    },
+    IFV: {
+      id: 'IFV',
+      cost: 3.5,
+      land: {
+        roleLabel: '보병전투차',
+        shortLabel: 'IFV',
+        maxKmh: 80,
+        accel: 9.8,
+        turnRateDegS: 48,
+        hp: 380,
+        armorLabel: '보통 (균형 장갑)',
+        smallCalMul: 0.45,
+        splashMul: 0.72,
+        captureMul: 1.35,
+        mainGun: {
+          name: '40mm 기관포',
+          caliberMm: 40,
+          dmg: 38,
+          splashR: 9,
+          muzzle: 1120,
+          reloadSec: 0.26,
+          magSize: 32,
+          magReloadSec: 4.5,
+          elevMinDeg: -10,
+          elevMaxDeg: 52,
+          turretRateDegS: 68,
+          canAA: true,
+        },
+        coax: { name: '7.62mm 동축기관총', dmg: 6, muzzle: 850, rof: 0.09, ammoMax: 800 },
+        radarRangeM: 3800,
+        desc: '최고 80km/h · 40mm 속사 기관포 + 동축기관총 · 기동전·콘보이 소탕·저공 헬기 견제 만능',
+      },
+      naval: {
+        roleLabel: '순양함',
+        shortLabel: 'CG',
+        maxKt: 34,
+        accel: 3.5,
+        turnRateDegS: 14,
+        hp: 860,
+        armorLabel: '보통 (순양함 선체)',
+        smallCalMul: 0.40,
+        splashMul: 0.68,
+        captureMul: 1.0,
+        mainGun: {
+          name: '127mm 속사 함포',
+          caliberMm: 127,
+          dmg: 74,
+          splashR: 18,
+          muzzle: 960,
+          reloadSec: 1.45,
+          elevMinDeg: -5,
+          elevMaxDeg: 65,
+          turretRateDegS: 34,
+          canAA: true,
+        },
+        coax: { name: '30mm CIWS 기관포', dmg: 12, muzzle: 940, rof: 0.10, ammoMax: 1100 },
+        radarRangeM: 14000,
+        desc: '균형 잡힌 속도와 속사 함포로 호위함 격파·함대 기동전을 주도하는 다목적 순양함',
+      },
+    },
+    APC: {
+      id: 'APC',
+      cost: 2.5,
+      land: {
+        roleLabel: '병력수송장갑차',
+        shortLabel: 'APC',
+        maxKmh: 100,
+        accel: 12.6,
+        turnRateDegS: 58,
+        wheeled: true,
+        hp: 270,
+        armorLabel: '약간 얇음 (차륜형 경장갑)',
+        smallCalMul: 0.65,
+        splashMul: 0.85,
+        captureMul: 2.0,
+        canDeployInfantry: true,
+        mainGun: {
+          name: '12.7mm 중기관총 RWS',
+          caliberMm: 12.7,
+          dmg: 14,
+          splashR: 3,
+          muzzle: 920,
+          reloadSec: 0.11,
+          magSize: 80,
+          magReloadSec: 3.2,
+          elevMinDeg: -10,
+          elevMaxDeg: 60,
+          turretRateDegS: 88,
+          canAA: true,
+        },
+        coax: { name: '12.7mm 동축기관총', dmg: 12, muzzle: 900, rof: 0.11, ammoMax: 1000 },
+        radarRangeM: 4200,
+        desc: '최고 100km/h 차륜형 · 고속 레이더 점령(2배) + [G] 보병 하차(맨패즈 헬기 우선 + 대전차 무반동포/재블린)',
+      },
+      naval: {
+        roleLabel: '구축함',
+        shortLabel: 'DDG',
+        maxKt: 38,
+        accel: 4.4,
+        turnRateDegS: 19,
+        hp: 660,
+        armorLabel: '약간 얇음 (고속 선체)',
+        smallCalMul: 0.55,
+        splashMul: 0.80,
+        captureMul: 1.5,
+        isHeliSpawnDeck: true,
+        heliDeckLocalPos: [0, 6.5, -28],
+        mainGun: {
+          name: '127mm 단장 함포',
+          caliberMm: 127,
+          dmg: 58,
+          splashR: 15,
+          muzzle: 940,
+          reloadSec: 1.9,
+          elevMinDeg: -5,
+          elevMaxDeg: 65,
+          turretRateDegS: 42,
+          canAA: true,
+        },
+        coax: { name: '20mm 팰렁스 CIWS', dmg: 11, muzzle: 980, rof: 0.08, ammoMax: 1200 },
+        radarRangeM: 14500,
+        desc: '고속 기동 + 아군 헬리콥터 이동식 해상 스폰장·재보급 비행갑판 운용 가능',
+      },
+    },
+    SPAAG: {
+      id: 'SPAAG',
+      cost: 4.0,
+      land: {
+        roleLabel: '자주대공포',
+        shortLabel: 'SPAAG',
+        maxKmh: 70,
+        accel: 8.6,
+        turnRateDegS: 44,
+        hp: 215,
+        armorLabel: '얇음 (대공 레이더 차체)',
+        smallCalMul: 0.78,
+        splashMul: 0.92,
+        captureMul: 1.1,
+        hasAirLead: true,
+        ammoModes: [
+          { id: 'AA', label: '76mm HE-VT (대공 근접신관)', dmg: 52, proxR: 26, splashR: 16, muzzle: 1180, airBonus: 1.35, armorPen: 0.55 },
+          { id: 'AP', label: '76mm APFSDS (대지 철갑탄)', dmg: 76, proxR: 0, splashR: 6, muzzle: 1420, airBonus: 0.85, armorPen: 1.25 },
+        ],
+        mainGun: {
+          name: '76mm 오토매틱 속사포',
+          caliberMm: 76,
+          dmg: 52,
+          splashR: 16,
+          muzzle: 1180,
+          reloadSec: 0.52,
+          magSize: 16,
+          magReloadSec: 4.8,
+          elevMinDeg: -6,
+          elevMaxDeg: 82,
+          turretRateDegS: 92,
+          canAA: true,
+        },
+        coax: { name: '7.62mm 동축기관총', dmg: 6, muzzle: 850, rof: 0.09, ammoMax: 800 },
+        radarRangeM: 13500,
+        desc: '최고 70km/h · 76mm 대공/대지 겸용 속사포 + 동축기관총 · 락온 항공기 3D 리드선 제공',
+      },
+      naval: {
+        roleLabel: '이지스함',
+        shortLabel: 'AEGIS',
+        maxKt: 35,
+        accel: 3.8,
+        turnRateDegS: 15,
+        hp: 740,
+        armorLabel: '중경장갑 (위상배열 방공함)',
+        smallCalMul: 0.48,
+        splashMul: 0.75,
+        captureMul: 1.0,
+        hasAirLead: true,
+        hasFleetSam: true,
+        ammoModes: [
+          { id: 'AA', label: '76mm HE-VT (대공 근접신관)', dmg: 56, proxR: 32, splashR: 18, muzzle: 1200, airBonus: 1.40, armorPen: 0.60 },
+          { id: 'AP', label: '76mm SAPOM (대함 반철갑)', dmg: 82, proxR: 0, splashR: 10, muzzle: 1320, airBonus: 0.85, armorPen: 1.20 },
+          { id: 'SAM', label: 'SM-2 함대 방공미사일', dmg: 85, proxR: 30, splashR: 20, muzzle: 920, isSam: true },
+        ],
+        mainGun: {
+          name: '76mm 양용포 + 이지스 방공망',
+          caliberMm: 76,
+          dmg: 56,
+          splashR: 18,
+          muzzle: 1200,
+          reloadSec: 0.50,
+          magSize: 20,
+          magReloadSec: 4.6,
+          elevMinDeg: -5,
+          elevMaxDeg: 84,
+          turretRateDegS: 90,
+          canAA: true,
+        },
+        coax: { name: '20mm CIWS 근접방어', dmg: 12, muzzle: 980, rof: 0.08, ammoMax: 1200 },
+        radarRangeM: 22000,
+        desc: '광역 위상배열 레이더 · 항공기 리드선 · 76mm 근접신관 대공포 및 함대 방공 미사일 운용',
+      },
+    },
+    MLRS: {
+      id: 'MLRS',
+      cost: 3.5,
+      land: {
+        roleLabel: '미사일차량 (MLRS)',
+        shortLabel: 'MLRS',
+        maxKmh: 90,
+        accel: 11.0,
+        turnRateDegS: 50,
+        wheeled: true,
+        hp: 155,
+        armorLabel: '매우 얇음 (비장갑 발사차량)',
+        smallCalMul: 1.0,
+        splashMul: 1.15,
+        captureMul: 0.9,
+        noMainGun: true,
+        rocketLauncher: {
+          name: '12연장 다연장 로켓포',
+          maxRockets: 12,
+          fireInterval: 0.42,
+          podReloadSec: 16.0,
+          elevMinDeg: 4,
+          elevMaxDeg: 58,
+          turretRateDegS: 48,
+          ammoTypes: [
+            { id: 'HE',   label: '고폭탄 (HE · 광역 제압)',     dmg: 92,  splashR: 52, speed: 340, guided: false, armorPen: 0.70 },
+            { id: 'HEAT', label: '대전차고폭탄 (HEAT · 중장갑)', dmg: 155, splashR: 22, speed: 380, guided: false, armorPen: 1.55 },
+            { id: 'PGM',  label: '정밀유도탄 (PGM · 락온/맵유도)', dmg: 138, splashR: 28, speed: 430, guided: true,  armorPen: 1.35 },
+          ],
+        },
+        coax: { name: '7.62mm 차체기관총', dmg: 6, muzzle: 840, rof: 0.10, ammoMax: 600 },
+        radarRangeM: 8500,
+        desc: '최고 90km/h · 주포 없음 · 12발 로켓 발사대(HE/HEAT/정밀유도 선택) + 차체기관총 · 매우 얇은 장갑',
+      },
+      naval: {
+        roleLabel: '유도탄고속함',
+        shortLabel: 'PGM',
+        maxKt: 46,
+        accel: 5.8,
+        turnRateDegS: 26,
+        hp: 340,
+        armorLabel: '매우 얇음 (초고속 스텔스 정)',
+        smallCalMul: 0.92,
+        splashMul: 1.10,
+        captureMul: 1.1,
+        noMainGun: true,
+        rocketLauncher: {
+          name: '12발 대함·지상 유도탄 발사기',
+          maxRockets: 12,
+          fireInterval: 0.45,
+          podReloadSec: 16.5,
+          elevMinDeg: 5,
+          elevMaxDeg: 50,
+          turretRateDegS: 55,
+          ammoTypes: [
+            { id: 'HE',   label: '고폭 로켓탄 (HE)',             dmg: 105, splashR: 54, speed: 360, guided: false, armorPen: 0.75 },
+            { id: 'HEAT', label: '대함 철갑고폭탄 (AP-HEAT)',    dmg: 175, splashR: 26, speed: 410, guided: false, armorPen: 1.60 },
+            { id: 'PGM',  label: '정밀 대함유도탄 (ASM-PGM)',    dmg: 160, splashR: 32, speed: 460, guided: true,  armorPen: 1.45 },
+          ],
+        },
+        coax: { name: '12.7mm 선체기관총', dmg: 10, muzzle: 880, rof: 0.10, ammoMax: 700 },
+        radarRangeM: 16000,
+        desc: '최고속 46kt 기습정 · 12발 유도탄(HE/AP-HEAT/정밀유도 선택) + 선체기관총 · 매우 얇은 선체',
+      },
+    },
+  };
+
+  // AWACS 기종별 3진영 실기 명칭·도장 매핑
+  const SURFACE_FACTION_ROSTER = {
+    e737: {
+      faction: '서방 연합 (E-737)',
+      landCol: [118, 128, 102],
+      navalCol: [122, 136, 152],
+      land: {
+        MBT:   { code: 'M1A2',    name: 'M1A2 SEPv3 에이브람스' },
+        IFV:   { code: 'CV9040',  name: 'CV9040 보병전투차' },
+        APC:   { code: 'STRYKER', name: 'M1126 스트라이커' },
+        SPAAG: { code: 'OTOMAT',  name: 'OTOMATIC 76mm 자주대공포' },
+        MLRS:  { code: 'HIMARS',  name: 'M142 하이마스 MLRS' },
+      },
+      naval: {
+        MBT:   { code: 'IOWA',    name: 'BB-61 아이오와급 전함' },
+        IFV:   { code: 'TICO',    name: '타이콘데로가급 순양함' },
+        APC:   { code: 'BURKE',   name: '알레이버크급 구축함' },
+        SPAAG: { code: 'SEJONG',  name: '세종대왕급 이지스함' },
+        MLRS:  { code: 'PKX-A',   name: '윤영하급 유도탄고속함' },
+      },
+    },
+    a100: {
+      faction: '러시아/동구권 (A-100)',
+      landCol: [96, 114, 92],
+      navalCol: [108, 122, 134],
+      land: {
+        MBT:   { code: 'T-90M',   name: 'T-90M 프라리프' },
+        IFV:   { code: 'BMP-3M',  name: 'BMP-3M 보병전투차' },
+        APC:   { code: 'BTR-82A', name: 'BTR-82A 차륜장갑차' },
+        SPAAG: { code: '2S38-76', name: '2S38-76 데리바치야 대공포' },
+        MLRS:  { code: 'TORNADO', name: '9A54 토르나도-S MLRS' },
+      },
+      naval: {
+        MBT:   { code: 'KIROV',   name: '키로프급 순양전함' },
+        IFV:   { code: 'SLAVA',   name: '슬라바급 순양함' },
+        APC:   { code: 'UDALOY',  name: '우달로이급 구축함' },
+        SPAAG: { code: 'GORSHKV', name: '고르쉬코프급 이지스방공함' },
+        MLRS:  { code: 'BUYAN-M', name: '부얀-M급 유도탄고속함' },
+      },
+    },
+    kj2000: {
+      faction: '중국 인민해방군 (KJ-2000)',
+      landCol: [106, 120, 98],
+      navalCol: [130, 144, 156],
+      land: {
+        MBT:   { code: 'ZTZ-99A', name: 'ZTZ-99A 주력전차' },
+        IFV:   { code: 'ZBD-04A', name: 'ZBD-04A 보병전투차' },
+        APC:   { code: 'ZBL-08',  name: 'ZBL-08 차륜장갑차' },
+        SPAAG: { code: 'PGZ-76',  name: 'PGZ-76 자주대공포' },
+        MLRS:  { code: 'PHL-16',  name: 'PHL-16 다연장로켓' },
+      },
+      naval: {
+        MBT:   { code: 'T055-BB', name: '055형 중화력 전함' },
+        IFV:   { code: 'T055-CG', name: '055형 미사일 순양함' },
+        APC:   { code: 'T052D',   name: '052D형 구축함' },
+        SPAAG: { code: 'T052-AE', name: '052D형 방공 이지스함' },
+        MLRS:  { code: 'TYPE022', name: '022형 허우베이 고속함' },
+      },
+    },
+  };
+
+  function getSurfaceSpec(classKey, awacsType, isNaval) {
+    const ck = SURFACE_CLASSES[classKey] ? classKey : 'MBT';
+    const aw = SURFACE_FACTION_ROSTER[awacsType] ? awacsType : 'e737';
+    const base = SURFACE_CLASSES[ck];
+    const domain = isNaval ? base.naval : base.land;
+    const fac = SURFACE_FACTION_ROSTER[aw];
+    const unitMeta = (isNaval ? fac.naval : fac.land)[ck];
+    const maxSpdMs = isNaval ? (domain.maxKt * 0.514444) : (domain.maxKmh / 3.6);
+    return {
+      classKey: ck,
+      awacsType: aw,
+      isNaval: !!isNaval,
+      cost: base.cost,
+      code: unitMeta.code,
+      name: unitMeta.name,
+      faction: fac.faction,
+      color: isNaval ? fac.navalCol : fac.landCol,
+      maxSpdMs,
+      ...domain,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1) 전용 3D 다면체 모델 빌더 (기존 WebGL Z-Buffer 렌더러와 100% 호환)
+  // ---------------------------------------------------------------------------
+  function _addBox(parts, x0, x1, y0, y1, z0, z1, matTop, matSide, kBase) {
+    const k = kBase || 0.92;
+    parts.push([[[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], k * 1.0, matTop || 'body']);
+    parts.push([[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], k * 0.58, 'bodyDark']);
+    parts.push([[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], k * 0.88, matSide || 'body']);
+    parts.push([[[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], k * 0.72, matSide || 'bodyDark']);
+    parts.push([[[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], k * 0.82, matSide || 'body']);
+    parts.push([[[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], k * 0.82, matSide || 'body']);
+  }
+
+  const _surfaceModelCache = Object.create(null);
+
+  function buildSurfaceModel3D(classKey, isNaval) {
+    const cacheKey = `${classKey}_${isNaval ? 'N' : 'L'}`;
+    if (_surfaceModelCache[cacheKey]) return _surfaceModelCache[cacheKey];
+    const hull = [];
+    const turret = [];
+    const barrel = [];
+    let turretPivot = [0, 2.0, 0.2];
+    let barrelPivot = [0, 0.35, 1.4];
+
+    if (!isNaval) {
+      // 지상 기갑 5종 (실제 대비 가시성을 위해 1.55배 스케일 기준, 중심 바닥 y=0)
+      if (classKey === 'MBT') {
+        // 주력 전차: 넓은 저상 장갑 차체 + 좌우 궤도 스커트 + 각진 복합장갑 포탑 + 120mm 장포신
+        _addBox(hull, -2.6, 2.6, 0.45, 1.95, -4.8, 4.6, 'body', 'body', 0.94);
+        _addBox(hull, -3.15, -2.35, 0.0, 1.45, -4.9, 4.7, 'bodyDark', 'intake', 0.72);
+        _addBox(hull,  2.35,  3.15, 0.0, 1.45, -4.9, 4.7, 'bodyDark', 'intake', 0.72);
+        _addBox(hull, -2.2, 2.2, 1.95, 2.2, -4.5, -1.8, 'bodyDark', 'nozzle', 0.76);
+        turretPivot = [0, 1.95, 0.4];
+        _addBox(turret, -2.0, 2.0, 0.0, 1.25, -2.8, 2.2, 'body', 'body', 0.98);
+        _addBox(turret, -1.6, 1.6, 0.1, 1.05, 2.2, 3.1, 'body', 'bodyDark', 0.92);
+        _addBox(turret, -1.7, 1.7, 1.25, 1.38, -2.5, -1.3, 'accent', 'accent', 0.95);
+        barrelPivot = [0, 0.62, 2.8];
+        _addBox(barrel, -0.22, 0.22, -0.22, 0.22, 0.0, 7.6, 'nozzle', 'nozzle', 0.90);
+      } else if (classKey === 'IFV') {
+        // 보병전투차: 경사 장갑 차체 + 궤도 + 중형 포탑 + 40mm 기관포
+        _addBox(hull, -2.2, 2.2, 0.45, 2.1, -4.4, 4.2, 'body', 'body', 0.94);
+        _addBox(hull, -2.65, -2.0, 0.0, 1.35, -4.5, 4.3, 'bodyDark', 'intake', 0.72);
+        _addBox(hull,  2.0,  2.65, 0.0, 1.35, -4.5, 4.3, 'bodyDark', 'intake', 0.72);
+        turretPivot = [0, 2.1, 0.5];
+        _addBox(turret, -1.45, 1.45, 0.0, 1.15, -1.8, 1.8, 'body', 'bodyDark', 0.96);
+        _addBox(turret, 1.45, 1.95, 0.2, 0.95, -0.7, 1.2, 'accent', 'bodyDark', 0.92);
+        barrelPivot = [0, 0.58, 1.7];
+        _addBox(barrel, -0.15, 0.15, -0.15, 0.15, 0.0, 5.2, 'nozzle', 'nozzle', 0.92);
+      } else if (classKey === 'APC') {
+        // 병력수송장갑차: 8x8 차륜형 고속 장갑차 + 상부 원격 12.7mm RWS 포탑
+        _addBox(hull, -2.05, 2.05, 0.65, 2.35, -4.6, 4.3, 'body', 'body', 0.95);
+        _addBox(hull, -1.75, 1.75, 2.35, 2.52, -3.8, -0.8, 'accent', 'accent', 0.94);
+        // 8x8 차륜 4쌍
+        for (const wz of [-3.4, -1.2, 1.1, 3.2]) {
+          _addBox(hull, -2.42, -1.85, 0.0, 1.18, wz - 0.58, wz + 0.58, 'intake', 'intake', 0.65);
+          _addBox(hull,  1.85,  2.42, 0.0, 1.18, wz - 0.58, wz + 0.58, 'intake', 'intake', 0.65);
+        }
+        turretPivot = [0, 2.35, 1.1];
+        _addBox(turret, -0.75, 0.75, 0.0, 0.78, -0.85, 0.85, 'bodyDark', 'nozzle', 0.90);
+        barrelPivot = [0, 0.48, 0.75];
+        _addBox(barrel, -0.09, 0.09, -0.09, 0.09, 0.0, 2.8, 'nozzle', 'nozzle', 0.90);
+      } else if (classKey === 'SPAAG') {
+        // 자주대공포 (OTOMATIC 76mm): 대형 고각 대공 포탑 + 수색/추적 레이더 접시 + 76mm 장포신
+        _addBox(hull, -2.4, 2.4, 0.45, 1.9, -4.6, 4.4, 'body', 'body', 0.93);
+        _addBox(hull, -2.9, -2.2, 0.0, 1.35, -4.7, 4.5, 'bodyDark', 'intake', 0.72);
+        _addBox(hull,  2.2,  2.9, 0.0, 1.35, -4.7, 4.5, 'bodyDark', 'intake', 0.72);
+        turretPivot = [0, 1.9, 0.1];
+        _addBox(turret, -1.85, 1.85, 0.0, 1.85, -2.4, 2.0, 'body', 'body', 0.96);
+        // 상부 대공 수색 레이더 안테나 + 전방 추적 레이돔
+        _addBox(turret, -1.35, 1.35, 1.85, 2.65, -1.9, -1.3, 'radome', 'accent', 0.98);
+        _addBox(turret, -0.55, 0.55, 1.45, 2.25, 1.35, 2.15, 'radome', 'radome', 0.96);
+        barrelPivot = [0, 1.0, 1.95];
+        _addBox(barrel, -0.20, 0.20, -0.20, 0.20, 0.0, 7.2, 'nozzle', 'nozzle', 0.94);
+      } else {
+        // MLRS (미사일차량): 6x6 고속 트럭 차체 + 후방 12연장 로켓 발사 포드 (주포 없음)
+        _addBox(hull, -2.0, 2.0, 0.75, 2.65, 1.2, 4.6, 'body', 'body', 0.94);
+        _addBox(hull, -1.85, 1.85, 1.75, 2.55, 3.8, 4.65, 'canopy', 'canopy', 0.96);
+        _addBox(hull, -2.0, 2.0, 0.75, 1.55, -4.8, 1.2, 'bodyDark', 'bodyDark', 0.84);
+        for (const wz of [-3.6, -1.5, 3.0]) {
+          _addBox(hull, -2.35, -1.8, 0.0, 1.15, wz - 0.60, wz + 0.60, 'intake', 'intake', 0.65);
+          _addBox(hull,  1.8,  2.35, 0.0, 1.15, wz - 0.60, wz + 0.60, 'intake', 'intake', 0.65);
+        }
+        turretPivot = [0, 1.65, -2.0];
+        _addBox(turret, -1.55, 1.55, 0.0, 0.8, -1.8, 1.8, 'bodyDark', 'bodyDark', 0.88);
+        barrelPivot = [0, 0.8, 0.0];
+        // 12연장 로켓 포드 (고각 회전)
+        _addBox(barrel, -1.7, 1.7, 0.0, 1.95, -2.6, 2.8, 'body', 'accent', 0.96);
+        _addBox(barrel, -1.5, 1.5, 0.2, 1.75, 2.78, 2.90, 'intake', 'intake', 0.55);
+      }
+    } else {
+      // 항모전 수상함 5종 (해상 시인성 및 구축함 헬기갑판 규모 반영)
+      if (classKey === 'MBT') {
+        // 전함 (Battleship): 거대 선체 + 상부구조물 + 전후 대구경 3연장 주포탑
+        _addBox(hull, -10.5, 10.5, 0.0, 6.2, -58, 52, 'bodyDark', 'body', 0.92);
+        hull.push([[[-10.5, 6.2, 52], [10.5, 6.2, 52], [0, 6.8, 68]], 0.95, 'body']);
+        _addBox(hull, -6.5, 6.5, 6.2, 16.5, -18, 14, 'body', 'body', 0.96);
+        _addBox(hull, -3.2, 3.2, 16.5, 24.0, -8, 8, 'body', 'radome', 0.98);
+        _addBox(hull, -4.5, 4.5, 6.2, 9.8, -42, -26, 'body', 'bodyDark', 0.90);
+        turretPivot = [0, 6.4, 28];
+        _addBox(turret, -5.2, 5.2, 0.0, 3.8, -5.5, 5.5, 'body', 'accent', 0.98);
+        barrelPivot = [0, 2.0, 5.0];
+        for (const bx of [-2.4, 0, 2.4]) _addBox(barrel, bx - 0.55, bx + 0.55, -0.55, 0.55, 0, 18.5, 'nozzle', 'nozzle', 0.92);
+      } else if (classKey === 'IFV') {
+        // 순양함 (Cruiser)
+        _addBox(hull, -7.8, 7.8, 0.0, 5.2, -46, 42, 'bodyDark', 'body', 0.93);
+        hull.push([[[-7.8, 5.2, 42], [7.8, 5.2, 42], [0, 5.6, 56]], 0.95, 'body']);
+        _addBox(hull, -5.2, 5.2, 5.2, 14.0, -16, 16, 'body', 'body', 0.96);
+        _addBox(hull, -2.5, 2.5, 14.0, 20.5, -4, 9, 'body', 'radome', 0.98);
+        turretPivot = [0, 5.4, 27];
+        _addBox(turret, -2.8, 2.8, 0.0, 2.6, -3.2, 3.2, 'body', 'bodyDark', 0.96);
+        barrelPivot = [0, 1.4, 2.8];
+        _addBox(barrel, -0.42, 0.42, -0.42, 0.42, 0, 11.5, 'nozzle', 'nozzle', 0.92);
+      } else if (classKey === 'APC') {
+        // 구축함 (Destroyer — 후미 대형 아군 헬기 비행갑판 스폰장 + 'H' 마킹 데칼!)
+        _addBox(hull, -7.4, 7.4, 0.0, 5.0, -44, 38, 'bodyDark', 'body', 0.93);
+        hull.push([[[-7.4, 5.0, 38], [7.4, 5.0, 38], [0, 5.4, 50]], 0.95, 'body']);
+        _addBox(hull, -4.8, 4.8, 5.0, 12.6, -12, 16, 'body', 'body', 0.95);
+        _addBox(hull, -2.2, 2.2, 12.6, 18.2, -2, 8, 'body', 'radome', 0.97);
+        // 후미 헬기 비행갑판 (z = -43..-14) + 노란색/시안 착함 표시판
+        _addBox(hull, -6.8, 6.8, 5.0, 5.35, -43, -14, 'intake', 'bodyDark', 0.85);
+        _addBox(hull, -4.2, 4.2, 5.35, 5.48, -34, -22, 'accent', 'accent', 0.98);
+        turretPivot = [0, 5.2, 26];
+        _addBox(turret, -2.3, 2.3, 0.0, 2.3, -2.6, 2.6, 'body', 'bodyDark', 0.95);
+        barrelPivot = [0, 1.2, 2.3];
+        _addBox(barrel, -0.34, 0.34, -0.34, 0.34, 0, 9.5, 'nozzle', 'nozzle', 0.92);
+      } else if (classKey === 'SPAAG') {
+        // 이지스함 (Aegis Warship — 대형 팔각형 SPY-1/6 위상배열 레이더 함교 + VLS)
+        _addBox(hull, -8.2, 8.2, 0.0, 5.4, -48, 42, 'bodyDark', 'body', 0.94);
+        hull.push([[[-8.2, 5.4, 42], [8.2, 5.4, 42], [0, 5.8, 55]], 0.95, 'body']);
+        _addBox(hull, -5.8, 5.8, 5.4, 15.2, -14, 18, 'body', 'radome', 0.98);
+        _addBox(hull, -4.2, 4.2, 15.2, 21.5, -5, 11, 'radome', 'accent', 0.98);
+        _addBox(hull, -4.6, 4.6, 5.4, 6.1, 19, 31, 'bodyDark', 'intake', 0.88); // 전방 VLS 셀
+        turretPivot = [0, 5.6, 34];
+        _addBox(turret, -2.4, 2.4, 0.0, 2.4, -2.6, 2.6, 'body', 'accent', 0.96);
+        barrelPivot = [0, 1.3, 2.4];
+        _addBox(barrel, -0.36, 0.36, -0.36, 0.36, 0, 10.5, 'nozzle', 'nozzle', 0.94);
+      } else {
+        // 유도탄고속함 (Stealth Guided-Missile Patrol Craft)
+        _addBox(hull, -5.4, 5.4, 0.0, 3.6, -24, 20, 'body', 'body', 0.95);
+        hull.push([[[-5.4, 3.6, 20], [5.4, 3.6, 20], [0, 3.9, 32]], 0.96, 'body']);
+        _addBox(hull, -3.4, 3.4, 3.6, 8.2, -4, 10, 'body', 'canopy', 0.96);
+        turretPivot = [0, 3.8, -11];
+        _addBox(turret, -3.2, 3.2, 0.0, 1.6, -4.5, 4.5, 'bodyDark', 'bodyDark', 0.88);
+        barrelPivot = [0, 1.6, 0.0];
+        _addBox(barrel, -3.4, 3.4, 0.0, 3.4, -5.5, 5.5, 'body', 'accent', 0.96);
+      }
+    }
+
+    const built = { hull, turret, barrel, turretPivot, barrelPivot, isNaval: !!isNaval };
+    _surfaceModelCache[cacheKey] = built;
+    return built;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2) 플레이어 및 AI 육·해군 유닛 초기화 / 주행·항해 물리 / 사격 / 보병 하차
+  // ---------------------------------------------------------------------------
+  function initSurfacePlayer(P, classKey, awacsType, isNaval, spawnPos, spawnHeading) {
+    const spec = getSurfaceSpec(classKey, awacsType, isNaval);
+    const h = spawnHeading != null ? spawnHeading : (spawnPos && spawnPos[2] > 0 ? Math.PI : 0);
+    const sx = spawnPos ? spawnPos[0] : 0;
+    const sz = spawnPos ? spawnPos[2] : 0;
+    const sy = isNaval ? 0 : ((typeof terrainH === 'function' ? terrainH(sx, sz) : 0) + 0.5);
+
+    P.isSurface = true;
+    P.isNaval = !!isNaval;
+    P.surfaceClass = spec.classKey;
+    P.surfaceSpec = spec;
+    P.awacsType = spec.awacsType;
+    P.onGround = true;
+    P.alive = true;
+    P.pos = [sx, sy, sz];
+    P.vel = [0, 0, 0];
+    P.heading = h;
+    P.surfSpd = 0;
+    P.turretYaw = h;
+    P.turretPitch = isNaval ? 0.06 : 0.04;
+    P.hp = spec.hp;
+    P.hpMax = spec.hp;
+    P.thr = 0;
+    P.ab = false;
+    P.gear = false;
+    P.fcs = true;
+    P.fuel = 9999;
+
+    // 무장 상태
+    P.surfGunCd = 0;
+    P.surfMagLeft = (spec.mainGun && spec.mainGun.magSize) ? spec.mainGun.magSize : 1;
+    P.surfMagReloadT = 0;
+    P.surfCoaxCd = 0;
+    P.surfCoaxAmmo = spec.coax ? spec.coax.ammoMax : 600;
+    P.surfAmmoIdx = 0; // SPAAG(AA/AP/SAM), MLRS(HE/HEAT/PGM)
+    P.surfRockets = spec.rocketLauncher ? spec.rocketLauncher.maxRockets : 0;
+    P.surfRocketMax = spec.rocketLauncher ? spec.rocketLauncher.maxRockets : 0;
+    P.surfRocketReloadT = 0;
+    P.surfInfantryCd = 0;
+    P.surfLockTgt = null;
+    P.surfPgmPos = null;
+    P.surfZoom = false;
+
+    const f = [Math.sin(h), 0, Math.cos(h)];
+    const r = [Math.cos(h), 0, -Math.sin(h)];
+    P.f = f;
+    P.r = r;
+    P.u = [0, 1, 0];
+    P.ac = Object.assign({}, P.ac || {}, {
+      key: `surf_${spec.classKey.toLowerCase()}`,
+      name: spec.name,
+      isSurface: true,
+      isHeli: false,
+      isNaval: !!isNaval,
+      fuelLb: 9999,
+      hp: spec.hp,
+      noRadar: false,
+    });
+    return P;
+  }
+
+  // 락온된 공중 표적에 대한 76mm 대공포 예측 리드 포인트 계산 (SPAAG / 이지스함 핵심 기능)
+  function solveSurfaceAirLead(shooterPos, tgtPos, tgtVel, projSpd) {
+    if (!shooterPos || !tgtPos) return null;
+    const vSpd = Math.max(200, projSpd || 1180);
+    const tv = tgtVel || [0, 0, 0];
+    const relX = tgtPos[0] - shooterPos[0];
+    const relY = tgtPos[1] - shooterPos[1];
+    const relZ = tgtPos[2] - shooterPos[2];
+    const d0 = Math.hypot(relX, relY, relZ);
+    if (d0 < 10) return { pos: tgtPos.slice(), tti: 0.05, dist: d0 };
+    let t = d0 / vSpd;
+    let lx = tgtPos[0], ly = tgtPos[1], lz = tgtPos[2];
+    for (let i = 0; i < 4; i++) {
+      lx = tgtPos[0] + tv[0] * t;
+      ly = tgtPos[1] + tv[1] * t + 0.5 * 9.81 * t * t;
+      lz = tgtPos[2] + tv[2] * t;
+      t = Math.hypot(lx - shooterPos[0], ly - shooterPos[1], lz - shooterPos[2]) / vSpd;
+    }
+    return { pos: [lx, ly, lz], tti: t, dist: d0 };
+  }
+
+  function _getSurfaceTurretMuzzle(u) {
+    const spec = u.surfaceSpec || getSurfaceSpec(u.surfaceClass, u.awacsType, u.isNaval);
+    const mod = buildSurfaceModel3D(spec.classKey, spec.isNaval);
+    const h = u.heading || 0;
+    const ch = Math.cos(h), sh = Math.sin(h);
+    const tp = mod.turretPivot;
+    const pivX = u.pos[0] + ch * tp[0] + sh * tp[2];
+    const pivY = u.pos[1] + tp[1];
+    const pivZ = u.pos[2] - sh * tp[0] + ch * tp[2];
+    const ty = u.turretYaw != null ? u.turretYaw : h;
+    const ep = u.turretPitch != null ? u.turretPitch : 0.05;
+    const ce = Math.cos(ep), se = Math.sin(ep);
+    const dir = [Math.sin(ty) * ce, se, Math.cos(ty) * ce];
+    const len = spec.isNaval ? 10.0 : 5.5;
+    return {
+      pos: [pivX + dir[0] * len, pivY + dir[1] * len + (spec.isNaval ? 1.5 : 0.6), pivZ + dir[2] * len],
+      dir,
+    };
+  }
+
+  function stepSurfacePlayer(W, P, inp, dt) {
+    if (!W || !P || !P.alive || !P.isSurface) return;
+    const spec = P.surfaceSpec || getSurfaceSpec(P.surfaceClass, P.awacsType, P.isNaval);
+    const isNaval = !!spec.isNaval;
+    const maxSpd = spec.maxSpdMs;
+    const revMax = maxSpd * (isNaval ? 0.35 : 0.42);
+
+    // W/S 가감속, A/D 조향 (기존 비행 입력 pitch/roll/yaw 재활용)
+    const driveIn = (inp && inp.surfDrive != null) ? inp.surfDrive : ((inp && inp.pitch) ? -inp.pitch : 0);
+    const steerIn = (inp && inp.surfSteer != null) ? inp.surfSteer : ((inp && inp.roll) ? inp.roll : ((inp && inp.yaw) ? inp.yaw : 0));
+
+    if (Math.abs(driveIn) > 0.05) {
+      P.surfSpd = clamp(P.surfSpd + driveIn * spec.accel * dt, -revMax, maxSpd);
+    } else {
+      const drag = isNaval ? 1.8 : 7.5;
+      if (Math.abs(P.surfSpd) <= drag * dt) P.surfSpd = 0;
+      else P.surfSpd -= Math.sign(P.surfSpd) * drag * dt;
+    }
+
+    // 차륜형(APC/MLRS) 및 함선은 이동 중 조향이 자연스럽고, 궤도형(MBT/IFV/SPAAG)은 제자리 피벗 선회 가능
+    const canPivot = !isNaval && !spec.wheeled;
+    const steerEff = canPivot ? 1.0 : clamp(Math.abs(P.surfSpd) / Math.max(2.0, maxSpd * 0.25), isNaval ? 0.22 : 0.35, 1.0);
+    const revSign = P.surfSpd < -0.5 ? -1 : 1;
+    P.heading = (P.heading || 0) + steerIn * (spec.turnRateDegS * D2R) * steerEff * revSign * dt;
+
+    // 포탑 회전·고각 추종 (마우스 조준)
+    const elevMin = ((spec.mainGun && spec.mainGun.elevMinDeg) || (spec.rocketLauncher && spec.rocketLauncher.elevMinDeg) || -6) * D2R;
+    const elevMax = ((spec.mainGun && spec.mainGun.elevMaxDeg) || (spec.rocketLauncher && spec.rocketLauncher.elevMaxDeg) || 55) * D2R;
+    const tRate = ((spec.mainGun && spec.mainGun.turretRateDegS) || (spec.rocketLauncher && spec.rocketLauncher.turretRateDegS) || 50) * D2R;
+    if (inp && typeof inp.turretYawDelta === 'number' && inp.turretYawDelta !== 0) {
+      P.turretYaw = (P.turretYaw != null ? P.turretYaw : P.heading) + clamp(inp.turretYawDelta, -tRate * dt * 3.0, tRate * dt * 3.0);
+      inp.turretYawDelta = 0;
+    }
+    if (inp && typeof inp.turretPitchDelta === 'number' && inp.turretPitchDelta !== 0) {
+      P.turretPitch = clamp((P.turretPitch || 0) + inp.turretPitchDelta, elevMin, elevMax);
+      inp.turretPitchDelta = 0;
+    }
+
+    const fx = Math.sin(P.heading), fz = Math.cos(P.heading);
+    const nx = P.pos[0] + fx * P.surfSpd * dt;
+    const nz = P.pos[2] + fz * P.surfSpd * dt;
+
+    // 맵 경계 안전 클램핑
+    const maxMap = (W.mpConquest && W.mpConquest.baseZ ? W.mpConquest.baseZ + 6000 : 48000);
+    const cx = clamp(nx, -maxMap, maxMap);
+    const cz = clamp(nz, -maxMap, maxMap);
+
+    if (isNaval) {
+      P.pos[0] = cx;
+      P.pos[1] = 0;
+      P.pos[2] = cz;
+      P.vel = [fx * P.surfSpd, 0, fz * P.surfSpd];
+      const waveRoll = Math.sin((W.t || 0) * 1.15 + cx * 0.01) * 0.025;
+      P.f = [fx, 0, fz];
+      P.r = [fz, waveRoll, -fx];
+      P.u = [-fx * waveRoll, 1, -fz * waveRoll];
+    } else {
+      const hC = typeof terrainH === 'function' ? terrainH(cx, cz) : 0;
+      const hF = typeof terrainH === 'function' ? terrainH(cx + fx * 4, cz + fz * 4) : hC;
+      const hR = typeof terrainH === 'function' ? terrainH(cx + fz * 4, cz - fx * 4) : hC;
+      const pitchSlope = clamp(Math.atan2(hF - hC, 4), -0.45, 0.45);
+      const rollSlope = clamp(Math.atan2(hR - hC, 4), -0.38, 0.38);
+      // 급경사 감속
+      if (pitchSlope > 0.14 && P.surfSpd > 0) P.surfSpd = Math.max(0, P.surfSpd - pitchSlope * 14 * dt);
+      P.pos[0] = cx;
+      P.pos[1] = hC + 0.35;
+      P.pos[2] = cz;
+      P.vel = [fx * P.surfSpd, (hF - hC) * 0.25 * (P.surfSpd / 4), fz * P.surfSpd];
+      const cp = Math.cos(pitchSlope), sp = Math.sin(pitchSlope);
+      P.f = V.norm([fx * cp, sp, fz * cp]);
+      const rawR = V.norm([fz, Math.sin(rollSlope), -fx]);
+      P.u = V.norm(V.cross(P.f, rawR));
+      P.r = V.norm(V.cross(P.u, P.f));
+    }
+
+    P.thr = clamp(Math.abs(P.surfSpd) / Math.max(1, maxSpd), 0, 1);
+
+    // 쿨다운 및 재장전 갱신
+    if (P.surfGunCd > 0) P.surfGunCd = Math.max(0, P.surfGunCd - dt);
+    if (P.surfCoaxCd > 0) P.surfCoaxCd = Math.max(0, P.surfCoaxCd - dt);
+    if (P.surfInfantryCd > 0) P.surfInfantryCd = Math.max(0, P.surfInfantryCd - dt);
+    if (P.surfMagReloadT > 0) {
+      P.surfMagReloadT = Math.max(0, P.surfMagReloadT - dt);
+      if (P.surfMagReloadT <= 0 && spec.mainGun && spec.mainGun.magSize) {
+        P.surfMagLeft = spec.mainGun.magSize;
+        if (typeof call === 'function') call(W, `${spec.mainGun.name} 장전 완료`, '#7dff8a');
+      }
+    }
+    if (P.surfRocketReloadT > 0) {
+      P.surfRocketReloadT = Math.max(0, P.surfRocketReloadT - dt);
+      if (P.surfRocketReloadT <= 0 && spec.rocketLauncher) {
+        P.surfRockets = spec.rocketLauncher.maxRockets;
+        if (typeof call === 'function') call(W, `로켓 포드 12발 재장전 완료!`, '#7dff8a');
+      }
+    }
+
+    // 락온 표적 생존 유지 검사
+    if (P.surfLockTgt && !P.surfLockTgt.alive) P.surfLockTgt = null;
+  }
+
+  function acquireSurfaceTarget(W, P, cycleNext) {
+    if (!W || !P || !P.isSurface) return null;
+    const spec = P.surfaceSpec || getSurfaceSpec(P.surfaceClass, P.awacsType, P.isNaval);
+    const maxR = spec.radarRangeM || 8000;
+    const cands = [];
+    const addList = (arr, isAir) => {
+      if (!Array.isArray(arr)) return;
+      for (const e of arr) {
+        if (!e || !e.alive || !e.pos || e.friendly || e.side === 0) continue;
+        const d = V.dist(P.pos, e.pos);
+        if (d > maxR || d < 35) continue;
+        cands.push({ e, d, isAir });
+      }
+    };
+    addList(W.escorts, true);
+    addList(W.bombers, true);
+    addList(W.mpSurfaceUnits, false);
+    addList(W.ground, false);
+    if (!cands.length) {
+      P.surfLockTgt = null;
+      return null;
+    }
+    // SPAAG/이지스함은 공중 표적 우선, 그 외는 지상/해상 표적 우선
+    cands.sort((a, b) => {
+      const pa = spec.hasAirLead ? (a.isAir ? 0 : 1) : (a.isAir ? 1 : 0);
+      const pb = spec.hasAirLead ? (b.isAir ? 0 : 1) : (b.isAir ? 1 : 0);
+      if (pa !== pb) return pa - pb;
+      return a.d - b.d;
+    });
+    if (cycleNext && P.surfLockTgt) {
+      const idx = cands.findIndex((c) => c.e === P.surfLockTgt);
+      P.surfLockTgt = cands[(idx + 1) % cands.length].e;
+    } else {
+      P.surfLockTgt = cands[0].e;
+    }
+    if (typeof beep === 'function') beep(880, 0.06, 0.04);
+    return P.surfLockTgt;
+  }
+
+  function fireSurfaceMainWeapon(W, P) {
+    if (!W || !P || !P.alive || !P.isSurface) return false;
+    const spec = P.surfaceSpec || getSurfaceSpec(P.surfaceClass, P.awacsType, P.isNaval);
+    if (!W.surfaceProjectiles) W.surfaceProjectiles = [];
+
+    // 1) MLRS / 유도탄고속함: 주포 없음 -> 12발 로켓/유도탄 발사대 (HE / HEAT / PGM)
+    if (spec.noMainGun && spec.rocketLauncher) {
+      if (P.surfGunCd > 0 || P.surfRocketReloadT > 0) return false;
+      if ((P.surfRockets || 0) <= 0) {
+        P.surfRocketReloadT = spec.rocketLauncher.podReloadSec;
+        if (typeof call === 'function') call(W, `로켓 잔탄 소진 — 재장전 중 (${spec.rocketLauncher.podReloadSec}s)`, '#ffd24a');
+        return false;
+      }
+      const ammoList = spec.rocketLauncher.ammoTypes;
+      const ammo = ammoList[clamp(P.surfAmmoIdx || 0, 0, ammoList.length - 1)];
+      const muz = _getSurfaceTurretMuzzle(P);
+      const tgt = ammo.guided ? (P.surfLockTgt && P.surfLockTgt.alive ? P.surfLockTgt : null) : null;
+      const tgtPos = ammo.guided ? (tgt ? tgt.pos.slice() : (P.surfPgmPos ? P.surfPgmPos.slice() : null)) : null;
+
+      W.surfaceProjectiles.push({
+        id: 'SR_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        kind: 'rocket',
+        ammoId: ammo.id,
+        owner: P,
+        side: P.side != null ? P.side : 0,
+        team: P.team || null,
+        pos: muz.pos.slice(),
+        vel: [muz.dir[0] * ammo.speed, Math.max(25, muz.dir[1] * ammo.speed + 42), muz.dir[2] * ammo.speed],
+        dmg: ammo.dmg,
+        splashR: ammo.splashR,
+        armorPen: ammo.armorPen || 1.0,
+        guided: !!ammo.guided,
+        tgt,
+        tgtPos,
+        t: 0,
+        life: ammo.guided ? 28 : 16,
+        alive: true,
+        trail: [],
+      });
+      P.surfRockets = Math.max(0, (P.surfRockets || 0) - 1);
+      P.surfGunCd = spec.rocketLauncher.fireInterval;
+      if (P.surfRockets === 0) {
+        P.surfRocketReloadT = spec.rocketLauncher.podReloadSec;
+        if (typeof call === 'function') call(W, `12발 전탄 발사 완료 — 재장전 시작 (${spec.rocketLauncher.podReloadSec}s)`, '#ffd24a');
+      }
+      if (typeof beep === 'function') beep(ammo.guided ? 680 : 420, 0.09, 0.05);
+      return true;
+    }
+
+    // 2) MBT / IFV / APC / SPAAG / 전함 / 순양함 / 구축함 / 이지스함 주포
+    const gun = spec.mainGun;
+    if (!gun || P.surfGunCd > 0 || P.surfMagReloadT > 0) return false;
+    const muz = _getSurfaceTurretMuzzle(P);
+
+    let mode = null;
+    if (Array.isArray(spec.ammoModes) && spec.ammoModes.length) {
+      mode = spec.ammoModes[clamp(P.surfAmmoIdx || 0, 0, spec.ammoModes.length - 1)];
+    }
+
+    // 이지스함 SM-2 함대 방공 미사일 발사 모드
+    if (mode && mode.isSam) {
+      if (!P.surfLockTgt || !P.surfLockTgt.alive) {
+        if (typeof call === 'function') call(W, '⚠ SM-2 발사에는 먼저 [R] 공중 표적 락온이 필요합니다!', '#ffd24a');
+        return false;
+      }
+      W.surfaceProjectiles.push({
+        id: 'SAM_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        kind: 'sam',
+        ammoId: 'SAM',
+        owner: P,
+        side: P.side != null ? P.side : 0,
+        team: P.team || null,
+        pos: [P.pos[0], P.pos[1] + 9, P.pos[2]],
+        vel: [muz.dir[0] * 320, Math.max(220, muz.dir[1] * 320), muz.dir[2] * 320],
+        speedMax: mode.muzzle || 920,
+        dmg: mode.dmg || 85,
+        proxR: mode.proxR || 30,
+        splashR: mode.splashR || 20,
+        guided: true,
+        tgt: P.surfLockTgt,
+        t: 0,
+        life: 24,
+        alive: true,
+        trail: [],
+      });
+      P.surfGunCd = 3.2;
+      if (typeof beep === 'function') beep(960, 0.10, 0.05);
+      return true;
+    }
+
+    const salvo = gun.salvo || 1;
+    const muzzleSpd = (mode && mode.muzzle) ? mode.muzzle : gun.muzzle;
+    const dmg = (mode && mode.dmg) ? mode.dmg : gun.dmg;
+    const splashR = (mode && mode.splashR != null) ? mode.splashR : (gun.splashR || 8);
+    const proxR = (mode && mode.proxR) ? mode.proxR : 0;
+    const armorPen = (mode && mode.armorPen) ? mode.armorPen : 1.0;
+
+    for (let s = 0; s < salvo; s++) {
+      const spread = salvo > 1 ? (s - (salvo - 1) * 0.5) * 0.008 : 0.0015;
+      const sx = muz.dir[0] + (Math.random() - 0.5) * spread;
+      const sy = muz.dir[1] + (Math.random() - 0.5) * spread * 0.6;
+      const sz = muz.dir[2] + (Math.random() - 0.5) * spread;
+      const norm = V.norm([sx, sy, sz]);
+      W.surfaceProjectiles.push({
+        id: 'SH_' + Date.now() + '_' + s + '_' + Math.random().toString(36).slice(2, 5),
+        kind: 'shell',
+        ammoId: mode ? mode.id : 'STD',
+        caliberMm: gun.caliberMm || 76,
+        owner: P,
+        side: P.side != null ? P.side : 0,
+        team: P.team || null,
+        pos: muz.pos.slice(),
+        vel: [norm[0] * muzzleSpd, norm[1] * muzzleSpd, norm[2] * muzzleSpd],
+        dmg,
+        splashR,
+        proxR,
+        airBonus: (mode && mode.airBonus) ? mode.airBonus : 1.0,
+        armorPen,
+        t: 0,
+        life: gun.caliberMm >= 120 ? 11.0 : 6.5,
+        alive: true,
+        trail: [],
+      });
+    }
+
+    P.surfGunCd = gun.reloadSec;
+    if (gun.magSize) {
+      P.surfMagLeft = Math.max(0, (P.surfMagLeft || 1) - 1);
+      if (P.surfMagLeft <= 0) {
+        P.surfMagReloadT = gun.magReloadSec || 4.5;
+        if (typeof call === 'function') call(W, `${gun.name} 탄창 재장전 (${P.surfMagReloadT.toFixed(1)}s)`, '#ffd24a');
+      }
+    }
+    if (typeof beep === 'function') beep(gun.caliberMm >= 120 ? 190 : (gun.caliberMm >= 40 ? 310 : 540), 0.08, 0.05);
+    return true;
+  }
+
+  function fireSurfaceCoaxMg(W, P) {
+    if (!W || !P || !P.alive || !P.isSurface) return false;
+    const spec = P.surfaceSpec || getSurfaceSpec(P.surfaceClass, P.awacsType, P.isNaval);
+    if (!spec.coax || P.surfCoaxCd > 0 || (P.surfCoaxAmmo || 0) <= 0) return false;
+    const muz = _getSurfaceTurretMuzzle(P);
+    if (!W.bullets) W.bullets = [];
+    const sp = 0.008;
+    const d = V.norm([muz.dir[0] + (Math.random() - 0.5) * sp, muz.dir[1] + (Math.random() - 0.5) * sp, muz.dir[2] + (Math.random() - 0.5) * sp]);
+    W.bullets.push({
+      pos: muz.pos.slice(),
+      vel: [d[0] * spec.coax.muzzle, d[1] * spec.coax.muzzle, d[2] * spec.coax.muzzle],
+      owner: P,
+      side: P.side != null ? P.side : 0,
+      dmg: spec.coax.dmg,
+      caliberMm: 7.62,
+      t: 0,
+      life: 2.0,
+      alive: true,
+    });
+    P.surfCoaxCd = spec.coax.rof || 0.1;
+    P.surfCoaxAmmo = Math.max(0, (P.surfCoaxAmmo || 0) - 1);
+    return true;
+  }
+
+  // APC [G] 보병 분대 하차 (맨패즈 반: 헬기 우선 타게팅 + 거리 내 고정익 사격 / 대전차 반: 무반동포 + 탑어택 재블린)
+  function deployApcInfantrySquad(W, P) {
+    if (!W || !P || !P.alive || !P.isSurface) return { ok: false, reason: 'NOT_SURFACE' };
+    const spec = P.surfaceSpec || getSurfaceSpec(P.surfaceClass, P.awacsType, P.isNaval);
+    if (spec.isNaval || spec.classKey !== 'APC') {
+      if (typeof call === 'function') call(W, '⚠ 보병 분대 하차는 지상전 병력수송장갑차(APC) 전용입니다!', '#ffaa44');
+      return { ok: false, reason: 'NOT_APC' };
+    }
+    if ((P.surfInfantryCd || 0) > 0.1) {
+      if (typeof call === 'function') call(W, `보병 분대 재편성 대기 (${Math.ceil(P.surfInfantryCd)}초)`, '#ffd24a');
+      return { ok: false, reason: 'COOLDOWN' };
+    }
+    if (!Array.isArray(W.mpInfantrySquads)) W.mpInfantrySquads = [];
+    // 동일 소유자의 기존 분대 교체 (차량당 최대 1개 소대 유지)
+    const ownerId = P.id || P.peerId || 'LOCAL_APC';
+    W.mpInfantrySquads = W.mpInfantrySquads.filter((sq) => sq.ownerId !== ownerId);
+
+    const h = P.heading || 0;
+    const backX = P.pos[0] - Math.sin(h) * 18;
+    const backZ = P.pos[2] - Math.cos(h) * 18;
+    const sideX = Math.cos(h) * 14;
+    const sideZ = -Math.sin(h) * 14;
+    const yL = (typeof terrainH === 'function' ? terrainH(backX - sideX, backZ - sideZ) : P.pos[1]) + 1.2;
+    const yR = (typeof terrainH === 'function' ? terrainH(backX + sideX, backZ + sideZ) : P.pos[1]) + 1.2;
+
+    const sqId = `INF_${ownerId}_${Math.floor((W.t || 0) * 10)}`;
+    const team = P.team || (P.side === 1 ? 'RED' : 'BLUE');
+    const side = P.side != null ? P.side : 0;
+
+    const manpads = {
+      id: `${sqId}_AA`,
+      ownerId,
+      team,
+      side,
+      friendly: side === 0,
+      role: 'MANPADS',
+      label: '하차 보병 [맨패즈 대공반]',
+      pos: [backX - sideX, yL, backZ - sideZ],
+      hp: 65,
+      hpMax: 65,
+      alive: true,
+      ammo: 4,
+      fireCd: 1.5,
+      rangeHeliM: 4600,
+      rangeJetM: 3600,
+      expiresT: (W.t || 0) + 180,
+    };
+    const atTeam = {
+      id: `${sqId}_AT`,
+      ownerId,
+      team,
+      side,
+      friendly: side === 0,
+      role: 'AT_TEAM',
+      label: '하차 보병 [대전차반: 무반동포·재블린]',
+      pos: [backX + sideX, yR, backZ + sideZ],
+      hp: 75,
+      hpMax: 75,
+      alive: true,
+      javelinAmmo: 3,
+      recoillessAmmo: 6,
+      fireCd: 1.8,
+      rangeRecoillessM: 950,
+      rangeJavelinM: 2600,
+      expiresT: (W.t || 0) + 180,
+    };
+    W.mpInfantrySquads.push(manpads, atTeam);
+    P.surfInfantryCd = 40.0;
+    if (typeof call === 'function') call(W, '🪖 보병 분대 하차 완료! (맨패즈반: 헬기 우선 · 대전차반: 무반동포/재블린)', '#54f0a0');
+    if (typeof MP_NET !== 'undefined' && MP_NET && typeof MP_NET.sendDeployInfantry === 'function' && W.isMultiplayer) {
+      MP_NET.sendDeployInfantry(manpads.pos, atTeam.pos);
+    }
+    return { ok: true, manpads, atTeam };
+  }
+
+  // APC 하차 보병 분대 AI 시뮬레이션 (맨패즈: 헬기 최우선 + 저공 고정익 / 대전차반: 무반동포 + 탑어택 재블린)
+  function stepSurfaceInfantrySquads(W, dt) {
+    if (!W || !Array.isArray(W.mpInfantrySquads) || !W.mpInfantrySquads.length) return;
+    if (!W.surfaceProjectiles) W.surfaceProjectiles = [];
+
+    for (let i = W.mpInfantrySquads.length - 1; i >= 0; i--) {
+      const sq = W.mpInfantrySquads[i];
+      if (!sq || !sq.alive || (sq.expiresT && (W.t || 0) > sq.expiresT)) {
+        W.mpInfantrySquads.splice(i, 1);
+        continue;
+      }
+      sq.fireCd = Math.max(0, (sq.fireCd || 0) - dt);
+      if (sq.fireCd > 0) continue;
+
+      if (sq.role === 'MANPADS' && (sq.ammo || 0) > 0) {
+        // 1순위: 사거리 내 적 헬리콥터 / 2순위: 사거리 내 저공 적 고정익
+        let bestHeli = null, bestHeliD = sq.rangeHeliM || 4600;
+        let bestJet = null, bestJetD = sq.rangeJetM || 3600;
+        const scanAir = (arr) => {
+          if (!Array.isArray(arr)) return;
+          for (const e of arr) {
+            if (!e || !e.alive || !e.pos) continue;
+            if ((e.side != null ? e.side : 1) === sq.side) continue;
+            const d = V.dist(sq.pos, e.pos);
+            const isHeli = !!(e.isHeli || (e.ac && e.ac.isHeli));
+            if (isHeli) {
+              if (d < bestHeliD) { bestHeliD = d; bestHeli = e; }
+            } else if (d < bestJetD && (e.pos[1] - sq.pos[1]) < 2800) {
+              bestJetD = d; bestJet = e;
+            }
+          }
+        };
+        if (sq.side === 0) {
+          scanAir(W.escorts);
+          scanAir(W.bombers);
+        } else {
+          if (W.player && W.player.alive && !W.player.isSurface) scanAir([W.player]);
+          scanAir(W.allies);
+        }
+        const chosen = bestHeli || bestJet;
+        if (chosen) {
+          const dir = V.norm(V.sub(chosen.pos, sq.pos));
+          W.surfaceProjectiles.push({
+            id: 'MPD_' + Date.now() + '_' + i,
+            kind: 'manpads',
+            ammoId: 'MANPADS',
+            owner: sq,
+            side: sq.side,
+            team: sq.team,
+            pos: [sq.pos[0], sq.pos[1] + 2.2, sq.pos[2]],
+            vel: [dir[0] * 380, Math.max(95, dir[1] * 380 + 45), dir[2] * 380],
+            speedMax: 680,
+            dmg: 48,
+            proxR: 22,
+            splashR: 12,
+            guided: true,
+            tgt: chosen,
+            t: 0,
+            life: 11,
+            alive: true,
+            trail: [],
+          });
+          sq.ammo--;
+          sq.fireCd = 6.5;
+          if (sq.side === 0 && typeof call === 'function') {
+            call(W, `🚀 아군 맨패즈반 → ${bestHeli ? '적 헬기 우선' : '적기'} 대공 발사! (잔탄 ${sq.ammo})`, '#54f0a0');
+          }
+        }
+      } else if (sq.role === 'AT_TEAM') {
+        // 적 지상 기갑/콘보이 탐색 -> 950m 이내 무반동포, 950~2600m 탑어택 재블린 발사!
+        let bestTgt = null, bestD = sq.rangeJavelinM || 2600;
+        const scanGround = (arr) => {
+          if (!Array.isArray(arr)) return;
+          for (const g of arr) {
+            if (!g || !g.alive || !g.pos) continue;
+            if ((g.side != null ? g.side : 1) === sq.side) continue;
+            const d = V.dist(sq.pos, g.pos);
+            if (d < bestD) { bestD = d; bestTgt = g; }
+          }
+        };
+        scanGround(W.mpSurfaceUnits);
+        if (sq.side === 0) scanGround(W.ground);
+        if (sq.side === 1 && W.player && W.player.alive && W.player.isSurface) scanGround([W.player]);
+
+        if (bestTgt) {
+          if (bestD <= (sq.rangeRecoillessM || 950) && (sq.recoillessAmmo || 0) > 0) {
+            // 근거리 무반동포 직사
+            const dir = V.norm(V.sub([bestTgt.pos[0], bestTgt.pos[1] + 1.5, bestTgt.pos[2]], sq.pos));
+            W.surfaceProjectiles.push({
+              id: 'RCL_' + Date.now() + '_' + i,
+              kind: 'shell',
+              ammoId: 'RECOILLESS',
+              caliberMm: 84,
+              owner: sq,
+              side: sq.side,
+              team: sq.team,
+              pos: [sq.pos[0], sq.pos[1] + 1.8, sq.pos[2]],
+              vel: [dir[0] * 320, dir[1] * 320 + 18, dir[2] * 320],
+              dmg: 88,
+              splashR: 10,
+              armorPen: 1.35,
+              t: 0,
+              life: 5.5,
+              alive: true,
+              trail: [],
+            });
+            sq.recoillessAmmo--;
+            sq.fireCd = 4.8;
+          } else if ((sq.javelinAmmo || 0) > 0) {
+            // 중거리 탑어택 재블린(Javelin) 발사!
+            const dir = V.norm(V.sub(bestTgt.pos, sq.pos));
+            W.surfaceProjectiles.push({
+              id: 'JAV_' + Date.now() + '_' + i,
+              kind: 'javelin',
+              ammoId: 'JAVELIN',
+              owner: sq,
+              side: sq.side,
+              team: sq.team,
+              pos: [sq.pos[0], sq.pos[1] + 2.0, sq.pos[2]],
+              vel: [dir[0] * 110, 145, dir[2] * 110], // 초기 상향 탑어택 궤적
+              speedMax: 240,
+              dmg: 185,
+              splashR: 12,
+              armorPen: 1.85,
+              guided: true,
+              topAttack: true,
+              tgt: bestTgt,
+              t: 0,
+              life: 16,
+              alive: true,
+              trail: [],
+            });
+            sq.javelinAmmo--;
+            sq.fireCd = 7.2;
+            if (sq.side === 0 && typeof call === 'function') {
+              call(W, `🎯 아군 대전차반 재블린 발사! (잔탄 ${sq.javelinAmmo})`, '#ffd24a');
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 지상/해상 탄두·로켓·맨패즈·재블린 물리 및 피격 판정
+  function stepSurfaceProjectiles(W, dt) {
+    if (!W || !Array.isArray(W.surfaceProjectiles) || !W.surfaceProjectiles.length) return;
+    for (let i = W.surfaceProjectiles.length - 1; i >= 0; i--) {
+      const pr = W.surfaceProjectiles[i];
+      if (!pr || !pr.alive) { W.surfaceProjectiles.splice(i, 1); continue; }
+      pr.t += dt;
+      if (pr.t > pr.life) { pr.alive = false; W.surfaceProjectiles.splice(i, 1); continue; }
+
+      if (pr.trail) {
+        pr.trail.push(pr.pos.slice());
+        if (pr.trail.length > 14) pr.trail.shift();
+      }
+
+      if (pr.guided) {
+        let aimPos = pr.tgt && pr.tgt.alive ? pr.tgt.pos : pr.tgtPos;
+        if (aimPos) {
+          if (pr.topAttack && pr.t < 2.2) {
+            aimPos = [aimPos[0], aimPos[1] + 150, aimPos[2]];
+          }
+          const toT = V.sub(aimPos, pr.pos);
+          const dist = V.len(toT);
+          if (dist > 1) {
+            const wantSpd = pr.speedMax || V.len(pr.vel) || 380;
+            const curDir = V.norm(pr.vel);
+            const tgtDir = [toT[0] / dist, toT[1] / dist, toT[2] / dist];
+            const turnK = Math.min(1, dt * (pr.kind === 'manpads' || pr.kind === 'sam' ? 7.5 : 4.8));
+            const nd = V.norm([
+              curDir[0] + (tgtDir[0] - curDir[0]) * turnK,
+              curDir[1] + (tgtDir[1] - curDir[1]) * turnK,
+              curDir[2] + (tgtDir[2] - curDir[2]) * turnK,
+            ]);
+            pr.vel = [nd[0] * wantSpd, nd[1] * wantSpd, nd[2] * wantSpd];
+          }
+        }
+      } else {
+        pr.vel[1] -= 9.81 * dt;
+      }
+
+      pr.pos[0] += pr.vel[0] * dt;
+      pr.pos[1] += pr.vel[1] * dt;
+      pr.pos[2] += pr.vel[2] * dt;
+
+      const gh = typeof terrainH === 'function' ? terrainH(pr.pos[0], pr.pos[2]) : 0;
+      let hitEntity = null;
+      let detonated = pr.pos[1] <= gh + 0.4;
+
+      // 근접신관 / 직격 판정 (적 항공기·헬기 + 적 지상/해상 유닛)
+      const checkTargets = (arr, hitR) => {
+        if (!Array.isArray(arr) || hitEntity) return;
+        for (const e of arr) {
+          if (!e || !e.alive || !e.pos || e === pr.owner) continue;
+          if ((e.side != null ? e.side : 1) === pr.side) continue;
+          const d = V.dist(pr.pos, e.pos);
+          const effR = Math.max(hitR, pr.proxR || 0);
+          if (d <= effR) {
+            hitEntity = e;
+            detonated = true;
+            return;
+          }
+        }
+      };
+
+      if (pr.side === 0) {
+        checkTargets(W.escorts, 14);
+        checkTargets(W.bombers, 18);
+        checkTargets(W.mpSurfaceUnits, 16);
+        checkTargets(W.ground, 16);
+      } else {
+        if (W.player && W.player.alive) checkTargets([W.player], W.player.isSurface ? 16 : 14);
+        checkTargets(W.allies, 14);
+        checkTargets(W.mpSurfaceUnits, 16);
+      }
+
+      if (detonated) {
+        pr.alive = false;
+        if (typeof addFl === 'function') addFl(W, pr.pos, (pr.splashR || 10) >= 24 ? 1.5 : 0.8);
+        const applyDmg = (e, dmgAmt) => {
+          if (!e || !e.alive) return;
+          if (e.isSurface && e.surfaceSpec) {
+            const pen = pr.armorPen || 1.0;
+            const mul = (pr.caliberMm && pr.caliberMm < 30) ? (e.surfaceSpec.smallCalMul || 0.5) : 1.0;
+            const eff = Math.max(4, dmgAmt * mul * clamp(pen, 0.5, 2.0));
+            e.hp = Math.max(0, (e.hp || 100) - eff);
+            if (e.hp <= 0) e.alive = false;
+            if (pr.side === 0 && typeof MP_NET !== 'undefined' && MP_NET && typeof MP_NET.sendSurfaceHit === 'function' && W.isMultiplayer && e.id) {
+              MP_NET.sendSurfaceHit(e.id, eff, pr.ammoId || pr.kind);
+            }
+          } else if (typeof hurt === 'function') {
+            hurt(W, e, dmgAmt, pr.ammoId || pr.kind, pr.owner, pr.pos);
+          }
+        };
+        if (hitEntity) {
+          const bonus = (!hitEntity.isSurface && pr.airBonus) ? pr.airBonus : 1.0;
+          applyDmg(hitEntity, pr.dmg * bonus);
+        } else if ((pr.splashR || 0) > 4) {
+          const rMax = pr.splashR;
+          const splashList = (arr) => {
+            if (!Array.isArray(arr)) return;
+            for (const e of arr) {
+              if (!e || !e.alive || !e.pos || (e.side != null ? e.side : 1) === pr.side) continue;
+              const d = V.dist(pr.pos, e.pos);
+              if (d <= rMax) applyDmg(e, pr.dmg * (1 - d / rMax) * 0.85);
+            }
+          };
+          splashList(W.mpSurfaceUnits);
+          if (pr.side === 0) splashList(W.ground);
+        }
+        W.surfaceProjectiles.splice(i, 1);
+      }
+    }
+  }
+
+  // AI 육·해군 유닛 행동 루프 (레이더 사이트 점령 · 콘보이 소탕 · 적 기갑/함선 교전 · 대공 사격)
+  function stepSurfaceAiUnits(W, dt) {
+    if (!W || !Array.isArray(W.mpSurfaceUnits) || !W.mpSurfaceUnits.length) return;
+    const cq = W.mpConquest || null;
+    for (const u of W.mpSurfaceUnits) {
+      if (!u || !u.alive || u.isRemoteHuman) continue;
+      const spec = u.surfaceSpec || getSurfaceSpec(u.surfaceClass, u.awacsType, u.isNaval);
+      u.surfaceSpec = spec;
+      u.surfGunCd = Math.max(0, (u.surfGunCd || 0) - dt);
+      u.surfInfantryCd = Math.max(0, (u.surfInfantryCd || 0) - dt);
+
+      // 1) 목표 지점 결정: 지상전은 중앙 레이더 사이트 / 콘보이 이벤트, 항모전은 중앙 해역 / 적 함선
+      let goal = [0, 0, u.side === 0 ? 1400 : -1400];
+      if (cq && !u.isNaval && cq.dynamicEvent && cq.dynamicEvent.active && cq.dynamicEvent.pos && spec.classKey !== 'SPAAG') {
+        goal = cq.dynamicEvent.pos;
+      } else if (cq && !u.isNaval && cq.radarSite && cq.radarSite.groundPos) {
+        const rs = cq.radarSite.groundPos;
+        const spreadAng = ((u.slotIdx || 0) * 1.25) + (u.side === 0 ? 0.5 : Math.PI + 0.5);
+        const rad = spec.classKey === 'MLRS' ? 2800 : (spec.classKey === 'SPAAG' ? 1600 : 480);
+        goal = [rs[0] + Math.cos(spreadAng) * rad, 0, rs[2] + Math.sin(spreadAng) * rad];
+      } else if (u.isNaval) {
+        const zBand = spec.classKey === 'APC' ? (u.side === 0 ? 11000 : -11000) : (u.side === 0 ? 7500 : -7500);
+        goal = [((u.slotIdx || 0) - 2) * 2600, 0, zBand];
+      }
+
+      const dx = goal[0] - u.pos[0], dz = goal[2] - u.pos[2];
+      const distGoal = Math.hypot(dx, dz);
+      const wantH = Math.atan2(dx, dz);
+      let dH = wantH - (u.heading || 0);
+      while (dH > Math.PI) dH -= Math.PI * 2;
+      while (dH < -Math.PI) dH += Math.PI * 2;
+      u.heading = (u.heading || 0) + clamp(dH, -spec.turnRateDegS * D2R * dt, spec.turnRateDegS * D2R * dt);
+
+      const wantSpd = distGoal > 350 ? spec.maxSpdMs * 0.85 : (u.isNaval ? spec.maxSpdMs * 0.35 : 0);
+      u.surfSpd = (u.surfSpd || 0) + clamp(wantSpd - (u.surfSpd || 0), -spec.accel * dt, spec.accel * dt);
+      u.pos[0] += Math.sin(u.heading) * u.surfSpd * dt;
+      u.pos[2] += Math.cos(u.heading) * u.surfSpd * dt;
+      u.pos[1] = u.isNaval ? 0 : ((typeof terrainH === 'function' ? terrainH(u.pos[0], u.pos[2]) : 0) + 0.35);
+      u.vel = [Math.sin(u.heading) * u.surfSpd, 0, Math.cos(u.heading) * u.surfSpd];
+
+      // APC AI: 레이더 사이트 인근 진입 시 자동으로 보병 분대 하차
+      if (!u.isNaval && spec.classKey === 'APC' && distGoal < 2400 && u.surfInfantryCd <= 0) {
+        deployApcInfantrySquad(W, u);
+      }
+
+      // 2) 교전 표적 탐색 및 사격
+      let bestTgt = null, bestD = spec.radarRangeM || 5500;
+      const scan = (arr, isAir) => {
+        if (!Array.isArray(arr)) return;
+        for (const e of arr) {
+          if (!e || !e.alive || !e.pos || (e.side != null ? e.side : 1) === u.side) continue;
+          if (isAir && !spec.hasAirLead && spec.classKey !== 'IFV') continue;
+          const d = V.dist(u.pos, e.pos);
+          if (d < bestD) { bestD = d; bestTgt = e; }
+        }
+      };
+      if (spec.hasAirLead) {
+        if (u.side === 0) { scan(W.escorts, true); scan(W.bombers, true); }
+        else { if (W.player && W.player.alive && !W.player.isSurface) scan([W.player], true); scan(W.allies, true); scan(W.wingmen, true); }
+      }
+      scan(W.mpSurfaceUnits, false);
+      if (u.side === 0) scan(W.ground, false);
+      if (u.side === 1 && W.player && W.player.alive && W.player.isSurface) scan([W.player], false);
+
+      if (bestTgt) {
+        const isAirTgt = !bestTgt.isSurface && bestTgt.pos[1] > u.pos[1] + 25;
+        const lead = isAirTgt && spec.hasAirLead
+          ? solveSurfaceAirLead(u.pos, bestTgt.pos, bestTgt.vel, (spec.mainGun && spec.mainGun.muzzle) || 1180)
+          : { pos: bestTgt.pos };
+        const aimP = lead ? lead.pos : bestTgt.pos;
+        const rx = aimP[0] - u.pos[0], ry = aimP[1] - (u.pos[1] + 2.5), rz = aimP[2] - u.pos[2];
+        u.turretYaw = Math.atan2(rx, rz);
+        u.turretPitch = clamp(Math.atan2(ry, Math.hypot(rx, rz) || 1), -0.1, 1.35);
+        u.surfLockTgt = bestTgt;
+        if (u.surfGunCd <= 0 && bestD < (spec.noMainGun ? 7500 : (isAirTgt ? 6500 : 4200))) {
+          if (spec.noMainGun && spec.rocketLauncher) {
+            u.surfAmmoIdx = bestTgt.isSurface ? 1 : 2;
+            u.surfRockets = Math.max(1, u.surfRockets || 12);
+          } else if (spec.hasAirLead) {
+            u.surfAmmoIdx = isAirTgt ? 0 : 1;
+          }
+          fireSurfaceMainWeapon(W, u);
+          u.surfGunCd = Math.max(u.surfGunCd, spec.hasAirLead ? 0.9 : 3.4);
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3) 전용 3D 렌더링 (WebGL Z-Buffer 공유) + 카메라 + 지상/해상 전용 HUD
+  // ---------------------------------------------------------------------------
+  function drawSurfaceUnit3D(ctx, u, dist) {
+    if (!ctx || !u || !u.alive || !u.pos) return;
+    const spec = u.surfaceSpec || getSurfaceSpec(u.surfaceClass, u.awacsType, u.isNaval);
+    const mod = buildSurfaceModel3D(spec.classKey, spec.isNaval);
+    const h = u.heading || 0;
+    const ty = u.turretYaw != null ? u.turretYaw : h;
+    const tp = u.turretPitch != null ? u.turretPitch : 0.05;
+    const baseCol = spec.color || (spec.isNaval ? [120, 134, 150] : [110, 122, 98]);
+    const accentCol = u.side === 0 ? [85, 225, 165] : [235, 95, 78];
+    const fog = Math.min(0.7, (dist || 0) / 85000);
+    const strokeAlpha = dist > 4500 ? 0.14 : 0.34;
+    const ch = Math.cos(h), sh = Math.sin(h);
+    const cty = Math.cos(ty), sty = Math.sin(ty);
+    const ctp = Math.cos(tp), stp = Math.sin(tp);
+
+    const toW_hull = (q) => [
+      u.pos[0] + ch * q[0] + sh * q[2],
+      u.pos[1] + q[1],
+      u.pos[2] - sh * q[0] + ch * q[2],
+    ];
+    const tpivW = toW_hull(mod.turretPivot);
+    const toW_turret = (q) => [
+      tpivW[0] + cty * q[0] + sty * q[2],
+      tpivW[1] + q[1],
+      tpivW[2] - sty * q[0] + cty * q[2],
+    ];
+    const bpivW = toW_turret(mod.barrelPivot);
+    const toW_barrel = (q) => {
+      // q[2] 앞방향에 고각 tp 적용 후 방위각 ty 적용
+      const by = q[1] * ctp + q[2] * stp;
+      const bz = -q[1] * stp + q[2] * ctp;
+      return [
+        bpivW[0] + cty * q[0] + sty * bz,
+        bpivW[1] + by,
+        bpivW[2] - sty * q[0] + cty * bz,
+      ];
+    };
+
+    const queue = [];
+    const addParts = (parts, xform) => {
+      for (let i = 0; i < parts.length; i++) {
+        const it = parts[i];
+        const pts = it[0], k = it[1] || 0.9, mat = it[2] || 'body';
+        const w = pts.map(xform);
+        let cx = 0, cy = 0, cz = 0;
+        for (let j = 0; j < w.length; j++) { cx += w[j][0]; cy += w[j][1]; cz += w[j][2]; }
+        cx /= w.length; cy /= w.length; cz /= w.length;
+        const e1 = V.sub(w[1], w[0]), e2 = V.sub(w[2], w[0]);
+        let n = V.norm(V.cross(e1, e2));
+        const vDir = V.norm(V.sub(CAM.pos, [cx, cy, cz]));
+        if (V.dot(n, vDir) < 0) n = [-n[0], -n[1], -n[2]];
+        const ndotl = Math.max(0, V.dot(n, LIGHT));
+        const shv = (0.38 + 0.22 * (0.5 + 0.5 * n[1]) + 0.46 * ndotl) * k;
+        let col = baseCol;
+        let layer = 'opaque';
+        if (mat === 'bodyDark') col = [baseCol[0] * 0.72, baseCol[1] * 0.74, baseCol[2] * 0.76];
+        else if (mat === 'intake') col = [24, 28, 32];
+        else if (mat === 'nozzle') col = [48, 52, 58];
+        else if (mat === 'radome') col = [188, 196, 204];
+        else if (mat === 'canopy') col = [58, 114, 162];
+        else if (mat === 'accent') { col = accentCol; layer = 'accent'; }
+        const r01 = Math.max(0, Math.min(255, Math.round((col[0] * shv) * (1 - fog) + SKY[0] * fog))) / 255;
+        const g01 = Math.max(0, Math.min(255, Math.round((col[1] * shv) * (1 - fog) + SKY[1] * fog))) / 255;
+        const b01 = Math.max(0, Math.min(255, Math.round((col[2] * shv) * (1 - fog) + SKY[2] * fog))) / 255;
+        const depth = (cx - CAM.pos[0]) * CAM.f[0] + (cy - CAM.pos[1]) * CAM.f[1] + (cz - CAM.pos[2]) * CAM.f[2];
+        queue.push({
+          depth,
+          w,
+          layer,
+          rgba: [r01, g01, b01, 1.0],
+          strokeRgba: [16 / 255, 20 / 255, 24 / 255, strokeAlpha],
+          fill: rgb(col, shv, fog),
+          stroke: `rgba(16,20,24,${strokeAlpha})`,
+        });
+      }
+    };
+
+    addParts(mod.hull, toW_hull);
+    addParts(mod.turret, toW_turret);
+    addParts(mod.barrel, toW_barrel);
+
+    const glOk = (typeof AircraftGL !== 'undefined' && AircraftGL && typeof AircraftGL.renderQueue === 'function')
+      ? AircraftGL.renderQueue(ctx, queue, CAM, VW, VH, FOCAL)
+      : false;
+    if (!glOk) {
+      queue.sort((a, b) => b.depth - a.depth);
+      for (let i = 0; i < queue.length; i++) poly(ctx, queue[i].w, queue[i].fill, queue[i].stroke);
+    }
+  }
+
+  function updateSurfaceCamera(W, P) {
+    if (!P || !P.isSurface) return;
+    const isNaval = !!P.isNaval;
+    const ty = P.turretYaw != null ? P.turretYaw : (P.heading || 0);
+    const tp = P.turretPitch != null ? P.turretPitch : 0.05;
+    const ce = Math.cos(tp), se = Math.sin(tp);
+    const lookDir = V.norm([Math.sin(ty) * ce, se, Math.cos(ty) * ce]);
+    const rightV = V.norm(V.cross([0, 1, 0], lookDir));
+    const upV = V.norm(V.cross(lookDir, rightV));
+
+    if (P.surfZoom) {
+      // 포수 광학 조준경 뷰
+      const muz = _getSurfaceTurretMuzzle(P);
+      CAM.pos = [muz.pos[0] + upV[0] * (isNaval ? 4.5 : 1.2), muz.pos[1] + (isNaval ? 4.5 : 1.2), muz.pos[2] + upV[2] * (isNaval ? 4.5 : 1.2)];
+      CAM.f = lookDir;
+      CAM.r = rightV;
+      CAM.u = upV;
+      FOCAL = Math.min(VW, VH) * 2.15;
+    } else {
+      // 3인칭 차체/함선 후방 추적 카메라
+      const backD = isNaval ? 88 : 19;
+      const upH = isNaval ? 28 : 6.4;
+      const cp = [
+        P.pos[0] - lookDir[0] * backD,
+        P.pos[1] + upH - lookDir[1] * (backD * 0.42),
+        P.pos[2] - lookDir[2] * backD,
+      ];
+      if (!isNaval && typeof terrainH === 'function') {
+        const gh = terrainH(cp[0], cp[2]);
+        if (cp[1] < gh + 2.2) cp[1] = gh + 2.2;
+      } else if (cp[1] < 4.0) {
+        cp[1] = 4.0;
+      }
+      const aimPt = [P.pos[0] + lookDir[0] * 140, P.pos[1] + (isNaval ? 8 : 3.2) + lookDir[1] * 140, P.pos[2] + lookDir[2] * 140];
+      const cf = V.norm(V.sub(aimPt, cp));
+      const cr = V.norm(V.cross([0, 1, 0], cf));
+      const cu = V.norm(V.cross(cf, cr));
+      CAM.pos = cp;
+      CAM.f = cf;
+      CAM.r = cr;
+      CAM.u = cu;
+      FOCAL = Math.min(VW, VH) * 1.15;
+    }
+    CAM.init = true;
+  }
+
+  function drawSurfaceHud(ctx, W, P) {
+    if (!ctx || !W || !P || !P.isSurface) return;
+    const spec = P.surfaceSpec || getSurfaceSpec(P.surfaceClass, P.awacsType, P.isNaval);
+    const isNaval = !!spec.isNaval;
+    ctx.save();
+
+    // 1) 중앙 조준 십자선 (포수 줌 시 광학 거리 눈금 추가)
+    const cx = VW * 0.5, cy = VH * 0.5;
+    ctx.strokeStyle = P.surfZoom ? 'rgba(125,255,150,0.92)' : 'rgba(125,255,150,0.78)';
+    ctx.lineWidth = 1.5;
+    const gap = P.surfZoom ? 14 : 9, arm = P.surfZoom ? 42 : 20;
+    ctx.beginPath();
+    ctx.moveTo(cx - arm, cy); ctx.lineTo(cx - gap, cy);
+    ctx.moveTo(cx + gap, cy); ctx.lineTo(cx + arm, cy);
+    ctx.moveTo(cx, cy - arm * 0.7); ctx.lineTo(cx, cy - gap);
+    ctx.moveTo(cx, cy + gap); ctx.lineTo(cx, cy + arm);
+    ctx.stroke();
+    if (P.surfZoom) {
+      for (let t = 1; t <= 4; t++) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 10 + t * 1.5, cy + gap + t * 16);
+        ctx.lineTo(cx + 10 - t * 1.5, cy + gap + t * 16);
+        ctx.stroke();
+      }
+      txtFit(ctx, 'OPTICS 2.2x [RMB]', cx, cy - arm * 0.7 - 12, 160, '#7dff8a', 'center', 10.5, 8);
+    }
+
+    // 2) SPAAG / 이지스함: 락온 표적 3D 박스 + 실시간 항공기 예측 리드선!
+    if (P.surfLockTgt && P.surfLockTgt.alive && P.surfLockTgt.pos) {
+      const tgt = P.surfLockTgt;
+      const ts = typeof proj === 'function' ? proj(tgt.pos) : null;
+      const distM = V.dist(P.pos, tgt.pos);
+      if (ts) {
+        ctx.strokeStyle = '#ff6a4a';
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(ts[0] - 14, ts[1] - 14, 28, 28);
+        txtFit(ctx, `${(tgt.callsign || tgt.code || 'TGT')} ${(distM / 1000).toFixed(1)}km`, ts[0], ts[1] - 20, 140, '#ff8a66', 'center', 10.5, 8);
+      }
+      if (spec.hasAirLead) {
+        const mode = Array.isArray(spec.ammoModes) ? spec.ammoModes[clamp(P.surfAmmoIdx || 0, 0, spec.ammoModes.length - 1)] : null;
+        const muzzle = (mode && mode.muzzle) ? mode.muzzle : ((spec.mainGun && spec.mainGun.muzzle) || 1180);
+        const lead = solveSurfaceAirLead(P.pos, tgt.pos, tgt.vel, muzzle);
+        const ls = (lead && typeof proj === 'function') ? proj(lead.pos) : null;
+        if (ls) {
+          if (ts) {
+            ctx.save();
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = 'rgba(85, 245, 255, 0.85)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(ts[0], ts[1]); ctx.lineTo(ls[0], ls[1]); ctx.stroke();
+            ctx.restore();
+          }
+          ctx.strokeStyle = '#55f5ff';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.arc(ls[0], ls[1], 11, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(ls[0], ls[1], 2.5, 0, Math.PI * 2); ctx.fillStyle = '#ffea55'; ctx.fill();
+          txtFit(ctx, `LEAD ${lead.tti.toFixed(1)}s`, ls[0], ls[1] + 22, 90, '#55f5ff', 'center', 9.5, 8);
+        }
+      }
+    }
+
+    // 3) 좌하단 차체/함선 상태 패널 (방위각 · 포탑각 · 속도 · 장갑 HP)
+    const pw = 256, ph = 148, px = 20, py = VH - ph - 20;
+    if (typeof drawChamferBox === 'function') {
+      drawChamferBox(ctx, px, py, pw, ph, 'rgba(6, 16, 14, 0.86)', 'rgba(90, 215, 145, 0.65)', 8, 1.5);
+    }
+    txtFit(ctx, `${spec.name}`, px + 12, py + 18, pw - 96, '#7dff8a', 'left', 11.5, 8.5);
+    txtFit(ctx, `${spec.roleLabel} · ${spec.cost.toFixed(1)}PT`, px + pw - 10, py + 18, 92, '#ffd24a', 'right', 9.5, 7.8);
+
+    // 차체 + 포탑 방향 미니 나침반
+    const dcx = px + 46, dcy = py + 76;
+    ctx.fillStyle = 'rgba(4,12,10,0.88)';
+    ctx.beginPath(); ctx.arc(dcx, dcy, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(125,255,138,0.4)'; ctx.lineWidth = 1.2; ctx.stroke();
+    const relTurret = (P.turretYaw || 0) - (P.heading || 0);
+    ctx.save();
+    ctx.translate(dcx, dcy);
+    // 차체 사각형 (항상 위쪽 기준)
+    ctx.fillStyle = 'rgba(45,180,105,0.45)';
+    ctx.strokeStyle = '#7dff8a';
+    ctx.fillRect(-10, -16, 20, 32);
+    ctx.strokeRect(-10, -16, 20, 32);
+    // 포탑 및 포신 회전 표시
+    ctx.rotate(relTurret);
+    ctx.strokeStyle = '#55f5ff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -24); ctx.stroke();
+    ctx.fillStyle = '#55f5ff';
+    ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    const rx = px + 88, rw = pw - 100;
+    const spdDisp = isNaval ? `${Math.round(Math.abs(P.surfSpd || 0) * 1.94384)} kt` : `${Math.round(Math.abs(P.surfSpd || 0) * 3.6)} km/h`;
+    const maxDisp = isNaval ? `${spec.maxKt} kt` : `${spec.maxKmh} km/h`;
+    txtFit(ctx, `SPD ${spdDisp}`, rx, py + 42, rw * 0.55, '#9bc', 'left', 11, 8.5);
+    txtFit(ctx, `MAX ${maxDisp}`, rx + rw, py + 42, rw * 0.45, '#7dff8a', 'right', 9.5, 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(rx, py + 47, rw, 6);
+    ctx.fillStyle = '#55d8ff'; ctx.fillRect(rx, py + 47, rw * clamp(Math.abs(P.surfSpd || 0) / Math.max(1, spec.maxSpdMs), 0, 1), 6);
+
+    const hpFrac = clamp((P.hp || 0) / Math.max(1, P.hpMax || spec.hp), 0, 1);
+    const hpCol = hpFrac > 0.55 ? '#7dff8a' : (hpFrac > 0.25 ? '#ffd24a' : '#ff4a4a');
+    txtFit(ctx, `ARMOR ${Math.round(P.hp || 0)}/${spec.hp}`, rx, py + 72, rw, hpCol, 'left', 10.5, 8.2);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(rx, py + 77, rw, 7);
+    ctx.fillStyle = hpCol; ctx.fillRect(rx, py + 77, rw * hpFrac, 7);
+
+    txtFit(ctx, spec.armorLabel, rx, py + 98, rw, '#bfe8d8', 'left', 9.5, 7.8);
+    txtFit(ctx, 'WASD 주행 · 마우스 포탑 · LMB 주무장 · Space 기관총 · R 락온', px + 10, py + ph - 12, pw - 20, '#8ecfb0', 'left', 8.5, 7.2);
+
+    // 4) 우하단 무장 & 특수기믹 패널 (12발 로켓/탄종, 보병 하차, 구축함 헬기 갑판)
+    const ww = 268, wh = 138, wx = VW - ww - 20, wy = VH - wh - 20;
+    if (typeof drawChamferBox === 'function') {
+      drawChamferBox(ctx, wx, wy, ww, wh, 'rgba(6, 16, 14, 0.86)', 'rgba(90, 215, 145, 0.65)', 8, 1.5);
+    }
+    if (spec.noMainGun && spec.rocketLauncher) {
+      const rl = spec.rocketLauncher;
+      const curAmmo = rl.ammoTypes[clamp(P.surfAmmoIdx || 0, 0, rl.ammoTypes.length - 1)];
+      txtFit(ctx, `${rl.name}`, wx + 12, wy + 18, ww - 84, '#ffd24a', 'left', 11, 8.5);
+      txtFit(ctx, P.surfRocketReloadT > 0 ? `RLD ${P.surfRocketReloadT.toFixed(1)}s` : `${P.surfRockets}/${rl.maxRockets}`, wx + ww - 10, wy + 18, 70, P.surfRockets > 0 ? '#7dff8a' : '#ff7a3c', 'right', 11, 8.5);
+      rl.ammoTypes.forEach((am, idx) => {
+        const sel = idx === (P.surfAmmoIdx || 0);
+        txtFit(ctx, `[${idx + 1}] ${am.label}`, wx + 12, wy + 40 + idx * 18, ww - 24, sel ? '#ffea55' : '#89a89a', 'left', 9.8, 7.8);
+      });
+      txtFit(ctx, `[Space] ${spec.coax.name}: ${P.surfCoaxAmmo}발`, wx + 12, wy + 102, ww - 24, '#cfe8d8', 'left', 9.5, 7.8);
+      if (curAmmo && curAmmo.guided) {
+        txtFit(ctx, P.surfPgmPos ? '🎯 PGM 맵 좌표 지정됨 [M]' : 'ℹ [R] 락온 또는 [M] 맵 클릭으로 정밀유도 지정', wx + 12, wy + 122, ww - 24, '#55f5ff', 'left', 8.8, 7.2);
+      }
+    } else {
+      const gun = spec.mainGun;
+      const readyStr = P.surfMagReloadT > 0
+        ? `RELOAD ${P.surfMagReloadT.toFixed(1)}s`
+        : (P.surfGunCd > 0.08 ? `CD ${P.surfGunCd.toFixed(1)}s` : (gun.magSize ? `READY ${P.surfMagLeft}/${gun.magSize}` : 'READY'));
+      txtFit(ctx, `${gun.name}`, wx + 12, wy + 18, ww - 95, '#7dff8a', 'left', 11, 8.5);
+      txtFit(ctx, readyStr, wx + ww - 10, wy + 18, 86, P.surfGunCd > 0.08 || P.surfMagReloadT > 0 ? '#ffd24a' : '#7dff8a', 'right', 10.5, 8);
+      if (Array.isArray(spec.ammoModes) && spec.ammoModes.length) {
+        spec.ammoModes.forEach((md, idx) => {
+          const sel = idx === (P.surfAmmoIdx || 0);
+          txtFit(ctx, `[${idx + 1}] ${md.label}`, wx + 12, wy + 40 + idx * 17, ww - 24, sel ? '#55f5ff' : '#89a89a', 'left', 9.5, 7.6);
+        });
+      }
+      txtFit(ctx, `[Space] ${spec.coax.name}: ${P.surfCoaxAmmo}발`, wx + 12, wy + 96, ww - 24, '#cfe8d8', 'left', 9.5, 7.8);
+      if (spec.canDeployInfantry) {
+        const infStr = P.surfInfantryCd > 0.1
+          ? `🪖 [G] 보병 분대 재편성: ${Math.ceil(P.surfInfantryCd)}s`
+          : '🪖 [G] 보병 분대 하차 가능 (맨패즈 + 대전차반)';
+        txtFit(ctx, infStr, wx + 12, wy + 118, ww - 24, P.surfInfantryCd > 0.1 ? '#ffd24a' : '#54f0a0', 'left', 9.2, 7.4);
+      } else if (spec.isHeliSpawnDeck) {
+        txtFit(ctx, '🚁 아군 헬리콥터 이동식 해상 스폰장 활성', wx + 12, wy + 118, ww - 24, '#38f2ff', 'left', 9.5, 7.6);
+      } else if (spec.hasAirLead) {
+        txtFit(ctx, '📡 [R/T] 항공기 락온 시 3D 예측 리드선 활성화', wx + 12, wy + 118, ww - 24, '#55f5ff', 'left', 9.2, 7.6);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  const _exp = typeof window !== 'undefined' ? window : global;
+  if (typeof window !== 'undefined') {
+    window.SURFACE_CLASS_ORDER = SURFACE_CLASS_ORDER;
+    window.SURFACE_CLASSES = SURFACE_CLASSES;
+    window.SURFACE_FACTION_ROSTER = SURFACE_FACTION_ROSTER;
+    window.getSurfaceSpec = getSurfaceSpec;
+    window.buildSurfaceModel3D = buildSurfaceModel3D;
+    window.initSurfacePlayer = initSurfacePlayer;
+    window.solveSurfaceAirLead = solveSurfaceAirLead;
+    window.stepSurfacePlayer = stepSurfacePlayer;
+    window.acquireSurfaceTarget = acquireSurfaceTarget;
+    window.fireSurfaceMainWeapon = fireSurfaceMainWeapon;
+    window.fireSurfaceCoaxMg = fireSurfaceCoaxMg;
+    window.deployApcInfantrySquad = deployApcInfantrySquad;
+    window.stepSurfaceInfantrySquads = stepSurfaceInfantrySquads;
+    window.stepSurfaceProjectiles = stepSurfaceProjectiles;
+    window.stepSurfaceAiUnits = stepSurfaceAiUnits;
+    window.drawSurfaceUnit3D = drawSurfaceUnit3D;
+    window.updateSurfaceCamera = updateSurfaceCamera;
+    window.drawSurfaceHud = drawSurfaceHud;
+  } else {
+    Object.assign(_exp, {
+      SURFACE_CLASS_ORDER, SURFACE_CLASSES, SURFACE_FACTION_ROSTER,
+      getSurfaceSpec, buildSurfaceModel3D, initSurfacePlayer, solveSurfaceAirLead,
+      stepSurfacePlayer, acquireSurfaceTarget, fireSurfaceMainWeapon, fireSurfaceCoaxMg,
+      deployApcInfantrySquad, stepSurfaceInfantrySquads, stepSurfaceProjectiles,
+      stepSurfaceAiUnits, drawSurfaceUnit3D, updateSurfaceCamera, drawSurfaceHud,
+    });
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

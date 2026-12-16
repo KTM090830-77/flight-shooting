@@ -4059,20 +4059,98 @@ function aiEscort(W, e, dt) {
     }
   }
 
-  // [0-MP] 멀티플레이 AI 봇 전용 DFM 추격 / 공방전 ASM 고속 침투 컨트롤러 (테스트 모드: W.mpBotTestNoFire 시 무장 미발사)
+  // [0-MP] 멀티플레이 AI 봇 전용 DFM 추격 / 공방전 ASM 고속 침투 / 역할군 능동 작전 컨트롤러 (테스트 모드: W.mpBotTestNoFire 시 무장 미발사)
   if (e.isMpBot && W.isMultiplayer) {
     const testNoFire = W.mpBotTestNoFire !== false;
     const cq = W.mpMatch && W.mpMatch.conquest;
     const myTeam = W.mpTeam || 'BLUE';
     const enemyTeam = myTeam === 'BLUE' ? 'RED' : 'BLUE';
+    const botTeam = e.mpBotTeam || (e.isFriendly ? myTeam : enemyTeam);
+    const botEnemyTeam = botTeam === 'BLUE' ? 'RED' : 'BLUE';
+    const isHeliBot = !!(e.isHeliBot || (e.ac && e.ac.isHeli));
+    const botRole = e.mpBotRole || (isHeliBot ? 'ATTACK_HELI' : 'MULTIROLE');
+
+    // 회전익(헬기) AI는 절대 DFM/ASM을 개시할 수 없음 (고정익이 헬기 상대로 DFM 거는 것은 허용)
+    if (isHeliBot) {
+      e.asmActive = false;
+      e.mpAiDfmActive = false;
+    }
+
+    // [AWACS 전술 핑 & 자연어 지령 & 역할군 능동 작전]: 회피 중(!e.def)이 아니면 우선 수행
+    if (!e.def && cq) {
+      const teamDirs = (cq.squadDirectives && cq.squadDirectives[botTeam]) || (e.isFriendly ? W.mpSquadDirectives : null) || {};
+      const myDir = (e.squadId && teamDirs[e.squadId] && teamDirs[e.squadId].expiresAt > Date.now())
+        ? teamDirs[e.squadId]
+        : (teamDirs.ALL && teamDirs.ALL.expiresAt > Date.now() ? teamDirs.ALL : null);
+      const teamPings = (cq.tacticalPings && Array.isArray(cq.tacticalPings[botTeam])) ? cq.tacticalPings[botTeam] : [];
+      const activePing = teamPings.length ? teamPings[teamPings.length - 1] : null;
+      const goalIntent = (myDir && myDir.intent) || (activePing && activePing.kind) || null;
+      const cruiseAlt = isHeliBot ? 220 : (botRole === 'STRIKE' || botRole === 'SEAD_EW' ? 1200 : 3200);
+      const cruiseSpd = isHeliBot ? 66 : (botRole === 'INTERCEPTOR' ? 355 : 305);
+
+      if (goalIntent === 'RUNWAY_REPAIR' || goalIntent === 'REPAIR_RUNWAY') {
+        const myRw = cq.runways && cq.runways[botTeam];
+        if (myRw && myRw.pos && (botRole === 'TRANSPORT_HELI' || botRole === 'FIGHTER' || myDir)) {
+          const rwPt = [myRw.pos[0] + Math.cos(W.t * 0.5 + (e.id || 1)) * (isHeliBot ? 180 : 1800), isHeliBot ? 45 : 2400, myRw.pos[2] + Math.sin(W.t * 0.5 + (e.id || 1)) * (isHeliBot ? 180 : 1800)];
+          flyAI(e, V.norm(V.sub(rwPt, e.pos)), isHeliBot ? 52 : 295, isHeliBot ? 3.5 : 7.0, dt);
+          return;
+        }
+      }
+      if ((goalIntent === 'TANKER_HUNT' || (!goalIntent && botRole === 'INTERCEPTOR')) && cq.tankers && cq.tankers[botEnemyTeam] && cq.tankers[botEnemyTeam].alive) {
+        const etk = cq.tankers[botEnemyTeam];
+        if (etk.pos && (goalIntent === 'TANKER_HUNT' || ((e.mpBotSlot || 0) % 4 === 0))) {
+          flyAI(e, V.norm(V.sub(etk.pos, e.pos)), cruiseSpd, isHeliBot ? 3.5 : 7.5, dt);
+          return;
+        }
+      }
+      if ((goalIntent === 'EVENT' || goalIntent === 'EVENT_HUNT') && cq.dynamicEvent && Array.isArray(cq.dynamicEvent.units)) {
+        const liveU = cq.dynamicEvent.units.find((u) => u && u.alive && u.pos);
+        if (liveU) {
+          const evPt = [liveU.pos[0], Math.max(cruiseAlt, liveU.pos[1] || 0), liveU.pos[2]];
+          flyAI(e, V.norm(V.sub(evPt, e.pos)), cruiseSpd, isHeliBot ? 3.5 : 7.5, dt);
+          return;
+        }
+      }
+      if (activePing && Array.isArray(activePing.pos) && (
+        (activePing.kind === 'CAP' && (botRole === 'FIGHTER' || botRole === 'INTERCEPTOR' || botRole === 'MULTIROLE')) ||
+        (activePing.kind === 'SEAD' && (botRole === 'SEAD_EW' || botRole === 'MULTIROLE')) ||
+        (activePing.kind === 'CAS' && (botRole === 'STRIKE' || botRole === 'ATTACK_HELI')) ||
+        (activePing.kind === 'HELI_SUPPORT' && isHeliBot)
+      )) {
+        const orbR = isHeliBot ? 420 : 1600;
+        const pPt = [activePing.pos[0] + Math.cos(W.t * 0.45 + (e.id || 1)) * orbR, cruiseAlt, activePing.pos[2] + Math.sin(W.t * 0.45 + (e.id || 1)) * orbR];
+        flyAI(e, V.norm(V.sub(pPt, e.pos)), cruiseSpd, isHeliBot ? 3.5 : 7.4, dt);
+        return;
+      }
+      if (myDir && myDir.intent === 'ESCORT_AWACS') {
+        const myAw = W.mpAwacs && W.mpAwacs[botTeam];
+        const awPos = (myAw && myAw.pos) || (e.isFriendly && W.player && W.player.pos);
+        if (awPos) {
+          const escPt = [awPos[0] + Math.cos(W.t * 0.6 + (e.id || 1)) * 1200, Math.max(1500, awPos[1] - 120), awPos[2] + Math.sin(W.t * 0.6 + (e.id || 1)) * 1200];
+          flyAI(e, V.norm(V.sub(escPt, e.pos)), Math.min(cruiseSpd, 260), isHeliBot ? 3.5 : 7.8, dt);
+          return;
+        }
+      }
+      if (myDir && (myDir.intent === 'BASE_STRIKE' || myDir.intent === 'CAS') && cq.bases && cq.bases[botEnemyTeam] && cq.bases[botEnemyTeam].pos) {
+        const bPos = cq.bases[botEnemyTeam].pos;
+        flyAI(e, V.norm(V.sub([bPos[0], isHeliBot ? 180 : 750, bPos[2]], e.pos)), cruiseSpd, isHeliBot ? 3.5 : 7.2, dt);
+        return;
+      }
+      if (myDir && myDir.intent === 'CAPTURE_RADAR' && cq.radarSite && cq.radarSite.pos) {
+        const capPt = [cq.radarSite.pos[0] + Math.cos(W.t * 0.4 + (e.id || 1)) * 1400, cruiseAlt, cq.radarSite.pos[2] + Math.sin(W.t * 0.4 + (e.id || 1)) * 1400];
+        flyAI(e, V.norm(V.sub(capPt, e.pos)), cruiseSpd, isHeliBot ? 3.5 : 7.5, dt);
+        return;
+      }
+    }
+
     // [AWACS 빠른 명령 추종]: 아군 AI 편대원은 현재 회피 기동(!e.def)이 없으면 AWACS 명령(공대공/공대지/점령/AWACS호위)을 최우선 수행!
     if (e.isFriendly && !e.def && W.mpSquadOrders) {
       const activeOrders = Object.values(W.mpSquadOrders).filter((o) => o && o.t > W.t);
       const ord = activeOrders.length ? activeOrders[activeOrders.length - 1] : null;
       if (ord) {
         if (ord.orderKey === 'CAPTURE' && cq && cq.radarSite && cq.radarSite.pos) {
-          const capPt = [cq.radarSite.pos[0] + Math.cos(W.t * 0.4 + (e.id || 1)) * 1400, 2600, cq.radarSite.pos[2] + Math.sin(W.t * 0.4 + (e.id || 1)) * 1400];
-          flyAI(e, V.norm(V.sub(capPt, e.pos)), 305, 7.5, dt);
+          const capPt = [cq.radarSite.pos[0] + Math.cos(W.t * 0.4 + (e.id || 1)) * 1400, isHeliBot ? 240 : 2600, cq.radarSite.pos[2] + Math.sin(W.t * 0.4 + (e.id || 1)) * 1400];
+          flyAI(e, V.norm(V.sub(capPt, e.pos)), isHeliBot ? 64 : 305, isHeliBot ? 3.5 : 7.5, dt);
           return;
         }
         if (ord.orderKey === 'ESCORT_AWACS') {
@@ -4080,14 +4158,14 @@ function aiEscort(W, e, dt) {
           const awPos = (myAw && myAw.pos) || (W.player && W.player.pos);
           if (awPos) {
             const escPt = [awPos[0] + Math.cos(W.t * 0.6 + (e.id || 1)) * 1200, Math.max(1500, awPos[1] - 120), awPos[2] + Math.sin(W.t * 0.6 + (e.id || 1)) * 1200];
-            flyAI(e, V.norm(V.sub(escPt, e.pos)), 260, 7.8, dt);
+            flyAI(e, V.norm(V.sub(escPt, e.pos)), isHeliBot ? 64 : 260, isHeliBot ? 3.5 : 7.8, dt);
             return;
           }
         }
         if (ord.orderKey === 'A2G' && cq && cq.bases && cq.bases[enemyTeam] && cq.bases[enemyTeam].pos) {
           const bPos = cq.bases[enemyTeam].pos;
-          const strikePt = [bPos[0], 750, bPos[2]];
-          flyAI(e, V.norm(V.sub(strikePt, e.pos)), 325, 7.2, dt);
+          const strikePt = [bPos[0], isHeliBot ? 180 : 750, bPos[2]];
+          flyAI(e, V.norm(V.sub(strikePt, e.pos)), isHeliBot ? 66 : 325, isHeliBot ? 3.5 : 7.2, dt);
           return;
         }
       }
@@ -4098,9 +4176,18 @@ function aiEscort(W, e, dt) {
       e._lastAsmRadarOwner = radarOwnerSig;
       e.mpAsmLockedOutTurn = false; // 새 턴(레이더 소유권 변경) 시 ASM 잠금 해제
     }
-    // 적 팀이 실제로 레이더를 점령(또는 해상전 아군 호위함 전멸)해 ASM 공격 턴을 확보한 경우에만 적 AI ASM 진입 허용!
+    // 적 팀이 실제로 레이더를 점령(또는 해상전 아군 호위함 전멸)해 ASM 공격 턴을 확보한 경우에만 적 AI ASM 진입 허용! (헬기는 절대 ASM 불가)
     const enemyAsmUnlocked = !!(cq && (cq.isNaval ? ((cq.aliveEscorts && cq.aliveEscorts[myTeam]) === 0) : (cq.radarSite && cq.radarSite.owner === enemyTeam)));
-    const isAsmBot = !!(W.mpMode === 'CAPITAL_CONQUEST' && enemyAsmUnlocked && myBase && myBase.pos && ((e.mpBotSlot || 0) % 3 === 2) && !e.mpAsmLockedOutTurn);
+    const isAsmBot = !!(!isHeliBot && W.mpMode === 'CAPITAL_CONQUEST' && enemyAsmUnlocked && myBase && myBase.pos && ((e.mpBotSlot || 0) % 3 === 2) && !e.mpAsmLockedOutTurn);
+
+    // 헬기 AI는 DFM 추격 루프에 진입하지 않고 저공 전술 비행/교전만 수행
+    if (isHeliBot) {
+      const targetPt = (cq && cq.radarSite && cq.radarSite.pos)
+        ? [cq.radarSite.pos[0] + Math.cos(W.t * 0.35 + (e.id || 1)) * 2200, 190 + ((e.id || 0) % 3) * 45, cq.radarSite.pos[2] + Math.sin(W.t * 0.35 + (e.id || 1)) * 2200]
+        : [0, 220, 0];
+      flyAI(e, V.norm(V.sub(targetPt, e.pos)), 62, 3.2, dt);
+      return;
+    }
 
     if (isAsmBot) {
       // 공방전 ASM 침투 봇: 플레이어 본진 앞 고속 저공 코리도어 진입 -> 풀업 반복

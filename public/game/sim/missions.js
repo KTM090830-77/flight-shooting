@@ -5644,41 +5644,136 @@ function calcEntityCloudDensity(W, pos) {
   return clamp(densVal, 0, 1);
 }
 
+function buildLightningBolt3D(x, z, topY, botY, hitPlayer) {
+  const segs = [];
+  const steps = 9;
+  let cx = x, cz = z;
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const y = topY + (botY - topY) * u;
+    if (i > 0 && i < steps) {
+      const jitter = hitPlayer ? 55 : 140;
+      cx += (rnd() - 0.5) * 2 * jitter;
+      cz += (rnd() - 0.5) * 2 * jitter;
+    } else if (i === steps) {
+      cx = x;
+      cz = z;
+    }
+    segs.push([cx, y, cz]);
+  }
+  return { x, z, topY, botY, hitPlayer: !!hitPlayer, t: 0, dur: hitPlayer ? 0.52 : 0.36, segs };
+}
+
+function triggerStormLightningStrike(W, P) {
+  if (!W || !P || !P.alive) return false;
+  const env = W.env || (W.env = {});
+  const dmg = 9.5;
+  if (typeof hurt === 'function') {
+    hurt(W, P, dmg, '폭풍우 낙뢰 직격(Lightning Direct Strike)');
+  } else {
+    P.hp = Math.max(1, (P.hp || 100) - dmg);
+  }
+  // 1) 일시 레이더 다운/재부팅 (6.0초) + 락온 즉시 해제
+  P.radarEmpT = Math.max(P.radarEmpT || 0, 6.0);
+  if (P.radar) {
+    P.radar.tgt = null;
+    P.radar.sttSet = [];
+    P.radar.tracks = {};
+    P.radar.mode = 'EMP';
+  }
+  P.irTgt = null;
+  P.gmtiLock = null;
+
+  // 2) 기수 하강 피치 킥 (고정익·헬기 모두 기수가 급격히 아래로 내려감)
+  if (P.ac && P.ac.isHeli) {
+    P.heliPitch = clamp((P.heliPitch || 0) - 0.38, -72 * D2R, 72 * D2R);
+    if (P.vel) P.vel[1] -= 6.5;
+  } else {
+    const dPit = -0.26;
+    if (P.f && P.u && P.r) {
+      const nf = V.norm(V.add(V.mul(P.f, Math.cos(dPit)), V.mul(P.u, Math.sin(dPit))));
+      P.f = nf;
+      P.u = V.norm(V.cross(P.f, P.r));
+    }
+    if (P.w) P.w[0] = (P.w[0] || 0) - 1.25;
+    if (P.vel) P.vel[1] -= 8.0;
+  }
+
+  // 3) 3D 낙뢰 볼트 + 섬광 + 카메라 흔들림 + 경보
+  if (!Array.isArray(W.lightningBolts)) W.lightningBolts = [];
+  W.lightningBolts.push(buildLightningBolt3D(P.pos[0], P.pos[2], P.pos[1] + 2400, Math.max(0, P.pos[1] - 40), true));
+  env.lightningFlash = 1.0;
+  W.camShake = Math.max(W.camShake || 0, 0.75);
+  if (typeof SFX !== 'undefined' && SFX && typeof SFX.exp === 'function') SFX.exp();
+  if (typeof call === 'function') call(W, '⚡ LIGHTNING DIRECT HIT — RADAR REBOOTING (6s)', '#ffdf5c');
+  if (typeof msg === 'function') msg(W, '⚡ 폭풍우 낙뢰 직격! 기체 경미한 손상, 기수 강하 충격 및 레이더 일시 다운 (6초 후 자동 복구)', 4.2);
+  return true;
+}
+
 function stepEnvironment(W, dt) {
   if (!W.env && typeof initMissionEnvironment === 'function') initMissionEnvironment(W);
   const env = W.env;
   if (!env) return;
 
-  // 1) 실시간 가속 시각 진행 (미션 5, 미션 6.5, SP 미션 등)
-  if (env.dynamicTime && env.timeScale > 0 && !W.over) {
-    const dMin = dt * env.timeScale;
-    env.clockMin = (env.clockMin + dMin) % 1440;
-    env.accumMin = (env.accumMin || 0) + dMin;
+  // 0) 멀티플레이 서버 권위 시간대·기상·바람 동기화
+  const mpEnv = W.isMultiplayer && W.mpMatch && W.mpMatch.conquest && W.mpMatch.conquest.env;
+  if (mpEnv) {
+    if (typeof mpEnv.clockMin === 'number') env.clockMin = mpEnv.clockMin;
+    if (mpEnv.weather && mpEnv.weather !== env.weather) {
+      env.weather = mpEnv.weather;
+      env.clouds = typeof generateCloudCells === 'function' ? generateCloudCells(W.mission, env.weather) : env.clouds;
+      const wObj = (typeof WEATHER_TYPES !== 'undefined' && WEATHER_TYPES[env.weather]) || WEATHER_TYPES.CLEAR;
+      if (typeof call === 'function') call(W, `WEATHER SHIFT — ${wObj.short}`, env.weather === 'STORM' ? '#ff6a5a' : '#7dd3fc');
+      if (typeof msg === 'function') msg(W, `[전장 기상 변화] 전선 기상이 [${wObj.name}] 상태로 전환되었습니다. (${formatClockHHMM(env.clockMin)})`, 4.2);
+    }
+    env.nextWeather = mpEnv.nextWeather || null;
+    env.weatherChangeInSec = Number(mpEnv.weatherChangeInSec) || 0;
+    env.windVec = Array.isArray(mpEnv.windVec) ? mpEnv.windVec.slice(0, 3) : [6, 0, 2];
+    env.gustStrength = Number(mpEnv.gustStrength) || 0.2;
+  } else {
+    // 1) 싱글플레이 실시간 가속 시각 진행 (미션 5, 미션 6.5, SP 미션 등)
+    if (env.dynamicTime && env.timeScale > 0 && !W.over) {
+      const dMin = dt * env.timeScale;
+      env.clockMin = (env.clockMin + dMin) % 1440;
+      env.accumMin = (env.accumMin || 0) + dMin;
 
-    // 미션 5: 매 30분(인게임 시간) 경과마다 40% 확률로 기상이 흐림 -> 악천후로 악화
-    if (env.degradeIntervalMin > 0 && env.accumMin >= env.nextDegradeMin) {
-      env.nextDegradeMin += env.degradeIntervalMin;
-      if (env.weather !== 'STORM' && rnd() < (env.degradeProb || 0.40)) {
-        const prevW = env.weather;
-        env.weather = (prevW === 'CLEAR' || prevW === 'SCATTERED') ? 'CLOUDY' : 'STORM';
-        env.clouds = typeof generateCloudCells === 'function' ? generateCloudCells(W.mission, env.weather) : env.clouds;
-        const wObj = WEATHER_TYPES[env.weather] || WEATHER_TYPES.CLOUDY;
-        call(W, `WEATHER DETERIORATING — ${wObj.short}`, env.weather === 'STORM' ? '#ff6a5a' : '#ffd24a');
-        msg(W, `[기상 악화] 전선 기상이 [${wObj.name}] 상태로 악화되었습니다! (${formatClockHHMM(env.clockMin)})`, 4.5);
+      // 미션 5: 매 30분(인게임 시간) 경과마다 40% 확률로 기상이 흐림 -> 악천후로 악화
+      if (env.degradeIntervalMin > 0 && env.accumMin >= env.nextDegradeMin) {
+        env.nextDegradeMin += env.degradeIntervalMin;
+        if (env.weather !== 'STORM' && rnd() < (env.degradeProb || 0.40)) {
+          const prevW = env.weather;
+          env.weather = (prevW === 'CLEAR' || prevW === 'SCATTERED') ? 'CLOUDY' : 'STORM';
+          env.clouds = typeof generateCloudCells === 'function' ? generateCloudCells(W.mission, env.weather) : env.clouds;
+          const wObj = WEATHER_TYPES[env.weather] || WEATHER_TYPES.CLOUDY;
+          call(W, `WEATHER DETERIORATING — ${wObj.short}`, env.weather === 'STORM' ? '#ff6a5a' : '#ffd24a');
+          msg(W, `[기상 악화] 전선 기상이 [${wObj.name}] 상태로 악화되었습니다! (${formatClockHHMM(env.clockMin)})`, 4.5);
+        }
       }
     }
+    // 싱글플레이 기상별 기본 풍속/돌풍 벡터
+    const wMag = env.weather === 'STORM' ? 21.0 : env.weather === 'CLOUDY' ? 10.5 : 4.5;
+    const wAng = 0.65 + Math.sin((W.t || 0) * 0.03) * 0.35;
+    env.windVec = [Math.cos(wAng) * wMag, 0, Math.sin(wAng) * wMag];
+    env.gustStrength = env.weather === 'STORM' ? 0.92 : env.weather === 'CLOUDY' ? 0.36 : 0.14;
   }
 
-  // 2) 플레이어 구름 진입 농도 및 악천후 번개·난기류 업데이트
+  // 2) 플레이어 구름 진입 농도 · 레이더 EMP 타이머 · 악천후 난기류 업데이트
   const P = W.player;
   const wt = (typeof WEATHER_TYPES !== 'undefined' && WEATHER_TYPES[env.weather]) || WEATHER_TYPES.CLEAR;
   if (P && P.alive) {
+    if ((P.radarEmpT || 0) > 0) {
+      P.radarEmpT = Math.max(0, P.radarEmpT - dt);
+      if (P.radarEmpT <= 0 && P.radar && P.radar.mode === 'EMP') {
+        P.radar.mode = 'TWS';
+        if (typeof call === 'function') call(W, 'RADAR SYSTEMS ONLINE', '#54f0a0');
+      }
+    }
     const targetCloud = calcEntityCloudDensity(W, P.pos);
     env.inCloud = (env.inCloud || 0) + (targetCloud - (env.inCloud || 0)) * Math.min(1, dt * 4.5);
 
     // 악천후(STORM) 및 구름 내부 비행 시 미세 난기류(Turbulence) 적용
     const turbAmp = (wt.gustAmp || 0) + (env.inCloud || 0) * 0.10;
-    if (!P.onGround && turbAmp > 0.01) {
+    if (!P.onGround && turbAmp > 0.01 && P.w) {
       const t = W.t;
       P.w[0] += Math.sin(t * 6.3 + 1.1) * turbAmp * 0.28 * dt;
       P.w[1] += Math.cos(t * 4.7 + 2.3) * turbAmp * 0.22 * dt;
@@ -5688,13 +5783,39 @@ function stepEnvironment(W, dt) {
     env.inCloud = 0;
   }
 
-  // 3) 악천후(STORM) 번개 섬광 타이머
+  // 3) 3D 번개 볼트 수명 갱신 및 악천후(STORM) 벼락 · 확률적 직격 처리
+  if (!Array.isArray(W.lightningBolts)) W.lightningBolts = [];
+  for (let i = W.lightningBolts.length - 1; i >= 0; i--) {
+    W.lightningBolts[i].t += dt;
+    if (W.lightningBolts[i].t >= W.lightningBolts[i].dur) W.lightningBolts.splice(i, 1);
+  }
   if (wt.lightning) {
     env.lightningFlash = Math.max(0, (env.lightningFlash || 0) - dt * 2.8);
-    env.lightningCd = (env.lightningCd || 4) - dt;
+    env.lightningCd = (env.lightningCd != null ? env.lightningCd : 3.5) - dt;
     if (env.lightningCd <= 0) {
-      env.lightningCd = 4.5 + rnd() * 8.5;
-      env.lightningFlash = 0.75 + rnd() * 0.25;
+      env.lightningCd = 3.2 + rnd() * 6.5;
+      env.lightningFlash = 0.72 + rnd() * 0.28;
+      if (P && P.pos) {
+        const ang = rnd() * Math.PI * 2;
+        const dist = 1400 + rnd() * 6800;
+        const bx = P.pos[0] + Math.cos(ang) * dist;
+        const bz = P.pos[2] + Math.sin(ang) * dist;
+        const gy = typeof terrainH === 'function' ? terrainH(bx, bz) : 0;
+        W.lightningBolts.push(buildLightningBolt3D(bx, bz, gy + 4200 + rnd() * 1400, gy, false));
+      }
+    }
+    // 확률적 플레이어 낙뢰 직격 판정 (체공 중일 때만, 구름/고고도일수록 위험 상승, 최소 26~44초 간격)
+    if (P && P.alive && !P.onGround && !W.over && !W.god) {
+      env.directStrikeCd = (env.directStrikeCd != null ? env.directStrikeCd : 22) - dt;
+      if (env.directStrikeCd <= 0) {
+        const altBonus = clamp((P.pos[1] - 400) / 5000, 0, 1) * 0.028;
+        const cloudBonus = (env.inCloud || 0) * 0.055;
+        const hitChancePerSec = 0.022 + altBonus + cloudBonus;
+        if (rnd() < hitChancePerSec * dt) {
+          triggerStormLightningStrike(W, P);
+          env.directStrikeCd = 28 + rnd() * 18;
+        }
+      }
     }
   } else {
     env.lightningFlash = 0;

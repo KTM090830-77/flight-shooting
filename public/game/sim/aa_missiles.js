@@ -205,11 +205,30 @@ function isIepwsRearGunArc(atkPos, atkVel, target) {
   return V.angle(toShooter, target.f) > frontCone;
 }
 
+function isTargetHeliEntity(e) {
+  if (!e) return false;
+  if (e.isHeli || (e.ac && e.ac.isHeli)) return true;
+  const k = String((e.ac && e.ac.key) || e.acKey || e.model || e.code || '').toLowerCase();
+  return k === 'ah64e' || k === 'ka52' || k === 'z10me' || k === 'uh60m' || k === 'mi8amtsh' || k === 'z20';
+}
+
+function isHeliIrImmuneToWeapon(e, wpnKey, wSpec) {
+  if (!isTargetHeliEntity(e)) return false;
+  const k = String(wpnKey || '').toLowerCase();
+  const w = wSpec || (typeof WPN !== 'undefined' ? WPN[k] : null);
+  if (!w || w.seek !== 'IR') return false;
+  // 헬리콥터 적외선 유도 조건부 면역: 영상적외선(IIR: AIM-9X, IRIS-T, AAM-5, PL-10, MICA-IR 등) 및 대헬기 전용 TY-90만 락온 가능
+  if (k === 'ty90') return false;
+  const isIir = !w.noIir && !!(w.irccm && w.irccm.type === 'IIR');
+  return !isIir;
+}
+
 function irLockOK(sh, e, dir, coneDeg, W_opt, wpnKeyOpt) {
   if (isIepwsRearBlocked(sh.pos, e)) return false;
   const W_ref = W_opt || (typeof window !== 'undefined' && window.W) || null;
   const wKey = wpnKeyOpt || activeIrWpnKey(sh) || resolveIrWpnKey(sh);
   const wSpec = WPN[wKey] || WPN.aim9;
+  if (isHeliIrImmuneToWeapon(e, wKey, wSpec)) return false;
   const rel = V.sub(e.pos, sh.pos), d = V.len(rel);
   const cd = coneDeg == null ? IR_CONE_DEG : coneDeg;
   if (V.angle(rel, dir || sh.f) >= cd * D2R || d >= irRange(sh, e, wKey) || !hasLOS(sh.pos, e.pos)) return false;
@@ -1267,7 +1286,11 @@ function stepMissile(W, m, dt) {
   const sarhNow = () => w.seek === 'SARH' && (!w.insCoastSarh ? (!w.twsLaunch || m.illum) : !!m.illum);   // 개량형 SARH(AIM-7P/R-27ER): STT/DTT 조명 중일 때만 SARH 유도, 락 이탈 시 INS 관성 직선 비행 후 재락 시 재포착
   if (!m.lost) {
     if (w.seek === 'IR') {
-      if (m.loal && !m.seekOn) {   // LOAL 데이터링크 구간: 시커 꺼짐(플레어 무관). 발사기가 STT를 유지하면 표적 위치를 갱신, 아니면 마지막 추정을 외삽. 표적 8km 이내에서 시커 활성.
+      if (m.tgt && isHeliIrImmuneToWeapon(m.tgt, m.type, w)) {
+        m.lost = true;
+        m.tgt = null;
+      }
+      if (!m.lost && m.loal && !m.seekOn) {   // LOAL 데이터링크 구간: 시커 꺼짐(플레어 무관). 발사기가 STT를 유지하면 표적 위치를 갱신, 아니면 마지막 추정을 외삽. 표적 8km 이내에서 시커 활성.
         const o = m.orig, own = m.owner;
         if (doTick) { m.fresh = own.alive && o.alive && ((isStt(own, o.id) && hasLOS(own.pos, o.pos)) || (m.linkLoal && linkFresh(W, o))); if (m.fresh) m.est = { pos: o.pos.slice(), vel: o.vel.slice() }; }
         if (!m.fresh) m.est.pos = V.madd(m.est.pos, m.est.vel, dt);

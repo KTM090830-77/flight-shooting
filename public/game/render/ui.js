@@ -3968,6 +3968,8 @@ function drawRearTurretHud(ctx, W, P) {
 }
 
 function subsysColor(pt) {
+  // 동축반전 테일로터 면역 등 구조적 면역 부위는 시안색 표시
+  if (pt && pt.immune) return { fill: 'rgba(36, 185, 220, 0.52)', stroke: '#38f2ff', dead: false };
   // 완파(100% 손상) 시 검정색으로 바꾸거나(또는 주익은 아예 렌더링을 생략) 처리
   if (!pt || pt.dead || pt.ratio >= 1 - 1e-4) return { fill: 'rgba(12, 14, 16, 0.96)', stroke: '#441818', dead: true };
   const r = pt.ratio || 0;
@@ -4023,6 +4025,28 @@ function getSubsysStatusSummary(P) {
       const dTag = singleEng ? 'ENG DEGRADED' : (degL && degR ? 'ENG L/R DEGRADED' : degL ? 'ENG L DEGRADED' : 'ENG R DEGRADED');
       alerts.push([dTag, '#ffaa44']);
     }
+  }
+  if (P && P.ac && P.ac.isHeli) {
+    // 회전익 전용 부위 손상 요약 (고정익 WING/RADOME 판정 대신 메인·테일로터/엔진/항전/장갑동체 표시)
+    if (sys.mainRotor) {
+      if (sys.mainRotor.dead) alerts.push(['M-RTR LOST', '#ff2a3c']);
+      else if (sys.mainRotor.sev > 0) alerts.push([`M-RTR -${Math.round((sys.mainRotor.ratio || 0) * 100)}%`, '#ff8a3c']);
+    }
+    if (sys.tailRotor && !sys.tailRotor.immune) {
+      if (sys.tailRotor.dead) alerts.push(['T-RTR LOST', '#ff2a3c']);
+      else if (sys.tailRotor.sev > 0) alerts.push([`T-RTR -${Math.round((sys.tailRotor.ratio || 0) * 100)}%`, '#ffaa44']);
+    }
+    if (sys.engL.dead && sys.engR.dead) alerts.push(['ENG L/R OUT', '#ff2a3c']);
+    else if (sys.engL.dead || sys.engR.dead) alerts.push([sys.engL.dead ? 'ENG L OUT' : 'ENG R OUT', '#ff4433']);
+    else if (sys.engL.sev > 0 || sys.engR.sev > 0) alerts.push([`ENG -${Math.round(Math.max(sys.engL.ratio, sys.engR.ratio) * 100)}%`, '#ffaa44']);
+    if (sys.avionics) {
+      if (sys.avionics.dead) alerts.push(['AVIONICS FAIL', '#ff3355']);
+      else if (sys.avionics.sev > 0) alerts.push([`AVN -${Math.round((sys.avionics.ratio || 0) * 100)}%`, '#ffea55']);
+    }
+    if (sys.fuselage && sys.fuselage.sev > 0) alerts.push([`HULL -${Math.round((sys.fuselage.ratio || 0) * 100)}%`, '#ffaa44']);
+    if (sys.cockpit && sys.cockpit.sev > 0) alerts.push(['PILOT INJURY', '#ff5577']);
+    if (!alerts.length) return { text: 'SYS: ROTOR NOMINAL (<30%)', col: '#7dff8a' };
+    return { text: alerts.slice(0, 2).map((a) => a[0]).join(' · '), col: alerts[0][1] };
   }
   if (sys.wingL.dead || sys.wingR.dead) alerts.push(['WING SEVERED', '#ff3333']);
   else if (sys.wingL.sev > 0 || sys.wingR.sev > 0) alerts.push([`WING -${Math.round(Math.max(sys.wingL.ratio, sys.wingR.ratio) * 100)}%`, '#ffaa44']);
@@ -4085,6 +4109,120 @@ function drawTopDownDamageDoll(ctx, P, cx, cy, scale) {
   };
   const cEngR = engSlotColor(2);
   const cEngMid = engCount >= 3 ? engSlotColor(2) : (((sys.engL && sys.engL.ratio || 0) >= (sys.engR && sys.engR.ratio || 0)) ? cEngL : cEngR);
+
+  const isHeliDoll = !!(P && P.ac && P.ac.isHeli);
+  if (isHeliDoll) {
+    // [회전익 전용 상면 피해 페이퍼돌 — 고정익 실루엣 완전 대체]
+    const isCoax = !!(P.ac.rotorSpec && P.ac.rotorSpec.coaxial);
+    const isTransport = (acKey === 'uh60m' || acKey === 'mi8amtsh' || acKey === 'z20');
+    const cHull = subsysColor(sys.fuselage);
+    const cMainR = subsysColor(sys.mainRotor || sys.fuselage);
+    const cTailR = subsysColor(sys.tailRotor || sys.fuselage);
+    const cAvn = subsysColor(sys.avionics || sys.computer);
+    const cCock = subsysColor(sys.cockpit);
+
+    // 1) 테일붐 + 수평안정판 (장갑 동체 연동)
+    drawPart([[-2.0, 8], [2.0, 8], [1.2, 24.5], [-1.2, 24.5]], cHull, false);
+    if (isCoax) {
+      // 동축반전(Ka-52): 수평안정판 + 양끝 이중 수직미익 (테일로터 피격 면역 시안 톤)
+      drawPart([[-9.5, 21.5], [9.5, 21.5], [8.8, 24.5], [-8.8, 24.5]], cTailR, false);
+      drawPart([[-10.2, 19.5], [-8.4, 19.5], [-8.4, 26.2], [-10.2, 26.2]], cTailR, false);
+      drawPart([[ 8.4, 19.5], [ 10.2, 19.5], [ 10.2, 26.2], [ 8.4, 26.2]], cTailR, false);
+    } else {
+      // 일반 테일로터: 수평안정판 + 후방 테일로터 블레이드 어셈블리
+      drawPart([[-7.2, 19.8], [7.2, 19.8], [6.4, 22.0], [-6.4, 22.0]], cHull, false);
+      drawPart([[-8.2, 24.0], [8.2, 24.0], [8.2, 26.2], [-8.2, 26.2]], cTailR, false);
+    }
+
+    // 2) 공격헬기 스터브윙 / 수송헬기 무장 파일런 + 장갑 동체 (ARMOR HULL)
+    if (isTransport) {
+      drawPart([[-5.2, -3.5], [-12.5, -1.5], [-12.0, 2.2], [-5.2, 2.2]], cHull, false);
+      drawPart([[ 5.2, -3.5], [ 12.5, -1.5], [ 12.0, 2.2], [ 5.2, 2.2]], cHull, false);
+      drawPart([[-5.6, -13], [5.6, -13], [6.0, 5.5], [3.6, 10.5], [-3.6, 10.5], [-6.0, 5.5]], cHull, false);
+    } else {
+      drawPart([[-4.4, -3.5], [-14.2, -0.5], [-13.4, 3.6], [-4.4, 3.2]], cHull, false);
+      drawPart([[ 4.4, -3.5], [ 14.2, -0.5], [ 13.4, 3.6], [ 4.4, 3.2]], cHull, false);
+      drawPart([[-3.8, -15], [3.8, -15], [4.8, -4], [4.6, 5.5], [2.4, 10.2], [-2.4, 10.2], [-4.6, 5.5], [-4.8, -4]], cHull, false);
+    }
+
+    // 3) 좌·우 터보샤프트 엔진 나셀 (ENG L / ENG R)
+    const exIn = isTransport ? 3.8 : 3.2;
+    const exOut = isTransport ? 7.6 : 6.6;
+    drawPart([[-exOut, -6.5], [-exIn, -6.5], [-exIn, 4.2], [-exOut + 0.6, 4.2]], cEngL, false);
+    drawPart([[ exIn, -6.5], [ exOut, -6.5], [ exOut - 0.6, 4.2], [ exIn, 4.2]], cEngR, false);
+
+    // 4) 기수 광학·항전 터렛 (AVIONICS) + 장갑 조종석 (COCKPIT)
+    drawPart([[0, -24.5], [-3.4, -15.5], [3.4, -15.5]], cAvn, false);
+    drawPart([[0, -14.8], [-2.5, -9.2], [0, -4.6], [2.5, -9.2]], cCock, false);
+
+    // 5) 메인 로터 블레이드 (M-ROTOR: 4엽 X 교차, 동축반전 Ka-52는 상·하부 이중 교차)
+    const hubY = -2.2;
+    const drawRotorBlade = (angRad, len, halfW, colObj) => {
+      const ca = Math.cos(angRad), sa = Math.sin(angRad);
+      const nx = -sa * halfW, ny = ca * halfW;
+      drawPart([
+        [nx, hubY + ny],
+        [-nx, hubY - ny],
+        [ca * len - nx * 0.72, hubY + sa * len - ny * 0.72],
+        [ca * len + nx * 0.72, hubY + sa * len + ny * 0.72],
+      ], colObj, false);
+    };
+    const rLen = cMainR.dead ? 9.5 : 23.8;
+    const diagAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+    for (let i = 0; i < diagAngles.length; i++) {
+      drawRotorBlade(diagAngles[i], rLen, 1.35, cMainR);
+    }
+    if (isCoax && !cMainR.dead) {
+      const coaxAngles = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
+      for (let i = 0; i < coaxAngles.length; i++) {
+        drawRotorBlade(coaxAngles[i], rLen * 0.80, 1.05, cMainR);
+      }
+    }
+    // 중앙 로터 마스트 허브 캡
+    ctx.beginPath();
+    ctx.arc(cx, cy + hubY * S, 3.0 * S, 0, Math.PI * 2);
+    ctx.fillStyle = cMainR.fill;
+    ctx.fill();
+    ctx.strokeStyle = cMainR.stroke;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    if (isCoax) {
+      ctx.fillStyle = 'rgba(56, 242, 255, 0.90)';
+      ctx.font = `700 ${Math.round(7.2 * S)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText('COAX', cx, cy + 30.8 * S);
+    }
+
+    // 6) 회전익 화재 점멸 마커
+    const activeHeliFires = (typeof getActiveFireParts === 'function') ? getActiveFireParts(P) : [];
+    if (activeHeliFires.length) {
+      const hDollPos = {
+        mainRotor: [0, hubY],
+        tailRotor: [0, 24.5],
+        avionics: [0, -18.5],
+        cockpit: [0, -9.8],
+        fuselage: [0, 2.5],
+        engL: [-(exIn + exOut) * 0.5, -1.2],
+        engR: [ (exIn + exOut) * 0.5, -1.2],
+      };
+      const pulse = 0.65 + 0.35 * Math.sin(Date.now() * 0.015);
+      for (const fk of activeHeliFires) {
+        const pt = hDollPos[fk];
+        if (!pt) continue;
+        const fx = cx + pt[0] * S, fy = cy + pt[1] * S, fr = (5.0 + 2.0 * pulse) * S;
+        const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, fr);
+        g.addColorStop(0, `rgba(255,250,180,${(0.95 * pulse).toFixed(2)})`);
+        g.addColorStop(0.5, `rgba(255,90,20,${(0.85 * pulse).toFixed(2)})`);
+        g.addColorStop(1, 'rgba(255,20,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    ctx.restore();
+    return;
+  }
 
   if (engCount === 6) {
     // [6발 초대형 전략폭격기: BM-335 린드부름 전용 실루엣 — 좌 3발(1·2·3) + 우 3발(4·5·6) 독립 엔진 나셀]

@@ -16,6 +16,9 @@ const SUBSYS_LABELS = {
   eng5: '5번 엔진(ENG-5)',
   eng6: '6번 엔진(ENG-6)',
   computer: '비행·무장 컴퓨터(FCS)',
+  mainRotor: '메인 로터(M-ROTOR)',
+  tailRotor: '테일 로터(T-ROTOR)',
+  avionics: '항전·사통(AVIONICS)',
 };
 
 function getPlayerEngineCount(P) {
@@ -111,20 +114,24 @@ function initSubsystems(P) {
   if (!P || !P.ac) return null;
   if (!P.subsys) {
     const baseHp = P.ac.hp || 120;
+    const isHeli = !!P.ac.isHeli;
     const isAtk = typeof isAttackAc === 'function' && isAttackAc(P.ac);
+    const isAtkHeli = isHeli && (P.ac.key === 'ah64e' || P.ac.key === 'ka52' || P.ac.key === 'z10me');
+    const isCoaxial = !!(isHeli && P.ac.rotorSpec && P.ac.rotorSpec.coaxial);
     const R = SUBSYS_SPEC.hpRatio;
     const mkPart = (ratio, armorMul) => {
-      const mx = Math.round(baseHp * ratio * (armorMul || 1));
+      const mx = Math.max(12, Math.round(baseHp * ratio * (armorMul || 1)));
       return { dmg: 0, max: mx, ratio: 0, sev: 0, dead: false };
     };
     P.subsys = {
+      isHeli,
       radome:   mkPart(R.radome, 1),
-      cockpit:  mkPart(R.cockpit, isAtk ? 2.1 : 1.15),
+      cockpit:  mkPart(R.cockpit, isAtkHeli ? 2.25 : isHeli ? 1.55 : (isAtk ? 2.1 : 1.15)),
       wingL:    mkPart(R.wingL, 1),
       wingR:    mkPart(R.wingR, 1),
-      fuselage: mkPart(R.fuselage, isAtk ? 1.25 : 1),
-      engL:     mkPart(R.engL, 1),
-      engR:     mkPart(R.engR, 1),
+      fuselage: mkPart(R.fuselage, isAtkHeli ? 1.38 : isHeli ? 1.22 : (isAtk ? 1.25 : 1)),
+      engL:     mkPart(R.engL, isHeli ? 1.15 : 1),
+      engR:     mkPart(R.engR, isHeli ? 1.15 : 1),
       computer: mkPart(R.computer, 1),
       shockWinT: 0,
       shockAccum: 0,
@@ -133,6 +140,11 @@ function initSubsystems(P) {
       repairElapsedT: 0,
       fires: {},
     };
+    if (isHeli) {
+      P.subsys.mainRotor = mkPart(0.56, isAtkHeli ? 1.15 : 1.0);
+      P.subsys.tailRotor = Object.assign(mkPart(0.38, 1.0), { immune: isCoaxial });
+      P.subsys.avionics = mkPart(0.46, isAtkHeli ? 1.1 : 1.0);
+    }
     const engCnt = getPlayerEngineCount(P);
     if (engCnt >= 3) {
       for (let i = 1; i <= engCnt; i++) {
@@ -146,7 +158,7 @@ function initSubsystems(P) {
 function repairAllSubsystemsExceptCockpit(P) {
   const sys = initSubsystems(P);
   if (!sys) return;
-  for (const k of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR', 'eng1', 'eng2', 'eng3', 'eng4', 'eng5', 'eng6']) {
+  for (const k of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR', 'eng1', 'eng2', 'eng3', 'eng4', 'eng5', 'eng6', 'mainRotor', 'tailRotor', 'avionics']) {
     const pt = sys[k];
     if (pt) { pt.dmg = 0; pt.ratio = 0; pt.sev = 0; pt.dead = false; }
   }
@@ -343,9 +355,139 @@ function addSubsysDmg(W, P, key, amount) {
   }
 }
 
+function applyHeliSubsystemHit(W, P, amt, src, atkPos, atkVel) {
+  const sys = initSubsystems(P);
+  if (!sys || !P.alive) return;
+  const ac = P.ac;
+  const isAtkHeli = ac.key === 'ah64e' || ac.key === 'ka52' || ac.key === 'z10me';
+  const isCoaxial = !!(ac.rotorSpec && ac.rotorSpec.coaxial);
+
+  // 1) 23mm 미만 소구경 기관총/기총에 대한 헬기 장갑 감쇄 (공격헬기 45% 경감, 수송헬기 22% 경감)
+  const srcStr = String(src || '');
+  const isSmallArms = /7\.62mm|12\.7mm|14\.5mm|20mm|M61|GAU-12|GAU-22|M134|AAG|CIWS|기총/i.test(srcStr) && !/30mm|미사일|SAM|폭탄|로켓/i.test(srcStr);
+  const effAmt = Math.max(1, amt * (isSmallArms ? (isAtkHeli ? 0.55 : 0.78) : 1.0));
+
+  // 2) 피탄 로컬 좌표 산출
+  let lx = 0, ly = 0, lz = 0;
+  const hitPt = atkPos || (W.lastHitMeta && W.lastHitMeta.mslPos) || null;
+  const hitVel = atkVel || (W.lastHitMeta && W.lastHitMeta.mslVel) || null;
+  if (hitPt) {
+    const rel = V.sub(hitPt, P.pos);
+    const d = V.len(rel);
+    if (d > 0.01 && d < 35) {
+      lx = V.dot(rel, P.r);
+      ly = V.dot(rel, P.u);
+      lz = V.dot(rel, P.f);
+    } else if (hitVel && V.len(hitVel) > 1) {
+      const inc = V.norm(V.mul(hitVel, -1));
+      lx = V.dot(inc, P.r) * 2.4 + rsym(0.8);
+      ly = V.dot(inc, P.u) * 2.2 + rsym(0.7);
+      lz = V.dot(inc, P.f) * 5.8 + rsym(1.2);
+    }
+  } else {
+    lx = rsym(2.0); ly = rsym(2.0); lz = rsym(5.5);
+  }
+
+  let primary = 'fuselage';
+  if (ly >= 1.35) {
+    primary = 'mainRotor';
+  } else if (lz <= -4.4) {
+    primary = 'tailRotor';
+  } else if (lz <= -1.1 && lz > -4.4) {
+    primary = lx < 0 ? 'engL' : 'engR';
+  } else if (lz >= 2.2) {
+    primary = ly > 0.25 ? 'cockpit' : 'avionics';
+  } else {
+    primary = 'fuselage';
+  }
+
+  const applyHeliPart = (key, dmgVal) => {
+    const pt = sys[key];
+    if (!pt || dmgVal <= 0) return;
+    if (key === 'tailRotor' && (pt.immune || isCoaxial)) {
+      // Ka-52 동축반전 로터: 테일로터가 없어 꼬리 피격 시 요잉 스핀 면역! 동체로 경감 분산
+      if (typeof call === 'function') call(W, 'COAXIAL — TAIL ROTOR IMMUNE!', '#7dff8a');
+      applyHeliPart('fuselage', dmgVal * 0.45);
+      return;
+    }
+    const wasDead = pt.dead;
+    const wasSev = pt.sev > 0;
+    pt.dmg = Math.min(pt.max, pt.dmg + dmgVal);
+    pt.ratio = clamp(pt.dmg / Math.max(1, pt.max), 0, 1);
+    pt.sev = pt.ratio < 0.30 ? 0 : clamp((pt.ratio - 0.30) / 0.70, 0, 1);
+    pt.dead = pt.ratio >= 0.999;
+
+    if (!wasDead && pt.dead) {
+      if (key === 'mainRotor') {
+        call(W, '⚠ MAIN ROTOR CRITICAL — AUTOROTATION!', '#ff3322');
+        msg(W, '메인 로터 치명 손상! 양력이 급락합니다 — 콜렉티브를 낮추고 즉시 오토로테이션 비상 착륙을 시도하세요!', 5);
+      } else if (key === 'tailRotor') {
+        call(W, '⚠ TAIL ROTOR LOST — TORQUE SPIN!', '#ff4433');
+        msg(W, '테일 로터 파괴! 토크 반작용으로 기체가 고속 회전합니다! 콜렉티브를 줄이고 전진 속도를 유지하세요!', 5);
+      } else if (key === 'avionics') {
+        P.heliAutoHover = false;
+        P.fcs = false;
+        call(W, '⚠ AVIONICS DESTROYED — SAS & TADS OFFLINE!', '#ff6644');
+        msg(W, '항전·사통 계통 완파! 자동 호버(SAS)가 해제되고 터렛 구동 속도가 급감합니다!', 4.5);
+      } else if (key === 'engL' || key === 'engR') {
+        const lbl = key === 'engL' ? '좌측 터보샤프트' : '우측 터보샤프트';
+        call(W, `⚠ ${lbl} 정지!`, '#ff5533');
+        msg(W, `${lbl} 피탄 정지! 단발 출력(58%) 또는 오토로테이션으로 비상 착륙하세요.`, 4);
+      }
+    } else if (!wasSev && pt.sev > 0) {
+      msg(W, `[회전익 손상 30%+] ${SUBSYS_LABELS[key] || key} 성능 저하 (${Math.round(pt.ratio * 100)}%)`, 2.6);
+    }
+  };
+
+  if (isSmallArms) {
+    applyHeliPart(primary, effAmt * 0.85);
+    if (primary !== 'fuselage') applyHeliPart('fuselage', effAmt * 0.16);
+  } else {
+    applyHeliPart(primary, effAmt * 0.75);
+    applyHeliPart('fuselage', effAmt * 0.32);
+    if (primary === 'mainRotor' || primary === 'engL' || primary === 'engR') {
+      applyHeliPart('avionics', effAmt * 0.18);
+    }
+  }
+
+  // 항전 계통 상태를 기존 computer/radome 참조 코드와 동기화
+  if (sys.avionics && sys.computer && sys.radome) {
+    sys.computer.ratio = sys.avionics.ratio;
+    sys.computer.sev = sys.avionics.sev;
+    sys.computer.dead = sys.avionics.dead;
+    sys.radome.ratio = sys.avionics.ratio;
+    sys.radome.sev = sys.avionics.sev;
+    sys.radome.dead = sys.avionics.dead;
+  }
+
+  // 엔진 화재 발화 판정
+  if (typeof tryIgnitePart === 'function' && P.alive && !W.god && (primary === 'engL' || primary === 'engR') && effAmt >= 8) {
+    tryIgnitePart(W, P, primary, 0.16, 1.0, null, true);
+  }
+
+  sys.rearmDone = false;
+  const coreRem = Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
+  P.hp = Math.max(1, Math.round(P.ac.hp * coreRem));
+
+  if (sys.cockpit.dead) {
+    P.hp = 0;
+    killAc(W, P, `${srcStr} — 헬기 장갑 콕핏 관통 / 승무원 전사`);
+    return;
+  }
+  if (sys.fuselage.dead) {
+    P.hp = 0;
+    killAc(W, P, `${srcStr} — 헬기 동체 기골 완파`);
+    return;
+  }
+}
+
 function applyPlayerSubsystemHit(W, P, amt, src, atkPos, atkVel) {
   const sys = initSubsystems(P);
   if (!sys || !P.alive) return;
+  if (P.ac && P.ac.isHeli) {
+    applyHeliSubsystemHit(W, P, amt, src, atkPos, atkVel);
+    return;
+  }
 
   // 1) 어디에 피탄되든 한 순간에 받은 피해량(Impulse Shock)에 비례해 컴퓨터(무장제어/FCS) 손상 누적
   if (W.t - (sys.shockWinT || 0) > 0.25) {

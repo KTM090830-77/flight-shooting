@@ -608,7 +608,23 @@
       const canEditPylon = !!(pylonSchema && !pylonSchema.lockedAll && Array.isArray(pylonSchema.stations) && pylonSchema.stations.length);
 
       let leftPanelHtml = '';
-      if (isConquest) {
+      if (isConquest && W.player && W.player.isSurface) {
+        const sSpec = W.player.surfSpec || (typeof getSurfaceSpec === 'function' ? getSurfaceSpec(W.player.surfClass || 'MBT', W.player.surfAwacsType || 'e737', !!W.mpConquestIsNaval) : null);
+        leftPanelHtml = `
+          <div class="mp-locked-card">
+            <div class="mp-row" style="justify-content:space-between;">
+              <span style="font-size:13px;font-weight:700;color:#ffbe44;">${W.mpConquestIsNaval ? '⚓ 해상전 함정 재출격' : '🛡 지상전 기갑차량 재출격'}</span>
+              <span style="font-size:11.5px;font-weight:700;color:#ffea55;padding:2px 7px;border:1px solid rgba(255,234,85,0.45);">${sSpec ? sSpec.cost.toFixed(1) : '3.5'} PT</span>
+            </div>
+            <div style="font-size:18px;font-weight:700;color:#e6f6ef;">${escHtml(sSpec ? sSpec.displayName : '지상/해상 유닛')}</div>
+            <div class="mp-sub">
+              최대속력 ${sSpec ? sSpec.maxKmh : 60}km/h · 내구도 ${sSpec ? sSpec.hp : 300} HP · 주무장 ${escHtml(sSpec ? sSpec.mainWeaponName : '주포')}
+            </div>
+            <div class="mp-bal-box" style="margin:0;">
+              <b>조작 요약:</b> [W/S] 전·후진 · [A/D] 선회 · [마우스] 포탑 조준 · [좌클릭] 주포/로켓 발사 · [우클릭] 광학 줌 · [Space] 동축/차체 기관총 · [1/2/3] 탄종 전환 · [R/T] 표적 락온${W.player.surfClass === 'APC' && !W.mpConquestIsNaval ? ' · [G] 보병분대 하차(MANPADS/대전차반)' : ''}${W.player.surfClass === 'MLRS' ? ' · [M] 전술맵 클릭으로 정밀유도탄(PGM) 좌표 지정' : ''}
+            </div>
+          </div>`;
+      } else if (isConquest) {
         const baseObj = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[lockedBaseAc]) || null;
         const baseName = (baseObj && baseObj.name) || lockedBaseAc.toUpperCase();
         const baseCost = getAircraftGenSafe(lockedBaseAc);
@@ -624,7 +640,7 @@
             <div style="font-size:18px;font-weight:700;color:#e6f6ef;">${escHtml(baseName)}</div>
             <div class="mp-sub">
               세대 코스트 ${baseCost.toFixed(1)}점 · 내구도 ${(baseObj && baseObj.hp) || 160} HP · ${escHtml(baseEff)}
-              ${tB ? ` · 아군 팀 예산 ${Number(tB.totalCost || 0).toFixed(1)} / 50.0 PT (유저 ${Number(tB.humanCost || 0).toFixed(1)} + AI ${Number(tB.botCost || 0).toFixed(1)})` : ''}
+              ${tB ? ` · 아군 공군 예산 ${Number(tB.totalCost || 0).toFixed(1)} / ${Number(tB.budgetCap || 65).toFixed(1)} PT (유저 ${Number(tB.humanCost || 0).toFixed(1)} + AI ${Number(tB.botCost || 0).toFixed(1)})` : ''}
             </div>
             <div class="mp-bal-box" style="margin:0;">
               공방전에서는 한 번 출격한 기체를 다른 일반 기체로 교체할 수 없습니다.<br>
@@ -1151,8 +1167,8 @@
               ${roomItems}
             </div>
             <div class="mp-bal-box">
-              <b style="color:#55d8ff;">공방전(10v10) 핵심 규칙 요약</b><br>
-              양 팀 각각 <b>50점 세대 코스트제</b>(세대=점수 · AI 봇 포함 총합 50점 내 자동 편성 · ±0.5세대 제한 해제) · <b>최초 출격 기체 고정</b> · 리스폰 <b>20초</b> &amp; <b>파일런 수정</b> 지원 · 아군 기지 20%↓ 전략폭격기(팀 1대), 5%↓ 린드부름(팀 1대), 무사망 8연킬 F-35C NUKE 예외 출격
+              <b style="color:#55d8ff;">공방전 (15+5+1 vs 15+5+1 제병협동) 핵심 규칙</b><br>
+              <b>공군 15기(65 PT)</b> + <b>육·해군 5인(별도 18 PT · 전차/IFV/APC/자주대공포/MLRS · 해상전 시 전함/순양함/구축함/이지스/미사일고속함 자동 전환)</b> + <b>AWACS 1인</b> · 빈 슬롯 AI 자동 투입 · 최초 출격 기체 고정 · 리스폰 20초
             </div>
           </div>
         </div>`;
@@ -1172,11 +1188,18 @@
 
       const renderSlot = (p) => {
         const pCost = Number(p.cost != null ? p.cost : p.gen);
+        const isSurfP = isConquest && p.branch === 'SURFACE' && !p.isAwacs;
+        const surfShort = { MBT: 'MBT/전함', IFV: 'IFV/순양함', APC: 'APC/구축함', SPAAG: '대공포/이지스', MLRS: 'MLRS/고속함' }[p.surfaceClass || 'MBT'] || '기갑/함정';
+        const unitLabel = p.isAwacs
+          ? '📡 AWACS 지휘관'
+          : isSurfP
+            ? `🛡 ${surfShort} · ${pCost.toFixed(1)} PT`
+            : `${p.aircraft.toUpperCase()} · ${isCostMode ? `${pCost.toFixed(1)} PT` : `${Number(p.gen).toFixed(1)}G`}${isConquest ? ` · ${getBaseDmgEfficiencyLabel(p.aircraft)}` : ''}`;
         return `
         <div class="mp-slot ${violSet.has(p.id) ? 'viol' : ''}">
           <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
             <b>${p.id === room.hostId ? '★ ' : ''}${escHtml(p.callsign)}</b>
-            <span style="color:#55d8ff;margin-left:6px;font-size:11px;">${escHtml(p.aircraft.toUpperCase())} · ${isCostMode ? `${pCost.toFixed(1)} PT` : `${Number(p.gen).toFixed(1)}G`}${isConquest ? ` · ${escHtml(getBaseDmgEfficiencyLabel(p.aircraft))}` : ''}</span>
+            <span style="color:${p.isAwacs ? '#38f2ff' : isSurfP ? '#ffbe44' : '#55d8ff'};margin-left:6px;font-size:11px;">${escHtml(unitLabel)}</span>
             ${violSet.has(p.id) ? `<span style="color:#ff5566;margin-left:6px;font-size:10.5px;">${isCostMode ? '팀 예산 초과' : '세대 초과'}</span>` : ''}
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
@@ -1195,16 +1218,25 @@
       const renderTeamBudgetCard = (side, color) => {
         const t = bal.teams && bal.teams[side];
         if (!t) return '';
-        const cap = Number(t.budgetCap || 50);
+        const cap = Number(t.budgetCap || 65);
         const hPct = Math.min(100, (t.humanCost / cap) * 100);
         const bPct = Math.min(Math.max(0, 100 - hPct), (t.botCost / cap) * 100);
+        const sCap = Number(t.surfaceBudgetCap || 18);
+        const sHumanCost = Number(t.surfaceHumanCost || 0);
+        const sBotCost = Number(t.surfaceBotCost || 0);
+        const sTotalCost = Number(t.surfaceTotalCost || 0);
+        const shPct = Math.min(100, (sHumanCost / Math.max(1, sCap)) * 100);
+        const sbPct = Math.min(Math.max(0, 100 - shPct), (sBotCost / Math.max(1, sCap)) * 100);
         const botPreview = (t.bots && t.bots.length)
-          ? `AI ${t.botCount}기 (${t.botCost.toFixed(1)}PT): ${t.bots.map((b) => `${b.name}(${b.cost})`).join(', ')}`
-          : (rules.botFill ? (t.overBudget ? '예산 초과로 AI 미배정' : '잔여 예산/슬롯 부족 (AI 0기)') : 'AI 보충 꺼짐');
+          ? `공군 AI ${t.botCount}기 (${t.botCost.toFixed(1)}PT): ${t.bots.slice(0, 6).map((b) => `${b.name}(${b.cost})`).join(', ')}${t.bots.length > 6 ? '…' : ''}`
+          : (rules.botFill ? (t.overBudget ? '공군 예산 초과로 AI 미배정' : 'AI 0기') : 'AI 보충 꺼짐');
+        const surfBotPreview = (t.surfaceBots && t.surfaceBots.length)
+          ? `육·해군 AI ${t.surfaceBotCount}대: ${t.surfaceBots.map((b) => b.surfaceClass).join('/')}`
+          : (rules.botFill ? '육·해군 전원 유저 편성' : 'AI 보충 꺼짐');
         return `
-          <div class="mp-cost-card ${t.overBudget ? 'over' : ''}">
+          <div class="mp-cost-card ${(t.overBudget || t.surfaceOverBudget) ? 'over' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
-              <b style="color:${color};">${side} 팀 코스트</b>
+              <b style="color:${color};">${side} 공군 (${(t.airHumanCount || 0)}/${t.airSlotCap || 15})</b>
               <span style="font-variant-numeric:tabular-nums;font-weight:700;color:${t.overBudget ? '#ff5c6c' : '#7dff8a'};">
                 ${t.totalCost.toFixed(1)} / ${cap.toFixed(1)} PT${t.overBudget ? ` (+${t.overBy.toFixed(1)} 초과!)` : ''}
               </span>
@@ -1213,18 +1245,30 @@
               <div class="mp-cost-seg-human" style="width:${hPct.toFixed(1)}%;background:${t.overBudget ? '#ff4d63' : color};"></div>
               <div class="mp-cost-seg-bot" style="width:${bPct.toFixed(1)}%;background:#ffea55;"></div>
             </div>
-            <div class="mp-sub" style="font-size:10.5px;">유저 ${t.humanCount}명 ${t.humanCost.toFixed(1)} PT + AI ${t.botCount}기 ${t.botCost.toFixed(1)} PT (유저 잔여 ${Math.max(0, t.remainingForHumans).toFixed(1)} PT)</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;margin-top:3px;">
+              <b style="color:#ffbe44;">🛡 ${side} 육·해군 (${t.surfaceHumanCount || 0}/${t.surfaceSlotCap || 5})</b>
+              <span style="font-variant-numeric:tabular-nums;font-weight:700;color:${t.surfaceOverBudget ? '#ff5c6c' : '#ffbe44'};">
+                ${sTotalCost.toFixed(1)} / ${sCap.toFixed(1)} PT${t.surfaceOverBudget ? ' (초과!)' : ''}
+              </span>
+            </div>
+            <div class="mp-cost-bar">
+              <div class="mp-cost-seg-human" style="width:${shPct.toFixed(1)}%;background:${t.surfaceOverBudget ? '#ff4d63' : '#ffbe44'};"></div>
+              <div class="mp-cost-seg-bot" style="width:${sbPct.toFixed(1)}%;background:#7dff8a;"></div>
+            </div>
             <div class="mp-sub" style="font-size:10px;color:#8cb8b0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(botPreview)}">${escHtml(botPreview)}</div>
+            <div class="mp-sub" style="font-size:10px;color:#d6b87c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(surfBotPreview)}">${escHtml(surfBotPreview)}</div>
           </div>`;
       };
 
+      const budgetCapNow = Number(bal.budgetCap || (bal.teams && bal.teams.BLUE && bal.teams.BLUE.budgetCap) || (rules.maxPlayers >= 34 ? 65 : rules.maxPlayers >= 24 ? 50 : 36));
+      const surfBudgetCapNow = Number(bal.surfaceBudgetCap || (bal.teams && bal.teams.BLUE && bal.teams.BLUE.surfaceBudgetCap) || (rules.maxPlayers >= 34 ? 18 : rules.maxPlayers >= 24 ? 14.5 : 11));
       const balBannerHtml = isCostMode
         ? `
           <div class="mp-cost-grid">
             ${renderTeamBudgetCard('BLUE', '#4da6ff')}
             ${renderTeamBudgetCard('RED', '#ff5c6c')}
           </div>
-          ${!bal.ok ? `<div class="mp-bal-box err">공방전 50.0 PT 팀 예산 초과! 초과 팀의 파일럿들이 기체 세대를 조정해 50.0 PT 이하로 맞춰야 출격할 수 있습니다.</div>` : ''}
+          ${!bal.ok ? `<div class="mp-bal-box err">공방전 팀 예산 초과! 공군(${budgetCapNow.toFixed(1)} PT) 또는 육·해군(${surfBudgetCapNow.toFixed(1)} PT) 예산을 맞춰야 출격할 수 있습니다.</div>` : ''}
         `
         : `<div class="mp-bal-box ${bal.ok ? '' : 'err'}">${escHtml(
             bal.ok
@@ -1232,7 +1276,8 @@
               : `세대 밸런스 위반 (±0.5G 초과): ${(bal.violations || []).map((v) => `${v.callsign}(${v.gen.toFixed(1)}G → 허용 ${v.allowedMin.toFixed(1)}~${v.allowedMax.toFixed(1)}G)`).join(', ')}`
           )}</div>`;
 
-      const maxOpts = isConquest ? [4, 8, 12, 16, 20] : [2, 4, 6, 8];
+      const maxOpts = isConquest ? [22, 32, 42] : [2, 4, 6, 8];
+      if (isConquest && rules.maxPlayers && !maxOpts.includes(rules.maxPlayers)) maxOpts.unshift(rules.maxPlayers);
       const myMaxCost = Number(myRange[1] != null ? myRange[1] : 7.0);
 
       bodyHtml = `
@@ -1247,8 +1292,13 @@
             </div>
 
             ${room.status === 'COUNTDOWN' ? (() => {
-              const myR = MP_STATE.isAwacs ? 'AWACS' : getRoleMetaForAc(MP_STATE.selectedAc);
+              const myR = MP_STATE.isAwacs ? 'AWACS' : (me && me.branch === 'SURFACE' ? 'SURFACE' : getRoleMetaForAc(MP_STATE.selectedAc));
               const guides = {
+                SURFACE: [
+                  '1) [W/S] 전·후진 · [A/D] 선회 · [마우스] 포탑 조준 · [좌클릭] 주포/로켓 · [Space] 동축기관총 · [R/T] 락온',
+                  '2) 지상전: 레이더 사이트 주변 스폰 → 빠른 점령(APC 2배) & [G] 보병분대 하차(MANPADS 헬기 우선 요격 / 무반동포·재블린)',
+                  '3) 해상전(항모전): 전함/순양함/구축함(아군 헬기 이동 스폰장!)/이지스함/유도탄고속함으로 자동 전환!',
+                ],
                 AWACS: [
                   '1) 출격 시 상시 전술 지휘 지도 활성 — 맵 적기 좌클릭(HVT) · 우클릭(웨이포인트 핑)',
                   '2) [F3] 편대 선택 → [6]공대공 · [7]공대지 · [8]점령 · [9]AWACS호위(자동 급강하 진입)',
@@ -1326,11 +1376,16 @@
                   ${Object.entries(MODE_META).map(([k, m]) => `<option value="${k}" ${rules.mode === k ? 'selected' : ''}>${escHtml(m.name)}</option>`).join('')}
                 </select>
                 <select id="mp-rule-max" class="mp-select">
-                  ${maxOpts.map((n) => `<option value="${n}" ${rules.maxPlayers === n ? 'selected' : ''}>최대 ${n}명 (${n / 2}v${n / 2})</option>`).join('')}
+                  ${maxOpts.map((n) => {
+                    const lbl = isConquest
+                      ? (n === 42 ? '42명 (15+5+1v15+5+1 · 공65/지18PT)' : n === 32 ? '32명 (11+4+1v11+4+1 · 공50/지14.5PT)' : n === 22 ? '22명 (7+3+1v7+3+1 · 공36/지11PT)' : `최대 ${n}명 (${Math.floor(n / 2)}v${Math.floor(n / 2)})`)
+                      : `최대 ${n}명 (${n / 2}v${n / 2})`;
+                    return `<option value="${n}" ${rules.maxPlayers === n ? 'selected' : ''}>${lbl}</option>`;
+                  }).join('')}
                 </select>
                 ${isConquest ? `
                   <select id="mp-rule-basehp" class="mp-select">
-                    ${[8000, 12000, 18000].map((h) => `<option value="${h}" ${(rules.baseMaxHp || 12000) === h ? 'selected' : ''}>본진 내구도 ${h.toLocaleString()}</option>`).join('')}
+                    ${[18000, 26000, 36000].map((h) => `<option value="${h}" ${(rules.baseMaxHp || 26000) === h ? 'selected' : ''}>본진 내구도 ${h.toLocaleString()}</option>`).join('')}
                   </select>` : (rules.mode === 'TDM' || rules.mode === 'FFA') ? `
                   <select id="mp-rule-kills" class="mp-select">
                     ${[5, 10, 15, 25].map((k) => `<option value="${k}" ${rules.targetKills === k ? 'selected' : ''}>목표 ${k}킬</option>`).join('')}
@@ -1345,12 +1400,24 @@
                     <option value="50" ${rules.startDistKm === 50 ? 'selected' : ''}>장거리 50km</option>
                   </select>` : ''}
                 ${isConquest ? `
-                  <span class="mp-badge" style="color:#ffea55;border-color:rgba(255,234,85,0.45);background:rgba(255,234,85,0.08);">전장 4종 랜덤 · 리스폰 20초 · 기체 고정</span>` : `
+                  <span class="mp-badge" style="color:#ffea55;border-color:rgba(255,234,85,0.45);background:rgba(255,234,85,0.08);">전장 4종 · 15공+5지/해+1AWACS · 기체 고정</span>` : `
                   <select id="mp-rule-terrain" class="mp-select">
                     <option value="FLAT" ${rules.terrain === 'FLAT' ? 'selected' : ''}>평지·해상</option>
                     <option value="MOUNTAIN" ${rules.terrain === 'MOUNTAIN' ? 'selected' : ''}>산악</option>
                     <option value="CANYON" ${rules.terrain === 'CANYON' ? 'selected' : ''}>협곡</option>
                   </select>`}
+                <select id="mp-rule-timemode" class="mp-select">
+                  <option value="CYCLE" ${(rules.timeMode || 'CYCLE') === 'CYCLE' ? 'selected' : ''}>시간대: 주야간 순환</option>
+                  <option value="DAY" ${rules.timeMode === 'DAY' ? 'selected' : ''}>시간대: 주간 고정</option>
+                  <option value="DUSK" ${rules.timeMode === 'DUSK' ? 'selected' : ''}>시간대: 노을 고정</option>
+                  <option value="NIGHT" ${rules.timeMode === 'NIGHT' ? 'selected' : ''}>시간대: 야간 고정</option>
+                </select>
+                <select id="mp-rule-weathermode" class="mp-select">
+                  <option value="DYNAMIC" ${(rules.weatherMode || 'DYNAMIC') === 'DYNAMIC' ? 'selected' : ''}>기상: 동적 변화</option>
+                  <option value="CLEAR" ${rules.weatherMode === 'CLEAR' ? 'selected' : ''}>기상: 맑음</option>
+                  <option value="CLOUDY" ${rules.weatherMode === 'CLOUDY' ? 'selected' : ''}>기상: 흐림</option>
+                  <option value="STORM" ${rules.weatherMode === 'STORM' ? 'selected' : ''}>기상: 폭풍우(낙뢰·돌풍)</option>
+                </select>
                 <select id="mp-rule-genlimit" class="mp-select">
                   <option value="ALL" ${(rules.genLimit || 'ALL') === 'ALL' ? 'selected' : ''}>세대: 무제한</option>
                   <option value="3G" ${rules.genLimit === '3G' ? 'selected' : ''}>세대: 3세대 한정</option>
@@ -1365,13 +1432,13 @@
                   <option value="CONQUEST" ${rules.presetLimit === 'CONQUEST' ? 'selected' : ''}>프리셋: 공방전 풀무장</option>
                 </select>
                 <label style="font-size:11.5px;display:flex;align-items:center;gap:4px;">
-                  <input id="mp-rule-bot" type="checkbox" ${rules.botFill ? 'checked' : ''} /> ${isConquest ? '빈 슬롯 AI 보충 (50점 내)' : '빈 슬롯 AI 보충'}
+                  <input id="mp-rule-bot" type="checkbox" ${rules.botFill ? 'checked' : ''} /> ${isConquest ? `빈 슬롯 AI 보충 (${budgetCapNow.toFixed(0)}PT·역할균형)` : '빈 슬롯 AI 보충'}
                 </label>
                 <label style="font-size:11.5px;display:flex;align-items:center;gap:4px;color:#ffd24a;">
                   <input id="mp-rule-nofire" type="checkbox" ${rules.testNoEnemyFire !== false ? 'checked' : ''} /> 테스트: 적·SAM·대공포 비무장 (배패 미적립)
                 </label>
               </div>` : `
-              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · 세대 ${escHtml(rules.genLimit || 'ALL')} · 프리셋 ${escHtml(rules.presetLimit || 'ALL')}${rules.testNoEnemyFire !== false ? ' · [테스트: 적 AI 비무장]' : ''}</div>`}
+              <div class="mp-sub">규칙: ${escHtml((MODE_META[rules.mode] || {}).desc || '')} · 정원 ${rules.maxPlayers}명 · 시간 ${escHtml(rules.timeMode || 'CYCLE')} · 기상 ${escHtml(rules.weatherMode || 'DYNAMIC')} · 세대 ${escHtml(rules.genLimit || 'ALL')}${rules.testNoEnemyFire !== false ? ' · [테스트: 적 AI 비무장]' : ''}</div>`}
 
             ${isFfa ? `
               <div class="mp-team-scroll">
@@ -1461,45 +1528,114 @@
           </div>
 
           <div class="mp-card">
-            <div class="mp-card-title">${isCostMode
-              ? `기체 선택 · 팀 50점 코스트제 (내 최대 ${myMaxCost.toFixed(1)} PT)`
-              : `기체 선택 · 허용 ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G`}</div>
-            ${isConquest ? '<div class="mp-sub">출격 후 최초 기체로 고정되며(재출격 시 파일런 수정 가능), 폭격기(20%↓)·린드부름(5%↓)·F-35C NUKE(8연킬)만 예외 출격합니다.</div>' : ''}
-            <div class="mp-row">
-              <input id="mp-ac-search" class="mp-input" style="flex:1;" placeholder="기체·역할 검색 (예: F-15E, A-10, STRIKE, 4.5g)..." value="${escHtml(MP_STATE.acSearch)}" />
-              <button class="mp-btn cyan" data-act="syncHangarAc">격납고 기체 가져오기</button>
-              <span style="font-size:11px;color:#8de4ff;margin-left:4px;">⛽연료:</span>
-              ${[30, 50, 75, 100].map((fp) => {
-                const curFp = typeof getSelectedFuelPct === 'function' ? getSelectedFuelPct() : 100;
-                return `<button class="mp-btn ${curFp === fp ? 'primary' : ''}" data-fuel-pct="${fp}" style="padding:3px 7px;font-size:10.5px;">${fp}%</button>`;
-              }).join('')}
-            </div>
-            <div class="mp-ac-grid">
-              ${acList.map((a) => {
-                const locked = !a.unlocked;
-                const roomGenCap = rules.genLimit === '3G' ? 3.0 : rules.genLimit === '4G' ? 4.0 : rules.genLimit === '4.5G' ? 4.5 : rules.genLimit === '5G' ? 5.0 : 99;
-                const genLimitOk = a.gen <= roomGenCap + 0.001;
-                const rangeOk = genLimitOk && (isCostMode
-                  ? (a.gen <= myMaxCost + 0.001)
-                  : (a.gen >= myRange[0] - 0.001 && a.gen <= myRange[1] + 0.001));
-                const ok = !locked && rangeOk;
-                const selCls = a.key === MP_STATE.selectedAc ? 'sel' : '';
-                const tip = locked
-                  ? '🔒 싱글 테크트리(또는 보스/배틀패스)에서 먼저 해금해야 멀티플레이에서 사용할 수 있습니다.'
-                  : !genLimitOk
-                    ? `방 세대 제한(${rules.genLimit}) 초과`
-                    : isCostMode
-                      ? (rangeOk ? `선택 가능 (${a.gen.toFixed(1)} PT)` : `선택 시 아군 50점 코스트 초과 (최대 ${myMaxCost.toFixed(1)} PT)`)
-                      : (rangeOk ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외');
-                return `<div class="mp-ac-item ${selCls} ${ok ? '' : 'blocked'}" data-ac="${escHtml(a.key)}" title="${escHtml(tip)}">
-                  <div class="mp-ac-item-top">
-                    <span class="mp-ac-item-name">${locked ? '🔒 ' : ''}${escHtml(a.name)}</span>
-                    <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;font-size:11.5px;white-space:nowrap;">${locked ? '미해금' : (isCostMode ? `${a.gen.toFixed(1)} PT` : `${a.gen.toFixed(1)}G`)}</span>
+            ${(() => {
+              const myBranch = (me && me.branch) || 'AIR';
+              const mySurfCls = (me && me.surfaceClass) || MP_STATE.selectedSurfaceClass || 'MBT';
+              const myT = (me && me.team) || 'BLUE';
+              const srvAw = (room && room.awacs) || {};
+              const awTypeCur = (srvAw.awacsType && srvAw.awacsType[myT]) || (myT === 'RED' ? 'a100' : 'e737');
+              const myTeamBal = (bal.teams && bal.teams[myT]) || {};
+              const surfUsed = myTeamBal.surfaceHumanCount || 0;
+              const surfCap = myTeamBal.surfaceSlotCap || 5;
+              const airUsed = myTeamBal.airHumanCount || 0;
+              const airCap = myTeamBal.airSlotCap || 15;
+              const branchBar = isConquest ? `
+                <div class="mp-row" style="justify-content:space-between;padding-bottom:6px;border-bottom:1px solid rgba(110,175,165,0.22);">
+                  <div class="mp-row" style="gap:6px;">
+                    <button class="mp-btn ${myBranch !== 'SURFACE' ? 'primary' : ''}" data-set-branch="AIR">✈ 공군 전술기 (${airUsed}/${airCap} · ${budgetCapNow.toFixed(0)}PT)</button>
+                    <button class="mp-btn ${myBranch === 'SURFACE' ? 'primary' : ''}" style="${myBranch === 'SURFACE' ? 'border-color:#ffbe44;color:#ffbe44;background:#2d220a;' : ''}" data-set-branch="SURFACE">🛡 육·해군 기갑/함정 (${surfUsed}/${surfCap} · ${surfBudgetCapNow.toFixed(0)}PT)</button>
                   </div>
-                  ${isConquest ? `<div class="mp-ac-item-sub">${escHtml(a.baseEff)}</div>` : ''}
-                </div>`;
-              }).join('')}
-            </div>
+                  <span style="font-size:10.5px;color:#9fd8cb;">${myBranch === 'SURFACE' ? '멀티 전용 · AWACS 국가 자동 배정' : '최초 출격 기체 고정'}</span>
+                </div>` : '';
+
+              if (isConquest && myBranch === 'SURFACE') {
+                const roster = (typeof SURFACE_FACTION_ROSTER !== 'undefined' && (SURFACE_FACTION_ROSTER[awTypeCur] || SURFACE_FACTION_ROSTER.e737)) || null;
+                const classOrder = (typeof SURFACE_CLASS_ORDER !== 'undefined' && SURFACE_CLASS_ORDER) || ['MBT', 'IFV', 'APC', 'SPAAG', 'MLRS'];
+                const sClasses = (typeof SURFACE_CLASSES !== 'undefined' && SURFACE_CLASSES) || {};
+                const facLbl = roster ? roster.factionName : (awTypeCur === 'a100' ? '러시아/CIS' : awTypeCur === 'kj2000' ? '중국/PLA' : 'NATO/서방');
+                return `
+                  ${branchBar}
+                  <div class="mp-card-title" style="color:#ffbe44;">육·해군 병종 선택 (5종 · 멀티 전용) · 현재 진영: ${escHtml(facLbl)} (${awTypeCur.toUpperCase()})</div>
+                  <div class="mp-sub">지상전에서는 기갑차량으로 중앙 레이더 주변 스폰, <b>해상 항모전(NAVAL_FLEET)</b>에서는 대응 함정(전함/순양함/구축함/이지스/유도탄고속함)으로 자동 전환됩니다!</div>
+                  <div class="mp-ac-grid" style="grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));max-height:430px;">
+                    ${classOrder.map((cls) => {
+                      const def = sClasses[cls] || {};
+                      const landInfo = roster && roster.land && roster.land[cls];
+                      const navInfo = roster && roster.naval && roster.naval[cls];
+                      const cost = Number(def.cost || 3.5);
+                      const isSel = cls === mySurfCls;
+                      const landName = (landInfo && landInfo.name) || (def.land && def.land.roleName) || cls;
+                      const navName = (navInfo && navInfo.name) || (def.naval && def.naval.roleName) || cls;
+                      const landDesc = (def.land && def.land.desc) || '';
+                      const navDesc = (def.naval && def.naval.desc) || '';
+                      const speedKmh = (def.land && def.land.maxKmh) || 60;
+                      const hpVal = (def.land && def.land.hp) || 300;
+                      const armorLbl = (def.land && def.land.armorLabel) || '보통';
+                      const wpnLbl = (def.land && def.land.mainWeaponName) || '';
+                      const traits = [];
+                      if (cls === 'APC') traits.push('2×고속점령·[G]보병하차(MANPADS/재블린) · 해상: 아군 헬기 스폰함!');
+                      if (cls === 'SPAAG') traits.push('76mm 대공/대지 겸용 · 항공기 리드선 제공');
+                      if (cls === 'MLRS') traits.push('12발 로켓(HE/HEAT/PGM 정밀유도) · 차체기관총');
+                      if (cls === 'MBT') traits.push('120mm 활강포 · 중장갑 전선 돌파');
+                      if (cls === 'IFV') traits.push('40mm 기관포 연사 · 기동 화력지원');
+                      return `
+                        <div class="mp-ac-item ${isSel ? 'sel' : ''}" data-surface-cls="${cls}" style="${isSel ? 'border-color:#ffbe44;background:#261e0c;' : ''}">
+                          <div class="mp-ac-item-top">
+                            <span class="mp-ac-item-name" style="color:${isSel ? '#ffe28a' : '#e6f6ef'};">${escHtml((def.land && def.land.roleName) || cls)} · ${escHtml(landName)}</span>
+                            <span style="color:#ffbe44;font-weight:700;font-size:11.5px;white-space:nowrap;">${cost.toFixed(1)} PT</span>
+                          </div>
+                          <div class="mp-ac-item-sub" style="color:#7ae4ff;white-space:normal;">⚓ 항모전 전환: <b>${escHtml((def.naval && def.naval.roleName) || '')} (${escHtml(navName)})</b></div>
+                          <div class="mp-ac-item-sub" style="white-space:normal;color:#b8d8cc;">최고 ${speedKmh}km/h · 장갑 ${escHtml(armorLbl)}(${hpVal}HP) · ${escHtml(wpnLbl)}</div>
+                          <div class="mp-ac-item-sub" style="white-space:normal;color:#9df5b4;">★ ${escHtml(traits.join(' · ') || landDesc || navDesc)}</div>
+                        </div>`;
+                    }).join('')}
+                  </div>
+                `;
+              }
+
+              return `
+                ${branchBar}
+                <div class="mp-card-title">${isCostMode
+                  ? `기체 선택 · 공군 ${budgetCapNow.toFixed(0)}점 코스트제 (내 최대 ${myMaxCost.toFixed(1)} PT)`
+                  : `기체 선택 · 허용 ${myRange[0].toFixed(1)}G ~ ${myRange[1].toFixed(1)}G`}</div>
+                ${isConquest ? '<div class="mp-sub">출격 후 최초 기체로 고정되며(재출격 시 파일런 수정 가능), 폭격기(20%↓)·린드부름(5%↓)·F-35C NUKE(8연킬)만 예외 출격합니다.</div>' : ''}
+                <div class="mp-row">
+                  <input id="mp-ac-search" class="mp-input" style="flex:1;" placeholder="기체·역할 검색 (예: F-15E, A-10, STRIKE, 4.5g)..." value="${escHtml(MP_STATE.acSearch)}" />
+                  <button class="mp-btn cyan" data-act="syncHangarAc">격납고 기체 가져오기</button>
+                  <span style="font-size:11px;color:#8de4ff;margin-left:4px;">⛽연료:</span>
+                  ${[30, 50, 75, 100].map((fp) => {
+                    const curFp = typeof getSelectedFuelPct === 'function' ? getSelectedFuelPct() : 100;
+                    return `<button class="mp-btn ${curFp === fp ? 'primary' : ''}" data-fuel-pct="${fp}" style="padding:3px 7px;font-size:10.5px;">${fp}%</button>`;
+                  }).join('')}
+                </div>
+                <div class="mp-ac-grid">
+                  ${acList.map((a) => {
+                    const locked = !a.unlocked;
+                    const roomGenCap = rules.genLimit === '3G' ? 3.0 : rules.genLimit === '4G' ? 4.0 : rules.genLimit === '4.5G' ? 4.5 : rules.genLimit === '5G' ? 5.0 : 99;
+                    const genLimitOk = a.gen <= roomGenCap + 0.001;
+                    const rangeOk = genLimitOk && (isCostMode
+                      ? (a.gen <= myMaxCost + 0.001)
+                      : (a.gen >= myRange[0] - 0.001 && a.gen <= myRange[1] + 0.001));
+                    const ok = !locked && rangeOk;
+                    const selCls = a.key === MP_STATE.selectedAc ? 'sel' : '';
+                    const tip = locked
+                      ? '🔒 싱글 테크트리(또는 보스/배틀패스)에서 먼저 해금해야 멀티플레이에서 사용할 수 있습니다.'
+                      : !genLimitOk
+                        ? `방 세대 제한(${rules.genLimit}) 초과`
+                        : isCostMode
+                          ? (rangeOk ? `선택 가능 (${a.gen.toFixed(1)} PT)` : `선택 시 아군 공군 코스트 초과 (최대 ${myMaxCost.toFixed(1)} PT)`)
+                          : (rangeOk ? '출격 가능' : '상대 최대 세대 ±0.5G 범위 외');
+                    return `<div class="mp-ac-item ${selCls} ${ok ? '' : 'blocked'}" data-ac="${escHtml(a.key)}" title="${escHtml(tip)}">
+                      <div class="mp-ac-item-top">
+                        <span class="mp-ac-item-name">${locked ? '🔒 ' : ''}${escHtml(a.name)}</span>
+                        <span style="color:${ok ? '#55d8ff' : '#ff6677'};font-weight:700;font-size:11.5px;white-space:nowrap;">${locked ? '미해금' : (isCostMode ? `${a.gen.toFixed(1)} PT` : `${a.gen.toFixed(1)}G`)}</span>
+                      </div>
+                      ${isConquest ? `<div class="mp-ac-item-sub">${escHtml(a.baseEff)}</div>` : ''}
+                    </div>`;
+                  }).join('')}
+                </div>
+              `;
+            })()}
 
             <div class="mp-card-title" style="margin-top:6px;">전술 무전 / 로비 채팅</div>
             <div class="mp-chat" id="mp-chat-box">
@@ -1611,6 +1747,31 @@
       });
     });
 
+    modal.querySelectorAll('[data-set-branch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const branch = btn.getAttribute('data-set-branch') === 'SURFACE' ? 'SURFACE' : 'AIR';
+        MP_STATE.selectedBranch = branch;
+        sendWs({
+          type: 'room:set_branch',
+          branch,
+          surfaceClass: MP_STATE.selectedSurfaceClass || 'MBT',
+        });
+      });
+    });
+
+    modal.querySelectorAll('[data-surface-cls]').forEach((item) => {
+      item.addEventListener('click', () => {
+        const cls = item.getAttribute('data-surface-cls') || 'MBT';
+        MP_STATE.selectedBranch = 'SURFACE';
+        MP_STATE.selectedSurfaceClass = cls;
+        sendWs({
+          type: 'room:set_branch',
+          branch: 'SURFACE',
+          surfaceClass: cls,
+        });
+      });
+    });
+
     modal.querySelectorAll('[data-ac]').forEach((item) => {
       item.addEventListener('click', () => {
         if (MP_STATE.isAwacs && MP_STATE.room && MP_STATE.room.rules && MP_STATE.room.rules.mode === 'CAPITAL_CONQUEST') {
@@ -1655,6 +1816,8 @@
       const noFireEl = document.getElementById('mp-rule-nofire');
       const genLimEl = document.getElementById('mp-rule-genlimit');
       const preLimEl = document.getElementById('mp-rule-presetlimit');
+      const tmEl = document.getElementById('mp-rule-timemode');
+      const wmEl = document.getElementById('mp-rule-weathermode');
       sendWs({
         type: 'room:update_rules',
         mode: mEl ? mEl.value : undefined,
@@ -1668,9 +1831,11 @@
         testNoEnemyFire: noFireEl ? !!noFireEl.checked : undefined,
         genLimit: genLimEl ? genLimEl.value : undefined,
         presetLimit: preLimEl ? preLimEl.value : undefined,
+        timeMode: tmEl ? tmEl.value : undefined,
+        weatherMode: wmEl ? wmEl.value : undefined,
       });
     };
-    ['mp-rule-mode', 'mp-rule-max', 'mp-rule-basehp', 'mp-rule-kills', 'mp-rule-tickets', 'mp-rule-dist', 'mp-rule-terrain', 'mp-rule-bot', 'mp-rule-nofire', 'mp-rule-genlimit', 'mp-rule-presetlimit'].forEach((id) => {
+    ['mp-rule-mode', 'mp-rule-max', 'mp-rule-basehp', 'mp-rule-kills', 'mp-rule-tickets', 'mp-rule-dist', 'mp-rule-terrain', 'mp-rule-bot', 'mp-rule-nofire', 'mp-rule-genlimit', 'mp-rule-presetlimit', 'mp-rule-timemode', 'mp-rule-weathermode'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', pushRules);
     });

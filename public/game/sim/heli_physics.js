@@ -32,6 +32,61 @@ function initHeliState(p, air) {
   p.heliGunClamped = false;
   p.heliGunTrackTgt = null;
   p.heliGunSource = 'FIXED';
+  p.heliEvadeCd = 0;
+  p.heliEvadeT = 0;
+  p.heliEvadeDur = 1.1;
+  p.heliEvadeDir = 1;
+}
+
+function triggerHeliEmergencyEvade(W, p) {
+  if (!W || !p || !p.alive || !p.ac || !p.ac.isHeli) return { ok: false, reason: 'NOT_HELI' };
+  if (p.onGround) {
+    if (typeof call === 'function') call(W, '⚠ 지상에서는 비상 회피 기동 불가!', '#ffcf5c');
+    return { ok: false, reason: 'ON_GROUND' };
+  }
+  if ((p.heliEvadeCd || 0) > 0.01) {
+    if (typeof call === 'function') call(W, `비상 회피 쿨다운 (${p.heliEvadeCd.toFixed(1)}초)`, '#ffcf5c');
+    return { ok: false, reason: 'COOLDOWN', cdLeft: p.heliEvadeCd };
+  }
+  // 반경 2km(2000m) 내 날아오는 적 미사일 중 가장 가까운 1발의 유도를 즉시 중단!
+  let nearest = null;
+  let bestDist = 2000;
+  const checkList = (arr) => {
+    if (!Array.isArray(arr)) return;
+    for (const m of arr) {
+      if (!m || !m.alive || m.lost) continue;
+      if (m.tgt !== p && m.orig !== p) continue;
+      if (m.owner === p) continue;
+      const d = V.dist(m.pos, p.pos);
+      if (d <= bestDist) {
+        bestDist = d;
+        nearest = m;
+      }
+    }
+  };
+  checkList(W.missiles);
+  checkList(W.altMissiles);
+
+  p.heliEvadeCd = 10.0;
+  p.heliEvadeDur = 1.1;
+  p.heliEvadeT = 1.1;
+  p.heliEvadeDir = (p.heliRoll || 0) >= 0 ? 1 : -1;
+
+  let brokeMissile = false;
+  if (nearest) {
+    nearest.lost = true;
+    nearest.tgt = null;
+    nearest.radiating = false;
+    nearest.evadedByHeli = true;
+    brokeMissile = true;
+    if (W.stats) W.stats.evaded = (W.stats.evaded || 0) + 1;
+    if (typeof call === 'function') call(W, `🌀 비상 회피! (${Math.round(bestDist)}m 미사일 유도 즉시 차단!)`, '#54f0a0');
+    if (typeof msg === 'function') msg(W, `비상 배럴롤 회피 발동 — ${Math.round(bestDist)}m 접근 미사일 유도를 즉시 차단했습니다! (쿨다운 10초)`, 2.8);
+  } else {
+    if (typeof call === 'function') call(W, '🌀 비상 배럴롤 회피 기동! (2km 내 미사일 없음 · CD 10초)', '#55d8ff');
+  }
+  if (typeof beep === 'function') beep(brokeMissile ? 1040 : 720, 0.11, 0.05);
+  return { ok: true, brokeMissile, distM: nearest ? bestDist : null, missile: nearest };
 }
 
 function solveHeliGunLeadDir(p, tgtPos, tgtVel) {
@@ -185,7 +240,8 @@ function stepHeliGunTurret(W, p, dt) {
     Math.abs(rawAz - clampedAz) > 0.006 || Math.abs(rawEl - clampedEl) > 0.006
   );
 
-  const maxStep = (mount.slewDegS || 90) * D2R * dt;
+  const avSev = (p.subsys && p.subsys.avionics) ? (p.subsys.avionics.dead ? 0.65 : p.subsys.avionics.sev * 0.45) : 0;
+  const maxStep = (mount.slewDegS || 90) * (1 - avSev) * D2R * dt;
   const curAz = Number.isFinite(p.heliGunAz) ? p.heliGunAz : 0;
   const curEl = Number.isFinite(p.heliGunEl) ? p.heliGunEl : 0;
   p.heliGunAz = clamp(curAz + clamp(clampedAz - curAz, -maxStep, maxStep), azMin, azMax);
@@ -307,6 +363,8 @@ function stepHelicopterPlayer(W, p, inp, dt) {
 
   if (p.jamT > 0) p.jamT = Math.max(0, p.jamT - dt);
   if (p.heliTacCd > 0) p.heliTacCd = Math.max(0, p.heliTacCd - dt);
+  if (p.heliEvadeCd > 0) p.heliEvadeCd = Math.max(0, p.heliEvadeCd - dt);
+  if (p.heliEvadeT > 0) p.heliEvadeT = Math.max(0, p.heliEvadeT - dt);
   p.ab = false;
   p.brake = !!(inp && inp.brake);
   p.tvcOn = false;
@@ -328,8 +386,10 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   p.heliPrevThr = p.heliCollective;
   p.thr = p.heliCollective;
 
-  // 2) 엔진 가용 출력 및 로터 RPM / 오토로테이션 계산
+  // 2) 엔진 가용 출력 및 메인 로터 손상 / 오토로테이션 계산
   let engPower = 1.0;
+  let mainRotorLiftMul = 1.0;
+  let mainRotorVib = 0;
   if (sys) {
     const lDead = !!(sys.engL && sys.engL.dead) || !!(p.engFuelCut && p.engFuelCut.L);
     const rDead = !!(sys.engR && sys.engR.dead) || !!(p.engFuelCut && p.engFuelCut.R);
@@ -338,6 +398,21 @@ function stepHelicopterPlayer(W, p, inp, dt) {
     if (lDead && rDead) engPower = 0;
     else if (lDead || rDead) engPower = 0.58;
     else engPower = clamp(1 - (lSev + rSev) * 0.14, 0.45, 1.0);
+
+    if (sys.mainRotor) {
+      if (sys.mainRotor.dead) {
+        engPower = 0;
+        mainRotorLiftMul = 0.42;
+        mainRotorVib = 0.085;
+      } else if (sys.mainRotor.sev > 0) {
+        mainRotorLiftMul = clamp(1 - sys.mainRotor.sev * 0.36, 0.58, 1.0);
+        mainRotorVib = sys.mainRotor.sev * 0.048;
+      }
+    }
+    if (sys.avionics && sys.avionics.dead && p.heliAutoHover) {
+      p.heliAutoHover = false;
+      p.fcs = false;
+    }
   }
   if (p.fuel <= 0) engPower = 0;
 
@@ -416,6 +491,14 @@ function stepHelicopterPlayer(W, p, inp, dt) {
       // 수동 모드에서 테일로터 토크 반작용 미세 적용 (동축반전 Ka-52는 0)
       yawVel += (p.heliCollective - 0.50) * 0.18;
     }
+    // 테일로터 피격 손상 시 토크 스핀 발생 (동축반전 Ka-52는 immune: true로 완전 면역!)
+    if (!rs.coaxial && sys && sys.tailRotor && !sys.tailRotor.immune) {
+      if (sys.tailRotor.dead) {
+        yawVel += (1.85 + p.heliCollective * 0.85);
+      } else if (sys.tailRotor.sev > 0) {
+        yawVel += (0.28 + sys.tailRotor.sev * 0.92) * (0.45 + p.heliCollective);
+      }
+    }
     p.heliYaw += yawVel * dt;
   }
 
@@ -423,12 +506,25 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   if (p.heliYaw > Math.PI) p.heliYaw -= Math.PI * 2;
   if (p.heliYaw < -Math.PI) p.heliYaw += Math.PI * 2;
 
-  // VRS 버펫 흔들림 (시각/자세 피드백)
+  // VRS 버펫 + 메인 로터 손상 진동 + 비상 배럴롤 회피 모션 (시각/자세 피드백)
   let visPit = p.heliPitch;
   let visRol = p.heliRoll;
   if (p.heliVrs && !p.onGround) {
     visPit += Math.sin(p.t * 21.3) * 0.045;
     visRol += Math.cos(p.t * 18.7) * 0.055;
+  }
+  if (mainRotorVib > 0 && !p.onGround) {
+    visPit += Math.sin(p.t * 29.0) * mainRotorVib;
+    visRol += Math.cos(p.t * 25.5) * mainRotorVib;
+  }
+  const evadingNow = !p.onGround && (p.heliEvadeT || 0) > 0;
+  if (evadingNow) {
+    const dur = Math.max(0.2, p.heliEvadeDur || 1.1);
+    const u = clamp(1 - p.heliEvadeT / dur, 0, 1);
+    const dirSign = p.heliEvadeDir || 1;
+    // 배럴롤과 유사한 360도 급격한 횡회전 + 측면 회피 피치 아크
+    visRol += dirSign * u * Math.PI * 2;
+    visPit += Math.sin(u * Math.PI) * 0.24;
   }
   buildHeliBasis(p, p.heliYaw, visPit, visRol);
 
@@ -464,14 +560,21 @@ function stepHelicopterPlayer(W, p, inp, dt) {
     liftMul = 0.16 + (p.heliCollective / 0.50) * 0.84;
   }
   const rpmMul = p.heliRotorRpm * p.heliRotorRpm;
-  const thrustN = massKg * G0 * liftMul * rpmMul * rhoRatio * (1 + igeBonus + etlBonus) * vrsMul;
+  const thrustN = massKg * G0 * liftMul * rpmMul * rhoRatio * (1 + igeBonus + etlBonus) * vrsMul * mainRotorLiftMul;
 
-  // 5) 합력 계산: 로터 추력(p.u 방향) + 중력 + 후퇴익 항력장벽 + Auto-Hover 수직/수평 감쇠
+  // 5) 합력 계산: 로터 추력(배럴롤 회피 중에는 수직 양력 유지 + 횡방향 회피 임펄스 부여) + 중력
+  const liftUp = evadingNow ? [Math.sin(p.heliYaw) * Math.sin(p.heliPitch), Math.max(0.78, Math.cos(p.heliPitch)), Math.cos(p.heliYaw) * Math.sin(p.heliPitch)] : p.u;
   const F = [
-    p.u[0] * thrustN,
-    p.u[1] * thrustN - massKg * G0,
-    p.u[2] * thrustN,
+    liftUp[0] * thrustN,
+    liftUp[1] * thrustN - massKg * G0,
+    liftUp[2] * thrustN,
   ];
+  if (evadingNow) {
+    const evDir = p.heliEvadeDir || 1;
+    const hrX = Math.cos(p.heliYaw), hrZ = -Math.sin(p.heliYaw);
+    F[0] += hrX * evDir * massKg * 24;
+    F[2] += hrZ * evDir * massKg * 24;
+  }
 
   // Auto-Hover 수직 고도 유지 보조 (콜렉티브가 중립 호버대 [0.43..0.57]이고 승강 키 미입력 시)
   if (!p.onGround && autoH && !collUp && !collDn && !p.heliAutorot && !inVrs && p.heliCollective >= 0.43 && p.heliCollective <= 0.57) {
@@ -502,6 +605,19 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   if (!p.onGround && p.brake && horizSpd > 1) {
     F[0] -= p.vel[0] * massKg * 0.9;
     F[2] -= p.vel[2] * massKg * 0.9;
+  }
+
+  // 동적 기상 바람/돌풍(Wind & Crosswind Drift) 반영 — 회전익은 고정익보다 횡풍과 폭풍 돌풍에 더 민감하게 밀림
+  if (!p.onGround && W && W.env && Array.isArray(W.env.windVec)) {
+    const wv = W.env.windVec;
+    const gust = Number(W.env.gustStrength) || 0;
+    const gWave = 1.0 + gust * 0.55 * Math.sin((W.t || 0) * 2.3 + 0.4);
+    const heliWindK = 0.34 * gWave;
+    F[0] += (wv[0] || 0) * massKg * heliWindK;
+    F[2] += (wv[2] || 0) * massKg * heliWindK;
+    if (gust > 0.4) {
+      F[1] += Math.sin((W.t || 0) * 2.9 + 0.9) * massKg * gust * 2.6;
+    }
   }
 
   // 가속도 및 속도·위치 적분

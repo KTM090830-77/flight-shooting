@@ -103,7 +103,7 @@ function makeDummyEl(tag) {
     setAttribute() {}, getAttribute() { return null; },
     querySelector() { return null; }, querySelectorAll() { return []; },
     getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 720 }; },
-    getContext() { return ctx2d; },
+    getContext(t) { return (!t || t === '2d') ? ctx2d : null; },
     focus() {}, blur() {}, click() {}, requestPointerLock() {},
     width: 1280, height: 720, clientWidth: 1280, clientHeight: 720,
     scrollTop: 0, scrollHeight: 0, innerHTML: '', textContent: '', value: '', checked: false,
@@ -579,12 +579,17 @@ try {
       if (!WPN.stinger || !WPN.igla_s || !WPN.ty90) throw new Error('Missing helicopter AAM WPN specs');
       if (typeof HELLFIRE === 'undefined' || typeof AKD10 === 'undefined') throw new Error('Missing HELLFIRE/AKD10 specs');
 
-      // Dedicated physics smoke test: hover, climb, forward flight, IGE, VRS, zero NaN, and HUD/World render
+      // Dedicated physics smoke test: ALWAYS ground spawn, hover, climb, forward flight, IGE, VRS, zero NaN, and HUD/World render
       const hw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'ah64e', mission: 1, air: true });
       const hp = hw.player;
+      if (!hp.onGround || V.len(hp.vel) > 0.1) {
+        throw new Error('Helicopter must ALWAYS spawn on ground even when air=true: onGround=' + hp.onGround + ', spd=' + V.len(hp.vel));
+      }
+      hp.onGround = false;
       hp.pos = [0, terrainH(0, 0) + 120, 0];
       hp.vel = [0, 0, 0];
       hp.heliCollective = 0.50;
+      hp.heliRotorRpm = 1.0;
       for (let i = 0; i < 30; i++) stepPlayer(hw, hp, { pitch: 0, roll: 0, yaw: 0, thr: 0.50 }, 0.033);
       if (!Number.isFinite(hp.pos[1]) || Math.abs(hp.vel[1]) > 2.5) {
         throw new Error('Heli hover equilibrium failed: vy=' + hp.vel[1]);
@@ -693,7 +698,69 @@ try {
         if (typeof drawHud === 'function') drawHud(rctx, tw);
       }
 
-      // 5) Full 141-aircraft gun & loadout WPN_FLAVOR completeness audit (zero missing descriptions)
+      // 5) Helicopter dedicated damage model, coaxial immunity, 10s Space+B emergency evade, conditional IR immunity, DFM/ASM lockout, and storm lightning/wind
+      const ahSys = initSubsystems(hp);
+      if (!ahSys.mainRotor || !ahSys.tailRotor || !ahSys.avionics || ahSys.tailRotor.immune) {
+        throw new Error('AH-64E dedicated helicopter subsystems missing or wrong coaxial flag');
+      }
+      const kaSys = initSubsystems(kaP);
+      if (!kaSys.tailRotor || !kaSys.tailRotor.immune) {
+        throw new Error('Ka-52 coaxial helicopter must have tailRotor.immune = true');
+      }
+      // Tail rotor damage ignored on Ka-52, applied on AH-64E
+      applyHeliSubsystemHit(kaW, kaP, 45, '30mm cannon', [kaP.pos[0], kaP.pos[1], kaP.pos[2] - 20], null);
+      if (kaSys.tailRotor.sev > 0 || kaSys.tailRotor.dead) {
+        throw new Error('Ka-52 coaxial tailRotor took damage despite immunity');
+      }
+      // 10s Space+B Emergency Missile Evasion breaks nearest incoming missile within 2km immediately
+      hp.onGround = false;
+      hp.pos = [0, 400, 0];
+      hp.heliEvadeCd = 0;
+      const incMsl = { id: 9991, alive: true, lost: false, tgt: hp, owner: { id: 777 }, pos: [0, 420, 1400], vel: [0, 0, -450] };
+      const farMsl = { id: 9992, alive: true, lost: false, tgt: hp, owner: { id: 778 }, pos: [0, 420, 3200], vel: [0, 0, -450] };
+      hw.missiles.push(incMsl, farMsl);
+      const evOk = triggerHeliEmergencyEvade(hw, hp);
+      if (!evOk || !evOk.ok || !incMsl.lost || incMsl.tgt !== null || farMsl.lost || Math.abs(hp.heliEvadeCd - 10.0) > 0.05) {
+        throw new Error('Heli Space+B emergency evade failed: evOk=' + JSON.stringify(evOk) + ', incLost=' + incMsl.lost + ', farLost=' + farMsl.lost + ', cd=' + hp.heliEvadeCd);
+      }
+      const evCd = triggerHeliEmergencyEvade(hw, hp);
+      if (evCd && evCd.ok) {
+        throw new Error('Heli emergency evade must respect 10s cooldown');
+      }
+      // Conditional IR immunity: ONLY IIR seekers (AIM-9X=aim9/IRIS-T=iris_t/PL-10=pl10/R-74=r74/QAAM) and TY-90 can lock helicopters
+      for (const allowKey of ['aim9', 'iris_t', 'pl10', 'r74', 'qaam', 'ty90']) {
+        if (WPN[allowKey] && isHeliIrImmuneToWeapon(hp, allowKey, WPN[allowKey])) {
+          throw new Error('Helicopter should NOT be immune to IIR/TY-90 weapon: ' + allowKey);
+        }
+      }
+      for (const blockKey of ['aim9m', 'aim9b', 'r73', 'r60m', 'stinger', 'igla_s']) {
+        if (WPN[blockKey] && !isHeliIrImmuneToWeapon(hp, blockKey, WPN[blockKey])) {
+          throw new Error('Helicopter MUST be immune to non-IIR IR weapon: ' + blockKey);
+        }
+      }
+      // Storm direct lightning strike: light damage + 6s radar EMP blackout + nose-down pitch kick + wind drift
+      const stW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const stP = stW.player;
+      stP.pos = [0, 3000, 0];
+      stP.f = [0, 0, 1]; stP.r = [1, 0, 0]; stP.u = [0, 1, 0];
+      const hpBeforeStrike = stP.hp;
+      const pitchBeforeStrike = stP.f[1];
+      triggerStormLightningStrike(stW, stP);
+      if (!(stP.hp < hpBeforeStrike && stP.radarEmpT >= 5.9 && stP.f[1] < pitchBeforeStrike - 0.1)) {
+        throw new Error('Storm lightning direct strike effects missing: hp=' + stP.hp + ', emp=' + stP.radarEmpT + ', f1=' + stP.f[1]);
+      }
+      stepRadar(stW, stP, 0.1);
+      if (stP.radar.mode !== 'EMP' || stP.radar.tgt !== null) {
+        throw new Error('stepRadar must stay offline (EMP) during lightning reboot: mode=' + stP.radar.mode);
+      }
+      stW.env = { clockMin: 720, weather: 'STORM', windVec: [25, 0, 0], gustStrength: 0.9 };
+      const vxBeforeWind = stP.vel[0];
+      stepPlayer(stW, stP, { pitch: 0, roll: 0, yaw: 0, thr: 0.65 }, 0.1);
+      if (!(stP.vel[0] > vxBeforeWind + 0.1)) {
+        throw new Error('Fixed-wing wind drift did not push aircraft laterally in storm');
+      }
+
+      // 6) Full 141-aircraft gun & loadout WPN_FLAVOR completeness audit (zero missing descriptions)
       for (const [k, ac] of Object.entries(AIRCRAFT)) {
         const gn = ac.gunName || 'M61';
         if ((ac.gun || 0) > 0 && !WPN_FLAVOR[gn]) {
@@ -712,6 +779,125 @@ try {
           }
         }
       }
+      // 7) Offscreen WebGL Z-Buffer (AircraftGL) projection parity, adaptive depth precision, 360° rotation smoke & unified helicopter damage doll
+      if (typeof AircraftGL === 'undefined' || !AircraftGL || typeof AircraftGL.projectCamPoint !== 'function') {
+        throw new Error('AircraftGL renderer module failed to load');
+      }
+      const projChecks = [
+        { c: [0, 0, 30], near: 10, far: 60 },
+        { c: [8.5, -4.2, 42], near: 15, far: 80 },
+        { c: [-120, 65, 5000], near: 4950, far: 5050 },
+      ];
+      for (const tc of projChecks) {
+        const ref = toScr(tc.c);
+        const glp = AircraftGL.projectCamPoint(tc.c, VW, VH, FOCAL, tc.near, tc.far);
+        if (!glp || Math.abs(glp.scrX - ref[0]) > 1e-4 || Math.abs(glp.scrY - ref[1]) > 1e-4) {
+          throw new Error('AircraftGL projection mismatch vs toScr: ' + JSON.stringify({ ref, glp }));
+        }
+        if (!(glp.ndcZ >= -1.0001 && glp.ndcZ <= 1.0001)) {
+          throw new Error('AircraftGL ndcZ out of [-1,1]: ' + glp.ndcZ);
+        }
+      }
+      const pNear = AircraftGL.projectCamPoint([0, 0, 100], VW, VH, FOCAL, 100, 200);
+      const pMid = AircraftGL.projectCamPoint([0, 0, 140], VW, VH, FOCAL, 100, 200);
+      const pFar = AircraftGL.projectCamPoint([0, 0, 200], VW, VH, FOCAL, 100, 200);
+      if (Math.abs(pNear.ndcZ - (-1)) > 1e-5 || Math.abs(pFar.ndcZ - 1) > 1e-5 || !(pNear.ndcZ < pMid.ndcZ && pMid.ndcZ < pFar.ndcZ)) {
+        throw new Error('AircraftGL adaptive depth mapping not monotonic');
+      }
+      // 360-degree rotation render smoke test across diverse airframes
+      const rotKeys = ['f16', 'f22', 'f35b', 'f14d', 'ah64e', 'ka52', 'z10me', 'uh60m'];
+      for (const rk of rotKeys) {
+        const acObj = AIRCRAFT[rk];
+        const modObj = MODELS[rk];
+        if (!acObj || !modObj) continue;
+        for (let step = 0; step < 8; step++) {
+          const ang = (step / 8) * Math.PI * 2;
+          const fD = [Math.sin(ang), 0, Math.cos(ang)];
+          const rD = V.norm(V.cross([0, 1, 0], fD));
+          drawAc(rctx, { pos: [0, 0, 35], f: fD, r: rD, u: [0, 1, 0], ab: true, thr: 0.9, ac: acObj, heliRotorRpm: 1.0 }, [140, 155, 170], null, 35, modObj);
+        }
+      }
+      // Unified helicopter damage indicator inside drawTopDownDamageDoll & getSubsysStatusSummary
+      const nomSum = getSubsysStatusSummary(hp);
+      if (!nomSum || !nomSum.text.includes('ROTOR NOMINAL')) {
+        throw new Error('Healthy helicopter summary must report ROTOR NOMINAL, got: ' + JSON.stringify(nomSum));
+      }
+      hp.subsys.mainRotor.ratio = 0.55;
+      hp.subsys.mainRotor.sev = 0.55;
+      const dmgSum = getSubsysStatusSummary(hp);
+      if (!dmgSum || !dmgSum.text.includes('M-RTR')) {
+        throw new Error('Damaged helicopter mainRotor summary mismatch: ' + JSON.stringify(dmgSum));
+      }
+      const kaTailCol = subsysColor(kaSys.tailRotor);
+      if (!kaTailCol || kaTailCol.stroke !== '#38f2ff') {
+        throw new Error('Coaxial Ka-52 tailRotor must render immune cyan stroke, got: ' + JSON.stringify(kaTailCol));
+      }
+      for (const hk of ['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20']) {
+        const hw2 = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: hk, mission: 1, air: false });
+        drawTopDownDamageDoll(rctx, hw2.player, 300, 600, 1.25);
+        drawAircraftStatusPanel(rctx, hw2, hw2.player);
+      }
+      // 15+5+1 Combined-Arms Surface Units (5 Land + 5 Naval x 3 AWACS Factions, Multiplayer-Only)
+      if (typeof SURFACE_CLASS_ORDER === 'undefined' || SURFACE_CLASS_ORDER.length !== 5) {
+        throw new Error('SURFACE_CLASS_ORDER must define 5 classes');
+      }
+      const expectedKmh = { MBT: 60, IFV: 80, APC: 100, SPAAG: 70, MLRS: 90 };
+      for (const cls of SURFACE_CLASS_ORDER) {
+        if (AIRCRAFT[cls.toLowerCase()] || AIRCRAFT['surf_' + cls.toLowerCase()]) {
+          throw new Error('Surface class ' + cls + ' must remain multiplayer-only (not in AIRCRAFT)');
+        }
+        for (const aw of ['e737', 'a100', 'kj2000']) {
+          const landSpec = getSurfaceSpec(cls, aw, false);
+          const navalSpec = getSurfaceSpec(cls, aw, true);
+          if (!landSpec || landSpec.maxKmh !== expectedKmh[cls]) {
+            throw new Error('Land spec speed mismatch for ' + cls + '/' + aw + ': ' + (landSpec && landSpec.maxKmh));
+          }
+          if (!navalSpec || !navalSpec.isNaval || !navalSpec.name) {
+            throw new Error('Naval spec missing for ' + cls + '/' + aw);
+          }
+          const mLand = buildSurfaceModel3D(cls, false);
+          const mNav = buildSurfaceModel3D(cls, true);
+          if (!mLand || !mLand.hull.length || !mNav || !mNav.hull.length) {
+            throw new Error('3D surface model empty for ' + cls);
+          }
+        }
+      }
+      // SPAAG 76mm air lead & dual-purpose AA/AP
+      const leadRes = solveSurfaceAirLead([0, 10, 0], [1000, 600, 2000], [-120, 0, -80], 1180);
+      if (!leadRes || !Array.isArray(leadRes.pos) || !(leadRes.tti > 0.5 && leadRes.tti < 5)) {
+        throw new Error('SPAAG solveSurfaceAirLead invalid: ' + JSON.stringify(leadRes));
+      }
+      // Surface driving, MLRS 12-round HE/HEAT/PGM, APC infantry dismount (MANPADS heli-priority + AT recoilless/Javelin), camera & HUD
+      const sw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 5, air: false });
+      sw.isMultiplayer = true; sw.mpMode = 'CAPITAL_CONQUEST'; sw.mpTeam = 'BLUE';
+      sw.mpSurfaceUnits = []; sw.mpInfantrySquads = []; sw.surfaceProjectiles = [];
+      initSurfacePlayer(sw.player, 'MLRS', 'e737', false, [0, 0, 4200], Math.PI);
+      if (!sw.player.isSurface || sw.player.surfRockets !== 12 || !sw.player.surfaceSpec.noMainGun) {
+        throw new Error('MLRS initSurfacePlayer mismatch');
+      }
+      sw.player.surfAmmoIdx = 2; sw.player.surfPgmPos = [0, 0, 0];
+      stepSurfacePlayer(sw, sw.player, { surfDrive: 1, surfSteer: 0.2, turretYawDelta: 0.05, turretPitchDelta: 0.02 }, 0.05);
+      fireSurfaceMainWeapon(sw, sw.player);
+      fireSurfaceCoaxMg(sw, sw.player);
+      if (sw.player.surfRockets !== 11 || sw.surfaceProjectiles.length < 1 || (sw.bullets || []).length < 1) {
+        throw new Error('MLRS rocket/coax firing failed: rockets=' + sw.player.surfRockets + ', proj=' + sw.surfaceProjectiles.length + ', bullets=' + (sw.bullets || []).length);
+      }
+      stepSurfaceProjectiles(sw, 0.05);
+      updateSurfaceCamera(sw, sw.player);
+      drawSurfaceUnit3D(rctx, sw.player, 25);
+      drawSurfaceHud(rctx, sw, sw.player);
+      // APC infantry dismount test
+      initSurfacePlayer(sw.player, 'APC', 'a100', false, [200, 0, 1200], Math.PI);
+      const depRes = deployApcInfantrySquad(sw, sw.player);
+      if (!depRes || !depRes.ok || sw.mpInfantrySquads.length < 2) {
+        throw new Error('APC deployApcInfantrySquad failed: count=' + sw.mpInfantrySquads.length);
+      }
+      const hasManpads = sw.mpInfantrySquads.some((q) => q.role === 'MANPADS');
+      const hasAt = sw.mpInfantrySquads.some((q) => q.role === 'AT_TEAM');
+      if (!hasManpads || !hasAt) {
+        throw new Error('APC dismount must deploy both MANPADS and AT squads');
+      }
+      stepSurfaceInfantrySquads(sw, 0.1);
     });
 
     return { acCount: acKeys.length, dataErrs, simErrs };
@@ -724,10 +910,23 @@ try {
   fail('SIM', e.stack || e.message);
 }
 
-// 4g) Server-side mp-server.cjs Destructible Faction Runways (240s) & Helicopter Role Profiles
+// 4g) Server-side mp-server.cjs 42P (15+5+1 vs 15+5+1) Conquest, Dual 65PT Air + 18PT Surface Budgets, Destroyer Helipad, Tankers, Events, Pings & Chat
 try {
   const mpSrv = require(path.join(REPO, 'electron', 'mp-server.cjs'));
-  const cqState = mpSrv.createCapitalConquestState(12000, 'URBAN_CAPITAL');
+  if (mpSrv.getModeMaxPlayersCap('CAPITAL_CONQUEST') !== 42) {
+    fail('MP-SERVER', `CAPITAL_CONQUEST maxPlayers cap must be 42 (15+5+1v15+5+1), got ${mpSrv.getModeMaxPlayersCap('CAPITAL_CONQUEST')}`);
+  }
+  if (mpSrv.CONQUEST_TEAM_COST_BUDGET !== 65.0 || mpSrv.getConquestTeamBudget(42) !== 65.0 || mpSrv.getConquestTeamBudget(22) !== 36.0) {
+    fail('MP-SERVER', `Conquest air budget mismatch: default=${mpSrv.CONQUEST_TEAM_COST_BUDGET}, 42P=${mpSrv.getConquestTeamBudget(42)}, 22P=${mpSrv.getConquestTeamBudget(22)}`);
+  }
+  if (mpSrv.CONQUEST_SURFACE_COST_BUDGET !== 18.0 || mpSrv.getConquestSurfaceBudget(42) !== 18.0 || mpSrv.getConquestSurfaceBudget(22) !== 11.0) {
+    fail('MP-SERVER', `Conquest surface budget mismatch: default=${mpSrv.CONQUEST_SURFACE_COST_BUDGET}, 42P=${mpSrv.getConquestSurfaceBudget(42)}, 22P=${mpSrv.getConquestSurfaceBudget(22)}`);
+  }
+  const caps42 = mpSrv.getConquestTeamSlotCaps(42);
+  if (!caps42 || caps42.air !== 15 || caps42.surface !== 5 || caps42.awacs !== 1) {
+    fail('MP-SERVER', `42P team slot caps must be 15 air + 5 surface + 1 AWACS, got ${JSON.stringify(caps42)}`);
+  }
+  const cqState = mpSrv.createCapitalConquestState(26000, 'URBAN_CAPITAL', { timeMode: 'CYCLE', weatherMode: 'DYNAMIC' });
   if (!cqState.runways || !cqState.runways.BLUE || !cqState.runways.RED) {
     fail('MP-SERVER', 'createCapitalConquestState missing BLUE/RED faction runways');
   } else {
@@ -737,6 +936,70 @@ try {
         fail('MP-SERVER', `Faction runway ${side} spec mismatch: hpMax=${rw.hpMax}, disableDur=${rw.disableDur}`);
       }
     }
+  }
+  if (cqState.baseZ < 40000 || cqState.bases.BLUE.hpMax !== 26000) {
+    fail('MP-SERVER', `Expanded map/HQ spec mismatch: baseZ=${cqState.baseZ}, baseHp=${cqState.bases.BLUE.hpMax}`);
+  }
+  if (!cqState.tankers || !cqState.tankers.BLUE || !cqState.tankers.RED || !cqState.tankers.RED.alive) {
+    fail('MP-SERVER', 'createCapitalConquestState missing BLUE/RED shootable aerial tankers');
+  }
+  if (!cqState.env || typeof cqState.env.clockMin !== 'number' || !Array.isArray(cqState.env.windVec)) {
+    fail('MP-SERVER', 'createCapitalConquestState missing synchronized env state');
+  }
+  if (!Array.isArray(mpSrv.EMERGENCY_BOMBERS) || !mpSrv.EMERGENCY_BOMBERS.includes('b2a')) {
+    fail('MP-SERVER', 'B-2A must remain in EMERGENCY_BOMBERS (HQ HP drop bomber)');
+  }
+  // Helicopter server spawn MUST ALWAYS be on ground (onGround: true)
+  const heliSp = mpSrv.computeSpawnPoint(
+    { rules: { mode: 'CAPITAL_CONQUEST', maxPlayers: 42 }, match: { conquest: cqState } },
+    { team: 'BLUE', aircraft: 'ah64e' },
+    0
+  );
+  if (!heliSp.onGround || heliSp.vel[0] !== 0 || heliSp.vel[1] !== 0 || heliSp.vel[2] !== 0) {
+    fail('MP-SERVER', `Helicopter server spawn must be onGround=true with zero vel: ${JSON.stringify(heliSp)}`);
+  }
+  // Land surface spawn must be near central radar site perimeter (~±4200m)
+  const tankSp = mpSrv.computeSpawnPoint(
+    { rules: { mode: 'CAPITAL_CONQUEST', maxPlayers: 42 }, match: { conquest: cqState } },
+    { team: 'BLUE', branch: 'SURFACE', surfaceClass: 'MBT' },
+    0
+  );
+  if (!tankSp.onGround || Math.abs(tankSp.pos[2]) > 6000) {
+    fail('MP-SERVER', `Land surface unit must spawn near radar site perimeter: ${JSON.stringify(tankSp)}`);
+  }
+  // NAVAL_FLEET: allied APC (Destroyer) acts as mobile helicopter spawn deck!
+  const navCq = mpSrv.createCapitalConquestState(26000, 'NAVAL_FLEET', { timeMode: 'CYCLE', weatherMode: 'DYNAMIC' });
+  navCq.surfaceUnits = [
+    { id: 'SURF_BLUE_2', team: 'BLUE', surfaceClass: 'APC', pos: [1200, 0, 14500], alive: true, hp: 680, hpMax: 680 },
+  ];
+  const ddgHeliSp = mpSrv.computeSpawnPoint(
+    { rules: { mode: 'CAPITAL_CONQUEST', maxPlayers: 42 }, match: { conquest: navCq }, peers: new Map() },
+    { team: 'BLUE', aircraft: 'ah64e' },
+    0
+  );
+  if (!ddgHeliSp.onGround || ddgHeliSp.spawnDeck !== 'DESTROYER' || Math.abs(ddgHeliSp.pos[0] - 1200) > 10 || ddgHeliSp.pos[1] !== 11.5) {
+    fail('MP-SERVER', `NAVAL_FLEET helicopter must spawn on alive allied Destroyer deck: ${JSON.stringify(ddgHeliSp)}`);
+  }
+  // Role-balanced Air AI roster within 65.0 PT budget (15 slots) + Surface AI roster within 18.0 PT (5 slots)
+  const planEmpty = mpSrv.computeConquestTeamBotPlan('BLUE', 0, 0, 15, true, 7.0, 65.0);
+  const roleSet = new Set((planEmpty.bots || []).map((b) => b.role));
+  if (planEmpty.botCount < 12 || planEmpty.botCost > 65.01 || roleSet.size < 5) {
+    fail('MP-SERVER', `Role-balanced Air AI plan failed: count=${planEmpty.botCount}, cost=${planEmpty.botCost}, roles=${[...roleSet].join(',')}`);
+  }
+  const planWith7g = mpSrv.computeConquestTeamBotPlan('BLUE', 1, 7.0, 15, true, 7.0, 65.0);
+  if (!(planWith7g.botCost < planEmpty.botCost)) {
+    fail('MP-SERVER', `7G superplane must reduce remaining Air AI budget: empty=${planEmpty.botCost}, with7g=${planWith7g.botCost}`);
+  }
+  const surfPlan = mpSrv.computeConquestSurfaceBotPlan('BLUE', 0, 0, 5, true, 18.0, false);
+  if (surfPlan.botCount !== 5 || Math.abs(surfPlan.botCost - 18.0) > 0.05) {
+    fail('MP-SERVER', `Surface 5-class AI plan must fill 5 bots at 18.0 PT, got count=${surfPlan.botCount}, cost=${surfPlan.botCost}`);
+  }
+  // Natural-language tactical chat intent parser check
+  if (mpSrv.parseTacticalCommandIntent('아군 활주로 복구해줘').intent !== 'RUNWAY'
+    || mpSrv.parseTacticalCommandIntent('적 공중급유기 격추해').intent !== 'TANKER'
+    || mpSrv.parseTacticalCommandIntent('적 방공망 SEAD 제압').intent !== 'SEAD'
+    || mpSrv.parseTacticalCommandIntent('AWACS 호위해').intent !== 'CAP') {
+    fail('MP-SERVER', 'parseTacticalCommandIntent failed Korean/English command parsing');
   }
   const atkHeliProf = mpSrv.getCapitalBaseDamageProfile('ah64e', 'AGM-114L', false);
   if (atkHeliProf.role !== 'ATTACK_HELI' || atkHeliProf.adMul !== 1.45 || atkHeliProf.groundMul !== 1.30) {

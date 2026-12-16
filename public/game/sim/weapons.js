@@ -413,19 +413,29 @@ function stepWorld(W, inp) {
   W._arclightGlitchHit = false;
   if (P.alive) {
     stepPlayer(W, P, inp, dt);
-    if (typeof stepCcrpAutoRelease === 'function') stepCcrpAutoRelease(W, P, dt);
-    stepCmBurst(W, P, dt);
-    stepPlayerGun(W, P, inp, dt);
-    if (typeof stepHoldBombDrop === 'function') stepHoldBombDrop(W, P, inp, dt);
-    if (P.ac && P.ac.hasMultiTurrets && typeof stepBm335MultiTurrets === 'function') stepBm335MultiTurrets(W, P, dt);
-    else if (typeof stepRearTurret === 'function') stepRearTurret(W, P, inp, dt);
-    stepStealthBay(W, P, dt);
-    stepDircm(W, P, dt);
-    stepTowedDecoy(W, P, dt);
-    stepTwsSalvoQueue(W, P, dt);
-    stepRailgun(W, P, dt, inp);
-    if (typeof stepAdfxTls === 'function') stepAdfxTls(W, P, dt);
-    if (typeof stepAircraftFires === 'function') stepAircraftFires(W, P, dt, true);
+    if (!P.isSurface) {
+      if (typeof stepCcrpAutoRelease === 'function') stepCcrpAutoRelease(W, P, dt);
+      stepCmBurst(W, P, dt);
+      stepPlayerGun(W, P, inp, dt);
+      if (typeof stepHoldBombDrop === 'function') stepHoldBombDrop(W, P, inp, dt);
+      if (P.ac && P.ac.hasMultiTurrets && typeof stepBm335MultiTurrets === 'function') stepBm335MultiTurrets(W, P, dt);
+      else if (typeof stepRearTurret === 'function') stepRearTurret(W, P, inp, dt);
+      stepStealthBay(W, P, dt);
+      stepDircm(W, P, dt);
+      stepTowedDecoy(W, P, dt);
+      stepTwsSalvoQueue(W, P, dt);
+      stepRailgun(W, P, dt, inp);
+      if (typeof stepAdfxTls === 'function') stepAdfxTls(W, P, dt);
+      if (typeof stepAircraftFires === 'function') stepAircraftFires(W, P, dt, true);
+    } else {
+      if (inp.surfMainFire && typeof fireSurfaceMainWeapon === 'function') fireSurfaceMainWeapon(W, P);
+      if (inp.surfCoaxFire && typeof fireSurfaceCoaxMg === 'function') fireSurfaceCoaxMg(W, P);
+    }
+  }
+  if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST') {
+    if (typeof stepSurfaceAiUnits === 'function') stepSurfaceAiUnits(W, dt);
+    if (typeof stepSurfaceInfantrySquads === 'function') stepSurfaceInfantrySquads(W, dt);
+    if (typeof stepSurfaceProjectiles === 'function') stepSurfaceProjectiles(W, dt);
   }
   if (typeof stepCordiumTrails === 'function') stepCordiumTrails(W, dt);
   if (typeof stepApexTelemetry === 'function') stepApexTelemetry(W, dt);
@@ -586,6 +596,10 @@ function stepWorld(W, inp) {
   if (W.debris) W.debris = W.debris.filter((d) => d.alive);
   W.altMissiles = W.altMissiles.filter((m) => m.alive);
   if (P.alive) { stepRadar(W, P, dt); stepLink(W, dt); stepRwr(W, P, dt); updateSeeker(W, P); updateVikhrSeeker(W, P); }
+  // 헬리콥터 전용 Space+B 비상 미사일 회피 (10초 쿨다운, 2km 내 최근접 미사일 즉시 유도 차단 + 배럴롤 회피 기동, 전 모드 공용)
+  if (P.alive && P.ac && P.ac.isHeli && inp && inp.dfmTrigger && typeof triggerHeliEmergencyEvade === 'function') {
+    triggerHeliEmergencyEvade(W, P);
+  }
   if (typeof stepAiReconUnits === 'function') stepAiReconUnits(W, dt);
   if (typeof window !== 'undefined') {
     window._activeMpCityBuildings = (W.isMultiplayer && Array.isArray(W.mpCityBuildings) && W.mpCityBuildings.length) ? W.mpCityBuildings : null;
@@ -618,12 +632,15 @@ function stepWorld(W, inp) {
     const acCls = (acRoleObj && acRoleObj.id)
       || ((typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[acKey] && AIRCRAFT_CLASS[acKey].cat) || (typeof AIRCRAFT_CLASS !== 'undefined' && typeof AIRCRAFT_CLASS[acKey] === 'string' ? AIRCRAFT_CLASS[acKey] : 'MULTIROLE'));
     const isAwacsRole = !!(W.mpIsAwacs || P.isAwacsPlayer || P.isAwacs);
+    const isHeliAc = !!(P.ac && P.ac.isHeli) || acCls === 'ATTACK_HELI' || acCls === 'TRANSPORT_HELI';
     const isReconAc = !!(P.ac && P.ac.isRecon) || acCls === 'RECON';
     const reconCanDfm = !!(isReconAc && (acKey === 'j8fr' || acKey === 'mig25rb'));
     const isNukeAc = acKey === 'f35c_nuke';
     const isLindwurmAc = acKey === 'bm335';
     const roleProf = isAwacsRole
       ? { role: 'AWACS', airMul: 0.0, groundMul: 0.0, adMul: 0.0, canDfm: false, canAsm: false, canCounter: false, strictDfmAsm: false, minAsmSpd: 99999 }
+      : isHeliAc
+        ? { role: acCls === 'TRANSPORT_HELI' ? 'TRANSPORT_HELI' : 'ATTACK_HELI', airMul: 0.90, groundMul: 1.35, adMul: 1.30, canDfm: false, canAsm: false, canCounter: false, strictDfmAsm: false, minAsmSpd: 99999 }
       : isReconAc
         ? { role: 'RECON', airMul: reconCanDfm ? 0.95 : 0.85, groundMul: 0.50, adMul: 0.50, canDfm: reconCanDfm, canAsm: false, canCounter: reconCanDfm, strictDfmAsm: false, minAsmSpd: 99999 }
       : isNukeAc
@@ -660,7 +677,7 @@ function stepWorld(W, inp) {
     }
     W._prevAsmTargetUnlocked = targetUnlocked;
     const asmLockedOut = !!(W.mpAsmTurnSeq && W.mpAsmLockedOutTurn === W.mpAsmTurnSeq);
-    const asmEligible = !!roleProf.canAsm && !asmLockedOut;
+    const asmEligible = !isHeliAc && !!roleProf.canAsm && !asmLockedOut;
     const dirFromBase = W.mpTeam === 'BLUE' ? 1 : -1;
     // Helper for Ace Combat-style special action bonus score popups
     const pushMpBonus = (label, pts, col) => {
@@ -1094,8 +1111,9 @@ function stepWorld(W, inp) {
 
     // Hard-DFM (manual key trigger [Space+B / Shift+Space] + Assault Circle + Red Lock + gentle lead assist + Forced CRA after Counter)
     const prevDfm = W.mpDfmState || { active: false, tgt: null, ready: false, readyTgt: null, holdT: 0, circleProg: 0, redLock: false, dist: 0, offDeg: 0, forcedCra: false };
-    const allowForcedCra = !isAwacsRole && !!(autoEngageDfmTgt || prevDfm.forcedCra);
-    const dfmBreaking = !P.alive || isAwacsRole || (!roleProf.canDfm && !allowForcedCra) || P.cobra || P.aoaLimiterOff || asmActive || !!counterExec;
+    const allowForcedCra = !isAwacsRole && !isHeliAc && !!(autoEngageDfmTgt || prevDfm.forcedCra);
+    // 헬기는 능동 DFM 진입 불가 (고정익이 헬기 상대로 DFM 거는 것은 허용 — 아래 W.escorts 탐색에서 헬기 제외하지 않음)
+    const dfmBreaking = !P.alive || isAwacsRole || isHeliAc || (!roleProf.canDfm && !allowForcedCra) || P.cobra || P.aoaLimiterOff || asmActive || !!counterExec;
     let bestTgt = null, bestScore = Infinity, bestDist = 0, bestOffDeg = 0;
     if (!dfmBreaking) {
       const baseD = roleProf.strictDfmAsm ? 2000 : 2600;

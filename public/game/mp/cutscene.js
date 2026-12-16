@@ -204,27 +204,13 @@
     const totalDur = actDurs.reduce((s, d) => s + d, 0);
     const startMs = performance.now();
 
-    // 3D 모델 투영 헬퍼 (MODELS 실기 3D 폴리곤 사용!)
+    // 3D 모델 투영 헬퍼 (통합 drawAc + 오프스크린 WebGL Z-Buffer 파이프라인 사용)
     const drawModel3D = (acKey, pos, yaw, pitch, roll, scale, camPos, camF, camR, camU, focal, abOn, customTint) => {
       const k = String(acKey || 'f16').toLowerCase();
-      const M = (typeof MODELS !== 'undefined' && (MODELS[k] || MODELS.f16)) || null;
-      if (!M || !Array.isArray(M.polys)) return;
-      const baseRgb = customTint || ((typeof SEL_COL !== 'undefined' && SEL_COL[k]) ? SEL_COL[k] : [140, 156, 174]);
-      const cy = Math.cos(yaw), sy = Math.sin(yaw);
-      const cp = Math.cos(pitch), sp = Math.sin(pitch);
-      const cr = Math.cos(roll), sr = Math.sin(roll);
-      // Forward, Right, Up basis for aircraft
-      const af = [sy * cp, sp, cy * cp];
-      const ar0 = [cy, 0, -sy];
-      const au0 = [-sy * sp, cp, -cy * sp];
-      const ar = [ar0[0] * cr + au0[0] * sr, ar0[1] * cr + au0[1] * sr, ar0[2] * cr + au0[2] * sr];
-      const au = [-ar0[0] * sr + au0[0] * cr, -ar0[1] * sr + au0[1] * cr, -ar0[2] * sr + au0[2] * cr];
-
-      const toW = (v) => [
-        pos[0] + (ar[0] * v[0] + au[0] * v[1] + af[0] * v[2]) * scale,
-        pos[1] + (ar[1] * v[0] + au[1] * v[1] + af[1] * v[2]) * scale,
-        pos[2] + (ar[2] * v[0] + au[2] * v[1] + af[2] * v[2]) * scale,
-      ];
+      const isAwKey = (k === 'e737' || k === 'a100' || k === 'kj2000');
+      const M = (typeof MODELS !== 'undefined' && (
+        (isAwKey ? MODELS['awacs_' + k] : null) || MODELS[k] || MODELS.f16
+      )) || null;
       const projPt = (wp) => {
         const dx = wp[0] - camPos[0], dy = wp[1] - camPos[1], dz = wp[2] - camPos[2];
         const cz = dx * camF[0] + dy * camF[1] + dz * camF[2];
@@ -233,57 +219,53 @@
         const cy2 = dx * camU[0] + dy * camU[1] + dz * camU[2];
         return [canvas.width * 0.5 + (cx / cz) * focal, canvas.height * 0.5 - (cy2 / cz) * focal, cz];
       };
+      if (!M || typeof drawAc !== 'function') return projPt(pos);
 
-      const drawList = [];
-      const sun = [0.45, 0.72, -0.52];
-      for (const poly of M.polys) {
-        const pts = poly[0];
-        if (!pts || pts.length < 3) continue;
-        const wpts = pts.map(toW);
-        const spts = wpts.map(projPt);
-        if (spts.some((p) => !p)) continue;
-        const zAvg = spts.reduce((s, p) => s + p[2], 0) / spts.length;
-        const e1 = [wpts[1][0] - wpts[0][0], wpts[1][1] - wpts[0][1], wpts[1][2] - wpts[0][2]];
-        const e2 = [wpts[2][0] - wpts[0][0], wpts[2][1] - wpts[0][1], wpts[2][2] - wpts[0][2]];
-        const nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0];
-        const nl = Math.hypot(nx, ny, nz) || 1;
-        const ndl = Math.abs((nx * sun[0] + ny * sun[1] + nz * sun[2]) / nl);
-        const shade = (poly[1] || 0.8) * (0.52 + 0.62 * ndl);
-        const role = poly[2];
-        let r = baseRgb[0] * shade, g = baseRgb[1] * shade, b = baseRgb[2] * shade;
-        if (role === 'canopy') { r = 42 * shade + 28; g = 88 * shade + 44; b = 124 * shade + 58; }
-        else if (role === 'intake' || role === 'nozzle') { r = 28 * shade; g = 34 * shade; b = 42 * shade; }
-        else if (role === 'bodyDark') { r *= 0.72; g *= 0.72; b *= 0.75; }
-        else if (role === 'accent') { r = 215 * shade; g = 65 * shade; b = 55 * shade; }
-        drawList.push({
-          z: zAvg,
-          spts,
-          col: `rgb(${Math.min(255, Math.max(0, r | 0))},${Math.min(255, Math.max(0, g | 0))},${Math.min(255, Math.max(0, b | 0))})`,
-        });
-      }
-      if (abOn && Array.isArray(M.flames)) {
-        const fY = M.flameY || 0, nR = (M.nozzleR || 0.45) * 0.95;
-        const tZ = M.tailZ || -8;
-        for (const fItem of M.flames) {
-          const isV = Array.isArray(fItem);
-          const fx = isV ? fItem[0] : fItem, fy = isV ? fItem[1] : fY, fz = isV ? fItem[2] : tZ;
-          const flen = 5.5 + Math.random() * 2.4;
-          const pA = projPt(toW([fx - nR, fy, fz]));
-          const pB = projPt(toW([fx + nR, fy, fz]));
-          const pC = projPt(toW([fx, fy, fz - flen]));
-          if (pA && pB && pC) {
-            drawList.push({ z: (pA[2] + pB[2] + pC[2]) / 3, spts: [pA, pB, pC], col: 'rgba(255,155,48,0.88)' });
-          }
-        }
-      }
-      drawList.sort((a, b) => b.z - a.z);
-      for (const item of drawList) {
-        ctx.fillStyle = item.col;
-        ctx.beginPath();
-        ctx.moveTo(item.spts[0][0], item.spts[0][1]);
-        for (let i = 1; i < item.spts.length; i++) ctx.lineTo(item.spts[i][0], item.spts[i][1]);
-        ctx.closePath();
-        ctx.fill();
+      const baseRgb = customTint || ((typeof SEL_COL !== 'undefined' && SEL_COL[k]) ? SEL_COL[k] : [140, 156, 174]);
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const cr = Math.cos(roll), sr = Math.sin(roll);
+      const af = [sy * cp, sp, cy * cp];
+      const ar0 = [cy, 0, -sy];
+      const au0 = [-sy * sp, cp, -cy * sp];
+      const ar = [ar0[0] * cr + au0[0] * sr, ar0[1] * cr + au0[1] * sr, ar0[2] * cr + au0[2] * sr];
+      const au = [-ar0[0] * sr + au0[0] * cr, -ar0[1] * sr + au0[1] * cr, -ar0[2] * sr + au0[2] * cr];
+
+      const acObj = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k]) ? AIRCRAFT[k] : { key: k };
+      const fakeEnt = {
+        pos: pos.slice(),
+        f: af,
+        r: ar,
+        u: au,
+        ab: !!abOn,
+        thr: abOn ? 1.0 : 0.72,
+        ac: acObj,
+        isAwacs: isAwKey,
+        awacsType: isAwKey ? k : null,
+        heliRotorRpm: 1.0,
+      };
+      const dist = Math.hypot(pos[0] - camPos[0], pos[1] - camPos[1], pos[2] - camPos[2]);
+      const sc = [scale, scale, scale];
+
+      const oldVW = VW, oldVH = VH, oldF = FOCAL;
+      const oldCam = { pos: CAM.pos, r: CAM.r, u: CAM.u, f: CAM.f };
+      try {
+        VW = canvas.width;
+        VH = canvas.height;
+        FOCAL = focal;
+        CAM.pos = camPos;
+        CAM.f = camF;
+        CAM.r = camR;
+        CAM.u = camU;
+        drawAc(ctx, fakeEnt, baseRgb, sc, dist, M);
+      } finally {
+        VW = oldVW;
+        VH = oldVH;
+        FOCAL = oldF;
+        CAM.pos = oldCam.pos;
+        CAM.r = oldCam.r;
+        CAM.u = oldCam.u;
+        CAM.f = oldCam.f;
       }
       return projPt(pos);
     };

@@ -315,10 +315,11 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     : (initDtCnt > 0 ? DROP_TANK_SPEC.totalFuelLb : 0);
   const isReconAir = !!(air && ac && ac.isRecon);
   const isHeliAc = !!(ac && ac.isHeli);
+  const effectiveAir = isHeliAc ? false : !!air;
   const reconProf = isReconAir ? getReconSpawnProfile(ac) : null;
   const p = mkAc('player',
-    air ? [0, isReconAir ? reconProf.altM : (isHeliAc ? 140 : 3000), -6000] : [0, ac.gearH, AIRPORT.rwStartZ],
-    air ? [0, 0, isReconAir ? reconProf.spd : (isHeliAc ? 28 : 230)] : [0, 0, 0.01], {
+    effectiveAir ? [0, isReconAir ? reconProf.altM : 3000, -6000] : [0, ac.gearH || 2.8, AIRPORT.rwStartZ],
+    effectiveAir ? [0, 0, isReconAir ? reconProf.spd : 230] : [0, 0, isHeliAc ? 0 : 0.01], {
     ac, loadoutIdx: li, maxAim9: L.aim9 || 0,
     customLoadout: useCustom ? L : null,
     pylonItems: pm && pm.pylonItems ? pm.pylonItems.map((it) => Object.assign({}, it)) : null,
@@ -339,7 +340,7 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     twsSalvo: false, twsSalvoQueue: [], twsPinnedIds: [],
     decoy: ac.towedDecoy ? { active: false, t: 0, pos: [0, 0, 0], ent: null, ready: Array(ac.towedDecoy.charges || 2).fill(0), spec: ac.towedDecoy } : null,
     hasViff: !!ac.hasViff, viffIdx: 0, viffTarget: 0, viffAngle: 0,
-    visGear: air ? 0 : 1, visTvcPitch: 0, visTvcYaw: 0, visTvcRoll: 0, visReverser: 0,
+    visGear: effectiveAir ? 0 : 1, visTvcPitch: 0, visTvcYaw: 0, visTvcRoll: 0, visReverser: 0,
     hasAgm: !!L.agm, hasKh59: !!L.kh59, hasKh69: !!(L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus), hasScalp: !!L.scalp, hasJassm: !!L.jassm, hasLrasm: !!L.lrasm, hasCheonryong: !!L.cheonryong, hasTaurus: !!L.taurus, hasKh29: !!(L.kh29 || L.slamer), hasSlamEr: !!L.slamer, hasKh47: !!L.kh47, hasAshm: !!L.ashm,
     hasKh31p: !!(L.kh31p || L.aargm), hasAargm: !!L.aargm, armKind: L.armKind || null,
     hasAdmm: !!(L.admm || L.bmlu), hasBmlu: !!L.bmlu, maxAdmm: (L.admm || L.bmlu) || 0, admmRegenT: -1, admmLocks: [],
@@ -367,17 +368,17 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     agmKind: L.agmKind || null, slot1: L.aim9Type ? ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim9Type === 'mica_ir' && micaIrNgUnlocked()) ? 'mica_ir_ng' : L.aim9Type) : null,
     slot2: typeof resolveSlot2Key === 'function' ? resolveSlot2Key(ac, L) : (L.aim120Type ? (L.aim120Type === 'mica_em' && micaEmNgUnlocked() ? 'mica_em_ng' : L.aim120Type) : (L.aim120 > 0 && aim120dUnlocked() ? 'aim120d' : null)),
     slot3: L.aim7Type || ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim7 > 0 && aim7pUnlocked()) ? 'aim7p' : null),   // agmKind: 6번 슬롯 무장(kab500), slot3: 3번 슬롯 무장(r37)
-    side: 0, hp: Math.round(ac.hp * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).hullMul : 1) || 1)), thr: air ? (isReconAir ? reconProf.thr : 0.8) : 0, fuel: Math.round(ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1) * (getSelectedFuelPct() / 100)), gear: !air, fcs: true, brake: false, onGround: !air,
+    side: 0, hp: Math.round(ac.hp * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).hullMul : 1) || 1)), thr: effectiveAir ? (isReconAir ? reconProf.thr : 0.8) : 0, fuel: Math.round(ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1) * (getSelectedFuelPct() / 100)), gear: !effectiveAir, fcs: true, brake: false, onGround: !effectiveAir,
     w: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm || L.vikhr || L.slamer) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus) ? 7 : (L.bombs || L.sdb || L.gbu27 || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13 || L.rockets) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : (L.aim120 > 0 ? 2 : L.aim7 > 0 ? 3 : L.aim9 > 0 ? 1 : 4), regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
     bombType: L.bomb || null, bombArms: (L.bombArms || []).slice().sort((a, b) => b - a), bombSide: 1,
     gunAcc: 0, side9: 1, lastSrc: '', radar: { mode: 'RWS', tgt: null, tracks: {}, timer: 0, sttSet: [] }, irLockT: 0, irLockPrev: null,
     gunHeat: 0, gunLockT: 0, gunOverheated: false,
     sweep: ac.swing ? ac.swing.min : null, sweepTarget: ac.swing ? ac.swing.min : null, sweepAutoMode: !!(ac && ac.swing), sdbPts: [], tgpTgt: null, tgpPt: null, tgpMode: 'BORE',
     gen6Override: 'AUTO',
-    gen6Trait: (typeof evalGen6Trait === 'function') ? evalGen6Trait(ac.key, { override: 'AUTO', mach: air ? 0.72 : 0, altM: air ? 3000 : 0, aoaDeg: 0, ab: false, thr: air ? 0.8 : 0 }) : null,
+    gen6Trait: (typeof evalGen6Trait === 'function') ? evalGen6Trait(ac.key, { override: 'AUTO', mach: effectiveAir ? 0.72 : 0, altM: effectiveAir ? 3000 : 0, aoaDeg: 0, ab: false, thr: effectiveAir ? 0.8 : 0 }) : null,
     ravenCoreDetached: false,
     ravenCoreDetachT: 0,
-    wingAero: (typeof evalWingPlanformAero === 'function') ? evalWingPlanformAero(ac.key, air ? 0.72 : 0, 0, ac.swing ? ac.swing.min : null, ac) : null,
+    wingAero: (typeof evalWingPlanformAero === 'function') ? evalWingPlanformAero(ac.key, effectiveAir ? 0.72 : 0, 0, ac.swing ? ac.swing.min : null, ac) : null,
     wingFlutter: 0,
     dropTankCount: initDtCnt,
     hasDropTank: initDtCnt > 0,
@@ -394,9 +395,9 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
       seqActive: false, seqIdx: 0, seqTotal: 0, seqOffsets: [], seqFwd: null, seqOrigin: null,
       dropCd: 0, lastWarnSec: 99, sol: null,
     },
-    flapMode: (typeof hasAutoFlaps === 'function' ? hasAutoFlaps(ac) : (typeof hasCombatFlaps === 'function' && hasCombatFlaps(ac))) ? 'AUTO' : (!air ? 'TAKEOFF' : 'UP'),
-    activeFlap: !air ? 'TAKEOFF' : 'UP',
-    flapDCl0: !air ? 0.24 : 0, flapDClMax: !air ? 0.28 : 0, flapDStall: !air ? 2.5 * D2R : 0, flapDCd: !air ? 0.0125 : 0, flapTurnMul: !air ? 1.05 : 1.0,
+    flapMode: (typeof hasAutoFlaps === 'function' ? hasAutoFlaps(ac) : (typeof hasCombatFlaps === 'function' && hasCombatFlaps(ac))) ? 'AUTO' : (!effectiveAir ? 'TAKEOFF' : 'UP'),
+    activeFlap: !effectiveAir ? 'TAKEOFF' : 'UP',
+    flapDCl0: !effectiveAir ? 0.24 : 0, flapDClMax: !effectiveAir ? 0.28 : 0, flapDStall: !effectiveAir ? 2.5 * D2R : 0, flapDCd: !effectiveAir ? 0.0125 : 0, flapTurnMul: !effectiveAir ? 1.05 : 1.0,
     gunRecoilActive: false, gunRecoilN: 0, asymRollTrim: 0,
     gunBelt: (typeof getSavedGunBeltKey === 'function') ? getSavedGunBeltKey(ac) : 'UNI',
     engFuelCut: { L: false, R: false },
@@ -407,8 +408,8 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     engSpoolT: { L: 0, R: 0 },
   });
   if (p.pylonItems) recalcPlayerPylonState(p);
-  if (!air) p.f = V.norm([0, 0, 1]);
-  if (isHeliAc && typeof initHeliState === 'function') initHeliState(p, air);
+  if (!effectiveAir) p.f = V.norm([0, 0, 1]);
+  if (isHeliAc && typeof initHeliState === 'function') initHeliState(p, false);
   return p;
 }
 
@@ -2209,6 +2210,22 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
       }
       return;
     }
+    if (a.isMpEnemyTanker && a.mpTankerTeam) {
+      const fromPlayer = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
+      if (fromPlayer && a.mpTankerTeam !== W.mpTeam && typeof window.MP_NET.sendTankerHit === 'function') {
+        window.MP_NET.sendTankerHit(a.mpTankerTeam, amt, src);
+        if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: false });
+      }
+      return;
+    }
+    if (a.isMpEventUnit && a.mpEventUnitId) {
+      const fromPlayer = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
+      if (fromPlayer && typeof window.MP_NET.sendEventHit === 'function') {
+        window.MP_NET.sendEventHit(a.mpEventUnitId, amt, src);
+        if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: false });
+      }
+      return;
+    }
     if (a.kind === 'player') {
       if (cred && cred.fromServer) {
         // Server-authoritative player HP update + full subsystem damage (부파/화재/실루엣 전부 적용, FCS 완파 시 즉각 추락 금지)
@@ -2500,6 +2517,11 @@ function stepPlayer(W, p, inp, dt) {
       p.gear = false;
       return;
     }
+  }
+  // 전용 육·해군(기갑/함정) 주행·항해 물리 분기 — 고정익/회전익 비행물리와 완전 분리
+  if (p.isSurface && typeof stepSurfacePlayer === 'function') {
+    stepSurfacePlayer(W, p, inp, dt);
+    return;
   }
   // 전용 회전익(헬리콥터) 물리 엔진 완전 분기 — 고정익 양력/실속/VIFF 로직과 분리
   if (p.ac && p.ac.isHeli && typeof stepHelicopterPlayer === 'function') {
@@ -3440,6 +3462,18 @@ function stepPlayer(W, p, inp, dt) {
         const bleed = Math.max(0.95, 1 - angErr * 0.10 * dt);
         p.vel = V.mul(alignedDir, vSpd * bleed);
       }
+    }
+  }
+  // 동적 기상 바람/돌풍(Wind Drift) 물리 반영 (체공 중 실제 횡풍 밀림 및 폭풍 돌풍 버페팅)
+  if (!p.onGround && W && W.env && Array.isArray(W.env.windVec)) {
+    const wv = W.env.windVec;
+    const gust = Number(W.env.gustStrength) || 0;
+    const gWave = 1.0 + gust * 0.45 * Math.sin((W.t || 0) * 1.9 + 0.7);
+    const windMul = 0.14 * gWave;
+    p.vel[0] += (wv[0] || 0) * windMul * dt;
+    p.vel[2] += (wv[2] || 0) * windMul * dt;
+    if (gust > 0.45) {
+      p.vel[1] += Math.sin((W.t || 0) * 3.1 + 1.4) * gust * 2.2 * dt;
     }
   }
   p.pos = V.madd(p.pos, p.vel, dt);
