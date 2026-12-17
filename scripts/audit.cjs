@@ -449,6 +449,7 @@ try {
       P.wsel = 4;
       selectWeapon(w, 0);
       if (getActiveSlotWeapon(P, 0) !== 'HELIOS:fan') throw new Error('HELIOS CORE should start in FAN');
+      foes.slice(0, 5).forEach((e) => { e.alive = true; e.hp = Math.max(e.hp, 400); });
       const arrange = () => foes.slice(0, 5).forEach((e, i) => placeAhead(e, 8000, [0, 600, -600, 1200, 3000][i]));
       arrange();
       startPlayerHeliosCore(w);
@@ -475,6 +476,43 @@ try {
       for (let i = 0; i < 130; i++) { stepWorld(w, inp, 1 / 60); killsSeen = Math.max(killsSeen, P.hl.core.kills || 0); if (i % 40 === 0) { drawWorld(rctx, w); drawHud(rctx, w); } }
       if (mss.some((m) => m.alive) || killsSeen < 3) throw new Error('AEGIS failed to intercept 3 missiles in time: kills ' + killsSeen);
       P.wsel = 4; P.gunHeat = 0.5; drawWorld(rctx, w); drawHud(rctx, w);
+    });
+    // 4d-5) Wave 2 T15 현실 시험기: YF-23A Black Widow II (S3) / YA-9A (S4) — 고증 필드·파일런·모델·도감·시즌 등록
+    tryRun('Wave2 T15 prototypes (YF-23A / YA-9A) & season registration', () => {
+      for (const sid of ['s3_phantom_meridian', 's4_iron_tempest']) {
+        if (!BP_SEASONS[sid]) throw new Error(sid + ' should be registered once both exclusives exist');
+      }
+      const yf = AIRCRAFT.yf23a, ya = AIRCRAFT.ya9a;
+      if (!yf || !ya) throw new Error('yf23a / ya9a missing');
+      // YF-23A: 쌍발 YF119/YF120 (건식 23,500 / AB 35,000 lbf 급) · 날개면적 88m² · 슈퍼크루즈 · 추력편향 없음 · HMD 없음
+      if (Math.abs(yf.dryN - 47000 * LBF) > 1 || Math.abs(yf.wetN - 70000 * LBF) > 1) throw new Error('YF-23A thrust mismatch');
+      if (Math.abs(yf.S - 88) > 1 || !yf.supercruise || yf.tvc) throw new Error('YF-23A airframe flags wrong');
+      if (hasHmdAc(yf) || hasHmdAc(ya)) throw new Error('YF-23A / YA-9A must have no HMD');
+      // YA-9A: YF102 7,200lbf × 2 · 애프터버너 없음 · 날개면적 54m² · 레이더 없음 · M61 20mm
+      if (Math.abs(ya.dryN - 14400 * LBF) > 1 || !ya.noAb || Math.abs(ya.S - 54) > 1 || !ya.noRadar || !/M61/.test(ya.gunName)) throw new Error('YA-9A spec mismatch');
+      for (const k of ['yf23a', 'ya9a']) {
+        const ac = AIRCRAFT[k];
+        if (!MODELS[k]) throw new Error(k + ' model missing');
+        const fl = AC_FLAVOR[k];
+        if (!Array.isArray(fl) || fl.length < 5) throw new Error('AC_FLAVOR.' + k + ' requires 5 paragraphs');
+        if (!AC_GUN_MUZZLES[k] || !AC_GUN_MUZZLES[k].barrels.length) throw new Error(k + ' muzzle layout missing');
+        const sch = getPylonSchema(ac, 1);
+        if (!sch || !Array.isArray(sch.stations) || !sch.stations.length) throw new Error(k + ' pylon schema empty');
+        if (getAircraftDatalink(ac).id !== 'LINK16') throw new Error(k + ' datalink should be Link-16');
+        const tn = TECH_TREE_AIRCRAFT[k];
+        if (!tn || tn.bpTierReq !== 15) throw new Error(k + ' tech tree T15 node missing');
+        if (bpIsAircraftUnlocked(k)) throw new Error(k + ' should be locked without season progress');
+        const w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: k, mission: 1, air: true });
+        for (let i = 0; i < 240; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+        const P = w.player;
+        if (!P.alive || !Number.isFinite(P.pos[0]) || !Number.isFinite(V.len(P.vel))) throw new Error(k + ' flight smoke failed');
+        drawWorld(rctx, w); drawHud(rctx, w);
+      }
+      // YF-23A: 내부 무장창 AIM-120 4발 + AIM-9 2발 / YA-9A: 폭탄 · AGM-65 · AIM-9M
+      const wy = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'yf23a', mission: 1, air: true });
+      if (wy.player.st.aim120 !== 4 || wy.player.st.aim9 !== 2) throw new Error('YF-23A default stores wrong: ' + JSON.stringify(wy.player.st));
+      const wa = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'ya9a', mission: 1, air: true });
+      if (wa.player.st.aim120 !== 0 || !(wa.player.st.bomb > 0)) throw new Error('YA-9A default stores wrong: ' + JSON.stringify(wa.player.st));
     });
     // 4e) Multiplayer modal + Result Modal + 3D MVP Cutscene smoke test (mp/ui.js & mp/cutscene.js)
     tryRun('Radar STT/DTT/MTT, SARH INS & GMTI integrity', () => {

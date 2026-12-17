@@ -1648,7 +1648,30 @@ function _bpCopyAircraftTables(srcKey, newKey) {
   }
   if (typeof RADAR_PROFILE !== 'undefined' && RADAR_PROFILE[srcKey] && !RADAR_PROFILE[newKey]) RADAR_PROFILE[newKey] = Object.assign({}, RADAR_PROFILE[srcKey]);
   if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc) && STORES.internalAc.includes(srcKey) && !STORES.internalAc.includes(newKey)) STORES.internalAc.push(newKey);
-  if (typeof FICTIONAL_AIRCRAFT_KEYS !== 'undefined') FICTIONAL_AIRCRAFT_KEYS.add(newKey);
+  // 기동·스로틀·에어브레이크 프로파일 (기체 키 기반 객체 테이블: 원본 값을 얕은 복사)
+  const profTbls = [
+    typeof BFM_PROFILE !== 'undefined' ? BFM_PROFILE : null,
+    typeof RSS_PROFILE !== 'undefined' ? RSS_PROFILE : null,
+    typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined' ? THROTTLE_AIRBRAKE_PROFILE : null,
+    typeof ENERGY_FIGHT_PROFILE !== 'undefined' ? ENERGY_FIGHT_PROFILE : null,
+    typeof SPEED_AGILITY_PROFILE !== 'undefined' ? SPEED_AGILITY_PROFILE : null,
+  ];
+  for (const t of profTbls) {
+    if (t && t[srcKey] !== undefined && t[newKey] === undefined) t[newKey] = Object.assign({}, t[srcKey]);
+  }
+  // 기체 키 목록(배열/Set): 원본이 속해 있으면 파생형도 포함
+  const keyLists = [
+    typeof ATTACK_AC !== 'undefined' ? ATTACK_AC : null,
+    (typeof FLAP_SPEC !== 'undefined' && Array.isArray(FLAP_SPEC.fighterKeys)) ? FLAP_SPEC.fighterKeys : null,
+    (typeof SUBSYS_SPEC !== 'undefined' && Array.isArray(SUBSYS_SPEC.liftingBodyAc)) ? SUBSYS_SPEC.liftingBodyAc : null,
+    typeof NO_HMD_AIRCRAFT !== 'undefined' ? NO_HMD_AIRCRAFT : null,
+  ];
+  for (const l of keyLists) {
+    if (!l) continue;
+    if (Array.isArray(l)) { if (l.includes(srcKey) && !l.includes(newKey)) l.push(newKey); }
+    else if (typeof l.has === 'function' && l.has(srcKey)) l.add(newKey);
+  }
+  if (typeof FICTIONAL_AIRCRAFT_KEYS !== 'undefined' && FICTIONAL_AIRCRAFT_KEYS.has(srcKey)) FICTIONAL_AIRCRAFT_KEYS.add(newKey);
 }
 
 // ============================================================================
@@ -1939,6 +1962,197 @@ const HELIOS_MODES = [
       ],
     };
   }
+})();
+
+// ============================================================================
+// Wave 2 T15 현실 시험기: S3 YF-23A Black Widow II (ATF 시제 스텔스 전투기) / S4 YA-9A (A-X 시제 공격기)
+// ============================================================================
+(function registerWave2Prototypes() {
+  // ---- S3 T15 · YF-23A Black Widow II ----
+  // 실기 고증: 전장 20.55m · 전폭 13.28m · 날개면적 88m² · 공허(엔진 제외) 29,000lb · 이륙 64,000lb · YF120/YF119 각 건식 23,500lbf · AB 35,000lbf 급 쌍발
+  // 다이아몬드 주익 + V자 꼬리(수평미익 없음) · 고정 2D 노즐(추력편향 없음) · 슈퍼크루즈 시연(PAV-2) · 시험기 기총 미장착(M61A2 장착 여지만 확보) · 최고 시험 G +7.1
+  if (!AIRCRAFT.yf23a) {
+    AIRCRAFT.yf23a = {
+      key: 'yf23a',
+      name: 'YF-23A Black Widow II',
+      desc: '배틀패스 S3 티어 15 전용 · 노스럽/맥도넬 더글러스 ATF 시제 스텔스 전투기 · 다이아몬드 주익·V자 꼬리·슈퍼크루즈',
+      emptyLb: 36800,          // 엔진 제외 공허중량 29,000lb + 쌍발 엔진 약 7,800lb
+      fuelLb: 24000,
+      wetN: 70000 * LBF,       // 2 × 35,000lbf (AB)
+      dryN: 47000 * LBF,       // 2 × 23,500lbf (밀리터리)
+      burnDry: (0.70 * 47000 / 3600) * 0.8,
+      abMul: 3,
+      S: 88.0,
+      cd0: 0.0150,
+      k: 0.115,
+      clA: 0.075 * R2D,
+      aStall: 20 * D2R,
+      clMax: 1.42,
+      maxAoA: 28 * D2R,
+      fcsAoA: 26 * D2R,
+      pr: 44 * D2R,
+      rr: 120 * D2R,
+      yr: 24 * D2R,
+      fcsG: 8.5,
+      structG: 11.5,
+      hp: 150,
+      gearH: 1.9,
+      gun: 480,
+      gunName: 'M61A2',
+      rwrDeg: 1.0,
+      stealthLock: 2800,
+      maws: { range: 7000 },
+      maxStt: 2,
+      sttPeriphery: 2.4,
+      twsPenalty: 0.25,
+      supercruise: true,       // PAV-2 시험 비행에서 슈퍼크루즈 실증
+      loadouts: [{ aim120: 4, aim7: 0, aim9: 2 }],
+      loadouts2: [{ aim120: 2, aim7: 0, aim9: 2, sdb: 4 }],
+      loadouts3: [{ aim120: 2, aim7: 0, aim9: 2, sdb: 4 }],
+      loadouts4: [{ aim120: 2, aim7: 0, aim9: 2, sdb: 4 }],
+    };
+  }
+  // ---- S4 T15 · YA-9A ----
+  // 실기 고증: 전장 16.31m · 전폭 17.68m · 날개면적 54m² · 총중량 25,000lb · 최대 이륙 41,000lb · Lycoming YF102 터보팬 7,200lbf × 2 (애프터버너 없음)
+  // 어깨형 고익 + 십자형 꼬리 · 날개 하부 파일런 10개(16,000lb) · 레이더 없음 · M61 20mm (GAU-8 미완성 대체) · 분할 에일러론 에어브레이크 + 횡력 제어
+  if (!AIRCRAFT.ya9a) {
+    AIRCRAFT.ya9a = {
+      key: 'ya9a',
+      name: 'YA-9A',
+      desc: '배틀패스 S4 티어 15 전용 · 노스럽 A-X 근접항공지원 시제 공격기 · 어깨형 고익·장갑 조종석·횡력 제어',
+      emptyLb: 17500,
+      fuelLb: 8000,
+      wetN: 14400 * LBF,       // 2 × 7,200lbf (YF102, 애프터버너 없음)
+      dryN: 14400 * LBF,
+      noAb: true,
+      burnDry: (0.38 * 14400 / 3600) * 0.8,
+      abMul: 1,
+      S: 54.0,
+      cd0: 0.0300,
+      k: 0.085,
+      clA: 0.094 * R2D,
+      aStall: 22 * D2R,
+      clMax: 1.80,
+      maxAoA: 26 * D2R,
+      fcsAoA: 24 * D2R,
+      pr: 50 * D2R,
+      rr: 150 * D2R,
+      yr: 28 * D2R,
+      fcsG: 7.3,
+      structG: 9.0,
+      hp: 240,
+      gearH: 1.8,
+      gun: 1000,
+      gunName: 'M61A1 20mm',
+      gunRate: 100,
+      gunDmg: 8,
+      rwrDeg: 1.5,
+      noRadar: true,
+      loadouts: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3], agm: 2 }],
+      loadouts2: [
+        { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], agm: 4 },
+        { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'cbu87', bombs: 3, bombArms: [0.6, 0.6, 0.2], agm: 4 },
+      ],
+      loadouts3: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, rockets: 38, rocketKind: 'hydra70', agm: 4 }],
+      loadouts4: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], agm: 4 }],
+    };
+  }
+
+  // ---- 보조 테이블 (기체 키 기반) ----
+  _bpCopyAircraftTables('f22', 'yf23a');
+  _bpCopyAircraftTables('a10', 'ya9a');
+  if (typeof AIRCRAFT_CLASS !== 'undefined') {
+    AIRCRAFT_CLASS.yf23a = { cat: 'FIGHTER', sub: '스텔스 제공 시제기' };
+    AIRCRAFT_CLASS.ya9a = { cat: 'ATTACK', sub: '중장갑 CAS 시제기' };
+  }
+  if (typeof AIRCRAFT_WING_TYPE !== 'undefined') {
+    AIRCRAFT_WING_TYPE.yf23a = 'TRAPEZOIDAL';
+    AIRCRAFT_WING_TYPE.ya9a = 'STRAIGHT_WING';
+  }
+  if (typeof AIRCRAFT_DATALINK !== 'undefined') {
+    AIRCRAFT_DATALINK.yf23a = 'LINK16';
+    AIRCRAFT_DATALINK.ya9a = 'LINK16';
+  }
+  if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+    THROTTLE_AIRBRAKE_PROFILE.yf23a = { thrUp: 0.62, thrDn: 0.70, sbIn: 1.60, sbOut: 2.50, desc: 'ATF 시제 쌍발(YF120/YF119) 가변 사이클 추력 응답 및 동체 측면 스피드브레이크' };
+    THROTTLE_AIRBRAKE_PROFILE.ya9a = { thrUp: 0.30, thrDn: 0.38, sbIn: 2.40, sbOut: 3.00, desc: '기어드 터보팬(YF102) 완만한 추력 변환 / 분할 에일러론 에어브레이크 및 횡력 제어' };
+  }
+  if (typeof BFM_PROFILE !== 'undefined') {
+    BFM_PROFILE.yf23a = { rateScore: 8.2, radiusScore: 8.0, energyScore: 9.7, cornerSpd: 215, style: 'TWO_CIRCLE' };
+    BFM_PROFILE.ya9a = { rateScore: 7.2, radiusScore: 8.6, energyScore: 4.8, cornerSpd: 150, style: 'ONE_CIRCLE' };
+  }
+  if (typeof ENERGY_FIGHT_PROFILE !== 'undefined') {
+    ENERGY_FIGHT_PROFILE.yf23a = { style: 'VERTICAL', turnDragMul: 0.90, diveAccMul: 1.14, zoomClimbGravityMul: 0.86, highAlphaLiftBonus: 1.02, highAltRetention: 0.34, highAltCap: 1.24 };
+    ENERGY_FIGHT_PROFILE.ya9a = { style: 'LOW_BRUISER', turnDragMul: 0.91, diveAccMul: 0.98, zoomClimbGravityMul: 0.98, highAlphaLiftBonus: 1.06, highAltRetention: 0.06, highAltCap: 1.05 };
+  }
+  if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
+    SPEED_AGILITY_PROFILE.yf23a = { band: 'HIGH', label: '고속·슈퍼크루즈 가속 특화', optKt: 470, bandHalfKt: 115, peakMul: 1.20, lowFloor: 0.80, highFloor: 0.96, dragRelief: 0.18 };
+    SPEED_AGILITY_PROFILE.ya9a = { band: 'LOW', label: '저속 선회 특화', optKt: 270, bandHalfKt: 75, peakMul: 1.22, lowFloor: 0.96, highFloor: 0.68, dragRelief: 0.16 };
+  }
+  if (typeof AIRCRAFT_RWR !== 'undefined') {
+    AIRCRAFT_RWR.yf23a = AIRCRAFT_RWR.f22;
+    AIRCRAFT_RWR.ya9a = AIRCRAFT_RWR.a10;
+  }
+  if (typeof AC_GUN_MOUNT_OVERRIDE !== 'undefined') {
+    AC_GUN_MOUNT_OVERRIDE.yf23a = { xOff: 0.95, yOff: 0.12 };   // 우측 상부 동체 내장 M61A2 장착 여지
+    AC_GUN_MOUNT_OVERRIDE.ya9a = { xOff: 0.0, yOff: -0.50 };    // 동체 중심선 하부(전륜은 좌측으로 30cm 오프셋)
+  }
+  if (typeof AC_GUN_MUZZLES !== 'undefined') {
+    AC_GUN_MUZZLES.yf23a = { convergenceM: 800, barrels: [[0.95, 0.12, 4.4]] };
+    AC_GUN_MUZZLES.ya9a = { convergenceM: 800, barrels: [[0.0, -0.50, 6.2]] };
+  }
+  if (typeof AC_WEAPON_MOUNT_PROFILE !== 'undefined') {
+    if (AC_WEAPON_MOUNT_PROFILE.f22) AC_WEAPON_MOUNT_PROFILE.yf23a = Object.assign({}, AC_WEAPON_MOUNT_PROFILE.f22, { halfSpan: 6.64, wingTipZ: -5.0, sweepZ: 3.2 });
+    if (AC_WEAPON_MOUNT_PROFILE.a10) AC_WEAPON_MOUNT_PROFILE.ya9a = Object.assign({}, AC_WEAPON_MOUNT_PROFILE.a10, { halfSpan: 8.84 });
+  }
+  if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') {
+    PYLON_AIRFRAME_CAP_OVERRIDES.yf23a = { maxPayloadLb: 8000, maxArh: 4, maxIr: 2, maxAamTotal: 6, maxCruise: 0, maxAshm: 0 };
+    PYLON_AIRFRAME_CAP_OVERRIDES.ya9a = { maxPayloadLb: 16000, maxArh: 0, maxIr: 2, maxAamTotal: 2, maxCruise: 0, maxAshm: 0 };
+  }
+  if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') {
+    UNIFIED_M3_LOADOUTS.yf23a = [{ aim9: 2, aim120: 2, aim7: 0, sdb: 4 }, { aim9: 2, aim120: 4, aim7: 0 }];
+    UNIFIED_M3_LOADOUTS.ya9a = [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], agm: 4 }];
+  }
+  if (typeof RADAR_PROFILE !== 'undefined') {
+    if (RADAR_PROFILE.f22) RADAR_PROFILE.yf23a = Object.assign({}, RADAR_PROFILE.f22, { radar: 'AN/APG-77형 AESA (ATF 공통 레이더 시제)' });
+    if (RADAR_PROFILE.a10) RADAR_PROFILE.ya9a = Object.assign({}, RADAR_PROFILE.a10);
+  }
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+    TECH_TREE_AIRCRAFT.yf23a = {
+      key: 'yf23a', nation: 'bp', gen: '5', genIdx: 3, col: 0, row: 2, cost: 0, prereq: [],
+      bpSeasonId: 's3_phantom_meridian', bpTierReq: 15, role: 'S3 T15 · ATF 시제 스텔스기',
+    };
+    TECH_TREE_AIRCRAFT.ya9a = {
+      key: 'ya9a', nation: 'bp', gen: '4', genIdx: 1, col: 0, row: 3, cost: 0, prereq: [],
+      bpSeasonId: 's4_iron_tempest', bpTierReq: 15, role: 'S4 T15 · A-X 시제 공격기',
+    };
+  }
+  if (typeof NO_HMD_AIRCRAFT !== 'undefined') {
+    NO_HMD_AIRCRAFT.add('yf23a');   // 시제 ATF: HMD 미탑재
+    NO_HMD_AIRCRAFT.add('ya9a');    // 1970년대 시제 공격기: HMD 미탑재
+  }
+  if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc) && !STORES.internalAc.includes('yf23a')) STORES.internalAc.push('yf23a');
+  if (typeof FLAP_SPEC !== 'undefined' && Array.isArray(FLAP_SPEC.fighterKeys) && !FLAP_SPEC.fighterKeys.includes('yf23a')) FLAP_SPEC.fighterKeys.push('yf23a');
+  if (typeof SUBSYS_SPEC !== 'undefined' && Array.isArray(SUBSYS_SPEC.liftingBodyAc) && !SUBSYS_SPEC.liftingBodyAc.includes('yf23a')) SUBSYS_SPEC.liftingBodyAc.push('yf23a');
+  if (typeof ATTACK_AC !== 'undefined' && Array.isArray(ATTACK_AC) && !ATTACK_AC.includes('ya9a')) ATTACK_AC.push('ya9a');
+
+  if (typeof AC_FLAVOR !== 'undefined') {
+    if (!AC_FLAVOR.yf23a) AC_FLAVOR.yf23a = [
+      '미 공군 차세대 전술전투기(ATF) 경쟁을 위해 노스럽과 맥도넬 더글러스가 공동 제작한 스텔스 전투기 시제기.',
+      '마름모꼴 다이아몬드 주익과 수평미익이 없는 V자 꼬리날개, 동체 후방으로 길게 뻗은 쌍발 엔진 페어링이 레이더와 적외선 신호를 극단적으로 낮추며, 고정식 2차원 배기구는 추력편향 없이 열기를 납작하게 퍼뜨린다.',
+      '동체 하부의 회전식 주무장창에는 중거리 공대공 미사일 4발이, 좌우 측면 무장창에는 단거리 열추적 미사일이 각각 들어가고, 시험기에는 장착되지 않았던 20mm 기관포를 위한 공간도 확보되어 있다. 이 기체는 그 설계 의도를 따라 전투 능력을 갖춘 형태로 운용된다.',
+      '두 대의 시제기는 각각 프랫 앤 휘트니 엔진과 제너럴 일렉트릭 엔진을 장착해 1990년 가을부터 시험 비행에 나섰고, 후자는 마하 1.4를 넘는 슈퍼크루즈 속도에서도 안정된 비행을 보였다. 1991년 4월 경쟁기에 밀려 양산에는 이르지 못했으나 스텔스와 속도에서는 오히려 앞선다는 평가를 받았다.',
+      '검은 동체와 날렵한 실루엣에서 따온 「블랙 위도우 II(검은 과부거미)」라는 애칭으로 불린다.',
+    ];
+    if (!AC_FLAVOR.ya9a) AC_FLAVOR.ya9a = [
+      '미 공군 A-X 근접항공지원기 계획에 맞춰 노스럽이 제작한 시제 공격기.',
+      '날개 중간이 아닌 동체 위쪽에 어깨형으로 올린 직선 고익과 십자형 꼬리날개가 낮고 느린 비행에서의 안정성을 높이고, 주익 뿌리 아래 나셀에 들어간 쌍발 기어드 터보팬 엔진은 지상 사격에 의한 피해를 줄이도록 배치되었다. 조종석은 알루미늄 장갑 욕조로 감싸져 있다.',
+      '날개 하부 파일런 10개에는 폭탄과 공대지 미사일, 로켓 포드를 최대 16,000파운드까지 실을 수 있으며, 동체 중심선 하부에는 개발 중이던 30mm 대형 기관포 대신 20mm 개틀링이 임시로 장착되었다. 레이더는 없고 조종사의 눈과 광학 조준기가 표적 탐지를 맡는다.',
+      '1972년 5월 첫 비행을 한 뒤 경쟁기와의 비교 시험에서 요건을 충족했으나, 검증된 엔진을 쓴 경쟁기가 1973년 1월 채택되어 양산이 무산되었다. 두 대의 시제기는 이후 NASA 시험에 쓰였고, 맞춤 제작된 엔진은 단거리 이착륙 연구기에 재사용되었다.',
+      '에일러론을 분할해 좌우로 밀어내는 횡력 제어에서 따온 「사이드 스테퍼(옆걸음의 사수)」라는 애칭으로 불린다.',
+    ];
+  }
+
 })();
 
 // Wave 2 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)

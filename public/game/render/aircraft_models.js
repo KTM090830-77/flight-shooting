@@ -1876,6 +1876,37 @@
     flames: [-0.88, 0.88], flameY: -0.06, nozzleR: 0.50, accent: [192, 34, 46],
   });
 
+  // S3 T15 YF-23A Black Widow II (전장 20.55m · 전폭 13.28m · 마름모 다이아몬드 주익 · 수평미익 없는 V자 꼬리 · 동체 후방 쌍발 엔진 페어링)
+  MODELS.yf23a = buildRealisticAirframe({
+    noseZ: 10.3, tailZ: -10.25, bodyW: 2.02, topH: 0.72, botH: 0.56,
+    canopy: 'stealth', canopyZF: 6.6, canopyZR: 2.8, canopyW: 0.78, canopyH: 0.74, canopyTint: [210, 176, 80],
+    intake: 'underTwin', intakeX: 0.62, intakeW: 0.92, intakeZF: 3.4, intakeZR: -7.4,
+    wing: { rx: 1.86, ry: 0.10, span: 6.64, ty: 0.12, rLE: 3.9, tLE: -2.6, tTE: -6.2, rTE: -8.9, thick: 0.18, accent: false },
+    tailType: 'vtail', tailX: 1.28, tailBaseY: 0.55, tailH: 3.1, tailCant: 1.55, tailZF: -5.8, tailZR: -9.8, tailTipZF: -8.6, tailTipZR: -10.4,
+    extraParts: _sym([
+      // 후방 엔진 페어링 (등면 쌍발 험프 + 동체 후미 비버테일)
+      [[[0.32, 0.72, -1.8], [1.52, 0.60, -2.0], [1.50, 0.58, -9.6], [0.30, 0.70, -9.4]], 0.90, 'body'],
+      [[[1.52, 0.60, -2.0], [1.62, -0.10, -2.6], [1.58, -0.12, -9.6], [1.50, 0.58, -9.6]], 0.76, 'bodyDark'],
+    ]),
+    flames: [-1.02, 1.02], flameY: 0.18, nozzleR: 0.54, nozzleStyle: 'tvc2d',
+  });
+  // S4 T15 YA-9A (전장 16.31m · 전폭 17.68m · 어깨형 고익 · 십자형 꼬리 · 날개 뿌리 하부 쌍발 나셀 · 기수 버블 캐노피)
+  MODELS.ya9a = buildRealisticAirframe({
+    noseZ: 8.2, tailZ: -8.1, bodyW: 1.12, topH: 0.80, botH: 0.70,
+    canopy: 'bubble', canopyZF: 5.8, canopyZR: 2.6, canopyW: 0.62, canopyH: 0.86,
+    intake: 'none',
+    wing: { rx: 1.0, ry: 0.66, span: 8.84, ty: 0.78, rLE: 1.6, tLE: 0.9, tTE: -1.7, rTE: -2.3, thick: 0.24 },
+    hstab: { rx: 0.5, ry: 1.30, span: 3.7, ty: 1.30, rLE: -6.4, tLE: -7.1, tTE: -8.1, rTE: -7.8 },
+    tailType: 'single', tailBaseY: 0.62, tailH: 3.4, tailZF: -5.6, tailZR: -8.1, tailTipZF: -7.3, tailTipZR: -8.3,
+    extraParts: _sym([
+      // 날개 뿌리 하부 쌍발 YF102 나셀 (전면 흡기구 + 후방 배기)
+      [[[0.86, 0.34, 2.6], [1.86, 0.34, 2.6], [1.78, 0.30, -4.4], [0.86, 0.30, -4.4]], 0.90, 'body'],
+      [[[1.86, 0.34, 2.6], [1.86, -0.52, 2.6], [1.78, -0.44, -4.4], [1.78, 0.30, -4.4]], 0.78, 'bodyDark'],
+      [[[0.86, -0.52, 2.6], [0.86, -0.44, -4.4], [1.78, -0.44, -4.4], [1.86, -0.52, 2.6]], 0.58, 'bodyDark'],
+      [[[0.92, 0.28, 2.58], [1.80, 0.28, 2.58], [1.80, -0.46, 2.58], [0.92, -0.46, 2.58]], 0.40, 'intake'],
+    ]),
+    flames: [[-1.32, -0.06, -4.2], [1.32, -0.06, -4.2]], nozzleR: 0.40,
+  });
   // S4 T30 ADF-01 Helios: ADF-01 FALKEN과 동일 기체(동일 제원·동일 기골) — 모델 공유
   MODELS.adf01helios = MODELS.adf01;
   // ===== 1~2세대 클래식 제트기 14종 전용 3D 모델 (기종별 실루엣·흡입구·주익·미익 완전 분리) =====

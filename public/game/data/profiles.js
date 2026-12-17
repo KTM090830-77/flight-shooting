@@ -906,10 +906,10 @@ function getGunBeltFamily(ac, hasGunPod) {
 function getDefaultGunBeltKey(ac) {
   if (!ac) return 'UNI';
   const k = ac.key || '';
-  if (['a10', 'su25sm3', 'su24', 'su34', 'a4m', 'a7d', 'su17m4', 'q5e', 'jh7a', 'jh7a2', 'jaguar', 'tornado_ids', 'tornado_gr4', 'harrier_gr3', 'harrier_na', 'harrier2p', 'super_etendard', 'yak38m', 'j36', 'f1_jp'].includes(k)) {
+  if (['a10', 'ya9a', 'su25sm3', 'su24', 'su34', 'a4m', 'a7d', 'su17m4', 'q5e', 'jh7a', 'jh7a2', 'jaguar', 'tornado_ids', 'tornado_gr4', 'harrier_gr3', 'harrier_na', 'harrier2p', 'super_etendard', 'yak38m', 'j36', 'f1_jp'].includes(k)) {
     return 'GND';
   }
-  if (['f15', 'f15j', 'f15jsi', 'f22', 'su27', 'su35', 'su57', 'mig31', 'mig31k', 'f14d', 'f8e', 'mig21', 'j7e', 'pakdp', 'f47', 'f3_jp', 'j35j', 'x40', 'x02s'].includes(k)) {
+  if (['f15', 'f15j', 'f15jsi', 'f22', 'yf23a', 'su27', 'su35', 'su57', 'mig31', 'mig31k', 'f14d', 'f8e', 'mig21', 'j7e', 'pakdp', 'f47', 'f3_jp', 'j35j', 'x40', 'x02s'].includes(k)) {
     return 'AIR';
   }
   return 'UNI';

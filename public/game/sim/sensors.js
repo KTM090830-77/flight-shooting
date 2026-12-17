@@ -125,7 +125,7 @@ const STEALTH_TIER_6G_KEYS = new Set([
   'x02s', 'adf11f', 'x40', 'cfa44', 'pwmk1', 'pw_mk1', 'xfa27', 'adf01', 'xfa27rail', 'adf01helios',
 ]);
 const STEALTH_TIER_5G_KEYS = new Set([
-  'f22', '22s', 'f35a', 'f35b', 'f35c', 'f35c_nuke', 'f35a_eur', 'f35b_eur',
+  'f22', '22s', 'yf23a', 'f35a', 'f35b', 'f35c', 'f35c_nuke', 'f35a_eur', 'f35b_eur',
   'f35a_rok', 'f35a_jp', 'f35b_jp', '35', '35c',
   'j20', 'j35', 'su57', '57s', 'su75', '75', 'kf21_b3', 'k21b3',
 ]);
@@ -178,10 +178,10 @@ function getDynamicStealthRwsRange(P, e, W) {
       baseLock = rawLock > 0 ? Math.min(rawLock, 6000) : 5200;
     }
   } else if (tier === 'gen5') {
-    baseRws = (k === 'f22' || k === '22s') ? 12400
+    baseRws = (k === 'f22' || k === '22s' || k === 'yf23a') ? 12400
       : (k.startsWith('f35') || k === '35' || k === '35c') ? 13200
         : 14200;
-    baseLock = rawLock > 0 ? Math.min(rawLock, 8000) : ((k === 'f22' || k === '22s') ? 6200 : 7200);
+    baseLock = rawLock > 0 ? Math.min(rawLock, 8000) : ((k === 'f22' || k === '22s' || k === 'yf23a') ? 6200 : 7200);
   } else {
     baseRws = (k === 'kf21' || k === 'kf21_b2' || k === 'k21' || k === 'x2_jp' || k === 'rafale_f5') ? 45000 : 52000;
     baseLock = Math.round(baseRws * 0.78);
@@ -322,7 +322,7 @@ function getEffectiveRadarRanges(P, e, W) {
 const AIRCRAFT_RCS_M2 = {
   // 5~6세대 및 스텔스 침투기 (극소 RCS -> RCS 기반 크기 분류 시 소형기로 오판 가능)
   f117a: 0.001, b2a: 0.001,
-  f22: 0.001, '22s': 0.001, f35a: 0.005, f35a_eur: 0.005, f35b: 0.006, f35c: 0.006, f35c_nuke: 0.006,
+  f22: 0.001, '22s': 0.001, yf23a: 0.001, f35a: 0.005, f35a_eur: 0.005, f35b: 0.006, f35c: 0.006, f35c_nuke: 0.006,
   '35': 0.005, '35c': 0.006, su57: 0.12, '57s': 0.12, su75: 0.10, '75': 0.10,
   j20: 0.05, j35: 0.02, j36: 0.02, j50: 0.02, f47: 0.001, fx: 0.002, faxx: 0.002, gc: 0.003, gcap: 0.003,
   fc: 0.003, fcas: 0.003, kx: 0.004, kfxx: 0.004, f3: 0.003, f3_jp: 0.003, pd: 0.08, pakdp: 0.08,
@@ -335,7 +335,7 @@ const AIRCRAFT_RCS_M2 = {
   // 중형 전투기 · 공격기 (3.5 ~ 8.5 m²)
   '18': 3.5, f18: 3.5, ea18g: 4.0, '29': 4.5, mig29smt: 4.5, mig29kr: 4.2, rf: 3.2, rafale: 3.2, rafale_m: 3.2, rafale_f5: 2.8,
   ef: 3.2, ef2000: 3.2, j10: 3.5, j10c: 3.2, k21: 2.2, kf21: 2.2, f2a: 2.5,
-  f4: 6.5, f4e: 6.5, f4ej_kai: 6.5, a7d: 4.8, a6e: 6.2, a10: 8.5, su25sm3: 7.5, su17m4: 5.5,
+  f4: 6.5, f4e: 6.5, f4ej_kai: 6.5, a7d: 4.8, a6e: 6.2, a10: 8.5, ya9a: 7.5, su25sm3: 7.5, su17m4: 5.5,
   tornado_ids: 6.8, tornado_gr4: 6.8, tornado_ecr: 6.8, jh7a: 7.2, jh7a2: 7.2, super_etendard: 3.0, ja37: 4.2, yak141: 4.5,
   // 대형 중전투기 · 폭격기 (10 ~ 45 m²)
   '15': 12.0, f15: 12.0, f15j: 12.0, f15e: 12.5, '15x': 11.5, f15ex: 11.5, f15smtd: 12.0, f15jsi: 11.5, f14d: 14.0,
@@ -363,6 +363,8 @@ function getAircraftFamilyName(ent) {
   if (/^(f35|35)/.test(k)) return 'F-35';
   if (/^(f117)/.test(k)) return 'F-117';
   if (/^(f22|22)/.test(k)) return 'F-22';
+  if (/^yf23/.test(k)) return 'YF-23';
+  if (/^ya9/.test(k)) return 'YA-9';
   if (/^(f4|f4e)/.test(k)) return 'F-4';
   if (/^(f5|kf5)/.test(k)) return 'F-5';
   if (/^(su27|27|su30|su33|33|su35|j15|j16)/.test(k)) return 'Su-27';

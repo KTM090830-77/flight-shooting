@@ -605,7 +605,7 @@
 
     // 15. 익단 상·하 분할 디셀러론 / 스플릿 드래그 러더 (wingtipSplit)
     // - A-10C · A-6E · Su-25SM3: 주익 양단 상·하 분할 클램셸
-    a10: 'wingtipSplit', a6e: 'wingtipSplit', su25sm3: 'wingtipSplit',
+    a10: 'wingtipSplit', ya9a: 'wingtipSplit', a6e: 'wingtipSplit', su25sm3: 'wingtipSplit',
     // - 전익기·무미익 스텔스기: 외측 주익 후연 스플릿 드래그 러더 대칭 개방
     pakda: 'wingtipSplit', h20: 'wingtipSplit', bm335: 'wingtipSplit',
     f47: 'wingtipSplit', j50: 'wingtipSplit', j36: 'wingtipSplit', mq101: 'wingtipSplit',
@@ -620,7 +620,7 @@
 
     // 18. 조종면 공력제동: 쌍발 V자 러더 외측 편향(Toe-out) + 플래퍼론 (ctrl_rudderOut)
     // - F-22A · F-35 전 계열 · J-35 · Su-75 · KF-21 3종 · X-2 · Su-47 · 6세대/슈퍼기
-    f22: 'ctrl_rudderOut',
+    f22: 'ctrl_rudderOut', yf23a: 'ctrl_rudderOut',
     f35a: 'ctrl_rudderOut', f35b: 'ctrl_rudderOut', f35c: 'ctrl_rudderOut', f35c_nuke: 'ctrl_rudderOut',
     f35a_eur: 'ctrl_rudderOut', f35b_eur: 'ctrl_rudderOut', f35a_jp: 'ctrl_rudderOut', f35b_jp: 'ctrl_rudderOut',
     j35: 'ctrl_rudderOut', su75: 'ctrl_rudderOut',

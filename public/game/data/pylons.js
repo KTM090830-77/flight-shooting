@@ -2813,6 +2813,39 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    case 'yf23a': {
+      // 실기 YF-23A 고증: 측면 무장창 AIM-9 2발 + 동체 하부 주무장창(회전식 발사대) AIM-120 4발 또는 SDB — 외부 파일런 없음(저피탐 시제기)
+      const sideBay = [_mkOpt('aim9', 1)];
+      const mainBay = [_mkOpt('aim120', 2), _mkOpt('aim120', 1), _mkOpt('sdb', 2)];
+      S.push(
+        _mkStation('IB-L', '내부 좌측창 Side Bay', 'internal', -0.16, -0.38, 0.52, sideBay),
+        _mkStation('IB-C1', '내부 주무장창 Main-1', 'internal', -0.05, -0.10, 0.52, mainBay),
+        _mkStation('IB-C2', '내부 주무장창 Main-2', 'internal', 0.05, 0.10, 0.52, mainBay),
+        _mkStation('IB-R', '내부 우측창 Side Bay', 'internal', 0.16, 0.38, 0.52, sideBay),
+      );
+      break;
+    }
+    case 'ya9a': {
+      // 실기 YA-9A 고증: 날개 하부 파일런 10개(최대 16,000lb) — 외측 AIM-9 · 로켓/확산탄 · 중익 AGM-65 · 내측 폭탄/연료탱크 · 레이더 없음
+      const tipOpts = [_mkOpt('aim9m', 1)];
+      const outOpts = [_mkOpt('hydra70', 19), _mkOpt('cbu87', 1), _mkOpt('mk83', 1)];
+      const midOpts = [_mkOpt('agm', 3), _mkOpt('agm', 2), _mkOpt('agm', 1), _mkOpt('hydra70', 19), _mkOpt('cbu87', 1), _mkOpt('mk83', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('cbu87', 1), _mkOpt('mk84', 1)];
+      const inOpts = [_mkOpt('cbu87', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.92, -0.90, 0.04, tipOpts),
+        _mkStation('S2', '좌 외중익 S2', 'external', -0.74, -0.72, 0.02, outOpts),
+        _mkStation('S3', '좌 중익 S3', 'external', -0.56, -0.54, 0.00, midOpts),
+        _mkStation('S4', '좌 내중익 습식 S4', 'external', -0.38, -0.36, -0.02, inWet, { wet: true }),
+        _mkStation('S5', '좌 내익 S5', 'external', -0.20, -0.20, -0.04, inOpts),
+        _mkStation('S6', '우 내익 S6', 'external', 0.20, 0.20, -0.04, inOpts),
+        _mkStation('S7', '우 내중익 습식 S7', 'external', 0.38, 0.36, -0.02, inWet, { wet: true }),
+        _mkStation('S8', '우 중익 S8', 'external', 0.56, 0.54, 0.00, midOpts),
+        _mkStation('S9', '우 외중익 S9', 'external', 0.74, 0.72, 0.02, outOpts),
+        _mkStation('S10', '우 외익 S10', 'external', 0.92, 0.90, 0.04, tipOpts),
+      );
+      break;
+    }
     case 'adf01helios': {
       // ADF-01 Helios (배틀패스 S4 T30 · ADF-01 FALKEN 파생형): 기수 HELIOS CORE 고정(FAN/AEGIS, 택일 불가) + 내부 무장창 4개 (ARH 미탑재 · SARH AIM-7P)
       const sideBay = [_mkOpt('qaam', 2), _mkOpt('qaam', 1), _mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('aim7p', 1)];
@@ -3563,7 +3596,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios') return schema;
+  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {
