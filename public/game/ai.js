@@ -555,7 +555,10 @@ function flyAI(e, dd, spd, nmax, dt) {
       const wantLat = V.mul(latRaw, 1 / latLen);
       const tauRoll = clamp(1.0 / Math.max(2.0, (aiRefAc && aiRefAc.rr) || 3.2), 0.14, 0.36);
       const rollAlpha = Math.min(1, dt / tauRoll);
-      if (!e._aiLatDir || V.len(e._aiLatDir) < 0.05) {
+      // 초기화 임계값은 rollAlpha(=dt/tauRoll, 60Hz·rr<3rad/s에서 0.046~0.05)보다 반드시 작아야 함.
+      // 0.05로 두면 재초기화 값(wantLat×rollAlpha)이 다시 임계값 미만이 되어 매 틱 리셋 → 횡가속이 5%에 고착,
+      // 선회율 ~0.7°/s로 반대 방향 재돌입이 불가능해져 "적기 무한 도주"가 재발했음
+      if (!e._aiLatDir || V.len(e._aiLatDir) < 1e-3) {
         e._aiLatDir = V.mul(wantLat, rollAlpha);
       } else {
         // 평행이동 보정: 기존 횡가속 방향을 현재 속도 직교 평면에 투영하되 길이를 보존한 뒤 목표 방향으로 1차 보간

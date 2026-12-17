@@ -359,6 +359,25 @@ try {
       if (Math.abs(noFireOn - noFireOff) > 1e-6) throw new Error('nose assist must not act without trigger: ' + noFireOn.toFixed(3) + ' vs ' + noFireOff.toFixed(3));
     });
 
+    // 4d-2c) AI 롤 지연(_aiLatDir) 고착 회귀 방지: 저롤레이트 기체(rr<172°/s, F-15/Su-27/F-22 등)가 등 뒤 목표로
+    //        선회 명령을 받으면 횡가속 상태가 성장해 실제로 돌아서야 함 (이전: 0.05 리셋 루프로 ~0.7°/s 고착 → 무한 도주)
+    tryRun('AI roll-lag lateral state grows (no infinite-flee lock)', () => {
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
+      for (const code of ['15', '27', '22s', '16']) {
+        if (!ENEMY_TYPES[code]) continue;
+        const e = mkEscort(code, [0, 5000, 0], 1, [0, 0, 1]);
+        e.vel = [0, 0, 300]; e.f = [0, 0, 1]; e.r = [1, 0, 0]; e.u = [0, 1, 0]; e.t = 0;
+        delete e._aiLatDir;
+        const back = V.norm([0.35, 0, -1]);   // 목표가 거의 정후방(약 160°)
+        const h0 = V.norm(e.vel);
+        for (let i = 0; i < 120; i++) { e.t += DT; flyAI(e, back, 330, e.gMax || 8, DT); e.pos = V.madd(e.pos, e.vel, DT); }
+        const turned = V.angle(h0, V.norm(e.vel)) * R2D;
+        const latLen = e._aiLatDir ? V.len(e._aiLatDir) : 0;
+        if (!(latLen > 0.5)) throw new Error(code + ' AI lateral roll state stuck at ' + latLen.toFixed(3));
+        if (!(turned > 15)) throw new Error(code + ' AI turned only ' + turned.toFixed(1) + 'deg in 2s toward a target behind (infinite-flee regression)');
+      }
+    });
+
     // 4d-3) S3 T30 XFA-27 Rail (풀 레일건 로드아웃): 원형과 동일 비행 제원 · 속사 레일건(즉발·200→800RPM) · 1번 표준 EML ·
     //       출격 전 선택 특수 레일건(6락/산탄/헬리오스) · 0번 길게 복부 EML · 미사일 미탑재
     tryRun('XFA-27 Rail (S3 T30) full-railgun loadout', () => {
