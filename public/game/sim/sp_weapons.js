@@ -254,6 +254,25 @@ function stepKh31pMissile(W, a, dt) {
 }
 
 
+// 플레이어 레일건 홀드 차징: 클릭 홀드로 충전(chargeT까지 피해 RAIL_PCHARGE.minFrac→100%), 떼면 발사 · 무장 변경 시 충전 취소(쿨다운 + 레일건 손상 누적)
+// 대상: 차징 시간이 있는 단발/점사형 레일건 (X-02S 홀드 단계식 · CFA-44 즉발 탄창식 · 적 AI는 제외)
+function isPChargeRail(RSPEC) {
+  return !!(RSPEC && !RSPEC.holdCharge && !(RSPEC.magSize > 0) && !(RSPEC.charges > 1) && (RSPEC.chargeT || 0) >= 0.35);
+}
+function railPChargeTime(rg, RSPEC) { return RSPEC.chargeT * (1 + ((rg && rg.dmgPct) || 0)); }
+function cancelPlayerRailgunCharge(W, u, RSPEC) {
+  const rg = u.rg;
+  if (!rg || rg.state !== 'PCHARGE') return;
+  const C = RAIL_PCHARGE;
+  rg.state = 'IDLE'; rg.holdT = 0; rg.pSpec = null; rg.mtList = null;
+  rg.cd = Math.max(rg.cd || 0, C.cancelCd);
+  rg.dmgPct = Math.min(C.dmgCap, (rg.dmgPct || 0) + C.cancelDmg);
+  if (u.kind === 'player') {
+    call(W, 'RAILGUN CHARGE ABORTED', '#ffaa33');
+    msg(W, `레일건 충전 취소 — ${C.cancelCd}초 냉각 · 코일 손상 ${Math.round(rg.dmgPct * 100)}% (최대 피해 -${Math.round(rg.dmgPct * 100)}% / 충전 시간 +${Math.round(rg.dmgPct * 100)}%)`, 3.0);
+  }
+}
+
 function getRailgunSpec(u) {
   // 다중 레일건 체계(XFA-27 Rail): 0번 슬롯에서 선택한 모드의 스펙을 사용
   if (u && u.ac && u.ac.railArray) {
@@ -331,6 +350,7 @@ function ensureRailgunState(u, RSPEC) {
       state: 'IDLE', timer: 0, burstLeft: 0, burstT: 0, cd: 0,
       chargeCds: ch > 1 ? Array(ch).fill(0) : null,
       magAmmo: magMax, magMax, magReloading: false,
+      dmgPct: 0, shotDmgMul: 1, cdMul: null, pSpec: null,
       holdT: 0, chargedShots: 0, totalBurst: 0, shotsFired: 0, finisherWait: false,
       barrelSide: -1,
       aimDir: (u.f || [0, 0, 1]).slice(),
@@ -434,6 +454,17 @@ function startPlayerRailgun(W) {
   }
   if (t && V.dist(t.pos, P.pos) > RSPEC.range) {
     msg(W, `${RSPEC.name}: 사거리 초과 (${(RSPEC.range / 1000).toFixed(0)}km 이내 표적 필요)`, 2);
+    return;
+  }
+  // 홀드 차징형 레일건: 클릭을 유지하는 동안 충전되고 떼면 발사 (탭 = 즉발 최소 피해)
+  if (isPChargeRail(RSPEC)) {
+    rg.state = 'PCHARGE';
+    rg.holdT = 0;
+    rg.pSpec = RSPEC;
+    rg.fullNotified = false;
+    rg.aimDir = t ? calcRailgunAimDir(P, t) : P.f.slice();
+    const tChg = railPChargeTime(rg, RSPEC);
+    call(W, `${RSPEC.name.toUpperCase()} HOLD TO CHARGE (${tChg.toFixed(2)}s)`, '#ff9a3a');
     return;
   }
   // X-02S Arclight EML: 길게 누르고 있으면 1 -> 2 -> 3 -> +1 순차 장전, 떼면 발사 (3발 고속점사 + 마지막 1발 시간차)
@@ -610,7 +641,7 @@ function fireRailgunShot(W, shooter, aimDir, opts) {
     const dist = V.dist(futurePos, closestPt);
     let dmgPair = calcRailgunDamageAtDist(RSPEC, distToA, isFinisher);
     // 지상/공중 표적별 피해 보정 (지상 추적 레일건 등)
-    const typeMul = railTypeMul(W, RSPEC, A);
+    const typeMul = railTypeMul(W, RSPEC, A) * ((opts && opts.dmgMul) || 1);
     if (typeMul !== 1) dmgPair = { directDmg: Math.round(dmgPair.directDmg * typeMul), grazeDmg: Math.round(dmgPair.grazeDmg * typeMul) };
 
     if (dist <= RSPEC.directR + (A.radius || 6)) {
@@ -667,7 +698,7 @@ function fireRailgunShot(W, shooter, aimDir, opts) {
         const effR = RSPEC.aoeRadius + (A.radius || 6);
         if (dA <= effR) {
           aoeHitSet.add(A);
-          const splashDmg = Math.max(18, Math.round(RSPEC.aoeDmg * railTypeMul(W, RSPEC, A) * (1 - 0.45 * (dA / Math.max(1, effR)))));
+          const splashDmg = Math.max(18, Math.round(RSPEC.aoeDmg * railTypeMul(W, RSPEC, A) * ((opts && opts.dmgMul) || 1) * (1 - 0.45 * (dA / Math.max(1, effR)))));
           if (shooter.kind === 'player') {
             recordPlayerDmg(A, 'gun', splashDmg);
             W.hitSeq++; W.hitInfo = { t: W.t, kill: A.hp <= splashDmg };
@@ -687,7 +718,7 @@ function fireRailgunShot(W, shooter, aimDir, opts) {
       dir: aimDir.slice(),
       len: trailLen,
       radius: RSPEC.trailRadius,
-      dps: RSPEC.trailDps,
+      dps: RSPEC.trailDps * ((opts && opts.dmgMul) || 1),
       t: 0,
       dur: RSPEC.trailDur,
       tickAcc: 0,
@@ -764,13 +795,16 @@ function stepRailgun(W, u, dt, inp) {
   const tgt = u.kind === 'player' ? getRailgunTarget(W, u, RSPEC) : W.player;
 
   if (u.kind === 'player' && !u.onGround && !RSPEC.multi && tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) {
-    const activeAim = (u.wsel === 0 && rg.cd <= 0 && !rg.magReloading) || rg.state === 'CHARGE' || rg.state === 'HOLD_CHARGE' || rg.state === 'BURST';
+    const pcRail = isPChargeRail(RSPEC);
+    const activeAim = pcRail
+      ? (rg.state === 'PCHARGE' || rg.state === 'BURST')
+      : ((u.wsel === 0 && rg.cd <= 0 && !rg.magReloading) || rg.state === 'CHARGE' || rg.state === 'HOLD_CHARGE' || rg.state === 'BURST');
     if (activeAim) {
       const leadDir = calcRailgunAimDir(u, tgt);
       const angErr = V.angle(u.f, leadDir);
       const maxCone = (RSPEC.assistConeDeg || 28) * D2R;
       if (angErr > 1e-4 && angErr <= maxCone) {
-        const pullRate = (rg.state === 'CHARGE' || rg.state === 'HOLD_CHARGE' || rg.state === 'BURST' ? (RSPEC.assistRate || 0.12) * 1.35 : (RSPEC.assistRate || 0.12)) * dt;
+        const pullRate = (rg.state === 'CHARGE' || rg.state === 'PCHARGE' || rg.state === 'HOLD_CHARGE' || rg.state === 'BURST' ? (RSPEC.assistRate || 0.12) * 1.35 : (RSPEC.assistRate || 0.12)) * dt;
         const stepAng = Math.min(angErr, pullRate);
         const axis = V.norm(V.cross(u.f, leadDir));
         if (V.len(axis) > 1e-5) {
@@ -784,7 +818,50 @@ function stepRailgun(W, u, dt, inp) {
     }
   }
 
-  if (rg.state === 'HOLD_CHARGE') {
+  if (rg.state === 'PCHARGE') {
+    const C = RAIL_PCHARGE;
+    if (u.kind !== 'player' || u.wsel !== 0 || rg.pSpec !== RSPEC) {
+      cancelPlayerRailgunCharge(W, u, RSPEC);   // 무장 변경(슬롯/모드 순환) = 충전 취소
+    } else if (inp && inp.gun) {
+      rg.holdT += dt;
+      const tChg = railPChargeTime(rg, RSPEC);
+      if (RSPEC.multi) {
+        rg.mtList = getRailgunTargets(W, u, RSPEC);
+        const t0 = rg.mtList[0];
+        rg.aimDir = t0 ? calcRailgunAimDir(u, t0) : u.f.slice();
+      } else {
+        rg.aimDir = (tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) ? calcRailgunAimDir(u, tgt) : u.f.slice();
+      }
+      if (!rg.fullNotified && rg.holdT >= tChg) {
+        rg.fullNotified = true;
+        call(W, `${RSPEC.name.toUpperCase()} FULL CHARGE — 버튼을 놓으면 발사`, '#7dff8a');
+      }
+    } else {
+      // 버튼 해제: 충전 비율에 따라 피해 30%→100% (코일 손상분만큼 최대 피해 감소), 쿨다운도 비례
+      const tChg = railPChargeTime(rg, RSPEC);
+      const f = clamp(rg.holdT / Math.max(0.05, tChg), 0, 1);
+      let list = null;
+      if (RSPEC.multi) list = getRailgunTargets(W, u, RSPEC);
+      if (RSPEC.multi && !list.length) {
+        rg.state = 'IDLE'; rg.holdT = 0; rg.pSpec = null; rg.mtList = null;
+        msg(W, `${RSPEC.name}: 락온 표적이 없어 발사를 취소했습니다`, 1.8);
+      } else {
+        if (list) rg.mtList = list;
+        rg.shotDmgMul = (C.minFrac + (1 - C.minFrac) * f) * (1 - (rg.dmgPct || 0));
+        rg.cdMul = C.minFrac + (1 - C.minFrac) * f;
+        rg.state = 'BURST';
+        const mtN = RSPEC.multi ? Math.max(1, list.length) : 0;
+        rg.mtIdx = 0;
+        rg.burstLeft = RSPEC.multi ? mtN : RSPEC.burstCnt;
+        rg.totalBurst = rg.burstLeft;
+        rg.shotsFired = 0;
+        rg.finisherWait = false;
+        rg.burstT = 0;
+        rg.pSpec = null;
+        if (u.kind === 'player') call(W, `${RSPEC.name.toUpperCase()} FIRE (CHARGE ${Math.round(f * 100)}% · DMG ${Math.round(rg.shotDmgMul * 100)}%)`, '#ff4a4a');
+      }
+    }
+  } else if (rg.state === 'HOLD_CHARGE') {
     const holding = !!(inp && inp.gun && u.wsel === 0);
     rg.aimDir = (tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) ? calcRailgunAimDir(u, tgt) : u.f.slice();
     if (holding) {
@@ -845,7 +922,7 @@ function stepRailgun(W, u, dt, inp) {
         rg.aimDir = calcRailgunAimDir(u, tgt);
       }
       const isFinisherShot = !!(RSPEC.holdCharge && rg.totalBurst >= 4 && rg.shotsFired === 3);
-      fireRailgunShot(W, u, rg.aimDir, { isFinisher: isFinisherShot });
+      fireRailgunShot(W, u, rg.aimDir, { isFinisher: isFinisherShot, dmgMul: u.kind === 'player' ? (rg.shotDmgMul || 1) : 1 });
       rg.shotsFired = (rg.shotsFired || 0) + 1;
       rg.burstLeft--;
       if (RSPEC.holdCharge && rg.totalBurst >= 4 && rg.shotsFired === 3 && rg.burstLeft === 1) {
@@ -886,6 +963,8 @@ function stepRailgun(W, u, dt, inp) {
         } else {
           rg.cd = RSPEC.cooldown;
         }
+        if (rg.cdMul != null) { rg.cd *= rg.cdMul; rg.cdMul = null; }
+        rg.shotDmgMul = 1;
       }
     }
   }

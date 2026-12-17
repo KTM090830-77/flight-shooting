@@ -631,14 +631,14 @@ function drawAgmReticle(ctx, W) {
     const totalCnt = isMag ? RSPEC.magSize : (isMulti ? rg.chargeCds.length : 1);
     const remCd = isMulti ? Math.min(...rg.chargeCds) : rg.cd;
     const nextRecov = isMulti && readyCnt < totalCnt ? Math.min(...rg.chargeCds.filter((c) => c > 0)) : 0;
-    const aimDir = (rg.state === 'CHARGE' || rg.state === 'HOLD_CHARGE' || rg.state === 'BURST') ? rg.aimDir : (sttTgt ? calcRailgunAimDir(P, sttTgt) : P.f);
+    const aimDir = (rg.state === 'CHARGE' || rg.state === 'PCHARGE' || rg.state === 'HOLD_CHARGE' || rg.state === 'BURST') ? rg.aimDir : (sttTgt ? calcRailgunAimDir(P, sttTgt) : P.f);
     const pip = dirScr(aimDir);
     const tgtDist = sttTgt ? V.dist(sttTgt.pos, P.pos) : 0;
     const inR = sttTgt ? tgtDist <= RSPEC.range : true;
     const liveDmg = (typeof calcRailgunDamageAtDist === 'function' && sttTgt) ? calcRailgunDamageAtDist(RSPEC, tgtDist, false).directDmg : RSPEC.directDmg;
     const col = (isMag && rg.magReloading) || (readyCnt <= 0 && rg.state === 'IDLE')
       ? '#888'
-      : (rg.state === 'CHARGE' || rg.state === 'HOLD_CHARGE' || rg.finisherWait)
+      : (rg.state === 'CHARGE' || rg.state === 'PCHARGE' || rg.state === 'HOLD_CHARGE' || rg.finisherWait)
         ? (rg.chargedShots >= 4 || rg.finisherWait ? '#ff3a3a' : '#ff9a3a')
         : (sttTgt && inR ? '#5cf' : '#ffd24a');
     if (pip) {
@@ -664,6 +664,13 @@ function drawAgmReticle(ctx, W) {
         statusTxt = `${RSPEC.name} +1 FINISHER DELAY (${rg.burstT.toFixed(2)}s)`;
       } else if (readyCnt <= 0 && rg.state === 'IDLE') {
         statusTxt = `${RSPEC.name}${chgTag} COOLING (${remCd.toFixed(1)}s)`;
+      } else if (rg.state === 'PCHARGE') {
+        const tChg = (typeof railPChargeTime === 'function') ? railPChargeTime(rg, RSPEC) : RSPEC.chargeT;
+        const fch = clamp((rg.holdT || 0) / Math.max(0.05, tChg), 0, 1);
+        const dmgNow = Math.round((RAIL_PCHARGE.minFrac + (1 - RAIL_PCHARGE.minFrac) * fch) * (1 - (rg.dmgPct || 0)) * 100);
+        statusTxt = fch >= 1
+          ? `${RSPEC.name} FULL CHARGE — 버튼을 놓으면 발사 (피해 ${dmgNow}%)`
+          : `${RSPEC.name} CHARGING ${Math.round(fch * 100)}% — 피해 ${dmgNow}% (무장 변경 시 취소)`;
       } else if (rg.state === 'CHARGE') {
         statusTxt = `${RSPEC.name}${chgTag} CHARGING ${rg.timer.toFixed(2)}s (${RSPEC.burstCnt > 1 ? RSPEC.burstCnt + '-BURST' : 'DMG ' + liveDmg})`;
       } else if (RSPEC.multi && rg.state === 'BURST') {
@@ -694,6 +701,18 @@ function drawAgmReticle(ctx, W) {
         statusTxt = sttTgt
           ? `${RSPEC.name}${chgTag} LEAD LOCK [${(tgtDist / 1000).toFixed(1)}km / ${(RSPEC.range / 1000).toFixed(0)}km] — ${RSPEC.burstCnt > 1 ? RSPEC.burstCnt + '점사 (발당 ' + RSPEC.directDmg + ')' : 'DMG ' + RSPEC.directDmg}`
           : `${RSPEC.name}${chgTag} BORESIGHT (${RSPEC.burstCnt > 1 ? RSPEC.burstCnt + '점사 · 발당 ' + RSPEC.directDmg : 'DMG ' + RSPEC.directDmg})`;
+      }
+      if (typeof isPChargeRail === 'function' && isPChargeRail(RSPEC)) {
+        if (rg.state === 'IDLE' && readyCnt > 0) statusTxt += ` · 홀드=충전 (탭 ${Math.round(RAIL_PCHARGE.minFrac * 100)}%)`;
+        if (rg.state === 'PCHARGE') {
+          const tChg2 = railPChargeTime(rg, RSPEC);
+          const fch2 = clamp((rg.holdT || 0) / Math.max(0.05, tChg2), 0, 1);
+          const bw2 = 130, bx2 = pip[0] - bw2 / 2, by2 = pip[1] + 46;
+          ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(bx2 - 1, by2 - 1, bw2 + 2, 9);
+          ctx.fillStyle = fch2 >= 1 ? '#7dff8a' : '#ff9a3a'; ctx.fillRect(bx2, by2, bw2 * fch2, 7);
+          ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.strokeRect(bx2, by2, bw2, 7);
+        }
+        if ((rg.dmgPct || 0) > 0) statusTxt += ` [코일 손상 ${Math.round(rg.dmgPct * 100)}%]`;
       }
       txt(ctx, statusTxt, pip[0], pip[1] + 38, col, 'center', 13);
     }
@@ -2885,12 +2904,13 @@ function drawWeaponRackPanel(ctx, W, P) {
     } else if (isMulti) {
       const rCnt = P.rg.chargeCds.filter((c) => c <= 0).length;
       const tot = P.rg.chargeCds.length;
-      if (P.rg.state === 'CHARGE') rgSt = `CHG ${P.rg.timer.toFixed(1)}s`;
+      if (P.rg.state === 'PCHARGE') rgSt = `HOLD ${Math.round(clamp((P.rg.holdT || 0) / Math.max(0.05, railPChargeTime(P.rg, rSpec)), 0, 1) * 100)}%`;
+      else if (P.rg.state === 'CHARGE') rgSt = `CHG ${P.rg.timer.toFixed(1)}s`;
       else if (rCnt <= 0) rgSt = `0/${tot} ${Math.ceil(Math.min(...P.rg.chargeCds))}s`;
       else if (rCnt < tot) rgSt = `${rCnt}/${tot} (${Math.ceil(Math.min(...P.rg.chargeCds.filter((c) => c > 0)))}s)`;
       else rgSt = `${tot}/${tot}`;
     } else {
-      rgSt = !P.rg || P.rg.cd <= 0 ? (P.rg && P.rg.state === 'CHARGE' ? `CHG ${P.rg.timer.toFixed(1)}s` : 'RDY') : `${Math.ceil(P.rg.cd)}s`;
+      rgSt = !P.rg || P.rg.cd <= 0 ? (P.rg && P.rg.state === 'PCHARGE' ? `HOLD ${Math.round(clamp((P.rg.holdT || 0) / Math.max(0.05, railPChargeTime(P.rg, rSpec)), 0, 1) * 100)}%` : P.rg && P.rg.state === 'CHARGE' ? `CHG ${P.rg.timer.toFixed(1)}s` : 'RDY') : `${Math.ceil(P.rg.cd)}s`;
     }
     if (P.ac && P.ac.railArray && typeof RAIL_ARRAY_MODES !== 'undefined') {
       for (const m of RAIL_ARRAY_MODES) wl.push([0, `${m.name} [${rgSt}]`, 1, 'EML', m.id, 0]);

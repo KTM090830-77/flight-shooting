@@ -2323,7 +2323,7 @@ function drawWorld(ctx, W) {
   // EML 레일건 조준 레이저(5초 차징 중 붉은 빛) 및 플레이어 0번 슬롯 선택 시 리드 조준선 렌더링
   for (const unit of [P, ...W.escorts]) {
     if (!unit || !unit.alive || !unit.rg) continue;
-    const isCharging = unit.rg.state === 'CHARGE';
+    const isCharging = unit.rg.state === 'CHARGE' || unit.rg.state === 'PCHARGE';
     const hasRgUnit = !!(unit.hasRailgun || (unit.ac && unit.ac.hasRailgun));
     const hasReadyRg = Array.isArray(unit.rg.chargeCds) ? unit.rg.chargeCds.some((c) => c <= 0) : (unit.rg.cd <= 0);
     const isPlayerAim = unit.kind === 'player' && unit.wsel === 0 && hasRgUnit && hasReadyRg;

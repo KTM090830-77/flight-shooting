@@ -311,7 +311,7 @@ function selectWeapon(W, n) {
     const curId = getActiveSlotWeapon(P, n);
     if (entries.length > 1) {
       if (P.wsel === n) {
-        if (n === 0 && P.rg && P.rg.state && P.rg.state !== 'IDLE') {
+        if (n === 0 && P.rg && P.rg.state && P.rg.state !== 'IDLE' && P.rg.state !== 'PCHARGE') {
           msg(W, '레일건 차징·발사 중에는 무장을 전환할 수 없습니다', 1.4);
           return;
         }

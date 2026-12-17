@@ -359,10 +359,12 @@ try {
       if (nTg !== foes.length) throw new Error('multi-lock target count ' + nTg + ' != ' + foes.length);
       const hp0 = foes.map((e) => e.hp);
       startPlayerRailgun(w);
-      if (P.rg.state !== 'CHARGE') throw new Error('RG#2 did not start charging');
+      if (P.rg.state !== 'PCHARGE') throw new Error('RG#2 did not start hold-charging: ' + P.rg.state);
+      const holdInp = Object.assign({}, inp, { gun: true });
       const seenBeams = new Set();
       for (let i = 0; i < 300; i++) {
-        stepWorld(w, inp, 1 / 60);
+        if (i < 101) { P.radar.sttSet = foes.map((e) => e.id); for (const e of foes) P.radar.tracks[e.id] = { e, pos: e.pos.slice(), vel: (e.vel || [0, 0, 0]).slice(), age: 0, tws: false }; P.radar.tgt = foes[0].id; P.radar.mode = 'STT'; }
+        stepWorld(w, i < 100 ? holdInp : inp, 1 / 60);
         for (const f of w.fx) if (f.type === 'railBeam') seenBeams.add(f);
         if (typeof drawWorld === 'function' && i % 40 === 0) { drawWorld(rctx, w); drawHud(rctx, w); }
       }
@@ -380,10 +382,73 @@ try {
       if (!gt) throw new Error('RG#3 found no ground target');
       const ghp = gt.hp;
       startPlayerRailgun(gw);
-      if (GP.rg.state !== 'CHARGE') throw new Error('RG#3 did not start charging');
-      for (let i = 0; i < 240; i++) stepWorld(gw, inp, 1 / 60);
+      if (GP.rg.state !== 'PCHARGE') throw new Error('RG#3 did not start hold-charging');
+      for (let i = 0; i < 240; i++) stepWorld(gw, i < 90 ? Object.assign({}, inp, { gun: true }) : inp, 1 / 60);
       if (!(gt.hp < ghp)) throw new Error('RG#3 dealt no damage to ground target');
       if (!(railTypeMul(gw, XFA_RG3_SPEC, gt) > 1 && railTypeMul(gw, XFA_RG3_SPEC, GP) < 1)) throw new Error('RG#3 ground/air multipliers wrong');
+      // 홀드 차징 규칙: 탭 30% / 풀차징 100% / 취소 시 5초 쿨다운 + 손상 5% 누적(최대피해↓·충전시간↑, 상한 50%) / 보정은 충전 중에만 / X-02S는 현행 유지
+      {
+        const w2 = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'xfa27rail', mission: 1, air: true });
+        const P2 = w2.player, RS = XFA_RG1_SPEC;
+        for (let i = 0; i < 400; i++) stepWorld(w2, inp, 1 / 60);
+        selectWeapon(w2, 0); P2.wsel = 0;
+        while (getActiveSlotWeapon(P2, 0) !== 'RAILGUN:rg1') selectWeapon(w2, 0);
+        const hold2 = Object.assign({}, inp, { gun: true });
+        const waitCd = () => { for (let i = 0; i < 60 * 40 && P2.rg.cd > 0; i++) stepWorld(w2, inp, 1 / 60); };
+        // 탭 = 30%
+        startPlayerRailgun(w2); stepWorld(w2, inp, 1 / 60);
+        if (P2.rg.state !== 'BURST' || Math.abs(P2.rg.shotDmgMul - RAIL_PCHARGE.minFrac) > 0.03) throw new Error('tap should fire at ~30% damage: ' + P2.rg.state + ' ' + P2.rg.shotDmgMul);
+        for (let i = 0; i < 20; i++) stepWorld(w2, inp, 1 / 60);
+        waitCd();
+        // 풀차징 = 100%, 쿨다운 비례
+        startPlayerRailgun(w2);
+        for (let i = 0; i < 60 * (RS.chargeT + 0.3); i++) stepWorld(w2, hold2, 1 / 60);
+        if (P2.rg.state !== 'PCHARGE') throw new Error('should keep charging while held beyond chargeT');
+        stepWorld(w2, inp, 1 / 60);
+        if (Math.abs(P2.rg.shotDmgMul - 1) > 0.02) throw new Error('full charge should be 100% damage: ' + P2.rg.shotDmgMul);
+        for (let i = 0; i < 20; i++) stepWorld(w2, inp, 1 / 60);
+        if (!(P2.rg.cd > RS.cooldown * 0.9)) throw new Error('full-charge cooldown should be ~full: ' + P2.rg.cd);
+        waitCd();
+        // 취소: 무장 변경 → 5초 쿨다운 + 손상 5%
+        startPlayerRailgun(w2);
+        for (let i = 0; i < 20; i++) stepWorld(w2, hold2, 1 / 60);
+        P2.wsel = 1;
+        stepWorld(w2, hold2, 1 / 60);
+        if (P2.rg.state !== 'IDLE' || P2.rg.cd < RAIL_PCHARGE.cancelCd - 0.2 || Math.abs(P2.rg.dmgPct - 0.05) > 1e-6) throw new Error('cancel rule wrong: ' + JSON.stringify({ s: P2.rg.state, cd: P2.rg.cd, d: P2.rg.dmgPct }));
+        if (Math.abs(railPChargeTime(P2.rg, RS) - RS.chargeT * 1.05) > 1e-6) throw new Error('charge time should scale with coil damage');
+        P2.wsel = 0; waitCd();
+        startPlayerRailgun(w2);
+        for (let i = 0; i < 60 * (RS.chargeT * 1.05 + 0.3); i++) stepWorld(w2, hold2, 1 / 60);
+        stepWorld(w2, inp, 1 / 60);
+        if (Math.abs(P2.rg.shotDmgMul - 0.95) > 0.02) throw new Error('max damage should drop by coil damage: ' + P2.rg.shotDmgMul);
+        for (let i = 0; i < 20; i++) stepWorld(w2, inp, 1 / 60);
+        waitCd();
+        // 손상 누적 상한
+        for (let n = 0; n < 14; n++) {
+          startPlayerRailgun(w2); stepWorld(w2, hold2, 1 / 60);
+          if (P2.rg.state !== 'PCHARGE') throw new Error('expected PCHARGE for cancel loop');
+          P2.wsel = 1; stepWorld(w2, hold2, 1 / 60); P2.wsel = 0; P2.rg.cd = 0;
+        }
+        if (Math.abs(P2.rg.dmgPct - RAIL_PCHARGE.dmgCap) > 1e-6) throw new Error('coil damage cap wrong: ' + P2.rg.dmgPct);
+        // 기수 보정은 충전 중에만
+        P2.rg.cd = 0; P2.rg.state = 'IDLE';
+        const tg = [...w2.escorts, ...w2.bombers].find((e) => e.alive);
+        const off8 = V.norm(V.add(V.mul(P2.f, Math.cos(8 * D2R)), V.mul(P2.r, Math.sin(8 * D2R))));
+        tg.pos = V.madd(P2.pos, off8, 9000); tg.vel = P2.vel.slice();
+        P2.radar.sttSet = [tg.id]; P2.radar.tgt = tg.id; P2.radar.mode = 'STT';
+        P2.radar.tracks[tg.id] = { e: tg, pos: tg.pos.slice(), vel: tg.vel.slice(), age: 0, tws: false };
+        const f0 = P2.f.slice();
+        stepRailgun(w2, P2, 0.5, inp);
+        if (V.angle(f0, P2.f) > 1e-6) throw new Error('nose assist must not act while merely selected/ready');
+        startPlayerRailgun(w2);
+        stepRailgun(w2, P2, 0.5, hold2);
+        if (!(V.angle(f0, P2.f) > 1e-4)) throw new Error('nose assist should act while charging');
+        // X-02S는 현행 유지 (홀드 단계식)
+        const wx = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'x02s', mission: 1, air: true });
+        for (let i = 0; i < 400; i++) stepWorld(wx, inp, 1 / 60);
+        wx.player.wsel = 0; startPlayerRailgun(wx);
+        if (wx.player.rg.state !== 'HOLD_CHARGE') throw new Error('X-02S should keep its stage-based hold charge: ' + wx.player.rg.state);
+      }
       // HUD/월드 렌더 스모크 (3종 + 기총 스풀 게이지)
       for (let m = 0; m < 3; m++) { drawWorld(rctx, gw); drawHud(rctx, gw); selectWeapon(gw, 0); }
       GP.wsel = 4; GP.gunSpool = 0.5; drawWorld(rctx, gw); drawHud(rctx, gw);
