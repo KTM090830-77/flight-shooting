@@ -1851,6 +1851,8 @@ const HELIOS_GUN_SPEC = {
   highAltM: 8000,           // 고도 8km 이상 +15%
   highAltMul: 1.15,
   coreCarry: 0.33,          // 기총 ↔ HELIOS CORE 열 게이지 부분 공유 (상대 열의 1/3 이월)
+  assistConeDeg: 10,        // 기수 지향 보정: STT 락온 표적이 기수 기준 10° 이내일 때 (트리거 홀드 중)
+  assistRate: 0.06,         // 보정 각속도 (rad/s)
 };
 const HELIOS_CORE_SPEC = {
   name: 'HELIOS CORE',

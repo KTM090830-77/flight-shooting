@@ -445,13 +445,31 @@ try {
       if (!P.gunOverheated || !(P.gunLockT > 5)) throw new Error('Helios overheat lockout not applied');
       P.gunHeat = 0; P.gunLockT = 0; P.gunOverheated = false;
       for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
+      // 기총 기수 지향 보정: STT 락온 표적이 기수 6° 어긋나 있을 때 트리거 홀드 1초 만에 오차가 줄어야 함
+      {
+        const tg = foes[2]; tg.alive = true; tg.hp = 2000;
+        const off = V.norm(V.add(V.mul(P.f, Math.cos(6 * D2R)), V.mul(P.r, Math.sin(6 * D2R))));
+        tg.pos = V.madd(P.pos, off, 3000); tg.vel = P.vel.slice();
+        P.radar.sttSet = [tg.id]; P.radar.tgt = tg.id; P.radar.mode = 'STT';
+        P.radar.tracks[tg.id] = { e: tg, pos: tg.pos.slice(), vel: tg.vel.slice(), age: 0, tws: false };
+        P.wsel = 4;
+        const e0 = V.angle(P.f, V.norm(V.sub(tg.pos, P.pos)));
+        stepHeliosGunNoseAssist(w, P, 1.0);
+        const e1 = V.angle(P.f, V.norm(V.sub(tg.pos, P.pos)));
+        if (!(e1 < e0 - 1e-3)) throw new Error('Helios gun nose assist did not pull toward STT target: ' + e0 + ' -> ' + e1);
+        P.radar.sttSet = []; P.radar.tgt = null; P.radar.mode = 'RWS';
+        const f0 = P.f.slice(); stepHeliosGunNoseAssist(w, P, 1.0);
+        if (V.angle(f0, P.f) > 1e-6) throw new Error('Helios gun nose assist must not act without STT lock');
+      }
       // HELIOS CORE FAN: 최대 4표적 · 열 이월로 AEGIS 제한
       P.wsel = 4;
       selectWeapon(w, 0);
       if (getActiveSlotWeapon(P, 0) !== 'HELIOS:fan') throw new Error('HELIOS CORE should start in FAN');
       foes.slice(0, 5).forEach((e) => { e.alive = true; e.hp = Math.max(e.hp, 400); });
-      const arrange = () => foes.slice(0, 5).forEach((e, i) => placeAhead(e, 8000, [0, 600, -600, 1200, 3000][i]));
+      const arrange = () => foes.slice(0, 5).forEach((e, i) => placeAhead(e, 5000 + i * 1400, [0, 600, -600, 1200, -1200][i]));
       arrange();
+      const fanNear = heliosFanCandidates(w, P).map((e) => e.id).join();
+      if (fanNear !== foes.slice(0, 4).map((e) => e.id).join()) throw new Error('FAN should pick the 4 nearest targets in distance order: ' + fanNear);
       startPlayerHeliosCore(w);
       if (P.hl.core.state !== 'ACTIVE' || P.hl.core.mode !== 'fan') throw new Error('FAN did not start');
       let maxT = 0;

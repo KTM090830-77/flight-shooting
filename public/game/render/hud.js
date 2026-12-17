@@ -602,13 +602,19 @@ function drawAgmReticle(ctx, W) {
       ctx.fillStyle = heatEff > 0.8 ? '#f44' : heatEff > 0.5 ? '#fa4' : '#7dff8a'; ctx.fillRect(bx, by, bw * clamp(heatEff, 0, 1), bh);
       ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, bh);
       txt(ctx, `CORE HEAT ${(heatEff * 100).toFixed(0)}% (기총 이월 포함)`, pip[0], by + 20, '#9cf', 'center', 10);
-      if (act && M.key === 'fan') {
-        for (const e of (hl.core.targets || [])) {
-          if (!e || !e.alive) continue;
+      if (M.key === 'fan') {
+        // 조사 범위 표기 + 조사 대상(가까운 순 상위 N개) 순위·거리 표시
+        const edge = dirScr(V.norm(rotV(P.f, P.u, M.coneDeg * D2R)));
+        const rad = edge ? Math.max(20, Math.hypot(edge[0] - pip[0], edge[1] - pip[1])) : 80;
+        txt(ctx, `±${M.coneDeg}° · ${(M.range / 1000).toFixed(0)}km`, pip[0], pip[1] - rad - 8, col, 'center', 11);
+        const lst = act ? (hl.core.targets || []) : ((typeof heliosFanCandidates === 'function') ? heliosFanCandidates(W, P) : []);
+        lst.forEach((e, i) => {
+          if (!e || !e.alive) return;
           const sp = dirScr(V.norm(V.sub(e.pos, P.pos)));
-          if (!sp) continue;
-          ctx.strokeStyle = '#ffb43a'; ctx.lineWidth = 1.6; ctx.strokeRect(sp[0] - 14, sp[1] - 14, 28, 28);
-        }
+          if (!sp) return;
+          ctx.strokeStyle = act ? '#ffb43a' : '#ffe08a'; ctx.lineWidth = 1.6; ctx.strokeRect(sp[0] - 14, sp[1] - 14, 28, 28);
+          txt(ctx, `${i + 1} · ${(V.dist(e.pos, P.pos) / 1000).toFixed(1)}km`, sp[0], sp[1] - 20, act ? '#ffb43a' : '#ffe08a', 'center', 11);
+        });
       }
     }
     return;

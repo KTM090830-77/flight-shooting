@@ -942,6 +942,45 @@ function heliosTargetPool(W) {
   ];
 }
 
+// FAN 조사 대상: 기수 전방 ±coneDeg · range 이내(LOS 확보) 표적 중 가까운 순 상위 maxTargets개 (HUD 표시와 공용)
+function heliosFanCandidates(W, P) {
+  const M = HELIOS_CORE_SPEC.modes.fan;
+  const nose = V.madd(P.pos, P.f, 5.0);
+  const cone = M.coneDeg * D2R;
+  const cand = [];
+  for (const A of heliosTargetPool(W)) {
+    if (!A || !A.alive || !A.pos) continue;
+    const rel = V.sub(A.pos, nose), d = V.len(rel);
+    if (d > M.range || d < 30) continue;
+    if (V.angle(rel, P.f) > cone) continue;
+    if (!hasLOS(nose, A.pos)) continue;
+    cand.push({ A, d });
+  }
+  cand.sort((a, b) => a.d - b.d);
+  return cand.slice(0, M.maxTargets).map((c) => c.A);
+}
+
+// 레이저 기총 기수 지향 보정: STT 락온 표적이 기총 사거리·보정 각도 안일 때 트리거를 누르는 동안 기수를 부드럽게 끌어당김
+function stepHeliosGunNoseAssist(W, P, dt) {
+  if (P.onGround) return;
+  const S = HELIOS_GUN_SPEC;
+  const tgt = sttLockedTarget(P);
+  if (!tgt || !tgt.alive) return;
+  const rel = V.sub(tgt.pos, P.pos), d = V.len(rel);
+  if (d > S.range || d < 30) return;
+  const toT = V.norm(rel);
+  const angErr = V.angle(P.f, toT);
+  if (angErr < 1e-4 || angErr > S.assistConeDeg * D2R) return;
+  const stepAng = Math.min(angErr, S.assistRate * dt);
+  const axis = V.norm(V.cross(P.f, toT));
+  if (V.len(axis) < 1e-5) return;
+  P.f = V.norm(rotV(P.f, axis, stepAng));
+  P.r = V.norm(rotV(P.r, axis, stepAng));
+  P.u = V.cross(P.f, P.r);
+  const spd = V.len(P.vel);
+  if (spd > 20) P.vel = V.mul(V.norm(V.add(V.mul(V.norm(P.vel), 1 - Math.min(1, dt * 8)), V.mul(P.f, Math.min(1, dt * 8)))), spd);
+}
+
 function heliosDealDamage(W, P, A, dmg, label, p0, dir) {
   if (!(dmg > 0)) return;
   recordPlayerDmg(A, 'gun', dmg);
@@ -970,6 +1009,7 @@ function stepHeliosGun(W, P, inp, dt) {
   hl.atmMul = heliosAtmMul(W, P);
   const gunBeams = [];
   if (want && P.gunLockT <= 0) {
+    stepHeliosGunNoseAssist(W, P, dt);
     // 코어 열 일부(coreCarry)가 기총 열 게이지로 이월
     P.gunHeat = Math.max(P.gunHeat || 0, hl.coreHeat * S.coreCarry);
     P.gunHeat = Math.min(1, P.gunHeat + dt / oh.fillT);
@@ -1061,19 +1101,7 @@ function stepHeliosCore(W, P, dt) {
     core.t -= dt;
     const nose = V.madd(P.pos, P.f, 5.0);
     if (core.mode === 'fan') {
-      const cone = M.coneDeg * D2R;
-      const cand = [];
-      for (const A of heliosTargetPool(W)) {
-        if (!A || !A.alive || !A.pos) continue;
-        const rel = V.sub(A.pos, nose), d = V.len(rel);
-        if (d > M.range || d < 30) continue;
-        const ang = V.angle(rel, P.f);
-        if (ang > cone) continue;
-        if (!hasLOS(nose, A.pos)) continue;
-        cand.push({ A, ang });
-      }
-      cand.sort((a, b) => a.ang - b.ang);
-      const picked = cand.slice(0, M.maxTargets);
+      const picked = heliosFanCandidates(W, P).map((A) => ({ A }));
       core.targets = picked.map((c) => c.A);
       core.tickAcc += dt;
       const atm = heliosAtmMul(W, P);
