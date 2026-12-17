@@ -206,7 +206,7 @@ function getAirframeCombatProfile(acOrKey) {
   const isSubsonicAttacker = !isHeli && (k === 'a10' || (acObj && acObj.noAb && !isGunship));
   const isHeavyBomber = k === 'tu22' || k === 'su24' || k === 'su34' || k === '34';
   const isInterceptor = k === 'mig31' || k === 'mig31k' || k === '31';
-  const isExperimental = ['x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'xfa27', 'adf01', 'adf11f', 'nightmare'].includes(k);
+  const isExperimental = ['x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'xfa27', 'xfa27rail', 'adf01', 'adf01helios', 'adf11f', 'nightmare'].includes(k);
   const isGen5 = ['f22', 'su57', 'f35a', 'f35a_rok', 'f35a_eur', 'f35a_jp', 'f35b', 'f35b_eur', 'f35b_jp', 'f35c', 'f35c_nuke', 'j20', 'j35', 'su75', 'kf21_b3', '22', '22s', '57', '57s', '35', '35c', '75', 'k21b3'].includes(k) || !!(acObj && acObj.stealthLock);
   const isGen45 = ['su35', 'su30sm2', 'rafale', 'rafale_f5', 'rafale_m', 'ef2000', 'f15ex', 'f15k_upg', 'f15jsi', 'f16v', 'kf16u', 'kf21', 'kf21_b2', 'gripen_e', 'j16', 'j15t', '16v', '15x', 'ef', 'rf', 'k21', 'f2a', 'grpe', 'j16', '47'].includes(k);
 

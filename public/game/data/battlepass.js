@@ -1628,5 +1628,187 @@ function getSttModeLabel(sttCount) {
   return 'STT';
 }
 
+// ============================================================================
+// Wave 2 파생형 기체 공용: 원본 기체 복제 + 기체 키 기반 보조 테이블 복사
+// ============================================================================
+function _bpCopyAircraftTables(srcKey, newKey) {
+  const tbls = [
+    typeof AIRCRAFT_CLASS !== 'undefined' ? AIRCRAFT_CLASS : null,
+    typeof AIRCRAFT_WING_TYPE !== 'undefined' ? AIRCRAFT_WING_TYPE : null,
+    typeof AIRCRAFT_DATALINK !== 'undefined' ? AIRCRAFT_DATALINK : null,
+    typeof AIRCRAFT_RWR !== 'undefined' ? AIRCRAFT_RWR : null,
+    typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined' ? PYLON_AIRFRAME_CAP_OVERRIDES : null,
+    typeof UNIFIED_M3_LOADOUTS !== 'undefined' ? UNIFIED_M3_LOADOUTS : null,
+    typeof AC_GUN_MOUNT_OVERRIDE !== 'undefined' ? AC_GUN_MOUNT_OVERRIDE : null,
+    typeof AC_WEAPON_MOUNT_PROFILE !== 'undefined' ? AC_WEAPON_MOUNT_PROFILE : null,
+    typeof AC_GUN_MUZZLES !== 'undefined' ? AC_GUN_MUZZLES : null,
+  ];
+  for (const t of tbls) {
+    if (t && t[srcKey] !== undefined && t[newKey] === undefined) t[newKey] = t[srcKey];
+  }
+  if (typeof RADAR_PROFILE !== 'undefined' && RADAR_PROFILE[srcKey] && !RADAR_PROFILE[newKey]) RADAR_PROFILE[newKey] = Object.assign({}, RADAR_PROFILE[srcKey]);
+  if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc) && STORES.internalAc.includes(srcKey) && !STORES.internalAc.includes(newKey)) STORES.internalAc.push(newKey);
+  if (typeof FICTIONAL_AIRCRAFT_KEYS !== 'undefined') FICTIONAL_AIRCRAFT_KEYS.add(newKey);
+}
+
+// ============================================================================
+// S3 T30 · XFA-27 Rail  (XFA-27 Scarface 파생형: 비행 성능·스펙시트 동일, 기총 → 속사 레일건, 0번 슬롯 → 레일건 3종 순환)
+// ============================================================================
+// 기총 대체 속사 레일건 탄체: 무중력·무항력 초고속 슬러그 (PLSL과 동일한 직선 리드 풀이)
+const RAIL_GUN_SPEC = { speed: 3400, maxRange: 6500, sightRange: 4200 };
+
+// 레일건 #1: 코디움 RG (PW-Mk.I 코디움 RG의 저출력 이식형 — 직격·광역·잔류 궤적 피해 모두 하향)
+const XFA_RG1_SPEC = Object.assign({}, PW_EML_SPEC, {
+  name: '코디움 RG (경량형)',
+  range: 40000,
+  chargeT: 0.95,
+  cooldown: 14.0,
+  directDmg: 105,           // PW-Mk.I 145 → 105
+  grazeDmg: 42,             // 55 → 42
+  aoeRadius: 80,            // 95m → 80m
+  aoeDmg: 82,               // 115 → 82
+  trailDur: 6.0,            // 8초 → 6초
+  trailRadius: 60,          // 68m → 60m
+  trailDps: 34,             // 52 → 34
+  trailMaxLen: 14000,
+  exactLead: true,
+});
+
+// 레일건 #2: X-40 EML 레일건 단발형 — 최대 6표적(STT/TWS)을 동시에 추적하고 표적당 1발씩 최대 6발 일제사격
+const XFA_RG2_SPEC = Object.assign({}, RAILGUN, {
+  name: 'EML 6연 추적포',
+  range: 42000,
+  chargeT: 1.4,
+  burstCnt: 1,
+  burstGap: 0.20,
+  multi: true,
+  multiMax: 6,
+  cooldown: 12.0,
+  cooldownBase: 10.0,       // 발사 후 냉각 = 10s + 3s × 발사 수 (6발 일제사격 시 28s)
+  cooldownPerShot: 3.0,
+  exactLead: true,
+  directDmg: 115,           // X-40 EML 3점사 375 → 표적당 단발 115
+  grazeDmg: 22,
+  assistConeDeg: 0,
+});
+
+// 레일건 #3: 지상 타격 레일건 — GMTI/TGP/전방 지상 표적을 추적, 지상 피해 ×1.6 · 대공 피해 ×0.3
+const XFA_RG3_SPEC = {
+  name: '지상 추적 레일건',
+  range: 32000,
+  chargeT: 1.1,
+  burstCnt: 1,
+  burstGap: 0.1,
+  cooldown: 15.0,
+  muzzle: 5200,
+  directR: 20,
+  grazeR: 60,
+  directDmg: 300,
+  grazeDmg: 80,
+  aoeRadius: 75,
+  aoeDmg: 140,
+  groundTrack: true,
+  groundDmgMul: 1.6,
+  exactLead: true,
+  airDmgMul: 0.3,
+  palette: 'cfa_gold',
+  assistConeDeg: 30,
+  assistRate: 0.14,
+  warnConeR: 165,
+};
+
+const RAIL_ARRAY_MODES = [
+  { key: 'rg1', id: 'RAILGUN:rg1', name: XFA_RG1_SPEC.name, spec: XFA_RG1_SPEC },
+  { key: 'rg2', id: 'RAILGUN:rg2', name: XFA_RG2_SPEC.name, spec: XFA_RG2_SPEC },
+  { key: 'rg3', id: 'RAILGUN:rg3', name: XFA_RG3_SPEC.name, spec: XFA_RG3_SPEC },
+];
+
+(function registerXfa27Rail() {
+  const src = AIRCRAFT.xfa27;
+  if (!src || AIRCRAFT.xfa27rail) return;
+  AIRCRAFT.xfa27rail = Object.assign({}, src, {
+    key: 'xfa27rail',
+    name: 'XFA-27 Rail',
+    desc: '배틀패스 S3 티어 30 최종 보상 · XFA-27 Scarface와 동일한 기체 성능 · 기총을 속사 레일건으로 교체하고 0번 슬롯에 레일건 3종(코디움 RG / 6표적 추적 / 지상 추적)을 탑재',
+    gun: 120,
+    gunName: 'XFA-27 속사 레일건',
+    gunRate: 8,
+    gunDmg: 48,
+    isRailGun: true,
+    gunSpoolT: 2.4,
+    hasRailgun: true,
+    railArray: true,
+  });
+  _bpCopyAircraftTables('xfa27', 'xfa27rail');
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+    TECH_TREE_AIRCRAFT.xfa27rail = {
+      key: 'xfa27rail',
+      nation: 'bp',
+      gen: '6',
+      genIdx: 4,
+      col: 1,
+      row: 2,
+      cost: 0,
+      prereq: [],
+      bpSeasonId: 's3_phantom_meridian',
+      bpTierReq: 30,
+      role: 'S3 T30 · 속사 레일건 슈퍼기',
+    };
+  }
+  if (typeof AC_FLAVOR !== 'undefined' && !AC_FLAVOR.xfa27rail) AC_FLAVOR.xfa27rail = [
+    '스카페이스 편대의 결전기 XFA-27의 기골을 그대로 물려받아 기총과 특수 무장 체계를 전자기 가속 병기로 전면 교체한 6세대 함재 레일건 특화 슈퍼플레인.',
+    '가변후퇴익과 전방 카나드, 3차원 추력편향 노즐은 원형과 완전히 동일하며, 비행 성능과 내부 무장창 구성 역시 손대지 않아 조종 감각이 그대로 이어진다.',
+    '기수 기총 자리에는 20mm 개틀링 대신 속사 레일건이 들어앉았다. 트리거를 당기면 코일이 서서히 충전되고, 충전이 끝나면 초속 3km대의 슬러그가 직선에 가까운 탄도로 연속해서 날아간다.',
+    '동체 중앙 특수 무장 구획에는 코디움 코일 경량 이식형, 최대 6표적을 동시에 추적해 한 발씩 꽂아 넣는 다표적 레일건, 지상 표적을 끝까지 추적하는 대지 타격 레일건이 나란히 들어 있어 임무에 맞춰 순환 선택한다.',
+    '방아쇠를 당긴 뒤 전자기 코일이 울음소리를 내며 차오르는 모습에서 따온 「레일(궤도의 사수)」이라는 애칭으로 불린다.',
+  ];
+  if (typeof WPN_FLAVOR !== 'undefined') {
+    WPN_FLAVOR['XFA-27 속사 레일건'] = {
+      title: 'XFA-27 Rapid Railgun',
+      sub: '기총 대체 · 코일 스풀업식 속사 전자기 가속포',
+      lines: [
+        '20mm 개틀링을 대신해 기수에 내장된 소구경 속사 레일건으로, 탄체를 화약 없이 전자기력만으로 초속 3.4km까지 가속한다.',
+        '방아쇠를 당기면 축전 코일이 약 2.4초에 걸쳐 충전되며, 충전이 끝나기 전에는 발사되지 않는다. 방아쇠를 놓으면 충전량이 빠르게 빠져나가므로 사격 시점을 미리 계산해 두어야 한다.',
+        '탄도가 거의 직선이어서 리드 조준의 오차가 작고 한 발당 피해가 크지만, 발사 속도는 개틀링보다 현저히 낮고 장탄수도 120발에 그친다.',
+        '단거리 선회전에서 한 번의 정확한 점사로 승부를 낼 수 있는 파일럿을 위한 병기이다.',
+        '전자기 코일이 차오르는 소리에서 「레일(궤도의 사수)」이라는 별칭이 붙었다.',
+      ],
+    };
+    WPN_FLAVOR[XFA_RG1_SPEC.name] = {
+      title: 'Cordium RG (Light)',
+      sub: 'XFA-27 Rail · 코디움 레일건 경량 이식형',
+      lines: [
+        '코디움 코일을 이용해 탄체를 가속하는 PW-Mk.I의 코디움 RG를 XFA-27 Rail의 내부 구획에 맞춰 줄인 경량 이식형이다.',
+        '직격 피해와 탄착점 광역 폭발, 코디움 고열 잔류 궤적이 모두 원형보다 낮아졌으나, 좁은 축전지로도 차징 시간과 재장전 주기를 무리 없이 유지한다.',
+        '표적 하나를 단발로 꿰뚫고, 궤적에 남은 코디움 열기가 뒤따르는 적기를 지속해서 태운다.',
+        '가장 무난한 범용 공중전용 레일건이다.',
+        '원형의 이름을 그대로 이어받아 「경량 코디움 RG」라고 불린다.',
+      ],
+    };
+    WPN_FLAVOR[XFA_RG2_SPEC.name] = {
+      title: 'EML Multi-Track Railgun',
+      sub: 'X-40 EML 단발형 · 6표적 동시 추적 일제사격',
+      lines: [
+        'X-40의 EML 레일건을 단발 방식으로 개조해 다표적 사격 통제 장치와 결합한 6연 추적포이다.',
+        '다중 표적 추적(STT/TWS) 중인 최대 6개의 표적을 동시에 조준선에 올리고, 차징이 끝나면 표적마다 한 발씩 연속으로 발사한다.',
+        '개별 탄자의 출력은 X-40의 3점사보다 낮지만, 서로 다른 적기를 거의 동시에 타격해 편대 전체의 전열을 무너뜨릴 수 있다.',
+        '발사한 표적 수에 비례해 냉각 시간이 길어진다.',
+        '여섯 개의 눈으로 사냥한다는 의미에서 「6연 추적포」라고 불린다.',
+      ],
+    };
+    WPN_FLAVOR[XFA_RG3_SPEC.name] = {
+      title: 'Ground-Track Railgun',
+      sub: '대지 타격 · 지상 표적 추적 전자기 가속포',
+      lines: [
+        '지상·해상 표적을 끝까지 추적해 타격하도록 조정한 대지 전용 레일건이다.',
+        'GMTI 레이더 락온이나 타게팅 포드로 지정한 표적을 우선 조준하며, 별도 지정이 없으면 기수 전방의 가장 가까운 지상 표적을 선택한다.',
+        '탄착 지점에서 광역 폭발이 일어나 주변 목표까지 함께 타격하며, 지상 표적에 대한 피해가 크게 증폭되는 대신 공중 표적에는 위력이 크게 줄어든다.',
+        '장거리 정밀 타격이 필요한 임무에서 적 방공 거점을 사전에 무력화하는 데 쓰인다.',
+        '지면을 겨누는 사수라는 의미에서 「지상 추적포」라고 불린다.',
+      ],
+    };
+  }
+})();
+
 // Wave 2 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)
 bpRegisterReadySeasons();

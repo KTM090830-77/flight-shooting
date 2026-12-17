@@ -1546,6 +1546,8 @@
     },
   });
 
+  // S3 T30 XFA-27 Rail: XFA-27 Scarface와 동일 기체(동일 제원·동일 기골) — 모델 공유
+  MODELS.xfa27rail = MODELS.xfa27;
   // X-40 Nightmare (전장 26.887m · 전폭 22.171m · 무미익 기수분리형 결합익 · 중간 접합부 수직핀 · 대형 쌍발 나셀)
   MODELS.x40 = buildRealisticAirframe({
     noseZ: 14.2, tailZ: -11.2, bodyW: 2.20, topH: 0.78, botH: 0.56,

@@ -2732,7 +2732,8 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
-    case 'xfa27': {
+    case 'xfa27':
+    case 'xfa27rail': {
       // XFA-27 Scarface (배틀패스 T30 6세대 가변익 슈퍼기): 내부 스텔스창 6개 + 외부 습식 Beast 2개
       // QAAM(고각도 기동 IR) · AIM-9X(표준 IR) · Darkfire BVRAAM(장거리 ARH) 완전 별개 무장으로 분리!
       const sideBay = [_mkOpt('qaam', 2), _mkOpt('qaam', 1), _mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('darkfire', 1)];
@@ -3546,7 +3547,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01') return schema;
+  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {

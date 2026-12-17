@@ -421,7 +421,7 @@ function fire(W) {
     }
     if (w === 0) {
       if (actId === 'TLS') { triggerStealthBayOpen(P, W); return startPlayerAdfxTls(W); }
-      if (actId === 'RAILGUN') { triggerStealthBayOpen(P, W); return startPlayerRailgun(W); }
+      if (actId === 'RAILGUN' || (actId && actId.startsWith('RAILGUN:'))) { triggerStealthBayOpen(P, W); return startPlayerRailgun(W); }
       if (P.hasKh31p) { triggerStealthBayOpen(P, W); return fireKh31p(W); }
       return;
     }
@@ -633,12 +633,14 @@ function calcPlayerGunAimAssist(W, P) {
 function gunFire(W, a, dt, spread, dmg, rate) {
   if (a && a.side === 1 && isTestCeasefire(W)) { a.gunAcc = 0; return; }
   const isPlsl = !!(a && a.ac && a.ac.isPlslGun);
+  const isRail = !!(a && a.ac && a.ac.isRailGun);   // XFA-27 Rail 속사 레일건 (무중력·무항력 초고속 슬러그)
+  const railSpec = (typeof RAIL_GUN_SPEC !== 'undefined') ? RAIL_GUN_SPEC : { speed: 3400, maxRange: 6500 };
   const plslSpec = (typeof RAVEN_PLSL_SPEC !== 'undefined') ? RAVEN_PLSL_SPEC : { speed: 2600, maxRange: 2800, cloudAltMin: 2600, cloudAltMax: 4600, cloudAtten: 0.45 };
   const g6m = (a && a.gen6Trait && a.gen6Trait.mods) || null;
   const effRate = isPlsl && g6m && g6m.plslRateMul ? rate * g6m.plslRateMul : rate;
   const effDmgBase = isPlsl && g6m && g6m.plslDmgMul ? dmg * g6m.plslDmgMul : dmg;
   const hMount = (a && a.ac && a.ac.isHeli && typeof getHeliGunMount === 'function') ? getHeliGunMount(a.ac) : null;
-  const effSpread = (isPlsl ? spread * 0.25 : spread) * ((hMount && hMount.spreadMul) ? hMount.spreadMul : 1.0);
+  const effSpread = ((isPlsl || isRail) ? spread * 0.25 : spread) * ((hMount && hMount.spreadMul) ? hMount.spreadMul : 1.0);
   a.gunAcc = (a.gunAcc || 0) + effRate * dt;
   let fired = false;
   const mix = a.ac && a.ac.gunMix;
@@ -668,7 +670,7 @@ function gunFire(W, a, dt, spread, dmg, rate) {
     : { barrels: [[0, -0.15, 4.4]], convergenceM: 750, vis: null, isMultiBarrel: false };
   const vis = (layout && layout.vis) || { caliberMm: 20, widthPx: 1.5, nonTracerPx: 0.9, streakSec: 0.025, nonTracerAlpha: 0.24, tracerCol: '#ffe87a', coreCol: '#fffbe0', flashCol: '#ffd866', flashScale: 1.0 };
   const barrels = (layout && layout.barrels && layout.barrels.length) ? layout.barrels : [[0, -0.15, 4.4]];
-  const belt = (!isPlsl && typeof getGunBeltSpec === 'function')
+  const belt = (!isPlsl && !isRail && typeof getGunBeltSpec === 'function')
     ? getGunBeltSpec(a.ac, a.gunBelt || null, !!a.hasGunPod)
     : null;
   const heliTrackDist = (useHeliTurretDir && a.heliGunTrackTgt && a.heliGunTrackTgt.alive && a.heliGunTrackTgt.pos)
@@ -742,13 +744,13 @@ function gunFire(W, a, dt, spread, dmg, rate) {
     }
     const aimFromBarrel = V.norm(V.sub(convPt, muzzlePos));
     const dir = V.norm(V.add(V.add(aimFromBarrel, V.mul(rVec, rsym(effSpread))), V.mul(uVec, rsym(effSpread))));
-    const muzzleSpd = isPlsl ? (plslSpec.speed || 2600) : GUN_MUZZLE * velMul;
+    const muzzleSpd = isPlsl ? (plslSpec.speed || 2600) : isRail ? (railSpec.speed || 3400) : GUN_MUZZLE * velMul;
     const plslRange = isPlsl ? (plslSpec.maxRange || 2800) * (g6m && g6m.plslRangeMul ? g6m.plslRangeMul : 1.0) : 0;
     const dfmGunMul = (a === W.player && W.isMultiplayer && W.mpDfmState && W.mpDfmState.redLock) ? 1.35 : 1.0;
     W.bullets.push({
       pos: muzzlePos,
-      vel: isPlsl ? V.mul(dir, muzzleSpd) : V.madd(a.vel, dir, muzzleSpd),
-      t: 0, life: isPlsl ? (plslRange / muzzleSpd) : undefined,
+      vel: (isPlsl || isRail) ? V.mul(dir, muzzleSpd) : V.madd(a.vel, dir, muzzleSpd),
+      t: 0, life: isPlsl ? (plslRange / muzzleSpd) : isRail ? ((railSpec.maxRange || 6500) / muzzleSpd) : undefined,
       side: a.side, dmg: shotDmg * dfmGunMul, splashR, splashDmg, isDu,
       barrelIdx: bIdx, barrelCount: barrels.length, convergenceM: convDist,
       roundCode, roundLabel, caliberMm: vis.caliberMm != null ? vis.caliberMm : 20,
@@ -757,8 +759,8 @@ function gunFire(W, a, dt, spread, dmg, rate) {
       nonTracerAlpha: vis.nonTracerAlpha != null ? vis.nonTracerAlpha : 0.24,
       streakSec: vis.streakSec || 0.025,
       airMul, softGndMul, armorMul, fireProb, rateNorm,
-      isPlsl, isPulseLaser: isPlsl, noGravity: isPlsl, _cloudAttened: inOvercastCloud,
-      src: isPlsl ? 'PLSL 펄스 레이저' : undefined,
+      isPlsl, isPulseLaser: isPlsl || isRail, noGravity: isPlsl || isRail, isRailSlug: isRail, _cloudAttened: inOvercastCloud,
+      src: isPlsl ? 'PLSL 펄스 레이저' : (isRail ? ((a.ac && a.ac.gunName) || '속사 레일건') : undefined),
       owner: a, ownerId: a.id, ownerName: typeof enemyDisplayName === 'function' ? enemyDisplayName(a) : (a.callsign || a.name || '적기'),
       alive: true, wing: a.kind === 'wingman' ? a : undefined,
       wingMul: (a.kind === 'wingman' && a.isCasWingman && typeof casWingDmgMul === 'function') ? casWingDmgMul() : undefined,
@@ -794,7 +796,9 @@ function gunLeadSolution(W, P) {
   const g6m = (P.gen6Trait && P.gen6Trait.mods) || null;
   const sightRange = (P.ac && P.ac.isPlslGun && typeof RAVEN_PLSL_SPEC !== 'undefined')
     ? RAVEN_PLSL_SPEC.maxRange * (g6m && g6m.plslRangeMul ? g6m.plslRangeMul : 1.0)
-    : GUN_SIGHT.range;
+    : (P.ac && P.ac.isRailGun && typeof RAIL_GUN_SPEC !== 'undefined')
+      ? RAIL_GUN_SPEC.sightRange
+      : GUN_SIGHT.range;
   const s = gunSolve(P, tr.e, V.madd(tr.pos, tr.vel, tr.age), tr.vel, sightRange);
   s.stt = stt; return s;
 }
@@ -813,7 +817,9 @@ function gunLeadVisual(W, P) {
 
 function gunSolve(P, e, tp, tv, range) {
   const isPlsl = !!(P && P.ac && P.ac.isPlslGun);
-  const muzzle = (isPlsl && typeof RAVEN_PLSL_SPEC !== 'undefined') ? RAVEN_PLSL_SPEC.speed : GUN_MUZZLE;
+  const isRail = !!(P && P.ac && P.ac.isRailGun);
+  const muzzle = (isPlsl && typeof RAVEN_PLSL_SPEC !== 'undefined') ? RAVEN_PLSL_SPEC.speed
+    : (isRail && typeof RAIL_GUN_SPEC !== 'undefined') ? RAIL_GUN_SPEC.speed : GUN_MUZZLE;
   const d = V.dist(tp, P.pos);
   const vis = (typeof getGunCaliberVisual === 'function' && P && P.ac) ? getGunCaliberVisual(P.ac, !!P.hasGunPod) : null;
   const calMm = (vis && vis.caliberMm != null) ? vis.caliberMm : 20;
@@ -822,11 +828,11 @@ function gunSolve(P, e, tp, tv, range) {
   if (typeof solveBallisticIntercept === 'function') {
     const sol = solveBallisticIntercept(
       P.pos,
-      isPlsl ? [0, 0, 0] : P.vel,
+      (isPlsl || isRail) ? [0, 0, 0] : P.vel,
       tp,
       tv,
       muzzle,
-      { caliberMm: calMm, isDu, isPlsl, noGravity: isPlsl },
+      { caliberMm: calMm, isDu, isPlsl, isPulseLaser: isRail, noGravity: isPlsl || isRail },
       null
     );
     dir = sol.dir;
@@ -834,7 +840,7 @@ function gunSolve(P, e, tp, tv, range) {
     aimPoint = sol.aimPoint;
     impactSpd = sol.impactSpd;
   } else {
-    const rel = V.sub(tp, P.pos), rv = isPlsl ? tv : V.sub(tv, P.vel);
+    const rel = V.sub(tp, P.pos), rv = (isPlsl || isRail) ? tv : V.sub(tv, P.vel);
     t = d / muzzle;
     let aim = rel;
     for (let i = 0; i < 5; i++) {
@@ -868,6 +874,15 @@ function stepPlayerGun(W, P, inp, dt) {
     }
   } else {
     P.gunBayDelay = 0;
+  }
+  // 속사 레일건(XFA-27 Rail): 트리거를 누르고 있는 동안 코일이 서서히 충전(스풀업)되어야 발사 가능, 놓으면 빠르게 감쇠
+  if (ac.gunSpoolT > 0) {
+    const holdFire = !!inp.gun && P.wsel === 4;
+    P.gunSpool = P.gunSpool || 0;
+    if (holdFire && P.st.gun > 0) P.gunSpool = Math.min(1, P.gunSpool + dt / ac.gunSpoolT);
+    else P.gunSpool = Math.max(0, P.gunSpool - dt / (ac.gunSpoolT * 0.5));
+    if (wantFire && P.gunSpool < 1) wantFire = false;
+    if (!wantFire && P.gunSpool < 1) P.gunAcc = 0;
   }
   const canShootNow = wantFire && P.st.gun > 0 && !(oh && (P.gunLockT || 0) > 0);
   if (canShootNow && typeof getGunBallisticsSpec === 'function') {

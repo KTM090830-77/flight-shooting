@@ -628,7 +628,7 @@
     x2_jp: 'ctrl_rudderOut', su47: 'ctrl_rudderOut',
     pakdp: 'ctrl_rudderOut', gcap: 'ctrl_rudderOut', faxx: 'ctrl_rudderOut',
     fcas: 'ctrl_rudderOut', kfxx: 'ctrl_rudderOut', f3_jp: 'ctrl_rudderOut',
-    xfa27: 'ctrl_rudderOut', x40: 'ctrl_rudderOut', x40uav: 'ctrl_rudderOut',
+    xfa27: 'ctrl_rudderOut', xfa27rail: 'ctrl_rudderOut', x40: 'ctrl_rudderOut', x40uav: 'ctrl_rudderOut',
     cfa44: 'ctrl_rudderOut', pwmk1: 'ctrl_rudderOut',
     x02s: 'ctrl_rudderOut', x02s_folded: 'ctrl_rudderOut',
     adf11f: 'ctrl_rudderOut', adf11_core: 'ctrl_rudderOut',

@@ -255,7 +255,72 @@ function stepKh31pMissile(W, a, dt) {
 
 
 function getRailgunSpec(u) {
+  // 다중 레일건 체계(XFA-27 Rail): 0번 슬롯에서 선택한 모드의 스펙을 사용
+  if (u && u.ac && u.ac.railArray) {
+    const m = getRailArrayMode(u);
+    if (m && m.spec) return m.spec;
+  }
   return (u && (u.railgunSpec || (u.ac && u.ac.railgunSpec))) || RAILGUN;
+}
+
+function getRailArrayMode(u) {
+  const modes = (typeof RAIL_ARRAY_MODES !== 'undefined') ? RAIL_ARRAY_MODES : [];
+  if (!modes.length) return null;
+  const cur = u && u.slotMode && u.slotMode[0];
+  const sub = (typeof cur === 'string' && cur.indexOf(':') > 0) ? cur.slice(cur.indexOf(':') + 1) : null;
+  return modes.find((m) => m.key === sub) || modes[0];
+}
+
+// 지상 추적 레일건: GMTI 락온 > TGP 지정 > 기수 전방 25° 이내 최근접 지상 표적
+function findRailGroundTarget(W, u, RSPEC) {
+  if (!W || !u) return null;
+  const range = (RSPEC && RSPEC.range) || 30000;
+  const lock = u.gmtiLock && u.gmtiLock.alive ? u.gmtiLock : null;
+  if (lock && V.dist(lock.pos, u.pos) <= range) return lock;
+  const tgp = u.tgpTgt && u.tgpTgt.alive ? u.tgpTgt : null;
+  if (tgp && V.dist(tgp.pos, u.pos) <= range) return tgp;
+  let best = null, ba = 25 * D2R;
+  for (const g of (W.ground || [])) {
+    if (!g || !g.alive || !g.pos) continue;
+    const rel = V.sub(g.pos, u.pos), d = V.len(rel);
+    if (d > range || d < 400) continue;
+    const a = V.angle(rel, u.f);
+    if (a < ba) { ba = a; best = g; }
+  }
+  return best;
+}
+
+// 6표적 추적 레일건: STT 락온 표적 우선, 부족분은 TWS 트랙 근거리순으로 채운다
+function getRailgunTargets(W, u, RSPEC) {
+  const out = [];
+  if (!u || !u.radar || (u.ac && u.ac.noRadar)) return out;
+  const R = u.radar, maxN = (RSPEC && RSPEC.multiMax) || 6, range = (RSPEC && RSPEC.range) || 42000;
+  const seen = new Set();
+  const push = (e) => {
+    if (!e || !e.alive || seen.has(e) || out.length >= maxN) return;
+    if (V.dist(e.pos, u.pos) > range) return;
+    if (typeof isStealthBlocked === 'function' && isStealthBlocked(u, e)) return;
+    seen.add(e); out.push(e);
+  };
+  const ids = (R.sttSet && R.sttSet.length) ? R.sttSet : (R.mode === 'STT' && R.tgt != null ? [R.tgt] : []);
+  for (const id of ids) { const tr = R.tracks && R.tracks[id]; if (tr) push(tr.e); }
+  const tws = [];
+  if (R.tracks) {
+    for (const id in R.tracks) {
+      const tr = R.tracks[id];
+      if (tr && tr.tws && tr.e && tr.e.alive && (tr.age == null || tr.age <= 2.5)) tws.push(tr.e);
+    }
+  }
+  tws.sort((a, b) => V.dist(a.pos, u.pos) - V.dist(b.pos, u.pos));
+  for (const e of tws) push(e);
+  return out;
+}
+
+function getRailgunTarget(W, u, RSPEC) {
+  if (!u) return null;
+  if (RSPEC && RSPEC.groundTrack) return findRailGroundTarget(W, u, RSPEC);
+  if (RSPEC && RSPEC.multi) return getRailgunTargets(W, u, RSPEC)[0] || null;
+  return sttLockedTarget(u);
 }
 
 function ensureRailgunState(u, RSPEC) {
@@ -299,12 +364,20 @@ function calcRailgunDamageAtDist(RSPEC, distM, isFinisher) {
   return { directDmg: dDmg, grazeDmg: gDmg };
 }
 
+function railTypeMul(W, RSPEC, A) {
+  if (!RSPEC || (RSPEC.groundDmgMul == null && RSPEC.airDmgMul == null)) return 1;
+  const isGnd = !!(W && W.ground && W.ground.includes(A));
+  const m = isGnd ? RSPEC.groundDmgMul : RSPEC.airDmgMul;
+  return m != null ? m : 1;
+}
+
 function calcRailgunAimDir(shooter, tgt) {
   if (!tgt || !tgt.alive) return shooter.f.slice();
   const RSPEC = getRailgunSpec(shooter);
   const rel = V.sub(tgt.pos, shooter.pos), d = V.len(rel);
   const tof = d / RSPEC.muzzle;
-  let leadPt = V.madd(tgt.pos, V.sub(tgt.vel || ZERO, shooter.vel || ZERO), tof);
+  // exactLead: 피격 판정(fireRailgunShot)과 동일하게 표적 절대속도 기준으로 리드 — 추적형 레일건(XFA-27 Rail)이 횡방향 오차 없이 명중
+  let leadPt = V.madd(tgt.pos, RSPEC.exactLead ? (tgt.vel || ZERO) : V.sub(tgt.vel || ZERO, shooter.vel || ZERO), tof);
 
   // [에이스 AI 전용] 플레이어 예측 위치에서 미세하게 틀어진 오프셋 조준
   if (shooter.kind !== 'player') {
@@ -341,7 +414,24 @@ function startPlayerRailgun(W) {
     if (rg.state !== 'HOLD_CHARGE') msg(W, `${RSPEC.name} 조준·차징 진행 중입니다`, 1.2);
     return;
   }
-  const t = sttLockedTarget(P);
+  let t;
+  if (RSPEC.multi) {
+    const list = getRailgunTargets(W, P, RSPEC);
+    if (!list.length) {
+      msg(W, `${RSPEC.name}: STT/TWS 락온 표적 필요 (최대 ${RSPEC.multiMax || 6}표적 동시 추적)`, 2.0);
+      return;
+    }
+    rg.mtList = list;
+    rg.mtIdx = 0;
+    t = list[0];
+    call(W, `${RSPEC.name.toUpperCase()} — ${list.length} TARGET LOCK`, '#5cf');
+  } else {
+    t = getRailgunTarget(W, P, RSPEC);
+    if (RSPEC.groundTrack && !t) {
+      msg(W, `${RSPEC.name}: 지상 표적 없음 (R키 GMTI 락온 / TGP 지정 / 전방 지상 표적 필요)`, 2.2);
+      return;
+    }
+  }
   if (t && V.dist(t.pos, P.pos) > RSPEC.range) {
     msg(W, `${RSPEC.name}: 사거리 초과 (${(RSPEC.range / 1000).toFixed(0)}km 이내 표적 필요)`, 2);
     return;
@@ -480,6 +570,7 @@ function fireRailgunShot(W, shooter, aimDir, opts) {
   } else if (acId === 'cfa44' || RSPEC.twinBarrels) {
     rgScale = 1.08; rgPalette = 'cfa_gold'; rgDur = 1.25;
   }
+  if (RSPEC.palette) rgPalette = RSPEC.palette;
   const fxObj = emitRailgunFx(W, {
     p0, p1, scale: rgScale, palette: rgPalette, dur: rgDur, owner: shooter,
     cordiumTrail: isCordium && (RSPEC.trailDur > 0),
@@ -517,7 +608,10 @@ function fireRailgunShot(W, shooter, aimDir, opts) {
     if (projLen < 0 || projLen > RSPEC.range) continue;
     const closestPt = V.madd(p0, aimDir, projLen);
     const dist = V.dist(futurePos, closestPt);
-    const dmgPair = calcRailgunDamageAtDist(RSPEC, distToA, isFinisher);
+    let dmgPair = calcRailgunDamageAtDist(RSPEC, distToA, isFinisher);
+    // 지상/공중 표적별 피해 보정 (지상 추적 레일건 등)
+    const typeMul = railTypeMul(W, RSPEC, A);
+    if (typeMul !== 1) dmgPair = { directDmg: Math.round(dmgPair.directDmg * typeMul), grazeDmg: Math.round(dmgPair.grazeDmg * typeMul) };
 
     if (dist <= RSPEC.directR + (A.radius || 6)) {
       directHitSet.add(A);
@@ -573,7 +667,7 @@ function fireRailgunShot(W, shooter, aimDir, opts) {
         const effR = RSPEC.aoeRadius + (A.radius || 6);
         if (dA <= effR) {
           aoeHitSet.add(A);
-          const splashDmg = Math.max(18, Math.round(RSPEC.aoeDmg * (1 - 0.45 * (dA / Math.max(1, effR)))));
+          const splashDmg = Math.max(18, Math.round(RSPEC.aoeDmg * railTypeMul(W, RSPEC, A) * (1 - 0.45 * (dA / Math.max(1, effR)))));
           if (shooter.kind === 'player') {
             recordPlayerDmg(A, 'gun', splashDmg);
             W.hitSeq++; W.hitInfo = { t: W.t, kill: A.hp <= splashDmg };
@@ -667,9 +761,9 @@ function stepRailgun(W, u, dt, inp) {
     }
   }
 
-  const tgt = u.kind === 'player' ? sttLockedTarget(u) : W.player;
+  const tgt = u.kind === 'player' ? getRailgunTarget(W, u, RSPEC) : W.player;
 
-  if (u.kind === 'player' && !u.onGround && tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) {
+  if (u.kind === 'player' && !u.onGround && !RSPEC.multi && tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) {
     const activeAim = (u.wsel === 0 && rg.cd <= 0 && !rg.magReloading) || rg.state === 'CHARGE' || rg.state === 'HOLD_CHARGE' || rg.state === 'BURST';
     if (activeAim) {
       const leadDir = calcRailgunAimDir(u, tgt);
@@ -717,7 +811,10 @@ function stepRailgun(W, u, dt, inp) {
     }
   } else if (rg.state === 'CHARGE') {
     rg.timer -= dt;
-    if (u.kind === 'player') {
+    if (u.kind === 'player' && RSPEC.multi) {
+      const t0 = (rg.mtList || []).find((e) => e && e.alive);
+      rg.aimDir = t0 ? calcRailgunAimDir(u, t0) : u.f.slice();
+    } else if (u.kind === 'player') {
       rg.aimDir = (tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) ? calcRailgunAimDir(u, tgt) : u.f.slice();
     } else if (tgt && tgt.alive) {
       if (rg.biasSeed == null) rg.biasSeed = rnd() * 6.28;
@@ -728,8 +825,10 @@ function stepRailgun(W, u, dt, inp) {
     }
     if (rg.timer <= 0) {
       rg.state = 'BURST';
-      rg.burstLeft = RSPEC.burstCnt;
-      rg.totalBurst = RSPEC.burstCnt;
+      const mtN = RSPEC.multi ? Math.max(1, (rg.mtList || []).length) : 0;
+      rg.mtIdx = 0;
+      rg.burstLeft = RSPEC.multi ? mtN : RSPEC.burstCnt;
+      rg.totalBurst = RSPEC.multi ? mtN : RSPEC.burstCnt;
       rg.shotsFired = 0;
       rg.finisherWait = false;
       rg.burstT = 0;
@@ -738,7 +837,11 @@ function stepRailgun(W, u, dt, inp) {
   } else if (rg.state === 'BURST') {
     rg.burstT -= dt;
     if (rg.burstT <= 0 && rg.burstLeft > 0) {
-      if (u.kind === 'player' && tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) {
+      if (RSPEC.multi && u.kind === 'player') {
+        const mtTg = (rg.mtList || [])[rg.mtIdx || 0];
+        rg.mtIdx = (rg.mtIdx || 0) + 1;
+        if (mtTg) rg.aimDir = calcRailgunAimDir(u, mtTg);
+      } else if (u.kind === 'player' && tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) {
         rg.aimDir = calcRailgunAimDir(u, tgt);
       }
       const isFinisherShot = !!(RSPEC.holdCharge && rg.totalBurst >= 4 && rg.shotsFired === 3);
@@ -769,6 +872,9 @@ function stepRailgun(W, u, dt, inp) {
           } else {
             rg.cd = RSPEC.shotCd || 1.0;
           }
+        } else if (RSPEC.multi) {
+          rg.cd = (RSPEC.cooldownBase || 10) + (RSPEC.cooldownPerShot || 3) * Math.max(1, rg.totalBurst || 1);
+          rg.mtList = null;
         } else if (RSPEC.holdCharge && Array.isArray(RSPEC.cooldownsByShots)) {
           const idx = clamp((rg.totalBurst || 1) - 1, 0, RSPEC.cooldownsByShots.length - 1);
           rg.cd = RSPEC.cooldownsByShots[idx];

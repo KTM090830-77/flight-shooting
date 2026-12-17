@@ -597,6 +597,7 @@ const GUN_CALIBER_VISUALS = {
   east30:    { caliberMm: 30, nation: 'EAST', widthPx: 3.1, nonTracerPx: 1.50, streakSec: 0.038, nonTracerAlpha: 0.30, tracerCol: '#ff4f33', coreCol: '#ffc8b4', flashCol: '#ff5c2e', flashScale: 1.45 },
   gau8_30:   { caliberMm: 30, nation: 'WEST', widthPx: 3.5, nonTracerPx: 1.65, streakSec: 0.042, nonTracerAlpha: 0.32, tracerCol: '#ff7426', coreCol: '#fff3d6', flashCol: '#ff8830', flashScale: 1.65 },
   hgp:       { caliberMm: 30, nation: 'SUP',  widthPx: 3.3, nonTracerPx: 1.55, streakSec: 0.040, nonTracerAlpha: 0.32, tracerCol: '#ff9638', coreCol: '#fff2cc', flashCol: '#ffa440', flashScale: 1.50 },
+  rail:      { caliberMm: 20, nation: 'RAIL', widthPx: 3.6, nonTracerPx: 3.6, streakSec: 0.060, nonTracerAlpha: 1.00, tracerCol: '#7fd2ff', coreCol: '#f2fbff', flashCol: '#8fe0ff', flashScale: 1.30 },
   plsl:      { caliberMm: 0,  nation: 'PLSL', widthPx: 5.6, nonTracerPx: 5.60, streakSec: 0.042, nonTracerAlpha: 1.00, tracerCol: '#38f0ff', coreCol: '#e6ffff', flashCol: '#44f5ff', flashScale: 1.35 },
 };
 
@@ -773,6 +774,7 @@ function getHeliGunMount(acOrKey) {
 
 function getGunCaliberVisual(ac, hasGunPod) {
   if (ac && ac.isPlslGun) return GUN_CALIBER_VISUALS.plsl;
+  if (ac && ac.isRailGun) return GUN_CALIBER_VISUALS.rail;
   const gName = hasGunPod ? 'GAU-22/A' : String((ac && ac.gunName) || 'M61');
   if (/M134|CS\/LM12|7\.62mm/i.test(gName)) return GUN_CALIBER_VISUALS.mg762;
   if (/GAU-8/i.test(gName)) return GUN_CALIBER_VISUALS.gau8_30;
@@ -888,7 +890,7 @@ function _loadGunBeltMap() {
 
 function getGunBeltFamily(ac, hasGunPod) {
   if (!ac) return 'west20';
-  if (ac.isPlslGun || ac.isAc130 || ac.hasRearTurret) return null;
+  if (ac.isPlslGun || ac.isRailGun || ac.isAc130 || ac.hasRearTurret) return null;
   if (hasGunPod) return 'west25';
   if (ac.gun === 0) return null;
   const gName = String(ac.gunName || 'M61');

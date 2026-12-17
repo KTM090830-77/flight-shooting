@@ -191,7 +191,18 @@ function drawSeeker(ctx, W) {
 }
 
 function drawGunHeat(ctx, W) {
-  const P = W.player; if (P.wsel !== 4 || !P.alive || !(P.ac && P.ac.gunOverheat)) return;
+  const P = W.player;
+  // 속사 레일건 스풀업 게이지
+  if (P && P.alive && P.wsel === 4 && P.ac && P.ac.gunSpoolT > 0) {
+    const sp = clamp(P.gunSpool || 0, 0, 1);
+    const w = 180, h = 14, x = VW / 2 - w / 2, y = VH - 54;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+    ctx.fillStyle = 'rgba(40,60,80,0.8)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = sp >= 1 ? '#7fd2ff' : '#ffd24a'; ctx.fillRect(x, y, w * sp, h);
+    ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
+    txt(ctx, (P.ac.gunName || 'RAIL') + (sp >= 1 ? ' READY' : ' SPOOL ' + Math.round(sp * 100) + '%'), x + w / 2, y - 6, sp >= 1 ? '#7fd2ff' : '#ffd24a', 'center', 11);
+  }
+  if (P.wsel !== 4 || !P.alive || !(P.ac && P.ac.gunOverheat)) return;
   const heat = clamp(P.gunHeat || 0, 0, 1), locked = (P.gunLockT || 0) > 0;
   const w = 180, h = 14, x = VW / 2 - w / 2, y = VH - 54;
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
@@ -547,7 +558,7 @@ function drawAgmReticle(ctx, W) {
   }
   if (P.wsel === 0 && (P.hasRailgun || (P.ac && P.ac.hasRailgun)) && P.alive && (typeof isSlotWeaponActive !== 'function' || isSlotWeaponActive(P, 0, 'RAILGUN'))) {
     const RSPEC = (typeof getRailgunSpec === 'function') ? getRailgunSpec(P) : RAILGUN;
-    const sttTgt = sttLockedTarget(P);
+    const sttTgt = (typeof getRailgunTarget === 'function') ? getRailgunTarget(W, P, RSPEC) : sttLockedTarget(P);
     const rg = P.rg || { state: 'IDLE', timer: 0, cd: 0 };
     const isMulti = Array.isArray(rg.chargeCds);
     const isMag = RSPEC.magSize > 0;
@@ -592,6 +603,17 @@ function drawAgmReticle(ctx, W) {
         statusTxt = `${RSPEC.name}${chgTag} COOLING (${remCd.toFixed(1)}s)`;
       } else if (rg.state === 'CHARGE') {
         statusTxt = `${RSPEC.name}${chgTag} CHARGING ${rg.timer.toFixed(2)}s (${RSPEC.burstCnt > 1 ? RSPEC.burstCnt + '-BURST' : 'DMG ' + liveDmg})`;
+      } else if (RSPEC.multi && rg.state === 'BURST') {
+        statusTxt = `${RSPEC.name} 일제사격 ${rg.shotsFired || 0}/${rg.totalBurst || 0}`;
+      } else if (RSPEC.multi) {
+        const mtN = (typeof getRailgunTargets === 'function') ? getRailgunTargets(W, P, RSPEC).length : 0;
+        statusTxt = mtN > 0
+          ? `${RSPEC.name} TRACK ${mtN}/${RSPEC.multiMax || 6} — 좌클릭: ${mtN}연발 일제사격 (발당 ${RSPEC.directDmg})`
+          : `${RSPEC.name} — STT/TWS 락온 표적 필요 (최대 ${RSPEC.multiMax || 6}표적)`;
+      } else if (RSPEC.groundTrack) {
+        statusTxt = sttTgt
+          ? `${RSPEC.name} GROUND LOCK [${(tgtDist / 1000).toFixed(1)}km] — 직격 ${RSPEC.directDmg} + 광역 ${RSPEC.aoeDmg}`
+          : `${RSPEC.name} — 지상 표적 없음 (R키 GMTI / TGP / 전방 지상 표적)`;
       } else if (isHold) {
         statusTxt = sttTgt
           ? `${RSPEC.name} LOCK [${(tgtDist / 1000).toFixed(1)}km] — 좌클릭 홀드(1·2·3·+1) 후 해제 발사 (발당 ${RSPEC.directDmg})`
@@ -611,6 +633,18 @@ function drawAgmReticle(ctx, W) {
           : `${RSPEC.name}${chgTag} BORESIGHT (${RSPEC.burstCnt > 1 ? RSPEC.burstCnt + '점사 · 발당 ' + RSPEC.directDmg : 'DMG ' + RSPEC.directDmg})`;
       }
       txt(ctx, statusTxt, pip[0], pip[1] + 38, col, 'center', 13);
+    }
+    if (RSPEC.multi && typeof getRailgunTargets === 'function') {
+      const mtLst = (rg.state === 'BURST' || rg.state === 'CHARGE') && rg.mtList ? rg.mtList : getRailgunTargets(W, P, RSPEC);
+      mtLst.forEach((e, i) => {
+        if (!e || !e.alive) return;
+        const sp = dirScr(V.norm(V.sub(e.pos, P.pos)));
+        if (!sp) return;
+        const fired = rg.state === 'BURST' && (rg.mtIdx || 0) > i;
+        ctx.strokeStyle = fired ? '#ff9a3a' : '#5cf'; ctx.lineWidth = 1.6;
+        ctx.strokeRect(sp[0] - 15, sp[1] - 15, 30, 30);
+        txt(ctx, String(i + 1), sp[0], sp[1] - 20, fired ? '#ff9a3a' : '#5cf', 'center', 12);
+      });
     }
     return;
   }
@@ -2786,7 +2820,11 @@ function drawWeaponRackPanel(ctx, W, P) {
     } else {
       rgSt = !P.rg || P.rg.cd <= 0 ? (P.rg && P.rg.state === 'CHARGE' ? `CHG ${P.rg.timer.toFixed(1)}s` : 'RDY') : `${Math.ceil(P.rg.cd)}s`;
     }
-    wl.push([0, `${rSpec.name} [${rgSt}]`, isMag && P.rg ? (P.rg.magAmmo != null ? P.rg.magAmmo : rSpec.magSize) : 1, 'EML', 'RAILGUN', 0]);
+    if (P.ac && P.ac.railArray && typeof RAIL_ARRAY_MODES !== 'undefined') {
+      for (const m of RAIL_ARRAY_MODES) wl.push([0, `${m.name} [${rgSt}]`, 1, 'EML', m.id, 0]);
+    } else {
+      wl.push([0, `${rSpec.name} [${rgSt}]`, isMag && P.rg ? (P.rg.magAmmo != null ? P.rg.magAmmo : rSpec.magSize) : 1, 'EML', 'RAILGUN', 0]);
+    }
   }
 
   // 탄수가 0이고 해당 슬롯 무장이 원래 없는 기본 슬롯(예: AIM-7M 0발)은 흐리게 표시하되 선택된 슬롯은 강조

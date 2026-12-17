@@ -316,6 +316,78 @@ try {
       for (const sid of ['s1_sky_dominion', 's2_crimson_horizon']) if (!BP_SEASONS[sid]) throw new Error('base season missing: ' + sid);
     });
 
+    // 4d-3) S3 T30 XFA-27 Rail: 원형과 동일 비행 제원 + 속사 레일건(스풀업) + 0번 슬롯 레일건 3종 순환/발사/HUD
+    tryRun('XFA-27 Rail (S3 T30) gun spool-up & 3-railgun array', () => {
+      const base = AIRCRAFT.xfa27, rail = AIRCRAFT.xfa27rail;
+      if (!base || !rail) throw new Error('xfa27 / xfa27rail missing');
+      for (const f of ['emptyLb', 'fuelLb', 'wetN', 'dryN', 'burnDry', 'abMul', 'S', 'cd0', 'k', 'clA', 'aStall', 'clMax', 'maxAoA', 'fcsAoA', 'pr', 'rr', 'yr', 'fcsG', 'structG', 'hp', 'supercruise', 'maxStt', 'twsSalvoMax', 'rwrDeg', 'stealthLock']) {
+        if (rail[f] !== base[f]) throw new Error('XFA-27 Rail flight spec differs from XFA-27: ' + f);
+      }
+      if (!rail.isRailGun || !(rail.gunSpoolT > 0) || !rail.railArray || !rail.hasRailgun) throw new Error('XFA-27 Rail gun/railgun flags missing');
+      if (!(XFA_RG1_SPEC.directDmg < PW_EML_SPEC.directDmg && XFA_RG1_SPEC.aoeDmg < PW_EML_SPEC.aoeDmg && XFA_RG1_SPEC.trailDps < PW_EML_SPEC.trailDps)) throw new Error('RG#1 must have reduced Cordium RG damage');
+      if (!(XFA_RG2_SPEC.multi && XFA_RG2_SPEC.multiMax === 6 && XFA_RG2_SPEC.burstCnt === 1)) throw new Error('RG#2 must be single-shot 6-target tracker');
+      if (!XFA_RG3_SPEC.groundTrack || !(XFA_RG3_SPEC.groundDmgMul > 1)) throw new Error('RG#3 must be a ground-tracking railgun');
+      if (!TECH_TREE_AIRCRAFT.xfa27rail || TECH_TREE_AIRCRAFT.xfa27rail.bpSeasonId !== 's3_phantom_meridian' || TECH_TREE_AIRCRAFT.xfa27rail.bpTierReq !== 30) throw new Error('xfa27rail tech tree node mismatch');
+      const w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'xfa27rail', mission: 1, air: true });
+      const P = w.player;
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
+      // 0번 슬롯 3종 순환
+      const ents = getSlotWeaponEntries(P, 0);
+      if (ents.length !== 3) throw new Error('slot 0 should list 3 railguns, got ' + ents.length);
+      const seen = [];
+      for (let i = 0; i < 4; i++) { selectWeapon(w, 0); seen.push(getActiveSlotWeapon(P, 0)); }
+      if (seen.join() !== 'RAILGUN:rg1,RAILGUN:rg2,RAILGUN:rg3,RAILGUN:rg1') throw new Error('slot 0 cycle wrong: ' + seen.join());
+      // 기총 스풀업: 2.4초 이전 무발사, 이후 레일 슬러그 발사
+      P.wsel = 4;
+      const gunInp = Object.assign({}, inp, { gun: true });
+      let firstT = -1;
+      for (let i = 0; i < 240; i++) { stepWorld(w, gunInp, 1 / 60); if (firstT < 0 && w.bullets.length > 0) firstT = i / 60; }
+      if (!(firstT >= rail.gunSpoolT - 0.1 && firstT < rail.gunSpoolT + 0.4)) throw new Error('rail gun spool-up timing wrong: first bullet at ' + firstT);
+      const b0 = w.bullets[0];
+      if (!b0 || !b0.isRailSlug || !(Math.hypot(...b0.vel) >= RAIL_GUN_SPEC.speed - 1)) throw new Error('rail slug bullet invalid');
+      // RG#2: STT 6표적에 6발 일제사격 (표적마다 레일빔 1개)
+      selectWeapon(w, 0); P.wsel = 0;
+      while (getActiveSlotWeapon(P, 0) !== 'RAILGUN:rg2') selectWeapon(w, 0);
+      const foes = [...w.escorts, ...w.bombers].filter((e) => e.alive).slice(0, 6);
+      if (foes.length < 3) throw new Error('not enough targets for multi-lock test');
+      foes.forEach((e, i) => { e.pos = [P.pos[0] + P.f[0] * (8000 + i * 500) + P.r[0] * (i - 3) * 500, P.pos[1] + (i - 3) * 100, P.pos[2] + P.f[2] * (8000 + i * 500) + P.r[2] * (i - 3) * 500]; });
+      P.radar.sttSet = foes.map((e) => e.id);
+      for (const e of foes) P.radar.tracks[e.id] = { e, pos: e.pos.slice(), vel: (e.vel || [0, 0, 0]).slice(), age: 0, tws: false };
+      P.radar.tgt = foes[0].id; P.radar.mode = 'STT';
+      const nTg = getRailgunTargets(w, P, getRailgunSpec(P)).length;
+      if (nTg !== foes.length) throw new Error('multi-lock target count ' + nTg + ' != ' + foes.length);
+      const hp0 = foes.map((e) => e.hp);
+      startPlayerRailgun(w);
+      if (P.rg.state !== 'CHARGE') throw new Error('RG#2 did not start charging');
+      const seenBeams = new Set();
+      for (let i = 0; i < 300; i++) {
+        stepWorld(w, inp, 1 / 60);
+        for (const f of w.fx) if (f.type === 'railBeam') seenBeams.add(f);
+        if (typeof drawWorld === 'function' && i % 40 === 0) { drawWorld(rctx, w); drawHud(rctx, w); }
+      }
+      if (seenBeams.size !== foes.length) throw new Error('RG#2 expected ' + foes.length + ' beams, got ' + seenBeams.size);
+      if (!foes.some((e, i) => e.hp < hp0[i])) throw new Error('RG#2 dealt no damage');
+      if (!(P.rg.cd > 10)) throw new Error('RG#2 cooldown not applied: ' + P.rg.cd);
+      // 모드 전환 가드: 차징 중 전환 불가
+      // RG#3: 지상 표적 추적 (미션 3 지상군)
+      const gw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'xfa27rail', mission: 3, air: true });
+      const GP = gw.player;
+      for (let i = 0; i < 400; i++) stepWorld(gw, inp, 1 / 60);
+      selectWeapon(gw, 0); selectWeapon(gw, 0); selectWeapon(gw, 0); GP.wsel = 0;
+      if (getActiveSlotWeapon(GP, 0) !== 'RAILGUN:rg3') throw new Error('RG#3 not selected');
+      const gt = getRailgunTarget(gw, GP, getRailgunSpec(GP));
+      if (!gt) throw new Error('RG#3 found no ground target');
+      const ghp = gt.hp;
+      startPlayerRailgun(gw);
+      if (GP.rg.state !== 'CHARGE') throw new Error('RG#3 did not start charging');
+      for (let i = 0; i < 240; i++) stepWorld(gw, inp, 1 / 60);
+      if (!(gt.hp < ghp)) throw new Error('RG#3 dealt no damage to ground target');
+      if (!(railTypeMul(gw, XFA_RG3_SPEC, gt) > 1 && railTypeMul(gw, XFA_RG3_SPEC, GP) < 1)) throw new Error('RG#3 ground/air multipliers wrong');
+      // HUD/월드 렌더 스모크 (3종 + 기총 스풀 게이지)
+      for (let m = 0; m < 3; m++) { drawWorld(rctx, gw); drawHud(rctx, gw); selectWeapon(gw, 0); }
+      GP.wsel = 4; GP.gunSpool = 0.5; drawWorld(rctx, gw); drawHud(rctx, gw);
+    });
     // 4e) Multiplayer modal + Result Modal + 3D MVP Cutscene smoke test (mp/ui.js & mp/cutscene.js)
     tryRun('Radar STT/DTT/MTT, SARH INS & GMTI integrity', () => {
       for (const [k, ac] of Object.entries(AIRCRAFT)) {

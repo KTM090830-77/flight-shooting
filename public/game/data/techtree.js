@@ -1592,7 +1592,7 @@ selAcOrder = function(mission) {
 
 const GEN_NUM_BY_IDX = [3.0, 4.0, 4.5, 5.0, 6.0, 7.0];
 
-const FICTIONAL_AIRCRAFT_KEYS = new Set(['x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f', 'xfa27', 'adf01', 'nightmare']);
+const FICTIONAL_AIRCRAFT_KEYS = new Set(['x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'adf11f', 'xfa27', 'adf01', 'xfa27rail', 'adf01helios', 'nightmare']);
 
 function getAircraftGenMeta(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
@@ -2058,7 +2058,7 @@ const AIRCRAFT_DATALINK = {
   j10c: 'JIDS', j16: 'JIDS', j16d: 'JIDS', j15: 'JIDS', j15t: 'JIDS', jh7a: 'JIDS', jh7a2: 'JIDS', h6k: 'JIDS', h20: 'JIDS', j20: 'JIDS', j50: 'JIDS', j36: 'JIDS',
 
   // OMNI (가상 슈퍼플레인 범용 전술 데이터링크)
-  x40: 'OMNI', cfa44: 'OMNI', pwmk1: 'OMNI', adfx02: 'OMNI', xfa27: 'OMNI', adf01: 'OMNI', x02s: 'OMNI', adf11f: 'OMNI',
+  x40: 'OMNI', cfa44: 'OMNI', pwmk1: 'OMNI', adfx02: 'OMNI', xfa27: 'OMNI', adf01: 'OMNI', xfa27rail: 'OMNI', adf01helios: 'OMNI', x02s: 'OMNI', adf11f: 'OMNI',
   f15smtd: 'LINK16', f16xl: 'LINK16',
   // AWACS 조기경보기 3종 (진영별 데이터링크 규격 엄격 대응)
   e737: 'LINK16',

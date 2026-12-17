@@ -122,7 +122,7 @@ const STEALTH_TIER_6G_KEYS = new Set([
   'f117a', 'b2a', 'h20', 'pakda', 'pda',
   'f47', 'fx', 'faxx', 'gc', 'gcap', 'fc', 'fcas', 'kx', 'kfxx',
   'j50', 'j36', 'pd', 'pakdp', 'f3', 'f3_jp',
-  'x02s', 'adf11f', 'x40', 'cfa44', 'pwmk1', 'pw_mk1', 'xfa27', 'adf01',
+  'x02s', 'adf11f', 'x40', 'cfa44', 'pwmk1', 'pw_mk1', 'xfa27', 'adf01', 'xfa27rail', 'adf01helios',
 ]);
 const STEALTH_TIER_5G_KEYS = new Set([
   'f22', '22s', 'f35a', 'f35b', 'f35c', 'f35c_nuke', 'f35a_eur', 'f35b_eur',

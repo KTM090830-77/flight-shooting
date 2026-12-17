@@ -2304,8 +2304,9 @@ function drawWorld(ctx, W) {
     const hasReadyRg = Array.isArray(unit.rg.chargeCds) ? unit.rg.chargeCds.some((c) => c <= 0) : (unit.rg.cd <= 0);
     const isPlayerAim = unit.kind === 'player' && unit.wsel === 0 && hasRgUnit && hasReadyRg;
     if (isCharging || isPlayerAim) {
-      const aimDir = isCharging ? unit.rg.aimDir : (sttLockedTarget(P) ? calcRailgunAimDir(P, sttLockedTarget(P)) : P.f);
       const rSpec = (typeof getRailgunSpec === 'function') ? getRailgunSpec(unit) : RAILGUN;
+      const rgAimTgt = (typeof getRailgunTarget === 'function') ? getRailgunTarget(W, P, rSpec) : sttLockedTarget(P);
+      const aimDir = isCharging ? unit.rg.aimDir : (rgAimTgt ? calcRailgunAimDir(P, rgAimTgt) : P.f);
       const rgAc = unit.ac || (unit.ace && typeof AIRCRAFT !== 'undefined' ? AIRCRAFT[unit.ace] : null);
       const rgProf = (typeof getWeaponMountProfile === 'function' && rgAc) ? getWeaponMountProfile(rgAc) : null;
       const rv = unit.r || [1, 0, 0], uv = unit.u || [0, 1, 0], fv = unit.f || [0, 0, 1];
