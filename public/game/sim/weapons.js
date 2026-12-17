@@ -134,6 +134,10 @@ function getSlotWeaponEntries(P, slot) {
     if (P.hasKh59) list.push({ id: 'KH59', name: typeof KH59 !== 'undefined' ? KH59.name : 'Kh-59ME', ammo: st.kh59 || 0 });
   } else if (slot === 0) {
     if (P.hasTls || (P.ac && P.ac.hasTls)) list.push({ id: 'TLS', name: 'ZOI-TLS', ammo: 1, infinite: true });
+    if (P.ac && P.ac.heliosCore && typeof HELIOS_MODES !== 'undefined') {
+      // ADF-01 Helios: 기수 고정 HELIOS CORE (FAN / AEGIS) — 0번 재입력으로 순환
+      for (const m of HELIOS_MODES) list.push({ id: m.id, name: m.name, ammo: 1, infinite: true });
+    }
     if (P.hasRailgun || (P.ac && P.ac.hasRailgun)) {
       if (P.ac && P.ac.railArray && typeof RAIL_ARRAY_MODES !== 'undefined') {
         // XFA-27 Rail: 4종 레일건 중 기총 대체 속사포를 제외한 3종 특수 레일건을 0번 슬롯에서 순환 선택
@@ -311,6 +315,10 @@ function selectWeapon(W, n) {
           msg(W, '레일건 차징·발사 중에는 무장을 전환할 수 없습니다', 1.4);
           return;
         }
+        if (n === 0 && P.hl && P.hl.core && P.hl.core.state === 'ACTIVE') {
+          msg(W, 'HELIOS CORE 가동 중에는 모드를 전환할 수 없습니다', 1.4);
+          return;
+        }
         const idx = entries.findIndex((it) => it.id === curId);
         const next = entries[(idx + 1) % entries.length];
         setActiveSlotWeapon(P, n, next.id);
@@ -443,6 +451,7 @@ function stepWorld(W, inp) {
       stepTwsSalvoQueue(W, P, dt);
       stepRailgun(W, P, dt, inp);
       if (typeof stepAdfxTls === 'function') stepAdfxTls(W, P, dt);
+      if (P.ac && P.ac.heliosCore && typeof stepHeliosCore === 'function') stepHeliosCore(W, P, dt);
       if (typeof stepAircraftFires === 'function') stepAircraftFires(W, P, dt, true);
     } else {
       if (inp.surfMainFire && typeof fireSurfaceMainWeapon === 'function') fireSurfaceMainWeapon(W, P);

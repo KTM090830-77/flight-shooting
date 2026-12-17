@@ -746,6 +746,7 @@ const AC_GUN_MUZZLES = {
   xfa27:       { convergenceM: 820, barrels: [[ 0.82,  0.10, 4.4]] },
   f16xl:       { convergenceM: 800, barrels: [[-0.78,  0.22, 4.0]] },
   adf01:       { convergenceM: 840, barrels: [[ 0.90,  0.08, 4.8]] },
+  adf01helios: { convergenceM: 840, barrels: [[ 0.90,  0.08, 4.8]] },
 };
 
 // 실기 고증 기반 헬리콥터 기총 마운트 / 시선연동 터렛 규격:
@@ -774,7 +775,7 @@ function getHeliGunMount(acOrKey) {
 
 function getGunCaliberVisual(ac, hasGunPod) {
   if (ac && ac.isPlslGun) return GUN_CALIBER_VISUALS.plsl;
-  if (ac && ac.isRailGun) return GUN_CALIBER_VISUALS.rail;
+  if (ac && (ac.isRailGun || ac.isLaserGun)) return GUN_CALIBER_VISUALS.rail;
   const gName = hasGunPod ? 'GAU-22/A' : String((ac && ac.gunName) || 'M61');
   if (/M134|CS\/LM12|7\.62mm/i.test(gName)) return GUN_CALIBER_VISUALS.mg762;
   if (/GAU-8/i.test(gName)) return GUN_CALIBER_VISUALS.gau8_30;
@@ -890,7 +891,7 @@ function _loadGunBeltMap() {
 
 function getGunBeltFamily(ac, hasGunPod) {
   if (!ac) return 'west20';
-  if (ac.isPlslGun || ac.isRailGun || ac.isAc130 || ac.hasRearTurret) return null;
+  if (ac.isPlslGun || ac.isRailGun || ac.isLaserGun || ac.isAc130 || ac.hasRearTurret) return null;
   if (hasGunPod) return 'west25';
   if (ac.gun === 0) return null;
   const gName = String(ac.gunName || 'M61');

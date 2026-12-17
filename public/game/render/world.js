@@ -1869,6 +1869,30 @@ function drawWorld(ctx, W) {
       }
     });
   }
+  // ADF-01 Helios: 연속 레이저 기총 / HELIOS CORE FAN·AEGIS 빔 렌더링
+  for (const u of [W.player]) {
+    if (!u || !u.alive || !u.hl || !u.hl.beams || !u.hl.beams.length) continue;
+    for (const b of u.hl.beams) {
+      add(b.p0, () => {
+        const seg = clipBeam2D(b.p0, b.p1);
+        if (!seg) return;
+        const s0 = seg[0], s1 = seg[1];
+        const aegis = b.kind === 'aegis', fan = b.kind === 'fan';
+        const k = clamp(b.k || 0, 0, 1);
+        ctx.save();
+        ctx.strokeStyle = aegis ? 'rgba(110, 230, 255, 0.40)' : fan ? 'rgba(255, 160, 40, 0.38)' : `rgba(255, ${190 - Math.round(k * 70)}, 60, ${0.30 + k * 0.25})`;
+        ctx.lineWidth = aegis ? 9 : fan ? 8 : 6 + k * 8;
+        ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+        ctx.strokeStyle = aegis ? 'rgba(190, 245, 255, 0.92)' : 'rgba(255, 215, 120, 0.92)';
+        ctx.lineWidth = aegis ? 3.2 : 2.6 + k * 2.2;
+        ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 250, 0.98)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+        ctx.restore();
+      });
+    }
+  }
   // ADFX-02 IEPWS (ECM+DIRCM) 후방·측면 방어막 3D 링 연출
   for (const u of [W.player, ...(W.escorts || [])]) {
     if (!u || !u.alive || typeof isIepwsActiveOn !== 'function' || !isIepwsActiveOn(u)) continue;

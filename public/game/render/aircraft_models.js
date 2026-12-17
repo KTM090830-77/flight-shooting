@@ -1876,6 +1876,8 @@
     flames: [-0.88, 0.88], flameY: -0.06, nozzleR: 0.50, accent: [192, 34, 46],
   });
 
+  // S4 T30 ADF-01 Helios: ADF-01 FALKEN과 동일 기체(동일 제원·동일 기골) — 모델 공유
+  MODELS.adf01helios = MODELS.adf01;
   // ===== 1~2세대 클래식 제트기 14종 전용 3D 모델 (기종별 실루엣·흡입구·주익·미익 완전 분리) =====
   // 1) F-86F Sabre (USA / ROK / JASDF 연장주익): 기수 원형 흡입구 + 35° 후퇴익 + 버블 캐노피 + 전가동 수평미익
   const _mkSabreModel = (spanExt, accentCol, wingBand) => buildRealisticAirframe({

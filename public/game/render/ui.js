@@ -1796,10 +1796,12 @@ function getLoadoutWeaponsForInspect(ac, L) {
     const gDisp = gName.replace(/\(.*?\)/g, '').trim();
     const gLabel = (ac.key === 'f35c' || ac.key === 'f35b')
       ? (L.gunPod ? `${gDisp} 건포드 x${gunCnt}발` : `${gDisp} 건포드 미장착`)
+      : ac.isLaserGun
+        ? `${gDisp} (탄약 무제한 · 열 관리)`
       : ac.isPlslGun
         ? `${gDisp} x${gunCnt}발`
         : `${gDisp} 기관포 x${gunCnt}발`;
-    items.push({ key: gName, label: gLabel, slot: ac.isPlslGun ? 'SLOT 4 [PLSL]' : 'SLOT 4 [GUN]' });
+    items.push({ key: gName, label: gLabel, slot: ac.isPlslGun ? 'SLOT 4 [PLSL]' : (ac.isLaserGun ? 'SLOT 4 [LASER]' : (ac.isRailGun ? 'SLOT 4 [RAIL]' : 'SLOT 4 [GUN]')) });
   }
   if (L.aim9 > 0) {
     const k9 = L.aim9Type ? (L.aim9Type === 'mica_ir' && micaIrNgUnlocked() ? 'mica_ir_ng' : L.aim9Type) : ((ac.ammoNames && ac.ammoNames.aim9) || 'aim9');

@@ -422,6 +422,7 @@ function fire(W) {
     if (w === 0) {
       if (actId === 'TLS') { triggerStealthBayOpen(P, W); return startPlayerAdfxTls(W); }
       if (actId === 'RAILGUN' || (actId && actId.startsWith('RAILGUN:'))) { triggerStealthBayOpen(P, W); return startPlayerRailgun(W); }
+      if (actId && actId.startsWith('HELIOS:')) { triggerStealthBayOpen(P, W); return startPlayerHeliosCore(W); }
       if (P.hasKh31p) { triggerStealthBayOpen(P, W); return fireKh31p(W); }
       return;
     }
@@ -798,7 +799,9 @@ function gunLeadSolution(W, P) {
     ? RAVEN_PLSL_SPEC.maxRange * (g6m && g6m.plslRangeMul ? g6m.plslRangeMul : 1.0)
     : (P.ac && P.ac.isRailGun && typeof RAIL_GUN_SPEC !== 'undefined')
       ? RAIL_GUN_SPEC.sightRange
-      : GUN_SIGHT.range;
+      : (P.ac && P.ac.isLaserGun && typeof HELIOS_GUN_SPEC !== 'undefined')
+        ? HELIOS_GUN_SPEC.range
+        : GUN_SIGHT.range;
   const s = gunSolve(P, tr.e, V.madd(tr.pos, tr.vel, tr.age), tr.vel, sightRange);
   s.stt = stt; return s;
 }
@@ -817,8 +820,10 @@ function gunLeadVisual(W, P) {
 
 function gunSolve(P, e, tp, tv, range) {
   const isPlsl = !!(P && P.ac && P.ac.isPlslGun);
-  const isRail = !!(P && P.ac && P.ac.isRailGun);
+  const isLaser = !!(P && P.ac && P.ac.isLaserGun);   // Helios 연속 레이저: 사실상 즉착 (리드 없음)
+  const isRail = !!(P && P.ac && (P.ac.isRailGun || isLaser));
   const muzzle = (isPlsl && typeof RAVEN_PLSL_SPEC !== 'undefined') ? RAVEN_PLSL_SPEC.speed
+    : (isLaser && typeof HELIOS_GUN_SPEC !== 'undefined') ? HELIOS_GUN_SPEC.speed
     : (isRail && typeof RAIL_GUN_SPEC !== 'undefined') ? RAIL_GUN_SPEC.speed : GUN_MUZZLE;
   const d = V.dist(tp, P.pos);
   const vis = (typeof getGunCaliberVisual === 'function' && P && P.ac) ? getGunCaliberVisual(P.ac, !!P.hasGunPod) : null;
@@ -862,6 +867,7 @@ function stepPlayerGun(W, P, inp, dt) {
   if (inp.gun && P.wsel === 5 && P.hasRocket && isSlotWeaponActive(P, 5, 'ROCKET') && (P.st.rocket || 0) > 0 && P.rocketCd <= 0) {
     fireRocketSingle(W, P);
   }
+  if (P.ac && P.ac.isLaserGun && typeof stepHeliosGun === 'function') { stepHeliosGun(W, P, inp, dt); return; }   // ADF-01 Helios 연속 레이저 기총
   const ac = P.ac, rate = P.hasGunPod ? GAU22_POD.gunRate : (ac.gunRate || 100), oh = ac.gunOverheat;
   let wantFire = !!inp.gun && P.wsel === 4;
   if (wantFire && isStealthAc(P)) {

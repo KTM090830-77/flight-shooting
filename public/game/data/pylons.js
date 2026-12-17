@@ -174,6 +174,9 @@ function getPylonOptMeta(ac, optId, qty) {
   if (optId === 'tls_pod') {
     return { id: 'tls_pod', qty: 1, name: 'TLS 전술 레이저 + IEPWS 후방 방어막', shortName: 'TLS+IEPWS', cat: 'tls_pod', slot: '0', unitLb: 900, totalLb: 900, cdA: 0, rcsPen: 0 };
   }
+  if (optId === 'helios_core') {
+    return { id: 'helios_core', qty: 1, name: 'HELIOS CORE · 기수 고정 (FAN / AEGIS)', shortName: 'HELIOS CORE', cat: 'helios_core', slot: '0', unitLb: 680, totalLb: 680, cdA: 0, rcsPen: 0 };
+  }
   if (optId === 'tls_raven') {
     return { id: 'tls_raven', qty: 1, name: 'ZOI-TLS 전술 레이저 포드', shortName: 'ZOI-TLS', cat: 'tls_raven', slot: '0', unitLb: 680, totalLb: 680, cdA: 0, rcsPen: 0 };
   }
@@ -2810,6 +2813,19 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    case 'adf01helios': {
+      // ADF-01 Helios (배틀패스 S4 T30 · ADF-01 FALKEN 파생형): 기수 HELIOS CORE 고정(FAN/AEGIS, 택일 불가) + 내부 무장창 4개 (ARH 미탑재 · SARH AIM-7P)
+      const sideBay = [_mkOpt('qaam', 2), _mkOpt('qaam', 1), _mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('aim7p', 1)];
+      const mainBay = [_mkOpt('aim7p', 3), _mkOpt('aim7p', 2), _mkOpt('aim7p', 1), _mkOpt('qaam', 2), _mkOpt('aim9', 2), _mkOpt('sdb', 4), _mkOpt('aargm', 1), _mkOpt('ashm', 1)];
+      S.push(
+        _mkStation('SP-NOSE', 'HELIOS CORE · 기수 고정 광학 코어', 'special', 0.00, 0.00, 0.42, [_mkOpt('helios_core', 1)], { locked: true, noEmpty: true, lockReason: 'HELIOS CORE 기수 고정 (FAN / AEGIS 모드 전환)' }),
+        _mkStation('IB-SL',   '내부 좌측창 Side Bay', 'internal', -0.22, -0.44, 0.50, sideBay),
+        _mkStation('IB-CL',   '내부 중앙 좌주창',     'internal', -0.09, -0.18, 0.50, mainBay),
+        _mkStation('IB-CR',   '내부 중앙 우주창',     'internal',  0.09,  0.18, 0.50, mainBay),
+        _mkStation('IB-SR',   '내부 우측창 Side Bay', 'internal',  0.22,  0.44, 0.50, sideBay),
+      );
+      break;
+    }
     // ===== 1~2세대 클래식 제트기 14종 기체별 고유 파일런 (AIM-9B / R-3S / 무유도 로켓·폭탄 고증 분리) =====
     case 'f86f':
     case 'f86f_rok': {
@@ -4152,6 +4168,9 @@ function compilePylonLoadout(ac, selections, mission) {
         break;
       case 'tls_raven':
         L.hasTls = true;
+        break;
+      case 'helios_core':
+        L.hasHeliosCore = true;
         break;
       case 'uav45':
         L.uav45 += opt.qty;

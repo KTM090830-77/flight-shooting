@@ -388,6 +388,94 @@ try {
       for (let m = 0; m < 3; m++) { drawWorld(rctx, gw); drawHud(rctx, gw); selectWeapon(gw, 0); }
       GP.wsel = 4; GP.gunSpool = 0.5; drawWorld(rctx, gw); drawHud(rctx, gw);
     });
+    // 4d-4) S4 T30 ADF-01 Helios: 원형과 동일 비행 제원 + 연속 레이저 기총(조사 누적·대기 보정·열) + HELIOS CORE(FAN/AEGIS) + ARH 미탑재
+    tryRun('ADF-01 Helios (S4 T30) laser gun & HELIOS CORE', () => {
+      const base = AIRCRAFT.adf01, hel = AIRCRAFT.adf01helios;
+      if (!base || !hel) throw new Error('adf01 / adf01helios missing');
+      for (const f of ['emptyLb', 'fuelLb', 'wetN', 'dryN', 'burnDry', 'abMul', 'S', 'cd0', 'k', 'clA', 'aStall', 'clMax', 'maxAoA', 'fcsAoA', 'pr', 'rr', 'yr', 'fcsG', 'structG', 'hp', 'supercruise', 'maxStt', 'twsSalvoMax', 'radarRange', 'radarTrackMax', 'rwrDeg']) {
+        if (hel[f] !== base[f]) throw new Error('ADF-01 Helios flight spec differs from ADF-01: ' + f);
+      }
+      if (!hel.isLaserGun || !hel.heliosCore) throw new Error('Helios flags missing');
+      for (const key of ['loadouts', 'loadouts2', 'loadouts3', 'loadouts4']) {
+        for (const L of hel[key]) {
+          if ((L.aim120 || 0) !== 0 || L.hasTls || L.bomb === 'faeb') throw new Error('Helios loadout must have no ARH / TLS / FAEB: ' + key + ' ' + JSON.stringify(L));
+          if (L.aim7 > 0 && L.aim7Type !== 'aim7p') throw new Error('Helios SARH must be AIM-7P');
+        }
+      }
+      if (!TECH_TREE_AIRCRAFT.adf01helios || TECH_TREE_AIRCRAFT.adf01helios.bpSeasonId !== 's4_iron_tempest' || TECH_TREE_AIRCRAFT.adf01helios.bpTierReq !== 30) throw new Error('adf01helios tech tree node mismatch');
+      const w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'adf01helios', mission: 1, air: true });
+      const P = w.player;
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
+      if (P.st.aim120 !== 0 || !(P.st.aim7 > 0) || P.slot3 !== 'aim7p') throw new Error('Helios stores: expected no ARH and AIM-7P SARH');
+      if (getSlotWeaponEntries(P, 0).map((e) => e.id).join() !== 'HELIOS:fan,HELIOS:aegis') throw new Error('Helios slot 0 entries wrong');
+      const foes = [...w.escorts, ...w.bombers].filter((e) => e.alive);
+      if (foes.length < 5) throw new Error('not enough foes for Helios test');
+      // 연속 레이저 기총: 조사 누적 55 → 190 dps 램프, 열 +10%/s, 놓치면 0.3초 후 초기화
+      const placeAhead = (e, d, off) => { e.pos = V.add(V.madd(P.pos, P.f, d), V.mul(P.r, off || 0)); e.vel = P.vel.slice(); };
+      P.wsel = 4;
+      const gi = Object.assign({}, inp, { gun: true });
+      const foe = foes[0];
+      let dps0 = null;
+      for (let i = 0; i < 180; i++) {
+        placeAhead(foe, 3000);
+        stepWorld(w, gi, 1 / 60);
+        if (i === 0) dps0 = P.hl.dps;
+      }
+      if (Math.abs(dps0 - HELIOS_GUN_SPEC.dpsMin) > 1) throw new Error('Helios initial dps ' + dps0);
+      const dpsMid = P.hl.dps;
+      if (!(foe.alive ? (dpsMid > 120 && dpsMid < HELIOS_GUN_SPEC.dpsMax) : true)) throw new Error('Helios dwell ramp wrong: ' + dpsMid);
+      if (!(P.gunHeat > 0.25 && P.gunHeat < 0.36)) throw new Error('Helios gun heat after 3s should be ~30%: ' + P.gunHeat);
+      for (let i = 0; i < 30; i++) stepWorld(w, inp, 1 / 60);
+      if (P.hl.dwell !== 0) throw new Error('Helios dwell not reset after losing target >0.3s');
+      // 대기 보정
+      P.pos[1] = 5000;
+      w.env = w.env || {};
+      const inCloud0 = w.env.inCloud, weather0 = w.env.weather;
+      w.env.inCloud = 1; w.env.weather = 'CLEAR';
+      if (Math.abs(heliosAtmMul(w, P) - HELIOS_GUN_SPEC.cloudMul) > 1e-6) throw new Error('cloud multiplier wrong');
+      w.env.inCloud = 0; w.env.weather = 'STORM';
+      if (Math.abs(heliosAtmMul(w, P) - HELIOS_GUN_SPEC.wetMul) > 1e-6) throw new Error('storm multiplier wrong');
+      w.env.weather = 'CLEAR'; P.pos[1] = 9000;
+      if (Math.abs(heliosAtmMul(w, P) - HELIOS_GUN_SPEC.highAltMul) > 1e-6) throw new Error('high altitude multiplier wrong');
+      w.env.inCloud = inCloud0; w.env.weather = weather0; P.pos[1] = 5000;
+      // 과열: 기총 열 100% → 6초 사격 불가
+      P.gunHeat = 0.999; P.gunOverheated = false; P.gunLockT = 0;
+      for (let i = 0; i < 12; i++) { placeAhead(foes[1], 3000); stepWorld(w, gi, 1 / 60); }
+      if (!P.gunOverheated || !(P.gunLockT > 5)) throw new Error('Helios overheat lockout not applied');
+      P.gunHeat = 0; P.gunLockT = 0; P.gunOverheated = false;
+      for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
+      // HELIOS CORE FAN: 최대 4표적 · 열 이월로 AEGIS 제한
+      P.wsel = 4;
+      selectWeapon(w, 0);
+      if (getActiveSlotWeapon(P, 0) !== 'HELIOS:fan') throw new Error('HELIOS CORE should start in FAN');
+      const arrange = () => foes.slice(0, 5).forEach((e, i) => placeAhead(e, 8000, [0, 600, -600, 1200, 3000][i]));
+      arrange();
+      startPlayerHeliosCore(w);
+      if (P.hl.core.state !== 'ACTIVE' || P.hl.core.mode !== 'fan') throw new Error('FAN did not start');
+      let maxT = 0;
+      for (let i = 0; i < 160; i++) { arrange(); stepWorld(w, inp, 1 / 60); maxT = Math.max(maxT, (P.hl.core.targets || []).length); if (i % 40 === 0) { drawWorld(rctx, w); drawHud(rctx, w); } }
+      if (maxT !== HELIOS_CORE_SPEC.modes.fan.maxTargets) throw new Error('FAN target count ' + maxT);
+      if (!(P.hl.cd.fan > 0)) throw new Error('FAN cooldown not applied');
+      // AEGIS: 접근 미사일 자동 요격(0.5초당 1기) · 기총 열 이월 시 열 용량 부족
+      selectWeapon(w, 0);
+      if (getActiveSlotWeapon(P, 0) !== 'HELIOS:aegis') throw new Error('0-key should cycle to AEGIS');
+      for (let i = 0; i < 500; i++) stepWorld(w, inp, 1 / 60);
+      P.gunHeat = 0.95;
+      startPlayerHeliosCore(w);
+      if (P.hl.core.state !== 'IDLE') throw new Error('AEGIS should be refused when carried gun heat leaves no margin');
+      P.gunHeat = 0;
+      const sh = foes[0]; sh.alive = true;
+      const mss = [];
+      for (let i = 0; i < 3; i++) { placeAhead(sh, 9000, i * 200); launch(w, sh, 'aim120', P); mss.push(w.missiles[w.missiles.length - 1]); }
+      mss.forEach((m, i) => { m.pos = V.madd(P.pos, P.f, 5000 + i * 300); });
+      startPlayerHeliosCore(w);
+      if (P.hl.core.state !== 'ACTIVE' || P.hl.core.mode !== 'aegis') throw new Error('AEGIS did not start');
+      let killsSeen = 0;
+      for (let i = 0; i < 130; i++) { stepWorld(w, inp, 1 / 60); killsSeen = Math.max(killsSeen, P.hl.core.kills || 0); if (i % 40 === 0) { drawWorld(rctx, w); drawHud(rctx, w); } }
+      if (mss.some((m) => m.alive) || killsSeen < 3) throw new Error('AEGIS failed to intercept 3 missiles in time: kills ' + killsSeen);
+      P.wsel = 4; P.gunHeat = 0.5; drawWorld(rctx, w); drawHud(rctx, w);
+    });
     // 4e) Multiplayer modal + Result Modal + 3D MVP Cutscene smoke test (mp/ui.js & mp/cutscene.js)
     tryRun('Radar STT/DTT/MTT, SARH INS & GMTI integrity', () => {
       for (const [k, ac] of Object.entries(AIRCRAFT)) {

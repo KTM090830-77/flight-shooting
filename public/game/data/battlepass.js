@@ -1810,5 +1810,136 @@ const RAIL_ARRAY_MODES = [
   }
 })();
 
+// ============================================================================
+// S4 T30 · ADF-01 Helios  (ADF-01 FALKEN 파생형: 비행 성능·스펙시트 동일, 기총 → 연속 레이저, 기수 → HELIOS CORE 고정, ARH 미탑재)
+// ============================================================================
+const HELIOS_GUN_SPEC = {
+  name: 'HELIOS 연속 레이저 기총',
+  speed: 300000,            // 사실상 즉착 (리드 계산용)
+  range: 6000,              // 사거리 6km
+  dpsMin: 55,               // 조사 시작 직후 초당 피해
+  dpsMax: 190,              // 4초 이상 동일 표적 지속 조사 시 초당 피해
+  rampT: 4.0,
+  loseT: 0.3,               // 표적을 놓친 지 0.3초가 넘으면 조사 누적 초기화
+  beamR: 3.0,
+  tick: 0.1,                // 0.1초 단위로 피해 적용
+  cloudMul: 0.40,           // 구름 속: -60%
+  wetMul: 0.60,             // 폭풍·비: -40%
+  highAltM: 8000,           // 고도 8km 이상 +15%
+  highAltMul: 1.15,
+  coreCarry: 0.33,          // 기총 ↔ HELIOS CORE 열 게이지 부분 공유 (상대 열의 1/3 이월)
+};
+const HELIOS_CORE_SPEC = {
+  name: 'HELIOS CORE',
+  coolPerSec: 0.10,
+  modes: {
+    fan: { key: 'fan', name: 'HELIOS CORE · FAN', range: 12000, coneDeg: 20, maxTargets: 4, dps: 70, durT: 2.5, cooldown: 10.0, heat: 0.55 },
+    aegis: { key: 'aegis', name: 'HELIOS CORE · AEGIS', range: 6000, durT: 6.0, interval: 0.5, cooldown: 25.0, heat: 0.75 },
+  },
+};
+const HELIOS_MODES = [
+  { key: 'fan', id: 'HELIOS:fan', name: HELIOS_CORE_SPEC.modes.fan.name },
+  { key: 'aegis', id: 'HELIOS:aegis', name: HELIOS_CORE_SPEC.modes.aegis.name },
+];
+
+(function registerAdf01Helios() {
+  const src = AIRCRAFT.adf01;
+  if (!src || AIRCRAFT.adf01helios) return;
+  const a7 = { aim120: 0, aim7: 6, aim7Type: 'aim7p' };
+  AIRCRAFT.adf01helios = Object.assign({}, src, {
+    key: 'adf01helios',
+    name: 'ADF-01 Helios',
+    desc: '배틀패스 S4 티어 30 최종 보상 · ADF-01 FALKEN과 동일한 기체 성능 · 기총을 연속 레이저로 교체하고 기수에 HELIOS CORE(FAN / AEGIS) 고정 · ARH 미탑재(SARH AIM-7P)',
+    gun: 9999,
+    gunName: 'HELIOS 연속 레이저 기총',
+    gunRate: 0,
+    gunDmg: 0,
+    isLaserGun: true,
+    gunOverheat: { fillT: 10, coolT: 6, dmg: 0 },
+    heliosCore: true,
+    ammoNames: { aim9: 'AIM-9X Sidewinder', aim7: 'AIM-7P Sparrow' },
+    loadouts: [
+      Object.assign({ aim9: 4, aim9Type: 'aim9' }, a7),
+      Object.assign({ aim9: 4, aim9Type: 'qaam' }, a7),
+    ],
+    loadouts2: [
+      { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 3, aim7Type: 'aim7p', sdb: 4 },
+      { aim9: 4, aim9Type: 'qaam', aim120: 0, aim7: 3, aim7Type: 'aim7p', sdb: 4 },
+    ],
+    loadouts3: [
+      { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 3, aim7Type: 'aim7p', ashm: 1 },
+      { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 3, aim7Type: 'aim7p', aargm: 1 },
+    ],
+    loadouts4: [
+      Object.assign({ aim9: 4, aim9Type: 'qaam' }, a7),
+      Object.assign({ aim9: 4, aim9Type: 'aim9' }, a7),
+    ],
+  });
+  _bpCopyAircraftTables('adf01', 'adf01helios');
+  if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') {
+    UNIFIED_M3_LOADOUTS.adf01helios = [
+      { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 3, aim7Type: 'aim7p', sdb: 4 },
+      { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 6, aim7Type: 'aim7p' },
+    ];
+  }
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+    TECH_TREE_AIRCRAFT.adf01helios = {
+      key: 'adf01helios',
+      nation: 'bp',
+      gen: '6',
+      genIdx: 4,
+      col: 1,
+      row: 3,
+      cost: 0,
+      prereq: [],
+      bpSeasonId: 's4_iron_tempest',
+      bpTierReq: 30,
+      role: 'S4 T30 · HELIOS 레이저 슈퍼기',
+    };
+  }
+  if (typeof AC_FLAVOR !== 'undefined' && !AC_FLAVOR.adf01helios) AC_FLAVOR.adf01helios = [
+    '그룬더 인더스트리의 COFFIN 전진익 슈퍼플레인 ADF-01의 기골에 태양 광학 계열 연속 레이저 병기를 이식해, 화약 무장과 장거리 능동 유도 무장을 걷어낸 6세대 레이저 특화 슈퍼플레인.',
+    '외부 캐노피가 없는 장갑 조종석과 전진익, 대형 카나드, 쌍발 3차원 추력편향 노즐은 원형과 완전히 같아 기동 특성에는 변화가 없다.',
+    '기수 기총 자리에는 연속 레이저 조사기가 들어앉아 같은 표적을 오래 물수록 출력이 치솟고, 기수 개폐식 무장창에는 광학 코어가 고정되어 전방 부채꼴로 여러 표적을 동시에 태우거나 접근하는 미사일을 차례로 격추하는 방어막을 펼친다.',
+    '레이저는 구름과 악천후에 약하고 고고도의 맑은 공기에서 강해지며, 기총과 코어는 하나의 냉각 계통을 나누어 쓰기 때문에 열 관리가 곧 전투 지속력이 된다. 능동 유도 미사일은 탑재하지 않고 반능동 유도 방식의 스패로를 내부 무장창에 싣는다.',
+    '한낮의 태양을 꿰뚫듯 하늘을 가르는 모습에서 따온 「헬리오스(태양의 마부)」라는 애칭으로 불린다.',
+  ];
+  if (typeof WPN_FLAVOR !== 'undefined') {
+    WPN_FLAVOR[HELIOS_GUN_SPEC.name] = {
+      title: 'HELIOS Continuous Laser Cannon',
+      sub: 'ADF-01 Helios · 기총 대체 연속 조사 레이저',
+      lines: [
+        'ADF-01의 기수 기총 자리에 설치된 연속 발진식 고출력 레이저 조사기로, 탄약 없이 전력과 냉각 용량만으로 작동한다.',
+        '빔은 즉시 표적에 도달하며, 같은 표적을 끊김 없이 물고 있을수록 출력이 서서히 상승해 4초 후에는 초기 출력의 세 배를 넘는다. 표적을 놓친 뒤 0.3초가 지나면 누적된 조사 시간이 사라진다.',
+        '구름 속에서는 빔이 심하게 산란되어 출력이 크게 떨어지고, 폭풍과 비 속에서도 손실이 크다. 반대로 고도 8km 이상의 희박하고 맑은 대기에서는 출력이 오른다.',
+        '열이 한계에 이르면 조사기가 강제로 정지하므로 사격 시간을 직접 조절해야 한다.',
+        '하늘을 가르는 태양빛에서 「헬리오스 건」이라고 불린다.',
+      ],
+    };
+    WPN_FLAVOR[HELIOS_CORE_SPEC.modes.fan.name] = {
+      title: 'HELIOS CORE · FAN',
+      sub: 'ADF-01 Helios · 전방 부채꼴 다표적 레이저 조사',
+      lines: [
+        '기수 개폐식 무장창에 고정된 HELIOS 광학 코어가 전방 부채꼴 안의 표적 여러 개에 레이저를 동시에 조사하는 운용 방식이다.',
+        '전방 ±20° 안, 12km 이내의 표적 가운데 조준선에 가까운 순서로 최대 4개를 골라 약 2.5초 동안 각각 지속 조사한다.',
+        '개별 출력은 기총의 정점보다 낮으나 편대를 한꺼번에 흔들어 놓는 데 알맞으며, 대기 영향은 기총과 동일하게 받는다.',
+        '사용 후 10초간 재충전이 필요하며, 기총과 열 계통을 일부 공유한다.',
+        '부채꼴로 퍼지는 빛줄기에서 「팬」이라는 이름이 붙었다.',
+      ],
+    };
+    WPN_FLAVOR[HELIOS_CORE_SPEC.modes.aegis.name] = {
+      title: 'HELIOS CORE · AEGIS',
+      sub: 'ADF-01 Helios · 접근 미사일 자동 요격 레이저',
+      lines: [
+        'HELIOS 광학 코어를 방어 전용으로 돌려 기체 주변으로 접근하는 미사일을 자동 포착해 하나씩 격추하는 근접 방어 운용 방식이다.',
+        '6km 안으로 들어온 적 미사일을 0.5초에 한 기씩 요격하며, 가동 시간은 6초이다.',
+        '이 모드에서는 항공기나 지상 표적에 대한 공격이 불가능하다.',
+        '사용 후 25초간 재충전이 필요하고 열 소모가 크기 때문에 기총을 오래 쏜 직후에는 가동할 수 없다.',
+        '신화 속 방패에 비유해 「이지스」라는 이름이 붙었다.',
+      ],
+    };
+  }
+})();
+
 // Wave 2 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)
 bpRegisterReadySeasons();

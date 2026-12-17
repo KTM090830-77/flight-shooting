@@ -202,6 +202,10 @@ function drawGunHeat(ctx, W) {
     ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
     txt(ctx, (P.ac.gunName || 'RAIL') + (sp >= 1 ? ' READY' : ' SPOOL ' + Math.round(sp * 100) + '%'), x + w / 2, y - 6, sp >= 1 ? '#7fd2ff' : '#ffd24a', 'center', 11);
   }
+  if (P && P.alive && P.wsel === 4 && P.ac && P.ac.isLaserGun && P.hl) {
+    const hg = P.hl;
+    txt(ctx, `DWELL ${(hg.dwell || 0).toFixed(1)}s · ${Math.round(hg.dps || 0)} dps · ATM x${(hg.atmMul || 1).toFixed(2)}`, VW / 2, VH - 54 + 46, (hg.atmMul || 1) < 1 ? '#ffd24a' : '#9cf', 'center', 11);
+  }
   if (P.wsel !== 4 || !P.alive || !(P.ac && P.ac.gunOverheat)) return;
   const heat = clamp(P.gunHeat || 0, 0, 1), locked = (P.gunLockT || 0) > 0;
   const w = 180, h = 14, x = VW / 2 - w / 2, y = VH - 54;
@@ -554,6 +558,59 @@ function drawAgmReticle(ctx, W) {
         ? `${MSPEC.name} x${P.st.mpbm} LOCKED [${tgt.name || tgt.callsign || 'TGT'}] — 좌클릭 발사 (반경 ${MSPEC.blastRadius}m 광역 화염폭풍!)`
         : `${MSPEC.name} x${P.st.mpbm} READY — 전방 공중·지상 표적을 바라보거나 맵(M) 좌표를 지정해 발사하세요`;
     txt(ctx, mpbmTxt, VW / 2, VH * 0.64, col, 'center', 14);
+    return;
+  }
+  if (P.wsel === 0 && P.ac && P.ac.heliosCore && P.alive && typeof getHeliosMode === 'function' && (typeof isSlotWeaponActive !== 'function' || isSlotWeaponActive(P, 0, 'HELIOS'))) {
+    const C = HELIOS_CORE_SPEC;
+    const hl = P.hl || { cd: { fan: 0, aegis: 0 }, core: { state: 'IDLE' }, coreHeat: 0 };
+    const mode = getHeliosMode(P), M = C.modes[mode.key];
+    const act = !!(hl.core && hl.core.state === 'ACTIVE' && hl.core.mode === M.key);
+    const cdLeft = (hl.cd && hl.cd[M.key]) || 0;
+    const heatEff = Math.max(hl.coreHeat || 0, (P.gunHeat || 0) * HELIOS_GUN_SPEC.coreCarry);
+    const noMargin = heatEff + M.heat > 1.0001;
+    const col = act ? '#ffd24a' : (cdLeft > 0 || noMargin) ? '#888' : (M.key === 'aegis' ? '#7fe8ff' : '#ffb43a');
+    const pip = dirScr(P.f);
+    if (pip) {
+      ctx.strokeStyle = col; ctx.lineWidth = 2;
+      if (M.key === 'fan') {
+        const edge = dirScr(V.norm(rotV(P.f, P.u, M.coneDeg * D2R)));
+        const rad = edge ? Math.max(20, Math.hypot(edge[0] - pip[0], edge[1] - pip[1])) : 80;
+        ctx.setLineDash([10, 6]);
+        ctx.beginPath(); ctx.arc(pip[0], pip[1], rad, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.beginPath(); ctx.arc(pip[0], pip[1], 26, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pip[0], pip[1], 38, 0, 7); ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(pip[0] - 16, pip[1]); ctx.lineTo(pip[0] + 16, pip[1]);
+      ctx.moveTo(pip[0], pip[1] - 16); ctx.lineTo(pip[0], pip[1] + 16);
+      ctx.stroke();
+      let st;
+      if (act) st = M.key === 'aegis'
+        ? `${M.name} ACTIVE ${hl.core.t.toFixed(1)}s — 요격 ${hl.core.kills}기`
+        : `${M.name} ACTIVE ${hl.core.t.toFixed(1)}s — ${(hl.core.targets || []).length}표적 조사 중`;
+      else if (cdLeft > 0) st = `${M.name} 재충전 ${cdLeft.toFixed(1)}s`;
+      else if (noMargin) st = `${M.name} 열 용량 부족 (열 ${(heatEff * 100).toFixed(0)}%)`;
+      else st = M.key === 'aegis'
+        ? `${M.name} READY — ${M.durT}s 미사일 자동 요격 (대공 불가)`
+        : `${M.name} READY — ±${M.coneDeg}° · 최대 ${M.maxTargets}표적 · ${M.dps}dps/표적`;
+      txt(ctx, st, pip[0], pip[1] + 58, col, 'center', 13);
+      // 코어 열 게이지 (기총 열 일부 이월 반영)
+      const bw = 150, bh = 8, bx = pip[0] - bw / 2, by = pip[1] + 68;
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = heatEff > 0.8 ? '#f44' : heatEff > 0.5 ? '#fa4' : '#7dff8a'; ctx.fillRect(bx, by, bw * clamp(heatEff, 0, 1), bh);
+      ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, bh);
+      txt(ctx, `CORE HEAT ${(heatEff * 100).toFixed(0)}% (기총 이월 포함)`, pip[0], by + 20, '#9cf', 'center', 10);
+      if (act && M.key === 'fan') {
+        for (const e of (hl.core.targets || [])) {
+          if (!e || !e.alive) continue;
+          const sp = dirScr(V.norm(V.sub(e.pos, P.pos)));
+          if (!sp) continue;
+          ctx.strokeStyle = '#ffb43a'; ctx.lineWidth = 1.6; ctx.strokeRect(sp[0] - 14, sp[1] - 14, 28, 28);
+        }
+      }
+    }
     return;
   }
   if (P.wsel === 0 && (P.hasRailgun || (P.ac && P.ac.hasRailgun)) && P.alive && (typeof isSlotWeaponActive !== 'function' || isSlotWeaponActive(P, 0, 'RAILGUN'))) {
@@ -2756,7 +2813,7 @@ function drawWeaponRackPanel(ctx, W, P) {
       ? (P.turret.reloadT > 0 ? `GSh-23 (장전 ${Math.ceil(P.turret.reloadT)}s)` : `GSh-23 [${P.turret.mode}]`)
       : ((P.ac.gunName || 'M61') + (!P.ac.isPlslGun && P.gunBelt && typeof getGunBeltFamily === 'function' && getGunBeltFamily(P.ac, !!P.hasGunPod) ? ` [${P.gunBelt}]` : '')),
       (P.ac.hasRearTurret && P.turret) ? P.turret.ammo : P.st.gun,
-      P.ac.hasRearTurret ? 'TUR' : (P.ac.isPlslGun ? 'PLSL' : (P.gunBelt || 'GUN'))]);
+      P.ac.hasRearTurret ? 'TUR' : (P.ac.isPlslGun ? 'PLSL' : (P.ac.isRailGun ? 'RAIL' : (P.ac.isLaserGun ? 'LASER' : (P.gunBelt || 'GUN'))))]);
     return rows;
   })();
   if (P.hasTorpedo) wl.push([5, torpedoName(P.ac), P.st.torpedo, 'ASW', 'TORPEDO', 5]);
@@ -2796,6 +2853,15 @@ function drawWeaponRackPanel(ctx, W, P) {
   if (P.hasTls || (P.ac && P.ac.hasTls)) {
     const tlsSt = !P.tls || P.tls.cd <= 0 ? (P.tls && P.tls.state === 'CHARGE' ? `CHG ${P.tls.timer.toFixed(1)}s` : P.tls && P.tls.state === 'FIRE' ? `FIRE ${P.tls.timer.toFixed(1)}s` : 'RDY') : `${Math.ceil(P.tls.cd)}s`;
     wl.push([0, `ZOI-TLS [${tlsSt}]`, 1, 'TLS', 'TLS', 0]);
+  }
+  if (P.ac && P.ac.heliosCore && typeof HELIOS_MODES !== 'undefined') {
+    for (const m of HELIOS_MODES) {
+      const hlS = P.hl;
+      const act = !!(hlS && hlS.core && hlS.core.state === 'ACTIVE' && hlS.core.mode === m.key);
+      const cdS = hlS && hlS.cd ? hlS.cd[m.key] : 0;
+      const st = act ? `ON ${hlS.core.t.toFixed(1)}s` : cdS > 0 ? `${Math.ceil(cdS)}s` : 'RDY';
+      wl.push([0, `${m.name} [${st}]`, 1, 'LASER', m.id, 0]);
+    }
   }
   if (P.hasRailgun || (P.ac && P.ac.hasRailgun)) {
     const rSpec = (typeof getRailgunSpec === 'function') ? getRailgunSpec(P) : RAILGUN;
@@ -2862,7 +2928,7 @@ function drawWeaponRackPanel(ctx, W, P) {
     const slotTag = isShared ? `[${n}⇄]` : `[${n}]`;
     txt(ctx, slotTag, px + 13, ry + 14, sel ? '#fff' : isShared ? '#6ef5c8' : textCol, 'left', isShared ? 11 : 12);
     txtFit(ctx, nm, px + (isShared ? 48 : 40), ry + 14, pw - (isShared ? 90 : 82), textCol, 'left', 12, 9);
-    txt(ctx, n === 0 ? tag : String(cnt), px + pw - 14, ry + 14, sel ? '#fff' : empty ? '#ff5555' : '#7dff8a', 'right', 13);
+    txt(ctx, n === 0 ? tag : (n === 4 && P.ac.isLaserGun ? 'INF' : String(cnt)), px + pw - 14, ry + 14, sel ? '#fff' : empty ? '#ff5555' : '#7dff8a', 'right', 13);
     ry += rowH;
   }
 

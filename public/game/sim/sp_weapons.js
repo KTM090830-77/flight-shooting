@@ -898,6 +898,229 @@ function stepRailgun(W, u, dt, inp) {
   }
 }
 
+// ============================================================================
+// ADF-01 Helios (S4 T30): HELIOS 연속 레이저 기총 + HELIOS CORE(FAN / AEGIS)
+// ============================================================================
+function ensureHeliosState(u) {
+  if (!u.hl) {
+    u.hl = {
+      dwell: 0, tgt: null, lostT: 99, tickAcc: 0, atmMul: 1, dps: 0,
+      coreHeat: 0, cd: { fan: 0, aegis: 0 },
+      core: { state: 'IDLE', mode: null, t: 0, tickAcc: 0, aegisAcc: 0, kills: 0, targets: [] },
+      beams: [], flashes: [],
+    };
+  }
+  return u.hl;
+}
+
+function getHeliosMode(u) {
+  const modes = (typeof HELIOS_MODES !== 'undefined') ? HELIOS_MODES : [];
+  const cur = u && u.slotMode && u.slotMode[0];
+  const sub = (typeof cur === 'string' && cur.indexOf(':') > 0) ? cur.slice(cur.indexOf(':') + 1) : null;
+  return modes.find((m) => m.key === sub) || modes[0] || null;
+}
+
+// 대기 영향: 구름 내부 -60% / 폭풍·비 -40% (둘 중 더 불리한 값) / 고도 8km 이상 +15%
+function heliosAtmMul(W, P) {
+  const S = HELIOS_GUN_SPEC;
+  const env = (W && W.env) || {};
+  let m = 1;
+  if ((env.inCloud || 0) > 0.1) m = Math.min(m, S.cloudMul);
+  const wet = env.weather === 'STORM' || env.weather === 'RAIN' || (W && (W.weather === 'storm' || W.weather === 'rain'));
+  if (wet) m = Math.min(m, S.wetMul);
+  if (P && P.pos && P.pos[1] >= S.highAltM) m *= S.highAltMul;
+  return m;
+}
+
+function heliosTargetPool(W) {
+  return [
+    ...(W.bombers || []), ...(W.escorts || []), ...(W.ground || []),
+    ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
+    ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []),
+    ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []),
+    ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
+  ];
+}
+
+function heliosDealDamage(W, P, A, dmg, label, p0, dir) {
+  if (!(dmg > 0)) return;
+  recordPlayerDmg(A, 'gun', dmg);
+  W.hitSeq++; W.hitInfo = { t: W.t, kill: A.hp <= dmg };
+  W.gunHitT = W.t;
+  hurt(W, A, dmg, label, { by: 'player', type: 'gun' }, p0, dir);
+}
+
+function stepHeliosGun(W, P, inp, dt) {
+  const S = HELIOS_GUN_SPEC, ac = P.ac, oh = ac.gunOverheat || { fillT: 10, coolT: 6, dmg: 0 };
+  const hl = ensureHeliosState(P);
+  let want = !!inp.gun && P.wsel === 4 && P.alive;
+  if (want && isStealthAc(P)) {
+    if (!(P.bayOpenT > 0)) {
+      P.gunBayDelay = (P.gunBayDelay || 0) + dt;
+      if (P.gunBayDelay < (typeof STEALTH_BAY !== 'undefined' ? STEALTH_BAY.openDelay : 0.1)) want = false;
+      else triggerStealthBayOpen(P);
+    } else {
+      triggerStealthBayOpen(P);
+    }
+  } else {
+    P.gunBayDelay = 0;
+  }
+  P.gunRecoilActive = false; P.gunRecoilN = 0;
+  P.gunLockT = Math.max(0, (P.gunLockT || 0) - dt);
+  hl.atmMul = heliosAtmMul(W, P);
+  const gunBeams = [];
+  if (want && P.gunLockT <= 0) {
+    // 코어 열 일부(coreCarry)가 기총 열 게이지로 이월
+    P.gunHeat = Math.max(P.gunHeat || 0, hl.coreHeat * S.coreCarry);
+    P.gunHeat = Math.min(1, P.gunHeat + dt / oh.fillT);
+    const assist = (typeof calcPlayerGunAimAssist === 'function') ? calcPlayerGunAimAssist(W, P) : null;
+    const dir = (assist && assist.active && assist.dir) ? V.norm(assist.dir) : P.f.slice();
+    const layout = (typeof getGunMuzzleLayout === 'function') ? getGunMuzzleLayout(ac, false) : { barrels: [[0, 0, 4.8]] };
+    const bo = (layout.barrels && layout.barrels[0]) || [0, 0, 4.8];
+    const rV = P.r || [1, 0, 0], uV = P.u || [0, 1, 0], fV = P.f || [0, 0, 1];
+    const p0 = [
+      P.pos[0] + rV[0] * bo[0] + uV[0] * bo[1] + fV[0] * bo[2],
+      P.pos[1] + rV[1] * bo[0] + uV[1] * bo[1] + fV[1] * bo[2],
+      P.pos[2] + rV[2] * bo[0] + uV[2] * bo[1] + fV[2] * bo[2],
+    ];
+    // 히트스캔: 빔 선상 최근접 표적
+    let hit = null, hitProj = S.range;
+    for (const A of heliosTargetPool(W)) {
+      if (!A || !A.alive || !A.pos) continue;
+      const toA = V.sub(A.pos, p0), pr = V.dot(toA, dir);
+      if (pr < 0 || pr > S.range) continue;
+      const perp = V.dist(A.pos, V.madd(p0, dir, pr));
+      if (perp <= (A.radius || 6) + S.beamR && pr < hitProj) { hit = A; hitProj = pr; }
+    }
+    if (hit) {
+      if (hl.tgt === hit) { hl.dwell += dt; } else { hl.tgt = hit; hl.dwell = 0; }
+      hl.lostT = 0;
+    } else {
+      hl.lostT += dt;
+      if (hl.lostT > S.loseT) { hl.dwell = 0; hl.tgt = null; }
+    }
+    hl.dps = S.dpsMin + (S.dpsMax - S.dpsMin) * clamp(hl.dwell / S.rampT, 0, 1);
+    if (hit) {
+      hl.tickAcc += dt;
+      while (hl.tickAcc >= S.tick) {
+        hl.tickAcc -= S.tick;
+        heliosDealDamage(W, P, hit, hl.dps * hl.atmMul * S.tick, S.name, p0, dir);
+        if (!hit.alive) { hl.tgt = null; hl.dwell = 0; break; }
+      }
+    }
+    gunBeams.push({ p0, p1: V.madd(p0, dir, hit ? hitProj : S.range), kind: 'gun', k: clamp(hl.dwell / S.rampT, 0, 1) });
+    if (P.gunHeat >= 1 - 1e-6 && !P.gunOverheated) {
+      P.gunHeat = 1; P.gunOverheated = true; P.gunLockT = oh.coolT;
+      hl.dwell = 0; hl.tgt = null;
+      msg(W, `${S.name} 과열! ${oh.coolT}s간 사격 불가`, 3);
+    }
+  } else {
+    P.gunHeat = Math.max(0, (P.gunHeat || 0) - dt / oh.coolT);
+    if (P.gunHeat <= 0) P.gunOverheated = false;
+    hl.lostT += dt;
+    if (hl.lostT > S.loseT) { hl.dwell = 0; hl.tgt = null; hl.dps = 0; }
+  }
+  hl.gunBeams = gunBeams;
+  hl.beams = gunBeams.concat(hl.coreBeams || []);
+}
+
+function startPlayerHeliosCore(W) {
+  const P = W.player;
+  if (!P || !P.alive || !(P.ac && P.ac.heliosCore)) return;
+  const C = HELIOS_CORE_SPEC;
+  const hl = ensureHeliosState(P);
+  const mode = getHeliosMode(P);
+  const M = mode && C.modes[mode.key];
+  if (!M) return;
+  if (hl.core.state !== 'IDLE') { msg(W, 'HELIOS CORE 작동 중입니다', 1.2); return; }
+  if (hl.cd[M.key] > 0) { msg(W, `${M.name} 재충전 중 (${hl.cd[M.key].toFixed(1)}s 남음)`, 1.5); return; }
+  const heatNow = Math.max(hl.coreHeat, (P.gunHeat || 0) * HELIOS_GUN_SPEC.coreCarry);
+  if (heatNow + M.heat > 1.0001) {
+    msg(W, `${M.name}: 열 용량 부족 — 기총 열 이월 포함 ${(heatNow * 100).toFixed(0)}% (필요 여유 ${(M.heat * 100).toFixed(0)}%)`, 2.2);
+    return;
+  }
+  hl.coreHeat = heatNow + M.heat;
+  hl.core = { state: 'ACTIVE', mode: M.key, t: M.durT, tickAcc: 0, aegisAcc: 0, kills: 0, targets: [] };
+  call(W, `${M.name} ONLINE`, M.key === 'aegis' ? '#7fe8ff' : '#ffb43a');
+  msg(W, M.key === 'aegis'
+    ? `${M.name} 가동 — ${M.durT}초간 ${(M.range / 1000).toFixed(0)}km 내 접근 미사일 자동 요격 (대공 공격 불가)`
+    : `${M.name} 가동 — ${M.durT}초간 전방 ±${M.coneDeg}° 내 최대 ${M.maxTargets}표적 동시 조사`, 2.4);
+}
+
+function stepHeliosCore(W, P, dt) {
+  if (!P || !P.ac || !P.ac.heliosCore) return;
+  const C = HELIOS_CORE_SPEC, S = HELIOS_GUN_SPEC;
+  const hl = ensureHeliosState(P);
+  for (const k in hl.cd) if (hl.cd[k] > 0) hl.cd[k] = Math.max(0, hl.cd[k] - dt);
+  hl.coreHeat = Math.max(0, hl.coreHeat - C.coolPerSec * dt);
+  hl.flashes = (hl.flashes || []).filter((f) => (f.t += dt) < f.dur);
+  const coreBeams = [];
+  const core = hl.core;
+  if (core.state === 'ACTIVE' && P.alive) {
+    const M = C.modes[core.mode];
+    core.t -= dt;
+    const nose = V.madd(P.pos, P.f, 5.0);
+    if (core.mode === 'fan') {
+      const cone = M.coneDeg * D2R;
+      const cand = [];
+      for (const A of heliosTargetPool(W)) {
+        if (!A || !A.alive || !A.pos) continue;
+        const rel = V.sub(A.pos, nose), d = V.len(rel);
+        if (d > M.range || d < 30) continue;
+        const ang = V.angle(rel, P.f);
+        if (ang > cone) continue;
+        if (!hasLOS(nose, A.pos)) continue;
+        cand.push({ A, ang });
+      }
+      cand.sort((a, b) => a.ang - b.ang);
+      const picked = cand.slice(0, M.maxTargets);
+      core.targets = picked.map((c) => c.A);
+      core.tickAcc += dt;
+      const atm = heliosAtmMul(W, P);
+      hl.atmMul = atm;
+      while (core.tickAcc >= S.tick) {
+        core.tickAcc -= S.tick;
+        for (const c of picked) {
+          if (!c.A.alive) continue;
+          heliosDealDamage(W, P, c.A, M.dps * atm * S.tick, M.name, nose, V.norm(V.sub(c.A.pos, nose)));
+        }
+      }
+      for (const c of picked) coreBeams.push({ p0: nose, p1: c.A.pos.slice(), kind: 'fan', k: 0.5 });
+    } else if (core.mode === 'aegis') {
+      core.aegisAcc += dt;
+      while (core.aegisAcc >= M.interval) {
+        core.aegisAcc -= M.interval;
+        let best = null, bestD = Infinity;
+        for (const m of (W.missiles || [])) {
+          if (!m || !m.alive || !m.owner || m.owner.side === 0 || !m.pos) continue;
+          const d = V.dist(m.pos, P.pos);
+          if (d > M.range) continue;
+          const toUs = m.tgt === P ? 0 : 1;   // 본인을 노리는 미사일 우선
+          const sc = toUs * 100000 + d;
+          if (sc < bestD) { best = m; bestD = sc; }
+        }
+        if (best) {
+          best.alive = false;
+          core.kills++;
+          W.fx.push({ type: 'boom', pos: best.pos.slice(), t: 0, big: false });
+          hl.flashes.push({ p0: nose.slice(), p1: best.pos.slice(), t: 0, dur: 0.28 });
+          call(W, `AEGIS INTERCEPT x${core.kills}`, '#7fe8ff');
+        }
+      }
+      for (const f of hl.flashes) coreBeams.push({ p0: nose, p1: f.p1, kind: 'aegis', k: 1 - f.t / f.dur });
+    }
+    if (core.t <= 0) {
+      hl.cd[core.mode] = M.cooldown;
+      if (core.mode === 'aegis') msg(W, `AEGIS 종료 — 요격 ${core.kills}기`, 2.0);
+      hl.core = { state: 'IDLE', mode: null, t: 0, tickAcc: 0, aegisAcc: 0, kills: 0, targets: [] };
+    }
+  } else if (core.state === 'ACTIVE' && !P.alive) {
+    hl.core = { state: 'IDLE', mode: null, t: 0, tickAcc: 0, aegisAcc: 0, kills: 0, targets: [] };
+  }
+  hl.coreBeams = coreBeams;
+  hl.beams = (hl.gunBeams || []).concat(coreBeams);
+}
+
 function applyArclightLineJamming(W, u, RSPEC, rg, dt) {
   if (!W || !u || !u.alive || !RSPEC || !rg) return;
   const aimDir = (rg.aimDir && V.len(rg.aimDir) > 1e-4) ? V.norm(rg.aimDir) : (u.f ? V.norm(u.f) : [0, 0, -1]);
