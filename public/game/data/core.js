@@ -1994,6 +1994,21 @@ const AIRCRAFT_RWR = {
   ja37:      { type: 'DIGITAL',     model: 'AR-770 디지털 경보',        short: 'AR-770',   evasionTier: 3 },
   gripen_c:  { type: 'DIGITAL',     model: 'BOW-21 디지털 EW',          short: 'BOW-21',   evasionTier: 4 },
   gripen_e:  { type: 'DIGITAL',     model: 'Arexis MFS-EW 광대역 EW',   short: 'AREXIS',   evasionTier: 4 },
+  // 1~2세대 클래식 기체 — 실기 RWR 미탑재 (14종)
+  f86f:      { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  f86f_rok:  { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  f86f_jp:   { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  f84f:      { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  f9f:       { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  fj4b:      { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  mig17f:    { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  mig19s:    { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  hunter_f6: { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  mystere4:  { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  sea_hawk:  { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  j29f:      { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  j5:        { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
+  j6:        { type: 'NONE',        model: '미탑재 (NO RWR)',          short: 'NO RWR',   noRwr: true, evasionTier: 0 },
 };
 
 function getAircraftRwrSpec(acOrKey) {
@@ -2003,6 +2018,11 @@ function getAircraftRwrSpec(acOrKey) {
     return { type: 'DIGITAL', model: 'L-150 Pastel (업그레이드)', short: 'L-150', evasionTier: 4, upgradedFromSpo15: true };
   }
   return base;
+}
+
+function hasAircraftRwr(acOrKey) {
+  const sp = getAircraftRwrSpec(acOrKey);
+  return !(sp && (sp.type === 'NONE' || sp.noRwr));
 }
 
 function isWestAnalogRwr(acOrKey) {

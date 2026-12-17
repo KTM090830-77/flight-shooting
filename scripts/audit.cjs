@@ -1503,6 +1503,48 @@ try {
       if (getAircraftGenMeta('f86f').short !== '1G' || getAircraftGenMeta('mig19s').short !== '2G' || getAircraftGenNum('f86f') !== 1.0) {
         throw new Error('DTB-11 failed: classic gen meta/num=' + JSON.stringify(getAircraftGenMeta('f86f')) + '/' + JSON.stringify(getAircraftGenMeta('mig19s')));
       }
+      // Gen 1-2 real-world NO RWR verification (14 aircraft)
+      const noRwrKeys = ['f86f', 'f86f_rok', 'f86f_jp', 'f84f', 'f9f', 'fj4b', 'mig17f', 'mig19s', 'hunter_f6', 'mystere4', 'sea_hawk', 'j29f', 'j5', 'j6'];
+      for (const rk of noRwrKeys) {
+        if (hasAircraftRwr(rk)) throw new Error('NO-RWR failed: ' + rk + ' still reports hasAircraftRwr=true');
+        const sp = getAircraftRwrSpec(rk);
+        if (!sp || sp.type !== 'NONE' || sp.evasionTier !== 0) {
+          throw new Error('NO-RWR failed: ' + rk + ' bad spec=' + JSON.stringify(sp));
+        }
+      }
+      // Verify stepRwr produces empty W.rwr on no-RWR aircraft even with hostile STT radar + SAM + missile
+      const nrw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f86f', mission: 1, air: true });
+      nrw.rwrT = 0;
+      nrw.escorts.push({ alive: true, pos: [0, 3000, 5000], rad: { state: 'STT' }, code: '16' });
+      nrw.missiles.push({ alive: true, tgt: nrw.player, radiating: true, pos: [0, 3000, 2000], w: { seek: 'ARH' } });
+      stepRwr(nrw, nrw.player, 0.5);
+      if (!Array.isArray(nrw.rwr) || nrw.rwr.length !== 0) {
+        throw new Error('NO-RWR failed: stepRwr populated W.rwr on f86f (' + nrw.rwr.length + ')');
+      }
+      // Verify classic enemy evasion tier 0 is not skipped as falsy
+      const classicE = { side: 1, code: 'm17', kind: 'escort' };
+      const evProf = getEnemyRwrEvasionProfile(classicE);
+      if (!evProf || evProf.tier !== 0) {
+        throw new Error('NO-RWR failed: classic enemy evasion tier expected 0, got ' + (evProf && evProf.tier));
+      }
+      // Verify modern aircraft still retain RWR
+      if (!hasAircraftRwr('f16') || !hasAircraftRwr('f4e') || !hasAircraftRwr('mig21')) {
+        throw new Error('NO-RWR regression: Gen 3/4 aircraft lost RWR');
+      }
+      // Verify ORD-06 / MPC-07 helpers: repairAllSubsystemsFull & resetPlayerEngineState
+      const dmgW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f15', mission: 1, air: true });
+      initSubsystems(dmgW.player);
+      dmgW.player.subsys.cockpit.sev = 0.8;
+      dmgW.player.subsys.engL.sev = 0.9;
+      dmgW.player.engFireSec = { L: 5, R: 0 };
+      dmgW.player.engExploded = { L: true, R: false };
+      dmgW.player.engFuelCut = { L: true, R: false };
+      dmgW.player.mw1Active = { rem: 12 };
+      repairAllSubsystemsFull(dmgW.player);
+      resetPlayerEngineState(dmgW.player);
+      if (dmgW.player.subsys.cockpit.sev !== 0 || dmgW.player.subsys.engL.sev !== 0 || dmgW.player.engExploded.L || dmgW.player.engFuelCut.L || dmgW.player.engFireSec.L !== 0 || dmgW.player.mw1Active !== null) {
+        throw new Error('ORD-06/MPC-07 failed: full repair/reset left dirty cockpit or engine state');
+      }
     });
 
     return { acCount: acKeys.length, dataErrs, simErrs };

@@ -766,23 +766,7 @@
     P.thr = clamp(Math.abs(P.surfSpd) / Math.max(1, maxSpd), 0, 1);
 
     // 쿨다운 및 재장전 갱신
-    if (P.surfGunCd > 0) P.surfGunCd = Math.max(0, P.surfGunCd - dt);
-    if (P.surfCoaxCd > 0) P.surfCoaxCd = Math.max(0, P.surfCoaxCd - dt);
-    if (P.surfInfantryCd > 0) P.surfInfantryCd = Math.max(0, P.surfInfantryCd - dt);
-    if (P.surfMagReloadT > 0) {
-      P.surfMagReloadT = Math.max(0, P.surfMagReloadT - dt);
-      if (P.surfMagReloadT <= 0 && spec.mainGun && spec.mainGun.magSize) {
-        P.surfMagLeft = spec.mainGun.magSize;
-        if (typeof call === 'function') call(W, `${spec.mainGun.name} 장전 완료`, '#7dff8a');
-      }
-    }
-    if (P.surfRocketReloadT > 0) {
-      P.surfRocketReloadT = Math.max(0, P.surfRocketReloadT - dt);
-      if (P.surfRocketReloadT <= 0 && spec.rocketLauncher) {
-        P.surfRockets = spec.rocketLauncher.maxRockets;
-        if (typeof call === 'function') call(W, `로켓 포드 12발 재장전 완료!`, '#7dff8a');
-      }
-    }
+    tickSurfaceReload(W, P, spec, dt, true);
 
     // 락온 표적 생존 유지 검사
     if (P.surfLockTgt && !P.surfLockTgt.alive) P.surfLockTgt = null;
@@ -1060,8 +1044,9 @@
     };
     W.mpInfantrySquads.push(manpads, atTeam);
     P.surfInfantryCd = 40.0;
-    if (typeof call === 'function') call(W, '🪖 보병 분대 하차 완료! (맨패즈반: 헬기 우선 · 대전차반: 무반동포/재블린)', '#54f0a0');
-    if (typeof MP_NET !== 'undefined' && MP_NET && typeof MP_NET.sendDeployInfantry === 'function' && W.isMultiplayer) {
+    const isMe = (P === W.player);
+    if (isMe && typeof call === 'function') call(W, '🪖 보병 분대 하차 완료! (맨패즈반: 헬기 우선 · 대전차반: 무반동포/재블린)', '#54f0a0');
+    if (isMe && typeof MP_NET !== 'undefined' && MP_NET && typeof MP_NET.sendDeployInfantry === 'function' && W.isMultiplayer) {
       MP_NET.sendDeployInfantry(manpads.pos, atTeam.pos);
     }
     return { ok: true, manpads, atTeam };
@@ -1324,11 +1309,12 @@
             const eff = Math.max(4, dmgAmt * mul * clamp(pen, 0.5, 2.0));
             e.hp = Math.max(0, (e.hp || 100) - eff);
             if (e.hp <= 0) e.alive = false;
-            if (pr.side === 0 && typeof MP_NET !== 'undefined' && MP_NET && typeof MP_NET.sendSurfaceHit === 'function' && W.isMultiplayer && e.id) {
+            if (pr.side === 0 && pr.owner === W.player && typeof MP_NET !== 'undefined' && MP_NET && typeof MP_NET.sendSurfaceHit === 'function' && W.isMultiplayer && e.id) {
               MP_NET.sendSurfaceHit(e.id, eff, pr.ammoId || pr.kind);
             }
           } else if (typeof hurt === 'function') {
-            hurt(W, e, dmgAmt, pr.ammoId || pr.kind, pr.owner, pr.pos);
+            const cr = pr.owner === W.player ? { by: 'player', type: 'gun' } : { by: 'ai', type: pr.kind || 'shell' };
+            hurt(W, e, dmgAmt, pr.ammoId || pr.kind, cr, pr.pos, pr.vel);
           }
         };
         if (hitEntity) {
@@ -1352,6 +1338,33 @@
     }
   }
 
+  function tickSurfaceReload(W, u, spec, dt, isPlayer) {
+    if (!u || !spec) return;
+    if (u.surfGunCd > 0) u.surfGunCd = Math.max(0, u.surfGunCd - dt);
+    if (u.surfCoaxCd > 0) u.surfCoaxCd = Math.max(0, u.surfCoaxCd - dt);
+    if (u.surfInfantryCd > 0) u.surfInfantryCd = Math.max(0, u.surfInfantryCd - dt);
+    if (u.surfMagLeft == null && spec.mainGun && spec.mainGun.magSize) {
+      u.surfMagLeft = spec.mainGun.magSize;
+    }
+    if (u.surfRockets == null && spec.rocketLauncher) {
+      u.surfRockets = spec.rocketLauncher.maxRockets || 12;
+    }
+    if (u.surfMagReloadT > 0) {
+      u.surfMagReloadT = Math.max(0, u.surfMagReloadT - dt);
+      if (u.surfMagReloadT <= 0 && spec.mainGun && spec.mainGun.magSize) {
+        u.surfMagLeft = spec.mainGun.magSize;
+        if (isPlayer && typeof call === 'function') call(W, `${spec.mainGun.name} 장전 완료`, '#7dff8a');
+      }
+    }
+    if (u.surfRocketReloadT > 0) {
+      u.surfRocketReloadT = Math.max(0, u.surfRocketReloadT - dt);
+      if (u.surfRocketReloadT <= 0 && spec.rocketLauncher) {
+        u.surfRockets = spec.rocketLauncher.maxRockets || 12;
+        if (isPlayer && typeof call === 'function') call(W, `로켓 포드 ${u.surfRockets}발 재장전 완료!`, '#7dff8a');
+      }
+    }
+  }
+
   // AI 육·해군 유닛 행동 루프 (레이더 사이트 점령 · 콘보이 소탕 · 적 기갑/함선 교전 · 대공 사격)
   function stepSurfaceAiUnits(W, dt) {
     if (!W || !Array.isArray(W.mpSurfaceUnits) || !W.mpSurfaceUnits.length) return;
@@ -1360,8 +1373,7 @@
       if (!u || !u.alive || u.isRemoteHuman) continue;
       const spec = u.surfaceSpec || getSurfaceSpec(u.surfaceClass, u.awacsType, u.isNaval);
       u.surfaceSpec = spec;
-      u.surfGunCd = Math.max(0, (u.surfGunCd || 0) - dt);
-      u.surfInfantryCd = Math.max(0, (u.surfInfantryCd || 0) - dt);
+      tickSurfaceReload(W, u, spec, dt, false);
 
       // 1) 목표 지점 결정: 지상전은 중앙 레이더 사이트 / 콘보이 이벤트, 항모전은 중앙 해역 / 적 함선
       let goal = [0, 0, u.side === 0 ? 1400 : -1400];
@@ -1438,7 +1450,6 @@
         if (u.surfGunCd <= 0 && bestD < (spec.noMainGun ? 7500 : (isAirTgt ? 6500 : 4200))) {
           if (spec.noMainGun && spec.rocketLauncher) {
             u.surfAmmoIdx = bestTgt.isSurface ? 1 : 2;
-            u.surfRockets = Math.max(1, u.surfRockets || 12);
           } else if (spec.hasAirLead) {
             u.surfAmmoIdx = isAirTgt ? 0 : 1;
           }

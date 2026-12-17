@@ -1111,9 +1111,10 @@ function stepRwrAudio(W, dt) {
   if (!W || !W.player || !W.player.alive || W.over) return;
   RWR_AUDIO.timer = Math.max(0, RWR_AUDIO.timer - dt);
   RWR_AUDIO.newContactCd = Math.max(0, RWR_AUDIO.newContactCd - dt);
-  const spo15 = !!(W.player.ac && typeof isSpo15Active === 'function' && isSpo15Active(W.player.ac));
+  const hasRwr = !(W.player.ac && typeof hasAircraftRwr === 'function' && !hasAircraftRwr(W.player.ac));
+  const spo15 = !!(hasRwr && W.player.ac && typeof isSpo15Active === 'function' && isSpo15Active(W.player.ac));
 
-  const rwr = W.rwr || [];
+  const rwr = hasRwr ? (W.rwr || []) : [];
   // 신규 레이더 발신원 포착 판정 (RWS/STT 접촉 집합 증가 시 1회성 치프)
   const curKeys = new Set();
   for (let i = 0; i < rwr.length; i++) {

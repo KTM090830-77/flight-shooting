@@ -609,19 +609,23 @@
 
       let leftPanelHtml = '';
       if (isConquest && W.player && W.player.isSurface) {
-        const sSpec = W.player.surfSpec || (typeof getSurfaceSpec === 'function' ? getSurfaceSpec(W.player.surfClass || 'MBT', W.player.surfAwacsType || 'e737', !!W.mpConquestIsNaval) : null);
+        const sCls = W.player.surfaceClass || 'MBT';
+        const sSpec = W.player.surfaceSpec || (typeof getSurfaceSpec === 'function' ? getSurfaceSpec(sCls, W.player.awacsType || 'e737', !!W.mpConquestIsNaval) : null);
+        const sName = (sSpec && (sSpec.name || sSpec.displayName)) || '지상/해상 유닛';
+        const sSpdTxt = sSpec ? (sSpec.isNaval ? `${sSpec.maxKt || 32}kt` : `${sSpec.maxKmh || 60}km/h`) : '60km/h';
+        const sWpnTxt = (sSpec && ((sSpec.mainGun && sSpec.mainGun.name) || (sSpec.rocketLauncher && sSpec.rocketLauncher.name) || sSpec.mainWeaponName)) || '주포';
         leftPanelHtml = `
           <div class="mp-locked-card">
             <div class="mp-row" style="justify-content:space-between;">
               <span style="font-size:13px;font-weight:700;color:#ffbe44;">${W.mpConquestIsNaval ? '⚓ 해상전 함정 재출격' : '🛡 지상전 기갑차량 재출격'}</span>
               <span style="font-size:11.5px;font-weight:700;color:#ffea55;padding:2px 7px;border:1px solid rgba(255,234,85,0.45);">${sSpec ? sSpec.cost.toFixed(1) : '3.5'} PT</span>
             </div>
-            <div style="font-size:18px;font-weight:700;color:#e6f6ef;">${escHtml(sSpec ? sSpec.displayName : '지상/해상 유닛')}</div>
+            <div style="font-size:18px;font-weight:700;color:#e6f6ef;">${escHtml(sName)}</div>
             <div class="mp-sub">
-              최대속력 ${sSpec ? sSpec.maxKmh : 60}km/h · 내구도 ${sSpec ? sSpec.hp : 300} HP · 주무장 ${escHtml(sSpec ? sSpec.mainWeaponName : '주포')}
+              최대속력 ${escHtml(sSpdTxt)} · 내구도 ${sSpec ? sSpec.hp : 300} HP · 주무장 ${escHtml(sWpnTxt)}
             </div>
             <div class="mp-bal-box" style="margin:0;">
-              <b>조작 요약:</b> [W/S] 전·후진 · [A/D] 선회 · [마우스] 포탑 조준 · [좌클릭] 주포/로켓 발사 · [우클릭] 광학 줌 · [Space] 동축/차체 기관총 · [1/2/3] 탄종 전환 · [R/T] 표적 락온${W.player.surfClass === 'APC' && !W.mpConquestIsNaval ? ' · [G] 보병분대 하차(MANPADS/대전차반)' : ''}${W.player.surfClass === 'MLRS' ? ' · [M] 전술맵 클릭으로 정밀유도탄(PGM) 좌표 지정' : ''}
+              <b>조작 요약:</b> [W/S] 전·후진 · [A/D] 선회 · [마우스] 포탑 조준 · [좌클릭] 주포/로켓 발사 · [우클릭] 광학 줌 · [Space] 동축/차체 기관총 · [1/2/3] 탄종 전환 · [R/T] 표적 락온${sCls === 'APC' && !W.mpConquestIsNaval ? ' · [G] 보병분대 하차(MANPADS/대전차반)' : ''}${sCls === 'MLRS' ? ' · [M] 전술맵 클릭으로 정밀유도탄(PGM) 좌표 지정' : ''}
             </div>
           </div>`;
       } else if (isConquest) {
@@ -1940,9 +1944,18 @@
         } else if (act === 'skipStrategy') {
           sendWs({ type: 'room:skip_strategy' });
         } else if (act === 'leaveRoom') {
+          const curW = typeof window.getActiveWorldRef === 'function' ? window.getActiveWorldRef() : null;
+          const wasInMatch = !!(MP_STATE.inMatch || (curW && curW.isMultiplayer));
+          if (typeof finishMvpCutscene === 'function') finishMvpCutscene(true);
           sendWs({ type: 'room:leave' });
           MP_STATE.room = null;
           MP_STATE.matchResult = null;
+          MP_STATE.inMatch = false;
+          MP_STATE.isAwacs = false;
+          MP_STATE.respawnOpen = false;
+          if (wasInMatch && typeof window.exitMultiplayerToHangar === 'function') {
+            window.exitMultiplayerToHangar();
+          }
           renderMpOverlay();
         } else if (act === 'returnLobby') {
           MP_STATE.matchResult = null;

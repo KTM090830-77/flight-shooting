@@ -2517,10 +2517,10 @@ const TUTORIAL_DEFS = {
   },
   sig_pixy_joust: {
     key: 'sig_pixy_joust',
-    title: 'ACE MANEUVER // TLS 스위핑 & 헤드온 크로스 (SOLO WING PIXY)',
+    title: 'ACE MANEUVER // TLS 스위핑 & 헤드온 크로스 (ADFX-02 MORGAN)',
     col: '#ff2255',
     steps: [
-      { text: 'SOLO WING PIXY가 진행 경로 앞→뒤로 ZOI-TLS 빔을 수평으로 쓸어 내리거나(1P), 후방 방어막 전개 후 정면 돌격(3P)을 시도합니다!', focus: 'SIG_ACE', dur: 4.8 },
+      { text: 'ADFX-02 MORGAN이 진행 경로 앞→뒤로 ZOI-TLS 빔을 수평으로 쓸어 내리거나(1P), 후방 방어막 전개 후 정면 돌격(3P)을 시도합니다!', focus: 'SIG_ACE', dur: 4.8 },
       { text: '파훼법: 1페이즈 빔 스위핑은 수평이 아닌 수직 급강하/급상승으로 회피하고, 3페이즈는 정면 교차 순간에만 사격하십시오.', focus: 'HUD_ALT_TAPE', dur: 5.0 },
     ],
   },

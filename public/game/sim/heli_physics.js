@@ -766,7 +766,7 @@ function getHeliRadarClutterFactor(W, target) {
       const uSide = u.side != null ? u.side : (u.friendly ? 0 : 1);
       if (uSide !== tgtSide) return false;
       const uKey = (u.ac && u.ac.key) || u.acKey || '';
-      const role = (typeof getAircraftRole === 'function' && uKey) ? getAircraftRole(uKey) : '';
+      const role = (typeof getAircraftRoleClass === 'function' && uKey) ? getAircraftRoleClass(uKey).id : '';
       if (role !== 'SEAD_EW') return false;
       return Math.hypot(u.pos[0] - target.pos[0], u.pos[2] - target.pos[2]) <= 25000;
     });
@@ -822,7 +822,7 @@ function getBuddyLaserBonusForPos(W, pos) {
 function triggerHeliTacticalAction(W, shiftKey) {
   const P = W && W.player;
   if (!P || !P.alive || !P.ac || !P.ac.isHeli) return false;
-  const role = (typeof getAircraftRole === 'function') ? getAircraftRole(P.ac.key) : '';
+  const role = (typeof getAircraftRoleClass === 'function' && P.ac && P.ac.key) ? getAircraftRoleClass(P.ac.key).id : '';
   const agl = P.pos[1] - ((typeof terrainH === 'function') ? terrainH(P.pos[0], P.pos[2]) : 0);
   const spd = V.len(P.vel || ZERO);
   const cq = W.mpMatch && W.mpMatch.conquest;

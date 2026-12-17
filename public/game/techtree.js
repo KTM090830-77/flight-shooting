@@ -974,8 +974,8 @@
     const rwrSpec = (typeof getAircraftRwrSpec === 'function')
       ? getAircraftRwrSpec(node.key)
       : { type: 'DIGITAL', model: 'DIGITAL RWR' };
-    const rwrColor = rwrSpec.type === 'DIGITAL' ? '#7ad8ff' : rwrSpec.type === 'WEST_ANALOG' ? '#9be88a' : '#f2b84b';
-    const rwrTag = rwrSpec.type === 'DIGITAL' ? '디지털' : rwrSpec.type === 'WEST_ANALOG' ? '서방 구형 CRT (±15°·미식별)' : (rwrSpec.permanentAnalog ? '구형 아날로그 고정' : '아날로그 (마스터리 개량 가능)');
+    const rwrColor = (rwrSpec.type === 'NONE' || rwrSpec.noRwr) ? '#f28b78' : rwrSpec.type === 'DIGITAL' ? '#7ad8ff' : rwrSpec.type === 'WEST_ANALOG' ? '#9be88a' : '#f2b84b';
+    const rwrTag = (rwrSpec.type === 'NONE' || rwrSpec.noRwr) ? '미탑재' : rwrSpec.type === 'DIGITAL' ? '디지털' : rwrSpec.type === 'WEST_ANALOG' ? '서방 구형 CRT (±15°·미식별)' : (rwrSpec.permanentAnalog ? '구형 아날로그 고정' : '아날로그 (마스터리 개량 가능)');
     const roleCls = (typeof getAircraftRoleClass === 'function')
       ? getAircraftRoleClass(node.key)
       : { label: '다목적기', col: '#7ad8ff' };

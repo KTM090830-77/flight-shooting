@@ -366,6 +366,8 @@
       MP_STATE.connecting = false;
       MP_STATE.errorText = '';
       if (isReconnect && MP_STATE.peerId && MP_STATE.sessionToken && MP_STATE.room) {
+        MP_STATE._resumePending = true;
+        MP_STATE._freshHello = null;
         sendWs({
           type: 'session:resume',
           peerId: MP_STATE.peerId,
@@ -403,6 +405,7 @@
     });
 
     ws.addEventListener('close', () => {
+      if (MP_STATE.ws && MP_STATE.ws !== ws) return;
       const wasInMatch = MP_STATE.inMatch;
       MP_STATE.connected = false;
       MP_STATE.connecting = false;
@@ -1203,6 +1206,31 @@
     P.wsel = 0;
   }
 
+  function applyMpPresetLimit(W, P) {
+    if (!W || !P || !P.st) return;
+    if (W.mpRules && W.mpRules.presetLimit === 'WVR') {
+      // WVR 프리셋 제한: 장거리 BVR/순항/대함 무장 제거 -> 기총·단거리 IR 중심 근접전
+      P.st.aim120 = 0;
+      P.st.aim7 = 0;
+      P.st.kh69 = 0;
+      P.st.kh47 = 0;
+      P.st.ashm = 0;
+      if (P.variantAmmo && typeof P.variantAmmo === 'object') {
+        for (const slotKey of Object.keys(P.variantAmmo)) {
+          const entry = P.variantAmmo[slotKey];
+          if (!entry || typeof entry !== 'object') continue;
+          if (slotKey === '2' || slotKey === '3' || slotKey === '7' || slotKey === '8' || slotKey === '9') {
+            for (const vk of Object.keys(entry)) entry[vk] = 0;
+          } else {
+            for (const vk of Object.keys(entry)) {
+              if (/^(ARH|BVR|KH69|KH47|ASHM):/i.test(vk)) entry[vk] = 0;
+            }
+          }
+        }
+      }
+    }
+  }
+
   function launchMultiplayerWorld(startMsg) {
     if (typeof newWorld !== 'function' || typeof window.enterMultiplayerFlight !== 'function') {
       showToast('비행 엔진 초기화 준비가 완료되지 않았습니다.', true);
@@ -1248,11 +1276,9 @@
     const testNoFire = rules.testNoEnemyFire !== false;
     w.mpBotTestNoFire = testNoFire;
     w.testNoEnemyFire = testNoFire; // 테스트 모드: 적 AI 미사일/무장 발사 억제
-    if (rules.presetLimit === 'WVR' && w.player && w.player.st) {
-      // WVR 프리셋 제한: 장거리 BVR/순항/폭탄 제거 -> 기총·단거리 IR 중심 근접전
-      w.player.st.aim120 = 0; w.player.st.aim7 = 0; w.player.st.kh69 = 0; w.player.st.kh47 = 0; w.player.st.ashm = 0;
-    }
     w.mpRules = Object.assign({}, rules);
+    MP_STATE._curMatchId = `${startMsg.roomId || ''}_${startMsg.seed || Date.now()}`;
+    applyMpPresetLimit(w, w.player);
     w.mpMatch = startMsg.match || null;
     w.mpConquest = conquestMeta;
     w.mpConquestMapId = conquestMeta ? conquestMeta.mapId : null;
@@ -1286,6 +1312,7 @@
     w.mpRunwayRearmT = 0;
     w.mpRunwayRearmDone = false;
     // 공방전 AWACS 지휘관 상태(기종 E-737/A-100/KJ-2000 선택 · 원거리 관전 궤도 -> DL 강화 시 직접 전장 진입)
+    MP_STATE.isAwacs = (rules.mode === 'CAPITAL_CONQUEST') && !!(me.isAwacs || MP_STATE.isAwacs);
     w.mpIsAwacs = !!MP_STATE.isAwacs;
     w.mpAwacsType = MP_STATE.awacsType || ((w.mpTeam === 'RED') ? 'a100' : 'e737');
     w.mpAwacsCd = { hvt: 0, resupply: 0, dlBoost: 0 };
@@ -1586,8 +1613,8 @@
         const sqId = `${myTeamCode}_SQ_${sqIdx + 1}`;
         // AI 편대장: 최고 세대 공중우세기 우선
         const sorted = chunk.slice().sort((a, b) => {
-          const rA = (typeof getAircraftRole === 'function' && a.ac) ? (getAircraftRole(a.ac.key) === 'FIGHTER' ? 1 : 0) : 0;
-          const rB = (typeof getAircraftRole === 'function' && b.ac) ? (getAircraftRole(b.ac.key) === 'FIGHTER' ? 1 : 0) : 0;
+          const rA = (a.ac && getRoleMetaForAc(a.ac.key) === 'FIGHTER') ? 1 : 0;
+          const rB = (b.ac && getRoleMetaForAc(b.ac.key) === 'FIGHTER') ? 1 : 0;
           if (rA !== rB) return rB - rA;
           const gA = (typeof getAircraftGenNum === 'function' && a.ac) ? getAircraftGenNum(a.ac.key) : 4;
           const gB = (typeof getAircraftGenNum === 'function' && b.ac) ? getAircraftGenNum(b.ac.key) : 4;
@@ -1600,16 +1627,17 @@
             id: `AI_${myTeamCode}_${wm.botSlot != null ? wm.botSlot : (i + mi)}`,
             callsign: wm.callsign || `${myTeamCode}-AI-${i + mi + 1}`,
             aircraft: (wm.ac && wm.ac.key) || 'f16',
-            role: (typeof getAircraftRole === 'function' && wm.ac) ? getAircraftRole(wm.ac.key) : 'MULTIROLE',
+            role: wm.ac ? getRoleMetaForAc(wm.ac.key) : 'MULTIROLE',
             isAi: true,
             botSlot: wm.botSlot != null ? wm.botSlot : (i + mi),
           };
         });
+        const ldrMember = (ldr && members.find((m) => (ldr.botSlot != null && m.botSlot === ldr.botSlot) || m.callsign === ldr.callsign)) || members[0];
         built.push({
           id: sqId,
           name: `${sqNames[sqIdx] || ('SQ-' + (sqIdx + 1))} 편대 (AI)`,
           team: myTeamCode,
-          leaderId: members[0] ? members[0].id : null,
+          leaderId: ldrMember ? ldrMember.id : null,
           leaderCallsign: (ldr && ldr.callsign) || `${myTeamCode}-AI-1`,
           leaderIsAi: true,
           members,
@@ -1656,11 +1684,23 @@
     if (!msg || !msg.type) return;
     switch (msg.type) {
       case 'hello:ack':
-        MP_STATE.peerId = msg.peerId;
-        MP_STATE.sessionToken = msg.sessionToken;
         if (Array.isArray(msg.localIps) && msg.localIps.length) {
           MP_STATE.localIps = msg.localIps;
         }
+        if (MP_STATE._resumePending) {
+          MP_STATE._freshHello = msg;
+          break;
+        }
+        MP_STATE.peerId = msg.peerId;
+        MP_STATE.sessionToken = msg.sessionToken;
+        renderMpOverlay();
+        break;
+
+      case 'session:resumed':
+        MP_STATE._resumePending = false;
+        MP_STATE._freshHello = null;
+        if (msg.peerId) MP_STATE.peerId = msg.peerId;
+        showToast('서버에 재접속하여 전투를 재개했습니다.', false);
         renderMpOverlay();
         break;
 
@@ -1671,6 +1711,27 @@
         break;
 
       case 'error':
+        if (msg.code === 'RESUME_FAILED') {
+          MP_STATE._resumePending = false;
+          if (MP_STATE._freshHello) {
+            MP_STATE.peerId = MP_STATE._freshHello.peerId;
+            MP_STATE.sessionToken = MP_STATE._freshHello.sessionToken;
+            MP_STATE._freshHello = null;
+          }
+          finishMvpCutscene(true);
+          const wasInMatch = !!(MP_STATE.inMatch || (getActiveWorld() && getActiveWorld().isMultiplayer));
+          MP_STATE.room = null;
+          MP_STATE.inMatch = false;
+          MP_STATE.isAwacs = false;
+          MP_STATE.matchResult = null;
+          MP_STATE.respawnOpen = false;
+          renderRespawnOverlay();
+          if (wasInMatch && typeof window.exitMultiplayerToHangar === 'function') {
+            window.exitMultiplayerToHangar();
+          }
+          sendWs({ type: 'room:list' });
+          renderMpOverlay();
+        }
         showToast(msg.message || msg.code || '오류가 발생했습니다.', true);
         break;
 
@@ -1679,13 +1740,22 @@
         renderMpOverlay();
         break;
 
-      case 'room:left':
+      case 'room:left': {
+        const wasInMatch = !!(MP_STATE.inMatch || (getActiveWorld() && getActiveWorld().isMultiplayer));
+        finishMvpCutscene(true);
         MP_STATE.room = null;
         MP_STATE.inMatch = false;
+        MP_STATE.isAwacs = false;
         MP_STATE.matchResult = null;
+        MP_STATE.respawnOpen = false;
+        renderRespawnOverlay();
+        if (wasInMatch && typeof window.exitMultiplayerToHangar === 'function') {
+          window.exitMultiplayerToHangar();
+        }
         sendWs({ type: 'room:list' });
         renderMpOverlay();
         break;
+      }
 
       case 'room:state':
         MP_STATE.room = msg;
@@ -1723,6 +1793,7 @@
           syncCapitalConquestDefenses(W, W.mpMatch.conquest);
         }
         const now = performance.now();
+        const seenRemoteIds = new Set();
         for (const p of (msg.peers || [])) {
           if (p.id === MP_STATE.peerId) {
             W.mpRespawnT = p.respawnT || 0;
@@ -1763,6 +1834,7 @@
             }
             continue;
           }
+          seenRemoteIds.add(p.id);
           MP_STATE.remoteSnapshots.set(p.id, {
             pos: p.pos,
             vel: p.vel,
@@ -1775,6 +1847,9 @@
             alive: !!p.alive,
             rg: p.rg || null,
             lockTargetId: p.lockTargetId || null,
+            ewMode: p.ewMode || 'ESM',
+            chaffSeq: p.chaffSeq || 0,
+            dfmCounter: p.dfmCounter || null,
             turretYaw: p.turretYaw != null ? p.turretYaw : null,
             turretPitch: p.turretPitch != null ? p.turretPitch : null,
             ammoIdx: p.ammoIdx || 0,
@@ -1799,6 +1874,7 @@
             rec.ent.asmActive = !!p.asmActive;
             rec.ent.asmGates = p.asmGates || 0;
             rec.ent.ewJamming = !!p.ewJamming;
+            rec.ent.ewMode = p.ewMode || 'ESM';
             rec.ent.ravenCoreDetached = !!p.ravenCoreDetached;
             rec.ent.dfmTargetId = p.dfmTargetId || null;
             if (p.branch === 'SURFACE') {
@@ -1813,6 +1889,24 @@
               rec.ent.callsign = `${p.callsign} [${AIRCRAFT[p.aircraft].name.split(' ')[0]}]`;
               rec.ent.name = rec.ent.callsign;
             }
+          }
+        }
+        if (W.mpPeers) {
+          for (const [oldPeerId, rec] of Array.from(W.mpPeers.entries())) {
+            if (seenRemoteIds.has(oldPeerId)) continue;
+            if (rec && rec.ent) {
+              rec.ent.alive = false;
+              if (W.player && W.player.radar && W.player.radar.tgt === rec.ent.id) {
+                W.player.radar.tgt = null;
+              }
+              const arr = rec.hostile ? W.escorts : W.wingmen;
+              if (Array.isArray(arr)) {
+                const idx = arr.indexOf(rec.ent);
+                if (idx >= 0) arr.splice(idx, 1);
+              }
+            }
+            W.mpPeers.delete(oldPeerId);
+            MP_STATE.remoteSnapshots.delete(oldPeerId);
           }
         }
         break;
@@ -2700,6 +2794,7 @@
             rebuilt.isCustomPylon = !!nextCustom;
             W.player = rebuilt;
             W.aircraft = nextAcKey;
+            applyMpPresetLimit(W, W.player);
           }
           if (W.mpMode === 'CAPITAL_CONQUEST' && nextAcKey === (W.mpBaseAircraft || MP_STATE.lockedBaseAc)) {
             MP_STATE.pendingRespawnCustomLoadout = nextCustom;
@@ -2727,6 +2822,7 @@
           P.hp = msg.hp || P.hpMax;
           P.subsys = null;
           if (typeof initSubsystems === 'function') initSubsystems(P);
+          if (typeof resetPlayerEngineState === 'function') resetPlayerEngineState(P);
           P.pos = (msg.pos || [0, 3000, 10000]).slice();
           P.f = V.norm(msg.fwd || [0, 0, -1]);
           P.r = V.norm(V.cross([0, 1, 0], P.f)) || [1, 0, 0];
@@ -2754,8 +2850,7 @@
             P.vel = (msg.vel || V.mul(P.f, 240)).slice();
             P.thr = 0.78;
           }
-          P.fuel = P.fuelMax || P.fuel;
-          if (P.st && P.stMax) Object.assign(P.st, P.stMax);
+          refillAllPlayerWeapons(W, P);
           if (W.mpIsAwacs) applyAwacsUnarmedConfig(P, W.mpAwacsType);
           W.mpRespawnT = 0;
           W.mpHoldRespawn = false;
@@ -2796,6 +2891,7 @@
 
       case 'match:over': {
         const W = getActiveWorld();
+        if (!MP_STATE.inMatch && (!W || !W.isMultiplayer)) break;
         if (W && W.isMultiplayer) {
           W.mpMatch = msg.match || W.mpMatch;
           W.over = 'MP_OVER';
@@ -2882,10 +2978,16 @@
             W.player._radarJamLevel = Math.min(1.0, Math.max(W.player._radarJamLevel || 0, strJ));
           }
         }
-        // PvP 채프/플레어 사출 동기화
-        if (snap.chaffSeq && snap.chaffSeq > (ent._lastChaffSeq || 0)) {
-          ent._lastChaffSeq = snap.chaffSeq;
-          if (typeof dropCM === 'function') dropCM(W, ent, 2);
+        // PvP 채프/플레어 사출 동기화 (최초 스냅샷은 기준점만 설정해 가짜 사출 방지)
+        if (typeof snap.chaffSeq === 'number') {
+          if (ent._lastChaffSeq == null) {
+            ent._lastChaffSeq = snap.chaffSeq;
+          } else if (snap.chaffSeq < ent._lastChaffSeq) {
+            ent._lastChaffSeq = snap.chaffSeq;
+          } else if (snap.chaffSeq > ent._lastChaffSeq) {
+            ent._lastChaffSeq = snap.chaffSeq;
+            if (typeof dropCM === 'function') dropCM(W, ent, 2);
+          }
         }
         // PvP DFM 카운터 연출 동기화
         if (snap.dfmCounter && snap.dfmCounter.seq > (ent._lastCounterSeq || 0)) {
@@ -3044,20 +3146,52 @@
       if (P.fuelMax) P.fuel = P.fuelMax;
       return;
     }
-    const baseL = (P.loadout) || (P.ac.loadouts && P.ac.loadouts[P.loadoutIdx || 0]) || (P.ac.loadouts && P.ac.loadouts[0]);
+    const missionId = (W && W.mission) || ((W && W.mpConquestIsNaval) ? 3 : 5);
+    const list = (typeof loadoutsOf === 'function') ? loadoutsOf(P.ac, missionId) : (P.ac.loadouts || []);
+    const li = clamp(P.loadoutIdx || 0, 0, Math.max(0, list.length - 1));
+    const baseL = P.customLoadout || P.loadout || (list && list[li]) || (list && list[0]);
     if (baseL && typeof loadoutStores === 'function') {
-      P.st = loadoutStores(P.ac, baseL);
+      const freshSt = loadoutStores(P.ac, baseL);
+      P.st = freshSt;
+      P.stMax = Object.assign({}, freshSt);
+      if (Array.isArray(baseL.bombArms)) {
+        P.bombArms = baseL.bombArms.slice().sort((a, b) => b - a);
+      }
+      const pm = baseL._pylonMeta || null;
+      if (pm) {
+        if (Array.isArray(pm.pylonItems)) P.pylonItems = pm.pylonItems.map((it) => Object.assign({}, it));
+        if (pm.variantAmmo) P.variantAmmo = JSON.parse(JSON.stringify(pm.variantAmmo));
+        const dtUnitFuel = typeof PYLON_DROP_TANK_FUEL_LB !== 'undefined' ? PYLON_DROP_TANK_FUEL_LB : 2000;
+        const dtCnt = pm.dropTankCount || 0;
+        P.dropTankCount = dtCnt;
+        P.hasDropTank = dtCnt > 0;
+        P.extFuelMax = pm.extFuelMax || (dtCnt * dtUnitFuel);
+        P.extFuel = P.extFuelMax;
+        P.jettisonDone = false;
+        if (typeof recalcPlayerPylonState === 'function') recalcPlayerPylonState(P);
+      } else if (P.hasDropTank && P.extFuelMax > 0) {
+        P.extFuel = P.extFuelMax;
+        P.jettisonDone = false;
+      }
     } else if (P.st) {
-      if (P.st.aim9 != null) P.st.aim9 = Math.max(P.st.aim9, 4);
-      if (P.st.aim120 != null) P.st.aim120 = Math.max(P.st.aim120, 4);
-      if (P.st.gun != null) P.st.gun = Math.max(P.st.gun, 500);
-      if (P.st.cm != null) P.st.cm = Math.max(P.st.cm, 30);
+      if (P.stMax) Object.assign(P.st, P.stMax);
+      else {
+        if (P.st.aim9 != null) P.st.aim9 = Math.max(P.st.aim9, 4);
+        if (P.st.aim120 != null) P.st.aim120 = Math.max(P.st.aim120, 4);
+        if (P.st.gun != null) P.st.gun = Math.max(P.st.gun, 500);
+        if (P.st.cm != null) P.st.cm = Math.max(P.st.cm, 30);
+      }
+      if (P.hasDropTank && P.extFuelMax > 0) P.extFuel = P.extFuelMax;
     }
+    if (typeof resetCcrpSeq === 'function') resetCcrpSeq(P);
     if (P.ac.fuelLb) {
       const capMul = (typeof getNationDoctrine === 'function') ? (getNationDoctrine(P.ac.key).fuelCapMul || 1) : 1;
       P.fuel = Math.round(P.ac.fuelLb * capMul);
+      P.fuelMax = P.fuel;
+    } else if (P.fuelMax) {
+      P.fuel = P.fuelMax;
     }
-    if (P.hasDropTank && P.extFuelMax > 0) P.extFuel = P.extFuelMax;
+    applyMpPresetLimit(W, P);
   }
 
   function stepMpTankerAndRunway(W, dt) {
@@ -3103,8 +3237,8 @@
               W.fx.push({ type: 'boom', pos: tk.pos.slice(), t: 2.2, big: true });
               W.fx.push({ type: 'boom', pos: P.pos.slice(), t: 1.8, big: true });
             }
-            P.hp = 0;
-            P.alive = false;
+            if (typeof killAc === 'function') killAc(W, P, '공중급유기 충돌 추락');
+            else { P.hp = 0; P.alive = false; }
             if (typeof call === 'function') call(W, '💥 공중급유기 충돌 — 양 기체 추락!', '#ff3a3a');
             if (typeof msg === 'function') msg(W, '공중급유기와 충돌하여 양 기체 모두 추락했습니다! (급유기 45초 후 재출격)', 4.5);
           } else if (dBoom < 118 && Math.abs(pSpd - tk.spd) < 75) {
@@ -3136,7 +3270,7 @@
       const agl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
       const spd = V.len(P.vel || ZERO);
       const isHeliP = !!(P.ac && P.ac.isHeli);
-      const myRole = (typeof getAircraftRole === 'function' && P.ac) ? getAircraftRole(P.ac.key) : '';
+      const myRole = P.ac ? getRoleMetaForAc(P.ac.key) : '';
       let rearmSource = null;
 
       // 1) 중앙 전진 활주로 (기존)
@@ -3209,9 +3343,11 @@
           if (W.mpRunwayRearmT >= 3.2) {
             W.mpRunwayRearmDone = true;
             refillAllPlayerWeapons(W, P);
-            P.hp = Math.round((P.ac.hp || 100) * ((doc && doc.hullMul) || 1));
+            P.hp = P.hpMax || Math.round((P.ac.hp || 100) * ((doc && doc.hullMul) || 1));
             if (typeof repairAllSubsystemsFull === 'function') repairAllSubsystemsFull(P);
             else if (typeof repairAirSubsystems === 'function') repairAirSubsystems(P);
+            if (typeof resetPlayerEngineState === 'function') resetPlayerEngineState(P);
+            sendWs({ type: 'player:field_repair', source: rearmSource });
             if (typeof call === 'function') call(W, `🛠 ${rearmSource} 재무장 · 재급유 완료!`, '#54f0a0');
             if (typeof msg === 'function') msg(W, `${rearmSource} 보급 완료! 전 무장·연료·기체 내구도가 100% 복구되었습니다.`, 3.8);
           }
@@ -3238,7 +3374,7 @@
       }
     } else if (ev.skill === 'RESUPPLY') {
       if (sameTeam && W.mpIsAwacs && typeof window.mpRecordTelemetryEvent === 'function') {
-        const allyCnt = 1 + (W.allies ? W.allies.filter((a) => a && a.alive).length : 0) + (W.mpPeers ? Array.from(W.mpPeers.values()).filter((r) => r && r.alive && !r.hostile).length : 0);
+        const allyCnt = 1 + (W.wingmen ? W.wingmen.filter((a) => a && a.alive).length : 0);
         window.mpRecordTelemetryEvent('awacsResupply', Math.max(8, allyCnt * 10));
       }
       if (sameTeam && P && P.alive) {
@@ -3267,6 +3403,11 @@
       if (sameTeam) {
         if (typeof call === 'function') call(W, '📉 아군 AWACS 전장 급강하 돌입! (PITCH -20° · 535kt · 초강력 ESM/DL)', '#38f2ff');
       } else {
+        if (aw.entRef && Array.isArray(W.escorts)) {
+          aw.entRef.alive = false;
+          const prevIdx = W.escorts.indexOf(aw.entRef);
+          if (prevIdx >= 0) W.escorts.splice(prevIdx, 1);
+        }
         const enemyAwacsEnt = mkAc('bomber', aw.pos.slice(), aw.vel.slice(), {
           side: 1, hp: 450, hpMax: 450, code: 'awacs', callsign: `${ev.team} AWACS [HVT]`,
           isAwacs: true, isMpBot: true, mpAwacsTeam: ev.team, mpHvtUntil: W.t + 78.0,
@@ -3380,6 +3521,7 @@
         if (aw.entRef) {
           if (!aw.entRef.alive) {
             aw.alive = false;
+            aw.shotDown = true;
             aw.deployed = false;
             aw.phase = 'STANDOFF';
             if (typeof call === 'function') call(W, `💥 ${side} AWACS [HVT] 격추! +500pt 보너스!`, '#ffeb3b');
@@ -3828,7 +3970,7 @@
 
   function getFriendlyBaseAaPos(W) {
     const myTeam = (W && W.mpTeam) || 'BLUE';
-    const cq = MP_STATE.room && MP_STATE.room.conquest;
+    const cq = (W && W.mpMatch && W.mpMatch.conquest) || (MP_STATE.room && MP_STATE.room.match && MP_STATE.room.match.conquest);
     const b = cq && cq.bases && cq.bases[myTeam];
     if (b && Array.isArray(b.pos)) {
       const th = (typeof terrainH === 'function') ? Math.max(0, terrainH(b.pos[0], b.pos[2])) : 0;
@@ -3842,7 +3984,7 @@
 
   function isEnemyAsmThreatActive(W) {
     const myTeam = (W && W.mpTeam) || 'BLUE';
-    const cq = MP_STATE.room && MP_STATE.room.conquest;
+    const cq = (W && W.mpMatch && W.mpMatch.conquest) || (MP_STATE.room && MP_STATE.room.match && MP_STATE.room.match.conquest);
     if (!cq) return false;
     if (cq.isNaval) {
       const aliveEsc = cq.aliveEscorts && cq.aliveEscorts[myTeam];
@@ -3949,19 +4091,12 @@
         }
       }
     }
-    // 2) 적 항공기 (AI 봇 + 적 유저)
+    // 2) 적 항공기 (AI 봇 + 적 유저 — 원격 적대 유저도 W.escorts에 포함)
     for (const e of (W.escorts || [])) {
       if (!e || !e.alive) continue;
       if (e.mpBotTeam && e.mpBotTeam === W.mpTeam) continue;
       const d = V.dist(pos, e.pos);
       if (d <= maxRange) out.push({ ent: e, d, isMsl: false, isGuidedBomb: false, isNukeBomb: false, isKinzhal: false, noSamLock: false });
-    }
-    if (W.mpPeers) {
-      for (const r of W.mpPeers.values()) {
-        if (!r || !r.alive || !r.hostile) continue;
-        const d = V.dist(pos, r.pos);
-        if (d <= maxRange) out.push({ ent: r, d, isMsl: false, isGuidedBomb: false, isNukeBomb: false, isKinzhal: false, noSamLock: false });
-      }
     }
     out.sort((a, b) => {
       if (a.isNukeBomb !== b.isNukeBomb) return a.isNukeBomb ? -1 : 1;
@@ -4319,7 +4454,7 @@
         }
         const st = W._aiAwacsState[tm];
         const awEnt = W.mpAwacs && W.mpAwacs[tm];
-        const awAlive = !awEnt || awEnt.alive !== false;
+        const awAlive = !(awEnt && awEnt.shotDown);
         if (st.wasAlive && !awAlive) st.deaths++;
         st.wasAlive = awAlive;
         if (!awAlive) continue;
@@ -4355,7 +4490,7 @@
 
         if (st.hvtCd <= 0) {
           st.hvtCd = 52;
-          const enemies = tm === (W.mpTeam || 'BLUE') ? (W.escorts || []) : (W.allies || []);
+          const enemies = tm === (W.mpTeam || 'BLUE') ? (W.escorts || []) : (W.wingmen || []);
           const pick = enemies.find((e) => e && e.alive);
           if (pick) {
             const payload = { type: 'awacs:skill', skill: 'HVT', team: tm, targetId: pick.peerId || pick.id, targetName: pick.callsign || pick.code || 'HOSTILE' };
@@ -4390,7 +4525,7 @@
       const seen = new Set();
       const collectPool = (pool, fallbackTeam) => {
         for (const e of (pool || [])) {
-          if (!e || e.isRemotePeer) continue;
+          if (!e || e.isRemotePlayer || e.isAwacs) continue;
           const bid = String(e.mpBotId || e.id || '');
           if (!bid || seen.has(bid)) continue;
           seen.add(bid);
@@ -4416,7 +4551,7 @@
       };
       const myT = W.mpTeam || 'BLUE';
       const oppT = myT === 'BLUE' ? 'RED' : 'BLUE';
-      collectPool(W.allies, myT);
+      collectPool(W.wingmen, myT);
       collectPool(W.escorts, oppT);
 
       if (W.mpMode === 'CAPITAL_CONQUEST' && W._aiAwacsState) {
@@ -4591,18 +4726,13 @@
         tel.shotsHit = Math.max(tel.shotsHit, sumObj(ht));
       }
 
-      // AWACS 저고도 급강하 ESM 실질 아군 지원 시간 누적
+      // AWACS 저고도 급강하 ESM 실질 아군 지원 시간 누적 (원격 아군 + 아군 AI 모두 W.wingmen에 포함)
       if (W.mpIsAwacs && W.mpAwacs) {
         const myAw = W.mpAwacs[W.mpTeam || 'BLUE'];
         if (myAw && myAw.deployed && myAw.alive) {
           const awPos = myAw.pos || P.pos;
-          for (const al of (W.allies || [])) {
+          for (const al of (W.wingmen || [])) {
             if (al && al.alive && V.dist(awPos, al.pos) <= 55000) tel.awacsEsmSec += dt;
-          }
-          if (W.mpPeers) {
-            for (const r of W.mpPeers.values()) {
-              if (r && r.alive && !r.hostile && V.dist(awPos, r.pos) <= 55000) tel.awacsEsmSec += dt;
-            }
           }
         }
       }
@@ -4614,7 +4744,7 @@
       tel._prevHp = P.hp;
 
       // 컨퀘스트 레이더 사이트 점령 시간 누적
-      const cq = MP_STATE.room && MP_STATE.room.conquest;
+      const cq = (W && W.mpMatch && W.mpMatch.conquest) || (MP_STATE.room && MP_STATE.room.match && MP_STATE.room.match.conquest);
       if (cq && !cq.isNaval && cq.radarSite && Array.isArray(cq.radarSite.pos)) {
         const rs = cq.radarSite;
         const dRs = Math.hypot(P.pos[0] - rs.pos[0], P.pos[2] - rs.pos[2]);
@@ -4633,16 +4763,8 @@
           if (e.mpBotTeam && e.mpBotTeam === W.mpTeam) continue;
           if (V.dist(P.pos, e.pos) <= jamR) tel.ewEnemySec += dt * enemyMul;
         }
-        if (W.mpPeers) {
-          for (const r of W.mpPeers.values()) {
-            if (!r || !r.alive) continue;
-            if (V.dist(P.pos, r.pos) > jamR) continue;
-            if (r.hostile) tel.ewEnemySec += dt * enemyMul;
-            else if (!isSpot) tel.ewFriendlySec += dt; // 광역 재밍 시 아군 재밍 페널티 차감
-          }
-        }
         if (!isSpot) {
-          for (const al of (W.allies || [])) {
+          for (const al of (W.wingmen || [])) {
             if (al && al.alive && V.dist(P.pos, al.pos) <= jamR) tel.ewFriendlySec += dt;
           }
         }

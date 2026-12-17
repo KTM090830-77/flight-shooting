@@ -2127,13 +2127,13 @@ function drawBossStatusBar(ctx, W) {
     const boss = W.escorts.find((e) => e.alive && e.isAdfx02);
     if (!boss) return 72;
     const hpFrac = clamp(boss.hp / (boss.hpMax || 480), 0, 1);
-    const pName = boss.adfxPhase === 1 ? 'PHASE 1: ZOI-TLS LASER' : boss.adfxPhase === 2 ? 'PHASE 2: MPBM ROCKET BURST' : 'PHASE 3: IEPWS [HEAD-ON ONLY]';
+    const pName = boss.adfxPhase === 1 ? 'PHASE 1: ZOI-TLS LASER' : boss.adfxPhase === 2 ? 'PHASE 2: MPBM ROCKET BURST' : 'PHASE 3: ECM POD [HEAD-ON ONLY]';
     const bCol = boss.adfxPhase === 1 ? '#ff3a5a' : boss.adfxPhase === 2 ? '#ff9a3c' : '#55d8ff';
     const v2Sec = Math.max(0, Math.ceil(W.v2Timer || 0));
     const v2Str = `${Math.floor(v2Sec / 60)}:${String(v2Sec % 60).padStart(2, '0')}`;
     drawChamferBox(ctx, cx - bw / 2, by, bw, bh + 10, 'rgba(18, 12, 16, 0.88)', bCol, 7, 1.8);
-    txtFit(ctx, `★ SOLO WING 'PIXY' [ADFX-02] — ${pName}`, cx - bw / 2 + 12, by + 14, bw - 175, bCol, 'left', 11, 8.5);
-    txt(ctx, `HP ${Math.ceil(boss.hp)}/${boss.hpMax}  |  V2 T-${v2Str}`, cx + bw / 2 - 12, by + 14, v2Sec <= 60 ? '#ff3a3a' : '#fff', 'right', 11);
+    txtFit(ctx, `★ ADFX-02 MORGAN — ${pName}`, cx - bw / 2 + 12, by + 14, bw - 175, bCol, 'left', 11, 8.5);
+    txt(ctx, `HP ${Math.ceil(boss.hp)}/${boss.hpMax}  |  V4 T-${v2Str}`, cx + bw / 2 - 12, by + 14, v2Sec <= 60 ? '#ff3a3a' : '#fff', 'right', 11);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx - bw / 2 + 12, by + 20, bw - 24, 8);
     ctx.fillStyle = bCol; ctx.fillRect(cx - bw / 2 + 12, by + 20, (bw - 24) * hpFrac, 8);
     drawnH = bh + 10;
@@ -2378,14 +2378,14 @@ function drawTopTacticalHeader(ctx, W, P) {
     const boss = W.escorts.find((e) => e.alive && e.isAdfx02);
     const v2Sec = Math.max(0, Math.ceil(W.v2Timer || 0));
     const v2Str = `${Math.floor(v2Sec / 60)}:${String(v2Sec % 60).padStart(2, '0')}`;
-    mTitle = `SP6 // AVALON DAM DUEL — V2 RE-ENTRY T-${v2Str}`;
+    mTitle = `FINAL MISSION // ADFX-02 DUEL — V4 DETONATION T-${v2Str}`;
     accent = v2Sec <= 60 ? '#ff3a3a' : '#ffd24a';
     if (boss) {
       const dKm = (V.dist(boss.pos, P.pos) / 1000).toFixed(1);
-      const pDesc = boss.adfxPhase === 1 ? '1페이즈 [휘두르는 TLS 레이저 회피]' : boss.adfxPhase === 2 ? '2페이즈 [무유도 MPBM 340m 화염폭풍 회피]' : '3페이즈 [후방 락온 봉인 · 정면 헤드온 결투!]';
-      line1 = `타겟: SOLO WING PIXY (${dKm}km)  ·  ${pDesc}  ·  관제: AWACS 이글 아이`;
+      const pDesc = boss.adfxPhase === 1 ? '1페이즈 [휘두르는 TLS 레이저 회피]' : boss.adfxPhase === 2 ? '2페이즈 [무유도 MPBM 340m 화염폭풍 회피]' : '3페이즈 [ECM 포드: 후방 미사일 유도 이탈 · 정면 헤드온 결투!]';
+      line1 = `타겟: ADFX-02 MORGAN (${dKm}km)  ·  ${pDesc}  ·  관제: AWACS 이글 아이`;
     } else {
-      line1 = 'ADFX-02 격추 및 V2 데이터링크 차단 완료!';
+      line1 = 'ADFX-02 격추 및 V4 원격 관제 차단 완료!';
     }
   } else if (W.mission === 12) {
     const sh = W.stonehenge;
@@ -2397,7 +2397,7 @@ function drawTopTacticalHeader(ctx, W, P) {
     const aqAlive = W.escorts.filter((e) => e.alive && e.isAquila);
     if (aqAlive.length > 0) {
       const minAqD = Math.min(...aqAlive.map((e) => Math.hypot(e.pos[0] - MISSION12.centerPos[0], e.pos[2] - MISSION12.centerPos[2]) / 1000)).toFixed(1);
-      line1 = `스택 ${sh ? sh.stackCount : 0}/7  ·  아퀼라 편대(Su-35S x${aqAlive.length}) 중심거리 ${minAqD}km ${W.aquilaEntered30km ? '[30KM 내 진입: 1기 격추 시 클리어!]' : '[30km 진입 전 7스택 달성!]'}`;
+      line1 = `스택 ${sh ? sh.stackCount : 0}/7  ·  인섹트 편대(Su-35S급 x${aqAlive.length}) 중심거리 ${minAqD}km  ·  편대 격추 후 포탑에 집중하라`;
     } else {
       line1 = `스택 ${sh ? sh.stackCount : 0}/7 (완파 ${sh ? sh.destroyedCount : 0})  ·  중심거리 ${distKm}km  ·  ${!W.shZoneOpened ? '고도 ' + agl + 'm / 제한 600m' : '고도제한 해제'}`;
     }
@@ -4006,7 +4006,7 @@ function drawHud(ctx, W, view) {
   // 회전익(헬리콥터) 전용 HUD: 콜렉티브/RPM 게이지 · 호버 드리프트 벡터 · IGE/ETL/VRS/클러터 배지 · [X] 전술 액션 프롬프트
   if (P && P.alive && P.ac && P.ac.isHeli) {
     ctx.save();
-    const roleH = (typeof getAircraftRole === 'function') ? getAircraftRole(P.ac.key) : '';
+    const roleH = (typeof getAircraftRoleClass === 'function' && P.ac && P.ac.key) ? getAircraftRoleClass(P.ac.key).id : '';
     const collPct = Math.round(clamp(P.heliCollective != null ? P.heliCollective : (P.thr || 0), 0, 1) * 100);
     const rpmPct = Math.round(clamp(P.heliRotorRpm != null ? P.heliRotorRpm : 1, 0, 1.05) * 100);
     const hv = P.heliHoverVel || { fwd: 0, side: 0, vert: 0 };
@@ -5006,11 +5006,14 @@ function drawRwrWestAnalog(ctx, W, rwrSpec) {
 
 function drawRwr(ctx, W) {
   const pac = W && W.player && W.player.ac;
+  const rwrSpec = (pac && typeof getAircraftRwrSpec === 'function') ? getAircraftRwrSpec(pac) : null;
+  if (rwrSpec && (rwrSpec.type === 'NONE' || rwrSpec.noRwr)) {
+    return;
+  }
   if (pac && typeof isSpo15Active === 'function' && isSpo15Active(pac)) {
     drawRwrSpo15(ctx, W);
     return;
   }
-  const rwrSpec = (pac && typeof getAircraftRwrSpec === 'function') ? getAircraftRwrSpec(pac) : null;
   if (rwrSpec && rwrSpec.type === 'WEST_ANALOG') {
     drawRwrWestAnalog(ctx, W, rwrSpec);
     return;
@@ -5404,15 +5407,18 @@ function drawPauseMenu(ctx, W, view) {
   const audH = 164;
   drawChamferBox(ctx, px, cy, pw, audH, 'rgba(5, 14, 14, 0.90)', 'rgba(90, 200, 145, 0.40)', 8, 1.3);
   const curAc = W && W.player && W.player.ac;
-  const pauseSpo15 = !!(curAc && typeof isSpo15Active === 'function' && isSpo15Active(curAc));
-  const pauseL150 = !!(curAc && typeof isRussianDigitalRwr === 'function' && isRussianDigitalRwr(curAc));
+  const pauseNoRwr = !!(curAc && typeof hasAircraftRwr === 'function' && !hasAircraftRwr(curAc));
+  const pauseSpo15 = !!(!pauseNoRwr && curAc && typeof isSpo15Active === 'function' && isSpo15Active(curAc));
+  const pauseL150 = !!(!pauseNoRwr && curAc && typeof isRussianDigitalRwr === 'function' && isRussianDigitalRwr(curAc));
   const pauseIsRu = !!(curAc && typeof isRuAc === 'function' && isRuAc(curAc.key));
-  const rwrTitle = pauseSpo15
-    ? '■ 오디오 설정 · SPO-15LM / Rita'
-    : pauseL150
-      ? '■ 오디오 설정 · L-150 / Rita'
-      : '■ 오디오 설정 · AN/ALR-67 / Betty';
-  txtFit(ctx, rwrTitle, px + 14, cy + 20, nowPlaying ? Math.floor(pw * 0.48) : pw - 28, pauseSpo15 ? '#ffd24a' : '#5cf', 'left', 12, 9);
+  const rwrTitle = pauseNoRwr
+    ? '■ 오디오 설정 · RWR 미탑재 (클래식 기체)'
+    : pauseSpo15
+      ? '■ 오디오 설정 · SPO-15LM / Rita'
+      : pauseL150
+        ? '■ 오디오 설정 · L-150 / Rita'
+        : '■ 오디오 설정 · AN/ALR-67 / Betty';
+  txtFit(ctx, rwrTitle, px + 14, cy + 20, nowPlaying ? Math.floor(pw * 0.48) : pw - 28, pauseNoRwr ? '#f86' : pauseSpo15 ? '#ffd24a' : '#5cf', 'left', 12, 9);
   if (nowPlaying) {
     txtFit(ctx, `♪ ${nowPlaying.title}`, px + pw - 14, cy + 20, Math.floor(pw * 0.46), '#ffd24a', 'right', 11, 8.5);
   }

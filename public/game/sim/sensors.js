@@ -1003,7 +1003,7 @@ function pressR(W) {
   if (isIepwsActiveOn(tr.e) && !tr.tws) {
     tr.iepwsLockProg = (tr.iepwsLockProg || 0) + 1;
     if (tr.iepwsLockProg < 2) {
-      msg(W, 'IEPWS 정면 재밍 간섭 중 — 락온에 시간이 더 걸립니다 (R키를 한 번 더 눌러 정면 락온 확정)', 2.0);
+      msg(W, 'ECM 재밍 간섭 중 — 락온에 시간이 더 걸립니다 (R키를 한 번 더 눌러 락온 확정)', 2.0);
       return;
     }
   }
@@ -1883,11 +1883,15 @@ function updateSeeker(W, P) {
 }
 
 function stepRwr(W, P, dt) {
+  const rwrSpec = (typeof getAircraftRwrSpec === 'function') ? getAircraftRwrSpec(P.ac) : { type: 'DIGITAL' };
+  if (rwrSpec && (rwrSpec.type === 'NONE' || rwrSpec.noRwr)) {
+    W.rwr = [];
+    return;
+  }
   W.rwrT -= dt; if (W.rwrT > 0) return; W.rwrT += 0.4;
   const out = [];
   // 롤/피치에 영향받지 않도록 기수 방향(수평 투영)을 기준으로 방위 계산
   const hf = V.norm([P.f[0], 0, P.f[2]]), hr = [hf[2], 0, -hf[0]];
-  const rwrSpec = (typeof getAircraftRwrSpec === 'function') ? getAircraftRwrSpec(P.ac) : { type: 'DIGITAL' };
   const isWestAnalog = rwrSpec && rwrSpec.type === 'WEST_ANALOG';
   const coarseRad = isWestAnalog ? ((rwrSpec.coarseAzDeg || 15) * D2R) : 0;
   const effRwrDeg = (typeof isL150Upgraded === 'function' && isL150Upgraded(P.ac)) ? (P.ac.rwrDeg * 0.65) : P.ac.rwrDeg;

@@ -2451,7 +2451,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       const bPilots = [];
       const rPilots = [];
       for (const p of room.players.values()) {
-        if (!p.alive || !p.pos) continue;
+        if (!p.alive || !p.pos || !p.connected) continue;
         const dx = p.pos[0] - z.pos[0];
         const dz = p.pos[2] - z.pos[2];
         const alt = p.pos[1];
@@ -2954,7 +2954,7 @@ function createMultiplayerEngine(engineOpts = {}) {
     const bPilots = [];
     const rPilots = [];
     for (const p of room.players.values()) {
-      if (!p.alive || !p.pos) continue;
+      if (!p.alive || !p.pos || !p.connected) continue;
       const dx = p.pos[0] - rs.pos[0];
       const dz = p.pos[2] - rs.pos[2];
       const alt = p.pos[1];
@@ -3069,10 +3069,8 @@ function createMultiplayerEngine(engineOpts = {}) {
           p.gen = resolveAircraftGen(NUKE_KEY, 5.0);
           p.hpMax = clamp(p.pendingHpMax || 180, 120, 450);
           p.nukeReady = false;
-      p.nukeDropped = false;
-      p.lindwurmSortieBaseDmg = 0;
-      p.badges = {};
-      p.telemetry = null;
+          p.nukeDropped = false;
+          p.lindwurmSortieBaseDmg = 0;
           p.a2aStreak = 0;
           p.bypassGenBalance = true;
           respawnedAsSpecial = true;
@@ -3238,8 +3236,15 @@ function createMultiplayerEngine(engineOpts = {}) {
     const doQuarterSec = tickAcc >= 0.249;
     if (doQuarterSec) tickAcc = 0;
 
-    for (const [roomId, room] of rooms.entries()) {
-      if (room.players.size === 0) {
+    const nowTickMs = Date.now();
+    for (const [roomId, room] of Array.from(rooms.entries())) {
+      for (const p of Array.from(room.players.values())) {
+        if (!p.connected && (room.status !== 'PLAYING' || nowTickMs - (p.disconnectedAt || 0) > 90000)) {
+          leaveCurrentRoom(p, false);
+          socketsByPeer.delete(p.id);
+        }
+      }
+      if (!rooms.has(roomId) || room.players.size === 0) {
         rooms.delete(roomId);
         continue;
       }
@@ -3329,15 +3334,86 @@ function createMultiplayerEngine(engineOpts = {}) {
     }
   }, 50);
 
+  function dropAwacsState(room, peer) {
+    if (!peer) return;
+    peer.isAwacs = false;
+    if (!room) return;
+    for (const tm of ['BLUE', 'RED']) {
+      const cands = room.awacsCandidates && room.awacsCandidates[tm];
+      if (Array.isArray(cands)) {
+        const idx = cands.indexOf(peer.id);
+        if (idx >= 0) cands.splice(idx, 1);
+      }
+      const votes = room.awacsVotes && room.awacsVotes[tm];
+      if (votes) {
+        delete votes[peer.id];
+        for (const [voterId, votedCand] of Object.entries(votes)) {
+          if (votedCand === peer.id) delete votes[voterId];
+        }
+      }
+      if (room.awacsCommander && room.awacsCommander[tm] === peer.id) {
+        room.awacsCommander[tm] = null;
+        if (Array.isArray(cands) && cands.length === 1) {
+          room.awacsCommander[tm] = cands[0];
+        }
+        for (const pl of room.players.values()) {
+          if (pl.team === tm) pl.isAwacs = (pl.id === room.awacsCommander[tm]);
+        }
+      }
+    }
+  }
+
+  function isNearOwnRearmPoint(c, peer) {
+    if (!c || !peer || !Array.isArray(peer.pos)) return false;
+    const team = peer.team === 'RED' ? 'RED' : 'BLUE';
+    const px = Number(peer.pos[0]), py = Number(peer.pos[1]), pz = Number(peer.pos[2]);
+    if (!Number.isFinite(px) || !Number.isFinite(py) || !Number.isFinite(pz)) return false;
+    if (c.isNaval) {
+      const base = c.bases && c.bases[team];
+      if (base && Array.isArray(base.pos)) {
+        const dx = px - base.pos[0], dz = pz - base.pos[2];
+        if (dx * dx + dz * dz <= 3200 * 3200 && py <= 650) return true;
+      }
+    } else {
+      const rw = c.runways && c.runways[team];
+      if (rw && rw.enabled && !(rw.disabledT > 0) && Array.isArray(rw.pos)) {
+        const halfL = (rw.halfL || 1100) + 450;
+        const dx = Math.abs(px - rw.pos[0]), dz = Math.abs(pz - rw.pos[2]);
+        if (dx <= 600 && dz <= halfL && py <= 350) return true;
+      }
+      if (rw && rw.enabled && Array.isArray(rw.helipadPos)) {
+        const dx = px - rw.helipadPos[0], dz = pz - rw.helipadPos[2];
+        if (dx * dx + dz * dz <= 500 * 500 && py <= 260) return true;
+      }
+      const rs = c.radarSite;
+      if (rs && rs.enabled && rs.owner === team && Array.isArray(rs.groundPos)) {
+        const dx = px - rs.groundPos[0], dz = pz - rs.groundPos[2];
+        if (dx * dx + dz * dz <= 1800 * 1800 && py <= 350) return true;
+      }
+      if (Array.isArray(c.fieldSupplies)) {
+        const now = Date.now();
+        for (const fs of c.fieldSupplies) {
+          if (!fs || fs.team !== team || (fs.expiresAt && fs.expiresAt <= now) || !Array.isArray(fs.pos)) continue;
+          const r = (fs.radius || 320) + 180;
+          const dx = px - fs.pos[0], dz = pz - fs.pos[2];
+          if (dx * dx + dz * dz <= r * r && py <= 260) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function leaveCurrentRoom(peer, keepForReconnect = false) {
     if (!peer || !peer.roomId) return;
     const room = rooms.get(peer.roomId);
     if (!room) {
       peer.roomId = null;
+      peer.isAwacs = false;
       return;
     }
     if (keepForReconnect && room.status === 'PLAYING') {
       peer.connected = false;
+      peer.disconnectedAt = Date.now();
       peer.ws = null;
       releaseEmergencySlotsForPeer(room, peer.id);
       if (room.hostId === peer.id) {
@@ -3348,6 +3424,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       return;
     }
     releaseEmergencySlotsForPeer(room, peer.id);
+    dropAwacsState(room, peer);
     room.players.delete(peer.id);
     peer.roomId = null;
     if (room.players.size === 0) {
@@ -3453,6 +3530,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             socketsByPeer.delete(peer.id);
             oldPeer.ws = ws;
             oldPeer.connected = true;
+            oldPeer.disconnectedAt = 0;
             Object.assign(peer, oldPeer);
             socketsByPeer.set(peer.id, peer);
             oldRoom.players.set(peer.id, peer);
@@ -3470,6 +3548,10 @@ function createMultiplayerEngine(engineOpts = {}) {
                   id: p.id,
                   callsign: p.callsign,
                   team: p.team,
+                  branch: p.isAwacs ? 'AWACS' : (p.branch === 'SURFACE' ? 'SURFACE' : 'AIR'),
+                  surfaceClass: resolveSurfaceClass(p.surfaceClass),
+                  isAwacs: !!p.isAwacs,
+                  alive: !!p.alive,
                   aircraft: p.aircraft,
                   gen: resolveAircraftGen(p.aircraft, p.gen),
                   presetIdx: p.presetIdx || 0,
@@ -3502,6 +3584,7 @@ function createMultiplayerEngine(engineOpts = {}) {
 
         case 'room:create': {
           leaveCurrentRoom(peer, false);
+          peer.isAwacs = false;
           const reqMode = MP_MODES.includes(msg.mode) ? msg.mode : DEFAULT_RULES.mode;
           const isConquest = reqMode === 'CAPITAL_CONQUEST';
           const cap = getModeMaxPlayersCap(reqMode);
@@ -3561,6 +3644,10 @@ function createMultiplayerEngine(engineOpts = {}) {
             sendJson(ws, { type: 'error', code: 'ROOM_NOT_FOUND', message: `방 코드(${code})를 찾을 수 없습니다.` });
             return;
           }
+          if (peer.roomId === room.id) {
+            sendJson(ws, serializeRoomState(room));
+            return;
+          }
           const allowLateJoin = room.rules.mode === 'CAPITAL_CONQUEST' && room.status === 'PLAYING';
           if (room.status !== 'LOBBY' && !allowLateJoin) {
             sendJson(ws, { type: 'error', code: 'MATCH_IN_PROGRESS', message: '이미 교전이 진행 중인 방입니다.' });
@@ -3613,6 +3700,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           }
 
           leaveCurrentRoom(peer, false);
+          peer.isAwacs = false;
           peer.callsign = cleanStr(msg.callsign, 18, peer.callsign || 'PILOT');
           peer.skinId = cleanStr(msg.skinId, 24, peer.skinId || 'default');
           peer.flameId = cleanStr(msg.flameId, 24, peer.flameId || 'default');
@@ -3729,6 +3817,10 @@ function createMultiplayerEngine(engineOpts = {}) {
           reassignTeamsForMode(room);
           for (const p of room.players.values()) {
             p.ready = false;
+            if (room.rules.mode !== 'CAPITAL_CONQUEST') {
+              dropAwacsState(room, p);
+              p.branch = 'AIR';
+            }
             if (room.rules.mode === 'CAPITAL_CONQUEST' && getSpecialConquestAssetKind(p.aircraft)) {
               p.aircraft = 'f16';
               p.gen = resolveAircraftGen('f16', 4.0);
@@ -3748,6 +3840,9 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (teamCount >= cap) {
             sendJson(ws, { type: 'error', code: 'TEAM_FULL', message: `${want} 팀 정원(${cap}명)이 가득 찼습니다.` });
             return;
+          }
+          if (peer.team !== want) {
+            dropAwacsState(room, peer);
           }
           peer.team = want;
           peer.ready = false;
@@ -3825,7 +3920,7 @@ function createMultiplayerEngine(engineOpts = {}) {
               sendJson(ws, { type: 'error', code: 'SURFACE_SLOTS_FULL', message: `${peer.team} 팀 육·해군 정원(${slotCaps.surface}명)이 가득 찼습니다.` });
               return;
             }
-            peer.isAwacs = false;
+            dropAwacsState(room, peer);
             peer.branch = 'SURFACE';
             peer.surfaceClass = wantCls;
             peer.hpMax = resolveSurfaceHpMax(wantCls, false);
@@ -5448,7 +5543,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           broadcastRoom(room, {
             type: 'awacs:vote_state',
             team,
-            commanderId: (room.awacsCommander && room.awacsCommander[team]) || peer.id,
+            commanderId: (room.awacsCommander && room.awacsCommander[team]) || null,
             awacsType: tKey,
             tally: {},
           });
@@ -5482,11 +5577,17 @@ function createMultiplayerEngine(engineOpts = {}) {
         case 'awacs:skill': {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room || !room.match || room.rules.mode !== 'CAPITAL_CONQUEST') return;
+          const reqTeam = (msg.team === 'BLUE' || msg.team === 'RED') ? msg.team : peer.team;
+          const cmdId = room.awacsCommander && room.awacsCommander[reqTeam];
+          const cmd = cmdId ? room.players.get(cmdId) : null;
+          const aiRelay = peer.id === room.hostId && !(cmd && cmd.connected && cmd.isAwacs);
+          if (!aiRelay && !peer.isAwacs) return;
+          const outTeam = aiRelay ? reqTeam : peer.team;
           broadcastRoom(room, {
             type: 'awacs:skill',
             peerId: peer.id,
             callsign: peer.callsign,
-            team: peer.team,
+            team: outTeam,
             skill: cleanStr(msg.skill, 24, ''),
             targetId: msg.targetId || null,
             targetName: cleanStr(msg.targetName, 40, ''),
@@ -5494,6 +5595,17 @@ function createMultiplayerEngine(engineOpts = {}) {
             pos: Array.isArray(msg.pos) ? msg.pos.slice(0, 3) : null,
             t: Date.now(),
           });
+          break;
+        }
+
+        case 'player:field_repair': {
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive || !room.match || !room.match.conquest) return;
+          if (!isNearOwnRearmPoint(room.match.conquest, peer)) return;
+          const nowRepairMs = Date.now();
+          if (nowRepairMs - (peer._lastFieldRepairMs || 0) < 3000) return;
+          peer._lastFieldRepairMs = nowRepairMs;
+          peer.hp = peer.hpMax;
           break;
         }
 
@@ -5617,6 +5729,7 @@ function createMultiplayerEngine(engineOpts = {}) {
     });
 
     ws.on('close', () => {
+      if (peer.ws && peer.ws !== ws) return;
       const room = peer.roomId && rooms.get(peer.roomId);
       const keep = !!(room && room.status === 'PLAYING');
       leaveCurrentRoom(peer, keep);

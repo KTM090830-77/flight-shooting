@@ -295,7 +295,7 @@ const TECH_TREE_AIRCRAFT = {
   x40:       { key: 'x40',       nation: 'boss', gen: '6', genIdx: 4, col: 0, row: 0, cost: 0, prereq: [], bossKey: 'x40',    bossHint: '에이스 보스 X-40 Nightmare 격추 시 해금', role: '6세대 박스윙 슈퍼플레인' },
   cfa44:     { key: 'cfa44',     nation: 'boss', gen: '6', genIdx: 4, col: 1, row: 0, cost: 0, prereq: [], bossKey: 'cfa44',  bossHint: 'SP1 아스널 버드 작전 완수 시 해금', role: '6세대 ADMM / EML 슈퍼플레인' },
   pwmk1:     { key: 'pwmk1',     nation: 'boss', gen: '6', genIdx: 4, col: 2, row: 0, cost: 0, prereq: [], bossKey: 'pwmk1',  bossHint: 'SP4 샹들리에 작전 완수 시 해금', role: '6세대 코디움 레일건 실험기' },
-  adfx02:    { key: 'adfx02',    nation: 'boss', gen: '6', genIdx: 4, col: 3, row: 0, cost: 0, prereq: [], bossKey: 'adfx02', bossHint: 'SP6 ZERO 픽시 격추 시 해금', role: '6세대 TLS / MPBM 실험기' },
+  adfx02:    { key: 'adfx02',    nation: 'boss', gen: '6', genIdx: 4, col: 3, row: 0, cost: 0, prereq: [], bossKey: 'adfx02', bossHint: 'SP6 파이널 미션 모르간 격추 시 해금', role: '6세대 TLS / MPBM 실험기' },
   x02s:      { key: 'x02s',      nation: 'boss', gen: '6', genIdx: 4, col: 4, row: 0, cost: 0, combinedCost: 350, prereq: [], role: '6세대 스위치블레이드 전진익' },
   adf11f:    { key: 'adf11f',    nation: 'boss', gen: '7', genIdx: 5, col: 5, row: 0, cost: 0, prereq: [], autoUnlockReqs: ['f47', 'pakdp', 'gcap', 'j50', 'x02s'], role: '7세대 유무인 코어분리 슈퍼기' },
 

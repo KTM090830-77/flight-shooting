@@ -1123,11 +1123,12 @@ function isTargetVisibleFromPos(eyePos, targetPos, extraY) {
 
 function drawWorld(ctx, W) {
   const items = [], P = W.player;
+  const hideAir = !!(W.cutscene && W.cutscene.hideAir);   // V4 발사 컷신: 실제 플레이어/적기/아군/미사일은 숨김
   const add = (pos, fn) => { const c = toCam(pos); if (c[2] > 1) items.push([c[2], fn]); };
   if (P.alive && P.hasTfr && P.tfrOn && typeof drawTfrRibbon3D === 'function') {
     drawTfrRibbon3D(ctx, W, P);
   }
-  if (P.alive) {
+  if (P.alive && !hideAir) {
     if (P.isSurface && typeof drawSurfaceUnit3D === 'function') {
       if (!P.surfZoom) add(P.pos, () => drawSurfaceUnit3D(ctx, P, V.dist(CAM.pos, P.pos)));
     } else {
@@ -1139,7 +1140,7 @@ function drawWorld(ctx, W) {
     ctx.fillStyle = '#89a'; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.ellipse(s[0], s[1], 6, 2.5, jo.t * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   });
-  for (const e of W.escorts) if (e.alive && inCamFrustum(e.pos, 110) && isTargetVisibleFromPos(CAM.pos, e.pos, 4) && (e.isSurface || typeof isAirTargetSpotted !== 'function' || isAirTargetSpotted(W, P, e))) {
+  for (const e of W.escorts) if (!hideAir && e.alive && inCamFrustum(e.pos, 110) && isTargetVisibleFromPos(CAM.pos, e.pos, 4) && (e.isSurface || typeof isAirTargetSpotted !== 'function' || isAirTargetSpotted(W, P, e))) {
     if (e.isSurface && typeof drawSurfaceUnit3D === 'function') {
       add(e.pos, () => {
         const dE = V.dist(CAM.pos, e.pos);
@@ -1402,6 +1403,10 @@ function drawWorld(ctx, W) {
       }
     }
     if (cs.icbm) add(cs.icbm.pos, () => drawCutsceneIcbm(ctx, cs.icbm));
+    if (cs.v4) {
+      for (const p of cs.v4.puffs || []) add(p.kind === 'ground' ? V.madd(p.pos, CAM.f, 220) : p.pos, () => drawV4Puff(ctx, p));
+      add(cs.v4.mid, () => drawCutsceneV4(ctx, cs.v4));
+    }
     if (cs.missiles && cs.missiles.length) {
       for (const cm of cs.missiles) add(cm.pos, () => drawCutsceneMissile(ctx, cm));
     }
@@ -1554,7 +1559,7 @@ function drawWorld(ctx, W) {
   }
   for (const t of (W.torpedoes || [])) if (t.alive) add(t.pos, () => drawTorpedoObj(ctx, t));
   for (const r of (W.asrocs || [])) if (r.alive) add(r.pos, () => drawKh47MissileObj(ctx, r));
-  for (const w of W.wingmen || []) if (w.alive) {
+  for (const w of W.wingmen || []) if (w.alive && !hideAir) {
     if (w.isSurface && typeof drawSurfaceUnit3D === 'function') {
       add(w.pos, () => {
         const dW = V.dist(CAM.pos, w.pos);
@@ -1926,7 +1931,7 @@ function drawWorld(ctx, W) {
     const s = proj(a.pos), s2 = proj(V.madd(a.pos, V.norm(a.vel), -9));
     if (s && s2) { ctx.strokeStyle = isBmlu ? '#ff9a3c' : '#ff4a6a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s[0], s[1]); ctx.lineTo(s2[0], s2[1]); ctx.stroke(); }
   });
-  for (const m of W.missiles) add(m.pos, () => {
+  for (const m of (hideAir ? [] : W.missiles)) add(m.pos, () => {
     const isBurn = m.burning != null ? !!m.burning : (m.w ? m.t <= (m.w.burn || 6) : true);
     const isP2 = m.pulsePhase === 'P2';
     const isRamCruise = m.ramState === 'CRUISE' && isBurn;
@@ -3129,8 +3134,186 @@ function drawCutsceneShockRing(ctx, ring) {
   ctx.restore();
 }
 
+// ───── [FM] V4 발사 컷신 렌더 ─────
+// 연기 퍼프 1개 (지상 발사 연기 / 비행 궤적): 2겹 원으로 가장자리를 부드럽게
+function drawV4Puff(ctx, p) {
+  const c = toCam(p.pos);
+  if (c[2] < 3) return;
+  const q = toScr(c);
+  const rad = Math.min(900, ((p.r0 + p.grow * p.age) * FOCAL) / c[2]);
+  if (q[0] < -rad || q[0] > VW + rad || q[1] < -rad || q[1] > VH + rad) return;
+  const a = p.a * clamp(1 - p.age / p.life, 0, 1) * Math.min(1, p.age * 3);
+  if (a <= 0.01) return;
+  const rgb = p.kind === 'ground' ? '200,196,190' : '248,248,252';
+  ctx.fillStyle = `rgba(${rgb}, ${(a * 0.45).toFixed(3)})`;
+  ctx.beginPath(); ctx.arc(q[0], q[1], rad, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = `rgba(${rgb}, ${(a * 0.75).toFixed(3)})`;
+  ctx.beginPath(); ctx.arc(q[0], q[1], rad * 0.62, 0, Math.PI * 2); ctx.fill();
+}
+
+// V2/V4 동체 프로파일: s는 노즐(0) → 탄두 끝(1), r은 최대 반경(rad) 대비 비율.
+// 사진 비교 기준: 탄두 콘 7% / 탄두부 원통 12%(적색 마킹, 반경 0.6) / 전이부 12% / 주 동체 55% / 모따기 3% / 후미 스커트(반경 0.8)
+const V4_PROFILE = [
+  { s0: 0.000, s1: 0.020, r0: 0.74, r1: 0.80, col: '#3a3f35' },
+  { s0: 0.020, s1: 0.120, r0: 0.80, r1: 0.80, col: '#41463a' },
+  { s0: 0.120, s1: 0.146, r0: 0.80, r1: 1.00, col: '#464c3e' },
+  { s0: 0.146, s1: 0.691, r0: 1.00, r1: 1.00, col: '#4b5243' },
+  { s0: 0.691, s1: 0.810, r0: 1.00, r1: 0.60, col: '#cfcdbf' },
+  { s0: 0.810, s1: 0.927, r0: 0.60, r1: 0.60, col: '#d9d6c8' },
+  { s0: 0.927, s1: 1.000, r0: 0.60, r1: 0.04, col: '#c8c1a6' },
+];
+const V4_BANDS = [{ s: 0.655, w: 0.016, a: 0.62 }, { s: 0.480, w: 0.008, a: 0.45 }, { s: 0.300, w: 0.008, a: 0.45 }];
+
+function drawCutsceneV4(ctx, v) {
+  const L = v.len, R = v.rad, NEAR = 1.5;
+  const camAt = (s) => toCam(V.madd(v.tail, v.axis, L * s));
+  // 지면 아래(사일로 안)에 있는 동체 구간은 그리지 않는다
+  const clipS = clamp((v.groundY - v.tail[1]) / Math.max(1e-6, v.axis[1] * L), 0, 1);
+  // 구간 [sa, sb]를 near-plane에 맞춰 잘라 화면 좌표/폭(px)을 구한다
+  const seg = (sa, sb, ra, rb) => {
+    let ca = camAt(sa), cb = camAt(sb);
+    if (ca[2] < NEAR && cb[2] < NEAR) return null;
+    if (ca[2] < NEAR) { const k = (NEAR - ca[2]) / (cb[2] - ca[2]); ca = [ca[0] + (cb[0] - ca[0]) * k, ca[1] + (cb[1] - ca[1]) * k, NEAR]; }
+    else if (cb[2] < NEAR) { const k = (NEAR - cb[2]) / (ca[2] - cb[2]); cb = [cb[0] + (ca[0] - cb[0]) * k, cb[1] + (ca[1] - cb[1]) * k, NEAR]; }
+    return { a: toScr(ca), b: toScr(cb), wa: Math.min(4000, (2 * ra * R * FOCAL) / ca[2]), wb: Math.min(4000, (2 * rb * R * FOCAL) / cb[2]) };
+  };
+  const quad = (a, b, wa, wb, col) => {
+    let dx = b[0] - a[0], dy = b[1] - a[1];
+    const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const nx = -dy, ny = dx;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(a[0] + nx * wa / 2, a[1] + ny * wa / 2); ctx.lineTo(b[0] + nx * wb / 2, b[1] + ny * wb / 2);
+    ctx.lineTo(b[0] - nx * wb / 2, b[1] - ny * wb / 2); ctx.lineTo(a[0] - nx * wa / 2, a[1] - ny * wa / 2);
+    ctx.closePath(); ctx.fill();
+  };
+  const radAt = (p, s) => { const u = (s - p.s0) / Math.max(1e-6, p.s1 - p.s0); return p.r0 + (p.r1 - p.r0) * u; };
+  let axisDir = null;
+  for (const p of V4_PROFILE) {
+    const sa = Math.max(p.s0, clipS), sb = p.s1;
+    if (sb <= sa) continue;
+    const sg = seg(sa, sb, radAt(p, sa), radAt(p, sb));
+    if (!sg) continue;
+    quad(sg.a, sg.b, sg.wa, sg.wb, p.col);
+    quad(sg.a, sg.b, sg.wa * 0.26, sg.wb * 0.26, 'rgba(255,255,255,0.10)');   // 하이라이트
+    if (!axisDir) axisDir = [sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]];
+  }
+  // 주 동체의 어두운 띠
+  for (const b of V4_BANDS) {
+    if (b.s < clipS) continue;
+    const c0 = camAt(b.s - b.w / 2), c1 = camAt(b.s + b.w / 2);
+    if (c0[2] < NEAR || c1[2] < NEAR) continue;
+    const s0 = toScr(c0), s1 = toScr(c1), wd = (2 * R * FOCAL) / c0[2];
+    quad(s0, s1, wd * 1.005, wd * 1.005, `rgba(14,14,12,${b.a})`);
+  }
+  // 탄두부의 적색 원형 마킹 (탄두부 원통 중앙)
+  const cR = camAt(0.87);
+  if (cR[2] >= NEAR && 0.87 >= clipS) {
+    const sR = toScr(cR), wR = Math.min(2400, (2 * R * 0.6 * FOCAL) / cR[2]);
+    ctx.strokeStyle = 'rgba(206,60,48,0.92)'; ctx.lineWidth = Math.max(1.5, wR * 0.07);
+    ctx.beginPath(); ctx.ellipse(sR[0], sR[1], Math.max(2, wR * 0.30), Math.max(2, wR * 0.30), 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  // 로켓 화염 (노즐이 지면 아래면 사일로 입구에서 분출)
+  const fp = v.tail[1] >= v.groundY ? v.tail : v.mouth;
+  const cT = toCam(fp);
+  if (v.flame > 0 && cT[2] >= NEAR) {
+    const sT = toScr(cT);
+    const rad = clamp((34 * FOCAL) / cT[2], 10, 560);
+    const g = ctx.createRadialGradient(sT[0], sT[1], 1, sT[0], sT[1], rad);
+    g.addColorStop(0, 'rgba(255,252,230,0.98)');
+    g.addColorStop(0.3, 'rgba(255,190,90,0.85)');
+    g.addColorStop(1, 'rgba(255,80,20,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sT[0], sT[1], rad, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// 컷 A: 사일로 내부에서 올려다본 이륙 (화면 전체를 덮는 2D 연출)
+function drawV4SiloInterior(ctx, t) {
+  const cx = VW * 0.5, cy = VH * 0.30, R = VH * 0.21;
+  ctx.fillStyle = '#0a0b0d'; ctx.fillRect(0, 0, VW, VH);
+  const hex = (r) => { const pts = []; for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.92]); } return pts; };
+  const inner = hex(R), outer = hex(R * 3.6);
+  for (let i = 0; i < 6; i++) {
+    const a = inner[i], b = inner[(i + 1) % 6], c = outer[(i + 1) % 6], d = outer[i];
+    ctx.fillStyle = i % 2 ? '#15171a' : '#1c1e22';
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#2b2e35'; ctx.lineWidth = 2; ctx.stroke();
+    // 패널 이음선
+    for (const k of [0.4, 0.7]) {
+      const p0 = [a[0] + (d[0] - a[0]) * k, a[1] + (d[1] - a[1]) * k], p1 = [b[0] + (c[0] - b[0]) * k, b[1] + (c[1] - b[1]) * k];
+      ctx.strokeStyle = 'rgba(60,64,72,0.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+    }
+  }
+  // 개구부(하늘)
+  const sky = ctx.createLinearGradient(0, cy - R, 0, cy + R);
+  sky.addColorStop(0, '#9a95a8'); sky.addColorStop(1, '#5d596c');
+  ctx.fillStyle = sky;
+  ctx.beginPath(); ctx.moveTo(inner[0][0], inner[0][1]); for (let i = 1; i < 6; i++) ctx.lineTo(inner[i][0], inner[i][1]); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#3a3d44'; ctx.lineWidth = 4; ctx.stroke();
+  // 미사일: 아래에서 위로 상승
+  const p = clamp(t / 2.2, 0, 1), e = p * p * (3 - 2 * p);
+  const noseY = VH * (1.08 - 0.80 * e), lean = 10 + 22 * e;
+  const bw0 = VW * 0.075, bw1 = VW * 0.135;
+  const body = ctx.createLinearGradient(cx - bw1, 0, cx + bw1, 0);
+  body.addColorStop(0, '#20241c'); body.addColorStop(0.45, '#4b5340'); body.addColorStop(1, '#232820');
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.moveTo(cx + lean - bw0, noseY); ctx.lineTo(cx + lean + bw0, noseY); ctx.lineTo(cx + bw1, VH + 20); ctx.lineTo(cx - bw1, VH + 20); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#cfc6a6';
+  ctx.beginPath(); ctx.moveTo(cx + lean - bw0, noseY); ctx.lineTo(cx + lean + bw0, noseY); ctx.lineTo(cx + lean + 4, noseY - VH * 0.16); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(206,60,48,0.85)'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(cx + lean - bw0 * 0.9, noseY - 6); ctx.lineTo(cx + lean + bw0 * 0.9, noseY - 6); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 3;
+  for (const k of [0.3, 0.6]) { const y = noseY + (VH + 20 - noseY) * k, w = bw0 + (bw1 - bw0) * k; ctx.beginPath(); ctx.moveTo(cx + lean * (1 - k) - w, y); ctx.lineTo(cx + lean * (1 - k) + w, y); ctx.stroke(); }
+  // 점화 열기 + 불티
+  const hg = ctx.createRadialGradient(cx, VH, 10, cx, VH, VH * 0.7);
+  hg.addColorStop(0, `rgba(255,170,70,${(0.55 * p).toFixed(2)})`); hg.addColorStop(1, 'rgba(255,90,20,0)');
+  ctx.fillStyle = hg; ctx.fillRect(0, 0, VW, VH);
+  ctx.fillStyle = 'rgba(255,240,210,0.7)';
+  for (let i = 0; i < 46; i++) {
+    const x = ((i * 211 + 37) % VW), y = VH - (((t * 210 + i * 61) % (VH + 40)));
+    ctx.fillRect(x, y, 2, 2);
+  }
+}
+
+// 컷 E: 구름 안개
+function drawV4Fog(ctx, t, a) {
+  ctx.fillStyle = `rgba(172,164,180,${a.toFixed(3)})`; ctx.fillRect(0, 0, VW, VH);
+  for (let i = 0; i < 16; i++) {
+    const x = ((i * 197) % VW) + Math.sin(t * 0.4 + i) * 60, y = ((i * 131) % VH) + Math.cos(t * 0.3 + i * 1.7) * 40;
+    const r = 180 + ((i * 37) % 160);
+    const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+    g.addColorStop(0, `rgba(214,208,220,${(a * 0.45).toFixed(3)})`); g.addColorStop(1, 'rgba(214,208,220,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawV4LaunchOverlay(ctx, W) {
+  const cs = W.cutscene, t = cs.t, bar = VH * 0.11;
+  if (t < 2.4) drawV4SiloInterior(ctx, t);
+  if (t >= 7.2 && t < 11.0) drawV4Fog(ctx, t, clamp((t - 7.2) / 0.3, 0, 1) * (0.9 - 0.4 * ((t - 7.4) / 3.6)));
+  if (W.flash > 0.01) { ctx.fillStyle = `rgba(255,236,200,${Math.min(0.7, W.flash * 0.8).toFixed(3)})`; ctx.fillRect(0, 0, VW, VH); }
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, VW, bar); ctx.fillRect(0, VH - bar, VW, bar);
+  const a = clamp((t - 0.25) / 0.35, 0, 1) * clamp((cs.dur - 0.35 - t) / 0.35, 0, 1);
+  if (a > 0) {
+    ctx.save(); ctx.globalAlpha = a;
+    const hdr = t < 2.4 ? 'LAUNCH SILO // V4 FUSION MISSILE — IGNITION'
+      : t < 7.4 ? 'V4 FUSION MISSILE — LIFT-OFF'
+      : t < 11.0 ? 'V4 — CLIMBING THROUGH CLOUD COVER'
+      : 'ADFX-02 MORGAN — V4 REMOTE CONTROL LINK ESTABLISHED';
+    txt(ctx, hdr, VW / 2, bar + 32, t < 11.0 ? '#ffd24a' : '#ff5a62', 'center', 17);
+    ctx.restore();
+  }
+  if (cs.skippable) txt(ctx, '[SPACE / ESC] SKIP CUTSCENE', VW - 24, VH - Math.max(16, bar * 0.42), 'rgba(210, 232, 245, 0.82)', 'right', 13);
+  drawRadioComms(ctx, W);
+  const dark = Math.max(clamp(1 - t / 0.35, 0, 1), clamp((t - (cs.dur - 0.45)) / 0.45, 0, 1));
+  if (dark > 0) { ctx.fillStyle = `rgba(0,0,0,${dark.toFixed(3)})`; ctx.fillRect(0, 0, VW, VH); }
+}
+
 function drawCutsceneOverlay(ctx, W) {
   const cs = W.cutscene, C = CUTSCENE, A = ACES[cs.key], t = cs.t, bar = VH * 0.11;
+  if (cs.mode === 'v4_launch') { drawV4LaunchOverlay(ctx, W); return; }
 
   if (cs.mode === 'xanxus_intro') {
     // Cut 1~3 사막 황토 대기 헤이즈 & 레일건 발사 플래시
@@ -3230,7 +3413,7 @@ function drawCutsceneOverlay(ctx, W) {
       const vs = proj(cs.v2Pos);
       if (vs) {
         ctx.fillStyle = '#fff5cc'; ctx.beginPath(); ctx.arc(vs[0], vs[1], 7.5, 0, Math.PI * 2); ctx.fill();
-        txt(ctx, 'V2 STRATEGIC ICBM LAUNCHED [T-04:00]', vs[0], vs[1] - 22, '#ff5a5a', 'center', 13);
+        txt(ctx, 'V4 FUSION MISSILE LAUNCHED [T-04:00]', vs[0], vs[1] - 22, '#ff5a5a', 'center', 13);
       }
       ctx.restore();
     }
@@ -3268,24 +3451,24 @@ function drawCutsceneOverlay(ctx, W) {
     const a = clamp((t - 0.25) / 0.35, 0, 1) * clamp((cs.dur - 0.35 - t) / 0.35, 0, 1);
     if (a > 0) {
       ctx.save(); ctx.globalAlpha = a;
-      let hdr = 'AVALON DAM AIRSPACE // HEAVY SNOWFALL';
+      let hdr = 'FORMER PTO 7TH FLIGHT TRAINING CAMP // CLEAR SKY';
       let hdrCol = '#b8dcff';
-      let sub = 'GALM TEAM — POST-OPERATION PATROL OVER AVALON';
+      let sub = 'WASP SQUADRON — FINAL OPERATION [14:25]';
       let subCol = '#d8ecff';
       if (t >= 4.4 && t < 8.0) {
-        hdr = t < 5.15 ? '⚠ WARNING — UNKNOWN HIGH-ENERGY LASER SIGNATURE' : '⚠ CRITICAL — GALM 2 "PJ" SHOT DOWN! SIGNAL LOST';
+        hdr = t < 5.15 ? '⚠ WARNING — UNKNOWN HIGH-ENERGY LASER SIGNATURE' : '⚠ CRITICAL — AWACS "FLASK" HIT! SIGNAL LOST';
         hdrCol = '#ff3a4a';
-        sub = t < 5.15 ? 'INCOMING TACTICAL LASER FROM NORTHERN STORM FRONT!' : 'HOSTILE PROTOTYPE DETECTED IN THE SNOWSTORM!';
+        sub = t < 5.15 ? 'INCOMING TACTICAL LASER FROM THE NORTH!' : 'HOSTILE PROTOTYPE DETECTED OVER THE TRAINING CAMP!';
         subCol = '#ff707a';
       } else if (t >= 8.0 && t < 12.2) {
-        hdr = 'A WORLD WITH NO BOUNDARIES — ADFX-02 MORGAN';
+        hdr = 'NSF FINAL WEAPON — ADFX-02 MORGAN';
         hdrCol = '#ff4a4a';
-        sub = 'SOLO WING "PIXY" // V2 LAUNCHED — TRINITY SYSTEM ONLINE';
+        sub = 'TLS · MPBM · ECM POD ONLINE // V4 REMOTE LINK ESTABLISHED';
         subCol = '#ffd24a';
       } else if (t >= 12.2) {
-        hdr = 'FINAL DUEL — GALM 1 "CIPHER" vs SOLO WING "PIXY"';
+        hdr = 'FINAL DUEL — WASP SQUADRON & STRAY vs ADFX-02 MORGAN';
         hdrCol = '#ff5a5a';
-        sub = 'STOP ADFX-02 MORGAN BEFORE V2 RE-ENTRY (04:00)';
+        sub = 'SHOOT DOWN ADFX-02 BEFORE V4 DETONATES (04:00)';
         subCol = '#eef4fa';
       }
       txt(ctx, hdr, VW / 2, bar + 32, hdrCol, 'center', 17);
@@ -3305,8 +3488,8 @@ function drawCutsceneOverlay(ctx, W) {
         ctx.beginPath();
         ctx.moveTo(VW * 0.30, VH * 0.495); ctx.lineTo(VW * 0.70, VH * 0.495);
         ctx.stroke();
-        txt(ctx, 'ZERO', VW / 2, VH * 0.475, '#ffffff', 'center', Math.round(VH * 0.11));
-        txt(ctx, 'SOLO WING "PIXY"  //  ADFX-02 MORGAN', VW / 2, VH * 0.555, '#ff5a62', 'center', Math.round(VH * 0.025));
+        txt(ctx, '무한히 푸른 하늘', VW / 2, VH * 0.475, '#ffffff', 'center', Math.round(VH * 0.095));
+        txt(ctx, 'FINAL MISSION  //  ADFX-02 MORGAN', VW / 2, VH * 0.555, '#ff5a62', 'center', Math.round(VH * 0.025));
         ctx.restore();
       }
     }

@@ -133,7 +133,7 @@ function loadoutLabel(L, ac) {
 
 const SEL_COL = { a10: [112, 122, 114], ac130: [96, 104, 110], f117a: [28, 30, 36], ah64e: [74, 84, 68], uh60m: [68, 76, 66], ka52: [66, 74, 78], mi8amtsh: [84, 94, 72], z10me: [52, 58, 62], z20: [56, 64, 68], rafale: [132, 144, 158], rafale_m: [112, 126, 146], rafale_f5: [118, 134, 154], f4e: [142, 148, 152], f4ej_kai: [144, 152, 162], f1_jp: [116, 134, 108], f15j: [142, 154, 170], f2a: [58, 92, 136], x2_jp: [226, 228, 234], f15jsi: [128, 142, 160], f35a_jp: [106, 116, 132], f35b_jp: [114, 124, 140], f3_jp: [82, 102, 132], f16: [150, 160, 178], f16v: [165, 180, 200], f15: [140, 150, 170], f15e: [96, 106, 118], f15ex: [155, 165, 185], f15smtd: [218, 224, 236], f18c: [142, 158, 178], f18: [150, 165, 185], ea18g: [110, 130, 140], a7d: [122, 132, 118], f8e: [158, 166, 174], f14d: [146, 158, 174], a4m: [148, 156, 162], a6e: [126, 136, 144], mig21: [148, 158, 148], su17m4: [124, 134, 114], su24: [120, 135, 115], su34: [130, 140, 125], tu22: [110, 120, 130], mig31: [138, 146, 158], mig31k: [118, 126, 140], su27: [142, 162, 182], su30sm2: [110, 128, 148], su33: [115, 138, 165], yak38m: [88, 106, 126], yak141: [104, 120, 138], mig29kr: [118, 132, 148], su35: [165, 165, 150], su47: [46, 50, 58], su75: [88, 98, 114], f22: [100, 108, 124], su57: [135, 146, 152], f35a: [108, 118, 134], f35c: [115, 124, 138], f35b: [122, 132, 146], f35b_eur: [114, 126, 142], f35c_nuke: [92, 98, 110], f35a_eur: [106, 118, 134], mirage3: [162, 170, 178], m2000: [132, 148, 166], jaguar: [118, 128, 112], tornado_ids: [114, 122, 118], tornado_gr4: [122, 130, 138], tornado_ecr: [110, 122, 128], j35j: [136, 148, 154], ja37: [104, 122, 106], gripen_c: [148, 156, 166], gripen_e: [132, 144, 158], super_etendard: [114, 128, 144], harrier_gr3: [92, 108, 92], harrier_na: [108, 118, 126], harrier2p: [118, 130, 144], x40: [222, 224, 228], xfa27: [68, 76, 92], cfa44: [78, 84, 102], pwmk1: [58, 62, 74], adfx02: [215, 220, 228], x02s: [208, 216, 228], adf11f: [36, 40, 50], mig29smt: [134, 148, 156], su25sm3: [104, 116, 108], ef2000: [148, 158, 170], b1b: [86, 92, 102], bm335: [92, 98, 108], j7e: [152, 160, 154], q5e: [128, 138, 124], jh7a: [138, 148, 156], jh7a2: [124, 136, 148], j15: [136, 148, 162], j15t: [118, 132, 148], j35: [102, 114, 130], j20: [94, 104, 116], j16d: [114, 126, 142], h6k: [128, 136, 144], h20: [62, 68, 78], kf21: [146, 156, 168], kf21_b2: [134, 145, 160], kf21_b3: [88, 96, 110], kf5e: [156, 166, 174], fa50: [142, 156, 172], kf16u: [128, 140, 156], f15k: [96, 106, 118], f15k_upg: [82, 96, 112], j10c: [148, 156, 166], j16: [124, 134, 148], f47: [84, 92, 108], faxx: [94, 108, 126], j50: [78, 88, 104], j36: [68, 74, 84], pakdp: [92, 100, 114], pakda: [52, 58, 68], gcap: [98, 110, 126], fcas: [112, 124, 140], kfxx: [86, 98, 114], b2a: [44, 48, 56], tu160m2: [232, 236, 240], su24mp: [112, 128, 120], f35a_rok: [104, 116, 134], j15dt: [110, 126, 146], f86f: [188, 194, 202], f84f: [176, 182, 188], f9f: [62, 84, 124], fj4b: [164, 170, 178], mig17f: [172, 178, 174], mig19s: [166, 174, 172], f86f_rok: [184, 192, 202], hunter_f6: [132, 142, 126], mystere4: [172, 178, 184], sea_hawk: [108, 122, 134], j29f: [164, 172, 166], j5: [168, 174, 166], j6: [162, 170, 164], f86f_jp: [182, 188, 196], sr71a: [34, 38, 44], mig25rb: [142, 152, 162], tornado_gr4a: [116, 126, 130], j8fr: [184, 192, 200] };
 
-const MISSION_NAMES = { 1: '요격', 2: '대공망 제압', 3: '강철의 폭풍', 4: '해상 함대 돌파', 5: '비상 탈출', 5.5: '[CLASSIFIED]', 5.6: '잿빛 활주로', 6: '협곡 침투', 7: '정의와 자유', 8: '100만의 생명', 9: '육상 전함 저지선', 10: '샹들리에', 12: '스톤헨지', 13: '국경 없는 하늘', 11: '아레나·자유비행' };
+const MISSION_NAMES = { 1: '요격', 2: '대공망 제압', 3: '강철의 폭풍', 4: '해상 함대 돌파', 5: '비상 탈출', 5.5: '[CLASSIFIED]', 5.6: '잿빛 활주로', 6: '협곡 침투', 7: '정의와 자유', 8: '100만의 생명', 9: '육상 전함 저지선', 10: '샹들리에', 12: '풍차 습격', 13: '무한히 푸른 하늘', 11: '아레나·자유비행' };
 
 const ARENA_OPTIONS = {
   modes: [
@@ -154,7 +154,7 @@ const ARENA_OPTIONS = {
     { key: 'f22', name: 'F-22A [ACE: COMMISSAR]' },
     { key: 'su57', name: 'Su-57 [ACE: GHOST 1]' },
     { key: 'x40', name: 'X-40 [ACE: NIGHTMARE 1]' },
-    { key: 'adfx02', name: 'ADFX-02 [ACE: SOLO WING PIXY]' },
+    { key: 'adfx02', name: 'ADFX-02 [ACE: MORGAN]' },
     { key: 'ACES', name: '3대 보스 에이스 동시 출격!' },
     { key: 'BOMBER', name: '폭격기 + 호위기 편대' },
   ],
@@ -483,7 +483,7 @@ function drawSelect(ctx, sel) {
 
     const _mShort = typeof getMissionShortCode === 'function' ? getMissionShortCode(m) : `M${m}`;
     const spEraSuffix = (isSpTab && typeof SP_MISSION_META !== 'undefined' && SP_MISSION_META[m] && SP_MISSION_META[m].eraTag)
-      ? (SP_MISSION_META[m].eraTag === 'SIDE STORY' ? ' [외전]' : ' [전후]')
+      ? (SP_MISSION_META[m].eraTag === 'SIDE STORY' ? ' [외전]' : SP_MISSION_META[m].eraTag === 'FINAL' ? ' [최종]' : ' [전후]')
       : '';
     const labelStr = isArTab
       ? `★ ${MISSION_NAMES[m]}`
@@ -681,7 +681,9 @@ function drawSelect(ctx, sel) {
   if (ac.alq131) tags.push(['AN/ALQ-131 상시재머', '#8f8']);
   if (ac.hasJammer) tags.push(['ECM 광역재머', '#8f8']);
   if (ac.noRadar) tags.push(['NO RADAR · 육안', '#f86']);
-  if (typeof getSpo15Info === 'function') {
+  if (typeof hasAircraftRwr === 'function' && !hasAircraftRwr(ac)) {
+    tags.push(['NO RWR · 경보기 미탑재', '#f86']);
+  } else if (typeof getSpo15Info === 'function') {
     const spoInfo = getSpo15Info(ac);
     if (spoInfo) {
       if (!spoInfo.upgraded) tags.push([`SPO-15LM 아날로그 RWR · ${spoInfo.kills}/${spoInfo.need}킬 시 L-150 교체`, '#ffd24a']);
@@ -2266,11 +2268,14 @@ function drawInspect(ctx, sel) {
     ac.hasJammer ? '광역 전자전 재머' : null,
   ].filter(Boolean).join(' · ') || '표준 전술기';
 
-  const rwrSpecTxt = (typeof getSpo15Info === 'function' && getSpo15Info(ac))
-    ? (isSpo15Active(ac) ? `SPO-15LM 아날로그 · ${getSpo15Info(ac).kills}/${getSpo15Info(ac).need}킬→L-150` : 'L-150 파스텔 디지털★')
-    : (typeof isRussianDigitalRwr === 'function' && isRussianDigitalRwr(ac))
-      ? 'L-150 파스텔 디지털'
-      : '디지털 RWR';
+  const _rwrSp = (typeof getAircraftRwrSpec === 'function') ? getAircraftRwrSpec(ac) : null;
+  const rwrSpecTxt = (_rwrSp && (_rwrSp.type === 'NONE' || _rwrSp.noRwr))
+    ? '미탑재 (NO RWR)'
+    : (typeof getSpo15Info === 'function' && getSpo15Info(ac))
+      ? (isSpo15Active(ac) ? `SPO-15LM 아날로그 · ${getSpo15Info(ac).kills}/${getSpo15Info(ac).need}킬→L-150` : 'L-150 파스텔 디지털★')
+      : (typeof isRussianDigitalRwr === 'function' && isRussianDigitalRwr(ac))
+        ? 'L-150 파스텔 디지털'
+        : ((_rwrSp && _rwrSp.model) || '디지털 RWR');
   txtFit(ctx, `• 내구도: ${ac.hp} HP   |   기동 한계: FCS ${ac.fcsG}G / 구조 ${ac.structG}G   |   내부 연료: ${ac.fuelLb.toLocaleString()} lb`, vpX + 24, specY + 24, vpW - 48, '#d8f0e2', 'left', 13, 8.5);
   txtFit(ctx, `• 엔진 추력: 드라이 ${Math.round(ac.dryN / LBF).toLocaleString()} lbf / 애프터버너 ${Math.round(ac.wetN / LBF).toLocaleString()} lbf · 연비 배율 x${ac.abMul}`, vpX + 24, specY + 46, vpW - 48, '#d8f0e2', 'left', 13, 8.5);
   txtFit(ctx, `• 센서: ${sensorTxt}   |   RWR: ${rwrSpecTxt}   |   특수: ${specialTxt}`, vpX + 24, specY + 68, vpW - 48, '#8de4ff', 'left', 13, 8.5);
@@ -2722,7 +2727,19 @@ function renderStoryScene(ctx, story, W, view) {
     const isMainTitle = cur.speaker === '게임 타이틀 3' || cur.speaker === '타이틀';
     const tCol = isMainTitle ? '#ffd24a' : '#d8ecff';
     const fontSize = Math.round(Math.min(VW, VH) * (isMainTitle ? 0.056 : 0.038));
-    txt(ctx, cur.text, VW / 2, VH / 2, tCol, 'center', fontSize);
+    const cardRows = String(cur.text || '').split('\n');
+    if (cardRows.length > 1) {
+      // 엔딩 크레딧 카드: 여러 줄 중앙 정렬 (첫 줄이 '·' 없는 소제목이면 금색)
+      const rowFs = Math.round(Math.min(VW, VH) * 0.034);
+      const rowLh = Math.round(rowFs * 1.62);
+      const y0 = VH / 2 - ((cardRows.length - 1) * rowLh) / 2;
+      cardRows.forEach((row, ri) => {
+        const isHead = ri === 0 && row.indexOf('·') < 0;
+        txtFit(ctx, row, VW / 2, y0 + ri * rowLh, VW * 0.86, isHead ? '#ffd24a' : tCol, 'center', rowFs, 10);
+      });
+    } else {
+      txt(ctx, cur.text, VW / 2, VH / 2, tCol, 'center', fontSize);
+    }
     if (story.kind === 'sp_prologue') {
       txt(ctx, '[Space / 클릭] 다음 ▶   |   [Enter] 프롤로그 스킵', VW / 2, VH - 36, 'rgba(180, 210, 230, 0.45)', 'center', 13);
     }

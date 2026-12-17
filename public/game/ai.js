@@ -728,7 +728,7 @@ function flyAI(e, dd, spd, nmax, dt) {
     e.ab = false;
     e.heat = clamp(e.sig.heatMul, 0.45, 2.5);
   } else {
-    e.ab = !e.isCasWingman && (nv > 280 || anyPsm || e.sigSupercruise);
+    e.ab = !e.isCasWingman && (nv > 280 || anyPsm || e.sigSupercruise || !!e.abForce);
     e.heat = e.sigSupercruise ? 2.5 : (e.ab ? 2.2 : 1);
   }
 }
@@ -4725,6 +4725,8 @@ function aiEscort(W, e, dt) {
   const lead = W.bombers.find((b) => b.alive && (b.wave || 1) === (e.wave || 1));
   const fwd = e.hfwd || W.fwd || [0, 0, -1], sideV = e.hside || W.side || [1, 0, 0];
   let dd, spd = 250, nmax = e.gMax || (e.code === '16' ? 8 : 7);
+  // [AM5] 인섹트 편대: 출격 직후 스톤헨지 방향 직진 돌입(애프터버너 ON) — 접근/피격/위협 시 일반 AI로 전환
+  if (e.insectRun && typeof stepInsectRun === 'function' && stepInsectRun(W, e, dt)) return;
   const nearBomber = lead ? V.dist(e.pos, lead.pos) : 99999;
   const effEngageRange = ENGAGE_RANGE * rm;
 

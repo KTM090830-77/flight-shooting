@@ -675,12 +675,12 @@ function triggerScenarioEvent(W, eventKey, clearExisting) {
   if (!W.radioQueue) W.radioQueue = [];
   if (clearExisting) { W.radioQueue = []; W.radioCur = null; }
   else if (W.radioCur && W.radioCur.isOmegaIntercept) { W.radioCur = null; }
-  for (const [spk, tx, dur] of S.ingame[eventKey]) {
+  for (const [spk, tx, dur, cue] of S.ingame[eventKey]) {
     const realSpk = formatLineText(spk, W);
     const m = speakerMeta(realSpk);
     const text = formatLineText(tx, W);
     const d = dur || clamp(2.8 + text.length * 0.055, 3.2, 6.0);
-    W.radioQueue.push({ speaker: m.name, role: m.role, col: m.col, text, dur: d, maxDur: d });
+    W.radioQueue.push({ speaker: m.name, role: m.role, col: m.col, text, dur: d, maxDur: d, cue: cue || null });
   }
 }
 

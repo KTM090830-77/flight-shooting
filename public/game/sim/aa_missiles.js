@@ -182,12 +182,43 @@ function isIepwsRearBlocked(shooterPos, target) {
   if (!isIepwsActiveOn(target)) return false;
   // 특전 기체(플레이어 ADFX-02 등 hasIepws 가동 시)는 예외적으로 전방위(360°) 모든 락온 자체와 미사일/SAM 유도를 즉시 끊는다 (HOJ 전환 없음!)
   if (target.hasIepws && target.iepwsT > 0) return true;
-  const toShooter = V.sub(shooterPos, target.pos);
-  const d = V.len(toShooter);
-  if (d < 1e-3) return false;
+  // 보스 ADFX-02 Phase 3는 락온 자체는 막지 않는다. 후방·측면에서 날아드는 미사일은 isIepwsRearDeflect / iepwsDeflectAim으로 기체 옆으로 흘려보낸다.
+  return false;
+}
+// 보스 ADFX-02 Phase 3: 기수 정면 ±frontCone 바깥(측면·후방)에서 접근하는 미사일은 유도가 어긋나 기체 옆으로 빗나간다
+function isIepwsRearDeflect(fromPos, target) {
+  if (!target || !target.alive || !target.isAdfx02 || target.adfxPhase !== 3) return false;
+  const toShooter = V.sub(fromPos, target.pos);
+  if (V.len(toShooter) < 1e-3) return false;
   const frontCone = ((typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.frontConeDeg) || 32) * D2R;
-  // 보스 ADFX-02 Phase 3는 기수 정면 ±frontCone 바깥(측면·후방)에서 오는 모든 락온 및 미사일 유도를 완벽 차단!
   return V.angle(toShooter, target.f) > frontCone;
+}
+// 조준점(aim)을 표적 옆으로 점점 밀어낸다: 6km부터 시작해 1.8km에서 최대 횡오프셋, 마지막엔 유도를 끊고 빗나가게 둔다.
+function iepwsDeflectAim(W, m, aim, T) {
+  const SP = (typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC) || {};
+  const startR = SP.deflectStartR || 6000, fullR = SP.deflectFullR || 1800;
+  const off = SP.deflectOffset || 520, loseR = SP.deflectLoseR || 650;
+  if (V.dist(aim, T.pos) > 3500) return aim; // 기만체 등 다른 대상을 추적 중이면 영향 없음
+  const d = V.dist(m.pos, T.pos);
+  if (!m._iepwsSide) {
+    // 보스 기수축 기준 좌/우 횡벡터 중 미사일이 이미 가까운 쪽으로 흘려보낸다
+    let lat = V.cross(T.f, [0, 1, 0]);
+    if (V.len(lat) < 1e-3) lat = (T.r && V.len(T.r) > 0.5) ? T.r.slice() : [1, 0, 0];
+    lat = V.norm(lat);
+    m._iepwsSide = V.mul(lat, V.dot(V.sub(m.pos, T.pos), lat) >= 0 ? 1 : -1);
+  }
+  const k = clamp((startR - d) / Math.max(1, startR - fullR), 0, 1);
+  if (k > 0 && !m._iepwsDeflMsg) {
+    m._iepwsDeflMsg = true;
+    if (m.owner && m.owner.kind === 'player') {
+      call(W, 'ECM POD DEFLECTED MISSILE — HEAD-ON ONLY!', '#55d8ff');
+      msg(W, `${wpnDisplayName(m.owner, m.type)} 유도가 ADFX-02의 ECM 포드에 흐트러져 기체 옆으로 빗나갑니다! 정면(헤드온)에서 공격하십시오!`, 3.0);
+    } else if (m.orig && m.orig.kind === 'player') {
+      call(W, 'IEPWS DEFLECTED MISSILE!', '#7dff8a');
+    }
+  }
+  if (k >= 1 && d < loseR) m.lost = true; // 옆으로 비껴 나간 뒤에는 유도 종료(탄도 비행)
+  return V.madd(aim, m._iepwsSide, off * k);
 }
 
 function isIepwsRearGunArc(atkPos, atkVel, target) {
@@ -254,7 +285,7 @@ function iirFullLockT(pOrWpn) {
 
 function launch(W, owner, type, tgt) {
   const mSide = (owner && owner.side != null) ? owner.side : (owner && owner.kind === 'player' ? 0 : 1);
-  if (owner && owner.side === 1 && isTestCeasefire(W)) {
+  if (owner && owner.side === 1 && !owner.isRemotePlayer && isTestCeasefire(W)) {
     return { id: ++_id, side: mSide, type, w: WPN[type], owner, tgt, orig: tgt, pos: owner.pos.slice(), vel: owner.vel.slice(), t: 0, alive: false, pit: false, lost: true, trail: [] };
   }
   const w = WPN[type], side = (owner.side9 = -(owner.side9 || 1));
@@ -1954,6 +1985,8 @@ function stepMissile(W, m, dt) {
   // 기동: 평시에는 TPNG(참비례항법) + 초저공 멀티패스 반사 왜곡을 적용하고, 재밍 시에는 각도 변화율 기반 순수 비례항법(HOJ)으로 전환
   let a = ZERO; m.la = 0;
   if (tp) {
+    // ADFX-02 3페이즈 ECM 포드: 후방·측면 접근 미사일의 조준점을 기체 옆으로 흘려보냄 (락온 자체는 허용)
+    if (m.orig && m.orig.isAdfx02 && isIepwsRearDeflect(m.pos, m.orig)) tp = iepwsDeflectAim(W, m, tp, m.orig);
     const isRadarMsl = (w.seek === 'ARH' || w.seek === 'SARH');
     const isEnemyMsl = !(m.owner.kind === 'player' || m.owner.kind === 'wingman');
     const useHoj = !!(isRadarMsl && m.hojMode && !isIepwsActiveOn(m.orig));

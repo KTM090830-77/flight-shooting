@@ -181,6 +181,34 @@ function repairAllSubsystemsExceptCockpit(P) {
   P.hp = Math.max(1, Math.round(P.ac.hp * (isRavenAc ? 1 : (1 - sys.cockpit.ratio))));
 }
 
+function resetPlayerEngineState(P) {
+  if (!P) return;
+  const allSlots = ['L', 'R', '1', '2', '3', '4', '5', '6'];
+  for (const s of allSlots) {
+    if (P.engFuelCut) P.engFuelCut[s] = false;
+    if (P.engExtinguished) P.engExtinguished[s] = false;
+    if (P.engExploded) P.engExploded[s] = false;
+    if (P.engFireSec) P.engFireSec[s] = 0;
+    if (P.engThermalDmg) P.engThermalDmg[s] = null;
+    if (P.engSpoolT) P.engSpoolT[s] = 0;
+  }
+  P.engVibAmp = 0;
+  P.fireFuelBurnLbPerSec = 0;
+  P.lastEngRestartOutcome = null;
+  P.mw1Active = null;
+  if (P.ccrp) P.ccrp.armed = false;
+  if (P.subsys && P.subsys.fires) P.subsys.fires = {};
+}
+
+function repairAllSubsystemsFull(P) {
+  if (!P) return;
+  repairAllSubsystemsExceptCockpit(P);
+  const ck = P.subsys && P.subsys.cockpit;
+  if (ck) { ck.dmg = 0; ck.ratio = 0; ck.sev = 0; ck.dead = false; }
+  resetPlayerEngineState(P);
+  P.hp = P.hpMax || (P.ac && P.ac.hp) || P.hp || 100;
+}
+
 function applySeveredWingStoreLoss(W, P, wingKey) {
   if (!P || !P.st) return 0;
   const sideSign = wingKey === 'wingL' ? -1 : 1;
@@ -664,6 +692,7 @@ function usesAirSubsys(a) {
   if (!a || !a.alive) return false;
   if (a.kind === 'player') return false; // 플레이어는 applyPlayerSubsystemHit 경유
   if (a.isAasPart || a.isSubPart || a.isXanxusPart || a.isChandelierPart || a.isStonehengePart || a.isBfmDrone) return false;
+  if (a.isAdfx02) return false; // 보스 ADFX-02: 부위 손상 없이 단순 HP 풀로만 피해 처리 (FCS 파괴·주익 절단 일격 방지)
   return a.kind === 'wingman' || a.kind === 'escort' || a.kind === 'bomber';
 }
 

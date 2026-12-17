@@ -133,8 +133,9 @@
         },
       });
       // 본인 AWACS 전적 로컬 1회 기록
-      if (MP_STATE.isAwacs && MP_STATE._lastAwacsStatMatchId !== (mr.matchId || mr.winReason)) {
-        MP_STATE._lastAwacsStatMatchId = mr.matchId || mr.winReason || String(Date.now());
+      const statMatchKey = mr.matchId || MP_STATE._curMatchId || mr.winReason || String(Date.now());
+      if (MP_STATE.isAwacs && MP_STATE._lastAwacsStatMatchId !== statMatchKey) {
+        MP_STATE._lastAwacsStatMatchId = statMatchKey;
         try {
           const st = JSON.parse(localStorage.getItem('fs_awacs_stats_v1') || '{"wins":0,"matches":0}');
           st.matches = (st.matches || 0) + 1;

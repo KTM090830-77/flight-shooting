@@ -1926,6 +1926,8 @@ function killAc(W, a, src) {
     const causeTag = /파일럿 킬/.test(String(src || '')) ? ' [파일럿 킬]' : /주익 절단/.test(String(src || '')) ? ' [주익 절단]' : /스핀 추락|엔진 완파 추락/.test(String(src || '')) ? ' [중파 추락]' : '';
     masteryKill(W, a); const kpTag = formatKpTag(acMasteryKill(W, a));
     msg(W, 'SPLASH: ' + a.callsign + ' 격추' + causeTag + kpTag, 5);
+    // [AM5] 인섹트 편대(에이스급 Su-35S)는 이 분기로 들어온다: 4기 전원 격추 시 무전 재생
+    if (W.mission === 12 && a.isAquila && !W.over && typeof onStonehengeInsectKilled === 'function') onStonehengeInsectKilled(W, a);
     if (typeof triggerScenarioEvent === 'function') {
       if (W.mission === 9 && a.isMolido && !W.radioDone.molidoKilled) {
         triggerScenarioEvent(W, 'molidoKilled', true);
@@ -1977,9 +1979,6 @@ function killAc(W, a, src) {
       ? '폭격기'
       : (a.callsign ? a.callsign : (W.mission === 4 || W.mission === 5) && ENEMY_TYPES[a.code] ? ENEMY_TYPES[a.code].name : '호위기 "' + a.code + '"');
     msg(W, 'SPLASH: ' + tgtLabel + leadTag + ' 격추' + causeTag + kpTag, 3);
-    if (W.mission === 12 && a.isAquila && W.aquilaEntered30km && !W.over) {
-      if (typeof triggerStonehengeAquilaVictory === 'function') triggerStonehengeAquilaVictory(W, a);
-    }
     // 미션 4 텐그리 편대장 '칸' 격추 시 럭스 루나에 BGM 페이드 아웃 정지 연동
     if (W.mission === 4 && typeof triggerScenarioEvent === 'function') {
       if (a.isKhan && !W.radioDone.khanKilled) {
@@ -2339,7 +2338,19 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
       /기총|HGP|GSh|M61|GAU|GIAT|AAG|CIWS|방어 터렛|기관포|보포스/i.test(srcStr) ||
       (cred && (cred.type === 'gun' || cred.type === 'rear_turret'))
     );
-    if (isGunHit) {
+    // [보스 ADFX-02 전용] 후방·측면에서는 레일건(EML/RG)과 TLS(도트 피해)를 99% 감쇄
+    const isBeamHit = !!a.isAdfx02 && !/MPBM|미사일|폭탄|어뢰/.test(srcStr) && /EML|RG|레일건|코디움|TLS|레이저/.test(srcStr);
+    if (isBeamHit) {
+      const beamMul = (typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.rearBeamDmgMul != null) ? IEPWS_SPEC.rearBeamDmgMul : 0.01;
+      amt *= beamMul;
+      if (!a._lastIepwsBeamMsgT || W.t - a._lastIepwsBeamMsgT > 1.5) {
+        a._lastIepwsBeamMsgT = W.t;
+        if (cred && cred.by === 'player') {
+          call(W, 'ECM POD DEFLECT (-99%) — HEAD-ON ±32° ONLY!', '#55d8ff');
+          msg(W, 'ECM 포드가 후방·측면의 레일건·TLS 피해를 99% 감쇄 중입니다! 정면 ±32° 공기흡입구를 노리십시오!', 2.4);
+        }
+      }
+    } else if (isGunHit) {
       const gunMul = (typeof IEPWS_SPEC !== 'undefined' && IEPWS_SPEC.rearGunDmgMul != null) ? IEPWS_SPEC.rearGunDmgMul : 0.15;
       amt *= gunMul;
       if (!a._lastIepwsGunMsgT || W.t - a._lastIepwsGunMsgT > 1.1) {
@@ -2420,6 +2431,17 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
   a.cred = cred || null;   // 마지막 피해의 출처(플레이어 막타 판정용)
   if (W.mission === 9 && a.isXanxusPart && a.partType === 'thruster' && amt > 0 && !W.radioDone.thrusterFirstHit && typeof triggerScenarioEvent === 'function') {
     triggerScenarioEvent(W, 'thrusterFirstHit', true);
+  }
+  // [보스 ADFX-02] 페이즈 경계 오버데미지 무시: 한 번의 피해로 다음 페이즈 임계 체력을 넘어가면, 임계점까지만 깎고 남은 피해는 버린다.
+  // 페이즈가 실제로 전환될 때까지(임계점 도달 후 ~다음 틱) 들어오는 추가 피해도 무시해, 레일건 정면 직격 등의 원턴킬을 막는다.
+  if (a.isAdfx02 && a.alive && typeof MISSION13 !== 'undefined') {
+    const ph = a.adfxPhase || 1;
+    const frac = ph === 1 ? MISSION13.phase2HpFrac : ph === 2 ? MISSION13.phase3HpFrac : 0;
+    if (frac > 0) {
+      const floorHp = (a.hpMax || MISSION13.bossHp) * frac - 0.01;   // 전환 판정(hpFrac <= frac)을 확실히 통과하는 값
+      if (a.hp <= floorHp + 1e-6) amt = 0;
+      else if (a.hp - amt < floorHp) amt = a.hp - floorHp;
+    }
   }
   a.hp -= amt;
   if (a.hp <= 0) killAc(W, a, src);
@@ -4237,6 +4259,7 @@ function stepCutscene(W, dt) {
   if (cs.mode === 'stonehenge_intro') return stepStonehengeIntroCutscene(W, dt);
   if (cs.mode === 'aquila_victory_break') return stepAquilaVictoryBreakCutscene(W, dt);
   if (cs.mode === 'adfx02_intro') return stepAdfx02IntroCutscene(W, dt);
+  if (cs.mode === 'v4_launch') return stepV4LaunchCutscene(W, dt);
   cs.t += dt;
   if (typeof stepRadio === 'function') stepRadio(W, dt);
 
