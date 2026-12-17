@@ -283,6 +283,38 @@ try {
         window.BattlePassUI.close();
       }
     });
+    // 4d-2) Wave 2 시즌(S3/S4) 데이터 무결성: 30티어 트랙·도장/화염/칭호 참조·T15/T30 기체 키·대기/등록 일관성
+    tryRun('BattlePass Wave2 (S3/S4) data integrity', () => {
+      if (typeof BP_SEASONS_PENDING === 'undefined') throw new Error('BP_SEASONS_PENDING missing');
+      for (const sid of ['s3_phantom_meridian', 's4_iron_tempest']) {
+        const sd = BP_SEASONS_PENDING[sid];
+        if (!sd) throw new Error('pending season def missing: ' + sid);
+        if (!BP_SEASON_ORDER.includes(sid)) throw new Error('BP_SEASON_ORDER missing ' + sid);
+        if (!Array.isArray(sd.tiers) || sd.tiers.length !== 30) throw new Error(sid + ' tiers != 30');
+        sd.tiers.forEach((rw, i) => {
+          if (rw.tier !== i + 1) throw new Error(sid + ' tier order broken at ' + (i + 1));
+          const tbl = rw.type === 'skin' ? BP_SKINS : rw.type === 'flame' ? BP_FLAMES : rw.type === 'title' ? BP_TITLES : null;
+          if (tbl) {
+            const o = tbl[rw.id];
+            if (!o) throw new Error(sid + ' T' + rw.tier + ' ' + rw.type + ' id not found: ' + rw.id);
+            if (o.seasonId !== sid || o.tier !== rw.tier) throw new Error(sid + ' T' + rw.tier + ' ' + rw.id + ' season/tier mismatch');
+          }
+        });
+        const t15 = sd.tiers[14], t30 = sd.tiers[29];
+        if (t15.type !== 'aircraft' || t15.id !== sd.t15Key || t30.type !== 'aircraft' || t30.id !== sd.t30Key) throw new Error(sid + ' T15/T30 aircraft reward mismatch');
+        if (sd.exclusives.length !== 2 || sd.exclusives[0].key !== sd.t15Key || sd.exclusives[1].key !== sd.t30Key) throw new Error(sid + ' exclusives mismatch');
+        const aircraftReady = sd.exclusives.every((ex) => !!AIRCRAFT[ex.key]);
+        if (!!BP_SEASONS[sid] !== aircraftReady) throw new Error(sid + ' registered=' + !!BP_SEASONS[sid] + ' but aircraftReady=' + aircraftReady);
+        if (BP_SEASONS[sid]) {
+          for (const ex of sd.exclusives) {
+            const n = TECH_TREE_AIRCRAFT[ex.key];
+            if (!n || n.bpSeasonId !== sid || n.bpTierReq !== ex.tier) throw new Error(sid + ' TECH_TREE node mismatch: ' + ex.key);
+          }
+        }
+      }
+      // 기존 S1/S2는 항상 등록
+      for (const sid of ['s1_sky_dominion', 's2_crimson_horizon']) if (!BP_SEASONS[sid]) throw new Error('base season missing: ' + sid);
+    });
 
     // 4e) Multiplayer modal + Result Modal + 3D MVP Cutscene smoke test (mp/ui.js & mp/cutscene.js)
     tryRun('Radar STT/DTT/MTT, SARH INS & GMTI integrity', () => {

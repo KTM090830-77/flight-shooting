@@ -144,7 +144,7 @@
     const seasonBarHtml = (typeof bpGetSeasonList === 'function') ? `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 18px;background:rgba(10,20,18,0.85);border-bottom:1px solid rgba(255,216,88,0.22);">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:11px;font-weight:700;color:#8de4ff;letter-spacing:0.6px;">WAVE 1 시즌 선택</span>
+          <span style="font-size:11px;font-weight:700;color:#8de4ff;letter-spacing:0.6px;">시즌 선택</span>
           ${bpGetSeasonList().map((sd) => {
             const sOpen = bpIsSeasonUnlocked(sd.id);
             const sAct = sOpen && activeSid === sd.id;

@@ -1,4 +1,4 @@
-// [data/battlepass.js] 멀티플레이 웨이브 배틀패스 프레임워크 (Wave 1: S1 SKY DOMINION + S2 CRIMSON HORIZON)
+// [data/battlepass.js] 멀티플레이 웨이브 배틀패스 프레임워크 (Wave 1: S1 SKY DOMINION + S2 CRIMSON HORIZON / Wave 2: S3 PHANTOM MERIDIAN + S4 IRON TEMPEST)
 //  - 동시 출시 2시즌 중 원하는 시즌을 시즌 티켓으로 먼저 해금하여 진행 (FOMO 제거)
 //  - 어느 시즌이든 Tier 30 최종 기체 달성 시 '시즌 해금 티켓 +1' 자동 지급 → 다른 시즌 즉시 해금 가능!
 
@@ -372,7 +372,266 @@ const BP_SEASONS = {
     ],
   },
 };
-const BP_SEASON_ORDER = ['s1_sky_dominion', 's2_crimson_horizon'];
+const BP_SEASON_ORDER = ['s1_sky_dominion', 's2_crimson_horizon', 's3_phantom_meridian', 's4_iron_tempest'];
+
+// ============================================================================
+// Wave 2: S3 PHANTOM MERIDIAN (스텔스) / S4 IRON TEMPEST (공격기)
+//  - T15: 현실 시험기·기술실증기 (S3 YF-23A Black Widow II / S4 YA-9A)
+//  - T30: S1·S2 가상기의 무장·용도 변경 파생형 (S3 XFA-27 Rail / S4 ADF-01 Helios) — 비행 성능·스펙시트는 원형기와 동일
+//  - 전용 기체가 AIRCRAFT에 모두 정의되기 전에는 BP_SEASONS_PENDING에 대기 (UI·해금 대상에서 제외 → 미완성 기체로 인한 오류 방지)
+// ============================================================================
+Object.assign(BP_SKINS, {
+  // --- SEASON 03 · PHANTOM MERIDIAN 전용 도장 (스텔스) ---
+  ghost_slate: {
+    id: 'ghost_slate',
+    name: '고스트 슬레이트',
+    tier: 3,
+    seasonId: 's3_phantom_meridian',
+    desc: '레이더 반사를 삼키는 무광 회청색 단색 도장과 저시인성 슬레이트 블루 마킹.',
+    preview: ['#4a505c', '#2e323c', '#8096be'],
+    body: [74, 80, 92],
+    bodyDark: [46, 50, 60],
+    accent: [128, 150, 190],
+    canopyTint: [120, 140, 170],
+  },
+  have_blue_facet: {
+    id: 'have_blue_facet',
+    name: '해브 블루 패싯',
+    tier: 10,
+    seasonId: 's3_phantom_meridian',
+    desc: '스텔스 기술실증기 시절의 깊은 남색 도장과 각진 패싯 면을 강조하는 밝은 코발트 하이라이트.',
+    preview: ['#26345c', '#161e3a', '#70a8ff'],
+    body: [38, 52, 92],
+    bodyDark: [22, 30, 58],
+    accent: [112, 168, 255],
+    canopyTint: [150, 190, 255],
+  },
+  black_widow: {
+    id: 'black_widow',
+    name: '블랙 위도우',
+    tier: 18,
+    seasonId: 's3_phantom_meridian',
+    desc: '완전 무광 블랙 동체 위에 붉은 모래시계 마킹을 새긴 검은 과부 도장.',
+    preview: ['#1e1e22', '#0e0e12', '#d62834'],
+    body: [30, 30, 34],
+    bodyDark: [14, 14, 18],
+    accent: [214, 40, 52],
+    canopyTint: [200, 60, 60],
+  },
+  dark_meridian: {
+    id: 'dark_meridian',
+    name: '다크 메리디안 마스터',
+    tier: 29,
+    seasonId: 's3_phantom_meridian',
+    desc: '심야 인디고 동체를 가로지르는 은빛 자오선 라인과 샴페인 골드 캐노피의 S3 마스터 도장.',
+    preview: ['#2c284e', '#18162e', '#c4c8e0'],
+    body: [44, 40, 78],
+    bodyDark: [24, 22, 46],
+    accent: [196, 200, 224],
+    canopyTint: [214, 200, 140],
+  },
+  // --- SEASON 04 · IRON TEMPEST 전용 도장 (공격기) ---
+  ground_olive: {
+    id: 'ground_olive',
+    name: '그라운드 올리브',
+    tier: 3,
+    seasonId: 's4_iron_tempest',
+    desc: '근접항공지원 전통의 올리브 드랩 동체와 황색 식별 마킹.',
+    preview: ['#586240', '#38402a', '#e2be40'],
+    body: [88, 98, 64],
+    bodyDark: [56, 64, 42],
+    accent: [226, 190, 64],
+    canopyTint: [190, 170, 86],
+  },
+  tempest_grey: {
+    id: 'tempest_grey',
+    name: '템페스트 건십 그레이',
+    tier: 10,
+    seasonId: 's4_iron_tempest',
+    desc: '저고도 침투용 중회색 2톤 동체와 경고 오렌지 스트라이프.',
+    preview: ['#707882', '#464c56', '#f68024'],
+    body: [112, 120, 130],
+    bodyDark: [70, 76, 86],
+    accent: [246, 128, 36],
+    canopyTint: [96, 150, 196],
+  },
+  shark_mouth: {
+    id: 'shark_mouth',
+    name: '샤크마우스',
+    tier: 18,
+    seasonId: 's4_iron_tempest',
+    desc: '올리브 그레이 동체의 기수에 적색 상어 이빨을 그려 넣은 공격기 전통 도장.',
+    preview: ['#565c54', '#343a34', '#d63028'],
+    body: [86, 92, 84],
+    bodyDark: [52, 58, 52],
+    accent: [214, 48, 40],
+    canopyTint: [226, 160, 60],
+  },
+  iron_tempest_master: {
+    id: 'iron_tempest_master',
+    name: '아이언 템페스트 마스터',
+    tier: 29,
+    seasonId: 's4_iron_tempest',
+    desc: '건메탈 장갑 동체에 용광로 오렌지 트림을 두른 S4 마스터 도장.',
+    preview: ['#404248', '#26282e', '#ff9428'],
+    body: [64, 66, 72],
+    bodyDark: [38, 40, 46],
+    accent: [255, 148, 40],
+    canopyTint: [255, 176, 80],
+  },
+});
+
+Object.assign(BP_FLAMES, {
+  // --- SEASON 03 · PHANTOM MERIDIAN 전용 화염 ---
+  ghost_ember: {
+    id: 'ghost_ember',
+    name: '고스트 엠버',
+    tier: 6,
+    seasonId: 's3_phantom_meridian',
+    outer: 'rgba(190, 70, 60, 0.80)',
+    inner: 'rgba(255, 200, 170, 0.90)',
+    swatch: '#be463c',
+  },
+  ion_steel: {
+    id: 'ion_steel',
+    name: '이온 스틸',
+    tier: 14,
+    seasonId: 's3_phantom_meridian',
+    outer: 'rgba(120, 160, 230, 0.90)',
+    inner: 'rgba(235, 245, 255, 0.96)',
+    swatch: '#78a0e6',
+  },
+  meridian_prism: {
+    id: 'meridian_prism',
+    name: '메리디안 프리즘',
+    tier: 26,
+    seasonId: 's3_phantom_meridian',
+    outer: 'rgba(150, 240, 230, 0.92)',
+    inner: 'rgba(245, 255, 252, 0.98)',
+    swatch: '#96f0e6',
+  },
+  // --- SEASON 04 · IRON TEMPEST 전용 화염 ---
+  thermite_spark: {
+    id: 'thermite_spark',
+    name: '테르밋 스파크',
+    tier: 6,
+    seasonId: 's4_iron_tempest',
+    outer: 'rgba(255, 176, 46, 0.92)',
+    inner: 'rgba(255, 246, 205, 0.98)',
+    swatch: '#ffb02e',
+  },
+  iron_plume: {
+    id: 'iron_plume',
+    name: '강철 연소 플룸',
+    tier: 14,
+    seasonId: 's4_iron_tempest',
+    outer: 'rgba(170, 190, 215, 0.90)',
+    inner: 'rgba(255, 255, 255, 0.97)',
+    swatch: '#aabed7',
+  },
+  helios_corona: {
+    id: 'helios_corona',
+    name: '헬리오스 코로나',
+    tier: 26,
+    seasonId: 's4_iron_tempest',
+    outer: 'rgba(255, 170, 60, 0.94)',
+    inner: 'rgba(255, 255, 235, 0.99)',
+    swatch: '#ffaa3c',
+  },
+});
+
+Object.assign(BP_TITLES, {
+  // --- SEASON 03 · PHANTOM MERIDIAN 전용 칭호 ---
+  shadow_rookie:    { id: 'shadow_rookie',    name: '그림자 신병',   tag: '[그림자 신병]',   tier: 2,  seasonId: 's3_phantom_meridian', color: '#9cb8ff' },
+  radar_ghost:      { id: 'radar_ghost',      name: '레이더의 유령', tag: '[레이더의 유령]', tier: 12, seasonId: 's3_phantom_meridian', color: '#b4a8ff' },
+  widow_ace:        { id: 'widow_ace',        name: '검은 과부',     tag: '[검은 과부]',     tier: 22, seasonId: 's3_phantom_meridian', color: '#ff5a68' },
+  meridian_phantom: { id: 'meridian_phantom', name: '자오선의 환영', tag: '[자오선의 환영]', tier: 30, seasonId: 's3_phantom_meridian', color: '#d8e0ff' },
+  // --- SEASON 04 · IRON TEMPEST 전용 칭호 ---
+  close_support:    { id: 'close_support',    name: '근접지원 신병', tag: '[근접지원 신병]', tier: 2,  seasonId: 's4_iron_tempest', color: '#ffb04a' },
+  tank_buster:      { id: 'tank_buster',      name: '전차 사냥꾼',   tag: '[전차 사냥꾼]',   tier: 12, seasonId: 's4_iron_tempest', color: '#ff8a3a' },
+  iron_tempest_ace: { id: 'iron_tempest_ace', name: '강철 폭풍',     tag: '[강철 폭풍]',     tier: 22, seasonId: 's4_iron_tempest', color: '#ff6a3a' },
+  helios_judge:     { id: 'helios_judge',     name: '태양의 심판자', tag: '[태양의 심판자]', tier: 30, seasonId: 's4_iron_tempest', color: '#ffd86a' },
+});
+
+// 30티어 보상 트랙 빌더 (S2 배치와 동일: T15·T30 전용 기체 / 칭호 4 / 도장 4 / 화염 3 / 나머지 소량 KP 10)
+function _bpBuildTrack(spec) {
+  const out = [];
+  for (let t = 1; t <= 30; t++) {
+    if (t === 15) out.push({ tier: 15, type: 'aircraft', id: spec.t15.id, label: spec.t15.label, milestone: true });
+    else if (t === 30) out.push({ tier: 30, type: 'aircraft', id: spec.t30.id, label: spec.t30.label, milestone: true });
+    else if (spec.title[t]) out.push({ tier: t, type: 'title', id: spec.title[t], label: `칭호 ${BP_TITLES[spec.title[t]].tag}` });
+    else if (spec.skin[t]) out.push({ tier: t, type: 'skin', id: spec.skin[t], label: `도장: ${BP_SKINS[spec.skin[t]].name}` });
+    else if (spec.flame[t]) out.push({ tier: t, type: 'flame', id: spec.flame[t], label: `화염: ${BP_FLAMES[spec.flame[t]].name}` });
+    else out.push({ tier: t, type: 'kp', amount: 10, label: '소량 보급 +10 KP' });
+  }
+  return out;
+}
+
+// SEASON 03 · PHANTOM MERIDIAN 30티어 보상 트랙 (YF-23A Black Widow II · XFA-27 Rail)
+const BP_TIERS_S3 = _bpBuildTrack({
+  title: { 2: 'shadow_rookie', 12: 'radar_ghost', 22: 'widow_ace' },
+  skin: { 3: 'ghost_slate', 10: 'have_blue_facet', 18: 'black_widow', 29: 'dark_meridian' },
+  flame: { 6: 'ghost_ember', 14: 'ion_steel', 26: 'meridian_prism' },
+  t15: { id: 'yf23a', label: '전용 기체: YF-23A Black Widow II' },
+  t30: { id: 'xfa27rail', label: '최종 전용 기체: XFA-27 Rail (+시즌 티켓 1)' },
+});
+// SEASON 04 · IRON TEMPEST 30티어 보상 트랙 (YA-9A · ADF-01 Helios)
+const BP_TIERS_S4 = _bpBuildTrack({
+  title: { 2: 'close_support', 12: 'tank_buster', 22: 'iron_tempest_ace' },
+  skin: { 3: 'ground_olive', 10: 'tempest_grey', 18: 'shark_mouth', 29: 'iron_tempest_master' },
+  flame: { 6: 'thermite_spark', 14: 'iron_plume', 26: 'helios_corona' },
+  t15: { id: 'ya9a', label: '전용 기체: YA-9A' },
+  t30: { id: 'adf01helios', label: '최종 전용 기체: ADF-01 Helios (+시즌 티켓 1)' },
+});
+
+// 대기 시즌: 전용 기체가 모두 AIRCRAFT에 정의되면 bpRegisterReadySeasons()가 BP_SEASONS에 등록한다.
+const BP_SEASONS_PENDING = {
+  s3_phantom_meridian: {
+    id: 's3_phantom_meridian',
+    wave: 2,
+    shortName: 'S3 · PHANTOM MERIDIAN',
+    name: 'SEASON 03 · PHANTOM MERIDIAN',
+    subtitle: '스텔스 기술실증 시제기 YF-23A Black Widow II와 레일건 특화 파생형 XFA-27 Rail을 해금하세요.',
+    maxTier: 30,
+    xpPerTier: 1000,
+    t15Key: 'yf23a',
+    t30Key: 'xfa27rail',
+    accent: '#9cb8ff',
+    tiers: BP_TIERS_S3,
+    exclusives: [
+      { key: 'yf23a', tier: 15, badge: 'S3 · TIER 15 중간 마일스톤', highlights: '5세대 스텔스 시제기 · 다이아몬드형 주익과 V자 꼬리날개 · 내부 무장창 · 저피탐 AIM-120/AIM-9 운용' },
+      { key: 'xfa27rail', tier: 30, badge: 'S3 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: 'XFA-27 레일건 특화 파생형 · 기총 대체 속사 레일건 · 코디움 RG / 6표적 동시 레일건 / 지상 추적 레일건 · 기체 성능은 XFA-27과 동일' },
+    ],
+  },
+  s4_iron_tempest: {
+    id: 's4_iron_tempest',
+    wave: 2,
+    shortName: 'S4 · IRON TEMPEST',
+    name: 'SEASON 04 · IRON TEMPEST',
+    subtitle: '공격기 시제기 YA-9A와 레이저 특화 파생형 ADF-01 Helios를 해금하세요.',
+    maxTier: 30,
+    xpPerTier: 1000,
+    t15Key: 'ya9a',
+    t30Key: 'adf01helios',
+    accent: '#ffa23a',
+    tiers: BP_TIERS_S4,
+    exclusives: [
+      { key: 'ya9a', tier: 15, badge: 'S4 · TIER 15 중간 마일스톤', highlights: '근접항공지원 공격기 시제기 · 장갑 조종석 · 저속 저고도 지상 타격 특화' },
+      { key: 'adf01helios', tier: 30, badge: 'S4 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: 'ADF-01 레이저 특화 파생형 · 기총 대체 연속 레이저 기총 · HELIOS CORE(FAN 확산 조사 / AEGIS 미사일 요격) 고정 · ARH 미탑재, AIM-7P 운용 · 기체 성능은 ADF-01과 동일' },
+    ],
+  },
+};
+
+// 전용 기체(T15/T30)가 모두 정의된 대기 시즌만 BP_SEASONS에 등록한다 (파일 맨 끝에서 1회 호출). 등록된 시즌 ID 배열을 반환.
+function bpRegisterReadySeasons() {
+  const ready = [];
+  for (const sid of Object.keys(BP_SEASONS_PENDING)) {
+    const sd = BP_SEASONS_PENDING[sid];
+    const ok = typeof AIRCRAFT !== 'undefined' && (sd.exclusives || []).every((ex) => !!AIRCRAFT[ex.key]);
+    if (ok) { BP_SEASONS[sid] = sd; ready.push(sid); }
+  }
+  return ready;
+}
 
 // 반복형 멀티 챌린지 3종 (달성 시 자동 보상 + 목표 초기화로 상시 순환)
 const BP_CHALLENGES = [
@@ -1369,4 +1628,5 @@ function getSttModeLabel(sttCount) {
   return 'STT';
 }
 
-
+// Wave 2 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)
+bpRegisterReadySeasons();
