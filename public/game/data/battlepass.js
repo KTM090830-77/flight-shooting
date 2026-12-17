@@ -1955,7 +1955,8 @@ const HELIOS_CORE_SPEC = {
   name: 'HELIOS CORE',
   coolPerSec: 0.10,
   modes: {
-    fan: { key: 'fan', name: 'HELIOS CORE · FAN', range: 12000, coneDeg: 20, maxTargets: 4, dps: 70, durT: 2.5, cooldown: 10.0, heat: 0.55 },
+    // FAN: 좌클릭을 누르는 동안 조사(재장전 없음) · 코어 열 = heatPerBeam × 동시 조사 빔 수 (초당) · 100% 도달 시 lockT초 과열 정지
+    fan: { key: 'fan', name: 'HELIOS CORE · FAN', range: 12000, coneDeg: 20, maxTargets: 4, dps: 70, heatPerBeam: 0.06, lockT: 6.0 },
     aegis: { key: 'aegis', name: 'HELIOS CORE · AEGIS', range: 6000, durT: 6.0, interval: 0.5, cooldown: 25.0, heat: 0.75 },
   },
 };
@@ -2043,9 +2044,9 @@ const HELIOS_MODES = [
       sub: 'ADF-01 Helios · 전방 부채꼴 다표적 레이저 조사',
       lines: [
         '기수 개폐식 무장창에 고정된 HELIOS 광학 코어가 전방 부채꼴 안의 표적 여러 개에 레이저를 동시에 조사하는 운용 방식이다.',
-        '전방 ±20° 안, 12km 이내의 표적 가운데 조준선에 가까운 순서로 최대 4개를 골라 약 2.5초 동안 각각 지속 조사한다.',
+        '전방 ±20° 안, 12km 이내의 표적 가운데 가까운 순서로 최대 4개를 골라, 방아쇠를 누르고 있는 동안 각각 지속 조사한다.',
         '개별 출력은 기총의 정점보다 낮으나 편대를 한꺼번에 흔들어 놓는 데 알맞으며, 대기 영향은 기총과 동일하게 받는다.',
-        '사용 후 10초간 재충전이 필요하며, 기총과 열 계통을 일부 공유한다.',
+        '재충전 시간은 없지만 동시에 내뿜는 빔이 많을수록 코어가 그만큼 빨리 달아오르며, 한계에 이르면 6초간 강제로 정지한다. 기총과 열 계통을 일부 공유한다.',
         '부채꼴로 퍼지는 빛줄기에서 「팬」이라는 이름이 붙었다.',
       ],
     };

@@ -451,7 +451,7 @@ function stepWorld(W, inp) {
       stepTwsSalvoQueue(W, P, dt);
       stepRailgun(W, P, dt, inp);
       if (typeof stepAdfxTls === 'function') stepAdfxTls(W, P, dt);
-      if (P.ac && P.ac.heliosCore && typeof stepHeliosCore === 'function') stepHeliosCore(W, P, dt);
+      if (P.ac && P.ac.heliosCore && typeof stepHeliosCore === 'function') stepHeliosCore(W, P, dt, inp);
       if (P.ac && (P.ac.bellyEml || P.ac.stdEml) && typeof stepRailExtras === 'function') stepRailExtras(W, P, dt);
       if (typeof stepAircraftFires === 'function') stepAircraftFires(W, P, dt, true);
     } else {

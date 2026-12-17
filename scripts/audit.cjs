@@ -563,12 +563,37 @@ try {
       arrange();
       const fanNear = heliosFanCandidates(w, P).map((e) => e.id).join();
       if (fanNear !== foes.slice(0, 4).map((e) => e.id).join()) throw new Error('FAN should pick the 4 nearest targets in distance order: ' + fanNear);
+      // FAN: 좌클릭 홀드 동안 조사 · 재장전 없음 · 코어 열 = 빔당 heatPerBeam × 빔 수 · 100% 과열 시 lockT초 정지
+      const FAN = HELIOS_CORE_SPEC.modes.fan;
+      P.gunHeat = 0; P.hl.coreHeat = 0; P.hl.coreLockT = 0;
       startPlayerHeliosCore(w);
-      if (P.hl.core.state !== 'ACTIVE' || P.hl.core.mode !== 'fan') throw new Error('FAN did not start');
+      if (P.hl.core.state !== 'IDLE') throw new Error('FAN must not use the timed ACTIVE core state');
       let maxT = 0;
-      for (let i = 0; i < 160; i++) { arrange(); stepWorld(w, inp, 1 / 60); maxT = Math.max(maxT, (P.hl.core.targets || []).length); if (i % 40 === 0) { drawWorld(rctx, w); drawHud(rctx, w); } }
-      if (maxT !== HELIOS_CORE_SPEC.modes.fan.maxTargets) throw new Error('FAN target count ' + maxT);
-      if (!(P.hl.cd.fan > 0)) throw new Error('FAN cooldown not applied');
+      const hp4 = foes.slice(0, 4).map((e) => e.hp);
+      for (let i = 0; i < 60; i++) { arrange(); stepWorld(w, gi, 1 / 60); if (P.hl.fanFiring) maxT = Math.max(maxT, P.hl.fanTargets.length); if (i % 20 === 0) { drawWorld(rctx, w); drawHud(rctx, w); } }
+      if (maxT !== FAN.maxTargets) throw new Error('FAN target count ' + maxT);
+      if (Math.abs(P.hl.coreHeat - FAN.heatPerBeam * FAN.maxTargets) > 0.03) throw new Error('FAN 4-beam heat after 1s should be ~' + (FAN.heatPerBeam * 4) + ', got ' + P.hl.coreHeat);
+      if (!foes.slice(0, 4).some((e, i) => e.hp < hp4[i] || !e.alive)) throw new Error('FAN dealt no damage');
+      stepWorld(w, inp, 1 / 60);
+      if (P.hl.fanFiring) throw new Error('FAN must stop when the trigger is released');
+      if ((P.hl.cd.fan || 0) > 0) throw new Error('FAN must have no reload');
+      arrange(); stepWorld(w, gi, 1 / 60);
+      if (!P.hl.fanFiring) throw new Error('FAN should resume immediately (no reload)');
+      // 빔 1개: 열 상승이 1/4
+      foes.slice(0, 5).forEach((e) => { e.alive = true; e.hp = Math.max(e.hp, 400); });
+      const solo = [...w.escorts, ...w.bombers].filter((e) => e.alive).sort((a, b) => b.hp - a.hp)[0];
+      if (!solo) throw new Error('no live target for 1-beam FAN test');
+      const arrange1 = () => [...w.escorts, ...w.bombers].forEach((e, i) => (e === solo ? placeAhead(e, 5000, 0) : placeAhead(e, -8000, i * 800)));
+      P.hl.coreHeat = 0;
+      const _hdd = heliosDealDamage; heliosDealDamage = () => {};   // 열 계산만 검증 (표적 격추로 빔이 끊기지 않도록 피해 일시 중단)
+      try { for (let i = 0; i < 15; i++) { arrange1(); stepWorld(w, gi, 1 / 60); } } finally { heliosDealDamage = _hdd; }
+      if (Math.abs(P.hl.coreHeat - FAN.heatPerBeam * 0.25) > 0.004) throw new Error('FAN 1-beam heat after 0.25s should be ~' + (FAN.heatPerBeam * 0.25) + ', got ' + P.hl.coreHeat + ' ' + JSON.stringify({ firing: P.hl.fanFiring, n: (P.hl.fanTargets || []).length, cand: heliosFanCandidates(w, P).length, alive: P.alive, wsel: P.wsel, lock: P.hl.coreLockT, solo: solo.alive, d: Math.round(V.dist(solo.pos, P.pos)), core: P.hl.core.state }));
+      // 과열 → lockT초 정지 (FAN·AEGIS 모두)
+      foes.slice(0, 5).forEach((e) => { e.alive = true; e.hp = Math.max(e.hp, 400); });
+      P.hl.coreHeat = 0.99;
+      for (let i = 0; i < 20; i++) { arrange(); stepWorld(w, gi, 1 / 60); }
+      if (!(P.hl.coreLockT > FAN.lockT - 0.5) || P.hl.fanFiring) throw new Error('FAN overheat lockout not applied: ' + P.hl.coreLockT);
+      P.hl.coreLockT = 0; P.hl.coreHeat = 0;
       // AEGIS: 접근 미사일 자동 요격(0.5초당 1기) · 기총 열 이월 시 열 용량 부족
       selectWeapon(w, 0);
       if (getActiveSlotWeapon(P, 0) !== 'HELIOS:aegis') throw new Error('0-key should cycle to AEGIS');

@@ -1425,6 +1425,9 @@ function startPlayerHeliosCore(W) {
   const mode = getHeliosMode(P);
   const M = mode && C.modes[mode.key];
   if (!M) return;
+  if (hl.coreLockT > 0) { msg(W, `HELIOS CORE 과열 — ${hl.coreLockT.toFixed(1)}s 후 재가동`, 1.4); return; }
+  // FAN은 좌클릭을 누르고 있는 동안 stepHeliosCore에서 조사한다 (재장전 없음)
+  if (M.key === 'fan') return;
   if (hl.core.state !== 'IDLE') { msg(W, 'HELIOS CORE 작동 중입니다', 1.2); return; }
   if (hl.cd[M.key] > 0) { msg(W, `${M.name} 재충전 중 (${hl.cd[M.key].toFixed(1)}s 남음)`, 1.5); return; }
   const heatNow = Math.max(hl.coreHeat, (P.gunHeat || 0) * HELIOS_GUN_SPEC.coreCarry);
@@ -1440,34 +1443,58 @@ function startPlayerHeliosCore(W) {
     : `${M.name} 가동 — ${M.durT}초간 전방 ±${M.coneDeg}° 내 최대 ${M.maxTargets}표적 동시 조사`, 2.4);
 }
 
-function stepHeliosCore(W, P, dt) {
+function stepHeliosCore(W, P, dt, inp) {
   if (!P || !P.ac || !P.ac.heliosCore) return;
   const C = HELIOS_CORE_SPEC, S = HELIOS_GUN_SPEC;
   const hl = ensureHeliosState(P);
   for (const k in hl.cd) if (hl.cd[k] > 0) hl.cd[k] = Math.max(0, hl.cd[k] - dt);
-  hl.coreHeat = Math.max(0, hl.coreHeat - C.coolPerSec * dt);
+  if (hl.coreLockT > 0) hl.coreLockT = Math.max(0, hl.coreLockT - dt);
   hl.flashes = (hl.flashes || []).filter((f) => (f.t += dt) < f.dur);
   const coreBeams = [];
   const core = hl.core;
+  // FAN: 0번(FAN) 선택 상태에서 좌클릭을 누르는 동안 조사 — 동시 조사 빔 수만큼 코어 열이 배수로 상승, 100%면 과열 정지
+  const curMode = getHeliosMode(P);
+  const fanHeld = !!(P.alive && inp && inp.gun && P.wsel === 0 && curMode && curMode.key === 'fan' && core.state === 'IDLE' && !(hl.coreLockT > 0));
+  let fanFiring = false;
+  hl.fanTargets = [];
+  if (fanHeld) {
+    const M = C.modes.fan;
+    const nose = V.madd(P.pos, P.f, 5.0);
+    const picked = heliosFanCandidates(W, P);
+    hl.fanTargets = picked;
+    if (picked.length) {
+      fanFiring = true;
+      triggerStealthBayOpen(P, W);
+      hl.coreHeat = Math.max(hl.coreHeat, (P.gunHeat || 0) * S.coreCarry) + M.heatPerBeam * picked.length * dt;
+      hl.fanTickAcc = (hl.fanTickAcc || 0) + dt;
+      const atm = heliosAtmMul(W, P);
+      hl.atmMul = atm;
+      while (hl.fanTickAcc >= S.tick) {
+        hl.fanTickAcc -= S.tick;
+        for (const A of picked) {
+          if (!A.alive) continue;
+          heliosDealDamage(W, P, A, M.dps * atm * S.tick, M.name, nose, V.norm(V.sub(A.pos, nose)));
+        }
+      }
+      for (const A of picked) coreBeams.push({ p0: nose, p1: A.pos.slice(), kind: 'fan', k: 0.5 });
+      if (hl.coreHeat >= 1 - 1e-6) {
+        hl.coreHeat = 1;
+        hl.coreLockT = M.lockT;
+        hl.fanTickAcc = 0;
+        call(W, 'HELIOS CORE OVERHEAT', '#ff4444');
+        msg(W, `HELIOS CORE 과열! ${M.lockT}초간 FAN·AEGIS 사용 불가`, 2.6);
+      }
+    }
+  }
+  if (!fanFiring) hl.fanTickAcc = 0;
+  hl.fanFiring = fanFiring;
+  // 조사하지 않는 동안에만 냉각
+  if (!fanFiring) hl.coreHeat = Math.max(0, hl.coreHeat - C.coolPerSec * dt);
   if (core.state === 'ACTIVE' && P.alive) {
     const M = C.modes[core.mode];
     core.t -= dt;
     const nose = V.madd(P.pos, P.f, 5.0);
-    if (core.mode === 'fan') {
-      const picked = heliosFanCandidates(W, P).map((A) => ({ A }));
-      core.targets = picked.map((c) => c.A);
-      core.tickAcc += dt;
-      const atm = heliosAtmMul(W, P);
-      hl.atmMul = atm;
-      while (core.tickAcc >= S.tick) {
-        core.tickAcc -= S.tick;
-        for (const c of picked) {
-          if (!c.A.alive) continue;
-          heliosDealDamage(W, P, c.A, M.dps * atm * S.tick, M.name, nose, V.norm(V.sub(c.A.pos, nose)));
-        }
-      }
-      for (const c of picked) coreBeams.push({ p0: nose, p1: c.A.pos.slice(), kind: 'fan', k: 0.5 });
-    } else if (core.mode === 'aegis') {
+    if (core.mode === 'aegis') {
       core.aegisAcc += dt;
       while (core.aegisAcc >= M.interval) {
         core.aegisAcc -= M.interval;

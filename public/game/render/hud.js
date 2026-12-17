@@ -595,10 +595,11 @@ function drawAgmReticle(ctx, W) {
     const C = HELIOS_CORE_SPEC;
     const hl = P.hl || { cd: { fan: 0, aegis: 0 }, core: { state: 'IDLE' }, coreHeat: 0 };
     const mode = getHeliosMode(P), M = C.modes[mode.key];
-    const act = !!(hl.core && hl.core.state === 'ACTIVE' && hl.core.mode === M.key);
-    const cdLeft = (hl.cd && hl.cd[M.key]) || 0;
+    const isFan = M.key === 'fan';
+    const act = isFan ? !!hl.fanFiring : !!(hl.core && hl.core.state === 'ACTIVE' && hl.core.mode === M.key);
+    const cdLeft = (hl.coreLockT > 0) ? hl.coreLockT : (isFan ? 0 : ((hl.cd && hl.cd[M.key]) || 0));
     const heatEff = Math.max(hl.coreHeat || 0, (P.gunHeat || 0) * HELIOS_GUN_SPEC.coreCarry);
-    const noMargin = heatEff + M.heat > 1.0001;
+    const noMargin = !isFan && heatEff + M.heat > 1.0001;
     const col = act ? '#ffd24a' : (cdLeft > 0 || noMargin) ? '#888' : (M.key === 'aegis' ? '#7fe8ff' : '#ffb43a');
     const pip = dirScr(P.f);
     if (pip) {
@@ -618,14 +619,16 @@ function drawAgmReticle(ctx, W) {
       ctx.moveTo(pip[0], pip[1] - 16); ctx.lineTo(pip[0], pip[1] + 16);
       ctx.stroke();
       let st;
+      const nFan = (hl.fanTargets || []).length;
       if (act) st = M.key === 'aegis'
         ? `${M.name} ACTIVE ${hl.core.t.toFixed(1)}s — 요격 ${hl.core.kills}기`
-        : `${M.name} ACTIVE ${hl.core.t.toFixed(1)}s — ${(hl.core.targets || []).length}표적 조사 중`;
+        : `${M.name} 조사 중 — 빔 ${nFan}개 · 열 +${Math.round(M.heatPerBeam * nFan * 100)}%/s`;
+      else if (hl.coreLockT > 0) st = `HELIOS CORE 과열 — ${hl.coreLockT.toFixed(1)}s`;
       else if (cdLeft > 0) st = `${M.name} 재충전 ${cdLeft.toFixed(1)}s`;
       else if (noMargin) st = `${M.name} 열 용량 부족 (열 ${(heatEff * 100).toFixed(0)}%)`;
       else st = M.key === 'aegis'
         ? `${M.name} READY — ${M.durT}s 미사일 자동 요격 (대공 불가)`
-        : `${M.name} READY — ±${M.coneDeg}° · 최대 ${M.maxTargets}표적 · ${M.dps}dps/표적`;
+        : `${M.name} READY — 좌클릭 홀드 조사 · ±${M.coneDeg}° · 최대 ${M.maxTargets}표적 · ${M.dps}dps/표적 · 빔당 열 +${Math.round(M.heatPerBeam * 100)}%/s`;
       txt(ctx, st, pip[0], pip[1] + 58, col, 'center', 13);
       // 코어 열 게이지 (기총 열 일부 이월 반영)
       const bw = 150, bh = 8, bx = pip[0] - bw / 2, by = pip[1] + 68;
@@ -638,7 +641,7 @@ function drawAgmReticle(ctx, W) {
         const edge = dirScr(V.norm(rotV(P.f, P.u, M.coneDeg * D2R)));
         const rad = edge ? Math.max(20, Math.hypot(edge[0] - pip[0], edge[1] - pip[1])) : 80;
         txt(ctx, `±${M.coneDeg}° · ${(M.range / 1000).toFixed(0)}km`, pip[0], pip[1] - rad - 8, col, 'center', 11);
-        const lst = act ? (hl.core.targets || []) : ((typeof heliosFanCandidates === 'function') ? heliosFanCandidates(W, P) : []);
+        const lst = act ? (hl.fanTargets || []) : ((typeof heliosFanCandidates === 'function') ? heliosFanCandidates(W, P) : []);
         lst.forEach((e, i) => {
           if (!e || !e.alive) return;
           const sp = dirScr(V.norm(V.sub(e.pos, P.pos)));
@@ -2947,9 +2950,12 @@ function drawWeaponRackPanel(ctx, W, P) {
   if (P.ac && P.ac.heliosCore && typeof HELIOS_MODES !== 'undefined') {
     for (const m of HELIOS_MODES) {
       const hlS = P.hl;
-      const act = !!(hlS && hlS.core && hlS.core.state === 'ACTIVE' && hlS.core.mode === m.key);
-      const cdS = hlS && hlS.cd ? hlS.cd[m.key] : 0;
-      const st = act ? `ON ${hlS.core.t.toFixed(1)}s` : cdS > 0 ? `${Math.ceil(cdS)}s` : 'RDY';
+      const isFanRow = m.key === 'fan';
+      const act = isFanRow ? !!(hlS && hlS.fanFiring) : !!(hlS && hlS.core && hlS.core.state === 'ACTIVE' && hlS.core.mode === m.key);
+      const lockS = hlS && hlS.coreLockT > 0 ? hlS.coreLockT : 0;
+      const cdS = lockS > 0 ? lockS : (!isFanRow && hlS && hlS.cd ? hlS.cd[m.key] : 0);
+      const st = act ? (isFanRow ? `ON ×${(hlS.fanTargets || []).length}` : `ON ${hlS.core.t.toFixed(1)}s`)
+        : lockS > 0 ? `과열 ${Math.ceil(lockS)}s` : cdS > 0 ? `${Math.ceil(cdS)}s` : 'RDY';
       wl.push([0, `${m.name} [${st}]`, 1, 'LASER', m.id, 0]);
     }
   }
