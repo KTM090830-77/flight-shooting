@@ -2120,6 +2120,9 @@ const GUN_SIGHT = { range: 2000, minRange: 80, maxTof: 2.3, holdWarn: 2.5 };
 const GUN_SIGHT_VIS = { range: 800, coneDeg: 10 };
 
 const GUN_AIM_ASSIST = { coneDeg: 4.2, maxDeflectDeg: 2.4, centerPull: 0.62 };
+// 기총 기수 추종 보정: 사격(방아쇠 홀드) 중 리드 피퍼가 기수 coneDeg 이내면 기수를 피퍼 쪽으로 rate(rad/s)로 끌어당김
+// (1~2세대 클래식 제트기는 gunFire의 기존 강한 정렬 보조를 그대로 사용 · 헬기/AC-130 제외)
+const GUN_NOSE_ASSIST = { coneDeg: 10, rate: 0.25, gain: 3 };   // coneDeg: 작동 원뿔(도), rate: 최소 추종 각속도(rad/s), gain: 오차 비례 추종(1/s)
 
 const RWR_ID_RANGE = 45000;
 

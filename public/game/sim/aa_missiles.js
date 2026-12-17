@@ -861,6 +861,27 @@ function gunSolve(P, e, tp, tv, range) {
   return { e, d, tof: t, dir, aimPoint, impactSpd, inRange, onTarget: errAng <= tol, errDeg: errAng * R2D, range };
 }
 
+// 기총 기수 추종 보정 (전 기체 공통): 사격 중 리드 피퍼(gunLeadSolution)가 기수 GUN_NOSE_ASSIST.coneDeg 이내면
+// 기수와 비행 방향을 피퍼 쪽으로 부드럽게 끌어당겨 "기수가 적기를 따라가는" 감각을 준다
+function applyGunNoseAssist(W, P, dt) {
+  if (!P || P.onGround || (P.ac && (P.ac.isHeli || P.isAc130))) return false;
+  const cfg = (typeof GUN_NOSE_ASSIST !== 'undefined') ? GUN_NOSE_ASSIST : { coneDeg: 10, rate: 0.25, gain: 3 };
+  const s = gunLeadSolution(W, P);
+  if (!s || !s.inRange || !s.dir) return false;
+  const angErr = V.angle(P.f, s.dir);
+  if (angErr < 1e-4 || angErr > cfg.coneDeg * D2R) return false;
+  // 오차 비례 추종(gain) + 최소 각속도(rate): 오차가 클수록 빠르게 당겨 피퍼에 수렴
+  const stepAng = Math.min(angErr, Math.max(cfg.rate || 0, angErr * (cfg.gain || 0)) * dt);
+  const axis = V.norm(V.cross(P.f, s.dir));
+  if (V.len(axis) < 1e-5) return false;
+  P.f = V.norm(rotV(P.f, axis, stepAng));
+  P.r = V.norm(rotV(P.r, axis, stepAng));
+  P.u = V.cross(P.f, P.r);
+  const spd = V.len(P.vel);
+  if (spd > 20) P.vel = V.mul(V.norm(V.add(V.mul(V.norm(P.vel), 1 - Math.min(1, dt * 8)), V.mul(P.f, Math.min(1, dt * 8)))), spd);
+  return true;
+}
+
 function stepPlayerGun(W, P, inp, dt) {
   if (P && (P.isAc130 || P.isAwacsPlayer)) { P.gunRecoilActive = false; P.gunRecoilN = 0; return; }
   // 5번 슬롯 CAS 다연장 로켓 포드(Hydra-70 / S-8KOM): 좌클릭 홀드 시 0.11초 간격 연속 살보 발사
@@ -896,6 +917,7 @@ function stepPlayerGun(W, P, inp, dt) {
     P._gunWasFiring = wantFire;
   }
   const canShootNow = wantFire && P.st.gun > 0 && !(oh && (P.gunLockT || 0) > 0);
+  if (canShootNow && !ac.isClassicJet) applyGunNoseAssist(W, P, dt);
   if (canShootNow && typeof getGunBallisticsSpec === 'function') {
     const gs = getGunBallisticsSpec(ac, P.hasGunPod);
     P.gunRecoilActive = !!(gs.recoilN && gs.recoilN > 0);

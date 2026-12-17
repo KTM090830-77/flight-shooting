@@ -316,6 +316,49 @@ try {
       for (const sid of ['s1_sky_dominion', 's2_crimson_horizon']) if (!BP_SEASONS[sid]) throw new Error('base season missing: ' + sid);
     });
 
+    // 4d-2b) 기총 기수 추종 보정(GUN_NOSE_ASSIST, 전 기체 공통): 사격 중 리드 피퍼가 원뿔 안이면 기수가 피퍼를 따라가
+    //        횡단 표적의 리드 오차가 보정 OFF 대비 작아야 하고, 트리거를 놓으면 작동하지 않아야 함
+    tryRun('Gun nose-follow assist (GUN_NOSE_ASSIST)', () => {
+      if (typeof applyGunNoseAssist !== 'function' || !GUN_NOSE_ASSIST) throw new Error('applyGunNoseAssist / GUN_NOSE_ASSIST missing');
+      const runCross = (assistOn, gun) => {
+        const sv = { rate: GUN_NOSE_ASSIST.rate, gain: GUN_NOSE_ASSIST.gain };
+        if (!assistOn) { GUN_NOSE_ASSIST.rate = 0; GUN_NOSE_ASSIST.gain = 0; }
+        try {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
+          const P = w.player;
+          const inp0 = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+          for (let i = 0; i < 30; i++) stepWorld(w, inp0, 1 / 60);
+          const all = [...w.escorts, ...w.bombers];
+          const e = all.find((x) => x.alive);
+          if (!e) throw new Error('no target');
+          for (const o of all) if (o !== e) o.pos = [o.pos[0] + 90000, o.pos[1], o.pos[2]];
+          const hd = V.norm([P.vel[0], 0, P.vel[2]]);
+          const side = V.norm(V.cross([0, 1, 0], hd));
+          const ca = 6 * D2R;
+          const eV = V.mul(V.norm(V.add(V.mul(hd, Math.cos(ca)), V.mul(side, Math.sin(ca)))), V.len(P.vel));
+          const e0 = V.madd(P.pos, P.f, 600);
+          let err = null;
+          for (let i = 0; i < 60; i++) {
+            e.pos = V.madd(e0, eV, i / 60); e.vel = eV.slice(); e.alive = true;
+            P.radar.sttSet = [e.id]; P.radar.tgt = e.id; P.radar.mode = 'STT';
+            P.radar.tracks[e.id] = { e, pos: e.pos.slice(), vel: e.vel.slice(), age: 0, tws: false };
+            P.wsel = 4;
+            stepWorld(w, Object.assign({}, inp0, { gun }), 1 / 60);
+          }
+          const s = gunLeadSolution(w, P);
+          if (!s) throw new Error('no lead solution');
+          err = s.errDeg;
+          if (!Number.isFinite(err) || P.f.some((x) => !Number.isFinite(x))) throw new Error('NaN in nose assist');
+          return err;
+        } finally { GUN_NOSE_ASSIST.rate = sv.rate; GUN_NOSE_ASSIST.gain = sv.gain; }
+      };
+      const off = runCross(false, true), on = runCross(true, true);
+      const noFireOn = runCross(true, false), noFireOff = runCross(false, false);
+      if (!(on < 2)) throw new Error('nose assist should keep lead error under 2deg on a 6deg crossing target, got ' + on.toFixed(2));
+      if (!(on < off - 3)) throw new Error('nose assist ON should beat OFF by >3deg: on ' + on.toFixed(2) + ' off ' + off.toFixed(2));
+      if (Math.abs(noFireOn - noFireOff) > 1e-6) throw new Error('nose assist must not act without trigger: ' + noFireOn.toFixed(3) + ' vs ' + noFireOff.toFixed(3));
+    });
+
     // 4d-3) S3 T30 XFA-27 Rail (풀 레일건 로드아웃): 원형과 동일 비행 제원 · 속사 레일건(즉발·200→800RPM) · 1번 표준 EML ·
     //       출격 전 선택 특수 레일건(6락/산탄/헬리오스) · 0번 길게 복부 EML · 미사일 미탑재
     tryRun('XFA-27 Rail (S3 T30) full-railgun loadout', () => {
