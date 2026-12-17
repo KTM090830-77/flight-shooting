@@ -381,6 +381,7 @@ function fire(W) {
     }
     return;
   }
+  if (w === 1 && P.ac && P.ac.stdEml) { triggerStealthBayOpen(P, W); return fireStdEml(W); }
   if (w === 5 || w === 6 || w === 7 || w === 0) {
     const entries = getSlotWeaponEntries(P, w);
     let actId = getActiveSlotWeapon(P, w);
@@ -868,7 +869,8 @@ function stepPlayerGun(W, P, inp, dt) {
     fireRocketSingle(W, P);
   }
   if (P.ac && P.ac.isLaserGun && typeof stepHeliosGun === 'function') { stepHeliosGun(W, P, inp, dt); return; }   // ADF-01 Helios 연속 레이저 기총
-  const ac = P.ac, rate = P.hasGunPod ? GAU22_POD.gunRate : (ac.gunRate || 100), oh = ac.gunOverheat;
+  const ac = P.ac, oh = ac.gunOverheat;
+  let rate = P.hasGunPod ? GAU22_POD.gunRate : (ac.gunRate || 100);
   let wantFire = !!inp.gun && P.wsel === 4;
   if (wantFire && isStealthAc(P)) {
     if (!(P.bayOpenT > 0)) {
@@ -881,14 +883,17 @@ function stepPlayerGun(W, P, inp, dt) {
   } else {
     P.gunBayDelay = 0;
   }
-  // 속사 레일건(XFA-27 Rail): 트리거를 누르고 있는 동안 코일이 서서히 충전(스풀업)되어야 발사 가능, 놓으면 빠르게 감쇠
+  // 속사 레일건(XFA-27 Rail): 누르는 즉시 첫 발 발사, 누르고 있는 동안 gunSpoolT(2.4초)에 걸쳐 연사가
+  // gunRateMin → gunRate(최대 800RPM)로 빨라지고, 놓으면 gunSpoolDecayT(1.2초)에 걸쳐 감속
   if (ac.gunSpoolT > 0) {
-    const holdFire = !!inp.gun && P.wsel === 4;
+    const holdFire = !!inp.gun && P.wsel === 4 && P.st.gun > 0;
     P.gunSpool = P.gunSpool || 0;
-    if (holdFire && P.st.gun > 0) P.gunSpool = Math.min(1, P.gunSpool + dt / ac.gunSpoolT);
-    else P.gunSpool = Math.max(0, P.gunSpool - dt / (ac.gunSpoolT * 0.5));
-    if (wantFire && P.gunSpool < 1) wantFire = false;
-    if (!wantFire && P.gunSpool < 1) P.gunAcc = 0;
+    if (holdFire) P.gunSpool = Math.min(1, P.gunSpool + dt / ac.gunSpoolT);
+    else P.gunSpool = Math.max(0, P.gunSpool - dt / (ac.gunSpoolDecayT || ac.gunSpoolT * 0.5));
+    if (ac.gunRateMin != null) rate = ac.gunRateMin + (rate - ac.gunRateMin) * P.gunSpool;
+    P.gunRateNow = rate;
+    if (wantFire && !P._gunWasFiring) P.gunAcc = Math.max(P.gunAcc || 0, 1);   // 즉발
+    P._gunWasFiring = wantFire;
   }
   const canShootNow = wantFire && P.st.gun > 0 && !(oh && (P.gunLockT || 0) > 0);
   if (canShootNow && typeof getGunBallisticsSpec === 'function') {

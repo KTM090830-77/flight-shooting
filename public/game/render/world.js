@@ -2363,6 +2363,26 @@ function drawWorld(ctx, W) {
       });
     }
   }
+  // XFA-27 Rail 헬리오스 EML 쌍탄 (교차점까지 비행 중인 탄체 + 짧은 궤적)
+  for (const hs of (W.heliosShells || [])) {
+    for (const s of hs.shells) {
+      if (!s.alive) continue;
+      add(s.pos, () => {
+        const a = proj(s.pos);
+        if (!a) return;
+        ctx.save();
+        if (s.trail && s.trail.length > 1) {
+          ctx.strokeStyle = 'rgba(255, 180, 70, 0.55)'; ctx.lineWidth = 2.2; ctx.beginPath();
+          let first = true;
+          for (const p of [...s.trail, s.pos]) { const q = proj(p); if (!q) { first = true; continue; } if (first) { ctx.moveTo(q[0], q[1]); first = false; } else ctx.lineTo(q[0], q[1]); }
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(a[0], a[1], 3.2, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 170, 60, 0.85)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(a[0], a[1], 6, 0, 7); ctx.stroke();
+        ctx.restore();
+      });
+    }
+  }
   for (const f of W.fx) {
     if (f.type !== 'railBeam') continue;
     add(f.p0, () => drawRailgunBeam3D(ctx, f));

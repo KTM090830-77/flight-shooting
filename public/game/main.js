@@ -562,6 +562,8 @@ function resupplyArenaPlayer(W) {
   P.fuel = P.ac.fuelLb;
   P.regenT = -1; P.gunHeat = 0; P.gunOverheated = false; P.gunLockT = 0; P._fuelMsg = 0;
   P.dircmReady = null; P.jamReady = null; P.cmReady = null;
+  if (P.hasRailgun && typeof refillRailgunMagazine === 'function') refillRailgunMagazine(P);
+  if (P.belly) P.belly.cd = 0;
 }
 
 const _origStepMission = typeof stepMission === 'function' ? stepMission : null;
@@ -2310,6 +2312,9 @@ window.addEventListener('keydown', (e) => {
           call(W, 'MACH 3.0 LIMITER ENGAGED', '#7dff8a');
           msg(W, 'MiG-25RB 마하 3.0 자동 속도 리미터 재가동', 2.0);
         }
+      } else if (P && P.ac && P.ac.bellyEml) {
+        // XFA-27 Rail: 0번 짧게 = 특수 레일건 선택(키를 뗄 때), 0번 길게 = 복부 EML 발사 (stepRailExtras에서 판정)
+        if (!e.repeat && P.d0Down == null) { P.d0Down = W.t; P.d0Fired = false; }
       } else {
         selectWeapon(W, 0);
       }
@@ -3011,6 +3016,12 @@ canvas.addEventListener('mousedown', (e) => {
 window.addEventListener('mouseup', (e) => { sel.draggingModel = false; handlePauseMouseUp(); if (typeof handleReplayStudioMouseUp === 'function') handleReplayStudioMouseUp(); if (W && W.mpBaseAa) W.mpBaseAa.firing = false; if (e.button === 2) { if (!view.map) view.zoom = 1; } else mouseDown = false; });
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
+  if (e.code === 'Digit0' && W && W.player && W.player.d0Down != null) {
+    const P0 = W.player;
+    if (!P0.d0Fired && typeof selectWeapon === 'function') selectWeapon(W, 0);
+    P0.d0Down = null;
+    P0.d0Fired = false;
+  }
   if (e.code === 'AltLeft' || e.code === 'AltRight') { e.preventDefault(); view.look = false; view.lookYaw = 0; view.lookPitch = 0; if (document.exitPointerLock) document.exitPointerLock(); }
 });
 

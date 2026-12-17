@@ -2229,6 +2229,9 @@ function applyMission7PhaseResupplyAndTakeoff(W, p, baseKind, noRepair) {
   p.hasRailgun = !!(p.ac.hasRailgun || L.hasRailgun);
   p.railgunSpec = L.railgunSpec || p.ac.railgunSpec || null;
   if (p.hasRailgun) ensureRailgunState(p, getRailgunSpec(p));
+  if (p.hasRailgun && typeof refillRailgunMagazine === 'function') refillRailgunMagazine(p);
+  if (p.belly) p.belly.cd = 0;
+  p.stdEmlCd = 0;
   p.slotMode = {};
   p.slot6Mode = (L.admm || L.bmlu) ? 'ADMM' : (L.mpbm ? 'MPBM' : L.vikhr ? 'VIKHR' : L.agm ? 'AGM' : L.kh29 ? 'KH29' : (L.kh31p || L.aargm) ? 'KH31P' : 'ASROC');
   getActiveSlotWeapon(p, 6);

@@ -316,142 +316,170 @@ try {
       for (const sid of ['s1_sky_dominion', 's2_crimson_horizon']) if (!BP_SEASONS[sid]) throw new Error('base season missing: ' + sid);
     });
 
-    // 4d-3) S3 T30 XFA-27 Rail: 원형과 동일 비행 제원 + 속사 레일건(스풀업) + 0번 슬롯 레일건 3종 순환/발사/HUD
-    tryRun('XFA-27 Rail (S3 T30) gun spool-up & 3-railgun array', () => {
+    // 4d-3) S3 T30 XFA-27 Rail (풀 레일건 로드아웃): 원형과 동일 비행 제원 · 속사 레일건(즉발·200→800RPM) · 1번 표준 EML ·
+    //       출격 전 선택 특수 레일건(6락/산탄/헬리오스) · 0번 길게 복부 EML · 미사일 미탑재
+    tryRun('XFA-27 Rail (S3 T30) full-railgun loadout', () => {
       const base = AIRCRAFT.xfa27, rail = AIRCRAFT.xfa27rail;
       if (!base || !rail) throw new Error('xfa27 / xfa27rail missing');
       for (const f of ['emptyLb', 'fuelLb', 'wetN', 'dryN', 'burnDry', 'abMul', 'S', 'cd0', 'k', 'clA', 'aStall', 'clMax', 'maxAoA', 'fcsAoA', 'pr', 'rr', 'yr', 'fcsG', 'structG', 'hp', 'supercruise', 'maxStt', 'twsSalvoMax', 'rwrDeg', 'stealthLock']) {
         if (rail[f] !== base[f]) throw new Error('XFA-27 Rail flight spec differs from XFA-27: ' + f);
       }
-      if (!rail.isRailGun || !(rail.gunSpoolT > 0) || !rail.railArray || !rail.hasRailgun) throw new Error('XFA-27 Rail gun/railgun flags missing');
-      if (!(XFA_RG1_SPEC.directDmg < PW_EML_SPEC.directDmg && XFA_RG1_SPEC.aoeDmg < PW_EML_SPEC.aoeDmg && XFA_RG1_SPEC.trailDps < PW_EML_SPEC.trailDps)) throw new Error('RG#1 must have reduced Cordium RG damage');
-      if (!(XFA_RG2_SPEC.multi && XFA_RG2_SPEC.multiMax === 6 && XFA_RG2_SPEC.burstCnt === 1)) throw new Error('RG#2 must be single-shot 6-target tracker');
-      if (!XFA_RG3_SPEC.groundTrack || !(XFA_RG3_SPEC.groundDmgMul > 1)) throw new Error('RG#3 must be a ground-tracking railgun');
+      if (!rail.isRailGun || rail.gun !== 400 || Math.abs(rail.gunRate * 60 - 800) > 1e-6 || Math.abs(rail.gunRateMin * 60 - 200) > 1e-6 || rail.gunSpoolT !== 2.4) throw new Error('XFA-27 Rail gun spec wrong');
+      if (!rail.stdEml || !rail.bellyEml) throw new Error('XFA-27 Rail std/belly EML missing');
+      for (const key of ['loadouts', 'loadouts2', 'loadouts3', 'loadouts4']) {
+        const lst = rail[key];
+        if (lst.length !== 3) throw new Error(key + ' should have 3 presets (one per special railgun)');
+        const names = lst.map((L) => L.railgunSpec && L.railgunSpec.name).join();
+        if (names !== [XFA_LOCK6_SPEC.name, XFA_SHOTGUN_SPEC.name, XFA_HELIOS_SPEC.name].join()) throw new Error(key + ' preset specs wrong: ' + names);
+        for (const L of lst) if ((L.aim9 || 0) || (L.aim120 || 0) || (L.aim7 || 0)) throw new Error('XFA-27 Rail must carry no missiles');
+      }
       if (!TECH_TREE_AIRCRAFT.xfa27rail || TECH_TREE_AIRCRAFT.xfa27rail.bpSeasonId !== 's3_phantom_meridian' || TECH_TREE_AIRCRAFT.xfa27rail.bpTierReq !== 30) throw new Error('xfa27rail tech tree node mismatch');
-      const w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'xfa27rail', mission: 1, air: true });
-      const P = w.player;
+      // 파일런: 특수 레일건 택1 스테이션 + 고정 표준 EML 2 + 미사일 옵션 없음, 선택 → 스펙 반영
+      const sch = getPylonSchema(rail, 1);
+      const spSt = sch.stations.find((s) => s.id === 'SP-RG');
+      if (!spSt || !spSt.requiredChoice || spSt.options.map((o) => o.wpnId).join() !== 'rail_lock6,rail_shotgun,rail_helios') throw new Error('SP-RG station wrong');
+      if (sch.stations.some((s) => s.options.some((o) => ['aim9', 'qaam', 'darkfire', 'aim120'].includes(o.wpnId)))) throw new Error('XFA-27 Rail pylon must not offer missiles');
+      for (const [optKey, spec] of [['rail_shotgun', XFA_SHOTGUN_SPEC], ['rail_helios', XFA_HELIOS_SPEC]]) {
+        const sel = presetToPylonConfig(rail, rail.loadouts[0], 1, false);
+        sel['SP-RG'] = spSt.options.find((o) => o.wpnId === optKey).key;
+        const CL = compilePylonLoadout(rail, sel, 1);
+        if (!CL.hasRailgun || CL.railgunSpec !== spec) throw new Error('pylon choice ' + optKey + ' not applied');
+      }
+      const preSel = presetToPylonConfig(rail, rail.loadouts[2], 1, false);
+      if (spSt.options.find((o) => o.key === preSel['SP-RG']).wpnId !== 'rail_helios') throw new Error('preset -> pylon special railgun mapping wrong');
       const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
-      for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
-      // 0번 슬롯 3종 순환
-      const ents = getSlotWeaponEntries(P, 0);
-      if (ents.length !== 3) throw new Error('slot 0 should list 3 railguns, got ' + ents.length);
-      const seen = [];
-      for (let i = 0; i < 4; i++) { selectWeapon(w, 0); seen.push(getActiveSlotWeapon(P, 0)); }
-      if (seen.join() !== 'RAILGUN:rg1,RAILGUN:rg2,RAILGUN:rg3,RAILGUN:rg1') throw new Error('slot 0 cycle wrong: ' + seen.join());
-      // 기총 스풀업: 2.4초 이전 무발사, 이후 레일 슬러그 발사
+      const hold = Object.assign({}, inp, { gun: true });
+      const mk = (lo, mission) => { const w = newWorld({ difficulty: 'normal', loadout: lo, aircraft: 'xfa27rail', mission: mission || 1, air: true }); for (let i = 0; i < 300; i++) stepWorld(w, inp, 1 / 60); return w; };
+      // [기총] 즉발 + 2.4초 동안 200→800RPM 가속
+      let w = mk(0); let P = w.player;
+      if (P.st.aim9 || P.st.aim120 || P.st.stdEml !== 20) throw new Error('stores wrong: ' + JSON.stringify(P.st));
       P.wsel = 4;
-      const gunInp = Object.assign({}, inp, { gun: true });
-      let firstT = -1;
-      for (let i = 0; i < 240; i++) { stepWorld(w, gunInp, 1 / 60); if (firstT < 0 && w.bullets.length > 0) firstT = i / 60; }
-      if (!(firstT >= rail.gunSpoolT - 0.1 && firstT < rail.gunSpoolT + 0.4)) throw new Error('rail gun spool-up timing wrong: first bullet at ' + firstT);
-      const b0 = w.bullets[0];
-      if (!b0 || !b0.isRailSlug || !(Math.hypot(...b0.vel) >= RAIL_GUN_SPEC.speed - 1)) throw new Error('rail slug bullet invalid');
-      // RG#2: STT 6표적에 6발 일제사격 (표적마다 레일빔 1개)
-      selectWeapon(w, 0); P.wsel = 0;
-      while (getActiveSlotWeapon(P, 0) !== 'RAILGUN:rg2') selectWeapon(w, 0);
-      const foes = [...w.escorts, ...w.bombers].filter((e) => e.alive).slice(0, 6);
-      if (foes.length < 3) throw new Error('not enough targets for multi-lock test');
-      foes.forEach((e, i) => { e.pos = [P.pos[0] + P.f[0] * (8000 + i * 500) + P.r[0] * (i - 3) * 500, P.pos[1] + (i - 3) * 100, P.pos[2] + P.f[2] * (8000 + i * 500) + P.r[2] * (i - 3) * 500]; });
-      P.radar.sttSet = foes.map((e) => e.id);
-      for (const e of foes) P.radar.tracks[e.id] = { e, pos: e.pos.slice(), vel: (e.vel || [0, 0, 0]).slice(), age: 0, tws: false };
-      P.radar.tgt = foes[0].id; P.radar.mode = 'STT';
-      const nTg = getRailgunTargets(w, P, getRailgunSpec(P)).length;
-      if (nTg !== foes.length) throw new Error('multi-lock target count ' + nTg + ' != ' + foes.length);
-      const hp0 = foes.map((e) => e.hp);
+      const perFrame = [];
+      for (let i = 0; i < 240; i++) { const g0 = P.st.gun; stepWorld(w, hold, 1 / 60); perFrame.push(g0 - P.st.gun); }
+      const firstShot = perFrame.findIndex((n) => n > 0);
+      const lastSec = perFrame.slice(180).reduce((s, x) => s + x, 0), firstSec = perFrame.slice(0, 60).reduce((s, x) => s + x, 0);
+      if (firstShot < 0 || firstShot > 8) throw new Error('rail gun should fire immediately (bay delay only), first at frame ' + firstShot);
+      if (!(lastSec >= 12 && lastSec <= 15) || !(firstSec < lastSec)) throw new Error('rail gun RPM ramp wrong: first sec ' + firstSec + ' / last sec ' + lastSec);
+      // [1번 표준 EML]
+      P.wsel = 1; P._bayReadyFire = true; P.bayOpenT = 1;
+      fire(w);
+      if (P.st.stdEml !== 19 || !(P.stdEmlCd > 0)) throw new Error('std EML did not fire');
+      const beamsNow = () => w.fx.filter((f) => f.type === 'railBeam').length;
+      // [6락 EML] 전방 ±15° 전용 락온 + 6발 동시 발사 + 12초 재장전 + 홀드 차징
+      const foes = [...w.escorts, ...w.bombers].filter((e) => e.alive).slice(0, 3);
+      if (foes.length < 3) throw new Error('not enough foes');
+      const place = () => foes.forEach((e, i) => { e.alive = true; e.pos = V.add(V.madd(P.pos, P.f, 9000 + i * 600), V.mul(P.r, (i - 1) * 400)); e.vel = P.vel.slice(); });
+      P.wsel = 0; place(); stepWorld(w, inp, 1 / 60);
+      const lk = P.railLocks || [];
+      if (lk.length !== 3 || lk.reduce((s, x) => s + x.count, 0) !== 6) throw new Error('6-lock smart allocation wrong: ' + JSON.stringify(lk.map((x) => x.count)));
       startPlayerRailgun(w);
-      if (P.rg.state !== 'PCHARGE') throw new Error('RG#2 did not start hold-charging: ' + P.rg.state);
-      const holdInp = Object.assign({}, inp, { gun: true });
-      const seenBeams = new Set();
-      for (let i = 0; i < 300; i++) {
-        if (i < 101) { P.radar.sttSet = foes.map((e) => e.id); for (const e of foes) P.radar.tracks[e.id] = { e, pos: e.pos.slice(), vel: (e.vel || [0, 0, 0]).slice(), age: 0, tws: false }; P.radar.tgt = foes[0].id; P.radar.mode = 'STT'; }
-        stepWorld(w, i < 100 ? holdInp : inp, 1 / 60);
-        for (const f of w.fx) if (f.type === 'railBeam') seenBeams.add(f);
-        if (typeof drawWorld === 'function' && i % 40 === 0) { drawWorld(rctx, w); drawHud(rctx, w); }
+      if (P.rg.state !== 'PCHARGE') throw new Error('6-lock should use hold charge');
+      let maxBeamsOneFrame = 0;
+      for (let i = 0; i < 110; i++) { place(); const n0 = beamsNow(); stepWorld(w, i < 100 ? hold : inp, 1 / 60); maxBeamsOneFrame = Math.max(maxBeamsOneFrame, beamsNow() - n0); }
+      if (maxBeamsOneFrame !== 6) throw new Error('6-lock must fire all 6 in the same frame, got ' + maxBeamsOneFrame);
+      if (!(P.rg.cd > 11 && P.rg.cd <= 12)) throw new Error('6-lock reload should be 12s, got ' + P.rg.cd);
+      // [0번 길게] 복부 EML: 0.4초 홀드 → 차징 → 발사 → 15초 재장전 / 배면 자세 불가
+      P.d0Down = w.t; P.d0Fired = false;
+      for (let i = 0; i < 30; i++) stepWorld(w, inp, 1 / 60);
+      if (!P.d0Fired || !P.belly || P.belly.state !== 'CHARGE') throw new Error('belly EML hold trigger failed');
+      for (let i = 0; i < 80; i++) stepWorld(w, inp, 1 / 60);
+      if (!(P.belly.cd > 13 && P.belly.cd <= 15)) throw new Error('belly EML did not fire/reload: ' + JSON.stringify(P.belly));
+      const fU = P.u.slice(), fR = P.r.slice();
+      P.u = V.mul(P.u, -1); P.r = V.mul(P.r, -1);
+      if (isBellyAttitudeOk(P, rail.bellyEml)) throw new Error('belly EML must refuse inverted attitude');
+      P.u = fU; P.r = fR;
+      for (let k = 0; k < 4; k++) { drawWorld(rctx, w); drawHud(rctx, w); stepWorld(w, inp, 1 / 60); }
+      // [산탄 EML] 홀드 연사 · 8산탄 · 탄창 8 × 6 · 소진 후 재보급 전 사용 불가
+      w = mk(1); P = w.player; P.wsel = 0;
+      if (getRailgunSpec(P) !== XFA_SHOTGUN_SPEC || P.st.rgMags !== 5 || P.rg.magAmmo !== 8) throw new Error('shotgun preset init wrong');
+      let shotsSg = 0, pel = 0;
+      for (let i = 0; i < 60 * 30; i++) { const m0 = P.rg.magAmmo, n0 = beamsNow(); stepWorld(w, hold, 1 / 60); pel = Math.max(pel, beamsNow() - n0); if (P.rg.magAmmo < m0) shotsSg++; if (i % 300 === 0) { drawWorld(rctx, w); drawHud(rctx, w); } }
+      if (shotsSg !== 48 || pel !== XFA_SHOTGUN_SPEC.pellets || !P.rg.magDepleted) throw new Error('shotgun magazines wrong: shots ' + shotsSg + ' pellets ' + pel + ' depleted ' + P.rg.magDepleted);
+      refillRailgunMagazine(P);
+      if (P.rg.magDepleted || P.rg.magAmmo !== 8) throw new Error('refill failed');
+      // [헬리오스 EML] 락온 없음 → 20km 교차 폭발 / 경로 차단 → 폭발 없음
+      const heliosRun = (blocked) => {
+        const hw = mk(2); const HP = hw.player; HP.wsel = 0; HP.pos[1] = 8000;
+        const f2 = [...hw.escorts, ...hw.bombers].filter((e) => e.alive);
+        const nose = V.madd(HP.pos, HP.f, 8);
+        const meet = V.madd(nose, HP.f, XFA_HELIOS_SPEC.meetFreeM);
+        const lp0 = V.madd(nose, HP.r, -XFA_HELIOS_SPEC.barrelHalf);
+        const victim = f2[1], blocker = f2[0];
+        const put = () => {
+          victim.pos = V.add(meet, [40, 0, 0]); victim.vel = [0, 0, 0];
+          blocker.pos = blocked ? V.madd(lp0, V.norm(V.sub(meet, lp0)), 8000) : V.add(meet, [0, 6000, 0]); blocker.vel = [0, 0, 0];
+        };
+        put();
+        const vh0 = victim.hp;
+        startPlayerRailgun(hw);
+        if (!(hw.heliosShells && hw.heliosShells.length === 1) || HP.rg.cd !== XFA_HELIOS_SPEC.cooldown) throw new Error('helios did not launch');
+        let exploded = false;
+        for (let i = 0; i < 60 * 5; i++) { put(); const hs = hw.heliosShells[0]; stepWorld(hw, inp, 1 / 60); if (hs && hs.exploded) exploded = true; if (i % 60 === 0) { drawWorld(rctx, hw); drawHud(rctx, hw); } }
+        return { exploded, victimHit: victim.hp < vh0 || !victim.alive };
+      };
+      const freeR = heliosRun(false);
+      if (!freeR.exploded || !freeR.victimHit) throw new Error('helios free shot should detonate at 20km: ' + JSON.stringify(freeR));
+      const blockR = heliosRun(true);
+      if (blockR.exploded || blockR.victimHit) throw new Error('helios blocked shot must not detonate: ' + JSON.stringify(blockR));
+      if (!(XFA_HELIOS_SPEC.blastR > BOMB.fab5000.radius && XFA_HELIOS_SPEC.blastDmg === BOMB.mk84.dmg)) throw new Error('helios blast radius/damage rule violated');
+    });
+    // 4d-3b) 홀드 차징 규칙(차징형 레일건): 탭 30% / 풀차징 100% / 취소 시 5초 쿨다운 + 손상 5% 누적(상한 50%) / 기수 보정은 충전 중에만 / X-02S 현행 유지
+    tryRun('Railgun hold-to-charge rule (PW-Mk.I Cordium RG) & X-02S unchanged', () => {
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      const hold2 = Object.assign({}, inp, { gun: true });
+      const w2 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'pwmk1', mission: 1, air: true });
+      const P2 = w2.player, RS = getRailgunSpec(P2);
+      if (!isPChargeRail(RS)) throw new Error('PW-Mk.I Cordium RG should be a hold-charge railgun');
+      for (let i = 0; i < 400; i++) stepWorld(w2, inp, 1 / 60);
+      P2.wsel = 0;
+      const waitCd = () => { for (let i = 0; i < 60 * 40 && P2.rg.cd > 0; i++) stepWorld(w2, inp, 1 / 60); };
+      startPlayerRailgun(w2); stepWorld(w2, inp, 1 / 60);
+      if (P2.rg.state !== 'BURST' || Math.abs(P2.rg.shotDmgMul - RAIL_PCHARGE.minFrac) > 0.03) throw new Error('tap should fire at ~30% damage: ' + P2.rg.state + ' ' + P2.rg.shotDmgMul);
+      for (let i = 0; i < 20; i++) stepWorld(w2, inp, 1 / 60);
+      waitCd();
+      startPlayerRailgun(w2);
+      for (let i = 0; i < 60 * (RS.chargeT + 0.3); i++) stepWorld(w2, hold2, 1 / 60);
+      if (P2.rg.state !== 'PCHARGE') throw new Error('should keep charging while held beyond chargeT');
+      stepWorld(w2, inp, 1 / 60);
+      if (Math.abs(P2.rg.shotDmgMul - 1) > 0.02) throw new Error('full charge should be 100% damage: ' + P2.rg.shotDmgMul);
+      for (let i = 0; i < 20; i++) stepWorld(w2, inp, 1 / 60);
+      if (!(P2.rg.cd > RS.cooldown * 0.9)) throw new Error('full-charge cooldown should be ~full: ' + P2.rg.cd);
+      waitCd();
+      startPlayerRailgun(w2);
+      for (let i = 0; i < 20; i++) stepWorld(w2, hold2, 1 / 60);
+      P2.wsel = 1;
+      stepWorld(w2, hold2, 1 / 60);
+      if (P2.rg.state !== 'IDLE' || P2.rg.cd < RAIL_PCHARGE.cancelCd - 0.2 || Math.abs(P2.rg.dmgPct - 0.05) > 1e-6) throw new Error('cancel rule wrong: ' + JSON.stringify({ s: P2.rg.state, cd: P2.rg.cd, d: P2.rg.dmgPct }));
+      if (Math.abs(railPChargeTime(P2.rg, RS) - RS.chargeT * 1.05) > 1e-6) throw new Error('charge time should scale with coil damage');
+      P2.wsel = 0; waitCd();
+      startPlayerRailgun(w2);
+      for (let i = 0; i < 60 * (RS.chargeT * 1.05 + 0.3); i++) stepWorld(w2, hold2, 1 / 60);
+      stepWorld(w2, inp, 1 / 60);
+      if (Math.abs(P2.rg.shotDmgMul - 0.95) > 0.02) throw new Error('max damage should drop by coil damage: ' + P2.rg.shotDmgMul);
+      for (let i = 0; i < 20; i++) stepWorld(w2, inp, 1 / 60);
+      waitCd();
+      for (let n = 0; n < 14; n++) {
+        startPlayerRailgun(w2); stepWorld(w2, hold2, 1 / 60);
+        if (P2.rg.state !== 'PCHARGE') throw new Error('expected PCHARGE for cancel loop');
+        P2.wsel = 1; stepWorld(w2, hold2, 1 / 60); P2.wsel = 0; P2.rg.cd = 0;
       }
-      if (seenBeams.size !== foes.length) throw new Error('RG#2 expected ' + foes.length + ' beams, got ' + seenBeams.size);
-      if (!foes.some((e, i) => e.hp < hp0[i])) throw new Error('RG#2 dealt no damage');
-      if (!(P.rg.cd > 10)) throw new Error('RG#2 cooldown not applied: ' + P.rg.cd);
-      // 모드 전환 가드: 차징 중 전환 불가
-      // RG#3: 지상 표적 추적 (미션 3 지상군)
-      const gw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'xfa27rail', mission: 3, air: true });
-      const GP = gw.player;
-      for (let i = 0; i < 400; i++) stepWorld(gw, inp, 1 / 60);
-      selectWeapon(gw, 0); selectWeapon(gw, 0); selectWeapon(gw, 0); GP.wsel = 0;
-      if (getActiveSlotWeapon(GP, 0) !== 'RAILGUN:rg3') throw new Error('RG#3 not selected');
-      const gt = getRailgunTarget(gw, GP, getRailgunSpec(GP));
-      if (!gt) throw new Error('RG#3 found no ground target');
-      const ghp = gt.hp;
-      startPlayerRailgun(gw);
-      if (GP.rg.state !== 'PCHARGE') throw new Error('RG#3 did not start hold-charging');
-      for (let i = 0; i < 240; i++) stepWorld(gw, i < 90 ? Object.assign({}, inp, { gun: true }) : inp, 1 / 60);
-      if (!(gt.hp < ghp)) throw new Error('RG#3 dealt no damage to ground target');
-      if (!(railTypeMul(gw, XFA_RG3_SPEC, gt) > 1 && railTypeMul(gw, XFA_RG3_SPEC, GP) < 1)) throw new Error('RG#3 ground/air multipliers wrong');
-      // 홀드 차징 규칙: 탭 30% / 풀차징 100% / 취소 시 5초 쿨다운 + 손상 5% 누적(최대피해↓·충전시간↑, 상한 50%) / 보정은 충전 중에만 / X-02S는 현행 유지
-      {
-        const w2 = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'xfa27rail', mission: 1, air: true });
-        const P2 = w2.player, RS = XFA_RG1_SPEC;
-        for (let i = 0; i < 400; i++) stepWorld(w2, inp, 1 / 60);
-        selectWeapon(w2, 0); P2.wsel = 0;
-        while (getActiveSlotWeapon(P2, 0) !== 'RAILGUN:rg1') selectWeapon(w2, 0);
-        const hold2 = Object.assign({}, inp, { gun: true });
-        const waitCd = () => { for (let i = 0; i < 60 * 40 && P2.rg.cd > 0; i++) stepWorld(w2, inp, 1 / 60); };
-        // 탭 = 30%
-        startPlayerRailgun(w2); stepWorld(w2, inp, 1 / 60);
-        if (P2.rg.state !== 'BURST' || Math.abs(P2.rg.shotDmgMul - RAIL_PCHARGE.minFrac) > 0.03) throw new Error('tap should fire at ~30% damage: ' + P2.rg.state + ' ' + P2.rg.shotDmgMul);
-        for (let i = 0; i < 20; i++) stepWorld(w2, inp, 1 / 60);
-        waitCd();
-        // 풀차징 = 100%, 쿨다운 비례
-        startPlayerRailgun(w2);
-        for (let i = 0; i < 60 * (RS.chargeT + 0.3); i++) stepWorld(w2, hold2, 1 / 60);
-        if (P2.rg.state !== 'PCHARGE') throw new Error('should keep charging while held beyond chargeT');
-        stepWorld(w2, inp, 1 / 60);
-        if (Math.abs(P2.rg.shotDmgMul - 1) > 0.02) throw new Error('full charge should be 100% damage: ' + P2.rg.shotDmgMul);
-        for (let i = 0; i < 20; i++) stepWorld(w2, inp, 1 / 60);
-        if (!(P2.rg.cd > RS.cooldown * 0.9)) throw new Error('full-charge cooldown should be ~full: ' + P2.rg.cd);
-        waitCd();
-        // 취소: 무장 변경 → 5초 쿨다운 + 손상 5%
-        startPlayerRailgun(w2);
-        for (let i = 0; i < 20; i++) stepWorld(w2, hold2, 1 / 60);
-        P2.wsel = 1;
-        stepWorld(w2, hold2, 1 / 60);
-        if (P2.rg.state !== 'IDLE' || P2.rg.cd < RAIL_PCHARGE.cancelCd - 0.2 || Math.abs(P2.rg.dmgPct - 0.05) > 1e-6) throw new Error('cancel rule wrong: ' + JSON.stringify({ s: P2.rg.state, cd: P2.rg.cd, d: P2.rg.dmgPct }));
-        if (Math.abs(railPChargeTime(P2.rg, RS) - RS.chargeT * 1.05) > 1e-6) throw new Error('charge time should scale with coil damage');
-        P2.wsel = 0; waitCd();
-        startPlayerRailgun(w2);
-        for (let i = 0; i < 60 * (RS.chargeT * 1.05 + 0.3); i++) stepWorld(w2, hold2, 1 / 60);
-        stepWorld(w2, inp, 1 / 60);
-        if (Math.abs(P2.rg.shotDmgMul - 0.95) > 0.02) throw new Error('max damage should drop by coil damage: ' + P2.rg.shotDmgMul);
-        for (let i = 0; i < 20; i++) stepWorld(w2, inp, 1 / 60);
-        waitCd();
-        // 손상 누적 상한
-        for (let n = 0; n < 14; n++) {
-          startPlayerRailgun(w2); stepWorld(w2, hold2, 1 / 60);
-          if (P2.rg.state !== 'PCHARGE') throw new Error('expected PCHARGE for cancel loop');
-          P2.wsel = 1; stepWorld(w2, hold2, 1 / 60); P2.wsel = 0; P2.rg.cd = 0;
-        }
-        if (Math.abs(P2.rg.dmgPct - RAIL_PCHARGE.dmgCap) > 1e-6) throw new Error('coil damage cap wrong: ' + P2.rg.dmgPct);
-        // 기수 보정은 충전 중에만
-        P2.rg.cd = 0; P2.rg.state = 'IDLE';
-        const tg = [...w2.escorts, ...w2.bombers].find((e) => e.alive);
-        const off8 = V.norm(V.add(V.mul(P2.f, Math.cos(8 * D2R)), V.mul(P2.r, Math.sin(8 * D2R))));
-        tg.pos = V.madd(P2.pos, off8, 9000); tg.vel = P2.vel.slice();
-        P2.radar.sttSet = [tg.id]; P2.radar.tgt = tg.id; P2.radar.mode = 'STT';
-        P2.radar.tracks[tg.id] = { e: tg, pos: tg.pos.slice(), vel: tg.vel.slice(), age: 0, tws: false };
-        const f0 = P2.f.slice();
-        stepRailgun(w2, P2, 0.5, inp);
-        if (V.angle(f0, P2.f) > 1e-6) throw new Error('nose assist must not act while merely selected/ready');
-        startPlayerRailgun(w2);
-        stepRailgun(w2, P2, 0.5, hold2);
-        if (!(V.angle(f0, P2.f) > 1e-4)) throw new Error('nose assist should act while charging');
-        // X-02S는 현행 유지 (홀드 단계식)
-        const wx = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'x02s', mission: 1, air: true });
-        for (let i = 0; i < 400; i++) stepWorld(wx, inp, 1 / 60);
-        wx.player.wsel = 0; startPlayerRailgun(wx);
-        if (wx.player.rg.state !== 'HOLD_CHARGE') throw new Error('X-02S should keep its stage-based hold charge: ' + wx.player.rg.state);
-      }
-      // HUD/월드 렌더 스모크 (3종 + 기총 스풀 게이지)
-      for (let m = 0; m < 3; m++) { drawWorld(rctx, gw); drawHud(rctx, gw); selectWeapon(gw, 0); }
-      GP.wsel = 4; GP.gunSpool = 0.5; drawWorld(rctx, gw); drawHud(rctx, gw);
+      if (Math.abs(P2.rg.dmgPct - RAIL_PCHARGE.dmgCap) > 1e-6) throw new Error('coil damage cap wrong: ' + P2.rg.dmgPct);
+      P2.rg.cd = 0; P2.rg.state = 'IDLE';
+      const tg = [...w2.escorts, ...w2.bombers].find((e) => e.alive);
+      const off8 = V.norm(V.add(V.mul(P2.f, Math.cos(8 * D2R)), V.mul(P2.r, Math.sin(8 * D2R))));
+      tg.pos = V.madd(P2.pos, off8, 9000); tg.vel = P2.vel.slice();
+      P2.radar.sttSet = [tg.id]; P2.radar.tgt = tg.id; P2.radar.mode = 'STT';
+      P2.radar.tracks[tg.id] = { e: tg, pos: tg.pos.slice(), vel: tg.vel.slice(), age: 0, tws: false };
+      const f0 = P2.f.slice();
+      stepRailgun(w2, P2, 0.5, inp);
+      if (V.angle(f0, P2.f) > 1e-6) throw new Error('nose assist must not act while merely selected/ready');
+      startPlayerRailgun(w2);
+      stepRailgun(w2, P2, 0.5, hold2);
+      if (!(V.angle(f0, P2.f) > 1e-4)) throw new Error('nose assist should act while charging');
+      const wx = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'x02s', mission: 1, air: true });
+      for (let i = 0; i < 400; i++) stepWorld(wx, inp, 1 / 60);
+      wx.player.wsel = 0; startPlayerRailgun(wx);
+      if (wx.player.rg.state !== 'HOLD_CHARGE') throw new Error('X-02S should keep its stage-based hold charge: ' + wx.player.rg.state);
     });
     // 4d-4) S4 T30 ADF-01 Helios: 원형과 동일 비행 제원 + 연속 레이저 기총(조사 누적·대기 보정·열) + HELIOS CORE(FAN/AEGIS) + ARH 미탑재
     tryRun('ADF-01 Helios (S4 T30) laser gun & HELIOS CORE', () => {

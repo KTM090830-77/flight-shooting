@@ -190,6 +190,36 @@ function drawSeeker(ctx, W) {
   }
 }
 
+// XFA-27 Rail: 1번 표준 EML 조준점 + 복부 EML(0번 길게) 상태 표시
+function drawRailExtrasHud(ctx, W) {
+  const P = W.player;
+  if (!P || !P.alive || !P.ac) return;
+  const S = P.ac.stdEml;
+  if (S && P.wsel === 1) {
+    const tgt = sttLockedTarget(P);
+    const inR = !!(tgt && tgt.alive && V.dist(tgt.pos, P.pos) <= S.range);
+    const dir = inR ? calcRailgunAimDir(P, tgt, S) : P.f;
+    const pip = dirScr(dir);
+    const col = (P.st.stdEml || 0) <= 0 ? '#888' : inR ? '#5cf' : '#ffd24a';
+    if (pip) {
+      ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(pip[0], pip[1], 12, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pip[0] - 20, pip[1]); ctx.lineTo(pip[0] - 8, pip[1]); ctx.moveTo(pip[0] + 8, pip[1]); ctx.lineTo(pip[0] + 20, pip[1]); ctx.stroke();
+      txt(ctx, `${S.name} x${P.st.stdEml || 0} — ${inR ? `LEAD LOCK ${(V.dist(tgt.pos, P.pos) / 1000).toFixed(1)}km` : 'BORESIGHT'} · DMG ${S.directDmg}`, pip[0], pip[1] + 28, col, 'center', 12);
+    }
+  }
+  const B = P.ac.bellyEml;
+  if (B) {
+    const bl = P.belly || { state: 'IDLE', cd: 0 };
+    const okAtt = (typeof isBellyAttitudeOk === 'function') ? isBellyAttitudeOk(P, B) : true;
+    const st = bl.state === 'CHARGE' ? `CHARGING ${Math.max(0, bl.t).toFixed(2)}s`
+      : bl.cd > 0 ? `재장전 ${bl.cd.toFixed(1)}s`
+        : okAtt ? 'READY (0 길게)' : '자세 불가';
+    const col = bl.state === 'CHARGE' ? '#ff9a3a' : bl.cd > 0 ? '#888' : okAtt ? '#7dff8a' : '#ffaa55';
+    txt(ctx, `${B.name}: ${st}`, VW / 2, VH - 94, col, 'center', 11);
+  }
+}
+
 function drawGunHeat(ctx, W) {
   const P = W.player;
   // 속사 레일건 스풀업 게이지
@@ -200,7 +230,8 @@ function drawGunHeat(ctx, W) {
     ctx.fillStyle = 'rgba(40,60,80,0.8)'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = sp >= 1 ? '#7fd2ff' : '#ffd24a'; ctx.fillRect(x, y, w * sp, h);
     ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
-    txt(ctx, (P.ac.gunName || 'RAIL') + (sp >= 1 ? ' READY' : ' SPOOL ' + Math.round(sp * 100) + '%'), x + w / 2, y - 6, sp >= 1 ? '#7fd2ff' : '#ffd24a', 'center', 11);
+    const rpmNow = Math.round(((P.gunRateNow != null ? P.gunRateNow : (P.ac.gunRateMin || P.ac.gunRate || 0))) * 60);
+    txt(ctx, `${P.ac.gunName || 'RAIL'} ${rpmNow} RPM${sp >= 1 ? ' (MAX)' : ''}`, x + w / 2, y - 6, sp >= 1 ? '#7fd2ff' : '#ffd24a', 'center', 11);
   }
   if (P && P.alive && P.wsel === 4 && P.ac && P.ac.isLaserGun && P.hl) {
     const hg = P.hl;
@@ -654,8 +685,18 @@ function drawAgmReticle(ctx, W) {
         ? ` [${rg.magAmmo != null ? rg.magAmmo : RSPEC.magSize}/${RSPEC.magSize}]`
         : isMulti ? ` [${readyCnt}/${totalCnt}${nextRecov > 0 ? ' · 충전 ' + nextRecov.toFixed(1) + 's' : ''}]` : '';
       let statusTxt = '';
-      if (isMag && rg.magReloading) {
-        statusTxt = `${RSPEC.name}${chgTag} MAG RELOAD (${remCd.toFixed(1)}s)`;
+      const spare = (RSPEC.magCount > 0 && P.st) ? (P.st.rgMags || 0) : 0;
+      if (isMag && rg.magDepleted) {
+        statusTxt = `${RSPEC.name} — 전 탄창 소진 (기지 재보급 필요)`;
+      } else if (isMag && rg.magReloading) {
+        statusTxt = `${RSPEC.name}${chgTag} MAG ${RSPEC.magCount > 0 ? 'CHANGE' : 'RELOAD'} (${remCd.toFixed(1)}s)${RSPEC.magCount > 0 ? ` · 예비 탄창 ${spare}` : ''}`;
+      } else if (RSPEC.helios) {
+        const meetD = (sttTgt && tgtDist <= RSPEC.meetMaxM) ? tgtDist : RSPEC.meetFreeM;
+        statusTxt = rg.cd > 0
+          ? `${RSPEC.name} 재장전 ${rg.cd.toFixed(1)}s`
+          : `${RSPEC.name} ${sttTgt && tgtDist <= RSPEC.meetMaxM ? 'LOCK' : 'FREE'} — ${(meetD / 1000).toFixed(1)}km 교차 폭발 (반경 ${RSPEC.blastR}m · ${RSPEC.blastDmg})`;
+      } else if (RSPEC.pellets > 1) {
+        statusTxt = `${RSPEC.name}${chgTag} · 예비 탄창 ${spare} — 좌클릭 홀드 연사 (${RSPEC.pellets}산탄 × ${RSPEC.directDmg})`;
       } else if (rg.state === 'HOLD_CHARGE') {
         const stg = rg.chargedShots || 1;
         const pips = `${stg >= 1 ? '●' : '○'}${stg >= 2 ? '●' : '○'}${stg >= 3 ? '●' : '○'}${stg >= 4 ? '+★' : '·○'}`;
@@ -675,6 +716,12 @@ function drawAgmReticle(ctx, W) {
         statusTxt = `${RSPEC.name}${chgTag} CHARGING ${rg.timer.toFixed(2)}s (${RSPEC.burstCnt > 1 ? RSPEC.burstCnt + '-BURST' : 'DMG ' + liveDmg})`;
       } else if (RSPEC.multi && rg.state === 'BURST') {
         statusTxt = `${RSPEC.name} 일제사격 ${rg.shotsFired || 0}/${rg.totalBurst || 0}`;
+      } else if (RSPEC.multi && RSPEC.lockMode === 'smart') {
+        const lk = P.railLocks || [];
+        const nShots = lk.reduce((s, x) => s + x.count, 0);
+        statusTxt = lk.length
+          ? `${RSPEC.name} LOCK ${lk.length}표적 / ${nShots}발 배분 — 좌클릭 홀드 충전 후 해제 시 동시 발사`
+          : `${RSPEC.name} — 전방 ±${RSPEC.lockConeDeg}° · ${(RSPEC.range / 1000).toFixed(0)}km 이내 표적 없음`;
       } else if (RSPEC.multi) {
         const mtN = (typeof getRailgunTargets === 'function') ? getRailgunTargets(W, P, RSPEC).length : 0;
         statusTxt = mtN > 0
@@ -716,7 +763,23 @@ function drawAgmReticle(ctx, W) {
       }
       txt(ctx, statusTxt, pip[0], pip[1] + 38, col, 'center', 13);
     }
-    if (RSPEC.multi && typeof getRailgunTargets === 'function') {
+    if (RSPEC.multi && RSPEC.lockMode === 'smart') {
+      // 전용 다중 락온: 락온 원(±lockConeDeg) + 표적별 배분 발수 마름모 표시
+      const edgeL = dirScr(V.norm(rotV(P.f, P.u, (RSPEC.lockConeDeg || 15) * D2R)));
+      const cpt = dirScr(P.f);
+      if (edgeL && cpt) {
+        ctx.strokeStyle = 'rgba(92, 204, 255, 0.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.arc(cpt[0], cpt[1], Math.max(20, Math.hypot(edgeL[0] - cpt[0], edgeL[1] - cpt[1])), 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      for (const lk of (P.railLocks || [])) {
+        const s = lk.e && lk.e.alive ? proj(lk.e.pos) : null;
+        if (!s) continue;
+        ctx.strokeStyle = '#5cf'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(s[0], s[1] - 17); ctx.lineTo(s[0] + 17, s[1]); ctx.lineTo(s[0], s[1] + 17); ctx.lineTo(s[0] - 17, s[1]); ctx.closePath(); ctx.stroke();
+        txt(ctx, `×${lk.count}`, s[0], s[1] - 22, '#5cf', 'center', 12);
+      }
+    } else if (RSPEC.multi && typeof getRailgunTargets === 'function') {
       const mtLst = (rg.state === 'BURST' || rg.state === 'CHARGE') && rg.mtList ? rg.mtList : getRailgunTargets(W, P, RSPEC);
       mtLst.forEach((e, i) => {
         if (!e || !e.alive) return;
@@ -2817,7 +2880,9 @@ function drawWeaponRackPanel(ctx, W, P) {
   ] : (() => {
     const rows = [];
     const e1 = typeof getSlotWeaponEntries === 'function' ? getSlotWeaponEntries(P, 1) : [];
-    if (e1.length > 1) {
+    if (P.ac && P.ac.stdEml) {
+      rows.push([1, P.ac.stdEml.name + ((P.stdEmlCd || 0) > 0 ? ` (${P.stdEmlCd.toFixed(1)}s)` : ''), P.st.stdEml || 0, 'EML']);
+    } else if (e1.length > 1) {
       for (const it of e1) rows.push([1, it.name, it.ammo, 'IR', it.id, 1]);
     } else {
       rows.push([1, P.slot1 ? wpnDisplayName(P, P.slot1) : wpnDisplayName(P, 'aim9'), P.st.aim9, 'IR']);
@@ -2893,10 +2958,12 @@ function drawWeaponRackPanel(ctx, W, P) {
     const isMulti = P.rg && Array.isArray(P.rg.chargeCds);
     const isMag = rSpec.magSize > 0;
     let rgSt = 'RDY';
+    const spareTag = (rSpec.magCount > 0 && P.st) ? ` +${P.st.rgMags || 0}` : '';
     if (isMag && P.rg) {
-      if (P.rg.magReloading) rgSt = `RLD ${Math.ceil(P.rg.cd)}s`;
-      else if (P.rg.cd > 0) rgSt = `${P.rg.magAmmo}/${rSpec.magSize} (${P.rg.cd.toFixed(1)}s)`;
-      else rgSt = `${P.rg.magAmmo != null ? P.rg.magAmmo : rSpec.magSize}/${rSpec.magSize}`;
+      if (P.rg.magDepleted) rgSt = 'EMPTY';
+      else if (P.rg.magReloading) rgSt = `RLD ${P.rg.cd.toFixed(1)}s${spareTag}`;
+      else if (P.rg.cd > 0) rgSt = `${P.rg.magAmmo}/${rSpec.magSize}${spareTag} (${P.rg.cd.toFixed(1)}s)`;
+      else rgSt = `${P.rg.magAmmo != null ? P.rg.magAmmo : rSpec.magSize}/${rSpec.magSize}${spareTag}`;
     } else if (P.rg && P.rg.state === 'HOLD_CHARGE') {
       rgSt = P.rg.chargedShots >= 4 ? 'HOLD 3+1' : `HOLD ${P.rg.chargedShots}/3`;
     } else if (P.rg && P.rg.state === 'BURST' && P.rg.finisherWait) {
@@ -2912,11 +2979,12 @@ function drawWeaponRackPanel(ctx, W, P) {
     } else {
       rgSt = !P.rg || P.rg.cd <= 0 ? (P.rg && P.rg.state === 'PCHARGE' ? `HOLD ${Math.round(clamp((P.rg.holdT || 0) / Math.max(0.05, railPChargeTime(P.rg, rSpec)), 0, 1) * 100)}%` : P.rg && P.rg.state === 'CHARGE' ? `CHG ${P.rg.timer.toFixed(1)}s` : 'RDY') : `${Math.ceil(P.rg.cd)}s`;
     }
-    if (P.ac && P.ac.railArray && typeof RAIL_ARRAY_MODES !== 'undefined') {
-      for (const m of RAIL_ARRAY_MODES) wl.push([0, `${m.name} [${rgSt}]`, 1, 'EML', m.id, 0]);
-    } else {
-      wl.push([0, `${rSpec.name} [${rgSt}]`, isMag && P.rg ? (P.rg.magAmmo != null ? P.rg.magAmmo : rSpec.magSize) : 1, 'EML', 'RAILGUN', 0]);
-    }
+    wl.push([0, `${rSpec.name} [${rgSt}]`, isMag && P.rg ? (P.rg.magAmmo != null ? P.rg.magAmmo : rSpec.magSize) : 1, 'EML', 'RAILGUN', 0]);
+  }
+  if (P.ac && P.ac.bellyEml) {
+    const bl = P.belly || { state: 'IDLE', cd: 0 };
+    const bSt = bl.state === 'CHARGE' ? `CHG ${Math.max(0, bl.t).toFixed(1)}s` : bl.cd > 0 ? `${Math.ceil(bl.cd)}s` : 'RDY';
+    wl.push([0, `${P.ac.bellyEml.name} (0 길게) [${bSt}]`, 1, 'EML', 'BELLY', -1]);   // 선택 슬롯이 아니므로 강조하지 않음
   }
 
   // 탄수가 0이고 해당 슬롯 무장이 원래 없는 기본 슬롯(예: AIM-7M 0발)은 흐리게 표시하되 선택된 슬롯은 강조
@@ -4217,6 +4285,7 @@ function drawHud(ctx, W, view) {
   }
   drawCcip(ctx, W);
   drawGunHeat(ctx, W);
+  drawRailExtrasHud(ctx, W);
   drawGunSight(ctx, W);
   if (typeof drawRearTurretHud === 'function') drawRearTurretHud(ctx, W, P);
 

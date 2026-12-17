@@ -257,7 +257,7 @@ function stepKh31pMissile(W, a, dt) {
 // 플레이어 레일건 홀드 차징: 클릭 홀드로 충전(chargeT까지 피해 RAIL_PCHARGE.minFrac→100%), 떼면 발사 · 무장 변경 시 충전 취소(쿨다운 + 레일건 손상 누적)
 // 대상: 차징 시간이 있는 단발/점사형 레일건 (X-02S 홀드 단계식 · CFA-44 즉발 탄창식 · 적 AI는 제외)
 function isPChargeRail(RSPEC) {
-  return !!(RSPEC && !RSPEC.holdCharge && !(RSPEC.magSize > 0) && !(RSPEC.charges > 1) && (RSPEC.chargeT || 0) >= 0.35);
+  return !!(RSPEC && !RSPEC.noPCharge && !RSPEC.holdCharge && !(RSPEC.magSize > 0) && !(RSPEC.charges > 1) && (RSPEC.chargeT || 0) >= 0.35);
 }
 function railPChargeTime(rg, RSPEC) { return RSPEC.chargeT * (1 + ((rg && rg.dmgPct) || 0)); }
 function cancelPlayerRailgunCharge(W, u, RSPEC) {
@@ -274,20 +274,47 @@ function cancelPlayerRailgunCharge(W, u, RSPEC) {
 }
 
 function getRailgunSpec(u) {
-  // 다중 레일건 체계(XFA-27 Rail): 0번 슬롯에서 선택한 모드의 스펙을 사용
-  if (u && u.ac && u.ac.railArray) {
-    const m = getRailArrayMode(u);
-    if (m && m.spec) return m.spec;
-  }
   return (u && (u.railgunSpec || (u.ac && u.ac.railgunSpec))) || RAILGUN;
 }
 
-function getRailArrayMode(u) {
-  const modes = (typeof RAIL_ARRAY_MODES !== 'undefined') ? RAIL_ARRAY_MODES : [];
-  if (!modes.length) return null;
-  const cur = u && u.slotMode && u.slotMode[0];
-  const sub = (typeof cur === 'string' && cur.indexOf(':') > 0) ? cur.slice(cur.indexOf(':') + 1) : null;
-  return modes.find((m) => m.key === sub) || modes[0];
+// 전용 다중 락온(ADMM/BML-U 방식): 기수 전방 lockConeDeg 이내 표적에 잔여 HP 기준으로 탄을 배분하고,
+// 남는 탄은 포착 표적들에 순환 배분해 multiMax발 전탄을 채운다 (같은 표적 중복 락온 허용)
+function calcRailSmartLocks(W, u, RSPEC) {
+  if (!W || !u || !u.alive) return [];
+  const maxN = RSPEC.multiMax || 6;
+  const maxR = RSPEC.range || 24000;
+  const maxAng = (RSPEC.lockConeDeg || 15) * D2R;
+  const dmgPer = Math.max(1, RSPEC.directDmg || 100);
+  const pool = [...(W.bombers || []), ...(W.escorts || []), ...(W.ground || []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
+  const cands = [];
+  for (const e of pool) {
+    if (!e || !e.alive || e.friendly || e.side === 0) continue;
+    const rel = V.sub(e.pos, u.pos), d = V.len(rel);
+    if (d > maxR || d < 80) continue;
+    const ang = V.angle(rel, u.f);
+    if (ang > maxAng) continue;
+    if (typeof isStealthBlocked === 'function' && isStealthBlocked(u, e)) continue;
+    if (!hasLOS(u.pos, [e.pos[0], e.pos[1] + 5, e.pos[2]])) continue;
+    cands.push({ e, d, score: ang * 14000 + d * 0.45 });
+  }
+  cands.sort((a, b) => a.score - b.score);
+  let budget = maxN;
+  const locks = [];
+  for (const c of cands) {
+    if (budget <= 0) break;
+    const need = Math.min(budget, Math.max(1, Math.ceil(Math.max(1, c.e.hp || 1) / dmgPer)));
+    locks.push({ e: c.e, count: need, d: c.d });
+    budget -= need;
+  }
+  let idx = 0;
+  while (budget > 0 && locks.length) { locks[idx % locks.length].count++; budget--; idx++; }
+  return locks;
+}
+
+function flattenRailLocks(locks) {
+  const out = [];
+  for (const lk of (locks || [])) for (let k = 0; k < lk.count; k++) out.push(lk.e);
+  return out;
 }
 
 // 지상 추적 레일건: GMTI 락온 > TGP 지정 > 기수 전방 25° 이내 최근접 지상 표적
@@ -311,6 +338,7 @@ function findRailGroundTarget(W, u, RSPEC) {
 
 // 6표적 추적 레일건: STT 락온 표적 우선, 부족분은 TWS 트랙 근거리순으로 채운다
 function getRailgunTargets(W, u, RSPEC) {
+  if (RSPEC && RSPEC.lockMode === 'smart') return flattenRailLocks(calcRailSmartLocks(W, u, RSPEC));
   const out = [];
   if (!u || !u.radar || (u.ac && u.ac.noRadar)) return out;
   const R = u.radar, maxN = (RSPEC && RSPEC.multiMax) || 6, range = (RSPEC && RSPEC.range) || 42000;
@@ -391,9 +419,9 @@ function railTypeMul(W, RSPEC, A) {
   return m != null ? m : 1;
 }
 
-function calcRailgunAimDir(shooter, tgt) {
+function calcRailgunAimDir(shooter, tgt, specOverride) {
   if (!tgt || !tgt.alive) return shooter.f.slice();
-  const RSPEC = getRailgunSpec(shooter);
+  const RSPEC = specOverride || getRailgunSpec(shooter);
   const rel = V.sub(tgt.pos, shooter.pos), d = V.len(rel);
   const tof = d / RSPEC.muzzle;
   // exactLead: 피격 판정(fireRailgunShot)과 동일하게 표적 절대속도 기준으로 리드 — 추적형 레일건(XFA-27 Rail)이 횡방향 오차 없이 명중
@@ -420,8 +448,12 @@ function startPlayerRailgun(W) {
   if (!P || !P.alive || !(P.hasRailgun || (P.ac && P.ac.hasRailgun))) return;
   const RSPEC = getRailgunSpec(P);
   const rg = ensureRailgunState(P, RSPEC);
+  if (RSPEC.magSize > 0 && rg.magDepleted) {
+    msg(W, `${RSPEC.name}: 전 탄창 소진 — 기지 재보급 필요`, 1.5);
+    return;
+  }
   if (RSPEC.magSize > 0 && rg.magReloading) {
-    msg(W, `${RSPEC.name} 탄창 전체 재장전 중 (${rg.cd.toFixed(1)}s 남음)`, 1.5);
+    if (!RSPEC.autoFire) msg(W, `${RSPEC.name} 탄창 교체 중 (${rg.cd.toFixed(1)}s 남음)`, 1.5);
     return;
   }
   const hasReadyCharge = Array.isArray(rg.chargeCds) ? rg.chargeCds.some((c) => c <= 0) : (rg.cd <= 0);
@@ -431,14 +463,23 @@ function startPlayerRailgun(W) {
     return;
   }
   if (rg.state !== 'IDLE') {
-    if (rg.state !== 'HOLD_CHARGE') msg(W, `${RSPEC.name} 조준·차징 진행 중입니다`, 1.2);
+    if (rg.state !== 'HOLD_CHARGE' && !RSPEC.autoFire) msg(W, `${RSPEC.name} 조준·차징 진행 중입니다`, 1.2);
+    return;
+  }
+  // 헬리오스 EML: 쌍열 탄 2발이 한 점에서 만나 광역 폭발 (락온 없이 고정 거리 / 락온 시 표적 거리)
+  if (RSPEC.helios) {
+    triggerStealthBayOpen(P, W);
+    fireHeliosEml(W, P, RSPEC);
+    rg.cd = RSPEC.cooldown;
     return;
   }
   let t;
   if (RSPEC.multi) {
     const list = getRailgunTargets(W, P, RSPEC);
     if (!list.length) {
-      msg(W, `${RSPEC.name}: STT/TWS 락온 표적 필요 (최대 ${RSPEC.multiMax || 6}표적 동시 추적)`, 2.0);
+      msg(W, RSPEC.lockMode === 'smart'
+        ? `${RSPEC.name}: 전방 ±${RSPEC.lockConeDeg || 15}° · ${((RSPEC.range || 24000) / 1000).toFixed(0)}km 이내 락온 표적 없음`
+        : `${RSPEC.name}: STT/TWS 락온 표적 필요 (최대 ${RSPEC.multiMax || 6}표적 동시 추적)`, 2.0);
       return;
     }
     rg.mtList = list;
@@ -564,15 +605,24 @@ function emitRailgunFx(W, opts) {
 
 function fireRailgunShot(W, shooter, aimDir, opts) {
   if (shooter && shooter.side === 1 && isTestCeasefire(W)) return;
-  const RSPEC = getRailgunSpec(shooter);
+  const RSPEC = (opts && opts.spec) || getRailgunSpec(shooter);
   const isFinisher = !!(opts && opts.isFinisher);
+  const sideOv = (opts && opts.barrelSide != null) ? opts.barrelSide : null;
   const acId = (shooter && ((shooter.ac && (shooter.ac.key || shooter.ac.id)) || shooter.ace)) || '';
   const rgAc = (shooter && shooter.ac) || (acId && typeof AIRCRAFT !== 'undefined' ? AIRCRAFT[acId] : null);
   const rgProf = (typeof getWeaponMountProfile === 'function' && rgAc) ? getWeaponMountProfile(rgAc) : null;
   const rVec = shooter.r || [1, 0, 0], uVec = shooter.u || [0, 1, 0], fVec = shooter.f || [0, 0, 1];
   let p0;
-  if (rgProf && rgProf.railgunBarrels && rgProf.railgunBarrels.length >= 2) {
-    const side = (shooter.rg && shooter.rg.barrelSide) ? shooter.rg.barrelSide : -1;
+  if (opts && Array.isArray(opts.localPos)) {
+    // 무장별 고정 발사구 (XFA-27 Rail 측면창 표준 EML · 복부 EML 등)
+    const b = opts.localPos;
+    p0 = [
+      shooter.pos[0] + rVec[0] * b[0] + uVec[0] * b[1] + fVec[0] * b[2],
+      shooter.pos[1] + rVec[1] * b[0] + uVec[1] * b[1] + fVec[1] * b[2],
+      shooter.pos[2] + rVec[2] * b[0] + uVec[2] * b[1] + fVec[2] * b[2],
+    ];
+  } else if (rgProf && rgProf.railgunBarrels && rgProf.railgunBarrels.length >= 2) {
+    const side = sideOv != null ? sideOv : ((shooter.rg && shooter.rg.barrelSide) ? shooter.rg.barrelSide : -1);
     const b = side < 0 ? rgProf.railgunBarrels[0] : rgProf.railgunBarrels[1];
     p0 = [
       shooter.pos[0] + rVec[0] * b[0] + uVec[0] * b[1] + fVec[0] * b[2],
@@ -589,7 +639,7 @@ function fireRailgunShot(W, shooter, aimDir, opts) {
   } else {
     p0 = V.madd(shooter.pos, fVec, 10);
     if (RSPEC.twinBarrels && RSPEC.barrelOffset) {
-      const side = (shooter.rg && shooter.rg.barrelSide) ? shooter.rg.barrelSide : -1;
+      const side = sideOv != null ? sideOv : ((shooter.rg && shooter.rg.barrelSide) ? shooter.rg.barrelSide : -1);
       p0 = V.madd(p0, rVec, side * RSPEC.barrelOffset);
     }
   }
@@ -602,14 +652,17 @@ function fireRailgunShot(W, shooter, aimDir, opts) {
     rgScale = 1.08; rgPalette = 'cfa_gold'; rgDur = 1.25;
   }
   if (RSPEC.palette) rgPalette = RSPEC.palette;
+  if (opts && opts.fxScale) rgScale *= opts.fxScale;
+  if (opts && opts.fxDur) rgDur = opts.fxDur;
+  const isSubShot = !!(opts && opts.subShot);   // 산탄 EML 2번째 이후 산탄: 진동·통계·네트워크 중복 방지
   const fxObj = emitRailgunFx(W, {
     p0, p1, scale: rgScale, palette: rgPalette, dur: rgDur, owner: shooter,
     cordiumTrail: isCordium && (RSPEC.trailDur > 0),
     trailRadius: RSPEC.trailRadius || 0,
   });
-  triggerRailgunShake(W, p0, rgScale, shooter.kind === 'player');
-  if (shooter.kind === 'player' && W.stats && W.stats.shotsFired) W.stats.shotsFired.aam++;
-  if (W && W.isMultiplayer && shooter.kind === 'player' && !(opts && opts.fromRemote) && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
+  if (!isSubShot) triggerRailgunShake(W, p0, rgScale, shooter.kind === 'player');
+  if (!isSubShot && shooter.kind === 'player' && W.stats && W.stats.shotsFired) W.stats.shotsFired.aam++;
+  if (!isSubShot && W && W.isMultiplayer && shooter.kind === 'player' && !(opts && opts.fromRemote) && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
     window.MP_NET.sendWeaponFire({
       kind: 'railgun',
       wpnKey: acId,
@@ -793,6 +846,12 @@ function stepRailgun(W, u, dt, inp) {
   }
 
   const tgt = u.kind === 'player' ? getRailgunTarget(W, u, RSPEC) : W.player;
+  // 전용 다중 락온(6락 EML): 0번 선택 중 매 프레임 락온 배분 갱신 (HUD 표시용)
+  u.railLocks = (u.kind === 'player' && u.wsel === 0 && RSPEC.lockMode === 'smart') ? calcRailSmartLocks(W, u, RSPEC) : null;
+  // 연사형(산탄 EML): 좌클릭을 누르고 있는 동안 준비되는 즉시 계속 발사
+  if (u.kind === 'player' && RSPEC.autoFire && u.wsel === 0 && inp && inp.gun && rg.state === 'IDLE' && rg.cd <= 0 && !rg.magReloading && !rg.magDepleted && W.player === u) {
+    startPlayerRailgun(W);
+  }
 
   if (u.kind === 'player' && !u.onGround && !RSPEC.multi && tgt && tgt.alive && V.dist(tgt.pos, u.pos) <= RSPEC.range) {
     const pcRail = isPChargeRail(RSPEC);
@@ -914,6 +973,18 @@ function stepRailgun(W, u, dt, inp) {
   } else if (rg.state === 'BURST') {
     rg.burstT -= dt;
     if (rg.burstT <= 0 && rg.burstLeft > 0) {
+     if (RSPEC.salvo && u.kind === 'player') {
+      // 6락 EML: 락온된 전탄을 같은 순간에 동시 발사 (좌우 포신 교대)
+      const lst = (rg.mtList && rg.mtList.length) ? rg.mtList : [null];
+      lst.forEach((tg, k) => {
+        const dir = (tg && tg.alive) ? calcRailgunAimDir(u, tg) : u.f.slice();
+        fireRailgunShot(W, u, dir, { dmgMul: rg.shotDmgMul || 1, barrelSide: k % 2 ? 1 : -1, subShot: k > 0 });
+      });
+      rg.shotsFired = lst.length;
+      rg.burstLeft = 0;
+      rg.burstT = 0;
+      if (u.kind === 'player') call(W, `${RSPEC.name.toUpperCase()} SALVO ×${lst.length}`, '#5cf');
+     } else {
       if (RSPEC.multi && u.kind === 'player') {
         const mtTg = (rg.mtList || [])[rg.mtIdx || 0];
         rg.mtIdx = (rg.mtIdx || 0) + 1;
@@ -922,7 +993,17 @@ function stepRailgun(W, u, dt, inp) {
         rg.aimDir = calcRailgunAimDir(u, tgt);
       }
       const isFinisherShot = !!(RSPEC.holdCharge && rg.totalBurst >= 4 && rg.shotsFired === 3);
-      fireRailgunShot(W, u, rg.aimDir, { isFinisher: isFinisherShot, dmgMul: u.kind === 'player' ? (rg.shotDmgMul || 1) : 1 });
+      if (RSPEC.pellets > 1) {
+        // 산탄 EML: 한 번에 pellets발을 조준선 주위 ±spreadDeg 원뿔로 흩뿌림
+        const sp = Math.tan((RSPEC.spreadDeg || 1.2) * D2R);
+        const rV = u.r || [1, 0, 0], uV = u.u || [0, 1, 0];
+        for (let k = 0; k < RSPEC.pellets; k++) {
+          const dir = k === 0 ? rg.aimDir : V.norm(V.add(rg.aimDir, V.add(V.mul(rV, rsym(sp)), V.mul(uV, rsym(sp)))));
+          fireRailgunShot(W, u, dir, { dmgMul: 1, barrelSide: k % 2 ? 1 : -1, subShot: k > 0, fxScale: 0.5, fxDur: 0.4 });
+        }
+      } else {
+        fireRailgunShot(W, u, rg.aimDir, { isFinisher: isFinisherShot, dmgMul: u.kind === 'player' ? (rg.shotDmgMul || 1) : 1 });
+      }
       rg.shotsFired = (rg.shotsFired || 0) + 1;
       rg.burstLeft--;
       if (RSPEC.holdCharge && rg.totalBurst >= 4 && rg.shotsFired === 3 && rg.burstLeft === 1) {
@@ -933,13 +1014,29 @@ function stepRailgun(W, u, dt, inp) {
         rg.burstT = RSPEC.burstGap;
         rg.finisherWait = false;
       }
+     }
       if (rg.burstLeft <= 0) {
         rg.state = 'IDLE';
         rg.finisherWait = false;
         if (RSPEC.magSize > 0) {
           rg.magAmmo = Math.max(0, (rg.magAmmo != null ? rg.magAmmo : RSPEC.magSize) - 1);
           rg.barrelSide = -(rg.barrelSide || -1);
-          if (rg.magAmmo <= 0) {
+          if (rg.magAmmo <= 0 && RSPEC.magCount > 0 && u.st) {
+            // 유한 탄창(산탄 EML): 예비 탄창이 남아 있으면 교체, 없으면 기지 재보급 전까지 사용 불가
+            if ((u.st.rgMags || 0) > 0) {
+              u.st.rgMags--;
+              rg.magReloading = true;
+              rg.cd = RSPEC.magReloadT || 2.5;
+              if (u.kind === 'player') call(W, `${RSPEC.name.toUpperCase()} MAG CHANGE (${rg.cd.toFixed(1)}s · 예비 ${u.st.rgMags})`, '#ffaa33');
+            } else {
+              rg.magDepleted = true;
+              rg.cd = 0;
+              if (u.kind === 'player') {
+                call(W, `${RSPEC.name.toUpperCase()} — ALL MAGAZINES EXPENDED`, '#ff5555');
+                msg(W, `${RSPEC.name} 전 탄창(${RSPEC.magCount}개) 소진 — 기지 재보급 필요`, 2.5);
+              }
+            }
+          } else if (rg.magAmmo <= 0) {
             rg.magReloading = true;
             rg.cd = RSPEC.magReloadT || 28.0;
             if (u.kind === 'player') {
@@ -950,7 +1047,7 @@ function stepRailgun(W, u, dt, inp) {
             rg.cd = RSPEC.shotCd || 1.0;
           }
         } else if (RSPEC.multi) {
-          rg.cd = (RSPEC.cooldownBase || 10) + (RSPEC.cooldownPerShot || 3) * Math.max(1, rg.totalBurst || 1);
+          rg.cd = (RSPEC.cooldownBase != null ? RSPEC.cooldownBase : 10) + (RSPEC.cooldownPerShot != null ? RSPEC.cooldownPerShot : 3) * Math.max(1, rg.totalBurst || 1);
           rg.mtList = null;
         } else if (RSPEC.holdCharge && Array.isArray(RSPEC.cooldownsByShots)) {
           const idx = clamp((rg.totalBurst || 1) - 1, 0, RSPEC.cooldownsByShots.length - 1);
@@ -973,6 +1070,183 @@ function stepRailgun(W, u, dt, inp) {
     const isPreFireJam = rg.state === 'HOLD_CHARGE' || rg.state === 'CHARGE' || (rg.state === 'BURST' && rg.finisherWait);
     if (isPreFireJam) {
       applyArclightLineJamming(W, u, RSPEC, rg, dt);
+    }
+  }
+}
+
+// ============================================================================
+// XFA-27 Rail 전용 무장: 헬리오스 EML(쌍탄 교차 폭발) · 측면창 표준 EML(1번) · 복부 EML(0번 길게)
+// ============================================================================
+function railEnemyPool(W) {
+  return [...(W.bombers || []), ...(W.escorts || []), ...(W.ground || []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
+}
+
+// 재보급 시 레일건 탄창 상태 복구 (유한 탄창 소진 플래그 포함)
+function refillRailgunMagazine(P) {
+  if (!P || !P.rg) return;
+  const RSPEC = getRailgunSpec(P);
+  P.rg.state = 'IDLE';
+  P.rg.cd = 0;
+  if (RSPEC && RSPEC.magSize > 0) {
+    P.rg.magAmmo = RSPEC.magSize;
+    P.rg.magMax = RSPEC.magSize;
+  }
+  P.rg.magReloading = false;
+  P.rg.magDepleted = false;
+}
+
+// 헬리오스 EML: 좌우 포신에서 쏜 두 탄이 교차점(락온 표적 거리 · 최대 meetMaxM / 락온 없음 meetFreeM)에서 만나면 광역 폭발.
+// 비행 중 어느 한 탄이 표적·지형에 먼저 맞으면 그 탄은 직격 피해만 주고 소멸하며, 두 탄이 만나지 못하므로 폭발은 일어나지 않는다.
+function fireHeliosEml(W, P, RSPEC) {
+  const nose = V.madd(P.pos, P.f, 8);
+  const tgt = sttLockedTarget(P);
+  let meetPt, locked = false;
+  if (tgt && tgt.alive && V.dist(tgt.pos, P.pos) <= RSPEC.meetMaxM) {
+    const d = V.dist(tgt.pos, nose);
+    meetPt = V.madd(tgt.pos, tgt.vel || ZERO, d / RSPEC.shellSpeed);
+    locked = true;
+  } else {
+    meetPt = V.madd(nose, P.f, RSPEC.meetFreeM);
+  }
+  const shells = [-1, 1].map((side) => {
+    const p0 = V.madd(nose, P.r, side * (RSPEC.barrelHalf || 2.2));
+    const toMeet = V.sub(meetPt, p0);
+    const len = V.len(toMeet);
+    return { pos: p0, vel: V.mul(V.norm(toMeet), RSPEC.shellSpeed), alive: true, trail: [p0.slice()], tMeet: len / RSPEC.shellSpeed };
+  });
+  if (!W.heliosShells) W.heliosShells = [];
+  W.heliosShells.push({ shells, meetPt, t: 0, tMeet: Math.max(shells[0].tMeet, shells[1].tMeet), spec: RSPEC, owner: P, done: false });
+  triggerRailgunShake(W, nose, 1.3, true);
+  if (W.stats && W.stats.shotsFired) W.stats.shotsFired.aam++;
+  call(W, `${RSPEC.name.toUpperCase()} AWAY — ${locked ? 'LOCK' : 'FREE'} ${(V.dist(meetPt, P.pos) / 1000).toFixed(1)}km`, '#ffb43a');
+}
+
+function stepHeliosShells(W, dt) {
+  if (!W || !W.heliosShells || !W.heliosShells.length) return;
+  const pool = railEnemyPool(W);
+  for (let i = W.heliosShells.length - 1; i >= 0; i--) {
+    const hs = W.heliosShells[i];
+    const S = hs.spec;
+    hs.t += dt;
+    for (const s of hs.shells) {
+      if (!s.alive) continue;
+      const prev = s.pos.slice();
+      const remain = Math.max(0, s.tMeet - (hs.t - dt));
+      const stepT = Math.min(dt, remain);
+      s.pos = V.madd(s.pos, s.vel, stepT);
+      if (((hs.t * 20) | 0) !== (((hs.t - dt) * 20) | 0)) { s.trail.push(s.pos.slice()); if (s.trail.length > 30) s.trail.shift(); }
+      // 비행 경로상 끼어든 표적 → 그 탄만 직격 후 소멸 (폭발 불성립)
+      for (const A of pool) {
+        if (!A || !A.alive || !A.pos) continue;
+        const sc = segClosest(V.sub(A.pos, prev), V.sub(A.vel || ZERO, s.vel), stepT);
+        if (sc.dist <= (A.radius || 6) + 3) {
+          s.alive = false;
+          recordPlayerDmg(A, 'gun', S.shellDirectDmg);
+          W.hitSeq++; W.hitInfo = { t: W.t, kill: A.hp <= S.shellDirectDmg };
+          hurt(W, A, S.shellDirectDmg, `${S.name} (탄체 직격)`, { by: 'player', type: 'gun' }, prev, V.norm(s.vel));
+          W.fx.push({ type: 'boom', pos: s.pos.slice(), t: 0, big: false });
+          break;
+        }
+      }
+      if (s.alive && typeof terrainH === 'function' && s.pos[1] <= terrainH(s.pos[0], s.pos[2])) {
+        s.alive = false;
+        W.fx.push({ type: 'boom', pos: s.pos.slice(), t: 0, big: false });
+      }
+    }
+    if (hs.t >= hs.tMeet && !hs.done) {
+      hs.done = true;
+      if (hs.shells.every((s) => s.alive)) {
+        // 교차 성립: Mk84급 피해를 FAB-5000보다 넓은 반경에 (거리 감쇄 = Mk84와 동일 공식)
+        const c = hs.meetPt;
+        for (const A of pool) {
+          if (!A || !A.alive || !A.pos) continue;
+          const d = V.dist(A.pos, c);
+          const R = S.blastR + (A.radius || 6);
+          if (d > R) continue;
+          const dmg = Math.round(S.blastDmg * (1 - 0.7 * (d / R)));
+          recordPlayerDmg(A, 'gun', dmg);
+          W.hitSeq++; W.hitInfo = { t: W.t, kill: A.hp <= dmg };
+          hurt(W, A, dmg, `${S.name} (교차 폭발)`, { by: 'player', type: 'gun' }, c, [0, -1, 0]);
+        }
+        W.fx.push({ type: 'boom', pos: c.slice(), t: 0, big: true });
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          W.fx.push({ type: 'boom', pos: [c[0] + Math.cos(a) * S.blastR * 0.55, c[1] + rsym(S.blastR * 0.25), c[2] + Math.sin(a) * S.blastR * 0.55], t: 0, big: true });
+        }
+        hs.exploded = true;
+        call(W, `${S.name.toUpperCase()} DETONATION`, '#ffb43a');
+      } else {
+        call(W, `${S.name.toUpperCase()} — 교차 실패 (탄 차단)`, '#ffaa33');
+      }
+      for (const s of hs.shells) s.alive = false;
+    }
+    if (hs.done) W.heliosShells.splice(i, 1);
+  }
+}
+
+// 1번 슬롯 표준 EML (측면창 2문, 좌우 교대 즉발)
+function fireStdEml(W) {
+  const P = W.player;
+  const S = P && P.ac && P.ac.stdEml;
+  if (!S || !P.alive) return;
+  if ((P.st.stdEml || 0) <= 0) { msg(W, `${S.name} 소진`, 1.5); return; }
+  if ((P.stdEmlCd || 0) > 0) return;
+  const tgt = sttLockedTarget(P);
+  const dir = (tgt && tgt.alive && V.dist(tgt.pos, P.pos) <= S.range) ? calcRailgunAimDir(P, tgt, S) : P.f.slice();
+  P.stdEmlSide = -(P.stdEmlSide || 1);
+  fireRailgunShot(W, P, dir, { spec: S, localPos: [P.stdEmlSide * (S.barrelX || 1.3), -0.42, 1.6], fxScale: 0.8, fxDur: 1.0 });
+  P.st.stdEml--;
+  P.stdEmlCd = S.shotCd;
+}
+
+// 복부 EML 발사 가능 자세: 폭탄 투하가 가능한 자세 (배면·급경사 불가)
+function isBellyAttitudeOk(P, B) {
+  if (!P || P.onGround) return false;
+  const bankDeg = Math.atan2(Math.abs(P.r[1]), P.u[1]) * R2D;   // 0 수평 · 90 수직 · 180 배면
+  const pitchDeg = Math.asin(clamp(P.f[1], -1, 1)) * R2D;
+  return bankDeg <= B.bankMaxDeg && pitchDeg >= B.pitchMinDeg && pitchDeg <= B.pitchMaxDeg;
+}
+
+function startBellyEml(W) {
+  const P = W.player;
+  const B = P && P.ac && P.ac.bellyEml;
+  if (!B || !P.alive) return;
+  if (!P.belly) P.belly = { state: 'IDLE', t: 0, cd: 0 };
+  if (P.belly.cd > 0) { msg(W, `${B.name} 재장전 중 (${P.belly.cd.toFixed(1)}s)`, 1.4); return; }
+  if (P.belly.state !== 'IDLE') return;
+  if (!isBellyAttitudeOk(P, B)) { msg(W, `${B.name}: 발사 불가 자세 (뱅크 ±${B.bankMaxDeg}° · 피치 ${B.pitchMinDeg}°~+${B.pitchMaxDeg}° 이내)`, 1.8); return; }
+  triggerStealthBayOpen(P, W);
+  P.belly.state = 'CHARGE';
+  P.belly.t = B.chargeT;
+  call(W, `${B.name.toUpperCase()} CHARGING (${B.chargeT.toFixed(2)}s)`, '#ff9a3a');
+}
+
+// XFA-27 Rail 부가 무장 갱신: 표준 EML 연사 간격 · 0번 길게 누르기 판정 · 복부 EML 차징/발사/재장전
+function stepRailExtras(W, P, dt) {
+  if (!P || !P.ac) return;
+  if (P.stdEmlCd > 0) P.stdEmlCd = Math.max(0, P.stdEmlCd - dt);
+  const B = P.ac.bellyEml;
+  if (!B) return;
+  if (!P.belly) P.belly = { state: 'IDLE', t: 0, cd: 0 };
+  const bl = P.belly;
+  if (bl.cd > 0) bl.cd = Math.max(0, bl.cd - dt);
+  if (P.d0Down != null && !P.d0Fired && W.t - P.d0Down >= B.holdT) {
+    P.d0Fired = true;
+    startBellyEml(W);
+  }
+  if (bl.state === 'CHARGE' && P.alive) {
+    bl.t -= dt;
+    if (bl.t <= 0) {
+      bl.state = 'IDLE';
+      if (!isBellyAttitudeOk(P, B)) {
+        msg(W, `${B.name}: 자세 이탈로 발사 취소`, 1.6);
+        return;
+      }
+      const air = sttLockedTarget(P);
+      const tg = (air && air.alive && V.dist(air.pos, P.pos) <= B.range) ? air : findRailGroundTarget(W, P, B);
+      const dir = tg ? calcRailgunAimDir(P, tg, B) : P.f.slice();
+      fireRailgunShot(W, P, dir, { spec: B, localPos: [0, -0.9, 1.2] });
+      bl.cd = B.cooldown;
     }
   }
 }

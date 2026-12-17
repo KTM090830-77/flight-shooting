@@ -5,6 +5,11 @@ function getSlotWeaponEntries(P, slot) {
   const st = P.st || {};
   const va = P.variantAmmo || null;
   const list = [];
+  if (slot === 1 && P.ac && P.ac.stdEml) {
+    // XFA-27 Rail: 1번 슬롯 IR 미사일 대신 측면창 표준 EML 2문
+    list.push({ id: 'STDEML', name: P.ac.stdEml.name, ammo: st.stdEml || 0 });
+    return list;
+  }
   if (slot === 1) {
     const irKeys = (va && va.ir) ? Object.keys(va.ir) : [];
     if (irKeys.length > 1) {
@@ -139,12 +144,7 @@ function getSlotWeaponEntries(P, slot) {
       for (const m of HELIOS_MODES) list.push({ id: m.id, name: m.name, ammo: 1, infinite: true });
     }
     if (P.hasRailgun || (P.ac && P.ac.hasRailgun)) {
-      if (P.ac && P.ac.railArray && typeof RAIL_ARRAY_MODES !== 'undefined') {
-        // XFA-27 Rail: 4종 레일건 중 기총 대체 속사포를 제외한 3종 특수 레일건을 0번 슬롯에서 순환 선택
-        for (const m of RAIL_ARRAY_MODES) list.push({ id: m.id, name: m.name, ammo: 1, infinite: true });
-      } else {
-        list.push({ id: 'RAILGUN', name: typeof getRailgunSpec === 'function' ? getRailgunSpec(P).name : 'EML', ammo: 1, infinite: true });
-      }
+      list.push({ id: 'RAILGUN', name: typeof getRailgunSpec === 'function' ? getRailgunSpec(P).name : 'EML', ammo: 1, infinite: true });
     }
   }
   return list;
@@ -452,6 +452,7 @@ function stepWorld(W, inp) {
       stepRailgun(W, P, dt, inp);
       if (typeof stepAdfxTls === 'function') stepAdfxTls(W, P, dt);
       if (P.ac && P.ac.heliosCore && typeof stepHeliosCore === 'function') stepHeliosCore(W, P, dt);
+      if (P.ac && (P.ac.bellyEml || P.ac.stdEml) && typeof stepRailExtras === 'function') stepRailExtras(W, P, dt);
       if (typeof stepAircraftFires === 'function') stepAircraftFires(W, P, dt, true);
     } else {
       if (inp.surfMainFire && typeof fireSurfaceMainWeapon === 'function') fireSurfaceMainWeapon(W, P);
@@ -464,6 +465,7 @@ function stepWorld(W, inp) {
     if (typeof stepSurfaceProjectiles === 'function') stepSurfaceProjectiles(W, dt);
   }
   if (typeof stepCordiumTrails === 'function') stepCordiumTrails(W, dt);
+  if (typeof stepHeliosShells === 'function') stepHeliosShells(W, dt);
   if (typeof stepApexTelemetry === 'function') stepApexTelemetry(W, dt);
   if (typeof stepApexSquadronCoordinator === 'function') stepApexSquadronCoordinator(W, dt);
   if (typeof stepOmegaAiCommander === 'function') stepOmegaAiCommander(W, dt);

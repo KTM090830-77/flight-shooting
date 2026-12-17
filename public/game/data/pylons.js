@@ -174,6 +174,15 @@ function getPylonOptMeta(ac, optId, qty) {
   if (optId === 'tls_pod') {
     return { id: 'tls_pod', qty: 1, name: 'TLS 전술 레이저 + IEPWS 후방 방어막', shortName: 'TLS+IEPWS', cat: 'tls_pod', slot: '0', unitLb: 900, totalLb: 900, cdA: 0, rcsPen: 0 };
   }
+  if (optId === 'rail_lock6' || optId === 'rail_shotgun' || optId === 'rail_helios') {
+    const rSpec = (typeof XFA_RAIL_SPECIALS !== 'undefined' && XFA_RAIL_SPECIALS[optId]) || null;
+    const nm = rSpec ? rSpec.name : optId;
+    return { id: optId, qty: 1, name: `${nm} · 중앙 특수 레일건`, shortName: nm, cat: 'rail_special', slot: '0', unitLb: 0, totalLb: 0, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'std_eml') {
+    const nm = (typeof XFA_STD_EML_SPEC !== 'undefined') ? XFA_STD_EML_SPEC.name : '표준 EML';
+    return { id: 'std_eml', qty: 1, name: `${nm} · 측면창 고정`, shortName: nm, cat: 'std_eml', slot: '1', unitLb: 0, totalLb: 0, cdA: 0, rcsPen: 0 };
+  }
   if (optId === 'helios_core') {
     return { id: 'helios_core', qty: 1, name: 'HELIOS CORE · 기수 고정 (FAN / AEGIS)', shortName: 'HELIOS CORE', cat: 'helios_core', slot: '0', unitLb: 680, totalLb: 680, cdA: 0, rcsPen: 0 };
   }
@@ -2735,8 +2744,25 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
-    case 'xfa27':
     case 'xfa27rail': {
+      // XFA-27 Rail (배틀패스 S3 T30 · XFA-27 파생형): 측면창 표준 EML 2문(고정) + 중앙 특수 레일건 1종 출격 전 선택 + 주무장창 공대지 + 외부 습식 2
+      // 미사일(IR/ARH) 미탑재 · 특수 레일건 선택: 6락 EML / 산탄 EML / 헬리오스 EML
+      const mainBay = [_mkOpt('sdb', 4), _mkOpt('aargm', 1), _mkOpt('jassm', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1)];
+      const extWet  = [_mkOpt('droptank', 1), _mkOpt('jassm', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('aargm', 1), _mkOpt('sdb', 4)];
+      S.push(
+        _mkStation('SP-RG', '중앙 특수 레일건 · 출격 전 택1', 'special', 0.00, 0.00, 0.30, [_mkOpt('rail_lock6', 1), _mkOpt('rail_shotgun', 1), _mkOpt('rail_helios', 1)], { requiredChoice: true, noEmpty: true }),
+        _mkStation('IB-SL', '측면창 표준 EML (좌)', 'internal', -0.22, -0.44, 0.50, [_mkOpt('std_eml', 1)], { locked: true, noEmpty: true, lockReason: '표준 EML 고정 장착' }),
+        _mkStation('IB-FL', '내부 전방 좌주창', 'internal', -0.10, -0.20, 0.40, mainBay),
+        _mkStation('IB-AL', '내부 후방 좌주창', 'internal', -0.10, -0.18, 0.58, mainBay),
+        _mkStation('IB-FR', '내부 전방 우주창', 'internal', 0.10, 0.20, 0.40, mainBay),
+        _mkStation('IB-AR', '내부 후방 우주창', 'internal', 0.10, 0.18, 0.58, mainBay),
+        _mkStation('IB-SR', '측면창 표준 EML (우)', 'internal', 0.22, 0.44, 0.50, [_mkOpt('std_eml', 1)], { locked: true, noEmpty: true, lockReason: '표준 EML 고정 장착' }),
+        _mkStation('EX-L1', '외부 좌 내익 습식 Beast', 'external', -0.46, -0.46, 0.04, extWet, { wet: true }),
+        _mkStation('EX-R1', '외부 우 내익 습식 Beast', 'external', 0.46, 0.46, 0.04, extWet, { wet: true }),
+      );
+      break;
+    }
+    case 'xfa27': {
       // XFA-27 Scarface (배틀패스 T30 6세대 가변익 슈퍼기): 내부 스텔스창 6개 + 외부 습식 Beast 2개
       // QAAM(고각도 기동 IR) · AIM-9X(표준 IR) · Darkfire BVRAAM(장거리 ARH) 완전 별개 무장으로 분리!
       const sideBay = [_mkOpt('qaam', 2), _mkOpt('qaam', 1), _mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('darkfire', 1)];
@@ -3762,6 +3788,7 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
   const need = {};
   const addNeed = (id, n) => { if (id && n > 0) need[id] = (need[id] || 0) + n; };
   if (presetL.hasRailgun && a.key === 'cfa44') addNeed('dual_eml', 2);
+  if (presetL.hasRailgun && presetL.railgunSpec && presetL.railgunSpec.pylonOpt) addNeed(presetL.railgunSpec.pylonOpt, 1);
   if (presetL.admm) addNeed('admm', presetL.admm);
   if (presetL.bmlu) addNeed('bmlu', presetL.bmlu);
   if (presetL.mpbm) addNeed('mpbm', presetL.mpbm);
@@ -4205,6 +4232,12 @@ function compilePylonLoadout(ac, selections, mission) {
       case 'helios_core':
         L.hasHeliosCore = true;
         break;
+      case 'rail_special':
+        L.hasRailgun = true;
+        if (typeof XFA_RAIL_SPECIALS !== 'undefined' && XFA_RAIL_SPECIALS[opt.wpnId]) L.railgunSpec = XFA_RAIL_SPECIALS[opt.wpnId];
+        break;
+      case 'std_eml':
+        break;   // 기체 고정 무장 (AIRCRAFT.xfa27rail.stdEml)
       case 'uav45':
         L.uav45 += opt.qty;
         break;

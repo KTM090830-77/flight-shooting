@@ -174,6 +174,9 @@ function loadoutStores(ac, L) {
     torpedo: L.torpedo || 0, asroc: L.asroc || 0,
     c105: L.c105 || 0, c40: L.c40 || 0,
     mpbm: L.mpbm || 0,
+    // XFA-27 Rail: 1번 슬롯 표준 EML 탄수 / 유한 탄창형 레일건(산탄 EML)의 예비 탄창 수(장전된 1개 제외)
+    stdEml: (ac && ac.stdEml) ? (ac.stdEml.ammo || 0) : 0,
+    rgMags: (L.railgunSpec && L.railgunSpec.magCount > 0) ? L.railgunSpec.magCount - 1 : 0,
   };
 }
 
@@ -4045,9 +4048,11 @@ function stepResupply(W, p, dt) {
             p.rg.magAmmo = _rSp.magSize;
             p.rg.magMax = _rSp.magSize;
             p.rg.magReloading = false;
+            p.rg.magDepleted = false;
             p.rg.cd = 0;
           }
         }
+        if (p.belly) p.belly.cd = 0;
         p.bombArms = (_L.bombArms || []).slice().sort((a, b) => b - a);
         if (_L._pylonMeta) {
           p.pylonItems = (_L._pylonMeta.pylonItems || []).map((it) => Object.assign({}, it));
