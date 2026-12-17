@@ -1253,7 +1253,8 @@ function drawWorld(ctx, W) {
               const cy = terrainH(cx, cz) + 1.6;
               const sp = proj([cx, cy, cz]);
               if (!sp) continue;
-              const sc = clamp(FOCAL / Math.max(80, sp[2]), 0.12, 2.2);
+              const cDist = V.dist(CAM.pos, [cx, cy, cz]);
+              const sc = clamp(FOCAL / Math.max(80, cDist), 0.12, 2.2);
               const rad = Math.max(5, (cr.r || 24) * sc);
               ctx.fillStyle = '#120d0e';
               ctx.beginPath(); ctx.ellipse(sp[0], sp[1], rad, rad * 0.55, 0, 0, Math.PI * 2); ctx.fill();
@@ -3924,7 +3925,11 @@ function drawBombObj(ctx, b) {
     return;
   }
   if (b.trail.length > 1) { ctx.strokeStyle = 'rgba(200,200,200,0.45)'; ctx.lineWidth = 1.5; ctx.beginPath(); let first = true; for (const p of [...b.trail, b.pos]) { const q = proj(p); if (!q) { first = true; continue; } first ? ctx.moveTo(q[0], q[1]) : ctx.lineTo(q[0], q[1]); first = false; } ctx.stroke(); }
-  const c = toCam(b.pos), q = toScr(c), r = Math.max(2.5, (BOMB[b.type].radius * 0.12 * FOCAL) / c[2]);
+  const c = toCam(b.pos), q = toScr(c);
+  if (!q || c[2] <= 0.1) return;
+  const bSpec = (typeof BOMB !== 'undefined' && b.type && BOMB[b.type]) ? BOMB[b.type] : null;
+  const bRad = (bSpec && Number.isFinite(bSpec.radius)) ? bSpec.radius : 40;
+  const r = Math.max(2.5, (bRad * 0.12 * FOCAL) / c[2]);
   ctx.fillStyle = '#2b2b2b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill(); ctx.stroke();
 }
 

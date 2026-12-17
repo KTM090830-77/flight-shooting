@@ -1586,8 +1586,8 @@
         const sqId = `${myTeamCode}_SQ_${sqIdx + 1}`;
         // AI 편대장: 최고 세대 공중우세기 우선
         const sorted = chunk.slice().sort((a, b) => {
-          const rA = (typeof getMpClassRole === 'function' && a.ac) ? (getMpClassRole(a.ac.key) === 'FIGHTER' ? 1 : 0) : 0;
-          const rB = (typeof getMpClassRole === 'function' && b.ac) ? (getMpClassRole(b.ac.key) === 'FIGHTER' ? 1 : 0) : 0;
+          const rA = (typeof getAircraftRole === 'function' && a.ac) ? (getAircraftRole(a.ac.key) === 'FIGHTER' ? 1 : 0) : 0;
+          const rB = (typeof getAircraftRole === 'function' && b.ac) ? (getAircraftRole(b.ac.key) === 'FIGHTER' ? 1 : 0) : 0;
           if (rA !== rB) return rB - rA;
           const gA = (typeof getAircraftGenNum === 'function' && a.ac) ? getAircraftGenNum(a.ac.key) : 4;
           const gB = (typeof getAircraftGenNum === 'function' && b.ac) ? getAircraftGenNum(b.ac.key) : 4;
@@ -1600,7 +1600,7 @@
             id: `AI_${myTeamCode}_${wm.botSlot != null ? wm.botSlot : (i + mi)}`,
             callsign: wm.callsign || `${myTeamCode}-AI-${i + mi + 1}`,
             aircraft: (wm.ac && wm.ac.key) || 'f16',
-            role: (typeof getMpClassRole === 'function' && wm.ac) ? getMpClassRole(wm.ac.key) : 'MULTIROLE',
+            role: (typeof getAircraftRole === 'function' && wm.ac) ? getAircraftRole(wm.ac.key) : 'MULTIROLE',
             isAi: true,
             botSlot: wm.botSlot != null ? wm.botSlot : (i + mi),
           };
@@ -1911,12 +1911,13 @@
             });
           } else {
             if (!W.bombs) W.bombs = [];
-            const Bspec = (typeof BOMB !== 'undefined' && BOMB[msg.wpnKey]) ? BOMB[msg.wpnKey] : null;
+            const validBombKey = (typeof BOMB !== 'undefined' && msg.wpnKey && BOMB[msg.wpnKey]) ? msg.wpnKey : 'gbu31';
+            const Bspec = (typeof BOMB !== 'undefined' && BOMB[validBombKey]) ? BOMB[validBombKey] : null;
             W.bombs.push({
               id: Date.now() + Math.random(),
               mpBombId: bId,
               _fromRemote: true,
-              type: msg.wpnKey || 'gbu31',
+              type: validBombKey,
               name: (Bspec && Bspec.name) || msg.wpnKey || '유도폭탄',
               owner: shooter,
               isNuke: !!msg.isNuke || msg.wpnKey === 'b61',
@@ -3209,7 +3210,8 @@
             W.mpRunwayRearmDone = true;
             refillAllPlayerWeapons(W, P);
             P.hp = Math.round((P.ac.hp || 100) * ((doc && doc.hullMul) || 1));
-            if (typeof resetAirSubsystems === 'function') resetAirSubsystems(P);
+            if (typeof repairAllSubsystemsFull === 'function') repairAllSubsystemsFull(P);
+            else if (typeof repairAirSubsystems === 'function') repairAirSubsystems(P);
             if (typeof call === 'function') call(W, `🛠 ${rearmSource} 재무장 · 재급유 완료!`, '#54f0a0');
             if (typeof msg === 'function') msg(W, `${rearmSource} 보급 완료! 전 무장·연료·기체 내구도가 100% 복구되었습니다.`, 3.8);
           }

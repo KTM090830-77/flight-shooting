@@ -363,7 +363,7 @@ function drawGunSight(ctx, W) {
   if (tgt && !s.onTarget) { ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pip[0], pip[1]); ctx.lineTo(tgt[0], tgt[1]); ctx.stroke(); ctx.globalAlpha = 1; } // 피퍼-표적 연결선
   if (bore && !s.onTarget) { ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bore[0], bore[1]); ctx.lineTo(pip[0], pip[1]); ctx.stroke(); ctx.globalAlpha = 1; } // 기수 -> 피퍼 유도선
   txt(ctx, s.onTarget ? (assistOn ? 'FIRE · ASSIST' : 'FIRE') : (assistOn ? `ASSIST ${s.errDeg.toFixed(1)}°` : `AIM ${s.errDeg.toFixed(1)}°`), pip[0], pip[1] + 40, col, 'center', 14);
-  txt(ctx, `GUN ${s.d.toFixed(0)}m  TOF ${s.tof.toFixed(1)}s`, pip[0], pip[1] - 32, col, 'center', 12);
+  txt(ctx, `GUN ${s.d.toFixed(0)}m  TOF ${s.tof.toFixed(1)}s${s.impactSpd ? ` · ${Math.round(s.impactSpd)}m/s` : ''}`, pip[0], pip[1] - 32, col, 'center', 12);
 }
 
 function drawAgmReticle(ctx, W) {
@@ -3918,7 +3918,7 @@ function drawHud(ctx, W, view) {
   // GMTI 공대지 레이더 락온 다이아몬드 (구름·악천후 관통 표시)
   if (P && P.alive && P.gmtiLock && P.gmtiLock.alive && P.gmtiLock.pos && P.radar && P.radar.sensor !== 'OFF') {
     const gs = proj(P.gmtiLock.pos);
-    if (gs && gs[2] > 0) {
+    if (gs) {
       const gd = V.dist(P.pos, P.gmtiLock.pos);
       const sz = 14;
       ctx.save();

@@ -208,7 +208,7 @@ function getDynamicStealthRwsRange(P, e, W) {
   let sensorMul = 1.00;
   if (P && P.ac) {
     const rProf = (typeof getRadarProfile === 'function') ? getRadarProfile(P.ac) : null;
-    const obsGen = (typeof getAircraftGen === 'function' && P.ac.key) ? getAircraftGen(P.ac.key) : (P.ac.gen || 4.0);
+    const obsGen = (typeof getAircraftGenNum === 'function' && P.ac.key) ? getAircraftGenNum(P.ac.key) : (P.ac.gen || 4.0);
     if (P.ac.counterStealth || obsGen >= 5.9) sensorMul = 1.30;
     else if (rProf && rProf.gen === 'AESA' && obsGen >= 4.9) sensorMul = 1.18;
     else if (rProf && (rProf.gen === 'AESA' || rProf.gen === 'PESA')) sensorMul = 1.08;
@@ -393,7 +393,7 @@ function getAircraftFamilyName(ent) {
 // - EXACT: 5~6세대 최신 AESA+HRRP (정밀 기종 / 원거리 대표 기체명 / 초원거리 크기 분류)
 function getNctrTier(ac) {
   if (!ac || ac.noRadar) return 'NONE';
-  const gen = (typeof getAircraftGen === 'function' && ac.key) ? getAircraftGen(ac.key) : (ac.gen || 4.0);
+  const gen = (typeof getAircraftGenNum === 'function' && ac.key) ? getAircraftGenNum(ac.key) : (ac.gen || 4.0);
   if (gen < 3.8) return 'NONE';
   if (gen < 4.4) return 'SIZE';
   if (gen < 4.9) return 'FAMILY';
@@ -1133,7 +1133,7 @@ function triggerPlayerCM(W, P) {
   if (!P || !P.alive) return false;
   ensureSplitCm(P);
   if (P.cmProg === 'BURST') {
-    const ok = dropCM(W, P, 3, null, true);
+    const ok = dropCM(W, P, 3, null, false);
     if (ok) {
       P.cmBurstLeft = 2;
       P.cmBurstT = 0.45;
@@ -1451,8 +1451,8 @@ function stepRadar(W, P, dt) {
     const rel = V.sub(e.pos, P.pos), d = V.len(rel);
     // 펄스 도플러(PD) 노치 게이트 완전 소거: 기체 레이더별 제로-도플러 폭(|rangeRate| <= notchGateMs) 진입 시 RWS·TWS·STT 전부에서 즉시 소거
     if (!isIrst && d > 4500) {
-      const rrNow = rangeRate(P.pos, P.vel, e.pos, e.vel);
-      const inPdNotch = Math.abs(rrNow) <= rProf.notchGateMs;
+      const rrNow = (typeof notchSpeed === 'function') ? notchSpeed(P.pos, e.pos, e.vel) : Math.abs(rangeRate(P.pos, P.vel, e.pos, e.vel));
+      const inPdNotch = rrNow <= rProf.notchGateMs;
       const inSigNotch = !!(e.sig && e.sig.active && e.sig.dopplerNotch);
       if (inPdNotch || inSigNotch || R._notchBlock[e.id] > 0) {
         if (inPdNotch) R._notchBlock[e.id] = Math.max(R._notchBlock[e.id] || 0, rProf.notchBlockT || 2.0);

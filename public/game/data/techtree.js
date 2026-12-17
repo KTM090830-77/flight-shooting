@@ -324,7 +324,7 @@ const TECH_TREE_AIRCRAFT = {
   // ★ 멀티·싱글 전술·전략 정찰기 (RECON · 공방전 2.0 PT · 정찰 포드 다중 스캔 피해 ×2.0 / 본진 ×1.5 · 특수기 조기경보)
   sr71a:        { key: 'sr71a',        nation: 'usa', gen: '4', genIdx: 1, col: 1, row: 9, cost: 28, prereq: ['f4e'],     isRecon: true, role: '전략 초고속 정찰 (M3.2)' },
   mig25rb:      { key: 'mig25rb',      nation: 'rus', gen: '4', genIdx: 1, col: 1, row: 6, cost: 26, prereq: ['mig21'],   isRecon: true, role: '요격 겸용 초고속 정찰 (M3.0+)' },
-  tornado_gr4a: { key: 'tornado_gr4a', nation: 'eur', gen: '4', genIdx: 1, col: 1, row: 7, cost: 24, prereq: ['tornado'], isRecon: true, role: '초저공 TFR 전술정찰' },
+  tornado_gr4a: { key: 'tornado_gr4a', nation: 'eur', gen: '4', genIdx: 1, col: 1, row: 7, cost: 24, prereq: ['tornado_ids'], isRecon: true, role: '초저공 TFR 전술정찰' },
   j8fr:         { key: 'j8fr',         nation: 'chn', gen: '4', genIdx: 1, col: 1, row: 6, cost: 22, prereq: ['j7e'],     isRecon: true, role: '전투 겸용 전술정찰' },
 
   // ★ 진영별 공격헬기 · 수송헬기 6종 (회전익 전용 물리 · 공방전 합동 전술 특화)
@@ -1037,6 +1037,7 @@ function resolveTreeLoadout(ac, L) {
   const notes = [];
   const hasW = (id) => isTreeWeaponUnlocked(id);
   const ensureFallbackBomb = (fallbackKey, count, label) => {
+    if (ac.isHeli) return; // 회전익 헬기는 고정익 자유낙하 폭탄(Mk 84/FAB-1500) 탑재 불가
     const qty = Math.max(2, Math.min(8, count || 2));
     if (!out.bomb) {
       out.bomb = fallbackKey;
@@ -1123,9 +1124,14 @@ function resolveTreeLoadout(ac, L) {
       out.bomb = 'mk83';
       notes.push(`${prev} → Mk 83`);
     }
+    if (out.agmKind === 'hellfire' && (out.agm || 0) > 0 && !hasW('us_hellfire')) {
+      out.agm = 0; delete out.agmKind;
+      out.rockets = (out.rockets || 0) + 19; out.rocketKind = out.rocketKind || 'hydra70';
+      notes.push('Hellfire → Hydra-70');
+    }
     if (!hasW('us_standoff')) {
       for (const f of ['agm', 'aargm', 'jassm', 'lrasm', 'ashm']) {
-        if (f === 'agm' && isGen3StarterAgm(out.agmKind)) continue;
+        if (f === 'agm' && (isGen3StarterAgm(out.agmKind) || out.agmKind === 'hellfire')) continue;
         if ((out[f] || 0) > 0) {
           const c = out[f]; out[f] = 0;
           ensureFallbackBomb('mk84', Math.min(4, c), `${f.toUpperCase()} → Mk 84`);
@@ -1135,11 +1141,6 @@ function resolveTreeLoadout(ac, L) {
         const c = out.kh31p; out.kh31p = 0;
         ensureFallbackBomb('mk84', Math.min(4, c), 'ARM → Mk 84');
       }
-    }
-    if (out.agmKind === 'hellfire' && (out.agm || 0) > 0 && !hasW('us_hellfire')) {
-      out.agm = 0; delete out.agmKind;
-      out.rockets = (out.rockets || 0) + 19; out.rocketKind = out.rocketKind || 'hydra70';
-      notes.push('Hellfire → Hydra-70');
     }
     if ((out.nuke || 0) > 0 && !hasW('us_nuke')) {
       out.nuke = 0;
@@ -1596,21 +1597,36 @@ const FICTIONAL_AIRCRAFT_KEYS = new Set(['x40', 'cfa44', 'pwmk1', 'adfx02', 'x02
 function getAircraftGenMeta(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
   const node = k && TECH_TREE_AIRCRAFT[k];
-  const idx = node && typeof node.genIdx === 'number' ? node.genIdx : 1;
+  const ac = (typeof acOrKey === 'object' && acOrKey) ? acOrKey : (k && typeof AIRCRAFT !== 'undefined' ? AIRCRAFT[k] : null);
+  const idx = node && typeof node.genIdx === 'number' ? node.genIdx : ((ac && ac.isClassicJet) ? -1 : 1);
+  if (idx < 0) {
+    const isGen2 = (node && String(node.gen) === '2') || (ac && ac.classicGen === 2);
+    return isGen2
+      ? { id: '2', idx: -1, label: '2세대', short: '2G', color: '#c4b49a' }
+      : { id: '1', idx: -1, label: '1세대', short: '1G', color: '#a89f91' };
+  }
   return GEN_TIERS[Math.max(0, Math.min(5, idx))] || GEN_TIERS[1];
 }
 
 function getAircraftGenNum(acOrKey) {
   const k = typeof acOrKey === 'string' ? acOrKey : (acOrKey && acOrKey.key);
   const node = k && TECH_TREE_AIRCRAFT[k];
+  const ac = (typeof acOrKey === 'object' && acOrKey) ? acOrKey : (k && typeof AIRCRAFT !== 'undefined' ? AIRCRAFT[k] : null);
   if (node && typeof node.genIdx === 'number') {
+    if (node.genIdx < 0) {
+      return (String(node.gen) === '2' || (ac && ac.classicGen === 2)) ? 2.0 : 1.0;
+    }
     return GEN_NUM_BY_IDX[Math.max(0, Math.min(5, node.genIdx))] || 4.0;
   }
+  if (ac && ac.isClassicJet) return ac.classicGen === 2 ? 2.0 : 1.0;
   if (k && FICTIONAL_AIRCRAFT_KEYS.has(k)) return k === 'adf11f' ? 7.0 : 6.0;
   const et = k && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[k];
   if (et) {
     if (typeof et.genNum === 'number') return et.genNum;
-    if (typeof et.genIdx === 'number') return GEN_NUM_BY_IDX[Math.max(0, Math.min(5, et.genIdx))] || 4.0;
+    if (typeof et.genIdx === 'number') {
+      if (et.genIdx < 0) return 1.5;
+      return GEN_NUM_BY_IDX[Math.max(0, Math.min(5, et.genIdx))] || 4.0;
+    }
   }
   return 4.0;
 }
@@ -1949,6 +1965,7 @@ function resolveEnemyCodeForWorld(W, requestedCode, opts) {
     : targetGen === 3 ? [3, 2, 1, 0]
     : targetGen === 2 ? [2, 1, 0]
     : targetGen === 1 ? [1, 2, 0]
+    : targetGen === -1 ? [-1, 0]
     : [0, 1, 2];
 
   for (let ti = 0; !picked && ti < tierOrder.length; ti++) {
@@ -1972,7 +1989,8 @@ function resolveEnemyCodeForWorld(W, requestedCode, opts) {
   }
 
   if (!picked) {
-    const fallbackPool = ENEMY_GEN_POOLS[Math.min(2, targetGen)][bloc] || ['16'];
+    const fbTier = ENEMY_GEN_POOLS[Math.min(2, targetGen)] || ENEMY_GEN_POOLS[0];
+    const fallbackPool = (fbTier && fbTier[bloc]) || ['16'];
     picked = fallbackPool[Math.abs(waveSeq) % fallbackPool.length];
   }
 
@@ -2917,7 +2935,8 @@ AIRCRAFT.tornado_ecr = {
   fcsG: 7.5, structG: 10.5, hp: 178, gearH: 1.9,
   gun: 0, rwrDeg: 0.75,
   maxStt: 4, twsPenalty: 0.42,
-  swing: { min: 25, max: 67, m0: 0.72, m1: 1.15 },
+  swing: { min: 25, max: 67, rate: 8.0, presets: [25, 45, 67], cd0Max: 0.0155, clAMax: 0.053 * R2D, aStallMax: 15 * D2R, clMaxMax: 1.02, maxAoAMax: 17 * D2R, rollMul: 1.28, autoMachMin: 0.52, autoMachMax: 1.15 },
+  hasThrustReverser: true,
   hasJammer: true,
   hasTgp: true, tgpName: 'AN/AAQ-28 LITENING III 타게팅포드',
   maws: { range: 8600 },
@@ -3332,7 +3351,7 @@ AIRCRAFT.su47 = {
   gun: 150, gunName: 'GSh-30-1 30mm', gunRate: 28, gunDmg: 22, rwrDeg: 1.4,
   maxStt: 4, sttPeriphery: 3.0, twsPenalty: 0.45, stealthLock: 0,
   hasIrst: true, hasTgp: true, tgpName: 'OLS-30 내장 광학·열상 추적',
-  tvc: { g: 6.8, gNeg: 3.4, gYaw: 2.6, drag: 0.065 },
+  tvc: { g: 6.8, gNeg: 3.4, gYaw: 0, drag: 0.065 },
   maws: { range: 7800 },
   ammoNames: { aim9: 'R-74', aim120: 'R-77M', aim7: 'R-27ER' },
   loadouts: [
@@ -5064,7 +5083,7 @@ AIRCRAFT.tornado_ids = {
   pr: 52 * D2R, rr: 162 * D2R, yr: 32 * D2R,
   fcsG: 7.5, structG: 10.5, hp: 174, gearH: 2.02,
   gun: 360, gunName: 'BK-27 27mm x2', gunRate: 56, gunDmg: 17, rwrDeg: 1.6,
-  hasIrst: false, hasTgp: false,
+  hasIrst: false, hasTgp: false, hasThrustReverser: true,
   swing: { min: 25, max: 67, rate: 8.0, presets: [25, 45, 67], cd0Max: 0.0148, clAMax: 0.054 * R2D, aStallMax: 15 * D2R, clMaxMax: 1.04, maxAoAMax: 17 * D2R, rollMul: 1.30, autoMachMin: 0.52, autoMachMax: 1.10 },
   ammoNames: { aim9: 'AIM-9M' },
   loadouts: [
@@ -5094,7 +5113,7 @@ AIRCRAFT.tornado_gr4 = {
   pr: 54 * D2R, rr: 165 * D2R, yr: 33 * D2R,
   fcsG: 7.8, structG: 10.8, hp: 180, gearH: 2.02,
   gun: 180, gunName: 'BK-27 27mm', gunRate: 28, gunDmg: 17, rwrDeg: 1.3,
-  hasIrst: true, hasTgp: true, tgpName: 'AN/AAQ-28 LITENING III 타게팅포드',
+  hasIrst: true, hasTgp: true, tgpName: 'AN/AAQ-28 LITENING III 타게팅포드', hasThrustReverser: true,
   maws: { range: 8000 },
   swing: { min: 25, max: 67, rate: 8.2, presets: [25, 45, 67], cd0Max: 0.0145, clAMax: 0.055 * R2D, aStallMax: 15 * D2R, clMaxMax: 1.06, maxAoAMax: 18 * D2R, rollMul: 1.32, autoMachMin: 0.52, autoMachMax: 1.10 },
   ammoNames: { aim9: 'IRIS-T' },
@@ -6123,8 +6142,6 @@ if (typeof CCRP_BOMBER_KEYS !== 'undefined') CCRP_BOMBER_KEYS.bm335 = true;
 
 if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc) && !STORES.internalAc.includes('bm335')) STORES.internalAc.push('bm335');
 
-if (typeof AC_ROLE_BADGE !== 'undefined') AC_ROLE_BADGE.bm335 = 'STRATEGIC BOMBER';
-
 const MISSION56 = {
   airportPos: [0, 0, 22000],
   spawnPos: [0, 4000, 0],
@@ -6253,20 +6270,20 @@ if (typeof SCENARIO !== 'undefined') {
 // ============================================================================
 // 23. 3세대 냉전기 실존 무장 상성 + 통합 로드아웃 엔진 + 설명 최종 정화
 // ============================================================================
-if (typeof WEAPON_MATCHUP !== 'undefined') {
-  WEAPON_MATCHUP.agm12   = { SOFT: 1.05, RADAR: 1.30, ARMOR: 1.15, FORTIFIED: 1.05, SHIP: 1.10 };
-  WEAPON_MATCHUP.kh23    = { SOFT: 1.05, RADAR: 1.25, ARMOR: 1.15, FORTIFIED: 1.05, SHIP: 1.12 };
-  WEAPON_MATCHUP.as30    = { SOFT: 1.05, RADAR: 1.25, ARMOR: 1.25, FORTIFIED: 1.25, SHIP: 1.28 };
-  WEAPON_MATCHUP.walleye = { SOFT: 1.00, RADAR: 1.20, ARMOR: 1.20, FORTIFIED: 1.30, SHIP: 1.35 };
-  WEAPON_MATCHUP.agm45   = { SOFT: 0.90, RADAR: 2.30, ARMOR: 0.65, FORTIFIED: 0.55, SHIP: 1.35 };
-  WEAPON_MATCHUP.kh25mp  = { SOFT: 0.90, RADAR: 2.35, ARMOR: 0.70, FORTIFIED: 0.60, SHIP: 1.35 };
-  WEAPON_MATCHUP.martel  = { SOFT: 0.95, RADAR: 2.40, ARMOR: 0.75, FORTIFIED: 0.65, SHIP: 1.40 };
-  WEAPON_MATCHUP.bl755   = { SOFT: 1.25, RADAR: 1.15, ARMOR: 1.18, FORTIFIED: 0.65, SHIP: 0.75 };
-  WEAPON_MATCHUP.yj8     = { SOFT: 0.95, RADAR: 1.15, ARMOR: 1.00, FORTIFIED: 1.05, SHIP: 1.45 };
-  WEAPON_MATCHUP.zuni    = { SOFT: 1.20, RADAR: 1.15, ARMOR: 1.18, FORTIFIED: 0.95, SHIP: 1.05 };
-  WEAPON_MATCHUP.s24b    = { SOFT: 1.15, RADAR: 1.20, ARMOR: 1.30, FORTIFIED: 1.20, SHIP: 1.15 };
-  WEAPON_MATCHUP.sneb68  = { SOFT: 1.22, RADAR: 1.10, ARMOR: 0.95, FORTIFIED: 0.70, SHIP: 0.80 };
-  WEAPON_MATCHUP.type90  = { SOFT: 1.20, RADAR: 1.12, ARMOR: 1.10, FORTIFIED: 0.85, SHIP: 0.95 };
+if (typeof WEAPON_ARMOR_MATCHUP !== 'undefined') {
+  WEAPON_ARMOR_MATCHUP.agm12   = { SOFT: 1.05, RADAR: 1.30, ARMOR: 1.15, FORTIFIED: 1.05, SHIP: 1.10 };
+  WEAPON_ARMOR_MATCHUP.kh23    = { SOFT: 1.05, RADAR: 1.25, ARMOR: 1.15, FORTIFIED: 1.05, SHIP: 1.12 };
+  WEAPON_ARMOR_MATCHUP.as30    = { SOFT: 1.05, RADAR: 1.25, ARMOR: 1.25, FORTIFIED: 1.25, SHIP: 1.28 };
+  WEAPON_ARMOR_MATCHUP.walleye = { SOFT: 1.00, RADAR: 1.20, ARMOR: 1.20, FORTIFIED: 1.30, SHIP: 1.35 };
+  WEAPON_ARMOR_MATCHUP.agm45   = { SOFT: 0.90, RADAR: 2.30, ARMOR: 0.65, FORTIFIED: 0.55, SHIP: 1.35 };
+  WEAPON_ARMOR_MATCHUP.kh25mp  = { SOFT: 0.90, RADAR: 2.35, ARMOR: 0.70, FORTIFIED: 0.60, SHIP: 1.35 };
+  WEAPON_ARMOR_MATCHUP.martel  = { SOFT: 0.95, RADAR: 2.40, ARMOR: 0.75, FORTIFIED: 0.65, SHIP: 1.40 };
+  WEAPON_ARMOR_MATCHUP.bl755   = { SOFT: 1.25, RADAR: 1.15, ARMOR: 1.18, FORTIFIED: 0.65, SHIP: 0.75 };
+  WEAPON_ARMOR_MATCHUP.yj8     = { SOFT: 0.95, RADAR: 1.15, ARMOR: 1.00, FORTIFIED: 1.05, SHIP: 1.45 };
+  WEAPON_ARMOR_MATCHUP.zuni    = { SOFT: 1.20, RADAR: 1.15, ARMOR: 1.18, FORTIFIED: 0.95, SHIP: 1.05 };
+  WEAPON_ARMOR_MATCHUP.s24b    = { SOFT: 1.15, RADAR: 1.20, ARMOR: 1.30, FORTIFIED: 1.20, SHIP: 1.15 };
+  WEAPON_ARMOR_MATCHUP.sneb68  = { SOFT: 1.22, RADAR: 1.10, ARMOR: 0.95, FORTIFIED: 0.70, SHIP: 0.80 };
+  WEAPON_ARMOR_MATCHUP.type90  = { SOFT: 1.20, RADAR: 1.12, ARMOR: 1.10, FORTIFIED: 0.85, SHIP: 0.95 };
 }
 
 // 통합 로드아웃 엔진 (기존 11겹 연쇄 래퍼를 단일 선언적 테이블 + 단일 함수로 통합)
@@ -6628,11 +6645,11 @@ loadoutsOf = function(ac, mission) {
     gun: 200, gunName: 'N-37 37mm + NR-23 23mm x2', gunRate: 34, gunDmg: 22.0,
     loadouts: [
       { aim9: 0, aim120: 0, aim7: 0 },
-      { aim9: 0, aim120: 0, aim7: 0, rockets: 16, rocketKind: 's8' },
+      { aim9: 0, aim120: 0, aim7: 0, rockets: 16, rocketKind: 's8kom' },
     ],
-    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 's8' }],
+    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 's8kom' }],
     loadouts3: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45] }],
-    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 's8' }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 's8kom' }],
   });
   AIRCRAFT.mig19s = mkClassic({
     key: 'mig19s', modelKey: 'mig21', classicGen: 2,
@@ -6644,11 +6661,11 @@ loadoutsOf = function(ac, mission) {
     ammoNames: { aim9: 'R-3S' },
     loadouts: [
       { aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0 },
-      { aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, rockets: 32, rocketKind: 's8' },
+      { aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, rockets: 32, rocketKind: 's8kom' },
     ],
-    loadouts2: [{ aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 32, rocketKind: 's8' }],
+    loadouts2: [{ aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 32, rocketKind: 's8kom' }],
     loadouts3: [{ aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45] }],
-    loadouts4: [{ aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 32, rocketKind: 's8' }],
+    loadouts4: [{ aim9: 2, aim9Type: 'r3s', aim120: 0, aim7: 0, bomb: 'fab1500', bombs: 2, bombArms: [0.45, 0.45], rockets: 32, rocketKind: 's8kom' }],
   });
 
   // 🇰🇷 ROK (1)
@@ -6669,9 +6686,9 @@ loadoutsOf = function(ac, mission) {
     ammoNames: { aim9: 'AIM-9B' },
     loadouts: [
       { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0 },
-      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 24, rocketKind: 'sneb' },
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 24, rocketKind: 'sneb68' },
     ],
-    loadouts2: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 24, rocketKind: 'sneb' }],
+    loadouts2: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 24, rocketKind: 'sneb68' }],
     loadouts3: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
     loadouts4: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }],
   });
@@ -6683,12 +6700,12 @@ loadoutsOf = function(ac, mission) {
     S: 32.0, cd0: 0.0184, k: 0.096, pr: 58 * D2R, rr: 178 * D2R, yr: 34 * D2R, hp: 122,
     gun: 300, gunName: 'DEFA 551 30mm x2', gunRate: 44, gunDmg: 18.0,
     loadouts: [
-      { aim9: 0, aim120: 0, aim7: 0, rockets: 36, rocketKind: 'sneb' },
-      { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 18, rocketKind: 'sneb' },
+      { aim9: 0, aim120: 0, aim7: 0, rockets: 36, rocketKind: 'sneb68' },
+      { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 18, rocketKind: 'sneb68' },
     ],
-    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 18, rocketKind: 'sneb' }],
+    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 18, rocketKind: 'sneb68' }],
     loadouts3: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
-    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 18, rocketKind: 'sneb' }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 18, rocketKind: 'sneb68' }],
   });
   AIRCRAFT.sea_hawk = mkClassic({
     key: 'sea_hawk', modelKey: 'a4m', classicGen: 1, carrierCapable: true,
@@ -6698,12 +6715,12 @@ loadoutsOf = function(ac, mission) {
     S: 25.8, cd0: 0.0185, k: 0.098, pr: 60 * D2R, rr: 180 * D2R, yr: 35 * D2R, hp: 118,
     gun: 800, gunName: 'Hispano Mk V 20mm x4', gunRate: 64, gunDmg: 11.2,
     loadouts: [
-      { aim9: 0, aim120: 0, aim7: 0, rockets: 20, rocketKind: 'sneb' },
-      { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 10, rocketKind: 'sneb' },
+      { aim9: 0, aim120: 0, aim7: 0, rockets: 20, rocketKind: 'sneb68' },
+      { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 10, rocketKind: 'sneb68' },
     ],
     loadouts2: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3] }],
     loadouts3: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
-    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 20, rocketKind: 'sneb' }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.5, 0.5, 0.3, 0.3], rockets: 20, rocketKind: 'sneb68' }],
   });
   AIRCRAFT.j29f = mkClassic({
     key: 'j29f', modelKey: 'j35j', classicGen: 1,
@@ -6715,11 +6732,11 @@ loadoutsOf = function(ac, mission) {
     ammoNames: { aim9: 'AIM-9B' },
     loadouts: [
       { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0 },
-      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 24, rocketKind: 'sneb' },
+      { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 24, rocketKind: 'sneb68' },
     ],
-    loadouts2: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 24, rocketKind: 'sneb' }],
+    loadouts2: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 24, rocketKind: 'sneb68' }],
     loadouts3: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45] }],
-    loadouts4: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 24, rocketKind: 'sneb' }],
+    loadouts4: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 24, rocketKind: 'sneb68' }],
   });
 
   // 🇨🇳 CHN (2)
@@ -6749,10 +6766,10 @@ loadoutsOf = function(ac, mission) {
     desc: '전략 초고속 정찰기 / J58-P4 x2 · 마하 3.2 · 비무장 · R키 정찰포드(18/20km) · 저속 JP-7 누출',
     emptyLb: 67500, fuelLb: 80000, wetN: 68000 * LBF, dryN: 46000 * LBF,
     burnDry: 11.2, abMul: 2.35, S: 167.2, cd0: 0.0085, k: 0.085,
-    clA: 3.1, clMax: 0.95, aStall: 14, maxAoA: 17,
-    pr: 28 * D2R, rr: 68 * D2R, yr: 18 * D2R, fcsG: 3.5, structG: 4.5, hp: 175,
+    clA: 3.1, clMax: 0.95, aStall: 14 * D2R, maxAoA: 17 * D2R, fcsAoA: 13.5 * D2R,
+    pr: 28 * D2R, rr: 68 * D2R, yr: 18 * D2R, fcsG: 3.5, structG: 4.5, hp: 175, gearH: 2.55,
     gun: 0, gunName: '비무장 (정찰 전용)', gunRate: 0, gunDmg: 0,
-    supercruise: true, stealthLock: 18000, noRadar: false, a2gOnlyRadar: true,
+    supercruise: false, stealthLock: 18000, noRadar: false, a2gOnlyRadar: true,
     isRecon: true, sr71ThermalSeal: true,
     reconSpec: {
       airMaxAltM: 18000, gndMaxAltM: 20000, dlMaxAltM: 24000,
@@ -6771,8 +6788,8 @@ loadoutsOf = function(ac, mission) {
     desc: '요격 겸용 초고속 정찰기 / R-15B-300 x2 · 마하 3.0 리미트(Shift+0 해제→M3.2) · R-27ER/R-60M · 폭격 불가',
     emptyLb: 44100, fuelLb: 33000, wetN: 49400 * LBF, dryN: 33000 * LBF,
     burnDry: 9.8, abMul: 2.65, S: 61.4, cd0: 0.0115, k: 0.092,
-    clA: 3.4, clMax: 1.08, aStall: 15, maxAoA: 18,
-    pr: 36 * D2R, rr: 96 * D2R, yr: 22 * D2R, fcsG: 5.0, structG: 6.5, hp: 185,
+    clA: 3.4, clMax: 1.08, aStall: 15 * D2R, maxAoA: 18 * D2R, fcsAoA: 14.5 * D2R,
+    pr: 36 * D2R, rr: 96 * D2R, yr: 22 * D2R, fcsG: 5.0, structG: 6.5, hp: 185, gearH: 2.25,
     gun: 0, gunName: '기총 미탑재', gunRate: 0, gunDmg: 0,
     isRecon: true, mig25MachLimit: 3.0, mig25MaxMach: 3.22,
     reconSpec: {
@@ -6796,11 +6813,11 @@ loadoutsOf = function(ac, mission) {
     desc: '초저공 TFR 전술정찰기 / 가변익 · TIRRS 광각 정찰(저공 스캔 +35%) · BOZ-107 대량 기만체 · 자위 IR x2',
     emptyLb: 30600, fuelLb: 11200, wetN: 34400 * LBF, dryN: 19600 * LBF,
     burnDry: 4.5, abMul: 2.25, S: 26.6, cd0: 0.0175, k: 0.088,
-    clA: 4.1, clMax: 1.38, aStall: 17, maxAoA: 21,
-    pr: 52 * D2R, rr: 148 * D2R, yr: 30 * D2R, fcsG: 7.5, structG: 9.5, hp: 165,
+    clA: 4.1, clMax: 1.38, aStall: 17 * D2R, maxAoA: 21 * D2R, fcsAoA: 16.5 * D2R,
+    pr: 52 * D2R, rr: 148 * D2R, yr: 30 * D2R, fcsG: 7.5, structG: 9.5, hp: 165, gearH: 1.92,
     gun: 0, gunName: '기관포 제거 (TIRRS 탑재)', gunRate: 0, gunDmg: 0,
-    hasJammer: true, a2gOnlyRadar: true, isRecon: true,
-    swing: { min: 25, max: 67, cd0Max: 0.0138, clAMax: 3.1, aStallMax: 14, clMaxMax: 1.05, maxAoAMax: 18, rollMul: 1.18 },
+    hasJammer: true, a2gOnlyRadar: true, isRecon: true, hasThrustReverser: true,
+    swing: { min: 25, max: 67, rate: 8.2, presets: [25, 45, 67], cd0Max: 0.0138, clAMax: 3.1, aStallMax: 14 * D2R, clMaxMax: 1.05, maxAoAMax: 18 * D2R, rollMul: 1.18, autoMachMin: 0.52, autoMachMax: 1.10 },
     reconSpec: {
       airMaxAltM: 15000, gndMaxAltM: 16000, dlMaxAltM: 20000,
       fovDeg: 20, scanAirSec: 2.2, scanGndSec: 2.6, lowAltBonusMul: 1.35, lowAltThreshM: 1800,
@@ -6819,8 +6836,8 @@ loadoutsOf = function(ac, mission) {
     desc: '전투 겸용 전술정찰기 / WP-13BII x2 · PL-5E/10 + PL-12 운용 · 정찰포드(14/16km)',
     emptyLb: 22900, fuelLb: 9200, wetN: 30900 * LBF, dryN: 21200 * LBF,
     burnDry: 4.8, abMul: 2.35, S: 42.2, cd0: 0.0168, k: 0.094,
-    clA: 3.8, clMax: 1.24, aStall: 16, maxAoA: 20,
-    pr: 50 * D2R, rr: 142 * D2R, yr: 28 * D2R, fcsG: 7.0, structG: 9.0, hp: 150,
+    clA: 3.8, clMax: 1.24, aStall: 16 * D2R, maxAoA: 20 * D2R, fcsAoA: 15.5 * D2R,
+    pr: 50 * D2R, rr: 142 * D2R, yr: 28 * D2R, fcsG: 7.0, structG: 9.0, hp: 150, gearH: 1.95,
     gun: 0, gunName: '기관포 제거 (정찰 베이)', gunRate: 0, gunDmg: 0,
     isRecon: true,
     reconSpec: {
@@ -6841,10 +6858,10 @@ loadoutsOf = function(ac, mission) {
 
   // 정찰기 4종 프로파일·익형·레이더·데이터링크·HMD·TFR 일괄 등록
   const reconMeta = {
-    sr71a:        { wing: 'DOUBLE_DELTA', dl: 'LINK16', r: { gen: 'AESA', radar: 'AN/ASQ-181 SAR/EO Recon', detRangeM: 180000, lockRangeM: 120000, fovDeg: 60, lookDownMul: 0.95, stealthDetMul: 1.35, lpi: true, a2gOnly: true, gmti: true, gmtiRangeM: 165000 } },
-    mig25rb:      { wing: 'TRAPEZOID',    dl: 'TKS2',   r: { gen: 'MECH', radar: 'RP-25M Sapfir-25 + SRS-9', detRangeM: 125000, lockRangeM: 88000, fovDeg: 55, lookDownMul: 0.80, stealthDetMul: 0.90, lpi: false, gmti: true, gmtiRangeM: 110000 } },
-    tornado_gr4a: { wing: 'SWING',        dl: 'LINK16', r: { gen: 'MECH', radar: 'TFR / TIRRS Recon Suite', detRangeM: 90000, lockRangeM: 60000, fovDeg: 65, lookDownMul: 0.92, stealthDetMul: 0.95, lpi: false, a2gOnly: true, gmti: true, gmtiRangeM: 95000 } },
-    j8fr:         { wing: 'DELTA_TAIL',   dl: 'JIDS',   r: { gen: 'MECH', radar: 'Type 1492 PD + Recon Pod', detRangeM: 95000, lockRangeM: 70000, fovDeg: 55, lookDownMul: 0.84, stealthDetMul: 0.92, lpi: false, gmti: true, gmtiRangeM: 80000 } },
+    sr71a:        { wing: 'DOUBLE_DELTA', dl: 'LINK16', r: { gen: 'AESA', radar: 'AN/ASQ-181 SAR/EO Recon', detRangeM: 180000, lockRangeM: 120000, fovDeg: 60, lookDownMul: 0.95, stealthDetMul: 1.35, lpi: true, a2gOnly: true, gmti: true, gmtiRangeM: 165000, notchGateMs: 14, notchBlockT: 1.4 } },
+    mig25rb:      { wing: 'TRAPEZOIDAL',  dl: 'TKS2',   r: { gen: 'MECH', radar: 'RP-25M Sapfir-25 + SRS-9', detRangeM: 125000, lockRangeM: 88000, fovDeg: 55, lookDownMul: 0.80, stealthDetMul: 0.90, lpi: false, gmti: true, gmtiRangeM: 110000, notchGateMs: 32, notchBlockT: 2.2 } },
+    tornado_gr4a: { wing: 'SWING_WING',   dl: 'LINK16', r: { gen: 'MECH', radar: 'TFR / TIRRS Recon Suite', detRangeM: 90000, lockRangeM: 60000, fovDeg: 65, lookDownMul: 0.92, stealthDetMul: 0.95, lpi: false, a2gOnly: true, gmti: true, gmtiRangeM: 95000, notchGateMs: 30, notchBlockT: 2.1 } },
+    j8fr:         { wing: 'TAILED_DELTA', dl: 'JIDS',   r: { gen: 'MECH', radar: 'Type 1492 PD + Recon Pod', detRangeM: 95000, lockRangeM: 70000, fovDeg: 55, lookDownMul: 0.84, stealthDetMul: 0.92, lpi: false, gmti: true, gmtiRangeM: 80000, notchGateMs: 28, notchBlockT: 2.0 } },
   };
   for (const [rk, rm] of Object.entries(reconMeta)) {
     if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE[rk] = rm.wing;
@@ -6876,14 +6893,16 @@ loadoutsOf = function(ac, mission) {
     k: 0.115,
     clA: 3.3,
     clMax: 1.18,
-    aStall: 16,
-    maxAoA: 19,
+    aStall: 16 * D2R,
+    maxAoA: 19 * D2R,
+    fcsAoA: 15.5 * D2R,
     pr: 42 * D2R,
     rr: 118 * D2R,
     yr: 22 * D2R,
     fcsG: 6.0,
     structG: 8.0,
     hp: 155,
+    gearH: 1.95,
     gun: 0,
     gunName: '기총 미탑재 (스텔스 전용)',
     gunRate: 0,
@@ -6929,7 +6948,7 @@ loadoutsOf = function(ac, mission) {
     S: 42.0, cd0: 0.048, k: 0.14,
     clA: 3.4, clMax: 1.4, aStall: 22 * D2R, maxAoA: 26 * D2R, fcsAoA: 24 * D2R,
     pr: 52 * D2R, rr: 84 * D2R, yr: 95 * D2R,
-    fcsG: 3.5, structG: 4.5, hp: 235,
+    fcsG: 3.5, structG: 4.5, hp: 235, gearH: 2.15,
     gun: 1200, gunName: 'M230 30mm Chain Gun', gunRate: 10.4, gunDmg: 30,
     noRadar: false, hasGmti: true, hasIrst: true, hasTgp: true,
     tgpName: 'M-TADS/PNVS (Arrowhead)', dircm: true, cm: 90,
@@ -6951,7 +6970,7 @@ loadoutsOf = function(ac, mission) {
     S: 44.0, cd0: 0.052, k: 0.14,
     clA: 3.2, clMax: 1.35, aStall: 22 * D2R, maxAoA: 25 * D2R, fcsAoA: 22 * D2R,
     pr: 44 * D2R, rr: 68 * D2R, yr: 80 * D2R,
-    fcsG: 3.0, structG: 4.0, hp: 260,
+    fcsG: 3.0, structG: 4.0, hp: 260, gearH: 2.45,
     gun: 3000, gunName: 'M134D 7.62mm Minigun x2', gunRate: 30, gunDmg: 8,
     noRadar: true, hasIrst: false, hasTgp: false, dircm: true, cm: 120,
     rotorSpec: { maxLiftN: 126000, maxSpeedMs: 82, cruiseSpeedMs: 72, hoverThrottle: 0.50, maxPitchDeg: 38, maxRollDeg: 48, yawRateDeg: 80, coaxial: false, blades: 4, rotorRadiusM: 8.18, etlSpeedMs: 11, vrsSinkMs: -6.2, autoHoverDamp: 3.6 },
@@ -6972,7 +6991,7 @@ loadoutsOf = function(ac, mission) {
     S: 46.0, cd0: 0.046, k: 0.14,
     clA: 3.5, clMax: 1.45, aStall: 22 * D2R, maxAoA: 26 * D2R, fcsAoA: 24 * D2R,
     pr: 56 * D2R, rr: 92 * D2R, yr: 110 * D2R,
-    fcsG: 3.6, structG: 4.6, hp: 255,
+    fcsG: 3.6, structG: 4.6, hp: 255, gearH: 2.35,
     gun: 460, gunName: '2A42 30mm Autocannon', gunRate: 9.2, gunDmg: 34,
     noRadar: false, hasGmti: true, hasIrst: true, hasTgp: true,
     tgpName: 'GOES-451 광학·레이저 조준기', dircm: true, cm: 128,
@@ -6994,7 +7013,7 @@ loadoutsOf = function(ac, mission) {
     S: 54.0, cd0: 0.056, k: 0.15,
     clA: 3.1, clMax: 1.32, aStall: 22 * D2R, maxAoA: 24 * D2R, fcsAoA: 22 * D2R,
     pr: 40 * D2R, rr: 62 * D2R, yr: 72 * D2R,
-    fcsG: 2.8, structG: 3.8, hp: 295,
+    fcsG: 2.8, structG: 3.8, hp: 295, gearH: 2.75,
     gun: 500, gunName: 'UPK-23-250 23mm Pod x2', gunRate: 18, gunDmg: 16,
     noRadar: true, hasIrst: false, hasTgp: false, dircm: true, cm: 128,
     rotorSpec: { maxLiftN: 168000, maxSpeedMs: 74, cruiseSpeedMs: 65, hoverThrottle: 0.50, maxPitchDeg: 34, maxRollDeg: 44, yawRateDeg: 72, coaxial: false, blades: 5, rotorRadiusM: 10.65, etlSpeedMs: 10.5, vrsSinkMs: -5.8, autoHoverDamp: 3.5 },
@@ -7015,7 +7034,7 @@ loadoutsOf = function(ac, mission) {
     S: 40.0, cd0: 0.046, k: 0.14,
     clA: 3.4, clMax: 1.42, aStall: 22 * D2R, maxAoA: 26 * D2R, fcsAoA: 24 * D2R,
     pr: 54 * D2R, rr: 88 * D2R, yr: 98 * D2R,
-    fcsG: 3.5, structG: 4.5, hp: 225,
+    fcsG: 3.5, structG: 4.5, hp: 225, gearH: 2.10,
     gun: 500, gunName: 'PX-10A 23mm Chin Cannon', gunRate: 11, gunDmg: 24,
     noRadar: false, hasGmti: true, hasIrst: true, hasTgp: true,
     tgpName: 'YH-96 광학·레이저 조준 포드', dircm: true, cm: 96,
@@ -7037,7 +7056,7 @@ loadoutsOf = function(ac, mission) {
     S: 44.0, cd0: 0.051, k: 0.14,
     clA: 3.2, clMax: 1.35, aStall: 22 * D2R, maxAoA: 25 * D2R, fcsAoA: 22 * D2R,
     pr: 45 * D2R, rr: 70 * D2R, yr: 82 * D2R,
-    fcsG: 3.0, structG: 4.0, hp: 265,
+    fcsG: 3.0, structG: 4.0, hp: 265, gearH: 2.45,
     gun: 3000, gunName: 'CS/LM12 7.62mm Gatling x2', gunRate: 28, gunDmg: 8,
     noRadar: true, hasIrst: false, hasTgp: false, dircm: true, cm: 120,
     rotorSpec: { maxLiftN: 130000, maxSpeedMs: 82, cruiseSpeedMs: 72, hoverThrottle: 0.50, maxPitchDeg: 38, maxRollDeg: 48, yawRateDeg: 82, coaxial: false, blades: 5, rotorRadiusM: 8.10, etlSpeedMs: 11, vrsSinkMs: -6.2, autoHoverDamp: 3.6 },
@@ -7050,9 +7069,18 @@ loadoutsOf = function(ac, mission) {
 
   const _heliWingKeys = ['ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20'];
   const _heliDlMap = { ah64e: 'LINK16', uh60m: 'LINK16', ka52: 'TKS2', mi8amtsh: 'TKS2', z10me: 'JIDS', z20: 'JIDS' };
+  const _heliRadarMap = {
+    ah64e:    { gen: 'AESA', radar: 'AN/APG-78 Longbow MMW', detRangeM: 16000, lockRangeM: 12000, fovDeg: 90, lookDownMul: 0.98, stealthDetMul: 0.85, lpi: true,  a2gOnly: false, gmti: true, gmtiRangeM: 14000, notchGateMs: 14, notchBlockT: 1.4 },
+    ka52:     { gen: 'PESA', radar: 'FH01 Arbalet-52',       detRangeM: 25000, lockRangeM: 15000, fovDeg: 60, lookDownMul: 0.92, stealthDetMul: 0.80, lpi: false, a2gOnly: false, gmti: true, gmtiRangeM: 20000, notchGateMs: 18, notchBlockT: 1.6 },
+    z10me:    { gen: 'AESA', radar: 'MMW Fire-Control Radar',detRangeM: 14000, lockRangeM: 10000, fovDeg: 75, lookDownMul: 0.95, stealthDetMul: 0.80, lpi: true,  a2gOnly: false, gmti: true, gmtiRangeM: 12000, notchGateMs: 16, notchBlockT: 1.5 },
+    uh60m:    { gen: 'NONE', radar: 'NONE',                  detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 0.0,  stealthDetMul: 0.0,  lpi: false, a2gOnly: false, gmti: false, gmtiRangeM: 0, notchGateMs: 45, notchBlockT: 2.8 },
+    mi8amtsh: { gen: 'NONE', radar: 'NONE',                  detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 0.0,  stealthDetMul: 0.0,  lpi: false, a2gOnly: false, gmti: false, gmtiRangeM: 0, notchGateMs: 45, notchBlockT: 2.8 },
+    z20:      { gen: 'NONE', radar: 'NONE',                  detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 0.0,  stealthDetMul: 0.0,  lpi: false, a2gOnly: false, gmti: false, gmtiRangeM: 0, notchGateMs: 45, notchBlockT: 2.8 },
+  };
   for (const hk of _heliWingKeys) {
     if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE[hk] = 'ROTORCRAFT';
     if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK[hk] = _heliDlMap[hk];
+    if (typeof RADAR_PROFILE !== 'undefined' && _heliRadarMap[hk]) RADAR_PROFILE[hk] = _heliRadarMap[hk];
     if (typeof ACE_PLAYABLE !== 'undefined') ACE_PLAYABLE[hk] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
   }
 })();

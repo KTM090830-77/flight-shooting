@@ -1187,10 +1187,10 @@
       }
       if (btn.hasAttribute('data-tt-xfer-toggle')) {
         kpXferOpen = !kpXferOpen;
-        if (kpXferOpen && activeNation !== 'boss') {
+        const _rn = (typeof REGULAR_NATIONS !== 'undefined' && Array.isArray(REGULAR_NATIONS)) ? REGULAR_NATIONS : ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
+        if (kpXferOpen && _rn.includes(activeNation)) {
           kpXferTo = activeNation;
           if (kpXferFrom === kpXferTo) {
-            const _rn = (typeof REGULAR_NATIONS !== 'undefined' && Array.isArray(REGULAR_NATIONS)) ? REGULAR_NATIONS : ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
             kpXferFrom = _rn.find((id) => id !== kpXferTo) || 'usa';
           }
         }

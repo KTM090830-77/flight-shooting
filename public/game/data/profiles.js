@@ -236,6 +236,10 @@ function getAircraftRoleClass(acOrKey) {
   return { id: meta.id, label: meta.label, short: meta.short, col: meta.col, desc: meta.desc, sub: entry.sub };
 }
 
+function getAircraftRole(acOrKey) {
+  return getAircraftRoleClass(acOrKey).id;
+}
+
 const FLAP_SPEC = {
   rate: 1.8, // 플랩 전개·수납 액추에이터 속도 (초당 180% 전환)
   modes: {
@@ -693,6 +697,54 @@ const AC_GUN_MUZZLES = {
   mi8amtsh:    { convergenceM: 550, barrels: [[-1.48, -0.36, 1.2], [ 1.48, -0.36, 1.2]] },
   z10me:       { convergenceM: 640, barrels: [[ 0.00, -0.76, 3.6]] },
   z20:         { convergenceM: 520, barrels: [[-1.16, -0.18, 1.5], [ 1.16, -0.18, 1.5]] },
+  // 4~6세대 및 특수기·러시아·유럽·아시아·배틀패스 실기 기총 총구 배치
+  su24:        { convergenceM: 760, barrels: [[ 0.42, -0.58, 3.8]] },
+  su27:        { convergenceM: 800, barrels: [[ 1.08,  0.14, 4.4]] },
+  su30sm2:     { convergenceM: 800, barrels: [[ 1.08,  0.14, 4.4]] },
+  su33:        { convergenceM: 800, barrels: [[ 1.08,  0.14, 4.4]] },
+  su34:        { convergenceM: 800, barrels: [[ 1.18,  0.10, 4.6]] },
+  su35:        { convergenceM: 800, barrels: [[ 1.08,  0.14, 4.4]] },
+  su47:        { convergenceM: 800, barrels: [[ 1.04,  0.14, 4.4]] },
+  su57:        { convergenceM: 820, barrels: [[ 1.10,  0.16, 4.6]] },
+  su75:        { convergenceM: 800, barrels: [[ 0.72, -0.36, 4.2]] },
+  mig31:       { convergenceM: 820, barrels: [[ 0.96, -0.44, 3.2]] },
+  tu22:        { convergenceM: 700, barrels: [[ 0.00,  0.12, -13.5]] },
+  yak141:      { convergenceM: 760, barrels: [[-0.54, -0.46, 3.6]] },
+  pakdp:       { convergenceM: 850, barrels: [[ 1.02, -0.38, 4.6]] },
+  rafale:      { convergenceM: 780, barrels: [[ 0.62, -0.22, 3.6]] },
+  rafale_f5:   { convergenceM: 780, barrels: [[ 0.62, -0.22, 3.6]] },
+  rafale_m:    { convergenceM: 780, barrels: [[ 0.62, -0.22, 3.6]] },
+  ef2000:      { convergenceM: 800, barrels: [[ 0.92, -0.18, 3.8]] },
+  harrier_na:  { convergenceM: 720, barrels: [[-0.64, -0.58, 2.4]] },
+  harrier2p:   { convergenceM: 720, barrels: [[-0.64, -0.58, 2.4]] },
+  kf21:        { convergenceM: 800, barrels: [[-0.96,  0.18, 4.2]] },
+  kf21_b2:     { convergenceM: 800, barrels: [[-0.96,  0.18, 4.2]] },
+  kf21_b3:     { convergenceM: 800, barrels: [[-0.96,  0.18, 4.2]] },
+  kfxx:        { convergenceM: 820, barrels: [[-0.98,  0.18, 4.4]] },
+  fa50:        { convergenceM: 760, barrels: [[-0.68,  0.10, 3.6]] },
+  f35a_rok:    { convergenceM: 800, barrels: [[-0.95,  0.22, 3.8]] },
+  j7e:         { convergenceM: 720, barrels: [[-0.46, -0.46, 3.8], [ 0.46, -0.46, 3.8]] },
+  j15:         { convergenceM: 800, barrels: [[ 1.08,  0.14, 4.4]] },
+  j15t:        { convergenceM: 800, barrels: [[ 1.08,  0.14, 4.4]] },
+  j16:         { convergenceM: 800, barrels: [[ 1.08,  0.14, 4.4]] },
+  j36:         { convergenceM: 850, barrels: [[ 1.12, -0.24, 5.2]] },
+  j50:         { convergenceM: 820, barrels: [[ 0.98,  0.14, 4.6]] },
+  x2_jp:       { convergenceM: 800, barrels: [[ 0.84,  0.14, 3.8]] },
+  f3_jp:       { convergenceM: 820, barrels: [[ 1.04,  0.16, 4.6]] },
+  f47:         { convergenceM: 840, barrels: [[ 1.06,  0.14, 4.8]] },
+  faxx:        { convergenceM: 820, barrels: [[ 0.96,  0.12, 4.5]] },
+  gcap:        { convergenceM: 820, barrels: [[ 0.98, -0.14, 4.5]] },
+  fcas:        { convergenceM: 820, barrels: [[ 0.88, -0.18, 4.4]] },
+  ac130:       { convergenceM: 900, barrels: [[-1.65, -0.45, 2.2]] },
+  bm335:       { convergenceM: 850, barrels: [[-2.40, 0.35, 6.0], [ 2.40, 0.35, 6.0], [ 0.00, 1.40, 2.0]] },
+  x40:         { convergenceM: 850, barrels: [[ 0.92,  0.14, 4.8]] },
+  x02s:        { convergenceM: 850, barrels: [[ 0.88,  0.14, 4.6]] },
+  cfa44:       { convergenceM: 820, barrels: [[ 0.96,  0.10, 4.5]] },
+  adfx02:      { convergenceM: 820, barrels: [[ 0.98,  0.12, 4.8]] },
+  f15smtd:     { convergenceM: 800, barrels: [[ 1.05,  0.14, 4.2]] },
+  xfa27:       { convergenceM: 820, barrels: [[ 0.82,  0.10, 4.4]] },
+  f16xl:       { convergenceM: 800, barrels: [[-0.78,  0.22, 4.0]] },
+  adf01:       { convergenceM: 840, barrels: [[ 0.90,  0.08, 4.8]] },
 };
 
 // 실기 고증 기반 헬리콥터 기총 마운트 / 시선연동 터렛 규격:
@@ -4067,7 +4119,19 @@ function resetAllSaveData() {
     localStorage.removeItem('unsungAce_checkpoint_v2');
     localStorage.removeItem('fs_tech_tree_v1');
     localStorage.removeItem('fs_wingman_slots_v1');
+    localStorage.removeItem('fs_training_clears_v1');
+    localStorage.removeItem('ua_custom_pylons_v1');
+    localStorage.removeItem('ua_gun_belts_v1');
+    localStorage.removeItem('fs_realism_mods_v1');
+    localStorage.removeItem('fs_battlepass_v1');
+    localStorage.removeItem('fs_fuel_pct_v1');
+    localStorage.removeItem('fs_awacs_stats_v1');
   } catch (e) {}
+  if (typeof TRAINING_CLEARS !== 'undefined') {
+    for (const k in TRAINING_CLEARS) delete TRAINING_CLEARS[k];
+  }
+  if (typeof clearCustomPylonOverrides === 'function') clearCustomPylonOverrides();
+  if (typeof bpResetProgress === 'function') bpResetProgress();
   if (typeof resetTechTree === 'function') resetTechTree(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled);
   if (typeof resetWingmanSlots === 'function') resetWingmanSlots();
   if (typeof clearPersistedCheckpoint === 'function') clearPersistedCheckpoint();

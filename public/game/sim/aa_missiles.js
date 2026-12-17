@@ -253,8 +253,9 @@ function iirFullLockT(pOrWpn) {
 }
 
 function launch(W, owner, type, tgt) {
+  const mSide = (owner && owner.side != null) ? owner.side : (owner && owner.kind === 'player' ? 0 : 1);
   if (owner && owner.side === 1 && isTestCeasefire(W)) {
-    return { id: ++_id, type, w: WPN[type], owner, tgt, orig: tgt, pos: owner.pos.slice(), vel: owner.vel.slice(), t: 0, alive: false, pit: false, lost: true, trail: [] };
+    return { id: ++_id, side: mSide, type, w: WPN[type], owner, tgt, orig: tgt, pos: owner.pos.slice(), vel: owner.vel.slice(), t: 0, alive: false, pit: false, lost: true, trail: [] };
   }
   const w = WPN[type], side = (owner.side9 = -(owner.side9 || 1));
   const aamCat = (w && w.seek === 'IR' && type !== 'r27et') ? 'ir' : (type === 'aim7' || type === 'aim7p' || type === 'r37' || type === 'meteor' || type === 'r27er' || type === 'aim174' || type === 'r3r' || type === 'r530' || type === 'super530d') ? 'bvr' : 'arh';
@@ -276,7 +277,7 @@ function launch(W, owner, type, tgt) {
   if (V.len(initUp) < 1e-4) initUp = Math.abs(initDir[1]) < 0.9 ? V.sub([0, 1, 0], V.mul(initDir, initDir[1])) : V.sub([1, 0, 0], V.mul(initDir, initDir[0]));
   initUp = V.norm(initUp);
   const m = {
-    id: ++_id, type, w, owner, tgt, orig: tgt, pos,
+    id: ++_id, side: mSide, type, w, owner, tgt, orig: tgt, pos,
     vel: initVel,
     up: initUp,
     mountType: mnt.mountType, stationId: mnt.stationId || null,
@@ -782,15 +783,39 @@ function gunLeadVisual(W, P) {
 function gunSolve(P, e, tp, tv, range) {
   const isPlsl = !!(P && P.ac && P.ac.isPlslGun);
   const muzzle = (isPlsl && typeof RAVEN_PLSL_SPEC !== 'undefined') ? RAVEN_PLSL_SPEC.speed : GUN_MUZZLE;
-  const rel = V.sub(tp, P.pos), rv = isPlsl ? tv : V.sub(tv, P.vel), d = V.len(rel);
-  let t = d / muzzle, aim = rel;
-  for (let i = 0; i < 5; i++) {
-    aim = [rel[0] + rv[0] * t, rel[1] + rv[1] * t + (isPlsl ? 0 : 0.5 * G0 * t * t), rel[2] + rv[2] * t];
-    t = V.len(aim) / muzzle;
+  const d = V.dist(tp, P.pos);
+  const vis = (typeof getGunCaliberVisual === 'function' && P && P.ac) ? getGunCaliberVisual(P.ac, !!P.hasGunPod) : null;
+  const calMm = (vis && vis.caliberMm != null) ? vis.caliberMm : 20;
+  const isDu = !!(P && P.ac && P.ac.key === 'a10');
+  let dir, t, aimPoint, impactSpd = muzzle;
+  if (typeof solveBallisticIntercept === 'function') {
+    const sol = solveBallisticIntercept(
+      P.pos,
+      isPlsl ? [0, 0, 0] : P.vel,
+      tp,
+      tv,
+      muzzle,
+      { caliberMm: calMm, isDu, isPlsl, noGravity: isPlsl },
+      null
+    );
+    dir = sol.dir;
+    t = sol.tof;
+    aimPoint = sol.aimPoint;
+    impactSpd = sol.impactSpd;
+  } else {
+    const rel = V.sub(tp, P.pos), rv = isPlsl ? tv : V.sub(tv, P.vel);
+    t = d / muzzle;
+    let aim = rel;
+    for (let i = 0; i < 5; i++) {
+      aim = [rel[0] + rv[0] * t, rel[1] + rv[1] * t + (isPlsl ? 0 : 0.5 * G0 * t * t), rel[2] + rv[2] * t];
+      t = V.len(aim) / muzzle;
+    }
+    dir = V.norm(aim);
+    aimPoint = V.madd(P.pos, dir, d);
   }
-  const dir = V.norm(aim), errAng = V.angle(P.f, dir), tol = Math.atan((e.radius + 1.5) / Math.max(d, 1)) + 0.0035;
+  const errAng = V.angle(P.f, dir), tol = Math.atan((e.radius + 1.5) / Math.max(d, 1)) + 0.0035;
   const inRange = d <= range && d >= GUN_SIGHT.minRange && t <= GUN_SIGHT.maxTof;
-  return { e, d, tof: t, dir, aimPoint: V.madd(P.pos, dir, d), inRange, onTarget: errAng <= tol, errDeg: errAng * R2D, range };
+  return { e, d, tof: t, dir, aimPoint, impactSpd, inRange, onTarget: errAng <= tol, errDeg: errAng * R2D, range };
 }
 
 function stepPlayerGun(W, P, inp, dt) {
@@ -1194,10 +1219,44 @@ function reacquire(W, m, dir, maxAng) {
   const o = m.orig;
   const wantType = m.w.seek === 'IR' ? 'flare' : 'chaff';
   const ang = (x) => V.angle(V.sub(x.pos, m.pos), dir);
-  if (o.alive && ang(o) < maxAng && hasLOS(m.pos, o.pos)) { m.tgt = o; return; }
+  if (o && o.alive && ang(o) < maxAng && hasLOS(m.pos, o.pos)) { m.tgt = o; return; }
   let best = null;
   for (const d of W.decoys) if (d.alive && d.type === wantType && ang(d) < maxAng * 1.6 && (!best || ang(d) < ang(best))) best = d;
   if (best) m.tgt = best; else m.lost = true;
+}
+
+// 락 상실 후 INS 비행 중인 능동 레이더 미사일(MICA-EM 제외)이 자체 시커 콘 내 가장 가까운 항공기(적·아군 불문)를 자동 포착
+function findNearestRadarSeekerTarget(W, m, dir, maxRange, fovRad) {
+  if (!W || !m || !dir) return null;
+  const candidates = [];
+  if (W.player && W.player.alive) candidates.push(W.player);
+  for (const e of (W.escorts || [])) if (e && e.alive) candidates.push(e);
+  for (const b of (W.bombers || [])) if (b && b.alive) candidates.push(b);
+  for (const w of (W.wingmen || [])) if (w && w.alive) candidates.push(w);
+  for (const a of (W.allies || [])) if (a && a.alive) candidates.push(a);
+  for (const p of (W.patrols || [])) if (p && p.alive) candidates.push(p);
+  if (W.mpPeers && typeof W.mpPeers.forEach === 'function') {
+    W.mpPeers.forEach((mp) => { if (mp && mp.alive) candidates.push(mp); });
+  }
+
+  let best = null;
+  let bestDist = maxRange;
+  for (const c of candidates) {
+    if (c === m.owner) continue; // 발사기 자신은 시커 포착 제외
+    if (c.isSurface) continue;
+    const rel = V.sub(c.pos, m.pos);
+    const d = V.len(rel);
+    if (d < 80 || d > bestDist) continue;
+    if (V.angle(rel, dir) > fovRad) continue;
+    if (isIepwsRearBlocked(m.pos, c)) continue;
+    if (!hasLOS(m.pos, c.pos)) continue;
+    // 원거리에서 완벽히 빔 노치 중인 표적은 레이더 반사 약화로 건너뜀 (2.5km 이내 근접 시 강제 포착)
+    const ns = (typeof notchSpeed === 'function') ? notchSpeed(m.pos, c.pos, c.vel) : 999;
+    if (d > 2500 && ns < 12) continue;
+    bestDist = d;
+    best = c;
+  }
+  return best;
 }
 
 function aesaSpotJamState(W, e) {
@@ -1269,7 +1328,7 @@ function stepMissile(W, m, dt) {
   const doTick = m.tick <= 0; if (doTick) m.tick += 0.1;
   let spd = V.len(m.vel); const dir = V.mul(m.vel, 1 / spd), p0 = m.pos.slice();
   let tp = null, tv = null, ta = ZERO; m.radiating = false;
-  const dTarget = (x) => x.alive === false || (x.life && x.t >= x.life);
+  const dTarget = (x) => !x || x.alive === false || (x.life && x.t >= x.life);
   if (!m.lost && m.orig && isIepwsRearBlocked(m.pos, m.orig)) {
     m.lost = true;
     m.radiating = false;
@@ -1290,15 +1349,17 @@ function stepMissile(W, m, dt) {
         m.lost = true;
         m.tgt = null;
       }
-      if (!m.lost && m.loal && !m.seekOn) {   // LOAL 데이터링크 구간: 시커 꺼짐(플레어 무관). 발사기가 STT를 유지하면 표적 위치를 갱신, 아니면 마지막 추정을 외삽. 표적 8km 이내에서 시커 활성.
-        const o = m.orig, own = m.owner;
-        if (doTick) { m.fresh = own.alive && o.alive && ((isStt(own, o.id) && hasLOS(own.pos, o.pos)) || (m.linkLoal && linkFresh(W, o))); if (m.fresh) m.est = { pos: o.pos.slice(), vel: o.vel.slice() }; }
-        if (!m.fresh) m.est.pos = V.madd(m.est.pos, m.est.vel, dt);
-        if (!o.alive) m.lost = true;
-        else if (V.dist(m.pos, o.pos) <= (w.loalSeekerRange || LOAL.seekerRange)) { m.seekOn = true; m.tgt = o; }
-        else { tp = m.est.pos; tv = m.est.vel; ta = ZERO; }
-      } else if (dTarget(m.tgt)) reacquire(W, m, dir, 12 * D2R);
-      if (!m.lost && !(m.loal && !m.seekOn)) {
+      if (!m.lost) {
+        if (m.loal && !m.seekOn) {   // LOAL 데이터링크 구간: 시커 꺼짐(플레어 무관). 발사기가 STT를 유지하면 표적 위치를 갱신, 아니면 마지막 추정을 외삽. 표적 8km 이내에서 시커 활성.
+          const o = m.orig, own = m.owner;
+          if (doTick) { m.fresh = own.alive && o.alive && ((isStt(own, o.id) && hasLOS(own.pos, o.pos)) || (m.linkLoal && linkFresh(W, o))); if (m.fresh) m.est = { pos: o.pos.slice(), vel: o.vel.slice() }; }
+          if (!m.fresh) m.est.pos = V.madd(m.est.pos, m.est.vel, dt);
+          if (!o.alive) m.lost = true;
+          else if (V.dist(m.pos, o.pos) <= (w.loalSeekerRange || LOAL.seekerRange)) { m.seekOn = true; m.tgt = o; }
+          else { tp = m.est.pos; tv = m.est.vel; ta = ZERO; }
+        } else if (dTarget(m.tgt)) reacquire(W, m, dir, 12 * D2R);
+      }
+      if (!m.lost && m.tgt && !(m.loal && !m.seekOn)) {
         const T = m.tgt, rel = V.sub(T.pos, m.pos);
         const gimbalLim = (w.gimbal || w.fov || 42) * D2R;
         const offAng = V.angle(rel, dir);
@@ -1536,8 +1597,8 @@ function stepMissile(W, m, dt) {
           if (m.blockT > 1.0 && !pa) m.lost = true; // 지형 차단: 재추적 불가 (플레이어 ARH는 자체 레이더 재포착으로 넘어간다)
           if (w.seek === 'ARH' && own.kind === 'player' && !pa && own.radar.mode === 'STT' && maxStt(own) === 1 && !isStt(own, o.id)) m.lost = true; // STT가 다른 표적에 걸리면 데이터링크 상실
           if (own.alive && fresh && !m.lost && !dlActive) {
-            const rr = rangeRate(own.pos, own.vel, o.pos, o.vel);
-            m.zeroT = Math.abs(rr) < 5 ? m.zeroT + 0.1 : 0;
+            const rr = (typeof notchSpeed === 'function') ? notchSpeed(own.pos, o.pos, o.vel) : Math.abs(rangeRate(own.pos, own.vel, o.pos, o.vel));
+            m.zeroT = rr < 5 ? m.zeroT + 0.1 : 0;
             const sigNotch = !!(o && o.sig && o.sig.active && o.sig.dopplerNotch);
             if (rnd() < notchProb(rr) * NOTCH.probMul * (w.brk || 1) || m.zeroT >= NOTCH.holdT) {
               if (sarhNow()) m.lost = true; else { m.blind = 3; m.zeroT = 0; }
@@ -1566,53 +1627,103 @@ function stepMissile(W, m, dt) {
         } else {
           m.dlLostT = 0;
         }
-        if (pa && !m.lost) {
-          const want = m.cutNow || m.hold;
-          if (w.insFlyout) {
-            // MICA EM NG: 중간유도가 끊겨도 추진을 유지한 채 관성항법(INS)으로 예상 위치(m.est.pos)까지 비행, 예상 지점 8km(insPitRange) 이전에서 자체 AESA 레이더 시커 액티브!
-            if (want && !m.insMode && !m.pit) {
-              m.insMode = true;
-              msg(W, wpnDisplayName(m.owner, m.type) + ' 중간유도 단절 - INS 관성항법 예상 위치 비행', 2.5);
-            } else if (!want && m.insMode) {
-              m.insMode = false;
-            }
-            const pitDist = w.insPitRange || w.pit || 8000;
-            if (!m.pit && V.dist(m.pos, m.est.pos) <= pitDist) {
-              m.pit = true; m.insMode = false; m.reacq = false; m.hold = false;
-              const o = m.orig, ro = V.sub(o.pos, m.pos);
-              if (o.alive && V.len(ro) <= pitDist * 1.35 && V.angle(ro, dir) <= (w.gimbal || w.fov) * D2R && hasLOS(m.pos, o.pos)) {
-                m.tgt = o; m.est = { pos: o.pos.slice(), vel: o.vel.slice() };
-                if (m.owner.kind === 'player') call(W, 'PITBULL INS ACTIVE', '#ff5');
-              } else {
-                m.lost = true;
-                if (m.owner.kind === 'player') call(W, 'PITBULL INS MISS', '#fa5');
+        const isMicaEm = (m.type === 'mica_em' || m.type === 'mica_em_ng');
+        if (w.seek === 'ARH' && !m.lost && !m.pit) {
+          const want = m.cutNow || m.hold || (!m.dlActive && (m.blind > 0 || !m.fresh));
+          if (isMicaEm && pa) {
+            // MICA-EM / MICA-EM NG: 기존 동작 현행 유지
+            if (w.insFlyout) {
+              if (want && !m.insMode && !m.pit) {
+                m.insMode = true;
+                msg(W, wpnDisplayName(m.owner, m.type) + ' 중간유도 단절 - INS 관성항법 예상 위치 비행', 2.5);
+              } else if (!want && m.insMode) {
+                m.insMode = false;
+              }
+              const pitDist = w.insPitRange || w.pit || 8000;
+              if (!m.pit && V.dist(m.pos, m.est.pos) <= pitDist) {
+                m.pit = true; m.insMode = false; m.reacq = false; m.hold = false;
+                const o = m.orig, ro = V.sub(o.pos, m.pos);
+                if (o.alive && V.len(ro) <= pitDist * 1.35 && V.angle(ro, dir) <= (w.gimbal || w.fov) * D2R && hasLOS(m.pos, o.pos)) {
+                  m.tgt = o; m.est = { pos: o.pos.slice(), vel: o.vel.slice() };
+                  if (m.owner.kind === 'player') call(W, 'PITBULL INS ACTIVE', '#ff5');
+                } else {
+                  m.lost = true;
+                  if (m.owner.kind === 'player') call(W, 'PITBULL INS MISS', '#fa5');
+                }
+              }
+            } else {
+              if (want && !m.reacq) { m.reacq = true; m.reacqT = 0; msg(W, wpnDisplayName(m.owner, m.type) + ' 데이터링크 단절 — INS 관성 예측 비행', 2); }
+              else if (!want && m.reacq) m.reacq = false;
+              if (m.reacq && doTick) {
+                m.reacqT += 0.1;
+                const o = m.orig, ro = V.sub(o.pos, m.pos);
+                if (m.reacqT > REACQ.maxT) m.lost = true;
+                else if (o.alive && V.len(ro) <= w.pit && V.angle(ro, dir) <= (w.gimbal || w.fov) * D2R && hasLOS(m.pos, o.pos)) {
+                  m.pit = true; m.reacq = false; m.hold = false; m.tgt = o; m.est = { pos: o.pos.slice(), vel: o.vel.slice() }; call(W, 'PITBULL RELOCK', '#ff5');
+                }
               }
             }
-          } else {
-            // 일반 ARH 재포착: 단절되면 INS 예측 지점으로 비행하며 실표적이 PITBULL 거리 + 시야각 안일 때만 락온
-            if (want && !m.reacq) { m.reacq = true; m.reacqT = 0; msg(W, wpnDisplayName(m.owner, m.type) + ' 데이터링크 단절 — INS 관성 예측 비행', 2); }
-            else if (!want && m.reacq) m.reacq = false;
+          } else if (!isMicaEm) {
+            // 일반 ARH (MICA-EM 제외): 락 상실 시 모터 유지 + INS 관성 비행하며 자체 시커 콘 내 가장 가까운 표적(적·아군 불문) 자동 재포착
+            if (want && !m.reacq) {
+              m.reacq = true; m.reacqT = 0;
+              if (pa) msg(W, wpnDisplayName(m.owner, m.type) + ' 락 상실 — INS 비행 및 자체 레이더 최근접 표적 탐색(아군 오인 주의)', 2.4);
+            } else if (!want && m.reacq && m.dlActive) {
+              m.reacq = false;
+            }
             if (m.reacq && doTick) {
-              m.reacqT += 0.1;
-              const o = m.orig, ro = V.sub(o.pos, m.pos);
-              if (m.reacqT > REACQ.maxT) m.lost = true;
-              else if (o.alive && V.len(ro) <= w.pit && V.angle(ro, dir) <= (w.gimbal || w.fov) * D2R && hasLOS(m.pos, o.pos)) {
-                m.pit = true; m.reacq = false; m.hold = false; m.tgt = o; m.est = { pos: o.pos.slice(), vel: o.vel.slice() }; call(W, 'PITBULL RELOCK', '#ff5');
+              m.reacqT = (m.reacqT || 0) + 0.1;
+              m.radiating = true;
+              const fovRad = (w.gimbal || w.fov || 45) * D2R;
+              const pitLim = w.pit || 12000;
+              const found = findNearestRadarSeekerTarget(W, m, dir, pitLim, fovRad);
+              if (found) {
+                m.pit = true; m.reacq = false; m.hold = false;
+                m.tgt = found; m.orig = found;
+                m.est = { pos: found.pos.slice(), vel: found.vel.slice() };
+                m.friendlyFireLock = !!(m.owner && found.side === m.owner.side);
+                if (pa) {
+                  if (m.friendlyFireLock) {
+                    call(W, '⚠ MADDOG — LOCKED FRIENDLY!', '#ff4a4a');
+                    msg(W, `⚠ 경고! ${wpnDisplayName(m.owner, m.type)} 자체 레이더가 아군기를 최근접 표적으로 재포착했습니다!`, 3.0);
+                  } else {
+                    call(W, 'PITBULL RELOCK', '#ff5');
+                  }
+                }
+              } else if (m.reacqT > Math.max(REACQ.maxT || 12, 14)) {
+                m.lost = true;
               }
             }
           }
         }
         if (w.seek === 'ARH' && !m.pit && !m.lost && V.dist(m.pos, m.est.pos) <= (w.insPitRange || w.pit)) {
           m.pit = true; m.insMode = false; m.reacq = false;
-          // 데이터링크가 끊긴 상태에서 피트불 진입 시, 실표적이 능동 시커 FOV·거리 내에 있어야만 종말 포착 성공
-          if (!m.dlActive && m.orig) {
-            const ro = V.sub(m.orig.pos, m.pos);
+          // 데이터링크가 끊긴 상태에서 피트불 진입 시: MICA-EM은 원표적만, 그 외 ARH는 자체 시커 내 최근접 표적(적·아군 불문) 포착
+          if (!m.dlActive) {
             const pitLim = (w.insPitRange || w.pit || 12000) * 1.25;
-            if (!m.orig.alive || V.len(ro) > pitLim || V.angle(ro, dir) > (w.gimbal || w.fov) * D2R || !hasLOS(m.pos, m.orig.pos)) {
-              m.lost = true;
+            const fovRad = (w.gimbal || w.fov || 45) * D2R;
+            if (isMicaEm) {
+              if (m.orig) {
+                const ro = V.sub(m.orig.pos, m.pos);
+                if (!m.orig.alive || V.len(ro) > pitLim || V.angle(ro, dir) > fovRad || !hasLOS(m.pos, m.orig.pos)) {
+                  m.lost = true;
+                }
+              }
+            } else {
+              const found = findNearestRadarSeekerTarget(W, m, dir, pitLim, fovRad);
+              if (found) {
+                m.tgt = found; m.orig = found;
+                m.est = { pos: found.pos.slice(), vel: found.vel.slice() };
+                m.friendlyFireLock = !!(m.owner && found.side === m.owner.side);
+                if (m.friendlyFireLock && m.owner.kind === 'player') {
+                  call(W, '⚠ PITBULL LOCKED FRIENDLY!', '#ff4a4a');
+                }
+              } else {
+                m.lost = true;
+              }
             }
           }
-          if (!m.lost && m.owner.kind === 'player') call(W, 'PITBULL', '#ff5');
+          if (!m.lost && !m.friendlyFireLock && m.owner.kind === 'player') call(W, 'PITBULL', '#ff5');
         }
         if (!m.lost) {
           if (sarhNow()) { // 발사기 조명으로 실제 표적 위치 사용 + 채프 유혹
@@ -1768,11 +1879,23 @@ function stepMissile(W, m, dt) {
             }
             // PITBULL도 노칭 가능 (단, HOJ 모드에서는 재밍 전파 방위각을 직접 역추적하므로 노칭 면제)
             if (!m.lost && doTick && m.tgt.kind && !m.hojMode) {
-              const rrp = V.dot(m.tgt.vel, V.norm(V.sub(m.tgt.pos, m.pos)));
-              m.zeroP = Math.abs(rrp) < 5 ? (m.zeroP || 0) + 0.1 : 0;
+              const rrp = (typeof notchSpeed === 'function') ? notchSpeed(m.pos, m.tgt.pos, m.tgt.vel) : Math.abs(V.dot(m.tgt.vel, V.norm(V.sub(m.tgt.pos, m.pos))));
+              m.zeroP = rrp < 5 ? (m.zeroP || 0) + 0.1 : 0;
               const sigNotchP = !!(m.tgt && m.tgt.sig && m.tgt.sig.active && m.tgt.sig.dopplerNotch);
               const notchP = notchProb(rrp) * NOTCH.probMul + (sigNotchP ? 0.24 : 0);
-              if (rnd() < notchP || m.zeroP >= NOTCH.holdT) m.lost = true;
+              if (rnd() < notchP || m.zeroP >= NOTCH.holdT) {
+                const isMicaEmPit = (m.type === 'mica_em' || m.type === 'mica_em_ng');
+                if (w.seek === 'ARH' && !isMicaEmPit) {
+                  // PITBULL 노칭 시 즉시 영구 소실 대신 INS + 자체 시커 재탐색(적·아군 최근접 표적 재포착)으로 전환
+                  m.pit = false;
+                  m.reacq = true;
+                  m.hold = true;
+                  m.reacqT = 0;
+                  m.zeroP = 0;
+                } else {
+                  m.lost = true;
+                }
+              }
             }
             if (!m.lost) {
               const trackEnt = (m.hojMode && m.hojTgt && m.hojTgt.alive) ? m.hojTgt : m.tgt;
@@ -1795,15 +1918,17 @@ function stepMissile(W, m, dt) {
       }
     }
   }
-  // 추진 상태 선계산: 이중 펄스 재점화(마하 1.2 이하 또는 종말 진입) 및 연소 연동 TVC 판정
+  // 추진 상태 선계산: 고체 로켓 모터는 락 상실 시에도 연소 유지 (MICA-EM만 현행 유지), 중국 교리 m.spdMul 반영
   const rhoM = dens(m.pos[1]), machM = spd / soundSpd(m.pos[1]);
-  m.noThrust = !!(pa && m.reacq && !m.pit);   // 재포착 탐색 중에는 추진 중단(코스트)
+  const isMicaEmThrust = (m.type === 'mica_em' || m.type === 'mica_em_ng');
+  m.noThrust = isMicaEmThrust ? !!(pa && m.reacq && !m.pit) : false;
   const dpRefPos = (m.orig && m.orig.alive) ? m.orig.pos : (m.est && m.est.pos) ? m.est.pos : tp;
   const distToTgtDp = dpRefPos ? V.dist(m.pos, dpRefPos) : null;
-  const thrustN = m.noThrust ? 0
+  const spdMulEff = (m.spdMul && Number.isFinite(m.spdMul)) ? m.spdMul : 1.0;
+  const thrustN = (m.noThrust ? 0
     : w.dualPulse ? stepDualPulse(m, w, machM, distToTgtDp, dt)
     : w.ductedRocket ? stepDuctedRocket(W, m, w, machM, m.pos[1], distToTgtDp, dt)
-    : missileThrustN(w, m.t, m.pos[1]);
+    : missileThrustN(w, m.t, m.pos[1])) * spdMulEff;
   m.thrustN = thrustN;
   m.burning = thrustN > 0;
   const mm = missileMassFor(m);
@@ -1895,19 +2020,21 @@ function stepMissile(W, m, dt) {
   } else if (w.btt) {
     applyBankToTurn(m, w, ZERO, dir, spd, rhoM, dt);
   }
-  // 추진: 연소 중에는 현재 펄스/단 추력/실제 잔여 질량, 코스트에는 1/2 ρv²CdA + 선회 유도손실.
+  // 추진: 연소 중에는 현재 펄스/단 추력/실제 잔여 질량, 코스트에는 1/2 ρv²CdA + 선회 유도손실 + 중력 위치에너지(-G0·dir_y) 상시 반영.
   const keDragMul = (m.keDragCutT && m.t < m.keDragCutT) ? 0.72 : 1.0;
-  const dragN = 0.5 * rhoM * spd * spd * missileCd(w, machM) * missileArea(w) * keDragMul;
+  const spdDragRelief = spdMulEff > 1.0 ? (1 / Math.sqrt(spdMulEff)) : 1.0;
+  const dragN = 0.5 * rhoM * spd * spd * missileCd(w, machM) * missileArea(w) * keDragMul * spdDragRelief;
   const turnDragN = mm * w.turnLoss * m.la;
-  spd += ((thrustN - dragN - turnDragN) / mm) * dt;
+  spd += ((thrustN - dragN - turnDragN) / mm - G0 * dir[1]) * dt;
   spd = Math.max(spd, 0);
   m.vel = V.mul(V.norm(V.add(V.mul(dir, spd), V.mul(a, dt))), spd);
-  if (m.lost) m.vel[1] -= G0 * dt;
+  if (m.lost || !tp) m.vel[1] -= G0 * dt;
   m.pos = V.madd(m.pos, m.vel, dt);
   if (((m.t * 20) | 0) !== (((m.t - dt) * 20) | 0)) { m.trail.push(m.pos.slice()); if (m.trail.length > 50) m.trail.shift(); }
 
-  // 직격/근접신관: 상대운동 선분 최근접점
+  // 직격/근접신관: 상대운동 선분 최근접점 (INS 자체 시커가 아군기를 오인 포착한 경우 아군기도 신관 풀에 포함)
   const pool = m.owner.side === 0 ? [...W.bombers, ...W.escorts] : [W.player, ...(W.wingmen || []).filter((w) => w.alive), ...(W.patrols || []).filter((p) => p.alive), ...(W.mission === 8 && W.carrier && W.carrier.alive ? [W.carrier] : [])];
+  if (m.friendlyFireLock && m.tgt && m.tgt.alive && !pool.includes(m.tgt)) pool.push(m.tgt);
   for (const A of pool) {
     if (!A.alive) continue;
     const d0 = V.sub(V.madd(A.pos, A.vel, -dt), p0), vr = V.sub(A.vel, m.vel);
@@ -1915,8 +2042,9 @@ function stepMissile(W, m, dt) {
     const R = A.radius + (m.owner.kind === 'player' ? 8 : 0);
     if (sc.dist < R) {
       m.alive = false; W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
-      const dmg = m.owner.side === 0 ? missileDmgVsAir(m, A) : (A === W.carrier ? 240 : MISSILE_DMG_VS_PLAYER[0] + rnd() * (MISSILE_DMG_VS_PLAYER[1] - MISSILE_DMG_VS_PLAYER[0]));
-      const hitSrc = wpnDisplayName(m.owner, m.type) + (w.seek === 'IR' ? ' (IR)' : w.seek === 'SARH' ? ' (SARH, 발사기 STT 유지)' : ' (ARH)');
+      const isFriendlyHit = !!(m.owner && A.side === m.owner.side);
+      const dmg = isFriendlyHit ? 75 : (m.owner.side === 0 ? missileDmgVsAir(m, A) : (A === W.carrier ? 240 : MISSILE_DMG_VS_PLAYER[0] + rnd() * (MISSILE_DMG_VS_PLAYER[1] - MISSILE_DMG_VS_PLAYER[0])));
+      const hitSrc = (isFriendlyHit ? '[아군 오인 피격] ' : '') + wpnDisplayName(m.owner, m.type) + (w.seek === 'IR' ? ' (IR)' : w.seek === 'SARH' ? ' (SARH, 발사기 STT 유지)' : ' (ARH)');
       if (A.kind === 'player' && m.owner) {
         W.lastHitMeta = {
           kind: 'MISSILE', mslId: m.id, wpnName: wpnDisplayName(m.owner, m.type), seek: w.seek,
@@ -2033,7 +2161,13 @@ function chaffSeduce(W, m, dir, doTick, fov) {
 
 function stepBullet(W, b, dt) {
   b.t += dt; const p0 = b.pos.slice();
-  if (!b.noGravity && !b.isPlsl) b.vel[1] -= G0 * dt;
+  if (!b.isPlsl && !b.isPulseLaser) {
+    if (typeof stepBallisticVelocity === 'function') {
+      stepBallisticVelocity(b.vel, b.pos, b, dt, W && W.env && W.env.windVec);
+    } else if (!b.noGravity) {
+      b.vel[1] -= G0 * dt;
+    }
+  }
   b.pos = V.madd(b.pos, b.vel, dt);
   if (b.isPlsl && !b._cloudAttened && b.pos[1] >= 2600 && b.pos[1] <= 4600 && (W.weather === 'overcast' || W.weather === 'storm' || W.weather === 'rain')) {
     const atten = (typeof RAVEN_PLSL_SPEC !== 'undefined' && RAVEN_PLSL_SPEC.cloudAtten) || 0.45;

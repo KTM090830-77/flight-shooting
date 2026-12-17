@@ -384,7 +384,13 @@ function stepWorld(W, inp) {
   for (const w of (W.wingmen || [])) updateTransonicVapor(w, false);
 
   W.playerHojThreat = false;
-  for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt); W.missiles = W.missiles.filter((m) => m.alive);
+  for (const m of W.missiles) if (m.alive) {
+    try { stepMissile(W, m, dt); } catch (err) {
+      m.alive = false;
+      if (!W._missileErrLogged) { W._missileErrLogged = true; if (typeof console !== 'undefined' && console.error) console.error('[stepMissile]', err); }
+    }
+  }
+  W.missiles = W.missiles.filter((m) => m.alive);
     stepMw1Dispenser(W, dt);
   for (const b of W.bombs) if (b.alive) stepBomb(W, b, dt); W.bombs = W.bombs.filter((b) => b.alive);
     for (const a of (W.sdbs || [])) if (a.alive) stepSdbBomb(W, a, dt); if (W.sdbs) W.sdbs = W.sdbs.filter((a) => a.alive);
@@ -545,7 +551,12 @@ function stepWorld(W, inp) {
   for (const w of (W.wingmen || [])) updateTransonicVapor(w, false);
 
   W.playerHojThreat = false;
-  for (const m of W.missiles) if (m.alive) stepMissile(W, m, dt);
+  for (const m of W.missiles) if (m.alive) {
+    try { stepMissile(W, m, dt); } catch (err) {
+      m.alive = false;
+      if (!W._missileErrLogged) { W._missileErrLogged = true; if (typeof console !== 'undefined' && console.error) console.error('[stepMissile]', err); }
+    }
+  }
   for (const b of W.bullets) if (b.alive) stepBullet(W, b, dt);
   for (const d of W.decoys) if (d.alive) stepDecoy(d, dt);
   stepMw1Dispenser(W, dt);
@@ -1074,8 +1085,9 @@ function stepWorld(W, inp) {
           threatAttacker.vel = V.mul(pDir, Math.max(V.len(threatAttacker.vel), curSpd * 1.18, 310));
         }
       }
-      if (typeof MP !== 'undefined' && typeof MP.sendDfmCounter === 'function' && threatAttacker && threatAttacker.peerId) {
-        MP.sendDfmCounter(threatAttacker.peerId, previewManeuver.name);
+      const mpNetC = (typeof window !== 'undefined') ? window.MP_NET : null;
+      if (mpNetC && typeof mpNetC.sendDfmCounter === 'function' && threatAttacker && threatAttacker.peerId) {
+        mpNetC.sendDfmCounter(threatAttacker.peerId, previewManeuver.name);
       }
       const dur = previewManeuver.dur || 1.05;
       counterExec = { t: dur, dur, attacker: threatAttacker, maneuver: previewManeuver, isPsm };
@@ -1185,8 +1197,9 @@ function stepWorld(W, inp) {
 
     // DFM engaged on an enemy -> notify server & immediately break/lockout enemy ASM for the rest of this turn!
     if (dfmActive && dfmTgt && (!prevDfm.active || prevDfm.tgt !== dfmTgt)) {
-      if (dfmTgt.peerId && typeof MP !== 'undefined' && typeof MP.sendDfmEngage === 'function') {
-        MP.sendDfmEngage(dfmTgt.peerId);
+      const mpNetE = (typeof window !== 'undefined') ? window.MP_NET : null;
+      if (dfmTgt.peerId && mpNetE && typeof mpNetE.sendDfmEngage === 'function') {
+        mpNetE.sendDfmEngage(dfmTgt.peerId);
       }
       if (dfmTgt.asmActive) {
         dfmTgt.asmActive = false;
@@ -1306,7 +1319,7 @@ function initMission3Fleet(W) {
   P.onGround = false; P.gear = false; P.thr = 0.75;
   if (P.hasAshm) P.wsel = 9;
   W.ground = []; W.escorts = []; W.bombers = []; W.ashms = [];
-  W.fleetAlert = false; W.fleetReinfT = 0; W.fleetInited = true; W.cvnSunkMsg = false;
+  W.fleetAlert = false; W.fleetReinfT = 0; W.fleetInited = true; W.cvnSunkMsg = false; W.firstEscortSunkMsg = false; W.cruiserSunkMsg = false;
   // 미션 4(해상 함대 돌파) 아군 항공모함 배치: 공중 재보급 대신 항모 착함으로만 보급·수리 가능!
   W.carrier = {
     id: ++_id, kind: 'carrier', name: '아군 항공모함 (CVN)',
@@ -1373,6 +1386,16 @@ function stepMission3Fleet(W, dt) {
   }
 
   // 공중 재보급 라인 제거: 이제 남쪽 아군 항공모함(W.carrier)에 착함(어레스팅 와이어 포착)해야만 보급 및 수리 진행!
+
+  // 호위 구축함 / 방공순양함 최초 격침 시나리오 무선 이벤트 발화 (DTA-08)
+  if (!W.firstEscortSunkMsg && ships.some((s) => s.shipType === 'ddg' && !s.alive)) {
+    W.firstEscortSunkMsg = true;
+    if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'firstEscortSunk');
+  }
+  if (!W.cruiserSunkMsg && ships.some((s) => s.shipType === 'cg' && !s.alive)) {
+    W.cruiserSunkMsg = true;
+    if (typeof triggerScenarioEvent === 'function') triggerScenarioEvent(W, 'cruiserSunk');
+  }
 
   // 항공모함 격침 시 추가 함재기 증원 중단 안내
   if (!cvnAlive && !W.cvnSunkMsg && ships.some((s) => s.shipType === 'cvn')) {

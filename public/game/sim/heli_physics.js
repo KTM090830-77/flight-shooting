@@ -91,7 +91,7 @@ function triggerHeliEmergencyEvade(W, p) {
 
 function solveHeliGunLeadDir(p, tgtPos, tgtVel) {
   const muzzle = (typeof GUN_MUZZLE !== 'undefined' && GUN_MUZZLE) ? GUN_MUZZLE : 1030;
-  const g0 = (typeof G0 !== 'undefined' && G0) ? G0 : 9.81;
+  const g0 = (typeof G !== 'undefined' && G) ? G : 9.81;
   const rel = V.sub(tgtPos, p.pos);
   const rv = V.sub(tgtVel || [0, 0, 0], p.vel || [0, 0, 0]);
   const d = V.len(rel);
@@ -528,10 +528,13 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   }
   buildHeliBasis(p, p.heliYaw, visPit, visRol);
 
-  // 4) 질량, 공기밀도, 지면효과(IGE), 전이양력(ETL), 와류링(VRS)
-  const massKg = Math.max(2500, ((ac.emptyLb || 12000) + (p.fuel || 0) + (p.extFuel || 0)) * 0.453592);
-  const rho = (typeof airRho === 'function') ? airRho(Math.max(0, p.pos[1])) : 1.225;
-  const rhoRatio = clamp(Math.pow(rho / 1.225, 0.72), 0.38, 1.05);
+  // 4) 질량(무장·연료 포함), 공기밀도(dens), 지면효과(IGE), 전이양력(ETL), 와류링(VRS)
+  const heliMassKg = (typeof massKg === 'function')
+    ? Math.max(2500, massKg(p))
+    : Math.max(2500, ((ac.emptyLb || 12000) + (p.fuel || 0) + (p.extFuel || 0)) * 0.453592);
+  const rho = (typeof dens === 'function') ? dens(Math.max(0, p.pos[1])) : 1.225;
+  // 터보샤프트 엔진은 설계 호버 고도(~1,200m) 이하에서 출력 여유로 표준 밀도 성능을 유지하고, 고고도에서 점진 감쇄
+  const rhoRatio = clamp(Math.pow(rho / 1.12, 0.72), 0.40, 1.02);
 
   // IGE (지면효과: 고도 15m 이하 최대 +18% 양력 쿠션)
   const igeBonus = agl <= 15 ? 0.18 * (1 - agl / 15) : 0;
@@ -550,9 +553,9 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   p.heliVrs = inVrs;
   const vrsMul = inVrs ? 0.65 : 1.0;
 
-  // 추중비 기반 콜렉티브 추력 곡선 (0.50 = 호버 평형 1.00G)
-  const rawTwr = (ac.wetN || (massKg * G0 * 1.55)) / (massKg * G0);
-  const maxLiftMul = clamp(rawTwr, 1.45, 1.88);
+  // 추중비 기반 콜렉티브 추력 곡선 (0.50 = 호버 평형 1.00G, 무장 중량 증가 시 rawTwr 자동 감소)
+  const rawTwr = (ac.wetN || (heliMassKg * G0 * 1.62)) / (heliMassKg * G0);
+  const maxLiftMul = clamp(rawTwr, 1.52, 1.92);
   let liftMul;
   if (p.heliCollective >= 0.50) {
     liftMul = 1.0 + ((p.heliCollective - 0.50) / 0.50) * (maxLiftMul - 1.0);
@@ -560,33 +563,33 @@ function stepHelicopterPlayer(W, p, inp, dt) {
     liftMul = 0.16 + (p.heliCollective / 0.50) * 0.84;
   }
   const rpmMul = p.heliRotorRpm * p.heliRotorRpm;
-  const thrustN = massKg * G0 * liftMul * rpmMul * rhoRatio * (1 + igeBonus + etlBonus) * vrsMul * mainRotorLiftMul;
+  const thrustN = heliMassKg * G0 * liftMul * rpmMul * rhoRatio * (1 + igeBonus + etlBonus) * vrsMul * mainRotorLiftMul;
 
   // 5) 합력 계산: 로터 추력(배럴롤 회피 중에는 수직 양력 유지 + 횡방향 회피 임펄스 부여) + 중력
   const liftUp = evadingNow ? [Math.sin(p.heliYaw) * Math.sin(p.heliPitch), Math.max(0.78, Math.cos(p.heliPitch)), Math.cos(p.heliYaw) * Math.sin(p.heliPitch)] : p.u;
   const F = [
     liftUp[0] * thrustN,
-    liftUp[1] * thrustN - massKg * G0,
+    liftUp[1] * thrustN - heliMassKg * G0,
     liftUp[2] * thrustN,
   ];
   if (evadingNow) {
     const evDir = p.heliEvadeDir || 1;
     const hrX = Math.cos(p.heliYaw), hrZ = -Math.sin(p.heliYaw);
-    F[0] += hrX * evDir * massKg * 24;
-    F[2] += hrZ * evDir * massKg * 24;
+    F[0] += hrX * evDir * heliMassKg * 24;
+    F[2] += hrZ * evDir * heliMassKg * 24;
   }
 
   // Auto-Hover 수직 고도 유지 보조 (콜렉티브가 중립 호버대 [0.43..0.57]이고 승강 키 미입력 시)
   if (!p.onGround && autoH && !collUp && !collDn && !p.heliAutorot && !inVrs && p.heliCollective >= 0.43 && p.heliCollective <= 0.57) {
-    const hoverTrimY = (massKg * G0 - p.u[1] * thrustN) * 0.85 - p.vel[1] * massKg * 2.1;
-    F[1] += clamp(hoverTrimY, -massKg * 6.5, massKg * 6.5);
+    const hoverTrimY = (heliMassKg * G0 - p.u[1] * thrustN) * 0.85 - p.vel[1] * heliMassKg * 2.1;
+    F[1] += clamp(hoverTrimY, -heliMassKg * 6.5, heliMassKg * 6.5);
   }
 
   // 공력 항력 + 후퇴익 실속 속도 상한 벽 (Retreating Blade Drag Wall)
   const maxSpd = rs.maxSpeedMs || 78;
-  const dragHorizK = (massKg * G0 * 0.42) / (maxSpd * maxSpd);
+  const dragHorizK = (heliMassKg * G0 * 0.42) / (maxSpd * maxSpd);
   const overspeedMul = horizSpd > maxSpd * 0.85 ? (1 + 2.8 * Math.pow((horizSpd - maxSpd * 0.85) / (maxSpd * 0.15), 2)) : 1.0;
-  const horizDragN = dragHorizK * horizSpd * horizSpd * overspeedMul + massKg * 0.025 * horizSpd;
+  const horizDragN = dragHorizK * horizSpd * horizSpd * overspeedMul + heliMassKg * 0.025 * horizSpd;
   if (horizSpd > 0.05) {
     F[0] -= (p.vel[0] / horizSpd) * horizDragN;
     F[2] -= (p.vel[2] / horizSpd) * horizDragN;
@@ -594,17 +597,17 @@ function stepHelicopterPlayer(W, p, inp, dt) {
 
   // 수직 공력 감쇠 (과도한 승강 속도 자연 제한)
   const maxClimb = rs.maxClimbMs || 12;
-  const vertDragK = (massKg * G0 * 0.45) / (maxClimb * maxClimb);
-  F[1] -= Math.sign(p.vel[1]) * vertDragK * p.vel[1] * p.vel[1] + p.vel[1] * massKg * 0.25;
+  const vertDragK = (heliMassKg * G0 * 0.45) / (maxClimb * maxClimb);
+  F[1] -= Math.sign(p.vel[1]) * vertDragK * p.vel[1] * p.vel[1] + p.vel[1] * heliMassKg * 0.25;
 
   // Auto-Hover 저속 수평 드리프트 감쇠 + 에어브레이크(B키) 추가 감속
   if (!p.onGround && autoH && Math.abs(inPitch) < 0.04 && Math.abs(inRoll) < 0.04 && horizSpd < 18) {
-    F[0] -= p.vel[0] * massKg * 0.85;
-    F[2] -= p.vel[2] * massKg * 0.85;
+    F[0] -= p.vel[0] * heliMassKg * 0.85;
+    F[2] -= p.vel[2] * heliMassKg * 0.85;
   }
   if (!p.onGround && p.brake && horizSpd > 1) {
-    F[0] -= p.vel[0] * massKg * 0.9;
-    F[2] -= p.vel[2] * massKg * 0.9;
+    F[0] -= p.vel[0] * heliMassKg * 0.9;
+    F[2] -= p.vel[2] * heliMassKg * 0.9;
   }
 
   // 동적 기상 바람/돌풍(Wind & Crosswind Drift) 반영 — 회전익은 고정익보다 횡풍과 폭풍 돌풍에 더 민감하게 밀림
@@ -613,21 +616,21 @@ function stepHelicopterPlayer(W, p, inp, dt) {
     const gust = Number(W.env.gustStrength) || 0;
     const gWave = 1.0 + gust * 0.55 * Math.sin((W.t || 0) * 2.3 + 0.4);
     const heliWindK = 0.34 * gWave;
-    F[0] += (wv[0] || 0) * massKg * heliWindK;
-    F[2] += (wv[2] || 0) * massKg * heliWindK;
+    F[0] += (wv[0] || 0) * heliMassKg * heliWindK;
+    F[2] += (wv[2] || 0) * heliMassKg * heliWindK;
     if (gust > 0.4) {
-      F[1] += Math.sin((W.t || 0) * 2.9 + 0.9) * massKg * gust * 2.6;
+      F[1] += Math.sin((W.t || 0) * 2.9 + 0.9) * heliMassKg * gust * 2.6;
     }
   }
 
   // 가속도 및 속도·위치 적분
-  const ax = F[0] / massKg;
-  const ay = F[1] / massKg;
-  const az = F[2] / massKg;
+  const ax = F[0] / heliMassKg;
+  const ay = F[1] / heliMassKg;
+  const az = F[2] / heliMassKg;
 
   if (p.onGround) {
     // 지상 접지 상태: 수직 양력이 중력을 넘어서야 부드럽게 수직 이륙
-    if (F[1] > massKg * 0.4 && p.heliCollective > 0.48 && !p.heliAutorot) {
+    if (F[1] > heliMassKg * 0.4 && p.heliCollective > 0.48 && !p.heliAutorot) {
       p.onGround = false;
       p.vel[1] = Math.max(0.5, ay * dt);
     } else {
@@ -669,7 +672,8 @@ function stepHelicopterPlayer(W, p, inp, dt) {
       if ((sinkSpd > maxSafeSink || tiltBad) && !(W && (W.god || W.arenaGod))) {
         if (sinkSpd > 17.5 || tiltBad) {
           // 치명적 추락
-          if (typeof killPlayer === 'function') killPlayer(W, p, '헬리콥터 경착륙 추락');
+          if (typeof killAc === 'function') killAc(W, p, '헬리콥터 경착륙 추락');
+          else { p.alive = false; p.hp = 0; }
           return;
         } else {
           // 경착륙 손상
@@ -699,6 +703,7 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   p.heat = 0.42 + p.heliCollective * 0.25; // 터보샤프트 저적외선 배기 (제트기 애프터버너 대비 낮음)
   p.visGear = 1;
   p.w = [0, 0, 0];
+  p.wd = [0, 0, 0];
 
   // 저공·저속 도플러 클러터 은폐 상태 (AGL <= 120m && 속도 <= 34 m/s)
   const curAgl = Math.max(0, p.pos[1] - newDeckH);

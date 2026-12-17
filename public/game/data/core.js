@@ -206,9 +206,9 @@ function getAirframeCombatProfile(acOrKey) {
   const isSubsonicAttacker = !isHeli && (k === 'a10' || (acObj && acObj.noAb && !isGunship));
   const isHeavyBomber = k === 'tu22' || k === 'su24' || k === 'su34' || k === '34';
   const isInterceptor = k === 'mig31' || k === 'mig31k' || k === '31';
-  const isExperimental = ['x40', 'cfa44', 'pwmk1', 'adfx02'].includes(k);
-  const isGen5 = ['f22', 'su57', 'f35c', 'f35b', 'f35c_nuke', '22', '57'].includes(k) || !!(acObj && acObj.stealthLock);
-  const isGen45 = ['su35', '35', 'rafale', 'rafale_f5', 'f15ex', 'f16v'].includes(k);
+  const isExperimental = ['x40', 'cfa44', 'pwmk1', 'adfx02', 'x02s', 'xfa27', 'adf01', 'adf11f', 'nightmare'].includes(k);
+  const isGen5 = ['f22', 'su57', 'f35a', 'f35a_rok', 'f35a_eur', 'f35a_jp', 'f35b', 'f35b_eur', 'f35b_jp', 'f35c', 'f35c_nuke', 'j20', 'j35', 'su75', 'kf21_b3', '22', '22s', '57', '57s', '35', '35c', '75', 'k21b3'].includes(k) || !!(acObj && acObj.stealthLock);
+  const isGen45 = ['su35', 'su30sm2', 'rafale', 'rafale_f5', 'rafale_m', 'ef2000', 'f15ex', 'f15k_upg', 'f15jsi', 'f16v', 'kf16u', 'kf21', 'kf21_b2', 'gripen_e', 'j16', 'j15t', '16v', '15x', 'ef', 'rf', 'k21', 'f2a', 'grpe', 'j16', '47'].includes(k);
 
   let airframeClass = 'GEN4_FIGHTER';
   let classLabelKo = '4세대 전술 전투기';
@@ -272,7 +272,7 @@ function getAirframeCombatProfile(acOrKey) {
   } else if (isGen5) {
     airframeClass = 'GEN5_STEALTH';
     classLabelKo = '5세대 스텔스 제공기';
-    powerRating = (k === 'f22' || k === 'su57' || k === '22' || k === '57') ? 92 : 86;
+    powerRating = (k === 'f22' || k === 'su57' || k === '22' || k === '22s' || k === '57' || k === '57s') ? 92 : 86;
     maxKt = 1350;
     optimalBandKt = [300, 470];
     stallWarnMs = 88;
@@ -280,10 +280,10 @@ function getAirframeCombatProfile(acOrKey) {
   } else if (isGen45) {
     airframeClass = 'GEN45_SUPERMANEUVER';
     classLabelKo = '4.5세대 최상위 제공기';
-    powerRating = (k === 'su35' || k === '35') ? 87 : 83;
+    powerRating = (k === 'su35' || k === 'su30sm2') ? 87 : 83;
     maxKt = 1320;
-    optimalBandKt = (k === 'su35' || k === '35' || k === 'rafale') ? [285, 430] : [330, 475];
-    stallWarnMs = (k === 'su35' || k === '35' || k === 'rafale') ? 84 : 96;
+    optimalBandKt = (k === 'su35' || k === 'su30sm2' || k === 'rafale' || k === 'rafale_f5') ? [285, 430] : [330, 475];
+    stallWarnMs = (k === 'su35' || k === 'su30sm2' || k === 'rafale' || k === 'rafale_f5') ? 84 : 96;
     doctrineKo = '고추중비 에너지전·BVR 압박과 필요 시 TVC/원서클 고받음각 마무리';
   } else {
     // 4세대 전투기 세부 조정
@@ -2526,15 +2526,27 @@ function selAcOrder(mission) {
   return out;
 }
 
-const DENS = { h0: 8500, knee: 9000, ft40k: 0.13 };
+const DENS = { h0: 8500, knee: 11000, ft40k: 0.246, rhoTropo: 0.363918, hStrat: 6341.62 };
+DENS.rKnee = DENS.rhoTropo / 1.225;
+DENS.h1 = DENS.hStrat;
 
-DENS.rKnee = Math.exp(-DENS.knee / DENS.h0);
-
-DENS.h1 = (40000 * FT_M - DENS.knee) / Math.log(DENS.rKnee / DENS.ft40k);
-
-function dens(h) { h = Math.max(h, 0); return 1.225 * (h <= DENS.knee ? Math.exp(-h / DENS.h0) : DENS.rKnee * Math.exp(-(h - DENS.knee) / DENS.h1)); }
+function dens(h) {
+  h = Math.max(h || 0, 0);
+  if (h <= 11000) return 1.225 * Math.pow(1 - (0.0065 * h) / 288.15, 4.25588);
+  return 0.363918 * Math.exp(-(h - 11000) / 6341.62);
+}
 
 function soundSpd(h) { return Math.max(295, 340 - 0.004 * h); }
+
+// 비행 모델 v2 플래그 (각속도 지령 유지 + EAS 조종 효율 + 공력 성능 한계 envelope + 임계감쇠 2차 응답 + AI envelope/Ps)
+const FM_V2 = {
+  envelopeLimit: true,
+  easControl:    true,
+  secondOrder:   true,
+  aiEnvelope:    true,
+  wnRatio:       2.15,
+  wnMax:         18,
+};
 
 let MISSION4_ACTIVE = false, MISSION3_ACTIVE = false, MISSION45_ACTIVE = false;
 
@@ -2609,8 +2621,6 @@ AIRCRAFT.tu22 = {
   fcsG: 5.0, structG: 7.0, hp: 350, gearH: 2.5,
   gun: 0, rwrDeg: 1.5,
   swing: { min: 20, max: 65, rate: 7.5, presets: [20, 30, 65], cd0Max: 0.013, clAMax: 0.052 * R2D, aStallMax: 13 * D2R, clMaxMax: 0.96, maxAoAMax: 13 * D2R, rollMul: 1.30, autoMachMin: 0.52, autoMachMax: 1.08 },
-  // 렌더링 시 기체 모델이 없어서 멈추는 것을 방지하기 위해 기존 su24 모델을 공용으로 참조하도록 지정
-  model: 'su24',
   loadouts: TU22_LOADOUT,
 };
 
@@ -2708,7 +2718,11 @@ const ASHM_RBS15 = {
 
 const ASHM = ASHM_HARPOON;
 
-const isRuAc = (key) => ['su27', 'su33', 'su24', 'su34', 'tu22', 'su35', 'su57', 'mig31', 'mig31k', 'mig29smt', 'su25sm3', 'su17m4', 'yak38m', 'yak141', 'mig29kr', 'su30sm2', 'pakda'].includes(key);
+const isRuAc = (key) => [
+  'su27', 'su33', 'su24', 'su24mp', 'su34', 'tu22', 'tu160m2', 'su35', 'su47', 'su57', 'su75',
+  'mig17f', 'mig19s', 'mig21', 'mig25rb', 'mig31', 'mig31k', 'mig29smt', 'mig29kr',
+  'su25sm3', 'su17m4', 'yak38m', 'yak141', 'su30sm2', 'pakdp', 'pakda', 'mi8amtsh', 'ka52',
+].includes(key);
 
 const isFrAc = (key) => ['rafale', 'rafale_f5', 'rafale_m', 'super_etendard', 'fcas'].includes(key);
 
@@ -2716,7 +2730,7 @@ const isSweAc = (key) => ['j35j', 'ja37', 'gripen_c', 'gripen_e'].includes(key);
 
 const isJpAsm3Ac = (key) => ['f2a', 'f15jsi', 'f3_jp'].includes(key);
 
-const isJpAc = (key) => ['f4ej_kai', 'f1_jp', 'f15j', 'f2a', 'x2_jp', 'f15jsi', 'f35a_jp', 'f35b_jp', 'f3_jp'].includes(key);
+const isJpAc = (key) => ['f86f_jp', 'f4ej_kai', 'f1_jp', 'f15j', 'f2a', 'x2_jp', 'f15jsi', 'f35a_jp', 'f35b_jp', 'f3_jp'].includes(key);
 
 const isChnYj12Ac = (key) => ['jh7a2', 'j15t', 'j16', 'j16d', 'j35', 'j50', 'j36', 'h6k', 'h20'].includes(key);
 

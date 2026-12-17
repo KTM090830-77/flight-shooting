@@ -23,7 +23,7 @@ const SUBSYS_LABELS = {
 
 function getPlayerEngineCount(P) {
   if (!P || !P.ac) return 2;
-  if (typeof getEngineCount === 'function') return Math.max(1, getEngineCount(P.ac, P));
+  if (typeof getEngineCountAc === 'function') return Math.max(1, getEngineCountAc(P.ac, P));
   return (typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P)) ? 1 : 2;
 }
 

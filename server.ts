@@ -654,7 +654,7 @@ async function createApp() {
       wsPath: '/ws/mp',
       port: PORT,
       onlinePlayers,
-      maxCapitalConquestPlayers: 20,
+      maxCapitalConquestPlayers: 42,
       localIps: listLocalNetworkAddresses(),
       rooms,
     });

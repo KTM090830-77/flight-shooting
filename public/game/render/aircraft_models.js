@@ -567,7 +567,18 @@
     ventral: { x: 0.52, zF: -5.2, zR: -8.2, h: 0.82, cant: 0.28 },
     flames: [0], nozzleR: 0.54,
   });
-  MODELS.kf16u = MODELS.f16;
+  MODELS.kf16u = buildRealisticAirframe({
+    noseZ: 9.75, tailZ: -8.75, bodyW: 1.20, topH: 0.65, botH: 0.49,
+    spine: { w: 0.36, h: 0.86, zF: 2.0, zR: -6.4 },
+    canopy: 'bubble', canopyZF: 6.4, canopyZR: 2.0, canopyW: 0.61, canopyH: 0.83, canopyTint: [188, 162, 92],
+    intake: 'chin', intakeZF: 3.4, intakeZR: -4.2, intakeW: 0.74,
+    lex: { rx: 0.83, tx: 1.74, zF: 4.6, zM: 1.4, zR: 0.6 },
+    wing: { span: 5.55, rLE: 1.6, tLE: -3.2, tTE: -4.6, rTE: -4.8, tipPod: 'rail' },
+    hstab: { span: 3.45, rLE: -5.6, tLE: -8.0, tTE: -8.9, rTE: -8.3 },
+    tailType: 'single', tailH: 3.72, tailZF: -3.2, tailZR: -8.75, tailTipZF: -7.5, tailTipZR: -9.0,
+    ventral: { x: 0.52, zF: -5.2, zR: -8.2, h: 0.82, cant: 0.28 },
+    flames: [0], nozzleR: 0.54,
+  });
 
   // F-15 계열 (F-15C, F-15E, F-15EX, F-15J, F-15JSI, F-15K, F-15K_UPG)
   function mkF15(opts) {
@@ -1846,8 +1857,8 @@
   MODELS.adf01 = buildRealisticAirframe({
     noseZ: 13.6, tailZ: -9.4, bodyW: 1.42, topH: 0.86, botH: 0.68, radomeIdx: 1, radomeCol: [148, 28, 36],
     canopy: 'stealth', canopyZF: 8.8, canopyZR: 4.0, canopyW: 0.76, canopyH: 0.34, canopyTint: [42, 198, 238],
-    intake: 'dualChin', intakeW: 0.68, intakeH: 0.50, intakeZ: 3.6,
-    canard: { rx: 1.24, ry: 0.08, span: 3.45, rLE: 6.2, tLE: 4.4, tTE: 3.2, rTE: 4.0 },
+    intake: 'underTwin', intakeW: 0.68, intakeH: 0.50, intakeZF: 3.6,
+    canard: { rx: 1.24, y: 0.08, span: 3.45, zF: 6.2, tipZF: 4.4, tipZR: 3.2, zR: 4.0 },
     wing: { rx: 1.38, ry: -0.04, span: 7.4, ty: 0.14, rLE: -1.4, tLE: 1.8, tTE: -0.2, rTE: -6.8, thick: 0.14 },
     hstab: { rx: 1.32, ry: -0.02, span: 3.8, ty: -0.04, rLE: -6.8, tLE: -8.6, tTE: -9.6, rTE: -8.8 },
     tailType: 'twin', tailX: 1.48, tailCant: 0.55, tailH: 2.35, tailZF: -5.4, tailZR: -9.2, tailTipZF: -8.2, tailTipZR: -9.6,

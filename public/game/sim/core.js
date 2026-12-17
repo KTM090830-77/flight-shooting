@@ -369,7 +369,7 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     slot2: typeof resolveSlot2Key === 'function' ? resolveSlot2Key(ac, L) : (L.aim120Type ? (L.aim120Type === 'mica_em' && micaEmNgUnlocked() ? 'mica_em_ng' : L.aim120Type) : (L.aim120 > 0 && aim120dUnlocked() ? 'aim120d' : null)),
     slot3: L.aim7Type || ((!(typeof TECH_TREE_CFG !== 'undefined' && TECH_TREE_CFG.enabled) && L.aim7 > 0 && aim7pUnlocked()) ? 'aim7p' : null),   // agmKind: 6번 슬롯 무장(kab500), slot3: 3번 슬롯 무장(r37)
     side: 0, hp: Math.round(ac.hp * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).hullMul : 1) || 1)), thr: effectiveAir ? (isReconAir ? reconProf.thr : 0.8) : 0, fuel: Math.round(ac.fuelLb * ((typeof getNationDoctrine === 'function' ? getNationDoctrine(ac.key).fuelCapMul : 1) || 1) * (getSelectedFuelPct() / 100)), gear: !effectiveAir, fcs: true, brake: false, onGround: !effectiveAir,
-    w: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm || L.vikhr || L.slamer) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus) ? 7 : (L.bombs || L.sdb || L.gbu27 || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13 || L.rockets) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : (L.aim120 > 0 ? 2 : L.aim7 > 0 ? 3 : L.aim9 > 0 ? 1 : 4), regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
+    w: [0, 0, 0], wd: [0, 0, 0], st: loadoutStores(ac, L), wsel: isAc130 ? 1 : L.torpedo ? 5 : L.kh47 ? 8 : (L.kh31p || L.aargm || L.mpbm || L.vikhr || L.slamer) ? 6 : L.ashm ? 9 : (L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus) ? 7 : (L.bombs || L.sdb || L.gbu27 || L.gbu31 || L.gbu32 || L.aasm || L.umpk500 || L.umpk1500 || L.ls6 || L.kggb || L.jsow || L.spear3 || L.b61_13 || L.rockets) ? 5 : (L.aim7Type === 'r37' || ((L.aim7Type === 'meteor' || L.aim7Type === 'r27er') && !L.aim120)) ? 3 : (L.aim120 > 0 ? 2 : L.aim7 > 0 ? 3 : L.aim9 > 0 ? 1 : 4), regenT: -1, G: 1, gTime: 0, aoa: 0, jamT: 0,
     bombType: L.bomb || null, bombArms: (L.bombArms || []).slice().sort((a, b) => b - a), bombSide: 1,
     gunAcc: 0, side9: 1, lastSrc: '', radar: { mode: 'RWS', tgt: null, tracks: {}, timer: 0, sttSet: [] }, irLockT: 0, irLockPrev: null,
     gunHeat: 0, gunLockT: 0, gunOverheated: false,
@@ -413,10 +413,51 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
   return p;
 }
 
+function normalizeSwing(ac) {
+  if (!ac || !ac.swing) return null;
+  const sw = ac.swing;
+  const min = Number.isFinite(sw.min) ? sw.min : 20;
+  const max = Number.isFinite(sw.max) ? Math.max(min + 1, sw.max) : Math.max(min + 1, 68);
+  const aStallBase = Number.isFinite(ac.aStall) ? (ac.aStall > 1.4 ? ac.aStall * D2R : ac.aStall) : 20 * D2R;
+  const maxAoABase = Number.isFinite(ac.maxAoA) ? (ac.maxAoA > 1.6 ? ac.maxAoA * D2R : ac.maxAoA) : 26 * D2R;
+  sw.min = min;
+  sw.max = max;
+  if (!Number.isFinite(sw.rate) || sw.rate <= 0) sw.rate = 8.0;
+  if (!Array.isArray(sw.presets) || !sw.presets.length || !sw.presets.every(Number.isFinite)) {
+    sw.presets = [min, Math.round((min + max) * 0.5), max];
+  }
+  const mMin = Number.isFinite(sw.autoMachMin) ? sw.autoMachMin : (Number.isFinite(sw.m0) ? sw.m0 : 0.52);
+  const mMax = Number.isFinite(sw.autoMachMax) ? sw.autoMachMax : (Number.isFinite(sw.m1) ? sw.m1 : 1.10);
+  sw.autoMachMin = mMin;
+  sw.autoMachMax = mMax > mMin + 0.05 ? mMax : mMin + 0.55;
+  if (!Number.isFinite(sw.cd0Max)) sw.cd0Max = (ac.cd0 || 0.02) * 0.76;
+  if (!Number.isFinite(sw.clAMax)) sw.clAMax = (ac.clA || 4.0) * 0.68;
+  if (!Number.isFinite(sw.aStallMax)) sw.aStallMax = aStallBase * 0.72;
+  else if (sw.aStallMax > 1.4) sw.aStallMax *= D2R;
+  if (!Number.isFinite(sw.clMaxMax)) sw.clMaxMax = (ac.clMax || 1.4) * 0.70;
+  if (!Number.isFinite(sw.maxAoAMax)) sw.maxAoAMax = maxAoABase * 0.72;
+  else if (sw.maxAoAMax > 1.6) sw.maxAoAMax *= D2R;
+  if (!Number.isFinite(sw.rollMul)) sw.rollMul = 1.25;
+  return sw;
+}
+
+function normalizeAircraftSpecs() {
+  if (typeof AIRCRAFT === 'undefined') return;
+  for (const k in AIRCRAFT) {
+    const ac = AIRCRAFT[k];
+    if (!ac) continue;
+    if (Number.isFinite(ac.aStall) && ac.aStall > 1.4) ac.aStall *= D2R;
+    if (Number.isFinite(ac.maxAoA) && ac.maxAoA > 1.6) ac.maxAoA *= D2R;
+    if (Number.isFinite(ac.fcsAoA) && ac.fcsAoA > 1.6) ac.fcsAoA *= D2R;
+    if (ac.swing) normalizeSwing(ac);
+  }
+}
+
 function swingAero(p) {
-  const ac = p.ac, sw = ac.swing;
+  const ac = p.ac, sw = ac && ac.swing ? normalizeSwing(ac) : null;
   if (!sw) return { cd0: ac.cd0, clA: ac.clA, aStall: ac.aStall, clMax: ac.clMax, maxAoA: ac.maxAoA, rollMul: 1 };
-  const t = clamp((p.sweep - sw.min) / (sw.max - sw.min), 0, 1), lerp = (a, b) => a + (b - a) * t;
+  const sweepCur = Number.isFinite(p.sweep) ? p.sweep : sw.min;
+  const t = clamp((sweepCur - sw.min) / Math.max(1e-3, sw.max - sw.min), 0, 1), lerp = (a, b) => a + (b - a) * t;
   return {
     cd0: lerp(ac.cd0, sw.cd0Max), clA: lerp(ac.clA, sw.clAMax), aStall: lerp(ac.aStall, sw.aStallMax),
     clMax: lerp(ac.clMax, sw.clMaxMax), maxAoA: lerp(ac.maxAoA, sw.maxAoAMax), rollMul: lerp(1, sw.rollMul),
@@ -424,14 +465,18 @@ function swingAero(p) {
 }
 
 function swingAutoTarget(ac, mach) {
-  const sw = ac.swing, t = clamp((mach - sw.autoMachMin) / (sw.autoMachMax - sw.autoMachMin), 0, 1), s = t * t * (3 - 2 * t);
+  const sw = normalizeSwing(ac);
+  if (!sw) return 0;
+  const mVal = Number.isFinite(mach) ? mach : 0.6;
+  const t = clamp((mVal - sw.autoMachMin) / Math.max(0.05, sw.autoMachMax - sw.autoMachMin), 0, 1), s = t * t * (3 - 2 * t);
   return sw.min + (sw.max - sw.min) * s;
 }
 
 function cycleSweep(W) {
-  const p = W.player, sw = p.ac.swing; if (!sw) return;
+  const p = W.player, sw = p && p.ac && p.ac.swing ? normalizeSwing(p.ac) : null; if (!sw) return;
   if (p.sweepAutoMode) { p.sweepAutoMode = false; p.sweepTarget = sw.presets[0]; msg(W, '날개 후퇴각 → ' + p.sweepTarget + '°(수동)', 2); return; }
-  const i = sw.presets.findIndex((v) => Math.abs(v - p.sweepTarget) < 1);
+  const curTarget = Number.isFinite(p.sweepTarget) ? p.sweepTarget : sw.presets[0];
+  const i = sw.presets.findIndex((v) => Math.abs(v - curTarget) < 1);
   if (i < 0 || i >= sw.presets.length - 1) { p.sweepAutoMode = true; msg(W, '날개 후퇴각 → AUTO(속도에 따라 자동 조절)', 3); return; }
   p.sweepTarget = sw.presets[i + 1];
   msg(W, '날개 후퇴각 → ' + p.sweepTarget + '°(수동)', 2);
@@ -699,6 +744,8 @@ function massKg(p) {
       (typeof TORPEDO_SPEC !== 'undefined' ? TORPEDO_SPEC.lb : 608) * (s.torpedo || 0) +
       (p.hasAsroc ? (typeof ASROC_SPEC !== 'undefined' ? ASROC_SPEC.lb : 180) : 0) +
       (p.hasGunPod ? GAU22_POD.lb : 0) +
+      (s.rocket || 0) * 26 +
+      (s.vikhr || 0) * 99 +
       bombLb(p);
     const dtCnt = p.dropTankCount || (typeof DROP_TANK_SPEC !== 'undefined' ? DROP_TANK_SPEC.count : 2);
     dropTankLb = (p.hasDropTank && typeof DROP_TANK_SPEC !== 'undefined')
@@ -801,6 +848,7 @@ function rollFormation(opt) {
 
 function newWorld(opt) {
   opt = opt || {}; _id = 0;
+  if (typeof normalizeAircraftSpecs === 'function') normalizeAircraftSpecs();
   if (opt.difficulty && typeof setDifficulty === 'function') setDifficulty(opt.difficulty);
   if (opt.seed != null) setSeed(opt.seed);
   const mission = [1, 2, 3, 4, 5, 5.5, 5.6, 6, 6.5, 7, 8, 9, 10, 11, 12, 13].includes(opt.mission) ? opt.mission : 1;
@@ -930,7 +978,8 @@ function spawnWingmen(W, air, count, acKey) {
     if (air) { const s = WINGMAN.slots[i % WINGMAN.slots.length]; pos = V.add(P.pos, [s[0], s[2], s[1]]); vel = P.vel.slice(); }
     else {   // 지상 출격: 활주로에 주기. 0번기=플레이어와 편대이륙(FORM), 나머지=미션 업데이트까지 대기(PARK)
       const s = WINGMAN.parkSlots[i % WINGMAN.parkSlots.length];
-      pos = [s[0], terrainH(s[0], s[1]) + P.ac.gearH, s[1]]; vel = [0, 0, 0.01]; gs = i === 0 ? 'FORM' : 'PARK';
+      const pGearH = (P.ac && Number.isFinite(P.ac.gearH)) ? P.ac.gearH : 2.0;
+      pos = [s[0], terrainH(s[0], s[1]) + pGearH, s[1]]; vel = [0, 0, 0.01]; gs = i === 0 ? 'FORM' : 'PARK';
     }
     const customAcKey = (typeof getWingmanSlotAcKey === 'function') ? getWingmanSlotAcKey(i) : null;
     const effAcKey = customAcKey || acKey;
@@ -2418,6 +2467,12 @@ function rangeRate(p1, v1, p2, v2) {
   return V.dot(V.sub(v2, v1), d) / L;
 }
 
+// 펄스 도플러 노치 판정용 표적 시선 속도 성분 (|v_target · LOS| — 발사기 속도와 무관, 빔 기동 시 0)
+function notchSpeed(fromPos, tgtPos, tgtVel) {
+  const d = V.sub(tgtPos, fromPos), L = V.len(d) || 1;
+  return Math.abs(V.dot(tgtVel || ZERO, d) / L);
+}
+
 function waveCD(M, sc, ac) {
   if (M < 0.85) return 0;
   if (ac && typeof getWaveDragProfile === 'function') {
@@ -2452,6 +2507,44 @@ function maxLaunchRange(type, alt, shooter) {
     if (ke.active) baseR *= ke.rangeMul;
   }
   return baseR;
+}
+
+function qWallCdAt(ac, q) {
+  const qMaxPa = (ac && ac.qMax) || (ac && ac.noAb ? 36000 : ((ac && (ac.isRecon || ac.mig25MachLimit || ac.sr71ThermalSeal)) ? 95000 : ((ac && (ac.isGen6 || ac.isGen7)) ? 86000 : 72000)));
+  const qOver = q > qMaxPa ? ((q - qMaxPa) / qMaxPa) : 0;
+  return qOver > 0 ? (0.042 * qOver * qOver + 0.018 * qOver) : 0;
+}
+
+// 정상 상태 순수 추력 함수 (stepPlayer 및 envelope 표 공용 — 엔진 손상·VIFF 제외)
+function thrustAt(ac, throttle, ab, h, M, opts) {
+  if (!ac) return { dryT: 0, wetT: 0, altFactor: 1 };
+  const o = opts || {};
+  const t = throttle;
+  const rho = o.rho != null ? o.rho : dens(h);
+  const altExp = 0.7 * (1 - clamp(o.altDecayRelief || 0, 0, 0.65));
+  const altFactor = Math.pow(rho / 1.225, altExp);
+  const isSc = o.isSc != null ? !!o.isSc : !!ac.supercruise;
+  const g6ThrustMul = o.g6ThrustMul != null ? o.g6ThrustMul : 1.0;
+  const docThrustMul = o.docThrustMul != null ? o.docThrustMul : 1.0;
+  const mig25ThrustLimMul = o.mig25ThrustLimMul != null ? o.mig25ThrustLimMul : 1.0;
+
+  const ramDry = isSc
+    ? (1 + 0.50 * clamp(M - 0.4, 0, 1.3))
+    : (1 + 0.22 * clamp(M - 0.4, 0, 0.50)) * clamp(1 - 3.5 * Math.max(0, M - 0.92), 0.15, 1);
+  const dfDry = altFactor * ramDry;
+  const dryT = ac.dryN * (0.04 + 0.96 * t) * dfDry * g6ThrustMul * docThrustMul * mig25ThrustLimMul;
+
+  let wetT = dryT;
+  if (ab && !ac.noAb) {
+    const abFrac = clamp((t - 0.5) / 0.5, 0, 1);
+    const ramWet = isSc ? (1 + 0.55 * clamp(M - 0.4, 0, 1.8)) : (1 + 0.45 * clamp(M - 0.4, 0, 1.6));
+    const dfWet = altFactor * ramWet;
+    const baseDryAt50 = ac.dryN * (0.04 + 0.96 * 0.5) * dfWet;
+    const wetMin = Math.max(baseDryAt50 * 1.25, ac.wetN * 0.76 * dfWet * mig25ThrustLimMul);
+    const wetMax = ac.wetN * dfWet * mig25ThrustLimMul;
+    wetT = (wetMin + (wetMax - wetMin) * abFrac) * g6ThrustMul * docThrustMul;
+  }
+  return { dryT, wetT, altFactor };
 }
 
 function clOf(a, gear, aero, ac, p) {
@@ -2591,8 +2684,11 @@ function stepPlayer(W, p, inp, dt) {
   if (inp.thr != null) p.thr = clamp(inp.thr, hasRevCap ? -0.20 : 0, 1);
   p.brake = !!inp.brake;
   if (p.ac.swing) { // 가변익 액추에이터: AUTO면 현재 마하수로 목표를 매 프레임 갱신, 아니면 수동 프리셋 그대로. swing.rate(°/s)로 서서히 수렴.
+    const sw = normalizeSwing(p.ac);
+    if (!Number.isFinite(p.sweep)) p.sweep = sw.min;
     if (p.sweepAutoMode) p.sweepTarget = swingAutoTarget(p.ac, V.len(p.vel) / soundSpd(p.pos[1]));
-    const maxStep = p.ac.swing.rate * dt;
+    if (!Number.isFinite(p.sweepTarget)) p.sweepTarget = sw.min;
+    const maxStep = sw.rate * dt;
     p.sweep += clamp(p.sweepTarget - p.sweep, -maxStep, maxStep);
   }
   if (p.ac.hasViff) { // STOVL / VIFF 회전 노즐 액추에이터: 목표 각도로 초당 viffRate°씩 실제 회전 (F-35B 205kt 초과 보호 자동복귀 포함)
@@ -2857,7 +2953,10 @@ function stepPlayer(W, p, inp, dt) {
   }
   const tvcDragCoeff = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.drag) || 0.055) : (ac.tvc ? ac.tvc.drag : 0);
   const tvcDrag = (Math.abs(tvcA) + Math.abs(tvcY)) * m * tvcDragCoeff;
-  const D = q * ac.S * cd + tvcDrag;
+  const envPhysDrag = getEnvCombatModifiers(W, p);
+  // 저고도 동압(qMax) 구조·흡입구 한계 항력 벽: 저고도 과속(M1.9+) 억제, 고고도(10~12km) 최고속은 유지
+  const qWallCd = qWallCdAt(ac, q);
+  const D = q * ac.S * (cd + qWallCd) * (envPhysDrag.dragMul || 1.0) + tvcDrag;
 
   // 추력/연료 (좌·우 엔진 독립 애프터버너 점화: 쌍발기에서 한쪽 엔진만 60%+ 손상돼도 정상 쪽 엔진은 AB 가동 가능!)
   const t = p.thr;
@@ -2954,23 +3053,21 @@ function stepPlayer(W, p, inp, dt) {
   const envPhys = getEnvCombatModifiers(W, p);
   const envFuelMul = envPhys.fuelMul;
   if (p.fuel > 0 && engMul > 0.001) {
-    // Dry/Wet 기준 추력 및 연료 소모율 각각 계산 후 좌·우 엔진별 독립 합산
-    const ramDry = isSc
-      ? (1 + 0.50 * clamp(M - 0.4, 0, 1.3))
-      : (1 + 0.22 * clamp(M - 0.4, 0, 0.50)) * clamp(1 - 3.5 * Math.max(0, M - 0.92), 0.15, 1);
-    const dfDry = altFactor * ramDry;
-    const dryFullT = ac.dryN * (0.04 + 0.96 * t) * dfDry * g6ThrustMul * docThrustMul * mig25ThrustLimMul;
+    // Dry/Wet 기준 추력(순수 thrustAt 공유) 및 연료 소모율 각각 계산 후 좌·우 엔진별 독립 합산
+    const tPair = thrustAt(ac, t, p.ab, alt, M, {
+      rho,
+      altDecayRelief: (g6m && g6m.altDecayRelief) || 0,
+      isSc,
+      g6ThrustMul,
+      docThrustMul,
+      mig25ThrustLimMul,
+    });
+    const dryFullT = tPair.dryT;
     const dryFullBurn = ac.burnDry * (0.12 + 0.88 * t) * g6BurnMul * docFuelMul * envFuelMul;
 
-    let wetFullT = dryFullT, wetFullBurn = dryFullBurn;
+    let wetFullT = tPair.wetT, wetFullBurn = dryFullBurn;
     if (p.ab) {
       const abFrac = clamp((t - 0.5) / 0.5, 0, 1);
-      const ramWet = isSc ? (1 + 0.55 * clamp(M - 0.4, 0, 1.8)) : (1 + 0.45 * clamp(M - 0.4, 0, 1.6));
-      const dfWet = altFactor * ramWet;
-      const baseDryAt50 = ac.dryN * (0.04 + 0.96 * 0.5) * dfWet;
-      const wetMin = Math.max(baseDryAt50 * 1.25, ac.wetN * 0.76 * dfWet * mig25ThrustLimMul);
-      const wetMax = ac.wetN * dfWet * mig25ThrustLimMul;
-      wetFullT = (wetMin + (wetMax - wetMin) * abFrac) * g6ThrustMul * docThrustMul;
       // 애프터버너 연료 페널티 대폭 강화 (×2.40): 상시 AB 억제 및 공중급유·보조연료탱크·순항 관리 중요도 상승
       wetFullBurn = ac.burnDry * ac.abMul * 2.40 * (0.75 + 0.25 * abFrac) * g6BurnMul * docFuelMul * envFuelMul;
     }
@@ -3073,7 +3170,9 @@ function stepPlayer(W, p, inp, dt) {
     const viffFrac = (p.ac.hasViff && tvcPowerMul > 0.05) ? clamp((p.viffAngle || 0) / 45, 0, 1) : 0;
     const minEff = viffFrac > 0.05 ? Math.max(0.56, 0.88 * viffFrac) : ((isCarrier && typeof LOW_SPEED_STABILITY_SPEC !== 'undefined') ? LOW_SPEED_STABILITY_SPEC.minControlEff : 0.15);
     const fullSpd = (isCarrier && typeof LOW_SPEED_STABILITY_SPEC !== 'undefined') ? LOW_SPEED_STABILITY_SPEC.fullEffSpd : 120;
-    const baseEff = clamp(spd / fullSpd, minEff, 1);
+    const easControlOn = !!(typeof FM_V2 !== 'undefined' && FM_V2.easControl);
+    const ctrlSpd = easControlOn ? (spd * Math.sqrt(Math.max(0.01, rho / 1.225))) : spd;
+    const baseEff = clamp(ctrlSpd / fullSpd, minEff, 1);
     const eff = ((p.tvcOn && tvcPowerMul > 0.05) || viffFrac > 0.2) ? Math.max(baseEff, (0.85 + 0.25 * viffFrac) * tvcPowerMul) : baseEff;
     const effY = (p.tvcOn && !aoaLimOn && ac.tvc && ac.tvc.gYaw <= 0) ? baseEff : eff;
     const rss = typeof RSS_PROFILE !== 'undefined' ? RSS_PROFILE[ac.key] : null;
@@ -3155,9 +3254,10 @@ function stepPlayer(W, p, inp, dt) {
     const effYaw = inp.yaw * gMul;
     const coreTurnMul = (ac.key === 'adf11f' && p.ravenCoreDetached && typeof RAVEN_CORE_SPEC !== 'undefined') ? (RAVEN_CORE_SPEC.turnMul || 1.28) : 1.0;
     const coreRollMul = (ac.key === 'adf11f' && p.ravenCoreDetached && typeof RAVEN_CORE_SPEC !== 'undefined') ? (RAVEN_CORE_SPEC.rollMul || 1.32) : 1.0;
-    const saTurn = (spdAg.turnMul || 1.0) * (wingAero.pitchMul || 1.0) * (g6m ? (g6m.turnMul || 1.0) : 1.0) * coreTurnMul;
+    const saTurn = (spdAg.turnMul || 1.0) * (wingAero.pitchMul || 1.0) * (g6m ? (g6m.turnMul || 1.0) : 1.0) * coreTurnMul * (envPhys.turnMul || 1.0);
     const saRoll = (spdAg.rollMul || 1.0) * (wingAero.rollMul || 1.0) * (g6m ? (g6m.rollMul || 1.0) : 1.0) * coreRollMul;
-    wp = effPitch * ac.pr * eff * ag.pitch * fcsOffBoost * limPitchMul * flapTurn * saTurn * Math.sqrt(highAltLiftMul);
+    const highAltPitchBoost = easControlOn ? 1.0 : Math.sqrt(highAltLiftMul);
+    wp = effPitch * ac.pr * eff * ag.pitch * fcsOffBoost * limPitchMul * flapTurn * saTurn * highAltPitchBoost;
     wr = effRoll * ac.rr * eff * ag.roll * sw.rollMul * limRollMul * saRoll;
     wy = effYaw * ac.yr * effY * ag.yaw * limYawMul * (0.5 + 0.5 * saTurn);
     // 전진익 초음속 공탄성 플러터 / 직선익 임계마하 / 가변익 미후퇴 고속 버페팅 진동
@@ -3169,9 +3269,19 @@ function stepPlayer(W, p, inp, dt) {
     }
 
     const fcsDestroyed = !!(sys && sys.computer && sys.computer.dead);
-    const effFcsG = aoaLimOn
+    let effFcsG = aoaLimOn
       ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxG) || 20)
       : ((p.tvcOn && ac.tvc && tvcPowerMul > 0.01) ? (ac.fcsG + 2.0 * tvcPowerMul) : ac.fcsG);
+    const envSample = (typeof sampleEnvelope === 'function') ? sampleEnvelope(ac, alt, M, Wt) : null;
+    p.envNInst = envSample ? envSample.nInst : effFcsG;
+    p.envNSust = envSample ? envSample.nSust : effFcsG;
+    if (typeof FM_V2 !== 'undefined' && FM_V2.envelopeLimit && envSample && !aoaLimOn) {
+      const envCapG = (p.tvcOn && ac.tvc && tvcPowerMul > 0.01)
+        ? (envSample.nInst + (ac.tvc.g || 0) * tvcPowerMul)
+        : envSample.nInst;
+      effFcsG = Math.min(effFcsG, Math.max(1.25, envCapG));
+    }
+    p.effFcsG = effFcsG;
     const fcsAoA = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxAoA) || 78 * D2R) : Math.min(ac.fcsAoA + (p.flapDStall || 0), sw.maxAoA + (p.flapDStall || 0) - 1 * D2R);
     const vtolHoverBlend = (!p.onGround && p.ac.hasViff && (p.viffAngle || 0) >= 50)
       ? clamp(((p.viffAngle || 0) - 50) / 35, 0, 1) * clamp((75 - spd) / 45, 0, 1)
@@ -3182,7 +3292,7 @@ function stepPlayer(W, p, inp, dt) {
       const aeroStab = clamp(3 * (a1g - aoa), -0.5, 0.5) * (1 - vtolHoverBlend);
       const hoverPitchStab = clamp(-p.f[1] * 2.2, -0.55, 0.55) * vtolHoverBlend;
       const stab = aeroStab + hoverPitchStab;
-      const gRate = Math.sqrt(effFcsG * effFcsG - 1) * G0 / Math.max(spd, 45) * ag.pitch * flapTurn * saTurn * (aoaLimOn ? 1.45 : 1.0);
+      const gRate = Math.sqrt(Math.max(0, effFcsG * effFcsG - 1)) * G0 / Math.max(spd, 45) * ag.pitch * flapTurn * saTurn * (aoaLimOn ? 1.45 : 1.0);
       const ip = Math.min(1, Math.abs(effPitch) * 4);
       wp = Math.sign(wp) * Math.min(Math.abs(wp), gRate) * ip + stab * (1 - ip);
       if (vtolHoverBlend > 0.05) {
@@ -3334,13 +3444,29 @@ function stepPlayer(W, p, inp, dt) {
     if (!Number.isFinite(wr)) wr = 0;
     if (!Number.isFinite(wDamp) || wDamp <= 0) wDamp = 8;
     if (!Array.isArray(p.w) || p.w.length < 3) p.w = [0, 0, 0];
-    for (let i = 0; i < 3; i++) if (!Number.isFinite(p.w[i])) p.w[i] = 0;
+    if (!Array.isArray(p.wd) || p.wd.length < 3) p.wd = [0, 0, 0];
+    for (let i = 0; i < 3; i++) {
+      if (!Number.isFinite(p.w[i])) p.w[i] = 0;
+      if (!Number.isFinite(p.wd[i])) p.wd[i] = 0;
+    }
 
     // 실험기(X-40, CFA-44, PW-Mk.I)는 조종면 반응지연 없이 즉각 목표 각속도에 도달
     if (zeroLag && (p.fcs || aoaLimOn)) {
       p.w[0] = wp; p.w[1] = wy; p.w[2] = wr;
+      p.wd[0] = 0; p.wd[1] = 0; p.wd[2] = 0;
+    } else if (typeof FM_V2 !== 'undefined' && FM_V2.secondOrder) {
+      // 임계감쇠 2차 응답 (반암시적 오일러): 각가속도 0에서 부드럽게 가속, 오버슈트 없음
+      const wnRatio = Number.isFinite(FM_V2.wnRatio) ? FM_V2.wnRatio : 2.15;
+      const wnMax = Number.isFinite(FM_V2.wnMax) ? FM_V2.wnMax : 18;
+      const wn = Math.min(wnMax, Math.max(1.5, wnRatio * wDamp));
+      const cmds = [wp, wy, wr];
+      for (let i = 0; i < 3; i++) {
+        p.wd[i] += (wn * wn * (cmds[i] - p.w[i]) - 2 * wn * p.wd[i]) * dt;
+        p.w[i] += p.wd[i] * dt;
+      }
     } else {
       for (const [i, c] of [[0, wp], [1, wy], [2, wr]]) p.w[i] += (c - p.w[i]) * Math.min(1, wDamp * dt);
+      p.wd[0] = 0; p.wd[1] = 0; p.wd[2] = 0;
     }
     rotateBasis(p, [-p.w[0], p.w[1], -p.w[2]], dt);
   }
@@ -3392,6 +3518,7 @@ function stepPlayer(W, p, inp, dt) {
     p.f = [Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)];
     p.r = V.norm(V.cross([0, 1, 0], p.f)); p.u = V.cross(p.f, p.r);
     p.w = [0, 0, 0];
+    p.wd = [0, 0, 0];
     p.G = 1;
   }
 
@@ -3423,11 +3550,15 @@ function stepPlayer(W, p, inp, dt) {
   // 이륙 회전 및 저속 상승 시 L*sin(AoA) 가짜 후방 항력으로 가속이 고착되거나 이륙 직후 실속하는 문제를 방지한다 (전투기 공중 고G 선회 에너지 소모 특성은 그대로 유지).
   const useTrueLiftDir = p.onGround || ac.key === 'b1b' || ac.key === 'b2a' || ac.key === 'tu22' || ac.key === 'ac130' || ac.key === 'h6k' || ac.key === 'h20' || ac.key === 'pakda';
   let liftDir = p.u;
-  if (useTrueLiftDir && spd >= 5) {
+  if (spd >= 5) {
     const vh = V.norm(p.vel);
     const lu = V.sub(p.u, V.mul(vh, V.dot(p.u, vh)));
     const ll = V.len(lu);
-    if (ll > 1e-4) liftDir = V.mul(lu, 1 / ll);
+    if (ll > 1e-4) {
+      const trueDir = V.mul(lu, 1 / ll);
+      // 대형기·지상활주는 100% 속도 수직 양력, 전투기는 68% 속도 수직 + 32% 기체 상방 혼합으로 고G 에너지 손실감과 실기 지속선회율을 함께 확보
+      liftDir = useTrueLiftDir ? trueDir : V.norm(V.add(V.mul(trueDir, 0.68), V.mul(p.u, 0.32)));
+    }
   }
   const F = V.add(
     V.add(V.mul(p.f, netFwdT), V.add(V.mul(liftDir, L), V.mul(p.u, m * tvcA + netUpT))),
@@ -3504,7 +3635,7 @@ function stepPlayer(W, p, inp, dt) {
     }
   }
   // 지면 (어레스팅 와이어 포착 중에는 양력/고속에 의한 재이륙 및 기수 들림을 원천 차단하고 갑판에 밀착 유지)
-  const gy = deckH + ac.gearH;
+  const gy = deckH + (Number.isFinite(ac.gearH) ? ac.gearH : 2.0);
   if (p.carrierWire && !p.carrierTrapDone) {
     p.onGround = true;
     p.pos[1] = gy;
@@ -3512,8 +3643,10 @@ function stepPlayer(W, p, inp, dt) {
   } else if (p.pos[1] <= gy) {
     if (!p.onGround && !touchdown(W, p)) return;
     p.onGround = true; p.pos[1] = gy; if (p.vel[1] < 0) p.vel[1] = 0;
+    p._airTimeSinceLand = 0;
   } else {
     p.onGround = false;
+    p._airTimeSinceLand = (p._airTimeSinceLand || 0) + (dt || 0);
     if (p.pos[1] > gy + 3.5) { p.carrierBolter = false; p.carrierWire = null; p.carrierTrapDone = false; }
     if (p.pos[1] > gy + 28) { p.usedAutoLand = false; p.manualLandBonusGiven = false; }
   }
@@ -3666,11 +3799,7 @@ function touchdown(W, p) {
       return true;
     }
     p.resupplyTimeMul = 1.0;
-    if (!p.usedAutoLand && !p.manualLandBonusGiven) {
-      p.manualLandBonusGiven = true;
-      if (typeof _bpAwardSmallKp === 'function') _bpAwardSmallKp(20, p.ac && p.ac.key);
-      call(W, '★ 수동 활주로 착륙 보너스! (+20 KP)', '#ffd24a');
-    }
+    tryAwardManualLandingBonus(W, p, 20, '수동 활주로 착륙 보너스');
     if (!tailStruck) msg(W, '전방 활주로 안전 접지 - 정지하면 1단계 보급(4초) 후 즉시 재이륙하거나 계속 정지해 부위별 수리를 받을 수 있습니다', 4.5);
     return true;
   }
@@ -3691,14 +3820,31 @@ function touchdown(W, p) {
   }
   const tailStruck = applyTailstrikeEngineDmg(W, p, pit);
   p.resupplyTimeMul = 1.0;
-  if (!p.usedAutoLand && !p.manualLandBonusGiven) {
-    p.manualLandBonusGiven = true;
-    if (typeof _bpAwardSmallKp === 'function') _bpAwardSmallKp(20, p.ac && p.ac.key);
-    call(W, '★ 수동 착륙 보너스! (+20 KP)', '#ffd24a');
-  }
+  tryAwardManualLandingBonus(W, p, 20, '수동 착륙 보너스');
   if (W.mission === 5 && W.phase === 'LANDING') { W.phase = 'CLEAR'; W.m5Branch = 'PTO_NUKE'; msg(W, '안전 접지 - MISSION 5 CLEAR', 10); }
   else if (W.mission !== 6 && !tailStruck) msg(W, '안전 접지 - 정지하면 1단계 보급(4초) 후 즉시 이륙하거나 계속 정지해 기체 수리를 진행합니다', 4.5);
   return true;
+}
+
+// 터치앤고 무한 KP 파밍 방지: 실제 비행 45초 이상 + 보너스 간 90초 쿨다운 + 출격당 최대 2회 상한 (SIM-07)
+function tryAwardManualLandingBonus(W, p, bonusKp, label) {
+  if (!p || p.usedAutoLand || p.manualLandBonusGiven) return 0;
+  if (W && (W.testNoEnemyFire || W.mpBotTestNoFire)) return 0;
+  const maxPerSortie = 2;
+  const count = p._landBonusCount || 0;
+  const nowT = (W && Number.isFinite(W.t)) ? W.t : 0;
+  const lastT = Number.isFinite(p._lastLandBonusT) ? p._lastLandBonusT : -9999;
+  const airTime = p._airTimeSinceLand || 0;
+  p.manualLandBonusGiven = true;
+  if (count >= maxPerSortie) return 0;
+  if (airTime < 45) return 0;
+  if (count > 0 && (nowT - lastT) < 90) return 0;
+  p._landBonusCount = count + 1;
+  p._lastLandBonusT = nowT;
+  p._airTimeSinceLand = 0;
+  const gained = (typeof _bpAwardSmallKp === 'function') ? _bpAwardSmallKp(bonusKp, p.ac && p.ac.key) : 0;
+  if (gained > 0) call(W, `★ ${label}! (+${gained} KP)`, '#ffd24a');
+  return gained;
 }
 
 function getAutoLandTarget(W, p) {
@@ -4433,3 +4579,171 @@ function toggleFcs(W) {
     msg(W, 'FCS OFF - G리밋 해제, 과G 시 구조 손상 주의!', 3);
   }
 }
+
+// ============================================================================
+// 통합 탄도 물리 엔진 (중력 + 고도별 대기밀도·마하 조파항력 기반 공력 감속 + 탄도 리드 솔버)
+// - 모든 기총탄(7.62~30mm), 대공포/CIWS, AC-130 40/105mm, 지상/해상 주포(40~406mm), 무유도 로켓, 레일건탄에 일괄 적용
+// - 펄스 레이저(PLSL) 등 광학/에너지 병기는 자동 제외
+// ============================================================================
+function ballisticMachCdMul(mach) {
+  if (mach < 0.85) return 0.78;
+  if (mach < 1.05) return 0.78 + ((mach - 0.85) / 0.20) * 0.54; // 천음속 조파항력 급상승 (0.78 -> 1.32)
+  if (mach < 2.0) return 1.32 - ((mach - 1.05) / 0.95) * 0.28;  // 저초음속 완만 감소 (1.32 -> 1.04)
+  return Math.max(0.82, 1.04 - (mach - 2.0) * 0.06);
+}
+
+function getBallisticDragCoeff(proj) {
+  if (!proj || proj.isPlsl || proj.isPulseLaser || proj.noDrag) return 0;
+  if (typeof proj.dragK === 'number' && Number.isFinite(proj.dragK)) return Math.max(0, proj.dragK);
+
+  // 구경(mm) 추론: 명시값 -> AC-130 포탄 -> CIWS -> 로켓 -> 기본 20mm
+  let cal = proj.caliberMm;
+  if (cal == null) {
+    if (proj.isAc130Shell === '105mm') cal = 105;
+    else if (proj.isAc130Shell === '40mm') cal = 40;
+    else if (proj.isCiws) cal = 20;
+    else if (proj.kind === 'rocket') cal = 122;
+    else cal = 20;
+  }
+
+  // 구경별 표준 탄도 항력 파라미터 kBase = 0.5 * Cd0 * A / m (m^2/kg)
+  let kBase;
+  if (cal <= 9) kBase = 0.00076;          // 7.62mm 소구경 기관총
+  else if (cal <= 15) kBase = 0.00044;    // 12.7mm / 14.5mm 중기관총
+  else if (cal <= 21) kBase = 0.00038;    // 20mm 발칸 / CIWS
+  else if (cal <= 26) kBase = 0.00031;    // 23mm GSh-23 / 25mm GAU-12·22
+  else if (cal <= 32) kBase = 0.00024;    // 27mm BK-27 / 30mm GAU-8·GSh-30
+  else if (cal <= 45) kBase = 0.00016;    // 40mm 보포스 / IFV 기관포
+  else if (cal <= 80) kBase = 0.000092;   // 76mm 오토매틱 / 양용포
+  else if (cal <= 110) kBase = 0.000064;  // 84mm 무반동포 / 105mm 곡사포
+  else if (cal <= 135) kBase = 0.000046;  // 120mm 전차포 / 127mm 함포
+  else if (cal <= 500) kBase = 0.000018;  // 406mm 전함 주포
+  else kBase = 0.000008;                  // 1200mm 스톤헨지 초고속 탄자
+
+  // 탄종별 공력 보정: 열화우라늄/APFSDS 관통자는 항력 감소, 핀 로켓·무반동포는 항력 증가
+  const ammoTag = proj.ammoId || proj.ammoMode;
+  if (proj.isDu || ammoTag === 'AP' || proj.roundCode === 'API-DU' || (proj.armorPen != null && proj.armorPen >= 1.25 && proj.kind === 'shell')) {
+    kBase *= 0.65;
+  }
+  if (proj.kind === 'rocket') kBase *= 1.85;
+  else if (ammoTag === 'RECOILLESS') kBase *= 1.45;
+  return kBase;
+}
+
+function stepBallisticVelocity(vel, pos, proj, dt, windVec) {
+  if (!vel || !pos || dt <= 0) return;
+  if (proj && (proj.isPlsl || proj.isPulseLaser)) return;
+
+  const alt = Math.max(0, pos[1] || 0);
+  const rho = (typeof dens === 'function') ? dens(alt) : 1.225;
+  const aSpd = (typeof soundSpd === 'function') ? soundSpd(alt) : 340;
+  const kBase = getBallisticDragCoeff(proj);
+
+  if (kBase > 0) {
+    const wx = (windVec && windVec[0]) || 0;
+    const wy = (windVec && windVec[1]) || 0;
+    const wz = (windVec && windVec[2]) || 0;
+    const rvx = vel[0] - wx;
+    const rvy = vel[1] - wy;
+    const rvz = vel[2] - wz;
+    const vAir = Math.hypot(rvx, rvy, rvz);
+    if (vAir > 1e-3) {
+      const mach = vAir / Math.max(240, aSpd);
+      const kEff = kBase * rho * ballisticMachCdMul(mach);
+      // 준암시적(semi-implicit) 감속 적분: 어떤 탄속·dt에서도 수치 발산/역전 없음
+      const keep = 1 / (1 + kEff * vAir * dt);
+      vel[0] = wx + rvx * keep;
+      vel[1] = wy + rvy * keep;
+      vel[2] = wz + rvz * keep;
+    }
+  }
+
+  if (!proj || !proj.noGravity) {
+    vel[1] -= G0 * dt;
+  }
+}
+
+// 중력 + 항력 + 풍속 + 발사체 이동속도를 모두 반영한 반복 사격법(Shooting Method) 탄도 리드 솔버
+function solveBallisticIntercept(shooterPos, shooterVel, targetPos, targetVel, muzzleSpd, projOpts, windVec) {
+  if (!shooterPos || !targetPos) return null;
+  const v0 = Math.max(60, muzzleSpd || 1000);
+  const sv = shooterVel || [0, 0, 0];
+  const tv = targetVel || [0, 0, 0];
+  const dist0 = V.dist(shooterPos, targetPos);
+  if (dist0 < 5) {
+    const d0 = V.norm(V.sub(targetPos, shooterPos));
+    return { dir: d0, aimPoint: targetPos.slice(), tof: 0.02, dropM: 0, impactSpd: v0, dist: dist0 };
+  }
+
+  const isEnergy = !!(projOpts && (projOpts.isPlsl || projOpts.isPulseLaser));
+  if (isEnergy) {
+    const rel = V.sub(targetPos, shooterPos);
+    let t = dist0 / v0;
+    let aim = rel;
+    for (let i = 0; i < 4; i++) {
+      aim = [rel[0] + tv[0] * t, rel[1] + tv[1] * t, rel[2] + tv[2] * t];
+      t = V.len(aim) / v0;
+    }
+    const dir = V.norm(aim);
+    return { dir, aimPoint: V.madd(shooterPos, dir, dist0), tof: t, dropM: 0, impactSpd: v0, dist: dist0 };
+  }
+
+  const rho0 = (typeof dens === 'function') ? dens(Math.max(0, shooterPos[1] || 0)) : 1.225;
+  const k0 = getBallisticDragCoeff(projOpts) * rho0;
+  let t = (k0 * dist0 > 0.005)
+    ? Math.min(24, (Math.exp(Math.min(3.2, k0 * dist0)) - 1) / Math.max(1e-6, k0 * v0))
+    : (dist0 / v0);
+  t = clamp(t, 0.02, 24);
+
+  let aimPos = [
+    targetPos[0] + (tv[0] - sv[0]) * t,
+    targetPos[1] + (tv[1] - sv[1]) * t + 0.5 * G0 * t * t,
+    targetPos[2] + (tv[2] - sv[2]) * t,
+  ];
+  let simSpd = v0;
+  let simDrop = 0.5 * G0 * t * t;
+
+  for (let iter = 0; iter < 5; iter++) {
+    const aimDir = V.norm(V.sub(aimPos, shooterPos));
+    const p = [shooterPos[0], shooterPos[1], shooterPos[2]];
+    const v = [sv[0] + aimDir[0] * v0, sv[1] + aimDir[1] * v0, sv[2] + aimDir[2] * v0];
+    const subN = clamp(Math.ceil(t * 10), 8, 28);
+    const h = t / subN;
+    for (let s = 0; s < subN; s++) {
+      const vx0 = v[0], vy0 = v[1], vz0 = v[2];
+      stepBallisticVelocity(v, p, projOpts, h, windVec);
+      p[0] += 0.5 * (vx0 + v[0]) * h;
+      p[1] += 0.5 * (vy0 + v[1]) * h;
+      p[2] += 0.5 * (vz0 + v[2]) * h;
+    }
+    simSpd = Math.hypot(v[0], v[1], v[2]);
+    const straightY = shooterPos[1] + (sv[1] + aimDir[1] * v0) * t;
+    simDrop = Math.max(0, straightY - p[1]);
+
+    const tgtFut = [targetPos[0] + tv[0] * t, targetPos[1] + tv[1] * t, targetPos[2] + tv[2] * t];
+    const err = [tgtFut[0] - p[0], tgtFut[1] - p[1], tgtFut[2] - p[2]];
+    const radErr = err[0] * aimDir[0] + err[1] * aimDir[1] + err[2] * aimDir[2];
+    const latX = err[0] - aimDir[0] * radErr;
+    const latY = err[1] - aimDir[1] * radErr;
+    const latZ = err[2] - aimDir[2] * radErr;
+    const aimDist = Math.max(10, V.dist(aimPos, shooterPos));
+    const simDist = Math.max(10, V.dist(p, shooterPos));
+    const latGain = clamp(aimDist / simDist, 0.7, 1.45);
+    const dtAdj = radErr / Math.max(85, simSpd);
+    t = clamp(t + dtAdj, 0.02, 26);
+    aimPos[0] += latX * latGain + (tv[0] - sv[0]) * dtAdj;
+    aimPos[1] += latY * latGain + (tv[1] - sv[1]) * dtAdj + G0 * t * dtAdj;
+    aimPos[2] += latZ * latGain + (tv[2] - sv[2]) * dtAdj;
+  }
+
+  const finalDir = V.norm(V.sub(aimPos, shooterPos));
+  return {
+    dir: finalDir,
+    aimPoint: V.madd(shooterPos, finalDir, dist0),
+    tof: t,
+    dropM: simDrop,
+    impactSpd: simSpd,
+    dist: dist0,
+  };
+}
+

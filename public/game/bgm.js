@@ -13,8 +13,7 @@ const BGM_DIFF_CONFIG = {
 function getBgmDifficultyTier(diffKey) {
   let k = diffKey;
   if (!k) {
-    if (typeof DIFF_KEY !== 'undefined' && DIFF_KEY) k = DIFF_KEY;
-    else if (typeof DIFF !== 'undefined' && DIFF && DIFF.key) k = DIFF.key;
+    if (typeof DIFF !== 'undefined' && DIFF && DIFF.key) k = DIFF.key;
     else if (typeof DIFF !== 'undefined' && DIFF && DIFF.name) k = DIFF.name;
     else k = 'normal';
   }

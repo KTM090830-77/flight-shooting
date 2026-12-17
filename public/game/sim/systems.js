@@ -33,6 +33,9 @@ function loadPersistedCheckpoint() {
     if (raw === _cpCacheRaw && _cpCacheParsed) return _cpCacheParsed;
     const parsed = JSON.parse(raw);
     if (!parsed || parsed.version !== CHECKPOINT_SCHEMA_VERSION || !parsed.snapshot || !parsed.bootMeta) return null;
+    const sp = parsed.snapshot.player;
+    if (!sp || typeof sp !== 'object' || !Array.isArray(sp.pos) || sp.pos.length !== 3 || !sp.pos.every(Number.isFinite)) return null;
+    if (sp.vel && (!Array.isArray(sp.vel) || sp.vel.length !== 3 || !sp.vel.every(Number.isFinite))) return null;
     _cpCacheRaw = raw;
     _cpCacheParsed = parsed;
     return parsed;
@@ -302,7 +305,7 @@ function saveCheckpoint(W, label, opts) {
     t: W.t, phase: W.phase, wave: W.wave, waveMax: W.waveMax, kills: W.kills,
     m2Reinf: W.m2Reinf || false,
     fleetAlert: W.fleetAlert || false, fleetReinfT: W.fleetReinfT || 0,
-    fleetInited: W.fleetInited || false, cvnSunkMsg: W.cvnSunkMsg || false,
+    fleetInited: W.fleetInited || false, cvnSunkMsg: W.cvnSunkMsg || false, firstEscortSunkMsg: W.firstEscortSunkMsg || false, cruiserSunkMsg: W.cruiserSunkMsg || false,
     airResupplyCd: W.airResupplyCd || 0,
     order: W.order,
     wingSel: W.wingSel || 0,
@@ -338,6 +341,7 @@ function saveCheckpoint(W, label, opts) {
     player: {
       pos: P.pos.slice(), vel: P.vel.slice(),
       f: P.f.slice(), r: P.r.slice(), u: P.u.slice(), w: P.w.slice(),
+      wd: (Array.isArray(P.wd) && P.wd.length >= 3) ? P.wd.slice(0, 3) : [0, 0, 0],
       hp: P.hp, thr: P.thr, fuel: P.fuel, gear: P.gear, fcs: P.fcs, brake: P.brake, onGround: P.onGround,
       loadoutIdx: P.loadoutIdx || 0,
       st: Object.assign({}, P.st),
@@ -381,7 +385,8 @@ function saveCheckpoint(W, label, opts) {
       tfrOn: !!P.tfrOn, flapMode: P.flapMode, activeFlap: P.activeFlap,
       mpbmRegenT: P.mpbmRegenT != null ? P.mpbmRegenT : -1,
       c105Mode: P.c105Mode || 'HE', c40Clip: P.c40Clip != null ? P.c40Clip : 5,
-      turret: P.turret ? JSON.parse(JSON.stringify(P.turret)) : null,
+      turret: P.turret ? JSON.parse(JSON.stringify(P.turret, (k, v) =>
+        (k === 'autoTgt' || k === 'assistTgt') ? null : (k === 'leadSolutions' ? [] : v))) : null,
     },
     bombers: (W.bombers || []).map(cloneEntitySnap),
     escorts: (W.escorts || []).map(cloneEntitySnap),
@@ -406,7 +411,7 @@ function saveCheckpoint(W, label, opts) {
   };
 
   if (persistent) {
-    const diffKey = typeof DIFF_KEY !== 'undefined' ? DIFF_KEY : 'normal';
+    const diffKey = (typeof DIFF !== 'undefined' && DIFF && DIFF.key) ? DIFF.key : 'normal';
     savePersistedCheckpoint({
       version: CHECKPOINT_SCHEMA_VERSION,
       savedAt: Date.now(),
@@ -453,7 +458,7 @@ function loadCheckpoint(W) {
   W.t = snap.t; W.phase = snap.phase; W.wave = snap.wave; W.waveMax = snap.waveMax; W.kills = snap.kills;
   W.m2Reinf = snap.m2Reinf;
   W.fleetAlert = snap.fleetAlert; W.fleetReinfT = snap.fleetReinfT;
-  W.fleetInited = snap.fleetInited; W.cvnSunkMsg = snap.cvnSunkMsg;
+  W.fleetInited = snap.fleetInited; W.cvnSunkMsg = snap.cvnSunkMsg; W.firstEscortSunkMsg = !!snap.firstEscortSunkMsg; W.cruiserSunkMsg = !!snap.cruiserSunkMsg;
   W.airResupplyCd = snap.airResupplyCd;
   W.order = snap.order;
   W.wingSel = snap.wingSel || 0;
@@ -502,6 +507,7 @@ function loadCheckpoint(W) {
   P.alive = true;
   P.pos = sp.pos.slice(); P.vel = sp.vel.slice();
   P.f = sp.f.slice(); P.r = sp.r.slice(); P.u = sp.u.slice(); P.w = sp.w.slice();
+  P.wd = (Array.isArray(sp.wd) && sp.wd.length >= 3 && sp.wd.every((v) => typeof v === 'number' && Number.isFinite(v))) ? sp.wd.slice(0, 3) : [0, 0, 0];
   P.hp = sp.hp; P.thr = sp.thr; P.fuel = sp.fuel; P.gear = sp.gear; P.fcs = sp.fcs; P.brake = sp.brake; P.onGround = sp.onGround;
   if (sp.loadoutIdx != null) P.loadoutIdx = sp.loadoutIdx;
   P.st = Object.assign({}, sp.st);
@@ -5670,12 +5676,10 @@ function completeCarrierWireTrap(W, p) {
   p.thr = 0;
   p.autoLand = false;
 
-  // 수동 착함 보너스 KP 지급 (자동착함 ACLS 미사용 시 #3 와이어 +35 KP, 기타 와이어 +25 KP)
-  if (!p.usedAutoLand && !p.manualLandBonusGiven) {
-    p.manualLandBonusGiven = true;
-    const bonusKp = wNum === 3 ? 35 : 25;
-    if (typeof _bpAwardSmallKp === 'function') _bpAwardSmallKp(bonusKp, p.ac && p.ac.key);
-    call(W, `★ 수동 항모 착함 보너스! (+${bonusKp} KP)`, '#ffd24a');
+  // 수동 착함 보너스 KP 지급 (자동착함 ACLS 미사용 시 #3 와이어 +35 KP, 기타 와이어 +25 KP / 터치앤고 파밍 방지 적용)
+  const bonusKp = wNum === 3 ? 35 : 25;
+  if (typeof tryAwardManualLandingBonus === 'function') {
+    tryAwardManualLandingBonus(W, p, bonusKp, '수동 항모 착함 보너스');
   }
 
   if (W.mission === 5.5) {

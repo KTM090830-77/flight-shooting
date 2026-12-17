@@ -653,7 +653,7 @@ function buildReplayWorldProxy(rec, tSec) {
       pos,
       vel,
       t: 1.0,
-      w: (typeof WEAPONS !== 'undefined' && WEAPONS[m0.type]) || { name: m0.type || 'AAM', burn: 6 },
+      w: (typeof WPN !== 'undefined' && WPN[m0.type]) || { name: m0.type || 'AAM', burn: 6 },
       trail: [V.madd(pos, V.norm(vel) || [0, 0, 1], -65), pos],
     };
   });

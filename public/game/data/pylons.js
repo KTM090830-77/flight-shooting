@@ -42,7 +42,7 @@ function pylonMissionBucket(mission) {
   const m = Number(mission || 1);
   if (m === 8) return 'sp2';
   if (m === 4.5 || m === 5.5) return 'm45';
-  if (m === 2 || m === 9) return 'naval';
+  if (m === 2 || m === 4 || m === 9) return 'naval';
   if (m === 3 || m === 6 || m === 7 || m === 10 || m === 12 || m === 13) return 'strike';
   return 'a2a';
 }
@@ -272,10 +272,10 @@ function getPylonOptMeta(ac, optId, qty) {
   }
   // 공대지 전술 미사일 / 냉전기 TV·유선유도탄 (Slot 6)
   const agmVarMap = {
-    walleye: { spec: typeof AGM_WALLEYE !== 'undefined' ? AGM_WALLEYE : { name: 'AGM-62 Walleye', lb: 1125 }, short: 'Walleye' },
-    agm12: { spec: typeof AGM_BULLPUP !== 'undefined' ? AGM_BULLPUP : { name: 'AGM-12B Bullpup', lb: 571 }, short: 'Bullpup' },
-    as30: { spec: typeof AGM_AS30 !== 'undefined' ? AGM_AS30 : { name: 'Nord AS-30', lb: 1146 }, short: 'AS-30' },
-    kh23: { spec: typeof AGM_KH23 !== 'undefined' ? AGM_KH23 : { name: 'Kh-23M', lb: 632 }, short: 'Kh-23M' },
+    walleye: { spec: typeof WALLEYE !== 'undefined' ? WALLEYE : { name: 'AGM-62 Walleye', lb: 1125 }, short: 'Walleye' },
+    agm12: { spec: typeof AGM12 !== 'undefined' ? AGM12 : { name: 'AGM-12B Bullpup', lb: 571 }, short: 'Bullpup' },
+    as30: { spec: typeof AS30 !== 'undefined' ? AS30 : { name: 'Nord AS-30', lb: 1146 }, short: 'AS-30' },
+    kh23: { spec: typeof KH23 !== 'undefined' ? KH23 : { name: 'Kh-23M', lb: 637 }, short: 'Kh-23M' },
     brimstone: { spec: typeof BRIMSTONE !== 'undefined' ? BRIMSTONE : { name: 'MBDA Brimstone', lb: 110 }, short: 'Brimstone' },
     kh25mr: { spec: typeof KH25MR !== 'undefined' ? KH25MR : { name: 'Kh-25MR', lb: 661 }, short: 'Kh-25MR' },
     cm400akg: { spec: typeof CM400AKG !== 'undefined' ? CM400AKG : { name: 'CM-400AKG', lb: 2006 }, short: 'CM-400AKG' },
@@ -309,9 +309,9 @@ function getPylonOptMeta(ac, optId, qty) {
   }
   // 대레이더 미사일 (현대형 + 냉전기 3세대 3종: 슈라이크·마텔·Kh-25MP)
   const armVarMap = {
-    agm45: { spec: typeof ARM_SHRIKE !== 'undefined' ? ARM_SHRIKE : { name: 'AGM-45 Shrike', lb: 390 }, short: 'Shrike' },
-    martel: { spec: typeof ARM_MARTEL !== 'undefined' ? ARM_MARTEL : { name: 'AS-37 Martel', lb: 1170 }, short: 'Martel' },
-    kh25mp: { spec: typeof ARM_KH25MP !== 'undefined' ? ARM_KH25MP : { name: 'Kh-25MP', lb: 705 }, short: 'Kh-25MP' },
+    agm45: { spec: typeof AGM45 !== 'undefined' ? AGM45 : { name: 'AGM-45 Shrike', lb: 390 }, short: 'Shrike' },
+    martel: { spec: typeof AS37_MARTEL !== 'undefined' ? AS37_MARTEL : { name: 'AS.37 Martel', lb: 1168 }, short: 'Martel' },
+    kh25mp: { spec: typeof KH25MP !== 'undefined' ? KH25MP : { name: 'Kh-25MP', lb: 705 }, short: 'Kh-25MP' },
   };
   if (armVarMap[optId]) {
     const v = armVarMap[optId];

@@ -496,7 +496,7 @@ function bpLoad() {
           if (ps && typeof ps === 'object') {
             base.seasons[sid] = {
               unlocked: !!ps.unlocked,
-              xp: Math.max(0, Math.floor(Number(ps.xp) || 0)),
+              xp: Math.min(100000, Math.max(0, Math.floor(Number(ps.xp) || 0))),
               claimedTiers: (ps.claimedTiers && typeof ps.claimedTiers === 'object') ? ps.claimedTiers : {},
               t30TicketGranted: !!ps.t30TicketGranted,
             };
@@ -506,7 +506,7 @@ function bpLoad() {
           ? parsed.activeSeasonId
           : (BP_SEASON_ORDER.find((id) => base.seasons[id].unlocked) || null);
       } else {
-        const oldXp = Math.max(0, Math.floor(Number(parsed.xp) || 0));
+        const oldXp = Math.min(100000, Math.max(0, Math.floor(Number(parsed.xp) || 0)));
         if (oldXp > 0 || (parsed.claimedTiers && Object.keys(parsed.claimedTiers).length > 0)) {
           base.seasons.s1_sky_dominion = {
             unlocked: true,
@@ -664,13 +664,21 @@ function bpEquipTitle(titleId) {
 function _bpAwardSmallKp(amount, activeAcKey) {
   const amt = Math.max(0, Math.round(Number(amount) || 0));
   if (!amt || typeof TECH_TREE_STATE === 'undefined') return 0;
+  if (!TECH_TREE_STATE.kp) TECH_TREE_STATE.kp = {};
+  if (!TECH_TREE_STATE.totalKpEarned) TECH_TREE_STATE.totalKpEarned = {};
   let nation = 'usa';
   if (typeof getAircraftNation === 'function' && activeAcKey) {
     const n = getAircraftNation(activeAcKey);
-    if (n && n !== 'boss') nation = n;
+    if (n && n !== 'boss' && TECH_TREE_STATE.kp[n] != null) {
+      nation = n;
+    } else if (TECH_TREE_STATE.bossKpTarget && TECH_TREE_STATE.kp[TECH_TREE_STATE.bossKpTarget] != null) {
+      nation = TECH_TREE_STATE.bossKpTarget;
+    } else if (n && n !== 'boss') {
+      nation = n;
+    }
   }
-  if (!TECH_TREE_STATE.nationKp) TECH_TREE_STATE.nationKp = {};
-  TECH_TREE_STATE.nationKp[nation] = (TECH_TREE_STATE.nationKp[nation] || 0) + amt;
+  TECH_TREE_STATE.kp[nation] = (TECH_TREE_STATE.kp[nation] || 0) + amt;
+  TECH_TREE_STATE.totalKpEarned[nation] = (TECH_TREE_STATE.totalKpEarned[nation] || 0) + amt;
   if (typeof saveTechTree === 'function') saveTechTree();
   return amt;
 }
@@ -683,17 +691,11 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
     (roomSnapshot && roomSnapshot.rules && roomSnapshot.rules.testNoEnemyFire) ||
     (typeof window !== 'undefined' && window.W && (window.W.testNoEnemyFire || window.W.mpBotTestNoFire))
   );
-  // 아직 어떤 시즌도 안 연 신규 유저가 매치를 끝냈다면 기본 티켓으로 S1 자동 활성화(유저가 나중에 S2부터 열었으면 S2 유지)
-  if (!BP_SEASON_ORDER.some((id) => bpIsSeasonUnlocked(id)) && bpGetTickets() > 0) {
-    bpUnlockSeasonWithTicket('s1_sky_dominion');
-  }
-  const activeSeason = bpGetActiveSeason();
-  const ss = bpGetSeasonState(activeSeason.id);
-
   if (isTestNoFire) {
+    const previewSeason = bpGetActiveSeason();
     return {
       skippedTestMode: true,
-      seasonName: activeSeason.shortName,
+      seasonName: previewSeason.shortName,
       humanCount: 1,
       mul: 0,
       mulLabel: '테스트 모드 (적립 불가)',
@@ -703,17 +705,23 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
       challengeBonusXp: 0,
       totalGainXp: 0,
       completedChallenges: [],
-      prevTier: bpGetSeasonTier(activeSeason.id),
-      newTier: bpGetSeasonTier(activeSeason.id),
+      prevTier: bpGetSeasonTier(previewSeason.id),
+      newTier: bpGetSeasonTier(previewSeason.id),
       tierUps: 0,
       newlyUnlocked: [],
       ticketEarned: false,
       totalKpGained: 0,
       won: false,
       isMvp: false,
-      progress: bpGetSeasonProgress(activeSeason.id),
+      progress: bpGetSeasonProgress(previewSeason.id),
     };
   }
+  // 아직 어떤 시즌도 안 연 신규 유저가 실전 매치를 끝냈다면 기본 티켓으로 S1 자동 활성화(유저가 나중에 S2부터 열었으면 S2 유지)
+  if (!BP_SEASON_ORDER.some((id) => bpIsSeasonUnlocked(id)) && bpGetTickets() > 0) {
+    bpUnlockSeasonWithTicket('s1_sky_dominion');
+  }
+  const activeSeason = bpGetActiveSeason();
+  const ss = bpGetSeasonState(activeSeason.id);
   const matchKey = `${matchOverMsg.roomId || 'r'}_${(matchOverMsg.match && matchOverMsg.match.startedAt) || ''}_${matchOverMsg.winReason || ''}_${matchOverMsg.scoreboard.map(r => r.score).join(',')}`;
   if (BP_STATE.processedMatchIds.includes(matchKey)) return null;
 
@@ -767,7 +775,7 @@ function bpRecordMatchResult(matchOverMsg, myPlayerId, roomSnapshot) {
 
   const prevTier = bpGetSeasonTier(activeSeason.id);
   const totalGainXp = matchXp + challengeBonusXp;
-  ss.xp = Math.min(activeSeason.maxTier * activeSeason.xpPerTier + 999999, (ss.xp || 0) + totalGainXp);
+  ss.xp = Math.min(100000, Math.max(0, Math.floor((ss.xp || 0) + totalGainXp)));
   const newTier = bpGetSeasonTier(activeSeason.id);
 
   let totalKpGained = 0;
@@ -1141,10 +1149,10 @@ bpLoad();
     AIRCRAFT_WING_TYPE.adf01 = 'FORWARD_SWEPT';
   }
   if (typeof AIRCRAFT_DATALINK !== 'undefined') {
-    AIRCRAFT_DATALINK.f15smtd = { family: 'LINK16', name: 'Link 16 / S/MTD IFPC', tx: true, rx: true, rangeKm: 180 };
-    AIRCRAFT_DATALINK.xfa27 = { family: 'MADL', name: 'SCARFACE Tactical Net', tx: true, rx: true, rangeKm: 240 };
-    AIRCRAFT_DATALINK.f16xl = { family: 'LINK16', name: 'Link 16 / XL Strike Net', tx: true, rx: true, rangeKm: 180 };
-    AIRCRAFT_DATALINK.adf01 = { family: 'MADL', name: 'COFFIN Optical Datalink', tx: true, rx: true, rangeKm: 260 };
+    if (!AIRCRAFT_DATALINK.f15smtd) AIRCRAFT_DATALINK.f15smtd = 'LINK16';
+    if (!AIRCRAFT_DATALINK.xfa27) AIRCRAFT_DATALINK.xfa27 = 'OMNI';
+    if (!AIRCRAFT_DATALINK.f16xl) AIRCRAFT_DATALINK.f16xl = 'LINK16';
+    if (!AIRCRAFT_DATALINK.adf01) AIRCRAFT_DATALINK.adf01 = 'OMNI';
   }
   if (typeof AIRCRAFT_RWR !== 'undefined') {
     AIRCRAFT_RWR.f15smtd = AIRCRAFT_RWR.f15ex || AIRCRAFT_RWR.f15;
@@ -1230,41 +1238,46 @@ bpLoad();
       { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'darkfire', aim7: 0, hasTls: true },
     ];
   }
-  if (typeof GUN_MUZZLE_MOUNTS !== 'undefined') {
-    GUN_MUZZLE_MOUNTS.f15smtd = { xOff: 1.05, yOff: 0.14 };
-    GUN_MUZZLE_MOUNTS.xfa27 = { xOff: 0.82, yOff: 0.10 };
-    GUN_MUZZLE_MOUNTS.f16xl = { xOff: -0.78, yOff: 0.22 };
-    GUN_MUZZLE_MOUNTS.adf01 = { xOff: 0.90, yOff: 0.08 };
+  if (typeof AC_GUN_MOUNT_OVERRIDE !== 'undefined') {
+    AC_GUN_MOUNT_OVERRIDE.f15smtd = { xOff: 1.05, yOff: 0.14 };
+    AC_GUN_MOUNT_OVERRIDE.xfa27 = { xOff: 0.82, yOff: 0.10 };
+    AC_GUN_MOUNT_OVERRIDE.f16xl = { xOff: -0.78, yOff: 0.22 };
+    AC_GUN_MOUNT_OVERRIDE.adf01 = { xOff: 0.90, yOff: 0.08 };
   }
-  if (typeof WEAPON_MOUNT_PROFILES !== 'undefined') {
-    WEAPON_MOUNT_PROFILES.f15smtd = WEAPON_MOUNT_PROFILES.f15ex || WEAPON_MOUNT_PROFILES.f15;
-    WEAPON_MOUNT_PROFILES.xfa27 = WEAPON_MOUNT_PROFILES.x02s || WEAPON_MOUNT_PROFILES.f22;
-    WEAPON_MOUNT_PROFILES.f16xl = WEAPON_MOUNT_PROFILES.f16v || WEAPON_MOUNT_PROFILES.f16;
-    WEAPON_MOUNT_PROFILES.adf01 = WEAPON_MOUNT_PROFILES.adfx02 || WEAPON_MOUNT_PROFILES.x02s;
+  if (typeof AC_WEAPON_MOUNT_PROFILE !== 'undefined') {
+    AC_WEAPON_MOUNT_PROFILE.f15smtd = AC_WEAPON_MOUNT_PROFILE.f15ex || AC_WEAPON_MOUNT_PROFILE.f15;
+    AC_WEAPON_MOUNT_PROFILE.xfa27 = AC_WEAPON_MOUNT_PROFILE.x02s || AC_WEAPON_MOUNT_PROFILE.f22;
+    AC_WEAPON_MOUNT_PROFILE.f16xl = AC_WEAPON_MOUNT_PROFILE.f16v || AC_WEAPON_MOUNT_PROFILE.f16;
+    AC_WEAPON_MOUNT_PROFILE.adf01 = AC_WEAPON_MOUNT_PROFILE.adfx02 || AC_WEAPON_MOUNT_PROFILE.x02s;
+  }
+  if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc)) {
+    for (const kInt of ['xfa27', 'adf01']) {
+      if (!STORES.internalAc.includes(kInt)) STORES.internalAc.push(kInt);
+    }
   }
   if (typeof AC_FLAVOR !== 'undefined') {
-    AC_FLAVOR.f15smtd = [
+    if (!AC_FLAVOR.f15smtd) AC_FLAVOR.f15smtd = [
       '단거리 이착륙(STOL)과 초고기동 실증을 위해 F-15B 동체에 대형 전방 카나드와 2차원 추력편향 노즐을 결합한 기술 실증 전투기.',
       '디지털 비행·추진 통합 제어 체계가 전방 카나드와 추력편향 노즐을 실시간으로 협조시켜 저속 고받음각 영역에서도 기수를 예리하게 제어한다.',
       '노즐의 역추력 제동 기능으로 짧은 활주로에서도 단거리 착륙이 가능하며, 강력한 쌍발 추중비를 바탕으로 근접 선회전에서 압도적인 에너지 회복력을 발휘한다.',
       '후기 개량 시험을 통해 다축 추력편향과 능동 비행 제어 기술까지 입증하며 차세대 초고기동 전투기 설계의 토대를 마련했다.',
       '개발 목적을 그대로 담아 「S/MTD(단거리 이착륙 및 조종기술 시험기)」라는 애칭으로 불린다.',
     ];
-    AC_FLAVOR.xfa27 = [
+    if (!AC_FLAVOR.xfa27) AC_FLAVOR.xfa27 = [
       '스카페이스 편대의 결전 운용을 목표로 가변후퇴익과 전방 카나드, 저피탐 차인 동체를 결합해 극비리에 개발한 6세대 함재 슈퍼플레인.',
       '고속 침투 시에는 가변 주익을 날렵하게 후퇴시켜 공기저항을 줄이고, 근접 선회전에서는 주익을 전방으로 펼쳐 경이로운 선회율과 저속 기동성을 발휘한다.',
       '동체 내부 무장창에 통합된 4연장 고속 발사 미사일 체계와 다표적 동시 교전 레이더가 공중 우세와 함대 타격을 모두 단숨에 제압한다.',
       '전방향 추력편향 노즐과 초고강도 복합재 기골이 맞물려 극한의 고기동과 항공모함 이착함 작전을 동시에 소화한다.',
       '전설적인 편대의 문장과 불사조의 상징을 이어받아 「스카페이스(상처 난 불사조)」라는 애칭으로 불린다.',
     ];
-    AC_FLAVOR.f16xl = [
+    if (!AC_FLAVOR.f16xl) AC_FLAVOR.f16xl = [
       '기존 F-16의 동체를 연장하고 주익 면적이 두 배에 달하는 크랭크드-애로우(이중 후퇴) 델타익을 결합해 개발한 미 공군 차기 전술폭격 실증기.',
       '거대한 복합재 델타익 내부에 기존 F-16 대비 82% 증가한 대용량 연료를 수용해, 외부 연료탱크 없이도 장거리 고속 침투와 막대한 폭장 운반을 동시에 실현한다.',
       '동체 하부에 반매립되는 공대공 미사일 4발과 주익 하부 다중 저저항 파일런에 정밀유도폭탄과 순항미사일을 촘촘히 탑재해 다목적 타격 능력을 극대화했다.',
       'F-15E 스트라이크 이글과의 경합 끝에 양산은 무산되었으나, 이후 NASA 초음속 층류 제어 시험기로 활약하며 고속 델타익 공력 설계의 이정표를 남겼다.',
       '이중 후퇴 화살 날개의 독창적인 실루엣에서 따온 「크랭크드-애로우(화살익 팔콘)」라는 애칭으로 불린다.',
     ];
-    AC_FLAVOR.adf01 = [
+    if (!AC_FLAVOR.adf01) AC_FLAVOR.adf01 = [
       '그룬더 인더스트리가 차세대 유·무인 통합 전투 개념을 극대화해 외부 캐노피를 완전히 폐지하고 전진익과 COFFIN 체계를 결합한 6세대 실험 슈퍼플레인.',
       '장갑화된 밀폐 조종석과 기체 전면에 분산된 360도 광학·열영상 센서 어레이가 사각지대 없는 시야와 극한 전자전 환경에서의 압도적 상황 인식 능력을 제공한다.',
       '개폐식 기수 특수 무장창에 고출력 전술 레이저 시스템(TLS) 또는 광역 기화폭탄(FAEB)을 임무에 맞춰 탑재할 수 있으며, 내부 무장창의 다표적 유도 무장이 전장을 단숨에 제압한다.',
@@ -1285,14 +1298,15 @@ bpLoad();
     'a10', 'su25', 'su25sm3', 'a4m', 'harrier_gr3', 'harrier_na', 'yak38m', 'su17m4', 'f22',
   ]);
   if (typeof RADAR_PROFILE !== 'undefined') {
-    if (!RADAR_PROFILE.b2a) RADAR_PROFILE.b2a = { gen: 'AESA', radar: 'AN/APQ-181 AESA (A2G/GMTI)', detRangeM: 185000, lockRangeM: 140000, fovDeg: 70, lookDownMul: 1.0, stealthDetMul: 1.0, lpi: true, a2gOnly: true, gmti: true, gmtiRangeM: 160000 };
+    if (!RADAR_PROFILE.b2a) RADAR_PROFILE.b2a = { gen: 'AESA', radar: 'AN/APQ-181 AESA (A2G/GMTI)', detRangeM: 185000, lockRangeM: 140000, fovDeg: 70, lookDownMul: 1.0, stealthDetMul: 1.0, lpi: true, a2gOnly: true, gmti: true, gmtiRangeM: 160000, notchGateMs: 12, notchBlockT: 1.3 };
     if (!RADAR_PROFILE.f35a_rok && RADAR_PROFILE.f35a) RADAR_PROFILE.f35a_rok = Object.assign({}, RADAR_PROFILE.f35a);
-    if (!RADAR_PROFILE.j15dt) RADAR_PROFILE.j15dt = { gen: 'AESA', radar: 'KLJ-7A / Type 1475 AESA', detRangeM: 205000, lockRangeM: 165000, fovDeg: 75, lookDownMul: 0.96, stealthDetMul: 1.25, lpi: true, gmti: true, gmtiRangeM: 135000 };
-    if (!RADAR_PROFILE.f15smtd) RADAR_PROFILE.f15smtd = { gen: 'MECH', radar: 'AN/APG-70', detRangeM: 155000, lockRangeM: 120000, fovDeg: 60, lookDownMul: 0.88, stealthDetMul: 0.92, lpi: false, gmti: true, gmtiRangeM: 95000 };
-    if (!RADAR_PROFILE.f16xl) RADAR_PROFILE.f16xl = { gen: 'MECH', radar: 'AN/APG-66/68', detRangeM: 115000, lockRangeM: 88000, fovDeg: 60, lookDownMul: 0.86, stealthDetMul: 0.90, lpi: false, gmti: true, gmtiRangeM: 80000 };
-    if (!RADAR_PROFILE.adf01) RADAR_PROFILE.adf01 = { gen: 'AESA', radar: 'COFFIN Omni-AESA', detRangeM: 225000, lockRangeM: 180000, fovDeg: 84, lookDownMul: 1.0, stealthDetMul: 1.55, lpi: true, gmti: true, gmtiRangeM: 160000 };
-    if (!RADAR_PROFILE.ac130) RADAR_PROFILE.ac130 = { gen: 'MECH', radar: 'AN/APQ-180 SAR/GMTI', detRangeM: 85000, lockRangeM: 65000, fovDeg: 65, lookDownMul: 0.92, stealthDetMul: 0.90, lpi: false, a2gOnly: true, gmti: true, gmtiRangeM: 75000 };
-    if (!RADAR_PROFILE.bm335) RADAR_PROFILE.bm335 = { gen: 'AESA', radar: 'ESF Wide-Area SAR/GMTI', detRangeM: 180000, lockRangeM: 140000, fovDeg: 75, lookDownMul: 1.0, stealthDetMul: 1.0, lpi: true, a2gOnly: true, gmti: true, gmtiRangeM: 165000 };
+    if (!RADAR_PROFILE.j15dt) RADAR_PROFILE.j15dt = { gen: 'AESA', radar: 'KLJ-7A / Type 1475 AESA', detRangeM: 205000, lockRangeM: 165000, fovDeg: 75, lookDownMul: 0.96, stealthDetMul: 1.25, lpi: true, gmti: true, gmtiRangeM: 135000, notchGateMs: 12, notchBlockT: 1.3 };
+    if (!RADAR_PROFILE.f15smtd) RADAR_PROFILE.f15smtd = { gen: 'MECH', radar: 'AN/APG-70', detRangeM: 155000, lockRangeM: 120000, fovDeg: 60, lookDownMul: 0.88, stealthDetMul: 0.92, lpi: false, gmti: true, gmtiRangeM: 95000, notchGateMs: 22, notchBlockT: 1.8 };
+    if (!RADAR_PROFILE.f16xl) RADAR_PROFILE.f16xl = { gen: 'MECH', radar: 'AN/APG-66/68', detRangeM: 115000, lockRangeM: 88000, fovDeg: 60, lookDownMul: 0.86, stealthDetMul: 0.90, lpi: false, gmti: true, gmtiRangeM: 80000, notchGateMs: 24, notchBlockT: 1.9 };
+    if (!RADAR_PROFILE.xfa27) RADAR_PROFILE.xfa27 = { gen: 'AESA', radar: 'XFA-27 Multi-Target AESA', detRangeM: 220000, lockRangeM: 175000, fovDeg: 82, lookDownMul: 1.0, stealthDetMul: 1.50, lpi: true, gmti: true, gmtiRangeM: 155000, notchGateMs: 9, notchBlockT: 1.0 };
+    if (!RADAR_PROFILE.adf01) RADAR_PROFILE.adf01 = { gen: 'AESA', radar: 'COFFIN Omni-AESA', detRangeM: 225000, lockRangeM: 180000, fovDeg: 84, lookDownMul: 1.0, stealthDetMul: 1.55, lpi: true, gmti: true, gmtiRangeM: 160000, notchGateMs: 9, notchBlockT: 1.0 };
+    if (!RADAR_PROFILE.ac130) RADAR_PROFILE.ac130 = { gen: 'MECH', radar: 'AN/APQ-180 SAR/GMTI', detRangeM: 85000, lockRangeM: 65000, fovDeg: 65, lookDownMul: 0.92, stealthDetMul: 0.90, lpi: false, a2gOnly: true, gmti: true, gmtiRangeM: 75000, notchGateMs: 36, notchBlockT: 2.4 };
+    if (!RADAR_PROFILE.bm335) RADAR_PROFILE.bm335 = { gen: 'AESA', radar: 'ESF Wide-Area SAR/GMTI', detRangeM: 180000, lockRangeM: 140000, fovDeg: 75, lookDownMul: 1.0, stealthDetMul: 1.0, lpi: true, a2gOnly: true, gmti: true, gmtiRangeM: 165000, notchGateMs: 14, notchBlockT: 1.4 };
   }
   if (typeof AIRCRAFT !== 'undefined') {
     const ficSet = (typeof FICTIONAL_AIRCRAFT_KEYS !== 'undefined') ? FICTIONAL_AIRCRAFT_KEYS : new Set();

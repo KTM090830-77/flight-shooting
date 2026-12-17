@@ -4408,6 +4408,11 @@ function stepStonehengeShells(W, dt) {
     if (!s.alive) continue;
     s.t += dt;
     const p0 = s.pos.slice();
+    if (typeof stepBallisticVelocity === 'function') {
+      stepBallisticVelocity(s.vel, s.pos, { caliberMm: 1200, armorPen: 1.5 }, dt, W && W.env && W.env.windVec);
+    } else {
+      s.vel[1] -= G0 * dt;
+    }
     s.pos = V.madd(s.pos, s.vel, dt);
 
     // 매 0.08초마다 탄자 주변 공기 파동(Sonic Shockwave Ring) 생성
@@ -6084,7 +6089,11 @@ function calcRocketCcip(W, P) {
       const dir = V.mul(vel, 1 / spd);
       vel = V.mul(dir, Math.min(spec.speed, spd + (spec.accel || 250) * stepDt));
     }
-    vel[1] -= G0 * stepDt;
+    if (typeof stepBallisticVelocity === 'function') {
+      stepBallisticVelocity(vel, pos, { kind: 'rocket', caliberMm: spec.caliberMm || 70 }, stepDt, W && W.env && W.env.windVec);
+    } else {
+      vel[1] -= G0 * stepDt;
+    }
     const nxt = V.madd(pos, vel, stepDt);
     const gh = terrainH(nxt[0], nxt[2]);
     if (nxt[1] <= gh) {
@@ -6209,7 +6218,11 @@ function stepRockets(W, dt) {
       const dir = V.mul(r.vel, 1 / spd);
       r.vel = V.mul(dir, Math.min(S.speed, spd + (S.accel || 250) * dt));
     }
-    r.vel[1] -= G0 * dt;
+    if (typeof stepBallisticVelocity === 'function') {
+      stepBallisticVelocity(r.vel, r.pos, { kind: 'rocket', caliberMm: S.caliberMm || 70 }, dt, W && W.env && W.env.windVec);
+    } else {
+      r.vel[1] -= G0 * dt;
+    }
     r.pos = V.madd(r.pos, r.vel, dt);
     if (r.trail.length < 18) r.trail.push(r.pos.slice());
     else { r.trail.shift(); r.trail.push(r.pos.slice()); }

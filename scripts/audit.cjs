@@ -898,6 +898,611 @@ try {
         throw new Error('APC dismount must deploy both MANPADS and AT squads');
       }
       stepSurfaceInfantrySquads(sw, 0.1);
+      // Unified Gravity + Aerodynamic Drag Ballistics Verification (all kinetic rounds, shells & rockets)
+      const k762 = getBallisticDragCoeff({ caliberMm: 7.62 });
+      const k20 = getBallisticDragCoeff({ caliberMm: 20 });
+      const k30 = getBallisticDragCoeff({ caliberMm: 30 });
+      const k76 = getBallisticDragCoeff({ caliberMm: 76 });
+      const k120He = getBallisticDragCoeff({ caliberMm: 120, ammoMode: 'HE' });
+      const k120Ap = getBallisticDragCoeff({ caliberMm: 120, ammoMode: 'AP' });
+      const k406 = getBallisticDragCoeff({ caliberMm: 406 });
+      const kPlsl = getBallisticDragCoeff({ caliberMm: 20, isPlsl: true });
+      if (!(k762 > k20 && k20 > k30 && k30 > k76 && k76 > k120He && k120He > k120Ap && k120He > k406 && k406 > 0 && kPlsl === 0)) {
+        throw new Error('Ballistic drag coefficient ordering invalid: ' + JSON.stringify({ k762, k20, k30, k76, k120He, k120Ap, k406, kPlsl }));
+      }
+      // Sea-level vs High-altitude 20mm bullet drag & gravity drop
+      const bw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      bw.env = { windVec: [0, 0, 0] };
+      const bSea = { pos: [0, 800, 0], prev: [0, 800, 0], vel: [0, 0, 1050], caliberMm: 20, t: 0, maxT: 5, alive: true, fromP: true, side: 1, owner: bw.player };
+      const bHi = { pos: [0, 10000, 0], prev: [0, 10000, 0], vel: [0, 0, 1050], caliberMm: 20, t: 0, maxT: 5, alive: true, fromP: true, side: 1, owner: bw.player };
+      const bPlsl = { pos: [0, 800, 0], prev: [0, 800, 0], vel: [0, 0, 2600], caliberMm: 20, isPlsl: true, t: 0, maxT: 5, alive: true, fromP: true, side: 1, owner: bw.player };
+      bw.bullets = [bSea, bHi, bPlsl];
+      for (let step = 0; step < 60; step++) {
+        stepBullet(bw, bSea, 1 / 60);
+        stepBullet(bw, bHi, 1 / 60);
+        stepBullet(bw, bPlsl, 1 / 60);
+      }
+      const spdSea = V.len(bSea.vel);
+      const spdHi = V.len(bHi.vel);
+      if (!(spdSea < 900 && spdSea > 350 && bSea.vel[1] < -8.0 && bSea.pos[1] < 796)) {
+        throw new Error('20mm sea-level bullet must decelerate under drag and curve under gravity: spd=' + spdSea.toFixed(1) + ', vy=' + bSea.vel[1].toFixed(2) + ', y=' + bSea.pos[1].toFixed(2));
+      }
+      if (!(spdHi > spdSea + 60)) {
+        throw new Error('High-altitude thinner air must retain higher velocity: sea=' + spdSea.toFixed(1) + ', hi=' + spdHi.toFixed(1));
+      }
+      if (Math.abs(bPlsl.vel[2] - 2600) > 1e-3 || Math.abs(bPlsl.vel[1]) > 1e-3) {
+        throw new Error('Pulse laser (PLSL) must remain exempt from gravity and aerodynamic drag');
+      }
+      // Ballistic fire-control lead solver convergence check (20mm aircraft gun & 76mm SPAAG)
+      const checkBallisticLead = (label, shooterPos, shooterVel, targetPos, targetVel, muzzleSpd, opts) => {
+        const sol = solveBallisticIntercept(shooterPos, shooterVel, targetPos, targetVel, muzzleSpd, opts, [0, 0, 0]);
+        if (!sol || !sol.dir || !(sol.tof > 0.1)) throw new Error(label + ' solver returned null');
+        const p = shooterPos.slice();
+        const v = V.add(shooterVel, V.mul(sol.dir, muzzleSpd));
+        let minErr = 1e9;
+        const nSteps = Math.ceil((sol.tof + 0.15) * 60);
+        for (let k = 0; k < nSteps; k++) {
+          const t = (k + 1) / 60;
+          stepBallisticVelocity(v, p, opts, 1 / 60, [0, 0, 0]);
+          p[0] += v[0] / 60; p[1] += v[1] / 60; p[2] += v[2] / 60;
+          const tp = V.add(targetPos, V.mul(targetVel, t));
+          const err = V.dist(p, tp);
+          if (err < minErr) minErr = err;
+        }
+        if (!(minErr < 12.0)) {
+          throw new Error(label + ' ballistic lead miss too large: ' + minErr.toFixed(2) + 'm (tof=' + sol.tof.toFixed(2) + 's)');
+        }
+      };
+      checkBallisticLead('20mm Air Gun', [0, 2000, 0], [0, 0, 220], [350, 2120, 1400], [-140, 20, 160], 1050, { caliberMm: 20 });
+      checkBallisticLead('76mm SPAAG', [0, 15, 0], [0, 0, 0], [1100, 900, 2400], [-180, -15, -90], 1180, { caliberMm: 76, ammoMode: 'AA' });
+      // Surface shell (120mm) and unguided MLRS HE rocket post-burnout drag + gravity check
+      const sw2 = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 5, air: false });
+      sw2.env = { windVec: [0, 0, 0] };
+      sw2.surfaceProjectiles = [
+        { pos: [0, 50, 0], prev: [0, 50, 0], vel: [0, 40, 1650], side: 1, team: 'BLUE', owner: sw2.player, kind: 'shell', ammoMode: 'HE', caliberMm: 120, dmg: 140, splash: 10, t: 0, maxT: 8, alive: true },
+        { pos: [0, 50, 0], prev: [0, 50, 0], vel: [0, 120, 240], side: 1, team: 'BLUE', owner: sw2.player, kind: 'rocket', ammoMode: 'HE', caliberMm: 227, speedMax: 780, burnT: 1.0, thrustAccel: 420, dmg: 120, splash: 22, t: 0, maxT: 14, alive: true },
+      ];
+      let rockBurnoutSpd = 0, rockBurnoutVy = 0;
+      for (let step = 0; step < 120; step++) {
+        stepSurfaceProjectiles(sw2, 1 / 60);
+        if (step === 59 && sw2.surfaceProjectiles[1]) {
+          rockBurnoutSpd = V.len(sw2.surfaceProjectiles[1].vel);
+          rockBurnoutVy = sw2.surfaceProjectiles[1].vel[1];
+        }
+      }
+      const sShell = sw2.surfaceProjectiles[0];
+      const sRock = sw2.surfaceProjectiles[1];
+      if (!sShell || !(V.len(sShell.vel) < 1600 && sShell.vel[1] < 24)) {
+        throw new Error('120mm surface shell must lose speed to drag and drop under gravity');
+      }
+      if (!sRock || !(rockBurnoutSpd > 500 && V.len(sRock.vel) < rockBurnoutSpd - 15 && sRock.vel[1] < rockBurnoutVy - 8)) {
+        throw new Error('MLRS unguided rocket must boost then bleed speed and arc under gravity: burnout=' + rockBurnoutSpd.toFixed(1) + ', final=' + (sRock ? V.len(sRock.vel).toFixed(1) : 'gone'));
+      }
+    });
+
+    // 4f-2) Authoring Guide Invariants: swing-wing finite fields, radian AoA ranges, techtree prereqs, string AIRCRAFT_DATALINK, AC_GUN_MUZZLES, 2D-TVC gYaw === 0
+    for (const k of acKeys) {
+      const a = AIRCRAFT[k];
+      if (a.aStall != null && !(Number.isFinite(a.aStall) && a.aStall > 0 && a.aStall <= 1.25)) {
+        dataErrs.push('AIRCRAFT.' + k + '.aStall out of radian range (possible degrees): ' + a.aStall);
+      }
+      if (a.maxAoA != null && !(Number.isFinite(a.maxAoA) && a.maxAoA > 0 && a.maxAoA <= 1.65)) {
+        dataErrs.push('AIRCRAFT.' + k + '.maxAoA out of radian range (possible degrees): ' + a.maxAoA);
+      }
+      if (a.fcsAoA != null && !(Number.isFinite(a.fcsAoA) && a.fcsAoA > 0 && a.fcsAoA <= 1.50)) {
+        dataErrs.push('AIRCRAFT.' + k + '.fcsAoA out of radian range (possible degrees): ' + a.fcsAoA);
+      }
+      if (!Number.isFinite(a.gearH) || a.gearH <= 0) {
+        dataErrs.push('AIRCRAFT.' + k + '.gearH missing or non-positive: ' + a.gearH);
+      }
+      if (a.swing) {
+        const sw = a.swing;
+        const reqNum = ['min', 'max', 'rate', 'cd0Max', 'clAMax', 'aStallMax', 'clMaxMax', 'maxAoAMax', 'rollMul', 'autoMachMin', 'autoMachMax'];
+        for (const f of reqNum) {
+          if (typeof sw[f] !== 'number' || !Number.isFinite(sw[f])) {
+            dataErrs.push('AIRCRAFT.' + k + '.swing.' + f + ' missing or non-finite: ' + sw[f]);
+          }
+        }
+        if (!(sw.min < sw.max) || !(sw.rate > 0) || !(sw.autoMachMin < sw.autoMachMax)) {
+          dataErrs.push('AIRCRAFT.' + k + '.swing invalid bounds/rate');
+        }
+        if (!Array.isArray(sw.presets) || sw.presets.length < 2) {
+          dataErrs.push('AIRCRAFT.' + k + '.swing.presets must have >= 2 angles');
+        } else {
+          for (let pi = 0; pi < sw.presets.length; pi++) {
+            const pDeg = sw.presets[pi];
+            if (!Number.isFinite(pDeg) || pDeg < sw.min - 1e-6 || pDeg > sw.max + 1e-6 || (pi > 0 && pDeg < sw.presets[pi - 1])) {
+              dataErrs.push('AIRCRAFT.' + k + '.swing.presets invalid order/range: ' + JSON.stringify(sw.presets));
+              break;
+            }
+          }
+        }
+        if (Number.isFinite(sw.aStallMax) && sw.aStallMax > 1.25) {
+          dataErrs.push('AIRCRAFT.' + k + '.swing.aStallMax out of radian range: ' + sw.aStallMax);
+        }
+        if (Number.isFinite(sw.maxAoAMax) && sw.maxAoAMax > 1.65) {
+          dataErrs.push('AIRCRAFT.' + k + '.swing.maxAoAMax out of radian range: ' + sw.maxAoAMax);
+        }
+      }
+      if ((a.gun || 0) > 0 && (!AC_GUN_MUZZLES || !AC_GUN_MUZZLES[k] || !Array.isArray(AC_GUN_MUZZLES[k].barrels) || AC_GUN_MUZZLES[k].barrels.length === 0)) {
+        dataErrs.push('Gun-armed AIRCRAFT.' + k + ' missing AC_GUN_MUZZLES entry');
+      }
+    }
+    for (const k2d of ['f22', 'f15smtd', 'su47']) {
+      if (AIRCRAFT[k2d] && AIRCRAFT[k2d].tvc && AIRCRAFT[k2d].tvc.gYaw !== 0) {
+        dataErrs.push('2D-TVC AIRCRAFT.' + k2d + ' must have tvc.gYaw === 0, got ' + AIRCRAFT[k2d].tvc.gYaw);
+      }
+    }
+    if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+      for (const [tk, node] of Object.entries(TECH_TREE_AIRCRAFT)) {
+        if (node && Array.isArray(node.prereq)) {
+          for (const pr of node.prereq) {
+            if (!AIRCRAFT[pr] && !TECH_TREE_AIRCRAFT[pr]) {
+              dataErrs.push('TECH_TREE_AIRCRAFT.' + tk + ' has unknown prereq: ' + pr);
+            }
+          }
+        }
+      }
+    }
+    if (typeof AIRCRAFT_DATALINK !== 'undefined' && typeof DATALINK_STANDARDS !== 'undefined') {
+      for (const [dk, dv] of Object.entries(AIRCRAFT_DATALINK)) {
+        if (typeof dv !== 'string' || !DATALINK_STANDARDS[dv]) {
+          dataErrs.push('AIRCRAFT_DATALINK.' + dk + ' must be a valid DATALINK_STANDARDS string code, got ' + JSON.stringify(dv));
+        }
+      }
+    }
+
+    // 4f-2b) Data Schema Gate: RADAR_PROFILE notch fields & coverage, AIRCRAFT_WING_TYPE validity, rocketKind validity
+    if (typeof RADAR_PROFILE !== 'undefined') {
+      for (const [rk, rp] of Object.entries(RADAR_PROFILE)) {
+        if (!rp || !Number.isFinite(rp.notchGateMs) || rp.notchGateMs <= 0) {
+          dataErrs.push('RADAR_PROFILE.' + rk + ' missing/non-positive notchGateMs: ' + (rp && rp.notchGateMs));
+        }
+        if (!rp || !Number.isFinite(rp.notchBlockT) || rp.notchBlockT <= 0) {
+          dataErrs.push('RADAR_PROFILE.' + rk + ' missing/non-positive notchBlockT: ' + (rp && rp.notchBlockT));
+        }
+      }
+      for (const k of acKeys) {
+        const a = AIRCRAFT[k];
+        if (a && !a.noRadar && !RADAR_PROFILE[k]) {
+          dataErrs.push('Radar-equipped AIRCRAFT.' + k + ' missing explicit RADAR_PROFILE entry');
+        }
+      }
+    }
+    if (typeof AIRCRAFT_WING_TYPE !== 'undefined' && typeof WING_PLANFORM_TYPES !== 'undefined') {
+      for (const [wk, wt] of Object.entries(AIRCRAFT_WING_TYPE)) {
+        if (!WING_PLANFORM_TYPES[wt]) {
+          dataErrs.push('AIRCRAFT_WING_TYPE.' + wk + ' references unknown WING_PLANFORM_TYPES key: ' + wt);
+        }
+      }
+    }
+    const VALID_ROCKET_KINDS = new Set(['hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90']);
+    for (const k of acKeys) {
+      const a = AIRCRAFT[k];
+      for (const lf of ['loadouts', 'loadouts2', 'loadouts3', 'loadouts4']) {
+        if (!a || !Array.isArray(a[lf])) continue;
+        for (const L of a[lf]) {
+          if (L && L.rocketKind && !VALID_ROCKET_KINDS.has(L.rocketKind)) {
+            dataErrs.push('AIRCRAFT.' + k + '.' + lf + ' uses invalid rocketKind: ' + L.rocketKind);
+          }
+        }
+      }
+    }
+
+    // 4f-2c) 3D Model & Dynamic Rig NaN-Free Geometry Gate (catches adf01 canard / x40 TVC tuple bugs)
+    if (typeof MODELS !== 'undefined') {
+      for (const [mk, M] of Object.entries(MODELS)) {
+        if (!M || !Array.isArray(M.parts)) continue;
+        for (let pi = 0; pi < M.parts.length; pi++) {
+          const verts = M.parts[pi][0];
+          if (!Array.isArray(verts)) continue;
+          for (const v of verts) {
+            if (!Array.isArray(v) || v.length < 3 || !Number.isFinite(v[0]) || !Number.isFinite(v[1]) || !Number.isFinite(v[2])) {
+              dataErrs.push('MODELS.' + mk + '.parts[' + pi + '] has non-finite vertex: ' + JSON.stringify(v));
+              break;
+            }
+          }
+        }
+      }
+      if (typeof AircraftRig !== 'undefined' && typeof AircraftRig.build === 'function') {
+        for (const k of acKeys) {
+          const ac = AIRCRAFT[k];
+          const mk = (ac && ac.modelKey) || k;
+          const M = MODELS[mk] || MODELS[k];
+          if (!M) continue;
+          const fakeA = { ac, pos: [0, 3000, 0], vel: [0, 0, 220], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], ab: true, visTvcPitch: 0.5, visTvcYaw: 0.3, visTvcRoll: 0.2, visReverser: 0.5, gear: true, flap: 1, sb: 0.5, swingDeg: ac.swing ? ac.swing.min : 25 };
+          const out = AircraftRig.build(fakeA, M);
+          if (out && Array.isArray(out.parts)) {
+            for (let pi = 0; pi < out.parts.length; pi++) {
+              const verts = out.parts[pi][0];
+              if (!Array.isArray(verts)) continue;
+              for (const v of verts) {
+                if (!Array.isArray(v) || v.length < 3 || !Number.isFinite(v[0]) || !Number.isFinite(v[1]) || !Number.isFinite(v[2])) {
+                  dataErrs.push('AircraftRig(' + k + ') non-finite part[' + pi + ']: ' + JSON.stringify(v));
+                  break;
+                }
+              }
+            }
+          }
+          if (out && Array.isArray(out.plumes)) {
+            for (const pl of out.plumes) {
+              if (!pl.origin || !pl.origin.every(Number.isFinite) || !pl.dir || !pl.dir.every(Number.isFinite)) {
+                dataErrs.push('AircraftRig(' + k + ') non-finite plume: ' + JSON.stringify(pl));
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 4f-3) Multi-tick flight NaN test across ALL aircraft (passing real input object with FM_V2 ON!)
+    tryRun('All-aircraft multi-tick flight NaN audit', () => {
+      const inpObj = { pitch: 0.12, roll: 0.08, yaw: 0.02, thr: 0.85, brake: false, gun: false };
+      for (const k of acKeys) {
+        const fw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: k, mission: 1, air: true });
+        for (let step = 0; step < 20; step++) {
+          stepWorld(fw, inpObj, 1 / 60);
+        }
+        const fp = fw.player;
+        if (!fp || !fp.pos.every(Number.isFinite) || !fp.vel.every(Number.isFinite) || !fp.f.every(Number.isFinite) || !Number.isFinite(fp.hp)) {
+          throw new Error('Aircraft ' + k + ' produced NaN/Infinity during 20-tick flight: pos=' + JSON.stringify(fp && fp.pos) + ', vel=' + JSON.stringify(fp && fp.vel));
+        }
+        if (fp.wd && !fp.wd.every(Number.isFinite)) {
+          throw new Error('Aircraft ' + k + ' produced non-finite p.wd: ' + JSON.stringify(fp.wd));
+        }
+      }
+    });
+
+    // 4f-3b) FM_V2 Envelope, EAS, 2nd-order response, 30s full-stick G cap, AI 9G bleed & roll-lag checks
+    tryRun('FM_V2 Envelope, EAS, 2nd-Order, G-Limit & AI Ps/Roll-Lag', () => {
+      if (typeof FM_V2 === 'undefined' || typeof getAircraftEnvelope !== 'function' || typeof sampleEnvelope !== 'function' || typeof thrustAt !== 'function') {
+        throw new Error('FM_V2 / envelope.js / thrustAt not loaded');
+      }
+      // 1) All fixed-wing aircraft envelope tables must contain only finite numbers and satisfy 0 <= nSust <= nInst
+      for (const k of acKeys) {
+        const ac = AIRCRAFT[k];
+        if (!ac || ac.isHeli) continue;
+        const env = getAircraftEnvelope(ac);
+        if (!env || !env.nInst || !env.nSust || env.nInst.length !== 275 || env.nSust.length !== 275) {
+          throw new Error('Envelope table shape invalid for ' + k);
+        }
+        for (let i = 0; i < env.nInst.length; i++) {
+          const ni = env.nInst[i], ns = env.nSust[i];
+          if (!Number.isFinite(ni) || !Number.isFinite(ns) || ni <= 0 || ns < 0 || ns > ni + 1e-3) {
+            throw new Error('Envelope non-finite or invalid cell for ' + k + ' idx=' + i + ': nInst=' + ni + ', nSust=' + ns);
+          }
+        }
+      }
+      // 2) Reference fighters corner nInst at 3,000m M0.85 should fall in [0.8 * fcsG, 3.0 * fcsG]
+      for (const rk of ['f16', 'f15', 'su27', 'f18']) {
+        const ac = AIRCRAFT[rk];
+        const s = sampleEnvelope(ac, 3000, 0.85);
+        if (!(s.nInst >= ac.fcsG * 0.8 && s.nInst <= ac.fcsG * 3.0)) {
+          throw new Error('Reference fighter ' + rk + ' corner nInst out of [0.8, 3.0]*fcsG: nInst=' + s.nInst + ', fcsG=' + ac.fcsG);
+        }
+      }
+      // 3) 30s full-stick pull with FM_V2 ON: p.G stays bounded by effFcsG (within aerodynamic margin)
+      const gW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+      gW.god = true;
+      const gP = gW.player;
+      gP.pos = [0, 3000, 0]; gP.vel = [0, 0, 270]; gP.f = [0, 0, 1]; gP.r = [1, 0, 0]; gP.u = [0, 1, 0];
+      gP.w = [0, 0, 0]; gP.wd = [0, 0, 0]; gP.abToggle = true; gP.thr = 1.0;
+      for (let i = 0; i < 30 * 60; i++) {
+        gP.fuel = gP.ac.fuelLb * 0.5;
+        stepPlayer(gW, gP, { pitch: 1.0, roll: 0, yaw: 0, thr: 1.0, brake: false, gun: false }, 1 / 60);
+        if (!Number.isFinite(gP.G) || gP.G > (gP.effFcsG || gP.ac.fcsG) + 0.85) {
+          throw new Error('30s full-stick G exceeded effFcsG: G=' + gP.G + ', effFcsG=' + gP.effFcsG);
+        }
+      }
+      // 4) EAS altitude check: 10km 360-deg roll time must be slower than sea-level (300m) for F-16
+      const rollTimeAt = (altM) => {
+        const rw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+        rw.god = true; rw.env = { weather: 'CLEAR', windVec: [0, 0, 0], gustStrength: 0, dragMul: 1, turnMul: 1, fuelMul: 1 };
+        const rp = rw.player;
+        rp.pos = [0, altM, 0]; rp.vel = [0, 0, 154.33]; rp.f = [0, 0, 1]; rp.r = [1, 0, 0]; rp.u = [0, 1, 0]; rp.w = [0, 0, 0]; rp.wd = [0, 0, 0];
+        let accR = 0;
+        for (let i = 0; i < 600; i++) {
+          rp.pos[1] = altM;
+          stepPlayer(rw, rp, { pitch: 0, roll: 1.0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+          accR += Math.abs(rp.w[2]) / 60;
+          if (accR >= Math.PI * 2) return (i + 1) / 60;
+        }
+        return 10;
+      };
+      const rollSL = rollTimeAt(300), roll10k = rollTimeAt(10000);
+      if (!(roll10k > rollSL * 1.15)) {
+        throw new Error('EAS control authority should slow 10km roll vs sea-level: SL=' + rollSL + 's, 10km=' + roll10k + 's');
+      }
+      // 5) 2nd-order angular response: starts smoothly without overshoot & zeroLag stays instant
+      const sW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+      sW.god = true;
+      const sP = sW.player;
+      sP.pos = [0, 3000, 0]; sP.vel = [0, 0, 220]; sP.f = [0, 0, 1]; sP.r = [1, 0, 0]; sP.u = [0, 1, 0]; sP.w = [0, 0, 0]; sP.wd = [0, 0, 0];
+      stepPlayer(sW, sP, { pitch: 0.5, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+      if (!(sP.wd[0] > 0 && Number.isFinite(sP.wd[0]))) throw new Error('2nd-order angular acceleration p.wd[0] did not engage');
+      const zW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'x40', mission: 1, air: true, god: true });
+      zW.god = true;
+      const zP = zW.player;
+      zP.pos = [0, 3000, 0]; zP.vel = [0, 0, 220]; zP.f = [0, 0, 1]; zP.r = [1, 0, 0]; zP.u = [0, 1, 0]; zP.w = [0, 0, 0]; zP.wd = [0, 0, 0];
+      stepPlayer(zW, zP, { pitch: 0.5, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+      if (!(zP.w[0] > sP.w[0] * 3 && zP.wd[0] === 0)) throw new Error('zeroLag aircraft (x40) must reach target rate immediately');
+      // Checkpoint save/restore preserves finite p.wd and gracefully defaults missing wd
+      saveCheckpoint(sW, 'FM_V2_TEST', { resupplyMode: 'none', persistent: false });
+      if (!sW.checkpoint || !Array.isArray(sW.checkpoint.snapshot.player.wd)) throw new Error('Checkpoint did not save player.wd');
+      delete sW.checkpoint.snapshot.player.wd;
+      loadCheckpoint(sW);
+      if (!Array.isArray(sW.player.wd) || !sW.player.wd.every(Number.isFinite)) throw new Error('Checkpoint restore failed to default missing player.wd');
+      // 6) AI 9G bleed & roll-lag reversal test
+      const aiE = { id: 77801, kind: 'escort', code: 'f16', alive: true, t: 0, pos: [0, 3000, 0], vel: [0, 0, 300], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], acc: [0, 0, 0] };
+      for (let i = 0; i < 10 * 60; i++) {
+        aiE.t += 1 / 60;
+        flyAI(aiE, V.norm([aiE.r[0], 0, aiE.r[2]]), 330, 9.0, 1 / 60);
+      }
+      if (V.len(aiE.vel) > 305) throw new Error('AI 9G sustained turn must not accelerate wildly: spd=' + V.len(aiE.vel));
+      // Instant reversal check: commanding opposite lateral direction must not flip lateral acceleration sign on tick 1
+      const prevLatSign = Math.sign(V.dot(aiE.acc, aiE.r));
+      const revDir = V.norm([-aiE.r[0], 0, -aiE.r[2]]);
+      flyAI(aiE, revDir, 300, 8.0, 1 / 60);
+      const nextLatDot = V.dot(aiE.acc, revDir);
+      if (prevLatSign !== 0 && nextLatDot > 40) {
+        throw new Error('AI roll-lag failed: lateral accel flipped violently in 1 tick: ' + nextLatDot);
+      }
+    });
+
+    // 4f-4) C3 Helicopter IR Immunity + Notch + Non-MICA-EM ARH INS/Reacq + MICA-EM legacy preservation
+    tryRun('C3 Heli IR Immunity + ARH Notch/INS/Friendly-Fire & MICA-EM', () => {
+      // C3: IR missile locked onto helicopter must never crash stepMissile when IR immunity strips target
+      const hw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const heli = {
+        id: 9001, side: 1, alive: true, hp: 180, hpMax: 180, radius: 9,
+        ac: AIRCRAFT.ah64e, code: 'ah64e',
+        pos: [0, 300, 1800], vel: [0, 0, -40], f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0],
+        heat: 0.1, flares: 0,
+      };
+      hw.escorts = [heli];
+      const irM = launch(hw, hw.player, 'aim9', heli, 0);
+      if (!irM) throw new Error('Failed to launch aim9 at heli');
+      for (let i = 0; i < 30; i++) stepMissile(hw, irM, 1 / 60);
+      if (!irM.pos.every(Number.isFinite)) throw new Error('IR missile against heli produced NaN');
+
+      // Unified notchSpeed sanity
+      const nsPerp = notchSpeed([0, 3000, 0], [0, 3000, 10000], [250, 0, 0]);
+      const nsHead = notchSpeed([0, 3000, 0], [0, 3000, 10000], [0, 0, -250]);
+      if (!(nsPerp < 1 && Math.abs(nsHead - 250) < 1)) {
+        throw new Error('notchSpeed calculation mismatch: perp=' + nsPerp + ', head=' + nsHead);
+      }
+
+      // Non-MICA-EM ARH: on lock loss (notch), motor keeps burning (no m.noThrust!), flies INS, and can auto-reacquire nearest airborne target (including friendly!)
+      const aw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f15', mission: 1, air: true });
+      const notchTgt = {
+        id: 9010, side: 1, alive: true, hp: 160, hpMax: 160, radius: 9,
+        pos: [0, 3000, 8000], vel: [250, 0, 0], f: [1, 0, 0], r: [0, 0, -1], u: [0, 1, 0],
+      };
+      const friendlyInCone = {
+        id: 9011, side: 0, friendly: true, alive: true, hp: 160, hpMax: 160, radius: 9, callsign: 'WING-1',
+        pos: [40, 3000, 4200], vel: [0, 0, -220], f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0],
+      };
+      aw.escorts = [notchTgt];
+      aw.allies = [friendlyInCone];
+      const arh = launch(aw, aw.player, 'aim120', notchTgt, 0);
+      if (!arh) throw new Error('Failed to launch aim120');
+      arh.pos = [0, 3000, 2000];
+      arh.vel = [0, 0, 900];
+      arh.pit = false;
+      arh.reacq = true;
+      arh.hold = true;
+      arh.lost = false;
+      arh.dlActive = false;
+      arh.fresh = false;
+      arh.est = { pos: [0, 3000, 8000], vel: [250, 0, 0] };
+      for (let i = 0; i < 10; i++) stepMissile(aw, arh, 1 / 60);
+      if (arh.noThrust) throw new Error('Non-MICA-EM ARH must NOT cut motor (m.noThrust) on lock loss');
+      if (arh.tgt !== friendlyInCone || !arh.friendlyFireLock) {
+        throw new Error('Non-MICA-EM ARH in INS must auto-reacquire nearest target in seeker cone (including friendly)');
+      }
+
+      // MICA-EM: must keep legacy behavior unchanged (no friendlyFireLock auto-reacq from INS)
+      const mw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'rafale', mission: 1, air: true });
+      mw.escorts = [notchTgt];
+      mw.allies = [friendlyInCone];
+      const mica = launch(mw, mw.player, 'mica_em', notchTgt, 0);
+      if (!mica) throw new Error('Failed to launch mica_em');
+      mica.pos = [0, 3000, 2000];
+      mica.vel = [0, 0, 900];
+      mica.pit = false;
+      mica.reacq = true;
+      mica.hold = true;
+      mica.lost = false;
+      mica.dlActive = false;
+      mica.fresh = false;
+      mica.est = { pos: [0, 3000, 8000], vel: [250, 0, 0] };
+      for (let i = 0; i < 10; i++) stepMissile(mw, mica, 1 / 60);
+      if (mica.friendlyFireLock) {
+        throw new Error('MICA-EM must preserve legacy guidance behavior without new friendly-fire auto-reacq');
+      }
+    });
+
+    // 4f-4b) Phase-2 P0 & BURST CM slot-limit regression tests
+    tryRun('Phase-2 P0 (SYS-01/02, MIS-01/02, AIB-01) & BURST CM slot enforcement', () => {
+      // SYS-01: Tu-22M3 cyclic turret state must not crash saveCheckpoint
+      const tW = newWorld({ difficulty: 'apex', loadoutIdx: 0, aircraft: 'tu22m3', mission: 1, air: true });
+      const cycE = { id: 88101, alive: true, pos: [0, 3000, -1000], vel: [0, 0, 200] };
+      cycE.def = { m: { tgt: cycE } };
+      tW.player.turret = { ammo: 400, reloadT: 0, mode: 'AUTO', autoTgt: cycE, assistTgt: cycE, leadSolutions: [{ e: cycE, d: 1000 }] };
+      if (typeof setDifficulty === 'function') setDifficulty('apex');
+      saveCheckpoint(tW, 'P0_TURRET_TEST', { resupplyMode: 'none', persistent: true });
+      if (!tW.checkpoint || !tW.checkpoint.snapshot.player.turret || tW.checkpoint.snapshot.player.turret.autoTgt !== null) {
+        throw new Error('SYS-01 failed: turret snapshot missing or did not clear autoTgt');
+      }
+      // SYS-02: persisted checkpoint must preserve DIFF.key ('apex')
+      const persisted = typeof loadPersistedCheckpoint === 'function' ? loadPersistedCheckpoint() : null;
+      if (!persisted || persisted.diffKey !== 'apex' || !persisted.bootMeta || persisted.bootMeta.diffKey !== 'apex') {
+        throw new Error('SYS-02 failed: persisted checkpoint diffKey=' + (persisted && persisted.diffKey));
+      }
+      if (typeof setDifficulty === 'function') setDifficulty('normal');
+
+      // MIS-01: SAM must guide toward off-axis +X target instead of flipping to +Z
+      const samW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 2, air: true });
+      const samP = samW.player;
+      samP.pos = [4000, 2500, 0]; samP.vel = [-200, 0, 0]; samP.f = [-1, 0, 0]; samP.r = [0, 0, -1]; samP.u = [0, 1, 0];
+      const samSite = { id: 88201, kind: 'sam', alive: true, pos: [0, 0, 0], state: 'LOCK' };
+      const samM = {
+        id: 88202, alive: true, lost: false, active: false, t: 0,
+        pos: [0, 100, 0], vel: [160, 120, 0],
+        tgt: samP, orig: samP, site: samSite, supT: 0, tick: 0.1, zeroP: 0, trail: [],
+      };
+      for (let i = 0; i < 60; i++) stepSamMissile(samW, samM, 1 / 60);
+      if (!(samM.vel[0] > 200 && Number.isFinite(samM.vel[0]) && !samM.lost)) {
+        throw new Error('MIS-01 failed: SAM did not guide toward +X target, vel=' + JSON.stringify(samM.vel) + ', lost=' + samM.lost);
+      }
+
+      // MIS-02: M12 & M13 must advance 1.0s (not 2.0s) over 60 stepWorld ticks
+      const m12W = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 12, air: true, god: true });
+      m12W.cutscene = null;
+      const shT0 = m12W.stonehenge ? m12W.stonehenge.t : 0;
+      for (let i = 0; i < 60; i++) stepWorld(m12W, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+      const shDt = (m12W.stonehenge ? m12W.stonehenge.t : 0) - shT0;
+      if (Math.abs(shDt - 1.0) > 0.08) {
+        throw new Error('MIS-02 failed: M12 stonehenge.t advanced by ' + shDt.toFixed(3) + 's in 60 ticks');
+      }
+      const m13W = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 13, air: true, god: true });
+      m13W.cutscene = null;
+      if (!m13W.escorts.some((e) => e.alive && e.isAdfx02)) {
+        m13W.escorts.push({ id: 88299, side: 1, alive: true, isAdfx02: true, adfxPhase: 1, hp: 5000, hpMax: 5000, pos: [0, 3500, 12000], vel: [0, 0, -240], f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], st: { aim9: 8, aim120: 8, gun: 500, cm: 40 }, rad: { state: 'NONE', t: 0, lost: 0 } });
+      }
+      if (m13W.v2Timer != null) {
+        const v2T0 = m13W.v2Timer;
+        for (let i = 0; i < 60; i++) stepWorld(m13W, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+        const v2Delta = v2T0 - m13W.v2Timer;
+        if (Math.abs(v2Delta - 1.0) > 0.08) {
+          throw new Error('MIS-02 failed: M13 v2Timer decreased by ' + v2Delta.toFixed(3) + 's in 60 ticks');
+        }
+      }
+
+      // AIB-01: launch() sets m.side and canSquadFireMissile enforces maxInFlightMsl
+      const capW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const capEnemy = { id: 88301, side: 1, alive: true, pos: [0, 3000, 6000], vel: [0, 0, -220], f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], st: { aim9: 8, aim120: 8 } };
+      const capLim = (typeof DIFF !== 'undefined' && DIFF.maxInFlightMsl) || 4;
+      for (let i = 0; i < capLim; i++) {
+        const lm = launch(capW, capEnemy, 'aim9', capW.player);
+        if (!lm || lm.side !== 1) throw new Error('AIB-01 failed: launch() did not set m.side=1');
+      }
+      if (canSquadFireMissile(capW, capEnemy, capW.player, true) !== false) {
+        throw new Error('AIB-01 failed: canSquadFireMissile did not enforce maxInFlightMsl=' + capLim);
+      }
+
+      // BURST CM: consumes slots on initial press, finishes active 3-shot burst, blocks when 0 slots ready
+      const cmW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const cmP = cmW.player;
+      cmP.cmProg = 'BURST';
+      cmP.cmMode = 'FLARE';
+      cmP.st.flare = 40;
+      const nSlots = (cmP.ac && cmP.ac.cmSlots) || CM_BUNDLE.playerSlots;
+      cmP.cmReady = Array(nSlots).fill(0);
+      // Consume slots down to 1 ready slot, then trigger BURST on the last slot
+      for (let s = 0; s < nSlots - 1; s++) cmP.cmReady[s] = cmW.t + 10;
+      const burstStartOk = triggerPlayerCM(cmW, cmP);
+      if (!burstStartOk || cmP.cmBurstLeft !== 2) throw new Error('BURST CM failed to start from last ready slot');
+      // Attempting a new BURST immediately at 0 ready slots must be blocked
+      const burstBlockedOk = triggerPlayerCM(cmW, cmP);
+      if (burstBlockedOk !== false) throw new Error('BURST CM bypassed 0-slot reload limit');
+      // Active burst follow-up shots (2 more) must still finish cleanly
+      const flareAfterStart = cmP.st.flare;
+      for (let i = 0; i < 70; i++) { cmW.t += 1 / 60; stepCmBurst(cmW, cmP, 1 / 60); }
+      if (cmP.cmBurstLeft !== 0 || cmP.st.flare !== flareAfterStart - 2) {
+        throw new Error('BURST CM follow-up shots did not complete cleanly: left=' + cmP.cmBurstLeft + ', fired=' + (flareAfterStart - cmP.st.flare));
+      }
+    });
+
+    // 4f-4c) Stage-1 Critical Crash, KP/Exploit, Radar & Data Integrity Regression Suite (RND-01/05/06, DTA-01..09, DTB-01..11, SIM-07)
+    tryRun('Stage-1 Regression (RND-01, DTA-01..09, DTB-01..11, SIM-07)', () => {
+      // RND-01: drawBombObj must survive unknown bomb type without crashing
+      drawBombObj(rctx, { type: '__unknown_remote_bomb__', pos: [0, 500, 1200], vel: [0, -10, 100], trail: [] });
+
+      // DTA-01 + SIM-07: _bpAwardSmallKp credits TECH_TREE_STATE.kp (not nationKp), and manual landing bonus blocks touch-and-go farming
+      const usaBefore = (TECH_TREE_STATE.kp && TECH_TREE_STATE.kp.usa) || 0;
+      const awarded = _bpAwardSmallKp(25, 'f16');
+      if (awarded !== 25 || TECH_TREE_STATE.kp.usa !== usaBefore + 25) {
+        throw new Error('DTA-01 failed: _bpAwardSmallKp did not increment TECH_TREE_STATE.kp.usa');
+      }
+      const lW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const lP = lW.player;
+      lP._airTimeSinceLand = 10; // too short (touch-and-go hop)
+      if (tryAwardManualLandingBonus(lW, lP, 20, 'TEST') !== 0) {
+        throw new Error('SIM-07 failed: allowed landing bonus after only 10s airborne');
+      }
+      lP.manualLandBonusGiven = false;
+      lP._airTimeSinceLand = 60;
+      lW.t = 100;
+      if (tryAwardManualLandingBonus(lW, lP, 20, 'TEST') !== 20) {
+        throw new Error('SIM-07 failed: legitimate landing bonus after 60s airborne was denied');
+      }
+      lP.manualLandBonusGiven = false;
+      lP._airTimeSinceLand = 60;
+      lW.t = 140; // within 90s cooldown
+      if (tryAwardManualLandingBonus(lW, lP, 20, 'TEST') !== 0) {
+        throw new Error('SIM-07 failed: bypassed 90s cooldown');
+      }
+      lP.manualLandBonusGiven = false;
+      lP._airTimeSinceLand = 60;
+      lW.t = 220;
+      if (tryAwardManualLandingBonus(lW, lP, 20, 'TEST') !== 20) {
+        throw new Error('SIM-07 failed: 2nd legitimate landing bonus denied');
+      }
+      lP.manualLandBonusGiven = false;
+      lP._airTimeSinceLand = 60;
+      lW.t = 400;
+      if (tryAwardManualLandingBonus(lW, lP, 20, 'TEST') !== 0) {
+        throw new Error('SIM-07 failed: exceeded 2-per-sortie cap');
+      }
+
+      // DTA-02: XFA-27 radar & maxStt preserved
+      if (!RADAR_PROFILE.xfa27 || RADAR_PROFILE.xfa27.gen !== 'AESA' || AIRCRAFT.xfa27.maxStt !== 6) {
+        throw new Error('DTA-02 failed: xfa27 radar/maxStt mismatch: ' + JSON.stringify({ rp: RADAR_PROFILE.xfa27, maxStt: AIRCRAFT.xfa27 && AIRCRAFT.xfa27.maxStt }));
+      }
+      // DTA-03: 22s & 35 enemy codes classify as GEN5_STEALTH
+      if (getAirframeCombatProfile('22s').airframeClass !== 'GEN5_STEALTH' || getAirframeCombatProfile('35').airframeClass !== 'GEN5_STEALTH') {
+        throw new Error('DTA-03 failed: 22s/35 misclassified: ' + getAirframeCombatProfile('22s').airframeClass + '/' + getAirframeCombatProfile('35').airframeClass);
+      }
+      // DTA-05/06/09
+      if (!AC_GUN_MOUNT_OVERRIDE.xfa27 || !AC_WEAPON_MOUNT_PROFILE.adf01 || !STORES.internalAc.includes('xfa27') || !STORES.internalAc.includes('adf01')) {
+        throw new Error('DTA-05/06/09 failed: BP mount override or STORES.internalAc missing');
+      }
+      // DTA-07: testNoEnemyFire must NOT consume a new user's free BP ticket
+      const prevSeasons = JSON.parse(JSON.stringify(BP_STATE.seasons || {}));
+      const prevTickets = BP_STATE.tickets;
+      BP_STATE.seasons = {};
+      BP_STATE.tickets = 1;
+      const testRes = bpRecordMatchResult({ testNoEnemyFire: true, scoreboard: [{ id: 'p1', team: 'BLUE', score: 100 }] }, 'p1', null);
+      if (!testRes || !testRes.skippedTestMode || BP_STATE.tickets !== 1 || bpIsSeasonUnlocked('s1_sky_dominion')) {
+        throw new Error('DTA-07 failed: testNoEnemyFire consumed BP ticket or unlocked season');
+      }
+      BP_STATE.seasons = prevSeasons;
+      BP_STATE.tickets = prevTickets;
+
+      // DTB-01: Cold War weapon armor matchups populated
+      for (const wk of ['agm12', 'kh23', 'as30', 'walleye', 'agm45', 'kh25mp', 'martel', 'zuni', 's24b', 'sneb68', 'type90']) {
+        if (!WEAPON_ARMOR_MATCHUP[wk]) throw new Error('DTB-01 failed: WEAPON_ARMOR_MATCHUP.' + wk + ' missing');
+      }
+      // DTB-02: 1G classic resolves 1-2G classic enemies
+      const cw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f86f', mission: 1, air: true });
+      const pickedClassic = resolveEnemyCodeForWorld(cw, '16', { slotIdx: 0, waveKey: 'test_classic', randVal: 0.2 });
+      if (!['f86', 'hnt', 'm17', 'm19'].includes(pickedClassic)) {
+        throw new Error('DTB-02 failed: 1G classic matched non-classic enemy: ' + pickedClassic);
+      }
+      // DTB-03: Mission 4 maps to naval bucket
+      if (pylonMissionBucket(4) !== 'naval') {
+        throw new Error('DTB-03 failed: pylonMissionBucket(4)=' + pylonMissionBucket(4));
+      }
+      // DTB-06: Attack helicopters have dedicated short-range MMW/FC radar profiles
+      if (getRadarProfile('ah64e').detRangeM > 20000 || getRadarProfile('ka52').detRangeM > 30000 || getRadarProfile('z10me').detRangeM > 20000) {
+        throw new Error('DTB-06 failed: attack heli radar fell back to fighter radar');
+      }
+      // DTB-11: Classic generation metadata & number
+      if (getAircraftGenMeta('f86f').short !== '1G' || getAircraftGenMeta('mig19s').short !== '2G' || getAircraftGenNum('f86f') !== 1.0) {
+        throw new Error('DTB-11 failed: classic gen meta/num=' + JSON.stringify(getAircraftGenMeta('f86f')) + '/' + JSON.stringify(getAircraftGenMeta('mig19s')));
+      }
     });
 
     return { acCount: acKeys.length, dataErrs, simErrs };
@@ -908,6 +1513,19 @@ try {
   for (const s of report.simErrs) fail('SIM', s);
 } catch (e) {
   fail('SIM', e.stack || e.message);
+}
+
+// 4f-5) Verify index.html script load order for sim/envelope.js & main.js tick cap
+{
+  const coreIdx = BROWSER_SCRIPTS.indexOf('sim/core.js');
+  const envIdx = BROWSER_SCRIPTS.indexOf('sim/envelope.js');
+  if (envIdx < 0 || envIdx !== coreIdx + 1) {
+    fail('SCRIPT-ORDER', `index.html must load sim/envelope.js immediately after sim/core.js (core=${coreIdx}, env=${envIdx})`);
+  }
+  const mainSrc = fs.readFileSync(path.join(GAME_DIR, 'main.js'), 'utf8');
+  if (!/MAX_SIM_STEPS\s*=\s*3/.test(mainSrc)) {
+    fail('MAIN-LOOP', 'main.js frame() must enforce MAX_SIM_STEPS = 3 tick cap');
+  }
 }
 
 // 4g) Server-side mp-server.cjs 42P (15+5+1 vs 15+5+1) Conquest, Dual 65PT Air + 18PT Surface Budgets, Destroyer Helipad, Tankers, Events, Pings & Chat
@@ -966,6 +1584,30 @@ try {
   );
   if (!tankSp.onGround || Math.abs(tankSp.pos[2]) > 6000) {
     fail('MP-SERVER', `Land surface unit must spawn near radar site perimeter: ${JSON.stringify(tankSp)}`);
+  }
+  // C5 Server-side validation checks (HP cap, customLoadout sanitization, teleport rejection, weapon damage cap, default testNoEnemyFire)
+  if (mpSrv.DEFAULT_RULES.testNoEnemyFire !== false) {
+    fail('MP-SERVER', 'DEFAULT_RULES.testNoEnemyFire must default to false');
+  }
+  const f16CapHp = mpSrv.resolveServerHpMax('f16', 'AIR', null, false, 450);
+  if (f16CapHp > 195) {
+    fail('MP-SERVER', `resolveServerHpMax must cap spoofed F-16 hpMax (450 -> <=195), got ${f16CapHp}`);
+  }
+  const hugeLoadout = { junk: 'A'.repeat(6000) };
+  if (mpSrv.sanitizeCustomLoadout(hugeLoadout) !== null) {
+    fail('MP-SERVER', 'sanitizeCustomLoadout must reject oversized >4KB customLoadout payload');
+  }
+  const tpPeer = { aircraft: 'f16', branch: 'AIR', lastVerifiedPos: [0, 3000, 0], _lastStateMs: 10000 };
+  const tpRes = mpSrv.validatePeerStateUpdate(tpPeer, [80000, 3000, 0], 10100);
+  if (tpRes.ok) {
+    fail('MP-SERVER', 'validatePeerStateUpdate must reject 80km/0.1s teleport jump');
+  }
+  const okStep = mpSrv.validatePeerStateUpdate(tpPeer, [120, 3000, 0], 10500);
+  if (!okStep.ok) {
+    fail('MP-SERVER', 'validatePeerStateUpdate must accept normal flight step');
+  }
+  if (mpSrv.resolveMaxWeaponDamage('M61A1 20mm GUN', false) > 45) {
+    fail('MP-SERVER', 'resolveMaxWeaponDamage must cap gun damage <= 45');
   }
   // NAVAL_FLEET: allied APC (Destroyer) acts as mobile helicopter spawn deck!
   const navCq = mpSrv.createCapitalConquestState(26000, 'NAVAL_FLEET', { timeMode: 'CYCLE', weatherMode: 'DYNAMIC' });
@@ -1183,7 +1825,7 @@ const JS_BUILTINS = new Set([
   'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame',
   'console', 'window', 'document', 'self', 'globalThis', 'performance', 'localStorage', 'sessionStorage',
   'navigator', 'location', 'history', 'fetch', 'WebSocket', 'URL', 'URLSearchParams', 'Blob', 'FileReader',
-  'Image', 'AudioContext', 'webkitAudioContext', 'speechSynthesis', 'SpeechSynthesisUtterance',
+  'Image', 'Audio', 'AudioContext', 'webkitAudioContext', 'indexedDB', 'speechSynthesis', 'SpeechSynthesisUtterance',
   'alert', 'confirm', 'prompt', 'CustomEvent', 'Event', 'AbortController', 'structuredClone',
   'require', 'module', 'exports', '__dirname', '__filename', 'process', 'Buffer', 'global', 'setImmediate', 'clearImmediate',
 ]);
@@ -1229,6 +1871,52 @@ function checkUndefCalls(full, globals) {
 for (const rel of BROWSER_SCRIPTS) {
   const full = path.join(GAME_DIR, rel);
   if (cleanCache.has(full)) checkUndefCalls(full, browserGlobals);
+}
+// 5a-2) Catch typos hidden behind `typeof X === 'function'` guards (like airRho/killPlayer/getEngineCount)
+const ALLOWED_OPTIONAL_TYPEOF_FNS = new Set([
+  'r77mUnlocked', // legacy mastery hook optional when techtree is disabled
+  'onClick', 'onClose', 'callback', 'cb', 'fn', 'handler', 'listener', 'resolve', 'reject', 'next', 'done',
+]);
+for (const rel of BROWSER_SCRIPTS) {
+  const full = path.join(GAME_DIR, rel);
+  if (!cleanCache.has(full)) continue;
+  const { raw, clean } = cleanCache.get(full);
+  const fileDecls = collectDecls(clean, false);
+  const lines = clean.split('\n');
+  const rawLines = raw.split(/\r?\n/);
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
+    const re = /\btypeof\s+([A-Za-z_$][\w$]*)\s*===\s*['"]function['"]/g;
+    let m;
+    while ((m = re.exec(line))) {
+      const name = m[1];
+      if (browserGlobals.has(name) || fileDecls.has(name) || ALLOWED_OPTIONAL_TYPEOF_FNS.has(name)) continue;
+      fail('UNDEF-TYPEOF-FN', `${rel}:${li + 1} typeof ${name} === 'function' (symbol never defined!) | ${(rawLines[li] || '').trim().slice(0, 100)}`);
+    }
+  }
+}
+// 5a-3) Catch typos hidden behind `typeof X !== 'undefined'` / `=== 'undefined'` guards (like WEAPON_MATCHUP / GUN_MUZZLE_MOUNTS / AGM_KH23 / WEAPONS)
+const ALLOWED_OPTIONAL_TYPEOF_VARS = new Set([
+  'AircraftGL', 'AircraftRig', 'electronAPI', 'Intl', 'OffscreenCanvas', 'ImageBitmap',
+  'ResizeObserver', 'IntersectionObserver', 'MutationObserver', 'TextEncoder', 'TextDecoder', 'crypto',
+]);
+for (const rel of BROWSER_SCRIPTS) {
+  const full = path.join(GAME_DIR, rel);
+  if (!cleanCache.has(full)) continue;
+  const { raw, clean } = cleanCache.get(full);
+  const fileDecls = collectDecls(clean, false);
+  const lines = clean.split('\n');
+  const rawLines = raw.split(/\r?\n/);
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
+    const re = /\btypeof\s+([A-Za-z_$][\w$]*)\s*[!=]==?\s*['"]undefined['"]/g;
+    let m;
+    while ((m = re.exec(line))) {
+      const name = m[1];
+      if (browserGlobals.has(name) || fileDecls.has(name) || ALLOWED_OPTIONAL_TYPEOF_VARS.has(name)) continue;
+      fail('UNDEF-TYPEOF-VAR', `${rel}:${li + 1} typeof ${name} !== 'undefined' (symbol never defined!) | ${(rawLines[li] || '').trim().slice(0, 100)}`);
+    }
+  }
 }
 for (const full of ELECTRON_FILES) {
   checkUndefCalls(full, JS_BUILTINS);

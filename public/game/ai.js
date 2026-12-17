@@ -157,8 +157,8 @@ function aiRadar(W, e, T) {
     return;
   }
   if (det && d > 4500) {
-    const rr = rangeRate(e.pos, e.vel, P.pos, P.vel);
-    if (Math.abs(rr) <= rProf.notchGateMs) {
+    const rr = (typeof notchSpeed === 'function') ? notchSpeed(e.pos, P.pos, P.vel) : Math.abs(rangeRate(e.pos, e.vel, P.pos, P.vel));
+    if (rr <= rProf.notchGateMs) {
       R.state = 'NONE'; R.t = 0; R.lost = 99; R.blockT = rProf.notchBlockT || 2.8; R.zeroT = 0;
       return;
     }
@@ -260,7 +260,8 @@ function isEnemyRadarMissileDetected(e, m, d, defaultRadarD) {
   }
   return d < maxD;
 }
-function aiDefense(W, e) {
+function aiDefense(W, e, dt) {
+  const stepDt = (typeof dt === 'number' && dt > 0) ? dt : (1 / 60);
   e.defs = e.defs || {};
   for (const id in e.defs) if (!e.defs[id].m.alive) delete e.defs[id];
   if (e._lateNotchRoll) {
@@ -280,7 +281,7 @@ function aiDefense(W, e) {
     if (e.def) {
       const mDead = !e.def.m || !e.def.m.alive || e.def.m.lost;
       if (mDead) {
-        e._defClearT = (e._defClearT || 0) + 0.05;
+        e._defClearT = (e._defClearT || 0) + stepDt;
         if (e._defClearT >= 0.8 || W.t - e.def.t0 > 6) { e.def = null; e._defClearT = 0; }
       } else if (W.t - e.def.t0 > 6) {
         e.def = null; e._defClearT = 0;
@@ -368,7 +369,18 @@ function defDir(W, e) {
 
 function flyAI(e, dd, spd, nmax, dt) {
   const dr = Math.min(1, dens(e.pos[1]) / 1.225); // 고고도: 양력(최대 G) 감소, 최대 속도(TAS)는 증가
-  nmax *= clamp(Math.pow(dr, 0.7), 0.35, 1);
+  const v = Math.max(V.len(e.vel), 1), dir = V.mul(e.vel, 1 / v);
+  const aiRefKey = e.isX40 ? 'x40' : (e.acKey || e.ace || (typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[e.code] && ENEMY_TYPES[e.code].model) || e.code || 'f16');
+  const aiRefAc = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[aiRefKey]) ? AIRCRAFT[aiRefKey] : (e.ac || AIRCRAFT.f16);
+  const useAiEnv = !!(typeof FM_V2 !== 'undefined' && FM_V2.aiEnvelope && typeof sampleEnvelope === 'function'
+    && aiRefAc && !aiRefAc.isHeli && !e.isX40 && !e.isUav && !e.isM6Uav && !e.isSluav);
+  const aiMach = v / soundSpd(e.pos[1]);
+  if (useAiEnv) {
+    const aiEnv = sampleEnvelope(aiRefAc, e.pos[1], aiMach);
+    nmax = Math.min(nmax, Math.max(1.5, aiEnv.nInst));
+  } else {
+    nmax *= clamp(Math.pow(dr, 0.7), 0.35, 1);
+  }
   if (spd > 260) {
     spd *= 1 + 0.45 * (1 - dr);
     // 고고도 TAS 폭주 상한 캡 (F-22A 시그니처 줌클라임 등 고고도에서 마하 2.1+ 무한 도주 원천 차단)
@@ -379,7 +391,6 @@ function flyAI(e, dd, spd, nmax, dt) {
         : (e.ace ? 420 : 405));
     spd = Math.min(spd, maxTasCap);
   }
-  const v = Math.max(V.len(e.vel), 1), dir = V.mul(e.vel, 1 / v);
   const sub = e.subsys || null;
   let engDmgRatio = 0, fcsDmgRatio = 0, wingDmgRatio = 0;
   if (sub) {
@@ -533,8 +544,46 @@ function flyAI(e, dd, spd, nmax, dt) {
   // 최종 회전 각속도 적용 (실속 상태가 방금 트리거되었으면 즉시 조종면 효율 18%로 급감; FCS 영구실속은 중력 강하 유지)
   const sigRotBoost = (sigActive && e.sig.rotCapMul) ? e.sig.rotCapMul : 1.0;
   const stallRotMul = (e.stalling && !isFcsStall) ? 0.18 : 1.0;
-  const ang = V.angle(dir, dd), maxRot = Math.min(nmax * G0 / Math.max(v, 70), rotCap * sigRotBoost) * stallRotMul * dt;
-  const nd = ang <= maxRot || ang < 1e-5 ? dd : V.norm(V.add(V.mul(dir, Math.sin(ang - maxRot) / Math.sin(ang)), V.mul(dd, Math.sin(maxRot) / Math.sin(ang))));
+  const ang = V.angle(dir, dd);
+  let maxRot = Math.min(nmax * G0 / Math.max(v, 70), rotCap * sigRotBoost) * stallRotMul * dt;
+  let nd;
+  if (useAiEnv && !anyPsm && !isFcsStall && !isCrippledSpin && ang > 1e-4) {
+    // 1차 롤 지연: 선회 방향이 반전될 때 횡가속 부호가 1틱 만에 뒤집히지 않도록 기체 롤레이트(rr) 기반 감쇠
+    const latRaw = V.sub(dd, V.mul(dir, V.dot(dd, dir)));
+    const latLen = V.len(latRaw);
+    if (latLen > 1e-5) {
+      const wantLat = V.mul(latRaw, 1 / latLen);
+      const tauRoll = clamp(1.0 / Math.max(2.0, (aiRefAc && aiRefAc.rr) || 3.2), 0.14, 0.36);
+      const rollAlpha = Math.min(1, dt / tauRoll);
+      if (!e._aiLatDir || V.len(e._aiLatDir) < 0.05) {
+        e._aiLatDir = V.mul(wantLat, rollAlpha);
+      } else {
+        // 평행이동 보정: 기존 횡가속 방향을 현재 속도 직교 평면에 투영하되 길이를 보존한 뒤 목표 방향으로 1차 보간
+        const prevLen = Math.min(1, V.len(e._aiLatDir));
+        const rawProj = V.sub(e._aiLatDir, V.mul(dir, V.dot(e._aiLatDir, dir)));
+        const rawProjLen = V.len(rawProj);
+        const prevProj = rawProjLen > 1e-5 ? V.mul(rawProj, prevLen / rawProjLen) : [0, 0, 0];
+        e._aiLatDir = [
+          prevProj[0] + (wantLat[0] - prevProj[0]) * rollAlpha,
+          prevProj[1] + (wantLat[1] - prevProj[1]) * rollAlpha,
+          prevProj[2] + (wantLat[2] - prevProj[2]) * rollAlpha,
+        ];
+      }
+      const curLatLen = V.len(e._aiLatDir);
+      if (curLatLen > 1e-4) {
+        const turnAxis = V.mul(e._aiLatDir, 1 / curLatLen);
+        const effRot = Math.min(ang, maxRot * clamp(curLatLen, 0.05, 1.0));
+        nd = V.norm(V.add(V.mul(dir, Math.cos(effRot)), V.mul(turnAxis, Math.sin(effRot))));
+      } else {
+        nd = dir;
+      }
+    } else {
+      nd = dd;
+    }
+  } else {
+    nd = ang <= maxRot || ang < 1e-5 ? dd : V.norm(V.add(V.mul(dir, Math.sin(ang - maxRot) / Math.sin(ang)), V.mul(dd, Math.sin(maxRot) / Math.sin(ang))));
+  }
+  const actualTurnG = (V.angle(dir, nd) / Math.max(dt, 1e-4)) * v / G0;
 
   // [3-2] X-40 ENSI 신경 손상(gLimit 감소) 처리 (공격 스냅 & 방어 사이드스텝 모두 동일 누적)
   if (e.isX40 && typeof MISSION55 !== 'undefined') {
@@ -562,13 +611,48 @@ function flyAI(e, dd, spd, nmax, dt) {
     if (e.sig.maxDecel) maxDecel = Math.max(maxDecel, e.sig.maxDecel);
     if (e.sig.maxAccel) maxAccel = Math.max(maxAccel, e.sig.maxAccel);
   }
-  const turnBleed = ((e.kind === 'escort' || e.isUav45) && !anyPsm) ? Math.max(0, actualG - 5.5) * (e.isX40 ? 1.8 : (e.isUav45 ? 2.8 : 4.2)) : 0;
-  const climbGravity = ((e.kind === 'escort' || e.isUav45 || isFlameout) && !anyPsm && !(sigActive && e.sig.kind === 'STEALTH_JTURN')) ? nd[1] * G0 * 1.15 : 0;
   const minSpdFloor = (sigActive && e.sig.minSpd) ? e.sig.minSpd : 40;
-  const effTargetSpd = isFlameout ? Math.min(v, 110) : (e.stalling ? (v + 35) : Math.max(minSpdFloor, spd - turnBleed * 1.5));
+  let nv;
+  if (useAiEnv && !anyPsm && !isFlameout && !(sigActive && e.sig.maxAccel) && typeof thrustAt === 'function') {
+    // 비추력 여유 Ps = (T - D(n)) / m - g*sin(gamma) 기반 속도 갱신 (고G 선회 중 부당한 가속 방지)
+    const rhoAi = dens(e.pos[1]);
+    const qAi = 0.5 * rhoAi * v * v;
+    const sAi = Math.max(8, aiRefAc.S || 30);
+    const qSAi = Math.max(1, qAi * sAi);
+    const mAi = Math.max(2500, ((aiRefAc.emptyLb || 20000) + 0.65 * (aiRefAc.fuelLb || 8000) + 1800) * LB);
+    const tPairAi = thrustAt(aiRefAc, 1.0, !aiRefAc.noAb, e.pos[1], aiMach, { rho: rhoAi, isSc: !!aiRefAc.supercruise });
+    const engHealthAi = clamp(1 - 0.72 * engDmgRatio, 0.18, 1.0);
+    const tAi = (!aiRefAc.noAb ? tPairAi.wetT : tPairAi.dryT) * engHealthAi;
+    const loadGAi = Math.hypot(1.0, Math.max(actualTurnG, actualG * 0.85));
+    const clAi = (loadGAi * mAi * G0) / qSAi;
+    const efAi = typeof getEnergyFightSpec === 'function' ? getEnergyFightSpec(aiRefAc) : { turnDragMul: 1 };
+    const cd0Ai = (aiRefAc.cd0 || 0.016) + 0.004;
+    const kAi = (aiRefAc.k || 0.08) * (efAi.turnDragMul || 1.0);
+    const wcdAi = typeof waveCD === 'function' ? waveCD(aiMach, !!aiRefAc.supercruise, aiRefAc) : 0;
+    const qWallAi = typeof qWallCdAt === 'function' ? qWallCdAt(aiRefAc, qAi) : 0;
+    const dAi = qSAi * (cd0Ai + wcdAi + qWallAi + kAi * clAi * clAi);
+    const climbG = (sigActive && e.sig.kind === 'STEALTH_JTURN') ? 0 : nd[1] * G0;
+    const psAccel = clamp((tAi - dAi) / mAi - climbG, -maxDecel, Math.max(maxAccel * 1.45, 22));
+    const wantSpd = e.stalling ? (v + 35) : Math.max(minSpdFloor, spd);
+    if (psAccel < 0) {
+      // 선회 항력이 추력을 초과(지속 G 초과): 목표 속도와 무관하게 에너지 감속
+      const decelRate = wantSpd < v ? Math.max(-maxDecel, psAccel - 6) : psAccel;
+      nv = v + decelRate * dt;
+    } else if (wantSpd >= v) {
+      nv = v + Math.min(wantSpd - v, psAccel * dt);
+    } else {
+      // 감속 명령: 스로틀 다운/에어브레이크로 부드럽게 감속
+      nv = v + Math.max(wantSpd - v, -maxDecel * dt);
+    }
+    nv = Math.max(minSpdFloor, nv);
+  } else {
+    const turnBleed = ((e.kind === 'escort' || e.isUav45) && !anyPsm) ? Math.max(0, actualG - 5.5) * (e.isX40 ? 1.8 : (e.isUav45 ? 2.8 : 4.2)) : 0;
+    const climbGravity = ((e.kind === 'escort' || e.isUav45 || isFlameout) && !anyPsm && !(sigActive && e.sig.kind === 'STEALTH_JTURN')) ? nd[1] * G0 * 1.15 : 0;
+    const effTargetSpd = isFlameout ? Math.min(v, 110) : (e.stalling ? (v + 35) : Math.max(minSpdFloor, spd - turnBleed * 1.5));
 
-  let nv = v + clamp(effTargetSpd - v, -maxDecel * dt, maxAccel * dt) - (turnBleed + climbGravity + (isFlameout ? 4.5 : 0)) * dt;
-  nv = Math.max(minSpdFloor, nv);
+    nv = v + clamp(effTargetSpd - v, -maxDecel * dt, maxAccel * dt) - (turnBleed + climbGravity + (isFlameout ? 4.5 : 0)) * dt;
+    nv = Math.max(minSpdFloor, nv);
+  }
 
   const old = e.vel; e.vel = V.mul(nd, nv);
   e.acc = V.mul(V.sub(e.vel, old), 1 / dt);
@@ -2680,6 +2764,10 @@ function stepAntiKiteLeash(W, e, tgt, rel, d, dt) {
   if (!e || !tgt || !tgt.alive || e.retreating) return false;
   if (e.isUav || e.isM6Uav || e.isSluav || e.isSubRafale || e.isAasPart || e.isSubPart) return false;
   if (e.isAdfx02 && e.adfxPhase === 3) return false;
+  // 교전·피격 이력이 없는 원거리 호위기가 편대 비행 중 FORCE_RECOMMIT으로 진동하지 않도록 방지
+  const hasCombatHistory = !!(e._engaged || e.hunt || e.ace || e.isMpBot || (e.hpMax && e.hp < e.hpMax) || (e.def && e.def.m));
+  if (d < ENGAGE_RANGE) e._engaged = true;
+  if (!hasCombatHistory && d >= ENGAGE_RANGE) return false;
 
   e.recommitT = Math.max(0, (e.recommitT || 0) - dt);
   e.coldStreakT = e.coldStreakT || 0;
@@ -3799,7 +3887,8 @@ function canSquadFireMissile(W, e, tgt, ignoreGap) {
   const maxInFlight = DIFF.maxInFlightMsl || 4;
   let activeCount = 0;
   for (const m of (W.missiles || [])) {
-    if (m.alive && !m.lost && m.side === 1 && m.tgt === tgt) activeCount++;
+    const isEnemyMsl = m.side != null ? m.side === 1 : !!(m.owner && m.owner.side === 1);
+    if (m.alive && !m.lost && isEnemyMsl && m.tgt === tgt) activeCount++;
   }
   if (activeCount >= maxInFlight) return false;
   if (!ignoreGap) {
@@ -4007,7 +4096,7 @@ function aiEscort(W, e, dt) {
       }
     }
   }
-  aiDefense(W, e);
+  aiDefense(W, e, dt);
   const rel = V.sub(tgt.pos, e.pos), d = V.len(rel);
 
   // [ACE+ 적기 능동 EW 재밍]: 적기 전용 3모드(BARRAGE / SPOT / EMCON) — ACE(0.72) / APEX(1.00) / OMEGA(1.18) 차등 재밍 + 수동 HOJ/AIR-ARM 확률 감지 시 EMCON 소등!
@@ -4642,8 +4731,11 @@ function aiEscort(W, e, dt) {
   // [2-A] 전역 무한 도주 원천 차단 리시 (Anti-Kite Combat Leash — 전 난이도·전 에이스 공통)
   const antiKiteRecommit = (tgt === P) ? stepAntiKiteLeash(W, e, P, rel, d, dt) : false;
 
-  // [2-B] 시그니처 기동 + 공용 BFM(NORMAL+) 상태 머신 (단, antiKiteRecommit 강제 재돌입 중이거나 MP 봇은 건너뜀)
-  const sigOut = (tgt === P && !antiKiteRecommit && !e.isMpBot)
+  // [2-B] 미사일 위협 회피 최우선 판정: 진행 중인 시그니처/BFM 기동보다 회피를 먼저 평가해 위협 무시 방지
+  const mustEvadeNow = !!(e.def && W.t >= e.def.react);
+
+  // [2-C] 시그니처 기동 + 공용 BFM(NORMAL+) 상태 머신 (단, 회피 중이거나 강제 재돌입/MP 봇은 건너뜀)
+  const sigOut = (!mustEvadeNow && tgt === P && !antiKiteRecommit && !e.isMpBot)
     ? (stepAceSignatureManeuver(W, e, P, rel, d, dt)
       || stepStandardSignatureManeuver(W, e, P, rel, d, dt)
       || stepCommonBfmManeuver(W, e, P, rel, d, dt))
@@ -4662,7 +4754,7 @@ function aiEscort(W, e, dt) {
     return;
   }
 
-  if (e.def && W.t >= e.def.react) {
+  if (mustEvadeNow) {
     if (e.psm) e.psm = null;
     dd = defDir(W, e);
     if (e.isX40) {
@@ -4974,8 +5066,7 @@ function stepMission(W, dt) {
   if (W.mission === 8) return stepMission7(W, dt);
   if (W.mission === 9 && typeof stepMission8 === 'function') return stepMission8(W, dt);
   if (W.mission === 10 && typeof stepMission9 === 'function') return stepMission9(W, dt);
-  if (W.mission === 12 && typeof stepStonehenge === 'function') return stepStonehenge(W, dt);
-  if (W.mission === 13 && typeof stepMission13 === 'function') return stepMission13(W, dt);
+  if (W.mission === 12 || W.mission === 13) return; // weapons.js stepWorld에서 틱당 1회 실행
   const P = W.player;
   if (W.phase === 'TAKEOFF' && P.pos[1] - terrainH(P.pos[0], P.pos[2]) > 150 && V.len(P.vel) > 110) {
     W.phase = 'INTERCEPT'; msg(W, 'INTERCEPT: 폭격기 4기를 모두 격추하라 (호위기 2기 주의)', 6);
@@ -5469,8 +5560,8 @@ function stepSamMissile(W, s, dt) {
     if (s.active) {
       if ((!isMslTgt && s.t > 0.8 && V.angle(V.sub(s.tgt.pos, s.pos), dir) > effFov * D2R) || (doTick && s.t > 0.8 && !hasLOS(s.pos, s.tgt.pos))) s.lost = true;
       else if (doTick && s.tgt === P) { // 플레이어 항공기는 정밀 빔으로 노칭 가능
-        const rrp = V.dot(P.vel, V.norm(V.sub(P.pos, s.pos)));
-        s.zeroP = Math.abs(rrp) < 5 ? s.zeroP + 0.1 : 0;
+        const rrp = (typeof notchSpeed === 'function') ? notchSpeed(s.pos, P.pos, P.vel) : Math.abs(V.dot(P.vel, V.norm(V.sub(P.pos, s.pos))));
+        s.zeroP = rrp < 5 ? s.zeroP + 0.1 : 0;
         if (rnd() < notchProb(rrp) * NOTCH.probMul || s.zeroP >= NOTCH.holdT) s.lost = true;
       }
     } else if (doTick) { // 중간유도: 지상 SAM은 LOCK 유지 필요, 함선(이지스 다중채널) 또는 기지 특수 SAM은 발사대 생존+LOS 유지 시 유도
@@ -5493,7 +5584,7 @@ function stepSamMissile(W, s, dt) {
   s.radiating = !s.lost && s.tgt === P;
   let a = ZERO;
   if (tp) {
-    const effTp = (typeof applyMultipathOffset === 'function' && !isMslTgt) ? applyMultipathOffset(s, tp, s.tgt || orig) : tp;
+    const effTp = (typeof applyMultipathOffset === 'function' && !isMslTgt) ? applyMultipathOffset(W, s, tp, s.tgt || orig) : tp;
     const samJammed = s.tgt === P && P.alive && (
       inJamRange(W, s.pos) ||
       (P.ac && P.ac.alq131 && V.dist(s.pos, P.pos) <= (typeof ALQ131 !== 'undefined' ? ALQ131.range : 15000))
@@ -6270,7 +6361,7 @@ function aiWingman(W, w, dt) {
   if (w.gs) { wingTakeoff(W, w, dt); return; }
   // 윙맨 공용 미사일/SAM 방어 기만체(채프·플레어) 대응
   if (!w.isUav45 && w.rtbState !== 'ROLLOUT' && w.rtbState !== 'REARM') {
-    aiDefense(W, w);
+    aiDefense(W, w, dt);
   }
   // 미션 3 아군 A-10C: 중파 손상 또는 탄약 소진 시 개별적으로 기지 활주로 귀환 -> 착륙 -> 수리/재무장 -> 재이륙 복귀
   if (w.rtbState) { stepWingmanRtb(W, w, dt); return; }

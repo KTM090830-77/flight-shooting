@@ -1660,7 +1660,7 @@ const DEBUG_CHEAT_CODE = 'cheatcodefordebug';
 let _debugCheatIdx = 0;
 function checkDebugCheatKey(e) {
   const inHangarApexM1 = briefing && sel.mission === 1 && sel.diff === 'apex' && !sel.resetModal && !sel.trainingMenu;
-  const inFlightApexM1 = !briefing && W && W.mission === 1 && (typeof DIFF_KEY !== 'undefined' && DIFF_KEY === 'apex') && !(W.player && W.player.pal && W.player.pal.active);
+  const inFlightApexM1 = !briefing && W && W.mission === 1 && (typeof DIFF !== 'undefined' && DIFF && DIFF.key === 'apex') && !(W.player && W.player.pal && W.player.pal.active);
   if (!inHangarApexM1 && !inFlightApexM1) {
     _debugCheatIdx = 0;
     return false;
@@ -2133,7 +2133,12 @@ window.addEventListener('keydown', (e) => {
       beep(680, 0.05, 0.03);
     }
     else if (e.code === 'KeyC' && typeof loadPersistedCheckpoint === 'function' && loadPersistedCheckpoint()) {
-      resumePersistedCheckpoint();
+      try {
+        resumePersistedCheckpoint();
+      } catch (err) {
+        console.error('[Checkpoint] Failed to resume corrupted checkpoint:', err);
+        if (typeof clearPersistedCheckpoint === 'function') clearPersistedCheckpoint();
+      }
     }
     else if (e.code === 'Enter') {
       sel.inspect = false;
@@ -3144,7 +3149,14 @@ function frame(now) {
     const simDt = (!W.isMultiplayer && W.tutorial) ? dt * (W.tutorial.timeScale || 0.08) : dt;
     readInput(simDt); acc += simDt;
     W.player.seekDir = view.look ? CAM.f.slice() : null;
-    while (acc >= DT) { stepWorld(W, inp); acc -= DT; }
+    const MAX_SIM_STEPS = 3;
+    let simSteps = 0;
+    while (acc >= DT && simSteps < MAX_SIM_STEPS) {
+      stepWorld(W, inp);
+      acc -= DT;
+      simSteps++;
+    }
+    if (acc >= DT) acc = 0;
     if (typeof window.SFX !== 'undefined' && window.SFX.updateFlight) {
       window.SFX.updateFlight(W, W.player, view.mode, dt);
     }

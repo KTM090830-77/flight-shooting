@@ -633,16 +633,30 @@
     return P;
   }
 
-  // 락온된 공중 표적에 대한 76mm 대공포 예측 리드 포인트 계산 (SPAAG / 이지스함 핵심 기능)
-  function solveSurfaceAirLead(shooterPos, tgtPos, tgtVel, projSpd) {
+  // 락온된 공중/지상 표적에 대한 중력+항력 탄도 예측 리드 포인트 계산 (SPAAG 76mm / 이지스함 / AI 포술 공용)
+  function solveSurfaceAirLead(shooterPos, tgtPos, tgtVel, projSpd, projOpts, windVec) {
     if (!shooterPos || !tgtPos) return null;
-    const vSpd = Math.max(200, projSpd || 1180);
+    const vSpd = Math.max(120, projSpd || 1180);
+    const opts = projOpts || { kind: 'shell', caliberMm: 76 };
+    if (typeof solveBallisticIntercept === 'function') {
+      const sol = solveBallisticIntercept(shooterPos, [0, 0, 0], tgtPos, tgtVel || [0, 0, 0], vSpd, opts, windVec || null);
+      if (sol) {
+        return {
+          pos: sol.aimPoint,
+          dir: sol.dir,
+          tti: sol.tof,
+          dist: sol.dist,
+          dropM: sol.dropM,
+          impactSpd: sol.impactSpd,
+        };
+      }
+    }
     const tv = tgtVel || [0, 0, 0];
     const relX = tgtPos[0] - shooterPos[0];
     const relY = tgtPos[1] - shooterPos[1];
     const relZ = tgtPos[2] - shooterPos[2];
     const d0 = Math.hypot(relX, relY, relZ);
-    if (d0 < 10) return { pos: tgtPos.slice(), tti: 0.05, dist: d0 };
+    if (d0 < 10) return { pos: tgtPos.slice(), tti: 0.05, dist: d0, dropM: 0, impactSpd: vSpd };
     let t = d0 / vSpd;
     let lx = tgtPos[0], ly = tgtPos[1], lz = tgtPos[2];
     for (let i = 0; i < 4; i++) {
@@ -651,7 +665,7 @@
       lz = tgtPos[2] + tv[2] * t;
       t = Math.hypot(lx - shooterPos[0], ly - shooterPos[1], lz - shooterPos[2]) / vSpd;
     }
-    return { pos: [lx, ly, lz], tti: t, dist: d0 };
+    return { pos: [lx, ly, lz], tti: t, dist: d0, dropM: 0.5 * 9.81 * t * t, impactSpd: vSpd };
   }
 
   function _getSurfaceTurretMuzzle(u) {
@@ -836,11 +850,15 @@
         id: 'SR_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         kind: 'rocket',
         ammoId: ammo.id,
+        caliberMm: spec.isNaval ? 180 : 122,
         owner: P,
         side: P.side != null ? P.side : 0,
         team: P.team || null,
         pos: muz.pos.slice(),
-        vel: [muz.dir[0] * ammo.speed, Math.max(25, muz.dir[1] * ammo.speed + 42), muz.dir[2] * ammo.speed],
+        vel: [muz.dir[0] * (ammo.speed * 0.68), Math.max(25, muz.dir[1] * (ammo.speed * 0.68) + 38), muz.dir[2] * (ammo.speed * 0.68)],
+        speedMax: ammo.speed,
+        burnT: ammo.guided ? 4.5 : 1.4,
+        thrustAccel: ammo.guided ? 150 : 210,
         dmg: ammo.dmg,
         splashR: ammo.splashR,
         armorPen: ammo.armorPen || 1.0,
@@ -848,7 +866,7 @@
         tgt,
         tgtPos,
         t: 0,
-        life: ammo.guided ? 28 : 16,
+        life: ammo.guided ? 28 : 18,
         alive: true,
         trail: [],
       });
@@ -1206,8 +1224,15 @@
         if (pr.trail.length > 14) pr.trail.shift();
       }
 
+      const windVec = W && W.env && W.env.windVec;
       if (pr.guided) {
+        // 유도탄(PGM · 맨패즈 · 재블린 · 함대 SAM): 추진 연소 구간 가속 + 공력 항력 + 유도 기동 항력 + 연소 종료 후 중력 낙하
+        const burnT = pr.burnT != null ? pr.burnT : (pr.kind === 'sam' ? 6.5 : pr.kind === 'manpads' ? 3.2 : 4.2);
+        const curSpd = Math.max(1, V.len(pr.vel));
+        const curDir = [pr.vel[0] / curSpd, pr.vel[1] / curSpd, pr.vel[2] / curSpd];
         let aimPos = pr.tgt && pr.tgt.alive ? pr.tgt.pos : pr.tgtPos;
+        let nextDir = curDir;
+        let turnAng = 0;
         if (aimPos) {
           if (pr.topAttack && pr.t < 2.2) {
             aimPos = [aimPos[0], aimPos[1] + 150, aimPos[2]];
@@ -1215,20 +1240,42 @@
           const toT = V.sub(aimPos, pr.pos);
           const dist = V.len(toT);
           if (dist > 1) {
-            const wantSpd = pr.speedMax || V.len(pr.vel) || 380;
-            const curDir = V.norm(pr.vel);
             const tgtDir = [toT[0] / dist, toT[1] / dist, toT[2] / dist];
             const turnK = Math.min(1, dt * (pr.kind === 'manpads' || pr.kind === 'sam' ? 7.5 : 4.8));
-            const nd = V.norm([
+            nextDir = V.norm([
               curDir[0] + (tgtDir[0] - curDir[0]) * turnK,
               curDir[1] + (tgtDir[1] - curDir[1]) * turnK,
               curDir[2] + (tgtDir[2] - curDir[2]) * turnK,
             ]);
-            pr.vel = [nd[0] * wantSpd, nd[1] * wantSpd, nd[2] * wantSpd];
+            turnAng = Math.acos(clamp(curDir[0] * nextDir[0] + curDir[1] * nextDir[1] + curDir[2] * nextDir[2], -1, 1));
           }
         }
+        const thrustA = pr.t < burnT ? (pr.thrustAccel || (pr.kind === 'sam' ? 240 : 175)) : 0;
+        const maxSpd = pr.speedMax || 420;
+        let spdNext = thrustA > 0 ? Math.min(maxSpd, curSpd + thrustA * dt) : curSpd;
+        // 기동 유도항력(Turn Drag) 반영
+        spdNext = Math.max(60, spdNext * Math.max(0.85, 1 - turnAng * 0.45));
+        pr.vel = [nextDir[0] * spdNext, nextDir[1] * spdNext, nextDir[2] * spdNext];
+        // 공력 항력 + 중력 적용 (추진 중에는 양력으로 중력 일부 상쇄, 연소 후에는 본격 중력 강하)
+        const gravScale = (pr.t < burnT || spdNext > 190) ? 0.25 : 1.0;
+        if (typeof stepBallisticVelocity === 'function') {
+          stepBallisticVelocity(pr.vel, pr.pos, { kind: 'rocket', caliberMm: pr.caliberMm || 120, noGravity: true }, dt, windVec);
+        }
+        pr.vel[1] -= 9.81 * gravScale * dt;
       } else {
-        pr.vel[1] -= 9.81 * dt;
+        // 비유도 로켓(MLRS HE/HEAT): 초기 추력 연소 + 전 구간 중력·공력 항력 적용
+        if (pr.kind === 'rocket' && pr.t < (pr.burnT || 1.4)) {
+          const curSpd = Math.max(1, V.len(pr.vel));
+          const maxSpd = pr.speedMax || 380;
+          const addSpd = Math.min(maxSpd, curSpd + (pr.thrustAccel || 210) * dt);
+          const sc = addSpd / curSpd;
+          pr.vel[0] *= sc; pr.vel[1] *= sc; pr.vel[2] *= sc;
+        }
+        if (typeof stepBallisticVelocity === 'function') {
+          stepBallisticVelocity(pr.vel, pr.pos, pr, dt, windVec);
+        } else {
+          pr.vel[1] -= 9.81 * dt;
+        }
       }
 
       pr.pos[0] += pr.vel[0] * dt;
@@ -1268,7 +1315,7 @@
 
       if (detonated) {
         pr.alive = false;
-        if (typeof addFl === 'function') addFl(W, pr.pos, (pr.splashR || 10) >= 24 ? 1.5 : 0.8);
+        if (W && W.fx) W.fx.push({ type: 'boom', pos: pr.pos.slice(), t: 0, big: (pr.splashR || 10) >= 24 });
         const applyDmg = (e, dmgAmt) => {
           if (!e || !e.alive) return;
           if (e.isSurface && e.surfaceSpec) {
@@ -1371,8 +1418,17 @@
 
       if (bestTgt) {
         const isAirTgt = !bestTgt.isSurface && bestTgt.pos[1] > u.pos[1] + 25;
-        const lead = isAirTgt && spec.hasAirLead
-          ? solveSurfaceAirLead(u.pos, bestTgt.pos, bestTgt.vel, (spec.mainGun && spec.mainGun.muzzle) || 1180)
+        const gunCal = (spec.mainGun && spec.mainGun.caliberMm) || 76;
+        const gunMuz = (spec.mainGun && spec.mainGun.muzzle) || 1180;
+        const lead = (!spec.noMainGun)
+          ? solveSurfaceAirLead(
+              u.pos,
+              bestTgt.pos,
+              bestTgt.vel || [0, 0, 0],
+              gunMuz,
+              { kind: 'shell', caliberMm: gunCal, ammoId: isAirTgt ? 'AA' : 'AP' },
+              W && W.env && W.env.windVec
+            )
           : { pos: bestTgt.pos };
         const aimP = lead ? lead.pos : bestTgt.pos;
         const rx = aimP[0] - u.pos[0], ry = aimP[1] - (u.pos[1] + 2.5), rz = aimP[2] - u.pos[2];
@@ -1573,7 +1629,14 @@
       if (spec.hasAirLead) {
         const mode = Array.isArray(spec.ammoModes) ? spec.ammoModes[clamp(P.surfAmmoIdx || 0, 0, spec.ammoModes.length - 1)] : null;
         const muzzle = (mode && mode.muzzle) ? mode.muzzle : ((spec.mainGun && spec.mainGun.muzzle) || 1180);
-        const lead = solveSurfaceAirLead(P.pos, tgt.pos, tgt.vel, muzzle);
+        const lead = solveSurfaceAirLead(
+          P.pos,
+          tgt.pos,
+          tgt.vel,
+          muzzle,
+          { kind: 'shell', caliberMm: (spec.mainGun && spec.mainGun.caliberMm) || 76, ammoId: mode ? mode.id : 'AA', armorPen: mode ? mode.armorPen : 1.0 },
+          W && W.env && W.env.windVec
+        );
         const ls = (lead && typeof proj === 'function') ? proj(lead.pos) : null;
         if (ls) {
           if (ts) {
@@ -1588,7 +1651,8 @@
           ctx.lineWidth = 2.0;
           ctx.beginPath(); ctx.arc(ls[0], ls[1], 11, 0, Math.PI * 2); ctx.stroke();
           ctx.beginPath(); ctx.arc(ls[0], ls[1], 2.5, 0, Math.PI * 2); ctx.fillStyle = '#ffea55'; ctx.fill();
-          txtFit(ctx, `LEAD ${lead.tti.toFixed(1)}s`, ls[0], ls[1] + 22, 90, '#55f5ff', 'center', 9.5, 8);
+          const spdTag = lead.impactSpd ? ` · ${Math.round(lead.impactSpd)}m/s` : '';
+          txtFit(ctx, `LEAD ${lead.tti.toFixed(1)}s${spdTag}`, ls[0], ls[1] + 22, 130, '#55f5ff', 'center', 9.5, 8);
         }
       }
     }

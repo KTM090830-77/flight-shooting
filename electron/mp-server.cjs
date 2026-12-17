@@ -16,7 +16,7 @@ const DEFAULT_RULES = {
   startDistKm: 24,       // 8 (WVR), 24 (BVR), 50 (Long), 56 (Capital Conquest)
   terrain: 'FLAT',       // FLAT, MOUNTAIN, CANYON
   botFill: false,
-  testNoEnemyFire: true, // 테스트용: 적 AI 미사일/무장 발사 억제
+  testNoEnemyFire: false, // 기본값 false (테스트 모드에서만 명시적으로 활성화)
   genLimit: 'ALL',       // ALL, 3G, 4G, 4.5G, 5G
   presetLimit: 'ALL',    // ALL, WVR, BVR, CONQUEST
   baseMaxHp: 26000,      // CAPITAL_CONQUEST HQ HP per side (20v20 default 26,000 HP)
@@ -221,6 +221,125 @@ const STEALTH_MULTIROLE_AIRCRAFT = new Set([
   'f35a', 'f35b', 'f35c', 'f35a_eur', 'f35b_eur', 'f35a_jp', 'f35b_jp', 'f35a_rok', 'f35c_nuke',
   'su75', 'j35', 'j35_cn', 'kf21_b3', 'faxx', 'gcap', 'fcas', 'kfxx',
 ]);
+
+// ============================================================================
+// Server-side Authoritative Validation Helpers (HP, Loadout, Movement, Hits)
+// ============================================================================
+const SERVER_ROLE_HP_CAP = {
+  FIGHTER: 195,
+  INTERCEPTOR: 205,
+  MULTIROLE: 195,
+  STRIKE: 225,
+  ATTACKER: 245,
+  SEAD_EW: 205,
+  RECON: 185,
+  BOMBER: 380,
+  AWACS: 360,
+  ATTACK_HELI: 215,
+  TRANSPORT_HELI: 240,
+  SPECIAL: 230,
+};
+
+function resolveServerHpMax(acKey, branch, surfaceClass, isNaval, requestedHpMax) {
+  if (branch === 'SURFACE') {
+    return resolveSurfaceHpMax(surfaceClass, !!isNaval);
+  }
+  const k = String(acKey || 'f16').trim().toLowerCase();
+  if (k === LINDWURM_KEY) return 450;
+  if (k === 'b2a' || k === 'b1b' || k === 'tu160m2' || k === 'h20' || k === 'pakda') return 380;
+  if (k === 'tu22' || k === 'h6k' || k === 'ac130') return 350;
+  if (k === 'e737' || k === 'a100' || k === 'kj2000') return 360;
+  const role = resolveAircraftRole(k);
+  const cap = SERVER_ROLE_HP_CAP[role] || 195;
+  const fallback = role === 'BOMBER' ? 340 : role === 'ATTACKER' ? 210 : role === 'SPECIAL' ? 200 : 165;
+  const req = Number(requestedHpMax);
+  if (!Number.isFinite(req) || req <= 0) return fallback;
+  return clamp(Math.round(req), 80, cap);
+}
+
+function sanitizeCustomLoadout(raw) {
+  if (raw == null) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) return null;
+  let encodedLen = 0;
+  try {
+    encodedLen = Buffer.byteLength(JSON.stringify(raw), 'utf8');
+  } catch {
+    return null;
+  }
+  if (encodedLen > 4096) return null;
+  const keys = Object.keys(raw);
+  if (keys.length > 32) return null;
+  const out = {};
+  for (const k of keys) {
+    if (typeof k !== 'string' || k.length === 0 || k.length > 32 || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    const v = raw[k];
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      out[k] = clamp(Math.round(v * 100) / 100, 0, 64);
+    } else if (typeof v === 'boolean') {
+      out[k] = v;
+    } else if (typeof v === 'string') {
+      out[k] = cleanStr(v, 32, '');
+    } else if (Array.isArray(v) && v.length <= 24) {
+      out[k] = v.slice(0, 24).map((item) => {
+        if (typeof item === 'string') return cleanStr(item, 32, '');
+        if (typeof item === 'number' && Number.isFinite(item)) return clamp(item, 0, 64);
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          const slot = {};
+          if (item.wpn != null) slot.wpn = cleanStr(item.wpn, 32, '');
+          if (item.key != null) slot.key = cleanStr(item.key, 32, '');
+          if (item.count != null && Number.isFinite(Number(item.count))) slot.count = clamp(Math.floor(Number(item.count)), 0, 16);
+          return slot;
+        }
+        return null;
+      });
+    }
+  }
+  return out;
+}
+
+function resolveMaxWeaponDamage(weaponLabel, isBaseHit) {
+  const w = String(weaponLabel || '').toLowerCase();
+  if (isBaseHit) {
+    if (/gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/.test(w)) return 85;
+    if (/b61|nuke|핵/.test(w)) return 1600;
+    if (/faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|mk84|kab|torpedo/.test(w)) return 1600;
+    return 950;
+  }
+  if (/gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/.test(w)) return 38;
+  if (/eml|rail|tls|laser|mpbm|plsl|swbm|faeb|nuke/.test(w)) return 280;
+  if (/aim|r73|r77|r27|r37|r33|pl1|pl15|pl10|mica|meteor|iris|asraam|qaam|darkfire|aam|sam|manpads|stinger|igla|vikhr|hellfire|missile/.test(w)) return 210;
+  return 220;
+}
+
+function validatePeerStateUpdate(peer, nextPos, nowMs) {
+  if (!Array.isArray(nextPos) || nextPos.length !== 3 || !nextPos.every(Number.isFinite)) {
+    return { ok: false, reason: 'INVALID_POS' };
+  }
+  const clamped = nextPos.map((n) => clamp(n, -250000, 250000));
+  if (peer.lastVerifiedPos && Array.isArray(peer.lastVerifiedPos) && peer.lastVerifiedPos.length === 3 && peer._lastStateMs) {
+    const dtSec = Math.max(0.02, (nowMs - peer._lastStateMs) / 1000);
+    if (dtSec < 12) {
+      const k = String(peer.aircraft || '').toLowerCase();
+      const maxSpd = peer.branch === 'SURFACE'
+        ? 55
+        : HELI_AIRCRAFT.has(k)
+          ? 145
+          : RECON_AIRCRAFT.has(k)
+            ? 1250
+            : 1120;
+      const dist = Math.hypot(
+        clamped[0] - peer.lastVerifiedPos[0],
+        clamped[1] - peer.lastVerifiedPos[1],
+        clamped[2] - peer.lastVerifiedPos[2]
+      );
+      const allowed = maxSpd * Math.max(dtSec, 0.25) * 1.50 + 950;
+      if (dist > allowed) {
+        return { ok: false, reason: 'TELEPORT_REJECTED', dist, allowed };
+      }
+    }
+  }
+  return { ok: true, pos: clamped };
+}
 
 function hasTeamReconAirborne(room, team) {
   if (!room || !room.players || !team) return false;
@@ -1932,6 +2051,8 @@ function createMultiplayerEngine(engineOpts = {}) {
       }
       const sp = computeSpawnPoint(room, p, idx);
       p.pos = sp.pos.slice();
+      p.lastVerifiedPos = sp.pos.slice();
+      p._lastStateMs = Date.now();
       p.fwd = sp.fwd.slice();
       p.up = [0, 1, 0];
       p.vel = sp.vel.slice();
@@ -1939,9 +2060,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       p.spawnDeck = sp.spawnDeck || null;
       p.spawnDeckLabel = sp.spawnDeckLabel || '';
       p.spd = sp.onGround ? 0 : 240;
-      p.hpMax = isSurfPeer
-        ? resolveSurfaceHpMax(p.surfaceClass, !!(room.match.conquest && room.match.conquest.isNaval))
-        : clamp(p.hpMax || 160, 80, 900);
+      p.hpMax = resolveServerHpMax(p.aircraft, p.branch, p.surfaceClass, !!(room.match.conquest && room.match.conquest.isNaval), p.hpMax);
       p.hp = p.hpMax;
       p.alive = true;
       p.ravenCoreDetached = false;
@@ -3035,6 +3154,9 @@ function createMultiplayerEngine(engineOpts = {}) {
 
     const sp = computeSpawnPoint(room, p, p.spawnSlot || 0);
     p.pos = sp.pos.slice();
+    p.lastVerifiedPos = sp.pos.slice();
+    p._lastStateMs = Date.now();
+    p.hpMax = resolveServerHpMax(p.aircraft, p.branch, p.surfaceClass, !!(room.match && room.match.conquest && room.match.conquest.isNaval), p.hpMax);
     p.fwd = sp.fwd.slice();
     p.up = [0, 1, 0];
     if (pendingSpecialAlert) {
@@ -3218,6 +3340,10 @@ function createMultiplayerEngine(engineOpts = {}) {
       peer.connected = false;
       peer.ws = null;
       releaseEmergencySlotsForPeer(room, peer.id);
+      if (room.hostId === peer.id) {
+        const nextHost = Array.from(room.players.values()).find((p) => p.connected && p.id !== peer.id);
+        if (nextHost) room.hostId = nextHost.id;
+      }
       broadcastRoom(room, serializeRoomState(room));
       return;
     }
@@ -3285,10 +3411,27 @@ function createMultiplayerEngine(engineOpts = {}) {
       localIps: listLocalNetworkAddresses(),
     });
 
+    let _msgWindowStart = Date.now();
+    let _msgWindowCount = 0;
+
     ws.on('message', (raw) => {
+      const nowMs = Date.now();
+      if (nowMs - _msgWindowStart >= 1000) {
+        _msgWindowStart = nowMs;
+        _msgWindowCount = 0;
+      }
+      _msgWindowCount += 1;
+      if (_msgWindowCount > 400) {
+        try { ws.close(1008, 'Rate limit exceeded'); } catch { /* noop */ }
+        return;
+      }
+      if (_msgWindowCount > 140) return;
+
       let msg;
       try {
-        msg = JSON.parse(typeof raw === 'string' ? raw : raw.toString('utf8'));
+        const rawStr = typeof raw === 'string' ? raw : raw.toString('utf8');
+        if (rawStr.length > 65536) return;
+        msg = JSON.parse(rawStr);
       } catch {
         return;
       }
@@ -3368,9 +3511,9 @@ function createMultiplayerEngine(engineOpts = {}) {
           peer.callsign = cleanStr(msg.callsign, 18, peer.callsign || 'VIPER');
           peer.aircraft = reqAc;
           peer.gen = resolveAircraftGen(peer.aircraft, msg.gen);
-          peer.hpMax = clamp(msg.hpMax || 160, 80, 450);
+          peer.hpMax = resolveServerHpMax(peer.aircraft, peer.branch, peer.surfaceClass, false, msg.hpMax);
           peer.presetIdx = clamp(msg.presetIdx || 0, 0, 20);
-          peer.customLoadout = msg.customLoadout || null;
+          peer.customLoadout = sanitizeCustomLoadout(msg.customLoadout);
           peer.ready = false;
 
           const roomId = makeRoomCode(rooms);
@@ -3448,7 +3591,7 @@ function createMultiplayerEngine(engineOpts = {}) {
                 sendJson(ws, {
                   type: 'error',
                   code: 'TEAM_BUDGET_FULL',
-                  message: '양 팀의 공방전 50점 코스트 예산(또는 정원)이 가득 차 중도 난입할 수 없습니다.',
+                  message: `양 팀의 공방전 ${getConquestTeamBudget(room.rules.maxPlayers)}점 코스트 예산(또는 정원)이 가득 차 중도 난입할 수 없습니다.`,
                 });
                 return;
               }
@@ -3476,9 +3619,9 @@ function createMultiplayerEngine(engineOpts = {}) {
           peer.titleTag = cleanStr(msg.titleTag, 24, peer.titleTag || '');
           peer.aircraft = joinAc;
           peer.gen = resolveAircraftGen(peer.aircraft, msg.gen);
-          peer.hpMax = clamp(msg.hpMax || 160, 80, 450);
+          peer.hpMax = resolveServerHpMax(peer.aircraft, peer.branch, peer.surfaceClass, !!(room.match && room.match.conquest && room.match.conquest.isNaval), msg.hpMax);
           peer.presetIdx = clamp(msg.presetIdx || 0, 0, 20);
-          peer.customLoadout = msg.customLoadout || null;
+          peer.customLoadout = sanitizeCustomLoadout(msg.customLoadout);
           peer.ready = false;
           peer.team = assignedTeam;
           peer.roomId = room.id;
@@ -3488,6 +3631,8 @@ function createMultiplayerEngine(engineOpts = {}) {
             const teamIdx = Array.from(room.players.values()).filter((p) => p.team === peer.team).length - 1;
             const sp = computeSpawnPoint(room, peer, Math.max(0, teamIdx));
             peer.pos = sp.pos.slice();
+            peer.lastVerifiedPos = sp.pos.slice();
+            peer._lastStateMs = Date.now();
             peer.fwd = sp.fwd.slice();
             peer.up = [0, 1, 0];
             peer.vel = sp.vel.slice();
@@ -3646,9 +3791,11 @@ function createMultiplayerEngine(engineOpts = {}) {
             peer.aircraft = reqAc;
             peer.gen = resolveAircraftGen(peer.aircraft, msg.gen);
           }
-          if (msg.hpMax != null) peer.hpMax = clamp(msg.hpMax, 80, 450);
+          if (msg.hpMax != null || msg.aircraft) {
+            peer.hpMax = resolveServerHpMax(peer.aircraft, peer.branch, peer.surfaceClass, !!(room.match && room.match.conquest && room.match.conquest.isNaval), msg.hpMax != null ? msg.hpMax : peer.hpMax);
+          }
           if (msg.presetIdx != null) peer.presetIdx = clamp(msg.presetIdx, 0, 20);
-          if (msg.customLoadout !== undefined) peer.customLoadout = msg.customLoadout;
+          if (msg.customLoadout !== undefined) peer.customLoadout = sanitizeCustomLoadout(msg.customLoadout);
           if (room.status === 'LOBBY') {
             // Re-validate balance (50 PT budget in Conquest / ±0.5G in other modes); unready violating peers
             const bal = validateGenerationBalance(Array.from(room.players.values()), room.rules.mode, room.rules);
@@ -3820,10 +3967,20 @@ function createMultiplayerEngine(engineOpts = {}) {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room || room.status !== 'PLAYING' || !peer.alive) return;
           if (Array.isArray(msg.pos) && msg.pos.length === 3) {
-            peer.pos = msg.pos.map((n) => clamp(n, -250000, 250000));
+            const stNow = Date.now();
+            const posCheck = validatePeerStateUpdate(peer, msg.pos, stNow);
+            if (posCheck.ok) {
+              peer.pos = posCheck.pos;
+              peer.lastVerifiedPos = posCheck.pos.slice();
+              peer._lastStateMs = stNow;
+            } else {
+              peer._posRejectCount = (peer._posRejectCount || 0) + 1;
+              if (peer.lastVerifiedPos) peer.pos = peer.lastVerifiedPos.slice();
+            }
           }
           if (Array.isArray(msg.vel) && msg.vel.length === 3) {
-            peer.vel = msg.vel.map((n) => clamp(n, -2500, 2500));
+            const maxVel = peer.branch === 'SURFACE' ? 80 : 1400;
+            peer.vel = msg.vel.map((n) => clamp(n, -maxVel, maxVel));
           }
           if (Array.isArray(msg.fwd) && msg.fwd.length === 3) {
             peer.fwd = msg.fwd.map((n) => clamp(n, -1.1, 1.1));
@@ -3967,10 +4124,26 @@ function createMultiplayerEngine(engineOpts = {}) {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room || room.status !== 'PLAYING' || !peer.alive) return;
           if (!recordEventId(room, msg.eventId)) return;
+          const hitNow = Date.now();
+          if (!peer._hitWinStart || hitNow - peer._hitWinStart >= 1000) {
+            peer._hitWinStart = hitNow;
+            peer._hitWinCount = 0;
+          }
+          peer._hitWinCount += 1;
+          if (peer._hitWinCount > 35) return;
           const victim = room.players.get(cleanStr(msg.victimId, 24, ''));
           if (!victim || !victim.alive || victim.id === peer.id) return;
           if (room.rules.mode !== 'FFA' && victim.team === peer.team) return; // no friendly fire
-          const rawDmg = clamp(msg.dmg || 0, 1, 600);
+          const wpnLabel = cleanStr(msg.weapon, 40, 'MISSILE');
+          const shooterPos = peer.lastVerifiedPos || peer.pos;
+          const victimPos = victim.lastVerifiedPos || victim.pos;
+          if (shooterPos && victimPos) {
+            const hitDist = Math.hypot(shooterPos[0] - victimPos[0], shooterPos[1] - victimPos[1], shooterPos[2] - victimPos[2]);
+            const isGunWpn = /gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/i.test(wpnLabel);
+            if (hitDist > (isGunWpn ? 5000 : 195000)) return;
+          }
+          const maxWpnDmg = resolveMaxWeaponDamage(wpnLabel, false);
+          const rawDmg = clamp(msg.dmg || 0, 1, maxWpnDmg);
           const shooterProf = getCapitalRoleDamageProfile(peer.aircraft, msg.weapon, false);
           let ewCoverMul = 1.0;
           if (room.rules.mode === 'CAPITAL_CONQUEST' && victim.asmActive && victim.pos) {
@@ -4060,7 +4233,8 @@ function createMultiplayerEngine(engineOpts = {}) {
           const cq = room.match && room.match.conquest;
           if (cq && target.pos) {
             const targetEnemyTeam = target.team === 'BLUE' ? 'RED' : 'BLUE';
-            const inAsm = isPointInAsmCorridor(cq, targetEnemyTeam, target.pos);
+            const enemyBase = cq.bases && cq.bases[targetEnemyTeam];
+            const inAsm = !!(enemyBase && enemyBase.pos && isPointInAsmCorridor(target.lastVerifiedPos || target.pos, enemyBase.pos, target.team, target.spd, false));
             if (inAsm) {
               const turnKey = `${cq.strikeWindowUntil || 0}_${(cq.radarSite && cq.radarSite.owner) || ''}`;
               target.asmLockedOutTurn = turnKey;
@@ -4489,8 +4663,9 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (!base || base.hp <= 0) return;
           const weapon = cleanStr(msg.weapon, 48, 'ORDNANCE');
           const prof = getCapitalRoleDamageProfile(peer.aircraft, weapon, !!msg.isNuke);
-          const distToBase = (peer.pos && base.pos)
-            ? Math.hypot(peer.pos[0] - base.pos[0], peer.pos[1] - base.pos[1], peer.pos[2] - base.pos[2])
+          const verifiedShooterPos = peer.lastVerifiedPos || peer.pos;
+          const distToBase = (verifiedShooterPos && base.pos)
+            ? Math.hypot(verifiedShooterPos[0] - base.pos[0], verifiedShooterPos[1] - base.pos[1], verifiedShooterPos[2] - base.pos[2])
             : Infinity;
           let isPreCapturePenetratorStrike = false;
           if (c.isNaval) {
@@ -4525,7 +4700,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             }
           }
 
-          const asmBonus = !!(msg.asmCorridor && !prof.isNukeStrike && prof.canAsm && isPointInAsmCorridor(peer.pos, base.pos, peer.team, peer.spd, prof.strictDfmAsm));
+          const asmBonus = !!(msg.asmCorridor && !prof.isNukeStrike && prof.canAsm && isPointInAsmCorridor(verifiedShooterPos, base.pos, peer.team, peer.spd, prof.strictDfmAsm));
           const asmGates = asmBonus ? clamp(msg.asmGates || peer.asmGates || 1, 1, 5) : 0;
           const reconBaseMul = getActiveReconMarkMul(room, peer.team, targetTeam);
           let effectiveDmg;
@@ -4543,7 +4718,7 @@ function createMultiplayerEngine(engineOpts = {}) {
               peer.badges.mad = true;
             }
           } else {
-            const raw = clamp(msg.dmg || 0, 1, 1800);
+            const raw = clamp(msg.dmg || 0, 1, resolveMaxWeaponDamage(weapon, true));
             const asmMul = asmBonus ? (1.15 + Math.max(0, asmGates - 1) * 0.10) : 1.0; // 1.15x ~ 1.55x
             effectiveDmg = Math.max(1, Math.round(raw * prof.groundMul * asmMul * reconBaseMul));
             if (String(peer.aircraft || '').toLowerCase() === 'f117a') {
@@ -5472,7 +5647,7 @@ function createMultiplayerEngine(engineOpts = {}) {
 function attachMultiplayerWsServer(httpServer, options = {}) {
   const wsPath = options.path || '/ws/mp';
   const engine = createMultiplayerEngine(options);
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
   const upgradeHandler = (req, socket, head) => {
     let pathname = '/';
@@ -5595,6 +5770,10 @@ module.exports = {
   computeConquestSurfaceBotPlan,
   resolveAircraftGen,
   resolveAircraftRole,
+  resolveServerHpMax,
+  sanitizeCustomLoadout,
+  resolveMaxWeaponDamage,
+  validatePeerStateUpdate,
   getCapitalBaseDamageProfile,
   createCapitalConquestState,
   computeSpawnPoint,

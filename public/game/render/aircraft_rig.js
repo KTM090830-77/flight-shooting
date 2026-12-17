@@ -345,7 +345,11 @@
     const zPivot = tvc.tailZ + len * 0.42;
 
     for (let i = 0; i < tvc.flames.length; i++) {
-      const fx = tvc.flames[i];
+      const fEntry = tvc.flames[i];
+      const isVec = Array.isArray(fEntry);
+      const fx = isVec ? (Number(fEntry[0]) || 0) : (Number(fEntry) || 0);
+      const fy = isVec && fEntry[1] != null ? (Number(fEntry[1]) || 0) : cy;
+      const fz = isVec && fEntry[2] != null ? ((Number(fEntry[2]) || tvc.tailZ) + len * 0.42) : zPivot;
       const engDead = !!(sys && ((fx < -0.1 && sys.engL && sys.engL.dead) || (fx > 0.1 && sys.engR && sys.engR.dead) || (fx === 0 && sys.engL && sys.engL.dead)));
       const sideAbOn = !a.ab ? false : (hasSideAb ? !((fx < -0.1 && !a.abL) || (fx > 0.1 && !a.abR) || (fx === 0 && !a.abL)) : !engDead);
 
@@ -361,24 +365,24 @@
         Math.sin(pRad),
         -Math.cos(yRad) * Math.cos(pRad),
       ];
-      const pivot = [fx, cy, zPivot];
+      const pivot = [fx, fy, fz];
       pushOrientedNozzle(parts, pivot, dir, r, len, tvc.style, sideAbOn);
 
       // F-15S/MTD 2D 사각 노즐 역추력 베인(상·하 전방 분사 전환 도어)
       if (tvc.reverser && rev > 0.05) {
         const hw = r * 1.18;
-        const zR0 = zPivot - len * 0.45;
+        const zR0 = fz - len * 0.45;
         const dAng = rev * 52 * DEG;
         const dLen = r * 1.35;
         for (const s2 of [-1, 1]) {
-          const by = cy + s2 * r * 0.66;
+          const by = fy + s2 * r * 0.66;
           const ty = by + s2 * dLen * Math.sin(dAng);
           const tz = zR0 + dLen * Math.cos(dAng);
           parts.push([[[fx - hw, by, zR0], [fx + hw, by, zR0], [fx + hw * 0.92, ty, tz], [fx - hw * 0.92, ty, tz]], 0.86, 'accent']);
         }
         if (rev > 0.35 && !engDead) {
-          plumes.push({ origin: [fx, cy + r * 0.72, zR0], dir: _norm([0, 0.76, 0.65]), r: r * 0.56, len: 2.2 * rev, kind: 'jetHot' });
-          plumes.push({ origin: [fx, cy - r * 0.72, zR0], dir: _norm([0, -0.76, 0.65]), r: r * 0.56, len: 2.2 * rev, kind: 'jetHot' });
+          plumes.push({ origin: [fx, fy + r * 0.72, zR0], dir: _norm([0, 0.76, 0.65]), r: r * 0.56, len: 2.2 * rev, kind: 'jetHot' });
+          plumes.push({ origin: [fx, fy - r * 0.72, zR0], dir: _norm([0, -0.76, 0.65]), r: r * 0.56, len: 2.2 * rev, kind: 'jetHot' });
         }
       }
 
@@ -410,7 +414,8 @@
     const z0 = M.tailZ - 0.42;
     const isViggen = M.modelKey === 'ja37';
 
-    for (const fx of flames) {
+    for (const fEntry of flames) {
+      const fx = Array.isArray(fEntry) ? (Number(fEntry[0]) || 0) : (Number(fEntry) || 0);
       if (isViggen) {
         // 비겐 3엽 삼각 역추력 페탈 (배기구를 뒤에서 덮으며 전방 3방향으로 역분사)
         for (let i = 0; i < 3; i++) {
@@ -819,7 +824,8 @@
 
     // 2) 쌍발 엔진 간 비버테일 상·하 클램셸 (F-14D: 상판 1 + 하판 2분할 / MiG-29SMT: 상판 1 + 하판 1)
     if (type === 'interEngineSplit') {
-      const fl = M.flames && M.flames.length >= 2 ? Math.abs(M.flames[0]) : d.bodyW * 0.68;
+      const f0 = M.flames && M.flames.length >= 2 ? (Array.isArray(M.flames[0]) ? M.flames[0][0] : M.flames[0]) : null;
+      const fl = f0 != null ? Math.abs(f0) : d.bodyW * 0.68;
       const halfW = _clamp(fl - (M.nozzleR || 0.52) - 0.12, 0.34, 0.96);
       const L = Math.min(2.45, bodyLen * 0.115);
       const zF = d.tailZ + L + 0.25;
