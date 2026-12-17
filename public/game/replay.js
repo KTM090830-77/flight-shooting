@@ -74,6 +74,22 @@ function _fmtMMSS(sec) {
   return `${m}:${r}`;
 }
 
+// 플레이어 기체의 위협 경보 장비 보유 여부 (디브리핑이 "경보 무시"를 경보 장비 없는 기체에 씌우지 않도록)
+// - 레이더 미사일: RWR 보유 시 경보 / IR 미사일: MAWS 보유 시에만 경보 (서방 구형 아날로그 RWR은 MAWS 미연동, stepRwr 기준)
+function _replaySensorFlags(acOrKey) {
+  const key = String((acOrKey && typeof acOrKey === 'object') ? (acOrKey.key || 'f16') : (acOrKey || 'f16'));
+  const ac = (acOrKey && typeof acOrKey === 'object') ? acOrKey : ((typeof AIRCRAFT !== 'undefined' && AIRCRAFT[key]) || null);
+  const ref = ac || key;
+  const hasRwr = typeof hasAircraftRwr === 'function' ? !!hasAircraftRwr(ref) : true;
+  const westAnalog = typeof isWestAnalogRwr === 'function' ? !!isWestAnalogRwr(ref) : false;
+  const hasMaws = !!(ac && ac.maws) && hasRwr && !westAnalog;
+  return { hasRwr, hasMaws };
+}
+
+function _isIrMissileName(name) {
+  return /AIM-9|R-73|R-74|R-60|R-3S|R-13|K-13|PL-5|PL-8|PL-10|MICA-IR|ASRAAM|IRIS-T|Python|AAM-5|열추적|\(IR\)/i.test(String(name || ''));
+}
+
 // =====================================================================
 // 1. 4Hz 전체 교전 리플레이 레코더 (sim.js stepWorld에서 호출)
 // =====================================================================
@@ -92,6 +108,11 @@ function ensureReplayRecorder(W) {
       keyframes: [],
       events: [],
       lastCm: P && P.st ? P.st.cm : 0,
+      // 플레이어 CM은 플레어/채프 분리 탄창이고 st.cm = max(flare, chaff)라서 한쪽만 쓰면 st.cm이 줄지 않음 → 각각 추적
+      lastFlare: P && P.st && typeof P.st.flare === 'number' ? P.st.flare : null,
+      lastChaff: P && P.st && typeof P.st.chaff === 'number' ? P.st.chaff : null,
+      trackedEnemyMsl: {},
+      lastMslDamageT: -99,
       lastHp: P ? P.hp : 100,
       lastKills: W.kills || 0,
       lastStallT: -99,
@@ -117,6 +138,7 @@ function ensureReplayRecorder(W) {
         aircraftKey: (P && P.ac && P.ac.key) || 'f16',
         aircraft: (P && P.ac && P.ac.name) || 'F-16C',
         playerSpec: typeof getAirframeCombatProfile === 'function' ? getAirframeCombatProfile(P && P.ac) : null,
+        sensors: _replaySensorFlags(P && P.ac),
         difficulty: (typeof DIFF !== 'undefined' && DIFF.key) || 'normal',
         difficultyName: (typeof DIFF !== 'undefined' && DIFF.name) || 'NORMAL',
         terrainFlags: {
@@ -219,6 +241,7 @@ function recordReplayPlayerDamage(W, amt, src, hitMeta, cred) {
   rec.damageTakenCount += 1;
 
   if (kind === 'MISSILE_IR' || kind === 'MISSILE_RADAR') {
+    rec.lastMslDamageT = tRel;
     rec.missileHits += 1;
     if (kind === 'MISSILE_IR') rec.irMissileHits += 1;
     else rec.radarMissileHits += 1;
@@ -266,20 +289,37 @@ function stepReplayRecorder(W, dt) {
   }
 
   // 주요 이벤트 실시간 탐지 (플레이어 무장 발사, 적 미사일 발사, CM 사출, 피격, 격추, 기체 맞춤형 에너지 실속)
-  if (P.st && P.st.cm < rec.lastCm) {
-    const used = rec.lastCm - P.st.cm;
-    rec.cmUsed += used;
-    let nearMsl = 99999;
-    for (const m of (W.missiles || [])) {
-      if (m.alive && m.tgt === P) {
-        const d = V.dist(m.pos, P.pos);
-        if (d < nearMsl) nearMsl = d;
-      }
+  if (P.st) {
+    const st = P.st;
+    const hasSplit = typeof st.flare === 'number' && typeof st.chaff === 'number';
+    let usedF = 0, usedC = 0, used = 0;
+    if (hasSplit) {
+      // 분리 탄창 생성 직후(lastFlare=null)는 생성 전 공용 st.cm을 기준값으로 사용 (첫 사출 누락 방지)
+      const lf = rec.lastFlare != null ? rec.lastFlare : rec.lastCm;
+      const lc = rec.lastChaff != null ? rec.lastChaff : rec.lastCm;
+      usedF = Math.max(0, lf - st.flare);
+      usedC = Math.max(0, lc - st.chaff);
+      used = usedF + usedC;
+    } else if (st.cm < rec.lastCm) {
+      used = rec.lastCm - st.cm;
     }
-    const tag = nearMsl > 3400
-      ? `조기 CM 사출 (최근접 미사일 ${nearMsl < 90000 ? (nearMsl / 1000).toFixed(1) + 'km' : '없음'})`
-      : `근접 방어 CM 사출 (${(nearMsl / 1000).toFixed(1)}km)`;
-    recordReplayEvent(W, 'CM_DROP', tag);
+    if (used > 0) {
+      rec.cmUsed += used;
+      let nearMsl = 99999;
+      for (const m of (W.missiles || [])) {
+        if (m.alive && m.tgt === P) {
+          const d = V.dist(m.pos, P.pos);
+          if (d < nearMsl) nearMsl = d;
+        }
+      }
+      const kindTag = hasSplit ? `${usedF ? '플레어' : ''}${usedF && usedC ? '+' : ''}${usedC ? '채프' : ''}` : 'CM';
+      const tag = nearMsl > 3400
+        ? `조기 ${kindTag} 사출 (최근접 미사일 ${nearMsl < 90000 ? (nearMsl / 1000).toFixed(1) + 'km' : '없음'})`
+        : `근접 방어 ${kindTag} 사출 (${(nearMsl / 1000).toFixed(1)}km)`;
+      recordReplayEvent(W, 'CM_DROP', tag, { flare: usedF, chaff: usedC });
+    }
+    rec.lastFlare = hasSplit ? st.flare : null;
+    rec.lastChaff = hasSplit ? st.chaff : null;
   }
   rec.lastCm = P.st ? P.st.cm : 0;
 
@@ -307,7 +347,30 @@ function stepReplayRecorder(W, dt) {
     } else if (m.tgt === P && !rec.seenEnemyMsl.has(m.id)) {
       rec.seenEnemyMsl.add(m.id);
       const dKm = (V.dist(m.pos, P.pos) / 1000).toFixed(1);
-      recordReplayEvent(W, 'ENEMY_LAUNCH', `적 ${(m.w && m.w.name) || m.type || '미사일'} 경보 (${dKm}km)`);
+      const mName = (m.w && m.w.name) || m.type || '미사일';
+      const isIr = m.w ? m.w.seek === 'IR' : _isIrMissileName(mName);
+      const sens = rec.meta.sensors || _replaySensorFlags(P.ac);
+      const warned = isIr ? sens.hasMaws : sens.hasRwr;
+      const warnTag = warned
+        ? (isIr ? 'MAWS 경보 수신' : 'RWR 경보 수신')
+        : (isIr ? 'MAWS 미탑재 — 경보 없음, 육안 확인만 가능' : 'RWR 미탑재 — 경보 없음, 육안 확인만 가능');
+      recordReplayEvent(W, 'ENEMY_LAUNCH', `적 ${mName} 발사 (${dKm}km · ${warnTag})`, { warned, seek: isIr ? 'IR' : 'RADAR' });
+      rec.trackedEnemyMsl[m.id] = { name: mName, t: tRel };
+    }
+  }
+  // 플레이어를 노린 적 미사일이 피격 없이 소멸 → 회피 성공 기록 (CM/기동 방어 성과를 디브리핑에 전달)
+  const trk = rec.trackedEnemyMsl || (rec.trackedEnemyMsl = {});
+  const trkIds = Object.keys(trk);
+  if (trkIds.length) {
+    const liveIds = new Set();
+    for (const m of (W.missiles || [])) if (m.alive && m.tgt === P) liveIds.add(String(m.id));
+    for (const id of trkIds) {
+      if (liveIds.has(id)) continue;
+      const info = trk[id];
+      delete trk[id];
+      if (!P.alive || (tRel - (rec.lastMslDamageT || -99)) < 0.6) continue;
+      const cmNear = (rec.events || []).some((ev) => ev.type === 'CM_DROP' && ev.t >= info.t - 1 && ev.t <= tRel + 0.1);
+      recordReplayEvent(W, 'MISSILE_DEFEATED', `적 ${info.name} 회피 성공 (${cmNear ? 'CM 기만+기동' : '기동/에너지 고갈'}, 발사 후 ${(tRel - info.t).toFixed(1)}초)`);
     }
   }
 
@@ -408,7 +471,8 @@ function stepReplayRecorder(W, dt) {
       if (!d.alive) continue;
       decoysSnap.push({
         pos: _rVec(d.pos, 1),
-        kind: d.kind || 'flare',
+        kind: d.type || d.kind || 'flare',
+        own: d.ownerId != null && d.ownerId === P.id ? 1 : 0,
       });
     }
     rec.keyframes.push({
@@ -815,16 +879,72 @@ function _deriveReplayContext(rec) {
     damageSummary = { missileHits, radarMissileHits, irMissileHits, gunBursts, gunRoundsHit, missileDmg, gunDmg, specialHits };
   }
 
-  return { playerSpec, enemyRoster, matchup, normalizedEvents, damageSummary };
+  // 경보 장비 보유 여부 (구버전 리플레이는 기체 키로 재계산)
+  const sensors = meta.sensors || _replaySensorFlags(meta.aircraftKey || playerSpec.key || 'f16');
+  const specOut = Object.assign({}, playerSpec, { hasRwr: !!sensors.hasRwr, hasMaws: !!sensors.hasMaws });
+
+  // 구버전 리플레이: "적 X 경보 (N km)" 표기를 실제 경보 수신 가능 여부로 교정
+  for (let i = 0; i < normalizedEvents.length; i++) {
+    const ev = normalizedEvents[i];
+    if (ev.type !== 'ENEMY_LAUNCH') continue;
+    const mOld = String(ev.detail || '').match(/^적 (.+) 경보 \(([\d.]+km)\)$/);
+    if (!mOld) continue;
+    const isIr = _isIrMissileName(mOld[1]);
+    const warned = isIr ? sensors.hasMaws : sensors.hasRwr;
+    const warnTag = warned
+      ? (isIr ? 'MAWS 경보 수신' : 'RWR 경보 수신')
+      : (isIr ? 'MAWS 미탑재 — 경보 없음, 육안 확인만 가능' : 'RWR 미탑재 — 경보 없음, 육안 확인만 가능');
+    normalizedEvents[i] = Object.assign({}, ev, { detail: `적 ${mOld[1]} 발사 (${mOld[2]} · ${warnTag})`, warned });
+  }
+
+  // 구버전 리플레이 CM 복원: 플레어/채프 분리 탄창 도입 후 한쪽만 사출하면 st.cm이 줄지 않아 CM_DROP이 누락됐음
+  // → 키프레임 기만체 스냅샷에서 플레이어 300m 이내 기만체 수가 늘어난 시점을 사출로 복원
+  let cmUsed = Number(meta.cmUsed) || 0;
+  const hasCmEvents = normalizedEvents.some((ev) => ev.type === 'CM_DROP');
+  if (cmUsed <= 0 && hasCmEvents) {
+    cmUsed = normalizedEvents.reduce((s, ev) => s + (ev.type === 'CM_DROP' ? Math.max(1, (ev.flare || 0) + (ev.chaff || 0)) : 0), 0);
+  }
+  if (!hasCmEvents && cmUsed <= 0 && kfs.length > 1) {
+    let prevNear = 0;
+    const inferred = [];
+    for (const kf of kfs) {
+      const p = kf.p;
+      if (!p) continue;
+      let near = 0;
+      for (const d of (kf.d || [])) {
+        if (d.own === 0) continue;
+        if (V.dist(d.pos, p.pos) < 300) near++;
+      }
+      if (near >= prevNear + 2) {
+        let nearMsl = 99999;
+        for (const m of (kf.m || [])) if (m.side === 1) nearMsl = Math.min(nearMsl, V.dist(m.pos, p.pos));
+        const tag = nearMsl > 3400
+          ? `조기 CM 사출 (최근접 미사일 ${nearMsl < 90000 ? (nearMsl / 1000).toFixed(1) + 'km' : '없음'}, 리플레이 궤적 복원)`
+          : `근접 방어 CM 사출 (${(nearMsl / 1000).toFixed(1)}km, 리플레이 궤적 복원)`;
+        inferred.push({
+          t: _rNum(kf.t || 0, 1), type: 'CM_DROP', detail: tag,
+          altM: Math.round(p.pos[1]), spdKt: Math.round(V.len(p.vel) * 1.94384), nearDistKm: 0, inferred: true,
+        });
+      }
+      prevNear = near;
+    }
+    if (inferred.length) {
+      normalizedEvents.push(...inferred);
+      normalizedEvents.sort((a, b) => (a.t || 0) - (b.t || 0));
+      cmUsed = inferred.length;
+    }
+  }
+
+  return { playerSpec: specOut, enemyRoster, matchup, normalizedEvents, damageSummary, sensors, cmUsed };
 }
 
 function _selectPriorityEvents(events, maxCount) {
   if (events.length <= maxCount) return events;
-  const criticalTypes = new Set(['SORTIE_END', 'DAMAGE_MISSILE', 'DAMAGE_GUN', 'DAMAGE_TAKEN', 'ENERGY_STALL', 'KILL', 'NOTCH_SUCCESS']);
+  const criticalTypes = new Set(['SORTIE_END', 'DAMAGE_MISSILE', 'DAMAGE_GUN', 'DAMAGE_TAKEN', 'ENERGY_STALL', 'KILL', 'NOTCH_SUCCESS', 'MISSILE_DEFEATED', 'ENEMY_LAUNCH']);
   const critical = [];
   const secondary = [];
   for (const ev of events) {
-    if (criticalTypes.has(ev.type) || (ev.type === 'CM_DROP' && String(ev.detail || '').includes('조기'))) {
+    if (criticalTypes.has(ev.type) || ev.type === 'CM_DROP') {
       critical.push(ev);
     } else {
       secondary.push(ev);
@@ -989,7 +1109,7 @@ function compressReplayForAi(rec) {
       durationSec: dur,
       kills: baseMeta.kills || 0,
       damageTakenCount: (ctx.damageSummary.missileHits + ctx.damageSummary.gunBursts + ctx.damageSummary.specialHits) || baseMeta.damageTakenCount || 0,
-      cmUsed: baseMeta.cmUsed || 0,
+      cmUsed: ctx.cmUsed || baseMeta.cmUsed || 0,
       shotsFired: baseMeta.shotsFired || 0,
       hits: baseMeta.hits || 0,
     },
@@ -1008,6 +1128,8 @@ function compressReplayForAi(rec) {
       hasStealth: ctx.playerSpec.hasStealth,
       hasEcm: ctx.playerSpec.hasEcm,
       hasHeavyArmor: ctx.playerSpec.hasHeavyArmor,
+      hasRwr: ctx.playerSpec.hasRwr,
+      hasMaws: ctx.playerSpec.hasMaws,
       doctrineKo: ctx.playerSpec.doctrineKo,
     },
     matchup: ctx.matchup,
@@ -1077,8 +1199,12 @@ function buildLocalFallbackDebrief(rec, fallbackReason) {
       title: isIr ? '근접 IR 미사일 방어 지연 피격' : '레이더 미사일 노칭·회피 지연 피격',
       whatHappened: `${_fmtMMSS(ev.t)} 시점(${ev.spdKt}kt, 고도 ${ev.altM}m)에서 ${ev.detail}.`,
       advice: isIr
-        ? 'IR 미사일 경보 시 스로틀을 잠시 줄이며 종말 접근 구간(2.5km 이내)에 맞춰 플레어를 단발 분산 사출하세요.'
-        : 'RWR 레이더 미사일 경보 즉시 90° 빔(노칭)으로 진입하고 채프를 2초 간격으로 분산 사출하세요.',
+        ? (pSpec.hasMaws
+          ? 'IR 미사일 경보 시 스로틀을 잠시 줄이며 종말 접근 구간(2.5km 이내)에 맞춰 플레어를 단발 분산 사출하세요.'
+          : `${pSpec.name}은(는) MAWS가 없어 IR 미사일 경보를 받을 수 없습니다. 적기가 후방 사격 위치에 들어오기 전 체크 식스로 육안 경계하고, 예방 플레어와 급선회를 미리 섞으세요.`)
+        : (pSpec.hasRwr
+          ? 'RWR 레이더 미사일 경보 즉시 90° 빔(노칭)으로 진입하고 채프를 2초 간격으로 분산 사출하세요.'
+          : `${pSpec.name}은(는) RWR가 없어 레이더 미사일 경보를 받을 수 없습니다. 적기 기수 방향과 거리를 육안·전술맵으로 확인해 사거리 진입 전에 빔 기동과 예방 채프를 준비하세요.`),
     });
   }
   if (dSum.missileHits > 0) {

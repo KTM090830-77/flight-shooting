@@ -183,6 +183,9 @@ function sanitizeDebriefPayload(body: unknown) {
         hasStealth: Boolean(specRaw.hasStealth),
         hasEcm: Boolean(specRaw.hasEcm),
         hasHeavyArmor: Boolean(specRaw.hasHeavyArmor),
+        // 구버전 클라이언트(필드 없음)는 기존 동작대로 경보 장비 보유로 간주
+        hasRwr: specRaw.hasRwr === undefined ? true : Boolean(specRaw.hasRwr),
+        hasMaws: specRaw.hasMaws === undefined ? true : Boolean(specRaw.hasMaws),
         doctrineKo: cleanStr(specRaw.doctrineKo, 120, '기체 특성에 맞는 속도·에너지 관리'),
       }
     : null;
@@ -297,6 +300,11 @@ function buildDebriefPrompt(payload: SanitizedDebriefPayload): string {
     '   - phaseStats(초반/중반/후반)와 events 전체를 참고해 장기 교전의 후반 클라이맥스까지 놓치지 말고, 실제 이벤트 시각(tSec, 0 이상 durationSec 이하)에 정확히 근거한 결정적 실수·개선 포인트 2~4개를 제시하세요.',
     '   - 각 실수에는 7개 성향 키 중 가장 관련 깊은 traitKey를 지정하고, profileReinforcements는 실제 확인된 습관 1~3개만 제시하세요(거짓 실속이나 기총 피탄을 노칭/실속으로 왜곡 금지).',
     '   - 모든 문장은 간결하고 실전적이며 구체적 수치(시각 초, 속도 kt, 고도 m, 거리 km, 피해 HP)를 포함하세요.',
+    '5. [경보 장비 보유 여부와 기만체 사용 사실 엄격 확인]',
+    '   - playerSpec.hasRwr=false면 레이더 미사일 경보를, playerSpec.hasMaws=false면 IR 미사일 접근 경보를 조종사가 받을 수 없습니다. ENEMY_LAUNCH 이벤트의 "경보 수신 / 경보 없음" 표기도 확인하세요.',
+    '   - 경보를 받을 수 없는 위협에 대해 "미사일 경보 무시", "경보 후 회피 지연"이라고 서술하거나 그 근거로 감점하지 마세요. 대신 육안 경계(체크 식스)·예방 기동 관점으로만 평가하세요.',
+    '   - CM 사용 여부는 meta.cmUsed, CM_DROP 이벤트, phaseStats.cmDrops, timeline.cm 감소로 판단합니다. 이 중 하나라도 사용 흔적이 있으면 "CM(플레어/채프)을 쓰지 않았다"고 서술하지 마세요.',
+    '   - MISSILE_DEFEATED 이벤트는 해당 미사일을 피격 없이 회피한 성공 사례입니다. 실수가 아니라 방어 성과로 평가하세요.',
     '',
     `출격 리플레이 압축 분석 데이터 JSON: ${JSON.stringify(payload)}`,
   ].join('\n');

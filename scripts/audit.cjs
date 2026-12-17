@@ -378,6 +378,44 @@ try {
       }
     });
 
+    // 4d-2d) 리플레이 디브리핑 데이터 정확성: 플레어만 사출해도(st.cm=max(flare,chaff) 불변) CM_DROP/cmUsed 기록,
+    //        RWR·MAWS 미탑재 기체(F-86F)의 적 미사일 발사는 "경보 없음"으로 표기, 피격 없는 소멸은 MISSILE_DEFEATED,
+    //        구버전 리플레이(CM 이벤트 누락)는 키프레임 기만체로 CM 사출 복원
+    tryRun('Replay debrief CM / warning-sensor accuracy', () => {
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f86f', mission: 1, air: true });
+      const P = w.player;
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      for (let i = 0; i < 10; i++) stepWorld(w, inp);
+      const sf = _replaySensorFlags(P.ac);
+      if (sf.hasRwr || sf.hasMaws) throw new Error('F-86F must have no RWR/MAWS: ' + JSON.stringify(sf));
+      if (!_replaySensorFlags('f35a').hasMaws) throw new Error('F-35A should report MAWS');
+      const e = w.escorts.find((x) => x.alive);
+      const m = launch(w, e, 'aim9', P);
+      m.pos = V.madd(P.pos, P.f, -2500);
+      P.cmMode = 'FLARE';
+      for (let i = 0; i < 60 * 3; i++) { if (i % 40 === 0) triggerPlayerCM(w, P); stepWorld(w, inp); }
+      for (const mm of w.missiles) if (mm.tgt === P) mm.alive = false;
+      stepWorld(w, inp);
+      const rec = w._replayRec;
+      const cmEv = rec.events.filter((ev) => ev.type === 'CM_DROP');
+      if (!(rec.cmUsed > 0) || !cmEv.length) throw new Error('flare-only drops not recorded (cmUsed ' + rec.cmUsed + ', st.cm ' + P.st.cm + ', flare ' + P.st.flare + ')');
+      if (!cmEv.some((ev) => /플레어/.test(ev.detail))) throw new Error('CM_DROP should name the flare type: ' + cmEv[0].detail);
+      const la = rec.events.find((ev) => ev.type === 'ENEMY_LAUNCH');
+      if (!la || !/경보 없음/.test(la.detail)) throw new Error('ENEMY_LAUNCH for no-RWR/MAWS aircraft must say no warning: ' + (la && la.detail));
+      if (!rec.events.some((ev) => ev.type === 'MISSILE_DEFEATED')) throw new Error('missile vanishing without a hit should log MISSILE_DEFEATED');
+      const c = compressReplayForAi({ meta: Object.assign({}, rec.meta, { durationSec: 4 }), keyframes: rec.keyframes, events: rec.events });
+      if (c.playerSpec.hasRwr !== false || c.playerSpec.hasMaws !== false || !(c.meta.cmUsed > 0)) throw new Error('AI payload lacks sensor flags / cmUsed: ' + JSON.stringify({ rwr: c.playerSpec.hasRwr, maws: c.playerSpec.hasMaws, cm: c.meta.cmUsed }));
+      // 구버전 리플레이 호환
+      const legacy = JSON.parse(JSON.stringify({ meta: Object.assign({}, rec.meta, { cmUsed: 0, durationSec: 4 }), keyframes: rec.keyframes, events: rec.events }));
+      delete legacy.meta.sensors;
+      legacy.events = legacy.events.filter((ev) => ev.type !== 'CM_DROP' && ev.type !== 'MISSILE_DEFEATED').map((ev) => (ev.type === 'ENEMY_LAUNCH' ? Object.assign(ev, { detail: '적 AIM-9X 경보 (2.5km)' }) : ev));
+      for (const kf of legacy.keyframes) for (const d of (kf.d || [])) delete d.own;
+      const cl = compressReplayForAi(legacy);
+      if (!(cl.meta.cmUsed > 0) || !cl.events.some((ev) => ev.type === 'CM_DROP')) throw new Error('legacy replay CM drops not reconstructed from decoy keyframes');
+      const lla = cl.events.find((ev) => ev.type === 'ENEMY_LAUNCH');
+      if (!lla || !/경보 없음/.test(lla.detail)) throw new Error('legacy ENEMY_LAUNCH not corrected: ' + (lla && lla.detail));
+    });
+
     // 4d-3) S3 T30 XFA-27 Rail (풀 레일건 로드아웃): 원형과 동일 비행 제원 · 속사 레일건(즉발·200→800RPM) · 1번 표준 EML ·
     //       출격 전 선택 특수 레일건(6락/산탄/헬리오스) · 0번 길게 복부 EML · 미사일 미탑재
     tryRun('XFA-27 Rail (S3 T30) full-railgun loadout', () => {
