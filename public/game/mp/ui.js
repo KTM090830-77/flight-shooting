@@ -613,7 +613,10 @@
         const sSpec = W.player.surfaceSpec || (typeof getSurfaceSpec === 'function' ? getSurfaceSpec(sCls, W.player.awacsType || 'e737', !!W.mpConquestIsNaval) : null);
         const sName = (sSpec && (sSpec.name || sSpec.displayName)) || '지상/해상 유닛';
         const sSpdTxt = sSpec ? (sSpec.isNaval ? `${sSpec.maxKt || 32}kt` : `${sSpec.maxKmh || 60}km/h`) : '60km/h';
-        const sWpnTxt = (sSpec && ((sSpec.mainGun && sSpec.mainGun.name) || (sSpec.rocketLauncher && sSpec.rocketLauncher.name) || sSpec.mainWeaponName)) || '주포';
+        const sWpnBase = (sSpec && ((sSpec.mainGun && sSpec.mainGun.name) || (sSpec.rocketLauncher && sSpec.rocketLauncher.name) || sSpec.mainWeaponName)) || '주포';
+        const sWpnTxt = sWpnBase
+          + (sSpec && sSpec.secondary ? ` · 부포 ${sSpec.secondary.name}` : '')
+          + (sSpec && sSpec.asm ? ` · ${sSpec.asm.name} ×${sSpec.asm.count}` : '');
         leftPanelHtml = `
           <div class="mp-locked-card">
             <div class="mp-row" style="justify-content:space-between;">

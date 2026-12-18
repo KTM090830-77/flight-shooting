@@ -1647,7 +1647,7 @@ function drawWorld(ctx, W) {
         const sp = proj(pr.pos);
         if (!sp) return;
         ctx.save();
-        const isRocket = pr.kind === 'rocket' || pr.kind === 'manpads' || pr.kind === 'javelin' || pr.kind === 'sam';
+        const isRocket = pr.kind === 'rocket' || pr.kind === 'manpads' || pr.kind === 'javelin' || pr.kind === 'sam' || pr.kind === 'asm';
         if (Array.isArray(pr.trail) && pr.trail.length >= 2) {
           ctx.strokeStyle = isRocket ? 'rgba(255, 215, 130, 0.72)' : 'rgba(255, 240, 170, 0.55)';
           ctx.lineWidth = isRocket ? 2.4 : 1.4;

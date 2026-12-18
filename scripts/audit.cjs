@@ -416,6 +416,137 @@ try {
       if (!lla || !/경보 없음/.test(lla.detail)) throw new Error('legacy ENEMY_LAUNCH not corrected: ' + (lla && lla.detail));
     });
 
+    // 4d-2e) 해군 부무장: 실제 함정 구성 기반 부포(Space) + 함대함 미사일([n] 탄종, 락온) + CIWS 요격
+    //        - 대함 미사일은 항공기 대함미사일(하푼 dmg 1350)보다 약하고 전함(HP 1420)을 한방에 못 잡아야 함
+    //        - 락온 없이/사거리 밖에서는 발사 불가, 탄·쿨다운 소모, 장거리(20km)도 표적에 도달, CIWS 요격 확률 반영
+    tryRun('Naval secondary guns, anti-ship missiles & CIWS intercept', () => {
+      const bbHp = getSurfaceSpec('MBT', 'e737', true).hp;
+      for (const aw of ['e737', 'a100', 'kj2000']) {
+        for (const cls of SURFACE_CLASS_ORDER) {
+          const s = getSurfaceSpec(cls, aw, true);
+          if (!(s.ciwsIntercept >= 0 && s.ciwsIntercept < 1)) throw new Error('ciwsIntercept invalid ' + aw + '/' + cls);
+          if (s.secondary) {
+            const sc = s.secondary;
+            const okNum = [sc.caliberMm, sc.dmg, sc.intervalSec, sc.muzzle, sc.ammoMax, sc.rangeM].every((n) => Number.isFinite(n) && n > 0);
+            if (!okNum || !sc.name || !Array.isArray(sc.mounts) || !sc.mounts.length) throw new Error('secondary invalid ' + aw + '/' + cls);
+          }
+          if (s.asm) {
+            if (!(s.asm.count > 0 && s.asm.dmg > 0 && s.asm.name)) throw new Error('asm invalid ' + aw + '/' + cls);
+            if (!(s.asm.dmg <= bbHp * 0.30)) throw new Error('ship ASM must not one-shot a battleship: ' + aw + '/' + cls + ' dmg ' + s.asm.dmg);
+            if (!(s.asm.dmg < ASHM_HARPOON.dmg * 0.5)) throw new Error('ship ASM must be far weaker than air-launched ASM: ' + aw + '/' + cls);
+            const last = s.ammoModes[s.ammoModes.length - 1];
+            if (!last || !last.isAsm) throw new Error('ASM mode must be the last ammo mode ' + aw + '/' + cls);
+            if (s.ammoModes.length > 4) throw new Error('ammo modes exceed keys [1]~[4] ' + aw + '/' + cls);
+          }
+          if (s.secondary && !buildSurfaceModel3D(cls, true, true).hull.length) throw new Error('secondary model empty');
+        }
+      }
+      // 아이오와급 전함은 5인치 양용 부포와 하푼을 가져야 함 (사용자 요구: 전함 부포 부재 해소)
+      const iowa = getSurfaceSpec('MBT', 'e737', true);
+      if (!iowa.secondary || iowa.secondary.caliberMm !== 127 || !iowa.asm || iowa.asm.count !== 16) throw new Error('Iowa secondary/Harpoon loadout missing');
+      if (iowa.coax.name.indexOf('127mm') >= 0) throw new Error('Fake 127mm coax label must be gone');
+      // 육상 유닛에는 부무장이 붙지 않아야 함
+      if (getSurfaceSpec('MBT', 'e737', false).secondary || getSurfaceSpec('MBT', 'e737', false).asm) throw new Error('land units must not get naval arms');
+
+      const mkW = () => {
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
+        w.isMultiplayer = true; w.mpMode = 'CAPITAL_CONQUEST'; w.mpTeam = 'BLUE';
+        w.mpSurfaceUnits = []; w.mpInfantrySquads = []; w.surfaceProjectiles = [];
+        return w;
+      };
+      const mkEn = (cls, aw, z) => {
+        const sp = getSurfaceSpec(cls, aw, true);
+        return { id: 'AUD_E_' + cls, isSurface: true, isNaval: true, surfaceClass: cls, awacsType: aw, surfaceSpec: sp, side: 1, team: 'RED', pos: [0, 0, z], vel: [0, 0, 0], heading: Math.PI, hp: sp.hp, hpMax: sp.hp, alive: true, radius: 34 };
+      };
+      const rnd0 = Math.random;
+      try {
+        // (1) 부포: Space 입력(fireSurfaceCoaxMg) -> 부포 발사, 탄 소모, 쿨다운 중 재발사 거부
+        {
+          const w = mkW();
+          initSurfacePlayer(w.player, 'MBT', 'e737', true, [0, 0, 0], 0);
+          const P = w.player;
+          const ammo0 = P.surfSecAmmo;
+          if (!fireSurfaceCoaxMg(w, P)) throw new Error('Space must fire the naval secondary battery');
+          const shell = w.surfaceProjectiles[w.surfaceProjectiles.length - 1];
+          if (!shell || shell.ammoId !== 'SEC' || shell.caliberMm !== 127) throw new Error('secondary shell missing/wrong');
+          if (P.surfSecAmmo !== ammo0 - 1 || !(P.surfSecCd > 0)) throw new Error('secondary ammo/cooldown not applied');
+          if (fireSurfaceSecondary(w, P)) throw new Error('secondary must respect its interval');
+          if (!(w.bullets || []).length === 0 && (w.bullets || []).length > 0) throw new Error('naval Space must not spawn machine-gun bullets');
+        }
+        // (2) 대함 미사일: 락온 없이/사거리 밖 거부, 정상 발사 시 탄·연사 쿨다운, 도달 시 dmg 만큼 피해
+        {
+          const w = mkW();
+          initSurfacePlayer(w.player, 'MBT', 'e737', true, [0, 0, 0], 0);
+          const P = w.player; P.surfAmmoIdx = 1;
+          const en = mkEn('APC', 'a100', 9000); w.mpSurfaceUnits.push(en);
+          if (fireSurfaceMainWeapon(w, P)) throw new Error('ASM must require a lock');
+          P.surfLockTgt = en; en.pos[2] = 90000;
+          if (fireSurfaceMainWeapon(w, P)) throw new Error('ASM must refuse out-of-range target');
+          en.pos[2] = 9000;
+          Math.random = () => 0.99;   // CIWS 요격 없음
+          if (!fireSurfaceMainWeapon(w, P)) throw new Error('ASM launch failed');
+          if (P.surfAsmLeft !== iowa.asm.count - 1 || !(P.surfAsmCd > 0 && P.surfAsmCd <= iowa.asm.gapSec + 1e-6)) throw new Error('ASM burst state wrong');
+          for (let i = 0; i < Math.ceil((iowa.asm.gapSec + 0.1) * 60); i++) stepSurfacePlayer(w, P, { surfDrive: 0, surfSteer: 0 }, 1 / 60);
+          if (!fireSurfaceMainWeapon(w, P)) throw new Error('second ASM of the salvo failed');
+          if (!(P.surfAsmCd >= iowa.asm.cooldownSec - 1e-6)) throw new Error('salvo end must start the long reload');
+          const hp0 = en.hp;
+          for (let i = 0; i < 60 * 40 && w.surfaceProjectiles.length; i++) stepSurfaceProjectiles(w, 1 / 60);
+          const dealt = hp0 - en.hp;
+          if (!(dealt > 0 && dealt <= iowa.asm.dmg * 2 + 1e-6)) throw new Error('ASM damage wrong: ' + dealt);
+        }
+        // (3) 장거리(20km): 이지스함 ASM이 표적에 도달 (중력 상쇄 없으면 수면에 선폭발)
+        {
+          const w = mkW();
+          initSurfacePlayer(w.player, 'SPAAG', 'e737', true, [0, 0, 0], 0);
+          const P = w.player; P.surfAmmoIdx = 3;
+          const en = mkEn('MBT', 'a100', 20000); w.mpSurfaceUnits.push(en);
+          P.surfLockTgt = en;
+          Math.random = () => 0.99;
+          if (!fireSurfaceMainWeapon(w, P)) throw new Error('Aegis ASM launch failed');
+          const hp0 = en.hp;
+          for (let i = 0; i < 60 * 90 && w.surfaceProjectiles.length; i++) stepSurfaceProjectiles(w, 1 / 60);
+          if (!(en.hp < hp0)) throw new Error('20km ASM did not reach the target');
+        }
+        // (4) CIWS 요격: 난수 0이면 요격(피해 0), 0.99면 통과
+        {
+          for (const [r, shouldHit] of [[0.0, false], [0.99, true]]) {
+            const w = mkW();
+            initSurfacePlayer(w.player, 'MBT', 'e737', true, [0, 0, 0], 0);
+            const P = w.player; P.surfAmmoIdx = 1;
+            const en = mkEn('SPAAG', 'e737', 6000); w.mpSurfaceUnits.push(en);
+            P.surfLockTgt = en;
+            Math.random = () => 0.5;
+            fireSurfaceMainWeapon(w, P);
+            Math.random = () => r;
+            const hp0 = en.hp;
+            for (let i = 0; i < 60 * 40 && w.surfaceProjectiles.length; i++) stepSurfaceProjectiles(w, 1 / 60);
+            if ((en.hp < hp0) !== shouldHit) throw new Error('CIWS intercept roll ' + r + ' expected hit=' + shouldHit);
+          }
+        }
+        // (5) AI 함선: 사거리 내 적 함선에 부포와 대함 미사일을 자동 사용
+        {
+          const w = mkW();
+          const a = mkEn('MBT', 'e737', 0); a.id = 'AUD_AI_A'; a.side = 0; a.team = 'BLUE'; a.heading = 0;
+          const b = mkEn('APC', 'a100', 6000); b.id = 'AUD_AI_B';
+          w.mpSurfaceUnits.push(a, b);
+          Math.random = () => 0.99;
+          const sec0 = a.surfaceSpec.secondary.ammoMax, asm0 = a.surfaceSpec.asm.count;
+          for (let i = 0; i < 60 * 12; i++) { stepSurfaceAiUnits(w, 1 / 60); stepSurfaceProjectiles(w, 1 / 60); }
+          if (!(a.surfSecAmmo < sec0)) throw new Error('AI battleship never fired its secondary battery');
+          if (!(a.surfAsmLeft < asm0)) throw new Error('AI battleship never fired anti-ship missiles');
+        }
+        // (6) HUD/3D 렌더 스모크 (4모드 이지스함 포함)
+        {
+          const w = mkW();
+          for (const cls of ['MBT', 'SPAAG', 'MLRS']) {
+            initSurfacePlayer(w.player, cls, 'e737', true, [0, 0, 0], 0);
+            drawSurfaceUnit3D(rctx, w.player, 120);
+            drawSurfaceHud(rctx, w, w.player);
+          }
+        }
+      } finally { Math.random = rnd0; }
+    });
+
     // 4d-3) S3 T30 XFA-27 Rail (풀 레일건 로드아웃): 원형과 동일 비행 제원 · 속사 레일건(즉발·200→800RPM) · 1번 표준 EML ·
     //       출격 전 선택 특수 레일건(6락/산탄/헬리오스) · 0번 길게 복부 EML · 미사일 미탑재
     tryRun('XFA-27 Rail (S3 T30) full-railgun loadout', () => {

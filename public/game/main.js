@@ -1814,7 +1814,7 @@ window.addEventListener('keydown', (e) => {
   if (!briefing && !story.active && W && W.player && W.player.isSurface && W.player.alive) {
     const SP = W.player;
     const spec = SP.surfaceSpec;
-    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
+    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') {
       const idx = parseInt(e.code.slice(-1), 10) - 1;
       const types = (spec && spec.rocketLauncher && spec.rocketLauncher.ammoTypes)
         || (spec && spec.ammoModes)
