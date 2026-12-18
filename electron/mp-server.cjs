@@ -54,12 +54,19 @@ const SURFACE_UNIT_HP = {
   SPAAG: 215,
   MLRS: 155,
 };
+// 해군 함급 기본 HP: 클라이언트 SURFACE_CLASSES.*.naval.hp와 반드시 같아야 함 (scripts/audit.cjs가 대조)
 const SURFACE_UNIT_NAVAL_HP = {
-  MBT: 1200,
-  IFV: 850,
-  APC: 680,
-  SPAAG: 760,
-  MLRS: 420,
+  MBT: 1420,
+  IFV: 860,
+  APC: 660,
+  SPAAG: 740,
+  MLRS: 340,
+};
+// 진영(AWACS 기종)별 함선 HP 배율: 클라이언트 NAVAL_FACTION_TRAITS.hpMul과 같아야 함 (audit 대조)
+const NAVAL_FACTION_HP_MUL = {
+  e737: 1.00,
+  a100: 1.25,
+  kj2000: 0.80,
 };
 
 const TIME_MODES = ['CYCLE', 'DAY', 'DUSK', 'NIGHT'];
@@ -106,9 +113,11 @@ function resolveSurfaceCost(cls) {
   return SURFACE_UNIT_COSTS[k] || 3.5;
 }
 
-function resolveSurfaceHpMax(cls, isNaval) {
+function resolveSurfaceHpMax(cls, isNaval, awacsType) {
   const k = resolveSurfaceClass(cls);
-  return isNaval ? (SURFACE_UNIT_NAVAL_HP[k] || 700) : (SURFACE_UNIT_HP[k] || 300);
+  if (!isNaval) return SURFACE_UNIT_HP[k] || 300;
+  const mul = NAVAL_FACTION_HP_MUL[awacsType] != null ? NAVAL_FACTION_HP_MUL[awacsType] : 1.0;
+  return Math.round((SURFACE_UNIT_NAVAL_HP[k] || 700) * mul);
 }
 
 function parseTacticalCommandIntent(text) {
@@ -240,9 +249,9 @@ const SERVER_ROLE_HP_CAP = {
   SPECIAL: 230,
 };
 
-function resolveServerHpMax(acKey, branch, surfaceClass, isNaval, requestedHpMax) {
+function resolveServerHpMax(acKey, branch, surfaceClass, isNaval, requestedHpMax, awacsType) {
   if (branch === 'SURFACE') {
-    return resolveSurfaceHpMax(surfaceClass, !!isNaval);
+    return resolveSurfaceHpMax(surfaceClass, !!isNaval, awacsType);
   }
   const k = String(acKey || 'f16').trim().toLowerCase();
   if (k === LINDWURM_KEY) return 450;
@@ -2011,7 +2020,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             const sb = sBots[i];
             const x = ((i % 5) - 2) * (cq.isNaval ? 680 : 360);
             const z = sign * (cq.isNaval ? 14500 : 4200) + (i % 2) * (cq.isNaval ? 320 : 220) * sign;
-            const hpM = resolveSurfaceHpMax(sb.surfaceClass, cq.isNaval);
+            const hpM = resolveSurfaceHpMax(sb.surfaceClass, cq.isNaval, room.awacsType && room.awacsType[tm]);
             seededSurf.push({
               id: sb.id,
               team: tm,
@@ -2060,7 +2069,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       p.spawnDeck = sp.spawnDeck || null;
       p.spawnDeckLabel = sp.spawnDeckLabel || '';
       p.spd = sp.onGround ? 0 : 240;
-      p.hpMax = resolveServerHpMax(p.aircraft, p.branch, p.surfaceClass, !!(room.match.conquest && room.match.conquest.isNaval), p.hpMax);
+      p.hpMax = resolveServerHpMax(p.aircraft, p.branch, p.surfaceClass, !!(room.match.conquest && room.match.conquest.isNaval), p.hpMax, room.awacsType && room.awacsType[p.team]);
       p.hp = p.hpMax;
       p.alive = true;
       p.ravenCoreDetached = false;
@@ -3154,7 +3163,7 @@ function createMultiplayerEngine(engineOpts = {}) {
     p.pos = sp.pos.slice();
     p.lastVerifiedPos = sp.pos.slice();
     p._lastStateMs = Date.now();
-    p.hpMax = resolveServerHpMax(p.aircraft, p.branch, p.surfaceClass, !!(room.match && room.match.conquest && room.match.conquest.isNaval), p.hpMax);
+    p.hpMax = resolveServerHpMax(p.aircraft, p.branch, p.surfaceClass, !!(room.match && room.match.conquest && room.match.conquest.isNaval), p.hpMax, room.awacsType && room.awacsType[p.team]);
     p.fwd = sp.fwd.slice();
     p.up = [0, 1, 0];
     if (pendingSpecialAlert) {
@@ -3180,7 +3189,7 @@ function createMultiplayerEngine(engineOpts = {}) {
     p.spawnDeckLabel = sp.spawnDeckLabel || '';
     p.spd = sp.onGround ? 0 : 240;
     if (isConquestMode && p.branch === 'SURFACE' && !p.isAwacs) {
-      p.hpMax = resolveSurfaceHpMax(p.surfaceClass, !!(m.conquest && m.conquest.isNaval));
+      p.hpMax = resolveSurfaceHpMax(p.surfaceClass, !!(m.conquest && m.conquest.isNaval), room.awacsType && room.awacsType[p.team]);
     }
     p.hp = p.hpMax;
     p.alive = true;
@@ -3707,7 +3716,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           peer.titleTag = cleanStr(msg.titleTag, 24, peer.titleTag || '');
           peer.aircraft = joinAc;
           peer.gen = resolveAircraftGen(peer.aircraft, msg.gen);
-          peer.hpMax = resolveServerHpMax(peer.aircraft, peer.branch, peer.surfaceClass, !!(room.match && room.match.conquest && room.match.conquest.isNaval), msg.hpMax);
+          peer.hpMax = resolveServerHpMax(peer.aircraft, peer.branch, peer.surfaceClass, !!(room.match && room.match.conquest && room.match.conquest.isNaval), msg.hpMax, room.awacsType && room.awacsType[peer.team]);
           peer.presetIdx = clamp(msg.presetIdx || 0, 0, 20);
           peer.customLoadout = sanitizeCustomLoadout(msg.customLoadout);
           peer.ready = false;
@@ -3887,7 +3896,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             peer.gen = resolveAircraftGen(peer.aircraft, msg.gen);
           }
           if (msg.hpMax != null || msg.aircraft) {
-            peer.hpMax = resolveServerHpMax(peer.aircraft, peer.branch, peer.surfaceClass, !!(room.match && room.match.conquest && room.match.conquest.isNaval), msg.hpMax != null ? msg.hpMax : peer.hpMax);
+            peer.hpMax = resolveServerHpMax(peer.aircraft, peer.branch, peer.surfaceClass, !!(room.match && room.match.conquest && room.match.conquest.isNaval), msg.hpMax != null ? msg.hpMax : peer.hpMax, room.awacsType && room.awacsType[peer.team]);
           }
           if (msg.presetIdx != null) peer.presetIdx = clamp(msg.presetIdx, 0, 20);
           if (msg.customLoadout !== undefined) peer.customLoadout = sanitizeCustomLoadout(msg.customLoadout);

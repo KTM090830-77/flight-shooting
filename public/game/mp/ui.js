@@ -616,7 +616,8 @@
         const sWpnBase = (sSpec && ((sSpec.mainGun && sSpec.mainGun.name) || (sSpec.rocketLauncher && sSpec.rocketLauncher.name) || sSpec.mainWeaponName)) || '주포';
         const sWpnTxt = sWpnBase
           + (sSpec && sSpec.secondary ? ` · 부포 ${sSpec.secondary.name}` : '')
-          + (sSpec && sSpec.asm ? ` · ${sSpec.asm.name} ×${sSpec.asm.count}` : '');
+          + (sSpec && sSpec.asm ? ` · ${sSpec.asm.name} ×${sSpec.asm.count}` : '')
+          + (sSpec && sSpec.traitLabel ? ` · 진영 특성 ${sSpec.traitLabel}` : '');
         leftPanelHtml = `
           <div class="mp-locked-card">
             <div class="mp-row" style="justify-content:space-between;">
@@ -1175,7 +1176,7 @@
             </div>
             <div class="mp-bal-box">
               <b style="color:#55d8ff;">공방전 (15+5+1 vs 15+5+1 제병협동) 핵심 규칙</b><br>
-              <b>공군 15기(65 PT)</b> + <b>육·해군 5인(별도 18 PT · 전차/IFV/APC/자주대공포/MLRS · 해상전 시 전함/순양함/구축함/이지스/미사일고속함 자동 전환)</b> + <b>AWACS 1인</b> · 빈 슬롯 AI 자동 투입 · 최초 출격 기체 고정 · 리스폰 20초
+              <b>공군 15기(65 PT)</b> + <b>육·해군 5인(별도 18 PT · 전차/IFV/APC/자주대공포/MLRS · 해상전 시 전함/순양함/구축함/대공전투함/미사일고속함 자동 전환)</b> + <b>AWACS 1인</b> · 빈 슬롯 AI 자동 투입 · 최초 출격 기체 고정 · 리스폰 20초
             </div>
           </div>
         </div>`;
@@ -1304,7 +1305,7 @@
                 SURFACE: [
                   '1) [W/S] 전·후진 · [A/D] 선회 · [마우스] 포탑 조준 · [좌클릭] 주포/로켓 · [Space] 동축기관총 · [R/T] 락온',
                   '2) 지상전: 레이더 사이트 주변 스폰 → 빠른 점령(APC 2배) & [G] 보병분대 하차(MANPADS 헬기 우선 요격 / 무반동포·재블린)',
-                  '3) 해상전(항모전): 전함/순양함/구축함(아군 헬기 이동 스폰장!)/이지스함/유도탄고속함으로 자동 전환!',
+                  '3) 해상전(항모전): 전함/순양함/구축함(아군 헬기 이동 스폰장!)/대공전투함/유도탄고속함으로 자동 전환! (진영별 함정 성향이 다릅니다)',
                 ],
                 AWACS: [
                   '1) 출격 시 상시 전술 지휘 지도 활성 — 맵 적기 좌클릭(HVT) · 우클릭(웨이포인트 핑)',
@@ -1563,7 +1564,7 @@
                 return `
                   ${branchBar}
                   <div class="mp-card-title" style="color:#ffbe44;">육·해군 병종 선택 (5종 · 멀티 전용) · 현재 진영: ${escHtml(facLbl)} (${awTypeCur.toUpperCase()})</div>
-                  <div class="mp-sub">지상전에서는 기갑차량으로 중앙 레이더 주변 스폰, <b>해상 항모전(NAVAL_FLEET)</b>에서는 대응 함정(전함/순양함/구축함/이지스/유도탄고속함)으로 자동 전환됩니다!</div>
+                  <div class="mp-sub">지상전에서는 기갑차량으로 중앙 레이더 주변 스폰, <b>해상 항모전(NAVAL_FLEET)</b>에서는 대응 함정(전함/순양함/구축함/대공전투함/유도탄고속함)으로 자동 전환됩니다!</div>
                   <div class="mp-ac-grid" style="grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));max-height:430px;">
                     ${classOrder.map((cls) => {
                       const def = sClasses[cls] || {};

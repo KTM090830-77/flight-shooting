@@ -162,6 +162,10 @@ const sandbox = {
 sandbox.window = sandbox;
 sandbox.self = sandbox;
 sandbox.globalThis = sandbox;
+// 서버(electron/mp-server.cjs)는 ws 모듈이 없으면 VM 안에서 로드할 수 없으므로, 클라이언트·서버 상수 대조 테스트용으로 소스 텍스트만 주입
+sandbox.__AUDIT_MP_SERVER_SRC = fs.existsSync(path.join(REPO, 'electron', 'mp-server.cjs'))
+  ? fs.readFileSync(path.join(REPO, 'electron', 'mp-server.cjs'), 'utf8')
+  : '';
 
 const ctx = vm.createContext(sandbox);
 for (const rel of BROWSER_SCRIPTS) {
@@ -420,7 +424,8 @@ try {
     //        - 대함 미사일은 항공기 대함미사일(하푼 dmg 1350)보다 약하고 전함(HP 1420)을 한방에 못 잡아야 함
     //        - 락온 없이/사거리 밖에서는 발사 불가, 탄·쿨다운 소모, 장거리(20km)도 표적에 도달, CIWS 요격 확률 반영
     tryRun('Naval secondary guns, anti-ship missiles & CIWS intercept', () => {
-      const bbHp = getSurfaceSpec('MBT', 'e737', true).hp;
+      // 진영 성향 반영 후 가장 약한 전함 HP 기준으로 "대함 미사일 한방 금지" 확인
+      const bbHp = Math.min(...['e737', 'a100', 'kj2000'].map((a) => getSurfaceSpec('MBT', a, true).hp));
       for (const aw of ['e737', 'a100', 'kj2000']) {
         for (const cls of SURFACE_CLASS_ORDER) {
           const s = getSurfaceSpec(cls, aw, true);
@@ -444,6 +449,62 @@ try {
       // 아이오와급 전함은 5인치 양용 부포와 하푼을 가져야 함 (사용자 요구: 전함 부포 부재 해소)
       const iowa = getSurfaceSpec('MBT', 'e737', true);
       if (!iowa.secondary || iowa.secondary.caliberMm !== 127 || !iowa.asm || iowa.asm.count !== 16) throw new Error('Iowa secondary/Harpoon loadout missing');
+      // 진영별 전함: 러시아 소유즈(B-37 406mm, 152mm 부포, 대함 미사일 없음) / 중국 콩고급(356mm, 대함 미사일 없음)
+      const sov = getSurfaceSpec('MBT', 'a100', true), kon = getSurfaceSpec('MBT', 'kj2000', true);
+      if (sov.mainGun.caliberMm !== 406 || !sov.secondary || sov.secondary.caliberMm !== 152 || sov.asm) throw new Error('Sovetsky Soyuz loadout wrong');
+      if (kon.mainGun.caliberMm !== 356 || !kon.secondary || kon.asm) throw new Error('Kongo loadout wrong');
+      if (!(kon.mainGun.dmg < iowa.mainGun.dmg)) throw new Error('Kongo 356mm guns must hit weaker than 406mm guns');
+      // 진영 성향 (사용자 확정): 서방 균형 / 러시아 고화력·고체력·저기동 / 중국 포화·저체력·고기동
+      for (const cls of SURFACE_CLASS_ORDER) {
+        const w = getSurfaceSpec(cls, 'e737', true), r = getSurfaceSpec(cls, 'a100', true), c = getSurfaceSpec(cls, 'kj2000', true);
+        if (!(r.hp > w.hp && w.hp > c.hp)) throw new Error('HP order must be RU > West > CN for ' + cls + ': ' + [r.hp, w.hp, c.hp]);
+        if (!(r.maxSpdMs < w.maxSpdMs && w.maxSpdMs < c.maxSpdMs)) throw new Error('speed order must be CN > West > RU for ' + cls);
+        if (!(r.turnRateDegS < w.turnRateDegS && w.turnRateDegS < c.turnRateDegS)) throw new Error('turn-rate order must be CN > West > RU for ' + cls);
+        if (r.mainGun && !(r.mainGun.dmg > w.mainGun.dmg)) throw new Error('Russian main gun must out-hit West for ' + cls);
+        if (w.asm && c.asm && !(c.asm.salvo > w.asm.salvo && c.asm.cooldownSec < w.asm.cooldownSec)) throw new Error('Chinese ASM must salvo bigger and reload faster for ' + cls);
+      }
+      // 서방은 기준값(배율 1.0)이어야 함
+      for (const cls of SURFACE_CLASS_ORDER) {
+        if (getSurfaceSpec(cls, 'e737', true).hp !== SURFACE_CLASSES[cls].naval.hp) throw new Error('West ship must be baseline HP for ' + cls);
+      }
+      // 이름: 이지스 → 대공전투함, 진영별 대공전투함 교체 (난센 / 카라 / 054A)
+      if (getSurfaceSpec('SPAAG', 'e737', true).roleLabel !== '대공전투함') throw new Error('AAW slot must be renamed');
+      if (!/난센/.test(getSurfaceSpec('SPAAG', 'e737', true).name) || !/카라/.test(getSurfaceSpec('SPAAG', 'a100', true).name) || !/054A/.test(getSurfaceSpec('SPAAG', 'kj2000', true).name)) throw new Error('AAW hulls not replaced');
+      for (const aw of ['e737', 'a100', 'kj2000']) {
+        if (/이지스|AEGIS/i.test(getSurfaceSpec('SPAAG', aw, true).roleLabel + getSurfaceSpec('SPAAG', aw, true).shortLabel)) throw new Error('Aegis wording must be gone from AAW role');
+      }
+      // 서버-클라이언트 일치: 서버 해군 기본 HP와 진영 HP 배율이 클라이언트 값과 같아야 함 (과거 1200 대 1420 불일치 재발 방지)
+      {
+        const srvSrc = __AUDIT_MP_SERVER_SRC;
+        if (!srvSrc) throw new Error('mp-server.cjs source missing for client/server table check');
+        // 주의: 이 본문은 템플릿 문자열 안에서 실행되므로 정규식 이스케이프에 의존하지 않고 문자열 검색으로 파싱
+        const tbl = (name) => {
+          const head = 'const ' + name + ' = {';
+          const at = srvSrc.indexOf(head);
+          if (at < 0) throw new Error('server table not found: ' + name);
+          const body = srvSrc.slice(at + head.length, srvSrc.indexOf('};', at));
+          const o = {};
+          for (const line of body.split(String.fromCharCode(10))) {
+            const colon = line.indexOf(':');
+            if (colon < 0) continue;
+            const key = line.slice(0, colon).trim();
+            const val = parseFloat(line.slice(colon + 1));
+            if (key && Number.isFinite(val)) o[key] = val;
+          }
+          return o;
+        };
+        const navHp = tbl('SURFACE_UNIT_NAVAL_HP'), hpMul = tbl('NAVAL_FACTION_HP_MUL');
+        for (const cls of SURFACE_CLASS_ORDER) {
+          if (navHp[cls] !== SURFACE_CLASSES[cls].naval.hp) throw new Error('server naval HP mismatch for ' + cls + ': ' + navHp[cls] + ' vs ' + SURFACE_CLASSES[cls].naval.hp);
+        }
+        for (const aw of ['e737', 'a100', 'kj2000']) {
+          if (Math.abs(hpMul[aw] - NAVAL_FACTION_TRAITS[aw].hpMul) > 1e-9) throw new Error('server faction HP mul mismatch for ' + aw);
+          for (const cls of SURFACE_CLASS_ORDER) {
+            const want = Math.round(navHp[cls] * hpMul[aw]);
+            if (getSurfaceSpec(cls, aw, true).hp !== want) throw new Error('client/server ship HP differ ' + aw + '/' + cls + ': ' + getSurfaceSpec(cls, aw, true).hp + ' vs ' + want);
+          }
+        }
+      }
       if (iowa.coax.name.indexOf('127mm') >= 0) throw new Error('Fake 127mm coax label must be gone');
       // 육상 유닛에는 부무장이 붙지 않아야 함
       if (getSurfaceSpec('MBT', 'e737', false).secondary || getSurfaceSpec('MBT', 'e737', false).asm) throw new Error('land units must not get naval arms');

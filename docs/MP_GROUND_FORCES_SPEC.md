@@ -254,7 +254,11 @@ MBT 세부
 
 ## 12. 범위 밖
 
-- 해상 맵의 전술 구조 개편 (구축함 격침 조건이 이미 있음). 단, 함선 부무장(부포·대함 미사일·CIWS 요격)은 별건으로 구현 완료: `sim/surface_units.js`의 `NAVAL_GUN_PRESETS`, `NAVAL_ASM_PRESETS`, `NAVAL_ARMS`, `NAVAL_GROUND_SHIP_CIWS`
+- 해상 맵의 전술 구조 개편 (구축함 격침 조건이 이미 있음). 단, 함선 부무장과 진영별 함선 성향은 별건으로 구현 완료이며 `sim/surface_units.js`에서 조절한다.
+  - 부무장·대함 미사일·CIWS 요격: `NAVAL_GUN_PRESETS`, `NAVAL_ASM_PRESETS`, `NAVAL_GROUND_SHIP_CIWS`
+  - 진영별 실제 함정 구성: `NAVAL_ARMS` (서방: 아이오와·타이콘데로가·알레이버크·프리드쇼프 난센·윤영하 / 러시아: 프로젝트 23 소비예츠키 소유즈·슬라바·우달로이 II·카라·부얀-M / 중국: 콩고급(타국 전함 도입 가정)·055·052D·054A·022)
+  - 진영 성향: `NAVAL_FACTION_TRAITS` (서방 균형형 / 러시아 고화력·고체력·저기동 / 중국 포화·저체력·고기동). 서버의 `NAVAL_FACTION_HP_MUL`, `SURFACE_UNIT_NAVAL_HP`와 같아야 하며 audit가 대조한다.
+  - 이지스함 슬롯 명칭은 "대공전투함"으로 변경했다.
 - 신규 3D 모델 제작
 - 배틀패스 연동
 - 개인 점수 체계 개편

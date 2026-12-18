@@ -270,8 +270,8 @@
         desc: '최고 70km/h · 76mm 대공/대지 겸용 속사포 + 동축기관총 · 락온 항공기 3D 리드선 제공',
       },
       naval: {
-        roleLabel: '이지스함',
-        shortLabel: 'AEGIS',
+        roleLabel: '대공전투함',
+        shortLabel: 'AAW',
         maxKt: 35,
         accel: 3.8,
         turnRateDegS: 15,
@@ -285,10 +285,10 @@
         ammoModes: [
           { id: 'AA', label: '76mm HE-VT (대공 근접신관)', dmg: 56, proxR: 32, splashR: 18, muzzle: 1200, airBonus: 1.40, armorPen: 0.60 },
           { id: 'AP', label: '76mm SAPOM (대함 반철갑)', dmg: 82, proxR: 0, splashR: 10, muzzle: 1320, airBonus: 0.85, armorPen: 1.20 },
-          { id: 'SAM', label: 'SM-2 함대 방공미사일', dmg: 85, proxR: 30, splashR: 20, muzzle: 920, isSam: true },
+          { id: 'SAM', label: '함대 방공 미사일', dmg: 85, proxR: 30, splashR: 20, muzzle: 920, isSam: true },
         ],
         mainGun: {
-          name: '76mm 양용포 + 이지스 방공망',
+          name: '76mm 양용포 + 함대 방공망',
           caliberMm: 76,
           dmg: 56,
           splashR: 18,
@@ -304,7 +304,7 @@
         coax: { name: '20mm CIWS 근접방어', dmg: 12, muzzle: 980, rof: 0.08, ammoMax: 1200 },
         ciwsIntercept: 0.55,
         radarRangeM: 22000,
-        desc: '광역 위상배열 레이더 · 항공기 리드선 · 76mm 근접신관 대공포 및 함대 방공 미사일 + 대함 미사일 운용',
+        desc: '광역 방공 레이더 · 항공기 리드선 · 76mm 근접신관 대공포 및 함대 방공 미사일 + 대함 미사일 운용하는 대공전투함',
       },
     },
     MLRS: {
@@ -392,7 +392,7 @@
         MBT:   { code: 'IOWA',    name: 'BB-61 아이오와급 전함' },
         IFV:   { code: 'TICO',    name: '타이콘데로가급 순양함' },
         APC:   { code: 'BURKE',   name: '알레이버크급 구축함' },
-        SPAAG: { code: 'SEJONG',  name: '세종대왕급 이지스함' },
+        SPAAG: { code: 'NANSEN',  name: '프리드쇼프 난센급 호위함' },
         MLRS:  { code: 'PKX-A',   name: '윤영하급 유도탄고속함' },
       },
     },
@@ -408,10 +408,10 @@
         MLRS:  { code: 'TORNADO', name: '9A54 토르나도-S MLRS' },
       },
       naval: {
-        MBT:   { code: 'KIROV',   name: '키로프급 순양전함' },
+        MBT:   { code: 'SOVSOYUZ', name: '프로젝트 23 소비예츠키 소유즈급 전함' },
         IFV:   { code: 'SLAVA',   name: '슬라바급 순양함' },
         APC:   { code: 'UDALOY',  name: '우달로이급 구축함' },
-        SPAAG: { code: 'GORSHKV', name: '고르쉬코프급 이지스방공함' },
+        SPAAG: { code: 'KARA',    name: '카라급 대형 방공함' },
         MLRS:  { code: 'BUYAN-M', name: '부얀-M급 유도탄고속함' },
       },
     },
@@ -427,10 +427,10 @@
         MLRS:  { code: 'PHL-16',  name: 'PHL-16 다연장로켓' },
       },
       naval: {
-        MBT:   { code: 'T055-BB', name: '055형 중화력 전함' },
+        MBT:   { code: 'KONGO',   name: '콩고급 고속전함 (도입 가정)' },
         IFV:   { code: 'T055-CG', name: '055형 미사일 순양함' },
         APC:   { code: 'T052D',   name: '052D형 구축함' },
-        SPAAG: { code: 'T052-AE', name: '052D형 방공 이지스함' },
+        SPAAG: { code: 'T054A',   name: '054A형 호위함' },
         MLRS:  { code: 'TYPE022', name: '022형 허우베이 고속함' },
       },
     },
@@ -441,27 +441,41 @@
   //  - asm: 함대함 미사일 (수량 = 탑재수, 실제로 없으면 null)
   //  - ciwsName: 근접방어체계 명칭 (요격 확률은 함급별 ciwsIntercept)
   const NAVAL_ARMS = {
+    // 서방: 아이오와(1980년대 개수) / 타이콘데로가 / 알레이버크 / 프리드쇼프 난센 / 윤영하
     e737: {
-      MBT:   { secondary: { preset: 'DP_BATTERY', caliberMm: 127, name: '5"/38 Mk 12 양용 부포 (쌍열 6기 12문)' }, asm: { name: 'RGM-84 하푼', count: 16 }, ciwsName: '20mm 팰렁스 CIWS ×4' },
-      IFV:   { secondary: { preset: 'DP_GUN', caliberMm: 127, name: '127mm Mk 45 후부 함포' }, asm: { name: 'RGM-84 하푼', count: 8 }, ciwsName: '20mm 팰렁스 CIWS ×2' },
-      APC:   { secondary: { preset: 'AUTO_GUN', caliberMm: 25, name: '25mm Mk 38 기관포 ×2' }, asm: { name: 'RGM-84 하푼', count: 8 }, ciwsName: '20mm 팰렁스 CIWS' },
-      SPAAG: { secondary: null, asm: { name: 'SSM-700K 해성', count: 16 }, ciwsName: '30mm 골키퍼 CIWS' },
+      MBT:   { main: { name: '406mm(16"/50) Mk 7 3연장 주포 (3기 9문)', caliberMm: 406 }, secondary: { preset: 'DP_BATTERY', caliberMm: 127, name: '5"/38 Mk 12 양용 부포 (쌍열 6기 12문)' }, asm: { name: 'RGM-84 하푼', count: 16 }, ciwsName: '20mm 팰렁스 CIWS ×4' },
+      IFV:   { main: { name: '127mm Mk 45 함포 (5"/54)', caliberMm: 127 }, secondary: { preset: 'DP_GUN', caliberMm: 127, name: '127mm Mk 45 후부 함포' }, asm: { name: 'RGM-84 하푼', count: 12 }, ciwsName: '20mm 팰렁스 CIWS ×2' },
+      APC:   { main: { name: '127mm Mk 45 함포 (5"/62)', caliberMm: 127 }, secondary: { preset: 'AUTO_GUN', caliberMm: 25, name: '25mm Mk 38 기관포 ×2' }, asm: { name: 'RGM-84 하푼', count: 8 }, ciwsName: '20mm 팰렁스 CIWS' },
+      SPAAG: { main: { name: '76mm 오토 멜라라 슈퍼 래피드', caliberMm: 76 }, secondary: null, asm: { name: '나발 스트라이크 미사일(NSM)', count: 8 }, ciwsName: '12.7mm 시프로텍터 원격기관총 ×3', ciwsIntercept: 0.50, samName: 'RIM-162 ESSM' },
       MLRS:  { secondary: { preset: 'MID_GUN', caliberMm: 76, name: '76mm 컴팩트 함포' }, asm: null },
     },
+    // 러시아: 프로젝트 23 소비예츠키 소유즈(미취역 설계) / 슬라바 / 우달로이 II / 카라 / 부얀-M
     a100: {
-      MBT:   { secondary: { preset: 'DP_GUN', caliberMm: 130, name: 'AK-130 130mm 쌍열 양용포', override: { dmg: 44, intervalSec: 1.7 } }, asm: { name: 'P-700 그라니트', count: 20 }, ciwsName: 'AK-630M 30mm CIWS ×8' },
-      IFV:   { secondary: null, asm: { name: 'P-1000 불칸', count: 16 }, ciwsName: 'AK-630M 30mm CIWS ×6' },
-      APC:   { secondary: null, asm: { name: '3M80 모스키트', count: 8 }, ciwsName: 'AK-630M 30mm CIWS ×4' },
-      SPAAG: { secondary: null, asm: { name: 'P-800 오닉스', count: 8 }, ciwsName: 'AK-630M 30mm CIWS ×2' },
+      MBT:   { main: { name: '406mm B-37 3연장 주포 (3기 9문)', caliberMm: 406 }, secondary: { preset: 'DP_BATTERY', caliberMm: 152, name: '152mm B-38 쌍열 6기(12문) + 100mm B-34 양용포 12문', override: { dmg: 30, intervalSec: 0.8, splashR: 12, muzzle: 950, rangeM: 7500 } }, asm: null, ciwsName: '37mm 70-K 4연장 대공포 ×10', ciwsIntercept: 0.10 },
+      IFV:   { main: { name: 'AK-130 130mm 쌍열 함포', caliberMm: 130 }, secondary: null, asm: { name: 'P-1000 불칸', count: 12, evade: 0.85 }, ciwsName: 'AK-630M 30mm CIWS ×6' },
+      APC:   { main: { name: 'AK-130 130mm 쌍열 함포', caliberMm: 130 }, secondary: null, asm: { name: '3M80 모스키트', count: 8, evade: 0.85 }, ciwsName: 'AK-630M 30mm CIWS ×4' },
+      SPAAG: { main: { name: '76mm AK-726 쌍열 함포 ×2', caliberMm: 76 }, secondary: null, asm: { name: '메텔 (URPK-3)', count: 8 }, ciwsName: 'AK-630M 30mm CIWS ×4', samName: 'M-11 시토름 (SA-N-3)' },
       MLRS:  { secondary: { preset: 'MID_GUN', caliberMm: 100, name: 'A-190 100mm 함포', override: { dmg: 46, intervalSec: 2.0 } }, asm: null },
     },
+    // 중국: 콩고급 고속전함(타국 전함 도입 가정, 중국 실존 전함 없음) / 055 / 052D / 054A / 022
     kj2000: {
-      MBT:   { secondary: { preset: 'DP_GUN', caliberMm: 130, name: 'H/PJ-38 130mm 양용 부포 (개수형)', override: { dmg: 44, intervalSec: 1.7 } }, asm: { name: 'YJ-18', count: 16 }, ciwsName: 'H/PJ-11 30mm CIWS' },
-      IFV:   { secondary: null, asm: { name: 'YJ-18', count: 12 }, ciwsName: 'H/PJ-11 30mm CIWS' },
-      APC:   { secondary: null, asm: { name: 'YJ-18', count: 8 }, ciwsName: 'H/PJ-11 30mm CIWS' },
-      SPAAG: { secondary: null, asm: { name: 'YJ-18', count: 8 }, ciwsName: 'H/PJ-11 30mm CIWS' },
+      MBT:   { main: { name: '356mm(14"/45) 연장 주포 (4기 8문)', caliberMm: 356, dmgMul: 0.77 }, secondary: { preset: 'DP_BATTERY', caliberMm: 152, name: '152mm 단장 부포 ×8 + 127mm/40 양용 쌍열포 ×6', override: { dmg: 26, intervalSec: 0.9, splashR: 11 } }, asm: null, ciwsName: '25mm 96식 대공기관포 (다수)', ciwsIntercept: 0.05 },
+      IFV:   { main: { name: 'H/PJ-38 130mm 함포', caliberMm: 130 }, secondary: null, asm: { name: 'YJ-18', count: 12, evade: 0.85 }, ciwsName: 'H/PJ-11 30mm CIWS' },
+      APC:   { main: { name: 'H/PJ-38 130mm 함포', caliberMm: 130 }, secondary: null, asm: { name: 'YJ-18', count: 8, evade: 0.85 }, ciwsName: 'H/PJ-11 30mm CIWS' },
+      SPAAG: { main: { name: 'H/PJ-26 76mm 함포', caliberMm: 76 }, secondary: null, asm: { name: 'YJ-83', count: 8 }, ciwsName: 'Type 730 30mm CIWS ×2', samName: 'HHQ-16 (HQ-16)' },
       MLRS:  { secondary: { preset: 'AUTO_GUN', caliberMm: 30, name: 'H/PJ-13 30mm 6연장 기관포' }, asm: null },
     },
+  };
+
+  // 진영별 함선 성향 (기지 대공 MP_BASE_AA_SPECS처럼 우열이 아닌 장단점으로 분화)
+  //  - 서방: 균형형 / 러시아: 고화력·고체력·저기동(리드샷에 취약) / 중국: 포화·저체력·고기동(일격이탈)
+  //  - hpMul·speedMul·turnMul·accelMul은 함급 기본값에 곱함, mainDmgMul은 주포·함포 모드 피해에 곱함
+  //  - asmSalvoBonus는 일제 사격 발수 가산, asmCooldownMul은 일제 후 재장전 배율
+  //  - 서버(electron/mp-server.cjs)의 NAVAL_FACTION_HP_MUL과 hpMul이 같아야 함 (audit가 대조)
+  const NAVAL_FACTION_TRAITS = {
+    e737:   { label: '균형형', hpMul: 1.00, speedMul: 1.00, turnMul: 1.00, accelMul: 1.00, mainDmgMul: 1.00, asmSalvoBonus: 0, asmCooldownMul: 1.00 },
+    a100:   { label: '고화력·고체력·저기동', hpMul: 1.25, speedMul: 0.85, turnMul: 0.80, accelMul: 0.80, mainDmgMul: 1.15, asmSalvoBonus: 0, asmCooldownMul: 1.00 },
+    kj2000: { label: '포화·저체력·고기동', hpMul: 0.80, speedMul: 1.15, turnMul: 1.20, accelMul: 1.20, mainDmgMul: 1.00, asmSalvoBonus: 1, asmCooldownMul: 0.80 },
   };
 
   function getSurfaceSpec(classKey, awacsType, isNaval) {
@@ -471,7 +485,9 @@
     const domain = isNaval ? base.naval : base.land;
     const fac = SURFACE_FACTION_ROSTER[aw];
     const unitMeta = (isNaval ? fac.naval : fac.land)[ck];
-    const maxSpdMs = isNaval ? (domain.maxKt * 0.514444) : (domain.maxKmh / 3.6);
+    const tr = isNaval ? (NAVAL_FACTION_TRAITS[aw] || NAVAL_FACTION_TRAITS.e737) : null;
+    const maxKtScaled = isNaval ? Math.round(domain.maxKt * tr.speedMul * 10) / 10 : 0;
+    const maxSpdMs = isNaval ? (maxKtScaled * 0.514444) : (domain.maxKmh / 3.6);
     const spec = {
       classKey: ck,
       awacsType: aw,
@@ -486,6 +502,23 @@
     };
     if (isNaval) {
       const arms = (NAVAL_ARMS[aw] && NAVAL_ARMS[aw][ck]) || {};
+      // 진영 성향: 체력·최고속·선회·가속
+      spec.traitLabel = tr.label;
+      spec.hp = Math.round(domain.hp * tr.hpMul);
+      spec.maxKt = maxKtScaled;
+      spec.turnRateDegS = Math.round(domain.turnRateDegS * tr.turnMul * 100) / 100;
+      spec.accel = Math.round(domain.accel * tr.accelMul * 100) / 100;
+      // 함정별 주포 명칭·구경, 진영 화력 배율 (원본 domain 객체는 건드리지 않음)
+      const mo = arms.main || {};
+      const gunMul = tr.mainDmgMul * (mo.dmgMul || 1);
+      if (domain.mainGun) {
+        spec.mainGun = Object.assign({}, domain.mainGun, {
+          name: mo.name || domain.mainGun.name,
+          caliberMm: mo.caliberMm || domain.mainGun.caliberMm,
+          dmg: Math.round(domain.mainGun.dmg * gunMul),
+        });
+      }
+      if (arms.ciwsIntercept != null) spec.ciwsIntercept = arms.ciwsIntercept;
       spec.secondary = null;
       spec.asm = null;
       if (arms.secondary) {
@@ -497,17 +530,30 @@
         });
       }
       if (arms.asm && NAVAL_ASM_PRESETS[ck]) {
-        spec.asm = Object.assign({}, NAVAL_ASM_PRESETS[ck], { name: arms.asm.name, count: arms.asm.count });
+        const ap = NAVAL_ASM_PRESETS[ck];
+        spec.asm = Object.assign({}, ap, {
+          name: arms.asm.name,
+          count: arms.asm.count,
+          evade: arms.asm.evade != null ? arms.asm.evade : 1.0,   // 초음속 미사일은 표적 CIWS 요격 확률에 곱해 낮춤
+          salvo: ap.salvo + tr.asmSalvoBonus,
+          cooldownSec: Math.round(ap.cooldownSec * tr.asmCooldownMul * 100) / 100,
+        });
       }
       if (arms.ciwsName && domain.coax) spec.coax = Object.assign({}, domain.coax, { name: arms.ciwsName });
-      if (spec.asm) {
-        // 대함 미사일은 기존 탄종 선택([1]~[n])에 마지막 모드로 추가 (이지스함은 AA/AP/SAM 뒤 4번)
-        const modes = Array.isArray(domain.ammoModes)
-          ? domain.ammoModes.slice()
-          : [{ id: 'GUN', label: `${domain.mainGun ? domain.mainGun.name : '주포'}` }];
-        modes.push({ id: 'ASM', isAsm: true, label: spec.asm.name });
-        spec.ammoModes = modes;
+      // 탄종 목록: 주포 계열 모드는 진영 화력 배율을 적용하고, 방공 미사일은 함정별 명칭으로 교체
+      let modes = null;
+      if (Array.isArray(domain.ammoModes)) {
+        modes = domain.ammoModes.map((m) => {
+          if (m.isSam) return Object.assign({}, m, arms.samName ? { label: `${arms.samName} 함대 방공 미사일` } : {});
+          return m.dmg ? Object.assign({}, m, { dmg: Math.round(m.dmg * gunMul) }) : Object.assign({}, m);
+        });
       }
+      if (spec.asm) {
+        // 대함 미사일은 탄종 선택([1]~[n])의 마지막 모드로 추가 (대공전투함은 AA/AP/SAM 뒤 4번)
+        if (!modes) modes = [{ id: 'GUN', label: `${spec.mainGun ? spec.mainGun.name : '주포'}` }];
+        modes.push({ id: 'ASM', isAsm: true, label: spec.asm.name });
+      }
+      if (modes) spec.ammoModes = modes;
     }
     return spec;
   }
@@ -992,10 +1038,10 @@
       mode = spec.ammoModes[clamp(P.surfAmmoIdx || 0, 0, spec.ammoModes.length - 1)];
     }
 
-    // 이지스함 SM-2 함대 방공 미사일 발사 모드
+    // 대공전투함 함대 방공 미사일 발사 모드 (SM-2 / ESSM / M-11 / HHQ-16 등 함정별 명칭)
     if (mode && mode.isSam) {
       if (!P.surfLockTgt || !P.surfLockTgt.alive) {
-        if (typeof call === 'function') call(W, '⚠ SM-2 발사에는 먼저 [R] 공중 표적 락온이 필요합니다!', '#ffd24a');
+        if (typeof call === 'function') call(W, '⚠ 방공 미사일 발사에는 먼저 [R] 공중 표적 락온이 필요합니다!', '#ffd24a');
         return false;
       }
       W.surfaceProjectiles.push({
@@ -1165,6 +1211,7 @@
       proxR: 34,
       aimYOffset: 6,
       noGravity: true,
+      evade: asm.evade != null ? asm.evade : 1.0,
       armorPen: 1.0,
       guided: true,
       tgt,
@@ -1445,7 +1492,7 @@
         pr._ciwsDone = true;
         const psSpec = pr.tgt.surfaceSpec;
         const pIntercept = psSpec ? (psSpec.ciwsIntercept || 0) : (NAVAL_GROUND_SHIP_CIWS[pr.tgt.shipType] || 0);
-        if (pIntercept > 0 && Math.random() < pIntercept) {
+        if (pIntercept > 0 && Math.random() < pIntercept * (pr.evade != null ? pr.evade : 1.0)) {
           pr.alive = false;
           if (W && W.fx) W.fx.push({ type: 'boom', pos: pr.pos.slice(), t: 0, big: false });
           if (pr.owner === W.player && typeof call === 'function') call(W, '✖ 표적 함선의 CIWS가 대함 미사일을 요격했습니다', '#ff8a66');
@@ -1973,6 +2020,7 @@
     ctx.fillStyle = hpCol; ctx.fillRect(rx, py + 77, rw * hpFrac, 7);
 
     txtFit(ctx, spec.armorLabel, rx, py + 98, rw, '#bfe8d8', 'left', 9.5, 7.8);
+    if (spec.traitLabel) txtFit(ctx, `진영 특성: ${spec.traitLabel}`, rx, py + 114, rw, '#ffd24a', 'left', 9.2, 7.4);
     txtFit(ctx, `WASD 주행 · 마우스 포탑 · LMB 주무장 · Space ${spec.secondary ? '부포' : '기관총'} · R 락온`, px + 10, py + ph - 12, pw - 20, '#8ecfb0', 'left', 8.5, 7.2);
 
     // 4) 우하단 무장 & 특수기믹 패널 (12발 로켓/탄종, 보병 하차, 구축함 헬기 갑판)
@@ -2051,6 +2099,7 @@
     window.NAVAL_GUN_PRESETS = NAVAL_GUN_PRESETS;
     window.NAVAL_ASM_PRESETS = NAVAL_ASM_PRESETS;
     window.NAVAL_ARMS = NAVAL_ARMS;
+    window.NAVAL_FACTION_TRAITS = NAVAL_FACTION_TRAITS;
     window.deployApcInfantrySquad = deployApcInfantrySquad;
     window.stepSurfaceInfantrySquads = stepSurfaceInfantrySquads;
     window.stepSurfaceProjectiles = stepSurfaceProjectiles;
@@ -2063,7 +2112,7 @@
       SURFACE_CLASS_ORDER, SURFACE_CLASSES, SURFACE_FACTION_ROSTER,
       getSurfaceSpec, buildSurfaceModel3D, initSurfacePlayer, solveSurfaceAirLead,
       stepSurfacePlayer, acquireSurfaceTarget, fireSurfaceMainWeapon, fireSurfaceCoaxMg,
-      fireSurfaceSecondary, fireSurfaceAsm, NAVAL_GUN_PRESETS, NAVAL_ASM_PRESETS, NAVAL_ARMS,
+      fireSurfaceSecondary, fireSurfaceAsm, NAVAL_GUN_PRESETS, NAVAL_ASM_PRESETS, NAVAL_ARMS, NAVAL_FACTION_TRAITS,
       deployApcInfantrySquad, stepSurfaceInfantrySquads, stepSurfaceProjectiles,
       stepSurfaceAiUnits, drawSurfaceUnit3D, updateSurfaceCamera, drawSurfaceHud,
     });
