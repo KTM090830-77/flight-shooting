@@ -95,14 +95,15 @@
           muzzle: 920,
           reloadSec: 7.5,
           elevMinDeg: -4,
-          elevMaxDeg: 42,
+          elevMaxDeg: 45,
+          rangeM: 38700,   // 아이오와급 16"/50 Mk7 실측 최대사거리(45° 기준). 진영별 실제값은 NAVAL_ARMS.*.MBT.main에서 override
           turretRateDegS: 18,
           salvo: 3,
           canAA: false,
         },
         coax: { name: '20mm CIWS', dmg: 14, muzzle: 880, rof: 0.14, ammoMax: 1200 },
         ciwsIntercept: 0.45,
-        radarRangeM: 12000,
+        radarRangeM: 48000,   // 가장 긴 전함 주포 사거리(소비예츠키 소유즈 45.6km) 이상으로 설정해 자함 주포 전 사거리에서 탐지 가능
         desc: '압도적 장갑과 대구경 함포 일제사격에 양용 부포 포대·대함 미사일·다중 CIWS를 갖춘 해상 주력함',
       },
     },
@@ -158,12 +159,13 @@
           reloadSec: 1.45,
           elevMinDeg: -5,
           elevMaxDeg: 65,
+          rangeM: 24000,   // 5"/54~130mm급 순양함 함포 실사거리(약 22~24km) 기준
           turretRateDegS: 34,
           canAA: true,
         },
         coax: { name: '30mm CIWS 기관포', dmg: 12, muzzle: 940, rof: 0.10, ammoMax: 1100 },
         ciwsIntercept: 0.35,
-        radarRangeM: 14000,
+        radarRangeM: 26000,   // 함포 사거리(24km) 전역에서 탐지 가능하도록 상향
         desc: '균형 잡힌 속도와 속사 함포, 대함 미사일로 호위함 격파·함대 기동전을 주도하는 다목적 순양함',
       },
     },
@@ -223,12 +225,13 @@
           reloadSec: 1.9,
           elevMinDeg: -5,
           elevMaxDeg: 65,
+          rangeM: 24000,   // 5"/54~130mm급 구축함 함포 실사거리(약 22~24km) 기준
           turretRateDegS: 42,
           canAA: true,
         },
         coax: { name: '20mm 팰렁스 CIWS', dmg: 11, muzzle: 980, rof: 0.08, ammoMax: 1200 },
         ciwsIntercept: 0.30,
-        radarRangeM: 14500,
+        radarRangeM: 26000,   // 함포 사거리(24km) 전역에서 탐지 가능하도록 상향
         desc: '고속 기동 + 대함 미사일 · 아군 헬리콥터 이동식 해상 스폰장·재보급 비행갑판 운용 가능',
       },
     },
@@ -298,6 +301,7 @@
           magReloadSec: 4.6,
           elevMinDeg: -5,
           elevMaxDeg: 84,
+          rangeM: 16000,   // 76mm 오토 멜라라급 대공전투함 함포 실사거리(약 16km) 기준
           turretRateDegS: 90,
           canAA: true,
         },
@@ -444,7 +448,8 @@
     // 서방: 아이오와(1980년대 개수) / 타이콘데로가 / 알레이버크 / 프리드쇼프 난센 / 윤영하
     e737: {
       // 2차대전 설계 전함(러시아 소유즈, 중국 후드)과 형평을 맞춰 아이오와도 대함 미사일 없이 주포·부포로만 운용 (1980년대 개수 이전 원형 기준)
-      MBT:   { main: { name: '406mm(16"/50) Mk 7 3연장 주포 (3기 9문)', caliberMm: 406 }, secondary: { preset: 'DP_BATTERY', caliberMm: 127, name: '5"/38 Mk 12 양용 부포 (쌍열 6기 12문)' }, asm: null, ciwsName: '20mm 팰렁스 CIWS ×4' },
+      // 주포 실측값: 16"/50 Mk7, 포구속도 762m/s, 45° 앙각 최대사거리 38,700m(24mi)
+      MBT:   { main: { name: '406mm(16"/50) Mk 7 3연장 주포 (3기 9문)', caliberMm: 406, rangeM: 38700, elevMaxDeg: 45, muzzle: 762 }, secondary: { preset: 'DP_BATTERY', caliberMm: 127, name: '5"/38 Mk 12 양용 부포 (쌍열 6기 12문)', override: { rangeM: 16640, muzzle: 792 } }, asm: null, ciwsName: '20mm 팰렁스 CIWS ×4' },
       IFV:   { main: { name: '127mm Mk 45 함포 (5"/54)', caliberMm: 127 }, secondary: { preset: 'DP_GUN', caliberMm: 127, name: '127mm Mk 45 후부 함포' }, asm: { name: 'RGM-84 하푼', count: 12 }, ciwsName: '20mm 팰렁스 CIWS ×2' },
       APC:   { main: { name: '127mm Mk 45 함포 (5"/62)', caliberMm: 127 }, secondary: { preset: 'AUTO_GUN', caliberMm: 25, name: '25mm Mk 38 기관포 ×2' }, asm: { name: 'RGM-84 하푼', count: 8 }, ciwsName: '20mm 팰렁스 CIWS' },
       SPAAG: { main: { name: '76mm 오토 멜라라 슈퍼 래피드', caliberMm: 76 }, secondary: null, asm: { name: '나발 스트라이크 미사일(NSM)', count: 8 }, ciwsName: '12.7mm 시프로텍터 원격기관총 ×3', ciwsIntercept: 0.50, samName: 'RIM-162 ESSM' },
@@ -452,7 +457,8 @@
     },
     // 러시아: 프로젝트 23 소비예츠키 소유즈(미취역 설계) / 슬라바 / 우달로이 II / 카라 / 부얀-M
     a100: {
-      MBT:   { main: { name: '406mm B-37 3연장 주포 (3기 9문)', caliberMm: 406 }, secondary: { preset: 'DP_BATTERY', caliberMm: 152, name: '152mm B-38 쌍열 6기(12문) + 100mm B-34 양용포 12문', override: { dmg: 30, intervalSec: 0.8, splashR: 12, muzzle: 950, rangeM: 7500 } }, asm: null, ciwsName: '37mm 70-K 4연장 대공포 ×10', ciwsIntercept: 0.10 },
+      // 주포 실측값: B-37 406mm/50, 포구속도 830m/s, 45° 앙각 최대사거리 45,600m. 부포 B-38 152mm 최대사거리 약 30,000m
+      MBT:   { main: { name: '406mm B-37 3연장 주포 (3기 9문)', caliberMm: 406, rangeM: 45600, elevMaxDeg: 45, muzzle: 830 }, secondary: { preset: 'DP_BATTERY', caliberMm: 152, name: '152mm B-38 쌍열 6기(12문) + 100mm B-34 양용포 12문', override: { dmg: 30, intervalSec: 0.8, splashR: 12, muzzle: 950, rangeM: 28000 } }, asm: null, ciwsName: '37mm 70-K 4연장 대공포 ×10', ciwsIntercept: 0.10 },
       IFV:   { main: { name: 'AK-130 130mm 쌍열 함포', caliberMm: 130 }, secondary: null, asm: { name: 'P-1000 불칸', count: 12, evade: 0.85 }, ciwsName: 'AK-630M 30mm CIWS ×6' },
       APC:   { main: { name: 'AK-130 130mm 쌍열 함포', caliberMm: 130 }, secondary: null, asm: { name: '3M80 모스키트', count: 8, evade: 0.85 }, ciwsName: 'AK-630M 30mm CIWS ×4' },
       SPAAG: { main: { name: '76mm AK-726 쌍열 함포 ×2', caliberMm: 76 }, secondary: null, asm: { name: '메텔 (URPK-3)', count: 8 }, ciwsName: 'AK-630M 30mm CIWS ×4', samName: 'M-11 시토름 (SA-N-3)' },
@@ -461,7 +467,9 @@
     // 중국: 어드미럴급 순양전함 후드(타국 전함 도입 가정, 중국 실존 전함 없음) / 055 / 052D / 054A / 022
     kj2000: {
       // 중국 실존 전함이 없어 예외적으로 타국 전함(어드미럴급 순양전함 후드)을 도입. 15인치 주포 · 4인치 양용포 · 31kt 고속 · 순양전함 특유의 얇은 장갑
-      MBT:   { main: { name: '381mm(15"/42) Mk I 연장 주포 (4기 8문)', caliberMm: 381, dmgMul: 0.90 }, secondary: { preset: 'DP_BATTERY', caliberMm: 102, name: '4"/45 QF Mk XVI 양용 쌍열포 ×6 (12문)', override: { dmg: 20, intervalSec: 0.7, splashR: 9, muzzle: 820, rangeM: 6500 } }, asm: null, ciwsName: '20mm 오리콘 대공기관포 (다수)', ciwsIntercept: 0.05 },
+      // 주포 실측값: 15"/42 Mk I, 포구속도 804m/s. 순양전함 특유의 낮은 앙각(30°)으로 최대사거리 27,600m(신포신 기준)에 그침 — 화력·사거리 모두 열세, 속도로 보완
+      // 부포 QF 4"/45 Mk XVI 최대사거리 18,150m(45° 앙각)
+      MBT:   { main: { name: '381mm(15"/42) Mk I 연장 주포 (4기 8문)', caliberMm: 381, dmgMul: 0.90, rangeM: 27600, elevMaxDeg: 30, muzzle: 804 }, secondary: { preset: 'DP_BATTERY', caliberMm: 102, name: '4"/45 QF Mk XVI 양용 쌍열포 ×6 (12문)', override: { dmg: 20, intervalSec: 0.7, splashR: 9, muzzle: 820, rangeM: 18150 } }, asm: null, ciwsName: '20mm 오리콘 대공기관포 (다수)', ciwsIntercept: 0.05 },
       IFV:   { main: { name: 'H/PJ-38 130mm 함포', caliberMm: 130 }, secondary: null, asm: { name: 'YJ-18', count: 12, evade: 0.85 }, ciwsName: 'H/PJ-11 30mm CIWS' },
       APC:   { main: { name: 'H/PJ-38 130mm 함포', caliberMm: 130 }, secondary: null, asm: { name: 'YJ-18', count: 8, evade: 0.85 }, ciwsName: 'H/PJ-11 30mm CIWS' },
       SPAAG: { main: { name: 'H/PJ-26 76mm 함포', caliberMm: 76 }, secondary: null, asm: { name: 'YJ-83', count: 8 }, ciwsName: 'Type 730 30mm CIWS ×2', samName: 'HHQ-16 (HQ-16)' },
@@ -518,6 +526,10 @@
           name: mo.name || domain.mainGun.name,
           caliberMm: mo.caliberMm || domain.mainGun.caliberMm,
           dmg: Math.round(domain.mainGun.dmg * gunMul),
+          // 실제 함급마다 사거리·최대앙각·초속이 크게 다른 전함(406/381mm급) 위주로 진영별 override 사용, 없으면 도메인 기본값
+          rangeM: mo.rangeM || domain.mainGun.rangeM,
+          elevMaxDeg: mo.elevMaxDeg || domain.mainGun.elevMaxDeg,
+          muzzle: mo.muzzle || domain.mainGun.muzzle,
         });
       }
       if (arms.ciwsIntercept != null) spec.ciwsIntercept = arms.ciwsIntercept;
@@ -828,6 +840,53 @@
     return { pos: [lx, ly, lz], tti: t, dist: d0, dropM: 0.5 * 9.81 * t * t, impactSpd: vSpd };
   }
 
+  // 장거리 함포(곡사) 사격 솔루션: solveSurfaceAirLead는 평사(저각) · 짧은 비행시간 전제라 수십 km 밖 표적에 필요한
+  // 고각을 찾지 못하고 사거리를 크게 밑도는 각도를 내놓는다(실측 확인됨). 거친 전진적분(1초 스텝)으로 앙각별
+  // 사거리·비행시간을 구해 이분 탐색으로 목표 수평거리에 맞는 앙각을 찾는다.
+  // 비행시간이 70~130초에 달해(아이오와 16인치 실측도 약 90초) 접근 중인 표적이 그 사이 수 km 이동하므로,
+  // 1차 해의 비행시간으로 표적 이동을 예측한 리드 지점까지 거리를 다시 풀어 2회 수렴시킨다(그렇지 않으면
+  // 교전 거리가 계속 좁혀지는 상황에서 포탄이 항상 표적을 넘겨 쏘는 현상이 실측으로 확인됨).
+  // 정밀 명중이 목적이 아니라 "사거리 안에서 쏠 수 있는 각도"가 목적이라 스텝은 거칠게 잡아 비용을 낮춤
+  function solveNavalLobFiringSolution(shooterPos, targetPos, targetVel, muzzleSpd, caliberMm, elevMaxDeg) {
+    const proj = { kind: 'shell', caliberMm };
+    // 사거리를 최대로 늘리는 앙각은 어떤 포도 45° 부근을 넘지 않음(교본 기준각). 84°처럼 매우 높은 elevMaxDeg(대공 겸용포)가
+    // 들어와도 거의 수직 발사가 되어 수평사거리가 오히려 급감하므로, 대수상 사격용 탐색 상한은 45°로 고정
+    const maxElev = Math.min(45, Math.max(5, elevMaxDeg || 45));
+    const flightAt = (elevDeg) => {
+      const rad = elevDeg * D2R;
+      const vel = [0, muzzleSpd * Math.sin(rad), muzzleSpd * Math.cos(rad)];
+      const pos = [0, 2.5, 0];
+      const dt = 1.0;
+      let t = 0;
+      for (; t < 200; t += dt) {
+        if (typeof stepBallisticVelocity === 'function') stepBallisticVelocity(vel, pos, proj, dt, null);
+        else vel[1] -= 9.81 * dt;
+        pos[0] += vel[0] * dt; pos[1] += vel[1] * dt; pos[2] += vel[2] * dt;
+        if (pos[1] < 0) break;
+      }
+      return { range: pos[2], time: t };
+    };
+    const solveElevFor = (distM) => {
+      const top = flightAt(maxElev);
+      if (top.range < distM) return top.time ? { elevDeg: maxElev, time: top.time } : { elevDeg: maxElev, time: 60 };
+      let lo = 1, hi = maxElev, loS = flightAt(lo), hiS = top;
+      for (let i = 0; i < 7; i++) {
+        const mid = (lo + hi) / 2, r = flightAt(mid);
+        if (r.range < distM) { lo = mid; loS = r; } else { hi = mid; hiS = r; }
+      }
+      return { elevDeg: (lo + hi) / 2, time: (loS.time + hiS.time) / 2 };
+    };
+    const tv = targetVel || [0, 0, 0];
+    let dx = targetPos[0] - shooterPos[0], dz = targetPos[2] - shooterPos[2];
+    let sol = solveElevFor(Math.hypot(dx, dz));
+    for (let pass = 0; pass < 2; pass++) {
+      const px = targetPos[0] + tv[0] * sol.time, pz = targetPos[2] + tv[2] * sol.time;
+      dx = px - shooterPos[0]; dz = pz - shooterPos[2];
+      sol = solveElevFor(Math.hypot(dx, dz));
+    }
+    return { pitchDeg: sol.elevDeg, yaw: Math.atan2(dx, dz), flightTime: sol.time };
+  }
+
   function _getSurfaceTurretMuzzle(u) {
     const spec = u.surfaceSpec || getSurfaceSpec(u.surfaceClass, u.awacsType, u.isNaval);
     const mod = buildSurfaceModel3D(spec.classKey, spec.isNaval);
@@ -1100,7 +1159,8 @@
         airBonus: (mode && mode.airBonus) ? mode.airBonus : 1.0,
         armorPen,
         t: 0,
-        life: gun.caliberMm >= 120 ? 11.0 : 6.5,
+        // 해군 함포는 사거리가 24~45km라 비행시간이 수십~백수십초(아이오와 16인치 실측 ~90초)에 달함. 사거리/350을 비행시간 근사치로 써서 충분한 여유를 둠
+        life: spec.isNaval ? Math.max(15, (gun.rangeM || 20000) / 350) : (gun.caliberMm >= 120 ? 11.0 : 6.5),
         alive: true,
         trail: [],
       });
@@ -1158,7 +1218,7 @@
       airBonus: sec.airBonus || 1.0,
       armorPen: 1.0,
       t: 0,
-      life: 6.5,
+      life: Math.max(6.5, (sec.rangeM || 6500) / 350),   // 부포도 사거리(최대 28km)에 맞춰 비행시간 여유 확보
       alive: true,
       trail: [],
     });
@@ -1742,12 +1802,27 @@
               W && W.env && W.env.windVec
             )
           : { pos: bestTgt.pos };
-        const aimP = lead ? lead.pos : bestTgt.pos;
-        const rx = aimP[0] - u.pos[0], ry = aimP[1] - (u.pos[1] + 2.5), rz = aimP[2] - u.pos[2];
-        u.turretYaw = Math.atan2(rx, rz);
-        u.turretPitch = clamp(Math.atan2(ry, Math.hypot(rx, rz) || 1), -0.1, 1.35);
+        // 대형 함포(사거리 수십 km)는 평사 유도선(solveSurfaceAirLead)으로 필요한 고각·착탄 리드를 구하지 못하므로
+        // (실측 확인: 비행시간 70~130초 동안 접근 표적이 이동해 항상 과탄착) 전용 곡사 솔루션으로 방위·앙각을 함께 구함
+        if (spec.isNaval && !isAirTgt && spec.mainGun && spec.mainGun.rangeM) {
+          u._lobCd = (u._lobCd || 0) - dt;
+          if (u._lobCd <= 0 || u._lobSol == null) {
+            u._lobCd = 1.4 + rnd() * 0.5;
+            u._lobSol = solveNavalLobFiringSolution(u.pos, bestTgt.pos, bestTgt.vel || [0, 0, 0], gunMuz, gunCal, spec.mainGun.elevMaxDeg || 45);
+          }
+          u.turretYaw = u._lobSol.yaw;
+          u.turretPitch = clamp(u._lobSol.pitchDeg * D2R, -0.1, 1.35);
+        } else {
+          const aimP = lead ? lead.pos : bestTgt.pos;
+          const rx = aimP[0] - u.pos[0], ry = aimP[1] - (u.pos[1] + 2.5), rz = aimP[2] - u.pos[2];
+          u.turretYaw = Math.atan2(rx, rz);
+          u.turretPitch = clamp(Math.atan2(ry, Math.hypot(rx, rz) || 1), -0.1, 1.35);
+        }
         u.surfLockTgt = bestTgt;
-        if (u.surfGunCd <= 0 && bestD < (spec.noMainGun ? 7500 : (isAirTgt ? 6500 : 4200))) {
+        // 해군 함포는 실제 사거리(mainGun.rangeM, 16~45km)를 그대로 교전거리로 사용. 지상 전차포는 기존 근접 교전거리(4.2km) 유지
+      const navalGunRangeM = spec.isNaval && spec.mainGun && spec.mainGun.rangeM;
+      const mainEngageRangeM = spec.noMainGun ? 7500 : (navalGunRangeM || (isAirTgt ? 6500 : 4200));
+      if (u.surfGunCd <= 0 && bestD < mainEngageRangeM) {
           if (spec.noMainGun && spec.rocketLauncher) {
             u.surfAmmoIdx = bestTgt.isSurface ? 1 : 2;
           } else if (spec.hasAirLead) {
@@ -2098,6 +2173,7 @@
     window.fireSurfaceCoaxMg = fireSurfaceCoaxMg;
     window.fireSurfaceSecondary = fireSurfaceSecondary;
     window.fireSurfaceAsm = fireSurfaceAsm;
+    window.solveNavalLobFiringSolution = solveNavalLobFiringSolution;
     window.NAVAL_GUN_PRESETS = NAVAL_GUN_PRESETS;
     window.NAVAL_ASM_PRESETS = NAVAL_ASM_PRESETS;
     window.NAVAL_ARMS = NAVAL_ARMS;
@@ -2114,7 +2190,7 @@
       SURFACE_CLASS_ORDER, SURFACE_CLASSES, SURFACE_FACTION_ROSTER,
       getSurfaceSpec, buildSurfaceModel3D, initSurfacePlayer, solveSurfaceAirLead,
       stepSurfacePlayer, acquireSurfaceTarget, fireSurfaceMainWeapon, fireSurfaceCoaxMg,
-      fireSurfaceSecondary, fireSurfaceAsm, NAVAL_GUN_PRESETS, NAVAL_ASM_PRESETS, NAVAL_ARMS, NAVAL_FACTION_TRAITS,
+      fireSurfaceSecondary, fireSurfaceAsm, solveNavalLobFiringSolution, NAVAL_GUN_PRESETS, NAVAL_ASM_PRESETS, NAVAL_ARMS, NAVAL_FACTION_TRAITS,
       deployApcInfantrySquad, stepSurfaceInfantrySquads, stepSurfaceProjectiles,
       stepSurfaceAiUnits, drawSurfaceUnit3D, updateSurfaceCamera, drawSurfaceHud,
     });

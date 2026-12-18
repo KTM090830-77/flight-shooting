@@ -614,6 +614,61 @@ try {
       } finally { Math.random = rnd0; }
     });
 
+    // 4c-2) 해군 함포 실사거리(아이오와 38.7km / 소비예츠키 소유즈 45.6km / 후드 27.6km)와 장거리 곡사 사격 솔루션.
+    //       과거 전 함급 공통 4,200m 교전거리(부포 수준) 버그의 재발 방지 + solveNavalLobFiringSolution 사거리 도달·리드 보정 검증
+    tryRun('Naval main-gun realistic range & long-range lob firing solution', () => {
+      const mkW = () => {
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
+        w.isMultiplayer = true; w.mpMode = 'CAPITAL_CONQUEST'; w.mpTeam = 'BLUE';
+        w.mpSurfaceUnits = []; w.mpInfantrySquads = []; w.surfaceProjectiles = [];
+        return w;
+      };
+      const mkEn = (cls, aw, z) => {
+        const sp = getSurfaceSpec(cls, aw, true);
+        return { id: 'AUD_RNG_E_' + cls, isSurface: true, isNaval: true, surfaceClass: cls, awacsType: aw, surfaceSpec: sp, side: 1, team: 'RED', pos: [0, 0, z], vel: [0, 0, 0], heading: Math.PI, hp: sp.hp, hpMax: sp.hp, alive: true, radius: 34 };
+      };
+      // (1) 전함(MBT) 주포 실사거리: 진영별 실측값과 일치해야 하고, 레이더 탐지거리가 그 사거리를 전역 커버해야 함
+      const ranges = { e737: 38700, a100: 45600, kj2000: 27600 };
+      for (const [aw, want] of Object.entries(ranges)) {
+        const sp = getSurfaceSpec('MBT', aw, true);
+        if (!sp.mainGun || sp.mainGun.rangeM !== want) throw new Error('MBT main gun rangeM wrong for ' + aw + ': ' + (sp.mainGun && sp.mainGun.rangeM) + ' (want ' + want + ')');
+        if (!(sp.radarRangeM >= want)) throw new Error('radar range must cover the gun range for ' + aw + ': ' + sp.radarRangeM);
+      }
+      // (2) 순양함/구축함/대공전투함도 사거리가 설정돼 있어야 함 (미설정 시 undefined -> NaN 교전거리 버그 재발 방지)
+      for (const cls of ['IFV', 'APC', 'SPAAG']) {
+        const sp = getSurfaceSpec(cls, 'e737', true);
+        if (!sp.mainGun || !(sp.mainGun.rangeM > 10000)) throw new Error(cls + ' naval main gun rangeM missing/too short: ' + JSON.stringify(sp.mainGun));
+      }
+      // (3) AI 교전거리 회귀 검증: 20km 떨어진 전함끼리는 과거의 4,200m 교전거리로는 영원히 발사하지 못했어야 하지만,
+      //     실사거리(38.7km) 수정 후에는 사거리 안이므로 발사돼야 함
+      {
+        const w = mkW();
+        const a = mkEn('MBT', 'e737', 0); a.id = 'AUD_RNG_A'; a.side = 0; a.team = 'BLUE'; a.heading = 0; a.surfGunCd = 0; a.surfSecCd = 0;
+        const b = mkEn('MBT', 'a100', 20000); b.id = 'AUD_RNG_B'; b.surfGunCd = 0; b.surfSecCd = 0;
+        w.mpSurfaceUnits.push(a, b);
+        const rnd1 = Math.random;
+        Math.random = () => 0.5;
+        try {
+          for (let i = 0; i < 60 * 15 && w.surfaceProjectiles.length === 0; i++) { stepSurfaceAiUnits(w, 1 / 60); stepSurfaceProjectiles(w, 1 / 60); }
+        } finally { Math.random = rnd1; }
+        if (w.surfaceProjectiles.length === 0) throw new Error('AI battleship never opened fire at 20km (realistic engagement-range regression)');
+      }
+      // (4) 장거리 곡사 사격 솔루션: 소유즈 제원(830m/s·406mm·앙각45°)으로 4만m 표적을 향해 45도 이하의 유효 앙각/비행시간을 반환해야 함
+      {
+        const sol = solveNavalLobFiringSolution([0, 0, 0], [0, 0, 40000], [0, 0, 0], 830, 406, 45);
+        if (!sol || !(sol.pitchDeg > 1 && sol.pitchDeg <= 45) || !(sol.flightTime > 0) || typeof sol.yaw !== 'number') {
+          throw new Error('solveNavalLobFiringSolution invalid: ' + JSON.stringify(sol));
+        }
+      }
+      // (5) 접근 중인(closing) 표적에 대한 리드 보정: 같은 현재 거리라도 다가오는 표적은 정지 표적보다 더 낮은 앙각을 받아야 함
+      //     (비행시간 70~130초 동안 표적이 수 km 접근하는데 보정이 없으면 항상 과탄착하던 버그의 재발 방지)
+      {
+        const stationary = solveNavalLobFiringSolution([0, 0, 0], [0, 0, 30000], [0, 0, 0], 762, 406, 45);
+        const closing = solveNavalLobFiringSolution([0, 0, 0], [0, 0, 30000], [0, 0, -50], 762, 406, 45);
+        if (!(closing.pitchDeg < stationary.pitchDeg)) throw new Error('closing-target lead correction missing: pitch did not drop for an approaching target');
+      }
+    });
+
     // 4d-3) S3 T30 XFA-27 Rail (풀 레일건 로드아웃): 원형과 동일 비행 제원 · 속사 레일건(즉발·200→800RPM) · 1번 표준 EML ·
     //       출격 전 선택 특수 레일건(6락/산탄/헬리오스) · 0번 길게 복부 EML · 미사일 미탑재
     tryRun('XFA-27 Rail (S3 T30) full-railgun loadout', () => {
