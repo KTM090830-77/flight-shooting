@@ -446,14 +446,18 @@ try {
           if (s.secondary && !buildSurfaceModel3D(cls, true, true).hull.length) throw new Error('secondary model empty');
         }
       }
-      // 아이오와급 전함은 5인치 양용 부포와 하푼을 가져야 함 (사용자 요구: 전함 부포 부재 해소)
+      // 아이오와급 전함은 5인치 양용 부포를 가져야 함 (사용자 요구: 전함 부포 부재 해소). 2차대전 설계 전함 3척 모두 대함 미사일 없음(형평성)
       const iowa = getSurfaceSpec('MBT', 'e737', true);
-      if (!iowa.secondary || iowa.secondary.caliberMm !== 127 || !iowa.asm || iowa.asm.count !== 16) throw new Error('Iowa secondary/Harpoon loadout missing');
-      // 진영별 전함: 러시아 소유즈(B-37 406mm, 152mm 부포, 대함 미사일 없음) / 중국 콩고급(356mm, 대함 미사일 없음)
-      const sov = getSurfaceSpec('MBT', 'a100', true), kon = getSurfaceSpec('MBT', 'kj2000', true);
+      if (!iowa.secondary || iowa.secondary.caliberMm !== 127 || iowa.asm) throw new Error('Iowa loadout wrong (must have no ASM, like the WWII-design battleships)');
+      // 진영별 전함: 러시아 소유즈(B-37 406mm, 152mm 부포, 대함 미사일 없음) / 중국 후드(381mm, 4인치 부포, 대함 미사일 없음)
+      const sov = getSurfaceSpec('MBT', 'a100', true), hood = getSurfaceSpec('MBT', 'kj2000', true);
       if (sov.mainGun.caliberMm !== 406 || !sov.secondary || sov.secondary.caliberMm !== 152 || sov.asm) throw new Error('Sovetsky Soyuz loadout wrong');
-      if (kon.mainGun.caliberMm !== 356 || !kon.secondary || kon.asm) throw new Error('Kongo loadout wrong');
-      if (!(kon.mainGun.dmg < iowa.mainGun.dmg)) throw new Error('Kongo 356mm guns must hit weaker than 406mm guns');
+      if (hood.mainGun.caliberMm !== 381 || !hood.secondary || hood.secondary.caliberMm !== 102 || hood.asm) throw new Error('Hood loadout wrong');
+      if (!(hood.mainGun.dmg < iowa.mainGun.dmg)) throw new Error('Hood 15in guns must hit weaker than Iowa 16in guns');
+      // 전함 3척 모두 WWII 설계(아이오와는 1980년대 개수 이전 원형)라 어느 진영도 대함 미사일을 가져서는 안 됨 (과거 미사일 유무 비대칭이 전함전을 일방적으로 만든 원인)
+      for (const aw of ['e737', 'a100', 'kj2000']) {
+        if (getSurfaceSpec('MBT', aw, true).asm) throw new Error('battleships must carry no anti-ship missiles: ' + aw);
+      }
       // 진영 성향 (사용자 확정): 서방 균형 / 러시아 고화력·고체력·저기동 / 중국 포화·저체력·고기동
       for (const cls of SURFACE_CLASS_ORDER) {
         const w = getSurfaceSpec(cls, 'e737', true), r = getSurfaceSpec(cls, 'a100', true), c = getSurfaceSpec(cls, 'kj2000', true);
@@ -535,10 +539,12 @@ try {
           if (!(w.bullets || []).length === 0 && (w.bullets || []).length > 0) throw new Error('naval Space must not spawn machine-gun bullets');
         }
         // (2) 대함 미사일: 락온 없이/사거리 밖 거부, 정상 발사 시 탄·연사 쿨다운, 도달 시 dmg 만큼 피해
+        // 전함(MBT)은 더 이상 ASM이 없으므로(WWII 설계 형평성) 순양함(IFV, 타이콘데로가/하푼)으로 검증
         {
           const w = mkW();
-          initSurfacePlayer(w.player, 'MBT', 'e737', true, [0, 0, 0], 0);
+          initSurfacePlayer(w.player, 'IFV', 'e737', true, [0, 0, 0], 0);
           const P = w.player; P.surfAmmoIdx = 1;
+          const tico = P.surfaceSpec;
           const en = mkEn('APC', 'a100', 9000); w.mpSurfaceUnits.push(en);
           if (fireSurfaceMainWeapon(w, P)) throw new Error('ASM must require a lock');
           P.surfLockTgt = en; en.pos[2] = 90000;
@@ -546,14 +552,14 @@ try {
           en.pos[2] = 9000;
           Math.random = () => 0.99;   // CIWS 요격 없음
           if (!fireSurfaceMainWeapon(w, P)) throw new Error('ASM launch failed');
-          if (P.surfAsmLeft !== iowa.asm.count - 1 || !(P.surfAsmCd > 0 && P.surfAsmCd <= iowa.asm.gapSec + 1e-6)) throw new Error('ASM burst state wrong');
-          for (let i = 0; i < Math.ceil((iowa.asm.gapSec + 0.1) * 60); i++) stepSurfacePlayer(w, P, { surfDrive: 0, surfSteer: 0 }, 1 / 60);
+          if (P.surfAsmLeft !== tico.asm.count - 1 || !(P.surfAsmCd > 0 && P.surfAsmCd <= tico.asm.gapSec + 1e-6)) throw new Error('ASM burst state wrong');
+          for (let i = 0; i < Math.ceil((tico.asm.gapSec + 0.1) * 60); i++) stepSurfacePlayer(w, P, { surfDrive: 0, surfSteer: 0 }, 1 / 60);
           if (!fireSurfaceMainWeapon(w, P)) throw new Error('second ASM of the salvo failed');
-          if (!(P.surfAsmCd >= iowa.asm.cooldownSec - 1e-6)) throw new Error('salvo end must start the long reload');
+          if (!(P.surfAsmCd >= tico.asm.cooldownSec - 1e-6)) throw new Error('salvo end must start the long reload');
           const hp0 = en.hp;
           for (let i = 0; i < 60 * 40 && w.surfaceProjectiles.length; i++) stepSurfaceProjectiles(w, 1 / 60);
           const dealt = hp0 - en.hp;
-          if (!(dealt > 0 && dealt <= iowa.asm.dmg * 2 + 1e-6)) throw new Error('ASM damage wrong: ' + dealt);
+          if (!(dealt > 0 && dealt <= tico.asm.dmg * 2 + 1e-6)) throw new Error('ASM damage wrong: ' + dealt);
         }
         // (3) 장거리(20km): 이지스함 ASM이 표적에 도달 (중력 상쇄 없으면 수면에 선폭발)
         {
@@ -568,11 +574,11 @@ try {
           for (let i = 0; i < 60 * 90 && w.surfaceProjectiles.length; i++) stepSurfaceProjectiles(w, 1 / 60);
           if (!(en.hp < hp0)) throw new Error('20km ASM did not reach the target');
         }
-        // (4) CIWS 요격: 난수 0이면 요격(피해 0), 0.99면 통과
+        // (4) CIWS 요격: 난수 0이면 요격(피해 0), 0.99면 통과 (전함은 ASM이 없으므로 순양함 IFV/e737로 검증)
         {
           for (const [r, shouldHit] of [[0.0, false], [0.99, true]]) {
             const w = mkW();
-            initSurfacePlayer(w.player, 'MBT', 'e737', true, [0, 0, 0], 0);
+            initSurfacePlayer(w.player, 'IFV', 'e737', true, [0, 0, 0], 0);
             const P = w.player; P.surfAmmoIdx = 1;
             const en = mkEn('SPAAG', 'e737', 6000); w.mpSurfaceUnits.push(en);
             P.surfLockTgt = en;
@@ -584,17 +590,17 @@ try {
             if ((en.hp < hp0) !== shouldHit) throw new Error('CIWS intercept roll ' + r + ' expected hit=' + shouldHit);
           }
         }
-        // (5) AI 함선: 사거리 내 적 함선에 부포와 대함 미사일을 자동 사용
+        // (5) AI 함선: 사거리 내 적 함선에 부포와 대함 미사일을 자동 사용 (전함은 ASM이 없으므로 순양함 IFV/e737로 검증)
         {
           const w = mkW();
-          const a = mkEn('MBT', 'e737', 0); a.id = 'AUD_AI_A'; a.side = 0; a.team = 'BLUE'; a.heading = 0;
+          const a = mkEn('IFV', 'e737', 0); a.id = 'AUD_AI_A'; a.side = 0; a.team = 'BLUE'; a.heading = 0;
           const b = mkEn('APC', 'a100', 6000); b.id = 'AUD_AI_B';
           w.mpSurfaceUnits.push(a, b);
           Math.random = () => 0.99;
           const sec0 = a.surfaceSpec.secondary.ammoMax, asm0 = a.surfaceSpec.asm.count;
           for (let i = 0; i < 60 * 12; i++) { stepSurfaceAiUnits(w, 1 / 60); stepSurfaceProjectiles(w, 1 / 60); }
-          if (!(a.surfSecAmmo < sec0)) throw new Error('AI battleship never fired its secondary battery');
-          if (!(a.surfAsmLeft < asm0)) throw new Error('AI battleship never fired anti-ship missiles');
+          if (!(a.surfSecAmmo < sec0)) throw new Error('AI cruiser never fired its secondary battery');
+          if (!(a.surfAsmLeft < asm0)) throw new Error('AI cruiser never fired anti-ship missiles');
         }
         // (6) HUD/3D 렌더 스모크 (4모드 이지스함 포함)
         {

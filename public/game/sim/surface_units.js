@@ -427,7 +427,7 @@
         MLRS:  { code: 'PHL-16',  name: 'PHL-16 다연장로켓' },
       },
       naval: {
-        MBT:   { code: 'KONGO',   name: '콩고급 고속전함 (도입 가정)' },
+        MBT:   { code: 'HOOD',    name: '어드미럴급 순양전함 후드 (도입 가정)' },
         IFV:   { code: 'T055-CG', name: '055형 미사일 순양함' },
         APC:   { code: 'T052D',   name: '052D형 구축함' },
         SPAAG: { code: 'T054A',   name: '054A형 호위함' },
@@ -443,7 +443,8 @@
   const NAVAL_ARMS = {
     // 서방: 아이오와(1980년대 개수) / 타이콘데로가 / 알레이버크 / 프리드쇼프 난센 / 윤영하
     e737: {
-      MBT:   { main: { name: '406mm(16"/50) Mk 7 3연장 주포 (3기 9문)', caliberMm: 406 }, secondary: { preset: 'DP_BATTERY', caliberMm: 127, name: '5"/38 Mk 12 양용 부포 (쌍열 6기 12문)' }, asm: { name: 'RGM-84 하푼', count: 16 }, ciwsName: '20mm 팰렁스 CIWS ×4' },
+      // 2차대전 설계 전함(러시아 소유즈, 중국 후드)과 형평을 맞춰 아이오와도 대함 미사일 없이 주포·부포로만 운용 (1980년대 개수 이전 원형 기준)
+      MBT:   { main: { name: '406mm(16"/50) Mk 7 3연장 주포 (3기 9문)', caliberMm: 406 }, secondary: { preset: 'DP_BATTERY', caliberMm: 127, name: '5"/38 Mk 12 양용 부포 (쌍열 6기 12문)' }, asm: null, ciwsName: '20mm 팰렁스 CIWS ×4' },
       IFV:   { main: { name: '127mm Mk 45 함포 (5"/54)', caliberMm: 127 }, secondary: { preset: 'DP_GUN', caliberMm: 127, name: '127mm Mk 45 후부 함포' }, asm: { name: 'RGM-84 하푼', count: 12 }, ciwsName: '20mm 팰렁스 CIWS ×2' },
       APC:   { main: { name: '127mm Mk 45 함포 (5"/62)', caliberMm: 127 }, secondary: { preset: 'AUTO_GUN', caliberMm: 25, name: '25mm Mk 38 기관포 ×2' }, asm: { name: 'RGM-84 하푼', count: 8 }, ciwsName: '20mm 팰렁스 CIWS' },
       SPAAG: { main: { name: '76mm 오토 멜라라 슈퍼 래피드', caliberMm: 76 }, secondary: null, asm: { name: '나발 스트라이크 미사일(NSM)', count: 8 }, ciwsName: '12.7mm 시프로텍터 원격기관총 ×3', ciwsIntercept: 0.50, samName: 'RIM-162 ESSM' },
@@ -457,9 +458,10 @@
       SPAAG: { main: { name: '76mm AK-726 쌍열 함포 ×2', caliberMm: 76 }, secondary: null, asm: { name: '메텔 (URPK-3)', count: 8 }, ciwsName: 'AK-630M 30mm CIWS ×4', samName: 'M-11 시토름 (SA-N-3)' },
       MLRS:  { secondary: { preset: 'MID_GUN', caliberMm: 100, name: 'A-190 100mm 함포', override: { dmg: 46, intervalSec: 2.0 } }, asm: null },
     },
-    // 중국: 콩고급 고속전함(타국 전함 도입 가정, 중국 실존 전함 없음) / 055 / 052D / 054A / 022
+    // 중국: 어드미럴급 순양전함 후드(타국 전함 도입 가정, 중국 실존 전함 없음) / 055 / 052D / 054A / 022
     kj2000: {
-      MBT:   { main: { name: '356mm(14"/45) 연장 주포 (4기 8문)', caliberMm: 356, dmgMul: 0.77 }, secondary: { preset: 'DP_BATTERY', caliberMm: 152, name: '152mm 단장 부포 ×8 + 127mm/40 양용 쌍열포 ×6', override: { dmg: 26, intervalSec: 0.9, splashR: 11 } }, asm: null, ciwsName: '25mm 96식 대공기관포 (다수)', ciwsIntercept: 0.05 },
+      // 중국 실존 전함이 없어 예외적으로 타국 전함(어드미럴급 순양전함 후드)을 도입. 15인치 주포 · 4인치 양용포 · 31kt 고속 · 순양전함 특유의 얇은 장갑
+      MBT:   { main: { name: '381mm(15"/42) Mk I 연장 주포 (4기 8문)', caliberMm: 381, dmgMul: 0.90 }, secondary: { preset: 'DP_BATTERY', caliberMm: 102, name: '4"/45 QF Mk XVI 양용 쌍열포 ×6 (12문)', override: { dmg: 20, intervalSec: 0.7, splashR: 9, muzzle: 820, rangeM: 6500 } }, asm: null, ciwsName: '20mm 오리콘 대공기관포 (다수)', ciwsIntercept: 0.05 },
       IFV:   { main: { name: 'H/PJ-38 130mm 함포', caliberMm: 130 }, secondary: null, asm: { name: 'YJ-18', count: 12, evade: 0.85 }, ciwsName: 'H/PJ-11 30mm CIWS' },
       APC:   { main: { name: 'H/PJ-38 130mm 함포', caliberMm: 130 }, secondary: null, asm: { name: 'YJ-18', count: 8, evade: 0.85 }, ciwsName: 'H/PJ-11 30mm CIWS' },
       SPAAG: { main: { name: 'H/PJ-26 76mm 함포', caliberMm: 76 }, secondary: null, asm: { name: 'YJ-83', count: 8 }, ciwsName: 'Type 730 30mm CIWS ×2', samName: 'HHQ-16 (HQ-16)' },
