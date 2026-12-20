@@ -1197,7 +1197,7 @@
       const renderSlot = (p) => {
         const pCost = Number(p.cost != null ? p.cost : p.gen);
         const isSurfP = isConquest && p.branch === 'SURFACE' && !p.isAwacs;
-        const surfShort = { MBT: 'MBT/전함', IFV: 'IFV/순양함', APC: 'APC/구축함', SPAAG: '대공포/이지스', MLRS: 'MLRS/고속함' }[p.surfaceClass || 'MBT'] || '기갑/함정';
+        const surfShort = { MBT: 'MBT/전함', IFV: 'IFV/순양함', APC: 'APC/구축함', SPAAG: '대공포/이지스', MLRS: 'MLRS/고속함', SABOTEUR: '폭파조/고속함' }[p.surfaceClass || 'MBT'] || '기갑/함정';
         const unitLabel = p.isAwacs
           ? '📡 AWACS 지휘관'
           : isSurfP
@@ -1348,8 +1348,8 @@
                   '3) 적 요격기(INTERCEPTOR)의 고고도 장거리 요격에 주의하며 후방 고공 유지',
                 ],
                 ATTACK: [
-                  '1) 지상 피해 125~220% · 중앙 레이더 점령 시 150초 스트라이크 윈도우 개방!',
-                  '2) 초저공 S자 ASM 게이트 통과마다 강제 증속 — 채프+150m 멀티패스로 방공망 돌파',
+                  '1) 지상 피해 125~220% · 레이더(해상: 중앙 해역) 점령은 적이 중립화할 때까지 유지 — 그동안 본진 타격 개방!',
+                  '2) 아군 JTAC(IFV·순양함)가 지정한 IP 링에서 진입해 게이트 순서대로 통과 → 루트별 배율, 1회 소비 후 재보급 필요',
                   '3) DFM 반격 성공 시 공격기 30초 DFM 면역 · 폭격기 6초 긴급 이탈 부스트 발동',
                 ],
                 ATTACK_HELI: [
@@ -1558,12 +1558,12 @@
 
               if (isConquest && myBranch === 'SURFACE') {
                 const roster = (typeof SURFACE_FACTION_ROSTER !== 'undefined' && (SURFACE_FACTION_ROSTER[awTypeCur] || SURFACE_FACTION_ROSTER.e737)) || null;
-                const classOrder = (typeof SURFACE_CLASS_ORDER !== 'undefined' && SURFACE_CLASS_ORDER) || ['MBT', 'IFV', 'APC', 'SPAAG', 'MLRS'];
+                const classOrder = (typeof SURFACE_CLASS_ORDER !== 'undefined' && SURFACE_CLASS_ORDER) || ['MBT', 'IFV', 'APC', 'SPAAG', 'MLRS', 'SABOTEUR'];
                 const sClasses = (typeof SURFACE_CLASSES !== 'undefined' && SURFACE_CLASSES) || {};
                 const facLbl = roster ? roster.factionName : (awTypeCur === 'a100' ? '러시아/CIS' : awTypeCur === 'kj2000' ? '중국/PLA' : 'NATO/서방');
                 return `
                   ${branchBar}
-                  <div class="mp-card-title" style="color:#ffbe44;">육·해군 병종 선택 (5종 · 멀티 전용) · 현재 진영: ${escHtml(facLbl)} (${awTypeCur.toUpperCase()})</div>
+                  <div class="mp-card-title" style="color:#ffbe44;">육·해군 병종 선택 (6종 · 멀티 전용) · 현재 진영: ${escHtml(facLbl)} (${awTypeCur.toUpperCase()})</div>
                   <div class="mp-sub">지상전에서는 기갑차량으로 중앙 레이더 주변 스폰, <b>해상 항모전(NAVAL_FLEET)</b>에서는 대응 함정(전함/순양함/구축함/대공전투함/유도탄고속함)으로 자동 전환됩니다!</div>
                   <div class="mp-ac-grid" style="grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));max-height:430px;">
                     ${classOrder.map((cls) => {
@@ -1576,7 +1576,7 @@
                       const navName = (navInfo && navInfo.name) || (def.naval && def.naval.roleName) || cls;
                       const landDesc = (def.land && def.land.desc) || '';
                       const navDesc = (def.naval && def.naval.desc) || '';
-                      const speedKmh = (def.land && def.land.maxKmh) || 60;
+                      const speedKmh = (typeof getSurfaceSpec === 'function') ? getSurfaceSpec(cls, awTypeCur, false).maxKmh : ((def.land && def.land.maxKmh) || 60);
                       const hpVal = (def.land && def.land.hp) || 300;
                       const armorLbl = (def.land && def.land.armorLabel) || '보통';
                       const wpnLbl = (def.land && def.land.mainWeaponName) || '';
@@ -1585,7 +1585,8 @@
                       if (cls === 'SPAAG') traits.push('76mm 대공/대지 겸용 · 항공기 리드선 제공');
                       if (cls === 'MLRS') traits.push('12발 로켓(HE/HEAT/PGM 정밀유도) · 차체기관총');
                       if (cls === 'MBT') traits.push('120mm 활강포 · 중장갑 전선 돌파');
-                      if (cls === 'IFV') traits.push('40mm 기관포 연사 · 기동 화력지원');
+                      if (cls === 'IFV') traits.push('40mm 기관포 연사 · 기동 화력지원 · [J] JTAC ASM 루트 지정');
+                      if (cls === 'SABOTEUR') traits.push('팀당 1대 · 은신 침투 · [F] 핵 장치(적 본진 1.2km, 신관 30초, 본진 최대 HP 50%) · 건물·급경사 충돌 피해 · 해상 맵은 유도탄고속함');
                       return `
                         <div class="mp-ac-item ${isSel ? 'sel' : ''}" data-surface-cls="${cls}" style="${isSel ? 'border-color:#ffbe44;background:#261e0c;' : ''}">
                           <div class="mp-ac-item-top">

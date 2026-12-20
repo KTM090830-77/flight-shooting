@@ -227,10 +227,126 @@ try {
       }
     }
 
+    // 3b) 구현 명세서(IMPLEMENTATION_SPEC.md) 불변식: newWorld의 normalizeAircraftSpecs가 누락 필드를 조용히 채우기 전의 '원본' 데이터로 검사한다.
+    //     고칠 수 없는 기존 위반은 '감소만 가능한' 부채 목록(ratchet)에 고정한다. 새 위반이 생기면 실패하고, 고쳐서 사라진 항목은 목록에서 지우도록 실패한다.
+    tryRun('Implementation-spec invariants (raw aircraft / model / sensor data)', () => {
+      const specErr = (m) => dataErrs.push('[SPEC] ' + m);
+      // ramRecovery(램 압축 추력 회복)는 공개 최고 속도보다 느린 기체에만 허용한다 (IMPLEMENTATION_SPEC 4.4). 새 기체는 공개 수치 출처와 함께 여기에 추가.
+      const AIRCRAFT_RAM_RECOVERY_ALLOWED = ['sr71a', 'f4e', 'f4ej_kai'];
+      const ratchet = (label, current, allow) => {
+        const al = new Set(allow), cu = new Set(current);
+        const added = current.filter((k) => !al.has(k));
+        const gone = allow.filter((k) => !cu.has(k));
+        if (added.length) specErr(label + ': new violations (not in the known-debt list): ' + added.join(','));
+        if (gone.length) specErr(label + ': fixed, remove from the known-debt list in audit.cjs: ' + gone.join(','));
+      };
+      const keys = Object.keys(AIRCRAFT);
+      const fw = keys.filter((k) => !AIRCRAFT[k].isHeli);
+      // (1) 필수 필드·단위: 각도는 rad, 강도 관계, 애프터버너 표기
+      const req = ['emptyLb', 'fuelLb', 'wetN', 'dryN', 'burnDry', 'abMul', 'S', 'cd0', 'k', 'clA', 'aStall', 'clMax', 'maxAoA', 'fcsAoA', 'pr', 'rr', 'yr', 'fcsG', 'structG', 'hp', 'gearH'];
+      for (const k of fw) {
+        const a = AIRCRAFT[k];
+        for (const f of req) if (!Number.isFinite(a[f])) specErr(k + '.' + f + ' must be a finite number');
+        if (!(a.aStall < 1.25 && a.maxAoA < 1.60 && a.fcsAoA <= a.maxAoA + 1e-9)) specErr(k + ': aStall<1.25, maxAoA<1.60 and fcsAoA<=maxAoA are required (radians, write deg * D2R)');
+        if (!(a.structG >= a.fcsG)) specErr(k + ': structG must be >= fcsG');
+        if (!(a.wetN >= a.dryN)) specErr(k + ': wetN must be >= dryN');
+        if (a.noAb && a.wetN !== a.dryN) specErr(k + ': noAb aircraft must have wetN === dryN');
+        if (!hasAfterburnerAc(a) && a.abMul !== 1) specErr(k + ': aircraft without an afterburner must use abMul: 1');
+      }
+      // (2) 센서·등록 표: 누락하면 조용히 기본값(DIGITAL 3등급·LINK16·F-16 레이더·NaN 방위)이 된다
+      for (const k of keys) {
+        const a = AIRCRAFT[k];
+        if (!Number.isFinite(a.rwrDeg)) specErr(k + ': rwrDeg must be a finite number (missing => RWR bearing NaN)');
+        if (a.ramRecovery) {
+          const rr = a.ramRecovery;
+          if (!(Number.isFinite(rr.startMach) && Number.isFinite(rr.fullMach) && rr.startMach >= 0.8 && rr.fullMach > rr.startMach)) specErr(k + ': ramRecovery needs finite startMach >= 0.8 and fullMach > startMach');
+          if (!(Number.isFinite(rr.relief) && rr.relief > 0 && rr.relief <= 0.65)) specErr(k + ': ramRecovery.relief must be in (0, 0.65]');
+          if (rr.endMach != null && !(Number.isFinite(rr.endMach) && rr.endMach > rr.fullMach)) specErr(k + ': ramRecovery.endMach must be finite and greater than fullMach');
+          if (!(AIRCRAFT_RAM_RECOVERY_ALLOWED.indexOf(k) >= 0)) specErr(k + ': ramRecovery is only for aircraft slower than their public top speed; register it with a source in IMPLEMENTATION_SPEC and AIRCRAFT_RAM_RECOVERY_ALLOWED');
+        }
+        if (!AIRCRAFT_RWR[k]) specErr(k + ': missing AIRCRAFT_RWR entry (silently falls back to DIGITAL tier 3)');
+        if (['NONE', 'LINK16', 'TKS2', 'JIDS', 'OMNI'].indexOf(AIRCRAFT_DATALINK[k]) < 0) specErr(k + ': AIRCRAFT_DATALINK must be a registered string code, got ' + AIRCRAFT_DATALINK[k]);
+        if (!a.noRadar && !RADAR_PROFILE[k]) specErr(k + ': missing RADAR_PROFILE (silently falls back to the F-16 radar)');
+        const nd = TECH_TREE_AIRCRAFT[k];
+        if (nd && nd.genIdx <= 0 && !a.isHeli && !NO_HMD_AIRCRAFT.has(k)) specErr(k + ': 3rd generation and older aircraft must be listed in NO_HMD_AIRCRAFT');
+      }
+      ratchet('AIRCRAFT_RCS_M2 missing (NCTR size label falls back to 5.0 m2; new aircraft must register)', keys.filter((k) => !(k in AIRCRAFT_RCS_M2)),
+        ['f18c', 'pwmk1', 'adfx02', 'tu160m2', 'kf21_b2', 'kf16u', 'f15k', 'f15k_upg', 'f35a_jp', 'f35b_jp', 'j16d', 'j15t', 'f35b_eur', 'su24mp', 'f35a_rok', 'j15dt', 'f86f', 'f84f', 'f9f', 'fj4b', 'mig17f', 'mig19s', 'f86f_rok', 'hunter_f6', 'mystere4', 'sea_hawk', 'j29f', 'j5', 'j6', 'f86f_jp', 'sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr', 'ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20', 'xfa27', 'f16xl', 'adf01', 'xfa27rail', 'adf01helios']);
+      // 공개 최고 마하 표: 값 범위, 존재하지 않는 키 금지, 표에 없는 기체는 감소만 가능한 부채 목록(아음속 noAb·클래식 1세대·MiG-25 전용 리미터·bm335)
+      for (const k of Object.keys(AIRCRAFT_TOP_MACH)) {
+        if (!AIRCRAFT[k]) specErr('AIRCRAFT_TOP_MACH has an unknown aircraft key: ' + k);
+        else if (!(Number.isFinite(AIRCRAFT_TOP_MACH[k]) && AIRCRAFT_TOP_MACH[k] >= 0.5 && AIRCRAFT_TOP_MACH[k] <= 5)) specErr('AIRCRAFT_TOP_MACH.' + k + ' must be a finite Mach number in [0.5, 5]');
+        else if (AIRCRAFT[k].noAb || AIRCRAFT[k].mig25MachLimit) specErr('AIRCRAFT_TOP_MACH.' + k + ': noAb aircraft (qMax) and MiG-25 style limiter aircraft must not be in the table');
+      }
+      ratchet('AIRCRAFT_TOP_MACH missing (no public top-speed governor: add the public max Mach with its source type)', fw.filter((k) => !(k in AIRCRAFT_TOP_MACH)),
+        ['a10', 'ac130', 'su25sm3', 'h6k', 'h20', 'harrier_gr3', 'harrier_na', 'harrier2p', 'a7d', 'a4m', 'a6e', 'yak38m', 'super_etendard', 'b2a', 'bm335', 'f86f', 'f84f', 'f9f', 'fj4b', 'mig17f', 'f86f_rok', 'hunter_f6', 'mystere4', 'sea_hawk', 'j29f', 'j5', 'f86f_jp', 'mig25rb', 'f117a', 'ya9a']);
+      ratchet('TECH_TREE_AIRCRAFT node missing (generation silently becomes 4.0)', keys.filter((k) => !TECH_TREE_AIRCRAFT[k]), ['bm335']);
+      // (3) 가변익: 원본 필드 12개·단위·방향, 평면형 등록, 모델 리그, 객체 공유 금지
+      for (const k of keys) {
+        const a = AIRCRAFT[k];
+        const isSwingType = AIRCRAFT_WING_TYPE[k] === 'SWING_WING';
+        if (!!a.swing !== isSwingType) specErr(k + ': swing data and AIRCRAFT_WING_TYPE SWING_WING must agree');
+        if (!a.swing) continue;
+        const sw = a.swing;
+        for (const f of ['min', 'max', 'rate', 'cd0Max', 'clAMax', 'aStallMax', 'clMaxMax', 'maxAoAMax', 'rollMul', 'autoMachMin', 'autoMachMax']) {
+          if (!Number.isFinite(sw[f])) specErr(k + ': swing.' + f + ' must be written explicitly (normalizeSwing would silently fill it)');
+        }
+        if (!Array.isArray(sw.presets) || sw.presets.length < 2 || !sw.presets.every(Number.isFinite)) { specErr(k + ': swing.presets must be an ascending array of >= 2 numbers'); continue; }
+        if (!(sw.min < sw.max) || !(sw.rate > 0) || !(sw.autoMachMin < sw.autoMachMax)) specErr(k + ': swing min<max, rate>0 and autoMachMin<autoMachMax are required');
+        if (sw.presets.some((v, i) => v < sw.min || v > sw.max || (i > 0 && v <= sw.presets[i - 1]))) specErr(k + ': swing.presets must be ascending and inside [min,max]');
+        if (!(sw.clAMax > 1 && sw.clAMax < 9)) specErr(k + ': swing.clAMax must be 1/rad (write value * R2D): ' + sw.clAMax);
+        if (!(sw.aStallMax <= 1.25 && sw.maxAoAMax <= 1.60)) specErr(k + ': swing.aStallMax / maxAoAMax must be radians (write deg * D2R)');
+        if (!(sw.cd0Max < a.cd0 && sw.clAMax < a.clA && sw.aStallMax < a.aStall && sw.clMaxMax < a.clMax && sw.maxAoAMax < a.maxAoA)) specErr(k + ': swing XMax values must be lower than the unswept base values');
+        const m = MODELS[k];
+        const rw = m && m.rig && m.rig.swingWing;
+        if (!rw) specErr(k + ': swing aircraft needs MODELS.' + k + '.rig.swingWing (otherwise the wing is drawn fixed)');
+        else if (rw.minDeg !== sw.min || rw.maxDeg !== sw.max) specErr(k + ': rig.swingWing minDeg/maxDeg must equal swing.min/max');
+        if (keys.some((o) => o !== k && AIRCRAFT[o].swing === sw)) specErr(k + ': swing object shared with another aircraft (copy it)');
+      }
+      for (const k of keys) {
+        if (AIRCRAFT[k].tvc && keys.some((o) => o !== k && AIRCRAFT[o].tvc === AIRCRAFT[k].tvc)) specErr(k + ': tvc object shared with another aircraft (copy it)');
+      }
+      // (4) 3D 모델: 별칭 금지, 알 수 없는 옵션 문자열 금지, 엔진 수 = 노즐/프로펠러 수
+      const seenModel = new Map();
+      for (const mk of Object.keys(MODELS)) {
+        const m = MODELS[mk];
+        if (!m || typeof m !== 'object') continue;
+        if (seenModel.has(m)) specErr('MODELS.' + mk + ' is an alias of MODELS.' + seenModel.get(m) + ' (build a separate object)');
+        else seenModel.set(m, mk);
+        const b = m.buildSpec;
+        if (b) {
+          const ok = window.AIRFRAME_OPTION_VALUES;
+          for (const f of ['intake', 'tailType', 'canopy', 'nozzleStyle']) if (ok[f].indexOf(b[f]) < 0) specErr('MODELS.' + mk + ': unknown ' + f + " '" + b[f] + "' (it is silently ignored)");
+        }
+      }
+      ratchet('engine count vs model flames/props (SUBSYS_SPEC engine count must equal the drawn nozzles/propellers)', fw.filter((k) => {
+        const m = MODELS[AIRCRAFT[k].model || k] || MODELS[k];
+        if (!m || m.noNozzle && !(m.props && m.props.length) || (m.rig && m.rig.vtol)) return false;
+        const n = (m.props && m.props.length) ? m.props.length : (m.flames ? m.flames.length : 0);
+        return n !== getEngineCountAc(AIRCRAFT[k]);
+      }), ['sea_hawk']);
+      // (5) 조파항력 프로파일: AB 보유 초음속기가 아음속 공격기 프로파일(peak 0.088)을 받으면 초음속 비행이 막힌다
+      for (const k of fw) {
+        const a = AIRCRAFT[k];
+        const cat = (AIRCRAFT_CLASS[k] || {}).cat;
+        if (getWaveDragProfile(a).peak === 0.088 && !a.isClassicJet && !a.noAb && cat !== 'BOMBER' && a.wetN > a.dryN * 1.15) specErr(k + ': afterburning supersonic aircraft got the subsonic-attacker wave drag profile (register it in getWaveDragProfile)');
+      }
+      // (6) 도감: 전 기체 필수. 5문단·애칭 마무리는 신규 기체 필수(기존 위반은 부채 목록), 게임 메타 용어 금지
+      const meta = ['0.5 PT', '배틀패스', '기수 정렬 보조', '저공 ASM', '교리 보너스'];
+      for (const k of keys) {
+        const f = AC_FLAVOR[k];
+        if (!Array.isArray(f) || !f.length) { specErr(k + ': missing AC_FLAVOR'); continue; }
+        if (f.some((p) => meta.some((w) => p.indexOf(w) >= 0))) specErr(k + ': AC_FLAVOR must not contain game-system meta terms');
+        if (!f[0].endsWith('.')) specErr(k + ': first AC_FLAVOR paragraph must be a noun-ending sentence ending with a period');
+      }
+      ratchet('AC_FLAVOR must have exactly 5 paragraphs', keys.filter((k) => !(Array.isArray(AC_FLAVOR[k]) && AC_FLAVOR[k].length === 5)), ['a10', 'bm335']);
+      ratchet('AC_FLAVOR last paragraph must be the nickname paragraph', keys.filter((k) => Array.isArray(AC_FLAVOR[k]) && AC_FLAVOR[k].length > 0 && AC_FLAVOR[k][AC_FLAVOR[k].length - 1].indexOf('애칭') < 0),
+        ['su24', 'su34', 'su35', 'su57', 'mig31', 'mig31k', 'rafale_f5', 'f35c_nuke', 'su27', 'su33', 'tu22', 'pwmk1', 'mig29smt', 'su25sm3', 'tu160m2', 'kf21_b3', 'kf16u', 'f15k_upg', 'mig21', 'm2000', 'j7e', 'f47', 'j50', 'pakdp', 'faxx', 'j36', 'fcas', 'kfxx', 'f1_jp', 'f15jsi', 'f35a_jp', 'f3_jp', 'h20', 'tornado_ecr', 'j35j', 'gripen_c', 'gripen_e', 'harrier2p', 'a4m', 'su17m4', 'yak38m', 'mig29kr', 'q5e', 'jh7a2', 'rafale_m', 'su24mp', 'j15dt', 'yak141', 'su30sm2', 'mig17f', 'mig19s', 'f86f_rok', 'mystere4', 'j5', 'j6', 'f16xl', 'adf01']);
+    });
     // 4a) Missions 1~13 load + stepWorld
     for (const m of [1, 2, 3, 4, 5, 5.5, 5.6, 6, 7, 8, 9, 10, 12, 13]) {
       tryRun('Mission M' + m, () => {
-        const w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f15', mission: m, air: true });
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f15', mission: m, air: true });
         for (let i = 0; i < 4; i++) stepWorld(w, 0.016);
       });
     }
@@ -241,7 +357,7 @@ try {
     const rctx = canvas.getContext('2d');
     for (const k of testAcs) {
       tryRun('Combat+Render [' + k + ']', () => {
-        const w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: k, mission: 1, air: true });
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true });
         const P = w.player;
         hurt(w, P, 25, 'AIM-9M', { by: 'enemy' }, [P.pos[0], P.pos[1] + 5, P.pos[2] + 30], [0, -1, -10]);
         hurt(w, P, 40, 'AIM-120C', { by: 'enemy' }, [P.pos[0] + 10, P.pos[1], P.pos[2]], [-10, 0, 0]);
@@ -258,9 +374,650 @@ try {
       });
     }
 
+    // 4b-2) QAAM: sustained thrust + 25 km path limit self-destruct + unlimited re-attack + flare lure forced re-look + F-15S/MTD carries no QAAM
+    tryRun('QAAM sustained thrust / path limit / unlimited re-attack / flare re-look', () => {
+      const q = WPN.qaam;
+      if (!q || !q.sustain || q.sustain.maxPathM !== 25000) throw new Error('QAAM sustain.maxPathM must be 25000');
+      if (!q.irccm || q.irccm.type !== 'GATEWIDTH' || !q.noIir || !q.heliLock || !q.loalCapable) throw new Error('QAAM seeker flags wrong (GATEWIDTH / noIir / heliLock / loalCapable)');
+      if (!(q.reattackMax >= 99)) throw new Error('QAAM re-attack must be effectively unlimited');
+      if (isHeliIrImmuneToWeapon({ isHeli: true }, 'qaam', q)) throw new Error('QAAM must lock helicopters');
+      const mtd = AIRCRAFT.f15smtd;
+      if (mtd) {
+        for (const key of ['loadouts', 'loadouts2', 'loadouts3', 'loadouts4']) {
+          for (const lo of (mtd[key] || [])) if (lo && lo.aim9Type === 'qaam') throw new Error('F-15S/MTD (real airframe) must not carry QAAM: ' + key);
+        }
+      }
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
+      const P = w.player;
+      for (let i = 0; i < 120; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+      const e = w.escorts.find((x) => x && x.alive);
+      if (!e) return;
+      e.alive = true;
+      for (const x of w.escorts) if (x !== e) x.alive = false;   // 직선 비행 중 다른 항공기와 충돌하지 않도록 제거
+      for (const b of (w.bombers || [])) b.alive = false;
+      // (1) 지속추진: 부스트 이후에도 속도를 유지하고(질량 고정), 25 km를 넘으면 자폭
+      // 지형·무작위 시커 잡음으로 드물게 지면에 먼저 닿는다 → 9 km 고도에서 수평으로 달아나는 표적을 두고 최대 4회까지 시도한다 (경로 한계 자폭은 지면 충돌과 구분)
+      P.pos[1] = 9000;
+      let m = null, speedMid = 0;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        m = launch(w, P, 'qaam', e);
+        const y0 = P.pos[1];
+        const park = () => { const d = V.norm([m.vel[0], 0, m.vel[2]]); e.pos = [m.pos[0] + d[0] * 60000, y0, m.pos[2] + d[2] * 60000]; e.vel = V.mul(d, 150); };
+        speedMid = 0;
+        let guard = 0;
+        while (m.alive && guard++ < 60 * 100) {
+          park();
+          stepMissile(w, m, DT);
+          if (m.t > 9 && m.t < 9.1) speedMid = V.len(m.vel);
+        }
+        if (!m.alive && m.pathM > 24900) break;
+      }
+      if (m.alive) throw new Error('QAAM must self-destruct beyond its path limit');
+      if (!(m.pathM > 24900 && m.pathM < 26500)) throw new Error('QAAM path at self-destruct out of range: ' + m.pathM);
+      if (!(speedMid > 450)) throw new Error('QAAM lost speed after boost (sustained thrust broken): ' + speedMid);
+      // (2) 무제한 재추적: 이미 3번 재선회한 상태에서도 빗나간 뒤 다시 돌아선다
+      const m2 = launch(w, P, 'qaam', e);
+      e.pos = V.madd(P.pos, P.f, 4000); e.vel = [0, 0, 0];
+      m2.t = 5; m2.pathM = 3000; m2.reattacks = 5; m2.pos = V.madd(e.pos, [0, 0, 1], 3000); m2.vel = [0, 0, 600];
+      for (let i = 0; i < 10; i++) stepMissile(w, m2, DT);
+      if (!m2.reattacking) throw new Error('QAAM must keep re-attacking after 5 prior re-attacks');
+      // (3) 플레어에 낚이면 relookT 뒤 진짜 표적으로 강제 재지정
+      const m3 = launch(w, P, 'qaam', e);
+      m3.t = 5; m3.pos = V.madd(e.pos, [0, 0, 1], 3000); m3.vel = [0, 0, -600];
+      const fl = { type: 'flare', pos: V.madd(m3.pos, [0, 0, -1], 2000), vel: [0, 0, 0], t: 0, life: 5, alive: true, heat: 0, ownerId: e.id };   // heat 0: 재낚임 확률 0 (강제 재지정만 검증)
+      w.decoys.push(fl);
+      m3.tgt = fl;
+      for (let i = 0; i < 60 * 2; i++) { fl.t = 0; fl.pos = V.madd(m3.pos, V.norm(m3.vel), 2000); stepMissile(w, m3, DT); if (!m3.alive) break; }
+      if (m3.alive && m3.tgt !== e && !m3.lost) throw new Error('QAAM must re-look at the real target after relookT');
+    });
+
+    // 4b-3) 공방전 JTAC ASM 루트 지정 (docs/MP_ASM_JTAC_SPEC.md): 공용 루트표(10종 · IP 5) · 배율식/상한 · 게이트 순차 판정 ·
+    //       해상 중앙 해역 점령 · JTAC 구역 · 클라이언트 stepWorld 연동(플랜 → 게이트 런 → 소비 상태) · HUD/지도/JTAC 패널 렌더
+    tryRun('MP ASM JTAC route table / gate run / caps / naval zone / client integration', () => {
+      const L = ASM_ROUTES_LIB;
+      if (!L || L.ROUTES.length !== 10 || L.IP_BEARINGS_DEG.join(',') !== '-40,-20,0,20,40' || L.IP_RADIUS_M !== 15000) throw new Error('ASM_ROUTES_LIB table mismatch');
+      if (L.ROUTES.map((r) => r.id).join(',') !== '1,2,3,4,5,6,7,8,9,10') throw new Error('route ids must be 1..10');
+      if (L.ROUTES[0].key !== 'STRAIGHT' || L.ROUTES[9].key !== 'SPIRAL' || L.ROUTES[9].gates.length !== 9) throw new Error('STRAIGHT ~ SPIRAL order');
+      for (const rt of L.ROUTES) {
+        if (rt.gates[0][0] !== 15000 || rt.gates[0][1] !== 0) throw new Error(rt.name + ' gate 0 must be the IP (15000, 0)');
+        const lo = L.routeMul(rt.id, 1, false), hi = L.routeMul(rt.id, rt.gates.length, false);
+        if (Math.abs(lo - (1 + rt.b0)) > 1e-3 || hi > L.MUL_CAP + 1e-9 || hi < lo) throw new Error(rt.name + ' multiplier ' + lo + ' ~ ' + hi);
+      }
+      if (L.routeMul(1, 3, false) >= L.routeMul(10, 9, false)) throw new Error('STRAIGHT must pay less than SPIRAL');
+      if (Math.abs(L.routeMul(10, 9, false) - 2.2) > 1e-6 || Math.abs(L.routeMul(10, 9, true) - 2.64) > 1e-6) throw new Error('ASM cap 2.2 / slow x1.2 broken');
+      if (Math.abs(L.combineWithRecon(2.64, 1.5) - 3.0) > 1e-9 || Math.abs(L.combineWithRecon(1.0, 1.5) - 1.5) > 1e-9) throw new Error('ASM x recon total cap 3.0 broken');
+      if (L.routeMul(3, 5, false) !== 1.55 || L.routeMul(3, 1, false) !== 1.15) throw new Error('ALPHA must keep legacy 1.15 ~ 1.55');
+      if (!L.isSlowRole('BOMBER') || !L.isSlowRole('LINDWURM') || !L.isSlowRole('PENETRATOR') || L.isSlowRole('ATTACK') || L.isSlowRole('STRIKE')) throw new Error('slow role set (minAsmSpd <= 225)');
+      // 방위 0° 월드 변환 = 기존 dz/xOff x dirFromBase 모델
+      const wg = L.buildWorldGates(3, 2, 'BLUE', [0, 0, -40000]);
+      if (wg[1].pos[0] !== 1050 || wg[1].pos[2] !== -40000 + 11400) throw new Error('BLUE world transform ' + JSON.stringify(wg[1].pos));
+      const wgR = L.buildWorldGates(3, 2, 'RED', [0, 0, 40000]);
+      if (wgR[1].pos[0] !== -1050 || wgR[1].pos[2] !== 40000 - 11400) throw new Error('RED world transform ' + JSON.stringify(wgR[1].pos));
+      for (let i = 0; i < 5; i++) {
+        const ip = L.ipWorldPos(i, 'BLUE', [0, 0, -40000]);
+        if (Math.abs(Math.hypot(ip[0], ip[2] + 40000) - 15000) > 1) throw new Error('IP must sit on the 15 km arc');
+      }
+      // 모든 루트 x IP x 팀: 게이트를 순서대로 지나면 START > GATE... > COMPLETE > END(PASSED_BASE), 소비 판정
+      const fly = (routeId, ipIdx, team, basePos, skipIdx) => {
+        const gates = L.buildWorldGates(routeId, ipIdx, team, basePos);
+        const g0 = gates[0].pos;
+        const ox = g0[0] - basePos[0], oz = g0[2] - basePos[2], ol = Math.hypot(ox, oz);
+        const pts = [[g0[0] + ox / ol * 2500, 400, g0[2] + oz / ol * 2500]];
+        gates.forEach((g, i) => { if (i !== skipIdx) pts.push([g.pos[0], 400, g.pos[2]]); });
+        const last = gates[gates.length - 1].pos;
+        pts.push([basePos[0], 400, basePos[2]]);
+        pts.push([basePos[0] + (basePos[0] - last[0]) * 0.6, 400, basePos[2] + (basePos[2] - last[2]) * 0.6]);
+        const run = L.newRun();
+        const evs = [];
+        let prev = null;
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i];
+          const d = Math.hypot(b[0] - a[0], b[2] - a[2]);
+          const n = Math.max(1, Math.ceil(d / 30));
+          const f = [(b[0] - a[0]) / d, 0, (b[2] - a[2]) / d];
+          for (let k = 1; k <= n; k++) {
+            const p = [a[0] + (b[0] - a[0]) * k / n, 400, a[2] + (b[2] - a[2]) * k / n];
+            const ev = L.stepRun(run, { pos: p, prevPos: prev, fwd: f, spd: 300, dt: 0.1 }, gates, { basePos, strict: false, minSpd: 270, canStart: true });
+            if (ev) evs.push(ev);
+            prev = p;
+          }
+        }
+        return { evs, run, n: gates.length };
+      };
+      for (const rt of L.ROUTES) {
+        for (let ip = 0; ip < 5; ip++) {
+          for (const tm of ['BLUE', 'RED']) {
+            const r = fly(rt.id, ip, tm, tm === 'BLUE' ? [0, 0, -40000] : [0, 0, 40000], -1);
+            const nGate = r.evs.filter((e) => e === 'GATE').length;
+            if (r.evs[0] !== 'START' || nGate !== r.n - 2 || r.evs.indexOf('COMPLETE') < 0 || r.evs[r.evs.length - 1] !== 'END' || r.run.endReason !== 'PASSED_BASE' || !L.isRunConsumed(r.run)) {
+              throw new Error(rt.name + ' IP' + (ip + 1) + ' ' + tm + ' run events ' + r.evs.join('>') + ' end=' + r.run.endReason);
+            }
+          }
+        }
+      }
+      const skip = fly(3, 2, 'BLUE', [0, 0, -40000], 2);
+      if (skip.run.completed || skip.evs.indexOf('COMPLETE') >= 0 || L.isRunConsumed(skip.run)) throw new Error('skipping a gate must not complete / consume: ' + skip.evs.join('>'));
+      const gS = L.buildWorldGates(1, 2, 'BLUE', [0, 0, -40000]);
+      const r0 = L.newRun();
+      const pIn = gS[0].pos;
+      L.stepRun(r0, { pos: [pIn[0], 400, pIn[2] - 10], prevPos: [pIn[0], 400, pIn[2] + 200], fwd: [0, 0, -1], spd: 150, dt: 0.1 }, gS, { basePos: [0, 0, -40000], minSpd: 270, canStart: true });
+      L.stepRun(r0, { pos: [pIn[0], 3000, pIn[2] - 10], prevPos: [pIn[0], 3000, pIn[2] + 200], fwd: [0, 0, -1], spd: 320, dt: 0.1 }, gS, { basePos: [0, 0, -40000], minSpd: 270, canStart: true });
+      L.stepRun(r0, { pos: [pIn[0], 400, pIn[2] - 10], prevPos: [pIn[0], 400, pIn[2] + 200], fwd: [0, 0, 1], spd: 320, dt: 0.1 }, gS, { basePos: [0, 0, -40000], minSpd: 270, canStart: true });
+      L.stepRun(r0, { pos: [pIn[0], 400, pIn[2] - 10], prevPos: [pIn[0], 400, pIn[2] + 200], fwd: [0, 0, -1], spd: 320, dt: 0.1 }, gS, { basePos: [0, 0, -40000], minSpd: 270, canStart: false });
+      if (r0.active) throw new Error('slow / high / wrong-heading / closed entries must be refused');
+      // 해상 중앙 해역 (N2): 구축함 x2 + 항공기 x1 = 3 → 속도 x0.5 기준 약 14초에 점령, 개방 = 적 호위함 전멸 + 해역 소유
+      const nz = L.createNavalZone();
+      let zev = null, zt = 0;
+      while (!zev && zt < 200) { zev = L.stepCaptureZone(nz, 3, 0, 0.25, L.NAVAL_ZONE.rateMul).event; zt += 0.25; }
+      if (!zev || zev.type !== 'CAPTURED' || zev.team !== 'BLUE' || Math.abs(zt - 14) > 0.5) throw new Error('naval zone capture ' + JSON.stringify(zev) + ' t=' + zt);
+      const cqN = { isNaval: true, aliveEscorts: { BLUE: 3, RED: 0 }, navalZone: nz };
+      if (!L.isAsmOpen(cqN, 'BLUE') || L.isAsmOpen(cqN, 'RED')) throw new Error('naval isAsmOpen must need zone ownership');
+      cqN.aliveEscorts.RED = 1;
+      if (L.isAsmOpen(cqN, 'BLUE')) throw new Error('naval ASM must need all enemy escorts sunk');
+      zev = null; zt = 0;
+      while (!zev && zt < 200) { zev = L.stepCaptureZone(nz, 0, 1, 0.25, L.NAVAL_ZONE.rateMul).event; zt += 0.25; }
+      if (!zev || zev.type !== 'NEUTRALIZED' || nz.owner !== 'NEUTRAL') throw new Error('naval zone neutralize ' + JSON.stringify(zev));
+      if (!L.jtacZoneCheck(false, [0, 0, -21000], [0, 0, -40000]).ok || L.jtacZoneCheck(false, [0, 0, -19000], [0, 0, -40000]).ok) throw new Error('land JTAC zone must be 20 km from enemy base');
+      if (!L.jtacZoneCheck(true, [6000, 0, 7000], null).ok || L.jtacZoneCheck(true, [8000, 0, 7000], null).ok) throw new Error('naval JTAC zone must be 10 km from map center');
+      const pk = L.pickRandomPlan((n) => n - 1);
+      if (pk.ipIdx !== 4 || pk.routeId !== 10) throw new Error('pickRandomPlan range ' + JSON.stringify(pk));
+      // 클라이언트 stepWorld 연동: 아군 JTAC 플랜 + 개방 상태에서 IP 링 통과 → 런 시작, 플랜 없으면 ASM 불가
+      const mw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
+      const MP = mw.player;
+      const team = MP.f[2] < 0 ? 'BLUE' : 'RED';
+      const foeT = team === 'BLUE' ? 'RED' : 'BLUE';
+      const dirIn = team === 'BLUE' ? -1 : 1;
+      const bz = MP.pos[2] + dirIn * 15300;
+      mw.isMultiplayer = true; mw.mpMode = 'CAPITAL_CONQUEST'; mw.mpTeam = team;
+      const bases = {}; bases[team] = { team, pos: [0, 0, -bz] }; bases[foeT] = { team: foeT, pos: [0, 0, bz] };
+      const ce = {}; ce[team] = 1; ce[foeT] = 0;
+      mw.mpMatch = { conquest: { isNaval: false, bases, radarSite: { owner: team }, captureEpoch: ce, aliveEscorts: { BLUE: 0, RED: 0 }, asmPlans: { BLUE: null, RED: null } } };
+      const g0 = L.buildWorldGates(1, 2, team, [0, 0, bz])[0].pos;
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 1.0, brake: false, gun: false };
+      const flyIp = (frames) => {
+        for (let i = 0; i < frames; i++) {
+          const z = g0[2] - dirIn * 300 + dirIn * i * 6;
+          MP.pos = [g0[0], terrainH(g0[0], z) + 350, z];
+          MP.vel = [0, 0, dirIn * 330];
+          stepWorld(mw, inp);
+        }
+      };
+      mw.mpAsmPlan = null;
+      flyIp(20);
+      if (mw.mpAsmState.active) throw new Error('ASM must be impossible without a JTAC plan');
+      mw.mpAsmPlan = { id: team + '-1', team, routeId: 1, ipIdx: 2, state: 'ACTIVE', byCallsign: 'JTAC' };
+      flyIp(20);
+      if (!mw.mpAsmState.active || mw.mpAsmState.gatesPassed !== 1 || mw.mpAsmState.gateCount !== 3 || mw.mpAsmState.routeName !== 'STRAIGHT' || Math.abs(mw.mpAsmState.dmgMul - 1.05) > 1e-6) {
+        throw new Error('client ASM run must start at the IP ring: ' + JSON.stringify({ a: mw.mpAsmState.active, g: mw.mpAsmState.gatesPassed, n: mw.mpAsmState.gateCount, mul: mw.mpAsmState.dmgMul }));
+      }
+      drawMap(rctx, mw, {});
+      if (typeof drawWorld === 'function') drawWorld(rctx, mw);
+      if (typeof drawHud === 'function') drawHud(rctx, mw);
+      mw.mpAsmRun = L.newRun();
+      mw.mpAsmSpent = true;
+      flyIp(5);
+      if (mw.mpAsmState.active || mw.mpAsmState.eligible || !mw.mpAsmState.spent) throw new Error('spent aircraft must not start a new ASM run until rearm');
+      mw.mpAsmSpent = false;
+      mw.mpAsmLockedOutEpoch = 1;
+      flyIp(5);
+      if (mw.mpAsmState.active || !mw.mpAsmState.lockedOut) throw new Error('DFM lockout must hold for the same capture epoch');
+      if (typeof drawHud === 'function') drawHud(rctx, mw);
+      // JTAC(IFV) 패널 렌더
+      const jw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
+      jw.isMultiplayer = true; jw.mpMode = 'CAPITAL_CONQUEST'; jw.mpTeam = 'BLUE';
+      jw.mpSurfaceUnits = []; jw.mpInfantrySquads = []; jw.surfaceProjectiles = [];
+      initSurfacePlayer(jw.player, 'IFV', 'e737', false, [0, 0, -21000], Math.PI);
+      jw.mpMatch = { conquest: { isNaval: false, bases: { BLUE: { pos: [0, 0, 40000] }, RED: { pos: [0, 0, -40000] } }, radarSite: { owner: 'BLUE' }, asmPlans: { BLUE: null, RED: { ipIdx: 1, state: 'ACTIVE' } } } };
+      jw.mpJtacUi = { open: true, ipIdx: 2, routeId: 10, pending: false, lastResult: { ok: false, text: 'test', t: 0 } };
+      jw.mpAsmPlan = { id: 'BLUE-1', team: 'BLUE', routeId: 3, routeName: 'ALPHA S-SLALOM', ipIdx: 2, state: 'ACTIVE', byCallsign: 'T', insideCount: 1 };
+      drawSurfaceHud(rctx, jw, jw.player);
+      drawMap(rctx, jw, {});
+    });
+
+    // 4b-4) 육상 MLRS 전술탄도탄(ATACMS): 4번째 탄종 · 12발 중 6발분 소모 · 락온/맵 좌표 필수 · 로프트 비행 · 본진 HP 피해 불가 · 해상 고속함 미적용
+    tryRun('MLRS ATACMS (6-round pod cost, loft, no base damage)', () => {
+      for (const fac of ['e737', 'a100', 'kj2000']) {
+        const at = getSurfaceSpec('MLRS', fac, false).rocketLauncher.ammoTypes;
+        if (at.length !== 4 || at[3].id !== 'ATACMS' || at[3].podCost !== 6 || !at[3].noBaseDmg || !at[3].guided || !at[3].loft) throw new Error(fac + ' MLRS 4th ammo must be ATACMS (podCost 6)');
+      }
+      if (getSurfaceSpec('MLRS', 'e737', false).rocketLauncher.ammoTypes[3].label.indexOf('MGM-140') < 0) throw new Error('M142 HIMARS ATACMS label must name MGM-140');
+      if (getSurfaceSpec('MLRS', 'e737', true).rocketLauncher.ammoTypes.some((a) => a.id === 'ATACMS')) throw new Error('naval missile boat must not get ATACMS');
+      if (__AUDIT_MP_SERVER_SRC && __AUDIT_MP_SERVER_SRC.indexOf('clamp(Math.floor(msg.ammoIdx), 0, 3)') < 0) throw new Error('server ammoIdx clamp must allow 4 ammo modes (0..3)');
+      const aw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
+      aw.isMultiplayer = true; aw.mpMode = 'CAPITAL_CONQUEST'; aw.mpTeam = 'BLUE';
+      aw.mpSurfaceUnits = []; aw.mpInfantrySquads = []; aw.surfaceProjectiles = [];
+      initSurfacePlayer(aw.player, 'MLRS', 'e737', false, [0, 0, 4200], Math.PI);
+      const SP = aw.player;
+      SP.surfAmmoIdx = 3; SP.surfLockTgt = null; SP.surfPgmPos = null; SP.surfGunCd = 0; SP.surfRocketReloadT = 0;
+      if (fireSurfaceMainWeapon(aw, SP) || SP.surfRockets !== 12) throw new Error('ATACMS without lock / map point must be refused');
+      const tz = 4200 - 18000;
+      const gy = terrainH(0, tz);
+      const foe = { id: 'FOE1', isSurface: true, surfaceSpec: getSurfaceSpec('MBT', 'a100', false), hp: 1000, hpMax: 1000, alive: true, side: 1, team: 'RED', pos: [35, gy + 1, tz] };
+      aw.mpSurfaceUnits.push(foe);
+      const fakeBase = { alive: true, pos: [0, gy + 5, tz + 25], hp: 5000, hpMax: 5000, mpBaseTeam: 'RED', side: 1 };
+      aw.ground.push(fakeBase);
+      SP.surfPgmPos = [0, gy, tz];
+      if (!fireSurfaceMainWeapon(aw, SP) || SP.surfRockets !== 6) throw new Error('ATACMS must consume 6 of 12 rockets, left=' + SP.surfRockets);
+      const pr = aw.surfaceProjectiles[aw.surfaceProjectiles.length - 1];
+      if (!pr || pr.ammoId !== 'ATACMS' || !pr.loft || !pr.noBaseDmg) throw new Error('ATACMS projectile flags');
+      let maxY = 0, steps = 0, last = pr.pos.slice();
+      while (pr.alive && steps < 5000) { stepSurfaceProjectiles(aw, 0.02); maxY = Math.max(maxY, pr.pos[1]); last = pr.pos.slice(); steps++; }
+      const miss = Math.hypot(last[0], last[2] - tz);
+      if (pr.alive || maxY < 1500 || miss > 120) throw new Error('ATACMS 18 km loft flight: alive=' + pr.alive + ' apex=' + maxY.toFixed(0) + ' miss=' + miss.toFixed(1));
+      if (fakeBase.hp !== 5000) throw new Error('ATACMS must not damage enemy HQ/carrier HP');
+      if (!(foe.hp < 1000)) throw new Error('ATACMS splash must damage nearby enemy unit');
+      SP.surfGunCd = 0; SP.surfLockTgt = foe; foe.alive = true;
+      if (!fireSurfaceMainWeapon(aw, SP) || SP.surfRockets !== 0 || !(SP.surfRocketReloadT > 0)) throw new Error('second ATACMS must empty the launcher and start reload');
+      SP.surfRockets = 3; SP.surfRocketReloadT = 0; SP.surfGunCd = 0;
+      if (fireSurfaceMainWeapon(aw, SP) || SP.surfRockets !== 3) throw new Error('ATACMS must be refused with fewer than 6 rockets');
+      drawSurfaceHud(rctx, aw, SP);
+    });
+
+    // 4b-5) 항공기 무장 → AI 지상 유닛 (명세 단계 1): 소구경 기총 장갑 감쇠 · 폭발물 광역 · 합산 전송 · 탄환 판정
+    tryRun('MP aircraft weapons reach AI surface units (gun armor / splash / batched surface:hit)', () => {
+      const sentHits = [];
+      const prevNet = window.MP_NET;
+      window.MP_NET = {
+        isActive: () => true,
+        sendSurfaceHit: (id, d, wpn) => { sentHits.push({ id, d, wpn }); },
+        sendHitClaim() {}, sendBaseHit() {}, sendCrash() {}, sendAiDamage() {}, sendDeviceHit() {},
+      };
+      try {
+        const mkW = () => {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
+          w.isMultiplayer = true; w.mpMode = 'CAPITAL_CONQUEST'; w.mpTeam = 'BLUE';
+          w.mpSurfaceUnits = []; w.mpInfantrySquads = []; w.surfaceProjectiles = []; w.t = 10;
+          return w;
+        };
+        const mkUnit = (cls, side, pos) => {
+          const sp = getSurfaceSpec(cls, 'a100', false);
+          return { id: 'AUD_' + cls + '_' + side, isSurface: true, isSurfaceUnit: true, surfaceClass: cls, surfaceSpec: sp, side, team: side === 1 ? 'RED' : 'BLUE', pos, vel: [0, 0, 0], heading: 0, hp: sp.hp, hpMax: sp.hp, alive: true, radius: 7.5, name: 'AUD ' + cls };
+        };
+        // (1) 소구경(<30mm) 기총은 smallCalMul로 감쇠: MBT 0.25 / MLRS 1.0, 30mm 이상은 감쇠 없음, 아군은 무피해
+        const w = mkW();
+        const tank = mkUnit('MBT', 1, [0, 5, 0]);
+        const mlrs = mkUnit('MLRS', 1, [200, 5, 0]);
+        const ally = mkUnit('MBT', 0, [400, 5, 0]);
+        w.mpSurfaceUnits.push(tank, mlrs, ally);
+        hurt(w, tank, 40, 'M61A1', { by: 'player', type: 'gun', caliberMm: 20 });
+        hurt(w, mlrs, 40, 'M61A1', { by: 'player', type: 'gun', caliberMm: 20 });
+        hurt(w, ally, 40, 'M61A1', { by: 'player', type: 'gun', caliberMm: 20 });
+        if (Math.abs((tank.hpMax - tank.hp) - 10) > 1e-6) throw new Error('20mm vs MBT must be x0.25: lost ' + (tank.hpMax - tank.hp));
+        if (Math.abs((mlrs.hpMax - mlrs.hp) - 40) > 1e-6) throw new Error('20mm vs MLRS must be x1.0: lost ' + (mlrs.hpMax - mlrs.hp));
+        if (ally.hp !== ally.hpMax) throw new Error('friendly surface unit must not take player damage');
+        hurt(w, tank, 40, 'GAU-8', { by: 'player', type: 'gun', caliberMm: 30 });
+        if (Math.abs((tank.hpMax - tank.hp) - 50) > 1e-6) throw new Error('30mm must not be armor-reduced');
+        // (2) 탄당 메시지를 보내지 않고 합산 전송 (서버 속도 제한 보호)
+        if (sentHits.length !== 0) throw new Error('surface:hit must be batched, not sent per bullet');
+        flushMpSurfaceHits(w, true);
+        const sTank = sentHits.filter((h) => h.id === tank.id);
+        if (sTank.length !== 1 || Math.abs(sTank[0].d - 50) > 1e-6) throw new Error('batched surface:hit total wrong: ' + JSON.stringify(sentHits));
+        // (3) 탄환 판정: 기총탄이 AI 유닛 위치를 통과하면 명중 (stepBullet 표적 풀)
+        const w2 = mkW();
+        const tgt = mkUnit('MLRS', 1, [0, 5, 0]);
+        w2.mpSurfaceUnits.push(tgt);
+        const bl = { pos: [0, 5, 3], vel: [0, 0, -400], side: 0, t: 0, dmg: 20, alive: true, life: 2, caliberMm: 20, src: 'M61A1', owner: w2.player, airMul: 1, armorMul: 1, softGndMul: 1 };
+        stepBullet(w2, bl, 0.02);
+        if (bl.alive || !(tgt.hp < tgt.hpMax)) throw new Error('aircraft bullet must hit an enemy AI surface unit');
+        // (4) 폭탄·로켓 광역: 반경 안 적 유닛만 피해, 반경 밖·아군 무피해
+        const w3 = mkW();
+        const near = mkUnit('MBT', 1, [0, 5, 0]);
+        const far = mkUnit('MBT', 1, [900, 5, 0]);
+        const friend = mkUnit('MBT', 0, [5, 5, 0]);
+        w3.mpSurfaceUnits.push(near, far, friend);
+        const bk = Object.keys(BOMB)[0];
+        bombExplode(w3, { type: bk, alive: true, pos: [0, 5, 0] }, [0, 5, 0]);
+        if (!(near.hp < near.hpMax)) throw new Error('bomb splash must hurt an enemy AI surface unit in radius');
+        if (far.hp !== far.hpMax || friend.hp !== friend.hpMax) throw new Error('bomb splash must spare far / friendly units');
+        const w4 = mkW();
+        const rt = mkUnit('MLRS', 1, [0, 5, 0]);
+        w4.mpSurfaceUnits.push(rt);
+        rocketExplode(w4, { spec: ROCKET_HYDRA, alive: true }, [0, 5, 0]);
+        if (!(rt.hp < rt.hpMax)) throw new Error('rocket splash must hurt an enemy AI surface unit');
+        // 유닛이 파괴되면 alive=false 처리
+        const w5 = mkW();
+        const weak = mkUnit('MLRS', 1, [0, 5, 0]); weak.hp = 5;
+        w5.mpSurfaceUnits.push(weak);
+        hurt(w5, weak, 400, 'GBU', { by: 'player', type: 'ordnance', splash: true });
+        if (weak.alive) throw new Error('lethal ordnance must destroy the AI surface unit');
+      } finally {
+        window.MP_NET = prevNet;
+      }
+    });
+
+    // 4b-6) 육상 지상 속도 ×2.75 (최고속·가속·감속·HUD 표기 모두 배율 반영, 해상은 그대로)
+    tryRun('Land ground speed x2.75 (spec / acceleration / naval unchanged)', () => {
+      if (LAND_SPEED_SCALE !== 2.75) throw new Error('LAND_SPEED_SCALE must be 2.75: ' + LAND_SPEED_SCALE);
+      for (const cls of SURFACE_CLASS_ORDER) {
+        const base = SURFACE_CLASSES[cls].land;
+        const sp = getSurfaceSpec(cls, 'e737', false);
+        if (Math.abs(sp.maxSpdMs - base.maxKmh / 3.6 * 2.75) > 1e-6) throw new Error(cls + ' land maxSpdMs not scaled: ' + sp.maxSpdMs);
+        if (sp.maxKmh !== Math.round(base.maxKmh * 2.75)) throw new Error(cls + ' land maxKmh display not scaled: ' + sp.maxKmh);
+        if (Math.abs(sp.accel - Math.round(base.accel * 2.75 * 100) / 100) > 1e-6) throw new Error(cls + ' land accel not scaled');
+        if (sp.turnRateDegS !== base.turnRateDegS) throw new Error(cls + ' turn rate must stay unchanged');
+        const nv = getSurfaceSpec(cls, 'e737', true);
+        if (cls !== 'SABOTEUR' && Math.abs(nv.maxSpdMs - SURFACE_CLASSES[cls].naval.maxKt * 0.514444) > 1e-6) throw new Error(cls + ' naval speed must not be scaled');
+      }
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
+      w.isMultiplayer = true; w.mpMode = 'CAPITAL_CONQUEST'; w.mpTeam = 'BLUE'; w.mpSurfaceUnits = []; w.surfaceProjectiles = [];
+      initSurfacePlayer(w.player, 'APC', 'e737', false, [0, 0, 0], 0);
+      const apc = w.player;
+      for (let i = 0; i < 60 * 8; i++) stepSurfacePlayer(w, apc, { surfDrive: 1, surfSteer: 0 }, 1 / 60);
+      if (!(apc.surfSpd > apc.surfaceSpec.maxSpdMs * 0.9)) throw new Error('APC must reach ~max speed in 8 s: ' + apc.surfSpd.toFixed(1) + ' / ' + apc.surfaceSpec.maxSpdMs.toFixed(1));
+      if (!(apc.surfaceSpec.maxSpdMs > 70 && apc.surfaceSpec.maxSpdMs < 90)) throw new Error('APC top speed out of expected 70~90 m/s: ' + apc.surfaceSpec.maxSpdMs);
+    });
+
+    // 4b-7) 경장갑 폭파조(SABOTEUR): 클래스 등록 · 충돌/지형 피해 · 은신 거리 · 핵 장치 수치 · HUD/지도/3D 렌더
+    tryRun('SABOTEUR class / impact damage / stealth range / device constants / render', () => {
+      const L = SABOTEUR_LIB;
+      if (SURFACE_CLASS_ORDER.indexOf('SABOTEUR') !== 5 || SURFACE_CLASSES.SABOTEUR.cost !== 3.0) throw new Error('SABOTEUR must be the 6th class costing 3.0 PT');
+      const land = SURFACE_CLASSES.SABOTEUR.land;
+      if (land.hp !== 80 || land.smallCalMul !== 1.5 || land.maxKmh !== L.MAX_KMH || !land.collisionDamage || !land.isSaboteur) throw new Error('SABOTEUR land spec mismatch');
+      if (!(land.smallCalMul > SURFACE_CLASSES.MLRS.land.smallCalMul)) throw new Error('SABOTEUR must be weaker to small calibers than MLRS');
+      for (const aw of ['e737', 'a100', 'kj2000']) {
+        const lsp = getSurfaceSpec('SABOTEUR', aw, false);
+        const nsp = getSurfaceSpec('SABOTEUR', aw, true);
+        if (!lsp.name || !nsp.name || !nsp.isNaval || !nsp.rocketLauncher) throw new Error('SABOTEUR naval substitute (missile boat) missing for ' + aw);
+        const m = buildSurfaceModel3D('SABOTEUR', false);
+        if (!m.hull.length || !m.turretPivot || !Array.isArray(m.turret) || !Array.isArray(m.barrel)) throw new Error('SABOTEUR 3D model incomplete');
+      }
+      // 공용 수치 (명세 §13): 핵 장치 설치 20초 / 신관 30초 / 본진 1.2km / 최대 HP 정확히 절반 / 해체 10초
+      const D = L.DEVICE;
+      if (D.plantSec !== 20 || D.fuseSec !== 30 || D.plantRangeM !== 1200 || D.baseFrac !== 0.5 || D.defuseSec !== 10 || D.defuseRangeM !== 60) throw new Error('device constants changed: ' + JSON.stringify(D));
+      if (L.deviceBaseDamage(26000) !== 13000 || L.deviceBaseDamage(12001) !== 6000.5) throw new Error('device damage must be exactly half of max base HP');
+      // 은신: 고속일수록 더 가까운 거리에서만 발견 (10km → 5km), 본진 6km 상시 노출, 정찰기 20km / 15초 공유
+      const vmax = L.MAX_KMH / 3.6 * L.LAND_SPEED_SCALE;
+      if (L.detectionRangeM(0, vmax) !== 10000 || L.detectionRangeM(vmax, vmax) !== 5000) throw new Error('detection range 10 km (still) → 5 km (fast)');
+      if (!(L.detectionRangeM(vmax * 0.5, vmax) < L.detectionRangeM(vmax * 0.3, vmax))) throw new Error('detection range must shrink with speed');
+      const ST = L.STEALTH;
+      if (ST.baseExposeM !== 6000 || ST.reconRangeM !== 20000 || ST.reconTeamShareSec !== 15 || ST.confirmSec !== 2 || ST.holdSec !== 5) throw new Error('stealth constants changed');
+      // 충돌 피해: 건물 25m/s 초과분 x1.2, 급경사(>=10도 & >=70km/h), 강하 3m/s 이상 (모두 속도 비례)
+      if (L.buildingImpactDamage(20) !== 0 || Math.abs(L.buildingImpactDamage(50) - 30) > 0.11 || !(L.buildingImpactDamage(70) > L.buildingImpactDamage(50))) throw new Error('building impact damage curve');
+      const rad10 = 10 * Math.PI / 180;
+      if (L.slopeImpactDamage(30, rad10 + 0.01) <= 0 || L.slopeImpactDamage(15, rad10 + 0.01) !== 0 || L.slopeImpactDamage(30, rad10 - 0.02) !== 0) throw new Error('slope impact thresholds (10 deg / 70 km/h)');
+      if (!(L.slopeImpactDamage(70, rad10 + 0.01) > L.slopeImpactDamage(30, rad10 + 0.01))) throw new Error('slope impact must scale with speed');
+      if (L.descentImpactDamage(40, 2.9) !== 0 || L.descentImpactDamage(40, 3.5) <= 0 || !(L.descentImpactDamage(70, 5) > L.descentImpactDamage(30, 5))) throw new Error('descent impact thresholds / speed scaling');
+      // 실제 주행: 건물에 돌진하면 막히고 속도에 비례한 피해를 서버에 보고, 저속 접촉은 피해 없음
+      const sentDmg = [];
+      const prevNet = window.MP_NET;
+      window.MP_NET = { isActive: () => true, sendAiDamage: (d, wpn, why) => { sentDmg.push({ d, wpn, why }); }, sendSurfaceHit() {}, sendHitClaim() {} };
+      try {
+        const mkW = () => {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
+          w.isMultiplayer = true; w.mpMode = 'CAPITAL_CONQUEST'; w.mpTeam = 'BLUE'; w.mpSurfaceUnits = []; w.surfaceProjectiles = []; w.t = 5;
+          w.mpCityBuildings = [{ x: 0, y: 0, z: 0, hw: 40, hd: 40, h: 300 }];
+          return w;
+        };
+        const drive = (startSpd) => {
+          const w = mkW();
+          initSurfacePlayer(w.player, 'SABOTEUR', 'e737', false, [0, 0, -400], 0);
+          const P = w.player;
+          P.surfSpd = startSpd;
+          let minZ = -1e9, maxPen = 0;
+          for (let i = 0; i < 60 * 12; i++) {
+            P.surfSpd = Math.max(P.surfSpd, Math.min(startSpd, P.surfaceSpec.maxSpdMs));
+            stepSurfacePlayer(w, P, { surfDrive: 1, surfSteer: 0 }, 1 / 60);
+            if (sentDmg.length) break;
+          }
+          return { w, P };
+        };
+        const fast = drive(60);
+        if (!sentDmg.length || sentDmg[0].wpn !== 'COLLISION' || !(sentDmg[0].d >= 20)) throw new Error('fast building crash must report COLLISION damage: ' + JSON.stringify(sentDmg));
+        if (!(fast.P.hp < fast.P.hpMax)) throw new Error('local HP must drop on building crash');
+        const inside = Math.abs(fast.P.pos[0]) < 43 && Math.abs(fast.P.pos[2]) < 43;
+        if (inside) throw new Error('saboteur must be pushed out of the building footprint');
+        sentDmg.length = 0;
+        const slow = (() => {
+          const w = mkW();
+          initSurfacePlayer(w.player, 'SABOTEUR', 'e737', false, [0, 0, -52], 0);
+          const P = w.player;
+          for (let i = 0; i < 90; i++) { P.surfSpd = 8; stepSurfacePlayer(w, P, { surfDrive: 0, surfSteer: 0 }, 1 / 60); }
+          return P;
+        })();
+        if (sentDmg.length) throw new Error('low-speed building contact must not hurt: ' + JSON.stringify(sentDmg));
+        // 기존 건물 즉사(999) 판정은 폭파조에는 적용되지 않음 (다른 지상 유닛은 그대로)
+        const wk = mkW();
+        initSurfacePlayer(wk.player, 'SABOTEUR', 'e737', false, [0, 0, 0], 0);
+        wk.player.pos = [0, 3, 0];
+        stepWorld(wk, { surfDrive: 0, surfSteer: 0 });
+        if (!wk.player.alive) throw new Error('building instant-kill must not apply to SABOTEUR');
+      } finally {
+        window.MP_NET = prevNet;
+      }
+      // 렌더: 폭파조 HUD 패널, 지도(장치 표식), 3D 핵 장치
+      const rw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
+      rw.isMultiplayer = true; rw.mpMode = 'CAPITAL_CONQUEST'; rw.mpTeam = 'BLUE'; rw.mpSurfaceUnits = []; rw.surfaceProjectiles = [];
+      initSurfacePlayer(rw.player, 'SABOTEUR', 'e737', false, [0, 0, -39000], 0);
+      rw.player.sabInfo = { devLoaded: true, cdSec: 0, planting: true, plantKind: 'PLANT', plantProg: 0.4 };
+      const devEnt = mkGround('device', 10, -39800, { side: 1, friendly: false, hp: 300, hpMax: 300, radius: 12, mpDeviceId: 'DEV_T', isNukeDevice: true, name: '핵 장치' });
+      devEnt.fuseLeftSec = 12;
+      rw.ground.push(devEnt);
+      rw.mpMatch = { conquest: { isNaval: false, baseZ: 40000, bases: { BLUE: { team: 'BLUE', pos: [0, 0, 40000], hp: 20000, hpMax: 26000 }, RED: { team: 'RED', pos: [0, 0, -40000], hp: 20000, hpMax: 26000 } }, radarSite: { owner: 'NEUTRAL' },
+        nukeDevices: { BLUE: null, RED: { id: 'DEV_T', team: 'RED', targetTeam: 'BLUE', pos: [10, 0, -39800], hp: 300, hpMax: 300, alive: true, fuseLeftSec: 12 } },
+        nukePlants: [{ team: 'BLUE', kind: 'PLANT', pos: [0, 0, -39500], progress: 0.4, byCallsign: 'T' }], asmPlans: { BLUE: null, RED: null } } };
+      drawSurfaceHud(rctx, rw, rw.player);
+      drawMap(rctx, rw, {});
+      if (typeof drawWorld === 'function') drawWorld(rctx, rw);
+      if (typeof drawHud === 'function') drawHud(rctx, rw);
+    });
+
+    // 4b-8) 가변 전진익(morph) X-02S: 순수 자동 제어 · 5세대 하향 · 평면형 전개율 보간 · 9단계 연속 형상 · 스텔스 연동 · 저장 · 렌더
+    tryRun('Variable forward-swept wing (morph): X-02S auto-only / 5th gen / continuous', () => {
+      const ac = AIRCRAFT.x02s;
+      // (1) 스키마: morph는 누락 필드를 조용히 채우지 않는다. 후퇴익(swing)과 섞지 않고, 9단계 모델이 모두 있어야 한다.
+      for (const k of Object.keys(AIRCRAFT)) {
+        if (!AIRCRAFT[k].morph) continue;
+        if (!getMorphSpec(AIRCRAFT[k])) throw new Error('morph spec has a missing or non-finite field: ' + k);
+        if (AIRCRAFT[k].swing) throw new Error('morph and swing must not be combined: ' + k);
+        if (!MODELS[k] || !MODELS[k + '_folded']) throw new Error('morph aircraft needs extended and folded models: ' + k);
+        for (let i = 1; i <= 7; i++) {
+          const mm = MODELS[k + '_m' + i];
+          if (!mm) throw new Error('missing morph model level: ' + k + '_m' + i);
+          if (mm.modelKey !== k + '_m' + i) throw new Error('morph model did not receive rig defaults (load order): ' + k + '_m' + i);
+        }
+        const wt = AIRCRAFT_WING_TYPE[k];
+        if (!wt || !WING_PLANFORM_TYPES[wt]) throw new Error('morph aircraft planform type missing: ' + k);
+      }
+      if (!getMorphSpec(ac)) throw new Error('x02s must have a valid morph spec');
+      if (ac.swing) throw new Error('x02s must not use the aft-swing system');
+      if (AIRCRAFT_WING_TYPE.x02s !== 'SWITCHBLADE') throw new Error('x02s planform must be SWITCHBLADE: ' + AIRCRAFT_WING_TYPE.x02s);
+      if (typeof GEN6_TRAIT_SPEC !== 'undefined' && GEN6_TRAIT_SPEC.x02s) throw new Error('x02s gen6 trait (special ability) must be removed');
+      // (2) 분류는 5세대(에이스 컴뱃 설정)지만 센서·제원·세대 처리는 6세대급이다: 표기 gen만 5, genIdx·레이더·스텔스 티어·서버 세대는 6세대급 유지
+      const node = TECH_TREE_AIRCRAFT.x02s;
+      if (node.gen !== '5') throw new Error('x02s must be classified as 5th generation (display): ' + node.gen);
+      if (node.genIdx !== 4 || !(getAircraftGenNum('x02s') > getAircraftGenNum('f22'))) throw new Error('x02s must keep 6th-gen-class internal generation handling: ' + JSON.stringify([node.genIdx, getAircraftGenNum('x02s')]));
+      const rpX = RADAR_PROFILE.x02s, rpRef = RADAR_PROFILE.x40;
+      if (rpX.detRangeM < rpRef.detRangeM || rpX.lockRangeM < rpRef.lockRangeM || rpX.fovDeg < rpRef.fovDeg) throw new Error('x02s radar must stay at 6th-gen class (not below X-40)');
+      if (!(ac.maxStt >= 4)) throw new Error('x02s must keep multi-target tracking (maxStt >= 4): ' + ac.maxStt);
+      if (getStealthTier({ ac: ac }) !== 'gen6') throw new Error('x02s stealth tier must stay gen6: ' + getStealthTier({ ac: ac }));
+      if (!hasFlirSystem(ac)) throw new Error('x02s must have FLIR');
+      // PT 비용만 분류 세대(5.0): 노드 mpCost, 클라이언트 로비 비용, 서버 AIRCRAFT_GEN_MAP이 모두 같아야 한다 (센서·세대 계산은 genIdx 4 그대로)
+      if (node.mpCost !== 5.0) throw new Error('x02s multiplayer PT cost (mpCost) must be 5.0: ' + node.mpCost);
+      if (!(window._MP && window._MP.getAircraftGenSafe) || window._MP.getAircraftGenSafe('x02s') !== 5.0) throw new Error('client lobby cost for x02s must be 5.0');
+      const gmStart = __AUDIT_MP_SERVER_SRC.indexOf('const AIRCRAFT_GEN_MAP = {');
+      const gmText = __AUDIT_MP_SERVER_SRC.slice(gmStart, __AUDIT_MP_SERVER_SRC.indexOf('};', gmStart));
+      for (const k of Object.keys(TECH_TREE_AIRCRAFT)) {
+        const nd = TECH_TREE_AIRCRAFT[k];
+        if (nd && Number.isFinite(nd.mpCost) && gmText.indexOf(k + ': ' + nd.mpCost.toFixed(1)) < 0) throw new Error('server AIRCRAFT_GEN_MAP must match client mpCost: ' + k);
+      }
+      // (3) 자동 전개율 일정: 저속 전개 / 초음속 수납 / 중간은 연속 / 고받음각이면 전개 유지 / 마하에 대해 단조 감소
+      const T = (m, a) => morphAutoTarget(ac, m, a);
+      if (T(0.3, 0) !== 1 || T(0.7, 0) < 0.99) throw new Error('x02s must stay extended at low speed');
+      if (T(1.3, 0) > 0.001) throw new Error('x02s must fold at supersonic speed');
+      if (!(T(0.92, 0) > 0.1 && T(0.92, 0) < 0.9)) throw new Error('x02s must be partially deployed in the transition band: ' + T(0.92, 0));
+      if (T(1.3, 16) < 0.99) throw new Error('x02s must stay extended during high-AoA maneuvering');
+      let prevT = 2;
+      for (let mm = 0.4; mm <= 1.4; mm += 0.05) {
+        const v = T(mm, 0);
+        if (v > prevT + 1e-9) throw new Error('morph target must not increase with Mach: ' + mm);
+        prevT = v;
+      }
+      // (4) 액추에이터: 속도 변화에 따라 morph.rate(/s) 이하로만 움직이고, 수동 조작은 없다
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'x02s', mission: 1, air: true, god: true });
+      const P = w.player;
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 1.0, brake: false, gun: false };
+      if (P.morph !== 1 || P.gen6Trait) throw new Error('x02s must spawn extended and without a gen6 trait');
+      if (cycleGen6TraitMode(w) !== false) throw new Error('x02s has no manual wing/trait control (N key must do nothing)');
+      const ms = getMorphSpec(ac);
+      let prevM = P.morph, maxStep = 0;
+      for (let i = 0; i < 300; i++) {
+        P.vel = V.mul(P.f, 1.4 * soundSpd(P.pos[1]));
+        stepWorld(w, inp, 1 / 60);
+        if (!Number.isFinite(P.morph) || P.morph < 0 || P.morph > 1) throw new Error('morph out of range: ' + P.morph);
+        maxStep = Math.max(maxStep, Math.abs(P.morph - prevM));
+        prevM = P.morph;
+      }
+      if (!(P.morph < 0.05)) throw new Error('x02s must be folded after 5 s at Mach 1.4: ' + P.morph);
+      if (maxStep > ms.rate / 60 + 1e-6) throw new Error('morph moved faster than its actuator rate: ' + maxStep);
+      for (let i = 0; i < 300; i++) {
+        P.vel = V.mul(P.f, 0.5 * soundSpd(P.pos[1]));
+        stepWorld(w, inp, 1 / 60);
+      }
+      if (!(P.morph > 0.95)) throw new Error('x02s must re-extend at low speed: ' + P.morph);
+      // (5) 평면형 공력: 전개율에 따라 연속 보간 (전개 > 중간 > 수납), 기본값은 전개, 수납하면 플러터 소멸
+      const ev = (M, sh) => evalWingPlanformAero('x02s', M, 10, null, ac, sh);
+      const e1 = ev(0.4, 1), e0 = ev(0.4, 0), eh = ev(0.4, 0.5), eu = ev(0.4);
+      if (!(e1.pitchMul > eh.pitchMul && eh.pitchMul > e0.pitchMul)) throw new Error('pitch authority must interpolate with the deploy fraction');
+      if (!(e1.rollMul > eh.rollMul && eh.rollMul > e0.rollMul)) throw new Error('roll authority must interpolate with the deploy fraction');
+      if (Math.abs(e1.stallBonusDeg - 12) > 1e-9 || Math.abs(e0.stallBonusDeg - 5) > 1e-9) throw new Error('stall bonus endpoints changed');
+      if (eu.pitchMul !== e1.pitchMul) throw new Error('missing shape must mean fully extended');
+      const s1 = ev(1.8, 1), s0 = ev(1.8, 0);
+      if (!(s1.waveDragMul > s0.waveDragMul)) throw new Error('folding must reduce wave drag');
+      if (!(s1.flutter > 0) || s0.flutter !== 0) throw new Error('folding must remove flutter');
+      // (6) 스텔스: 수납하면 탐지거리 배율이 stealthFoldMul로 줄고, morph가 없는 기체는 영향 없음
+      const q0 = morphStealthMul({ ac: ac, morph: 0 }), q1 = morphStealthMul({ ac: ac, morph: 1 }), qh = morphStealthMul({ ac: ac, morph: 0.5 });
+      if (Math.abs(q0 - ms.stealthFoldMul) > 1e-9 || q1 !== 1 || !(qh > q0 && qh < q1)) throw new Error('morph stealth multiplier wrong');
+      if (morphStealthMul({ ac: AIRCRAFT.f22, morph: 0 }) !== 1 || morphStealthMul({ ac: ac }) !== 1) throw new Error('non-morph or unset entities must not change');
+      // (7) 연속 형상 모델: 9단계가 서로 다른 객체이고 전개 모델이 외익 패널을 더 가진다
+      const lv = [MODELS.x02s_folded, MODELS.x02s_m1, MODELS.x02s_m2, MODELS.x02s_m3, MODELS.x02s_m4, MODELS.x02s_m5, MODELS.x02s_m6, MODELS.x02s_m7, MODELS.x02s];
+      if (new Set(lv).size !== 9) throw new Error('morph models must be distinct objects (no aliasing)');
+      if (!(MODELS.x02s.parts.length > MODELS.x02s_folded.parts.length)) throw new Error('extended model must include the outer wing panels');
+      for (let i = 1; i < lv.length; i++) if (lv[i].parts.length < lv[i - 1].parts.length) throw new Error('part count must not shrink as the wing deploys');
+      // (8) 체크포인트: 전개율 저장·복원
+      const cw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'x02s', mission: 1, air: true, god: true });
+      cw.player.morph = 0.37; cw.player.morphTarget = 0.2;
+      saveCheckpoint(cw, 'MORPH_TEST', { resupplyMode: 'none', persistent: false });
+      cw.player.morph = 1; cw.player.morphTarget = 1;
+      loadCheckpoint(cw);
+      if (Math.abs(cw.player.morph - 0.37) > 1e-9) throw new Error('checkpoint must restore morph: ' + cw.player.morph);
+      // (9) 렌더·HUD 스모크: 전개율 전 구간(모델 9단계 선택)과 HUD 전개율 필
+      const fD = [0, 0, 1], rD = [1, 0, 0];
+      for (const f of [0, 0.1, 0.25, 0.4, 0.5, 0.65, 0.8, 0.95, 1]) {
+        drawAc(rctx, { pos: [0, 0, 35], f: fD, r: rD, u: [0, 1, 0], ab: true, thr: 0.9, ac: ac, morph: f }, [140, 155, 170], null, 35, MODELS.x02s);
+      }
+      P.morph = 0.5;
+      drawHud(rctx, w);
+    });
+
+    // 4b-9) 구현 명세서 정리 항목 동작 시험: 애프터버너 장비 판정 · 조파항력 군 · 모델 별개 객체 · 가변익 리그 · 서버 연동 값
+    tryRun('Spec cleanup behavior: afterburner equipment / wave drag family / swing rig / models', () => {
+      if (!hasAfterburnerAc(AIRCRAFT.f16) || hasAfterburnerAc(AIRCRAFT.f86f) || hasAfterburnerAc(AIRCRAFT.a10)) throw new Error('hasAfterburnerAc must be true only for aircraft with an afterburner');
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f86f', mission: 1, air: true, god: true });
+      w.player.thr = 1.0; w.player.fuel = 1000;
+      toggleAb(w);
+      if (w.player.abToggle) throw new Error('an aircraft without an afterburner must refuse the AB toggle (wetN === dryN)');
+      const w2 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+      w2.player.thr = 1.0;
+      toggleAb(w2);
+      if (!w2.player.abToggle) throw new Error('F-16 must be able to ignite the afterburner');
+      // 조파항력: 변형기는 원형기 군, AB 보유 초음속기는 아음속 공격기 프로파일을 받지 않는다
+      const wd = (k) => getWaveDragProfile(AIRCRAFT[k]).peak;
+      if (wd('f15e') !== wd('f15') || wd('su30sm2') !== wd('su27') || wd('rafale_m') !== wd('rafale') || wd('f35a') !== wd('f35c')) throw new Error('variants must share their base airframe wave drag group');
+      if (wd('a10') !== 0.088 || wd('ac130') !== 0.088 || wd('f86f') !== 0.088) throw new Error('subsonic attackers and classic jets keep the subsonic profile');
+      if (wd('sr71a') > 0.03 || wd('mig25rb') > 0.03) throw new Error('high speed recon aircraft must use the low-drag group');
+      // 모델: 원형과 같은 형상이어도 별개 객체, 가변익 모델은 swingWing 보유
+      if (MODELS.xfa27rail === MODELS.xfa27 || MODELS.adf01helios === MODELS.adf01) throw new Error('derived aircraft models must not alias the base model');
+      if (MODELS.xfa27rail.modelKey !== 'xfa27rail' || MODELS.adf01helios.modelKey !== 'adf01helios') throw new Error('derived models must receive their own rig defaults');
+      for (const k of ['su24mp', 'tornado_gr4a']) {
+        if (!MODELS[k].rig || !MODELS[k].rig.swingWing) throw new Error('swing aircraft model needs rig.swingWing: ' + k);
+      }
+      if (AIRCRAFT.su24mp.swing === AIRCRAFT.su24.swing || AIRCRAFT.xfa27rail.swing === AIRCRAFT.xfa27.swing || AIRCRAFT.xfa27rail.tvc === AIRCRAFT.xfa27.tvc) throw new Error('derived aircraft must not share swing/tvc objects');
+      // 센서: RWR 방위가 유한하다 (rwrDeg 누락 기체들)
+      for (const k of ['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr', 'f117a', 'ah64e', 'z20']) {
+        if (!Number.isFinite(AIRCRAFT[k].rwrDeg) || !AIRCRAFT_RWR[k]) throw new Error('rwrDeg / AIRCRAFT_RWR missing: ' + k);
+      }
+      if (AIRCRAFT_DATALINK.tu160m2 !== 'TKS2') throw new Error('tu160m2 datalink must be TKS2');
+    });
+
+    // 4b-10) ramRecovery(램 압축 추력 회복): 고마하·고고도에서만 추력 감쇠를 줄이고, 아음속·저고도·미등록 기체는 영향이 없어야 한다
+    tryRun('ramRecovery thrust: only slower-than-public aircraft, only at high Mach', () => {
+      const noRam = (k) => Object.assign({}, AIRCRAFT[k], { ramRecovery: null });
+      const wet = (ac, h, M) => thrustAt(ac, 1, true, h, M).wetT;
+      for (const k of ['sr71a', 'f4e', 'f4ej_kai']) {
+        if (!AIRCRAFT[k].ramRecovery) throw new Error('ramRecovery missing: ' + k);
+        const lowM = AIRCRAFT[k].ramRecovery.startMach - 0.05;
+        if (Math.abs(wet(AIRCRAFT[k], 15000, lowM) - wet(noRam(k), 15000, lowM)) > 1e-6) throw new Error('ramRecovery must not change thrust at or below startMach: ' + k);
+        if (Math.abs(wet(AIRCRAFT[k], 0, 0.5) - wet(noRam(k), 0, 0.5)) > 1e-6) throw new Error('ramRecovery must not change subsonic sea level thrust: ' + k);
+        const hiM = AIRCRAFT[k].ramRecovery.fullMach + 0.05;
+        if (!(wet(AIRCRAFT[k], 15000, hiM) > wet(noRam(k), 15000, hiM) * 1.05)) throw new Error('ramRecovery must raise thrust at high Mach and altitude: ' + k);
+      }
+      const sr = AIRCRAFT.sr71a;
+      if (!(wet(sr, 24000, 3.2) > wet(noRam('sr71a'), 24000, 3.2) * 1.5)) throw new Error('SR-71A needs strong thrust recovery at Mach 3.2 / 24 km');
+      const f4 = AIRCRAFT.f4e;
+      if (Math.abs(wet(f4, 12000, f4.ramRecovery.endMach + 0.05) - wet(noRam('f4e'), 12000, f4.ramRecovery.endMach + 0.05)) > 1e-6) throw new Error('endMach must fade the ramRecovery out above the public top speed');
+      // 이미 공개 속도에 도달하는 기체는 건드리지 않는다 (허용 목록은 3b 항목에서 검사)
+      if (AIRCRAFT.f16.ramRecovery || AIRCRAFT.f15.ramRecovery || AIRCRAFT.f22.ramRecovery || AIRCRAFT.mig31.ramRecovery || AIRCRAFT.mig25rb.ramRecovery) throw new Error('F-15/F-16/F-22/MiG-25RB/MiG-31 already reach their public speed and must not use ramRecovery');
+      // 비행 시험: SR-71A가 마하 2.8로 24 km 순항을 시작하면 공개 순항(마하 ~3.2)을 유지한다
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'sr71a', mission: 1, air: true, god: true });
+      const p = w.player; const alt = 24000; const DT = 1 / 60;
+      const fuel0 = p.fuel * 0.5;
+      p.pos[1] = alt; p.onGround = false; p.vel = [0, 0, 2.8 * soundSpd(alt)]; p.abToggle = true; p.thr = 1;
+      for (let i = 0; i < 60 * 150; i++) {
+        p.fuel = fuel0; p.abToggle = true;
+        stepPlayer(w, p, { pitch: clamp((alt - p.pos[1]) * 0.0015 - p.vel[1] * 0.04, -0.6, 0.6), roll: 0, yaw: 0, thr: 1, brake: false, gun: false }, DT);
+      }
+      const m = Math.hypot(p.vel[0], p.vel[1], p.vel[2]) / soundSpd(p.pos[1]);
+      if (!(m > 3.0 && m < 3.6)) throw new Error('SR-71A should cruise near public Mach 3.2 at 24 km, got ' + m.toFixed(2));
+    });
+
+    // 4b-11) 공개 최고 마하 거버너 · FCS 1G 트림 · MiG-21 항력군 · F-16V 엔진 등급
+    tryRun('Top-Mach governor / FCS neutral-stick trim / MiG-21 drag group / F-16V engine', () => {
+      const wet = (k, h, M) => thrustAt(AIRCRAFT[k], 1, true, h, M).wetT;
+      // 거버너: 공개 최고 마하 -0.15에서는 영향 없음, +0.15에서는 5%로 감소. 표에 없는 기체와 MiG-25(전용 리미터)는 영향 없음
+      for (const k of ['f16', 'f35c', 'f22', 'mig21', 'f15', 'b1b']) {
+        const tm = AIRCRAFT_TOP_MACH[k];
+        const lo = wet(k, 11000, tm - 0.15), loRef = thrustAt(Object.assign({}, AIRCRAFT[k], { key: 'zz_ungoverned' }), 1, true, 11000, tm - 0.15).wetT;
+        if (Math.abs(lo - loRef) > 1e-6) throw new Error('governor must not change thrust below top Mach - 0.10: ' + k);
+        const hi = wet(k, 11000, tm + 0.15), hiRef = thrustAt(Object.assign({}, AIRCRAFT[k], { key: 'zz_ungoverned' }), 1, true, 11000, tm + 0.15).wetT;
+        if (!(hi < hiRef * 0.07)) throw new Error('governor must cut thrust to ~5% above top Mach + 0.10: ' + k);
+      }
+      if (Math.abs(wet('mig25rb', 14000, 3.2) - thrustAt(Object.assign({}, AIRCRAFT.mig25rb, { key: 'zz_ungoverned' }), 1, true, 14000, 3.2).wetT) > 1e-6) throw new Error('MiG-25RB keeps its own limiter and must not use the table governor');
+      // 비행 시험: 고도 유지 최고속도가 공개 값 부근(±0.12)에 머문다 (연료는 절반 질량으로 고정)
+      const topAt = (k, km) => {
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true, god: true });
+        const p = w.player; const alt = km * 1000; const f0 = p.fuel * 0.5;
+        p.pos[1] = alt; p.onGround = false; p.vel = [0, 0, 1.3 * soundSpd(alt)]; p.abToggle = true; p.thr = 1;
+        for (let i = 0; i < 60 * 200; i++) {
+          p.fuel = f0; p.abToggle = true;
+          stepPlayer(w, p, { pitch: clamp((alt - p.pos[1]) * 0.0015 - p.vel[1] * 0.04, -0.6, 0.6), roll: 0, yaw: 0, thr: 1, brake: false, gun: false }, 1 / 60);
+        }
+        return Math.hypot(p.vel[0], p.vel[1], p.vel[2]) / soundSpd(p.pos[1]);
+      };
+      for (const [k, km, pub] of [['f35c', 15, 1.6], ['f16', 15, 2.05], ['f22', 15, 2.25], ['mig21', 15, 2.05]]) {
+        const mm = topAt(k, km);
+        if (!(mm > pub - 0.2 && mm < pub + 0.12)) throw new Error(k + ' level top speed at ' + km + ' km should be near public Mach ' + pub + ', got ' + mm.toFixed(2));
+      }
+      // MiG-21 항력: 파생 폴백(F-35C급 0.056)이 아니라 F-16 군(0.044)
+      if (getWaveDragProfile(AIRCRAFT.mig21).peak !== getWaveDragProfile(AIRCRAFT.f16).peak) throw new Error('MiG-21 must use the F-16 wave drag group (thin delta wing)');
+      // F-16V: F-16C와 같은 엔진 등급 (실기 F100-PW-229 / F110-GE-129)
+      if (AIRCRAFT.f16v.wetN !== AIRCRAFT.f16.wetN || AIRCRAFT.f16v.dryN !== AIRCRAFT.f16.dryN) throw new Error('F-16V must use the same F100-PW-229 / F110-GE-129 class thrust as the F-16C');
+      // FCS 1G 트림: 스틱을 놓은 수평비행에서 비행경로각이 계속 커지지 않는다 (a1g가 liftMul·고도 양력·cos(gamma)를 반영)
+      for (const k of ['f16', 'f22', 'f35c', 'mig21', 'a10', 'su25sm3', 'b1b']) {
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true, god: true });
+        const p = w.player; let g10 = 0;
+        const gam = () => Math.asin(p.vel[1] / Math.hypot(p.vel[0], p.vel[1], p.vel[2])) * 180 / Math.PI;
+        for (let i = 1; i <= 60 * 40; i++) {
+          stepPlayer(w, p, { pitch: 0, roll: 0, yaw: 0, thr: p.thr, brake: false, gun: false }, 1 / 60);
+          if (i === 60 * 10) g10 = gam();
+        }
+        const g40 = gam();
+        if (!(Math.abs(g40) < 1.0 && g40 - g10 < 0.4)) throw new Error('neutral stick level flight must not climb: ' + k + ' gamma10=' + g10.toFixed(2) + ' gamma40=' + g40.toFixed(2));
+      }
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
-      const w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'adf11f', mission: 1, air: true });
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
       const P = w.player;
       const sys = initSubsystems(P);
       sys.cockpit.dmg = sys.cockpit.max * 0.65;
@@ -849,7 +1606,7 @@ try {
         }
       }
       if (!TECH_TREE_AIRCRAFT.adf01helios || TECH_TREE_AIRCRAFT.adf01helios.bpSeasonId !== 's4_iron_tempest' || TECH_TREE_AIRCRAFT.adf01helios.bpTierReq !== 30) throw new Error('adf01helios tech tree node mismatch');
-      const w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'adf01helios', mission: 1, air: true });
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf01helios', mission: 1, air: true });
       const P = w.player;
       const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
       for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
@@ -991,16 +1748,16 @@ try {
         const tn = TECH_TREE_AIRCRAFT[k];
         if (!tn || tn.bpTierReq !== 15) throw new Error(k + ' tech tree T15 node missing');
         if (bpIsAircraftUnlocked(k)) throw new Error(k + ' should be locked without season progress');
-        const w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: k, mission: 1, air: true });
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true });
         for (let i = 0; i < 240; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
         const P = w.player;
         if (!P.alive || !Number.isFinite(P.pos[0]) || !Number.isFinite(V.len(P.vel))) throw new Error(k + ' flight smoke failed');
         drawWorld(rctx, w); drawHud(rctx, w);
       }
       // YF-23A: 내부 무장창 AIM-120 4발 + AIM-9 2발 / YA-9A: 폭탄 · AGM-65 · AIM-9M
-      const wy = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'yf23a', mission: 1, air: true });
+      const wy = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'yf23a', mission: 1, air: true });
       if (wy.player.st.aim120 !== 4 || wy.player.st.aim9 !== 2) throw new Error('YF-23A default stores wrong: ' + JSON.stringify(wy.player.st));
-      const wa = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'ya9a', mission: 1, air: true });
+      const wa = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'ya9a', mission: 1, air: true });
       if (wa.player.st.aim120 !== 0 || !(wa.player.st.bomb > 0)) throw new Error('YA-9A default stores wrong: ' + JSON.stringify(wa.player.st));
     });
     // 4e) Multiplayer modal + Result Modal + 3D MVP Cutscene smoke test (mp/ui.js & mp/cutscene.js)
@@ -1025,7 +1782,7 @@ try {
         if (!AIRCRAFT[rk] || !AIRCRAFT[rk].isRecon || !MODELS[rk] || !AC_FLAVOR[rk]) {
           throw new Error('Recon aircraft incomplete: ' + rk);
         }
-        const rw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: rk, mission: 1, air: true });
+        const rw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: rk, mission: 1, air: true });
         const expProf = getReconSpawnProfile(AIRCRAFT[rk]);
         if (Math.abs((rw.player.pos[1] || 0) - expProf.altM) > 1) {
           throw new Error('Recon air spawn alt mismatch for ' + rk + ': expected ' + expProf.altM + ', got ' + rw.player.pos[1]);
@@ -1040,7 +1797,7 @@ try {
       }
 
       // Quantitative check 1: Recon mark x2.0 damage multiplier in hurt()
-      const rwDmg = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'sr71a', mission: 1, air: true });
+      const rwDmg = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'sr71a', mission: 1, air: true });
       const tgt1 = (rwDmg.escorts || []).find((e) => e && e.alive);
       if (tgt1) {
         tgt1.hpMax = 1000; tgt1.hp = 1000; tgt1.subsys = null;
@@ -1056,14 +1813,19 @@ try {
         if (markedDmgDealt !== baseDmgDealt * 2) {
           throw new Error('Recon x2.0 multiplier failed: base=' + baseDmgDealt + ', marked=' + markedDmgDealt);
         }
-        // Quantitative check 2: Base x1.5 multiplier -> 2 tactical nukes (0.40 * 1.5 * 2 = 1.20 >= 1.0)
-        const baseHp = 10000;
-        const nukeTwoShot = Math.round(baseHp * 0.40 * 1.5) * 2;
-        if (nukeTwoShot < baseHp) throw new Error('Nuke x1.5 two-shot failed to destroy base: ' + nukeTwoShot);
+        // Quantitative check 2: 전술핵 1발 28% × (루트 가산 절반) × 정찰 ×1.5 — 2발로 본진 만피를 무너뜨리려면 정찰 + ALPHA급 루트 4게이트 이상 (asm_routes.js NUKE)
+        const NK = ASM_ROUTES_LIB.NUKE;
+        const nukeTwo = (routeId, gates, recon) => 2 * NK.hpFrac * ASM_ROUTES_LIB.combineWithRecon(ASM_ROUTES_LIB.nukeRouteMul(gates > 0 ? ASM_ROUTES_LIB.routeMul(routeId, gates, false) : 1), recon);
+        if (NK.hpFrac !== 0.28 || NK.routeWeight !== 0.5) throw new Error('NUKE constants changed: ' + JSON.stringify(NK));
+        if (nukeTwo(0, 0, 1.5) >= 1 || nukeTwo(0, 0, 1) >= 1) throw new Error('Nuke with recon only (or nothing) must not kill a full-HP base');
+        if (nukeTwo(10, 9, 1) >= 1) throw new Error('Nuke with the hardest route but no recon must not kill a full-HP base: ' + nukeTwo(10, 9, 1));
+        if (nukeTwo(1, 3, 1.5) >= 1 || nukeTwo(2, 3, 1.5) >= 1) throw new Error('Nuke + recon on STRAIGHT / SHALLOW-S must not kill');
+        if (nukeTwo(3, 3, 1.5) >= 1) throw new Error('ALPHA with only 3/5 gates must not kill');
+        if (nukeTwo(3, 4, 1.5) < 1 || nukeTwo(3, 5, 1.5) < 1 || nukeTwo(10, 9, 1.5) < 1) throw new Error('Nuke + recon + ALPHA 4+ gates must kill a full-HP base');
       }
 
       // Quantitative check 3: AI Recon unit marks enemy and applies x2.0
-      const aiW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f15', mission: 1, air: true });
+      const aiW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f15', mission: 1, air: true });
       aiW.ground = [];
       aiW.bombers = [];
       const aiE = (aiW.escorts || []).find((e) => e && e.alive);
@@ -1081,7 +1843,7 @@ try {
       }
 
       // Quantitative check 4: SR-71A low-speed fuel leak vs supersonic thermal seal
-      const srW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'sr71a', mission: 1, air: true });
+      const srW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'sr71a', mission: 1, air: true });
       const srP = srW.player;
       srP.vel = [0, 0, 220]; // ~M0.7 -> leak
       const f0 = srP.fuel;
@@ -1148,7 +1910,7 @@ try {
 
     tryRun('Stealth / 150m Multipath / F-117A / 10 Role Classes', () => {
       // 1) 150m AGL Terrain Multipath curve
-      const mpW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const mpW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
       const mpP = mpW.player;
       const gH = terrainH(0, 0);
       mpP.pos = [0, gH + 50, 0];
@@ -1299,7 +2061,7 @@ try {
       if (typeof HELLFIRE === 'undefined' || typeof AKD10 === 'undefined') throw new Error('Missing HELLFIRE/AKD10 specs');
 
       // Dedicated physics smoke test: ALWAYS ground spawn, hover, climb, forward flight, IGE, VRS, zero NaN, and HUD/World render
-      const hw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'ah64e', mission: 1, air: true });
+      const hw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'ah64e', mission: 1, air: true });
       const hp = hw.player;
       if (!hp.onGround || V.len(hp.vel) > 0.1) {
         throw new Error('Helicopter must ALWAYS spawn on ground even when air=true: onGround=' + hp.onGround + ', spd=' + V.len(hp.vel));
@@ -1374,7 +2136,7 @@ try {
       }
 
       // 2) Z-10ME HMS chin turret: slews to -50°, clamps at -65° when looking -85°
-      const z10w = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'z10me', mission: 1, air: true });
+      const z10w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'z10me', mission: 1, air: true });
       const z10p = z10w.player;
       z10p.seekDir = lookDirAt(z10p, -50, -15);
       for (let i = 0; i < 45; i++) stepHeliGunTurret(z10w, z10p, 0.033);
@@ -1388,7 +2150,7 @@ try {
       }
 
       // 3) Ka-52 NPPU-80 starboard semi-fixed mount: clamps at -2.5° when looking left, tracks +6°/-25° cleanly
-      const kaW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'ka52', mission: 1, air: true });
+      const kaW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'ka52', mission: 1, air: true });
       const kaP = kaW.player;
       kaP.wsel = 4;
       kaP.seekDir = lookDirAt(kaP, -40, 0);
@@ -1406,7 +2168,7 @@ try {
 
       // 4) Transport helis (UH-60M / Mi-8AMTSh / Z-20): strictly FIXED forward pods
       for (const tk of ['uh60m', 'mi8amtsh', 'z20']) {
-        const tw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: tk, mission: 1, air: true });
+        const tw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: tk, mission: 1, air: true });
         const tp = tw.player;
         tp.wsel = 4;
         tp.seekDir = lookDirAt(tp, 45, -20);
@@ -1458,7 +2220,7 @@ try {
         }
       }
       // Storm direct lightning strike: light damage + 6s radar EMP blackout + nose-down pitch kick + wind drift
-      const stW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const stW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
       const stP = stW.player;
       stP.pos = [0, 3000, 0];
       stP.f = [0, 0, 1]; stP.r = [1, 0, 0]; stP.u = [0, 1, 0];
@@ -1552,15 +2314,15 @@ try {
         throw new Error('Coaxial Ka-52 tailRotor must render immune cyan stroke, got: ' + JSON.stringify(kaTailCol));
       }
       for (const hk of ['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20']) {
-        const hw2 = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: hk, mission: 1, air: false });
+        const hw2 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: hk, mission: 1, air: false });
         drawTopDownDamageDoll(rctx, hw2.player, 300, 600, 1.25);
         drawAircraftStatusPanel(rctx, hw2, hw2.player);
       }
       // 15+5+1 Combined-Arms Surface Units (5 Land + 5 Naval x 3 AWACS Factions, Multiplayer-Only)
-      if (typeof SURFACE_CLASS_ORDER === 'undefined' || SURFACE_CLASS_ORDER.length !== 5) {
-        throw new Error('SURFACE_CLASS_ORDER must define 5 classes');
+      if (typeof SURFACE_CLASS_ORDER === 'undefined' || SURFACE_CLASS_ORDER.length !== 6) {
+        throw new Error('SURFACE_CLASS_ORDER must define 6 classes');
       }
-      const expectedKmh = { MBT: 60, IFV: 80, APC: 100, SPAAG: 70, MLRS: 90 };
+      const expectedKmh = { MBT: 60, IFV: 80, APC: 100, SPAAG: 70, MLRS: 90, SABOTEUR: 105 }; // 기준 속도(km/h), 육상은 LAND_SPEED_SCALE 배율 적용
       for (const cls of SURFACE_CLASS_ORDER) {
         if (AIRCRAFT[cls.toLowerCase()] || AIRCRAFT['surf_' + cls.toLowerCase()]) {
           throw new Error('Surface class ' + cls + ' must remain multiplayer-only (not in AIRCRAFT)');
@@ -1568,7 +2330,7 @@ try {
         for (const aw of ['e737', 'a100', 'kj2000']) {
           const landSpec = getSurfaceSpec(cls, aw, false);
           const navalSpec = getSurfaceSpec(cls, aw, true);
-          if (!landSpec || landSpec.maxKmh !== expectedKmh[cls]) {
+          if (!landSpec || landSpec.maxKmh !== Math.round(expectedKmh[cls] * LAND_SPEED_SCALE)) {
             throw new Error('Land spec speed mismatch for ' + cls + '/' + aw + ': ' + (landSpec && landSpec.maxKmh));
           }
           if (!navalSpec || !navalSpec.isNaval || !navalSpec.name) {
@@ -1587,7 +2349,7 @@ try {
         throw new Error('SPAAG solveSurfaceAirLead invalid: ' + JSON.stringify(leadRes));
       }
       // Surface driving, MLRS 12-round HE/HEAT/PGM, APC infantry dismount (MANPADS heli-priority + AT recoilless/Javelin), camera & HUD
-      const sw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 5, air: false });
+      const sw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
       sw.isMultiplayer = true; sw.mpMode = 'CAPITAL_CONQUEST'; sw.mpTeam = 'BLUE';
       sw.mpSurfaceUnits = []; sw.mpInfantrySquads = []; sw.surfaceProjectiles = [];
       initSurfacePlayer(sw.player, 'MLRS', 'e737', false, [0, 0, 4200], Math.PI);
@@ -1630,7 +2392,7 @@ try {
         throw new Error('Ballistic drag coefficient ordering invalid: ' + JSON.stringify({ k762, k20, k30, k76, k120He, k120Ap, k406, kPlsl }));
       }
       // Sea-level vs High-altitude 20mm bullet drag & gravity drop
-      const bw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const bw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
       bw.env = { windVec: [0, 0, 0] };
       const bSea = { pos: [0, 800, 0], prev: [0, 800, 0], vel: [0, 0, 1050], caliberMm: 20, t: 0, maxT: 5, alive: true, fromP: true, side: 1, owner: bw.player };
       const bHi = { pos: [0, 10000, 0], prev: [0, 10000, 0], vel: [0, 0, 1050], caliberMm: 20, t: 0, maxT: 5, alive: true, fromP: true, side: 1, owner: bw.player };
@@ -1675,7 +2437,7 @@ try {
       checkBallisticLead('20mm Air Gun', [0, 2000, 0], [0, 0, 220], [350, 2120, 1400], [-140, 20, 160], 1050, { caliberMm: 20 });
       checkBallisticLead('76mm SPAAG', [0, 15, 0], [0, 0, 0], [1100, 900, 2400], [-180, -15, -90], 1180, { caliberMm: 76, ammoMode: 'AA' });
       // Surface shell (120mm) and unguided MLRS HE rocket post-burnout drag + gravity check
-      const sw2 = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 5, air: false });
+      const sw2 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 5, air: false });
       sw2.env = { windVec: [0, 0, 0] };
       sw2.surfaceProjectiles = [
         { pos: [0, 50, 0], prev: [0, 50, 0], vel: [0, 40, 1650], side: 1, team: 'BLUE', owner: sw2.player, kind: 'shell', ammoMode: 'HE', caliberMm: 120, dmg: 140, splash: 10, t: 0, maxT: 8, alive: true },
@@ -1823,14 +2585,18 @@ try {
           }
         }
       }
-      if (typeof AircraftRig !== 'undefined' && typeof AircraftRig.build === 'function') {
+      if (typeof buildArticulatedAircraftRig === 'function') {
         for (const k of acKeys) {
           const ac = AIRCRAFT[k];
-          const mk = (ac && ac.modelKey) || k;
+          const mk = (ac && ac.model) || k;
           const M = MODELS[mk] || MODELS[k];
           if (!M) continue;
-          const fakeA = { ac, pos: [0, 3000, 0], vel: [0, 0, 220], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], ab: true, visTvcPitch: 0.5, visTvcYaw: 0.3, visTvcRoll: 0.2, visReverser: 0.5, gear: true, flap: 1, sb: 0.5, swingDeg: ac.swing ? ac.swing.min : 25 };
-          const out = AircraftRig.build(fakeA, M);
+          const fakeA = { ac, pos: [0, 3000, 0], vel: [0, 0, 220], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], ab: true, visTvcPitch: 0.5, visTvcYaw: 0.3, visTvcRoll: 0.2, visReverser: 0.5, gear: true, flap: 1, sb: 0.5, sweep: ac.swing ? ac.swing.max : undefined, morph: ac.morph ? 0.5 : undefined };
+          if (ac.swing) {
+            const outMin = buildArticulatedAircraftRig(Object.assign({}, fakeA, { sweep: ac.swing.min }), M, 500);
+            for (const part of (outMin.parts || [])) for (const v of part[0]) if (!v.every(Number.isFinite)) { dataErrs.push('rig(' + k + ') non-finite vertex at min sweep'); break; }
+          }
+          const out = buildArticulatedAircraftRig(fakeA, M, 500);
           if (out && Array.isArray(out.parts)) {
             for (let pi = 0; pi < out.parts.length; pi++) {
               const verts = out.parts[pi][0];
@@ -1859,7 +2625,7 @@ try {
     tryRun('All-aircraft multi-tick flight NaN audit', () => {
       const inpObj = { pitch: 0.12, roll: 0.08, yaw: 0.02, thr: 0.85, brake: false, gun: false };
       for (const k of acKeys) {
-        const fw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: k, mission: 1, air: true });
+        const fw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true });
         for (let step = 0; step < 20; step++) {
           stepWorld(fw, inpObj, 1 / 60);
         }
@@ -1902,7 +2668,7 @@ try {
         }
       }
       // 3) 30s full-stick pull with FM_V2 ON: p.G stays bounded by effFcsG (within aerodynamic margin)
-      const gW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+      const gW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true, god: true });
       gW.god = true;
       const gP = gW.player;
       gP.pos = [0, 3000, 0]; gP.vel = [0, 0, 270]; gP.f = [0, 0, 1]; gP.r = [1, 0, 0]; gP.u = [0, 1, 0];
@@ -1916,7 +2682,7 @@ try {
       }
       // 4) EAS altitude check: 10km 360-deg roll time must be slower than sea-level (300m) for F-16
       const rollTimeAt = (altM) => {
-        const rw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+        const rw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true, god: true });
         rw.god = true; rw.env = { weather: 'CLEAR', windVec: [0, 0, 0], gustStrength: 0, dragMul: 1, turnMul: 1, fuelMul: 1 };
         const rp = rw.player;
         rp.pos = [0, altM, 0]; rp.vel = [0, 0, 154.33]; rp.f = [0, 0, 1]; rp.r = [1, 0, 0]; rp.u = [0, 1, 0]; rp.w = [0, 0, 0]; rp.wd = [0, 0, 0];
@@ -1934,13 +2700,13 @@ try {
         throw new Error('EAS control authority should slow 10km roll vs sea-level: SL=' + rollSL + 's, 10km=' + roll10k + 's');
       }
       // 5) 2nd-order angular response: starts smoothly without overshoot & zeroLag stays instant
-      const sW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+      const sW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true, god: true });
       sW.god = true;
       const sP = sW.player;
       sP.pos = [0, 3000, 0]; sP.vel = [0, 0, 220]; sP.f = [0, 0, 1]; sP.r = [1, 0, 0]; sP.u = [0, 1, 0]; sP.w = [0, 0, 0]; sP.wd = [0, 0, 0];
       stepPlayer(sW, sP, { pitch: 0.5, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
       if (!(sP.wd[0] > 0 && Number.isFinite(sP.wd[0]))) throw new Error('2nd-order angular acceleration p.wd[0] did not engage');
-      const zW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'x40', mission: 1, air: true, god: true });
+      const zW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'x40', mission: 1, air: true, god: true });
       zW.god = true;
       const zP = zW.player;
       zP.pos = [0, 3000, 0]; zP.vel = [0, 0, 220]; zP.f = [0, 0, 1]; zP.r = [1, 0, 0]; zP.u = [0, 1, 0]; zP.w = [0, 0, 0]; zP.wd = [0, 0, 0];
@@ -1972,7 +2738,7 @@ try {
     // 4f-4) C3 Helicopter IR Immunity + Notch + Non-MICA-EM ARH INS/Reacq + MICA-EM legacy preservation
     tryRun('C3 Heli IR Immunity + ARH Notch/INS/Friendly-Fire & MICA-EM', () => {
       // C3: IR missile locked onto helicopter must never crash stepMissile when IR immunity strips target
-      const hw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const hw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
       const heli = {
         id: 9001, side: 1, alive: true, hp: 180, hpMax: 180, radius: 9,
         ac: AIRCRAFT.ah64e, code: 'ah64e',
@@ -1993,7 +2759,7 @@ try {
       }
 
       // Non-MICA-EM ARH: on lock loss (notch), motor keeps burning (no m.noThrust!), flies INS, and can auto-reacquire nearest airborne target (including friendly!)
-      const aw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f15', mission: 1, air: true });
+      const aw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f15', mission: 1, air: true });
       const notchTgt = {
         id: 9010, side: 1, alive: true, hp: 160, hpMax: 160, radius: 9,
         pos: [0, 3000, 8000], vel: [250, 0, 0], f: [1, 0, 0], r: [0, 0, -1], u: [0, 1, 0],
@@ -2022,7 +2788,7 @@ try {
       }
 
       // MICA-EM: must keep legacy behavior unchanged (no friendlyFireLock auto-reacq from INS)
-      const mw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'rafale', mission: 1, air: true });
+      const mw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'rafale', mission: 1, air: true });
       mw.escorts = [notchTgt];
       mw.allies = [friendlyInCone];
       const mica = launch(mw, mw.player, 'mica_em', notchTgt, 0);
@@ -2045,7 +2811,7 @@ try {
     // 4f-4b) Phase-2 P0 & BURST CM slot-limit regression tests
     tryRun('Phase-2 P0 (SYS-01/02, MIS-01/02, AIB-01) & BURST CM slot enforcement', () => {
       // SYS-01: Tu-22M3 cyclic turret state must not crash saveCheckpoint
-      const tW = newWorld({ difficulty: 'apex', loadoutIdx: 0, aircraft: 'tu22m3', mission: 1, air: true });
+      const tW = newWorld({ difficulty: 'apex', loadout: 0, aircraft: 'tu22m3', mission: 1, air: true });
       const cycE = { id: 88101, alive: true, pos: [0, 3000, -1000], vel: [0, 0, 200] };
       cycE.def = { m: { tgt: cycE } };
       tW.player.turret = { ammo: 400, reloadT: 0, mode: 'AUTO', autoTgt: cycE, assistTgt: cycE, leadSolutions: [{ e: cycE, d: 1000 }] };
@@ -2062,7 +2828,7 @@ try {
       if (typeof setDifficulty === 'function') setDifficulty('normal');
 
       // MIS-01: SAM must guide toward off-axis +X target instead of flipping to +Z
-      const samW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 2, air: true });
+      const samW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 2, air: true });
       const samP = samW.player;
       samP.pos = [4000, 2500, 0]; samP.vel = [-200, 0, 0]; samP.f = [-1, 0, 0]; samP.r = [0, 0, -1]; samP.u = [0, 1, 0];
       const samSite = { id: 88201, kind: 'sam', alive: true, pos: [0, 0, 0], state: 'LOCK' };
@@ -2077,7 +2843,7 @@ try {
       }
 
       // MIS-02: M12 & M13 must advance 1.0s (not 2.0s) over 60 stepWorld ticks
-      const m12W = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 12, air: true, god: true });
+      const m12W = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 12, air: true, god: true });
       m12W.cutscene = null;
       const shT0 = m12W.stonehenge ? m12W.stonehenge.t : 0;
       for (let i = 0; i < 60; i++) stepWorld(m12W, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
@@ -2085,7 +2851,7 @@ try {
       if (Math.abs(shDt - 1.0) > 0.08) {
         throw new Error('MIS-02 failed: M12 stonehenge.t advanced by ' + shDt.toFixed(3) + 's in 60 ticks');
       }
-      const m13W = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 13, air: true, god: true });
+      const m13W = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 13, air: true, god: true });
       m13W.cutscene = null;
       if (!m13W.escorts.some((e) => e.alive && e.isAdfx02)) {
         m13W.escorts.push({ id: 88299, side: 1, alive: true, isAdfx02: true, adfxPhase: 1, hp: 5000, hpMax: 5000, pos: [0, 3500, 12000], vel: [0, 0, -240], f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], st: { aim9: 8, aim120: 8, gun: 500, cm: 40 }, rad: { state: 'NONE', t: 0, lost: 0 } });
@@ -2100,7 +2866,7 @@ try {
       }
 
       // AIB-01: launch() sets m.side and canSquadFireMissile enforces maxInFlightMsl
-      const capW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const capW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
       const capEnemy = { id: 88301, side: 1, alive: true, pos: [0, 3000, 6000], vel: [0, 0, -220], f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], st: { aim9: 8, aim120: 8 } };
       const capLim = (typeof DIFF !== 'undefined' && DIFF.maxInFlightMsl) || 4;
       for (let i = 0; i < capLim; i++) {
@@ -2112,7 +2878,7 @@ try {
       }
 
       // BURST CM: consumes slots on initial press, finishes active 3-shot burst, blocks when 0 slots ready
-      const cmW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const cmW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
       const cmP = cmW.player;
       cmP.cmProg = 'BURST';
       cmP.cmMode = 'FLARE';
@@ -2145,7 +2911,7 @@ try {
       if (awarded !== 25 || TECH_TREE_STATE.kp.usa !== usaBefore + 25) {
         throw new Error('DTA-01 failed: _bpAwardSmallKp did not increment TECH_TREE_STATE.kp.usa');
       }
-      const lW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+      const lW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
       const lP = lW.player;
       lP._airTimeSinceLand = 10; // too short (touch-and-go hop)
       if (tryAwardManualLandingBonus(lW, lP, 20, 'TEST') !== 0) {
@@ -2205,7 +2971,7 @@ try {
         if (!WEAPON_ARMOR_MATCHUP[wk]) throw new Error('DTB-01 failed: WEAPON_ARMOR_MATCHUP.' + wk + ' missing');
       }
       // DTB-02: 1G classic resolves 1-2G classic enemies
-      const cw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f86f', mission: 1, air: true });
+      const cw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f86f', mission: 1, air: true });
       const pickedClassic = resolveEnemyCodeForWorld(cw, '16', { slotIdx: 0, waveKey: 'test_classic', randVal: 0.2 });
       if (!['f86', 'hnt', 'm17', 'm19'].includes(pickedClassic)) {
         throw new Error('DTB-02 failed: 1G classic matched non-classic enemy: ' + pickedClassic);
@@ -2232,7 +2998,7 @@ try {
         }
       }
       // Verify stepRwr produces empty W.rwr on no-RWR aircraft even with hostile STT radar + SAM + missile
-      const nrw = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f86f', mission: 1, air: true });
+      const nrw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f86f', mission: 1, air: true });
       nrw.rwrT = 0;
       nrw.escorts.push({ alive: true, pos: [0, 3000, 5000], rad: { state: 'STT' }, code: '16' });
       nrw.missiles.push({ alive: true, tgt: nrw.player, radiating: true, pos: [0, 3000, 2000], w: { seek: 'ARH' } });
@@ -2251,7 +3017,7 @@ try {
         throw new Error('NO-RWR regression: Gen 3/4 aircraft lost RWR');
       }
       // Verify ORD-06 / MPC-07 helpers: repairAllSubsystemsFull & resetPlayerEngineState
-      const dmgW = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f15', mission: 1, air: true });
+      const dmgW = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f15', mission: 1, air: true });
       initSubsystems(dmgW.player);
       dmgW.player.subsys.cockpit.sev = 0.8;
       dmgW.player.subsys.engL.sev = 0.9;
@@ -2414,6 +3180,443 @@ try {
   }
 } catch (e) {
   fail('MP-SERVER', e.stack || e.message);
+}
+
+// 4g-2) 서버 JTAC ASM 권위 판정 (ws 모듈 없이도 검증되도록 이 블록에서만 ws를 스텁으로 대체해 mp-server.cjs를 로드)
+//       서버 게이트 진행 → 소비(asmSpent) · 본진 명중 배율 · JTAC 사망 시 취소/DRAINING · 봇 JTAC 무작위 지정(사람 JTAC 우선) ·
+//       해상 중앙 해역 점령/호위함 증원 정지·재개 · DFM 봉쇄 회차 · 스트라이크 윈도우 자동 만료 제거
+try {
+  const Module = require('module');
+  const origLoad = Module._load;
+  const srvPath = path.join(REPO, 'electron', 'mp-server.cjs');
+  let srv;
+  Module._load = function (req, ...rest) {
+    if (req === 'ws') return { WebSocketServer: class {}, WebSocket: { OPEN: 1 } };
+    return origLoad.call(this, req, ...rest);
+  };
+  try {
+    delete require.cache[require.resolve(srvPath)];
+    srv = require(srvPath);
+  } finally {
+    Module._load = origLoad;
+    delete require.cache[require.resolve(srvPath)];
+  }
+  const L = srv.ASM_LIB;
+  if (!L || !Array.isArray(L.ROUTES) || L.ROUTES.length !== 10) throw new Error('server must load public/game/data/asm_routes.js (ASM_LIB)');
+  const src = fs.readFileSync(srvPath, 'utf8');
+  if (src.indexOf('c.strikeWindowT = c.strikeWindowMax') >= 0 || src.indexOf('150초 스트라이크 윈도우') >= 0) {
+    fail('MP-ASM', 'radar capture must persist until neutralized (strike window auto-expiry must stay removed)');
+  }
+  const mkLand = () => {
+    const c = srv.createCapitalConquestState(26000, 'URBAN_CAPITAL', undefined, 42);
+    c.radarSite.owner = 'BLUE';
+    c.captureEpoch.BLUE = 1;
+    return c;
+  };
+  const flyServer = (c, peer, plan, skipLastLeg) => {
+    const base = c.bases[plan.targetTeam].pos;
+    const g0 = plan.gates[0].pos;
+    const ox = g0[0] - base[0], oz = g0[2] - base[2], ol = Math.hypot(ox, oz);
+    const pts = [[g0[0] + ox / ol * 2000, 400, g0[2] + oz / ol * 2000]];
+    for (const g of plan.gates) pts.push([g.pos[0], 400, g.pos[2]]);
+    if (!skipLastLeg) {
+      const last = plan.gates[plan.gates.length - 1].pos;
+      pts.push([base[0], 400, base[2]]);
+      pts.push([base[0] + (base[0] - last[0]) * 0.5, 400, base[2] + (base[2] - last[2]) * 0.5]);
+    }
+    const evs = [];
+    let prev = null;
+    let t = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const d = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      const n = Math.max(1, Math.ceil(d / 30));
+      const f = [(b[0] - a[0]) / d, 0, (b[2] - a[2]) / d];
+      for (let k = 1; k <= n; k++) {
+        const p = [a[0] + (b[0] - a[0]) * k / n, 400, a[2] + (b[2] - a[2]) * k / n];
+        peer.pos = p; peer.fwd = f; t += 100;
+        const ev = srv.stepPeerAsmRun(c, peer, prev, 0.1, t);
+        if (ev) evs.push(ev.type);
+        prev = p;
+      }
+    }
+    return evs;
+  };
+  // (1) 사람 JTAC 플랜 → 타격기 완주 → 소비 · 배율(나선 상한 2.2) · 저속기 ×1.2
+  {
+    const c = mkLand();
+    const players = new Map();
+    const J = { id: 'J', team: 'BLUE', branch: 'SURFACE', surfaceClass: 'IFV', alive: true, connected: true, pos: [0, 0, c.bases.RED.pos[2] + 18500], hp: 300 };
+    players.set('J', J);
+    if (!srv.jtacZoneOkFor(c, 'BLUE', J.pos).ok) fail('MP-ASM', 'JTAC 18.5 km from enemy base must be inside the 20 km zone');
+    const plan = srv.createAsmPlan(c, 'BLUE', { routeId: 10, ipIdx: 4, byPeerId: 'J', byCallsign: 'J' }, 0);
+    if (!plan || plan.gates.length !== 9 || plan.targetTeam !== 'RED') fail('MP-ASM', 'createAsmPlan SPIRAL must build 9 world gates toward RED');
+    const A = { id: 'A', team: 'BLUE', aircraft: 'f15e', alive: true, connected: true, branch: 'AIR', fwd: [0, 0, -1], spd: 300 };
+    players.set('A', A);
+    let bonus = null;
+    let lastGateT = 0;
+    const evs = [];
+    {
+      const base = c.bases.RED.pos;
+      const g0 = plan.gates[0].pos;
+      const ox = g0[0] - base[0], oz = g0[2] - base[2], ol = Math.hypot(ox, oz);
+      const pts = [[g0[0] + ox / ol * 2000, 400, g0[2] + oz / ol * 2000]];
+      for (const g of plan.gates) pts.push([g.pos[0], 400, g.pos[2]]);
+      const last = plan.gates[plan.gates.length - 1].pos;
+      pts.push([base[0], 400, base[2]]);
+      pts.push([base[0] + (base[0] - last[0]) * 0.5, 400, base[2] + (base[2] - last[2]) * 0.5]);
+      let prev = null, t = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const d = Math.hypot(b[0] - a[0], b[2] - a[2]);
+        const n = Math.max(1, Math.ceil(d / 30));
+        const f = [(b[0] - a[0]) / d, 0, (b[2] - a[2]) / d];
+        for (let k = 1; k <= n; k++) {
+          const p = [a[0] + (b[0] - a[0]) * k / n, 400, a[2] + (b[2] - a[2]) * k / n];
+          A.pos = p; A.fwd = f; t += 100;
+          const ev = srv.stepPeerAsmRun(c, A, prev, 0.1, t);
+          if (ev) evs.push(ev.type);
+          if (ev && (ev.type === 'START' || ev.type === 'GATE' || ev.type === 'COMPLETE')) lastGateT = t;
+          if (!bonus && A.asmRun && A.asmRun.active && A.asmRun.completed) bonus = srv.computeAsmBaseHitBonus(c, A, { role: 'STRIKE', canAsm: true, isNukeStrike: false }, t);
+          prev = p;
+        }
+      }
+    }
+    if (evs[0] !== 'START' || evs.filter((e) => e === 'GATE').length !== 7 || evs.indexOf('COMPLETE') < 0 || evs[evs.length - 1] !== 'END') fail('MP-ASM', 'server SPIRAL run events: ' + evs.join('>'));
+    if (!bonus || !bonus.asmBonus || bonus.gates !== 9 || Math.abs(bonus.asmMul - 2.2) > 1e-6) fail('MP-ASM', 'server base-hit ASM bonus must be route mul (SPIRAL full = 2.2): ' + JSON.stringify(bonus));
+    if (!A.asmSpent) fail('MP-ASM', 'completed ASM run must mark the aircraft spent until rearm');
+    // 런 종료 후 투하 무장 가산 창: 마지막 게이트 통과 40초 이내 AND 적 본진 12km 이내
+    if (L.POST_RUN.windowSec !== 40 || L.POST_RUN.radiusM !== 12000) fail('MP-ASM', 'POST_RUN constants changed: ' + JSON.stringify(L.POST_RUN));
+    const lr0 = A.asmLastRun;
+    if (!lr0 || lr0.gates !== 9) fail('MP-ASM', 'finished run must leave a post-run window record');
+    else {
+      const baseRed = c.bases.RED.pos;
+      const nearPos = [baseRed[0] + 4000, 400, baseRed[2] + 4000];
+      const farPos = [baseRed[0] + 12500, 400, baseRed[2]];
+      const prof = { role: 'STRIKE', canAsm: true, isNukeStrike: false };
+      if (lr0.untilMs !== lastGateT + 40000) fail('MP-ASM', 'post-run window must be anchored at the last gate pass: until=' + lr0.untilMs + ' lastGate=' + lastGateT);
+      const at = (dtSec, pos) => { A.asmLastRun = Object.assign({}, lr0); return srv.computeAsmBaseHitBonus(c, A, prof, lastGateT + dtSec * 1000, pos, baseRed).asmBonus; };
+      if (!at(5, nearPos) || !at(39.5, nearPos)) fail('MP-ASM', 'hit inside 12 km within 40 s of the last gate must keep the ASM bonus');
+      if (at(40.5, nearPos)) fail('MP-ASM', 'hit later than 40 s after the last gate must lose the ASM bonus');
+      if (at(10, farPos)) fail('MP-ASM', 'hit while the shooter is farther than 12 km from the enemy base must lose the ASM bonus');
+      A.asmLastRun = null;
+    }
+    const slowBonus = (() => { A.asmLastRun = { routeId: 10, gates: 9, untilMs: 1e15, consumed: false }; return srv.computeAsmBaseHitBonus(c, A, { role: 'BOMBER', canAsm: true, isNukeStrike: false }, 0); })();
+    if (Math.abs(slowBonus.asmMul - 2.64) > 1e-6) fail('MP-ASM', 'slow aircraft (BOMBER) must get x1.2 after the 2.2 cap: ' + slowBonus.asmMul);
+    // 전술핵: 같은 런 기록에서 가산을 받되 base_hit에서 증가분의 절반만 반영(nukeRouteMul), 1발 28%
+    A.asmLastRun = { routeId: 3, gates: 5, untilMs: 1e15, consumed: false };
+    const nuke = srv.computeAsmBaseHitBonus(c, A, { role: 'MULTIROLE', canAsm: true, isNukeStrike: true }, 0);
+    if (!nuke.asmBonus || Math.abs(nuke.asmMul - 1.55) > 1e-6 || Math.abs(L.nukeRouteMul(nuke.asmMul) - 1.275) > 1e-6) fail('MP-ASM', 'nuclear strike ASM route bonus (half weight): ' + JSON.stringify(nuke));
+    if (srv.getCapitalBaseDamageProfile('f35c_nuke', 'B61-12', true).nukeHpFrac !== 0.28) fail('MP-ASM', 'server nuke profile must use 28% per bomb');
+    A.asmLastRun = null;
+    // 소비된 항공기는 같은 플랜에 다시 진입 불가
+    A.asmRun = null; A.asmLastRun = null;
+    const evs2 = flyServer(c, A, plan, true);
+    if (evs2.indexOf('START') >= 0) fail('MP-ASM', 'spent aircraft must not start another ASM run before rearm');
+    // (2) JTAC 사망: 첫 게이트 통과기가 없으면 즉시 취소
+    J.alive = false;
+    const ev1 = srv.evaluateAsmPlans(c, players);
+    if (!ev1.length || ev1[0].type !== 'CANCELLED' || c.asmPlans.BLUE) fail('MP-ASM', 'JTAC death without inside aircraft must cancel the plan: ' + JSON.stringify(ev1.map((x) => x.type)));
+    // (3) 첫 게이트 통과기가 있으면 DRAINING → 통과기 종료 후 ENDED, 첫 게이트만 통과는 소비 아님
+    J.alive = true;
+    const plan2 = srv.createAsmPlan(c, 'BLUE', { routeId: 3, ipIdx: 2, byPeerId: 'J', byCallsign: 'J' }, 0);
+    const B = { id: 'B', team: 'BLUE', aircraft: 'f15e', alive: true, connected: true, branch: 'AIR', fwd: [0, 0, -1], spd: 320 };
+    players.set('B', B);
+    let prevB = null;
+    for (let z = 0; z <= 2500; z += 30) { const p = [plan2.gates[0].pos[0], 400, plan2.gates[0].pos[2] + 2000 - z]; B.pos = p; srv.stepPeerAsmRun(c, B, prevB, 0.1, z); prevB = p; }
+    if (!B.asmRun || !B.asmRun.active || plan2.insidePeerIds.indexOf('B') < 0) fail('MP-ASM', 'aircraft passing the IP ring must be tracked inside the plan');
+    if (srv.canDesignateAsmPlan(c, 'BLUE').ok) fail('MP-ASM', 're-designation must be refused while an aircraft is inside the route');
+    J.alive = false;
+    const ev2 = srv.evaluateAsmPlans(c, players);
+    if (!ev2.length || ev2[0].type !== 'DRAINING' || !c.asmPlans.BLUE || c.asmPlans.BLUE.state !== 'DRAINING') fail('MP-ASM', 'JTAC death with inside aircraft must switch to DRAINING');
+    srv.finishPeerAsmRun(c, B, 'TEST', 0);
+    const ev3 = srv.evaluateAsmPlans(c, players);
+    if (!ev3.length || ev3[0].type !== 'ENDED' || c.asmPlans.BLUE) fail('MP-ASM', 'DRAINING plan must end when no aircraft remain inside');
+    if (B.asmSpent) fail('MP-ASM', 'passing only the first gate must not consume the ASM');
+  }
+  // (4) DFM 봉쇄 회차: 같은 captureEpoch에서는 진입 불가
+  {
+    const c = mkLand();
+    const plan = srv.createAsmPlan(c, 'BLUE', { routeId: 1, ipIdx: 2, byPeerId: 'J' }, 0);
+    const D = { id: 'D', team: 'BLUE', aircraft: 'f15e', alive: true, connected: true, branch: 'AIR', fwd: [0, 0, -1], spd: 320, asmLockedOutEpoch: 1 };
+    const evs = flyServer(c, D, plan, true);
+    if (evs.indexOf('START') >= 0) fail('MP-ASM', 'DFM lockout must block ASM for the same capture epoch');
+    c.captureEpoch.BLUE = 2;
+    D.asmRun = null;
+    const evs2 = flyServer(c, D, plan, true);
+    if (evs2.indexOf('START') < 0) fail('MP-ASM', 'DFM lockout must clear on the next capture epoch');
+    // 헬기·지상 유닛은 ASM 불가
+    const H = { id: 'H', team: 'BLUE', aircraft: 'ah64e', alive: true, connected: true, branch: 'AIR', fwd: [0, 0, -1], spd: 320 };
+    if (flyServer(c, H, plan, true).indexOf('START') >= 0) fail('MP-ASM', 'helicopters must not run ASM');
+    // 개방 상실(레이더 중립화) 시 새 진입 불가
+    c.radarSite.owner = 'NEUTRAL';
+    const E = { id: 'E', team: 'BLUE', aircraft: 'f15e', alive: true, connected: true, branch: 'AIR', fwd: [0, 0, -1], spd: 320 };
+    if (flyServer(c, E, plan, true).indexOf('START') >= 0) fail('MP-ASM', 'new ASM entries must be blocked while the radar site is not held');
+  }
+  // (5) 봇 JTAC: 사람 JTAC가 구역에 없을 때만, 정차 8초 후 무작위 IP·루트
+  {
+    const c = mkLand();
+    c.surfaceUnits = [{ id: 'U1', team: 'RED', surfaceClass: 'IFV', pos: [500, 0, c.bases.BLUE.pos[2] - 18000], alive: true, hp: 300 }];
+    const a1 = srv.stepAiJtacDesignation(c, new Map(), 1000, (n) => n - 1);
+    const a2 = srv.stepAiJtacDesignation(c, new Map(), 9500, (n) => n - 1);
+    if (a1.length || a2.length !== 1 || !c.asmPlans.RED || c.asmPlans.RED.routeId !== 10 || c.asmPlans.RED.ipIdx !== 4 || !c.asmPlans.RED.byAiUnitId) fail('MP-ASM', 'bot JTAC must designate a random plan after holding 8 s');
+    const c2 = mkLand();
+    c2.surfaceUnits = [{ id: 'U1', team: 'RED', surfaceClass: 'IFV', pos: [500, 0, c2.bases.BLUE.pos[2] - 18000], alive: true, hp: 300 }];
+    const human = new Map([['HJ', { id: 'HJ', team: 'RED', branch: 'SURFACE', surfaceClass: 'IFV', alive: true, connected: true, pos: [0, 0, c2.bases.BLUE.pos[2] - 19000] }]]);
+    srv.stepAiJtacDesignation(c2, human, 1000, () => 0);
+    srv.stepAiJtacDesignation(c2, human, 9500, () => 0);
+    if (c2.asmPlans.RED) fail('MP-ASM', 'bot JTAC must not designate while a human JTAC is in the zone');
+    c.surfaceUnits[0].alive = false;
+    const ev = srv.evaluateAsmPlans(c, new Map());
+    if (!ev.length || ev[0].type !== 'CANCELLED') fail('MP-ASM', 'bot JTAC death must cancel its plan');
+  }
+  // (6) 해상 N2: 중앙 해역 점령 중 상대 호위함 증원 정지, 중립화 후 남은 시간부터 재개
+  {
+    const c = srv.createCapitalConquestState(26000, 'NAVAL_FLEET', undefined, 42);
+    if (!c.navalZone || c.navalZone.radius !== 10000 || c.radarSite.enabled) fail('MP-ASM', 'naval map must have the 10 km central sea zone and no radar site');
+    for (const e of c.escorts.RED) { e.alive = false; e.reinforceT = 60; }
+    const blue = new Map([
+      ['S1', { id: 'S1', team: 'BLUE', branch: 'SURFACE', surfaceClass: 'APC', alive: true, connected: true, pos: [0, 0, 3000] }],
+      ['F1', { id: 'F1', team: 'BLUE', branch: 'AIR', alive: true, connected: true, pos: [0, 3000, 0] }],
+      ['F2', { id: 'F2', team: 'BLUE', branch: 'AIR', alive: true, connected: true, pos: [0, 9000, 0] }],
+    ]);
+    let ev = null, t = 0;
+    while (!ev && t < 100) { const r = srv.stepNavalZoneCapture(c, blue, 0.25); t += 0.25; if (r && r.event) ev = r.event; }
+    if (!ev || ev.type !== 'CAPTURED' || ev.team !== 'BLUE' || Math.abs(t - 14) > 0.5 || c.captureEpoch.BLUE !== 1) fail('MP-ASM', 'central sea capture (destroyer x2 + aircraft x1 in 200~8000 m, rate x0.5): ' + JSON.stringify(ev) + ' t=' + t);
+    if (!L.isAsmOpen(c, 'BLUE')) fail('MP-ASM', 'naval ASM must open with escorts sunk + zone held');
+    srv.tickNavalEscortReinforcements(c, 10);
+    if (c.escorts.RED.some((e) => e.reinforceT !== 60 || !e.reinforcePaused)) fail('MP-ASM', 'enemy escort reinforcement must pause while BLUE holds the central sea');
+    const red = new Map([['R1', { id: 'R1', team: 'RED', branch: 'SURFACE', surfaceClass: 'MBT', alive: true, connected: true, pos: [0, 0, -3000] }]]);
+    ev = null; t = 0;
+    while (!ev && t < 100) { const r = srv.stepNavalZoneCapture(c, red, 0.25); t += 0.25; if (r && r.event) ev = r.event; }
+    srv.tickNavalEscortReinforcements(c, 10);
+    if (!ev || ev.type !== 'NEUTRALIZED' || c.escorts.RED.some((e) => e.reinforceT !== 50 || e.reinforcePaused)) fail('MP-ASM', 'reinforcement must resume from the remaining time after neutralization');
+    const back = srv.tickNavalEscortReinforcements(c, 60);
+    if (back.length !== 3 || c.escorts.RED.some((e) => !e.alive)) fail('MP-ASM', 'escorts must respawn when the resumed timer ends');
+  }
+  // (7) JTAC 정차 추적: 이동·피격 시 리셋
+  {
+    const tr = {};
+    srv.updateJtacStillTrack(tr, [0, 0, 0], 0, 300, 0);
+    if (srv.updateJtacStillTrack(tr, [5, 0, 0], 1, 300, 8000) < 7.9) fail('MP-ASM', 'stationary JTAC hold must accumulate');
+    if (srv.updateJtacStillTrack(tr, [5, 0, 0], 0, 250, 9000) !== 0) fail('MP-ASM', 'JTAC hold must reset when hit');
+    if (srv.updateJtacStillTrack(tr, [80, 0, 0], 0, 250, 12000) !== 0) fail('MP-ASM', 'JTAC hold must reset when moving');
+  }
+  // (8) 경장갑 폭파조(SABOTEUR): 가시성(은신) · 핵 장치 설치/신관/기폭/해체/취소 · 팀당 1대 · 수치 일치
+  {
+    const SL = srv.SAB_LIB;
+    if (!SL || !SL.DEVICE || SL.DEVICE.fuseSec !== 30) fail('MP-SAB', 'server must load public/game/data/saboteur.js (SAB_LIB)');
+    const clsSrc = fs.readFileSync(path.join(REPO, 'public', 'game', 'sim', 'surface_units.js'), 'utf8');
+    if (src.indexOf('SABOTEUR_TAKEN') < 0) fail('MP-SAB', 'server must enforce one SABOTEUR per team (SABOTEUR_TAKEN)');
+    if (src.indexOf("'COLLISION'") < 0) fail('MP-SAB', 'server must handle self-inflicted COLLISION damage');
+    if (clsSrc.indexOf('SABOTEUR') < 0 || srv.SURFACE_SMALLCAL_MUL.SABOTEUR !== 1.5 || srv.SURFACE_SMALLCAL_MUL.MLRS !== 1.0) fail('MP-SAB', 'server small-caliber multipliers must match the client table');
+    const realNow = Date.now;
+    let clock = 1700000000000;
+    Date.now = () => clock;
+    const engine = srv.createMultiplayerEngine();
+    try {
+      const sent = [];
+      const mkWs = () => ({ readyState: 1, send(m) { sent.push(JSON.parse(m)); }, close() {} });
+      const c = srv.createCapitalConquestState(26000, 'URBAN_CAPITAL', undefined, 42);
+      const baseR = c.bases.RED.pos;
+      const mkPeer = (id, team, over) => Object.assign({
+        id, callsign: id, team, branch: 'SURFACE', surfaceClass: 'SABOTEUR', alive: true, connected: true, ws: mkWs(),
+        pos: [0, 0, 0], vel: [0, 0, 0], spd: 0, hp: 80, hpMax: 80, score: 0, capPts: 0, baseDmg: 0, kills: 0, deaths: 0,
+      }, over || {});
+      const sabB = mkPeer('SB', 'BLUE', { pos: [baseR[0] + 800, 0, baseR[2]] });
+      const sabR = mkPeer('SR', 'RED', { pos: [baseR[0] + 20000, 0, baseR[2] + 30000] });
+      const jet = mkPeer('JR', 'RED', { branch: 'AIR', surfaceClass: null, aircraft: 'f16', pos: [baseR[0] + 800 + 9000, 300, baseR[2]] });
+      const players = new Map([['SB', sabB], ['SR', sabR], ['JR', jet]]);
+      const room = { id: 'R1', name: 'audit', status: 'PLAYING', hostId: 'JR', players, rules: Object.assign({}, srv.DEFAULT_RULES, { mode: 'CAPITAL_CONQUEST', maxPlayers: 42, timeLimitSec: 900 }), match: { elapsedSec: 0, scores: { BLUE: 0, RED: 0 }, tickets: { BLUE: 0, RED: 0 }, zones: [], conquest: c, winner: null } };
+      // 8-1) 가시성: 본진 6km 이내 상시 노출 (정차 포함)
+      let vm = srv.computeSaboteurVisibility(room, clock);
+      if (vm.get('SB').vis.JR !== 'FULL') fail('MP-SAB', 'saboteur within 6 km of the enemy base must always be exposed');
+      // 본진에서 멀리 떨어진 곳(30 km 밖)에서는 적 항공기가 10 km 안에서 2초 연속 지켜봐야 발견
+      sabB.pos = [baseR[0] + 20000, 0, baseR[2] + 15000]; sabB.vel = [0, 0, 0];
+      jet.pos = [sabB.pos[0] + 9000, 300, sabB.pos[2]];
+      clock += 1000; vm = srv.computeSaboteurVisibility(room, clock);
+      if (vm.get('SB').vis.JR !== 'HIDDEN') fail('MP-SAB', 'saboteur must stay hidden before the 2 s confirmation');
+      clock += 2100; vm = srv.computeSaboteurVisibility(room, clock);
+      if (vm.get('SB').vis.JR !== 'FULL') fail('MP-SAB', 'saboteur standing within 10 km must be revealed after 2 s');
+      // 발견 후 5초 유지, 그 뒤 거리를 벌리면 다시 은신
+      jet.pos = [sabB.pos[0] + 14000, 300, sabB.pos[2]];
+      clock += 1000; vm = srv.computeSaboteurVisibility(room, clock);
+      if (vm.get('SB').vis.JR !== 'FULL') fail('MP-SAB', 'revealed saboteur must stay exposed for the 5 s hold');
+      clock += 6000; vm = srv.computeSaboteurVisibility(room, clock);
+      if (vm.get('SB').vis.JR !== 'HIDDEN') fail('MP-SAB', 'saboteur must hide again after the hold when the enemy is beyond range');
+      // 고속 주행: 5km 이내에서만 발견 (7km는 정차 시 발견되지만 최고속에서는 은신)
+      jet.pos = [sabB.pos[0] + 7000, 300, sabB.pos[2]];
+      const vmaxMs = SL.MAX_KMH / 3.6 * SL.LAND_SPEED_SCALE;
+      sabB.vel = [vmaxMs, 0, 0];
+      for (let i = 0; i < 6; i++) { clock += 1000; vm = srv.computeSaboteurVisibility(room, clock); }
+      if (vm.get('SB').vis.JR !== 'HIDDEN') fail('MP-SAB', 'full-speed saboteur must only be detected inside 5 km (7 km must stay hidden)');
+      sabB.vel = [0, 0, 0];
+      for (let i = 0; i < 4; i++) { clock += 1000; vm = srv.computeSaboteurVisibility(room, clock); }
+      if (vm.get('SB').vis.JR !== 'FULL') fail('MP-SAB', 'standing saboteur at 7 km must be detected (10 km range)');
+      // 적 정찰기: 20km에서 즉시 노출, 같은 팀에는 STALE 위치 공유
+      const rec = mkPeer('RC', 'RED', { branch: 'AIR', surfaceClass: null, aircraft: 'sr71a', pos: [sabB.pos[0] + 16000, 5000, sabB.pos[2]] });
+      players.set('RC', rec);
+      jet.pos = [sabB.pos[0] + 60000, 300, sabB.pos[2]];
+      clock += 7000; vm = srv.computeSaboteurVisibility(room, clock);
+      if (vm.get('SB').vis.RC !== 'FULL') fail('MP-SAB', 'recon aircraft within 20 km must see the saboteur immediately');
+      if (vm.get('SB').vis.JR !== 'STALE' || !vm.get('SB').stalePos) fail('MP-SAB', 'recon sighting must share a delayed STALE position with the enemy team: ' + vm.get('SB').vis.JR);
+      // 수신자별 목록: 숨김 항목은 좌표가 없고 sabInfo는 본인에게만
+      const peersSnap = [
+        { id: 'SB', team: 'BLUE', pos: [1, 2, 3], vel: [1, 0, 0], hpMax: 80, hp: 50, sabInfo: { devLoaded: true } },
+        { id: 'JR', team: 'RED', pos: [9, 9, 9] },
+      ];
+      const fakeVis = new Map([['SB', { vis: { JR: 'HIDDEN' }, stalePos: null }]]);
+      const forJr = srv.applySaboteurVisibility(peersSnap, fakeVis, { id: 'JR', team: 'RED' });
+      if (forJr[0].pos || !forJr[0].hidden || forJr[0].hp !== 80 || forJr[0].sabInfo) fail('MP-SAB', 'hidden saboteur entry must not leak position / HP / sabInfo: ' + JSON.stringify(forJr[0]));
+      const forSelf = srv.applySaboteurVisibility(peersSnap, fakeVis, { id: 'SB', team: 'BLUE' });
+      if (!forSelf[0].pos || !forSelf[0].sabInfo) fail('MP-SAB', 'own entry must stay intact (pos + sabInfo)');
+      players.delete('RC'); players.delete('JR');
+
+      // 8-2) 설치: 거리/정차/팀당 1대/20초 채널/30초 신관/정확히 절반 피해
+      const T = engine._test;
+      const fresh = () => { clock += 1000; sent.length = 0; };
+      sabB.pos = [baseR[0] + 3000, 0, baseR[2]]; sabB.spd = 0;
+      T.handleSaboteurPlant(room, sabB, sabB.ws, 'TOGGLE');
+      if (sabB._plant || c.nukeDevices.BLUE) fail('MP-SAB', 'planting farther than 1.2 km from the enemy base must be refused');
+      sabB.pos = [baseR[0] + 800, 0, baseR[2]]; sabB.spd = 10; clock += 1000;
+      T.handleSaboteurPlant(room, sabB, sabB.ws, 'TOGGLE');
+      if (sabB._plant) fail('MP-SAB', 'planting while moving must be refused');
+      sabB.spd = 0; clock += 1000;
+      T.handleSaboteurPlant(room, sabB, sabB.ws, 'TOGGLE');
+      if (!sabB._plant || sabB._plant.kind !== 'PLANT') fail('MP-SAB', 'stationary saboteur inside 1.2 km must start planting');
+      clock += 10000; T.stepNukeDevices(room, c, 0.5);
+      if (c.nukeDevices.BLUE) fail('MP-SAB', 'device must not arm before the 20 s channel ends');
+      // 이동하면 설치 취소
+      sabB.pos = [sabB.pos[0] + 40, 0, sabB.pos[2]]; T.stepNukeDevices(room, c, 0.5);
+      if (sabB._plant || c.nukeDevices.BLUE) fail('MP-SAB', 'moving during the channel must cancel planting');
+      // 다시 설치 → 20초 후 장착, 한 번 쓰면 재적재 전까지 불가
+      clock += 1000; sabB.pos = [baseR[0] + 800, 0, baseR[2]];
+      T.handleSaboteurPlant(room, sabB, sabB.ws, 'TOGGLE');
+      clock += 20100; T.stepNukeDevices(room, c, 0.5);
+      const dev = c.nukeDevices.BLUE;
+      if (!dev || !dev.alive || dev.hpMax !== 300 || Math.abs((dev.fuseEndMs - clock) - 30000) > 200) fail('MP-SAB', 'device must arm after 20 s with HP 300 and a 30 s fuse');
+      if (!c._devCdUntil.BLUE || c._devCdUntil.BLUE - clock < 350000) fail('MP-SAB', 'team cooldown (360 s) must start when the device is armed');
+      clock += 1000;
+      T.handleSaboteurPlant(room, sabB, sabB.ws, 'TOGGLE');
+      if (sabB._plant && sabB._plant.kind === 'PLANT') fail('MP-SAB', 'one device per life / per team: second plant must be refused');
+      const ser = T.serializeConquestState(room);
+      if (!ser || !ser.nukeDevices || !ser.nukeDevices.BLUE || ser.nukeDevices.BLUE.fuseLeftSec > 30) fail('MP-SAB', 'conquest state must publish the armed device with its fuse');
+      // 신관 30초 → 기폭 = 적 본진 최대 HP의 정확히 절반
+      const hp0 = c.bases.RED.hp, max0 = c.bases.RED.hpMax;
+      clock += 20000; T.stepNukeDevices(room, c, 0.5);
+      if (c.bases.RED.hp !== hp0) fail('MP-SAB', 'device must not detonate before the fuse ends');
+      clock += 10100; T.stepNukeDevices(room, c, 0.5);
+      if (Math.abs((hp0 - c.bases.RED.hp) - max0 * 0.5) > 1e-6 || c.nukeDevices.BLUE) fail('MP-SAB', 'detonation must remove exactly 50% of max base HP: ' + (hp0 - c.bases.RED.hp) + ' of ' + max0);
+      if (!sent.some((m) => m.type === 'conquest:base_damaged' && m.isDeviceStrike && m.dmg === Math.round(max0 * 0.5))) fail('MP-SAB', 'detonation must broadcast conquest:base_damaged (isDeviceStrike)');
+
+      // 8-3) 해체: 적 폭파조가 장치 60m 안에서 10초 정차하면 제거(+300PT), 이동하면 취소
+      c.bases.RED.hp = c.bases.RED.hpMax; sabB.devUsed = false; c._devCdUntil.BLUE = 0; clock += 1000;
+      T.handleSaboteurPlant(room, sabB, sabB.ws, 'TOGGLE');
+      clock += 20100; T.stepNukeDevices(room, c, 0.5);
+      const dev2 = c.nukeDevices.BLUE;
+      if (!dev2) fail('MP-SAB', 'second device should arm after reload');
+      sabR.pos = [dev2.pos[0] + 30, 0, dev2.pos[2]]; sabR.spd = 0; sabR.vel = [0, 0, 0]; clock += 1000;
+      T.handleSaboteurPlant(room, sabR, sabR.ws, 'TOGGLE');
+      if (!sabR._plant || sabR._plant.kind !== 'DEFUSE') fail('MP-SAB', 'enemy saboteur within 60 m must start a defuse (not plant)');
+      sabR.pos = [sabR.pos[0] + 40, 0, sabR.pos[2]]; T.stepNukeDevices(room, c, 0.5);
+      if (sabR._plant || !c.nukeDevices.BLUE) fail('MP-SAB', 'moving must cancel the defuse');
+      sabR.pos = [dev2.pos[0] + 30, 0, dev2.pos[2]]; clock += 1000;
+      T.handleSaboteurPlant(room, sabR, sabR.ws, 'TOGGLE');
+      clock += 5000; T.stepNukeDevices(room, c, 0.5);
+      if (!c.nukeDevices.BLUE) fail('MP-SAB', 'defuse must not finish before 10 s');
+      clock += 5200; const sc0 = sabR.score; T.stepNukeDevices(room, c, 0.5);
+      if (c.nukeDevices.BLUE || c.bases.RED.hp !== c.bases.RED.hpMax || sabR.score - sc0 !== 300) fail('MP-SAB', 'defused device must disappear without base damage and award 300 PT');
+    } finally {
+      Date.now = realNow;
+      engine.shutdown();
+    }
+  }
+} catch (e) {
+  fail('MP-ASM', e.stack || e.message);
+}
+
+// 4g-3) 가변 전진익(morph) 리플레이 연동: 전개율(mf)을 기록하고 보간해야 한다 (체크포인트는 VM 시험이 왕복 검증)
+try {
+  const repSrc = fs.readFileSync(path.join(REPO, 'public', 'game', 'replay.js'), 'utf8');
+  if (repSrc.indexOf('mf: P.morph') < 0 || repSrc.indexOf('morph: (p0.mf') < 0) fail('MORPH', 'replay must record (mf) and interpolate (morph) the wing deploy fraction');
+} catch (e) {
+  fail('MORPH', e.stack || e.message);
+}
+
+// 4h) 구현 명세서(IMPLEMENTATION_SPEC.md) 불변식: 서버 미러 표 ↔ 클라이언트, 저장 키, 스크립트 옵션.
+//     고칠 수 없는 기존 위반은 '감소만 가능한' 부채 목록(ratchet)에 고정한다.
+try {
+  const Module3 = require('module');
+  const origLoad3 = Module3._load;
+  const srvPath3 = path.join(REPO, 'electron', 'mp-server.cjs');
+  let srv3;
+  Module3._load = function (req, ...rest) {
+    if (req === 'ws') return { WebSocketServer: class {}, WebSocket: { OPEN: 1 } };
+    return origLoad3.call(this, req, ...rest);
+  };
+  try {
+    delete require.cache[require.resolve(srvPath3)];
+    srv3 = require(srvPath3);
+  } finally {
+    Module3._load = origLoad3;
+    delete require.cache[require.resolve(srvPath3)];
+  }
+  const src3 = fs.readFileSync(srvPath3, 'utf8');
+  const ratchet3 = (label, current, allow) => {
+    const added = current.filter((k) => allow.indexOf(k) < 0);
+    const gone = allow.filter((k) => current.indexOf(k) < 0);
+    if (added.length) fail('SPEC', label + ': new violations (not in the known-debt list): ' + added.join(','));
+    if (gone.length) fail('SPEC', label + ': fixed, remove from the known-debt list in audit.cjs: ' + gone.join(','));
+  };
+  const setOf = (name) => {
+    const a = src3.indexOf('const ' + name + ' = new Set([');
+    if (a < 0) return null;
+    const b = src3.indexOf('])', a);
+    return src3.slice(src3.indexOf('[', a) + 1, b).split(',').map((x) => x.replace(/['\s]/g, '')).filter(Boolean);
+  };
+  const cl = JSON.parse(vm.runInContext('JSON.stringify(Object.keys(AIRCRAFT).map(function (k) { var a = AIRCRAFT[k]; return { k: k, hp: a.hp, heli: !!a.isHeli, jam: !!a.hasJammer, recon: !!a.isRecon, role: getAircraftRoleClass(a).id }; }))', ctx));
+  // (1) 서버 AIRCRAFT_GEN_MAP이 전 기체를 덮는다 (미등록이면 조용히 4.0) / 역할 분류가 클라이언트와 같다 / 헬기·정찰기·재머 집합이 같다
+  const genMiss = cl.filter((a) => !Object.prototype.hasOwnProperty.call(srv3.AIRCRAFT_GEN_MAP, a.k)).map((a) => a.k);
+  if (genMiss.length) fail('SPEC', 'server AIRCRAFT_GEN_MAP missing aircraft (silently 4.0): ' + genMiss.join(','));
+  const roleMis = cl.filter((a) => srv3.resolveAircraftRole(a.k) !== a.role).map((a) => a.k + ' client=' + a.role + ' server=' + srv3.resolveAircraftRole(a.k));
+  if (roleMis.length) fail('SPEC', 'server AIRCRAFT_ROLE_MAP differs from the client role class: ' + roleMis.join(' | '));
+  const heliCl = cl.filter((a) => a.heli).map((a) => a.k);
+  const heliSrv = Array.from(srv3.HELI_AIRCRAFT);
+  if (heliCl.some((k) => heliSrv.indexOf(k) < 0) || heliSrv.some((k) => heliCl.indexOf(k) < 0)) fail('SPEC', 'server HELI_AIRCRAFT must equal the client helicopter list');
+  const ewSrv = setOf('EW_JAM_AIRCRAFT') || [];
+  const reconSrv = setOf('RECON_AIRCRAFT') || [];
+  const jamMiss = cl.filter((a) => a.jam && ewSrv.indexOf(a.k) < 0).map((a) => a.k);
+  if (jamMiss.length) fail('SPEC', 'server EW_JAM_AIRCRAFT missing client hasJammer aircraft: ' + jamMiss.join(','));
+  const reconDiff = cl.filter((a) => a.recon !== (reconSrv.indexOf(a.k) >= 0)).map((a) => a.k);
+  if (reconDiff.length) fail('SPEC', 'server RECON_AIRCRAFT must equal the client isRecon list: ' + reconDiff.join(','));
+  // (2) 서버 HP 상한: 역할명이 상한 표에 있어야 하고, 클라이언트 HP가 서버에서 잘리는 기체는 부채 목록으로 고정
+  const capStart = src3.indexOf('const SERVER_ROLE_HP_CAP = {');
+  const capBlock = src3.slice(capStart, src3.indexOf('};', capStart));
+  const capKeys = Array.from(capBlock.matchAll(/([A-Z_]+):\s*\d+/g)).map((m) => m[1]);
+  const roleVals = Array.from(new Set(Object.values(srv3.AIRCRAFT_ROLE_MAP)));
+  const roleNoCap = roleVals.filter((r) => capKeys.indexOf(r) < 0);
+  if (roleNoCap.length) fail('SPEC', 'SERVER_ROLE_HP_CAP is missing role names used by AIRCRAFT_ROLE_MAP (they silently get cap 195): ' + roleNoCap.join(','));
+  ratchet3('server HP cap clamps the client hp', cl.filter((a) => srv3.resolveServerHpMax(a.k, 'AIR', null, false, a.hp) < a.hp - 0.5).map((a) => a.k),
+    ['ac130', 'b1b', 'tu160m2', 'f47', 'pakdp', 'gcap', 'faxx', 'j36', 'fcas', 'kfxx', 'f3_jp', 'bm335', 'ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20']);
+  // (3) 저장 키: resetAllSaveData가 지우는 키는 어딘가에서 실제로 쓰이는 키여야 한다 (죽은 키 금지)
+  const gameDir = path.join(REPO, 'public', 'game');
+  const jsFiles = [];
+  (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.js')) jsFiles.push(p); } })(gameDir);
+  const allSrc = jsFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  const profSrc = fs.readFileSync(path.join(gameDir, 'data', 'profiles.js'), 'utf8');
+  const rs = profSrc.indexOf('function resetAllSaveData()');
+  const resetBlock = profSrc.slice(rs, profSrc.indexOf('\n}\n', rs));
+  const removeKeys = Array.from(resetBlock.matchAll(/removeItem\('([^']+)'\)/g)).map((m) => m[1]);
+  const deadKeys = removeKeys.filter((k) => allSrc.split("'" + k + "'").length - 1 <= resetBlock.split("'" + k + "'").length - 1);
+  if (deadKeys.length) fail('SPEC', 'resetAllSaveData removes storage keys that are never used elsewhere (dead key, the real key is not reset): ' + deadKeys.join(','));
+  // (4) 스크립트: newWorld의 프리셋 옵션은 loadout이다 (loadoutIdx는 조용히 무시된다)
+  const badOpt = new RegExp('newWorld\\(\\{[^}]*loadout' + 'Idx');
+  for (const sf of ['audit.cjs', 'flight_bench.cjs', 'audit_mp.cjs']) {
+    const p = path.join(REPO, 'scripts', sf);
+    if (fs.existsSync(p) && badOpt.test(fs.readFileSync(p, 'utf8'))) fail('SPEC', 'scripts/' + sf + ' passes the ignored newWorld option loadout' + 'Idx (use loadout)');
+  }
+} catch (e) {
+  fail('SPEC', e.stack || e.message);
 }
 
 // ---------------------------------------------------------------------------

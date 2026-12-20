@@ -5,7 +5,9 @@
 (function (global) {
   'use strict';
 
-  const SURFACE_CLASS_ORDER = ['MBT', 'IFV', 'APC', 'SPAAG', 'MLRS'];
+  const SURFACE_CLASS_ORDER = ['MBT', 'IFV', 'APC', 'SPAAG', 'MLRS', 'SABOTEUR'];
+  // 육상 지상 유닛 최고속·가속 배율 (공용 정의 data/saboteur.js, 선회율은 그대로). 서버 속도 상한은 이 배율을 전제로 설정됨
+  const LAND_SPEED_SCALE = (typeof SABOTEUR_LIB !== 'undefined' && SABOTEUR_LIB.LAND_SPEED_SCALE) ? SABOTEUR_LIB.LAND_SPEED_SCALE : 2.75;
 
   // ---------------------------------------------------------------------------
   // 해군 부무장 (부포 + 대함 미사일) — 조절 상수는 이 블록에 모여 있음
@@ -339,11 +341,15 @@
             { id: 'HE',   label: '고폭탄 (HE · 광역 제압)',     dmg: 92,  splashR: 52, speed: 340, guided: false, armorPen: 0.70 },
             { id: 'HEAT', label: '대전차고폭탄 (HEAT · 중장갑)', dmg: 155, splashR: 22, speed: 380, guided: false, armorPen: 1.55 },
             { id: 'PGM',  label: '정밀유도탄 (PGM · 락온/맵유도)', dmg: 138, splashR: 28, speed: 430, guided: true,  armorPen: 1.35 },
+            // 전술탄도탄: 6연장 포드 1개 자리를 미사일 1발이 차지하는 실기 운용(M142/M270의 ATACMS 포드)을 따라 12발 중 6발분 소모.
+            // 고각 로프트 후 급강하, 락온 또는 맵 좌표 필수. 본진 HP 피해 불가(MP_GROUND_FORCES_SPEC: MLRS 본진 피해 불가 원칙)
+            { id: 'ATACMS', label: 'ATACMS급 전술탄도탄 (6발분 소모 · 락온/맵유도)', dmg: 520, splashR: 70, speed: 950, guided: true, armorPen: 1.8,
+              podCost: 6, loft: true, burnT: 6.0, thrust: 140, life: 60, caliberMm: 610, noBaseDmg: true },
           ],
         },
         coax: { name: '7.62mm 차체기관총', dmg: 6, muzzle: 840, rof: 0.10, ammoMax: 600 },
         radarRangeM: 8500,
-        desc: '최고 90km/h · 주포 없음 · 12발 로켓 발사대(HE/HEAT/정밀유도 선택) + 차체기관총 · 매우 얇은 장갑',
+        desc: '최고 90km/h · 주포 없음 · 12발 로켓 발사대(HE/HEAT/정밀유도/전술탄도탄 6발분 선택) + 차체기관총 · 매우 얇은 장갑',
       },
       naval: {
         roleLabel: '유도탄고속함',
@@ -378,6 +384,31 @@
       },
     },
   };
+  // 경장갑 폭파조 (육상 전용, 팀당 1대): 후방 침투·사보타주 + 핵 장치. 해상 맵에는 대응물이 없어 유도탄고속함으로 전환됨
+  SURFACE_CLASSES.SABOTEUR = {
+    id: 'SABOTEUR',
+    cost: 3.0,
+    land: {
+      roleLabel: '경장갑 폭파조',
+      shortLabel: 'SABOT',
+      maxKmh: 105,
+      accel: 15.0,
+      turnRateDegS: 62,
+      wheeled: true,
+      hp: 80,
+      armorLabel: '극히 얇음 (경장갑 · 기관총에 치명적)',
+      smallCalMul: 1.5,
+      splashMul: 1.4,
+      captureMul: 0.5,
+      noMainGun: true,
+      isSaboteur: true,
+      collisionDamage: true,
+      coax: { name: '7.62mm 개인화기', dmg: 6, muzzle: 840, rof: 0.12, ammoMax: 400 },
+      radarRangeM: 4000,
+      desc: '최고 105km/h(×2.75) · 주포 없음 · 은신 침투 · 적 본진 1.2km 이내에서 핵 장치 설치(신관 30초, 기폭 시 본진 최대 HP 50%) · 건물·급경사 충돌 시 피해',
+    },
+    naval: Object.assign({}, SURFACE_CLASSES.MLRS.naval, { roleLabel: '유도탄고속함 (폭파조 대체 배치)' }),
+  };
 
   // AWACS 기종별 3진영 실기 명칭·도장 매핑
   const SURFACE_FACTION_ROSTER = {
@@ -391,6 +422,7 @@
         APC:   { code: 'STRYKER', name: 'M1126 스트라이커' },
         SPAAG: { code: 'OTOMAT',  name: 'OTOMATIC 76mm 자주대공포' },
         MLRS:  { code: 'HIMARS',  name: 'M142 하이마스 MLRS' },
+        SABOTEUR: { code: 'JACKAL',  name: '재칼 3 고기동 경장갑 정찰차' },
       },
       naval: {
         MBT:   { code: 'IOWA',    name: 'BB-61 아이오와급 전함' },
@@ -398,6 +430,7 @@
         APC:   { code: 'BURKE',   name: '알레이버크급 구축함' },
         SPAAG: { code: 'NANSEN',  name: '프리드쇼프 난센급 호위함' },
         MLRS:  { code: 'PKX-A',   name: '윤영하급 유도탄고속함' },
+        SABOTEUR: { code: 'PKX-A',   name: '윤영하급 유도탄고속함' },
       },
     },
     a100: {
@@ -410,6 +443,7 @@
         APC:   { code: 'BTR-82A', name: 'BTR-82A 차륜장갑차' },
         SPAAG: { code: '2S38-76', name: '2S38-76 데리바치야 대공포' },
         MLRS:  { code: 'TORNADO', name: '9A54 토르나도-S MLRS' },
+        SABOTEUR: { code: 'TIGR-M',  name: 'GAZ-233014 티그르-M 경장갑차' },
       },
       naval: {
         MBT:   { code: 'SOVSOYUZ', name: '프로젝트 23 소비예츠키 소유즈급 전함' },
@@ -417,6 +451,7 @@
         APC:   { code: 'UDALOY',  name: '우달로이급 구축함' },
         SPAAG: { code: 'KARA',    name: '카라급 대형 방공함' },
         MLRS:  { code: 'BUYAN-M', name: '부얀-M급 유도탄고속함' },
+        SABOTEUR: { code: 'BUYAN-M', name: '부얀-M급 유도탄고속함' },
       },
     },
     kj2000: {
@@ -429,6 +464,7 @@
         APC:   { code: 'ZBL-08',  name: 'ZBL-08 차륜장갑차' },
         SPAAG: { code: 'PGZ-76',  name: 'PGZ-76 자주대공포' },
         MLRS:  { code: 'PHL-16',  name: 'PHL-16 다연장로켓' },
+        SABOTEUR: { code: 'CS/VP3',  name: 'CS/VP3 경장갑 전술차' },
       },
       naval: {
         MBT:   { code: 'HOOD',    name: '어드미럴급 순양전함 후드 (도입 가정)' },
@@ -436,6 +472,7 @@
         APC:   { code: 'T052D',   name: '052D형 구축함' },
         SPAAG: { code: 'T054A',   name: '054A형 호위함' },
         MLRS:  { code: 'TYPE022', name: '022형 허우베이 고속함' },
+        SABOTEUR: { code: 'TYPE022', name: '022형 허우베이 고속함' },
       },
     },
   };
@@ -477,6 +514,10 @@
     },
   };
 
+  // 폭파조는 해상 맵에서 유도탄고속함(MLRS 해상형)으로 전환되므로 같은 부무장을 쓴다
+  for (const awKey of Object.keys(NAVAL_ARMS)) NAVAL_ARMS[awKey].SABOTEUR = NAVAL_ARMS[awKey].MLRS;
+  NAVAL_SECONDARY_MOUNTS.SABOTEUR = NAVAL_SECONDARY_MOUNTS.MLRS;
+
   // 진영별 함선 성향 (기지 대공 MP_BASE_AA_SPECS처럼 우열이 아닌 장단점으로 분화)
   //  - 서방: 균형형 / 러시아: 고화력·고체력·저기동(리드샷에 취약) / 중국: 포화·저체력·고기동(일격이탈)
   //  - hpMul·speedMul·turnMul·accelMul은 함급 기본값에 곱함, mainDmgMul은 주포·함포 모드 피해에 곱함
@@ -497,7 +538,7 @@
     const unitMeta = (isNaval ? fac.naval : fac.land)[ck];
     const tr = isNaval ? (NAVAL_FACTION_TRAITS[aw] || NAVAL_FACTION_TRAITS.e737) : null;
     const maxKtScaled = isNaval ? Math.round(domain.maxKt * tr.speedMul * 10) / 10 : 0;
-    const maxSpdMs = isNaval ? (maxKtScaled * 0.514444) : (domain.maxKmh / 3.6);
+    const maxSpdMs = isNaval ? (maxKtScaled * 0.514444) : (domain.maxKmh / 3.6 * LAND_SPEED_SCALE);
     const spec = {
       classKey: ck,
       awacsType: aw,
@@ -510,6 +551,21 @@
       maxSpdMs,
       ...domain,
     };
+    if (!isNaval) {
+      // 육상 최고속·가속 ×LAND_SPEED_SCALE (HUD·UI 표기용 maxKmh도 배율 반영, 선회율은 그대로)
+      spec.maxKmh = Math.round(domain.maxKmh * LAND_SPEED_SCALE);
+      spec.accel = Math.round(domain.accel * LAND_SPEED_SCALE * 100) / 100;
+      spec.speedScale = LAND_SPEED_SCALE;
+    }
+    // 육상 MLRS 전술탄도탄 진영별 명칭 (서방 M142 하이마스 = MGM-140 ATACMS 실탑재, 나머지 진영은 동급 전술탄도탄 표기)
+    if (!isNaval && ck === 'MLRS' && domain.rocketLauncher && Array.isArray(domain.rocketLauncher.ammoTypes)) {
+      const atacmsLabel = aw === 'e737'
+        ? 'MGM-140 ATACMS 전술탄도탄 (6발분 소모 · 락온/맵유도)'
+        : 'ATACMS급 전술탄도탄 (6발분 소모 · 락온/맵유도)';
+      spec.rocketLauncher = Object.assign({}, domain.rocketLauncher, {
+        ammoTypes: domain.rocketLauncher.ammoTypes.map((a) => (a.id === 'ATACMS' ? Object.assign({}, a, { label: atacmsLabel }) : a)),
+      });
+    }
     if (isNaval) {
       const arms = (NAVAL_ARMS[aw] && NAVAL_ARMS[aw][ck]) || {};
       // 진영 성향: 체력·최고속·선회·가속
@@ -645,6 +701,19 @@
         _addBox(turret, -0.55, 0.55, 1.45, 2.25, 1.35, 2.15, 'radome', 'radome', 0.96);
         barrelPivot = [0, 1.0, 1.95];
         _addBox(barrel, -0.20, 0.20, -0.20, 0.20, 0.0, 7.2, 'nozzle', 'nozzle', 0.94);
+      } else if (classKey === 'SABOTEUR') {
+        // 폭파조: 낮고 넓은 4륜 경장갑 정찰차 + 롤바 + 후방 장비함(핵 장치 케이스) + 상부 경기관총
+        _addBox(hull, -1.65, 1.65, 0.55, 1.55, -3.4, 3.1, 'body', 'body', 0.94);
+        _addBox(hull, -1.3, 1.3, 1.55, 2.05, -1.0, 1.6, 'canopy', 'canopy', 0.96);
+        _addBox(hull, -1.2, 1.2, 1.55, 2.0, -3.3, -1.5, 'bodyDark', 'accent', 0.90);
+        for (const wz of [-2.4, 2.1]) {
+          _addBox(hull, -2.0, -1.5, 0.0, 1.05, wz - 0.55, wz + 0.55, 'intake', 'intake', 0.65);
+          _addBox(hull,  1.5,  2.0, 0.0, 1.05, wz - 0.55, wz + 0.55, 'intake', 'intake', 0.65);
+        }
+        turretPivot = [0, 2.05, 0.6];
+        _addBox(turret, -0.35, 0.35, 0.0, 0.45, -0.4, 0.4, 'bodyDark', 'bodyDark', 0.90);
+        barrelPivot = [0, 0.25, 0.35];
+        _addBox(barrel, -0.05, 0.05, -0.05, 0.05, 0.0, 1.6, 'nozzle', 'nozzle', 0.90);
       } else {
         // MLRS (미사일차량): 6x6 고속 트럭 차체 + 후방 12연장 로켓 발사 포드 (주포 없음)
         _addBox(hull, -2.0, 2.0, 0.75, 2.65, 1.2, 4.6, 'body', 'body', 0.94);
@@ -921,7 +990,7 @@
     if (Math.abs(driveIn) > 0.05) {
       P.surfSpd = clamp(P.surfSpd + driveIn * spec.accel * dt, -revMax, maxSpd);
     } else {
-      const drag = isNaval ? 1.8 : 7.5;
+      const drag = isNaval ? 1.8 : 7.5 * LAND_SPEED_SCALE;
       if (Math.abs(P.surfSpd) <= drag * dt) P.surfSpd = 0;
       else P.surfSpd -= Math.sign(P.surfSpd) * drag * dt;
     }
@@ -970,11 +1039,12 @@
       const pitchSlope = clamp(Math.atan2(hF - hC, 4), -0.45, 0.45);
       const rollSlope = clamp(Math.atan2(hR - hC, 4), -0.38, 0.38);
       // 급경사 감속
-      if (pitchSlope > 0.14 && P.surfSpd > 0) P.surfSpd = Math.max(0, P.surfSpd - pitchSlope * 14 * dt);
+      if (pitchSlope > 0.14 && P.surfSpd > 0) P.surfSpd = Math.max(0, P.surfSpd - pitchSlope * 14 * LAND_SPEED_SCALE * dt);
       P.pos[0] = cx;
       P.pos[1] = hC + 0.35;
       P.pos[2] = cz;
       P.vel = [fx * P.surfSpd, (hF - hC) * 0.25 * (P.surfSpd / 4), fz * P.surfSpd];
+      if (spec.collisionDamage) stepSaboteurHazards(W, P, spec, dt, hC, pitchSlope);
       const cp = Math.cos(pitchSlope), sp = Math.sin(pitchSlope);
       P.f = V.norm([fx * cp, sp, fz * cp]);
       const rawR = V.norm([fz, Math.sin(rollSlope), -fx]);
@@ -1045,36 +1115,58 @@
       }
       const ammoList = spec.rocketLauncher.ammoTypes;
       const ammo = ammoList[clamp(P.surfAmmoIdx || 0, 0, ammoList.length - 1)];
+      const podCost = Math.max(1, ammo.podCost || 1);
+      const isPlayerShooter = P === W.player;
+      // 전술탄도탄(ATACMS): 포드 1개(6발분) 잔탄이 있어야 하며, 락온 또는 맵 좌표 없이 발사하지 않음
+      if ((P.surfRockets || 0) < podCost) {
+        if (isPlayerShooter && typeof call === 'function' && (W._surfPodWarnT == null || W.t - W._surfPodWarnT > 1.5)) {
+          W._surfPodWarnT = W.t;
+          call(W, `${ammo.label}: 잔탄 ${P.surfRockets}/${podCost}발분 부족 — 다른 탄종 사용 또는 재장전 후 발사`, '#ffd24a');
+        }
+        return false;
+      }
       const muz = _getSurfaceTurretMuzzle(P);
       const tgt = ammo.guided ? (P.surfLockTgt && P.surfLockTgt.alive ? P.surfLockTgt : null) : null;
       const tgtPos = ammo.guided ? (tgt ? tgt.pos.slice() : (P.surfPgmPos ? P.surfPgmPos.slice() : null)) : null;
+      if (podCost > 1 && !tgt && !tgtPos) {
+        if (isPlayerShooter && typeof call === 'function' && (W._surfPodWarnT == null || W.t - W._surfPodWarnT > 1.5)) {
+          W._surfPodWarnT = W.t;
+          call(W, `${ammo.label}: [R] 표적 락온 또는 [M] 맵 좌표 지정 후 발사`, '#55f5ff');
+        }
+        return false;
+      }
 
       W.surfaceProjectiles.push({
         id: 'SR_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         kind: 'rocket',
         ammoId: ammo.id,
-        caliberMm: spec.isNaval ? 180 : 122,
+        caliberMm: ammo.caliberMm || (spec.isNaval ? 180 : 122),
         owner: P,
         side: P.side != null ? P.side : 0,
         team: P.team || null,
         pos: muz.pos.slice(),
         vel: [muz.dir[0] * (ammo.speed * 0.68), Math.max(25, muz.dir[1] * (ammo.speed * 0.68) + 38), muz.dir[2] * (ammo.speed * 0.68)],
         speedMax: ammo.speed,
-        burnT: ammo.guided ? 4.5 : 1.4,
-        thrustAccel: ammo.guided ? 150 : 210,
+        burnT: ammo.burnT != null ? ammo.burnT : (ammo.guided ? 4.5 : 1.4),
+        thrustAccel: ammo.thrust != null ? ammo.thrust : (ammo.guided ? 150 : 210),
         dmg: ammo.dmg,
         splashR: ammo.splashR,
         armorPen: ammo.armorPen || 1.0,
         guided: !!ammo.guided,
+        loft: !!ammo.loft,
+        noBaseDmg: !!ammo.noBaseDmg,
         tgt,
         tgtPos,
         t: 0,
-        life: ammo.guided ? 28 : 18,
+        life: ammo.life != null ? ammo.life : (ammo.guided ? 28 : 18),
         alive: true,
         trail: [],
       });
-      P.surfRockets = Math.max(0, (P.surfRockets || 0) - 1);
-      P.surfGunCd = spec.rocketLauncher.fireInterval;
+      P.surfRockets = Math.max(0, (P.surfRockets || 0) - podCost);
+      P.surfGunCd = spec.rocketLauncher.fireInterval * (podCost > 1 ? 3 : 1);
+      if (podCost > 1 && isPlayerShooter && typeof call === 'function') {
+        call(W, `🚀 ${ammo.label.split(' (')[0]} 발사! (잔탄 ${P.surfRockets}/${spec.rocketLauncher.maxRockets})`, '#ffea55');
+      }
       if (P.surfRockets === 0) {
         P.surfRocketReloadT = spec.rocketLauncher.podReloadSec;
         if (typeof call === 'function') call(W, `12발 전탄 발사 완료 — 재장전 시작 (${spec.rocketLauncher.podReloadSec}s)`, '#ffd24a');
@@ -1577,6 +1669,11 @@
           if (pr.topAttack && pr.t < 2.2) {
             aimPos = [aimPos[0], aimPos[1] + 150, aimPos[2]];
           }
+          // 전술탄도탄(ATACMS): 남은 수평거리에 비례한 고각 조준점으로 로프트 → 1.8km 이내에서 표적으로 급강하
+          if (pr.loft) {
+            const hdL = Math.hypot(aimPos[0] - pr.pos[0], aimPos[2] - pr.pos[2]);
+            if (hdL > 1800) aimPos = [aimPos[0], aimPos[1] + Math.min(hdL * 0.35, 9000), aimPos[2]];
+          }
           const toT = V.sub(aimPos, pr.pos);
           const dist = V.len(toT);
           if (dist > 1) {
@@ -1633,6 +1730,7 @@
         for (const e of arr) {
           if (!e || !e.alive || !e.pos || e === pr.owner) continue;
           if ((e.side != null ? e.side : 1) === pr.side) continue;
+          if (pr.noBaseDmg && e.mpBaseTeam) continue;
           const d = V.dist(pr.pos, e.pos);
           const effR = Math.max(hitR, pr.proxR || 0);
           if (d <= effR) {
@@ -1659,6 +1757,7 @@
         if (W && W.fx) W.fx.push({ type: 'boom', pos: pr.pos.slice(), t: 0, big: (pr.splashR || 10) >= 24 });
         const applyDmg = (e, dmgAmt) => {
           if (!e || !e.alive) return;
+          if (pr.noBaseDmg && e.mpBaseTeam) return; // 전술탄도탄은 본진(HQ/항모) HP 피해 불가
           if (e.isSurface && e.surfaceSpec) {
             const pen = pr.armorPen || 1.0;
             const mul = (pr.caliberMm && pr.caliberMm < 30) ? (e.surfaceSpec.smallCalMul || 0.5) : 1.0;
@@ -1737,7 +1836,13 @@
 
       // 1) 목표 지점 결정: 지상전은 중앙 레이더 사이트 / 콘보이 이벤트, 항모전은 중앙 해역 / 적 함선
       let goal = [0, 0, u.side === 0 ? 1400 : -1400];
-      if (cq && !u.isNaval && cq.dynamicEvent && cq.dynamicEvent.active && cq.dynamicEvent.pos && spec.classKey !== 'SPAAG') {
+      const jtacEnemyBase = (cq && cq.bases && (u.team === 'BLUE' || u.team === 'RED')) ? cq.bases[u.team === 'BLUE' ? 'RED' : 'BLUE'] : null;
+      if (cq && !u.isNaval && spec.classKey === 'IFV' && cq.radarSite && cq.radarSite.owner === u.team && jtacEnemyBase && Array.isArray(jtacEnemyBase.pos)) {
+        // 봇 JTAC(IFV): 아군이 레이더를 점령하면 적 본진 18.5km 지점(JTAC 지정 구역 20km 안)까지 전진해 정차 → 서버가 정차 8초 후 무작위 루트 지정
+        const eb = jtacEnemyBase.pos;
+        const outward = u.team === 'BLUE' ? 1 : -1;
+        goal = [eb[0] + (((u.slotIdx || 0) % 3) - 1) * 1800, 0, eb[2] + outward * 18500];
+      } else if (cq && !u.isNaval && cq.dynamicEvent && cq.dynamicEvent.active && cq.dynamicEvent.pos && spec.classKey !== 'SPAAG') {
         goal = cq.dynamicEvent.pos;
       } else if (cq && !u.isNaval && cq.radarSite && cq.radarSite.groundPos) {
         const rs = cq.radarSite.groundPos;
@@ -1757,7 +1862,8 @@
       while (dH < -Math.PI) dH += Math.PI * 2;
       u.heading = (u.heading || 0) + clamp(dH, -spec.turnRateDegS * D2R * dt, spec.turnRateDegS * D2R * dt);
 
-      const wantSpd = distGoal > 350 ? spec.maxSpdMs * 0.85 : (u.isNaval ? spec.maxSpdMs * 0.35 : 0);
+      // 해상 순양함(IFV 클래스, JTAC)은 중앙 해역 목표점에서 정차해 정차 유지 조건을 만족시킴
+      const wantSpd = distGoal > 350 ? spec.maxSpdMs * 0.85 : ((u.isNaval && spec.classKey !== 'IFV') ? spec.maxSpdMs * 0.35 : 0);
       u.surfSpd = (u.surfSpd || 0) + clamp(wantSpd - (u.surfSpd || 0), -spec.accel * dt, spec.accel * dt);
       u.pos[0] += Math.sin(u.heading) * u.surfSpd * dt;
       u.pos[2] += Math.cos(u.heading) * u.surfSpd * dt;
@@ -1825,6 +1931,11 @@
       if (u.surfGunCd <= 0 && bestD < mainEngageRangeM) {
           if (spec.noMainGun && spec.rocketLauncher) {
             u.surfAmmoIdx = bestTgt.isSurface ? 1 : 2;
+            // 만탄(12발) 상태의 육상 MLRS는 비지상유닛 고정 표적(방공망·시설 등, 본진 제외)에 전술탄도탄 1발(6발분) 우선 사용
+            const atIdx = spec.rocketLauncher.ammoTypes.findIndex((a) => a.id === 'ATACMS');
+            if (atIdx >= 0 && !bestTgt.isSurface && !bestTgt.mpBaseTeam && !isAirTgt && (u.surfRockets || 0) >= (spec.rocketLauncher.maxRockets || 12)) {
+              u.surfAmmoIdx = atIdx;
+            }
           } else if (spec.hasAirLead) {
             u.surfAmmoIdx = isAirTgt ? 0 : 1;
           }
@@ -2110,14 +2221,22 @@
       const curAmmo = rl.ammoTypes[clamp(P.surfAmmoIdx || 0, 0, rl.ammoTypes.length - 1)];
       txtFit(ctx, `${rl.name}`, wx + 12, wy + 18, ww - 84, '#ffd24a', 'left', 11, 8.5);
       txtFit(ctx, P.surfRocketReloadT > 0 ? `RLD ${P.surfRocketReloadT.toFixed(1)}s` : `${P.surfRockets}/${rl.maxRockets}`, wx + ww - 10, wy + 18, 70, P.surfRockets > 0 ? '#7dff8a' : '#ff7a3c', 'right', 11, 8.5);
+      const rowGap = rl.ammoTypes.length >= 4 ? 14 : 18;
       rl.ammoTypes.forEach((am, idx) => {
         const sel = idx === (P.surfAmmoIdx || 0);
-        txtFit(ctx, `[${idx + 1}] ${am.label}`, wx + 12, wy + 40 + idx * 18, ww - 24, sel ? '#ffea55' : '#89a89a', 'left', 9.8, 7.8);
+        const short = am.podCost > 1 && (P.surfRockets || 0) < am.podCost;
+        const col = sel ? (short ? '#ff9a5c' : '#ffea55') : (short ? '#6f7f78' : '#89a89a');
+        txtFit(ctx, `[${idx + 1}] ${am.label}`, wx + 12, wy + (rowGap === 14 ? 38 : 40) + idx * rowGap, ww - 24, col, 'left', rowGap === 14 ? 9.4 : 9.8, 7.6);
       });
       txtFit(ctx, spec.secondary ? `[Space] ${spec.secondary.name}: ${P.surfSecAmmo}발` : `[Space] ${spec.coax.name}: ${P.surfCoaxAmmo}발`, wx + 12, wy + 102, ww - 24, '#cfe8d8', 'left', 9.5, 7.8);
-      if (curAmmo && curAmmo.guided) {
-        txtFit(ctx, P.surfPgmPos ? '🎯 PGM 맵 좌표 지정됨 [M]' : 'ℹ [R] 락온 또는 [M] 맵 클릭으로 정밀유도 지정', wx + 12, wy + 122, ww - 24, '#55f5ff', 'left', 8.8, 7.2);
+      if (curAmmo && curAmmo.podCost > 1 && (P.surfRockets || 0) < curAmmo.podCost) {
+        txtFit(ctx, `⚠ 잔탄 ${P.surfRockets}/${curAmmo.podCost}발분 부족 — 재장전 후 발사 가능`, wx + 12, wy + 122, ww - 24, '#ff9a5c', 'left', 8.8, 7.2);
+      } else if (curAmmo && curAmmo.guided) {
+        const tName = curAmmo.podCost > 1 ? '전술탄도탄' : 'PGM';
+        txtFit(ctx, P.surfPgmPos ? `🎯 ${tName} 맵 좌표 지정됨 [M]` : `ℹ [R] 락온 또는 [M] 맵 클릭으로 ${tName} 유도 지정`, wx + 12, wy + 122, ww - 24, '#55f5ff', 'left', 8.8, 7.2);
       }
+    } else if (spec.isSaboteur) {
+      drawSaboteurPanel(ctx, W, P, spec, wx, wy, ww);
     } else {
       const gun = spec.mainGun;
       const readyStr = P.surfMagReloadT > 0
@@ -2155,7 +2274,237 @@
       }
     }
 
+    drawJtacPanel(ctx, W, P, spec);
     ctx.restore();
+  }
+
+  // 공방전 JTAC(IFV / 해상 순양함) ASM 루트 지정 패널 — 키: [J] 열기 · [Q]/[E] IP · [Z]/[X] 루트 · [Enter] 지정 · [Esc] 닫기 (main.js)
+  function drawJtacPanel(ctx, W, P, spec) {
+    if (!W || !W.isMultiplayer || W.mpMode !== 'CAPITAL_CONQUEST' || !P || spec.classKey !== 'IFV') return;
+    const lib = typeof ASM_ROUTES_LIB !== 'undefined' ? ASM_ROUTES_LIB : null;
+    const cq = W.mpMatch && W.mpMatch.conquest;
+    if (!lib || !cq || !cq.bases) return;
+    const myTeam = W.mpTeam || 'BLUE';
+    const enemyTeam = myTeam === 'BLUE' ? 'RED' : 'BLUE';
+    const eb = cq.bases[enemyTeam];
+    const ui = W.mpJtacUi || (W.mpJtacUi = { open: false, ipIdx: 2, routeId: 3, pending: false, lastResult: null });
+    const zone = lib.jtacZoneCheck(!!cq.isNaval, P.pos, eb && eb.pos);
+    // 로컬 정차 유지 표시 (판정은 서버가 별도로 수행)
+    const still = Math.abs(P.surfSpd || 0) <= lib.JTAC.stillSpdMs;
+    const hurtNow = W._jtacHpSeen != null && (P.hp || 0) < W._jtacHpSeen - 0.5;
+    W._jtacHpSeen = P.hp || 0;
+    if (!still || hurtNow || W._jtacStillSince == null) W._jtacStillSince = still && !hurtNow ? W.t : null;
+    const held = W._jtacStillSince != null ? Math.max(0, W.t - W._jtacStillSince) : 0;
+    const plan = (W.mpAsmPlan && W.mpAsmPlan.team === myTeam) ? W.mpAsmPlan : null;
+    const foePlan = cq.asmPlans && cq.asmPlans[enemyTeam];
+    const pw = 340, px = VW - pw - 20, py = Math.max(96, VH * 0.14);
+    const ph = ui.open ? 236 : 70;
+    if (typeof drawChamferBox === 'function') {
+      drawChamferBox(ctx, px, py, pw, ph, 'rgba(4, 14, 22, 0.88)', ui.open ? '#55d8ff' : 'rgba(85, 216, 255, 0.55)', 7, 1.5);
+    }
+    const lim = (zone.limitM / 1000).toFixed(0);
+    const cur = Number.isFinite(zone.distM) ? (zone.distM / 1000).toFixed(1) : '?';
+    const zoneTxt = cq.isNaval ? `중앙 해역 ${cur}/${lim}km` : `적 본진 ${cur}/${lim}km`;
+    txtFit(ctx, `📡 JTAC ASM 루트 지정 [J]`, px + 12, py + 18, pw - 130, '#55d8ff', 'left', 11, 8.5);
+    txtFit(ctx, `${zone.ok ? '✔' : '✖'} ${zoneTxt}`, px + pw - 10, py + 18, 124, zone.ok ? '#7dff8a' : '#ff8a66', 'right', 9.8, 7.8);
+    const planTxt = plan
+      ? `아군 플랜: ${lib.ipLabel(plan.ipIdx)} · ${plan.routeName} · ${plan.state === 'DRAINING' ? '소진 중' : '유효'}${plan.insideCount ? ` · 돌파 ${plan.insideCount}기` : ''} (${plan.byCallsign})`
+      : '아군 플랜 없음 — 지정 구역에서 정차 후 지정';
+    txtFit(ctx, planTxt, px + 12, py + 38, pw - 24, plan ? '#bfefff' : '#ffd24a', 'left', 9.4, 7.4);
+    const foeTxt = foePlan ? `⚠ 적 JTAC 지정: ${lib.ipLabel(foePlan.ipIdx)} 방향 (${foePlan.state === 'DRAINING' ? '소진 중' : '유효'})` : '적 JTAC 플랜 없음';
+    txtFit(ctx, foeTxt, px + 12, py + 56, pw - 24, foePlan ? '#ff9a8a' : '#7f9a90', 'left', 9.2, 7.4);
+    if (!ui.open) return;
+    const rt = lib.getRoute(ui.routeId) || lib.ROUTES[0];
+    const n = rt.gates.length;
+    const mulLo = lib.routeMul(rt.id, 1, false), mulHi = lib.routeMul(rt.id, n, false);
+    txtFit(ctx, `◀ [Q]  ${lib.ipLabel(ui.ipIdx)}  [E] ▶`, px + 12, py + 82, pw - 140, '#ffea55', 'left', 10.5, 8);
+    txtFit(ctx, `◀ [Z]  ${rt.id}. ${rt.name}  [X] ▶`, px + 12, py + 102, pw - 140, '#ffea55', 'left', 10.5, 8);
+    txtFit(ctx, `${rt.nameKo} · 게이트 ${n} · 약 ${rt.lengthKm}km`, px + 12, py + 122, pw - 140, '#cfe8d8', 'left', 9.4, 7.4);
+    txtFit(ctx, `본진 배율 ×${mulLo.toFixed(2)} ~ ×${mulHi.toFixed(2)} (저속기 ×${lib.SLOW_MUL})`, px + 12, py + 140, pw - 140, '#cfe8d8', 'left', 9.4, 7.4);
+    const holdOk = held >= lib.JTAC.holdSec;
+    txtFit(ctx, `정차 유지 ${Math.min(held, lib.JTAC.holdSec).toFixed(1)} / ${lib.JTAC.holdSec}초`, px + 12, py + 162, pw - 140, holdOk ? '#7dff8a' : '#ffd24a', 'left', 9.8, 7.6);
+    const ready = zone.ok && holdOk;
+    txtFit(ctx, ui.pending ? '⏳ 서버 검증 중…' : (ready ? '[Enter] 지정 요청 · [Esc] 닫기' : '구역 안에서 정차 유지 후 [Enter] · [Esc] 닫기'), px + 12, py + 182, pw - 24, ready ? '#7dff8a' : '#8ecfb0', 'left', 9.6, 7.6);
+    if (ui.lastResult && W.t - (ui.lastResult.t || 0) < 8) {
+      txtFit(ctx, `${ui.lastResult.ok ? '✔' : '✖'} ${ui.lastResult.text || ui.lastResult.reason}`, px + 12, py + 204, pw - 24, ui.lastResult.ok ? '#7dff8a' : '#ff8a66', 'left', 9.0, 7.0);
+    }
+    txtFit(ctx, `IP: 적 본진 반경 ${(lib.IP_RADIUS_M / 1000).toFixed(0)}km 호 · 첫 게이트를 통과한 아군기는 JTAC 피격 후에도 돌파 계속`, px + 12, py + 224, pw - 24, '#7f9a90', 'left', 8.4, 6.8);
+    // 루트 미리보기 (로컬 좌표: 위 = IP 쪽, 아래 = 적 본진)
+    const bx = px + pw - 120, by = py + 68, bw = 108, bh = 104;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillRect(bx, by, bw, bh);
+    let maxR = 1;
+    for (const g of rt.gates) maxR = Math.max(maxR, Math.abs(g[0]), Math.abs(g[1]));
+    const sc = (bw * 0.46) / maxR;
+    const cxm = bx + bw / 2, cym = by + bh / 2;
+    const toP = (g) => [cxm + g[1] * sc, cym - g[0] * sc];
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    rt.gates.forEach((g, i) => { const q = toP(g); if (i === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); });
+    ctx.lineTo(cxm, cym);
+    ctx.stroke();
+    rt.gates.forEach((g, i) => {
+      const q = toP(g);
+      ctx.fillStyle = i === 0 ? '#ffea55' : '#55d8ff';
+      ctx.beginPath(); ctx.arc(q[0], q[1], i === 0 ? 3.2 : 2.2, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = '#ff4d5a';
+    ctx.fillRect(cxm - 3, cym - 3, 6, 6);
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 항공기 무장 → AI 지상·해상 유닛 연결 (명세 단계 1)
+  //  - 항공기 기총·폭탄·미사일·로켓의 표적 풀에 적 AI 유닛(W.mpSurfaceUnits, side 1)을 추가하고, hurt()가 호스트 AI 유닛 HP를 서버(surface:hit)에 반영한다
+  //  - 기총은 탄당 메시지를 보내면 서버 속도 제한(초당 140개)을 넘으므로 0.2초 단위로 합산해 전송한다
+  // ---------------------------------------------------------------------------
+  function getMpEnemySurfaceTargets(W) {
+    const out = [];
+    if (!W || !W.isMultiplayer || !Array.isArray(W.mpSurfaceUnits)) return out;
+    for (const u of W.mpSurfaceUnits) {
+      if (u && u.alive && u.side === 1 && Array.isArray(u.pos)) out.push(u);
+    }
+    return out;
+  }
+
+  // 폭발물 광역 피해를 적 AI 지상 유닛(및 선택적으로 원격 사람 조종 지상 유닛)에 적용. 반환: 맞은 수
+  function mpSurfaceSplash(W, pos, radius, dmg, label, opts) {
+    const o = opts || {};
+    if (o.skip || !W || !W.isMultiplayer || !Array.isArray(pos)) return 0;
+    const falloff = o.falloff != null ? o.falloff : 0.7;
+    const pool = getMpEnemySurfaceTargets(W);
+    if (o.includeRemote && Array.isArray(W.escorts)) {
+      for (const e of W.escorts) {
+        if (e && e.alive && e.isRemotePlayer && e.isSurface && Array.isArray(e.pos)) pool.push(e);
+      }
+    }
+    let hit = 0;
+    for (const u of pool) {
+      const d = V.dist(u.pos, pos);
+      if (d > radius + (u.radius || 6)) continue;
+      const k = clamp(d / Math.max(1, radius), 0, 1);
+      hurt(W, u, dmg * (1 - falloff * k), label, { by: 'player', type: o.type || 'ordnance', splash: true });
+      hit++;
+    }
+    return hit;
+  }
+
+  function queueMpSurfaceHit(W, unit, eff, src) {
+    if (!W || !unit || !unit.id) return;
+    if (!W._surfHitBuf) W._surfHitBuf = {};
+    const b = W._surfHitBuf[unit.id] || (W._surfHitBuf[unit.id] = { dmg: 0, src: String(src || 'ORDNANCE') });
+    b.dmg += eff;
+    b.src = String(src || b.src);
+  }
+
+  function flushMpSurfaceHits(W, force) {
+    const buf = W && W._surfHitBuf;
+    if (!buf) return;
+    if (!force && (W.t - (W._surfHitFlushT || -9)) < 0.2) return;
+    W._surfHitFlushT = W.t;
+    for (const id of Object.keys(buf)) {
+      const b = buf[id];
+      delete buf[id];
+      if (b.dmg >= 1 && typeof MP_NET !== 'undefined' && MP_NET && typeof MP_NET.sendSurfaceHit === 'function') {
+        MP_NET.sendSurfaceHit(id, Math.min(900, b.dmg), b.src);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 폭파조(SABOTEUR) 충돌·지형 피해: 건물 충돌, 10° 이상 오르막을 70km/h 이상으로 돌진, 3m/s 이상 강하 (모두 속도에 비례)
+  // ---------------------------------------------------------------------------
+  function applySaboteurImpact(W, P, dmg, why) {
+    if (!(dmg > 0)) return;
+    P.hp = Math.max(0, (P.hp || 0) - dmg);   // 로컬 예측 (서버 스냅샷이 권위값으로 덮어씀)
+    W.camShake = Math.max(W.camShake || 0, clamp(0.25 + dmg / 60, 0.25, 1.1));
+    W.camShakeT = 0.25; W.camShakeDur = 0.25;
+    if (W.fx) W.fx.push({ type: 'boom', pos: P.pos.slice(), t: 0, big: false });
+    if (typeof beep === 'function') beep(200, 0.10, 0.06);
+    if (typeof call === 'function') call(W, '💥 ' + why + ' -' + Math.round(dmg) + ' HP (속도에 비례한 피해)', '#ff8a66');
+    if (W.isMultiplayer && typeof MP_NET !== 'undefined' && MP_NET && typeof MP_NET.sendAiDamage === 'function') {
+      MP_NET.sendAiDamage(dmg, 'COLLISION', why, null);
+    }
+  }
+
+  function stepSaboteurHazards(W, P, spec, dt, hC, pitchSlope) {
+    const L = (typeof SABOTEUR_LIB !== 'undefined') ? SABOTEUR_LIB : null;
+    if (!L || !P.alive) return;
+    P._hzCd = Math.max(0, (P._hzCd || 0) - dt);
+    const spd = Math.abs(P.surfSpd || 0);
+    let dmg = 0;
+    let why = '';
+    // 1) 건물 충돌 (URBAN_CAPITAL): 막히고 반동. 25m/s 초과분만 피해
+    const blds = W.mpCityBuildings;
+    if (Array.isArray(blds) && blds.length) {
+      for (let i = 0; i < blds.length; i++) {
+        const b = blds[i];
+        const px = (b.hw + 3) - Math.abs(P.pos[0] - b.x);
+        const pz = (b.hd + 3) - Math.abs(P.pos[2] - b.z);
+        if (px > 0 && pz > 0 && P.pos[1] < b.h + 3) {
+          if (px < pz) P.pos[0] += (P.pos[0] >= b.x ? 1 : -1) * px;
+          else P.pos[2] += (P.pos[2] >= b.z ? 1 : -1) * pz;
+          dmg = L.buildingImpactDamage(spd);
+          why = '건물 충돌';
+          P.surfSpd *= -0.15;
+          break;
+        }
+      }
+    }
+    // 2) 급경사 돌진
+    if (!why) {
+      const sd = L.slopeImpactDamage(spd, pitchSlope);
+      if (sd > 0) { dmg = sd; why = '급경사 충돌'; P.surfSpd *= 0.6; }
+    }
+    // 3) 급강하 착지 (지형 고도 변화로 계산한 강하 속도를 평활화)
+    const prevH = P._hzPrevH;
+    P._hzPrevH = hC;
+    if (prevH != null && dt > 0) {
+      const raw = (prevH - hC) / dt;
+      P._hzVy = (P._hzVy != null ? P._hzVy : 0) * 0.6 + raw * 0.4;
+      if (!why) {
+        const dd = L.descentImpactDamage(spd, P._hzVy);
+        if (dd > 0) { dmg = dd; why = '급강하 충격'; }
+      }
+    }
+    if (dmg > 0 && P._hzCd <= 0) {
+      P._hzCd = L.COLLISION.cooldownSec;
+      applySaboteurImpact(W, P, dmg, why);
+    }
+  }
+
+  // 폭파조 HUD 패널 (우하단): 핵 장치 상태·설치 진행·남은 거리·노출 정보 (서버가 스냅샷으로 보낸 P.sabInfo 사용)
+  function drawSaboteurPanel(ctx, W, P, spec, wx, wy, ww) {
+    const L = (typeof SABOTEUR_LIB !== 'undefined') ? SABOTEUR_LIB : null;
+    const info = P.sabInfo || {};
+    const cq = W.mpMatch && W.mpMatch.conquest;
+    const enemyTeam = (W.mpTeam || 'BLUE') === 'BLUE' ? 'RED' : 'BLUE';
+    const eb = cq && cq.bases && cq.bases[enemyTeam];
+    const dBase = eb ? Math.hypot(P.pos[0] - eb.pos[0], P.pos[2] - eb.pos[2]) : null;
+    const plantR = L ? L.DEVICE.plantRangeM : 1200;
+    const inRange = dBase != null && dBase <= plantR;
+    txtFit(ctx, '☢ 핵 장치 (SADM)', wx + 12, wy + 18, ww - 24, '#ffd24a', 'left', 11, 8.5);
+    let st = '장치 없음 (재출격 시 재적재)';
+    let col = '#ff9a5c';
+    if (info.planting) { st = '설치 중 ' + Math.round((info.plantProg || 0) * 100) + '% — 정차 유지!'; col = '#ffea55'; }
+    else if (info.devLoaded && (info.cdSec || 0) > 0.5) { st = '팀 재사용 대기 ' + Math.ceil(info.cdSec) + '초'; col = '#ff9a5c'; }
+    else if (info.devLoaded) { st = inRange ? '설치 가능 — [F] 설치 시작' : '장치 적재 완료'; col = inRange ? '#7dff8a' : '#cfe8d8'; }
+    txtFit(ctx, st, wx + 12, wy + 40, ww - 24, col, 'left', 10, 8);
+    if (dBase != null) {
+      txtFit(ctx, '적 본진까지 ' + (dBase / 1000).toFixed(1) + 'km · 설치 허용 ' + (plantR / 1000).toFixed(1) + 'km 이내', wx + 12, wy + 58, ww - 24, inRange ? '#7dff8a' : '#9bc', 'left', 9.2, 7.6);
+    }
+    if (L) {
+      const rng = L.detectionRangeM(P.surfSpd || 0, spec.maxSpdMs);
+      txtFit(ctx, '적 시야 ' + (rng / 1000).toFixed(1) + 'km (빠를수록 짧음) · 본진 ' + (L.STEALTH.baseExposeM / 1000).toFixed(0) + 'km 이내 상시 노출', wx + 12, wy + 76, ww - 24, '#8ecfb0', 'left', 9, 7.4);
+    }
+    txtFit(ctx, '[F] 설치 시작/취소 · 적 장치 60m 안 정차 [F] 해체 · 충돌 시 피해', wx + 12, wy + 94, ww - 24, '#cfe8d8', 'left', 8.8, 7.2);
+    txtFit(ctx, '[Space] ' + spec.coax.name + ': ' + (P.surfCoaxAmmo != null ? P.surfCoaxAmmo : spec.coax.ammoMax) + '발', wx + 12, wy + 112, ww - 24, '#cfe8d8', 'left', 9.2, 7.6);
+    if (info.planting) {
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(wx + 12, wy + 122, ww - 24, 6);
+      ctx.fillStyle = '#ffea55'; ctx.fillRect(wx + 12, wy + 122, (ww - 24) * clamp(info.plantProg || 0, 0, 1), 6);
+    }
   }
 
   const _exp = typeof window !== 'undefined' ? window : global;
@@ -2182,6 +2531,12 @@
     window.stepSurfaceInfantrySquads = stepSurfaceInfantrySquads;
     window.stepSurfaceProjectiles = stepSurfaceProjectiles;
     window.stepSurfaceAiUnits = stepSurfaceAiUnits;
+    window.getMpEnemySurfaceTargets = getMpEnemySurfaceTargets;
+    window.mpSurfaceSplash = mpSurfaceSplash;
+    window.queueMpSurfaceHit = queueMpSurfaceHit;
+    window.flushMpSurfaceHits = flushMpSurfaceHits;
+    window.stepSaboteurHazards = stepSaboteurHazards;
+    window.LAND_SPEED_SCALE = LAND_SPEED_SCALE;
     window.drawSurfaceUnit3D = drawSurfaceUnit3D;
     window.updateSurfaceCamera = updateSurfaceCamera;
     window.drawSurfaceHud = drawSurfaceHud;

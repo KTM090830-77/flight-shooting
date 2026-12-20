@@ -63,6 +63,33 @@ const AIRCRAFT_ROLE_CLASSES = {
   SPECIAL:        { id: 'SPECIAL',        label: '가상 슈퍼플레인', short: '특수',   col: '#f472b6', desc: '6·7세대 오리지널 실험기 특수 플랫폼 (공중 110% / 지상 110%)' },
 };
 
+// 공개 최고 마하수(고고도 최대속도). thrustAt이 이 값 근처에서 추력을 서서히 줄여 실기보다 빠른 과속을 막는다 (sim/core.js topMachGovernor).
+//  - 엔진 추력·항력 자체는 고증값 그대로 두고, 고정 흡입구 압력 회복 손실·구조/열 한계·FCS 속도 제한을 한 값으로 대신한다.
+//  - 출처 성격: [공개] 제조사·공군 공개 제원, [추정] 2차 자료/주장치, [설정] 공개 수치 없음(가상기·미공개 계획기).
+//  - 아음속 공격기·수송기·VTOL(noAb)은 qMax 한계가 따로 있어 표에 넣지 않는다. 표에 없는 기체는 거버너가 없다(audit 부채 목록).
+const AIRCRAFT_TOP_MACH = {
+  // 3세대 이전
+  mig19s: 1.35, j6: 1.35, f4e: 2.23, f4ej_kai: 2.23, mig21: 2.05, j7e: 2.0, f1_jp: 1.6, f8e: 1.7, jaguar: 1.6, q5e: 1.12,
+  mirage3: 2.2, j35j: 2.0, su17m4: 2.05, kf5e: 1.63,
+  // 4세대
+  f16: 2.05, f16v: 2.05, kf16u: 2.05, f16xl: 2.05,
+  f15: 2.5, f15ex: 2.5, f15k: 2.5, f15k_upg: 2.5, f15j: 2.5, f15jsi: 2.5, f15e: 2.5, f15smtd: 2.5,
+  f18: 1.8, f18c: 1.8, ea18g: 1.8, f14d: 2.34,
+  su27: 2.35, su33: 2.17, su35: 2.25, su30sm2: 2.0, su34: 1.8, su24: 1.35, su24mp: 1.35, su47: 2.0,
+  mig29smt: 2.25, mig29kr: 2.25, mig31: 2.83, mig31k: 2.83,
+  j8fr: 2.2, j10c: 2.2, j16: 2.0, j16d: 2.0, j15: 2.17, j15t: 2.17, j15dt: 2.17, jh7a: 1.75, jh7a2: 1.75,
+  rafale: 1.8, rafale_f5: 1.8, rafale_m: 1.8, ef2000: 2.0, gripen_c: 2.0, gripen_e: 2.0, m2000: 2.2, ja37: 2.0,
+  kf21: 1.81, kf21_b2: 1.81, kf21_b3: 1.81, fa50: 1.5, f2a: 2.0, x2_jp: 2.0, yak141: 1.7,
+  tornado_ids: 2.2, tornado_ecr: 2.2, tornado_gr4: 2.2, tornado_gr4a: 2.2,
+  // 폭격·정찰
+  b1b: 1.25, tu160m2: 2.05, tu22: 1.88, sr71a: 3.3,
+  // 5세대
+  f22: 2.25, su57: 2.0, yf23a: 2.2, su75: 1.8, j20: 2.0, j35: 1.8,
+  f35a: 1.6, f35a_eur: 1.6, f35a_jp: 1.6, f35a_rok: 1.6, f35b: 1.6, f35b_eur: 1.6, f35b_jp: 1.6, f35c: 1.6, f35c_nuke: 1.6,
+  // 6세대 실존 계획기(공개 속도 없음: 마하 2급 설정) / 가상기(설정)
+  f47: 2.5, j36: 2.5, j50: 2.5, faxx: 2.5, f3_jp: 2.5, gcap: 2.5, fcas: 2.5, kfxx: 2.5, pakda: 0.92,
+  pakdp: 4.0, x40: 3.0, cfa44: 3.0, pwmk1: 3.0, adfx02: 3.0, x02s: 3.0, adf01: 3.0, adf01helios: 3.0, xfa27: 3.0, xfa27rail: 3.0, adf11f: 3.5,
+};
 const AIRCRAFT_CLASS = {
   // 1. 제공전투기 (FIGHTER)
   f22:       { cat: 'FIGHTER',   sub: '스텔스 제공' },
@@ -1424,6 +1451,8 @@ const SUBSYS_SPEC = {
     ac130: 4,
     h20: 4,
     j36: 3,
+    pakda: 4,   // 모델 flames 4
+    pwmk1: 3,   // 모델 flames 3
   },
 };
 
@@ -4567,7 +4596,7 @@ function resetAllSaveData() {
     localStorage.removeItem('ua_custom_pylons_v1');
     localStorage.removeItem('ua_gun_belts_v1');
     localStorage.removeItem('fs_realism_mods_v1');
-    localStorage.removeItem('fs_battlepass_v1');
+    localStorage.removeItem('fs_mp_battlepass_v1');
     localStorage.removeItem('fs_fuel_pct_v1');
     localStorage.removeItem('fs_awacs_stats_v1');
   } catch (e) {}

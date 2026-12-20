@@ -291,12 +291,12 @@ const TECH_TREE_AIRCRAFT = {
   x2_jp:     { key: 'x2_jp',     nation: 'jpn', gen: '4.5', genIdx: 2, col: 2, row: 2, cost: 42,  prereq: ['f1_jp', 'f15j'],      prereqMode: 'ANY', role: '4.5세대 3D TVC 실증기' },
   f35b_jp:   { key: 'f35b_jp',   nation: 'jpn', gen: '5',   genIdx: 3, col: 3, row: 2, cost: 70,  prereq: ['f2a', 'x2_jp'],       prereqMode: 'ANY', role: '5세대 이즈모 STOVL' },
 
-  // ★ Boss & 6-Nation Combined Superplanes (6기 — 모든 가상기는 6세대(6.0) 분류 · ADF-11F 자동 해금 조건 불변!)
+  // ★ Boss & 6-Nation Combined Superplanes (6기 — X-02S는 에이스 컴뱃 설정상 "5세대"로 분류(gen 표기)하지만 센서·제원·내부 세대 처리(genIdx)는 6세대급, 멀티플레이 PT 비용만 mpCost로 5.0 · ADF-11F 자동 해금 조건 불변!)
   x40:       { key: 'x40',       nation: 'boss', gen: '6', genIdx: 4, col: 0, row: 0, cost: 0, prereq: [], bossKey: 'x40',    bossHint: '에이스 보스 X-40 Nightmare 격추 시 해금', role: '6세대 박스윙 슈퍼플레인' },
   cfa44:     { key: 'cfa44',     nation: 'boss', gen: '6', genIdx: 4, col: 1, row: 0, cost: 0, prereq: [], bossKey: 'cfa44',  bossHint: 'SP1 아스널 버드 작전 완수 시 해금', role: '6세대 ADMM / EML 슈퍼플레인' },
   pwmk1:     { key: 'pwmk1',     nation: 'boss', gen: '6', genIdx: 4, col: 2, row: 0, cost: 0, prereq: [], bossKey: 'pwmk1',  bossHint: 'SP4 샹들리에 작전 완수 시 해금', role: '6세대 코디움 레일건 실험기' },
   adfx02:    { key: 'adfx02',    nation: 'boss', gen: '6', genIdx: 4, col: 3, row: 0, cost: 0, prereq: [], bossKey: 'adfx02', bossHint: 'SP6 파이널 미션 모르간 격추 시 해금', role: '6세대 TLS / MPBM 실험기' },
-  x02s:      { key: 'x02s',      nation: 'boss', gen: '6', genIdx: 4, col: 4, row: 0, cost: 0, combinedCost: 350, prereq: [], role: '6세대 스위치블레이드 전진익' },
+  x02s:      { key: 'x02s',      nation: 'boss', gen: '5', genIdx: 4, mpCost: 5.0, col: 4, row: 0, cost: 0, combinedCost: 350, prereq: [], role: '5세대 스위치블레이드 전진익' },
   adf11f:    { key: 'adf11f',    nation: 'boss', gen: '7', genIdx: 5, col: 5, row: 0, cost: 0, prereq: [], autoUnlockReqs: ['f47', 'pakdp', 'gcap', 'j50', 'x02s'], role: '7세대 유무인 코어분리 슈퍼기' },
 
   // ★ 1~2세대 클래식 제트기 (무료 지급 · 멀티 0.5 PT · 기총 기수 정렬 특화 · 국가/역할군별 1기씩)
@@ -2033,7 +2033,7 @@ const AIRCRAFT_DATALINK = {
   hunter_f6: 'NONE', mystere4: 'NONE', sea_hawk: 'NONE', j29f: 'NONE',
   j5: 'NONE', j6: 'NONE', f86f_jp: 'NONE',
   f4e: 'NONE', a7d: 'NONE', f8e: 'NONE', a4m: 'NONE', a6e: 'NONE', ac130: 'NONE',
-  mig21: 'NONE', su17m4: 'NONE', yak38m: 'NONE', su25sm3: 'NONE', su24: 'NONE', tu22: 'NONE', bm335: 'NONE',
+  mig21: 'NONE', su17m4: 'NONE', yak38m: 'NONE', su25sm3: 'NONE', su24: 'NONE', tu22: 'NONE', tu160m2: 'TKS2', bm335: 'NONE',
   kf5e: 'NONE',
   mirage3: 'NONE', jaguar: 'NONE', harrier_gr3: 'NONE', super_etendard: 'NONE', j35j: 'NONE',
   j7e: 'NONE', q5e: 'NONE',
@@ -2563,7 +2563,7 @@ AIRCRAFT.kfxx = {
 };
 
 AIRCRAFT.f4ej_kai = {
-  key: 'f4ej_kai', name: 'F-4EJ Kai', desc: '일본 항공자위대 3세대 개량 팬텀 / APG-66J·JM61A1 20mm·AAM-3·ASM-2',
+  key: 'f4ej_kai', name: 'F-4EJ Kai', ramRecovery: { startMach: 1.0, fullMach: 1.8, relief: 0.40, endMach: 2.4 }, /* 공개 최고 마하 2.23 (J79 고고도 램 회복) */ desc: '일본 항공자위대 3세대 개량 팬텀 / APG-66J·JM61A1 20mm·AAM-3·ASM-2',
   emptyLb: 30600, fuelLb: 13600,
   wetN: 35800 * LBF, dryN: 23800 * LBF,
   burnDry: (0.83 * 23800 / 3600) * 0.86, abMul: 2.95,
@@ -3401,6 +3401,15 @@ const WING_PLANFORM_TYPES = {
     pros: '고받음각 실속 지연 +5° · 저속 롤/피치 극대화 · 원서클 압도',
     cons: '마하 1.50+ 공탄성 플러터 · 초음속 조파항력 +20% · 고속 기동 둔화',
   },
+  SWITCHBLADE: {
+    id: 'SWITCHBLADE',
+    name: '가변 전진익 (스위치블레이드)',
+    short: '가변 전진익 (SWB)',
+    badge: 'SWB',
+    color: '#38e8ff',
+    pros: '전개 시 전진익 저속 초선회(피치·롤 극대화, 실속 +12°, 유도항력 -25%) · 수납 시 조파항력 -26%·플러터 소멸',
+    cons: '전개 상태 초음속 조파항력 +27%·마하 1.48+ 플러터 · 전개율은 비행제어 컴퓨터가 자동 결정(수동 조작 불가)',
+  },
   TAILLESS_DELTA: {
     id: 'TAILLESS_DELTA',
     name: '무미익 델타익',
@@ -3687,7 +3696,7 @@ const AIRCRAFT_WING_TYPE = {
   // 10. 특수 하이브리드익 (4)
   x40: 'SPECIAL_WING',
   pwmk1: 'SPECIAL_WING',
-  x02s: 'SPECIAL_WING',
+  x02s: 'SWITCHBLADE',
   adf11f: 'SPECIAL_WING',
 };
 
@@ -3696,7 +3705,7 @@ function getWingPlanformSpec(acKey) {
   return WING_PLANFORM_TYPES[id] || WING_PLANFORM_TYPES.SWEPT_WING;
 }
 
-function evalWingPlanformAero(acKey, mach, aoaDeg, sweepDeg, acObj) {
+function evalWingPlanformAero(acKey, mach, aoaDeg, sweepDeg, acObj, shape) {
   const spec = getWingPlanformSpec(acKey);
   const M = Math.max(0, mach || 0);
   const absAoa = Math.abs(aoaDeg || 0);
@@ -3734,6 +3743,24 @@ function evalWingPlanformAero(acKey, mach, aoaDeg, sweepDeg, acObj) {
         out.flutter = fl;
         out.extraCd = fl * 0.018;
       }
+      break;
+    }
+    case 'SWITCHBLADE': {
+      // 가변 전진익: shape = 전개율(1 전개 ~ 0 수납, 미지정이면 전개). 전진익 기본 공력(FORWARD_SWEPT)에 전개/수납 두 상태의 공력을 연속 보간한다.
+      // 전개 = 전진익 기본 x (스트라이크 와이번 전개 계수: 피치 1.22 / 롤 1.20 / 실속 +7° / 유도항력 0.80 / 조파항력 1.06 / 플러터 65% 완화)
+      // 수납 = 전진익 기본 x (피치 0.96 / 롤 1.04 / 유도항력 0.96 / 조파항력 0.62 / 플러터 완전 제거)
+      const t = Number.isFinite(shape) ? Math.max(0, Math.min(1, shape)) : 1;
+      const mix = (fold, ext) => fold + (ext - fold) * t;
+      const subBonus = 1 - Math.max(0, Math.min(1, (M - 1.15) / 0.55));
+      const fl = M > 1.48 ? Math.min(1, (M - 1.48) / 0.42) : 0;
+      out.liftMul = 1.06 + hiAoa * 0.12;
+      out.stallBonusDeg = mix(5.0, 12.0);
+      out.inducedDragMul = mix(0.94 * 0.96, 0.94 * 0.80);
+      out.waveDragMul = mix(1.20 * 0.62, 1.20 * 1.06);
+      out.pitchMul = (0.90 + subBonus * 0.24) * mix(0.96, 1.22);
+      out.rollMul = (0.88 + subBonus * 0.30) * mix(1.04, 1.20);
+      out.flutter = fl * mix(0, 0.35);
+      out.extraCd = fl * 0.018 * mix(0.35, 1 - 0.65 * 0.65);
       break;
     }
     case 'TAILLESS_DELTA': {
@@ -4185,27 +4212,6 @@ const GEN6_TRAIT_SPEC = {
       mods: { thrustMul: 1.06, supThrustMul: 1.14, burnMul: 1.04, heatMul: 1.06, turnMul: 1.02, rollMul: 1.04, inducedCdMul: 0.96, waveCdMul: 0.84, altDecayRelief: 0.18, radarRangeMul: 1.04, stealthMul: 0.94, jamMul: 1.0, recoilMul: 0.85, stallBonusDeg: 0, flutterRelief: 0.85 },
     },
   },
-  x02s: {
-    name: '스위치블레이드 접이식 전진익',
-    short: 'SWBLD',
-    autoDesc: '마하 0.92 미만·고받음각 기동 시 전진익 전개, 마하 0.92 이상 초음속 돌입 시 고속 접힘 자동 전환',
-    modeA: {
-      id: 'EXTENDED',
-      label: 'SWBLD:EXT',
-      ko: '전진익 전개',
-      color: '#38e8ff',
-      desc: '선회 +22% · 롤 +20% · 실속각 +7° · 유도항력 -20%',
-      mods: { thrustMul: 1.04, supThrustMul: 0.96, burnMul: 0.96, heatMul: 0.96, turnMul: 1.22, rollMul: 1.20, inducedCdMul: 0.80, waveCdMul: 1.06, altDecayRelief: 0.12, radarRangeMul: 1.08, stealthMul: 0.94, jamMul: 1.06, recoilMul: 0.55, stallBonusDeg: 7.0, flutterRelief: 0.65 },
-    },
-    modeB: {
-      id: 'FOLDED',
-      label: 'SWBLD:FLD',
-      ko: '고속 접힘',
-      color: '#c084fc',
-      desc: '조파항력 -38% · 초음속 추력 +20% · 전진익 플러터 100% 제거',
-      mods: { thrustMul: 1.10, supThrustMul: 1.20, burnMul: 0.84, heatMul: 0.88, turnMul: 0.96, rollMul: 1.04, inducedCdMul: 0.96, waveCdMul: 0.62, altDecayRelief: 0.28, radarRangeMul: 1.14, stealthMul: 0.82, jamMul: 1.04, recoilMul: 0.45, stallBonusDeg: 0, flutterRelief: 1.00 },
-    },
-  },
   adf11f: {
     name: 'COFFIN 광학 화력 · RAW-F 코어 가변 체계',
     short: 'RAVEN',
@@ -4314,9 +4320,6 @@ function evalGen6Trait(acKey, state) {
         break;
       case 'adfx02':
         pick = (M >= 1.35) ? 'B' : 'A';
-        break;
-      case 'x02s':
-        pick = (M >= 0.92 && aoaDeg < 14) ? 'B' : 'A';
         break;
       case 'adf11f':
         pick = (aoaDeg >= 12 || M < 0.88) ? 'B' : 'A';
@@ -5547,6 +5550,7 @@ AIRCRAFT.b2a = {
 AIRCRAFT.su24mp = Object.assign({}, AIRCRAFT.su24, {
   key: 'su24mp',
   name: 'Su-24MP Fencer-F',
+  swing: JSON.parse(JSON.stringify(AIRCRAFT.su24.swing)),   // 원형기와 객체 공유 금지
   desc: '러시아 4세대 전용 전자전·SEAD기 / SPS-5 50km 광역 재밍 · Kh-31P 대레이더 · 초저공 TFR',
   emptyLb: 49600, fuelLb: 21600,
   gun: 0, gunName: null, gunRate: 0, gunDmg: 0,
@@ -5745,7 +5749,7 @@ const X02S_LOADOUTS = [
 AIRCRAFT.x02s = {
   key: 'x02s',
   name: 'X-02S Strike Wyvern',
-  desc: '6세대 스위치블레이드 전진익 슈퍼기 / Arclight EML · Darkfire BVRAAM · Starfire ASM',
+  desc: '5세대 가변 전진익 슈퍼기 / Arclight EML · Darkfire BVRAAM · Starfire ASM',
   emptyLb: 34200, fuelLb: 22400,
   wetN: 88000 * LBF, dryN: 58000 * LBF,
   burnDry: (0.64 * 58000 / 3600) * 0.72, abMul: 2.6,
@@ -5756,6 +5760,8 @@ AIRCRAFT.x02s = {
   gun: 800, gunName: 'M61A2(X-02S varient)', gunRate: 100, gunDmg: 11.5, rwrDeg: 0.6,
   stealthLock: 4500, maws: { range: 11000 }, maxStt: 6, sttPeriphery: 4.0, twsPenalty: 0.18,
   supercruise: true,
+  // 가변 전진익: 순수 자동 제어(수동 조작 없음). 전개율 1=전개 ~ 0=수납. 공력은 평면형 SWITCHBLADE가, 형상은 x02s_m1~7 모델이 따른다.
+  morph: { kind: 'SWITCHBLADE', rate: 0.5, machExtend: 0.80, machFold: 1.04, aoaHoldDeg: 14, stealthFoldMul: 0.88 },
   hasIrst: true, hasTgp: true, tgpName: 'Erusean 전방위 광학·레이저 사통',
   tvc: { g: 9.5, gNeg: 5.5, gYaw: 4.5, drag: 0.04 },
   hasRailgun: true,
@@ -5796,7 +5802,7 @@ if (typeof AIRCRAFT_CLASS !== 'undefined') {
   AIRCRAFT_CLASS.yak141   = { cat: 'FIGHTER',   sub: '함재 초음속 STOVL' };
   AIRCRAFT_CLASS.su30sm2  = { cat: 'MULTIROLE', sub: '복좌 TVC 다목적' };
   AIRCRAFT_CLASS.j35      = { cat: 'MULTIROLE', sub: '함재 EMALS 스텔스' };
-  AIRCRAFT_CLASS.x02s     = { cat: 'SPECIAL',   sub: '가변 전진익 6세대' };
+  AIRCRAFT_CLASS.x02s     = { cat: 'SPECIAL',   sub: '가변 전진익 5세대' };
 }
 
 if (typeof ENERGY_FIGHT_PROFILE !== 'undefined') {
@@ -5866,7 +5872,7 @@ if (typeof AIRCRAFT_WING_TYPE !== 'undefined') {
   AIRCRAFT_WING_TYPE.yak141   = 'SWEPT_WING';
   AIRCRAFT_WING_TYPE.su30sm2  = 'CANARD_DELTA';
   AIRCRAFT_WING_TYPE.j35      = 'TRAPEZOIDAL';
-  AIRCRAFT_WING_TYPE.x02s     = 'FORWARD_SWEPT';
+  AIRCRAFT_WING_TYPE.x02s     = 'SWITCHBLADE';
 }
 
 if (typeof SUBSYS_SPEC !== 'undefined' && Array.isArray(SUBSYS_SPEC.singleEngineAc)) {
@@ -6762,7 +6768,8 @@ loadoutsOf = function(ac, mission) {
   // ── ★ 정찰기 (RECON) 4종: SR-71A / MiG-25RB / Tornado GR4A / J-8FR ──
   // 1) SR-71A Blackbird (J58-P4 x2, 공허 67,500 lb, 연료 80,000 lb, 마하 3.2+, 비무장, 저속 연료 누출 고증)
   AIRCRAFT.sr71a = {
-    key: 'sr71a', name: 'SR-71A Blackbird',
+    key: 'sr71a', name: 'SR-71A Blackbird', rwrDeg: 2.5,
+ramRecovery: { startMach: 1.2, fullMach: 2.8, relief: 0.25, endMach: 3.5 },   // J58 블리드 바이패스: 고마하 램 압축이 고도 추력 감소를 상쇄 (공개 순항 Mach 3.2 @ 24km)
     desc: '전략 초고속 정찰기 / J58-P4 x2 · 마하 3.2 · 비무장 · R키 정찰포드(18/20km) · 저속 JP-7 누출',
     emptyLb: 67500, fuelLb: 80000, wetN: 68000 * LBF, dryN: 46000 * LBF,
     burnDry: 11.2, abMul: 2.35, S: 167.2, cd0: 0.0085, k: 0.085,
@@ -6784,7 +6791,7 @@ loadoutsOf = function(ac, mission) {
   };
   // 2) MiG-25RB Foxbat (요격 겸용 고속 정찰기 — 폭격 불가, R-15B-300 x2, 마하 3.0 리미터 / Shift+0 해제 시 마하 3.2 돌파 & 엔진 열손상/화재)
   AIRCRAFT.mig25rb = {
-    key: 'mig25rb', name: 'MiG-25RB Foxbat',
+    key: 'mig25rb', name: 'MiG-25RB Foxbat', rwrDeg: 2.5,
     desc: '요격 겸용 초고속 정찰기 / R-15B-300 x2 · 마하 3.0 리미트(Shift+0 해제→M3.2) · R-27ER/R-60M · 폭격 불가',
     emptyLb: 44100, fuelLb: 33000, wetN: 49400 * LBF, dryN: 33000 * LBF,
     burnDry: 9.8, abMul: 2.65, S: 61.4, cd0: 0.0115, k: 0.092,
@@ -6809,7 +6816,7 @@ loadoutsOf = function(ac, mission) {
   };
   // 3) Panavia Tornado GR4A (초저공 TFR 고속 침투 정찰기 — 기관포 제거+TIRRS 적외선 정찰장비, 가변익, 저공 스캔 보너스)
   AIRCRAFT.tornado_gr4a = {
-    key: 'tornado_gr4a', name: 'Tornado GR4A',
+    key: 'tornado_gr4a', name: 'Tornado GR4A', rwrDeg: 1.3,
     desc: '초저공 TFR 전술정찰기 / 가변익 · TIRRS 광각 정찰(저공 스캔 +35%) · BOZ-107 대량 기만체 · 자위 IR x2',
     emptyLb: 30600, fuelLb: 11200, wetN: 34400 * LBF, dryN: 19600 * LBF,
     burnDry: 4.5, abMul: 2.25, S: 26.6, cd0: 0.0175, k: 0.088,
@@ -6832,7 +6839,7 @@ loadoutsOf = function(ac, mission) {
   };
   // 4) Shenyang J-8FR (J-8F 기반 전투 겸용 정찰기 — 단거리 IR + 중거리 능동 PL-12 운용, 대신 저속·저유효고도)
   AIRCRAFT.j8fr = {
-    key: 'j8fr', name: 'J-8FR Finback-B',
+    key: 'j8fr', name: 'J-8FR Finback-B', rwrDeg: 2.4,
     desc: '전투 겸용 전술정찰기 / WP-13BII x2 · PL-5E/10 + PL-12 운용 · 정찰포드(14/16km)',
     emptyLb: 22900, fuelLb: 9200, wetN: 30900 * LBF, dryN: 21200 * LBF,
     burnDry: 4.8, abMul: 2.35, S: 42.2, cd0: 0.0168, k: 0.094,
@@ -6877,7 +6884,7 @@ loadoutsOf = function(ac, mission) {
 
   // ── ★ F-117A Nighthawk (4세대 스텔스 야간 침투 타격기 · PENETRATOR) 등록 ──
   AIRCRAFT.f117a = {
-    key: 'f117a',
+    key: 'f117a', rwrDeg: 1.5,
     name: 'F-117A Nighthawk',
     desc: '스텔스 야간 침투 타격기 / GE F404-F1D2 x2(비AB · M0.92) · 내부 무장창 GBU-27 x2 · 레이더/기총/AAM 없음 · FLIR/DLIR 광학 조준',
     emptyLb: 29500,
@@ -7077,7 +7084,19 @@ loadoutsOf = function(ac, mission) {
     mi8amtsh: { gen: 'NONE', radar: 'NONE',                  detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 0.0,  stealthDetMul: 0.0,  lpi: false, a2gOnly: false, gmti: false, gmtiRangeM: 0, notchGateMs: 45, notchBlockT: 2.8 },
     z20:      { gen: 'NONE', radar: 'NONE',                  detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 0.0,  stealthDetMul: 0.0,  lpi: false, a2gOnly: false, gmti: false, gmtiRangeM: 0, notchGateMs: 45, notchBlockT: 2.8 },
   };
+  // 헬기 RWR: 기종명은 실기 근거가 확실한 것(APR-39, L-150)만 적고 나머지는 일반 명칭. rwrDeg 누락 시 RWR 방위가 NaN이 된다.
+  const _heliRwrDeg = { ah64e: 2.0, uh60m: 2.5, ka52: 2.2, mi8amtsh: 3.0, z10me: 2.0, z20: 2.5 };
+  const _heliRwrMap = {
+    ah64e:    { type: 'DIGITAL', model: 'AN/APR-39A(V)4', short: 'APR-39', evasionTier: 3 },
+    uh60m:    { type: 'DIGITAL', model: 'AN/APR-39A(V)1', short: 'APR-39', evasionTier: 2 },
+    ka52:     { type: 'DIGITAL', model: 'L-150 Pastel', short: 'L-150', evasionTier: 3 },
+    mi8amtsh: { type: 'DIGITAL', model: '헬기용 수동 경보 수신기', short: 'RWR', evasionTier: 2 },
+    z10me:    { type: 'DIGITAL', model: '헬기용 수동 경보 수신기', short: 'RWR', evasionTier: 3 },
+    z20:      { type: 'DIGITAL', model: '헬기용 수동 경보 수신기', short: 'RWR', evasionTier: 2 },
+  };
   for (const hk of _heliWingKeys) {
+    if (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[hk] && !Number.isFinite(AIRCRAFT[hk].rwrDeg)) AIRCRAFT[hk].rwrDeg = _heliRwrDeg[hk];
+    if (typeof AIRCRAFT_RWR !== 'undefined' && !AIRCRAFT_RWR[hk]) AIRCRAFT_RWR[hk] = _heliRwrMap[hk];
     if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE[hk] = 'ROTORCRAFT';
     if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK[hk] = _heliDlMap[hk];
     if (typeof RADAR_PROFILE !== 'undefined' && _heliRadarMap[hk]) RADAR_PROFILE[hk] = _heliRadarMap[hk];
@@ -7085,6 +7104,21 @@ loadoutsOf = function(ac, mission) {
   }
 })();
 
+// RWR 등록 보강: AIRCRAFT_RWR에 없으면 조용히 DIGITAL 3등급이 된다 (IMPLEMENTATION_SPEC §9.1). 변형기는 원형기 항목을 복사한다.
+(function registerMissingRwr() {
+  if (typeof AIRCRAFT_RWR === 'undefined') return;
+  const copy = (k, from) => { if (!AIRCRAFT_RWR[k] && AIRCRAFT_RWR[from]) AIRCRAFT_RWR[k] = Object.assign({}, AIRCRAFT_RWR[from]); };
+  copy('tornado_gr4a', 'tornado_gr4');
+  copy('su24mp', 'su24');
+  copy('f35a_rok', 'f35a');
+  copy('j15dt', 'j16d');
+  copy('mig25rb', 'mig21');   // SPO-10 계열 아날로그 경보기
+  copy('j8fr', 'j7e');        // J-7E와 같은 아날로그 경보기
+  const add = (k, spec) => { if (!AIRCRAFT_RWR[k]) AIRCRAFT_RWR[k] = spec; };
+  add('b2a', { type: 'DIGITAL', model: 'AN/APR-50', short: 'APR-50', evasionTier: 4 });
+  add('sr71a', { type: 'WEST_ANALOG', model: '수동 경보 수신기·ECM 스위트', short: 'RWR', noThreatId: true, coarseAzDeg: 15, evasionTier: 1 });
+  add('f117a', { type: 'DIGITAL', model: '수동 경보 수신기', short: 'RWR', evasionTier: 3 });
+})();
 // 최종 설명 텍스트 외부 괄호 정화 (AC_FLAVOR/WPN_FLAVOR는 data/flavor.js에 최종 정화본 수록)
 (function sanitizeFinalDescriptions() {
   const cleanDesc = (typeof stripOuterParentheses === "function") ? stripOuterParentheses : (s) => s;

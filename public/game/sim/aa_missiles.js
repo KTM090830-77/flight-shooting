@@ -249,7 +249,7 @@ function isHeliIrImmuneToWeapon(e, wpnKey, wSpec) {
   const w = wSpec || (typeof WPN !== 'undefined' ? WPN[k] : null);
   if (!w || w.seek !== 'IR') return false;
   // 헬리콥터 적외선 유도 조건부 면역: 영상적외선(IIR: AIM-9X, IRIS-T, AAM-5, PL-10, MICA-IR 등) 및 대헬기 전용 TY-90만 락온 가능
-  if (k === 'ty90') return false;
+  if (k === 'ty90' || w.heliLock) return false;
   const isIir = !w.noIir && !!(w.irccm && w.irccm.type === 'IIR');
   return !isIir;
 }
@@ -950,6 +950,7 @@ function missileMass(w, t) { return t < w.burn ? w.massKg - w.propMassKg * (t / 
 
 function missileMassFor(m) {
   const w = m && m.w;
+  if (w && w.sustain) return w.massKg;   // 지속추진(QAAM): 연료 소모 개념 없음 -> 질량 고정
   if (w && (w.dualPulse || w.ductedRocket)) return Math.max(w.dryMassKg, w.massKg - (m.propBurnedKg || 0));
   return missileMass(w, m.t);
 }
@@ -1172,6 +1173,40 @@ function missileThrustN(w, t, alt) {
   // AIM-7M의 MK-58은 dual-thrust 계열: 초기 부스트 후 저추력 유지. 수치는 평균추력 보정값을 보존한 추정 분배.
   if (w.boostThrustN) return t < w.boostTime ? w.boostThrustN : w.sustainThrustN;
   return w.thrustN;
+}
+
+// 지속추진 미사일(QAAM): 목표 속도(cruiseMach)를 유지하도록 항력 + 속도 오차 보정만큼만 추력을 낸다(상한 w.thrustN).
+function sustainThrustN(m, w, spd, rho, mach) {
+  const s = w.sustain;
+  const vT = (s.cruiseMach || 2.2) * soundSpd(m.pos[1]);
+  const drag = 0.5 * rho * spd * spd * missileCd(w, mach) * missileArea(w);
+  return clamp(drag + w.massKg * (vT - spd) / (s.tau || 1.5), 0, w.thrustN);
+}
+
+// 게이트위드 IRCCM 플레어 낚임 판정(일반 추적과 재추적 선회 중 공용): 거리·시간에 따라 게이트가 좁아지고, 게이트 안 플레어가 확률적으로 시커를 가져간다.
+function gatewidthFlareLure(W, m, T, rel, irccm, doTick) {
+  if (!doTick || !T || !T.kind) return;
+  const distToTgt = V.len(rel);
+  const nearD = irccm.nearDist || 800, farD = irccm.farDist || 4500;
+  const nearG = irccm.nearGateDeg || 1.4, farG = irccm.farGateDeg || 7.5;
+  // 거리 비율(0: 초근접 ~ 1: 원거리) + 발사 직후 0.8초간은 초기 포착을 위해 넓은 게이트 유지
+  const distFrac = clamp((distToTgt - nearD) / Math.max(1, farD - nearD), 0, 1);
+  const timeFrac = clamp(1 - m.t / 0.8, 0, 1);
+  const baseGateDeg = nearG + (farG - nearG) * Math.max(distFrac, timeFrac * 0.7);
+  // 표적의 횡이동 각속도(LOS Rate)가 매우 크면 짐벌 추적 지연으로 게이트가 소폭 벌어짐
+  const Vr = V.sub(T.vel, m.vel), R2 = Math.max(1, V.dot(rel, rel));
+  const losRateDeg = (V.len(V.cross(rel, Vr)) / R2) * R2D;
+  const effGateDeg = clamp(baseGateDeg + Math.max(0, losRateDeg - 14) * 0.10, nearG, irccm.maxGateDeg || 8.5);
+  const gateRad = effGateDeg * D2R;
+  for (const d of W.decoys) {
+    if (d.alive && d.type === 'flare' && V.dist(d.pos, T.pos) < 1200) {
+      const dm = V.sub(d.pos, m.pos);
+      if (V.angle(dm, rel) <= gateRad) {
+        const ch = clamp((d.heat * (1 - d.t / d.life) / (T.heat || 1)) * 0.05 * (irccm.flareMul || 0.38), 0, 0.65);
+        if (rnd() < ch) { m.tgt = d; break; }
+      }
+    }
+  }
 }
 
 function guide(m, tp, tv, ta, N, apn) {
@@ -1436,15 +1471,28 @@ function stepMissile(W, m, dt) {
           if (!o.alive) m.lost = true;
           else if (V.dist(m.pos, o.pos) <= (w.loalSeekerRange || LOAL.seekerRange)) { m.seekOn = true; m.tgt = o; }
           else { tp = m.est.pos; tv = m.est.vel; ta = ZERO; }
-        } else if (dTarget(m.tgt)) reacquire(W, m, dir, 12 * D2R);
+        } else if (dTarget(m.tgt)) {
+          // 지속추진 시커(QAAM): 낚인 플레어가 소멸하면 각도와 무관하게 진짜 표적으로 즉시 재지정(360° 인지) -> 재선회가 이어진다
+          if (w.sustain && m.orig && m.orig.alive) { m.tgt = m.orig; m.lureT = 0; }
+          else reacquire(W, m, dir, 12 * D2R);
+        }
+      }
+      // 지속추진 시커(QAAM) 재지정 유예: 플레어에 낚인 채 relookT초가 지나면 강제로 진짜 표적을 다시 본다
+      if (!m.lost && w.sustain && w.sustain.relookT && m.orig && m.orig.alive && m.tgt && m.tgt !== m.orig && m.tgt.type === 'flare') {
+        m.lureT = (m.lureT || 0) + dt;
+        if (m.lureT >= w.sustain.relookT) { m.tgt = m.orig; m.lureT = 0; }
+      } else {
+        m.lureT = 0;
       }
       if (!m.lost && m.tgt && !(m.loal && !m.seekOn)) {
         const T = m.tgt, rel = V.sub(T.pos, m.pos);
         const gimbalLim = (w.gimbal || w.fov || 42) * D2R;
         const offAng = V.angle(rel, dir);
         // QAAM 진성 재선회 추격(루프백): 빗나가 시커 각도를 벗어나도 잔여 수명·속도·재추격 횟수 내에서는 180° 급선회해 재추격!
+        // 지속추진형(w.sustain)은 시간 수명 대신 비행거리 한도(maxPathM)까지 횟수 제한 없이 재추적한다.
         if (w.reattackMax > 0 && T.alive && m.t > 1.5) {
-          const canLoop = (m.t < (w.life || 36) - 4.0) && (spd > (w.reattackMinSpeed || 185)) && (!doTick || hasLOS(m.pos, T.pos));
+          const loopLifeOk = w.sustain ? ((m.pathM || 0) < w.sustain.maxPathM - 500) : (m.t < (w.life || 36) - 4.0);
+          const canLoop = loopLifeOk && (spd > (w.reattackMinSpeed || 185)) && (!doTick || hasLOS(m.pos, T.pos));
           if (m.reattacking) {
             if (!canLoop) {
               m.lost = true;
@@ -1467,7 +1515,9 @@ function stepMissile(W, m, dt) {
           m.lost = true;
         }
         if (!m.lost && m.reattacking) {
-          tp = T.pos; tv = T.vel; ta = ZERO;
+          // 지속추진 시커(QAAM): 재선회 중에도 게이트위드 플레어 낚임 판정을 유지한다(낚이면 relookT 뒤 진짜 표적으로 강제 재지정)
+          if (w.sustain && w.irccm && w.irccm.type === 'GATEWIDTH') gatewidthFlareLure(W, m, T, rel, w.irccm, doTick);
+          tp = m.tgt.pos; tv = m.tgt.vel; ta = ZERO;
         } else if (!m.lost) {
           const irccm = w.irccm || { type: 'IIR', flareMul: 1.0 };
 
@@ -1514,32 +1564,7 @@ function stepMissile(W, m, dt) {
           }
           // [2] Gatewidth (R-73): 초반/원거리에는 게이트 시야각이 넓다가(±7.5°) 표적에 근접할수록 극단적으로 좁아짐(±1.4°)
           else if (irccm.type === 'GATEWIDTH') {
-            if (doTick && T.kind) {
-              const distToTgt = V.len(rel);
-              const nearD = irccm.nearDist || 800, farD = irccm.farDist || 4500;
-              const nearG = irccm.nearGateDeg || 1.4, farG = irccm.farGateDeg || 7.5;
-
-              // 거리 비율(0: 초근접 ~ 1: 원거리) + 발사 직후 0.8초간은 초기 포착을 위해 넓은 게이트 유지
-              const distFrac = clamp((distToTgt - nearD) / Math.max(1, farD - nearD), 0, 1);
-              const timeFrac = clamp(1 - m.t / 0.8, 0, 1);
-              const baseGateDeg = nearG + (farG - nearG) * Math.max(distFrac, timeFrac * 0.7);
-
-              // 표적의 횡이동 각속도(LOS Rate)가 매우 크면 짐벌 추적 지연으로 게이트가 소폭 벌어짐
-              const Vr = V.sub(T.vel, m.vel), R2 = Math.max(1, V.dot(rel, rel));
-              const losRateDeg = (V.len(V.cross(rel, Vr)) / R2) * R2D;
-              const effGateDeg = clamp(baseGateDeg + Math.max(0, losRateDeg - 14) * 0.10, nearG, irccm.maxGateDeg || 8.5);
-              const gateRad = effGateDeg * D2R;
-
-              for (const d of W.decoys) {
-                if (d.alive && d.type === 'flare' && V.dist(d.pos, T.pos) < 1200) {
-                  const dm = V.sub(d.pos, m.pos);
-                  if (V.angle(dm, rel) <= gateRad) {
-                    const ch = clamp((d.heat * (1 - d.t / d.life) / (T.heat || 1)) * 0.05 * (irccm.flareMul || 0.38), 0, 0.65);
-                    if (rnd() < ch) { m.tgt = d; break; }
-                  }
-                }
-              }
-            }
+            gatewidthFlareLure(W, m, T, rel, irccm, doTick);
             tp = m.tgt.pos; tv = m.tgt.vel; ta = m.tgt.acc || ZERO;
           }
           // [3] NONE (R-60M 등 비-IRCCM 구형 시커): 게이트 축소나 IIR 락온 면역 없이 플레어에 취약
@@ -2007,9 +2032,12 @@ function stepMissile(W, m, dt) {
   const thrustN = (m.noThrust ? 0
     : w.dualPulse ? stepDualPulse(m, w, machM, distToTgtDp, dt)
     : w.ductedRocket ? stepDuctedRocket(W, m, w, machM, m.pos[1], distToTgtDp, dt)
+    : w.sustain ? sustainThrustN(m, w, spd, rhoM, machM)
     : missileThrustN(w, m.t, m.pos[1])) * spdMulEff;
   m.thrustN = thrustN;
   m.burning = thrustN > 0;
+  // 지속추진형은 TVC·오프보어사이트 급선회를 부스트 구간(boostT)에만 허용하고, 이후에는 공력 한계로 선회한다
+  const boostLive = w.sustain ? (m.burning && m.t < (w.boostT || 0)) : m.burning;
   const mm = missileMassFor(m);
   if (w.dualPulse && m.p2Ignited && !m._p2FxDone) {
     m._p2FxDone = true;
@@ -2023,7 +2051,7 @@ function stepMissile(W, m, dt) {
     m._ramStallFx = false;
     if (W && W.fx) W.fx.push({ type: 'sigSnap', pos: m.pos.slice(), t: 0, dur: 0.28, r0: 1.0, r1: 7 });
   }
-  const tvcActive = !!(w.tvc && m.burning);
+  const tvcActive = !!(w.tvc && boostLive);
   m.tvcActive = tvcActive;
   const rhoRef4k = dens(4000);
   const aeroAltGMul = (tvcActive || m.pos[1] <= 4000) ? 1.0 : clamp(Math.pow(clamp(rhoM / rhoRef4k, 0.12, 1.0), 0.34), 0.58, 1.0);
@@ -2081,7 +2109,7 @@ function stepMissile(W, m, dt) {
     // 연소 연동 TVC: 모터가 연소 중(m.burning)일 때만 TVC 최대 G 및 오프보어 선회율 발휘, 연소 종료 후 고고도 공력 감쇠 한계로 전환
     let turn = tvcActive ? w.turn : ((w.aeroTurn != null ? w.aeroTurn : w.turn) * aeroAltGMul);
     let gm = m.curGmax;
-    if (w.boostT && m.burning) {
+    if (w.boostT && boostLive) {
       if (w.dualPulse && m.pulsePhase === 'P2') {
         const p2Frac = clamp(1 - (m.pulseT || 0) / Math.max(0.5, w.dualPulse.p2Dur), 0, 1);
         turn += ((w.turnL || w.turn) - turn) * (0.65 * p2Frac + 0.35);
@@ -2091,7 +2119,7 @@ function stepMissile(W, m, dt) {
       }
     }
     const amax = Math.min(turn * D2R * spd, gm * G0);
-    if (w.boostT && m.burning) { // 오프보어사이트 연소 중 TVC: 시선각 오차가 크면 최대 선회율로 표적 방향으로 즉시 꺾음
+    if (w.boostT && boostLive) { // 오프보어사이트 연소 중 TVC: 시선각 오차가 크면 최대 선회율로 표적 방향으로 즉시 꺾음
       const los = V.norm(V.sub(tp, m.pos)), h = V.angle(los, dir), wg = clamp((h - 6 * D2R) / (25 * D2R), 0, 1);
       if (wg > 0) { const perp = V.sub(los, V.mul(dir, V.dot(los, dir))), pl = V.len(perp); if (pl > 1e-6) a = V.add(V.mul(a, 1 - wg), V.mul(perp, (amax * wg) / pl)); }
     }
@@ -2111,6 +2139,7 @@ function stepMissile(W, m, dt) {
   m.vel = V.mul(V.norm(V.add(V.mul(dir, spd), V.mul(a, dt))), spd);
   if (m.lost || !tp) m.vel[1] -= G0 * dt;
   m.pos = V.madd(m.pos, m.vel, dt);
+  m.pathM = (m.pathM || 0) + spd * dt;   // 누적 비행거리(지속추진형의 사거리 한도 판정)
   if (((m.t * 20) | 0) !== (((m.t - dt) * 20) | 0)) { m.trail.push(m.pos.slice()); if (m.trail.length > 50) m.trail.shift(); }
 
   // 직격/근접신관: 상대운동 선분 최근접점 (INS 자체 시커가 아군기를 오인 포착한 경우 아군기도 신관 풀에 포함)
@@ -2214,7 +2243,11 @@ function stepMissile(W, m, dt) {
       }
     }
   }
-  const motorExhausted = w.dualPulse ? (m.pulsePhase === 'DONE')
+  if (w.sustain && (m.pathM || 0) > w.sustain.maxPathM) {   // 지속추진형: 비행거리 한도 초과 시 자폭
+    m.alive = false; W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
+    missMsg('사거리 한계 자폭'); return;
+  }
+  const motorExhausted = w.sustain ? false : w.dualPulse ? (m.pulsePhase === 'DONE')
     : w.ductedRocket ? (m.ramState === 'DONE' || (m.ramState === 'FLAMEOUT' && machM < (w.ductedRocket.relightMinMach || 1.65) * 0.72))
     : (m.t > w.burn);
   if (m.t > w.life || (motorExhausted && spd < w.minMach * soundSpd(m.pos[1]))) { m.alive = false; missMsg(m.lost ? '유도 상실 후 소실' : '에너지 소진'); return; }
@@ -2242,6 +2275,7 @@ function chaffSeduce(W, m, dir, doTick, fov) {
 
 function stepBullet(W, b, dt) {
   b.t += dt; const p0 = b.pos.slice();
+  const mpSurfT = (b.side === 0 && typeof getMpEnemySurfaceTargets === 'function') ? getMpEnemySurfaceTargets(W) : [];
   if (!b.isPlsl && !b.isPulseLaser) {
     if (typeof stepBallisticVelocity === 'function') {
       stepBallisticVelocity(b.vel, b.pos, b, dt, W && W.env && W.env.windVec);
@@ -2325,7 +2359,7 @@ function stepBullet(W, b, dt) {
     const is40 = b.isAc130Shell === '40mm';
     W.fx.push({ type: 'boom', pos: hitPos.slice(), t: is105 ? 0.15 : is40 ? 0.75 : 1.35, big: is105 });
     const sPool = [
-      ...W.bombers, ...W.escorts, ...W.ground,
+      ...W.bombers, ...W.escorts, ...W.ground, ...mpSurfT,
       ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
       ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []),
       ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
@@ -2360,7 +2394,7 @@ function stepBullet(W, b, dt) {
 
   const pool = b.side === 0
     ? [
-        ...W.bombers, ...W.escorts, ...W.ground,
+        ...W.bombers, ...W.escorts, ...W.ground, ...mpSurfT,
         ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []),
         ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []),
         ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : []),
@@ -2369,6 +2403,7 @@ function stepBullet(W, b, dt) {
     : [W.player, ...(W.wingmen || []).filter((w) => w.alive), ...(W.patrols || []).filter((p) => p.alive), ...(W.mission === 8 && W.carrier && W.carrier.alive ? [W.carrier] : [])];
   const classifyGunTarget = (T) => {
     if (!T) return 'softGnd';
+    if (T.isSurface) return 'armor';
     if (T.kind === 'player' || T.kind === 'escort' || T.kind === 'bomber' || T.kind === 'wingman' || T.kind === 'patrol') return 'air';
     if (T.isShip || T.isCarrier || T.isSubPart || T.isAasPart || T.isChandPart || T.isStonehengePart || T.isXanxusPart || T.isBunker || T.isArmor) return 'armor';
     const tag = `${T.kind || ''} ${T.type || ''} ${T.name || ''} ${T.gtype || ''}`;
@@ -2436,7 +2471,7 @@ function stepBullet(W, b, dt) {
       }
       W._pendingFireMeta = fireMeta;
       const bCred = b.side === 0
-        ? { by: 'player', type: credType, mode: b.turretMode || null }
+        ? { by: 'player', type: credType, mode: b.turretMode || null, caliberMm: b.caliberMm }
         : {
             by: (b._fromRemote || (b.owner && b.owner.isRemotePlayer)) ? 'remote_player' : 'ai',
             fromRemoteMp: !!(b._fromRemote || (b.owner && b.owner.isRemotePlayer)),

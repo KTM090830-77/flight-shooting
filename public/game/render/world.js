@@ -413,11 +413,17 @@ function drawAc(ctx, a, col, scale, dist, model) {
   const isAwacsEnt = !!(a && (a.isAwacsPlayer || a.isAwacs || a.awacsType));
   const awacsKey = isAwacsEnt ? ('awacs_' + (a.awacsType || 'e737')) : null;
   const awacsModel = (awacsKey && MODELS[awacsKey]) ? MODELS[awacsKey] : (isAwacsEnt ? (MODELS.awacs_e737 || MODELS.airliner) : null);
-  // X-02S 스위치블레이드 초음속 수납(pick === 'B') 시 접힘 형상, ADF-11F RAW-F 분리 시 코어 단독 형상으로 동적 전환
-  const isX02sFolded = !isAwacsEnt && !!(a && a.ac && a.ac.key === 'x02s' && a.gen6Trait && a.gen6Trait.pick === 'B' && MODELS.x02s_folded);
+  // 가변 전진익(morph): 전개율(a.morph, 1=전개~0=수납)에 맞는 9단계 연속 형상 모델 선택. AI·원격 기체는 morph가 없어 전개 형상으로 그린다.
+  // ADF-11F RAW-F 분리 시에는 코어 단독 형상으로 동적 전환
+  let morphModel = null;
+  if (!isAwacsEnt && a && a.ac && a.ac.morph && Number.isFinite(a.morph)) {
+    const lv = Math.round(Math.max(0, Math.min(1, a.morph)) * 8);
+    if (lv < 8) morphModel = (lv <= 0 ? MODELS[a.ac.key + '_folded'] : MODELS[a.ac.key + '_m' + lv]) || null;
+  }
+  const isMorphModel = !!morphModel;
   const isRavenCore = !isAwacsEnt && !!(a && a.ac && a.ac.key === 'adf11f' && a.ravenCoreDetached && MODELS.adf11_core);
-  const effModel = awacsModel || (isRavenCore ? MODELS.adf11_core : (isX02sFolded ? MODELS.x02s_folded : model));
-  if (!isAwacsEnt && !hasSeveredPart && !isX02sFolded && !isRavenCore && window.Model3D && window.Model3D.canRender(a, effModel)) {
+  const effModel = awacsModel || (isRavenCore ? MODELS.adf11_core : (morphModel || model));
+  if (!isAwacsEnt && !hasSeveredPart && !isMorphModel && !isRavenCore && window.Model3D && window.Model3D.canRender(a, effModel)) {
     window.Model3D.drawSingleAircraft(ctx, a, scale, effModel);
     if (a && a.vaporCone > 0.04) drawMachVaporCone(ctx, a, scale);
     return;
@@ -1694,36 +1700,35 @@ function drawWorld(ctx, W) {
       });
     }
   }
-  // Capital Conquest: 3D Holographic Dynamic S-Curve ASM Approach Corridor Rings (matches Tactical Map M route)
-  if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && W.mpAsmState && W.mpAsmState.unlocked && W.mpAsmState.eligible && W.mpAsmState.targetPos) {
+  // Capital Conquest: JTAC 지정 ASM 루트 3D 홀로그램 게이트 (전술 지도 M 경로와 동일, 진행 방향에 수직으로 세움)
+  if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && W.mpAsmState && W.mpAsmState.unlocked && W.mpAsmState.eligible
+    && W.mpAsmState.targetPos && Array.isArray(W.mpAsmState.gates) && W.mpAsmState.gates.length && W.mpAsmState.gates[0].pos) {
     const tp = W.mpAsmState.targetPos;
-    const dirZ = W.mpAsmState.dirFromBase || 1;
     const engaged = !!W.mpAsmState.active;
     const passedMask = W.mpAsmState.passedMask || 0;
-    const asmGates = W.mpAsmState.gates || [
-      { dz: 14500, xOff: 0, y: 1050 },
-      { dz: 11400, xOff: 1050, y: 820 },
-      { dz: 8300, xOff: -1050, y: 620 },
-      { dz: 5200, xOff: 900, y: 440 },
-      { dz: 2100, xOff: 0, y: 280 },
-    ];
+    const nextGate = W.mpAsmState.nextGate || 0;
+    const asmGates = W.mpAsmState.gates;
     for (let gi = 0; gi < asmGates.length; gi++) {
       const g = asmGates[gi];
-      const gDz = g.dz != null ? g.dz : g.dist;
-      const gx = tp[0] + g.xOff * dirZ;
-      const gz = tp[2] + dirZ * gDz;
-      const gy = g.y;
+      const gx = g.pos[0], gz = g.pos[2], gy = g.y || 600;
       const gPos = [gx, gy, gz];
       const gd = V.dist(CAM.pos, gPos);
       if (gd > 34000 || !inCamFrustum(gPos, 650)) continue;
       const isPassed = !!(passedMask & (1 << gi));
+      const isNext = engaged && gi === nextGate;
+      const nxt = gi + 1 < asmGates.length ? asmGates[gi + 1].pos : tp;
+      const prv = gi > 0 ? asmGates[gi - 1].pos : null;
+      let dx = nxt[0] - gx, dz = nxt[2] - gz;
+      if (prv) { dx += gx - prv[0]; dz += gz - prv[2]; }
+      const dl = Math.hypot(dx, dz) || 1;
+      const lx = dz / dl, lz = -dx / dl;
       add(gPos, () => {
         const hw = W.mpAsmState.strict ? 300 : 370, hh = W.mpAsmState.strict ? 155 : 185;
         const corners = [
-          proj([gx - hw, gy - hh, gz]),
-          proj([gx + hw, gy - hh, gz]),
-          proj([gx + hw, gy + hh, gz]),
-          proj([gx - hw, gy + hh, gz]),
+          proj([gx - lx * hw, gy - hh, gz - lz * hw]),
+          proj([gx + lx * hw, gy - hh, gz + lz * hw]),
+          proj([gx + lx * hw, gy + hh, gz + lz * hw]),
+          proj([gx - lx * hw, gy + hh, gz - lz * hw]),
         ];
         if (!corners[0] || !corners[1] || !corners[2] || !corners[3]) return;
         const pulse = 0.55 + 0.25 * Math.sin(W.t * 6 - gi * 0.9);
@@ -1731,9 +1736,9 @@ function drawWorld(ctx, W) {
         ctx.strokeStyle = isPassed
           ? `rgba(85, 216, 255, ${(pulse * 0.65).toFixed(2)})`
           : engaged
-            ? `rgba(125, 255, 138, ${pulse.toFixed(2)})`
+            ? `rgba(125, 255, 138, ${(isNext ? Math.min(1, pulse + 0.25) : pulse).toFixed(2)})`
             : `rgba(245, 158, 11, ${(pulse * 0.85).toFixed(2)})`;
-        ctx.lineWidth = isPassed ? 1.6 : (engaged ? 2.8 : 2.0);
+        ctx.lineWidth = isPassed ? 1.6 : (isNext ? 3.4 : (engaged ? 2.8 : 2.0));
         ctx.beginPath();
         ctx.moveTo(corners[0][0], corners[0][1]);
         ctx.lineTo(corners[1][0], corners[1][1]);
@@ -2841,6 +2846,16 @@ function drawGround(ctx, g) {
     }
     drawBlock(ctx, base, hw, h, hd, 0, [95, 105, 115], fog);
     drawBlock(ctx, [base[0] + (g.shipType === 'cvn' ? hw * 0.55 : 0), base[1] + h, base[2]], hw * 0.35, h * 0.9, hd * 0.25, 0, [115, 125, 135], fog);
+    return;
+  }
+  if (g.isNukeDevice) {
+    // 설치된 핵 장치: 금속 케이스 + 경고 표식 + 신관 진행에 따라 빨라지는 점멸 링
+    if (!g.alive) { drawBlock(ctx, base, 3, 0.6, 3, 0, [30, 30, 32], fog); return; }
+    const fuse = Math.max(0, g.fuseLeftSec || 0);
+    const tNow = (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
+    const blink = Math.sin(tNow * (4 + (30 - Math.min(30, fuse)) * 0.5)) > 0;
+    drawBlock(ctx, base, 2.4, 2.2, 1.6, 0, [88, 94, 86], fog);
+    drawBlock(ctx, [base[0], base[1] + 2.2, base[2]], 1.0, 0.7, 0.9, 0, blink ? [255, 70, 50] : [120, 30, 24], fog);
     return;
   }
   if (g.m56Shape) {

@@ -31,7 +31,7 @@ const DIFFICULTIES = {
     maxInFlightMsl: 4, squadShotGap: 1.9, staggerSalvo: true, iadsEmcon: false
   },
   ace: {
-    key: 'ace', name: 'ACE', desc: '기체 상성 BFM + F-Pole 크랭크 + 중강도 EW 재밍 + SAM EMCON (APEX 가교)',
+    key: 'ace', name: 'ACE', desc: '기체 상성 BFM + F-Pole 크랭크 + 중강도 EW 재밍 + SAM EMCON',
     rwrErr: 2.5, beamErr: 4.5, beamMinBias: 1.0, beamWobble: 2.0,
     cmErr: 0.09, precision: 1.35, reactDelay: 0.15, cmStock: 0.88,
     rangeMul: 1.00, irAbCut: true, fpoleCrank: true, aceBfm: true, apexAi: false, omegaAi: false,
@@ -40,7 +40,7 @@ const DIFFICULTIES = {
     maxInFlightMsl: 6, squadShotGap: 1.2, staggerSalvo: true, iadsEmcon: true
   },
   apex: {
-    key: 'apex', name: 'APEX', desc: '무치트 적응형 AI + 2기 유인 협공(Drag&Bag) + 전자전 엄호 + 약점 압박',
+    key: 'apex', name: 'APEX', desc: '적응형 AI + 2기 유인 협공(Drag&Bag) + 전자전 엄호 + 약점 압박',
     rwrErr: 2.5, beamErr: 2.0, beamMinBias: 0.40, beamWobble: 0.9,
     cmErr: 0.05, precision: 1.75, reactDelay: 0.09, cmStock: 1.00,
     rangeMul: 1.00, irAbCut: true, fpoleCrank: true, aceBfm: true, apexAi: true, omegaAi: false, cmNoSkip: false,
@@ -49,7 +49,7 @@ const DIFFICULTIES = {
     maxInFlightMsl: 7, squadShotGap: 0.85, staggerSalvo: true, iadsEmcon: true
   },
   omega: {
-    key: 'omega', name: 'OMEGA', desc: 'OMEGA AWACS 지휘 · Grinder 교대 압박 · CM 무누락 · 하드코어 피해/방공망',
+    key: 'omega', name: 'OMEGA', desc: 'OMEGA AWACS 지휘 · Grinder 교대 압박 · 하드코어 피해/방공망',
     rwrErr: 2.5, beamErr: 1.1, beamMinBias: 0.18, beamWobble: 0.5,
     cmErr: 0.03, precision: 1.95, reactDelay: 0.04, cmStock: 1.00,
     rangeMul: 1.00, irAbCut: true, fpoleCrank: true, aceBfm: true, apexAi: true, omegaAi: true, cmNoSkip: true,
@@ -519,7 +519,7 @@ const AIRCRAFT = {
   f16v: {
     key: 'f16v', name: 'F-16V', desc: 'AESA 스팟 재밍(주 STT 1기 · 6~35km) / SEAD·다목적 개량형',
     emptyLb: 18236, fuelLb: 7000,
-    wetN: 31500 * LBF, dryN: 19200 * LBF,
+    wetN: 29200 * LBF, dryN: 17800 * LBF, // F100-PW-229(29,100lbf) / F110-GE-129(29,500lbf) 급. F-16C와 동일 엔진 등급 (이전 31,500/19,200은 실기 근거 없음)
     burnDry: (0.76 * 17800 / 3600) * 0.8, abMul: 3,
     S: 27.87, cd0: 0.020, k: 0.115,
     clA: 0.08 * R2D, aStall: 20 * D2R, clMax: 1.65, maxAoA: 26 * D2R, fcsAoA: 25 * D2R,
@@ -1461,14 +1461,21 @@ const WPN = {
     cdSub: 0.28, cdTrans: 0.55, cdSup: 0.32, turnLoss: 0.004, fov: 45, hmdConeDeg: 80, turnL: 150, boostT: 3.0, lb: 190,
     irccm: { type: 'IIR', fullLockT: 3.2, flareMul: 0.78, preFlareConeDeg: 2.0 },
   },
-  // QAAM: 고기동 전방위 단거리 공대공 미사일 (ADF-11F Raven 특화 · 62G TVC + 장기 연소 재추적 능력)
+  // QAAM (고기동 공대공 미사일, 에이스 컴뱃 7·8 기준): 지속추진 + 비행거리 한도(25km, 초과 시 자폭) + 무제한 재추적.
+  //  - sustain: 연료 개념이 없는 원작 방식. 추력은 cruiseMach 유지용 조절(속도 거버너)로 상시 작동하고, 수명은 시간이 아닌 비행거리(maxPathM)로 끝난다.
+  //  - TVC 최대 G(gmax 62)는 부스트(boostT 4.5초) 구간에만 유효하고, 이후에는 공력 한계(aeroGmax 44)를 쓴다 (지속추진 상태의 밸런스 안전장치).
+  //  - 시커: 게이트위드 IRCCM(IIR 학습 면역 없음). 재추적 중에도 플레어에 낚일 수 있고, relookT(초) 뒤 진짜 표적으로 강제 재지정(360° 인지).
+  //  - 재추적 횟수 제한 없음(reattackMax 999): 비행거리 한도·지형·시선 차폐·속도 하한이 끝을 결정한다.
+  //  - noIir=true(IIR 학습 HUD/램프 대상 아님) + heliLock/loalCapable로 헬기 락온·LOAL은 유지.
   qaam: {
     name: 'QAAM', seek: 'IR', guid: 'APN', massKg: 98, dryMassKg: 62, propMassKg: 36, lengthM: 3.1, diaM: 0.14,
-    thrustN: 3400 * LBF, burn: 8.5, gmax: 62, aeroGmax: 44, turn: 56, aeroTurn: 52, tvc: true, life: 36, minMach: 0.55,
+    thrustN: 3400 * LBF, burn: 8.5, gmax: 62, aeroGmax: 44, turn: 56, aeroTurn: 52, tvc: true, life: 90, minMach: 0.55,
     cdSub: 0.25, cdTrans: 0.48, cdSup: 0.29, turnLoss: 0.003, fov: 55, gimbal: 65, hmdConeDeg: 95, turnL: 165, boostT: 4.5, lb: 215,
     lockRangeMul: 1.25,
-    reattackMax: 2, reattackMinSpeed: 185,
-    irccm: { type: 'IIR', fullLockT: 2.4, flareMul: 0.65, preFlareConeDeg: 1.8 },
+    sustain: { cruiseMach: 2.2, tau: 1.5, maxPathM: 25000, relookT: 1.2 },
+    reattackMax: 999, reattackMinSpeed: 185,
+    noIir: true, heliLock: true, loalCapable: true,
+    irccm: { type: 'GATEWIDTH', nearGateDeg: 1.2, farGateDeg: 6.5, nearDist: 700, farDist: 4200, maxGateDeg: 7.5, flareMul: 0.34, preFlareConeDeg: 2.2 },
   },
   // AIM-9M: TVC 없음(순수 공력 35G) + Tracking Suspension IRCCM 탑재 + 시커 짐벌 추적 한계각 42°.
   aim9m: {

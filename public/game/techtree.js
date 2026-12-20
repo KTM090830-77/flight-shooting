@@ -844,7 +844,7 @@
     if (nationId === 'bp') {
       return `<div style="padding:18px 4px; color:#d8d0a8; font-size:12px; line-height:1.6;">
         배틀패스(BP) 전용 기체는 각 시즌 목표 티어 달성 시 영구 해금되며, 국가별 정규 테크트리와 분리되어 관리됩니다.<br><br>
-        현실 실험기(F-15S/MTD, F-16XL 등)와 가상 슈퍼플레인(XFA-27, ADF-01 등) 모두 해금 즉시 전용 무장(QAAM, Darkfire BVRAAM, ZOI-TLS, FAEB 등)을 제한 없이 운용할 수 있습니다.
+        현실 실험기(F-15S/MTD, F-16XL 등)는 실기 탑재 무장을, 가상 슈퍼플레인(XFA-27, ADF-01 등)은 해금 즉시 전용 무장(QAAM, Darkfire BVRAAM, ZOI-TLS, FAEB 등)을 제한 없이 운용할 수 있습니다.
       </div>`;
     }
     const list = TECH_TREE_WEAPONS[nationId] || [];

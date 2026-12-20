@@ -34,7 +34,7 @@
 
   function getBaseDmgEfficiencyLabel(acKey) {
     const k = String(acKey || '').toLowerCase();
-    if (k === NUKE_KEY) return '멀티롤·전술핵 40% [ASM]';
+    if (k === NUKE_KEY) return '멀티롤·전술핵 28%×2발 [정찰+ASM 루트]';
     if (k === LINDWURM_KEY) return '공중25%·지상220% [ASM]';
     const isRecon = !!(typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k] && AIRCRAFT[k].isRecon);
     if (isRecon) {
@@ -118,6 +118,9 @@
   function getAircraftGenSafe(acKey) {
     if (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey] && AIRCRAFT[acKey].isClassicJet) return 0.5;
     if (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[acKey] && AIRCRAFT[acKey].isRecon) return 2.0;
+    // 멀티플레이 PT 비용만 분류 세대로 낮춘 기체(X-02S)는 테크트리 노드의 mpCost를 쓴다. 서버 AIRCRAFT_GEN_MAP과 같아야 한다(audit가 대조).
+    const mpNode = (typeof TECH_TREE_AIRCRAFT !== 'undefined') ? TECH_TREE_AIRCRAFT[acKey] : null;
+    if (mpNode && Number.isFinite(mpNode.mpCost)) return mpNode.mpCost;
     if (typeof getAircraftGenNum === 'function') return getAircraftGenNum(acKey);
     return 4.0;
   }
@@ -827,6 +830,43 @@
       }
     }
 
+    // 폭파조 핵 장치: 설치된 장치를 표적 엔티티로 동기화(항공기·지상 무장으로 파괴 가능), 사라진 장치는 제거
+    {
+      const devs = conquest.nukeDevices || {};
+      const liveDev = new Set();
+      for (const sideKey of ['BLUE', 'RED']) {
+        const d = devs[sideKey];
+        if (!d || !d.alive || !Array.isArray(d.pos)) continue;
+        liveDev.add(d.id);
+        const isFriendlyD = d.team === w.mpTeam;
+        let ent = w.ground.find((g) => g.mpDeviceId === d.id);
+        if (!ent) {
+          ent = mkGround('device', d.pos[0], d.pos[2], {
+            side: isFriendlyD ? 0 : 1,
+            friendly: isFriendlyD,
+            hp: d.hp,
+            hpMax: d.hpMax,
+            radius: 12,
+            mpDeviceId: d.id,
+            isNukeDevice: true,
+            name: '핵 장치',
+            callsign: '핵 장치',
+          });
+          ent.pos[1] = d.pos[1];
+          w.ground.push(ent);
+        }
+        ent.alive = true;
+        ent.hp = d.hp;
+        ent.hpMax = d.hpMax;
+        ent.friendly = isFriendlyD;
+        ent.side = isFriendlyD ? 0 : 1;
+        ent.fuseLeftSec = d.fuseLeftSec;
+      }
+      for (const g of w.ground) {
+        if (g.isNukeDevice && !liveDev.has(g.mpDeviceId)) g.alive = false;
+      }
+    }
+
     // Also sync base structure / carrier alive & HP readouts for target lock boxes
     for (const sideKey of ['BLUE', 'RED']) {
       const b = conquest.bases && conquest.bases[sideKey];
@@ -1289,6 +1329,13 @@
     w.mpCityBuildings = (conquestMeta && conquestMeta.mapId === 'URBAN_CAPITAL') ? buildUrbanSkyscrapers(conquestMeta) : [];
     w.mpMapRevealT = conquestMeta ? 6.5 : 0;
     w.mpAsmState = { active: false, eligible: false, targetPos: null, progress: 0 };
+    // JTAC ASM 루트 지정 (서버 conquest:asm_plan으로 수신) · 소비 상태 · DFM 봉쇄 회차 · JTAC 지정 패널(IFV/순양함)
+    w.mpAsmPlan = null;
+    w.mpAsmRun = null;
+    w.mpAsmSpent = false;
+    w.mpAsmWindow = null;
+    w.mpAsmLockedOutEpoch = null;
+    w.mpJtacUi = { open: false, ipIdx: 2, routeId: 3, pending: false, lastResult: null };
     w.mpDfmState = { active: false, tgt: null, holdT: 0, dist: 0, offDeg: 0 };
     // 멀티플레이 공중급유기 (TEXACO-1 / KC-135·Il-78): 아군 후방 공역 선회, 충돌 시 양 기체 추락 후 45초 뒤 재등장
     const mySign = (w.mpTeam || 'BLUE') === 'BLUE' ? 1 : -1;
@@ -1807,6 +1854,10 @@
             W.mpDeaths = p.deaths || 0;
             W.mpA2aStreak = p.a2aStreak || 0;
             W.mpNukeReady = !!p.nukeReady;
+            if (p.sabInfo && W.player) W.player.sabInfo = p.sabInfo;   // 폭파조 핵 장치 상태 (서버 권위)
+            // 서버 권위 ASM 소비(재보급 전까지) · DFM 봉쇄 점령 회차
+            W.mpAsmSpent = !!p.asmSpent;
+            if (p.asmLockedOutEpoch != null) W.mpAsmLockedOutEpoch = p.asmLockedOutEpoch;
             if (p.squadId) W.mpSquadId = p.squadId;
             if (p.squadName) W.mpSquadName = p.squadName;
             if (p.isSquadLeader != null) W.mpIsSquadLeader = !!p.isSquadLeader;
@@ -1834,6 +1885,7 @@
             }
             continue;
           }
+          if (p.hidden) continue;   // 은신 중인 적 폭파조: 위치 없음 → 아래 정리 루프가 엔티티를 제거함
           seenRemoteIds.add(p.id);
           MP_STATE.remoteSnapshots.set(p.id, {
             pos: p.pos,
@@ -2357,6 +2409,10 @@
         }
         if (msg.isNukeStrike && typeof window.msg === 'function') {
           window.msg(W, `☢ ${msg.shooterCallsign}의 F-35C NUKE 전술핵이 ${msg.targetTeam} ${isNaval ? '기함 항공모함' : '본진'}에 직격! (-${msg.dmg})`, 5.0);
+        } else if (msg.isDeviceStrike) {
+          W.camShake = Math.max(W.camShake || 0, 1.2); W.camShakeT = 0.8; W.camShakeDur = 0.8;
+          W.flash = Math.max(W.flash || 0, 1.0);
+          if (typeof window.msg === 'function') window.msg(W, `☢ ${msg.shooterCallsign}의 핵 장치 기폭! ${msg.targetTeam} 본진 최대 HP 50% 소실 (-${msg.dmg})`, 5.0);
         }
         break;
       }
@@ -2393,8 +2449,9 @@
         const W = getActiveWorld();
         if (!W || !W.isMultiplayer) return;
         if (msg.targetId && msg.targetId === MP_STATE.peerId) {
-          // Enemy engaged DFM on us during ASM: wipe all ASM stacks/boost and lock out ASM for the rest of this turn!
-          W.mpAsmLockedOutTurn = W.mpAsmTurnSeq || 1;
+          // Enemy engaged DFM on us during ASM: 진행 중 런 소멸 + 같은 점령 회차(captureEpoch) 동안 ASM 봉쇄 (서버 권위)
+          W.mpAsmLockedOutEpoch = Number.isFinite(msg.epoch) ? msg.epoch : (Number.isFinite(msg.turnKey) ? msg.turnKey : 0);
+          if (W.mpAsmRun && typeof ASM_ROUTES_LIB !== 'undefined') W.mpAsmRun = ASM_ROUTES_LIB.newRun();
           if (W.mpAsmState) {
             W.mpAsmState.active = false;
             W.mpAsmState.gatesPassed = 0;
@@ -2408,12 +2465,69 @@
           W.camShakeT = 0.35; W.camShakeDur = 0.35;
           if (typeof beep === 'function') beep(360, 0.16, 0.05);
           if (typeof call === 'function') {
-            call(W, `🚫 ${msg.attackerCallsign || '적기'} DFM 피격! ASM 중첩 소멸 · 이번 턴 ASM 사용 불가!`, '#ff4455');
+            call(W, `🚫 ${msg.attackerCallsign || '적기'} DFM 피격! ASM 돌파 소멸 · 이번 점령 회차 동안 ASM 사용 불가!`, '#ff4455');
           }
         } else if (msg.attackerId && msg.attackerId === MP_STATE.peerId) {
           if (typeof beep === 'function') beep(1180, 0.12, 0.05);
           if (typeof call === 'function') {
-            call(W, `⚡ ASM 강제 차단! ${msg.targetCallsign || '적기'} 중첩 소멸 · 이번 턴 ASM 봉쇄!`, '#7dff8a');
+            call(W, `⚡ ASM 강제 차단! ${msg.targetCallsign || '적기'} 돌파 소멸 · 이번 점령 회차 동안 ASM 봉쇄!`, '#7dff8a');
+          }
+        }
+        break;
+      }
+
+      case 'saboteur:result': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (typeof beep === 'function') beep(msg.ok ? 1040 : 330, 0.09, 0.04);
+        if (typeof call === 'function') call(W, `${msg.ok ? '☢ 폭파조' : '✖ 폭파조'} — ${msg.message || ''}`, msg.ok ? '#ffd24a' : '#ff8a66');
+        break;
+      }
+
+      case 'conquest:asm_plan': {
+        // 아군 JTAC가 지정한 ASM 루트 (팀 전용 메시지, 적에게는 IP·상태만 공개)
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.team && W.mpTeam && msg.team !== W.mpTeam) return;
+        const prevId = W.mpAsmPlan ? W.mpAsmPlan.id : null;
+        W.mpAsmPlan = (msg.plan && typeof msg.plan === 'object') ? Object.assign({}, msg.plan) : null;
+        if (msg.reason === 'RESPAWN') W.mpAsmWindow = null;
+        const nextId = W.mpAsmPlan ? W.mpAsmPlan.id : null;
+        if (prevId !== nextId && typeof ASM_ROUTES_LIB !== 'undefined') W.mpAsmRun = ASM_ROUTES_LIB.newRun();
+        break;
+      }
+
+      case 'conquest:jtac_result': {
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (!W.mpJtacUi) W.mpJtacUi = { open: false, ipIdx: 2, routeId: 3 };
+        W.mpJtacUi.pending = false;
+        W.mpJtacUi.lastResult = { ok: !!msg.ok, reason: msg.reason || '', text: msg.message || '', t: W.t };
+        if (msg.ok && msg.plan) {
+          W.mpAsmPlan = Object.assign({}, msg.plan);
+          W.mpJtacUi.open = false;
+        }
+        if (typeof beep === 'function') beep(msg.ok ? 1040 : 330, 0.09, 0.04);
+        if (typeof call === 'function') call(W, `${msg.ok ? '📡 JTAC 지정 완료' : '✖ JTAC 지정 거부'} — ${msg.message || msg.reason || ''}`, msg.ok ? '#7dff8a' : '#ff8a66');
+        break;
+      }
+
+      case 'conquest:asm_progress': {
+        // 서버 판정 결과: 런 종료(소비 여부)·재보급 해제
+        const W = getActiveWorld();
+        if (!W || !W.isMultiplayer) return;
+        if (msg.event === 'REARMED') {
+          W.mpAsmSpent = false;
+          W.mpAsmWindow = null;
+          if (typeof call === 'function') call(W, '🛠 재보급 완료 — ASM 돌파 재사용 가능', '#54f0a0');
+        } else if (msg.event === 'END') {
+          // 런 종료 후 투하 무장 가산 창: 마지막 게이트 통과 40초 이내 + 적 본진 12km 이내 (서버가 명중 시 판정)
+          if ((msg.windowLeftSec || 0) > 0 && (msg.gates || 0) > 0) {
+            W.mpAsmWindow = { endT: W.t + msg.windowLeftSec, radiusM: msg.windowRadiusM || 12000, gates: msg.gates };
+          }
+          if (msg.consumed) {
+            W.mpAsmSpent = true;
+            if (typeof call === 'function') call(W, `ASM 소진 (서버 확인 게이트 ${msg.gates || 0}) — 재보급(활주로·FARP·기함) 후 다시 사용 가능`, '#ffd24a');
           }
         }
         break;
@@ -2428,7 +2542,8 @@
             break;
           }
           const col = msg.kind && msg.kind.includes('NUKE') ? '#ff9e44'
-            : msg.kind === 'CARRIER_EXPOSED' || msg.kind === 'STRIKE_WINDOW_OPEN' || msg.kind === 'ASM_INTERCEPTED' ? '#7dff8a'
+            : msg.kind === 'CARRIER_EXPOSED' || msg.kind === 'STRIKE_WINDOW_OPEN' || msg.kind === 'STRIKE_OPEN' || msg.kind === 'ASM_INTERCEPTED' ? '#7dff8a'
+            : msg.kind && msg.kind.startsWith('ASM_PLAN_') ? (msg.team === W.mpTeam ? '#55d8ff' : '#ff8a66')
             : msg.kind === 'ESCORT_REINFORCED' ? '#55d8ff'
             : '#ffea55';
           if (typeof call === 'function') call(W, msg.text || 'CONQUEST ALERT', col);
@@ -2706,8 +2821,8 @@
         if (!W || !W.isMultiplayer || !Array.isArray(W.mpSurfaceUnits)) return;
         const lu = W.mpSurfaceUnits.find((u) => u && u.id === msg.unitId);
         if (lu) {
-          lu.hp = msg.hp != null ? msg.hp : lu.hp;
-          lu.alive = msg.alive !== false;
+          lu.hp = msg.hpLeft != null ? msg.hpLeft : (msg.hp != null ? msg.hp : lu.hp);
+          lu.alive = msg.destroyed != null ? !msg.destroyed : (msg.alive !== false);
           if (!lu.alive && W.fx) {
             W.fx.push({ type: 'boom', pos: lu.pos.slice(), t: 0, dur: 1.8, r0: 4, r1: lu.isNaval ? 46 : 18 });
             if (typeof call === 'function') {
@@ -3356,6 +3471,35 @@
         W.mpRunwayRearmT = 0;
         if (agl > 40) W.mpRunwayRearmDone = false;
       }
+    } else if (P && P.alive && cq && cq.isNaval && !P.isSurface) {
+      // 해상전: 아군 기함 항모 근접 저공 통과 보급 (서버 isNearOwnRearmPoint 해상 기준: 기함 3.2km·고도 650m 이내)
+      // 해상 맵에는 활주로·FARP가 없어 이 경로가 없으면 ASM을 한 번 소비한 항공기가 다시 쓸 수 없음
+      const myTeamN = W.mpTeam || 'BLUE';
+      const ownCv = cq.bases && cq.bases[myTeamN];
+      const spdN = V.len(P.vel || ZERO);
+      const isHeliN = !!(P.ac && P.ac.isHeli);
+      const nearCv = !!(ownCv && Array.isArray(ownCv.pos)
+        && Math.hypot(P.pos[0] - ownCv.pos[0], P.pos[2] - ownCv.pos[2]) <= 3000
+        && P.pos[1] <= (isHeliN ? 140 : 600)
+        && spdN <= (isHeliN ? 40 : 150));
+      if (nearCv) {
+        if (!W.mpRunwayRearmDone) {
+          W.mpRunwayRearmT = (W.mpRunwayRearmT || 0) + dt * resupMul;
+          if (W.mpRunwayRearmT >= 3.2) {
+            W.mpRunwayRearmDone = true;
+            refillAllPlayerWeapons(W, P);
+            P.hp = P.hpMax || Math.round((P.ac.hp || 100) * ((doc && doc.hullMul) || 1));
+            if (typeof repairAllSubsystemsFull === 'function') repairAllSubsystemsFull(P);
+            else if (typeof repairAirSubsystems === 'function') repairAirSubsystems(P);
+            if (typeof resetPlayerEngineState === 'function') resetPlayerEngineState(P);
+            sendWs({ type: 'player:field_repair', source: '기함 근접 보급' });
+            if (typeof call === 'function') call(W, '🛠 기함 근접 보급 완료 (무장·연료·내구도 복구)', '#54f0a0');
+          }
+        }
+      } else {
+        W.mpRunwayRearmT = 0;
+        if (ownCv && Array.isArray(ownCv.pos) && Math.hypot(P.pos[0] - ownCv.pos[0], P.pos[2] - ownCv.pos[2]) > 4500) W.mpRunwayRearmDone = false;
+      }
     }
   }
 
@@ -3714,7 +3858,7 @@
       { kind: 'CAPTURE', text: '전군 중앙 레이더 공역 집결!' },
       { kind: 'HVT',     text: '지정된 HVT 최우선 격추!' },
       { kind: 'ESCORT',  text: 'AWACS 전장 진입 — 즉시 호위 요망!' },
-      { kind: 'ASM',     text: '스트라이크 윈도우 개방 — 본진 총공격(ASM)!' },
+      { kind: 'ASM',     text: '본진 타격 개방 — JTAC 지정 루트로 ASM 돌파!' },
     ],
   };
 
@@ -5091,8 +5235,31 @@
         dmg: Math.round(dmg || 0),
         weapon: String(weapon || 'ORDNANCE').slice(0, 48),
         isNuke: !!isNuke,
-        asmCorridor: inAsm,
+        asmCorridor: inAsm, // 참고용: 서버는 자체 게이트 진행 판정으로 ASM 배율을 정함
         asmGates,
+      });
+    },
+    // JTAC(IFV/순양함) ASM 루트 지정 요청 — 서버가 구역·정차 8초·플랜 상태를 검증 후 conquest:jtac_result로 응답
+    sendJtacDesignate(ipIdx, routeId) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return false;
+      sendWs({ type: 'conquest:jtac_designate', ipIdx: Math.floor(ipIdx || 0), routeId: Math.floor(routeId || 0) });
+      return true;
+    },
+    // 폭파조 [F]: 핵 장치 설치 시작/취소, 적 장치 근처에서는 해체 (서버가 구역·정차·쿨다운 검증)
+    sendSaboteurPlant(action) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected) return false;
+      sendWs({ type: 'saboteur:plant', action: String(action || 'TOGGLE') });
+      return true;
+    },
+    sendDeviceHit(deviceId, dmg, weapon) {
+      if (!MP_STATE.inMatch || !MP_STATE.connected || !deviceId) return;
+      MP_STATE.eventSeq++;
+      sendWs({
+        type: 'conquest:device_hit',
+        eventId: `${MP_STATE.peerId}_dv_${MP_STATE.eventSeq}`,
+        deviceId: String(deviceId),
+        dmg: Math.round(dmg || 0),
+        weapon: String(weapon || 'ORDNANCE').slice(0, 40),
       });
     },
     sendEscortHit(escortId, dmg, weapon) {

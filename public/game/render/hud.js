@@ -994,38 +994,114 @@ function drawMap(ctx, W, view) {
     ctx.beginPath(); ctx.moveTo(0, gz); ctx.lineTo(VW, gz); ctx.stroke();
   }
 
-  // 멀티플레이 공방전: 전술 지도(M) 전용 동적 S자 ASM 침투 경로 & 5개 게이트 표시 (매 ASM 턴마다 경로 변경)
-  if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && W.mpAsmState && W.mpAsmState.unlocked && W.mpAsmState.targetPos && Array.isArray(W.mpAsmState.gates)) {
-    const tp = W.mpAsmState.targetPos;
-    const dirZ = W.mpAsmState.dirFromBase || 1;
-    const gates = W.mpAsmState.gates;
-    const passedMask = W.mpAsmState.passedMask || 0;
-    const lockedOut = !!W.mpAsmState.lockedOut;
+  // 멀티플레이 공방전 전술 지도(M): 해상 중앙 해역 · IP 5개 · JTAC 지정 구역 · 아군 JTAC 지정 ASM 루트 · 적 JTAC IP 경보
+  if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST') {
+    const asmLibM = typeof ASM_ROUTES_LIB !== 'undefined' ? ASM_ROUTES_LIB : null;
+    const cqm = W.mpMatch && W.mpMatch.conquest;
+    const asm = W.mpAsmState || null;
+    const myTeamM = W.mpTeam || 'BLUE';
+    const enemyTeamM = myTeamM === 'BLUE' ? 'RED' : 'BLUE';
+    const ownerCol = (o) => (o === myTeamM ? '#38b6ff' : (o === enemyTeamM ? '#ff4d5a' : '#c8d2cc'));
     ctx.save();
-    ctx.strokeStyle = lockedOut ? 'rgba(255, 77, 90, 0.65)' : (W.mpAsmState.active ? '#7dff8a' : '#f59e0b');
-    ctx.lineWidth = W.mpAsmState.active ? 3.2 : 2.2;
-    ctx.setLineDash([10, 6]);
-    ctx.beginPath();
-    for (let gi = 0; gi < gates.length; gi++) {
-      const g = gates[gi];
-      const [mx, my] = toMap(tp[0] + g.xOff * dirZ, tp[2] + dirZ * g.dz);
-      if (gi === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
+    // 폭파조 핵 장치(설치 완료·신관 카운트다운)와 설치 진행 위치: 양 팀 모두에게 표시 (지상군·공격기가 예의주시할 표적)
+    if (cqm) {
+      for (const sk of ['BLUE', 'RED']) {
+        const dv = cqm.nukeDevices && cqm.nukeDevices[sk];
+        if (!dv || !dv.alive || !Array.isArray(dv.pos)) continue;
+        const [dx, dy] = toMap(dv.pos[0], dv.pos[2]);
+        const ours = dv.team === myTeamM;
+        const pulse = 12 + Math.sin(W.t * 9) * 4;
+        ctx.strokeStyle = ours ? '#7dff8a' : '#ff3a3a';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(dx, dy, pulse, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(dx - 7, dy); ctx.lineTo(dx + 7, dy); ctx.moveTo(dx, dy - 7); ctx.lineTo(dx, dy + 7); ctx.stroke();
+        txt(ctx, '☢ ' + (ours ? '아군' : '적') + ' 핵 장치 ' + Math.ceil(dv.fuseLeftSec || 0) + 's', dx, dy - pulse - 6, ours ? '#7dff8a' : '#ff6b6b', 'center', 11);
+      }
+      for (const pl of (cqm.nukePlants || [])) {
+        if (!Array.isArray(pl.pos)) continue;
+        const [px2, py2] = toMap(pl.pos[0], pl.pos[2]);
+        const ours = pl.team === myTeamM;
+        ctx.strokeStyle = ours ? '#ffd24a' : '#ff8a3a';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.arc(px2, py2, 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        txt(ctx, (pl.kind === 'PLANT' ? '☢ 설치 중 ' : '해체 중 ') + Math.round((pl.progress || 0) * 100) + '%', px2, py2 - 14, ctx.strokeStyle, 'center', 10.5);
+      }
     }
-    const [bx, by] = toMap(tp[0], tp[2]);
-    ctx.lineTo(bx, by);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    for (let gi = 0; gi < gates.length; gi++) {
-      const g = gates[gi];
-      const [mx, my] = toMap(tp[0] + g.xOff * dirZ, tp[2] + dirZ * g.dz);
-      const passed = !!(passedMask & (1 << gi));
-      ctx.fillStyle = passed ? 'rgba(85,216,255,0.28)' : (lockedOut ? 'rgba(255,77,90,0.22)' : 'rgba(245,158,11,0.25)');
-      ctx.strokeStyle = passed ? '#55d8ff' : (lockedOut ? '#ff4d5a' : '#ffd24a');
+    if (cqm && cqm.navalZone && Array.isArray(cqm.navalZone.pos)) {
+      const nz = cqm.navalZone;
+      const [zx, zy] = toMap(nz.pos[0], nz.pos[2]);
+      ctx.strokeStyle = ownerCol(nz.owner);
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(mx, my, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      txt(ctx, `${gi + 1}`, mx, my + 4, '#ffffff', 'center', 10);
-      if (gi === 0) {
-        txt(ctx, `⚡ ASM [${W.mpAsmState.routeName || 'SLALOM'}]${lockedOut ? ' (이번 턴 봉쇄됨)' : ' 진입점'}`, mx, my - 14, lockedOut ? '#ff8890' : '#ffd24a', 'center', 11);
+      ctx.setLineDash(nz.contested ? [6, 5] : []);
+      ctx.beginPath(); ctx.arc(zx, zy, Math.max(6, nz.radius * scale), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      const progTxt = Math.round(Math.abs(nz.progress || 0)) + '%' + (nz.progress > 0 ? ' BLUE' : (nz.progress < 0 ? ' RED' : ''));
+      txt(ctx, (nz.label || '중앙 해역') + ' · ' + (nz.owner === 'NEUTRAL' ? '중립' : nz.owner + ' 확보') + ' · ' + progTxt + (nz.contested ? ' · 교전 중' : ''), zx, zy - Math.max(6, nz.radius * scale) - 6, ownerCol(nz.owner), 'center', 11);
+    }
+    if (asmLibM && cqm && cqm.bases) {
+      const eb = cqm.bases[enemyTeamM];
+      const ob = cqm.bases[myTeamM];
+      const myPlan = (W.mpAsmPlan && W.mpAsmPlan.team === myTeamM) ? W.mpAsmPlan : null;
+      if (eb && Array.isArray(eb.pos)) {
+        for (let i = 0; i < asmLibM.IP_BEARINGS_DEG.length; i++) {
+          const ip = asmLibM.ipWorldPos(i, myTeamM, eb.pos);
+          const [ix, iy] = toMap(ip[0], ip[2]);
+          const sel = !!(myPlan && myPlan.ipIdx === i);
+          ctx.fillStyle = sel ? '#ffea55' : 'rgba(255, 210, 74, 0.35)';
+          ctx.beginPath(); ctx.moveTo(ix, iy - 6); ctx.lineTo(ix + 6, iy); ctx.lineTo(ix, iy + 6); ctx.lineTo(ix - 6, iy); ctx.closePath(); ctx.fill();
+          txt(ctx, 'IP' + (i + 1), ix, iy - 9, sel ? '#ffea55' : 'rgba(255,210,74,0.6)', 'center', 9.5);
+        }
+        // JTAC(IFV) 지정 구역: 육상 = 적 본진 20km
+        if (P.isSurface && P.surfaceClass === 'IFV' && !cqm.isNaval) {
+          const [ex, ey] = toMap(eb.pos[0], eb.pos[2]);
+          ctx.strokeStyle = 'rgba(85, 216, 255, 0.75)';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath(); ctx.arc(ex, ey, asmLibM.JTAC.landRangeM * scale, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          txt(ctx, 'JTAC 지정 구역 (적 본진 ' + (asmLibM.JTAC.landRangeM / 1000).toFixed(0) + 'km)', ex, ey + asmLibM.JTAC.landRangeM * scale + 14, '#8ee8ff', 'center', 10.5);
+        }
+      }
+      const fp = cqm.asmPlans && cqm.asmPlans[enemyTeamM];
+      if (fp && ob && Array.isArray(ob.pos)) {
+        const ipE = asmLibM.ipWorldPos(fp.ipIdx, enemyTeamM, ob.pos);
+        const [fx, fy] = toMap(ipE[0], ipE[2]);
+        ctx.strokeStyle = '#ff4d5a';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(fx, fy, 9, 0, Math.PI * 2); ctx.stroke();
+        txt(ctx, '⚠ 적 ASM IP' + (fp.ipIdx + 1) + (fp.state === 'DRAINING' ? ' (소진 중)' : ''), fx, fy - 13, '#ff8890', 'center', 10.5);
+      }
+    }
+    if (asm && asm.targetPos && Array.isArray(asm.gates) && asm.gates.length && asm.gates[0].pos) {
+      const gates = asm.gates;
+      const passedMask = asm.passedMask || 0;
+      const blocked = !!(asm.lockedOut || asm.spent || !asm.unlocked);
+      ctx.strokeStyle = blocked ? 'rgba(255, 77, 90, 0.65)' : (asm.active ? '#7dff8a' : '#f59e0b');
+      ctx.lineWidth = asm.active ? 3.2 : 2.2;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      for (let gi = 0; gi < gates.length; gi++) {
+        const [mx, my] = toMap(gates[gi].pos[0], gates[gi].pos[2]);
+        if (gi === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
+      }
+      const [bx, by] = toMap(asm.targetPos[0], asm.targetPos[2]);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let gi = 0; gi < gates.length; gi++) {
+        const [mx, my] = toMap(gates[gi].pos[0], gates[gi].pos[2]);
+        const passed = !!(passedMask & (1 << gi));
+        ctx.fillStyle = passed ? 'rgba(85,216,255,0.28)' : (blocked ? 'rgba(255,77,90,0.22)' : 'rgba(245,158,11,0.25)');
+        ctx.strokeStyle = passed ? '#55d8ff' : (blocked ? '#ff4d5a' : '#ffd24a');
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(mx, my, Math.max(7, Math.min(16, (gates[gi].r || 1400) * scale)), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        txt(ctx, String(gi + 1), mx, my + 4, '#ffffff', 'center', 10);
+        if (gi === 0) {
+          const tag = asm.lockedOut ? ' (DFM 봉쇄)' : (asm.spent ? ' (소진 · 재보급 필요)' : (!asm.unlocked ? ' (개방 대기)' : ' 진입점'));
+          txt(ctx, '⚡ ASM [' + (asm.routeName || 'ROUTE') + ' · ×' + (asm.maxMul || 1).toFixed(2) + ']' + tag, mx, my - 16, blocked ? '#ff8890' : '#ffd24a', 'center', 11);
+        }
       }
     }
     ctx.restore();
@@ -2720,7 +2796,7 @@ function drawAircraftStatusPanel(ctx, W, P) {
     const asymAbTag = (!isSingleEngHud && P.ab && (!!P.abL !== !!P.abR)) ? (P.abL ? 'AB L-ONLY' : 'AB R-ONLY') : null;
     const isRevThr = P.thr < -0.005;
     const thrCol = isRevThr ? '#38e8ff' : asymAbTag ? '#ffaa44' : P.ab ? '#ff7b33' : isSupersonicMil ? '#5cf' : '#7dff8a';
-    const thrTag = isRevThr ? 'REVERSE' : P.ac.noAb ? 'MAX DRY' : asymAbTag ? asymAbTag : P.ab ? 'AB ON' : isSupersonicMil ? 'SCRUISE' : P.thr >= 0.5 ? 'MIL' : 'DRY';
+    const thrTag = isRevThr ? 'REVERSE' : (P.ac.noAb || !hasAfterburnerAc(P.ac)) ? 'MAX DRY' : asymAbTag ? asymAbTag : P.ab ? 'AB ON' : isSupersonicMil ? 'SCRUISE' : P.thr >= 0.5 ? 'MIL' : 'DRY';
     txtFit(ctx, isRevThr ? `REV ${(P.thr * 100).toFixed(0)}%` : `THR ${(P.thr * 100).toFixed(0)}%`, rx, py + 40, rw * 0.54, isRevThr ? '#38e8ff' : '#9bc', 'left', 11, 8.5);
     txtFit(ctx, thrTag, rx + rw, py + 40, rw * 0.44, thrCol, 'right', 11, 8.5);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(rx, py + 44, rw, 7);
@@ -2828,6 +2904,8 @@ function drawAircraftStatusPanel(ctx, W, P) {
     pills.push([P.onGround ? (P.thrustRevOn ? 'REV BRK' : 'WHEEL BRK') : `BRK ${Math.round(P.sb * 100)}%`, P.thrustRevOn ? '#38e8ff' : '#ff9a4a']);
   } else if (P.ac.swing) {
     pills.push([`SWP ${Math.round(P.sweep)}°${P.sweepAutoMode ? 'A' : ''}`, '#5cf']);
+  } else if (P.ac.morph && Number.isFinite(P.morph)) {
+    pills.push([`WNG ${Math.round(P.morph * 100)}%A`, '#9fe4ff']); // 가변 전진익 전개율(자동)
   }
   if (P.ac.dircm) {
     const dTag = (P.ac.dircmSpec && P.ac.dircmSpec.name && P.ac.dircmSpec.name.includes('Vitebsk')) ? 'VTBSK' : 'DIRCM';
@@ -3515,17 +3593,52 @@ function drawMpMatchHud(ctx, W, P) {
       ctx.restore();
     }
 
-    // 스트라이크 윈도우 카운트다운 표시 (레이더 점령 후 75초 본진 타격 페이즈)
-    if (cq && cq.strikeWindowT > 0 && cq.strikeWindowTeam) {
-      const swSec = Math.ceil(cq.strikeWindowT);
-      const swMin = Math.floor(swSec / 60);
-      const swRem = String(swSec % 60).padStart(2, '0');
-      const isOurs = cq.strikeWindowTeam === W.mpTeam;
-      const swCol = isOurs ? '#7dff8a' : '#ff5c6c';
-      const swW = 360, swH = 26;
-      const swX = VW / 2 - swW / 2, swY = Math.max(subY + 12, VH * 0.165);
-      drawChamferBox(ctx, swX, swY, swW, swH, isOurs ? 'rgba(6, 26, 16, 0.86)' : 'rgba(34, 8, 12, 0.86)', swCol, 5, 1.5);
-      txt(ctx, `⚡ STRIKE WINDOW ${swMin}:${swRem} · ${isOurs ? '적 본진 ASM 총공격 개방!' : '적군 본진 타격 경보 — 방어 집중!'}`, VW / 2, swY + 17, swCol, 'center', 11);
+    // 본진 타격 개방 상태 (점령 유지형: 시간 만료 없이 적이 레이더 사이트/중앙 해역을 중립화할 때까지 유지)
+    if (cq && typeof ASM_ROUTES_LIB !== 'undefined' && (W.mpTeam === 'BLUE' || W.mpTeam === 'RED')) {
+      const foeTeamSw = W.mpTeam === 'BLUE' ? 'RED' : 'BLUE';
+      const oursOpen = ASM_ROUTES_LIB.isAsmOpen(cq, W.mpTeam);
+      const foeOpen = ASM_ROUTES_LIB.isAsmOpen(cq, foeTeamSw);
+      if (oursOpen || foeOpen) {
+        const zoneName = cq.isNaval ? '중앙 해역' : '레이더 사이트';
+        const swCol = oursOpen ? '#7dff8a' : '#ff5c6c';
+        const swW = 420, swH = 26;
+        const swX = VW / 2 - swW / 2, swY = Math.max(subY + 12, VH * 0.165);
+        drawChamferBox(ctx, swX, swY, swW, swH, oursOpen ? 'rgba(6, 26, 16, 0.86)' : 'rgba(34, 8, 12, 0.86)', swCol, 5, 1.5);
+        txt(ctx, oursOpen
+          ? `⚡ 적 본진 ASM 개방 · ${zoneName} 확보 유지 중 (중립화 전까지)`
+          : `⚠ 적 ASM 개방 · ${zoneName} 탈환(중립화)으로 차단하라`, VW / 2, swY + 17, swCol, 'center', 11);
+      }
+    }
+
+    // 폭파조 핵 장치 경보 (양 팀 공통): 설치 중 / 신관 카운트다운 — 지상군과 공격기가 반드시 지켜봐야 할 표적
+    if (cq && P.alive && (cq.nukeDevices || cq.nukePlants)) {
+      const devLines = [];
+      for (const sk of ['BLUE', 'RED']) {
+        const dv = cq.nukeDevices && cq.nukeDevices[sk];
+        if (!dv || !dv.alive || !Array.isArray(dv.pos)) continue;
+        const ours = dv.team === W.mpTeam;
+        const dkm = Math.hypot(P.pos[0] - dv.pos[0], P.pos[2] - dv.pos[2]) / 1000;
+        devLines.push({
+          col: ours ? '#7dff8a' : '#ff5c6c',
+          text: ours
+            ? `☢ 아군 핵 장치 기폭까지 ${Math.ceil(dv.fuseLeftSec || 0)}초 · 장치 사수! (HP ${dv.hp}/${dv.hpMax})`
+            : `☢ 적 핵 장치 기폭까지 ${Math.ceil(dv.fuseLeftSec || 0)}초 · ${dkm.toFixed(1)}km · 파괴하거나 해체하라!`,
+        });
+      }
+      for (const pl of (cq.nukePlants || [])) {
+        if (pl.kind !== 'PLANT') continue;
+        const ours = pl.team === W.mpTeam;
+        devLines.push({
+          col: ours ? '#ffd24a' : '#ff8a3a',
+          text: ours ? `☢ 아군 폭파조 핵 장치 설치 중 ${Math.round((pl.progress || 0) * 100)}% — 엄호!` : `☢ 적 폭파조 핵 장치 설치 중 ${Math.round((pl.progress || 0) * 100)}% — 격파!`,
+        });
+      }
+      let ny = Math.max(subY + 78, VH * 0.27);
+      for (const ln of devLines.slice(0, 3)) {
+        drawChamferBox(ctx, VW / 2 - 260, ny, 520, 26, 'rgba(40, 10, 10, 0.88)', ln.col, 5, 1.6);
+        txt(ctx, ln.text, VW / 2, ny + 17, ln.col, 'center', 11);
+        ny += 30;
+      }
     }
 
     // 리스폰 대기 중 아군 관전 HUD 배지 (DFM/ASM 우선 관전)
@@ -3630,7 +3743,8 @@ function drawMpMatchHud(ctx, W, P) {
       const aw = 450 + (isSilent || isReconExposed ? 80 : 0) + (asm.ewCover ? 85 : 0) + (boostTag ? 75 : 0), ah = 32;
       const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
       drawChamferBox(ctx, ax, ay, aw, ah, boxBg, boxBd, 5, 1.8);
-      txt(ctx, `${prefix} · GATE ${asm.gatesPassed || 1}/5 · 화력 +${pct}%${boostTag}${ewTag}`, VW / 2, ay + 20, txtCol, 'center', 11.5);
+      const slowTag = asm.slow ? ' · 저속기 ×1.2' : '';
+      txt(ctx, `${prefix} · ${asm.routeName || 'ROUTE'} GATE ${asm.gatesPassed || 1}/${asm.gateCount || 1} · 화력 +${pct}%${slowTag}${boostTag}${ewTag}`, VW / 2, ay + 20, txtCol, 'center', 11.5);
       // High-speed ASM peripheral speedlines
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 200, 72, 0.28)';
@@ -3645,17 +3759,44 @@ function drawMpMatchHud(ctx, W, P) {
         ctx.stroke();
       }
       ctx.restore();
+    } else if (P.alive && !P.isSurface && W.mpAsmWindow && W.t < W.mpAsmWindow.endT && W.mpAsmState && W.mpAsmState.targetPos
+      && Math.hypot(P.pos[0] - W.mpAsmState.targetPos[0], P.pos[2] - W.mpAsmState.targetPos[2]) <= W.mpAsmWindow.radiusM) {
+      // 런 종료 후 투하 무장 가산 유지: 마지막 게이트 40초 이내 + 적 본진 12km 이내 (벗어나면 해제)
+      const wn = W.mpAsmWindow;
+      const dB = Math.hypot(P.pos[0] - W.mpAsmState.targetPos[0], P.pos[2] - W.mpAsmState.targetPos[2]) / 1000;
+      const aw = 430, ah = 26;
+      const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
+      drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(26, 18, 4, 0.86)', '#f59e0b', 5, 1.4);
+      txt(ctx, `⚡ ASM 가산 유지 ${Math.max(0, wn.endT - W.t).toFixed(0)}초 · 본진 ${dB.toFixed(1)}/${(wn.radiusM / 1000).toFixed(0)}km 이내 투하 인정 (게이트 ${wn.gates})`, VW / 2, ay + 17, '#ffd24a', 'center', 10.5);
     } else if (P.alive && W.mpAsmState && W.mpAsmState.lockedOut && W.mpAsmState.unlocked) {
       const aw = 370, ah = 28;
       const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
       drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(38, 10, 12, 0.86)', '#ff4d5a', 5, 1.4);
-      txt(ctx, '🚫 DFM 피격으로 ASM 차단됨 — 이번 턴 ASM 사용 불가', VW / 2, ay + 18, '#ff9aa2', 'center', 11);
+      txt(ctx, '🚫 DFM 피격으로 ASM 차단됨 — 이번 점령 회차 동안 ASM 사용 불가', VW / 2, ay + 18, '#ff9aa2', 'center', 11);
     } else if (P.alive && W.mpAsmState && W.mpAsmState.inCorridorBox && !W.mpAsmState.speedOk) {
       const asm = W.mpAsmState;
       const aw = 370, ah = 28;
       const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
       drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(32, 16, 4, 0.84)', '#fb923c', 5, 1.4);
       txt(ctx, `⚡ ASM 가속 필요 (${asm.curSpdKt}kt / 필요 ${asm.minSpdKt}kt 이상)`, VW / 2, ay + 18, '#fdba74', 'center', 11);
+    } else if (P.alive && !P.isSurface && W.mpAsmState && W.mpAsmState.canAsmRole && W.mpAsmState.unlocked) {
+      // ASM 개방 중 상태 안내: JTAC 지정 대기 / 소진(재보급 필요) / 플랜 소진 중 / 진입 대기
+      const asm = W.mpAsmState;
+      const aw = 460, ah = 26;
+      const ax = VW / 2 - aw / 2, ay = Math.max(subY + 44, VH * 0.215);
+      let line = '', col = '#ffd24a';
+      if (!asm.hasPlan) { line = '📡 JTAC 지정 대기 — 아군 IFV/순양함이 루트를 지정해야 ASM 가능'; col = '#8ee8ff'; }
+      else if (asm.spent) { line = '⛽ ASM 소진 — 재보급(활주로·FARP·기함 근접) 후 다시 돌파 가능'; col = '#fdba74'; }
+      else if (asm.planState === 'DRAINING') { line = '⚠ JTAC 무력화 — 새 진입 차단 (돌파 중인 아군기만 유지)'; col = '#ff9aa2'; }
+      else if (asm.gates && asm.gates[0] && asm.gates[0].pos && Math.hypot(P.pos[0] - asm.gates[0].pos[0], P.pos[2] - asm.gates[0].pos[2]) < 30000) {
+        const dIp = Math.hypot(P.pos[0] - asm.gates[0].pos[0], P.pos[2] - asm.gates[0].pos[2]) / 1000;
+        line = `⚡ ASM 준비 · IP${(asm.ipIdx || 0) + 1} 링까지 ${dIp.toFixed(1)}km → ${asm.routeName} (게이트 ${asm.gateCount} · 최대 ×${(asm.maxMul || 1).toFixed(2)})`;
+        col = '#ffd24a';
+      }
+      if (line) {
+        drawChamferBox(ctx, ax, ay, aw, ah, 'rgba(8, 18, 24, 0.80)', col, 5, 1.2);
+        txt(ctx, line, VW / 2, ay + 17, col, 'center', 10.5);
+      }
     }
 
     // 특수 행동 보너스 점수 팝업 (에이스 컴뱃 스타일)

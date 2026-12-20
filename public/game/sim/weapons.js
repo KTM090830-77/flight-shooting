@@ -463,6 +463,7 @@ function stepWorld(W, inp) {
     if (typeof stepSurfaceAiUnits === 'function') stepSurfaceAiUnits(W, dt);
     if (typeof stepSurfaceInfantrySquads === 'function') stepSurfaceInfantrySquads(W, dt);
     if (typeof stepSurfaceProjectiles === 'function') stepSurfaceProjectiles(W, dt);
+    if (typeof flushMpSurfaceHits === 'function') flushMpSurfaceHits(W, false);
   }
   if (typeof stepCordiumTrails === 'function') stepCordiumTrails(W, dt);
   if (typeof stepHeliosShells === 'function') stepHeliosShells(W, dt);
@@ -640,7 +641,7 @@ function stepWorld(W, inp) {
   if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST') {
     if (W.mpMapRevealT > 0) W.mpMapRevealT = Math.max(0, W.mpMapRevealT - dt);
     // 1) Urban Capital 3D skyscraper physical collision
-    if (P.alive && Array.isArray(W.mpCityBuildings) && W.mpCityBuildings.length) {
+    if (P.alive && Array.isArray(W.mpCityBuildings) && W.mpCityBuildings.length && !(P.isSurface && P.surfaceSpec && P.surfaceSpec.collisionDamage)) {
       for (let i = 0; i < W.mpCityBuildings.length; i++) {
         const b = W.mpCityBuildings[i];
         if (P.pos[1] < b.h + 3 && Math.abs(P.pos[0] - b.x) < b.hw + 7 && Math.abs(P.pos[2] - b.z) < b.hd + 7) {
@@ -702,15 +703,20 @@ function stepWorld(W, inp) {
     const cq = W.mpMatch && W.mpMatch.conquest;
     const enemyTeam = W.mpTeam === 'BLUE' ? 'RED' : 'BLUE';
     const enemyBase = cq && cq.bases && cq.bases[enemyTeam];
-    const targetUnlocked = !!(cq && enemyBase && (cq.isNaval ? ((cq.aliveEscorts && cq.aliveEscorts[enemyTeam]) === 0) : (cq.radarSite && cq.radarSite.owner === W.mpTeam)));
+    const asmLib = (typeof ASM_ROUTES_LIB !== 'undefined') ? ASM_ROUTES_LIB : null;
+    // 본진 타격 가능(서버 base_hit 판정과 동일): 육상 = 레이더 점령, 해상 = 적 호위함 전멸
+    const baseHitOpen = !!(cq && enemyBase && (cq.isNaval ? ((cq.aliveEscorts && cq.aliveEscorts[enemyTeam]) === 0) : (cq.radarSite && cq.radarSite.owner === W.mpTeam)));
+    // ASM 개방(명세 §11): 육상 = 레이더 점령 유지, 해상 = 적 호위함 전멸 + 중앙 해역 확보
+    const targetUnlocked = !!(cq && enemyBase && (asmLib ? asmLib.isAsmOpen(cq, W.mpTeam) : baseHitOpen));
     const distToEnemyBase = (P.alive && enemyBase && enemyBase.pos) ? V.dist(P.pos, enemyBase.pos) : Infinity;
-    const penetratorPreStrike = !!(roleProf.canPreStrikeBase && !targetUnlocked && enemyBase && distToEnemyBase <= 8000);
-    if (targetUnlocked && !W._prevAsmTargetUnlocked) {
-      W.mpAsmTurnSeq = (W.mpAsmTurnSeq || 0) + 1;
-    }
-    W._prevAsmTargetUnlocked = targetUnlocked;
-    const asmLockedOut = !!(W.mpAsmTurnSeq && W.mpAsmLockedOutTurn === W.mpAsmTurnSeq);
+    const penetratorPreStrike = !!(roleProf.canPreStrikeBase && !baseHitOpen && enemyBase && distToEnemyBase <= 8000);
+    // JTAC 플랜(서버 conquest:asm_plan, 아군 팀 전용) · 항공기별 ASM 소비(재보급 전까지) · DFM 봉쇄(같은 점령 회차 동안)
+    const asmPlan = (W.mpAsmPlan && W.mpAsmPlan.team === W.mpTeam) ? W.mpAsmPlan : null;
+    const captureEpoch = (cq && cq.captureEpoch && cq.captureEpoch[W.mpTeam]) || 0;
+    const asmLockedOut = W.mpAsmLockedOutEpoch != null && W.mpAsmLockedOutEpoch === captureEpoch;
+    const asmSpent = !!W.mpAsmSpent;
     const asmEligible = !isHeliAc && !!roleProf.canAsm && !asmLockedOut;
+    const asmSlowAc = !!(asmLib && asmLib.isSlowRole(roleProf.role));
     const dirFromBase = W.mpTeam === 'BLUE' ? 1 : -1;
     // Helper for Ace Combat-style special action bonus score popups
     const pushMpBonus = (label, pts, col) => {
@@ -749,105 +755,101 @@ function stepWorld(W, inp) {
     const acVMax = (P.ac && P.ac.vMax) ? P.ac.vMax : 380;
     const ASM_GATE_BOOST_MPS = clamp(acVMax * 0.042, 6.2, 16.5); // ~12kt (A-10) ~ +32kt (high-speed interceptors)
     const ASM_GATE_BOOST_KT = Math.round(ASM_GATE_BOOST_MPS * 1.94384);
-    // Dynamic S-Curve ASM routes that rotate every ASM turn/window
-    const ASM_ROUTE_VARIANTS = [
-      { name: 'ALPHA S-SLALOM', gates: [{ dz: 14500, xOff: 0, y: 1050 }, { dz: 11400, xOff: 1050, y: 820 }, { dz: 8300, xOff: -1050, y: 620 }, { dz: 5200, xOff: 900, y: 440 }, { dz: 2100, xOff: 0, y: 280 }] },
-      { name: 'BRAVO INV-SLALOM', gates: [{ dz: 14500, xOff: 0, y: 1050 }, { dz: 11400, xOff: -1100, y: 820 }, { dz: 8300, xOff: 1050, y: 620 }, { dz: 5200, xOff: -900, y: 440 }, { dz: 2100, xOff: 0, y: 280 }] },
-      { name: 'CHARLIE WIDE-HOOK', gates: [{ dz: 14500, xOff: -700, y: 1080 }, { dz: 11400, xOff: 1250, y: 840 }, { dz: 8300, xOff: 850, y: 630 }, { dz: 5200, xOff: -1050, y: 450 }, { dz: 2100, xOff: 0, y: 280 }] },
-      { name: 'DELTA DOUBLE-CHICANE', gates: [{ dz: 14500, xOff: 800, y: 1060 }, { dz: 11400, xOff: -950, y: 830 }, { dz: 8300, xOff: 1150, y: 620 }, { dz: 5200, xOff: -800, y: 440 }, { dz: 2100, xOff: 0, y: 280 }] },
-      { name: 'ECHO DEEP-FLANK', gates: [{ dz: 14500, xOff: -900, y: 1080 }, { dz: 11400, xOff: -1200, y: 840 }, { dz: 8300, xOff: 950, y: 620 }, { dz: 5200, xOff: 850, y: 440 }, { dz: 2100, xOff: 0, y: 280 }] },
-    ];
-    const routeSeed = ((W.mpAsmTurnSeq || 1) + (W.mpRoomId ? W.mpRoomId.charCodeAt(0) : 0)) % ASM_ROUTE_VARIANTS.length;
-    const activeRoute = ASM_ROUTE_VARIANTS[Math.abs(routeSeed) % ASM_ROUTE_VARIANTS.length];
-    const ASM_SLALOM_GATES = activeRoute.gates;
-    const getAsmSlalomCenterX = (dzAlongVal) => {
-      if (dzAlongVal >= ASM_SLALOM_GATES[0].dz) return ASM_SLALOM_GATES[0].xOff * dirFromBase;
-      const last = ASM_SLALOM_GATES[ASM_SLALOM_GATES.length - 1];
-      if (dzAlongVal <= last.dz) return last.xOff * dirFromBase;
-      for (let i = 0; i < ASM_SLALOM_GATES.length - 1; i++) {
-        const g0 = ASM_SLALOM_GATES[i];
-        const g1 = ASM_SLALOM_GATES[i + 1];
-        if (dzAlongVal <= g0.dz && dzAlongVal >= g1.dz) {
-          const t = (g0.dz - dzAlongVal) / Math.max(1, g0.dz - g1.dz);
-          return (g0.xOff + (g1.xOff - g0.xOff) * t) * dirFromBase;
-        }
+    // JTAC 지정 루트(public/game/data/asm_routes.js) 월드 게이트 캐시: 플랜·엄격 판정이 바뀔 때만 재계산
+    // (서버가 같은 정의로 게이트 진행을 직접 판정해 본진 배율을 정하므로, 여기서는 HUD·효과·부스트용 예측만 수행)
+    let asmGatesW = null;
+    if (asmLib && asmPlan && enemyBase && enemyBase.pos) {
+      const gKey = asmPlan.id + '|' + (roleProf.strictDfmAsm ? 1 : 0) + '|' + W.mpTeam;
+      if (W._mpAsmGateKey !== gKey) {
+        W._mpAsmGateKey = gKey;
+        W._mpAsmGates = asmLib.buildWorldGates(asmPlan.routeId, asmPlan.ipIdx, W.mpTeam, enemyBase.pos, !!roleProf.strictDfmAsm);
+        W.mpAsmRun = asmLib.newRun();
       }
-      return 0;
-    };
+      asmGatesW = W._mpAsmGates;
+    } else {
+      W._mpAsmGateKey = null;
+      W._mpAsmGates = null;
+    }
+    const asmRoute = (asmLib && asmPlan) ? asmLib.getRoute(asmPlan.routeId) : null;
+    if (asmLib && !W.mpAsmRun) W.mpAsmRun = asmLib.newRun();
+    const asmRun = W.mpAsmRun || null;
     const curSpd = P.alive ? V.len(P.vel || ZERO) : 0;
     const speedOk = curSpd >= roleProf.minAsmSpd;
-    const maxDx = roleProf.strictDfmAsm ? 980 : 1380;
-    const maxAlt = roleProf.strictDfmAsm ? 1180 : 1480;
-    const canRunAsmNow = targetUnlocked || penetratorPreStrike;
-    if (P.alive && canRunAsmNow && asmEligible && enemyBase && enemyBase.pos) {
-      const dzAlong = (P.pos[2] - enemyBase.pos[2]) * dirFromBase;
-      const slalomCenterX = enemyBase.pos[0] + getAsmSlalomCenterX(dzAlong);
-      const dx = Math.abs(P.pos[0] - slalomCenterX);
-      const alt = P.pos[1];
-      const headingOk = V.dot(P.f, [0, 0, -dirFromBase]) > 0.55;
-      const maxCorridorZ = penetratorPreStrike ? 8000 : 15200;
-      if (dzAlong >= 300 && dzAlong <= maxCorridorZ && dx <= maxDx && alt >= 20 && alt <= maxAlt && headingOk) {
-        inCorridorBox = true;
-        if (speedOk) {
-          asmActive = true;
-          asmProgress = clamp(1 - dzAlong / 15200, 0, 1);
-          // 5-gate S-curve slalom combo tracking (14.5 -> 11.4 -> 8.3 -> 5.2 -> 2.1km)
-          for (let gi = 0; gi < ASM_SLALOM_GATES.length; gi++) {
-            const bit = 1 << gi;
-            const g = ASM_SLALOM_GATES[gi];
-            const gx = enemyBase.pos[0] + g.xOff * dirFromBase;
-            const gateDx = Math.abs(P.pos[0] - gx);
-            if (!(passedMask & bit) && dzAlong <= g.dz + 220 && gateDx <= maxDx * 1.1) {
-              passedMask |= bit;
-              gatesPassed = Math.min(5, gatesPassed + 1);
-              W.camShake = Math.max(W.camShake || 0, 0.55 + gatesPassed * 0.08);
-              W.camShakeT = 0.20; W.camShakeDur = 0.20;
-              if (typeof window !== 'undefined' && window.SFX) window.SFX.playAsmGate(gatesPassed);
-              else if (typeof beep === 'function') beep(560 + gatesPassed * 95, 0.07, 0.03);
-              // Forced speed boost proportional to aircraft vMax per gate passed (maintained until weapon release)
-              if (!boostConsumed) {
-                const maxCap = acVMax * 1.18;
-                const baseFloor = boostFloorSpd > 0 ? boostFloorSpd : Math.max(curSpd, roleProf.minAsmSpd);
-                boostFloorSpd = Math.min(maxCap, baseFloor + ASM_GATE_BOOST_MPS);
-                boostKt = Math.min(ASM_GATE_BOOST_KT * 5, boostKt + ASM_GATE_BOOST_KT);
-                if (P.vel && curSpd > 1) {
-                  const boostedSpd = Math.min(maxCap, curSpd + ASM_GATE_BOOST_MPS);
-                  const dirV = V.mul(P.vel, 1 / curSpd);
-                  P.vel = V.mul(dirV, boostedSpd);
-                }
-              }
-            }
-          }
-          if (gatesPassed < 1) gatesPassed = 1;
-          // Maintain forced ASM gate speed boost until weapon release
-          if (!boostConsumed && boostFloorSpd > 0 && P.vel) {
-            const nowSpd = V.len(P.vel);
-            if (nowSpd > 1 && nowSpd < boostFloorSpd) {
-              const targetSpd = Math.min(boostFloorSpd, nowSpd + 160 * dt);
-              const dirV = V.mul(P.vel, 1 / nowSpd);
-              P.vel = V.mul(dirV, targetSpd);
-            }
-          }
-          // Roll stabilization + soft low-altitude TFR cushion for thrilling low-level penetration
-          if (P.w && Math.abs(inp.roll || 0) < 0.18) P.w[2] *= Math.max(0, 1 - 2.4 * dt);
-          if (alt < 130 && P.vel && P.vel[1] < -6 && P.w && (inp.pitch || 0) <= 0.1) {
-            P.w[0] = Math.min(P.w[0] + 1.4 * dt, 0.55);
-          }
-          // Visual AAA flak tracers crisscrossing ASM corridor (suppressed in test ceasefire mode)
-          if (!isTestCeasefire(W)) {
-            let tAcc = (prevAsm.tracerT || 0) - dt;
-            if (!W.mpAsmTracers) W.mpAsmTracers = [];
-            if (tAcc <= 0) {
-              tAcc = 0.14;
-              const origin = [enemyBase.pos[0] + rsym(650), 25 + Math.random() * 45, enemyBase.pos[2] + dirFromBase * (200 + Math.random() * 1400)];
-              const aimPt = [P.pos[0] + rsym(240), Math.max(50, P.pos[1] + rsym(140)), P.pos[2] - dirFromBase * (120 + Math.random() * 450)];
-              const tDir = V.norm(V.sub(aimPt, origin));
-              W.mpAsmTracers.push({ pos: origin, vel: V.mul(tDir, 920), t: 0, life: 1.4 });
-              if (W.mpAsmTracers.length > 28) W.mpAsmTracers.shift();
-            }
-            prevAsm.tracerT = tAcc;
-          }
+    const canStartAsm = !!(asmPlan && asmPlan.state === 'ACTIVE' && targetUnlocked && asmEligible && !asmSpent);
+    let asmEv = null;
+    if (P.alive && asmLib && asmRun && asmGatesW && asmGatesW.length && enemyBase && enemyBase.pos && asmEligible && (canStartAsm || asmRun.active)) {
+      asmEv = asmLib.stepRun(asmRun, { pos: P.pos, prevPos: W._mpAsmPrevPos, fwd: P.f, spd: curSpd, dt }, asmGatesW, {
+        basePos: enemyBase.pos, strict: !!roleProf.strictDfmAsm, minSpd: roleProf.minAsmSpd, canStart: canStartAsm,
+      });
+    } else if (asmRun && asmRun.active) {
+      Object.assign(asmRun, asmLib.newRun());
+      asmEv = 'END';
+    }
+    W._mpAsmPrevPos = P.alive ? P.pos.slice() : null;
+    asmActive = !!(asmRun && asmRun.active);
+    if (asmActive) {
+      gatesPassed = asmRun.gatesPassed;
+      passedMask = (1 << Math.min(30, gatesPassed)) - 1;
+      asmProgress = asmGatesW && asmGatesW.length ? clamp(gatesPassed / asmGatesW.length, 0, 1) : 0;
+      inCorridorBox = true;
+    } else if (canStartAsm && asmGatesW && asmGatesW.length && P.alive) {
+      const g0 = asmGatesW[0];
+      inCorridorBox = Math.hypot(P.pos[0] - g0.pos[0], P.pos[2] - g0.pos[2]) <= g0.r * 1.6
+        && P.pos[1] <= (roleProf.strictDfmAsm ? asmLib.GATE.maxAltStrict : asmLib.GATE.maxAlt);
+    }
+    if (asmEv === 'START' || asmEv === 'GATE' || asmEv === 'COMPLETE') {
+      W.camShake = Math.max(W.camShake || 0, 0.55 + Math.min(9, gatesPassed) * 0.08);
+      W.camShakeT = 0.20; W.camShakeDur = 0.20;
+      if (typeof window !== 'undefined' && window.SFX) window.SFX.playAsmGate(gatesPassed);
+      else if (typeof beep === 'function') beep(560 + gatesPassed * 95, 0.07, 0.03);
+      // 게이트 통과마다 강제 가속 (무장 투하 전까지 유지)
+      if (!boostConsumed) {
+        const maxCap = acVMax * 1.18;
+        const baseFloor = boostFloorSpd > 0 ? boostFloorSpd : Math.max(curSpd, roleProf.minAsmSpd);
+        boostFloorSpd = Math.min(maxCap, baseFloor + ASM_GATE_BOOST_MPS);
+        boostKt = Math.min(ASM_GATE_BOOST_KT * 5, boostKt + ASM_GATE_BOOST_KT);
+        if (P.vel && curSpd > 1) {
+          const boostedSpd = Math.min(maxCap, curSpd + ASM_GATE_BOOST_MPS);
+          const dirV = V.mul(P.vel, 1 / curSpd);
+          P.vel = V.mul(dirV, boostedSpd);
         }
+      }
+      if (asmEv === 'COMPLETE' && typeof call === 'function' && asmPlan) {
+        call(W, '⚡ 전 게이트 통과 (' + gatesPassed + '/' + asmGatesW.length + ') — 본진 타격 배율 ×' + asmLib.routeMul(asmPlan.routeId, gatesPassed, asmSlowAc).toFixed(2), '#7dff8a');
+      }
+    } else if (asmEv === 'END' && asmRun && typeof call === 'function') {
+      const why = asmRun.endReason === 'TUBE_EXIT' ? '루트 이탈' : (asmRun.endReason === 'PASSED_BASE' ? '본진 통과' : '중단');
+      call(W, 'ASM 런 종료 (' + why + ')', '#ffd24a');
+    }
+    if (asmActive && P.alive) {
+      const alt = P.pos[1];
+      // Maintain forced ASM gate speed boost until weapon release
+      if (!boostConsumed && boostFloorSpd > 0 && P.vel) {
+        const nowSpd = V.len(P.vel);
+        if (nowSpd > 1 && nowSpd < boostFloorSpd) {
+          const targetSpd = Math.min(boostFloorSpd, nowSpd + 160 * dt);
+          const dirV = V.mul(P.vel, 1 / nowSpd);
+          P.vel = V.mul(dirV, targetSpd);
+        }
+      }
+      // Roll stabilization + soft low-altitude TFR cushion for thrilling low-level penetration
+      if (P.w && Math.abs(inp.roll || 0) < 0.18) P.w[2] *= Math.max(0, 1 - 2.4 * dt);
+      if (alt < 130 && P.vel && P.vel[1] < -6 && P.w && (inp.pitch || 0) <= 0.1) {
+        P.w[0] = Math.min(P.w[0] + 1.4 * dt, 0.55);
+      }
+      // Visual AAA flak tracers crisscrossing ASM corridor (suppressed in test ceasefire mode)
+      if (!isTestCeasefire(W) && enemyBase && enemyBase.pos) {
+        let tAcc = (prevAsm.tracerT || 0) - dt;
+        if (!W.mpAsmTracers) W.mpAsmTracers = [];
+        if (tAcc <= 0) {
+          tAcc = 0.14;
+          const origin = [enemyBase.pos[0] + rsym(650), 25 + Math.random() * 45, enemyBase.pos[2] + dirFromBase * (200 + Math.random() * 1400)];
+          const aimPt = [P.pos[0] + rsym(240), Math.max(50, P.pos[1] + rsym(140)), P.pos[2] - dirFromBase * (120 + Math.random() * 450)];
+          const tDir = V.norm(V.sub(aimPt, origin));
+          W.mpAsmTracers.push({ pos: origin, vel: V.mul(tDir, 920), t: 0, life: 1.4 });
+          if (W.mpAsmTracers.length > 28) W.mpAsmTracers.shift();
+        }
+        prevAsm.tracerT = tAcc;
       }
     }
     if (!asmActive) {
@@ -875,7 +877,7 @@ function stepWorld(W, inp) {
         if (V.dist(al.pos, P.pos) <= 25000) { ewCover = true; break; }
       }
     }
-    const asmDmgMul = asmActive ? (1.15 + Math.max(0, gatesPassed - 1) * 0.10) : 1.0;
+    const asmDmgMul = (asmActive && asmLib && asmPlan) ? asmLib.routeMul(asmPlan.routeId, gatesPassed, asmSlowAc) : 1.0;
     const isStealthMultirole = !!(roleProf.role === 'MULTIROLE' && P.ac && P.ac.stealthLock > 0);
     const isReconMarkedNow = !!(P.reconMarkedUntil && W.t < P.reconMarkedUntil);
     const asmSilent = !!(asmActive && isStealthMultirole && !isReconMarkedNow);
@@ -889,17 +891,29 @@ function stepWorld(W, inp) {
       speedOk,
       curSpdKt: Math.round(curSpd * 1.94384),
       minSpdKt: Math.round(roleProf.minAsmSpd * 1.94384),
-      eligible: asmEligible,
+      eligible: asmEligible && !asmSpent,
+      canAsmRole: !isHeliAc && !!roleProf.canAsm,
       lockedOut: asmLockedOut,
+      spent: asmSpent,
       strict: !!roleProf.strictDfmAsm,
-      unlocked: targetUnlocked || penetratorPreStrike,
+      unlocked: targetUnlocked,
+      baseHitOpen,
+      hasPlan: !!asmPlan,
+      planState: asmPlan ? asmPlan.state : null,
+      planBy: asmPlan ? asmPlan.byCallsign : null,
+      ipIdx: asmPlan ? asmPlan.ipIdx : null,
+      slow: asmSlowAc,
+      maxMul: (asmLib && asmPlan && asmGatesW) ? asmLib.routeMul(asmPlan.routeId, asmGatesW.length, asmSlowAc) : 1.0,
       targetPos: enemyBase ? enemyBase.pos : null,
       dirFromBase,
       progress: asmProgress,
       gatesPassed,
       passedMask,
-      gates: ASM_SLALOM_GATES,
-      routeName: activeRoute.name,
+      gates: asmGatesW || [],
+      gateCount: asmGatesW ? asmGatesW.length : 0,
+      nextGate: asmActive ? asmRun.next : 0,
+      routeName: asmRoute ? asmRoute.name : '',
+      routeNameKo: asmRoute ? asmRoute.nameKo : '',
       boostFloorSpd,
       boostKt,
       boostConsumed,
@@ -1227,9 +1241,9 @@ function stepWorld(W, inp) {
         dfmTgt.asmActive = false;
         dfmTgt.mpAsmLockedOutTurn = true;
         dfmTgt.mpAsmPullUpT = 999;
-        pushMpBonus('⚡ ASM 강제 차단 (턴 봉쇄)', 150, '#7dff8a');
+        pushMpBonus('⚡ ASM 강제 차단 (점령 회차 봉쇄)', 150, '#7dff8a');
         if (typeof beep === 'function') beep(1180, 0.12, 0.05);
-        call(W, `⚡ ASM 강제 차단! ${dfmTgt.callsign || '적기'} 중첩 소멸 · 이번 턴 ASM 사용 불가!`, '#7dff8a');
+        call(W, `⚡ ASM 강제 차단! ${dfmTgt.callsign || '적기'} 돌파 소멸 · 이번 점령 회차 동안 ASM 봉쇄!`, '#7dff8a');
       }
     }
 

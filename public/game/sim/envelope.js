@@ -80,7 +80,7 @@ function buildAircraftEnvelope(ac) {
     const aero = _aeroAtSweep(ac, sweepDeg);
     const aoaLim = clamp(Math.min(ac.fcsAoA || aero.aStall, aero.aStall), 4 * D2R, 65 * D2R);
     const wingAero = hasWingEval
-      ? evalWingPlanformAero(ac.key, M, aoaLim * R2D, sweepDeg, ac)
+      ? evalWingPlanformAero(ac.key, M, aoaLim * R2D, sweepDeg, ac, ac.morph ? morphAutoTarget(ac, M, aoaLim * R2D) : undefined)
       : { liftMul: 1, inducedDragMul: 1, waveDragMul: 1, extraCd: 0 };
     const clLimRaw = clOf(aoaLim, false, aero, ac, null) * (wingAero.liftMul || 1.0);
     mClLim[im] = Number.isFinite(clLimRaw) ? Math.max(0.15, clLimRaw) : 1.0;

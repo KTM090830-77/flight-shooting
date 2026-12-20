@@ -452,6 +452,7 @@ function bombExplode(W, b, pos) {
     hurt(W, g, dmg, b.fromWing ? (B.name + ' (아군)') : B.name); if (!g.friendly) hit++;
     if (buddyB.active && !b.fromWing && typeof call === 'function') call(W, '🎯 BUDDY LASE HIT (+20% DMG)', '#7dff8a');
   }
+  if (typeof mpSurfaceSplash === 'function' && B) hit += mpSurfaceSplash(W, pos, B.radius, B.dmg * wingMul, B.name, { skip: !!b.fromWing, includeRemote: true, falloff: 0.7 });
   if (hit > 0 && !b.fromWing && W.stats && W.stats.hits) {
     if (b.type === 'kab500' || b.type === 'walleye') W.stats.hits.agm++;
     else W.stats.hits.bomb++;
@@ -1076,6 +1077,7 @@ function sdbExplode(W, a, pos) {
     if (a.type === 'gbu27' || a.type === 'gbu31') W.stats.hits.bomb++;
     else W.stats.hits.agm++;
   }
+  if (typeof mpSurfaceSplash === 'function') hit += mpSurfaceSplash(W, pos, S.radius, S.dmg * 0.8, S.name, { includeRemote: false, falloff: 0.35 });
   if (!hit) msg(W, `${S.name} 착탄 폭발`, 2);
 }
 

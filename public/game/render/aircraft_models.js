@@ -2,6 +2,13 @@
 // 재질 태그: 'body' | 'bodyDark' | 'canopy' | 'radome' | 'intake' | 'nozzle' | 'accent'
 
 (function () {
+  // buildRealisticAirframe 옵션 허용값. 모르는 intake는 흡입구가 그려지지 않고, 모르는 tailType은 쌍미익 분기로 떨어진다.
+  window.AIRFRAME_OPTION_VALUES = {
+    intake: ['chin', 'sideBox', 'dsi', 'underTwin', 'sideRound', 'dorsal', 'none'],
+    tailType: ['single', 'twin', 'canted', 'vtail', 'htail', 'tailless'],
+    canopy: ['bubble', 'tandem', 'sideBySide', 'bomber', 'stealth', 'coffin', 'none'],
+    nozzleStyle: ['round', 'tvc2d'],
+  };
   const _sym = (parts) => {
     const out = parts.slice();
     for (let i = 0; i < parts.length; i++) {
@@ -539,6 +546,7 @@
       dims: { noseZ: nZ, tailZ: tZ, bodyW: bw, topH: th, botH: bh, wingSpan, wingY, wingZ, tailType: tType },
       anchors: { wing: wingGeom, tail: tailGeom, canard: canardGeom },
       rig: spec.rig ? Object.assign({}, spec.rig) : null,
+      buildSpec: { intake: spec.intake || 'sideBox', tailType: tType, canopy: spec.canopy || 'bubble', nozzleStyle: spec.nozzleStyle || 'round' },
       parts,
     };
   }
@@ -632,7 +640,7 @@
   MODELS.f18c = buildRealisticAirframe({
     noseZ: 8.9, tailZ: -8.1, bodyW: 1.54, topH: 0.72, botH: 0.52,
     canopy: 'bubble', canopyZF: 6.0, canopyZR: 2.5, canopyW: 0.62, canopyH: 0.78,
-    intake: 'sideTwin', intakeX: 0.74, intakeW: 0.68, intakeZF: 2.9, intakeZR: -6.5,
+    intake: 'underTwin', intakeX: 0.74, intakeW: 0.68, intakeZF: 2.9, intakeZR: -6.5,
     lex: { rx: 0.82, tx: 1.82, zF: 6.4, zM: 1.7, zR: 0.8 },
     wing: { rx: 1.50, span: 5.85, rLE: 1.5, tLE: -2.6, tTE: -4.4, rTE: -5.4, tipPod: 'rail' },
     hstab: { rx: 1.44, span: 4.15, rLE: -5.6, tLE: -7.9, tTE: -8.9, rTE: -8.1 },
@@ -1547,7 +1555,7 @@
   });
 
   // S3 T30 XFA-27 Rail: XFA-27 Scarface와 동일 기체(동일 제원·동일 기골) — 모델 공유
-  MODELS.xfa27rail = MODELS.xfa27;
+  MODELS.xfa27rail = JSON.parse(JSON.stringify(MODELS.xfa27));   // 별칭 금지: 같은 형상의 별개 객체
   // X-40 Nightmare (전장 26.887m · 전폭 22.171m · 무미익 기수분리형 결합익 · 중간 접합부 수직핀 · 대형 쌍발 나셀)
   MODELS.x40 = buildRealisticAirframe({
     noseZ: 14.2, tailZ: -11.2, bodyW: 2.20, topH: 0.78, botH: 0.56,
@@ -1643,33 +1651,33 @@
     flames: [-1.18, 1.18], nozzleR: 0.52, accent: [218, 38, 46],
   });
 
-  // X-02S Strike Wyvern (전개형 + 초음속 수납형 x02s_folded)
-  MODELS.x02s = buildRealisticAirframe({
-    noseZ: 12.6, tailZ: -10.8, bodyW: 1.86, topH: 0.72, botH: 0.58,
-    canopy: 'tandem', canopyZF: 7.8, canopyZR: 2.6, canopyW: 0.74, canopyH: 0.74, canopyTint: [206, 174, 86],
-    intake: 'dsi', intakeX: 1.10, intakeW: 0.78, intakeH: 0.50, intakeZF: 4.6, intakeZR: -8.2,
-    canard: { rx: 1.20, span: 3.98, zF: 6.4, tipZF: 3.8, tipZR: 2.6, zR: 3.8, y: 0.24, dih: 0.08 },
-    wing: {
-      rx: 1.80, ry: 0.12, span: 4.65, ty: 0.10, rLE: 1.4, tLE: -2.4, tTE: -5.6, rTE: -6.2, accent: false,
-      outer: { rx: 4.55, ry: 0.12, rLE: -2.2, rTE: -5.4, span: 9.45, ty: 0.26, tLE: 1.8, tTE: -0.4 },
-    },
-    hstab: { rx: 1.66, span: 5.18, rLE: -6.8, tLE: -9.8, tTE: -10.9, rTE: -10.2 },
-    tailType: 'vtail', tailX: 1.36, tailCant: 2.98, tailH: 3.15, tailZF: -5.6, tailZR: -10.4, tailTipZF: -9.8, tailTipZR: -10.9,
-    extraParts: [[[-0.34, -0.54, 7.8], [0.34, -0.54, 7.8], [0.42, -0.78, -5.6], [-0.42, -0.78, -5.6]], 0.64, 'bodyDark'],
-    flames: [-0.92, 0.92], nozzleR: 0.48, nozzleStyle: 'tvc2d', accent: [204, 108, 42],
-  });
-  MODELS.x02s_folded = buildRealisticAirframe({
-    noseZ: 12.6, tailZ: -10.8, bodyW: 1.86, topH: 0.72, botH: 0.58,
-    canopy: 'tandem', canopyZF: 7.8, canopyZR: 2.6, canopyW: 0.74, canopyH: 0.74, canopyTint: [206, 174, 86],
-    intake: 'dsi', intakeX: 1.10, intakeW: 0.78, intakeH: 0.50, intakeZF: 4.6, intakeZR: -8.2,
-    canard: { rx: 1.20, span: 3.65, zF: 6.4, tipZF: 4.0, tipZR: 2.9, zR: 3.8, y: 0.24, dih: 0.06 },
-    wing: { rx: 1.80, ry: 0.12, span: 5.45, ty: 0.08, rLE: 1.4, tLE: -4.8, tTE: -8.4, rTE: -7.2 },
-    hstab: { rx: 1.66, span: 4.95, rLE: -6.8, tLE: -9.8, tTE: -10.9, rTE: -10.2 },
-    tailType: 'vtail', tailX: 1.36, tailCant: 3.78, tailH: 1.55, tailZF: -5.6, tailZR: -10.4, tailTipZF: -9.8, tailTipZR: -10.9,
-    extraParts: [[[-0.34, -0.54, 7.8], [0.34, -0.54, 7.8], [0.42, -0.78, -5.6], [-0.42, -0.78, -5.6]], 0.64, 'bodyDark'],
-    flames: [-0.92, 0.92], nozzleR: 0.48, nozzleStyle: 'tvc2d', accent: [204, 108, 42],
-  });
-
+  // X-02S Strike Wyvern: 가변 전진익. 전개(t=1)와 수납(t=0) 사이를 매개변수로 보간한 형상을 9단계
+  // (x02s = 전개, x02s_m1~m7, x02s_folded = 수납)로 로드 시점에 미리 만든다.
+  //  - 런타임 생성 모델은 initAircraftRigs() 이후라 rig 기본값(modelKey·에어브레이크)을 받지 못한다.
+  //  - 단계마다 별개 객체를 만든다 (별칭 금지: initAircraftRigs가 modelKey를 마지막 키로 덮어쓴다).
+  function mkX02sMorph(t) {
+    const L = (fold, ext) => (t >= 1 ? ext : (t <= 0 ? fold : fold + (ext - fold) * t));
+    const s = Math.max(0, Math.min(1, (t - 0.15) / 0.85));   // 외익 패널 전개 비율 (t <= 0.15에서는 완전 수납)
+    const wing = { rx: 1.80, ry: 0.12, span: L(5.45, 4.65), ty: L(0.08, 0.10), rLE: 1.4, tLE: L(-4.8, -2.4), tTE: L(-8.4, -5.6), rTE: L(-7.2, -6.2) };
+    wing.accent = false;   // 전 단계 동일 (단계 사이에서 강조 파트가 갑자기 생기거나 사라지지 않도록)
+    if (s > 0.08) {
+      wing.outer = { rx: 4.55, ry: 0.12, rLE: -2.2, rTE: -5.4, span: 4.55 + (9.45 - 4.55) * s, ty: 0.12 + (0.26 - 0.12) * s, tLE: -2.2 + 4.0 * s, tTE: -5.4 + 5.0 * s };
+    }
+    return buildRealisticAirframe({
+      noseZ: 12.6, tailZ: -10.8, bodyW: 1.86, topH: 0.72, botH: 0.58,
+      canopy: 'tandem', canopyZF: 7.8, canopyZR: 2.6, canopyW: 0.74, canopyH: 0.74, canopyTint: [206, 174, 86],
+      intake: 'dsi', intakeX: 1.10, intakeW: 0.78, intakeH: 0.50, intakeZF: 4.6, intakeZR: -8.2,
+      canard: { rx: 1.20, span: L(3.65, 3.98), zF: 6.4, tipZF: L(4.0, 3.8), tipZR: L(2.9, 2.6), zR: 3.8, y: 0.24, dih: L(0.06, 0.08) },
+      wing,
+      hstab: { rx: 1.66, span: L(4.95, 5.18), rLE: -6.8, tLE: -9.8, tTE: -10.9, rTE: -10.2 },
+      tailType: 'vtail', tailX: 1.36, tailCant: L(3.78, 2.98), tailH: L(1.55, 3.15), tailZF: -5.6, tailZR: -10.4, tailTipZF: -9.8, tailTipZR: -10.9,
+      extraParts: [[[-0.34, -0.54, 7.8], [0.34, -0.54, 7.8], [0.42, -0.78, -5.6], [-0.42, -0.78, -5.6]], 0.64, 'bodyDark'],
+      flames: [-0.92, 0.92], nozzleR: 0.48, nozzleStyle: 'tvc2d', accent: [204, 108, 42],
+    });
+  }
+  MODELS.x02s = mkX02sMorph(1);
+  MODELS.x02s_folded = mkX02sMorph(0);
+  for (let i = 1; i <= 7; i++) MODELS['x02s_m' + i] = mkX02sMorph(i / 8);
   // ADF-11F Raven & 분리 코어 adf11_core
   MODELS.adf11f = buildRealisticAirframe({
     noseZ: 13.6, tailZ: -11.4, bodyW: 1.45, topH: 0.64, botH: 0.50,
@@ -1908,7 +1916,7 @@
     flames: [[-1.32, -0.06, -4.2], [1.32, -0.06, -4.2]], nozzleR: 0.40,
   });
   // S4 T30 ADF-01 Helios: ADF-01 FALKEN과 동일 기체(동일 제원·동일 기골) — 모델 공유
-  MODELS.adf01helios = MODELS.adf01;
+  MODELS.adf01helios = JSON.parse(JSON.stringify(MODELS.adf01));   // 별칭 금지: 같은 형상의 별개 객체
   // ===== 1~2세대 클래식 제트기 14종 전용 3D 모델 (기종별 실루엣·흡입구·주익·미익 완전 분리) =====
   // 1) F-86F Sabre (USA / ROK / JASDF 연장주익): 기수 원형 흡입구 + 35° 후퇴익 + 버블 캐노피 + 전가동 수평미익
   const _mkSabreModel = (spanExt, accentCol, wingBand) => buildRealisticAirframe({
@@ -1953,7 +1961,7 @@
   MODELS.f9f = buildRealisticAirframe({
     noseZ: 7.2, tailZ: -6.0, bodyW: 0.82, topH: 0.74, botH: 0.64, radomeIdx: 1, radomeCol: [32, 46, 72],
     canopy: 'bubble', canopyZF: 3.0, canopyZR: -0.4, canopyW: 0.48, canopyH: 0.54, canopyTint: [152, 194, 224],
-    intake: 'side', intakeW: 0.36, intakeH: 0.42, intakeZ: 2.0,
+    intake: 'sideRound', intakeW: 0.36, intakeZF: 2.6, intakeZR: -0.6,
     wing: { rx: 0.78, ry: -0.14, span: 5.4, ty: -0.02, rLE: 2.0, tLE: -1.6, tTE: -3.0, rTE: -1.4, thick: 0.14 },
     hstab: { rx: 0.38, ry: 0.68, span: 2.45, ty: 0.68, rLE: -4.2, tLE: -5.4, tTE: -6.2, rTE: -5.7 },
     tailType: 'single', tailH: 2.75, tailZF: -2.6, tailZR: -5.8, tailTipZF: -4.8, tailTipZR: -6.0,
@@ -2023,7 +2031,7 @@
   MODELS.hunter_f6 = buildRealisticAirframe({
     noseZ: 7.4, tailZ: -6.6, bodyW: 0.76, topH: 0.74, botH: 0.62, radomeIdx: 1, radomeCol: [88, 96, 84],
     canopy: 'bubble', canopyZF: 3.4, canopyZR: 0.4, canopyW: 0.44, canopyH: 0.48, canopyTint: [152, 192, 212],
-    intake: 'side', intakeW: 0.38, intakeH: 0.36, intakeZ: 1.8,
+    intake: 'sideRound', intakeW: 0.38, intakeZF: 2.4, intakeZR: -0.8,
     wing: { rx: 0.74, ry: -0.08, span: 5.3, ty: -0.14, rLE: 2.1, tLE: -1.9, tTE: -3.2, rTE: -1.5, thick: 0.13 },
     hstab: { rx: 0.36, ry: 0.72, span: 2.35, ty: 0.72, rLE: -4.4, tLE: -5.8, tTE: -6.6, rTE: -6.0 },
     tailType: 'single', tailH: 2.90, tailZF: -2.8, tailZR: -6.4, tailTipZF: -5.2, tailTipZR: -6.6,
@@ -2052,7 +2060,7 @@
   MODELS.sea_hawk = buildRealisticAirframe({
     noseZ: 6.4, tailZ: -6.0, bodyW: 0.80, topH: 0.74, botH: 0.64, radomeIdx: 1, radomeCol: [62, 74, 86],
     canopy: 'bubble', canopyZF: 3.4, canopyZR: 0.6, canopyW: 0.46, canopyH: 0.50, canopyTint: [158, 196, 218],
-    intake: 'side', intakeW: 0.42, intakeH: 0.34, intakeZ: 1.5,
+    intake: 'sideRound', intakeW: 0.42, intakeZF: 2.1, intakeZR: -1.1,
     wing: { rx: 0.78, ry: -0.06, span: 5.95, ty: 0.02, rLE: 1.4, tLE: 0.6, tTE: -1.0, rTE: -1.5, thick: 0.14 },
     hstab: { rx: 0.30, ry: 1.15, span: 2.45, ty: 1.15, rLE: -4.6, tLE: -5.0, tTE: -6.0, rTE: -6.0 },
     tailType: 'single', tailH: 2.65, tailZF: -3.0, tailZR: -5.9, tailTipZF: -4.6, tailTipZR: -6.0,
@@ -2115,7 +2123,7 @@
     noseZ: 11.4, tailZ: -10.8, bodyW: 1.56, topH: 0.82, botH: 0.68, radomeIdx: 1, radomeCol: [210, 214, 218],
     canopy: 'sideBySide', canopyZF: 7.4, canopyZR: 3.6, canopyW: 1.06, canopyH: 0.62, canopyTint: [68, 118, 146],
     intake: 'sideBox', intakeX: 1.18, intakeW: 0.68, intakeH: 0.62, intakeZF: 4.4, intakeZR: -8.6,
-    wing: { rx: 1.72, ry: 0.34, span: 8.20, ty: 0.24, rLE: 3.2, tLE: -2.4, tTE: -4.4, rTE: -3.2, thick: 0.16 },
+    wing: { rx: 1.72, ry: 0.34, span: 2.95, ty: 0.34, rLE: 3.0, tLE: 1.2, tTE: -2.8, rTE: -4.4, thick: 0.16, accent: false },
     hstab: { rx: 1.25, ry: -0.10, span: 4.15, ty: -0.18, rLE: -6.8, tLE: -9.6, tTE: -11.0, rTE: -10.2 },
     tailType: 'single', tailH: 4.05, tailZF: -4.4, tailZR: -10.6, tailTipZF: -9.2, tailTipZR: -11.0,
     extraParts: [
@@ -2128,6 +2136,9 @@
       ]),
     ],
     flames: [-0.72, 0.72], nozzleR: 0.46, accent: [122, 138, 152],
+    rig: {
+      swingWing: { pivot: [2.64, 0.34, -0.3], minDeg: 16, maxDeg: 69, defaultDeg: 35, spanLen: 5.15, rootLead: 1.05, rootTrail: 1.75, chordTip: 1.15, tipDy: -0.14, thick: 0.14, accentTip: true },
+    },
   });
 
   // 3) F-35A Freedom Knight (ROKAF): 한국 공군 5세대 스텔스 단발 다목적기 (로우비지 회청 포인트)
@@ -2192,7 +2203,7 @@
     noseZ: 9.4, tailZ: -6.0, bodyW: 1.12, topH: 0.68, botH: 0.58, radomeIdx: 1, radomeCol: [64, 68, 74],
     canopy: 'tandem', canopyZF: 5.8, canopyZR: 2.4, canopyW: 0.68, canopyH: 0.52, canopyTint: [74, 118, 142],
     intake: 'sideBox', intakeX: 1.05, intakeW: 0.58, intakeH: 0.62, intakeZF: 2.8, intakeZR: -5.4,
-    wing: { rx: 1.25, ry: 0.28, span: 7.0, ty: 0.18, rLE: 1.8, tLE: -1.8, tTE: -3.4, rTE: -2.4, thick: 0.15 },
+    wing: { rx: 1.25, ry: 0.28, span: 2.1, ty: 0.28, rLE: 1.8, tLE: 0.3, tTE: -2.6, rTE: -3.4, thick: 0.15, accent: false },
     hstab: { rx: 1.02, ry: -0.06, span: 3.45, ty: -0.10, rLE: -3.8, tLE: -5.4, tTE: -6.2, rTE: -5.7 },
     tailType: 'single', tailH: 3.35, tailZF: -2.0, tailZR: -5.8, tailTipZF: -4.8, tailTipZR: -6.0,
     extraParts: [
@@ -2200,6 +2211,9 @@
       [[[-0.32, -0.68, 4.4], [0.32, -0.68, 4.4], [0.36, -1.04, 1.4], [-0.36, -1.04, 1.4]], 0.62, 'bodyDark'],
     ],
     flames: [-0.52, 0.52], nozzleR: 0.40, accent: [118, 128, 134],
+    rig: {
+      swingWing: { pivot: [1.95, 0.28, -0.4], minDeg: 25, maxDeg: 67, defaultDeg: 38, spanLen: 4.4, rootLead: 0.8, rootTrail: 1.4, chordTip: 0.95, tipDy: -0.08, thick: 0.12, accentTip: true },
+    },
   });
 
   // 4) Shenyang J-8FR Finback-B: 초장형 바늘 기수 + 측면 흡입구 + 크롭드 델타 주익 + 대형 단일 미익 + 복부 핀

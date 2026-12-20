@@ -39,13 +39,14 @@ const CONQUEST_RESPAWN_SEC = 20.0;
 const CONQUEST_MAX_BOTS_PER_SIDE = 15;
 const CONQUEST_MAX_SURFACE_PER_SIDE = 5;
 
-const SURFACE_CLASSES = ['MBT', 'IFV', 'APC', 'SPAAG', 'MLRS'];
+const SURFACE_CLASSES = ['MBT', 'IFV', 'APC', 'SPAAG', 'MLRS', 'SABOTEUR'];
 const SURFACE_UNIT_COSTS = {
   MBT: 4.5,
   IFV: 3.5,
   APC: 2.5,
   SPAAG: 4.0,
   MLRS: 3.5,
+  SABOTEUR: 3.0, // 경장갑 폭파조 (팀당 1대, 육상 전용)
 };
 const SURFACE_UNIT_HP = {
   MBT: 640,
@@ -53,6 +54,7 @@ const SURFACE_UNIT_HP = {
   APC: 270,
   SPAAG: 215,
   MLRS: 155,
+  SABOTEUR: 80,
 };
 // 해군 함급 기본 HP: 클라이언트 SURFACE_CLASSES.*.naval.hp와 반드시 같아야 함 (scripts/audit.cjs가 대조)
 const SURFACE_UNIT_NAVAL_HP = {
@@ -61,6 +63,7 @@ const SURFACE_UNIT_NAVAL_HP = {
   APC: 660,
   SPAAG: 740,
   MLRS: 340,
+  SABOTEUR: 340, // 해상 맵에서는 유도탄고속함으로 전환
 };
 // 진영(AWACS 기종)별 함선 HP 배율: 클라이언트 NAVAL_FACTION_TRAITS.hpMul과 같아야 함 (audit 대조)
 const NAVAL_FACTION_HP_MUL = {
@@ -156,7 +159,7 @@ const AIRCRAFT_GEN_MAP = {
   f16: 4.0, f15: 4.0, f15j: 4.0, f14d: 4.0, f18c: 4.0, a6e: 4.0, a10: 4.0, ac130: 4.0, b1b: 4.0, f117a: 4.0, f16xl: 4.0,
   su24: 4.0, su24mp: 4.0, su27: 4.0, su33: 4.0, tu22: 4.0, h6k: 4.0, mig29smt: 4.0, mig31: 4.0,
   su25sm3: 4.0, m2000: 4.0, tornado_ids: 4.0, harrier_na: 4.0, super_etendard: 4.0, ja37: 4.0,
-  fa50: 4.0, j10c: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0,
+  fa50: 4.0, j10c: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0, ya9a: 4.0,
   // 4.5G (4.5 PT)
   f16v: 4.5, f15e: 4.5, f15ex: 4.5, f15smtd: 4.5, f15jsi: 4.5, f18: 4.5, f2a: 4.5, ea18g: 4.5, x2_jp: 4.5,
   su34: 4.5, su35: 4.5, su30sm2: 4.5, su47: 4.5, mig29kr: 4.5, mig31k: 4.5, tu160m2: 4.5,
@@ -165,10 +168,10 @@ const AIRCRAFT_GEN_MAP = {
   kf16u: 4.5, kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j16: 4.5, j16d: 4.5, j15dt: 4.5, jh7a2: 4.5, j15t: 4.5,
   // 5.0G (5 PT)
   f22: 5.0, f35a: 5.0, f35b: 5.0, f35c: 5.0, f35a_eur: 5.0, f35b_eur: 5.0, f35a_jp: 5.0, f35b_jp: 5.0, f35a_rok: 5.0, f35c_nuke: 5.0,
-  b2a: 5.0, su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0,
+  b2a: 5.0, su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0, yf23a: 5.0,
   // 6.0G (6 PT — Next-Gen & Superplanes)
   f47: 6.0, faxx: 6.0, gcap: 6.0, fcas: 6.0, kfxx: 6.0, f3_jp: 6.0, j50: 6.0, j36: 6.0, pakdp: 6.0, pakda: 6.0,
-  x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, adf01: 6.0, x02s: 6.0, xfa27: 6.0,
+  x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, adf01: 6.0, x02s: 5.0, xfa27: 6.0, xfa27rail: 6.0, adf01helios: 6.0,
   // 7.0G (7 PT)
   adf11f: 7.0,
   sr71a: 2.0, mig25rb: 2.0, tornado_gr4a: 2.0, j8fr: 2.0,
@@ -185,6 +188,7 @@ const AIRCRAFT_ROLE_MAP = {
   ef2000: 'FIGHTER', j20: 'FIGHTER', kf21: 'FIGHTER', kf5e: 'FIGHTER', mig21: 'FIGHTER',
   mirage3: 'FIGHTER', j7e: 'FIGHTER', yak141: 'FIGHTER', f47: 'FIGHTER', j50: 'FIGHTER',
   x2_jp: 'FIGHTER', f3_jp: 'FIGHTER', j35j: 'FIGHTER',
+  f9f: 'FIGHTER', yf23a: 'FIGHTER',
   f86f: 'FIGHTER', f86f_rok: 'FIGHTER', f86f_jp: 'FIGHTER', mig17f: 'FIGHTER', mig19s: 'FIGHTER',
   hunter_f6: 'FIGHTER', mystere4: 'FIGHTER', sea_hawk: 'FIGHTER', j29f: 'FIGHTER', j5: 'FIGHTER', j6: 'FIGHTER',
   // INTERCEPTOR (요격기)
@@ -196,9 +200,8 @@ const AIRCRAFT_ROLE_MAP = {
   // STRIKE (전폭기)
   f4e: 'STRIKE', f15e: 'STRIKE', f15ex: 'STRIKE', f15k: 'STRIKE', f15k_upg: 'STRIKE', f16xl: 'STRIKE',
   su34: 'STRIKE', tornado_gr4: 'STRIKE', j16: 'STRIKE', j36: 'STRIKE', jh7a2: 'STRIKE',
-  f84f: 'STRIKE', fj4b: 'STRIKE', f9f: 'STRIKE',
   // ATTACK (공격기)
-  a10: 'ATTACK', ac130: 'ATTACK', su25sm3: 'ATTACK',
+  a10: 'ATTACK', ac130: 'ATTACK', su25sm3: 'ATTACK', f84f: 'ATTACK', fj4b: 'ATTACK', ya9a: 'ATTACK',
   harrier_gr3: 'ATTACK', harrier_na: 'ATTACK', harrier2p: 'ATTACK',
   a7d: 'ATTACK', a4m: 'ATTACK', su17m4: 'ATTACK', yak38m: 'ATTACK',
   jaguar: 'ATTACK', super_etendard: 'ATTACK', q5e: 'ATTACK', f1_jp: 'ATTACK',
@@ -211,7 +214,7 @@ const AIRCRAFT_ROLE_MAP = {
   // TRANSPORT_HELI (수송헬기)
   uh60m: 'TRANSPORT_HELI', mi8amtsh: 'TRANSPORT_HELI', z20: 'TRANSPORT_HELI',
   // SPECIAL (가상 슈퍼플레인 전용)
-  x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', adf01: 'SPECIAL', x02s: 'SPECIAL', xfa27: 'SPECIAL', adf11f: 'SPECIAL',
+  x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', adf01: 'SPECIAL', x02s: 'SPECIAL', xfa27: 'SPECIAL', xfa27rail: 'SPECIAL', adf01helios: 'SPECIAL', adf11f: 'SPECIAL',
 };
 
 function resolveAircraftRole(acKey) {
@@ -222,7 +225,7 @@ function resolveAircraftRole(acKey) {
   return 'MULTIROLE';
 }
 
-const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr']);
+const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr', 'tornado_gr4a']);
 const RECON_AIRCRAFT = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
 const INTERCEPTOR_AIRCRAFT = new Set(['mig31', 'mig31k', 'f14d', 'f15jsi', 'pakdp']);
 const HELI_AIRCRAFT = new Set(['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20']);
@@ -239,7 +242,8 @@ const SERVER_ROLE_HP_CAP = {
   INTERCEPTOR: 205,
   MULTIROLE: 195,
   STRIKE: 225,
-  ATTACKER: 245,
+  ATTACK: 260,
+  PENETRATOR: 225,
   SEAD_EW: 205,
   RECON: 185,
   BOMBER: 380,
@@ -260,7 +264,7 @@ function resolveServerHpMax(acKey, branch, surfaceClass, isNaval, requestedHpMax
   if (k === 'e737' || k === 'a100' || k === 'kj2000') return 360;
   const role = resolveAircraftRole(k);
   const cap = SERVER_ROLE_HP_CAP[role] || 195;
-  const fallback = role === 'BOMBER' ? 340 : role === 'ATTACKER' ? 210 : role === 'SPECIAL' ? 200 : 165;
+  const fallback = role === 'BOMBER' ? 340 : role === 'ATTACK' ? 210 : role === 'SPECIAL' ? 200 : 165;
   const req = Number(requestedHpMax);
   if (!Number.isFinite(req) || req <= 0) return fallback;
   return clamp(Math.round(req), 80, cap);
@@ -330,7 +334,7 @@ function validatePeerStateUpdate(peer, nextPos, nowMs) {
     if (dtSec < 12) {
       const k = String(peer.aircraft || '').toLowerCase();
       const maxSpd = peer.branch === 'SURFACE'
-        ? 55
+        ? 95
         : HELI_AIRCRAFT.has(k)
           ? 145
           : RECON_AIRCRAFT.has(k)
@@ -380,6 +384,12 @@ function isPeerReconMarkedByOpponents(room, peer) {
   return !rec.byTeam || rec.byTeam !== peer.team;
 }
 
+// 전술핵 1발 본진 피해 비율 (공용 정의 public/game/data/asm_routes.js의 NUKE.hpFrac, 로드 실패 시 같은 값으로 폴백)
+// (ASM_LIB은 파일 아래쪽에서 로드되므로 호출 시점에 읽는다)
+function getNukeBaseHpFrac() {
+  return (ASM_LIB && ASM_LIB.NUKE) ? ASM_LIB.NUKE.hpFrac : 0.28;
+}
+
 function getCapitalRoleDamageProfile(acKey, weaponLabel, isNukeFlag) {
   const k = String(acKey || 'f16').trim().toLowerCase();
   const wpn = String(weaponLabel || '').toLowerCase();
@@ -397,7 +407,7 @@ function getCapitalRoleDamageProfile(acKey, weaponLabel, isNukeFlag) {
       canPreStrikeBase: false,
       strictDfmAsm: true,
       isNukeStrike,
-      nukeHpFrac: isNukeStrike ? 0.40 : 0,
+      nukeHpFrac: isNukeStrike ? getNukeBaseHpFrac() : 0,
     };
   }
   if (k === LINDWURM_KEY) {
@@ -1101,7 +1111,7 @@ const CONQUEST_MAPS = {
     id: 'NAVAL_FLEET',
     name: '해상 항모전단 (NAVAL FLEET STRIKE)',
     shortName: '해상 항모전단',
-    subtitle: '±42km 대함 해역 · 호위구축함 3척 격침(60초 증원) → 적 기함 항모 타격',
+    subtitle: '±42km 대함 해역 · 중앙 해역 확보(적 호위함 증원 정지) + 호위구축함 3척 격침 → 적 기함 항모 타격',
     terrain: 'OCEAN',
     baseZ: 42000,
     spawnZ: 38200,
@@ -1176,6 +1186,491 @@ function isPointInAsmCorridor(pos, basePos, shooterTeam, spd, strictMode) {
   return dzAlong >= 250 && dzAlong <= 15200 && dx <= maxDx && alt >= 15 && alt <= maxAlt;
 }
 
+// ---------------------------------------------------------------------------
+// 공방전 ASM 루트 지정(JTAC) — 서버 권위 판정 (명세: docs/MP_ASM_JTAC_SPEC.md)
+// 루트표·게이트 판정·배율식은 클라이언트와 같은 파일(public/game/data/asm_routes.js)을 쓴다.
+// package.json이 "type": "module"이라 require 대신 텍스트를 읽어 vm으로 평가한다 (개발: public/, 패키지: dist/).
+// ---------------------------------------------------------------------------
+// 브라우저와 공용인 정의 파일(public/game/data/*.js)을 텍스트로 읽어 vm에서 평가한다 (개발: public/, 패키지: dist/)
+function loadSharedGameLib(fileName, globalName, validate) {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const candidates = [
+    path.join(__dirname, '..', 'public', 'game', 'data', fileName),
+    path.join(__dirname, '..', 'dist', 'game', 'data', fileName),
+  ];
+  for (const file of candidates) {
+    try {
+      if (!fs.existsSync(file)) continue;
+      const src = fs.readFileSync(file, 'utf8');
+      const lib = vm.runInNewContext(`${src}\n;${globalName}`, {}, { filename: file });
+      if (lib && (!validate || validate(lib))) return lib;
+    } catch (e) {
+      console.warn(`[mp-server] ${fileName} load failed (${file}): ${e && e.message}`);
+    }
+  }
+  console.warn(`[mp-server] ${fileName} not found — related feature disabled`);
+  return null;
+}
+function loadAsmRoutesLib() {
+  return loadSharedGameLib('asm_routes.js', 'ASM_ROUTES_LIB', (lib) => Array.isArray(lib.ROUTES) && lib.ROUTES.length > 0);
+}
+const ASM_LIB = loadAsmRoutesLib();
+const SAB_LIB = loadSharedGameLib('saboteur.js', 'SABOTEUR_LIB', (lib) => !!(lib.DEVICE && lib.STEALTH));
+const otherConquestTeam = (team) => (team === 'BLUE' ? 'RED' : 'BLUE');
+
+function isAsmOpenForTeam(c, team) {
+  return !!(ASM_LIB && c && ASM_LIB.isAsmOpen(c, team));
+}
+
+function isJtacSurfaceClass(surfaceClass) {
+  return resolveSurfaceClass(surfaceClass) === (ASM_LIB ? ASM_LIB.JTAC.classKey : 'IFV');
+}
+
+function jtacZoneOkFor(c, team, pos) {
+  if (!ASM_LIB || !c || !c.bases) return { ok: false, distM: Infinity, limitM: 0 };
+  const enemyBase = c.bases[otherConquestTeam(team)];
+  return ASM_LIB.jtacZoneCheck(!!c.isNaval, pos, enemyBase && enemyBase.pos);
+}
+
+// 정차 유지 추적 (사람 JTAC: peer._jtacTrack, AI JTAC: c._aiJtacTrack[id]). 위치 흔들림·속도·피격 시 리셋. 반환: 유지 초
+function updateJtacStillTrack(track, pos, spd, hp, nowMs) {
+  if (!track || !Array.isArray(pos)) return 0;
+  const J = ASM_LIB ? ASM_LIB.JTAC : { stillDriftM: 25, stillSpdMs: 3 };
+  const moved = !track.anchor || Math.hypot(pos[0] - track.anchor[0], pos[2] - track.anchor[2]) > J.stillDriftM;
+  const fast = spd != null && spd > J.stillSpdMs;
+  const hit = hp != null && track.hp != null && hp < track.hp - 0.5;
+  if (moved || fast || hit || track.sinceMs == null) {
+    track.anchor = pos.slice();
+    track.sinceMs = nowMs;
+  }
+  track.hp = hp;
+  return Math.max(0, (nowMs - track.sinceMs) / 1000);
+}
+
+function serializeAsmPlanForTeam(plan) {
+  if (!plan) return null;
+  return {
+    id: plan.id,
+    team: plan.team,
+    targetTeam: plan.targetTeam,
+    routeId: plan.routeId,
+    routeName: plan.routeName,
+    routeNameKo: plan.routeNameKo,
+    gateCount: plan.gates.length,
+    ipIdx: plan.ipIdx,
+    state: plan.state,
+    byCallsign: plan.byCallsign,
+    isAi: !!plan.byAiUnitId,
+    insideCount: plan.insidePeerIds.length,
+  };
+}
+
+// 적에게는 IP와 상태만 노출, 루트는 숨김
+function serializeAsmPlanPublic(plan) {
+  if (!plan) return null;
+  return { ipIdx: plan.ipIdx, state: plan.state, byCallsign: plan.byCallsign, isAi: !!plan.byAiUnitId };
+}
+
+function canDesignateAsmPlan(c, team) {
+  const cur = c && c.asmPlans && c.asmPlans[team];
+  if (!cur) return { ok: true };
+  if (cur.state === 'DRAINING') return { ok: false, reason: 'DRAINING' };
+  if (cur.insidePeerIds.length > 0) return { ok: false, reason: 'IN_USE' };
+  return { ok: true };
+}
+
+function createAsmPlan(c, team, opts, nowMs) {
+  if (!ASM_LIB || !c || !c.bases || (team !== 'BLUE' && team !== 'RED')) return null;
+  const targetTeam = otherConquestTeam(team);
+  const base = c.bases[targetTeam];
+  const rt = ASM_LIB.getRoute(opts && opts.routeId);
+  if (!base || !Array.isArray(base.pos) || !rt) return null;
+  const ipIdx = clamp(Math.floor(Number(opts.ipIdx) || 0), 0, ASM_LIB.IP_BEARINGS_DEG.length - 1);
+  if (!c.asmPlans) c.asmPlans = { BLUE: null, RED: null };
+  c._asmPlanSeq = (c._asmPlanSeq || 0) + 1;
+  const plan = {
+    id: `${team}-${c._asmPlanSeq}`,
+    team,
+    targetTeam,
+    routeId: rt.id,
+    routeName: rt.name,
+    routeNameKo: rt.nameKo,
+    ipIdx,
+    gates: ASM_LIB.buildWorldGates(rt.id, ipIdx, team, base.pos, false),
+    byPeerId: (opts && opts.byPeerId) || null,
+    byAiUnitId: (opts && opts.byAiUnitId) || null,
+    byCallsign: (opts && opts.byCallsign) || 'JTAC',
+    state: 'ACTIVE',
+    insidePeerIds: [],
+    createdMs: nowMs || Date.now(),
+  };
+  c.asmPlans[team] = plan;
+  return plan;
+}
+
+function isAsmPlanJtacValid(c, plan, players) {
+  if (!plan) return { valid: false, reason: 'NO_PLAN' };
+  if (plan.byPeerId) {
+    const p = players && players.get(plan.byPeerId);
+    if (!p || !p.connected || !p.alive) return { valid: false, reason: 'JTAC_DOWN' };
+    if (p.branch !== 'SURFACE' || !isJtacSurfaceClass(p.surfaceClass) || p.team !== plan.team) return { valid: false, reason: 'JTAC_DOWN' };
+    if (!jtacZoneOkFor(c, plan.team, p.pos).ok) return { valid: false, reason: 'JTAC_LEFT_ZONE' };
+    return { valid: true };
+  }
+  if (plan.byAiUnitId) {
+    const u = (c.surfaceUnits || []).find((x) => x && x.id === plan.byAiUnitId);
+    if (!u || !u.alive) return { valid: false, reason: 'JTAC_DOWN' };
+    if (!jtacZoneOkFor(c, plan.team, u.pos).ok) return { valid: false, reason: 'JTAC_LEFT_ZONE' };
+    return { valid: true };
+  }
+  return { valid: false, reason: 'JTAC_DOWN' };
+}
+
+// JTAC 생존·구역 이탈 감시. 첫 게이트를 통과한 항공기가 없으면 즉시 취소, 있으면 DRAINING(새 진입 차단) → 통과 항공기가 모두 끝나면 종료
+function evaluateAsmPlans(c, players) {
+  const out = [];
+  if (!c || !c.asmPlans) return out;
+  for (const team of ['BLUE', 'RED']) {
+    const plan = c.asmPlans[team];
+    if (!plan) continue;
+    plan.insidePeerIds = plan.insidePeerIds.filter((id) => {
+      const p = players && players.get(id);
+      return !!(p && p.alive && p.connected && p.asmRun && p.asmRun.active && p.asmRun.planId === plan.id);
+    });
+    if (plan.state === 'ACTIVE') {
+      const chk = isAsmPlanJtacValid(c, plan, players);
+      if (!chk.valid) {
+        if (plan.insidePeerIds.length === 0) {
+          c.asmPlans[team] = null;
+          out.push({ type: 'CANCELLED', team, plan, reason: chk.reason });
+        } else {
+          plan.state = 'DRAINING';
+          out.push({ type: 'DRAINING', team, plan, reason: chk.reason });
+        }
+      }
+    } else if (plan.state === 'DRAINING' && plan.insidePeerIds.length === 0) {
+      c.asmPlans[team] = null;
+      out.push({ type: 'ENDED', team, plan, reason: 'DRAINED' });
+    }
+  }
+  return out;
+}
+
+// 봇 JTAC: 지정 구역 안에 사람 JTAC가 없고 AI IFV/순양함만 있을 때, 정차 유지 후 IP 5종·루트 10종을 균등 무작위로 지정
+function stepAiJtacDesignation(c, players, nowMs, randInt) {
+  const out = [];
+  if (!ASM_LIB || !c || !c.bases) return out;
+  if (!c._aiJtacTrack) c._aiJtacTrack = {};
+  const seen = new Set();
+  for (const team of ['BLUE', 'RED']) {
+    const humanInZone = Array.from((players && players.values()) || []).some((p) => p && p.alive && p.connected && p.team === team
+      && p.branch === 'SURFACE' && !p.isAwacs && isJtacSurfaceClass(p.surfaceClass) && jtacZoneOkFor(c, team, p.pos).ok);
+    const cands = (c.surfaceUnits || []).filter((u) => u && u.alive && u.team === team && Array.isArray(u.pos)
+      && isJtacSurfaceClass(u.surfaceClass) && jtacZoneOkFor(c, team, u.pos).ok);
+    for (const u of cands) {
+      seen.add(u.id);
+      const tr = c._aiJtacTrack[u.id] || (c._aiJtacTrack[u.id] = {});
+      updateJtacStillTrack(tr, u.pos, null, u.hp, nowMs);
+    }
+    if (c.asmPlans && c.asmPlans[team]) continue;
+    if (humanInZone) continue;
+    const ready = cands.find((u) => {
+      const tr = c._aiJtacTrack[u.id];
+      return tr && tr.sinceMs != null && (nowMs - tr.sinceMs) / 1000 >= ASM_LIB.JTAC.holdSec;
+    });
+    if (!ready) continue;
+    const pick = ASM_LIB.pickRandomPlan(randInt);
+    const plan = createAsmPlan(c, team, {
+      routeId: pick.routeId,
+      ipIdx: pick.ipIdx,
+      byAiUnitId: ready.id,
+      byCallsign: `${team} AI JTAC`, // 호스트가 보낸 유닛 문자열은 그대로 방송하지 않음
+    }, nowMs);
+    if (plan) out.push(plan);
+  }
+  for (const id of Object.keys(c._aiJtacTrack)) {
+    if (!seen.has(id)) delete c._aiJtacTrack[id];
+  }
+  return out;
+}
+
+// 항공기 1기의 ASM 런 종료: 소비 판정(전 게이트 통과 또는 ASM 가산 명중) + 투하 무장 명중 인정 창
+function finishPeerAsmRun(c, peer, reason, nowMs) {
+  if (!peer || !peer.asmRun || !ASM_LIB) return null;
+  const run = peer.asmRun;
+  if (!run.active && !run.gatesPassed) return null;
+  run.active = false;
+  run.endReason = reason;
+  const consumed = ASM_LIB.isRunConsumed(run);
+  if (consumed) peer.asmSpent = true;
+  const gates = run.gatesPassed || 0;
+  // 투하 무장 가산 창: 마지막으로 통과한 ASM 게이트 + windowSec, 그리고 적 본진 반경 radiusM 이내 (computeAsmBaseHitBonus가 둘 다 확인)
+  const nowT = nowMs || Date.now();
+  const untilMs = (run.lastGateMs || nowT) + ASM_LIB.POST_RUN.windowSec * 1000;
+  peer.asmLastRun = (gates > 0 && run.routeId)
+    ? { routeId: run.routeId, gates, untilMs, consumed, targetTeam: peer.team === 'BLUE' ? 'RED' : 'BLUE' }
+    : null;
+  if (c && c.asmPlans) {
+    for (const team of ['BLUE', 'RED']) {
+      const plan = c.asmPlans[team];
+      if (plan) plan.insidePeerIds = plan.insidePeerIds.filter((id) => id !== peer.id);
+    }
+  }
+  peer.asmRun = ASM_LIB.newRun();
+  peer.asmActive = false;
+  peer.asmGates = 0;
+  const left = peer.asmLastRun ? Math.max(0, (peer.asmLastRun.untilMs - nowT) / 1000) : 0;
+  return { type: 'END', reason, gates, consumed, windowLeftSec: +left.toFixed(1), windowRadiusM: ASM_LIB.POST_RUN.radiusM };
+}
+
+// state:update 1회마다 서버가 수신 위치로 게이트 진행을 직접 계산 (클라이언트 asmActive/asmGates는 신뢰하지 않음)
+function stepPeerAsmRun(c, peer, prevPos, dt, nowMs) {
+  if (!ASM_LIB || !c || !peer || (peer.team !== 'BLUE' && peer.team !== 'RED')) return null;
+  if (!peer.asmRun) peer.asmRun = ASM_LIB.newRun();
+  const run = peer.asmRun;
+  const acKey = String(peer.aircraft || '').toLowerCase();
+  const prof = getCapitalRoleDamageProfile(acKey, '', false);
+  const excluded = HELI_AIRCRAFT.has(acKey) || peer.branch === 'SURFACE' || peer.isAwacs || !prof.canAsm;
+  const plan = c.asmPlans && c.asmPlans[peer.team];
+  if (excluded || !plan || (run.active && run.planId !== plan.id)) {
+    if (run.active) return finishPeerAsmRun(c, peer, excluded ? 'INELIGIBLE' : 'PLAN_GONE', nowMs);
+    peer.asmActive = false;
+    peer.asmGates = 0;
+    return null;
+  }
+  const base = c.bases && c.bases[plan.targetTeam];
+  if (!base || !Array.isArray(base.pos)) return null;
+  const epoch = (c.captureEpoch && c.captureEpoch[peer.team]) || 0;
+  const lockedOut = peer.asmLockedOutEpoch != null && peer.asmLockedOutEpoch === epoch;
+  const canStart = plan.state === 'ACTIVE' && isAsmOpenForTeam(c, peer.team) && !peer.asmSpent && !lockedOut;
+  const minSpd = ASM_LIB.minSpdForRole(prof.role) * 0.92; // 수신 속도 지터 허용 (클라이언트는 원값으로 판정)
+  const ev = ASM_LIB.stepRun(run, { pos: peer.pos, prevPos, fwd: peer.fwd, spd: peer.spd, dt }, plan.gates, {
+    basePos: base.pos, strict: !!prof.strictDfmAsm, minSpd, canStart,
+  });
+  if (ev === 'START' || ev === 'GATE' || ev === 'COMPLETE') run.lastGateMs = nowMs; // 마지막 ASM 게이트 통과 시각
+  if (ev === 'START') {
+    run.planId = plan.id;
+    run.routeId = plan.routeId;
+    peer.asmLastRun = null;
+    if (!plan.insidePeerIds.includes(peer.id)) plan.insidePeerIds.push(peer.id);
+  }
+  if (ev === 'END') return finishPeerAsmRun(c, peer, run.endReason, nowMs);
+  peer.asmActive = !!run.active;
+  peer.asmGates = run.active ? run.gatesPassed : 0;
+  return ev ? { type: ev, gates: run.gatesPassed, total: plan.gates.length, routeId: plan.routeId } : null;
+}
+
+// conquest:base_hit의 ASM 가산: 진행 중 런, 또는 런 종료 후 (마지막 게이트 통과 40초 이내 AND 적 본진 반경 12km 이내) 명중.
+// shooterPos/basePos를 주면 반경을 확인하고, 생략하면(테스트) 시간만 확인. 반환 { asmBonus, gates, asmMul }
+function computeAsmBaseHitBonus(c, peer, prof, nowMs, shooterPos, basePos) {
+  const none = { asmBonus: false, gates: 0, asmMul: 1.0 };
+  if (!ASM_LIB || !peer || !prof || !prof.canAsm) return none; // 전술핵도 루트 가산을 받음 (base_hit에서 절반 반영)
+  const slow = ASM_LIB.isSlowRole(prof.role);
+  const run = peer.asmRun;
+  if (run && run.active && run.gatesPassed > 0 && run.routeId) {
+    run.bonusHits = (run.bonusHits || 0) + 1;
+    return { asmBonus: true, gates: run.gatesPassed, asmMul: ASM_LIB.routeMul(run.routeId, run.gatesPassed, slow) };
+  }
+  const lr = peer.asmLastRun;
+  let inRadius = true;
+  if (Array.isArray(shooterPos) && Array.isArray(basePos)) {
+    inRadius = Math.hypot(shooterPos[0] - basePos[0], shooterPos[2] - basePos[2]) <= ASM_LIB.POST_RUN.radiusM;
+  }
+  if (lr && lr.routeId && inRadius && (nowMs || Date.now()) <= lr.untilMs) {
+    lr.consumed = true;
+    peer.asmSpent = true;
+    return { asmBonus: true, gates: lr.gates, asmMul: ASM_LIB.routeMul(lr.routeId, lr.gates, slow) };
+  }
+  return none;
+}
+
+// 해상 중앙 해역 점령(N2): 함선(구축함 ×2) + 항공기(고도 200~8000m ×1) + AI 함선. 레이더 사이트와 같은 진행 규칙, 속도 ×0.5
+function stepNavalZoneCapture(c, players, dt) {
+  if (!ASM_LIB || !c || !c.isNaval || !c.navalZone) return null;
+  const z = c.navalZone;
+  let bIn = 0;
+  let rIn = 0;
+  const bPilots = [];
+  const rPilots = [];
+  const r2 = z.radius * z.radius;
+  for (const p of ((players && players.values()) || [])) {
+    if (!p || !p.alive || !p.connected || !Array.isArray(p.pos) || p.isAwacs) continue;
+    const dx = p.pos[0] - z.pos[0], dz = p.pos[2] - z.pos[2];
+    if (dx * dx + dz * dz > r2) continue;
+    const isShip = p.branch === 'SURFACE';
+    if (!isShip && (p.pos[1] < z.minAlt || p.pos[1] > z.maxAlt)) continue;
+    const w = (isShip && resolveSurfaceClass(p.surfaceClass) === 'APC') ? 2.0 : 1.0;
+    if (p.team === 'BLUE') { bIn += w; bPilots.push(p); }
+    else if (p.team === 'RED') { rIn += w; rPilots.push(p); }
+  }
+  for (const u of (c.surfaceUnits || [])) {
+    if (!u || !u.alive || !Array.isArray(u.pos)) continue;
+    const dx = u.pos[0] - z.pos[0], dz = u.pos[2] - z.pos[2];
+    if (dx * dx + dz * dz > r2) continue;
+    const w = resolveSurfaceClass(u.surfaceClass) === 'APC' ? 2.0 : 1.0;
+    if (u.team === 'BLUE') bIn += w;
+    else if (u.team === 'RED') rIn += w;
+  }
+  const res = ASM_LIB.stepCaptureZone(z, bIn, rIn, dt, ASM_LIB.NAVAL_ZONE.rateMul);
+  if (res.event && res.event.type === 'CAPTURED') {
+    if (!c.captureEpoch) c.captureEpoch = { BLUE: 0, RED: 0 };
+    c.captureEpoch[res.event.team] = (c.captureEpoch[res.event.team] || 0) + 1;
+  }
+  return {
+    pushing: res.pushing,
+    event: res.event,
+    contributors: res.pushing === 'BLUE' ? bPilots : res.pushing === 'RED' ? rPilots : [],
+    opponents: res.pushing === 'BLUE' ? rPilots : res.pushing === 'RED' ? bPilots : [],
+  };
+}
+
+// 해상 호위함 증원: 상대 팀이 중앙 해역을 소유 중이면 타이머 정지(리셋 없음). 반환: 이번 틱에 증원된 호위함 목록
+function tickNavalEscortReinforcements(c, dt) {
+  const out = [];
+  if (!c || !c.isNaval || !c.escorts) return out;
+  for (const side of ['BLUE', 'RED']) {
+    const zoneOwner = c.navalZone ? c.navalZone.owner : 'NEUTRAL';
+    const paused = zoneOwner !== 'NEUTRAL' && zoneOwner !== side;
+    for (const esc of (c.escorts[side] || [])) {
+      if (esc.alive || !(esc.reinforceT > 0)) { esc.reinforcePaused = false; continue; }
+      esc.reinforcePaused = paused;
+      if (paused) continue;
+      esc.reinforceT = Math.max(0, esc.reinforceT - dt);
+      if (esc.reinforceT <= 0) {
+        esc.alive = true;
+        esc.hp = esc.hpMax;
+        esc.reinforceT = 0;
+        out.push({ side, esc });
+      }
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// 경장갑 폭파조(SABOTEUR): 은신(서버 위치 필터) · 핵 장치 정보 (명세 docs/MP_GROUND_FORCES_SPEC.md §13)
+// ---------------------------------------------------------------------------
+const SURFACE_SMALLCAL_MUL = {
+  // 클라이언트 SURFACE_CLASSES.*.land.smallCalMul과 반드시 같아야 함 (scripts/audit.cjs가 대조)
+  MBT: 0.25, IFV: 0.45, APC: 0.65, SPAAG: 0.78, MLRS: 1.0, SABOTEUR: 1.5,
+};
+
+function isSaboteurPeer(p) {
+  return !!(p && p.branch === 'SURFACE' && !p.isAwacs && resolveSurfaceClass(p.surfaceClass) === 'SABOTEUR');
+}
+
+function saboteurMaxSpeedMs() {
+  return SAB_LIB ? (SAB_LIB.MAX_KMH / 3.6 * SAB_LIB.LAND_SPEED_SCALE) : 80;
+}
+
+// 폭파조별 · 적 수신자별 가시성 계산. 반환: Map<폭파조 id, { vis: { [수신자 id]: 'FULL'|'STALE'|'HIDDEN' }, stalePos }>
+//  - 일반 적: 개인 시야(고속일수록 짧음, 10km → 5km), 연속 confirmSec 안에 있어야 노출, 이탈 후 holdSec 유지
+//  - 적 정찰기(RECON): 20km 시야, 정찰기 본인은 즉시 노출, 같은 팀에는 15초 간격으로 갱신한 위치 공유(STALE)
+//  - 적 본진 6km 이내 · 설치 중/설치 후 신관 동안은 적 전원에게 상시 노출
+function computeSaboteurVisibility(room, nowMs) {
+  const out = new Map();
+  const c = room && room.match && room.match.conquest;
+  if (!SAB_LIB || !c || c.isNaval) return out;
+  const ST = SAB_LIB.STEALTH;
+  const peers = Array.from(room.players.values());
+  for (const s of peers) {
+    if (!isSaboteurPeer(s) || !s.alive || !Array.isArray(s.pos)) continue;
+    const enemyTeam = otherConquestTeam(s.team);
+    const eb = c.bases && c.bases[enemyTeam];
+    if (!s._vis) s._vis = { seen: {}, share: { BLUE: null, RED: null } };
+    const spd = Math.hypot((s.vel && s.vel[0]) || 0, (s.vel && s.vel[2]) || 0);
+    const range = SAB_LIB.detectionRangeM(spd, saboteurMaxSpeedMs());
+    const exposed = !!((eb && SAB_LIB.horizDist(s.pos, eb.pos) <= ST.baseExposeM) || (s._exposeUntilMs && nowMs <= s._exposeUntilMs));
+    const vis = {};
+    let reconSees = false;
+    for (const r of peers) {
+      if (r.id === s.id || r.team === s.team || !r.alive || !r.connected || !Array.isArray(r.pos)) continue;
+      const d = Math.hypot(r.pos[0] - s.pos[0], r.pos[1] - s.pos[1], r.pos[2] - s.pos[2]);
+      const isRecon = r.branch !== 'SURFACE' && RECON_AIRCRAFT.has(String(r.aircraft || '').toLowerCase());
+      const rec = s._vis.seen[r.id] || (s._vis.seen[r.id] = { since: null, until: 0 });
+      if (isRecon && d <= ST.reconRangeM) {
+        rec.until = nowMs + ST.holdSec * 1000;
+        rec.since = rec.since == null ? nowMs : rec.since;
+        reconSees = true;
+      } else if (d <= range) {
+        if (rec.since == null) rec.since = nowMs;
+        if (nowMs - rec.since >= ST.confirmSec * 1000) rec.until = nowMs + ST.holdSec * 1000;
+      } else {
+        rec.since = null;
+      }
+      vis[r.id] = (exposed || nowMs <= rec.until) ? 'FULL' : 'HIDDEN';
+    }
+    if (reconSees) {
+      const sh = s._vis.share[enemyTeam];
+      if (!sh || nowMs - sh.tMs >= ST.reconTeamShareSec * 1000) s._vis.share[enemyTeam] = { pos: s.pos.slice(), tMs: nowMs };
+    }
+    const sh2 = s._vis.share[enemyTeam];
+    const shareValid = !!(sh2 && nowMs - sh2.tMs <= ST.reconTeamShareSec * 1000 + 2000);
+    if (shareValid) {
+      for (const k of Object.keys(vis)) if (vis[k] === 'HIDDEN') vis[k] = 'STALE';
+    }
+    out.set(s.id, { vis, stalePos: shareValid ? sh2.pos : null });
+  }
+  return out;
+}
+
+// 수신자별 world:snapshot 피어 목록: 같은 팀·본인에게는 원본, 적 수신자에게는 가시성에 따라 원본/갱신 지연 위치/위치 없는 목록 항목
+function applySaboteurVisibility(peersSnap, visMap, recipient) {
+  return peersSnap.map((e) => {
+    const v = visMap.get(e.id);
+    if (!v || e.id === recipient.id || e.team === recipient.team) return e;
+    const st = v.vis[recipient.id] || 'HIDDEN';
+    if (st === 'FULL') {
+      if (!e.sabInfo) return e;
+      const cp = Object.assign({}, e); delete cp.sabInfo; return cp;
+    }
+    if (st === 'STALE' && v.stalePos) {
+      const cp = Object.assign({}, e, {
+        pos: [Math.round(v.stalePos[0]), Math.round(v.stalePos[1]), Math.round(v.stalePos[2])],
+        vel: [0, 0, 0], spd: 0, stale: true,
+      });
+      delete cp.sabInfo;
+      return cp;
+    }
+    return {
+      id: e.id, callsign: e.callsign, team: e.team, branch: e.branch, surfaceClass: e.surfaceClass, role: e.role,
+      hidden: true, alive: e.alive, connected: e.connected, hp: e.hpMax, hpMax: e.hpMax, respawnT: e.respawnT, holdRespawn: e.holdRespawn,
+      kills: e.kills, deaths: e.deaths, score: e.score, capPts: e.capPts, baseDmg: e.baseDmg, a2aStreak: 0, nukeReady: false,
+      presetIdx: 0, isAwacs: false, squadId: e.squadId, squadName: e.squadName, isSquadLeader: e.isSquadLeader, pingMs: e.pingMs,
+    };
+  });
+}
+
+function serializeNukeDevice(d, nowMs) {
+  if (!d || !d.alive) return null;
+  return {
+    id: d.id, team: d.team, targetTeam: d.targetTeam,
+    pos: [Math.round(d.pos[0]), Math.round(d.pos[1]), Math.round(d.pos[2])],
+    hp: Math.round(d.hp), hpMax: d.hpMax, alive: true,
+    fuseLeftSec: +Math.max(0, (d.fuseEndMs - nowMs) / 1000).toFixed(1),
+    fuseTotalSec: SAB_LIB ? SAB_LIB.DEVICE.fuseSec : 30,
+    byCallsign: d.byCallsign || '',
+    defusing: !!(d.defuse && d.defuse.untilMs > nowMs),
+  };
+}
+
+function buildSaboteurInfo(room, p, nowMs) {
+  const c = room && room.match && room.match.conquest;
+  const D = SAB_LIB ? SAB_LIB.DEVICE : null;
+  if (!c || !D) return null;
+  const pl = p._plant;
+  const total = pl ? (pl.kind === 'PLANT' ? D.plantSec : D.defuseSec) * 1000 : 1;
+  return {
+    devLoaded: !p.devUsed,
+    cdSec: +Math.max(0, (((c._devCdUntil && c._devCdUntil[p.team]) || 0) - nowMs) / 1000).toFixed(1),
+    planting: !!pl,
+    plantKind: pl ? pl.kind : null,
+    plantProg: pl ? +clamp((nowMs - pl.startMs) / total, 0, 1).toFixed(3) : 0,
+  };
+}
+
 function createCapitalConquestState(baseMaxHp = 26000, mapId = 'URBAN_CAPITAL', escortReinforceSec = ESCORT_REINFORCE_DEFAULT_SEC, maxPlayers = 42, rulesOpt = null) {
   const isLargeScale = (Number(maxPlayers) || 42) >= 34;
   const defHp = isLargeScale ? 26000 : 12000;
@@ -1224,10 +1719,19 @@ function createCapitalConquestState(baseMaxHp = 26000, mapId = 'URBAN_CAPITAL', 
     isLargeScale,
     baseZ,
     spawnZ,
+    // 점령 유지형 개방 모델(명세 §11): 레이더 점령은 시간제한 없이 적이 중립화할 때까지 유지 → 스트라이크 윈도우 카운트다운 폐지
     strikeWindowT: 0,
-    strikeWindowMax: 150, // AB 연료 페널티 보완: 본진 타격 시간 2배 증가 (75초 -> 150초)
+    strikeWindowMax: 0,
     strikeWindowTeam: null,
     _lastAsmAlertMs: { BLUE: 0, RED: 0 },
+    // JTAC 지정 ASM 플랜(팀별 1개), 점령 회차(DFM ASM 봉쇄 단위), 해상 중앙 해역 점령 구역(N2)
+    asmPlans: { BLUE: null, RED: null },
+    captureEpoch: { BLUE: 0, RED: 0 },
+    navalZone: (isNaval && ASM_LIB) ? ASM_LIB.createNavalZone() : null,
+    _aiJtacTrack: {},
+    // 폭파조 핵 장치: 소유 팀별 설치 장치(최대 1기), 팀 재사용 대기
+    nukeDevices: { BLUE: null, RED: null },
+    _devCdUntil: { BLUE: 0, RED: 0 },
     bases: {
       BLUE: {
         team: 'BLUE',
@@ -1495,6 +1999,73 @@ function createMultiplayerEngine(engineOpts = {}) {
     }
   }
 
+  // JTAC ASM 플랜: 루트는 같은 팀에게만 전달 (적에게는 serializeConquestState의 공개 정보(IP·상태)만)
+  function sendAsmPlanToPeer(room, p, reason) {
+    const c = room && room.match && room.match.conquest;
+    if (!c || !p || !p.ws || !p.connected || (p.team !== 'BLUE' && p.team !== 'RED')) return;
+    sendJson(p.ws, {
+      type: 'conquest:asm_plan',
+      team: p.team,
+      plan: serializeAsmPlanForTeam(c.asmPlans && c.asmPlans[p.team]),
+      reason: reason || null,
+    });
+  }
+
+  function sendAsmPlanToTeam(room, team, reason) {
+    for (const p of room.players.values()) {
+      if (p.team === team) sendAsmPlanToPeer(room, p, reason);
+    }
+  }
+
+  function announceAsmPlanEvent(room, c, kind, plan, reason) {
+    if (!ASM_LIB || !plan) return;
+    const ipTxt = ASM_LIB.ipLabel(plan.ipIdx);
+    const rt = ASM_LIB.getRoute(plan.routeId);
+    const n = plan.gates.length;
+    const maxMul = rt ? ASM_LIB.routeMul(rt.id, n, false).toFixed(2) : '1.00';
+    const why = reason === 'JTAC_LEFT_ZONE' ? '지정 구역 이탈' : 'JTAC 피격';
+    let own = '';
+    let foe = '';
+    if (kind === 'DESIGNATED') {
+      own = `📡 JTAC ${plan.byCallsign}: ${ipTxt} · 루트 ${plan.routeName}(${plan.routeNameKo}) · 게이트 ${n} · 최대 ×${maxMul}. IP 링에서 진입하라`;
+      foe = `⚠ 적 JTAC가 ${ipTxt} 방향 ASM 진입 경로를 지정 — 본진 접근로 경계!`;
+    } else if (kind === 'CANCELLED') {
+      own = `✖ ${why} — ASM 플랜 취소 (${ipTxt}). JTAC의 새 지정이 필요하다`;
+      foe = `✔ 적 ASM 플랜 해제 (${ipTxt})`;
+    } else if (kind === 'DRAINING') {
+      own = `⚠ ${why} — 새 진입 차단. IP를 이미 통과한 ${plan.insidePeerIds.length}기만 돌파 계속`;
+      foe = `✔ 적 JTAC 무력화 — 돌파 중인 적기 ${plan.insidePeerIds.length}기만 남음 (${ipTxt})`;
+    } else if (kind === 'ENDED') {
+      own = `ASM 플랜 종료 (${ipTxt}) — JTAC의 새 지정이 필요하다`;
+    }
+    for (const p of room.players.values()) {
+      if (!p.ws || !p.connected) continue;
+      const text = p.team === plan.team ? own : foe;
+      if (!text) continue;
+      sendJson(p.ws, { type: 'conquest:alert', kind: `ASM_PLAN_${kind}`, team: plan.team, ipIdx: plan.ipIdx, text });
+    }
+  }
+
+  function stepConquestAsmPlans(room, c, dt) {
+    if (!ASM_LIB || !c) return;
+    for (const ev of evaluateAsmPlans(c, room.players)) {
+      announceAsmPlanEvent(room, c, ev.type, ev.plan, ev.reason);
+      sendAsmPlanToTeam(room, ev.team, ev.type);
+    }
+    const created = stepAiJtacDesignation(c, room.players, Date.now(), (n) => crypto.randomInt(0, Math.max(1, n)));
+    for (const plan of created) {
+      announceAsmPlanEvent(room, c, 'DESIGNATED', plan);
+      sendAsmPlanToTeam(room, plan.team, 'DESIGNATED');
+    }
+    // 재접속·리스폰·패킷 유실 대비 주기 재전송
+    c._asmPlanResendT = (c._asmPlanResendT || 0) + dt;
+    if (c._asmPlanResendT >= 5.0) {
+      c._asmPlanResendT = 0;
+      sendAsmPlanToTeam(room, 'BLUE');
+      sendAsmPlanToTeam(room, 'RED');
+    }
+  }
+
   function serializeRoomSummary(room) {
     return {
       roomId: room.id,
@@ -1546,6 +2117,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       alive: !!e.alive,
       reinforceT: +(e.reinforceT || 0).toFixed(1),
       reinforceMaxSec: e.reinforceMaxSec || ESCORT_REINFORCE_DEFAULT_SEC,
+      reinforcePaused: !!e.reinforcePaused,
     });
     const rs = c.radarSite;
     const blueEscorts = (c.escorts && c.escorts.BLUE) || [];
@@ -1571,8 +2143,46 @@ function createMultiplayerEngine(engineOpts = {}) {
         RED: redEscorts.filter((e) => e.alive).length,
       },
       strikeWindowT: +(c.strikeWindowT || 0).toFixed(1),
-      strikeWindowMax: c.strikeWindowMax || 75,
+      strikeWindowMax: c.strikeWindowMax || 0,
       strikeWindowTeam: c.strikeWindowTeam || null,
+      // JTAC 플랜 공개 정보(IP·상태·지정자만, 루트는 팀 전용 conquest:asm_plan 메시지로만 전달)
+      asmPlans: {
+        BLUE: serializeAsmPlanPublic(c.asmPlans && c.asmPlans.BLUE),
+        RED: serializeAsmPlanPublic(c.asmPlans && c.asmPlans.RED),
+      },
+      captureEpoch: {
+        BLUE: (c.captureEpoch && c.captureEpoch.BLUE) || 0,
+        RED: (c.captureEpoch && c.captureEpoch.RED) || 0,
+      },
+      // 폭파조 핵 장치: 설치된 장치(양 팀 공개), 설치 진행 중인 폭파조 위치, 팀 재사용 대기
+      nukeDevices: {
+        BLUE: serializeNukeDevice(c.nukeDevices && c.nukeDevices.BLUE, Date.now()),
+        RED: serializeNukeDevice(c.nukeDevices && c.nukeDevices.RED, Date.now()),
+      },
+      nukePlants: Array.from(room.players.values()).filter((pp) => pp._plant && pp.alive && pp._plant.anchor).map((pp) => ({
+        team: pp.team,
+        kind: pp._plant.kind,
+        pos: [Math.round(pp._plant.anchor[0]), Math.round(pp._plant.anchor[1]), Math.round(pp._plant.anchor[2])],
+        progress: +clamp((Date.now() - pp._plant.startMs) / ((pp._plant.kind === 'PLANT' ? (SAB_LIB ? SAB_LIB.DEVICE.plantSec : 20) : (SAB_LIB ? SAB_LIB.DEVICE.defuseSec : 10)) * 1000), 0, 1).toFixed(2),
+        byCallsign: pp.callsign,
+      })),
+      deviceCooldown: {
+        BLUE: +Math.max(0, (((c._devCdUntil && c._devCdUntil.BLUE) || 0) - Date.now()) / 1000).toFixed(1),
+        RED: +Math.max(0, (((c._devCdUntil && c._devCdUntil.RED) || 0) - Date.now()) / 1000).toFixed(1),
+      },
+      navalZone: c.navalZone ? {
+        id: c.navalZone.id,
+        label: c.navalZone.label,
+        pos: c.navalZone.pos,
+        radius: c.navalZone.radius,
+        minAlt: c.navalZone.minAlt,
+        maxAlt: c.navalZone.maxAlt,
+        progress: +(c.navalZone.progress || 0).toFixed(1),
+        owner: c.navalZone.owner || 'NEUTRAL',
+        contested: !!c.navalZone.contested,
+        blueIn: c.navalZone.blueIn || 0,
+        redIn: c.navalZone.redIn || 0,
+      } : null,
       runways: c.runways ? {
         BLUE: {
           team: 'BLUE',
@@ -2337,9 +2947,17 @@ function createMultiplayerEngine(engineOpts = {}) {
     const mode = room.rules.mode;
     const isTicketMode = mode === 'TDM_TICKET' || mode === 'DOMINATION';
 
-    const victimWasAsm = !!victim.asmActive;
+    const victimWasAsm = !!(victim.asmActive || (victim.asmRun && victim.asmRun.active));
+    if (m.conquest) finishPeerAsmRun(m.conquest, victim, 'DOWNED', Date.now());
     victim.asmActive = false;
     victim.asmGates = 0;
+    victim.asmLastRun = null;
+    victim._jtacTrack = null;
+    if (victim._plant && victim._plant.kind === 'PLANT') {
+      broadcastRoom(room, { type: 'conquest:alert', kind: 'NUKE_PLANT_CANCEL', team: victim.team, text: `✔ ${victim.team} 폭파조 ${victim.callsign} 격파 — 핵 장치 설치 중단` });
+    }
+    victim._plant = null;
+    victim._exposeUntilMs = 0;
     victim.ewJamming = false;
     victim.ravenCoreDetached = false;
     victim.dfmTargetId = null;
@@ -2839,28 +3457,38 @@ function createMultiplayerEngine(engineOpts = {}) {
     stepConquestDynamicEvents(room, c, dt);
     stepConquestTacticalPings(room, c, dt);
 
-    // Naval Fleet Strike: tick 60-second reinforcement timers on sunk escort destroyers
+    // Naval Fleet Strike: 격침된 호위구축함 증원 타이머 (상대 팀이 중앙 해역을 소유 중이면 정지) + 중앙 해역 점령(N2)
     if (c.isNaval) {
-      for (const side of ['BLUE', 'RED']) {
-        const list = (c.escorts && c.escorts[side]) || [];
-        for (const esc of list) {
-          if (!esc.alive && esc.reinforceT > 0) {
-            esc.reinforceT = Math.max(0, esc.reinforceT - dt);
-            if (esc.reinforceT <= 0) {
-              esc.alive = true;
-              esc.hp = esc.hpMax;
-              esc.reinforceT = 0;
-              broadcastRoom(room, {
-                type: 'conquest:alert',
-                kind: 'ESCORT_REINFORCED',
-                team: side,
-                escortId: esc.id,
-                text: `⚓ ${esc.label} 증원 도착! ${side} 기함 항모 이지스 방공 우산 재가동!`,
-              });
-            }
-          }
+      for (const { side, esc } of tickNavalEscortReinforcements(c, dt)) {
+        broadcastRoom(room, {
+          type: 'conquest:alert',
+          kind: 'ESCORT_REINFORCED',
+          team: side,
+          escortId: esc.id,
+          text: `⚓ ${esc.label} 증원 도착! ${side} 기함 항모 이지스 방공 우산 재가동!`,
+        });
+      }
+      const nz = stepNavalZoneCapture(c, room.players, dt);
+      if (nz && nz.pushing) {
+        for (const cp of nz.contributors) {
+          cp.capPts = (cp.capPts || 0) + 12 * dt;
+          cp.score = (cp.score || 0) + 12 * dt;
         }
       }
+      if (nz && nz.event) {
+        const zl = c.navalZone.label;
+        if (nz.event.type === 'CAPTURED') {
+          const t = nz.event.team;
+          for (const cp of nz.contributors) { cp.capPts += 200; cp.score += 200; }
+          broadcastRoom(room, { type: 'zone:event', zoneId: c.navalZone.id, label: zl, owner: t, text: `${t} 팀 ${zl} 확보! ${otherConquestTeam(t)} 호위구축함 증원 정지 — 탈환될 때까지 유지` });
+          broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_OPEN', team: t, text: `⚡ ${t} 팀 ${zl} 확보 — 적 호위함 전멸 시 JTAC 지정 루트로 ASM 돌파 가능 (중립화 전까지 유지)` });
+        } else if (nz.event.type === 'NEUTRALIZED') {
+          for (const cp of nz.contributors) { cp.capPts += 60; cp.score += 60; }
+          broadcastRoom(room, { type: 'zone:event', zoneId: c.navalZone.id, label: zl, owner: 'NEUTRAL', text: `${zl} 중립화! ${nz.event.prevOwner} 팀 확보 해제 — 호위함 증원 재개 · 신규 ASM 진입 차단` });
+          broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_END', team: nz.event.prevOwner, text: `⏱ ${nz.event.prevOwner} 팀 ${zl} 상실 — 신규 ASM 진입 차단` });
+        }
+      }
+      stepConquestAsmPlans(room, c, dt);
       return;
     }
 
@@ -2925,23 +3553,7 @@ function createMultiplayerEngine(engineOpts = {}) {
 
     const rs = c.radarSite;
 
-    // Climax Strike Window countdown (75s window after radar capture before auto-neutralization)
-    if (rs.owner !== 'NEUTRAL' && c.strikeWindowT > 0) {
-      c.strikeWindowT = Math.max(0, c.strikeWindowT - dt);
-      if (c.strikeWindowT <= 0) {
-        const prevTeam = rs.owner;
-        rs.owner = 'NEUTRAL';
-        rs.progress = 0;
-        rs.rebuildT = 0;
-        c.strikeWindowTeam = null;
-        broadcastRoom(room, {
-          type: 'conquest:alert',
-          kind: 'STRIKE_WINDOW_END',
-          team: prevTeam,
-          text: `⏱ ${prevTeam} 본진 타격 윈도우 종료! 중앙 레이더 사이트 재쟁탈전 개시!`,
-        });
-      }
-    }
+    // 점령 유지형(명세 §11): 점령은 시간 만료 없이 유지되고, 적이 구역 점유로 진행도를 0까지 밀어내야 중립화된다
 
     // Rebuild radar site defenses for the current owner after ownership flip
     if (rs.owner !== 'NEUTRAL' && rs.rebuildT > 0) {
@@ -3018,13 +3630,17 @@ function createMultiplayerEngine(engineOpts = {}) {
       if (prevOwner === 'RED' && rs.progress >= 0) {
         rs.owner = 'NEUTRAL';
         rs.rebuildT = 0;
+        c.strikeWindowTeam = null;
         for (const cp of bPilots) { cp.capPts += 60; cp.score += 60; }
         broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'NEUTRAL', text: '중앙 레이더 사이트 중립화! 양 팀 본진 타격 일시 차단' });
+        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_END', team: 'RED', text: '⏱ RED 팀 레이더 사이트 상실 — BLUE 본진 타격·신규 ASM 진입 차단' });
       } else if (prevOwner === 'BLUE' && rs.progress <= 0) {
         rs.owner = 'NEUTRAL';
         rs.rebuildT = 0;
+        c.strikeWindowTeam = null;
         for (const cp of rPilots) { cp.capPts += 60; cp.score += 60; }
         broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'NEUTRAL', text: '중앙 레이더 사이트 중립화! 양 팀 본진 타격 일시 차단' });
+        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_END', team: 'BLUE', text: '⏱ BLUE 팀 레이더 사이트 상실 — RED 본진 타격·신규 ASM 진입 차단' });
       }
 
       if (rs.progress >= 100 && rs.owner !== 'BLUE') {
@@ -3032,22 +3648,235 @@ function createMultiplayerEngine(engineOpts = {}) {
         const armMulB = rs.armParalysisMul || 1.0;
         rs.rebuildT = 18.0 * armMulB;
         rs.armParalysisMul = 1.0;
-        c.strikeWindowT = c.strikeWindowMax || 150;
         c.strikeWindowTeam = 'BLUE';
+        c.captureEpoch.BLUE = (c.captureEpoch.BLUE || 0) + 1;
         for (const cp of bPilots) { cp.capPts += 200; cp.score += 200; }
-        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'BLUE', text: 'BLUE 팀 중앙 레이더 사이트 점령! RED 본진 타격 권한 해금! (150초 스트라이크 윈도우)' });
-        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_OPEN', team: 'BLUE', text: '⚡ BLUE 팀 스트라이크 윈도우 개방 (150초) — RED 본진 고속 ASM 총공격!' });
+        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'BLUE', text: 'BLUE 팀 중앙 레이더 사이트 점령! RED 본진 타격 권한 해금! (탈환될 때까지 유지)' });
+        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_OPEN', team: 'BLUE', text: '⚡ BLUE 팀 본진 타격 개방 (중립화 전까지 유지) — JTAC 지정 루트로 RED 본진 ASM 돌파!' });
       } else if (rs.progress <= -100 && rs.owner !== 'RED') {
         rs.owner = 'RED';
         const armMulR = rs.armParalysisMul || 1.0;
         rs.rebuildT = 18.0 * armMulR;
         rs.armParalysisMul = 1.0;
-        c.strikeWindowT = c.strikeWindowMax || 150;
         c.strikeWindowTeam = 'RED';
+        c.captureEpoch.RED = (c.captureEpoch.RED || 0) + 1;
         for (const cp of rPilots) { cp.capPts += 200; cp.score += 200; }
-        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'RED', text: 'RED 팀 중앙 레이더 사이트 점령! BLUE 본진 타격 권한 해금! (150초 스트라이크 윈도우)' });
-        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_WINDOW_OPEN', team: 'RED', text: '⚡ RED 팀 스트라이크 윈도우 개방 (150초) — BLUE 본진 고속 ASM 총공격!' });
+        broadcastRoom(room, { type: 'zone:event', zoneId: rs.id, label: rs.label, owner: 'RED', text: 'RED 팀 중앙 레이더 사이트 점령! BLUE 본진 타격 권한 해금! (탈환될 때까지 유지)' });
+        broadcastRoom(room, { type: 'conquest:alert', kind: 'STRIKE_OPEN', team: 'RED', text: '⚡ RED 팀 본진 타격 개방 (중립화 전까지 유지) — JTAC 지정 루트로 BLUE 본진 ASM 돌파!' });
       }
+    }
+    stepConquestAsmPlans(room, c, dt);
+    stepNukeDevices(room, c, dt);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 경장갑 폭파조 핵 장치 (설치 20초 → 신관 30초 → 기폭: 본진 최대 HP의 정확히 절반), 해체·파괴, 은신 알림
+  // ---------------------------------------------------------------------------
+  function notifySaboteur(ws, ok, message) {
+    sendJson(ws, { type: 'saboteur:result', ok: !!ok, message });
+  }
+
+  function cancelSaboteurPlant(room, peer, reasonText) {
+    const pl = peer && peer._plant;
+    if (!pl) return;
+    peer._plant = null;
+    if (pl.kind === 'PLANT') {
+      peer._exposeUntilMs = Date.now() + 6000;
+      broadcastRoom(room, {
+        type: 'conquest:alert',
+        kind: 'NUKE_PLANT_CANCEL',
+        team: peer.team,
+        text: `✔ ${peer.team} 폭파조 ${peer.callsign} 핵 장치 설치 중단 (${reasonText})`,
+      });
+    }
+    if (peer.ws && peer.connected) notifySaboteur(peer.ws, false, `작업 취소: ${reasonText}`);
+  }
+
+  function destroyNukeDevice(room, c, dev, kind, byPeer, text) {
+    if (!dev) return;
+    dev.alive = false;
+    if (c.nukeDevices && c.nukeDevices[dev.team] === dev) c.nukeDevices[dev.team] = null;
+    if (byPeer) {
+      byPeer.score = (byPeer.score || 0) + 300;
+      byPeer.capPts = (byPeer.capPts || 0) + 100;
+    }
+    broadcastRoom(room, {
+      type: 'conquest:alert',
+      kind,
+      team: byPeer ? byPeer.team : otherConquestTeam(dev.team),
+      pos: dev.pos.slice(),
+      text,
+    });
+  }
+
+  function armNukeDevice(room, c, peer) {
+    const D = SAB_LIB.DEVICE;
+    const nowMs = Date.now();
+    const pl = peer._plant;
+    peer._plant = null;
+    peer.devUsed = true;
+    const enemyTeam = otherConquestTeam(peer.team);
+    c._devSeq = (c._devSeq || 0) + 1;
+    const dev = {
+      id: `DEV_${peer.team}_${c._devSeq}`,
+      team: peer.team,
+      targetTeam: enemyTeam,
+      pos: pl && pl.anchor ? pl.anchor.slice() : peer.pos.slice(),
+      hp: D.hpMax,
+      hpMax: D.hpMax,
+      alive: true,
+      armedMs: nowMs,
+      fuseEndMs: nowMs + D.fuseSec * 1000,
+      byPeerId: peer.id,
+      byCallsign: peer.callsign,
+      defuse: null,
+    };
+    c.nukeDevices[peer.team] = dev;
+    c._devCdUntil[peer.team] = nowMs + D.cooldownSec * 1000;
+    peer._exposeUntilMs = nowMs + (D.fuseSec + 4) * 1000;
+    peer.score = (peer.score || 0) + 150;
+    if (peer.ws && peer.connected) notifySaboteur(peer.ws, true, `핵 장치 설치 완료 — ${D.fuseSec}초 후 기폭. 이탈하세요`);
+    broadcastRoom(room, {
+      type: 'conquest:alert',
+      kind: 'NUKE_ARMED',
+      team: peer.team,
+      pos: dev.pos.slice(),
+      text: `☢ ${peer.team} 핵 장치 설치 완료! ${D.fuseSec}초 후 ${enemyTeam} 본진 최대 HP의 50% 소멸 — 장치를 파괴하거나 해체하라!`,
+    });
+  }
+
+  function detonateNukeDevice(room, c, dev) {
+    const base = c.bases && c.bases[dev.targetTeam];
+    const shooter = room.players.get(dev.byPeerId) || null;
+    dev.alive = false;
+    if (c.nukeDevices[dev.team] === dev) c.nukeDevices[dev.team] = null;
+    if (!base || base.hp <= 0) return;
+    const dmg = SAB_LIB.deviceBaseDamage(base.hpMax);
+    const actual = Math.min(base.hp, dmg);
+    base.hp = Math.max(0, base.hp - dmg);
+    if (shooter) {
+      shooter.baseDmg = (shooter.baseDmg || 0) + Math.round(actual);
+      shooter.score = (shooter.score || 0) + Math.max(2, Math.round(actual * 0.25));
+      shooter.capPts = (shooter.capPts || 0) + 200;
+      if (base.hp <= 0 && !room.match.baseFinisherId) {
+        room.match.baseFinisherId = shooter.id;
+        shooter.badges = shooter.badges || {};
+        shooter.badges.lastStrike = true;
+      }
+    }
+    const hpPct = (base.hp / Math.max(1, base.hpMax)) * 100;
+    if (hpPct <= 20.0 && !base.bomberAlerted && base.hp > 0) {
+      base.bomberAlerted = true;
+      broadcastRoom(room, { type: 'conquest:alert', kind: 'BOMBER_UNLOCK', team: dev.targetTeam, text: `⚡ ${dev.targetTeam} 본진 내구도 20% 이하! 긴급 전략폭격기 출격 해금 (팀당 1대 선착순)` });
+    }
+    if (hpPct <= 5.0 && !base.lindwurmAlerted && base.hp > 0) {
+      base.lindwurmAlerted = true;
+      broadcastRoom(room, { type: 'conquest:alert', kind: 'LINDWURM_UNLOCK', team: dev.targetTeam, text: `⚠ ${dev.targetTeam} 본진 내구도 5% 이하! 최후 결전병기 BM-335 린드부름 출격 해금 (팀당 1대 선착순)` });
+    }
+    broadcastRoom(room, {
+      type: 'conquest:alert',
+      kind: 'NUKE_DETONATED',
+      team: dev.team,
+      pos: dev.pos.slice(),
+      text: `☢ 핵 장치 기폭! ${dev.targetTeam} 본진 최대 HP의 50% 소멸 (-${Math.round(actual)}, 잔여 ${hpPct.toFixed(1)}%)`,
+    });
+    broadcastRoom(room, {
+      type: 'conquest:base_damaged',
+      eventId: `DEV_${dev.id}`,
+      shooterId: dev.byPeerId,
+      shooterCallsign: dev.byCallsign,
+      shooterTeam: dev.team,
+      shooterAircraft: 'SABOTEUR',
+      role: 'SABOTEUR',
+      isNukeStrike: false,
+      isDeviceStrike: true,
+      asmBonus: false,
+      asmGates: 0,
+      asmMul: 1,
+      targetTeam: dev.targetTeam,
+      dmg: Math.round(actual),
+      hpLeft: Math.round(base.hp),
+      hpMax: Math.round(base.hpMax),
+      weapon: 'SADM-DEVICE',
+      match: serializeMatchMeta(room),
+    });
+    checkVictoryConditions(room);
+  }
+
+  function handleSaboteurPlant(room, peer, ws, action) {
+    const c = room.match.conquest;
+    const D = SAB_LIB ? SAB_LIB.DEVICE : null;
+    const nowMs = Date.now();
+    if (!D) { notifySaboteur(ws, false, '서버에 폭파조 정의(saboteur.js)가 없어 사용할 수 없습니다'); return; }
+    if (peer._lastPlantReqMs && nowMs - peer._lastPlantReqMs < 400) return;
+    peer._lastPlantReqMs = nowMs;
+    if (c.isNaval || !isSaboteurPeer(peer)) { notifySaboteur(ws, false, '핵 장치는 육상 맵의 폭파조만 쓸 수 있습니다'); return; }
+    if (peer._plant) { cancelSaboteurPlant(room, peer, '직접 취소'); return; }
+    if ((peer.spd || 0) > D.stillSpdMs) { notifySaboteur(ws, false, '정차한 상태에서만 작업할 수 있습니다'); return; }
+    const enemyTeam = otherConquestTeam(peer.team);
+    const enemyDev = c.nukeDevices && c.nukeDevices[enemyTeam];
+    if (enemyDev && enemyDev.alive && SAB_LIB.horizDist(peer.pos, enemyDev.pos) <= D.defuseRangeM) {
+      peer._plant = { kind: 'DEFUSE', startMs: nowMs, anchor: peer.pos.slice(), hp0: peer.hp, deviceId: enemyDev.id };
+      peer._exposeUntilMs = nowMs + (D.defuseSec + 3) * 1000;
+      notifySaboteur(ws, true, `적 핵 장치 해체 시작 (정차 ${D.defuseSec}초)`);
+      return;
+    }
+    if (peer.devUsed) { notifySaboteur(ws, false, '핵 장치가 없습니다 (격파 후 재출격 시 재적재)'); return; }
+    if (c.nukeDevices && c.nukeDevices[peer.team] && c.nukeDevices[peer.team].alive) { notifySaboteur(ws, false, '아군 핵 장치가 이미 설치되어 있습니다'); return; }
+    const cdLeft = (((c._devCdUntil && c._devCdUntil[peer.team]) || 0) - nowMs) / 1000;
+    if (cdLeft > 0) { notifySaboteur(ws, false, `팀 재사용 대기 ${Math.ceil(cdLeft)}초`); return; }
+    const base = c.bases && c.bases[enemyTeam];
+    if (!base) return;
+    const dBase = SAB_LIB.horizDist(peer.pos, base.pos);
+    if (dBase > D.plantRangeM) {
+      notifySaboteur(ws, false, `적 본진 ${(D.plantRangeM / 1000).toFixed(1)}km 이내에서만 설치할 수 있습니다 (현재 ${(dBase / 1000).toFixed(1)}km)`);
+      return;
+    }
+    peer._plant = { kind: 'PLANT', startMs: nowMs, anchor: peer.pos.slice(), hp0: peer.hp };
+    peer._exposeUntilMs = nowMs + (D.plantSec + D.fuseSec + 6) * 1000;
+    notifySaboteur(ws, true, `핵 장치 설치 시작 — 정차 ${D.plantSec}초 유지`);
+    broadcastRoom(room, {
+      type: 'conquest:alert',
+      kind: 'NUKE_PLANT_START',
+      team: peer.team,
+      pos: peer.pos.slice(),
+      text: `☢ 경보! ${peer.team} 폭파조 ${peer.callsign}가 ${enemyTeam} 본진 ${(dBase / 1000).toFixed(1)}km 지점에서 핵 장치 설치 중 (${D.plantSec}초) — 즉시 격파하라!`,
+    });
+  }
+
+  function stepNukeDevices(room, c, dt) {
+    if (!SAB_LIB || c.isNaval) return;
+    const D = SAB_LIB.DEVICE;
+    const nowMs = Date.now();
+    for (const p of room.players.values()) {
+      const pl = p._plant;
+      if (!pl) continue;
+      if (!p.alive || !p.connected) { cancelSaboteurPlant(room, p, p.alive ? '연결 끊김' : '폭파조 격파'); continue; }
+      if (SAB_LIB.horizDist(p.pos, pl.anchor) > D.moveCancelM || (p.spd || 0) > D.stillSpdMs + 4) { cancelSaboteurPlant(room, p, '이동'); continue; }
+      if (p.hp < pl.hp0 - 0.5) { cancelSaboteurPlant(room, p, '피격'); continue; }
+      if (pl.kind === 'PLANT' && nowMs - pl.startMs >= D.plantSec * 1000) {
+        armNukeDevice(room, c, p);
+      } else if (pl.kind === 'DEFUSE' && nowMs - pl.startMs >= D.defuseSec * 1000) {
+        p._plant = null;
+        const tgtDev = c.nukeDevices && (c.nukeDevices.BLUE && c.nukeDevices.BLUE.id === pl.deviceId ? c.nukeDevices.BLUE : (c.nukeDevices.RED && c.nukeDevices.RED.id === pl.deviceId ? c.nukeDevices.RED : null));
+        if (tgtDev && tgtDev.alive) {
+          destroyNukeDevice(room, c, tgtDev, 'NUKE_DEFUSED', p, `✔ ${p.team} 폭파조 ${p.callsign}가 ${tgtDev.team} 핵 장치를 해체했다 (+300 PT)`);
+        }
+      }
+    }
+    for (const team of ['BLUE', 'RED']) {
+      const dev = c.nukeDevices && c.nukeDevices[team];
+      if (!dev || !dev.alive) continue;
+      if (dev.defuse) {
+        const ap = room.players.get(dev.defuse.peerId);
+        if (!ap || !ap.alive || !Array.isArray(ap.pos) || SAB_LIB.horizDist(ap.pos, dev.pos) > D.defuseRangeM + 30) {
+          dev.defuse = null;
+        } else if (nowMs >= dev.defuse.untilMs) {
+          destroyNukeDevice(room, c, dev, 'NUKE_DEFUSED', ap, `✔ ${ap.team} APC ${ap.callsign}의 보병 분대가 ${dev.team} 핵 장치를 해체했다 (+300 PT)`);
+          continue;
+        }
+      }
+      if (nowMs >= dev.fuseEndMs) detonateNukeDevice(room, c, dev);
     }
   }
 
@@ -3196,8 +4025,19 @@ function createMultiplayerEngine(engineOpts = {}) {
     p.ravenCoreDetached = false;
     p.respawnT = 0;
     p.rg = null;
+    // ASM 소비 상태는 리스폰(새 기체)으로 초기화. DFM 봉쇄(asmLockedOutEpoch)는 같은 점령 회차 동안 유지
+    p.asmSpent = false;
+    p.asmRun = null;
+    p.asmLastRun = null;
+    p.asmActive = false;
+    p.asmGates = 0;
+    p._jtacTrack = null;
+    p.devUsed = false;
+    p._plant = null;
+    p._exposeUntilMs = 0;
+    p._vis = null;
     if (p.damageBy) p.damageBy.clear();
-    broadcastRoom(room, {
+    const respawnMsg = {
       type: 'player:respawn',
       roomId: room.id,
       peerId: p.id,
@@ -3218,7 +4058,16 @@ function createMultiplayerEngine(engineOpts = {}) {
       hp: p.hp,
       hpMax: p.hpMax,
       match: serializeMatchMeta(room),
-    });
+    };
+    if (isSaboteurPeer(p)) {
+      const hiddenMsg = Object.assign({}, respawnMsg, { pos: null, fwd: null, vel: null, spawnDeckLabel: '' });
+      for (const pl of room.players.values()) {
+        if (pl.connected && pl.ws) sendJson(pl.ws, pl.team === p.team ? respawnMsg : hiddenMsg);
+      }
+    } else {
+      broadcastRoom(room, respawnMsg);
+    }
+    if (isConquestMode) sendAsmPlanToPeer(room, p, 'RESPAWN');
     return true;
   }
 
@@ -3310,6 +4159,8 @@ function createMultiplayerEngine(engineOpts = {}) {
           lockTargetId: p.lockTargetId || null,
           asmActive: !!p.asmActive,
           asmGates: p.asmGates || 0,
+          asmSpent: !!p.asmSpent,
+          asmLockedOutEpoch: p.asmLockedOutEpoch != null ? p.asmLockedOutEpoch : null,
           ewJamming: !!p.ewJamming,
           ewMode: p.ewMode || 'ESM',
           ravenCoreDetached: !!p.ravenCoreDetached,
@@ -3332,14 +4183,30 @@ function createMultiplayerEngine(engineOpts = {}) {
           squadName: p.squadName || '',
           isSquadLeader: !!p.isSquadLeader,
           pingMs: p.pingMs || 0,
+          sabInfo: isSaboteurPeer(p) ? buildSaboteurInfo(room, p, nowTickMs) : undefined,
         });
       }
-      broadcastRoom(room, {
-        type: 'world:snapshot',
-        t: +room.match.elapsedSec.toFixed(2),
-        match: serializeMatchMeta(room),
-        peers: peersSnap,
-      });
+      const snapT = +room.match.elapsedSec.toFixed(2);
+      const hasSaboteur = peersSnap.some((e) => e.sabInfo);
+      if (!hasSaboteur) {
+        broadcastRoom(room, {
+          type: 'world:snapshot',
+          t: snapT,
+          match: serializeMatchMeta(room),
+          peers: peersSnap,
+        });
+      } else {
+        // 폭파조 은신: 적 수신자에게는 가시성에 따라 위치를 빼거나 갱신 지연 위치만 보냄 (수신자별 직렬화)
+        const visMap = computeSaboteurVisibility(room, nowTickMs);
+        const matchStr = JSON.stringify(serializeMatchMeta(room));
+        for (const rp of room.players.values()) {
+          if (!rp.ws || !rp.connected || rp.ws.readyState !== WebSocket.OPEN) continue;
+          const arr = applySaboteurVisibility(peersSnap, visMap, rp);
+          try {
+            rp.ws.send('{"type":"world:snapshot","t":' + snapT + ',"match":' + matchStr + ',"peers":' + JSON.stringify(arr) + '}');
+          } catch { /* ignore closed socket race */ }
+        }
+      }
     }
   }, 50);
 
@@ -3929,6 +4796,13 @@ function createMultiplayerEngine(engineOpts = {}) {
               sendJson(ws, { type: 'error', code: 'SURFACE_SLOTS_FULL', message: `${peer.team} 팀 육·해군 정원(${slotCaps.surface}명)이 가득 찼습니다.` });
               return;
             }
+            if (wantCls === 'SABOTEUR') {
+              const sabTaken = Array.from(room.players.values()).some((p) => p.id !== peer.id && p.team === peer.team && !p.isAwacs && p.branch === 'SURFACE' && resolveSurfaceClass(p.surfaceClass) === 'SABOTEUR');
+              if (sabTaken) {
+                sendJson(ws, { type: 'error', code: 'SABOTEUR_TAKEN', message: `${peer.team} 팀에는 이미 경장갑 폭파조가 있습니다 (팀당 1대).` });
+                return;
+              }
+            }
             dropAwacsState(room, peer);
             peer.branch = 'SURFACE';
             peer.surfaceClass = wantCls;
@@ -4070,10 +4944,14 @@ function createMultiplayerEngine(engineOpts = {}) {
         case 'state:update': {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room || room.status !== 'PLAYING' || !peer.alive) return;
+          let asmPrevPos = null;
+          let asmPosOk = false;
           if (Array.isArray(msg.pos) && msg.pos.length === 3) {
             const stNow = Date.now();
             const posCheck = validatePeerStateUpdate(peer, msg.pos, stNow);
             if (posCheck.ok) {
+              asmPrevPos = Array.isArray(peer.lastVerifiedPos) ? peer.lastVerifiedPos.slice() : null;
+              asmPosOk = true;
               peer.pos = posCheck.pos;
               peer.lastVerifiedPos = posCheck.pos.slice();
               peer._lastStateMs = stNow;
@@ -4083,7 +4961,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             }
           }
           if (Array.isArray(msg.vel) && msg.vel.length === 3) {
-            const maxVel = peer.branch === 'SURFACE' ? 80 : 1400;
+            const maxVel = peer.branch === 'SURFACE' ? 110 : 1400;
             peer.vel = msg.vel.map((n) => clamp(n, -maxVel, maxVel));
           }
           if (Array.isArray(msg.fwd) && msg.fwd.length === 3) {
@@ -4104,11 +4982,45 @@ function createMultiplayerEngine(engineOpts = {}) {
             peer.turretPitch = clamp(msg.turretPitch, -0.5, 1.5);
           }
           if (typeof msg.ammoIdx === 'number' && Number.isFinite(msg.ammoIdx)) {
-            peer.ammoIdx = clamp(Math.floor(msg.ammoIdx), 0, 2);
+            peer.ammoIdx = clamp(Math.floor(msg.ammoIdx), 0, 3); // MLRS 4종(HE/HEAT/PGM/ATACMS)·대공전투함 4모드
           }
-          // 회전익(헬기) 및 육·해군 유닛은 능동 DFM·ASM 진입 불가 (서버 권위 차단)
-          peer.asmActive = isHeliOrSurfSender ? false : !!msg.asmActive;
-          peer.asmGates = isHeliOrSurfSender ? 0 : clamp(msg.asmGates || 0, 0, 5);
+          // ASM: 클라이언트 asmActive/asmGates는 신뢰하지 않고 서버가 JTAC 플랜 게이트 진행을 직접 계산
+          //      (회전익·육해군·AWACS는 stepPeerAsmRun 안에서 차단)
+          if (room.rules.mode === 'CAPITAL_CONQUEST' && room.match && room.match.conquest) {
+            const cq = room.match.conquest;
+            const nowAsmMs = Date.now();
+            if (asmPosOk) {
+              const rawAsmDt = (nowAsmMs - (peer._asmLastMs || 0)) / 1000;
+              const asmDt = clamp(rawAsmDt, 0, 0.5);
+              peer._asmLastMs = nowAsmMs;
+              // 수신 간격이 길면(리스폰 직후 등) 이전 위치로 휩쓸기 판정을 하지 않음
+              const asmEv = stepPeerAsmRun(cq, peer, rawAsmDt <= 2 ? asmPrevPos : null, asmDt, nowAsmMs);
+              if (asmEv && asmEv.type !== 'START') {
+                sendJson(ws, {
+                  type: 'conquest:asm_progress',
+                  event: asmEv.type,
+                  gates: asmEv.gates || 0,
+                  total: asmEv.total || 0,
+                  reason: asmEv.reason || null,
+                  consumed: !!asmEv.consumed,
+                  windowLeftSec: asmEv.windowLeftSec || 0,
+                  windowRadiusM: asmEv.windowRadiusM || 0,
+                });
+              }
+            }
+            // 사람 JTAC(IFV/순양함) 정차 유지 추적 (위치 흔들림·속도·피격 시 리셋)
+            if (peer.branch === 'SURFACE' && !peer.isAwacs && isJtacSurfaceClass(peer.surfaceClass) && Array.isArray(peer.pos)) {
+              if (!peer._jtacTrack) peer._jtacTrack = {};
+              updateJtacStillTrack(peer._jtacTrack, peer.pos, peer.spd, peer.hp, nowAsmMs);
+            }
+          } else {
+            peer.asmActive = false;
+            peer.asmGates = 0;
+          }
+          if (isHeliOrSurfSender) {
+            peer.asmActive = false;
+            peer.asmGates = 0;
+          }
           peer.ewJamming = !!msg.ewJamming;
           peer.ewMode = (msg.ewMode === 'SPOT' || msg.ewMode === 'BARRAGE') ? msg.ewMode : 'ESM';
           if (typeof msg.chaffSeq === 'number') peer.chaffSeq = clamp(Math.floor(msg.chaffSeq), 0, 1e9);
@@ -4246,8 +5158,15 @@ function createMultiplayerEngine(engineOpts = {}) {
             const isGunWpn = /gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/i.test(wpnLabel);
             if (hitDist > (isGunWpn ? 5000 : 195000)) return;
           }
-          const maxWpnDmg = resolveMaxWeaponDamage(wpnLabel, false);
-          const rawDmg = clamp(msg.dmg || 0, 1, maxWpnDmg);
+          const victimIsSurface = victim.branch === 'SURFACE' && !victim.isAwacs;
+          const isGunClaim = /gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/i.test(wpnLabel);
+          let maxWpnDmg = resolveMaxWeaponDamage(wpnLabel, false);
+          if (victimIsSurface && !isGunClaim) maxWpnDmg = Math.max(maxWpnDmg, 600);
+          let rawDmg = clamp(msg.dmg || 0, 1, maxWpnDmg);
+          if (victimIsSurface && isGunClaim && !/30mm|gau-?8/i.test(wpnLabel)) {
+            const scm = SURFACE_SMALLCAL_MUL[resolveSurfaceClass(victim.surfaceClass)];
+            rawDmg = Math.max(1, rawDmg * (scm != null ? scm : 0.5));
+          }
           const shooterProf = getCapitalRoleDamageProfile(peer.aircraft, msg.weapon, false);
           let ewCoverMul = 1.0;
           if (room.rules.mode === 'CAPITAL_CONQUEST' && victim.asmActive && victim.pos) {
@@ -4274,7 +5193,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             || victimAcLower === LINDWURM_KEY
           );
           const specialAirBonus = (shooterProf.role === 'INTERCEPTOR' && isSpecialAirTarget) ? (shooterProf.specialAirMul || 1.25) : 1.0;
-          const dmg = Math.max(1, Math.round(rawDmg * shooterProf.airMul * specialAirBonus * ewCoverMul * reconMul));
+          const dmg = Math.max(1, Math.round(rawDmg * (victimIsSurface ? (shooterProf.groundMul || 1) : shooterProf.airMul) * specialAirBonus * ewCoverMul * reconMul));
           victim.hp = Math.max(0, victim.hp - dmg);
           const prevDmg = victim.damageBy.get(peer.id) || 0;
           victim.damageBy.set(peer.id, prevDmg + dmg);
@@ -4335,22 +5254,23 @@ function createMultiplayerEngine(engineOpts = {}) {
           peer.dfmTargetId = target.id;
           // If target is currently in ASM corridor during Capital Conquest, wipe all ASM stacks and lock out ASM for this turn!
           const cq = room.match && room.match.conquest;
-          if (cq && target.pos) {
-            const targetEnemyTeam = target.team === 'BLUE' ? 'RED' : 'BLUE';
-            const enemyBase = cq.bases && cq.bases[targetEnemyTeam];
-            const inAsm = !!(enemyBase && enemyBase.pos && isPointInAsmCorridor(target.lastVerifiedPos || target.pos, enemyBase.pos, target.team, target.spd, false));
-            if (inAsm) {
-              const turnKey = `${cq.strikeWindowUntil || 0}_${(cq.radarSite && cq.radarSite.owner) || ''}`;
-              target.asmLockedOutTurn = turnKey;
-              broadcastRoom(room, {
-                type: 'dfm:asm_broken',
-                attackerId: peer.id,
-                attackerCallsign: peer.callsign,
-                targetId: target.id,
-                targetCallsign: target.callsign,
-                turnKey,
-              });
-            }
+          if (cq && target.asmRun && target.asmRun.active) {
+            // DFM 피격: 진행 중 런 소멸 + 같은 점령 회차 동안 ASM 봉쇄 (소비로는 세지 않음 → 재보급으로 풀리지 않고 다음 점령 회차에 해제)
+            const epoch = (cq.captureEpoch && cq.captureEpoch[target.team]) || 0;
+            target.asmRun.completed = false;
+            target.asmRun.bonusHits = 0;
+            finishPeerAsmRun(cq, target, 'DFM_BROKEN', Date.now());
+            target.asmLastRun = null;
+            target.asmLockedOutEpoch = epoch;
+            broadcastRoom(room, {
+              type: 'dfm:asm_broken',
+              attackerId: peer.id,
+              attackerCallsign: peer.callsign,
+              targetId: target.id,
+              targetCallsign: target.callsign,
+              turnKey: epoch,
+              epoch,
+            });
           }
           break;
         }
@@ -4366,6 +5286,16 @@ function createMultiplayerEngine(engineOpts = {}) {
           const room = peer.roomId && rooms.get(peer.roomId);
           if (!room || room.status !== 'PLAYING' || !peer.alive) return;
           if (!recordEventId(room, msg.eventId)) return;
+          if (String(msg.weapon || '') === 'COLLISION') {
+            // 폭파조 건물·급경사 충돌: 상대 팀에 킬이 잡히지 않는 자해 피해 (초당 6회 제한)
+            if (!isSaboteurPeer(peer)) return;
+            const nowCol = Date.now();
+            if (peer._colMs && nowCol - peer._colMs < 160) return;
+            peer._colMs = nowCol;
+            peer.hp = Math.max(0, peer.hp - clamp(msg.dmg || 0, 1, 120));
+            if (peer.hp <= 0) handlePeerDowned(room, peer, null, cleanStr(msg.attackerCallsign, 24, '충돌'));
+            break;
+          }
           const dmg = clamp(msg.dmg || 0, 1, 450);
           const weapon = cleanStr(msg.weapon, 40, 'AI MISSILE');
           const attackerCallsign = cleanStr(msg.attackerCallsign, 28, 'AI BANDIT');
@@ -4722,13 +5652,17 @@ function createMultiplayerEngine(engineOpts = {}) {
             esc.reinforceT = esc.reinforceMaxSec || escortReinforceSec;
             peer.score = (peer.score || 0) + 120;
             const aliveLeft = (c.escorts[targetSide] || []).filter((e) => e.alive).length;
+            const zoneOwner = c.navalZone ? c.navalZone.owner : 'NEUTRAL';
+            const reinfTxt = (zoneOwner !== 'NEUTRAL' && zoneOwner !== targetSide)
+              ? `${c.navalZone.label} 확보 중: 증원 정지`
+              : `구축함 ${Math.round(esc.reinforceT)}초 후 증원`;
             if (aliveLeft === 0) {
               broadcastRoom(room, {
                 type: 'conquest:alert',
                 kind: 'CARRIER_EXPOSED',
                 team: targetSide,
                 shooterCallsign: peer.callsign,
-                text: `⚡ ${targetSide} 호위구축함 전멸! 적 기함 항공모함(CVN) 타격 개방! (구축함 ${Math.round(esc.reinforceT)}초 후 증원)`,
+                text: `⚡ ${targetSide} 호위구축함 전멸! 적 기함 항공모함(CVN) 타격 개방! (${reinfTxt})`,
               });
             } else {
               broadcastRoom(room, {
@@ -4736,7 +5670,7 @@ function createMultiplayerEngine(engineOpts = {}) {
                 zoneId: esc.id,
                 label: esc.label,
                 owner: peer.team,
-                text: `${peer.callsign} — ${esc.label} 격침! 잔여 호위함 ${aliveLeft}/3 (${Math.round(esc.reinforceT)}초 후 증원)`,
+                text: `${peer.callsign} — ${esc.label} 격침! 잔여 호위함 ${aliveLeft}/3 (${reinfTxt})`,
               });
             }
           }
@@ -4753,6 +5687,93 @@ function createMultiplayerEngine(engineOpts = {}) {
             reinforceT: +(esc.reinforceT || 0).toFixed(1),
             match: serializeMatchMeta(room),
           });
+          break;
+        }
+
+        case 'saboteur:plant': {
+          // 폭파조: [F] 핵 장치 설치 시작/취소, 적 장치 60m 안에서는 해체 시작 (서버가 구역·정차·쿨다운 검증)
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive || room.rules.mode !== 'CAPITAL_CONQUEST' || !room.match || !room.match.conquest) return;
+          handleSaboteurPlant(room, peer, ws, cleanStr(msg.action, 10, 'TOGGLE'));
+          break;
+        }
+
+        case 'conquest:device_hit': {
+          // 설치된 적 핵 장치에 대한 피해 (항공기·지상 무장). 장치 HP 300, 파괴 시 신관 중단
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive || room.rules.mode !== 'CAPITAL_CONQUEST' || !room.match || !room.match.conquest) return;
+          if (!recordEventId(room, msg.eventId)) return;
+          const c = room.match.conquest;
+          const deviceId = cleanStr(msg.deviceId, 40, '');
+          let dev = null;
+          for (const t of ['BLUE', 'RED']) {
+            const d = c.nukeDevices && c.nukeDevices[t];
+            if (d && d.alive && d.id === deviceId) dev = d;
+          }
+          if (!dev || dev.team === peer.team) return;
+          const dProf = getCapitalRoleDamageProfile(peer.aircraft, msg.weapon, false);
+          const rawD = clamp(msg.dmg || 0, 1, resolveMaxWeaponDamage(cleanStr(msg.weapon, 40, 'ORDNANCE'), true));
+          const dDmg = Math.max(1, Math.round(rawD * (dProf.groundMul || 1)));
+          dev.hp = Math.max(0, dev.hp - dDmg);
+          peer.score = (peer.score || 0) + Math.max(2, Math.round(dDmg * 0.2));
+          if (dev.hp <= 0) {
+            destroyNukeDevice(room, c, dev, 'NUKE_DESTROYED', peer, `✔ ${peer.team} ${peer.callsign}가 ${dev.team} 핵 장치를 파괴했다! 신관 중단 (+300 PT)`);
+          }
+          break;
+        }
+
+        case 'conquest:jtac_designate': {
+          // JTAC(IFV / 순양함) ASM 루트 지정: 구역(육상 적 본진 20km / 해상 원점 10km) · 정차 8초 · 기존 플랜 상태를 서버가 검증
+          const room = peer.roomId && rooms.get(peer.roomId);
+          if (!room || room.status !== 'PLAYING' || !peer.alive || room.rules.mode !== 'CAPITAL_CONQUEST' || !room.match || !room.match.conquest) return;
+          const c = room.match.conquest;
+          const nowJtacMs = Date.now();
+          if (nowJtacMs - (peer._lastJtacReqMs || 0) < 1200) return;
+          peer._lastJtacReqMs = nowJtacMs;
+          const reply = (ok, reason, message) => sendJson(ws, {
+            type: 'conquest:jtac_result',
+            ok,
+            reason,
+            message,
+            plan: ok ? serializeAsmPlanForTeam(c.asmPlans && c.asmPlans[peer.team]) : null,
+          });
+          if (!ASM_LIB) { reply(false, 'DISABLED', '서버에 ASM 루트표가 없어 지정할 수 없습니다'); return; }
+          if (peer.branch !== 'SURFACE' || peer.isAwacs || !isJtacSurfaceClass(peer.surfaceClass)) {
+            reply(false, 'NOT_JTAC', 'JTAC 지정은 IFV(해상: 순양함)만 할 수 있습니다');
+            return;
+          }
+          const zone = jtacZoneOkFor(c, peer.team, peer.pos);
+          if (!zone.ok) {
+            const lim = (zone.limitM / 1000).toFixed(0);
+            const cur = Number.isFinite(zone.distM) ? (zone.distM / 1000).toFixed(1) : '?';
+            reply(false, 'OUT_OF_ZONE', c.isNaval
+              ? `중앙 해역(맵 중앙 ${lim}km) 안에서만 지정할 수 있습니다 (현재 중앙에서 ${cur}km)`
+              : `적 본진 ${lim}km 이내에서만 지정할 수 있습니다 (현재 ${cur}km)`);
+            return;
+          }
+          const tr = peer._jtacTrack;
+          const held = tr && tr.sinceMs != null ? (nowJtacMs - tr.sinceMs) / 1000 : 0;
+          if (held < ASM_LIB.JTAC.holdSec - 0.3) {
+            reply(false, 'NOT_STILL', `정차 유지 ${held.toFixed(1)} / ${ASM_LIB.JTAC.holdSec}초 — 정차한 채로 표식을 유지하세요`);
+            return;
+          }
+          const can = canDesignateAsmPlan(c, peer.team);
+          if (!can.ok) {
+            reply(false, can.reason, can.reason === 'DRAINING'
+              ? '소진 중인 플랜(돌파 중인 아군기)이 끝날 때까지 새로 지정할 수 없습니다'
+              : '아군기가 현재 루트를 돌파 중입니다 — 돌파가 끝난 뒤 다시 지정하세요');
+            return;
+          }
+          const plan = createAsmPlan(c, peer.team, {
+            routeId: Math.floor(Number(msg.routeId) || 0),
+            ipIdx: Math.floor(Number(msg.ipIdx) || 0),
+            byPeerId: peer.id,
+            byCallsign: peer.callsign,
+          }, nowJtacMs);
+          if (!plan) { reply(false, 'INVALID', '잘못된 IP 또는 루트입니다'); return; }
+          reply(true, 'OK', `${ASM_LIB.ipLabel(plan.ipIdx)} · ${plan.routeName} 지정 완료`);
+          announceAsmPlanEvent(room, c, 'DESIGNATED', plan);
+          sendAsmPlanToTeam(room, peer.team, 'DESIGNATED');
           break;
         }
 
@@ -4804,13 +5825,18 @@ function createMultiplayerEngine(engineOpts = {}) {
             }
           }
 
-          const asmBonus = !!(msg.asmCorridor && !prof.isNukeStrike && prof.canAsm && isPointInAsmCorridor(verifiedShooterPos, base.pos, peer.team, peer.spd, prof.strictDfmAsm));
-          const asmGates = asmBonus ? clamp(msg.asmGates || peer.asmGates || 1, 1, 5) : 0;
+          // ASM 가산: 서버가 추적한 JTAC 플랜 런(진행 중, 또는 마지막 게이트 40초 이내 + 본진 12km 이내)만 인정, 클라이언트 asmCorridor/asmGates는 무시
+          const asmRes = computeAsmBaseHitBonus(c, peer, prof, Date.now(), verifiedShooterPos, base.pos);
+          const asmBonus = asmRes.asmBonus;
+          const asmGates = asmRes.gates;
           const reconBaseMul = getActiveReconMarkMul(room, peer.team, targetTeam);
           let effectiveDmg;
           if (prof.isNukeStrike) {
-            // 정찰기 본진 스캔 마킹(×1.5) 시 핵폭탄 1발 40%→60% (2발 전부 명중 시 본진 완파 — 8연킬 + 정찰 협동 보상)
-            effectiveDmg = Math.round(base.hpMax * prof.nukeHpFrac * reconBaseMul);
+            // 전술핵 1발 = 본진 최대 HP의 28% × (JTAC 루트 가산의 절반 반영) × 정찰 표식(×1.5), 합산 상한 3.0.
+            // 2발이 모두 명중해 본진을 무너뜨리려면 정찰 + ALPHA급 이상 루트 4게이트 이상 통과가 필요하다 (asm_routes.js NUKE 주석 참고)
+            const nukeRouteMul = ASM_LIB && asmBonus ? ASM_LIB.nukeRouteMul(asmRes.asmMul) : 1.0;
+            const nukeCombo = ASM_LIB ? ASM_LIB.combineWithRecon(nukeRouteMul, reconBaseMul) : nukeRouteMul * reconBaseMul;
+            effectiveDmg = Math.round(base.hpMax * prof.nukeHpFrac * nukeCombo);
             peer.nukeDropped = true;
             peer.badges = peer.badges || {};
             peer.badges.doomsday = true;
@@ -4823,8 +5849,10 @@ function createMultiplayerEngine(engineOpts = {}) {
             }
           } else {
             const raw = clamp(msg.dmg || 0, 1, resolveMaxWeaponDamage(weapon, true));
-            const asmMul = asmBonus ? (1.15 + Math.max(0, asmGates - 1) * 0.10) : 1.0; // 1.15x ~ 1.55x
-            effectiveDmg = Math.max(1, Math.round(raw * prof.groundMul * asmMul * reconBaseMul));
+            // 루트 배율(상한 2.2, 저속기 ×1.2) × 정찰 표식, 합산 상한 3.0
+            const asmMul = asmBonus ? asmRes.asmMul : 1.0;
+            const comboMul = ASM_LIB ? ASM_LIB.combineWithRecon(asmMul, reconBaseMul) : asmMul * reconBaseMul;
+            effectiveDmg = Math.max(1, Math.round(raw * prof.groundMul * comboMul));
             if (String(peer.aircraft || '').toLowerCase() === 'f117a') {
               // F-117A 1회 출격(2발)당 적 본진 HP의 6~10% 피해 수준(1발당 3~5%)으로 균형 보정
               const minHit = Math.round(base.hpMax * 0.03);
@@ -4882,6 +5910,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             isNukeStrike: prof.isNukeStrike,
             asmBonus,
             asmGates,
+            asmMul: +(asmRes.asmMul || 1).toFixed(3),
             targetTeam,
             dmg: effectiveDmg,
             hpLeft: Math.round(base.hp),
@@ -5173,6 +6202,16 @@ function createMultiplayerEngine(engineOpts = {}) {
           const surfaceUnits = Array.isArray(msg.surfaceUnits) ? msg.surfaceUnits.slice(0, 16) : null;
           const infantrySquads = Array.isArray(msg.infantrySquads) ? msg.infantrySquads.slice(0, 12) : null;
           if (room.match && room.match.conquest) {
+            if (surfaceUnits) {
+              const prevSurf = Array.isArray(room.match.conquest.surfaceUnits) ? room.match.conquest.surfaceUnits : [];
+              for (const su of surfaceUnits) {
+                if (!su || typeof su !== 'object') continue;
+                const pv = prevSurf.find((x) => x && x.id === su.id);
+                if (!pv) continue;
+                if (pv.alive === false) { su.alive = false; su.hp = 0; }
+                else if (typeof pv.hp === 'number' && typeof su.hp === 'number' && pv.hp < su.hp) su.hp = pv.hp;
+              }
+            }
             if (surfaceUnits) room.match.conquest.surfaceUnits = surfaceUnits;
             if (infantrySquads) room.match.conquest.infantrySquads = infantrySquads;
           }
@@ -5220,6 +6259,13 @@ function createMultiplayerEngine(engineOpts = {}) {
           };
           c.infantrySquads = (c.infantrySquads || []).filter((sq) => sq.ownerId !== peer.id).slice(-10);
           c.infantrySquads.push(squad);
+          if (SAB_LIB && c.nukeDevices) {
+            const edev = c.nukeDevices[otherConquestTeam(peer.team)];
+            if (edev && edev.alive && SAB_LIB.horizDist(peer.pos, edev.pos) <= SAB_LIB.DEVICE.defuseRangeM + 30 && !(edev.defuse && edev.defuse.untilMs > nowMs)) {
+              edev.defuse = { kind: 'APC', peerId: peer.id, untilMs: nowMs + SAB_LIB.DEVICE.defuseSec * 1000 };
+              broadcastRoom(room, { type: 'conquest:alert', kind: 'NUKE_DEFUSING', team: peer.team, pos: edev.pos.slice(), text: `🪖 ${peer.team} APC ${peer.callsign}의 보병 분대가 ${edev.team} 핵 장치 해체 중 (${SAB_LIB.DEVICE.defuseSec}초)` });
+            }
+          }
           peer.capPts = (peer.capPts || 0) + 30;
           peer.score = (peer.score || 0) + 30;
           broadcastRoom(room, {
@@ -5615,6 +6661,12 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (nowRepairMs - (peer._lastFieldRepairMs || 0) < 3000) return;
           peer._lastFieldRepairMs = nowRepairMs;
           peer.hp = peer.hpMax;
+          // 재보급(재무장) 완료: 소비한 ASM 재사용 가능
+          if (peer.asmSpent) {
+            peer.asmSpent = false;
+            peer.asmLastRun = null;
+            sendJson(ws, { type: 'conquest:asm_progress', event: 'REARMED', gates: 0, total: 0, reason: null, consumed: false });
+          }
           break;
         }
 
@@ -5760,6 +6812,8 @@ function createMultiplayerEngine(engineOpts = {}) {
     handleConnection,
     shutdown,
     listRooms: () => Array.from(rooms.values()).map(serializeRoomSummary),
+    // scripts/audit.cjs 전용: 폭파조 핵 장치 서버 로직을 소켓 없이 검증하기 위한 내부 함수 노출
+    _test: { handleSaboteurPlant, stepNukeDevices, detonateNukeDevice, destroyNukeDevice, cancelSaboteurPlant, serializeConquestState },
   };
 }
 
@@ -5900,6 +6954,26 @@ module.exports = {
   createCapitalConquestState,
   computeSpawnPoint,
   isPointInAsmCorridor,
+  ASM_LIB,
+  createAsmPlan,
+  canDesignateAsmPlan,
+  evaluateAsmPlans,
+  stepAiJtacDesignation,
+  stepPeerAsmRun,
+  finishPeerAsmRun,
+  computeAsmBaseHitBonus,
+  SAB_LIB,
+  SURFACE_SMALLCAL_MUL,
+  isSaboteurPeer,
+  computeSaboteurVisibility,
+  applySaboteurVisibility,
+  serializeNukeDevice,
+  buildSaboteurInfo,
+  stepNavalZoneCapture,
+  tickNavalEscortReinforcements,
+  updateJtacStillTrack,
+  jtacZoneOkFor,
+  serializeAsmPlanForTeam,
   validateGenerationBalance,
   listLocalNetworkAddresses,
   createMultiplayerEngine,

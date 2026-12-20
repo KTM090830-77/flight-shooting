@@ -1814,6 +1814,34 @@ window.addEventListener('keydown', (e) => {
   if (!briefing && !story.active && W && W.player && W.player.isSurface && W.player.alive) {
     const SP = W.player;
     const spec = SP.surfaceSpec;
+    // JTAC(IFV / 해상 순양함) ASM 루트 지정 패널: [J] 열기·닫기 · [Q]/[E] IP · [Z]/[X] 루트 · [Enter] 지정 요청 · [Esc] 닫기
+    if (W.isMultiplayer && W.mpMode === 'CAPITAL_CONQUEST' && SP.surfaceClass === 'IFV') {
+      const ui = W.mpJtacUi || (W.mpJtacUi = { open: false, ipIdx: 2, routeId: 3, pending: false, lastResult: null });
+      const nIp = (typeof ASM_ROUTES_LIB !== 'undefined') ? ASM_ROUTES_LIB.IP_BEARINGS_DEG.length : 5;
+      const nRt = (typeof ASM_ROUTES_LIB !== 'undefined') ? ASM_ROUTES_LIB.ROUTES.length : 10;
+      if (e.code === 'KeyJ') {
+        e.preventDefault();
+        ui.open = !ui.open;
+        if (typeof beep === 'function') beep(ui.open ? 920 : 520, 0.05, 0.03);
+        return;
+      }
+      if (ui.open) {
+        if (e.code === 'KeyQ') { ui.ipIdx = (ui.ipIdx + nIp - 1) % nIp; return; }
+        if (e.code === 'KeyE') { ui.ipIdx = (ui.ipIdx + 1) % nIp; return; }
+        if (e.code === 'KeyZ') { ui.routeId = ((ui.routeId - 2 + nRt) % nRt) + 1; return; }
+        if (e.code === 'KeyX') { ui.routeId = (ui.routeId % nRt) + 1; return; }
+        if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+          e.preventDefault();
+          const canSend = !ui.pending || (W.t - (ui.pendingT || 0)) > 2.0;
+          if (canSend && window.MP_NET && typeof window.MP_NET.sendJtacDesignate === 'function' && window.MP_NET.sendJtacDesignate(ui.ipIdx, ui.routeId)) {
+            ui.pending = true;
+            ui.pendingT = W.t;
+          }
+          return;
+        }
+        if (e.code === 'Escape') { e.preventDefault(); ui.open = false; return; }
+      }
+    }
     if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') {
       const idx = parseInt(e.code.slice(-1), 10) - 1;
       const types = (spec && spec.rocketLauncher && spec.rocketLauncher.ammoTypes)
@@ -1829,6 +1857,11 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR') {
       if (typeof acquireSurfaceTarget === 'function') acquireSurfaceTarget(W, SP, true);
       if (typeof beep === 'function') beep(880, 0.05, 0.03);
+      return;
+    }
+    // 폭파조: [F] 핵 장치 설치 시작/취소 · 적 장치 60m 안에서는 해체 (비행 중 F 기만체와 별개: 지상 유닛 전용 분기)
+    if (e.code === 'KeyF' && !SP.isNaval && SP.surfaceClass === 'SABOTEUR') {
+      if (window.MP_NET && typeof window.MP_NET.sendSaboteurPlant === 'function') window.MP_NET.sendSaboteurPlant('TOGGLE');
       return;
     }
     if (e.code === 'KeyG') {
@@ -2915,10 +2948,14 @@ canvas.addEventListener('mousedown', (e) => {
       if (P && P.isSurface && P.surfaceClass === 'MLRS') {
         const gy = typeof terrainH === 'function' ? terrainH(pt[0], pt[2]) : 0;
         P.surfPgmPos = [pt[0], P.isNaval ? 0 : gy, pt[2]];
-        P.surfAmmoIdx = 2; // 정밀유도탄(PGM) 자동 선택
+        const rlTypes = (P.surfaceSpec && P.surfaceSpec.rocketLauncher && P.surfaceSpec.rocketLauncher.ammoTypes) || [];
+        const curRl = rlTypes[P.surfAmmoIdx || 0];
+        const keepAtacms = !!(curRl && curRl.id === 'ATACMS');
+        if (!keepAtacms) P.surfAmmoIdx = 2; // 정밀유도탄(PGM) 자동 선택 (ATACMS 선택 중이면 유지)
         const dk = (Math.hypot(pt[0] - P.pos[0], pt[2] - P.pos[2]) / 1000).toFixed(1);
-        if (typeof call === 'function') call(W, `🎯 MLRS 정밀유도탄(PGM) 목표 좌표 지정 (${dk}km)`, '#4de8ff');
-        if (typeof msg === 'function') msg(W, `PGM 탄착 좌표 지정 완료 (${dk}km) · [M] 지도를 닫고 좌클릭으로 정밀유도 로켓을 발사하세요.`, 3.0);
+        const tgtLbl = keepAtacms ? '전술탄도탄(ATACMS)' : '정밀유도탄(PGM)';
+        if (typeof call === 'function') call(W, `🎯 MLRS ${tgtLbl} 목표 좌표 지정 (${dk}km)`, '#4de8ff');
+        if (typeof msg === 'function') msg(W, `${tgtLbl} 탄착 좌표 지정 완료 (${dk}km) · [M] 지도를 닫고 좌클릭으로 발사하세요.`, 3.0);
         if (typeof beep === 'function') beep(880, 0.06, 0.04);
         return;
       }

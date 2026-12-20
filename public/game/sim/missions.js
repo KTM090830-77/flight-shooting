@@ -6344,6 +6344,7 @@ function rocketExplode(W, r, pos) {
     hurt(W, A, dmg, r.fromWing ? (S.name + ' (아군)') : S.name);
     if (!A.friendly) hit++;
   }
+  if (typeof mpSurfaceSplash === 'function') hit += mpSurfaceSplash(W, pos, S.radius, S.dmg * wingMul, S.name, { skip: !!r.fromWing, includeRemote: true, falloff: 0.55 });
   if (!r.fromWing && hit > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
 }
 

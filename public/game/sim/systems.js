@@ -369,6 +369,7 @@ function saveCheckpoint(W, label, opts) {
       bombArms: (P.bombArms || []).slice(), bombSide: P.bombSide,
       gunAcc: P.gunAcc, side9: P.side9, gunHeat: P.gunHeat, gunLockT: P.gunLockT, gunOverheated: P.gunOverheated,
       sweep: P.sweep, sweepTarget: P.sweepTarget, sweepAutoMode: P.sweepAutoMode,
+      morph: P.morph, morphTarget: P.morphTarget,
       gen6Override: P.gen6Override || 'AUTO',
       ravenCoreDetached: !!P.ravenCoreDetached,
       ravenCoreDetachT: P.ravenCoreDetachT || 0,
@@ -538,6 +539,7 @@ function loadCheckpoint(W) {
   P.bombArms = (sp.bombArms || []).slice(); P.bombSide = sp.bombSide;
   P.gunAcc = sp.gunAcc; P.side9 = sp.side9; P.gunHeat = sp.gunHeat; P.gunLockT = sp.gunLockT; P.gunOverheated = sp.gunOverheated;
   P.sweep = sp.sweep; P.sweepTarget = sp.sweepTarget; P.sweepAutoMode = sp.sweepAutoMode;
+  if (sp.morph != null) { P.morph = sp.morph; P.morphTarget = sp.morphTarget; }
   P.gen6Override = sp.gen6Override || 'AUTO';
   P.ravenCoreDetached = !!sp.ravenCoreDetached;
   P.ravenCoreDetachT = sp.ravenCoreDetachT || 0;

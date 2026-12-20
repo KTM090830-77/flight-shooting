@@ -163,7 +163,7 @@ function runBench(fmV2Mode) {
     const KEYS = ${JSON.stringify(REF_AIRCRAFT)};
 
     function makeCleanWorld(acKey, altM, spdMs, abOn) {
-      const W = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: acKey, mission: 1, air: true, god: true });
+      const W = newWorld({ difficulty: 'normal', loadout: 0, aircraft: acKey, mission: 1, air: true, god: true });
       W.god = true;
       W.env = { weather: 'CLEAR', windVec: [0, 0, 0], gustStrength: 0, dragMul: 1, turnMul: 1, fuelMul: 1 };
       const p = W.player;
@@ -340,7 +340,7 @@ function runBench(fmV2Mode) {
     };
 
     // AI 9G sustained bleed test (20s)
-    const wAi = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true });
+    const wAi = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
     const aiUnit = {
       id: 77701, kind: 'escort', code: 'f16', alive: true, t: 0,
       pos: [0, 3000, 0], vel: [0, 0, 300], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], acc: [0, 0, 0],
@@ -372,7 +372,7 @@ function runBench(fmV2Mode) {
   const microCode = (nTicks, nEscorts) => `
   (function() {
     const DT = ${DT};
-    const W = newWorld({ difficulty: 'normal', loadoutIdx: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+    const W = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true, god: true });
     W.god = true;
     const p = W.player;
     p.onGround = false; p.pos = [0, 3000, 0]; p.vel = [0, 0, 260];

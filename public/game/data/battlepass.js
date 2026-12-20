@@ -350,7 +350,7 @@ const BP_SEASONS = {
     ...BP_SEASON,
     tiers: BP_TIERS,
     exclusives: [
-      { key: 'f15smtd', tier: 15, badge: 'S1 · TIER 15 중간 마일스톤', highlights: '4.5세대 2D TVC 카나드 실험기 · 피치/롤 차등 노즐 + 역추진 · AIM-9X/QAAM · SDB/JASSM' },
+      { key: 'f15smtd', tier: 15, badge: 'S1 · TIER 15 중간 마일스톤', highlights: '4.5세대 2D TVC 카나드 실험기 · 피치/롤 차등 노즐 + 역추진 · AIM-9X · SDB/JASSM' },
       { key: 'xfa27',   tier: 30, badge: 'S1 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: '6세대 가변익 카나드 스텔스 슈퍼기 · 6표적 동시 교전 · Darkfire BVRAAM · QAAM · 3D TVC' },
     ],
   },
@@ -1193,7 +1193,7 @@ bpLoad();
     ammoNames: { aim9: 'AIM-9X', aim120: 'AIM-120D' },
     loadouts: [
       { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim120', aim7: 0 },
-      { aim9: 4, aim9Type: 'qaam', aim120: 4, aim120Type: 'aim120', aim7: 0 },
+      { aim9: 4, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0 },
     ],
     loadouts2: [
       { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, sdb: 8, aargm: 2 },
@@ -1205,7 +1205,7 @@ bpLoad();
     ],
     loadouts4: [
       { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim120', aim7: 0, sdb: 8 },
-      { aim9: 4, aim9Type: 'qaam', aim120: 6, aim120Type: 'aim120', aim7: 0 },
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim120', aim7: 0 },
     ],
   };
 
@@ -1816,6 +1816,8 @@ const XFA_RAIL_SPECIALS = {
   AIRCRAFT.xfa27rail = Object.assign({}, src, {
     key: 'xfa27rail',
     name: 'XFA-27 Rail',
+    swing: JSON.parse(JSON.stringify(src.swing)),   // 원형기와 객체 공유 금지
+    tvc: Object.assign({}, src.tvc),
     desc: '배틀패스 S3 티어 30 최종 보상 · XFA-27 Scarface와 동일한 기체 성능 · 기총·미사일·특수무장을 전부 전자기 가속 병기로 교체한 레일건 특화형',
     gun: 400,
     gunName: 'XFA-27 속사 레일건',
@@ -1972,6 +1974,7 @@ const HELIOS_MODES = [
   AIRCRAFT.adf01helios = Object.assign({}, src, {
     key: 'adf01helios',
     name: 'ADF-01 Helios',
+    tvc: Object.assign({}, src.tvc),   // 원형기와 객체 공유 금지
     desc: '배틀패스 S4 티어 30 최종 보상 · ADF-01 FALKEN과 동일한 기체 성능 · 기총을 연속 레이저로 교체하고 기수에 HELIOS CORE(FAN / AEGIS) 고정 · ARH 미탑재(SARH AIM-7P)',
     gun: 9999,
     gunName: 'HELIOS 연속 레이저 기총',

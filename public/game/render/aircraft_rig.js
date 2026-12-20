@@ -631,6 +631,8 @@
     xfa27: 'ctrl_rudderOut', xfa27rail: 'ctrl_rudderOut', x40: 'ctrl_rudderOut', x40uav: 'ctrl_rudderOut',
     cfa44: 'ctrl_rudderOut', pwmk1: 'ctrl_rudderOut',
     x02s: 'ctrl_rudderOut', x02s_folded: 'ctrl_rudderOut',
+    x02s_m1: 'ctrl_rudderOut', x02s_m2: 'ctrl_rudderOut', x02s_m3: 'ctrl_rudderOut', x02s_m4: 'ctrl_rudderOut',
+    x02s_m5: 'ctrl_rudderOut', x02s_m6: 'ctrl_rudderOut', x02s_m7: 'ctrl_rudderOut',
     adf11f: 'ctrl_rudderOut', adf11_core: 'ctrl_rudderOut',
 
     // 19. 조종면 공력제동: 전방 카나드 하향 + 델타 엘레본/러더 (ctrl_canard)
@@ -1446,7 +1448,7 @@
       if (REVERSER_KEYS.has(key)) rig.reverser = true;
 
       // TVC 자동 설정 (VTOL 기종 제외, 정적 tailNozzle 제거해 이중 렌더링 방지)
-      const ac = acMap[key] || (key === 'x02s_folded' ? acMap.x02s : (key === 'adf11_core' ? acMap.adf11f : null));
+      const ac = acMap[key] || (/^x02s_(folded|m[1-7])$/.test(key) ? acMap.x02s : (key === 'adf11_core' ? acMap.adf11f : null));
       if (!rig.vtol && ac && ac.tvc && M.flames && M.flames.length) {
         if (Array.isArray(M.parts)) {
           M.parts = M.parts.filter((p) => p[3] !== 'tailNozzle');
@@ -1517,7 +1519,7 @@
       hasVtol: !!(rig.vtol || (ac && ac.hasViff)),
       hasTvc: !!(rig.tvc || (ac && ac.tvc)),
       hasReverser: !!(rig.reverser || (ac && ac.hasThrustReverser)),
-      hasX02Fold: !!(ac && ac.key === 'x02s'),
+      hasX02Fold: !!(ac && ac.morph),
     };
   }
 
@@ -1584,8 +1586,8 @@
         return { activeLabel: `가변후퇴익 ${Math.round(fake.sweep)}°` };
       }
       if (st === 'x02fold') {
-        fake.gen6Trait = { pick: wave > 0.45 ? 'B' : 'A' };
-        return { activeLabel: wave > 0.45 ? '스위치블레이드 초음속 수납' : '스위치블레이드 전진익 전개' };
+        fake.morph = 1 - wave;
+        return { activeLabel: `가변 전진익 전개율 ${Math.round(fake.morph * 100)}%` };
       }
       if (st === 'reverser') {
         fake.visReverser = _clamp(wave * 1.25, 0, 1);
@@ -1636,7 +1638,7 @@
       labels.push('TVC·AB');
     }
     if (demo.x02fold && caps.hasX02Fold) {
-      fake.gen6Trait = { pick: 'B' };
+      fake.morph = 0;
       labels.push('고속수납');
     }
     return { activeLabel: labels.join(' + ') };

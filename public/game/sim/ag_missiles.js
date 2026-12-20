@@ -133,6 +133,7 @@ function agmExplode(W, a, pos) {
     hurt(W, g, S.dmg * wingMul * matchMul * buddyA.dmgMul, S.name); if (!g.friendly) hit++;
     if (buddyA.active && !a.fromWing && typeof call === 'function') call(W, '🎯 BUDDY LASE AGM HIT (+20% DMG)', '#7dff8a');
   }
+  if (typeof mpSurfaceSplash === 'function') hit += mpSurfaceSplash(W, pos, S.radius, S.dmg * wingMul, S.name, { skip: !!a.fromWing, includeRemote: true, falloff: 0.35 });
   if (hit > 0 && !a.fromWing && W.stats && W.stats.hits) W.stats.hits.agm++;
   if (!hit && !a.fromWing && W.mission === 2) msg(W, S.name + ' 빗나감 (표적에서 ' + (W.ground.filter((g) => g.alive).reduce((m, g) => Math.min(m, V.dist(g.pos, pos)), 1e9) | 0) + 'm)', 3);
 }
@@ -193,8 +194,9 @@ function kh59Explode(W, a, pos) {
     if (!A.alive) continue;
     if (V.dist(A.pos, pos) > KH59.radius + (A.radius || 0)) continue;
     const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul('kh59', A) : 1.0;
-    hurt(W, A, KH59.dmg * matchMul, KH59.name); if (!A.friendly) hit++;
+    hurt(W, A, KH59.dmg * matchMul, KH59.name, A.isRemotePlayer ? { by: 'player', type: 'agm' } : undefined); if (!A.friendly) hit++;
   }
+  if (typeof mpSurfaceSplash === 'function') hit += mpSurfaceSplash(W, pos, KH59.radius, KH59.dmg, KH59.name, { includeRemote: false, falloff: 0.35 });
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
   if (!hit) msg(W, KH59.name + ' 빗나감', 3);
 }
@@ -330,8 +332,9 @@ function kh29Explode(W, a, pos) {
     if (!A.alive) continue;
     if (V.dist(A.pos, pos) > S.radius + (A.radius || 0)) continue;
     const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(a.wpnKey || 'kh29', A) : 1.0;
-    hurt(W, A, S.dmg * matchMul, S.name); if (!A.friendly) hit++;
+    hurt(W, A, S.dmg * matchMul, S.name, A.isRemotePlayer ? { by: 'player', type: 'agm' } : undefined); if (!A.friendly) hit++;
   }
+  if (typeof mpSurfaceSplash === 'function') hit += mpSurfaceSplash(W, pos, S.radius, S.dmg, S.name, { includeRemote: false, falloff: 0.35 });
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
   if (!hit) msg(W, S.name + ' 빗나감', 3);
 }
@@ -524,6 +527,7 @@ function kh69Explode(W, a, pos) {
     hurt(W, A, dmg, S.name, { by: 'player', type: a.type || 'kh69' });
     if (!A.friendly) hit++;
   }
+  if (typeof mpSurfaceSplash === 'function') hit += mpSurfaceSplash(W, pos, S.radius, S.dmg, S.name, { includeRemote: false, falloff: 0.35 });
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.agm++;
   if (!hit) msg(W, `${S.name} 지정 좌표 착탄 폭발`, 2.5);
 }
@@ -716,8 +720,9 @@ function kh47Explode(W, a, pos) {
     if (V.dist(A.pos, pos) > (S.radius || KH47.radius) + (A.radius || 0)) continue;
     const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(S.isAntiShipBallistic ? 'yj21' : 'kh47', A) : 1.0;
     const shipBonus = (S.isAntiShipBallistic && (A.kind === 'ship' || A.isSubPart)) ? 1.55 : 1.0;
-    hurt(W, A, (S.dmg || KH47.dmg) * matchMul * shipBonus, S.name); if (!A.friendly) hit++;
+    hurt(W, A, (S.dmg || KH47.dmg) * matchMul * shipBonus, S.name, A.isRemotePlayer ? { by: 'player', type: 'kh47' } : undefined); if (!A.friendly) hit++;
   }
+  if (typeof mpSurfaceSplash === 'function') hit += mpSurfaceSplash(W, pos, (S.radius || KH47.radius), (S.dmg || KH47.dmg), S.name, { includeRemote: false, falloff: 0.35 });
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.kh47++;
   if (!hit) msg(W, KH47.name + ' 목표 주변 낙하 폭발', 3);
 }

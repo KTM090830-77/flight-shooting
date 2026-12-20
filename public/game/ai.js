@@ -4262,15 +4262,8 @@ function aiEscort(W, e, dt) {
         }
       }
     }
-    const myBase = cq && cq.bases && cq.bases[myTeam];
-    const radarOwnerSig = (cq && cq.radarSite && cq.radarSite.owner) || '';
-    if (e._lastAsmRadarOwner !== radarOwnerSig) {
-      e._lastAsmRadarOwner = radarOwnerSig;
-      e.mpAsmLockedOutTurn = false; // 새 턴(레이더 소유권 변경) 시 ASM 잠금 해제
-    }
-    // 적 팀이 실제로 레이더를 점령(또는 해상전 아군 호위함 전멸)해 ASM 공격 턴을 확보한 경우에만 적 AI ASM 진입 허용! (헬기는 절대 ASM 불가)
-    const enemyAsmUnlocked = !!(cq && (cq.isNaval ? ((cq.aliveEscorts && cq.aliveEscorts[myTeam]) === 0) : (cq.radarSite && cq.radarSite.owner === enemyTeam)));
-    const isAsmBot = !!(!isHeliBot && W.mpMode === 'CAPITAL_CONQUEST' && enemyAsmUnlocked && myBase && myBase.pos && ((e.mpBotSlot || 0) % 3 === 2) && !e.mpAsmLockedOutTurn);
+    // 봇 항공기는 ASM 루트를 따라가지 않는다 (소유자 결정: ASM은 JTAC 지정 루트를 사람 조종사만 돌파, docs/MP_ASM_JTAC_SPEC.md §7)
+    e.asmActive = false;
 
     // 헬기 AI는 DFM 추격 루프에 진입하지 않고 저공 전술 비행/교전만 수행
     if (isHeliBot) {
@@ -4281,60 +4274,7 @@ function aiEscort(W, e, dt) {
       return;
     }
 
-    if (isAsmBot) {
-      // 공방전 ASM 침투 봇: 플레이어 본진 앞 고속 저공 코리도어 진입 -> 풀업 반복
-      const dirToCenter = myTeam === 'BLUE' ? -1 : 1; // BLUE 본진은 +Z, 중앙은 -Z 방향
-      const dzAlong = (e.pos[2] - myBase.pos[2]) * dirToCenter;
-      const dx = Math.abs(e.pos[0] - myBase.pos[0]);
-      e.mpAsmPullUpT = Math.max(0, (e.mpAsmPullUpT || 0) - dt);
-      let goalPt, botSpd = 310, botG = 7.5;
-      if (e.mpAsmPullUpT > 0) {
-        e.asmActive = false;
-        goalPt = [myBase.pos[0] + ((e.mpBotSlot || 1) % 2 ? 4200 : -4200), 2400, myBase.pos[2] + dirToCenter * 13500];
-        botSpd = 325;
-      } else if (dzAlong > 9800 || dx > 1500) {
-        // 코리도어 입구로 정렬 접근
-        e.asmActive = false;
-        goalPt = [myBase.pos[0], 720, myBase.pos[2] + dirToCenter * 9400];
-        botSpd = 335;
-      } else if (dzAlong > 850) {
-        // 고속 ASM 코리도어 직선 침투
-        if (!e.asmActive) {
-          e.asmActive = true;
-          const nowMs = Date.now();
-          if (!W._lastAiAsmAlertMs || nowMs - W._lastAiAsmAlertMs > 25000) {
-            W._lastAiAsmAlertMs = nowMs;
-            if (!W.mpFocusCam) {
-              W.mpFocusCam = {
-                t: 2.2, dur: 2.2, peerId: null,
-                callsign: e.callsign || 'AI-STRIKE',
-                aircraft: String(e.code || 'STRIKE').toUpperCase(),
-                kind: 'ASM_STRIKE_ALERT',
-                text: `⚡ 경보! 적 AI ${e.callsign || 'STRIKE'} 고속 ASM 본진 침투 돌입!`,
-                isHostile: true, label: 'TGT', col: '#ff3844',
-                pos: e.pos.slice(), fwd: (e.f || [0, 0, 1]).slice(),
-                livePos: e.pos.slice(),
-                botRef: e,
-              };
-              if (typeof call === 'function') call(W, `⚡ 적 AI ${e.callsign} 고속 ASM 본진 침투! 요격하라!`, '#ffea55');
-            }
-          }
-        }
-        goalPt = [myBase.pos[0], 420, myBase.pos[2] + dirToCenter * 450];
-        botSpd = 315;
-        botG = 6.5;
-      } else {
-        // 본진 통과 직전 풀업 (테스트 모드 무장 미발사)
-        e.asmActive = false;
-        e.mpAsmPullUpT = 6.0;
-        goalPt = [myBase.pos[0] + 3000, 2600, myBase.pos[2] + dirToCenter * 12000];
-        botSpd = 320;
-      }
-      if (W.mpFocusCam && W.mpFocusCam.botRef === e) W.mpFocusCam.livePos = e.pos.slice();
-      const ddAsm = V.norm(V.sub(goalPt, e.pos));
-      flyAI(e, ddAsm, botSpd, botG, dt);
-      return;
-    } else if (P && P.alive) {
+    if (P && P.alive) {
       // 고고도 AWACS 지휘관기 보호: 일반 적 AI는 타겟에서 제외되어 추격/격추 불가(요격기만 예외적으로 고고도 추격·요격 가능!)
       const awacsProtected = (typeof isHighAltAwacsProtected === 'function') && isHighAltAwacsProtected(W, P, e);
       if (awacsProtected) {

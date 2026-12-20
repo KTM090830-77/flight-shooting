@@ -2783,9 +2783,9 @@ function getPylonSchema(ac, mission) {
 
     case 'f15smtd': {
       // F-15S/MTD (배틀패스 T15 4.5세대 2D TVC 카나드 실험기): 11스테이션 (4 레일 + 2 주익 습식 + 4 CFT + 중앙)
-      const railOpts = [_mkOpt('qaam', 1), _mkOpt('aim9', 1), _mkOpt('aim120', 1), _mkOpt('aim9m', 1)];
+      const railOpts = [_mkOpt('aim9', 1), _mkOpt('aim120', 1), _mkOpt('aim9m', 1)];
       const wingWet  = [_mkOpt('droptank', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('jassm', 1), _mkOpt('aargm', 1), _mkOpt('ashm', 1), _mkOpt('agm', 2)];
-      const cftOpts  = [_mkOpt('aim120', 1), _mkOpt('qaam', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('gbu31', 1), _mkOpt('jassm', 1), _mkOpt('aargm', 1), _mkOpt('ashm', 1)];
+      const cftOpts  = [_mkOpt('aim120', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('gbu31', 1), _mkOpt('jassm', 1), _mkOpt('aargm', 1), _mkOpt('ashm', 1)];
       const clWet    = [_mkOpt('droptank', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('jassm', 1), _mkOpt('mk84', 1)];
       S.push(
         _mkStation('S2A',   '좌 외측 레일 S2A', 'external', -0.84, -0.84, 0.08, railOpts),
@@ -4532,21 +4532,37 @@ function getRadarProfile(acOrKey) {
   return RADAR_PROFILE[low] || RADAR_PROFILE.f16;
 }
 
+// 변형기·파생형은 원형기의 항공역학 군을 따른다. 미등록이면 아음속 공격기 프로파일이 적용되어 초음속 비행이 막힌다 (IMPLEMENTATION_SPEC §4.3).
+// f15smtd·f16xl은 실기 고증으로 항력을 별도 조정한 기체라 제외한다.
+const WAVE_DRAG_FAMILY = {
+  f15e: 'f15', f15j: 'f15', f15jsi: 'f15',
+  su30sm2: 'su27', j16d: 'j16',
+  j15: 'su33', j15t: 'su33', j15dt: 'su33', mig29kr: 'mig29smt',
+  rafale_m: 'rafale',
+  f35a: 'f35c', f35a_eur: 'f35c', f35a_jp: 'f35c', f35a_rok: 'f35c', f35b_eur: 'f35b', f35b_jp: 'f35b',
+  su24mp: 'su24',
+  mig21: 'f16', // 얇은 델타익 MiG-21bis: 파생 폴백(F-35C급 0.056/0.024)이 과해 최고속도가 M1.74에 그침 → F-16 군(0.044/0.018)으로 공개 M2.05 근접
+};
 function getWaveDragProfile(acOrKey) {
-  const k = String(typeof acOrKey === 'string' ? acOrKey : ((acOrKey && acOrKey.key) || 'f16')).toLowerCase();
-  const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k]) || (typeof acOrKey === 'object' ? acOrKey : null);
+  const k0 = String(typeof acOrKey === 'string' ? acOrKey : ((acOrKey && acOrKey.key) || 'f16')).toLowerCase();
+  const k = WAVE_DRAG_FAMILY[k0] || k0;
+  const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k0]) || (typeof acOrKey === 'object' ? acOrKey : null);
   if (k === 'x40' || k === 'pwmk1' || k === 'adfx02' || k === 'cfa44') return { peak: 0.014, supFloor: 0.006, center: 1.04, width: 0.11 };
   if (k === 'f22' || k === 'su57' || k === 'j20' || k === 'ef2000' || k === 'kf21_b3' || (ac && ac.supercruise)) return { peak: 0.017, supFloor: 0.008, center: 1.03, width: 0.11 };
-  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
+  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b' || k === 'sr71a' || k === 'mig25rb') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
   if (k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'j10c' || k === 'j16' || k === 'rafale' || k === 'rafale_f5' || k === 'kf21' || k === 'kf21_b2' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'mig29smt') {
     return { peak: 0.044, supFloor: 0.018, center: 1.02, width: 0.12 };
   }
   if (k === 'f35c' || k === 'f35b' || k === 'f35c_nuke' || k === 'f18' || k === 'f18c' || k === 'ea18g' || k === 'fa50' || k === 'su24' || k === 'su34') {
     return { peak: 0.056, supFloor: 0.024, center: 1.02, width: 0.13 };
   }
+  // 미등록 기체: 애프터버너 보유 초음속기(폭격기·1~2세대 클래식 제외)는 중간 항력 군, 그 밖(AB 없는 공격기·VTOL·아음속 폭격기)은 아음속 공격기 프로파일
+  const isBomber = !!(typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[k0] && AIRCRAFT_CLASS[k0].cat === 'BOMBER');
+  if (ac && !ac.isHeli && !ac.isClassicJet && !ac.noAb && !isBomber && ac.wetN > ac.dryN * 1.15) {
+    return { peak: 0.056, supFloor: 0.024, center: 1.02, width: 0.13 };
+  }
   return { peak: 0.088, supFloor: 0.042, center: 0.98, width: 0.14 }; // 아음속 공격기 (A-10, Su-25SM3, AC-130)
 }
-
 function getHighAoaBleedMul(acOrKey) {
   const k = String(typeof acOrKey === 'string' ? acOrKey : ((acOrKey && acOrKey.key) || 'f16')).toLowerCase();
   // 지속선회 특화(낮은 고받음각 손실)
@@ -4923,7 +4939,7 @@ if (typeof RADAR_PROFILE !== 'undefined') {
 }
 
 AIRCRAFT.f4e = {
-  key: 'f4e', name: 'F-4E Phantom II', desc: '미국 3세대 중전투폭격기 / M61A1·AIM-7M·AIM-9M·대량 폭장',
+  key: 'f4e', name: 'F-4E Phantom II', ramRecovery: { startMach: 1.0, fullMach: 1.8, relief: 0.40, endMach: 2.4 }, /* 공개 최고 마하 2.23 (J79 고고도 램 회복) */ desc: '미국 3세대 중전투폭격기 / M61A1·AIM-7M·AIM-9M·대량 폭장',
   emptyLb: 30328, fuelLb: 13800,
   wetN: 35800 * LBF, dryN: 23740 * LBF,
   burnDry: (0.86 * 23740 / 3600) * 0.86, abMul: 3.1,

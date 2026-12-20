@@ -376,12 +376,12 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     bombType: L.bomb || null, bombArms: (L.bombArms || []).slice().sort((a, b) => b - a), bombSide: 1,
     gunAcc: 0, side9: 1, lastSrc: '', radar: { mode: 'RWS', tgt: null, tracks: {}, timer: 0, sttSet: [] }, irLockT: 0, irLockPrev: null,
     gunHeat: 0, gunLockT: 0, gunOverheated: false,
-    sweep: ac.swing ? ac.swing.min : null, sweepTarget: ac.swing ? ac.swing.min : null, sweepAutoMode: !!(ac && ac.swing), sdbPts: [], tgpTgt: null, tgpPt: null, tgpMode: 'BORE',
+    sweep: ac.swing ? ac.swing.min : null, sweepTarget: ac.swing ? ac.swing.min : null, sweepAutoMode: !!(ac && ac.swing), morph: ac.morph ? 1 : null, morphTarget: ac.morph ? 1 : null, sdbPts: [], tgpTgt: null, tgpPt: null, tgpMode: 'BORE',
     gen6Override: 'AUTO',
     gen6Trait: (typeof evalGen6Trait === 'function') ? evalGen6Trait(ac.key, { override: 'AUTO', mach: effectiveAir ? 0.72 : 0, altM: effectiveAir ? 3000 : 0, aoaDeg: 0, ab: false, thr: effectiveAir ? 0.8 : 0 }) : null,
     ravenCoreDetached: false,
     ravenCoreDetachT: 0,
-    wingAero: (typeof evalWingPlanformAero === 'function') ? evalWingPlanformAero(ac.key, effectiveAir ? 0.72 : 0, 0, ac.swing ? ac.swing.min : null, ac) : null,
+    wingAero: (typeof evalWingPlanformAero === 'function') ? evalWingPlanformAero(ac.key, effectiveAir ? 0.72 : 0, 0, ac.swing ? ac.swing.min : null, ac, ac.morph ? 1 : undefined) : null,
     wingFlutter: 0,
     dropTankCount: initDtCnt,
     hasDropTank: initDtCnt > 0,
@@ -475,6 +475,39 @@ function swingAutoTarget(ac, mach) {
   return sw.min + (sw.max - sw.min) * s;
 }
 
+// 가변 전진익(morph): 데이터는 검증을 통과한 것만 쓴다. swing과 달리 누락 필드를 조용히 채우지 않는다 (null이면 audit 실패).
+//  전개율 1 = 전개, 0 = 수납. 순수 자동 제어이며 조종사 수동 조작이 없다.
+function getMorphSpec(ac) {
+  const m = ac && ac.morph;
+  if (!m || typeof m !== 'object') return null;
+  const ok = Number.isFinite(m.rate) && m.rate > 0
+    && Number.isFinite(m.machExtend) && Number.isFinite(m.machFold) && m.machFold > m.machExtend + 0.05
+    && Number.isFinite(m.aoaHoldDeg) && m.aoaHoldDeg >= 0
+    && Number.isFinite(m.stealthFoldMul) && m.stealthFoldMul > 0 && m.stealthFoldMul <= 1;
+  return ok ? m : null;
+}
+// 목표 전개율: 마하가 machExtend 이하면 1(전개), machFold 이상이면 0(수납), 사이는 smoothstep. 고받음각 기동(aoaHoldDeg-4° ~ aoaHoldDeg)에서는 전개를 유지한다.
+function morphAutoTarget(ac, mach, aoaDeg) {
+  const m = getMorphSpec(ac);
+  if (!m) return 1;
+  const M = Number.isFinite(mach) ? mach : 0.6;
+  const t = clamp((M - m.machExtend) / (m.machFold - m.machExtend), 0, 1);
+  const machTarget = 1 - t * t * (3 - 2 * t);
+  const hold = m.aoaHoldDeg > 0 ? clamp((Math.abs(aoaDeg || 0) - (m.aoaHoldDeg - 4)) / 4, 0, 1) : 0;
+  return Math.max(machTarget, hold);
+}
+// 전개율에 따른 스텔스 탐지거리 배율: 전개 1.0 ~ 수납 stealthFoldMul (수납하면 반사면적이 줄어든다)
+function morphStealthMul(e) {
+  const ac = e && (e.ac || ((e.acKey && typeof AIRCRAFT !== 'undefined') ? AIRCRAFT[e.acKey] : null));
+  const m = getMorphSpec(ac);
+  if (!m) return 1.0;
+  const t = Number.isFinite(e.morph) ? clamp(e.morph, 0, 1) : 1.0;
+  return m.stealthFoldMul + (1 - m.stealthFoldMul) * t;
+}
+// 애프터버너 장비 보유 여부. noAb 플래그가 없어도 습식 추력이 건식과 같으면(1~2세대 클래식 등) AB는 없다 (noAb는 아음속 공격기 판정 등 다른 분기에도 쓰여 클래식 기체에는 붙이지 않는다).
+function hasAfterburnerAc(ac) {
+  return !!ac && !ac.noAb && ac.wetN > ac.dryN * 1.001;
+}
 function cycleSweep(W) {
   const p = W.player, sw = p && p.ac && p.ac.swing ? normalizeSwing(p.ac) : null; if (!sw) return;
   if (p.sweepAutoMode) { p.sweepAutoMode = false; p.sweepTarget = sw.presets[0]; msg(W, '날개 후퇴각 → ' + p.sweepTarget + '°(수동)', 2); return; }
@@ -2228,6 +2261,34 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
       }
       return;
     }
+    // 항공기 무장 → 호스트가 시뮬레이션하는 AI 지상·해상 유닛: 소구경 기총은 장갑 감쇠(smallCalMul), 폭발물은 splashMul 적용 후 서버(surface:hit)에 합산 전송
+    if (a.isSurfaceUnit && a.surfaceSpec) {
+      const fromPlayerSu = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
+      if (!fromPlayerSu || a.friendly || a.side === 0 || !a.alive) return;
+      const isGunSu = !!(cred && cred.type === 'gun');
+      const calSu = (cred && cred.caliberMm) || 20;
+      let mulSu = 1.0;
+      if (isGunSu && calSu < 30) mulSu = a.surfaceSpec.smallCalMul != null ? a.surfaceSpec.smallCalMul : 0.5;
+      else if (cred && cred.splash) mulSu = a.surfaceSpec.splashMul != null ? a.surfaceSpec.splashMul : 1.0;
+      const effSu = Math.max(1, amt * mulSu);
+      a.hp = Math.max(0, (a.hp || 0) - effSu);
+      if (a.hp <= 0) {
+        a.alive = false;
+        if (W.fx) W.fx.push({ type: 'boom', pos: a.pos.slice(), t: 0, dur: 1.8, r0: 4, r1: a.isNaval ? 46 : 18 });
+      }
+      if (typeof queueMpSurfaceHit === 'function') queueMpSurfaceHit(W, a, effSu, src);
+      if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: !a.alive });
+      return;
+    }
+    // 설치된 핵 장치(적 폭파조가 설치): 항공기·지상 무장으로 파괴 가능 (서버가 HP 판정)
+    if (a.isNukeDevice && a.mpDeviceId) {
+      const fromPlayerDv = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
+      if (fromPlayerDv && !a.friendly && typeof window.MP_NET.sendDeviceHit === 'function') {
+        window.MP_NET.sendDeviceHit(a.mpDeviceId, amt, src);
+        if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: false });
+      }
+      return;
+    }
     if (a.mpBaseTeam) {
       const fromPlayer = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
       if (fromPlayer && a.mpBaseTeam !== W.mpTeam && typeof window.MP_NET.sendBaseHit === 'function') {
@@ -2546,12 +2607,30 @@ function thrustAt(ac, throttle, ab, h, M, opts) {
   const o = opts || {};
   const t = throttle;
   const rho = o.rho != null ? o.rho : dens(h);
-  const altExp = 0.7 * (1 - clamp(o.altDecayRelief || 0, 0, 0.65));
+  let ramRelief = 0;
+  const rr = ac.ramRecovery;
+  if (rr && Number.isFinite(rr.startMach) && Number.isFinite(rr.fullMach) && rr.fullMach > rr.startMach && Number.isFinite(rr.relief)) {
+    const rx = clamp((M - rr.startMach) / (rr.fullMach - rr.startMach), 0, 1);
+    ramRelief = rr.relief * rx * rx * (3 - 2 * rx);
+    // endMach(선택): 공개 최고 속도 부근에서 램 보정을 서서히 걷어 내 공개 수치를 크게 넘는 과속을 막는다 (endMach-0.3 ~ endMach 구간 페이드아웃).
+    if (Number.isFinite(rr.endMach) && M > rr.endMach - 0.3) {
+      const fx = clamp((M - (rr.endMach - 0.3)) / 0.3, 0, 1);
+      ramRelief *= 1 - fx * fx * (3 - 2 * fx);
+    }
+  }
+  const altExp = 0.7 * (1 - clamp(Math.max(o.altDecayRelief || 0, ramRelief), 0, 0.65));
   const altFactor = Math.pow(rho / 1.225, altExp);
   const isSc = o.isSc != null ? !!o.isSc : !!ac.supercruise;
   const g6ThrustMul = o.g6ThrustMul != null ? o.g6ThrustMul : 1.0;
   const docThrustMul = o.docThrustMul != null ? o.docThrustMul : 1.0;
-  const mig25ThrustLimMul = o.mig25ThrustLimMul != null ? o.mig25ThrustLimMul : 1.0;
+  // 공개 최고 마하 거버너: AIRCRAFT_TOP_MACH 값 -0.10 ~ +0.10 구간에서 추력을 5%까지 줄인다 (MiG-25 전용 리미터가 있는 기체는 제외).
+  let topMachMul = 1.0;
+  const topMach = (typeof AIRCRAFT_TOP_MACH !== 'undefined' && ac.key && !ac.mig25MachLimit) ? AIRCRAFT_TOP_MACH[ac.key] : null;
+  if (topMach && M > topMach - 0.10) {
+    const tx = clamp((M - (topMach - 0.10)) / 0.20, 0, 1);
+    topMachMul = 1 - 0.95 * tx * tx * (3 - 2 * tx);
+  }
+  const mig25ThrustLimMul = (o.mig25ThrustLimMul != null ? o.mig25ThrustLimMul : 1.0) * topMachMul;
 
   const ramDry = isSc
     ? (1 + 0.50 * clamp(M - 0.4, 0, 1.3))
@@ -2716,6 +2795,15 @@ function stepPlayer(W, p, inp, dt) {
     const maxStep = sw.rate * dt;
     p.sweep += clamp(p.sweepTarget - p.sweep, -maxStep, maxStep);
   }
+  if (p.ac.morph) { // 가변 전진익 액추에이터: 순수 자동. 현재 마하·받음각으로 목표 전개율을 구해 morph.rate(/s)로 수렴
+    const ms = getMorphSpec(p.ac);
+    if (ms) {
+      if (!Number.isFinite(p.morph)) p.morph = 1;
+      p.morphTarget = morphAutoTarget(p.ac, V.len(p.vel) / soundSpd(p.pos[1]), (p.aoa || 0) * R2D);
+      const mStep = ms.rate * dt;
+      p.morph = clamp(p.morph + clamp(p.morphTarget - p.morph, -mStep, mStep), 0, 1);
+    }
+  }
   if (p.ac.hasViff) { // STOVL / VIFF 회전 노즐 액추에이터: 목표 각도로 초당 viffRate°씩 실제 회전 (F-35B 205kt 초과 보호 자동복귀 포함)
     if (p.viffLockoutT > 0) p.viffLockoutT = Math.max(0, p.viffLockoutT - dt);
     const curSpdKtViff = V.len(p.vel) * 1.94384;
@@ -2817,7 +2905,7 @@ function stepPlayer(W, p, inp, dt) {
   const M = spd / soundSpd(alt);
   // 익형(Wing Planform) 공력 + 6세대 기체별 고유 특성 실시간 평가
   const wingAero = (typeof evalWingPlanformAero === 'function')
-    ? evalWingPlanformAero(ac.key, M, aoa * R2D, p.sweep, ac)
+    ? evalWingPlanformAero(ac.key, M, aoa * R2D, p.sweep, ac, p.morph)
     : { liftMul: 1, stallBonusDeg: 0, inducedDragMul: 1, waveDragMul: 1, extraCd: 0, pitchMul: 1, rollMul: 1, flutter: 0 };
   p.wingAero = wingAero;
   let g6TgtDistM = 999999;
@@ -2985,7 +3073,7 @@ function stepPlayer(W, p, inp, dt) {
 
   // 추력/연료 (좌·우 엔진 독립 애프터버너 점화: 쌍발기에서 한쪽 엔진만 60%+ 손상돼도 정상 쪽 엔진은 AB 가동 가능!)
   const t = p.thr;
-  if (ac.noAb) p.abToggle = false;
+  if (!hasAfterburnerAc(ac)) p.abToggle = false;
   if (t < 0.5 - 1e-6 && p.abToggle) {
     p.abToggle = false;
     msg(W, 'AFTERBURNER OFF (스로틀 50% 미만 자동 해제)', 1.5);
@@ -3312,7 +3400,13 @@ function stepPlayer(W, p, inp, dt) {
       ? clamp(((p.viffAngle || 0) - 50) / 35, 0, 1) * clamp((75 - spd) / 45, 0, 1)
       : 0;
     if ((p.fcs || aoaLimOn) && !fcsDestroyed) {
-      const a1g = clamp((Wt / Math.max(q * ac.S, 1) - (p.gear ? 0.3 : 0) - (p.flapDCl0 || 0)) / sw.clA, -0.1, 0.35);
+      // 1G 트림 받음각: 실제 양력식(L = q·S·cl·geLiftMul·liftMul·highAltLiftMul, cl = cl0 + clA·α)과 같은 항을 모두 포함한다.
+      // 목표 양력은 W·cosγ − T·sinα (비행경로각 유지). 이전에는 곱 배율과 cosγ, 추력 수직 성분이 빠져 스틱을 놓으면 기수가 서서히 올라갔다.
+      const trimLiftMul = Math.max(0.2, (geLiftMul || 1) * ((wingAero && wingAero.liftMul) || 1) * (highAltLiftMul || 1));
+      const trimCosG = Math.sqrt(Math.max(0, 1 - Math.pow(clamp(p.vel[1] / Math.max(spd, 1), -1, 1), 2)));
+      const trimThrustLift = (Number.isFinite(T) && T > 0) ? T * Math.sin(clamp(aoa, -0.3, 0.3)) : 0;
+      const trimCl0 = (p.gear ? 0.3 : 0) + (p.flapDCl0 || 0) + (p.carrierApproachActive && typeof CARRIER_TRAIT_SPEC !== 'undefined' ? (CARRIER_TRAIT_SPEC.approachCl0Bonus || 0.16) : 0);
+      const a1g = clamp((Math.max(0, Wt * trimCosG - trimThrustLift) / Math.max(q * ac.S * trimLiftMul, 1) - trimCl0) / sw.clA, -0.1, 0.35);
       // VTOL(90°) 저속 호버링 시 고정익 1G 양력 트림(a1g=+20°)이 기수를 뒤로 넘기는 버그 차단 → RCS 퍼퍼 제트 수평 자세 유지로 전환
       const aeroStab = clamp(3 * (a1g - aoa), -0.5, 0.5) * (1 - vtolHoverBlend);
       const hoverPitchStab = clamp(-p.f[1] * 2.2, -0.55, 0.55) * vtolHoverBlend;
@@ -4550,7 +4644,7 @@ function toggleTvc(W) {
 
 function toggleAb(W) {
   const p = W.player; if (!p || !p.alive) return;
-  if (p.ac && p.ac.noAb) { msg(W, '애프터버너 미장착 기체입니다', 2); return; }
+  if (p.ac && !hasAfterburnerAc(p.ac)) { msg(W, '애프터버너 미장착 기체입니다', 2); return; }
   if (p.abToggle) {
     p.abToggle = false;
     call(W, 'AFTERBURNER OFF (MIL POWER)', '#8cf');

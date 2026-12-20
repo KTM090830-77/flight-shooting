@@ -216,7 +216,7 @@ function getDynamicStealthRwsRange(P, e, W) {
     else sensorMul = 0.78;
   }
 
-  const g6StealthMul = (e.gen6Trait && e.gen6Trait.mods && e.gen6Trait.mods.stealthMul) || 1.0;
+  const g6StealthMul = ((e.gen6Trait && e.gen6Trait.mods && e.gen6Trait.mods.stealthMul) || 1.0) * (typeof morphStealthMul === 'function' ? morphStealthMul(e) : 1.0);
   const bayOpen = isStealthBayPenaltyActive(e, W);
   const extCount = Math.max(0, Number(e.externalStoreCount) || 0);
   const deltaBayRws = bayOpen ? 12000 : 0;
@@ -1738,7 +1738,7 @@ function linkOnly(W) {
 
 function loalTarget(P, W) {
   const w1 = WPN[resolveIrWpnKey(P)] || WPN.aim9;
-  if (P.ac.noRadar || (w1 && w1.noIir)) return null;
+  if (P.ac.noRadar || (w1 && w1.noIir && !w1.loalCapable)) return null;
   let e = sttLockedTarget(P), link = false;
   if (!e && W && P.radar.tgt != null) { const l = W.link && W.link[P.radar.tgt]; if (l && linkFresh(W, l.e)) { e = l.e; link = true; } }   // STT가 없으면 선택한 링크 표적(윙맨이 찾은 적)으로
   if (!e) return null;

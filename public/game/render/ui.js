@@ -665,7 +665,7 @@ function drawSelect(ctx, sel) {
   if (ac.key === 'pwmk1') { tags.push(['추중비 2.8 · 코디움 엔진', '#ffd24a']); tags.push(['BML-U 46발 일제 살보', '#ff9a3c']); tags.push(['Dual HGP · 550발·34 DMG', '#ff7a7a']); }
   if (ac.key === 'adfx02') { tags.push(['ZOI-TLS 연속 레이저', '#ff3a5a']); tags.push(['MPBM 광역 유도산탄', '#ff9a3c']); tags.push(['IEPWS 후방 ECM+DIRCM·기총-85%', '#55d8ff']); }
   if (ac.key === 'cfa44') { tags.push(['ADMM / Purgatorio EML 선택', '#ff4a6a']); tags.push(['UAV-45 말레볼제 x2', '#6cf']); }
-  if (ac.key === 'x02s') { tags.push(['Arclight EML (3+1 가변 축전)', '#55d8ff']); tags.push(['Darkfire · Starfire 자동 보충', '#ffd24a']); tags.push(['스위치블레이드 전진익/초음속 가변', '#7dff8a']); }
+  if (ac.key === 'x02s') { tags.push(['Arclight EML (3+1 가변 축전)', '#55d8ff']); tags.push(['Darkfire · Starfire 자동 보충', '#ffd24a']); tags.push(['자동 가변 전진익(스위치블레이드)', '#7dff8a']); }
   if (ac.key === 'adf11f') { tags.push(['고정 PLSL 펄스 레이저', '#55ffff']); tags.push(['Darkfire · Starfire 자동 보충', '#ffd24a']); tags.push(['RAW-F 분리 코어 2페이즈 생존', '#7dff8a']); }
   if (ac.counterStealth) tags.push(['COUNTER-STEALTH · x2.0', '#7dff8a']);
   if (ac.hasIrst) tags.push([ac.eotsRange ? '진화형 EOTS · 거리측정' : (ac.key === 'f35a' || ac.key === 'f35c' || ac.key === 'f35b' || ac.key === 'f35b_eur' || ac.key === 'f35a_eur' || ac.key === 'j35') ? 'EOTS 광학표적지시' : 'IRST 열상추적', '#fa5']);
@@ -2266,7 +2266,7 @@ function drawInspect(ctx, sel) {
     ac.tvc ? 'TVC 추력편향' : null,
     ac.stealthLock ? `스텔스 ${(ac.stealthLock / 1000).toFixed(0)}km` : null,
     ac.dircm ? 'DIRCM 레이저방어' : null,
-    ac.swing ? '가변익 16°~69°' : null,
+    ac.swing ? ('가변익 ' + Math.round(ac.swing.min) + '°~' + Math.round(ac.swing.max) + '°') : null,
     ac.hasJammer ? '광역 전자전 재머' : null,
   ].filter(Boolean).join(' · ') || '표준 전술기';
 
