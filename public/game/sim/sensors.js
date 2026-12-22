@@ -1916,8 +1916,7 @@ function updateSeeker(W, P) {
       if (P.irLatch || P.irScanTgt) irSeekerReleaseLatch(P, false);
     } else {
       if (P.irLatch && P.irLatchKey !== irKey) irSeekerReleaseLatch(P, true); // 다른 IR 무장으로 전환
-      // 레이더 STT 지정(SEAM 슬레이브)이 바뀌면 그 표적으로 새로 래치
-      if (P.irLatch && slaved && P.irTgt === slaved && slaved !== P.irLatch) irSeekerReleaseLatch(P, false);
+      // 래치는 SEAM 슬레이브 · HMD 시점 · 보어사이트보다 우선한다: 레이더 STT 표적이나 HMD 시선이 바뀌어도 O 키로 모드를 바꾸거나 해제 조건이 맞기 전에는 래치 표적을 유지한다
       if (P.irLatch) {
         const le = P.irLatch;
         const bad = irHoldCheck(W, P, le, irKey, wSpec, maxGimbalDeg);

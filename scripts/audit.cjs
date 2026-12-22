@@ -2778,6 +2778,27 @@ try {
         { const S = mk('su33', 1, (P) => { P.slot2 = 'r27et'; }); const P = S.P, e = S.e; P.wsel = 2; const k = activeIrWpnKey(P);
           ok('I su33 slot2 r27et active', k === 'r27et', String(k) + ' ' + P.slot2);
           if (k === 'r27et') { P.irMode = 'HOLD'; place(S, e, 0, 8000); step(S, 5); const l0 = P.irTgt === e; place(S, e, 20, 8000); step(S, 3); ok('I r27et boresight lock then hold', l0 && P.irTgt === e, 'l0=' + l0); } }
+        // K) 래치 우선순위: 래치된 표적은 SEAM(레이더 STT) / HMD 시선 / 보어사이트보다 우선. MAN에서는 SEAM이 그대로 따라간다
+        { const mkTwo = (md) => {
+            const S = mkIris(); const P = S.P, e = S.e; const e2 = S.w.bombers[0]; e2.alive = true; e2.f = [0, 0, 1]; e2.heat = 1.5;
+            P.irMode = md; place(S, e, 0, 3000); place(S, e2, 35, 4000); step(S, 10);
+            return { S, P, e, e2 };
+          };
+          const sttOn = (P, t) => { P.radar.sensor = 'RADAR'; P.radar.sttSet = [t.id]; P.radar.mode = 'STT'; P.radar.tgt = t.id; P.radar.tracks[t.id] = { e: t, age: 0, tws: true, pos: t.pos.slice(), vel: t.vel.slice() }; };
+          const K1 = mkTwo('HOLD');
+          ok('K1 HOLD latches boresight target first', K1.P.irTgt === K1.e && K1.P.irLatch === K1.e);
+          sttOn(K1.P, K1.e2); step(K1.S, 30);
+          ok('K1 HOLD ignores SEAM slave to another target', K1.P.seekSlaved === true && K1.P.irTgt === K1.e && K1.P.irLatch === K1.e, 'tgt=' + (K1.P.irTgt === K1.e2 ? 'e2' : K1.P.irTgt === K1.e ? 'e' : 'null'));
+          const K2 = mkTwo('MAN');
+          sttOn(K2.P, K2.e2); step(K2.S, 30);
+          ok('K2 MAN follows SEAM slave', K2.P.irTgt === K2.e2 && K2.P.irLatch === null);
+          const K3 = mkTwo('HOLD');
+          K3.P.seekDir = V.norm(V.sub(K3.e2.pos, K3.P.pos)); step(K3.S, 30);
+          ok('K3 HOLD ignores HMD look at another target', K3.P.irTgt === K3.e && K3.P.irLatch === K3.e, 'tgt=' + (K3.P.irTgt === K3.e2 ? 'e2' : K3.P.irTgt === K3.e ? 'e' : 'null'));
+          const K4 = mkTwo('HOLD'); sttOn(K4.P, K4.e2); step(K4.S, 5);
+          cycleIrSeekerMode(K4.S.w); step(K4.S, 40);   // HOLD -> SCAN: 래치 해제 후 SEAM 슬레이브 표적으로 새로 락
+          ok('K4 mode change releases latch and SEAM takes over', K4.P.irMode === 'SCAN' && K4.P.irTgt === K4.e2 && K4.P.irLatch === K4.e2);
+        }
         // J) HUD / stepWorld: 모드별 예외 없음
         { const rctx = document.getElementById('c').getContext('2d');
           for (const md of ['MAN', 'HOLD', 'SCAN']) {
