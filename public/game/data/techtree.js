@@ -2112,8 +2112,8 @@ function getAircraftDatalink(acOrKey) {
   const ac = (typeof acOrKey === 'object' && acOrKey && acOrKey.key) ? acOrKey : (AIRCRAFT[k] || null);
   const code = (ac && ac.isClassicJet) ? 'NONE' : (AIRCRAFT_DATALINK[k] || 'LINK16');
   const base = DATALINK_STANDARDS[code] || DATALINK_STANDARDS.LINK16;
-  // 일본 F-2A 고증: J/APG-2 AESA 레이더는 보유하나 Link-16은 수신 전용(RX-only)
-  const rxOnly = !!(base.id !== 'NONE' && ((ac && ac.noRadar) || k === 'f2a'));
+  // 일본 F-2A 고증: J/APG-2 AESA 레이더는 보유하나 Link-16은 수신 전용(RX-only). 같은 방식의 기체는 ac.dlRxOnly로 지정 (XFV-12A)
+  const rxOnly = !!(base.id !== 'NONE' && ((ac && ac.noRadar) || k === 'f2a' || (ac && ac.dlRxOnly)));
   return Object.assign({}, base, { rxOnly });
 }
 
@@ -2144,7 +2144,8 @@ function getDatalinkCompatStatus(playerAcOrKey, wingmanAcOrKey) {
     return { ok: false, code: 'NO_WING_DL', label: '편대원 DL 미탑재', color: '#ff8a8a', pDl, wDl };
   }
   if (wDl.rxOnly) {
-    const isF2a = _resolveAcKeyForDl(wingmanAcOrKey) === 'f2a';
+    const wKey = _resolveAcKeyForDl(wingmanAcOrKey);
+    const isF2a = wKey === 'f2a' || !!(AIRCRAFT[wKey] && AIRCRAFT[wKey].dlRxOnly && !AIRCRAFT[wKey].noRadar);
     return { ok: false, code: 'WING_NO_RADAR', label: isF2a ? 'Link-16 수신 전용 (송신 불가)' : '공대공 레이더 미보유 (송신 불가)', color: '#f2b84b', pDl, wDl };
   }
   if (!areDatalinksCompatible(playerAcOrKey, wingmanAcOrKey)) {

@@ -372,7 +372,10 @@ const BP_SEASONS = {
     ],
   },
 };
-const BP_SEASON_ORDER = ['s1_sky_dominion', 's2_crimson_horizon', 's3_phantom_meridian', 's4_iron_tempest'];
+const BP_SEASON_ORDER = [
+  's1_sky_dominion', 's2_crimson_horizon', 's3_phantom_meridian', 's4_iron_tempest',
+  's5_azure_trident', 's6_explosive_hammer', 's7_deception_intercept', 's8_rising_halo',
+];
 
 // ============================================================================
 // Wave 2: S3 PHANTOM MERIDIAN (스텔스) / S4 IRON TEMPEST (공격기)
@@ -584,6 +587,381 @@ const BP_TIERS_S4 = _bpBuildTrack({
   t30: { id: 'adf01helios', label: '최종 전용 기체: ADF-01 Helios (+시즌 티켓 1)' },
 });
 
+// ============================================================================
+// Wave 3·4: S5 AZURE TRIDENT (함재기) / S6 EXPLOSIVE HAMMER (폭격기) / S7 DECEPTION INTERCEPT (요격기) / S8 RISING HALO (VTOL)
+//  - 칭호 T2·T12·T22·T30 / 도장 T3·T10·T18·T29 / 화염 T6·T14·T26 (S3·S4와 같은 배치)
+//  - 전용 기체가 AIRCRAFT에 모두 정의되기 전에는 BP_SEASONS_PENDING에서 대기한다
+// ============================================================================
+Object.assign(BP_SKINS, {
+  // --- SEASON 05 · AZURE TRIDENT 전용 도장 (함재기: 해군 청색 + 데크 주황) ---
+  gloss_sea_blue: {
+    id: 'gloss_sea_blue',
+    name: '글로시 시 블루',
+    tier: 3,
+    seasonId: 's5_azure_trident',
+    desc: '1950년대 함재 제트기 시절의 광택 짙은 남청색 단색 도장과 흰색 해군 식별 문자.',
+    preview: ['#1e3460', '#121f3c', '#e8eef8'],
+    body: [30, 52, 96],
+    bodyDark: [18, 31, 60],
+    accent: [232, 238, 248],
+    canopyTint: [140, 176, 214],
+  },
+  deck_orange_stripe: {
+    id: 'deck_orange_stripe',
+    name: '데크 오렌지 스트라이프',
+    tier: 10,
+    seasonId: 's5_azure_trident',
+    desc: '함재기 표준 회백색 동체에 비행갑판 유도원 조끼를 닮은 주황 띠를 두른 도장.',
+    preview: ['#9aa4b0', '#606a76', '#ff7a1e'],
+    body: [154, 164, 176],
+    bodyDark: [96, 106, 118],
+    accent: [255, 122, 30],
+    canopyTint: [210, 160, 90],
+  },
+  storm_fleet: {
+    id: 'storm_fleet',
+    name: '스톰 플리트',
+    tier: 18,
+    seasonId: 's5_azure_trident',
+    desc: '폭풍우 치는 대양의 짙은 청회색 동체와 번개처럼 꺾인 주황 꼬리 마킹.',
+    preview: ['#2c3a4c', '#1a2230', '#ff9030'],
+    body: [44, 58, 76],
+    bodyDark: [26, 34, 48],
+    accent: [255, 144, 48],
+    canopyTint: [120, 150, 190],
+  },
+  azure_trident_master: {
+    id: 'azure_trident_master',
+    name: '아주르 트라이던트 마스터',
+    tier: 29,
+    seasonId: 's5_azure_trident',
+    desc: '심해의 군청색 동체에 금빛 삼지창 문장과 데크 주황 테두리를 새긴 S5 마스터 도장.',
+    preview: ['#18306a', '#0c1838', '#ffb040'],
+    body: [24, 48, 106],
+    bodyDark: [12, 24, 56],
+    accent: [255, 176, 64],
+    canopyTint: [230, 196, 120],
+  },
+  // --- SEASON 06 · EXPLOSIVE HAMMER 전용 도장 (폭격기: 흑색 + 진홍) ---
+  night_bomber: {
+    id: 'night_bomber',
+    name: '나이트 보머',
+    tier: 3,
+    seasonId: 's6_explosive_hammer',
+    desc: '야간 침투 폭격대의 무광 흑색 동체와 진홍색 편대 번호.',
+    preview: ['#202024', '#101014', '#c8202c'],
+    body: [32, 32, 36],
+    bodyDark: [16, 16, 20],
+    accent: [200, 32, 44],
+    canopyTint: [150, 60, 60],
+  },
+  antiflash_white: {
+    id: 'antiflash_white',
+    name: '안티플래시 화이트',
+    tier: 10,
+    seasonId: 's6_explosive_hammer',
+    desc: '전략 폭격기 전통의 섬광 반사 백색 도장과 진홍 경고 띠.',
+    preview: ['#e6e8ea', '#b4b8bc', '#d22a34'],
+    body: [230, 232, 234],
+    bodyDark: [180, 184, 188],
+    accent: [210, 42, 52],
+    canopyTint: [90, 100, 120],
+  },
+  crimson_hammer: {
+    id: 'crimson_hammer',
+    name: '크림슨 해머',
+    tier: 18,
+    seasonId: 's6_explosive_hammer',
+    desc: '흑철색 동체 위로 기수에서 꼬리까지 진홍빛 망치 문양이 내리꽂히는 도장.',
+    preview: ['#2a2426', '#161214', '#ff3040'],
+    body: [42, 36, 38],
+    bodyDark: [22, 18, 20],
+    accent: [255, 48, 64],
+    canopyTint: [220, 90, 80],
+  },
+  explosive_hammer_master: {
+    id: 'explosive_hammer_master',
+    name: '익스플로시브 해머 마스터',
+    tier: 29,
+    seasonId: 's6_explosive_hammer',
+    desc: '흑요석 동체에 용암처럼 갈라진 진홍 균열과 백열 테두리를 두른 S6 마스터 도장.',
+    preview: ['#18161a', '#0a080c', '#ff5a3a'],
+    body: [24, 22, 26],
+    bodyDark: [10, 8, 12],
+    accent: [255, 90, 58],
+    canopyTint: [255, 140, 90],
+  },
+  // --- SEASON 07 · DECEPTION INTERCEPT 전용 도장 (요격기: 은색 + 얼음 청색) ---
+  bare_titanium: {
+    id: 'bare_titanium',
+    name: '베어 티타늄',
+    tier: 3,
+    seasonId: 's7_deception_intercept',
+    desc: '도색을 생략한 고속 요격기의 무광 티타늄 은색 동체와 얼음빛 경고 문자.',
+    preview: ['#a8aeb6', '#70767e', '#8fd8ff'],
+    body: [168, 174, 182],
+    bodyDark: [112, 118, 126],
+    accent: [143, 216, 255],
+    canopyTint: [150, 200, 230],
+  },
+  ice_interceptor: {
+    id: 'ice_interceptor',
+    name: '아이스 인터셉터',
+    tier: 10,
+    seasonId: 's7_deception_intercept',
+    desc: '극지 방공대의 옅은 빙청색 2톤 위장과 은색 기수 레이돔.',
+    preview: ['#b8d4e6', '#7c9cb4', '#e8f6ff'],
+    body: [184, 212, 230],
+    bodyDark: [124, 156, 180],
+    accent: [232, 246, 255],
+    canopyTint: [170, 220, 255],
+  },
+  jammer_static: {
+    id: 'jammer_static',
+    name: '재머 스태틱',
+    tier: 18,
+    seasonId: 's7_deception_intercept',
+    desc: '전파 교란 노이즈를 형상화한 은회색 줄무늬 위에 청백색 파형 마킹을 얹은 기만 도장.',
+    preview: ['#5c6270', '#363a44', '#b4ecff'],
+    body: [92, 98, 112],
+    bodyDark: [54, 58, 68],
+    accent: [180, 236, 255],
+    canopyTint: [140, 210, 240],
+  },
+  deception_master: {
+    id: 'deception_master',
+    name: '디셉션 인터셉트 마스터',
+    tier: 29,
+    seasonId: 's7_deception_intercept',
+    desc: '거울처럼 연마한 은색 동체에 얼음 결정 문양과 청백색 섬광 테두리를 두른 S7 마스터 도장.',
+    preview: ['#c8ccd4', '#8a9098', '#6ad0ff'],
+    body: [200, 204, 212],
+    bodyDark: [138, 144, 152],
+    accent: [106, 208, 255],
+    canopyTint: [190, 230, 255],
+  },
+  // --- SEASON 08 · RISING HALO 전용 도장 (VTOL: 녹색 + 호박색) ---
+  jungle_drab: {
+    id: 'jungle_drab',
+    name: '정글 드랩',
+    tier: 3,
+    seasonId: 's8_rising_halo',
+    desc: '전진 비행장과 상륙함 갑판에서 운용하는 수직이착륙기의 짙은 녹색 위장과 호박색 번호.',
+    preview: ['#3c5434', '#24341e', '#f2b030'],
+    body: [60, 84, 52],
+    bodyDark: [36, 52, 30],
+    accent: [242, 176, 48],
+    canopyTint: [200, 170, 90],
+  },
+  amber_lift: {
+    id: 'amber_lift',
+    name: '앰버 리프트',
+    tier: 10,
+    seasonId: 's8_rising_halo',
+    desc: '올리브 그린 동체 하면을 호박색 리프트 경고 패널로 칠한 시험기 도장.',
+    preview: ['#56663e', '#363f26', '#ffb43c'],
+    body: [86, 102, 62],
+    bodyDark: [54, 63, 38],
+    accent: [255, 180, 60],
+    canopyTint: [230, 190, 100],
+  },
+  halo_camo: {
+    id: 'halo_camo',
+    name: '헤일로 카모',
+    tier: 18,
+    seasonId: 's8_rising_halo',
+    desc: '삼림 녹색 분할 위장 위에 기체를 감싸는 호박색 고리 마킹을 그린 도장.',
+    preview: ['#2e4a30', '#1c2e1c', '#ffc850'],
+    body: [46, 74, 48],
+    bodyDark: [28, 46, 28],
+    accent: [255, 200, 80],
+    canopyTint: [240, 200, 110],
+  },
+  rising_halo_master: {
+    id: 'rising_halo_master',
+    name: '라이징 헤일로 마스터',
+    tier: 29,
+    seasonId: 's8_rising_halo',
+    desc: '심록색 동체 위로 떠오르는 금빛 후광 문양과 호박색 발광 테두리를 새긴 S8 마스터 도장.',
+    preview: ['#1e3e2a', '#0e2216', '#ffd25a'],
+    body: [30, 62, 42],
+    bodyDark: [14, 34, 22],
+    accent: [255, 210, 90],
+    canopyTint: [255, 214, 120],
+  },
+});
+
+Object.assign(BP_FLAMES, {
+  // --- SEASON 05 · AZURE TRIDENT 전용 화염 ---
+  catapult_steam: {
+    id: 'catapult_steam',
+    name: '캐터펄트 스팀',
+    tier: 6,
+    seasonId: 's5_azure_trident',
+    outer: 'rgba(170, 200, 235, 0.82)',
+    inner: 'rgba(245, 250, 255, 0.95)',
+    swatch: '#aac8eb',
+  },
+  deck_flare: {
+    id: 'deck_flare',
+    name: '데크 플레어',
+    tier: 14,
+    seasonId: 's5_azure_trident',
+    outer: 'rgba(255, 128, 36, 0.92)',
+    inner: 'rgba(255, 236, 200, 0.98)',
+    swatch: '#ff8024',
+  },
+  trident_core: {
+    id: 'trident_core',
+    name: '트라이던트 코어',
+    tier: 26,
+    seasonId: 's5_azure_trident',
+    outer: 'rgba(60, 130, 255, 0.94)',
+    inner: 'rgba(225, 240, 255, 0.99)',
+    swatch: '#3c82ff',
+  },
+  // --- SEASON 06 · EXPLOSIVE HAMMER 전용 화염 ---
+  cordite_red: {
+    id: 'cordite_red',
+    name: '코르다이트 레드',
+    tier: 6,
+    seasonId: 's6_explosive_hammer',
+    outer: 'rgba(220, 40, 46, 0.90)',
+    inner: 'rgba(255, 210, 190, 0.96)',
+    swatch: '#dc282e',
+  },
+  shockwave_ember: {
+    id: 'shockwave_ember',
+    name: '충격파 엠버',
+    tier: 14,
+    seasonId: 's6_explosive_hammer',
+    outer: 'rgba(255, 96, 40, 0.92)',
+    inner: 'rgba(255, 244, 220, 0.98)',
+    swatch: '#ff6028',
+  },
+  hammer_inferno: {
+    id: 'hammer_inferno',
+    name: '해머 인페르노',
+    tier: 26,
+    seasonId: 's6_explosive_hammer',
+    outer: 'rgba(255, 50, 70, 0.95)',
+    inner: 'rgba(255, 255, 230, 0.99)',
+    swatch: '#ff3246',
+  },
+  // --- SEASON 07 · DECEPTION INTERCEPT 전용 화염 ---
+  cryo_blue: {
+    id: 'cryo_blue',
+    name: '크라이오 블루',
+    tier: 6,
+    seasonId: 's7_deception_intercept',
+    outer: 'rgba(120, 200, 255, 0.86)',
+    inner: 'rgba(235, 250, 255, 0.96)',
+    swatch: '#78c8ff',
+  },
+  mach_diamond: {
+    id: 'mach_diamond',
+    name: '마하 다이아몬드',
+    tier: 14,
+    seasonId: 's7_deception_intercept',
+    outer: 'rgba(190, 220, 255, 0.90)',
+    inner: 'rgba(255, 255, 255, 0.98)',
+    swatch: '#bedcff',
+  },
+  static_mirage: {
+    id: 'static_mirage',
+    name: '스태틱 미라지',
+    tier: 26,
+    seasonId: 's7_deception_intercept',
+    outer: 'rgba(150, 240, 255, 0.92)',
+    inner: 'rgba(250, 255, 255, 0.99)',
+    swatch: '#96f0ff',
+  },
+  // --- SEASON 08 · RISING HALO 전용 화염 ---
+  lift_jet_amber: {
+    id: 'lift_jet_amber',
+    name: '리프트 제트 앰버',
+    tier: 6,
+    seasonId: 's8_rising_halo',
+    outer: 'rgba(255, 176, 48, 0.88)',
+    inner: 'rgba(255, 244, 210, 0.97)',
+    swatch: '#ffb030',
+  },
+  verdant_plume: {
+    id: 'verdant_plume',
+    name: '버던트 플룸',
+    tier: 14,
+    seasonId: 's8_rising_halo',
+    outer: 'rgba(120, 230, 120, 0.88)',
+    inner: 'rgba(240, 255, 235, 0.97)',
+    swatch: '#78e678',
+  },
+  halo_ring: {
+    id: 'halo_ring',
+    name: '헤일로 링',
+    tier: 26,
+    seasonId: 's8_rising_halo',
+    outer: 'rgba(255, 214, 90, 0.94)',
+    inner: 'rgba(255, 255, 240, 0.99)',
+    swatch: '#ffd65a',
+  },
+});
+
+Object.assign(BP_TITLES, {
+  // --- SEASON 05 · AZURE TRIDENT 전용 칭호 ---
+  deck_cadet:        { id: 'deck_cadet',        name: '갑판 신참',     tag: '[갑판 신참]',     tier: 2,  seasonId: 's5_azure_trident', color: '#6aaeff' },
+  trap_master:       { id: 'trap_master',       name: '착함의 명수',   tag: '[착함의 명수]',   tier: 12, seasonId: 's5_azure_trident', color: '#ff9a3c' },
+  azure_trident_ace: { id: 'azure_trident_ace', name: '푸른 삼지창',   tag: '[푸른 삼지창]',   tier: 22, seasonId: 's5_azure_trident', color: '#4a8cff' },
+  sea_sovereign:     { id: 'sea_sovereign',     name: '대양의 군주',   tag: '[대양의 군주]',   tier: 30, seasonId: 's5_azure_trident', color: '#a8d4ff' },
+  // --- SEASON 06 · EXPLOSIVE HAMMER 전용 칭호 ---
+  payload_rookie:    { id: 'payload_rookie',    name: '폭장 신병',     tag: '[폭장 신병]',     tier: 2,  seasonId: 's6_explosive_hammer', color: '#ff7a7a' },
+  bunker_breaker:    { id: 'bunker_breaker',    name: '벙커 파괴자',   tag: '[벙커 파괴자]',   tier: 12, seasonId: 's6_explosive_hammer', color: '#e85050' },
+  hammer_ace:        { id: 'hammer_ace',        name: '폭렬의 망치',   tag: '[폭렬의 망치]',   tier: 22, seasonId: 's6_explosive_hammer', color: '#ff3a3a' },
+  thunder_herald:    { id: 'thunder_herald',    name: '천둥의 전령',   tag: '[천둥의 전령]',   tier: 30, seasonId: 's6_explosive_hammer', color: '#ffb4a0' },
+  // --- SEASON 07 · DECEPTION INTERCEPT 전용 칭호 ---
+  scramble_rookie:   { id: 'scramble_rookie',   name: '긴급발진 신병', tag: '[긴급발진 신병]', tier: 2,  seasonId: 's7_deception_intercept', color: '#a8d8ff' },
+  mach_chaser:       { id: 'mach_chaser',       name: '마하의 추적자', tag: '[마하의 추적자]', tier: 12, seasonId: 's7_deception_intercept', color: '#7fc8ff' },
+  deception_hunter:  { id: 'deception_hunter',  name: '기만의 사냥꾼', tag: '[기만의 사냥꾼]', tier: 22, seasonId: 's7_deception_intercept', color: '#bfe6ff' },
+  sky_barricade:     { id: 'sky_barricade',     name: '하늘의 방벽',   tag: '[하늘의 방벽]',   tier: 30, seasonId: 's7_deception_intercept', color: '#e0f4ff' },
+  // --- SEASON 08 · RISING HALO 전용 칭호 ---
+  hover_rookie:      { id: 'hover_rookie',      name: '호버링 신병',   tag: '[호버링 신병]',   tier: 2,  seasonId: 's8_rising_halo', color: '#8cf0a0' },
+  vertical_leaper:   { id: 'vertical_leaper',   name: '수직의 도약자', tag: '[수직의 도약자]', tier: 12, seasonId: 's8_rising_halo', color: '#c8e85a' },
+  halo_ace:          { id: 'halo_ace',          name: '떠오르는 후광', tag: '[떠오르는 후광]', tier: 22, seasonId: 's8_rising_halo', color: '#ffc84a' },
+  halo_ascendant:    { id: 'halo_ascendant',    name: '빛의 고리',     tag: '[빛의 고리]',     tier: 30, seasonId: 's8_rising_halo', color: '#ffe08a' },
+});
+
+// SEASON 05 · AZURE TRIDENT 30티어 보상 트랙 (XF10F Jaguar · FA-36 Game)
+const BP_TIERS_S5 = _bpBuildTrack({
+  title: { 2: 'deck_cadet', 12: 'trap_master', 22: 'azure_trident_ace' },
+  skin: { 3: 'gloss_sea_blue', 10: 'deck_orange_stripe', 18: 'storm_fleet', 29: 'azure_trident_master' },
+  flame: { 6: 'catapult_steam', 14: 'deck_flare', 26: 'trident_core' },
+  t15: { id: 'xf10f', label: '전용 기체: XF10F Jaguar' },
+  t30: { id: 'fa36', label: '최종 전용 기체: FA-36 Game (+시즌 티켓 1)' },
+});
+// SEASON 06 · EXPLOSIVE HAMMER 30티어 보상 트랙 (XB-70A Valkyrie · XFA-33B Fenrir)
+const BP_TIERS_S6 = _bpBuildTrack({
+  title: { 2: 'payload_rookie', 12: 'bunker_breaker', 22: 'hammer_ace' },
+  skin: { 3: 'night_bomber', 10: 'antiflash_white', 18: 'crimson_hammer', 29: 'explosive_hammer_master' },
+  flame: { 6: 'cordite_red', 14: 'shockwave_ember', 26: 'hammer_inferno' },
+  t15: { id: 'xb70a', label: '전용 기체: XB-70A Valkyrie' },
+  t30: { id: 'xfa33b', label: '최종 전용 기체: XFA-33B Fenrir (+시즌 티켓 1)' },
+});
+// SEASON 07 · DECEPTION INTERCEPT 30티어 보상 트랙 (YF-12A · EA-36 Barricader)
+const BP_TIERS_S7 = _bpBuildTrack({
+  title: { 2: 'scramble_rookie', 12: 'mach_chaser', 22: 'deception_hunter' },
+  skin: { 3: 'bare_titanium', 10: 'ice_interceptor', 18: 'jammer_static', 29: 'deception_master' },
+  flame: { 6: 'cryo_blue', 14: 'mach_diamond', 26: 'static_mirage' },
+  t15: { id: 'yf12a', label: '전용 기체: YF-12A' },
+  t30: { id: 'ea36', label: '최종 전용 기체: EA-36 Barricader (+시즌 티켓 1)' },
+});
+// SEASON 08 · RISING HALO 30티어 보상 트랙 (XFV-12A · XFA-33A Fenrir)
+const BP_TIERS_S8 = _bpBuildTrack({
+  title: { 2: 'hover_rookie', 12: 'vertical_leaper', 22: 'halo_ace' },
+  skin: { 3: 'jungle_drab', 10: 'amber_lift', 18: 'halo_camo', 29: 'rising_halo_master' },
+  flame: { 6: 'lift_jet_amber', 14: 'verdant_plume', 26: 'halo_ring' },
+  t15: { id: 'xfv12a', label: '전용 기체: XFV-12A' },
+  t30: { id: 'xfa33a', label: '최종 전용 기체: XFA-33A Fenrir (+시즌 티켓 1)' },
+});
+
 // 대기 시즌: 전용 기체가 모두 AIRCRAFT에 정의되면 bpRegisterReadySeasons()가 BP_SEASONS에 등록한다.
 const BP_SEASONS_PENDING = {
   s3_phantom_meridian: {
@@ -618,6 +996,74 @@ const BP_SEASONS_PENDING = {
     exclusives: [
       { key: 'ya9a', tier: 15, badge: 'S4 · TIER 15 중간 마일스톤', highlights: '근접항공지원 공격기 시제기 · 장갑 조종석 · 저속 저고도 지상 타격 특화' },
       { key: 'adf01helios', tier: 30, badge: 'S4 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: 'ADF-01 레이저 특화 파생형 · 기총 대체 연속 레이저 기총 · HELIOS CORE(FAN 확산 조사 / AEGIS 미사일 요격) 고정 · ARH 미탑재, AIM-7P 운용 · 기체 성능은 ADF-01과 동일' },
+    ],
+  },
+  s5_azure_trident: {
+    id: 's5_azure_trident',
+    wave: 3,
+    shortName: 'S5 · AZURE TRIDENT',
+    name: 'SEASON 05 · AZURE TRIDENT',
+    subtitle: '미 해군 최초의 가변익 함재 시제기 XF10F Jaguar와 무미익 함재 스텔스기 FA-36 Game을 해금하세요.',
+    maxTier: 30,
+    xpPerTier: 1000,
+    t15Key: 'xf10f',
+    t30Key: 'fa36',
+    accent: '#4a9cff',
+    tiers: BP_TIERS_S5,
+    exclusives: [
+      { key: 'xf10f', tier: 15, badge: 'S5 · TIER 15 중간 마일스톤', highlights: '미 해군 최초의 가변후퇴익 함재 전투기 시제기 · 13.5°~42.5° 가변익 · T자 꼬리 · 20mm 4문 · AIM-9B·로켓·폭탄' },
+      { key: 'fa36', tier: 30, badge: 'S5 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: '6세대 무미익 함재 스텔스 전투공격기 · 가동 날개 끝 · 3D TVC · HPAA 고출력 공대공 / SOD 스탠드오프 디스펜서' },
+    ],
+  },
+  s6_explosive_hammer: {
+    id: 's6_explosive_hammer',
+    wave: 3,
+    shortName: 'S6 · EXPLOSIVE HAMMER',
+    name: 'SEASON 06 · EXPLOSIVE HAMMER',
+    subtitle: '마하 3 시험 폭격기 XB-70A Valkyrie와 광학 위장 폭격기형 XFA-33B Fenrir를 해금하세요.',
+    maxTier: 30,
+    xpPerTier: 1000,
+    t15Key: 'xb70a',
+    t30Key: 'xfa33b',
+    accent: '#ff3a4a',
+    tiers: BP_TIERS_S6,
+    exclusives: [
+      { key: 'xb70a', tier: 15, badge: 'S6 · TIER 15 중간 마일스톤', highlights: '마하 3 시험 폭격기 · YJ93 6발 · 하향 접이식 날개 끝 · 재래식 GAM-87 Skybolt / T-12 Cloudmaker' },
+      { key: 'xfa33b', tier: 30, badge: 'S6 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: '광학 위장 VTOL 폭격기 · 요 방향 추력편향 · LSWM 광역 충격파 미사일 · 대형 내부 폭탄창' },
+    ],
+  },
+  s7_deception_intercept: {
+    id: 's7_deception_intercept',
+    wave: 4,
+    shortName: 'S7 · DECEPTION INTERCEPT',
+    name: 'SEASON 07 · DECEPTION INTERCEPT',
+    subtitle: '마하 3 요격 시제기 YF-12A와 전자전 요격기 EA-36 Barricader를 해금하세요.',
+    maxTier: 30,
+    xpPerTier: 1000,
+    t15Key: 'yf12a',
+    t30Key: 'ea36',
+    accent: '#9fe0ff',
+    tiers: BP_TIERS_S7,
+    exclusives: [
+      { key: 'yf12a', tier: 15, badge: 'S7 · TIER 15 중간 마일스톤', highlights: '마하 3 요격기 시제기 · J58 쌍발 · AN/ASG-18 룩다운 레이더 · 내부 무장창 장거리 공대공 미사일 3발' },
+      { key: 'ea36', tier: 30, badge: 'S7 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: 'FA-36 전자전 파생형 · IEWS 통합 전자전 체계 · 4AAM 4표적 동시 교전 · 기체 성능은 FA-36과 동일' },
+    ],
+  },
+  s8_rising_halo: {
+    id: 's8_rising_halo',
+    wave: 4,
+    shortName: 'S8 · RISING HALO',
+    name: 'SEASON 08 · RISING HALO',
+    subtitle: 'VTOL 시험 전투기 XFV-12A와 공중우세형 XFA-33A Fenrir를 해금하세요.',
+    maxTier: 30,
+    xpPerTier: 1000,
+    t15Key: 'xfv12a',
+    t30Key: 'xfa33a',
+    accent: '#8fe36a',
+    tiers: BP_TIERS_S8,
+    exclusives: [
+      { key: 'xfv12a', tier: 15, badge: 'S8 · TIER 15 중간 마일스톤', highlights: 'VTOL 시험 전투기 · 추력 증강 날개·카나드 · F401 단발 · 가벼운 상태에서만 수직 착륙·호버링 · AIM-7/AIM-9' },
+      { key: 'xfa33a', tier: 30, badge: 'S8 · TIER 30 최종 보상 (+시즌 티켓 1)', highlights: 'XFA-33 공중우세 파생형 · 광학 위장 · HPM 고출력 마이크로파 · 중거리 이상 AAM 중심 · 기체 성능은 XFA-33B와 동일' },
     ],
   },
 };
@@ -686,7 +1132,7 @@ function bpGetActiveSeasonId() {
   if (BP_STATE.activeSeasonId && BP_SEASONS[BP_STATE.activeSeasonId] && BP_STATE.seasons[BP_STATE.activeSeasonId] && BP_STATE.seasons[BP_STATE.activeSeasonId].unlocked) {
     return BP_STATE.activeSeasonId;
   }
-  const firstOpen = BP_SEASON_ORDER.find((id) => BP_STATE.seasons[id] && BP_STATE.seasons[id].unlocked);
+  const firstOpen = BP_SEASON_ORDER.find((id) => BP_SEASONS[id] && BP_STATE.seasons[id] && BP_STATE.seasons[id].unlocked);
   return firstOpen || 's1_sky_dominion';
 }
 
@@ -815,6 +1261,8 @@ function bpGetState() {
 }
 
 function bpGetSeasonTier(seasonId) {
+  // 대기(미등록) 시즌: 다른 시즌의 티어로 대체 계산되지 않도록 0 (도장·화염·칭호·전용 기체 모두 잠금)
+  if (seasonId && !BP_SEASONS[seasonId]) return 0;
   const def = bpGetSeasonDef(seasonId);
   const ss = bpGetSeasonState(def.id);
   if (!ss.unlocked) return 0;
@@ -2258,5 +2706,314 @@ const HELIOS_MODES = [
 
 })();
 
-// Wave 2 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)
+// ============================================================================
+// Wave 3·4 T15 현실 시험기: S5 XF10F Jaguar (가변익 함재 시제기) / S7 YF-12A (마하 3 요격 시제기) / S8 XFV-12A (VTOL 시험 전투기)
+//  - T30 기체(FA-36 / EA-36 / XFA-33A)가 정의되기 전까지 해당 시즌은 BP_SEASONS_PENDING에서 대기한다
+// ============================================================================
+(function registerWave34Prototypes() {
+  if (typeof AIRCRAFT === 'undefined') return;
+
+  // ---- S5 T15 · Grumman XF10F-1 Jaguar ----
+  // 실기 고증(Wikipedia/FAS): 전장 17.0m · 전폭 15.44m(13.5° 전개)/11.18m(42.5° 후퇴) · 날개면적 43.38m² · 공허 20,425lb · 최대 이륙 35,450lb
+  // 엔진: 계획 엔진 Westinghouse XJ40-WE-8 단발 (군용 약 7,400 / 애프터버너 약 10,900lbf — 비행 시제기는 J40-WE-6 6,800lbf) · 최고 710mph
+  // 연료 12,000lb는 공개 자료가 없어 최대 이륙 중량에서 역산한 추정값 · 시제기 무장 없음(양산형 20mm 4문 + 폭탄·로켓 파일런 계획) · 레이더 없음
+  if (!AIRCRAFT.xf10f) {
+    AIRCRAFT.xf10f = {
+      key: 'xf10f',
+      name: 'XF10F Jaguar',
+      desc: '배틀패스 S5 티어 15 전용 · 그러먼 미 해군 최초의 가변후퇴익 함재 전투기 시제기 · T자 꼬리 · J40 애프터버너 단발',
+      isClassicJet: true,
+      classicGen: 1,
+      carrierCapable: true,
+      noRadar: true,
+      hasIrst: false,
+      hasTgp: false,
+      emptyLb: 20425,
+      fuelLb: 12000,
+      wetN: 10900 * LBF,       // XJ40-WE-8 애프터버너 (계획 정격)
+      dryN: 7400 * LBF,        // XJ40-WE-8 군용 추력
+      burnDry: (0.95 * 7400 / 3600) * 0.8,
+      abMul: 2.6,
+      S: 43.4,
+      cd0: 0.0205,             // 13.5° 전개 상태 (직선익 + 대형 측면 흡입구)
+      k: 0.082,
+      clA: 0.090 * R2D,
+      aStall: 18 * D2R,
+      clMax: 1.50,
+      maxAoA: 22 * D2R,
+      fcsAoA: 20 * D2R,
+      pr: 40 * D2R,            // 시험 비행에서 지적된 T자 꼬리 피치 조종 불량 반영
+      rr: 115 * D2R,
+      yr: 22 * D2R,
+      fcsG: 7.0,
+      structG: 10.0,
+      hp: 140,
+      gearH: 2.05,
+      gun: 600,
+      gunName: 'AN/M3 20mm x4',
+      gunRate: 68,
+      gunDmg: 11.5,
+      rwrDeg: 3.5,
+      supercruise: false,
+      swing: { min: 13.5, max: 42.5, rate: 6.5, presets: [13.5, 28, 42.5], cd0Max: 0.0172, clAMax: 0.072 * R2D, aStallMax: 15 * D2R, clMaxMax: 1.24, maxAoAMax: 19 * D2R, rollMul: 1.12, autoMachMin: 0.55, autoMachMax: 0.86 },
+      ammoNames: { aim9: 'AIM-9B' },
+      loadouts: [
+        { aim9: 4, aim9Type: 'aim9b', aim120: 0, aim7: 0 },
+        { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, rockets: 38, rocketKind: 'hydra70' },
+      ],
+      loadouts2: [
+        { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] },
+        { aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 2, bombArms: [0.45, 0.45], rockets: 16, rocketKind: 'zuni' },
+      ],
+      loadouts3: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.45, 0.45] }],
+      loadouts4: [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3], rockets: 19, rocketKind: 'hydra70' }],
+    };
+  }
+
+  // ---- S7 T15 · Lockheed YF-12A ----
+  // 실기 고증(Wikipedia/FAS): 전장 30.97m · 전폭 16.95m · 날개면적 167m² · 공허 60,730lb · 총 124,000lb · J58(JTD11D-20A) 2기 각 건식 20,500 / AB 31,500lbf
+  // 1965-05-01 기록 비행 3,331km/h · 휴즈 AN/ASG-18 펄스 도플러 룩다운 레이더 · 동체 내부 무장창 3개 AIM-47A (게임은 같은 계열 AIM-54로 대체) · 기총 없음
+  // 연료 60,000lb는 총중량 - 공허 - 무장·승무원으로 잡은 추정값
+  if (!AIRCRAFT.yf12a) {
+    AIRCRAFT.yf12a = {
+      key: 'yf12a',
+      name: 'YF-12A',
+      desc: '배틀패스 S7 티어 15 전용 · 록히드 마하 3 요격기 시제기 · J58 쌍발 · AN/ASG-18 룩다운 레이더 · 내부 무장창 장거리 미사일 3발',
+      rwrDeg: 2.5,
+      // J58 블리드 바이패스: 고마하 램 압축이 고고도 추력 감소를 상쇄 (SR-71A와 같은 계열 · 공개 기록 Mach 3.1대 / 위키 제원 최대 Mach 3.35)
+      ramRecovery: { startMach: 1.2, fullMach: 2.8, relief: 0.25, endMach: 3.5 },
+      emptyLb: 60730,
+      fuelLb: 60000,
+      wetN: 63000 * LBF,       // 2 × 31,500lbf (AB)
+      dryN: 41000 * LBF,       // 2 × 20,500lbf (군용)
+      burnDry: 10.0,
+      abMul: 2.35,
+      S: 167.0,
+      cd0: 0.0088,
+      k: 0.085,
+      clA: 3.1,
+      clMax: 0.95,
+      aStall: 14 * D2R,
+      maxAoA: 17 * D2R,
+      fcsAoA: 13.5 * D2R,
+      pr: 30 * D2R,
+      rr: 72 * D2R,
+      yr: 18 * D2R,
+      fcsG: 3.5,
+      structG: 4.5,
+      hp: 175,
+      gearH: 2.55,
+      gun: 0,
+      gunName: '기총 미탑재',
+      gunRate: 0,
+      gunDmg: 0,
+      hasIrst: true,           // 잘라 낸 기수 차인 앞 모서리의 적외선 탐지기
+      sr71ThermalSeal: true,   // A-12 계열 티타늄 기체: 저속 JP-7 누출 / 고마하 열팽창 밀봉
+      supercruise: false,
+      maxStt: 1,
+      sttPeriphery: 1.4,
+      twsPenalty: 0.55,
+      ammoNames: { aim120: 'AIM-54 Phoenix' },
+      loadouts: [
+        { aim120: 3, aim120Type: 'aim54', aim7: 0, aim9: 0 },
+        { aim120: 2, aim120Type: 'aim54', aim7: 0, aim9: 0 },
+      ],
+      loadouts2: [{ aim120: 3, aim120Type: 'aim54', aim7: 0, aim9: 0 }],
+      loadouts3: [{ aim120: 3, aim120Type: 'aim54', aim7: 0, aim9: 0 }],
+      loadouts4: [{ aim120: 3, aim120Type: 'aim54', aim7: 0, aim9: 0 }],
+    };
+  }
+
+  // ---- S8 T15 · Rockwell XFV-12A ----
+  // 실기 고증(Wikipedia, Jane's 1979-80): 전장 13.39m · 전폭 8.69m · 날개 27.2m² (+캐나드 약 50%) · 공허 13,800lb · 만재 19,500lb · F401-PW-400 군용 16,489 / AB 28,089lbf
+  // 덕트 손실로 수직 추력이 기체 중량의 약 75%에 그쳐 수직 이륙을 증명하지 못함 → stovlMaxN = 만재 19,500lb의 75%, 전환 중에는 애프터버너 추력으로 대체되지 않음(stovlThrustCap)
+  // [가정] pr/rr/yr 50.5/170/26°/s · fcsG 8.25는 공개 시험 기록이 없어 추중비 1.5·날개+캐나드 날개 하중으로 정한 가정값이다 (PLAN_BATTLEPASS_S5_S8 §5-4 B·C안 평균)
+  // [가정] 시험기에는 레이더가 없었으나 AIM-7 운용을 위해 F-4E와 같은 기계식 레이더를 부여 · Link-16 수신 전용
+  if (!AIRCRAFT.xfv12a) {
+    AIRCRAFT.xfv12a = {
+      key: 'xfv12a',
+      name: 'XFV-12A',
+      desc: '배틀패스 S8 티어 15 전용 · 록웰 추력 증강 날개 VTOL 시험 전투기 · F401 단발 · 경량 상태에서만 수직 착륙',
+      emptyLb: 13800,
+      fuelLb: 4900,            // 2,763L (동체 블래더 2 + 날개 일체형 2) · 만재 - 공허에서 역산
+      wetN: 28089 * LBF,
+      dryN: 16489 * LBF,
+      burnDry: (0.62 * 16489 / 3600) * 0.8,
+      abMul: 3.2,
+      S: 40.8,                 // 주익 27.2m² + 캐나드 (탠덤 날개)
+      cd0: 0.0185,             // 최고속도 M2.0(11km)을 항력으로 맞춘 값 (파형 항력은 F-16 군, pylons.js WAVE_DRAG_FAMILY)
+      k: 0.115,
+      clA: 0.076 * R2D,
+      aStall: 22 * D2R,
+      clMax: 1.42,
+      maxAoA: 26 * D2R,
+      fcsAoA: 24 * D2R,
+      pr: 50.5 * D2R,          // [가정] 시험 기록 아님
+      rr: 170 * D2R,           // [가정] 시험 기록 아님
+      yr: 26 * D2R,            // [가정] 시험 기록 아님
+      fcsG: 8.25,              // [가정] 시험 기록 아님
+      structG: 11.0,
+      hp: 135,
+      gearH: 1.8,
+      gun: 639,
+      gunName: 'M61A1 20mm',
+      gunRate: 100,
+      gunDmg: 8,
+      rwrDeg: 1.8,
+      maxStt: 1,
+      sttPeriphery: 1.5,
+      twsPenalty: 0.55,
+      supercruise: false,
+      dlRxOnly: true,          // Link-16 수신 전용 (F-2A 방식)
+      stovlMaxN: 14600 * LBF,  // 만재 19,500lb × 75%
+      stovlThrustCap: true,
+      hasViff: true,
+      viffMode: 'STOVL_ONLY',
+      viffMaxKt: 200,
+      viffAutoRetractKt: 205,
+      viffAngles: [0, 45, 90],
+      viffRate: 30,            // 날개·카나드 덧문 개폐 (F-35B 40°/s보다 느림)
+      loadouts: [
+        { aim120: 0, aim7: 2, aim7Type: 'aim7', aim9: 2, aim9Type: 'aim9m' },
+        { aim120: 0, aim7: 4, aim7Type: 'aim7', aim9: 0 },
+      ],
+      loadouts2: [{ aim120: 0, aim7: 2, aim7Type: 'aim7', aim9: 2, aim9Type: 'aim9m' }],
+      loadouts3: [{ aim120: 0, aim7: 2, aim7Type: 'aim7', aim9: 2, aim9Type: 'aim9m' }],
+      loadouts4: [{ aim120: 0, aim7: 2, aim7Type: 'aim7', aim9: 2, aim9Type: 'aim9m' }],
+    };
+  }
+
+  const NEW_KEYS = ['xf10f', 'yf12a', 'xfv12a'];
+  // 기동·스로틀 프로파일: 같은 계열 실기 값을 바탕으로 복사 (원본 객체 공유 금지)
+  const PROF_SRC = { xf10f: ['f9f', 'f8e'], yf12a: ['sr71a', 'mig31'], xfv12a: ['f4e', 'f16'] };
+  for (const tbl of [
+    typeof BFM_PROFILE !== 'undefined' ? BFM_PROFILE : null,
+    typeof ENERGY_FIGHT_PROFILE !== 'undefined' ? ENERGY_FIGHT_PROFILE : null,
+    typeof SPEED_AGILITY_PROFILE !== 'undefined' ? SPEED_AGILITY_PROFILE : null,
+    typeof RSS_PROFILE !== 'undefined' ? RSS_PROFILE : null,
+  ]) {
+    if (!tbl) continue;
+    for (const k of NEW_KEYS) {
+      if (tbl[k]) continue;
+      const src = PROF_SRC[k].find((s) => tbl[s]);
+      if (src) tbl[k] = Object.assign({}, tbl[src]);
+    }
+  }
+  if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+    THROTTLE_AIRBRAKE_PROFILE.xf10f = { thrUp: 0.30, thrDn: 0.36, sbIn: 2.00, sbOut: 2.60, desc: '초기형 J40 애프터버너 터보제트(느린 추력 응답)와 동체 측면 스피드브레이크' };
+    THROTTLE_AIRBRAKE_PROFILE.yf12a = { thrUp: 0.34, thrDn: 0.40, sbIn: 2.20, sbOut: 2.80, desc: 'J58 블리드 바이패스 쌍발(완만한 추력 응답)과 고속 안정 우선 감속' };
+    THROTTLE_AIRBRAKE_PROFILE.xfv12a = { thrUp: 0.60, thrDn: 0.64, sbIn: 1.40, sbOut: 2.20, desc: 'F401 단발 터보팬(빠른 추력 응답)과 날개·카나드 덧문 겸용 감속' };
+  }
+  if (typeof AIRCRAFT_CLASS !== 'undefined') {
+    AIRCRAFT_CLASS.xf10f = { cat: 'FIGHTER', sub: '가변익 함재 전투기 시제기' };
+    AIRCRAFT_CLASS.yf12a = { cat: 'INTERCEPTOR', sub: '마하 3 요격기 시제기' };
+    AIRCRAFT_CLASS.xfv12a = { cat: 'FIGHTER', sub: 'VTOL 시험 전투기' };
+  }
+  if (typeof AIRCRAFT_WING_TYPE !== 'undefined') {
+    AIRCRAFT_WING_TYPE.xf10f = 'SWING_WING';
+    AIRCRAFT_WING_TYPE.yf12a = 'DOUBLE_DELTA';
+    AIRCRAFT_WING_TYPE.xfv12a = 'CANARD_DELTA';
+  }
+  if (typeof AIRCRAFT_DATALINK !== 'undefined') {
+    AIRCRAFT_DATALINK.xf10f = 'NONE';    // 1950년대 시제기
+    AIRCRAFT_DATALINK.yf12a = 'NONE';    // 1960년대 시제기 (지상 요격 관제 음성 유도)
+    AIRCRAFT_DATALINK.xfv12a = 'LINK16'; // 수신 전용 (dlRxOnly)
+  }
+  if (typeof AIRCRAFT_RWR !== 'undefined') {
+    AIRCRAFT_RWR.xf10f = { type: 'NONE', model: '미탑재 (NO RWR)', short: 'NO RWR', noRwr: true, evasionTier: 0 };
+    AIRCRAFT_RWR.yf12a = { type: 'WEST_ANALOG', model: 'AN/APR-25 계열 (아날로그 CRT)', short: 'APR-25', noThreatId: true, coarseAzDeg: 18, evasionTier: 1 };
+    AIRCRAFT_RWR.xfv12a = { type: 'WEST_ANALOG', model: 'AN/ALR-45 (아날로그)', short: 'ALR-45', noThreatId: true, coarseAzDeg: 15, evasionTier: 1 };
+  }
+  if (typeof RADAR_PROFILE !== 'undefined') {
+    // AN/ASG-18: 미국 최초의 룩다운 펄스 도플러 사격통제 레이더 (대폭격기 탐지 약 100mi) · 기계식 단일 STT · 1960년대 노치 게이트
+    RADAR_PROFILE.yf12a = { gen: 'MECH', radar: 'Hughes AN/ASG-18 펄스 도플러', detRangeM: 160000, lockRangeM: 120000, fovDeg: 55, lookDownMul: 0.86, stealthDetMul: 0.95, lpi: false, noTws: true, gmti: false, notchGateMs: 38, notchBlockT: 2.5 };
+    // F-4E AN/APQ-120과 같은 기계식 레이더 (가정)
+    RADAR_PROFILE.xfv12a = Object.assign({}, RADAR_PROFILE.f4e || { gen: 'MECH', detRangeM: 58000, lockRangeM: 42000, fovDeg: 52, lookDownMul: 0.72, stealthDetMul: 0.90, lpi: false, noTws: true, notchGateMs: 44, notchBlockT: 2.7 }, { radar: 'AN/APQ-120 (F-4E 동형, 가정)', gmti: false });
+  }
+  if (typeof AIRCRAFT_TOP_MACH !== 'undefined') {
+    AIRCRAFT_TOP_MACH.xf10f = 0.95;   // [공개] 최고 710mph (해수면 약 M0.93)
+    AIRCRAFT_TOP_MACH.yf12a = 3.2;    // [공개] 1965 기록 3,331km/h (M3.1대) · 위키 제원 최대 M3.35
+    AIRCRAFT_TOP_MACH.xfv12a = 2.05;  // [설정] 공식 설계 M2.2~2.4 → 게임은 M2.0을 항력으로 맞추고 거버너는 그 위에 둔다
+  }
+  if (typeof SUBSYS_SPEC !== 'undefined' && Array.isArray(SUBSYS_SPEC.singleEngineAc)) {
+    for (const k of ['xf10f', 'xfv12a']) if (!SUBSYS_SPEC.singleEngineAc.includes(k)) SUBSYS_SPEC.singleEngineAc.push(k);
+  }
+  if (typeof NO_HMD_AIRCRAFT !== 'undefined') {
+    for (const k of NEW_KEYS) NO_HMD_AIRCRAFT.add(k);   // 1950~70년대 시제기: HMD 미탑재
+  }
+  if (typeof CARRIER_CAPABLE_AC !== 'undefined' && Array.isArray(CARRIER_CAPABLE_AC)) {
+    // XF10F: 함재 전투기 시제기 / XFV-12A: 제해함(Sea Control Ship)용 수직이착함 전투기 계획
+    for (const k of ['xf10f', 'xfv12a']) if (!CARRIER_CAPABLE_AC.includes(k)) CARRIER_CAPABLE_AC.push(k);
+  }
+  if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc) && !STORES.internalAc.includes('yf12a')) STORES.internalAc.push('yf12a');
+  // 요격기 역할 판정(초음속 발사 사거리 보정 등): 서버 INTERCEPTOR_AIRCRAFT와 같은 목록
+  if (typeof INTERCEPTOR_AC !== 'undefined' && Array.isArray(INTERCEPTOR_AC) && !INTERCEPTOR_AC.includes('yf12a')) INTERCEPTOR_AC.push('yf12a');
+  if (typeof AC_GUN_MOUNT_OVERRIDE !== 'undefined') {
+    AC_GUN_MOUNT_OVERRIDE.xf10f = { xOff: 0.0, yOff: -0.42 };   // 기수 하부 4문
+    AC_GUN_MOUNT_OVERRIDE.xfv12a = { xOff: 0.0, yOff: -0.52 };  // 동체 하부 M61
+  }
+  if (typeof AC_GUN_MUZZLES !== 'undefined') {
+    AC_GUN_MUZZLES.xf10f = { convergenceM: 650, barrels: [[-0.46, -0.30, 6.4], [-0.30, -0.48, 6.2], [0.46, -0.30, 6.4], [0.30, -0.48, 6.2]] };
+    AC_GUN_MUZZLES.xfv12a = { convergenceM: 800, barrels: [[0.0, -0.52, 4.6]] };
+  }
+  if (typeof AC_WEAPON_MOUNT_PROFILE !== 'undefined') {
+    const wm = (src, over) => (AC_WEAPON_MOUNT_PROFILE[src] ? Object.assign({}, AC_WEAPON_MOUNT_PROFILE[src], over) : null);
+    const m1 = wm(AC_WEAPON_MOUNT_PROFILE.f9f ? 'f9f' : 'f8e', { halfSpan: 7.72 });
+    const m2 = wm(AC_WEAPON_MOUNT_PROFILE.sr71a ? 'sr71a' : 'mig31', { halfSpan: 8.47 });
+    const m3 = wm(AC_WEAPON_MOUNT_PROFILE.f4e ? 'f4e' : 'f16', { halfSpan: 4.35 });
+    if (m1) AC_WEAPON_MOUNT_PROFILE.xf10f = m1;
+    if (m2) AC_WEAPON_MOUNT_PROFILE.yf12a = m2;
+    if (m3) AC_WEAPON_MOUNT_PROFILE.xfv12a = m3;
+  }
+  if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') {
+    PYLON_AIRFRAME_CAP_OVERRIDES.xf10f = { maxPayloadLb: 4500, maxArh: 0, maxIr: 4, maxAamTotal: 4, maxCruise: 0, maxAshm: 0 };
+    PYLON_AIRFRAME_CAP_OVERRIDES.yf12a = { maxPayloadLb: 6000, maxArh: 3, maxIr: 0, maxAamTotal: 3, maxCruise: 0, maxAshm: 0 };
+    PYLON_AIRFRAME_CAP_OVERRIDES.xfv12a = { maxPayloadLb: 2500, maxArh: 0, maxIr: 2, maxAamTotal: 4, maxCruise: 0, maxAshm: 0 };
+  }
+  if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') {
+    UNIFIED_M3_LOADOUTS.xf10f = [{ aim9: 2, aim9Type: 'aim9b', aim120: 0, aim7: 0, bomb: 'mk83', bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }];
+    UNIFIED_M3_LOADOUTS.yf12a = [{ aim120: 3, aim120Type: 'aim54', aim7: 0, aim9: 0 }];
+    UNIFIED_M3_LOADOUTS.xfv12a = [{ aim120: 0, aim7: 2, aim7Type: 'aim7', aim9: 2, aim9Type: 'aim9m' }];
+  }
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+    TECH_TREE_AIRCRAFT.xf10f = {
+      key: 'xf10f', nation: 'bp', gen: '1', genIdx: -1, col: 0, row: 4, cost: 0, prereq: [],
+      bpSeasonId: 's5_azure_trident', bpTierReq: 15, role: 'S5 T15 · 가변익 함재 시제기',
+    };
+    TECH_TREE_AIRCRAFT.yf12a = {
+      key: 'yf12a', nation: 'bp', gen: '3', genIdx: 0, col: 0, row: 6, cost: 0, prereq: [],
+      bpSeasonId: 's7_deception_intercept', bpTierReq: 15, role: 'S7 T15 · 마하 3 요격 시제기',
+    };
+    TECH_TREE_AIRCRAFT.xfv12a = {
+      key: 'xfv12a', nation: 'bp', gen: '4', genIdx: 1, col: 0, row: 7, cost: 0, prereq: [],
+      bpSeasonId: 's8_rising_halo', bpTierReq: 15, role: 'S8 T15 · VTOL 시험 전투기',
+    };
+  }
+
+  if (typeof AC_FLAVOR !== 'undefined') {
+    if (!AC_FLAVOR.xf10f) AC_FLAVOR.xf10f = [
+      '한국전쟁 이후 항공모함의 짧은 갑판에서 느린 착함과 빠른 요격을 함께 해내기 위해 그러먼이 비행 중 주익 후퇴각을 바꾸도록 설계한 미 해군 최초의 가변후퇴익 함재 전투기 시제기.',
+      '어깨 높이에 단 주익은 이착함 때 13.5도로 펼쳐 양력을 얻고 고속 비행 때 42.5도까지 접어 항력을 줄이며, 날개 뿌리가 동체를 따라 앞뒤로 미끄러지는 이동식 피벗이 무게중심 변화를 보정한다. 수직미익 꼭대기의 탄두형 페어링에 얹은 T자형 수평미익은 그 앞의 작은 삼각 보조 날개가 각도를 움직이는 독특한 방식이었고, 동체 안에는 애프터버너를 단 웨스팅하우스 J40 터보제트 1기가 들어갔다.',
+      '시제기에는 무장이 실리지 않았지만 양산형은 기수 아래 20mm 기관포 4문과 날개·동체 하부 파일런의 폭탄과 로켓을 계획했다. 레이더 없이 조종사의 눈과 광학 조준기에 의지하는 주간 전투기이며, 이 기체는 그 양산 계획을 따라 기관포와 초기형 열추적 미사일, 무유도 로켓과 폭탄으로 무장한다.',
+      '1952년 첫 비행 이후 날개 후퇴 기구는 기대대로 움직였으나, 계획 출력에 못 미친 J40 엔진과 다루기 어려운 꼬리날개 조종 특성이 끝내 발목을 잡아 1953년 계획이 취소되었다. 그러나 비행 중 날개 후퇴각을 바꾼다는 착상은 훗날 F-111과 F-14 톰캣으로 이어지는 가변익 전투기 계보의 출발점이 되었다.',
+      '그러먼 함재기의 고양잇과 이름 전통을 이어받아 「재규어(아메리카표범)」라는 애칭으로 불린다.',
+    ];
+    if (!AC_FLAVOR.yf12a) AC_FLAVOR.yf12a = [
+      '취소된 XF-108 레이피어의 레이더와 장거리 미사일을 이어받아, 정찰기 A-12의 마하 3 기체에 기수 레이돔과 내부 미사일 창을 넣어 만든 미 공군의 고고도 고속 요격기 시제기.',
+      '티타늄 합금 기체와 동체를 감싼 차인, 주익 중간의 J58 엔진 두 기는 SR-71과 같은 계열이지만, 지름 1m에 이르는 레이돔을 넣기 위해 기수 차인을 뒤로 잘라 냈고 그 앞 모서리에 적외선 탐지기를 달았다. 잘린 차인으로 줄어든 방향 안정성은 엔진 나셀 아래와 동체 중앙 하부의 접이식 벤트럴 핀이 보완하며, 뒷좌석에는 화력 통제 장교가 탑승한다.',
+      '휴즈 AN/ASG-18 펄스 도플러 레이더는 미국 최초의 룩다운 사격통제 레이더로 낮게 나는 폭격기까지 먼 거리에서 잡아내며, 동체 하부 내부 무장창 3개에는 원래 AIM-47 팰컨 장거리 미사일이 실렸다. 이 기체는 그 자리에 같은 계열에서 발전한 장거리 능동 레이더 미사일을 넣어 운용하고, 기관포는 탑재하지 않는다.',
+      '시험 발사에서 마하 3이 넘는 속도와 2만 m가 넘는 고도에서 저공의 표적 무인기를 격추해 룩다운·슛다운 능력을 증명했고, 1965년 5월 1일에는 시속 3,331km의 절대 속도 기록과 고도 기록을 세웠다. 양산형 F-12B는 예산 문제로 끝내 취소되었지만, 남은 기체는 NASA의 고속 비행 연구에 쓰이며 초음속 여객기와 고온 구조 연구에 귀중한 자료를 남겼다.',
+      '개발 계획명을 따 「케드록(KEDLOCK, AF-12 요격기 계획명)」이라는 애칭으로 불린다.',
+    ];
+    if (!AC_FLAVOR.xfv12a) AC_FLAVOR.xfv12a = [
+      '미 해군의 소형 항공모함 계획인 제해함에서 수직으로 이착함하며 함대를 지키기 위해 록웰이 추력 증강 날개와 카나드로 설계한 초음속 VTOL 시험 전투기.',
+      '주익과 그 절반 넓이의 대형 카나드가 앞뒤로 나란히 놓인 탠덤 날개 구조이며, 수직 비행 때는 F401 터보팬 엔진의 배기를 날개와 카나드 안의 덕트로 돌려 덧문처럼 열리는 플랩 틈새로 분사하고 주변 공기를 함께 끌어들여 추력을 키우는 방식이다. 개발비를 줄이려고 기수는 A-4 스카이호크, 흡입구는 F-4 팬텀의 부품을 가져다 썼다.',
+      '무장은 동체 하부의 AIM-7 스패로 2발과 컨포멀 마운트의 AIM-9 사이드와인더 2발, 동체 내장 M61 20mm 기관포로 계획되었다. 시험기에는 레이더가 실리지 않았으나 이 기체는 스패로 운용을 위해 F-4E와 같은 기계식 레이더를 갖춘 것으로 가정하며, 데이터링크는 수신만 가능하다.',
+      '덕트 손실로 실제 추력 증강 효과가 실험실 값에 크게 못 미쳐 엔진이 기체 무게의 약 75%만 들어 올릴 수 있었고, 계류 호버링 시험에서도 끝내 수직 이륙에 성공하지 못한 채 1981년 계획이 종료되었다. 이 기체에서도 연료와 무장을 거의 비운 상태에서만 수직 착륙과 호버링이 가능하며, 기동 성능은 공개된 시험 기록이 없어 추중비와 날개 하중을 바탕으로 가정한 값이다.',
+      '추력을 키우는 날개 구조에서 따온 「오그멘터 윙(추력 증강 날개)」이라는 애칭으로 불린다.',
+    ];
+  }
+})();
+
+// Wave 2~4 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)
 bpRegisterReadySeasons();

@@ -1917,6 +1917,91 @@
   });
   // S4 T30 ADF-01 Helios: ADF-01 FALKEN과 동일 기체(동일 제원·동일 기골) — 모델 공유
   MODELS.adf01helios = JSON.parse(JSON.stringify(MODELS.adf01));   // 별칭 금지: 같은 형상의 별개 객체
+
+  // S5 T15 XF10F Jaguar (전장 17.0m · 전폭 15.44m 전개 / 11.18m 후퇴 · 어깨형 가변후퇴익 13.5°~42.5° · 측면 흡입구 · T자 꼬리 + 탄두형 페어링 삼각 보조익 · J40 단발)
+  MODELS.xf10f = buildRealisticAirframe({
+    noseZ: 8.5, tailZ: -8.5, bodyW: 1.02, topH: 0.86, botH: 0.74, radomeIdx: 0, radomeCol: [40, 46, 56],
+    canopy: 'bubble', canopyZF: 5.6, canopyZR: 2.6, canopyW: 0.50, canopyH: 0.66, canopyTint: [150, 190, 222],
+    intake: 'sideRound', intakeX: 0.92, intakeW: 0.42, intakeZF: 3.9, intakeZR: -0.8,
+    // 고정 날개 뿌리(피벗 페어링) — 외익은 rig.swingWing이 후퇴각에 맞춰 그린다
+    wing: { rx: 0.96, ry: 0.56, span: 1.45, ty: 0.56, rLE: 1.6, tLE: 1.0, tTE: -2.1, rTE: -2.6, thick: 0.22, accent: false },
+    // T자형 수평미익 (수직미익 꼭대기)
+    hstab: { rx: 0.10, ry: 3.70, span: 2.95, ty: 3.66, rLE: -6.7, tLE: -7.8, tTE: -8.6, rTE: -8.5 },
+    tailType: 'single', tailH: 2.95, tailZF: -3.4, tailZR: -8.4, tailTipZF: -6.8, tailTipZR: -8.7,
+    extraParts: [
+      // 수직미익 꼭대기 탄두형 페어링 + 수평미익 각도를 움직이는 작은 삼각 보조익
+      [[[-0.16, 3.78, -5.4], [0.16, 3.78, -5.4], [0.20, 3.70, -8.7], [-0.20, 3.70, -8.7]], 0.90, 'body'],
+      [[[-0.16, 3.62, -5.4], [-0.20, 3.62, -8.7], [0.20, 3.62, -8.7], [0.16, 3.62, -5.4]], 0.62, 'bodyDark'],
+      ..._sym([[[[0.14, 3.70, -5.5], [0.95, 3.70, -6.3], [0.95, 3.70, -6.55], [0.14, 3.70, -6.5]], 0.92, 'accent']]),
+      // 기수 하부 20mm 4문 포구 페어링
+      ..._sym([[[[0.30, -0.30, 6.5], [0.52, -0.24, 6.2], [0.50, -0.52, 5.4], [0.28, -0.56, 5.6]], 0.70, 'bodyDark']]),
+    ],
+    flames: [0], flameY: 0.04, nozzleR: 0.50, accent: [232, 120, 40],
+    rig: {
+      swingWing: { pivot: [1.02, 0.56, -0.7], minDeg: 13.5, maxDeg: 42.5, defaultDeg: 13.5, spanLen: 6.70, rootLead: 1.45, rootTrail: 2.15, chordTip: 1.55, tipDy: -0.04, thick: 0.18, accentTip: true },
+    },
+  });
+
+  // S7 T15 YF-12A (전장 30.97m · 전폭 16.95m · SR-71과 별개 형상: 기수 차인을 뒤로 잘라 낸 대형 레이돔 + 차인 앞 모서리 IR 탐지기 + 나셀 하부·동체 중앙 접이식 벤트럴 핀)
+  MODELS.yf12a = buildRealisticAirframe({
+    noseZ: 15.2, tailZ: -9.8, bodyW: 1.08, topH: 0.64, botH: 0.48, radomeIdx: 1, radomeCol: [52, 56, 62],
+    canopy: 'tandem', canopyZF: 9.8, canopyZR: 6.0, canopyW: 0.62, canopyH: 0.46, canopyTint: [46, 62, 78],
+    intake: 'none',
+    wing: { rx: 1.08, ry: -0.05, span: 8.47, ty: -0.10, rLE: 3.4, tLE: -5.2, tTE: -9.4, rTE: -9.6, thick: 0.14 },
+    hstab: null,
+    tailType: 'twin', tailX: 4.15, tailH: 2.75, tailCant: -14 * D2R, tailZF: -4.3, tailZR: -9.4, tailTipZF: -6.9, tailTipZR: -9.5,
+    // 엔진 나셀 하부 접이식 벤트럴 핀 (좌우)
+    ventral: { x: 4.05, zF: -6.4, zR: -9.2, h: 0.95, cant: 0.06 },
+    extraParts: [
+      ..._sym([
+        // 잘라 낸 전방 차인 (SR-71보다 짧게, 조종석 앞에서 시작)
+        [[[1.02, 0.00, 10.2], [1.40, -0.04, 7.6], [1.72, -0.06, 3.4], [1.08, -0.05, 3.4]], 0.78, 'body'],
+        // 차인 앞 모서리 적외선 탐지기 창
+        [[[1.00, 0.02, 10.25], [1.16, 0.02, 9.6], [1.16, -0.06, 9.6], [1.00, -0.06, 10.25]], 0.40, 'canopy'],
+        // 주익 중간 J58 나셀 + 전방 쇼크콘
+        [[[3.55, 0.56, 0.6], [4.75, 0.56, 0.6], [4.75, 0.56, -9.6], [3.55, 0.56, -9.6]], 0.72, 'bodyDark'],
+        [[[3.55, -0.56, -9.6], [4.75, -0.56, -9.6], [4.75, -0.56, 0.6], [3.55, -0.56, 0.6]], 0.48, 'bodyDark'],
+        [[[4.15, 0.00, 2.2], [3.62, 0.48, 0.6], [4.68, 0.48, 0.6]], 0.85, 'accent'],
+        // 동체 하부 내부 무장창 도어 라인
+        [[[0.30, -0.47, 5.4], [0.92, -0.46, 5.4], [0.92, -0.46, 0.2], [0.30, -0.47, 0.2]], 0.52, 'bodyDark'],
+      ]),
+      // 동체 중앙 하부 대형 접이식 벤트럴 핀
+      [[[0.0, -0.46, -5.2], [0.0, -1.55, -7.4], [0.0, -1.55, -8.6], [0.0, -0.46, -9.0]], 0.60, 'bodyDark'],
+      // 지름 1m 기수 레이돔 (차인 없는 원뿔)
+      [[[-0.52, 0.30, 12.6], [0.52, 0.30, 12.6], [0.0, 0.02, 15.2]], 0.88, 'radome'],
+      [[[-0.52, -0.30, 12.6], [0.0, 0.02, 15.2], [0.52, -0.30, 12.6]], 0.66, 'radome'],
+    ],
+    flames: [[-4.15, 0.0, -9.7], [4.15, 0.0, -9.7]], nozzleR: 0.62, accent: [96, 168, 220],
+  });
+
+  // S8 T15 XFV-12A (전장 13.39m · 전폭 8.69m · 대형 카나드 + 후방 주익 탠덤 구조 · F-4 흡입구 · A-4 기수 · 주익 중간 쌍수직미익 · 날개·카나드 추력 증강 이젝터 덧문)
+  MODELS.xfv12a = buildRealisticAirframe({
+    noseZ: 7.0, tailZ: -6.4, bodyW: 0.98, topH: 0.72, botH: 0.62,
+    canopy: 'bubble', canopyZF: 4.6, canopyZR: 2.0, canopyW: 0.50, canopyH: 0.70, canopyTint: [190, 170, 96],
+    intake: 'sideBox', intakeX: 0.92, intakeW: 0.52, intakeH: 0.52, intakeZF: 2.4, intakeZR: -3.6,
+    canard: { rx: 0.96, span: 3.05, zF: 3.4, tipZF: 1.6, tipZR: 0.7, zR: 1.2, y: 0.30, dih: 0.04, accent: true },
+    wing: { rx: 1.00, ry: 0.10, span: 4.35, ty: 0.04, rLE: -0.6, tLE: -3.9, tTE: -5.3, rTE: -5.9, thick: 0.16 },
+    hstab: null,
+    tailType: 'twin', tailX: 2.45, tailCant: 0.10, tailH: 2.05, tailBaseY: 0.10, tailZF: -2.8, tailZR: -5.4, tailTipZF: -4.8, tailTipZR: -5.9,
+    extraParts: _sym([
+      // 주익 상면 이젝터 덧문 라인 (후연 앞)
+      [[[1.20, 0.13, -4.3], [3.70, 0.08, -4.9], [3.70, 0.08, -5.15], [1.20, 0.13, -4.6]], 0.50, 'bodyDark'],
+      // 카나드 상면 이젝터 덧문 라인
+      [[[1.00, 0.33, 1.6], [2.60, 0.34, 0.95], [2.60, 0.34, 0.80], [1.00, 0.33, 1.35]], 0.50, 'bodyDark'],
+      // 동체 하부 컨포멀 미사일 마운트
+      [[[0.70, -0.58, 1.4], [0.92, -0.50, 1.4], [0.92, -0.50, -3.0], [0.70, -0.58, -3.0]], 0.62, 'bodyDark'],
+    ]),
+    noNozzle: true, flames: [0], nozzleR: 0.50,
+    rig: {
+      vtol: {
+        type: 'augmentor',
+        wing: { xIn: 1.20, xOut: 3.70, y: 0.08, z: -5.2, chord: 0.62 },
+        canard: { xIn: 1.00, xOut: 2.60, y: 0.32, z: 0.75, chord: 0.42 },
+        nozzle: { x: 0, y: 0.0, z: -6.4, r: 0.50 },
+        maxDeg: 90,
+      },
+    },
+  });
   // ===== 1~2세대 클래식 제트기 14종 전용 3D 모델 (기종별 실루엣·흡입구·주익·미익 완전 분리) =====
   // 1) F-86F Sabre (USA / ROK / JASDF 연장주익): 기수 원형 흡입구 + 35° 후퇴익 + 버블 캐노피 + 전가동 수평미익
   const _mkSabreModel = (spanExt, accentCol, wingBand) => buildRealisticAirframe({

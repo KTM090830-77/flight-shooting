@@ -150,16 +150,16 @@ const AIRCRAFT_GEN_MAP = {
   f86f: 0.5, f84f: 0.5, f9f: 0.5, fj4b: 0.5,
   mig17f: 0.5, mig19s: 0.5, f86f_rok: 0.5,
   hunter_f6: 0.5, mystere4: 0.5, sea_hawk: 0.5, j29f: 0.5,
-  j5: 0.5, j6: 0.5, f86f_jp: 0.5,
+  j5: 0.5, j6: 0.5, f86f_jp: 0.5, xf10f: 0.5,
   // 3.0G (3 PT)
-  f4e: 3.0, f4ej_kai: 3.0, f1_jp: 3.0, mig21: 3.0, mirage3: 3.0, j7e: 3.0, kf5e: 3.0, f8e: 3.0,
+  f4e: 3.0, f4ej_kai: 3.0, f1_jp: 3.0, mig21: 3.0, mirage3: 3.0, j7e: 3.0, kf5e: 3.0, f8e: 3.0, yf12a: 3.0,
   a4m: 3.0, a7d: 3.0, harrier_gr3: 3.0,
   su17m4: 3.0, yak38m: 3.0, jaguar: 3.0, q5e: 3.0, j35j: 3.0,
   // 4.0G (4 PT)
   f16: 4.0, f15: 4.0, f15j: 4.0, f14d: 4.0, f18c: 4.0, a6e: 4.0, a10: 4.0, ac130: 4.0, b1b: 4.0, f117a: 4.0, f16xl: 4.0,
   su24: 4.0, su24mp: 4.0, su27: 4.0, su33: 4.0, tu22: 4.0, h6k: 4.0, mig29smt: 4.0, mig31: 4.0,
   su25sm3: 4.0, m2000: 4.0, tornado_ids: 4.0, harrier_na: 4.0, super_etendard: 4.0, ja37: 4.0,
-  fa50: 4.0, j10c: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0, ya9a: 4.0,
+  fa50: 4.0, j10c: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0, ya9a: 4.0, xfv12a: 4.0,
   // 4.5G (4.5 PT)
   f16v: 4.5, f15e: 4.5, f15ex: 4.5, f15smtd: 4.5, f15jsi: 4.5, f18: 4.5, f2a: 4.5, ea18g: 4.5, x2_jp: 4.5,
   su34: 4.5, su35: 4.5, su30sm2: 4.5, su47: 4.5, mig29kr: 4.5, mig31k: 4.5, tu160m2: 4.5,
@@ -188,11 +188,11 @@ const AIRCRAFT_ROLE_MAP = {
   ef2000: 'FIGHTER', j20: 'FIGHTER', kf21: 'FIGHTER', kf5e: 'FIGHTER', mig21: 'FIGHTER',
   mirage3: 'FIGHTER', j7e: 'FIGHTER', yak141: 'FIGHTER', f47: 'FIGHTER', j50: 'FIGHTER',
   x2_jp: 'FIGHTER', f3_jp: 'FIGHTER', j35j: 'FIGHTER',
-  f9f: 'FIGHTER', yf23a: 'FIGHTER',
+  f9f: 'FIGHTER', yf23a: 'FIGHTER', xf10f: 'FIGHTER', xfv12a: 'FIGHTER',
   f86f: 'FIGHTER', f86f_rok: 'FIGHTER', f86f_jp: 'FIGHTER', mig17f: 'FIGHTER', mig19s: 'FIGHTER',
   hunter_f6: 'FIGHTER', mystere4: 'FIGHTER', sea_hawk: 'FIGHTER', j29f: 'FIGHTER', j5: 'FIGHTER', j6: 'FIGHTER',
   // INTERCEPTOR (요격기)
-  mig31: 'INTERCEPTOR', mig31k: 'INTERCEPTOR', pakdp: 'INTERCEPTOR', f14d: 'INTERCEPTOR', f15jsi: 'INTERCEPTOR',
+  mig31: 'INTERCEPTOR', mig31k: 'INTERCEPTOR', pakdp: 'INTERCEPTOR', f14d: 'INTERCEPTOR', f15jsi: 'INTERCEPTOR', yf12a: 'INTERCEPTOR',
   // SEAD_EW (전자전기)
   ea18g: 'SEAD_EW', tornado_ecr: 'SEAD_EW', su24mp: 'SEAD_EW', j16d: 'SEAD_EW', j15dt: 'SEAD_EW',
   // PENETRATOR (침투공격기)
@@ -227,7 +227,7 @@ function resolveAircraftRole(acKey) {
 
 const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr', 'tornado_gr4a']);
 const RECON_AIRCRAFT = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
-const INTERCEPTOR_AIRCRAFT = new Set(['mig31', 'mig31k', 'f14d', 'f15jsi', 'pakdp']);
+const INTERCEPTOR_AIRCRAFT = new Set(['mig31', 'mig31k', 'f14d', 'f15jsi', 'pakdp', 'yf12a']);
 const HELI_AIRCRAFT = new Set(['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20']);
 const STEALTH_MULTIROLE_AIRCRAFT = new Set([
   'f35a', 'f35b', 'f35c', 'f35a_eur', 'f35b_eur', 'f35a_jp', 'f35b_jp', 'f35a_rok', 'f35c_nuke',

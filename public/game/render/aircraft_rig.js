@@ -327,6 +327,38 @@
       return true;
     }
 
+    if (vtol.type === 'augmentor') {
+      // XFV-12A 추력 증강 날개: 노즐 전환 각도만큼 주익·카나드 후연 이젝터 덧문이 아래로 열리고, 덧문 틈새로 증강 배기(주변 공기 혼합 저온류)가 분사된다.
+      // 전환이 진행될수록 엔진 배기가 덕트로 돌아가 후방 주노즐 화염은 줄어든다 (전환 중 애프터버너 화염 없음)
+      const thrN = _clamp(thr, 0.3, 1.0);
+      const dA = openFrac * 70 * DEG;
+      const jetDir = _norm([0, -1, -0.28 * (1 - openFrac) - 0.08]);
+      for (const sl of [vtol.wing, vtol.canard]) {
+        if (!sl) continue;
+        const ch = sl.chord || 0.6;
+        const dy = ch * Math.sin(dA), dz = ch * Math.cos(dA);
+        for (const sgn of [-1, 1]) {
+          const x0 = sgn * sl.xIn, x1 = sgn * sl.xOut;
+          parts.push([[[x0, sl.y, sl.z], [x1, sl.y, sl.z], [x1, sl.y - dy, sl.z - dz], [x0, sl.y - dy, sl.z - dz]], 0.70, 'bodyDark']);
+          if (openFrac > 0.15 && (thr > 0.25 || viffDeg > 12)) {
+            for (let i = 0; i < 3; i++) {
+              const fx = x0 + (x1 - x0) * (i + 0.5) / 3;
+              plumes.push({ origin: [fx, sl.y - dy * 0.6, sl.z - dz * 0.4], dir: jetDir, r: 0.20, len: (1.8 + 2.2 * openFrac) * (0.7 + 0.35 * thrN), kind: 'jetCold' });
+            }
+          }
+        }
+      }
+      const nz = vtol.nozzle;
+      const rearFrac = 1 - openFrac;
+      pushOrientedNozzle(parts, [nz.x, nz.y, nz.z + 0.5], [0, 0, -1], nz.r, 0.90, 'round', isHot && rearFrac > 0.5);
+      const ex = [nz.x, nz.y, nz.z - 0.4];
+      if (rearFrac > 0.3) {
+        if (a.ab) plumes.push({ origin: ex, dir: [0, 0, -1], r: nz.r * 0.94, len: 6.2 * rearFrac, kind: 'ab' });
+        else if (thr > 0.35) plumes.push({ origin: ex, dir: [0, 0, -1], r: nz.r * 0.82, len: (3.0 + 2.0 * thr) * rearFrac, kind: 'jetHot' });
+      }
+      return true;
+    }
+
     return false;
   }
 

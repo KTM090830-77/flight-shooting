@@ -595,7 +595,9 @@
 
   function renderTreeGraph(nationId, currentHangarKey) {
     if (nationId === 'bp') {
-      const bpNodes = Object.values(TECH_TREE_AIRCRAFT).filter((n) => n && (n.nation === 'bp' || !!n.bpTierReq));
+      // 등록 대기 중인 시즌(전용 기체 미완성)의 기체는 시즌이 등록될 때까지 표시하지 않는다
+      const bpNodes = Object.values(TECH_TREE_AIRCRAFT).filter((n) => n && (n.nation === 'bp' || !!n.bpTierReq)
+        && (!n.bpSeasonId || typeof BP_SEASONS === 'undefined' || !!BP_SEASONS[n.bpSeasonId]));
       const tgt = TECH_TREE_STATE.bossKpTarget || 'usa';
       const _regNatIds = (typeof REGULAR_NATIONS !== 'undefined' && Array.isArray(REGULAR_NATIONS)) ? REGULAR_NATIONS : ['usa', 'rus', 'rok', 'eur', 'chn', 'jpn'];
       const natBtns = _regNatIds.map((nid) => {

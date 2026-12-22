@@ -3259,7 +3259,9 @@ function stepPlayer(W, p, inp, dt) {
   if (p.ac.hasViff && p.viffAngle > 0.5 && p.fuel > 0 && p.ac.stovlMaxN && engMul > 0.001) {
     const stovlT = p.ac.stovlMaxN * (0.08 + 0.92 * t) * altFactor * engMul;
     const blend = clamp(p.viffAngle / 45, 0, 1);
-    T = T * (1 - blend) + Math.max(T, stovlT) * blend;
+    // stovlThrustCap(XFV-12A 추력 증강 날개): 배기 전체가 날개·카나드 덕트로 돌아가므로 노즐 전환 중 추력은 stovlMaxN이 상한 (애프터버너 추력으로 대체되지 않음)
+    const vtolT = p.ac.stovlThrustCap ? stovlT : Math.max(T, stovlT);
+    T = T * (1 - blend) + vtolT * blend;
   }
   // 역추진(Thrust Reverser): 스로틀을 0% 이하(-20%까지)로 내리면 공중/지상 모두에서 역추력 제동 발생 (에어브레이크 감속과 완전 중첩)
   if (hasRevCap && p.thr < -0.005 && p.fuel > 0 && engMul > 0.001) {

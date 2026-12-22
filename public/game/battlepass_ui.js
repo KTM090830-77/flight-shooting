@@ -255,7 +255,9 @@
           <div class="bp-tier-grid">${tierHtml}</div>
         </div>`;
     } else if (BP_UI.tab === 'cosmetics') {
-      const skinCards = Object.values(BP_SKINS).map((s) => {
+      // 전용 기체가 준비되지 않아 등록 대기 중인 시즌의 보상은 목록에서 숨긴다
+      const inRegSeason = (o) => !o.seasonId || typeof BP_SEASONS === 'undefined' || !!BP_SEASONS[o.seasonId];
+      const skinCards = Object.values(BP_SKINS).filter(inRegSeason).map((s) => {
         const unlocked = bpIsSkinUnlocked(s.id);
         const equipped = eq.skinId === s.id;
         return `
@@ -269,7 +271,7 @@
           </div>`;
       }).join('');
 
-      const flameCards = Object.values(BP_FLAMES).map((f) => {
+      const flameCards = Object.values(BP_FLAMES).filter(inRegSeason).map((f) => {
         const unlocked = bpIsFlameUnlocked(f.id);
         const equipped = eq.flameId === f.id;
         return `
@@ -282,7 +284,7 @@
           </div>`;
       }).join('');
 
-      const titleCards = Object.values(BP_TITLES).map((t) => {
+      const titleCards = Object.values(BP_TITLES).filter(inRegSeason).map((t) => {
         const unlocked = bpIsTitleUnlocked(t.id);
         const equipped = eq.titleId === t.id;
         return `

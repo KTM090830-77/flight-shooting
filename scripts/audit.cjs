@@ -232,7 +232,7 @@ try {
     tryRun('Implementation-spec invariants (raw aircraft / model / sensor data)', () => {
       const specErr = (m) => dataErrs.push('[SPEC] ' + m);
       // ramRecovery(램 압축 추력 회복)는 공개 최고 속도보다 느린 기체에만 허용한다 (IMPLEMENTATION_SPEC 4.4). 새 기체는 공개 수치 출처와 함께 여기에 추가.
-      const AIRCRAFT_RAM_RECOVERY_ALLOWED = ['sr71a', 'f4e', 'f4ej_kai'];
+      const AIRCRAFT_RAM_RECOVERY_ALLOWED = ['sr71a', 'f4e', 'f4ej_kai', 'yf12a'];
       const ratchet = (label, current, allow) => {
         const al = new Set(allow), cu = new Set(current);
         const added = current.filter((k) => !al.has(k));
@@ -1033,6 +1033,98 @@ try {
       }
     });
 
+    // 4b-13) Wave 3·4 T15 현실 시험기: XF10F Jaguar (S5) / YF-12A (S7) / XFV-12A (S8) — 고증 필드·센서·파일런·모델·도감·최고속도·VTOL
+    tryRun('Wave3/4 T15 prototypes (XF10F / YF-12A / XFV-12A)', () => {
+      const xf = AIRCRAFT.xf10f, yf = AIRCRAFT.yf12a, xv = AIRCRAFT.xfv12a;
+      if (!xf || !yf || !xv) throw new Error('xf10f / yf12a / xfv12a missing');
+      // XF10F: 계획 엔진 XJ40-WE-8 7,400/10,900lbf 단발 · 공허 20,425lb · S 43.4 · 가변익 13.5~42.5 · 1세대 클래식 · 레이더·DL·RWR 없음 · 함재기
+      if (Math.abs(xf.dryN - 7400 * LBF) > 1 || Math.abs(xf.wetN - 10900 * LBF) > 1 || xf.emptyLb !== 20425 || Math.abs(xf.S - 43.4) > 0.01) throw new Error('XF10F spec mismatch');
+      if (!xf.swing || xf.swing.min !== 13.5 || xf.swing.max !== 42.5 || AIRCRAFT_WING_TYPE.xf10f !== 'SWING_WING') throw new Error('XF10F swing wing mismatch');
+      const swr = MODELS.xf10f && MODELS.xf10f.rig && MODELS.xf10f.rig.swingWing;
+      if (!swr || swr.minDeg !== 13.5 || swr.maxDeg !== 42.5) throw new Error('XF10F model swing rig mismatch');
+      if (!(buildArticulatedAircraftRig({ sweep: 30 }, MODELS.xf10f, 100).parts.length > 0)) throw new Error('XF10F swing wing rig draws nothing');
+      if (!xf.isClassicJet || !xf.noRadar || xf.supercruise || getAircraftDatalink(xf).id !== 'NONE' || !AIRCRAFT_RWR.xf10f.noRwr) throw new Error('XF10F era flags wrong');
+      if (!isSingleEngineAc('xf10f') || !isCarrierCapableAc('xf10f') || AC_GUN_MUZZLES.xf10f.barrels.length !== 4) throw new Error('XF10F engine / carrier / 4-gun layout wrong');
+      // YF-12A: J58 x2 41,000/63,000lbf · 공허 60,730lb · S 167 · M3.2 · AN/ASG-18 기계식 단일 STT · 기총 없음 · 요격기 · SR-71A 항력군 · 별도 모델
+      if (Math.abs(yf.dryN - 41000 * LBF) > 1 || Math.abs(yf.wetN - 63000 * LBF) > 1 || yf.emptyLb !== 60730 || Math.abs(yf.S - 167) > 0.01) throw new Error('YF-12A spec mismatch');
+      if (yf.gun !== 0 || yf.noRadar || RADAR_PROFILE.yf12a.gen !== 'MECH' || (yf.maxStt || 1) !== 1 || AIRCRAFT_TOP_MACH.yf12a !== 3.2) throw new Error('YF-12A sensor / gun / top Mach wrong');
+      if (AIRCRAFT_CLASS.yf12a.cat !== 'INTERCEPTOR' || !isInterceptorAc('yf12a') || getAircraftDatalink(yf).id !== 'NONE' || getEngineCountAc(yf) !== 2) throw new Error('YF-12A role / datalink / engine count wrong');
+      if (getWaveDragProfile(yf).peak !== getWaveDragProfile(AIRCRAFT.sr71a).peak) throw new Error('YF-12A must use the SR-71A wave drag group');
+      if (MODELS.yf12a === MODELS.sr71a || !MODELS.yf12a.buildSpec) throw new Error('YF-12A must have its own model');
+      // XFV-12A: F401 16,489/28,089lbf · 공허 13,800lb · S 40.8 · 50.5/170/26 · fcsG 8.25 · TVC·슈퍼크루즈 없음 · Link-16 수신 전용 · F-4E 레이더 · 증강익 VTOL 리그
+      if (Math.abs(xv.dryN - 16489 * LBF) > 1 || Math.abs(xv.wetN - 28089 * LBF) > 1 || xv.emptyLb !== 13800 || Math.abs(xv.S - 40.8) > 0.01) throw new Error('XFV-12A spec mismatch');
+      if (Math.abs(xv.pr - 50.5 * D2R) > 1e-6 || Math.abs(xv.rr - 170 * D2R) > 1e-6 || Math.abs(xv.yr - 26 * D2R) > 1e-6 || xv.fcsG !== 8.25) throw new Error('XFV-12A agility must be 50.5/170/26 with fcsG 8.25');
+      if (xv.tvc || xv.supercruise || !xv.hasViff || xv.viffMode !== 'STOVL_ONLY') throw new Error('XFV-12A TVC / supercruise / STOVL flags wrong');
+      const dlv = getAircraftDatalink(xv);
+      if (dlv.id !== 'LINK16' || !dlv.rxOnly || canTransmitDatalink(xv)) throw new Error('XFV-12A must be Link-16 receive-only');
+      if (RADAR_PROFILE.xfv12a.gen !== 'MECH' || RADAR_PROFILE.xfv12a.detRangeM !== RADAR_PROFILE.f4e.detRangeM || (xv.maxStt || 1) !== 1) throw new Error('XFV-12A radar must be the F-4E mechanical single-STT radar');
+      if (!isSingleEngineAc('xfv12a') || !isCarrierCapableAc('xfv12a') || !(MODELS.xfv12a.rig && MODELS.xfv12a.rig.vtol && MODELS.xfv12a.rig.vtol.type === 'augmentor')) throw new Error('XFV-12A engine / carrier / VTOL rig wrong');
+      const r90 = buildArticulatedAircraftRig({ viffAngle: 90, thr: 1, ab: false }, MODELS.xfv12a, 100);
+      const r0 = buildArticulatedAircraftRig({ viffAngle: 0, thr: 1, ab: true }, MODELS.xfv12a, 100);
+      if (!r90.skipDefaultFlames || !r90.plumes.length || r90.plumes.some((p) => p.kind !== 'jetCold') || !r0.plumes.some((p) => p.kind === 'ab')) throw new Error('XFV-12A augmentor rig plumes wrong (90 deg: ejector cold jets only / 0 deg + AB: rear AB plume)');
+      // 수직 추력(stovlMaxN, 전환 중 AB로 대체 안 됨): 만재 중량에서는 호버링 불가, 연료·무장을 거의 비우면 가능
+      const lbm = 0.45359237;
+      if (!xv.stovlThrustCap || !(xv.stovlMaxN < (xv.emptyLb + xv.fuelLb) * lbm * G0)) throw new Error('XFV-12A must not hover at normal weight');
+      if (!(xv.stovlMaxN > (xv.emptyLb + 0.03 * xv.fuelLb + 200) * lbm * G0)) throw new Error('XFV-12A must be able to hover near empty fuel');
+      const hovTw = (frac, clear) => {
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfv12a', mission: 1, air: true, god: true });
+        const P = w.player;
+        P.pos[1] = terrainH(P.pos[0], P.pos[2]) + 300; P.onGround = false; P.vel = [0, 0, 20]; P.fuel *= frac;
+        if (clear) { P.st.aim7 = 0; P.st.aim9 = 0; P.st.gun = 0; }
+        let tw = 0;
+        for (let i = 0; i < 90; i++) {
+          P.viffIdx = 2; P.viffTarget = 90; P.viffAngle = 90; P.abToggle = true;
+          stepPlayer(w, P, { pitch: 0, roll: 0, yaw: 0, thr: 1, brake: false, gun: false }, 1 / 60);
+          tw = Math.max(tw, P.viffTwRatio || 0);
+        }
+        return { tw: tw, alt: Math.pow(dens(P.pos[1]) / 1.225, 0.7) };
+      };
+      const hFull = hovTw(1, false), hEmpty = hovTw(0.03, true);
+      if (!(hFull.tw < 0.8)) throw new Error('XFV-12A vertical T/W at full fuel must stay near 0.75 (AB must not substitute): ' + hFull.tw.toFixed(3));
+      if (!(hEmpty.tw / hEmpty.alt > 1.0)) throw new Error('XFV-12A sea-level vertical T/W near empty must exceed 1: ' + (hEmpty.tw / hEmpty.alt).toFixed(3));
+      // 공통: HMD 없음 · 도감 5문단 · 기총 포구/설명 · 전용 파일런 · T15 노드 · RCS·최고 마하 표 · 시즌 진행 없이는 잠금 · 비행 스모크
+      const seasonOf = { xf10f: 's5_azure_trident', yf12a: 's7_deception_intercept', xfv12a: 's8_rising_halo' };
+      for (const k of ['xf10f', 'yf12a', 'xfv12a']) {
+        const ac = AIRCRAFT[k];
+        if (!MODELS[k] || !MODELS[k].parts || !MODELS[k].parts.length) throw new Error(k + ' model missing');
+        if (hasHmdAc(ac) || hasHmdAc(k)) throw new Error(k + ' must have no HMD');
+        const fl = AC_FLAVOR[k];
+        if (!Array.isArray(fl) || fl.length !== 5 || !fl[0].endsWith('.') || fl[4].indexOf('애칭') < 0) throw new Error('AC_FLAVOR.' + k + ' must have 5 paragraphs with the nickname paragraph last');
+        if (ac.gun > 0 && (!AC_GUN_MUZZLES[k] || !AC_GUN_MUZZLES[k].barrels.length || !WPN_FLAVOR[ac.gunName])) throw new Error(k + ' gun muzzle / WPN_FLAVOR missing');
+        const sch = getPylonSchema(ac, 1);
+        if (!sch || !Array.isArray(sch.stations) || !sch.stations.length) throw new Error(k + ' pylon schema empty');
+        const tn = TECH_TREE_AIRCRAFT[k];
+        if (!tn || tn.bpTierReq !== 15 || tn.bpSeasonId !== seasonOf[k] || tn.nation !== 'bp') throw new Error(k + ' tech tree T15 node wrong');
+        if (!(k in AIRCRAFT_RCS_M2) || !(k in AIRCRAFT_TOP_MACH)) throw new Error(k + ' missing RCS / top Mach entry');
+        if (bpIsAircraftUnlocked(k)) throw new Error(k + ' must be locked without season progress');
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true });
+        for (let i = 0; i < 240; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+        const P = w.player;
+        if (!P.alive || !Number.isFinite(P.pos[0]) || !Number.isFinite(V.len(P.vel))) throw new Error(k + ' flight smoke failed');
+        drawWorld(rctx, w); drawHud(rctx, w);
+      }
+      // 기본 무장: XF10F AIM-9B 4 + 20mm 600 / YF-12A 내부창 AIM-54 3, 기총 없음 / XFV-12A AIM-7 2 + AIM-9M 2 + M61 639
+      const st = (k) => newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true }).player.st;
+      const s1 = st('xf10f'), s2 = st('yf12a'), s3 = st('xfv12a');
+      if (s1.aim9 !== 4 || s1.gun !== 600) throw new Error('XF10F default stores wrong: ' + JSON.stringify(s1));
+      if (s2.aim120 !== 3 || s2.gun !== 0) throw new Error('YF-12A default stores wrong: ' + JSON.stringify(s2));
+      if (s3.aim7 !== 2 || s3.aim9 !== 2 || s3.gun !== 639) throw new Error('XFV-12A default stores wrong: ' + JSON.stringify(s3));
+      // 고도 유지 최고속도 (연료 50% 고정): YF-12A 22km 측정 M3.17 ±0.15 / XFV-12A 11km 측정 M1.97 ±0.15 (항력으로 맞춤, 하드 리미터 없음)
+      const topAt = (k, km, m0, secs) => {
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true, god: true });
+        const p = w.player; const alt = km * 1000; const f0 = p.fuel * 0.5;
+        p.pos[1] = alt; p.onGround = false; p.vel = [0, 0, m0 * soundSpd(alt)]; p.abToggle = true; p.thr = 1;
+        for (let i = 0; i < 60 * secs; i++) {
+          p.fuel = f0; p.abToggle = true;
+          stepPlayer(w, p, { pitch: clamp((alt - p.pos[1]) * 0.0015 - p.vel[1] * 0.04, -0.6, 0.6), roll: 0, yaw: 0, thr: 1, brake: false, gun: false }, 1 / 60);
+        }
+        return Math.hypot(p.vel[0], p.vel[1], p.vel[2]) / soundSpd(p.pos[1]);
+      };
+      const myf = topAt('yf12a', 22, 2.8, 300), mxv = topAt('xfv12a', 11, 1.3, 200);
+      if (!(myf > 3.02 && myf < 3.32)) throw new Error('YF-12A level top speed at 22 km should be ~M3.17, got ' + myf.toFixed(3));
+      if (!(mxv > 1.82 && mxv < 2.12)) throw new Error('XFV-12A level top speed at 11 km should be ~M1.97, got ' + mxv.toFixed(3));
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
@@ -1063,9 +1155,37 @@ try {
       }
     });
     // 4d-2) Wave 2 시즌(S3/S4) 데이터 무결성: 30티어 트랙·도장/화염/칭호 참조·T15/T30 기체 키·대기/등록 일관성
-    tryRun('BattlePass Wave2 (S3/S4) data integrity', () => {
+    tryRun('BattlePass Wave2~4 (S3~S8) data integrity', () => {
       if (typeof BP_SEASONS_PENDING === 'undefined') throw new Error('BP_SEASONS_PENDING missing');
-      for (const sid of ['s3_phantom_meridian', 's4_iron_tempest']) {
+      // S5~S8: 이름 형식·웨이브·T15/T30 키(§9.1·§9.10)와 시즌별 칭호 4·도장 4·화염 3 (T2/12/22/30 · T3/10/18/29 · T6/14/26)
+      const W34 = [
+        ['s5_azure_trident', 'SEASON 05 · AZURE TRIDENT', 'S5 · AZURE TRIDENT', 3, 'xf10f', 'fa36'],
+        ['s6_explosive_hammer', 'SEASON 06 · EXPLOSIVE HAMMER', 'S6 · EXPLOSIVE HAMMER', 3, 'xb70a', 'xfa33b'],
+        ['s7_deception_intercept', 'SEASON 07 · DECEPTION INTERCEPT', 'S7 · DECEPTION INTERCEPT', 4, 'yf12a', 'ea36'],
+        ['s8_rising_halo', 'SEASON 08 · RISING HALO', 'S8 · RISING HALO', 4, 'xfv12a', 'xfa33a'],
+      ];
+      for (const [sid, nm, sn, wave, t15, t30] of W34) {
+        const sd = BP_SEASONS_PENDING[sid];
+        if (!sd) throw new Error('pending season def missing: ' + sid);
+        if (sd.id !== sid || sd.name !== nm || sd.shortName !== sn || sd.wave !== wave || sd.t15Key !== t15 || sd.t30Key !== t30 || sd.maxTier !== 30 || sd.xpPerTier !== 1000) throw new Error(sid + ' season header mismatch');
+        const tiersOf = (tbl) => Object.values(tbl).filter((o) => o.seasonId === sid).map((o) => o.tier).sort((a, b) => a - b).join(',');
+        if (tiersOf(BP_TITLES) !== '2,12,22,30') throw new Error(sid + ' titles must be T2/12/22/30: ' + tiersOf(BP_TITLES));
+        if (tiersOf(BP_SKINS) !== '3,10,18,29') throw new Error(sid + ' skins must be T3/10/18/29: ' + tiersOf(BP_SKINS));
+        if (tiersOf(BP_FLAMES) !== '6,14,26') throw new Error(sid + ' flames must be T6/14/26: ' + tiersOf(BP_FLAMES));
+        for (const o of Object.values(BP_SKINS).filter((x) => x.seasonId === sid)) {
+          if (!Array.isArray(o.body) || !Array.isArray(o.bodyDark) || !Array.isArray(o.accent) || !Array.isArray(o.preview) || !o.desc) throw new Error(sid + ' skin incomplete: ' + o.id);
+        }
+        // 대기 중인 시즌: 티어 0으로 계산되어 보상·전용 기체가 다른 시즌 진행도로 해금되지 않는다
+        if (!BP_SEASONS[sid]) {
+          if (bpGetSeasonTier(sid) !== 0) throw new Error(sid + ' pending season must report tier 0');
+          if (AIRCRAFT[t15] && bpIsAircraftUnlocked(t15)) throw new Error(t15 + ' must stay locked while ' + sid + ' is pending');
+          if (bpGetSeasonList().some((s) => s.id === sid)) throw new Error(sid + ' pending season must not be listed in the UI');
+          if (bpSetActiveSeason(sid) || bpUnlockSeasonWithTicket(sid).ok) throw new Error(sid + ' pending season must not be unlockable');
+        }
+      }
+      const st0 = _makeInitialBpState();
+      if (BP_SEASON_ORDER.length !== 8 || BP_SEASON_ORDER.some((sid) => !st0.seasons[sid] || st0.seasons[sid].unlocked)) throw new Error('initial BP state must hold every season in BP_SEASON_ORDER (locked)');
+      for (const sid of ['s3_phantom_meridian', 's4_iron_tempest', 's5_azure_trident', 's6_explosive_hammer', 's7_deception_intercept', 's8_rising_halo']) {
         const sd = BP_SEASONS_PENDING[sid];
         if (!sd) throw new Error('pending season def missing: ' + sid);
         if (!BP_SEASON_ORDER.includes(sid)) throw new Error('BP_SEASON_ORDER missing ' + sid);

@@ -2872,6 +2872,44 @@ function getPylonSchema(ac, mission) {
       );
       break;
     }
+    case 'xf10f': {
+      // XF10F Jaguar (배틀패스 S5 T15 · 가변익 함재 시제기): 양산 계획 기준 — 가변익 외익은 회전하므로 파일런은 고정 날개 뿌리·동체에만 (5스테이션)
+      // 1950년대 무장만: AIM-9B · Hydra 70(마이티 마우스 계열) · Zuni · Mk 83/84 · 연료탱크
+      const sideRail = [_mkOpt('aim9b', 1), _mkOpt('hydra70', 19), _mkOpt('zuni', 4)];
+      const rootWet = [_mkOpt('aim9b', 1), _mkOpt('mk83', 2), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('zuni', 8), _mkOpt('hydra70', 19), _mkOpt('droptank', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 1)];
+      S.push(
+        _mkStation('F-L', '좌 동체 측면 레일', 'external', -0.22, -0.30, -0.10, sideRail),
+        _mkStation('R-L', '좌 날개 뿌리 습식', 'external', -0.40, -0.44, 0.04, rootWet, { wet: true }),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.00, 0.00, 0.06, clWet, { wet: true }),
+        _mkStation('R-R', '우 날개 뿌리 습식', 'external', 0.40, 0.44, 0.04, rootWet, { wet: true }),
+        _mkStation('F-R', '우 동체 측면 레일', 'external', 0.22, 0.30, -0.10, sideRail),
+      );
+      break;
+    }
+    case 'yf12a': {
+      // YF-12A (배틀패스 S7 T15 · 마하 3 요격 시제기): 동체 하부 내부 무장창 3개(실기 AIM-47A 각 1발) — 외부 파일런 없음
+      // AIM-47의 후속 계열인 AIM-54를 기본으로 하고, 미국 현용 장거리 AIM-174B도 창당 1발 선택 가능 · 기총 없음
+      const bay = [_mkOpt('aim54', 1), _mkOpt('aim174', 1)];
+      S.push(
+        _mkStation('IB-L', '내부 무장창 좌측 Bay 1', 'internal', -0.14, -0.30, 0.48, bay),
+        _mkStation('IB-C', '내부 무장창 중앙 Bay 2', 'internal', 0.00, 0.00, 0.48, bay),
+        _mkStation('IB-R', '내부 무장창 우측 Bay 3', 'internal', 0.14, 0.30, 0.48, bay),
+      );
+      break;
+    }
+    case 'xfv12a': {
+      // XFV-12A (배틀패스 S8 T15 · VTOL 시험 전투기): 좁은 동체 하부 AIM-7 2 + 컨포멀 미사일 마운트 2 (AIM-9 또는 AIM-7) · 외부 폭장 없음
+      const belly = [_mkOpt('aim7', 1)];
+      const conformal = [_mkOpt('aim9m', 1), _mkOpt('aim7', 1)];
+      S.push(
+        _mkStation('C-L', '좌 컨포멀 마운트', 'external', -0.26, -0.32, -0.04, conformal),
+        _mkStation('B-L', '동체 하부 좌측 AIM-7', 'external', -0.10, -0.14, 0.10, belly),
+        _mkStation('B-R', '동체 하부 우측 AIM-7', 'external', 0.10, 0.14, 0.10, belly),
+        _mkStation('C-R', '우 컨포멀 마운트', 'external', 0.26, 0.32, -0.04, conformal),
+      );
+      break;
+    }
     case 'adf01helios': {
       // ADF-01 Helios (배틀패스 S4 T30 · ADF-01 FALKEN 파생형): 기수 HELIOS CORE 고정(FAN/AEGIS, 택일 불가) + 내부 무장창 4개 (ARH 미탑재 · SARH AIM-7P)
       const sideBay = [_mkOpt('qaam', 2), _mkOpt('qaam', 1), _mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('aim7p', 1)];
@@ -3622,7 +3660,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a') return schema;
+  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a' || ac.key === 'xf10f' || ac.key === 'yf12a' || ac.key === 'xfv12a') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {
@@ -4542,6 +4580,7 @@ const WAVE_DRAG_FAMILY = {
   f35a: 'f35c', f35a_eur: 'f35c', f35a_jp: 'f35c', f35a_rok: 'f35c', f35b_eur: 'f35b', f35b_jp: 'f35b',
   su24mp: 'su24',
   mig21: 'f16', // 얇은 델타익 MiG-21bis: 파생 폴백(F-35C급 0.056/0.024)이 과해 최고속도가 M1.74에 그침 → F-16 군(0.044/0.018)으로 공개 M2.05 근접
+  xfv12a: 'f16', // 얇은 탠덤 날개 XFV-12A: 폴백(0.056)에서는 11km M1.74 → F-16 군 + cd0 0.0185로 하드 리미터 없이 M2.0 (거버너 2.05는 그 위)
 };
 function getWaveDragProfile(acOrKey) {
   const k0 = String(typeof acOrKey === 'string' ? acOrKey : ((acOrKey && acOrKey.key) || 'f16')).toLowerCase();
@@ -4549,7 +4588,7 @@ function getWaveDragProfile(acOrKey) {
   const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k0]) || (typeof acOrKey === 'object' ? acOrKey : null);
   if (k === 'x40' || k === 'pwmk1' || k === 'adfx02' || k === 'cfa44') return { peak: 0.014, supFloor: 0.006, center: 1.04, width: 0.11 };
   if (k === 'f22' || k === 'su57' || k === 'j20' || k === 'ef2000' || k === 'kf21_b3' || (ac && ac.supercruise)) return { peak: 0.017, supFloor: 0.008, center: 1.03, width: 0.11 };
-  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b' || k === 'sr71a' || k === 'mig25rb') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
+  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b' || k === 'sr71a' || k === 'yf12a' || k === 'mig25rb') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
   if (k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'j10c' || k === 'j16' || k === 'rafale' || k === 'rafale_f5' || k === 'kf21' || k === 'kf21_b2' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'mig29smt') {
     return { peak: 0.044, supFloor: 0.018, center: 1.02, width: 0.12 };
   }
