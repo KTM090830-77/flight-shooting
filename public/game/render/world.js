@@ -1127,6 +1127,18 @@ function isTargetVisibleFromPos(eyePos, targetPos, extraY) {
   return vis;
 }
 
+// 광학 위장 기체 렌더링: 로컬 플레이어(추적 시점)와 육안 구간(6~8km 이내)의 원격 기체는 반투명·일렁임, 육안 밖이면 그리지 않는다
+//  아군(위장 중인 원격 아군)은 위치 공유를 위해 같은 반투명으로만 그린다
+function withCamoAlpha(ctx, W, e, fn) {
+  if (!e || !e.cloaked || typeof camoRenderAlpha !== 'function') { fn(); return; }
+  const isFriendly = !!(W && e !== W.player && (e.side === 0 || e.isFriendly || e.friendly));
+  const a = isFriendly ? 0.34 : camoRenderAlpha(W, e, W && W.player ? W.player.pos : null);
+  if (a <= 0.01) return;
+  ctx.save();
+  ctx.globalAlpha = ctx.globalAlpha * clamp(a, 0, 1);
+  try { fn(); } finally { ctx.restore(); }
+}
+
 function drawWorld(ctx, W) {
   const items = [], P = W.player;
   const hideAir = !!(W.cutscene && W.cutscene.hideAir);   // V4 발사 컷신: 실제 플레이어/적기/아군/미사일은 숨김
@@ -1138,7 +1150,7 @@ function drawWorld(ctx, W) {
     if (P.isSurface && typeof drawSurfaceUnit3D === 'function') {
       if (!P.surfZoom) add(P.pos, () => drawSurfaceUnit3D(ctx, P, V.dist(CAM.pos, P.pos)));
     } else {
-      add(P.pos, () => drawAc(ctx, P, (P.ac && typeof SEL_COL !== 'undefined' && SEL_COL[P.ac.key]) ? SEL_COL[P.ac.key] : [150, 160, 178], null, 0, MODELS[P.ac.key] || (P.ac && P.ac.modelKey && MODELS[P.ac.modelKey])));
+      add(P.pos, () => withCamoAlpha(ctx, W, P, () => drawAc(ctx, P, (P.ac && typeof SEL_COL !== 'undefined' && SEL_COL[P.ac.key]) ? SEL_COL[P.ac.key] : [150, 160, 178], null, 0, MODELS[P.ac.key] || (P.ac && P.ac.modelKey && MODELS[P.ac.modelKey]))));
     }
   }
   for (const jo of (W.jettisonObjs || [])) if (jo.alive) add(jo.pos, () => {
@@ -1155,6 +1167,7 @@ function drawWorld(ctx, W) {
         if (spE && dE < 14000) txt(ctx, `${e.callsign || e.surfaceClass} ${(dE / 1000).toFixed(1)}km`, spE[0], spE[1] - 10, '#ff6b6b', 'center', 10);
       });
     } else {
+      if (e.cloaked) { add(e.pos, () => withCamoAlpha(ctx, W, e, () => drawEnemy(ctx, e, [175, 85, 70], [1, 1, 1], (e.model && MODELS[e.model]) ? MODELS[e.model] : undefined))); continue; }
       add(e.pos, () => (e.ace && ACES[e.ace]) ? drawEnemy(ctx, e, ACES[e.ace].col, [1, 1, 1], MODELS[e.ace]) : e.isSubRafale ? drawEnemy(ctx, e, [122, 136, 152], [1, 1, 1], MODELS.rafale) : e.isM6Uav ? drawEnemy(ctx, e, e.uavRole === 'SHIELD' ? [85, 110, 135] : [62, 70, 84], [1, 1, 1], MODELS.mq101) : drawEnemy(ctx, e, [175, 85, 70], [1, 1, 1], (e.model && MODELS[e.model]) ? MODELS[e.model] : (ENEMY_TYPES[e.code] ? MODELS[ENEMY_TYPES[e.code].model] : undefined)));
     }
   }
@@ -1579,7 +1592,7 @@ function drawWorld(ctx, W) {
       continue;
     }
     const wCol = w.isX40TlsUav ? [210, 218, 228] : w.isRavenPlslUav ? [44, 54, 72] : [70, 130, 200];
-    add(w.pos, () => drawEnemy(ctx, w, wCol, [1, 1, 1], w.model ? MODELS[w.model] : undefined));
+    add(w.pos, () => withCamoAlpha(ctx, W, w, () => drawEnemy(ctx, w, wCol, [1, 1, 1], w.model ? MODELS[w.model] : undefined)));
     if (w.isX40TlsUav && w.uavTls && w.uavTls.beamP0 && w.uavTls.beamP1) {
       const bp0 = w.uavTls.beamP0, bp1 = w.uavTls.beamP1;
       add(bp0, () => {

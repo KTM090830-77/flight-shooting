@@ -1927,6 +1927,7 @@
             rec.ent.asmGates = p.asmGates || 0;
             rec.ent.ewJamming = !!p.ewJamming;
             rec.ent.ewMode = p.ewMode || 'ESM';
+            rec.ent.cloaked = !!p.camo && !!p.alive;   // 원격 광학 위장: cloakVisibility 거리 구간 규칙으로 렌더링·레이더 트랙·AI 탐지를 가린다
             rec.ent.ravenCoreDetached = !!p.ravenCoreDetached;
             rec.ent.dfmTargetId = p.dfmTargetId || null;
             if (p.branch === 'SURFACE') {
@@ -3154,6 +3155,7 @@
           asmGates: (!P.isSurface && W.mpAsmState && W.mpAsmState.active) ? (W.mpAsmState.gatesPassed || 1) : 0,
           ewJamming: !!(P.jamT > 0 || P.ewMode === 'SPOT' || P.ewMode === 'BARRAGE'),
           ewMode: P.ewMode || 'ESM',
+          camo: !P.isSurface && !!P.cloaked,   // 광학 위장 활성 (서버가 기체·점령 레이더 사이트 40km 조건을 다시 검증)
           chaffSeq: P._mpChaffSeq || (P.st ? (1000 - (P.st.cm || 0)) : 0),
           dfmCounter: (W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0)
             ? { seq: W.mpDfmThreat.exec.seq || 1, kind: W.mpDfmThreat.exec.kind || 'BARREL', isPsm: !!W.mpDfmThreat.exec.isPsm }

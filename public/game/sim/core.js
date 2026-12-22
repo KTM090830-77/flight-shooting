@@ -2346,6 +2346,8 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
       if (cred && cred.fromServer) {
         // Server-authoritative player HP update + full subsystem damage (부파/화재/실루엣 전부 적용, FCS 완파 시 즉각 추락 금지)
         const nextHp = cred.serverHpLeft != null ? Math.max(0, cred.serverHpLeft) : Math.max(0, a.hp - amt);
+        // 광학 위장: 서버 확정 피해는 배율을 다시 곱하지 않고(서버 권위) 15초 해제만 적용
+        if (amt > 0 && a === W.player && typeof noteCamoHit === 'function') noteCamoHit(W, a, amt, src, true);
         if (amt > 0 && typeof applyPlayerSubsystemHit === 'function') {
           W._mpSubsysNoKill = true;
           const useAtkPos = atkPos || W._mpLastAtkPos || null;
@@ -2375,6 +2377,8 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
         window.MP_NET.sendCrash(srcStr || 'TERRAIN IMPACT');
         return;
       }
+      // 광학 위장: AI 피해는 클라이언트가 신고하므로 피탄 해제 중 +50%를 신고량에 반영 (사람 플레이어 피탄은 서버 hit:confirmed 값을 그대로 사용)
+      if (amt > 0 && a === W.player && typeof noteCamoHit === 'function') amt = noteCamoHit(W, a, amt, srcStr, false);
       if (amt > 0 && typeof window.MP_NET.sendAiDamage === 'function') {
         W._mpLastAtkPos = atkPos || null;
         W._mpLastAtkVel = atkVel || null;
@@ -2433,6 +2437,8 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
     }
   }
   if (a.kind === 'player') {
+    // 광학 위장(XFA-33): 피탄 시 15초 해제 · 해제 중 다시 맞으면 피해 x1.5 (sim/optical_camo.js)
+    if (a === W.player && typeof noteCamoHit === 'function') amt = noteCamoHit(W, a, amt, src, false);
     if (W.god) return;
     if (typeof isAttackAc === 'function' && isAttackAc(a.ac) && src) {
       const isBulletOrFrag = /AAG|CIWS|기총|GSh|M61|GAU|GIAT|펄스 레이저|SAM|SM-2ER|ESSM|AAS-SAM|파편|충격파 스침/i.test(String(src));
@@ -2633,6 +2639,15 @@ function thrustAt(ac, throttle, ab, h, M, opts) {
   if (topMach && M > topMach - 0.10) {
     const tx = clamp((M - (topMach - 0.10)) / 0.20, 0, 1);
     topMachMul = 1 - 0.95 * tx * tx * (3 - 2 * tx);
+  }
+  // 임시 마하 상한(opts.machCap, 예: 광학 위장 활성 중 M1.5): 상한 -lo ~ +hi 의 좁은 구간에서 추력을 98%까지 줄인다 (정적 거버너보다 엄격)
+  if (Number.isFinite(o.machCap) && o.machCap > 0) {
+    const band = Array.isArray(o.machCapBand) ? o.machCapBand : [0.05, 0.03];
+    const lo = o.machCap - band[0], span = Math.max(0.01, band[0] + band[1]);
+    if (M > lo) {
+      const cx = clamp((M - lo) / span, 0, 1);
+      topMachMul *= 1 - 0.98 * cx * cx * (3 - 2 * cx);
+    }
   }
   const mig25ThrustLimMul = (o.mig25ThrustLimMul != null ? o.mig25ThrustLimMul : 1.0) * topMachMul;
 
@@ -2854,7 +2869,12 @@ function stepPlayer(W, p, inp, dt) {
         p.aoaLimCd = Math.max(0, p.aoaLimCd - dt);
       }
     }
-    p.tvcOn = !!((p.ac.tvc && p.tvcToggle && !p.onGround) || (p.ac.hasAoaLimiter && p.aoaLimActive && !p.onGround));
+    // tvcAlwaysOn(XFA-33 계열): X키가 VTOL 노즐 전환에 쓰이므로 요 방향 TVC는 공중에서 항상 작동
+    // 요 전용 TVC(tvc.g·gNeg가 0, 예: XFA-33 2D 측방 편향): 피치 쪽 TVC 효과(+2G·실속 무시·속도벡터 정렬·조종 효율 하한)는 모두 꺼지고 요 편향만 남는다
+    const aoaLimOnNow = !!(p.ac.hasAoaLimiter && p.aoaLimActive && !p.onGround);
+    p.tvcYawOnly = !!(p.ac.tvc && !((p.ac.tvc.g || 0) > 0) && !((p.ac.tvc.gNeg || 0) > 0));
+    p.tvcOn = !!((p.ac.tvc && (p.tvcToggle || p.ac.tvcAlwaysOn) && !p.onGround) || aoaLimOnNow);
+    p.tvcPitchOn = !!(p.tvcOn && (!p.tvcYawOnly || aoaLimOnNow));
     // 실시간 3D 가동 파츠(랜딩기어·TVC 노즐/화염·역추력 베인) 유압 액추에이터 보간 상태 갱신
     const gearGoal = (p.gear || p.onGround) ? 1 : 0;
     if (p.onGround) p.visGear = 1;
@@ -2866,7 +2886,7 @@ function stepPlayer(W, p, inp, dt) {
     if (p.ac.tvc || p.ac.hasAoaLimiter) {
       const fullAuth = p.tvcOn ? 1.0 : (!p.onGround ? 0.38 : 0.15);
       const canYaw = !!((p.ac.tvc && (p.ac.tvc.gYaw || 0) > 0) || p.aoaLimActive);
-      const tgtP = clamp(inp.pitch || 0, -1, 1) * fullAuth;
+      const tgtP = (p.tvcYawOnly && !p.aoaLimActive) ? 0 : clamp(inp.pitch || 0, -1, 1) * fullAuth;
       const tgtY = canYaw ? clamp(inp.yaw || 0, -1, 1) * fullAuth : 0;
       const tgtR = clamp(inp.roll || 0, -1, 1) * fullAuth * 0.85;
       p.visTvcPitch = (p.visTvcPitch || 0) + (tgtP - (p.visTvcPitch || 0)) * tvcSlew;
@@ -3062,7 +3082,7 @@ function stepPlayer(W, p, inp, dt) {
     const baseTvcG = Math.min(ac.tvc.g, ac.fcsG) * tvcPowerMul;
     const baseNegG = Math.min(ac.tvc.gNeg, ac.fcsG) * tvcPowerMul;
     const tvcBonusG = 2.0 * tvcPowerMul;
-    const stk = clamp(inp.pitch, -1, 1);
+    const stk = p.tvcPitchOn ? clamp(inp.pitch, -1, 1) : 0;   // 요 전용 TVC: 피치 법선력 없음
     const aeroG = (L / m) / G0;
     if (stk > 0) {
       const targetG = (aeroG >= baseTvcG)
@@ -3187,6 +3207,8 @@ function stepPlayer(W, p, inp, dt) {
       g6ThrustMul,
       docThrustMul,
       mig25ThrustLimMul,
+      machCap: (p.cloaked && p.ac.opticalCamo && typeof OPTICAL_CAMO_SPEC !== 'undefined') ? OPTICAL_CAMO_SPEC.machCap : null,
+      machCapBand: (typeof OPTICAL_CAMO_SPEC !== 'undefined') ? OPTICAL_CAMO_SPEC.machCapBand : null,
     });
     const dryFullT = tPair.dryT;
     const dryFullBurn = ac.burnDry * (0.12 + 0.88 * t) * g6BurnMul * docFuelMul * envFuelMul;
@@ -3301,8 +3323,11 @@ function stepPlayer(W, p, inp, dt) {
     const easControlOn = !!(typeof FM_V2 !== 'undefined' && FM_V2.easControl);
     const ctrlSpd = easControlOn ? (spd * Math.sqrt(Math.max(0.01, rho / 1.225))) : spd;
     const baseEff = clamp(ctrlSpd / fullSpd, minEff, 1);
-    const eff = ((p.tvcOn && tvcPowerMul > 0.05) || viffFrac > 0.2) ? Math.max(baseEff, (0.85 + 0.25 * viffFrac) * tvcPowerMul) : baseEff;
-    const effY = (p.tvcOn && !aoaLimOn && ac.tvc && ac.tvc.gYaw <= 0) ? baseEff : eff;
+    const effBoost = (0.85 + 0.25 * viffFrac) * tvcPowerMul;
+    const eff = ((p.tvcPitchOn && tvcPowerMul > 0.05) || viffFrac > 0.2) ? Math.max(baseEff, effBoost) : baseEff;
+    const effY = (p.tvcOn && !aoaLimOn && ac.tvc && ac.tvc.gYaw <= 0)
+      ? baseEff
+      : (((p.tvcOn && tvcPowerMul > 0.05) || viffFrac > 0.2) ? Math.max(baseEff, effBoost) : baseEff);
     const rss = typeof RSS_PROFILE !== 'undefined' ? RSS_PROFILE[ac.key] : null;
     const fcsOffBoost = (!p.fcs && rss && Number.isFinite(rss.pitchBoost)) ? rss.pitchBoost : 1.0;
     const limPitchMul = aoaLimOn ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.pitchMul) || 2.35) : 1.0;
@@ -3399,12 +3424,12 @@ function stepPlayer(W, p, inp, dt) {
     const fcsDestroyed = !!(sys && sys.computer && sys.computer.dead);
     let effFcsG = aoaLimOn
       ? ((typeof AOA_LIMITER_SPEC !== 'undefined' && AOA_LIMITER_SPEC.maxG) || 20)
-      : ((p.tvcOn && ac.tvc && tvcPowerMul > 0.01) ? (ac.fcsG + 2.0 * tvcPowerMul) : ac.fcsG);
+      : ((p.tvcPitchOn && ac.tvc && tvcPowerMul > 0.01) ? (ac.fcsG + 2.0 * tvcPowerMul) : ac.fcsG);
     const envSample = (typeof sampleEnvelope === 'function') ? sampleEnvelope(ac, alt, M, Wt) : null;
     p.envNInst = envSample ? envSample.nInst : effFcsG;
     p.envNSust = envSample ? envSample.nSust : effFcsG;
     if (typeof FM_V2 !== 'undefined' && FM_V2.envelopeLimit && envSample && !aoaLimOn) {
-      const envCapG = (p.tvcOn && ac.tvc && tvcPowerMul > 0.01)
+      const envCapG = (p.tvcPitchOn && ac.tvc && tvcPowerMul > 0.01)
         ? (envSample.nInst + (ac.tvc.g || 0) * tvcPowerMul)
         : envSample.nInst;
       effFcsG = Math.min(effFcsG, Math.max(1.25, envCapG));
@@ -3435,7 +3460,7 @@ function stepPlayer(W, p, inp, dt) {
         wr = wr * ir + hoverRollStab * (1 - ir);
       }
       if (vl < 0 && !aoaLimOn && vtolHoverBlend < 0.5) wp += -Math.sign(aoa || 1) * 0.85 * clamp(-vl / Math.max(spd, 15), 0.25, 1) * (1 - vtolHoverBlend * 2);
-      if (wp > 0 && ((!p.tvcOn && vtolHoverBlend < 0.3 && aoa >= fcsAoA) || p.G >= effFcsG)) wp = 0;
+      if (wp > 0 && ((!p.tvcPitchOn && vtolHoverBlend < 0.3 && aoa >= fcsAoA) || p.G >= effFcsG)) wp = 0;
       if (wp > 0) wp *= clamp((effFcsG + 0.3 - p.G) / 1.2, 0, 1);
       if (wp < 0 && p.G <= (aoaLimOn ? -9 : -3)) wp = 0;
     } else if (rss) {
@@ -3473,7 +3498,7 @@ function stepPlayer(W, p, inp, dt) {
 
     const betaMul = (isCarrier && typeof LOW_SPEED_STABILITY_SPEC !== 'undefined') ? LOW_SPEED_STABILITY_SPEC.betaStabMul : 1.0;
     if (Math.abs(inp.yaw) < 0.05 && spd > 28) wy += clamp((p.fcs ? 2.0 : 0.4) * betaMul * beta, -0.5, 0.5);
-    if (aoa > (sw.maxAoA + (p.flapDStall || 0)) && !hang && !p.tvcOn && (!rss || p.fcs)) {
+    if (aoa > (sw.maxAoA + (p.flapDStall || 0)) && !hang && !p.tvcPitchOn && (!rss || p.fcs)) {
       wp -= 0.5 * clamp((aoa - (sw.maxAoA + (p.flapDStall || 0))) / (6 * D2R), 0, 1);
     }
 
@@ -3715,7 +3740,7 @@ function stepPlayer(W, p, inp, dt) {
   p.vel = V.madd(p.vel, a, dt);
   // TVC 활성화 시 저속·포스트스톨(속도 < 165m/s 또는 받음각 > 19.5°)에서만 드리프트 억제용 속도벡터 정렬을 적용!
   // (고속 선회 중 속도벡터를 기수에 강제 정렬하면 받음각(AoA)이 죽어 공력 G가 오히려 떨어지므로 고속 영역은 순수 tvcA(+2G) 법선력으로만 선회)
-  if (p.tvcOn && !p.onGround && p.vel && p.f) {
+  if (p.tvcPitchOn && !p.onGround && p.vel && p.f) {
     const vSpd = V.len(p.vel);
     if (vSpd > 25) {
       const vDir = V.mul(p.vel, 1 / vSpd);
@@ -3747,7 +3772,7 @@ function stepPlayer(W, p, inp, dt) {
 
   // 과G 지속 피해 (FCS 리밋 해제 시에만 현실적으로 도달; TVC ON +2G 보너스 구간은 FCS 보호)
   const gAbs = p.G >= 0 ? p.G : -p.G * 2;
-  const effStructG = (p.tvcOn && ac.tvc && p.fcs) ? Math.max(ac.structG, ac.fcsG + 2.2) : ac.structG;
+  const effStructG = (p.tvcPitchOn && ac.tvc && p.fcs) ? Math.max(ac.structG, ac.fcsG + 2.2) : ac.structG;
   if (gAbs > effStructG && !aoaLimOn) {
     p.gTime += dt;
     if (p.gTime > 0.5) hurt(W, p, 100 * 0.6 * Math.pow(gAbs / effStructG - 1, 2) * dt * 4 + 2 * dt, '과G 구조 손상 (FCS OFF 상태에서 ' + gAbs.toFixed(1) + 'G 지속)');
@@ -4183,6 +4208,7 @@ function stepResupply(W, p, dt) {
         p.gunHeat = 0; p.gunOverheated = false; p.gunLockT = 0; p._fuelMsg = 0;
         p.dircmReady = null; p.dircmTgt = null; p.dircmTime = 0;
         if (p.fa36Sp) p.fa36Sp = null;   // FA-36 HPAA·SOD: 보급 시 만재 상태로 다시 생성 (getFa36SpState)
+        if (p.lswmSp) p.lswmSp = null;   // XFA-33B LSWM: 보급 시 2발 만재로 다시 생성 (getLswmState)
         if (W.mission === 4 && baseKind === 'CARRIER' && W.carrier && W.carrier.alive) {
           // 미션 5.5(핵폭격) 이륙 페이즈와 동일하게 캐터펄트 사출 위치로 이동 & 시점 리셋!
           // 여기서 바로 스로틀 올려 이륙하면 2단계 수리 없음 / 그대로 대기하면 기체 수리 진행

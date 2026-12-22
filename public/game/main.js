@@ -2354,6 +2354,11 @@ window.addEventListener('keydown', (e) => {
         beep(740, 0.035, 0.03);
       }
       break;
+    case 'Home': case 'Numpad9':
+      // 광학 위장 켜기/끄기 (XFA-33 계열, sim/optical_camo.js)
+      e.preventDefault();
+      if (typeof toggleOpticalCamo === 'function') toggleOpticalCamo(W);
+      break;
     case 'F9': case 'PageDown': case 'Numpad8':
       e.preventDefault();
       if (P && P.hasCcrp && typeof cycleCcrpSpacing === 'function') {

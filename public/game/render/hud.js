@@ -412,8 +412,48 @@ function drawGunSight(ctx, W) {
   txt(ctx, `GUN ${s.d.toFixed(0)}m  TOF ${s.tof.toFixed(1)}s${s.impactSpd ? ` · ${Math.round(s.impactSpd)}m/s` : ''}`, pip[0], pip[1] - 32, col, 'center', 12);
 }
 
+// 광학 위장(XFA-33) 상태줄: ACTIVE / OFF(사유·남은 시간·피해 +50%) / STBY · 송신기 종류와 거리 (sim/optical_camo.js getOpticalCamoHudInfo)
+function drawOpticalCamoHud(ctx, W, P) {
+  if (!P || !P.alive || !P.ac || !P.ac.opticalCamo || typeof getOpticalCamoHudInfo !== 'function') return;
+  const info = getOpticalCamoHudInfo(W, P);
+  if (!info || !info.show) return;
+  txt(ctx, info.text, VW / 2, VH * 0.17, info.col, 'center', 13);
+  if (info.active) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(125, 255, 220, 0.30)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 10]);
+    ctx.strokeRect(14, 14, VW - 28, VH - 28);
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+}
+
 function drawAgmReticle(ctx, W) {
   const P = W.player;
+  // Slot 0: XFA-33B LSWM (MPBM과 같은 조준 표시 방식)
+  if (P && P.alive && P.wsel === 0 && P.ac && P.ac.xfa33Lswm && typeof getLswmState === 'function' && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(P, 0, 'LSWM')) {
+    const LS = typeof LSWM_SPEC !== 'undefined' ? LSWM_SPEC : { name: 'LSWM', range: 62000, blastRadius: 520 };
+    const ls = getLswmState(P);
+    const tgt = typeof findPlayerLswmTarget === 'function' ? findPlayerLswmTarget(W, P) : null;
+    const col = ls.ammo <= 0 ? '#fa4' : tgt ? '#ff7a3c' : '#ffd24a';
+    if (tgt && tgt.pos) {
+      const s = proj(tgt.pos);
+      if (s) {
+        ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+        ctx.strokeRect(s[0] - 20, s[1] - 20, 40, 40);
+        ctx.beginPath(); ctx.arc(s[0], s[1], 28, 0, 7); ctx.stroke();
+        txt(ctx, `LSWM LOCK [${tgt.name || tgt.callsign || 'TGT'}] ${(V.dist(tgt.pos, P.pos) / 1000).toFixed(1)}km (BLAST ${LS.blastRadius}m)`, s[0], s[1] - 30, col, 'center', 12);
+      }
+    }
+    const lsTxt = ls.ammo <= 0
+      ? `${LS.name} RELOADING... (${Math.max(0, ls.reloadT).toFixed(1)}s)`
+      : tgt
+        ? `${LS.name} x${ls.ammo} LOCKED [${tgt.name || tgt.callsign || 'TGT'}] — 좌클릭 발사 (반경 ${LS.blastRadius}m 광역 충격파)`
+        : `${LS.name} x${ls.ammo} READY — 전방 ${(LS.range / 1000).toFixed(0)}km 공중·지상 표적을 바라보거나 맵(M) 좌표를 지정해 발사하세요`;
+    txt(ctx, lsTxt, VW / 2, VH * 0.64, col, 'center', 14);
+    return;
+  }
   // Slot 0: FA-36 HPAA(IR 시커 원은 drawSeeker가 그림) / SOD(지상 탄착 마커는 drawCcip가 그림) 상태 표시
   if (P && P.alive && P.wsel === 0 && P.ac && P.ac.fa36Specials && typeof getFa36SpState === 'function' && typeof isSlotWeaponActive === 'function') {
     const fs = getFa36SpState(P);
@@ -2933,6 +2973,8 @@ function drawAircraftStatusPanel(ctx, W, P) {
       const nozCol = tgtNoz >= 85 ? '#ffd24a' : tgtNoz >= 40 ? '#55d8ff' : '#7dff8a';
       pills.push([moving ? `STOVL:${curNoz}°→${tgtNoz}°` : `STOVL:${curNoz}°[X]`, nozCol]);
     }
+    // XFA-33: X키는 리프트 엔진 노즐 전환 → 요 방향 TVC는 공중에서 상시 작동
+    if (P.ac.tvc && P.ac.tvcAlwaysOn) pills.push([P.tvcOn ? 'TVC:YAW' : 'TVC:GND', P.tvcOn ? '#ffea55' : '#789']);
   } else if (P.ac.hasAoaLimiter) {
     pills.push([P.aoaLimActive ? 'AOA:ON' : P.aoaLimCd > 0 ? `AOA:${Math.ceil(P.aoaLimCd)}s` : 'AOA:RDY', P.aoaLimActive ? '#ff9a3c' : P.aoaLimCd > 0 ? '#fa4' : '#5cf']);
   } else if (P.ac.tvc) {
@@ -2940,6 +2982,10 @@ function drawAircraftStatusPanel(ctx, W, P) {
   }
   if (P.thrustRevOn) {
     pills.push(['[REV]', '#38e8ff']);
+  }
+  if (P.ac.opticalCamo && typeof getOpticalCamoHudInfo === 'function') {
+    const ci = getOpticalCamoHudInfo(W, P);
+    if (ci && ci.show && ci.pill) pills.push([ci.pill, ci.col]);
   }
   if (P.sb > 0.05 || P.brake) {
     pills.push([P.onGround ? (P.thrustRevOn ? 'REV BRK' : 'WHEEL BRK') : `BRK ${Math.round(P.sb * 100)}%`, P.thrustRevOn ? '#38e8ff' : '#ff9a4a']);
@@ -3114,6 +3160,14 @@ function drawWeaponRackPanel(ctx, W, P) {
     const dS = fs.sod.run ? `RUN ${fs.sod.run.released}/${FA36_SOD_SPEC.count}` : fs.sod.reloadT > 0 ? `RLD ${Math.ceil(fs.sod.reloadT)}s` : 'RDY';
     wl.push([0, `SOD 디스펜서 [${dS}]`, fs.sod.ammo, `SOD ${fs.sod.ammo}`, 'SOD', 0]);
   }
+  if (P.ac && P.ac.xfa33Lswm && typeof getLswmState === 'function') {
+    // XFA-33B Fenrir: 0번 LSWM (2발 · 전량 소진 후 75초 재장전)
+    const ls = getLswmState(P);
+    if (ls) {
+      const lS = ls.ammo <= 0 ? `RLD ${Math.ceil(ls.reloadT)}s` : 'RDY';
+      wl.push([0, `LSWM 장거리 충격미사일 [${lS}]`, ls.ammo, `x${ls.ammo}`, 'LSWM', 0]);
+    }
+  }
   if (P.ac && P.ac.bellyEml) {
     const bl = P.belly || { state: 'IDLE', cd: 0 };
     const bSt = bl.state === 'CHARGE' ? `CHG ${Math.max(0, bl.t).toFixed(1)}s` : bl.cd > 0 ? `${Math.ceil(bl.cd)}s` : 'RDY';
@@ -3145,7 +3199,7 @@ function drawWeaponRackPanel(ctx, W, P) {
     const sel = subId && typeof isSlotWeaponActive === 'function'
       ? isSlotWeaponActive(P, effSlot, subId)
       : P.wsel === n;
-    const empty = cnt <= 0 && !(n === 0 && (P.hasRailgun || P.ac.hasRailgun || P.hasTls || P.ac.hasTls || P.ac.fa36Specials));
+    const empty = cnt <= 0 && !(n === 0 && (P.hasRailgun || P.ac.hasRailgun || P.hasTls || P.ac.hasTls || P.ac.fa36Specials || P.ac.xfa33Lswm));
     if (sel) {
       drawChamferBox(ctx, px + 6, ry, pw - 12, rowH - 2, 'rgba(45, 105, 65, 0.85)', '#ffea55', 4, 1.6);
       ctx.fillStyle = '#ffea55';
@@ -4204,6 +4258,7 @@ function drawHud(ctx, W, view) {
   drawAgmReticle(ctx, W);
   drawKh59Hint(ctx, W);
   drawAoaLimiterEvadeHud(ctx, W, P);
+  drawOpticalCamoHud(ctx, W, P);
 
   // FPM(비행경로벡터) & 기수 보어사이트 십자(W자형 건 크로스)
   const fp = spd > 5 ? dirScr(P.vel) : null;

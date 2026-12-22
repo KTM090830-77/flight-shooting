@@ -1417,6 +1417,300 @@ try {
       drawWorld(rctx, Bw.w); drawHud(rctx, Bw.w);
     });
 
+    // 4b-18) Wave 3 S6 T30 XFA-33B Fenrir: 승인 제원(§9.3) · 등록 표 · 전용 모델 + 'fenrir' VTOL 리그 · 요 전용 TVC(피치 없음) · 호버링 한계 · 최고속도 · 파일런(§9.13)
+    tryRun('Wave3 S6 T30 XFA-33B Fenrir (spec / tables / model / VTOL rig / yaw-only TVC / hover / top speed)', () => {
+      const ac = AIRCRAFT.xfa33b;
+      if (!ac) throw new Error('xfa33b missing');
+      if (ac.emptyLb !== 100000 || ac.fuelLb !== 60000 || Math.abs(ac.wetN - 94000 * LBF) > 1 || Math.abs(ac.dryN - 62000 * LBF) > 1 || ac.abMul !== 3.0 || ac.S !== 180) throw new Error('XFA-33B weight / thrust / area mismatch');
+      if (ac.cd0 !== 0.0150 || ac.k !== 0.060 || Math.abs(ac.clA - 0.092 * R2D) > 1e-9 || ac.clMax !== 1.55 || Math.abs(ac.aStall - 20 * D2R) > 1e-9 || Math.abs(ac.maxAoA - 25 * D2R) > 1e-9 || Math.abs(ac.fcsAoA - 21 * D2R) > 1e-9) throw new Error('XFA-33B aero mismatch');
+      if (Math.abs(ac.pr - 30 * D2R) > 1e-9 || Math.abs(ac.rr - 72 * D2R) > 1e-9 || Math.abs(ac.yr - 18 * D2R) > 1e-9 || ac.fcsG !== 4.5 || ac.structG !== 6.5 || ac.hp !== 330 || ac.gearH !== 3.0) throw new Error('XFA-33B agility / hp mismatch');
+      if (!ac.tvc || ac.tvc.g !== 0 || ac.tvc.gNeg !== 0 || ac.tvc.gYaw !== 3.0 || ac.tvc.drag !== 0.03 || !ac.tvcAlwaysOn || ac.supercruise) throw new Error('XFA-33B must have yaw-only TVC (g 0 / gNeg 0 / gYaw 3) always on and no supercruise');
+      if (!ac.hasViff || ac.viffMode !== 'STOVL_ONLY' || ac.stovlMaxN !== 510000 || !ac.stovlThrustCap || !ac.opticalCamo || !ac.xfa33Lswm) throw new Error('XFA-33B VTOL / camo / LSWM flags wrong');
+      if (AIRCRAFT_TOP_MACH.xfa33b !== 2.2 || Math.abs(AIRCRAFT_RCS_M2.xfa33b - 4.0) > 1e-9 || !FICTIONAL_AIRCRAFT_KEYS.has('xfa33b') || STEALTH_TIER_6G_KEYS.has('xfa33b') || STEALTH_TIER_5G_KEYS.has('xfa33b')) throw new Error('XFA-33B top Mach / RCS / fictional / stealth tier wrong');
+      if (AIRCRAFT_CLASS.xfa33b.cat !== 'BOMBER' || AIRCRAFT_CLASS.xfa33b.sub !== 'VTOL 전투폭격' || AIRCRAFT_WING_TYPE.xfa33b !== 'CROPPED_DELTA' || getAircraftDatalink(ac).id !== 'OMNI' || !hasHmdAc(ac)) throw new Error('XFA-33B class / wing / datalink / HMD wrong');
+      if (!RADAR_PROFILE.xfa33b || RADAR_PROFILE.xfa33b.gen !== 'AESA' || isA2gOnlyRadarAc('xfa33b') || ac.noRadar) throw new Error('XFA-33B radar must be a normal (air-capable) AESA');
+      if (getWaveDragProfile(ac).peak !== getWaveDragProfile(AIRCRAFT.b1b).peak || getWaveDragProfile(ac).peak === 0.088) throw new Error('XFA-33B must use the heavy supersonic wave drag group');
+      if (ac.gun !== 300 || !WPN_FLAVOR[ac.gunName] || !AC_GUN_MUZZLES.xfa33b || AC_GUN_MUZZLES.xfa33b.barrels.length !== 1 || !STORES.internalAc.includes('xfa33b')) throw new Error('XFA-33B gun / muzzle / internal bay wrong');
+      // 모델: 전용 V미익 + 코핀 조종석 + 측면 이중 흡입구 + 'fenrir' VTOL 리그 (rig.vtol이 있으므로 엔진 수 ratchet 예외 · 주엔진 노즐 2)
+      const M = MODELS.xfa33b;
+      if (!M || !M.buildSpec || M.buildSpec.tailType !== 'vtail' || M.buildSpec.canopy !== 'coffin' || M.buildSpec.intake !== 'sideBox' || !(M.anchors && M.anchors.canard)) throw new Error('XFA-33B model must be V-tail + coffin cockpit + side intakes + canards');
+      if (!M.rig || !M.rig.vtol || M.rig.vtol.type !== 'fenrir' || M.flames.length !== 2 || getEngineCountAc(ac) !== 2) throw new Error('XFA-33B model must use the fenrir VTOL rig with 2 main nozzles');
+      for (const o of ['b1b', 'h20', 'fa36', 'xb70a', 'f35b', 'x02s', 'xfv12a']) if (MODELS[o] === M) throw new Error('XFA-33B model must not reuse ' + o);
+      const rV = buildArticulatedAircraftRig({ viffAngle: 90, thr: 1, ab: false }, M, 100);
+      const r0 = buildArticulatedAircraftRig({ viffAngle: 0, thr: 1, ab: true, visTvcYaw: 1 }, M, 100);
+      const liftDown = rV.plumes.filter((pl) => pl.kind === 'liftJet' && pl.dir[1] < -0.9).length;
+      const abMain = r0.plumes.filter((pl) => pl.kind === 'ab').length;
+      if (!rV.skipDefaultFlames || liftDown !== 1 || r0.plumes.some((pl) => pl.kind === 'liftJet') || abMain !== 2 || !r0.plumes.every((pl) => pl.kind !== 'ab' || pl.dir[0] > 0.1)) throw new Error('fenrir rig: lift engine must swivel down at 90 deg and main AB plumes must yaw: ' + liftDown + ' / ' + abMain);
+      // 도감 5문단 · 무장/장비 도감
+      const fl = AC_FLAVOR.xfa33b;
+      if (!Array.isArray(fl) || fl.length !== 5 || !fl[0].endsWith('전투폭격기.') || !fl[4].endsWith('「펜리어」라는 애칭으로 불린다.')) throw new Error('AC_FLAVOR.xfa33b must have 5 paragraphs (noun ending, Fenrir nickname last)');
+      for (const p of fl) if (/배틀패스|PT|티어/.test(p)) throw new Error('AC_FLAVOR.xfa33b must not contain meta terms');
+      if (fl.join('').indexOf('레서스') < 0 || fl.join('').indexOf('글레이푸닐') < 0 || fl.join('').indexOf('코핀') < 0) throw new Error('AC_FLAVOR.xfa33b must use the glossary names (레서스 / 글레이푸닐 / 코핀)');
+      for (const kf of ['LSWM', 'lswm', LSWM_SPEC.name, 'optical_camo', OPTICAL_CAMO_SPEC.name]) if (!WPN_FLAVOR[kf] || WPN_FLAVOR[kf].lines.length !== 5) throw new Error('WPN_FLAVOR missing for ' + kf);
+      // 테크트리 T30 노드 · 서버 PT 비용
+      const tn = TECH_TREE_AIRCRAFT.xfa33b;
+      if (!tn || tn.bpTierReq !== 30 || tn.bpSeasonId !== 's6_explosive_hammer' || tn.nation !== 'bp' || tn.mpCost !== 5.0) throw new Error('xfa33b tech tree T30 node wrong');
+      if (bpIsAircraftUnlocked('xfa33b')) throw new Error('xfa33b must be locked without season progress');
+      if (!(window._MP && window._MP.getAircraftGenSafe) || window._MP.getAircraftGenSafe('xfa33b') !== 5.0) throw new Error('client lobby cost for xfa33b must be 5.0');
+      // 파일런: 내부 폭탄창 2(GBU-31 6 / Mk 84 6 / FAB-1500 4 / JASSM 4) + 측면 AAM 베이(좌우 AIM-120 2 + AIM-9 1) + 특수 SP(LSWM 고정) · 한도 · 테크트리 필터 우회
+      const ps = getPylonSchema(ac, 1);
+      const sp = ps.stations.find((s) => s.id === 'SP-XFA33');
+      if (!sp || !sp.locked || sp.options.length !== 1 || sp.options[0].wpnId !== 'lswm_sp' || getPylonOptMeta(ac, 'lswm_sp', 1).slot !== '0') throw new Error('XFA-33B special station must be a locked LSWM station');
+      for (const bid of ['IB-1', 'IB-2']) {
+        const bb = ps.stations.find((s) => s.id === bid);
+        const ks = bb ? bb.options.map((o) => o.key) : [];
+        if (!bb || bb.zone !== 'internal' || ks.indexOf('gbu31:6') < 0 || ks.indexOf('mk84:6') < 0 || ks.indexOf('fab1500:4') < 0 || ks.indexOf('jassm:4') < 0) throw new Error('XFA-33B bomb bay ' + bid + ' options wrong: ' + ks.join('/'));
+      }
+      const arhB = ps.stations.filter((s) => s.id === 'AB-L1' || s.id === 'AB-R1'), irB = ps.stations.filter((s) => s.id === 'AB-L2' || s.id === 'AB-R2');
+      if (arhB.length !== 2 || irB.length !== 2 || arhB.some((s) => !s.options.some((o) => o.key === 'aim120:2') || s.options.some((o) => o.wpnId !== 'empty' && getPylonOptMeta(ac, o.wpnId, 1).cat === 'ir')) || irB.some((s) => !s.options.some((o) => o.key === 'aim9:1') || s.options.some((o) => o.wpnId !== 'empty' && getPylonOptMeta(ac, o.wpnId, 1).cat !== 'ir'))) throw new Error('XFA-33B side AAM bays wrong');
+      const cap = PYLON_AIRFRAME_CAP_OVERRIDES.xfa33b;
+      if (!cap || cap.maxPayloadLb !== 36000 || cap.maxArh !== 4 || cap.maxIr !== 2 || cap.maxAamTotal !== 6 || cap.maxCruise !== 8 || cap.maxAshm !== 0) throw new Error('XFA-33B pylon caps wrong');
+      if (filterPylonSchemaForTechTree.toString().indexOf("ac.key === 'xfa33b'") < 0) throw new Error('xfa33b must bypass the tech-tree pylon filter (FAB-1500 kept)');
+      if (!Array.isArray(UNIFIED_M3_LOADOUTS.xfa33b) || !ac.loadouts.length || !ac.loadouts2.length || !ac.loadouts3.length || !ac.loadouts4.length) throw new Error('XFA-33B loadout presets missing');
+      // 비행 스모크 + 요 전용 TVC: 공중에서 tvcOn(상시) · tvcPitchOn 없음 · 60m/s 저속에서 요 입력 응답은 TVC 쪽이 크고 피치 응답은 TVC 유무와 같다
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33b', mission: 1, air: true, god: true });
+      const P = w.player;
+      for (let i = 0; i < 400; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+      if (!P.alive || !P.tvcOn || P.tvcPitchOn || !P.tvcYawOnly) throw new Error('XFA-33B airborne TVC must be yaw-only and always on: ' + P.tvcOn + '/' + P.tvcPitchOn);
+      drawWorld(rctx, w); drawHud(rctx, w);
+      const tv = (tvcOn, pitch, yaw) => {
+        const w2 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33b', mission: 1, air: true, god: true });
+        const p = w2.player;
+        if (!tvcOn) p.ac = Object.assign({}, p.ac, { tvcAlwaysOn: false });
+        p.pos = [0, 3000, -6000]; p.vel = [0, 0, 60]; p.f = [0, 0, 1]; p.u = [0, 1, 0]; p.r = [1, 0, 0]; p.onGround = false;
+        for (let i = 0; i < 60; i++) stepPlayer(w2, p, { pitch, roll: 0, yaw, thr: 1, brake: false, gun: false }, 1 / 60);
+        return { hdg: Math.atan2(p.f[0], p.f[2]) * R2D, vhdg: Math.atan2(p.vel[0], p.vel[2]) * R2D, pit: Math.asin(clamp(p.f[1], -1, 1)) * R2D };
+      };
+      const yOn = tv(true, 0, 1), yOff = tv(false, 0, 1), pOn = tv(true, 1, 0), pOff = tv(false, 1, 0);
+      if (!(yOn.hdg > yOff.hdg + 3) || !(yOn.vhdg > yOff.vhdg + 5)) throw new Error('XFA-33B yaw TVC must yaw harder than without TVC: ' + yOn.hdg.toFixed(2) + ' vs ' + yOff.hdg.toFixed(2));
+      if (Math.abs(pOn.pit - pOff.pit) > 0.05) throw new Error('XFA-33B TVC must not add pitch authority: ' + pOn.pit.toFixed(3) + ' vs ' + pOff.pit.toFixed(3));
+      // 호버링: 절반 연료(약 59t)는 불가 · 약 52t 이하(연료 6%, 무장 없음 약 47t)는 가능
+      const hov = (fuelFrac) => {
+        const w3 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33b', mission: 1, air: true, god: true });
+        const p = w3.player;
+        for (const kk of Object.keys(p.st)) if (kk !== 'cm' && kk !== 'flare' && kk !== 'chaff') p.st[kk] = 0;
+        p.fuel = AIRCRAFT.xfa33b.fuelLb * fuelFrac;
+        p.pos = [0, 600, -6000]; p.vel = [0, 0, 1]; p.f = [0, 0, 1]; p.u = [0, 1, 0]; p.r = [1, 0, 0]; p.onGround = false; p.gear = false;
+        p.viffAngle = 90; p.viffTarget = 90; p.viffIdx = 2;
+        const m = massKg(p);
+        for (let i = 0; i < 120; i++) { p.viffAngle = 90; stepPlayer(w3, p, { pitch: 0, roll: 0, yaw: 0, thr: 1, brake: false, gun: false }, 1 / 60); }
+        return { m, vy: p.vel[1] };
+      };
+      const h50 = hov(0.5), hL = hov(0.06);
+      if (!(h50.m > 52000) || !(h50.vy < -1)) throw new Error('XFA-33B must not hover at 50% fuel: ' + Math.round(h50.m) + 'kg vy ' + h50.vy.toFixed(2));
+      if (!(hL.m < 52000) || !(hL.vy > 0.3)) throw new Error('XFA-33B must hover below ~52 t: ' + Math.round(hL.m) + 'kg vy ' + hL.vy.toFixed(2));
+      // 고도 11km 최고속도 (연료 50% 고정, 시작 M1.6, 300초): 측정 M2.13 ±0.15
+      const w4 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33b', mission: 1, air: true, god: true });
+      const p4 = w4.player; const alt = 11000; const f0 = p4.fuel * 0.5;
+      p4.pos[1] = alt; p4.onGround = false; p4.vel = [0, 0, 1.6 * soundSpd(alt)]; p4.abToggle = true; p4.thr = 1;
+      for (let i = 0; i < 60 * 300; i++) {
+        p4.fuel = f0; p4.abToggle = true;
+        stepPlayer(w4, p4, { pitch: clamp((alt - p4.pos[1]) * 0.0015 - p4.vel[1] * 0.04, -0.6, 0.6), roll: 0, yaw: 0, thr: 1, brake: false, gun: false }, 1 / 60);
+      }
+      const mTop = Math.hypot(p4.vel[0], p4.vel[1], p4.vel[2]) / soundSpd(p4.pos[1]);
+      if (!(mTop >= 1.98 && mTop <= 2.28)) throw new Error('XFA-33B level top speed at 11 km should be ~M2.13, got M' + mTop.toFixed(3));
+    });
+
+    // 4b-19) 광학 위장(XFA-33 공통): 송신기 규칙(§9.9) · 훈련/아레나 불가 · 미션 1 기지 40km · AWACS 기준점 · SP2 이동 송신기 ·
+    //        마하 1.5 상한 · 발사 3초 / 피탄 15초 해제 + 피해 x1.5 · 거리 구간(9/7/5km) · AI 레이더·IR·SAM 탐지
+    tryRun('XFA-33 optical camo (transmitters / Mach cap / fire & hit break / cloak tiers / AI sensors)', () => {
+      const S = OPTICAL_CAMO_SPEC;
+      if (!S || S.rangeM !== 40000 || S.machCap !== 1.5 || S.fireBreakT !== 3 || S.hitBreakT !== 15 || S.hitDmgMul !== 1.5 || S.hideAllM !== 8000 || S.eyeOnlyM !== 6000 || S.awacsBackM !== 20000 || S.awacsAltM !== 12000) throw new Error('OPTICAL_CAMO_SPEC values wrong');
+      const mk = (mission) => newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33b', mission, air: true, god: true });
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      // 거리 구간: 9km 둘 다 안 보임 / 7km 육안만 / 5km 둘 다 · 은신 아님 = 항상 보임
+      const tt = { cloaked: true, pos: [0, 0, 0] };
+      const v9 = cloakVisibility([9000, 0, 0], tt), v7 = cloakVisibility([7000, 0, 0], tt), v5 = cloakVisibility([5000, 0, 0], tt), vu = cloakVisibility([50000, 0, 0], { cloaked: false, pos: [0, 0, 0] });
+      if (v9.eye || v9.radar || !v7.eye || v7.radar || !v5.eye || !v5.radar || !vu.eye || !vu.radar) throw new Error('cloakVisibility tiers wrong');
+      // 훈련·아레나 불가 / 위장 미탑재 기체 토글 거부
+      const w1 = mk(1); const P1 = w1.player;
+      for (let i = 0; i < 400; i++) stepWorld(w1, inp, 1 / 60);
+      if (getCamoTransmitterStatus({ isTraining: true }, P1).ok || getCamoTransmitterStatus({ isArena: true, mission: 11 }, P1).ok || getCamoTransmitterStatus({ mission: 11 }, P1).ok) throw new Error('training / arena must have no transmitter');
+      if (getCamoTransmitterStatus({ isMultiplayer: true, mpMode: 'TDM' }, P1).ok) throw new Error('non-conquest MP must have no transmitter');
+      const cqW = { isMultiplayer: true, mpMode: 'CAPITAL_CONQUEST', mpTeam: 'BLUE', mpMatch: { conquest: { radarSite: { enabled: true, owner: 'BLUE', groundPos: [0, 0, 0] } } } };
+      const pNear = { pos: [20000, 3000, 0] }, pFar = { pos: [45000, 3000, 0] };
+      if (!getCamoTransmitterStatus(cqW, pNear).ok || getCamoTransmitterStatus(cqW, pNear).kind !== 'RADAR_SITE' || getCamoTransmitterStatus(cqW, pFar).ok) throw new Error('conquest: own captured radar site within 40 km must be the transmitter');
+      cqW.mpMatch.conquest.radarSite.owner = 'RED';
+      if (getCamoTransmitterStatus(cqW, pNear).ok) throw new Error('conquest: enemy-held radar site must not be a transmitter');
+      // 미션 1: 기지 근처 사용 가능 → 45km 밖이면 즉시 종료
+      const tx1 = getCamoTransmitterStatus(w1, P1);
+      if (!tx1.ok || tx1.kind !== 'BASE') throw new Error('mission 1 near base must allow camo: ' + JSON.stringify(tx1));
+      if (!toggleOpticalCamo(w1)) throw new Error('camo toggle refused near base');
+      stepWorld(w1, inp, 1 / 60);
+      if (!P1.cloaked) throw new Error('camo must be active after toggle');
+      drawWorld(rctx, w1); drawHud(rctx, w1);
+      P1.pos = [0, 4000, 45000];
+      stepWorld(w1, inp, 1 / 60);
+      if (P1.cloaked || P1.camo.on || P1.camo.tx.ok) throw new Error('camo must end 45 km from the base');
+      if (toggleOpticalCamo(w1)) throw new Error('camo toggle must be refused 45 km from the base');
+      // 미션 5 (그 밖의 싱글): AWACS 가상 기준점 = 수평 진행 반대 20km · 고도 12km → 어디서나 사용 가능
+      const w5 = mk(5); const P5 = w5.player;
+      for (let i = 0; i < 200; i++) stepWorld(w5, inp, 1 / 60);
+      for (const off of [0, 150000]) {
+        P5.pos[0] += off;
+        const tx5 = getCamoTransmitterStatus(w5, P5);
+        const an = w5.awacsAnchor;
+        const hv = V.norm([P5.vel[0], 0, P5.vel[2]]);
+        const back = Math.hypot(an.pos[0] - (P5.pos[0] - hv[0] * 20000), an.pos[2] - (P5.pos[2] - hv[2] * 20000));
+        if (!tx5.ok || tx5.kind !== 'AWACS' || an.pos[1] !== 12000 || back > 1) throw new Error('mission 5 AWACS anchor must follow the player (20 km behind, 12 km alt)');
+      }
+      // SP2(W.mission 8): 지상 기지(함재기가 아니면) · 초계기 · 항모(침몰 시 소멸)
+      const w8 = mk(8); const P8 = w8.player;
+      for (let i = 0; i < 30; i++) stepWorld(w8, inp, 1 / 60);
+      const ab = MISSION7.airbasePos;
+      w8.patrols = [];
+      P8.pos = [ab[0] + 10000, 3000, ab[2]];
+      const t8a = getCamoTransmitterStatus(w8, P8);
+      if (w8.carrier || !t8a.ok || t8a.kind !== 'AIRBASE') throw new Error('SP2 land aircraft must use the airbase as transmitter: ' + JSON.stringify(t8a));
+      P8.pos = [ab[0] + 50000, 3000, ab[2]];
+      if (getCamoTransmitterStatus(w8, P8).ok) throw new Error('SP2: 50 km from the airbase without patrols must be out of range');
+      w8.patrols = [{ alive: true, pos: [P8.pos[0] + 5000, 800, P8.pos[2]] }, { alive: false, pos: [P8.pos[0], 800, P8.pos[2]] }];
+      const t8p = getCamoTransmitterStatus(w8, P8);
+      if (!t8p.ok || t8p.kind !== 'PATROL') throw new Error('SP2: an airborne patrol aircraft must be a moving transmitter');
+      w8.patrols = [];
+      w8.carrier = { alive: true, pos: [P8.pos[0] + 12000, 0, P8.pos[2]] };
+      const t8c = getCamoTransmitterStatus(w8, P8);
+      if (!t8c.ok || t8c.kind !== 'CARRIER') throw new Error('SP2: the carrier must be the transmitter for carrier sorties');
+      w8.carrier.alive = false;
+      if (getCamoTransmitterStatus(w8, P8).ok) throw new Error('SP2: a sunk carrier must remove the transmitter');
+      // 마하 1.5 상한: 9km AB 수평 120초 → M1.55 이하로 수렴 (강하 과속도 M1.55 근처로 묶임)
+      const wm = mk(5); const pm = wm.player;
+      for (let i = 0; i < 60; i++) stepWorld(wm, inp, 1 / 60);
+      const alt = 9000, f0 = pm.fuel * 0.5;
+      pm.pos[1] = alt; pm.onGround = false; pm.vel = [0, 0, 1.3 * soundSpd(alt)]; pm.f = [0, 0, 1]; pm.u = [0, 1, 0]; pm.r = [1, 0, 0];
+      if (!toggleOpticalCamo(wm)) throw new Error('camo toggle refused in mission 5');
+      let mMax = 0;
+      for (let i = 0; i < 60 * 120; i++) {
+        pm.fuel = f0; pm.abToggle = true;
+        stepOpticalCamo(wm, pm, 1 / 60);
+        stepPlayer(wm, pm, { pitch: clamp((alt - pm.pos[1]) * 0.0015 - pm.vel[1] * 0.04, -0.6, 0.6), roll: 0, yaw: 0, thr: 1, brake: false, gun: false }, 1 / 60);
+        if (i > 60 * 60) mMax = Math.max(mMax, V.len(pm.vel) / soundSpd(pm.pos[1]));
+      }
+      if (!pm.cloaked || !(mMax <= 1.55) || !(mMax > 1.35)) throw new Error('camo Mach cap must hold level AB flight at ~M1.5: M' + mMax.toFixed(3));
+      // 발사 3초 해제 → 자동 재가동 / 탄약 감소 감지(기총) / 피탄 15초 해제 + 다음 피탄 x1.5
+      P1.pos = [0, 3000, -6000]; P1.vel = [0, 0, 200]; P1.f = [0, 0, 1]; P1.u = [0, 1, 0]; P1.r = [1, 0, 0];
+      stepOpticalCamo(w1, P1, 1 / 60);
+      if (!toggleOpticalCamo(w1)) throw new Error('camo toggle refused back near base');
+      stepOpticalCamo(w1, P1, 1 / 60);
+      const e = w1.escorts.find((x) => x.alive) || w1.escorts[0];
+      e.alive = true; e.hp = e.hpMax || 100; e.pos = V.madd(P1.pos, P1.f, 3000); e.vel = V.mul(P1.f, 200); e.f = P1.f.slice();
+      launch(w1, P1, 'aim120', e);
+      if (P1.cloaked || Math.abs(P1.camo.offT - 3) > 1e-6 || P1.camo.breakKind !== 'FIRE') throw new Error('firing a missile must break the camo for 3 s');
+      if (toggleOpticalCamo(w1) || !P1.camo.on) throw new Error('the key must only show the remaining time during a break');
+      for (let i = 0; i < 60 * 3.2; i++) stepOpticalCamo(w1, P1, 1 / 60);
+      if (!P1.cloaked) throw new Error('camo must re-engage after the 3 s fire break');
+      P1.st.gun -= 5; stepOpticalCamo(w1, P1, 1 / 60);
+      if (P1.cloaked || !(P1.camo.offT > 2.9)) throw new Error('gun rounds fired must break the camo (ammo signature)');
+      for (let i = 0; i < 60 * 3.2; i++) stepOpticalCamo(w1, P1, 1 / 60);
+      const got = [];
+      const _ap = applyPlayerSubsystemHit;
+      w1.god = false;
+      applyPlayerSubsystemHit = (W_, a_, amt_) => { got.push(amt_); };
+      try {
+        hurt(w1, P1, 20, 'AUDIT AIM-120', null, null, null);
+        if (P1.cloaked || Math.abs(P1.camo.offT - 15) > 1e-6 || Math.abs(P1.camo.hitWindowT - 15) > 1e-6) throw new Error('a hit must break the camo for 15 s');
+        hurt(w1, P1, 20, 'AUDIT AIM-120', null, null, null);
+      } finally { applyPlayerSubsystemHit = _ap; w1.god = true; }
+      if (got.length !== 2 || Math.abs(got[0] - 20) > 1e-6 || Math.abs(got[1] - 30) > 1e-6) throw new Error('hit-break window must apply +50% to the next hit: ' + got.join(','));
+      for (let i = 0; i < 60 * 14; i++) stepOpticalCamo(w1, P1, 1 / 60);
+      if (P1.cloaked) throw new Error('camo must stay off during the 15 s hit break');
+      for (let i = 0; i < 60 * 1.2; i++) stepOpticalCamo(w1, P1, 1 / 60);
+      if (!P1.cloaked) throw new Error('camo must re-engage after the 15 s hit break');
+      drawWorld(rctx, w1); drawHud(rctx, w1);
+      // AI 레이더: 9km 탐지 불가 / 5km 탐지 · AI IR(후방, AB): 9km 락 불가(은신 아님이면 가능) / 7km 가능 · SAM: 7km 락 불가 / 5km 가능
+      const radAt = (d) => {
+        e.pos = [P1.pos[0], P1.pos[1], P1.pos[2] + d]; e.f = [0, 0, -1]; e.vel = [0, 0, -200];
+        e.rad = { state: 'NONE', t: 0, lost: 0, blockT: 0 }; e.radomeDead = false;
+        for (let i = 0; i < 5; i++) aiRadar(w1, e, P1);
+        return e.rad.state;
+      };
+      if (radAt(9000) !== 'NONE' || radAt(5000) === 'NONE') throw new Error('aiRadar must not detect a cloaked player at 9 km but must at 5 km');
+      P1.ab = true; P1.thr = 1;
+      const irAt = (d) => { e.pos = [P1.pos[0], P1.pos[1], P1.pos[2] - d]; e.f = [0, 0, 1]; return irLockOK(e, P1, [0, 0, 1], 30, w1, 'aim9'); };
+      const ir9 = irAt(9000), ir7 = irAt(7000);
+      P1.cloaked = false; const ir9u = irAt(9000); P1.cloaked = true;
+      if (ir9 || !ir7 || !ir9u) throw new Error('irLockOK must follow the eye rule (9 km false / 7 km true, uncloaked 9 km true): ' + ir9 + '/' + ir7 + '/' + ir9u);
+      P1.pos[1] = terrainH(P1.pos[0], P1.pos[2]) + 2500;
+      const samAt = (d) => {
+        const gz = P1.pos[2] + d;
+        const g = { kind: 'sam', id: 990001 + d, alive: true, pos: [P1.pos[0], terrainH(P1.pos[0], gz), gz], state: 'IDLE', stock: 4, reloadT: 0, rtick: 0, lockT: 0, lost: 0, blockT: 0, callsign: 'AUDIT SAM' };
+        for (let i = 0; i < 40; i++) aiSam(w1, g, 0.1);
+        return g.state === 'LOCK' && g.samTgt === P1;
+      };
+      const _tc = isTestCeasefire;
+      isTestCeasefire = () => false;
+      let s7 = true, s5 = false, em = null;
+      try {
+        s7 = samAt(6500); s5 = samAt(3500);
+        // 비행 중 IR 미사일: 위장 표적이 8km 밖이면 유도 상실
+        em = launch(w1, e, 'aim9', P1);
+        em.pos = [P1.pos[0], P1.pos[1], P1.pos[2] - 9500];
+        stepMissile(w1, em, 1 / 60);
+      } finally { isTestCeasefire = _tc; }
+      if (s7 || !s5) throw new Error('SAM site must not lock a cloaked player at ~7 km but must at ~4.3 km: ' + s7 + '/' + s5);
+      if (!em || !em.lost || !em.camoLost) throw new Error('an IR missile must lose a cloaked target beyond 8 km');
+      const hi = getOpticalCamoHudInfo(w1, P1);
+      if (!hi.show || !hi.text) throw new Error('camo HUD info missing');
+    });
+
+    // 4b-20) XFA-33B LSWM: 0번 슬롯 · 2발 · 900m/s 속도 유지 · 반경 520 광역 피해 · 75초 재장전 · 라벨 swbm · MPBM 기본 동작 불변
+    tryRun('XFA-33B LSWM (slot 0 / launch / blast / reload / labels)', () => {
+      const L = LSWM_SPEC;
+      if (!L || L.stock !== 2 || L.reloadT !== 75 || L.range !== 62000 || L.maxPathM !== 62000 || L.blastRadius !== 520 || L.directDmgPlayer !== 780 || L.splashDpsPlayer !== 160 || L.blastDur !== 4.4 || L.proxFuzeR !== 130 || L.speed !== 900 || L.turn !== 20 || L.life !== 48 || L.lb !== 1350 || !L.holdSpeed) throw new Error('LSWM_SPEC values wrong');
+      for (const s of [L.name, L.hitLabel, L.blastLabel]) {
+        const lo = s.toLowerCase();
+        if (lo.indexOf('swbm') < 0 || /b61|nuke|핵/.test(lo) || /gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm/.test(lo)) throw new Error('LSWM label must contain swbm and avoid nuke / gun tokens: ' + s);
+      }
+      if (MPBM_SPEC.stock !== 4 || MPBM_SPEC.speed !== 820 || MPBM_SPEC.blastRadius !== 340 || MPBM_SPEC.holdSpeed || MPBM_SPEC.maxPathM) throw new Error('MPBM_SPEC must stay unchanged');
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33b', mission: 1, air: true, god: true });
+      const P = w.player;
+      for (let i = 0; i < 400; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+      if (getSlotWeaponEntries(P, 0).map((x) => x.id).join(',') !== 'LSWM') throw new Error('XFA-33B slot 0 must hold LSWM');
+      selectWeapon(w, 0);
+      if (P.wsel !== 0 || getActiveSlotWeapon(P, 0) !== 'LSWM') throw new Error('slot 0 must select LSWM');
+      drawHud(rctx, w);
+      for (const x of [...w.escorts, ...w.bombers]) x.alive = false;
+      P.pos = [0, 4000, -6000]; P.vel = [0, 0, 220]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0];
+      P.radar.tgt = null; P.kh29Pt = null;
+      const tz = P.pos[2] + 30000;
+      const tg = { kind: 'bunker', name: 'AUDIT LSWM TGT', pos: [0, terrainH(0, tz) + 2, tz], vel: [0, 0, 0], hp: 99999, hpMax: 99999, alive: true, radius: 10, friendly: false };
+      w.ground.push(tg);
+      const st0 = Object.assign({}, P.st);
+      if (!fireLswm(w)) throw new Error('LSWM launch failed');
+      const m = w.mpbms[w.mpbms.length - 1];
+      if (!m || m.spec !== L || m.tgt !== tg || P.lswmSp.ammo !== 1 || P.st.mpbm !== st0.mpbm) throw new Error('LSWM launch state wrong');
+      let v5 = 0;
+      for (let i = 0; i < 60 * 90 && m.alive; i++) { stepMpbmMissile(w, m, 1 / 60); if (i === 300) v5 = V.len(m.vel); }
+      if (Math.abs(v5 - 900) > 1 || m.alive || !(tg.hp < 99999)) throw new Error('LSWM must hold 900 m/s and detonate on the target: ' + v5.toFixed(1) + ' / ' + (99999 - tg.hp));
+      // 광역 피해: 폭심 400m 피해 = 780 x (1 - 0.55 x 400/520), 600m 밖 무피해 · 잔류 충격파 구름 라벨
+      const det = [0, terrainH(0, -6000) + 300, -6000];
+      const near = { kind: 'tank', name: 'N', pos: [det[0] + 400, det[1], det[2]], vel: [0, 0, 0], hp: 5000, hpMax: 5000, alive: true, radius: 4 };
+      const far = { kind: 'tank', name: 'F', pos: [det[0] + 600, det[1], det[2]], vel: [0, 0, 0], hp: 5000, hpMax: 5000, alive: true, radius: 4 };
+      w.ground.push(near, far);
+      if (!fireLswm(w)) throw new Error('second LSWM launch failed');
+      const m2 = w.mpbms[w.mpbms.length - 1];
+      triggerMpbmExplosion(w, m2, det);
+      const expNear = L.directDmgPlayer * (1 - 0.55 * 400 / L.blastRadius);
+      const bl = w.mpbmBlasts[w.mpbmBlasts.length - 1];
+      if (Math.abs((5000 - near.hp) - expNear) > 1 || far.hp !== 5000 || !bl || bl.maxR !== 520 || bl.dur !== 4.4 || bl.label !== L.blastLabel) throw new Error('LSWM blast radius / damage wrong: ' + (5000 - near.hp) + ' / ' + (5000 - far.hp));
+      // 재장전: 2발 소진 → 거부 → 75초 뒤 2발
+      if (P.lswmSp.ammo !== 0 || P.lswmSp.reloadT !== 75 || fireLswm(w)) throw new Error('LSWM must start a 75 s reload after both rounds');
+      for (let i = 0; i < 60 * 74; i++) stepXfa33Specials(w, P, 1 / 60);
+      if (P.lswmSp.ammo !== 0) throw new Error('LSWM reloaded too early');
+      for (let i = 0; i < 60 * 1.2; i++) stepXfa33Specials(w, P, 1 / 60);
+      if (P.lswmSp.ammo !== 2) throw new Error('LSWM must reload both rounds after 75 s');
+      // 사거리 한도: 표적 없이 쏘면 비행거리 62km에서 기폭 (시간 한도 48초가 사거리를 자르지 않음)
+      P.pos = [0, 9000, -6000];
+      const m3 = launchMpbm(w, P, null, V.madd(P.pos, [0, 0.02, 1], 200000), false, L);
+      for (let i = 0; i < 60 * 120 && m3.alive; i++) stepMpbmMissile(w, m3, 1 / 60);
+      if (m3.alive || !(m3.path >= 61900 && m3.path <= 62950)) throw new Error('LSWM must detonate at its 62 km path: ' + Math.round(m3.path));
+      // MPBM 기본값: 제원 인자 없이 발사하면 기존 MPBM 그대로
+      const mp = launchMpbm(w, P, null, V.madd(P.pos, P.f, 9000), false);
+      if (mp.spec || mp.name !== MPBM_SPEC.name) throw new Error('launchMpbm without a spec must stay MPBM');
+      // 보급 시 LSWM 만재로 재생성 / 도감
+      if (!WPN_FLAVOR.LSWM || WPN_FLAVOR.LSWM.lines.join('').indexOf('장거리 충격미사일') < 0) throw new Error('LSWM flavor must use the glossary name');
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
@@ -1505,9 +1799,10 @@ try {
       }
       // 기존 S1/S2는 항상 등록
       for (const sid of ['s1_sky_dominion', 's2_crimson_horizon']) if (!BP_SEASONS[sid]) throw new Error('base season missing: ' + sid);
-      // S5(XF10F + FA-36 완성)는 등록되어 UI에 노출되고, T30 기체가 아직 없는 S6~S8은 대기 상태를 유지한다
+      // S5(XF10F + FA-36)·S6(XB-70A + XFA-33B) 완성 → 등록되어 UI에 노출 / T30 기체가 아직 없는 S7·S8은 대기 상태를 유지한다
       if (!BP_SEASONS.s5_azure_trident || !bpGetSeasonList().some((s) => s.id === 's5_azure_trident')) throw new Error('S5 AZURE TRIDENT must be registered once xf10f and fa36 exist');
-      for (const sid of ['s6_explosive_hammer', 's7_deception_intercept', 's8_rising_halo']) {
+      if (!BP_SEASONS.s6_explosive_hammer || !bpGetSeasonList().some((s) => s.id === 's6_explosive_hammer')) throw new Error('S6 EXPLOSIVE HAMMER must be registered once xb70a and xfa33b exist');
+      for (const sid of ['s7_deception_intercept', 's8_rising_halo']) {
         const sd = BP_SEASONS_PENDING[sid];
         if (!!BP_SEASONS[sid] !== sd.exclusives.every((ex) => !!AIRCRAFT[ex.key])) throw new Error(sid + ' registration must follow aircraft readiness');
       }
@@ -4013,6 +4308,49 @@ try {
   if (mpSrc.indexOf('payload.sodRunId = String(sodRunId).slice(0, 40)') < 0) throw new Error('client sendBaseHit must forward sodRunId');
 } catch (e) {
   fail('MP-SOD', e.stack || e.message);
+}
+
+// 4g-2c) XFA-33B 서버: GEN 5.0 · BOMBER · HP 330(상한 380 이내) · LSWM 라벨 공중 상한 280(swbm) / 기지 950 ·
+//        광학 위장 camo 플래그 서버 검증(기체 · CAPITAL_CONQUEST · 아군 점령 레이더 사이트 40km) · 6km 밖 위장 표적 락 무효 · snapshot 미러
+try {
+  const Module = require('module');
+  const origLoad = Module._load;
+  const srvPath = path.join(REPO, 'electron', 'mp-server.cjs');
+  let srv;
+  Module._load = function (req, ...rest) {
+    if (req === 'ws') return { WebSocketServer: class {}, WebSocket: { OPEN: 1 } };
+    return origLoad.call(this, req, ...rest);
+  };
+  try {
+    delete require.cache[require.resolve(srvPath)];
+    srv = require(srvPath);
+  } finally {
+    Module._load = origLoad;
+    delete require.cache[require.resolve(srvPath)];
+  }
+  if (srv.AIRCRAFT_GEN_MAP.xfa33b !== 5.0 || srv.AIRCRAFT_ROLE_MAP.xfa33b !== 'BOMBER') throw new Error('server GEN / ROLE for xfa33b wrong');
+  if (srv.resolveServerHpMax('xfa33b', 'AIR', null, false, 330) !== 330) throw new Error('xfa33b hp 330 must pass the server bomber cap unchanged');
+  for (const lbl of ['LSWM (SWBM 축소형) 광역 충격파', 'LSWM (SWBM 축소형) 잔류 충격파 구름']) {
+    if (srv.resolveMaxWeaponDamage(lbl, false) !== 280) throw new Error('LSWM air cap must stay 280 (swbm): ' + lbl);
+    if (srv.resolveMaxWeaponDamage(lbl, true) !== 950) throw new Error('LSWM base-hit cap must be the default 950: ' + lbl);
+  }
+  if (!srv.OPTICAL_CAMO_AIRCRAFT || !srv.OPTICAL_CAMO_AIRCRAFT.has('xfa33b')) throw new Error('OPTICAL_CAMO_AIRCRAFT must list xfa33b');
+  const cq = { radarSite: { enabled: true, owner: 'BLUE', groundPos: [0, 0, 0], pos: [0, 2200, 0] } };
+  if (!srv.camoTransmitterOk(cq, 'BLUE', [30000, 3000, 0]) || srv.camoTransmitterOk(cq, 'BLUE', [45000, 3000, 0]) || srv.camoTransmitterOk(cq, 'RED', [1000, 3000, 0])) throw new Error('camoTransmitterOk must require an own captured radar site within 40 km');
+  const room = { rules: { mode: 'CAPITAL_CONQUEST' }, match: { conquest: cq } };
+  const pk = (ac, pos, team) => ({ alive: true, branch: 'AIR', aircraft: ac, team: team || 'BLUE', pos });
+  if (!srv.isPeerCamoAllowed(room, pk('xfa33b', [5000, 3000, 0])) || srv.isPeerCamoAllowed(room, pk('f16', [5000, 3000, 0])) || srv.isPeerCamoAllowed({ rules: { mode: 'TDM' }, match: {} }, pk('xfa33b', [0, 3000, 0]))) throw new Error('isPeerCamoAllowed must check aircraft and mode');
+  if (!srv.camoRadarHidden([0, 0, 0], { camo: true, pos: [7000, 0, 0] }) || srv.camoRadarHidden([0, 0, 0], { camo: true, pos: [5000, 0, 0] }) || srv.camoRadarHidden([0, 0, 0], { camo: false, pos: [9000, 0, 0] })) throw new Error('camoRadarHidden must hide cloaked targets beyond 6 km only');
+  const srcS = fs.readFileSync(srvPath, 'utf8');
+  if (srcS.indexOf('peer.camo = !!msg.camo && isPeerCamoAllowed(room, peer);') < 0 || srcS.indexOf('camo: !!(p.camo && p.alive),') < 0 || srcS.indexOf('if (lockTgt && camoRadarHidden(peer.pos, lockTgt)) peer.lockTargetId = null;') < 0) throw new Error('state:update camo validation / snapshot mirror / lock validation missing');
+  const mpSrc = fs.readFileSync(path.join(REPO, 'public', 'game', 'multiplayer.js'), 'utf8');
+  if (mpSrc.indexOf('camo: !P.isSurface && !!P.cloaked,') < 0 || mpSrc.indexOf('rec.ent.cloaked = !!p.camo && !!p.alive;') < 0) throw new Error('client camo send / receive mirror missing');
+  const html = fs.readFileSync(INDEX_HTML, 'utf8');
+  if (html.indexOf('<script src="sim/optical_camo.js"></script>') < 0) throw new Error('index.html must load sim/optical_camo.js');
+  const mainSrc = fs.readFileSync(path.join(GAME_DIR, 'main.js'), 'utf8');
+  if (mainSrc.indexOf("case 'Home': case 'Numpad9':") < 0 || html.indexOf('Home / Num 9') < 0) throw new Error('Home / Numpad9 optical camo key binding or help line missing');
+} catch (e) {
+  fail('MP-XFA33', e.stack || e.message);
 }
 
 // 4g-3) 가변 전진익(morph) 리플레이 연동: 전개율(mf)을 기록하고 보간해야 한다 (체크포인트는 VM 시험이 왕복 검증)

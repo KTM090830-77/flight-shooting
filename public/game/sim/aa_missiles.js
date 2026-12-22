@@ -265,6 +265,8 @@ function irLockOK(sh, e, dir, coneDeg, W_opt, wpnKeyOpt) {
   const rel = V.sub(e.pos, sh.pos), d = V.len(rel);
   const cd = coneDeg == null ? IR_CONE_DEG : coneDeg;
   if (V.angle(rel, dir || sh.f) >= cd * D2R || d >= irRange(sh, e, wKey) || !hasLOS(sh.pos, e.pos)) return false;
+  // 광학 위장: IR 시커는 육안 규칙(8km 초과 은신)을 따른다
+  if (e.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(sh.pos, e).eye) return false;
   if (W_ref && isPreFlared(W_ref, sh, e, dir || sh.f, wSpec)) return false;
   return true;
 }
@@ -338,6 +340,7 @@ function launch(W, owner, type, tgt) {
     }
   }
   triggerStealthBayOpen(owner, W);
+  if (owner.kind === 'player' && typeof noteCamoFired === 'function') noteCamoFired(W, owner);   // 광학 위장 3초 해제
   W.missiles.push(m); W.stats.launched++;
   if (owner.kind === 'player' && typeof window !== 'undefined' && window.SFX) {
     window.SFX.playMissileLaunch(!!(w && w.lb >= 450));
@@ -431,6 +434,7 @@ function fire(W) {
       if (actId && actId.startsWith('HELIOS:')) { triggerStealthBayOpen(P, W); return startPlayerHeliosCore(W); }
       if (actId === 'HPAA' && typeof fireHpaa === 'function') return fireHpaa(W);
       if (actId === 'SOD' && typeof startSodRun === 'function') return startSodRun(W);
+      if (actId === 'LSWM' && typeof fireLswm === 'function') return fireLswm(W);
       if (P.hasKh31p) { triggerStealthBayOpen(P, W); return fireKh31p(W); }
       return;
     }
@@ -792,6 +796,7 @@ function gunFire(W, a, dt, spread, dmg, rate) {
     }
   }
   if (fired) triggerStealthBayOpen(a);
+  if (fired && a.kind === 'player' && typeof noteCamoFired === 'function') noteCamoFired(W, a);   // 광학 위장 3초 해제
   if (a.st.gun <= 0) a.gunAcc = 0;
 }
 
@@ -1370,6 +1375,7 @@ function findNearestRadarSeekerTarget(W, m, dir, maxRange, fovRad) {
     if (d < 80 || d > bestDist) continue;
     if (V.angle(rel, dir) > fovRad) continue;
     if (isIepwsRearBlocked(m.pos, c)) continue;
+    if (c.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(m.pos, c).radar) continue;   // 광학 위장: 레이더 규칙
     if (!hasLOS(m.pos, c.pos)) continue;
     // 원거리에서 완벽히 빔 노치 중인 표적은 레이더 반사 약화로 건너뜀 (2.5km 이내 근접 시 강제 포착)
     const ns = (typeof notchSpeed === 'function') ? notchSpeed(m.pos, c.pos, c.vel) : 999;
@@ -1467,6 +1473,15 @@ function stepMissile(W, m, dt) {
     } else if (m.orig && m.orig.kind === 'player' && !m._iepwsDefMsg) {
       m._iepwsDefMsg = true;
       call(W, 'IEPWS DEFLECTED MISSILE!', '#7dff8a');
+    }
+  }
+  // 광학 위장 표적: 비행 중 시커가 지금 거리에서 표적을 볼 수 없으면 유도 상실 (IR = 육안 규칙 / 레이더 유도 = 레이더 규칙)
+  if (!m.lost && m.orig && m.orig.cloaked && (m.tgt === m.orig || !m.tgt || (m.loal && !m.seekOn)) && typeof cloakVisibility === 'function') {
+    const cvM = cloakVisibility(m.pos, m.orig);
+    if (!(w.seek === 'IR' ? cvM.eye : cvM.radar)) {
+      m.lost = true;
+      m.radiating = false;
+      m.camoLost = true;
     }
   }
   const pa = m.owner.kind === 'player' && w.seek === 'ARH';

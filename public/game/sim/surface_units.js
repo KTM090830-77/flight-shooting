@@ -1507,6 +1507,7 @@
           for (const e of arr) {
             if (!e || !e.alive || !e.pos) continue;
             if ((e.side != null ? e.side : 1) === sq.side) continue;
+            if (e.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(sq.pos, e).eye) continue;   // 광학 위장: MANPADS 육안 규칙
             const d = V.dist(sq.pos, e.pos);
             const isHeli = !!(e.isHeli || (e.ac && e.ac.isHeli));
             if (isHeli) {
@@ -1882,6 +1883,7 @@
         for (const e of arr) {
           if (!e || !e.alive || !e.pos || (e.side != null ? e.side : 1) === u.side) continue;
           if (isAir && !spec.hasAirLead && spec.classKey !== 'IFV') continue;
+          if (isAir && e.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(u.pos, e).radar) continue;   // 광학 위장: 레이더 사격통제 규칙
           const d = V.dist(u.pos, e.pos);
           if (d < bestD) { bestD = d; bestTgt = e; }
         }

@@ -3365,5 +3365,218 @@ const FA36_SOD_SPEC = {
   }
 })();
 
+// ============================================================================
+// Wave 3 S6 T30 가상기: XFA-33B Fenrir (레서스 · 다면체 크롭드 델타 + 하향 윙렛 + V미익 + 카나드 · 요 방향 TVC 주엔진 2기 + 중앙 선회 리프트 엔진 VTOL)
+//  - 원작 근거: PLAN_BATTLEPASS_S5_S8 §4 (acecombat.wiki.gg/wiki/XFA-33_Fenrir) · 제원은 §9.3 승인값 · 폭장은 §9.13 (폭격기로 출시)
+//  - 특수 장비: 광학 위장(OPTICAL_CAMO_SPEC, sim/optical_camo.js · Home/Numpad9) + 0번 슬롯 LSWM(LSWM_SPEC, §9.7) · HPM 없음
+// ============================================================================
+// 광학 위장 (§5.1 · §9.9 · §9.11 확정): 송신기 40km 이내에서만 · 활성 중 마하 1.5 · 무장 발사 3초 / 피탄 15초 해제 · 피탄 해제 중 받는 피해 +50%
+//  은신 거리 구간(관측자까지 3D 거리): 8km 초과 = 육안·레이더 모두 안 보임 / 6~8km = 육안만 보임 / 6km 이내 = 모두 보임
+//  싱글 AWACS 가상 기준점: 플레이어 수평 진행 방향 반대 20km · 고도 12km (매 프레임 갱신)
+const OPTICAL_CAMO_SPEC = {
+  name: '광학 위장 (OPTICAL CAMO)',
+  rangeM: 40000,
+  machCap: 1.5, machCapBand: [0.05, 0.03], machHard: 1.55, overspeedDecel: 40,
+  fireBreakT: 3.0, hitBreakT: 15.0, hitDmgMul: 1.5,
+  hideAllM: 8000, eyeOnlyM: 6000,
+  awacsBackM: 20000, awacsAltM: 12000,
+};
+// LSWM (§9.7 확정): MPBM보다 넓고 강하고 적고 느린 재장전 · 에이스 컴뱃 출신 가상 무장 지속추진 규칙 → 900m/s 속도 거버너 · 비행거리 62km에서 기폭(life 48초는 보조 한도)
+//  라벨에 'swbm'을 넣어 서버 공중 피격 상한 280(mpbm/swbm 묶음)을 그대로 쓴다 · 기지 피격은 기본 상한 950 (핵 판정 문자열 없음)
+const LSWM_SPEC = {
+  key: 'lswm', name: 'LSWM (SWBM 축소형)',
+  stock: 2, reloadT: 75.0,
+  speed: 900, accel: 260, holdSpeed: true,
+  turn: 20, gmax: 18,
+  range: 62000, maxPathM: 62000,
+  proxFuzeR: 130, blastRadius: 520, blastDur: 4.4,
+  directDmgPlayer: 780, splashDpsPlayer: 160, directDmgBoss: 0, splashDpsBoss: 0,
+  life: 48, lb: 1350,
+  hitLabel: 'LSWM (SWBM 축소형) 광역 충격파',
+  blastLabel: 'LSWM (SWBM 축소형) 잔류 충격파 구름',
+};
+(function registerWave3Xfa33b() {
+  if (typeof AIRCRAFT === 'undefined') return;
+
+  // 공개 수치 없음 → 게임 기준 기체(H-20 · B-1B · Tu-160M2)에서 내삽한 §9.3 승인값
+  //  추중비(AB, 절반 연료 59t) 약 0.72 · 날개하중 약 328kg/m² · 호버링 가능 중량 약 52t(stovlMaxN 510kN) → 절반 연료에서는 STOVL 단거리 활주 이륙
+  //  주엔진 TVC는 요 방향만(g 0 / gNeg 0): X키는 중앙 리프트 엔진 노즐(0/45/90°) 전환에 쓰이므로 요 TVC는 공중에서 항상 작동(tvcAlwaysOn)
+  if (!AIRCRAFT.xfa33b) {
+    AIRCRAFT.xfa33b = {
+      key: 'xfa33b',
+      name: 'XFA-33B Fenrir',
+      desc: '배틀패스 S6 티어 30 최종 보상 · 레서스 다면체 크롭드 델타 VTOL 전투폭격기 · 광학 위장 · 요 방향 TVC · LSWM 장거리 충격미사일 · 대형 내부 폭탄창',
+      emptyLb: 100000,
+      fuelLb: 60000,
+      wetN: 94000 * LBF,       // 주엔진 2기 합계 (기당 47,000lbf)
+      dryN: 62000 * LBF,
+      burnDry: (0.70 * 62000 / 3600) * 0.75,
+      abMul: 3.0,
+      S: 180.0,
+      cd0: 0.0150,
+      k: 0.060,
+      clA: 0.092 * R2D,
+      aStall: 20 * D2R,
+      clMax: 1.55,
+      maxAoA: 25 * D2R,
+      fcsAoA: 21 * D2R,
+      pr: 30 * D2R,
+      rr: 72 * D2R,
+      yr: 18 * D2R,
+      fcsG: 4.5,
+      structG: 6.5,
+      hp: 330,                 // 서버 BOMBER 상한 380 이내
+      gearH: 3.0,
+      gun: 300,
+      gunName: 'M61A2(XFA-33 varient)',
+      gunRate: 100,
+      gunDmg: 8,
+      rwrDeg: 1.0,
+      maws: { range: 10000 },
+      cmMax: 120,
+      maxStt: 2,
+      sttPeriphery: 2.0,
+      twsPenalty: 0.30,
+      supercruise: false,
+      hasIrst: false,
+      hasTgp: false,
+      internalBombBay: true,   // 대형 내부 폭탄창 2개 + 측면 AAM 베이 → 외부 항력 없음
+      tvc: { g: 0, gNeg: 0, gYaw: 3.0, drag: 0.03 },
+      tvcAlwaysOn: true,
+      stovlMaxN: 510000,       // 중앙 리프트 엔진 + 주엔진 하향 성분 합산 STOVL 추력 (약 114,700lbf · 해수면 약 52t 호버링)
+      stovlThrustCap: true,    // 노즐 전환 중 추력은 stovlMaxN이 상한 (애프터버너 추력으로 대체되지 않음)
+      hasViff: true,
+      viffMode: 'STOVL_ONLY',
+      viffMaxKt: 180,
+      viffAutoRetractKt: 185,
+      viffAngles: [0, 45, 90],
+      viffRate: 25,            // 대형 리프트 엔진 선회 (F-35B 40°/s보다 느림)
+      opticalCamo: true,
+      xfa33Lswm: true,
+      ammoNames: { aim9: 'AIM-9X', aim120: 'AIM-120C' },
+      loadouts: [
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, gbu31: 12 },
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, jassm: 8 },
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, bomb: 'mk84', bombs: 12, bombArms: Array(12).fill(0.1) },
+      ],
+      loadouts2: [
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, gbu31: 12 },
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, bomb: 'fab1500', bombs: 8, bombArms: Array(8).fill(0.1) },
+      ],
+      loadouts3: [
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, jassm: 8 },
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, gbu31: 12 },
+      ],
+      loadouts4: [
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, gbu31: 12 },
+        { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, jassm: 8 },
+      ],
+    };
+  }
+
+  const k = 'xfa33b';
+  // 기동·에너지 프로파일: 같은 계열 대형 폭격기 값을 복사 (원본 객체 공유 금지)
+  for (const tbl of [
+    typeof BFM_PROFILE !== 'undefined' ? BFM_PROFILE : null,
+    typeof ENERGY_FIGHT_PROFILE !== 'undefined' ? ENERGY_FIGHT_PROFILE : null,
+    typeof SPEED_AGILITY_PROFILE !== 'undefined' ? SPEED_AGILITY_PROFILE : null,
+    typeof RSS_PROFILE !== 'undefined' ? RSS_PROFILE : null,
+  ]) {
+    if (!tbl || tbl[k]) continue;
+    const src = ['h20', 'b1b', 'tu160m2'].find((s) => tbl[s]);
+    if (src) tbl[k] = Object.assign({}, tbl[src]);
+  }
+  if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+    THROTTLE_AIRBRAKE_PROFILE.xfa33b = { thrUp: 0.46, thrDn: 0.52, sbIn: 1.80, sbOut: 2.40, desc: '대형 쌍발 주엔진(중간 추력 응답)과 다면체 동체 스피드브레이크' };
+  }
+  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.xfa33b = { cat: 'BOMBER', sub: 'VTOL 전투폭격' };
+  if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE.xfa33b = 'CROPPED_DELTA';
+  if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK.xfa33b = 'OMNI';   // 에이스 컴뱃 가상기 공통
+  if (typeof FICTIONAL_AIRCRAFT_KEYS !== 'undefined') FICTIONAL_AIRCRAFT_KEYS.add(k);
+  if (typeof AIRCRAFT_RWR !== 'undefined') {
+    AIRCRAFT_RWR.xfa33b = { type: 'DIGITAL', model: '레서스 통합 광대역 ESM', short: 'LSS-EW', evasionTier: 3 };
+  }
+  if (typeof RADAR_PROFILE !== 'undefined') {
+    // 일반 다기능 AESA (공중·지상 겸용, 지상 전용 아님) · GMTI/SAR 지상 이동 표적 모드 포함
+    RADAR_PROFILE.xfa33b = { gen: 'AESA', radar: '레서스 다기능 AESA (공중·GMTI 겸용)', detRangeM: 180000, lockRangeM: 140000, fovDeg: 70, lookDownMul: 0.98, stealthDetMul: 1.25, lpi: true, gmti: true, gmtiRangeM: 120000, notchGateMs: 14, notchBlockT: 1.4 };
+  }
+  if (typeof AIRCRAFT_TOP_MACH !== 'undefined') AIRCRAFT_TOP_MACH.xfa33b = 2.2;   // [설정] 폭격기급 (§9.3)
+  if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc) && !STORES.internalAc.includes(k)) STORES.internalAc.push(k);
+  if (typeof AC_GUN_MOUNT_OVERRIDE !== 'undefined') AC_GUN_MOUNT_OVERRIDE.xfa33b = { xOff: 0.95, yOff: -0.62 };   // 기수 우측 하부 (전륜 포드 옆)
+  if (typeof AC_GUN_MUZZLES !== 'undefined') AC_GUN_MUZZLES.xfa33b = { convergenceM: 800, barrels: [[0.95, -0.62, 11.2]] };
+  if (typeof AC_WEAPON_MOUNT_PROFILE !== 'undefined') {
+    const wmSrc = AC_WEAPON_MOUNT_PROFILE.b1b || AC_WEAPON_MOUNT_PROFILE.h20;
+    if (wmSrc) AC_WEAPON_MOUNT_PROFILE.xfa33b = Object.assign({}, wmSrc, { halfSpan: 10.5 });
+  }
+  if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') {
+    PYLON_AIRFRAME_CAP_OVERRIDES.xfa33b = { maxPayloadLb: 36000, maxArh: 4, maxIr: 2, maxAamTotal: 6, maxCruise: 8, maxAshm: 0 };
+  }
+  if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') {
+    UNIFIED_M3_LOADOUTS.xfa33b = [
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, gbu31: 12 },
+      { aim9: 2, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0, jassm: 8 },
+    ];
+  }
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+    // 센서·세대 처리는 5세대(genIdx 3) · 멀티 PT 비용 5.0 (§7-9 승인 · 서버 AIRCRAFT_GEN_MAP과 일치)
+    TECH_TREE_AIRCRAFT.xfa33b = {
+      key: 'xfa33b', nation: 'bp', gen: '5', genIdx: 3, mpCost: 5.0, col: 1, row: 5, cost: 0, prereq: [],
+      bpSeasonId: 's6_explosive_hammer', bpTierReq: 30, role: 'S6 T30 · 광학 위장 VTOL 전투폭격기',
+    };
+  }
+
+  if (typeof AC_FLAVOR !== 'undefined' && !AC_FLAVOR.xfa33b) {
+    AC_FLAVOR.xfa33b = [
+      '레서스 공군 신무기 연구소가 오렐리아 침공전의 결전 병기로 개발한 실험 전투공격기를 바탕으로, 다면체 크롭드 델타 날개와 광학 위장, 아래로 선회하는 중앙 리프트 엔진을 그대로 살린 채 대형 동체를 폭격 임무에 맞게 다듬은 VTOL 전투폭격기.',
+      '레이더 반사를 흩어 놓는 다면체 동체에 끝을 잘라 낸 크롭드 델타 주익을 달고, 날개 끝에는 아래로 꺾인 윙렛을, 꼬리에는 V자 미익을, 기수 옆에는 카나드를 두었다. 동체 좌우의 이중 흡입구가 주엔진 2기에 공기를 보내며, 주엔진 노즐은 좌우로만 꺾이는 추력편향으로 큰 기체의 방향을 잡는다. 동체 가운데의 제3 동력장치는 아래로 선회해 수직 추력을 내므로 가벼운 상태에서는 제자리에서 떠오르고, 무장과 연료를 가득 실으면 짧은 활주로 이륙한다. 조종석은 캐노피 없이 외부 영상을 조종사에게 직접 보여 주는 코핀(COFFIN) 체계로 덮였고, 전륜은 조종석 아래 입 모양 포드에 접혀 들어간다.',
+      '동체 안의 대형 폭탄창 2개에는 GPS 유도 폭탄이나 일반 폭탄, 순항미사일을 나눠 싣고, 좌우 측면 무장창에는 자위용 중거리·단거리 공대공 미사일을, 기수 아래에는 20mm 기관포를 갖췄다. 특수 격납부에는 넓은 범위를 충격파로 휩쓰는 장거리 충격미사일 LSWM 2발이 들어가며, 다기능 AESA 레이더는 공중 표적과 지상 이동 표적을 함께 추적한다. 가장 큰 특징인 광학 위장은 지상 송신기에서 받은 신호로 기체 표면에 주변 풍경을 덧입혀 먼 거리의 눈과 레이더에서 모습을 지우지만, 송신기에서 멀어지면 작동하지 않고 무장을 쏘거나 피탄되면 잠시 풀린다.',
+      '전쟁 말기 레서스의 거대 비행 요새 글레이푸닐과 함께 최후의 결전 병기로 꼽혔으며, 송신기 망 안에서 모습을 감추었다 드러내기를 반복하며 기습하는 전법으로 오렐리아 공군에게 큰 위협이 되었다. 전쟁이 끝난 뒤 오렐리아가 재생산한 기체는 광학 위장과 수직 이착륙 장치를 덜어 낸 경량형이었으므로, 원형의 대형 동체와 특수 장비를 고스란히 간직한 이 폭격형은 레서스가 꿈꾼 궁극의 무기에 가장 가까운 모습으로 남았다.',
+      '북유럽 신화에서 신들조차 두려워해 마법의 끈 글레이푸닐로 묶어 두었던 거대한 늑대의 이름을 따 「펜리어」라는 애칭으로 불린다.',
+    ];
+  }
+
+  if (typeof WPN_FLAVOR !== 'undefined') {
+    const lswmFl = {
+      title: 'LSWM',
+      sub: '레서스 · XFA-33B Fenrir 특수 격납부 장거리 충격미사일 (SWBM 축소형)',
+      lines: [
+        '광역 충격파 탄도 미사일 SWBM을 전투기급 특수 격납부에 들어가도록 줄여 만든 장거리 충격미사일이다.',
+        '지속 추진 모터가 비행 내내 초속 900m 안팎의 순항 속도를 유지하고, 약 62km를 날면 스스로 기폭한다. 선회는 둔하지만 빠른 속도로 먼 표적까지 단숨에 닿는다.',
+        '표적 130m 이내를 지나거나 지면에 닿으면 반경 520m의 충격파를 일으키고, 4초 넘게 남는 고열 구름이 그 안의 편대와 지상 시설을 계속 태운다.',
+        '격납부에는 2발만 들어가며, 모두 쏘고 나면 다시 채우는 데 오랜 시간이 걸려 결정적인 순간을 골라 써야 한다.',
+        '원형 무장보다 작아진 크기와 넓은 파괴 범위를 함께 담아 「LSWM(장거리 충격미사일)」로 불린다.',
+      ],
+    };
+    WPN_FLAVOR.lswm = lswmFl;
+    WPN_FLAVOR.LSWM = lswmFl;
+    WPN_FLAVOR[LSWM_SPEC.name] = lswmFl;
+    const camoFl = {
+      title: '광학 위장',
+      sub: '레서스 · XFA-33 Fenrir 기체 표면 광학 위장 체계 (지상 송신기 연동)',
+      lines: [
+        '기체 표면 전체에 주변 하늘과 지형의 모습을 덧입혀 기체를 사람의 눈과 센서에서 감추는 능동형 위장 체계다.',
+        '위장 영상과 제어 신호를 레이더 사이트나 기지 같은 지상 송신기에서 받아야 하므로, 송신기에서 40km 넘게 멀어지거나 송신기를 잃으면 곧바로 꺼진다.',
+        '8km 밖에서는 눈과 레이더 모두에 잡히지 않고, 6~8km에서는 눈에만 보이며, 6km 안으로 들어오면 원래 모습이 드러난다.',
+        '무장을 쏘면 3초, 피탄되면 15초 동안 위장이 풀리고, 피탄 뒤 15초 동안은 표면 장치가 손상된 상태라 받는 피해가 50% 커진다. 작동 중에는 위장 표면을 지키기 위해 속도가 마하 1.5로 제한된다.',
+        '빛을 다루어 모습을 지우는 기술이라는 뜻에서 「광학 위장(옵티컬 카모)」으로 불린다.',
+      ],
+    };
+    WPN_FLAVOR.optical_camo = camoFl;
+    WPN_FLAVOR[OPTICAL_CAMO_SPEC.name] = camoFl;
+    WPN_FLAVOR['광학 위장'] = camoFl;
+    WPN_FLAVOR['M61A2(XFA-33 varient)'] = {
+      title: 'M61A2 20mm (XFA-33)',
+      sub: '레서스 개량 · XFA-33 Fenrir 기수 하부 매립 20mm 개틀링 (300발)',
+      lines: [
+        'XFA-33의 대형 기수 아래 전륜 포드 옆에 매립된 20mm 6연장 회전식 기관포로, 폭격 임무 중 자위와 근접 마무리를 맡는다.',
+        '광학 위장 표면을 해치지 않도록 포구를 평소에는 덮개 안에 숨기고, 사격하는 순간에만 덮개를 연다.',
+        '탄창은 300발로 전투기보다 적지만, 초당 100발의 연사 속도로 짧은 사격 기회에 탄을 집중한다.',
+        '사격하면 포구 섬광 때문에 위장이 잠시 풀리므로, 은신 중에는 쏘는 시점을 신중하게 골라야 한다.',
+        '거대한 늑대의 이빨에 빗대 「펜리어의 송곳니(기수 20mm 발칸)」로 통한다.',
+      ],
+    };
+  }
+})();
+
 // Wave 2~4 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)
 bpRegisterReadySeasons();

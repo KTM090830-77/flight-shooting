@@ -638,7 +638,8 @@ radEnvMul = 기상 radarMul × 국가 교리 radarRangeMul
 7. 프로토콜 버전 필드가 **없다**. 필드 추가는 대체로 안전(서버가 모르는 필드를 무시)하나 **의미를 바꾸는 변경은 안전하지 않다** → 클라이언트·서버를 함께 배포한다.
 
 ### 12.3 클라이언트 ↔ 서버 미러 표
-서버가 따로 가진 표: `AIRCRAFT_GEN_MAP`(142개), `AIRCRAFT_ROLE_MAP`(103개), `EW_JAM_AIRCRAFT`, `RECON_AIRCRAFT`, `HELI_AIRCRAFT`, `STEALTH_MULTIROLE_AIRCRAFT`, `EMERGENCY_BOMBERS`, `SURFACE_UNIT_NAVAL_HP`, `NAVAL_FACTION_HP_MUL`, `SURFACE_SMALLCAL_MUL`.
+서버가 따로 가진 표: `AIRCRAFT_GEN_MAP`(142개), `AIRCRAFT_ROLE_MAP`(103개), `EW_JAM_AIRCRAFT`, `RECON_AIRCRAFT`, `HELI_AIRCRAFT`, `STEALTH_MULTIROLE_AIRCRAFT`, `OPTICAL_CAMO_AIRCRAFT`(클라이언트 `ac.opticalCamo` 기체), `EMERGENCY_BOMBERS`, `SURFACE_UNIT_NAVAL_HP`, `NAVAL_FACTION_HP_MUL`, `SURFACE_SMALLCAL_MUL`.
+- 광학 위장 미러 필드 `camo`(§12.2 항목 5의 세 곳): 클라이언트 `state:update.camo`(=`P.cloaked`) → 서버가 `isPeerCamoAllowed`(기체·`CAPITAL_CONQUEST`·자기 팀 점령 레이더 사이트 40km)로 다시 판정해 `peer.camo` → `peersSnap.camo` → 클라이언트 원격 엔티티 `ent.cloaked`. 위장 표적에 대한 6km 밖 `lockTargetId`는 서버가 지운다(`camoRadarHidden`). `[AUDIT]` 4g-2c.
 - **`[AUDIT]` 대조**: 해군 HP 표·진영 배율(`audit.cjs:895-925`, 서버 소스를 텍스트로 파싱), `SURFACE_SMALLCAL_MUL`.
 - **`[AUDIT]` 4h**: `AIRCRAFT_GEN_MAP`이 전 `AIRCRAFT` 키를 덮고, 서버 역할(`resolveAircraftRole`)이 클라이언트 `getAircraftRoleClass`와 같고, `HELI_AIRCRAFT`·`RECON_AIRCRAFT`·`EW_JAM_AIRCRAFT`가 클라이언트 `isHeli`·`isRecon`·`hasJammer`와 맞는다. `mpCost`가 있는 노드는 서버 세대표와 같다(4b-8).
 - 서버 `ROLE_MAP` 미등록 기체는 `MULTIROLE`이다. 이 역할이 클라이언트와 같을 때만 생략할 수 있다(4h가 확인).

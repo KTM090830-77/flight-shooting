@@ -152,6 +152,11 @@ function getSlotWeaponEntries(P, slot) {
       list.push({ id: 'HPAA', name: 'HPAA', ammo: fs.hpaa.ammo, regen: true });
       list.push({ id: 'SOD', name: 'SOD', ammo: fs.sod.ammo, regen: true });
     }
+    if (P.ac && P.ac.xfa33Lswm && typeof getLswmState === 'function') {
+      // XFA-33B Fenrir: LSWM 2발 (전량 소진 후 75초 재장전)
+      const ls = getLswmState(P);
+      if (ls) list.push({ id: 'LSWM', name: 'LSWM', ammo: ls.ammo, regen: true });
+    }
   }
   return list;
 }
@@ -446,6 +451,8 @@ function stepWorld(W, inp) {
   if (W.mission === 8 && W.carrier && W.carrier.alive) stepMission7Carrier(W, dt);
   if (W.mission === 8) stepMission7Patrols(W, dt);
   W._arclightGlitchHit = false;
+  // 광학 위장(XFA-33): 송신기·해제 타이머·발사 감지 → P.cloaked 갱신 (stepPlayer의 마하 상한이 이 상태를 쓴다)
+  if (P && P.ac && P.ac.opticalCamo && typeof stepOpticalCamo === 'function') stepOpticalCamo(W, P, dt);
   if (P.alive) {
     stepPlayer(W, P, inp, dt);
     if (!P.isSurface) {
@@ -463,6 +470,7 @@ function stepWorld(W, inp) {
       if (typeof stepAdfxTls === 'function') stepAdfxTls(W, P, dt);
       if (P.ac && P.ac.heliosCore && typeof stepHeliosCore === 'function') stepHeliosCore(W, P, dt, inp);
       if (P.ac && P.ac.fa36Specials && typeof stepFa36Specials === 'function') stepFa36Specials(W, P, dt);
+      if (P.ac && P.ac.xfa33Lswm && typeof stepXfa33Specials === 'function') stepXfa33Specials(W, P, dt);
       if (P.ac && (P.ac.bellyEml || P.ac.stdEml) && typeof stepRailExtras === 'function') stepRailExtras(W, P, dt);
       if (typeof stepAircraftFires === 'function') stepAircraftFires(W, P, dt, true);
     } else {

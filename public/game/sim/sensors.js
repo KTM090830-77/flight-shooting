@@ -345,6 +345,8 @@ const AIRCRAFT_RCS_M2 = {
   yf12a: 10.0,
   // 마하 3 시험 폭격기 XB-70A: 56m 대형 기체 · 상자형 엔진 흡입구·쌍수직미익 (공개 값 없음, Tu-22M3급 추정)
   xb70a: 30.0,
+  // XFA-33B Fenrir: 다면체 동체 + 내부 무장창이지만 폭격기급 대형 기체 (광학 위장은 레이더 스텔스가 아님, §9.3 약 4m²)
+  xfa33b: 4.0,
   // 대형 중전투기 · 폭격기 (10 ~ 45 m²)
   '15': 12.0, f15: 12.0, f15j: 12.0, f15e: 12.5, '15x': 11.5, f15ex: 11.5, f15smtd: 12.0, f15jsi: 11.5, f14d: 14.0,
   '27': 14.0, su27: 14.0, '33': 15.0, su33: 15.0, '34': 12.0, su34: 12.0, su35: 10.5, su30sm2: 14.5, '47': 9.5, su47: 9.5,
@@ -1514,6 +1516,16 @@ function stepRadar(W, P, dt) {
       const effFov = eff.fovRad * (realRadOn ? 0.76 : 1.0);
       det = d < eff.detR * radEnvMul && V.angle(rel, P.f) < effFov && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
     }
+    // 광학 위장 기체(원격 플레이어 등): 거리 구간 규칙 — 레이더는 radar, IRST는 육안(eye) 규칙 (sim/optical_camo.js cloakVisibility)
+    if (e.cloaked && typeof cloakVisibility === 'function') {
+      const cv = cloakVisibility(P.pos, e);
+      if (!(isIrst ? cv.eye : cv.radar)) {
+        det = false;
+        tr.tws = false;
+        if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 광학 위장 표적', 2); }
+        if (R.tgt === e.id && !isIrst) R.tgt = null;
+      }
+    }
     if (det) { tr.pos = e.pos.slice(); tr.vel = e.vel.slice(); tr.age = 0; tr.noRange = isIrst; }
     // 레이더 기체별 최대 락온 거리(lockRangeM) 초과 시 STT 자동 해제
     if (!isIrst && R.sttSet.includes(e.id) && d > eff.lockR * radEnvMul * 1.08) {
@@ -1717,6 +1729,8 @@ function isAirTargetSpotted(W, P, e) {
   if (e.side === 0 || e.isFriendly || e.isTanker) return true;
   if (isHighAltAwacsProtected(W, e, P)) return false;
   if (W.mpDfmState && W.mpDfmState.active && W.mpDfmState.tgt === e) return true;
+  // 광학 위장 기체: 육안 규칙(8km 초과 완전 은신)이 데이터링크·레이더 트랙보다 우선
+  if (e.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(P.pos, e).eye) return false;
   if (P.irTgt === e) return true;
   // 0) 1~2세대 클래식 제트기(무레이더): 거리와 무관하게 시선(LOS)만 확보되면 표적 식별·마커 표시!
   if (P.ac && P.ac.isClassicJet && isTargetVisibleFromPos(P.pos, e.pos, 4)) return true;
@@ -1919,7 +1933,8 @@ function stepRwr(W, P, dt) {
     if (mode === 'STT') return clamp(base * 0.82 + 0.24, 0.28, 1);
     return clamp(base * 0.78, 0.06, 0.82);
   };
-  for (const e of W.escorts) if (e.alive && e.rad.state !== 'NONE') {
+  for (const e of W.escorts) if (e.alive && e.rad && e.rad.state !== 'NONE') {
+    if (e.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(P.pos, e).radar) continue;   // 광학 위장 원격 기체: 레이더 규칙 밖이면 RWR 접촉도 숨김
     const d = V.dist(e.pos, P.pos);
     const dy = e.pos[1] - P.pos[1];
     const isAw = !!(e.isAwacs || e.code === 'AWACS' || /AWACS/i.test(e.callsign || ''));

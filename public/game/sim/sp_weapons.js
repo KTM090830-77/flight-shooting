@@ -2373,3 +2373,55 @@ function stepFa36Specials(W, P, dt) {
     D.sol = (P.wsel === 0 && isSlotWeaponActive(P, 0, 'SOD')) ? computeSodSolution(W, P, (P.gmtiLock && P.gmtiLock.alive) ? P.gmtiLock : null) : null;
   }
 }
+
+// ============================================================================
+// XFA-33B Fenrir 특수 무장 (0번 슬롯): LSWM 장거리 충격미사일 2발 · 전량 소진 후 75초 재장전
+//  사양: LSWM_SPEC (data/battlepass.js, BATTLEPASS_S5_S8_IMPLEMENTATION §9.7) · 비행·폭발은 MPBM 함수에 제원을 넘겨 재사용 (launchMpbm / stepMpbmMissile / stepMpbmBlasts)
+// ============================================================================
+function getLswmState(P) {
+  if (!P || !P.ac || !P.ac.xfa33Lswm || typeof LSWM_SPEC === 'undefined') return null;
+  if (!P.lswmSp) P.lswmSp = { ammo: LSWM_SPEC.stock, reloadT: 0 };
+  return P.lswmSp;
+}
+
+function findPlayerLswmTarget(W, P) {
+  return (typeof findPlayerMpbmTarget === 'function' && typeof LSWM_SPEC !== 'undefined') ? findPlayerMpbmTarget(W, P, LSWM_SPEC) : null;
+}
+
+function fireLswm(W) {
+  const P = W && W.player;
+  const st = getLswmState(P);
+  if (!st || !P.alive) return false;
+  const S = LSWM_SPEC;
+  if (st.ammo <= 0) { msg(W, `${S.name} 재장전 중 (${Math.max(0, st.reloadT).toFixed(1)}s)`, 1.5); return false; }
+  if (P.onGround) { msg(W, '지상에서는 발사 불가', 1.5); return false; }
+  // 유도 표적: (1) 레이더 선택 표적, (2) 전방 55° · 62km 이내 가장 가까운 공중·지상 표적, (3) 맵 좌표, (4) 전방 지면 지점
+  let tgtE = findPlayerLswmTarget(W, P), tgtPt = null;
+  if (tgtE && typeof isIepwsRearBlocked === 'function' && isIepwsRearBlocked(P.pos, tgtE)) {
+    msg(W, 'LSWM 유도 불가: 적 IEPWS 후방 방어막이 락온을 차단 중입니다 — 정면에서 발사하십시오', 2.4);
+    return false;
+  }
+  if (!tgtE && P.kh29Pt) tgtPt = P.kh29Pt.slice();
+  if (!tgtE && !tgtPt) tgtPt = agmPoint(P.pos, P.seekDir || P.f, 24000) || V.madd(P.pos, P.seekDir || P.f, 12000);
+  triggerStealthBayOpen(P, W);
+  st.ammo--;
+  if (st.ammo <= 0) st.reloadT = S.reloadT;
+  launchMpbm(W, P, tgtE, tgtPt, false, S);
+  if (typeof noteCamoFired === 'function') noteCamoFired(W, P);
+  call(W, 'LSWM AWAY — SHOCKWAVE MISSILE!', '#ff7a3c');
+  msg(W, `${S.name} 발사! (속도 ${S.speed}m/s 유지 · 사거리 ${(S.range / 1000).toFixed(0)}km · 반경 ${S.blastRadius}m 광역 충격파)`, 3.0);
+  return true;
+}
+
+function stepXfa33Specials(W, P, dt) {
+  const st = getLswmState(P);
+  if (!st || !P.alive) return;
+  if (st.ammo <= 0 && st.reloadT > 0) {
+    st.reloadT -= dt;
+    if (st.reloadT <= 0) {
+      st.reloadT = 0;
+      st.ammo = LSWM_SPEC.stock;
+      call(W, `LSWM RELOADED (${st.ammo}/${LSWM_SPEC.stock})`, '#9fe0ff');
+    }
+  }
+}

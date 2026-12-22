@@ -165,6 +165,7 @@ function dropBomb(W, opts) {
   const bombObj = { id: ++_id, type: P.bombType, name: Bspec ? Bspec.name : P.bombType, pos: bPos, vel: bVel, mountType: bMnt ? bMnt.mountType : 'underwing', stationId: bMnt ? bMnt.stationId : null, owner: P, hp: 65, hpMax: 65, hitRadius: 3.4, t: 0, alive: true, trail: [], target: wcmdTarget, fromCcrp: !!(opts && opts.ccrpSalvoTotal) };
   W.bombs.push(bombObj);
   if (typeof triggerStealthBayOpen === 'function') triggerStealthBayOpen(P, W);
+  if (typeof noteCamoFired === 'function') noteCamoFired(W, P);   // 광학 위장 3초 해제
   if (W.isMultiplayer && isGuidedBombObj(bombObj) && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
     const mpBombId = `bmb_${bombObj.id}_${Math.round((W.t || 0) * 1000)}`;
     bombObj.mpBombId = mpBombId;
@@ -882,6 +883,7 @@ function launchSingleSdb(W, P, tgtPt, tgtEntity, idxOffset) {
   };
   W.sdbs.push(sdbObj);
   if (typeof triggerStealthBayOpen === 'function') triggerStealthBayOpen(P, W);
+  if (typeof noteCamoFired === 'function') noteCamoFired(W, P);   // 광학 위장 3초 해제
   if (W.isMultiplayer && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
     const mpBombId = `sdb_${sdbObj.id}_${Math.round((W.t || 0) * 1000)}`;
     sdbObj.mpBombId = mpBombId;

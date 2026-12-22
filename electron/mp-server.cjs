@@ -168,7 +168,7 @@ const AIRCRAFT_GEN_MAP = {
   kf16u: 4.5, kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j16: 4.5, j16d: 4.5, j15dt: 4.5, jh7a2: 4.5, j15t: 4.5,
   // 5.0G (5 PT)
   f22: 5.0, f35a: 5.0, f35b: 5.0, f35c: 5.0, f35a_eur: 5.0, f35b_eur: 5.0, f35a_jp: 5.0, f35b_jp: 5.0, f35a_rok: 5.0, f35c_nuke: 5.0,
-  b2a: 5.0, su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0, yf23a: 5.0,
+  b2a: 5.0, su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0, yf23a: 5.0, xfa33b: 5.0,
   // 6.0G (6 PT — Next-Gen & Superplanes)
   f47: 6.0, faxx: 6.0, gcap: 6.0, fcas: 6.0, kfxx: 6.0, f3_jp: 6.0, j50: 6.0, j36: 6.0, pakdp: 6.0, pakda: 6.0,
   x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, adf01: 6.0, x02s: 5.0, xfa27: 6.0, xfa27rail: 6.0, adf01helios: 6.0, fa36: 6.0,
@@ -206,7 +206,7 @@ const AIRCRAFT_ROLE_MAP = {
   a7d: 'ATTACK', a4m: 'ATTACK', su17m4: 'ATTACK', yak38m: 'ATTACK',
   jaguar: 'ATTACK', super_etendard: 'ATTACK', q5e: 'ATTACK', f1_jp: 'ATTACK',
   // BOMBER (전략폭격기)
-  b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER', xb70a: 'BOMBER',
+  b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER', xb70a: 'BOMBER', xfa33b: 'BOMBER',
   // RECON (정찰기)
   sr71a: 'RECON', mig25rb: 'RECON', tornado_gr4a: 'RECON', j8fr: 'RECON',
   // ATTACK_HELI (공격헬기)
@@ -233,6 +233,32 @@ const STEALTH_MULTIROLE_AIRCRAFT = new Set([
   'f35a', 'f35b', 'f35c', 'f35a_eur', 'f35b_eur', 'f35a_jp', 'f35b_jp', 'f35a_rok', 'f35c_nuke',
   'su75', 'j35', 'j35_cn', 'kf21_b3', 'faxx', 'gcap', 'fcas', 'kfxx',
 ]);
+
+// 광학 위장(XFA-33 계열, 클라이언트 sim/optical_camo.js): state:update의 camo 플래그를 서버가 다시 검증해 world:snapshot으로 미러한다
+//  조건: 위장 장착 기체 · CAPITAL_CONQUEST · 자기 팀이 점령한 중앙 레이더 사이트(지상 위치)까지 3D 40km 이내 (지형 높이 오차 여유 1.5km)
+//  레이더 거리 규칙: 위장 중인 표적이 관측자에게서 6km보다 멀면 레이더 락(lockTargetId)을 서버가 지운다
+const OPTICAL_CAMO_AIRCRAFT = new Set(['xfa33b', 'xfa33a']);
+const CAMO_TX_RANGE_M = 40000;
+const CAMO_TX_TOLERANCE_M = 1500;
+const CAMO_RADAR_HIDE_M = 6000;
+function camoTransmitterOk(conquest, team, pos) {
+  const rs = conquest && conquest.radarSite;
+  if (!rs || rs.enabled === false || !team || rs.owner !== team || !Array.isArray(pos) || pos.length < 3) return false;
+  const gp = Array.isArray(rs.groundPos) ? rs.groundPos : (Array.isArray(rs.pos) ? rs.pos : [0, 0, 0]);
+  const dx = pos[0] - gp[0], dy = pos[1] - (gp[1] || 0), dz = pos[2] - gp[2];
+  return Math.sqrt(dx * dx + dy * dy + dz * dz) <= CAMO_TX_RANGE_M + CAMO_TX_TOLERANCE_M;
+}
+function isPeerCamoAllowed(room, peer) {
+  if (!room || !peer || !peer.alive || peer.branch === 'SURFACE' || peer.isAwacs) return false;
+  if (!OPTICAL_CAMO_AIRCRAFT.has(String(peer.aircraft || '').toLowerCase())) return false;
+  if (!room.rules || room.rules.mode !== 'CAPITAL_CONQUEST' || !room.match || !room.match.conquest) return false;
+  return camoTransmitterOk(room.match.conquest, peer.team, peer.pos);
+}
+function camoRadarHidden(observerPos, target) {
+  if (!target || !target.camo || !Array.isArray(observerPos) || !Array.isArray(target.pos)) return false;
+  const dx = observerPos[0] - target.pos[0], dy = observerPos[1] - target.pos[1], dz = observerPos[2] - target.pos[2];
+  return Math.sqrt(dx * dx + dy * dy + dz * dz) > CAMO_RADAR_HIDE_M;
+}
 
 // ============================================================================
 // Server-side Authoritative Validation Helpers (HP, Loadout, Movement, Hits)
@@ -2742,6 +2768,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       p.baseCustomLoadout = p.customLoadout || null;
       p.damageBy = new Map();
       p.rg = null;
+      p.camo = false;
       p.lockTargetId = null;
       p.turretYaw = p.team === 'BLUE' ? Math.PI : 0;
       p.turretPitch = 0;
@@ -2994,6 +3021,7 @@ function createMultiplayerEngine(engineOpts = {}) {
     victim._plant = null;
     victim._exposeUntilMs = 0;
     victim.ewJamming = false;
+    victim.camo = false;
     victim.ravenCoreDetached = false;
     victim.dfmTargetId = null;
 
@@ -4198,6 +4226,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           asmLockedOutEpoch: p.asmLockedOutEpoch != null ? p.asmLockedOutEpoch : null,
           ewJamming: !!p.ewJamming,
           ewMode: p.ewMode || 'ESM',
+          camo: !!(p.camo && p.alive),
           ravenCoreDetached: !!p.ravenCoreDetached,
           chaffSeq: p.chaffSeq || 0,
           dfmCounter: p.dfmCounter || null,
@@ -5008,6 +5037,12 @@ function createMultiplayerEngine(engineOpts = {}) {
           if (msg.spd != null) peer.spd = clamp(msg.spd, 0, 2500);
           peer.ab = !!msg.ab;
           peer.lockTargetId = msg.lockTargetId ? cleanStr(msg.lockTargetId, 24, '') : null;
+          // 광학 위장: 기체·모드·점령 레이더 사이트 40km 조건 재검증 / 위장 중인 표적에 대한 6km 밖 레이더 락은 무효
+          peer.camo = !!msg.camo && isPeerCamoAllowed(room, peer);
+          if (peer.lockTargetId) {
+            const lockTgt = room.players.get(peer.lockTargetId);
+            if (lockTgt && camoRadarHidden(peer.pos, lockTgt)) peer.lockTargetId = null;
+          }
           const prevAsmActive = !!peer.asmActive;
           const isHeliOrSurfSender = HELI_AIRCRAFT.has(String(peer.aircraft || '').toLowerCase()) || peer.branch === 'SURFACE';
           if (typeof msg.turretYaw === 'number' && Number.isFinite(msg.turretYaw)) {
@@ -6984,6 +7019,10 @@ module.exports = {
   resolveAircraftGen,
   resolveAircraftRole,
   resolveServerHpMax,
+  OPTICAL_CAMO_AIRCRAFT,
+  camoTransmitterOk,
+  isPeerCamoAllowed,
+  camoRadarHidden,
   sanitizeCustomLoadout,
   resolveMaxWeaponDamage,
   SOD_RUN_BASE_CAP,

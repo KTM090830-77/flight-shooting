@@ -190,6 +190,11 @@ function getPylonOptMeta(ac, optId, qty) {
     // FA-36 Game 특수 격납부: HPAA 2발(330lb x2) + SOD 자탄 10발(240lb x10) + 살포기 구조물 — 기체 고정, 0번 슬롯 순환
     return { id: 'fa36_sp', qty: 1, name: 'HPAA 2발 일제 + SOD 자탄 10발 · 특수 격납부 고정', shortName: 'HPAA / SOD', cat: 'fa36_sp', slot: '0', unitLb: 3080, totalLb: 3080, cdA: 0, rcsPen: 0 };
   }
+  if (optId === 'lswm_sp') {
+    // XFA-33B Fenrir 특수 격납부: LSWM(SWBM 축소형) 2발(1,350lb x2) — 기체 고정, 0번 슬롯
+    const lb = (typeof LSWM_SPEC !== 'undefined' ? LSWM_SPEC.lb * LSWM_SPEC.stock : 2700);
+    return { id: 'lswm_sp', qty: 1, name: 'LSWM 장거리 충격미사일 2발 · 특수 격납부 고정', shortName: 'LSWM x2', cat: 'lswm_sp', slot: '0', unitLb: lb, totalLb: lb, cdA: 0, rcsPen: 0 };
+  }
   if (optId === 'tls_raven') {
     return { id: 'tls_raven', qty: 1, name: 'ZOI-TLS 전술 레이저 포드', shortName: 'ZOI-TLS', cat: 'tls_raven', slot: '0', unitLb: 680, totalLb: 680, cdA: 0, rcsPen: 0 };
   }
@@ -2959,6 +2964,23 @@ function getPylonSchema(ac, mission) {
       );
       break;
     }
+    case 'xfa33b': {
+      // XFA-33B Fenrir (배틀패스 S6 T30 · 레서스 VTOL 전투폭격기): 대형 내부 폭탄창 2개(IB-1/IB-2, 창당 약 12,000lb) + 측면 AAM 베이 좌·우 + 특수 격납부 LSWM 2발 · 외부 파일런 없음
+      //  폭탄창: 창당 GBU-31 6 / Mk 84 6 / FAB-1500 4 / JASSM 4 택1 · 측면 베이: AIM-120 2 + AIM-9 1 (좌·우 각각)
+      const bombBay = [_mkOpt('gbu31', 6), _mkOpt('gbu31', 4), _mkOpt('mk84', 6), _mkOpt('mk84', 4), _mkOpt('fab1500', 4), _mkOpt('fab1500', 2), _mkOpt('jassm', 4), _mkOpt('jassm', 2)];
+      const sideArh = [_mkOpt('aim120', 2), _mkOpt('aim120', 1)];
+      const sideIr = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
+      S.push(
+        _mkStation('SP-XFA33', '특수 격납부 · LSWM 2발 고정', 'special', 0.00, 0.00, 0.30, [_mkOpt('lswm_sp', 1)], { locked: true, noEmpty: true, lockReason: 'LSWM 항상 장착 (0번 슬롯)' }),
+        _mkStation('AB-L1', '좌 측면 AAM 베이 (중거리)', 'internal', -0.30, -0.48, 0.50, sideArh),
+        _mkStation('AB-L2', '좌 측면 AAM 베이 (단거리)', 'internal', -0.36, -0.56, 0.48, sideIr),
+        _mkStation('IB-1', '전방 대형 내부 폭탄창', 'internal', -0.08, -0.16, 0.50, bombBay),
+        _mkStation('IB-2', '후방 대형 내부 폭탄창', 'internal', 0.08, 0.16, 0.50, bombBay),
+        _mkStation('AB-R2', '우 측면 AAM 베이 (단거리)', 'internal', 0.36, 0.56, 0.48, sideIr),
+        _mkStation('AB-R1', '우 측면 AAM 베이 (중거리)', 'internal', 0.30, 0.48, 0.50, sideArh),
+      );
+      break;
+    }
     // ===== 1~2세대 클래식 제트기 14종 기체별 고유 파일런 (AIM-9B / R-3S / 무유도 로켓·폭탄 고증 분리) =====
     case 'f86f':
     case 'f86f_rok': {
@@ -3696,7 +3718,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a' || ac.key === 'xf10f' || ac.key === 'yf12a' || ac.key === 'xfv12a' || ac.key === 'xb70a' || ac.key === 'fa36') return schema;
+  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a' || ac.key === 'xf10f' || ac.key === 'yf12a' || ac.key === 'xfv12a' || ac.key === 'xb70a' || ac.key === 'fa36' || ac.key === 'xfa33b') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {
@@ -4317,6 +4339,8 @@ function compilePylonLoadout(ac, selections, mission) {
         break;   // 기체 고정 무장 (AIRCRAFT.xfa27rail.stdEml)
       case 'fa36_sp':
         break;   // 기체 고정 무장 (AIRCRAFT.fa36.fa36Specials: HPAA / SOD)
+      case 'lswm_sp':
+        break;   // 기체 고정 무장 (AIRCRAFT.xfa33b.xfa33Lswm: LSWM 2발)
       case 'uav45':
         L.uav45 += opt.qty;
         break;
@@ -4629,7 +4653,7 @@ function getWaveDragProfile(acOrKey) {
   const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k0]) || (typeof acOrKey === 'object' ? acOrKey : null);
   if (k === 'x40' || k === 'pwmk1' || k === 'adfx02' || k === 'cfa44') return { peak: 0.014, supFloor: 0.006, center: 1.04, width: 0.11 };
   if (k === 'f22' || k === 'su57' || k === 'j20' || k === 'ef2000' || k === 'kf21_b3' || (ac && ac.supercruise)) return { peak: 0.017, supFloor: 0.008, center: 1.03, width: 0.11 };
-  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b' || k === 'sr71a' || k === 'yf12a' || k === 'xb70a' || k === 'mig25rb') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
+  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b' || k === 'sr71a' || k === 'yf12a' || k === 'xb70a' || k === 'mig25rb' || k === 'xfa33b') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
   if (k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'j10c' || k === 'j16' || k === 'rafale' || k === 'rafale_f5' || k === 'kf21' || k === 'kf21_b2' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'mig29smt') {
     return { peak: 0.044, supFloor: 0.018, center: 1.02, width: 0.12 };
   }

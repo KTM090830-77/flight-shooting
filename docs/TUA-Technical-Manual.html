@@ -805,6 +805,7 @@
       <h2 id="sec5-1">5.1 ESM/EMCON 분리 및 재밍(Spot/Barrage)·HOJ 교전</h2>
       <ul>
         <li><strong>EMCON(전파 침묵)과 ESM:</strong> 레이더를 <code>EMCON OFF</code>로 전환하면 자체 전파 방출을 완전히 차단하여 적 RWR 탐지를 회피할 수 있다. 이 상태에서도 패시브 <strong>ESM(전자지원)</strong> 수신기는 정상 작동하여 적 레이더 방위 및 위협 경보를 수신한다.</li>
+        <li><strong>광학 위장 (XFA-33 계열):</strong> <kbd>Home</kbd> / <kbd>Numpad 9</kbd>로 켜고 끈다. 송신기(멀티 공방전: 아군이 점령한 레이더 사이트, 싱글 미션 1~3: 아군 기지, SP2: 기지·항모·초계기, 그 밖의 싱글: 플레이어를 따라오는 AWACS 기준점) 40km 이내에서만 동작하며, 훈련·아레나에서는 쓸 수 없다. 관측자까지 8km 밖에서는 육안·레이더 모두에 보이지 않고, 6~8km에서는 육안(IR 센서·대공포 포함)에만, 6km 이내에서는 모두 보인다. 활성 중 최고 속도는 마하 1.5이고, 무장을 쏘면 3초, 피탄되면 15초 동안 풀리며 피탄 해제 중에는 받는 피해가 50% 커진다. XFA-33의 <kbd>X</kbd> 키는 리프트 엔진 노즐 전환이고, 주엔진 요 방향 추력편향은 공중에서 항상 작동한다.</li>
         <li><strong>재밍(ECM) 운용:</strong> 전자전기(EA-18G, Su-24MP, J-15DT 등) 및 재밍 포드 장착기는 <kbd>J</kbd> 키로 <strong>스팟 재밍(단일 집중)</strong> 또는 <strong>배라지 재밍(광역 방해)</strong>을 가동한다. 재밍 구역 내 적기는 레이더 탐지·락온 거리가 대폭 축소된다.</li>
         <li><strong>번스루(Burn-Through) 및 HOJ:</strong> 표적이 일정 근거리 이내로 접근하면 레이더 출력이 재밍을 뚫는 <strong>번스루</strong>가 발생한다. 또한 최신 ARH/대레이더 미사일은 재밍 전파원을 역추적하는 <strong>HOJ(Home-On-Jam)</strong> 유도를 수행하므로, 미사일 경보 시 재밍을 일시 중단하는 전술 판단이 요구된다.</li>
       </ul>
@@ -1038,10 +1039,11 @@
           <tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>센서 모드 순환 (<code>RADAR → IRST/EOTS → EMCON OFF</code>)</td></tr>
           <tr><td><kbd>T</kbd></td><td>다음 표적 순환 선택</td></tr>
 
-          <tr><td rowspan="4"><strong>기만체 · 전자전</strong></td><td><kbd>F</kbd></td><td>기만체(채프/플레어) 사출</td></tr>
+          <tr><td rowspan="5"><strong>기만체 · 전자전</strong></td><td><kbd>F</kbd></td><td>기만체(채프/플레어) 사출</td></tr>
           <tr><td><kbd>,</kbd></td><td>기만체 사출 모드 순환 (채프 / 플레어 / 혼합)</td></tr>
           <tr><td><kbd>.</kbd></td><td>기만체 자동 연속 사출 프로그램(Burst) 토글</td></tr>
           <tr><td><kbd>J</kbd></td><td>재머(ECM) / 견인 디코이 토글 (길게 누름: 외부 무장·연료탱크 비상 투하)</td></tr>
+          <tr><td><kbd>Home</kbd> / <kbd>Numpad 9</kbd></td><td>광학 위장 켜기·끄기 (XFA-33 계열 · 송신기 40km 이내 · 최고 마하 1.5 · 발사 3초 / 피탄 15초 해제)</td></tr>
 
           <tr><td rowspan="8"><strong>비행 · 공력 · 시점</strong></td><td><kbd>V</kbd></td><td>FCS 비행제어컴퓨터 G/AoA 제한 토글</td></tr>
           <tr><td><kbd>X</kbd></td><td>추력편향(TVC) 토글 / VTOL·STOVL 노즐 각도 전환</td></tr>

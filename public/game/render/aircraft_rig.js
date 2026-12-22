@@ -359,6 +359,41 @@
       return true;
     }
 
+    if (vtol.type === 'fenrir') {
+      // XFA-33 Fenrir: 동체 중앙 제3 동력장치(리프트 엔진)가 노즐 각도만큼 후방(0°)에서 하방(90°)으로 선회 + 등면 흡기 도어 개방
+      //  주엔진 2기는 좌우 요 방향만 편향(visTvcYaw, 피치 편향 없음) · 애프터버너 화염은 주엔진에서만
+      if (vtol.door) pushRearHingedLiftDoor(parts, vtol.door, openFrac, false);
+      const lf = vtol.lift;
+      if (lf) {
+        const liftDir = [0, -Math.sin(viffRad), -Math.cos(viffRad)];
+        const piv = [lf.x || 0, lf.y, lf.z];
+        // 선회 링 마운트 (고정 칼라) + 회전 노즐
+        pushOrientedNozzle(parts, [piv[0], piv[1], piv[2] + 0.45], [0, 0, -1], lf.r * 1.10, 0.40, 'round', false);
+        pushOrientedNozzle(parts, piv, liftDir, lf.r, lf.len || 1.3, 'round', viffDeg > 8 && thr > 0.3);
+        if (viffDeg > 8 && (thr > 0.25 || a.ab)) {
+          const ex = [piv[0] + liftDir[0] * (lf.len || 1.3), piv[1] + liftDir[1] * (lf.len || 1.3), piv[2] + liftDir[2] * (lf.len || 1.3)];
+          plumes.push({ origin: ex, dir: liftDir, r: lf.r * 0.86, len: (3.4 + 3.2 * openFrac) * (0.7 + 0.35 * _clamp(thr, 0.3, 1.0)), kind: 'liftJet' });
+        }
+      }
+      const mn = vtol.main;
+      if (mn) {
+        const yawDeg = _clamp(a.visTvcYaw || 0, -1, 1) * (mn.maxYawDeg || 14);
+        const yRad = yawDeg * DEG;
+        const sys = a.subsys || null;
+        for (const nx of mn.xs) {
+          const engDead = !!(sys && ((nx < 0 && sys.engL && sys.engL.dead) || (nx > 0 && sys.engR && sys.engR.dead)));
+          const dir = [Math.sin(yRad), 0, -Math.cos(yRad)];
+          const piv = [nx, mn.y, mn.z + 0.5];
+          pushOrientedNozzle(parts, piv, dir, mn.r, 1.0, 'round', isHot && !engDead);
+          if (engDead) continue;
+          const ex = [piv[0] + dir[0] * 1.0, piv[1], piv[2] + dir[2] * 1.0];
+          if (a.ab) plumes.push({ origin: ex, dir, r: mn.r * 0.94, len: 7.2, kind: a.sigSupercruise ? 'super' : 'ab' });
+          else if (thr > 0.35) plumes.push({ origin: ex, dir, r: mn.r * 0.80, len: 3.2 + 2.2 * thr, kind: 'jetHot' });
+        }
+      }
+      return true;
+    }
+
     return false;
   }
 

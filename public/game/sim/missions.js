@@ -5390,14 +5390,15 @@ function stepAdfxTls(W, u, dt) {
   }
 }
 
-function launchMpbm(W, owner, tgtEntity, tgtPoint, isUnguidedRocket) {
+// specOpt(선택): MPBM과 같은 탄도 광역 미사일 계열의 별도 제원(예: XFA-33B LSWM_SPEC). 생략하면 MPBM_SPEC 그대로 (MPBM 동작 불변)
+function launchMpbm(W, owner, tgtEntity, tgtPoint, isUnguidedRocket, specOpt) {
   if (owner && owner.side === 1 && isTestCeasefire(W)) return null;
-  const MSPEC = MPBM_SPEC;
+  const MSPEC = specOpt || MPBM_SPEC;
   const side = (owner.side9 = -(owner.side9 || 1));
-  const mnt = (typeof resolveWeaponLaunchMount === 'function')
-    ? resolveWeaponLaunchMount(owner, 'mpbm', 'mpbm', null, side)
-    : null;
-  const pos = mnt ? mnt.pos : V.madd(V.madd(owner.pos, owner.r, side * 3.2), owner.u, -0.9);
+  const mnt = specOpt
+    ? null   // 특수 격납부(동체 중심선 하부) 사출
+    : ((typeof resolveWeaponLaunchMount === 'function') ? resolveWeaponLaunchMount(owner, 'mpbm', 'mpbm', null, side) : null);
+  const pos = mnt ? mnt.pos : (specOpt ? V.madd(owner.pos, owner.u, -2.2) : V.madd(V.madd(owner.pos, owner.r, side * 3.2), owner.u, -0.9));
   let initDir = owner.f.slice();
   if (isUnguidedRocket && tgtPoint) {
     initDir = V.norm(V.sub(tgtPoint, pos));
@@ -5406,6 +5407,8 @@ function launchMpbm(W, owner, tgtEntity, tgtPoint, isUnguidedRocket) {
     id: ++_id,
     type: 'mpbm',
     name: MSPEC.name,
+    spec: specOpt || null,
+    path: 0,
     owner,
     side: owner.side,
     unguided: !!isUnguidedRocket, // 보스(ADFX-02 Phase 2)는 유도 없이 로켓으로 직진 비행!
@@ -5426,8 +5429,9 @@ function launchMpbm(W, owner, tgtEntity, tgtPoint, isUnguidedRocket) {
   return m;
 }
 
-function findPlayerMpbmTarget(W, P) {
+function findPlayerMpbmTarget(W, P, specOpt) {
   if (!W || !P || !P.alive) return null;
+  const rangeM = (specOpt || MPBM_SPEC).range;
   const R = P.radar;
   if (R && R.tgt && R.tracks[R.tgt] && R.tracks[R.tgt].e && R.tracks[R.tgt].e.alive) {
     return R.tracks[R.tgt].e;
@@ -5446,7 +5450,7 @@ function findPlayerMpbmTarget(W, P) {
   for (const e of pool) {
     if (!e || !e.alive || e.friendly) continue;
     const rel = V.sub(e.pos, P.pos), d = V.len(rel);
-    if (d > MPBM_SPEC.range) continue;
+    if (d > rangeM) continue;
     const ang = V.angle(rel, dir);
     if (ang > 55 * D2R) continue;
     const score = ang * 18000 + d * 0.4;
@@ -5500,7 +5504,7 @@ function fireMpbm(W) {
 function triggerMpbmExplosion(W, m, detPos) {
   if (!m.alive) return;
   m.alive = false;
-  const MSPEC = MPBM_SPEC;
+  const MSPEC = m.spec || MPBM_SPEC;
   const isPlayer = m.owner && m.owner.kind === 'player';
   const blastR = MSPEC.blastRadius;
   const directDmg = isPlayer ? MSPEC.directDmgPlayer : MSPEC.directDmgBoss;
@@ -5520,6 +5524,7 @@ function triggerMpbmExplosion(W, m, detPos) {
     t: 0,
     dur: MSPEC.blastDur,
     dps,
+    label: MSPEC.blastLabel || null,
   });
 
   const pool = isPlayer
@@ -5547,7 +5552,7 @@ function triggerMpbmExplosion(W, m, detPos) {
         A.w[0] += rsym(1.4); A.w[2] += rsym(2.2);
         call(W, `MPBM BLAST HIT! (-${Math.round(dmg)}HP — ESCAPE FIREBALL!)`, '#ff4a22');
       }
-      hurt(W, A, dmg, `${MSPEC.name} (광역 화염폭풍)`, isPlayer ? { by: 'player', type: 'aim120' } : null, detPos, m.vel);
+      hurt(W, A, dmg, MSPEC.hitLabel || `${MSPEC.name} (광역 화염폭풍)`, isPlayer ? { by: 'player', type: 'aim120' } : null, detPos, m.vel);
     }
   }
   if (isPlayer && hitAny) {
@@ -5557,12 +5562,13 @@ function triggerMpbmExplosion(W, m, detPos) {
 }
 
 function stepMpbmMissile(W, m, dt) {
-  const MSPEC = MPBM_SPEC;
+  const MSPEC = m.spec || MPBM_SPEC;
   m.t += dt;
   const p0 = m.pos.slice();
   let spd = V.len(m.vel) || 1;
   let dir = V.mul(m.vel, 1 / spd);
-  spd = Math.min(MSPEC.speed, spd + MSPEC.accel * dt);
+  // holdSpeed(LSWM 지속추진 규칙): 속도 거버너가 순항 속도를 위아래 모두에서 유지 / MPBM은 기존대로 상한까지 가속만
+  spd = MSPEC.holdSpeed ? spd + clamp(MSPEC.speed - spd, -MSPEC.accel * dt, MSPEC.accel * dt) : Math.min(MSPEC.speed, spd + MSPEC.accel * dt);
 
   // 플레이어가 발사한 MPBM(!m.unguided)은 표적을 정밀 유도 추적하며, 보스가 발사한 MPBM(m.unguided)은 유도 없이 로켓 직진!
   if (!m.unguided) {
@@ -5617,7 +5623,12 @@ function stepMpbmMissile(W, m, dt) {
   }
 
   const gh = terrainH(m.pos[0], m.pos[2]);
-  if (m.pos[1] <= gh + 5 || m.t >= MSPEC.life) {
+  m.path = (m.path || 0) + spd * dt;
+  const hasPath = Number.isFinite(MSPEC.maxPathM) && MSPEC.maxPathM > 0;
+  const pathOut = hasPath && m.path >= MSPEC.maxPathM;   // 지속추진형: 비행거리로 수명 종료
+  // 시간 한도는 보조 장치: 지속추진형은 비행거리 시간(maxPathM / speed)의 1.2배보다 먼저 끊지 않는다 (LSWM 48초 x 900m/s = 43km < 사거리 62km)
+  const lifeT = hasPath ? Math.max(MSPEC.life, 1.2 * MSPEC.maxPathM / Math.max(1, MSPEC.speed)) : MSPEC.life;
+  if (m.pos[1] <= gh + 5 || m.t >= lifeT || pathOut) {
     triggerMpbmExplosion(W, m, [m.pos[0], Math.max(m.pos[1], gh + 10), m.pos[2]]);
   }
 }
@@ -5637,7 +5648,7 @@ function stepMpbmBlasts(W, dt) {
       if (V.dist(A.pos, b.pos) <= curR + (A.radius || 6)) {
         const dmg = b.dps * dt;
         if (isPlayer) recordPlayerDmg(A, 'aim120', dmg);
-        hurt(W, A, dmg, 'MPBM 잔류 열폭풍 구름', isPlayer ? { by: 'player', type: 'aim120' } : null, b.pos, ZERO);
+        hurt(W, A, dmg, b.label || 'MPBM 잔류 열폭풍 구름', isPlayer ? { by: 'player', type: 'aim120' } : null, b.pos, ZERO);
       }
     }
   }

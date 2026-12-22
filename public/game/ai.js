@@ -149,6 +149,8 @@ function aiRadar(W, e, T) {
   const ewJamEff = (jamSrcE && d > jamBt) ? (jamSrcE.jamEff || 0) : 0;
   const ewRangeMul = 1 - 0.52 * ewJamEff;
   let det = P.alive && d < 60000 * rm * ewRangeMul && V.angle(rel, e.f) < 60 * D2R && hasLOS(e.pos, P.pos);
+  // 광학 위장 표적: 레이더 규칙(6km 밖 탐지 불가, sim/optical_camo.js cloakVisibility)
+  if (det && P.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(e.pos, P).radar) det = false;
   // PD 레이더 기체별 노칭 속도 폭: 임계 이내 진입 시 RWS/TWS/STT 즉시 완전 소실
   const rProf = typeof getRadarProfile === 'function' ? getRadarProfile(e.ac || e.ace || e.model || e.code) : { notchGateMs: 26, notchBlockT: 2.8 };
   if (R.blockT > 0) {
@@ -4040,7 +4042,10 @@ function pickEnemyAirTarget(W, shooter, maxR, mode) {
   const pAgl = pAlive ? (P.pos[1] - terrainH(P.pos[0], P.pos[2])) : 0;
   const pStealthBlock = pAlive && mode === 'sam' && typeof isStealthAc === 'function' && isStealthAc(P) && !(P.bayOpenT > 0) && typeof isStealthBlocked === 'function' && isStealthBlocked(shooter, P);
   const pIepwsBlock = pAlive && mode === 'sam' && typeof isIepwsRearBlocked === 'function' && isIepwsRearBlocked(shooter.pos, P);
-  const pCanEngage = pAlive && dp <= maxR && !pStealthBlock && !pIepwsBlock
+  // 광학 위장: 레이더 유도 SAM은 레이더 규칙, 육안 조준 대공포는 육안 규칙
+  const pCamoBlock = pAlive && P.cloaked && typeof cloakVisibility === 'function'
+    && !(mode === 'aag' ? cloakVisibility(shooter.pos, P).eye : cloakVisibility(shooter.pos, P).radar);
+  const pCanEngage = pAlive && dp <= maxR && !pStealthBlock && !pIepwsBlock && !pCamoBlock
     && (mode === 'aag' ? (dp >= AAG.minRange && aagClearShot(shooter, P.pos)) : (pAgl > SAM.minAGL && hasLOS(samAnt(shooter), P.pos)));
 
   let bestThreat = null, bestThreatD = 1e9;
@@ -5348,6 +5353,8 @@ function aiAag(W, g, dt) {
   }
   const rel = V.sub(tgt.pos, g.pos), d = V.len(rel);
   if (d > maxR || d < minR || (tgt === P && !aagClearShot(g, tgt.pos))) { g.burstT = 0; g.gunAcc = 0; return; }
+  // 광학 위장 표적: 육안 조준 대공포는 육안 규칙(8km 밖 불가)
+  if (tgt.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(g.pos, tgt).eye) { g.burstT = 0; g.gunAcc = 0; return; }
   if (g.pauseT > 0) { g.pauseT -= dt; return; }
   const burstOn = isCiws ? CIWS.burstOn : isFlak ? AAG.burstOn * 0.85 : AAG.burstOn;
   const burstOff = isCiws ? CIWS.burstOff : isFlak ? AAG.burstOff * 1.45 : AAG.burstOff;
@@ -5425,6 +5432,8 @@ function aiSam(W, g, dt) {
   }
   const rel = V.sub(P.pos, ant), d = V.len(rel), agl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);
   let det = d < (g.state === 'LOCK' ? sLockR * rm * 1.1 : sSearchR * rm) && hasLOS(ant, P.pos);
+  // 광학 위장 표적: 레이더 규칙(6km 밖 탐지·락온 불가)
+  if (det && P.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(ant, P).radar) det = false;
   if (det && d > 3000) { // PD 노칭: 시선 방향 속도 성분이 도플러 게이트 이내면 즉시 완전 소실
     const rr = rangeRate(ant, ZERO, P.pos, P.vel);
     if (Math.abs(rr) <= 28) {
@@ -5492,6 +5501,11 @@ function stepSamMissile(W, s, dt) {
     // 특전 기체 IEPWS 가동 시 지대공/함대공 SAM도 예외 없이 즉시 락온 및 유도 완전 차단 (HOJ 전환 없음)
     s.lost = true;
     s.radiating = false;
+  }
+  // 광학 위장 표적: 비행 중 SAM 시커(레이더 유도는 레이더 규칙 / IR은 육안 규칙)가 현재 거리에서 볼 수 없으면 유도 상실
+  if (!s.lost && orig && orig.cloaked && s.tgt === orig && typeof cloakVisibility === 'function') {
+    const cvS = cloakVisibility(s.pos, orig);
+    if (!(w.seek === 'IR' ? cvS.eye : cvS.radar)) { s.lost = true; s.radiating = false; }
   }
   if (!s.lost) {
     if (!orig || !orig.alive) {
