@@ -544,23 +544,23 @@ function drawAgmReticle(ctx, W) {
     }
     if (isSlotWeaponActive(P, 0, 'SOD')) {
       const D = fs.sod, S = FA36_SOD_SPEC;
-      const tgt = D.run ? D.run.tgt : ((P.gmtiLock && P.gmtiLock.alive) ? P.gmtiLock : null);
+      const tgt = (P.gmtiLock && P.gmtiLock.alive) ? P.gmtiLock : null;
       const sol = D.sol || (typeof computeSodSolution === 'function' ? computeSodSolution(W, P, tgt) : null);
       let s, col = '#ff7ad9';
-      if (D.run) {
-        s = `SOD RUN ${D.run.released}/${S.count} — 직선 유지 (이탈 ${S.abortDevDeg}° 초과 시 중단)`;
-        col = sol && sol.onTarget ? '#5dff8a' : '#ff7ad9';
+      if (D.msl && D.msl.alive) {
+        const Z = D.msl.sod;
+        s = `SOD 비행 중 — 표적까지 ${sol ? (sol.distH / 1000).toFixed(1) : '?'}km · 자탄 ${Z.released}/${S.count} 살포 · 재장전 ${Math.ceil(Math.max(0, D.reloadT))}s`;
+        col = '#5dff8a';
       } else if (D.reloadT > 0) {
-        s = `SOD RELOADING (${D.reloadT.toFixed(1)}s) · 자탄 ${D.ammo}`; col = '#888';
+        s = `SOD RELOADING (${D.reloadT.toFixed(1)}s)`; col = '#888';
       } else if (!tgt) {
-        s = `SOD ${D.ammo} — GMTI 락온 필요 (R키로 지상/해상 표적 락온)`; col = '#fa4';
+        s = `SOD x${D.ammo} — GMTI 락온 필요 (R키로 지상/해상 표적 락온) · 사거리 ${S.minRangeM / 1000}~${S.maxRangeM / 1000}km`; col = '#fa4';
       } else if (sol) {
-        const okAlt = sol.agl >= S.minAglM && sol.agl <= S.maxAglM, okSpd = sol.vH >= S.minGsMs, okBrg = sol.bearingDeg != null && sol.bearingDeg <= S.startAlignDeg;
-        s = `SOD ${D.ammo} GMTI [${tgt.name || tgt.callsign || 'GROUND'} · ${((sol.distH || 0) / 1000).toFixed(1)}km] 방위 ${Math.round(sol.bearingDeg || 0)}° · AGL ${Math.round(sol.agl)}m · ${Math.round(sol.vH)}m/s`
-          + (okAlt && okSpd && okBrg ? ' — 좌클릭 투하 무장' : ` — ${!okAlt ? 'AGL 300m~8km' : !okSpd ? '지상 속도 180m/s 이상' : '방위 10° 이내'} 필요`);
-        col = okAlt && okSpd && okBrg ? '#ff7ad9' : '#fa4';
+        s = `SOD x${D.ammo} GMTI [${tgt.name || tgt.callsign || 'GROUND'} · ${(sol.distH / 1000).toFixed(1)}km]`
+          + (sol.inRange ? ' — 좌클릭 발사 (순항 비행 후 표적 상공에서 자탄 살포)' : ` — 사거리 ${S.minRangeM / 1000}~${S.maxRangeM / 1000}km 필요`);
+        col = sol.inRange ? '#ff7ad9' : '#fa4';
       } else {
-        s = `SOD ${D.ammo}`;
+        s = `SOD x${D.ammo}`;
       }
       txt(ctx, s, VW / 2, VH * 0.64, col, 'center', 14);
       return;
@@ -3228,7 +3228,7 @@ function drawWeaponRackPanel(ctx, W, P) {
     const fs = getFa36SpState(P);
     const hS = fs.hpaa.queue.length ? 'SALVO' : fs.hpaa.reloadT > 0 ? `RLD ${Math.ceil(fs.hpaa.reloadT)}s` : 'RDY';
     wl.push([0, `HPAA 2발 일제 [${hS}]`, fs.hpaa.ammo, `x${fs.hpaa.ammo}`, 'HPAA', 0]);
-    const dS = fs.sod.run ? `RUN ${fs.sod.run.released}/${FA36_SOD_SPEC.count}` : fs.sod.reloadT > 0 ? `RLD ${Math.ceil(fs.sod.reloadT)}s` : 'RDY';
+    const dS = (fs.sod.msl && fs.sod.msl.alive) ? `FLT ${fs.sod.msl.sod.released}/${FA36_SOD_SPEC.count}${fs.sod.reloadT > 0 ? ` · RLD ${Math.ceil(fs.sod.reloadT)}s` : ''}` : fs.sod.reloadT > 0 ? `RLD ${Math.ceil(fs.sod.reloadT)}s` : 'RDY';
     wl.push([0, `SOD 디스펜서 [${dS}]`, fs.sod.ammo, `SOD ${fs.sod.ammo}`, 'SOD', 0]);
   }
   if (P.ac && P.ac.xfa33Lswm && typeof getLswmState === 'function') {

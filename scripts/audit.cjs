@@ -1350,71 +1350,89 @@ try {
       drawWorld(rctx, w); drawHud(rctx, w);
     });
 
-    // 4b-17) FA-36 SOD: GMTI 락 없으면 거부 · 1km AGL / 220m/s 직선 진입 시 자탄 10발 · 탄착이 표적을 앞뒤로 덮음(중심 ±60m) · 20° 이탈 중단(잔탄 보존) · 30초 재장전 · HUD
-    tryRun('FA-36 SOD (GMTI lock / line drop / abort / reload / HUD)', () => {
+    // 4b-17) FA-36 SOD: 먼 거리에서 쏘는 순항형 살포 미사일 — GMTI 락 없으면 거부 · 사거리 4~70km · 발사하면 W.kh69s의 미사일이 지형을 따라 표적 상공까지 비행 · 자탄 10발을 40m 간격으로 표적을 앞뒤로 가로질러 살포 · 요격되면 중단 · 발사 시점부터 30초 재장전 · HUD
+    tryRun('FA-36 SOD (standoff cruise dispenser: lock / range / flight / dispense / intercept / reload / HUD)', () => {
       const S = FA36_SOD_SPEC, B = BOMB.sod_sub;
       if (!B || B.dmg !== 420 || B.radius !== 26 || B.massKg !== 110 || S.count !== 10 || S.spacingM !== 40 || S.reloadT !== 30) throw new Error('SOD spec wrong');
+      if (!(S.minRangeM >= 4000 && S.maxRangeM >= 50000 && S.speed >= 250 && S.speed <= 340)) throw new Error('SOD must be a standoff (long range) subsonic cruise weapon');
       if (/b61|nuke|핵/i.test(B.name) || /gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm/i.test(B.name)) throw new Error('SOD bomblet label must avoid the server nuke / gun regex');
-      const mk = () => {
+      const mk = (distM) => {
         const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'fa36', mission: 1, air: true, god: true });
         const P = w.player;
         for (let i = 0; i < 400; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
         selectWeapon(w, 0); selectWeapon(w, 0);
         if (getActiveSlotWeapon(P, 0) !== 'SOD') throw new Error('slot 0 re-press must cycle to SOD');
-        const tz = P.pos[2] + 9000;
+        P.pos[0] = 0; P.f = [0, 0, 1]; P.r = [1, 0, 0]; P.u = [0, 1, 0]; P.vel = [0, 0, 230];
+        const tz = P.pos[2] + distM;
         const g = { kind: 'tank', name: 'AUDIT TGT', pos: [0, terrainH(0, tz), tz], vel: [0, 0, 0], hp: 99999, hpMax: 99999, alive: true, radius: 6, friendly: false };
         w.ground.push(g);
         return { w, P, g };
       };
-      const fly = (P, hdgDeg) => {
-        const h = hdgDeg * D2R;
-        P.pos[1] = terrainH(P.pos[0], P.pos[2]) + 1000;
-        P.vel = [Math.sin(h) * 220, 0, Math.cos(h) * 220]; P.f = [Math.sin(h), 0, Math.cos(h)]; P.u = [0, 1, 0]; P.r = [Math.cos(h), 0, -Math.sin(h)]; P.onGround = false;
-      };
-      // 1) GMTI 락 없음 → 거부
-      const A = mk();
-      A.P.pos[0] = 0; fly(A.P, 0); A.P.gmtiLock = null;
-      if (startSodRun(A.w) || A.P.fa36Sp.sod.run) throw new Error('SOD must refuse without a GMTI lock');
-      // 2) 1km AGL · 220m/s 직선 진입 → 10발, 탄착이 표적 중심 앞뒤로 펼쳐짐
+      const pin = (P) => { P.pos[1] = terrainH(P.pos[0], P.pos[2]) + 2500; P.vel = [0, 0, 230]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; P.onGround = false; };
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      const sodMsls = (w) => (w.kh69s || []).filter((m) => m.sod);
+      // 1) GMTI 락 없음 → 거부 / 사거리 밖(너무 가깝거나 너무 멈) → 거부
+      const A = mk(12000);
+      A.P.gmtiLock = null;
+      if (fireSod(A.w) || sodMsls(A.w).length) throw new Error('SOD must refuse without a GMTI lock');
       A.P.gmtiLock = A.g;
-      if (!startSodRun(A.w)) throw new Error('SOD run did not arm with a GMTI lock');
+      A.g.pos[2] = A.P.pos[2] + 2500; A.g.pos[1] = terrainH(0, A.g.pos[2]);
+      if (fireSod(A.w) || sodMsls(A.w).length) throw new Error('SOD must refuse a target closer than the minimum range');
+      A.g.pos[2] = A.P.pos[2] + 90000; A.g.pos[1] = terrainH(0, A.g.pos[2]);
+      if (fireSod(A.w) || sodMsls(A.w).length) throw new Error('SOD must refuse a target beyond the maximum range');
       drawWorld(rctx, A.w); drawHud(rctx, A.w);
-      const imps = [];
-      for (let i = 0; i < 60 * 80; i++) {
-        A.P.pos = V.madd(A.P.pos, A.P.vel, 1 / 60); fly(A.P, 0);
-        stepFa36Specials(A.w, A.P, 1 / 60);
-        for (const b of A.w.bombs) if (b.alive && b.type === 'sod_sub') { stepBomb(A.w, b, 1 / 60); if (!b.alive) imps.push(b.pos[2] - A.g.pos[2]); }
-        A.w.bombs = A.w.bombs.filter((b) => b.alive);
-        if (!A.P.fa36Sp.sod.run && imps.length >= 10) break;
-      }
+      // 2) 12km 표적: 발사 → 미사일 비행(스탠드오프) → 표적 상공 통과 중 자탄 10발 살포
+      A.g.pos[2] = A.P.pos[2] + 12000; A.g.pos[1] = terrainH(0, A.g.pos[2]);
+      if (!fireSod(A.w)) throw new Error('SOD did not launch with a GMTI lock in range');
       const D = A.P.fa36Sp.sod;
-      if (imps.length !== 10 || !D.lastRun || D.lastRun.released !== 10 || !D.lastRun.completed || !D.lastRun.runId) throw new Error('SOD must drop exactly 10 bomblets: ' + imps.length);
+      const msl = sodMsls(A.w)[0];
+      if (!msl || D.ammo !== 0 || !(D.reloadT > 29 && D.reloadT <= 30) || D.msl !== msl) throw new Error('SOD launch must create one missile and start the 30 s reload');
+      if (fireSod(A.w)) throw new Error('SOD must not launch again while reloading');
+      drawWorld(rctx, A.w); drawHud(rctx, A.w);
+      const last = new Map(), seen = new Set(), imps = [], relAgl = [];
+      let minAgl = 1e9, firstRelT = null, maxSpd = 0, finished = false;
+      for (let i = 0; i < 60 * 90; i++) {
+        pin(A.P);
+        stepWorld(A.w, inp, 1 / 60);
+        if (msl.alive) { minAgl = Math.min(minAgl, msl.pos[1] - terrainH(msl.pos[0], msl.pos[2])); maxSpd = Math.max(maxSpd, V.len(msl.vel)); }
+        const alive = new Set();
+        for (const b of A.w.bombs) if (b.type === 'sod_sub' && b.alive) {
+          alive.add(b.id); last.set(b.id, b.pos.slice());
+          if (!seen.has(b.id)) { seen.add(b.id); relAgl.push(b.pos[1] - terrainH(b.pos[0], b.pos[2])); if (firstRelT == null) firstRelT = msl.t; }
+        }
+        for (const [id, p] of last) if (!alive.has(id)) { imps.push(p[2] - A.g.pos[2]); last.delete(id); }
+        if (!msl.alive && !last.size && D.lastRun) { finished = true; break; }
+      }
+      if (!finished || imps.length !== 10 || !D.lastRun || D.lastRun.released !== 10 || !D.lastRun.completed || !D.lastRun.runId) throw new Error('SOD must dispense exactly 10 bomblets: ' + imps.length + ' ' + JSON.stringify(D.lastRun));
+      if (!(firstRelT > 25)) throw new Error('SOD missile must fly a long standoff path before dispensing (first release at t=' + firstRelT + ')');
+      if (!(maxSpd <= S.speed + 1 && maxSpd > S.speed * 0.8)) throw new Error('SOD missile speed out of range: ' + maxSpd);
+      if (!(minAgl >= 5)) throw new Error('SOD missile must follow terrain (min AGL ' + minAgl + ')');
+      if (!(Math.max.apply(null, relAgl) < 250 && Math.min.apply(null, relAgl) < 100)) throw new Error('SOD must dispense from a low altitude (descending to about 60 m over the target): ' + relAgl.map((x) => Math.round(x)).join(','));
       imps.sort((a, b) => a - b);
       const mid = (imps[4] + imps[5]) / 2;
       if (!(imps[0] < -120 && imps[9] > 120 && Math.abs(mid) < 60)) throw new Error('SOD impacts must straddle the target along track: ' + imps.map((x) => Math.round(x)).join(','));
       if (!(A.g.hp < 99999)) throw new Error('SOD bomblets must damage the target');
-      if (D.ammo !== 0 || !(D.reloadT > 0 && D.reloadT <= 30)) throw new Error('SOD must start the 30 s reload after the run');
-      if (startSodRun(A.w)) throw new Error('SOD must not arm while reloading');
+      if (D.msl) throw new Error('SOD state must clear the missile reference after the flight');
+      // 3) 재장전: 발사 시점부터 30초 → 비행이 30초를 넘으면 이미 재장전, 아니면 남은 시간 후 1발
       for (let i = 0; i < 60 * 31; i++) stepFa36Specials(A.w, A.P, 1 / 60);
-      if (D.ammo !== 10 || D.reloadT !== 0) throw new Error('SOD must reload all 10 bomblets after 30 s');
-      // 3) 진입 방위 10° 초과 → 거부 / 런 중 20° 넘게 이탈 → 중단, 남은 자탄 보존 + 재장전
-      const Bw = mk();
-      Bw.P.pos[0] = 0; fly(Bw.P, 14); Bw.P.gmtiLock = Bw.g;
-      if (startSodRun(Bw.w)) throw new Error('SOD must refuse a run-in more than 10 deg off the target bearing');
-      fly(Bw.P, 0);
-      if (!startSodRun(Bw.w)) throw new Error('SOD run did not arm (abort case)');
-      let rel = 0;
-      for (let i = 0; i < 60 * 80; i++) {
-        Bw.P.pos = V.madd(Bw.P.pos, Bw.P.vel, 1 / 60); fly(Bw.P, rel >= 3 ? 25 : 0);
-        stepFa36Specials(Bw.w, Bw.P, 1 / 60);
-        rel = Bw.P.fa36Sp.sod.run ? Bw.P.fa36Sp.sod.run.released : rel;
-        if (!Bw.P.fa36Sp.sod.run) break;
-      }
-      const D2 = Bw.P.fa36Sp.sod;
-      if (D2.run || !D2.lastRun || D2.lastRun.completed || D2.lastRun.released < 3 || D2.lastRun.released >= 10 || D2.ammo !== 10 - D2.lastRun.released || !(D2.reloadT > 29)) throw new Error('SOD deviation abort must keep the remaining bomblets: ' + JSON.stringify(D2.lastRun) + ' ammo ' + D2.ammo);
-      // HUD: SOD 선택 중 지상 마커·무장 목록이 예외 없이 그려진다
+      if (D.ammo !== 1 || D.reloadT !== 0) throw new Error('SOD must reload one missile 30 s after launch');
+      // 4) 요격: 비행 중 격추되면 살포하지 못한다 (자탄 0발, 결과는 요격)
+      const Bw = mk(12000);
       Bw.P.gmtiLock = Bw.g;
-      drawWorld(rctx, Bw.w); drawHud(rctx, Bw.w);
+      if (!fireSod(Bw.w)) throw new Error('SOD did not launch (intercept case)');
+      const m2 = sodMsls(Bw.w)[0];
+      for (let i = 0; i < 60 * 6; i++) { pin(Bw.P); stepWorld(Bw.w, inp, 1 / 60); }
+      m2.alive = false;
+      for (let i = 0; i < 5; i++) { pin(Bw.P); stepWorld(Bw.w, inp, 1 / 60); }
+      const D2 = Bw.P.fa36Sp.sod;
+      if (D2.msl || !D2.lastRun || D2.lastRun.completed || D2.lastRun.released !== 0 || D2.lastRun.why !== '요격' || Bw.w.bombs.some((b) => b.type === 'sod_sub')) throw new Error('A shot-down SOD must report an interception and drop nothing: ' + JSON.stringify(D2.lastRun));
+      // 5) HUD: SOD 선택 중 지상 마커 · 무장 목록 · 전술 지도가 예외 없이 그려진다 (비행 중 포함)
+      const Cw = mk(12000);
+      Cw.P.gmtiLock = Cw.g;
+      drawWorld(rctx, Cw.w); drawHud(rctx, Cw.w);
+      if (!fireSod(Cw.w)) throw new Error('SOD did not launch (HUD case)');
+      for (let i = 0; i < 60 * 3; i++) { pin(Cw.P); stepWorld(Cw.w, inp, 1 / 60); }
+      drawWorld(rctx, Cw.w); drawHud(rctx, Cw.w);
     });
 
     // 4b-18) Wave 3 S6 T30 XFA-33B Fenrir: 승인 제원(§9.3) · 등록 표 · 전용 모델 + 'fenrir' VTOL 리그 · 요 전용 TVC(피치 없음) · 호버링 한계 · 최고속도 · 파일런(§9.13)

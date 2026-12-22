@@ -4466,13 +4466,13 @@ function drawSdbBombObj(ctx, a) {
 
 function drawCcip(ctx, W) {
   const P = W.player;
-  // FA-36 SOD: 중앙 자탄 기준 지상 투영 원형 탄착 마커(비행 방향·속도·고도에 따라 이동) + 10발 일렬 낙하 패턴(360m) · GMTI 표적과 겹치면 분홍 → 초록
+  // FA-36 SOD: GMTI 락온 표적(비행 중이면 미사일 목표) 중심의 지상 투영 원형 마커 + 10발 일렬 살포 패턴(360m) · 발사 가능 분홍 / 사거리 밖 주황 / 미사일 비행 중 초록
   if (P && P.alive && !P.onGround && P.wsel === 0 && P.ac && P.ac.fa36Specials && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(P, 0, 'SOD') && typeof getFa36SpState === 'function') {
     const D = getFa36SpState(P).sod, S = FA36_SOD_SPEC;
-    const tgt = D.run ? D.run.tgt : ((P.gmtiLock && P.gmtiLock.alive) ? P.gmtiLock : null);
+    const tgt = (P.gmtiLock && P.gmtiLock.alive) ? P.gmtiLock : null;
     const sol = D.sol || (typeof computeSodSolution === 'function' ? computeSodSolution(W, P, tgt) : null);
     if (!sol) return;
-    const col = sol.onTarget ? '#5dff8a' : '#ff7ad9';
+    const col = sol.inFlight ? '#5dff8a' : (sol.inRange ? '#ff7ad9' : '#fa4');
     const groundRing = (c, r, seg) => {
       ctx.beginPath();
       let pen = false;
@@ -4496,20 +4496,20 @@ function drawCcip(ctx, W) {
       ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
       ctx.setLineDash([]);
     }
-    // 10발 낙하 지점 (작은 원) — 이미 투하한 자탄 자리는 흐리게
-    const relCnt = D.run ? D.run.idx : (S.count - D.ammo);
+    // 10발 낙하 지점 (작은 원) — 비행 중이면 이미 살포한 자탄 자리는 흐리게
+    const relCnt = sol.released || 0;
     for (let i = 0; i < sol.pattern.length; i++) {
       ctx.globalAlpha = i < relCnt ? 0.25 : 0.85; ctx.lineWidth = 1.3;
       groundRing(sol.pattern[i], 9, 14);
     }
-    // 중앙 자탄 탄착 마커 (큰 원 2겹)
+    // 표적 중심 마커 (큰 원 2겹) — 표적이 GMTI 락온 상태이면 그 위에 표시, 사거리 밖이면 주황
     ctx.globalAlpha = 1.0; ctx.lineWidth = 2.4;
-    groundRing(sol.imp, S.markerR, 28);
+    groundRing(sol.center, S.markerR, 28);
     ctx.globalAlpha = 0.6; ctx.lineWidth = 1.4;
-    groundRing(sol.imp, S.markerR * 0.55, 20);
+    groundRing(sol.center, S.markerR * 0.55, 20);
     ctx.globalAlpha = 1.0;
-    const lp = proj([sol.imp[0], sol.imp[1] + 2.0, sol.imp[2]]);
-    if (lp) txt(ctx, `SOD ${D.ammo}${sol.tgt ? ` · ${Math.round(sol.alongImp)}m / 좌우 ${Math.round(Math.abs(sol.crossImp))}m` : ''} · 낙하 ${sol.tFall.toFixed(1)}s`, lp[0], lp[1] - 16, col, 'center', 12);
+    const lp = proj([sol.center[0], sol.center[1] + 2.0, sol.center[2]]);
+    if (lp) txt(ctx, sol.inFlight ? `SOD 비행 · ${(sol.distH / 1000).toFixed(1)}km · 자탄 ${sol.released}/${S.count}` : `SOD x${D.ammo} · ${(sol.distH / 1000).toFixed(1)}km${sol.inRange ? '' : ' (사거리 밖)'}`, lp[0], lp[1] - 16, col, 'center', 12);
     ctx.restore();
     return;
   }

@@ -18,6 +18,15 @@ function bombImpact(type, pos0, vel0, dt, maxT) {
   return null;
 }
 
+// FA-36 SOD 자탄 드로그 감속: 수평 속도는 지수 감쇠(dragHoriz/s), 수직 낙하 속도는 termSpd로 제한
+function sodSubVel(B, v, dt) {
+  const keep = Math.exp(-(B.dragHoriz || 1.6) * dt);
+  const out = [v[0] * keep, v[1], v[2] * keep];
+  const term = -(B.termSpd || 95);
+  if (out[1] < term) out[1] = term;
+  return out;
+}
+
 function bombReleaseState(p) {
   const arm = p.bombArms.length ? p.bombArms[0] : 0.6;
   return { pos: V.madd(V.madd(p.pos, p.u, -1.4), p.r, p.bombSide * arm * 3.5), vel: p.vel.slice() };
@@ -626,6 +635,7 @@ function stepBomb(W, b, dt) {
   const B = BOMB[b.type] || BOMB.mk83;
   const a = b.isEfp ? [0, -G0 * 0.25, 0] : bombAccel(b.type, b.pos, b.vel);
   let v1 = V.madd(b.vel, a, dt);
+  if (B.sodSub) v1 = sodSubVel(B, v1, dt);   // FA-36 SOD 자탄: 드로그 감속 (낙하 예측 sodBombletImpact와 같은 식)
   // 일반/고고도 집속탄 자탄 물리: 수직은 중력 가속 후 종말속도(subTermSpd)만 제한, 수평은 완만한 지수 감속으로 넓은 확산 반경 유지
   if (b.isSub && !b.smartSub) {
     const hDrag = B.subHorizDrag || 0.18;

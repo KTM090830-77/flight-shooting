@@ -342,8 +342,8 @@ function selectWeapon(W, n) {
           msg(W, 'HELIOS CORE 가동 중에는 모드를 전환할 수 없습니다', 1.4);
           return;
         }
-        if (n === 0 && P.fa36Sp && ((P.fa36Sp.hpaa && P.fa36Sp.hpaa.queue.length) || (P.fa36Sp.sod && P.fa36Sp.sod.run))) {
-          msg(W, 'HPAA 일제 사격 · SOD 투하 진행 중에는 무장을 전환할 수 없습니다', 1.4);
+        if (n === 0 && P.fa36Sp && P.fa36Sp.hpaa && P.fa36Sp.hpaa.queue.length) {
+          msg(W, 'HPAA 일제 사격 중에는 무장을 전환할 수 없습니다', 1.4);
           return;
         }
         if (n === 0 && P.ea36Sp && P.ea36Sp.aam4 && P.ea36Sp.aam4.queue.length) {

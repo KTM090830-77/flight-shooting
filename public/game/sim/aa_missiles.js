@@ -433,7 +433,7 @@ function fire(W) {
       if (actId === 'RAILGUN' || (actId && actId.startsWith('RAILGUN:'))) { triggerStealthBayOpen(P, W); return startPlayerRailgun(W); }
       if (actId && actId.startsWith('HELIOS:')) { triggerStealthBayOpen(P, W); return startPlayerHeliosCore(W); }
       if (actId === 'HPAA' && typeof fireHpaa === 'function') return fireHpaa(W);
-      if (actId === 'SOD' && typeof startSodRun === 'function') return startSodRun(W);
+      if (actId === 'SOD' && typeof fireSod === 'function') return fireSod(W);
       if (actId === 'LSWM' && typeof fireLswm === 'function') return fireLswm(W);
       if (actId === 'IEWS' && typeof startIews === 'function') return startIews(W);
       if (actId === '4AAM' && typeof fire4aam === 'function') return fire4aam(W);

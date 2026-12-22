@@ -533,6 +533,7 @@ function kh69Explode(W, a, pos) {
 }
 
 function stepKh69Missile(W, a, dt) {
+  if (a.sod && typeof stepSodMissile === 'function') { stepSodMissile(W, a, dt); return; }   // FA-36 SOD 순항형 살포 미사일 (sim/sp_weapons.js)
   const S = a.spec || KH69;
   a.t += dt;
   const prevPos = a.pos.slice();
