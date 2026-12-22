@@ -2641,6 +2641,156 @@ try {
       rp.alive = false; se.alive = false; sm.alive = false; sp.alive = false; w.mpTeam = null;
     });
 
+    // 4b-IR) IR 시커 모드 (MAN / HOLD 락 유지 / SCAN 전방 탐색): O 키 순환 · 케이지드 거부 · 락 유지 · 각속도 한계 · 해제 조건 · dwell · SCAN 획득 · HPAA/R-27ET · HUD · AI 불변
+    tryRun('IR seeker modes: cycle / caged refusal / HOLD latch + release rules / rate limit / dwell / SCAN / HPAA / R-27ET / HUD / AI untouched', () => {
+      const fails = [];
+      const ok = (n, c, extra) => { if (!c) fails.push(n + (extra ? ' [' + extra + ']' : '')); };
+      const _callIr = call, _msgIr = msg;
+      call = () => {}; msg = () => {};
+      try {
+        ok('constants', IR_TRACK_RATE_DEG === 70 && IR_TRACK_RATE_HYST_T === 0.15 && IR_SCAN.coneDeg === 20 && IR_SCAN.sweepDegPerSec === 60 && IR_SCAN.fovDeg === IR_CONE_DEG && IR_CONE_DEG === 1.5 && AI_IR_CONE_DEG === 15);
+        const mk = (acKey, wsel, slotSetup) => {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: acKey || 'f16', mission: 1, air: true });
+          const P = w.player;
+          if (slotSetup) slotSetup(P, w);
+          selectWeapon(w, wsel == null ? 1 : wsel);
+          for (const x of w.escorts.concat(w.bombers)) x.alive = false;
+          w.decoys = [];
+          P.pos = [0, 6000, 0]; P.vel = [0, 0, 230]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; P.seekDir = null; P.irTgt = null;
+          const e = w.escorts[0]; e.alive = true; e.f = [0, 0, 1]; e.heat = 1.5;
+          return { w, P, e };
+        };
+        const mkIris = () => mk('f16', 1, (P) => { P.slot1 = 'iris_t'; });
+        const place = (S, e, offDeg, dist, vel) => {
+          const a = offDeg * Math.PI / 180;
+          e.pos = [S.P.pos[0] + Math.sin(a) * dist, S.P.pos[1], S.P.pos[2] + Math.cos(a) * dist];
+          e.vel = vel || S.P.vel.slice();
+        };
+        const step = (S, n) => { for (let i = 0; i < n; i++) { S.w.t += DT; updateSeeker(S.w, S.P); } };
+
+        // A) 모드 순환 MAN -> HOLD -> SCAN -> MAN (기본 MAN)
+        { const S = mk(); const P = S.P;
+          ok('A0 default MAN', P.irMode === 'MAN');
+          cycleIrSeekerMode(S.w); const m1 = P.irMode;
+          cycleIrSeekerMode(S.w); const m2 = P.irMode;
+          cycleIrSeekerMode(S.w); const m3 = P.irMode;
+          ok('A1 cycle MAN>HOLD>SCAN>MAN', m1 === 'HOLD' && m2 === 'SCAN' && m3 === 'MAN', m1 + m2 + m3);
+          ok('A2 key handler cycles with IR weapon', handleIrModeKey(S.w) === 'IR' && P.irMode === 'HOLD');
+          // IR 무장이 아니면(총기 선택) O 키는 레이더 센서 토글로 폴백
+          selectWeapon(S.w, 3);
+          const sensor0 = P.radar.sensor;
+          ok('A3 non-IR weapon falls back to radar toggle', activeIrWpnKey(P) === null && handleIrModeKey(S.w) === 'RADAR' && P.irMode === 'HOLD' && P.radar.sensor !== sensor0, String(sensor0) + '>' + String(P.radar.sensor));
+          // 신규 월드는 항상 MAN
+          ok('A4 new world resets to MAN', mk().P.irMode === 'MAN');
+        }
+        // B) 영구 케이지드 시커(AIM-9B / R-3S)는 두 모드 모두 거부
+        for (const key of ['aim9b', 'r3s']) {
+          const S = mk('f16', 1, (P) => { P.slot1 = key; });
+          const k = activeIrWpnKey(S.P);
+          const rv = cycleIrSeekerMode(S.w);
+          ok('B ' + key + ' refused', k === key && rv === null && S.P.irMode === 'MAN', k + ' ' + rv + ' ' + S.P.irMode);
+          const hk = handleIrModeKey(S.w);
+          ok('B ' + key + ' key falls back', hk === 'REFUSED' || hk === 'RADAR', String(hk));
+          S.P.irMode = 'HOLD'; place(S, S.e, 0, 3000); step(S, 5);
+          ok('B ' + key + ' mode forced back to MAN', S.P.irMode === 'MAN' && S.P.irLatch === null);
+        }
+        // C) HOLD: 1.5도 밖(10/30/60도)에서도 락 유지, MAN은 잃는다 (IRIS-T 짐벌 90도)
+        for (const off of [10, 30, 60]) {
+          const S = mkIris(); const P = S.P, e = S.e;
+          P.irMode = 'HOLD';
+          place(S, e, 0, 3000); step(S, 10);
+          ok('C acquire boresight ' + off, P.irTgt === e);
+          place(S, e, off, 3000); step(S, 3);
+          ok('C HOLD persists ' + off, P.irTgt === e && S.w.irLock === true, 'tgt=' + (P.irTgt ? 'x' : 'null'));
+          const S2 = mkIris(); S2.P.irMode = 'MAN'; place(S2, S2.e, 0, 3000); step(S2, 10); place(S2, S2.e, off, 3000); step(S2, 2);
+          ok('C MAN loses ' + off, S2.P.irTgt === null);
+        }
+        // D) 짐벌 한계 초과 해제 (AIM-9M 짐벌 45도)
+        { const S = mk(); const P = S.P, e = S.e; P.irMode = 'HOLD';
+          const gl = (WPN[activeIrWpnKey(P)].hmdConeDeg || WPN[activeIrWpnKey(P)].gimbal || 80);
+          place(S, e, 0, 3000); step(S, 5); place(S, e, gl - 3, 3000); step(S, 3);
+          const held = P.irTgt === e;
+          place(S, e, gl + 5, 3000); step(S, 3);
+          ok('D gimbal exceed releases', held && P.irTgt === null && P.irLatch === null, 'gl=' + gl + ' held=' + held);
+        }
+        // E) 시선 각속도 한계 70deg/s (0.15초 히스테리시스)
+        { const S = mk(); const P = S.P, e = S.e; P.irMode = 'HOLD';
+          place(S, e, 0, 3000); step(S, 5);
+          const a = 30 * Math.PI / 180;
+          place(S, e, 30, 300, [P.vel[0] + Math.cos(a) * 400, 0, P.vel[2] - Math.sin(a) * 400]);
+          let rel = -1;
+          step(S, 1); const omega1 = P.irRateDeg;
+          for (let i = 0; i < 30; i++) { step(S, 1); if (P.irTgt === null) { rel = i; break; } }
+          ok('E rate release after hysteresis', rel >= 6 && rel <= 12 && omega1 > IR_TRACK_RATE_DEG, 'rel=' + rel + ' omega=' + omega1);
+          ok('E lockT reset and latch cleared', P.irLockT === 0 && P.irLatch === null);
+          const S3 = mk(); S3.P.irMode = 'HOLD'; place(S3, S3.e, 0, 3000); step(S3, 5); place(S3, S3.e, 30, 3000); step(S3, 3);
+          S3.e.vel = [S3.P.vel[0] + 20000, 0, S3.P.vel[2]]; step(S3, 1); S3.e.vel = S3.P.vel.slice(); step(S3, 3);
+          ok('E one-frame spike keeps lock', S3.P.irTgt === S3.e);
+        }
+        // F) 표적 사망 / 프리플레어 / 모드 해제 / 무장 전환
+        { const S = mk(); const P = S.P, e = S.e; P.irMode = 'HOLD'; place(S, e, 0, 3000); step(S, 5); place(S, e, 20, 3000); step(S, 3);
+          e.alive = false; step(S, 2); ok('F death releases', P.irTgt === null && P.irLatch === null && P.irLockT === 0); }
+        { const S = mk(); const P = S.P, e = S.e; P.irMode = 'HOLD'; place(S, e, 0, 3000); step(S, 5); place(S, e, 20, 3000); step(S, 3);
+          S.w.decoys.push({ alive: true, type: 'flare', pos: [e.pos[0] + 5, e.pos[1], e.pos[2]], vel: [0, 0, 0], heat: 8, t: 0, life: 5 });
+          step(S, 2); ok('F preflare releases', P.irTgt === null && P.irLatch === null); }
+        { const S = mk(); const P = S.P, e = S.e; P.irMode = 'HOLD'; place(S, e, 0, 3000); step(S, 5); place(S, e, 20, 3000); step(S, 3);
+          P.irMode = 'MAN'; step(S, 2); ok('F MAN toggle off releases', P.irTgt === null && P.irLatch === null); }
+        { const S = mk(); const P = S.P, e = S.e; P.irMode = 'HOLD'; place(S, e, 0, 3000); step(S, 5); place(S, e, 20, 3000); step(S, 3);
+          const held = P.irTgt === e;
+          selectWeapon(S.w, 3); step(S, 2);
+          ok('F weapon switch releases', held && P.irTgt === null && P.irLatch === null && P.irLockT === 0);
+          ok('F mode retained after switch', P.irMode === 'HOLD'); }
+        // G) dwell: HOLD는 1.5도 밖에서도 irLockT가 계속 쌓여 3.2초 이상, MAN은 0, 해제하면 0으로 복귀 + 발사 시 락 시간 전달
+        { const S = mkIris(); const P = S.P, e = S.e; P.irMode = 'HOLD'; place(S, e, 0, 3000); step(S, 30); place(S, e, 40, 3000); step(S, 210);
+          const t1 = P.irLockT;
+          const S2 = mkIris(); S2.P.irMode = 'MAN'; place(S2, S2.e, 0, 3000); step(S2, 30); place(S2, S2.e, 40, 3000); step(S2, 210);
+          ok('G HOLD irLockT >= 3.2 while MAN resets', t1 >= 3.2 && S2.P.irLockT === 0, t1 + ' / ' + S2.P.irLockT);
+          S.w.t = 60; const n0 = S.w.missiles.length; fire(S.w); const ml = S.w.missiles[S.w.missiles.length - 1];
+          ok('G fire with latched target 40 deg off nose', S.w.missiles.length === n0 + 1 && ml.tgt === e && ml.lockT >= 2.8 && P.irLockT === 0, 'lockT=' + (ml && ml.lockT));
+          const S4 = mkIris(); S4.P.irMode = 'HOLD'; place(S4, S4.e, 0, 3000); step(S4, 60); place(S4, S4.e, 95, 3000); step(S4, 2);
+          ok('G release resets irLockT', S4.P.irLockT === 0 && S4.P.irTgt === null); }
+        // H) SCAN: 15도 0.5초 이내 획득, 25도 미획득, 두 표적 중 오프셋이 작은 쪽, 자동 래치
+        { const S = mk(); const P = S.P, e = S.e; P.irMode = 'SCAN'; place(S, e, 15, 3000);
+          let n = 0; while (P.irTgt === null && n < 80) { step(S, 1); n++; }
+          ok('H SCAN 15deg acquires within 0.5 s', P.irTgt === e && n <= 30 && n >= 14, 'n=' + n);
+          place(S, e, 35, 3000); step(S, 3); ok('H SCAN auto-latches', P.irTgt === e && P.irLatch === e); }
+        { const S = mk(); const P = S.P, e = S.e; P.irMode = 'SCAN'; place(S, e, 25, 3000); step(S, 90);
+          ok('H SCAN 25deg does not acquire', P.irTgt === null && P.irScanOn === true); }
+        { const S = mk(); const P = S.P, e = S.e; const e2 = S.w.bombers[0]; e2.alive = true; e2.f = [0, 0, 1]; e2.heat = 1.5; P.irMode = 'SCAN';
+          place(S, e, 12, 3000); place(S, e2, 6, 4000); let n = 0; while (P.irTgt === null && n < 80) { step(S, 1); n++; }
+          ok('H SCAN picks smaller offset', P.irTgt === e2, 'n=' + n); }
+        { const w2 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f35a', mission: 1, air: true });
+          const P2 = w2.player; selectWeapon(w2, 1);
+          for (const x of w2.escorts.concat(w2.bombers)) x.alive = false;
+          P2.pos = [0, 6000, 0]; P2.vel = [0, 0, 230]; P2.f = [0, 0, 1]; P2.irMode = 'SCAN'; P2.irTgt = null;
+          const e2 = w2.escorts[0]; e2.alive = true; e2.f = [0, 0, 1]; e2.heat = 1.5; e2.vel = [0, 0, 230];
+          const a30 = 30 * Math.PI / 180;
+          P2.seekDir = [Math.sin(a30), 0, Math.cos(a30)];
+          const pl = (off) => { const q = off * Math.PI / 180; e2.pos = [Math.sin(q) * 3000, 6000, Math.cos(q) * 3000]; };
+          pl(0); for (let i = 0; i < 60; i++) { w2.t += DT; updateSeeker(w2, P2); }
+          ok('H HMD SCAN ignores nose when look dir is 30 deg away', hasHmdAc(P2.ac) && P2.irTgt === null && P2.irScanOn === true);
+          pl(40); for (let i = 0; i < 40; i++) { w2.t += DT; updateSeeker(w2, P2); }
+          ok('H HMD SCAN searches around look direction', P2.irTgt === e2); }
+        // I) FA-36 0번 HPAA / 2번 R-27ET 슬롯
+        { const S = mk('fa36', 0); const P = S.P, e = S.e; const k = activeIrWpnKey(P);
+          place(S, e, 0, 3000); step(S, 5); ok('I HPAA slot-0 still locks', k === 'hpaa' && P.irTgt === e, String(k));
+          P.irMode = 'HOLD'; place(S, e, 0, 3000); step(S, 3); place(S, e, 25, 3000); step(S, 3); ok('I HPAA hold', P.irTgt === e); }
+        { const S = mk('su33', 1, (P) => { P.slot2 = 'r27et'; }); const P = S.P, e = S.e; P.wsel = 2; const k = activeIrWpnKey(P);
+          ok('I su33 slot2 r27et active', k === 'r27et', String(k) + ' ' + P.slot2);
+          if (k === 'r27et') { P.irMode = 'HOLD'; place(S, e, 0, 8000); step(S, 5); const l0 = P.irTgt === e; place(S, e, 20, 8000); step(S, 3); ok('I r27et boresight lock then hold', l0 && P.irTgt === e, 'l0=' + l0); } }
+        // J) HUD / stepWorld: 모드별 예외 없음
+        { const rctx = document.getElementById('c').getContext('2d');
+          for (const md of ['MAN', 'HOLD', 'SCAN']) {
+            const S = mk(); const P = S.P, e = S.e; P.irMode = md; place(S, e, 0, 3000); step(S, 10); place(S, e, 25, 3000); step(S, 5);
+            let err = null; try { drawHud(rctx, S.w); } catch (x) { err = x.message; }
+            ok('J hud ' + md + ' locked or tracking', err === null, err);
+            const S3 = mk(); S3.P.irMode = md; place(S3, S3.e, 10, 3000); step(S3, 5);
+            err = null; try { drawHud(rctx, S3.w); stepWorld(S3.w, 0.016); stepWorld(S3.w, 0.016); } catch (x) { err = x.message; } ok('J hud + stepWorld ' + md, err === null, err);
+          } }
+      } finally { call = _callIr; msg = _msgIr; }
+      if (fails.length) throw new Error('IR seeker modes: ' + fails.join(' | '));
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
@@ -5281,6 +5431,27 @@ try {
   if (mainSrc.indexOf("case 'Home': case 'Numpad9':") < 0 || html.indexOf('Home / Num 9') < 0) throw new Error('Home / Numpad9 optical camo key binding or help line missing');
 } catch (e) {
   fail('MP-XFA33', e.stack || e.message);
+}
+
+// 4g-2d) IR 시커 모드(O 키): 비행 keydown 바인딩(I는 항상 레이더 토글, O는 IR 무장이면 모드 순환 / 아니면 레이더 토글) + 도움말 · README · 기술 교범 · 구현 명세서 동기화
+try {
+  const mainSrcIr = fs.readFileSync(path.join(GAME_DIR, 'main.js'), 'utf8');
+  const htmlIr = fs.readFileSync(INDEX_HTML, 'utf8');
+  const readmeIr = fs.readFileSync(path.join(REPO, 'README.md'), 'utf8');
+  const manualIr = fs.readFileSync(path.join(REPO, 'docs', 'TUA-Technical-Manual.html'), 'utf8');
+  const specIr = fs.readFileSync(path.join(REPO, 'IMPLEMENTATION_SPEC.md'), 'utf8');
+  const sensIr = fs.readFileSync(path.join(GAME_DIR, 'sim', 'sensors.js'), 'utf8');
+  const hudIr = fs.readFileSync(path.join(GAME_DIR, 'render', 'hud.js'), 'utf8');
+  const cnt = (s, sub) => s.split(sub).length - 1;
+  if (cnt(mainSrcIr, "'KeyO'") !== 1 || mainSrcIr.indexOf("case 'KeyI': toggleRadarSensor(W); break;") < 0 || mainSrcIr.indexOf("case 'KeyO':") < 0 || mainSrcIr.indexOf('handleIrModeKey(W)') < 0) throw new Error("main.js: 'KeyI' must always toggle the radar sensor and 'KeyO' (single binding) must call handleIrModeKey");
+  if (mainSrcIr.indexOf("case 'KeyI': case 'KeyO'") >= 0) throw new Error("main.js: 'KeyI'/'KeyO' must no longer be a shared alias");
+  if (sensIr.indexOf('function handleIrModeKey(W)') < 0 || sensIr.indexOf('function cycleIrSeekerMode(W)') < 0 || sensIr.indexOf('IR 락 해제: 추적 각속도 초과') < 0 || hudIr.indexOf('IR 락 해제: 추적 각속도 초과') < 0 || hudIr.indexOf('TRACK HOLD') < 0) throw new Error('IR seeker mode functions / HUD strings missing');
+  if (htmlIr.indexOf('<b>O</b>: IR 무장') < 0) throw new Error('index.html help: O key IR seeker mode line missing');
+  if (readmeIr.indexOf('| `O` | IR 시커 모드 순환') < 0) throw new Error('README.md: O key row missing');
+  if (manualIr.indexOf('<kbd>O</kbd></td><td>IR 무장') < 0 || manualIr.indexOf('IR 시커 모드 (<kbd>O</kbd> 키)') < 0) throw new Error('manual: Appendix A O key row / 4.2 IR seeker mode entry missing');
+  if (specIr.indexOf('### 14.4 IR 시커 모드') < 0 || specIr.indexOf('IR_TRACK_RATE_DEG') < 0) throw new Error('IMPLEMENTATION_SPEC.md: section 14.4 missing');
+} catch (e) {
+  fail('IR-SEEKER', e.stack || e.message);
 }
 
 // 4g-3) 가변 전진익(morph) 리플레이 연동: 전개율(mf)을 기록하고 보간해야 한다 (체크포인트는 VM 시험이 왕복 검증)

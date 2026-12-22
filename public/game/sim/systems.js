@@ -561,6 +561,7 @@ function loadCheckpoint(W) {
   if (sp.turret) P.turret = JSON.parse(JSON.stringify(sp.turret));
   P.radar = { mode: 'RWS', tgt: null, tracks: {}, timer: 0, sttSet: [] };
   P.irLockT = 0; P.irLockPrev = null; P._fuelMsg = 0;
+  P.irMode = 'MAN'; P.irLatch = null; P.irLatchKey = null; P.irScanT = 0; P.irScanTgt = null; P.irRateT = 0; P.irRateDeg = 0;
 
   // 월드 엔티티 복원
   W.bombers = restoreEntityList(snap.bombers, false);

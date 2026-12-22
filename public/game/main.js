@@ -2407,7 +2407,12 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyY': dropTws(W); break;
-    case 'KeyI': case 'KeyO': toggleRadarSensor(W); break;
+    case 'KeyI': toggleRadarSensor(W); break;
+    case 'KeyO': { // IR 무장(케이지드 제외) 선택 중: IR 시커 모드 순환(MAN→HOLD→SCAN), 그 외에는 I와 같은 레이더 센서 토글
+      const irKeyRes = (typeof handleIrModeKey === 'function') ? handleIrModeKey(W) : (toggleRadarSensor(W), 'RADAR');
+      if (irKeyRes === 'IR') beep(P.irMode === 'MAN' ? 520 : P.irMode === 'HOLD' ? 760 : 940, 0.04, 0.03);
+      break;
+    }
     case 'KeyV':
       if (!W.isMultiplayer && W.over === 'CLEAR') startStory('outro', W);
       else if (P && P.ac && P.ac.isHeli && typeof toggleHeliAutoHover === 'function') toggleHeliAutoHover(W);

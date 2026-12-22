@@ -697,7 +697,7 @@
 
       <h2 id="sec3-3">3.3 IRST/EOTS, 스텔스(RCS), NCTR 및 데이터링크</h2>
       <ul>
-        <li><strong>패시브 광학 센서(IRST / EOTS):</strong> <kbd>I</kbd> 또는 <kbd>O</kbd> 키로 <code>RADAR → IRST/EOTS → EMCON OFF</code> 순으로 센서 모드를 순환한다. IRST/EOTS는 전파를 방출하지 않으므로 적 RWR에 탐지되지 않으나, 탐지 거리가 레이더 대비 짧고 구름·기상 및 표적 발열량(애프터버너 여부)의 영향을 받는다.</li>
+        <li><strong>패시브 광학 센서(IRST / EOTS):</strong> <kbd>I</kbd> 키로 <code>RADAR → IRST/EOTS → EMCON OFF</code> 순으로 센서 모드를 순환한다(IR 무장을 선택하지 않았거나 케이지드 시커(AIM-9B / R-3S)를 선택한 상태에서는 <kbd>O</kbd> 키도 같은 동작이며, IR 무장 선택 중의 <kbd>O</kbd>는 4.2절의 IR 시커 모드 순환이다). IRST/EOTS는 전파를 방출하지 않으므로 적 RWR에 탐지되지 않으나, 탐지 거리가 레이더 대비 짧고 구름·기상 및 표적 발열량(애프터버너 여부)의 영향을 받는다.</li>
         <li><strong>RCS 및 스텔스:</strong> 레이더 탐지 거리는 표적 RCS의 4제곱근(RCS<sup>0.25</sup>)에 비례한다. 5·6세대 스텔스기는 내부 무장창을 유지할 때 극저 RCS를 달성하지만, 외부 파일런 무장 탑재 또는 무장창 개방 순간 RCS가 일시 급증한다.</li>
         <li><strong>NCTR (비협조 표적 식별):</strong> 일정 거리 이내에서 표적을 STT 추적하면 제트 엔진 압축기 블레이드 반사파(JEM)를 분석하여 적 기종을 자동 식별한다.</li>
         <li><strong>데이터링크(DL) 및 1~2세대 제약:</strong> 4세대 이상 기체는 아군 AWACS·정찰기·편대기로부터 전술 상황도를 실시간 공유받는다. 반면 <strong>1~2세대 기체</strong>는 데이터링크가 부재하며, 가시선(LOS) 및 기수 전방 정렬 범위 내 표적만 식별 가능하다.</li>
@@ -756,6 +756,7 @@
       <p>단거리 적외선(IR) 미사일은 세대별 시커 구조와 적외선 대항방지(IRCCM) 알고리즘이 개별 구현되어 있다.</p>
       <ul>
         <li><strong>1~2세대 고정 시커(Caged Seeker):</strong> <code>AIM-9B</code> 및 <code>R-3S</code>는 시커가 기수 정면에 고정(Caged)되어 있어, 적기를 포착하더라도 시커가 표적을 자동 추종하지 않는다. 발사 직전까지 조종사가 기수를 표적에 정확히 정렬해야 하며, 후방 배기구(Rear-Aspect) 교전으로 제한된다. (후기형 AIM-9D/G/H/L 이후는 SEAM 확장 조준 및 언케이지드 추종을 지원한다.)</li>
+        <li><strong>IR 시커 모드 (<kbd>O</kbd> 키):</strong> 기본 <code>MAN</code>은 시커 원(1.5°) 안에 든 표적만 락온하므로 표적이 원을 벗어나면 락이 즉시 끊기고 IIR 락 시간(dwell)도 0으로 돌아간다. <code>HOLD</code>(락 유지)는 보어사이트 · HMD · SEAM 슬레이브 · 탐색 어느 경로로든 한 번 락이 잡힌 표적을 시커가 계속 따라가며, 표적 생존 · 시선(LOS) 확보 · 열추적 사거리 이내 · 기수 기준 시커 짐벌 한계 이내 · 프리플레어(플레어 선투하) 없음 · 시선 각속도 70°/s 이하 조건이 모두 맞는 동안 유지된다(각속도 한계는 0.15초 초과해야 해제). 유지 중에도 락 시간이 계속 쌓여 3.2초를 채우면 IIR 플레어 면역이 완성되고, 해제되면 0으로 돌아간다. <code>SCAN</code>(전방 탐색)은 락이 없을 때 기준 방향(HMD 보유기는 자유시점, 아니면 기수) 주변 ±20° 안에서 초당 60° 속도로 시커가 스스로 훑으며(순간 시야 1.5°), 가장 가까운 각도(같으면 가까운 거리)의 표적을 오프셋/60초(0.1~0.5초) 동안 연속으로 잡으면 락온하고 이후 <code>HOLD</code>처럼 유지한다. 영구 케이지드 시커(AIM-9B / R-3S)는 두 모드를 쓸 수 없다. 모드는 비행마다 <code>MAN</code>으로 시작한다.</li>
         <li><strong>IRCCM 3대 알고리즘:</strong>
           <ol>
             <li><code>SUSPEND</code> (추적 일시 중단 — R-73, Magic 2 등): 플레어 급발광 감지 시 시커 추적을 순간 차단하고 관성 비행 후 재포착한다.</li>
@@ -1033,10 +1034,11 @@
           <tr><td><kbd>F7</kbd> / <kbd>-</kbd></td><td>CCRP 정밀 폭격 모드 무장 / 해제</td></tr>
           <tr><td><kbd>F8</kbd>·<kbd>PgUp</kbd> / <kbd>F9</kbd>·<kbd>PgDn</kbd></td><td>CCRP 연속 투하 수량(QTY) / 투하 간격(Spacing) 조절</td></tr>
 
-          <tr><td rowspan="5"><strong>레이더 · 센서 · 정찰</strong></td><td><kbd>R</kbd></td><td>STT/DTT/MTT 락온 · A2G GMTI 락온 · <strong>정찰기 정찰 포드 토글</strong></td></tr>
+          <tr><td rowspan="6"><strong>레이더 · 센서 · 정찰</strong></td><td><kbd>R</kbd></td><td>STT/DTT/MTT 락온 · A2G GMTI 락온 · <strong>정찰기 정찰 포드 토글</strong></td></tr>
           <tr><td><kbd>Shift+R</kbd> / <kbd>Ctrl+R</kbd></td><td>허용 한도 내 복수 표적 일괄 STT/DTT/MTT 락온</td></tr>
           <tr><td><kbd>Y</kbd></td><td>현재 TWS / STT / GMTI 락온 해제</td></tr>
-          <tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>센서 모드 순환 (<code>RADAR → IRST/EOTS → EMCON OFF</code>)</td></tr>
+          <tr><td><kbd>I</kbd></td><td>센서 모드 순환 (<code>RADAR → IRST/EOTS → EMCON OFF</code>)</td></tr>
+          <tr><td><kbd>O</kbd></td><td>IR 무장(1번 IR · 2번 R-27ET · FA-36 HPAA) 선택 중: IR 시커 모드 순환 (<code>MAN → HOLD → SCAN</code>). 그 외(AIM-9B / R-3S 케이지드 포함)에는 <kbd>I</kbd>와 같은 센서 모드 순환</td></tr>
           <tr><td><kbd>T</kbd></td><td>다음 표적 순환 선택</td></tr>
 
           <tr><td rowspan="5"><strong>기만체 · 전자전</strong></td><td><kbd>F</kbd></td><td>기만체(채프/플레어) 사출</td></tr>

@@ -1789,6 +1789,78 @@ function loalTarget(P, W) {
   return { e, d, link, maxRange, seekerRange, ok: d <= maxRange && (link || hasLOS(P.pos, e.pos)) };
 }
 
+// ===== IR 시커 모드 (P.irMode: MAN 기본 / HOLD 락 유지 / SCAN 전방 탐색) =====
+// 상수: data/core.js IR_TRACK_RATE_DEG(70deg/s) · IR_TRACK_RATE_HYST_T(0.15s) · IR_SCAN. AI 기체는 AI_IR_CONE_DEG 로직을 그대로 쓰며 이 함수들을 거치지 않는다.
+function irSeekerReleaseLatch(P, resetLock) {
+  P.irLatch = null; P.irLatchKey = null; P.irRateT = 0; P.irRateDeg = 0; P.irScanT = 0; P.irScanTgt = null;
+  if (resetLock) P.irLockPrev = null; // 래치 해제 시 IIR dwell(irLockT)은 0부터 다시 쌓는다
+}
+
+// 시선(LOS) 각속도 (deg/s): omega = |r x vrel| / |r|^2
+function irLosRateDeg(P, e) {
+  const r = V.sub(e.pos, P.pos), r2 = V.dot(r, r) || 1;
+  const vrel = V.sub(e.vel || [0, 0, 0], P.vel || [0, 0, 0]);
+  return V.len(V.cross(r, vrel)) / r2 * R2D;
+}
+
+// 래치된 표적을 계속 추적할 수 있는지 판정. 가능하면 null, 불가하면 사유 문자열
+function irHoldCheck(W, P, e, irKey, wSpec, maxGimbalDeg) {
+  if (!e || !e.alive) return 'DEAD';
+  if (W.bombers.indexOf(e) < 0 && W.escorts.indexOf(e) < 0) return 'INVALID';
+  const rel = V.sub(e.pos, P.pos);
+  if (V.angle(rel, P.f) >= maxGimbalDeg * D2R) return 'GIMBAL';
+  const dirTo = V.norm(rel);
+  if (isPreFlared(W, P, e, dirTo, wSpec)) return 'PREFLARE';
+  if (!irLockOK(P, e, dirTo, 180, W, irKey)) return 'LOST'; // 사거리 · LOS · 헬기 IR 면역 · 광학위장 · IEPWS
+  return null;
+}
+
+// 현재 선택 무장이 IR 시커 모드를 지원하는가 (IR 무장이고 영구 케이지드가 아님). 지원하면 IR 무장 키, 아니면 null
+function irSeekerModeAvailable(P) {
+  const k = P && activeIrWpnKey(P);
+  if (!k) return null;
+  const s = WPN[k];
+  if (!s || s.cagedOnly) return null;
+  return k;
+}
+
+// O 키: MAN -> HOLD -> SCAN -> MAN. 반환: 새 모드 문자열, 불가 시 null
+function cycleIrSeekerMode(W) {
+  const P = W && W.player; if (!P || !P.alive) return null;
+  const k = activeIrWpnKey(P);
+  if (!k) return null;
+  const s = WPN[k];
+  if (s && s.cagedOnly) {
+    P.irMode = 'MAN'; irSeekerReleaseLatch(P, false);
+    msg(W, '영구 케이지드 시커(' + (s.name || k) + ')는 락 유지·전방 탐색 모드를 쓸 수 없습니다', 2.2);
+    return null;
+  }
+  const order = ['MAN', 'HOLD', 'SCAN'];
+  const nxt = order[(Math.max(0, order.indexOf(P.irMode)) + 1) % order.length];
+  P.irMode = nxt; irSeekerReleaseLatch(P, false); P.irLatchBlockTgt = null; P.irLatchBlockUntil = 0;
+  if (nxt === 'HOLD') {
+    call(W, 'IR SEEKER: TRACK HOLD', '#5f5');
+    msg(W, 'IR 시커: 락 유지(TRACK HOLD) - 한 번 잡은 표적을 짐벌 한계·사거리·시선 각속도 ' + IR_TRACK_RATE_DEG + '°/s 이내에서 계속 추적합니다', 3.0);
+  } else if (nxt === 'SCAN') {
+    call(W, 'IR SEEKER: FWD SCAN', '#5cf');
+    msg(W, 'IR 시커: 전방 탐색(SCAN) - 기준 방향 ±' + IR_SCAN.coneDeg + '° 안의 표적을 스스로 찾아 락온 후 유지합니다', 3.0);
+  } else {
+    call(W, 'IR SEEKER: MANUAL', '#aaa');
+    msg(W, 'IR 시커: 수동(MAN) - ' + IR_CONE_DEG + '° 원 안에서만 락온합니다', 2.5);
+  }
+  return nxt;
+}
+
+// O 키 핸들러: IR 무장 선택 중이면 시커 모드 순환, 그 외에는 I 키와 같은 레이더 센서 토글. 반환 'IR' | 'REFUSED' | 'RADAR' | null
+function handleIrModeKey(W) {
+  const P = W && W.player; if (!P || !P.alive) return null;
+  if (irSeekerModeAvailable(P)) { cycleIrSeekerMode(W); return 'IR'; }
+  const k = activeIrWpnKey(P);
+  if (k && WPN[k] && WPN[k].cagedOnly && P.ac && P.ac.noRadar) { cycleIrSeekerMode(W); return 'REFUSED'; }
+  toggleRadarSensor(W);
+  return 'RADAR';
+}
+
 function updateSeeker(W, P) {
   P.loalTgt = null; P.irTgt = null; W.irLock = false; P.agmPt = null; P.agmDist = null; P.seekSlaved = false;
   P.irPreFlared = false; P.irSlaveTgt = null; P.irSlaveLockR = 0; P.irSlaveOutOfGimbal = false;
@@ -1835,6 +1907,65 @@ function updateSeeker(W, P) {
       }
       if (best) { P.irTgt = best; W.irLock = true; }
     }
+    // ---- IR 시커 모드 (MAN / HOLD / SCAN) ----
+    P.irScanOn = false;
+    if (isCagedOnly && P.irMode && P.irMode !== 'MAN') P.irMode = 'MAN';
+    const irMode = P.irMode || 'MAN';
+    const irBlocked = (e) => !!(e && P.irLatchBlockTgt === e && W.t < (P.irLatchBlockUntil || 0));
+    if (irMode === 'MAN') {
+      if (P.irLatch || P.irScanTgt) irSeekerReleaseLatch(P, false);
+    } else {
+      if (P.irLatch && P.irLatchKey !== irKey) irSeekerReleaseLatch(P, true); // 다른 IR 무장으로 전환
+      // 레이더 STT 지정(SEAM 슬레이브)이 바뀌면 그 표적으로 새로 래치
+      if (P.irLatch && slaved && P.irTgt === slaved && slaved !== P.irLatch) irSeekerReleaseLatch(P, false);
+      if (P.irLatch) {
+        const le = P.irLatch;
+        const bad = irHoldCheck(W, P, le, irKey, wSpec, maxGimbalDeg);
+        let rateRel = false;
+        if (!bad) {
+          const om = irLosRateDeg(P, le);
+          P.irRateDeg = om;
+          P.irRateT = om > IR_TRACK_RATE_DEG ? P.irRateT + DT : 0;
+          rateRel = P.irRateT >= IR_TRACK_RATE_HYST_T;
+        }
+        if (bad || rateRel) {
+          if (bad === 'PREFLARE') P.irPreFlared = true;
+          if (rateRel) {
+            P.irLatchBlockTgt = le; P.irLatchBlockUntil = W.t + IR_RATE_RELEASE_BLOCK_T; P.irRateRelT = W.t;
+            msg(W, 'IR 락 해제: 추적 각속도 초과', 2.0);
+          }
+          irSeekerReleaseLatch(P, true);
+        } else {
+          P.irTgt = le; W.irLock = true; // 래치 유지: 1.5° 원 밖이어도 시커가 표적을 따라간다
+        }
+      }
+      // SCAN: 락이 없으면 기준 방향(HMD 자유시점 / 기수) 주변 IR_SCAN.coneDeg 안의 후보를 찾아 획득시간 후 락온
+      if (irMode === 'SCAN' && !P.irLatch && !P.irTgt) {
+        const scanDir = hasHmd ? (P.seekDir || P.f) : P.f;
+        let cand = null, cOff = 1e9, cD = 0;
+        for (const e of [...W.bombers, ...W.escorts]) {
+          if (!e.alive || irBlocked(e)) continue;
+          const rel = V.sub(e.pos, P.pos), off = V.angle(rel, scanDir) * R2D;
+          if (off > IR_SCAN.coneDeg || V.angle(rel, P.f) >= maxGimbalDeg * D2R) continue;
+          const dirTo = V.norm(rel);
+          if (isPreFlared(W, P, e, dirTo, wSpec)) { P.irPreFlared = true; continue; }
+          if (!irLockOK(P, e, dirTo, 180, W, irKey)) continue;
+          const dd = V.len(rel);
+          if (off < cOff - 1e-6 || (Math.abs(off - cOff) <= 1e-6 && dd < cD)) { cand = e; cOff = off; cD = dd; }
+        }
+        if (cand) {
+          if (P.irScanTgt !== cand) { P.irScanTgt = cand; P.irScanT = 0; }
+          P.irScanT += DT;
+          P.irScanAcq = clamp(cOff / IR_SCAN.sweepDegPerSec, IR_SCAN.minAcqT, IR_SCAN.maxAcqT);
+          if (P.irScanT >= P.irScanAcq - 1e-9) { P.irTgt = cand; W.irLock = true; }
+        } else { P.irScanTgt = null; P.irScanT = 0; }
+      }
+      // 락이 생기면(보어사이트 · HMD · SEAM · SCAN) 래치. 각속도 초과로 막 해제한 표적은 잠시 재래치하지 않는다
+      if (!P.irLatch && P.irTgt && !irBlocked(P.irTgt)) {
+        P.irLatch = P.irTgt; P.irLatchKey = irKey; P.irRateT = 0; P.irScanT = 0; P.irScanTgt = null;
+      }
+      P.irScanOn = irMode === 'SCAN' && !P.irTgt;
+    }
     // 발사 전 락온 유지 시간(dwell): IIR 미사일 전용 (R-27ET/R-73 등 noIir는 누적 생략)
     // 공방전 전용 Hard-DFM 근접 추격 중에는 AIM-9X/IRIS-T 등 IIR 학습시간을 1.85배 가속 (카운터 직후 역락온 보너스 포함)
     const dfmIirMul = (W && W.isMultiplayer && W.mpDfmState && W.mpDfmState.active && P.irTgt && P.irTgt === W.mpDfmState.tgt) ? 1.85 : ((W && W.mpDfmThreat && W.mpDfmThreat.counterSuccessT > 0) ? 1.65 : 1.0);
@@ -1843,6 +1974,7 @@ function updateSeeker(W, P) {
     if (!P.irTgt && !wSpec.noLoal) P.loalTgt = loalTarget(P, W);
   } else {
     P.irLockT = 0; P.irLockPrev = null; // 시커를 다른 데로 돌리면(무장 변경) 추적이 끊긴 것으로 간주
+    P.irScanOn = false; if (P.irLatch || P.irScanTgt) irSeekerReleaseLatch(P, false); // IR 시커 모드 래치도 함께 해제 (모드 값 자체는 유지)
     // AN/AAQ-14 LANTIRN 타게팅 포드 업데이트 (A-10C 등 hasTgp 기체)
     if (P.ac && P.ac.hasTgp) {
       const maxR = (typeof LANTIRN !== 'undefined' ? LANTIRN.range : 28000);

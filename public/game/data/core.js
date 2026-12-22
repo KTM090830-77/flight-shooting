@@ -2111,6 +2111,11 @@ const MISSILE_DMG_STD = {
 const MISSILE_DMG_VS_PLAYER = [15, 105];
 
 const IR_CONE_DEG = 1.5;
+// IR 시커 모드(P.irMode: MAN / HOLD / SCAN) 공용 상수. HOLD: 락 유지(추적 각속도 한계 초과 시 해제), SCAN: 전방 자동 탐색
+const IR_TRACK_RATE_DEG = 70;      // 시커 추적 각속도 한계(deg/s). 시선(LOS) 각속도가 이를 넘는 상태가 IR_TRACK_RATE_HYST_T 지속되면 락 해제
+const IR_TRACK_RATE_HYST_T = 0.15; // 한계 초과 지속 시간(초): 한 프레임 스파이크로는 해제하지 않는다
+const IR_RATE_RELEASE_BLOCK_T = 1.0; // 각속도 초과로 해제한 표적을 다시 래치하지 않는 시간(초)
+const IR_SCAN = { coneDeg: 20, sweepDegPerSec: 60, fovDeg: IR_CONE_DEG, minAcqT: 0.1, maxAcqT: 0.5 }; // 획득시간 = clamp(offsetDeg / sweepDegPerSec, minAcqT, maxAcqT)
 
 const AI_IR_CONE_DEG = 15;
 

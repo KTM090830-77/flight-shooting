@@ -115,7 +115,8 @@ function drawSeeker(ctx, W) {
   const slavedTgt = (!isCagedOnly && P.seekSlaved) && (P.irSlaveTgt || (P.radar.tracks[P.radar.tgt] && P.radar.tracks[P.radar.tgt].e));
   const rawLookDir = hasHmd ? V.norm(P.seekDir || P.f) : P.f;
   const offBoreDeg = hasHmd ? (V.angle(rawLookDir, P.f) * R2D) : 0;
-  const overLimit = P.seekSlaved ? !!P.irSlaveOutOfGimbal : (hasHmd && offBoreDeg > maxHmdDeg);
+  const irHeldSeek = !!(!isCagedOnly && P.irLatch && P.irTgt && P.irTgt === P.irLatch); // HOLD/SCAN 래치 중: 시커가 표적을 직접 따라가므로 HMD 시점 한계 초과 표시를 하지 않는다
+  const overLimit = irHeldSeek ? false : (P.seekSlaved ? !!P.irSlaveOutOfGimbal : (hasHmd && offBoreDeg > maxHmdDeg));
 
   // 1) 기수(P.f) 기준 시커 최대 회전각 경계 원 표시 (HMD 보유 기체 또는 SEAM 슬레이브 한계 시에만 표시)
   if ((hasHmd && (!P.seekSlaved || w1Spec.noLoal)) || (P.seekSlaved && w1Spec.noLoal)) {
@@ -158,6 +159,28 @@ function drawSeeker(ctx, W) {
     const axis = V.norm(V.cross(P.f, refDir));
     if (V.len(axis) > 1e-5) d = V.norm(rotV(P.f, axis, maxHmdDeg * D2R));
   }
+  if (P.irScanOn && !isCagedOnly) {
+    // SCAN: 기준 방향(HMD 자유시점 / 기수) 주변 IR_SCAN.coneDeg 안을 시커 원이 훑는다. 후보가 있으면 획득 진행도만큼 후보 쪽으로 끌려간다
+    const sBase = V.norm(rawLookDir);
+    const sa = V.norm(Math.abs(sBase[1]) > 0.95 ? V.cross(sBase, [1, 0, 0]) : V.cross(sBase, [0, 1, 0])), sb = V.cross(sBase, sa);
+    ctx.save(); ctx.strokeStyle = 'rgba(141,228,255,0.45)'; ctx.lineWidth = 1.2; ctx.setLineDash([8, 6]); ctx.beginPath();
+    let sPen = false, sLabel = null;
+    for (let i = 0; i <= 72; i++) {
+      const t = (i / 72) * Math.PI * 2, sq = dirScr(V.add(V.mul(sBase, Math.cos(IR_SCAN.coneDeg * D2R)), V.mul(V.add(V.mul(sa, Math.cos(t)), V.mul(sb, Math.sin(t))), Math.sin(IR_SCAN.coneDeg * D2R))));
+      if (!sq || Math.abs(sq[0] - VW / 2) > VW * 2 || Math.abs(sq[1] - VH / 2) > VH * 2) { sPen = false; continue; }
+      sPen ? ctx.lineTo(sq[0], sq[1]) : ctx.moveTo(sq[0], sq[1]); sPen = true;
+      if (sq[0] >= 60 && sq[0] <= VW - 60 && sq[1] >= 40 && sq[1] <= VH - 40 && (!sLabel || sq[1] < sLabel[1])) sLabel = sq;
+    }
+    ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+    if (sLabel) txt(ctx, 'IR SCAN ±' + IR_SCAN.coneDeg + '°', sLabel[0], Math.max(28, sLabel[1] - 8), 'rgba(141,228,255,0.8)', 'center', 11);
+    const sPh = W.t * (IR_SCAN.sweepDegPerSec / IR_SCAN.coneDeg), sRr = Math.tan(IR_SCAN.coneDeg * D2R) * (0.55 + 0.45 * Math.sin(W.t * 1.3));
+    let sd = V.norm(V.add(sBase, V.add(V.mul(sa, Math.cos(sPh) * sRr), V.mul(sb, Math.sin(sPh) * sRr))));
+    if (P.irScanTgt && P.irScanTgt.alive && P.irScanAcq) {
+      const pr = clamp((P.irScanT || 0) / P.irScanAcq, 0, 1);
+      sd = V.norm(V.add(V.mul(sd, 1 - pr), V.mul(V.norm(V.sub(P.irScanTgt.pos, P.pos)), pr)));
+    }
+    d = sd;
+  }
   const a = V.norm(Math.abs(d[1]) > 0.95 ? V.cross(d, [1, 0, 0]) : V.cross(d, [0, 1, 0])), b = V.cross(d, a), cs = Math.cos(IR_CONE_DEG * D2R), sn = Math.sin(IR_CONE_DEG * D2R);
   ctx.beginPath(); let ok = true;
   for (let i = 0; i <= 48 && ok; i++) {
@@ -165,7 +188,7 @@ function drawSeeker(ctx, W) {
     if (!q) { ok = false; break; } i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
   }
   if (ok) {
-    let col = overLimit ? '#ff4a4a' : P.irTgt ? '#3f3' : P.seekSlaved ? '#5cf' : 'rgba(190,190,190,0.85)';
+    let col = overLimit ? '#ff4a4a' : P.irTgt ? '#3f3' : P.irScanOn ? '#8de4ff' : P.seekSlaved ? '#5cf' : 'rgba(190,190,190,0.85)';
     if (!overLimit && P.irTgt && !(w1Spec && w1Spec.noIir)) col = iirDwellColor(clamp((P.irLockT || 0) / iirFullLockT(P), 0, 1), W);
     ctx.strokeStyle = col; ctx.lineWidth = (P.irTgt || overLimit) ? 3 : 1.5; ctx.stroke();
   }
@@ -174,7 +197,11 @@ function drawSeeker(ctx, W) {
     if (P.irPreFlared && !P.irTgt) {
       txt(ctx, 'PRE-FLARED (IR JAMMED)', s[0], s[1] + 24, '#ff9a3c', 'center', 11);
     }
-    if (isCagedOnly) {
+    if (irHeldSeek) {
+      txt(ctx, 'TRACK HOLD', s[0], s[1] + 26, '#7dff8a', 'center', 11);
+    } else if (P.irScanOn && !isCagedOnly) {
+      txt(ctx, P.irScanTgt ? 'IR SCAN: ACQUIRING' : 'IR SCAN', s[0], s[1] + 26, '#8de4ff', 'center', 11);
+    } else if (isCagedOnly) {
       txt(ctx, P.irTgt ? 'CAGED LOCK' : 'CAGED', s[0], s[1] + 26, P.irTgt ? '#3f3' : 'rgba(195,210,200,0.75)', 'center', 10.5);
     } else if (P.seekSlaved) {
       const slaveTag = (P.radar && P.radar.sensor === 'IRST') ? 'IRST SLAVE' : 'SEAM';
@@ -4719,6 +4746,18 @@ function drawHud(ctx, W, view) {
     if (best != null) txt(ctx, `MSL TTI ${best.toFixed(1)}s`, VW / 2, VH / 2 + 135, '#ffea55', 'center', 16);
   }
   if (W.irLock) txt(ctx, P.wsel === 2 && P.slot2 === 'r27et' ? '◀ R-27ET IR LOCK (LOBL) ▶' : '◀ IR SEEKER LOCK ▶', VW / 2, VH / 2 - 125, '#ffea55', 'center', 16);
+  // IR 시커 모드 태그 (MAN / HOLD / SCAN). 래치 중에는 TRACK HOLD + 시선 각속도 / 한계, 각속도 초과 해제 직후에는 경고 점멸
+  if (typeof irSeekerModeAvailable === 'function' && irSeekerModeAvailable(P)) {
+    const irMd = P.irMode || 'MAN', irHeld = !!(P.irLatch && P.irTgt === P.irLatch);
+    let irTag = 'IR ' + irMd, irCol = irMd === 'MAN' ? 'rgba(195,210,200,0.8)' : irMd === 'HOLD' ? '#7dff8a' : '#8de4ff';
+    if (irHeld) {
+      const om = P.irRateDeg || 0;
+      irTag = 'TRACK HOLD  LOS ' + om.toFixed(0) + ' / ' + IR_TRACK_RATE_DEG + '°/s';
+      irCol = om > IR_TRACK_RATE_DEG ? '#ff4a4a' : om > IR_TRACK_RATE_DEG * 0.8 ? '#ffd24a' : '#7dff8a';
+    } else if (P.irScanOn) irTag = P.irScanTgt ? 'IR SCAN  ACQ' : 'IR SCAN';
+    txt(ctx, irTag, VW / 2, VH / 2 - 105, irCol, 'center', 12);
+    if (P.irRateRelT != null && W.t - P.irRateRelT < 2.0 && ((W.t * 6) | 0) % 2 === 0) txt(ctx, 'IR 락 해제: 추적 각속도 초과', VW / 2, VH / 2 - 86, '#ff4a4a', 'center', 14);
+  }
 
   // Kh-29TE 비행 상태
   if (P.hasKh29) (W.kh29s || []).filter((m) => m.alive).forEach((m, i) => {
@@ -5119,7 +5158,7 @@ function drawRadar(ctx, W) {
   if (isOff) {
     txt(ctx, 'RADAR OFF [EMCON]', x0 + 10, y0 + 16, '#aaa', 'left', 11);
     txt(ctx, 'SILENT RUNNING', x0 + w / 2, y0 + h / 2 - 2, '#889', 'center', 13);
-    txt(ctx, 'DL 표적만 표시 (I/O키 ON)', x0 + w / 2, y0 + h / 2 + 16, '#6cf', 'center', 11);
+    txt(ctx, 'DL 표적만 표시 (I키 ON)', x0 + w / 2, y0 + h / 2 + 16, '#6cf', 'center', 11);
   } else if (isIrst) {
     txt(ctx, `IRST ${R.mode} [PASSIVE IR]`, x0 + 10, y0 + 16, '#fa5', 'left', 11);
   } else {

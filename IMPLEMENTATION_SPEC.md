@@ -688,7 +688,7 @@ radEnvMul = 기상 radarMul × 국가 교리 radarRangeMul
 ### 14.1 키 입력
 - 단일 `keydown`(`main.js:1700-3052`)은 **앞쪽 `if … return` 체인이 뒤쪽 `switch`보다 우선**한다. 순서: 전역(F11) → 모달 가드(`:1710-1714`) → MP 채팅/핑/AWACS → `keys[e.code] = true`(`:1811`) → 지상군 블록(`:1811-1878`) → 리플레이·스토리 → 브리핑(`:1894-2188`) → 컷신·튜토리얼·일시정지·아레나 → 비행 `switch`(`:2321-2466`). 홀드 입력은 `readInput()`(`:3097`)가 `keys[]`에서 읽는다.
 - **새 모달을 만들면 `main.js:1710-1714`에 `isXOpen()` 가드를 추가한다.** 안 하면 키가 조종으로 새어 나간다. 별도 `keydown` 리스너가 `mp/ui.js:2361`, `battlepass_ui.js:463`, `techtree.js:1311`, 채팅 입력(`mp/ui.js:1854`)에 있다.
-- **이미 겹쳐 쓰는 키(새 키를 정할 때 피할 것)**: `L`(미션8 MAD / TGP·Kh-29 락), `Enter`(TGP 락 / 재시작), `ShiftRight`(Kh-29 락), `U`(숙련 변형 토글 / 포탑·AC-130·TWS), `J`(JTAC 패널 / 재머 / 투기 길게), `F7·F8·F9`(CCRP / 아레나 / 훈련), `Digit1·2·T·F·Space·Esc`(AWACS 기지방공 활성 시), `Digit6~9`(AWACS 명령), `F1~F4`(윙맨 명령 / MP AWACS 스킬), `T`(MP 무전 핑), `Enter·Tab`(MP 채팅), `R`(TWS·STT / 정찰기 포드), `V`(FCS / 헬기 오토호버), `X`(TVC / 헬기 전술), `N`(가변익 / 6세대 모드), `F`(기만체 / 폭파조 장치), `C`, `H`, `P`, `M`, `I/O`, `Y`, `Z`, `G`, `K`, `B`.
+- **이미 겹쳐 쓰는 키(새 키를 정할 때 피할 것)**: `L`(미션8 MAD / TGP·Kh-29 락), `Enter`(TGP 락 / 재시작), `ShiftRight`(Kh-29 락), `U`(숙련 변형 토글 / 포탑·AC-130·TWS), `J`(JTAC 패널 / 재머 / 투기 길게), `F7·F8·F9`(CCRP / 아레나 / 훈련), `Digit1·2·T·F·Space·Esc`(AWACS 기지방공 활성 시), `Digit6~9`(AWACS 명령), `F1~F4`(윙맨 명령 / MP AWACS 스킬), `T`(MP 무전 핑), `Enter·Tab`(MP 채팅), `R`(TWS·STT / 정찰기 포드), `V`(FCS / 헬기 오토호버), `X`(TVC / 헬기 전술), `N`(가변익 / 6세대 모드), `F`(기만체 / 폭파조 장치), `C`, `H`, `P`, `M`, `I`(레이더 센서), `O`(IR 무장 선택 중 IR 시커 모드 순환 §14.4, 그 외 `I`와 동일), `Y`, `Z`, `G`, `K`, `B`.
 - 지상·해군: WASD 주행, Space 동축, 1~4 탄종, R 락, G 보병 하차, V 조준경, JTAC 패널 J/Q/E/Z/X/Enter/Esc. 헬기: Space/Ctrl 컬렉티브.
 - 마우스: 좌클릭 발사, 우클릭 줌, 휠은 비행 중 미사용, 우클릭 메뉴 차단.
 - **실패 패턴**: 같은 `switch`의 중복 `case`는 첫 번째만 동작하고 나머지는 죽은 코드. 다른 블록의 같은 키는 앞선 `return`이 가로채 새 기능이 조용히 안 먹는다. **audit에 키 충돌 검사가 없다** `[수동]`.
@@ -705,6 +705,15 @@ radEnvMul = 기상 radarMul × 국가 교리 radarRangeMul
 ### 14.3 문구
 - 한글 UI 문구에서 게임 메타 용어를 도감에 섞지 않는다(AGENTS.md §1-6). 고유명사는 `LORE_GLOSSARY.md`.
 - `ui.js:2269`처럼 기체별 값을 문자열로 하드코딩하지 않는다.
+
+
+### 14.4 IR 시커 모드 (`O` 키 · `P.irMode`)
+- 상태: `P.irMode` = `'MAN'`(기본) | `'HOLD'` | `'SCAN'`, 래치 `P.irLatch`(+`irLatchKey`), 스캔 `P.irScanTgt/irScanT/irScanAcq/irScanOn`, 시선 각속도 `P.irRateDeg/irRateT`. 새 월드(`sim/core.js` makePlayer)와 체크포인트 복원(`sim/systems.js`)에서 `MAN`으로 초기화한다. 서버·멀티 전송 없음(로컬 상태).
+- 상수(`data/core.js`, `IR_CONE_DEG` 옆): `IR_TRACK_RATE_DEG = 70`(deg/s), `IR_TRACK_RATE_HYST_T = 0.15`(s), `IR_RATE_RELEASE_BLOCK_T = 1.0`(s, 각속도 초과로 푼 표적을 재래치하지 않는 시간), `IR_SCAN = { coneDeg: 20, sweepDegPerSec: 60, fovDeg: 1.5, minAcqT: 0.1, maxAcqT: 0.5 }`. 새 수치는 이 상수만 고친다(AI의 `AI_IR_CONE_DEG`는 별개이며 AI 기체는 이 경로를 쓰지 않는다).
+- 로직은 `updateSeeker`(`sim/sensors.js`)의 보어사이트/SEAM 탐색 직후, dwell(`irLockT`) 계산 직전에 들어간다. `HOLD`/`SCAN`에서 락(`P.irTgt`)이 생기면 `P.irLatch`로 래치하고, 다음 프레임부터 래치 표적이 `irHoldCheck`(생존 · 적 목록 · 기수 기준 `maxGimbalDeg` · 프리플레어 · `irLockOK`: 사거리/LOS/헬기 IR 면역/광학 위장/IEPWS)와 시선 각속도 `|r x vrel| / |r|^2`(0.15초 히스테리시스)를 통과하는 동안 `P.irTgt`를 그 표적으로 고정한다. 해제 시 `irLockPrev = null`로 `irLockT`가 0부터 다시 쌓인다. 무장 전환 · 모드 변경 · 다른 IR 무장으로 바뀌면 해제(모드 값은 유지). 래치 중 레이더 STT 지정(SEAM 슬레이브)이 다른 표적으로 바뀌면 그 표적으로 다시 래치한다.
+- 키: `O`는 `handleIrModeKey(W)`(IR 무장이 활성이고 `cagedOnly`가 아니면 `cycleIrSeekerMode`, 케이지드이고 무레이더면 거부 메시지, 그 외 `toggleRadarSensor`). `I`는 항상 레이더 센서 토글. 새 키를 추가할 때는 `main.js`의 `case 'KeyO'`가 컨텍스트 의존임을 유의한다.
+- HUD(`render/hud.js`): `drawSeeker`가 래치 표적을 1.5° 원 밖에서도 따라가고(`TRACK HOLD`), SCAN 중에는 ±20° 점선 원과 훑는 시커 원(`IR SCAN`)을 그린다. 락 표시 아래에 `IR MAN/HOLD/SCAN` 태그(래치 중에는 `TRACK HOLD  LOS n / 70°/s`), 각속도 초과 해제 직후 2초간 `IR 락 해제: 추적 각속도 초과` 점멸.
+- 검증: `scripts/audit.cjs`의 `IR seeker modes: ...` 시험(순환 · 케이지드 거부 · 10/30/60° 유지 · 짐벌/각속도/사망/프리플레어/무장 전환 해제 · dwell 3.2초 · SCAN 15°/25°/2표적/HMD · HPAA · R-27ET · HUD)과 4g-2d(키 바인딩 · 문서 동기화 텍스트 검사).
 
 ---
 
