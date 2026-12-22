@@ -4209,6 +4209,11 @@ function stepResupply(W, p, dt) {
         p.dircmReady = null; p.dircmTgt = null; p.dircmTime = 0;
         if (p.fa36Sp) p.fa36Sp = null;   // FA-36 HPAA·SOD: 보급 시 만재 상태로 다시 생성 (getFa36SpState)
         if (p.lswmSp) p.lswmSp = null;   // XFA-33B LSWM: 보급 시 2발 만재로 다시 생성 (getLswmState)
+        if (p.ea36Sp) {                   // EA-36 IEWS·4AAM: 보급 시 IEWS 3회 · 4AAM 4발 만재로 다시 생성 (getEa36SpState)
+          if (p.ewMode === 'IEWS') { p.ewMode = 'ESM'; p.jamT = 0; }
+          p.ea36Sp = null;
+        }
+        if (p.hpm) p.hpm = null;          // XFA-33A HPM: 보급 시 재사용 대기 초기화 (getHpmState)
         if (W.mission === 4 && baseKind === 'CARRIER' && W.carrier && W.carrier.alive) {
           // 미션 5.5(핵폭격) 이륙 페이즈와 동일하게 캐터펄트 사출 위치로 이동 & 시점 리셋!
           // 여기서 바로 스로틀 올려 이륙하면 2단계 수리 없음 / 그대로 대기하면 기체 수리 진행

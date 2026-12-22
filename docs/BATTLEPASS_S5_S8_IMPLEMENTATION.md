@@ -1,7 +1,7 @@
 # 배틀패스 S5 ~ S8 구현 명세 (구현 담당자용)
 
 > 이 문서는 `PLAN_BATTLEPASS_S5_S8.md`(기획·결정 기록)를 **코드 위치와 작업 순서로 옮긴 구현 명세**다. 다른 환경에서 이어서 구현할 수 있도록, 현재 코드 상태를 직접 확인한 사실과 사용자가 확정한 결정, 아직 정해지지 않은 항목을 구분해 적었다.
-> 상태: **구현 전**. S1~S4는 구현 완료, S5~S8은 데이터·기체·시스템 모두 미구현.
+> 상태: **구현 완료**. S1~S8 전 시즌 등록(S5~S8 T15·T30 기체 8종과 신규 시스템 구현). 구현 때 정한 위임 수치는 맨 아래 "구현 결과" 절에 있다.
 
 ## 0. 읽는 법
 
@@ -626,3 +626,27 @@ XB-70A(날개 끝 25°~65° 하향)와 FA-36 계열(마하 1 초과 시 하향)�
 - 두 XFA-33 형은 **비행 제원이 동일**하다 `[확정]`(§9.3). 폭장·특수 장비만 다르다.
 - 광학 위장은 두 형 모두 기본 장비(별도 스테이션 없음)이고 `Home`/`Numpad9`로 토글한다(§9.11).
 - 위 구성은 모두 `pylons.js`의 `_mkStation`/`_mkOpt`로 작성하고, `mapOptForTechTree` 필터가 가상기 전용 무장을 다른 무장으로 덮어쓰지 않는지 확인한다.
+
+---
+
+## 구현 결과 (위임 수치 · 구현 때 정한 방식)
+
+§9의 확정 수치는 그대로 구현했다. 아래는 사용자가 구현자에게 위임했거나 구현 중에 정한 값이다. 검증은 `scripts/audit.cjs`의 각 기체·무장 tryRun이 맡는다.
+
+| 대상 | 정한 값 · 방식 | 위치 |
+|---|---|---|
+| 시즌 S5~S8 | 8개 시즌 모두 등록. 시즌 선택 줄은 4개씩 2줄로 감겨 표시되며 깨지지 않아 레이아웃은 바꾸지 않았다 | `data/battlepass.js` `BP_SEASONS_PENDING` |
+| `wingtipFold` (FA-36 · EA-36) | 0° → 40°(M0.95~1.2 smoothstep), 접힘 시 `waveDragMul 0.92` · `rollMul 0.96` · `yawStab 1.05` · `rate 30°/s` | `AIRCRAFT.fa36.wingtipFold` |
+| `wingtipFold` (XB-70A) | 0° → 25°(M1.5) → 65°(M2.5), `waveDragMul 0.94` · `rollMul 0.90` · `yawStab 1.06` · `rate 5°/s` | `AIRCRAFT.xb70a.wingtipFold` |
+| XB-70A `ramRecovery` | `{ startMach 1.2, fullMach 2.8, relief 0.38, endMach 3.4 }` (YF-12A는 `relief 0.25, endMach 3.5`) | `data/battlepass.js` |
+| Skybolt-C 외부 항력 | 1발당 `cdA 0.20 m²` (일반식 0.099보다 큼) | `SKYBOLT` (`data/core.js`) |
+| 파생형 규칙 | `_bpCloneAircraftDeep`: 원형의 모든 중첩 객체를 깊은 복사한 뒤 기총·무장·특수 장비만 덮어쓴다. audit이 비행 필드 동일성과 객체 비공유를 검사 | `data/battlepass.js` |
+| EA-36 | 기총 280발(FA-36의 70%), 측면창 AIM-9 각 1발, 복부창 4AAM 전용, 한도 9000/4/2/6, 역할 SPECIAL 유지, RCS 0.02(원형과 동일), 전용 모델(등면 확대 + 안테나 2 + 날개 끝 ECM 포드 리그 `tipPod` + 흑색 기수·꼬리 원뿔) | `registerWave4Ea36`, `pylons.js case 'ea36'` |
+| IEWS | 90초 · 50km · 3회. 재사용 60초는 **가동 종료 후부터** 센다. **J키와 0번 슬롯 발사가 모두 IEWS를 가동**한다(EA-36은 범용 ESM/BARRAGE/SPOT 순환 없음). 가동 중 플레이어가 `findActiveJammerSource`의 'IEWS' 재머(번스루 3.2km, 감쇠 지수 1.25, HOJ 감지 기본 0.30)이자 ESM 원천(레이더 +22%, TWS 패널티 절반)이 된다. `P.ewMode='IEWS'`, `P.jamT`=남은 시간. 서버는 `IEWS_AIRCRAFT`만 ewMode 'IEWS'를 미러 | `sim/sp_weapons.js`, `sim/sensors.js` |
+| 4AAM | 레이더 추적 표적(나이 3초 이내, AIM-120D 사거리 안)을 선택 표적 → TWS 지정 순 → 가까운 순으로 최대 4기, 중복 없음. 0.22초 간격, 탄은 `P.ea36Sp.aam4`(일반 재고 미소모), 19초마다 1발 순차 재충전. 표적이 없으면 'NO TARGET' | `fire4aam`, `getAam4Targets` |
+| XFA-33A | 분류 `BOMBER`(sub 'VTOL 공중우세') 유지: 같은 기체·HP 330이 서버 BOMBER 상한 380 안에 있고 역할 표가 일치한다. 내부창 창당 AIM-120 4 / 2, AIM-174 2, GBU-31 2, 한도 12000/12/2/14/0/0, mpCost 5.0, 전용 모델(등면 HPM 발진 패널, 청색 식별) | `registerWave4Xfa33a`, `pylons.js case 'xfa33a'` |
+| HPM | 직접 피해는 0.4초마다 2.0씩 묶어 `hurt()`(멀티 원격 표적은 `sendHitClaim`, 서버 1회 최소 1 반올림에 맞춤). 라벨 'HPM 고출력 마이크로파 조사' → 서버 공중 기본 상한 220 · 기지 950. 엔진 60%에서 `engThermalDmg`(추력 x0.85 · AB 봉인), AI는 `flyAI`가 목표 속도와 AB에 반영. 조사 중에는 광학 위장 발사 해제가 계속 걸린다. 송신기 상실 시 차징은 취소, 조사는 종료 후 재사용 대기 | `stepPlayerHpm`, `ai.js flyAI` |
+| HPM 피격자 | 경고 없음: 표적별 경로에 call/msg 없음, 멀티 피격자 클라이언트의 'HIT BY' 알림도 HPM 라벨이면 생략 | `multiplayer.js hit:confirmed` |
+| 도감 애칭 | EA-36 「바리케이더(막아내는 자)」, XFA-33A 「알렉토(쉬지 않는 자)」(XFA-33 -Alect- 특별 사양명, 글로서리에 추가) | `LORE_GLOSSARY.md` |
+
+알려진 제한: HPM의 부위별 열 누적·발화·엔진 열손상은 로컬 AI 표적에만 적용된다. 다른 플레이어에게는 직접 피해만 서버를 거쳐 들어간다(열 상태를 전달하는 프로토콜은 만들지 않았다).

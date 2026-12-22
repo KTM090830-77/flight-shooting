@@ -1711,6 +1711,317 @@ try {
       if (!WPN_FLAVOR.LSWM || WPN_FLAVOR.LSWM.lines.join('').indexOf('장거리 충격미사일') < 0) throw new Error('LSWM flavor must use the glossary name');
     });
 
+    // 4b-21) Wave 4 T30 파생형 EA-36 Barricader(FA-36) / XFA-33A Fenrir(XFA-33B): §2.2 [확정] 비행 제원·스펙시트 동일 · 중첩 객체 비공유 ·
+    //        원형이 복사하지 않는 표(RCS·스텔스·모델·함재기·최고 마하·조파항력·테크트리·도감·서버) 등록 · 전용 모델 · 파일런(§9.13)
+    tryRun('Wave4 T30 derivatives EA-36 / XFA-33A (flight spec identity / no shared objects / tables / models / pylons / flavor / server)', () => {
+      const FLIGHT = ['emptyLb', 'fuelLb', 'wetN', 'dryN', 'burnDry', 'abMul', 'S', 'cd0', 'k', 'clA', 'aStall', 'clMax', 'maxAoA', 'fcsAoA', 'pr', 'rr', 'yr', 'fcsG', 'structG', 'gearH', 'hp', 'rwrDeg', 'supercruise', 'noAb'];
+      const srv = __AUDIT_MP_SERVER_SRC;
+      const pairs = [['fa36', 'ea36', 's7_deception_intercept'], ['xfa33b', 'xfa33a', 's8_rising_halo']];
+      for (const pr0 of pairs) {
+        const sk = pr0[0], dk = pr0[1], sid = pr0[2];
+        const s = AIRCRAFT[sk], d = AIRCRAFT[dk];
+        if (!s || !d) throw new Error(dk + ' missing');
+        for (const f of FLIGHT) if (s[f] !== d[f]) throw new Error(dk + '.' + f + ' must equal ' + sk + ' (' + d[f] + ' vs ' + s[f] + ')');
+        if (!d.tvc || JSON.stringify(d.tvc) !== JSON.stringify(s.tvc)) throw new Error(dk + '.tvc values must equal ' + sk);
+        for (const kk of Object.keys(d)) {
+          const v = d[kk];
+          if (v && typeof v === 'object' && v === s[kk]) throw new Error(dk + '.' + kk + ' shares an object with ' + sk + ' (deep copy it)');
+        }
+        if (AIRCRAFT_TOP_MACH[dk] !== AIRCRAFT_TOP_MACH[sk] || AIRCRAFT_RCS_M2[dk] !== AIRCRAFT_RCS_M2[sk]) throw new Error(dk + ' top Mach / RCS must equal ' + sk);
+        if (STEALTH_TIER_6G_KEYS.has(dk) !== STEALTH_TIER_6G_KEYS.has(sk) || STEALTH_TIER_5G_KEYS.has(dk) !== STEALTH_TIER_5G_KEYS.has(sk) || !FICTIONAL_AIRCRAFT_KEYS.has(dk)) throw new Error(dk + ' stealth tier / fictional list must follow ' + sk);
+        if (getWaveDragProfile(d).peak !== getWaveDragProfile(s).peak || getWaveDragProfile(d).supFloor !== getWaveDragProfile(s).supFloor) throw new Error(dk + ' must use the wave drag group of ' + sk);
+        if (AIRCRAFT_WING_TYPE[dk] !== AIRCRAFT_WING_TYPE[sk] || getAircraftDatalink(d).id !== getAircraftDatalink(s).id || hasHmdAc(d) !== hasHmdAc(s) || getEngineCountAc(d) !== getEngineCountAc(s) || isCarrierCapableAc(dk) !== isCarrierCapableAc(sk)) throw new Error(dk + ' wing / datalink / HMD / engines / carrier must equal ' + sk);
+        if (!AIRCRAFT_CLASS[dk] || AIRCRAFT_CLASS[dk] === AIRCRAFT_CLASS[sk] || AIRCRAFT_CLASS[dk].cat !== AIRCRAFT_CLASS[sk].cat) throw new Error(dk + ' class must keep the source role in its own object');
+        if (!RADAR_PROFILE[dk] || RADAR_PROFILE[dk] === RADAR_PROFILE[sk] || RADAR_PROFILE[dk].detRangeM !== RADAR_PROFILE[sk].detRangeM) throw new Error(dk + ' radar profile must be a copy of ' + sk);
+        if (!STORES.internalAc.includes(dk) || !AC_GUN_MUZZLES[dk] || !WPN_FLAVOR[d.gunName]) throw new Error(dk + ' internal bays / gun muzzle / gun flavor missing');
+        // 전용 모델: 별개 객체 · 원형 형상 유지(꼬리·흡입구·노즐 수) + 외형 차이 부품 추가
+        const M = MODELS[dk], MS = MODELS[sk];
+        if (!M || M === MS || M.rig === MS.rig || M.parts === MS.parts || M.flames.length !== MS.flames.length || M.buildSpec.tailType !== MS.buildSpec.tailType || M.buildSpec.intake !== MS.buildSpec.intake || !(M.parts.length > MS.parts.length)) throw new Error(dk + ' needs its own model derived from ' + sk);
+        if (M.modelKey && M.modelKey !== dk) throw new Error(dk + ' model modelKey wrong: ' + M.modelKey);
+        // 테크트리 T30 노드 · 시즌 등록 · 진행 없이는 잠금
+        const tn = TECH_TREE_AIRCRAFT[dk], ts = TECH_TREE_AIRCRAFT[sk];
+        if (!tn || tn.bpTierReq !== 30 || tn.bpSeasonId !== sid || tn.nation !== 'bp' || tn.genIdx !== ts.genIdx || (ts.mpCost || null) !== (tn.mpCost || null)) throw new Error(dk + ' tech tree T30 node wrong');
+        if (!BP_SEASONS[sid] || bpIsAircraftUnlocked(dk)) throw new Error(dk + ' season must be registered and the aircraft locked without progress');
+        if (filterPylonSchemaForTechTree.toString().indexOf("ac.key === '" + dk + "'") < 0) throw new Error(dk + ' must bypass the tech-tree pylon filter');
+        if (!(window._MP && window._MP.getAircraftGenSafe) || window._MP.getAircraftGenSafe(dk) !== window._MP.getAircraftGenSafe(sk)) throw new Error(dk + ' client lobby cost must equal ' + sk);
+        if (!Array.isArray(UNIFIED_M3_LOADOUTS[dk]) || !d.loadouts.length || !d.loadouts2.length || !d.loadouts3.length || !d.loadouts4.length) throw new Error(dk + ' loadout presets missing');
+        // 도감 5문단 · 메타 용어 금지
+        const fl = AC_FLAVOR[dk];
+        if (!Array.isArray(fl) || fl.length !== 5 || !fl[0].endsWith('.') || fl[4].indexOf('라는 애칭으로 불린다.') < 0) throw new Error('AC_FLAVOR.' + dk + ' must have 5 paragraphs with the nickname paragraph last');
+        for (const p of fl) if (/배틀패스|PT|티어/.test(p)) throw new Error('AC_FLAVOR.' + dk + ' must not contain meta terms');
+        // 비행 스모크 + 렌더
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: dk, mission: 1, air: true, god: true });
+        for (let i = 0; i < 240; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+        if (!w.player.alive || !Number.isFinite(V.len(w.player.vel))) throw new Error(dk + ' flight smoke failed');
+        drawWorld(rctx, w); drawHud(rctx, w);
+      }
+      // EA-36 고유: 가동 날개 끝 값 동일(객체 별개) · 기총 70% · 특수 장비 플래그 · 한도 · 파일런 · 날개 끝 ECM 포드 리그 · 흑색 기수 · 서버 재머 집합
+      const fa = AIRCRAFT.fa36, ea = AIRCRAFT.ea36;
+      if (!ea.wingtipFold || ea.wingtipFold === fa.wingtipFold || JSON.stringify(ea.wingtipFold) !== JSON.stringify(fa.wingtipFold)) throw new Error('EA-36 wingtipFold must equal FA-36 values in its own object');
+      if (ea.gun !== Math.round(fa.gun * 0.7) || ea.gunName !== fa.gunName || ea.fa36Specials || !ea.ea36Specials || !ea.iews || !ea.hasJammer) throw new Error('EA-36 gun (70%) / special flags wrong');
+      if (AIRCRAFT_CLASS.ea36.cat !== 'SPECIAL' || !isCarrierCapableAc('ea36')) throw new Error('EA-36 must stay SPECIAL and carrier capable');
+      const capE = PYLON_AIRFRAME_CAP_OVERRIDES.ea36;
+      if (!capE || capE === PYLON_AIRFRAME_CAP_OVERRIDES.fa36 || capE.maxPayloadLb !== 9000 || capE.maxArh !== 4 || capE.maxIr !== 2 || capE.maxAamTotal !== 6) throw new Error('EA-36 pylon caps wrong');
+      const psE = getPylonSchema(ea, 1);
+      const spE = psE.stations.find((st) => st.id === 'SP-EA36'), bellyE = psE.stations.find((st) => st.id === 'IB-C');
+      const sideE = psE.stations.filter((st) => st.id === 'IB-SL' || st.id === 'IB-SR');
+      if (!spE || !spE.locked || spE.options.length !== 1 || spE.options[0].wpnId !== 'ea36_iews' || getPylonOptMeta(ea, 'ea36_iews', 1).slot !== '0') throw new Error('EA-36 special station must be a locked IEWS station');
+      if (!bellyE || !bellyE.locked || bellyE.options.length !== 1 || bellyE.options[0].wpnId !== 'ea36_4aam' || getPylonOptMeta(ea, 'ea36_4aam', 1).slot !== '0') throw new Error('EA-36 belly bay must be 4AAM only');
+      if (sideE.length !== 2 || sideE.some((st) => st.options.some((o) => o.wpnId !== 'empty' && (getPylonOptMeta(ea, o.wpnId, 1).cat !== 'ir' || o.qty > 1)))) throw new Error('EA-36 side bays must hold one heat-seeker each');
+      if (psE.stations.some((st) => st.options.some((o) => o.wpnId === 'fa36_sp' || o.wpnId === 'sdb'))) throw new Error('EA-36 must not carry HPAA / SOD / SDB');
+      const ME = MODELS.ea36;
+      if (!ME.rig || !ME.rig.wingtipFold || !ME.rig.wingtipFold.tipPod || MODELS.fa36.rig.wingtipFold.tipPod) throw new Error('EA-36 model needs wingtip ECM pods (FA-36 must not)');
+      if (!ME.radomeCol || ME.radomeCol[0] + ME.radomeCol[1] + ME.radomeCol[2] > 90) throw new Error('EA-36 nose cone must be black');
+      const minY = (r) => Math.min.apply(null, r.parts.map((pp) => Math.min.apply(null, pp[0].map((q) => q[1]))));
+      const r0 = buildArticulatedAircraftRig({ tipFold: 0 }, ME, 100), r40 = buildArticulatedAircraftRig({ tipFold: 40 }, ME, 100);
+      const rf0 = buildArticulatedAircraftRig({ tipFold: 0 }, MODELS.fa36, 100);
+      if (!(r0.parts.length > rf0.parts.length) || !(minY(r40) < minY(r0) - 0.5)) throw new Error('EA-36 wingtip pods must be rig parts that fold with the tips');
+      if (srv && (srv.indexOf('fa36: 6.0, ea36: 6.0') < 0 || srv.indexOf("fa36: 'SPECIAL', ea36: 'SPECIAL'") < 0)) throw new Error('server GEN / ROLE entries for ea36 missing');
+      if (srv) {
+        const a0 = srv.indexOf('const EW_JAM_AIRCRAFT = new Set([');
+        if (a0 < 0 || srv.slice(a0, srv.indexOf('])', a0)).indexOf("'ea36'") < 0) throw new Error('server EW_JAM_AIRCRAFT must contain ea36');
+      }
+      if (!AC_FLAVOR.ea36[0].endsWith('전자전 요격기.') || !AC_FLAVOR.ea36[4].endsWith('「바리케이더(막아내는 자)」라는 애칭으로 불린다.')) throw new Error('AC_FLAVOR.ea36 noun ending / Barricader nickname wrong');
+      for (const kf of ['IEWS', 'iews', IEWS_SPEC.name, '4AAM', '4aam']) if (!WPN_FLAVOR[kf] || WPN_FLAVOR[kf].lines.length !== 5) throw new Error('WPN_FLAVOR missing for ' + kf);
+      // XFA-33A 고유: VTOL·STOVL 필드 동일 · 광학 위장 O · LSWM X · HPM O · BOMBER 유지 · 한도 · 파일런 · fenrir 리그 · 서버
+      const xb = AIRCRAFT.xfa33b, xa = AIRCRAFT.xfa33a;
+      for (const f of ['stovlMaxN', 'stovlThrustCap', 'hasViff', 'viffMode', 'viffMaxKt', 'viffAutoRetractKt', 'viffRate', 'tvcAlwaysOn', 'internalBombBay', 'gun', 'gunName']) if (xa[f] !== xb[f]) throw new Error('XFA-33A.' + f + ' must equal XFA-33B');
+      if (xa.viffAngles === xb.viffAngles || JSON.stringify(xa.viffAngles) !== JSON.stringify(xb.viffAngles)) throw new Error('XFA-33A viffAngles must equal XFA-33B values in its own array');
+      if (!xa.opticalCamo || xa.xfa33Lswm || !xa.xfa33Hpm) throw new Error('XFA-33A must keep optical camo, drop LSWM and carry HPM');
+      if (AIRCRAFT_CLASS.xfa33a.cat !== 'BOMBER' || AIRCRAFT_CLASS.xfa33a.sub !== 'VTOL 공중우세') throw new Error('XFA-33A class must stay BOMBER (sub VTOL 공중우세)');
+      const capX = PYLON_AIRFRAME_CAP_OVERRIDES.xfa33a;
+      if (!capX || capX === PYLON_AIRFRAME_CAP_OVERRIDES.xfa33b || capX.maxPayloadLb !== 12000 || capX.maxArh !== 12 || capX.maxIr !== 2 || capX.maxAamTotal !== 14 || capX.maxCruise !== 0 || capX.maxAshm !== 0) throw new Error('XFA-33A pylon caps wrong');
+      const psX = getPylonSchema(xa, 1);
+      const spX = psX.stations.find((st) => st.id === 'SP-XFA33A');
+      if (!spX || !spX.locked || spX.options.length !== 1 || spX.options[0].wpnId !== 'hpm_sp' || getPylonOptMeta(xa, 'hpm_sp', 1).slot !== '0') throw new Error('XFA-33A special station must be a locked HPM station');
+      for (const bid of ['IB-1', 'IB-2']) {
+        const bb = psX.stations.find((st) => st.id === bid);
+        const ks = bb ? bb.options.map((o) => o.key) : [];
+        if (!bb || ks.indexOf('aim120:4') < 0 || ks.indexOf('aim174:2') < 0 || ks.indexOf('gbu31:2') < 0 || ks.some((x) => /mk84|fab1500|jassm|gbu31:[3-9]/.test(x))) throw new Error('XFA-33A bay ' + bid + ' options wrong: ' + ks.join('/'));
+      }
+      if (psX.stations.some((st) => st.options.some((o) => o.wpnId === 'lswm_sp'))) throw new Error('XFA-33A must not carry LSWM');
+      if (!MODELS.xfa33a.rig || !MODELS.xfa33a.rig.vtol || MODELS.xfa33a.rig.vtol.type !== 'fenrir' || MODELS.xfa33a.rig.vtol === MODELS.xfa33b.rig.vtol) throw new Error('XFA-33A model must keep its own fenrir VTOL rig');
+      if (srv && (srv.indexOf('xfa33b: 5.0, xfa33a: 5.0') < 0 || srv.indexOf("xfa33b: 'BOMBER', xfa33a: 'BOMBER'") < 0 || srv.indexOf("new Set(['xfa33b', 'xfa33a'])") < 0)) throw new Error('server GEN / ROLE / camo entries for xfa33a missing');
+      if (!AC_FLAVOR.xfa33a[0].endsWith('공중우세기.') || !AC_FLAVOR.xfa33a[4].endsWith('「알렉토(쉬지 않는 자)」라는 애칭으로 불린다.') || AC_FLAVOR.xfa33a.join('').indexOf('레서스') < 0 || AC_FLAVOR.xfa33a.join('').indexOf('코핀') < 0) throw new Error('AC_FLAVOR.xfa33a noun ending / nickname / glossary names wrong');
+      for (const kf of ['HPM', 'hpm', HPM_SPEC.name]) if (!WPN_FLAVOR[kf] || WPN_FLAVOR[kf].lines.length !== 5) throw new Error('WPN_FLAVOR missing for ' + kf);
+      const xs = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33a', mission: 1, air: true }).player.st;
+      if (xs.aim120 !== 12 || xs.aim9 !== 2 || xs.gun !== 300 || xs.bomb) throw new Error('XFA-33A default stores must be AIM-120 x12 + AIM-9 x2 + gun 300: ' + JSON.stringify({ a: xs.aim120, i: xs.aim9, g: xs.gun }));
+      const es = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'ea36', mission: 1, air: true }).player.st;
+      if (es.aim9 !== 2 || es.aim120 !== 0 || es.aim7 !== 0 || es.gun !== 280) throw new Error('EA-36 default stores must be AIM-9 x2 + gun 280 (4AAM separate): ' + JSON.stringify({ a: es.aim120, i: es.aim9, g: es.gun }));
+    });
+
+    // 4b-22) EA-36 IEWS: 90초 · 50km · 3회 · 회당 60초(가동 종료 후) · 0번 발사/J키 동일 · 적 레이더 미사일 유도 저하(jamEff) · 아군 ESM(TWS 완화) · 종료 시 ESM 복귀
+    tryRun('EA-36 IEWS (90 s / 50 km / 3 charges / 60 s cooldown / enemy jamming / ally ESM / J key)', () => {
+      const S = IEWS_SPEC;
+      if (S.duration !== 90 || S.range !== 50000 || S.charges !== 3 || S.cooldown !== 60 || S.duration !== JAM.duration * 2 || S.range !== JAM.range || S.charges !== JAM.charges || S.cooldown !== JAM.cooldown) throw new Error('IEWS_SPEC values wrong');
+      if (!EW_MODES.IEWS || EW_MODES.IEWS.range !== S.range) throw new Error('EW_MODES.IEWS must mirror IEWS_SPEC');
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'ea36', mission: 1, air: true, god: true });
+      const P = w.player;
+      for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
+      if (getSlotWeaponEntries(P, 0).map((x) => x.id).join(',') !== 'IEWS,4AAM') throw new Error('EA-36 slot 0 must cycle IEWS,4AAM');
+      selectWeapon(w, 0);
+      if (P.wsel !== 0 || getActiveSlotWeapon(P, 0) !== 'IEWS') throw new Error('slot 0 must select IEWS first');
+      drawHud(rctx, w);
+      const e = w.escorts.find((x) => x.alive) || w.escorts[0];
+      const park = (dist) => { for (const x of [...w.escorts, ...w.bombers]) if (x !== e) x.alive = false; e.alive = true; e.hp = e.hpMax || 100; e.pos = V.madd(P.pos, P.f, dist); e.f = V.mul(P.f, -1); e.vel = V.mul(P.f, -200); };
+      park(30000);
+      const js0 = findActiveJammerSource(w, e.pos, P);
+      updatePlayerEwRadarEffects(w);
+      if ((js0 && js0.mode === 'IEWS') || P._ewTwsPenMul !== 1 || isIewsActive(P)) throw new Error('IEWS must be inactive before use (no ESM bonus by default)');
+      // 0번 발사 = IEWS (스텔스 무장창 지연 0.1초 뒤 자동 실행)
+      fire(w);
+      for (let i = 0; i < 12; i++) stepWorld(w, inp, 1 / 60);
+      park(30000);
+      if (!isIewsActive(P) || P.ewMode !== 'IEWS' || !(P.jamT > 89) || !(P.ea36Sp.iews.t > 89 && P.ea36Sp.iews.t <= 90)) throw new Error('slot-0 fire must start a 90 s IEWS: ' + JSON.stringify({ t: P.ea36Sp && P.ea36Sp.iews.t, m: P.ewMode }));
+      const js = findActiveJammerSource(w, e.pos, P);
+      if (!js || js.mode !== 'IEWS' || js.ent !== P || js.range !== 50000 || !(js.jamEff > 0)) throw new Error('IEWS must make the player a 50 km jammer for enemies inside the range');
+      updatePlayerEwRadarEffects(w);
+      if (P._ewTwsPenMul !== 0.5 || !inJamRange(w, P.pos)) throw new Error('IEWS must give the ESM bonus and the ally missile guidance bonus');
+      const _tc = isTestCeasefire;
+      isTestCeasefire = () => false;
+      let m = null;
+      try { m = launch(w, e, 'aim120', P); } finally { isTestCeasefire = _tc; }
+      const jm = m ? findActiveJammerSource(w, m.pos, m.orig) : null;
+      if (!m || !jm || jm.mode !== 'IEWS' || !(jm.jamEff > 0)) throw new Error('an enemy radar missile inside 50 km must see the IEWS jammer (jamEff > 0)');
+      if (m) m.alive = false;
+      park(56000);
+      const jf = findActiveJammerSource(w, e.pos, P);
+      if (jf && jf.mode === 'IEWS') throw new Error('IEWS must not reach beyond 50 km');
+      // J키: 가동 중 재입력은 무시 (범용 ESM/BARRAGE/SPOT 순환 없음)
+      toggleJam(w);
+      if (P.ewMode !== 'IEWS' || P.ea36Sp.iews.uses !== 1 || getIewsReadyCount(w, P) !== 2) throw new Error('J during IEWS must not cycle EW modes or spend a charge');
+      drawWorld(rctx, w); drawHud(rctx, w);
+      // 90초 뒤 종료 → ESM 복귀 · 사용 충전은 종료 60초 후 복귀
+      for (let i = 0; i < 60 * 90 + 5; i++) { stepEa36Specials(w, P, 1 / 60); w.t += 1 / 60; }
+      updatePlayerEwRadarEffects(w);
+      if (isIewsActive(P) || P.ewMode !== 'ESM' || P.jamT !== 0 || P._ewTwsPenMul !== 1) throw new Error('IEWS must end after 90 s and drop the ESM bonus');
+      if (getIewsReadyCount(w, P) !== 2) throw new Error('the used charge must still be cooling right after the IEWS ends');
+      w.t += 59;
+      if (getIewsReadyCount(w, P) !== 2) throw new Error('IEWS charge came back too early');
+      w.t += 1.5;
+      if (getIewsReadyCount(w, P) !== 3) throw new Error('IEWS charge must return 60 s after the activation ends');
+      // 3회 소진 → 4회째 거부 / J키도 IEWS 가동
+      for (let n = 0; n < 3; n++) {
+        if (!(n === 0 ? (toggleJam(w), isIewsActive(P)) : startIews(w))) throw new Error('IEWS charge ' + (n + 1) + ' must start');
+        P.ea36Sp.iews.t = 1 / 120; stepEa36Specials(w, P, 1 / 60);
+      }
+      if (startIews(w) || getIewsReadyCount(w, P) !== 0) throw new Error('a 4th IEWS without cooldown must be refused');
+    });
+
+    // 4b-23) EA-36 4AAM: 추적 6기 → 서로 다른 4기에 1발씩 4발 / 추적 2기 → 2발 발사·2발 보존 / 표적 없음 거부 / 19초/발 순차 재충전 / 항상 AIM-120D · 일반 재고 미소모
+    tryRun('EA-36 4AAM (4 distinct targets / fewer targets keep rounds / 19 s regen / aim120d)', () => {
+      const S = EA36_AAM4_SPEC;
+      if (S.key !== 'aim120d' || S.mag !== 4 || S.maxTargets !== 4 || S.regenT !== 19 || Math.abs(S.regenT - (WPN.darkfire.regenT + 5)) > 1e-9) throw new Error('EA36_AAM4_SPEC values wrong');
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'ea36', mission: 1, air: true, god: true });
+      const P = w.player;
+      for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
+      selectWeapon(w, 0); selectWeapon(w, 0);
+      if (getActiveSlotWeapon(P, 0) !== '4AAM') throw new Error('slot 0 re-press must cycle to 4AAM');
+      for (const x of [...w.escorts, ...w.bombers]) x.alive = false;
+      P.pos = [0, 4000, -6000]; P.vel = [0, 0, 230]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0];
+      const foes = [];
+      for (let i = 0; i < 6; i++) {
+        const f = mkEscort('16', [(i - 2.5) * 1800, 4200, P.pos[2] + 20000 + i * 500], 1, [0, 0, -1]);
+        f.alive = true; f.hp = f.hpMax = 9999;
+        w.escorts.push(f); foes.push(f);
+      }
+      const track = (list) => {
+        P.radar.sensor = 'RADAR'; P.radar.tracks = {}; P.radar.sttSet = [];
+        for (const f of list) P.radar.tracks[f.id] = { e: f, pos: f.pos.slice(), vel: (f.vel || [0, 0, 0]).slice(), age: 0.2, tws: true };
+        P.radar.tgt = list.length ? list[0].id : null;
+      };
+      const st0 = Object.assign({}, P.st);
+      track([]);
+      if (fire4aam(w) || w.missiles.some((m) => m.owner === P)) throw new Error('4AAM must refuse with NO TARGET');
+      track(foes);
+      const pre = getAam4Targets(w, P, 4);
+      if (pre.length !== 4 || new Set(pre).size !== 4) throw new Error('4AAM target picker must return 4 distinct tracks');
+      drawWorld(rctx, w); drawHud(rctx, w);
+      if (!fire4aam(w)) throw new Error('4AAM salvo did not fire');
+      for (let i = 0; i < 60; i++) stepEa36Specials(w, P, 1 / 60);
+      const ms = w.missiles.filter((m) => m.owner === P && m.aam4);
+      const A = P.ea36Sp.aam4;
+      if (ms.length !== 4 || new Set(ms.map((m) => m.tgt)).size !== 4 || ms.some((m) => m.type !== 'aim120d') || A.ammo !== 0 || A.queue.length) throw new Error('4AAM must fire exactly 4 AIM-120D at 4 distinct targets: ' + ms.length + ' / ' + A.ammo);
+      if (P.st.aim120 !== st0.aim120 || P.st.aim9 !== st0.aim9) throw new Error('4AAM must not consume the regular AAM stores');
+      if (fire4aam(w)) throw new Error('4AAM must refuse while the bay is empty');
+      // 19초/발 순차 재충전
+      const rLeft = A.regenT;
+      if (!(rLeft > 17.9 && rLeft <= 19)) throw new Error('4AAM regen timer must start at 19 s: ' + rLeft);
+      for (let i = 0; i < Math.floor((rLeft - 0.05) * 60); i++) stepEa36Specials(w, P, 1 / 60);
+      if (A.ammo !== 0) throw new Error('4AAM regenerated too early');
+      for (let i = 0; i < 6; i++) stepEa36Specials(w, P, 1 / 60);
+      if (A.ammo !== 1 || !(A.regenT > 18.9)) throw new Error('4AAM must regenerate one round after 19 s: ' + A.ammo + ' / ' + A.regenT);
+      for (let i = 0; i < 60 * 19 + 3; i++) stepEa36Specials(w, P, 1 / 60);
+      if (A.ammo !== 2) throw new Error('4AAM must regenerate one round per 19 s: ' + A.ammo);
+      // 추적 2기: 2발만 발사, 2발 보존 (중복 락 없음)
+      for (const m of w.missiles) if (m.owner === P) m.alive = false;
+      w.missiles = w.missiles.filter((m) => m.alive);
+      P.ea36Sp = null;
+      getEa36SpState(P);
+      track(foes.slice(0, 2));
+      if (!fire4aam(w)) throw new Error('4AAM 2-target salvo did not fire');
+      for (let i = 0; i < 60; i++) stepEa36Specials(w, P, 1 / 60);
+      const ms2 = w.missiles.filter((m) => m.owner === P && m.aam4 && m.alive);
+      if (ms2.length !== 2 || new Set(ms2.map((m) => m.tgt)).size !== 2 || P.ea36Sp.aam4.ammo !== 2) throw new Error('4AAM with 2 tracks must fire 2 and keep 2: ' + ms2.length + ' / ' + P.ea36Sp.aam4.ammo);
+      drawWorld(rctx, w); drawHud(rctx, w);
+    });
+
+    // 4b-24) XFA-33A HPM: 송신기 규칙(미션 1 기지 45km 밖 거부 · 미션 5 AWACS 사용) · 차징 1.5초 → 조사 5초 · 재사용 22초 ·
+    //        직접 피해 초당 5 · 부위별 열 22%/s x partIgnitionMul → 엔진 60% 열손상 · 100% 발화 · 비조사 10%/s 감쇠 · 항공기만 · 피격자 경고 없음
+    tryRun('XFA-33A HPM (transmitter / charge-fire-cooldown / per-part heat / engine degrade + ignition / aircraft only / no victim warning)', () => {
+      const S = HPM_SPEC;
+      if (S.range !== 22000 || S.chargeT !== 1.5 || S.fireT !== 5.0 || S.cooldown !== 22 || S.gimbalDeg !== 45 || S.assistConeDeg !== 30 || S.dps !== 5 || S.heatPerSec !== 0.22 || S.heatDecayPerSec !== 0.10 || S.engDegradeAt !== 0.60 || S.igniteAt !== 1.0 || S.engThrustMul !== 0.85 || !S.engAbLock) throw new Error('HPM_SPEC values wrong');
+      const lo = S.hitLabel.toLowerCase();
+      if (S.hitLabel !== 'HPM 고출력 마이크로파 조사' || /gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm/.test(lo) || /b61|nuke|핵/.test(lo) || /aag|ciws|sam/.test(lo)) throw new Error('HPM label must avoid the server gun / nuke regex and the hurt() air-defense filter');
+      if (!isHpmLabel(S.hitLabel) || isHpmLabel('AIM-120C (ARH)')) throw new Error('isHpmLabel wrong');
+      const fnSrc = applyHpmIrradiation.toString();
+      if (fnSrc.indexOf('call(') >= 0 || fnSrc.indexOf('msg(') >= 0 || fnSrc.indexOf('igniteAircraftPart(W, A, pk, P, false)') < 0) throw new Error('HPM per-target path must not message the victim and must ignite with isPlayer=false');
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      // 1) 미션 1: 기지(원점) 45km 밖 → 거부 / 기지 근처 → 차징 시작
+      const w1 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33a', mission: 1, air: true, god: true });
+      const P1 = w1.player;
+      for (let i = 0; i < 400; i++) stepWorld(w1, inp, 1 / 60);
+      if (getSlotWeaponEntries(P1, 0).map((x) => x.id).join(',') !== 'HPM') throw new Error('XFA-33A slot 0 must hold HPM only');
+      selectWeapon(w1, 0);
+      if (P1.wsel !== 0 || getActiveSlotWeapon(P1, 0) !== 'HPM') throw new Error('slot 0 must select HPM');
+      P1.pos = [0, 4000, 45000];
+      if (startPlayerHpm(w1) || P1.hpm.state !== 'IDLE') throw new Error('HPM must be refused 45 km from the base (mission 1)');
+      drawHud(rctx, w1);
+      P1.pos = [0, 3000, -6000];
+      if (!startPlayerHpm(w1) || P1.hpm.state !== 'CHARGE') throw new Error('HPM must charge near the base (mission 1)');
+      // 2) 미션 5 (AWACS 기준점): 표적 1기를 8km 앞에 고정하고 조사
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33a', mission: 5, air: true, god: true });
+      const P = w.player;
+      for (let i = 0; i < 200; i++) stepWorld(w, inp, 1 / 60);
+      for (const x of [...w.escorts, ...w.bombers]) x.alive = false;
+      const t = mkEscort('15x', V.madd(P.pos, P.f, 8000), 1, P.f.slice());
+      t.alive = true; t.hp = t.hpMax = 9999;
+      w.escorts.push(t);
+      const place = () => { t.pos = V.madd(P.pos, P.f, 8000); t.vel = V.mul(P.f, V.len(P.vel)); t.f = P.f.slice(); };
+      place();
+      P.wsel = 0; setActiveSlotWeapon(P, 0, 'HPM');
+      if (!isHpmAirTarget(t, w) || isHpmAirTarget({ kind: 'wingman', side: 0, alive: true, pos: [0, 0, 0] }, w) || isHpmAirTarget({ kind: 'tank', side: 1, alive: true, pos: [0, 0, 0] }, w) || isHpmAirTarget({ kind: 'escort', side: 1, alive: true, pos: [0, 0, 0], isSurface: true }, w)) throw new Error('HPM must target enemy aircraft only');
+      const dmg = [], ign = {};
+      const _h = hurt, _ig = igniteAircraftPart, _call = call, _msg = msg;
+      const texts = [];
+      let tt = 0, fire0 = null, degT = null, heatAtEnd = null, cockpitEnd = null;
+      hurt = (W_, a_, amt_, src_, cred_) => { if (a_ === t) dmg.push({ amt: amt_, src: src_, by: cred_ && cred_.by, type: cred_ && cred_.type }); };
+      igniteAircraftPart = (W_, u_, pk_, att_, isPl_) => { if (u_ === t && ign[pk_] == null) ign[pk_] = { t: tt - fire0, isPl: isPl_ }; return true; };
+      call = (W_, s_) => { texts.push(String(s_)); };
+      msg = (W_, s_) => { texts.push(String(s_)); };
+      try {
+        if (!startPlayerHpm(w)) throw new Error('HPM must charge in mission 5 (AWACS anchor)');
+        for (let i = 0; i < 60 * 8; i++) {
+          P.pos = V.madd(P.pos, P.vel, 1 / 60); place();
+          const st0 = P.hpm.state;
+          stepPlayerHpm(w, P, 1 / 60); tt += 1 / 60;
+          if (st0 === 'CHARGE' && P.hpm.state === 'FIRE') fire0 = tt;
+          if (fire0 != null && degT == null && t.engThermalDmg && t.engThermalDmg.L) degT = tt - fire0;
+          if (st0 === 'FIRE' && P.hpm.state === 'IDLE') { heatAtEnd = Object.assign({}, t.hpmHeat); cockpitEnd = t.hpmHeat.cockpit; }
+        }
+      } finally { hurt = _h; igniteAircraftPart = _ig; call = _call; msg = _msg; }
+      if (fire0 == null || Math.abs(fire0 - 1.5) > 0.04) throw new Error('HPM must charge 1.5 s before irradiating: ' + fire0);
+      if (!heatAtEnd || P.hpm.state !== 'IDLE' || !(P.hpm.cd > 22 - 1.6 && P.hpm.cd < 22 - 1.4)) throw new Error('HPM must irradiate 5 s then start the 22 s cooldown: cd ' + P.hpm.cd);
+      const mul = AIR_FIRE_SPEC.partIgnitionMul;
+      const expIgn = (pk) => 1 / (S.heatPerSec * mul[pk]);
+      for (const pk of ['engL', 'engR', 'fuselage', 'wingL', 'wingR']) {
+        if (!ign[pk] || Math.abs(ign[pk].t - expIgn(pk)) > 0.06 || ign[pk].isPl !== false) throw new Error('HPM must ignite ' + pk + ' at 100% heat (~' + expIgn(pk).toFixed(2) + ' s): ' + JSON.stringify(ign[pk]));
+      }
+      if (ign.cockpit || ign.radome) throw new Error('HPM 5 s must not ignite the cockpit / radome');
+      if (Math.abs(cockpitEnd - S.heatPerSec * mul.cockpit * S.fireT) > 0.02) throw new Error('cockpit heat after 5 s must be 22%/s x 0.30 x 5: ' + cockpitEnd);
+      const expDeg = S.engDegradeAt / (S.heatPerSec * mul.engL);
+      if (degT == null || Math.abs(degT - expDeg) > 0.06) throw new Error('engine thermal degradation must start at 60% heat (~' + expDeg.toFixed(2) + ' s): ' + degT);
+      const td = t.engThermalDmg;
+      if (!td.L || td.L.thrustMul !== 0.85 || !td.L.abLocked || !td.R || td.R.thrustMul !== 0.85) throw new Error('HPM engine degradation must be thrust x0.85 with AB locked on both engines');
+      const sum = dmg.reduce((a, d) => a + d.amt, 0);
+      if (!(sum >= 22 && sum <= 25.5) || dmg.some((d) => d.src !== S.hitLabel || d.by !== 'player' || d.type !== 'hpm' || d.amt > 2.01)) throw new Error('HPM direct damage must be ~5/s in small ticks with the HPM label: ' + sum.toFixed(2) + ' / ' + dmg.length);
+      // 비조사 감쇠 10%/s: 조사 종료 후 1.5초가 지난 시점의 조종석 열
+      if (Math.abs(t.hpmHeat.cockpit - Math.max(0, cockpitEnd - S.heatDecayPerSec * 1.5)) > 0.02) throw new Error('HPM heat must decay 10%/s when not irradiated: ' + t.hpmHeat.cockpit + ' vs end ' + cockpitEnd);
+      if (texts.some((s) => /HIT BY|경고|WARNING|MISSILE/.test(s))) throw new Error('HPM must not raise warning messages: ' + texts.join(' | '));
+      // 재사용 22초: 대기 중 거부 → 22초 뒤 가능
+      if (startPlayerHpm(w)) throw new Error('HPM must refuse during the cooldown');
+      const nCd = Math.ceil(P.hpm.cd * 60) + 2;
+      for (let i = 0; i < nCd; i++) stepPlayerHpm(w, P, 1 / 60);
+      if (P.hpm.cd !== 0 || !startPlayerHpm(w)) throw new Error('HPM must be ready after the 22 s cooldown');
+      // AI 표적: 엔진 열손상 = 목표 속도 x0.85 · AB 봉인 (flyAI)
+      const a1 = mkEscort('16', [0, 5000, 0], 1, [0, 0, 1]), a2 = mkEscort('16', [0, 5000, 0], 1, [0, 0, 1]);
+      a2.engThermalDmg = { L: { thrustMul: 0.85, abLocked: true }, R: { thrustMul: 0.85, abLocked: true } };
+      for (let i = 0; i < 3600; i++) { flyAI(a1, [0, 0, 1], 250, 7, 1 / 60); flyAI(a2, [0, 0, 1], 250, 7, 1 / 60); }
+      if (Math.abs(V.len(a2.vel) - 0.85 * V.len(a1.vel)) > 2) throw new Error('AI engine thermal damage must cut the AI target speed by 15%: ' + V.len(a1.vel).toFixed(1) + ' / ' + V.len(a2.vel).toFixed(1));
+      // 원격 플레이어: 직접 피해만(열 누적 없음)
+      const rp = { kind: 'escort', side: 1, alive: true, isRemotePlayer: true, peerId: 'X', pos: V.madd(P.pos, P.f, 5000), vel: [0, 0, 0], hp: 100, hpMax: 100 };
+      const _h2 = hurt; let rpHit = 0;
+      hurt = (W_, a_, amt_) => { if (a_ === rp) rpHit += amt_; };
+      try { applyHpmIrradiation(w, P, rp, 1.0, P.pos, P.f); } finally { hurt = _h2; }
+      if (!(rpHit > 0) || rp.hpmHeat) throw new Error('remote players must only take the direct HPM damage (no local heat)');
+      // 렌더: 조사 중 빔 · HUD
+      for (let i = 0; i < 100; i++) { P.pos = V.madd(P.pos, P.vel, 1 / 60); place(); stepPlayerHpm(w, P, 1 / 60); }
+      if (P.hpm.state !== 'FIRE') throw new Error('HPM second shot must be irradiating');
+      drawWorld(rctx, w); drawHud(rctx, w);
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
@@ -1799,13 +2110,13 @@ try {
       }
       // 기존 S1/S2는 항상 등록
       for (const sid of ['s1_sky_dominion', 's2_crimson_horizon']) if (!BP_SEASONS[sid]) throw new Error('base season missing: ' + sid);
-      // S5(XF10F + FA-36)·S6(XB-70A + XFA-33B) 완성 → 등록되어 UI에 노출 / T30 기체가 아직 없는 S7·S8은 대기 상태를 유지한다
-      if (!BP_SEASONS.s5_azure_trident || !bpGetSeasonList().some((s) => s.id === 's5_azure_trident')) throw new Error('S5 AZURE TRIDENT must be registered once xf10f and fa36 exist');
-      if (!BP_SEASONS.s6_explosive_hammer || !bpGetSeasonList().some((s) => s.id === 's6_explosive_hammer')) throw new Error('S6 EXPLOSIVE HAMMER must be registered once xb70a and xfa33b exist');
-      for (const sid of ['s7_deception_intercept', 's8_rising_halo']) {
-        const sd = BP_SEASONS_PENDING[sid];
-        if (!!BP_SEASONS[sid] !== sd.exclusives.every((ex) => !!AIRCRAFT[ex.key])) throw new Error(sid + ' registration must follow aircraft readiness');
+      // S5~S8 전용 기체가 모두 완성 → 8개 시즌 전부 등록되어 UI에 노출 (S7: YF-12A + EA-36 / S8: XFV-12A + XFA-33A)
+      const reg = { s5_azure_trident: ['xf10f', 'fa36'], s6_explosive_hammer: ['xb70a', 'xfa33b'], s7_deception_intercept: ['yf12a', 'ea36'], s8_rising_halo: ['xfv12a', 'xfa33a'] };
+      for (const sid of Object.keys(reg)) {
+        if (!reg[sid].every((k) => !!AIRCRAFT[k])) throw new Error(sid + ' exclusive aircraft missing: ' + reg[sid].join('/'));
+        if (!BP_SEASONS[sid] || !bpGetSeasonList().some((s) => s.id === sid)) throw new Error(sid + ' must be registered and listed once ' + reg[sid].join(' + ') + ' exist');
       }
+      if (Object.keys(BP_SEASONS).length !== 8 || bpGetSeasonList().length !== 8 || BP_SEASON_ORDER.some((sid) => !BP_SEASONS[sid])) throw new Error('all 8 seasons must be registered: ' + Object.keys(BP_SEASONS).join(','));
     });
 
     // 4d-2b) 기총 기수 추종 보정(GUN_NOSE_ASSIST, 전 기체 공통): 사격 중 리드 피퍼가 원뿔 안이면 기수가 피퍼를 따라가
@@ -4421,6 +4732,16 @@ try {
     const capSb = srv3.resolveMaxWeaponDamage('GAM-87 Skybolt-C', true), capT12 = srv3.resolveMaxWeaponDamage('T-12 Cloudmaker', true), capKh = srv3.resolveMaxWeaponDamage('kh47', true);
     if (capSb !== 1800 || capT12 !== 1600 || capKh !== 1600) fail('SPEC', 'server base-hit caps: Skybolt-C must be 1800, T-12 1600, kh47 1600 (got ' + capSb + '/' + capT12 + '/' + capKh + ')');
     if (srv3.resolveMaxWeaponDamage('GAM-87 Skybolt-C', false) === 85 || srv3.resolveMaxWeaponDamage('T-12 Cloudmaker', false) === 38) fail('SPEC', 'Skybolt-C / T-12 labels must not match the server gun regex');
+  }
+  // (2-c) XFA-33A HPM 라벨(HPM_SPEC.hitLabel, VM 테스트가 같은 문자열을 확인): 공중 기본 상한 220(기총 38 · 레이저 280 아님) · 기지 기본 950 ·
+  //       피격자 클라이언트는 HPM 라벨의 'HIT BY' 알림을 띄우지 않는다 [확정: 경고 없음] · EA-36 IEWS ewMode는 IEWS 탑재기만 미러
+  {
+    const hpmLbl = 'HPM 고출력 마이크로파 조사';
+    const capAir = srv3.resolveMaxWeaponDamage(hpmLbl, false), capBase = srv3.resolveMaxWeaponDamage(hpmLbl, true);
+    if (capAir !== 220 || capBase !== 950) fail('SPEC', 'server caps for the HPM label must be air 220 / base 950 (got ' + capAir + '/' + capBase + ')');
+    const mpSrc = fs.readFileSync(path.join(REPO, 'public', 'game', 'multiplayer.js'), 'utf8');
+    if (mpSrc.indexOf('const silentHpm = typeof isHpmLabel') < 0 || mpSrc.indexOf('!msg.ravenDetached && !silentHpm') < 0) fail('SPEC', 'multiplayer hit:confirmed must suppress the HIT BY call for HPM hits');
+    if (src3.indexOf("msg.ewMode === 'IEWS' && IEWS_AIRCRAFT.has(") < 0 || (setOf('IEWS_AIRCRAFT') || []).join(',') !== 'ea36') fail('SPEC', 'server must mirror ewMode IEWS only for IEWS aircraft (ea36)');
   }
   // (3) 저장 키: resetAllSaveData가 지우는 키는 어딘가에서 실제로 쓰이는 키여야 한다 (죽은 키 금지)
   const gameDir = path.join(REPO, 'public', 'game');

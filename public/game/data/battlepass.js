@@ -3578,5 +3578,209 @@ const LSWM_SPEC = {
   }
 })();
 
+// ============================================================================
+// Wave 4 파생형 공용: 원형 기체 객체를 복제하되 중첩 객체(tvc · wingtipFold · maws · viffAngles · loadouts 등)는 모두 깊은 복사한다
+//  (§2.2 [확정] 파생형 규칙: 비행 제원·스펙시트는 원형과 동일, 기총·무장·특수 장비만 다름 → audit이 비행 필드 동일성과 객체 비공유를 검사)
+// ============================================================================
+function _bpCloneAircraftDeep(src, over) {
+  const out = {};
+  for (const kk of Object.keys(src)) {
+    const v = src[kk];
+    out[kk] = (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
+  }
+  return Object.assign(out, over || {});
+}
+
+// ============================================================================
+// Wave 4 S7 T30 파생기: EA-36 Barricader (FA-36 Game 전자전 파생형 · 비행 제원 FA-36과 동일 §4.3 · §9.4)
+//  - 원작 "선회 제한"은 구현하지 않고 탑재량 감소로만 반영: 측면창 AIM-9 각 1발 · 복부창 4AAM(AIM-120D 4발) 전용 · 기총 280발(FA-36의 70%)
+//  - 0번 슬롯 순환: IEWS(통합 전자전 체계) / 4AAM(4표적 동시 교전) · HPAA·SOD·XSDB 없음
+// ============================================================================
+// IEWS (§5.4 확정): ECM + ESM 동시 전개 90초 · 반경 50km · 3회 · 회당 재사용 60초(가동 종료 후부터)
+//  가동 중에는 플레이어가 반경 50km 전방위 재머(findActiveJammerSource 'IEWS': 적 락온·레이더 미사일 유도 저하, JAM.allyMul 아군 미사일 유도 이득)이자
+//  ESM 원천(updatePlayerEwRadarEffects: 레이더 탐지거리 +22% · TWS 패널티 50% 완화)이 된다. J키와 0번 슬롯 발사가 모두 IEWS를 가동한다.
+const IEWS_SPEC = {
+  name: 'IEWS (통합 전자전 체계)',
+  duration: 90, range: 50000, charges: 3, cooldown: 60,
+  burnThrough: 3200, falloffPow: 1.25, hojDetectBase: 0.30,
+};
+// 4AAM (§9.8 확정): AIM-120D 재활용 · 레이더 추적 표적 최대 4기에 1발씩(중복 락 불허) · 표적이 모자라면 있는 표적에만 쏘고 나머지는 보존
+//  복부창 4발 · 재충전 19.0초/발(다크파이어 regenT 14.0 + 5.0, 한 발씩 순차) · 0.22초 간격 순차 발사 · 마스터리 해금과 무관하게 항상 aim120d
+const EA36_AAM4_SPEC = { name: '4AAM', key: 'aim120d', mag: 4, maxTargets: 4, regenT: 19.0, salvoGap: 0.22, stationId: 'IB-C' };
+(function registerWave4Ea36() {
+  if (typeof AIRCRAFT === 'undefined') return;
+  const src = AIRCRAFT.fa36;
+  if (!src || AIRCRAFT.ea36) return;
+  const k = 'ea36';
+  const ldo = () => [
+    { aim9: 2, aim9Type: 'aim9', aim120: 0, aim7: 0 },
+    { aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 0 },
+  ];
+  AIRCRAFT.ea36 = _bpCloneAircraftDeep(src, {
+    key: k,
+    name: 'EA-36 Barricader',
+    desc: '배틀패스 S7 티어 30 최종 보상 · FA-36 Game과 동일한 기체 성능 · 전자전 파생형 · IEWS 통합 전자전 체계 / 4AAM 4표적 동시 교전 · 탑재량 감소(측면창 AIM-9 각 1발 · 복부창 4AAM 전용)',
+    gun: 280,                 // FA-36 400발의 70%
+    fa36Specials: false,      // HPAA · SOD 없음
+    ea36Specials: true,       // 0번 슬롯 IEWS / 4AAM
+    iews: true,
+    hasJammer: true,          // 서버 EW_JAM_AIRCRAFT 등록 대상 (J키 = IEWS 가동)
+    ammoNames: { aim9: 'AIM-9X', aim120d: 'AIM-120D' },
+    loadouts: ldo(),
+    loadouts2: ldo(),
+    loadouts3: ldo(),
+    loadouts4: ldo(),
+  });
+  _bpCopyAircraftTables('fa36', k);
+  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.ea36 = { cat: 'SPECIAL', sub: '무미익 함재 스텔스 전자전 요격기' };   // 원형과 같은 역할(SPECIAL)
+  if (typeof AIRCRAFT_RWR !== 'undefined' && AIRCRAFT_RWR.fa36) {
+    AIRCRAFT_RWR.ea36 = Object.assign({}, AIRCRAFT_RWR.fa36, { model: '엔소 오더 통합 광대역 ESM (IEWS 연동)', short: 'ENSO-IEWS' });
+  }
+  if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') {
+    PYLON_AIRFRAME_CAP_OVERRIDES.ea36 = { maxPayloadLb: 9000, maxArh: 4, maxIr: 2, maxAamTotal: 6, maxCruise: 0, maxAshm: 0 };
+  }
+  if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') UNIFIED_M3_LOADOUTS.ea36 = ldo();
+  if (typeof AIRCRAFT_TOP_MACH !== 'undefined') AIRCRAFT_TOP_MACH.ea36 = AIRCRAFT_TOP_MACH.fa36 || 3.0;
+  if (typeof CARRIER_CAPABLE_AC !== 'undefined' && Array.isArray(CARRIER_CAPABLE_AC) && !CARRIER_CAPABLE_AC.includes(k)) CARRIER_CAPABLE_AC.push(k);
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+    TECH_TREE_AIRCRAFT.ea36 = {
+      key: k, nation: 'bp', gen: '6', genIdx: 4, col: 1, row: 6, cost: 0, prereq: [],
+      bpSeasonId: 's7_deception_intercept', bpTierReq: 30, role: 'S7 T30 · 무미익 함재 전자전 요격기',
+    };
+  }
+
+  if (typeof AC_FLAVOR !== 'undefined' && !AC_FLAVOR.ea36) {
+    AC_FLAVOR.ea36 = [
+      '엔소 오더가 FA-36 Game의 무미익 람다 날개와 3차원 추력편향 기체를 그대로 물려받고, 조종석 뒤 등면과 날개 끝에 전자전 장비를 더해 적의 탐지를 막아 낸 채 요격하도록 다듬은 6세대 함재 전자전 요격기.',
+      '비행 성능과 기골은 원형과 같아 전방 카나드와 가동 날개 끝, 엔진마다 세 장의 패들로 배기를 꺾는 추력편향 노즐이 그대로 남았다. 겉으로 드러나는 차이는 전자전 장비다. 조종석 뒤 등면이 크게 부풀어 올라 전자전 처리 장치와 안테나 2개를 품었고, 가동 날개 끝에는 떼어 내지 않는 ECM 포드가 상시 달려 날개 끝과 함께 접혔다 펴진다. 기수와 꼬리의 원뿔 덮개는 전파를 흡수하는 재질로 바뀌어 검게 칠해졌으며, 기수 레이더와 후방 동체에도 전자전 장비가 더해졌다.',
+      '늘어난 전자전 장비에 자리를 내준 만큼 무장은 줄었다. 작은 측면 무장창에는 열추적 미사일을 한 발씩만 싣고, 큰 복부 무장창은 중거리 공대공 미사일 4발을 네 표적에 한 발씩 나눠 쏘는 4AAM 전용이 되었으며, 쏘고 난 미사일은 시간이 지나면 한 발씩 다시 채워진다. 핵심 장비인 통합 전자전 체계 IEWS는 전자 공격과 전자 지원을 동시에 펼쳐 반경 50km 안 적의 락온과 미사일 유도를 흐트러뜨리고, 자신과 아군의 레이더 탐지와 미사일 유도는 끌어올린다. 좌측 흡입구 위의 25mm 기관포는 탄약을 줄여 남겨 두었다.',
+      '적이 아군을 보지 못하도록 가려 놓은 채 먼저 찾아내 먼저 쏜다는 개념을 실현한 기체로, 원형의 기동성에 편대 전체를 지키는 전자전 능력을 더해 함대 방공의 마지막 방벽을 맡았다. 탑재량을 덜어 낸 대가로 얻은 전자전 우위는 적 편대가 미사일을 제대로 겨누기도 전에 교전을 끝내게 해 주었다.',
+      '적의 창끝을 가로막는 방벽이라는 뜻에서 「바리케이더(막아내는 자)」라는 애칭으로 불린다.',
+    ];
+  }
+
+  if (typeof WPN_FLAVOR !== 'undefined') {
+    const iewsFl = {
+      title: 'IEWS',
+      sub: '엔소 오더 · EA-36 Barricader 통합 전자전 체계 (ECM + ESM 동시 전개)',
+      lines: [
+        '전자 공격(ECM)과 전자 지원(ESM)을 하나의 장비로 묶어 동시에 펼치는 EA-36 전용 통합 전자전 체계다.',
+        '가동하면 90초 동안 반경 50km 안 적기와 지상 방공의 레이더를 교란해 락온을 늦추고, 날아오는 레이더 유도 미사일의 유도를 흐트러뜨린다. 거리가 멀어질수록 교란 효과는 약해지며, 아주 가까운 거리에서는 적 레이더가 교란을 뚫고 들어온다.',
+        '같은 시간 동안 수집한 적 전파 정보를 아군 체계에 나눠 자신의 레이더 탐지거리를 늘리고, 범위 안 아군과 자신이 쏜 레이더 유도 미사일의 유도 성능을 끌어올린다.',
+        '출격 한 번에 세 번까지 가동할 수 있고, 가동이 끝난 장비가 다시 준비되기까지 60초가 걸린다. 강한 전파를 내뿜는 동안에는 재밍원 역추적 미사일의 표적이 될 수도 있다.',
+        '전자전 장비를 하나로 통합했다는 뜻에서 「IEWS(통합 전자전 체계)」로 불린다.',
+      ],
+    };
+    WPN_FLAVOR.iews = iewsFl;
+    WPN_FLAVOR.IEWS = iewsFl;
+    WPN_FLAVOR[IEWS_SPEC.name] = iewsFl;
+    const aam4Fl = {
+      title: '4AAM',
+      sub: '엔소 오더 · EA-36 Barricader 복부 무장창 4표적 동시 교전 체계 (AIM-120D 4발)',
+      lines: [
+        '복부 대형 무장창의 중거리 능동 레이더 유도 미사일 AIM-120D 4발을 레이더가 추적 중인 서로 다른 표적 4기에 한 발씩 나눠 쏘는 다표적 동시 교전 체계다.',
+        '한 번 조작으로 표적마다 미사일을 하나씩 배정하고 짧은 간격으로 연달아 발사하며, 같은 표적에 두 발을 겹쳐 배정하지 않는다. 추적 중인 표적이 4기보다 적으면 있는 표적에만 쏘고 남은 미사일은 다음 교전을 위해 아껴 둔다.',
+        '미사일 자체는 양방향 데이터링크로 중간 유도를 받는 개량형 AIM-120D 그대로이며, 사거리와 위력도 같다.',
+        '쏜 미사일은 무장창의 자동 장전 장치가 19초마다 한 발씩 다시 채운다.',
+        '네 표적을 한꺼번에 노린다는 뜻에서 「4AAM(4표적 공대공 미사일)」로 불린다.',
+      ],
+    };
+    WPN_FLAVOR['4aam'] = aam4Fl;
+    WPN_FLAVOR['4AAM'] = aam4Fl;
+  }
+})();
+
+// ============================================================================
+// Wave 4 S8 T30 파생기: XFA-33A Fenrir (XFA-33B 공중우세형 · 비행 제원 XFA-33B와 동일 §4.4 · §9.3)
+//  - 광학 위장 O · LSWM X · HPM O · 폭장 축소 · 중거리 이상 AAM 중심 (§9.13: 내부창 창당 AIM-120 4 / AIM-174 2 / GBU-31 2 · 측면 AIM-120 2 + AIM-9 1)
+//  - 분류: 기체·HP가 같은 폭격기급이므로 BOMBER 유지(서버 HP 상한 380 · 역할 일치), 하위 분류만 'VTOL 공중우세'
+// ============================================================================
+// HPM (§9.6 확정): TLS와 같은 조사형 · 사거리 22km · 차징 1.5초 → 조사 5.0초 · 재사용 22초 · 짐벌 ±45° 자동 추적 · 조준 보정 ±30°
+//  직접 피해 초당 5(0.4초 단위로 묶어 적용) · 부위별 열 누적 초당 22% x AIR_FIRE_SPEC.partIgnitionMul · 비조사 시 초당 10% 감쇠
+//  100%에서 igniteAircraftPart · 엔진 60%에서 열손상(추력 -15% · AB 봉인) · 대상은 항공기만(AI · 다른 플레이어, 윙맨·미사일·지상 제외)
+//  송신기 규칙은 광학 위장과 같다(40km · getCamoTransmitterStatus) · 피격자 쪽 경고 없음 [확정]
+//  라벨: 서버 resolveMaxWeaponDamage의 기총 정규식·핵 정규식에 걸리지 않는 문자열 → 공중 기본 상한 220 (회당 신고 피해 2.0)
+const HPM_SPEC = {
+  name: 'HPM (고출력 마이크로파)',
+  hitLabel: 'HPM 고출력 마이크로파 조사',
+  range: 22000, chargeT: 1.5, fireT: 5.0, cooldown: 22.0,
+  gimbalDeg: 45, assistConeDeg: 30, assistRate: 0.16, beamR: 30,
+  dps: 5, dmgTick: 0.4,
+  heatPerSec: 0.22, heatDecayPerSec: 0.10, engDegradeAt: 0.60, igniteAt: 1.0,
+  engThrustMul: 0.85, engAbLock: true,
+};
+(function registerWave4Xfa33a() {
+  if (typeof AIRCRAFT === 'undefined') return;
+  const src = AIRCRAFT.xfa33b;
+  if (!src || AIRCRAFT.xfa33a) return;
+  const k = 'xfa33a';
+  const L = (o) => Object.assign({ aim9: 2, aim9Type: 'aim9', aim120Type: 'aim120' }, o);
+  AIRCRAFT.xfa33a = _bpCloneAircraftDeep(src, {
+    key: k,
+    name: 'XFA-33A Fenrir',
+    desc: '배틀패스 S8 티어 30 최종 보상 · XFA-33B와 동일한 기체 성능 · 공중우세 파생형 · 광학 위장 · HPM 고출력 마이크로파 · 중거리 이상 AAM 중심(내부창 AIM-120 8 / AIM-174 4) · 폭장 축소',
+    xfa33Lswm: false,         // LSWM 없음
+    xfa33Hpm: true,           // 0번 슬롯 HPM
+    loadouts: [
+      L({ aim120: 12, aim7: 0 }),
+      L({ aim120: 4, aim7: 4, aim7Type: 'aim174' }),
+    ],
+    loadouts2: [
+      L({ aim120: 4, aim7: 0, gbu31: 4 }),
+      L({ aim120: 8, aim7: 0, gbu31: 2 }),
+    ],
+    loadouts3: [
+      L({ aim120: 12, aim7: 0 }),
+      L({ aim120: 4, aim7: 0, gbu31: 4 }),
+    ],
+    loadouts4: [
+      L({ aim120: 12, aim7: 0 }),
+      L({ aim120: 4, aim7: 4, aim7Type: 'aim174' }),
+    ],
+  });
+  _bpCopyAircraftTables('xfa33b', k);
+  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.xfa33a = { cat: 'BOMBER', sub: 'VTOL 공중우세' };
+  if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') {
+    PYLON_AIRFRAME_CAP_OVERRIDES.xfa33a = { maxPayloadLb: 12000, maxArh: 12, maxIr: 2, maxAamTotal: 14, maxCruise: 0, maxAshm: 0 };
+  }
+  if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') {
+    UNIFIED_M3_LOADOUTS.xfa33a = [L({ aim120: 4, aim7: 0, gbu31: 4 }), L({ aim120: 12, aim7: 0 })];
+  }
+  if (typeof AIRCRAFT_TOP_MACH !== 'undefined') AIRCRAFT_TOP_MACH.xfa33a = AIRCRAFT_TOP_MACH.xfa33b || 2.2;
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+    TECH_TREE_AIRCRAFT.xfa33a = {
+      key: k, nation: 'bp', gen: '5', genIdx: 3, mpCost: 5.0, col: 1, row: 7, cost: 0, prereq: [],
+      bpSeasonId: 's8_rising_halo', bpTierReq: 30, role: 'S8 T30 · 광학 위장 VTOL 공중우세기',
+    };
+  }
+
+  if (typeof AC_FLAVOR !== 'undefined' && !AC_FLAVOR.xfa33a) {
+    AC_FLAVOR.xfa33a = [
+      '레서스 공군 신무기 연구소의 실험 전투공격기 XFA-33을 공중전 중심으로 다시 꾸민 기체로, 폭격형과 같은 다면체 크롭드 델타 기골과 광학 위장, 수직 이착륙 장치를 그대로 둔 채 폭탄창을 공대공 무장창으로 돌린 VTOL 공중우세기.',
+      '비행 성능과 기골은 폭격형과 같다. 레이더 반사를 흩어 놓는 다면체 동체와 끝을 잘라 낸 크롭드 델타 주익, 아래로 꺾인 윙렛, V자 미익과 카나드가 그대로 남았고, 주엔진 2기의 노즐은 좌우로만 꺾여 큰 기체의 방향을 잡으며, 동체 가운데의 리프트 엔진은 아래로 선회해 가벼운 상태에서 제자리 이착륙을 돕는다. 조종석은 캐노피 없이 외부 영상을 조종사에게 직접 보여 주는 코핀(COFFIN) 체계로 덮였고, 조종석 뒤 등면에는 고출력 마이크로파를 내보내는 평판 발진 패널이 새로 자리 잡았다.',
+      '대형 내부창 2개에는 중거리 공대공 미사일을 창당 4발씩, 또는 장거리 공대공 미사일을 2발씩 싣고, 필요하면 창당 GPS 유도 폭탄 2발로 바꿔 지상 표적도 노린다. 좌우 측면 무장창에는 중거리·단거리 공대공 미사일을 더 싣고, 기수 아래에는 20mm 기관포를 갖췄다. 특수 장비 HPM은 지상 송신기의 신호를 받아 고출력 마이크로파를 표적에 비추는 무기로, 직접 피해는 미미하지만 몇 초만 비춰도 엔진과 동체, 주익이 거의 동시에 달아올라 불이 붙는다. 광학 위장과 마찬가지로 송신기에서 40km 안에서만 작동한다.',
+      '레서스가 근접전과 선회전, 장거리 미사일 운용을 위해 따로 다듬은 특별 사양을 바탕으로 한 형태로, 송신기 망 안에서 모습을 감춘 채 다가가 보이지 않는 마이크로파로 적기를 불태우는 전법은 상대가 무엇에 당했는지조차 알기 어렵게 만들었다. 전쟁 뒤 오렐리아가 재생산한 경량형과 달리 광학 위장과 특수 장비를 모두 간직한 채 공중전에 특화된 이 형태는, 거대 비행 요새 글레이푸닐을 호위하던 레서스 결전 병기의 또 다른 얼굴로 남았다.',
+      '죄인을 쉼 없이 뒤쫓는 복수의 여신에서 따온 특별 사양명을 이어받아 「알렉토(쉬지 않는 자)」라는 애칭으로 불린다.',
+    ];
+  }
+
+  if (typeof WPN_FLAVOR !== 'undefined') {
+    const hpmFl = {
+      title: 'HPM',
+      sub: '레서스 · XFA-33A Fenrir 고출력 마이크로파 조사 장비 (지상 송신기 연동)',
+      lines: [
+        '지상 송신기에서 받은 신호와 기체의 발진 패널을 함께 써서 고출력 마이크로파를 표적 항공기에 비추는 조사형 특수 장비다.',
+        '1.5초 동안 출력을 모은 뒤 5초 동안 조사하며, 기수 전방 좌우 45° 안의 표적을 발진기가 자동으로 따라간다. 사거리는 22km이고, 한 번 쓰고 나면 다시 쓰기까지 22초가 걸린다.',
+        '직접 주는 피해는 아주 작지만, 조사를 받는 동안 표적의 엔진과 연료계, 동체와 주익이 빠르게 달아올라 몇 초 안에 여러 부위에서 동시에 불이 난다. 엔진은 불이 붙기 전부터 열손상으로 추력이 떨어지고 애프터버너를 쓸 수 없게 된다.',
+        '레이더 사이트나 기지 같은 송신기에서 40km 넘게 멀어지면 쓸 수 없고, 미사일이나 지상 목표에는 효과가 없다. 조사를 당하는 쪽에는 아무런 경고가 뜨지 않아, 낮은 피해가 계속 쌓이는 것으로만 눈치챌 수 있다.',
+        '고출력 마이크로파를 뜻하는 약칭 그대로 「HPM(고출력 마이크로파)」으로 불린다.',
+      ],
+    };
+    WPN_FLAVOR.hpm = hpmFl;
+    WPN_FLAVOR.HPM = hpmFl;
+    WPN_FLAVOR[HPM_SPEC.name] = hpmFl;
+  }
+})();
+
 // Wave 2~4 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)
 bpRegisterReadySeasons();

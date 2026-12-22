@@ -122,7 +122,7 @@ const STEALTH_TIER_6G_KEYS = new Set([
   'f117a', 'b2a', 'h20', 'pakda', 'pda',
   'f47', 'fx', 'faxx', 'gc', 'gcap', 'fc', 'fcas', 'kx', 'kfxx',
   'j50', 'j36', 'pd', 'pakdp', 'f3', 'f3_jp',
-  'x02s', 'adf11f', 'x40', 'cfa44', 'pwmk1', 'pw_mk1', 'xfa27', 'adf01', 'xfa27rail', 'adf01helios', 'fa36',
+  'x02s', 'adf11f', 'x40', 'cfa44', 'pwmk1', 'pw_mk1', 'xfa27', 'adf01', 'xfa27rail', 'adf01helios', 'fa36', 'ea36',
 ]);
 const STEALTH_TIER_5G_KEYS = new Set([
   'f22', '22s', 'yf23a', 'f35a', 'f35b', 'f35c', 'f35c_nuke', 'f35a_eur', 'f35b_eur',
@@ -329,6 +329,8 @@ const AIRCRAFT_RCS_M2 = {
   pda: 0.02, pakda: 0.02, h20: 0.02, k21b3: 0.08, kf21_b3: 0.08, x02s: 0.02, adf11f: 0.04, cfa44: 0.05, pw_mk1: 0.05, x40: 0.03,
   // 배틀패스 S5 T30 FA-36 Game: 무미익 람다 날개 + DSI + 내부 무장창 (X-02S와 같은 0.02 설정값)
   fa36: 0.02,
+  // 배틀패스 S7 T30 EA-36 Barricader: FA-36 파생형 (스펙시트 동일 규칙 → 같은 0.02)
+  ea36: 0.02,
   // 소형 경전투기 (1.0 ~ 3.0 m²)
   f5: 1.0, kf5e: 1.0, '21': 1.8, mig21: 1.8, j7: 1.8, j7e: 1.8, '16': 1.2, f16: 1.2, '16v': 1.1, f16v: 1.1,
   grpe: 1.1, gripen_c: 1.2, gripen_e: 1.0, m3: 1.6, mirage3: 1.6, m2: 1.8, m2000: 1.8,
@@ -347,6 +349,8 @@ const AIRCRAFT_RCS_M2 = {
   xb70a: 30.0,
   // XFA-33B Fenrir: 다면체 동체 + 내부 무장창이지만 폭격기급 대형 기체 (광학 위장은 레이더 스텔스가 아님, §9.3 약 4m²)
   xfa33b: 4.0,
+  // XFA-33A Fenrir: XFA-33B 공중우세 파생형 (스펙시트 동일 규칙 → 같은 4m²)
+  xfa33a: 4.0,
   // 대형 중전투기 · 폭격기 (10 ~ 45 m²)
   '15': 12.0, f15: 12.0, f15j: 12.0, f15e: 12.5, '15x': 11.5, f15ex: 11.5, f15smtd: 12.0, f15jsi: 11.5, f14d: 14.0,
   '27': 14.0, su27: 14.0, '33': 15.0, su33: 15.0, '34': 12.0, su34: 12.0, su35: 10.5, su30sm2: 14.5, '47': 9.5, su47: 9.5,
@@ -1244,6 +1248,8 @@ const EW_MODES = {
   EMCON:   { name: 'EMCON (적 전자침묵)',             range: 0,     burnThrough: 0,    falloffPow: 1.0,  coneDeg: 180, hojDetectBase: 0,    emcon: true,  isEsm: false },
   BARRAGE: { name: 'BARRAGE (광대역 전방위)',          range: 16000, burnThrough: 4200, falloffPow: 1.25, coneDeg: 180, hojDetectBase: 0.42, emcon: false, isEsm: false },
   SPOT:    { name: 'SPOT (협대역 전방집중)',           range: 36000, burnThrough: 1600, falloffPow: 2.20, coneDeg: 16,  hojDetectBase: 0.18, emcon: false, isEsm: false },
+  // EA-36 IEWS (ECM + ESM 동시 전개, IEWS_SPEC): 원격 아군(멀티)이 ewMode 'IEWS'를 보낼 때도 같은 50km 전방위 재밍으로 해석
+  IEWS:    { name: 'IEWS (ECM+ESM 통합 전자전)',        range: 50000, burnThrough: 3200, falloffPow: 1.25, coneDeg: 180, hojDetectBase: 0.30, emcon: false, isEsm: false },
 };
 
 function findActiveJammerSource(W, pos, origTgt) {
@@ -1272,6 +1278,10 @@ function findActiveJammerSource(W, pos, origTgt) {
       checkJammer(W.player, pm, cfg.range, cfg.burnThrough, cfg.falloffPow, cfg.coneDeg, cfg.hojDetectBase, true);
     }
   }
+  // EA-36 IEWS 가동 중: 플레이어가 반경 50km 전방위 재머 (적 락온·레이더 미사일 유도 저하 + inJamRange 아군 미사일 유도 이득 JAM.allyMul)
+  if (W.player && W.player.alive && W.player.ac && W.player.ac.iews && typeof isIewsActive === 'function' && isIewsActive(W.player) && typeof IEWS_SPEC !== 'undefined') {
+    checkJammer(W.player, 'IEWS', IEWS_SPEC.range, IEWS_SPEC.burnThrough, IEWS_SPEC.falloffPow, 180, IEWS_SPEC.hojDetectBase, true);
+  }
   if (W.wingmen && W.wingmen.length) {
     for (const w of W.wingmen) {
       if (!w.alive) continue;
@@ -1296,7 +1306,10 @@ function updatePlayerEwRadarEffects(W) {
   let rangeMul = 1.0;
   let twsPenMul = 1.0;
   // 1) ESM 모드(자신 또는 반경 30km 내 아군 EW기): 탐지거리 +22%, TWS 패널티 50% 완화
-  const selfEsm = !!(P.ac && P.ac.hasJammer && (P.ewMode || 'ESM') === 'ESM');
+  //    EA-36(IEWS)은 상시 ESM이 아니라 IEWS 가동 중에만 ESM 보너스를 받는다
+  const selfEsm = (P.ac && P.ac.iews)
+    ? !!(typeof isIewsActive === 'function' && isIewsActive(P))
+    : !!(P.ac && P.ac.hasJammer && (P.ewMode || 'ESM') === 'ESM');
   let allyEsm = false;
   let friendlyJamInterfere = 0;
   for (const w of (W.wingmen || [])) {
@@ -1307,6 +1320,8 @@ function updatePlayerEwRadarEffects(W) {
     const wm = w.ewMode || 'ESM';
     if (wm === 'ESM' && d <= EW_MODES.ESM.range) {
       allyEsm = true;
+    } else if (wm === 'IEWS' && d <= EW_MODES.IEWS.range) {
+      allyEsm = true;   // 아군 EA-36 IEWS: ESM 성분은 아군 레이더를 강화하고, ECM 성분은 아군 레이더를 간섭하지 않는다 (통합 체계)
     } else if (wm === 'BARRAGE' && d <= EW_MODES.BARRAGE.range) {
       const eff = clamp(1 - Math.pow(d / EW_MODES.BARRAGE.range, EW_MODES.BARRAGE.falloffPow), 0.12, 1.0);
       friendlyJamInterfere = Math.max(friendlyJamInterfere, 0.24 * eff);
@@ -1382,6 +1397,8 @@ function inJamRange(W, pos) {
 
 function toggleJam(W) {
   const P = W.player; if (!P.alive || !P.ac.hasJammer) { if (P.alive) msg(W, '재밍 포드 없음', 1.5); return; }
+  // EA-36: 범용 ESM/BARRAGE/SPOT 순환 대신 J키 = IEWS 가동 (0번 슬롯 IEWS 발사와 같은 동작 · 90초 · 3회 · 회당 60초)
+  if (P.ac.iews && typeof startIews === 'function') { startIews(W); return; }
   const order = ['ESM', 'BARRAGE', 'SPOT'];
   const cur = P.ewMode || 'ESM';
   const next = order[(order.indexOf(cur) + 1) % order.length];

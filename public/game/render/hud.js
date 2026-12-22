@@ -454,6 +454,77 @@ function drawAgmReticle(ctx, W) {
     txt(ctx, lsTxt, VW / 2, VH * 0.64, col, 'center', 14);
     return;
   }
+  // Slot 0: EA-36 IEWS(가동 시간·충전·재사용) / 4AAM(선택 표적 최대 4기 락 박스 · 탄수 · 재충전)
+  if (P && P.alive && P.wsel === 0 && P.ac && P.ac.ea36Specials && typeof getEa36SpState === 'function' && typeof isSlotWeaponActive === 'function') {
+    const es = getEa36SpState(P);
+    if (es && isSlotWeaponActive(P, 0, 'IEWS')) {
+      const IS = IEWS_SPEC, I = es.iews;
+      const rdy = getIewsReadyCount(W, P);
+      const nextT = rdy < IS.charges ? Math.max(0, Math.min(...I.ready.filter((r) => r > W.t)) - W.t) : 0;
+      const col = I.t > 0 ? '#55d8ff' : rdy > 0 ? '#9fe0ff' : '#888';
+      const s = I.t > 0
+        ? `IEWS ACTIVE ${I.t.toFixed(0)}s — ECM + ESM 반경 ${(IS.range / 1000).toFixed(0)}km (적 락온·미사일 유도 저하 / 아군 레이더·미사일 강화) · 충전 ${rdy}/${IS.charges}`
+        : rdy > 0
+          ? `IEWS READY ${rdy}/${IS.charges} — 좌클릭 또는 [J] 가동 (${IS.duration}초 · 반경 ${(IS.range / 1000).toFixed(0)}km)`
+          : `IEWS 재충전 대기 (${nextT.toFixed(0)}s) · 충전 0/${IS.charges}`;
+      txt(ctx, s, VW / 2, VH * 0.64, col, 'center', 14);
+      return;
+    }
+    if (es && isSlotWeaponActive(P, 0, '4AAM')) {
+      const AS = EA36_AAM4_SPEC, A = es.aam4;
+      const tgts = A.queue.length ? A.queue.map((q) => q.tgt).filter((t) => t && t.alive) : getAam4Targets(W, P, Math.min(AS.maxTargets, Math.max(0, A.ammo)));
+      const col = A.ammo <= 0 ? '#888' : tgts.length ? '#5cf' : '#ffd24a';
+      tgts.forEach((t, i) => {
+        const sp = proj(t.pos);
+        if (!sp) return;
+        ctx.strokeStyle = col; ctx.lineWidth = 2.0;
+        ctx.strokeRect(sp[0] - 16, sp[1] - 16, 32, 32);
+        ctx.beginPath(); ctx.moveTo(sp[0] - 22, sp[1]); ctx.lineTo(sp[0] - 16, sp[1]); ctx.moveTo(sp[0] + 16, sp[1]); ctx.lineTo(sp[0] + 22, sp[1]); ctx.stroke();
+        txt(ctx, `${i + 1}`, sp[0] + 20, sp[1] - 18, col, 'left', 12);
+      });
+      const regenTxt = A.ammo < AS.mag && A.regenT > 0 ? ` · +1 ${Math.ceil(A.regenT)}s` : '';
+      const s = A.queue.length
+        ? `4AAM SALVO — ${A.queue.length}발 순차 발사 중`
+        : A.ammo <= 0
+          ? `4AAM 재충전 중 (+1 ${Math.max(0, A.regenT).toFixed(1)}s)`
+          : tgts.length
+            ? `4AAM x${A.ammo} LOCK ${tgts.length}/${Math.min(AS.maxTargets, A.ammo)} — 좌클릭 표적당 1발 (AIM-120D)${regenTxt}`
+            : `4AAM x${A.ammo} — 레이더 추적 표적 없음 (R키 TWS로 표적 획득)${regenTxt}`;
+      txt(ctx, s, VW / 2, VH * 0.64, col, 'center', 14);
+      return;
+    }
+  }
+  // Slot 0: XFA-33A HPM (TLS와 같은 짐벌 조준 원 · 차징/조사/재사용 · 송신기 상태 · 표적 열 누적)
+  if (P && P.alive && P.wsel === 0 && P.ac && P.ac.xfa33Hpm && typeof getHpmState === 'function' && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(P, 0, 'HPM')) {
+    const HS = HPM_SPEC, st = getHpmState(P);
+    const tgt = (st.lockTgt && st.lockTgt.alive) ? st.lockTgt : findPlayerHpmTarget(W, P);
+    const tx = st.tx || (typeof getCamoTransmitterStatus === 'function' ? getCamoTransmitterStatus(W, P) : { ok: false, reason: '' });
+    const col = !tx.ok ? '#888' : st.cd > 0 ? '#888' : st.state === 'FIRE' ? '#c060ff' : st.state === 'CHARGE' ? '#d9a8ff' : tgt ? '#55ffff' : '#ffd24a';
+    const pod = getHpmEmitterPos(P);
+    const aimDir = st.state !== 'IDLE' ? st.aimDir : (tgt ? V.norm(V.sub(tgt.pos, pod)) : P.f);
+    const pip = tgt ? proj(tgt.pos) : dirScr(aimDir);
+    const nm = tgt ? (tgt.callsign || tgt.name || tgt.code || 'TGT') : '';
+    const heat = tgt && typeof getHpmTargetHeatMax === 'function' ? getHpmTargetHeatMax(tgt) : 0;
+    if (pip) {
+      ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(pip[0], pip[1], 20, 0, 7); ctx.stroke();
+      if (tgt) { ctx.beginPath(); ctx.arc(pip[0], pip[1], 27, 0, 7); ctx.stroke(); }
+    }
+    const txTxt = tx.ok ? `${typeof camoTxLabel === 'function' ? camoTxLabel(tx.kind) : tx.kind} ${(tx.dist / 1000).toFixed(1)}km` : `송신기 범위 밖 — ${tx.reason || ''}`;
+    const s = !tx.ok && st.state === 'IDLE'
+      ? `HPM 사용 불가 · ${txTxt}`
+      : st.cd > 0
+        ? `HPM RECHARGING (${st.cd.toFixed(1)}s) · ${txTxt}`
+        : st.state === 'FIRE'
+          ? `HPM IRRADIATING [${st.timer.toFixed(1)}s] ${tgt ? '→ ' + nm + ' · 열 ' + Math.round(heat * 100) + '%' : ''}`
+          : st.state === 'CHARGE'
+            ? `HPM CHARGING ${st.timer.toFixed(2)}s ${tgt ? '[' + nm + ']' : '[BORESIGHT]'}`
+            : tgt
+              ? `HPM GIMBAL LOCK [${nm} · ${(V.dist(tgt.pos, P.pos) / 1000).toFixed(1)}km] — 좌클릭 조사 · ${txTxt}`
+              : `HPM READY (전방 ±${HS.gimbalDeg}° / ${(HS.range / 1000).toFixed(0)}km 항공기 자동 추적) · ${txTxt}`;
+    txt(ctx, s, VW / 2, VH * 0.64, col, 'center', 14);
+    return;
+  }
   // Slot 0: FA-36 HPAA(IR 시커 원은 drawSeeker가 그림) / SOD(지상 탄착 마커는 drawCcip가 그림) 상태 표시
   if (P && P.alive && P.wsel === 0 && P.ac && P.ac.fa36Specials && typeof getFa36SpState === 'function' && typeof isSlotWeaponActive === 'function') {
     const fs = getFa36SpState(P);
@@ -3168,6 +3239,26 @@ function drawWeaponRackPanel(ctx, W, P) {
       wl.push([0, `LSWM 장거리 충격미사일 [${lS}]`, ls.ammo, `x${ls.ammo}`, 'LSWM', 0]);
     }
   }
+  if (P.ac && P.ac.ea36Specials && typeof getEa36SpState === 'function' && typeof IEWS_SPEC !== 'undefined') {
+    // EA-36 Barricader: 0번 IEWS(충전 수 · 가동 시간) / 4AAM(탄수 · 재충전)
+    const es = getEa36SpState(P);
+    if (es) {
+      const rdy = getIewsReadyCount(W, P);
+      const iS = es.iews.t > 0 ? `ON ${Math.ceil(es.iews.t)}s` : rdy > 0 ? 'RDY' : 'CD';
+      wl.push([0, `IEWS 통합 전자전 [${iS}]`, rdy, `${rdy}/${IEWS_SPEC.charges}`, 'IEWS', 0]);
+      const a = es.aam4;
+      const aS = a.queue.length ? 'SALVO' : a.ammo < EA36_AAM4_SPEC.mag && a.regenT > 0 ? `+1 ${Math.ceil(a.regenT)}s` : 'RDY';
+      wl.push([0, `4AAM AIM-120D [${aS}]`, a.ammo, `x${a.ammo}`, '4AAM', 0]);
+    }
+  }
+  if (P.ac && P.ac.xfa33Hpm && typeof getHpmState === 'function') {
+    // XFA-33A Fenrir: 0번 HPM (조사형 · 재사용 22초)
+    const hs = getHpmState(P);
+    if (hs) {
+      const hS = hs.state === 'CHARGE' ? `CHG ${hs.timer.toFixed(1)}s` : hs.state === 'FIRE' ? `FIRE ${hs.timer.toFixed(1)}s` : hs.cd > 0 ? `${Math.ceil(hs.cd)}s` : 'RDY';
+      wl.push([0, `HPM 고출력 마이크로파 [${hS}]`, 1, 'HPM', 'HPM', 0]);
+    }
+  }
   if (P.ac && P.ac.bellyEml) {
     const bl = P.belly || { state: 'IDLE', cd: 0 };
     const bSt = bl.state === 'CHARGE' ? `CHG ${Math.max(0, bl.t).toFixed(1)}s` : bl.cd > 0 ? `${Math.ceil(bl.cd)}s` : 'RDY';
@@ -3199,7 +3290,7 @@ function drawWeaponRackPanel(ctx, W, P) {
     const sel = subId && typeof isSlotWeaponActive === 'function'
       ? isSlotWeaponActive(P, effSlot, subId)
       : P.wsel === n;
-    const empty = cnt <= 0 && !(n === 0 && (P.hasRailgun || P.ac.hasRailgun || P.hasTls || P.ac.hasTls || P.ac.fa36Specials || P.ac.xfa33Lswm));
+    const empty = cnt <= 0 && !(n === 0 && (P.hasRailgun || P.ac.hasRailgun || P.hasTls || P.ac.hasTls || P.ac.fa36Specials || P.ac.xfa33Lswm || P.ac.ea36Specials || P.ac.xfa33Hpm));
     if (sel) {
       drawChamferBox(ctx, px + 6, ry, pw - 12, rowH - 2, 'rgba(45, 105, 65, 0.85)', '#ffea55', 4, 1.6);
       ctx.fillStyle = '#ffea55';
@@ -3217,7 +3308,13 @@ function drawWeaponRackPanel(ctx, W, P) {
     txtFit(ctx, `↻ ${wpnDisplayName(P, P.slot1 || 'aim9')} RELOAD ${P.regenT.toFixed(0)}s`, px + 14, ry + 14, pw - 26, '#8cf', 'left', 11, 8.5);
     ry += rowH;
   }
-  if (P.ac.hasJammer) {
+  if (P.ac.hasJammer && P.ac.iews && typeof getIewsReadyCount === 'function' && typeof IEWS_SPEC !== 'undefined') {
+    // EA-36: 범용 ECM 포드 줄 대신 IEWS 상태 (J키 = IEWS 가동)
+    const on = typeof isIewsActive === 'function' && isIewsActive(P);
+    const rdy = getIewsReadyCount(W, P);
+    txtFit(ctx, on ? `⚡ IEWS ECM+ESM ${Math.ceil(P.ea36Sp.iews.t)}s (${rdy}/${IEWS_SPEC.charges})` : `⚡ IEWS ${rdy}/${IEWS_SPEC.charges} [J]`, px + 14, ry + 14, pw - 26, on ? '#55d8ff' : rdy > 0 ? '#8ab' : '#789', 'left', 11, 8.5);
+    ry += rowH;
+  } else if (P.ac.hasJammer) {
     const ready = P.jamReady ? P.jamReady.filter((r) => W.t >= r).length : JAM.charges;
     txtFit(ctx, P.jamT > 0 ? `⚡ ECM JAMMING ${P.jamT.toFixed(0)}s` : `⚡ ECM POD ${ready}/${JAM.charges} [J]`, px + 14, ry + 14, pw - 26, P.jamT > 0 ? '#8f8' : '#8ab', 'left', 11, 8.5);
     ry += rowH;
@@ -3762,6 +3859,18 @@ function drawMpMatchHud(ctx, W, P) {
       txt(ctx, W.isMultiplayer
         ? '⚠ HOJ 역추적 미사일 접근! [J] ESM 전환으로 즉시 락 해제!'
         : '⚠ HOJ 역추적 미사일 접근! [J] ESM 전환 + 회피 기동!', VW / 2, hy + 19, '#ff8890', 'center', 11.5);
+    } else if (P.alive && P.ac && P.ac.hasJammer && P.ac.iews && typeof getIewsReadyCount === 'function' && typeof IEWS_SPEC !== 'undefined') {
+      // EA-36 IEWS: 가동 중(ECM + ESM 50km) / 대기(충전 수 · J키 또는 0번 가동)
+      const on = typeof isIewsActive === 'function' && isIewsActive(P);
+      const rdy = getIewsReadyCount(W, P);
+      const jw = 430, jh = 24;
+      const jx = VW / 2 - jw / 2, jy = Math.max(82, VH * 0.145);
+      const col = on ? '#55d8ff' : rdy > 0 ? '#7dff8a' : '#8a9aa6';
+      const label = on
+        ? `📡 IEWS ACTIVE ${Math.ceil(P.ea36Sp.iews.t)}s · ECM+ESM ${(IEWS_SPEC.range / 1000).toFixed(0)}km (적 락온 저하 · 아군 레이더 +22%)`
+        : `📡 IEWS STBY ${rdy}/${IEWS_SPEC.charges} · [J] 또는 0번 IEWS 좌클릭 가동 (${IEWS_SPEC.duration}s)`;
+      drawChamferBox(ctx, jx, jy, jw, jh, 'rgba(8, 22, 24, 0.82)', col, 4, 1.2);
+      txt(ctx, label, VW / 2, jy + 16, col, 'center', 10.5);
     } else if (P.alive && P.ac && P.ac.hasJammer) {
       const ewM = P.ewMode || 'ESM';
       const jw = 430, jh = 24;

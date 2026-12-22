@@ -2425,3 +2425,379 @@ function stepXfa33Specials(W, P, dt) {
     }
   }
 }
+
+// ============================================================================
+// EA-36 Barricader 특수 장비 (0번 슬롯 순환): IEWS 통합 전자전 체계 / 4AAM 4표적 동시 교전 (AIM-120D)
+//  사양: IEWS_SPEC · EA36_AAM4_SPEC (data/battlepass.js, BATTLEPASS_S5_S8_IMPLEMENTATION §5.4 · §9.8)
+//  - IEWS 가동 중: findActiveJammerSource(sensors.js)가 플레이어를 반경 50km 'IEWS' 재머로, updatePlayerEwRadarEffects가 ESM 원천으로 본다
+//    P.ewMode = 'IEWS' · P.jamT = 남은 시간(멀티 ewJamming 미러 · HUD ECM 줄) · 종료 시 ESM / 0으로 복귀
+//  - 4AAM: 레이더 추적 표적 최대 4기(중복 없음)에 1발씩 0.22초 간격 · 탄은 ea36Sp.aam4(복부창 4발, 19초/발 순차 재충전) · 일반 P.st 재고 미소모
+// ============================================================================
+function getEa36SpState(P) {
+  if (!P || !P.ac || !P.ac.ea36Specials || typeof IEWS_SPEC === 'undefined' || typeof EA36_AAM4_SPEC === 'undefined') return null;
+  if (!P.ea36Sp) {
+    P.ea36Sp = {
+      iews: { t: 0, ready: Array(IEWS_SPEC.charges).fill(0), uses: 0 },
+      aam4: { ammo: EA36_AAM4_SPEC.mag, regenT: -1, queue: [], lastTargets: [] },
+    };
+  }
+  return P.ea36Sp;
+}
+
+function isIewsActive(P) {
+  return !!(P && P.alive && P.ea36Sp && P.ea36Sp.iews && P.ea36Sp.iews.t > 0);
+}
+
+// 사용 가능한 IEWS 충전 수 (재사용 대기가 끝난 회차)
+function getIewsReadyCount(W, P) {
+  const st = getEa36SpState(P);
+  if (!st) return 0;
+  const t = (W && W.t) || 0;
+  return st.iews.ready.filter((r) => t >= r).length;
+}
+
+// J키 / 0번 슬롯 IEWS 발사: 90초 가동 · 충전 1회 소모 · 해당 충전은 가동 종료 60초 후 다시 준비
+function startIews(W) {
+  const P = W && W.player;
+  const st = getEa36SpState(P);
+  if (!st || !P.alive) return false;
+  const S = IEWS_SPEC, I = st.iews;
+  if (I.t > 0) { msg(W, `IEWS 가동 중 (${I.t.toFixed(0)}s 남음 · 반경 ${(S.range / 1000).toFixed(0)}km ECM + ESM)`, 1.5); return false; }
+  const k = I.ready.findIndex((r) => W.t >= r);
+  if (k < 0) { msg(W, `IEWS 재충전 대기 중 (${(Math.min(...I.ready) - W.t).toFixed(1)}s)`, 1.5); return false; }
+  I.ready[k] = W.t + S.duration + S.cooldown;
+  I.t = S.duration;
+  I.uses++;
+  P.ewMode = 'IEWS';
+  P.jamT = I.t;
+  if (typeof beep === 'function') beep(760, 0.09, 0.035);
+  call(W, `IEWS ACTIVE — ECM + ESM ${S.duration}s / ${(S.range / 1000).toFixed(0)}km`, '#55d8ff');
+  msg(W, `IEWS 가동! ${S.duration}초 동안 반경 ${(S.range / 1000).toFixed(0)}km 적의 락온·레이더 미사일 유도 저하 + 아군 레이더 탐지거리 +22% · 아군 미사일 유도 강화 (남은 충전 ${getIewsReadyCount(W, P)}/${S.charges})`, 3.4);
+  return true;
+}
+
+function endIews(W, P) {
+  const st = P && P.ea36Sp;
+  if (!st) return;
+  st.iews.t = 0;
+  if (P.ewMode === 'IEWS') P.ewMode = 'ESM';
+  P.jamT = 0;
+  if (W && typeof call === 'function') call(W, 'IEWS OFF', '#9fb6c8');
+}
+
+// 4AAM 표적: 레이더 추적(나이 3초 이내) 적기 중 AIM-120D 사거리 안 · 스텔스/IEPWS 차단 제외 · 같은 표적 중복 없음
+//  우선순위: 선택 표적(R.tgt) → TWS 지정 순서 → 격추 직전 아닌 표적 → 가까운 순 (getTwsSalvoTargets와 같은 순서)
+function getAam4Targets(W, P, maxN) {
+  if (!P || !P.alive || !P.radar || !P.ac || P.ac.noRadar || P.radar.sensor === 'OFF' || P.radar.sensor === 'IRST') return [];
+  const S = EA36_AAM4_SPEC, R = P.radar;
+  const maxR = (typeof maxLaunchRange === 'function') ? maxLaunchRange(S.key, P.pos[1], P) : 95000;
+  const pinned = Array.isArray(P.twsPinnedIds) ? P.twsPinnedIds : [];
+  const seen = new Set();
+  const cands = [];
+  for (const id in R.tracks) {
+    const tr = R.tracks[id];
+    if (!tr || !tr.e || !tr.e.alive || !tr.e.pos || tr.age > 3.0) continue;
+    const e = tr.e;
+    if (seen.has(e) || e.side === 0 || e.friendly) continue;
+    if ((typeof isStealthBlocked === 'function' && isStealthBlocked(P, e, false)) || (typeof isIepwsRearBlocked === 'function' && isIepwsRearBlocked(P.pos, e))) continue;
+    const d = V.dist(P.pos, e.pos);
+    if (d > maxR) continue;
+    seen.add(e);
+    const pinIdx = pinned.indexOf(e.id);
+    cands.push({ e, d, primary: e.id === R.tgt ? 0 : 1, pinRank: pinIdx >= 0 ? pinIdx : 99, crippled: (typeof isAirTargetCrippled === 'function' && isAirTargetCrippled(e)) ? 1 : 0 });
+  }
+  cands.sort((a, b) => (a.primary - b.primary) || (a.pinRank - b.pinRank) || (a.crippled - b.crippled) || (a.d - b.d));
+  return cands.slice(0, Math.max(0, maxN | 0)).map((c) => c.e);
+}
+
+function launchAam4Round(W, P, tgt) {
+  const st = P && P.ea36Sp;
+  if (!st || !tgt || !tgt.alive) return null;
+  const A = st.aam4, S = EA36_AAM4_SPEC;
+  if (A.ammo <= 0) return null;
+  A.ammo--;
+  // 복부 대형창(IB-C) 사출: 일반 ARH 파일런 재고(consumePylonStore)를 쓰지 않는다
+  P._slot0LaunchStation = S.stationId;
+  let m = null;
+  try { m = launch(W, P, S.key, tgt); } finally { P._slot0LaunchStation = null; }
+  if (m) m.aam4 = true;
+  if (!(A.regenT > 0)) A.regenT = S.regenT;
+  return m;
+}
+
+// 0번 슬롯 4AAM 발사: 표적 n기(<= 남은 탄 · 4)에 1발씩 · 첫 발 즉시 + 나머지 0.22초 간격 대기열
+function fire4aam(W) {
+  const P = W && W.player;
+  const st = getEa36SpState(P);
+  if (!st || !P.alive || typeof WPN === 'undefined' || !WPN[EA36_AAM4_SPEC.key]) return false;
+  const S = EA36_AAM4_SPEC, A = st.aam4;
+  if (A.queue.length) return false;
+  if (A.ammo <= 0) { msg(W, `4AAM 재충전 중 (+1 ${Math.max(0, A.regenT).toFixed(1)}s)`, 1.4); return false; }
+  if (P.ac.noRadar || !P.radar || P.radar.sensor === 'OFF' || P.radar.sensor === 'IRST') { msg(W, '4AAM: 레이더 ON 필요 (I키)', 1.6); return false; }
+  const tgts = getAam4Targets(W, P, Math.min(S.maxTargets, A.ammo));
+  if (!tgts.length) { msg(W, 'NO TARGET', 1.5); return false; }
+  triggerStealthBayOpen(P, W);
+  launchAam4Round(W, P, tgts[0]);
+  for (let i = 1; i < tgts.length; i++) A.queue.push({ tgt: tgts[i], delay: S.salvoGap * i });
+  A.lastTargets = tgts.slice();
+  call(W, `FOX THREE ×${tgts.length} (4AAM)`, '#5cf');
+  msg(W, `4AAM 다표적 동시 교전: ${tgts.length}개 표적에 AIM-120D 1발씩 순차 발사${A.ammo - A.queue.length > 0 ? ` · ${A.ammo - A.queue.length}발 보존` : ''}`, 2.4);
+  return true;
+}
+
+function stepEa36Specials(W, P, dt) {
+  const st = getEa36SpState(P);
+  if (!st) return;
+  const I = st.iews, A = st.aam4, S = EA36_AAM4_SPEC;
+  if (!P.alive) { if (I.t > 0) endIews(W, P); A.queue = []; return; }
+  // IEWS 가동 시간
+  if (I.t > 0) {
+    I.t = Math.max(0, I.t - dt);
+    P.ewMode = 'IEWS';
+    P.jamT = I.t;
+    if (I.t <= 0) endIews(W, P);
+  }
+  // 4AAM 순차 발사 대기열 (표적이 그 사이 격추되면 그 탄은 보존)
+  if (A.queue.length) {
+    for (const q of A.queue) q.delay -= dt;
+    while (A.queue.length && A.queue[0].delay <= 0) {
+      const q = A.queue.shift();
+      if (q.tgt && q.tgt.alive) launchAam4Round(W, P, q.tgt);
+    }
+  }
+  // 다크파이어식 순차 재충전: 19초마다 1발
+  if (A.ammo < S.mag) {
+    if (!(A.regenT > 0)) A.regenT = S.regenT;
+    A.regenT -= dt;
+    if (A.regenT <= 0) {
+      A.ammo = Math.min(S.mag, A.ammo + 1);
+      A.regenT = A.ammo < S.mag ? S.regenT : -1;
+      call(W, `4AAM +1 (${A.ammo}/${S.mag})`, '#7dff8a');
+    }
+  } else {
+    A.regenT = -1;
+  }
+}
+
+// ============================================================================
+// XFA-33A Fenrir 특수 장비 (0번 슬롯): HPM 고출력 마이크로파 조사 — TLS(ADFX_TLS_SPEC)와 같은 차징 → 조사 → 재사용 흐름
+//  사양: HPM_SPEC (data/battlepass.js, §9.6) · 송신기 규칙은 광학 위장과 같다(getCamoTransmitterStatus, 40km)
+//  - 대상: 항공기만 (적 AI · 다른 플레이어 원격 기체). 윙맨(side 0) · 미사일 · 지상 · 보스 부위 제외
+//  - 부위별 열(unit.hpmHeat[부위], 0~1): 조사 중 초당 heatPerSec x partIgnitionMul[부위] · 비조사 시 초당 heatDecayPerSec 감쇠
+//    100% → igniteAircraftPart · 엔진 60% → unit.engThermalDmg[L|R] (추력 x0.85 · AB 봉인, AI는 flyAI가 읽음)
+//  - 원격 플레이어: 직접 피해만 hurt() → sendHitClaim으로 전달 (열·발화는 피격자 클라이언트 상태라 로컬에서 적용하지 않음)
+//  - 피격자 쪽 경고 없음 [확정]: 이 경로는 피격자 HUD에 call/msg를 보내지 않는다 (멀티 hit:confirmed 'HIT BY' 알림도 HPM 라벨은 생략)
+// ============================================================================
+function getHpmState(P) {
+  if (!P || !P.ac || !P.ac.xfa33Hpm || typeof HPM_SPEC === 'undefined') return null;
+  if (!P.hpm) P.hpm = { state: 'IDLE', timer: 0, cd: 0, aimDir: (P.f || [0, 0, 1]).slice(), lockTgt: null, tx: null, fired: 0 };
+  return P.hpm;
+}
+
+// 발진 패널: 조종석 뒤 등면 (기체 좌표 위 1.2m · 앞 6m)
+function getHpmEmitterPos(P) {
+  return V.add(P.pos, V.add(V.mul(P.u || [0, 1, 0], 1.2), V.mul(P.f || [0, 0, 1], 6.0)));
+}
+
+function isHpmLabel(label) {
+  return typeof HPM_SPEC !== 'undefined' && String(label || '').indexOf(HPM_SPEC.hitLabel) >= 0;
+}
+
+function isHpmAirTarget(e, W) {
+  if (!e || !e.alive || !e.pos) return false;
+  if (e.isSurface || e.friendly || e.side === 0) return false;
+  if (W && W.mpTeam && e.mpBotTeam && e.mpBotTeam === W.mpTeam) return false;   // 멀티: 아군 팀 AI 봇 제외
+  if (e.isAasPart || e.isSubPart || e.isXanxusPart || e.isChandelierPart || e.isStonehengePart) return false;
+  return e.kind === 'escort' || e.kind === 'bomber';
+}
+
+function hpmTargetPool(W) {
+  const out = [];
+  for (const e of (W.escorts || [])) if (isHpmAirTarget(e, W)) out.push(e);
+  for (const b of (W.bombers || [])) if (isHpmAirTarget(b, W)) out.push(b);
+  return out;
+}
+
+function findPlayerHpmTarget(W, P) {
+  if (!P || !P.alive) return null;
+  const S = HPM_SPEC, maxG = S.gimbalDeg * D2R;
+  const pod = getHpmEmitterPos(P);
+  const ok = (e) => {
+    if (!isHpmAirTarget(e, W)) return false;
+    const rel = V.sub(e.pos, pod), d = V.len(rel);
+    return d <= S.range && d >= 30 && V.angle(rel, P.f) <= maxG && hasLOS(pod, e.pos);
+  };
+  // 1) STT 락 표적 · 레이더 선택 표적 우선
+  const stt = (typeof sttLockedTarget === 'function') ? sttLockedTarget(P) : null;
+  if (stt && ok(stt)) return stt;
+  const R = P.radar;
+  if (R && R.tgt != null && R.tracks && R.tracks[R.tgt] && R.tracks[R.tgt].e && ok(R.tracks[R.tgt].e)) return R.tracks[R.tgt].e;
+  // 2) 짐벌(±45°) 안에서 조준 방향에 가장 가까운 항공기
+  const refDir = P.seekDir || P.f;
+  let best = null, bestScore = Infinity;
+  for (const e of hpmTargetPool(W)) {
+    if (!ok(e)) continue;
+    const rel = V.sub(e.pos, pod);
+    const score = V.angle(rel, refDir) * 20000 + V.len(rel) * 0.35;
+    if (score < bestScore) { best = e; bestScore = score; }
+  }
+  return best;
+}
+
+// 0번 슬롯 HPM 발사: 송신기 40km 이내에서만 차징 시작 (범위 밖이면 메시지만)
+function startPlayerHpm(W) {
+  const P = W && W.player;
+  const st = getHpmState(P);
+  if (!st || !P.alive) return false;
+  const S = HPM_SPEC;
+  if (st.cd > 0) { msg(W, `HPM 재충전 중 (${st.cd.toFixed(1)}s)`, 1.5); return false; }
+  if (st.state !== 'IDLE') { msg(W, 'HPM 작동 중입니다', 1.2); return false; }
+  const tx = (typeof getCamoTransmitterStatus === 'function') ? getCamoTransmitterStatus(W, P) : { ok: false, reason: '송신기 없음' };
+  st.tx = tx;
+  if (!tx.ok) { msg(W, `HPM 사용 불가 — ${tx.reason}`, 2.2); return false; }
+  const pod = getHpmEmitterPos(P);
+  const tgt = findPlayerHpmTarget(W, P);
+  st.state = 'CHARGE';
+  st.timer = S.chargeT;
+  st.lockTgt = tgt;
+  st.aimDir = tgt ? V.norm(V.sub(tgt.pos, pod)) : P.f.slice();
+  const nm = tgt ? (tgt.callsign || tgt.name || tgt.code || 'TGT') : '';
+  call(W, `HPM CHARGING ${tgt ? '[AUTO-TRACK: ' + nm + ']' : '[BORESIGHT]'}`, '#c9a2ff');
+  return true;
+}
+
+function applyHpmEngineDegrade(A, pk) {
+  const s = pk === 'engL' ? 'L' : 'R';
+  if (!A.engThermalDmg) A.engThermalDmg = { L: null, R: null };
+  if (A.engThermalDmg[s]) return false;
+  A.engThermalDmg[s] = { fireSec: 0, severity: 0.15, thrustMul: HPM_SPEC.engThrustMul, fuelMul: 1.0, vibAmp: 0, abLocked: !!HPM_SPEC.engAbLock, src: 'HPM' };
+  return true;
+}
+
+// 조사 1프레임: 직접 피해(0.4초 단위) + 부위별 열 누적 → 엔진 열손상 / 발화
+function applyHpmIrradiation(W, P, A, dt, pod, dir) {
+  const S = HPM_SPEC;
+  A._hpmDmgAcc = (A._hpmDmgAcc || 0) + S.dps * dt;
+  if (A._hpmDmgAcc >= S.dps * S.dmgTick - 1e-9) {
+    const amt = A._hpmDmgAcc;
+    A._hpmDmgAcc = 0;
+    hurt(W, A, amt, S.hitLabel, { by: 'player', type: 'hpm' }, pod, dir);
+  }
+  if (!A.alive || A.isRemotePlayer || typeof AIR_FIRE_SPEC === 'undefined') return;
+  const H = A.hpmHeat || (A.hpmHeat = {});
+  if (!W.hpmHeated) W.hpmHeated = [];
+  if (W.hpmHeated.indexOf(A) < 0) W.hpmHeated.push(A);
+  const mulT = AIR_FIRE_SPEC.partIgnitionMul || {};
+  const acA = A.ac || (typeof resolveAirAcSpec === 'function' ? resolveAirAcSpec(A) : null);
+  const singleEng = !!(acA && typeof isSingleEngineAc === 'function' && isSingleEngineAc(acA, A));
+  for (const pk of Object.keys(mulT)) {
+    if (singleEng && pk === 'engR') continue;
+    const mul = mulT[pk] || 0;
+    if (!(mul > 0)) continue;
+    H[pk] = Math.min(1, (H[pk] || 0) + S.heatPerSec * mul * dt);
+    if ((pk === 'engL' || pk === 'engR') && H[pk] >= S.engDegradeAt) applyHpmEngineDegrade(A, pk);
+    if (H[pk] >= S.igniteAt - 1e-9 && typeof igniteAircraftPart === 'function') igniteAircraftPart(W, A, pk, P, false);
+    if (!A.alive) return;
+  }
+}
+
+// 비조사 표적의 열 감쇠 (초당 10%) · 열이 모두 식으면 목록에서 제거
+function stepHpmHeatDecay(W, irr, dt) {
+  const L = W && W.hpmHeated;
+  if (!L || !L.length) return;
+  const dec = HPM_SPEC.heatDecayPerSec * dt;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const A = L[i];
+    if (!A || !A.alive || !A.hpmHeat) { L.splice(i, 1); continue; }
+    if (irr && irr.has(A)) continue;
+    let any = false;
+    for (const pk in A.hpmHeat) {
+      A.hpmHeat[pk] = Math.max(0, A.hpmHeat[pk] - dec);
+      if (A.hpmHeat[pk] > 0) any = true;
+    }
+    if (!any) { L.splice(i, 1); A._hpmDmgAcc = 0; }
+  }
+}
+
+function getHpmTargetHeatMax(A) {
+  if (!A || !A.hpmHeat) return 0;
+  let m = 0;
+  for (const pk in A.hpmHeat) m = Math.max(m, A.hpmHeat[pk] || 0);
+  return m;
+}
+
+function stepPlayerHpm(W, P, dt) {
+  const st = getHpmState(P);
+  if (!st) return;
+  const S = HPM_SPEC;
+  if (st.cd > 0) st.cd = Math.max(0, st.cd - dt);
+  const irr = new Set();
+  if (!P.alive) { st.state = 'IDLE'; st.timer = 0; stepHpmHeatDecay(W, irr, dt); return; }
+  const pod = getHpmEmitterPos(P);
+  const maxG = S.gimbalDeg * D2R;
+  const lt = st.lockTgt;
+  if (lt && (!isHpmAirTarget(lt, W) || V.dist(lt.pos, pod) > S.range || V.angle(V.sub(lt.pos, pod), P.f) > maxG || !hasLOS(pod, lt.pos))) st.lockTgt = null;
+  const selected = P.wsel === 0 && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(P, 0, 'HPM');
+  if (!st.lockTgt && (selected || st.state !== 'IDLE')) st.lockTgt = findPlayerHpmTarget(W, P);
+  const tgt = st.lockTgt;
+  // 기수 조준 보정 (±30°, TLS와 같은 방식): 0번 HPM 선택(재사용 가능) 또는 차징·조사 중
+  if (!P.onGround && tgt && ((selected && st.cd <= 0) || st.state !== 'IDLE')) {
+    const toT = V.norm(V.sub(tgt.pos, pod));
+    const err = V.angle(P.f, toT);
+    if (err > 1e-4 && err <= S.assistConeDeg * D2R) {
+      const rate = (st.state !== 'IDLE' ? S.assistRate * 1.45 : S.assistRate) * dt;
+      const axis = V.norm(V.cross(P.f, toT));
+      if (V.len(axis) > 1e-5) {
+        const a = Math.min(err, rate);
+        P.f = V.norm(rotV(P.f, axis, a));
+        P.r = V.norm(rotV(P.r, axis, a));
+        P.u = V.cross(P.f, P.r);
+        const spd = V.len(P.vel);
+        if (spd > 20) P.vel = V.mul(V.norm(V.add(V.mul(V.norm(P.vel), 1 - Math.min(1, dt * 8)), V.mul(P.f, Math.min(1, dt * 8)))), spd);
+      }
+    }
+  }
+  // 송신기 상실: 차징 중이면 취소, 조사 중이면 종료 + 재사용 대기
+  if (st.state !== 'IDLE') {
+    const tx = (typeof getCamoTransmitterStatus === 'function') ? getCamoTransmitterStatus(W, P) : { ok: false, reason: '송신기 없음' };
+    st.tx = tx;
+    if (!tx.ok) {
+      const wasFire = st.state === 'FIRE';
+      st.state = 'IDLE'; st.timer = 0;
+      if (wasFire) st.cd = S.cooldown;
+      call(W, 'HPM LOST — NO TRANSMITTER', '#ff9a3c');
+      msg(W, `HPM 중단 — ${tx.reason}`, 2.2);
+    }
+  }
+  if (st.state === 'CHARGE') {
+    st.timer -= dt;
+    st.aimDir = (tgt && tgt.alive) ? V.norm(V.sub(tgt.pos, pod)) : P.f.slice();
+    if (st.timer <= 0) {
+      st.state = 'FIRE';
+      st.timer = S.fireT;
+      st.fired++;
+      call(W, tgt ? 'HPM IRRADIATING — AUTO-TRACK' : 'HPM IRRADIATING', '#c9a2ff');
+      if (W.stats && W.stats.shotsFired) W.stats.shotsFired.aam++;
+    }
+  } else if (st.state === 'FIRE') {
+    st.timer -= dt;
+    st.aimDir = (tgt && tgt.alive) ? V.norm(V.sub(tgt.pos, pod)) : P.f.slice();
+    // 조사 = 무장 사용: 광학 위장은 조사 중 내내 해제되고 끝난 뒤 3초 후 재가동
+    if (typeof noteCamoFired === 'function') noteCamoFired(W, P);
+    for (const A of hpmTargetPool(W)) {
+      const toA = V.sub(A.pos, pod);
+      const projL = V.dot(toA, st.aimDir);
+      if (projL < 0 || projL > S.range) continue;
+      const perp = V.dist(A.pos, V.madd(pod, st.aimDir, projL));
+      if (perp > S.beamR + (A.radius || 6)) continue;
+      irr.add(A);
+      applyHpmIrradiation(W, P, A, dt, pod, st.aimDir);
+    }
+    if (st.timer <= 0) {
+      st.state = 'IDLE';
+      st.timer = 0;
+      st.cd = S.cooldown;
+    }
+  }
+  stepHpmHeatDecay(W, irr, dt);
+}

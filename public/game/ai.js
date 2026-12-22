@@ -411,6 +411,13 @@ function flyAI(e, dd, spd, nmax, dt) {
       dd = V.norm(V.add(dd, V.add(V.mul(e.r || [1, 0, 0], Math.sin(e.t * 4.3 + e.id) * fWob), V.mul(e.u || [0, 1, 0], Math.cos(e.t * 3.1 + e.id) * fWob))));
     }
   }
+  // 엔진 열손상(XFA-33A HPM 등 engThermalDmg {L,R}): 플레이어 thrustAt과 같은 의미로 추력 배율을 목표 속도에 반영 (쌍발은 좌우 평균)
+  const etd = e.engThermalDmg || null;
+  const thermalAbLock = !!(etd && ((etd.L && etd.L.abLocked) || (etd.R && etd.R.abLocked)));
+  if (etd && (etd.L || etd.R)) {
+    const tmL = etd.L ? (etd.L.thrustMul || 1) : 1, tmR = etd.R ? (etd.R.thrustMul || 1) : 1;
+    spd *= e.singleEngine ? tmL : 0.5 * (tmL + tmR);
+  }
   const isCrippledSpin = !!e.crippledSpin;
   const isFcsStall = !!e.fcsStall;
   const isFlameout = !!e.flameout;
@@ -733,7 +740,7 @@ function flyAI(e, dd, spd, nmax, dt) {
     e.ab = false;
     e.heat = clamp(e.sig.heatMul, 0.45, 2.5);
   } else {
-    e.ab = !e.isCasWingman && (nv > 280 || anyPsm || e.sigSupercruise || !!e.abForce);
+    e.ab = !e.isCasWingman && !thermalAbLock && (nv > 280 || anyPsm || e.sigSupercruise || !!e.abForce);
     e.heat = e.sigSupercruise ? 2.5 : (e.ab ? 2.2 : 1);
   }
 }

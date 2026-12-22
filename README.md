@@ -26,3 +26,4 @@ View your app in AI Studio: https://ai.studio/apps/f9caa9dd-de1e-4f16-897d-b6f39
 | 키 | 기능 |
 |---|---|
 | `Home` / `Numpad9` | 광학 위장 켜기·끄기 (XFA-33 계열). 송신기 40km 이내에서만 동작, 활성 중 최고 마하 1.5, 무장 발사 시 3초 · 피탄 시 15초 해제(해제 중 받는 피해 +50%) |
+| `J` (EA-36) | EA-36 Barricader는 범용 ESM/BARRAGE/SPOT 순환 대신 IEWS(ECM+ESM 90초 · 반경 50km · 3회 · 회당 재사용 60초)를 가동한다. 0번 슬롯 IEWS 좌클릭과 같은 동작 |

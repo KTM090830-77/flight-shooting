@@ -655,7 +655,8 @@ function drawSelect(ctx, sel) {
   if (ac.swing) tags.push(['SWING-WING 가변익', '#5cf']);
   if (ac.hasTgp) tags.push([ac.tgpName ? `${ac.tgpName} 타게팅포드` : 'LANTIRN 타게팅포드', '#7dff8a']);
   if (ac.alq131) tags.push(['AN/ALQ-131 상시재머', '#8f8']);
-  if (ac.hasJammer) tags.push(['ECM 광역재머', '#8f8']);
+  if (ac.hasJammer) tags.push([ac.iews ? 'IEWS 통합 전자전 (ECM+ESM)' : 'ECM 광역재머', '#8f8']);
+  if (ac.xfa33Hpm) tags.push(['HPM 고출력 마이크로파', '#c9a2ff']);
   if (ac.noRadar) tags.push(['NO RADAR · 육안', '#f86']);
   if (typeof hasAircraftRwr === 'function' && !hasAircraftRwr(ac)) {
     tags.push(['NO RWR · 경보기 미탑재', '#f86']);
@@ -1895,6 +1896,12 @@ function getLoadoutWeaponsForInspect(ac, L) {
     items.push({ key: 'HPAA', label: 'HPAA 고출력 공대공 미사일 x2 (2발 일제)', slot: 'SLOT 0 [HPAA]' });
     items.push({ key: 'SOD', label: 'SOD 스탠드오프 디스펜서 · 자탄 x10', slot: 'SLOT 0 [SOD]' });
   }
+  if (ac.ea36Specials) {
+    items.push({ key: 'IEWS', label: 'IEWS 통합 전자전 체계 x3 (90초 · 50km)', slot: 'SLOT 0 [IEWS] / J' });
+    items.push({ key: '4AAM', label: '4AAM AIM-120D x4 (4표적 · 19초/발)', slot: 'SLOT 0 [4AAM]' });
+  }
+  if (ac.xfa33Hpm) items.push({ key: 'HPM', label: 'HPM 고출력 마이크로파 (22km · 재사용 22초)', slot: 'SLOT 0 [HPM]' });
+  if (ac.xfa33Lswm) items.push({ key: 'LSWM', label: 'LSWM 장거리 충격미사일 x2', slot: 'SLOT 0 [LSWM]' });
   if (L.mpbm > 0) items.push({ key: 'MPBM (Hypersthene)', label: `MPBM x${L.mpbm}`, slot: 'SLOT 6 [MPBM]' });
   if (L.hasIepws) items.push({ key: 'IEPWS (ECM+DIRCM)', label: 'IEPWS', slot: 'MODULE [X키]' });
   if (L.admm > 0) items.push({ key: 'ADMM', label: `ADMM x${L.admm}`, slot: 'SLOT 6 [ADMM]' });
@@ -1950,7 +1957,7 @@ function getLoadoutWeaponsForInspect(ac, L) {
   if (ac.hasAoaLimiter) {
     items.push({ key: 'AOA 리미터', label: 'AOA 리미터', slot: 'MODULE [X키]' });
   }
-  if (ac.hasJammer) {
+  if (ac.hasJammer && !ac.iews) {
     items.push({ key: 'ALQ-99', label: `AN/ALQ-99 x${JAM.charges}`, slot: 'SLOT J [ECM]' });
   }
   return items;

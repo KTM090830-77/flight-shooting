@@ -195,6 +195,19 @@ function getPylonOptMeta(ac, optId, qty) {
     const lb = (typeof LSWM_SPEC !== 'undefined' ? LSWM_SPEC.lb * LSWM_SPEC.stock : 2700);
     return { id: 'lswm_sp', qty: 1, name: 'LSWM 장거리 충격미사일 2발 · 특수 격납부 고정', shortName: 'LSWM x2', cat: 'lswm_sp', slot: '0', unitLb: lb, totalLb: lb, cdA: 0, rcsPen: 0 };
   }
+  if (optId === 'ea36_iews') {
+    // EA-36 Barricader: IEWS 통합 전자전 체계 (등면 확대 처리 장치 + 안테나 2 + 날개 끝 상시 ECM 포드) — 기체 고정, 0번 슬롯 순환
+    return { id: 'ea36_iews', qty: 1, name: 'IEWS 통합 전자전 체계 · 등면 처리기 + 날개 끝 ECM 포드 고정', shortName: 'IEWS', cat: 'ea36_iews', slot: '0', unitLb: 900, totalLb: 900, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'ea36_4aam') {
+    // EA-36 Barricader 복부 대형창: 4AAM 전용 AIM-120D 4발 — 기체 고정, 0번 슬롯 순환 (일반 ARH 재고와 별도)
+    const lb1 = (typeof WPN !== 'undefined' && WPN.aim120d && WPN.aim120d.lb) || 356;
+    return { id: 'ea36_4aam', qty: 1, name: '4AAM · AIM-120D 4발 (복부 대형창 전용)', shortName: '4AAM x4', cat: 'ea36_4aam', slot: '0', unitLb: lb1 * 4, totalLb: lb1 * 4, cdA: 0, rcsPen: 0 };
+  }
+  if (optId === 'hpm_sp') {
+    // XFA-33A Fenrir: HPM 고출력 마이크로파 발진기 (등면 평판 발진 패널) — 기체 고정, 0번 슬롯
+    return { id: 'hpm_sp', qty: 1, name: 'HPM 고출력 마이크로파 발진기 · 특수 장비 고정', shortName: 'HPM', cat: 'hpm_sp', slot: '0', unitLb: 1800, totalLb: 1800, cdA: 0, rcsPen: 0 };
+  }
   if (optId === 'tls_raven') {
     return { id: 'tls_raven', qty: 1, name: 'ZOI-TLS 전술 레이저 포드', shortName: 'ZOI-TLS', cat: 'tls_raven', slot: '0', unitLb: 680, totalLb: 680, cdA: 0, rcsPen: 0 };
   }
@@ -2981,6 +2994,34 @@ function getPylonSchema(ac, mission) {
       );
       break;
     }
+    case 'ea36': {
+      // EA-36 Barricader (배틀패스 S7 T30 · FA-36 전자전 파생형): 탑재량 감소로 "격납고 제한" 반영 (§9.13)
+      //  측면창 좌·우 AIM-9 각 1발 + 복부 대형창 4AAM(AIM-120D 4발) 전용 고정 + 특수 SP: IEWS 고정 · HPAA/SOD/XSDB 없음
+      const sideBay = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
+      S.push(
+        _mkStation('SP-EA36', '특수 장비 · IEWS 통합 전자전 고정', 'special', 0.00, 0.00, 0.30, [_mkOpt('ea36_iews', 1)], { locked: true, noEmpty: true, lockReason: 'IEWS 항상 장착 (0번 순환 · J키)' }),
+        _mkStation('IB-SL', '측면 좌측창 · 열추적 1발', 'internal', -0.22, -0.44, 0.50, sideBay),
+        _mkStation('IB-C', '복부 대형창 · 4AAM 전용', 'internal', 0.00, 0.00, 0.52, [_mkOpt('ea36_4aam', 1)], { locked: true, noEmpty: true, lockReason: '4AAM(AIM-120D 4발) 전용 무장창 (0번 순환)' }),
+        _mkStation('IB-SR', '측면 우측창 · 열추적 1발', 'internal', 0.22, 0.44, 0.50, sideBay),
+      );
+      break;
+    }
+    case 'xfa33a': {
+      // XFA-33A Fenrir (배틀패스 S8 T30 · XFA-33 공중우세형): 대형 내부창 2개(창당 AIM-120 4 / AIM-174 2 / GBU-31 2 축소 폭장) + 측면 AAM 베이 좌·우 + 특수 HPM 고정 (§9.13)
+      const bay = [_mkOpt('aim120', 4), _mkOpt('aim120', 2), _mkOpt('aim174', 2), _mkOpt('gbu31', 2)];
+      const sideArh = [_mkOpt('aim120', 2), _mkOpt('aim120', 1)];
+      const sideIr = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
+      S.push(
+        _mkStation('SP-XFA33A', '특수 장비 · HPM 고출력 마이크로파 고정', 'special', 0.00, 0.00, 0.30, [_mkOpt('hpm_sp', 1)], { locked: true, noEmpty: true, lockReason: 'HPM 항상 장착 (0번 슬롯)' }),
+        _mkStation('AB-L1', '좌 측면 AAM 베이 (중거리)', 'internal', -0.30, -0.48, 0.50, sideArh),
+        _mkStation('AB-L2', '좌 측면 AAM 베이 (단거리)', 'internal', -0.36, -0.56, 0.48, sideIr),
+        _mkStation('IB-1', '전방 대형 내부창 (AAM 중심)', 'internal', -0.08, -0.16, 0.50, bay),
+        _mkStation('IB-2', '후방 대형 내부창 (AAM 중심)', 'internal', 0.08, 0.16, 0.50, bay),
+        _mkStation('AB-R2', '우 측면 AAM 베이 (단거리)', 'internal', 0.36, 0.56, 0.48, sideIr),
+        _mkStation('AB-R1', '우 측면 AAM 베이 (중거리)', 'internal', 0.30, 0.48, 0.50, sideArh),
+      );
+      break;
+    }
     // ===== 1~2세대 클래식 제트기 14종 기체별 고유 파일런 (AIM-9B / R-3S / 무유도 로켓·폭탄 고증 분리) =====
     case 'f86f':
     case 'f86f_rok': {
@@ -3718,7 +3759,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a' || ac.key === 'xf10f' || ac.key === 'yf12a' || ac.key === 'xfv12a' || ac.key === 'xb70a' || ac.key === 'fa36' || ac.key === 'xfa33b') return schema;
+  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a' || ac.key === 'xf10f' || ac.key === 'yf12a' || ac.key === 'xfv12a' || ac.key === 'xb70a' || ac.key === 'fa36' || ac.key === 'xfa33b' || ac.key === 'ea36' || ac.key === 'xfa33a') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {
@@ -4341,6 +4382,11 @@ function compilePylonLoadout(ac, selections, mission) {
         break;   // 기체 고정 무장 (AIRCRAFT.fa36.fa36Specials: HPAA / SOD)
       case 'lswm_sp':
         break;   // 기체 고정 무장 (AIRCRAFT.xfa33b.xfa33Lswm: LSWM 2발)
+      case 'ea36_iews':
+      case 'ea36_4aam':
+        break;   // 기체 고정 장비 (AIRCRAFT.ea36.ea36Specials: IEWS / 4AAM — 탄은 P.ea36Sp.aam4)
+      case 'hpm_sp':
+        break;   // 기체 고정 장비 (AIRCRAFT.xfa33a.xfa33Hpm: HPM)
       case 'uav45':
         L.uav45 += opt.qty;
         break;
@@ -4645,6 +4691,7 @@ const WAVE_DRAG_FAMILY = {
   f35a: 'f35c', f35a_eur: 'f35c', f35a_jp: 'f35c', f35a_rok: 'f35c', f35b_eur: 'f35b', f35b_jp: 'f35b',
   su24mp: 'su24',
   mig21: 'f16', // 얇은 델타익 MiG-21bis: 파생 폴백(F-35C급 0.056/0.024)이 과해 최고속도가 M1.74에 그침 → F-16 군(0.044/0.018)으로 공개 M2.05 근접
+  ea36: 'fa36', xfa33a: 'xfa33b', // 배틀패스 파생형: 원형과 같은 비행 제원 (§2.2) → 같은 조파항력 군
   xfv12a: 'f16', // 얇은 탠덤 날개 XFV-12A: 폴백(0.056)에서는 11km M1.74 → F-16 군 + cd0 0.0185로 하드 리미터 없이 M2.0 (거버너 2.05는 그 위)
 };
 function getWaveDragProfile(acOrKey) {

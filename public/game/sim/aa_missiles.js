@@ -295,9 +295,9 @@ function launch(W, owner, type, tgt) {
   const w = WPN[type], side = (owner.side9 = -(owner.side9 || 1));
   const aamCat = (w && w.seek === 'IR' && type !== 'r27et') ? 'ir' : (type === 'aim7' || type === 'aim7p' || type === 'r37' || type === 'meteor' || type === 'r27er' || type === 'aim174' || type === 'r3r' || type === 'r530' || type === 'super530d') ? 'bvr' : 'arh';
   let rel = null;
-  if (owner.kind === 'player' && w && w.slot0Special) {
-    // 0번 특수 격납부 고정 무장(FA-36 HPAA): 일반 IR 파일런 재고를 소모하지 않고 복부 특수 격납부에서 사출
-    rel = { arm: side * 0.05, zone: 'internal', unitLb: w.lb || 0, stationId: 'SP-FA36' };
+  if (owner.kind === 'player' && w && (w.slot0Special || owner._slot0LaunchStation)) {
+    // 0번 특수 격납부 고정 무장(FA-36 HPAA · EA-36 4AAM): 일반 파일런 재고를 소모하지 않고 특수 격납부/전용 무장창에서 사출
+    rel = { arm: side * 0.05, zone: 'internal', unitLb: w.lb || 0, stationId: owner._slot0LaunchStation || 'SP-FA36' };
   } else if (owner.kind === 'player') {
     rel = consumePylonStore(owner, aamCat, type, side);
   }
@@ -435,6 +435,9 @@ function fire(W) {
       if (actId === 'HPAA' && typeof fireHpaa === 'function') return fireHpaa(W);
       if (actId === 'SOD' && typeof startSodRun === 'function') return startSodRun(W);
       if (actId === 'LSWM' && typeof fireLswm === 'function') return fireLswm(W);
+      if (actId === 'IEWS' && typeof startIews === 'function') return startIews(W);
+      if (actId === '4AAM' && typeof fire4aam === 'function') return fire4aam(W);
+      if (actId === 'HPM' && typeof startPlayerHpm === 'function') { triggerStealthBayOpen(P, W); return startPlayerHpm(W); }
       if (P.hasKh31p) { triggerStealthBayOpen(P, W); return fireKh31p(W); }
       return;
     }

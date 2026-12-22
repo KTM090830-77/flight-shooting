@@ -1887,6 +1887,42 @@ function drawWorld(ctx, W) {
       }
     });
   }
+  // XFA-33A HPM: 차징 조준선(점선) / 조사 빔(반투명 보라 다층) — 플레이어 본인 화면 전용 (피격자 경고 없음)
+  {
+    const u = W.player;
+    if (u && u.alive && u.hpm && u.hpm.state !== 'IDLE' && typeof getHpmEmitterPos === 'function' && typeof HPM_SPEC !== 'undefined') {
+      const pod = getHpmEmitterPos(u);
+      const p1 = V.madd(pod, u.hpm.aimDir, HPM_SPEC.range);
+      const charging = u.hpm.state === 'CHARGE';
+      add(pod, () => {
+        const seg = clipBeam2D(pod, p1);
+        if (!seg) return;
+        const s0 = seg[0], s1 = seg[1];
+        ctx.save();
+        if (charging) {
+          ctx.strokeStyle = 'rgba(200, 150, 255, 0.50)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([10, 9]);
+          ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          const flick = 0.75 + 0.25 * Math.sin((W.t || 0) * 23);
+          ctx.strokeStyle = `rgba(150, 80, 255, ${0.20 * flick})`;
+          ctx.lineWidth = 22;
+          ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+          ctx.strokeStyle = `rgba(190, 130, 255, ${0.45 * flick})`;
+          ctx.lineWidth = 8;
+          ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+          ctx.strokeStyle = 'rgba(240, 225, 255, 0.70)';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([16, 10]);
+          ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      });
+    }
+  }
   // ADF-01 Helios: 연속 레이저 기총 / HELIOS CORE FAN·AEGIS 빔 렌더링
   for (const u of [W.player]) {
     if (!u || !u.alive || !u.hl || !u.hl.beams || !u.hl.beams.length) continue;

@@ -2126,7 +2126,9 @@
             W.flash = 0.35;
             W.player.hp = Math.max(0, msg.hpLeft);
           }
-          if (typeof call === 'function' && !msg.ravenDetached) {
+          // XFA-33A HPM: 피격자 쪽 경고 없음 [확정] — 낮은 피해가 계속 들어오는 것만으로 추정해야 하므로 'HIT BY' 알림을 띄우지 않는다
+          const silentHpm = typeof isHpmLabel === 'function' && isHpmLabel(msg.weapon);
+          if (typeof call === 'function' && !msg.ravenDetached && !silentHpm) {
             const srcTag = msg.shooterIsAi && msg.shooterCallsign ? `${msg.shooterCallsign} ` : '';
             call(W, `HIT BY ${srcTag}${msg.weapon || 'HOSTILE'} (-${msg.dmg})`, '#ff4444');
           }

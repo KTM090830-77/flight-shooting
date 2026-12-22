@@ -168,10 +168,10 @@ const AIRCRAFT_GEN_MAP = {
   kf16u: 4.5, kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j16: 4.5, j16d: 4.5, j15dt: 4.5, jh7a2: 4.5, j15t: 4.5,
   // 5.0G (5 PT)
   f22: 5.0, f35a: 5.0, f35b: 5.0, f35c: 5.0, f35a_eur: 5.0, f35b_eur: 5.0, f35a_jp: 5.0, f35b_jp: 5.0, f35a_rok: 5.0, f35c_nuke: 5.0,
-  b2a: 5.0, su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0, yf23a: 5.0, xfa33b: 5.0,
+  b2a: 5.0, su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0, yf23a: 5.0, xfa33b: 5.0, xfa33a: 5.0,
   // 6.0G (6 PT — Next-Gen & Superplanes)
   f47: 6.0, faxx: 6.0, gcap: 6.0, fcas: 6.0, kfxx: 6.0, f3_jp: 6.0, j50: 6.0, j36: 6.0, pakdp: 6.0, pakda: 6.0,
-  x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, adf01: 6.0, x02s: 5.0, xfa27: 6.0, xfa27rail: 6.0, adf01helios: 6.0, fa36: 6.0,
+  x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, adf01: 6.0, x02s: 5.0, xfa27: 6.0, xfa27rail: 6.0, adf01helios: 6.0, fa36: 6.0, ea36: 6.0,
   // 7.0G (7 PT)
   adf11f: 7.0,
   sr71a: 2.0, mig25rb: 2.0, tornado_gr4a: 2.0, j8fr: 2.0,
@@ -206,7 +206,7 @@ const AIRCRAFT_ROLE_MAP = {
   a7d: 'ATTACK', a4m: 'ATTACK', su17m4: 'ATTACK', yak38m: 'ATTACK',
   jaguar: 'ATTACK', super_etendard: 'ATTACK', q5e: 'ATTACK', f1_jp: 'ATTACK',
   // BOMBER (전략폭격기)
-  b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER', xb70a: 'BOMBER', xfa33b: 'BOMBER',
+  b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER', xb70a: 'BOMBER', xfa33b: 'BOMBER', xfa33a: 'BOMBER',
   // RECON (정찰기)
   sr71a: 'RECON', mig25rb: 'RECON', tornado_gr4a: 'RECON', j8fr: 'RECON',
   // ATTACK_HELI (공격헬기)
@@ -214,7 +214,7 @@ const AIRCRAFT_ROLE_MAP = {
   // TRANSPORT_HELI (수송헬기)
   uh60m: 'TRANSPORT_HELI', mi8amtsh: 'TRANSPORT_HELI', z20: 'TRANSPORT_HELI',
   // SPECIAL (가상 슈퍼플레인 전용)
-  x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', adf01: 'SPECIAL', x02s: 'SPECIAL', xfa27: 'SPECIAL', xfa27rail: 'SPECIAL', adf01helios: 'SPECIAL', fa36: 'SPECIAL', adf11f: 'SPECIAL',
+  x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', adf01: 'SPECIAL', x02s: 'SPECIAL', xfa27: 'SPECIAL', xfa27rail: 'SPECIAL', adf01helios: 'SPECIAL', fa36: 'SPECIAL', ea36: 'SPECIAL', adf11f: 'SPECIAL',
 };
 
 function resolveAircraftRole(acKey) {
@@ -225,7 +225,8 @@ function resolveAircraftRole(acKey) {
   return 'MULTIROLE';
 }
 
-const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr', 'tornado_gr4a']);
+const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ecr', 'tornado_gr4a', 'ea36']);
+const IEWS_AIRCRAFT = new Set(['ea36']);   // EA-36 Barricader IEWS (클라이언트 ac.iews)
 const RECON_AIRCRAFT = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
 const INTERCEPTOR_AIRCRAFT = new Set(['mig31', 'mig31k', 'f14d', 'f15jsi', 'pakdp', 'yf12a']);
 const HELI_AIRCRAFT = new Set(['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20']);
@@ -5092,7 +5093,9 @@ function createMultiplayerEngine(engineOpts = {}) {
             peer.asmGates = 0;
           }
           peer.ewJamming = !!msg.ewJamming;
-          peer.ewMode = (msg.ewMode === 'SPOT' || msg.ewMode === 'BARRAGE') ? msg.ewMode : 'ESM';
+          // EA-36 IEWS(ECM+ESM 통합, 반경 50km)는 IEWS 탑재 기체만 미러 (다른 클라이언트의 EW_MODES.IEWS 해석용)
+          peer.ewMode = (msg.ewMode === 'SPOT' || msg.ewMode === 'BARRAGE') ? msg.ewMode
+            : (msg.ewMode === 'IEWS' && IEWS_AIRCRAFT.has(String(peer.aircraft || '').toLowerCase())) ? 'IEWS' : 'ESM';
           if (typeof msg.chaffSeq === 'number') peer.chaffSeq = clamp(Math.floor(msg.chaffSeq), 0, 1e9);
           if (msg.dfmCounter && typeof msg.dfmCounter === 'object' && !isHeliOrSurfSender) {
             peer.dfmCounter = {

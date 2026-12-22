@@ -157,6 +157,18 @@ function getSlotWeaponEntries(P, slot) {
       const ls = getLswmState(P);
       if (ls) list.push({ id: 'LSWM', name: 'LSWM', ammo: ls.ammo, regen: true });
     }
+    if (P.ac && P.ac.ea36Specials && typeof getEa36SpState === 'function') {
+      // EA-36 Barricader: IEWS(통합 전자전 체계, 3회) / 4AAM(AIM-120D 4발 · 19초/발 재충전) — 0번 재입력으로 순환
+      const es = getEa36SpState(P);
+      if (es) {
+        list.push({ id: 'IEWS', name: 'IEWS', ammo: es.iews.ready.length, regen: true });
+        list.push({ id: '4AAM', name: '4AAM', ammo: es.aam4.ammo, regen: true });
+      }
+    }
+    if (P.ac && P.ac.xfa33Hpm && typeof getHpmState === 'function') {
+      // XFA-33A Fenrir: HPM 고출력 마이크로파 (조사형 · 탄 소모 없음 · 재사용 22초)
+      if (getHpmState(P)) list.push({ id: 'HPM', name: 'HPM', ammo: 1, infinite: true });
+    }
   }
   return list;
 }
@@ -334,6 +346,10 @@ function selectWeapon(W, n) {
           msg(W, 'HPAA 일제 사격 · SOD 투하 진행 중에는 무장을 전환할 수 없습니다', 1.4);
           return;
         }
+        if (n === 0 && P.ea36Sp && P.ea36Sp.aam4 && P.ea36Sp.aam4.queue.length) {
+          msg(W, '4AAM 순차 발사 중에는 무장을 전환할 수 없습니다', 1.4);
+          return;
+        }
         const idx = entries.findIndex((it) => it.id === curId);
         const next = entries[(idx + 1) % entries.length];
         setActiveSlotWeapon(P, n, next.id);
@@ -471,6 +487,8 @@ function stepWorld(W, inp) {
       if (P.ac && P.ac.heliosCore && typeof stepHeliosCore === 'function') stepHeliosCore(W, P, dt, inp);
       if (P.ac && P.ac.fa36Specials && typeof stepFa36Specials === 'function') stepFa36Specials(W, P, dt);
       if (P.ac && P.ac.xfa33Lswm && typeof stepXfa33Specials === 'function') stepXfa33Specials(W, P, dt);
+      if (P.ac && P.ac.ea36Specials && typeof stepEa36Specials === 'function') stepEa36Specials(W, P, dt);
+      if (P.ac && P.ac.xfa33Hpm && typeof stepPlayerHpm === 'function') stepPlayerHpm(W, P, dt);
       if (P.ac && (P.ac.bellyEml || P.ac.stdEml) && typeof stepRailExtras === 'function') stepRailExtras(W, P, dt);
       if (typeof stepAircraftFires === 'function') stepAircraftFires(W, P, dt, true);
     } else {

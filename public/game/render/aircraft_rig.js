@@ -609,6 +609,22 @@
         const iTE = mix(up[3], up[2]);
         parts.push([[iLE, up[1], up[2], iTE], 0.96, 'accent']);
       }
+      // 날개 끝 상시 포드 (EA-36 ECM 포드): 외익 끝(d = dTip)에 시위 방향 다이아몬드 단면 · 접힘각과 함께 회전
+      if (tf.tipPod) {
+        const tp = tf.tipPod, r = tp.r || 0.16;
+        // 회전 좌표: d = 외익 바깥 방향(c, -s), n = 외익 법선(s, c)
+        const q = (dd, nn, z) => sx([px + dd * c + nn * s, py - dd * s + nn * c, z]);
+        const zF = tp.zF, zR = tp.zR, zN = tp.zF + (tp.noseLen || 0.6);
+        const ring = (z) => [q(dTip, r, z), q(dTip + r, 0, z), q(dTip, -r, z), q(dTip - r, 0, z)];
+        const a = ring(zF), b = ring(zR), tip = q(dTip, 0, zN), tail = q(dTip, 0, zR - 0.25);
+        const shade = [0.86, 0.70, 0.52, 0.66];
+        for (let i = 0; i < 4; i++) {
+          const j = (i + 1) % 4;
+          parts.push([[a[i], a[j], b[j], b[i]], shade[i], 'bodyDark']);
+          parts.push([[a[i], tip, a[j]], shade[i] * 0.95, 'radome']);
+          parts.push([[b[j], tail, b[i]], shade[i] * 0.85, 'bodyDark']);
+        }
+      }
     }
   }
 
