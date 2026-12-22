@@ -146,6 +146,12 @@ function getSlotWeaponEntries(P, slot) {
     if (P.hasRailgun || (P.ac && P.ac.hasRailgun)) {
       list.push({ id: 'RAILGUN', name: typeof getRailgunSpec === 'function' ? getRailgunSpec(P).name : 'EML', ammo: 1, infinite: true });
     }
+    if (P.ac && P.ac.fa36Specials && typeof getFa36SpState === 'function') {
+      // FA-36 Game: HPAA(2발 일제) / SOD(자탄 10발) — 0번 재입력으로 순환, 둘 다 재장전형
+      const fs = getFa36SpState(P);
+      list.push({ id: 'HPAA', name: 'HPAA', ammo: fs.hpaa.ammo, regen: true });
+      list.push({ id: 'SOD', name: 'SOD', ammo: fs.sod.ammo, regen: true });
+    }
   }
   return list;
 }
@@ -319,6 +325,10 @@ function selectWeapon(W, n) {
           msg(W, 'HELIOS CORE 가동 중에는 모드를 전환할 수 없습니다', 1.4);
           return;
         }
+        if (n === 0 && P.fa36Sp && ((P.fa36Sp.hpaa && P.fa36Sp.hpaa.queue.length) || (P.fa36Sp.sod && P.fa36Sp.sod.run))) {
+          msg(W, 'HPAA 일제 사격 · SOD 투하 진행 중에는 무장을 전환할 수 없습니다', 1.4);
+          return;
+        }
         const idx = entries.findIndex((it) => it.id === curId);
         const next = entries[(idx + 1) % entries.length];
         setActiveSlotWeapon(P, n, next.id);
@@ -452,6 +462,7 @@ function stepWorld(W, inp) {
       stepRailgun(W, P, dt, inp);
       if (typeof stepAdfxTls === 'function') stepAdfxTls(W, P, dt);
       if (P.ac && P.ac.heliosCore && typeof stepHeliosCore === 'function') stepHeliosCore(W, P, dt, inp);
+      if (P.ac && P.ac.fa36Specials && typeof stepFa36Specials === 'function') stepFa36Specials(W, P, dt);
       if (P.ac && (P.ac.bellyEml || P.ac.stdEml) && typeof stepRailExtras === 'function') stepRailExtras(W, P, dt);
       if (typeof stepAircraftFires === 'function') stepAircraftFires(W, P, dt, true);
     } else {

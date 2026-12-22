@@ -4417,6 +4417,53 @@ function drawSdbBombObj(ctx, a) {
 
 function drawCcip(ctx, W) {
   const P = W.player;
+  // FA-36 SOD: 중앙 자탄 기준 지상 투영 원형 탄착 마커(비행 방향·속도·고도에 따라 이동) + 10발 일렬 낙하 패턴(360m) · GMTI 표적과 겹치면 분홍 → 초록
+  if (P && P.alive && !P.onGround && P.wsel === 0 && P.ac && P.ac.fa36Specials && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(P, 0, 'SOD') && typeof getFa36SpState === 'function') {
+    const D = getFa36SpState(P).sod, S = FA36_SOD_SPEC;
+    const tgt = D.run ? D.run.tgt : ((P.gmtiLock && P.gmtiLock.alive) ? P.gmtiLock : null);
+    const sol = D.sol || (typeof computeSodSolution === 'function' ? computeSodSolution(W, P, tgt) : null);
+    if (!sol) return;
+    const col = sol.onTarget ? '#5dff8a' : '#ff7ad9';
+    const groundRing = (c, r, seg) => {
+      ctx.beginPath();
+      let pen = false;
+      for (let i = 0; i <= seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        const x = c[0] + Math.cos(a) * r, z = c[2] + Math.sin(a) * r;
+        const q = proj([x, terrainH(x, z) + 2.0, z]);
+        if (!q) { pen = false; continue; }
+        pen ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
+        pen = true;
+      }
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.strokeStyle = col;
+    // 투하 범위 중심선 (첫 자탄 ~ 마지막 자탄)
+    const a0 = proj([sol.pattern[0][0], sol.pattern[0][1] + 2.0, sol.pattern[0][2]]);
+    const a1 = proj([sol.pattern[sol.pattern.length - 1][0], sol.pattern[sol.pattern.length - 1][1] + 2.0, sol.pattern[sol.pattern.length - 1][2]]);
+    if (a0 && a1) {
+      ctx.globalAlpha = 0.55; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // 10발 낙하 지점 (작은 원) — 이미 투하한 자탄 자리는 흐리게
+    const relCnt = D.run ? D.run.idx : (S.count - D.ammo);
+    for (let i = 0; i < sol.pattern.length; i++) {
+      ctx.globalAlpha = i < relCnt ? 0.25 : 0.85; ctx.lineWidth = 1.3;
+      groundRing(sol.pattern[i], 9, 14);
+    }
+    // 중앙 자탄 탄착 마커 (큰 원 2겹)
+    ctx.globalAlpha = 1.0; ctx.lineWidth = 2.4;
+    groundRing(sol.imp, S.markerR, 28);
+    ctx.globalAlpha = 0.6; ctx.lineWidth = 1.4;
+    groundRing(sol.imp, S.markerR * 0.55, 20);
+    ctx.globalAlpha = 1.0;
+    const lp = proj([sol.imp[0], sol.imp[1] + 2.0, sol.imp[2]]);
+    if (lp) txt(ctx, `SOD ${D.ammo}${sol.tgt ? ` · ${Math.round(sol.alongImp)}m / 좌우 ${Math.round(Math.abs(sol.crossImp))}m` : ''} · 낙하 ${sol.tFall.toFixed(1)}s`, lp[0], lp[1] - 16, col, 'center', 12);
+    ctx.restore();
+    return;
+  }
   // 토네이도 전용 MW-1 횡방향 살포 포드 전용 CCIP: 기체 주위·진행 경로 좌우에 3D 지상 카펫 회랑 투영!
   if (P.wsel === 5 && P.alive && !P.onGround && P.bombType === 'mw1' && ((P.st.bomb || 0) > 0 || P.mw1Active) && (typeof isSlotWeaponActive !== 'function' || isSlotWeaponActive(P, 5, 'BOMB'))) {
     const agl = P.pos[1] - terrainH(P.pos[0], P.pos[2]);

@@ -122,7 +122,7 @@ const STEALTH_TIER_6G_KEYS = new Set([
   'f117a', 'b2a', 'h20', 'pakda', 'pda',
   'f47', 'fx', 'faxx', 'gc', 'gcap', 'fc', 'fcas', 'kx', 'kfxx',
   'j50', 'j36', 'pd', 'pakdp', 'f3', 'f3_jp',
-  'x02s', 'adf11f', 'x40', 'cfa44', 'pwmk1', 'pw_mk1', 'xfa27', 'adf01', 'xfa27rail', 'adf01helios',
+  'x02s', 'adf11f', 'x40', 'cfa44', 'pwmk1', 'pw_mk1', 'xfa27', 'adf01', 'xfa27rail', 'adf01helios', 'fa36',
 ]);
 const STEALTH_TIER_5G_KEYS = new Set([
   'f22', '22s', 'yf23a', 'f35a', 'f35b', 'f35c', 'f35c_nuke', 'f35a_eur', 'f35b_eur',
@@ -327,6 +327,8 @@ const AIRCRAFT_RCS_M2 = {
   j20: 0.05, j35: 0.02, j36: 0.02, j50: 0.02, f47: 0.001, fx: 0.002, faxx: 0.002, gc: 0.003, gcap: 0.003,
   fc: 0.003, fcas: 0.003, kx: 0.004, kfxx: 0.004, f3: 0.003, f3_jp: 0.003, pd: 0.08, pakdp: 0.08,
   pda: 0.02, pakda: 0.02, h20: 0.02, k21b3: 0.08, kf21_b3: 0.08, x02s: 0.02, adf11f: 0.04, cfa44: 0.05, pw_mk1: 0.05, x40: 0.03,
+  // 배틀패스 S5 T30 FA-36 Game: 무미익 람다 날개 + DSI + 내부 무장창 (X-02S와 같은 0.02 설정값)
+  fa36: 0.02,
   // 소형 경전투기 (1.0 ~ 3.0 m²)
   f5: 1.0, kf5e: 1.0, '21': 1.8, mig21: 1.8, j7: 1.8, j7e: 1.8, '16': 1.2, f16: 1.2, '16v': 1.1, f16v: 1.1,
   grpe: 1.1, gripen_c: 1.2, gripen_e: 1.0, m3: 1.6, mirage3: 1.6, m2: 1.8, m2000: 1.8,
@@ -986,7 +988,9 @@ function pressR(W) {
   if (P.ac.noRadar) { msg(W, '레이더 없음 - 육안 교전만 가능', 2); return; }
   if (P.radar.sensor === 'OFF') { msg(W, '레이더 OFF 상태입니다 - DL 표적은 T키로 선택 후 바로 발사 가능 (I키로 레이더 켜기)', 2); return; }
   // 멀티모드 레이더 보유 기체가 공대지 무장 슬롯(5·6·8·9) 선택 중일 때는 R키로 GMTI 지상 레이더 락온
-  if (typeof hasGmtiRadarAc === 'function' && hasGmtiRadarAc(P.ac) && [5, 6, 8, 9].includes(P.wsel)) {
+  //  (FA-36 0번 SOD 선택 중에도 같은 방식으로 GMTI 락온)
+  const sodSel = P.wsel === 0 && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(P, 0, 'SOD');
+  if (typeof hasGmtiRadarAc === 'function' && hasGmtiRadarAc(P.ac) && ([5, 6, 8, 9].includes(P.wsel) || sodSel)) {
     acquireGmtiRadarLock(W, P, true);
     return;
   }

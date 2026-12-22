@@ -1238,6 +1238,185 @@ try {
       if (!(tl.M > 2.6)) throw new Error('XB-70A with 2 Skybolt-C + T-12 (hard drag) must stay above M2.6 at 20 km, got ' + tl.M.toFixed(3));
     });
 
+    // 4b-15) Wave 3 S5 T30 FA-36 Game: 승인 제원(§9.4) · 등록 표 · 전용 모델 · 도감 · 함재기 · 3D TVC · 가동 날개 끝 스케줄 · 최고속도 범위
+    tryRun('Wave3 S5 T30 FA-36 Game (spec / tables / model / wingtipFold / top speed)', () => {
+      const fa = AIRCRAFT.fa36;
+      if (!fa) throw new Error('fa36 missing');
+      if (fa.emptyLb !== 36000 || fa.fuelLb !== 17000 || Math.abs(fa.wetN - 80000 * LBF) > 1 || Math.abs(fa.dryN - 52000 * LBF) > 1 || fa.abMul !== 3.0 || fa.S !== 68) throw new Error('FA-36 weight / thrust / area mismatch');
+      if (fa.cd0 !== 0.0125 || fa.k !== 0.095 || Math.abs(fa.clA - 0.082 * R2D) > 1e-9 || fa.clMax !== 1.80 || Math.abs(fa.aStall - 26 * D2R) > 1e-9 || Math.abs(fa.maxAoA - 38 * D2R) > 1e-9 || Math.abs(fa.fcsAoA - 34 * D2R) > 1e-9) throw new Error('FA-36 aero mismatch');
+      if (Math.abs(fa.pr - 64 * D2R) > 1e-9 || Math.abs(fa.rr - 172 * D2R) > 1e-9 || Math.abs(fa.yr - 36 * D2R) > 1e-9 || fa.fcsG !== 11 || fa.structG !== 14.5 || fa.hp !== 150 || fa.gearH !== 2.0) throw new Error('FA-36 agility / hp mismatch');
+      if (!fa.tvc || fa.tvc.g !== 9.0 || fa.tvc.gNeg !== 5.0 || !(fa.tvc.gYaw > 0) || fa.tvc.drag !== 0.05 || !fa.supercruise) throw new Error('FA-36 must have 3D TVC (gYaw > 0) and supercruise');
+      if (AIRCRAFT_TOP_MACH.fa36 !== 3.0 || Math.abs(AIRCRAFT_RCS_M2.fa36 - 0.02) > 1e-9 || !STEALTH_TIER_6G_KEYS.has('fa36') || !FICTIONAL_AIRCRAFT_KEYS.has('fa36')) throw new Error('FA-36 top Mach / RCS / stealth tier / fictional list wrong');
+      if (AIRCRAFT_CLASS.fa36.cat !== 'SPECIAL' || AIRCRAFT_WING_TYPE.fa36 !== 'STEALTH_TAILLESS' || getAircraftDatalink(fa).id !== 'OMNI' || !hasHmdAc(fa) || !isCarrierCapableAc('fa36')) throw new Error('FA-36 class / wing / datalink / HMD / carrier wrong');
+      if (!RADAR_PROFILE.fa36 || RADAR_PROFILE.fa36.gen !== 'AESA' || !hasGmtiRadarAc('fa36') || isA2gOnlyRadarAc('fa36') || !fa.hasIrst || !fa.hasTgp) throw new Error('FA-36 radar must be a GMTI-capable AESA with IRST + EOTS');
+      if (getEngineCountAc(fa) !== 2 || MODELS.fa36.flames.length !== 2 || !STORES.internalAc.includes('fa36') || !(fa.maws && fa.maws.range > 0)) throw new Error('FA-36 engines / internal bays / MAWS wrong');
+      if (fa.gun !== 400 || !WPN_FLAVOR[fa.gunName] || !AC_GUN_MUZZLES.fa36 || AC_GUN_MUZZLES.fa36.barrels.length !== 1 || !(AC_GUN_MUZZLES.fa36.barrels[0][0] < 0)) throw new Error('FA-36 gun (25mm 400 rds, left intake blister) wrong');
+      const M = MODELS.fa36;
+      if (!M.buildSpec || M.buildSpec.tailType !== 'tailless' || M.buildSpec.intake !== 'dsi' || !(M.anchors && M.anchors.canard) || !(M.rig && M.rig.wingtipFold)) throw new Error('FA-36 model must be tailless + canard + DSI + wingtip fold rig');
+      for (const o of ['adf01', 'x02s', 'cfa44', 'xfa27', 'xb70a', 'x40']) if (MODELS[o] === M) throw new Error('FA-36 model must not reuse ' + o);
+      const fl = AC_FLAVOR.fa36;
+      if (!Array.isArray(fl) || fl.length !== 5 || !fl[0].endsWith('전투공격기.') || fl[4].indexOf('「게임(투계)」라는 애칭으로 불린다.') < 0) throw new Error('AC_FLAVOR.fa36 must have 5 paragraphs (noun ending, Game nickname last)');
+      for (const p of fl) if (/배틀패스|PT|티어/.test(p)) throw new Error('AC_FLAVOR.fa36 must not contain meta terms');
+      for (const kf of ['HPAA', 'hpaa', 'SOD', 'sod_sub', BOMB.sod_sub.name]) if (!WPN_FLAVOR[kf] || WPN_FLAVOR[kf].lines.length !== 5) throw new Error('WPN_FLAVOR missing for ' + kf);
+      const tn = TECH_TREE_AIRCRAFT.fa36;
+      if (!tn || tn.bpTierReq !== 30 || tn.bpSeasonId !== 's5_azure_trident' || tn.nation !== 'bp' || tn.genIdx !== 4) throw new Error('fa36 tech tree T30 node wrong');
+      if (bpIsAircraftUnlocked('fa36')) throw new Error('fa36 must be locked without season progress');
+      const srv = __AUDIT_MP_SERVER_SRC;
+      if (srv && (srv.indexOf('adf01helios: 6.0, fa36: 6.0') < 0 || srv.indexOf("fa36: 'SPECIAL'") < 0)) throw new Error('server GEN / ROLE entries for fa36 missing');
+      // 파일런: 측면창 2(열추적 전용) + 복부 대형창(AIM-120 6 / SDB 8 / AIM-174 2) + 특수 SP(HPAA+SOD 고정) · 테크트리 필터 우회 · 한도
+      const ps = getPylonSchema(fa, 1);
+      const sp = ps.stations.find((s) => s.id === 'SP-FA36');
+      const sides = ps.stations.filter((s) => s.id === 'IB-SL' || s.id === 'IB-SR');
+      const belly = ps.stations.find((s) => s.id === 'IB-C');
+      if (!sp || !sp.locked || sp.options.length !== 1 || sp.options[0].wpnId !== 'fa36_sp' || getPylonOptMeta(fa, 'fa36_sp', 1).slot !== '0') throw new Error('FA-36 special station must be a locked HPAA+SOD station');
+      if (sides.length !== 2 || sides.some((s) => s.options.some((o) => o.wpnId !== 'empty' && getPylonOptMeta(fa, o.wpnId, 1).cat !== 'ir'))) throw new Error('FA-36 side bays must hold heat-seekers only');
+      const bk = belly ? belly.options.map((o) => o.key) : [];
+      if (bk.indexOf('aim120:6') < 0 || bk.indexOf('sdb:8') < 0 || bk.indexOf('aim174:2') < 0) throw new Error('FA-36 belly bay options wrong: ' + bk.join('/'));
+      const cap = PYLON_AIRFRAME_CAP_OVERRIDES.fa36;
+      if (!cap || cap.maxPayloadLb !== 17000 || cap.maxArh !== 8 || cap.maxIr !== 4 || cap.maxAamTotal !== 12) throw new Error('FA-36 pylon caps wrong');
+      if (filterPylonSchemaForTechTree.toString().indexOf("ac.key === 'fa36'") < 0) throw new Error('fa36 must bypass the tech-tree pylon filter');
+      if (!Array.isArray(UNIFIED_M3_LOADOUTS.fa36) || !fa.loadouts.length || !fa.loadouts2.length || !fa.loadouts3.length || !fa.loadouts4.length) throw new Error('FA-36 loadout presets missing');
+      // 가동 날개 끝: 아음속 0 · M0.95~1.2 smoothstep으로 40° 하향 · 초음속 조파항력 x0.92 · 아음속 공력 변화 없음
+      const sch = [0.6, 0.9, 0.95, 1.05, 1.2, 2.0].map((m) => wingtipFoldTargetDeg(fa, m));
+      if (sch[0] !== 0 || sch[1] !== 0 || sch[2] !== 0 || !(sch[3] > 0 && sch[3] < 40) || sch[4] !== 40 || sch[5] !== 40) throw new Error('FA-36 wingtip fold schedule wrong: ' + sch.join(','));
+      const b2 = evalWingPlanformAeroBase('fa36', 2.0, 3, null, fa), f2 = evalWingPlanformAero('fa36', 2.0, 3, null, fa, undefined, 40);
+      const b7 = evalWingPlanformAeroBase('fa36', 0.7, 3, null, fa), f7 = evalWingPlanformAero('fa36', 0.7, 3, null, fa);
+      if (Math.abs(f2.waveDragMul - b2.waveDragMul * 0.92) > 1e-9 || Math.abs(f7.waveDragMul - b7.waveDragMul) > 1e-12 || Math.abs(f7.rollMul - b7.rollMul) > 1e-12) throw new Error('FA-36 wingtip aero correction wrong');
+      const minY = (r) => Math.min.apply(null, r.parts.map((pp) => Math.min.apply(null, pp[0].map((q) => q[1]))));
+      if (!(minY(buildArticulatedAircraftRig({ tipFold: 40 }, M, 100)) < minY(buildArticulatedAircraftRig({ tipFold: 0 }, M, 100)) - 0.5)) throw new Error('FA-36 wingtip rig must fold the tips down');
+      // 고도 11km 최고속도 (연료 50% 고정, 시작 M1.6, 300초): M2.0 ~ M3.15 범위
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'fa36', mission: 1, air: true, god: true });
+      const p = w.player; const alt = 11000; const f0 = p.fuel * 0.5;
+      p.pos[1] = alt; p.onGround = false; p.vel = [0, 0, 1.6 * soundSpd(alt)]; p.abToggle = true; p.thr = 1;
+      for (let i = 0; i < 60 * 300; i++) {
+        p.fuel = f0; p.abToggle = true;
+        stepPlayer(w, p, { pitch: clamp((alt - p.pos[1]) * 0.0015 - p.vel[1] * 0.04, -0.6, 0.6), roll: 0, yaw: 0, thr: 1, brake: false, gun: false }, 1 / 60);
+      }
+      const mTop = Math.hypot(p.vel[0], p.vel[1], p.vel[2]) / soundSpd(p.pos[1]);
+      if (!(mTop >= 2.0 && mTop <= 3.15)) throw new Error('FA-36 level top speed at 11 km out of range: M' + mTop.toFixed(3));
+      if (p.tipFold !== 40) throw new Error('FA-36 tips must be fully folded at supersonic cruise: ' + p.tipFold);
+    });
+
+    // 4b-16) FA-36 HPAA: 0번 슬롯 · 지속추진 플래그 · IR 락 흐름(activeIrWpnKey) · 같은 표적 2발 일제 · 20초 재장전 · 피해 x2(HPAA만) · TVC는 부스트 구간만
+    tryRun('FA-36 HPAA (sustain / salvo / reload / dmgMul / boost-only TVC)', () => {
+      const H = WPN.hpaa;
+      if (!H || !H.sustain || H.sustain.cruiseMach !== 2.0 || H.sustain.tau !== 1.5 || H.sustain.maxPathM !== 18000 || H.sustain.relookT !== 1.2) throw new Error('HPAA sustain flags wrong');
+      if (H.seek !== 'IR' || !H.tvc || H.boostT !== 3.0 || H.gmax !== 35 || H.aeroGmax !== 28 || H.aeroTurn !== 36 || !(H.turn <= WPN.aim9m.turn) || !(H.aeroTurn <= WPN.aim9m.aeroTurn) || H.fov !== 42) throw new Error('HPAA seeker / turn limits wrong');
+      if (H.dmgMul !== 2.0 || H.massKg !== 150 || H.lb !== 330 || !H.irccm || H.irccm.type !== 'NONE') throw new Error('HPAA damage multiplier / mass / IRCCM wrong');
+      for (const k of Object.keys(WPN)) if (k !== 'hpaa' && WPN[k] && WPN[k].dmgMul != null) throw new Error('dmgMul must be used by HPAA only: ' + k);
+      const T = { kind: 'escort', hp: 100, hpMax: 100, pos: [0, 0, 0], vel: [0, 0, 0], alive: true };
+      setSeed(77); const d9 = missileHitDmgVsAir({ type: 'aim9m', w: WPN.aim9m }, T);
+      setSeed(77); const dh = missileHitDmgVsAir({ type: 'hpaa', w: WPN.hpaa }, T);
+      setSeed(77); const da = missileHitDmgVsAir({ type: 'aim120', w: WPN.aim120 }, T);
+      setSeed(77); const db = missileDmgVsAir({ type: 'aim120', w: WPN.aim120 }, T);
+      if (!(d9 > 0) || Math.abs(dh - 2 * d9) > 1e-9 || Math.abs(da - db) > 1e-12) throw new Error('HPAA must deal exactly 2x (other missiles unchanged): ' + d9 + ' / ' + dh + ' / ' + da + ' / ' + db);
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'fa36', mission: 1, air: true, god: true });
+      const P = w.player;
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
+      const ents = getSlotWeaponEntries(P, 0).map((it) => it.id).join(',');
+      if (ents !== 'HPAA,SOD') throw new Error('FA-36 slot 0 entries must be HPAA,SOD: ' + ents);
+      selectWeapon(w, 0);
+      if (P.wsel !== 0 || getActiveSlotWeapon(P, 0) !== 'HPAA' || activeIrWpnKey(P) !== 'hpaa') throw new Error('HPAA must drive the IR seeker key on slot 0');
+      const st0 = Object.assign({}, P.st);
+      const e = w.escorts.find((x) => x.alive) || w.bombers.find((x) => x.alive);
+      for (const x of [...w.escorts, ...w.bombers]) if (x !== e) x.alive = false;
+      e.alive = true; e.hp = e.hpMax || 100;
+      e.pos = V.madd(P.pos, P.f, 2500); e.vel = V.mul(P.f, 200); e.f = P.f.slice();
+      P.irTgt = null;
+      if (fireHpaa(w)) throw new Error('HPAA must refuse without an IR lock');
+      P.irTgt = e;
+      if (!fireHpaa(w)) throw new Error('HPAA salvo did not fire');
+      for (let i = 0; i < 30; i++) { e.pos = V.madd(P.pos, P.f, 2500); stepFa36Specials(w, P, 1 / 60); }
+      const ms = w.missiles.filter((m) => m.owner === P && m.type === 'hpaa');
+      const hs = P.fa36Sp.hpaa;
+      if (ms.length !== 2 || ms.some((m) => m.tgt !== e) || hs.ammo !== 0 || !(hs.reloadT > 19 && hs.reloadT <= 20)) throw new Error('HPAA salvo must fire 2 rounds at the same target then reload 20 s: ' + ms.length + ' / ' + hs.ammo + ' / ' + hs.reloadT);
+      if (P.st.aim9 !== st0.aim9 || P.st.aim120 !== st0.aim120) throw new Error('HPAA must not consume the regular AAM stores');
+      if (fireHpaa(w)) throw new Error('HPAA must not fire while reloading');
+      for (let i = 0; i < 60 * 19; i++) stepFa36Specials(w, P, 1 / 60);
+      if (hs.ammo !== 0) throw new Error('HPAA reloaded too early');
+      for (let i = 0; i < 60 * 1.2; i++) stepFa36Specials(w, P, 1 / 60);
+      if (hs.ammo !== 2 || hs.reloadT !== 0) throw new Error('HPAA must regenerate both rounds after 20 s');
+      // TVC는 부스트(3초)에만: 0.5초 TVC 35G / 4초 공력 28G
+      const m = ms[0];
+      let early = null, late = null;
+      for (let i = 0; i < 300 && m.alive; i++) {
+        e.pos = V.madd(P.pos, P.f, 12000);
+        stepMissile(w, m, 1 / 60);
+        if (i === 30) early = { tvc: m.tvcActive, g: m.curGmax };
+        if (i === 240) late = { tvc: m.tvcActive, g: m.curGmax };
+      }
+      if (!early || !late || !early.tvc || early.g !== 35 || late.tvc || !(late.g <= 28)) throw new Error('HPAA TVC must be boost-only: ' + JSON.stringify([early, late]));
+      drawWorld(rctx, w); drawHud(rctx, w);
+    });
+
+    // 4b-17) FA-36 SOD: GMTI 락 없으면 거부 · 1km AGL / 220m/s 직선 진입 시 자탄 10발 · 탄착이 표적을 앞뒤로 덮음(중심 ±60m) · 20° 이탈 중단(잔탄 보존) · 30초 재장전 · HUD
+    tryRun('FA-36 SOD (GMTI lock / line drop / abort / reload / HUD)', () => {
+      const S = FA36_SOD_SPEC, B = BOMB.sod_sub;
+      if (!B || B.dmg !== 420 || B.radius !== 26 || B.massKg !== 110 || S.count !== 10 || S.spacingM !== 40 || S.reloadT !== 30) throw new Error('SOD spec wrong');
+      if (/b61|nuke|핵/i.test(B.name) || /gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm/i.test(B.name)) throw new Error('SOD bomblet label must avoid the server nuke / gun regex');
+      const mk = () => {
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'fa36', mission: 1, air: true, god: true });
+        const P = w.player;
+        for (let i = 0; i < 400; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+        selectWeapon(w, 0); selectWeapon(w, 0);
+        if (getActiveSlotWeapon(P, 0) !== 'SOD') throw new Error('slot 0 re-press must cycle to SOD');
+        const tz = P.pos[2] + 9000;
+        const g = { kind: 'tank', name: 'AUDIT TGT', pos: [0, terrainH(0, tz), tz], vel: [0, 0, 0], hp: 99999, hpMax: 99999, alive: true, radius: 6, friendly: false };
+        w.ground.push(g);
+        return { w, P, g };
+      };
+      const fly = (P, hdgDeg) => {
+        const h = hdgDeg * D2R;
+        P.pos[1] = terrainH(P.pos[0], P.pos[2]) + 1000;
+        P.vel = [Math.sin(h) * 220, 0, Math.cos(h) * 220]; P.f = [Math.sin(h), 0, Math.cos(h)]; P.u = [0, 1, 0]; P.r = [Math.cos(h), 0, -Math.sin(h)]; P.onGround = false;
+      };
+      // 1) GMTI 락 없음 → 거부
+      const A = mk();
+      A.P.pos[0] = 0; fly(A.P, 0); A.P.gmtiLock = null;
+      if (startSodRun(A.w) || A.P.fa36Sp.sod.run) throw new Error('SOD must refuse without a GMTI lock');
+      // 2) 1km AGL · 220m/s 직선 진입 → 10발, 탄착이 표적 중심 앞뒤로 펼쳐짐
+      A.P.gmtiLock = A.g;
+      if (!startSodRun(A.w)) throw new Error('SOD run did not arm with a GMTI lock');
+      drawWorld(rctx, A.w); drawHud(rctx, A.w);
+      const imps = [];
+      for (let i = 0; i < 60 * 80; i++) {
+        A.P.pos = V.madd(A.P.pos, A.P.vel, 1 / 60); fly(A.P, 0);
+        stepFa36Specials(A.w, A.P, 1 / 60);
+        for (const b of A.w.bombs) if (b.alive && b.type === 'sod_sub') { stepBomb(A.w, b, 1 / 60); if (!b.alive) imps.push(b.pos[2] - A.g.pos[2]); }
+        A.w.bombs = A.w.bombs.filter((b) => b.alive);
+        if (!A.P.fa36Sp.sod.run && imps.length >= 10) break;
+      }
+      const D = A.P.fa36Sp.sod;
+      if (imps.length !== 10 || !D.lastRun || D.lastRun.released !== 10 || !D.lastRun.completed || !D.lastRun.runId) throw new Error('SOD must drop exactly 10 bomblets: ' + imps.length);
+      imps.sort((a, b) => a - b);
+      const mid = (imps[4] + imps[5]) / 2;
+      if (!(imps[0] < -120 && imps[9] > 120 && Math.abs(mid) < 60)) throw new Error('SOD impacts must straddle the target along track: ' + imps.map((x) => Math.round(x)).join(','));
+      if (!(A.g.hp < 99999)) throw new Error('SOD bomblets must damage the target');
+      if (D.ammo !== 0 || !(D.reloadT > 0 && D.reloadT <= 30)) throw new Error('SOD must start the 30 s reload after the run');
+      if (startSodRun(A.w)) throw new Error('SOD must not arm while reloading');
+      for (let i = 0; i < 60 * 31; i++) stepFa36Specials(A.w, A.P, 1 / 60);
+      if (D.ammo !== 10 || D.reloadT !== 0) throw new Error('SOD must reload all 10 bomblets after 30 s');
+      // 3) 진입 방위 10° 초과 → 거부 / 런 중 20° 넘게 이탈 → 중단, 남은 자탄 보존 + 재장전
+      const Bw = mk();
+      Bw.P.pos[0] = 0; fly(Bw.P, 14); Bw.P.gmtiLock = Bw.g;
+      if (startSodRun(Bw.w)) throw new Error('SOD must refuse a run-in more than 10 deg off the target bearing');
+      fly(Bw.P, 0);
+      if (!startSodRun(Bw.w)) throw new Error('SOD run did not arm (abort case)');
+      let rel = 0;
+      for (let i = 0; i < 60 * 80; i++) {
+        Bw.P.pos = V.madd(Bw.P.pos, Bw.P.vel, 1 / 60); fly(Bw.P, rel >= 3 ? 25 : 0);
+        stepFa36Specials(Bw.w, Bw.P, 1 / 60);
+        rel = Bw.P.fa36Sp.sod.run ? Bw.P.fa36Sp.sod.run.released : rel;
+        if (!Bw.P.fa36Sp.sod.run) break;
+      }
+      const D2 = Bw.P.fa36Sp.sod;
+      if (D2.run || !D2.lastRun || D2.lastRun.completed || D2.lastRun.released < 3 || D2.lastRun.released >= 10 || D2.ammo !== 10 - D2.lastRun.released || !(D2.reloadT > 29)) throw new Error('SOD deviation abort must keep the remaining bomblets: ' + JSON.stringify(D2.lastRun) + ' ammo ' + D2.ammo);
+      // HUD: SOD 선택 중 지상 마커·무장 목록이 예외 없이 그려진다
+      Bw.P.gmtiLock = Bw.g;
+      drawWorld(rctx, Bw.w); drawHud(rctx, Bw.w);
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
@@ -1326,6 +1505,12 @@ try {
       }
       // 기존 S1/S2는 항상 등록
       for (const sid of ['s1_sky_dominion', 's2_crimson_horizon']) if (!BP_SEASONS[sid]) throw new Error('base season missing: ' + sid);
+      // S5(XF10F + FA-36 완성)는 등록되어 UI에 노출되고, T30 기체가 아직 없는 S6~S8은 대기 상태를 유지한다
+      if (!BP_SEASONS.s5_azure_trident || !bpGetSeasonList().some((s) => s.id === 's5_azure_trident')) throw new Error('S5 AZURE TRIDENT must be registered once xf10f and fa36 exist');
+      for (const sid of ['s6_explosive_hammer', 's7_deception_intercept', 's8_rising_halo']) {
+        const sd = BP_SEASONS_PENDING[sid];
+        if (!!BP_SEASONS[sid] !== sd.exclusives.every((ex) => !!AIRCRAFT[ex.key])) throw new Error(sid + ' registration must follow aircraft readiness');
+      }
     });
 
     // 4d-2b) 기총 기수 추종 보정(GUN_NOSE_ASSIST, 전 기체 공통): 사격 중 리드 피퍼가 원뿔 안이면 기수가 피퍼를 따라가
@@ -3789,6 +3974,45 @@ try {
   }
 } catch (e) {
   fail('MP-ASM', e.stack || e.message);
+}
+
+// 4g-2b) FA-36 서버 상한: SOD 자탄 런당 기지 피해 합계 1,000 (런 ID별 · 런 ID 없으면 피어별 12초 창) · HPAA 공중 피해 상한 420 · 라벨이 기총/핵 정규식에 걸리지 않음
+try {
+  const Module = require('module');
+  const origLoad = Module._load;
+  const srvPath = path.join(REPO, 'electron', 'mp-server.cjs');
+  let srv;
+  Module._load = function (req, ...rest) {
+    if (req === 'ws') return { WebSocketServer: class {}, WebSocket: { OPEN: 1 } };
+    return origLoad.call(this, req, ...rest);
+  };
+  try {
+    delete require.cache[require.resolve(srvPath)];
+    srv = require(srvPath);
+  } finally {
+    Module._load = origLoad;
+    delete require.cache[require.resolve(srvPath)];
+  }
+  if (srv.SOD_RUN_BASE_CAP !== 1000 || typeof srv.applySodRunBaseCap !== 'function' || typeof srv.isSodBombletLabel !== 'function') throw new Error('SOD run cap helpers must be exported');
+  if (!srv.isSodBombletLabel('SOD 자탄') || srv.isSodBombletLabel('MK 83') || srv.isSodBombletLabel('EPISODE') || srv.isSodBombletLabel('HPAA (IR)')) throw new Error('isSodBombletLabel classification wrong');
+  const peer = {};
+  const t0 = 1000000;
+  const run1 = [0, 1, 2, 3].map((i) => srv.applySodRunBaseCap(peer, 'sod_1', 420, t0 + i * 200));
+  const run2 = srv.applySodRunBaseCap(peer, 'sod_2', 420, t0 + 5000);
+  if (run1.join(',') !== '420,420,160,0' || run2 !== 420) throw new Error('SOD per-run cap wrong: ' + run1.join(',') + ' / ' + run2);
+  const peer2 = {};
+  const w1 = [0, 1, 2].map((i) => srv.applySodRunBaseCap(peer2, null, 420, t0 + i * 300));
+  const w2 = srv.applySodRunBaseCap(peer2, null, 420, t0 + 13000);
+  if (w1.join(',') !== '420,420,160' || w2 !== 420) throw new Error('SOD window fallback cap wrong: ' + w1.join(',') + ' / ' + w2);
+  if (srv.resolveMaxWeaponDamage('SOD 자탄', true) !== 950 || srv.resolveMaxWeaponDamage('SOD 자탄', false) !== 220) throw new Error('SOD bomblet label must use the default caps (950 base / no gun cap)');
+  if (srv.resolveMaxWeaponDamage('HPAA (IR)', false) !== 420 || srv.resolveMaxWeaponDamage('AIM-9M (IR)', false) !== 210) throw new Error('HPAA air cap must be 420 while other missiles stay 210');
+  if (srv.AIRCRAFT_GEN_MAP.fa36 !== 6.0 || srv.AIRCRAFT_ROLE_MAP.fa36 !== 'SPECIAL') throw new Error('server GEN / ROLE for fa36 wrong');
+  const srcS = fs.readFileSync(srvPath, 'utf8');
+  if (srcS.indexOf('if (isSodBombletLabel(weapon)) effectiveDmg = applySodRunBaseCap(peer, msg.sodRunId, effectiveDmg, Date.now());') < 0) throw new Error('conquest:base_hit must apply the SOD run cap');
+  const mpSrc = fs.readFileSync(path.join(REPO, 'public', 'game', 'multiplayer.js'), 'utf8');
+  if (mpSrc.indexOf('payload.sodRunId = String(sodRunId).slice(0, 40)') < 0) throw new Error('client sendBaseHit must forward sodRunId');
+} catch (e) {
+  fail('MP-SOD', e.stack || e.message);
 }
 
 // 4g-3) 가변 전진익(morph) 리플레이 연동: 전개율(mf)을 기록하고 보간해야 한다 (체크포인트는 VM 시험이 왕복 검증)

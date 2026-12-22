@@ -171,7 +171,7 @@ const AIRCRAFT_GEN_MAP = {
   b2a: 5.0, su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0, yf23a: 5.0,
   // 6.0G (6 PT — Next-Gen & Superplanes)
   f47: 6.0, faxx: 6.0, gcap: 6.0, fcas: 6.0, kfxx: 6.0, f3_jp: 6.0, j50: 6.0, j36: 6.0, pakdp: 6.0, pakda: 6.0,
-  x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, adf01: 6.0, x02s: 5.0, xfa27: 6.0, xfa27rail: 6.0, adf01helios: 6.0,
+  x40: 6.0, cfa44: 6.0, pwmk1: 6.0, adfx02: 6.0, adf01: 6.0, x02s: 5.0, xfa27: 6.0, xfa27rail: 6.0, adf01helios: 6.0, fa36: 6.0,
   // 7.0G (7 PT)
   adf11f: 7.0,
   sr71a: 2.0, mig25rb: 2.0, tornado_gr4a: 2.0, j8fr: 2.0,
@@ -214,7 +214,7 @@ const AIRCRAFT_ROLE_MAP = {
   // TRANSPORT_HELI (수송헬기)
   uh60m: 'TRANSPORT_HELI', mi8amtsh: 'TRANSPORT_HELI', z20: 'TRANSPORT_HELI',
   // SPECIAL (가상 슈퍼플레인 전용)
-  x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', adf01: 'SPECIAL', x02s: 'SPECIAL', xfa27: 'SPECIAL', xfa27rail: 'SPECIAL', adf01helios: 'SPECIAL', adf11f: 'SPECIAL',
+  x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', adf01: 'SPECIAL', x02s: 'SPECIAL', xfa27: 'SPECIAL', xfa27rail: 'SPECIAL', adf01helios: 'SPECIAL', fa36: 'SPECIAL', adf11f: 'SPECIAL',
 };
 
 function resolveAircraftRole(acKey) {
@@ -321,9 +321,42 @@ function resolveMaxWeaponDamage(weaponLabel, isBaseHit) {
     return 950;
   }
   if (/gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/.test(w)) return 38;
+  // FA-36 HPAA 고출력 공대공 미사일: 피해 x2 설계 → 일반 미사일 상한(210)의 2배
+  if (/hpaa/.test(w)) return 420;
   if (/eml|rail|tls|laser|mpbm|plsl|swbm|faeb|nuke/.test(w)) return 280;
   if (/aim|r73|r77|r27|r37|r33|pl1|pl15|pl10|mica|meteor|iris|asraam|qaam|darkfire|aam|sam|manpads|stinger|igla|vikhr|hellfire|missile/.test(w)) return 210;
   return 220;
+}
+
+// FA-36 SOD 스탠드오프 디스펜서: 자탄 10발이 각각 기지 피격 신고가 되므로 한 번의 투하(런)당 기지 피해 합계를 1,000으로 제한한다.
+//  런 ID는 클라이언트가 conquest:base_hit의 sodRunId로 보낸다(첫 자탄 투하 시각). 런 ID가 없는 구버전 신고는 피어별 12초 창으로 묶는다.
+const SOD_RUN_BASE_CAP = 1000;
+const SOD_RUN_WINDOW_MS = 12000;
+const SOD_RUN_KEEP_MS = 60000;
+function isSodBombletLabel(label) {
+  // 영문 단어 'sod'가 독립 토큰으로 들어 있으면 SOD 자탄 (예: 'SOD 자탄') — 'episode' 같은 부분 일치는 제외
+  return String(label || '').toLowerCase().split(/[^a-z]+/).indexOf('sod') >= 0;
+}
+function applySodRunBaseCap(peer, runId, dmg, nowMs) {
+  const amt = Math.max(0, Number(dmg) || 0);
+  if (!peer) return amt;
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  if (!(peer._sodRuns instanceof Map)) peer._sodRuns = new Map();
+  for (const [rk, r] of peer._sodRuns) {
+    if (now - r.lastMs > SOD_RUN_KEEP_MS) peer._sodRuns.delete(rk);
+  }
+  const rid = String(runId == null ? '' : runId).slice(0, 40);
+  const key = rid ? 'run:' + rid : 'win';
+  let rec = peer._sodRuns.get(key);
+  if (rec && !rid && now - rec.startMs > SOD_RUN_WINDOW_MS) rec = null;
+  if (!rec) {
+    rec = { total: 0, startMs: now, lastMs: now };
+    peer._sodRuns.set(key, rec);
+  }
+  const allowed = Math.max(0, Math.min(amt, SOD_RUN_BASE_CAP - rec.total));
+  rec.total += allowed;
+  rec.lastMs = now;
+  return allowed;
 }
 
 function validatePeerStateUpdate(peer, nextPos, nowMs) {
@@ -5863,6 +5896,8 @@ function createMultiplayerEngine(engineOpts = {}) {
             } else if (isPreCapturePenetratorStrike) {
               effectiveDmg = Math.max(1, Math.round(effectiveDmg * 0.60));
             }
+            // FA-36 SOD 자탄: 런당 기지 피해 합계 1,000 상한 (도달 후 자탄은 피해 0)
+            if (isSodBombletLabel(weapon)) effectiveDmg = applySodRunBaseCap(peer, msg.sodRunId, effectiveDmg, Date.now());
           }
 
           const actualBaseDmg = Math.min(base.hp, effectiveDmg);
@@ -6951,6 +6986,9 @@ module.exports = {
   resolveServerHpMax,
   sanitizeCustomLoadout,
   resolveMaxWeaponDamage,
+  SOD_RUN_BASE_CAP,
+  isSodBombletLabel,
+  applySodRunBaseCap,
   validatePeerStateUpdate,
   getCapitalBaseDamageProfile,
   createCapitalConquestState,

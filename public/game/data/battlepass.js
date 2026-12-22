@@ -3168,5 +3168,202 @@ const HELIOS_MODES = [
   }
 })();
 
+// ============================================================================
+// Wave 3 S5 T30 가상기: FA-36 Game (엔소 오더 · 무미익 람다 날개 + 카나드 + 가동 날개 끝 · 6세대 함재 스텔스 전투공격기)
+//  - 원작 근거: PLAN_BATTLEPASS_S5_S8 §3-1 (acecombat.wiki.gg/wiki/FA-36_Game) · 제원은 §9.4 승인값 (6세대 기준 기체 범위)
+//  - 특수 무장(0번 슬롯 순환, 둘 다 상시 장착): HPAA 고출력 공대공 미사일(2발 일제 · 20초 재장전) / SOD 스탠드오프 디스펜서(자탄 10발 · GMTI 락온 · 30초 재장전) — §9.12
+// ============================================================================
+// HPAA: 같은 IR 표적에 0.25초 간격 2발 일제 → 일제 사격이 끝나면 20초 뒤 2발이 한꺼번에 재장전
+const FA36_HPAA_SPEC = { key: 'hpaa', name: 'HPAA', mag: 2, salvo: 2, salvoGap: 0.25, reloadT: 20 };
+// SOD: 자탄 10발, 낙하 지점 간격 40m(표적 중심 ±180m) · 투하 시작 시 진행 방향과 표적 방위 차 10° 이내 · 런 중 20° 넘게 벗어나면 중단(남은 자탄 보존)
+//  AGL 300m~8km · 지상 속도 180m/s 이상 · 런이 끝나면(자탄을 1발 이상 투하) 30초 재장전 · 서버는 런당 기지 피해 합계 1,000으로 제한
+const FA36_SOD_SPEC = {
+  name: 'SOD', subType: 'sod_sub', count: 10, spacingM: 40, reloadT: 30,
+  startAlignDeg: 10, abortDevDeg: 20, minAglM: 300, maxAglM: 8000, minGsMs: 180,
+  runTimeoutT: 90, markerR: 40, hitCorridorM: 40, simDt: 1 / 20,
+};
+(function registerWave3Fa36() {
+  if (typeof AIRCRAFT === 'undefined') return;
+
+  // HPAA (에이스 컴뱃 출신 가상 무장 → 지속추진 규칙 §9.12): 마하 2.0 순항 거버너 · 비행거리 18km 자폭 · TVC/급선회는 부스트 3초만
+  //  선회: 부스트 TVC 35G(AIM-9M과 같은 상한) · 이후 공력 28G / 36°/s (AIM-9M 35G / 44°/s 이하) · 피해 x2(dmgMul) · IRCCM 없음(플레어에 약함)
+  if (typeof WPN !== 'undefined' && !WPN.hpaa) {
+    WPN.hpaa = {
+      name: 'HPAA', seek: 'IR', guid: 'APN', massKg: 150, dryMassKg: 150, propMassKg: 0, lengthM: 3.3, diaM: 0.17,
+      thrustN: 4600 * LBF, burn: 8.5, gmax: 35, aeroGmax: 28, turn: 40, aeroTurn: 36, tvc: true, life: 60, minMach: 0.55,
+      cdSub: 0.28, cdTrans: 0.55, cdSup: 0.32, turnLoss: 0.004, fov: 42, gimbal: 42, hmdConeDeg: 45, turnL: 44, boostT: 3.0, lb: 330,
+      sustain: { cruiseMach: 2.0, tau: 1.5, maxPathM: 18000, relookT: 1.2 },
+      noIir: true,
+      dmgMul: 2.0,          // 공중 표적 피해 배율 (aa_missiles.js missileHitDmgVsAir · 이 미사일에만 적용)
+      slot0Special: true,   // 0번 특수 격납부 발사: 일반 IR 파일런 재고를 소모하지 않는다
+      irccm: { type: 'NONE', flareMul: 1.5, preFlareConeDeg: 3.6 },
+    };
+  }
+  // SOD 자탄: Mk 83(1000lb · 반경 35 · 피해 750)의 약 55% 피해 · 74% 반경 · 소형 110kg
+  if (typeof BOMB !== 'undefined' && !BOMB.sod_sub) {
+    BOMB.sod_sub = { name: 'SOD 자탄', lb: 240, massKg: 110, cdA: 0.012, radius: 26, dmg: 420, sodSub: true };
+  }
+  if (typeof WEAPON_ARMOR_MATCHUP !== 'undefined' && !WEAPON_ARMOR_MATCHUP.sod_sub) {
+    WEAPON_ARMOR_MATCHUP.sod_sub = { SOFT: 1.15, RADAR: 1.10, ARMOR: 1.05, FORTIFIED: 0.80, SHIP: 0.70 };
+  }
+
+  if (!AIRCRAFT.fa36) {
+    AIRCRAFT.fa36 = {
+      key: 'fa36',
+      name: 'FA-36 Game',
+      desc: '배틀패스 S5 티어 30 최종 보상 · 무미익 람다 날개·카나드·가동 날개 끝의 6세대 함재 스텔스 전투공격기 · 3D TVC · HPAA / SOD',
+      carrierCapable: true,
+      emptyLb: 36000,
+      fuelLb: 17000,
+      wetN: 80000 * LBF,       // 쌍발 합계 (기당 40,000lbf)
+      dryN: 52000 * LBF,
+      burnDry: (0.64 * 52000 / 3600) * 0.72,
+      abMul: 3.0,
+      S: 68.0,
+      cd0: 0.0125,
+      k: 0.095,
+      clA: 0.082 * R2D,
+      aStall: 26 * D2R,
+      clMax: 1.80,
+      maxAoA: 38 * D2R,
+      fcsAoA: 34 * D2R,
+      pr: 64 * D2R,
+      rr: 172 * D2R,
+      yr: 36 * D2R,
+      fcsG: 11,
+      structG: 14.5,
+      hp: 150,
+      gearH: 2.0,
+      gun: 400,
+      gunName: 'GAU-22/A 25mm',   // 좌측 흡입구 위 블리스터 25mm 4총열 기관포
+      gunRate: 55,
+      gunDmg: 12.5,
+      rwrDeg: 0.5,
+      stealthLock: 4500,
+      maws: { range: 11000 },
+      maxStt: 4,
+      sttPeriphery: 3.5,
+      twsSalvoMax: 4,
+      twsPenalty: 0.18,
+      supercruise: true,
+      hasIrst: true,
+      hasTgp: true,
+      tgpName: 'AN/AAQ-40 EOTS 광학표적지시',
+      tvc: { g: 9.0, gNeg: 5.0, gYaw: 4.0, drag: 0.05 },   // 엔진별 3패들 3D 노즐 (수직미익 대체 요 제어)
+      // 가동 날개 끝: 아음속 0° → M0.95~1.2 smoothstep으로 40° 하향 · 접히면 조파항력 x0.92 · 롤 x0.96 (초음속에서만 적용, 아음속 변화 없음)
+      wingtipFold: { maxDeg: 40, startMach: 0.95, fullMach: 1.2, rate: 30, waveDragMul: 0.92, rollMul: 0.96, yawStab: 1.05 },
+      fa36Specials: true,
+      ammoNames: { aim9: 'AIM-9X', aim120: 'AIM-120C' },
+      loadouts: [
+        { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim120', aim7: 0 },
+        { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 2, aim7Type: 'aim174' },
+      ],
+      loadouts2: [
+        { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 0, sdb: 8 },
+        { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim120', aim7: 0 },
+      ],
+      loadouts3: [
+        { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 0, sdb: 8 },
+        { aim9: 4, aim9Type: 'aim9', aim120: 4, aim120Type: 'aim120', aim7: 0 },
+      ],
+      loadouts4: [
+        { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim120', aim7: 0 },
+        { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 0, sdb: 8 },
+      ],
+    };
+  }
+
+  const k = 'fa36';
+  // 기동·에너지 프로파일: 같은 계열 6세대 무미익/카나드 가상기 값을 복사 (원본 객체 공유 금지)
+  for (const tbl of [
+    typeof BFM_PROFILE !== 'undefined' ? BFM_PROFILE : null,
+    typeof ENERGY_FIGHT_PROFILE !== 'undefined' ? ENERGY_FIGHT_PROFILE : null,
+    typeof SPEED_AGILITY_PROFILE !== 'undefined' ? SPEED_AGILITY_PROFILE : null,
+    typeof RSS_PROFILE !== 'undefined' ? RSS_PROFILE : null,
+  ]) {
+    if (!tbl || tbl[k]) continue;
+    const src = ['cfa44', 'adf01', 'x02s'].find((s) => tbl[s]);
+    if (src) tbl[k] = Object.assign({}, tbl[src]);
+  }
+  if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+    THROTTLE_AIRBRAKE_PROFILE.fa36 = { thrUp: 0.62, thrDn: 0.68, sbIn: 1.30, sbOut: 2.00, desc: '6세대 적응형 쌍발 엔진(빠른 추력 응답)과 엘레본·카나드 공력 제동' };
+  }
+  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.fa36 = { cat: 'SPECIAL', sub: '무미익 함재 스텔스 전투공격기' };
+  if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE.fa36 = 'STEALTH_TAILLESS';
+  if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK.fa36 = 'OMNI';   // 에이스 컴뱃 가상기 공통
+  if (typeof FICTIONAL_AIRCRAFT_KEYS !== 'undefined') FICTIONAL_AIRCRAFT_KEYS.add(k);
+  if (typeof AIRCRAFT_RWR !== 'undefined') {
+    AIRCRAFT_RWR.fa36 = { type: 'DIGITAL', model: '엔소 오더 통합 광대역 ESM', short: 'ENSO-EW', evasionTier: 4 };
+  }
+  if (typeof RADAR_PROFILE !== 'undefined') {
+    // 6세대 AESA (GMTI/SAR 지상 이동 표적 모드 포함 → SOD 락온) · XFA-27/ADF-01보다 한 단계 아래
+    RADAR_PROFILE.fa36 = { gen: 'AESA', radar: '엔소 오더 다기능 AESA (GMTI/SAR)', detRangeM: 205000, lockRangeM: 165000, fovDeg: 78, lookDownMul: 1.0, stealthDetMul: 1.40, lpi: true, gmti: true, gmtiRangeM: 150000, notchGateMs: 10, notchBlockT: 1.1 };
+  }
+  if (typeof AIRCRAFT_TOP_MACH !== 'undefined') AIRCRAFT_TOP_MACH.fa36 = 3.0;   // [설정] 6세대 가상기 공통
+  if (typeof CARRIER_CAPABLE_AC !== 'undefined' && Array.isArray(CARRIER_CAPABLE_AC) && !CARRIER_CAPABLE_AC.includes(k)) CARRIER_CAPABLE_AC.push(k);
+  if (typeof STORES !== 'undefined' && Array.isArray(STORES.internalAc) && !STORES.internalAc.includes(k)) STORES.internalAc.push(k);
+  if (typeof AC_GUN_MOUNT_OVERRIDE !== 'undefined') AC_GUN_MOUNT_OVERRIDE.fa36 = { xOff: -1.02, yOff: 0.54 };   // 좌측 흡입구 위 블리스터
+  if (typeof AC_GUN_MUZZLES !== 'undefined') AC_GUN_MUZZLES.fa36 = { convergenceM: 820, barrels: [[-1.02, 0.54, 6.25]] };
+  if (typeof AC_WEAPON_MOUNT_PROFILE !== 'undefined') {
+    const wmSrc = AC_WEAPON_MOUNT_PROFILE.adf01 || AC_WEAPON_MOUNT_PROFILE.x02s;
+    if (wmSrc) AC_WEAPON_MOUNT_PROFILE.fa36 = Object.assign({}, wmSrc, { halfSpan: 6.4 });
+  }
+  if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') {
+    PYLON_AIRFRAME_CAP_OVERRIDES.fa36 = { maxPayloadLb: 17000, maxArh: 8, maxIr: 4, maxAamTotal: 12, maxCruise: 0, maxAshm: 0 };
+  }
+  if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') {
+    UNIFIED_M3_LOADOUTS.fa36 = [
+      { aim9: 4, aim9Type: 'aim9', aim120: 0, aim7: 0, sdb: 8 },
+      { aim9: 4, aim9Type: 'aim9', aim120: 6, aim120Type: 'aim120', aim7: 0 },
+    ];
+  }
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+    TECH_TREE_AIRCRAFT.fa36 = {
+      key: 'fa36', nation: 'bp', gen: '6', genIdx: 4, col: 1, row: 4, cost: 0, prereq: [],
+      bpSeasonId: 's5_azure_trident', bpTierReq: 30, role: 'S5 T30 · 무미익 함재 스텔스 전투공격기',
+    };
+  }
+
+  if (typeof AC_FLAVOR !== 'undefined' && !AC_FLAVOR.fa36) {
+    AC_FLAVOR.fa36 = [
+      '엔소 오더가 제너럴 리소스의 시제기 XFA-36A의 설계를 이어받아 무미익 람다 날개와 전방 카나드, 가동 날개 끝을 하나로 묶고 항공모함 운용까지 고려해 완성한 쌍발 단좌 6세대 함재 스텔스 전투공격기.',
+      '수직미익을 없앤 무미익 날개는 레이더 반사를 크게 줄이는 대신 방향 안정성을 잃기 쉬워, 엔진마다 세 장의 패들로 배기를 위아래·좌우로 꺾는 3차원 추력편향 노즐이 꼬리날개의 역할을 대신한다. 날개 끝은 아음속에서는 평평하게 펴져 양력을 보태고 음속을 넘으면 아래로 꺾여 고속 비행의 안정성을 지키며 충격파 항력을 덜어 준다. 동체 양옆에는 분리판이 없는 DSI 흡입구가, 기수 아래에는 전자광학 표적 포드가 자리하며, 조종사는 투명한 일반 캐노피 아래 글래스 콕핏에서 기체를 다룬다.',
+      '무장은 모두 동체 안에 감춘다. 작은 측면 무장창 2개에는 열추적 미사일을, 큰 복부 무장창에는 중거리 공대공 미사일이나 소형 정밀 활공폭탄을 싣고, 좌측 흡입구 위 블리스터에는 25mm 기관포를 넣었다. 특수 격납부에는 일반 미사일의 약 두 배 위력을 내는 고출력 공대공 미사일 HPAA 2발과, 지상 이동 표적 탐지 레이더로 붙잡은 목표 위를 직선으로 지나가며 소형 자탄 10발을 일정한 간격으로 흩뿌리는 스탠드오프 디스펜서 SOD를 함께 갖춰 공중전과 지상 타격을 한 번의 출격에서 모두 해낸다.',
+      '소토아 공군에 배치된 뒤 함대 방공과 지상 타격을 오가는 임무에서 전투공격기라는 이름값을 해냈으며, 꼬리날개 없이도 일반 전투기에 뒤지지 않는 기동성을 보여 준 무미익 실증기 X-36의 설계 사상을 실전 기체로 옮긴 사례로 평가받는다. 고속에서 날개 끝을 접어 내리는 독특한 실루엣은 같은 계열에서 갈라져 나온 전자전형 기체에도 그대로 이어졌다.',
+      '싸움을 위해 길러진 닭에서 이름을 따 「게임(투계)」라는 애칭으로 불린다.',
+    ];
+  }
+
+  if (typeof WPN_FLAVOR !== 'undefined') {
+    const hpaaFl = {
+      title: 'HPAA',
+      sub: '엔소 오더 · FA-36 Game 특수 격납부 고출력 공대공 미사일 (2발 일제 발사)',
+      lines: [
+        '대형 고폭 탄두를 넣어 일반 단거리 공대공 미사일의 약 두 배 위력을 내도록 만든 고출력 공대공 미사일이다.',
+        '연료가 다 타는 개념 없이 순항 속도를 마하 2로 유지하는 지속 추진 모터를 쓰고, 정해진 비행 거리에 이르면 스스로 폭발한다. 발사 직후 짧은 부스트 구간에만 추력편향으로 급선회하며, 그 뒤에는 공력만으로 선회해 기동성은 구형 열추적 미사일보다도 낮다.',
+        '적외선 시커에 플레어 대응 회로가 없어 기만에 쉽게 끌려가지만, 잠시 뒤 진짜 표적을 다시 찾아 추적을 이어 간다.',
+        '한 번 조작으로 같은 표적에 짧은 간격을 두고 2발을 연속 발사해 약한 유도 성능을 물량으로 보완하며, 2발을 모두 쏜 뒤에는 격납부 재장전에 긴 시간이 걸린다.',
+        '고출력이라는 설계 목표를 그대로 이름에 담아 「HPAA(고출력 공대공 미사일)」로 불린다.',
+      ],
+    };
+    WPN_FLAVOR.hpaa = hpaaFl;
+    WPN_FLAVOR.HPAA = hpaaFl;
+    const sodFl = {
+      title: 'SOD',
+      sub: '엔소 오더 · FA-36 Game 특수 격납부 스탠드오프 디스펜서 (소형 자탄 10발)',
+      lines: [
+        '특수 격납부에 넣은 소형 자탄 10발을 목표 상공에서 일정한 간격으로 흩뿌리는 공대지 살포 체계다.',
+        '지상 이동 표적 탐지 레이더가 붙잡은 목표를 기준으로 기체의 고도와 지상 속도에서 자탄의 낙하 시간을 계산해, 목표를 가운데 두고 앞뒤 180m에 걸쳐 40m 간격의 직선 탄착선을 만든다. 목표가 움직이면 투하 시점도 그 위치를 따라 바뀐다.',
+        '조종사는 목표 쪽으로 기수를 맞춘 채 곧게 지나가기만 하면 되며, 진로가 크게 틀어지면 투하가 멈추고 남은 자탄은 다음 공격을 위해 보존된다.',
+        '자탄 한 발의 위력은 1,000파운드급 일반 폭탄보다 작지만 폭발 반경이 서로 이어진 띠를 만들어 차량 행렬이나 진지를 한 번에 휩쓴다.',
+        '적 방공망 바깥에서 쓰는 살포기라는 뜻을 담아 「SOD(스탠드오프 디스펜서)」로 불린다.',
+      ],
+    };
+    WPN_FLAVOR.SOD = sodFl;
+    WPN_FLAVOR.sod_sub = sodFl;
+    if (typeof BOMB !== 'undefined' && BOMB.sod_sub) WPN_FLAVOR[BOMB.sod_sub.name] = sodFl;
+  }
+})();
+
 // Wave 2~4 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)
 bpRegisterReadySeasons();

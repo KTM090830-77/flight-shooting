@@ -449,7 +449,9 @@ function bombExplode(W, b, pos) {
     const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(b.type, g) : 1.0;
     const buddyB = (typeof getBuddyLaserBonusForPos === 'function') ? getBuddyLaserBonusForPos(W, g.pos) : { active: false, dmgMul: 1.0 };
     const dmg = B.dmg * (1 - 0.7 * k) * resMul * wingMul * matchMul * buddyB.dmgMul;
-    hurt(W, g, dmg, b.fromWing ? (B.name + ' (아군)') : B.name); if (!g.friendly) hit++;
+    // FA-36 SOD 자탄: 런 ID를 피해 출처에 실어 멀티플레이 기지 피격 신고(sendBaseHit)로 전달 → 서버가 런당 기지 피해 합계를 제한
+    const sodCred = b.sodRunId ? { by: 'player', type: 'bomb', sodRunId: b.sodRunId } : undefined;
+    hurt(W, g, dmg, b.fromWing ? (B.name + ' (아군)') : B.name, sodCred); if (!g.friendly) hit++;
     if (buddyB.active && !b.fromWing && typeof call === 'function') call(W, '🎯 BUDDY LASE HIT (+20% DMG)', '#7dff8a');
   }
   if (typeof mpSurfaceSplash === 'function' && B) hit += mpSurfaceSplash(W, pos, B.radius, B.dmg * wingMul, B.name, { skip: !!b.fromWing, includeRemote: true, falloff: 0.7 });
@@ -457,7 +459,7 @@ function bombExplode(W, b, pos) {
     if (b.type === 'kab500' || b.type === 'walleye') W.stats.hits.agm++;
     else W.stats.hits.bomb++;
   }
-  if (!hit && !b.fromWing && W.mission === 2) msg(W, B.name + ' 빗나감 (표적에서 ' + (W.ground.filter((g) => g.alive).reduce((m, g) => Math.min(m, V.dist(g.pos, pos)), 1e9) | 0) + 'm)', 3);
+  if (!hit && !b.fromWing && !b.sodRunId && W.mission === 2) msg(W, B.name + ' 빗나감 (표적에서 ' + (W.ground.filter((g) => g.alive).reduce((m, g) => Math.min(m, V.dist(g.pos, pos)), 1e9) | 0) + 'm)', 3);
 }
 
 function cbuCollectSmartTargets(W, centerPos, maxR) {

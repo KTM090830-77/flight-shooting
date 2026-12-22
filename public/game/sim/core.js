@@ -2297,7 +2297,7 @@ function hurt(W, a, amt, src, cred, atkPos, atkVel) {
       const fromPlayer = (cred && cred.by === 'player') || (!cred && !/AAG|CIWS|SAM|파편|충격파 스침/i.test(String(src || '')));
       if (fromPlayer && a.mpBaseTeam !== W.mpTeam && typeof window.MP_NET.sendBaseHit === 'function') {
         const inAsm = !!(W.mpAsmState && W.mpAsmState.active);
-        window.MP_NET.sendBaseHit(a.mpBaseTeam, amt, src, !!(cred && cred.isNuke), cred && cred.nukeEventId, inAsm);
+        window.MP_NET.sendBaseHit(a.mpBaseTeam, amt, src, !!(cred && cred.isNuke), cred && cred.nukeEventId, inAsm, (cred && cred.sodRunId) || null);
         if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: false });
       }
       return;
@@ -4182,6 +4182,7 @@ function stepResupply(W, p, dt) {
         if (typeof resetCcrpSeq === 'function') resetCcrpSeq(p);
         p.gunHeat = 0; p.gunOverheated = false; p.gunLockT = 0; p._fuelMsg = 0;
         p.dircmReady = null; p.dircmTgt = null; p.dircmTime = 0;
+        if (p.fa36Sp) p.fa36Sp = null;   // FA-36 HPAA·SOD: 보급 시 만재 상태로 다시 생성 (getFa36SpState)
         if (W.mission === 4 && baseKind === 'CARRIER' && W.carrier && W.carrier.alive) {
           // 미션 5.5(핵폭격) 이륙 페이즈와 동일하게 캐터펄트 사출 위치로 이동 & 시점 리셋!
           // 여기서 바로 스로틀 올려 이륙하면 2단계 수리 없음 / 그대로 대기하면 기체 수리 진행

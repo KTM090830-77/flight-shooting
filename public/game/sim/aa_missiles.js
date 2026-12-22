@@ -126,6 +126,8 @@ function activeIrWpnKey(u) {
   if (!u) return null;
   if (u.wsel === 1) return resolveIrWpnKey(u);
   if (u.wsel === 2 && u.slot2 && WPN[u.slot2] && WPN[u.slot2].seek === 'IR') return u.slot2;
+  // FA-36 0번 HPAA: 1번 IR 미사일과 같은 시커 락온 흐름(P.irTgt / irLockOK)을 HPAA 제원으로 사용
+  if (u.wsel === 0 && u.ac && u.ac.fa36Specials && WPN.hpaa && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(u, 0, 'HPAA')) return 'hpaa';
   return null;
 }
 
@@ -291,7 +293,10 @@ function launch(W, owner, type, tgt) {
   const w = WPN[type], side = (owner.side9 = -(owner.side9 || 1));
   const aamCat = (w && w.seek === 'IR' && type !== 'r27et') ? 'ir' : (type === 'aim7' || type === 'aim7p' || type === 'r37' || type === 'meteor' || type === 'r27er' || type === 'aim174' || type === 'r3r' || type === 'r530' || type === 'super530d') ? 'bvr' : 'arh';
   let rel = null;
-  if (owner.kind === 'player') {
+  if (owner.kind === 'player' && w && w.slot0Special) {
+    // 0번 특수 격납부 고정 무장(FA-36 HPAA): 일반 IR 파일런 재고를 소모하지 않고 복부 특수 격납부에서 사출
+    rel = { arm: side * 0.05, zone: 'internal', unitLb: w.lb || 0, stationId: 'SP-FA36' };
+  } else if (owner.kind === 'player') {
     rel = consumePylonStore(owner, aamCat, type, side);
   }
   const mnt = (typeof resolveWeaponLaunchMount === 'function')
@@ -424,6 +429,8 @@ function fire(W) {
       if (actId === 'TLS') { triggerStealthBayOpen(P, W); return startPlayerAdfxTls(W); }
       if (actId === 'RAILGUN' || (actId && actId.startsWith('RAILGUN:'))) { triggerStealthBayOpen(P, W); return startPlayerRailgun(W); }
       if (actId && actId.startsWith('HELIOS:')) { triggerStealthBayOpen(P, W); return startPlayerHeliosCore(W); }
+      if (actId === 'HPAA' && typeof fireHpaa === 'function') return fireHpaa(W);
+      if (actId === 'SOD' && typeof startSodRun === 'function') return startSodRun(W);
       if (P.hasKh31p) { triggerStealthBayOpen(P, W); return fireKh31p(W); }
       return;
     }
@@ -1437,6 +1444,13 @@ function missileDmgVsAir(m, T) {
   return baseMax * (c.frac[0] + rnd() * (c.frac[1] - c.frac[0]));
 }
 
+// 아군(플레이어·윙맨) 미사일의 공중 표적 명중 피해: 기본 피해 x 무장별 선택 배율 w.dmgMul (현재 FA-36 HPAA x2만 사용, 그 밖의 미사일은 1)
+function missileHitDmgVsAir(m, T) {
+  const base = missileDmgVsAir(m, T);
+  const mul = (m && m.w && Number.isFinite(m.w.dmgMul) && m.w.dmgMul > 0) ? m.w.dmgMul : 1;
+  return base * mul;
+}
+
 function stepMissile(W, m, dt) {
   const w = m.w; m.t += dt; m.tick -= dt;
   const doTick = m.tick <= 0; if (doTick) m.tick += 0.1;
@@ -2153,7 +2167,7 @@ function stepMissile(W, m, dt) {
     if (sc.dist < R) {
       m.alive = false; W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
       const isFriendlyHit = !!(m.owner && A.side === m.owner.side);
-      const dmg = isFriendlyHit ? 75 : (m.owner.side === 0 ? missileDmgVsAir(m, A) : (A === W.carrier ? 240 : MISSILE_DMG_VS_PLAYER[0] + rnd() * (MISSILE_DMG_VS_PLAYER[1] - MISSILE_DMG_VS_PLAYER[0])));
+      const dmg = isFriendlyHit ? 75 : (m.owner.side === 0 ? missileHitDmgVsAir(m, A) : (A === W.carrier ? 240 : MISSILE_DMG_VS_PLAYER[0] + rnd() * (MISSILE_DMG_VS_PLAYER[1] - MISSILE_DMG_VS_PLAYER[0])));
       const hitSrc = (isFriendlyHit ? '[아군 오인 피격] ' : '') + wpnDisplayName(m.owner, m.type) + (w.seek === 'IR' ? ' (IR)' : w.seek === 'SARH' ? ' (SARH, 발사기 STT 유지)' : ' (ARH)');
       if (A.kind === 'player' && m.owner) {
         W.lastHitMeta = {

@@ -414,6 +414,47 @@ function drawGunSight(ctx, W) {
 
 function drawAgmReticle(ctx, W) {
   const P = W.player;
+  // Slot 0: FA-36 HPAA(IR 시커 원은 drawSeeker가 그림) / SOD(지상 탄착 마커는 drawCcip가 그림) 상태 표시
+  if (P && P.alive && P.wsel === 0 && P.ac && P.ac.fa36Specials && typeof getFa36SpState === 'function' && typeof isSlotWeaponActive === 'function') {
+    const fs = getFa36SpState(P);
+    if (isSlotWeaponActive(P, 0, 'HPAA')) {
+      const H = fs.hpaa;
+      const t = P.irTgt && P.irTgt.alive ? P.irTgt : null;
+      const col = H.reloadT > 0 ? '#888' : H.queue.length ? '#ffd24a' : t ? '#ff9a3c' : '#ffdf78';
+      const s = H.queue.length
+        ? 'HPAA SALVO — 2번째 탄 발사 중'
+        : H.reloadT > 0
+          ? `HPAA RELOADING (${H.reloadT.toFixed(1)}s)`
+          : t
+            ? `HPAA x${H.ammo} IR LOCK [${t.callsign || t.code || 'TGT'} · ${(V.dist(t.pos, P.pos) / 1000).toFixed(1)}km] — 좌클릭 2발 일제 발사`
+            : `HPAA x${H.ammo} READY — 시커 원 안에 표적을 넣어 IR 락온하세요 (마하 2 지속추진 · 피해 2배)`;
+      txt(ctx, s, VW / 2, VH * 0.64, col, 'center', 14);
+      return;
+    }
+    if (isSlotWeaponActive(P, 0, 'SOD')) {
+      const D = fs.sod, S = FA36_SOD_SPEC;
+      const tgt = D.run ? D.run.tgt : ((P.gmtiLock && P.gmtiLock.alive) ? P.gmtiLock : null);
+      const sol = D.sol || (typeof computeSodSolution === 'function' ? computeSodSolution(W, P, tgt) : null);
+      let s, col = '#ff7ad9';
+      if (D.run) {
+        s = `SOD RUN ${D.run.released}/${S.count} — 직선 유지 (이탈 ${S.abortDevDeg}° 초과 시 중단)`;
+        col = sol && sol.onTarget ? '#5dff8a' : '#ff7ad9';
+      } else if (D.reloadT > 0) {
+        s = `SOD RELOADING (${D.reloadT.toFixed(1)}s) · 자탄 ${D.ammo}`; col = '#888';
+      } else if (!tgt) {
+        s = `SOD ${D.ammo} — GMTI 락온 필요 (R키로 지상/해상 표적 락온)`; col = '#fa4';
+      } else if (sol) {
+        const okAlt = sol.agl >= S.minAglM && sol.agl <= S.maxAglM, okSpd = sol.vH >= S.minGsMs, okBrg = sol.bearingDeg != null && sol.bearingDeg <= S.startAlignDeg;
+        s = `SOD ${D.ammo} GMTI [${tgt.name || tgt.callsign || 'GROUND'} · ${((sol.distH || 0) / 1000).toFixed(1)}km] 방위 ${Math.round(sol.bearingDeg || 0)}° · AGL ${Math.round(sol.agl)}m · ${Math.round(sol.vH)}m/s`
+          + (okAlt && okSpd && okBrg ? ' — 좌클릭 투하 무장' : ` — ${!okAlt ? 'AGL 300m~8km' : !okSpd ? '지상 속도 180m/s 이상' : '방위 10° 이내'} 필요`);
+        col = okAlt && okSpd && okBrg ? '#ff7ad9' : '#fa4';
+      } else {
+        s = `SOD ${D.ammo}`;
+      }
+      txt(ctx, s, VW / 2, VH * 0.64, col, 'center', 14);
+      return;
+    }
+  }
   // Slot 5: 다연장 무유도 로켓 포드(Hydra-70 / S-8KOM) CCIP 탄착 조준 레티클
   if (P.wsel === 5 && P.alive && P.hasRocket && (typeof isSlotWeaponActive !== 'function' || isSlotWeaponActive(P, 5, 'ROCKET'))) {
     const rSpec = typeof rocketSpec === 'function' ? rocketSpec(P) : { name: 'Hydra-70', radius: 14, range: 5200 };
@@ -3065,6 +3106,14 @@ function drawWeaponRackPanel(ctx, W, P) {
     }
     wl.push([0, `${rSpec.name} [${rgSt}]`, isMag && P.rg ? (P.rg.magAmmo != null ? P.rg.magAmmo : rSpec.magSize) : 1, 'EML', 'RAILGUN', 0]);
   }
+  if (P.ac && P.ac.fa36Specials && typeof getFa36SpState === 'function' && typeof FA36_SOD_SPEC !== 'undefined') {
+    // FA-36 Game: 0번 HPAA(2발 일제) / SOD(자탄 수 표시 — 원작 'SOD 8' 방식)
+    const fs = getFa36SpState(P);
+    const hS = fs.hpaa.queue.length ? 'SALVO' : fs.hpaa.reloadT > 0 ? `RLD ${Math.ceil(fs.hpaa.reloadT)}s` : 'RDY';
+    wl.push([0, `HPAA 2발 일제 [${hS}]`, fs.hpaa.ammo, `x${fs.hpaa.ammo}`, 'HPAA', 0]);
+    const dS = fs.sod.run ? `RUN ${fs.sod.run.released}/${FA36_SOD_SPEC.count}` : fs.sod.reloadT > 0 ? `RLD ${Math.ceil(fs.sod.reloadT)}s` : 'RDY';
+    wl.push([0, `SOD 디스펜서 [${dS}]`, fs.sod.ammo, `SOD ${fs.sod.ammo}`, 'SOD', 0]);
+  }
   if (P.ac && P.ac.bellyEml) {
     const bl = P.belly || { state: 'IDLE', cd: 0 };
     const bSt = bl.state === 'CHARGE' ? `CHG ${Math.max(0, bl.t).toFixed(1)}s` : bl.cd > 0 ? `${Math.ceil(bl.cd)}s` : 'RDY';
@@ -3096,7 +3145,7 @@ function drawWeaponRackPanel(ctx, W, P) {
     const sel = subId && typeof isSlotWeaponActive === 'function'
       ? isSlotWeaponActive(P, effSlot, subId)
       : P.wsel === n;
-    const empty = cnt <= 0 && !(n === 0 && (P.hasRailgun || P.ac.hasRailgun || P.hasTls || P.ac.hasTls));
+    const empty = cnt <= 0 && !(n === 0 && (P.hasRailgun || P.ac.hasRailgun || P.hasTls || P.ac.hasTls || P.ac.fa36Specials));
     if (sel) {
       drawChamferBox(ctx, px + 6, ry, pw - 12, rowH - 2, 'rgba(45, 105, 65, 0.85)', '#ffea55', 4, 1.6);
       ctx.fillStyle = '#ffea55';

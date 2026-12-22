@@ -5222,13 +5222,13 @@
         weapon: String(weapon || 'MISSILE').slice(0, 40),
       });
     },
-    sendBaseHit(targetTeam, dmg, weapon, isNuke, explicitEventId, asmCorridor) {
+    sendBaseHit(targetTeam, dmg, weapon, isNuke, explicitEventId, asmCorridor, sodRunId) {
       if (!MP_STATE.inMatch || !MP_STATE.connected || !targetTeam) return;
       MP_STATE.eventSeq++;
       const W = getActiveWorld();
       const inAsm = asmCorridor != null ? !!asmCorridor : !!(W && W.mpAsmState && W.mpAsmState.active);
       const asmGates = inAsm && W && W.mpAsmState ? (W.mpAsmState.gatesPassed || 1) : 0;
-      sendWs({
+      const payload = {
         type: 'conquest:base_hit',
         eventId: explicitEventId || `${MP_STATE.peerId}_b_${MP_STATE.eventSeq}`,
         targetTeam,
@@ -5237,7 +5237,10 @@
         isNuke: !!isNuke,
         asmCorridor: inAsm, // 참고용: 서버는 자체 게이트 진행 판정으로 ASM 배율을 정함
         asmGates,
-      });
+      };
+      // FA-36 SOD 자탄: 런 ID (서버가 피어·런별 기지 피해 합계 1,000 상한 적용)
+      if (sodRunId) payload.sodRunId = String(sodRunId).slice(0, 40);
+      sendWs(payload);
     },
     // JTAC(IFV/순양함) ASM 루트 지정 요청 — 서버가 구역·정차 8초·플랜 상태를 검증 후 conquest:jtac_result로 응답
     sendJtacDesignate(ipIdx, routeId) {

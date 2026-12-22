@@ -1891,6 +1891,10 @@ function getLoadoutWeaponsForInspect(ac, L) {
   }
   if (L.aargm > 0) items.push({ key: 'AGM-88G', label: `${AARGM.name} x${L.aargm}`, slot: 'SLOT 6 [AARGM-ER]' });
   if (L.hasTls || ac.hasTls) items.push({ key: 'ZOI-TLS 레이저', label: 'ZOI-TLS', slot: 'SLOT 0 [TLS]' });
+  if (ac.fa36Specials) {
+    items.push({ key: 'HPAA', label: 'HPAA 고출력 공대공 미사일 x2 (2발 일제)', slot: 'SLOT 0 [HPAA]' });
+    items.push({ key: 'SOD', label: 'SOD 스탠드오프 디스펜서 · 자탄 x10', slot: 'SLOT 0 [SOD]' });
+  }
   if (L.mpbm > 0) items.push({ key: 'MPBM (Hypersthene)', label: `MPBM x${L.mpbm}`, slot: 'SLOT 6 [MPBM]' });
   if (L.hasIepws) items.push({ key: 'IEPWS (ECM+DIRCM)', label: 'IEPWS', slot: 'MODULE [X키]' });
   if (L.admm > 0) items.push({ key: 'ADMM', label: `ADMM x${L.admm}`, slot: 'SLOT 6 [ADMM]' });

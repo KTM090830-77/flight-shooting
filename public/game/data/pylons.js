@@ -186,6 +186,10 @@ function getPylonOptMeta(ac, optId, qty) {
   if (optId === 'helios_core') {
     return { id: 'helios_core', qty: 1, name: 'HELIOS CORE · 기수 고정 (FAN / AEGIS)', shortName: 'HELIOS CORE', cat: 'helios_core', slot: '0', unitLb: 680, totalLb: 680, cdA: 0, rcsPen: 0 };
   }
+  if (optId === 'fa36_sp') {
+    // FA-36 Game 특수 격납부: HPAA 2발(330lb x2) + SOD 자탄 10발(240lb x10) + 살포기 구조물 — 기체 고정, 0번 슬롯 순환
+    return { id: 'fa36_sp', qty: 1, name: 'HPAA 2발 일제 + SOD 자탄 10발 · 특수 격납부 고정', shortName: 'HPAA / SOD', cat: 'fa36_sp', slot: '0', unitLb: 3080, totalLb: 3080, cdA: 0, rcsPen: 0 };
+  }
   if (optId === 'tls_raven') {
     return { id: 'tls_raven', qty: 1, name: 'ZOI-TLS 전술 레이저 포드', shortName: 'ZOI-TLS', cat: 'tls_raven', slot: '0', unitLb: 680, totalLb: 680, cdA: 0, rcsPen: 0 };
   }
@@ -2942,6 +2946,19 @@ function getPylonSchema(ac, mission) {
       );
       break;
     }
+    case 'fa36': {
+      // FA-36 Game (배틀패스 S5 T30 · 무미익 함재 스텔스 전투공격기): 무장창 3개 — 작은 측면창 2(열추적 미사일 전용) + 큰 복부창 1(AAM 또는 SDB 택1)
+      //  + 특수 격납부 SP: HPAA 2발 일제 + SOD 자탄 10발 고정 (0번 슬롯 순환) · 외부 파일런 없음
+      const sideBay = [_mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('aim9m', 2)];
+      const bellyBay = [_mkOpt('aim120', 6), _mkOpt('aim120', 4), _mkOpt('sdb', 8), _mkOpt('sdb', 4), _mkOpt('aim174', 2)];
+      S.push(
+        _mkStation('SP-FA36', '특수 격납부 · HPAA + SOD 고정', 'special', 0.00, 0.00, 0.30, [_mkOpt('fa36_sp', 1)], { locked: true, noEmpty: true, lockReason: 'HPAA · SOD 항상 장착 (0번 순환)' }),
+        _mkStation('IB-SL', '측면 좌측창 · 열추적 전용', 'internal', -0.22, -0.44, 0.50, sideBay),
+        _mkStation('IB-C', '복부 대형 무장창', 'internal', 0.00, 0.00, 0.52, bellyBay),
+        _mkStation('IB-SR', '측면 우측창 · 열추적 전용', 'internal', 0.22, 0.44, 0.50, sideBay),
+      );
+      break;
+    }
     // ===== 1~2세대 클래식 제트기 14종 기체별 고유 파일런 (AIM-9B / R-3S / 무유도 로켓·폭탄 고증 분리) =====
     case 'f86f':
     case 'f86f_rok': {
@@ -3679,7 +3696,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a' || ac.key === 'xf10f' || ac.key === 'yf12a' || ac.key === 'xfv12a' || ac.key === 'xb70a') return schema;
+  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a' || ac.key === 'xf10f' || ac.key === 'yf12a' || ac.key === 'xfv12a' || ac.key === 'xb70a' || ac.key === 'fa36') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {
@@ -4298,6 +4315,8 @@ function compilePylonLoadout(ac, selections, mission) {
         break;
       case 'std_eml':
         break;   // 기체 고정 무장 (AIRCRAFT.xfa27rail.stdEml)
+      case 'fa36_sp':
+        break;   // 기체 고정 무장 (AIRCRAFT.fa36.fa36Specials: HPAA / SOD)
       case 'uav45':
         L.uav45 += opt.qty;
         break;

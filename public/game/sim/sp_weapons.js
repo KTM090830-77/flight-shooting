@@ -2191,3 +2191,185 @@ function stepWingmenWithUav45Autonomy(W, dt) {
   }
 }
 
+
+// ============================================================================
+// FA-36 Game 특수 무장 (0번 슬롯 순환): HPAA 2발 일제 / SOD 자탄 10발 직선 투하
+//  사양: FA36_HPAA_SPEC · FA36_SOD_SPEC · WPN.hpaa · BOMB.sod_sub (data/battlepass.js, BATTLEPASS_S5_S8_IMPLEMENTATION §9.12)
+// ============================================================================
+function getFa36SpState(P) {
+  if (!P || !P.ac || !P.ac.fa36Specials || typeof FA36_HPAA_SPEC === 'undefined' || typeof FA36_SOD_SPEC === 'undefined') return null;
+  if (!P.fa36Sp) {
+    P.fa36Sp = {
+      hpaa: { ammo: FA36_HPAA_SPEC.mag, reloadT: 0, queue: [] },
+      sod: { ammo: FA36_SOD_SPEC.count, reloadT: 0, run: null, lastRun: null, sol: null },
+    };
+  }
+  return P.fa36Sp;
+}
+
+// HPAA: 1번 IR 미사일과 같은 시커 락(P.irTgt, activeIrWpnKey → 'hpaa')이 있어야 발사. 같은 표적에 salvoGap 간격으로 2발, 일제 사격이 끝나면 reloadT 뒤 2발 재장전
+function fireHpaa(W) {
+  const P = W && W.player;
+  const st = getFa36SpState(P);
+  if (!st || !P.alive || typeof WPN === 'undefined' || !WPN.hpaa) return false;
+  const H = st.hpaa, S = FA36_HPAA_SPEC;
+  if (H.queue.length) return false;
+  if (H.reloadT > 0 || H.ammo <= 0) { msg(W, `HPAA 재장전 중 (${Math.max(0, H.reloadT).toFixed(1)}s)`, 1.4); return false; }
+  const tgt = (P.irTgt && P.irTgt.alive) ? P.irTgt : null;
+  if (!tgt) { msg(W, 'HPAA: IR 락온 필요 — 시커 원 안에 표적을 넣어 락온하세요', 1.6); return false; }
+  triggerStealthBayOpen(P, W);
+  const n = Math.min(S.salvo, H.ammo);
+  H.ammo--;
+  launch(W, P, S.key, tgt);
+  for (let i = 1; i < n; i++) H.queue.push({ tgt, delay: S.salvoGap * i });
+  if (!H.queue.length) H.reloadT = S.reloadT;
+  P.irLockT = 0; P.irLockPrev = null;
+  call(W, `FOX TWO ×${n} (HPAA)`, '#ff9a3c');
+  return true;
+}
+
+// SOD 자탄 사출 상태: 복부 특수 격납부(기체 아래 1.2m)에서 기체 속도 그대로 분리 — 낙하 예측(computeSodSolution)과 실제 투하가 같은 값을 쓴다
+function sodReleaseState(P) {
+  return { pos: V.madd(P.pos, P.u || [0, 1, 0], -1.2), vel: P.vel.slice() };
+}
+
+// SOD 투하 해: 지금 놓으면 떨어질 지점(imp, 낙하 시간 tFall은 고도·항력 반영 적분)과 지상 진행 방향, 표적 기준 종·횡 거리
+//  자탄 i의 낙하 지점 오프셋 o_i = (i - 4.5) x 40m → imp가 표적 기준 진행 방향으로 o_i에 도달하는 순간(= 표적까지 수평 거리 v·t_fall - o_i) 자탄 i를 놓는다
+function computeSodSolution(W, P, tgt) {
+  if (!P || !P.alive || P.onGround || typeof FA36_SOD_SPEC === 'undefined') return null;
+  const S = FA36_SOD_SPEC;
+  const rs = sodReleaseState(P);
+  const imp = bombImpact(S.subType, rs.pos, rs.vel, S.simDt, 120);
+  if (!imp || !imp.pos) return null;
+  const vH = Math.hypot(P.vel[0], P.vel[2]);
+  let fx = vH > 1 ? P.vel[0] / vH : P.f[0];
+  let fz = vH > 1 ? P.vel[2] / vH : P.f[2];
+  const fl = Math.hypot(fx, fz) || 1;
+  fx /= fl; fz /= fl;
+  const offs = [];
+  for (let i = 0; i < S.count; i++) offs.push((i - (S.count - 1) / 2) * S.spacingM);
+  const pattern = offs.map((o) => {
+    const x = imp.pos[0] + fx * o, z = imp.pos[2] + fz * o;
+    return [x, terrainH(x, z), z];
+  });
+  const sol = {
+    imp: imp.pos, tFall: imp.t, vH, fwd: [fx, fz], agl: P.pos[1] - terrainH(P.pos[0], P.pos[2]), offs, pattern,
+    tgt: null, alongImp: null, crossImp: null, bearingDeg: null, distH: null, onTarget: false,
+  };
+  if (tgt && tgt.alive && tgt.pos) {
+    const dx = imp.pos[0] - tgt.pos[0], dz = imp.pos[2] - tgt.pos[2];
+    sol.tgt = tgt;
+    sol.alongImp = dx * fx + dz * fz;        // < 0: 낙하 지점이 아직 표적 앞쪽 / > 0: 표적을 지나침
+    sol.crossImp = dz * fx - dx * fz;        // 좌우 편차
+    const bx = tgt.pos[0] - P.pos[0], bz = tgt.pos[2] - P.pos[2], bl = Math.hypot(bx, bz);
+    sol.distH = bl;
+    sol.bearingDeg = bl > 1 ? Math.acos(clamp((bx * fx + bz * fz) / bl, -1, 1)) * R2D : 0;
+    const half = offs[offs.length - 1];
+    sol.onTarget = Math.abs(sol.crossImp) <= S.hitCorridorM + (tgt.radius || 0) && Math.abs(sol.alongImp) <= half + S.markerR;
+  }
+  return sol;
+}
+
+// SOD 투하 개시(좌클릭): GMTI 락온 필수 · AGL 300m~8km · 지상 속도 180m/s 이상 · 진행 방향과 표적 방위 차 10° 이내 · 첫 투하 지점 앞에서만
+function startSodRun(W) {
+  const P = W && W.player;
+  const st = getFa36SpState(P);
+  if (!st || !P.alive) return false;
+  const S = FA36_SOD_SPEC, D = st.sod;
+  if (D.run) { msg(W, `SOD 투하 진행 중 (${D.run.idx}/${S.count})`, 1.2); return false; }
+  if (D.reloadT > 0 || D.ammo <= 0) { msg(W, `SOD 재장전 중 (${Math.max(0, D.reloadT).toFixed(1)}s)`, 1.4); return false; }
+  if (P.onGround) { msg(W, '지상에서는 투하 불가', 1.5); return false; }
+  const tgt = (P.gmtiLock && P.gmtiLock.alive) ? P.gmtiLock : null;
+  if (!tgt) { msg(W, 'SOD: GMTI 지상 레이더 락온 필요 (R키로 지상/해상 표적 락온)', 2.2); return false; }
+  const sol = computeSodSolution(W, P, tgt);
+  if (!sol) { msg(W, 'SOD: 낙하 지점 계산 불가', 1.6); return false; }
+  if (sol.agl < S.minAglM || sol.agl > S.maxAglM) { msg(W, `SOD: AGL ${S.minAglM}m ~ ${S.maxAglM / 1000}km에서만 투하할 수 있습니다 (현재 ${Math.round(sol.agl)}m)`, 2.2); return false; }
+  if (sol.vH < S.minGsMs) { msg(W, `SOD: 지상 속도 ${S.minGsMs}m/s 이상 필요 (현재 ${Math.round(sol.vH)}m/s)`, 2.0); return false; }
+  if (sol.bearingDeg > S.startAlignDeg) { msg(W, `SOD: 진행 방향과 표적 방위 차이 ${sol.bearingDeg.toFixed(0)}° — ${S.startAlignDeg}° 이내로 맞추고 직선 진입하세요`, 2.2); return false; }
+  const firstIdx = S.count - D.ammo;
+  if (sol.alongImp >= sol.offs[firstIdx]) { msg(W, 'SOD: 투하 거리 부족 — 표적에서 더 떨어진 곳에서 직선 진입하세요', 2.0); return false; }
+  triggerStealthBayOpen(P, W);
+  D.run = { tgt, hdg0: sol.fwd.slice(), idx: firstIdx, t: 0, runId: null, released: 0 };
+  D.sol = sol;
+  call(W, `SOD ARMED — ${D.ammo} SUBMUNITIONS`, '#ff7ad9');
+  msg(W, `SOD 자동 투하 무장 · 표적 상공을 직선으로 통과하면 ${S.spacingM}m 간격 ${D.ammo}발 자동 투하 (진로 ${S.abortDevDeg}° 이상 이탈 시 중단)`, 3.0);
+  return true;
+}
+
+function releaseSodBomblet(W, P, R) {
+  const st = P.fa36Sp, D = st.sod, S = FA36_SOD_SPEC, B = BOMB[S.subType];
+  if (!R.runId) R.runId = 'sod_' + Math.round((W.t || 0) * 1000);   // 런 ID = 첫 자탄 투하 시각 (서버가 피어별로 런당 기지 피해 합계를 제한)
+  const rs = sodReleaseState(P);
+  W.bombs.push({
+    id: ++_id, type: S.subType, name: B ? B.name : 'SOD', pos: rs.pos, vel: rs.vel, mountType: 'main_bay', stationId: 'SP-FA36',
+    owner: P, hp: 40, hpMax: 40, hitRadius: 1.6, t: 0, alive: true, trail: [], target: null, sodRunId: R.runId, sodIdx: R.idx,
+  });
+  D.ammo--;
+  R.released++;
+  if (W.stats) {
+    W.stats.bombs = (W.stats.bombs || 0) + 1;
+    if (W.stats.shotsFired) W.stats.shotsFired.bomb++;
+  }
+}
+
+function endSodRun(W, P, why, completed) {
+  const D = P.fa36Sp.sod, R = D.run, S = FA36_SOD_SPEC;
+  if (!R) return;
+  D.lastRun = { released: R.released, why, completed: !!completed, runId: R.runId };
+  D.run = null;
+  if (R.released > 0) D.reloadT = S.reloadT;   // 런 종료 후 재장전 (완료·중단 공통, 투하 전 중단이면 장전 없이 자탄 보존)
+  if (completed) {
+    call(W, `SOD RUN COMPLETE — ${R.released} AWAY`, '#7dff8a');
+  } else {
+    call(W, `SOD ABORT — ${why}`, '#ff9a3c');
+    msg(W, `SOD 투하 중단 (${why}) · 투하 ${R.released}발 / 잔여 ${D.ammo}발 보존${R.released > 0 ? ` · ${S.reloadT}초 재장전` : ''}`, 2.6);
+  }
+}
+
+function stepSodRun(W, P, D, dt) {
+  const S = FA36_SOD_SPEC, R = D.run;
+  R.t += dt;
+  if (!R.tgt || !R.tgt.alive) { D.sol = null; endSodRun(W, P, '표적 소실', false); return; }
+  const sol = computeSodSolution(W, P, R.tgt);   // 매 프레임 표적 위치 갱신 (이동 표적 추종)
+  D.sol = sol;
+  if (!sol) { endSodRun(W, P, '낙하 지점 계산 불가', false); return; }
+  const dev = Math.acos(clamp(sol.fwd[0] * R.hdg0[0] + sol.fwd[1] * R.hdg0[1], -1, 1)) * R2D;
+  if (dev > S.abortDevDeg) { endSodRun(W, P, `진로 ${dev.toFixed(0)}° 이탈`, false); return; }
+  if (R.t > S.runTimeoutT) { endSodRun(W, P, '시간 초과', false); return; }
+  while (R.idx < S.count && D.ammo > 0 && sol.alongImp >= sol.offs[R.idx]) {
+    releaseSodBomblet(W, P, R);
+    R.idx++;
+  }
+  if (R.idx >= S.count || D.ammo <= 0) endSodRun(W, P, '완료', true);
+}
+
+function stepFa36Specials(W, P, dt) {
+  const st = getFa36SpState(P);
+  if (!st || !P.alive) return;
+  const H = st.hpaa, HS = FA36_HPAA_SPEC, D = st.sod, S = FA36_SOD_SPEC;
+  // HPAA 일제 사격 대기열 (같은 표적 2번째 탄) → 일제 사격이 끝나면 재장전 시작
+  if (H.queue.length) {
+    for (const q of H.queue) q.delay -= dt;
+    while (H.queue.length && H.queue[0].delay <= 0) {
+      const q = H.queue.shift();
+      if (q.tgt && q.tgt.alive && H.ammo > 0) {
+        H.ammo--;
+        launch(W, P, HS.key, q.tgt);
+      }
+      if (!H.queue.length) H.reloadT = HS.reloadT;
+    }
+  } else if (H.reloadT > 0) {
+    H.reloadT -= dt;
+    if (H.reloadT <= 0) { H.reloadT = 0; H.ammo = HS.mag; call(W, 'HPAA RELOADED', '#9fe0ff'); }
+  }
+  // SOD 런 진행 / 재장전 / HUD용 투하 해 갱신
+  if (D.run) {
+    stepSodRun(W, P, D, dt);
+  } else {
+    if (D.reloadT > 0) {
+      D.reloadT -= dt;
+      if (D.reloadT <= 0) { D.reloadT = 0; D.ammo = S.count; call(W, 'SOD RELOADED', '#9fe0ff'); }
+    }
+    D.sol = (P.wsel === 0 && isSlotWeaponActive(P, 0, 'SOD')) ? computeSodSolution(W, P, (P.gmtiLock && P.gmtiLock.alive) ? P.gmtiLock : null) : null;
+  }
+}
