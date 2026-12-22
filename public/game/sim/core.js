@@ -3719,9 +3719,11 @@ function stepPlayer(W, p, inp, dt) {
     const wv = W.env.windVec;
     const gust = Number(W.env.gustStrength) || 0;
     const gWave = 1.0 + gust * 0.45 * Math.sin((W.t || 0) * 1.9 + 0.7);
-    const windMul = 0.14 * gWave;
-    p.vel[0] += (wv[0] || 0) * windMul * dt;
-    p.vel[2] += (wv[2] || 0) * windMul * dt;
+    // 바람은 공기 덩어리의 이동이므로 속도 벡터(=대기속도)를 가속하지 않고 지상 위치만 밀어낸다.
+    // 이전에는 vel에 상시 가속을 더해 비행경로와 기수가 입력 없이 계속 한쪽으로 돌았다 (모든 기체, 저속·폭풍일수록 심함).
+    const windDrift = 0.45 * gWave;
+    p.pos[0] += (wv[0] || 0) * windDrift * dt;
+    p.pos[2] += (wv[2] || 0) * windDrift * dt;
     if (gust > 0.45) {
       p.vel[1] += Math.sin((W.t || 0) * 3.1 + 1.4) * gust * 2.2 * dt;
     }

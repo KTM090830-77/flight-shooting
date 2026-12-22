@@ -2121,27 +2121,6 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'ArrowUp' || e.code === 'KeyW') { deactivateCustomPylons(acCur.key, effMs); sel.lo[sel.ai] = (sel.lo[sel.ai] + nl - 1) % nl; sel.hoverWpn = null; }
     else if (e.code === 'ArrowDown' || e.code === 'KeyS') { deactivateCustomPylons(acCur.key, effMs); sel.lo[sel.ai] = (sel.lo[sel.ai] + 1) % nl; sel.hoverWpn = null; }
     else if (/^Digit[1-9]$/.test(e.code) && +e.code.slice(5) <= nl) { deactivateCustomPylons(acCur.key, effMs); sel.lo[sel.ai] = +e.code.slice(5) - 1; sel.hoverWpn = null; }
-    else if (e.code === 'KeyU') { 
-      const bk = order[sel.ai], M = AC_MASTERY[bk]; 
-      if (bk === 'f35c' && sel.inspect) {
-        // 도감(I창)에서는 F-35C(0) -> F-35B(1) -> F-35C Nuke(2) 3단계 순환 열람
-        const curStep = typeof sel.acUp[sel.ai] === 'number' ? sel.acUp[sel.ai] : (sel.acUp[sel.ai] ? 1 : 0);
-        sel.acUp[sel.ai] = (curStep + 1) % 3;
-        sel.hoverWpn = null;
-        beep(640, 0.05, 0.03);
-      } else if (M && !M.swap && !M.inspectOnlyToggle && acMasteryOn(bk)) {
-        if (bk === 'su24') {
-          sel.acUp[sel.ai] = ((sel.acUp[sel.ai] || 0) + 1) % 3;
-        } else {
-          sel.acUp[sel.ai] = !sel.acUp[sel.ai]; 
-        }
-        const nextAc = AIRCRAFT[effectiveAcKey(bk, sel.acUp[sel.ai])];
-        const nextNl = loadoutsOf(nextAc, effMs).length;
-        if ((sel.lo[sel.ai] || 0) >= nextNl) sel.lo[sel.ai] = 0;
-        sel.hoverWpn = null;
-        beep(640, 0.05, 0.03);
-      } 
-    }
     else if (e.code === 'KeyN' && typeof openTechTreeModal === 'function') {
       sel.inspect = false;
       sel.hoverWpn = null;
@@ -2839,16 +2818,6 @@ canvas.addEventListener('mousedown', (e) => {
           sel.inspect = false; view.map = false; view.mapZoom = 1; view.mapCenter = null;
           setWorld(mk()); thr = W.player.thr; CAM.init = false;
           if (!startStory('intro', W)) briefing = false;
-        } else if (h.act === 'toggleMastery') {
-          const order = selAcOrder(sel.mission === 11 ? 1 : sel.mission);
-          const bk = order[sel.ai], M = AC_MASTERY[bk];
-          if (M && !M.swap && !M.inspectOnlyToggle && acMasteryOn(bk)) {
-            sel.acUp[sel.ai] = bk === 'su24' ? ((sel.acUp[sel.ai] || 0) + 1) % 3 : !sel.acUp[sel.ai];
-            const effMs = sel.mission === 11 ? (sel.arena.loMission || 1) : sel.mission;
-            const nextAc = AIRCRAFT[effectiveAcKey(bk, sel.acUp[sel.ai])];
-            if ((sel.lo[sel.ai] || 0) >= loadoutsOf(nextAc, effMs).length) sel.lo[sel.ai] = 0;
-            sel.hoverWpn = null;
-          }
         } else if (h.diff) {
           sel.diff = h.diff; setDifficulty(sel.diff);
         } else if (h.realismMod && typeof toggleRealismMod === 'function') {

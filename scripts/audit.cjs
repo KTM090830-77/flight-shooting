@@ -1015,6 +1015,24 @@ try {
       }
     });
 
+    // 4b-12) 바람(Wind Drift)이 속도 벡터를 가속해 기수/경로를 우측으로 돌리지 않는다 (스틱 중립 30초, 폭풍 포함)
+    tryRun('Wind drift must not yaw the aircraft with neutral stick', () => {
+      for (const k of ['pakda', 'xfa27rail', 'f16', 'b1b']) {
+        for (const wx of ['CLEAR', 'STORM']) {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true, god: true });
+          const p = w.player;
+          if (w.env) w.env.weather = wx;
+          const hdg = () => Math.atan2(p.f[0], p.f[2]) * 57.2958;
+          const h0 = hdg();
+          for (let i = 0; i < 60 * 30; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: p.thr, brake: false, gun: false }, 1 / 60);
+          let dh = hdg() - h0;
+          while (dh > 180) dh -= 360;
+          while (dh < -180) dh += 360;
+          if (Math.abs(dh) > 0.5) throw new Error('neutral-stick heading drift ' + dh.toFixed(2) + ' deg/30s: ' + k + ' ' + wx);
+        }
+      }
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
@@ -2235,10 +2253,15 @@ try {
         throw new Error('stepRadar must stay offline (EMP) during lightning reboot: mode=' + stP.radar.mode);
       }
       stW.env = { clockMin: 720, weather: 'STORM', windVec: [25, 0, 0], gustStrength: 0.9 };
+      // 바람은 속도 벡터(대기속도)를 가속하지 않고 지상 위치만 밀어낸다 (기수 자동 요잉 방지)
+      const pxBeforeWind = stP.pos[0];
       const vxBeforeWind = stP.vel[0];
       stepPlayer(stW, stP, { pitch: 0, roll: 0, yaw: 0, thr: 0.65 }, 0.1);
-      if (!(stP.vel[0] > vxBeforeWind + 0.1)) {
-        throw new Error('Fixed-wing wind drift did not push aircraft laterally in storm');
+      if (!(stP.pos[0] - pxBeforeWind - stP.vel[0] * 0.1 > 0.3)) {
+        throw new Error('Fixed-wing wind drift did not push aircraft ground position laterally in storm');
+      }
+      if (Math.abs(stP.vel[0] - vxBeforeWind) > 0.5) {
+        throw new Error('Wind must not accelerate the airspeed vector (vx ' + vxBeforeWind.toFixed(2) + ' -> ' + stP.vel[0].toFixed(2) + ')');
       }
 
       // 6) Full 141-aircraft gun & loadout WPN_FLAVOR completeness audit (zero missing descriptions)

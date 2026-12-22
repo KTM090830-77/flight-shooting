@@ -1394,7 +1394,7 @@ const SU27_ASHM_LOADOUTS = [
 ];
 
 AIRCRAFT.su27 = {
-  key: 'su27', name: 'Su-27S', desc: '주력 대형 제공기 / R-73·R-27ER·R-27ET·OLS-27 IRST (U키: Su-33 전환)',
+  key: 'su27', name: 'Su-27S', desc: '주력 대형 제공기 / R-73·R-27ER·R-27ET·OLS-27 IRST',
   emptyLb: 36112, fuelLb: 20724,
   wetN: 55120 * LBF, dryN: 33500 * LBF,
   burnDry: (0.77 * 33500 / 3600) * 0.8, abMul: 3,

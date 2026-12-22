@@ -233,8 +233,6 @@ function drawSelect(ctx, sel) {
 
   const curIdx = sel.ai;
   const baseKey = order[curIdx];
-  const toggleM = AC_MASTERY[baseKey];
-  const toggleable = !!(toggleM && !toggleM.swap && !toggleM.inspectOnlyToggle && acMasteryOn(baseKey));
   const ac = AIRCRAFT[effectiveAcKey(baseKey, baseKey === 'f35c' ? !!(sel.acUp && sel.acUp[curIdx]) : (sel.acUp && sel.acUp[curIdx]))];
   const list = loadoutsOf(ac, effMs);
   const curLoIdx = clamp(sel.lo[curIdx] || 0, 0, list.length - 1);
@@ -535,8 +533,7 @@ function drawSelect(ctx, sel) {
 
   for (let vi = 0; vi < (endIdx - startIdx); vi++) {
     const i = startIdx + vi;
-    const bk = order[i], tm = AC_MASTERY[bk];
-    const canToggle = !!(tm && !tm.swap && !tm.inspectOnlyToggle && acMasteryOn(bk));
+    const bk = order[i];
     const itemAc = AIRCRAFT[effectiveAcKey(bk, bk === 'f35c' ? !!(sel.acUp && sel.acUp[i]) : (sel.acUp && sel.acUp[i]))];
     const on = curIdx === i;
     const sy = listTop + vi * (slotH + slotGap);
@@ -560,21 +557,12 @@ function drawSelect(ctx, sel) {
       ctx.fillRect(cardX, sy + 6, 4, slotH - 12);
     }
 
-    const badgeW = 64, badgeH = 18;
-    const nameMaxW = canToggle ? Math.max(80, cardW - 20 - badgeW - 8) : (cardW - 22);
+    const nameMaxW = cardW - 22;
     txtFit(ctx, itemAc.name, leftX + 24, sy + Math.min(20, slotH * 0.48), nameMaxW, on ? '#ff5' : '#fff', 'left', slotH < 40 ? 13 : 16, 10);
     if (slotH >= 38) {
       txtFit(ctx, itemAc.desc, leftX + 24, sy + slotH - 7, cardW - 20, on ? '#bfe8d0' : '#798', 'left', 11, 8.5);
     }
 
-    if (canToggle) {
-      const bx = cardX + cardW - 6 - badgeW, by = sy + Math.max(3, Math.floor((slotH - badgeH) / 2));
-      ctx.fillStyle = on ? 'rgba(90, 80, 20, 0.85)' : 'rgba(35, 45, 40, 0.85)';
-      ctx.fillRect(bx, by, badgeW, badgeH);
-      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1;
-      ctx.strokeRect(bx, by, badgeW, badgeH);
-      txtFit(ctx, 'U:파생형', bx + badgeW / 2, by + 13, badgeW - 6, '#ffd24a', 'center', 10, 8.5);
-    }
     ctx.restore();
 
     sel.hits.push({ x: cardX, y: sy, w: cardW, h: slotH, ai: i, lj: null });
@@ -593,23 +581,11 @@ function drawSelect(ctx, sel) {
   // --- [중앙 패널] 대형 3D 기체 홀로그램 쇼케이스 ---
   drawChamferBox(ctx, centerX, mainY, centerW, mainH, 'rgba(8, 22, 18, 0.88)', 'rgba(90, 200, 145, 0.5)', 14, 1.8);
 
-  // 상단 기체 타이틀 & 역할 설명 + 파생형 전환 버튼
-  let tBtnW = 0;
-  let tBtnLabel = '';
-  if (toggleable) {
-    tBtnLabel = `[U] 파생형 전환 (${ac.name})`;
-    tBtnW = Math.min(Math.floor(centerW * 0.44), Math.max(176, Math.ceil(measureTxtW(ctx, tBtnLabel, 11.5)) + 20));
-  }
-  const titleMaxW = toggleable ? Math.max(120, centerW - tBtnW - 56) : (centerW - 48);
+  // 상단 기체 타이틀 & 역할 설명 (파생형 전환 키·버튼은 삭제됨)
+  const titleMaxW = centerW - 48;
   txtFit(ctx, ac.name, centerX + 24, mainY + 38, titleMaxW, '#fff', 'left', 32, 15);
   txtFit(ctx, ac.desc, centerX + 24, mainY + 62, centerW - 48, '#8de4ff', 'left', 14, 9.5);
 
-  if (toggleable) {
-    const tBtnH = 26, tbx = centerX + centerW - tBtnW - 20, tby = mainY + 18;
-    drawChamferBox(ctx, tbx, tby, tBtnW, tBtnH, 'rgba(70, 60, 15, 0.85)', '#ffd24a', 5, 1.5);
-    txtFit(ctx, tBtnLabel, tbx + tBtnW / 2, tby + 17, tBtnW - 12, '#ffd24a', 'center', 11.5, 8.5);
-    sel.hits.push({ x: tbx, y: tby, w: tBtnW, h: tBtnH, act: 'toggleMastery' });
-  }
 
   // 기체 특수 시스템 태그 배지들 (실측 텍스트 폭 기반)
   const tags = [];
@@ -2170,7 +2146,7 @@ function drawInspect(ctx, sel) {
   const ms = sel.mission || 1, effMs = ms === 11 ? ((sel.arena && sel.arena.loMission) || 1) : ms;
   const order = selAcOrder(ms === 11 ? 1 : ms), n = order.length;
   const i = clamp(sel.ai || 0, 0, n - 1);
-  const baseKey = order[i], toggleM = AC_MASTERY[baseKey], toggleable = baseKey === 'f35c' ? true : !!(toggleM && !toggleM.swap && acMasteryOn(baseKey));
+  const baseKey = order[i];
   const ac = AIRCRAFT[effectiveAcKey(baseKey, sel.acUp && sel.acUp[i])];
   const list = loadoutsOf(ac, effMs), li = clamp(sel.lo[i] || 0, 0, list.length - 1), L = list[li];
 
@@ -2288,14 +2264,7 @@ function drawInspect(ctx, sel) {
   const flBoxY = vpY, flBoxH = Math.floor(vpH * 0.45);
   drawChamferBox(ctx, rpX, flBoxY, rpW, flBoxH, 'rgba(10, 22, 18, 0.92)', '#7dff8a', 12, 1.8);
 
-  if (toggleable) {
-    const tLabel = baseKey === 'f35c' ? '[U키: F-35C ↔ F-35B ↔ F-35C(Nuke) 전환]' : `[U키: ${toggleM.label} ↔ ${toggleM.name} 전환]`;
-    const tHintW = Math.min(Math.floor(rpW * 0.48), Math.ceil(measureTxtW(ctx, tLabel, 12)) + 6);
-    txtFit(ctx, `■ 기체 상세 해설 — ${ac.name}`, rpX + 20, flBoxY + 28, Math.max(140, rpW - tHintW - 48), '#ffd24a', 'left', 17, 11);
-    txtFit(ctx, tLabel, rpX + rpW - 20, flBoxY + 28, tHintW, '#ff5', 'right', 12, 8.5);
-  } else {
-    txtFit(ctx, `■ 기체 상세 해설 — ${ac.name}`, rpX + 20, flBoxY + 28, rpW - 40, '#ffd24a', 'left', 17, 11);
-  }
+  txtFit(ctx, `■ 기체 상세 해설 — ${ac.name}`, rpX + 20, flBoxY + 28, rpW - 40, '#ffd24a', 'left', 17, 11);
   ctx.beginPath(); ctx.moveTo(rpX + 16, flBoxY + 40); ctx.lineTo(rpX + rpW - 16, flBoxY + 40);
   ctx.strokeStyle = 'rgba(125, 255, 138, 0.3)'; ctx.lineWidth = 1; ctx.stroke();
 
