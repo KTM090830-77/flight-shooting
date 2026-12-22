@@ -687,8 +687,10 @@ function fireKh47(W) {
   }
   if (!tgtPt) { msg(W, `${S.name}: 맵(M)에서 타격 목표 지점을 먼저 지정하세요`, 2); return; }
 
-  const rel47 = consumePylonStore(P, 'kh47', isYj21 ? 'yj21' : 'kh47', 0);
-  const mnt47 = (typeof resolveWeaponLaunchMount === 'function') ? resolveWeaponLaunchMount(P, 'kh47', isYj21 ? 'yj21' : 'kh47', rel47, 0) : null;
+  const isSkybolt = !!(S && S.isSkybolt);
+  const wpn47 = isSkybolt ? 'skybolt' : (isYj21 ? 'yj21' : 'kh47');
+  const rel47 = consumePylonStore(P, 'kh47', wpn47, 0);
+  const mnt47 = (typeof resolveWeaponLaunchMount === 'function') ? resolveWeaponLaunchMount(P, 'kh47', wpn47, rel47, 0) : null;
   const m = {
     id: ++_id, type: 'kh47', name: S.name, spec: S, owner: P,
     hp: S.hp || 90, hpMax: S.hp || 90, radius: 5, hitRadius: 2.5,
@@ -703,6 +705,11 @@ function fireKh47(W) {
   W.kh47s.push(m); P.st.kh47--;
   consumeAsmSpeedBoost(W);
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.kh47++;
+  if (isSkybolt) {
+    call(W, 'GAM-87 SKYBOLT-C AWAY', '#ff5a4a');
+    msg(W, 'GAM-87 Skybolt-C 발사 - 2단 고체 로켓으로 성층권까지 탄도 상승한 뒤 재래식 탄두로 극초음속 급강하합니다', 4);
+    return;
+  }
   call(W, isYj21 ? 'YJ-21 HYPERSONIC ASBM AWAY' : 'Kh-47M2 KINZHAL AWAY', isYj21 ? '#ff7043' : '#fa5');
   msg(W, isYj21
     ? 'YJ-21 공중발사 극초음속 대함 탄도탄 발사! 마하 8+ 급강하로 적 함대를 강타합니다'
@@ -718,13 +725,13 @@ function kh47Explode(W, a, pos) {
   for (const A of pool) {
     if (!A.alive) continue;
     if (V.dist(A.pos, pos) > (S.radius || KH47.radius) + (A.radius || 0)) continue;
-    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(S.isAntiShipBallistic ? 'yj21' : 'kh47', A) : 1.0;
+    const matchMul = (typeof getWeaponMatchupMul === 'function') ? getWeaponMatchupMul(S.isSkybolt ? 'skybolt' : (S.isAntiShipBallistic ? 'yj21' : 'kh47'), A) : 1.0;
     const shipBonus = (S.isAntiShipBallistic && (A.kind === 'ship' || A.isSubPart)) ? 1.55 : 1.0;
     hurt(W, A, (S.dmg || KH47.dmg) * matchMul * shipBonus, S.name, A.isRemotePlayer ? { by: 'player', type: 'kh47' } : undefined); if (!A.friendly) hit++;
   }
   if (typeof mpSurfaceSplash === 'function') hit += mpSurfaceSplash(W, pos, (S.radius || KH47.radius), (S.dmg || KH47.dmg), S.name, { includeRemote: false, falloff: 0.35 });
   if (hit > 0 && W.stats && W.stats.hits) W.stats.hits.kh47++;
-  if (!hit) msg(W, KH47.name + ' 목표 주변 낙하 폭발', 3);
+  if (!hit) msg(W, (S.name || KH47.name) + ' 목표 주변 낙하 폭발', 3);
 }
 
 function stepKh47Missile(W, a, dt) {
@@ -810,7 +817,7 @@ function stepKh47Missile(W, a, dt) {
     return;
   }
 
-  if (a.t > KH47.life) { a.alive = false; msg(W, KH47.name + ' 연료 소진', 2); }
+  if (a.t > KH47.life) { a.alive = false; msg(W, ((a.spec && a.spec.name) || KH47.name) + ' 연료 소진', 2); }
 }
 
 

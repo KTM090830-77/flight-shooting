@@ -268,7 +268,7 @@ function selectWeapon(W, n) {
   }
 
   if (n === 8 && !P.hasKh47) {
-    msg(W, '8번 무장(Kh-47M2 킨잘) 없음', 1.5);
+    msg(W, `8번 무장(${typeof kh47Spec === 'function' ? kh47Spec(P).name : KH47.name}) 없음`, 1.5);
     return;
   }
 

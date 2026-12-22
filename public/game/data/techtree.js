@@ -367,6 +367,8 @@ const TECH_TREE_WEAPONS = {
     { id: 'us_cluster',  sharedKey: 'cbu105',  name: 'CBU-87 / CBU-105 WCMD',cat: 'BOMB', cost: 25, desc: '저고도 집중 CBU-87 및 2단 40스키트 EFP CBU-105 WCMD' },
     { id: 'us_cbu58',    sharedKey: 'cbu58',   name: 'CBU-58B 고고도 광역 집속탄', cat: 'BOMB', cost: 22, desc: '1,550m 상공 개방 · 650발 BLU-63/B 자탄 반경 580m 융단 폭격' },
     { id: 'us_mop',                            name: 'GBU-57A/B MOP',        cat: 'SPEC', cost: 35, desc: 'B-2A 전용 30,000lb(13.6톤) 초대형 GPS 관통 벙커버스터 (최대 2발)' },
+    { id: 'us_t12',                            name: 'T-12 Cloudmaker',      cat: 'BOMB', cost: 30, desc: 'XB-70A 내부 폭탄창 전용 43,600lb(19.8톤) 무유도 관통 지진탄 (반경 120m)' },
+    { id: 'us_skybolt',                        name: 'GAM-87 Skybolt-C',     cat: 'SPEC', cost: 38, desc: 'XB-70A 외부 탑재 2단 공중발사 탄도미사일 · 재래식 탄두 각색 (맵 M키 좌표 지정)' },
     { id: 'us_nuke',                           name: 'B61-12 / B61-13',      cat: 'SPEC', cost: 45, desc: 'F-35C(Nuke) 전용 정밀 전술핵 활공폭탄' },
     { id: 'us_stinger',                        name: 'AIM-92 Stinger ATAS',  cat: 'AAM',  cost: 8,  desc: 'AH-64E·헬기용 2파장 IR/UV 단거리 자위 공대공 미사일' },
     { id: 'us_hellfire',                       name: 'AGM-114L/R Hellfire',  cat: 'A2G',  cost: 14, desc: 'AH-64E·UH-60M 전용 레이저/밀리미터파 정밀 대전차 미사일' },
@@ -3706,7 +3708,49 @@ function getWingPlanformSpec(acKey) {
   return WING_PLANFORM_TYPES[id] || WING_PLANFORM_TYPES.SWEPT_WING;
 }
 
-function evalWingPlanformAero(acKey, mach, aoaDeg, sweepDeg, acObj, shape) {
+// 가동 날개 끝(wingtipFold): XB-70A(하향 25°~65°)·FA-36 계열 공통의 얇은 리그 + 공력 보정. swing(후퇴각 12필드)·morph와는 별개 시스템이며 같이 쓰지 않는다.
+//  ac.wingtipFold = { maxDeg, startMach, midMach?, midDeg?, fullMach, rate(°/s), waveDragMul(완전 접힘 시 조파항력 배율), rollMul(완전 접힘 시 롤 효율), yawStab?(완전 접힘 시 요 감쇠 배율, 데이터만) }
+//  데이터가 불완전하면 null을 돌려 공력·리그 모두 적용하지 않는다 (audit가 검사).
+function getWingtipFoldSpec(ac) {
+  const f = ac && ac.wingtipFold;
+  if (!f || typeof f !== 'object') return null;
+  const ok = Number.isFinite(f.maxDeg) && f.maxDeg > 0 && f.maxDeg <= 90
+    && Number.isFinite(f.startMach) && Number.isFinite(f.fullMach) && f.fullMach > f.startMach + 0.05
+    && (f.midMach == null || (Number.isFinite(f.midMach) && f.midMach > f.startMach && f.midMach < f.fullMach && Number.isFinite(f.midDeg) && f.midDeg > 0 && f.midDeg < f.maxDeg))
+    && Number.isFinite(f.rate) && f.rate > 0
+    && Number.isFinite(f.waveDragMul) && f.waveDragMul > 0.5 && f.waveDragMul <= 1.2
+    && Number.isFinite(f.rollMul) && f.rollMul > 0.5 && f.rollMul <= 1.2;
+  return ok ? f : null;
+}
+// 마하에 따른 목표 접힘각(°): startMach 이하 0, (midMach 구간이 있으면 midDeg까지) smoothstep, fullMach 이상 maxDeg
+function wingtipFoldTargetDeg(ac, mach) {
+  const f = getWingtipFoldSpec(ac);
+  if (!f) return 0;
+  const M = Number.isFinite(mach) ? mach : 0;
+  const ss = (a, b) => { const t = Math.max(0, Math.min(1, (M - a) / Math.max(0.01, b - a))); return t * t * (3 - 2 * t); };
+  if (M <= f.startMach) return 0;
+  if (f.midMach != null) {
+    if (M <= f.midMach) return f.midDeg * ss(f.startMach, f.midMach);
+    return f.midDeg + (f.maxDeg - f.midDeg) * ss(f.midMach, f.fullMach);
+  }
+  return f.maxDeg * ss(f.startMach, f.fullMach);
+}
+
+function evalWingPlanformAero(acKey, mach, aoaDeg, sweepDeg, acObj, shape, tipFoldDeg) {
+  const out = evalWingPlanformAeroBase(acKey, mach, aoaDeg, sweepDeg, acObj, shape);
+  // 가동 날개 끝 곱 보정 (wingtipFold 데이터가 있는 기체만): 접힘률에 비례해 조파항력·롤 효율을 줄인다. tipFoldDeg가 없으면 마하 기준 목표각을 쓴다.
+  const tf = getWingtipFoldSpec(acObj);
+  if (tf) {
+    const deg = Number.isFinite(tipFoldDeg) ? tipFoldDeg : wingtipFoldTargetDeg(acObj, mach);
+    const frac = Math.max(0, Math.min(1, deg / tf.maxDeg));
+    out.tipFoldFrac = frac;
+    out.waveDragMul *= 1 - (1 - tf.waveDragMul) * frac;
+    out.rollMul *= 1 - (1 - tf.rollMul) * frac;
+  }
+  return out;
+}
+
+function evalWingPlanformAeroBase(acKey, mach, aoaDeg, sweepDeg, acObj, shape) {
   const spec = getWingPlanformSpec(acKey);
   const M = Math.max(0, mach || 0);
   const absAoa = Math.abs(aoaDeg || 0);

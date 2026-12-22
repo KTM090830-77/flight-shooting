@@ -152,7 +152,7 @@ const AIRCRAFT_GEN_MAP = {
   hunter_f6: 0.5, mystere4: 0.5, sea_hawk: 0.5, j29f: 0.5,
   j5: 0.5, j6: 0.5, f86f_jp: 0.5, xf10f: 0.5,
   // 3.0G (3 PT)
-  f4e: 3.0, f4ej_kai: 3.0, f1_jp: 3.0, mig21: 3.0, mirage3: 3.0, j7e: 3.0, kf5e: 3.0, f8e: 3.0, yf12a: 3.0,
+  f4e: 3.0, f4ej_kai: 3.0, f1_jp: 3.0, mig21: 3.0, mirage3: 3.0, j7e: 3.0, kf5e: 3.0, f8e: 3.0, yf12a: 3.0, xb70a: 3.0,
   a4m: 3.0, a7d: 3.0, harrier_gr3: 3.0,
   su17m4: 3.0, yak38m: 3.0, jaguar: 3.0, q5e: 3.0, j35j: 3.0,
   // 4.0G (4 PT)
@@ -206,7 +206,7 @@ const AIRCRAFT_ROLE_MAP = {
   a7d: 'ATTACK', a4m: 'ATTACK', su17m4: 'ATTACK', yak38m: 'ATTACK',
   jaguar: 'ATTACK', super_etendard: 'ATTACK', q5e: 'ATTACK', f1_jp: 'ATTACK',
   // BOMBER (전략폭격기)
-  b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER',
+  b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER', xb70a: 'BOMBER',
   // RECON (정찰기)
   sr71a: 'RECON', mig25rb: 'RECON', tornado_gr4a: 'RECON', j8fr: 'RECON',
   // ATTACK_HELI (공격헬기)
@@ -259,7 +259,7 @@ function resolveServerHpMax(acKey, branch, surfaceClass, isNaval, requestedHpMax
   }
   const k = String(acKey || 'f16').trim().toLowerCase();
   if (k === LINDWURM_KEY) return 450;
-  if (k === 'b2a' || k === 'b1b' || k === 'tu160m2' || k === 'h20' || k === 'pakda') return 380;
+  if (k === 'b2a' || k === 'b1b' || k === 'tu160m2' || k === 'h20' || k === 'pakda' || k === 'xb70a') return 380;
   if (k === 'tu22' || k === 'h6k' || k === 'ac130') return 350;
   if (k === 'e737' || k === 'a100' || k === 'kj2000') return 360;
   const role = resolveAircraftRole(k);
@@ -315,7 +315,9 @@ function resolveMaxWeaponDamage(weaponLabel, isBaseHit) {
   if (isBaseHit) {
     if (/gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/.test(w)) return 85;
     if (/b61|nuke|핵/.test(w)) return 1600;
-    if (/faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|mk84|kab|torpedo/.test(w)) return 1600;
+    // GAM-87 Skybolt-C (XB-70A 비핵 재래식 탄도탄): Kh-47M2(1600)보다 약간 높은 기지 피격 상한
+    if (/skybolt/.test(w)) return 1800;
+    if (/faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|mk84|kab|torpedo|t12|t-12|cloudmaker/.test(w)) return 1600;
     return 950;
   }
   if (/gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/.test(w)) return 38;

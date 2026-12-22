@@ -1643,7 +1643,7 @@ function drawMap(ctx, W, view) {
     if (!m.alive) continue;
     const [mx, my] = toMap(m.pos[0], m.pos[2]);
     ctx.fillStyle = '#ff6a2a'; ctx.beginPath(); ctx.arc(mx, my, 5, 0, 7); ctx.fill();
-    txt(ctx, `Kh-47M2 (${Math.ceil(m.hp || 90)}HP)`, mx, my - 10, '#ff6a2a', 'center', 11);
+    txt(ctx, `${m.name || 'Kh-47M2'} (${Math.ceil(m.hp || 90)}HP)`, mx, my - 10, '#ff6a2a', 'center', 11);
   }
   for (const m of (W.ashms || [])) {
     if (!m.alive) continue;
@@ -3019,7 +3019,7 @@ function drawWeaponRackPanel(ctx, W, P) {
   if (_e6Arms.length > 1) { for (const it of _e6Arms) wl.push([6, it.name, it.ammo, 'ARM', it.id, 6]); }
   else if (P.hasKh31p) wl.push([6, armSpec(P).name, P.st.kh31p, 'ARM', 'KH31P', 6]);
   if (P.hasUav45) wl.push([7, P.uavType === 'raven_plsl' ? 'PLSL UAV' : (P.uavType === 'x40tls' || (P.ac && P.ac.key === 'x40')) ? 'X-40 TLS UAV' : 'UAV-45', P.st.uav45, 'UAV', 'UAV45', 7]);
-  if (P.hasKh47) wl.push([8, KH47.name, P.st.kh47, 'ALBM']);
+  if (P.hasKh47) wl.push([8, (typeof kh47Spec === 'function' ? kh47Spec(P) : KH47).name, P.st.kh47, 'ALBM']);
   if (P.hasAshm) wl.push([9, ashmName(P.ac) + (P.starfireRegenT > 0 ? ` (+1 ${Math.ceil(P.starfireRegenT)}s)` : ''), P.st.ashm, 'ASHM']);
   if (P.hasTls || (P.ac && P.ac.hasTls)) {
     const tlsSt = !P.tls || P.tls.cd <= 0 ? (P.tls && P.tls.state === 'CHARGE' ? `CHG ${P.tls.timer.toFixed(1)}s` : P.tls && P.tls.state === 'FIRE' ? `FIRE ${P.tls.timer.toFixed(1)}s` : 'RDY') : `${Math.ceil(P.tls.cd)}s`;

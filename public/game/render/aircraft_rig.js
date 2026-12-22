@@ -535,6 +535,48 @@
     }
   }
 
+  // 6-b) 가동 날개 끝 (XB-70A · FA-36 계열): 힌지 x=pivotX(동체 축과 평행)를 축으로 외익 패널을 좌우 대칭으로 회전.
+  //  각도(°, 양수 = 아래로 접힘): 개체의 tipFold 상태 → 없으면(AI·원격·미리보기) 현재 마하의 목표각 → 그것도 없으면 0
+  function resolveTipFoldDeg(a, M) {
+    if (a && Number.isFinite(a.tipFold)) return a.tipFold;
+    const ac = (a && a.ac) || ((typeof AIRCRAFT !== 'undefined' && M && M.modelKey) ? AIRCRAFT[M.modelKey] : null);
+    if (ac && a && Array.isArray(a.vel) && Array.isArray(a.pos) && typeof wingtipFoldTargetDeg === 'function' && typeof soundSpd === 'function') {
+      const spd = Math.hypot(a.vel[0], a.vel[1], a.vel[2]);
+      return wingtipFoldTargetDeg(ac, spd / soundSpd(a.pos[1]));
+    }
+    return 0;
+  }
+  function buildWingtipFold(parts, a, M, tf) {
+    const sys = (a && a.subsys) ? a.subsys : null;
+    const deg = _clamp(resolveTipFoldDeg(a, M), -90, 90);
+    const rad = deg * DEG;
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const px = tf.pivotX, py = tf.y;
+    const th = tf.thick || 0.15;
+    // 힌지 기준 외측 거리 d만큼 떨어진 점을 접힘각만큼 회전 (x: 바깥, y: 아래)
+    const rot = (d, z, dy) => [px + d * c, py - d * s + dy, z];
+    const dTip = tf.span - px;
+    const rLE = rot(0, tf.rLE, 0), rTE = rot(0, tf.rTE, 0);
+    const tLE = rot(dTip, tf.tLE, 0), tTE = rot(dTip, tf.tTE, 0);
+    // 두께 방향(회전된 법선): 위쪽 법선 = (sin, cos)
+    const nUp = (p, k) => [p[0] + s * th * k, p[1] + c * th * k, p[2]];
+    for (const sgn of [-1, 1]) {
+      if (sys && ((sgn < 0 && sys.wingL && sys.wingL.dead) || (sgn > 0 && sys.wingR && sys.wingR.dead))) continue;
+      const sx = (p) => [sgn * p[0], p[1], p[2]];
+      const up = [nUp(rLE, 0.55), nUp(tLE, 0.24), nUp(tTE, 0.20), nUp(rTE, 0.45)].map(sx);
+      const dn = [nUp(rLE, -0.45), nUp(rTE, -0.35), nUp(tTE, -0.18), nUp(tLE, -0.20)].map(sx);
+      parts.push([up, 0.93, 'body']);
+      parts.push([dn, 0.62, 'bodyDark']);
+      if (tf.accentTip) {
+        const f = 0.78;
+        const mix = (p, q) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f];
+        const iLE = mix(up[0], up[1]);
+        const iTE = mix(up[3], up[2]);
+        parts.push([[iLE, up[1], up[2], iTE], 0.96, 'accent']);
+      }
+    }
+  }
+
   // 7) 전 기종(113종) 실기 고증 에어브레이크 & 조종면 공력제동(FBW) 실시간 3D 구동 엔진
   const AIRBRAKE_META = {
     dorsal:           { label: '등면 대형 척추형 브레이크', isCtrl: false },
@@ -1514,6 +1556,10 @@
     if (rig.swingWing) {
       buildSwingWings(out.parts, a, M, rig.swingWing);
     }
+    // 가동 날개 끝 (외익 패널도 항상 렌더)
+    if (rig.wingtipFold) {
+      buildWingtipFold(out.parts, a, M, rig.wingtipFold);
+    }
 
     // VTOL / STOVL 추진 구조
     if (rig.vtol) {
@@ -1552,6 +1598,7 @@
       hasTvc: !!(rig.tvc || (ac && ac.tvc)),
       hasReverser: !!(rig.reverser || (ac && ac.hasThrustReverser)),
       hasX02Fold: !!(ac && ac.morph),
+      hasTipFold: !!(rig.wingtipFold && ac && ac.wingtipFold),
     };
   }
 
@@ -1575,6 +1622,7 @@
       const sw = (model && model.rig && model.rig.swingWing) || (ac && ac.swing);
       fake.sweep = sw ? (sw.defaultDeg != null ? sw.defaultDeg : (sw.min + sw.max) * 0.35) : 34;
     }
+    if (caps.hasTipFold) fake.tipFold = 0;
 
     if (demo.mode === 'off') return { activeLabel: '' };
 
@@ -1585,6 +1633,7 @@
       if (caps.hasTvc) stages.push('tvc');
       if (caps.hasSwing) stages.push('swing');
       if (caps.hasX02Fold) stages.push('x02fold');
+      if (caps.hasTipFold) stages.push('tipfold');
       if (caps.hasReverser) stages.push('reverser');
       stages.push('brake');
       stages.push('gear');
@@ -1620,6 +1669,11 @@
       if (st === 'x02fold') {
         fake.morph = 1 - wave;
         return { activeLabel: `가변 전진익 전개율 ${Math.round(fake.morph * 100)}%` };
+      }
+      if (st === 'tipfold') {
+        const tfMax = (ac && ac.wingtipFold && ac.wingtipFold.maxDeg) || 65;
+        fake.tipFold = tfMax * wave;
+        return { activeLabel: `접이식 날개 끝 ${Math.round(fake.tipFold)}°` };
       }
       if (st === 'reverser') {
         fake.visReverser = _clamp(wave * 1.25, 0, 1);

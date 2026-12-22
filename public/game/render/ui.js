@@ -103,7 +103,7 @@ function loadoutLabel(L, ac) {
   if (L.admm) parts.push('ADMM x' + L.admm);
   if (L.bmlu) parts.push('BML-U x' + L.bmlu);
   if (L.uav45) parts.push((L.uavType === 'raven_plsl' ? 'PLSL UAV x' : L.uavType === 'x40tls' ? 'X-40 TLS UAV x' : 'UAV-45 x') + L.uav45);
-  if (L.kh47) parts.push(KH47.name + ' x' + L.kh47);
+  if (L.kh47) parts.push((typeof kh47Spec === 'function' ? kh47Spec({ ac, hasSkybolt: !!L.hasSkybolt, hasYj21: !!L.hasYj21 }) : KH47).name + ' x' + L.kh47);
   if (L.ashm) parts.push(ashmName(ac) + ' x' + L.ashm);
   if (L.aim120) {
     const t120 = L.aim120Type;
@@ -1902,7 +1902,10 @@ function getLoadoutWeaponsForInspect(ac, L) {
   }
   if (L.kh59 > 0) items.push({ key: 'Kh-59ME', label: `${KH59.name} x${L.kh59}`, slot: 'SLOT 7 [CRUISE]' });
   if (L.kh69 > 0) items.push({ key: 'Kh-69', label: `${KH69.name} x${L.kh69}`, slot: 'SLOT 7 [ALCM]' });
-  if (L.kh47 > 0) items.push({ key: 'Kh-47M2', label: `${KH47.name} x${L.kh47}`, slot: 'SLOT 8 [ALBM]' });
+  if (L.kh47 > 0) {
+    const s47 = typeof kh47Spec === 'function' ? kh47Spec({ ac, hasSkybolt: !!L.hasSkybolt, hasYj21: !!L.hasYj21 }) : KH47;
+    items.push({ key: s47 === KH47 ? 'Kh-47M2' : s47.name, label: `${s47.name} x${L.kh47}`, slot: 'SLOT 8 [ALBM]' });
+  }
   if (L.ashm > 0) {
     const kAshm = ashmName(ac);
     items.push({ key: kAshm, label: `${kAshm} x${L.ashm}`, slot: 'SLOT 9 [ASHM]' });

@@ -357,6 +357,12 @@ function getPylonOptMeta(ac, optId, qty) {
     const lb = isYj ? (typeof YJ21 !== 'undefined' ? YJ21.lb : 4200) : (typeof KH47 !== 'undefined' ? KH47.lb : 9480);
     return { id: optId, qty: q, name: `${isYj ? 'YJ-21' : 'Kh-47M2 킨잘'} x${q}`, shortName: `${isYj ? 'YJ-21' : 'Kh-47'} x${q}`, cat: 'kh47', slot: '8', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 6000 * q };
   }
+  // 공중발사 탄도탄 (Slot 8: GAM-87 Skybolt-C 비핵 재래식 각색 · XB-70A 외부 탑재) — 1발당 전용 항력면적 SKYBOLT.cdA
+  if (optId === 'skybolt') {
+    const lb = typeof SKYBOLT !== 'undefined' ? SKYBOLT.lb : 11000;
+    const cdaU = typeof SKYBOLT !== 'undefined' ? SKYBOLT.cdA : 0.20;
+    return { id: 'skybolt', qty: q, name: `GAM-87 Skybolt-C x${q}`, shortName: `Skybolt x${q}`, cat: 'kh47', slot: '8', unitLb: lb, totalLb: lb * q, cdA: cdaU * q, rcsPen: 7000 * q };
+  }
   // 대함 미사일 (Slot 9)
   if (optId === 'ashm') {
     const sp = typeof ashmSpec === 'function' ? ashmSpec(ac) : (typeof ASHM !== 'undefined' ? ASHM : { name: 'AGM-84 Harpoon', lb: 1145 });
@@ -2910,6 +2916,19 @@ function getPylonSchema(ac, mission) {
       );
       break;
     }
+    case 'xb70a': {
+      // XB-70A Valkyrie (배틀패스 S6 T15 · "B-70 정식 채택 시" 각색): 핵무기 없음 · 기총·공대공 미사일 없음
+      //  - 엔진 박스 좌우 주익 하면 외부 스테이션 2개: GAM-87 Skybolt-C(비핵 재래식) 각 1발 — 계획 단계의 후보 무장(Alert Pod 삽화 기준 외부 탑재)
+      //  - 엔진 박스 사이 동체 내부 폭탄창 1개(실기 2개 중 1개는 연료 탱크로 대체): T-12 Cloudmaker 1발 또는 1950~60년대 무유도 재래식 폭탄
+      const sbOpts = [_mkOpt('skybolt', 1)];
+      const bayOpts = [_mkOpt('t12', 1), _mkOpt('mk84', 8), _mkOpt('mk84', 4), _mkOpt('mk83', 12), _mkOpt('mk83', 6)];
+      S.push(
+        _mkStation('EX-L', '좌 주익 하면 Skybolt 스테이션', 'external', -0.30, -0.42, 0.18, sbOpts),
+        _mkStation('IB', '동체 내부 폭탄창', 'internal', 0.00, 0.00, 0.46, bayOpts),
+        _mkStation('EX-R', '우 주익 하면 Skybolt 스테이션', 'external', 0.30, 0.42, 0.18, sbOpts),
+      );
+      break;
+    }
     case 'adf01helios': {
       // ADF-01 Helios (배틀패스 S4 T30 · ADF-01 FALKEN 파생형): 기수 HELIOS CORE 고정(FAN/AEGIS, 택일 불가) + 내부 무장창 4개 (ARH 미탑재 · SARH AIM-7P)
       const sideBay = [_mkOpt('qaam', 2), _mkOpt('qaam', 1), _mkOpt('aim9', 2), _mkOpt('aim9', 1), _mkOpt('aim7p', 1)];
@@ -3660,7 +3679,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
   if (typeof TECH_TREE_STATE !== 'undefined' && TECH_TREE_STATE.unlockAll) return schema;
   const nation = typeof getAircraftNation === 'function' ? getAircraftNation(ac.key) : 'usa';
-  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a' || ac.key === 'xf10f' || ac.key === 'yf12a' || ac.key === 'xfv12a') return schema;
+  if (nation === 'boss' || ac.isClassicJet || ac.key === 'xfa27' || ac.key === 'xfa27rail' || ac.key === 'f15smtd' || ac.key === 'f16xl' || ac.key === 'adf01' || ac.key === 'adf01helios' || ac.key === 'yf23a' || ac.key === 'ya9a' || ac.key === 'xf10f' || ac.key === 'yf12a' || ac.key === 'xfv12a' || ac.key === 'xb70a') return schema;
   const hasW = (id) => (typeof isTreeWeaponUnlocked === 'function' ? isTreeWeaponUnlocked(id) : true);
 
   const mapOptForTechTree = (opt) => {
@@ -3683,6 +3702,8 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'cbu87' || id === 'cbu105') return hasW('us_cluster') ? opt : null;
       if (id === 'cbu58') return hasW('us_cbu58') ? opt : null;
       if (id === 'gbu57') return hasW('us_mop') ? opt : null;
+      if (id === 'skybolt') return hasW('us_skybolt') ? opt : null;
+      if (id === 't12') return hasW('us_t12') ? opt : _mkOpt('mk84', 8);
       if (id === 'brimstone') return hasW('us_brimstone') ? opt : null;
       if (id === 'stinger') return hasW('us_stinger') ? opt : null;
       if (id === 'hellfire') return hasW('us_hellfire') ? opt : null;
@@ -3915,7 +3936,7 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
   for (const ck of ['kh69', 'scalp', 'jassm', 'lrasm', 'cheonryong', 'taurus']) {
     if (presetL[ck] > 0) addNeed(ck, presetL[ck]);
   }
-  if (presetL.kh47 > 0) addNeed('kh47', presetL.kh47);
+  if (presetL.kh47 > 0) addNeed(availIds.has('skybolt') && !availIds.has('kh47') ? 'skybolt' : 'kh47', presetL.kh47);
   if (presetL.ashm > 0) addNeed('ashm', presetL.ashm);
   if (hasDropTank) addNeed('droptank', 2);
 
@@ -4027,8 +4048,8 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
   // [2단계: 폴백 그리디 배치] — 정확 해가 없을 경우 최대 근접 배치
   const baseOrder = [
     'dual_eml', 'admm', 'bmlu', 'tls_pod', 'tls_raven', 'mpbm', 'x40tls', 'raven_plsl', 'uav45', 'gunPod',
-    'kh47', 'taurus', 'cheonryong', 'scalp', 'jassm', 'lrasm', 'kh69', 'kh59', 'ashm',
-    'b61_13', 'fab5000', 'mw1', 'umpk1500', 'fab1500', 'gbu27', 'gbu31', 'jsow', 'cbu105', 'pbk500u', 'cbu87', 'cbu58', 'rbk500', 'rbk500ao', 'bl755', 'mk84', 'mk83',
+    'skybolt', 'kh47', 'taurus', 'cheonryong', 'scalp', 'jassm', 'lrasm', 'kh69', 'kh59', 'ashm',
+    'b61_13', 't12', 'fab5000', 'mw1', 'umpk1500', 'fab1500', 'gbu27', 'gbu31', 'jsow', 'cbu105', 'pbk500u', 'cbu87', 'cbu58', 'rbk500', 'rbk500ao', 'bl755', 'mk84', 'mk83',
     'slamer', 'kh29', 'aargm', 'kh31p', 'agm45', 'martel', 'kh25mp', 'brimstone', 'kh25mr', 'cm400akg', 'hellfire', 'akd10', 'kab500', 'walleye', 'agm12', 'as30', 'kh23', 'agm',
     'vikhr', 'zuni', 'sneb68', 's24b', 'type90', 's8kom', 'hydra70',
     'kggb', 'gbu32', 'aasm', 'umpk500', 'ls6', 'spear3', 'sdb',
@@ -4238,6 +4259,7 @@ function compilePylonLoadout(ac, selections, mission) {
       case 'kh47':
         L.kh47 += opt.qty;
         if (opt.wpnId === 'yj21') L.hasYj21 = true;
+        if (opt.wpnId === 'skybolt') L.hasSkybolt = true;
         break;
       case 'ashm':
         L.ashm += opt.qty;
@@ -4588,7 +4610,7 @@ function getWaveDragProfile(acOrKey) {
   const ac = (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k0]) || (typeof acOrKey === 'object' ? acOrKey : null);
   if (k === 'x40' || k === 'pwmk1' || k === 'adfx02' || k === 'cfa44') return { peak: 0.014, supFloor: 0.006, center: 1.04, width: 0.11 };
   if (k === 'f22' || k === 'su57' || k === 'j20' || k === 'ef2000' || k === 'kf21_b3' || (ac && ac.supercruise)) return { peak: 0.017, supFloor: 0.008, center: 1.03, width: 0.11 };
-  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b' || k === 'sr71a' || k === 'yf12a' || k === 'mig25rb') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
+  if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b' || k === 'sr71a' || k === 'yf12a' || k === 'xb70a' || k === 'mig25rb') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
   if (k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'j10c' || k === 'j16' || k === 'rafale' || k === 'rafale_f5' || k === 'kf21' || k === 'kf21_b2' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'mig29smt') {
     return { peak: 0.044, supFloor: 0.018, center: 1.02, width: 0.12 };
   }
@@ -4644,6 +4666,8 @@ const WEAPON_ARMOR_MATCHUP = {
   fab1500:    { SOFT: 1.10, RADAR: 1.05, ARMOR: 1.15, FORTIFIED: 1.15, SHIP: 1.00 },
   fab5000:    { SOFT: 1.35, RADAR: 1.30, ARMOR: 1.40, FORTIFIED: 1.50, SHIP: 1.35 },
   gbu57:      { SOFT: 0.90, RADAR: 1.15, ARMOR: 1.50, FORTIFIED: 2.00, SHIP: 1.45 },
+  // T-12 Cloudmaker: 관통 지진탄 — 강화 구조물·함정에 강하고 연질 표적은 넓은 반경으로 처리
+  t12:        { SOFT: 1.10, RADAR: 1.20, ARMOR: 1.35, FORTIFIED: 1.70, SHIP: 1.35 },
   kh101:      { SOFT: 1.25, RADAR: 1.35, ARMOR: 1.30, FORTIFIED: 1.45, SHIP: 1.15 },
   yj21:       { SOFT: 0.95, RADAR: 1.20, ARMOR: 1.35, FORTIFIED: 1.30, SHIP: 1.85 },
   kab500:     { SOFT: 1.05, RADAR: 1.10, ARMOR: 1.15, FORTIFIED: 1.10, SHIP: 0.85 },
@@ -4672,6 +4696,7 @@ const WEAPON_ARMOR_MATCHUP = {
   cheonryong: { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.10, FORTIFIED: 1.25, SHIP: 1.05 },
   taurus:     { SOFT: 0.55, RADAR: 0.80, ARMOR: 0.95, FORTIFIED: 1.55, SHIP: 1.35 },
   kh47:       { SOFT: 1.10, RADAR: 1.10, ARMOR: 1.15, FORTIFIED: 1.25, SHIP: 1.25 },
+  skybolt:    { SOFT: 1.10, RADAR: 1.10, ARMOR: 1.15, FORTIFIED: 1.25, SHIP: 1.20 },
   // 대함 전용 미사일
   ashm:       { SOFT: 0.85, RADAR: 0.95, ARMOR: 0.85, FORTIFIED: 0.75, SHIP: 1.45 },
   lrasm:      { SOFT: 0.85, RADAR: 0.95, ARMOR: 0.85, FORTIFIED: 0.75, SHIP: 1.55 },

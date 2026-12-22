@@ -783,6 +783,8 @@ const BOMB = {
   gbu32: { name: 'GBU-32 JDAM', lb: 1013, massKg: 459, cdA: 0.017, radius: 37, dmg: 780 },
   // GBU-57A/B MOP (초대형 관통 폭탄): B-2A Spirit 전용 30,000lb(13.6톤) GPS/INS 유도 벙커버스터 — 강화 구조물 직격 최강
   gbu57: { name: 'GBU-57A/B MOP', lb: 30000, massKg: 13608, cdA: 0.032, radius: 55, dmg: 4400, wcmd: true, wcmdRange: 14000, wcmdGmax: 3.0, isMop: true },
+  // T-12 Cloudmaker (XB-70A 전용 각색): 43,600lb(19.8톤) 무유도 관통 지진탄 · 트리토날 17,600lb · 내부 폭탄창 1발 (피해 = 3500 x (1 - 0.7 x 거리/120m))
+  t12: { name: 'T-12 Cloudmaker', lb: 43600, massKg: 19800, cdA: 0.040, radius: 120, dmg: 3500, heavyBlast: true },
   b61: { name: 'B-61 Mod 12', lb: 825, massKg: 374, cdA: 0.012, radius: 6000, dmg: 99999 },
   // CBU-87 CEM (저고도 집중형 집속탄): SUU-65B 디스펜서가 260m AGL에서 개방되어 좁고 밀도 높은 탄착군에 BLU-97/B 자탄 32발을 집중 살포한다.
   cbu87: { name: 'CBU-87', lb: 950, massKg: 430, cdA: 0.024, radius: 135, dmg: 860, cluster: true, burstAGL: 260, subCount: 32, subSpreadSpd: 42, subHorizDrag: 0.22, subTermSpd: 155, subRadius: 34, subDmg: 225, maxHitsPerTgt: 7 },
@@ -2633,6 +2635,11 @@ AC_MASTERY.su24.up = 'su34';
 AC_MASTERY.su34 = { need: 20, name: 'Tu-22M3', label: 'Su-34', swap: false, up: 'tu22' };
 
 const KH47 = { name: 'Kh-47M2', hp: 120, lb: 4500, speed: 2700, speedLow: 1550, decelAlt: 12000, accel: 600, turn: 60, spiralAmp: 280, spiralFreq: 2.2, cruiseAlt: 30000, diveDist: 22000, climbRate: 550, radius: 55, dmg: 1750, range: 200000, life: 180 };
+// GAM-87 Skybolt-C (XB-70A 전용 비핵 재래식 각색): 2단 고체 공중발사 탄도미사일 · 5,000kg · 외부 탑재 2발
+//  - 비행 단계(상승 → 성층권 순항 → 급강하)는 Kh-47M2와 같은 8번 슬롯 탄도 비행을 쓰고, 사거리는 실기(약 1,850km)를 Kh-47M2(실기 2,000km → 게임 200km)와 같은 비율로 줄였다
+//  - 함정 방공망 락온 거리도 Kh-47M2와 같다(SHIP_SAM.kh47LockRange 55km) · 라벨에 핵 관련 문자열을 넣지 않는다(서버 핵 판정 정규식)
+//  - cdA: 외부 장착 1발당 항력면적(m²). 직경 0.89m 동체 + 꼬리 핀 + 파일런 (STORES.cdAPerLb 일반식 0.099m²보다 큼)
+const SKYBOLT = Object.assign({}, KH47, { name: 'GAM-87 Skybolt-C', key: 'skybolt', hp: 130, lb: 11000, radius: 70, dmg: 2000, range: 185000, cdA: 0.20, isSkybolt: true });
 
 const TU22_LOADOUT = [
   { aim120: 0, aim7: 0, aim9: 0, kh47: 4, bomb: 'fab1500', bombs: 2, bombArms: [0.6, 0.6] },

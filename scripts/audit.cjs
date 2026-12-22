@@ -232,7 +232,7 @@ try {
     tryRun('Implementation-spec invariants (raw aircraft / model / sensor data)', () => {
       const specErr = (m) => dataErrs.push('[SPEC] ' + m);
       // ramRecovery(램 압축 추력 회복)는 공개 최고 속도보다 느린 기체에만 허용한다 (IMPLEMENTATION_SPEC 4.4). 새 기체는 공개 수치 출처와 함께 여기에 추가.
-      const AIRCRAFT_RAM_RECOVERY_ALLOWED = ['sr71a', 'f4e', 'f4ej_kai', 'yf12a'];
+      const AIRCRAFT_RAM_RECOVERY_ALLOWED = ['sr71a', 'f4e', 'f4ej_kai', 'yf12a', 'xb70a'];
       const ratchet = (label, current, allow) => {
         const al = new Set(allow), cu = new Set(current);
         const added = current.filter((k) => !al.has(k));
@@ -1123,6 +1123,119 @@ try {
       const myf = topAt('yf12a', 22, 2.8, 300), mxv = topAt('xfv12a', 11, 1.3, 200);
       if (!(myf > 3.02 && myf < 3.32)) throw new Error('YF-12A level top speed at 22 km should be ~M3.17, got ' + myf.toFixed(3));
       if (!(mxv > 1.82 && mxv < 2.12)) throw new Error('XFV-12A level top speed at 11 km should be ~M1.97, got ' + mxv.toFixed(3));
+    });
+
+    // 4b-14) Wave 3 S6 T15 XB-70A Valkyrie: 고증 필드·6발·서버 HP·최고속도·가동 날개 끝(wingtipFold)·GAM-87 Skybolt-C·T-12 Cloudmaker
+    tryRun('Wave3 S6 T15 XB-70A (wingtipFold / Skybolt-C / T-12)', () => {
+      const xb = AIRCRAFT.xb70a;
+      if (!xb) throw new Error('xb70a missing');
+      // 실기: YJ93 x6 건식 119,400 / AB 168,000lbf · 공허 253,600lb · S 585m² · M3.1 · 20/46/9 · fcsG 3.0 / structG 4.8
+      if (Math.abs(xb.dryN - 119400 * LBF) > 1 || Math.abs(xb.wetN - 168000 * LBF) > 1 || xb.emptyLb !== 253600 || xb.fuelLb !== 280000 || Math.abs(xb.S - 585) > 0.01) throw new Error('XB-70A spec mismatch');
+      if (Math.abs(xb.pr - 20 * D2R) > 1e-6 || Math.abs(xb.rr - 46 * D2R) > 1e-6 || Math.abs(xb.yr - 9 * D2R) > 1e-6 || xb.fcsG !== 3.0 || xb.structG !== 4.8) throw new Error('XB-70A agility must be 20/46/9 with fcsG 3.0 / structG 4.8');
+      if (AIRCRAFT_TOP_MACH.xb70a !== 3.1 || !(AIRCRAFT_RCS_M2.xb70a > 20) || xb.supercruise || xb.tvc || xb.gun !== 0) throw new Error('XB-70A top Mach / RCS / supercruise / TVC / gun wrong');
+      if (getEngineCountAc(xb) !== 6 || MODELS.xb70a.flames.length !== 6) throw new Error('XB-70A must have 6 engines and 6 model nozzles');
+      if (AIRCRAFT_CLASS.xb70a.cat !== 'BOMBER' || getAircraftDatalink(xb).id !== 'NONE' || hasHmdAc(xb) || !AIRCRAFT_RWR.xb70a || AIRCRAFT_RWR.xb70a.type !== 'WEST_ANALOG') throw new Error('XB-70A role / datalink / HMD / RWR wrong');
+      if (!isA2gOnlyRadarAc('xb70a') || !RADAR_PROFILE.xb70a || RADAR_PROFILE.xb70a.gen !== 'MECH' || hasGmtiRadarAc('xb70a')) throw new Error('XB-70A radar must be an air-to-ground only mechanical bomb-nav radar without GMTI');
+      if (getWaveDragProfile(xb).peak !== getWaveDragProfile(AIRCRAFT.sr71a).peak) throw new Error('XB-70A must use the SR-71A (Mach 3) wave drag group');
+      if (MODELS.xb70a === MODELS.b1b || MODELS.xb70a === MODELS.sr71a || !MODELS.xb70a.buildSpec || MODELS.xb70a.buildSpec.tailType !== 'twin') throw new Error('XB-70A must have its own twin-tail model');
+      const fl = AC_FLAVOR.xb70a;
+      if (!Array.isArray(fl) || fl.length !== 5 || !fl[0].endsWith('.') || fl[4].indexOf('발키리') < 0 || fl[4].indexOf('애칭') < 0 || fl[2].indexOf('계획 단계의 후보 무장') < 0) throw new Error('AC_FLAVOR.xb70a must have 5 paragraphs (planned armament note, Valkyrie nickname last)');
+      const tn = TECH_TREE_AIRCRAFT.xb70a;
+      if (!tn || tn.bpTierReq !== 15 || tn.bpSeasonId !== 's6_explosive_hammer' || tn.nation !== 'bp' || tn.genIdx !== 0) throw new Error('xb70a tech tree T15 node wrong');
+      if (bpIsAircraftUnlocked('xb70a')) throw new Error('xb70a must be locked without season progress');
+      // 서버: GEN 3.0 · BOMBER · HP 상한 380 = 클라이언트 hp (멀티에서 잘리지 않음)
+      const srv = __AUDIT_MP_SERVER_SRC;
+      if (srv) {
+        if (srv.indexOf('yf12a: 3.0, xb70a: 3.0') < 0 || srv.indexOf("xb70a: 'BOMBER'") < 0 || srv.indexOf("k === 'pakda' || k === 'xb70a') return 380") < 0) throw new Error('server GEN / ROLE / HP entries for xb70a missing');
+        if (xb.hp > 380) throw new Error('XB-70A client hp must not exceed the server bomber cap 380');
+        if (srv.indexOf("if (/skybolt/.test(w)) return 1800;") < 0 || srv.indexOf('|t12|t-12|cloudmaker/.test(w)) return 1600;') < 0) throw new Error('server base-hit caps for Skybolt-C (1800) / T-12 (1600) missing');
+      }
+      // wingtipFold: 데이터 검증 · swing/morph와 동시 사용 금지 · 모델 리그 필수 (전 기체)
+      for (const k of Object.keys(AIRCRAFT)) {
+        const a = AIRCRAFT[k];
+        if (!a.wingtipFold) continue;
+        if (!getWingtipFoldSpec(a)) throw new Error(k + ': wingtipFold data invalid');
+        if (a.swing || a.morph) throw new Error(k + ': wingtipFold must not be combined with swing / morph');
+        if (!(MODELS[k] && MODELS[k].rig && MODELS[k].rig.wingtipFold)) throw new Error(k + ': wingtipFold aircraft needs MODELS.' + k + '.rig.wingtipFold');
+      }
+      // 접힘각 스케줄: 아음속 0 · M1.5 약 25 · M2.8 최대(65) · 단조 증가
+      const sch = [0.6, 0.9, 1.2, 1.5, 2.0, 2.5, 2.8].map((m) => wingtipFoldTargetDeg(xb, m));
+      if (sch[0] !== 0 || sch[1] !== 0 || Math.abs(sch[3] - 25) > 1 || sch[6] < 64 || sch.some((v, i) => i > 0 && v < sch[i - 1])) throw new Error('XB-70A wingtip fold schedule wrong: ' + sch.join(','));
+      // 공력 보정은 wingtipFold 기체에만: 접힘 시 조파항력 x0.94 · 롤 x0.90 / 아음속·다른 기체는 그대로
+      const ev = (k, m, d) => evalWingPlanformAero(k, m, 3, null, AIRCRAFT[k], undefined, d);
+      const base = evalWingPlanformAeroBase('xb70a', 2.8, 3, null, xb);
+      const fold = ev('xb70a', 2.8, 65), flat = ev('xb70a', 2.8, 0);
+      if (Math.abs(fold.waveDragMul - base.waveDragMul * 0.94) > 1e-9 || Math.abs(fold.rollMul - base.rollMul * 0.90) > 1e-9) throw new Error('XB-70A folded tip multipliers wrong');
+      if (Math.abs(flat.waveDragMul - base.waveDragMul) > 1e-9 || Math.abs(ev('xb70a', 0.7).rollMul - evalWingPlanformAeroBase('xb70a', 0.7, 3, null, xb).rollMul) > 1e-9) throw new Error('XB-70A unfolded tip must not change aero');
+      for (const k of ['sr71a', 'f16', 'b1b', 'x02s', 'f14d']) {
+        const a1 = ev(k, 2.0, 65), a0 = evalWingPlanformAeroBase(k, 2.0, 3, null, AIRCRAFT[k]);
+        if (a1.waveDragMul !== a0.waveDragMul || a1.rollMul !== a0.rollMul) throw new Error(k + ': wingtip fold correction must only apply to wingtipFold aircraft');
+      }
+      // 리그: 접히면 외익 끝이 힌지 아래로 내려간다 / 원격·AI(상태 없음)는 마하에서 유도
+      const minY = (r) => Math.min.apply(null, r.parts.map((pp) => Math.min.apply(null, pp[0].map((q) => q[1]))));
+      const rF = buildArticulatedAircraftRig({ tipFold: 65 }, MODELS.xb70a, 100), r0 = buildArticulatedAircraftRig({ tipFold: 0 }, MODELS.xb70a, 100);
+      const rAi = buildArticulatedAircraftRig({ vel: [0, 0, 2.8 * soundSpd(20000)], pos: [0, 20000, 0] }, MODELS.xb70a, 100);
+      if (!(minY(rF) < minY(r0) - 3) || !(Math.abs(minY(rAi) - minY(rF)) < 0.05)) throw new Error('XB-70A wingtip fold rig must rotate the outer panels down (state or Mach-derived)');
+      // 비행 스모크 + 액추에이터: 아음속 0, 고마하에서 최대로 수렴
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xb70a', mission: 1, air: true, god: true });
+      const P = w.player;
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      for (let i = 0; i < 400; i++) stepWorld(w, inp, 1 / 60);
+      if (!P.alive || !Number.isFinite(P.pos[0]) || !(P.tipFold === 0)) throw new Error('XB-70A subsonic flight / tip fold state wrong: ' + P.tipFold);
+      drawWorld(rctx, w); drawHud(rctx, w);
+      // 기본 무장: Skybolt-C 2 + T-12 1 · 기총·AAM 없음 · 채프/플레어 96
+      if (P.st.kh47 !== 2 || P.bombType !== 't12' || P.st.bomb !== 1 || P.st.gun !== 0 || P.st.aim9 || P.st.aim120 || P.st.aim7 || P.st.cm !== 96) throw new Error('XB-70A default stores wrong: ' + JSON.stringify(P.st));
+      if (kh47Spec(P) !== SKYBOLT || kh47Spec({ ac: AIRCRAFT.tu22 }) !== KH47) throw new Error('kh47Spec must pick Skybolt-C only for the XB-70A');
+      // 라벨: 서버 핵 판정 정규식에 걸리지 않는다
+      for (const s of [SKYBOLT.name, BOMB.t12.name]) if (/b61|nuke|핵/i.test(s)) throw new Error('label matches the nuke regex: ' + s);
+      if (!WPN_FLAVOR.skybolt || !WPN_FLAVOR[SKYBOLT.name] || !WPN_FLAVOR.t12 || !WPN_FLAVOR[BOMB.t12.name]) throw new Error('WPN_FLAVOR for Skybolt-C / T-12 missing');
+      if (WPN_FLAVOR.skybolt.lines.length !== 5 || WPN_FLAVOR.skybolt.lines.join('').indexOf('W59') < 0) throw new Error('Skybolt-C flavor must mention the W59 warhead plan');
+      // 파일런: 외부 Skybolt 2 + 내부 폭탄창(T-12 기본) · 테크트리 노드 등록
+      const ps = getPylonSchema(xb, 1);
+      const sbSt = ps.stations.filter((s) => s.options.some((o) => o.wpnId === 'skybolt'));
+      const bay = ps.stations.find((s) => s.options.some((o) => o.wpnId === 't12'));
+      if (sbSt.length !== 2 || sbSt.some((s) => s.zone !== 'external') || !bay || bay.zone !== 'internal' || bay.options[bay.defaultIdx].wpnId !== 't12') throw new Error('XB-70A pylon schema wrong');
+      if (getPylonOptMeta(xb, 'skybolt', 1).cat !== 'kh47' || getPylonOptMeta(xb, 'skybolt', 1).slot !== '8' || getPylonOptMeta(xb, 't12', 1).cat !== 'bomb') throw new Error('Skybolt-C / T-12 pylon option meta wrong');
+      const usW = TECH_TREE_WEAPONS.usa.map((n) => n.id);
+      if (usW.indexOf('us_skybolt') < 0 || usW.indexOf('us_t12') < 0) throw new Error('US tech tree nodes for Skybolt-C / T-12 missing');
+      // Skybolt-C 발사 → 탄도 비행 → 지상 표적 폭발 피해 (FORTIFIED 매치업 x1.25)
+      const pz = P.pos[2] + 40000;
+      const tg = { kind: 'bunker', name: 'AUDIT BUNKER', pos: [0, terrainH(0, pz), pz], hp: 99999, hpMax: 99999, alive: true, radius: 12, friendly: false };
+      w.ground.push(tg);
+      P.kh29Pt = tg.pos.slice();
+      selectWeapon(w, 8);
+      if (P.wsel !== 8) throw new Error('slot 8 must select Skybolt-C on the XB-70A');
+      fireKh47(w);
+      const m = w.kh47s[w.kh47s.length - 1];
+      if (!m || m.name !== SKYBOLT.name || P.st.kh47 !== 1) throw new Error('Skybolt-C launch failed');
+      for (let i = 0; i < 60 * 120 && m.alive; i++) stepKh47Missile(w, m, 1 / 60);
+      const dealt = 99999 - tg.hp;
+      if (m.alive || !(Math.abs(dealt - SKYBOLT.dmg * getWeaponMatchupMul('skybolt', tg)) < 1)) throw new Error('Skybolt-C explosion damage wrong: ' + dealt);
+      // T-12: 고도 20km · M3 투하 시 CCIP가 유한한 탄착점을 내고, 투하하면 반경 120 / 피해 3500 폭탄이 생성
+      P.pos[1] = 20000; P.vel = [0, 0, 3.0 * soundSpd(20000)]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0];
+      selectWeapon(w, 5);
+      const cc = ccipPoint(P);
+      if (!cc || !Number.isFinite(cc.pos[0]) || !Number.isFinite(cc.pos[2]) || !(cc.t > 40 && cc.t < 80)) throw new Error('T-12 CCIP at 20 km / M3 must give a finite impact point');
+      const nb = w.bombs.length;
+      if (!dropBomb(w) || w.bombs.length !== nb + 1) throw new Error('T-12 drop failed');
+      const bb = w.bombs[w.bombs.length - 1];
+      if (bb.type !== 't12' || BOMB.t12.radius !== 120 || BOMB.t12.dmg !== 3500 || P.st.bomb !== 0) throw new Error('T-12 bomb wrong');
+      // 고도 유지 최고속도 (연료 50% 고정, 시작 M2.8, 300초): 20km 측정 M2.98 ±0.15 / Skybolt-C 2발 + T-12 외부 항력(HARD) 240초 > M2.6
+      const topAt = (diff, clean, secs) => {
+        const w2 = newWorld({ difficulty: diff, loadout: 0, aircraft: 'xb70a', mission: 1, air: true, god: true });
+        const p = w2.player; const alt = 20000; const f0 = p.fuel * 0.5;
+        if (clean) { p.st.kh47 = 0; p.st.bomb = 0; }
+        p.pos[1] = alt; p.onGround = false; p.vel = [0, 0, 2.8 * soundSpd(alt)]; p.abToggle = true; p.thr = 1;
+        for (let i = 0; i < 60 * secs; i++) {
+          p.fuel = f0; p.abToggle = true;
+          stepPlayer(w2, p, { pitch: clamp((alt - p.pos[1]) * 0.0015 - p.vel[1] * 0.04, -0.6, 0.6), roll: 0, yaw: 0, thr: 1, brake: false, gun: false }, 1 / 60);
+        }
+        return { M: Math.hypot(p.vel[0], p.vel[1], p.vel[2]) / soundSpd(p.pos[1]), tip: p.tipFold };
+      };
+      const tc = topAt('normal', true, 300), tl = topAt('hard', false, 240);
+      if (!(tc.M > 2.83 && tc.M < 3.13)) throw new Error('XB-70A clean level top speed at 20 km should be ~M2.98, got ' + tc.M.toFixed(3));
+      if (!(tc.tip > 64)) throw new Error('XB-70A tips must be fully folded at Mach 3: ' + tc.tip);
+      if (!(tl.M > 2.6)) throw new Error('XB-70A with 2 Skybolt-C + T-12 (hard drag) must stay above M2.6 at 20 km, got ' + tl.M.toFixed(3));
     });
 
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
@@ -3741,6 +3854,12 @@ try {
   if (roleNoCap.length) fail('SPEC', 'SERVER_ROLE_HP_CAP is missing role names used by AIRCRAFT_ROLE_MAP (they silently get cap 195): ' + roleNoCap.join(','));
   ratchet3('server HP cap clamps the client hp', cl.filter((a) => srv3.resolveServerHpMax(a.k, 'AIR', null, false, a.hp) < a.hp - 0.5).map((a) => a.k),
     ['ac130', 'b1b', 'tu160m2', 'f47', 'pakdp', 'gcap', 'faxx', 'j36', 'fcas', 'kfxx', 'f3_jp', 'bm335', 'ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20']);
+  // (2-b) XB-70A 각색 무장 서버 기지 피격 상한: Skybolt-C 1800 (Kh-47M2 1600보다 약간 높게) / T-12 1600 / 핵 판정(28%)에 걸리지 않음
+  {
+    const capSb = srv3.resolveMaxWeaponDamage('GAM-87 Skybolt-C', true), capT12 = srv3.resolveMaxWeaponDamage('T-12 Cloudmaker', true), capKh = srv3.resolveMaxWeaponDamage('kh47', true);
+    if (capSb !== 1800 || capT12 !== 1600 || capKh !== 1600) fail('SPEC', 'server base-hit caps: Skybolt-C must be 1800, T-12 1600, kh47 1600 (got ' + capSb + '/' + capT12 + '/' + capKh + ')');
+    if (srv3.resolveMaxWeaponDamage('GAM-87 Skybolt-C', false) === 85 || srv3.resolveMaxWeaponDamage('T-12 Cloudmaker', false) === 38) fail('SPEC', 'Skybolt-C / T-12 labels must not match the server gun regex');
+  }
   // (3) 저장 키: resetAllSaveData가 지우는 키는 어딘가에서 실제로 쓰이는 키여야 한다 (죽은 키 금지)
   const gameDir = path.join(REPO, 'public', 'game');
   const jsFiles = [];

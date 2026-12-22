@@ -111,7 +111,7 @@ const sdbSpec = (p) => (p && p.hasB61_13 && typeof B61_13 !== 'undefined') ? B61
 const getSdbPinCap = (p) => (!p ? 8 : p.hasB61_13 ? 2 : (p.hasJsow || p.hasAasm) ? 4 : p.hasSpear3 ? 8 : (p.hasGbu27 || p.hasGbu31) ? 2 : 8);
 
 const kh69Spec = (p) => (p && p.hasTaurus && typeof TAURUS !== 'undefined') ? TAURUS : (p && p.hasLrasm && typeof LRASM !== 'undefined') ? LRASM : (p && p.hasJassm && typeof JASSM !== 'undefined') ? JASSM : (p && p.hasCheonryong && typeof CHEONRYONG !== 'undefined') ? CHEONRYONG : (p && p.hasScalp && typeof SCALP !== 'undefined') ? SCALP : (p && (p.hasKh101 || (p.ac && (p.ac.key === 'pakda' || p.ac.key === 'tu160m2'))) && typeof KH101 !== 'undefined') ? KH101 : KH69;
-const kh47Spec = (p) => (p && (p.hasYj21 || (p.ac && (p.ac.key === 'h20' || p.ac.key === 'h6k'))) && typeof YJ21 !== 'undefined') ? YJ21 : KH47;
+const kh47Spec = (p) => (p && (p.hasSkybolt || (p.ac && p.ac.key === 'xb70a')) && typeof SKYBOLT !== 'undefined') ? SKYBOLT : (p && (p.hasYj21 || (p.ac && (p.ac.key === 'h20' || p.ac.key === 'h6k'))) && typeof YJ21 !== 'undefined') ? YJ21 : KH47;
 
 const kh29Spec = (p) => (p && p.hasSlamEr && typeof SLAM_ER !== 'undefined') ? SLAM_ER : KH29;
 
@@ -680,7 +680,7 @@ function collectStoreItems(p, includeMissiles) {
     const B = BOMB[p.bombType];
     const arms = p.bombArms || [];
     const perLb = ac.key === 'bm335' ? Math.min(B.lb, 1300) : B.lb;
-    const perCda = isInternal ? 0 : B.cdA;
+    const perCda = (isInternal || ac.internalBombBay) ? 0 : B.cdA;   // internalBombBay: 폭탄만 내부창에 싣는 기체(XB-70A) — 조파항력 감소(internalAc)는 받지 않는다
     for (let i = 0; i < nb; i++) {
       const arm = arms[i] != null ? arms[i] : 0.6;
       items.push({ lb: perLb, arm, cdA: perCda });
@@ -729,7 +729,11 @@ function collectStoreItems(p, includeMissiles) {
   addMsl(s.kh59, KH59.lb, armsCfg.kh59, true);
   addMsl(s.kh69, kh69Spec(p).lb, p.hasTaurus ? (armsCfg.taurus || armsCfg.kh69) : p.hasCheonryong ? (armsCfg.cheonryong || armsCfg.kh69) : armsCfg.kh69, !!(p.hasCheonryong || p.hasTaurus || p.externalStrike));
   addMsl(s.kh29, kh29Spec(p).lb, p.hasSlamEr ? (armsCfg.slamer || armsCfg.kh29) : armsCfg.kh29, true);
-  addMsl(s.kh47, KH47.lb, armsCfg.kh47, true);
+  if ((s.kh47 || 0) > 0 && kh47Spec(p).isSkybolt) {
+    // GAM-87 Skybolt-C: 외부 탑재 대형 탄도탄 — 1발당 전용 항력면적(SKYBOLT.cdA)
+    const arrSb = armsCfg.kh47 && armsCfg.kh47.length ? armsCfg.kh47 : [0.5];
+    for (let i = 0; i < s.kh47; i++) items.push({ lb: SKYBOLT.lb, arm: arrSb[i] != null ? arrSb[i] : arrSb[arrSb.length - 1], cdA: SKYBOLT.cdA });
+  } else addMsl(s.kh47, KH47.lb, armsCfg.kh47, true);
   addMsl(s.ashm, (typeof ashmSpec === 'function' ? ashmSpec(p.ac).lb : ASHM.lb), armsCfg.ashm, true); // 대형 대함미사일은 외부 파일런 장착
   addMsl(s.kh31p, armSpec(p).lb, p.hasAargm ? armsCfg.aargm : armsCfg.kh31p, !p.hasAargm);
   addMsl(s.admm, p.hasBmlu ? (typeof BMLU_SPEC !== 'undefined' ? BMLU_SPEC.lb : 18) : (typeof ADMM_SPEC !== 'undefined' ? ADMM_SPEC.lb : 85), p.hasBmlu ? armsCfg.bmlu : armsCfg.admm, false);
@@ -771,7 +775,7 @@ function massKg(p) {
       KH59.lb * (s.kh59 || 0) +
       kh69Spec(p).lb * (s.kh69 || 0) +
       KH29.lb * (s.kh29 || 0) +
-      KH47.lb * (s.kh47 || 0) +
+      (kh47Spec(p).isSkybolt ? SKYBOLT.lb : KH47.lb) * (s.kh47 || 0) +
       (typeof ashmSpec === 'function' ? ashmSpec(p.ac).lb : ASHM.lb) * (s.ashm || 0) +
       armSpec(p).lb * (s.kh31p || 0) +
       (p.hasBmlu ? (typeof BMLU_SPEC !== 'undefined' ? BMLU_SPEC.lb : 18) : (typeof ADMM_SPEC !== 'undefined' ? ADMM_SPEC.lb : 85)) * (s.admm || 0) +
@@ -2804,6 +2808,15 @@ function stepPlayer(W, p, inp, dt) {
       p.morph = clamp(p.morph + clamp(p.morphTarget - p.morph, -mStep, mStep), 0, 1);
     }
   }
+  if (p.ac.wingtipFold) { // 가동 날개 끝 액추에이터: 순수 자동. 현재 마하의 목표 접힘각으로 wingtipFold.rate(°/s)만큼 수렴 (저장 없이 매 프레임 마하에서 유도)
+    const tfs = typeof getWingtipFoldSpec === 'function' ? getWingtipFoldSpec(p.ac) : null;
+    if (tfs) {
+      const tfTgt = wingtipFoldTargetDeg(p.ac, V.len(p.vel) / soundSpd(p.pos[1]));
+      if (!Number.isFinite(p.tipFold)) p.tipFold = tfTgt;
+      const tfStep = tfs.rate * dt;
+      p.tipFold = clamp(p.tipFold + clamp(tfTgt - p.tipFold, -tfStep, tfStep), 0, tfs.maxDeg);
+    }
+  }
   if (p.ac.hasViff) { // STOVL / VIFF 회전 노즐 액추에이터: 목표 각도로 초당 viffRate°씩 실제 회전 (F-35B 205kt 초과 보호 자동복귀 포함)
     if (p.viffLockoutT > 0) p.viffLockoutT = Math.max(0, p.viffLockoutT - dt);
     const curSpdKtViff = V.len(p.vel) * 1.94384;
@@ -2905,7 +2918,7 @@ function stepPlayer(W, p, inp, dt) {
   const M = spd / soundSpd(alt);
   // 익형(Wing Planform) 공력 + 6세대 기체별 고유 특성 실시간 평가
   const wingAero = (typeof evalWingPlanformAero === 'function')
-    ? evalWingPlanformAero(ac.key, M, aoa * R2D, p.sweep, ac, p.morph)
+    ? evalWingPlanformAero(ac.key, M, aoa * R2D, p.sweep, ac, p.morph, p.tipFold)
     : { liftMul: 1, stallBonusDeg: 0, inducedDragMul: 1, waveDragMul: 1, extraCd: 0, pitchMul: 1, rollMul: 1, flutter: 0 };
   p.wingAero = wingAero;
   let g6TgtDistM = 999999;

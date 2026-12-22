@@ -3015,5 +3015,158 @@ const HELIOS_MODES = [
   }
 })();
 
+// ============================================================================
+// Wave 3 S6 T15 현실 시험기: North American XB-70A Valkyrie (마하 3 시험 폭격기)
+//  - "B-70이 정식 채택되었다면" 기준 각색 무장: 외부 GAM-87 Skybolt-C(비핵 재래식) 2발 + 내부 T-12 Cloudmaker 1발 · 핵무기·기총·공대공 미사일 없음
+//  - S6 T30(XFA-33B)이 정의되기 전까지 시즌은 BP_SEASONS_PENDING에서 대기한다
+// ============================================================================
+(function registerWave3Xb70a() {
+  if (typeof AIRCRAFT === 'undefined') return;
+
+  // 실기 고증(Wikipedia XB-70 / FAS / NASA): 전장 56.4m · 전폭 32m · 날개면적 6,297ft²(585m²) · 공허 253,600lb · 총중량 534,700lb · 최대 이륙 542,000lb
+  // 엔진: GE YJ93-GE-3 6기, 각 건식 19,900 / AB 28,000lbf (합계 119,400 / 168,000lbf) · 최대 M3.1 · 순항 M3.0 · 상승한도 약 77,000ft
+  // 연료 280,000lb: 공개 연료 용량(약 300,000lb)과 총중량이 맞지 않아 총중량 - 공허 중량으로 잡은 값 (§9.2)
+  // 날개 끝: 마하에 따라 0° → 25°(M1.5 부근) → 65°(M2.5 이상) 하향 접힘 (압축 양력·방향 안정) — 공통 wingtipFold 리그
+  // hp 380: 서버 BOMBER 상한(B-1B·Tu-160M2와 같은 380)과 일치시켜 멀티플레이에서 깎이지 않게 했다 (§9.2 제안 460에서 조정)
+  if (!AIRCRAFT.xb70a) {
+    AIRCRAFT.xb70a = {
+      key: 'xb70a',
+      name: 'XB-70A Valkyrie',
+      desc: '배틀패스 S6 티어 15 전용 · 노스아메리칸 마하 3 시험 폭격기 · YJ93 6발 · 하향 접이식 날개 끝 · 재래식 Skybolt-C 2발 / T-12 Cloudmaker',
+      rwrDeg: 2.0,
+      // YJ93 고마하 램 압축: 고고도 추력 감소를 상쇄해 20~21km 순항 M3.0 유지 (SR-71A와 같은 방식, 공개 최고 M3.1)
+      ramRecovery: { startMach: 1.2, fullMach: 2.8, relief: 0.38, endMach: 3.4 },
+      emptyLb: 253600,
+      fuelLb: 280000,
+      wetN: 168000 * LBF,      // 6 × 28,000lbf (AB)
+      dryN: 119400 * LBF,      // 6 × 19,900lbf (군용)
+      burnDry: (0.75 * 119400 / 3600) * 0.8,
+      abMul: 2.4,
+      S: 585.0,
+      cd0: 0.0080,
+      k: 0.100,
+      clA: 3.0,
+      clMax: 1.00,
+      aStall: 15 * D2R,
+      maxAoA: 18 * D2R,
+      fcsAoA: 14 * D2R,
+      pr: 20 * D2R,
+      rr: 46 * D2R,
+      yr: 9 * D2R,
+      fcsG: 3.0,
+      structG: 4.8,
+      hp: 380,
+      gearH: 3.4,
+      gun: 0,
+      gunName: '기총 미탑재',
+      gunRate: 0,
+      gunDmg: 0,
+      supercruise: false,
+      noRadar: false,
+      a2gOnlyRadar: true,      // AN/ASQ-28 폭격·항법 레이더(계획): 지상 표적 탐색 전용, 공중 표적 탐지·락온 불가
+      hasIrst: false,
+      hasTgp: false,
+      cmMax: 96,               // 방어 체계 운용사(DSO)의 채프·플레어 (3세대 폭격기 기준 48 × 2)
+      internalBombBay: true,   // 폭탄은 엔진 덕트 사이 내부 폭탄창 → 외부 항력 없음 (Skybolt는 외부)
+      wingtipFold: { maxDeg: 65, midDeg: 25, startMach: 0.95, midMach: 1.5, fullMach: 2.5, rate: 5, waveDragMul: 0.94, rollMul: 0.90, yawStab: 1.06 },
+      loadouts: [
+        { aim9: 0, aim120: 0, aim7: 0, kh47: 2, bomb: 't12', bombs: 1, bombArms: [0.0] },
+        { aim9: 0, aim120: 0, aim7: 0, kh47: 2, bomb: 'mk84', bombs: 8, bombArms: Array(8).fill(0.1) },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 't12', bombs: 1, bombArms: [0.0] },
+      ],
+      loadouts2: [
+        { aim9: 0, aim120: 0, aim7: 0, kh47: 2, bomb: 't12', bombs: 1, bombArms: [0.0] },
+        { aim9: 0, aim120: 0, aim7: 0, bomb: 'mk83', bombs: 12, bombArms: Array(12).fill(0.1) },
+      ],
+      loadouts3: [{ aim9: 0, aim120: 0, aim7: 0, kh47: 2, bomb: 't12', bombs: 1, bombArms: [0.0] }],
+      loadouts4: [{ aim9: 0, aim120: 0, aim7: 0, kh47: 2, bomb: 'mk84', bombs: 8, bombArms: Array(8).fill(0.1) }],
+    };
+  }
+
+  const k = 'xb70a';
+  // 기동·에너지 프로파일: 같은 계열 초음속 폭격기 값을 복사 (원본 객체 공유 금지)
+  for (const tbl of [
+    typeof BFM_PROFILE !== 'undefined' ? BFM_PROFILE : null,
+    typeof ENERGY_FIGHT_PROFILE !== 'undefined' ? ENERGY_FIGHT_PROFILE : null,
+    typeof SPEED_AGILITY_PROFILE !== 'undefined' ? SPEED_AGILITY_PROFILE : null,
+    typeof RSS_PROFILE !== 'undefined' ? RSS_PROFILE : null,
+  ]) {
+    if (!tbl || tbl[k]) continue;
+    const src = ['tu160m2', 'b1b', 'tu22'].find((s) => tbl[s]);
+    if (src) tbl[k] = Object.assign({}, tbl[src]);
+  }
+  if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
+    THROTTLE_AIRBRAKE_PROFILE.xb70a = { thrUp: 0.28, thrDn: 0.34, sbIn: 2.40, sbOut: 3.00, desc: 'YJ93 6발 터보제트(느린 추력 응답)와 대형 기체의 완만한 감속' };
+  }
+  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.xb70a = { cat: 'BOMBER', sub: '마하 3 시험 폭격기' };
+  if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE.xb70a = 'CANARD_DELTA';
+  if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK.xb70a = 'NONE';   // 1960년대 시험기
+  if (typeof AIRCRAFT_RWR !== 'undefined') {
+    AIRCRAFT_RWR.xb70a = { type: 'WEST_ANALOG', model: '방어 체계 경보부 (아날로그, B-70 계획)', short: 'B-70 DEF', noThreatId: true, coarseAzDeg: 18, evasionTier: 1 };
+  }
+  if (typeof RADAR_PROFILE !== 'undefined') {
+    // IBM AN/ASQ-28 폭격·항법 체계(계획)의 지상 탐색 레이더: 공중 표적은 탐지하지 않는다 (a2gOnly) · GMTI 없음
+    RADAR_PROFILE.xb70a = { gen: 'MECH', radar: 'AN/ASQ-28 폭격·항법 레이더 (계획)', detRangeM: 90000, lockRangeM: 60000, fovDeg: 60, lookDownMul: 0.85, stealthDetMul: 0.90, lpi: false, noTws: true, a2gOnly: true, gmti: false, notchGateMs: 44, notchBlockT: 2.8 };
+  }
+  if (typeof AIRCRAFT_TOP_MACH !== 'undefined') AIRCRAFT_TOP_MACH.xb70a = 3.1;   // [공개] 최대 M3.1 (1965-10-14 M3.02 도달)
+  if (typeof SUBSYS_SPEC !== 'undefined' && SUBSYS_SPEC.multiEngineCount) SUBSYS_SPEC.multiEngineCount.xb70a = 6;   // 모델 flames 6
+  if (typeof NO_HMD_AIRCRAFT !== 'undefined') NO_HMD_AIRCRAFT.add('xb70a');
+  if (typeof AC_WEAPON_MOUNT_PROFILE !== 'undefined' && AC_WEAPON_MOUNT_PROFILE.b1b) {
+    AC_WEAPON_MOUNT_PROFILE.xb70a = Object.assign({}, AC_WEAPON_MOUNT_PROFILE.b1b, { halfSpan: 12.5 });
+  }
+  if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') {
+    // Skybolt-C 2 × 11,000lb + T-12 43,600lb = 65,600lb
+    PYLON_AIRFRAME_CAP_OVERRIDES.xb70a = { maxPayloadLb: 66000, maxArh: 0, maxIr: 0, maxAamTotal: 0, maxCruise: 0, maxAshm: 0, maxHyp: 2 };
+  }
+  if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') {
+    UNIFIED_M3_LOADOUTS.xb70a = [{ aim9: 0, aim120: 0, aim7: 0, kh47: 2, bomb: 't12', bombs: 1, bombArms: [0.0] }];
+  }
+  if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
+    TECH_TREE_AIRCRAFT.xb70a = {
+      key: 'xb70a', nation: 'bp', gen: '3', genIdx: 0, col: 0, row: 5, cost: 0, prereq: [],
+      bpSeasonId: 's6_explosive_hammer', bpTierReq: 15, role: 'S6 T15 · 마하 3 시험 폭격기',
+    };
+  }
+
+  if (typeof AC_FLAVOR !== 'undefined' && !AC_FLAVOR.xb70a) {
+    AC_FLAVOR.xb70a = [
+      '요격기가 따라잡을 수 없는 마하 3의 속도와 2만 m가 넘는 고도로 적 방공망을 돌파하기 위해 노스아메리칸이 미 공군 WS-110A 계획에 맞춰 개발한 6발 엔진 카나드 델타익 전략 폭격기 시험기.',
+      '길이 56m의 기체는 가늘고 긴 목처럼 뻗은 앞동체 끝에 각도가 바뀌는 윈드실드와 조종석을, 그 뒤에 플랩 달린 카나드를 두었고, 면적 585m²의 거대한 델타 주익 아래 상자형 덕트에는 2차원 가변 흡입구를 거친 공기를 받는 제너럴 일렉트릭 YJ93 터보제트 6기가 나란히 들어갔다. 마하 속도에 따라 25°에서 65°까지 아래로 꺾이는 날개 끝은 흡입구가 만든 충격파를 날개 밑에 가두는 압축 양력을 키우고 방향 안정성을 보태며, 기체 표면 대부분은 고온을 견디는 스테인리스강 허니콤 패널로 덮였다.',
+      '시험기 두 대에는 무장이 실리지 않았으나, 양산형 B-70은 엔진 덕트 사이 동체 내부 폭탄창에 폭탄을 싣고 1959년 목업 심사 뒤에는 공대지 미사일 운용 준비까지 요구받았다. 이 기체는 그 계획 단계의 후보 무장을 바탕으로, 원래 열핵탄두를 쓰도록 설계된 GAM-87 스카이볼트 공중발사 탄도미사일을 재래식 탄두로 바꿔 주익 아래에 2발, B-36용으로 만들어진 무유도 지진탄 T-12 클라우드메이커를 내부 폭탄창에 1발 싣는다. 기총과 공대공 미사일은 계획에 없었으므로 방어는 방어 체계 운용사가 다루는 전자전 장비와 채프·플레어에 맡기며, 폭격·항법 레이더는 지상 표적 탐색 전용이다.',
+      '1964년 9월 첫 비행 뒤 1965년 10월 마하 3.02로 설계 속도에 도달했지만, 지대공 미사일의 발전과 대륙간 탄도미사일 시대의 도래로 폭격기 계획은 이미 시험기 2대로 축소된 뒤였다. 1966년 6월 사진 촬영을 위한 편대 비행 중 2호기가 F-104와 공중 충돌해 추락했고, 남은 1호기는 NASA의 초음속 수송기 연구에 쓰이다가 1969년 미 공군 박물관으로 마지막 비행을 했다. 마하 3 대형기의 공력 가열과 소닉붐, 구조 진동에 관한 자료는 이후 초음속 여객기와 B-1 개발의 밑거름이 되었다.',
+      '공모로 정한 북유럽 신화 속 전장의 여신 이름을 따 「발키리(전사자를 고르는 자)」라는 애칭으로 불린다.',
+    ];
+  }
+
+  if (typeof WPN_FLAVOR !== 'undefined') {
+    const sbFl = {
+      title: 'GAM-87 Skybolt-C',
+      sub: '미국 더글러스 · XB-70A 외부 탑재 2단 공중발사 탄도미사일 (비핵 재래식 각색)',
+      lines: [
+        '미 공군이 폭격기를 적 방공망 바깥에서 발사하는 움직이는 전략 미사일 기지로 쓰기 위해 1959년부터 더글러스에 개발을 맡긴 2단 고체 연료 공중발사 탄도미사일이다.',
+        '길이 11.66m, 직경 0.89m, 무게 약 5톤의 동체를 폭격기 날개 아래에 매달아 운반하며, 발사 직전 모기의 항법 장치가 위치를 넘겨주고 발사 뒤에는 별 추적 관성 유도로 약 1,850km 밖의 목표를 노리도록 설계되었다.',
+        '원래 탄두는 1.2메가톤급 W59 열핵탄두였고 B-52H와 영국 벌컨 B.2가 주 탑재기로 정해졌으며 B-70도 탑재 후보로 거론되었다. 이 기체의 탄두는 그 계획을 각색한 재래식 고폭 탄두다.',
+        '성층권까지 탄도 상승한 뒤 극초음속으로 내리꽂히는 비행은 당대 방공망이 막기 어려웠지만, 시험 발사 실패가 이어지고 잠수함 발사 탄도미사일이 자리를 잡으면서 1962년 말 계획이 취소되어 영국과의 외교 갈등(스카이볼트 위기)으로까지 번졌다.',
+        '하늘 높이 쏘아 올리는 화살이라는 뜻의 「스카이볼트(하늘의 화살)」로 불린다.',
+      ],
+    };
+    WPN_FLAVOR.skybolt = sbFl;
+    if (typeof SKYBOLT !== 'undefined') WPN_FLAVOR[SKYBOLT.name] = sbFl;
+    const t12Fl = {
+      title: 'T-12 Cloudmaker',
+      sub: '미국 · 43,600lb(19.8톤) 무유도 관통 지진탄 (XB-70A 내부 폭탄창 각색)',
+      lines: [
+        '제2차 세계대전 영국의 그랜드 슬램 지진탄 개념을 미국이 더 크게 발전시켜, 땅속 깊이 파고든 뒤 폭발해 주변 지반째 강화 구조물을 무너뜨리도록 만든 초대형 무유도 관통 폭탄이다.',
+        '총중량 43,600파운드 가운데 약 17,600파운드가 트리토날 고폭약이며, 두꺼운 강철 탄체와 꼬리 날개 덕분에 고고도에서 떨어지는 동안 음속에 가까운 속도를 얻어 콘크리트와 암반을 뚫는다.',
+        '최대 적재량이 그 무게에 맞춰진 B-36 피스메이커 전용 무장으로 1949년부터 B-36이 퇴역한 1958년까지 배치되었고, 이 기체에서는 B-70의 폭장 요구량 안에 들어가도록 내부 폭탄창에 1발을 싣는 각색 무장이다.',
+        '유도 장치가 없어 고도 20km, 마하 3에서 떨어뜨리면 1분 넘게 낙하하므로 수십 km 앞에서 미리 투하해야 하지만, 명중하면 넓은 반경의 지진 충격으로 지상 시설을 통째로 무너뜨린다.',
+        '폭발과 함께 하늘 높이 치솟는 거대한 흙먼지 구름에서 따온 「클라우드메이커(구름을 만드는 자)」로 불린다.',
+      ],
+    };
+    WPN_FLAVOR.t12 = t12Fl;
+    if (typeof BOMB !== 'undefined' && BOMB.t12) WPN_FLAVOR[BOMB.t12.name] = t12Fl;
+  }
+})();
+
 // Wave 2~4 시즌 등록: 전용 기체가 모두 정의된 시즌만 UI·티켓 해금 대상에 노출된다 (AIRCRAFT 정의 이후 실행되어야 함)
 bpRegisterReadySeasons();

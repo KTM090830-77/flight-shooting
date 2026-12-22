@@ -5741,7 +5741,7 @@ function executeEmergencyJettison(W, p) {
     ['kh59',    'Kh-59ME'],
     ['kh69',    typeof kh69Spec === 'function' ? kh69Spec(p).name : 'Kh-69'],
     ['kh29',    'Kh-29TE'],
-    ['kh47',    'Kh-47M2'],
+    ['kh47',    typeof kh47Spec === 'function' && kh47Spec(p).isSkybolt ? kh47Spec(p).name : 'Kh-47M2'],
     ['ashm',    typeof ashmName === 'function' ? ashmName(p.ac) : '대함미사일'],
     ['kh31p',   typeof armSpec === 'function' ? armSpec(p).name : 'Kh-31P'],
     ['torpedo', typeof torpedoName === 'function' ? torpedoName(p.ac) : '경어뢰'],
