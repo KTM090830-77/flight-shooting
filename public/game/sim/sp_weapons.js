@@ -2200,31 +2200,28 @@ function getFa36SpState(P) {
   if (!P || !P.ac || !P.ac.fa36Specials || typeof FA36_HPAA_SPEC === 'undefined' || typeof FA36_SOD_SPEC === 'undefined') return null;
   if (!P.fa36Sp) {
     P.fa36Sp = {
-      hpaa: { ammo: FA36_HPAA_SPEC.mag, reloadT: 0, queue: [] },
+      hpaa: { ammo: FA36_HPAA_SPEC.mag, reloadT: 0 },
       sod: { ammo: 1, reloadT: 0, msl: null, lastRun: null, sol: null },
     };
   }
   return P.fa36Sp;
 }
 
-// HPAA: 1번 IR 미사일과 같은 시커 락(P.irTgt, activeIrWpnKey → 'hpaa')이 있어야 발사. 같은 표적에 salvoGap 간격으로 2발, 일제 사격이 끝나면 reloadT 뒤 2발 재장전
+// HPAA: 1번 IR 미사일과 같은 시커 락(P.irTgt, activeIrWpnKey → 'hpaa')이 있어야 발사. 1회 조작에 1발, 격납부 2발을 모두 쏘면 reloadT 뒤 2발 재장전
 function fireHpaa(W) {
   const P = W && W.player;
   const st = getFa36SpState(P);
   if (!st || !P.alive || typeof WPN === 'undefined' || !WPN.hpaa) return false;
   const H = st.hpaa, S = FA36_HPAA_SPEC;
-  if (H.queue.length) return false;
   if (H.reloadT > 0 || H.ammo <= 0) { msg(W, `HPAA 재장전 중 (${Math.max(0, H.reloadT).toFixed(1)}s)`, 1.4); return false; }
   const tgt = (P.irTgt && P.irTgt.alive) ? P.irTgt : null;
   if (!tgt) { msg(W, 'HPAA: IR 락온 필요 — 시커 원 안에 표적을 넣어 락온하세요', 1.6); return false; }
   triggerStealthBayOpen(P, W);
-  const n = Math.min(S.salvo, H.ammo);
   H.ammo--;
   launch(W, P, S.key, tgt);
-  for (let i = 1; i < n; i++) H.queue.push({ tgt, delay: S.salvoGap * i });
-  if (!H.queue.length) H.reloadT = S.reloadT;
+  if (H.ammo <= 0) H.reloadT = S.reloadT;
   P.irLockT = 0; P.irLockPrev = null;
-  call(W, `FOX TWO ×${n} (HPAA)`, '#ff9a3c');
+  call(W, 'FOX TWO (HPAA)', '#ff9a3c');
   return true;
 }
 
@@ -2403,18 +2400,8 @@ function stepFa36Specials(W, P, dt) {
   const st = getFa36SpState(P);
   if (!st || !P.alive) return;
   const H = st.hpaa, HS = FA36_HPAA_SPEC, D = st.sod, S = FA36_SOD_SPEC;
-  // HPAA 일제 사격 대기열 (같은 표적 2번째 탄) → 일제 사격이 끝나면 재장전 시작
-  if (H.queue.length) {
-    for (const q of H.queue) q.delay -= dt;
-    while (H.queue.length && H.queue[0].delay <= 0) {
-      const q = H.queue.shift();
-      if (q.tgt && q.tgt.alive && H.ammo > 0) {
-        H.ammo--;
-        launch(W, P, HS.key, q.tgt);
-      }
-      if (!H.queue.length) H.reloadT = HS.reloadT;
-    }
-  } else if (H.reloadT > 0) {
+  // HPAA: 격납부 2발을 모두 쏘면 재장전(reloadT 후 2발)
+  if (H.reloadT > 0) {
     H.reloadT -= dt;
     if (H.reloadT <= 0) { H.reloadT = 0; H.ammo = HS.mag; call(W, 'HPAA RELOADED', '#9fe0ff'); }
   }

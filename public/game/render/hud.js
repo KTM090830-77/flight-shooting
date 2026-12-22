@@ -531,14 +531,12 @@ function drawAgmReticle(ctx, W) {
     if (isSlotWeaponActive(P, 0, 'HPAA')) {
       const H = fs.hpaa;
       const t = P.irTgt && P.irTgt.alive ? P.irTgt : null;
-      const col = H.reloadT > 0 ? '#888' : H.queue.length ? '#ffd24a' : t ? '#ff9a3c' : '#ffdf78';
-      const s = H.queue.length
-        ? 'HPAA SALVO — 2번째 탄 발사 중'
-        : H.reloadT > 0
-          ? `HPAA RELOADING (${H.reloadT.toFixed(1)}s)`
-          : t
-            ? `HPAA x${H.ammo} IR LOCK [${t.callsign || t.code || 'TGT'} · ${(V.dist(t.pos, P.pos) / 1000).toFixed(1)}km] — 좌클릭 2발 일제 발사`
-            : `HPAA x${H.ammo} READY — 시커 원 안에 표적을 넣어 IR 락온하세요 (마하 2 지속추진 · 피해 2배)`;
+      const col = H.reloadT > 0 ? '#888' : t ? '#ff9a3c' : '#ffdf78';
+      const s = H.reloadT > 0
+        ? `HPAA RELOADING (${H.reloadT.toFixed(1)}s)`
+        : t
+          ? `HPAA x${H.ammo} IR LOCK [${t.callsign || t.code || 'TGT'} · ${(V.dist(t.pos, P.pos) / 1000).toFixed(1)}km] — 좌클릭 발사`
+          : `HPAA x${H.ammo} READY — 시커 원 안에 표적을 넣어 IR 락온하세요 (마하 2 지속추진 · 피해 2배 · 재추적)`;
       txt(ctx, s, VW / 2, VH * 0.64, col, 'center', 14);
       return;
     }
@@ -3224,10 +3222,10 @@ function drawWeaponRackPanel(ctx, W, P) {
     wl.push([0, `${rSpec.name} [${rgSt}]`, isMag && P.rg ? (P.rg.magAmmo != null ? P.rg.magAmmo : rSpec.magSize) : 1, 'EML', 'RAILGUN', 0]);
   }
   if (P.ac && P.ac.fa36Specials && typeof getFa36SpState === 'function' && typeof FA36_SOD_SPEC !== 'undefined') {
-    // FA-36 Game: 0번 HPAA(2발 일제) / SOD(자탄 수 표시 — 원작 'SOD 8' 방식)
+    // FA-36 Game: 0번 HPAA(2발 탑재 · 1발씩) / SOD(순항형 살포 미사일)
     const fs = getFa36SpState(P);
-    const hS = fs.hpaa.queue.length ? 'SALVO' : fs.hpaa.reloadT > 0 ? `RLD ${Math.ceil(fs.hpaa.reloadT)}s` : 'RDY';
-    wl.push([0, `HPAA 2발 일제 [${hS}]`, fs.hpaa.ammo, `x${fs.hpaa.ammo}`, 'HPAA', 0]);
+    const hS = fs.hpaa.reloadT > 0 ? `RLD ${Math.ceil(fs.hpaa.reloadT)}s` : 'RDY';
+    wl.push([0, `HPAA 고출력 AAM [${hS}]`, fs.hpaa.ammo, `x${fs.hpaa.ammo}`, 'HPAA', 0]);
     const dS = (fs.sod.msl && fs.sod.msl.alive) ? `FLT ${fs.sod.msl.sod.released}/${FA36_SOD_SPEC.count}${fs.sod.reloadT > 0 ? ` · RLD ${Math.ceil(fs.sod.reloadT)}s` : ''}` : fs.sod.reloadT > 0 ? `RLD ${Math.ceil(fs.sod.reloadT)}s` : 'RDY';
     wl.push([0, `SOD 디스펜서 [${dS}]`, fs.sod.ammo, `SOD ${fs.sod.ammo}`, 'SOD', 0]);
   }

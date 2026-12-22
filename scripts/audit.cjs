@@ -1297,8 +1297,8 @@ try {
       if (p.tipFold !== 40) throw new Error('FA-36 tips must be fully folded at supersonic cruise: ' + p.tipFold);
     });
 
-    // 4b-16) FA-36 HPAA: 0번 슬롯 · 지속추진 플래그 · IR 락 흐름(activeIrWpnKey) · 같은 표적 2발 일제 · 20초 재장전 · 피해 x2(HPAA만) · TVC는 부스트 구간만
-    tryRun('FA-36 HPAA (sustain / salvo / reload / dmgMul / boost-only TVC)', () => {
+    // 4b-16) FA-36 HPAA: 0번 슬롯 · 지속추진 플래그 · IR 락 흐름(activeIrWpnKey) · 1회 조작 1발 · 2발 소진 후 20초 재장전 · 피해 x2(HPAA만) · TVC는 부스트 구간만 · 빗나가면 재추적
+    tryRun('FA-36 HPAA (sustain / single shot / reload / dmgMul / boost-only TVC / re-attack)', () => {
       const H = WPN.hpaa;
       if (!H || !H.sustain || H.sustain.cruiseMach !== 2.0 || H.sustain.tau !== 1.5 || H.sustain.maxPathM !== 18000 || H.sustain.relookT !== 1.2) throw new Error('HPAA sustain flags wrong');
       if (H.seek !== 'IR' || !H.tvc || H.boostT !== 3.0 || H.gmax !== 35 || H.aeroGmax !== 28 || H.aeroTurn !== 36 || !(H.turn <= WPN.aim9m.turn) || !(H.aeroTurn <= WPN.aim9m.aeroTurn) || H.fov !== 42) throw new Error('HPAA seeker / turn limits wrong');
@@ -1326,11 +1326,17 @@ try {
       P.irTgt = null;
       if (fireHpaa(w)) throw new Error('HPAA must refuse without an IR lock');
       P.irTgt = e;
-      if (!fireHpaa(w)) throw new Error('HPAA salvo did not fire');
+      if (!fireHpaa(w)) throw new Error('HPAA did not fire');
       for (let i = 0; i < 30; i++) { e.pos = V.madd(P.pos, P.f, 2500); stepFa36Specials(w, P, 1 / 60); }
-      const ms = w.missiles.filter((m) => m.owner === P && m.type === 'hpaa');
       const hs = P.fa36Sp.hpaa;
-      if (ms.length !== 2 || ms.some((m) => m.tgt !== e) || hs.ammo !== 0 || !(hs.reloadT > 19 && hs.reloadT <= 20)) throw new Error('HPAA salvo must fire 2 rounds at the same target then reload 20 s: ' + ms.length + ' / ' + hs.ammo + ' / ' + hs.reloadT);
+      let ms = w.missiles.filter((m) => m.owner === P && m.type === 'hpaa');
+      // 1회 조작에 1발만: 두 번째 탄이 따라 나가지 않고 재장전도 시작하지 않는다
+      if (ms.length !== 1 || ms[0].tgt !== e || hs.ammo !== 1 || hs.reloadT !== 0) throw new Error('HPAA must fire exactly one missile per press: ' + ms.length + ' / ' + hs.ammo + ' / ' + hs.reloadT);
+      P.irTgt = e;
+      if (!fireHpaa(w)) throw new Error('HPAA second round did not fire');
+      for (let i = 0; i < 30; i++) { e.pos = V.madd(P.pos, P.f, 2500); stepFa36Specials(w, P, 1 / 60); }
+      ms = w.missiles.filter((m) => m.owner === P && m.type === 'hpaa');
+      if (ms.length !== 2 || ms.some((m) => m.tgt !== e) || hs.ammo !== 0 || !(hs.reloadT > 19 && hs.reloadT <= 20)) throw new Error('HPAA must reload 20 s only after both rounds are used: ' + ms.length + ' / ' + hs.ammo + ' / ' + hs.reloadT);
       if (P.st.aim9 !== st0.aim9 || P.st.aim120 !== st0.aim120) throw new Error('HPAA must not consume the regular AAM stores');
       if (fireHpaa(w)) throw new Error('HPAA must not fire while reloading');
       for (let i = 0; i < 60 * 19; i++) stepFa36Specials(w, P, 1 / 60);
@@ -1347,6 +1353,18 @@ try {
         if (i === 240) late = { tvc: m.tvcActive, g: m.curGmax };
       }
       if (!early || !late || !early.tvc || early.g !== 35 || late.tvc || !(late.g <= 28)) throw new Error('HPAA TVC must be boost-only: ' + JSON.stringify([early, late]));
+      // 재추적: 빗나가 표적이 시커 밖으로 벗어나도 유도 상실로 끝나지 않고 재선회해 다시 쫓는다 (QAAM과 같은 지속추진 규칙)
+      if (!(WPN.hpaa.reattackMax >= 99) || !(WPN.hpaa.reattackMinSpeed > 0)) throw new Error('HPAA must be able to re-attack (reattackMax)');
+      e.alive = true; e.hp = e.hpMax || 100; e.vel = [0, 0, 0];
+      const m2 = launch(w, P, 'hpaa', e);
+      let reat = false;
+      for (let i = 0; i < 60 * 8 && m2.alive; i++) {
+        e.pos = V.madd(P.pos, P.f, 8000);
+        if (i === 120) { const sp = V.len(m2.vel); m2.vel = V.mul(V.norm(V.sub(m2.pos, e.pos)), sp); }
+        stepMissile(w, m2, 1 / 60);
+        if (m2.reattacking) reat = true;
+      }
+      if (!reat || m2.lost) throw new Error('HPAA must re-attack after an overshoot instead of losing guidance: reattacks=' + (m2.reattacks || 0) + ' lost=' + m2.lost);
       drawWorld(rctx, w); drawHud(rctx, w);
     });
 
