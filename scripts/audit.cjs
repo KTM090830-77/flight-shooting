@@ -1148,7 +1148,7 @@ try {
       if (srv) {
         if (srv.indexOf('yf12a: 3.0, xb70a: 3.0') < 0 || srv.indexOf("xb70a: 'BOMBER'") < 0 || srv.indexOf("k === 'pakda' || k === 'xb70a') return 380") < 0) throw new Error('server GEN / ROLE / HP entries for xb70a missing');
         if (xb.hp > 380) throw new Error('XB-70A client hp must not exceed the server bomber cap 380');
-        if (srv.indexOf("if (/skybolt/.test(w)) return 1800;") < 0 || srv.indexOf('|t12|t-12|cloudmaker/.test(w)) return 1600;') < 0) throw new Error('server base-hit caps for Skybolt-C (1800) / T-12 (1600) missing');
+        if (srv.indexOf("if (/skybolt/.test(w)) return 1800;") < 0 || srv.indexOf('|t12|t-12|cloudmaker/.test(w)') < 0) throw new Error('server base-hit caps for Skybolt-C (1800) / T-12 (1600) missing');
       }
       // wingtipFold: 데이터 검증 · swing/morph와 동시 사용 금지 · 모델 리그 필수 (전 기체)
       for (const k of Object.keys(AIRCRAFT)) {
@@ -5543,6 +5543,13 @@ try {
     const capSb = srv3.resolveMaxWeaponDamage('GAM-87 Skybolt-C', true), capT12 = srv3.resolveMaxWeaponDamage('T-12 Cloudmaker', true), capKh = srv3.resolveMaxWeaponDamage('kh47', true);
     if (capSb !== 1800 || capT12 !== 1600 || capKh !== 1600) fail('SPEC', 'server base-hit caps: Skybolt-C must be 1800, T-12 1600, kh47 1600 (got ' + capSb + '/' + capT12 + '/' + capKh + ')');
     if (srv3.resolveMaxWeaponDamage('GAM-87 Skybolt-C', false) === 85 || srv3.resolveMaxWeaponDamage('T-12 Cloudmaker', false) === 38) fail('SPEC', 'Skybolt-C / T-12 labels must not match the server gun regex');
+    // 클라이언트가 실제로 보내는 하이픈 라벨(KH47.name 'Kh-47M2' 등)도 1600 상한으로 판정돼야 한다 (이전에는 'kh47'에 안 걸려 950이었음)
+    for (const lbl of ['Kh-47M2', 'Kh-59ME', 'Kh-69', 'ASM-3', 'Mk-84', 'GBU-31', 'JASSM-ER']) {
+      const c = srv3.resolveMaxWeaponDamage(lbl, true);
+      if (c !== 1600) fail('SPEC', 'server base-hit cap for hyphenated label "' + lbl + '" must be 1600 (got ' + c + ')');
+    }
+    if (srv3.resolveMaxWeaponDamage('Kh-47M2', false) !== 220) fail('SPEC', 'Kh-47M2 air-hit cap must stay 220 (default bucket)');
+    if (srv3.resolveMaxWeaponDamage('SOD 자탄', true) !== 950 || srv3.resolveMaxWeaponDamage('HPM 마이크로파 화상', true) !== 950) fail('SPEC', 'separator-stripped matching must not raise SOD / HPM base caps');
   }
   // (2-c) XFA-33A HPM 라벨(HPM_SPEC.hitLabel, VM 테스트가 같은 문자열을 확인): 공중 기본 상한 220(기총 38 · 레이저 280 아님) · 기지 기본 950 ·
   //       피격자 클라이언트는 HPM 라벨의 'HIT BY' 알림을 띄우지 않는다 [확정: 경고 없음] · EA-36 IEWS ewMode는 IEWS 탑재기만 미러

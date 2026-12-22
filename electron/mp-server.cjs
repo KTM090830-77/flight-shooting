@@ -344,7 +344,9 @@ function resolveMaxWeaponDamage(weaponLabel, isBaseHit) {
     if (/b61|nuke|핵/.test(w)) return 1600;
     // GAM-87 Skybolt-C (XB-70A 비핵 재래식 탄도탄): Kh-47M2(1600)보다 약간 높은 기지 피격 상한
     if (/skybolt/.test(w)) return 1800;
-    if (/faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|mk84|kab|torpedo|t12|t-12|cloudmaker/.test(w)) return 1600;
+    // 클라이언트 라벨은 'Kh-47M2' · 'Kh-59ME' · 'Kh-69' · 'ASM-3' · 'Mk-84'처럼 하이픈/공백이 섞여 오므로, 구분자를 제거한 문자열로도 함께 판정한다.
+    const wn = w.replace(/[\s_-]+/g, '');
+    if (/faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|mk84|kab|torpedo|t12|t-12|cloudmaker/.test(w) || /faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|mk84|kab|torpedo|t12|cloudmaker/.test(wn)) return 1600;
     return 950;
   }
   if (/gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/.test(w)) return 38;
