@@ -2625,23 +2625,21 @@ function stepEa36Specials(W, P, dt) {
 }
 
 // ============================================================================
-// XFA-33A Fenrir 특수 장비 (0번 슬롯): HPM 고출력 마이크로파 조사 — TLS(ADFX_TLS_SPEC)와 같은 차징 → 조사 → 재사용 흐름
-//  사양: HPM_SPEC (data/battlepass.js, §9.6) · 송신기 규칙은 광학 위장과 같다(getCamoTransmitterStatus, 40km)
-//  - 대상: 항공기만 (적 AI · 다른 플레이어 원격 기체). 윙맨(side 0) · 미사일 · 지상 · 보스 부위 제외
-//  - 부위별 열(unit.hpmHeat[부위], 0~1): 조사 중 초당 heatPerSec x partIgnitionMul[부위] · 비조사 시 초당 heatDecayPerSec 감쇠
-//    100% → igniteAircraftPart · 엔진 60% → unit.engThermalDmg[L|R] (추력 x0.85 · AB 봉인, AI는 flyAI가 읽음)
-//  - 원격 플레이어: 직접 피해만 hurt() → sendHitClaim으로 전달 (열·발화는 피격자 클라이언트 상태라 로컬에서 적용하지 않음)
-//  - 피격자 쪽 경고 없음 [확정]: 이 경로는 피격자 HUD에 call/msg를 보내지 않는다 (멀티 hit:confirmed 'HIT BY' 알림도 HPM 라벨은 생략)
+// XFA-33A Fenrir 특수 장비 (0번 슬롯): HPM 마이크로파탄 — 유도탄 2발 · 근접신관 기폭 시 반경 800m 안 적 항공기의 엔진 정지 + 화상
+//  사양: HPM_SPEC · WPN.hpm (data/battlepass.js, §9.6 개정) · 송신기 규칙은 광학 위장과 같다(getCamoTransmitterStatus, 40km)
+//  - 발사(fireHpm): 레이더 표적(STT 락 > 선택 트랙)의 적 항공기 1기 · 1회 조작에 1발 · 일반 ARH 파이프라인(launch → stepMissile)이라 채프·노치·재밍·지형 규칙이 AIM-120과 같다
+//    탄창 2발을 모두 쓰면 reloadT(40초) 뒤 2발 재장전 (HPAA 방식)
+//  - 기폭: stepMissile이 WPN.hpm.hpmBurst 미사일에 한해 근접신관(proxFuzeR) 안에서 최근접 통과(또는 접촉) 시 hpmBurst를 호출한다. 일반 미사일 피해는 없다
+//  - 효과(hpmBurst · 반경 burstR 구 안의 적 항공기, 윙맨·아군·미사일·지상 제외, 거리 감쇠 k = d / burstR):
+//      엔진 정지 flameoutT초(이진) → spoolT초 스풀업 재시동 · 화상 = 부위 최대 내구 x (burnMax → burnMin) · 발화 tryIgnitePart · 엔진 열손상 engThermalDmg
+//      AI: unit.hpmFlameoutT / hpmSpoolT를 flyAI(escort) · aiBomber가 읽는다 / 플레이어(적 HPM 피격): engFuelCut + engSpoolT를 재사용(core.js stepPlayer가 해제)
+//      원격 플레이어 · 서버 관리 호위기: 직접 피해만 hurt() → hit claim (열·발화·엔진 정지는 피격자 클라이언트 상태라 슈터가 적용하지 않는다)
+//  - 피격자 쪽 경고 없음 [확정]: AI 대상 경로는 call/msg를 쓰지 않고, 멀티 hit:confirmed 'HIT BY' 알림도 HPM 라벨은 생략한다 (isHpmLabel)
 // ============================================================================
 function getHpmState(P) {
   if (!P || !P.ac || !P.ac.xfa33Hpm || typeof HPM_SPEC === 'undefined') return null;
-  if (!P.hpm) P.hpm = { state: 'IDLE', timer: 0, cd: 0, aimDir: (P.f || [0, 0, 1]).slice(), lockTgt: null, tx: null, fired: 0 };
-  return P.hpm;
-}
-
-// 발진 패널: 조종석 뒤 등면 (기체 좌표 위 1.2m · 앞 6m)
-function getHpmEmitterPos(P) {
-  return V.add(P.pos, V.add(V.mul(P.u || [0, 1, 0], 1.2), V.mul(P.f || [0, 0, 1], 6.0)));
+  if (!P.hpmSp) P.hpmSp = { ammo: HPM_SPEC.mag, reloadT: 0, tx: null };
+  return P.hpmSp;
 }
 
 function isHpmLabel(label) {
@@ -2651,7 +2649,8 @@ function isHpmLabel(label) {
 function isHpmAirTarget(e, W) {
   if (!e || !e.alive || !e.pos) return false;
   if (e.isSurface || e.friendly || e.side === 0) return false;
-  if (W && W.mpTeam && e.mpBotTeam && e.mpBotTeam === W.mpTeam) return false;   // 멀티: 아군 팀 AI 봇 제외
+  if (W && W.mpTeam && e.mpBotTeam && e.mpBotTeam === W.mpTeam) return false;       // 멀티: 아군 팀 AI 봇 제외
+  if (W && W.mpTeam && e.mpEscortTeam && e.mpEscortTeam === W.mpTeam) return false;   // 멀티: 아군 서버 관리 호위기 제외
   if (e.isAasPart || e.isSubPart || e.isXanxusPart || e.isChandelierPart || e.isStonehengePart) return false;
   return e.kind === 'escort' || e.kind === 'bomber';
 }
@@ -2663,186 +2662,224 @@ function hpmTargetPool(W) {
   return out;
 }
 
+// 발사 표적: STT 락 표적 > 레이더 선택 트랙(3초 이내 갱신) — 항공기만 (지상 · 미사일 · 아군 제외)
 function findPlayerHpmTarget(W, P) {
-  if (!P || !P.alive) return null;
-  const S = HPM_SPEC, maxG = S.gimbalDeg * D2R;
-  const pod = getHpmEmitterPos(P);
-  const ok = (e) => {
-    if (!isHpmAirTarget(e, W)) return false;
-    const rel = V.sub(e.pos, pod), d = V.len(rel);
-    return d <= S.range && d >= 30 && V.angle(rel, P.f) <= maxG && hasLOS(pod, e.pos);
-  };
-  // 1) STT 락 표적 · 레이더 선택 표적 우선
+  if (!P || !P.alive || !P.radar || (P.ac && P.ac.noRadar)) return null;
   const stt = (typeof sttLockedTarget === 'function') ? sttLockedTarget(P) : null;
-  if (stt && ok(stt)) return stt;
+  if (stt && isHpmAirTarget(stt, W)) return stt;
   const R = P.radar;
-  if (R && R.tgt != null && R.tracks && R.tracks[R.tgt] && R.tracks[R.tgt].e && ok(R.tracks[R.tgt].e)) return R.tracks[R.tgt].e;
-  // 2) 짐벌(±45°) 안에서 조준 방향에 가장 가까운 항공기
-  const refDir = P.seekDir || P.f;
-  let best = null, bestScore = Infinity;
-  for (const e of hpmTargetPool(W)) {
-    if (!ok(e)) continue;
-    const rel = V.sub(e.pos, pod);
-    const score = V.angle(rel, refDir) * 20000 + V.len(rel) * 0.35;
-    if (score < bestScore) { best = e; bestScore = score; }
-  }
-  return best;
+  const tr = (R.tgt != null && R.tracks) ? R.tracks[R.tgt] : null;
+  if (tr && tr.e && tr.age <= 3.0 && isHpmAirTarget(tr.e, W)) return tr.e;
+  return null;
 }
 
-// 0번 슬롯 HPM 발사: 송신기 40km 이내에서만 차징 시작 (범위 밖이면 메시지만)
-function startPlayerHpm(W) {
+// 0번 슬롯 HPM 발사: 송신기 40km · 레이더 표적 · 사거리 25km · 탄창 확인 후 마이크로파탄 1발
+function fireHpm(W) {
   const P = W && W.player;
   const st = getHpmState(P);
-  if (!st || !P.alive) return false;
+  if (!st || !P.alive || typeof WPN === 'undefined' || !WPN.hpm) return false;
   const S = HPM_SPEC;
-  if (st.cd > 0) { msg(W, `HPM 재충전 중 (${st.cd.toFixed(1)}s)`, 1.5); return false; }
-  if (st.state !== 'IDLE') { msg(W, 'HPM 작동 중입니다', 1.2); return false; }
+  if (P.onGround) { msg(W, '지상에서는 HPM을 발사할 수 없습니다', 1.5); return false; }
+  if (st.ammo <= 0) { msg(W, `HPM 재장전 중 (${Math.max(0, st.reloadT).toFixed(1)}s)`, 1.5); return false; }
   const tx = (typeof getCamoTransmitterStatus === 'function') ? getCamoTransmitterStatus(W, P) : { ok: false, reason: '송신기 없음' };
   st.tx = tx;
   if (!tx.ok) { msg(W, `HPM 사용 불가 — ${tx.reason}`, 2.2); return false; }
-  const pod = getHpmEmitterPos(P);
   const tgt = findPlayerHpmTarget(W, P);
-  st.state = 'CHARGE';
-  st.timer = S.chargeT;
-  st.lockTgt = tgt;
-  st.aimDir = tgt ? V.norm(V.sub(tgt.pos, pod)) : P.f.slice();
-  const nm = tgt ? (tgt.callsign || tgt.name || tgt.code || 'TGT') : '';
-  call(W, `HPM CHARGING ${tgt ? '[AUTO-TRACK: ' + nm + ']' : '[BORESIGHT]'}`, '#c9a2ff');
+  if (!tgt) { msg(W, 'HPM: 레이더 표적 필요 — R키로 적 항공기를 추적하세요', 1.8); return false; }
+  const d = V.dist(tgt.pos, P.pos);
+  if (d > S.range) { msg(W, `HPM: 사거리 초과 (${(d / 1000).toFixed(1)}km · 최대 ${(S.range / 1000).toFixed(0)}km)`, 1.8); return false; }
+  if (typeof isIepwsRearBlocked === 'function' && isIepwsRearBlocked(P.pos, tgt)) { msg(W, 'HPM: 적 IEPWS 후방 방어막이 락온을 차단 중입니다 — 정면에서 발사하십시오', 2.2); return false; }
+  if (typeof isStealthBlocked === 'function' && isStealthBlocked(P, tgt, typeof isStt === 'function' && isStt(P, tgt.id))) { if (typeof stealthLockMsg === 'function') stealthLockMsg(W, tgt); return false; }
+  st.ammo--;
+  if (st.ammo <= 0) st.reloadT = S.reloadT;
+  // 특수 격납부(SP-XFA33A)에서 사출: 일반 ARH 파일런 재고(consumePylonStore)를 쓰지 않는다
+  P._slot0LaunchStation = 'SP-XFA33A';
+  let m = null;
+  try { m = launch(W, P, S.key, tgt); } finally { P._slot0LaunchStation = null; }
+  if (m) m.hpm = true;
+  call(W, 'FOX THREE (HPM)', '#c9a2ff');
+  msg(W, `HPM 마이크로파탄 발사 — ${(d / 1000).toFixed(1)}km · 표적 근처(${S.fuzeR}m)에서 기폭해 반경 ${S.burstR}m 안 엔진 정지 ${S.flameoutT.toFixed(0)}초 + 화상 (잔여 ${st.ammo}/${S.mag})`, 2.8);
   return true;
 }
 
-function applyHpmEngineDegrade(A, pk) {
-  const s = pk === 'engL' ? 'L' : 'R';
-  if (!A.engThermalDmg) A.engThermalDmg = { L: null, R: null };
-  if (A.engThermalDmg[s]) return false;
-  A.engThermalDmg[s] = { fireSec: 0, severity: 0.15, thrustMul: HPM_SPEC.engThrustMul, fuelMul: 1.0, vibAmp: 0, abLocked: !!HPM_SPEC.engAbLock, src: 'HPM' };
-  return true;
-}
-
-// 조사 1프레임: 직접 피해(0.4초 단위) + 부위별 열 누적 → 엔진 열손상 / 발화
-function applyHpmIrradiation(W, P, A, dt, pod, dir) {
-  const S = HPM_SPEC;
-  A._hpmDmgAcc = (A._hpmDmgAcc || 0) + S.dps * dt;
-  if (A._hpmDmgAcc >= S.dps * S.dmgTick - 1e-9) {
-    const amt = A._hpmDmgAcc;
-    A._hpmDmgAcc = 0;
-    hurt(W, A, amt, S.hitLabel, { by: 'player', type: 'hpm' }, pod, dir);
-  }
-  if (!A.alive || A.isRemotePlayer || typeof AIR_FIRE_SPEC === 'undefined') return;
-  const H = A.hpmHeat || (A.hpmHeat = {});
-  if (!W.hpmHeated) W.hpmHeated = [];
-  if (W.hpmHeated.indexOf(A) < 0) W.hpmHeated.push(A);
-  const mulT = AIR_FIRE_SPEC.partIgnitionMul || {};
-  const acA = A.ac || (typeof resolveAirAcSpec === 'function' ? resolveAirAcSpec(A) : null);
-  const singleEng = !!(acA && typeof isSingleEngineAc === 'function' && isSingleEngineAc(acA, A));
-  for (const pk of Object.keys(mulT)) {
-    if (singleEng && pk === 'engR') continue;
-    const mul = mulT[pk] || 0;
-    if (!(mul > 0)) continue;
-    H[pk] = Math.min(1, (H[pk] || 0) + S.heatPerSec * mul * dt);
-    if ((pk === 'engL' || pk === 'engR') && H[pk] >= S.engDegradeAt) applyHpmEngineDegrade(A, pk);
-    if (H[pk] >= S.igniteAt - 1e-9 && typeof igniteAircraftPart === 'function') igniteAircraftPart(W, A, pk, P, false);
-    if (!A.alive) return;
-  }
-}
-
-// 비조사 표적의 열 감쇠 (초당 10%) · 열이 모두 식으면 목록에서 제거
-function stepHpmHeatDecay(W, irr, dt) {
-  const L = W && W.hpmHeated;
-  if (!L || !L.length) return;
-  const dec = HPM_SPEC.heatDecayPerSec * dt;
-  for (let i = L.length - 1; i >= 0; i--) {
-    const A = L[i];
-    if (!A || !A.alive || !A.hpmHeat) { L.splice(i, 1); continue; }
-    if (irr && irr.has(A)) continue;
-    let any = false;
-    for (const pk in A.hpmHeat) {
-      A.hpmHeat[pk] = Math.max(0, A.hpmHeat[pk] - dec);
-      if (A.hpmHeat[pk] > 0) any = true;
-    }
-    if (!any) { L.splice(i, 1); A._hpmDmgAcc = 0; }
-  }
-}
-
-function getHpmTargetHeatMax(A) {
-  if (!A || !A.hpmHeat) return 0;
-  let m = 0;
-  for (const pk in A.hpmHeat) m = Math.max(m, A.hpmHeat[pk] || 0);
-  return m;
-}
-
+// 매 프레임: 재장전 · HUD용 송신기 상태 (HPM 선택 중에만 갱신)
 function stepPlayerHpm(W, P, dt) {
   const st = getHpmState(P);
   if (!st) return;
+  if (st.ammo <= 0 && st.reloadT > 0) {
+    st.reloadT -= dt;
+    if (st.reloadT <= 0) {
+      st.reloadT = 0;
+      st.ammo = HPM_SPEC.mag;
+      if (P.alive) call(W, `HPM RELOADED (${st.ammo}/${HPM_SPEC.mag})`, '#9fe0ff');
+    }
+  }
+  if (P.alive && P.wsel === 0 && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(P, 0, 'HPM') && typeof getCamoTransmitterStatus === 'function') {
+    st.tx = getCamoTransmitterStatus(W, P);
+  }
+}
+
+// 엔진 열손상(engThermalDmg {L,R,...}): 추력 x0.85 · AB 봉인 — 플레이어 thrustAt(core.js) · AI flyAI(ai.js)가 읽는다
+function applyHpmEngineDegrade(A, slotKey) {
+  if (!A.engThermalDmg) A.engThermalDmg = { L: null, R: null };
+  if (A.engThermalDmg[slotKey]) return false;
+  A.engThermalDmg[slotKey] = { fireSec: 0, severity: 0.15, thrustMul: HPM_SPEC.engThrustMul, fuelMul: 1.0, vibAmp: 0, abLocked: !!HPM_SPEC.engAbLock, src: 'HPM' };
+  return true;
+}
+
+// AI 호위기 · 폭격기의 부위 손상 마무리: 기체 HP를 부위에서 다시 계산하고 치명 부위가 완파되면 격추 (applyAirSubsystemHit 말미와 같은 규칙)
+function hpmFinishAirDamage(W, A, label) {
+  const sys = A.subsys;
+  if (!sys || !A.alive) return;
+  updateAirSubsysState(A);
+  const ac = (typeof resolveAirAcSpec === 'function') ? resolveAirAcSpec(A) : A.ac;
+  const isRaven = !!((ac && ac.key === 'adf11f') || A.model === 'adf11f' || A.ace === 'adf11f');
+  const baseHp = Math.max(85, A.hpMax || A.hp || 100);
+  const coreRem = isRaven ? (1 - sys.fuselage.ratio) : Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
+  A.hp = Math.max(1, Math.round((A.hpMax || baseHp) * coreRem));
+  if ((!isRaven && sys.cockpit.dead) || sys.fuselage.dead || (sys.wingL.dead && sys.wingR.dead)) {
+    A.hp = 0;
+    killAc(W, A, `${label} — 마이크로파 화상 격추`);
+  }
+}
+
+// AI 로컬 표적: 부위별 화상 피해(각 부위 최대 내구 x burn) + 발화 + 엔진 열손상 + 엔진 정지 타이머
+//  피격자에게 call/msg를 보내지 않는다 (경고 없음 [확정]). 발화는 attacker=슈터, isPlayer=false
+function hpmBurnLocalAi(W, A, burn, rn, shooter, cred) {
   const S = HPM_SPEC;
-  if (st.cd > 0) st.cd = Math.max(0, st.cd - dt);
-  const irr = new Set();
-  if (!P.alive) { st.state = 'IDLE'; st.timer = 0; stepHpmHeatDecay(W, irr, dt); return; }
-  const pod = getHpmEmitterPos(P);
-  const maxG = S.gimbalDeg * D2R;
-  const lt = st.lockTgt;
-  if (lt && (!isHpmAirTarget(lt, W) || V.dist(lt.pos, pod) > S.range || V.angle(V.sub(lt.pos, pod), P.f) > maxG || !hasLOS(pod, lt.pos))) st.lockTgt = null;
-  const selected = P.wsel === 0 && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(P, 0, 'HPM');
-  if (!st.lockTgt && (selected || st.state !== 'IDLE')) st.lockTgt = findPlayerHpmTarget(W, P);
-  const tgt = st.lockTgt;
-  // 기수 조준 보정 (±30°, TLS와 같은 방식): 0번 HPM 선택(재사용 가능) 또는 차징·조사 중
-  if (!P.onGround && tgt && ((selected && st.cd <= 0) || st.state !== 'IDLE')) {
-    const toT = V.norm(V.sub(tgt.pos, pod));
-    const err = V.angle(P.f, toT);
-    if (err > 1e-4 && err <= S.assistConeDeg * D2R) {
-      const rate = (st.state !== 'IDLE' ? S.assistRate * 1.45 : S.assistRate) * dt;
-      const axis = V.norm(V.cross(P.f, toT));
-      if (V.len(axis) > 1e-5) {
-        const a = Math.min(err, rate);
-        P.f = V.norm(rotV(P.f, axis, a));
-        P.r = V.norm(rotV(P.r, axis, a));
-        P.u = V.cross(P.f, P.r);
-        const spd = V.len(P.vel);
-        if (spd > 20) P.vel = V.mul(V.norm(V.add(V.mul(V.norm(P.vel), 1 - Math.min(1, dt * 8)), V.mul(P.f, Math.min(1, dt * 8)))), spd);
-      }
+  const sys = (typeof initAirSubsystems === 'function') ? initAirSubsystems(A) : null;
+  if (!sys) return null;
+  const ac = (typeof resolveAirAcSpec === 'function') ? resolveAirAcSpec(A) : A.ac;
+  const singleEng = !!(A.kind !== 'bomber' && !A.isX40 && ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(ac, A));
+  const parts = singleEng ? ['engL', 'fuselage', 'wingL', 'wingR', 'radome'] : ['engL', 'engR', 'fuselage', 'wingL', 'wingR', 'radome'];
+  const hit = {};
+  const before = A.hp;
+  for (const k of parts) {
+    const pt = sys[k];
+    if (!pt || pt.dead) continue;
+    addAirSubsysDmg(W, A, k, pt.max * burn);
+    hit[k] = true;
+  }
+  if (cred) A.cred = cred;
+  // 엔진 열손상 (맞은 엔진): 단발은 L 슬롯 하나
+  if (hit.engL) applyHpmEngineDegrade(A, 'L');
+  if (hit.engR && !singleEng) applyHpmEngineDegrade(A, 'R');
+  // 발화: AIR_FIRE_SPEC.partIgnitionMul이 tryIgnitePart 안에서 곱해지므로, 중심 최종 확률(S.ignite)을 배율로 나눠 넘긴다
+  const mulT = (typeof AIR_FIRE_SPEC !== 'undefined' && AIR_FIRE_SPEC.partIgnitionMul) || {};
+  const baseP = { engL: S.ignite.engine, engR: S.ignite.engine, fuselage: S.ignite.fuselage, wingL: S.ignite.wing, wingR: S.ignite.wing };
+  const fires = [];
+  if (typeof tryIgnitePart === 'function') {
+    for (const k of Object.keys(baseP)) {
+      if (!hit[k] || !A.alive || (singleEng && k === 'engR')) continue;
+      if (tryIgnitePart(W, A, k, baseP[k] / (mulT[k] || 1), rn, shooter || null, false)) fires.push(k);
     }
   }
-  // 송신기 상실: 차징 중이면 취소, 조사 중이면 종료 + 재사용 대기
-  if (st.state !== 'IDLE') {
-    const tx = (typeof getCamoTransmitterStatus === 'function') ? getCamoTransmitterStatus(W, P) : { ok: false, reason: '송신기 없음' };
-    st.tx = tx;
-    if (!tx.ok) {
-      const wasFire = st.state === 'FIRE';
-      st.state = 'IDLE'; st.timer = 0;
-      if (wasFire) st.cd = S.cooldown;
-      call(W, 'HPM LOST — NO TRANSMITTER', '#ff9a3c');
-      msg(W, `HPM 중단 — ${tx.reason}`, 2.2);
+  // 엔진 정지: flyAI / aiBomber가 타이머를 읽는다 (재타격 시 10초로 갱신, 스풀업 중이면 다시 정지)
+  A.hpmFlameoutT = S.flameoutT;
+  A.hpmSpoolT = 0;
+  hpmFinishAirDamage(W, A, S.hitLabel);
+  return { hit, fires, dHp: Math.max(0, before - (A.alive ? A.hp : 0)) };
+}
+
+// 플레이어(적 HPM 피격, 멀티 원격 미사일의 복제 기폭): 엔진 연료 차단(engFuelCut)으로 추력·AB를 끊고 flameoutT 뒤 자동 재시동(engSpoolT = spoolT)
+//  직접 피해는 슈터 쪽 hit claim이 서버 권위로 보내므로 여기서는 비피해 효과(엔진 정지 · 열손상 · 발화)만 적용한다
+function hpmHitPlayer(W, P, rn, shooter) {
+  const S = HPM_SPEC;
+  if (!P || !P.alive) return null;
+  if (!P.engFuelCut) P.engFuelCut = { L: false, R: false };
+  if (!P.engExtinguished) P.engExtinguished = { L: false, R: false };
+  if (!P.engExploded) P.engExploded = { L: false, R: false };
+  if (!P.engSpoolT) P.engSpoolT = { L: 0, R: 0 };
+  const slots = (typeof getEngineSlotKeys === 'function') ? getEngineSlotKeys(P) : ['L', 'R'];
+  const mine = P.hpmCutSlots || (P.hpmCutSlots = []);
+  const mulT = (typeof AIR_FIRE_SPEC !== 'undefined' && AIR_FIRE_SPEC.partIgnitionMul) || {};
+  const fires = [];
+  for (const sk of slots) {
+    if (!P.engFuelCut[sk] && !P.engExtinguished[sk] && !P.engExploded[sk]) {
+      P.engFuelCut[sk] = true;
+      P.engSpoolT[sk] = 0;
+      if (mine.indexOf(sk) < 0) mine.push(sk);
+    }
+    applyHpmEngineDegrade(P, sk);
+    const pk = (typeof engSlotToPartKey === 'function') ? engSlotToPartKey(sk) : (sk === 'L' ? 'engL' : 'engR');
+    if (typeof tryIgnitePart === 'function' && tryIgnitePart(W, P, pk, S.ignite.engine / (mulT.engL || 1), rn, shooter || null, true)) fires.push(pk);
+  }
+  P.hpmFlameoutT = S.flameoutT;
+  if (typeof tryIgnitePart === 'function') {
+    if (tryIgnitePart(W, P, 'fuselage', S.ignite.fuselage / (mulT.fuselage || 1), rn, shooter || null, true)) fires.push('fuselage');
+    for (const wk of ['wingL', 'wingR']) if (tryIgnitePart(W, P, wk, S.ignite.wing / (mulT[wk] || 1), rn, shooter || null, true)) fires.push(wk);
+  }
+  return { fires };
+}
+
+// 플레이어 엔진 정지 해제(core.js stepPlayer가 flameoutT 소진 시 호출): 우리가 끊은 엔진만 연료를 다시 공급하고 스풀업 시간을 준다
+function endHpmFlameoutPlayer(P) {
+  const spool = HPM_SPEC.spoolT || (typeof AIR_FIRE_SPEC !== 'undefined' && AIR_FIRE_SPEC.extinguisherSpoolRestartSec) || 3.5;
+  const mine = P.hpmCutSlots || [];
+  for (const sk of mine) {
+    if (P.engFuelCut && P.engFuelCut[sk]) {
+      P.engFuelCut[sk] = false;
+      if (P.engSpoolT) P.engSpoolT[sk] = spool;
     }
   }
-  if (st.state === 'CHARGE') {
-    st.timer -= dt;
-    st.aimDir = (tgt && tgt.alive) ? V.norm(V.sub(tgt.pos, pod)) : P.f.slice();
-    if (st.timer <= 0) {
-      st.state = 'FIRE';
-      st.timer = S.fireT;
-      st.fired++;
-      call(W, tgt ? 'HPM IRRADIATING — AUTO-TRACK' : 'HPM IRRADIATING', '#c9a2ff');
-      if (W.stats && W.stats.shotsFired) W.stats.shotsFired.aam++;
+  P.hpmCutSlots = [];
+}
+
+// 마이크로파탄 기폭: 미사일 소멸 + 보라·흰 팽창 링 + 반경 burstR 구 안 적 항공기 효과 적용. 반환: { n, killed, fires, victims }
+function hpmBurst(W, m, pos) {
+  const S = HPM_SPEC;
+  const p = (pos || m.pos).slice();
+  m.alive = false;
+  const owner = m.owner;
+  const fromPlayer = !!(owner && owner.kind === 'player' && !m._fromRemote);
+  const res = { n: 0, killed: 0, fires: 0, victims: [], pos: p };
+  m.hpmResult = res;
+  if (W.fx && W.fx.length < 480) {
+    W.fx.push({ type: 'sigSnap', pos: p.slice(), t: 0, dur: 1.1, r0: 30, r1: S.burstR, col: [200, 150, 255] });
+    W.fx.push({ type: 'sigSnap', pos: p.slice(), t: 0, dur: 0.6, r0: 10, r1: S.burstR * 0.45, col: [255, 255, 255] });
+  }
+  let pool;
+  if (fromPlayer) pool = hpmTargetPool(W);
+  else if (m.side !== 0 && W.player && W.player.alive && W.player !== owner) pool = [W.player];   // 적(원격) 기체가 쏜 HPM: 플레이어만
+  else pool = [];
+  const cred = fromPlayer ? { by: 'player', type: 'hpm' } : null;
+  for (const A of pool) {
+    if (!A || !A.alive || !A.pos) continue;
+    const d = V.dist(A.pos, p);
+    if (d > S.burstR) continue;
+    const k = clamp(d / S.burstR, 0, 1);
+    const burn = S.burnMaxFrac + (S.burnMinFrac - S.burnMaxFrac) * k;
+    const rn = 1 - (1 - S.igniteEdgeMul) * k;
+    const dir = V.norm(V.sub(A.pos, p));
+    let info = null;
+    if (A.kind === 'player') {
+      info = hpmHitPlayer(W, A, rn, owner);
+    } else if (A.isRemotePlayer || A.mpEscortId || !(typeof usesAirSubsys === 'function' && usesAirSubsys(A))) {
+      // 직접 피해만 (원격 플레이어 · 서버 관리 호위기 · 부위 시스템이 없는 특수기): hurt()가 hit claim / 서버 신고로 전달한다
+      const directFrac = (A.isRemotePlayer || A.mpEscortId) ? burn : burn * 0.5;   // 부위 시스템 없는 특수기(보스 등)는 절반
+      const amt = Math.max(1, Math.round((A.hpMax || A.hp || 100) * directFrac * 10) / 10);
+      if (fromPlayer) recordPlayerDmg(A, 'hpm', amt);
+      hurt(W, A, amt, S.hitLabel, cred, p, dir);
+      info = { direct: amt, fires: [] };
+    } else {
+      info = hpmBurnLocalAi(W, A, burn, rn, owner, cred);
+      if (info && fromPlayer) recordPlayerDmg(A, 'hpm', info.dHp);
     }
-  } else if (st.state === 'FIRE') {
-    st.timer -= dt;
-    st.aimDir = (tgt && tgt.alive) ? V.norm(V.sub(tgt.pos, pod)) : P.f.slice();
-    // 조사 = 무장 사용: 광학 위장은 조사 중 내내 해제되고 끝난 뒤 3초 후 재가동
-    if (typeof noteCamoFired === 'function') noteCamoFired(W, P);
-    for (const A of hpmTargetPool(W)) {
-      const toA = V.sub(A.pos, pod);
-      const projL = V.dot(toA, st.aimDir);
-      if (projL < 0 || projL > S.range) continue;
-      const perp = V.dist(A.pos, V.madd(pod, st.aimDir, projL));
-      if (perp > S.beamR + (A.radius || 6)) continue;
-      irr.add(A);
-      applyHpmIrradiation(W, P, A, dt, pod, st.aimDir);
-    }
-    if (st.timer <= 0) {
-      st.state = 'IDLE';
-      st.timer = 0;
-      st.cd = S.cooldown;
+    if (!info) continue;
+    res.n++;
+    res.fires += (info.fires || []).length;
+    if (!A.alive) res.killed++;
+    res.victims.push({ unit: A, d, burn, rn, info });
+  }
+  if (fromPlayer) {
+    if (res.n > 0) {
+      call(W, `HPM BURST — ${res.n} AIRCRAFT`, '#c9a2ff');
+      msg(W, `HPM 기폭: ${res.n}기 엔진 정지 ${S.flameoutT.toFixed(0)}초${res.fires ? ` · 화재 ${res.fires}곳` : ''}${res.killed ? ` · 격추 ${res.killed}` : ''}`, 2.6);
+      if (W.stats && W.stats.hits) W.stats.hits.aam++;
+      if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: res.killed > 0 });
+    } else {
+      msg(W, 'HPM 기폭 — 반경 안에 표적 없음', 1.8);
     }
   }
-  stepHpmHeatDecay(W, irr, dt);
+  return res;
 }

@@ -437,7 +437,7 @@ function fire(W) {
       if (actId === 'LSWM' && typeof fireLswm === 'function') return fireLswm(W);
       if (actId === 'IEWS' && typeof startIews === 'function') return startIews(W);
       if (actId === '4AAM' && typeof fire4aam === 'function') return fire4aam(W);
-      if (actId === 'HPM' && typeof startPlayerHpm === 'function') { triggerStealthBayOpen(P, W); return startPlayerHpm(W); }
+      if (actId === 'HPM' && typeof fireHpm === 'function') return fireHpm(W);
       if (P.hasKh31p) { triggerStealthBayOpen(P, W); return fireKh31p(W); }
       return;
     }
@@ -2177,6 +2177,32 @@ function stepMissile(W, m, dt) {
   // 직격/근접신관: 상대운동 선분 최근접점 (INS 자체 시커가 아군기를 오인 포착한 경우 아군기도 신관 풀에 포함)
   const pool = m.owner.side === 0 ? [...W.bombers, ...W.escorts] : [W.player, ...(W.wingmen || []).filter((w) => w.alive), ...(W.patrols || []).filter((p) => p.alive), ...(W.mission === 8 && W.carrier && W.carrier.alive ? [W.carrier] : [])];
   if (m.friendlyFireLock && m.tgt && m.tgt.alive && !pool.includes(m.tgt)) pool.push(m.tgt);
+  // 마이크로파탄(w.hpmBurst, XFA-33A HPM): 직격 피해 없이 근접신관만 쓴다 — 적 항공기가 proxFuzeR 안으로 들어온 뒤 최근접점을 지나면(또는 접촉하면) 그 지점에서 hpmBurst
+  //  다른 미사일은 이 분기를 타지 않는다. 신관은 항공기에만 반응한다(채프·플레어·지형에는 기폭하지 않음)
+  if (w.hpmBurst && typeof hpmBurst === 'function') {
+    const fz = w.proxFuzeR || 300;
+    let nearD = Infinity, contact = false;
+    for (const A of pool) {
+      if (!A || !A.alive || !A.pos || A === m.owner || A.friendly) continue;
+      const aSide = A.side != null ? A.side : (A.kind === 'player' || A.kind === 'wingman' ? 0 : 1);
+      if (aSide === m.side) continue;
+      const dA = V.dist(m.pos, A.pos);
+      if (dA < nearD) nearD = dA;
+      if (!contact) {
+        const scA = segClosest(V.sub(V.madd(A.pos, A.vel, -dt), p0), V.sub(A.vel, m.vel), dt);
+        if (scA.dist < (A.radius || 8) + 8 || dA < 25) contact = true;
+      }
+    }
+    if (nearD < fz) {
+      const receding = m._hpmNearD != null && nearD > m._hpmNearD;
+      if (contact || receding) {
+        hpmBurst(W, m, contact ? m.pos : (m._hpmNearPos || m.pos));
+        return;
+      }
+      m._hpmNearPos = m.pos.slice();
+    }
+    m._hpmNearD = nearD;
+  }
   for (const A of pool) {
     if (!A.alive) continue;
     const d0 = V.sub(V.madd(A.pos, A.vel, -dt), p0), vr = V.sub(A.vel, m.vel);

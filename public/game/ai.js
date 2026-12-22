@@ -78,7 +78,17 @@ function mkEscort(code, pos, slot, fwd) {
 function aiBomber(W, b, dt) {
   if (b.isAasPart || b.isSubPart) return;
   b.t += dt;
-  const fw = b.hfwd || W.fwd, sp = b.fast ? fastBomberSpeed(b) : (b.spd || 230);
+  // HPM 마이크로파탄 엔진 정지(b.hpmFlameoutT → hpmSpoolT 스풀업): 폭격기는 정속 비행이라 속도 배율(_hpmSpdMul)이 정지 중 서서히 줄고(최저 0.5) 스풀업 중 1.0으로 돌아온다
+  if (b.hpmFlameoutT > 0) {
+    b.hpmFlameoutT = Math.max(0, b.hpmFlameoutT - dt);
+    b._hpmSpdMul = Math.max(0.5, (b._hpmSpdMul != null ? b._hpmSpdMul : 1) - 0.06 * dt);
+    if (b.hpmFlameoutT <= 0) b.hpmSpoolT = (typeof HPM_SPEC !== 'undefined' && HPM_SPEC.spoolT) || 3.5;
+  } else if (b.hpmSpoolT > 0) {
+    b.hpmSpoolT = Math.max(0, b.hpmSpoolT - dt);
+    b._hpmSpdMul = Math.min(1, (b._hpmSpdMul != null ? b._hpmSpdMul : 1) + 0.15 * dt);
+    if (b.hpmSpoolT <= 0) b._hpmSpdMul = 1;
+  }
+  const fw = b.hfwd || W.fwd, sp = (b.fast ? fastBomberSpeed(b) : (b.spd || 230)) * (b._hpmSpdMul != null ? b._hpmSpdMul : 1);
   b.vel = [fw[0] * sp, (6000 - b.pos[1]) * 0.1, fw[2] * sp]; b.pos = V.madd(b.pos, b.vel, dt);
   b.f = V.norm(b.vel); b.r = V.norm(V.cross([0, 1, 0], b.f)); b.u = V.cross(b.f, b.r);
   if (typeof isTestCeasefire === 'function' && isTestCeasefire(W)) return;
@@ -411,9 +421,21 @@ function flyAI(e, dd, spd, nmax, dt) {
       dd = V.norm(V.add(dd, V.add(V.mul(e.r || [1, 0, 0], Math.sin(e.t * 4.3 + e.id) * fWob), V.mul(e.u || [0, 1, 0], Math.cos(e.t * 3.1 + e.id) * fWob))));
     }
   }
+  // HPM 마이크로파탄 엔진 정지(unit.hpmFlameoutT 10초 → hpmSpoolT 3.5초 스풀업, sp_weapons.js hpmBurnLocalAi): 정지 중 추력 0 · 목표 속도를 활공 속도(150m/s)로 낮추고 AB 봉인,
+  //  스풀업 중에는 플레이어 engSpoolT와 같은 식으로 추력 배율이 0.12 → 1로 회복하고 AB는 계속 봉인된다 (경고 없음 [확정])
+  const hpmSpoolDur = (typeof HPM_SPEC !== 'undefined' && HPM_SPEC.spoolT) || 3.5;
+  if (e.hpmFlameoutT > 0) {
+    e.hpmFlameoutT = Math.max(0, e.hpmFlameoutT - dt);
+    if (e.hpmFlameoutT <= 0) e.hpmSpoolT = hpmSpoolDur;
+  } else if (e.hpmSpoolT > 0) {
+    e.hpmSpoolT = Math.max(0, e.hpmSpoolT - dt);
+  }
+  const hpmCut = e.hpmFlameoutT > 0;
+  const hpmThr = hpmCut ? 0 : (e.hpmSpoolT > 0 ? clamp(1 - e.hpmSpoolT / hpmSpoolDur, 0.12, 1) : 1);
+  if (hpmCut) spd = Math.min(spd, 150);
   // 엔진 열손상(XFA-33A HPM 등 engThermalDmg {L,R}): 플레이어 thrustAt과 같은 의미로 추력 배율을 목표 속도에 반영 (쌍발은 좌우 평균)
   const etd = e.engThermalDmg || null;
-  const thermalAbLock = !!(etd && ((etd.L && etd.L.abLocked) || (etd.R && etd.R.abLocked)));
+  const thermalAbLock = hpmThr < 1 || !!(etd && ((etd.L && etd.L.abLocked) || (etd.R && etd.R.abLocked)));
   if (etd && (etd.L || etd.R)) {
     const tmL = etd.L ? (etd.L.thrustMul || 1) : 1, tmR = etd.R ? (etd.R.thrustMul || 1) : 1;
     spd *= e.singleEngine ? tmL : 0.5 * (tmL + tmR);
@@ -618,7 +640,7 @@ function flyAI(e, dd, spd, nmax, dt) {
 
   // [4] 유도 항력(선회 에너지 손실) 및 중력 가감속 반영
   let maxDecel = e.isX40 ? (anyPsm ? 195 : 115) : ((e.ace || e.isUav45) ? 65 : 30);
-  let maxAccel = (e.isX40 ? 55 : ((e.ace || e.isUav45) ? 24 : 12)) * (isFlameout ? 0 : clamp(1 - 0.72 * engDmgRatio, 0.18, 1.0));
+  let maxAccel = (e.isX40 ? 55 : ((e.ace || e.isUav45) ? 24 : 12)) * (isFlameout ? 0 : clamp(1 - 0.72 * engDmgRatio, 0.18, 1.0)) * hpmThr;
   if (sigActive) {
     if (e.sig.maxDecel) maxDecel = Math.max(maxDecel, e.sig.maxDecel);
     if (e.sig.maxAccel) maxAccel = Math.max(maxAccel, e.sig.maxAccel);
@@ -634,7 +656,7 @@ function flyAI(e, dd, spd, nmax, dt) {
     const mAi = Math.max(2500, ((aiRefAc.emptyLb || 20000) + 0.65 * (aiRefAc.fuelLb || 8000) + 1800) * LB);
     const tPairAi = thrustAt(aiRefAc, 1.0, !aiRefAc.noAb, e.pos[1], aiMach, { rho: rhoAi, isSc: !!aiRefAc.supercruise });
     const engHealthAi = clamp(1 - 0.72 * engDmgRatio, 0.18, 1.0);
-    const tAi = (!aiRefAc.noAb ? tPairAi.wetT : tPairAi.dryT) * engHealthAi;
+    const tAi = (!aiRefAc.noAb ? tPairAi.wetT : tPairAi.dryT) * engHealthAi * hpmThr;
     const loadGAi = Math.hypot(1.0, Math.max(actualTurnG, actualG * 0.85));
     const clAi = (loadGAi * mAi * G0) / qSAi;
     const efAi = typeof getEnergyFightSpec === 'function' ? getEnergyFightSpec(aiRefAc) : { turnDragMul: 1 };
@@ -729,7 +751,7 @@ function flyAI(e, dd, spd, nmax, dt) {
   }
   e.f = fBasis; e.u = uBasis; e.r = rBasis;
   e.sigSupercruise = !!(sigActive && e.sig.kind === 'STEALTH_JTURN' && e.sig.phase === 'ZOOM_CLIMB');
-  if (isFlameout) {
+  if (isFlameout || hpmCut) {
     e.ab = false;
     e.heat = 0.35;
   } else if (e._apexCutAb) {

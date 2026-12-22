@@ -205,8 +205,8 @@ function getPylonOptMeta(ac, optId, qty) {
     return { id: 'ea36_4aam', qty: 1, name: '4AAM · AIM-120D 4발 (복부 대형창 전용)', shortName: '4AAM x4', cat: 'ea36_4aam', slot: '0', unitLb: lb1 * 4, totalLb: lb1 * 4, cdA: 0, rcsPen: 0 };
   }
   if (optId === 'hpm_sp') {
-    // XFA-33A Fenrir: HPM 고출력 마이크로파 발진기 (등면 평판 발진 패널) — 기체 고정, 0번 슬롯
-    return { id: 'hpm_sp', qty: 1, name: 'HPM 고출력 마이크로파 발진기 · 특수 장비 고정', shortName: 'HPM', cat: 'hpm_sp', slot: '0', unitLb: 1800, totalLb: 1800, cdA: 0, rcsPen: 0 };
+    // XFA-33A Fenrir: HPM 마이크로파탄 2발 (내부 특수 격납부, WPN.hpm 각 320lb) — 기체 고정, 0번 슬롯
+    return { id: 'hpm_sp', qty: 1, name: 'HPM 마이크로파탄 2발 · 특수 장비 고정', shortName: 'HPM', cat: 'hpm_sp', slot: '0', unitLb: 640, totalLb: 640, cdA: 0, rcsPen: 0 };
   }
   if (optId === 'tls_raven') {
     return { id: 'tls_raven', qty: 1, name: 'ZOI-TLS 전술 레이저 포드', shortName: 'ZOI-TLS', cat: 'tls_raven', slot: '0', unitLb: 680, totalLb: 680, cdA: 0, rcsPen: 0 };
@@ -3012,7 +3012,7 @@ function getPylonSchema(ac, mission) {
       const sideArh = [_mkOpt('aim120', 2), _mkOpt('aim120', 1)];
       const sideIr = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
       S.push(
-        _mkStation('SP-XFA33A', '특수 장비 · HPM 고출력 마이크로파 고정', 'special', 0.00, 0.00, 0.30, [_mkOpt('hpm_sp', 1)], { locked: true, noEmpty: true, lockReason: 'HPM 항상 장착 (0번 슬롯)' }),
+        _mkStation('SP-XFA33A', '특수 장비 · HPM 마이크로파탄 2발 고정', 'special', 0.00, 0.00, 0.30, [_mkOpt('hpm_sp', 1)], { locked: true, noEmpty: true, lockReason: 'HPM 항상 장착 (0번 슬롯)' }),
         _mkStation('AB-L1', '좌 측면 AAM 베이 (중거리)', 'internal', -0.30, -0.48, 0.50, sideArh),
         _mkStation('AB-L2', '좌 측면 AAM 베이 (단거리)', 'internal', -0.36, -0.56, 0.48, sideIr),
         _mkStation('IB-1', '전방 대형 내부창 (AAM 중심)', 'internal', -0.08, -0.16, 0.50, bay),

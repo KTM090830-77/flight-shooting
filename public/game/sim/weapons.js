@@ -166,8 +166,9 @@ function getSlotWeaponEntries(P, slot) {
       }
     }
     if (P.ac && P.ac.xfa33Hpm && typeof getHpmState === 'function') {
-      // XFA-33A Fenrir: HPM 고출력 마이크로파 (조사형 · 탄 소모 없음 · 재사용 22초)
-      if (getHpmState(P)) list.push({ id: 'HPM', name: 'HPM', ammo: 1, infinite: true });
+      // XFA-33A Fenrir: HPM 마이크로파탄 2발 (전량 소진 후 40초 재장전)
+      const hs = getHpmState(P);
+      if (hs) list.push({ id: 'HPM', name: 'HPM', ammo: hs.ammo, regen: true });
     }
   }
   return list;

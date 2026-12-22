@@ -494,34 +494,31 @@ function drawAgmReticle(ctx, W) {
       return;
     }
   }
-  // Slot 0: XFA-33A HPM (TLS와 같은 짐벌 조준 원 · 차징/조사/재사용 · 송신기 상태 · 표적 열 누적)
+  // Slot 0: XFA-33A HPM 마이크로파탄 (레이더 표적 박스 · 거리 · 탄수 · 재장전 · 송신기 상태)
   if (P && P.alive && P.wsel === 0 && P.ac && P.ac.xfa33Hpm && typeof getHpmState === 'function' && typeof isSlotWeaponActive === 'function' && isSlotWeaponActive(P, 0, 'HPM')) {
     const HS = HPM_SPEC, st = getHpmState(P);
-    const tgt = (st.lockTgt && st.lockTgt.alive) ? st.lockTgt : findPlayerHpmTarget(W, P);
+    const tgt = findPlayerHpmTarget(W, P);
     const tx = st.tx || (typeof getCamoTransmitterStatus === 'function' ? getCamoTransmitterStatus(W, P) : { ok: false, reason: '' });
-    const col = !tx.ok ? '#888' : st.cd > 0 ? '#888' : st.state === 'FIRE' ? '#c060ff' : st.state === 'CHARGE' ? '#d9a8ff' : tgt ? '#55ffff' : '#ffd24a';
-    const pod = getHpmEmitterPos(P);
-    const aimDir = st.state !== 'IDLE' ? st.aimDir : (tgt ? V.norm(V.sub(tgt.pos, pod)) : P.f);
-    const pip = tgt ? proj(tgt.pos) : dirScr(aimDir);
+    const dist = tgt ? V.dist(tgt.pos, P.pos) : 0;
+    const inRange = !!tgt && dist <= HS.range;
+    const ready = tx.ok && st.ammo > 0;
+    const col = !ready ? '#888' : !tgt ? '#ffd24a' : inRange ? '#c9a2ff' : '#ffb347';
     const nm = tgt ? (tgt.callsign || tgt.name || tgt.code || 'TGT') : '';
-    const heat = tgt && typeof getHpmTargetHeatMax === 'function' ? getHpmTargetHeatMax(tgt) : 0;
-    if (pip) {
-      ctx.strokeStyle = col; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(pip[0], pip[1], 20, 0, 7); ctx.stroke();
-      if (tgt) { ctx.beginPath(); ctx.arc(pip[0], pip[1], 27, 0, 7); ctx.stroke(); }
+    if (tgt) {
+      const sp = proj(tgt.pos);
+      if (sp) {
+        ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+        ctx.strokeRect(sp[0] - 20, sp[1] - 20, 40, 40);
+        ctx.beginPath(); ctx.arc(sp[0], sp[1], 28, 0, 7); ctx.stroke();
+        txt(ctx, `HPM [${nm}] ${(dist / 1000).toFixed(1)}km${inRange ? '' : ' · 사거리 밖'}`, sp[0], sp[1] - 34, col, 'center', 12);
+      }
     }
-    const txTxt = tx.ok ? `${typeof camoTxLabel === 'function' ? camoTxLabel(tx.kind) : tx.kind} ${(tx.dist / 1000).toFixed(1)}km` : `송신기 범위 밖 — ${tx.reason || ''}`;
-    const s = !tx.ok && st.state === 'IDLE'
-      ? `HPM 사용 불가 · ${txTxt}`
-      : st.cd > 0
-        ? `HPM RECHARGING (${st.cd.toFixed(1)}s) · ${txTxt}`
-        : st.state === 'FIRE'
-          ? `HPM IRRADIATING [${st.timer.toFixed(1)}s] ${tgt ? '→ ' + nm + ' · 열 ' + Math.round(heat * 100) + '%' : ''}`
-          : st.state === 'CHARGE'
-            ? `HPM CHARGING ${st.timer.toFixed(2)}s ${tgt ? '[' + nm + ']' : '[BORESIGHT]'}`
-            : tgt
-              ? `HPM GIMBAL LOCK [${nm} · ${(V.dist(tgt.pos, P.pos) / 1000).toFixed(1)}km] — 좌클릭 조사 · ${txTxt}`
-              : `HPM READY (전방 ±${HS.gimbalDeg}° / ${(HS.range / 1000).toFixed(0)}km 항공기 자동 추적) · ${txTxt}`;
+    const txTxt = tx.ok ? `송신기 ${(tx.dist / 1000).toFixed(1)}km OK` : `송신기 사용 불가(${tx.reason || ''})`;
+    const s = st.ammo <= 0
+      ? `HPM 재장전 ${Math.max(0, st.reloadT).toFixed(0)}s · ${txTxt}`
+      : tgt
+        ? `HPM x${st.ammo} · ${txTxt} — 좌클릭 발사 (기폭 반경 ${HS.burstR}m · 엔진 정지 ${HS.flameoutT.toFixed(0)}초)`
+        : `HPM x${st.ammo} · ${txTxt} — 레이더 표적 없음 (R키로 적 항공기 추적)`;
     txt(ctx, s, VW / 2, VH * 0.64, col, 'center', 14);
     return;
   }
@@ -3250,11 +3247,11 @@ function drawWeaponRackPanel(ctx, W, P) {
     }
   }
   if (P.ac && P.ac.xfa33Hpm && typeof getHpmState === 'function') {
-    // XFA-33A Fenrir: 0번 HPM (조사형 · 재사용 22초)
+    // XFA-33A Fenrir: 0번 HPM 마이크로파탄 (2발 · 전량 소진 후 40초 재장전)
     const hs = getHpmState(P);
     if (hs) {
-      const hS = hs.state === 'CHARGE' ? `CHG ${hs.timer.toFixed(1)}s` : hs.state === 'FIRE' ? `FIRE ${hs.timer.toFixed(1)}s` : hs.cd > 0 ? `${Math.ceil(hs.cd)}s` : 'RDY';
-      wl.push([0, `HPM 고출력 마이크로파 [${hS}]`, 1, 'HPM', 'HPM', 0]);
+      const hS = hs.ammo <= 0 ? `RLD ${Math.ceil(hs.reloadT)}s` : 'RDY';
+      wl.push([0, `HPM 마이크로파탄 [${hS}]`, hs.ammo, `x${hs.ammo}`, 'HPM', 0]);
     }
   }
   if (P.ac && P.ac.bellyEml) {

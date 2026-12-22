@@ -3015,6 +3015,11 @@ function stepPlayer(W, p, inp, dt) {
   for (const sk of engSlots) {
     if (p.engSpoolT[sk] > 0) p.engSpoolT[sk] = Math.max(0, p.engSpoolT[sk] - dt);
   }
+  // HPM 마이크로파탄 피격(원격 HPM 복제 기폭): 엔진 정지 시간이 끝나면 끊었던 엔진에 연료를 다시 공급하고 스풀업(engSpoolT)으로 복귀
+  if (p.hpmFlameoutT > 0) {
+    p.hpmFlameoutT = Math.max(0, p.hpmFlameoutT - dt);
+    if (p.hpmFlameoutT <= 0 && typeof endHpmFlameoutPlayer === 'function') endHpmFlameoutPlayer(p);
+  }
   // ADF-11F Raven 비행 중 RAW-F 치명 손상(콕핏 광학 코어 중파·주익 절단·양발 엔진 불능·FCS 완파) 감지 시 즉시 독립 단발 코어로 자동 분리
   if (p.alive && !p.onGround && ac.key === 'adf11f' && !p.ravenCoreDetached) {
     const rawEngInopL = !!(p.engExtinguished.L || p.engExploded.L || (sys && sys.engL.dead));
@@ -4213,7 +4218,8 @@ function stepResupply(W, p, dt) {
           if (p.ewMode === 'IEWS') { p.ewMode = 'ESM'; p.jamT = 0; }
           p.ea36Sp = null;
         }
-        if (p.hpm) p.hpm = null;          // XFA-33A HPM: 보급 시 재사용 대기 초기화 (getHpmState)
+        if (p.hpmSp) p.hpmSp = null;      // XFA-33A HPM: 보급 시 2발 만재로 다시 생성 (getHpmState)
+        p.hpmFlameoutT = 0; p.hpmCutSlots = [];
         if (W.mission === 4 && baseKind === 'CARRIER' && W.carrier && W.carrier.alive) {
           // 미션 5.5(핵폭격) 이륙 페이즈와 동일하게 캐터펄트 사출 위치로 이동 & 시점 리셋!
           // 여기서 바로 스로틀 올려 이륙하면 2단계 수리 없음 / 그대로 대기하면 기체 수리 진행
