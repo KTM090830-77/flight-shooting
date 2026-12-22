@@ -1983,6 +1983,7 @@
             const m = launch(W, shooter, msg.wpnKey, tgt);
             if (m) {
               m._fromRemote = true;
+              if (m.w && m.w.hpmAttachR && typeof hpmArmFireAndForget === 'function') hpmArmFireAndForget(m, tgt);   // XFA-33A HPM: 발사 후 망각
               if (Array.isArray(msg.origin)) m.pos = msg.origin.slice();
               if (Array.isArray(msg.vel)) m.vel = msg.vel.slice();
             }

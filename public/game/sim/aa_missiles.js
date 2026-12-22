@@ -79,7 +79,7 @@ function getPlayerActiveAamTimers(W, P) {
   if (!P || !P.alive) return [];
   const list = [];
   for (const m of (W.missiles || [])) {
-    if (!m.alive || m.lost || m.owner !== P || !m.orig || !m.orig.alive || !m.w) continue;
+    if (!m.alive || m.lost || m.hpmAttached || m.owner !== P || !m.orig || !m.orig.alive || !m.w) continue;
     const d = V.dist(m.pos, m.orig.pos);
     const closing = Math.max(130, -rangeRate(m.pos, m.vel, m.orig.pos, m.orig.vel || ZERO));
     const tti = clamp(d / closing, 0.5, 99);
@@ -1373,6 +1373,10 @@ function findNearestRadarSeekerTarget(W, m, dir, maxRange, fovRad) {
   for (const c of candidates) {
     if (c === m.owner) continue; // 발사기 자신은 시커 포착 제외
     if (c.isSurface) continue;
+    if (m.w && m.w.hpmAttachR) {   // XFA-33A HPM: 노치·채프 뒤 재탐색은 적 기체만 포착한다 (아군 오인 없음 · 부착탄이 헛되이 사라지지 않게)
+      const cs = c.side != null ? c.side : ((c.kind === 'player' || c.kind === 'wingman') ? 0 : 1);
+      if (cs === m.side || c.friendly) continue;
+    }
     const rel = V.sub(c.pos, m.pos);
     const d = V.len(rel);
     if (d < 80 || d > bestDist) continue;
@@ -1461,6 +1465,7 @@ function missileHitDmgVsAir(m, T) {
 }
 
 function stepMissile(W, m, dt) {
+  if (m.hpmAttached) { hpmStepAttached(W, m, dt); return; }   // XFA-33A HPM: 표적에 부착한 상태는 일반 유도 · 피격 · 지면 충돌 · 연료 소진 처리를 하지 않는다 (sp_weapons.js)
   const w = m.w; m.t += dt; m.tick -= dt;
   const doTick = m.tick <= 0; if (doTick) m.tick += 0.1;
   let spd = V.len(m.vel); const dir = V.mul(m.vel, 1 / spd), p0 = m.pos.slice();
@@ -2177,37 +2182,18 @@ function stepMissile(W, m, dt) {
   // 직격/근접신관: 상대운동 선분 최근접점 (INS 자체 시커가 아군기를 오인 포착한 경우 아군기도 신관 풀에 포함)
   const pool = m.owner.side === 0 ? [...W.bombers, ...W.escorts] : [W.player, ...(W.wingmen || []).filter((w) => w.alive), ...(W.patrols || []).filter((p) => p.alive), ...(W.mission === 8 && W.carrier && W.carrier.alive ? [W.carrier] : [])];
   if (m.friendlyFireLock && m.tgt && m.tgt.alive && !pool.includes(m.tgt)) pool.push(m.tgt);
-  // 마이크로파탄(w.hpmBurst, XFA-33A HPM): 직격 피해 없이 근접신관만 쓴다 — 적 항공기가 proxFuzeR 안으로 들어온 뒤 최근접점을 지나면(또는 접촉하면) 그 지점에서 hpmBurst
-  //  다른 미사일은 이 분기를 타지 않는다. 신관은 항공기에만 반응한다(채프·플레어·지형에는 기폭하지 않음)
-  if (w.hpmBurst && typeof hpmBurst === 'function') {
-    const fz = w.proxFuzeR || 300;
-    let nearD = Infinity, contact = false;
-    for (const A of pool) {
-      if (!A || !A.alive || !A.pos || A === m.owner || A.friendly) continue;
-      const aSide = A.side != null ? A.side : (A.kind === 'player' || A.kind === 'wingman' ? 0 : 1);
-      if (aSide === m.side) continue;
-      const dA = V.dist(m.pos, A.pos);
-      if (dA < nearD) nearD = dA;
-      if (!contact) {
-        const scA = segClosest(V.sub(V.madd(A.pos, A.vel, -dt), p0), V.sub(A.vel, m.vel), dt);
-        if (scA.dist < (A.radius || 8) + 8 || dA < 25) contact = true;
-      }
-    }
-    if (nearD < fz) {
-      const receding = m._hpmNearD != null && nearD > m._hpmNearD;
-      if (contact || receding) {
-        hpmBurst(W, m, contact ? m.pos : (m._hpmNearPos || m.pos));
-        return;
-      }
-      m._hpmNearPos = m.pos.slice();
-    }
-    m._hpmNearD = nearD;
-  }
+  // 마이크로파탄(w.hpmAttachR, XFA-33A HPM): 직격 피해 · 폭발이 없다 — 시커가 잡은 적 항공기가 hpmAttachR 안에 들어오면 그 기체에 부착한다(sp_weapons.js hpmTryAttach). 다른 미사일은 이 분기를 타지 않는다
+  if (w.hpmAttachR && typeof hpmTryAttach === 'function' && hpmTryAttach(W, m, pool)) return;
   for (const A of pool) {
     if (!A.alive) continue;
     const d0 = V.sub(V.madd(A.pos, A.vel, -dt), p0), vr = V.sub(A.vel, m.vel);
     const sc = segClosest(d0, vr, dt);
     const R = A.radius + (m.owner.kind === 'player' ? 8 : 0);
+    if (sc.dist < R && w.hpmAttachR) {   // HPM: 탄두 없음 — 부착하지 못한 채 기체에 닿으면 피해 없이 사라진다
+      m.alive = false;
+      if (W.fx && W.fx.length < 480) W.fx.push({ type: 'sigSnap', pos: m.pos.slice(), t: 0, dur: 0.5, r0: 4, r1: 40, col: [200, 150, 255] });
+      return;
+    }
     if (sc.dist < R) {
       m.alive = false; W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
       const isFriendlyHit = !!(m.owner && A.side === m.owner.side);
@@ -2342,6 +2328,7 @@ function stepBullet(W, b, dt) {
     }
   }
   b.pos = V.madd(b.pos, b.vel, dt);
+  if (W.hpmAtt && W.hpmAtt.length && typeof hpmBulletHit === 'function' && hpmBulletHit(W, b, p0, dt)) return;   // 표적에 부착한 HPM은 어느 쪽 기총탄이든 맞으면 HP가 깎인다
   if (b.isPlsl && !b._cloudAttened && b.pos[1] >= 2600 && b.pos[1] <= 4600 && (W.weather === 'overcast' || W.weather === 'storm' || W.weather === 'rain')) {
     const atten = (typeof RAVEN_PLSL_SPEC !== 'undefined' && RAVEN_PLSL_SPEC.cloudAtten) || 0.45;
     b.dmg *= atten;

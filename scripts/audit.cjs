@@ -1964,22 +1964,96 @@ try {
       drawWorld(rctx, w); drawHud(rctx, w);
     });
 
-    // 4b-24) XFA-33A HPM 마이크로파탄 (설계 C): 0번 슬롯 ARH 유도탄(WPN.hpm, 지속추진 마하 2 · 25km) · 탄창 2발 · 1회 조작 1발 · 소진 후 40초 재장전 ·
-    //        송신기 40km(미션 1 기지 밖 거부 · 미션 5 AWACS 사용) · 레이더 항공기 표적 필수 · 근접신관(300m) 기폭 → 반경 800m: 엔진 정지 10초(+스풀업 3.5초) ·
-    //        화상 12%→4% · 발화 35/25/20% · 엔진 열손상 · 아군·윙맨·미사일·지상 제외 · 피격자 경고 없음 · 원격 플레이어는 직접 피해만
+    // 4b-24) XFA-33A HPM 마이크로파탄 (설계 C 개정 · 발사 후 망각 + 부착형): 0번 슬롯 ARH 유도탄(WPN.hpm, 지속추진 마하 2 · 25km · pit 30km · gimbal 70°) · 탄창 2발 · 1회 조작 1발 · 소진 후 40초 재장전 ·
+    //        송신기 40km(미션 1 기지 밖 거부 · 미션 5 AWACS 사용) · 레이더 항공기 표적 필수 · 발사 후 락/레이더/기수와 무관하게 표적 150m 이내 도달 시 폭발 없이 부착(12초) →
+    //        엔진 정지 유지 + 초당 화상 + 발화 판정 · 아군·윙맨·미사일·지상·발사기 제외 · 기총 격추 · 8G 2초 떨쳐내기 · 채프 무효 · 피격자 경고 없음 · 원격 플레이어는 직접 피해만(약 1초 단위)
     const hpmWorld = (mission) => {
       const w0 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33a', mission: mission, air: true, god: true, seed: 20240611 });
       for (let i = 0; i < 400; i++) stepWorld(w0, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
       for (const x of [...w0.escorts, ...w0.bombers]) x.alive = false;
       return w0;
     };
-    tryRun('XFA-33A HPM missile (spec / label vs server regex / slot 0 magazine 2 + 40 s reload / transmitter + radar-target refusal / one press = one missile)', () => {
+    let hpmFakeId = 990000;
+    // 부착 테스트용 가짜 HPM 미사일(실제 비행 없이 hpmAttach / hpmStepAttached만 구동). owner가 플레이어면 side 0
+    const hpmFake = (w, owner, t, extra) => Object.assign({ id: ++hpmFakeId, owner: owner, side: owner && owner.kind === 'player' ? 0 : 1, pos: V.madd(t.pos, [120, 0, 0], 1), vel: [0, 0, 0], alive: true, type: 'hpm', w: WPN.hpm, t: 0, tgt: t, orig: t, trail: [], lost: false }, extra || {});
+    const hpmTarget = (w, kind, i, pos) => {
+      const codes = ['35', '22s', 'j20', '57s', 'f47', '75', '15x', '16'];
+      let t;
+      if (kind === 'bomber') { t = mkBomber(pos.slice(), [0, 0, 1], {}, w); w.bombers.push(t); }
+      else { t = mkEscort(codes[i % codes.length], pos.slice(), 1, [0, 0, 1]); w.escorts.push(t); }
+      t.alive = true; t.cred = null; t.hpMax = t.hpMax || t.hp;
+      return t;
+    };
+    // 실제 발사 비행 시험: 표적 호위기가 마주 오는 상황에서 fireHpm으로 발사. opt.breakShooter면 발사 20프레임 뒤 발사기가 락 해제 · 레이더 OFF · 기수 120° 이탈
+    const hpmTrial = (opt) => {
+      const w = hpmWorld(5);
+      const P = w.player;
+      setSeed(opt.seed || 2024);
+      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
+      const dir0 = P.f.slice();
+      const t = mkEscort('15x', V.madd(P.pos, dir0, opt.dist || 14000), 1, V.mul(dir0, -1));
+      t.alive = true; t.hpMax = t.hpMax || t.hp;
+      w.escorts.push(t);
+      const tv = V.mul(dir0, -250);
+      let tp = t.pos.slice();
+      const inject = () => { P.radar.sttSet = [t.id]; P.radar.mode = 'STT'; P.radar.tgt = t.id; P.radar.tracks[t.id] = { e: t, age: 0, tws: true, pos: t.pos.slice(), vel: t.vel.slice() }; };
+      const R = { w, P, t, m: null, tv, dir0, hurtCalls: [], texts: [], pitAtLaunch: null, attachFrame: -1, goneFrame: -1, lostEver: false, flagEver: false, offHeadingDeg: 0, sensorAtAttach: null, tracksAtAttach: -1, booms: 0, offs: [], vEq: true, hpAtAttach: 0, maxAttachT: 0 };
+      const _h = hurt, _call = call, _msg = msg;
+      hurt = (W_, a_, amt_, src_, cred_, p_, v_) => { if (a_ === t) R.hurtCalls.push(String(src_)); return _h(W_, a_, amt_, src_, cred_, p_, v_); };
+      call = (W_, s_) => { R.texts.push(String(s_)); };
+      msg = (W_, s_) => { R.texts.push(String(s_)); };
+      try {
+        t.pos = tp.slice(); t.vel = tv.slice();
+        inject();
+        selectWeapon(w, 0);
+        if (!fireHpm(w)) throw new Error('HPM launch refused in the flight trial: ' + R.texts.join(' | '));
+        const m = w.missiles.find((x) => x.type === 'hpm');
+        R.m = m;
+        R.pitAtLaunch = m.pit;
+        for (let i = 0; i < 60 * 60; i++) {
+          if (!m.hpmAttached) { tp = V.madd(tp, tv, 1 / 60); t.pos = tp.slice(); t.vel = tv.slice(); }   // 부착 전에는 표적을 정속 직선으로 고정, 부착 뒤에는 AI가 스스로 난다
+          if (opt.breakShooter && i >= 20) {
+            if (i === 20) {
+              const f0 = P.f, c = Math.cos(120 * Math.PI / 180), s = Math.sin(120 * Math.PI / 180);
+              const nf = V.norm([f0[0] * c - f0[2] * s, 0, f0[0] * s + f0[2] * c]);
+              P.f = nf; P.r = V.norm(V.cross([0, 1, 0], nf)); P.u = V.cross(nf, P.r); P.vel = V.mul(nf, Math.max(200, V.len(P.vel)));
+              P.radar.sensor = 'OFF';
+            }
+            P.radar.sttSet = []; P.radar.tgt = null; P.radar.tracks = {}; P.radar.mode = 'RWS'; w.link = {};   // 락 해제 + 레이더 OFF + 데이터링크 정보도 끊김
+          } else inject();
+          stepWorld(w, inp, 1 / 60);
+          if (m.lost) R.lostEver = true;
+          if (!m.hpmAttached && (m.cutNow || m.hold || m.reacq || m.blind > 0)) R.flagEver = true;
+          if (m.hpmAttached) {
+            R.maxAttachT = Math.max(R.maxAttachT, m.hpmAttached.t);
+            if (R.attachFrame < 0) {
+              R.attachFrame = i;
+              R.offHeadingDeg = V.angle(P.f, dir0) * 180 / Math.PI;
+              R.sensorAtAttach = P.radar.sensor; R.tracksAtAttach = Object.keys(P.radar.tracks).length;
+              R.hpAtAttach = t.hp;
+              R.attachDist = V.dist(m.pos, t.pos);
+            }
+            if (m.hpmAttached.t > 1.0) R.offs.push(V.dist(m.pos, hpmFormationPos(t)));
+            if (V.dist(m.vel, t.vel) > 20) R.vEq = false;   // 같은 프레임 안에서 AI가 속도를 한 번 더 바꿀 수 있어 한 프레임 분량(~2 m/s)의 여유
+          }
+          if (!m.alive) { R.goneFrame = i; break; }
+        }
+        R.booms = w.fx.filter((f) => f.type === 'boom').length;
+        R.finalHp = t.hp;
+      } finally { hurt = _h; call = _call; msg = _msg; }
+      return R;
+    };
+    tryRun('XFA-33A HPM missile (spec numbers / label vs server regex / slot 0 magazine 2 + 40 s reload / transmitter + radar-target + seeker-view refusal / one press = one missile / flavor)', () => {
       const S = HPM_SPEC, H = WPN.hpm;
-      if (S.mag !== 2 || S.reloadT !== 40 || S.range !== 25000 || S.burstR !== 800 || S.fuzeR !== 300 || S.flameoutT !== 10 || S.spoolT !== 3.5 || S.burnMaxFrac !== 0.12 || S.burnMinFrac !== 0.04 || S.ignite.engine !== 0.35 || S.ignite.fuselage !== 0.25 || S.ignite.wing !== 0.20 || S.igniteEdgeMul !== 0.30 || S.engThrustMul !== 0.85 || !S.engAbLock) throw new Error('HPM_SPEC values wrong');
+      if (S.mag !== 2 || S.reloadT !== 40 || S.range !== 25000 || S.launchConeDeg !== 65 || S.attachR !== 150 || S.attachT !== 12 || S.attachLerpT !== 0.2 || S.attachOff.r !== 35 || S.attachOff.u !== 12 || S.attachOff.f !== -45 || S.flameoutHoldT !== 3 || S.spoolT !== 3.5 || S.burnFracPerSec !== 0.010 || S.igniteRoll.engine !== 0.06 || S.igniteRoll.fuselage !== 0.04 || S.igniteRoll.wing !== 0.03 || S.igniteRollT !== 1 || S.engThrustMul !== 0.85 || !S.engAbLock || S.missileHp !== 70 || S.bulletHitR !== 3 || S.shakeG !== 8 || S.shakeT !== 2) throw new Error('HPM_SPEC values wrong');
+      if (S.burstR != null || S.fuzeR != null || S.flameoutT != null || S.burnMaxFrac != null || S.burnMinFrac != null || S.ignite != null || S.igniteEdgeMul != null) throw new Error('HPM_SPEC must not keep the sphere-burst fields');
       if (S.spoolT !== AIR_FIRE_SPEC.extinguisherSpoolRestartSec) throw new Error('HPM spool-up must share AIR_FIRE_SPEC.extinguisherSpoolRestartSec');
-      if (!H || H.seek !== 'ARH' || !H.sustain || H.sustain.cruiseMach !== 2.0 || H.sustain.tau !== 1.5 || H.sustain.maxPathM !== 25000 || H.sustain.relookT !== 1.2 || !H.tvc || H.boostT !== 3.0 || !H.slot0Special || H.hpmBurst !== true || H.proxFuzeR !== S.fuzeR || H.dmgMul != null || H.reattackMax != null) throw new Error('WPN.hpm flags wrong');
-      if (!(H.aeroGmax < H.gmax) || !(H.aeroTurn < H.turn) || H.gmax > 35 || H.massKg !== 130 || H.lb !== 320) throw new Error('WPN.hpm boost-only TVC limits / mass wrong');
-      if (Object.keys(WPN).filter((k) => WPN[k] && (WPN[k].hpmBurst || WPN[k].proxFuzeR != null)).join(',') !== 'hpm') throw new Error('only WPN.hpm may carry hpmBurst / proxFuzeR');
+      if (!H || H.seek !== 'ARH' || !H.sustain || H.sustain.cruiseMach !== 2.0 || H.sustain.tau !== 1.5 || H.sustain.maxPathM !== 25000 || H.sustain.relookT !== 1.2 || !H.tvc || H.boostT !== 3.0 || !H.slot0Special || H.dmgMul != null || H.reattackMax != null) throw new Error('WPN.hpm flags wrong');
+      if (H.pit !== 30000 || !(H.pit >= S.range) || H.gimbal !== 70 || H.fov !== 70 || H.aeroGmax !== 40 || H.gmax !== 45 || H.aeroTurn !== 50 || H.chaffMul !== 0.35 || H.hpmAttachR !== 150) throw new Error('WPN.hpm FnF / agility numbers wrong: ' + JSON.stringify({ pit: H.pit, gim: H.gimbal, fov: H.fov, ag: H.aeroGmax, g: H.gmax, at: H.aeroTurn, ch: H.chaffMul, ar: H.hpmAttachR }));
+      if (!(H.aeroGmax < H.gmax) || !(H.aeroTurn < H.turn) || H.massKg !== 130 || H.lb !== 320) throw new Error('WPN.hpm boost-only TVC limits / mass wrong');
+      if (H.hpmBurst != null || H.proxFuzeR != null) throw new Error('WPN.hpm must not keep the burst fuze fields');
+      if (Object.keys(WPN).filter((k) => WPN[k] && (WPN[k].hpmBurst || WPN[k].proxFuzeR != null || WPN[k].hpmAttachR != null)).join(',') !== 'hpm') throw new Error('only WPN.hpm may carry hpmAttachR');
+      if (typeof hpmBurst !== 'undefined' || typeof hpmBurnLocalAi !== 'undefined' || typeof hpmHitPlayer !== 'undefined' || typeof hpmTargetPool !== 'undefined') throw new Error('sphere-burst functions must be removed');
       const lo = S.hitLabel.toLowerCase();
       if (S.hitLabel !== 'HPM 마이크로파 화상' || /gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm/.test(lo) || /b61|nuke|핵/.test(lo) || /aag|ciws|sam/.test(lo)) throw new Error('HPM label must avoid the server gun / nuke regex and the hurt() air-defense filter');
       if (__AUDIT_MP_SERVER_SRC) {
@@ -1990,7 +2064,6 @@ try {
       }
       if (!isHpmLabel(S.hitLabel) || isHpmLabel('AIM-120C (ARH)')) throw new Error('isHpmLabel wrong');
       if (typeof startPlayerHpm !== 'undefined' || typeof applyHpmIrradiation !== 'undefined' || typeof getHpmEmitterPos !== 'undefined' || typeof getHpmTargetHeatMax !== 'undefined' || typeof stepHpmHeatDecay !== 'undefined') throw new Error('old HPM beam functions must be removed');
-      if (S.chargeT != null || S.fireT != null || S.dps != null || S.heatPerSec != null || S.gimbalDeg != null || S.beamR != null) throw new Error('old HPM beam spec fields must be removed');
       const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
       const w1 = hpmWorld(1);
       const P1 = w1.player;
@@ -2003,7 +2076,7 @@ try {
       t1.alive = true; t1.hpMax = t1.hpMax || t1.hp;
       w1.escorts.push(t1);
       const aim120Before = P1.st.aim120;
-      const place1 = (pos, tgt) => { P1.pos = pos; t1.pos = V.madd(P1.pos, P1.f, tgt); t1.vel = [0, 0, 0]; };
+      const place1 = (pos, tgt) => { P1.pos = pos; t1.pos = V.madd(P1.pos, P1.f, tgt); t1.vel = V.mul(P1.f, -250); };   // 정면 접근(빔 노치 아님): 발사 직후 능동 시커가 노치 판정으로 풀리지 않게
       const inj1 = () => { P1.radar.sttSet = [t1.id]; P1.radar.mode = 'STT'; P1.radar.tgt = t1.id; P1.radar.tracks[t1.id] = { e: t1, age: 0, tws: true, pos: t1.pos.slice(), vel: t1.vel.slice() }; };
       const clr1 = () => { P1.radar.sttSet = []; P1.radar.tgt = null; P1.radar.tracks = {}; };
       const texts = [];
@@ -2028,13 +2101,19 @@ try {
         // 3) 사거리 25km 초과 → 거부
         place1([0, 3000, -6000], 26000); inj1();
         if (fireHpm(w1) || hpmCount() !== 0) throw new Error('HPM must be refused beyond 25 km');
-        // 4) 정상 발사: 1회 조작 = 1발 (fire() 디스패치 · 스텔스 무장창 지연 0.1초 포함), 일반 ARH 재고 미소모
+        // 3-b) 표적이 시커 시야(속도 방향 65°) 밖(뒤쪽) → 거부 · 탄 소모 없음
+        place1([0, 3000, -6000], -10000); inj1();
+        texts.length = 0;
+        if (fireHpm(w1) || hpmCount() !== 0 || P1.hpmSp.ammo !== 2) throw new Error('HPM must be refused when the target is outside the seeker view');
+        if (!texts.some((s) => s.indexOf('시커 시야') >= 0)) throw new Error('seeker-view refusal must tell the player why: ' + texts.join(' | '));
+        // 4) 정상 발사: 1회 조작 = 1발 (fire() 디스패치 · 스텔스 무장창 지연 0.1초 포함), 일반 ARH 재고 미소모 · 발사 즉시 능동 시커(pit)
         place1([0, 3000, -6000], 12000); inj1();
         fire(w1);
         for (let i = 0; i < 14; i++) { inj1(); stepWorld(w1, inp, 1 / 60); }
         if (hpmCount() !== 1 || P1.hpmSp.ammo !== 1 || P1.st.aim120 !== aim120Before) throw new Error('one press must launch exactly one HPM and keep the AIM-120 stock: ' + hpmCount() + ' / ' + P1.hpmSp.ammo);
         const m1 = w1.missiles.find((m) => m.type === 'hpm');
-        if (m1.owner !== P1 || m1.w !== WPN.hpm || !isHpmAirTarget(m1.orig, w1) || !(m1.orig.id in P1.radar.tracks || m1.orig === t1)) throw new Error('HPM missile must be an ARH WPN.hpm round aimed at a radar-tracked enemy aircraft');
+        if (m1.owner !== P1 || m1.w !== WPN.hpm || !isHpmAirTarget(m1.orig, w1) || !(m1.orig.id in P1.radar.tracks || m1.orig === t1)) throw new Error('HPM missile must be an ARH WPN.hpm round aimed at a radar-tracked enemy aircraft: ' + (m1.owner === P1) + ' / ' + (m1.w === WPN.hpm) + ' / ' + isHpmAirTarget(m1.orig, w1) + ' / alive ' + (m1.orig && m1.orig.alive) + ' / kind ' + (m1.orig && m1.orig.kind) + ' / side ' + (m1.orig && m1.orig.side) + ' / t1 ' + (m1.orig === t1));
+        if (m1.pit !== true || m1.fnf !== true || m1.tgt !== t1 || m1.orig !== t1) throw new Error('HPM must launch with the active seeker on (pit) and the target locked into the seeker');
         place1([0, 3000, -6000], 12000); inj1();
         fire(w1);
         for (let i = 0; i < 14; i++) { inj1(); stepWorld(w1, inp, 1 / 60); }
@@ -2057,258 +2136,470 @@ try {
       const P5 = w5.player;
       const tx5 = getCamoTransmitterStatus(w5, P5);
       if (!tx5.ok || tx5.kind !== 'AWACS') throw new Error('mission 5 must offer the virtual AWACS transmitter');
-      // 7) 도감 · 모델 · 서버 문구
-      if (!AC_FLAVOR.xfa33a || AC_FLAVOR.xfa33a.length !== 5 || AC_FLAVOR.xfa33a.join('').indexOf('마이크로파탄') < 0 || /발진 패널|평판|조사/.test(AC_FLAVOR.xfa33a.join(''))) throw new Error('AC_FLAVOR.xfa33a must describe the microwave missile (no emitter panel / beam text)');
+      // 7) 도감 · 모델
+      const acf = AC_FLAVOR.xfa33a.join('');
+      if (!AC_FLAVOR.xfa33a || AC_FLAVOR.xfa33a.length !== 5 || acf.indexOf('마이크로파탄') < 0 || acf.indexOf('12초') < 0 || acf.indexOf('800') >= 0 || /발진 패널|평판|조사/.test(acf) || acf.length < 330 || acf.length > 420 || !AC_FLAVOR.xfa33a[0].endsWith('.')) throw new Error('AC_FLAVOR.xfa33a must describe the attaching microwave missile in 5 short paragraphs (~330-420 chars): ' + acf.length);
       for (const kf of ['HPM', 'hpm', HPM_SPEC.name]) {
         const fl = WPN_FLAVOR[kf];
-        if (!fl || fl.lines.length !== 5 || fl.title !== 'HPM' || /조사|빔/.test(fl.lines.join('')) || fl.lines.join('').length > 520) throw new Error('WPN_FLAVOR.' + kf + ' must be a short 5-line missile description');
+        const ft = fl ? fl.lines.join('') : '';
+        if (!fl || fl.lines.length !== 5 || fl.title !== 'HPM' || /조사|빔/.test(ft) || ft.indexOf('800') >= 0 || ft.length < 340 || ft.length > 480) throw new Error('WPN_FLAVOR.' + kf + ' must be a 5-line missile description of ~350-450 chars: ' + ft.length);
+        for (const word of ['발사 후 망각', '달라붙', '12초', '기총', '급기동', '송신기', '채프']) if (ft.indexOf(word) < 0) throw new Error('WPN_FLAVOR.' + kf + ' must mention: ' + word);
       }
       if (MODELS.xfa33a === MODELS.xfa33b) throw new Error('xfa33a model must stay a separate object');
       drawWorld(rctx, w5); drawHud(rctx, w5);
     });
 
-    tryRun('XFA-33A HPM missile flight (ARH sustained M2 / proximity fuze burst within 300 m / no normal missile damage / other missiles unchanged)', () => {
-      const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false };
-      const runTrial = (type) => {
-        const w = hpmWorld(5);
-        const P = w.player;
-        setSeed(2024);
-        const dir0 = P.f.slice();
-        const t = mkEscort('15x', V.madd(P.pos, dir0, 14000), 1, V.mul(dir0, -1));
-        t.alive = true; t.hpMax = t.hpMax || t.hp;
-        w.escorts.push(t);
-        const tv = V.mul(dir0, -250);
-        let tp = t.pos.slice();
-        const inject = () => { P.radar.sttSet = [t.id]; P.radar.mode = 'STT'; P.radar.tgt = t.id; t.pos = tp.slice(); t.vel = tv.slice(); P.radar.tracks[t.id] = { e: t, age: 0, tws: true, pos: t.pos.slice(), vel: t.vel.slice() }; };
-        const hurtCalls = [];
-        const _h = hurt;
-        hurt = (W_, a_, amt_, src_, cred_, p_, v_) => { if (a_ === t) hurtCalls.push(String(src_)); return _h(W_, a_, amt_, src_, cred_, p_, v_); };
-        let m = null, minD = 1e9, vmax = 0;
-        try {
-          inject();
-          m = launch(w, P, type, t);
-          for (let i = 0; i < 60 * 40 && m.alive; i++) {
-            tp = V.madd(tp, tv, 1 / 60);
-            inject();
-            stepWorld(w, inp, 1 / 60);
-            minD = Math.min(minD, V.dist(m.pos, t.pos));
-            vmax = Math.max(vmax, V.len(m.vel));
-          }
-        } finally { hurt = _h; }
-        return { w, P, t, m, minD, vmax, hurtCalls };
-      };
-      const h = runTrial('hpm');
-      if (h.m.alive || !h.m.hpmResult || h.m.hpmResult.n !== 1) throw new Error('HPM missile must burst and kill itself near the target: alive ' + h.m.alive + ' / ' + JSON.stringify(h.m.hpmResult && h.m.hpmResult.n));
-      if (!(h.minD <= HPM_SPEC.fuzeR) || !(h.m.hpmResult.victims[0].d <= HPM_SPEC.fuzeR)) throw new Error('proximity fuze must fire within 300 m: min ' + h.minD.toFixed(0) + ' / burst ' + h.m.hpmResult.victims[0].d.toFixed(0));
-      if (!h.t.alive || h.hurtCalls.length !== 0) throw new Error('burst must replace normal missile damage (no hurt() on the target): ' + h.hurtCalls.join(','));
-      if (!(h.t.hp < h.t.hpMax) || h.t.hp < h.t.hpMax * 0.85 || !(h.t.hpmFlameoutT > 0)) throw new Error('burst must burn the target a little and start the flameout: hp ' + h.t.hp + ' / ' + h.t.hpMax);
-      if (!(h.vmax > 540 && h.vmax < 780) || !(h.m.pathM < 25000)) throw new Error('HPM must cruise near Mach 2 within the 25 km path limit: ' + h.vmax.toFixed(0) + ' / ' + h.m.pathM.toFixed(0));
-      if (h.w.fx.filter((f) => f.type === 'sigSnap' && f.col).length < 2) throw new Error('burst must push the purple / white ring fx');
-      drawWorld(rctx, h.w); drawHud(rctx, h.w);
-      const c = runTrial('aim120');
-      if (c.m.hpmResult !== undefined || (c.hurtCalls.length >= 1 && !(c.t.hp < c.t.hpMax * 0.9 || !c.t.alive))) throw new Error('AIM-120 must keep its normal hit damage and never burst (fuze logic is HPM-only): ' + c.hurtCalls.length + ' / ' + c.t.hp);
+    tryRun('XFA-33A HPM fire-and-forget (shooter drops the lock / radar OFF / turns 120 deg away right after launch, the missile still reaches and attaches to the target)', () => {
+      const r = hpmTrial({ breakShooter: true, dist: 23000 });
+      if (r.pitAtLaunch !== true) throw new Error('HPM seeker must be active from the launch frame (m.pit)');
+      if (r.attachFrame < 0 || !r.m.hpmAttached && r.goneFrame < 0) throw new Error('HPM must attach to the target even though the shooter broke the track: attach frame ' + r.attachFrame + ' / texts ' + r.texts.join(' | '));
+      if (r.lostEver || r.flagEver) throw new Error('HPM must never go lost / cut-off / re-acquiring because the shooter lost the radar track: lost ' + r.lostEver + ' flags ' + r.flagEver);
+      if (r.sensorAtAttach !== 'OFF' || r.tracksAtAttach !== 0) throw new Error('the shooter radar must really be OFF with no tracks at the attach moment: ' + r.sensorAtAttach + ' / ' + r.tracksAtAttach);
+      if (!(r.offHeadingDeg > 100)) throw new Error('the shooter nose must be turned away (>100 deg) at the attach moment: ' + r.offHeadingDeg.toFixed(0));
+      if (r.maxAttachT < 11.9) throw new Error('the missile must have stayed attached for the full 12 s: ' + r.maxAttachT);
+      if (!(r.attachDist <= 150 + 15)) throw new Error('attach must happen within ~150 m: ' + r.attachDist.toFixed(0));
+      // 대조: 같은 상황에서 발사기가 기체를 돌리지 않은 일반 비행도 동일하게 부착 (회귀 기준)
+      const c = hpmTrial({ breakShooter: false, dist: 23000 });
+      if (c.attachFrame < 0) throw new Error('control flight must attach as well');
+      if (Math.abs(c.attachFrame - r.attachFrame) > 90) throw new Error('breaking the track must not change the intercept timing much: ' + c.attachFrame + ' vs ' + r.attachFrame);
     });
 
-    tryRun('XFA-33A HPM burst (800 m sphere: flameout 10 s + burn 12%->4% + engine thermal damage / outside, friendly, wingman, missile, ground untouched / no victim warning)', () => {
-      const w = hpmWorld(5);
-      const P = w.player;
+    tryRun('XFA-33A HPM attach (within 150 m, no explosion / no normal missile damage / ~55 m formation offset glued to the target / 12 s then disappears with the ring fx / call-out + HUD text + ATT row)', () => {
+      const r = hpmTrial({ breakShooter: false, seed: 2025 });
       const S = HPM_SPEC;
-      const C0 = [P.pos[0], 7000, P.pos[2] + 30000];
-      const at = (dx, dy, dz) => [C0[0] + dx, C0[1] + dy, C0[2] + dz];
-      const mkE = (code, off, extra) => { const e = mkEscort(code, at(off, 0, 0), 1, [0, 0, 1]); e.alive = true; e.hpMax = e.hpMax || e.hp; if (extra) Object.assign(e, extra); w.escorts.push(e); return e; };
-      const A = mkE('15x', 200), B = mkE('15x', 790), Cc = mkE('15x', 850), Fr = mkE('15x', 100, { friendly: true });
-      const Bm = mkBomber(at(0, 0, 500), [0, 0, 1], {}, w); Bm.alive = true; w.bombers.push(Bm);
-      const Wg = { id: 880201, kind: 'wingman', side: 0, alive: true, pos: at(60, 0, 0), vel: [0, 0, 200], hp: 100, hpMax: 100 };
-      const Gd = { id: 880202, kind: 'tank', side: 1, alive: true, pos: at(0, -30, 100), vel: [0, 0, 0], hp: 100, hpMax: 100 };
-      const Ms = { id: 880203, kind: 'missile', alive: true, pos: at(30, 0, 0), vel: [0, 0, 300], hp: 50, hpMax: 50 };
-      w.wingmen.push(Wg); w.ground.push(Gd); w.missiles.push(Ms);
-      const texts = [], hurtCalls = [];
-      const _call = call, _msg = msg, _h = hurt;
-      call = (W_, s_) => { texts.push(String(s_)); };
-      msg = (W_, s_) => { texts.push(String(s_)); };
-      hurt = (W_, a_, amt_) => { hurtCalls.push(a_.id); };
-      let res = null;
-      const m = { id: 880204, owner: P, side: 0, pos: C0.slice(), alive: true, type: 'hpm', w: WPN.hpm };
-      const hpBefore = P.hp;
-      try { res = hpmBurst(w, m, m.pos); } finally { call = _call; msg = _msg; hurt = _h; }
-      if (m.alive || res.n !== 3 || res.victims.length !== 3) throw new Error('burst must hit exactly A / B / bomber: ' + res.n);
-      const burnAt = (d) => S.burnMaxFrac + (S.burnMinFrac - S.burnMaxFrac) * (d / S.burstR);
-      for (const [u, d] of [[A, 200], [B, 790], [Bm, 500]]) {
-        const exp = burnAt(d);
-        for (const k of ['engL', 'engR', 'fuselage', 'wingL', 'wingR', 'radome']) {
-          if (k === 'radome' && u.subsys[k].dead && u.subsys[k].ratio >= 0.999) continue;   // 일부 폭격기 기체는 레이돔이 없는 사양(처음부터 dead)으로 무작위 생성된다
-          if (Math.abs(u.subsys[k].ratio - exp) > 0.003) throw new Error('part ' + k + ' burn at ' + d + ' m must be ~' + exp.toFixed(3) + ': ' + u.subsys[k].ratio.toFixed(4));
-        }
-        if (u.subsys.cockpit.ratio !== 0 || u.subsys.computer.ratio !== 0) throw new Error('burst must not damage the cockpit / computer directly');
-        if (Math.abs(u.hp / u.hpMax - (1 - exp)) > 0.012 || !u.alive) throw new Error('hp after burst must follow the fuselage burn: ' + (u.hp / u.hpMax).toFixed(3));
-        if (u.hpmFlameoutT !== S.flameoutT || !(u.hpmSpoolT === 0)) throw new Error('flameout timer must be 10 s inside the sphere (binary, no distance scaling)');
-        if (!u.cred || u.cred.by !== 'player' || u.cred.type !== 'hpm') throw new Error('burst victims must credit the player (hpm)');
-      }
-      for (const u of [A, B]) {
-        const td = u.engThermalDmg;
-        if (!td || !td.L || !td.R || td.L.thrustMul !== 0.85 || td.R.thrustMul !== 0.85 || !td.L.abLocked || !td.R.abLocked) throw new Error('hit engines must get the engine thermal damage (thrust x0.85, AB locked)');
-      }
-      if (Cc.hpmFlameoutT || Cc.engThermalDmg || Cc.hp !== Cc.hpMax || (Cc.subsys && Cc.subsys.fuselage.ratio !== 0)) throw new Error('target outside 800 m must stay untouched');
-      for (const u of [Fr, Wg, Gd, Ms]) if (u.hpmFlameoutT || u.engThermalDmg || u.hp !== u.hpMax) throw new Error('friendly / wingman / ground / missile must stay untouched: ' + u.kind);
-      if (Fr.subsys && Fr.subsys.fuselage.ratio !== 0) throw new Error('friendly escort must not be burned');
-      if (!Ms.alive || P.hp !== hpBefore || (P.engFuelCut && (P.engFuelCut.L || P.engFuelCut.R)) || P.hpmFlameoutT) throw new Error('the shooter and missiles must be unaffected');
-      if (hurtCalls.length !== 0) throw new Error('local AI targets take per-part burn damage (no hurt() route)');
-      if (texts.some((s) => /HIT BY|경고|WARNING|MISSILE/.test(s))) throw new Error('HPM must not raise a victim warning: ' + texts.join(' | '));
-      if (!texts.some((s) => s.indexOf('HPM BURST') >= 0)) throw new Error('the shooter must get the burst call-out');
-      for (const u of [A, B, Cc, Fr, Bm]) u.alive = false;
-      w.wingmen.splice(w.wingmen.indexOf(Wg), 1); w.ground.splice(w.ground.indexOf(Gd), 1); w.missiles.splice(w.missiles.indexOf(Ms), 1);
-      drawWorld(rctx, w); drawHud(rctx, w);
-    });
-
-    tryRun('XFA-33A HPM burn statistics (never one-shot / ignition 35-25-20% at the center and distance falloff / typical total 15-25%)', () => {
-      const w = hpmWorld(5);
-      const P = w.player;
-      const S = HPM_SPEC;
-      const C0 = [P.pos[0], 7000, P.pos[2] + 30000];
-      const mkT = (kind, code, dx) => {
-        let t;
-        if (kind === 'bomber') { t = mkBomber([C0[0] + dx, C0[1], C0[2]], [0, 0, 1], {}, w); w.bombers.push(t); }
-        else { t = mkEscort(code, [C0[0] + dx, C0[1], C0[2]], 1, [0, 0, 1]); w.escorts.push(t); }
-        t.alive = true; t.cred = null; t.hpMax = t.hpMax || t.hp;
-        return t;
-      };
-      const burstAt = () => { const m = { owner: P, side: 0, pos: C0.slice(), alive: true, type: 'hpm', w: WPN.hpm }; return hpmBurst(w, m, m.pos); };
-      const fireKeys = (t) => Object.keys(t.subsys.fires || {}).filter((k) => t.subsys.fires[k] && t.subsys.fires[k].active);
-      const _call = call, _msg = msg;
-      call = () => {}; msg = () => {};
+      if (r.attachFrame < 0) throw new Error('HPM must attach: texts ' + r.texts.join(' | '));
+      if (r.hurtCalls.length !== 0) throw new Error('attach must replace normal missile damage (no hurt() on the target): ' + r.hurtCalls.join(','));
+      if (r.booms !== 0) throw new Error('attach must not explode (no boom fx): ' + r.booms);
+      if (!(r.attachDist <= S.attachR + 15)) throw new Error('attach distance wrong: ' + r.attachDist.toFixed(0));
+      if (!r.texts.some((s) => s.indexOf('HPM ATTACHED') >= 0)) throw new Error('the shooter must get the HPM ATTACHED call-out: ' + r.texts.join(' | '));
+      if (r.texts.some((s) => s.indexOf('HPM BURST') >= 0)) throw new Error('the burst call-out must be gone');
+      const offSorted = r.offs.slice().sort((x, y) => x - y);
+      if (!(r.offs.length > 60) || offSorted[Math.floor(offSorted.length / 2)] > 12 || offSorted[offSorted.length - 1] > 110) throw new Error('attached missile must stay glued to the formation position (median < 12 m, never > 110 m even in hard rolls): ' + offSorted[Math.floor(offSorted.length / 2)].toFixed(1) + ' / ' + offSorted[offSorted.length - 1].toFixed(1));
+      if (!r.vEq) throw new Error('attached missile velocity must equal the target velocity');
+      if (r.goneFrame < 0 || r.m.alive || r.w.missiles.indexOf(r.m) >= 0) throw new Error('missile must disappear after the attach time');
+      if (!(r.maxAttachT >= 11.95 && r.maxAttachT <= 12.05)) throw new Error('attach must last 12 s: ' + r.maxAttachT.toFixed(3));
+      if (r.w.fx.filter((f) => f.type === 'sigSnap' && f.col).length < 2) throw new Error('attach / detach must push the purple / white ring fx');
+      if (!r.t.alive || !(r.finalHp < r.hpAtAttach) || r.finalHp < r.t.hpMax * 0.4) throw new Error('burn must hurt but never one-shot: ' + r.finalHp + ' / ' + r.t.hpMax);
+      // 편대 오프셋 크기: 오른쪽 35 · 위 12 · 뒤 45 → 약 58m (기준축은 표적 f/r/u)
+      const tt = hpmWorld(5);
+      const tg = hpmTarget(tt, 'escort', 6, [tt.player.pos[0], 7000, tt.player.pos[2] + 20000]);
+      tg.vel = [0, 0, 220];
+      const fm = hpmFake(tt, tt.player, tg);
+      const _call = call, _msg = msg; call = () => {}; msg = () => {};
       try {
-        // 발화 확률: 중심(d=0) 엔진 35% · 동체 25% · 주익 20% / d=400m는 x(1 - 0.7 x 0.5) = x0.65
-        setSeed(8128);
-        const N = 400;
-        {
-          const cnt = { eng: 0, fus: 0, wing: 0 };
-          let minHp = 1, any = 0;
-          for (let i = 0; i < N; i++) {
-            const t = mkT('escort', '15x', 0);
-            burstAt();
-            const fk = fireKeys(t);
-            cnt.eng += (fk.indexOf('engL') >= 0 ? 1 : 0) + (fk.indexOf('engR') >= 0 ? 1 : 0);
-            cnt.fus += fk.indexOf('fuselage') >= 0 ? 1 : 0;
-            cnt.wing += (fk.indexOf('wingL') >= 0 ? 1 : 0) + (fk.indexOf('wingR') >= 0 ? 1 : 0);
-            if (fk.length) any++;
-            if (!t.alive) throw new Error('a single burst must never kill a fresh aircraft');
-            minHp = Math.min(minHp, t.hp / t.hpMax);
-            t.alive = false;
-          }
-          const re = cnt.eng / (2 * N), rf = cnt.fus / N, rw = cnt.wing / (2 * N);
-          if (Math.abs(re - S.ignite.engine) > 0.06 || Math.abs(rf - S.ignite.fuselage) > 0.06 || Math.abs(rw - S.ignite.wing) > 0.06) throw new Error('center ignition rates must be ~35/25/20%: ' + re.toFixed(3) + ' / ' + rf.toFixed(3) + ' / ' + rw.toFixed(3));
-          if (any / N < 0.5 || any / N > 0.85) throw new Error('a burst should usually start at least one fire: ' + (any / N).toFixed(2));
-          if (minHp < 0.85) throw new Error('center burn must leave >= 85% hp immediately: ' + minHp.toFixed(3));
-        }
-        // 거리 감쇠: 폭발점을 대상에서 d만큼 떨어뜨려 발화율 x(1 - 0.7 d/800) 확인
-        const dBurst = (d, N2) => {
-          const cnt = { eng: 0, fus: 0, wing: 0 };
-          for (let i = 0; i < N2; i++) {
-            const t = mkT('escort', '15x', 0);
-            const m = { owner: P, side: 0, pos: [C0[0] + d, C0[1], C0[2]], alive: true, type: 'hpm', w: WPN.hpm };
-            hpmBurst(w, m, m.pos);
-            const fk = fireKeys(t);
-            cnt.eng += (fk.indexOf('engL') >= 0 ? 1 : 0) + (fk.indexOf('engR') >= 0 ? 1 : 0);
-            cnt.fus += fk.indexOf('fuselage') >= 0 ? 1 : 0;
-            cnt.wing += (fk.indexOf('wingL') >= 0 ? 1 : 0) + (fk.indexOf('wingR') >= 0 ? 1 : 0);
-            t.alive = false;
-          }
-          return { re: cnt.eng / (2 * N2), rf: cnt.fus / N2, rw: cnt.wing / (2 * N2) };
-        };
-        const r400 = dBurst(400, 400), r780 = dBurst(780, 400);
-        if (Math.abs(r400.re - 0.35 * 0.65) > 0.06 || Math.abs(r400.rf - 0.25 * 0.65) > 0.06 || Math.abs(r400.rw - 0.20 * 0.65) > 0.06) throw new Error('ignition at 400 m must be x0.65: ' + JSON.stringify(r400));
-        if (!(r780.re < r400.re) || !(r780.re > 0.35 * 0.30 - 0.06) || r780.re > 0.35 * 0.33 + 0.06) throw new Error('ignition at the sphere edge must fall toward x0.3: ' + JSON.stringify(r780));
-        // 전형적 총 피해: 폭발 직후 + 불길을 10초 방치했을 때(자연 소화 제외) 평균 손실 — 300m 기준 호위기·폭격기 모두 15~25% 안팎
-        setSeed(4401);
-        for (const kind of ['escort', 'bomber']) {
-          let imm = 0, tot = 0, n = 0, killed = 0;
-          for (let i = 0; i < 120; i++) {
-            const t = mkT(kind, kind === 'escort' ? ['35', '22s', 'j20', '57s', 'f47', '75'][i % 6] : null, 0);
-            const m = { owner: P, side: 0, pos: [C0[0] + 300, C0[1], C0[2]], alive: true, type: 'hpm', w: WPN.hpm };
-            hpmBurst(w, m, m.pos);
-            if (!t.alive) throw new Error('one burst must not kill a fresh ' + kind);
-            imm += 1 - t.hp / t.hpMax;
-            for (let f = 0; f < 600 && t.alive; f++) stepAircraftFires(w, t, 1 / 60, false);
-            if (!t.alive) killed++;
-            tot += t.alive ? 1 - t.hp / t.hpMax : 1;
-            n++;
-            t.alive = false;
-          }
-          imm /= n; tot /= n;
-          if (!(imm > 0.085 && imm < 0.095)) throw new Error(kind + ' immediate loss at 300 m must be ~9%: ' + imm.toFixed(3));
-          if (!(tot > 0.14 && tot < 0.27)) throw new Error(kind + ' typical loss with 10 s of fire must be ~15-25%: ' + tot.toFixed(3) + ' (killed ' + killed + ')');
-        }
+        hpmAttach(tt, fm, tg);
+        for (let i = 0; i < 90; i++) { tg.pos = V.madd(tg.pos, tg.vel, 1 / 60); hpmStepAttached(tt, fm, 1 / 60); }
+        const off = V.sub(fm.pos, tg.pos);
+        const b = hpmFormationBasis(tg);
+        const loc = [V.dot(off, b.r), V.dot(off, b.u), V.dot(off, b.f)];
+        if (Math.abs(loc[0] - 35) > 1.5 || Math.abs(loc[1] - 12) > 1.5 || Math.abs(loc[2] + 45) > 1.5) throw new Error('formation offset must be right 35 / up 12 / back 45: ' + loc.map((x) => x.toFixed(1)).join(','));
+        const L = V.len(off);
+        if (!(L > 52 && L < 64)) throw new Error('formation offset must be about 55-60 m: ' + L.toFixed(1));
+        // 부드러운 수렴: 부착 직후(150 m)에서 0.2초 시간상수로 접근
+        const fm2 = hpmFake(tt, tt.player, tg);
+        hpmAttach(tt, fm2, tg);
+        const d0 = V.dist(fm2.pos, hpmFormationPos(tg));
+        for (let i = 0; i < 12; i++) { tg.pos = V.madd(tg.pos, tg.vel, 1 / 60); hpmStepAttached(tt, fm2, 1 / 60); }
+        const d1 = V.dist(fm2.pos, hpmFormationPos(tg));
+        if (!(d0 > 80 && d1 < d0 * 0.45 && d1 > d0 * 0.2)) throw new Error('formation convergence must follow ~0.2 s time constant: ' + d0.toFixed(0) + ' -> ' + d1.toFixed(0));
+        fm.alive = false; fm2.alive = false; tg.alive = false;
       } finally { call = _call; msg = _msg; }
+      // HUD: HPM 선택 중 · 부착 중 문구 + 무장 목록 ATT 상태
+      const hw = hpmWorld(5);
+      const HP = hw.player;
+      const ht = hpmTarget(hw, 'escort', 6, [HP.pos[0], 7000, HP.pos[2] + 20000]);
+      const hm = hpmFake(hw, HP, ht);
+      const caps = [];
+      const _txt = txt, _txtFit = txtFit;
+      txt = (c_, s_) => { caps.push(String(s_)); };
+      txtFit = (c_, s_) => { caps.push(String(s_)); };
+      const _c2 = call, _m2 = msg; call = () => {}; msg = () => {};
+      try {
+        selectWeapon(hw, 0);
+        drawHud(rctx, hw);
+        if (caps.some((s) => s.indexOf('HPM 부착') >= 0 || s.indexOf('[ATT]') >= 0)) throw new Error('no attached-HPM HUD text before any attach');
+        if (caps.some((s) => s.indexOf('반경 800') >= 0)) throw new Error('old sphere text must be gone from the HPM sight');
+        hpmAttach(hw, hm, ht);
+        hw.missiles.push(hm);
+        for (let i = 0; i < 90; i++) hpmStepAttached(hw, hm, 1 / 60);
+        caps.length = 0;
+        drawHud(rctx, hw);
+        if (!caps.some((s) => s.indexOf('HPM 부착 10.') >= 0 || s.indexOf('HPM 부착 11.') >= 0)) throw new Error('HUD must show the remaining attach time: ' + caps.filter((s) => s.indexOf('HPM') >= 0).join(' | '));
+        if (!caps.some((s) => s.indexOf('HPM 마이크로파탄 [ATT]') >= 0)) throw new Error('weapon list must show the ATT state: ' + caps.filter((s) => s.indexOf('HPM') >= 0).join(' | '));
+        selectWeapon(hw, 1);
+        caps.length = 0;
+        drawHud(rctx, hw);
+        if (!caps.some((s) => s.indexOf('HPM 부착') >= 0)) throw new Error('the attach HUD text must show regardless of the selected weapon');
+        hm.alive = false; ht.alive = false;
+        caps.length = 0;
+        drawHud(rctx, hw);
+        if (caps.some((s) => s.indexOf('HPM 부착') >= 0 || s.indexOf('[ATT]') >= 0)) throw new Error('attach HUD text must disappear with the missile');
+      } finally { txt = _txt; txtFit = _txtFit; call = _c2; msg = _m2; }
+      drawWorld(rctx, r.w);
     });
 
-    tryRun('XFA-33A HPM flameout (AI escort speed decay + AB lock + spool recovery / bomber / player engine cut + auto restart / remote HPM only non-damage effects)', () => {
+    tryRun('XFA-33A HPM flameout held during the attach (AI escort speed decay + AB lock + recovery after detach / bomber / player engine cut + auto restart / remote HPM no warning no direct damage)', () => {
       const dt = 1 / 60;
-      const mkA = () => { const a = mkEscort('16', [0, 5000, 0], 1, [0, 0, 1]); a.vel = [0, 0, 250]; return a; };
+      const S = HPM_SPEC;
+      const mkA = () => { const a = mkEscort('16', [0, 5000, 0], 1, [0, 0, 1]); a.vel = [0, 0, 250]; a.alive = true; return a; };
       const a1 = mkA(), a2 = mkA();
       for (let i = 0; i < 600; i++) { flyAI(a1, [0, 0, 1], 250, 7, dt); flyAI(a2, [0, 0, 1], 250, 7, dt); }
       const v0 = V.len(a2.vel);
-      a2.hpmFlameoutT = 10; a2.hpmSpoolT = 0;
-      let v5 = 0, v10 = 0, v1_10 = 0, abCut = false, abSpool = false, heatCut = null, tRec = null, spoolSeen = false;
-      for (let i = 1; i <= 60 * 40; i++) {
-        flyAI(a1, [0, 0, 1], 250, 7, dt); flyAI(a2, [0, 0, 1], 250, 7, dt);
-        const tt = i * dt;
-        if (tt < 9.9 && a2.ab) abCut = true;
-        if (tt > 10.1 && tt < 13.3 && a2.ab) abSpool = true;
-        if (a2.hpmSpoolT > 0) spoolSeen = true;
-        if (i === 300) { v5 = V.len(a2.vel); heatCut = a2.heat; }
-        if (i === 600) { v10 = V.len(a2.vel); v1_10 = V.len(a1.vel); }
-        if (tRec == null && tt > 10.5 && V.len(a2.vel) >= 0.97 * V.len(a1.vel)) tRec = tt;
-      }
-      if (!(v5 < v0 - 5) || !(v10 < v5) || !(v10 < 0.75 * v1_10)) throw new Error('flameout must bleed speed toward glide speed: ' + v0.toFixed(0) + ' / ' + v5.toFixed(0) + ' / ' + v10.toFixed(0) + ' vs ' + v1_10.toFixed(0));
+      const fw = hpmWorld(5);
+      a2.hpMax = a2.hpMax || a2.hp;
+      const fm = hpmFake(fw, fw.player, a2, { pos: V.madd(a2.pos, [60, 0, 0], 1) });
+      const _call = call, _msg = msg; call = () => {}; msg = () => {};
+      const trace = []; let vEndG = 0;
+      let v5 = 0, v11 = 0, v1_11 = 0, abCut = false, abSpool = false, heatCut = null, tRec = null, spoolSeen = false, heldMin = 99, gone = -1, spoolDuringAttach = false;
+      try {
+        hpmAttach(fw, fm, a2);
+        if (!(a2.hpmFlameoutT >= S.flameoutHoldT - 1e-6) || !a2.engThermalDmg || !a2.engThermalDmg.L || a2.engThermalDmg.L.thrustMul !== 0.85 || !a2.engThermalDmg.L.abLocked) throw new Error('attach must start the flameout and the engine thermal damage');
+        const td0 = a2.engThermalDmg.L;
+        for (let i = 1; i <= 60 * 45; i++) {
+          flyAI(a1, [0, 0, 1], 250, 7, dt); flyAI(a2, [0, 0, 1], 250, 7, dt);
+          if (fm.alive) { hpmStepAttached(fw, fm, dt); if (fm.alive) heldMin = Math.min(heldMin, a2.hpmFlameoutT); else gone = i; if (a2.hpmSpoolT > 0) spoolDuringAttach = true; }
+          const tt = i * dt;
+          if (tt < 11.9 && a2.ab) abCut = true;
+          if (tt > 12.2 && tt < 15.5 && a2.ab) abSpool = true;
+          if (a2.hpmSpoolT > 0) spoolSeen = true;
+          if (i === 300) { v5 = V.len(a2.vel); heatCut = a2.heat; }
+          if (i === 700) { v11 = V.len(a2.vel); v1_11 = V.len(a1.vel); }
+          if (tt > 12) trace.push([tt, V.len(a2.vel)]);
+        }
+        const vEnd = V.len(a2.vel);
+        for (const pr of trace) if (pr[1] >= 0.97 * vEnd) { tRec = pr[0]; break; }
+        vEndG = vEnd;
+        if (a2.engThermalDmg.L !== td0) throw new Error('engine thermal damage must be applied only once at the attach start');
+      } finally { call = _call; msg = _msg; }
+      if (heldMin < S.flameoutHoldT - 0.1 || spoolDuringAttach) throw new Error('the flameout must stay refreshed (>= ~3 s) for the whole attach: ' + heldMin.toFixed(2));
+      if (!(v5 < v0 - 5) || !(v11 < v5) || !(v11 < 0.75 * v1_11)) throw new Error('flameout must bleed speed toward glide speed: ' + v0.toFixed(0) + ' / ' + v5.toFixed(0) + ' / ' + v11.toFixed(0) + ' vs ' + v1_11.toFixed(0));
       if (abCut || abSpool || heatCut !== 0.35) throw new Error('no afterburner during flameout and spool-up, low heat while out: ' + abCut + ' / ' + abSpool + ' / ' + heatCut);
-      if (a2.hpmFlameoutT !== 0 || a2.hpmSpoolT !== 0 || !spoolSeen) throw new Error('flameout must end after 10 s with a 3.5 s spool-up');
-      if (tRec == null || tRec > 38) throw new Error('AI must recover to cruise speed after the spool-up: ' + tRec);
-      if (Math.abs(V.len(a2.vel) - V.len(a1.vel)) > 6) throw new Error('recovered AI speed must match the control');
-      // 폭격기: 정속 비행이므로 속도 배율이 최저 0.5까지 줄었다가 스풀업 중 복귀
+      if (gone < 700 || gone > 725) throw new Error('missile must disappear at the 12 s mark: ' + gone);
+      if (a2.hpmFlameoutT !== 0 || a2.hpmSpoolT !== 0 || !spoolSeen) throw new Error('flameout must run down after the detach and end with the 3.5 s spool-up');
+      if (tRec == null || tRec > 45) throw new Error('AI must recover its speed after the detach + spool-up: ' + tRec);
+      // 해제 뒤 속도는 글라이드(150 m/s)보다 크게 회복하지만, 엔진 열손상(추력 x0.85)과 화상 부위 때문에 대조군보다는 낮게 정착한다
+      if (!(vEndG > v11 + 25) || !(vEndG > 0.72 * V.len(a1.vel)) || !(vEndG < V.len(a1.vel) - 5)) throw new Error('recovered AI speed must be above the glide speed and below the undamaged control: ' + vEndG.toFixed(0) + ' vs ' + V.len(a1.vel).toFixed(0));
+      // 폭격기: 정속 비행이므로 속도 배율이 최저 0.5까지 줄었다가 해제 뒤 스풀업 중 복귀
       const bw = hpmWorld(5);
       if (!bw.fwd) bw.fwd = [0, 0, 1];
       const b = mkBomber([bw.player.pos[0], 6000, bw.player.pos[2] + 60000], [0, 0, 1], {}, bw); b.alive = true; bw.bombers.push(b);
       const hs = (u) => Math.hypot(u.vel[0], u.vel[2]);
       for (let i = 0; i < 120; i++) aiBomber(bw, b, dt);
       const sp0 = hs(b);
-      b.hpmFlameoutT = 10;
-      let sp10 = 0;
-      for (let i = 1; i <= 60 * 10; i++) { aiBomber(bw, b, dt); if (i === 600) sp10 = hs(b); }
-      if (!(sp10 < 0.56 * sp0 && sp10 > 0.44 * sp0)) throw new Error('bomber must slow to ~50% during the flameout: ' + sp0.toFixed(0) + ' / ' + sp10.toFixed(0));
-      for (let i = 0; i < 60 * 4; i++) aiBomber(bw, b, dt);
-      if (Math.abs(hs(b) - sp0) > 0.02 * sp0 || b.hpmSpoolT !== 0) throw new Error('bomber must be back at full speed after the spool-up: ' + hs(b).toFixed(0));
+      const bm = hpmFake(bw, bw.player, b, { pos: V.madd(b.pos, [60, 0, 0], 1) });
+      const _c3 = call, _m3 = msg; call = () => {}; msg = () => {};
+      let sp12 = 0;
+      try {
+        hpmAttach(bw, bm, b);
+        for (let i = 1; i <= 60 * 12; i++) { aiBomber(bw, b, dt); if (bm.alive) hpmStepAttached(bw, bm, dt); if (i === 700) sp12 = hs(b); }
+      } finally { call = _c3; msg = _m3; }
+      if (!(sp12 < 0.56 * sp0 && sp12 > 0.44 * sp0)) throw new Error('bomber must slow to ~50% while the HPM is attached: ' + sp0.toFixed(0) + ' / ' + sp12.toFixed(0));
+      for (let i = 0; i < 60 * 9; i++) aiBomber(bw, b, dt);
+      if (Math.abs(hs(b) - sp0) > 0.02 * sp0 || b.hpmSpoolT !== 0) throw new Error('bomber must be back at full speed after the detach + spool-up: ' + hs(b).toFixed(0));
       b.alive = false;
-      // 플레이어(원격 HPM 복제 기폭): 직접 피해 없이 엔진 정지 → 10초 뒤 자동 재시동(스풀업 3.5초) · AB 해제 · 열손상
+      // 플레이어(적 HPM이 복제되어 부착): 직접 피해 없이 엔진 정지 → 12초 부착 동안 유지 → 해제 뒤 자동 재시동(스풀업 3.5초) · AB 해제 · 열손상 · 경고 없음
       const pw = hpmWorld(1);
       const PP = pw.player;
       PP.pos = [0, 3000, -6000];
       PP.abToggle = true; PP.thr = 1.0;
       const rOwner = { id: 880301, kind: 'escort', side: 1, alive: true, isRemotePlayer: true, pos: [0, 3000, 8000], vel: [0, 0, -250], hp: 100, hpMax: 100 };
-      const rm = { id: 880302, owner: rOwner, side: 1, _fromRemote: true, pos: V.madd(PP.pos, [0, 1, 0], 120), alive: true, type: 'hpm', w: WPN.hpm };
+      const rm = hpmFake(pw, rOwner, PP, { _fromRemote: true, pos: V.madd(PP.pos, [0, 1, 0], 120) });
+      pw.missiles.push(rm);
       const hpP = PP.hp;
       const _h = hurt; let hurtN = 0;
       hurt = () => { hurtN++; };
-      let rres = null;
-      try { rres = hpmBurst(pw, rm, rm.pos); } finally { hurt = _h; }
-      if (rres.n !== 1 || hurtN !== 0 || PP.hp !== hpP) throw new Error('remote HPM must not apply damage on the victim client (the shooter claims it)');
-      if (!PP.engFuelCut.L || !PP.engFuelCut.R || PP.hpmFlameoutT !== 10 || !PP.engThermalDmg.L || PP.engThermalDmg.L.thrustMul !== 0.85) throw new Error('player engines must be cut with thermal damage');
-      const inp2 = { pitch: 0, roll: 0, yaw: 0, thr: 1.0, brake: false, gun: false };
-      let cutAlways = true, abOff = true;
-      for (let i = 1; i <= 60 * 9; i++) {
-        PP.pos[1] = Math.max(PP.pos[1], 2500);
-        stepWorld(pw, inp2, dt);
-        if (!PP.engFuelCut.L || !PP.engFuelCut.R) cutAlways = false;
-        if (PP.abToggle) abOff = false;
-      }
-      if (!cutAlways || !abOff) throw new Error('player engines must stay cut and the afterburner must drop for the whole 10 s: ' + cutAlways + ' / ' + abOff);
-      for (let i = 1; i <= 60 * 1.2; i++) { PP.pos[1] = Math.max(PP.pos[1], 2500); stepWorld(pw, inp2, dt); }
-      if (PP.engFuelCut.L || PP.engFuelCut.R || !(PP.engSpoolT.L > 2.0 && PP.engSpoolT.L <= 3.5) || PP.hpmFlameoutT !== 0) throw new Error('player engines must restart after 10 s with a spool-up: ' + JSON.stringify(PP.engSpoolT) + ' / ' + PP.engFuelCut.L);
-      for (let i = 1; i <= 60 * 4; i++) { PP.pos[1] = Math.max(PP.pos[1], 2500); stepWorld(pw, inp2, dt); }
-      if (PP.engSpoolT.L !== 0 || PP.engSpoolT.R !== 0 || PP.hpmCutSlots.length !== 0) throw new Error('spool-up must finish');
+      const ptexts = [];
+      const _c4 = call, _m4 = msg;
+      call = (W_, s_) => { ptexts.push(String(s_)); };
+      msg = (W_, s_) => { ptexts.push(String(s_)); };
+      try {
+        hpmAttach(pw, rm, PP);
+        if (hurtN !== 0 || PP.hp !== hpP) throw new Error('remote HPM must not apply damage on the victim client (the shooter claims it)');
+        if (!PP.engFuelCut.L || !PP.engFuelCut.R || !(PP.hpmFlameoutT >= S.flameoutHoldT - 1e-6) || !PP.engThermalDmg.L || PP.engThermalDmg.L.thrustMul !== 0.85) throw new Error('player engines must be cut with thermal damage');
+        const inp2 = { pitch: 0, roll: 0, yaw: 0, thr: 1.0, brake: false, gun: false };
+        let cutAlways = true, abOff = true, tGone = -1;
+        for (let i = 1; i <= 60 * 12 + 30; i++) {
+          PP.pos[1] = Math.max(PP.pos[1], 2500);
+          stepWorld(pw, inp2, dt);
+          if (rm.alive) { if (!PP.engFuelCut.L || !PP.engFuelCut.R) cutAlways = false; if (PP.abToggle) abOff = false; }
+          else if (tGone < 0) tGone = i;
+        }
+        if (!cutAlways || !abOff) throw new Error('player engines must stay cut and the afterburner must drop for the whole attach: ' + cutAlways + ' / ' + abOff);
+        if (tGone < 700 || tGone > 730) throw new Error('remote missile must detach at 12 s: ' + tGone);
+        if (hurtN !== 0) throw new Error('the victim client must not call hurt() for the HPM: ' + hurtN);
+        if (ptexts.some((s) => /HPM|HIT BY|INCOMING|MISSILE|ATTACH/.test(s))) throw new Error('no HPM warning for the victim: ' + ptexts.join(' | '));
+        let restartSeen = false;
+        for (let i = 1; i <= 60 * 5; i++) { PP.pos[1] = Math.max(PP.pos[1], 2500); stepWorld(pw, inp2, dt); if (!PP.engFuelCut.L && !PP.engFuelCut.R && PP.engSpoolT.L > 0) restartSeen = true; }
+        if (!restartSeen) throw new Error('player engines must restart (with a spool-up) after the detach');
+        for (let i = 1; i <= 60 * 5; i++) { PP.pos[1] = Math.max(PP.pos[1], 2500); stepWorld(pw, inp2, dt); }
+        if (PP.engSpoolT.L !== 0 || PP.engSpoolT.R !== 0 || PP.hpmCutSlots.length !== 0 || PP.hpmFlameoutT !== 0) throw new Error('spool-up must finish');
+        // 매복 시험: 실제 적 호위기가 쏜 HPM이 발사 후 망각으로 플레이어에게 날아와 부착 (원격 미사일 경로: hpmArmFireAndForget → stepMissile → hpmTryAttach)
+        const ew = hpmWorld(1);
+        const EP = ew.player;
+        EP.pos = [0, 3000, -6000];
+        const en = mkEscort('15x', V.madd(EP.pos, [0, 0, 1], 7000), 1, [0, 0, -1]);
+        en.alive = true; en.vel = [0, 0, -200]; en.isRemotePlayer = true;   // 멀티 원격 슈터 취급 (테스트 휴전 규칙 우회)
+        ew.escorts.push(en);
+        const em = launch(ew, en, 'hpm', EP);
+        if (!em || !em.alive) throw new Error('enemy HPM launch must produce a live missile');
+        em._fromRemote = true;
+        hpmArmFireAndForget(em, EP);
+        let att2 = -1;
+        for (let i = 1; i <= 60 * 30 && em.alive; i++) {
+          EP.pos[1] = Math.max(EP.pos[1], 2500);
+          en.pos = V.madd(EP.pos, [0, 0, 1], 7000); en.vel = [0, 0, -200];
+          stepWorld(ew, inp2, dt);
+          if (em.hpmAttached && att2 < 0) att2 = i;
+          if (att2 >= 0 && i > att2 + 60) break;
+        }
+        if (att2 < 0 || em.hpmAttached.tgt !== EP || !EP.engFuelCut.L) throw new Error('an enemy HPM must attach to the player and cut the engines: ' + att2);
+        em.alive = false;
+      } finally { hurt = _h; call = _c4; msg = _m4; }
       drawWorld(rctx, pw); drawHud(rctx, pw);
     });
 
-    tryRun('XFA-33A HPM multiplayer targets (remote player / server escort: direct hit claim only, no local heat or flameout / same-team excluded)', () => {
+    tryRun('XFA-33A HPM burn over time (never one-shot / ~1.0 %/s per part scaled by real dt / cockpit + computer untouched / ignition rolls 6-4-3 % per second / 12 s total ~25-30 % of hp)', () => {
+      const w = hpmWorld(5);
+      const P = w.player;
+      const S = HPM_SPEC;
+      const C0 = [P.pos[0], 7000, P.pos[2] + 30000];
+      const _call = call, _msg = msg, _h = hurt;
+      let hurtN = 0;
+      call = () => {}; msg = () => {}; hurt = () => { hurtN++; };
+      try {
+        // 1) 부위별 화상률: 0.9초 뒤(첫 발화 판정 전) 엔진 · 동체 · 주익 ~0.75% (0.25초 틱 3회) · 조종석 · 컴퓨터 0 · 열손상 1회
+        for (const kind of ['escort', 'bomber']) {
+          for (const dtX of [1 / 60, 1 / 30]) {
+            const t = hpmTarget(w, kind, 6, C0);
+            t.vel = [0, 0, 0];
+            const m = hpmFake(w, P, t);
+            hpmAttach(w, m, t);
+            const nF = Math.round(0.9 / dtX);
+            for (let f = 0; f < nF; f++) hpmStepAttached(w, m, dtX);
+            for (const k of ['engL', 'engR', 'fuselage', 'wingL', 'wingR', 'radome']) {
+              if (k === 'radome' && t.subsys[k].dead && t.subsys[k].ratio >= 0.999) continue;   // 일부 폭격기 기체는 레이돔이 처음부터 dead인 사양으로 무작위 생성된다
+              const rr = t.subsys[k].ratio;
+              if (!(rr > 0.006 && rr < 0.0095)) throw new Error(kind + ' part ' + k + ' burn after 0.9 s must be ~0.75-0.8% at dt ' + dtX.toFixed(3) + ': ' + rr.toFixed(4));
+            }
+            if (t.subsys.cockpit.ratio !== 0 || t.subsys.computer.ratio !== 0) throw new Error('the attach must not damage the cockpit / computer directly');
+            if (!t.alive || t.hp < t.hpMax * 0.97) throw new Error('0.9 s of attach must not hurt much: ' + t.hp + ' / ' + t.hpMax);
+            if (!t.cred || t.cred.by !== 'player' || t.cred.type !== 'hpm') throw new Error('victims must credit the player (hpm)');
+            m.alive = false; t.alive = false;
+          }
+        }
+        if (hurtN !== 0) throw new Error('local AI targets take per-part burn damage (no hurt() route): ' + hurtN);
+        // 2) 발화 판정: 1초에 한 번 · 엔진 6% / 동체 4% / 주익 3% (이미 불타는 부위는 건너뜀)
+        setSeed(8128);
+        const N = 600;
+        const cnt = { eng: 0, fus: 0, wing: 0, other: 0 };
+        for (let i = 0; i < N; i++) {
+          const t = hpmTarget(w, 'escort', 6, C0);
+          t.vel = [0, 0, 0];
+          const m = hpmFake(w, P, t);
+          hpmAttach(w, m, t);
+          for (let f = 0; f < 63; f++) hpmStepAttached(w, m, 1 / 60);
+          const fi = t.subsys.fires || {};
+          const on = (k) => !!(fi[k] && fi[k].active);
+          cnt.eng += (on('engL') ? 1 : 0) + (on('engR') ? 1 : 0);
+          cnt.fus += on('fuselage') ? 1 : 0;
+          cnt.wing += (on('wingL') ? 1 : 0) + (on('wingR') ? 1 : 0);
+          cnt.other += (on('radome') ? 1 : 0) + (on('cockpit') ? 1 : 0) + (on('computer') ? 1 : 0);
+          if (!t.alive) throw new Error('one second of attach must not kill');
+          m.alive = false; t.alive = false;
+        }
+        const re = cnt.eng / (2 * N), rf = cnt.fus / N, rw = cnt.wing / (2 * N);
+        if (Math.abs(re - S.igniteRoll.engine) > 0.03 || Math.abs(rf - S.igniteRoll.fuselage) > 0.025 || Math.abs(rw - S.igniteRoll.wing) > 0.025 || cnt.other !== 0) throw new Error('first-second ignition rates must be ~6/4/3%: ' + re.toFixed(3) + ' / ' + rf.toFixed(3) + ' / ' + rw.toFixed(3) + ' other ' + cnt.other);
+        // 3) 총 손실: 12초(자연 소화 포함, 화재는 부착 중 판정만 · 부착 종료 시점의 손실) — 평균 25~30% 안팎 · 즉사 없음 · 4초 / 8초 중간값
+        setSeed(4401);
+        const rep = {};
+        for (const kind of ['escort', 'bomber']) {
+          const loss = { 4: [], 8: [], 12: [] };
+          const NN = 200;
+          let killed = 0;
+          for (let n = 0; n < NN; n++) {
+            const t = hpmTarget(w, kind, n, C0);
+            t.vel = [0, 0, 0];
+            const m = hpmFake(w, P, t);
+            hpmAttach(w, m, t);
+            for (let f = 1; f <= 720 && t.alive && m.alive; f++) {
+              hpmStepAttached(w, m, 1 / 60);
+              stepAircraftFires(w, t, 1 / 60, false);
+              if (f === 240) loss[4].push(1 - t.hp / t.hpMax);
+              if (f === 480) loss[8].push(1 - t.hp / t.hpMax);
+              if (f === 720) loss[12].push(1 - t.hp / t.hpMax);
+            }
+            if (!t.alive) { killed++; for (const kk of [4, 8, 12]) if (loss[kk].length < n + 1) loss[kk].push(1); }
+            m.alive = false; t.alive = false;
+          }
+          const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+          const p90 = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length * 0.9)];
+          const m4 = mean(loss[4]), m8 = mean(loss[8]), m12 = mean(loss[12]);
+          rep[kind] = { m4, m8, m12, p90: p90(loss[12]), killed };
+          if (killed > 0) throw new Error(kind + ': a fresh aircraft must never be killed by one 12 s attach: ' + killed);
+          if (!(m4 > 0.035 && m4 < 0.09) || !(m8 > 0.11 && m8 < 0.20) || !(m12 > 0.22 && m12 < 0.31)) throw new Error(kind + ' mean hp loss at 4/8/12 s must be ~5/15/27%: ' + m4.toFixed(3) + ' / ' + m8.toFixed(3) + ' / ' + m12.toFixed(3));
+          if (p90(loss[12]) > 0.55) throw new Error(kind + ' p90 loss at 12 s must stay below 55%: ' + p90(loss[12]).toFixed(3));
+        }
+      } finally { call = _call; msg = _msg; hurt = _h; }
+    });
+
+    tryRun('XFA-33A HPM exclusions (friendly / wingman / missile / ground / shooter / lost seeker / chaff-seduced / dead target never attach and take no damage; contact without attach never deals normal missile damage)', () => {
+      const w = hpmWorld(5);
+      const P = w.player;
+      const C0 = [P.pos[0], 7000, P.pos[2] + 30000];
+      const at = (dx, dy, dz) => [C0[0] + dx, C0[1] + dy, C0[2] + dz];
+      const mkE = (extra) => { const e = mkEscort('15x', at(0, 0, 0), 1, [0, 0, 1]); e.alive = true; e.hpMax = e.hpMax || e.hp; Object.assign(e, extra || {}); w.escorts.push(e); return e; };
+      const En = mkE(), Fr = mkE({ friendly: true });
+      const Wg = { id: 880201, kind: 'wingman', side: 0, alive: true, pos: at(60, 0, 0), vel: [0, 0, 200], hp: 100, hpMax: 100 };
+      const Gd = { id: 880202, kind: 'tank', side: 1, alive: true, pos: at(0, -30, 100), vel: [0, 0, 0], hp: 100, hpMax: 100 };
+      const Ms = { id: 880203, kind: 'missile', side: 1, alive: true, pos: at(30, 0, 0), vel: [0, 0, 300], hp: 50, hpMax: 50 };
+      const Ch = { id: 880204, type: 'chaff', alive: true, pos: at(20, 0, 0), vel: [0, 0, 0], t: 0, life: 6 };
+      const hurtCalls = [];
+      const _call = call, _msg = msg, _h = hurt;
+      call = () => {}; msg = () => {}; hurt = (W_, a_) => { hurtCalls.push(a_.id); };
+      try {
+        const tryOne = (tgt, pool, mExtra) => { const m = hpmFake(w, P, En, Object.assign({ pos: V.madd(tgt.pos, [10, 0, 0], 1), tgt: tgt, orig: tgt }, mExtra || {})); return { m, ok: hpmTryAttach(w, m, pool) }; };
+        if (!tryOne(En, [En]).ok) throw new Error('control: an enemy aircraft inside 150 m in the pool must attach');
+        w.hpmAtt.forEach((x) => { x.alive = false; });
+        const cases = [
+          ['friendly escort', tryOne(Fr, [Fr])], ['wingman', tryOne(Wg, [Wg])], ['missile', tryOne(Ms, [Ms])], ['ground', tryOne(Gd, [Gd])],
+          ['shooter', tryOne(P, [P])], ['chaff', tryOne(Ch, [Ch, En])], ['not in the enemy pool', tryOne(En, [Fr])], ['lost seeker', tryOne(En, [En], { lost: true })],
+        ];
+        for (const [nm, c] of cases) if (c.ok || c.m.hpmAttached) throw new Error('HPM must not attach to: ' + nm);
+        En.alive = false;
+        const dead = tryOne(En, [En]);
+        if (dead.ok) throw new Error('HPM must not attach to a dead target');
+        En.alive = true;
+        // 150m 밖: 부착 안 함
+        const far = hpmFake(w, P, En, { pos: V.madd(En.pos, [0, 0, 400], 1) });
+        if (hpmTryAttach(w, far, [En]) || far.hpmAttached) throw new Error('HPM must not attach beyond 150 m');
+        for (const u of [Fr, Wg, Gd, Ms]) if (u.hpmFlameoutT || u.engThermalDmg || u.hp !== u.hpMax) throw new Error('excluded units must stay untouched: ' + u.kind);
+        if (Fr.subsys && Fr.subsys.fuselage.ratio !== 0) throw new Error('friendly escort must not be burned');
+        if (P.hpmFlameoutT || (P.engFuelCut && (P.engFuelCut.L || P.engFuelCut.R))) throw new Error('the shooter must be unaffected');
+        if (hurtCalls.length) throw new Error('no hurt() for excluded targets');
+        // 실제 stepMissile: 채프에 속은 HPM이 적 기체를 통과(접촉)해도 부착 · 일반 미사일 피해 없이 그냥 사라진다
+        const En2 = mkE();
+        En2.pos = at(0, 500, 0); En2.vel = [0, 0, 0];
+        const real = launch(w, P, 'hpm', En2);
+        hpmArmFireAndForget(real, En2);
+        real.tgt = Ch;
+        real.pos = V.madd(En2.pos, [0, 0, -9], 1); real.vel = [0, 0, 600];
+        Ch.pos = V.madd(En2.pos, [0, 0, 300], 1);
+        const hpB = En2.hp;
+        stepMissile(w, real, 1 / 60);
+        if (real.alive || real.hpmAttached || En2.hp !== hpB || hurtCalls.length) throw new Error('an HPM touching an aircraft without attaching must vanish without normal missile damage');
+        // 부착 중인 미사일은 채프 · 플레어에 영향받지 않는다
+        const En3 = mkE();
+        En3.pos = at(0, 800, 0); En3.vel = [0, 0, 0];
+        const am = hpmFake(w, P, En3);
+        hpmAttach(w, am, En3);
+        w.missiles.push(am);
+        for (let i = 0; i < 300; i++) {
+          if (i % 30 === 0) { w.decoys.push({ type: 'chaff', alive: true, pos: V.madd(am.pos, [0, 0, 3], 1), vel: [0, 0, 0], t: 0, life: 6, heat: 0 }); w.decoys.push({ type: 'flare', alive: true, pos: V.madd(am.pos, [0, 0, -3], 1), vel: [0, 0, 0], t: 0, life: 6, heat: 3 }); }
+          stepMissile(w, am, 1 / 60);
+        }
+        if (!am.alive || !am.hpmAttached || am.tgt !== En3 || am.lost || !(En3.hpmFlameoutT > 2.9)) throw new Error('chaff / flares must do nothing once the HPM is attached');
+        // 표적이 죽으면 미사일도 사라진다 (피해 호출 없음)
+        En3.alive = false;
+        stepMissile(w, am, 1 / 60);
+        if (am.alive) throw new Error('the attached missile must disappear when the target dies');
+        // 노치 · 채프 뒤 자체 시커 재탐색: HPM은 가까운 윙맨 · 아군 표시 기체를 건너뛰고 적 기체만 포착, 일반 ARH(AIM-120 스텁)는 기존대로 가장 가까운 기체를 포착
+        {
+          const sk = mkE(); sk.pos = at(0, 900, 4000); sk.vel = [0, 0, -200];
+          const wm2 = { id: 880205, kind: 'wingman', side: 0, alive: true, pos: at(0, 900, 1500), vel: [0, 0, 200], hp: 100, hpMax: 100 };
+          const fr2 = mkE({ friendly: true }); fr2.pos = at(0, 900, 2500); fr2.vel = [0, 0, 200];
+          w.wingmen.push(wm2);
+          const cone = 70 * Math.PI / 180;
+          const mh = { owner: P, side: 0, w: WPN.hpm, pos: at(0, 900, 0), vel: [0, 0, 600] };
+          const ma = { owner: P, side: 0, w: WPN.aim120, pos: at(0, 900, 0), vel: [0, 0, 600] };
+          const fh = findNearestRadarSeekerTarget(w, mh, [0, 0, 1], 30000, cone), fa = findNearestRadarSeekerTarget(w, ma, [0, 0, 1], 30000, cone);
+          if (fh !== sk) throw new Error('HPM re-acquisition must skip wingmen / friendly aircraft and take the enemy: ' + (fh && (fh.kind + '/' + fh.id)));
+          if (fa !== wm2) throw new Error('a normal ARH keeps taking the nearest aircraft of either side: ' + (fa && (fa.kind + '/' + fa.id)));
+          w.wingmen.splice(w.wingmen.indexOf(wm2), 1); sk.alive = false; fr2.alive = false;
+        }
+        for (const e of [En, Fr, En2, En3]) e.alive = false;
+      } finally { call = _call; msg = _msg; hurt = _h; }
+    });
+
+    tryRun('XFA-33A HPM counterplay (gun bullets of either side shoot the attached missile down / 8 G for a cumulative 2 s shakes it off / softer or shorter maneuvers do not)', () => {
+      const w = hpmWorld(5);
+      const P = w.player;
+      const S = HPM_SPEC;
+      const dt = 1 / 60;
+      const C0 = [P.pos[0], 7000, P.pos[2] + 30000];
+      const texts = [];
+      const _call = call, _msg = msg;
+      call = (W_, s_) => { texts.push(String(s_)); };
+      msg = (W_, s_) => { texts.push(String(s_)); };
+      try {
+        // 1) 기총: 아군(side 0) · 적(side 1) 탄 모두 맞으면 HP 감소, 빗나가면 그대로. b.dmg 6 → 피해 21 → 4발 격추
+        for (const side of [0, 1]) {
+          const t = hpmTarget(w, 'escort', 6, C0);
+          t.vel = [0, 0, 0];
+          const m = hpmFake(w, P, t);
+          hpmAttach(w, m, t);
+          w.missiles.push(m);
+          for (let i = 0; i < 120; i++) hpmStepAttached(w, m, dt);
+          const shoot = (off) => {
+            const b = { pos: V.madd(m.pos, [off, 0, -7], 1), vel: [0, 0, 900], t: 0, side, dmg: 6, alive: true };
+            w.bullets.push(b);
+            stepBullet(w, b, dt);
+            return b;
+          };
+          const miss = shoot(12);
+          if (!miss.alive || m.hp !== S.missileHp) throw new Error('a bullet 12 m off must miss the attached missile');
+          const h1 = shoot(0);
+          if (h1.alive || !(m.hp < S.missileHp) || !m.alive) throw new Error('a bullet through the attached missile must hit it (side ' + side + '): hp ' + m.hp);
+          let shots = 1;
+          while (m.alive && shots < 12) { shoot(0); shots++; }
+          if (m.alive || shots !== 4) throw new Error('4 bullets of dmg 6 (x3.5 = 21 each) must shoot the 70 hp missile down: ' + shots);
+          if (w.fx.filter((f) => f.type === 'boom').length < 1) throw new Error('shot-down missile must show a boom');
+          t.alive = false;
+        }
+        if (!texts.some((s) => s.indexOf('HPM 격추됨') >= 0)) throw new Error('the shooter must be told that the attached HPM was shot down');
+        // 2) 떨쳐내기: AI 표적이 수평 선회 G(비력 부하)로 기동. 8.5G 선회 → 약 2초 뒤 이탈, 7G는 12초 내내 유지, 1.5초 8.5G는 유지, 1.5 + 1.0초 누적은 이탈
+        const shakeRun = (gc, pattern, secs, owner) => {
+          const t = hpmTarget(w, 'escort', 6, C0);
+          t.vel = [0, 0, 250];
+          const m = hpmFake(w, owner || P, t);
+          hpmAttach(w, m, t);
+          let th = 0, tGone = -1;
+          for (let f = 0; f < secs * 60 && m.alive; f++) {
+            const hard = pattern(f * dt);
+            th += (hard ? (gc * G0) / 250 : 0) * dt;
+            t.vel = [Math.sin(th) * 250, 0, Math.cos(th) * 250];
+            t.pos = V.madd(t.pos, t.vel, dt);
+            t.f = V.norm(t.vel); t.r = V.norm(V.cross([0, 1, 0], t.f)); t.u = V.cross(t.f, t.r);
+            hpmStepAttached(w, m, dt);
+            if (!m.alive && tGone < 0) tGone = f * dt;
+          }
+          const res = { alive: m.alive, tGone, gSm: m.hpmAttached ? m.hpmAttached.gSm : null, shakeT: m.hpmAttached ? m.hpmAttached.shakeT : null };
+          m.alive = false; t.alive = false;
+          return res;
+        };
+        const hardAlways = shakeRun(8.5, () => true, 12);
+        if (hardAlways.alive || !(hardAlways.tGone > 1.9 && hardAlways.tGone < 2.5)) throw new Error('a sustained 8+ G maneuver must shake the missile off after ~2 s: ' + JSON.stringify(hardAlways));
+        if (!texts.some((s) => s.indexOf('HPM 이탈') >= 0)) throw new Error('the shooter must be told that the missile was shaken off');
+        const soft = shakeRun(6.9, () => true, 12);
+        if (!soft.alive && soft.tGone < 11.9) throw new Error('a 7 G maneuver must not shake the missile off: ' + JSON.stringify(soft));
+        const shortHard = shakeRun(8.5, (tt) => tt < 1.5, 12);
+        if (shortHard.shakeT > 1.7 || (!shortHard.alive && shortHard.tGone < 11.9)) throw new Error('1.5 s of 8.5 G must not shake it off: ' + JSON.stringify(shortHard));
+        const cumul = shakeRun(8.5, (tt) => tt < 1.5 || (tt >= 3 && tt < 4.5), 12);
+        if (cumul.alive || !(cumul.tGone > 3.3 && cumul.tGone < 4.5)) throw new Error('the 2 s must be cumulative, not consecutive: ' + JSON.stringify(cumul));
+        // 3) 플레이어 표적(원격 HPM): P.G가 8 이상이면 같은 규칙으로 떨어진다
+        const pw = hpmWorld(1);
+        const PP = pw.player;
+        PP.pos = [0, 3000, -6000];
+        const rOwner = { id: 880601, kind: 'escort', side: 1, alive: true, isRemotePlayer: true, pos: [0, 3000, 8000], vel: [0, 0, -250], hp: 100, hpMax: 100 };
+        const rm = hpmFake(pw, rOwner, PP, { _fromRemote: true });
+        hpmAttach(pw, rm, PP);
+        let tGoneP = -1;
+        for (let f = 1; f <= 60 * 4 && rm.alive; f++) { PP.G = 9; hpmStepAttached(pw, rm, dt); if (!rm.alive) tGoneP = f * dt; }
+        if (rm.alive || !(tGoneP > 1.9 && tGoneP < 2.5)) throw new Error('the player victim must shake it off with P.G >= 8 for 2 s: ' + tGoneP);
+        if (texts.some((s) => /HIT BY|경고|WARNING/.test(s))) throw new Error('no victim warning text: ' + texts.join(' | '));
+      } finally { call = _call; msg = _msg; }
+    });
+
+    tryRun('XFA-33A HPM multiplayer targets (remote player / server escort / special unit: direct hit claim about once per second, no local heat or flameout / same-team excluded)', () => {
       const w = hpmWorld(5);
       const P = w.player;
       const S = HPM_SPEC;
@@ -2318,21 +2609,36 @@ try {
       const rp = { id: 880401, kind: 'escort', side: 1, alive: true, isRemotePlayer: true, peerId: 'X', pos: at(100, 0, 0), vel: [0, 0, 200], hp: 100, hpMax: 100 };
       const se = { id: 880402, kind: 'escort', side: 1, alive: true, mpEscortId: 'E1', mpEscortTeam: 'RED', pos: at(0, 0, 300), vel: [0, 0, 200], hp: 195, hpMax: 195 };
       const sm = { id: 880403, kind: 'escort', side: 1, alive: true, mpEscortId: 'E2', mpEscortTeam: 'BLUE', pos: at(0, 0, -100), vel: [0, 0, 200], hp: 195, hpMax: 195 };
-      w.escorts.push(rp, se, sm);
+      const sp = { id: 880404, kind: 'escort', side: 1, alive: true, isAdfx02: true, pos: at(0, 300, 0), vel: [0, 0, 200], hp: 400, hpMax: 400 };
+      w.escorts.push(rp, se, sm, sp);
       const calls = [];
       const _h = hurt;
       hurt = (W_, a_, amt_, src_, cred_) => { calls.push({ id: a_.id, amt: amt_, src: src_, by: cred_ && cred_.by }); };
       const _call = call, _msg = msg;
       call = () => {}; msg = () => {};
-      let res = null;
-      try { res = hpmBurst(w, { id: 880404, owner: P, side: 0, pos: C0.slice(), alive: true, type: 'hpm', w: WPN.hpm }, C0.slice()); } finally { hurt = _h; call = _call; msg = _msg; }
-      if (res.n !== 2 || calls.length !== 2 || calls.some((c) => c.src !== S.hitLabel || c.by !== 'player' || !(c.amt > 0 && c.amt < 220))) throw new Error('remote players / server escorts must take one HPM-labelled direct hit each: ' + JSON.stringify(calls));
-      const cr = calls.find((c) => c.id === 880401), cs = calls.find((c) => c.id === 880402);
-      const expR = 100 * (S.burnMaxFrac + (S.burnMinFrac - S.burnMaxFrac) * (100 / S.burstR)), expS = 195 * (S.burnMaxFrac + (S.burnMinFrac - S.burnMaxFrac) * (300 / S.burstR));
-      if (!cr || !cs || Math.abs(cr.amt - expR) > 0.2 || Math.abs(cs.amt - expS) > 0.2) throw new Error('direct damage must be hpMax x burn fraction: ' + JSON.stringify(calls));
-      if (calls.some((c) => c.id === 880403)) throw new Error('same-team server escorts must be excluded');
-      for (const u of [rp, se, sm]) if (u.hpmFlameoutT || u.engThermalDmg || u.subsys) throw new Error('remote / server-managed units must not receive local heat or flameout');
-      rp.alive = false; se.alive = false; sm.alive = false; w.mpTeam = null;
+      try {
+        const pool = [rp, se, sm, sp];
+        const fakes = {};
+        for (const u of [rp, se, sm, sp]) { const m = hpmFake(w, P, u); fakes[u.id] = m; if (hpmTryAttach(w, m, pool)) { /* attached */ } }
+        if (fakes[880403].hpmAttached) throw new Error('same-team server escorts must be excluded');
+        for (const id of [880401, 880402, 880404]) if (!fakes[id].hpmAttached) throw new Error('remote players / server escorts / special units must accept the attach: ' + id);
+        // 3.5초 동안 부착 → 각 표적이 약 1초마다 hurt() 한 번 (프레임마다 호출 금지)
+        for (let i = 0; i < 210; i++) for (const id of [880401, 880402, 880404]) hpmStepAttached(w, fakes[id], 1 / 60);
+        for (const id of [880401, 880402, 880404]) hpmDetach(w, fakes[id], 'time');
+        for (const id of [880401, 880402, 880404]) {
+          const cs = calls.filter((c) => c.id === id);
+          const mx = id === 880401 ? 100 : id === 880402 ? 195 : 400;
+          const frac = id === 880404 ? 0.5 : 1;
+          const exp = mx * S.burnFracPerSec * 3.5 * frac;
+          const tot = cs.reduce((a, c) => a + c.amt, 0);
+          if (cs.length < 3 || cs.length > 5) throw new Error('direct damage must be aggregated to ~1 hurt() per second: ' + id + ' x' + cs.length);
+          if (cs.some((c) => c.src !== S.hitLabel || c.by !== 'player' || !(c.amt > 0 && c.amt < 220))) throw new Error('every claim must carry the HPM label / player credit / small amount: ' + JSON.stringify(cs));
+          if (Math.abs(tot - exp) > Math.max(0.6, exp * 0.12)) throw new Error('total direct damage must be hpMax x 1 %/s x seconds (special units half): ' + id + ' ' + tot.toFixed(2) + ' vs ' + exp.toFixed(2));
+        }
+        if (calls.some((c) => c.id === 880403)) throw new Error('same-team server escorts must be excluded');
+        for (const u of [rp, se, sm, sp]) if (u.hpmFlameoutT || u.engThermalDmg || u.subsys) throw new Error('remote / server-managed / special units must not receive local heat or flameout');
+      } finally { hurt = _h; call = _call; msg = _msg; }
+      rp.alive = false; se.alive = false; sm.alive = false; sp.alive = false; w.mpTeam = null;
     });
 
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
@@ -5061,6 +5367,18 @@ try {
   const jsFiles = [];
   (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.js')) jsFiles.push(p); } })(gameDir);
   const allSrc = jsFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  // (3-b) XFA-33A HPM: 구형 구 기폭(근접신관 300m → 반경 800m) 흔적이 코드 · 문서에 남아 있지 않아야 한다 (발사 후 망각 + 부착형으로 교체)
+  {
+    const stale = /hpmBurst|hpmBurnLocalAi|hpmHitPlayer|hpmTargetPool|HPM_SPEC\.(burstR|fuzeR|flameoutT|burnMaxFrac|burnMinFrac)/.exec(allSrc);
+    if (stale) fail('SPEC', 'stale HPM sphere-burst remnant in public/game: ' + stale[0]);
+    for (const dn of ['docs/BATTLEPASS_S5_S8_IMPLEMENTATION.md', 'PLAN_BATTLEPASS_S5_S8.md', 'LORE_GLOSSARY.md']) {
+      const dp = path.join(REPO, dn);
+      if (!fs.existsSync(dp)) continue;
+      for (const ln of fs.readFileSync(dp, 'utf8').split('\n')) {
+        if (ln.indexOf('HPM') >= 0 && /반경 800|기폭 반경|burstR|hpmBurst|근접신관|10초 동안 멈|10초 정지/.test(ln)) fail('SPEC', dn + ' still describes the old HPM burst: ' + ln.trim().slice(0, 80));
+      }
+    }
+  }
   const profSrc = fs.readFileSync(path.join(gameDir, 'data', 'profiles.js'), 'utf8');
   const rs = profSrc.indexOf('function resetAllSaveData()');
   const resetBlock = profSrc.slice(rs, profSrc.indexOf('\n}\n', rs));

@@ -429,6 +429,18 @@ function drawOpticalCamoHud(ctx, W, P) {
   }
 }
 
+// XFA-33A HPM: 내 마이크로파탄이 적 기체에 부착해 있으면 가장 가까운 부착탄의 남은 시간을 표시 (무장 선택과 무관)
+function drawHpmAttachHud(ctx, W, P) {
+  if (!P || !P.alive || typeof getPlayerHpmAttached !== 'function') return;
+  const L = getPlayerHpmAttached(W, P);
+  if (!L.length) return;
+  let best = null, bd = Infinity;
+  for (const m of L) { const d = m.hpmAttached.tgt && m.hpmAttached.tgt.pos ? V.dist(m.hpmAttached.tgt.pos, P.pos) : Infinity; if (d < bd) { bd = d; best = m; } }
+  if (!best) return;
+  const rem = Math.max(0, HPM_SPEC.attachT - best.hpmAttached.t);
+  txt(ctx, `HPM 부착 ${rem.toFixed(1)}s`, VW / 2, VH * 0.64 + 20, '#c9a2ff', 'center', 14);
+}
+
 function drawAgmReticle(ctx, W) {
   const P = W.player;
   // Slot 0: XFA-33B LSWM (MPBM과 같은 조준 표시 방식)
@@ -517,7 +529,7 @@ function drawAgmReticle(ctx, W) {
     const s = st.ammo <= 0
       ? `HPM 재장전 ${Math.max(0, st.reloadT).toFixed(0)}s · ${txTxt}`
       : tgt
-        ? `HPM x${st.ammo} · ${txTxt} — 좌클릭 발사 (기폭 반경 ${HS.burstR}m · 엔진 정지 ${HS.flameoutT.toFixed(0)}초)`
+        ? `HPM x${st.ammo} · ${txTxt} — 좌클릭 발사 (발사 후 락 유지 불필요 · ${HS.attachR}m 이내 부착 · ${HS.attachT.toFixed(0)}초)`
         : `HPM x${st.ammo} · ${txTxt} — 레이더 표적 없음 (R키로 적 항공기 추적)`;
     txt(ctx, s, VW / 2, VH * 0.64, col, 'center', 14);
     return;
@@ -1969,7 +1981,7 @@ function drawAoaLimiterEvadeHud(ctx, W, P) {
   if (!P || !P.alive || !P.aoaLimActive) return;
   let bestM = null, bestTti = Infinity;
   const threats = [
-    ...(W.missiles || []).filter((m) => m.alive && !m.lost && (m.tgt === P || m.orig === P)),
+    ...(W.missiles || []).filter((m) => m.alive && !m.lost && !m.hpmAttached && (m.tgt === P || m.orig === P)),
     ...(W.sams || []).filter((s) => s.alive && !s.lost && (s.tgt === P || s.orig === P)),
   ];
   for (const m of threats) {
@@ -3250,7 +3262,8 @@ function drawWeaponRackPanel(ctx, W, P) {
     // XFA-33A Fenrir: 0번 HPM 마이크로파탄 (2발 · 전량 소진 후 40초 재장전)
     const hs = getHpmState(P);
     if (hs) {
-      const hS = hs.ammo <= 0 ? `RLD ${Math.ceil(hs.reloadT)}s` : 'RDY';
+      const nAtt = (typeof getPlayerHpmAttached === 'function') ? getPlayerHpmAttached(W, P).length : 0;   // 부착 중인 내 HPM이 있으면 ATT
+      const hS = nAtt > 0 ? 'ATT' : hs.ammo <= 0 ? `RLD ${Math.ceil(hs.reloadT)}s` : 'RDY';
       wl.push([0, `HPM 마이크로파탄 [${hS}]`, hs.ammo, `x${hs.ammo}`, 'HPM', 0]);
     }
   }
@@ -4360,6 +4373,7 @@ function drawHud(ctx, W, view) {
   drawRadarCone(ctx, P);
   drawSeeker(ctx, W);
   drawAgmReticle(ctx, W);
+  drawHpmAttachHud(ctx, W, P);
   drawKh59Hint(ctx, W);
   drawAoaLimiterEvadeHud(ctx, W, P);
   drawOpticalCamoHud(ctx, W, P);

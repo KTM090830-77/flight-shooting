@@ -1900,7 +1900,7 @@ function getLoadoutWeaponsForInspect(ac, L) {
     items.push({ key: 'IEWS', label: 'IEWS 통합 전자전 체계 x3 (90초 · 50km)', slot: 'SLOT 0 [IEWS] / J' });
     items.push({ key: '4AAM', label: '4AAM AIM-120D x4 (4표적 · 19초/발)', slot: 'SLOT 0 [4AAM]' });
   }
-  if (ac.xfa33Hpm) items.push({ key: 'HPM', label: 'HPM 마이크로파탄 x2 (송신기 40km · 반경 800m)', slot: 'SLOT 0 [HPM]' });
+  if (ac.xfa33Hpm) items.push({ key: 'HPM', label: 'HPM 마이크로파탄 x2 (송신기 40km · 발사 후 망각 · 부착 12초)', slot: 'SLOT 0 [HPM]' });
   if (ac.xfa33Lswm) items.push({ key: 'LSWM', label: 'LSWM 장거리 충격미사일 x2', slot: 'SLOT 0 [LSWM]' });
   if (L.mpbm > 0) items.push({ key: 'MPBM (Hypersthene)', label: `MPBM x${L.mpbm}`, slot: 'SLOT 6 [MPBM]' });
   if (L.hasIepws) items.push({ key: 'IEPWS (ECM+DIRCM)', label: 'IEPWS', slot: 'MODULE [X키]' });

@@ -100,7 +100,7 @@ function isPlayerInCameraDangerState(W) {
   const mList = W.missiles || [];
   for (let i = 0; i < mList.length; i++) {
     const m = mList[i];
-    if (m && m.alive && !m.lost && m.tgt === P && m.pos && V.dist(m.pos, P.pos) < 14000) return true;
+    if (m && m.alive && !m.lost && !m.hpmAttached && m.tgt === P && m.pos && V.dist(m.pos, P.pos) < 14000) return true;
   }
   const sList = W.sams || [];
   for (let i = 0; i < sList.length; i++) {
@@ -2016,6 +2016,7 @@ function drawWorld(ctx, W) {
       if (m.lost) col = 'rgba(150,150,150,0.9)';
       else if (isRamStall) col = '#ff9c38'; // Meteor 인테이크 스톨(Flameout): 주황 경고
       else if (isRamMax) col = '#5ff0ff';   // Meteor 종말 풀스로틀(MAX): 청백 강조
+      else if (m.hpmAttached) col = '#c9a2ff';   // XFA-33A HPM 부착 중: 보라색
       else if (m.reacq) col = '#fa0';   // 재포착 탐색 중(자체 레이더 가동, 추진 없음): 주황
       else if (m.w && m.w.manualTerminalStt && !m.illum) col = '#ffd24a'; // R-27ER: TWS 중간유도 중 (수동 STT 대기: 노란색)
       else if (m.insMode) col = '#6cf'; // MICA EM NG: INS 관성항법 예상 위치 비행 중: 하늘색

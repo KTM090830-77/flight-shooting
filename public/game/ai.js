@@ -421,7 +421,7 @@ function flyAI(e, dd, spd, nmax, dt) {
       dd = V.norm(V.add(dd, V.add(V.mul(e.r || [1, 0, 0], Math.sin(e.t * 4.3 + e.id) * fWob), V.mul(e.u || [0, 1, 0], Math.cos(e.t * 3.1 + e.id) * fWob))));
     }
   }
-  // HPM 마이크로파탄 엔진 정지(unit.hpmFlameoutT 10초 → hpmSpoolT 3.5초 스풀업, sp_weapons.js hpmBurnLocalAi): 정지 중 추력 0 · 목표 속도를 활공 속도(150m/s)로 낮추고 AB 봉인,
+  // HPM 마이크로파탄 엔진 정지(부착 중 sp_weapons.js hpmStepAttached가 unit.hpmFlameoutT를 3초 이상으로 계속 갱신 → 해제 뒤 소진되면 hpmSpoolT 3.5초 스풀업): 정지 중 추력 0 · 목표 속도를 활공 속도(150m/s)로 낮추고 AB 봉인,
   //  스풀업 중에는 플레이어 engSpoolT와 같은 식으로 추력 배율이 0.12 → 1로 회복하고 AB는 계속 봉인된다 (경고 없음 [확정])
   const hpmSpoolDur = (typeof HPM_SPEC !== 'undefined' && HPM_SPEC.spoolT) || 3.5;
   if (e.hpmFlameoutT > 0) {

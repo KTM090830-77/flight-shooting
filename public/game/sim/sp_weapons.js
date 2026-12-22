@@ -2625,16 +2625,23 @@ function stepEa36Specials(W, P, dt) {
 }
 
 // ============================================================================
-// XFA-33A Fenrir 특수 장비 (0번 슬롯): HPM 마이크로파탄 — 유도탄 2발 · 근접신관 기폭 시 반경 800m 안 적 항공기의 엔진 정지 + 화상
+// XFA-33A Fenrir 특수 장비 (0번 슬롯): HPM 마이크로파탄 — 완전 발사 후 망각(fire-and-forget) ARH 유도탄 · 표적 항공기에 부착해 12초간 엔진 정지 + 화상
 //  사양: HPM_SPEC · WPN.hpm (data/battlepass.js, §9.6 개정) · 송신기 규칙은 광학 위장과 같다(getCamoTransmitterStatus, 40km)
 //  - 발사(fireHpm): 레이더 표적(STT 락 > 선택 트랙)의 적 항공기 1기 · 1회 조작에 1발 · 일반 ARH 파이프라인(launch → stepMissile)이라 채프·노치·재밍·지형 규칙이 AIM-120과 같다
 //    탄창 2발을 모두 쓰면 reloadT(40초) 뒤 2발 재장전 (HPAA 방식)
-//  - 기폭: stepMissile이 WPN.hpm.hpmBurst 미사일에 한해 근접신관(proxFuzeR) 안에서 최근접 통과(또는 접촉) 시 hpmBurst를 호출한다. 일반 미사일 피해는 없다
-//  - 효과(hpmBurst · 반경 burstR 구 안의 적 항공기, 윙맨·아군·미사일·지상 제외, 거리 감쇠 k = d / burstR):
-//      엔진 정지 flameoutT초(이진) → spoolT초 스풀업 재시동 · 화상 = 부위 최대 내구 x (burnMax → burnMin) · 발화 tryIgnitePart · 엔진 열손상 engThermalDmg
+//  - 발사 후 망각: WPN.hpm.pit = 30km(>= 최대 발사 거리 25km)이고 hpmArmFireAndForget이 발사 순간 m.pit = true로 능동 시커를 켠다.
+//    stepMissile의 발사기 의존 구간(!m.pit: 중간유도 m.fresh/cutNow/hold/blind/reacq · linkFresh · 발사기 STT)은 통째로 건너뛰므로 발사기가 락을 놓거나
+//    레이더를 끄거나 기수를 돌려도 유도는 끊기지 않는다. 노치·채프 뒤 재탐색(reacq)도 발사기 정보를 쓰지 않는 자체 시커 탐색이다.
+//  - 부착(hpmTryAttach / hpmAttach): 시커가 잡고 있는 적 항공기(m.tgt, 채프에 속았으면 부착 불가)와 hpmAttachR(150m) 이내가 되면 폭발 없이 기체에 붙는다.
+//    부착한 미사일은 W.missiles에 남지만(m.hpmAttached) stepMissile 맨 앞에서 hpmStepAttached로 분기해 일반 유도 · 피격 · 지면 충돌 · 연료 소진 처리를 하지 않는다.
+//    표적 기체 기준 오른쪽 35 · 위 12 · 뒤 45m(약 55m) 편대 위치를 시간상수 0.2초로 따라가며 속도는 표적과 같다
+//  - 부착 중 효과(attachT 12초, 실제 dt 기준): 엔진 정지 유지(hpmFlameoutT 갱신 → 해제 뒤 기존 3.5초 스풀업) · 부위 화상 초당 burnFracPerSec x 부위 최대 내구
+//    (엔진 · 동체 · 주익 · 레이돔, 조종석 · 컴퓨터 제외) · 1초마다 발화 판정 · 엔진 열손상(engThermalDmg)은 부착 시작 때 1회
 //      AI: unit.hpmFlameoutT / hpmSpoolT를 flyAI(escort) · aiBomber가 읽는다 / 플레이어(적 HPM 피격): engFuelCut + engSpoolT를 재사용(core.js stepPlayer가 해제)
-//      원격 플레이어 · 서버 관리 호위기: 직접 피해만 hurt() → hit claim (열·발화·엔진 정지는 피격자 클라이언트 상태라 슈터가 적용하지 않는다)
-//  - 피격자 쪽 경고 없음 [확정]: AI 대상 경로는 call/msg를 쓰지 않고, 멀티 hit:confirmed 'HIT BY' 알림도 HPM 라벨은 생략한다 (isHpmLabel)
+//      원격 플레이어 · 서버 관리 호위기 · 부위 시스템이 없는 특수기: 직접 피해만 약 1초마다 합쳐 hurt() → hit claim (열 · 발화 · 엔진 정지는 피격자 클라이언트 상태)
+//  - 대응: ① 부착탄 HP(missileHp 70)를 기총탄이 맞히면 격추(hpmBulletHit, stepBullet) ② 표적이 shakeG(8G) 이상 부하를 누적 shakeT(2.0초) 버티면 떨어져 나감
+//    (플레이어는 P.G, AI · 원격은 속도 변화에서 유도한 비력 부하 · 0.12초 지수 평활) ③ 부착 중 채프 · 플레어는 무효 ④ 표적이 격추되면 미사일도 사라진다
+//  - 피격자 쪽 경고 없음 [확정]: AI 대상 경로는 call/msg를 쓰지 않고, 부착탄은 RWR · MAWS · 경보음 목록에서 빠지며(hpmAttached), 멀티 hit:confirmed 'HIT BY' 알림도 HPM 라벨은 생략한다 (isHpmLabel)
 // ============================================================================
 function getHpmState(P) {
   if (!P || !P.ac || !P.ac.xfa33Hpm || typeof HPM_SPEC === 'undefined') return null;
@@ -2655,13 +2662,6 @@ function isHpmAirTarget(e, W) {
   return e.kind === 'escort' || e.kind === 'bomber';
 }
 
-function hpmTargetPool(W) {
-  const out = [];
-  for (const e of (W.escorts || [])) if (isHpmAirTarget(e, W)) out.push(e);
-  for (const b of (W.bombers || [])) if (isHpmAirTarget(b, W)) out.push(b);
-  return out;
-}
-
 // 발사 표적: STT 락 표적 > 레이더 선택 트랙(3초 이내 갱신) — 항공기만 (지상 · 미사일 · 아군 제외)
 function findPlayerHpmTarget(W, P) {
   if (!P || !P.alive || !P.radar || (P.ac && P.ac.noRadar)) return null;
@@ -2673,7 +2673,25 @@ function findPlayerHpmTarget(W, P) {
   return null;
 }
 
-// 0번 슬롯 HPM 발사: 송신기 40km · 레이더 표적 · 사거리 25km · 탄창 확인 후 마이크로파탄 1발
+// 이 플레이어가 쏜 HPM 중 지금 기체에 부착해 있는 미사일 목록 (HUD · 무장 목록 'ATT' 표시용)
+function getPlayerHpmAttached(W, P) {
+  const out = [];
+  const L = W && W.hpmAtt;
+  if (!L) return out;
+  for (const m of L) if (m && m.alive && m.hpmAttached && m.owner === P) out.push(m);
+  return out;
+}
+
+// 발사 후 망각: 발사 순간 능동 시커를 켜고(m.pit) 표적을 시커에 못박는다 — 이후 발사기 정보(락 · 레이더 · 기수 방향)는 유도에 쓰이지 않는다
+function hpmArmFireAndForget(m, tgt) {
+  if (!m || !tgt) return;
+  m.hpm = true; m.fnf = true;
+  m.pit = true; m.reacq = false; m.hold = false; m.insMode = false;
+  m.tgt = tgt; m.orig = tgt;
+  m.est = { pos: tgt.pos.slice(), vel: (tgt.vel || [0, 0, 0]).slice() };
+}
+
+// 0번 슬롯 HPM 발사: 송신기 40km · 레이더 표적 · 사거리 25km · 시커 시야 · 탄창 확인 후 마이크로파탄 1발
 function fireHpm(W) {
   const P = W && W.player;
   const st = getHpmState(P);
@@ -2690,15 +2708,19 @@ function fireHpm(W) {
   if (d > S.range) { msg(W, `HPM: 사거리 초과 (${(d / 1000).toFixed(1)}km · 최대 ${(S.range / 1000).toFixed(0)}km)`, 1.8); return false; }
   if (typeof isIepwsRearBlocked === 'function' && isIepwsRearBlocked(P.pos, tgt)) { msg(W, 'HPM: 적 IEPWS 후방 방어막이 락온을 차단 중입니다 — 정면에서 발사하십시오', 2.2); return false; }
   if (typeof isStealthBlocked === 'function' && isStealthBlocked(P, tgt, typeof isStt === 'function' && isStt(P, tgt.id))) { if (typeof stealthLockMsg === 'function') stealthLockMsg(W, tgt); return false; }
+  // 시커 시야: 능동 시커가 발사 순간부터 켜지므로 표적이 발사 방향(기체 속도 방향) 기준 시야 안에 있어야 한다
+  const heading = V.len(P.vel || [0, 0, 0]) > 30 ? V.norm(P.vel) : P.f;
+  const offDeg = V.angle(V.sub(tgt.pos, P.pos), heading) / D2R;
+  if (offDeg > S.launchConeDeg) { msg(W, `HPM: 표적이 시커 시야 밖입니다 (${offDeg.toFixed(0)}° · 최대 ${S.launchConeDeg}°) — 기수를 표적 쪽으로 돌리세요`, 2.0); return false; }
   st.ammo--;
   if (st.ammo <= 0) st.reloadT = S.reloadT;
   // 특수 격납부(SP-XFA33A)에서 사출: 일반 ARH 파일런 재고(consumePylonStore)를 쓰지 않는다
   P._slot0LaunchStation = 'SP-XFA33A';
   let m = null;
   try { m = launch(W, P, S.key, tgt); } finally { P._slot0LaunchStation = null; }
-  if (m) m.hpm = true;
+  if (m) hpmArmFireAndForget(m, tgt);
   call(W, 'FOX THREE (HPM)', '#c9a2ff');
-  msg(W, `HPM 마이크로파탄 발사 — ${(d / 1000).toFixed(1)}km · 표적 근처(${S.fuzeR}m)에서 기폭해 반경 ${S.burstR}m 안 엔진 정지 ${S.flameoutT.toFixed(0)}초 + 화상 (잔여 ${st.ammo}/${S.mag})`, 2.8);
+  msg(W, `HPM 마이크로파탄 발사 — ${(d / 1000).toFixed(1)}km · 발사 후 락 유지 불필요 · 표적 ${S.attachR}m 이내에서 부착해 ${S.attachT.toFixed(0)}초 (잔여 ${st.ammo}/${S.mag})`, 2.8);
   return true;
 }
 
@@ -2743,57 +2765,64 @@ function hpmFinishAirDamage(W, A, label) {
   }
 }
 
-// AI 로컬 표적: 부위별 화상 피해(각 부위 최대 내구 x burn) + 발화 + 엔진 열손상 + 엔진 정지 타이머
-//  피격자에게 call/msg를 보내지 않는다 (경고 없음 [확정]). 발화는 attacker=슈터, isPlayer=false
-function hpmBurnLocalAi(W, A, burn, rn, shooter, cred) {
+// 부위 시스템을 쓰는 로컬 AI(호위기 · 폭격기)인가 — 아니면(원격 플레이어 · 서버 관리 호위기 · 특수기) 직접 피해 경로
+function hpmUsesLocalSubsys(A) {
+  return !(A.isRemotePlayer || A.mpEscortId || !(typeof usesAirSubsys === 'function' && usesAirSubsys(A)));
+}
+
+function hpmIsSingleEngine(A) {
+  const ac = (typeof resolveAirAcSpec === 'function') ? resolveAirAcSpec(A) : A.ac;
+  return !!(A.kind !== 'bomber' && !A.isX40 && ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(ac, A));
+}
+
+// AI 로컬 표적의 화상 한 틱: 엔진 · 동체 · 주익 · 레이돔에 부위 최대 내구 x burnFracPerSec x dt (조종석 · 컴퓨터는 직접 피해 없음). 반환: 이번 틱 HP 손실
+//  피격자에게 call/msg를 보내지 않는다 (경고 없음 [확정])
+function hpmBurnTickAi(W, A, dt, cred) {
   const S = HPM_SPEC;
   const sys = (typeof initAirSubsystems === 'function') ? initAirSubsystems(A) : null;
-  if (!sys) return null;
-  const ac = (typeof resolveAirAcSpec === 'function') ? resolveAirAcSpec(A) : A.ac;
-  const singleEng = !!(A.kind !== 'bomber' && !A.isX40 && ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(ac, A));
+  if (!sys || !A.alive) return 0;
+  const singleEng = hpmIsSingleEngine(A);
   const parts = singleEng ? ['engL', 'fuselage', 'wingL', 'wingR', 'radome'] : ['engL', 'engR', 'fuselage', 'wingL', 'wingR', 'radome'];
-  const hit = {};
   const before = A.hp;
   for (const k of parts) {
     const pt = sys[k];
     if (!pt || pt.dead) continue;
-    addAirSubsysDmg(W, A, k, pt.max * burn);
-    hit[k] = true;
+    addAirSubsysDmg(W, A, k, pt.max * S.burnFracPerSec * dt);
   }
   if (cred) A.cred = cred;
-  // 엔진 열손상 (맞은 엔진): 단발은 L 슬롯 하나
-  if (hit.engL) applyHpmEngineDegrade(A, 'L');
-  if (hit.engR && !singleEng) applyHpmEngineDegrade(A, 'R');
-  // 발화: AIR_FIRE_SPEC.partIgnitionMul이 tryIgnitePart 안에서 곱해지므로, 중심 최종 확률(S.ignite)을 배율로 나눠 넘긴다
-  const mulT = (typeof AIR_FIRE_SPEC !== 'undefined' && AIR_FIRE_SPEC.partIgnitionMul) || {};
-  const baseP = { engL: S.ignite.engine, engR: S.ignite.engine, fuselage: S.ignite.fuselage, wingL: S.ignite.wing, wingR: S.ignite.wing };
-  const fires = [];
-  if (typeof tryIgnitePart === 'function') {
-    for (const k of Object.keys(baseP)) {
-      if (!hit[k] || !A.alive || (singleEng && k === 'engR')) continue;
-      if (tryIgnitePart(W, A, k, baseP[k] / (mulT[k] || 1), rn, shooter || null, false)) fires.push(k);
-    }
-  }
-  // 엔진 정지: flyAI / aiBomber가 타이머를 읽는다 (재타격 시 10초로 갱신, 스풀업 중이면 다시 정지)
-  A.hpmFlameoutT = S.flameoutT;
-  A.hpmSpoolT = 0;
   hpmFinishAirDamage(W, A, S.hitLabel);
-  return { hit, fires, dHp: Math.max(0, before - (A.alive ? A.hp : 0)) };
+  return Math.max(0, before - (A.alive ? A.hp : 0));
 }
 
-// 플레이어(적 HPM 피격, 멀티 원격 미사일의 복제 기폭): 엔진 연료 차단(engFuelCut)으로 추력·AB를 끊고 flameoutT 뒤 자동 재시동(engSpoolT = spoolT)
-//  직접 피해는 슈터 쪽 hit claim이 서버 권위로 보내므로 여기서는 비피해 효과(엔진 정지 · 열손상 · 발화)만 적용한다
-function hpmHitPlayer(W, P, rn, shooter) {
+// AI 로컬 표적의 발화 판정(1초마다): 이미 불타는 부위는 건너뛴다. AIR_FIRE_SPEC.partIgnitionMul이 tryIgnitePart 안에서 곱해지므로 최종 확률(S.igniteRoll)을 배율로 나눠 넘긴다
+function hpmIgniteRollAi(W, A, shooter) {
   const S = HPM_SPEC;
-  if (!P || !P.alive) return null;
+  const sys = A.subsys;
+  const fires = [];
+  if (!sys || typeof tryIgnitePart !== 'function') return fires;
+  const mulT = (typeof AIR_FIRE_SPEC !== 'undefined' && AIR_FIRE_SPEC.partIgnitionMul) || {};
+  const singleEng = hpmIsSingleEngine(A);
+  const baseP = { engL: S.igniteRoll.engine, engR: S.igniteRoll.engine, fuselage: S.igniteRoll.fuselage, wingL: S.igniteRoll.wing, wingR: S.igniteRoll.wing };
+  for (const k of Object.keys(baseP)) {
+    if (!A.alive || (singleEng && k === 'engR')) continue;
+    const pt = sys[k];
+    if (!pt || pt.dead) continue;
+    if (sys.fires && sys.fires[k] && sys.fires[k].active) continue;
+    if (tryIgnitePart(W, A, k, baseP[k] / (mulT[k] || 1), 1, shooter || null, false)) fires.push(k);
+  }
+  return fires;
+}
+
+// 플레이어(적 HPM 피격, 멀티 원격 미사일의 복제 부착): 엔진 연료 차단(engFuelCut)으로 추력·AB를 끊고 hpmFlameoutT가 소진되면 자동 재시동(engSpoolT = spoolT)
+//  직접 피해는 슈터 쪽 hit claim이 서버 권위로 보내므로 여기서는 비피해 효과(엔진 정지 · 열손상 · 발화)만 적용한다. 매 프레임 호출해도 안전하다(이미 끊긴 엔진은 건드리지 않음)
+function hpmCutPlayerEngines(P) {
+  if (!P || !P.alive) return;
   if (!P.engFuelCut) P.engFuelCut = { L: false, R: false };
   if (!P.engExtinguished) P.engExtinguished = { L: false, R: false };
   if (!P.engExploded) P.engExploded = { L: false, R: false };
   if (!P.engSpoolT) P.engSpoolT = { L: 0, R: 0 };
   const slots = (typeof getEngineSlotKeys === 'function') ? getEngineSlotKeys(P) : ['L', 'R'];
   const mine = P.hpmCutSlots || (P.hpmCutSlots = []);
-  const mulT = (typeof AIR_FIRE_SPEC !== 'undefined' && AIR_FIRE_SPEC.partIgnitionMul) || {};
-  const fires = [];
   for (const sk of slots) {
     if (!P.engFuelCut[sk] && !P.engExtinguished[sk] && !P.engExploded[sk]) {
       P.engFuelCut[sk] = true;
@@ -2801,15 +2830,26 @@ function hpmHitPlayer(W, P, rn, shooter) {
       if (mine.indexOf(sk) < 0) mine.push(sk);
     }
     applyHpmEngineDegrade(P, sk);
+  }
+  P.hpmFlameoutT = Math.max(P.hpmFlameoutT || 0, HPM_SPEC.flameoutHoldT);
+}
+
+// 플레이어 발화 판정(1초마다): 엔진 · 동체 · 주익 — 이미 불타는 부위는 건너뛴다
+function hpmIgniteRollPlayer(W, P, shooter) {
+  const S = HPM_SPEC;
+  const fires = [];
+  if (!P || !P.alive || typeof tryIgnitePart !== 'function') return fires;
+  const mulT = (typeof AIR_FIRE_SPEC !== 'undefined' && AIR_FIRE_SPEC.partIgnitionMul) || {};
+  const burning = (pk) => !!(P.subsys && P.subsys.fires && P.subsys.fires[pk] && P.subsys.fires[pk].active);
+  const slots = (typeof getEngineSlotKeys === 'function') ? getEngineSlotKeys(P) : ['L', 'R'];
+  for (const sk of slots) {
     const pk = (typeof engSlotToPartKey === 'function') ? engSlotToPartKey(sk) : (sk === 'L' ? 'engL' : 'engR');
-    if (typeof tryIgnitePart === 'function' && tryIgnitePart(W, P, pk, S.ignite.engine / (mulT.engL || 1), rn, shooter || null, true)) fires.push(pk);
+    if (burning(pk)) continue;
+    if (tryIgnitePart(W, P, pk, S.igniteRoll.engine / (mulT.engL || 1), 1, shooter || null, true)) fires.push(pk);
   }
-  P.hpmFlameoutT = S.flameoutT;
-  if (typeof tryIgnitePart === 'function') {
-    if (tryIgnitePart(W, P, 'fuselage', S.ignite.fuselage / (mulT.fuselage || 1), rn, shooter || null, true)) fires.push('fuselage');
-    for (const wk of ['wingL', 'wingR']) if (tryIgnitePart(W, P, wk, S.ignite.wing / (mulT[wk] || 1), rn, shooter || null, true)) fires.push(wk);
-  }
-  return { fires };
+  if (!burning('fuselage') && tryIgnitePart(W, P, 'fuselage', S.igniteRoll.fuselage / (mulT.fuselage || 1), 1, shooter || null, true)) fires.push('fuselage');
+  for (const wk of ['wingL', 'wingR']) if (!burning(wk) && tryIgnitePart(W, P, wk, S.igniteRoll.wing / (mulT[wk] || 1), 1, shooter || null, true)) fires.push(wk);
+  return fires;
 }
 
 // 플레이어 엔진 정지 해제(core.js stepPlayer가 flameoutT 소진 시 호출): 우리가 끊은 엔진만 연료를 다시 공급하고 스풀업 시간을 준다
@@ -2825,61 +2865,199 @@ function endHpmFlameoutPlayer(P) {
   P.hpmCutSlots = [];
 }
 
-// 마이크로파탄 기폭: 미사일 소멸 + 보라·흰 팽창 링 + 반경 burstR 구 안 적 항공기 효과 적용. 반환: { n, killed, fires, victims }
-function hpmBurst(W, m, pos) {
+// 부착 기준축: 표적 기체의 f/r/u (없으면 속도 방향에서 유도)
+function hpmFormationBasis(A) {
+  let f = A.f, r = A.r, u = A.u;
+  if (!f || !r || !u) {
+    const v = A.vel || [0, 0, 1];
+    f = V.len(v) > 1 ? V.norm(v) : [0, 0, 1];
+    r = V.cross([0, 1, 0], f);
+    r = V.len(r) > 0.01 ? V.norm(r) : [1, 0, 0];
+    u = V.cross(f, r);
+  }
+  return { f, r, u };
+}
+
+// 표적 기준 편대 위치: 오른쪽 attachOff.r · 위 attachOff.u · 뒤 attachOff.f(음수) — 약 55m
+function hpmFormationPos(A) {
+  const b = hpmFormationBasis(A), o = HPM_SPEC.attachOff;
+  return [
+    A.pos[0] + b.r[0] * o.r + b.u[0] * o.u + b.f[0] * o.f,
+    A.pos[1] + b.r[1] * o.r + b.u[1] * o.u + b.f[1] * o.f,
+    A.pos[2] + b.r[2] * o.r + b.u[2] * o.u + b.f[2] * o.f,
+  ];
+}
+
+// 부착 시도(stepMissile이 이동 직후 호출): 시커가 잡은 적 항공기(m.tgt)가 hpmAttachR 이내면 부착 → true (stepMissile은 즉시 반환)
+//  pool = stepMissile의 적 풀(플레이어 미사일은 적 호위기·폭격기, 적/원격 미사일은 플레이어 쪽). 채프에 속았거나 유도를 잃은 미사일은 부착하지 못한다
+function hpmTryAttach(W, m, pool) {
+  if (m.hpmAttached || m.lost || !m.alive) return false;
+  const T = m.tgt;
+  if (!T || !T.alive || !T.pos || T === m.owner || T.friendly) return false;
+  if (pool.indexOf(T) < 0) return false;
+  const fromPlayer = !!(m.owner && m.owner.kind === 'player' && !m._fromRemote);
+  if (fromPlayer) { if (!isHpmAirTarget(T, W)) return false; }
+  else if (T !== W.player) return false;
+  const R = (m.w && m.w.hpmAttachR) || HPM_SPEC.attachR;
+  if (V.dist(m.pos, T.pos) > R) return false;
+  hpmAttach(W, m, T);
+  return true;
+}
+
+function hpmRingFx(W, pos, dur, r0, r1, col) {
+  if (W.fx && W.fx.length < 480) W.fx.push({ type: 'sigSnap', pos: pos.slice(), t: 0, dur, r0, r1, col });
+}
+
+// 부착 시작: 상태 생성 · 작은 보라 링 · 엔진 열손상(1회) · 엔진 정지 시작 · 슈터 알림
+function hpmAttach(W, m, A) {
   const S = HPM_SPEC;
-  const p = (pos || m.pos).slice();
-  m.alive = false;
   const owner = m.owner;
   const fromPlayer = !!(owner && owner.kind === 'player' && !m._fromRemote);
-  const res = { n: 0, killed: 0, fires: 0, victims: [], pos: p };
-  m.hpmResult = res;
-  if (W.fx && W.fx.length < 480) {
-    W.fx.push({ type: 'sigSnap', pos: p.slice(), t: 0, dur: 1.1, r0: 30, r1: S.burstR, col: [200, 150, 255] });
-    W.fx.push({ type: 'sigSnap', pos: p.slice(), t: 0, dur: 0.6, r0: 10, r1: S.burstR * 0.45, col: [255, 255, 255] });
-  }
-  let pool;
-  if (fromPlayer) pool = hpmTargetPool(W);
-  else if (m.side !== 0 && W.player && W.player.alive && W.player !== owner) pool = [W.player];   // 적(원격) 기체가 쏜 HPM: 플레이어만
-  else pool = [];
-  const cred = fromPlayer ? { by: 'player', type: 'hpm' } : null;
-  for (const A of pool) {
-    if (!A || !A.alive || !A.pos) continue;
-    const d = V.dist(A.pos, p);
-    if (d > S.burstR) continue;
-    const k = clamp(d / S.burstR, 0, 1);
-    const burn = S.burnMaxFrac + (S.burnMinFrac - S.burnMaxFrac) * k;
-    const rn = 1 - (1 - S.igniteEdgeMul) * k;
-    const dir = V.norm(V.sub(A.pos, p));
-    let info = null;
-    if (A.kind === 'player') {
-      info = hpmHitPlayer(W, A, rn, owner);
-    } else if (A.isRemotePlayer || A.mpEscortId || !(typeof usesAirSubsys === 'function' && usesAirSubsys(A))) {
-      // 직접 피해만 (원격 플레이어 · 서버 관리 호위기 · 부위 시스템이 없는 특수기): hurt()가 hit claim / 서버 신고로 전달한다
-      const directFrac = (A.isRemotePlayer || A.mpEscortId) ? burn : burn * 0.5;   // 부위 시스템 없는 특수기(보스 등)는 절반
-      const amt = Math.max(1, Math.round((A.hpMax || A.hp || 100) * directFrac * 10) / 10);
-      if (fromPlayer) recordPlayerDmg(A, 'hpm', amt);
-      hurt(W, A, amt, S.hitLabel, cred, p, dir);
-      info = { direct: amt, fires: [] };
-    } else {
-      info = hpmBurnLocalAi(W, A, burn, rn, owner, cred);
-      if (info && fromPlayer) recordPlayerDmg(A, 'hpm', info.dHp);
-    }
-    if (!info) continue;
-    res.n++;
-    res.fires += (info.fires || []).length;
-    if (!A.alive) res.killed++;
-    res.victims.push({ unit: A, d, burn, rn, info });
+  const mode = A.kind === 'player' ? 'player' : (hpmUsesLocalSubsys(A) ? 'ai' : 'direct');
+  m.hpmAttached = {
+    tgt: A, t: 0, mode, fromPlayer,
+    cred: fromPlayer ? { by: 'player', type: 'hpm' } : null,
+    burnAcc: 0, rollAcc: 0, hurtAcc: 0, pv: A.vel ? A.vel.slice() : null, lastPos: A.pos.slice(), gSm: 1, shakeT: 0, dmgHp: 0,
+  };
+  m.hp = S.missileHp; m.hitRadius = S.bulletHitR;
+  m.tgt = A; m.orig = A;
+  m.lost = false; m.radiating = false; m.burning = false; m.thrustN = 0; m.tvcActive = false; m.reacq = false; m.la = 0;
+  m.trail = [];
+  if (A.vel) m.vel = A.vel.slice();
+  W.hpmAtt = (W.hpmAtt || []).filter((x) => x && x.alive);
+  W.hpmAtt.push(m);
+  hpmRingFx(W, m.pos, 0.5, 5, 45, [200, 150, 255]);
+  if (mode === 'player') {
+    hpmCutPlayerEngines(A);
+  } else if (mode === 'ai') {
+    if (typeof initAirSubsystems === 'function') initAirSubsystems(A);
+    applyHpmEngineDegrade(A, 'L');
+    if (!hpmIsSingleEngine(A)) applyHpmEngineDegrade(A, 'R');
+    A.hpmFlameoutT = Math.max(A.hpmFlameoutT || 0, S.flameoutHoldT);
+    A.hpmSpoolT = 0;
+    if (fromPlayer) A.cred = m.hpmAttached.cred;
   }
   if (fromPlayer) {
-    if (res.n > 0) {
-      call(W, `HPM BURST — ${res.n} AIRCRAFT`, '#c9a2ff');
-      msg(W, `HPM 기폭: ${res.n}기 엔진 정지 ${S.flameoutT.toFixed(0)}초${res.fires ? ` · 화재 ${res.fires}곳` : ''}${res.killed ? ` · 격추 ${res.killed}` : ''}`, 2.6);
-      if (W.stats && W.stats.hits) W.stats.hits.aam++;
-      if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: res.killed > 0 });
-    } else {
-      msg(W, 'HPM 기폭 — 반경 안에 표적 없음', 1.8);
+    call(W, 'HPM ATTACHED', '#c9a2ff');
+    msg(W, `HPM 부착 — ${A.callsign || A.name || (A.kind === 'bomber' ? '폭격기' : '호위기')} · ${S.attachT.toFixed(0)}초간 엔진 정지 + 화상`, 2.6);
+    if (W.stats && W.stats.hits) W.stats.hits.aam++;
+    if (typeof recordHitFeedback === 'function') recordHitFeedback(W, { kill: false });
+  }
+}
+
+// 표적이 받는 비력 부하(G): 플레이어는 P.G, 그 밖(AI · 원격)은 속도 변화에서 유도한 속도 수직 성분 비력(중력 보상 +1G 포함)을 0.12초 지수 평활
+function hpmSampleLoadG(A, st, dt) {
+  const S = HPM_SPEC;
+  let g = null;
+  if (A.kind === 'player' && Number.isFinite(A.G)) g = Math.abs(A.G);
+  else if (A.vel && st.pv && dt > 1e-6) {
+    const ax = (A.vel[0] - st.pv[0]) / dt, ay = (A.vel[1] - st.pv[1]) / dt + G0, az = (A.vel[2] - st.pv[2]) / dt;
+    const sp = V.len(A.vel);
+    if (sp > 20) {
+      const vx = A.vel[0] / sp, vy = A.vel[1] / sp, vz = A.vel[2] / sp;
+      const along = ax * vx + ay * vy + az * vz;
+      const perp2 = ax * ax + ay * ay + az * az - along * along;
+      g = Math.sqrt(Math.max(0, perp2)) / G0;
     }
   }
-  return res;
+  st.pv = A.vel ? A.vel.slice() : null;
+  if (g == null) return st.gSm;
+  st.gSm += (g - st.gSm) * (1 - Math.exp(-dt / S.shakeSmoothT));
+  return st.gSm;
+}
+
+// 부착 해제: why = 'time' 12초 만료 / 'target' 표적 사망 / 'shake' 고G 기동으로 떨어짐 / 'shot' 기총에 격추. 남은 직접 피해를 마저 보낸다
+function hpmDetach(W, m, why) {
+  const S = HPM_SPEC, st = m.hpmAttached;
+  if (!m.alive) return;
+  if (st && st.mode === 'direct' && st.hurtAcc > 0.2 && st.tgt && st.tgt.alive) hpmDirectHurt(W, m, st, st.hurtAcc);
+  m.alive = false;
+  if (why === 'shot') {
+    W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
+  } else if (why === 'target') {
+    hpmRingFx(W, m.pos, 0.5, 5, 40, [200, 150, 255]);
+  } else {
+    hpmRingFx(W, m.pos, 0.9, 8, 110, [200, 150, 255]);
+    hpmRingFx(W, m.pos, 0.6, 4, 50, [255, 255, 255]);
+  }
+  if (st && st.fromPlayer) {
+    if (why === 'shake') msg(W, 'HPM 이탈 — 표적의 급기동에 떨어져 나갔습니다', 2.4);
+    else if (why === 'shot') msg(W, 'HPM 격추됨 — 부착한 마이크로파탄이 기총에 맞았습니다', 2.4);
+    else if (why === 'time') msg(W, 'HPM 작동 종료', 1.6);
+  }
+}
+
+// 직접 피해 경로(원격 플레이어 · 서버 관리 호위기 · 특수기): acc초 분량을 hurt() 한 번으로 보낸다 (특수기는 절반)
+function hpmDirectHurt(W, m, st, accSec) {
+  const S = HPM_SPEC, A = st.tgt;
+  const frac = (A.isRemotePlayer || A.mpEscortId) ? 1 : 0.5;
+  const amt = Math.max(0.5, Math.round((A.hpMax || A.hp || 100) * S.burnFracPerSec * accSec * frac * 10) / 10);
+  if (st.fromPlayer && typeof recordPlayerDmg === 'function') recordPlayerDmg(A, 'hpm', amt);
+  hurt(W, A, amt, S.hitLabel, st.cred, m.pos, V.norm(V.sub(A.pos, m.pos)));
+}
+
+// 부착 중 매 프레임(stepMissile 맨 앞에서 분기): 편대 추종 · 효과 · 해제 조건
+function hpmStepAttached(W, m, dt) {
+  const S = HPM_SPEC, st = m.hpmAttached, A = st.tgt;
+  m.t += dt; st.t += dt;
+  if (!A || !A.alive || !A.pos) { hpmDetach(W, m, 'target'); return; }
+  // 편대 추종: 위치는 시간상수 attachLerpT로 편대 위치에 수렴, 속도는 표적과 같다 (표적에 붙어 있는 모습)
+  const want = hpmFormationPos(A);
+  const k = 1 - Math.exp(-dt / S.attachLerpT);
+  // 표적이 이번 프레임에 움직인 만큼 함께 이동한 뒤(기준 좌표계 고정) 남은 편대 위치 오차만 부드럽게 줄인다 — 이동 중에도 오프셋이 시간상수 지연으로 벌어지지 않는다
+  const mv = st.lastPos ? [A.pos[0] - st.lastPos[0], A.pos[1] - st.lastPos[1], A.pos[2] - st.lastPos[2]] : [0, 0, 0];
+  st.lastPos = A.pos.slice();
+  const px = m.pos[0] + mv[0], py = m.pos[1] + mv[1], pz = m.pos[2] + mv[2];
+  m.pos = [px + (want[0] - px) * k, py + (want[1] - py) * k, pz + (want[2] - pz) * k];
+  if (A.vel) m.vel = A.vel.slice();
+  m.radiating = false; m.lost = false;
+  // 고G 기동으로 떨어뜨리기
+  const g = hpmSampleLoadG(A, st, dt);
+  if (g >= S.shakeG) st.shakeT += dt;
+  if (st.shakeT >= S.shakeT) { hpmDetach(W, m, 'shake'); return; }
+  // 효과
+  const shooter = m.owner;
+  if (st.mode === 'player') {
+    hpmCutPlayerEngines(A);
+    st.rollAcc += dt;
+    while (st.rollAcc >= S.igniteRollT) { st.rollAcc -= S.igniteRollT; hpmIgniteRollPlayer(W, A, shooter); }
+  } else if (st.mode === 'ai') {
+    A.hpmFlameoutT = Math.max(A.hpmFlameoutT || 0, S.flameoutHoldT);
+    A.hpmSpoolT = 0;
+    st.burnAcc += dt;
+    if (st.burnAcc >= S.burnTickT) {
+      const dtB = st.burnAcc; st.burnAcc = 0;
+      const dHp = hpmBurnTickAi(W, A, dtB, st.cred);
+      if (st.fromPlayer && dHp > 0 && typeof recordPlayerDmg === 'function') recordPlayerDmg(A, 'hpm', dHp);
+      if (!A.alive) { hpmDetach(W, m, 'target'); return; }
+    }
+    st.rollAcc += dt;
+    while (st.rollAcc >= S.igniteRollT && A.alive) { st.rollAcc -= S.igniteRollT; hpmIgniteRollAi(W, A, shooter); }
+  } else {
+    st.hurtAcc += dt;
+    if (st.hurtAcc >= S.hurtAggT) { const acc = st.hurtAcc; st.hurtAcc = 0; hpmDirectHurt(W, m, st, acc); }
+    if (!A.alive) { hpmDetach(W, m, 'target'); return; }
+  }
+  if (st.t >= S.attachT) hpmDetach(W, m, 'time');
+}
+
+// 부착탄에 대한 기총탄 명중 판정(stepBullet이 탄마다 호출 · 부착탄이 없으면 즉시 반환): 어느 쪽 탄이든 맞으면 b.dmg x bulletDmgMul(최소 bulletDmgMin)만큼 HP 감소
+function hpmBulletHit(W, b, p0, dt) {
+  const L = W.hpmAtt;
+  if (!L || !L.length) return false;
+  const S = HPM_SPEC;
+  for (let i = 0; i < L.length; i++) {
+    const m = L[i];
+    if (!m || !m.alive || !m.hpmAttached) continue;
+    const d0 = V.sub(V.madd(m.pos, m.vel, -dt), p0);
+    const sc = segClosest(d0, V.sub(m.vel, b.vel), dt);
+    if (sc.dist < S.bulletHitR) {
+      b.alive = false;
+      m.hp -= clamp((b.dmg || 3) * S.bulletDmgMul, S.bulletDmgMin, S.missileHp);
+      if (m.hp <= 0) hpmDetach(W, m, 'shot');
+      else if (W.fx && W.fx.length < 480) W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 1.2, big: false });
+      return true;
+    }
+  }
+  return false;
 }

@@ -1964,7 +1964,7 @@ function stepRwr(W, P, dt) {
     out.push({ brg: brgOf(m.pos), missile: true, d, dy: m.pos[1] - P.pos[1], cat: 'П', pwr: pwrOf(d, 'MSL', 28000) });
   }
   // MAWS(현대기 전용, 구형 서방/동구 아날로그 RWR 미지원): IR 미사일 접근 시 RWR에 `IR` 마커 표시
-  if (P.ac.maws && !isWestAnalog) for (const m of W.missiles) if (m.alive && m.tgt === P && !m.radiating && V.dist(m.pos, P.pos) < P.ac.maws.range) {
+  if (P.ac.maws && !isWestAnalog) for (const m of W.missiles) if (m.alive && !m.hpmAttached && m.tgt === P && !m.radiating && V.dist(m.pos, P.pos) < P.ac.maws.range) {
     const d = V.dist(m.pos, P.pos);
     out.push({ brg: brgOf(m.pos), missile: true, irMissile: m.w && m.w.seek === 'IR', d, dy: m.pos[1] - P.pos[1], cat: 'П', pwr: pwrOf(d, 'MSL', 14000), maws: true });
   }

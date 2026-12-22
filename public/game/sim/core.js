@@ -2956,7 +2956,7 @@ function stepPlayer(W, p, inp, dt) {
     }
     p._gen6TgtDistM = g6TgtDistM;
   }
-  const g6MslThreat = !!(W && Array.isArray(W.missiles) && W.missiles.some((m) => m && m.alive && !m.fromPlayer && m.tgt === p && m.pos && V.dist(p.pos, m.pos) < 18000));
+  const g6MslThreat = !!(W && Array.isArray(W.missiles) && W.missiles.some((m) => m && m.alive && !m.hpmAttached && !m.fromPlayer && m.tgt === p && m.pos && V.dist(p.pos, m.pos) < 18000));
   const gen6Trait = (typeof evalGen6Trait === 'function')
     ? evalGen6Trait(ac.key, {
         override: p.gen6Override || 'AUTO',
@@ -3015,7 +3015,7 @@ function stepPlayer(W, p, inp, dt) {
   for (const sk of engSlots) {
     if (p.engSpoolT[sk] > 0) p.engSpoolT[sk] = Math.max(0, p.engSpoolT[sk] - dt);
   }
-  // HPM 마이크로파탄 피격(원격 HPM 복제 기폭): 엔진 정지 시간이 끝나면 끊었던 엔진에 연료를 다시 공급하고 스풀업(engSpoolT)으로 복귀
+  // HPM 마이크로파탄 피격(원격 HPM 복제 미사일의 부착): 부착이 끝나 hpmFlameoutT가 소진되면 끊었던 엔진에 연료를 다시 공급하고 스풀업(engSpoolT)으로 복귀
   if (p.hpmFlameoutT > 0) {
     p.hpmFlameoutT = Math.max(0, p.hpmFlameoutT - dt);
     if (p.hpmFlameoutT <= 0 && typeof endHpmFlameoutPlayer === 'function') endHpmFlameoutPlayer(p);

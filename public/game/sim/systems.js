@@ -3968,7 +3968,7 @@ function recordBlackboxSample(W, force) {
   const threats = [];
   const enemyShooterIds = new Set();
   for (const m of (W.missiles || [])) {
-    if (!m.alive || !m.owner || m.owner.side !== 1) continue;
+    if (!m.alive || m.hpmAttached || !m.owner || m.owner.side !== 1) continue;
     if (m.tgt !== P && m.orig !== P) continue;
     const seduced = (m.orig === P && m.tgt !== P);
     const passed = (m.t > 1.2 && V.dist(m.pos, P.pos) < 1600 && rangeRate(m.pos, m.vel, P.pos, P.vel) > 35);

@@ -336,7 +336,7 @@
         // 적 미사일 위협 / STT 락온 탐색
         let minMslTti = Infinity;
         for (const m of (W.missiles || [])) {
-          if (!m.alive || m.lost || m.tgt !== P) continue;
+          if (!m.alive || m.lost || m.hpmAttached || m.tgt !== P) continue;
           const dm = (typeof V !== 'undefined') ? V.dist(m.pos, P.pos) : 5000;
           const ms = (typeof V !== 'undefined') ? Math.max(150, V.len(m.vel || [0, 0, 300])) : 400;
           minMslTti = Math.min(minMslTti, dm / ms);
