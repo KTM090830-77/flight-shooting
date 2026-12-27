@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TO 1F-TUA-1 — THE UNSUNG ACE 기술·전술 비행교범</title>
+  <title>TO 1F-TUA-1 — 전투기 기술·전술 비행교범</title>
   <style>
     /* =========================================================================
-       THE UNSUNG ACE — TECHNICAL ORDER STYLE SHEET (FALCON BMS MANUAL FORMAT)
+       TECHNICAL ORDER STYLE SHEET
        수정 안내:
        - 폰트, 색상, 여백은 :root 변수를 변경하여 일괄 조정할 수 있다.
        - 인쇄/PDF 변환 시 A4 용지 기준 @page 규칙과 .page-break 가 자동 적용된다.
@@ -382,731 +382,1634 @@
   </style>
 </head>
 <body>
-
-  <!-- 웹 브라우저 열람 시 인쇄용 상단 바 (PDF 출력 시 자동 숨김) -->
-  <div class="web-toolbar no-print">
-    <span><strong>TO 1F-TUA-1</strong> — THE UNSUNG ACE 기술·전술 비행교범 (HTML 원본)</span>
-    <button type="button" onclick="window.print()">인쇄 / PDF 저장</button>
-  </div>
-
   <div class="document-wrap">
-
-    <!-- =======================================================================
-         표지 (COVER PAGE)
-         ======================================================================= -->
     <section class="cover-page">
       <div>
-        <div class="cover-top">
-          <span>TECHNICAL ORDER 1F-TUA-1</span>
-          <span>EDITION 2026.12 / REV 1.0</span>
-        </div>
-        <div class="cover-class">UNCLASSIFIED // FOR FLIGHT SIMULATION &amp; TACTICAL TRAINING USE ONLY</div>
+        <div class="cover-top"><span>TECHNICAL ORDER 1F-TUA-1</span><span>REV 2.0</span></div>
+        <div class="cover-class">RESTRICTED // AIRCREW USE ONLY</div>
       </div>
-
       <div class="cover-hero">
         <div class="cover-to-num">TO 1F-TUA-1</div>
-        <h1 class="cover-title">THE UNSUNG ACE<br />기술·전술 비행교범</h1>
-        <div class="cover-subtitle">기체 역학 · 항전/센서 · 무장 운용 · 전자전/정찰 · 공방전 작전 지침서</div>
-        <div class="cover-eng">TECHNICAL &amp; TACTICAL FLIGHT MANUAL — SYSTEMS, AVIONICS, WEAPONS &amp; MULTIPLAYER OPERATIONS</div>
+        <h1 class="cover-title">전투기<br />기술·전술 비행교범</h1>
+        <div class="cover-subtitle">비행 특성 · 항전/센서 · 무장 운용<br />전자전/정찰 · 비상 절차 · 지휘통제</div>
+        <div class="cover-eng">TECHNICAL &amp; TACTICAL FLIGHT MANUAL</div>
       </div>
-
       <div class="cover-meta-box">
-        <p><strong>적용 대상:</strong> The Unsung Ace 3D 전투비행 시뮬레이터 (웹 / PWA / Electron 데스크톱 빌드 및 멀티플레이어 서버)</p>
-        <p><strong>문서 목적:</strong> 본 교범은 Falcon BMS 기술교범(Technical Manual)의 문서 체계를 준용하여, 본 시뮬레이터에 구현된 전 기체(134종), 15종 익형 공력 모델, 레이더/센서, 공대공·공대지·특수 무장, 전자전(EW) 및 정찰(RECON) 체계, 손상 통제 비상 절차, 멀티플레이어 공방전(Capital Conquest) 운용 규정을 기술한다.</p>
-        <p><strong>개정 및 유지보수:</strong> 본 문서의 원본은 <code>docs/TUA-Technical-Manual.html</code>이며, <code>node scripts/build_manual_pdf.cjs</code> 명령으로 인쇄용 PDF(<code>docs/TUA-Technical-Manual.pdf</code>)를 재생성할 수 있다.</p>
+        <p><strong>적용 대상:</strong> 전 고정익·회전익 조종사 및 조기경보통제기 지휘관</p>
+        <p><strong>문서 목적:</strong> 탑승 기체와 장비가 실제로 어떻게 동작하는지, 그때 조종사가 무엇을 해야 하는지를 규정한다.</p>
       </div>
-
-      <div class="cover-footer">
-        <span>PUBLISHED BY: THE UNSUNG ACE FLIGHT SYSTEMS</span>
-        <span>DOCUMENT ID: TUA-TM-001</span>
-      </div>
+      <div class="cover-footer"><span>ISSUED BY: IAF AIR OPERATIONS COMMAND</span><span>DOCUMENT ID: TUA-TM-001</span></div>
     </section>
 
-    <!-- =======================================================================
-         문서 관리, 범례 및 목차 (FRONT MATTER & TOC)
-         ======================================================================= -->
     <section class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>문서 관리 및 목차</span>
-      </div>
-
-      <h2>문서 개정 이력 (RECORD OF REVISIONS)</h2>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:12%;">개정 번호</th>
-            <th style="width:18%;">발행 일자</th>
-            <th style="width:24%;">적용 기준</th>
-            <th>주요 변경 내용</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="col-mono col-center">REV 1.0</td>
-            <td class="col-mono col-center">2026-12-15</td>
-            <td class="col-mono">134 Aircraft / 38 Modules</td>
-            <td>초판 발행. 15종 익형 모델, STT/DTT/MTT 및 GMTI 레이더, INS 관성·재조명 SARH, 정찰기 4종 및 정찰 포드 체계, AWACS 비무장 및 기지 방공(CIWS/SAM), 공방전 50 PT 예산제 및 훈장 체계 반영.</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h2>경고·주의·참고 표기 기준 (SAFETY &amp; ADVISORY NOTICES)</h2>
-      <p>본 교범은 조종사의 안전과 전술적 정확성을 확보하기 위하여 다음과 같은 세 단계의 강조 구문을 사용한다.</p>
-
-      <div class="callout warning">
-        <span class="callout-title">경고 (WARNING)</span>
-        절차를 준수하지 않을 경우 기체의 즉각적인 파괴, 엔진 비격납 폭발, 조종사 의식 상실(G-LOC) 또는 임무 실패로 직결되는 치명적 위험 사항을 명시한다.
-      </div>
-      <div class="callout caution">
-        <span class="callout-title">주의 (CAUTION)</span>
-        장비의 기능 저하, 무장 유도 실패, 연료 과소모, 아군 오인 재밍 또는 전술적 불이익을 초래할 수 있는 운용상 주의 사항을 명시한다.
-      </div>
-      <div class="callout note">
-        <span class="callout-title">참고 (NOTE)</span>
-        체계의 설계 의도, 실기 고증 배경, 보조 단축키 또는 전술 운용 시 유용한 보충 정보를 제공한다.
-      </div>
-
-      <h2>목차 (TABLE OF CONTENTS)</h2>
+      <div class="running-header"><span>TO 1F-TUA-1</span><span>표기 기준 및 목차</span></div>
+      <h2>경고·주의·참고 표기 기준</h2>
+      <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>지키지 않으면 기체나 조종사를 잃거나 임무에 실패하는 사항.</div>
+      <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>장비 성능 저하, 무장 유도 실패, 전술적 불이익을 부르는 사항.</div>
+      <div class="callout note"><span class="callout-title">참고 (NOTE)</span>운용에 도움이 되는 보충 정보.</div>
+      <h2>목차</h2>
       <ul class="toc-list">
-        <li class="toc-ch"><a href="#ch1">제1장 일반 개요 및 체계 구성</a><span>CH 1</span></li>
-        <li class="toc-sub"><a href="#sec1-1">1.1 시뮬레이터 아키텍처 및 모듈 구성</a><span>1.1</span></li>
-        <li class="toc-sub"><a href="#sec1-2">1.2 기체 트리, 세대 분류 및 배틀 패스 체계</a><span>1.2</span></li>
-        <li class="toc-sub"><a href="#sec1-3">1.3 난이도 설정 및 고증 원칙</a><span>1.3</span></li>
-
-        <li class="toc-ch"><a href="#ch2">제2장 비행 역학, 익형 특성 및 특수 기동</a><span>CH 2</span></li>
-        <li class="toc-sub"><a href="#sec2-1">2.1 15종 익형(Wing Planform) 공력 특성표</a><span>2.1</span></li>
-        <li class="toc-sub"><a href="#sec2-2">2.2 FCS, 과G(Over-G) 한계 및 G-LOC 생리 모델</a><span>2.2</span></li>
-        <li class="toc-sub"><a href="#sec2-3">2.3 추력편향(TVC), 가변익 및 VTOL/STOVL 운용</a><span>2.3</span></li>
-        <li class="toc-sub"><a href="#sec2-4">2.4 지형추적레이더(TFR) 및 항공모함 착함 절차</a><span>2.4</span></li>
-
-        <li class="toc-ch"><a href="#ch3">제3장 항전 장비, 레이더 및 센서 운용</a><span>CH 3</span></li>
-        <li class="toc-sub"><a href="#sec3-1">3.1 레이더 소자별 동시 추적 한계 (STT / DTT / MTT)</a><span>3.1</span></li>
-        <li class="toc-sub"><a href="#sec3-2">3.2 공대공 탐색·추적 모드 및 공대지 GMTI/SAR 레이더</a><span>3.2</span></li>
-        <li class="toc-sub"><a href="#sec3-3">3.3 IRST/EOTS, 스텔스(RCS), NCTR 및 데이터링크</a><span>3.3</span></li>
-
+        <li class="toc-ch"><a href="#ch1">제1장 일반</a><span>CH 1</span></li>
+        <li class="toc-sub"><a href="#sec1-1">1.1 적용 범위</a><span>1.1</span></li>
+        <li class="toc-sub"><a href="#sec1-2">1.2 기체 계통과 병과</a><span>1.2</span></li>
+        <li class="toc-sub"><a href="#sec1-3">1.3 세대별 장비 수준</a><span>1.3</span></li>
+        <li class="toc-sub"><a href="#sec1-4">1.4 조종석 시현 장비</a><span>1.4</span></li>
+        <li class="toc-sub"><a href="#sec1-5">1.5 출격 전 점검</a><span>1.5</span></li>
+        <li class="toc-ch"><a href="#ch2">제2장 비행 특성 및 기동</a><span>CH 2</span></li>
+        <li class="toc-sub"><a href="#sec2-1">2.1 익형별 비행 특성</a><span>2.1</span></li>
+        <li class="toc-sub"><a href="#sec2-2">2.2 비행제어컴퓨터(FCS)와 하중 한계</a><span>2.2</span></li>
+        <li class="toc-sub"><a href="#sec2-3">2.3 G 생리 현상</a><span>2.3</span></li>
+        <li class="toc-sub"><a href="#sec2-4">2.4 에너지와 선회</a><span>2.4</span></li>
+        <li class="toc-sub"><a href="#sec2-5">2.5 연료, 애프터버너, 중량</a><span>2.5</span></li>
+        <li class="toc-sub"><a href="#sec2-6">2.6 플랩</a><span>2.6</span></li>
+        <li class="toc-sub"><a href="#sec2-7">2.7 이륙 및 착륙</a><span>2.7</span></li>
+        <li class="toc-sub"><a href="#sec2-8">2.8 추력편향(TVC) 및 받음각 리미터</a><span>2.8</span></li>
+        <li class="toc-sub"><a href="#sec2-9">2.9 가변익 및 가변 형상</a><span>2.9</span></li>
+        <li class="toc-sub"><a href="#sec2-10">2.10 수직·단거리 이착륙 (VTOL/STOVL)</a><span>2.10</span></li>
+        <li class="toc-sub"><a href="#sec2-11">2.11 지형추적레이더(TFR)</a><span>2.11</span></li>
+        <li class="toc-sub"><a href="#sec2-12">2.12 항공모함 이착함</a><span>2.12</span></li>
+        <li class="toc-sub"><a href="#sec2-13">2.13 헬리콥터 비행</a><span>2.13</span></li>
+        <li class="toc-ch"><a href="#ch3">제3장 항전 장비 및 센서</a><span>CH 3</span></li>
+        <li class="toc-sub"><a href="#sec3-1">3.1 레이더 탐색·추적 모드</a><span>3.1</span></li>
+        <li class="toc-sub"><a href="#sec3-2">3.2 동시 록온 및 동시 교전 한도</a><span>3.2</span></li>
+        <li class="toc-sub"><a href="#sec3-3">3.3 탐지 거리와 조사각</a><span>3.3</span></li>
+        <li class="toc-sub"><a href="#sec3-4">3.4 도플러 노치</a><span>3.4</span></li>
+        <li class="toc-sub"><a href="#sec3-5">3.5 스텔스 표적 탐지</a><span>3.5</span></li>
+        <li class="toc-sub"><a href="#sec3-6">3.6 공대지 레이더 (GMTI / SAR)</a><span>3.6</span></li>
+        <li class="toc-sub"><a href="#sec3-7">3.7 IRST / EOTS</a><span>3.7</span></li>
+        <li class="toc-sub"><a href="#sec3-8">3.8 레이저 거리측정 및 레이저 경보</a><span>3.8</span></li>
+        <li class="toc-sub"><a href="#sec3-9">3.9 수동 위치탐지 및 협동 삼각측량</a><span>3.9</span></li>
+        <li class="toc-sub"><a href="#sec3-10">3.10 육안 식별: 비행운과 배기 연기</a><span>3.10</span></li>
+        <li class="toc-sub"><a href="#sec3-11">3.11 NCTR (비협조 표적 식별)</a><span>3.11</span></li>
+        <li class="toc-sub"><a href="#sec3-12">3.12 데이터링크</a><span>3.12</span></li>
+        <li class="toc-sub"><a href="#sec3-13">3.13 RWR (레이더 경보 수신기)</a><span>3.13</span></li>
         <li class="toc-ch"><a href="#ch4">제4장 무장 체계 및 교전 절차</a><span>CH 4</span></li>
-        <li class="toc-sub"><a href="#sec4-1">4.1 공대공 유도 미사일 (SARH / INS-SARH / ARH)</a><span>4.1</span></li>
-        <li class="toc-sub"><a href="#sec4-2">4.2 적외선 유도 미사일 및 IRCCM 체계</a><span>4.2</span></li>
-        <li class="toc-sub"><a href="#sec4-3">4.3 공대지 정밀타격, 집속탄(CBU/MW-1) 및 GMTI 무장</a><span>4.3</span></li>
-        <li class="toc-sub"><a href="#sec4-4">4.4 특수 무장(EML/TLS/ADMM/UAV) 및 전술핵 투하</a><span>4.4</span></li>
-
-        <li class="toc-ch"><a href="#ch5">제5장 전자전(EW), 방어 기만체 및 정찰(RECON) 작전</a><span>CH 5</span></li>
-        <li class="toc-sub"><a href="#sec5-1">5.1 ESM/EMCON 분리 및 재밍(Spot/Barrage)·HOJ 교전</a><span>5.1</span></li>
-        <li class="toc-sub"><a href="#sec5-2">5.2 채프·플레어·DIRCM 및 견인 디코이 운용</a><span>5.2</span></li>
-        <li class="toc-sub"><a href="#sec5-3">5.3 정찰기(RECON) 4종 운용 및 정찰 포드 다중 스캔</a><span>5.3</span></li>
-
-        <li class="toc-ch"><a href="#ch6">제6장 손상 통제 및 비상 절차 (EMERGENCY PROCEDURES)</a><span>CH 6</span></li>
-        <li class="toc-sub"><a href="#sec6-1">6.1 8부위 독립 손상 모델 및 비행 특성 열화</a><span>6.1</span></li>
-        <li class="toc-sub"><a href="#sec6-2">6.2 다발 엔진(1~6발) 화재 진압 및 개별 연료 차단 절차</a><span>6.2</span></li>
-        <li class="toc-sub"><a href="#sec6-3">6.3 활주로 2단계 보급/수리 및 ADF-11F RAW-F 비상 분리</a><span>6.3</span></li>
-
-        <li class="toc-ch"><a href="#ch7">제7장 멀티플레이어 및 공방전(Capital Conquest) 작전 교범</a><span>CH 7</span></li>
-        <li class="toc-sub"><a href="#sec7-1">7.1 멀티플레이어 5대 모드 및 50 PT 예산제</a><span>7.1</span></li>
-        <li class="toc-sub"><a href="#sec7-2">7.2 AWACS 지휘관 비무장 운용, 지휘 스킬 및 기지 방공(CIWS/SAM)</a><span>7.2</span></li>
-        <li class="toc-sub"><a href="#sec7-3">7.3 정찰기 조기경보 연동, 전술 훈장 및 3D MVP 컷신</a><span>7.3</span></li>
-
-        <li class="toc-ch"><a href="#appa">부록 A: 전체 조작키 및 콜백 일람표 (KEYBIND REFERENCE)</a><span>APP A</span></li>
-        <li class="toc-ch"><a href="#appb">부록 B: 기술 유지보수, 자동 감사 및 PDF 빌드 절차</a><span>APP B</span></li>
+        <li class="toc-sub"><a href="#sec4-1">4.1 기총</a><span>4.1</span></li>
+        <li class="toc-sub"><a href="#sec4-2">4.2 레이더 유도 공대공 미사일</a><span>4.2</span></li>
+        <li class="toc-sub"><a href="#sec4-3">4.3 발사 가능 영역 시현</a><span>4.3</span></li>
+        <li class="toc-sub"><a href="#sec4-4">4.4 다표적 살보</a><span>4.4</span></li>
+        <li class="toc-sub"><a href="#sec4-5">4.5 적외선 유도 미사일</a><span>4.5</span></li>
+        <li class="toc-sub"><a href="#sec4-6">4.6 이탈각 조준 및 HMD</a><span>4.6</span></li>
+        <li class="toc-sub"><a href="#sec4-7">4.7 무유도 폭탄: CCIP 및 CCRP</a><span>4.7</span></li>
+        <li class="toc-sub"><a href="#sec4-8">4.8 집속탄 및 살포기</a><span>4.8</span></li>
+        <li class="toc-sub"><a href="#sec4-9">4.9 유도·활공폭탄</a><span>4.9</span></li>
+        <li class="toc-sub"><a href="#sec4-10">4.10 로켓</a><span>4.10</span></li>
+        <li class="toc-sub"><a href="#sec4-11">4.11 공대지 미사일</a><span>4.11</span></li>
+        <li class="toc-sub"><a href="#sec4-12">4.12 대레이더 미사일</a><span>4.12</span></li>
+        <li class="toc-sub"><a href="#sec4-13">4.13 순항 및 탄도 장거리 타격</a><span>4.13</span></li>
+        <li class="toc-sub"><a href="#sec4-14">4.14 대함 미사일</a><span>4.14</span></li>
+        <li class="toc-sub"><a href="#sec4-15">4.15 대잠 무장</a><span>4.15</span></li>
+        <li class="toc-sub"><a href="#sec4-16">4.16 건십 및 방어 포탑</a><span>4.16</span></li>
+        <li class="toc-sub"><a href="#sec4-17">4.17 공격헬기 무장</a><span>4.17</span></li>
+        <li class="toc-sub"><a href="#sec4-18">4.18 특수 무장</a><span>4.18</span></li>
+        <li class="toc-sub"><a href="#sec4-19">4.19 핵무기</a><span>4.19</span></li>
+        <li class="toc-sub"><a href="#sec4-20">4.20 비상 투하 (JETTISON)</a><span>4.20</span></li>
+        <li class="toc-ch"><a href="#ch5">제5장 전자전, 방어 및 정찰</a><span>CH 5</span></li>
+        <li class="toc-sub"><a href="#sec5-1">5.1 EMCON (전파 방사 통제)</a><span>5.1</span></li>
+        <li class="toc-sub"><a href="#sec5-2">5.2 재밍</a><span>5.2</span></li>
+        <li class="toc-sub"><a href="#sec5-3">5.3 HOJ (재밍원 추적)</a><span>5.3</span></li>
+        <li class="toc-sub"><a href="#sec5-4">5.4 특수 전자전 장비</a><span>5.4</span></li>
+        <li class="toc-sub"><a href="#sec5-5">5.5 광학 위장</a><span>5.5</span></li>
+        <li class="toc-sub"><a href="#sec5-6">5.6 미사일 접근 경보 (MAWS)</a><span>5.6</span></li>
+        <li class="toc-sub"><a href="#sec5-7">5.7 채프·플레어 및 사출 프로그램</a><span>5.7</span></li>
+        <li class="toc-sub"><a href="#sec5-8">5.8 DIRCM 및 예인 디코이</a><span>5.8</span></li>
+        <li class="toc-sub"><a href="#sec5-9">5.9 레이더 유도 미사일 회피</a><span>5.9</span></li>
+        <li class="toc-sub"><a href="#sec5-10">5.10 적외선 유도 미사일 회피</a><span>5.10</span></li>
+        <li class="toc-sub"><a href="#sec5-11">5.11 지대공·함대공 미사일 회피</a><span>5.11</span></li>
+        <li class="toc-sub"><a href="#sec5-12">5.12 정찰기와 정찰 포드</a><span>5.12</span></li>
+        <li class="toc-ch"><a href="#ch6">제6장 손상 통제 및 비상 절차</a><span>CH 6</span></li>
+        <li class="toc-sub"><a href="#sec6-1">6.1 손상 부위와 경고 계기</a><span>6.1</span></li>
+        <li class="toc-sub"><a href="#sec6-2">6.2 부위별 증상과 조치</a><span>6.2</span></li>
+        <li class="toc-sub"><a href="#sec6-3">6.3 주익 절단</a><span>6.3</span></li>
+        <li class="toc-sub"><a href="#sec6-4">6.4 엔진 손상 및 정지</a><span>6.4</span></li>
+        <li class="toc-sub"><a href="#sec6-5">6.5 화재</a><span>6.5</span></li>
+        <li class="toc-sub"><a href="#sec6-6">6.6 엔진 화재 절차 (단발·쌍발)</a><span>6.6</span></li>
+        <li class="toc-sub"><a href="#sec6-7">6.7 연료 누설 및 고갈</a><span>6.7</span></li>
+        <li class="toc-sub"><a href="#sec6-8">6.8 고출력 마이크로파(HPM) 부착탄</a><span>6.8</span></li>
+        <li class="toc-sub"><a href="#sec6-9">6.9 헬리콥터 비상 절차</a><span>6.9</span></li>
+        <li class="toc-sub"><a href="#sec6-10">6.10 비상 탈출</a><span>6.10</span></li>
+        <li class="toc-sub"><a href="#sec6-11">6.11 착륙 후 재보급 및 정비</a><span>6.11</span></li>
+        <li class="toc-sub"><a href="#sec6-12">6.12 전선 보급 및 공중급유 (수도 공방전)</a><span>6.12</span></li>
+        <li class="toc-sub"><a href="#sec6-13">6.13 ADF-11F RAW-F 긴급 분리</a><span>6.13</span></li>
+        <li class="toc-sub"><a href="#sec6-14">6.14 음성 및 HUD 경고 일람</a><span>6.14</span></li>
+        <li class="toc-ch"><a href="#ch7">제7장 지휘통제, 편대 운용 및 기지 방공</a><span>CH 7</span></li>
+        <li class="toc-sub"><a href="#sec7-1">7.1 편대 지시</a><span>7.1</span></li>
+        <li class="toc-sub"><a href="#sec7-2">7.2 편대 레이더 방사 통제</a><span>7.2</span></li>
+        <li class="toc-sub"><a href="#sec7-3">7.3 조기경보통제기 지휘관</a><span>7.3</span></li>
+        <li class="toc-sub"><a href="#sec7-4">7.4 지원 행동</a><span>7.4</span></li>
+        <li class="toc-sub"><a href="#sec7-5">7.5 기지 방공</a><span>7.5</span></li>
+        <li class="toc-sub"><a href="#sec7-6">7.6 정찰 조기경보</a><span>7.6</span></li>
+        <li class="toc-ch"><a href="#appa">부록 A: 약어</a><span>APP A</span></li>
       </ul>
     </section>
 
-    <!-- =======================================================================
-         제1장 일반 개요 및 체계 구성
-         ======================================================================= -->
-    <section id="ch1" class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>제1장 일반 개요 및 체계 구성</span>
-      </div>
-      <div class="chapter-banner">
-        <span class="ch-num">CHAPTER 1 // GENERAL OVERVIEW &amp; SYSTEM ARCHITECTURE</span>
-        <h1>제1장 일반 개요 및 체계 구성</h1>
-      </div>
 
-      <h2 id="sec1-1">1.1 시뮬레이터 아키텍처 및 모듈 구성</h2>
-      <p><strong>The Unsung Ace</strong>는 브라우저(WebGL/Three.js), PWA 및 Electron 데스크톱 환경에서 구동되는 3차원 현대·근미래 공중전 시뮬레이터이다. 클라이언트 엔진은 <code>public/game/</code> 하위 34개 브라우저 스크립트로 모듈화되어 있으며, 멀티플레이어 세션은 Node.js WebSocket 서버(<code>electron/mp-server.cjs</code>)를 통해 상태 동기화 및 서버 권한 판정을 수행한다.</p>
+<section id="ch1" class="page-break">
+  <div class="running-header"><span>TO 1F-TUA-1</span><span>제1장 일반</span></div>
+  <div class="chapter-banner"><span class="ch-num">CHAPTER 1 // GENERAL</span><h1>제1장 일반</h1></div>
 
-      <table>
-        <thead>
-          <tr>
-            <th style="width:26%;">계층 / 디렉터리</th>
-            <th style="width:34%;">핵심 모듈</th>
-            <th>기능 및 책임 범위</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="col-mono">데이터 계층</td>
-            <td class="col-mono">aircraft.js, weapons_data.js, missions_data.js, battlepass.js</td>
-            <td>134종 기체 제원, 무장·기관포·IRCCM 특성, 싱글 캠페인/프리플라이트 임무 및 배틀 패스 정의.</td>
-          </tr>
-          <tr>
-            <td class="col-mono">비행·시스템 계층</td>
-            <td class="col-mono">core.js, damage.js, sensors.js, systems.js, sp_weapons.js</td>
-            <td>6자유도 비행 역학, 15종 익형 공력, 8부위 손상·엔진 화재, 레이더/IRST/EW/정찰 포드, 특수 무장.</td>
-          </tr>
-          <tr>
-            <td class="col-mono">무장 탄도 계층</td>
-            <td class="col-mono">aa_missiles.js, ag_missiles.js, bombs.js, weapons.js</td>
-            <td>공대공(SARH/ARH/IR), 공대지(GMTI/ARM/순항), 유도·무유도·집속탄(CBU/MW-1) 탄도 및 요격 판정.</td>
-          </tr>
-          <tr>
-            <td class="col-mono">렌더링·HUD·UI</td>
-            <td class="col-mono">models.js, hud.js, world.js, hangar.js, main.js</td>
-            <td>절차적 3D 기체 모델링, B-Scope/RWR/CCIP/CCRP HUD, 지형/항모, 격납고/테크트리 및 입력 처리.</td>
-          </tr>
-          <tr>
-            <td class="col-mono">멀티플레이어·AI</td>
-            <td class="col-mono">multiplayer.js, mp/ui.js, mp/cutscene.js, ai.js, mp-server.cjs</td>
-            <td>5대 멀티 모드, AI 편대/AWACS/정찰기, 기지 방공(CIWS/SAM), 훈장 집계 및 3D MVP 컷신 연출.</td>
-          </tr>
-        </tbody>
-      </table>
+  <h2 id="sec1-1">1.1 적용 범위</h2>
+  <p>본 교범은 조종사가 탑승 기체의 비행 특성, 센서, 무장, 방어 수단, 비상 절차, 지휘통제를 숙지하기 위한 기술교범이다. 기종별로 다른 사항은 해당 기종을 표기한다. 비행 중 HUD 시현값과 본 교범의 값이 다르면 HUD를 따른다.</p>
 
-      <h2 id="sec1-2">1.2 기체 트리, 세대 분류 및 배틀 패스 체계</h2>
-      <p>본 시뮬레이터에는 총 <strong>134종</strong>의 운용 가능 기체가 수록되어 있으며, 미국(USAF/USN), 러시아(VKS), 유럽(EU), 중국(PLAAF), 한국/동아시아(ROKAF/JASDF 등), 특수·가상기(SP/BP) 6개 트리로 분류된다. 기체는 항전 및 공력 세대에 따라 <strong>1세대~6세대(1G~6G)</strong>로 구분되며, 세대 차이는 레이더 탐색 거리, 데이터링크(DL) 유무, 시커 조준 방식, 멀티플레이어 출격 비용(PT)에 직접 반영된다.</p>
+  <h2 id="sec1-2">1.2 기체 계통과 병과</h2>
+  <table>
+    <thead><tr><th style="width:24%;">구분</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td>운용 계통</td><td>미국, 러시아, 유럽, 중국, 한국·동아시아, 실험·특수기</td></tr>
+      <tr><td>고정익 병과</td><td>전투기(제공·다목적), 공격기·전폭기, 전략폭격기, 건십, 조기경보통제기, 정찰기</td></tr>
+      <tr><td>회전익 병과</td><td>공격헬기, 수송헬기</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="sec1-3">1.3 세대별 장비 수준</h2>
+  <p>세대는 탑승 전에 가장 먼저 확인한다. 쓸 수 있는 센서와 정보가 달라진다.</p>
+  <table>
+    <thead><tr><th style="width:16%;">세대</th><th>주요 특징 및 제약</th></tr></thead>
+    <tbody>
+      <tr><td>1~2세대</td><td>데이터링크와 HMD가 없다. 제트기는 RWR도 없다. 육안과 기관총, 초기 적외선 미사일이 주력이다.</td></tr>
+      <tr><td>3세대</td><td>데이터링크와 HMD가 없다. 레이더는 TWS 없이 바로 록온한다.</td></tr>
+      <tr><td>4세대</td><td>대부분 데이터링크를 갖춘다. TWS로 여러 항적을 관리한다.</td></tr>
+      <tr><td>4.5세대</td><td>PESA·AESA 레이더, 계열기 식별, 다표적 동시 교전.</td></tr>
+      <tr><td>5세대</td><td>저피탐 형상과 내부 무장창, 정밀 기종 식별.</td></tr>
+      <tr><td>6세대 이후</td><td>강화된 저피탐과 비행 조건에 따라 특성을 바꾸는 적응 비행 체계.</td></tr>
+    </tbody>
+  </table>
+  <p>같은 세대 안에서도 장비가 다르다. HMD, 데이터링크, MAWS, 동시 록온 한도는 각 장의 기종 목록을 따른다.</p>
+
+  <h2 id="sec1-4">1.4 조종석 시현 장비</h2>
+  <table>
+    <thead><tr><th style="width:24%;">장비</th><th>제공 정보</th></tr></thead>
+    <tbody>
+      <tr><td>HUD</td><td>속도, 고도, G, 받음각, 최적 선회속도, 표적 지시, 발사 가능 영역, 각종 경고</td></tr>
+      <tr><td>레이더 화면</td><td>탐색 범위, 항적, 록온 상태, 데이터링크 표적</td></tr>
+      <tr><td>RWR</td><td>전파 위협의 방위와 종류</td></tr>
+      <tr><td>기체 상태도</td><td>부위별 손상, 엔진 상태, 화재</td></tr>
+      <tr><td>음성 경고</td><td>지면 접근, 과G, 실속, 연료 부족, 기만체 부족 등</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="sec1-5">1.5 출격 전 점검</h2>
+  <ul>
+    <li>임무에 맞는 연료량(30·50·75·100%)과 무장을 정한다. 무거울수록 기동성이 떨어진다(2.5절).</li>
+    <li>자기 기체의 익형, 최적 선회속도, FCS 하중 한계를 확인한다(2.1~2.4절).</li>
+    <li>레이더의 동시 록온 한도와 데이터링크 규격을 확인한다(3.2절, 3.12절).</li>
+    <li>RWR 형식과 MAWS 유무를 확인한다(3.13절, 5.6절).</li>
+  </ul>
+</section>
+
+<section id="ch2" class="page-break">
+  <div class="running-header"><span>TO 1F-TUA-1</span><span>제2장 비행 특성 및 기동</span></div>
+  <div class="chapter-banner"><span class="ch-num">CHAPTER 2 // FLIGHT CHARACTERISTICS AND MANEUVERING</span><h1>제2장 비행 특성 및 기동</h1></div>
+
+  <p>본 장의 속도는 노트(kt), 고도는 미터(m), 하중은 G로 표기한다.</p>
+
+  <h2 id="sec2-1">2.1 익형별 비행 특성</h2>
+  <p>주익 형상은 실속 받음각, 선회 중 에너지 손실, 고속 항력, 피치·롤 반응을 결정한다. 탑승 전에 자기 기체의 익형을 확인한다.</p>
+  <table>
+    <thead><tr><th>익형</th><th>해당 기체(예)</th><th>비행 특성</th><th>운용 유의</th></tr></thead>
+    <tbody>
+      <tr><td>직선익</td><td>A-10C, AC-130J, Su-25SM3, YA-9A</td><td>저속 양력이 가장 크다. 실속이 늦고 선회 중 에너지 손실이 작다.</td><td>마하 0.72를 넘으면 항력이 급증하고 기체가 진동한다.</td></tr>
+      <tr><td>후퇴익</td><td>F-4E, MiG-31, Harrier, F-86F, BM-335, Yak-141</td><td>천음속·초음속 가속이 안정적이다.</td><td>고받음각 실속이 약간 이르다.</td></tr>
+      <tr><td>가변후퇴익</td><td>F-14D, Tornado, Su-24, B-1B, Tu-22M3, Tu-160M2, XFA-27</td><td>전개 시 저속 양력, 후퇴 시 저항력.</td><td>2.9절의 후퇴각 관리를 따른다.</td></tr>
+      <tr><td>테이퍼 후퇴익(LERX)</td><td>Su-27·33·34·35, MiG-29, J-15, J-16</td><td>와류 양력으로 고받음각 기수 지향이 우수하다.</td><td>깊은 받음각 선회를 지속하면 속도가 빨리 줄어든다.</td></tr>
+      <tr><td>크롭드 델타</td><td>F-16, F-15, F-2A, F-15S/MTD, XFA-33</td><td>롤이 빠르고 지속선회와 초음속 성능이 균형 있다.</td><td>뚜렷한 약점이 없다.</td></tr>
+      <tr><td>사다리꼴익</td><td>F/A-18, F-22A, F-35, KF-21, FA-50, J-35, YF-23A</td><td>유도항력이 작아 선회 중 에너지를 잘 보존한다.</td><td>마하 1.55 이상에서 항력이 늘어난다.</td></tr>
+      <tr><td>카나드 델타</td><td>Rafale, EF2000, Gripen, JA 37, J-10, J-20, Su-30SM2, CFA-44, ADF-11F, XB-70A, XFV-12A</td><td>실속이 늦고 피치 반응이 빠르다. 고속에서도 강하다.</td><td>고받음각 선회를 지속하면 항력이 늘어난다.</td></tr>
+      <tr><td>무미익 델타</td><td>Mirage IIIE·2000, A-4M</td><td>순간 선회와 롤이 빠르고 초음속 항력이 작다.</td><td>급선회를 지속하면 속도 손실이 매우 크다. 한 번에 승부하고 빠진다.</td></tr>
+      <tr><td>미익 델타</td><td>MiG-21bis, Su-57, Su-75, J-8FR</td><td>초음속 항력이 작고 지속선회가 안정적이다.</td><td>극저속 고받음각 능력은 보통이다.</td></tr>
+      <tr><td>더블 델타</td><td>J 35J, J-7E, F-16XL, SR-71A, YF-12A</td><td>실속이 늦고 초음속 항력이 작다.</td><td>급선회 중 항력이 늘어난다.</td></tr>
+      <tr><td>전진익</td><td>Su-47, ADF-01, ADFX-02</td><td>저속 피치·롤과 고받음각 성능이 매우 우수하다.</td><td>초음속 항력이 크다. 마하 1.48 이상에서 공탄성 플러터가 발생한다.</td></tr>
+      <tr><td>가변 전진익</td><td>X-02S</td><td>2.9절 참조.</td><td>전개 상태의 초음속 비행에서 약한 플러터가 있다.</td></tr>
+      <tr><td>스텔스 무미익 델타</td><td>F-47, F/A-XX, J-36, J-50, GCAP, FCAS, KF-XX, F-3, FA-36, EA-36</td><td>초음속 항력이 가장 작다.</td><td>고받음각 선회는 FCS와 추력편향에 의존한다.</td></tr>
+      <tr><td>다면체 스텔스 델타</td><td>F-117A</td><td>아음속 침투에 적합하다.</td><td>마하 0.92를 넘으면 항력이 급증한다. 선회와 롤이 둔하다.</td></tr>
+      <tr><td>전익기</td><td>B-2A, H-20, PAK-DA</td><td>양력이 크고 유도항력이 매우 작다.</td><td>반응이 둔하다. 마하 0.92 이상에서 항력이 급증한다.</td></tr>
+      <tr><td>특수 하이브리드익</td><td>X-40, PW-Mk.I</td><td>전 속도 영역에서 실속이 늦고 항력이 작다.</td><td>마하 2.25 이상의 고받음각 기동에서 진동한다.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>HUD에 <b>AEROELASTIC FLUTTER</b>가 표시되면 감속한다. <b>CRITICAL MACH DRAG WALL</b>이 표시되면 직선익 기체의 속도 한계에 도달한 것이다.</div>
+
+  <h2 id="sec2-2">2.2 비행제어컴퓨터(FCS)와 하중 한계</h2>
+  <p>FCS가 켜져 있으면(HUD <b>FCS:ON</b>) 기체는 허용 G와 허용 받음각 안에서만 기수를 든다. 저속과 고고도에서는 날개가 낼 수 있는 양력이 먼저 한계가 되어 허용 G에 도달하지 못한다. 음의 G는 -3G로 제한된다.</p>
+  <table>
+    <thead><tr><th>FCS 제한 / 구조 한계(G)</th><th>기체(예)</th></tr></thead>
+    <tbody>
+      <tr><td>14~16 / 20~24</td><td>ADF-11F, X-40, XFA-27, X-02S</td></tr>
+      <tr><td>11~11.5 / 14~16.5</td><td>Su-35S, FA-36, EA-36, ADF-01, F-15S/MTD, ADFX-02, PW-Mk.I</td></tr>
+      <tr><td>9~10.5 / 11~13.8</td><td>F-15C, F-16, F-22A, F-35A, Su-27S, Su-47, Su-57, Rafale, EF2000, J-20</td></tr>
+      <tr><td>7~8.8 / 9~12</td><td>F/A-18, F-35B·C, F-14D, Su-33, A-10C, Tornado, F-4E, MiG-21bis, 1~2세대 제트기</td></tr>
+      <tr><td>5~6.5 / 6.5~10</td><td>Su-24, Su-25SM3, A-6E, F-117A, MiG-31, MiG-25RB, Tu-22M3, AC-130J</td></tr>
+      <tr><td>3~5.8 / 4.5~7.5</td><td>B-1B, Tu-160M2, B-2A, XB-70A, H-6K, H-20, PAK-DA, BM-335, SR-71A</td></tr>
+    </tbody>
+  </table>
+  <p><b>FCS 제한을 해제하면</b>(HUD <b>FCS:OFF</b>) G와 받음각 제한이 사라진다.</p>
+  <p>F-16, F/A-18, Su-27 계열, F-22A, F-35, Rafale, EF2000, Gripen, J-20 등 4~6세대 기체 대부분은 정적 불안정 설계이다. 이 기체의 FCS를 해제하면 순간 선회는 빨라지지만 받음각이 생기는 즉시 기수가 스스로 발산한다. 조종간을 놓지 말고 계속 잡아 주어야 한다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>구조 한계를 0.5초 넘게 초과하면 주익·동체·FCS가 손상된다. 초과량이 클수록 파괴가 빠르다. 음의 G는 두 배로 계산한다. HUD <b>OVER-G STRUCTURE</b>가 표시되면 즉시 조종간을 푼다.</div>
+
+  <h2 id="sec2-3">2.3 G 생리 현상</h2>
+  <p>대부분의 기체에서 조종사는 +5.5G를 넘거나 -2.2G 아래로 내려가면 부담이 쌓이기 시작한다. +G는 시야를 어둡게 하고(블랙아웃), -G는 시야를 붉게 만든다(레드아웃).</p>
+  <table>
+    <thead><tr><th>단계</th><th>조종사가 느끼는 증상</th><th>조치</th></tr></thead>
+    <tbody>
+      <tr><td>부담 누적</td><td>시야 협착, 호흡음</td><td>선회를 늦춘다.</td></tr>
+      <tr><td>한계 근접</td><td><b>G-STRAIN // STICK SLUGGISH</b>. 조종 입력이 절반 가까이 둔해진다.</td><td>즉시 4.9G 이하로 푼다.</td></tr>
+      <tr><td>G-LOC</td><td>약 2.4초 동안 조종 불능</td><td>의식 회복 후 1.6초의 여유 동안 자세를 수습한다.</td></tr>
+    </tbody>
+  </table>
+  <p>9G를 계속 당기면 약 5~7초, 7G는 약 15초 이상, -3G는 약 8~11초 후 의식을 잃는다. 4.9G 이하에서는 수 초 안에 회복한다. 6세대 기체는 약 14G부터, ADF-11F·X-40·X-02S 등 특수기는 20G를 훨씬 넘어서 부담이 시작된다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>저고도에서 G-LOC에 빠지면 회복 전에 지면에 충돌한다. 고도 여유가 없으면 G를 낮게 유지한다.</div>
+
+  <h2 id="sec2-4">2.4 에너지와 선회</h2>
+  <h3>2.4.1 최적 선회속도</h3>
+  <p>HUD 속도 눈금의 <b>OPT</b> 값과 청색 띠가 그 기체의 최적 선회속도이다. 이 속도 부근에서 피치·롤 반응이 가장 좋고 선회 항력이 가장 작다. 이보다 느리거나 빠르면 선회가 둔해진다.</p>
+  <table>
+    <thead><tr><th>구분</th><th>기체별 최적 선회속도(kt)</th></tr></thead>
+    <tbody>
+      <tr><td>저속 특화</td><td>A-10C 275, Su-25SM3 295, F/A-18E 335, Su-35S 355, Su-27S 365, Su-47 365, Rafale 375, MiG-29SMT 375, Mirage 2000 385</td></tr>
+      <tr><td>중속 특화</td><td>F-35A 395, FA-50 395, F-14D 415, KF-21 Block I 420, X-02S 425, F-16C 430</td></tr>
+      <tr><td>고속 특화</td><td>MiG-21bis 455, Tornado IDS 460, EF2000 465, F-22A 485, F-4E 485, F-15C 490, B-1B 525, MiG-31 580</td></tr>
+    </tbody>
+  </table>
+  <h3>2.4.2 에너지 관리</h3>
+  <ul>
+    <li>받음각이 12°를 넘으면 항력이 빠르게 늘고, 45°를 넘으면 급감속한다. 꼭 필요할 때만 깊게 당긴다.</li>
+    <li>고고도에서는 추력과 날개 양력이 함께 줄어 선회 반경이 커진다.</li>
+    <li>저고도 초음속에서는 동압 항력이 급증하여 고고도 최고속도를 낼 수 없다.</li>
+    <li>에어브레이크는 누르고 있는 동안 펼쳐진다(HUD <b>BRK</b>).</li>
+    <li>Tornado, JA 37, F-15S/MTD는 추력을 아이들 아래(-20%까지)로 내려 비행 중에도 역추력을 쓸 수 있다(HUD <b>REVERSE</b>).</li>
+    <li>A-10C, AC-130J, Su-24M, Su-25SM3, Su-34는 지면 위 85m 아래에서 지면효과를 얻는다(HUD <b>G-EFF</b>). 유도항력이 최대 38% 줄고 양력이 최대 14% 늘어난다.</li>
+  </ul>
+  <h3>2.4.3 실속</h3>
+  <p>HUD <b>STALL WARNING</b>이 표시되면 조종간을 풀고 추력을 올려 속도를 회복한다. 기수가 진행 방향과 90° 이상 벌어지면 <b>REVERSE AIRFLOW // TAILSLIDE</b>가 표시된다. 함재기는 약 160kt까지 조종면 효율을 온전히 유지하고, 그 밖의 기체는 약 230kt 아래에서 반응이 둔해지기 시작한다.</p>
+
+  <h2 id="sec2-5">2.5 연료, 애프터버너, 중량</h2>
+  <h3>2.5.1 애프터버너</h3>
+  <ul>
+    <li>추력 50% 이상에서만 점화된다. 50% 아래로 내리면 자동으로 꺼진다.</li>
+    <li>60% 이상 손상된 엔진은 점화되지 않는다. 다발기는 성한 쪽 엔진만 점화되며 기수가 옆으로 쏠린다.</li>
+    <li>최대 애프터버너의 연료 유량은 밀리터리 최대의 수 배이다. 교전이 끝나면 즉시 끈다.</li>
+  </ul>
+  <table>
+    <thead><tr><th>기체(내부 연료 만재)</th><th>밀리터리 최대 지속시간</th><th>애프터버너 최대 지속시간</th></tr></thead>
+    <tbody>
+      <tr><td>F-16C</td><td>약 40분</td><td>약 5분 30초</td></tr>
+      <tr><td>F-15C</td><td>약 39분</td><td>약 5분 20초</td></tr>
+      <tr><td>F/A-18E</td><td>약 51분</td><td>약 7분</td></tr>
+      <tr><td>Su-27S</td><td>약 60분</td><td>약 8분 20초</td></tr>
+    </tbody>
+  </table>
+  <p>내부 연료는 출격 전에 30, 50, 75, 100% 중에서 정한다. 연료가 적으면 가볍고 선회가 좋아진다. 내부 연료가 15% 아래면 <b>Bingo fuel</b> 음성 경고가, 1,000lb 아래면 HUD <b>LOW FUEL</b>이 나온다. 연료가 소진되면 전 엔진이 정지한다.</p>
+  <h3>2.5.2 슈퍼크루즈</h3>
+  <p>다음 기체는 애프터버너 없이 초음속 순항이 가능하다(HUD <b>SCRUISE</b>). 폭탄과 큰 외부 탑재물이 없어야 한다.</p>
+  <p>F-22A, Su-57, Su-75, EF2000, Gripen E, J-20, J-35, MiG-41, YF-23A, F-47, F/A-XX, J-36, J-50, GCAP, FCAS, KF-XX, F-3, FA-36, EA-36, XFA-27, ADF-01, ADFX-02, X-02S, X-40, CFA-44, PW-Mk.I, ADF-11F</p>
+  <h3>2.5.3 탑재물의 영향</h3>
+  <ul>
+    <li>연료와 무장은 총중량에 더해진다. 무거울수록 가속, 상승, 선회가 나빠지고 이착륙 속도가 높아진다.</li>
+    <li>폭탄과 보조 연료탱크는 롤·피치 반응을 둔하게 하고 항력을 더한다. 투하하거나 발사하면 즉시 회복된다.</li>
+    <li>내부 무장창 무장은 외부 항력이 없다.</li>
+    <li>한쪽에서만 무장을 투하하면 기체가 반대쪽으로 롤한다. 좌우 불균형이 남으면 무거운 쪽으로 계속 기운다. 공격기는 자동 트림이 대부분을 상쇄한다.</li>
+    <li>보조 연료탱크의 연료는 내부 연료보다 먼저 소모된다. 빈 탱크는 투하할 때까지 중량과 항력이 남는다.</li>
+    <li>비상 투하 스위치를 약 0.7초 이상 유지하면 보조 연료탱크와 공대지·대함 무장을 일괄 투하한다. 공대공 무장은 남는다.</li>
+  </ul>
+  <h3>2.5.4 특정 기체의 연료·속도 한계</h3>
+  <ul>
+    <li><b>SR-71A:</b> 마하 1.6 아래에서는 기체 틈으로 연료가 초당 약 3.8lb 새어 나온다. 마하 1.8 이상으로 가속하면 틈이 밀봉되어 누출이 멈춘다.</li>
+    <li><b>MiG-25RB:</b> 엔진 제어기가 마하 3.0에서 추력을 제한한다. 리미터를 해제하면 마하 3.2까지 가속하지만 마하 3.0 초과 구간에서 양쪽 엔진이 계속 손상되고 화재가 발생할 수 있다.</li>
+  </ul>
+
+  <h2 id="sec2-6">2.6 플랩</h2>
+  <table>
+    <thead><tr><th>위치</th><th>효과</th><th>용도</th></tr></thead>
+    <tbody>
+      <tr><td>UP</td><td>항력 최소</td><td>순항, 고속</td></tr>
+      <tr><td>COMBAT</td><td>실속 받음각 +3°, 선회 +8%, 항력 소폭 증가</td><td>근접 선회전</td></tr>
+      <tr><td>TAKEOFF</td><td>양력 증가, 실속 받음각 +2.5°</td><td>이륙, 저속 기동</td></tr>
+      <tr><td>LANDING</td><td>양력 최대, 실속 받음각 +4.5°, 항력 대폭 증가</td><td>착륙</td></tr>
+    </tbody>
+  </table>
+  <p>4~6세대 FBW 전투기 대부분은 AUTO 위치를 갖는다(HUD <b>FLP:A</b>). AUTO는 지상에서 TAKEOFF, 기어를 내린 접근 중 255kt 미만에서 LANDING, 마하 0.9 또는 450kt 이상에서 UP을 선택한다. 415kt 미만에서 적기가 6.8km 안에 있거나, 365kt 미만에서 고받음각·고G 선회를 하면 COMBAT을 선택한다. F-4E, F-4EJ Kai, KF-5E는 COMBAT을 수동으로만 선택한다. 그 밖의 기체에는 COMBAT 위치가 없다. FCS 컴퓨터가 파괴되면 AUTO는 그 자리에서 멈추므로 수동으로 조작한다.</p>
+
+  <h2 id="sec2-7">2.7 이륙 및 착륙</h2>
+  <h3>2.7.1 이륙</h3>
+  <p>일반 이륙에서는 <b>117kt</b> 아래에서 기수가 들리지 않는다. HUD에 V1과 Vr이 표시된다. Vr에 도달하고 117kt를 넘으면 기수를 든다. 추력편향(2.8절)과 수직이착륙 기체(2.10절)는 더 낮은 속도에서 뜰 수 있다.</p>
+  <table>
+    <thead><tr><th>기체 (기본 무장, 연료 만재)</th><th>실속 Vs</th><th>회전 Vr</th><th>접근 Vref</th></tr></thead>
+    <tbody>
+      <tr><td>F-16C / F/A-18E</td><td>120</td><td>138</td><td>162</td></tr>
+      <tr><td>F-15C</td><td>116</td><td>134</td><td>157</td></tr>
+      <tr><td>F-22A</td><td>113</td><td>129</td><td>152</td></tr>
+      <tr><td>F-35A</td><td>125</td><td>144</td><td>169</td></tr>
+      <tr><td>Su-27S</td><td>118</td><td>136</td><td>160</td></tr>
+      <tr><td>Rafale C</td><td>103</td><td>119</td><td>139</td></tr>
+      <tr><td>F-4E</td><td>129</td><td>148</td><td>174</td></tr>
+      <tr><td>F-14D</td><td>127</td><td>146</td><td>171</td></tr>
+      <tr><td>A-10C</td><td>109</td><td>125</td><td>147</td></tr>
+      <tr><td>F-86F</td><td>88</td><td>102</td><td>119</td></tr>
+      <tr><td>Tornado IDS</td><td>171</td><td>196</td><td>230</td></tr>
+      <tr><td>MiG-31</td><td>155</td><td>178</td><td>209</td></tr>
+      <tr><td>B-1B</td><td>169</td><td>194</td><td>228</td></tr>
+    </tbody>
+  </table>
+  <p>중량이 다르면 값이 달라진다. 비행 중에는 HUD의 값을 따른다.</p>
+  <h3>2.7.2 착륙 한계</h3>
+  <p>착륙장치는 300kt 미만에서 내릴 수 있다. 접지 중에는 올릴 수 없다. 접근은 Vref, 착륙 플랩으로 실시한다.</p>
+  <table>
+    <thead><tr><th>접지 조건</th><th>일반 기체</th><th>함재 가능 기체</th></tr></thead>
+    <tbody>
+      <tr><td>강하율</td><td>10m/s 이하</td><td>14.5m/s 이하</td></tr>
+      <tr><td>뱅크각</td><td>12° 이하</td><td>15° 이하</td></tr>
+      <tr><td>속도</td><td colspan="2">290kt 이하</td></tr>
+      <tr><td>기수각</td><td>15° 이하</td><td>18° 이하</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>기어를 올린 접지, 활주로 밖 접지, 배면 접지, 강하율·뱅크·속도 초과는 기체를 잃는다. 기수각만 초과하면 꼬리가 지면에 부딪혀(TAILSTRIKE) 엔진이 손상된다.</div>
+  <p>지상 제동은 휠 브레이크를 쓴다. 함재 가능 기체는 140kt 아래에서 후크를 걸어 제동거리를 줄인다. JA 37, Tornado 등 역추력 장착기는 제동이 훨씬 강하고, 정지 후 저속 후진도 가능하다.</p>
+  <h3>2.7.3 자동착륙(ACLS)</h3>
+  <p>활주로나 항공모함 7.5km 이내의 공중에서 ACLS를 켜면 기어를 내리고 3.5° 강하각으로 접근한다. 접근 속도는 약 160kt에서 128kt까지 줄인다. 조종간을 뚜렷하게 움직이면 해제된다. 수도 공방전 작전에서는 제공되지 않는다.</p>
+
+  <h2 id="sec2-8">2.8 추력편향(TVC) 및 받음각 리미터</h2>
+  <table>
+    <thead><tr><th>노즐 형식</th><th>기체</th></tr></thead>
+    <tbody>
+      <tr><td>3차원(피치·요)</td><td>Su-35S, Su-30SM2, Su-57, F-47, F/A-XX, J-36, J-50, GCAP, FCAS, KF-XX, X-2, F-3, X-02S, X-40, XFA-27, ADF-01, ADFX-02, ADF-11F, FA-36, EA-36</td></tr>
+      <tr><td>2차원(피치)</td><td>F-22A, Su-47, F-15S/MTD, CFA-44</td></tr>
+      <tr><td>요 전용(공중 상시 작동)</td><td>XFA-33A, XFA-33B</td></tr>
+    </tbody>
+  </table>
+  <h3>2.8.1 공중 운용</h3>
+  <ul>
+    <li>피치 편향이 있는 기체에서 TVC를 켜면(HUD <b>TVC:ON</b>) 저속에서도 큰 G로 기수를 돌릴 수 있고, 고속에서는 선회 G가 최대 2G 더해진다.</li>
+    <li>받음각 제한을 넘어 기수를 세울 수 있다. 코브라 형태의 급감속 기동에 쓴다.</li>
+    <li>편향을 쓰면 항력이 늘어 속도가 빠르게 줄어든다.</li>
+    <li>엔진이 손상되면 효과가 줄고, 정지하거나 연료가 없으면 효과가 없다.</li>
+  </ul>
+  <h3>2.8.2 지상 운용 (단거리 이륙)</h3>
+  <p>TVC를 켠 채 추력중량비 0.3 이상으로 활주하면 117kt 아래에서도 기수를 들 수 있다. 3차원 노즐과 요 전용 노즐은 저속 지상 선회를 돕는다. 이륙 후 기어를 올리기 전까지는 공중 추가 G와 받음각 초과 기능이 작동하지 않는다(HUD <b>TVC:T/O</b>).</p>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>TVC 기동 직후에는 속도가 없다. 주변에 다른 적기가 있으면 사용하지 않는다.</div>
+  <h3>2.8.3 받음각 리미터 해제 (PW-Mk.I)</h3>
+  <p>공중에서 작동시키면(HUD <b>AOA:ON</b>) 구조 손상과 G-LOC 없이 최대 40G급의 기수 전환이 가능하고, 자신을 추적하는 미사일의 유도력이 절반으로 줄어든다. 해제하면 사용 시간의 8배 동안 냉각이 필요하다. 착지하면 자동 해제된다.</p>
+
+  <h2 id="sec2-9">2.9 가변익 및 가변 형상</h2>
+  <h3>2.9.1 가변후퇴익</h3>
+  <table>
+    <thead><tr><th>기체</th><th>후퇴각 범위</th><th>수동 고정 각도</th></tr></thead>
+    <tbody>
+      <tr><td>Su-24M, Su-24MP</td><td>16~69°</td><td>16 / 45 / 69°</td></tr>
+      <tr><td>Tu-22M3</td><td>20~65°</td><td>20 / 30 / 65°</td></tr>
+      <tr><td>Tu-160M2</td><td>20~65°</td><td>20 / 35 / 65°</td></tr>
+      <tr><td>B-1B</td><td>15~67.5°</td><td>15 / 45 / 67.5°</td></tr>
+      <tr><td>Tornado IDS·GR·ECR</td><td>25~67°</td><td>25 / 45 / 67°</td></tr>
+      <tr><td>F-14D</td><td>20~68°</td><td>20 / 45 / 68°</td></tr>
+      <tr><td>Su-17M4</td><td>30~63°</td><td>30 / 45 / 63°</td></tr>
+      <tr><td>XFA-27</td><td>20~66°</td><td>20 / 42 / 66°</td></tr>
+      <tr><td>XF10F</td><td>13.5~42.5°</td><td>13.5 / 28 / 42.5°</td></tr>
+    </tbody>
+  </table>
+  <p>AUTO에서는 마하수에 따라 후퇴각이 자동으로 바뀐다. 수동 각도는 순서대로 선택하며, 마지막 다음은 다시 AUTO이다. 현재 각도는 HUD <b>SWP</b>에 표시되고 AUTO이면 A가 붙는다.</p>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>날개를 펼친 채 마하 0.86을 넘으면 항력이 늘고 진동한다. <b>WING BUFFET — SWEEP WINGS</b>가 표시되면 후퇴각을 늘리거나 AUTO로 돌린다.</div>
+  <h3>2.9.2 자동 가변 형상</h3>
+  <ul>
+    <li><b>X-02S:</b> 마하 0.80 이하에서 전진익을 펼치고 마하 1.04 이상에서 접는다. 전개 상태는 저속 선회와 롤이 뛰어나고, 수납 상태는 초음속 항력과 레이더 반사가 작다. 받음각 14° 이상의 기동에서는 고속에서도 전개를 유지한다. 완전 전환에 약 2초가 걸리며 수동 조작은 없다.</li>
+    <li><b>XB-70A:</b> 마하 0.95부터 날개 끝을 내리며 마하 1.5에서 25°, 2.5에서 65°가 된다. 고속 항력이 줄고 롤이 조금 둔해진다.</li>
+    <li><b>FA-36, EA-36:</b> 마하 0.95~1.2 사이에서 날개 끝을 40°까지 접는다.</li>
+  </ul>
+  <h3>2.9.3 적응 비행 체계</h3>
+  <p>아래 기체는 비행 조건에 따라 추진·공력 특성을 A와 B로 자동 전환한다. 조종사는 AUTO, A 고정, B 고정을 순서대로 선택할 수 있다.</p>
+  <table>
+    <thead><tr><th>기체</th><th>A</th><th>B</th></tr></thead>
+    <tbody>
+      <tr><td>F-47</td><td>HI-BYPASS: 연료·열 감소 순항</td><td>LO-BYPASS: 추력 증가, 초음속</td></tr>
+      <tr><td>F/A-XX</td><td>DECK-LIFT: 저속 고양력</td><td>STRIKE-SC: 초음속 돌파</td></tr>
+      <tr><td>J-36</td><td>CENTER-OFF: 2발 장거리 순항</td><td>TRI-SURGE: 3발 전출력</td></tr>
+      <tr><td>J-50</td><td>DOGFIGHT: 롤·선회 향상</td><td>LO-CRUISE: 저피탐 순항</td></tr>
+      <tr><td>MiG-41</td><td>TURBOFAN: 저속·저고도</td><td>RAMJET: 마하 1.75 또는 12km 이상의 고속</td></tr>
+      <tr><td>GCAP</td><td>SENSOR-EW: 레이더·재밍 강화</td><td>POWER-CMB: 추력·선회 강화</td></tr>
+      <tr><td>FCAS NGF</td><td>GHOST-NET: 저피탐·레이더</td><td>OMNI-BURST: 선회·롤</td></tr>
+      <tr><td>PAK-DA</td><td>DEEP-CLOAK: 은밀 순항</td><td>EW-BARRAGE: 재밍·회피</td></tr>
+      <tr><td>KF-XX</td><td>STRIKE-LO: 은신 타격</td><td>BORAMAE-DF: 공중전 기동</td></tr>
+      <tr><td>F-3</td><td>SEA-INTERCEPT: 광역 방공</td><td>DOGFIGHT-TV: 근접 격투</td></tr>
+      <tr><td>X-40</td><td>VORTEX-LOCK: 선회</td><td>SLIPSTREAM: 고속</td></tr>
+      <tr><td>CFA-44</td><td>AGILITY: 롤·선회</td><td>CAP-CHARGE: 사격 반동 억제</td></tr>
+      <tr><td>PW-Mk.I</td><td>STABLE: 저열·연료 절감</td><td>OVERDRIVE: 추력·선회(열 신호 증가)</td></tr>
+      <tr><td>ADFX-02</td><td>TACTICAL: 전자전·기동</td><td>SUPERSONIC: 플러터 억제</td></tr>
+      <tr><td>ADF-11F</td><td>OPT:OVERDRIVE: 광학 무장 강화</td><td>CORE:HYPER: 선회·롤 강화</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="sec2-10">2.10 수직·단거리 이착륙 (VTOL/STOVL)</h2>
+  <table>
+    <thead><tr><th>기체</th><th>노즐 단계</th><th>속도 제한</th></tr></thead>
+    <tbody>
+      <tr><td>F-35B, Yak-141, XFV-12A</td><td>0 / 45 / 90°</td><td>200kt 초과 시 전개 불가, 205kt 초과 시 자동 수납</td></tr>
+      <tr><td>Yak-38M</td><td>0 / 45 / 88°</td><td>위와 같다</td></tr>
+      <tr><td>XFA-33A·B</td><td>0 / 45 / 90°</td><td>180kt 초과 시 전개 불가, 185kt 초과 시 자동 수납</td></tr>
+      <tr><td>Harrier GR.3, II, II Plus</td><td>0 / 45 / 82 / 98°</td><td>제한 없음</td></tr>
+    </tbody>
+  </table>
+  <p>노즐은 순서대로 바꾸며 실제로 돌아가는 데 시간이 걸린다. 현재 각도는 HUD <b>STOVL</b> 또는 <b>VIFF</b>에 표시된다. <b>STOVL:LOCK</b>은 과속으로 잠긴 상태이다.</p>
+  <h3>2.10.1 수직 이착륙 절차</h3>
+  <ol>
+    <li>180kt 아래로 감속하고 수직 단계(82~90°)를 선택한다. 추력이 현재 중량을 지탱하는 값으로 자동 설정된다. 중량이 추력을 넘으면 밀리터리 최대가 된다.</li>
+    <li>이후 추력으로 상승과 강하를 조절한다. 저속에서는 자세가 자동으로 수평에 가깝게 유지된다.</li>
+    <li>45° 단계는 단거리 이착륙에 쓴다.</li>
+    <li>노즐을 40° 이상 내리고 접지하면 활주로에서 17.5m/s까지의 강하를 견딘다.</li>
+  </ol>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>중무장·연료 만재 상태에서는 제자리 부양이 안 될 수 있다. 노즐 선택 시 표시되는 추력중량비가 100% 아래면 단거리 활주로 이륙한다. XFV-12A와 XFA-33은 특히 여유가 작다.</div>
+  <p><b>비행 중 노즐 편향(VIFF):</b> 공중에서 노즐을 내리면 급감속하여 뒤의 적기를 앞으로 넘길 수 있다. Harrier의 98° 단계는 역추력 제동이다. 사용 후에는 속도 회복에 시간이 걸린다.</p>
+
+  <h2 id="sec2-11">2.11 지형추적레이더(TFR)</h2>
+  <p>탑재 기체: Su-24M, Su-34, B-1B, Tornado IDS·GR4·GR4A·ECR, F-15E, F-15EX, F-15K(성능개량 포함), F-15JSI, Rafale C·M, X-40, CFA-44, PW-Mk.I, ADFX-02, X-02S, ADF-11F.</p>
+  <ul>
+    <li>작동하면(HUD <b>TFR:100m</b>) 지면·해면 위 100m를 자동 유지한다. 전방 약 3km의 진입 경로가 띠로 표시된다.</li>
+    <li>좌우 선회는 조종사가 한다. 조종간을 크게 당기거나 밀면 조종사 입력이 우선하되, 지면 위 75m 아래에서는 TFR이 우선한다.</li>
+    <li>선회력이 24% 늘고 실속 받음각이 5.5° 늘어난다.</li>
+    <li>작동하면 FCS가 켜진다. 레이돔이나 FCS 컴퓨터가 파괴되면 작동하지 않는다.</li>
+  </ul>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>TFR은 전방 지형만 읽는다. 급경사 앞에서 급선회하면 회피 여유가 없다. <b>PULL UP // TERRAIN</b>이 표시되면 즉시 수동으로 상승한다.</div>
+
+  <h2 id="sec2-12">2.12 항공모함 이착함</h2>
+  <p>함재 가능 기체: F/A-18C·E, EA-18G, F-35B·C, F/A-XX, F-14D, F-8E, A-4M, A-6E, F9F, FJ-4B, XF10F, XFV-12A, FA-36, EA-36, Su-33, MiG-29KR, Yak-38M, Yak-141, Harrier, Sea Hawk, Super Étendard, Rafale M, FCAS, J-15 계열, J-35, CFA-44.</p>
+  <h3>2.12.1 발함</h3>
+  <p>갑판에서 추력을 65% 이상으로 올리면 캐터펄트가 사출한다.</p>
+  <h3>2.12.2 착함</h3>
+  <ol>
+    <li>기어를 내린다. 후크는 함께 준비된다(HUD <b>HOOK:RDY</b>). 220kt 이하에서 기어 또는 플랩을 내리면 저속 양력이 늘어난다(HUD <b>APCH+LIFT</b>).</li>
+    <li>9.5km 안에서 HUD의 IFLOLS(광학착함장치)를 본다. 미트볼을 기준선 중앙에 맞추면 3.5° 강하로 3번 와이어에 걸린다.</li>
+    <li>Vref 부근으로 접지한다. 접지 한계는 2.7.2의 함재 가능 기체 값을 따른다.</li>
+  </ol>
+  <table>
+    <thead><tr><th>와이어</th><th>접지 위치 (갑판 중앙 기준, 함미 쪽)</th><th>결과</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>약 230m</td><td>접지가 이르다. 동체가 손상된다.</td></tr>
+      <tr><td>2, 4</td><td>약 190m, 110m</td><td>정상 착함.</td></tr>
+      <tr><td>3</td><td>약 150m</td><td>목표 착함. 재보급·정비 시간이 절반이 된다.</td></tr>
+      <tr><td>5</td><td>약 70m</td><td>접지가 늦다. 정지 거리가 길다.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>와이어 구간을 벗어나 접지하면 <b>BOLTER</b>이다. 감속되지 않으므로 최대 추력으로 즉시 복행한다.</div>
+  <p>수직이착륙 기체는 노즐을 내리고(35° 이상) 115kt 이하로 접지하면 갑판 어느 곳에서나 착함할 수 있다. 함재기가 아닌 기체는 항공모함에 착함하지 않는다.</p>
+
+  <h2 id="sec2-13">2.13 헬리콥터 비행</h2>
+  <p>대상: AH-64E, Ka-52, Z-10ME, UH-60M, Mi-8AMTSh, Z-20. 컬렉티브로 양력을, 사이클릭으로 기울기를, 페달로 기수 방향을 조절한다. 컬렉티브 50%가 호버 기준이다.</p>
+  <h3>2.13.1 자동 호버(SAS)</h3>
+  <ul>
+    <li><b>HVR:AUTO:</b> 사이클릭을 놓으면 기체가 수평을 잡고 저속에서는 정지한다. 컬렉티브가 43~57%이면 고도도 유지한다.</li>
+    <li><b>HVR:MAN:</b> 더 크게 기울일 수 있어 기동성이 좋다. 드리프트는 조종사가 잡는다. 단일 주로터 기체는 컬렉티브에 따라 토크로 기수가 돌아간다.</li>
+  </ul>
+  <h3>2.13.2 양력 현상</h3>
+  <table>
+    <thead><tr><th>현상</th><th>조건</th><th>효과와 조치</th></tr></thead>
+    <tbody>
+      <tr><td>지면효과(IGE)</td><td>지면 위 15m 이하</td><td>양력이 최대 18% 늘어난다.</td></tr>
+      <tr><td>전이양력(ETL)</td><td>전진 약 21kt 이상</td><td>양력이 최대 15% 늘어난다. 무거울 때는 전진하며 뜬다.</td></tr>
+      <tr><td>와류링(VRS)</td><td>18kt 미만에서 급강하(초당 약 6m 이상) 중 컬렉티브 사용</td><td>양력이 35% 줄고 진동한다. 전진 속도를 얻거나 컬렉티브를 32% 아래로 내린다.</td></tr>
+    </tbody>
+  </table>
+  <h3>2.13.3 한계와 전술 비행</h3>
+  <ul>
+    <li>최대 수평속도는 약 145~165kt, 상승 한도는 약 6,800m이다.</li>
+    <li>지면 위 120m 이하에서 66kt 이하로 비행하면 적 레이더의 탐지 거리가 절반 이하로 줄어든다(HUD <b>NOE:MASK</b>).</li>
+    <li>비상 회피 기동을 실시하면 2km 이내의 접근 미사일 1발을 따돌린다. 다시 쓰려면 10초가 걸린다(HUD <b>EVD</b>).</li>
+    <li>착륙 강하율은 10.5m/s 이하, 기울기는 36° 이하로 한다. 초과하면 손상되고, 크게 초과하면 추락한다.</li>
+  </ul>
+</section>
+
+<section id="ch3" class="page-break">
+  <div class="running-header"><span>TO 1F-TUA-1</span><span>제3장 항전 장비 및 센서</span></div>
+  <div class="chapter-banner"><span class="ch-num">CHAPTER 3 // AVIONICS AND SENSORS</span><h1>제3장 항전 장비 및 센서</h1></div>
+
+  <p>이 장의 거리 값은 표준 기상에서 정상 상태의 장비를 기준으로 한 개략값이다. 모든 센서는 지형에 가려진 표적을 보지 못한다.</p>
+
+  <h2 id="sec3-1">3.1 레이더 탐색·추적 모드</h2>
+  <table>
+    <thead><tr><th>모드</th><th>항적 갱신</th><th>운용</th></tr></thead>
+    <tbody>
+      <tr><td>RWS (탐색)</td><td>약 2.4초 간격</td><td>탐색 범위 안의 표적을 훑는다.</td></tr>
+      <tr><td>TWS (탐색 중 추적)</td><td>1기 약 1초, 추적 수가 늘수록 느려진다</td><td>지정한 표적의 항적을 유지하면서 탐색을 계속한다. 상대 RWR에는 록온 경보가 뜨지 않는다.</td></tr>
+      <tr><td>STT (단일 집중 추적)</td><td>연속</td><td>지정 표적을 록온한다. 상대 RWR에 록온 경보가 뜬다.</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>표적을 선택해 한 번 지정하면 TWS 추적에 올라간다. 연달아 두 번 지정하면 STT 록온한다.</li>
+    <li>3세대 레이더(F-4E, MiG-21bis 등)는 TWS가 없다. 지정하면 바로 STT 록온한다.</li>
+    <li>DTT·MTT가 가능한 기체는 STT 표적을 추가해 나간다. 일괄 록온을 실시하면 록온 거리 안의 가까운 표적부터 한도까지 록온한다.</li>
+    <li>STT가 1기인 기체는 선택 표적을 다른 항적으로 넘기면 STT가 풀린다.</li>
+    <li>STT 중에는 다른 항적의 갱신이 멈추는 레이더가 많다(F-15C, F-16C, Su-27S, Su-35S 등). F/A-18, F-16V, F-22A, F-35C, Su-57, Rafale, Typhoon, J-20 등은 수 초 간격으로 계속 갱신한다.</li>
+  </ul>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>STT는 록온 거리 이탈, 도플러 노치, 지형 차폐, 적 재밍, 스텔스 거리 이탈로 풀린다. 록온 상실 표시가 뜨면 반능동 미사일의 조사 상태를 즉시 확인한다.</div>
+
+  <h2 id="sec3-2">3.2 동시 록온 및 동시 교전 한도</h2>
+  <h3>3.2.1 동시 록온 (STT / DTT / MTT)</h3>
+  <table>
+    <thead><tr><th>동시 록온</th><th>해당 기체</th></tr></thead>
+    <tbody>
+      <tr><td>1기 (STT)</td><td>기계식·펄스 도플러 레이더기 전부(F-16C, F-15C, F/A-18C, Su-27S, MiG-29SMT, F-4E, F-15K, F-15S/MTD 등)와 MiG-31BM</td></tr>
+      <tr><td>2기 (DTT)</td><td>PESA·AESA 실전기(F-16V, F-15EX, F/A-18E, F-22A, F-35, Su-35S, Su-57, Rafale, Typhoon, J-20 등). F-47·J-50 등 6세대 실전기와 XFA-33 계열도 2기다.</td></tr>
+      <tr><td>3기 이상 (MTT)</td><td>ADFX-02·FA-36·EA-36 4기, CFA-44 5기, PW-Mk.I·X-02S·ADF-11F·XFA-27·ADF-01 6기, X-40 10기</td></tr>
+    </tbody>
+  </table>
+  <h3>3.2.2 TWS 다표적 동시 교전</h3>
+  <p>TWS 다표적 교전을 켜면 선택 표적을 1번으로 하여 가까운 순서로 항적을 지정한다. 레이더가 켜져 있어야 하며, IRST/EOTS 상태에서는 쓸 수 없다.</p>
+  <table>
+    <thead><tr><th>표적 수</th><th>대표 기체</th></tr></thead>
+    <tbody>
+      <tr><td>불가</td><td>F-16C, F-15C, F/A-18C, F-14D, F-15J, Su-27S, Su-33, J-15, Gripen C, Tornado, F-4E, MiG-21bis</td></tr>
+      <tr><td>2기</td><td>Su-34, Su-30SM2, Su-47, MiG-29SMT, J-10A, J-35, Mirage 2000-5, F-15E, F-2A, Gripen E, F-35 일본 배치형·핵 타격형, F-47 등 6세대 실전기, XFA-33 계열</td></tr>
+      <tr><td>3기</td><td>F-16V, KF-16U, F-15K, Su-35S, Su-57, Rafale F4 (C/M), J-10C</td></tr>
+      <tr><td>4기</td><td>F-15EX, F-15K 성능개량, F-15S/MTD, F-16XL, F/A-18E, EA-18G, F-22A, F-35A·B·C, MiG-31BM, Su-75, J-16, J-20, KF-21, Rafale F5, Typhoon, ADFX-02, CFA-44, PW-Mk.I, X-40, X-02S, ADF-11F, FA-36, EA-36</td></tr>
+      <tr><td>6기</td><td>XFA-27, ADF-01</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="sec3-3">3.3 탐지 거리와 조사각</h2>
+  <h3>3.3.1 대표 탐지·록온 거리 (전투기급 비스텔스 표적)</h3>
+  <table>
+    <thead><tr><th>기체</th><th>탐지 / 록온 (km)</th><th>기체</th><th>탐지 / 록온 (km)</th></tr></thead>
+    <tbody>
+      <tr><td>MiG-21bis</td><td>32 / 22</td><td>Rafale F4 (C)</td><td>128 / 100</td></tr>
+      <tr><td>F-4E</td><td>58 / 42</td><td>Typhoon</td><td>142 / 112</td></tr>
+      <tr><td>F-16C</td><td>88 / 66</td><td>Su-57</td><td>152 / 122</td></tr>
+      <tr><td>Su-27S</td><td>90 / 66</td><td>Su-35S</td><td>155 / 122</td></tr>
+      <tr><td>F-15C</td><td>112 / 88</td><td>F-22A</td><td>162 / 132</td></tr>
+      <tr><td>F-16V</td><td>118 / 92</td><td>MiG-31BM</td><td>165 / 156</td></tr>
+      <tr><td>F/A-18E</td><td>126 / 98</td><td>F-35A</td><td>168 / 134</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>폭격기급 표적은 25% 더 멀리 잡힌다.</li>
+    <li>요격 전용기(MiG-31, MiG-41, F-14D, F-15JSI, YF-12A)는 록온 거리가 20% 길다. 위 표의 MiG-31BM 값에는 이를 반영했다.</li>
+    <li>하방 탐색: 표적이 400m 이상 아래에 있고 지면 고도 3,500m 미만이면 거리가 줄어든다. MiG-21bis는 약 35%, F-4E는 약 28%, F-15C는 약 8% 줄고 최신 AESA는 거의 영향이 없다.</li>
+    <li>레이돔이 손상되면 탐지 거리가 크게 줄고, 완파되면 레이더가 정지한다. IRST/EOTS 탑재기는 자동으로 광학 센서로 넘어간다.</li>
+  </ul>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>뇌우 속에서 낙뢰를 맞으면 록온과 항적이 모두 사라지고 레이더가 약 6초 동안 재기동한다.</div>
+
+  <h3>3.3.2 조사각</h3>
+  <p>레이더 탐지 범위는 원뿔이 아니라 좌우각과 상하각으로 정해지는 창이다. 상하각은 최대 ±60°다. HUD의 점선 테두리와 레이더 화면의 좌우 폭이 현재 기체의 값을 나타낸다.</p>
+  <table>
+    <thead><tr><th>기체</th><th>좌우각</th><th>기체</th><th>좌우각</th></tr></thead>
+    <tbody>
+      <tr><td>MiG-21bis</td><td>±30° (상하 ±18°)</td><td>F-15EX</td><td>±68°</td></tr>
+      <tr><td>J-7E</td><td>±32° (상하 ±32°)</td><td>Rafale F4</td><td>±70°</td></tr>
+      <tr><td>F-16C</td><td>±60°</td><td>F/A-18C</td><td>±70°</td></tr>
+      <tr><td>Su-27S</td><td>±60° (상하 ±55°)</td><td>F-22A, J-20</td><td>±72°</td></tr>
+      <tr><td>F-15C</td><td>±62°</td><td>Su-57 정면</td><td>±75°</td></tr>
+      <tr><td>F/A-18E</td><td>±66°</td><td>MiG-29SMT</td><td>±85° (상하 ±50°)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.3.3 가동 안테나</h3>
+  <table>
+    <thead><tr><th>기체</th><th>전자주사 창</th><th>기계 구동 포함 최대</th></tr></thead>
+    <tbody>
+      <tr><td>Su-35S, Su-30SM2 (Irbis-E)</td><td>±60°</td><td>±120°</td></tr>
+      <tr><td>Typhoon (CAPTOR-E), Gripen E (ES-05)</td><td>±60°</td><td>±100°</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>안테나 순회를 시작하면 ±60° 창이 초당 60°로 좌우를 오간다. 정지시키면 그 위치에 남는다.</li>
+    <li>고개를 돌려 살피는 동안에는 안테나가 시선 방향(좌우·상하)을 따라가고, 시선을 거두면 그 위치에 남는다.</li>
+    <li>STT 중에는 표적 추종이 우선한다.</li>
+    <li>적외선 무장을 선택하면 순회가 그 위치에서 멈춘다.</li>
+  </ul>
+
+  <h3>3.3.4 Su-57 측면 배열 및 L밴드 배열</h3>
+  <ul>
+    <li><b>측면 배열</b>: 정면 창 바깥부터 좌우 ±120°까지 탐지·록온한다. 거리는 정면의 37%다.</li>
+    <li><b>L밴드 배열(주익 앞전)</b>: 레이더가 켜져 있으면 5·6세대 스텔스기의 <b>방위만</b> 알려 준다. 좌우 ±120°, 상하 ±60°, 방위 오차 약 ±3°이며, 도달 거리는 해당 스텔스 표적 탐지 거리의 약 2배다. 거리 측정, 록온, 사격은 할 수 없다.</li>
+  </ul>
+
+  <h2 id="sec3-4">3.4 도플러 노치</h2>
+  <p>표적 자체의 속도 가운데 레이더 시선 방향 성분이 노치 폭 이하로 떨어지면, 펄스 도플러 레이더는 그 표적을 지면 반사와 구분하지 못한다. 거리 4.5km 밖에서 항적과 록온이 즉시 사라지며, 기종에 따라 약 0.6~3.2초 동안 다시 잡지 못한다.</p>
+  <table>
+    <thead><tr><th>레이더 형식</th><th>노치 폭 (시선 속도)</th></tr></thead>
+    <tbody>
+      <tr><td>AESA</td><td>약 6~17 m/s</td></tr>
+      <tr><td>PESA</td><td>약 15~26 m/s</td></tr>
+      <tr><td>기계식·펄스 도플러</td><td>약 20~48 m/s</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="sec3-5">3.5 스텔스 표적 탐지</h2>
+  <p>스텔스 표적의 탐지 거리는 기종별 기준 거리에 관측 조건을 반영해 정해진다. 아래 값은 4세대 기계식 레이더로 정면에서, 표적이 애프터버너를 끄고 외부 장착물이 없으며 무장창을 닫은 상태를 관측한 기준이다.</p>
+  <table>
+    <thead><tr><th>표적</th><th>탐지 (km)</th><th>록온 (km)</th></tr></thead>
+    <tbody>
+      <tr><td>F-22A / YF-23A</td><td>12</td><td>3 / 2.8</td></tr>
+      <tr><td>F-35 계열</td><td>13</td><td>5</td></tr>
+      <tr><td>J-20 / J-35 / KF-21 Block III</td><td>14</td><td>6~6.8</td></tr>
+      <tr><td>Su-57 / Su-75 / B-1B / SR-71A</td><td>14</td><td>8</td></tr>
+      <tr><td>B-2A / H-20 / PAK DA</td><td>9</td><td>2.6~3.3</td></tr>
+      <tr><td>F-117A</td><td>9.5</td><td>4.2</td></tr>
+      <tr><td>그 밖의 6세대기</td><td>10</td><td>3.8~6</td></tr>
+      <tr><td>Rafale F4, Typhoon, Gripen E, F/A-18E, EA-18G, J-10C</td><td>52</td><td>40</td></tr>
+      <tr><td>KF-21 Block I·II, Rafale F5, X-2</td><td>45</td><td>35</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>관측 조건</th><th>탐지·록온 거리 변화</th></tr></thead>
+    <tbody>
+      <tr><td>측면 (기수 기준 45~135°) 관측</td><td>75% 증가</td></tr>
+      <tr><td>후방 관측</td><td>45% 증가</td></tr>
+      <tr><td>표적 애프터버너 점화</td><td>25% 증가</td></tr>
+      <tr><td>관측 레이더: 6세대 또는 대스텔스 특화 / 5세대 AESA / 그 밖의 AESA·PESA</td><td>30% / 18% / 8% 증가</td></tr>
+      <tr><td>관측 레이더: 3세대 이하</td><td>22% 감소</td></tr>
+      <tr><td>표적 무장 발사 직후 약 5초</td><td>탐지 +12km, 록온 +6km</td></tr>
+      <tr><td>표적 외부 장착물 1개당</td><td>탐지 +2.5km(최대 +18km), 록온 +1.25km(최대 +9km)</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>어떤 경우에도 비스텔스 표적에 대한 자기 레이더의 거리보다 멀어지지는 않는다.</li>
+    <li>IRST/EOTS는 스텔스 형상의 영향을 받지 않는다.</li>
+  </ul>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>F-22A, F-35, Su-57, J-20 등 5·6세대 스텔스기와 KF-21, X-2, B-1B, SR-71A는 외부 장착물이 없고 무장창이 닫혀 있으면 지대공·함대공 레이더는 록온하지 못한다. 무장 발사 직후 약 5초 동안(특히 처음 2초)과 외부 장착 상태에서는 이 보호가 사라지거나 약해진다. 공대지 무장과 연료탱크를 비상 투하하면 장착물 수가 줄지만 공대공 무장은 남는다.</div>
+
+  <h2 id="sec3-6">3.6 공대지 레이더 (GMTI / SAR)</h2>
+  <ul>
+    <li>공대지 무장을 선택한 상태에서 레이더 지정을 하면 지상·해상 표적을 록온한다. 다시 지정하면 다음 표적으로 넘어간다. 정지 표적도 잡는다.</li>
+    <li>기수 기준 약 68° 안, 시선이 트인 표적만 잡는다. 록온은 약 74°를 넘거나 지형에 가리면 풀린다.</li>
+    <li>레이더가 꺼져 있으면 쓸 수 없다.</li>
+    <li>GMTI 록온이 필수인 공대지 미사일을 선택하면 전방의 우선 표적을 자동으로 록온한다.</li>
+  </ul>
+  <table>
+    <thead><tr><th>최대 거리</th><th>대표 기체</th></tr></thead>
+    <tbody>
+      <tr><td>80 km</td><td>F-16C, F/A-18C, F-15K, MiG-29, Tornado IDS, A-6E</td></tr>
+      <tr><td>95 km</td><td>F-15S/MTD, Tornado GR4A</td></tr>
+      <tr><td>105 km</td><td>Su-34, Su-35S, Su-30SM2, Su-47</td></tr>
+      <tr><td>120 km</td><td>B-1B, Tu-22M3, Tu-160M2, H-6K, H-20, PAK DA, A-7D, Super Étendard, BM-335</td></tr>
+      <tr><td>130 km</td><td>F-16V, F/A-18E, EA-18G, F-15EX, F-15E, F-35, Rafale, Typhoon, Su-57, J-20</td></tr>
+      <tr><td>150~165 km</td><td>FA-36, EA-36, XFA-27, ADF-01, B-2A, SR-71A</td></tr>
+      <tr><td>12~20 km</td><td>AH-64E, Ka-52, Z-10ME</td></tr>
+    </tbody>
+  </table>
+  <p>B-1B, B-2A, Tu-22M3, Tu-160M2, H-6K, H-20, PAK DA, A-7D, Super Étendard, BM-335, SR-71A, Tornado GR4A의 레이더는 공대지 전용이며 공중 표적을 탐지하지 않는다. F-15C, F-22A, Su-27S, Su-33, MiG-31, F-4E, MiG-21bis, Su-24M에는 GMTI 록온 기능이 없다.</p>
+
+  <h2 id="sec3-7">3.7 IRST / EOTS</h2>
+  <p>IRST/EOTS 탑재기는 센서를 레이더와 IRST/EOTS 사이에서 전환한다. IRST/EOTS 상태에서는 레이더 전파가 나가지 않는다. 전환하면 기존 록온과 TWS 추적은 해제된다.</p>
+  <ul>
+    <li>전방 ±40°를 탐색하며, 도플러 노치와 스텔스 형상의 영향을 받지 않는다.</li>
+    <li>기본적으로 표적 거리를 알 수 없다. 이 상태에서 레이더 유도 미사일은 능동형만 IRST 항적으로 발사할 수 있고 중간유도 오차가 커진다. 반능동 미사일은 쓸 수 없다.</li>
+    <li>구름에 든 표적은 탐지 거리가 최대 55%까지 줄어든다.</li>
+  </ul>
+  <table>
+    <thead><tr><th>표적 상태</th><th>정면</th><th>직후방</th></tr></thead>
+    <tbody>
+      <tr><td>애프터버너 OFF</td><td>약 20 km</td><td>약 43 km</td></tr>
+      <tr><td>애프터버너 ON</td><td>약 38 km</td><td>약 80 km</td></tr>
+    </tbody>
+  </table>
+  <p>F-35, J-20, J-35, X-40의 EOTS는 비행운이나 배기 연기가 보이는 표적을 1.5배 먼 거리에서 잡는다. 레이더 록온 거리와 적외선 미사일 록온 거리는 달라지지 않는다.</p>
+
+  <h2 id="sec3-8">3.8 레이저 거리측정 및 레이저 경보</h2>
+  <p>IRST/EOTS 상태에서 레이저 거리측정기를 켜면 선택한 표적 1기의 거리를 잰다. 거리와 발사 가능 구간이 표시되고 능동 레이더 미사일의 중간유도 오차가 없어진다. 거리측정기는 꺼진 상태가 기본이다.</p>
+  <table>
+    <thead><tr><th>기체</th><th>최대 측정 거리</th></tr></thead>
+    <tbody>
+      <tr><td>Su-35S, Su-57, Rafale, F-35, J-20, J-35, X-40</td><td>20 km</td></tr>
+      <tr><td>Su-27, Su-33, AH-64E, Ka-52, Z-10ME</td><td>10 km</td></tr>
+      <tr><td>MiG-29SMT, MiG-29KR</td><td>6.5 km</td></tr>
+      <tr><td>Su-30SM2</td><td>3.5 km</td></tr>
+    </tbody>
+  </table>
+  <p>레이저 경보장치는 Typhoon, Rafale, Ka-52, AH-64E에 있다. 이 장치를 가진 기체는 조사받는 즉시 알아챈다. 자기 기체에 장치가 있으면 LASER WARNING과 방향이 표시된다.</p>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>레이저 경보장치를 가진 적을 조사하면 적은 조준자를 향해 대응하고, 12km 안에서는 플레어를 뿌린다. 기습이 필요하면 거리측정기를 끈다.</div>
+
+  <h2 id="sec3-9">3.9 수동 위치탐지 및 협동 삼각측량</h2>
+  <p>F-22A, F-35, Rafale은 전파를 방사하는 적의 항적을 RWR 정보로 만든다. 탐지 한계는 약 150km다. 완성된 항적은 표적으로 선택할 수 있고 <b>능동 레이더 미사일만</b> 발사할 수 있다. 상대 RWR에는 미사일 시커가 켜질 때까지 경고가 뜨지 않는다(MAWS 탑재기는 근거리에서 감지할 수 있다).</p>
+  <table>
+    <thead><tr><th>기체</th><th>항적 완성 시간</th><th>조건 및 특성</th></tr></thead>
+    <tbody>
+      <tr><td>F-22A (ALR-94)</td><td>약 1초</td><td>레이더를 아주 짧게 조향해 정확한 항적을 얻는다. 표적이 레이더 조사각과 탐지거리 안에 있어야 한다. 레이더 대신 IRST를 쓰는 중에도 된다. 항적을 잡은 뒤에는 상대가 방사를 멈춰도 유지한다.</td></tr>
+      <tr><td>F-35, Rafale</td><td>정면 접근 약 12초, 시선에 직각 비행 시 약 5초</td><td>조사각 제한 없이 거리를 추정한다. 거리 오차는 처음 ±3%, 약 10초 뒤 ±1%다. 방사가 끊기면 약 6초 뒤 항적이 사라진다.</td></tr>
+    </tbody>
+  </table>
+  <p><b>협동 삼각측량</b>: F-35·Rafale은 데이터링크로 연결된 아군 F-22A·F-35·Rafale 편대기와 표적을 보는 시선이 4° 이상 벌어지면 약 1초 만에 거리를 확정한다. 거리 오차는 1%다.</p>
+
+  <h2 id="sec3-10">3.10 육안 식별: 비행운과 배기 연기</h2>
+  <ul>
+    <li><b>비행운</b>: 고도 8~12km를 나는 고정익기는 비행운을 남긴다. 25km에서 눈에 띈다.</li>
+    <li><b>배기 연기</b>: F-4 계열과 MiG-29 계열은 애프터버너를 끄면 검은 연기를 남긴다. 18km에서 눈에 띈다.</li>
+    <li>레이더 항적 없이 눈으로만 보이는 접촉은 HUD에 VIS와 거리로 표시된다. 육안 신호는 레이더·적외선 록온 거리에 영향을 주지 않는다.</li>
+    <li>비행운·연기가 없는 전투기급은 약 3.8km, 대형기는 약 6.4km, 무인기는 약 2.4km에서 육안 식별한다. 야간과 우천에는 약 절반으로 줄며, 열영상 장비를 갖춘 기체는 야간에 오히려 길어진다.</li>
+  </ul>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>자기 기체도 같은 흔적을 남긴다. 은밀 접근 시 8~12km 고도대를 피하고, F-4·MiG-29 계열은 연기를 고려한다.</div>
+
+  <h2 id="sec3-11">3.11 NCTR (비협조 표적 식별)</h2>
+  <p>레이더 항적의 거리에 따라 식별 수준이 자동으로 표시된다. STT 록온은 필요 없다. 4.5km 안에서는 모든 기체가 정확한 기종을 식별한다.</p>
+  <table>
+    <thead><tr><th>자기 기체 세대</th><th>4.5km 밖의 표시</th></tr></thead>
+    <tbody>
+      <tr><td>3세대 이하</td><td>BOGEY (미식별)</td></tr>
+      <tr><td>4세대</td><td>반사면적 기준 소형기·중형기·대형기</td></tr>
+      <tr><td>4.5세대</td><td>55km 안: 계열기 명칭. 그 밖: 크기 분류</td></tr>
+      <tr><td>5세대 이상</td><td>65km 안: 정확한 기종. 95km 안: 계열기 명칭. 그 밖: 크기 분류</td></tr>
+    </tbody>
+  </table>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>크기 분류는 반사면적을 기준으로 하므로 대형 스텔스기가 소형기로 표시될 수 있다.</div>
+
+  <h2 id="sec3-12">3.12 데이터링크</h2>
+  <table>
+    <thead><tr><th>규격</th><th>대표 운용 기체</th></tr></thead>
+    <tbody>
+      <tr><td>Link-16</td><td>미국·한국·유럽·일본의 4세대 이후 기체, E-737</td></tr>
+      <tr><td>TKS-2</td><td>러시아 기체, A-100</td></tr>
+      <tr><td>JIDS</td><td>중국 기체, KJ-2000</td></tr>
+      <tr><td>범용</td><td>X-40, CFA-44, PW-Mk.I, ADFX-02, X-02S, ADF-11F, XFA-27, ADF-01, FA-36, EA-36, XFA-33 계열. 모든 규격과 연동한다.</td></tr>
+      <tr><td>수신 전용</td><td>A-10C, F-2A, Harrier II (NA), MiG-31K, Su-24MP 등. 항적을 받기만 한다.</td></tr>
+      <tr><td>미탑재</td><td>1~3세대기, F-117A, Su-24M, Su-25SM3, Tu-22M3, A-6E, AC-130J 등</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>규격이 다르면 항적을 주고받지 못한다.</li>
+    <li>편대기는 자기 기수 기준 ±60° 안에서 시선이 트인 표적을 공유한다. 전투기급은 약 100km, 폭격기급은 약 120km까지다. 스텔스 표적은 편대기에도 스텔스 거리 제한이 적용된다.</li>
+    <li>조기경보통제기와 점령 레이더 사이트의 지원은 제7장을 참조한다.</li>
+    <li>데이터링크 표적은 표적 선택에 포함된다. 능동 레이더 미사일은 레이더를 끈 상태에서도 데이터링크 항적으로 발사할 수 있다.</li>
+  </ul>
+
+  <h2 id="sec3-13">3.13 RWR (레이더 경보 수신기)</h2>
+  <p>RWR은 자기 레이더의 상태와 관계없이 작동한다. 약 0.4초마다 갱신되며 방위에는 오차가 있다.</p>
+  <table>
+    <thead><tr><th>형식</th><th>표시</th><th>대표 기체</th></tr></thead>
+    <tbody>
+      <tr><td>디지털</td><td>위협 기호와 식별 부호(45km 밖은 ?), 록온 점멸, 레이더 미사일 M. MAWS 탑재기는 적외선 미사일 IR</td><td>F-16C, F-15C, F-22A, Su-35S, Rafale, J-20 등</td></tr>
+      <tr><td>SPO-15</td><td>구역별 방위등, 신호 강도, 위협 종류등. 발사 시 중앙 적색 점멸. 레이더 위협만 표시</td><td>Su-27S, Su-33, MiG-29SMT, Su-24M, Tu-22M3 등</td></tr>
+      <tr><td>구형 서방 아날로그</td><td>기종 식별 없음. 공중 A, 지상·함정 S. 방위가 10~18° 단위로 끊겨 표시</td><td>F-4E, F-8E, A-4M, Mirage IIIE, KF-5E 등</td></tr>
+      <tr><td>없음</td><td>경보 없음</td><td>1~2세대 제트기</td></tr>
+    </tbody>
+  </table>
+  <p>SPO-15의 위협 종류등은 П(전투기), З(장거리 지대공·함정), X(중거리 지대공), H(단거리 방공), F(조기경보 레이더), C(조기경보통제기)를 뜻한다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>TWS로 발사한 능동 레이더 미사일은 자체 시커가 켜질 때까지 RWR 미사일 경보가 뜨지 않는다. MAWS 탑재기만 근거리에서 미리 알 수 있다. 록온 경보가 없다는 이유로 피격 위험이 없다고 판단하지 않는다.</div>
+</section>
+
+<section id="ch4" class="page-break">
+  <div class="running-header"><span>TO 1F-TUA-1</span><span>제4장 무장 체계 및 교전 절차</span></div>
+  <div class="chapter-banner"><span class="ch-num">CHAPTER 4 // WEAPONS SYSTEMS &amp; EMPLOYMENT PROCEDURES</span><h1>제4장 무장 체계 및 교전 절차</h1></div>
+  <p>본 장은 기총, 공대공 유도탄, 공대지·공대함 무장, 특수 무장, 핵무기의 운용 절차를 규정한다. 수치는 표준 탑재 기준이며, 탑재 가능 여부는 기종과 출격 형상에 따라 다르다. 내부 무장창을 쓰는 스텔스기는 창이 닫힌 상태에서 발사하면 창이 열리는 약 0.1초 뒤에 무장이 나간다.</p>
+
+  <h2 id="sec4-1">4.1 기총</h2>
+  <h3>4.1.1 리드 조준기</h3>
+  <ul>
+    <li>레이더 탑재기는 표적을 TWS 또는 STT로 추적하면 HUD에 리드 피퍼가 시현된다. 기본 조준 거리는 80~2,000 m이며 탄 비행시간 2.3초 이내에서 유효하다.</li>
+    <li>레이더가 없는 기체는 기수 ±10°, 800 m 이내의 가시 표적에 대해 광학 리드 조준을 제공한다.</li>
+    <li>고정익기는 사격 중 피퍼가 기수 약 10° 이내에 들면 비행제어계통이 기수를 피퍼 쪽으로 보정한다. 헬리콥터와 건십에는 이 기능이 없다.</li>
+  </ul>
+  <h3>4.1.2 과열</h3>
+  <table>
+    <thead><tr><th>기총 (탑재기)</th><th>과열까지 연속 사격</th><th>사격 중지 시간</th><th>비고</th></tr></thead>
+    <tbody>
+      <tr><td>GSh-6-23M (Su-24M, Su-24MP, MiG-31BM)</td><td>1.5초</td><td>2초</td><td>과열 순간 반동으로 자기 기체가 손상된다</td></tr>
+      <tr><td>HELIOS 연속 레이저 (ADF-01 Helios)</td><td>10초</td><td>6초</td><td>기체 손상 없음</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>GSh-6-23M은 1.5초 미만의 점사로 운용한다. 방아쇠를 놓으면 약 2초에 걸쳐 냉각된다. 과열을 반복하면 기체를 잃을 수 있다.</div>
+  <p>F-35B·F-35C는 동체 중앙에 GAU-22/A 기총 포드(220발)를 외부 장착할 수 있다. 포드를 달면 스텔스 성능이 떨어진다.</p>
+
+  <h2 id="sec4-2">4.2 레이더 유도 공대공 미사일</h2>
+  <table>
+    <thead><tr><th>유도 방식</th><th>대표 무장</th><th>발사 조건</th><th>발사 후 조종사 임무</th></tr></thead>
+    <tbody>
+      <tr><td>반능동 (SARH)</td><td>AIM-7M, PL-11, R-3R, R.530, Super 530D</td><td>레이더 STT</td><td>명중까지 STT 유지. 조명이 0.8초 넘게 끊기면 유도를 상실한다</td></tr>
+      <tr><td>재조명 SARH</td><td>AIM-7P, R-27ER</td><td>레이더 STT 또는 DTT (TWS 발사 불가)</td><td>락이 끊기면 관성 직선 비행한다. 다시 락을 걸면 유도가 재개된다</td></tr>
+      <tr><td>능동 (ARH)</td><td>AIM-120C/D, AIM-54C, R-77 계열, PL-12/15, Meteor, MICA EM 등</td><td>TWS·STT 추적 또는 데이터링크 표적</td><td>능동 탐색 시작(PITBULL)까지 추적 유지. 이후 이탈 가능</td></tr>
+    </tbody>
+  </table>
+  <h3>4.2.1 재조명 SARH 운용</h3>
+  <ul>
+    <li>표적 5.5 km 지점까지 락을 복구하지 못하면 재조명 지시가 나온다. <strong>2.2 km에 이르기 전까지</strong> 복구하지 못하면 미사일은 빗나간다.</li>
+    <li>재포착하려면 표적이 미사일 시커 전방 시야 안에 있고 지형에 가리지 않아야 한다.</li>
+  </ul>
+  <h3>4.2.2 ARH 운용</h3>
+  <ul>
+    <li>레이더를 끄거나 IRST로 추적하는 상태에서도 데이터링크 또는 IRST 항적으로 발사할 수 있다. 중간 유도가 부정확해질 수 있다.</li>
+    <li>표적이 재밍을 방사하면 ARH, AIM-7M/7P, R-27ER은 기수 ±55° 이내의 재밍원을 향해 HOJ 발사를 할 수 있다. 상대 RWR에는 발사 경고가 뜨지 않는다.</li>
+  </ul>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>중간 유도가 끊긴 ARH는 관성 비행하며 시커에 처음 잡히는 가장 가까운 기체를 <strong>피아 구분 없이</strong> 추적한다. 아군이 섞인 공역에서는 PITBULL까지 추적을 유지한다. MICA EM 계열은 원래 표적만 추적한다.</div>
+  <h3>4.2.3 발사 허용 거리와 능동 탐색 거리</h3>
+  <table>
+    <thead><tr><th>무장</th><th>허용 거리 (고도 1 km / 10 km)</th><th>PITBULL 거리</th></tr></thead>
+    <tbody>
+      <tr><td>AIM-7M / PL-11 / Super 530D</td><td>43 / 65 km</td><td>—</td></tr>
+      <tr><td>AIM-7P</td><td>53 / 75 km</td><td>—</td></tr>
+      <tr><td>R-27ER</td><td>63 / 85 km</td><td>—</td></tr>
+      <tr><td>R-77-1</td><td>43 / 65 km</td><td>7.5 km</td></tr>
+      <tr><td>MICA EM / MICA EM NG</td><td>51 / 78 km · 69 / 96 km</td><td>8 km</td></tr>
+      <tr><td>AIM-120C / AIM-120D</td><td>59 / 90 km · 69 / 100 km</td><td>7 km · 11 km</td></tr>
+      <tr><td>PL-12 / R-77M</td><td>75 km · 105 km</td><td>9 km · 10 km</td></tr>
+      <tr><td>Meteor / PL-15</td><td>115 km</td><td>12 km · 11 km</td></tr>
+      <tr><td>R-37M / AAM-4B</td><td>120 km · 122 km</td><td>20 km · 14.5 km</td></tr>
+      <tr><td>AIM-260 / AIM-54C</td><td>145 km · 155 km</td><td>15 km · 18 km</td></tr>
+      <tr><td>AIM-174B</td><td>138 / 160 km</td><td>24 km</td></tr>
+      <tr><td>Darkfire / PL-17</td><td>165 km · 168 km</td><td>17 km · 21 km</td></tr>
+    </tbody>
+  </table>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>허용 거리는 발사가 승인되는 한계이며 명중을 보장하지 않는다. 명중 가능성은 4.3의 발사 가능 영역으로 판단한다.</div>
+
+  <h2 id="sec4-3">4.3 발사 가능 영역 시현</h2>
+  <p>공대공 미사일을 선택하고 표적을 지정하면 HUD에 거리 눈금이 시현된다. 눈금에는 최대 거리(Rmax), 필중 구역 상한, 최소 거리, 현재 표적 거리, 접근 속도가 표시된다. Rmax는 접근 속도에 따라 늘거나 줄며, 고도와 고도차도 영역에 영향을 준다.</p>
+  <table>
+    <thead><tr><th>지시</th><th>의미</th><th>조치</th></tr></thead>
+    <tbody>
+      <tr><td>SHOOT / IN NEZ</td><td>필중 구역 안</td><td>즉시 발사</td></tr>
+      <tr><td>IN RANGE</td><td>사거리 안, 필중 구역 밖</td><td>표적의 이탈 기동에 대비한다</td></tr>
+      <tr><td>TOO CLOSE</td><td>최소 거리 이내 (적외선 약 550 m, 레이더 유도 약 1.8 km)</td><td>거리를 벌리거나 기총으로 전환</td></tr>
+      <tr><td>OUT RNG</td><td>사거리 밖</td><td>접근, 고도·속도 확보</td></tr>
+      <tr><td>NO IR LOCK</td><td>발사 전 락온이 필수인 적외선 무장이 미포착</td><td>시커 락온 후 발사</td></tr>
+      <tr><td>NO RNG</td><td>IRST 추적으로 거리 미상</td><td>거리 측정 수단을 확보하거나 근거리에서 발사</td></tr>
+    </tbody>
+  </table>
+  <p>발사 후에는 도달 예상 시간이 시현된다. ARH는 능동 탐색까지 남은 시간이 함께 표시되고, 재조명 SARH는 종말 단계에 STT가 필요하면 STT NOW 지시가 나온다. 무선 호출은 SARH "FOX ONE", 적외선 "FOX TWO", ARH "FOX THREE"이다.</p>
+
+  <h2 id="sec4-4">4.4 다표적 살보</h2>
+  <ul>
+    <li>TWS 다표적 살보는 ARH 전용이며, 지원 기종은 레이더에 따라 한 번에 2·3·4·6개 표적과 교전한다.</li>
+    <li>레이더 TWS 상태에서 살보 기능을 켜고 발사하면 선택 표적부터 0.22초 간격으로 1발씩 연속 발사한다. 사거리 밖 항적과 3초 이상 갱신되지 않은 항적은 제외된다.</li>
+    <li>IRST 모드와 레이더 정지 상태에서는 쓸 수 없다.</li>
+  </ul>
+
+  <h2 id="sec4-5">4.5 적외선 유도 미사일</h2>
+  <h3>4.5.1 락온</h3>
+  <ul>
+    <li>표적을 시커 원(반경 1.5°) 안에 두고, 사거리 이내에서 시선이 지형에 가리지 않아야 락온된다.</li>
+    <li>레이더 STT 표적이 있으면 시커가 그 표적을 자동 지향한다(SEAM). HMD가 없는 기체도 가능하다.</li>
+    <li>표적이 락온 전에 살포한 플레어가 시선 가까이에 있으면 락온이 거부된다.</li>
+    <li>락온 거리는 표적의 후미를 볼 때 가장 길고 정면에서 그 2/3로 줄어든다. 표적의 열 발산과 기상에도 좌우된다. 후미 기준 표준 거리는 AIM-9X·R-74 12 km, QAAM 15 km, R-73 약 9 km, Magic 2·R-60M 약 7 km이다.</li>
+    <li>R-27ET는 정면 24 km, 후방 50 km에서 락온한다. 데이터링크가 없으므로 반드시 발사 전에 락온한다.</li>
+  </ul>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>AIM-9B와 R-3S는 시커가 기수 정면에 고정되어 있다. SEAM, HMD 조준, 락 유지, 전방 탐색을 모두 쓸 수 없고 표적의 후방에서만 락온된다. 발사할 때까지 기수를 표적에 맞춘다.</div>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>헬리콥터에는 영상적외선(IIR) 미사일, TY-90, QAAM만 락온된다. 다른 적외선 미사일은 쓸 수 없다.</div>
+  <h3>4.5.2 시커 모드</h3>
+  <table>
+    <thead><tr><th>모드</th><th>동작</th></tr></thead>
+    <tbody>
+      <tr><td>수동 (MAN)</td><td>기본값. 표적이 시커 원을 벗어나면 락이 즉시 끊긴다.</td></tr>
+      <tr><td>락 유지 (HOLD)</td><td>한 번 잡은 표적을 시커가 계속 따라간다. 시커 지향 한계·사거리를 벗어나거나, 지형에 가리거나, 플레어가 가로막거나, 시선 각속도가 70°/s를 넘으면 해제된다. 다른 표적을 잡으려면 모드를 다시 전환한다.</td></tr>
+      <tr><td>전방 탐색 (SCAN)</td><td>HMD 시선(HMD 미장착 시 기수) ±20°를 스스로 훑어 가장 가까운 각도의 표적을 잡고 이후 유지한다.</td></tr>
+    </tbody>
+  </table>
+  <h3>4.5.3 적외선 대항책 (IRCCM)</h3>
+  <table>
+    <thead><tr><th>방식</th><th>해당 무장</th><th>플레어에 대한 거동</th></tr></thead>
+    <tbody>
+      <tr><td>추적 일시 정지 (SUSPEND)</td><td>AIM-9M, PL-5E II, AIM-92 Stinger, Igla-S</td><td>플레어를 감지하면 약 1초 안팎으로 추적을 멈추고 예상 경로로 비행한 뒤 재포착한다. 그사이 표적이 시야를 벗어나면 상실한다.</td></tr>
+      <tr><td>시야 축소 (GATEWIDTH)</td><td>R-73, R-27ET, Magic 2, AAM-3, TY-90, QAAM</td><td>표적에 접근할수록 시야를 좁혀 주변 플레어를 배제한다. 먼 거리에서는 속기 쉽다.</td></tr>
+      <tr><td>영상 적외선 (IIR)</td><td>AIM-9X, R-74, IRIS-T, PL-10, AAM-5, MICA IR / IR NG</td><td>발사 전 락 유지 시간이 길수록 저항이 커진다. 기준 시간을 채우고 발사하면 플레어에 속지 않는다.</td></tr>
+      <tr><td>없음</td><td>AIM-9B, R-3S, R-60M</td><td>플레어에 매우 취약하다.</td></tr>
+    </tbody>
+  </table>
+  <p>IIR 기준 락 유지 시간은 MICA IR NG 2.0초, IRIS-T 2.9초, PL-10 3.0초, AAM-5 3.1초, AIM-9X·R-74·MICA IR 3.2초이다. 구름 속의 표적은 IIR 미사일도 놓칠 수 있다.</p>
+  <h3>4.5.4 발사 후 락온 (LOAL)</h3>
+  <p>AIM-9X, R-74, IRIS-T, PL-10, AAM-5, MICA IR 계열, QAAM은 시커 락온 없이도 레이더 STT 표적이나 데이터링크 표적을 향해 발사할 수 있다. 미사일은 표적 근처에서 시커를 켠다. 허용 거리는 기본 15 km이며 MICA IR 25 km, MICA IR NG 30 km, IRIS-T 18 km, PL-10 17 km이다. 레이더가 없는 기체는 쓸 수 없다.</p>
+
+  <h2 id="sec4-6">4.6 이탈각 조준 및 HMD</h2>
+  <p>HMD 장착기는 조종사의 시선으로 시커를 지향한다. 미장착기는 기수 정면으로 조준하며 SEAM만 쓸 수 있다. 1~3세대기 전체와 F-15C, F-16C, F-22A 등은 HMD가 없다.</p>
+  <table>
+    <thead><tr><th>무장</th><th>기수 기준 조준 한계각</th></tr></thead>
+    <tbody>
+      <tr><td>QAAM / IRIS-T</td><td>95° / 90°</td></tr>
+      <tr><td>PL-10, AAM-5</td><td>85°</td></tr>
+      <tr><td>AIM-9X, R-74, MICA IR</td><td>80°</td></tr>
+      <tr><td>R-73</td><td>75°</td></tr>
+      <tr><td>AIM-9M, Magic 2, PL-5E II</td><td>42~46°</td></tr>
+      <tr><td>R-27ET / R-60M</td><td>40° / 34°</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="sec4-7">4.7 무유도 폭탄: CCIP 및 CCRP</h2>
+  <h3>4.7.1 CCIP</h3>
+  <p>폭탄을 선택하면 지금 투하할 때의 예상 탄착점이 HUD에 계속 시현된다. 탄착점을 표적에 겹치고 투하한다.</p>
+  <h3>4.7.2 CCRP 자동 연속 투하</h3>
+  <p>장착 기종: B-1B, Tu-22M3, H-6K, H-20, Su-24M, Su-34, Su-25SM3, F-15E, F-15EX, F-15K 계열, F-15JSI, J-16, J-16D, Tornado ECR.</p>
+  <ol>
+    <li>전술 지도에 타격 지점을 지정한다.</li>
+    <li>CCRP를 무장하고 투하 수량(1·2·4·6·8발)과 탄착 간격(60·120·200 m)을 설정한다.</li>
+    <li>표적 방위선에 맞춰 수평 접근한다. 투하 3초 전부터 초읽기가 나온다.</li>
+    <li>표적을 중심으로 탄착군이 형성되도록 자동 투하되며, 완료 후 CCRP는 해제된다.</li>
+  </ol>
+  <table>
+    <thead><tr><th>폭탄</th><th>중량</th><th>폭발 위해 반경</th></tr></thead>
+    <tbody>
+      <tr><td>Mk 83</td><td>1,000 lb</td><td>35 m</td></tr>
+      <tr><td>Mk 84</td><td>2,000 lb</td><td>45 m</td></tr>
+      <tr><td>FAB-1500</td><td>3,300 lb</td><td>55 m</td></tr>
+      <tr><td>FAEB 기화폭탄</td><td>1,650 lb</td><td>185 m</td></tr>
+      <tr><td>FAB-5000</td><td>11,000 lb</td><td>260 m</td></tr>
+      <tr><td>T-12 Cloudmaker</td><td>43,600 lb</td><td>120 m</td></tr>
+    </tbody>
+  </table>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>폭탄의 폭발은 피아를 가리지 않는다. 위해 반경 안에 아군 지상·해상 세력이 있으면 투하하지 않는다.</div>
+
+  <h2 id="sec4-8">4.8 집속탄 및 살포기</h2>
+  <table>
+    <thead><tr><th>무장</th><th>자탄 분산 고도 (AGL)</th><th>특성 및 용도</th></tr></thead>
+    <tbody>
+      <tr><td>BL755</td><td>230 m</td><td>좁은 구역 집중</td></tr>
+      <tr><td>CBU-87 / RBK-500 (PTAB)</td><td>260 m / 280 m</td><td>밀집 표적 집중 타격</td></tr>
+      <tr><td>CBU-58B / RBK-500 AO-2.5RT</td><td>1,550 m / 1,650 m</td><td>광역 제압. 중장갑에는 효과가 낮다</td></tr>
+      <tr><td>CBU-105</td><td>680 m</td><td>지정 표적으로 유도(18 km). 자탄이 표적을 탐색해 상부를 관통한다</td></tr>
+      <tr><td>PBK-500U</td><td>700 m</td><td>활공 유도(24 km). CBU-105와 같은 표적 탐색 자탄</td></tr>
+    </tbody>
+  </table>
+  <p><strong>MW-1 (Tornado):</strong> 투하하지 않고 좌우로 자탄을 뿌리는 살포기이다. 550 m AGL 이하에서 작동하며 약 3.2초간 살포한다. 살포 중에는 표적 상공을 그대로 통과한다.</p>
+
+  <h2 id="sec4-9">4.9 유도·활공폭탄</h2>
+  <p>전술 지도에 지점을 지정하거나 표적을 기수·시선 전방에 두고 투하한다. 지점을 여러 개 지정하면 사거리 안의 표적에 한꺼번에 투하한다. 지정 한도는 SDB·SPEAR 3 등 8개, JSOW·AASM 4개, GBU-27·GBU-31 2개이다. 사거리는 투하 고도와 속도가 낮으면 크게 줄어든다.</p>
+  <table>
+    <thead><tr><th>무장</th><th>최대 사거리</th><th>무장</th><th>최대 사거리</th></tr></thead>
+    <tbody>
+      <tr><td>GBU-27 (레이저)</td><td>19 km</td><td>LS-6/250</td><td>52 km</td></tr>
+      <tr><td>GBU-31 / GBU-32 JDAM</td><td>24 / 26 km</td><td>GBU-39 SDB</td><td>55 km</td></tr>
+      <tr><td>FAB-1500 UMPK</td><td>40 km</td><td>AGM-154C JSOW</td><td>64 km</td></tr>
+      <tr><td>AASM-250 (로켓 추진)</td><td>42 km</td><td>KGGB</td><td>65 km</td></tr>
+      <tr><td>FAB-500 UMPK</td><td>45 km</td><td>SPEAR 3 (터보젯)</td><td>85 km</td></tr>
+    </tbody>
+  </table>
+  <p>KAB-500(15 km)과 AGM-62 Walleye(18 km)는 조준 지점을 지정해 떨어뜨리는 광학 유도 폭탄이다. GBU-57 MOP(30,000 lb)는 14 km 이내에서 지정 표적으로 유도된다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>유도·활공폭탄은 요격될 수 있다. 함정 방공미사일은 접근하는 GBU-39 SDB를 요격하며, 적 기지의 근접방어 사수와 기총 사격은 유도폭탄과 핵폭탄을 격추한다. 방공망 제압과 동시 다발 투하를 병행한다. 무유도 폭탄은 요격되지 않는다.</div>
+
+  <h2 id="sec4-10">4.10 로켓</h2>
+  <p>무유도 로켓은 누르고 있는 동안 연속 발사된다. 기수를 표적에 두고 유효 사거리 안에서 사격한다.</p>
+  <table>
+    <thead><tr><th>로켓</th><th>유효 사거리</th><th>로켓</th><th>유효 사거리</th></tr></thead>
+    <tbody>
+      <tr><td>Hydra-70</td><td>5.5 km</td><td>S-8KOM</td><td>5.0 km</td></tr>
+      <tr><td>LAU-10 Zuni</td><td>6.2 km</td><td>S-24B</td><td>5.2 km</td></tr>
+      <tr><td>SNEB 68mm</td><td>5.2 km</td><td>Type 90-1</td><td>5.4 km</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="sec4-11">4.11 공대지 미사일</h2>
+  <table>
+    <thead><tr><th>무장</th><th>사거리</th><th>조준 방법</th></tr></thead>
+    <tbody>
+      <tr><td>AGM-65</td><td>20 km</td><td>시선 또는 표적획득 포드로 지점 지정. 발사 후 자율 비행</td></tr>
+      <tr><td>AGM-12B / Kh-23M / AS.30</td><td>11.5 / 10.5 / 11.5 km</td><td>조준 지점 지정</td></tr>
+      <tr><td>Hellfire / AKD-10</td><td>11 / 10 km</td><td>조준 지점 지정 (헬리콥터)</td></tr>
+      <tr><td>Brimstone / Kh-25MR / CM-400AKG</td><td>28 / 20 / 45 km</td><td><strong>GMTI 레이더 락온 필수.</strong> 레이더 정지 상태에서는 발사 불가</td></tr>
+    </tbody>
+  </table>
+  <p>표적획득 포드가 추적 중이면 AGM-65 조준점은 포드를 따른다. 발사 뒤 포드는 3.5 km 이내의 다음 표적으로 옮겨 연속 사격을 돕는다.</p>
+  <h3>4.11.1 영상 확인 후 지정하는 미사일</h3>
+  <ul>
+    <li><strong>Kh-29TE:</strong> 지도 지점 또는 전방 표적을 향해 발사한다. 목표 12 km 이내에서 시커 영상이 나오면 조준점을 옮겨 락온한다. 조작하지 않아도 약 2.8 km에서 자동 락온한다.</li>
+    <li><strong>AGM-84H SLAM-ER:</strong> 자동 락온이 없다. 시커 영상에서 <strong>직접 락온하지 않으면 표적 위를 지나친다.</strong> 비행 중 지도에서 목표를 2회까지 다시 지정할 수 있다.</li>
+    <li><strong>Kh-59ME:</strong> 발사 후 조종사가 직접 조종해 명중시킨다. 한 번에 1발만 유도할 수 있다.</li>
+  </ul>
+
+  <h2 id="sec4-12">4.12 대레이더 미사일</h2>
+  <table>
+    <thead><tr><th>무장</th><th>사거리</th></tr></thead>
+    <tbody>
+      <tr><td>AGM-45 Shrike / Kh-25MP / AS.37 Martel</td><td>18 / 26 / 28 km</td></tr>
+      <tr><td>Kh-31P</td><td>110 km</td></tr>
+      <tr><td>AGM-88G AARGM-ER</td><td>130 km</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>AARGM-ER 이외의 무장은 지상·함정 레이더가 <strong>자기 기체를 락온하거나 유도하는 동안에만</strong> 발사할 수 있다. 재밍 중인 적기와 조기경보기에는 락온 여부와 관계없이 발사할 수 있다.</li>
+    <li>표적 레이더가 꺼지면 마지막 위치로 관성 비행하므로 빗나갈 수 있다.</li>
+    <li>AARGM-ER은 레이더가 꺼진 표적이나 지도 좌표에도 발사할 수 있으며 소등한 표적을 계속 추적한다.</li>
+  </ul>
+
+  <h2 id="sec4-13">4.13 순항 및 탄도 장거리 타격</h2>
+  <h3>4.13.1 순항 미사일</h3>
+  <p>Kh-69, Kh-101, SCALP-EG, TAURUS KEPD 350, AGM-158B JASSM-ER, AGM-158C LRASM, 천룡은 지형을 따라 저공 비행한 뒤 종말 회피 기동을 한다. 전술 지도에 목표를 지정한다. Kh-69 이외의 무장은 지정 지점이 없으면 전방 표적을 자동 선택하며, LRASM은 함정을 우선한다. JASSM-ER, LRASM, TAURUS, 천룡은 저피탐 형상이라 요격하기 어렵다.</p>
+  <h3>4.13.2 공중발사 탄도 미사일</h3>
+  <p>Kh-47M2와 GAM-87 Skybolt-C는 지도에 목표를 지정해야 발사된다. 성층권까지 상승한 뒤 극초음속으로 급강하한다. 대함형 YJ-21은 지정 지점이 없으면 가장 가까운 적 함정을 택한다.</p>
+
+  <h2 id="sec4-14">4.14 대함 미사일</h2>
+  <ul>
+    <li>AGM-84, Kh-35, Exocet, ASM-2/3, RBS-15, YJ-8/12 계열은 <strong>전술 지도에 함정 위치를 지정한 뒤</strong> 발사한다. 호출은 "BRUISER"이다.</li>
+    <li>미사일은 해면 가까이 지정 지점으로 비행하고, 시커 반경(대부분 15 km, Starfire 26 km) 안의 함정을 잡는다. AGM-84는 종말에 솟아올라 내리꽂고, Kh-35는 해면 약 4 m로 돌입한다.</li>
+    <li>함정 방공망을 분산시키기 위해 2발 이상을 연속 발사한다.</li>
+  </ul>
+
+  <h2 id="sec4-15">4.15 대잠 무장</h2>
+  <ul>
+    <li><strong>경어뢰 (Mk.54 / APR-3E):</strong> 예상 탄착 표시를 보고 투하한다. 입수 후 수평거리 1.5 km 이내의 잠수함을 음향 추적한다. 수중 항주 시간은 약 40초이다.</li>
+    <li><strong>VL-ASROC 유도 포드:</strong> 해수면 조준점 또는 지도 지점을 지정하면 아군 함대가 대잠 로켓을 발사한다. 유도 거리 75 km, 재요청 간격 14초이다.</li>
+    <li><strong>자기탐색장치 (MAD, 해당 작전 지급기):</strong> 탐색 구역에서 고도 450 m 이하, 340 kt 이하로 비행하며 자기 이상 반응을 추적한다. 위치가 확정되면 데이터링크로 계속 시현된다.</li>
+  </ul>
+
+  <h2 id="sec4-16">4.16 건십 및 방어 포탑</h2>
+  <h3>4.16.1 AC-130J</h3>
+  <p>조종 위치에서 포수 위치로 전환해야 사격할 수 있다. 화포는 기체 좌측 아래를 향하며 사격 호는 ±50°이다. 표적을 좌측에 두고 선회한다.</p>
+  <table>
+    <thead><tr><th>화포</th><th>탄약 / 장전</th><th>용도</th></tr></thead>
+    <tbody>
+      <tr><td>105mm M102</td><td>50발 / 1발마다 12초</td><td>고폭탄(HE)은 방공진지·차량, 대전차고폭탄(HEAT)은 전차·벙커·함정</td></tr>
+      <tr><td>40mm Bofors</td><td>1,200발 / 5발 클립, 장전 5초</td><td>차량 및 경표적</td></tr>
+      <tr><td>20mm M61</td><td>2,500발 / 연속 사격</td><td>근거리 제압</td></tr>
+    </tbody>
+  </table>
+  <h3>4.16.2 후방 방어 포탑</h3>
+  <ul>
+    <li><strong>Tu-22M3 (GSh-23, 600발):</strong> 후방 ±30°, 2.5 km. 자동 모드는 1.8 km 이내로 접근한 적기나 직선 추격하는 적기를 사격한다. 수동 조준 시점으로 전환할 수 있다. 탄약이 떨어지면 35초 뒤 보충되며 미리 재장전할 수도 있다.</li>
+    <li><strong>BM-335:</strong> 상부·꼬리·복부·좌우의 포탑 5기가 약 2.2~2.5 km 이내의 적기를 자동 사격한다.</li>
+  </ul>
+
+  <h2 id="sec4-17">4.17 공격헬기 무장</h2>
+  <table>
+    <thead><tr><th>기종</th><th>기총 지향 (좌우 / 상하)</th><th>주요 무장</th></tr></thead>
+    <tbody>
+      <tr><td>AH-64E (M230 30mm)</td><td>±86° / +11°~−60°, 헬멧 시선 연동</td><td>Hellfire, Hydra-70, Stinger</td></tr>
+      <tr><td>Z-10ME (23mm)</td><td>±65° / +12°~−45°, 헬멧 시선 연동</td><td>AKD-10, Type 90-1, TY-90</td></tr>
+      <tr><td>Ka-52 (2A42 30mm)</td><td>−2.5°~+9° / +3.5°~−37°, 반고정</td><td>Vikhr, S-8KOM, Igla-S</td></tr>
+      <tr><td>UH-60M, Mi-8AMTSh, Z-20</td><td>전방 고정</td><td>기총 포드, 로켓</td></tr>
+    </tbody>
+  </table>
+  <p>Ka-52는 기수를 돌려 표적을 조준한다. <strong>9K121 Vikhr</strong>는 레이저 빔 유도 미사일로 사거리 11 km이며 저속 항공기도 공격할 수 있다. 명중할 때까지 표적을 기수 ±45° 안에 두고 시선을 확보한다. 1.2초 넘게 벗어나면 유도를 상실한다.</p>
+
+  <h2 id="sec4-18">4.18 특수 무장</h2>
+  <h3>4.18.1 전자기 레일건 (EML)</h3>
+  <p>충전형은 누르는 동안 충전하고 놓으면 발사한다. 즉시 놓으면 최대 위력의 30%로 나간다. 충전 중 무장을 바꾸면 발사가 취소되어 5초 냉각이 걸리고 코일 손상이 쌓여 위력이 줄고 충전이 길어진다.</p>
+  <table>
+    <thead><tr><th>체계 (탑재기)</th><th>사거리</th><th>발사 특성</th></tr></thead>
+    <tbody>
+      <tr><td>EML 레일건 (X-40)</td><td>45 km</td><td>충전 2.2초, 3점사, 냉각 20초</td></tr>
+      <tr><td>코디움 RG (PW-Mk.I)</td><td>44 km</td><td>충전 0.85초, 냉각 12초. 탄도에 약 8초간 위험 구역이 남는다</td></tr>
+      <tr><td>Arclight EML (X-02S)</td><td>46 km</td><td>누를수록 장전 수 증가(최대 3발과 결정타 1발). 냉각 14~32초. 충전 중 조준선상의 적기는 교란되어 회피·발사가 둔해진다</td></tr>
+      <tr><td>Purgatorio EML (CFA-44)</td><td>36 km</td><td>12발 즉발 연사, 소진 후 28초 재장전. 8 km를 넘으면 위력 감소</td></tr>
+      <tr><td>표준 EML (XFA-27 Rail)</td><td>30 km</td><td>20발, 좌우 교대 즉발, STT 표적 리드 조준</td></tr>
+      <tr><td>복부 EML (XFA-27 Rail)</td><td>30 km</td><td>길게 눌러 발사, 재장전 15초. 뱅크 ±45°, 피치 −60°~+30° 안에서만 발사</td></tr>
+      <tr><td>6락 EML (XFA-27 Rail 택1)</td><td>24 km</td><td>기수 ±15° 표적에 6발 배분 동시 발사, 재장전 12초</td></tr>
+      <tr><td>산탄 EML (XFA-27 Rail 택1)</td><td>8 km</td><td>8발 산탄 연사. 탄창 8회분 6개</td></tr>
+      <tr><td>헬리오스 EML (XFA-27 Rail 택1)</td><td>30 km</td><td>2발이 표적 거리(무락온 시 20 km)에서 교차해 반경 300 m 폭발. 도중에 한 발이라도 막히면 폭발하지 않는다. 냉각 60초</td></tr>
+    </tbody>
+  </table>
+  <p>XFA-27 Rail의 속사 레일건(기총)은 누르는 즉시 발사되며 약 2.4초에 걸쳐 최대 연사속도에 이른다.</p>
+  <h3>4.18.2 레이저</h3>
+  <ul>
+    <li><strong>ZOI-TLS 전술 레이저 (ADFX-02, ADF-01, ADF-11F):</strong> 1초 충전 후 4초 조사, 15초 냉각. 사거리 28 km, 전방 ±45°의 표적을 자동 추적한다.</li>
+    <li><strong>PLSL 펄스 레이저 (ADF-11F 기총):</strong> 650발, 사거리 2.8 km. 흐린 날이나 비가 올 때 고도 2,600~4,600 m에서는 위력이 절반 이하로 떨어진다.</li>
+    <li><strong>HELIOS 연속 레이저 (ADF-01 Helios):</strong> 사거리 6 km. 같은 표적을 오래 비출수록 위력이 커지며 구름·강수에서 약해진다.</li>
+    <li><strong>HELIOS CORE:</strong> FAN은 12 km, ±20° 안의 표적 최대 4개를 동시에 조사하며 과열하면 6초간 쓸 수 없다. AEGIS는 6초 동안 6 km 안의 접근 미사일을 요격하고 25초 뒤 다시 쓸 수 있다.</li>
+  </ul>
+  <h3>4.18.3 다목적·광역 미사일</h3>
+  <table>
+    <thead><tr><th>무장 (탑재기)</th><th>사거리</th><th>특성</th></tr></thead>
+    <tbody>
+      <tr><td>ADMM (CFA-44)</td><td>26 km</td><td>12발. 전방 ±65°의 공중·지상 표적에 자동 배분. 소진 후 22초 재장전</td></tr>
+      <tr><td>BML-U (PW-Mk.I)</td><td>34 km</td><td>46발 일제 사격, 전방 ±85°. 소진 후 28초 재장전</td></tr>
+      <tr><td>MPBM (ADFX-02)</td><td>42 km</td><td>4발. 반경 340 m 화염 폭발. 소진 후 40초 재장전</td></tr>
+      <tr><td>LSWM (XFA-33B)</td><td>62 km</td><td>2발. 반경 520 m 충격파. 소진 후 75초 재장전</td></tr>
+      <tr><td>HPM 마이크로파탄 (XFA-33A)</td><td>25 km</td><td>2발, 소진 후 40초 재장전. 레이더로 추적한 항공기가 진행 방향 65° 안에 있어야 한다. 40 km 이내에 지원 송신원이 필요하다. 발사 후 유도 불필요. 표적에 달라붙어 약 12초간 엔진 출력 저하, 화재를 일으킨다</td></tr>
+      <tr><td>HPAA (FA-36)</td><td>적외선 락온 거리</td><td>2발, 소진 후 20초 재장전. 발사 전 락온 필수, 조준 한계 45°. 빗나가면 다시 선회해 추격한다</td></tr>
+      <tr><td>SOD 살포 미사일 (FA-36)</td><td>4~70 km</td><td>GMTI 락온 필수. 표적 상공에서 자탄 10발을 40 m 간격으로 살포, 재장전 30초. 비행 중 요격되면 살포가 중단된다</td></tr>
+      <tr><td>4AAM (EA-36)</td><td>AIM-120D와 동일</td><td>레이더 추적 표적 최대 4개에 AIM-120D 1발씩. 전용 4발, 19초마다 1발 보충</td></tr>
+    </tbody>
+  </table>
+  <p>EA-36의 IEWS 통합 전자전 체계는 반경 50 km에 90초간 작동한다. 3회분이며 사용한 회차는 종료 60초 뒤 다시 준비된다.</p>
+  <h3>4.18.4 무인 공격기 (UAV)</h3>
+  <p>사출한 무인기는 편대 명령과 무관하게 자율 교전한다. CFA-44 등의 UAV-45는 2기, X-40의 레이저 무인기는 4기, ADF-11F의 펄스 레이저 무인기는 2기를 사출한다.</p>
+  <h3>4.18.5 고성능 특수 미사일</h3>
+  <ul>
+    <li><strong>QAAM:</strong> 초고기동 적외선 미사일. 비행거리 25 km 안에서는 빗나가도 거듭 되돌아 공격한다.</li>
+    <li><strong>Darkfire:</strong> 장거리 ARH. 소모하면 14초마다 1발씩 최대 탑재량까지 보충된다.</li>
+    <li><strong>Starfire:</strong> 초고속 대함 미사일(X-02S, ADF-11F). 22초마다 1발씩 보충된다.</li>
+  </ul>
+
+  <h2 id="sec4-19">4.19 핵무기</h2>
+  <h3>4.19.1 B61-12: 신관 인증 및 투하</h3>
+  <ol>
+    <li>목표 38 km 이내에 들어서면 비상행동전문(EAM) 신관 인증이 시작된다.</li>
+    <li>폭탄 무장을 선택하고 조종간과 방향타를 중립에 둔 채 35자리 코드를 입력한다. 조종 입력이 있으면 접수되지 않는다.</li>
+    <li>인증 후 <strong>35초 안에</strong>, 목표 9.5 km 이내에서 투하한다. 시간을 넘기면 인증 실패가 되어 새 코드를 입력해야 한다.</li>
+    <li>투하 즉시 이탈한다. 14초 뒤 기폭한다.</li>
+  </ol>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>인증에 3회 실패하면 신관이 영구 잠긴다. 작전을 중단하고 귀환한다. B61-12의 치사 반경은 6 km, 충격파 반경은 10.5 km이다.</div>
+  <h3>4.19.2 B61-13 활공 핵폭탄</h3>
+  <p>핵 임무형 F-35C가 내부 무장창에 2발을 탑재한다. 코드 인증 없이 지도 지점을 지정해 활공 투하하며 사거리는 1.2~28 km이다. 투하 고도와 속도가 낮으면 사거리가 줄어든다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>B61-13의 치사 반경은 9 km, 충격파 반경은 14.5 km이다. 이 안에 남으면 자기 기체도 피해를 입는다. 투하 직후 반대 방향으로 전속 이탈한다.</div>
+
+  <h2 id="sec4-20">4.20 비상 투하 (JETTISON)</h2>
+  <p>비상 투하 스위치를 약 0.7초 이상 누른다.</p>
+  <table>
+    <thead><tr><th>투하되는 것</th><th>남는 것</th></tr></thead>
+    <tbody>
+      <tr><td>보조 연료탱크, 폭탄·활공폭탄, 공대지·대레이더·순항·탄도·대함 미사일, 어뢰, ASROC 포드</td><td>공대공 미사일, 로켓, Vikhr, 기체 통합 특수 무장 (ADMM, UAV, 레일건 등)</td></tr>
+    </tbody>
+  </table>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>공중전에 휘말리면 즉시 비상 투하한다. 무게와 항력이 줄어 기동성이 회복된다. 투하한 무장은 되찾을 수 없으므로 착륙 재보급이 필요하다.</div>
+</section>
+
+<section id="ch5" class="page-break">
+  <div class="running-header"><span>TO 1F-TUA-1</span><span>제5장 전자전, 방어 및 정찰</span></div>
+  <div class="chapter-banner"><span class="ch-num">CHAPTER 5 // ELECTRONIC WARFARE, DEFENSE AND RECONNAISSANCE</span><h1>제5장 전자전, 방어 및 정찰</h1></div>
+
+  <h2 id="sec5-1">5.1 EMCON (전파 방사 통제)</h2>
+  <ul>
+    <li>IRST/EOTS 미탑재기는 레이더를 끈다. 자기 항적과 록온이 모두 사라지며, 호환 데이터링크 항적이 있으면 능동 레이더 미사일을 발사할 수 있다.</li>
+    <li>IRST/EOTS 탑재기는 IRST/EOTS로 전환하면 레이더 전파가 멈춘다.</li>
+    <li>전파를 끊어도 RWR은 계속 작동한다. 적의 RWR과 수동 위치탐지는 자기 레이더를 잡지 못한다.</li>
+  </ul>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>EMCON은 전파 노출을 없앨 뿐이다. 적 레이더의 탐지를 막지 못한다.</div>
+
+  <h2 id="sec5-2">5.2 재밍</h2>
+  <p>재머 탑재기(EA-18G, Su-24MP, J-15DT, J-16D, Tornado ECR, Tornado GR4A)는 ESM, BARRAGE, SPOT을 순서대로 전환한다.</p>
+  <table>
+    <thead><tr><th>방식</th><th>범위</th><th>번스루 거리</th><th>효과</th></tr></thead>
+    <tbody>
+      <tr><td>ESM (수신 전용)</td><td>자기. 30km 안의 편대 재머가 ESM이어도 같다</td><td>없음</td><td>전파를 방해하지 않는다. 레이더 탐지 거리가 22% 늘고 TWS 갱신 지연이 절반으로 준다.</td></tr>
+      <tr><td>BARRAGE (광대역)</td><td>전방위 16km</td><td>4.2km</td><td>사방의 위협을 동시에 방해한다.</td></tr>
+      <tr><td>SPOT (협대역)</td><td>기수 전방 ±16°, 36km</td><td>1.6km</td><td>좁은 구역을 멀리까지 강하게 방해한다.</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>재밍 효과는 거리가 멀수록 약해진다.</li>
+    <li>번스루 밖의 적 레이더는 탐지·록온 거리가 최대 절반 가까이 줄어든다.</li>
+    <li>적 레이더 유도 미사일은 유도가 흐트러지거나 표적을 놓칠 수 있고, 채프에 더 잘 속는다.</li>
+    <li>적 지대공 미사일은 추적 정밀도가 떨어진다.</li>
+    <li>재밍 범위 안을 나는 아군 레이더 미사일은 유도가 좋아진다.</li>
+  </ul>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>편대 재머가 BARRAGE 또는 SPOT을 방사하면 그 범위 안의 아군 레이더도 간섭을 받는다. 탐지 거리가 BARRAGE는 최대 약 24%, SPOT은 최대 약 30% 줄고 항적이 끊길 수 있다.</div>
+  <p><b>적 재밍을 받을 때</b>: 레이더 화면에 잡음이 생기고 탐지 거리가 줄며 록온과 항적이 끊긴다. 약 2.8km까지 접근하면 번스루한다. 그 전에는 IRST/EOTS, 데이터링크, 육안을 병용한다.</p>
+
+  <h2 id="sec5-3">5.3 HOJ (재밍원 추적)</h2>
+  <ul>
+    <li><b>공격</b>: AIM-120 등 능동 레이더 미사일과 AIM-7M·7P, R-27ER은 재밍 중인 적을 레이더 항적 없이도 수동 추적으로 발사할 수 있다. 표적은 기수 좌우 55° 안에 있어야 한다. 적 RWR에는 경보가 뜨지 않는다.</li>
+    <li><b>방어</b>: 자기가 재밍하는 동안 적 미사일이 HOJ로 전환할 수 있다. HOJ 미사일에는 노치가 통하지 않는다. 다만 거리 정보가 없어 급격한 횡기동을 따라오기 어렵다.</li>
+    <li>HOJ 접근 경고가 뜨면 재밍을 끄고(ESM) 회피 기동한다. 번스루 밖에서 재밍을 끄면 HOJ 유도가 풀린다. 미사일이 이미 자체 시커 거리 안이면 능동 추적으로 돌아올 수 있으므로 노치를 이어 간다.</li>
+  </ul>
+
+  <h2 id="sec5-4">5.4 특수 전자전 장비</h2>
+  <h3>5.4.1 EA-36 IEWS</h3>
+  <p>IEWS는 재밍(ECM)과 전자지원(ESM)을 동시에 편다. 90초 동안 반경 50km 전방위를 재밍하고(번스루 3.2km), 자기 레이더 탐지 거리를 22% 늘리며 TWS 갱신 지연을 절반으로 줄인다. 총 3회분이며, 사용한 회분은 가동 종료 60초 뒤 다시 준비된다.</p>
+  <h3>5.4.2 AESA 집중 재밍</h3>
+  <p>해당 기체는 레이더로 표적을 STT 록온하면 <b>주 표적 1기</b>의 레이더를 자동으로 마비시킨다. 마비된 적은 록온을 잃고, 중간유도 중인 레이더 미사일은 지원을 잃는다. 이미 자체 시커로 추적하는 미사일은 막지 못한다. 근거리에서는 적 레이더가 번스루한다.</p>
+  <table>
+    <thead><tr><th>기체</th><th>유효 거리 (개략)</th></tr></thead>
+    <tbody>
+      <tr><td>F-16V, KF-16U</td><td>6~35 km</td></tr>
+      <tr><td>F-15K 성능개량</td><td>5~42 km</td></tr>
+      <tr><td>Su-75, F-35A (유럽 배치형)</td><td>5.5~60 km 이상</td></tr>
+      <tr><td>Gripen E, F-47, J-50, MiG-41, GCAP, F/A-XX, J-36, FCAS, KF-XX, F-3</td><td>5.5~24 km 이상</td></tr>
+    </tbody>
+  </table>
+  <h3>5.4.3 AN/ALQ-131</h3>
+  <p>A-10C와 AC-130J의 상시 작동 재머다. 15km 안에서 자기를 향하는 레이더 유도 미사일의 유도를 약화시킨다. 조작은 필요 없다.</p>
+  <h3>5.4.4 IEPWS (ADFX-02)</h3>
+  <p>IEPWS를 장착한 ADFX-02는 가동 후 12초 동안 전방위에서 록온을 차단하며, 비행 중인 적 공대공·지대공 미사일의 유도도 끊는다. 측면·후방에서 날아오는 기총탄의 피해도 크게 준다. 총 3회분이며 회분당 재충전은 36초다.</p>
+
+  <h2 id="sec5-5">5.5 광학 위장</h2>
+  <p>광학 위장은 XFA-33A·XFA-33B에만 있다. 아군 송신원(기지, 점령 레이더 사이트, 항공모함, 초계기, 조기경보통제기 등 해당 작전에 배치된 것)에서 <b>40km 이내의 공중</b>에서만 작동한다.</p>
+  <table>
+    <thead><tr><th>관측자와의 거리</th><th>육안·적외선·대공포</th><th>레이더</th></tr></thead>
+    <tbody>
+      <tr><td>8km 초과</td><td>보이지 않음</td><td>탐지 불가</td></tr>
+      <tr><td>6~8km</td><td>보임</td><td>탐지 불가</td></tr>
+      <tr><td>6km 이내</td><td>보임</td><td>탐지 가능</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>작동 중 최대 속도는 마하 1.5다.</li>
+    <li>무장을 발사하면 3초, 피탄하면 15초 동안 위장이 풀리고 이후 자동으로 다시 켜진다.</li>
+    <li>송신원 40km 밖으로 벗어나면 위장이 꺼진다. 다시 들어와 직접 켜야 한다.</li>
+  </ul>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>피탄으로 위장이 풀린 15초 동안은 추가 피탄의 피해가 커진다. 즉시 교전 구역에서 이탈한다.</div>
+
+  <h2 id="sec5-6">5.6 미사일 접근 경보 (MAWS)</h2>
+  <p>MAWS 탑재기는 접근하는 미사일을 RWR에 알린다. 적외선 미사일은 IR, 아직 시커를 켜지 않았거나 HOJ로 오는 레이더 미사일은 M으로 표시한다. 작동 거리는 기체에 따라 약 6.5~13.5km다. F-22A, F-35, Su-57, Rafale, Typhoon, J-20, KF-21, F-15EX와 6세대기 등에 있다. F-16C, F-15C, F/A-18C·E, Su-27S, Su-35S, MiG-29SMT 등에는 없다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>MAWS가 없는 기체는 적외선 미사일 경보를 받지 못한다. 근접전에서는 육안으로 감시하고 예방적으로 플레어를 사출한다.</div>
+
+  <h2 id="sec5-7">5.7 채프·플레어 및 사출 프로그램</h2>
+  <table>
+    <thead><tr><th>모드</th><th>사출 내용</th></tr></thead>
+    <tbody>
+      <tr><td>AUTO</td><td>위협 종류에 따라 플레어·채프를 자동 선택한다. 선택한 탄이 떨어지면 남은 탄을 쓴다.</td></tr>
+      <tr><td>FLARE</td><td>플레어만</td></tr>
+      <tr><td>CHAFF</td><td>채프만</td></tr>
+      <tr><td>BOTH</td><td>둘 다</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li><b>STD</b>: 조작 1회에 1번 사출한다.</li>
+    <li><b>BURST</b>: 조작 1회에 0.45초 간격으로 3번 사출한다.</li>
+    <li>대부분의 기체는 연속 5회 사출할 수 있고, 사용한 사출기는 약 10초 뒤 다시 준비된다. AC-130J는 약 2초다.</li>
+    <li>플레어와 채프는 잔량이 따로 관리된다. 플레어는 약 5초, 채프는 약 4초 유효하다.</li>
+  </ul>
+
+  <h2 id="sec5-8">5.8 DIRCM 및 예인 디코이</h2>
+  <h3>5.8.1 DIRCM</h3>
+  <p>DIRCM은 자기를 추적하는 적외선 미사일에 레이저를 자동 조사한다. 약 1.5초 조사를 마치면 미사일이 유도를 잃고, 조사 중에도 기동력이 점점 떨어진다. 한 번에 1발만 처리한다.</p>
+  <table>
+    <thead><tr><th>기체</th><th>유효 범위</th><th>회분 / 재충전</th></tr></thead>
+    <tbody>
+      <tr><td>Su-57, B-2A, H-20, F-47·J-50 등 6세대 실전기, 회전익기</td><td>기수 전방 반구, 약 7km</td><td>3회 / 30초</td></tr>
+      <tr><td>AC-130J</td><td>전방위, 약 7km</td><td>3회 / 30초</td></tr>
+      <tr><td>Su-25SM3 (Vitebsk-25)</td><td>전방위, 약 6.5km</td><td>2회 / 28초</td></tr>
+    </tbody>
+  </table>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>전방 반구형 DIRCM은 후방에서 접근하는 미사일에 대응하지 못한다. 플레어를 병용한다.</div>
+  <h3>5.8.2 예인 디코이</h3>
+  <p>기체 뒤 약 120m에 디코이를 끌어 레이더 유도 공대공·지대공 미사일을 유인한다. 미사일이 2.5km 안에 들어올 때 작용하며 항상 성공하지는 않는다. 유인에 성공해 피격되면 디코이는 손실된다. 적외선 미사일에는 효과가 없다. 동시에 1기만 전개한다.</p>
+  <table>
+    <thead><tr><th>기체</th><th>장비</th><th>전개 지속 시간</th></tr></thead>
+    <tbody>
+      <tr><td>F/A-18E</td><td>AN/ALE-50</td><td>40초</td></tr>
+      <tr><td>Typhoon</td><td>Ariel</td><td>40초</td></tr>
+      <tr><td>B-1B, F-15K 성능개량</td><td>AN/ALE-50</td><td>45초</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="sec5-9">5.9 레이더 유도 미사일 회피</h2>
+  <ol>
+    <li><b>록온 단계</b>: RWR 록온 경보가 뜨면 발사 전에 록온을 끊는다. 발사 레이더 시선에 직각(빔)으로 기동해 노치에 든다. 지형 뒤로 숨는다.</li>
+    <li><b>중간유도 단계</b>: 반능동 미사일은 발사기의 록온이 풀리면 유도를 잃는다. 개량형 반능동 미사일(AIM-7P, R-27ER)은 관성 비행하다가 재록온되면 다시 추적한다. 능동 미사일은 관성 비행으로 계속 온다.</li>
+    <li><b>종말 단계</b>: 미사일에 대해 직각으로 정확히 빔 기동하면서 채프를 연속 사출한다. 채프는 시선 속도가 작을 때 훨씬 잘 먹힌다.</li>
+    <li><b>초저공</b>: 지면 고도 60m 이하에서는 지면 반사(멀티패스)가 미사일을 지면 쪽으로 끌어내린다. 150m까지 점점 약해지며 해면에서 효과가 더 크다.</li>
+  </ol>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>노치로 록온을 잃은 능동 미사일은 스스로 다시 탐색한다. 빔 기동을 일찍 풀지 않는다.</div>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>초저공 회피는 지형 충돌 위험이 크다. 전방 지형을 확인할 수 없으면 실시하지 않는다.</div>
+
+  <h2 id="sec5-10">5.10 적외선 유도 미사일 회피</h2>
+  <ul>
+    <li>애프터버너를 끈다. 배기열이 줄면 적의 록온 거리가 짧아지고 플레어가 상대적으로 밝아진다.</li>
+    <li>적이 록온하기 전에 플레어를 미리 뿌리면 시커의 록온을 방해할 수 있다.</li>
+    <li>구형 시커(AIM-9B, R-3S, R-60M 등)는 플레어에 약하다.</li>
+    <li>R-73 계열은 가까워질수록 시야를 좁혀 플레어를 걸러낸다. 미사일이 멀리 있을 때 뿌린다.</li>
+    <li>영상 적외선 시커(AIM-9X, IRIS-T, PL-10 등)는 플레어 저항이 크며, 발사 전 록온을 오래 유지한 탄일수록 잘 속지 않는다. 플레어와 급기동을 함께 쓴다.</li>
+    <li>구름층(약 2,200~5,000m) 속에서는 적외선 시커가 표적을 잃기 쉽다.</li>
+  </ul>
+
+  <h2 id="sec5-11">5.11 지대공·함대공 미사일 회피</h2>
+  <table>
+    <thead><tr><th>위협</th><th>록온 거리</th><th>록온 시간</th><th>최소 거리</th><th>록온 가능 최저 고도</th></tr></thead>
+    <tbody>
+      <tr><td>지대공 포대 (표준)</td><td>약 25km (탐색 30km)</td><td>약 4초</td><td>1.5km</td><td>지면 위 50m</td></tr>
+      <tr><td>함대공 장거리</td><td>약 95km</td><td>약 2초</td><td>10km</td><td>15m</td></tr>
+      <tr><td>함대공 단거리</td><td>약 15km</td><td>약 1초</td><td>0.3km</td><td>10m</td></tr>
+    </tbody>
+  </table>
+  <p>방공 체계의 세대에 따라 성능은 달라진다.</p>
+  <ul>
+    <li>지형 뒤에 숨거나 최저 고도 아래로 내려가 록온을 끊는다. 지상 포대의 미사일은 종말 단계 전에 록온이 끊기면 곧 유도를 잃는다.</li>
+    <li>지상 포대 레이더에 대해 3km 밖에서 시선 속도를 28m/s 이하로 만들면 록온과 탐지가 사라지고 약 2.6초 동안 다시 잡지 못한다.</li>
+    <li>종말 단계에서는 직각 기동, 채프, 초저공 비행을 함께 쓴다.</li>
+    <li>대공포의 유효 거리는 약 4.5km다. 그 안의 낮은 고도에 머물지 않는다.</li>
+  </ul>
+
+  <h2 id="sec5-12">5.12 정찰기와 정찰 포드</h2>
+  <p>정찰 포드 시점으로 전환하면 포드 시야 안에서 시선이 트인 공중·지상·해상 표적과 적 거점을 <b>모두 동시에</b> 판독한다. 판독 거리는 최대 약 95km다.</p>
+  <table>
+    <thead><tr><th>기체</th><th>공중 표적 판독 한계 고도</th><th>지상·해상 판독 한계 고도</th><th>판독 시간 (공중 / 지상)</th></tr></thead>
+    <tbody>
+      <tr><td>SR-71A Blackbird</td><td>18,000m</td><td>20,000m</td><td>2.5 / 3.2초</td></tr>
+      <tr><td>MiG-25RB Foxbat</td><td>18,000m</td><td>20,000m</td><td>2.6 / 3.4초</td></tr>
+      <tr><td>Tornado GR4A</td><td>15,000m</td><td>16,000m</td><td>2.2 / 2.6초. 고도 1,800m 이하에서 더 빠르다</td></tr>
+      <tr><td>J-8FR Finback-B</td><td>14,000m</td><td>16,000m</td><td>2.5 / 3.2초</td></tr>
+    </tbody>
+  </table>
+  <p>한계 고도는 <b>정찰기 자신의 고도</b>다. 초과하면 해당 종류의 표적을 판독하지 못한다.</p>
+  <ul>
+    <li>판독 중 표적이 시야를 벗어나면 진행이 서서히 줄어든다.</li>
+    <li>판독이 끝난 표적에는 표식이 붙는다. 표식된 표적은 약 25초 동안 아군 공격에 더 큰 손상을 입으며, 표식은 아군에게 전달된다.</li>
+    <li>5·6세대 스텔스기는 판독 거리가 짧고 시간이 더 걸리며 표식 지속 시간도 줄어든다. 무장창을 열었거나 외부 장착물이 있으면 이 저항이 절반으로 약해진다.</li>
+  </ul>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>레이더를 끄면 정찰 포드 판독도 멈춘다. 판독 중에는 레이더를 켜 둔다.</div>
+</section>
+
+<section id="ch6" class="page-break">
+  <div class="running-header"><span>TO 1F-TUA-1</span><span>제6장 손상 통제 및 비상 절차</span></div>
+  <div class="chapter-banner"><span class="ch-num">CHAPTER 6 // DAMAGE CONTROL AND EMERGENCY PROCEDURES</span><h1>제6장 손상 통제 및 비상 절차</h1></div>
+
+  <p>비상 시 우선순위는 <b>기체 조종, 화재 진압, 귀환</b> 순이다.</p>
+
+  <h2 id="sec6-1">6.1 손상 부위와 경고 계기</h2>
+  <p>고정익기의 손상은 레이돔, 조종석, 좌·우 주익, 동체, 좌·우 엔진, 비행·무장 컴퓨터(FCS)의 여덟 부위로 나뉜다. 3발 이상 기체는 엔진이 번호별로 손상된다. 대부분의 성능 저하는 부위 손상이 30%를 넘으면서 시작된다. HUD의 기체 상태도와 상태 표시줄로 확인한다.</p>
+  <table>
+    <thead><tr><th>HUD 표시</th><th>의미</th></tr></thead>
+    <tbody>
+      <tr><td><b>FIRE</b></td><td>해당 부위 화재</td></tr>
+      <tr><td><b>WING -%</b> / <b>WING SEVERED</b></td><td>주익 손상 / 절단</td></tr>
+      <tr><td><b>ENG -%</b> / <b>ENG OUT</b></td><td>엔진 손상 / 상실</td></tr>
+      <tr><td><b>ENG CUT</b>, <b>ENG EXT</b>, <b>ENG EXPLODED</b>, <b>ENG DEGRADED</b></td><td>연료 차단, 소화기 정지, 폭발, 열손상</td></tr>
+      <tr><td><b>RADAR DEG</b> / <b>RADAR FAIL</b></td><td>레이더 성능 저하 / 상실</td></tr>
+      <tr><td><b>FCS ERR</b> / <b>FCS FAIL</b></td><td>컴퓨터 손상 / 파괴</td></tr>
+      <tr><td><b>PILOT INJURY</b></td><td>조종사 부상</td></tr>
+      <tr><td><b>FUEL [LEAK!]</b></td><td>연료 누설</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="sec6-2">6.2 부위별 증상과 조치</h2>
+  <table>
+    <thead><tr><th>부위</th><th>증상</th><th>조치</th></tr></thead>
+    <tbody>
+      <tr><td>레이돔</td><td>레이더 탐지·락온 거리가 손상에 따라 최대 58% 줄어든다. 파괴되면 레이더와 TFR을 잃는다. AESA가 아닌 레이더는 한 번의 강한 피격으로도 멈출 수 있다.</td><td>IRST가 있으면 자동 전환된다. 편대와 데이터링크 정보에 의존한다.</td></tr>
+      <tr><td>조종석</td><td>조종 입력이 약해지고 떨린다. 파괴되면 조종사가 전사한다. 공격기와 공격헬기의 조종석 장갑은 약 2배 두껍다.</td><td>교전에서 이탈하고 큰 입력을 피한다.</td></tr>
+      <tr><td>주익</td><td>피치·롤 반응이 줄고 손상이 큰 쪽으로 기운다.</td><td>반대쪽 롤 입력을 유지한다. 저G로 귀환한다.</td></tr>
+      <tr><td>동체</td><td>손상 30% 초과부터 비행 중 연료가 초당 3~18lb 샌다. 완전 파괴되면 기체가 분해된다.</td><td>애프터버너를 끄고 즉시 귀환한다.</td></tr>
+      <tr><td>엔진</td><td>추력이 최대 42% 줄고 연기가 난다. 60% 이상 손상되면 애프터버너를 쓸 수 없다. 완전 파괴되면 추력이 없다.</td><td>6.4절.</td></tr>
+      <tr><td>FCS 컴퓨터</td><td>조종 입력이 떨린다. 파괴되면 FCS가 강제 해제되고 다시 켤 수 없으며, TFR과 자동 플랩도 정지한다.</td><td>6.2.1절.</td></tr>
+    </tbody>
+  </table>
+  <p>강한 폭발 한 번은 맞은 부위와 관계없이 FCS 컴퓨터를 함께 손상시킨다. 공격기(A-10C, AC-130J, Su-24M, Su-25SM3, Su-34)는 총탄과 파편 피해를 30% 덜 받는다.</p>
+  <h3>6.2.1 FCS 상실 시 조종</h3>
+  <p>정적 불안정 설계 기체(2.2절)는 FCS를 잃으면 기수가 발산하고 롤이 흔들린다. 받음각을 작게 유지하고, 작은 입력으로 계속 수정한다. 급기동하지 않는다. 구조 한계를 넘지 않도록 직접 G를 관리한다.</p>
+
+  <h2 id="sec6-3">6.3 주익 절단</h2>
+  <p>한쪽 주익이 절단되면 그쪽 날개의 외부 탑재물이 함께 떨어져 나가고, 기체는 절단된 쪽으로 급격히 회전하며 추락한다.</p>
+  <p>동체가 양력을 내는 다음 기체는 <b>FCS가 정상이고 255kt 이상</b>이면 회전을 억제하고 귀환할 수 있다: F-15C·EX·K, Su-27·33·34·35, J-16·16D, F-22A, Su-57, Su-47, J-20, KF-21, F-35A(JASDF), F-35B(Izumo), X-2, YF-23A, H-20, PAK-DA, F-47, F/A-XX, J-36, J-50, MiG-41, GCAP, FCAS, KF-XX, F-3, CFA-44, X-40, PW-Mk.I, ADFX-02.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>위 기체도 255kt 아래로 감속하거나 FCS를 끄면 즉시 회전에 들어간다. 착륙 접근 속도에서는 회전을 막을 수 없다고 판단하고 대비한다. 양쪽 주익을 모두 잃으면 회복할 수 없다.</div>
+
+  <h2 id="sec6-4">6.4 엔진 손상 및 정지</h2>
+  <ul>
+    <li>쌍발기는 좌우 추력 차로 기수가 약한 쪽으로 쏠린다. 페달로 잡는다. FCS가 정상이면 쏠림이 크게 줄어든다.</li>
+    <li>전 엔진이 정지하면 활공한다. TVC도 작동하지 않는다. 고도를 속도로 바꾸며 활주로를 향한다.</li>
+    <li>다발기는 좌측부터 번호를 매긴다. 2발기는 1번이 좌측, 2번이 우측이다.</li>
+  </ul>
+
+  <h2 id="sec6-5">6.5 화재</h2>
+  <p>미사일, 지대공 파편, 고폭·소이탄에 맞으면 불이 붙을 수 있다. 엔진과 동체가 가장 잘 탄다. 화재는 해당 부위를 태우고 인접 부위로 번지며 연료를 급속히 소모한다.</p>
+  <table>
+    <thead><tr><th>화재 부위</th><th>방치 시</th><th>끄는 방법</th></tr></thead>
+    <tbody>
+      <tr><td>엔진 (연료 공급 중)</td><td>약 25초에 엔진이 파괴되고 동체·주익으로 번진다. 만재 연료가 약 1분이면 소진된다.</td><td>소화기 또는 연료 차단. <b>저절로 꺼지지 않는다.</b></td></tr>
+      <tr><td>동체</td><td>약 30초에 동체가 파괴된다. 엔진·조종석·FCS로 번진다. 연료 소모가 가장 빠르다.</td><td>소화기가 닿지 않는다. 자연 소화만 가능하다.</td></tr>
+      <tr><td>주익</td><td>약 45초에 주익이 절단된다. 동체로 번진다.</td><td>자연 소화만 가능하다.</td></tr>
+      <tr><td>레이돔·조종석</td><td>장비와 조종사가 서서히 손상된다.</td><td>자연 소화만 가능하다.</td></tr>
+    </tbody>
+  </table>
+  <p>450kt 이상으로 강하하거나 비가 오면 자연 소화 가능성이 높아진다. 소화는 보장되지 않는다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>손상된 부위가 불타면 위 시간보다 훨씬 빨리 파괴된다. 동체 화재 중에는 착륙을 기다리지 말고 진화를 위한 강하를 즉시 시작한다.</div>
+
+  <h2 id="sec6-6">6.6 엔진 화재 절차 (단발·쌍발)</h2>
+  <ol>
+    <li>HUD에서 불난 엔진(좌/우)을 확인한다.</li>
+    <li>다음 중 하나를 선택한다.
       <ul>
-        <li><strong>정규 테크트리:</strong> 전투기(제공·다목적), 공격기·전폭기, 전략폭격기, 조기경보기(AWACS), 고속·전술 정찰기(RECON)로 역할이 분화되어 있다.</li>
-        <li><strong>배틀 패스(BP) 및 전용 트리:</strong> 실험기 및 에이스 컴뱃·프로젝트 윙맨 계열 가상 슈퍼플레인은 별도 BP 기체란으로 분리 관리된다.</li>
-        <li><strong>진영별 전략폭격기 연동:</strong> 공방전에서 출격 가능한 전략폭격기는 아군 AWACS 진영에 따라 자동 결정된다. 서방(E-737)은 B-2A/B-1B, 러시아(A-100)는 Tu-22M3/Tu-160M2/PAK DA, 중국(KJ-2000)은 H-6K/H-20을 운용하며, <code>BM-335 린드부름</code>은 진영과 무관한 예외 기체로 취급된다.</li>
+        <li><b>연료 차단:</b> 해당 엔진의 추력이 끊기고 화세가 약해진다. 꺼지기를 기다리면 재시동할 수 있다.</li>
+        <li><b>소화기 방출:</b> 불타는 엔진의 불을 즉시 끈다. 그 엔진은 비행 중 재시동할 수 없다.</li>
       </ul>
+    </li>
+    <li>남은 추력으로 가장 가까운 활주로나 항공모함으로 향한다.</li>
+  </ol>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span><b>단발기에서 소화기를 쓰면 추력을 완전히 잃는다.</b> 활공 착륙할 수 있는 거리가 아니면 연료 차단을 먼저 한다. 동체 손상이 심해 시간이 없을 때만 소화기를 쓴다. 소화기는 불타는 모든 엔진에 함께 작동하므로 양쪽 엔진 화재에서 쓰면 두 엔진이 모두 정지한다.</div>
+  <h3>6.6.1 재시동</h3>
+  <p>차단한 엔진의 연료를 다시 공급하면 약 3.5초에 걸쳐 추력이 돌아온다. 화재를 겪지 않은 엔진은 안전하게 재시동된다. 화재를 겪은 엔진은 재발화하거나 비격납 폭발할 위험이 있다. 위험도는 불탄 누적 시간에 따라 커지며 HUD에 <b>RISK</b>로 표시된다. 연료 차단 뒤에 남아 탄 시간은 일부만 누적된다.</p>
+  <table>
+    <thead><tr><th>HUD 표시</th><th>누적 화재 시간</th><th>판단</th></tr></thead>
+    <tbody>
+      <tr><td>RISK:LOW</td><td>4초 미만</td><td>필요하면 재시동한다.</td></tr>
+      <tr><td>RISK:MED</td><td>4~10초</td><td>추력이 꼭 필요할 때만 재시동한다.</td></tr>
+      <tr><td>RISK:HIGH</td><td>10~18초</td><td>실패 가능성이 크다. 추락이 확실한 경우에만 시도한다.</td></tr>
+      <tr><td>RISK:CRITICAL</td><td>18초 이상 또는 연소 중</td><td>재시동하지 않는다.</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li><b>재발화:</b> 엔진이 더 손상되고 다시 불탄다. 즉시 다시 차단하거나 소화기를 쓴다.</li>
+    <li><b>비격납 폭발:</b> 엔진을 잃고 동체·인접 주익·FCS·반대편 엔진이 손상되며 동체 화재가 이어질 수 있다. 기체가 즉시 파괴될 수 있다.</li>
+    <li><b>재시동 성공(열손상):</b> 추력이 줄고(최대 48%), 연료를 더 소모하며(최대 65%), 기체가 진동한다. 8초 이상 탄 엔진은 애프터버너를 쓸 수 없다.</li>
+  </ul>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>3발 이상 기체는 엔진 번호별로 연료를 차단한다.</div>
 
-      <h2 id="sec1-3">1.3 난이도 설정 및 고증 원칙</h2>
-      <p>시뮬레이터는 <code>CASUAL</code>, <code>NORMAL</code>, <code>REALISTIC</code>, <code>ACE</code> 4단계 난이도를 제공한다. 모든 실존 기체는 실제 엔진 드라이/애프터버너 추력, 연료 탑재량, 기총 구경 및 탑재 위치, 레이더 소자 형식, 파일런별 허용 무장을 철저히 고증한다. 실존하지 않는 6세대 가상기 및 슈퍼플레인은 동급 기체군과 균형을 이루는 기준 스탯을 적용하되, 고유 무장 또는 특수 항전 능력 한두 가지에서 차별화된 우위를 갖도록 설계되었다.</p>
-    </section>
+  <h2 id="sec6-7">6.7 연료 누설 및 고갈</h2>
+  <ol>
+    <li>애프터버너를 끄고 추력을 낮춘다.</li>
+    <li>보조 연료탱크가 비었으면 투하해 항력을 줄인다.</li>
+    <li>가장 가까운 활주로·항공모함, 수도 공방전에서는 아군 급유기로 향한다.</li>
+    <li>연료가 소진되면 전 엔진이 정지한다. 활공 착륙을 준비한다.</li>
+  </ol>
 
-    <!-- =======================================================================
-         제2장 비행 역학, 익형 특성 및 특수 기동
-         ======================================================================= -->
-    <section id="ch2" class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>제2장 비행 역학, 익형 특성 및 특수 기동</span>
-      </div>
-      <div class="chapter-banner">
-        <span class="ch-num">CHAPTER 2 // FLIGHT DYNAMICS, WING PLANFORMS &amp; SPECIAL MANEUVERS</span>
-        <h1>제2장 비행 역학, 익형 특성 및 특수 기동</h1>
-      </div>
+  <h2 id="sec6-8">6.8 고출력 마이크로파(HPM) 부착탄</h2>
+  <p>HPM 탄은 폭발하지 않고 기체 곁에 달라붙는다. <b>RWR과 미사일 경보가 울리지 않는다.</b> 이유 없이 전 엔진이 정지하고(<b>ENG CUT</b>) 기체가 타들어 가면 HPM을 의심한다.</p>
+  <ul>
+    <li>약 12초 동안 엔진이 정지하고 엔진·동체·주익·레이돔이 가열된다. 화재가 날 수 있다.</li>
+    <li>채프와 플레어는 효과가 없다.</li>
+    <li><b>8G 이상을 합계 2초 유지</b>하면 떨어져 나간다. 기총탄으로 맞혀도 파괴된다.</li>
+    <li>떨어진 뒤 수 초 안에 엔진이 자동 재점화된다. 추력은 약 15% 줄고 애프터버너를 쓸 수 없게 된다.</li>
+  </ul>
 
-      <h2 id="sec2-1">2.1 15종 익형(Wing Planform) 공력 특성표</h2>
-      <p>모든 기체는 주익 형상에 따라 15종 익형 중 하나에 배정되며, 각 익형은 실속 받음각(AoA), 유도항력, 천음속~초음속 조파항력, 순간선회율(ITR) 및 지속선회율(STR)에 독립적인 공력 계수를 적용한다.</p>
+  <h2 id="sec6-9">6.9 헬리콥터 비상 절차</h2>
+  <table>
+    <thead><tr><th>고장</th><th>증상</th><th>조치</th></tr></thead>
+    <tbody>
+      <tr><td>엔진 1기 상실</td><td>출력이 58%로 줄어든다.</td><td>무리한 호버를 피하고 전진하며 착륙한다.</td></tr>
+      <tr><td>엔진 2기 상실, 연료 소진, 주로터 파괴</td><td>오토로테이션. 주로터 파괴 시에는 양력이 크게 줄어든다.</td><td>6.9.1절.</td></tr>
+      <tr><td>테일로터 손상·파괴</td><td>기수가 빠르게 돈다.</td><td>반대 페달을 밟고 컬렉티브를 줄인다. 즉시 착륙한다. 동축반전식 Ka-52는 해당이 없다.</td></tr>
+      <tr><td>항전 파괴</td><td>자동 호버가 해제되고 포탑이 느려진다.</td><td>수동으로 호버한다.</td></tr>
+    </tbody>
+  </table>
+  <h3>6.9.1 오토로테이션</h3>
+  <ol>
+    <li>컬렉티브를 42% 아래로 내린다. 강하 중의 상승 기류가 로터 회전수를 유지한다.</li>
+    <li>HUD의 로터 회전수를 확인하며 평지로 향한다.</li>
+    <li>접지 직전에 컬렉티브를 올려 강하를 멈춘다. 13m/s 이하로 접지한다.</li>
+  </ol>
 
-      <table>
-        <thead>
-          <tr>
-            <th style="width:18%;">익형 코드</th>
-            <th style="width:18%;">명칭</th>
-            <th style="width:32%;">주요 공력 우위</th>
-            <th style="width:32%;">공력 약점 및 운용 유의사항</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td class="col-mono">STRAIGHT</td><td>직선익</td><td>저속 양력 극대화, 단거리 이착륙, 최소 실속속도</td><td>천음속 조파항력 급증, 고속 돌파 불가</td></tr>
-          <tr><td class="col-mono">SWEPT</td><td>후퇴익</td><td>천음속~초음속 가속 안정, 에너지 기동 균형</td><td>고받음각 익단 실속 경향, 극저속 양력 불리</td></tr>
-          <tr><td class="col-mono">TAPERED_SWEPT</td><td>테이퍼드 후퇴익</td><td>광속역 양항비 우수, 고받음각 LERX 와류 유지 (Su-27계열)</td><td>순수 델타 대비 극초음속 항력 소폭 열세</td></tr>
-          <tr><td class="col-mono">TRAPEZOIDAL</td><td>사다리꼴익</td><td>초음속 순항·스텔스·고G 기동 균형 (F-22/F-35/YF-23)</td><td>저속 착륙 시 높은 접근 속도 요구</td></tr>
-          <tr><td class="col-mono">TAILLESS_DELTA</td><td>무미익 델타익</td><td>초음속 저항력, 높은 순간선회율 (Mirage III/2000)</td><td>고받음각 급선회 시 유도항력·속도 손실 극심</td></tr>
-          <tr><td class="col-mono">TAILED_DELTA</td><td>미익 델타익</td><td>델타익 고속성과 수평미익 피치 안정성 병행 (MiG-21/F-15/F-16)</td><td>순수 카나드 델타 대비 저속 기수 지향력 소폭 열세</td></tr>
-          <tr><td class="col-mono">CANARD_DELTA</td><td>카나드 델타익</td><td>카나드 와류로 고받음각 양력·순간선회 극대화 (Rafale/Typhoon/J-20)</td><td>급기동 시 에너지 급감, 스텔스 RCS 소폭 불리</td></tr>
-          <tr><td class="col-mono">DOUBLE_DELTA</td><td>더블 델타익</td><td>내익 급후퇴 와류 + 외익 양력으로 광속역 대응 (J-35/Draken/Tejas)</td><td>천음속 구간 트림 변화 및 항력 증가</td></tr>
-          <tr><td class="col-mono">CRANKED_ARROW</td><td>크랭크드 애로우</td><td>초음속 저항력 및 대용량 익내 연료 (F-16XL)</td><td>저속 고받음각 시 침하율 증가</td></tr>
-          <tr><td class="col-mono">FORWARD_SWEPT</td><td>전진익</td><td>익근 실속으로 극한 고받음각 제어 및 롤 기동성 (Su-47/ADF-01)</td><td>고속 공탄성 하중 증가, 초음속 가속 열세</td></tr>
-          <tr><td class="col-mono">SWING_WING</td><td>가변익</td><td>전개 시 저속 양력, 후퇴 시 초음속 저공 돌파 (F-14/Tornado/B-1B/Tu-160)</td><td>수동/자동 후퇴각 관리 미흡 시 항력·실속 패널티</td></tr>
-          <tr><td class="col-mono">FLYING_WING</td><td>전익기</td><td>극저 RCS 및 장거리 아음속 양항비 극대화 (B-2A/H-20/PAK DA)</td><td>고G 기동 및 초음속 비행 불가, 요(Yaw) 안정성 의존</td></tr>
-          <tr><td class="col-mono">BWB</td><td>블렌디드 윙바디</td><td>동체 양력 통합, 대용량 내부 무장창·연료 (X-40 등)</td><td>특수 공력 특성으로 저속 착륙 자세 관리 필수</td></tr>
-          <tr><td class="col-mono">STEALTH_DELTA</td><td>스텔스 람다/다이아몬드</td><td>6세대 초음속 순항 및 전방위 저피탐 (F-47/J-36 등)</td><td>고받음각 실속 회복에 추력 의존도 높음</td></tr>
-          <tr><td class="col-mono">BOX_JOINED</td><td>결합익/특수익</td><td>구조 강성 및 특수 가상기 고기동 대응</td><td>고속 항력 특성 고유 편차 존재</td></tr>
-        </tbody>
-      </table>
+  <h2 id="sec6-10">6.10 비상 탈출</h2>
+  <p>손상 기체는 착륙을 원칙으로 한다. 아군 편대기의 조종사는 기체가 크게 손상되면 스스로 사출할 수 있다. <b>PILOT SAFE</b> 교신과 낙하산을 확인한다.</p>
 
-      <h2 id="sec2-2">2.2 FCS, 과G(Over-G) 한계 및 G-LOC 생리 모델</h2>
-      <p>현대전투기는 비행제어컴퓨터(FCS)가 기본 활성화되어 기체의 허용 기동 하중(통상 +9G, 폭격기·대형기는 +2.5G~+5G) 및 최대 받음각을 자동 제한한다. 조종사는 <kbd>V</kbd> 키로 FCS 제한을 해제할 수 있다.</p>
+  <h2 id="sec6-11">6.11 착륙 후 재보급 및 정비</h2>
+  <p>아군 활주로에 착륙하거나 항공모함 와이어에 걸린 뒤 <b>완전히 정지</b>한다. 착륙 한계는 2.7.2절을 따른다.</p>
+  <ol>
+    <li><b>1단계 (약 3~4초):</b> 무장, 연료, 기만체를 채운다. 끝나면 바로 이륙할 수 있다.</li>
+    <li><b>2단계 (추가 수 초):</b> 계속 정지하면 레이돔, FCS 컴퓨터, 동체, 주익, 엔진을 수리한다.</li>
+  </ol>
+  <p>3번 와이어에 착함하거나 항공모함에 수직 착함하면 소요 시간이 절반이 된다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>활주로·갑판의 긴급 정비로는 다음이 회복되지 않는다. 재출격 전에 확인한다.
+    <ul>
+      <li>조종사 부상</li>
+      <li>소화기로 정지했거나 폭발한 엔진, 엔진 열손상과 재시동 위험</li>
+      <li>진행 중인 화재</li>
+      <li>3발 이상 기체의 번호별 엔진 손상</li>
+      <li>헬리콥터의 주로터, 테일로터, 항전 장비</li>
+    </ul>
+  </div>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>정비 후에도 차단한 연료 밸브와 해제된 FCS는 조종사가 직접 복구한다.</div>
 
-      <div class="callout warning">
-        <span class="callout-title">경고 (WARNING) — 구조 파손 및 G-LOC</span>
-        FCS 해제 상태에서 구조 한계 G(통상 FCS 한계의 1.3~1.45배)를 초과하는 기동을 지속할 경우 주익 절단 또는 기체 구조 파손이 발생한다. 또한 고G(+) 지속 시 시야가 협소해지는 <strong>블랙아웃(Blackout)</strong> 및 의식 상실(<strong>G-LOC</strong>)이, 음(-)G 지속 시 <strong>레드아웃(Redout)</strong>이 발생하여 일시적으로 조종 불능 상태에 빠진다.
-      </div>
+  <h2 id="sec6-12">6.12 전선 보급 및 공중급유 (수도 공방전)</h2>
+  <h3>6.12.1 전선 보급</h3>
+  <p>아래 지점에서 약 3초 머무르면 무장·연료를 채우고 조종석을 포함한 <b>전 손상을 수리</b>한다.</p>
+  <table>
+    <thead><tr><th>지점</th><th>진입 방법 (고정익)</th><th>비고</th></tr></thead>
+    <tbody>
+      <tr><td>중앙 전진 활주로</td><td>고도 16m 미만, 170kt 미만 저공 통과</td><td>아군 또는 중립일 때</td></tr>
+      <tr><td>아군 진영 활주로</td><td>고도 16m 미만, 185kt 미만 저공 통과</td><td>파괴되면 4분간 사용 불가. 헬리패드는 계속 사용 가능</td></tr>
+      <tr><td>전방 보급기지(FARP)</td><td>반경 1.2km 안에서 고도 55m 이하, 185kt 이하</td><td>수송헬기가 설치</td></tr>
+      <tr><td>아군 기함 (해상전)</td><td>3km 안에서 고도 600m 이하, 290kt 이하</td><td>헬리콥터는 140m 이하, 78kt 이하</td></tr>
+    </tbody>
+  </table>
+  <p>다시 보급받으려면 일단 지점을 벗어나야 한다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>고정익기는 전선 활주로에 <b>접지하지 않는다</b>. 저공 통과로만 보급받는다.</div>
+  <h3>6.12.2 공중급유</h3>
+  <p>아군 급유기(TEXACO-1 또는 SHELL-1)는 후방 고도 약 5,600m를 약 320kt로 선회한다.</p>
+  <ol>
+    <li>급유기 뒤 약 60m, 아래 약 15m 지점으로 접근한다. 속도 차는 145kt 미만으로 한다.</li>
+    <li>HUD에 급유 표시가 나타나면 위치를 유지한다. 초당 약 640lb가 들어온다. 내부 연료를 먼저 채운다.</li>
+  </ol>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>급유기 동체에 약 40m 이내로 붙으면 충돌하여 두 기체를 모두 잃는다. 급유기가 격추되면 대체기가 올 때까지 약 2분 30초 동안 급유할 수 없다.</div>
+  <h3>6.12.3 조기경보기 긴급 재보급</h3>
+  <p>조기경보기 지휘관의 재보급 지령을 받으면 비행 중인 아군기의 무장·연료·기만체가 즉시 채워진다. 손상은 수리되지 않는다.</p>
 
-      <h2 id="sec2-3">2.3 추력편향(TVC), 가변익 및 VTOL/STOVL 운용</h2>
-      <ul>
-        <li><strong>추력편향(TVC) 및 포스트 스톨 기동(PSM):</strong> TVC 장착 기체는 <kbd>X</kbd> 키로 추력편향을 활성화하여 실속 이하 저속 영역에서도 코브라(Cobra), 쿨빗(Kulbit) 등 고받음각 기수 지향 기동을 수행할 수 있다. 단, 기동 직후 대기속도가 급락하므로 적 미사일·기관포에 취약해진다.</li>
-        <li><strong>지상 TVC (단거리 이륙):</strong> <kbd>X</kbd>를 켠 채 추중비 0.3 이상의 추력을 주면, 승강타가 듣지 않는 저속(일반 기체는 60m/s 미만에서 기수가 들리지 않음)에서도 기수를 들 수 있다. 양력과 추력 수직 성분이 무게를 넘는 순간 뜨므로 이륙 속도와 활주 거리가 줄어든다. 3D 노즐은 저속 지상 조향도 돕는다. 지상에서 뜬 뒤 기어를 올리기 전까지는 TVC의 공중 추가 G와 실속 무시가 꺼진다(HUD <code>TVC:T/O</code>). 요 전용 노즐(XFA-33)은 조향만 돕는다.</li>
-        <li><strong>가변익(Swing-Wing):</strong> <kbd>N</kbd> 키로 주익 후퇴각 모드(자동 / 저속 전개 / 고속 후퇴)를 전환한다. 고속 저공 침투 시 최대 후퇴각을 유지해야 조파항력과 돌풍 하중을 억제할 수 있다.</li>
-        <li><strong>VTOL / STOVL 수직이착륙:</strong> 해리어(AV-8B/FRS.1), Yak-38/141, F-35B 등은 <kbd>X</kbd> 키로 노즐 각도를 단계적으로 변경한다(0° 순항 → 45° 단거리/VIFF → 90° 수직 호버링). 저속 상태에서 노즐을 90°로 전개하면 스로틀이 현재 기체 중량을 지탱하는 호버링 추력(불가 시 MIL 100%)으로 자동 정합되며, 이후 조종사의 스로틀 조작에 따라 현실적인 수직 상승·강하율로 반응한다.</li>
-      </ul>
+  <h2 id="sec6-13">6.13 ADF-11F RAW-F 긴급 분리</h2>
+  <p>ADF-11F는 다음 중 하나가 발생하면 RAW-F 주익·추진 유닛을 <b>자동 분리</b>하고 ADF-11 코어만으로 비행한다.</p>
+  <ul>
+    <li>전방 광학 코어(조종석 위치) 손상 60% 이상</li>
+    <li>한쪽 주익 절단</li>
+    <li>FCS 컴퓨터 파괴</li>
+    <li>양쪽 엔진 모두 작동 불능</li>
+  </ul>
+  <table>
+    <thead><tr><th>항목</th><th>분리 후 상태</th></tr></thead>
+    <tbody>
+      <tr><td>비행</td><td>단발. 기체 자중이 약 44% 줄고 선회·롤이 빨라진다. G-LOC가 없다. FCS와 엔진은 정상으로 돌아오고 화재는 함께 떨어져 나간다.</td></tr>
+      <tr><td>동체</td><td>손상된 상태이므로 연료가 샌다. 내구 여유가 작다.</td></tr>
+      <tr><td>유지 무장</td><td>내장 PLSL, 단거리 미사일, 중장거리 미사일 최대 2발</td></tr>
+      <tr><td>상실</td><td>무인기, TLS, 정밀 유도폭탄, 대함미사일</td></tr>
+    </tbody>
+  </table>
+  <p>활주로나 항공모함에서 1단계 재보급을 마치면 RAW-F가 다시 결합된다.</p>
 
-      <h2 id="sec2-4">2.4 지형추적레이더(TFR) 및 항공모함 착함 절차</h2>
-      <p><strong>지형추적레이더(TFR):</strong> 토네이도 IDS/GR4, F-111, F-15E, B-1B, Su-24 등 TFR 탑재 기체는 <kbd>\</kbd> (또는 <kbd>Numpad 0</kbd>, <kbd>;</kbd>) 키로 자동 저공 지형추적 비행을 활성화할 수 있다. TFR 작동 중에는 기체가 지형 기복을 따라 저고도 안전 고도를 자동 유지한다.</p>
-      <p><strong>항공모함 착함(CATOBAR):</strong> 함재기는 착함 접근 시 <kbd>G</kbd> 키로 착륙장치와 어레스팅 후크를 전개하고 <kbd>K</kbd> 키로 착륙 플랩을 전개해야 한다. 비행갑판 후미에는 <strong>1번~5번 어레스팅 와이어</strong>가 배치되어 있으며, 표준 강하각(3°~3.5°)과 적정 접근 속도를 유지하여 <strong>3번 와이어</strong>에 포착되는 것을 표준 착함으로 규정한다. 자동 착륙 보조가 필요한 경우 <kbd>Shift+G</kbd> 키를 사용한다.</p>
-    </section>
+  <h2 id="sec6-14">6.14 음성 및 HUD 경고 일람</h2>
+  <table>
+    <thead><tr><th>경고</th><th>즉시 조치</th></tr></thead>
+    <tbody>
+      <tr><td><b>PULL UP</b></td><td>날개를 수평으로 하고 최대한 당긴다.</td></tr>
+      <tr><td><b>OVER G</b></td><td>조종간을 푼다.</td></tr>
+      <tr><td><b>G-LOC</b></td><td>회복 후 자세와 고도를 확인한다.</td></tr>
+      <tr><td><b>STALL</b></td><td>받음각을 줄이고 추력을 올린다.</td></tr>
+      <tr><td><b>BINGO FUEL</b> / <b>LOW FUEL</b></td><td>귀환한다.</td></tr>
+      <tr><td><b>COUNTERMEASURES LOW</b></td><td>교전에서 이탈한다. 채프나 플레어가 3발 이하이다.</td></tr>
+      <tr><td><b>LOWER LANDING GEAR</b></td><td>300kt 미만에서 기어를 내린다.</td></tr>
+    </tbody>
+  </table>
+  <p>서방제 기체의 음성 경고는 BETTY, 러시아제 기체는 RITA가 전한다.</p>
+</section>
 
-    <!-- =======================================================================
-         제3장 항전 장비, 레이더 및 센서 운용
-         ======================================================================= -->
-    <section id="ch3" class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>제3장 항전 장비, 레이더 및 센서 운용</span>
-      </div>
-      <div class="chapter-banner">
-        <span class="ch-num">CHAPTER 3 // AVIONICS, RADAR &amp; SENSOR OPERATIONS</span>
-        <h1>제3장 항전 장비, 레이더 및 센서 운용</h1>
-      </div>
+<section id="ch7" class="page-break">
+  <div class="running-header"><span>TO 1F-TUA-1</span><span>제7장 지휘통제, 편대 운용 및 기지 방공</span></div>
+  <div class="chapter-banner"><span class="ch-num">CHAPTER 7 // COMMAND AND CONTROL, FLIGHT OPERATIONS AND BASE AIR DEFENSE</span><h1>제7장 지휘통제, 편대 운용 및 기지 방공</h1></div>
 
-      <h2 id="sec3-1">3.1 레이더 소자별 동시 추적 한계 (STT / DTT / MTT)</h2>
-      <p>본 시뮬레이터는 레이더 안테나 소자 기술과 현실 전파 시분할(Duty Cycle) 한계를 엄격히 고증하여, 기체별 동시 집중 추적(Lock) 가능 표적 수를 다음 세 등급으로 구분한다.</p>
+  <h2 id="sec7-1">7.1 편대 지시</h2>
+  <p>지시 대상은 전체 편대 또는 편대원 1번~4번기 개별로 고른다. 전체 지시를 내리면 개별 지시는 해제된다. 작전 중 합류한 증원 편대는 전체 지시만 따른다. 별도 지시가 없으면 자유 교전이다.</p>
+  <table>
+    <thead><tr><th>지시</th><th>편대원 행동</th></tr></thead>
+    <tbody>
+      <tr><td>호위</td><td>장기 후방 60° 안 10km 이내의 적과 장기 14km 이내의 적을 가까운 순으로 요격한다.</td></tr>
+      <tr><td>집중</td><td>장기의 STT 표적, 선택한 TWS 표적, 가장 가까운 TWS 표적 순으로 공격한다. 장기가 2기 이상 록온하면 표적을 나누어 맡는다. 지상 타격 임무에서는 장기 기수 정면 부근의 지상 표적을 친다.</td></tr>
+      <tr><td>자유 교전</td><td>장기 시선 방향(±35°)의 표적을 우선 골라 스스로 교전한다.</td></tr>
+      <tr><td>대기</td><td>교전을 중지하고 편대 대형으로 복귀한다.</td></tr>
+      <tr><td>귀환·재보급</td><td>기지 또는 항공모함으로 돌아가 재무장·정비한 뒤 복귀한다. 귀환 중 같은 지시를 다시 내리면 취소된다. 중파로 인한 귀환은 취소할 수 없다.</td></tr>
+    </tbody>
+  </table>
 
-      <table>
-        <thead>
-          <tr>
-            <th style="width:18%;">추적 등급</th>
-            <th style="width:22%;">적용 레이더 / 기체군</th>
-            <th style="width:16%;">동시 집중 추적</th>
-            <th>운용 특성 및 제약</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="col-mono"><strong>STT</strong></td>
-            <td>기계식(MECH) / 펄스도플러(PD)</td>
-            <td class="col-center"><strong>최대 1기</strong></td>
-            <td>단일 표적 연속 조사(Single Target Track). F/A-18C, F-15C, F-16C, MiG-29 등.</td>
-          </tr>
-          <tr>
-            <td class="col-mono"><strong>DTT</strong></td>
-            <td>현실 PESA / AESA 레이더</td>
-            <td class="col-center"><strong>최대 2기</strong></td>
-            <td>이중 표적 동시 추적(Dual Target Track). 3중 이상은 반능동 조사 Duty Cycle 한계로 실존기에서 배제.</td>
-          </tr>
-          <tr>
-            <td class="col-mono"><strong>MTT</strong></td>
-            <td>6세대 가상기 / 슈퍼플레인</td>
-            <td class="col-center"><strong>3기 이상</strong></td>
-            <td>다표적 동시 집중 추적(Multi Target Track). ADF-01, CFA-44, X-40 등 가상 항전 체계 전용.</td>
-          </tr>
-        </tbody>
-      </table>
+  <h2 id="sec7-2">7.2 편대 레이더 방사 통제</h2>
+  <p>전체 편대를 대상으로 하면 <b>전원 송신 → 전원 전파 침묵 → 1번기만 조사</b> 순으로 전환한다. 개별 편대원을 대상으로 하면 해당기의 송신과 침묵을 전환한다.</p>
+  <ul>
+    <li>침묵 편대원은 레이더 전파를 내지 않아 적의 수동 위치탐지에 걸리지 않는다.</li>
+    <li>침묵 편대원은 표적을 장기 레이더, 송신 중인 다른 편대원, 데이터링크, 수동 항적 중 하나가 잡고 있을 때만 능동 레이더 미사일을 발사한다. 데이터링크가 없는 편대원은 발사하지 못한다.</li>
+    <li>자체 록온이 필요한 반능동 미사일은 침묵 상태에서 쓰지 못한다. 적외선 미사일은 영향을 받지 않는다.</li>
+  </ul>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>1번기만 조사하면 나머지 편대원의 위치를 감춘 채 능동 미사일 일제 공격을 할 수 있다.</div>
 
-      <h2 id="sec3-2">3.2 공대공 탐색·추적 모드 및 공대지 GMTI/SAR 레이더</h2>
-      <ul>
-        <li><strong>RWS (Range While Search):</strong> 광역 탐색 모드. 적기 RWR에 탐색 핑만 송출하며 락온 경보를 유발하지 않는다.</li>
-        <li><strong>TWS (Track While Scan):</strong> 탐색을 유지하면서 다수 표적의 항적을 동시 추적한다. 능동 레이더 미사일(ARH) 운용 시 <kbd>U</kbd> (또는 <kbd>`</kbd>) 키로 <strong>TWS 다표적 살보 모드</strong>를 활성화하면 복수 표적에 순차 발사가 가능하다.</li>
-        <li><strong>STT / DTT / MTT 전환:</strong> <kbd>R</kbd> 키로 현재 지정 표적을 집중 추적하며, <kbd>Shift+R</kbd> 또는 <kbd>Ctrl+R</kbd>로 허용 한도 내 표적을 일괄 락온한다. <kbd>Y</kbd> 키로 TWS/락온을 해제한다.</li>
-        <li><strong>공대지 레이더(GMTI / SAR):</strong> 멀티모드 레이더 또는 공대지 전용 레이더(예: A-6E, Su-24M, B-2A, F-15E, 토네이도 등)를 탑재한 기체는 공대지 무장 슬롯 선택 상태에서 <kbd>R</kbd> 키를 눌러 지상·해상 이동 표적을 <strong>GMTI/SAR 레이더 락온</strong>할 수 있다. 격납고 제원창과 HUD에는 <code>A2G GMTI/SAR</code> 지원 여부가 명시된다.</li>
-      </ul>
+  <h2 id="sec7-3">7.3 조기경보통제기 지휘관</h2>
+  <p>대규모 공방 작전에서는 진영마다 지휘관 1명이 조기경보통제기에서 전장을 지휘한다. 기종은 E-737(Link-16), A-100(TKS-2), KJ-2000(JIDS)이다. 지휘관기는 비무장이며 채프·플레어만 갖춘다.</p>
+  <ul>
+    <li>평시에는 아군 후방 상공 약 9,200m의 대기 궤도를 돈다. 고도 7,200m 이상 또는 대기 궤도의 조기경보통제기는 요격 전용기(MiG-31, MiG-41, F-14D, F-15JSI, JA 37, J 35J)만 공격할 수 있다.</li>
+    <li>대기 궤도에 있는 동안에는 데이터링크 지원을 하지 않는다. 지원은 7.4.2의 저고도 지원으로 제공한다.</li>
+    <li>아군 점령 레이더 사이트는 반경 38km의 항적을 규격과 관계없이 데이터링크 수신 가능 기체에 공급한다.</li>
+  </ul>
 
-      <h2 id="sec3-3">3.3 IRST/EOTS, 스텔스(RCS), NCTR 및 데이터링크</h2>
-      <ul>
-        <li><strong>패시브 광학 센서(IRST / EOTS):</strong> <kbd>I</kbd> 키로 <code>RADAR → IRST/EOTS → EMCON OFF</code> 순으로 센서 모드를 순환한다(IR 무장을 선택하지 않았거나 케이지드 시커(AIM-9B / R-3S)를 선택한 상태에서는 <kbd>O</kbd> 키도 같은 동작이며, IR 무장 선택 중의 <kbd>O</kbd>는 4.2절의 IR 시커 모드 순환이다). 가동 안테나 기체(Su-35 · Su-30SM2 Irbis-E · Typhoon CAPTOR-E · Gripen E ES-05)는 IR 무장이 아닐 때 <kbd>O</kbd>가 안테나 순회 시작/정지이며, 전자주사 창 ±60°를 기계 구동으로 옮겨 Su-35 · Su-30SM2 ±120°, Typhoon · Gripen E ±100°까지 본다. 순회 속도는 60°/s, 자유 시점(<kbd>Alt</kbd>) 중에는 시점 방향(좌우 · 상하)에 정렬하고 키를 떼면 그 위치에 남는다. STT 중에는 표적 추종이 우선한다. 레이더 탐지 범위는 원뿔이 아니라 좌우각 · 상하각의 창이다.</li><li><strong>수동 위치탐지(F-22A · F-35 · Rafale):</strong> RWR에 걸린 방사원을 항적으로 만들어 <kbd>T</kbd>로 선택하고 능동(ARH) 미사일만 발사한다. F-22A(ALR-94)는 레이더를 아주 짧게 큐잉해 약 1초 만에 정확한 항적을 얻으며 레이더 조사각 · 탐지거리 안에서만 된다. F-35 · Rafale은 큐잉 없이 전방위에서 거리를 추정하며 정면 약 12초, 직각 비행 약 5초, 거리 오차 ±3% → ±1%다. 방사가 끊기면 F-35 · Rafale의 항적은 사라진다. 상대는 미사일 시커가 켜질 때까지 경고를 받지 않는다. 적 AI의 F-22A · F-35 · Rafale은 HARD 이상에서 같은 방식을 쓴다. 능동 유도탄을 해금하지 않아 반능동탄만 실은 경우에는 쓸 수 없다.</li><li><strong>협동 삼각측량:</strong> 데이터링크가 있는 아군 수동 탐지기(F-22A · F-35 · Rafale)와 표적을 보는 시선이 4° 이상 벌어지면 F-35 · Rafale도 약 1초 만에 거리를 확정하고 오차는 1%다.</li><li><strong>윙맨 전파 통제(<kbd>Numpad6</kbd>):</strong> 전체 편대는 송신 → 전파 침묵 → 1번기만 조사 순으로, 선택한 윙맨은 개별로 전환한다. 침묵 윙맨은 플레이어 · 조사 윙맨 · 데이터링크 · 수동 항적이 있을 때만 능동탄을 쏜다. HARD 이상의 수동 탐지 적기는 레이더를 켠 윙맨도 잡아서 쏜다.</li><li><strong>비행운 · 배기 연기:</strong> 고도 8~12km를 나는 고정익기는 비행운을 남겨 25km에서 눈에 띄고, J79(F-4) · RD-33(MiG-29)를 단 기체는 애프터버너를 끄면 검은 연기를 남겨 18km에서 눈에 띈다. 레이더 항적이 없는 육안 접촉은 HUD에 <code>VIS</code>로 표시된다. 육안 신호는 눈에 보일 뿐이며 레이더 · IR의 탐지와 락 거리에는 영향이 없다. 수치는 게임 설계값이다.</li><li><strong>레이저 거리측정(<kbd>Shift+O</kbd>):</strong> IRST/EOTS 모드에서 선택 표적 1기의 거리를 잰다(기본 OFF). 거리와 발사 가능 구간이 표시되고 ARH 중간유도 오차가 없어진다. 최대 거리는 Su-35 20km, Su-30SM2 3.5km, Su-27/33 10km, MiG-29 6.5km, Su-57 · Rafale · F-35 · J-20 · J-35 · X-40 20km, 헬기 10km다. 레이저 경보장치를 가진 적(Typhoon · Rafale · Ka-52 · AH-64E)은 재는 순간 알아채며, AI는 조준자를 표적으로 바꾸고 12km 안이면 플레어를 뿌린다. 멀티플레이 상대에게는 <code>LASER WARNING</code>이 방향과 함께 뜬다.</li><li><strong>EOTS 영상 탐색:</strong> F-35 · J-20 · J-35 · X-40은 비행운 · 배기 연기가 있는 표적의 IRST 탐지 거리가 1.5배다. 레이더 · IR 락 거리는 바뀌지 않는다.</li><li><strong>Su-57 배열:</strong> 측면 배열이 좌우 ±120°까지 보지만 거리는 정면의 37%다. 주익 앞전 L밴드는 스텔스 표적의 방위만 알려 주며 락 · 사격은 할 수 없다.</li><li><strong>레이더 조사각:</strong> 고정 안테나는 기체별 좌우각과 상하각(최대 60°)을 쓰고, HUD의 점선 테두리와 레이더 화면 좌우 범위가 이 값을 따른다. IRST/EOTS는 전파를 방출하지 않으므로 적 RWR에 탐지되지 않으나, 탐지 거리가 레이더 대비 짧고 구름·기상 및 표적 발열량(애프터버너 여부)의 영향을 받는다.</li>
-        <li><strong>RCS 및 스텔스:</strong> 레이더 탐지 거리는 표적 RCS의 4제곱근(RCS<sup>0.25</sup>)에 비례한다. 5·6세대 스텔스기는 내부 무장창을 유지할 때 극저 RCS를 달성하지만, 외부 파일런 무장 탑재 또는 무장창 개방 순간 RCS가 일시 급증한다.</li>
-        <li><strong>NCTR (비협조 표적 식별):</strong> 일정 거리 이내에서 표적을 STT 추적하면 제트 엔진 압축기 블레이드 반사파(JEM)를 분석하여 적 기종을 자동 식별한다.</li>
-        <li><strong>데이터링크(DL) 및 1~2세대 제약:</strong> 4세대 이상 기체는 아군 AWACS·정찰기·편대기로부터 전술 상황도를 실시간 공유받는다. 반면 <strong>1~2세대 기체</strong>는 데이터링크가 부재하며, 가시선(LOS) 및 기수 전방 정렬 범위 내 표적만 식별 가능하다.</li>
-      </ul>
-    </section>
+  <h2 id="sec7-4">7.4 지원 행동</h2>
+  <h3>7.4.1 지원 행동 일람</h3>
+  <table>
+    <thead><tr><th>행동</th><th>효과</th><th>재사용 대기</th></tr></thead>
+    <tbody>
+      <tr><td>고가치 목표 지정</td><td>레이더로 선택한 적기(없으면 가장 가까운 적기)를 30초 동안 아군 전체에 강조 표시한다.</td><td>45초</td></tr>
+      <tr><td>긴급 재보급</td><td>아군 조종사 전원의 무장과 기만체를 재보급한다.</td><td>120초</td></tr>
+      <tr><td>직접 지령</td><td>아군 1기 또는 전 편대에 지령문을 보낸다.</td><td>없음</td></tr>
+      <tr><td>편대 지령</td><td>편대를 골라 공대공 교전, 공대지 타격, 레이더 사이트 점령, 지휘관기 호위 중 하나를 지시한다. 호위 지령은 저고도 지원을 함께 시작한다.</td><td>없음</td></tr>
+      <tr><td>전술 표지</td><td>지도 위 지점에 공중 엄호, 방공망 제압, 지상·거점 타격, 헬기 보급·레이저 유도 지원, 활주로 복구, 긴급 목표 표지를 보낸다.</td><td>없음</td></tr>
+      <tr><td>저고도 지원</td><td>7.4.2 참조</td><td>90초</td></tr>
+    </tbody>
+  </table>
+  <h3>7.4.2 저고도 지원</h3>
+  <p>지휘관기가 대기 궤도에서 약 5,200m까지 급강하해 전장 가까이에서 선회한다. 급강하 시작부터 60초 뒤 상승 이탈한다. 전장 궤도에 들어선 뒤에는 지휘관이 직접 조종하며 채프·플레어로 방어한다.</p>
+  <ul>
+    <li>규격이 맞는 아군에게 지휘관기 반경 68km 전방위 항적을 공급한다.</li>
+    <li>편대기의 데이터링크 탐색 범위가 ±75°로 넓어지고 거리가 35% 늘어난다.</li>
+    <li>규격이 맞는 아군의 TWS 다표적 갱신이 빨라진다.</li>
+  </ul>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>저고도 지원을 시작하면 적에게도 경보가 가고 지휘관기가 고가치 목표로 표시된다. 호위를 먼저 배치한다.</div>
 
-    <!-- =======================================================================
-         제4장 무장 체계 및 교전 절차
-         ======================================================================= -->
-    <section id="ch4" class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>제4장 무장 체계 및 교전 절차</span>
-      </div>
-      <div class="chapter-banner">
-        <span class="ch-num">CHAPTER 4 // WEAPONS SYSTEMS &amp; EMPLOYMENT PROCEDURES</span>
-        <h1>제4장 무장 체계 및 교전 절차</h1>
-      </div>
+  <h2 id="sec7-5">7.5 기지 방공</h2>
+  <p>지휘관은 관제 화면과 기지 방공 포대의 사격 통제를 오갈 수 있다. 다음 조건에서만 진입한다.</p>
+  <ul>
+    <li>적이 레이더 사이트를 점령했거나, 해상 작전에서 아군 호위함이 모두 침몰했다.</li>
+    <li>지휘관기가 대기 궤도에 있다. 저고도 지원 중에는 진입할 수 없다.</li>
+  </ul>
+  <h3>7.5.1 CIWS</h3>
+  <p>수동 조준해 적기, 미사일, 유도폭탄(핵폭탄 포함)을 요격한다. 표적이 사거리에 들면 예측 조준원이 표시된다. 무유도 폭탄은 요격할 수 없다. 열영상 화면을 쓸 수 있다.</p>
+  <table>
+    <thead><tr><th>진영</th><th>CIWS</th><th>사거리</th><th>연속 사격 한계</th><th>과열 시 정지</th></tr></thead>
+    <tbody>
+      <tr><td>E-737 진영</td><td>Phalanx Mk 15 (20mm)</td><td>2.5km</td><td>약 3.6초</td><td>4초</td></tr>
+      <tr><td>A-100 진영</td><td>Pantsir-S1 (30mm)</td><td>3.5km</td><td>약 2.8초</td><td>9.5초</td></tr>
+      <tr><td>KJ-2000 진영</td><td>H/PJ-11 (30mm)</td><td>3km</td><td>약 1.9초</td><td>6.2초</td></tr>
+    </tbody>
+  </table>
+  <p><b>Pantsir-S1 단거리 지대공 미사일(57E6-E)</b>: CIWS 조준 상태에서 발사한다. 사거리 12km, 4발이며, 전탄 소진 후 재장전에 40초가 걸린다. 유도폭탄은 록온하지 못한다.</p>
 
-      <h2 id="sec4-1">4.1 공대공 유도 미사일 (SARH / INS-SARH / ARH)</h2>
-      <p>중·장거리 공대공 미사일은 유도 방식에 따라 세 가지 체계로 엄격히 구분된다.</p>
+  <h3>7.5.2 진영별 지대공 미사일</h3>
+  <table>
+    <thead><tr><th>진영</th><th>체계</th><th>사거리</th><th>탄도미사일 요격 거리</th><th>장탄 / 재장전</th></tr></thead>
+    <tbody>
+      <tr><td>E-737 진영</td><td>PAC-3 MSE</td><td>26km</td><td>22km</td><td>6발 / 26초</td></tr>
+      <tr><td>A-100 진영</td><td>S-400</td><td>36km</td><td>32km</td><td>4발 / 30초</td></tr>
+      <tr><td>KJ-2000 진영</td><td>HQ-9B</td><td>30km</td><td>26km</td><td>4발 / 32초</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>SAM 사격 통제에서는 적기와 미사일을 록온해 발사한다. 유도폭탄은 록온할 수 없으므로 CIWS로 막는다.</li>
+    <li>Kh-47M2 Kinzhal(MiG-31K 발사)은 SAM 사격 통제를 선택하고 있는 동안에만 자동 요격한다.</li>
+  </ul>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>관제 화면에 있거나 CIWS를 선택한 동안에는 Kinzhal 자동 요격이 작동하지 않는다. Kinzhal 위협이 있으면 SAM 사격 통제를 유지한다.</div>
 
-      <table>
-        <thead>
-          <tr>
-            <th style="width:20%;">유도 체계</th>
-            <th style="width:26%;">대표 무장</th>
-            <th>발사 조건 및 비행 중 유도 특성</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>구형 SARH</strong><br /><span class="badge-tag">연속 조사 필수</span></td>
-            <td>AIM-7E/F/M, R-23R/24R, R-27R, Skyflash</td>
-            <td>STT/DTT 락온 필수. 발사 후 명중 시까지 모기 레이더 조사를 유지해야 하며, 락온이 끊기면 즉시 유도 상실.</td>
-          </tr>
-          <tr>
-            <td><strong>INS 관성·재조명 SARH</strong><br /><span class="badge-tag">고증 구현</span></td>
-            <td><strong>AIM-7P</strong>, <strong>R-27ER</strong></td>
-            <td>발사 시 반드시 STT/DTT 락온 필요(TWS 발사 불가). 비행 중 TWS/RWS 전환 또는 락온 상실 시 내부 INS로 예측 요격점을 향해 <strong>관성 비행(Coast)</strong>하며, 표적에 STT/DTT를 재조사하면 유도가 즉시 복구된다. 단, 표적 <strong>2.2km 이내</strong> 진입 시점까지 재조명이 없으면 종말 명중에 실패한다.</td>
-          </tr>
-          <tr>
-            <td><strong>능동 레이더 (ARH)</strong><br /><span class="badge-tag">Fire &amp; Forget</span></td>
-            <td>AIM-120C/D, R-77/77-1, PL-15, Meteor, <strong>AIM-174B Gunslinger</strong></td>
-            <td>TWS 또는 STT/DTT 발사 가능. 중간 단계는 모기 데이터링크(DL)로 보정되며, 종말 능동 거리(Pitbull) 진입 시 자체 시커로 전환하여 독자 추적한다.</td>
-          </tr>
-        </tbody>
-      </table>
+  <h2 id="sec7-6">7.6 정찰 조기경보</h2>
+  <p>적의 전술핵 탑재 F-35C, 전략폭격기, BM-335 Lindwurm이 출격할 때, 아군 정찰기(SR-71A, MiG-25RB, Tornado GR4A, J-8FR)가 <b>1기 이상 공중에 있으면</b> 조기경보가 발령된다. 공중에 정찰기가 없으면 출격 경보를 받지 못한다.</p>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>전장에 정찰기를 상시 1기 이상 유지한다.</div>
+</section>
 
-      <div class="callout note">
-        <span class="callout-title">참고 (NOTE) — AIM-174B Gunslinger</span>
-        F/A-18E 슈퍼 호넷에 탑재되는 초장거리 공대공 미사일 <code>AIM-174B</code>는 SM-6 공중발사 파생형으로, 고고도 고속 발사 시 압도적인 BVR 사거리를 발휘하나 대형 탄체로 인해 근접 고G 회피 표적에 대한 종말 기동성은 중거리 AMRAAM 대비 제한된다.
-      </div>
-
-      <h2 id="sec4-2">4.2 적외선 유도 미사일 및 IRCCM 체계</h2>
-      <p>단거리 적외선(IR) 미사일은 세대별 시커 구조와 적외선 대항방지(IRCCM) 알고리즘이 개별 구현되어 있다.</p>
-      <ul>
-        <li><strong>1~2세대 고정 시커(Caged Seeker):</strong> <code>AIM-9B</code> 및 <code>R-3S</code>는 시커가 기수 정면에 고정(Caged)되어 있어, 적기를 포착하더라도 시커가 표적을 자동 추종하지 않는다. 발사 직전까지 조종사가 기수를 표적에 정확히 정렬해야 하며, 후방 배기구(Rear-Aspect) 교전으로 제한된다. (후기형 AIM-9D/G/H/L 이후는 SEAM 확장 조준 및 언케이지드 추종을 지원한다.)</li>
-        <li><strong>IR 시커 모드 (<kbd>O</kbd> 키):</strong> 기본 <code>MAN</code>은 시커 원(1.5°) 안에 든 표적만 락온하므로 표적이 원을 벗어나면 락이 즉시 끊기고 IIR 락 시간(dwell)도 0으로 돌아간다. <code>HOLD</code>(락 유지)는 보어사이트 · HMD · SEAM 슬레이브 · 탐색 어느 경로로든 한 번 락이 잡힌 표적을 시커가 계속 따라가며(이후 레이더 STT 표적이나 HMD 시선이 다른 표적으로 바뀌어도 래치가 우선하며, <kbd>O</kbd>로 모드를 바꿔야 풀린다), 표적 생존 · 시선(LOS) 확보 · 열추적 사거리 이내 · 기수 기준 시커 짐벌 한계 이내 · 프리플레어(플레어 선투하) 없음 · 시선 각속도 70°/s 이하 조건이 모두 맞는 동안 유지된다(각속도 한계는 0.15초 초과해야 해제). 유지 중에도 락 시간이 계속 쌓여 3.2초를 채우면 IIR 플레어 면역이 완성되고, 해제되면 0으로 돌아간다. <code>SCAN</code>(전방 탐색)은 락이 없을 때 기준 방향(HMD 보유기는 자유시점, 아니면 기수) 주변 ±20° 안에서 초당 60° 속도로 시커가 스스로 훑으며(순간 시야 1.5°), 가장 가까운 각도(같으면 가까운 거리)의 표적을 오프셋/60초(0.1~0.5초) 동안 연속으로 잡으면 락온하고 이후 <code>HOLD</code>처럼 유지한다. 영구 케이지드 시커(AIM-9B / R-3S)는 두 모드를 쓸 수 없다. 모드는 비행마다 <code>MAN</code>으로 시작한다.</li>
-        <li><strong>IRCCM 3대 알고리즘:</strong>
-          <ol>
-            <li><code>SUSPEND</code> (추적 일시 중단 — R-73, Magic 2 등): 플레어 급발광 감지 시 시커 추적을 순간 차단하고 관성 비행 후 재포착한다.</li>
-            <li><code>GATEWIDTH</code> (시야각 축소 — AIM-9M, Python-4 등): 종말 접근 시 시커 FOV를 극도로 좁혀 외곽으로 이탈하는 플레어를 배제한다.</li>
-            <li><code>IIR</code> (영상 적외선 — AIM-9X, IRIS-T, ASRAAM, PL-10 등): 표적 기체 형상과 열화상 패턴을 식별하여 일반 플레어에 대한 극강의 기만 저항성을 발휘한다.</li>
-          </ol>
-        </li>
-      </ul>
-
-      <h2 id="sec4-3">4.3 공대지 정밀타격, 집속탄(CBU/MW-1) 및 GMTI 무장</h2>
-      <ul>
-        <li><strong>CCIP / CCRP 투하:</strong> 무유도 폭탄 및 집속탄은 급강하 시 HUD에 <strong>CCIP</strong>(연속 탄착점 계산) 십자선이 표시된다. 수평·고고도 정밀 폭격 시에는 <kbd>F7</kbd>(또는 <kbd>-</kbd>)로 <strong>CCRP</strong>를 무장하고, <kbd>F8</kbd>/<kbd>F9</kbd>로 연속 투하 수량과 간격을 설정한 뒤 투하 신호에 맞춰 발사한다.</li>
-        <li><strong>집속탄 3종 및 MW-1 살포기:</strong>
-          <ul>
-            <li><code>CBU-87 CEM</code>: 저고도 확산형 집속탄. 정밀 조준 시 단일 표적 및 밀집 구역에 집중 타격을 가한다.</li>
-            <li><code>CBU-58B</code>: 고고도 대량 자탄 확산형. 광범위한 면적 제압에 적합하나 단일 중장갑 표적 극대화 피해는 제한된다.</li>
-            <li><code>CBU-105 SFW</code>: 지능형 센서 신관 무장. 낙하산 자탄에서 <strong>4발의 스키트(Skeet)</strong>가 추가 분리되어 각 스키트가 적외선·레이저 센서로 차량/함선을 독립 추적하고 <strong>EFP(폭발성형관통자)</strong>로 상부 장갑을 관통한다.</li>
-            <li><code>MW-1 Dispenser</code> (토네이도 전용): 동체 하부 횡방향 살포기. 저고도 고속 통과 시 기체 좌우 주위로 표시되는 <strong>전용 광역 CCIP</strong>를 활용하여 적 방공망·활주로를 일거에 초토화한다.</li>
-          </ul>
-        </li>
-        <li><strong>소구경 활공폭탄(SDB / XSDB):</strong> 전술 지도(<kbd>M</kbd>)에서 다수 좌표에 핀을 지정하여 동시 다표적 투하가 가능하다. 가상 무장 <code>XSDB</code>는 핀 지정 없이도 동시 다표적 발사를 지원한다.</li>
-        <li><strong>GMTI 레이더 유도 공대지 미사일 3종:</strong> 공대지 레이더 락온(<kbd>R</kbd>)이 필수적인 실존 정밀 무장으로 <code>MBDA Brimstone</code>(서방/유럽), <code>Kh-25MR</code>(러시아), <code>CM-400AKG</code>(중국 초음속 대지/대함)가 구현되어 있다.</li>
-      </ul>
-
-      <h2 id="sec4-4">4.4 특수 무장(EML/TLS/ADMM/UAV) 및 전술핵 투하</h2>
-      <p>슈퍼플레인 및 특수 임무기는 <code>EML</code>(전자기 레일건), <code>TLS</code>(전술 레이저 시스템), <code>PLSL</code>(펄스 레이저), <code>ADMM</code>(다목적 전방위 미사일), <code>FAEB</code>(열압력탄), <code>UAV-45</code>(무인 공격 드론) 등을 운용한다. 전략핵/전술핵 폭탄(<code>B61-12</code>, <code>RN-40</code> 등)은 극심한 광역 파괴력을 지니며, 멀티플레이어 공방전에서 본진 타격 시 전용 훈장(데프콘 1 / 상호확증파괴)과 연동된다.</p>
-
-      <div class="callout caution">
-        <span class="callout-title">주의 (CAUTION) — 유도 폭탄 및 핵폭탄 요격 위험</span>
-        본 시뮬레이터에서는 <strong>모든 유도 폭탄과 핵폭탄(탄체 자체)이 적 전투기 또는 기지 CIWS의 수동 조준 사격으로 요격 가능</strong>하다(리드각 표시 지원, 대공미사일 자동 락온 불가, 무유도 폭탄은 요격 불가). 고가치 폭탄 투하 시 적 방공망 제압(SEAD) 또는 포화 공격을 병행해야 한다.
-      </div>
-    </section>
-
-    <!-- =======================================================================
-         제5장 전자전(EW), 방어 기만체 및 정찰(RECON) 작전
-         ======================================================================= -->
-    <section id="ch5" class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>제5장 전자전(EW), 방어 기만체 및 정찰(RECON) 작전</span>
-      </div>
-      <div class="chapter-banner">
-        <span class="ch-num">CHAPTER 5 // ELECTRONIC WARFARE, COUNTERMEASURES &amp; RECON OPERATIONS</span>
-        <h1>제5장 전자전(EW), 방어 기만체 및 정찰(RECON) 작전</h1>
-      </div>
-
-      <h2 id="sec5-1">5.1 ESM/EMCON 분리 및 재밍(Spot/Barrage)·HOJ 교전</h2>
-      <ul>
-        <li><strong>EMCON(전파 침묵)과 ESM:</strong> 레이더를 <code>EMCON OFF</code>로 전환하면 자체 전파 방출을 완전히 차단하여 적 RWR 탐지를 회피할 수 있다. 이 상태에서도 패시브 <strong>ESM(전자지원)</strong> 수신기는 정상 작동하여 적 레이더 방위 및 위협 경보를 수신한다.</li>
-        <li><strong>광학 위장 (XFA-33 계열):</strong> <kbd>Home</kbd> / <kbd>Numpad 9</kbd>로 켜고 끈다. 송신기(멀티 공방전: 아군이 점령한 레이더 사이트, 싱글 미션 1~3: 아군 기지, SP2: 기지·항모·초계기, 그 밖의 싱글: 플레이어를 따라오는 AWACS 기준점) 40km 이내에서만 동작하며, 훈련·아레나에서는 쓸 수 없다. 관측자까지 8km 밖에서는 육안·레이더 모두에 보이지 않고, 6~8km에서는 육안(IR 센서·대공포 포함)에만, 6km 이내에서는 모두 보인다. 활성 중 최고 속도는 마하 1.5이고, 무장을 쏘면 3초, 피탄되면 15초 동안 풀리며 피탄 해제 중에는 받는 피해가 50% 커진다. XFA-33의 <kbd>X</kbd> 키는 리프트 엔진 노즐 전환이고, 주엔진 요 방향 추력편향은 공중에서 항상 작동한다.</li>
-        <li><strong>재밍(ECM) 운용:</strong> 전자전기(EA-18G, Su-24MP, J-15DT 등) 및 재밍 포드 장착기는 <kbd>J</kbd> 키로 <strong>스팟 재밍(단일 집중)</strong> 또는 <strong>배라지 재밍(광역 방해)</strong>을 가동한다. 재밍 구역 내 적기는 레이더 탐지·락온 거리가 대폭 축소된다. EA-36 Barricader는 <kbd>J</kbd> 또는 0번 슬롯 IEWS로 <strong>IEWS(ECM+ESM 통합, 90초 · 반경 50km · 3회 · 회당 재사용 60초)</strong>를 가동한다.</li>
-        <li><strong>번스루(Burn-Through) 및 HOJ:</strong> 표적이 일정 근거리 이내로 접근하면 레이더 출력이 재밍을 뚫는 <strong>번스루</strong>가 발생한다. 또한 최신 ARH/대레이더 미사일은 재밍 전파원을 역추적하는 <strong>HOJ(Home-On-Jam)</strong> 유도를 수행하므로, 미사일 경보 시 재밍을 일시 중단하는 전술 판단이 요구된다.</li>
-      </ul>
-
-      <div class="callout caution">
-        <span class="callout-title">주의 (CAUTION) — 아군 오인 재밍</span>
-        광역 배라지 재밍은 재밍 반경 내에 위치한 아군기의 레이더 운용에도 간섭을 일으킬 수 있으며, 멀티플레이어 <code>전파 통제관</code> 훈장 산정 시 아군 재밍 시간은 감점 처리된다.
-      </div>
-
-      <h2 id="sec5-2">5.2 채프·플레어·DIRCM 및 견인 디코이 운용</h2>
-      <p>조종사는 <kbd>F</kbd> 키로 기만체를 사출하고, <kbd>,</kbd> 키로 기만체 모드(채프 / 플레어 / 혼합)를 전환하며, <kbd>.</kbd> 키로 자동 연속 사출 프로그램(Burst)을 설정한다. 레이더 유도 미사일 회피 시에는 적 레이더 대비 90° 측면으로 기동하는 <strong>노칭(Notching)</strong>과 채프 사출을 병행해야 한다. 대형기·최신기에 탑재된 <strong>DIRCM</strong>은 접근하는 IR 미사일에 레이저를 자동 조사하여 시커를 교란하며, <strong>견인 디코이(Towed Decoy)</strong>는 <kbd>J</kbd> 키로 전개하여 레이더 유도 미사일을 기체 후방으로 유인한다.</p>
-
-      <h2 id="sec5-3">5.3 정찰기(RECON) 4종 운용 및 정찰 포드 다중 스캔</h2>
-      <p>멀티플레이어 및 전술 임무에서는 출격 비용 <strong>2.0 PT</strong>의 전용 <strong>정찰기(RECON)</strong> 병과 4종을 운용할 수 있다. 정찰기는 적 공중·지상·해상 표적과 본진을 스캔하여 아군 전체의 화력을 증폭시키고, 적 특수 전력 출현에 대한 조기경보를 제공하는 핵심 전력이다.</p>
-
-      <table>
-        <thead>
-          <tr>
-            <th style="width:18%;">기종</th>
-            <th style="width:14%;">진영 / 역할</th>
-            <th style="width:20%;">스캔 / DL 한도 고도</th>
-            <th>고유 고증 특성 및 무장 운용</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="col-mono"><strong>SR-71A Blackbird</strong></td>
-            <td>미국<br />초고속 전략정찰</td>
-            <td class="col-center">공중 18km / 지상 20km<br />(저빈도 DL +4km)</td>
-            <td>비무장·마하 3.2+ 초고속 순항. <strong>마하 1.8 미만 저속 비행 시 기체 팽창 간극으로 인해 JP-7 연료가 지속 누출</strong>되며, 마하 1.8 이상 가속 시 열팽창 밀봉으로 누출이 중단된다.</td>
-          </tr>
-          <tr>
-            <td class="col-mono"><strong>MiG-25RB Foxbat</strong></td>
-            <td>러시아<br />정찰·요격 겸용</td>
-            <td class="col-center">공중 18km / 지상 20km<br />(저빈도 DL +4km)</td>
-            <td>기본 엔진 제어기가 <strong>마하 3.0</strong>을 자동 제한한다. <kbd>Shift+0</kbd> 이중 키로 <strong>리미트를 해제하여 마하 3.2까지 가속</strong>할 수 있으나, 마하 3.0 초과 순간부터 엔진 과열 손상이 누적되며 틱당 중확률로 엔진 화재가 발생한다.</td>
-          </tr>
-          <tr>
-            <td class="col-mono"><strong>Tornado GR4A</strong></td>
-            <td>유럽<br />저고도 전술정찰</td>
-            <td class="col-center">공중 18km / 지상 20km<br />(저빈도 DL +4km)</td>
-            <td>가변익 + TFR 저고도 고속 침투 정찰 및 자위용 단거리 공대공 미사일·방어 기만체 운용.</td>
-          </tr>
-          <tr>
-            <td class="col-mono"><strong>J-8FR Finback-B</strong></td>
-            <td>중국<br />무장 전술정찰</td>
-            <td class="col-center">타국 대비 저속·저고도</td>
-            <td>J-8F 기반 기체로 단거리 열추적 및 중거리 레이더 공대공 미사일을 동시 운용하여 자위·요격 능력이 우수하다.</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h3>정찰 포드(Recon Pod) 운용 절차</h3>
-      <ol>
-        <li>정찰기 탑승 상태에서 <kbd>R</kbd> 키를 누르면 <strong>정찰 포드 시점</strong>으로 전환된다(다시 <kbd>R</kbd> 키를 누르면 기본 시점 복귀).</li>
-        <li>포드 시야각(FOV) 내에 표적을 유지하면 스캔 게이지가 상승하며, <strong>시야각 내에 진입한 공중·지상·해상 모든 적 표적이 동시에 스캔</strong>된다.</li>
-        <li><strong>유효 거리 및 고도 제약:</strong> 공중 표적은 18km 초과 시, 지상·해상 표적은 20km 초과 시 스캔이 불가하다. 단, 스캔을 수행하지 않더라도 각 기체의 스캔 한도 고도 +4km 이내에서는 아군에게 <strong>저빈도 패시브 데이터링크(DL)</strong>를 상시 송출한다.</li>
-        <li><strong>마킹(Marking) 전술 효과:</strong> 스캔이 완료된 일반 적기·지상·해상 표적은 일정 시간 동안 아군으로부터 받는 모든 피해가 <strong>2.0배</strong>로 증폭되며, 적 <strong>본진(Base)은 1.5배</strong>로 증폭된다.</li>
-      </ol>
-
-      <div class="callout note">
-        <span class="callout-title">참고 (NOTE) — 정찰 마킹 + F-35C NUKE 협동 타격</span>
-        적 본진이 정찰기에 의해 마킹(피해 1.5배)되고 ASM 회랑 보너스가 최대치에 도달한 상태에서, <code>F-35C NUKE</code>가 전술핵 2발을 모두 명중시키면 적 본진을 일격에 완파할 수 있다. 이는 8연속 킬 보상과 정찰기·핵폭격기 간 협동 작전을 유도하기 위한 의도된 전술 설계이다.
-      </div>
-    </section>
-
-    <!-- =======================================================================
-         제6장 손상 통제 및 비상 절차
-         ======================================================================= -->
-    <section id="ch6" class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>제6장 손상 통제 및 비상 절차 (EMERGENCY PROCEDURES)</span>
-      </div>
-      <div class="chapter-banner">
-        <span class="ch-num">CHAPTER 6 // DAMAGE CONTROL &amp; EMERGENCY PROCEDURES</span>
-        <h1>제6장 손상 통제 및 비상 절차</h1>
-      </div>
-
-      <h2 id="sec6-1">6.1 8부위 독립 손상 모델 및 비행 특성 열화</h2>
-      <p>기체 피탄 시 단순 내구도 감소에 그치지 않고 다음 8개 핵심 계통이 독립적으로 손상되어 비행 및 전투 성능에 즉각 반영된다.</p>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:18%;">손상 부위</th>
-            <th style="width:42%;">성능 열화 및 증상</th>
-            <th style="width:40%;">조종사 대응 절차</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td><strong>엔진 (1~6발)</strong></td><td>개별 추력 저하, 비대칭 요(Yaw) 모멘트, 과열 및 화재 발생</td><td>해당 엔진 개별 연료 차단(<kbd>Shift+1~6</kbd>) 또는 소화기 분사(<kbd>Shift+F</kbd>)</td></tr>
-          <tr><td><strong>좌/우 주익</strong></td><td>양력 손실, 지속적인 롤(Roll) 편향, 익내 연료 누출</td><td>반대측 에일러론 트림 유지 및 저G 선회로 귀환</td></tr>
-          <tr><td><strong>미익 / 조종면</strong></td><td>피치·요 응답성 둔화 및 고속 플러터 위험</td><td>급기동 금지, 감속 후 안정 강하 접근</td></tr>
-          <tr><td><strong>FCS (비행제어)</strong></td><td>자세 안정화 상실, 자동 G 제한 해제</td><td>수동 미세 조종 전환, 과G 주의</td></tr>
-          <tr><td><strong>레이더 / 항전</strong></td><td>탐지 거리 축소, STT 유지 불가 또는 B-Scope 마비</td><td>IRST/EOTS 전환(<kbd>I</kbd>) 또는 아군 DL 의존 교전</td></tr>
-          <tr><td><strong>연료 탱크</strong></td><td>지속적인 연료 누출(백색 분무 궤적 발생)</td><td>애프터버너 즉시 해제, 최단 거리 기지 복귀</td></tr>
-          <tr><td><strong>착륙장치</strong></td><td>기어 전개 불능 또는 착륙 충격 흡수 저하</td><td>동체 착륙 대비 최저 실속 직전 속도로 완만 접지</td></tr>
-          <tr><td><strong>콕핏</strong></td><td>조종사 부상·시야 저하 또는 치명타 시 즉사</td><td>유인기 피탄 회피 최우선 (ADF-11F 예외는 6.3절 참조)</td></tr>
-        </tbody>
-      </table>
-
-      <h2 id="sec6-2">6.2 다발 엔진(1~6발) 화재 진압 및 개별 연료 차단 절차</h2>
-      <p>쌍발기, 4발기(B-1B, Tu-160M2, AC-130J 등), 6발기(BM-335 린드부름)는 <strong>모든 엔진이 개별 피해·화재·연료 차단 상태</strong>를 독립적으로 유지한다.</p>
-
-      <div class="callout warning">
-        <span class="callout-title">경고 (WARNING) — 엔진 화재 방치 시 비격납 폭발</span>
-        엔진 화재가 발생한 상태에서 연료를 차단하지 않고 방치할 경우, 인접 연료 탱크로 화염이 번져 <strong>비격납 엔진 폭발(Uncontained Engine Failure)</strong>로 기체가 즉시 파괴된다.
-      </div>
-
-      <ol>
-        <li><strong>화재 엔진 식별:</strong> HUD 좌하단 기체 상태도 및 경고등에서 화재가 발생한 엔진 번호(<code>ENG 1</code> ~ <code>ENG 6</code>)를 확인한다.</li>
-        <li><strong>개별 연료 차단:</strong> 해당 엔진 번호에 대응하는 <kbd>Shift+1</kbd> ~ <kbd>Shift+6</kbd> 키를 눌러 연료 공급을 즉시 차단한다. 정상 작동 중인 나머지 엔진은 영향을 받지 않는다.</li>
-        <li><strong>소화기 분사(필요 시):</strong> 연료 차단만으로 진화되지 않거나 긴급 진화가 필요할 경우 <kbd>Shift+F</kbd> 키로 엔진 소화기를 작동한다. <em>주의: 소화기를 사용한 엔진은 비행 중 재시동이 영구 불가하다.</em></li>
-        <li><strong>공중 재시동:</strong> 연료 차단만으로 화재가 진압되고 엔진이 치명적 파손 상태가 아니라면, 동일한 <kbd>Shift+1</kbd>~<kbd>Shift+6</kbd> 키를 다시 눌러 해당 엔진을 재시동할 수 있다.</li>
-      </ol>
-
-      <h2 id="sec6-3">6.3 활주로 2단계 보급/수리 및 ADF-11F RAW-F 비상 분리</h2>
-      <p><strong>활주로 2단계 보급 및 수리:</strong> 아군 활주로 또는 항공모함에 착륙하여 완전 정지하면 <strong>1단계(무장·연료·기만체 재보급)</strong>가 먼저 신속히 완료되며, 기체 손상이 남아 있을 경우 이어서 <strong>2단계(구조·엔진·항전 완전 수리)</strong>가 진행된다. 긴급 출격이 필요할 경우 1단계 완료 직후 이륙할 수 있다.</p>
-      <p><strong>ADF-11F 무인 코어 비상 분리:</strong> 무인 전투기 <code>ADF-11F 레이븐</code>은 콕핏에 인간 조종사가 탑승하지 않으므로 <strong>콕핏 즉사 판정이 존재하지 않는다</strong>. 대신 콕핏(전방 코어) 손상도가 <strong>60% 이상(중파)</strong>에 도달하면 주익 유닛 <strong>RAW-F가 즉시 자동 분리</strong>되며, 소형 고기동 본체 <code>ADF-11</code> 코어 단독으로 전투를 지속한다(멀티플레이어 서버 권한 동기화 지원).</p>
-    </section>
-
-    <!-- =======================================================================
-         제7장 멀티플레이어 및 공방전(Capital Conquest) 작전 교범
-         ======================================================================= -->
-    <section id="ch7" class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>제7장 멀티플레이어 및 공방전 작전 교범</span>
-      </div>
-      <div class="chapter-banner">
-        <span class="ch-num">CHAPTER 7 // MULTIPLAYER &amp; CAPITAL CONQUEST OPERATIONS</span>
-        <h1>제7장 멀티플레이어 및 공방전(Capital Conquest) 작전 교범</h1>
-      </div>
-
-      <h2 id="sec7-1">7.1 멀티플레이어 5대 모드 및 50 PT 예산제</h2>
-      <p>멀티플레이어는 <strong>팀 데스매치(TDM)</strong>, <strong>제공권 장악</strong>, <strong>공방전(Capital Conquest)</strong>, <strong>함대 돌파</strong>, <strong>협동 방어</strong> 5대 모드를 지원한다. 핵심 모드인 <strong>공방전(Capital Conquest)</strong>에서는 양 진영 플레이어에게 <strong>총 50 PT</strong>의 기체 출격 예산이 부여되며, 세대·병과별 차등 비용(예: 저세대기 1.0~2.0 PT, 정찰기 2.0 PT, 5~6세대기 및 중폭격기 고비용)을 전략적으로 배분하여 적 본진을 파괴해야 한다.</p>
-      <ul>
-        <li><strong>레이더 사이트 점령:</strong> 중앙 및 외곽 레이더 사이트를 점령하면 적 본진 방공망 약화 및 아군 공역 통제 이점을 획득한다.</li>
-        <li><strong>ASM 회랑 보너스:</strong> 지정된 저공 침투 회랑을 확보하면 아군 대지/대함 및 본진 타격 배수가 단계적으로 상승한다.</li>
-        <li><strong>연속 킬 특수 출격:</strong> 격추되지 않고 8연속 킬을 달성하면 <code>F-35C NUKE</code> 등 전략 특수 기체 출격 권한이 해금된다.</li>
-      </ul>
-
-      <h2 id="sec7-2">7.2 AWACS 지휘관 비무장 운용, 지휘 스킬 및 기지 방공(CIWS/SAM)</h2>
-      <p>공방전에서는 각 진영당 1명의 플레이어(부재 시 <strong>AI AWACS 자동 지휘관</strong>이 투입)가 조기경보기(E-737, A-100, KJ-2000 등)에 탑승하여 전장 전체를 지휘한다.</p>
-
-      <div class="callout note">
-        <span class="callout-title">참고 (NOTE) — AWACS 비무장 규정</span>
-        조기경보기 탑승 시 격납고에서 사전 선택했던 전투기의 파일런·미사일·기관포는 전부 자동 제거(비무장화)되며, 기총 발사 및 무장 슬롯 전환이 차단된다. 오직 지휘 스킬과 기지 방공 통제에 전념한다.
-      </div>
-
-      <table>
-        <thead>
-          <tr>
-            <th style="width:14%;">단축키</th>
-            <th style="width:24%;">지휘 스킬 / 기능</th>
-            <th>전술 효과 및 운용 조건</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td class="col-center"><kbd>F1</kbd></td><td><strong>HVT (고부가가치 표적)</strong></td><td>핵심 적기를 전장 전체에 강조 지정하여 아군 집중 교전을 유도한다.</td></tr>
-          <tr><td class="col-center"><kbd>F2</kbd></td><td><strong>공중 무장 재보급</strong></td><td>지정 아군기의 무장·기만체를 공중에서 긴급 보급한다.</td></tr>
-          <tr><td class="col-center"><kbd>F3</kbd></td><td><strong>직접 작전 지시</strong></td><td>아군 AI 편대 및 플레이어에게 공격·방어·호위 목표를 하달한다.</td></tr>
-          <tr><td class="col-center"><kbd>F4</kbd></td><td><strong>저고도 급강하 DL 부스트</strong></td><td>AWACS가 저고도로 급강하하여 아군 전체에 강력한 ESM/DL 지원을 제공한다. <em>(주의: 저공 지원 중에는 F5 기지 방공 전환 불가)</em></td></tr>
-          <tr><td class="col-center"><kbd>F5</kbd></td><td><strong>아군 기지 방공 통제</strong></td><td>적이 레이더 사이트를 점령한 위기 상황에서 AWACS 시점과 <strong>기지 대공 포대(CIWS / 특수 SAM)</strong> 시점을 상호 전환하여 직접 요격한다.</td></tr>
-        </tbody>
-      </table>
-
-      <h3>기지 방공 체계 (CIWS 및 진영별 특수 SAM)</h3>
-      <ul>
-        <li><strong>CIWS (근접방어무기체계):</strong> 최대 사거리 진입 시점부터 적기·미사일·유도폭탄의 리드각이 표시된다. 수동 조준 사격으로 접근하는 순항미사일, 유도폭탄 및 핵폭탄 탄체를 직접 요격할 수 있다.</li>
-        <li><strong>판치르-S1 (Pantsir-S1):</strong> 러시아 진영 기지 방공 포대는 CIWS 시점에서 <strong>마우스 우클릭</strong>으로 단거리 지대공미사일을 직접 발사할 수 있다(줌 기능 대체). 대신 탄약 소진 후 <strong>장전 중에는 완전 무력화되며 재장전 시간이 길다</strong>는 명확한 취약점을 지닌다.</li>
-        <li><strong>진영별 특수 지대공미사일(Patriot / S-400 / HQ-9):</strong> MiG-31K가 발사하는 극초음속 <code>킨잘(Kinzhal)</code> 탄도미사일에 대한 자동 요격 기능을 보유한다. 단, 플레이어가 CIWS 포대 또는 AWACS 조종석에 직접 착석 중인 상태에서는 자동 요격이 비활성화된다.</li>
-      </ul>
-
-      <h2 id="sec7-3">7.3 정찰기 조기경보 연동, 전술 훈장 및 3D MVP 컷신</h2>
-      <p><strong>정찰기 조기경보 연동:</strong> 적 진영이 전략폭격기, 핵폭격기(<code>F-35C NUKE</code>), <code>BM-335 린드부름</code> 등 특수 기체를 출격시킬 때, <strong>아군 정찰기가 공중에 전개되어 있는 경우에만</strong> 실시간 조기경보가 발령된다. 아군 정찰기가 전무하다면 경보가 전혀 표시되지 않으므로, 상시 1기 이상의 정찰기 체공 유지가 필수적이다.</p>
-
-      <h3>주요 전술 훈장(Badges) 일람</h3>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:22%;">분류</th>
-            <th>대표 훈장 및 달성 조건</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td><strong>공중전 / 정밀 사격</strong></td><td><code>에이스</code>(최다 격추), <code>선제 타격</code>(최초 킬), <code>스나이퍼</code>(최장거리 킬), <code>산탄사수</code>(최단거리 킬), <code>백발백중</code>(최고 명중률), <code>난사</code>(최다 발사), <code>미사일 회피자</code></td></tr>
-          <tr><td><strong>부위 파괴 / 생존</strong></td><td><code>러다이트</code>(FCS 최다 파괴), <code>주익 절단기</code>, <code>방화광</code>(화재 최다 유발), <code>엔진 파괴자</code>, <code>연료 누출</code>, <code>생존왕</code>, <code>피탄왕</code>, <code>고공/저공 비행</code>, <code>포스트 스톨</code></td></tr>
-          <tr><td><strong>전자전 / 정찰 / 지휘</strong></td><td><code>전파 통제관</code>(적 재밍-아군 재밍 최장, 스팟 2배), <code>와일드 위즐</code>(ARM 최다 파괴), <code>전파 침묵</code>(EMCON/IRST 최장), <code>최고 지휘관</code>(AWACS), <code>적 다수 포착</code>(단일 마킹 5기+), <code>암전(Blackout)</code>(적 정찰기 격추), <code>깜짝 선물</code>(정찰기로 정찰기 격추), <code>반격</code>(정찰기로 요격기 격추)</td></tr>
-          <tr><td><strong>기지 방공 / 요격</strong></td><td><code>클러치</code>(1km 이내 요격), <code>골키퍼</code>(CIWS 요격), <code>직격</code>(SAM 요격), <code>불포화 공격</code>(10초 내 3목표+ 격추), <code>전략방위구상(SDI)</code>(핵폭탄 탄체 격추), <code>거조 파괴</code>(린드부름 격추)</td></tr>
-          <tr><td><strong>전략 타격 / 핵전쟁</strong></td><td><code>벙커버스터</code>, <code>최후의 일격</code>, <code>대역전</code>(린드부름 1소티로 본진 60%+ 타격 및 파괴), <code>파멸의 날</code>(핵폭격 성공), <code>데프콘 1</code>(선제 핵공격), <code>상호확증파괴</code>(보복 핵공격), <code>비핵화</code>(핵폭격기 투하 전 격추), <code>일방확증파괴</code>(데프콘 1 달성 후 적 보복 핵폭격기 투하 전 격추)</td></tr>
-        </tbody>
-      </table>
-
-      <p><strong>3D MVP 컷신:</strong> 매치 종료 후 결과창이 표시되기 직전, 전체 화면 3D MVP 시네마틱 컷신이 자동 재생된다. 승리 진영 편대가 상공을 통과하며 각 부문 에이스 기체를 병과별 고유 액션(기관포 소사, 공대지 발사, 로켓 공격 등)과 함께 클로즈업한다. 정찰기가 MVP로 선정된 경우 편대비행 열에서 제외되고 마지막 특수기 차례에 카메라가 상공으로 상승·줌인하여 성층권 고속 비행 중인 정찰기를 조명한다(AI 플레이어도 동일하게 MVP 자격 부여).</p>
-    </section>
-
-    <!-- =======================================================================
-         부록 A: 전체 조작키 및 콜백 일람표
-         ======================================================================= -->
-    <section id="appa" class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>부록 A: 전체 조작키 및 콜백 일람표</span>
-      </div>
-      <div class="chapter-banner">
-        <span class="ch-num">APPENDIX A // COMPLETE KEYBIND &amp; CALLBACK REFERENCE</span>
-        <h1>부록 A: 전체 조작키 및 콜백 일람표</h1>
-      </div>
-      <p>아래 표는 <code>public/game/main.js</code> 입력 핸들러에 등록된 표준 키보드 콜백 일람이다.</p>
-
-      <table>
-        <thead>
-          <tr>
-            <th style="width:20%;">분류</th>
-            <th style="width:24%;">키 입력</th>
-            <th>동작 및 상세 설명</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td rowspan="6"><strong>무장 선택 및 특수 제어</strong></td><td><kbd>1</kbd> ~ <kbd>9</kbd>, <kbd>0</kbd></td><td>무장 슬롯 선택 (후방 포탑 폭격기에서 <kbd>4</kbd>는 자동 포탑 토글)</td></tr>
-          <tr><td><kbd>=</kbd> / <kbd>Numpad +</kbd></td><td>후방 포탑 수동 사격 시점 전환</td></tr>
-          <tr><td><kbd>Shift+0</kbd></td><td><code>MiG-25RB</code> 마하 3.0 엔진 리미트 해제 / 복귀 (마하 3.2 과부하)</td></tr>
-          <tr><td><kbd>U</kbd> / <kbd>`</kbd></td><td>TWS 다표적 살보 토글 / AC-130 포탄 전환 / 후방 포탑 조기 재장전</td></tr>
-          <tr><td><kbd>F7</kbd> / <kbd>-</kbd></td><td>CCRP 정밀 폭격 모드 무장 / 해제</td></tr>
-          <tr><td><kbd>F8</kbd>·<kbd>PgUp</kbd> / <kbd>F9</kbd>·<kbd>PgDn</kbd></td><td>CCRP 연속 투하 수량(QTY) / 투하 간격(Spacing) 조절</td></tr>
-
-          <tr><td rowspan="7"><strong>레이더 · 센서 · 정찰</strong></td><td><kbd>R</kbd></td><td>STT/DTT/MTT 락온 · A2G GMTI 락온 · <strong>정찰기 정찰 포드 토글</strong></td></tr>
-          <tr><td><kbd>Shift+R</kbd> / <kbd>Ctrl+R</kbd></td><td>허용 한도 내 복수 표적 일괄 STT/DTT/MTT 락온</td></tr>
-          <tr><td><kbd>Y</kbd></td><td>현재 TWS / STT / GMTI 락온 해제</td></tr>
-          <tr><td><kbd>I</kbd></td><td>센서 모드 순환 (<code>RADAR → IRST/EOTS → EMCON OFF</code>)</td></tr>
-          <tr><td><kbd>O</kbd></td><td>IR 무장(1번 IR · 2번 R-27ET · FA-36 HPAA) 선택 중: IR 시커 모드 순환 (<code>MAN → HOLD → SCAN</code>). 그 외(AIM-9B / R-3S 케이지드 포함)에는 <kbd>I</kbd>와 같은 센서 모드 순환. Su-35 · Su-30SM2 · Typhoon · Gripen E는 IR 무장이 아닐 때 레이더 안테나 순회 시작/정지</td></tr>
-          <tr><td><kbd>Shift</kbd>+<kbd>O</kbd></td><td>레이저 거리측정 켜기 · 끄기 (IRST/EOTS 모드, 거리측정기 탑재 기체)</td></tr>
-          <tr><td><kbd>T</kbd></td><td>다음 표적 순환 선택</td></tr>
-
-          <tr><td rowspan="5"><strong>기만체 · 전자전</strong></td><td><kbd>F</kbd></td><td>기만체(채프/플레어) 사출</td></tr>
-          <tr><td><kbd>,</kbd></td><td>기만체 사출 모드 순환 (채프 / 플레어 / 혼합)</td></tr>
-          <tr><td><kbd>.</kbd></td><td>기만체 자동 연속 사출 프로그램(Burst) 토글</td></tr>
-          <tr><td><kbd>J</kbd></td><td>재머(ECM) / 견인 디코이 토글 (길게 누름: 외부 무장·연료탱크 비상 투하)</td></tr>
-          <tr><td><kbd>Home</kbd> / <kbd>Numpad 9</kbd></td><td>광학 위장 켜기·끄기 (XFA-33 계열 · 송신기 40km 이내 · 최고 마하 1.5 · 발사 3초 / 피탄 15초 해제)</td></tr>
-
-          <tr><td rowspan="8"><strong>비행 · 공력 · 시점</strong></td><td><kbd>V</kbd></td><td>FCS 비행제어컴퓨터 G/AoA 제한 토글</td></tr>
-          <tr><td><kbd>X</kbd></td><td>추력편향(TVC) 토글 / VTOL·STOVL 노즐 각도 전환</td></tr>
-          <tr><td><kbd>Z</kbd> / <kbd>CapsLock</kbd></td><td>애프터버너(AB) 토글</td></tr>
-          <tr><td><kbd>G</kbd> / <kbd>Shift+G</kbd></td><td>착륙장치·어레스팅 후크 전개 / 자동 착륙 보조 토글</td></tr>
-          <tr><td><kbd>K</kbd> / <kbd>]</kbd> / <kbd>[</kbd></td><td>플랩 전개·격납 단계 조절</td></tr>
-          <tr><td><kbd>N</kbd></td><td>가변익(Swing-Wing) 후퇴각 전환 / 6세대 기체 특성 모드 전환</td></tr>
-          <tr><td><kbd>\</kbd> / <kbd>Numpad 0</kbd> / <kbd>;</kbd></td><td>TFR 지형추적레이더 자동 저공 비행 토글</td></tr>
-          <tr><td><kbd>M</kbd> / <kbd>C</kbd> / <kbd>E</kbd></td><td>전술 지도 토글 / 시점 전환(지도 내 핀 초기화) / 임무 종료 후 리플레이</td></tr>
-
-          <tr><td rowspan="2"><strong>비상 엔진 통제</strong></td><td><kbd>Shift+1</kbd> ~ <kbd>Shift+6</kbd></td><td>1~6번 엔진 개별 연료 차단 및 공중 재시동</td></tr>
-          <tr><td><kbd>Shift+F</kbd></td><td>엔진 화재 소화기 분사 (해당 엔진 영구 정지)</td></tr>
-
-          <tr><td rowspan="2"><strong>편대 / AWACS 지휘</strong></td><td><kbd>F1</kbd>~<kbd>F4</kbd>, <kbd>F6</kbd>, <kbd>'</kbd>/<kbd>/</kbd></td><td>싱글: AI 윙맨 작전 명령 및 윙맨 순환</td></tr>
-          <tr><td><kbd>F1</kbd>~<kbd>F5</kbd></td><td>멀티 AWACS: HVT(<kbd>F1</kbd>), 재보급(<kbd>F2</kbd>), 지시(<kbd>F3</kbd>), DL 부스트(<kbd>F4</kbd>), <strong>기지 방공 전환(<kbd>F5</kbd>)</strong></td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <!-- =======================================================================
-         부록 B: 기술 유지보수 및 PDF 빌드 절차
-         ======================================================================= -->
-    <section id="appb" class="page-break">
-      <div class="running-header">
-        <span>TO 1F-TUA-1</span>
-        <span>부록 B: 기술 유지보수 및 PDF 빌드 절차</span>
-      </div>
-      <div class="chapter-banner">
-        <span class="ch-num">APPENDIX B // MAINTENANCE, AUTOMATED AUDIT &amp; PDF BUILD</span>
-        <h1>부록 B: 기술 유지보수, 자동 감사 및 PDF 빌드 절차</h1>
-      </div>
-
-      <h2>B.1 HTML 교범 수정 및 PDF 변환 절차</h2>
-      <p>본 교범은 유지보수 편의성을 위해 단일 HTML 문서(<code>docs/TUA-Technical-Manual.html</code>)로 관리된다. 내용을 수정한 뒤 아래 명령을 실행하면 시스템에 설치된 Chromium 기반 브라우저(Microsoft Edge 또는 Google Chrome)의 헤드리스 인쇄 엔진을 호출하여 추가 패키지 설치 없이 A4 규격 PDF를 즉시 생성한다.</p>
-
-      <pre># 프로젝트 루트에서 표준 PDF 빌드 실행
-node scripts/build_manual_pdf.cjs
-
-# 입출력 경로 또는 브라우저 경로를 수동 지정하는 경우
-node scripts/build_manual_pdf.cjs --in=docs/TUA-Technical-Manual.html --out=docs/TUA-Technical-Manual.pdf</pre>
-
-      <h2>B.2 코드베이스 무결성 자동 감사 (<code>scripts/audit.cjs</code>)</h2>
-      <p>본 시뮬레이터의 모든 코드 수정, 신규 기체·무장 추가, 멀티플레이어 프로토콜 변경 이후에는 반드시 5단계 정적·동적 검증 스크립트(<code>scripts/audit.cjs</code>)를 실행하여 오류 0건(<code>AUDIT PASSED: 0 errors</code>)을 확인해야 한다.</p>
-
-      <pre>node scripts/audit.cjs</pre>
-      <ul>
-        <li><strong>Stage 1:</strong> 전체 JS/CJS 파일 구문 검사 (<code>node --check</code>).</li>
-        <li><strong>Stage 2:</strong> <code>public/index.html</code> 스크립트 로드 순서 및 전역 심볼 일관성 검증.</li>
-        <li><strong>Stage 3:</strong> 134종 기체·무장·익형·레이더 제원 및 정찰기/AWACS 규칙 무결성 검증.</li>
-        <li><strong>Stage 4:</strong> 멀티플레이어 <code>mp-server.cjs</code> ↔ 클라이언트 메시지 핸들러 정합성 검증.</li>
-        <li><strong>Stage 5:</strong> 브라우저 전역 객체 스모크 테스트 및 미정의 참조 탐지.</li>
-      </ul>
-
-      <div class="doc-box" style="margin-top:18px; text-align:center;">
-        <strong>— END OF TECHNICAL ORDER TO 1F-TUA-1 —</strong><br />
-        <span style="font-size:8.5pt; color:#4a5568;">THE UNSUNG ACE FLIGHT SYSTEMS // ALL PROCEDURES VERIFIED AGAINST LIVE SOURCE</span>
-      </div>
-    </section>
-
+<section id="appa" class="page-break">
+  <div class="running-header"><span>TO 1F-TUA-1</span><span>부록 A: 약어</span></div>
+  <div class="chapter-banner"><span class="ch-num">APPENDIX A // ABBREVIATIONS</span><h1>부록 A: 약어</h1></div>
+  <table>
+    <thead><tr><th style="width:28%;">약어</th><th>뜻</th></tr></thead>
+    <tbody>
+      <tr><td class="col-mono">ARH</td><td>능동 레이더 유도</td></tr>
+      <tr><td class="col-mono">SARH</td><td>반능동 레이더 유도</td></tr>
+      <tr><td class="col-mono">IRCCM</td><td>적외선 대항책 대응 기능</td></tr>
+      <tr><td class="col-mono">IIR</td><td>영상 적외선</td></tr>
+      <tr><td class="col-mono">LOAL</td><td>발사 후 락온</td></tr>
+      <tr><td class="col-mono">HOJ</td><td>재밍원 추적</td></tr>
+      <tr><td class="col-mono">DLZ</td><td>발사 가능 영역</td></tr>
+      <tr><td class="col-mono">PITBULL</td><td>능동 레이더 미사일의 자체 탐색 시작</td></tr>
+      <tr><td class="col-mono">RWS</td><td>탐색</td></tr>
+      <tr><td class="col-mono">TWS</td><td>탐색 중 추적</td></tr>
+      <tr><td class="col-mono">STT / DTT / MTT</td><td>1기 / 2기 / 다수 집중 추적</td></tr>
+      <tr><td class="col-mono">SEAM</td><td>시커의 레이더 표적 연동</td></tr>
+      <tr><td class="col-mono">HMD</td><td>헬멧 시현기</td></tr>
+      <tr><td class="col-mono">IRST / EOTS</td><td>적외선 탐색·추적 / 전자광학 조준 장비</td></tr>
+      <tr><td class="col-mono">NCTR</td><td>비협조 표적 식별</td></tr>
+      <tr><td class="col-mono">RWR</td><td>레이더 경보 수신기</td></tr>
+      <tr><td class="col-mono">MAWS</td><td>미사일 접근 경보</td></tr>
+      <tr><td class="col-mono">DIRCM</td><td>지향성 적외선 방해장비</td></tr>
+      <tr><td class="col-mono">EMCON</td><td>전파 방사 통제</td></tr>
+      <tr><td class="col-mono">ESM / ECM</td><td>전자지원 / 전자공격</td></tr>
+      <tr><td class="col-mono">GMTI / SAR</td><td>지상 이동 표적 탐지 / 합성개구 레이더</td></tr>
+      <tr><td class="col-mono">CCIP / CCRP</td><td>연속 탄착점 계산 / 연속 투하점 계산</td></tr>
+      <tr><td class="col-mono">FCS</td><td>비행제어컴퓨터</td></tr>
+      <tr><td class="col-mono">TFR</td><td>지형추적레이더</td></tr>
+      <tr><td class="col-mono">TVC</td><td>추력편향</td></tr>
+      <tr><td class="col-mono">VTOL / STOVL</td><td>수직 이착륙 / 단거리 이륙·수직 착륙</td></tr>
+      <tr><td class="col-mono">VIFF</td><td>비행 중 추력 방향 전환</td></tr>
+      <tr><td class="col-mono">G-LOC</td><td>G에 의한 의식 상실</td></tr>
+      <tr><td class="col-mono">CIWS</td><td>근접방어무기체계</td></tr>
+      <tr><td class="col-mono">SAM</td><td>지대공·함대공 미사일</td></tr>
+      <tr><td class="col-mono">FARP</td><td>전방 보급기지</td></tr>
+    </tbody>
+  </table>
+  <p style="text-align:center; margin-top:18px;">— END OF TECHNICAL ORDER TO 1F-TUA-1 —</p>
+</section>
   </div>
 </body>
 </html>

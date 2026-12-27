@@ -21,7 +21,7 @@ View your app in AI Studio: https://ai.studio/apps/f9caa9dd-de1e-4f16-897d-b6f39
 
 ## 조작 키 (추가 기능)
 
-전체 조작 키는 게임 안 도움말(H)과 기술 교범 부록 A(`docs/TUA-Technical-Manual.html`)에 있습니다. 최근 추가된 키:
+전체 조작 키는 게임 안 도움말(H)과 `docs/CONTROLS.md`에 있습니다. 최근 추가된 키:
 
 | 키 | 기능 |
 |---|---|

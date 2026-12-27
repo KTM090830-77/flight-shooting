@@ -5886,7 +5886,9 @@ try {
   if (sensIr.indexOf('function handleIrModeKey(W)') < 0 || sensIr.indexOf('function cycleIrSeekerMode(W)') < 0 || sensIr.indexOf('IR 락 해제: 추적 각속도 초과') < 0 || hudIr.indexOf('IR 락 해제: 추적 각속도 초과') < 0 || hudIr.indexOf('TRACK HOLD') < 0) throw new Error('IR seeker mode functions / HUD strings missing');
   if (htmlIr.indexOf('<b>O</b>: IR 무장') < 0) throw new Error('index.html help: O key IR seeker mode line missing');
   if (readmeIr.indexOf('| `O` | IR 시커 모드 순환') < 0) throw new Error('README.md: O key row missing');
-  if (manualIr.indexOf('<kbd>O</kbd></td><td>IR 무장') < 0 || manualIr.indexOf('IR 시커 모드 (<kbd>O</kbd> 키)') < 0) throw new Error('manual: Appendix A O key row / 4.2 IR seeker mode entry missing');
+  if (manualIr.indexOf('시커 모드</h') < 0 || manualIr.indexOf('락 유지 (HOLD)') < 0) throw new Error('manual: IR seeker mode section missing');
+  if (manualIr.indexOf('<kbd') >= 0) throw new Error('manual is an in-universe document: key caps belong in docs/CONTROLS.md');
+  if (fs.readFileSync(path.join(REPO, 'docs', 'CONTROLS.md'), 'utf8').indexOf('| `O` | IR 무장') < 0) throw new Error('docs/CONTROLS.md: O key row missing');
   if (specIr.indexOf('### 14.4 IR 시커 모드') < 0 || specIr.indexOf('IR_TRACK_RATE_DEG') < 0) throw new Error('IMPLEMENTATION_SPEC.md: section 14.4 missing');
 } catch (e) {
   fail('IR-SEEKER', e.stack || e.message);
