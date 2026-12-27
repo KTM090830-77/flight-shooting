@@ -10,6 +10,8 @@ let _id = 0;
 
 function call(W, text, col) { W.callout = { text, t: W.t, col: col || '#fff' }; }
 
+// 지상 TVC: minTw = 기수를 드는 데 필요한 최소 추중비 (노즐 편향 20° · 주바퀴와 무게중심 거리/노즐 거리 ≈ 0.1 → 0.1 / sin20° ≈ 0.3)
+const TVC_GROUND = { minTw: 0.3, yawAuth: 0.65 };
 function vSpeeds(p) {
   const vs = Math.sqrt((2 * massKg(p) * G0) / (1.225 * p.ac.S * (swingAero(p).clMax + 0.3)));
   return { vs: vs * 1.944, vr: vs * 1.15 * 1.944, v1: vs * 1.15 * 0.92 * 1.944, vref: vs * 1.35 * 1.944 };
@@ -2873,8 +2875,10 @@ function stepPlayer(W, p, inp, dt) {
     // 요 전용 TVC(tvc.g·gNeg가 0, 예: XFA-33 2D 측방 편향): 피치 쪽 TVC 효과(+2G·실속 무시·속도벡터 정렬·조종 효율 하한)는 모두 꺼지고 요 편향만 남는다
     const aoaLimOnNow = !!(p.ac.hasAoaLimiter && p.aoaLimActive && !p.onGround);
     p.tvcYawOnly = !!(p.ac.tvc && !((p.ac.tvc.g || 0) > 0) && !((p.ac.tvc.gNeg || 0) > 0));
-    p.tvcOn = !!((p.ac.tvc && (p.tvcToggle || p.ac.tvcAlwaysOn) && !p.onGround) || aoaLimOnNow);
-    p.tvcPitchOn = !!(p.tvcOn && (!p.tvcYawOnly || aoaLimOnNow));
+    p.tvcOn = !!((p.ac.tvc && (p.tvcToggle || p.ac.tvcAlwaysOn)) || aoaLimOnNow);   // 지상에서는 노즐 모멘트만 쓴다 (법선력 tvcA는 공중 전용)
+    // 지상에서 떠서 기어를 올리기 전까지(이륙 형상)는 TVC의 공중 추가 G · 실속 무시를 끈다. 저속 이륙 직후 7G 이상이 걸려 뒤집히는 것을 막는다
+    p.tvcTakeoff = p.onGround ? true : !!(p.tvcTakeoff && p.gear);
+    p.tvcPitchOn = !!(p.tvcOn && (!p.tvcYawOnly || aoaLimOnNow) && (p.onGround || !p.tvcTakeoff || aoaLimOnNow));
     // 실시간 3D 가동 파츠(랜딩기어·TVC 노즐/화염·역추력 베인) 유압 액추에이터 보간 상태 갱신
     const gearGoal = (p.gear || p.onGround) ? 1 : 0;
     if (p.onGround) p.visGear = 1;
@@ -3081,7 +3085,7 @@ function stepPlayer(W, p, inp, dt) {
     const gp = limSpec.maxG * G0 * tvcPowerMul, gn = (limSpec.maxG * 0.55) * G0 * tvcPowerMul, stk = clamp(inp.pitch, -1, 1), aero = L / m;
     tvcA = stk > 0 ? Math.max(0, stk * gp - Math.max(aero, 0)) : stk < 0 ? Math.min(0, stk * gn - Math.min(aero, 0)) : 0;
     tvcY = clamp(inp.yaw, -1, 1) * 5.0 * G0 * tvcPowerMul;
-  } else if (p.tvcOn && ac.tvc && tvcPowerMul > 0.01) {
+  } else if (p.tvcOn && !p.onGround && ac.tvc && tvcPowerMul > 0.01) {
     // TVC 추력편향: 저속(공력 < ac.tvc.g)에서는 최소 ac.tvc.g(예: 7.5G)까지 보충,
     // 고속(공력 >= ac.tvc.g)에서는 현재 공력 선회 G에 +2.0G를 추가로 가산!
     const baseTvcG = Math.min(ac.tvc.g, ac.fcsG) * tvcPowerMul;
@@ -3674,10 +3678,14 @@ function stepPlayer(W, p, inp, dt) {
     }
     p.vel = [fh[0] * sf, p.vel[1], fh[2] * sf];
     let yaw = Math.atan2(p.f[0], p.f[2]), pit = Math.asin(clamp(p.f[1], -1, 1));
-    const yawAuth = (p.ac.hasViff && p.viffAngle >= 20) ? Math.max(0.65, clamp(sf / 15, 0, 1)) : clamp(sf / 15, 0, 1);
+    // 지상 TVC: 추력이 있으면 노즐 모멘트로 승강타가 듣지 않는 저속에서도 기수를 든다(피치) · 3D 노즐은 저속 조향을 돕는다(요)
+    const gndTw = tvcPowerMul > 0.01 ? Math.max(0, T) / Wt : 0;
+    const tvcRotate = p.tvcPitchOn && !!ac.tvc && gndTw >= TVC_GROUND.minTw;
+    let yawAuth = (p.ac.hasViff && p.viffAngle >= 20) ? Math.max(0.65, clamp(sf / 15, 0, 1)) : clamp(sf / 15, 0, 1);
+    if (p.tvcOn && ac.tvc && ac.tvc.gYaw > 0) yawAuth = Math.max(yawAuth, TVC_GROUND.yawAuth * clamp(gndTw / TVC_GROUND.minTw, 0, 1));
     yaw += (inp.yaw + 0.6 * inp.roll) * 0.35 * yawAuth * dt;
     const wireHooked = !!(p.carrierWire && !p.carrierTrapDone);
-    const pmax = wireHooked ? 0 : ((p.ac.hasViff && p.viffAngle >= 25) ? 10 * D2R : (sf > 60 ? 14 * D2R : 0));
+    const pmax = wireHooked ? 0 : ((p.ac.hasViff && p.viffAngle >= 25) ? 10 * D2R : (sf > 60 || tvcRotate ? 14 * D2R : 0));
     pit = wireHooked ? Math.max(0, pit - 3.5 * dt) : clamp(pit + inp.pitch * 0.26 * dt, 0, pmax);
     p.f = [Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)];
     p.r = V.norm(V.cross([0, 1, 0], p.f)); p.u = V.cross(p.f, p.r);

@@ -3121,7 +3121,7 @@ function drawAircraftStatusPanel(ctx, W, P) {
   } else if (P.ac.hasAoaLimiter) {
     pills.push([P.aoaLimActive ? 'AOA:ON' : P.aoaLimCd > 0 ? `AOA:${Math.ceil(P.aoaLimCd)}s` : 'AOA:RDY', P.aoaLimActive ? '#ff9a3c' : P.aoaLimCd > 0 ? '#fa4' : '#5cf']);
   } else if (P.ac.tvc) {
-    pills.push([`TVC:${P.tvcToggle ? 'ON' : 'OFF'}`, P.tvcToggle ? '#ffea55' : '#789']);
+    pills.push([`TVC:${P.tvcToggle ? (P.tvcTakeoff && !P.onGround ? 'T/O' : 'ON') : 'OFF'}`, P.tvcToggle ? '#ffea55' : '#789']);
   }
   if (P.thrustRevOn) {
     pills.push(['[REV]', '#38e8ff']);

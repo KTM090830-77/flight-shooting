@@ -3169,6 +3169,39 @@ try {
         Object.assign(TUTORIALS_SEEN, saved);
       }
     });
+    // 4b-GTVC) 지상 TVC 단거리 이륙
+    tryRun('Ground TVC: early rotation, shorter takeoff, no post-liftoff G spike', () => {
+      const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll;
+      msg = () => {}; call = () => {}; TECH_TREE_STATE.unlockAll = true;
+      try {
+        const run = (key, tvc, thr) => {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: key, mission: 1, air: false, god: true });
+          const P = w.player; if (w.env) w.env.windVec = [0, 0, 0];
+          const x0 = P.pos.slice(); P.thr = thr; P.abToggle = thr >= 1; P.tvcToggle = tvc;
+          const inp = { pitch: 1, roll: 0, yaw: 0, thrUp: thr >= 1, thrDn: false };
+          const r = { rotV: null, lofV: null, dist: null, maxG: 0, P, w, inp };
+          let t = 0, lofT = null;
+          while (t < (thr >= 1 ? 30 : 2) && P.alive) {
+            stepPlayer(w, P, inp, 1 / 60); t += 1 / 60;
+            if (r.rotV == null && P.f[1] > 0.02) r.rotV = V.len(P.vel);
+            if (!P.onGround && lofT == null) { lofT = t; r.lofV = V.len(P.vel); r.dist = Math.hypot(P.pos[0] - x0[0], P.pos[2] - x0[2]); }
+            if (lofT != null) { r.maxG = Math.max(r.maxG, P.G); if (t > lofT + 4) break; }
+          }
+          return r;
+        };
+        for (const key of ['su35', 'f22', 'x40', 'f15smtd']) {
+          const off = run(key, false, 1), on = run(key, true, 1);
+          if (!(off.rotV >= 60 && on.rotV < 20)) throw new Error(key + ' rotation speed off/on ' + off.rotV + ' / ' + on.rotV);
+          if (!(on.lofV < off.lofV && on.dist < off.dist * 0.92)) throw new Error(key + ' takeoff not shorter: ' + on.dist + ' vs ' + off.dist);
+          if (!on.P.alive || on.maxG > 4) throw new Error(key + ' must not get the airborne TVC G spike after liftoff: ' + on.maxG);
+          if (!on.P.tvcTakeoff || on.P.tvcPitchOn) throw new Error(key + ' takeoff configuration must hold until gear up');
+          on.P.gear = false; stepPlayer(on.w, on.P, on.inp, 1 / 60);
+          if (on.P.tvcTakeoff || !on.P.tvcPitchOn) throw new Error(key + ' full TVC must return after gear up');
+        }
+        const idle = run('su35', true, 0.05);
+        if (idle.rotV != null) throw new Error('no thrust, no nozzle rotation');
+      } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
