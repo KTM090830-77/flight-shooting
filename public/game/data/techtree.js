@@ -433,6 +433,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'cn_pl5e',                           name: 'PL-5E II (벽력-5E)',   cat: 'AAM',  cost: 0,  starter: true, desc: '기본 3세대 단거리 열추적 미사일 (J-7E)' },
     { id: 'cn_dumb',                           name: 'Mk 84 / 무유도 폭탄',   cat: 'BOMB', cost: 0,  starter: true, desc: '기본 자유낙하 폭탄' },
     { id: 'cn_pl10',                           name: 'PL-10 (벽력-10)',       cat: 'AAM',  cost: 15, desc: 'TVC 광각 열영상 단거리 미사일 (J-10C / J-16 / J-20)' },
+    { id: 'cn_pl11',                           name: 'PL-11 (벽력-11)',       cat: 'AAM',  cost: 0,  starter: true, desc: '기본 중거리 반능동 레이더 유도(SARH) 미사일' },
     { id: 'cn_pl12',                           name: 'PL-12 (벽력-12)',       cat: 'AAM',  cost: 15, desc: '중거리 능동 레이더 유도(ARH) 미사일' },
     { id: 'cn_pl15',                           name: 'PL-15 (벽력-15)',       cat: 'AAM',  cost: 30, grants: ['cn_pl12'], desc: '이중펄스 AESA 초장거리 공대공 미사일' },
     { id: 'cn_pl17',                           name: 'PL-17 (벽력-17)',       cat: 'AAM',  cost: 40, grants: ['cn_pl15', 'cn_pl12'], desc: '400km급 초장거리 이중펄스 AESA 공대공 미사일' },
@@ -1419,31 +1420,21 @@ function resolveTreeLoadout(ac, L) {
       notes.push('AKD-10 → Type 90-1');
     }
     if ((out.aim120 || 0) > 0) {
-      const irFallback = hasW('cn_pl10') ? 'pl10' : 'pl5e';
-      const irLbl = irFallback === 'pl10' ? 'PL-10' : 'PL-5E II';
+      // PL-12/15 미해금: 다른 나라의 AIM-7M처럼 기본 반능동탄 PL-11로 대체 (중거리 슬롯 유지)
+      const toPl11 = (from) => { out.aim7 = (out.aim7 || 0) + out.aim120; out.aim7Type = 'pl11'; out.aim120 = 0; delete out.aim120Type; notes.push(`${from} → PL-11`); };
       if (out.aim120Type === 'pl17' && !hasW('cn_pl17')) {
         if (hasW('cn_pl15')) { out.aim120Type = 'pl15'; notes.push('PL-17 → PL-15'); }
         else if (hasW('cn_pl12')) { out.aim120Type = 'pl12'; notes.push('PL-17 → PL-12'); }
-        else { out.aim9 = (out.aim9 || 0) + Math.min(4, out.aim120); out.aim9Type = irFallback; out.aim120 = 0; delete out.aim120Type; notes.push(`PL-17 → ${irLbl}`); }
+        else toPl11('PL-17');
       } else if (out.aim120Type === 'pl15' && !hasW('cn_pl15')) {
         if (hasW('cn_pl12')) {
           out.aim120Type = 'pl12';
           notes.push('PL-15 → PL-12');
-        } else {
-          out.aim9 = (out.aim9 || 0) + Math.min(4, out.aim120);
-          out.aim9Type = irFallback;
-          out.aim120 = 0; delete out.aim120Type;
-          notes.push(`PL-15 → ${irLbl}`);
-        }
+        } else toPl11('PL-15');
       } else if (out.aim120Type === 'pl12') {
         if (hasW('cn_pl15')) {
           out.aim120Type = 'pl15';
-        } else if (!hasW('cn_pl12')) {
-          out.aim9 = (out.aim9 || 0) + Math.min(4, out.aim120);
-          out.aim9Type = irFallback;
-          out.aim120 = 0; delete out.aim120Type;
-          notes.push(`PL-12 → ${irLbl}`);
-        }
+        } else if (!hasW('cn_pl12')) toPl11('PL-12');
       }
     }
     if ((out.ls6 || 0) > 0 && !hasW('cn_ls6')) {

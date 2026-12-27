@@ -1654,6 +1654,9 @@ function masteryVariant(base, up, over) {
   w.launchPlus = up.launchPlus; return w;
 }
 
+// PL-11 (霹雳-11): Aspide 계열 반능동(SARH) 중거리탄. 성능은 AIM-7M 급, 질량·치수만 공개값(약 220kg · 3.69m · Ø208mm).
+//  중국 트리의 무료 기본 중거리탄: PL-12/15를 해금하지 않은 기체는 PL-11로 출격한다 (techtree.js resolveTreeLoadout · pylons.js 필터)
+WPN.pl11 = Object.assign({}, WPN.aim7, { name: 'PL-11', massKg: 220, dryMassKg: 147, propMassKg: 73, lengthM: 3.69, diaM: 0.208, lb: 485 });
 WPN.aim7p = masteryVariant(WPN.aim7, MASTERY_UPGRADE.aim7p, {
   name: 'AIM-7P', twsLaunch: false, insCoastSarh: true, sttWarnDist: 5500, brk: 0.4,
 });

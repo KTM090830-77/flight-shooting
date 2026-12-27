@@ -224,7 +224,7 @@ function applySeveredWingStoreLoss(W, P, wingKey) {
       if (it.cat === 'sarh') return 'aim7';
       if (it.cat === 'arh' || it.cat === 'bvr') {
         const wid = String(it.wpnId || it.resolvedKey || '').toLowerCase();
-        if (wid === 'aim7' || wid === 'r27er' || wid === 'r27r' || wid === 'super530d' || wid === 'r530') return 'aim7';
+        if (wid === 'aim7' || wid === 'r27er' || wid === 'r27r' || wid === 'super530d' || wid === 'r530' || wid === 'pl11') return 'aim7';
         return 'aim120';
       }
       if (it.cat === 'bomb') return 'bomb';

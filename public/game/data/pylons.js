@@ -260,7 +260,7 @@ function getPylonOptMeta(ac, optId, qty) {
     return { id: optId, resolvedKey: WPN[k] ? k : (WPN[optId] ? optId : 'aim120'), qty: q, name: `${nm} x${q}`, shortName: `${nm.split(' ')[0]} x${q}`, cat: 'arh', slot: '2', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 2400 * q };
   }
   // 공대공 BVR/SARH/초장거리 (Slot 3)
-  if (['aim7', 'aim7p', 'r3r', 'r27er', 'r37', 'r530', 'super530d', 'meteor_s3'].includes(optId)) {
+  if (['aim7', 'aim7p', 'r3r', 'r27er', 'r37', 'r530', 'super530d', 'meteor_s3', 'pl11'].includes(optId)) {
     const k = optId === 'meteor_s3' ? 'meteor' : _pylonResolveBvrKey(ac, optId);
     const spec = (typeof WPN !== 'undefined' && WPN[k]) || WPN.aim7;
     const lb = spec.lb || 510;
@@ -3846,9 +3846,9 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'ty90') return hasW('cn_ty90') ? opt : null;
       if (id === 'akd10') return hasW('cn_akd10') ? opt : null;
       if (id === 'pl10') return hasW('cn_pl10') ? opt : _mkOpt('pl5e', qty);
-      if (id === 'pl12') return hasW('cn_pl12') ? opt : null;
-      if (id === 'pl15') return hasW('cn_pl15') ? opt : (hasW('cn_pl12') ? _mkOpt('pl12', qty) : null);
-      if (id === 'pl17') return hasW('cn_pl17') ? opt : (hasW('cn_pl15') ? _mkOpt('pl15', qty) : (hasW('cn_pl12') ? _mkOpt('pl12', qty) : null));
+      if (id === 'pl12') return hasW('cn_pl12') ? opt : _mkOpt('pl11', qty);
+      if (id === 'pl15') return hasW('cn_pl15') ? opt : _mkOpt(hasW('cn_pl12') ? 'pl12' : 'pl11', qty);
+      if (id === 'pl17') return hasW('cn_pl17') ? opt : _mkOpt(hasW('cn_pl15') ? 'pl15' : (hasW('cn_pl12') ? 'pl12' : 'pl11'), qty);
       if (id === 'ls6') return hasW('cn_ls6') ? opt : null;
       if (id === 'rbk500' || id === 'rbk500ao') return hasW('cn_cluster') ? opt : null;
       if (id === 'yj21') return hasW('cn_yj21') ? opt : null;
@@ -4134,7 +4134,7 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
     'vikhr', 'zuni', 'sneb68', 's24b', 'type90', 's8kom', 'hydra70',
     'kggb', 'gbu32', 'aasm', 'umpk500', 'ls6', 'spear3', 'sdb',
     'qaam', 'iris_t', 'pl10', 'pl5e', 'mica_ir', 'magic2', 'r73', 'r74', 'r60m', 'aim9m', 'aim9', 'stinger', 'igla_s', 'ty90',
-    'r37', 'meteor_s3', 'r27er', 'r3r', 'super530d', 'r530', 'aim7', 'r27et', 'aim54', 'aim174', 'aim260', 'darkfire', 'pl17', 'meteor', 'pl15', 'pl12', 'mica_em', 'r77_1', 'r77m', 'aim120',
+    'r37', 'meteor_s3', 'r27er', 'r3r', 'super530d', 'r530', 'pl11', 'aim7', 'r27et', 'aim54', 'aim174', 'aim260', 'darkfire', 'pl17', 'meteor', 'pl15', 'pl12', 'mica_em', 'r77_1', 'r77m', 'aim120',
     'droptank',
   ];
 

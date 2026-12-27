@@ -2834,6 +2834,29 @@ try {
       if (T.ja37.cost + T.gripen_c.cost + T.gripen_e.cost + T.gcap.cost !== 208) throw new Error('Gripen route to GCAP must stay 208 KP');
     });
 
+    // 4b-BAL2) PL-11: 중국 무료 기본 중거리탄. PL-12/15 미해금 기체는 PL-11로 출격, 해금하면 ARH로 복귀
+    tryRun('Balance stage 2: PL-11 starter SARH fallback for China', () => {
+      const node = TECH_TREE_WEAPONS.chn.find((x) => x.id === 'cn_pl11');
+      if (!node || node.cost !== 0 || !node.starter) throw new Error('cn_pl11 must be a free starter');
+      if (!WPN.pl11 || WPN.pl11.seek !== 'SARH' || WPN.pl11.name !== 'PL-11' || !WPN_FLAVOR.pl11) throw new Error('WPN.pl11 / flavor missing');
+      const savedAll = TECH_TREE_STATE.unlockAll, savedOn = TECH_TREE_CFG.enabled, had12 = TECH_TREE_STATE.unlockedWpn.cn_pl12, had15 = TECH_TREE_STATE.unlockedWpn.cn_pl15;
+      TECH_TREE_CFG.enabled = true; TECH_TREE_STATE.unlockAll = false;
+      delete TECH_TREE_STATE.unlockedWpn.cn_pl12; delete TECH_TREE_STATE.unlockedWpn.cn_pl15;
+      try {
+        for (const k of ['j20', 'j10c', 'j16', 'j36']) {
+          const st = newWorld({ difficulty: 'normal', loadout: 0, aircraft: k, mission: 1, air: true }).player.st;
+          if (!(st.aim7 > 0) || st.aim120 > 0) throw new Error(k + ' without PL-12 must sortie with PL-11: aim7=' + st.aim7 + ' aim120=' + st.aim120);
+        }
+        TECH_TREE_STATE.unlockedWpn.cn_pl12 = true;
+        const st2 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'j20', mission: 1, air: true }).player.st;
+        if (!(st2.aim120 > 0) || st2.aim7 > 0) throw new Error('j20 with PL-12 must carry ARH again');
+      } finally {
+        TECH_TREE_STATE.unlockAll = savedAll; TECH_TREE_CFG.enabled = savedOn;
+        if (had12) TECH_TREE_STATE.unlockedWpn.cn_pl12 = had12; else delete TECH_TREE_STATE.unlockedWpn.cn_pl12;
+        if (had15) TECH_TREE_STATE.unlockedWpn.cn_pl15 = had15; else delete TECH_TREE_STATE.unlockedWpn.cn_pl15;
+      }
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

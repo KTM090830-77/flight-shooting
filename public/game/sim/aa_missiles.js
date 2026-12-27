@@ -293,7 +293,7 @@ function launch(W, owner, type, tgt) {
     return { id: ++_id, side: mSide, type, w: WPN[type], owner, tgt, orig: tgt, pos: owner.pos.slice(), vel: owner.vel.slice(), t: 0, alive: false, pit: false, lost: true, trail: [] };
   }
   const w = WPN[type], side = (owner.side9 = -(owner.side9 || 1));
-  const aamCat = (w && w.seek === 'IR' && type !== 'r27et') ? 'ir' : (type === 'aim7' || type === 'aim7p' || type === 'r37' || type === 'meteor' || type === 'r27er' || type === 'aim174' || type === 'r3r' || type === 'r530' || type === 'super530d') ? 'bvr' : 'arh';
+  const aamCat = (w && w.seek === 'IR' && type !== 'r27et') ? 'ir' : (type === 'aim7' || type === 'aim7p' || type === 'r37' || type === 'meteor' || type === 'r27er' || type === 'aim174' || type === 'r3r' || type === 'r530' || type === 'super530d' || type === 'pl11') ? 'bvr' : 'arh';
   let rel = null;
   if (owner.kind === 'player' && w && (w.slot0Special || owner._slot0LaunchStation)) {
     // 0번 특수 격납부 고정 무장(FA-36 HPAA · EA-36 4AAM): 일반 파일런 재고를 소모하지 않고 특수 격납부/전용 무장창에서 사출
