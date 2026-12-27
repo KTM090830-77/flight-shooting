@@ -2367,7 +2367,7 @@ const TUTORIAL_DEFS = {
     col: '#d8ecff',
     steps: [
       { text: '기체 뒤로 비행운이 생기고 있습니다.', focus: 'CUSTOM_REF', label: '비행운 (고도 8~12km)', sub: '', noDist: true, dur: 4.0 },
-      { text: '비행운은 스텔스기도 눈에 띄게 만듭니다.', focus: 'CUSTOM_REF', label: '육안 신호', sub: '25km에서 보이며 레이더가 따라옵니다', noDist: true, dur: 4.6 },
+      { text: '비행운은 스텔스기도 눈에 띄게 만듭니다.', focus: 'CUSTOM_REF', label: '육안 신호', sub: '25km에서 눈에 띕니다 (레이더 거리는 그대로)', noDist: true, dur: 4.6 },
       { text: '고도를 바꿔 비행운을 지우십시오.', focus: 'HUD_ALT_TAPE', dur: 4.2 },
     ],
   },

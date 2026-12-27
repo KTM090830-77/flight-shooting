@@ -3087,8 +3087,11 @@ try {
       if (!visualSeen([0, 9000, 0], mkA('f22', 9000)) || visualSeen([0, 9000, -10000], mkA('f22', 9000)) || visualSeen([0, 3000, 0], mkA('f4e', 3000)) || !visualSeen([0, 3000, 5000], mkA('f4e', 3000))) throw new Error('visual range wrong');
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f4e', mission: 1, air: true, god: true });
       const P = w.player; P.pos = [0, 9000, 0]; P.vel = [0, 0, 250]; P.f = [0, 0, 1];
-      const low = getDynamicStealthRwsRange(P, mkA('f22', 6000), w), high = getDynamicStealthRwsRange(P, mkA('f22', 9000), w);
-      if (!(high.effRwsDet >= VISUAL_SIG.lockFloor && high.effLock >= VISUAL_SIG.lockFloor && low.effLock < VISUAL_SIG.lockFloor)) throw new Error('contrail must set the stealth range floor: ' + high.effLock + ' / ' + low.effLock);
+      // 육안 신호는 레이더 거리에 영향을 주지 않는다 (같은 고도의 같은 표적: 비행운이 있든 없든 동일)
+      const withTrail = mkA('f22', 9000), noTrail = mkA('f22', 9000); noTrail.vel = [0, 0, 10];
+      if (visualSignature(withTrail) !== 'CONTRAIL' || visualSignature(noTrail) !== null) throw new Error('control target setup wrong');
+      const r1 = getDynamicStealthRwsRange(P, withTrail, w), r0 = getDynamicStealthRwsRange(P, noTrail, w);
+      if (r1.effRwsDet !== r0.effRwsDet || r1.effLock !== r0.effLock) throw new Error('visual signature must not change radar ranges: ' + r1.effLock + ' / ' + r0.effLock);
       for (let i = 0; i < 90; i++) stepVisualSig(w, 0.3);
       if (!P.vsTrail || P.vsTrail.length !== VISUAL_SIG.contrailPts) throw new Error('contrail points must be capped');
       P.pos = [0, 3000, 0]; P.ab = true; for (let i = 0; i < 90; i++) stepVisualSig(w, 0.3);

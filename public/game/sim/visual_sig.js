@@ -1,9 +1,9 @@
 // [sim/visual_sig.js] 육안 신호: 비행운 · 배기 연기 (수치는 게임 설계값)
 //  - 비행운: 고도 8~12km의 고정익기. 25km에서 눈에 띈다
 //  - 배기 연기: J79(F-4) · RD-33(MiG-29)를 단 기체가 애프터버너를 끈 상태. 18km에서 눈에 띈다 (AB를 켜면 사라지고 열원은 커진다)
-//  - 육안 신호가 있는 표적은 눈으로 레이더를 지향할 수 있어, 스텔스라도 탐지 · 락 거리가 lockFloor 아래로 내려가지 않는다
+//  - 눈에 보일 뿐이다: 레이더 · IR 탐지와 락 거리에는 영향이 없다
 const VISUAL_SIG = {
-  contrailMinAlt: 8000, contrailMaxAlt: 12000, contrailRange: 25000, smokeRange: 18000, lockFloor: 15000, minSpeed: 80,
+  contrailMinAlt: 8000, contrailMaxAlt: 12000, contrailRange: 25000, smokeRange: 18000, minSpeed: 80,
   smokeKeys: ['f4e', 'f4ej_kai', 'mig29smt', 'mig29kr', 'f4', '29'],
   stepT: 0.25, contrailPts: 48, smokePts: 24,
 };
