@@ -93,6 +93,7 @@ function cycleTarget(W) {
   };
   for (const t of liveTracks(P)) pushTrackEnt(t.e);
   for (const l of linkOnly(W)) pushTrackEnt(l.e);   // 윙맨이 찾은 링크 표적도 순환에 포함
+  for (const s of Object.values(P.psv || {})) if (s.ready && s.e.alive) pushTrackEnt(s.e);   // 수동 위치탐지 항적
   // 정상 교전 가능 표적을 우선 순환하고, 이미 추락 중인 무력화 기체는 후순위 배치
   const ids = activeIds.concat(crippledIds);
   if (!ids.length) { R.tgt = null; if (P.twsSalvo) repinTwsToCurrentTarget(W, P); return; }
@@ -290,7 +291,15 @@ function getRadarScanLimits(ac) {
   return { az: (p && p.azDeg) || base, el: (p && p.elDeg) || Math.min(base, 60), mech: 0 };
 }
 function isMovableRadarAc(ac) { return !!(ac && RADAR_MECH_DRIVE_DEG[ac.key] && !ac.noRadar); }
-function radarScopeAzDeg(ac) { const L = getRadarScanLimits(ac); return Math.max(60, L.mech ? L.az + L.mech : L.az); }
+function radarScopeAzDeg(ac) { const L = getRadarScanLimits(ac), sa = ac && RADAR_SIDE_ARRAY[ac.key]; return Math.max(60, sa ? sa.azMax : (L.mech ? L.az + L.mech : L.az)); }
+// 표적 방향의 레이더 거리 배율: 정면 창 1 · 측면 배열 영역 rangeMul · 밖 0
+function radarRangeGain(P, rel, scale) {
+  if (radarInScan(P, rel, scale)) return 1;
+  const sa = P.ac && RADAR_SIDE_ARRAY[P.ac.key];
+  if (!sa) return 0;
+  const k = scale || 1, L = getRadarScanLimits(P.ac), a = radarBodyAngles(P, rel), az = Math.abs(a.az);
+  return az >= L.az * k && az < sa.azMax * k && Math.abs(a.el) < L.el * k ? sa.rangeMul : 0;
+}
 function radarBodyAngles(P, rel) {
   const x = V.dot(rel, P.r), y = V.dot(rel, P.u), z = V.dot(rel, P.f);
   return { az: Math.atan2(x, z) * R2D, el: Math.atan2(y, Math.hypot(x, z)) * R2D };
@@ -1042,7 +1051,7 @@ function toggleStt(W) {
   if (tr && isStealthBlocked(P, tr.e)) { stealthLockMsg(W, tr.e); return; }
   if (tr && tr.e.alive && R.sensor !== 'IRST') {
     const eff = getEffectiveRadarRanges(P, tr.e);
-    if (V.dist(P.pos, tr.e.pos) > eff.lockR) {
+    if (V.dist(P.pos, tr.e.pos) > eff.lockR * (radarRangeGain(P, V.sub(tr.e.pos, P.pos)) || 1)) {
       msg(W, `LOCK 불가: 레이더 락온 거리 초과 (최대 ${Math.round(eff.lockR / 1000)}km)`, 2.0);
       return;
     }
@@ -1092,7 +1101,7 @@ function pressR(W) {
   }
   if (isStealthBlocked(P, tr.e)) { stealthLockMsg(W, tr.e); return; }
   const eff = getEffectiveRadarRanges(P, tr.e);
-  if (R.sensor !== 'IRST' && V.dist(P.pos, tr.e.pos) > eff.lockR) {
+  if (R.sensor !== 'IRST' && V.dist(P.pos, tr.e.pos) > eff.lockR * (radarRangeGain(P, V.sub(tr.e.pos, P.pos)) || 1)) {
     msg(W, `LOCK 불가: 레이더 락온 거리 초과 (최대 ${Math.round(eff.lockR / 1000)}km)`, 2.0);
     return;
   }
@@ -1135,7 +1144,7 @@ function lockAllStt(W) {
     if (tr.age >= 2.5 || isStealthBlocked(P, tr.e)) return false;
     if (R.sensor !== 'IRST') {
       const eff = getEffectiveRadarRanges(P, tr.e);
-      if (V.dist(P.pos, tr.e.pos) > eff.lockR) return false;
+      if (V.dist(P.pos, tr.e.pos) > eff.lockR * (radarRangeGain(P, V.sub(tr.e.pos, P.pos)) || 1)) return false;
     }
     return true;
   });
@@ -1596,7 +1605,8 @@ function stepRadar(W, P, dt) {
       const irFov = ((typeof IRST_SPEC !== 'undefined' && IRST_SPEC.fovDeg) || 40) * D2R;
       det = d <= maxIrD && V.angle(rel, P.f) < irFov && hasLOS(P.pos, e.pos);
     } else {
-      det = d < eff.detR * radEnvMul && radarInScan(P, rel, realRadOn ? 0.76 : 1.0) && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
+      const rGain = radarRangeGain(P, rel, realRadOn ? 0.76 : 1.0);
+      det = rGain > 0 && d < eff.detR * radEnvMul * rGain && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
     }
     // 광학 위장 기체(원격 플레이어 등): 거리 구간 규칙 — 레이더는 radar, IRST는 육안(eye) 규칙 (sim/optical_camo.js cloakVisibility)
     if (e.cloaked && typeof cloakVisibility === 'function') {
@@ -1610,7 +1620,7 @@ function stepRadar(W, P, dt) {
     }
     if (det) { tr.pos = e.pos.slice(); tr.vel = e.vel.slice(); tr.age = 0; tr.noRange = isIrst; }
     // 레이더 기체별 최대 락온 거리(lockRangeM) 초과 시 STT 자동 해제
-    if (!isIrst && R.sttSet.includes(e.id) && d > eff.lockR * radEnvMul * 1.08) {
+    if (!isIrst && R.sttSet.includes(e.id) && d > eff.lockR * radEnvMul * (radarRangeGain(P, rel) || 1) * 1.08) {
       R.sttSet = R.sttSet.filter((x) => x !== e.id);
       msg(W, `STT LOST — 레이더 락온 거리 이탈 (최대 ${Math.round((eff.lockR * radEnvMul) / 1000)}km)`, 2);
     }
@@ -2147,7 +2157,7 @@ function stepRwr(W, P, dt) {
     if (mode === 'STT') return clamp(base * 0.82 + 0.24, 0.28, 1);
     return clamp(base * 0.78, 0.06, 0.82);
   };
-  for (const e of W.escorts) if (e.alive && e.rad && e.rad.state !== 'NONE') {
+  for (const e of W.escorts) if (e.alive && e.rad && e.rad.state !== 'NONE' && !(e._psvSilentT > 0)) {
     if (e.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(P.pos, e).radar) continue;   // 광학 위장 원격 기체: 레이더 규칙 밖이면 RWR 접촉도 숨김
     const d = V.dist(e.pos, P.pos);
     const dy = e.pos[1] - P.pos[1];

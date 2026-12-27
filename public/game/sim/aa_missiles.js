@@ -31,6 +31,9 @@ function calcAamDlz(W, P) {
     tgt = l.e;
     trPos = V.madd(l.pos, l.vel, W.t - l.t);
     trVel = l.vel;
+  } else if (R && R.tgt != null && typeof passiveSolution === 'function' && passiveSolution(P, R.tgt)) {
+    const s = passiveSolution(P, R.tgt);
+    tgt = s.e; trPos = passiveEstPos(s); trVel = s.e.vel;
   }
   if (!tgt || !trPos) return null;
 
@@ -352,9 +355,11 @@ function launch(W, owner, type, tgt) {
     W.mpDfmState.circleProg = 0;
     W.mpDfmState.redLock = false;
   }
+  if (owner && owner._psvShot) m.psv = true;   // 수동 위치탐지 발사: 중간유도는 passiveTrackFor가 담당
   if (W && W.isMultiplayer && owner.kind === 'player' && !m._fromRemote && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
     window.MP_NET.sendWeaponFire({
       kind: 'missile',
+      passive: !!m.psv,
       wpnKey: type,
       origin: m.pos.slice(),
       vel: m.vel.slice(),
@@ -500,6 +505,8 @@ function fire(W) {
   if (!e && R.tgt && W.link && W.link[R.tgt] && W.link[R.tgt].e.alive) {
     e = W.link[R.tgt].e;
   }
+  const psvSol = arh && R.tgt != null && typeof passiveSolution === 'function' ? passiveSolution(P, R.tgt) : null;   // 수동 위치탐지 항적 (ARH 전용)
+  if (!e && psvSol) e = psvSol.e;
   if (!e) {
     // 능동 HOJ(Home-on-Jam): 레이더 재밍으로 트랙이 끊겼어도, 전방(±55°)에 재밍을 방사 중인 적 전자전기/재머가 있고 미사일이 HOJ를 지원하면 즉시 수동 역추적 발사 가능!
     if (typeof missileSupportsHoj === 'function' && missileSupportsHoj(WPN[type])) {
@@ -540,20 +547,21 @@ function fire(W) {
   const hasOwnRadarTrack = !isRadarOff && !isIrst && tr && tr.tws && tr.age <= 2.5;
   const hasIrstTrack = isIrst && tr && (tr.tws || isStt(P, e.id)) && tr.age <= 2.5;
   const dlAvailable = arh && linkFresh(W, e); // 능동 레이더 미사일(ARH)은 아군 DL 정보로도 레이더 없이 발사/유도 가능!
+  const psvOk = !!(psvSol && psvSol.e === e);
 
   if (isIepwsRearBlocked(P.pos, e)) {
     call(W, 'REAR LOCK BLOCKED BY IEPWS!', '#55d8ff');
     msg(W, '사격 불가: 적 ADFX-02의 후방·측면 IEPWS 방어막이 락온을 차단 중입니다! 정면(헤드온) 각도에서 사격하십시오!', 2.8);
     return;
   }
-  if (!isIrst && !dlAvailable && isStealthBlocked(P, e, isStt(P, e.id))) { stealthLockMsg(W, e); return; }
+  if (!isIrst && !dlAvailable && !psvOk && isStealthBlocked(P, e, isStt(P, e.id))) { stealthLockMsg(W, e); return; }
 
   const isPassiveHojJammer = !!(e && (e.ewActive || (e.jamT || 0) > 0) && typeof missileSupportsHoj === 'function' && missileSupportsHoj(WPN[type]));
   if (tws) {
     if (!arh && (isIrst || isRadarOff) && !isPassiveHojJammer) {
       msg(W, wpnDisplayName(P, type) + ': 반능동 미사일은 레이더 조명이 필수입니다 (레이더 ON 필요)', 2); return;
     }
-    if (!hasOwnRadarTrack && !hasIrstTrack && !dlAvailable && !isPassiveHojJammer) {
+    if (!hasOwnRadarTrack && !hasIrstTrack && !dlAvailable && !isPassiveHojJammer && !psvOk) {
       if (isRadarOff) {
         const canDl = (typeof playerCanUseDatalink === 'function') ? playerCanUseDatalink(P.ac) : true;
         msg(W, canDl ? '레이더 OFF: 호환 아군 데이터링크(DL) 표적이 있을 때만 발사 가능합니다' : '레이더 OFF: 현재 기체는 데이터링크(DL) 미탑재 기체입니다 (레이더 ON 필요)', 2.4);
@@ -575,7 +583,7 @@ function fire(W) {
   }
 
   // TWS 다표적 동시 교전 살보 (2~4표적, 0.22초 간격 자동 연속 발사)
-  if (arh && P.twsSalvo && R.mode === 'TWS' && P.ac && getTwsSalvoMax(P.ac) >= 2 && !isIrst && !isRadarOff) {
+  if (arh && P.twsSalvo && R.mode === 'TWS' && P.ac && getTwsSalvoMax(P.ac) >= 2 && !isIrst && !isRadarOff && !(psvOk && !hasOwnRadarTrack)) {
     const salvoTargets = getTwsSalvoTargets(W, P, type);
     if (salvoTargets.length >= 2) {
       triggerStealthBayOpen(P);
@@ -595,8 +603,10 @@ function fire(W) {
 
   triggerStealthBayOpen(P);
   P.st[sk]--; decAamVariant(type);
+  P._psvShot = psvOk && !hasOwnRadarTrack && !hasIrstTrack;
   const m = launch(W, P, type, e);
-  if (isPassiveHojJammer && !hasOwnRadarTrack && !dlAvailable) {
+  P._psvShot = false;
+  if (isPassiveHojJammer && !hasOwnRadarTrack && !dlAvailable && !m.psv) {
     m.hojMode = true;
     m.wasHojMode = true;
     m.hojTgt = e;
@@ -613,6 +623,7 @@ function fire(W) {
     m.impreciseDl = hasIrstTrack ? true : !dlPreciseMsl;
     m.dlMode = hasIrstTrack ? 'IRST' : (dlPreciseMsl ? 'DL-CEC' : 'DL');
   }
+  if (m.psv) { m.impreciseDl = false; m.dlMode = 'PSV'; }
   // 국가 교리: 중국(bvrSpeedMul) 중장거리 미사일 추진/속도 보너스 적용
   const docFire = (typeof getNationDoctrine === 'function' && P.ac) ? getNationDoctrine(P.ac.key) : null;
   if (docFire && docFire.bvrSpeedMul > 1.0 && (arh || type === 'aim7' || type === 'r27er')) {
@@ -1654,12 +1665,15 @@ function stepMissile(W, m, dt) {
           const los = own.alive ? hasLOS(own.pos, o.pos) : true;
           if (own.alive && !los) m.blockT += 0.1; else m.blockT = Math.max(0, m.blockT - 0.1);
           const dlActive = (!!w.linkGuide || m.impreciseDl || (own.kind === 'player' && own.radar && own.radar.sensor !== 'RADAR')) && w.seek === 'ARH' && linkFresh(W, o);
-          const ownTrk = los && ownerTracks(own, o) && m.blind <= 0;
+          const psvTrk = m.psv && typeof passiveTrackFor === 'function' ? passiveTrackFor(W, own, o, m) : null;
+          const radTrk = ownerTracks(own, o);
+          const psvOnly = !!psvTrk && !radTrk;
+          const ownTrk = los && (radTrk || !!psvTrk) && m.blind <= 0;
           const fresh = ownTrk || dlActive;
           const isImprecise = m.impreciseDl || (!ownTrk && dlActive && !w.linkGuide) || (own.kind === 'player' && own.radar && own.radar.sensor === 'IRST');
           if (pa) {   // 중간유도 단절 판정(재포착 트리거)
             const tr = own.radar.tracks[o.id], sw = own.radar.mode === 'STT' && maxStt(own) === 1 && !isStt(own, o.id);
-            m.cutNow = !dlActive && (!own.alive || !los || m.blind > 0 || sw || !tr || (!tr.tws && !isStt(own, o.id)) || tr.age > REACQ.staleT);
+            m.cutNow = !psvTrk && !dlActive && (!own.alive || !los || m.blind > 0 || sw || !tr || (!tr.tws && !isStt(own, o.id)) || tr.age > REACQ.staleT);
           }
           if (m.blind > 0) m.blind -= 0.1;
           m.fresh = fresh;
@@ -1737,7 +1751,7 @@ function stepMissile(W, m, dt) {
           }
           if (m.blockT > 1.0 && !pa) m.lost = true; // 지형 차단: 재추적 불가 (플레이어 ARH는 자체 레이더 재포착으로 넘어간다)
           if (w.seek === 'ARH' && own.kind === 'player' && !pa && own.radar.mode === 'STT' && maxStt(own) === 1 && !isStt(own, o.id)) m.lost = true; // STT가 다른 표적에 걸리면 데이터링크 상실
-          if (own.alive && fresh && !m.lost && !dlActive) {
+          if (own.alive && fresh && !m.lost && !dlActive && !psvOnly) {
             const rr = (typeof notchSpeed === 'function') ? notchSpeed(own.pos, o.pos, o.vel) : Math.abs(rangeRate(own.pos, own.vel, o.pos, o.vel));
             m.zeroT = rr < 5 ? m.zeroT + 0.1 : 0;
             const sigNotch = !!(o && o.sig && o.sig.active && o.sig.dopplerNotch);
@@ -1749,7 +1763,9 @@ function stepMissile(W, m, dt) {
             }
           }
           if (fresh && !m.lost) {
-            if (isImprecise) {
+            if (psvOnly && !dlActive) {
+              m.est = { pos: V.add(o.pos, psvTrk.errVec || ZERO), vel: o.vel.slice() };   // 수동 항적: 거리 오차를 실은 추정 위치
+            } else if (isImprecise) {
               // DL(레이더 OFF) 또는 IRST(거리 미상) 중간유도: 위치/속도에 오차가 섞여 정밀 레이더 유도보다 부정확함
               const nr = (typeof IRST_SPEC !== 'undefined' ? IRST_SPEC.dlNoise : 280);
               m.est = {

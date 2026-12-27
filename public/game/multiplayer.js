@@ -1922,6 +1922,8 @@
             rec.ent.hpMax = p.hpMax;
             rec.ent.alive = !!p.alive;
             rec.ent.ab = !!p.ab;
+            rec.ent.radarOn = p.radarOn !== false;   // 레이더를 끈 원격 기체는 RWR · 수동 탐지에 잡히지 않는다
+            if (rec.ent.rad) rec.ent.rad.state = rec.ent.radarOn ? 'SEARCH' : 'NONE';
             rec.ent.rg = p.rg || null;
             rec.ent.asmActive = !!p.asmActive;
             rec.ent.asmGates = p.asmGates || 0;
@@ -1983,6 +1985,7 @@
             const m = launch(W, shooter, msg.wpnKey, tgt);
             if (m) {
               m._fromRemote = true;
+              if (msg.passive) m.psv = true;
               if (m.w && m.w.hpmAttachR && typeof hpmArmFireAndForget === 'function') hpmArmFireAndForget(m, tgt);   // XFA-33A HPM: 발사 후 망각
               if (Array.isArray(msg.origin)) m.pos = msg.origin.slice();
               if (Array.isArray(msg.vel)) m.vel = msg.vel.slice();
@@ -3152,6 +3155,7 @@
           up: P.u.map((n) => +n.toFixed(4)),
           spd: Math.round(V.len(P.vel)),
           ab: !!P.ab,
+          radarOn: !!(P.isSurface || (P.ac && !P.ac.noRadar && P.radar && P.radar.sensor === 'RADAR')),
           lockTargetId,
           asmActive: !P.isSurface && !!(W.mpAsmState && W.mpAsmState.active),
           asmSilent: !P.isSurface && !!(W.mpAsmState && W.mpAsmState.active && W.mpAsmState.silent),

@@ -4217,6 +4217,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           up: p.up ? [+p.up[0].toFixed(3), +p.up[1].toFixed(3), +p.up[2].toFixed(3)] : [0, 1, 0],
           spd: Math.round(p.spd || 240),
           ab: !!p.ab,
+          radarOn: p.radarOn !== false,
           hp: Math.round(p.hp),
           hpMax: Math.round(p.hpMax),
           alive: !!p.alive,
@@ -5040,6 +5041,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           }
           if (msg.spd != null) peer.spd = clamp(msg.spd, 0, 2500);
           peer.ab = !!msg.ab;
+          peer.radarOn = msg.radarOn !== false;
           peer.lockTargetId = msg.lockTargetId ? cleanStr(msg.lockTargetId, 24, '') : null;
           // 광학 위장: 기체·모드·점령 레이더 사이트 40km 조건 재검증 / 위장 중인 표적에 대한 6km 밖 레이더 락은 무효
           peer.camo = !!msg.camo && isPeerCamoAllowed(room, peer);
@@ -5185,6 +5187,7 @@ function createMultiplayerEngine(engineOpts = {}) {
             target: Array.isArray(msg.target) ? msg.target.slice(0, 3) : null,
             bombId: msg.bombId ? cleanStr(msg.bombId, 80, '') : null,
             isNuke: !!msg.isNuke,
+            passive: !!msg.passive,
             isFinisher: !!msg.isFinisher,
             cordiumTrail: !!msg.cordiumTrail,
           }, peer.id);

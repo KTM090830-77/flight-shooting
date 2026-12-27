@@ -2927,6 +2927,78 @@ try {
       for (const k in RADAR_SCAN_DEG) if (!AIRCRAFT[k] || AIRCRAFT[k].noRadar) throw new Error('RADAR_SCAN_DEG has a key without radar: ' + k);
     });
 
+    // 4b-PSV) 수동 위치탐지(F-22 큐잉 · F-35/Rafale 추정 · AI HARD+) + Su-57 측면 배열 · L밴드
+    tryRun('Passive geolocation (cue / ESM / AI HARD+) and Su-57 side + L-band arrays', () => {
+      const _msg = msg, _call = call, _gate = canSquadFireMissile, _cease = isTestCeasefire, savedAll = TECH_TREE_STATE.unlockAll, savedDiff = DIFF.key;
+      msg = () => {}; call = () => {}; canSquadFireMissile = () => true; isTestCeasefire = () => false; TECH_TREE_STATE.unlockAll = true;
+      try {
+        const mk = (ac, diff) => {
+          const w = newWorld({ difficulty: diff || 'normal', loadout: 0, aircraft: ac, mission: 1, air: true, god: true });
+          for (let i = 0; i < 420; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 0.8 });
+          const P = w.player;
+          for (const x of w.escorts.concat(w.bombers)) x.alive = false;
+          w.decoys = []; w.missiles = []; w.testNoEnemyFire = false;
+          P.pos = [0, 6000, 0]; P.vel = [0, 0, 250]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; P.seekDir = null; P.radarEmpT = 0;
+          P.psv = {}; P.radar.tracks = {}; P.radar.tgt = null; P.radar.sttSet = []; P.radar.sensor = 'RADAR';
+          const e = w.escorts[0];
+          Object.assign(e, { alive: true, f: [0, 0, -1], ac: AIRCRAFT.su27, acKey: 'su27', model: 'su27', code: '27', ace: null, stealthLock: 0, friendly: false, cloaked: false, _psv: null, _psvSilentT: 0, _psvCd: 0 });
+          e.rad = { state: 'RWS', t: 0, lost: 0 };
+          return { w, P, e };
+        };
+        const place = (S, az, dist) => {
+          const a = az * D2R;
+          S.e.pos = [S.P.pos[0] + Math.sin(a) * dist, 6000, S.P.pos[2] + Math.cos(a) * dist];
+          S.e.vel = V.mul(V.norm(V.sub(S.e.pos, S.P.pos)), -200);
+        };
+        const step = (S, sec) => { for (let i = 0; i < Math.round(sec / DT); i++) { S.w.t += DT; stepRadar(S.w, S.P, DT); stepPassiveGeo(S.w, S.P, DT); } };
+        const until = (S, max) => { for (let i = 0; i < Math.round(max / DT); i++) { step(S, DT); if (passiveSolution(S.P, S.e.id)) return (i + 1) * DT; } return -1; };
+        const fireNow = (S) => { const n = S.w.missiles.length; S.P.wsel = 2; S.P._bayReadyFire = true; fire(S.w); return S.w.missiles.length === n + 1 ? S.w.missiles[n] : null; };
+        { const S = mk('f22'); S.P.radar.sensor = 'OFF'; place(S, 20, 40000);
+          const t = until(S, 5); if (!(t > 0.9 && t < 1.2)) throw new Error('F-22 cue time ' + t);
+          S.e.rad.state = 'NONE'; step(S, 3); if (!passiveSolution(S.P, S.e.id) || V.len(S.P.psv[S.e.id].errVec) !== 0) throw new Error('F-22 cue track must persist with zero error');
+          cycleTarget(S.w); if (S.P.radar.tgt !== S.e.id) throw new Error('T must select the passive track');
+          place(S, 0, 35000); step(S, 0.2);
+          const m = fireNow(S); if (!m || !m.psv || m.dlMode !== 'PSV') throw new Error('F-22 passive ARH launch failed');
+          const vel = S.e.vel.slice(); let radiatedEarly = false;
+          for (let i = 0; i < 90 / DT && m.alive; i++) { S.w.t += DT; S.e.pos = V.madd(S.e.pos, vel, DT); S.e.alive = true; stepRadar(S.w, S.P, DT); stepPassiveGeo(S.w, S.P, DT); stepMissile(S.w, m, DT); if (!m.pit && m.radiating) radiatedEarly = true; }
+          if (radiatedEarly || !m.pit || m.lost) throw new Error('passive missile must stay silent until pitbull and reach the target: ' + radiatedEarly + ' ' + m.pit + ' ' + m.lost); }
+        { const S = mk('f22'); S.e.rad.state = 'NONE'; place(S, 0, 30000); step(S, 3); if (S.P.psv[S.e.id]) throw new Error('F-22 cue needs an emitter');
+          const S2 = mk('f22'); place(S2, 100, 30000); step(S2, 3); if (passiveSolution(S2.P, S2.e.id)) throw new Error('F-22 cue must respect the radar scan'); }
+        for (const k of ['f35a', 'rafale']) {
+          const S = mk(k); S.P.radar.sensor = 'OFF'; place(S, 0, 50000);
+          const t = until(S, 20); if (!(t > 10.5 && t < 12.5)) throw new Error(k + ' head-on ranging time ' + t);
+          const e0 = V.len(S.P.psv[S.e.id].errVec) / 50000; step(S, 11); const e1 = V.len(S.P.psv[S.e.id].errVec) / 50000;
+          if (!(e0 <= 0.0301 && e1 <= 0.0101)) throw new Error(k + ' range error ' + e0 + ' / ' + e1);
+          const S2 = mk(k); S2.P.radar.sensor = 'OFF'; place(S2, 90, 50000); const t2 = until(S2, 20); if (!(t2 > 4.5 && t2 < 5.6)) throw new Error(k + ' beam ranging time ' + t2);
+          S2.e.rad.state = 'NONE'; step(S2, 7); if (S2.P.psv[S2.e.id]) throw new Error(k + ' must drop a silent emitter');
+        }
+        { const S = mk('f16'); place(S, 0, 30000); step(S, 15); if (Object.keys(S.P.psv).length) throw new Error('F-16 must not have passive geolocation'); }
+        const ai = (diff, radarOn) => {
+          const S = mk('f16', diff); const P = S.P, e = S.e; P.radar.sensor = radarOn ? 'RADAR' : 'OFF';
+          Object.assign(e, { code: '22s', model: 'f22', ac: AIRCRAFT.f22, acKey: 'f22', crippledSpin: false, fcsStall: false, mslT: 0, pos: [0, 6000, 40000], vel: [0, 0, -250], rad: { state: 'NONE', t: 0, lost: 0 } });
+          e.st = e.st || {}; e.st.aim120 = 4;
+          for (let i = 0; i < 20 / DT && !S.w.missiles.length; i++) stepAiPassive(S.w, DT);
+          return S;
+        };
+        { const S = ai('hard', true); const m = S.w.missiles[0];
+          if (!m || !m.psv || !(S.e._psvSilentT > 0)) throw new Error('AI F-22 must fire passively on HARD');
+          S.e.rad.state = 'RWS'; S.w.rwrT = 0; stepRwr(S.w, S.P, DT); if (S.w.rwr.some((r) => !r.missile && Math.abs(r.d - V.dist(S.e.pos, S.P.pos)) < 1)) throw new Error('silent AI shooter must be hidden from RWR'); }
+        if (ai('normal', true).w.missiles.length) throw new Error('AI must not use passive geolocation on NORMAL');
+        if (ai('hard', false).w.missiles.length) throw new Error('AI needs the player radar to emit');
+        setDifficulty('normal');
+        const see = (az, dist) => { const S = mk('su57'); place(S, az, dist); step(S, 3); const t = S.P.radar.tracks[S.e.id]; return !!t && t.age < 1; };
+        if (!see(0, 100000) || !see(100, 50000) || see(100, 70000) || see(130, 30000)) throw new Error('Su-57 side array coverage wrong');
+        if (radarScopeAzDeg(AIRCRAFT.su57) !== 120) throw new Error('Su-57 scope must be 120');
+        { const S = mk('su57'); Object.assign(S.e, { ac: AIRCRAFT.f22, acKey: 'f22', model: 'f22', code: '22s' }); place(S, 30, 20000); step(S, 2);
+          if (S.P.lband.length !== 1 || Math.abs(S.P.lband[0].az - 30) > 3.1) throw new Error('L-band bearing missing: ' + JSON.stringify(S.P.lband));
+          place(S, 30, 40000); step(S, 2); if (S.P.lband.length) throw new Error('L-band must be range limited');
+          const S2 = mk('su57'); place(S2, 30, 20000); step(S2, 2); if (S2.P.lband.length) throw new Error('L-band must ignore non-stealth targets'); }
+        for (const k of ['f22', 'f35a', 'su57']) { const S = mk(k); place(S, 10, 30000); step(S, 13); drawHud(document.getElementById('c').getContext('2d'), S.w); }
+        const srv = __AUDIT_MP_SERVER_SRC;
+        if (srv && (srv.indexOf('passive: !!msg.passive') < 0 || srv.indexOf('peer.radarOn = msg.radarOn !== false') < 0 || srv.indexOf('radarOn: p.radarOn !== false') < 0)) throw new Error('server must relay passive / radarOn');
+      } finally { msg = _msg; call = _call; canSquadFireMissile = _gate; isTestCeasefire = _cease; TECH_TREE_STATE.unlockAll = savedAll; setDifficulty(savedDiff); }
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

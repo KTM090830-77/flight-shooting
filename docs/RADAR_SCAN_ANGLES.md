@@ -49,7 +49,9 @@
 
 ## 4. 남은 결정
 
-1. Su-57의 측면 배열: 합산 ±120°(유도값)를 고정 안테나로 줄지. [자료](https://www1.ru/en/news/2024/06/26/unikalnaia-osobennost-istrebitelia-su-57-ekspert-rasskazal-o-vozmoznostiax-rlk-n036-belka.html)
+1. Su-57 (구현 완료)
+   - [확정] 측면 배열은 A안: 75~120° 영역에서 탐지·락 거리 37%(모듈 수 404 / 1,514의 3/4제곱), 항상 켜짐. [자료](https://www1.ru/en/news/2024/06/26/unikalnaia-osobennost-istrebitelia-su-57-ekspert-rasskazal-o-vozmoznostiax-rlk-n036-belka.html)
+   - [확정] 주익 앞전 L밴드 배열(N036L)은 방위 경고까지. 실기 용도는 [피아식별과 전자전](https://en.wikipedia.org/wiki/Byelka_(radar)). 제안: 스텔스 표적의 방위만 알려 주고 락은 안 되게 함(거리 배율 2배는 게임 설계값).
 
 Su-30SM2는 오너 결정으로 Su-35와 같은 가동 안테나(±120°)를 쓴다. 실기 SM2의 레이더는 [Irbis-E라는 보도](https://continental-defence.com/upgraded-su-30sm2-fighter-jet-receives-more-thrust-ability-to-control-uavs)와 [개량 Bars-R라는 보도](https://defensemirror.com/news/31216/Deliveries_Begin_of_Su_30SM2__Super_Sukhoi__to_the_Russian_Armed_Forces)가 갈린다.
 

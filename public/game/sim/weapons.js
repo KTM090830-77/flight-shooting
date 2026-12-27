@@ -663,7 +663,8 @@ function stepWorld(W, inp) {
   if (W.vikhrs) W.vikhrs = W.vikhrs.filter((v) => v.alive);
   if (W.debris) W.debris = W.debris.filter((d) => d.alive);
   W.altMissiles = W.altMissiles.filter((m) => m.alive);
-  if (P.alive) { stepRadar(W, P, dt); stepLink(W, dt); stepRwr(W, P, dt); updateSeeker(W, P); updateVikhrSeeker(W, P); }
+  if (P.alive) { stepRadar(W, P, dt); if (typeof stepPassiveGeo === 'function') stepPassiveGeo(W, P, dt); stepLink(W, dt); stepRwr(W, P, dt); updateSeeker(W, P); updateVikhrSeeker(W, P); }
+  if (typeof stepAiPassive === 'function') stepAiPassive(W, dt);
   // 헬리콥터 전용 Space+B 비상 미사일 회피 (10초 쿨다운, 2km 내 최근접 미사일 즉시 유도 차단 + 배럴롤 회피 기동, 전 모드 공용)
   if (P.alive && P.ac && P.ac.isHeli && inp && inp.dfmTrigger && typeof triggerHeliEmergencyEvade === 'function') {
     triggerHeliEmergencyEvade(W, P);

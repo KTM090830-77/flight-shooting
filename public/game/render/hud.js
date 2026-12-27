@@ -80,6 +80,26 @@ function drawRadarCone(ctx, P) {
     pen ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); pen = true;
   }
   ctx.stroke(); ctx.restore();
+  const sa = !isIrst && RADAR_SIDE_ARRAY[P.ac.key];
+  if (sa) {
+    // 측면 배열 영역(좌우 az ~ azMax): 흐린 점선
+    const L = getRadarScanLimits(P.ac);
+    ctx.save(); ctx.strokeStyle = 'rgba(125,255,138,0.2)'; ctx.lineWidth = 1.2; ctx.setLineDash([4, 8]);
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); let on = false;
+      const at = (az, el) => {
+        const ca = Math.cos(el * D2R);
+        const q = dirScr(V.add(V.add(V.mul(P.f, ca * Math.cos(az * D2R)), V.mul(P.r, ca * Math.sin(az * D2R))), V.mul(P.u, Math.sin(el * D2R))));
+        if (!q || Math.abs(q[0] - VW / 2) > VW * 2 || Math.abs(q[1] - VH / 2) > VH * 2) { on = false; return; }
+        on ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); on = true;
+      };
+      for (let i = 0; i <= 24; i++) at(side * (L.az + ((sa.azMax - L.az) * i) / 24), L.el);
+      for (let i = 0; i <= 24; i++) at(side * sa.azMax, L.el - (2 * L.el * i) / 24);
+      for (let i = 0; i <= 24; i++) at(side * (sa.azMax - ((sa.azMax - L.az) * i) / 24), -L.el);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 function iirDwellColor(immun, W) {
   return immun >= 1 ? (((W.t * 6) | 0) % 2 === 0 ? '#3f3' : '#39f') : `rgb(51,${Math.round(255 + (153 - 255) * immun)},${Math.round(51 + (255 - 51) * immun)})`;
@@ -4416,6 +4436,7 @@ function drawHud(ctx, W, view) {
   ctx.save();
   drawPitchLadder(ctx, P);
   drawRadarCone(ctx, P);
+  if (typeof drawPassiveGeoHud === 'function') drawPassiveGeoHud(ctx, W);
   drawSeeker(ctx, W);
   drawAgmReticle(ctx, W);
   drawHpmAttachHud(ctx, W, P);
@@ -5173,6 +5194,15 @@ function drawRadar(ctx, W) {
     ctx.beginPath(); ctx.moveTo(x0 + 6, y0 + h * k / 4); ctx.lineTo(x0 + w - 6, y0 + h * k / 4); ctx.stroke();
   }
   ctx.beginPath(); ctx.moveTo(x0 + w / 2, y0 + 20); ctx.lineTo(x0 + w / 2, y0 + h - 4); ctx.stroke();
+  if (typeof drawPassiveScope === 'function') drawPassiveScope(ctx, W, { x0, y0, w, h, RNG, SAZ });   // 수동 항적 · L밴드 방위
+  const sideArr = !isOff && !isIrst ? RADAR_SIDE_ARRAY[P.ac.key] : null;
+  if (sideArr) {
+    // 측면 배열: 정면 창 경계선
+    const half = (w / 2 - 10) / SAZ, L = getRadarScanLimits(P.ac);
+    ctx.save(); ctx.strokeStyle = 'rgba(141,228,255,0.4)'; ctx.setLineDash([3, 5]); ctx.lineWidth = 1;
+    for (const edge of [-L.az, L.az]) { const xx = x0 + w / 2 + edge * half; ctx.beginPath(); ctx.moveTo(xx, y0 + 22); ctx.lineTo(xx, y0 + h - 4); ctx.stroke(); }
+    ctx.restore();
+  }
   if (!isOff && !isIrst && typeof isMovableRadarAc === 'function' && isMovableRadarAc(P.ac)) {
     // 가동 안테나: 현재 전자주사 창(±60°)의 좌우 경계와 안테나 위치
     const ant = R.antAz || 0, half = (w / 2 - 10) / SAZ;
