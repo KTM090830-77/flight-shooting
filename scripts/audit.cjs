@@ -3100,6 +3100,75 @@ try {
       for (const k of ['contrail', 'engine_smoke']) if (!TUTORIAL_DEFS[k] || TUTORIAL_DEFS[k].steps.length !== 3) throw new Error('tutorial missing: ' + k);
     });
 
+    // 4b-LRF) 레이저 거리측정 · 레이저 경보 · EOTS 탐지
+    tryRun('Laser rangefinder, laser warning and EOTS signature detection', () => {
+      const _msg = msg, _call = call, _cease = isTestCeasefire, savedAll = TECH_TREE_STATE.unlockAll, savedDiff = DIFF.key, saved = Object.assign({}, TUTORIALS_SEEN);
+      msg = () => {}; call = () => {}; isTestCeasefire = () => false; TECH_TREE_STATE.unlockAll = true;
+      try {
+        const ok = (c, t) => { if (!c) throw new Error(t); };
+        ok(lrfRangeM(AIRCRAFT.su35) === 20000 && lrfRangeM(AIRCRAFT.su30sm2) === 3500 && lrfRangeM(AIRCRAFT.f35a) === 20000, 'rangefinder ranges');
+        ok(!lrfRangeM(AIRCRAFT.ef2000) && !lrfRangeM(AIRCRAFT.f22) && !lrfRangeM(AIRCRAFT.f16), 'no rangefinder');
+        for (const k of ['ef2000', 'rafale', 'rafale_m', 'ka52', 'ah64e']) ok(lwrEquipped({ ac: AIRCRAFT[k] }), 'LWR missing: ' + k);
+        for (const k of ['su35', 'su57', 'f35a', 'f22', 'j20']) ok(!lwrEquipped({ ac: AIRCRAFT[k] }), 'unsourced LWR: ' + k);
+        ok(lwrEquipped({ code: 'ef' }) && lwrEquipped({ code: 'rf' }) && !lwrEquipped({ code: '27' }), 'enemy code LWR');
+        const mk = (ac, dist) => {
+          for (const k in TUTORIAL_DEFS) TUTORIALS_SEEN[k] = true;
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: ac, mission: 1, air: true, god: true });
+          const P = w.player; w.tutorial = null; w.rwr = []; w.missiles.length = 0;
+          for (const x of w.escorts.concat(w.bombers)) x.alive = false;
+          P.pos = [0, 6000, 0]; P.vel = [0, 0, 250]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; P._bayReadyFire = true;
+          const e = w.escorts[0];
+          Object.assign(e, { alive: true, friendly: false, side: 1, code: '27', model: 'su27', ac: AIRCRAFT.su27, acKey: 'su27', stealthLock: 0, cloaked: false, pos: [0, 6000, dist], vel: [0, 0, -250], f: [0, 0, -1], ab: false });
+          const scan = () => { P.radar.timer = 0; stepRadar(w, P, 0.1); };
+          P.radar.sensor = 'IRST'; scan(); P.radar.tgt = e.id;
+          return { w, P, e, scan, tr: () => P.radar.tracks[e.id] };
+        };
+        // EOTS: 비행운 표적 1.5배, IRST 기체는 그대로
+        { const S = mk('f35a', 10000), T = mk('su35', 10000);
+          const trail = { pos: [0, 9000, 30000], f: [0, 0, -1], vel: [0, 0, -250], ab: false, ac: AIRCRAFT.su27 }, clean = Object.assign({}, trail, { vel: [0, 0, -10] });
+          const r = (P, t) => irstDetectRange(P, t);
+          ok(Math.abs(r(S.P, trail) / r(S.P, clean) - 1.5) < 1e-6, 'EOTS contrail multiplier');
+          ok(Math.abs(r(T.P, trail) - r(T.P, clean)) < 1e-6, 'IRST must not get the multiplier'); }
+        // 켜기 전에는 거리 미상, 켜면 거리와 정밀 중간유도
+        { const S = mk('su35', 15000); S.P.wsel = 2; S.P.st.aim120 = 4;
+          ok(S.tr() && !S.tr().lrf && calcAamDlz(S.w, S.P).noRange, 'laser off: no range');
+          ok(toggleLaserRanger(S.w) && S.P.lrfOn, 'toggle on'); S.scan();
+          ok(S.tr().lrf && lrfRanging(S.P, S.e) && !calcAamDlz(S.w, S.P).noRange, 'laser on: range');
+          ok(!(S.e._lwrT > 0), 'target without LWR must not be alerted');
+          drawHud(document.getElementById('c').getContext('2d'), S.w);
+          S.tr().tws = true; fire(S.w); const m = S.w.missiles[0];
+          ok(m && m.dlMode === 'LRF' && m.impreciseDl === false, 'ranged IRST shot must be precise: ' + (m && m.dlMode));
+          ok(toggleLaserRanger(S.w) && !S.P.lrfOn && !S.tr().lrf && calcAamDlz(S.w, S.P).noRange, 'toggle off'); }
+        { const S = mk('su35', 25000); S.P.lrfOn = true; S.scan(); ok(S.tr() && !S.tr().lrf, 'beyond laser range'); }
+        { const S = mk('f16', 5000); ok(!toggleLaserRanger(S.w) && !S.P.lrfOn, 'no rangefinder, no toggle'); }
+        // 경보장치를 가진 적 AI
+        { const S = mk('su35', 9000); Object.assign(S.e, { code: 'ef', model: 'ef2000', ac: AIRCRAFT.ef2000, acKey: 'ef2000' }); S.e.st = S.e.st || {}; S.e.st.cm = 10; S.e.cmLast = -99;
+          S.scan(); ok(!(S.e._lwrT > 0), 'no alert while laser is off');
+          S.P.lrfOn = true; S.scan(); ok(S.e._lwrT > 0, 'LWR target must be alerted');
+          const other = { alive: true };
+          ok(stepAiLaserWarning(S.w, S.e, other, 0.1) === S.P, 'alerted AI must turn on the lasing player');
+          ok(S.e._lwrFlareCd > 0, 'alerted AI within 12km drops flares');
+          for (let i = 0; i < 70; i++) stepAiLaserWarning(S.w, S.e, other, 0.1);
+          ok(stepAiLaserWarning(S.w, S.e, other, 0.1) === other, 'alert must expire'); }
+        // 멀티플레이: 보내는 쪽과 받는 쪽
+        { const S = mk('su35', 9000); S.e.isRemotePlayer = true; S.e.peerId = 'peer-x'; S.scan(); ok(lasingPeerId(S.P) === null, 'no lasing while off');
+          S.P.lrfOn = true; S.scan(); ok(lasingPeerId(S.P) === 'peer-x' && !(S.e._lwrT > 0), 'lasing peer id');
+          ok(!receiveLaserWarning(S.w, [5000, 6000, 0]), 'no warning without LWR');
+          const T = mk('ef2000', 9000); ok(receiveLaserWarning(T.w, [5000, 6000, 0]) && T.P.lwr.side === 'R90°', 'warning with LWR: ' + (T.P.lwr && T.P.lwr.side));
+          drawLaserWarningHud(document.getElementById('c').getContext('2d'), T.w);
+          if (__AUDIT_MP_SERVER_SRC) ok(__AUDIT_MP_SERVER_SRC.split('lasingTargetId').length >= 6, 'server must relay lasingTargetId'); }
+        // X-40: 레이저를 꺼도 기존 EOTS 개략 거리 유지
+        { const S = mk('x40', 9000); S.P.wsel = 2; S.P.st.aim120 = 4; const d = calcAamDlz(S.w, S.P); ok(d && !d.noRange, 'X-40 passive EOTS range kept'); }
+        // 튜토리얼
+        { const S = mk('su35', 9000); delete TUTORIALS_SEEN.laser_rf; checkFeatureTutorials(S.w, S.P);
+          ok(S.w.tutorial && S.w.tutorial.key === 'laser_rf' && TUTORIAL_DEFS.laser_rf.steps.length === 3, 'laser tutorial');
+          for (let i = 0; i < 3; i++) { S.w.tutorial.stepIdx = i; S.w.tutorial.totalT = 1; drawSituationalTutorial(document.getElementById('c').getContext('2d'), S.w); } }
+      } finally {
+        msg = _msg; call = _call; isTestCeasefire = _cease; TECH_TREE_STATE.unlockAll = savedAll; setDifficulty(savedDiff);
+        for (const k in TUTORIALS_SEEN) delete TUTORIALS_SEEN[k];
+        Object.assign(TUTORIALS_SEEN, saved);
+      }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
@@ -5752,7 +5821,7 @@ try {
   const sensIr = fs.readFileSync(path.join(GAME_DIR, 'sim', 'sensors.js'), 'utf8');
   const hudIr = fs.readFileSync(path.join(GAME_DIR, 'render', 'hud.js'), 'utf8');
   const cnt = (s, sub) => s.split(sub).length - 1;
-  if (cnt(mainSrcIr, "'KeyO'") !== 1 || mainSrcIr.indexOf("case 'KeyI': toggleRadarSensor(W); break;") < 0 || mainSrcIr.indexOf("case 'KeyO':") < 0 || mainSrcIr.indexOf('handleIrModeKey(W)') < 0) throw new Error("main.js: 'KeyI' must always toggle the radar sensor and 'KeyO' (single binding) must call handleIrModeKey");
+  if (cnt(mainSrcIr, "case 'KeyO':") !== 1 || cnt(mainSrcIr, "'KeyO'") !== 2 || mainSrcIr.indexOf("e.code === 'KeyO' && typeof toggleLaserRanger") < 0 || mainSrcIr.indexOf("case 'KeyI': toggleRadarSensor(W); break;") < 0 || mainSrcIr.indexOf("case 'KeyO':") < 0 || mainSrcIr.indexOf('handleIrModeKey(W)') < 0) throw new Error("main.js: 'KeyI' must always toggle the radar sensor and 'KeyO' (single binding) must call handleIrModeKey");
   if (mainSrcIr.indexOf("case 'KeyI': case 'KeyO'") >= 0) throw new Error("main.js: 'KeyI'/'KeyO' must no longer be a shared alias");
   if (sensIr.indexOf('function handleIrModeKey(W)') < 0 || sensIr.indexOf('function cycleIrSeekerMode(W)') < 0 || sensIr.indexOf('IR 락 해제: 추적 각속도 초과') < 0 || hudIr.indexOf('IR 락 해제: 추적 각속도 초과') < 0 || hudIr.indexOf('TRACK HOLD') < 0) throw new Error('IR seeker mode functions / HUD strings missing');
   if (htmlIr.indexOf('<b>O</b>: IR 무장') < 0) throw new Error('index.html help: O key IR seeker mode line missing');

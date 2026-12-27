@@ -25,7 +25,7 @@ function calcAamDlz(W, P) {
     tgt = tr.e;
     trPos = V.madd(tr.pos, tr.vel, tr.age);
     trVel = tr.vel;
-    noRange = (R.sensor === 'IRST' || tr.noRange) && !P.ac.eotsRange;
+    noRange = (R.sensor === 'IRST' || tr.noRange) && !P.ac.eotsRange && !(typeof lrfRanging === 'function' && lrfRanging(P, tgt));
   } else if (R && R.tgt != null && W.link && W.link[R.tgt] && W.link[R.tgt].e.alive) {
     const l = W.link[R.tgt];
     tgt = l.e;
@@ -620,8 +620,9 @@ function fire(W) {
   const lEntry = W.link && W.link[e.id];
   const dlPreciseMsl = (type === 'aim120d' || type === 'aim260' || type === 'meteor' || type === 'pl15' || type === 'r77m' || !!(lEntry && lEntry.precise));
   if (!hasOwnRadarTrack || isIrst) {
-    m.impreciseDl = hasIrstTrack ? true : !dlPreciseMsl;
-    m.dlMode = hasIrstTrack ? 'IRST' : (dlPreciseMsl ? 'DL-CEC' : 'DL');
+    const lrf = typeof lrfRanging === 'function' && lrfRanging(P, e);   // 레이저로 거리를 알면 중간유도 오차가 없다
+    m.impreciseDl = lrf ? false : hasIrstTrack ? true : !dlPreciseMsl;
+    m.dlMode = lrf && hasIrstTrack ? 'LRF' : hasIrstTrack ? 'IRST' : (dlPreciseMsl ? 'DL-CEC' : 'DL');
   }
   if (m.psv) { m.impreciseDl = false; m.dlMode = 'PSV'; }
   // 국가 교리: 중국(bvrSpeedMul) 중장거리 미사일 추진/속도 보너스 적용
@@ -1670,7 +1671,8 @@ function stepMissile(W, m, dt) {
           const psvOnly = !!psvTrk && !radTrk;
           const ownTrk = los && (radTrk || !!psvTrk) && m.blind <= 0;
           const fresh = ownTrk || dlActive;
-          const isImprecise = m.impreciseDl || (!ownTrk && dlActive && !w.linkGuide) || (own.kind === 'player' && own.radar && own.radar.sensor === 'IRST');
+          const lrfNow = own.kind === 'player' && typeof lrfRanging === 'function' && lrfRanging(own, o);
+          const isImprecise = !lrfNow && (m.impreciseDl || (!ownTrk && dlActive && !w.linkGuide) || (own.kind === 'player' && own.radar && own.radar.sensor === 'IRST'));
           if (pa) {   // 중간유도 단절 판정(재포착 트리거)
             const tr = own.radar.tracks[o.id], sw = own.radar.mode === 'STT' && maxStt(own) === 1 && !isStt(own, o.id);
             m.cutNow = !psvTrk && !dlActive && (!own.alive || !los || m.blind > 0 || sw || !tr || (!tr.tws && !isStt(own, o.id)) || tr.age > REACQ.staleT);

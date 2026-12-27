@@ -2282,6 +2282,11 @@ window.addEventListener('keydown', (e) => {
   }
   // 엔진 화재 대응 단축키: Shift+F (엔진 소화기 - 즉시 소화·엔진 포기), Shift+1~6 (개별 엔진 연료 차단/재시동)
   if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && P && P.alive) {
+    if (e.code === 'KeyO' && typeof toggleLaserRanger === 'function') {
+      e.preventDefault();
+      if (toggleLaserRanger(W)) beep(P.lrfOn ? 990 : 500, 0.05, 0.035);
+      return;
+    }
     if (e.code === 'KeyF' && typeof triggerPlayerEngineExtinguisher === 'function') {
       e.preventDefault();
       if (triggerPlayerEngineExtinguisher(W, P)) beep(880, 0.08, 0.04);

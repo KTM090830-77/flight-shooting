@@ -4115,6 +4115,7 @@ function aiEscort(W, e, dt) {
   } else if (!e.isUav && W.wingmen && W.wingmen.length) {
     tgt = pickEnemyAirTarget(W, e, 48000 * rm, 'escort');
   }
+  if (typeof stepAiLaserWarning === 'function') tgt = stepAiLaserWarning(W, e, tgt, dt);   // 레이저 경보: 조준자를 표적으로
   e.rtick -= dt; if (e.rtick <= 0) { e.rtick += 0.1; aiRadar(W, e, tgt); }
   ensureEnemyIrSlot(e);
   // [적기 AI 프리 플레어링]: 플레이어(또는 아군기)가 IR 미사일로 나를 조준 중이거나 근접(5.8km 이내)에서 기수/HMD 시선을 겨누고 있을 때 선제 플레어를 뿌려 락온 자체를 방해!

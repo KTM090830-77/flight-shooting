@@ -2351,6 +2351,16 @@ const TUTORIAL_DEFS = {
       { text: '타겟 전환(T) 후 레이더를 켜지 않고 사격하십시오.', focus: 'CUSTOM_BOX', box: 'wpn', label: '능동 레이더 유도 미사일', dur: 4.8 },
     ],
   },
+  laser_rf: {
+    key: 'laser_rf',
+    title: 'TACTICAL GUIDE // 레이저 거리측정',
+    col: '#ff7a6a',
+    steps: [
+      { text: 'IRST로 잡은 적기는 레이저로 거리를 잴 수 있습니다.', focus: 'CUSTOM_REF', label: '거리 미상 표적', sub: 'IRST 항적', dur: 4.2 },
+      { text: 'Shift+O를 눌러 레이저를 켜면 거리와 발사 가능 구간이 표시됩니다.', focus: 'CUSTOM_BOX', box: 'wpn', label: 'Shift+O: 레이저 ON/OFF', dur: 5.0 },
+      { text: '레이저 경보장치가 있는 적기는 거리를 재는 순간 알아챕니다.', focus: 'CUSTOM_REF', label: '레이저 경보', sub: 'Typhoon · Rafale · Ka-52 · AH-64E', dur: 5.2 },
+    ],
+  },
   wing_emcon: {
     key: 'wing_emcon',
     title: 'TACTICAL GUIDE // 윙맨 전파 통제',

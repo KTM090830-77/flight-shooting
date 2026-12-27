@@ -3791,6 +3791,11 @@ function checkFeatureTutorials(W, P) {
     const mate = (typeof getCoreWingmen === 'function' ? getCoreWingmen(W) : []).find((w) => w.alive && !w.gs && !w.silent && !(w.ac && w.ac.noRadar));
     if (mate && (W.escorts || []).some((e) => e.alive && passiveAiMode(e)) && startTutorial(W, 'wing_emcon', mate)) return;
   }
+  // 레이저 거리측정: IRST로 잡은 표적이 측정 거리 안에 처음 들어왔을 때
+  if (!hasSeenTutorial('laser_rf') && typeof lrfRangeM === 'function' && !P.lrfOn && R.sensor === 'IRST' && R.tgt != null) {
+    const tr = R.tracks && R.tracks[R.tgt], rng = lrfRangeM(P.ac);
+    if (rng && tr && tr.e.alive && tr.age < 1 && V.dist(P.pos, tr.e.pos) <= rng && startTutorial(W, 'laser_rf', tr.e)) return;
+  }
   // 4) 첫 L밴드 접촉
   if (!hasSeenTutorial('lband_warning') && (P.lband || []).length) startTutorial(W, 'lband_warning', null);
 }

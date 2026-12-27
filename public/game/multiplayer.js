@@ -1923,6 +1923,7 @@
             rec.ent.alive = !!p.alive;
             rec.ent.ab = !!p.ab;
             rec.ent.radarOn = p.radarOn !== false;   // 레이더를 끈 원격 기체는 RWR · 수동 탐지에 잡히지 않는다
+            if (rec.hostile && p.alive && p.lasingTargetId && p.lasingTargetId === MP_STATE.peerId && typeof receiveLaserWarning === 'function') receiveLaserWarning(W, p.pos);
             if (rec.ent.rad) rec.ent.rad.state = rec.ent.radarOn ? 'SEARCH' : 'NONE';
             rec.ent.rg = p.rg || null;
             rec.ent.asmActive = !!p.asmActive;
@@ -3157,6 +3158,7 @@
           ab: !!P.ab,
           radarOn: !!(P.isSurface || (P.ac && !P.ac.noRadar && P.radar && P.radar.sensor === 'RADAR')),
           lockTargetId,
+          lasingTargetId: !P.isSurface && typeof lasingPeerId === 'function' ? lasingPeerId(P) : null,
           asmActive: !P.isSurface && !!(W.mpAsmState && W.mpAsmState.active),
           asmSilent: !P.isSurface && !!(W.mpAsmState && W.mpAsmState.active && W.mpAsmState.silent),
           asmGates: (!P.isSurface && W.mpAsmState && W.mpAsmState.active) ? (W.mpAsmState.gatesPassed || 1) : 0,

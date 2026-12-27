@@ -645,6 +645,8 @@ function drawSelect(ctx, sel) {
   if (ac.key === 'adf11f') { tags.push(['고정 PLSL 펄스 레이저', '#55ffff']); tags.push(['Darkfire · Starfire 자동 보충', '#ffd24a']); tags.push(['RAW-F 분리 코어 2페이즈 생존', '#7dff8a']); }
   if (ac.counterStealth) tags.push(['COUNTER-STEALTH · x2.0', '#7dff8a']);
   if (ac.hasIrst) tags.push([ac.eotsRange ? '진화형 EOTS · 거리측정' : (ac.key === 'f35a' || ac.key === 'f35c' || ac.key === 'f35b' || ac.key === 'f35b_eur' || ac.key === 'f35a_eur' || ac.key === 'j35') ? 'EOTS 광학표적지시' : 'IRST 열상추적', '#fa5']);
+  if (typeof lrfRangeM === 'function' && lrfRangeM(ac)) tags.push([`레이저 거리측정 · ${lrfRangeM(ac) / 1000}km [Shift+O]`, '#ff7a6a']);
+  if (typeof lwrEquipped === 'function' && lwrEquipped({ ac })) tags.push(['레이저 경보장치', '#ff7a6a']);
   if (ac.dircm) tags.push([ac.dircmSpec && ac.dircmSpec.name ? `${ac.dircmSpec.name} · 전방위` : ac.dircm360 ? '360° 전방위 DIRCM' : 'DIRCM 레이저방어', '#ff5a5a']);
   const twsTagMax = (typeof getTwsSalvoMax === 'function') ? getTwsSalvoMax(ac) : (ac.twsSalvoMax || 0);
   if (twsTagMax >= 2) tags.push([`TWS 다표적 자동추종 x${twsTagMax} [U]`, '#55ffff']);

@@ -276,7 +276,7 @@ function irstDetectRange(sh, e) {
   const dryR = minR + 0.38 * span * aspect;
   const abR  = (minR + 0.30 * span) + 0.70 * span * aspect;
   const cloudCov = (typeof getCloudCoverAt === 'function' && typeof W !== 'undefined') ? getCloudCoverAt(W, e.pos) : 0;
-  return (isAb ? abR : dryR) * (1 - 0.55 * cloudCov);
+  return (isAb ? abR : dryR) * (1 - 0.55 * cloudCov) * (typeof eotsSigMul === 'function' ? eotsSigMul(sh, e) : 1);
 }
 
 // ===== 레이더 조사각 · 가동 안테나 =====
@@ -557,7 +557,7 @@ function toggleRadarSensor(W) {
     for (const id in R.tracks) R.tracks[id].tws = false;
     call(W, R.sensor === 'IRST' ? 'SENSOR: IRST' : 'SENSOR: RADAR', R.sensor === 'IRST' ? '#fa5' : '#5f5');
     msg(W, R.sensor === 'IRST'
-      ? 'IRST 모드 전환 - 레이더 전파 차단 / 스텔스 무시 열원 추적 (20~80km, ±40°, 표적 거리 확인 불가)'
+      ? 'IRST 모드 전환 - 레이더 전파 차단 / 스텔스 무시 열원 추적 (20~80km, ±40°, ' + (typeof lrfRangeM === 'function' && lrfRangeM(P.ac) ? 'Shift+O: 레이저 거리측정)' : '표적 거리 확인 불가)')
       : '레이더(RADAR) 모드 복귀 - 전파 방사 재개 및 정밀 거리 측정 활성화', 3.5);
   } else {
     R.sensor = R.sensor === 'OFF' ? 'RADAR' : 'OFF';
@@ -1636,6 +1636,7 @@ function stepRadar(W, P, dt) {
       if (R.sttSet.includes(e.id)) { R.sttSet = R.sttSet.filter((x) => x !== e.id); msg(W, 'STT LOST — 스텔스 거리 이탈', 2); }
     }
   }
+  if (typeof stepLaserRanger === 'function') stepLaserRanger(W, P);
   for (const id of R.sttSet.slice()) { const tr = R.tracks[id]; if (!tr || tr.age > 3) { R.sttSet = R.sttSet.filter((x) => x !== id); msg(W, 'STT LOST', 2); } }
   if (P.twsSalvo && !isIrst && R.sensor !== 'OFF' && !R.sttSet.length) {
     const curTr = R.tgt ? R.tracks[R.tgt] : null;

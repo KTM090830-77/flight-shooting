@@ -2774,6 +2774,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       p.rg = null;
       p.camo = false;
       p.lockTargetId = null;
+      p.lasingTargetId = null;
       p.turretYaw = p.team === 'BLUE' ? Math.PI : 0;
       p.turretPitch = 0;
       p.ammoIdx = 0;
@@ -4225,6 +4226,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           respawnT: +(p.respawnT || 0).toFixed(1),
           holdRespawn: !!p.holdRespawn,
           lockTargetId: p.lockTargetId || null,
+          lasingTargetId: p.lasingTargetId || null,
           asmActive: !!p.asmActive,
           asmGates: p.asmGates || 0,
           asmSpent: !!p.asmSpent,
@@ -4415,6 +4417,7 @@ function createMultiplayerEngine(engineOpts = {}) {
       ab: false,
       rg: null,
       lockTargetId: null,
+      lasingTargetId: null,
       kills: 0,
       deaths: 0,
       assists: 0,
@@ -5043,6 +5046,7 @@ function createMultiplayerEngine(engineOpts = {}) {
           peer.ab = !!msg.ab;
           peer.radarOn = msg.radarOn !== false;
           peer.lockTargetId = msg.lockTargetId ? cleanStr(msg.lockTargetId, 24, '') : null;
+          peer.lasingTargetId = msg.lasingTargetId ? cleanStr(msg.lasingTargetId, 24, '') : null;   // 레이저 거리측정 대상 (상대의 LWR 경보용)
           // 광학 위장: 기체·모드·점령 레이더 사이트 40km 조건 재검증 / 위장 중인 표적에 대한 6km 밖 레이더 락은 무효
           peer.camo = !!msg.camo && isPeerCamoAllowed(room, peer);
           if (peer.lockTargetId) {

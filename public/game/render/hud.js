@@ -2945,7 +2945,7 @@ function drawTopTacticalHeader(ctx, W, P) {
     ? `⚡ RADAR REBOOT ${P.radarEmpT.toFixed(1)}s`
     : _isA2gOnlyHud
       ? (R.sensor === 'OFF' ? 'EMCON OFF' : (P.gmtiLock && P.gmtiLock.alive ? 'A2G GMTI LOCK' : 'A2G GMTI/SAR'))
-      : P.ac.noRadar ? 'VISUAL' : R.sensor === 'IRST' ? 'IRST' : R.sensor === 'OFF' ? 'EMCON OFF' : `RADAR ${_sttModeLbl}`;
+      : P.ac.noRadar ? 'VISUAL' : R.sensor === 'IRST' ? 'IRST' + (typeof lrfRangeM === 'function' && lrfRangeM(P.ac) ? (P.lrfOn ? ' · LRF ON' : ' · LRF OFF') : '') : R.sensor === 'OFF' ? 'EMCON OFF' : `RADAR ${_sttModeLbl}`;
   const senCol = (P.radarEmpT || 0) > 0 ? '#ffdf5c' : R.sensor === 'IRST' ? '#fa5' : R.sensor === 'OFF' ? '#aaa' : '#7dff8a';
   txtFit(ctx, senStr, bx + badgeW - 12, by + 17, badgeW * 0.42, senCol, 'right', 11.5, 8.5);
   txtFit(ctx, `SCORE / KILLS: ${W.kills}`, bx + 12, by + 33, badgeW - 24, '#cfe8d8', 'left', 11, 8.5);
@@ -4438,6 +4438,7 @@ function drawHud(ctx, W, view) {
   drawRadarCone(ctx, P);
   if (typeof drawPassiveGeoHud === 'function') drawPassiveGeoHud(ctx, W);
   if (typeof drawVisualSig === 'function') drawVisualSig(ctx, W);
+  if (typeof drawLaserWarningHud === 'function') drawLaserWarningHud(ctx, W);
   drawSeeker(ctx, W);
   drawAgmReticle(ctx, W);
   drawHpmAttachHud(ctx, W, P);
@@ -4501,9 +4502,12 @@ function drawHud(ctx, W, view) {
       ctx.fillStyle = m.lost ? 'rgba(150,150,150,0.8)' : m.reacq ? '#fa0' : '#fff';
       ctx.fillRect(s[0] - sz - 10 - mi * 8, s[1] - 6, 5, 12); mi++;
     }
-    const noRng = R.sensor === 'IRST' || tr.noRange;
+    const lrfD = typeof lrfRanging === 'function' && lrfRanging(P, tr.e);
+    const noRng = (R.sensor === 'IRST' || tr.noRange) && !lrfD;
     const approxKm = `~${Math.max(1, Math.round(d / 1000))}km`;
-    const distLabel = noRng
+    const distLabel = lrfD
+      ? `LRF ${(d / 1000).toFixed(1)}km${lwrEquipped(tr.e) ? ' · LWR' : ''}`
+      : noRng
       ? (P.ac.eotsRange ? `EOTS ${approxKm}${stale ? ' ?' : ''}` : `IRST --- km${stale ? ' ?' : ''}`)
       : `${(d / 1000).toFixed(1)}km${stale ? ' ?' : ''}`;
     const showDistTag = (sel || stt || tIdx > 0) || (tr.tws && (!hudCompact || d < 8000));
@@ -5247,7 +5251,8 @@ function drawRadar(ctx, W) {
       const hf = V.norm([P.f[0], 0, P.f[2]]), hr = [hf[2], 0, -hf[0]];
       const az = Math.atan2(V.dot(rel, hr), V.dot(rel, hf)) * R2D; if (Math.abs(az) > SAZ || (!isIrst && d > RNG)) continue;
       const x = x0 + w / 2 + (az / SAZ) * (w / 2 - 10);
-      const y = isIrst ? (y0 + h * 0.54) : (y0 + h - 6 - (d / RNG) * (h - 26));
+      const lrfD = isIrst && typeof lrfRanging === 'function' && lrfRanging(P, tr.e);
+      const y = isIrst && !lrfD ? (y0 + h * 0.54) : (y0 + h - 6 - Math.min(1, d / RNG) * (h - 26));
       const stale = tr.age > 2.5, sel = R.tgt === tr.e.id, tIdx = twsRankScope.get(tr.e.id) || 0;
       ctx.fillStyle = tIdx > 0 ? '#55ffff' : sel ? '#ffea55' : stale ? 'rgba(255,170,80,0.45)' : (isIrst ? '#fa5' : HG);
       if (stale) txt(ctx, '?', x, y + 4, ctx.fillStyle, 'center', 13);
