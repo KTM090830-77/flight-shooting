@@ -77,7 +77,7 @@ const AIRCRAFT_TOP_MACH = {
   f18: 1.8, f18c: 1.8, ea18g: 1.8, f14d: 2.34,
   su27: 2.35, su33: 2.17, su35: 2.25, su30sm2: 2.0, su34: 1.8, su24: 1.35, su24mp: 1.35, su47: 2.0,
   mig29smt: 2.25, mig29kr: 2.25, mig31: 2.83, mig31k: 2.83,
-  j8fr: 2.2, j10c: 2.2, j16: 2.0, j16d: 2.0, j15: 2.17, j15t: 2.17, j15dt: 2.17, jh7a: 1.75, jh7a2: 1.75,
+  j8fr: 2.2, j10a: 2.2, j10c: 2.2, j16: 2.0, j16d: 2.0, j15: 2.17, j15t: 2.17, j15dt: 2.17, jh7a: 1.75, jh7a2: 1.75,
   rafale: 1.8, rafale_f5: 1.8, rafale_m: 1.8, ef2000: 2.0, gripen_c: 2.0, gripen_e: 2.0, m2000: 2.2, ja37: 2.0,
   kf21: 1.81, kf21_b2: 1.81, kf21_b3: 1.81, fa50: 1.5, f2a: 2.0, x2_jp: 2.0, yak141: 1.7,
   tornado_ids: 2.2, tornado_ecr: 2.2, tornado_gr4: 2.2, tornado_gr4a: 2.2,
@@ -188,6 +188,7 @@ const AIRCRAFT_CLASS = {
   kf16u:     { cat: 'MULTIROLE', sub: 'AESA 다목적' },
   kf21_b2:   { cat: 'MULTIROLE', sub: '완전 다목적' },
   kf21_b3:   { cat: 'MULTIROLE', sub: '스텔스 다목적' },
+  j10a:      { cat: 'MULTIROLE', sub: '카나드 다목적' },
   j10c:      { cat: 'MULTIROLE', sub: '카나드 AESA 다목적' },
   j15:       { cat: 'MULTIROLE', sub: '4G 함재 다목적' },
   j15t:      { cat: 'MULTIROLE', sub: 'EMALS AESA 함재' },
@@ -281,7 +282,7 @@ const FLAP_SPEC = {
     'su27', 'su33', 'rafale', 'rafale_f5', 'f35c', 'f35b', 'f35c_nuke', 'f35a_eur',
     'su35', 'f22', 'su57', 'ef2000', 'j20', 'mig29smt',
     'kf21', 'kf21_b2', 'kf21_b3', 'fa50', 'kf16u', 'f15k', 'f15k_upg',
-    'm2000', 'su47', 'su75', 'j10c', 'j16',
+    'm2000', 'su47', 'su75', 'j10a', 'j10c', 'j16',
     'f47', 'faxx', 'j50', 'j36', 'pakdp', 'gcap', 'fcas', 'kfxx',
     'f15j', 'f2a', 'x2_jp', 'f15jsi', 'f35a_jp', 'f35b_jp', 'f3_jp',
     'j16d', 'ja37', 'gripen_c', 'gripen_e',
@@ -371,6 +372,7 @@ const ENERGY_FIGHT_PROFILE = {
   kf16u:    { style: 'RATE',       turnDragMul: 0.83, diveAccMul: 1.05, zoomClimbGravityMul: 0.94, highAlphaLiftBonus: 1.05, highAltRetention: 0.24, highAltCap: 1.19 },
   f15k:     { style: 'VERTICAL',   turnDragMul: 0.93, diveAccMul: 1.15, zoomClimbGravityMul: 0.86, highAlphaLiftBonus: 1.02, highAltRetention: 0.32, highAltCap: 1.24 },
   f15k_upg: { style: 'VERTICAL',   turnDragMul: 0.92, diveAccMul: 1.15, zoomClimbGravityMul: 0.86, highAlphaLiftBonus: 1.03, highAltRetention: 0.33, highAltCap: 1.24 },
+  j10a:     { style: 'RATE_ALPHA', turnDragMul: 0.85, diveAccMul: 1.06, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.12, highAltRetention: 0.25, highAltCap: 1.20 },
   j10c:     { style: 'RATE_ALPHA', turnDragMul: 0.85, diveAccMul: 1.06, zoomClimbGravityMul: 0.92, highAlphaLiftBonus: 1.12, highAltRetention: 0.25, highAltCap: 1.20 },
   j16:      { style: 'STRIKE_RATE',turnDragMul: 0.90, diveAccMul: 1.10, zoomClimbGravityMul: 0.89, highAlphaLiftBonus: 1.11, highAltRetention: 0.26, highAltCap: 1.21 },
   f4e:      { style: 'VERTICAL',   turnDragMul: 0.98, diveAccMul: 1.14, zoomClimbGravityMul: 0.88, highAlphaLiftBonus: 0.98, highAltRetention: 0.24, highAltCap: 1.18 },
@@ -576,6 +578,7 @@ const AC_GUN_MOUNT_OVERRIDE = {
   ef2000:         { xOff:  0.96, yOff: -0.18 }, // EF-2000: 우측 주익 뿌리 하단 BK-27
   tornado_gr4:    { xOff:  0.56, yOff: -0.34 }, // Tornado GR.4: 좌측 제거 후 우측 단발 BK-27만 유지
   j7e:            { xOff:  0.38, yOff: -0.34 }, // J-7E: 우측 기수 하부 Type 30-1
+  j10a:           { xOff: -0.38, yOff: -0.40 }, // J-10A: 좌측 흡입구 하단 Type 23-3
   j10c:           { xOff: -0.38, yOff: -0.40 }, // J-10C/JH-7A/J-35: 좌측 흡입구 하단 쌍열 Type 23-3
   jh7a:           { xOff: -0.38, yOff: -0.40 },
   jh7a2:          { xOff: -0.38, yOff: -0.40 },
@@ -678,6 +681,7 @@ const AC_GUN_MUZZLES = {
   mig21:   { convergenceM: 750, barrels: [[-0.10, -0.54, 3.6], [ 0.10, -0.54, 3.6]] },
   yak38m:  { convergenceM: 750, barrels: [[-0.10, -0.54, 3.2], [ 0.10, -0.54, 3.2]] },
   su25sm3: { convergenceM: 750, barrels: [[-0.42, -0.44, 5.2], [-0.22, -0.44, 5.2]] },
+  j10a:    { convergenceM: 750, barrels: [[-0.47, -0.40, 4.4], [-0.29, -0.40, 4.4]] },
   j10c:    { convergenceM: 750, barrels: [[-0.47, -0.40, 4.4], [-0.29, -0.40, 4.4]] },
   jh7a:    { convergenceM: 750, barrels: [[-0.47, -0.40, 5.0], [-0.29, -0.40, 5.0]] },
   jh7a2:   { convergenceM: 750, barrels: [[-0.47, -0.40, 5.0], [-0.29, -0.40, 5.0]] },
@@ -1435,7 +1439,7 @@ const SUBSYS_SPEC = {
   singleEngineAc: [
     'f16', 'f16v', 'kf16u', 'f16xl',
     'f35a', 'f35c', 'f35b', 'f35c_nuke', 'f35a_eur', 'f35b_eur',
-    'fa50', 'j10c', 'mig21', 'j7e', 'su75', 'mirage3', 'm2000',
+    'fa50', 'j10a', 'j10c', 'mig21', 'j7e', 'su75', 'mirage3', 'm2000',
     'harrier_gr3', 'harrier_na', 'harrier2p',
     'a7d', 'f8e', 'a4m', 'su17m4', 'yak38m', 'super_etendard',
     'f2a', 'f35a_jp', 'f35b_jp', 'j35j', 'ja37', 'gripen_c', 'gripen_e',
@@ -1481,6 +1485,7 @@ const NO_HMD_AIRCRAFT = new Set([
   // 1~2세대 클래식 전원
   'f86f', 'f84f', 'f9f', 'fj4b', 'mig17f', 'mig19s', 'f86f_rok',
   'hunter_f6', 'mystere4', 'sea_hawk', 'j29f', 'j5', 'j6', 'f86f_jp',
+  'j10a', // 초기형 J-10A: HMD 없음 (J-10C는 탑재)
   // 3세대 전원
   'f4e', 'f8e', 'a4m', 'a7d', 'mig21', 'su17m4', 'yak38m', 'kf5e',
   'mirage3', 'jaguar', 'harrier_gr3', 'j35j', 'j7e', 'q5e', 'f4ej_kai', 'f1_jp',

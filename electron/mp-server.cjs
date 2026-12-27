@@ -159,13 +159,13 @@ const AIRCRAFT_GEN_MAP = {
   f16: 4.0, f15: 4.0, f15j: 4.0, f14d: 4.0, f18c: 4.0, a6e: 4.0, a10: 4.0, ac130: 4.0, b1b: 4.0, f117a: 4.0, f16xl: 4.0,
   su24: 4.0, su24mp: 4.0, su27: 4.0, su33: 4.0, tu22: 4.0, h6k: 4.0, mig29smt: 4.0, mig31: 4.0,
   su25sm3: 4.0, m2000: 4.0, tornado_ids: 4.0, harrier_na: 4.0, super_etendard: 4.0, ja37: 4.0,
-  fa50: 4.0, j10c: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0, ya9a: 4.0, xfv12a: 4.0,
+  fa50: 4.0, j10a: 4.0, jh7a: 4.0, j15: 4.0, yak141: 4.0, bm335: 4.0, ya9a: 4.0, xfv12a: 4.0,
   // 4.5G (4.5 PT)
   f16v: 4.5, f15e: 4.5, f15ex: 4.5, f15smtd: 4.5, f15jsi: 4.5, f18: 4.5, f2a: 4.5, ea18g: 4.5, x2_jp: 4.5,
   su34: 4.5, su35: 4.5, su30sm2: 4.5, su47: 4.5, mig29kr: 4.5, mig31k: 4.5, tu160m2: 4.5,
   rafale: 4.5, rafale_m: 4.5, rafale_f5: 4.5, ef2000: 4.5, gripen_c: 4.5, gripen_e: 4.5,
   tornado_gr4: 4.5, tornado_ecr: 4.5, harrier2p: 4.5,
-  kf16u: 4.5, kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j16: 4.5, j16d: 4.5, j15dt: 4.5, jh7a2: 4.5, j15t: 4.5,
+  kf16u: 4.5, kf21: 4.5, kf21_b2: 4.5, f15k: 4.5, f15k_upg: 4.5, j16: 4.5, j16d: 4.5, j15dt: 4.5, jh7a2: 4.5, j15t: 4.5, j10c: 4.5,
   // 5.0G (5 PT)
   f22: 5.0, f35a: 5.0, f35b: 5.0, f35c: 5.0, f35a_eur: 5.0, f35b_eur: 5.0, f35a_jp: 5.0, f35b_jp: 5.0, f35a_rok: 5.0, f35c_nuke: 5.0,
   b2a: 5.0, su57: 5.0, su75: 5.0, j20: 5.0, j35: 5.0, j35_cn: 5.0, h20: 5.0, kf21_b3: 5.0, yf23a: 5.0, xfa33b: 5.0, xfa33a: 5.0,
@@ -612,12 +612,13 @@ const CONQUEST_BOT_POOLS = {
     '4.0': [
       { code: '27', acKey: 'su27', name: 'Su-27', cost: 4.0 },
       { code: '29', acKey: 'mig29smt', name: 'MiG-29SMT', cost: 4.0 },
-      { code: 'j10', acKey: 'j10c', name: 'J-10C', cost: 4.0 },
+      { code: 'j10a', acKey: 'j10a', name: 'J-10A', cost: 4.0 },
       { code: '33', acKey: 'su33', name: 'Su-33', cost: 4.0 },
     ],
     '4.5': [
       { code: '34', acKey: 'su34', name: 'Su-34', cost: 4.5 },
       { code: 'j16', acKey: 'j16', name: 'J-16', cost: 4.5 },
+      { code: 'j10', acKey: 'j10c', name: 'J-10C', cost: 4.5 },
       { code: '47', acKey: 'su47', name: 'Su-47', cost: 4.5 },
       { code: 'rf', acKey: 'rafale', name: 'Rafale F4', cost: 4.5 },
     ],

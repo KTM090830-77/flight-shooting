@@ -136,11 +136,11 @@ const TECH_TREE_SWIMLANES = {
     { id: 'eur_classic', label: '클래식 1·2G', icon: '★', service: 'AIR',  rowStart: 6, rowEnd: 6, color: '#d6c28b' },
   ],
   chn: [
-    { id: 'chn_af_ftr',  label: '공군 전투',     icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f2b84b' },
-    { id: 'chn_nav',     label: '해군 함재',     icon: '⚓', service: 'NAVY', rowStart: 1, rowEnd: 2, color: '#38e8ff' },
-    { id: 'chn_af_atk',  label: '공군 공격·폭격', icon: '✈', service: 'AIR',  rowStart: 3, rowEnd: 4, color: '#fb923c' },
-    { id: 'chn_classic', label: '클래식 1·2G',   icon: '★', service: 'AIR',  rowStart: 5, rowEnd: 5, color: '#d6c28b' },
-    { id: 'chn_heli',    label: '회전익 (헬기)', icon: '🚁', service: 'HELI', rowStart: 7, rowEnd: 7, color: '#4ade80' },
+    { id: 'chn_af_ftr',  label: '공군 전투',     icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 1, color: '#f2b84b' },
+    { id: 'chn_nav',     label: '해군 함재',     icon: '⚓', service: 'NAVY', rowStart: 2, rowEnd: 3, color: '#38e8ff' },
+    { id: 'chn_af_atk',  label: '공군 공격·폭격', icon: '✈', service: 'AIR',  rowStart: 4, rowEnd: 5, color: '#fb923c' },
+    { id: 'chn_classic', label: '클래식 1·2G',   icon: '★', service: 'AIR',  rowStart: 6, rowEnd: 6, color: '#d6c28b' },
+    { id: 'chn_heli',    label: '회전익 (헬기)', icon: '🚁', service: 'HELI', rowStart: 8, rowEnd: 8, color: '#4ade80' },
   ],
   jpn: [
     { id: 'jpn_af_ftr',  label: '방공 제공', icon: '✈', service: 'AIR',  rowStart: 0, rowEnd: 0, color: '#f472b6' },
@@ -259,23 +259,24 @@ const TECH_TREE_AIRCRAFT = {
   // 🇨🇳 China (15기: 공군전투 6[+J-16D] + 해군함재 3 + 공군공격·폭격 6[+H-6K/H-20] · 무료 시작 2기)
   // [✈ 공군 전투] Row 0
   j7e:       { key: 'j7e',       nation: 'chn', gen: '3',   genIdx: 0, col: 0, row: 0, cost: 0,   prereq: [],                     starter: true, role: '3세대 이중델타' },
-  j10c:      { key: 'j10c',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 0, cost: 20,  prereq: ['j7e'],                role: '카나드 다목적' },
-  j16:       { key: 'j16',       nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 0, cost: 35,  prereq: ['j10c'],               role: '대형 쌍발 전폭' },
-  j16d:      { key: 'j16d',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 0, cost: 44,  prereq: ['j16'],                baseAc: 'j16', role: '4.5세대 광역 전자전기' },
+  j10a:      { key: 'j10a',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 0, cost: 16,  prereq: ['j7e'],                role: '4세대 카나드 다목적' },
+  j10c:      { key: 'j10c',      nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 0, cost: 30,  prereq: ['j10a'],               role: '4.5세대 AESA 다목적' },
+  j16:       { key: 'j16',       nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 1, cost: 35,  prereq: ['j10a'],               role: '대형 쌍발 전폭' },
+  j16d:      { key: 'j16d',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 44,  prereq: ['j16'],                baseAc: 'j16', role: '4.5세대 광역 전자전기' },
   j20:       { key: 'j20',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 0, cost: 75,  prereq: ['j16', 'j15t', 'j16d'], prereqMode: 'ANY', role: '5세대 장거리 스텔스' },
   j50:       { key: 'j50',       nation: 'chn', gen: '6',   genIdx: 4, col: 5, row: 0, cost: 100, prereq: ['j20', 'j35'],         prereqMode: 'ANY', role: '6세대 무미익 람다익' },
   // [⚓ 해군 함재] Row 1~2 (3세대 함재기 부재 — 4세대 공군기 J-10C에서 분기 · J-15DT는 Row 2로 분리)
-  j15:       { key: 'j15',       nation: 'chn', gen: '4',   genIdx: 1, col: 2, row: 1, cost: 24,  prereq: ['j10c'],               role: '4세대 함재 전투' },
-  j15t:      { key: 'j15t',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 40,  prereq: ['j15'],                role: '4.5세대 EMALS AESA' },
-  j15dt:     { key: 'j15dt',     nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 2, cost: 46,  prereq: ['j15t'],               baseAc: 'j15t', role: '4.5세대 CATOBAR 함재 전자전' },
-  j35:       { key: 'j35',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 1, cost: 66,  prereq: ['j15t', 'j15dt'],      prereqMode: 'ANY', role: '5세대 EMALS 스텔스' },
+  j15:       { key: 'j15',       nation: 'chn', gen: '4',   genIdx: 1, col: 2, row: 2, cost: 24,  prereq: ['j10a'],               role: '4세대 함재 전투' },
+  j15t:      { key: 'j15t',      nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 2, cost: 40,  prereq: ['j15'],                role: '4.5세대 EMALS AESA' },
+  j15dt:     { key: 'j15dt',     nation: 'chn', gen: '4.5', genIdx: 2, col: 3, row: 3, cost: 46,  prereq: ['j15t'],               baseAc: 'j15t', role: '4.5세대 CATOBAR 함재 전자전' },
+  j35:       { key: 'j35',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 2, cost: 66,  prereq: ['j15t', 'j15dt'],      prereqMode: 'ANY', role: '5세대 EMALS 스텔스' },
   // [✈ 공군 공격·폭격] Row 3~4
-  q5e:       { key: 'q5e',       nation: 'chn', gen: '3',   genIdx: 0, col: 0, row: 3, cost: 0,   prereq: [],                     starter: true, role: '3세대 공군 공격' },
-  jh7a:      { key: 'jh7a',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 3, cost: 20,  prereq: ['q5e'],                role: '4세대 쌍발 전폭' },
-  jh7a2:     { key: 'jh7a2',     nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 3, cost: 36,  prereq: ['jh7a'],               role: '4.5세대 정밀전폭' },
-  j36:       { key: 'j36',       nation: 'chn', gen: '6',   genIdx: 4, col: 5, row: 3, cost: 112, prereq: ['jh7a2', 'j20', 'h20'], prereqMode: 'ANY', role: '6세대 3발 대형타격' },
-  h6k:       { key: 'h6k',       nation: 'chn', gen: '4',   genIdx: 1, col: 2, row: 4, cost: 38,  prereq: ['jh7a'],               role: '4세대 장거리 미사일폭격' },
-  h20:       { key: 'h20',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 4, cost: 82,  prereq: ['h6k', 'jh7a2'],       prereqMode: 'ANY', role: '5세대 전익 스텔스폭격' },
+  q5e:       { key: 'q5e',       nation: 'chn', gen: '3',   genIdx: 0, col: 0, row: 4, cost: 0,   prereq: [],                     starter: true, role: '3세대 공군 공격' },
+  jh7a:      { key: 'jh7a',      nation: 'chn', gen: '4',   genIdx: 1, col: 1, row: 4, cost: 20,  prereq: ['q5e'],                role: '4세대 쌍발 전폭' },
+  jh7a2:     { key: 'jh7a2',     nation: 'chn', gen: '4.5', genIdx: 2, col: 2, row: 4, cost: 36,  prereq: ['jh7a'],               role: '4.5세대 정밀전폭' },
+  j36:       { key: 'j36',       nation: 'chn', gen: '6',   genIdx: 4, col: 5, row: 4, cost: 112, prereq: ['jh7a2', 'j20', 'h20'], prereqMode: 'ANY', role: '6세대 3발 대형타격' },
+  h6k:       { key: 'h6k',       nation: 'chn', gen: '4',   genIdx: 1, col: 2, row: 5, cost: 38,  prereq: ['jh7a'],               role: '4세대 장거리 미사일폭격' },
+  h20:       { key: 'h20',       nation: 'chn', gen: '5',   genIdx: 3, col: 4, row: 5, cost: 82,  prereq: ['h6k', 'jh7a2'],       prereqMode: 'ANY', role: '5세대 전익 스텔스폭격' },
 
   // 🇯🇵 Japan (9기: 방공제공 5 + 지원대함 2 + 함재·실증 2 · 무료 시작 2기)
   // [✈ 방공 제공] Row 0
@@ -316,8 +317,8 @@ const TECH_TREE_AIRCRAFT = {
   sea_hawk:  { key: 'sea_hawk',  nation: 'eur', gen: '1', genIdx: -1, col: 2, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 해군 함재 (무료)' },
   j29f:      { key: 'j29f',      nation: 'eur', gen: '1', genIdx: -1, col: 3, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 스웨덴 사브 (무료)' },
   // 🇨🇳 CHN Classic (공군전투 / 공군공격 — 1~2G 함재기 없음)
-  j5:        { key: 'j5',        nation: 'chn', gen: '1', genIdx: -1, col: 0, row: 5, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
-  j6:        { key: 'j6',        nation: 'chn', gen: '2', genIdx: -1, col: 1, row: 5, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '2G 공군 공격·전투 (무료)' },
+  j5:        { key: 'j5',        nation: 'chn', gen: '1', genIdx: -1, col: 0, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 공군 전투 (무료)' },
+  j6:        { key: 'j6',        nation: 'chn', gen: '2', genIdx: -1, col: 1, row: 6, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '2G 공군 공격·전투 (무료)' },
   // 🇯🇵 JPN Classic (방공제공 — 1~2G 대함지원·함재기 없음)
   f86f_jp:   { key: 'f86f_jp',   nation: 'jpn', gen: '1', genIdx: -1, col: 0, row: 3, cost: 0, prereq: [], starter: true, isClassicJet: true, role: '1G 방공 제공 (무료)' },
 
@@ -325,15 +326,15 @@ const TECH_TREE_AIRCRAFT = {
   sr71a:        { key: 'sr71a',        nation: 'usa', gen: '4', genIdx: 1, col: 1, row: 9, cost: 28, prereq: ['f4e'],     isRecon: true, role: '전략 초고속 정찰 (M3.2)' },
   mig25rb:      { key: 'mig25rb',      nation: 'rus', gen: '4', genIdx: 1, col: 1, row: 6, cost: 26, prereq: ['mig21'],   isRecon: true, role: '요격 겸용 초고속 정찰 (M3.0+)' },
   tornado_gr4a: { key: 'tornado_gr4a', nation: 'eur', gen: '4', genIdx: 1, col: 1, row: 7, cost: 24, prereq: ['tornado_ids'], isRecon: true, role: '초저공 TFR 전술정찰' },
-  j8fr:         { key: 'j8fr',         nation: 'chn', gen: '4', genIdx: 1, col: 1, row: 6, cost: 22, prereq: ['j7e'],     isRecon: true, role: '전투 겸용 전술정찰' },
+  j8fr:         { key: 'j8fr',         nation: 'chn', gen: '4', genIdx: 1, col: 1, row: 7, cost: 22, prereq: ['j7e'],     isRecon: true, role: '전투 겸용 전술정찰' },
 
   // ★ 진영별 공격헬기 · 수송헬기 6종 (회전익 전용 물리 · 공방전 합동 전술 특화)
   uh60m:        { key: 'uh60m',        nation: 'usa', gen: '4',   genIdx: 1, col: 0, row: 10, cost: 0,  prereq: [],           starter: true, isHeli: true, role: '전술 수송·공병 헬기' },
   ah64e:        { key: 'ah64e',        nation: 'usa', gen: '4.5', genIdx: 2, col: 1, row: 10, cost: 26, prereq: ['uh60m'],    isHeli: true, role: '롱보우 공격헬기' },
   mi8amtsh:     { key: 'mi8amtsh',     nation: 'rus', gen: '4',   genIdx: 1, col: 0, row: 7,  cost: 0,  prereq: [],           starter: true, isHeli: true, role: '전술 수송·공병 헬기' },
   ka52:         { key: 'ka52',         nation: 'rus', gen: '4.5', genIdx: 2, col: 1, row: 7,  cost: 26, prereq: ['mi8amtsh'], isHeli: true, role: '동축반전 공격헬기' },
-  z20:          { key: 'z20',          nation: 'chn', gen: '4',   genIdx: 1, col: 0, row: 7,  cost: 0,  prereq: [],           starter: true, isHeli: true, role: '전술 수송·공병 헬기' },
-  z10me:        { key: 'z10me',        nation: 'chn', gen: '4.5', genIdx: 2, col: 1, row: 7,  cost: 26, prereq: ['z20'],      isHeli: true, role: 'MMW 레이더 공격헬기' },
+  z20:          { key: 'z20',          nation: 'chn', gen: '4',   genIdx: 1, col: 0, row: 8,  cost: 0,  prereq: [],           starter: true, isHeli: true, role: '전술 수송·공병 헬기' },
+  z10me:        { key: 'z10me',        nation: 'chn', gen: '4.5', genIdx: 2, col: 1, row: 8,  cost: 26, prereq: ['z20'],      isHeli: true, role: 'MMW 레이더 공격헬기' },
 };
 
 // 특수목적기(전자전기·핵타격기·극초음속 타격기 등)는 원형기(baseAc)의 세대를 자동 상속
@@ -726,6 +727,8 @@ function loadTechTree() {
           for (const k in s.unlockedAc) {
             if (s.unlockedAc[k] && TECH_TREE_AIRCRAFT[k]) TECH_TREE_STATE.unlockedAc[k] = true;
           }
+          // J-10A 신설 이전 저장: J-10C를 이미 해금한 계정은 선행 기체 J-10A도 해금 처리
+          if (TECH_TREE_STATE.unlockedAc.j10c) TECH_TREE_STATE.unlockedAc.j10a = true;
         }
         if (s.unlockedWpn) {
           for (const id in s.unlockedWpn) {
@@ -1559,7 +1562,7 @@ selAcOrder = function(mission) {
     // EUR 트리 (공군전투·공군공격·해군함재·스웨덴 사브)
     'm2000', 'ef2000', 'rafale', 'rafale_f5', 'tornado_ids', 'tornado_gr4', 'tornado_ecr', 'harrier_na', 'harrier2p', 'super_etendard', 'rafale_m', 'f35a_eur', 'f35b_eur', 'ja37', 'gripen_c', 'gripen_e', 'gcap', 'fcas',
     // CHN 트리 (공군전투·해군함재·공군공격·폭격)
-    'j10c', 'j16', 'j16d', 'j15', 'j15t', 'j15dt', 'j35', 'jh7a', 'jh7a2', 'h6k', 'h20', 'j20', 'j50', 'j36',
+    'j10a', 'j10c', 'j16', 'j16d', 'j15', 'j15t', 'j15dt', 'j35', 'jh7a', 'jh7a2', 'h6k', 'h20', 'j20', 'j50', 'j36',
     // JPN 트리 (방공제공·지원대함·함재실증)
     'f15j', 'f2a', 'x2_jp', 'f15jsi', 'f35a_jp', 'f35b_jp', 'f3_jp',
     // BOSS & 6개국 합산 슈퍼플레인 (6~7세대) + 테크트리 외 자동해금 특수기(BM-335) + 배틀패스 Wave 1 (S1/S2)
@@ -2048,7 +2051,7 @@ const AIRCRAFT_DATALINK = {
   su27: 'TKS2', su33: 'TKS2', su34: 'TKS2', su35: 'TKS2', su47: 'TKS2', su57: 'TKS2', su75: 'TKS2', pakdp: 'TKS2', pakda: 'TKS2',
 
   // JIDS (중국 PLA 전술 데이터링크)
-  j10c: 'JIDS', j16: 'JIDS', j16d: 'JIDS', j15: 'JIDS', j15t: 'JIDS', jh7a: 'JIDS', jh7a2: 'JIDS', h6k: 'JIDS', h20: 'JIDS', j20: 'JIDS', j50: 'JIDS', j36: 'JIDS',
+  j10a: 'JIDS', j10c: 'JIDS', j16: 'JIDS', j16d: 'JIDS', j15: 'JIDS', j15t: 'JIDS', jh7a: 'JIDS', jh7a2: 'JIDS', h6k: 'JIDS', h20: 'JIDS', j20: 'JIDS', j50: 'JIDS', j36: 'JIDS',
 
   // OMNI (가상 슈퍼플레인 범용 전술 데이터링크)
   x40: 'OMNI', cfa44: 'OMNI', pwmk1: 'OMNI', adfx02: 'OMNI', xfa27: 'OMNI', adf01: 'OMNI', xfa27rail: 'OMNI', adf01helios: 'OMNI', x02s: 'OMNI', adf11f: 'OMNI',
@@ -3196,6 +3199,7 @@ if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
     rafale:    { gunRate: 42,  gunDmg: 15 },  // GIAT 30M791 30mm (2500 RPM, 630 DPS)
     rafale_f5: { gunRate: 42,  gunDmg: 15.5 },
     j7e:       { gunRate: 15,  gunDmg: 38 },  // Type 30-1 30mm 단문 (900 RPM 고증, 570 DPS)
+    j10a:      { gunRate: 55,  gunDmg: 12 },  // Type 23-3 23mm (3300 RPM 고증, 660 DPS)
     j10c:      { gunRate: 55,  gunDmg: 12 },  // Type 23-3 23mm (3300 RPM 고증, 660 DPS)
     j20:       { gunRate: 28,  gunDmg: 23, gunDmgMul: 1 },
     // 6th-gen fighters & strike aircraft
@@ -3266,6 +3270,7 @@ if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
     ef2000:    { gen: 'AESA', radar: 'CAPTOR-E AESA',     detRangeM: 142000, lockRangeM: 112000, fovDeg: 78, lookDownMul: 1.00, stealthDetMul: 1.20, lpi: false, noTws: false, notchGateMs: 14, notchBlockT: 1.4 },
     rafale:    { gen: 'AESA', radar: 'RBE2-AA AESA',      detRangeM: 128000, lockRangeM: 100000, fovDeg: 68, lookDownMul: 1.00, stealthDetMul: 1.16, lpi: true,  noTws: false, notchGateMs: 15, notchBlockT: 1.4 },
     rafale_f5: { gen: 'AESA', radar: 'RBE2-XG AESA',      detRangeM: 144000, lockRangeM: 115000, fovDeg: 72, lookDownMul: 1.00, stealthDetMul: 1.24, lpi: true,  noTws: false, notchGateMs: 12, notchBlockT: 1.2 },
+    j10a:      { gen: 'MECH', radar: 'Type 1473 PD',      detRangeM: 95000,  lockRangeM: 70000,  fovDeg: 60, lookDownMul: 0.86, stealthDetMul: 1.0, lpi: false, noTws: false, notchGateMs: 34, notchBlockT: 2.3 },
     j10c:      { gen: 'AESA', radar: 'KLJ-7A AESA',       detRangeM: 116000, lockRangeM: 90000,  fovDeg: 64, lookDownMul: 0.98, stealthDetMul: 1.12, lpi: false, noTws: false, notchGateMs: 16, notchBlockT: 1.5 },
     j16:       { gen: 'AESA', radar: 'Type 1475M AESA',   detRangeM: 140000, lockRangeM: 110000, fovDeg: 68, lookDownMul: 1.00, stealthDetMul: 1.18, lpi: false, noTws: false, notchGateMs: 14, notchBlockT: 1.4 },
     kf21:      { gen: 'AESA', radar: 'Hanwha AESA B1',    detRangeM: 130000, lockRangeM: 102000, fovDeg: 66, lookDownMul: 1.00, stealthDetMul: 1.18, lpi: false, noTws: false, notchGateMs: 15, notchBlockT: 1.4 },
@@ -3581,6 +3586,7 @@ const AIRCRAFT_WING_TYPE = {
   rafale_m: 'CANARD_DELTA',
   rafale_f5: 'CANARD_DELTA',
   ef2000: 'CANARD_DELTA',
+  j10a: 'CANARD_DELTA',
   j10c: 'CANARD_DELTA',
   j20: 'CANARD_DELTA',
   cfa44: 'CANARD_DELTA',
@@ -4637,7 +4643,7 @@ const SIGNATURE_MANEUVER_SPECS = {
     color: '#38bdf8',
     theory: '델타익·카나드 델타익의 폭발적인 순간선회율(ITR)로 7G+ 급선회를 가해 순식간에 기수를 120° 전환한 뒤, 유도항력 손실을 막기 위해 1G 언로드로 재가속하는 델타익 정석 전술입니다.',
     controls: '340kt+ 진입 → [S] 6.8G+ 급선회 120° 전환 → 기수 수평 1G 언로드(+65kt 재가속)',
-    aircraft: ['mirage3', 'm2000', 'rafale', 'rafale_f5', 'fcas', 'ef2000', 'j10c', 'mig21', 'j7e', 'a4m', 'ja37', 'gripen_c', 'gripen_e'],
+    aircraft: ['mirage3', 'm2000', 'rafale', 'rafale_f5', 'fcas', 'ef2000', 'j10a', 'j10c', 'mig21', 'j7e', 'a4m', 'ja37', 'gripen_c', 'gripen_e'],
     setupAlt: 2500,
     setupSpdKt: 410,
     droneMode: 'CROSSING_SNAP',
@@ -6374,6 +6380,7 @@ const UNIFIED_M3_LOADOUTS = {
     { aim9: 0, aim120: 0, aim7: 0, taurus: 4, slamer: 4, sdb: 8 },
     { aim9: 0, aim120: 0, aim7: 0, bomb: "cbu105", bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2], taurus: 2 },
   ],
+  j10a: [{ aim9: 0, aim120: 0, aim7: 0, bomb: "mk84", bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }],
   j10c: [{ aim9: 0, aim120: 0, aim7: 0, ls6: 4, kh31p: 2 }, { aim9: 0, aim120: 0, aim7: 0, bomb: "mk84", bombs: 4, bombArms: [0.55, 0.55, 0.3, 0.3] }],
   j16: [{ aim9: 0, aim120: 0, aim7: 0, ls6: 8, kh31p: 2 }, { aim9: 0, aim120: 0, aim7: 0, bomb: "mk84", bombs: 6, bombArms: [0.6, 0.6, 0.4, 0.4, 0.2, 0.2], kh31p: 2 }],
   su75: [{ aim9: 0, aim120: 0, aim7: 0, kh69: 2, umpk500: 4 }, { aim9: 0, aim120: 0, aim7: 0, umpk500: 6, kh31p: 2 }],

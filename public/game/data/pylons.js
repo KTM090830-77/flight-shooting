@@ -1318,6 +1318,26 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    case 'j10a': {
+      // 초기형 J-10A: 외익 2 + 중익 2 + 내익 습식 2 + 동체 좌우 2 + 중앙 습식 1 (PL-5E · PL-11/PL-12 · 무유도 폭탄)
+      const outOpts = [_mkOpt('pl5e', 1)];
+      const midOpts = [_mkOpt('pl12', 1), _mkOpt('pl11', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl12', 1), _mkOpt('pl11', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2)];
+      const belly = [_mkOpt('mk83', 1), _mkOpt('mk84', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
+      S.push(
+        _mkStation('S1', '좌 외익 S1', 'external', -0.86, -0.86, 0.10, outOpts),
+        _mkStation('S2', '좌 중익 S2', 'external', -0.60, -0.60, 0.04, midOpts),
+        _mkStation('S3', '좌 내익 습식 S3', 'external', -0.36, -0.36, -0.01, inWet, { wet: true }),
+        _mkStation('BL', '동체 좌하부', 'external', -0.16, -0.18, -0.12, belly),
+        _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clWet, { wet: true }),
+        _mkStation('BR', '동체 우하부', 'external', 0.16, 0.18, -0.12, belly),
+        _mkStation('S7', '우 내익 습식 S7', 'external', 0.36, 0.36, -0.01, inWet, { wet: true }),
+        _mkStation('S8', '우 중익 S8', 'external', 0.60, 0.60, 0.04, midOpts),
+        _mkStation('S9', '우 외익 S9', 'external', 0.86, 0.86, 0.10, outOpts),
+      );
+      break;
+    }
     case 'j10c': {
       // 실기 J-10C 맹룡 9스테이션: 외익 2 + 중익 2 + 내익 습식 2 + 동체 좌우 2 + 중앙 습식 1
       const outOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
@@ -4701,7 +4721,7 @@ function getWaveDragProfile(acOrKey) {
   if (k === 'x40' || k === 'pwmk1' || k === 'adfx02' || k === 'cfa44') return { peak: 0.014, supFloor: 0.006, center: 1.04, width: 0.11 };
   if (k === 'f22' || k === 'su57' || k === 'j20' || k === 'ef2000' || k === 'kf21_b3' || (ac && ac.supercruise)) return { peak: 0.017, supFloor: 0.008, center: 1.03, width: 0.11 };
   if (k === 'mig31' || k === 'mig31k' || k === 'tu22' || k === 'tu160m2' || k === 'b1b' || k === 'sr71a' || k === 'yf12a' || k === 'xb70a' || k === 'mig25rb' || k === 'xfa33b') return { peak: 0.028, supFloor: 0.012, center: 1.03, width: 0.12 };
-  if (k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'j10c' || k === 'j16' || k === 'rafale' || k === 'rafale_f5' || k === 'kf21' || k === 'kf21_b2' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'mig29smt') {
+  if (k === 'f15' || k === 'f15ex' || k === 'f15k' || k === 'f15k_upg' || k === 'f16' || k === 'f16v' || k === 'kf16u' || k === 'kf5e' || k === 'j10a' || k === 'j10c' || k === 'j16' || k === 'rafale' || k === 'rafale_f5' || k === 'kf21' || k === 'kf21_b2' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'mig29smt') {
     return { peak: 0.044, supFloor: 0.018, center: 1.02, width: 0.12 };
   }
   if (k === 'f35c' || k === 'f35b' || k === 'f35c_nuke' || k === 'f18' || k === 'f18c' || k === 'ea18g' || k === 'fa50' || k === 'su24' || k === 'su34') {
@@ -4723,7 +4743,7 @@ function getHighAoaBleedMul(acOrKey) {
   // LERX/고받음각 기동 특화(순간 기수 지향 우수, 대신 깊은 고받음각에서 에너지 급감)
   if (k === 'f18' || k === 'f18c' || k === 'ea18g' || k === 'su27' || k === 'su33' || k === 'su35' || k === 'j16' || k === 'mig29smt' || k === 'f35c' || k === 'f35b' || k === 'f35c_nuke') return 1.18;
   // 순수 델타·카나드(강한 와류 양력 + 고받음각 급감속 특성)
-  if (k === 'rafale' || k === 'rafale_f5' || k === 'ef2000' || k === 'j10c' || k === 'j20') return 1.24;
+  if (k === 'rafale' || k === 'rafale_f5' || k === 'ef2000' || k === 'j10a' || k === 'j10c' || k === 'j20') return 1.24;
   return 1.05;
 }
 
@@ -4992,8 +5012,33 @@ AIRCRAFT.f15k_upg = {
   ],
 };
 
+AIRCRAFT.j10a = {
+  key: 'j10a', name: 'J-10A', desc: '중국 트리 4세대 카나드-델타 다목적기 / 펄스 도플러 · PL-11/12 · AL-31FN',
+  emptyLb: 21500, fuelLb: 9200,
+  wetN: 28000 * LBF, dryN: 17860 * LBF,
+  burnDry: (0.80 * 17860 / 3600) * 0.8, abMul: 3.0,
+  S: 33.1, cd0: 0.020, k: 0.112,
+  clA: 0.086 * R2D, aStall: 23 * D2R, clMax: 1.66, maxAoA: 30 * D2R, fcsAoA: 27 * D2R,
+  pr: 60 * D2R, rr: 170 * D2R, yr: 30 * D2R,
+  fcsG: 9.0, structG: 12.0, hp: 120, gearH: 1.75,
+  gun: 200, gunName: 'Type 23-3 23mm', gunRate: 45, gunDmg: 14, rwrDeg: 1.5,
+  maxStt: 1, twsPenalty: 0.42, twsSalvoMax: 2,
+  ammoNames: { aim120: 'PL-12', aim9: 'PL-5E II', aim7: 'PL-11' },
+  loadouts: [
+    { aim120: 4, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl5e' },
+  ],
+  loadouts2: [
+    { aim120: 2, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl5e', bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+  loadouts3: [
+    { aim120: 2, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl5e', bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] },
+  ],
+  loadouts4: [
+    { aim120: 4, aim120Type: 'pl12', aim7: 0, aim9: 2, aim9Type: 'pl5e' },
+  ],
+};
 AIRCRAFT.j10c = {
-  key: 'j10c', name: 'J-10C', desc: '중국 트리 기본 카나드-델타 다목적기 / AESA·PL-12·PL-10',
+  key: 'j10c', name: 'J-10C', desc: '4.5세대 AESA 카나드-델타 다목적기 / PL-10·PL-15',
   emptyLb: 21500, fuelLb: 9200,
   wetN: 31900 * LBF, dryN: 20000 * LBF,
   burnDry: (0.78 * 20000 / 3600) * 0.8, abMul: 3.0,
@@ -5058,6 +5103,7 @@ if (typeof SPEED_AGILITY_PROFILE !== 'undefined') {
   SPEED_AGILITY_PROFILE.kf16u    = { band: 'MID',  label: '중속 지속선회 특화', optKt: 435, bandHalfKt: 95,  peakMul: 1.26, lowFloor: 0.84, highFloor: 0.88, dragRelief: 0.18 };
   SPEED_AGILITY_PROFILE.f15k     = { band: 'HIGH', label: '고속 에너지전 특화', optKt: 490, bandHalfKt: 110, peakMul: 1.22, lowFloor: 0.77, highFloor: 0.94, dragRelief: 0.15 };
   SPEED_AGILITY_PROFILE.f15k_upg = { band: 'HIGH', label: '고속 에너지·스탠드오프 특화', optKt: 495, bandHalfKt: 112, peakMul: 1.23, lowFloor: 0.78, highFloor: 0.95, dragRelief: 0.16 };
+  SPEED_AGILITY_PROFILE.j10a     = { band: 'LOW',  label: '카나드-델타 순시 선회 특화', optKt: 390, bandHalfKt: 95,  peakMul: 1.24, lowFloor: 0.92, highFloor: 0.86, dragRelief: 0.16 };
   SPEED_AGILITY_PROFILE.j10c     = { band: 'LOW',  label: '카나드-델타 순시 선회 특화', optKt: 390, bandHalfKt: 95,  peakMul: 1.24, lowFloor: 0.92, highFloor: 0.86, dragRelief: 0.16 };
   SPEED_AGILITY_PROFILE.j16      = { band: 'LOW',  label: '쌍발 대형 플랭커 고받음각 특화', optKt: 375, bandHalfKt: 95,  peakMul: 1.23, lowFloor: 0.93, highFloor: 0.86, dragRelief: 0.15 };
 }
@@ -5068,6 +5114,7 @@ if (typeof BFM_PROFILE !== 'undefined') {
   BFM_PROFILE.kf16u    = { rateScore: 9.7, radiusScore: 6.4, energyScore: 8.3, cornerSpd: 225, style: 'TWO_CIRCLE' };
   BFM_PROFILE.f15k     = { rateScore: 7.5, radiusScore: 6.0, energyScore: 9.5, cornerSpd: 245, style: 'VERTICAL' };
   BFM_PROFILE.f15k_upg = { rateScore: 7.8, radiusScore: 6.2, energyScore: 9.6, cornerSpd: 245, style: 'VERTICAL' };
+  BFM_PROFILE.j10a     = { rateScore: 8.8, radiusScore: 8.7, energyScore: 7.9, cornerSpd: 210, style: 'ONE_CIRCLE' };
   BFM_PROFILE.j10c     = { rateScore: 9.1, radiusScore: 9.0, energyScore: 8.5, cornerSpd: 205, style: 'ONE_CIRCLE' };
   BFM_PROFILE.j16      = { rateScore: 8.2, radiusScore: 8.8, energyScore: 9.0, cornerSpd: 200, style: 'ONE_CIRCLE' };
 }
@@ -5078,6 +5125,7 @@ if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
   THROTTLE_AIRBRAKE_PROFILE.kf16u    = { thrUp: 0.66, thrDn: 0.66, sbIn: 1.15, sbOut: 2.00, desc: 'F100-PW-229 경량 단발(기민한 추력 변환 및 표준 에어브레이크)' };
   THROTTLE_AIRBRAKE_PROFILE.f15k     = { thrUp: 0.54, thrDn: 0.57, sbIn: 1.25, sbOut: 2.05, desc: 'F110-GE-129 고추력 쌍발(강력한 에너지 회복과 대형 도살 에어브레이크)' };
   THROTTLE_AIRBRAKE_PROFILE.f15k_upg = { thrUp: 0.58, thrDn: 0.62, sbIn: 1.30, sbOut: 2.15, desc: 'F110 개량 디지털 FADEC(EPAWSS 통합 대형 전폭기)' };
+  THROTTLE_AIRBRAKE_PROFILE.j10a     = { thrUp: 0.60, thrDn: 0.62, sbIn: 1.45, sbOut: 2.30, desc: 'AL-31FN 단발(카나드-델타 속도 제어)' };
   THROTTLE_AIRBRAKE_PROFILE.j10c     = { thrUp: 0.68, thrDn: 0.70, sbIn: 1.45, sbOut: 2.30, desc: 'WS-10B 단발 디지털 FADEC(카나드-델타 기민한 속도 제어)' };
   THROTTLE_AIRBRAKE_PROFILE.j16      = { thrUp: 0.56, thrDn: 0.60, sbIn: 1.35, sbOut: 2.20, desc: 'WS-10B 쌍발 대형 전폭기(안정적 추력 응답 및 상면 에어브레이크)' };
 }
@@ -5088,6 +5136,7 @@ if (typeof RADAR_PROFILE !== 'undefined') {
   RADAR_PROFILE.kf16u    = { gen: 'AESA', radar: 'AN/APG-83 SABR',  notchGateMs: 17, notchBlockT: 1.5 };
   RADAR_PROFILE.f15k     = { gen: 'MECH', radar: 'AN/APG-63(V)1',   notchGateMs: 30, notchBlockT: 2.1 };
   RADAR_PROFILE.f15k_upg = { gen: 'AESA', radar: 'AN/APG-82(V)1',   notchGateMs: 13, notchBlockT: 1.3 };
+  RADAR_PROFILE.j10a     = { gen: 'MECH', radar: 'Type 1473 PD',    notchGateMs: 34, notchBlockT: 2.3 };
   RADAR_PROFILE.j10c     = { gen: 'AESA', radar: 'KLJ-7A AESA',     notchGateMs: 16, notchBlockT: 1.5 };
   RADAR_PROFILE.j16      = { gen: 'AESA', radar: 'Type 1475M AESA', notchGateMs: 14, notchBlockT: 1.4 };
 }
@@ -5366,6 +5415,7 @@ getMission7Loadouts = function(ac, isSurfacePhase) {
     kf16u:    { sub: [{ aim9: 2, aim120: 2, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim120: 2, aim7: 0, ashm: 2, kggb: 4 }] },
     f15k:     { sub: [{ aim9: 2, aim120: 4, aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim120: 4, aim7: 0, ashm: 4, taurus: 2 }, { aim9: 2, aim120: 4, aim7: 0, slamer: 4, taurus: 2 }] },
     f15k_upg: { sub: [{ aim9: 2, aim120: 4, aim120Type: 'aim120d', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim120: 4, aim120Type: 'aim120d', aim7: 0, taurus: 4, ashm: 4 }, { aim9: 2, aim120: 4, aim120Type: 'aim120d', aim7: 0, taurus: 2, slamer: 4 }] },
+    j10a:     { sub: [{ aim9: 2, aim9Type: 'pl5e', aim120: 2, aim120Type: 'pl12', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'pl5e', aim120: 2, aim120Type: 'pl12', aim7: 0, bomb: 'mk84', bombs: 2, bombArms: [0.5, 0.5] }] },
     j10c:     { sub: [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl12', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl12', aim7: 0, ashm: 2, ls6: 4 }] },
     j16:      { sub: [{ aim9: 2, aim9Type: 'pl10', aim120: 2, aim120Type: 'pl15', aim7: 0, torpedo: 6, asroc: 4 }], surf: [{ aim9: 2, aim9Type: 'pl10', aim120: 4, aim120Type: 'pl15', aim7: 0, ashm: 4, ls6: 4 }] },
     f4e:      { sub: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 2, aim7Type: 'aim7', torpedo: 4, asroc: 2 }], surf: [{ aim9: 2, aim9Type: 'aim9m', aim120: 0, aim7: 2, aim7Type: 'aim7', bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.35, 0.35] }] },

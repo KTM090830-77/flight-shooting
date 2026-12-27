@@ -338,7 +338,7 @@ const AIRCRAFT_RCS_M2 = {
   harrier_gr3: 2.6, harrier_na: 2.6, harrier2p: 2.8, x2_jp: 0.6,
   // 중형 전투기 · 공격기 (3.5 ~ 8.5 m²)
   '18': 3.5, f18: 3.5, ea18g: 4.0, '29': 4.5, mig29smt: 4.5, mig29kr: 4.2, rf: 3.2, rafale: 3.2, rafale_m: 3.2, rafale_f5: 2.8,
-  ef: 3.2, ef2000: 3.2, j10: 3.5, j10c: 3.2, k21: 2.2, kf21: 2.2, f2a: 2.5,
+  ef: 3.2, ef2000: 3.2, j10: 3.5, j10a: 3.5, j10c: 3.2, k21: 2.2, kf21: 2.2, f2a: 2.5,
   f4: 6.5, f4e: 6.5, f4ej_kai: 6.5, a7d: 4.8, a6e: 6.2, a10: 8.5, ya9a: 7.5, su25sm3: 7.5, su17m4: 5.5,
   tornado_ids: 6.8, tornado_gr4: 6.8, tornado_ecr: 6.8, jh7a: 7.2, jh7a2: 7.2, super_etendard: 3.0, ja37: 4.2, yak141: 4.5,
   // 배틀패스 Wave 3·4 T15 시험기 (공개 값 없음: 크기·형상 기반 추정) — XF10F 대면적 직선익 / XFV-12A 소형 탠덤익

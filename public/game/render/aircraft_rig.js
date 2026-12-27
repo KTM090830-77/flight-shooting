@@ -708,7 +708,7 @@
 
     // 10. 후방 동체 사방 4엽 페탈 (rearPetal4)
     // - Su-17M4(후방 사방 4엽), J-10C(수직미익 양측 상부 2 + 하부 2 총 4엽)
-    su17m4: 'rearPetal4', j10c: 'rearPetal4',
+    su17m4: 'rearPetal4', j10a: 'rearPetal4', j10c: 'rearPetal4',
 
     // 11. 수직미익 기저부 상단 쌍문 (dorsalTwinTail)
     // - 토네이도 3종: 수직미익 기저부 양옆 후방 동체 상단 좌우 2매

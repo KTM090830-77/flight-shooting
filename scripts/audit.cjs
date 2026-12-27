@@ -2857,6 +2857,24 @@ try {
       }
     });
 
+    // 4b-BAL3) J-10A 신설 + J-10C 4.5세대 상향
+    tryRun('Balance stage 3: J-10A added, J-10C moved to gen 4.5', () => {
+      const T = TECH_TREE_AIRCRAFT;
+      if (T.j10a.gen !== '4' || T.j10a.cost !== 16 || T.j10c.gen !== '4.5' || T.j10c.genIdx !== 2 || T.j10c.cost !== 30) throw new Error('J-10 tree nodes wrong');
+      if (T.j10c.prereq[0] !== 'j10a' || T.j16.prereq[0] !== 'j10a' || T.j15.prereq[0] !== 'j10a') throw new Error('J-10C / J-16 / J-15 must branch from J-10A');
+      const a = AIRCRAFT.j10a, c = AIRCRAFT.j10c;
+      if (getNctrTier(a) !== 'SIZE' || getNctrTier(c) !== 'FAMILY') throw new Error('NCTR tiers wrong');
+      if (hasHmdAc(a) || !hasHmdAc(c) || a.hasIrst || a.maxStt !== 1) throw new Error('J-10A must have no HMD / IRST and single STT');
+      if (RADAR_PROFILE.j10a.gen !== 'MECH' || RADAR_PROFILE.j10a.detRangeM !== 95000) throw new Error('J-10A radar wrong');
+      if (!(a.wetN < c.wetN) || !MODELS.j10a || !AC_FLAVOR.j10a || !AC_GUN_MUZZLES.j10a || ENEMY_TYPES.j10a.model !== 'j10a') throw new Error('J-10A assets missing');
+      for (const st of getPylonSchema('j10a', 1).stations) for (const o of st.options) if (o.wpnId === 'pl15' || o.wpnId === 'pl17' || o.wpnId === 'pl10') throw new Error('J-10A must not offer ' + o.wpnId);
+      const seen = {};
+      for (const k in T) if (T[k].nation === 'chn') { const key = T[k].col + ',' + T[k].row; if (seen[key]) throw new Error('China tree overlap ' + seen[key] + ' / ' + k); seen[key] = k; }
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'j10a', mission: 1, air: true });
+      for (let i = 0; i < 60; i++) stepWorld(w, { pitch: 0, roll: 0, yaw: 0, thr: 1 });
+      drawHud(document.getElementById('c').getContext('2d'), w);
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

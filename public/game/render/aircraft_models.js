@@ -1168,6 +1168,22 @@
     ventral: { x: 0.54, zF: -5.4, zR: -8.4, h: 0.82, cant: 0.28 },
     flames: [0], nozzleR: 0.54, accent: [204, 52, 58],
   });
+  // J-10A: J-10C와 같은 카나드-델타 평면형, 흡입구는 DSI가 아닌 사각 흡입구 + 경계층 분리판과 지지대
+  MODELS.j10a = buildRealisticAirframe({
+    noseZ: 9.6, tailZ: -8.8, bodyW: 1.24, topH: 0.74, botH: 0.64,
+    canopy: 'bubble', canopyZF: 6.0, canopyZR: 2.4, canopyW: 0.58, canopyH: 0.80,
+    intake: 'chin', intakeZF: 3.6, intakeZR: -4.6, intakeW: 0.94,
+    canard: { rx: 0.94, span: 3.30, zF: 5.0, tipZF: 2.8, tipZR: 1.8, zR: 2.8, y: 0.24 },
+    wing: { rx: 1.20, span: 6.00, rLE: 1.4, tLE: -5.6, tTE: -7.2, rTE: -8.0 },
+    tailType: 'single', tailH: 4.05, tailZF: -2.6, tailZR: -8.8, tailTipZF: -8.0, tailTipZR: -9.2,
+    ventral: { x: 0.72, zF: -5.4, zR: -8.4, h: 1.05, cant: 0.36 },
+    extraParts: [
+      [[[-0.52, -0.60, 4.3], [0.52, -0.60, 4.3], [0.52, -0.70, 3.2], [-0.52, -0.70, 3.2]], 0.70, 'bodyDark'],
+      [[[-0.32, -0.60, 3.9], [-0.27, -0.60, 3.9], [-0.27, -0.90, 3.6], [-0.32, -0.90, 3.6]], 0.60, 'bodyDark'],
+      [[[0.27, -0.60, 3.9], [0.32, -0.60, 3.9], [0.32, -0.90, 3.6], [0.27, -0.90, 3.6]], 0.60, 'bodyDark'],
+    ],
+    flames: [0], nozzleR: 0.52,
+  });
   MODELS.j10c = buildRealisticAirframe({
     noseZ: 9.8, tailZ: -8.8, bodyW: 1.24, topH: 0.74, botH: 0.64,
     canopy: 'bubble', canopyZF: 6.0, canopyZR: 2.4, canopyW: 0.58, canopyH: 0.80,

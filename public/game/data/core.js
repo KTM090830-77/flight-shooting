@@ -477,6 +477,7 @@ const RSS_PROFILE = {
   fa50:  { div: 1.45, pitchBoost: 1.32, damp: 4.3 }, // 디지털 FBW 경공격/다목적기
   m2000: { div: 2.25, pitchBoost: 1.46, damp: 3.4 }, // 디지털 FBW 정적 불안정 델타익
   su75:  { div: 2.45, pitchBoost: 1.54, damp: 3.1 }, // 5세대 단발 스텔스 불안정 FBW
+  j10a:  { div: 2.35, pitchBoost: 1.50, damp: 3.3 }, // 카나드 델타 정적 불안정 FBW
   j10c:  { div: 2.35, pitchBoost: 1.50, damp: 3.3 }, // 카나드 델타 정적 불안정 FBW
   j16:   { div: 2.10, pitchBoost: 1.44, damp: 3.4 }, // 복좌 플랭커 디지털 FBW
   su47:  { div: 2.75, pitchBoost: 1.64, damp: 2.85 }, // 전진익 4.5세대 정적 불안정 디지털 FBW
@@ -1963,6 +1964,7 @@ const AIRCRAFT_RWR = {
   mig29kr:     { type: 'DIGITAL',     model: 'L-150-29M 파스텔 디지털', short: 'L-150M',  evasionTier: 4 },
   // 🇨🇳 중국
   j7e:       { type: 'SPO15',       model: 'KJ-8602 (아날로그)',        short: 'KJ-8602',  permanentAnalog: true, evasionTier: 1 },
+  j10a:      { type: 'DIGITAL',     model: 'KJ-8602A 디지털',           short: 'KJ-8602A', evasionTier: 3 },
   j10c:      { type: 'DIGITAL',     model: 'KJ-8602A 디지털',           short: 'KJ-8602A', evasionTier: 4 },
   j16:       { type: 'DIGITAL',     model: 'KJ-8602A / KG-600',        short: 'KJ-8602A', evasionTier: 4 },
   j20:       { type: 'DIGITAL',     model: 'J-20 통합 디지털 EW',       short: 'PLA-EW',   evasionTier: 4 },
@@ -2199,7 +2201,8 @@ const ENEMY_TYPES = {
   '33':   { name: 'Su-33',      hp: 175, g: 8.0, evade: 0.15, model: 'su33',    irSlot: 'r73',     bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.95, cmMul: 0.90, genIdx: 1, bloc: 'east' },
   '31':   { name: 'MiG-31',     hp: 200, g: 5.5, evade: 0.08, model: 'mig31',   irSlot: 'r73',     bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 1.15, cmMul: 0.90, genIdx: 1, bloc: 'east' },
   'm2':   { name: 'Mirage 2000',hp: 120, g: 8.2, evade: 0.17, model: 'm2000',   irSlot: 'mica_ir', bvrSlot: 'mica_em', aim120: 2, aim7: 0, aim9: 4, radarMul: 0.92, cmMul: 0.85, genIdx: 1, bloc: 'west' },
-  'j10':  { name: 'J-10C',      hp: 130, g: 8.4, evade: 0.18, model: 'j10c',    irSlot: 'pl10',    bvrSlot: 'pl12',    aim120: 2, aim7: 0, aim9: 4, radarMul: 0.98, cmMul: 0.90, genIdx: 1, bloc: 'east' },
+  'j10':  { name: 'J-10C',      hp: 130, g: 8.4, evade: 0.18, model: 'j10c',    irSlot: 'pl10',    bvrSlot: 'pl12',    aim120: 2, aim7: 0, aim9: 4, radarMul: 0.98, cmMul: 0.90, genIdx: 2, bloc: 'east' },
+  'j10a': { name: 'J-10A',      hp: 125, g: 8.3, evade: 0.15, model: 'j10a',    irSlot: 'pl5e',    bvrSlot: 'pl12',    aim120: 2, aim7: 0, aim9: 4, radarMul: 0.85, cmMul: 0.85, genIdx: 1, bloc: 'east' },
   // 4.5세대 (genIdx: 2) — AESA·장거리 ARH·고기동
   '34':   { name: 'Su-34',      hp: 185, g: 7.0, evade: 0.11, model: 'su34',    irSlot: 'r73',     bvrSlot: 'r77m',    aim120: 3, aim7: 0, aim9: 4, radarMul: 1.12, cmMul: 1.05, genIdx: 2, bloc: 'east' },
   '16v':  { name: 'F-16V',      hp: 125, g: 8.8, evade: 0.21, model: 'f16v',    irSlot: 'aim9',    bvrSlot: 'aim120d', aim120: 4, aim7: 0, aim9: 4, radarMul: 1.15, cmMul: 1.05, genIdx: 2, bloc: 'west' },
