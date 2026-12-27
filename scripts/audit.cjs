@@ -2886,6 +2886,7 @@ try {
           w.decoys = [];
           P.pos = [0, 6000, 0]; P.vel = [0, 0, 230]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; P.seekDir = null;
           const e = w.escorts[0]; e.alive = true; e.f = [0, 0, -1];
+          e.ac = AIRCRAFT.su27; e.acKey = 'su27'; e.model = 'su27'; e.code = '27'; e.ace = null; e.stealthLock = 0;   // 임의 편성이 스텔스기면 탐지거리가 줄어 결과가 흔들린다
           return { w, P, e };
         };
         const place = (S, az, el) => {
@@ -2921,7 +2922,7 @@ try {
     tryRun('Balance stage 5: sourced radar scan angles', () => {
       const lim = (k) => { const L = getRadarScanLimits(AIRCRAFT[k]); return L.az + '/' + L.el + '/' + L.mech; };
       const want = { mig29smt: '85/50/0', mig29kr: '85/50/0', su27: '60/55/0', mig21: '30/18/0', mig25rb: '55/45/0', f18c: '70/60/0', harrier2p: '70/60/0',
-        f4e: '60/60/0', xfv12a: '60/60/0', rafale: '70/60/0', rafale_m: '70/60/0', j10c: '60/60/0', jh7a: '60/60/0', su35: '60/60/60', su30sm2: '74/60/0', f22: '72/60/0' };
+        f4e: '60/60/0', xfv12a: '60/60/0', rafale: '70/60/0', rafale_m: '70/60/0', j10c: '60/60/0', jh7a: '60/60/0', su35: '60/60/60', su30sm2: '60/60/60', f22: '72/60/0' };
       for (const k in want) if (lim(k) !== want[k]) throw new Error(k + ' scan limits ' + lim(k) + ' != ' + want[k]);
       for (const k in RADAR_SCAN_DEG) if (!AIRCRAFT[k] || AIRCRAFT[k].noRadar) throw new Error('RADAR_SCAN_DEG has a key without radar: ' + k);
     });

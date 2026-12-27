@@ -17,7 +17,7 @@
 | RBE2 AESA (rafale, rafale_m) | 68, 70 | 70 / 60 | [Rafale 해설](https://omnirole-rafale.com/avionique/rbe2/) |
 | KLJ-7A (j10c) | 64 | 60 / 60 (JF-17용 제안 사양) | [East Pendulum](https://www.eastpendulum.com/lkf601e-klj-7a-qui-sera-le-prochain-radar-aesa-du-jf-17) |
 | JL-10A (jh7a) | 58 | 60 / 60 | [자료](https://www.militarydrones.org.cn/jl-10a-radar-p00729p1.html) |
-| Irbis-E · CAPTOR-E · ES-05 (su35, ef2000, gripen_e) | 72, 78, 100 | 가동 안테나 (창 ±60, 합산 ±120 / ±100) | [Wikipedia](https://en.wikipedia.org/wiki/Irbis-E), [Leonardo](https://electronics.leonardo.com/en/products/raven-1) |
+| Irbis-E · CAPTOR-E · ES-05 (su35, su30sm2, ef2000, gripen_e) | 72, 74, 78, 100 | 가동 안테나 (창 ±60, 합산 ±120 / ±100) | [Wikipedia](https://en.wikipedia.org/wiki/Irbis-E), [Leonardo](https://electronics.leonardo.com/en/products/raven-1) |
 
 출처는 있지만 적용하지 않은 것:
 
@@ -50,6 +50,7 @@
 ## 4. 남은 결정
 
 1. Su-57의 측면 배열: 합산 ±120°(유도값)를 고정 안테나로 줄지. [자료](https://www1.ru/en/news/2024/06/26/unikalnaia-osobennost-istrebitelia-su-57-ekspert-rasskazal-o-vozmoznostiax-rlk-n036-belka.html)
-2. Su-30SM2는 게임에서 Irbis-E를 단다. Su-35처럼 가동 안테나로 할지.
+
+Su-30SM2는 오너 결정으로 Su-35와 같은 가동 안테나(±120°)를 쓴다. 실기 SM2의 레이더는 [Irbis-E라는 보도](https://continental-defence.com/upgraded-su-30sm2-fighter-jet-receives-more-thrust-ability-to-control-uavs)와 [개량 Bars-R라는 보도](https://defensemirror.com/news/31216/Deliveries_Begin_of_Su_30SM2__Super_Sukhoi__to_the_Russian_Armed_Forces)가 갈린다.
 
 Bars 레이더를 쓰는 Su-30SM(SM2 이전 형)은 게임에 없고, 나중에 배틀패스에 예외 케이스로 넣을 예정이다.

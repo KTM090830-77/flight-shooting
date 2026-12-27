@@ -2120,7 +2120,7 @@ const IR_CONE_DEG = 1.5;
 //  가동 안테나(전자주사 + 기계 구동): 전자주사 창 ±RADAR_GIMBAL_WINDOW_DEG, 창 중심을 mech(도)까지 옮긴다 → 합산 Irbis-E ±120 · CAPTOR-E / ES-05 ±100
 const RADAR_GIMBAL_WINDOW_DEG = 60;
 const RADAR_SLEW_DEG_S = 60;   // 안테나 구동 속도(deg/s): O 키 순회 · 자유 시점 정렬 · STT 추종 공용
-const RADAR_MECH_DRIVE_DEG = { su35: 60, ef2000: 40, gripen_e: 40 };
+const RADAR_MECH_DRIVE_DEG = { su35: 60, su30sm2: 60, ef2000: 40, gripen_e: 40 };
 // 출처가 확인된 실기 조사각 [좌우 ±, 상하 ±] (근거 · 등급: docs/RADAR_SCAN_ANGLES.md). 여기 없는 기체는 RADAR_PROFILE.fovDeg 규칙을 쓴다
 const RADAR_SCAN_DEG = {
   mig29smt: [85, 50], mig29kr: [85, 50],   // Zhuk-ME
