@@ -3958,6 +3958,15 @@ function applyTailstrikeEngineDmg(W, p, pitRad) {
   return true;
 }
 
+// 공방전의 착륙 가능 지점: 중앙 전진 활주로 · 양 진영 활주로 · 헬리패드 (보급 구역 판정은 multiplayer.js stepMpTankerAndRunway)
+function mpRunwayAt(W, pos) {
+  const cq = W && W.isMultiplayer && W.mpMatch && W.mpMatch.conquest;
+  if (!cq) return false;
+  if (cq.radarSite && cq.radarSite.enabled !== false && Math.abs(pos[0] - 550) < 95 && Math.abs(pos[2]) < 920) return true;
+  return Object.values(cq.runways || {}).some((rw) => !!rw && !!rw.enabled && (
+    (Math.abs(pos[0] - rw.pos[0]) < rw.halfW + 30 && Math.abs(pos[2] - rw.pos[2]) < rw.halfL + 80)
+    || (!!rw.helipadPos && Math.hypot(pos[0] - rw.helipadPos[0], pos[2] - rw.helipadPos[2]) < 110)));
+}
 function touchdown(W, p) {
   // 롤링 및 배면 비행(뒤집힌 상태: p.u[1] <= 0) 검사를 위해 atan2(p.r[1], p.u[1])로 -180° ~ +180° 전 범위 롤 각도 산출
   const sink = -p.vel[1], pit = Math.asin(clamp(p.f[1], -1, 1)), bank = Math.atan2(p.r[1], p.u[1]);
@@ -4003,7 +4012,7 @@ function touchdown(W, p) {
     if (!tailStruck) msg(W, '전방 활주로 안전 접지 - 정지하면 1단계 보급(4초) 후 즉시 재이륙하거나 계속 정지해 부위별 수리를 받을 수 있습니다', 4.5);
     return true;
   }
-  const inAP = Math.abs(p.pos[0]) < AIRPORT.halfX && Math.abs(p.pos[2]) < AIRPORT.halfZ;
+  const inAP = (Math.abs(p.pos[0]) < AIRPORT.halfX && Math.abs(p.pos[2]) < AIRPORT.halfZ) || mpRunwayAt(W, p.pos);
   let why = null;
   if (!inAP) why = '비행장 외 지점 접지(지형 충돌)';
   else if (!p.gear) why = '기어 미전개 접지';
@@ -4141,16 +4150,40 @@ function stepAutoLand(W, p, inp, dt) {
   p.brake = curSpd > targetSpd + 12;
 }
 
+const BASE_REPAIR_KEYS = ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR', 'eng1', 'eng2', 'eng3', 'eng4', 'eng5', 'eng6', 'mainRotor', 'tailRotor', 'avionics'];
+const REPAIR_ENG_SLOTS = ['L', 'R', '1', '2', '3', '4', '5', '6'];
+function repairSecOf(k) {
+  const R = SUBSYS_SPEC.repairSec;
+  return R[k] || (/^eng[1-6]$/.test(k) ? R.engL : k === 'mainRotor' ? 3.5 : k === 'tailRotor' ? 3.0 : 2.5);
+}
+// 부위 손상과 별개로 남는 엔진 상태: 소화기 정지 · 폭발 · 열손상 · 화재 이력
+function engineSlotDamaged(p, s) {
+  return !!((p.engExtinguished && p.engExtinguished[s]) || (p.engExploded && p.engExploded[s]) || (p.engThermalDmg && p.engThermalDmg[s]) || (p.engFireSec && p.engFireSec[s] > 0));
+}
+function hasEngineStateDamage(p) { return REPAIR_ENG_SLOTS.some((s) => engineSlotDamaged(p, s)); }
+function repairEngineStates(p) {
+  for (const s of REPAIR_ENG_SLOTS) {
+    if (!engineSlotDamaged(p, s)) continue;
+    for (const k of ['engExtinguished', 'engExploded', 'engFuelCut']) if (p[k]) p[k][s] = false;
+    if (p.engThermalDmg) p.engThermalDmg[s] = null;
+    if (p.engFireSec) p.engFireSec[s] = 0;
+    if (p.engSpoolT) p.engSpoolT[s] = 0;
+  }
+  p.engVibAmp = 0;
+}
 function calcTotalRepairTime(p) {
   const sys = typeof initSubsystems === 'function' ? initSubsystems(p) : p.subsys;
   if (!sys) return 0;
   const R = SUBSYS_SPEC.repairSec;
   const mul = p.resupplyTimeMul || 1.0;
   let total = 0;
-  for (const k of ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR']) {
+  for (const k of BASE_REPAIR_KEYS) {
+    if (!sys[k]) continue;
     if (typeof isSingleEngineAc === 'function' && isSingleEngineAc(p.ac, p) && k === 'engR') continue;
-    total += (sys[k].ratio || 0) * (R[k] || 3.0) * mul;
+    total += (sys[k].ratio || 0) * repairSecOf(k) * mul;
   }
+  // 엔진 상태가 남아 있는 동안은 stepResupply 의 종료 기준(0.03초)보다 크게 유지해야 복구까지 진행된다
+  if (hasEngineStateDamage(p)) total += Math.max(0.05, repairSecOf('engL') * mul - (sys.engRepairT || 0));
   return total;
 }
 
@@ -4188,9 +4221,11 @@ function stepResupply(W, p, dt) {
   const rearmMaxSpd = isHardcoreApex ? RESUPPLY.maxSpeed : Math.max(RESUPPLY.maxSpeed, 8);
   if (W.mission === 6 || W.mission === 5.5 || !p.onGround || !inBase || V.len(p.vel) > rearmMaxSpd) {
     p.rsT = 0;
-    if (sys && !p.onGround) { sys.rearmDone = false; sys.repairElapsedT = 0; }
+    if (sys && !p.onGround) { sys.rearmDone = false; sys.repairElapsedT = 0; sys.engRepairT = 0; }
     return;
   }
+  // 지상 요원이 도착하면 남은 화재부터 끈다
+  if (sys && sys.fires && Object.values(sys.fires).some((f) => f && f.active)) { sys.fires = {}; p.fireFuelBurnLbPerSec = 0; }
 
   const acResupplyMul = (p.ac && p.ac.resupplyMul > 0) ? p.ac.resupplyMul : 1.0;
   const timeMul = (p.resupplyTimeMul || 1.0) / acResupplyMul;
@@ -4306,16 +4341,17 @@ function stepResupply(W, p, dt) {
     sys.rearmDone = true;
     if (!sys.repairTotalT || sys.repairTotalT < repNeedT) sys.repairTotalT = repNeedT;
     sys.repairElapsedT = (sys.repairElapsedT || 0) + dt;
-    const R = SUBSYS_SPEC.repairSec;
     const reviveRatio = (typeof SUBSYS_SPEC !== 'undefined' && SUBSYS_SPEC.repairReviveRatio != null) ? SUBSYS_SPEC.repairReviveRatio : 0.50;
     const isRavenAc = !!(p.ac && p.ac.key === 'adf11f');
-    const repKeys = isRavenAc
-      ? ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR', 'cockpit']
-      : ['computer', 'radome', 'fuselage', 'wingL', 'wingR', 'engL', 'engR'];
+    const repKeys = isRavenAc ? BASE_REPAIR_KEYS.concat(['cockpit']) : BASE_REPAIR_KEYS;
+    if (hasEngineStateDamage(p)) {
+      sys.engRepairT = (sys.engRepairT || 0) + dt;
+      if (sys.engRepairT >= repairSecOf('engL') * timeMul) { repairEngineStates(p); sys.engRepairT = 0; }
+    }
     for (const k of repKeys) {
       const pt = sys[k];
       if (!pt || pt.dmg <= 0) continue;
-      const fullSec = (R[k] || 2.5) * timeMul;
+      const fullSec = repairSecOf(k) * timeMul;
       pt.dmg = Math.max(0, pt.dmg - (pt.max / Math.max(0.2, fullSec)) * dt);
       pt.ratio = clamp(pt.dmg / pt.max, 0, 1);
       pt.sev = subsysSeverity(pt.ratio);

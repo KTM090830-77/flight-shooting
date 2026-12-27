@@ -132,7 +132,7 @@ const STEALTH_TIER_5G_KEYS = new Set([
 ]);
 const STEALTH_TIER_SEMI_KEYS = new Set([
   'kf21', 'kf21_b2', 'k21', 'rafale', 'rafale_m', 'rafale_f5', 'rf',
-  'ef2000', 'ef', 'gripen_e', 'grpe', 'x2_jp', 'f18', '18', 'ea18g', 'j10c',
+  'ef2000', 'ef', 'gripen_e', 'grpe', 'x2_jp', 'f18', '18', 'ea18g', 'j10c', 'b1b', 'sr71a',
 ]);
 
 function getStealthTier(e) {
@@ -527,7 +527,7 @@ function isStealthBlocked(sh, e, keepIfStt, W) {
     const extCount = Math.max(0, Number(e.externalStoreCount) || 0);
     // 지상/함선 SAM은 클린 스텔스(무장창 닫힘 & 외부 파일런 없음) 상태의 스텔스기를 원거리에서 락온 불가
     if (sh && (sh.kind === 'sam' || sh.kind === 'ship')) {
-      if (!bayPen && extCount === 0) return true;
+      if (!bayPen && extCount === 0 && getStealthTier(e) !== 'semi') return true;
       const samMaxLock = baseLockDist + (bayPen ? 6000 : 0) + Math.min(9000, extCount * 1250);
       return V.dist(sh.pos, e.pos) > samMaxLock;
     }
@@ -832,6 +832,15 @@ function toggleReconPod(W) {
   }
 }
 
+// 정찰기가 보내는 항적: 일반 데이터링크와 같은 W.link에 넣는다. 스텔스 · 광학 위장 표적은 제외, 정밀 항적은 덮어쓰지 않는다
+function putReconContact(W, from, e, by) {
+  if (isStealthBlocked(from, e)) return;
+  if (e.cloaked && typeof cloakVisibility === 'function' && !cloakVisibility(from.pos, e).radar) return;
+  if (!W.link) W.link = {};
+  const cur = W.link[e.id];
+  if (cur && cur.precise && W.t - cur.t < 1) return;
+  W.link[e.id] = { e, pos: e.pos.slice(), vel: (e.vel || ZERO).slice(), t: W.t, by, precise: false };
+}
 function stepReconPodAndDl(W, P, dt) {
   if (!W || !P || !P.alive || !P.ac || !P.ac.isRecon) return;
   const sp = P.ac.reconSpec || { airMaxAltM: 18000, gndMaxAltM: 20000, dlMaxAltM: 24000, fovDeg: 14, scanAirSec: 2.5, scanGndSec: 3.2, lowAltBonusMul: 1.0 };
@@ -849,9 +858,7 @@ function stepReconPodAndDl(W, P, dt) {
       if (!e || !e.alive || e.friendly || !e.pos) continue;
       if (V.dist(P.pos, e.pos) <= 135000 && hasLOS(P.pos, e.pos)) {
         e._reconDlSeenT = W.t;
-        if (W.link && W.link.contacts) {
-          W.link.contacts[e.id] = { e, pos: e.pos.slice(), vel: (e.vel || ZERO).slice(), t: W.t, by: 'RECON' };
-        }
+        putReconContact(W, P, e, 'RECON');
       }
     }
   }
@@ -976,9 +983,7 @@ function stepAiReconUnits(W, dt) {
         if (!e || !e.alive || e.friendly || !e.pos) continue;
         if (V.dist(u.pos, e.pos) <= 95000 && hasLOS(u.pos, e.pos)) {
           e._reconDlSeenT = W.t;
-          if (W.link && W.link.contacts) {
-            W.link.contacts[e.id] = { e, pos: e.pos.slice(), vel: (e.vel || ZERO).slice(), t: W.t, by: 'AI_RECON' };
-          }
+          if (W.player && (typeof areDatalinksCompatible !== 'function' || areDatalinksCompatible(W.player.ac, acKey))) putReconContact(W, u, e, 'AI_RECON');
         }
       }
     }
@@ -1729,7 +1734,7 @@ function stepLink(W, dt) {
     // 1) 싱글 윙맨 + 멀티플레이 아군 편대기(W.allies) 전체에서 규격 호환 데이터링크만 엄격 공유 (LINK16 / TKS2 / JIDS / OMNI)
     const friendlySensors = [...(W.wingmen || []), ...(W.allies || [])];
     for (const w of friendlySensors) {
-      if (!w.alive || w.gs || w.radomeDead) continue;
+      if (!w.alive || w.gs || w.radomeDead || w.silent) continue;
       if (w.dlCompat && !w.dlCompat.ok) continue;
       const wAcKey = (w.ac && w.ac.key) || w.model || w.code || 'f15';
       if (typeof areDatalinksCompatible === 'function' && !areDatalinksCompatible(pAc, wAcKey)) continue;

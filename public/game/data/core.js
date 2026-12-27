@@ -1587,13 +1587,13 @@ const WPN = {
   },
   // R-3R (AA-2D Atoll-D): MiG-21bis 구형 반능동 레이더(SARH), 단거리·저기동(18G)·노치 취약
   r3r: {
-    name: 'R-3R', seek: 'SARH', guid: 'PN', massKg: 83, dryMassKg: 57, propMassKg: 26, lengthM: 3.42, diaM: 0.127,
+    name: 'R-3R', launchRange: 8000, seek: 'SARH', guid: 'PN', massKg: 83, dryMassKg: 57, propMassKg: 26, lengthM: 3.42, diaM: 0.127,
     thrustN: 9500, burn: 5.5, gmax: 18, turn: 22, life: 32, minMach: 0.72,
     cdSub: 0.31, cdTrans: 0.60, cdSup: 0.36, turnLoss: 0.008, fov: 24, brk: 0.95, lb: 183,
   },
   // Matra R.530: Mirage IIIE 구형 중거리 반능동(SARH), 20G·중단거리
   r530: {
-    name: 'Matra R.530', seek: 'SARH', guid: 'PN', massKg: 192, dryMassKg: 132, propMassKg: 60, lengthM: 3.28, diaM: 0.263,
+    name: 'Matra R.530', launchRange: 20000, seek: 'SARH', guid: 'PN', massKg: 192, dryMassKg: 132, propMassKg: 60, lengthM: 3.28, diaM: 0.263,
     thrustN: 16500, burn: 6.5, gmax: 20, turn: 24, life: 42, minMach: 0.75,
     cdSub: 0.30, cdTrans: 0.58, cdSup: 0.35, turnLoss: 0.007, fov: 25, brk: 0.90, lb: 423,
   },

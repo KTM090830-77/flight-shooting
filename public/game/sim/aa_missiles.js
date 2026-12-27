@@ -577,9 +577,9 @@ function fire(W) {
   } else {
     // AIM-7M (순수 SARH): 반드시 레이더 ON + STT 락 필요
     if (isIrst || isRadarOff || !isStt(P, e.id)) {
-      msg(W, 'AIM-7M: 레이더 ON 및 STT 락 필수 (R키)', 2); return;
+      msg(W, wpnDisplayName(P, type) + ': 레이더 ON 및 STT 락 필수 (R키)', 2); return;
     }
-    if (d > maxLaunchRange('aim7', P.pos[1], P)) { msg(W, 'OUT OF RANGE (고도에 따라 사거리 증가)', 2); return; }
+    if (d > maxLaunchRange(type, P.pos[1], P)) { msg(W, wpnDisplayName(P, type) + ': OUT OF RANGE', 2); return; }
   }
 
   // TWS 다표적 동시 교전 살보 (2~4표적, 0.22초 간격 자동 연속 발사)

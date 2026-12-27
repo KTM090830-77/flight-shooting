@@ -996,11 +996,11 @@
       <tr><td>F-22A / YF-23A</td><td>12</td><td>3 / 2.8</td></tr>
       <tr><td>F-35 계열</td><td>13</td><td>5</td></tr>
       <tr><td>J-20 / J-35 / KF-21 Block III</td><td>14</td><td>6~6.8</td></tr>
-      <tr><td>Su-57 / Su-75 / B-1B / SR-71A</td><td>14</td><td>8</td></tr>
+      <tr><td>Su-57 / Su-75</td><td>14</td><td>8</td></tr>
       <tr><td>B-2A / H-20 / PAK DA</td><td>9</td><td>2.6~3.3</td></tr>
       <tr><td>F-117A</td><td>9.5</td><td>4.2</td></tr>
       <tr><td>그 밖의 6세대기</td><td>10</td><td>3.8~6</td></tr>
-      <tr><td>Rafale F4, Typhoon, Gripen E, F/A-18E, EA-18G, J-10C</td><td>52</td><td>40</td></tr>
+      <tr><td>Rafale F4, Typhoon, Gripen E, F/A-18E, EA-18G, J-10C, B-1B, SR-71A</td><td>52</td><td>40</td></tr>
       <tr><td>KF-21 Block I·II, Rafale F5, X-2</td><td>45</td><td>35</td></tr>
     </tbody>
   </table>
@@ -1020,7 +1020,8 @@
     <li>어떤 경우에도 비스텔스 표적에 대한 자기 레이더의 거리보다 멀어지지는 않는다.</li>
     <li>IRST/EOTS는 스텔스 형상의 영향을 받지 않는다.</li>
   </ul>
-  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>F-22A, F-35, Su-57, J-20 등 5·6세대 스텔스기와 KF-21, X-2, B-1B, SR-71A는 외부 장착물이 없고 무장창이 닫혀 있으면 지대공·함대공 레이더는 록온하지 못한다. 무장 발사 직후 약 5초 동안(특히 처음 2초)과 외부 장착 상태에서는 이 보호가 사라지거나 약해진다. 공대지 무장과 연료탱크를 비상 투하하면 장착물 수가 줄지만 공대공 무장은 남는다.</div>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>F-22A, F-35, Su-57, J-20 등 5·6세대 스텔스기는 외부 장착물이 없고 무장창이 닫혀 있으면 지대공·함대공 레이더는 록온하지 못한다. 무장 발사 직후 약 5초 동안(특히 처음 2초)과 외부 장착 상태에서는 이 보호가 사라지거나 약해진다. 공대지 무장과 연료탱크를 비상 투하하면 장착물 수가 줄지만 공대공 무장은 남는다.</div>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>KF-21 Block I·II, X-2, B-1B, SR-71A는 외부 장착물이 없어도 지대공·함대공 레이더에 록온된다. 록온 거리가 짧아질 뿐이다(KF-21·X-2 20km, B-1B 22km, SR-71A 18km). 외부 장착물과 무장창 개방은 이 거리를 늘린다.</div>
 
   <h2 id="sec3-6">3.6 공대지 레이더 (GMTI / SAR)</h2>
   <ul>
@@ -1121,6 +1122,8 @@
   <ul>
     <li>규격이 다르면 항적을 주고받지 못한다.</li>
     <li>편대기는 자기 기수 기준 ±60° 안에서 시선이 트인 표적을 공유한다. 전투기급은 약 100km, 폭격기급은 약 120km까지다. 스텔스 표적은 편대기에도 스텔스 거리 제한이 적용된다.</li>
+    <li>전파 침묵 중인 편대기는 항적을 보내지 않는다.</li>
+    <li>정찰기는 주변 공중 항적을 낮은 빈도로 데이터링크에 올린다(5.12절).</li>
     <li>조기경보통제기와 점령 레이더 사이트의 지원은 제7장을 참조한다.</li>
     <li>데이터링크 표적은 표적 선택에 포함된다. 능동 레이더 미사일은 레이더를 끈 상태에서도 데이터링크 항적으로 발사할 수 있다.</li>
   </ul>
@@ -1187,6 +1190,7 @@
   <table>
     <thead><tr><th>무장</th><th>허용 거리 (고도 1 km / 10 km)</th><th>PITBULL 거리</th></tr></thead>
     <tbody>
+      <tr><td>R-3R / R.530</td><td>8 km · 20 km</td><td>—</td></tr>
       <tr><td>AIM-7M / PL-11 / Super 530D</td><td>43 / 65 km</td><td>—</td></tr>
       <tr><td>AIM-7P</td><td>53 / 75 km</td><td>—</td></tr>
       <tr><td>R-27ER</td><td>63 / 85 km</td><td>—</td></tr>
@@ -1659,12 +1663,21 @@
     </tbody>
   </table>
   <p>한계 고도는 <b>정찰기 자신의 고도</b>다. 초과하면 해당 종류의 표적을 판독하지 못한다.</p>
+  <p><b>저속 데이터 전송</b>: 정찰기는 포드 시점이 아니어도 시선이 트인 적 공중 표적의 항적을 데이터링크로 보낸다. 지상·해상 판독 한계 고도보다 4,000m 높은 고도까지 작동한다.</p>
+  <table>
+    <thead><tr><th>운용</th><th>전송 주기</th><th>수집 거리</th></tr></thead>
+    <tbody>
+      <tr><td>직접 조종하는 정찰기</td><td>약 2.5초</td><td>135km</td></tr>
+      <tr><td>아군 정찰기 (호환 데이터링크 필요)</td><td>약 6초</td><td>95km</td></tr>
+    </tbody>
+  </table>
+  <p>록온 거리 밖의 스텔스 표적은 전송되지 않는다.</p>
   <ul>
     <li>판독 중 표적이 시야를 벗어나면 진행이 서서히 줄어든다.</li>
     <li>판독이 끝난 표적에는 표식이 붙는다. 표식된 표적은 약 25초 동안 아군 공격에 더 큰 손상을 입으며, 표식은 아군에게 전달된다.</li>
     <li>5·6세대 스텔스기는 판독 거리가 짧고 시간이 더 걸리며 표식 지속 시간도 줄어든다. 무장창을 열었거나 외부 장착물이 있으면 이 저항이 절반으로 약해진다.</li>
   </ul>
-  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>레이더를 끄면 정찰 포드 판독도 멈춘다. 판독 중에는 레이더를 켜 둔다.</div>
+  <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>레이더를 끄면 정찰 포드 판독과 직접 조종하는 정찰기의 데이터 전송이 멈춘다. 임무 중에는 레이더를 켜 둔다.</div>
 </section>
 
 <section id="ch6" class="page-break">
@@ -1802,34 +1815,26 @@
   <p>아군 활주로에 착륙하거나 항공모함 와이어에 걸린 뒤 <b>완전히 정지</b>한다. 착륙 한계는 2.7.2절을 따른다.</p>
   <ol>
     <li><b>1단계 (약 3~4초):</b> 무장, 연료, 기만체를 채운다. 끝나면 바로 이륙할 수 있다.</li>
-    <li><b>2단계 (추가 수 초):</b> 계속 정지하면 레이돔, FCS 컴퓨터, 동체, 주익, 엔진을 수리한다.</li>
+    <li><b>2단계 (추가 수 초):</b> 계속 정지하면 레이돔, FCS 컴퓨터, 동체, 주익, 모든 엔진, 로터와 항전 장비를 수리한다. 정지했거나 폭발한 엔진과 열손상도 이때 복구한다.</li>
   </ol>
   <p>3번 와이어에 착함하거나 항공모함에 수직 착함하면 소요 시간이 절반이 된다.</p>
-  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>활주로·갑판의 긴급 정비로는 다음이 회복되지 않는다. 재출격 전에 확인한다.
-    <ul>
-      <li>조종사 부상</li>
-      <li>소화기로 정지했거나 폭발한 엔진, 엔진 열손상과 재시동 위험</li>
-      <li>진행 중인 화재</li>
-      <li>3발 이상 기체의 번호별 엔진 손상</li>
-      <li>헬리콥터의 주로터, 테일로터, 항전 장비</li>
-    </ul>
-  </div>
-  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>정비 후에도 차단한 연료 밸브와 해제된 FCS는 조종사가 직접 복구한다.</div>
-
+  <p>화재는 정비 요원이 도착하는 즉시 끈다.</p>
+  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>조종사 부상은 활주로·갑판의 긴급 정비로 회복되지 않는다. 재출격 전에 확인한다.</div>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>해제한 FCS와, 손상이 없는 엔진에 차단해 둔 연료 밸브는 조종사가 직접 복구한다.</div>
   <h2 id="sec6-12">6.12 전선 보급 및 공중급유 (수도 공방전)</h2>
   <h3>6.12.1 전선 보급</h3>
   <p>아래 지점에서 약 3초 머무르면 무장·연료를 채우고 조종석을 포함한 <b>전 손상을 수리</b>한다.</p>
   <table>
     <thead><tr><th>지점</th><th>진입 방법 (고정익)</th><th>비고</th></tr></thead>
     <tbody>
-      <tr><td>중앙 전진 활주로</td><td>고도 16m 미만, 170kt 미만 저공 통과</td><td>아군 또는 중립일 때</td></tr>
-      <tr><td>아군 진영 활주로</td><td>고도 16m 미만, 185kt 미만 저공 통과</td><td>파괴되면 4분간 사용 불가. 헬리패드는 계속 사용 가능</td></tr>
+      <tr><td>중앙 전진 활주로</td><td>착륙 또는 고도 16m 미만, 170kt 미만 저공 통과</td><td>아군 또는 중립일 때</td></tr>
+      <tr><td>아군 진영 활주로</td><td>착륙 또는 고도 16m 미만, 185kt 미만 저공 통과</td><td>파괴되면 4분간 사용 불가. 헬리패드는 계속 사용 가능</td></tr>
       <tr><td>전방 보급기지(FARP)</td><td>반경 1.2km 안에서 고도 55m 이하, 185kt 이하</td><td>수송헬기가 설치</td></tr>
       <tr><td>아군 기함 (해상전)</td><td>3km 안에서 고도 600m 이하, 290kt 이하</td><td>헬리콥터는 140m 이하, 78kt 이하</td></tr>
     </tbody>
   </table>
   <p>다시 보급받으려면 일단 지점을 벗어나야 한다.</p>
-  <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>고정익기는 전선 활주로에 <b>접지하지 않는다</b>. 저공 통과로만 보급받는다.</div>
+  <div class="callout note"><span class="callout-title">참고 (NOTE)</span>고정익기는 전선 활주로에 착륙할 수 있다. 착륙 한계는 2.7.2절을 따른다. 저공 통과는 멈추지 않고 보급받는 방법이다.</div>
   <h3>6.12.2 공중급유</h3>
   <p>아군 급유기(TEXACO-1 또는 SHELL-1)는 후방 고도 약 5,600m를 약 320kt로 선회한다.</p>
   <ol>
@@ -1896,6 +1901,7 @@
   <p>전체 편대를 대상으로 하면 <b>전원 송신 → 전원 전파 침묵 → 1번기만 조사</b> 순으로 전환한다. 개별 편대원을 대상으로 하면 해당기의 송신과 침묵을 전환한다.</p>
   <ul>
     <li>침묵 편대원은 레이더 전파를 내지 않아 적의 수동 위치탐지에 걸리지 않는다.</li>
+    <li>침묵 편대원은 데이터링크로 항적을 보내지 않는다. 다른 아군의 항적은 계속 받는다.</li>
     <li>침묵 편대원은 표적을 장기 레이더, 송신 중인 다른 편대원, 데이터링크, 수동 항적 중 하나가 잡고 있을 때만 능동 레이더 미사일을 발사한다. 데이터링크가 없는 편대원은 발사하지 못한다.</li>
     <li>자체 록온이 필요한 반능동 미사일은 침묵 상태에서 쓰지 못한다. 적외선 미사일은 영향을 받지 않는다.</li>
   </ul>

@@ -3229,6 +3229,56 @@ try {
         { const S = mk(2); S.P.st.aim120 = 0; S.P.variantAmmo.arh.r77m = 0; applyCheckpointResupply(S.w, S.P, 'full'); if (S.P.variantAmmo.arh.r77m !== 4 || S.P.st.aim120 !== 4) throw new Error('ARH stock after resupply'); }
       } finally { msg = _msg; call = _call; isTestCeasefire = _cease; TECH_TREE_STATE.unlockAll = savedAll; }
     });
+    // 4b-FIX) 공방전 활주로 · 기지 수리 · 전파 침묵 · 정찰 DL · 반스텔스 · 단거리 SARH
+    tryRun('Runway landing, base repair, radio silence, recon datalink, semi-stealth, short SARH', () => {
+      const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll;
+      msg = () => {}; call = () => {}; TECH_TREE_STATE.unlockAll = true;
+      try {
+        const ok = (c, t) => { if (!c) throw new Error(t); };
+        const mk = (ac, mission) => newWorld({ difficulty: 'normal', loadout: 0, aircraft: ac, mission: mission || 3, air: true, god: true });
+        { const w = mk('f16'); ok(!mpRunwayAt(w, [-1250, 0, 9000]), 'single player has no conquest runway');
+          w.isMultiplayer = true; w.mpMatch = { conquest: { radarSite: { pos: [0, 0, 0] }, runways: { BLUE: { enabled: true, pos: [-1250, 0, 9000], halfL: 1100, halfW: 45, helipadPos: [-1440, 0, 8740] } } } };
+          for (const at of [[-1250, 9000], [550, 0], [-1440, 8740]]) {
+            const P = w.player; P.alive = true; P.gear = true; P.pos = [at[0], 3, at[1]]; P.vel = [0, -2, 70]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0];
+            ok(touchdown(w, P) && P.alive, 'landing on conquest runway must survive at ' + at);
+          }
+          ok(!mpRunwayAt(w, [3000, 0, 3000]), 'open ground is not a runway'); }
+        const park = (w) => { const P = w.player; P.pos = [0, terrainH(0, 0) + (P.ac.gearH || 2), 0]; P.vel = [0, 0, 0]; P.onGround = true; return P; };
+        for (const [ac, setup] of [
+          ['f15', (P, s) => { P.engExtinguished = { L: true, R: false }; P.engFuelCut = { L: true, R: false }; P.engThermalDmg = { L: null, R: { fireSec: 9, thrustMul: 0.6, fuelMul: 1.4, vibAmp: 0.01, abLocked: true, severity: 0.5 } }; s.fires = { wingL: { active: true, t: 0 } }; }],
+          ['b1b', (P, s) => { s.eng3.dmg = s.eng3.max; s.eng3.ratio = 1; s.eng3.sev = 1; s.eng3.dead = true; }],
+          ['ah64e', (P, s) => { for (const k of ['mainRotor', 'tailRotor', 'avionics']) { s[k].dmg = s[k].max; s[k].ratio = 1; s[k].sev = 1; s[k].dead = true; } }],
+        ]) {
+          const w = mk(ac), P = park(w), s = initSubsystems(P); setup(P, s);
+          for (let i = 0; i < 40 * 60; i++) stepResupply(w, P, 1 / 60);
+          ok(calcTotalRepairTime(P) <= 0.02, ac + ' repair did not finish: ' + calcTotalRepairTime(P));
+          ok(!hasEngineStateDamage(P) && !Object.values(s.fires || {}).some((f) => f && f.active), ac + ' engine state or fire remains');
+          ok(!(P.engFuelCut && P.engFuelCut.L), ac + ' extinguished engine must be fed again');
+          for (const k of BASE_REPAIR_KEYS) ok(!s[k] || (!s[k].dead && s[k].ratio < 0.02), ac + ' part not repaired: ' + k);
+        }
+        { const w = mk('f16'), P = w.player; P.pos = [0, 6000, 0]; P.f = [0, 0, 1];
+          for (const x of w.escorts.concat(w.bombers)) x.alive = false;
+          const e = w.escorts[0] || mkEscort('27', [0, 0, 0], 0, [0, 0, -1]); if (!w.escorts.length) w.escorts.push(e);
+          Object.assign(e, { alive: true, friendly: false, pos: [0, 6000, 60000], vel: [0, 0, -200], stealthLock: 0, ac: AIRCRAFT.su27 });
+          const wm = mkWingman(1, [0, 6000, 30000], [0, 0, 200], 'f16'); wm.f = [0, 0, 1]; wm.alive = true; w.wingmen = [wm];
+          const link = (silent) => { wm.silent = silent; w.link = {}; w.linkT = 0; stepLink(w, 0.6); return !!w.link[e.id]; };
+          ok(link(false), 'radiating wingman must share the track'); ok(!link(true), 'silent wingman must not share a radar track'); }
+        { const w = mk('sr71a'), P = w.player; P.pos = [0, 15000, 0]; w.link = {};
+          const e = w.escorts[0] || mkEscort('27', [0, 0, 0], 0, [0, 0, -1]); if (!w.escorts.length) w.escorts.push(e);
+          Object.assign(e, { alive: true, friendly: false, pos: [0, 15000, 40000], vel: [0, 0, -200], stealthLock: 0, ac: AIRCRAFT.su27 });
+          P._reconDlT = 3; stepReconPodAndDl(w, P, 0.1); ok(w.link[e.id] && w.link[e.id].by === 'RECON', 'recon passive datalink contact');
+          const st = Object.assign({}, e, { id: 990555, ac: AIRCRAFT.f22, acKey: 'f22', stealthLock: AIRCRAFT.f22.stealthLock });
+          putReconContact(w, P, st, 'RECON'); ok(!w.link[990555], 'stealth must not appear on the recon datalink'); }
+        { for (const k of ['b1b', 'sr71a']) {
+            const t = { pos: [0, 5000, 10000], f: [0, 0, -1], ac: AIRCRAFT[k], acKey: k, stealthLock: AIRCRAFT[k].stealthLock };
+            const sam = { kind: 'sam', pos: [0, 0, 0] };
+            ok(getStealthTier(t) === 'semi', k + ' must be semi-stealth');
+            ok(!isStealthBlocked(sam, t), k + ' must be lockable by SAM inside its reduced range');
+            ok(isStealthBlocked(sam, Object.assign({}, t, { pos: [0, 5000, 40000] })), k + ' keeps a reduced SAM lock range'); }
+          ok(isStealthBlocked({ kind: 'sam', pos: [0, 0, 0] }, { pos: [0, 5000, 2000], ac: AIRCRAFT.f22, acKey: 'f22', stealthLock: 3000, f: [0, 0, -1] }), 'clean F-22 stays SAM-immune'); }
+        { ok(maxLaunchRange('r3r', 10000) === 8000 && maxLaunchRange('r530', 10000) === 20000 && maxLaunchRange('aim7', 10000) === 65000, 'short SARH ranges'); }
+      } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
