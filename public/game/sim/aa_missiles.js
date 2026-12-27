@@ -355,7 +355,7 @@ function launch(W, owner, type, tgt) {
     W.mpDfmState.circleProg = 0;
     W.mpDfmState.redLock = false;
   }
-  if (owner && owner._psvShot) m.psv = true;   // 수동 위치탐지 발사: 중간유도는 passiveTrackFor가 담당
+  if (owner && (owner._psvShot || owner.silent)) m.psv = true;   // 수동 위치탐지 발사: 중간유도는 passiveTrackFor가 담당
   if (W && W.isMultiplayer && owner.kind === 'player' && !m._fromRemote && typeof window !== 'undefined' && window.MP_NET && window.MP_NET.isActive()) {
     window.MP_NET.sendWeaponFire({
       kind: 'missile',

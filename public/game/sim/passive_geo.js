@@ -18,6 +18,7 @@ const PASSIVE_GEO = {
   decayT: 6,            // 방사가 끊기면 추정 진행도가 0으로 떨어지는 시간
   holdT: 6,             // 확정 항적을 갱신 없이 유지하는 시간
   aiMinRange: 22000, aiRangeFrac: 0.7, aiCooldownT: 25, aiSilentT: 8,
+  coopT: 1.0, coopAngleDeg: 4,   // 협동 삼각측량: 두 수동 탐지기의 시선 교차각이 이 이상이면 거리를 바로 확정
 };
 const LBAND_SPEC = { keys: ['su57'], rangeMul: 2.0, azDeg: 120, elDeg: 60, updateT: 0.5, jitterDeg: 3 };
 
@@ -58,7 +59,7 @@ function passiveAdvance(obs, s, feeding, rate, dt) {
   }
   if (s.src === 'ESM') {
     const k = Math.min(1, s.readyT / PASSIVE_GEO.errSettleT);
-    s.errFrac = PASSIVE_GEO.errStart - (PASSIVE_GEO.errStart - PASSIVE_GEO.errMin) * k;
+    s.errFrac = s.coop ? PASSIVE_GEO.errMin : PASSIVE_GEO.errStart - (PASSIVE_GEO.errStart - PASSIVE_GEO.errMin) * k;
   }
   const rel = V.sub(s.e.pos, obs.pos), d = V.len(rel);
   s.errVec = s.src === 'CUE' ? [0, 0, 0] : V.mul(V.norm(rel), d * s.errFrac * s.bias);
@@ -81,20 +82,24 @@ function stepPassiveGeo(W, P, dt) {
     const rel = V.sub(e.pos, P.pos), d = V.len(rel);
     const hidden = passiveHidden(P, e);
     const emitting = !hidden && d < PASSIVE_GEO.maxRange && passiveEmitting(e);
-    let feeding = false, rate = 0;
+    let feeding = false, rate = 0, mate = null;
     if (mode === 'CUE') {
       // 처음에는 방사원이 필요하고, 항적이 생긴 뒤에는 레이더 반사로 갱신한다 (조사각 · 탐지거리 · 시선 조건)
       if (!hidden && radarOk && (emitting || (s && s.ready)) && radarInScan(P, rel) && d < getEffectiveRadarRanges(P, e, W).detR && hasLOS(P.pos, e.pos)) {
         feeding = true; rate = 1 / PASSIVE_GEO.cueT;
       }
     } else if (emitting && hasLOS(P.pos, e.pos)) {
+      mate = passiveCoopPartner(W, P, e);
       const b = passiveBeamFrac(P, e);
-      feeding = true; rate = 1 / (PASSIVE_GEO.esmHeadOnT + (PASSIVE_GEO.esmBeamT - PASSIVE_GEO.esmHeadOnT) * b);
+      feeding = true; rate = mate ? 1 / PASSIVE_GEO.coopT : 1 / (PASSIVE_GEO.esmHeadOnT + (PASSIVE_GEO.esmBeamT - PASSIVE_GEO.esmHeadOnT) * b);
     }
     if (!s && !feeding) continue;
     if (!s) s = passiveNewSolution(e, mode);
     s.e = e;
+    const hadCoop = s.ready && s.coop;
+    s.coop = !!mate;
     passiveAdvance(P, s, feeding, rate, dt);
+    if (s.ready && s.coop && !hadCoop && !s.coopCalled) { s.coopCalled = true; call(W, 'COOP TRIANGULATION', '#ffb347'); }
     if (s.age > PASSIVE_GEO.holdT || (!s.ready && s.prog <= 0)) continue;
     next[e.id] = s;
   }
@@ -105,11 +110,56 @@ function stepPassiveGeo(W, P, dt) {
   else if (P._psvSel != null && next[P._psvSel] && next[P._psvSel].ready) R.tgt = P._psvSel;
 }
 
+// ===== 협동 삼각측량 (데이터링크 아군 수동 탐지기) =====
+function passiveCanLink(ac) { return !ac || (typeof getAircraftDatalink === 'function' ? getAircraftDatalink(ac).id !== 'NONE' : true); }
+function passiveCoopPartner(W, P, e) {
+  if (!passiveCanLink(P.ac)) return null;
+  const los = V.sub(e.pos, P.pos);
+  return (W.wingmen || []).find((w) => w.alive && !w.gs && !w.rtbState && w.ac && passiveGeoMode(w.ac) && passiveCanLink(w.ac) &&
+    V.angle(los, V.sub(e.pos, w.pos)) >= PASSIVE_GEO.coopAngleDeg * D2R && hasLOS(w.pos, e.pos)) || null;
+}
+
+// ===== 윙맨 전파 통제 (Numpad 6) =====
+// 전파 침묵 윙맨은 자체 레이더를 끄고, 플레이어 · 다른 윙맨 · 데이터링크 · 수동 항적이 표적을 갖고 있을 때만 능동탄을 쏜다
+function wingExternalTrack(W, w, T) {
+  if (!T || !T.alive || !passiveCanLink(w.ac)) return false;
+  const P = W.player;
+  if (P && P.alive) {
+    if (passiveSolution(P, T.id)) return true;
+    const R = P.radar, tr = R && R.tracks && R.tracks[T.id];
+    if (R && R.sensor === 'RADAR' && tr && (tr.tws || isStt(P, T.id)) && tr.age < 2) return true;
+  }
+  if ((W.wingmen || []).some((x) => x !== w && x.alive && !x.silent && x.tgt === T && x.rad && (x.rad.state === 'TWS' || x.rad.state === 'STT'))) return true;
+  return typeof linkFresh === 'function' && !!linkFresh(W, T);
+}
+function wingRadarOk(W, w, T) {
+  if (w.rad && (w.rad.state === 'TWS' || w.rad.state === 'STT')) return true;
+  return !!w.silent && wingExternalTrack(W, w, T);
+}
+function cycleWingmanEmcon(W) {
+  const all = typeof getCoreWingmen === 'function' ? getCoreWingmen(W) : [];
+  const core = all.filter((w) => w.alive);
+  if (!core.length) { msg(W, '지시할 윙맨이 없습니다', 1.5); return null; }
+  const sel = W.wingSel || 0, one = sel >= 1 && all[sel - 1] && all[sel - 1].alive ? all[sel - 1] : null;
+  if (one) {
+    one.silent = !one.silent;
+    msg(W, (one.code || 'WING ' + sel) + (one.silent ? ': 라저 — 전파 침묵' : ': 라저 — 레이더 송신'), 2.5);
+    return one.silent ? 'SILENT' : 'ON';
+  }
+  const order = ['NORMAL', 'SILENT', 'ILLUM'];
+  const mode = order[(Math.max(0, order.indexOf(W.wingEmcon || 'NORMAL')) + 1) % order.length];
+  W.wingEmcon = mode;
+  core.forEach((w, i) => { w.silent = mode === 'SILENT' || (mode === 'ILLUM' && i > 0); });
+  msg(W, mode === 'SILENT' ? '전체 편대: 전파 침묵 — 레이더 송신 중지' : mode === 'ILLUM' ? '전체 편대: ' + (core[0].code || '1번기') + '만 조사, 나머지 전파 침묵' : '전체 편대: 레이더 송신 재개', 3);
+  return mode;
+}
+
 // 미사일 중간유도용: 발사 모기가 이 표적의 수동 항적을 갖고 있는가
 function passiveTrackFor(W, own, o, m) {
   if (m && m._fromRemote) return { e: o, errVec: [0, 0, 0] };   // 원격 발사탄: 판정은 발사자 쪽이 한다
   if (!own || !own.alive) return null;
   if (own.kind === 'player') return passiveSolution(own, o.id);
+  if (own.side === 0) return wingExternalTrack(W, own, o) ? { e: o, errVec: [0, 0, 0] } : null;   // 전파 침묵 윙맨: 편대가 가진 항적으로 유도
   const s = own._psv;
   return s && s.ready && s.e === o && s.age <= PASSIVE_GEO.holdT ? s : null;
 }
@@ -129,37 +179,43 @@ function stepAiPassive(W, dt) {
   if (!P || !P.alive || typeof DIFF === 'undefined' || !PASSIVE_GEO.aiDiffs.includes(DIFF.key)) return;
   if (W.testNoEnemyFire) return;
   const pEmit = !!(!P.ac.noRadar && P.radar && P.radar.sensor === 'RADAR' && !((P.radarEmpT || 0) > 0));
+  const emitters = pEmit ? [P] : [];
+  for (const w of (typeof getCoreWingmen === 'function' ? getCoreWingmen(W) : [])) if (w.alive && !w.gs && !w.silent && w.rad && w.rad.state !== 'NONE') emitters.push(w);
   for (const e of W.escorts) {
     if (!e.alive || e.isRemotePlayer || e.friendly || e.side === 0) continue;
     const mode = passiveAiMode(e);
     if (!mode) continue;
-    const rel = V.sub(P.pos, e.pos), d = V.len(rel);
     let s = e._psv;
+    let T = s && s.e && s.e.alive && (emitters.includes(s.e) || (mode === 'CUE' && s.ready)) ? s.e : null;
+    if (!T) { T = emitters.slice().sort((a, b) => V.dist(a.pos, e.pos) - V.dist(b.pos, e.pos))[0] || (s && s.e && s.e.alive ? s.e : null); if (s && T !== s.e) s = e._psv = null; }
+    if (!T) { e._psv = null; continue; }
+    const emit = emitters.includes(T);
+    const rel = V.sub(T.pos, e.pos), d = V.len(rel);
     let feeding = false, rate = 0;
-    const seen = d < PASSIVE_GEO.maxRange && !passiveHidden(e, P) && hasLOS(e.pos, P.pos);
+    const seen = d < PASSIVE_GEO.maxRange && !passiveHidden(e, T) && hasLOS(e.pos, T.pos);
     if (mode === 'CUE') {
-      const stealth = typeof getDynamicStealthRwsRange === 'function' ? getDynamicStealthRwsRange(e, P, W) : null;
+      const stealth = typeof getDynamicStealthRwsRange === 'function' ? getDynamicStealthRwsRange(e, T, W) : null;
       const cueR = Math.min(60000 * (DIFF.rangeMul || 1), stealth ? stealth.effRwsDet : Infinity);
-      if (seen && (pEmit || (s && s.ready)) && d < cueR && V.angle(rel, e.f) < 72 * D2R) { feeding = true; rate = 1 / PASSIVE_GEO.cueT; }
-    } else if (seen && pEmit) {
-      const b = passiveBeamFrac(e, P);
+      if (seen && (emit || (s && s.ready)) && d < cueR && V.angle(rel, e.f) < 72 * D2R) { feeding = true; rate = 1 / PASSIVE_GEO.cueT; }
+    } else if (seen && emit) {
+      const b = passiveBeamFrac(e, T);
       feeding = true; rate = 1 / (PASSIVE_GEO.esmHeadOnT + (PASSIVE_GEO.esmBeamT - PASSIVE_GEO.esmHeadOnT) * b);
     }
     if (!s && !feeding) continue;
-    if (!s) s = e._psv = passiveNewSolution(P, mode);
-    s.e = P;
+    if (!s) s = e._psv = passiveNewSolution(T, mode);
+    s.e = T;
     passiveAdvance(e, s, feeding, rate, dt);
     if (s.age > PASSIVE_GEO.holdT || (!s.ready && s.prog <= 0)) { e._psv = null; continue; }
     if (!s.ready || !e.st || !(e.st.aim120 > 0) || e.mslT > 0 || e._psvCd > 0 || e.crippledSpin || e.fcsStall) continue;
     if (e.rad && e.rad.state === 'STT') continue;   // 이미 레이더로 락한 상태면 일반 교전 로직이 쏜다
     const key = (e.slot2 && WPN[e.slot2] && WPN[e.slot2].seek === 'ARH') ? e.slot2 : 'aim120';
     if (d < PASSIVE_GEO.aiMinRange || d > maxLaunchRange(key, e.pos[1]) * PASSIVE_GEO.aiRangeFrac || V.angle(rel, e.f) > 48 * D2R) continue;
-    if (typeof canSquadFireMissile === 'function' && !canSquadFireMissile(W, e, P, true)) continue;
+    if (typeof canSquadFireMissile === 'function' && !canSquadFireMissile(W, e, T, true)) continue;
     e.st.aim120--; e.mslT = 10.5; e._psvCd = PASSIVE_GEO.aiCooldownT; e._psvSilentT = PASSIVE_GEO.aiSilentT;
     e._psvShot = true;
-    launch(W, e, key, P);
+    launch(W, e, key, T);
     e._psvShot = false;
-    if (typeof markSquadMissileFired === 'function') markSquadMissileFired(W, e, P);
+    if (typeof markSquadMissileFired === 'function') markSquadMissileFired(W, e, T);
   }
 }
 
@@ -205,7 +261,7 @@ function drawPassiveGeoHud(ctx, W) {
     if (!s.ready) { txt(ctx, s.src + ' ' + Math.round(s.prog * 100) + '%', q[0], q[1] + 24, 'rgba(255,179,71,0.8)', 'center', 10); continue; }
     ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = sel ? 2 : 1.3; ctx.beginPath();
     ctx.moveTo(q[0], q[1] - 11); ctx.lineTo(q[0] + 11, q[1]); ctx.lineTo(q[0], q[1] + 11); ctx.lineTo(q[0] - 11, q[1]); ctx.closePath(); ctx.stroke(); ctx.restore();
-    txt(ctx, (s.src === 'CUE' ? 'CUE ' : 'ESM ') + (d / 1000).toFixed(1) + 'km' + (sel ? '' : ' [T]'), q[0], q[1] + 24, col, 'center', 10.5);
+    txt(ctx, (s.src === 'CUE' ? 'CUE ' : s.coop ? 'COOP ' : 'ESM ') + (d / 1000).toFixed(1) + 'km' + (sel ? '' : ' [T]'), q[0], q[1] + 24, col, 'center', 10.5);
   }
 }
 function drawPassiveScope(ctx, W, box) {

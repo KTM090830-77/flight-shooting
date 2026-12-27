@@ -6525,7 +6525,7 @@ function aiWingman(W, w, dt) {
       }
     }
   } else if (T) {
-    if (w.ac && w.ac.noRadar) {
+    if ((w.ac && w.ac.noRadar) || w.silent) {
       w.rad = { state: 'NONE', t: 0, lost: 0 };
     } else {
       w.rtick -= dt; if (w.rtick <= 0) { w.rtick += 0.1; aiRadar(W, w, T, dt); }
@@ -6563,9 +6563,9 @@ function aiWingman(W, w, dt) {
       }
       if (!w.isUav45) {
         const inFlight = () => W.missiles.some((m) => m.alive && m.owner === w && m.tgt === T);
-        if ((w2IsIr ? irLockOK(w, T, null, AI_IR_CONE_DEG) : (w.rad.state === 'TWS' || w.rad.state === 'STT')) && d < ENGAGE_RANGE && d > (isTrueAce ? 2400 : 3500) && (w.st.aim120 || 0) > 0 && w.mslT <= 0 && ang < 50 * D2R && !inFlight()) {
+        if ((w2IsIr ? irLockOK(w, T, null, AI_IR_CONE_DEG) : wingRadarOk(W, w, T)) && d < ENGAGE_RANGE && d > (isTrueAce ? 2400 : 3500) && (w.st.aim120 || 0) > 0 && w.mslT <= 0 && ang < 50 * D2R && !inFlight()) {
           w.st.aim120--; w.mslT = isTrueAce ? 7 : 10; launch(W, w, w2Key, T); msg(W, `${w.squadLabel || w.code}: ${w2IsIr ? 'FOX TWO' : 'FOX THREE'}`, 2);
-        } else if ((w3IsArh ? (w.rad.state === 'TWS' || w.rad.state === 'STT') : w.rad.state === 'STT') && d < ENGAGE_RANGE && d > 3000 && (w.st.aim7 || 0) > 0 && w.mslT <= 0 && ang < 45 * D2R && !inFlight()) {
+        } else if ((w3IsArh ? wingRadarOk(W, w, T) : w.rad.state === 'STT') && d < ENGAGE_RANGE && d > 3000 && (w.st.aim7 || 0) > 0 && w.mslT <= 0 && ang < 45 * D2R && !inFlight()) {
           w.st.aim7--; w.mslT = isTrueAce ? 8 : 11; launch(W, w, w3Key, T); msg(W, `${w.squadLabel || w.code}: ${w3IsArh ? 'FOX THREE' : 'FOX ONE'}`, 2);
         }
         if (d < 6000 && ang < 30 * D2R && (w.st.aim9 || 0) > 0 && w.msl9T <= 0 && !inFlight() && irLockOK(w, T, null, AI_IR_CONE_DEG)) {
@@ -6581,9 +6581,9 @@ function aiWingman(W, w, dt) {
       spd = d > 15000 ? 360 : 285;
       nmax = 6.5;
       const inFlight = () => W.missiles.some((m) => m.alive && m.owner === w && m.tgt === T);
-      if ((w2IsIr ? irLockOK(w, T, null, AI_IR_CONE_DEG) : (w.rad.state === 'TWS' || w.rad.state === 'STT')) && d < ENGAGE_RANGE * 0.75 && d > 4500 && (w.st.aim120 || 0) > 0 && w.mslT <= 0 && ang < 40 * D2R && !inFlight()) {
+      if ((w2IsIr ? irLockOK(w, T, null, AI_IR_CONE_DEG) : wingRadarOk(W, w, T)) && d < ENGAGE_RANGE * 0.75 && d > 4500 && (w.st.aim120 || 0) > 0 && w.mslT <= 0 && ang < 40 * D2R && !inFlight()) {
         w.st.aim120--; w.mslT = 16; launch(W, w, w2Key, T); msg(W, `${w.squadLabel || w.code}: ${w2IsIr ? 'FOX TWO' : 'FOX THREE'}`, 2);
-      } else if ((w3IsArh ? (w.rad.state === 'TWS' || w.rad.state === 'STT') : w.rad.state === 'STT') && d < ENGAGE_RANGE * 0.75 && d > 4000 && (w.st.aim7 || 0) > 0 && w.mslT <= 0 && ang < 38 * D2R && !inFlight()) {
+      } else if ((w3IsArh ? wingRadarOk(W, w, T) : w.rad.state === 'STT') && d < ENGAGE_RANGE * 0.75 && d > 4000 && (w.st.aim7 || 0) > 0 && w.mslT <= 0 && ang < 38 * D2R && !inFlight()) {
         w.st.aim7--; w.mslT = 16; launch(W, w, w3Key, T); msg(W, `${w.squadLabel || w.code}: ${w3IsArh ? 'FOX THREE' : 'FOX ONE'}`, 2);
       }
       if (d < 3800 && ang < 20 * D2R && (w.st.aim9 || 0) > 0 && w.msl9T <= 0 && !inFlight() && irLockOK(w, T, null, AI_IR_CONE_DEG)) {
@@ -6596,9 +6596,9 @@ function aiWingman(W, w, dt) {
       spd = d > 15000 ? 420 : 330;
       const isHardcoreApex = typeof isHardcoreApexDiff === 'function' && isHardcoreApexDiff();
       const inFlight = () => W.missiles.some((m) => m.alive && m.owner === w && m.tgt === T);
-      if ((w2IsIr ? irLockOK(w, T, null, AI_IR_CONE_DEG) : (w.rad.state === 'TWS' || w.rad.state === 'STT')) && d < ENGAGE_RANGE && d > 4000 && (w.st.aim120 || 0) > 0 && w.mslT <= 0 && ang < 50 * D2R && !inFlight()) {
+      if ((w2IsIr ? irLockOK(w, T, null, AI_IR_CONE_DEG) : wingRadarOk(W, w, T)) && d < ENGAGE_RANGE && d > 4000 && (w.st.aim120 || 0) > 0 && w.mslT <= 0 && ang < 50 * D2R && !inFlight()) {
         w.st.aim120--; w.mslT = isHardcoreApex ? 12 : 8.5; launch(W, w, w2Key, T); msg(W, `${w.code}: ${w2IsIr ? 'FOX TWO' : 'FOX THREE'}`, 2);
-      } else if ((w3IsArh ? (w.rad.state === 'TWS' || w.rad.state === 'STT') : w.rad.state === 'STT') && d < ENGAGE_RANGE && d > 3500 && (w.st.aim7 || 0) > 0 && w.mslT <= 0 && ang < 45 * D2R && !inFlight()) {
+      } else if ((w3IsArh ? wingRadarOk(W, w, T) : w.rad.state === 'STT') && d < ENGAGE_RANGE && d > 3500 && (w.st.aim7 || 0) > 0 && w.mslT <= 0 && ang < 45 * D2R && !inFlight()) {
         w.st.aim7--; w.mslT = isHardcoreApex ? 13 : 9.5; launch(W, w, w3Key, T); msg(W, `${w.code}: ${w3IsArh ? 'FOX THREE' : 'FOX ONE'}`, 2);
       }
       if (d < 5000 && ang < 25 * D2R && (w.st.aim9 || 0) > 0 && w.msl9T <= 0 && !inFlight() && irLockOK(w, T, null, AI_IR_CONE_DEG)) {

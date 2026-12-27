@@ -2369,6 +2369,9 @@ window.addEventListener('keydown', (e) => {
     case 'Numpad1': case 'Numpad2': case 'Numpad3': case 'Numpad4': case 'Numpad5':
       if (!W.isMultiplayer) wingCommand(W, +e.code.slice(6));
       break;
+    case 'Numpad6':
+      if (!W.isMultiplayer && typeof cycleWingmanEmcon === 'function' && cycleWingmanEmcon(W)) beep(700, 0.05, 0.035);
+      break;
     case 'Quote': case 'Slash': case 'NumpadDecimal':
       e.preventDefault();
       if (!W.isMultiplayer && typeof cycleWingmanSelect === 'function') cycleWingmanSelect(W);

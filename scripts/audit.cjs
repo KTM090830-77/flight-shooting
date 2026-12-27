@@ -3035,6 +3035,50 @@ try {
       }
     });
 
+    // 4b-COOP) 협동 삼각측량 + 윙맨 전파 통제(Numpad 6)
+    tryRun('Cooperative triangulation and wingman EMCON', () => {
+      const _msg = msg, _call = call, _gate = canSquadFireMissile, _cease = isTestCeasefire, savedAll = TECH_TREE_STATE.unlockAll, savedDiff = DIFF.key;
+      msg = () => {}; call = () => {}; canSquadFireMissile = () => true; isTestCeasefire = () => false; TECH_TREE_STATE.unlockAll = true;
+      try {
+        const mk = (ac, diff) => {
+          const w = newWorld({ difficulty: diff || 'normal', loadout: 0, aircraft: ac, mission: 1, air: true, god: true });
+          const P = w.player;
+          for (const x of w.escorts.concat(w.bombers)) x.alive = false;
+          w.decoys = []; w.missiles = []; w.testNoEnemyFire = false;
+          P.pos = [0, 6000, 0]; P.vel = [0, 0, 250]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; P.psv = {}; P.radar.tracks = {}; P.radar.tgt = null; P.radar.sensor = 'OFF'; P.radarEmpT = 0;
+          const e = w.escorts[0];
+          Object.assign(e, { alive: true, f: [0, 0, -1], ac: AIRCRAFT.su27, acKey: 'su27', model: 'su27', code: '27', ace: null, stealthLock: 0, friendly: false, cloaked: false, _psv: null, _psvSilentT: 0, _psvCd: 0 });
+          e.rad = { state: 'RWS', t: 0, lost: 0 }; e.pos = [0, 6000, 50000]; e.vel = [0, 0, -200];
+          const mate = (key, x, i) => { const m = mkWingman(i || 0, [x, 6000, 0], [0, 0, 250], key); m.alive = true; return m; };
+          w.wingmen = [];
+          return { w, P, e, mate };
+        };
+        const until = (S, max) => { for (let i = 0; i < Math.round(max / DT); i++) { S.w.t += DT; stepPassiveGeo(S.w, S.P, DT); if (passiveSolution(S.P, S.e.id)) return (i + 1) * DT; } return -1; };
+        { const S = mk('f35a'); S.w.wingmen = [S.mate('f35a', 12000)];
+          const t = until(S, 20); if (!(t > 0.9 && t < 1.2) || !S.P.psv[S.e.id].coop || Math.abs(S.P.psv[S.e.id].errFrac - 0.01) > 1e-9) throw new Error('coop triangulation must be immediate: ' + t);
+          const near = mk('f35a'); near.w.wingmen = [near.mate('f35a', 200)]; const t2 = until(near, 20); if (!(t2 > 10) || near.P.psv[near.e.id].coop) throw new Error('close formation must not count: ' + t2);
+          const other = mk('f35a'); other.w.wingmen = [other.mate('f16', 12000)]; if (!(until(other, 20) > 10)) throw new Error('non-passive wingman must not count'); }
+        { const S = mk('f35a'); const a = S.mate('f16', 500, 0), b = S.mate('f16', -500, 1); S.w.wingmen = [a, b]; S.w.wingSel = 0; S.w.wingEmcon = 'NORMAL';
+          if (cycleWingmanEmcon(S.w) !== 'SILENT' || !a.silent || !b.silent) throw new Error('all silent');
+          if (cycleWingmanEmcon(S.w) !== 'ILLUM' || a.silent || !b.silent) throw new Error('one illuminator');
+          if (cycleWingmanEmcon(S.w) !== 'NORMAL' || a.silent || b.silent) throw new Error('back to normal');
+          S.w.wingSel = 2; if (cycleWingmanEmcon(S.w) !== 'SILENT' || a.silent || !b.silent) throw new Error('selected wingman only');
+          b.rad = { state: 'NONE', t: 0, lost: 0 };
+          if (wingRadarOk(S.w, b, S.e)) throw new Error('silent wingman without any track must hold fire');
+          a.tgt = S.e; a.rad = { state: 'TWS', t: 0, lost: 0 };
+          if (!wingRadarOk(S.w, b, S.e)) throw new Error('silent wingman must use the illuminator track');
+          b.st.aim120 = 4; const m = launch(S.w, b, 'aim120', S.e); if (!m.psv || !passiveTrackFor(S.w, b, S.e, m)) throw new Error('silent wingman missile guidance'); }
+        { const run = (silent) => { const S = mk('f16', 'hard'); const P = S.P, e = S.e; const w1 = S.mate('f16', 2000, 0); S.w.wingmen = [w1]; w1.silent = silent; w1.rad = { state: silent ? 'NONE' : 'TWS', t: 0, lost: 0 };
+            Object.assign(e, { code: '22s', model: 'f22', ac: AIRCRAFT.f22, acKey: 'f22', crippledSpin: false, fcsStall: false, mslT: 0, pos: [0, 6000, 40000], rad: { state: 'NONE', t: 0, lost: 0 } });
+            e.st = e.st || {}; e.st.aim120 = 4;
+            for (let i = 0; i < 20 / DT && !S.w.missiles.length; i++) stepAiPassive(S.w, DT);
+            return { m: S.w.missiles[0], w1 }; };
+          const on = run(false); if (!on.m || on.m.tgt !== on.w1) throw new Error('AI passive shooter must engage a radiating wingman');
+          if (run(true).m) throw new Error('silent wingman must not be found passively'); }
+        if (!TUTORIAL_DEFS.coop_geo || TUTORIAL_DEFS.coop_geo.steps.length !== 3 || !TUTORIAL_DEFS.wing_emcon || TUTORIAL_DEFS.wing_emcon.steps.length !== 3) throw new Error('coop / wingman tutorials missing');
+      } finally { msg = _msg; call = _call; canSquadFireMissile = _gate; isTestCeasefire = _cease; TECH_TREE_STATE.unlockAll = savedAll; setDifficulty(savedDiff); }
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

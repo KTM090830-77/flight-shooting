@@ -3776,6 +3776,15 @@ function checkFeatureTutorials(W, P) {
     const s = Object.values(P.psv || {}).find((x) => x.ready && x.e.alive);
     if (s && startTutorial(W, 'passive_geo', s.e)) return;
   }
+  if (!hasSeenTutorial('coop_geo')) {
+    const c = Object.values(P.psv || {}).find((x) => x.ready && x.coop && x.e.alive);
+    if (c && startTutorial(W, 'coop_geo', c.e)) return;
+  }
+  // 윙맨 전파 통제: 수동 탐지를 쓰는 적이 있는 HARD 이상에서 RWR에 걸렸을 때
+  if (!hasSeenTutorial('wing_emcon') && typeof PASSIVE_GEO !== 'undefined' && PASSIVE_GEO.aiDiffs.includes(DIFF.key) && (W.rwr || []).length) {
+    const mate = (typeof getCoreWingmen === 'function' ? getCoreWingmen(W) : []).find((w) => w.alive && !w.gs && !w.silent && !(w.ac && w.ac.noRadar));
+    if (mate && (W.escorts || []).some((e) => e.alive && passiveAiMode(e)) && startTutorial(W, 'wing_emcon', mate)) return;
+  }
   // 4) 첫 L밴드 접촉
   if (!hasSeenTutorial('lband_warning') && (P.lband || []).length) startTutorial(W, 'lband_warning', null);
 }

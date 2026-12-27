@@ -2341,6 +2341,26 @@ const TUTORIAL_DEFS = {
       { text: '레이더를 끄면 적기는 미사일 근접 전까지 미사일의 존재를 모릅니다.', focus: 'CUSTOM_BOX', box: 'scope', label: '레이더 끄기 (I 키)', dur: 5.0 },
     ],
   },
+  coop_geo: {
+    key: 'coop_geo',
+    title: 'TACTICAL GUIDE // 협동 삼각측량',
+    col: '#ffb347',
+    steps: [
+      { text: '아군기와 함께 적기의 거리를 확정했습니다.', focus: 'CUSTOM_REF', label: '협동 항적', sub: 'COOP 표시', dur: 4.2 },
+      { text: '수동 탐지 기체끼리 간격을 벌려 비행하면 거리를 즉시 알 수 있습니다.', focus: 'CUSTOM_BOX', box: 'scope', label: '아군기와 시선이 벌어질수록 유리', dur: 5.0 },
+      { text: '타겟 전환(T) 후 레이더를 켜지 않고 사격하십시오.', focus: 'CUSTOM_BOX', box: 'wpn', label: '능동 레이더 유도 미사일', dur: 4.8 },
+    ],
+  },
+  wing_emcon: {
+    key: 'wing_emcon',
+    title: 'TACTICAL GUIDE // 윙맨 전파 통제',
+    col: '#8de4ff',
+    steps: [
+      { text: '적 레이더가 편대를 탐지했습니다.', focus: 'HUD_RWR', dur: 4.0 },
+      { text: '윙맨에게 전파 침묵(Numpad 6)을 명령하면 적의 RWR에 잡히지 않습니다.', focus: 'CUSTOM_REF', label: '윙맨', sub: 'Numpad 6: 송신 → 침묵 → 1기 조사', dur: 5.2 },
+      { text: '한 기에게만 조사를 맡기고 나머지는 조용히 사격하십시오.', focus: 'CUSTOM_REF', label: '조사 담당 윙맨', sub: '나머지는 편대 항적으로 발사', dur: 5.0 },
+    ],
+  },
   lband_warning: {
     key: 'lband_warning',
     title: 'TACTICAL GUIDE // L밴드 방위 경고',
