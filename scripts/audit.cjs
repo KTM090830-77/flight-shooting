@@ -2917,6 +2917,15 @@ try {
       } finally { msg = _msg; }
     });
 
+    // 4b-BAL5) 출처 확인 조사각 표 (docs/RADAR_SCAN_ANGLES.md)
+    tryRun('Balance stage 5: sourced radar scan angles', () => {
+      const lim = (k) => { const L = getRadarScanLimits(AIRCRAFT[k]); return L.az + '/' + L.el + '/' + L.mech; };
+      const want = { mig29smt: '85/50/0', mig29kr: '85/50/0', su27: '60/55/0', mig21: '30/18/0', mig25rb: '55/45/0', f18c: '70/60/0', harrier2p: '70/60/0',
+        f4e: '60/60/0', xfv12a: '60/60/0', rafale: '70/60/0', rafale_m: '70/60/0', j10c: '60/60/0', jh7a: '60/60/0', su35: '60/60/60', su30sm2: '74/60/0', f22: '72/60/0' };
+      for (const k in want) if (lim(k) !== want[k]) throw new Error(k + ' scan limits ' + lim(k) + ' != ' + want[k]);
+      for (const k in RADAR_SCAN_DEG) if (!AIRCRAFT[k] || AIRCRAFT[k].noRadar) throw new Error('RADAR_SCAN_DEG has a key without radar: ' + k);
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

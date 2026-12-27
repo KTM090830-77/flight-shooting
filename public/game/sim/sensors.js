@@ -285,6 +285,8 @@ function getRadarScanLimits(ac) {
   const base = (p && p.fovDeg) || 60;
   const mech = (ac && RADAR_MECH_DRIVE_DEG[ac.key]) || 0;
   if (mech) return { az: RADAR_GIMBAL_WINDOW_DEG, el: RADAR_GIMBAL_WINDOW_DEG, mech };
+  const src = ac && RADAR_SCAN_DEG[ac.key];
+  if (src) return { az: src[0], el: src[1], mech: 0 };
   return { az: (p && p.azDeg) || base, el: (p && p.elDeg) || Math.min(base, 60), mech: 0 };
 }
 function isMovableRadarAc(ac) { return !!(ac && RADAR_MECH_DRIVE_DEG[ac.key] && !ac.noRadar); }

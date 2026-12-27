@@ -2121,6 +2121,19 @@ const IR_CONE_DEG = 1.5;
 const RADAR_GIMBAL_WINDOW_DEG = 60;
 const RADAR_SLEW_DEG_S = 60;   // 안테나 구동 속도(deg/s): O 키 순회 · 자유 시점 정렬 · STT 추종 공용
 const RADAR_MECH_DRIVE_DEG = { su35: 60, ef2000: 40, gripen_e: 40 };
+// 출처가 확인된 실기 조사각 [좌우 ±, 상하 ±] (근거 · 등급: docs/RADAR_SCAN_ANGLES.md). 여기 없는 기체는 RADAR_PROFILE.fovDeg 규칙을 쓴다
+const RADAR_SCAN_DEG = {
+  mig29smt: [85, 50], mig29kr: [85, 50],   // Zhuk-ME
+  su27: [60, 55],                          // N001
+  mig21: [30, 18],                         // RP-22SM
+  mig25rb: [55, 45],                       // RP-25M
+  f18c: [70, 60],                          // AN/APG-73
+  harrier2p: [70, 60],                     // AN/APG-65
+  f4e: [60, 60], xfv12a: [60, 60],         // AN/APQ-120
+  rafale: [70, 60], rafale_m: [70, 60],    // RBE2 AESA
+  j10c: [60, 60],                          // KLJ-7A
+  jh7a: [60, 60],                          // JL-10A
+};
 // IR 시커 모드(P.irMode: MAN / HOLD / SCAN) 공용 상수. HOLD: 락 유지(추적 각속도 한계 초과 시 해제), SCAN: 전방 자동 탐색
 const IR_TRACK_RATE_DEG = 70;      // 시커 추적 각속도 한계(deg/s). 시선(LOS) 각속도가 이를 넘는 상태가 IR_TRACK_RATE_HYST_T 지속되면 락 해제
 const IR_TRACK_RATE_HYST_T = 0.15; // 한계 초과 지속 시간(초): 한 프레임 스파이크로는 해제하지 않는다
