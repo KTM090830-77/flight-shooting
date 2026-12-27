@@ -234,7 +234,7 @@ const TECH_TREE_AIRCRAFT = {
   m2000:          { key: 'm2000',          nation: 'eur', gen: '4',   genIdx: 1, col: 1, row: 0, cost: 20,  prereq: ['mirage3'],                  role: '4세대 FBW 델타' },
   ef2000:         { key: 'ef2000',         nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 0, cost: 35,  prereq: ['m2000'],                    role: '슈퍼크루즈 제공' },
   f35a_eur:       { key: 'f35a_eur',       nation: 'eur', gen: '5',   genIdx: 3, col: 3, row: 0, cost: 72,  prereq: ['ef2000', 'harrier2p'],      prereqMode: 'ANY', role: '유럽 5세대 스텔스' },
-  gcap:           { key: 'gcap',           nation: 'eur', gen: '6',   genIdx: 4, col: 4, row: 0, cost: 102, prereq: ['f35a_eur', 'f35b_eur', 'gripen_e'], prereqMode: 'ANY', role: '6세대 템페스트 제공' },
+  gcap:           { key: 'gcap',           nation: 'eur', gen: '6',   genIdx: 4, col: 4, row: 0, cost: 134, prereq: ['f35a_eur', 'f35b_eur', 'gripen_e'], prereqMode: 'ANY', role: '6세대 템페스트 제공' },
   rafale:         { key: 'rafale',         nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 1, cost: 40,  prereq: ['m2000'],                    role: '공군 옴니롤' },
   rafale_f5:      { key: 'rafale_f5',      nation: 'eur', gen: '4.5', genIdx: 2, col: 3, row: 1, cost: 64,  prereq: ['rafale'],                   role: '공군 차세대 옴니롤' },
   // [✈ 공군 공격] Row 2
@@ -253,8 +253,8 @@ const TECH_TREE_AIRCRAFT = {
   // [🇸🇪 스웨덴 사브] Row 5
   j35j:           { key: 'j35j',           nation: 'eur', gen: '3',   genIdx: 0, col: 0, row: 5, cost: 0,   prereq: [],                           starter: true, role: '3세대 이중델타 코브라' },
   ja37:           { key: 'ja37',           nation: 'eur', gen: '4',   genIdx: 1, col: 1, row: 5, cost: 20,  prereq: ['j35j'],                     role: '4세대 역추진 카나드' },
-  gripen_c:       { key: 'gripen_c',       nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 5, cost: 34,  prereq: ['ja37'],                     role: '4.5세대 도로기지 경량기' },
-  gripen_e:       { key: 'gripen_e',       nation: 'eur', gen: '4.5', genIdx: 2, col: 3, row: 5, cost: 52,  prereq: ['gripen_c'],                 role: '4.5세대 광각 AESA·EW' },
+  gripen_c:       { key: 'gripen_c',       nation: 'eur', gen: '4.5', genIdx: 2, col: 2, row: 5, cost: 24,  prereq: ['ja37'],                     role: '4.5세대 도로기지 경량기' },
+  gripen_e:       { key: 'gripen_e',       nation: 'eur', gen: '4.5', genIdx: 2, col: 3, row: 5, cost: 30,  prereq: ['gripen_c'],                 role: '4.5세대 광각 AESA·EW' },
 
   // 🇨🇳 China (15기: 공군전투 6[+J-16D] + 해군함재 3 + 공군공격·폭격 6[+H-6K/H-20] · 무료 시작 2기)
   // [✈ 공군 전투] Row 0

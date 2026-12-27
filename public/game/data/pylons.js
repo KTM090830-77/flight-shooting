@@ -942,7 +942,7 @@ function getPylonSchema(ac, mission) {
       // 실기 J-20 고증: 내부 측창 PL-10 2발 + 내부 주창 PL-15/PL-12 최대 6발 또는 LS-6 4발, 외부 습식 2 포함 4스테이션
       const sideBay = [_mkOpt('pl10', 1)];
       const mainBay = [_mkOpt('pl15', 3), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('mk84', 1)];
-      const extWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('mk84', 1)];
+      const extWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('pl17', 1)]; // PL-17은 외부 내익 전용
       const extOut = [_mkOpt('pl15', 2), _mkOpt('pl12', 2)];
       S.push(
         _mkStation('IB-L', '내부 좌측창 PL-10', 'internal', -0.18, -0.38, 0.52, sideBay),
@@ -1344,7 +1344,7 @@ function getPylonSchema(ac, mission) {
       const tipOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
       const outOpts = [_mkOpt('pl10', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1)];
       const midOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1), _mkOpt('pl17', 1)];
       const intakeOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2)];
       const clOpts = [_mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('mk84', 2), _mkOpt('mk84', 1), _mkOpt('ls6', 2)];
       S.push(
@@ -2720,7 +2720,7 @@ function getPylonSchema(ac, mission) {
     case 'j35': {
       // 중국 해군 5세대 EMALS 함재 스텔스기 J-35 Gyrfalcon: 내부창 4 + 외부 Beast 4 (PL-17 / PL-15 / PL-10 / LS-6 / YJ-12 / Kh-31P)
       const sideBay = [_mkOpt('pl10', 1), _mkOpt('pl15', 1)];
-      const mainBay = [_mkOpt('pl17', 1), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('kh31p', 1)];
+      const mainBay = [_mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('kh31p', 1)]; // PL-17(약 6m)은 내부창 탑재 불가 → 외부 내익 전용
       const extOut  = [_mkOpt('pl15', 1), _mkOpt('pl10', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1)];
       const extIn   = [_mkOpt('droptank', 1), _mkOpt('ashm', 1), _mkOpt('pl17', 1), _mkOpt('pl15', 2), _mkOpt('kh31p', 1), _mkOpt('ls6', 2)];
       S.push(

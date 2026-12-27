@@ -2812,6 +2812,28 @@ try {
       if (fails.length) throw new Error('IR seeker modes: ' + fails.join(' | '));
     });
 
+    // 4b-BAL1) 밸런스 계획 1단계: F-15S/MTD 레이더 90/70km · PL-17 외부창 전용(J-35·J-20)·J-16 허용 · Gripen 인하분 GCAP 이전
+    tryRun('Balance stage 1: S/MTD radar, PL-17 external only, Gripen/GCAP KP', () => {
+      const rp = RADAR_PROFILE.f15smtd;
+      if (rp.detRangeM !== 90000 || rp.lockRangeM !== 70000 || !(rp.detRangeM < RADAR_PROFILE.f15.detRangeM)) throw new Error('f15smtd radar must be 90/70 km and below F-15C');
+      const savedAll = TECH_TREE_STATE.unlockAll; TECH_TREE_STATE.unlockAll = true;   // 미해금이면 필터가 PL-17을 PL-15로 바꾼다
+      try {
+      for (const k of ['j35', 'j20', 'j16']) {
+        let ext = 0;
+        for (const st of getPylonSchema(k, 1).stations) {
+          const has = (st.options || []).some((o) => o.wpnId === 'pl17');
+          if (!has) continue;
+          if (st.zone !== 'external') throw new Error(k + ' PL-17 must not be offered in ' + st.zone + ' station ' + st.id);
+          ext += 1;
+        }
+        if (ext !== 2) throw new Error(k + ' must offer PL-17 on exactly 2 external stations, got ' + ext);
+      }
+      } finally { TECH_TREE_STATE.unlockAll = savedAll; }
+      const T = TECH_TREE_AIRCRAFT;
+      if (T.gripen_c.cost !== 24 || T.gripen_e.cost !== 30 || T.gcap.cost !== 134) throw new Error('Gripen / GCAP costs wrong');
+      if (T.ja37.cost + T.gripen_c.cost + T.gripen_e.cost + T.gcap.cost !== 208) throw new Error('Gripen route to GCAP must stay 208 KP');
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
