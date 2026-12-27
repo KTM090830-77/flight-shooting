@@ -2310,6 +2310,47 @@ const ENEMY_ENCYCLOPEDIA = {
 };
 
 const TUTORIAL_DEFS = {
+  // ----- 센서 · 전자전 기능 첫 조우 튜토리얼 (필요한 순간에 1회) -----
+  ir_seeker_mode: {
+    key: 'ir_seeker_mode',
+    title: 'TACTICAL GUIDE // 열추적 시커 모드',
+    col: '#7dff8a',
+    steps: [
+      { text: '열추적 시커가 표적을 놓쳤습니다.', focus: 'CUSTOM_REF', label: '놓친 표적', sub: '시커 원(1.5°) 밖으로 벗어났습니다', dur: 4.0 },
+      { text: 'O 키로 HOLD를 켜면 시커가 락온한 표적을 계속 따라갑니다.', focus: 'CUSTOM_BOX', box: 'wpn', label: 'IR 시커 모드 (O 키)', dur: 4.8 },
+      { text: '한 번 더 누르면 SCAN으로 바뀌어 전방의 열원을 스스로 찾습니다.', focus: 'CUSTOM_BOX', box: 'wpn', label: 'MAN → HOLD → SCAN', dur: 4.8 },
+    ],
+  },
+  radar_antenna: {
+    key: 'radar_antenna',
+    title: 'TACTICAL GUIDE // 가동형 레이더',
+    col: '#8de4ff',
+    steps: [
+      { text: '적기가 레이더 탐색 범위 밖에 있습니다.', focus: 'CUSTOM_REF', label: '탐색 범위 밖 적기', sub: '전방 ±60° 밖', dur: 4.0 },
+      { text: '열추적 무장이 아닐 때 O 키를 누르면 안테나가 좌우로 순회하며, 다시 누르면 멈춥니다.', focus: 'CUSTOM_BOX', box: 'scope', label: '레이더 화면: 점선이 현재 탐색 창', dur: 5.2 },
+      { text: '자유 시점을 쓰면 안테나가 시선을 따라가며, STT로 잡은 표적은 자동으로 추종합니다.', focus: 'CUSTOM_BOX', box: 'scope', label: '자유 시점 (Alt) · STT 자동 추종', dur: 5.2 },
+    ],
+  },
+  passive_geo: {
+    key: 'passive_geo',
+    title: 'TACTICAL GUIDE // 수동 위치탐지',
+    col: '#ffb347',
+    steps: [
+      { text: 'RWR에 탐지된 적기의 항적을 생성했습니다.', focus: 'CUSTOM_REF', label: '수동 항적', sub: '레이더를 쓰지 않고 만든 항적', dur: 4.2 },
+      { text: '타겟 전환(T)을 통해 선택 후 평소처럼 능동 레이더 유도 미사일을 쏘십시오.', focus: 'CUSTOM_BOX', box: 'wpn', label: '능동 레이더 유도 미사일', dur: 5.0 },
+      { text: '레이더를 끄면 적기는 미사일 근접 전까지 미사일의 존재를 모릅니다.', focus: 'CUSTOM_BOX', box: 'scope', label: '레이더 끄기 (I 키)', dur: 5.0 },
+    ],
+  },
+  lband_warning: {
+    key: 'lband_warning',
+    title: 'TACTICAL GUIDE // L밴드 방위 경고',
+    col: '#ffb347',
+    steps: [
+      { text: '주익의 L밴드 레이더가 스텔스기의 방향을 포착했습니다.', focus: 'CUSTOM_BOX', box: 'scope', label: '주황색 띠: 스텔스기 방위', dur: 4.4 },
+      { text: '거리는 알 수 없으며 이 접촉에는 락온할 수 없습니다.', focus: 'CUSTOM_BOX', box: 'scope', label: '방위 전용 접촉', dur: 4.2 },
+      { text: '해당 방향으로 기수를 돌려 레이더나 IRST로 확인하십시오.', focus: 'CUSTOM_BOX', box: 'scope', label: '기수를 돌려 확인', dur: 4.6 },
+    ],
+  },
   arh_incoming: {
     key: 'arh_incoming',
     title: 'TACTICAL ALERT // 중거리 레이더 유도 미사일 접근',

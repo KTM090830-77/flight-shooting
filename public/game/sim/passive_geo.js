@@ -205,7 +205,7 @@ function drawPassiveGeoHud(ctx, W) {
     if (!s.ready) { txt(ctx, s.src + ' ' + Math.round(s.prog * 100) + '%', q[0], q[1] + 24, 'rgba(255,179,71,0.8)', 'center', 10); continue; }
     ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = sel ? 2 : 1.3; ctx.beginPath();
     ctx.moveTo(q[0], q[1] - 11); ctx.lineTo(q[0] + 11, q[1]); ctx.lineTo(q[0], q[1] + 11); ctx.lineTo(q[0] - 11, q[1]); ctx.closePath(); ctx.stroke(); ctx.restore();
-    txt(ctx, (s.src === 'CUE' ? 'CUE ' : 'ESM ') + (d / 1000).toFixed(1) + 'km', q[0], q[1] + 24, col, 'center', 10.5);
+    txt(ctx, (s.src === 'CUE' ? 'CUE ' : 'ESM ') + (d / 1000).toFixed(1) + 'km' + (sel ? '' : ' [T]'), q[0], q[1] + 24, col, 'center', 10.5);
   }
 }
 function drawPassiveScope(ctx, W, box) {

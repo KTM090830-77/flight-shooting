@@ -3743,6 +3743,41 @@ function checkSituationalTutorials(W) {
       if (startTutorial(W, 'ally_asset_danger', { asset: endangeredAsset, attacker })) return;
     }
   }
+  checkFeatureTutorials(W, P);
+}
+// 센서 · 전자전 기능 첫 조우 튜토리얼. 위협 경고가 먼저다: 나를 향한 유도 미사일이 있으면 띄우지 않는다
+function checkFeatureTutorials(W, P) {
+  if ((W.rwr || []).some((r) => r.missile)) return;
+  const R = P.radar || {};
+  // 1) IR 락을 0.5초 넘게 잡았다가 놓쳤을 때
+  if (!hasSeenTutorial('ir_seeker_mode') && typeof irSeekerModeAvailable === 'function') {
+    if (irSeekerModeAvailable(P) && (P.irMode || 'MAN') === 'MAN') {
+      if (P.irTgt) {
+        if (P._tutIrTgt !== P.irTgt) { P._tutIrTgt = P.irTgt; P._tutIrSince = W.t; }
+        P._tutIrLast = W.t;
+      } else if (P._tutIrTgt) {
+        const e = P._tutIrTgt; P._tutIrTgt = null;
+        if (e.alive && P._tutIrLast - P._tutIrSince > 0.5 && W.t - P._tutIrLast < 1 && startTutorial(W, 'ir_seeker_mode', e)) return;
+      }
+    } else P._tutIrTgt = null;
+  }
+  // 2) 가동 안테나 기체: 적이 정면 창 밖 · 구동 범위 안에 있을 때
+  if (!hasSeenTutorial('radar_antenna') && typeof isMovableRadarAc === 'function' && isMovableRadarAc(P.ac) && R.sensor === 'RADAR') {
+    const L = getRadarScanLimits(P.ac);
+    const off = [...W.bombers, ...W.escorts].find((e) => {
+      if (!e.alive || e.friendly || e.side === 0 || V.dist(e.pos, P.pos) > 60000) return false;
+      const az = Math.abs(radarBodyAngles(P, V.sub(e.pos, P.pos)).az), tr = R.tracks && R.tracks[e.id];
+      return az > L.az && az <= L.az + L.mech && !(tr && tr.age < 3);
+    });
+    if (off && startTutorial(W, 'radar_antenna', off)) return;
+  }
+  // 3) 첫 수동 항적 완성
+  if (!hasSeenTutorial('passive_geo')) {
+    const s = Object.values(P.psv || {}).find((x) => x.ready && x.e.alive);
+    if (s && startTutorial(W, 'passive_geo', s.e)) return;
+  }
+  // 4) 첫 L밴드 접촉
+  if (!hasSeenTutorial('lband_warning') && (P.lband || []).length) startTutorial(W, 'lband_warning', null);
 }
 
 function enemyDisplayName(e) {

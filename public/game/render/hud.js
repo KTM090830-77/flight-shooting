@@ -4788,7 +4788,7 @@ function drawHud(ctx, W, view) {
   // IR 시커 모드 태그 (MAN / HOLD / SCAN). 래치 중에는 TRACK HOLD + 시선 각속도 / 한계, 각속도 초과 해제 직후에는 경고 점멸
   if (typeof irSeekerModeAvailable === 'function' && irSeekerModeAvailable(P)) {
     const irMd = P.irMode || 'MAN', irHeld = !!(P.irLatch && P.irTgt === P.irLatch);
-    let irTag = 'IR ' + irMd, irCol = irMd === 'MAN' ? 'rgba(195,210,200,0.8)' : irMd === 'HOLD' ? '#7dff8a' : '#8de4ff';
+    let irTag = 'IR ' + irMd + ' [O]', irCol = irMd === 'MAN' ? 'rgba(195,210,200,0.8)' : irMd === 'HOLD' ? '#7dff8a' : '#8de4ff';
     if (irHeld) {
       const om = P.irRateDeg || 0;
       irTag = 'TRACK HOLD  LOS ' + om.toFixed(0) + ' / ' + IR_TRACK_RATE_DEG + '°/s';
@@ -5213,7 +5213,7 @@ function drawRadar(ctx, W) {
     }
     ctx.restore();
     const a = Math.round(ant);
-    txt(ctx, (R.sweep ? 'ANT SWEEP ' : 'ANT ') + (a === 0 ? 'CTR' : (a > 0 ? 'R' : 'L') + Math.abs(a) + '°') + ' / ±' + SAZ + '°', x0 + w / 2, y0 + 29, '#8de4ff', 'center', 9.5);
+    txt(ctx, (R.sweep ? 'ANT SWEEP ' : 'ANT ') + (a === 0 ? 'CTR' : (a > 0 ? 'R' : 'L') + Math.abs(a) + '°') + ' / ±' + SAZ + '° [O]', x0 + w / 2, y0 + 29, '#8de4ff', 'center', 9.5);
   }
 
   if (isOff) {

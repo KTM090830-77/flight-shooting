@@ -2999,6 +2999,42 @@ try {
       } finally { msg = _msg; call = _call; canSquadFireMissile = _gate; isTestCeasefire = _cease; TECH_TREE_STATE.unlockAll = savedAll; setDifficulty(savedDiff); }
     });
 
+    // 4b-TUT) 센서 · 전자전 기능 첫 조우 튜토리얼
+    tryRun('Feature tutorials: IR seeker / movable antenna / passive geolocation / L-band', () => {
+      const saved = Object.assign({}, TUTORIALS_SEEN), _msg = msg, _call = call;
+      msg = () => {}; call = () => {};
+      try {
+        const mk = (ac, key) => {
+          for (const k in TUTORIAL_DEFS) TUTORIALS_SEEN[k] = true;
+          delete TUTORIALS_SEEN[key];
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: ac, mission: 1, air: true, god: true });
+          const P = w.player; w.rwr = []; w.tutorial = null;
+          for (const x of w.escorts.concat(w.bombers)) x.alive = false;
+          P.pos = [0, 6000, 0]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0];
+          const e = w.escorts[0]; Object.assign(e, { alive: true, friendly: false, pos: [0, 6000, 5000], vel: [0, 0, -200] });
+          return { w, P, e };
+        };
+        const must = (S, key) => {
+          if (!S.w.tutorial || S.w.tutorial.key !== key) throw new Error('tutorial not shown: ' + key);
+          const def = TUTORIAL_DEFS[key]; if (def.steps.length !== 3) throw new Error(key + ' must have 3 steps');
+          for (let i = 0; i < 3; i++) { S.w.tutorial.stepIdx = i; S.w.tutorial.totalT = 1; drawSituationalTutorial(document.getElementById('c').getContext('2d'), S.w); }
+        };
+        { const S = mk('f16', 'ir_seeker_mode'); selectWeapon(S.w, 1); S.P.irMode = 'MAN';
+          S.P.irTgt = S.e; checkFeatureTutorials(S.w, S.P); S.w.t += 0.8; checkFeatureTutorials(S.w, S.P); if (S.w.tutorial) throw new Error('IR guide must wait for a lost lock');
+          S.P.irTgt = null; S.w.t += 0.05; checkFeatureTutorials(S.w, S.P); must(S, 'ir_seeker_mode'); }
+        { const S = mk('su35', 'radar_antenna'); selectWeapon(S.w, 3); S.P.radar.sensor = 'RADAR'; S.P.radar.tracks = {};
+          S.e.pos = [20000, 6000, 3000]; checkFeatureTutorials(S.w, S.P); must(S, 'radar_antenna'); }
+        { const S = mk('f22', 'passive_geo'); S.P.psv = { [S.e.id]: { e: S.e, ready: true, src: 'CUE', errVec: [0, 0, 0] } };
+          S.w.rwr = [{ missile: true }]; checkFeatureTutorials(S.w, S.P); if (S.w.tutorial) throw new Error('missile warning must take priority');
+          S.w.rwr = []; checkFeatureTutorials(S.w, S.P); must(S, 'passive_geo'); }
+        { const S = mk('su57', 'lband_warning'); S.P.lband = [{ id: S.e.id, az: 30 }]; S.P.psv = {}; checkFeatureTutorials(S.w, S.P); must(S, 'lband_warning'); }
+      } finally {
+        msg = _msg; call = _call;
+        for (const k in TUTORIALS_SEEN) delete TUTORIALS_SEEN[k];
+        Object.assign(TUTORIALS_SEEN, saved);
+      }
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

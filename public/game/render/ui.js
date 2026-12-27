@@ -3635,6 +3635,13 @@ function drawSituationalTutorial(ctx, W) {
       '산 능선 위로 올라가 녹색 원뿔에 닿으면 적 요격기가 긴급 출격합니다',
       anchorX, anchorY, pr.onScreen ? null : pr.ang
     );
+  } else if (step.focus === 'CUSTOM_REF' && ref && ref.pos) {
+    const pr = projectWithOffscreenArrow(ref.pos);
+    const dk = (V.dist(ref.pos, P.pos) / 1000).toFixed(1);
+    drawTutorialPointerRing(ctx, pr.x, pr.y, rJump + 4, col, `${step.label} (${dk}km)`, step.sub || '', anchorX, anchorY, pr.onScreen ? null : pr.ang);
+  } else if (step.focus === 'CUSTOM_BOX') {
+    if (step.box === 'scope') drawTutorialBoxHighlight(ctx, 16, VH - 175, 224, 155, col, step.label, anchorX, anchorY, 'top');
+    else drawTutorialBoxHighlight(ctx, VW - 436, VH - 205, 226, 180, col, step.label, anchorX, anchorY, 'top');
   } else if (step.focus === 'HUD_MINI_RADAR') {
     drawTutorialBoxHighlight(ctx, 16, VH - 175, 224, 155, '#7dff8a', '근접 레이더망 스코프 (붉은 탐지 원 우회 & M키 전체 지도)', anchorX, anchorY, 'top');
   } else if (step.focus === 'SURFACED_SUB' && W.sub) {
