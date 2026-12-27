@@ -278,6 +278,69 @@ function irstDetectRange(sh, e) {
   return (isAb ? abR : dryR) * (1 - 0.55 * cloudCov);
 }
 
+// ===== 레이더 조사각 · 가동 안테나 =====
+// R.antAz / R.antEl: 안테나 창 중심(도, 기체 좌표, +az = 우측) · R.sweep: O 키 순회 중. 우선순위: STT 추종 > 자유 시점 > 순회 · 정지 위치
+function getRadarScanLimits(ac) {
+  const p = (typeof getRadarProfile === 'function' && ac) ? getRadarProfile(ac) : null;
+  const base = (p && p.fovDeg) || 60;
+  const mech = (ac && RADAR_MECH_DRIVE_DEG[ac.key]) || 0;
+  if (mech) return { az: RADAR_GIMBAL_WINDOW_DEG, el: RADAR_GIMBAL_WINDOW_DEG, mech };
+  return { az: (p && p.azDeg) || base, el: (p && p.elDeg) || Math.min(base, 60), mech: 0 };
+}
+function isMovableRadarAc(ac) { return !!(ac && RADAR_MECH_DRIVE_DEG[ac.key] && !ac.noRadar); }
+function radarScopeAzDeg(ac) { const L = getRadarScanLimits(ac); return Math.max(60, L.mech ? L.az + L.mech : L.az); }
+function radarBodyAngles(P, rel) {
+  const x = V.dot(rel, P.r), y = V.dot(rel, P.u), z = V.dot(rel, P.f);
+  return { az: Math.atan2(x, z) * R2D, el: Math.atan2(y, Math.hypot(x, z)) * R2D };
+}
+function radarInScan(P, rel, scale) {
+  const L = getRadarScanLimits(P.ac), R = P.radar || {}, k = scale || 1, a = radarBodyAngles(P, rel);
+  const daz = ((a.az - (L.mech ? (R.antAz || 0) : 0) + 540) % 360) - 180;
+  return Math.abs(daz) < L.az * k && Math.abs(a.el - (L.mech ? (R.antEl || 0) : 0)) < L.el * k;
+}
+function stepRadarAntenna(W, P, dt) {
+  const R = P.radar;
+  if (!R || !isMovableRadarAc(P.ac)) return;
+  const mech = RADAR_MECH_DRIVE_DEG[P.ac.key];
+  let az = R.antAz || 0, el = R.antEl || 0;
+  if (R.sweep && typeof irSeekerModeAvailable === 'function' && irSeekerModeAvailable(P)) R.sweep = false; // IR 시커 무장으로 바꾸면 그 위치에서 정지
+  const sttSet = R.sttSet || [];
+  const sttId = sttSet.includes(R.tgt) ? R.tgt : sttSet[0];
+  const sttTr = sttId != null && R.tracks ? R.tracks[sttId] : null;
+  let want = null;
+  if (sttTr && sttTr.e && sttTr.e.alive) want = radarBodyAngles(P, V.sub(sttTr.e.pos, P.pos));
+  else if (P.seekDir) want = radarBodyAngles(P, P.seekDir);
+  else if (R.sweep) {
+    R.sweepDir = R.sweepDir || 1;
+    let nx = az + R.sweepDir * RADAR_SLEW_DEG_S * dt;
+    if (nx >= mech) { nx = mech; R.sweepDir = -1; } else if (nx <= -mech) { nx = -mech; R.sweepDir = 1; }
+    az = nx;
+    el -= clamp(el, -RADAR_SLEW_DEG_S * dt, RADAR_SLEW_DEG_S * dt);
+  }
+  if (want) {
+    // 기계 구동 한계(원형)로 자른 뒤 구동 속도만큼 접근
+    const m = Math.hypot(want.az, want.el), k = m > mech ? mech / m : 1;
+    const dx = want.az * k - az, dy = want.el * k - el, d = Math.hypot(dx, dy), step = RADAR_SLEW_DEG_S * dt;
+    const f = d > step ? step / d : 1;
+    az += dx * f; el += dy * f;
+  }
+  const mm = Math.hypot(az, el);
+  if (mm > mech) { az *= mech / mm; el *= mech / mm; }
+  R.antAz = az; R.antEl = el;
+}
+function toggleRadarSweep(W) {
+  const P = W && W.player; if (!P || !P.alive || !isMovableRadarAc(P.ac)) return false;
+  const R = P.radar;
+  if (R.sensor && R.sensor !== 'RADAR') { msg(W, '레이더가 켜져 있지 않아 안테나를 움직일 수 없습니다 (I키)', 2.0); return false; }
+  R.sweep = !R.sweep;
+  if (R.sweep) { R.sweepDir = R.sweepDir || 1; msg(W, '레이더 안테나 순회 시작 (O키: 현재 위치에서 정지)', 2.2); }
+  else {
+    const a = Math.round(R.antAz || 0);
+    msg(W, '레이더 안테나 정지: ' + (a === 0 ? '정면' : (a > 0 ? '우 ' : '좌 ') + Math.abs(a) + '°'), 2.2);
+  }
+  return true;
+}
+
 function getEffectiveRadarRanges(P, e, W) {
   const rProf = (typeof getRadarProfile === 'function' && P && P.ac)
     ? getRadarProfile(P.ac)
@@ -1357,7 +1420,7 @@ function updatePlayerEwRadarEffects(W) {
       const fwdHor = V.norm([P.f[0], 0, P.f[2]]) || [0, 0, 1];
       const rightHor = [fwdHor[2], 0, -fwdHor[0]];
       const azRad = Math.atan2(rel[0] * rightHor[0] + rel[2] * rightHor[2], rel[0] * fwdHor[0] + rel[2] * fwdHor[2]);
-      hostileJamAzFrac = clamp(azRad / (60 * D2R), -0.95, 0.95);
+      hostileJamAzFrac = clamp(azRad / (radarScopeAzDeg(P.ac) * D2R), -0.95, 0.95);
     }
   }
   const totalJamLvl = Math.max(hostileJamLvl, friendlyJamInterfere * 2.2);
@@ -1448,6 +1511,7 @@ function stepRadar(W, P, dt) {
     P.gmtiLock = null;
     return;
   }
+  stepRadarAntenna(W, P, dt);
   R.timer -= dt; if (R.timer > 0) return; R.timer += 0.1;
   if (typeof stepGmtiRadar === 'function') stepGmtiRadar(W, P);
   if (typeof stepReconPodAndDl === 'function') stepReconPodAndDl(W, P, 0.1);
@@ -1530,8 +1594,7 @@ function stepRadar(W, P, dt) {
       const irFov = ((typeof IRST_SPEC !== 'undefined' && IRST_SPEC.fovDeg) || 40) * D2R;
       det = d <= maxIrD && V.angle(rel, P.f) < irFov && hasLOS(P.pos, e.pos);
     } else {
-      const effFov = eff.fovRad * (realRadOn ? 0.76 : 1.0);
-      det = d < eff.detR * radEnvMul && V.angle(rel, P.f) < effFov && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
+      det = d < eff.detR * radEnvMul && radarInScan(P, rel, realRadOn ? 0.76 : 1.0) && tr.blockT <= 0 && hasLOS(P.pos, e.pos);
     }
     // 광학 위장 기체(원격 플레이어 등): 거리 구간 규칙 — 레이더는 radar, IRST는 육안(eye) 규칙 (sim/optical_camo.js cloakVisibility)
     if (e.cloaked && typeof cloakVisibility === 'function') {
@@ -1855,6 +1918,7 @@ function cycleIrSeekerMode(W) {
 function handleIrModeKey(W) {
   const P = W && W.player; if (!P || !P.alive) return null;
   if (irSeekerModeAvailable(P)) { cycleIrSeekerMode(W); return 'IR'; }
+  if (isMovableRadarAc(P.ac)) return toggleRadarSweep(W) ? 'SWEEP' : null;   // 가동 안테나 기체: O = 순회 시작/정지 (레이더 토글은 I)
   const k = activeIrWpnKey(P);
   if (k && WPN[k] && WPN[k].cagedOnly && P.ac && P.ac.noRadar) { cycleIrSeekerMode(W); return 'REFUSED'; }
   toggleRadarSensor(W);

@@ -1727,7 +1727,7 @@ function stepMissile(W, m, dt) {
           } else if (w.terminalStt && !m.illum && !m.lost && V.dist(m.pos, o.pos) <= w.terminalStt) {   // AIM-7P 자동 종말 조명: 레이더가 표적에 자동으로 STT를 건다
             const Rr = own.radar, trk = Rr && Rr.tracks[o.id], inStt = own.alive && own.kind === 'player' && isStt(own, o.id);
             const effOwn = own.alive && own.kind === 'player' ? getEffectiveRadarRanges(own, o) : { fovRad: 60 * D2R, lockR: 999999 };
-            const can = own.alive && own.kind === 'player' && !own.ac.noRadar && trk && trk.age < 2 && !isStealthBlocked(own, o) && los && V.dist(o.pos, own.pos) <= effOwn.lockR && V.angle(V.sub(o.pos, own.pos), own.f) < effOwn.fovRad && (inStt || Rr.sttSet.length < maxStt(own));
+            const can = own.alive && own.kind === 'player' && !own.ac.noRadar && trk && trk.age < 2 && !isStealthBlocked(own, o) && los && V.dist(o.pos, own.pos) <= effOwn.lockR && radarInScan(own, V.sub(o.pos, own.pos)) && (inStt || Rr.sttSet.length < maxStt(own));
             if (can) { if (!inStt) setStt(Rr, maxStt(own) > 1 ? Rr.sttSet.concat([o.id]) : [o.id]); m.illum = true; m.lostT = 0; if (own.kind === 'player') msg(W, wpnDisplayName(own, m.type) + ' 종말 조명 STT', 1.5); }
             else { m.lost = true; if (own.kind === 'player') msg(W, wpnDisplayName(own, m.type) + ' 종말 조명 실패 (STT 슬롯/거리/시야/트랙)', 2); }
           }

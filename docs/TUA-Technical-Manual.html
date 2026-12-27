@@ -697,7 +697,7 @@
 
       <h2 id="sec3-3">3.3 IRST/EOTS, 스텔스(RCS), NCTR 및 데이터링크</h2>
       <ul>
-        <li><strong>패시브 광학 센서(IRST / EOTS):</strong> <kbd>I</kbd> 키로 <code>RADAR → IRST/EOTS → EMCON OFF</code> 순으로 센서 모드를 순환한다(IR 무장을 선택하지 않았거나 케이지드 시커(AIM-9B / R-3S)를 선택한 상태에서는 <kbd>O</kbd> 키도 같은 동작이며, IR 무장 선택 중의 <kbd>O</kbd>는 4.2절의 IR 시커 모드 순환이다). IRST/EOTS는 전파를 방출하지 않으므로 적 RWR에 탐지되지 않으나, 탐지 거리가 레이더 대비 짧고 구름·기상 및 표적 발열량(애프터버너 여부)의 영향을 받는다.</li>
+        <li><strong>패시브 광학 센서(IRST / EOTS):</strong> <kbd>I</kbd> 키로 <code>RADAR → IRST/EOTS → EMCON OFF</code> 순으로 센서 모드를 순환한다(IR 무장을 선택하지 않았거나 케이지드 시커(AIM-9B / R-3S)를 선택한 상태에서는 <kbd>O</kbd> 키도 같은 동작이며, IR 무장 선택 중의 <kbd>O</kbd>는 4.2절의 IR 시커 모드 순환이다). 가동 안테나 기체(Su-35 Irbis-E · Typhoon CAPTOR-E · Gripen E ES-05)는 IR 무장이 아닐 때 <kbd>O</kbd>가 안테나 순회 시작/정지이며, 전자주사 창 ±60°를 기계 구동으로 옮겨 Su-35 ±120°, Typhoon · Gripen E ±100°까지 본다. 순회 속도는 60°/s, 자유 시점(<kbd>Alt</kbd>) 중에는 시점 방향(좌우 · 상하)에 정렬하고 키를 떼면 그 위치에 남는다. STT 중에는 표적 추종이 우선한다. 레이더 탐지 범위는 원뿔이 아니라 좌우각 · 상하각의 창이다.</li><li><strong>레이더 조사각:</strong> 고정 안테나는 기체별 좌우각과 상하각(최대 60°)을 쓰고, HUD의 점선 테두리와 레이더 화면 좌우 범위가 이 값을 따른다. IRST/EOTS는 전파를 방출하지 않으므로 적 RWR에 탐지되지 않으나, 탐지 거리가 레이더 대비 짧고 구름·기상 및 표적 발열량(애프터버너 여부)의 영향을 받는다.</li>
         <li><strong>RCS 및 스텔스:</strong> 레이더 탐지 거리는 표적 RCS의 4제곱근(RCS<sup>0.25</sup>)에 비례한다. 5·6세대 스텔스기는 내부 무장창을 유지할 때 극저 RCS를 달성하지만, 외부 파일런 무장 탑재 또는 무장창 개방 순간 RCS가 일시 급증한다.</li>
         <li><strong>NCTR (비협조 표적 식별):</strong> 일정 거리 이내에서 표적을 STT 추적하면 제트 엔진 압축기 블레이드 반사파(JEM)를 분석하여 적 기종을 자동 식별한다.</li>
         <li><strong>데이터링크(DL) 및 1~2세대 제약:</strong> 4세대 이상 기체는 아군 AWACS·정찰기·편대기로부터 전술 상황도를 실시간 공유받는다. 반면 <strong>1~2세대 기체</strong>는 데이터링크가 부재하며, 가시선(LOS) 및 기수 전방 정렬 범위 내 표적만 식별 가능하다.</li>
@@ -1038,7 +1038,7 @@
           <tr><td><kbd>Shift+R</kbd> / <kbd>Ctrl+R</kbd></td><td>허용 한도 내 복수 표적 일괄 STT/DTT/MTT 락온</td></tr>
           <tr><td><kbd>Y</kbd></td><td>현재 TWS / STT / GMTI 락온 해제</td></tr>
           <tr><td><kbd>I</kbd></td><td>센서 모드 순환 (<code>RADAR → IRST/EOTS → EMCON OFF</code>)</td></tr>
-          <tr><td><kbd>O</kbd></td><td>IR 무장(1번 IR · 2번 R-27ET · FA-36 HPAA) 선택 중: IR 시커 모드 순환 (<code>MAN → HOLD → SCAN</code>). 그 외(AIM-9B / R-3S 케이지드 포함)에는 <kbd>I</kbd>와 같은 센서 모드 순환</td></tr>
+          <tr><td><kbd>O</kbd></td><td>IR 무장(1번 IR · 2번 R-27ET · FA-36 HPAA) 선택 중: IR 시커 모드 순환 (<code>MAN → HOLD → SCAN</code>). 그 외(AIM-9B / R-3S 케이지드 포함)에는 <kbd>I</kbd>와 같은 센서 모드 순환. Su-35 · Typhoon · Gripen E는 IR 무장이 아닐 때 레이더 안테나 순회 시작/정지</td></tr>
           <tr><td><kbd>T</kbd></td><td>다음 표적 순환 선택</td></tr>
 
           <tr><td rowspan="5"><strong>기만체 · 전자전</strong></td><td><kbd>F</kbd></td><td>기만체(채프/플레어) 사출</td></tr>

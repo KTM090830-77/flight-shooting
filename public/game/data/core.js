@@ -2116,6 +2116,11 @@ const MISSILE_DMG_STD = {
 const MISSILE_DMG_VS_PLAYER = [15, 105];
 
 const IR_CONE_DEG = 1.5;
+// 레이더 조사각 (기체 좌표의 좌우 az · 상하 el). 고정 안테나: az = RADAR_PROFILE.azDeg || fovDeg, el = elDeg || min(fovDeg, 60)
+//  가동 안테나(전자주사 + 기계 구동): 전자주사 창 ±RADAR_GIMBAL_WINDOW_DEG, 창 중심을 mech(도)까지 옮긴다 → 합산 Irbis-E ±120 · CAPTOR-E / ES-05 ±100
+const RADAR_GIMBAL_WINDOW_DEG = 60;
+const RADAR_SLEW_DEG_S = 60;   // 안테나 구동 속도(deg/s): O 키 순회 · 자유 시점 정렬 · STT 추종 공용
+const RADAR_MECH_DRIVE_DEG = { su35: 60, ef2000: 40, gripen_e: 40 };
 // IR 시커 모드(P.irMode: MAN / HOLD / SCAN) 공용 상수. HOLD: 락 유지(추적 각속도 한계 초과 시 해제), SCAN: 전방 자동 탐색
 const IR_TRACK_RATE_DEG = 70;      // 시커 추적 각속도 한계(deg/s). 시선(LOS) 각속도가 이를 넘는 상태가 IR_TRACK_RATE_HYST_T 지속되면 락 해제
 const IR_TRACK_RATE_HYST_T = 0.15; // 한계 초과 지속 시간(초): 한 프레임 스파이크로는 해제하지 않는다

@@ -52,17 +52,35 @@ function drawRadarCone(ctx, P) {
   if (typeof activeIrWpnKey === 'function' ? activeIrWpnKey(P) : P.wsel === 1) return; // IR 시커 선택 중에는 drawSeeker가 시커 최대 회전각 한계 원을 전담 표시
   if (P.ac.noRadar || (P.radar && P.radar.sensor === 'OFF')) return; // 레이더 미탑재 또는 레이더 OFF 시 탐색각 숨김
   const isIrst = P.radar && P.radar.sensor === 'IRST';
-  const fovAng = (isIrst ? ((typeof IRST_SPEC !== 'undefined' && IRST_SPEC.fovDeg) || 40) : 60) * D2R;
-  const d = P.f, a = V.norm(Math.abs(d[1]) > 0.95 ? V.cross(d, [1, 0, 0]) : V.cross(d, [0, 1, 0])), b = V.cross(d, a), c = Math.cos(fovAng), s = Math.sin(fovAng);
+  const d = P.f;
+  const pts = [];
+  if (isIrst) {
+    const fovAng = ((typeof IRST_SPEC !== 'undefined' && IRST_SPEC.fovDeg) || 40) * D2R;
+    const a = V.norm(Math.abs(d[1]) > 0.95 ? V.cross(d, [1, 0, 0]) : V.cross(d, [0, 1, 0])), b = V.cross(d, a), c = Math.cos(fovAng), s = Math.sin(fovAng);
+    for (let i = 0; i <= 96; i++) { const t = (i / 96) * Math.PI * 2; pts.push(V.add(V.mul(d, c), V.mul(V.add(V.mul(a, Math.cos(t)), V.mul(b, Math.sin(t))), s))); }
+  } else {
+    // 레이더: 좌우 ±az · 상하 ±el 창의 테두리 (가동 안테나는 창 중심이 antAz/antEl로 이동)
+    const L = getRadarScanLimits(P.ac);
+    const k = (typeof isRealismModOn === 'function' && isRealismModOn('realisticRadar')) ? 0.76 : 1.0;
+    const cAz = L.mech ? (P.radar.antAz || 0) : 0, cEl = L.mech ? (P.radar.antEl || 0) : 0, hAz = L.az * k, hEl = Math.min(89, L.el * k);
+    const dir = (az, el) => {
+      const ca = Math.cos(el * D2R);
+      return V.add(V.add(V.mul(P.f, ca * Math.cos(az * D2R)), V.mul(P.r, ca * Math.sin(az * D2R))), V.mul(P.u, Math.sin(el * D2R)));
+    };
+    const N = 32;
+    for (let i = 0; i <= N; i++) pts.push(dir(cAz - hAz + (2 * hAz * i) / N, cEl + hEl));
+    for (let i = 0; i <= N; i++) pts.push(dir(cAz + hAz, cEl + hEl - (2 * hEl * i) / N));
+    for (let i = 0; i <= N; i++) pts.push(dir(cAz + hAz - (2 * hAz * i) / N, cEl - hEl));
+    for (let i = 0; i <= N; i++) pts.push(dir(cAz - hAz, cEl - hEl + (2 * hEl * i) / N));
+  }
   ctx.save(); ctx.strokeStyle = isIrst ? 'rgba(255,170,80,0.45)' : 'rgba(125,255,138,0.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([8, 6]); ctx.beginPath(); let pen = false;
-  for (let i = 0; i <= 96; i++) {
-    const t = (i / 96) * Math.PI * 2, q = dirScr(V.add(V.mul(d, c), V.mul(V.add(V.mul(a, Math.cos(t)), V.mul(b, Math.sin(t))), s)));
+  for (const v of pts) {
+    const q = dirScr(v);
     if (!q || Math.abs(q[0] - VW / 2) > VW * 2 || Math.abs(q[1] - VH / 2) > VH * 2) { pen = false; continue; }
     pen ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); pen = true;
   }
   ctx.stroke(); ctx.restore();
 }
-
 function iirDwellColor(immun, W) {
   return immun >= 1 ? (((W.t * 6) | 0) % 2 === 0 ? '#3f3' : '#39f') : `rgb(51,${Math.round(255 + (153 - 255) * immun)},${Math.round(51 + (255 - 51) * immun)})`;
 }
@@ -5021,6 +5039,7 @@ function drawWingmen(ctx, W) {
 
 function drawRadar(ctx, W) {
   const P = W.player, R = P.radar, x0 = 16, y0 = VH - 175, w = 224, h = 155, RNG = 100000;
+  const SAZ = (R.sensor === 'IRST' || typeof radarScopeAzDeg !== 'function') ? 60 : radarScopeAzDeg(P.ac);   // 화면 좌우 끝 = ±SAZ도
   if (W.mission === 5.5) {
     ctx.save();
     drawChamferBox(ctx, x0, y0, w, h, 'rgba(4, 18, 10, 0.88)', '#3c8', 9, 1.6);
@@ -5136,8 +5155,8 @@ function drawRadar(ctx, W) {
       const distC = V.len(rel);
       if (distC < 120 || distC > RNG * 0.75) continue;
       const az = Math.atan2(rel[0] * rgtH[0] + rel[2] * rgtH[2], rel[0] * fwdH[0] + rel[2] * fwdH[2]);
-      if (Math.abs(az) > 60 * D2R) continue;
-      const cx2 = x0 + w * (0.5 + (az / (60 * D2R)) * 0.46);
+      if (Math.abs(az) > SAZ * D2R) continue;
+      const cx2 = x0 + w * (0.5 + (az / (SAZ * D2R)) * 0.46);
       const cy2 = y0 + h - 8 - (distC / RNG) * (h - 20);
       ctx.fillStyle = 'rgba(130, 255, 165, 0.72)';
       ctx.fillRect(cx2 - 3, cy2 - 2, 6, 4);
@@ -5154,6 +5173,18 @@ function drawRadar(ctx, W) {
     ctx.beginPath(); ctx.moveTo(x0 + 6, y0 + h * k / 4); ctx.lineTo(x0 + w - 6, y0 + h * k / 4); ctx.stroke();
   }
   ctx.beginPath(); ctx.moveTo(x0 + w / 2, y0 + 20); ctx.lineTo(x0 + w / 2, y0 + h - 4); ctx.stroke();
+  if (!isOff && !isIrst && typeof isMovableRadarAc === 'function' && isMovableRadarAc(P.ac)) {
+    // 가동 안테나: 현재 전자주사 창(±60°)의 좌우 경계와 안테나 위치
+    const ant = R.antAz || 0, half = (w / 2 - 10) / SAZ;
+    ctx.save(); ctx.strokeStyle = 'rgba(141,228,255,0.65)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2;
+    for (const e of [ant - RADAR_GIMBAL_WINDOW_DEG, ant + RADAR_GIMBAL_WINDOW_DEG]) {
+      const xx = x0 + w / 2 + clamp(e, -SAZ, SAZ) * half;
+      ctx.beginPath(); ctx.moveTo(xx, y0 + 22); ctx.lineTo(xx, y0 + h - 4); ctx.stroke();
+    }
+    ctx.restore();
+    const a = Math.round(ant);
+    txt(ctx, (R.sweep ? 'ANT SWEEP ' : 'ANT ') + (a === 0 ? 'CTR' : (a > 0 ? 'R' : 'L') + Math.abs(a) + '°') + ' / ±' + SAZ + '°', x0 + w / 2, y0 + 29, '#8de4ff', 'center', 9.5);
+  }
 
   if (isOff) {
     txt(ctx, 'RADAR OFF [EMCON]', x0 + 10, y0 + 16, '#aaa', 'left', 11);
@@ -5183,8 +5214,8 @@ function drawRadar(ctx, W) {
       if (!tr.e.alive || tr.age > 8 || (R.mode === 'STT' && maxStt(P) === 1 && !P.ac.sttPeriphery && R.tgt !== tr.e.id)) continue;
       const est = V.madd(tr.pos, tr.vel, tr.age), rel = V.sub(est, P.pos), d = V.len(rel);
       const hf = V.norm([P.f[0], 0, P.f[2]]), hr = [hf[2], 0, -hf[0]];
-      const az = Math.atan2(V.dot(rel, hr), V.dot(rel, hf)) * R2D; if (Math.abs(az) > 60 || (!isIrst && d > RNG)) continue;
-      const x = x0 + w / 2 + (az / 60) * (w / 2 - 10);
+      const az = Math.atan2(V.dot(rel, hr), V.dot(rel, hf)) * R2D; if (Math.abs(az) > SAZ || (!isIrst && d > RNG)) continue;
+      const x = x0 + w / 2 + (az / SAZ) * (w / 2 - 10);
       const y = isIrst ? (y0 + h * 0.54) : (y0 + h - 6 - (d / RNG) * (h - 26));
       const stale = tr.age > 2.5, sel = R.tgt === tr.e.id, tIdx = twsRankScope.get(tr.e.id) || 0;
       ctx.fillStyle = tIdx > 0 ? '#55ffff' : sel ? '#ffea55' : stale ? 'rgba(255,170,80,0.45)' : (isIrst ? '#fa5' : HG);
@@ -5200,8 +5231,8 @@ function drawRadar(ctx, W) {
   }
   for (const l of linkOnly(W)) {
     const age = W.t - l.t, est = V.madd(l.pos, l.vel, age), rel = V.sub(est, P.pos), d = V.len(rel);
-    const hf = V.norm([P.f[0], 0, P.f[2]]), hr = [hf[2], 0, -hf[0]], az = Math.atan2(V.dot(rel, hr), V.dot(rel, hf)) * R2D; if (Math.abs(az) > 60 || d > RNG) continue;
-    const x = x0 + w / 2 + (az / 60) * (w / 2 - 10), y = y0 + h - 6 - (d / RNG) * (h - 26), sel = R.tgt === l.e.id;
+    const hf = V.norm([P.f[0], 0, P.f[2]]), hr = [hf[2], 0, -hf[0]], az = Math.atan2(V.dot(rel, hr), V.dot(rel, hf)) * R2D; if (Math.abs(az) > SAZ || d > RNG) continue;
+    const x = x0 + w / 2 + (az / SAZ) * (w / 2 - 10), y = y0 + h - 6 - (d / RNG) * (h - 26), sel = R.tgt === l.e.id;
     ctx.strokeStyle = sel ? '#ffea55' : '#6cf'; ctx.lineWidth = 1.5; octagon(ctx, x, y, 5); ctx.stroke();
   }
   if (W.isMultiplayer && W.mpMatch) {
@@ -5210,8 +5241,8 @@ function drawRadar(ctx, W) {
       for (const z of W.mpMatch.zones) {
         const rel = V.sub(z.pos, P.pos), d = Math.hypot(rel[0], rel[2]);
         const az = Math.atan2(rel[0] * hr[0] + rel[2] * hr[2], rel[0] * hf[0] + rel[2] * hf[2]) * R2D;
-        if (Math.abs(az) > 62 || d > RNG) continue;
-        const zx = x0 + w / 2 + (az / 60) * (w / 2 - 10);
+        if (Math.abs(az) > SAZ + 2 || d > RNG) continue;
+        const zx = x0 + w / 2 + (az / SAZ) * (w / 2 - 10);
         const zy = y0 + h - 6 - (d / RNG) * (h - 26);
         const zCol = z.contested ? '#ffea55' : z.owner === 'BLUE' ? '#4da6ff' : z.owner === 'RED' ? '#ff4a5a' : '#dcebe4';
         ctx.strokeStyle = zCol; ctx.lineWidth = 1.6;
@@ -5225,8 +5256,8 @@ function drawRadar(ctx, W) {
         if (!pos) return;
         const rel = V.sub(pos, P.pos), d = Math.hypot(rel[0], rel[2]);
         const az = Math.atan2(rel[0] * hr[0] + rel[2] * hr[2], rel[0] * hf[0] + rel[2] * hf[2]) * R2D;
-        if (Math.abs(az) > 62 || d > RNG) return;
-        const ox = x0 + w / 2 + (az / 60) * (w / 2 - 10);
+        if (Math.abs(az) > SAZ + 2 || d > RNG) return;
+        const ox = x0 + w / 2 + (az / SAZ) * (w / 2 - 10);
         const oy = y0 + h - 6 - (d / RNG) * (h - 26);
         ctx.strokeStyle = col; ctx.lineWidth = 1.6;
         if (isCircle) {

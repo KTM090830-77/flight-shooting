@@ -2875,6 +2875,48 @@ try {
       drawHud(document.getElementById('c').getContext('2d'), w);
     });
 
+    // 4b-BAL4) 레이더 조사각(좌우·상하 창) + 가동 안테나(Su-35 · Typhoon · Gripen E)
+    tryRun('Balance stage 4: radar az/el windows, movable antenna (O sweep, free look, STT follow)', () => {
+      const _msg = msg; msg = () => {};
+      try {
+        const mk = (ac) => {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: ac, mission: 1, air: true });
+          const P = w.player;
+          for (const x of w.escorts.concat(w.bombers)) x.alive = false;
+          w.decoys = [];
+          P.pos = [0, 6000, 0]; P.vel = [0, 0, 230]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; P.seekDir = null;
+          const e = w.escorts[0]; e.alive = true; e.f = [0, 0, -1];
+          return { w, P, e };
+        };
+        const place = (S, az, el) => {
+          const a = az * D2R, b = el * D2R, d = 20000;
+          S.e.pos = [Math.sin(a) * Math.cos(b) * d, 6000 + Math.sin(b) * d, Math.cos(a) * Math.cos(b) * d];
+          S.e.vel = V.mul(V.norm(V.sub(S.e.pos, S.P.pos)), -230);   // 정면 접근 (도플러 노치 회피)
+        };
+        const step = (S, sec) => { for (let i = 0; i < Math.round(sec / DT); i++) stepRadar(S.w, S.P, DT); };
+        const seen = (S) => { const t = S.P.radar.tracks[S.e.id]; return !!t && t.age < 1; };
+        const see = (ac, az, el, ant) => { const S = mk(ac); if (ant) S.P.radar.antAz = ant; place(S, az, el); step(S, 3); return seen(S); };
+        if (!see('su35', 40, 0) || see('su35', 80, 0) || !see('su35', 80, 0, 40) || see('su35', 125, 0, 60)) throw new Error('su35 movable window wrong');
+        if (!see('f16', 40, 40) || see('f16', 0, 66) || see('f16', 66, 0)) throw new Error('fixed radar az/el box wrong');
+        if (radarScopeAzDeg(AIRCRAFT.su35) !== 120 || radarScopeAzDeg(AIRCRAFT.gripen_e) !== 100 || radarScopeAzDeg(AIRCRAFT.ef2000) !== 100) throw new Error('scope az limits wrong');
+        const S = mk('su35'); selectWeapon(S.w, 3);
+        if (handleIrModeKey(S.w) !== 'SWEEP' || !S.P.radar.sweep) throw new Error('O must start the sweep');
+        step(S, 0.5); const a1 = S.P.radar.antAz;
+        handleIrModeKey(S.w); step(S, 1);
+        if (!(Math.abs(a1 - 30) < 2) || S.P.radar.sweep || Math.abs(S.P.radar.antAz - a1) > 1e-6) throw new Error('O must stop the antenna where it is: ' + a1 + ' / ' + S.P.radar.antAz);
+        S.P.seekDir = [Math.sin(45 * D2R), 0, Math.cos(45 * D2R)]; step(S, 2); S.P.seekDir = null; step(S, 1);
+        if (Math.abs(S.P.radar.antAz - 45) > 1) throw new Error('antenna must follow free look and stay: ' + S.P.radar.antAz);
+        const T = mk('su35'); place(T, 30, 0); step(T, 3);
+        setStt(T.P.radar, [T.e.id]); T.P.radar.mode = 'STT'; T.P.radar.tgt = T.e.id;
+        for (let az = 30; az <= 105; az += 3) { place(T, az, 0); step(T, 0.1); }
+        T.P.seekDir = [0, 0, 1]; step(T, 2);
+        if (!T.P.radar.sttSet.includes(T.e.id) || !(T.P.radar.antAz > 55)) throw new Error('STT follow must win over free look: ' + T.P.radar.antAz);
+        const F = mk('f16'); selectWeapon(F.w, 3);
+        if (handleIrModeKey(F.w) !== 'RADAR') throw new Error('non-movable radar: O must keep toggling the sensor');
+        for (const k of ['su35', 'gripen_e', 'f16']) { const H = mk(k); place(H, 20, 0); step(H, 3); drawHud(document.getElementById('c').getContext('2d'), H.w); }
+      } finally { msg = _msg; }
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
