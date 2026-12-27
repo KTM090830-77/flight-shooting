@@ -6684,6 +6684,7 @@ function beginMission55Transition(W, killedAceKey) {
     for (const k of Object.keys(fullSt)) {
       P.st[k] = Math.max(P.st[k] || 0, fullSt[k] || 0);
     }
+    restorePylonStores(P, refL);
   } else if (P.st) {
     const cmMax = (P.ac && P.ac.cmMax) || 30;
     P.st.cm = Math.max(P.st.cm || 0, cmMax);
@@ -6709,6 +6710,7 @@ function applyMission55ResupplyAndSpawn(W) {
   const aaList = loadoutsOf(P.ac, 1);
   const aaL = aaList[0];
   P.st = loadoutStores(P.ac, aaL);
+  restorePylonStores(P, aaL);   // 강제 대공 무장: 커스텀 파일런 재고가 남으면 발사가 막힌다
   P.maxAim9 = aaL.aim9;
   P.bombType = null;
   P.bombArms = [];
@@ -7023,8 +7025,9 @@ function stepMission6(W, dt) {
   W.airResupplyCd = Math.max(0, (W.airResupplyCd || 0) - dt);
   if (!W.over && W.airResupplyCd <= 0 && P.pos[2] <= MISSION6.resupplyLineZ && Math.abs(P.pos[0]) <= MISSION6.resupplyHalfX) {
     if (resupplyNeeds(W, P)) {
-      const L = loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
+      const L = P.customLoadout || loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
       P.st = loadoutStores(P.ac, L);
+      restorePylonStores(P, L);
       P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
       P.fuel = P.ac.fuelLb; P.regenT = -1; P.admmRegenT = -1;
       if (RESUPPLY.repair) P.hp = P.ac.hp;

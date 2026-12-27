@@ -204,17 +204,18 @@ function applyCheckpointResupply(W, P, resupplyMode) {
   } else {
     const effM = W.mission === 6.5 ? 1 : W.mission;
     const list = loadoutsOf(P.ac, effM);
-    L = list[clamp(P.loadoutIdx || 0, 0, list.length - 1)] || list[0];
+    L = P.customLoadout || list[clamp(P.loadoutIdx || 0, 0, list.length - 1)] || list[0];
   }
   if (L) {
     P.st = loadoutStores(P.ac, L);
+    restorePylonStores(P, L);
     P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
     P.maxAim9 = L.aim9 || P.maxAim9 || 0;
     P.maxAdmm = (L.admm || L.bmlu) || P.maxAdmm || 0;
   }
   P.fuel = P.ac.fuelLb;
   if (P.hasDropTank && !P.jettisonDone) {
-    P.extFuel = P.ac.dropTankLb || 4000;
+    P.extFuel = P.extFuelMax || P.ac.dropTankLb || 4000;
   }
 }
 

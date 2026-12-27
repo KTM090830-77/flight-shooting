@@ -720,6 +720,7 @@ function stepHelicopterPlayer(W, p, inp, dt) {
     p.regenT -= dt;
     if (p.regenT <= 0) {
       p.st.aim9 = p.maxAim9;
+      refillPylonCat(p, 'ir');
       p.regenT = -1;
       if (typeof msg === 'function') msg(W, wpnDisplayName(p, resolveIrWpnKey(p)) + ' 재장전 완료', 3);
     }

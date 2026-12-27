@@ -3202,6 +3202,33 @@ try {
         if (idle.rotV != null) throw new Error('no thrust, no nozzle rotation');
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
     });
+    // 4b-REFILL) 재장전 · 재보급 뒤에도 탄종별 재고가 남아 발사된다
+    tryRun('Custom pylon ammo refills with reload and resupply', () => {
+      const _msg = msg, _call = call, _cease = isTestCeasefire, savedAll = TECH_TREE_STATE.unlockAll;
+      let said = '';
+      msg = (W, t) => { said = t; }; call = () => {}; isTestCeasefire = () => false; TECH_TREE_STATE.unlockAll = true;
+      try {
+        const sel = { 'IB-L': 'r74:2', 'IB-R': 'r74:2', 'IB-FL': 'r37:2', 'IB-AL': 'r37:2', 'IB-FR': 'r77m:2', 'IB-AR': 'r77m:2' };
+        const mk = (mission) => {
+          const cl = compilePylonLoadout(AIRCRAFT.pakdp, sel, mission);
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'pakdp', mission, air: true, god: true, customLoadout: cl });
+          const P = w.player; P._bayReadyFire = true;
+          const e = w.escorts[0] || mkEscort('27', [0, 0, 0], 0, [0, 0, -1]); if (!w.escorts.length) w.escorts.push(e);
+          Object.assign(e, { alive: true, friendly: false, side: 1, pos: [P.pos[0], P.pos[1], P.pos[2] + 3000] });
+          const fireIr = () => { const n = w.missiles.length; P.wsel = 1; P.irTgt = e; said = ''; fire(w); return w.missiles.length - n; };
+          const empty = () => { for (let i = 0; i < 12 && P.st.aim9 > 0; i++) fireIr(); if (P.st.aim9 !== 0 || P.variantAmmo.ir.r74 !== 0) throw new Error('setup: IR must be empty'); w.missiles.length = 0; };
+          return { w, P, fireIr, empty };
+        };
+        const full = (S, tag) => {
+          if (S.P.st.aim9 !== 4 || S.P.variantAmmo.ir.r74 !== 4) throw new Error(tag + ': IR stock not restored ' + S.P.st.aim9 + '/' + (S.P.variantAmmo && S.P.variantAmmo.ir.r74));
+          if (S.fireIr() !== 1) throw new Error(tag + ': restored IR missile does not fire: ' + said);
+        };
+        { const S = mk(2); S.empty(); for (let i = 0; i < 47 * 60; i++) stepPlayer(S.w, S.P, { pitch: 0, roll: 0, yaw: 0 }, 1 / 60); full(S, 'auto reload'); }
+        { const S = mk(2); S.empty(); applyCheckpointResupply(S.w, S.P, 'full'); full(S, 'checkpoint resupply'); }
+        { const S = mk(10); S.empty(); S.w.airResupplyCd = 0; S.P.pos = [0, 3000, MISSION10_GROUND.resupplyLineZ - 100]; stepMission10(S.w, 1 / 60); full(S, 'mission air resupply'); }
+        { const S = mk(2); S.P.st.aim120 = 0; S.P.variantAmmo.arh.r77m = 0; applyCheckpointResupply(S.w, S.P, 'full'); if (S.P.variantAmmo.arh.r77m !== 4 || S.P.st.aim120 !== 4) throw new Error('ARH stock after resupply'); }
+      } finally { msg = _msg; call = _call; isTestCeasefire = _cease; TECH_TREE_STATE.unlockAll = savedAll; }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

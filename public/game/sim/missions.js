@@ -1857,8 +1857,9 @@ function stepChandelier(W, dt) {
     if (resupplyNeeds(W, P) || hasAnyDmg) {
       const _limAmmoM = typeof isRealismModOn === 'function' && isRealismModOn('limitedAmmo');
       if (!_limAmmoM) {
-        const L = loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
+        const L = P.customLoadout || loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
         P.st = loadoutStores(P.ac, L);
+        restorePylonStores(P, L);
         P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
       }
       P.fuel = P.ac.fuelLb;
@@ -3721,8 +3722,9 @@ function stepMission10(W, dt) {
   if (!W.over && W.airResupplyCd <= 0 && P.pos[2] <= C.resupplyLineZ && Math.abs(P.pos[0]) <= C.resupplyHalfX) {
     if (resupplyNeeds(W, P)) {
       const list = loadoutsOf(P.ac, W.mission);
-      const L = list[clamp(P.loadoutIdx || 0, 0, list.length - 1)];
+      const L = P.customLoadout || list[clamp(P.loadoutIdx || 0, 0, list.length - 1)];
       P.st = loadoutStores(P.ac, L);
+      restorePylonStores(P, L);
       P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
       P.fuel = P.ac.fuelLb; P.regenT = -1; P.admmRegenT = -1;
       P.c105ReloadT = 0; P.c40ReloadT = 0; P.c40Clip = 5;
@@ -4487,8 +4489,9 @@ function stepStonehenge(W, dt) {
     if (resupplyNeeds(W, P)) {
       const _limAmmoM = typeof isRealismModOn === 'function' && isRealismModOn('limitedAmmo');
       if (!_limAmmoM) {
-        const L = loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
+        const L = P.customLoadout || loadoutsOf(P.ac, W.mission)[P.loadoutIdx];
         P.st = loadoutStores(P.ac, L);
+        restorePylonStores(P, L);
         P.bombArms = (L.bombArms || []).slice().sort((a, b) => b - a);
       }
       P.fuel = P.ac.fuelLb; P.regenT = -1; P.admmRegenT = -1;

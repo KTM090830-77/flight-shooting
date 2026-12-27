@@ -219,6 +219,32 @@ function recalcPlayerPylonState(p) {
   }
 }
 
+// 총수(p.st)를 다시 채울 때는 발사가 확인하는 탄종별 재고(variantAmmo)와 파일런 잔량도 함께 채워야 한다
+// 한 분류만 (자동 재장전)
+function refillPylonCat(p, cat) {
+  if (!p || !p.pylonItems || !p.pylonItems.length) return;
+  const sum = {};
+  for (const it of p.pylonItems) {
+    if (it.cat !== cat) continue;
+    it.qty = it.maxQty != null ? it.maxQty : it.qty;
+    const k = it.resolvedKey || it.wpnId;
+    sum[k] = (sum[k] || 0) + it.qty;
+  }
+  if (p.variantAmmo && p.variantAmmo[cat]) Object.assign(p.variantAmmo[cat], sum);
+  recalcPlayerPylonState(p);
+}
+// 전체 (재보급): 로드아웃 L 기준. 파일런 정보가 없는 프리셋이면 이전 커스텀 재고를 비운다
+function restorePylonStores(p, L) {
+  const pm = L && L._pylonMeta;
+  p.pylonItems = pm && pm.pylonItems ? pm.pylonItems.map((it) => Object.assign({}, it)) : null;
+  p.variantAmmo = pm && pm.variantAmmo ? JSON.parse(JSON.stringify(pm.variantAmmo)) : null;
+  if (!pm) return;
+  p.extFuelMax = pm.extFuelMax || 0;
+  p.extFuel = p.extFuelMax;
+  p.jettisonDone = false;
+  p._extTankEmptyMsg = false;
+  recalcPlayerPylonState(p);
+}
 function consumePylonStore(p, cat, wpnIdOpt, preferSideOpt) {
   if (!p || !p.pylonItems || !p.pylonItems.length) return null;
   const matchCat = (it) => {
@@ -3835,7 +3861,7 @@ function stepPlayer(W, p, inp, dt) {
   stepResupply(W, p, dt);
   // 재생(AIM-9 기본무장: 전량 소진 후 45s 일괄) — 단, 리얼리즘 수정자 [탄약제한] 활성 시 IR 포함 모든 자동 재보급 완전 차단!
   const _limAmmoRegen = typeof isRealismModOn === 'function' && isRealismModOn('limitedAmmo');
-  if (!_limAmmoRegen && p.maxAim9 > 0 && p.st.aim9 === 0) { if (p.regenT < 0) p.regenT = 45; p.regenT -= dt; if (p.regenT <= 0) { p.st.aim9 = p.maxAim9; p.regenT = -1; msg(W, wpnDisplayName(p, resolveIrWpnKey(p)) + ' 재장전 완료', 3); } }
+  if (!_limAmmoRegen && p.maxAim9 > 0 && p.st.aim9 === 0) { if (p.regenT < 0) p.regenT = 45; p.regenT -= dt; if (p.regenT <= 0) { p.st.aim9 = p.maxAim9; refillPylonCat(p, 'ir'); p.regenT = -1; msg(W, wpnDisplayName(p, resolveIrWpnKey(p)) + ' 재장전 완료', 3); } }
   else if (_limAmmoRegen) { p.regenT = -1; }
   if (p.hasMpbm && p.st.mpbm <= 0) {
     if (p.mpbmRegenT < 0) p.mpbmRegenT = MPBM_SPEC.reloadT;

@@ -690,6 +690,7 @@ const mk = (overrideMission) => {
     w.ground = [];
     const aaL = loadoutsOf(P.ac, 1)[0];
     P.st = loadoutStores(P.ac, aaL);
+    restorePylonStores(P, aaL);
     P.maxAim9 = aaL.aim9;
     P.bombType = null; P.bombArms = []; P.hasSdb = false; P.hasGbu27 = false; P.hasGbu31 = false; P.hasJsow = false; P.hasSpear3 = false; P.hasB61_13 = false;
     P.wsel = 2;
