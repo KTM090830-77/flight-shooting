@@ -4003,40 +4003,32 @@ function getSubsysStatusSummary(P) {
     const fNames = fireParts.map((k) => (typeof SUBSYS_LABELS !== 'undefined' && SUBSYS_LABELS[k]) ? SUBSYS_LABELS[k].replace(/\s*\(.*?\)/g, '') : k);
     alerts.push([`🔥 FIRE: ${fNames.join('·')}`, '#ff3318']);
   }
-  if (P.engExploded && (P.engExploded.L || P.engExploded.R)) {
-    const xTag = (P.engExploded.L && P.engExploded.R) ? 'ENG EXPLODED' : P.engExploded.L ? 'ENG L EXPLODED' : 'ENG R EXPLODED';
-    alerts.push([xTag, '#ff2211']);
-  }
-  if (P.engFuelCut && (P.engFuelCut.L || P.engFuelCut.R)) {
-    const singleEng = !!(P.ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P));
-    const cutSides = singleEng ? (P.engFuelCut.L ? ['L'] : []) : ['L', 'R'].filter((s) => P.engFuelCut[s] && !(P.engExploded && P.engExploded[s]) && !(P.engExtinguished && P.engExtinguished[s]));
-    if (cutSides.length) {
-      const rank = { NONE: 0, LOW: 1, MED: 2, HIGH: 3, CRITICAL: 4 };
-      let worst = { tier: 'NONE', col: '#ffbb44' };
-      if (typeof getPlayerEngineRestartRisk === 'function') {
-        for (const s of cutSides) {
-          const r = getPlayerEngineRestartRisk(P, s);
-          if ((rank[r.tier] || 0) > (rank[worst.tier] || 0)) worst = r;
-        }
+  // 엔진 상태 태그: 쌍발은 L/R, 3발 이상은 번호로 표시
+  const slots = (typeof getEngineSlotKeys === 'function') ? getEngineSlotKeys(P) : ['L', 'R'];
+  const singleEng = slots.length <= 1;
+  const engTag = (list) => (singleEng ? 'ENG' : `ENG ${list.join(slots.length > 2 ? '·' : '/')}`);
+  const bothTwin = (list) => slots.length === 2 && list.length === 2;
+  const has = (map, s) => !!(map && map[s]);
+  const exploded = slots.filter((s) => has(P.engExploded, s));
+  if (exploded.length) alerts.push([`${bothTwin(exploded) ? 'ENG' : engTag(exploded)} EXPLODED`, '#ff2211']);
+  const cutSides = slots.filter((s) => has(P.engFuelCut, s) && !has(P.engExploded, s) && !has(P.engExtinguished, s));
+  if (cutSides.length) {
+    const rank = { NONE: 0, LOW: 1, MED: 2, HIGH: 3, CRITICAL: 4 };
+    let worst = { tier: 'NONE', col: '#ffbb44' };
+    if (typeof getPlayerEngineRestartRisk === 'function') {
+      for (const s of cutSides) {
+        const r = getPlayerEngineRestartRisk(P, s);
+        if ((rank[r.tier] || 0) > (rank[worst.tier] || 0)) worst = r;
       }
-      const cTag = singleEng ? 'ENG CUT' : (cutSides.length === 2 ? 'ENG L/R CUT' : (cutSides[0] === 'L' ? 'ENG L CUT' : 'ENG R CUT'));
-      const rTag = worst.tier !== 'NONE' ? `${cTag} [RISK:${worst.tier}]` : cTag;
-      alerts.push([rTag, worst.tier !== 'NONE' ? worst.col : '#ffbb44']);
     }
+    const cTag = `${engTag(cutSides)} CUT`;
+    const rTag = worst.tier !== 'NONE' ? `${cTag} [RISK:${worst.tier}]` : cTag;
+    alerts.push([rTag, worst.tier !== 'NONE' ? worst.col : '#ffbb44']);
   }
-  if (P.engExtinguished && (P.engExtinguished.L || P.engExtinguished.R)) {
-    const eTag = (P.engExtinguished.L && P.engExtinguished.R) ? 'ENG EXTINGUISHED' : P.engExtinguished.L ? 'ENG L EXT' : 'ENG R EXT';
-    alerts.push([eTag, '#55d8ff']);
-  }
-  if (P.engThermalDmg && (P.engThermalDmg.L || P.engThermalDmg.R)) {
-    const singleEng = !!(P.ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(P.ac, P));
-    const degL = !!(P.engThermalDmg.L && !(P.engExploded && P.engExploded.L) && !(P.engExtinguished && P.engExtinguished.L));
-    const degR = !singleEng && !!(P.engThermalDmg.R && !(P.engExploded && P.engExploded.R) && !(P.engExtinguished && P.engExtinguished.R));
-    if (degL || degR) {
-      const dTag = singleEng ? 'ENG DEGRADED' : (degL && degR ? 'ENG L/R DEGRADED' : degL ? 'ENG L DEGRADED' : 'ENG R DEGRADED');
-      alerts.push([dTag, '#ffaa44']);
-    }
-  }
+  const extinguished = slots.filter((s) => has(P.engExtinguished, s));
+  if (extinguished.length) alerts.push([bothTwin(extinguished) ? 'ENG EXTINGUISHED' : `${engTag(extinguished)} EXT`, '#55d8ff']);
+  const degraded = slots.filter((s) => has(P.engThermalDmg, s) && !has(P.engExploded, s) && !has(P.engExtinguished, s));
+  if (degraded.length) alerts.push([`${engTag(degraded)} DEGRADED`, '#ffaa44']);
   if (P && P.ac && P.ac.isHeli) {
     // 회전익 전용 부위 손상 요약 (고정익 WING/RADOME 판정 대신 메인·테일로터/엔진/항전/장갑동체 표시)
     if (sys.mainRotor) {

@@ -52,26 +52,44 @@ function stepVisualSig(W, dt) {
   W.visContacts = out;
 }
 
-function drawVisualSig(ctx, W) {
-  const P = W.player;
-  if (!P) return;
-  ctx.save();
-  ctx.lineCap = 'round';
+// 선분마다 stroke 하면 기체가 많을 때 프레임이 떨어지므로, 종류·농도별로 묶어 한 번씩만 그린다 (최대 8회)
+const VS_BANDS = 4;   // 꼬리 농도 단계 (오래된 쪽일수록 흐리게)
+function drawVisualTrails(ctx, W, P) {
+  const bands = { CONTRAIL: [[], [], [], []], SMOKE: [[], [], [], []] };
   for (const a of [P, ...(W.escorts || []), ...(W.bombers || []), ...(W.wingmen || [])]) {
     if (!a || !a.vsTrail || a.vsTrail.length < 2) continue;
-    const smoke = a.vsKind === 'SMOKE';
+    const kind = a.vsKind === 'SMOKE' ? 'SMOKE' : 'CONTRAIL';
+    const dist = a === P ? 0 : V.dist(P.pos, a.pos);
+    if (dist > (kind === 'SMOKE' ? VISUAL_SIG.smokeRange : VISUAL_SIG.contrailRange)) continue;   // 눈에 띄지 않는 거리
+    const n = a.vsTrail.length, step = dist > 6000 ? 4 : 2;   // 멀수록 점을 성기게
     let prev = null;
-    for (let i = 0; i < a.vsTrail.length; i++) {
+    for (let i = 0; i < n; i = (i === n - 1) ? n : Math.min(n - 1, i + step)) {
       const q = proj(a.vsTrail[i]);
-      if (q && prev && Math.abs(q[0] - prev[0]) < VW && Math.abs(q[1] - prev[1]) < VH) {
-        const k = i / a.vsTrail.length;   // 오래된 쪽일수록 흐리게
-        ctx.strokeStyle = smoke ? 'rgba(40,36,32,' + (0.15 + 0.4 * k).toFixed(2) + ')' : 'rgba(240,246,255,' + (0.12 + 0.45 * k).toFixed(2) + ')';
-        ctx.lineWidth = smoke ? 3 : 2;
-        ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+      if (q && prev && Math.abs(q[0] - prev[0]) < VW && Math.abs(q[1] - prev[1]) < VH
+        && !((q[0] < 0 && prev[0] < 0) || (q[0] > VW && prev[0] > VW) || (q[1] < 0 && prev[1] < 0) || (q[1] > VH && prev[1] > VH))) {
+        bands[kind][Math.min(VS_BANDS - 1, Math.floor((i / n) * VS_BANDS))].push(prev, q);
       }
       prev = q;
     }
   }
+  for (const kind of ['CONTRAIL', 'SMOKE']) {
+    const smoke = kind === 'SMOKE';
+    ctx.lineWidth = smoke ? 3 : 2;
+    bands[kind].forEach((pts, band) => {
+      if (!pts.length) return;
+      const k = (band + 0.5) / VS_BANDS;
+      ctx.strokeStyle = smoke ? 'rgba(40,36,32,' + (0.15 + 0.4 * k).toFixed(2) + ')' : 'rgba(240,246,255,' + (0.12 + 0.45 * k).toFixed(2) + ')';
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i += 2) { ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[i + 1][0], pts[i + 1][1]); }
+      ctx.stroke();
+    });
+  }
+}
+function drawVisualSig(ctx, W) {
+  const P = W.player;
+  if (!P) return;
+  ctx.save();
+  drawVisualTrails(ctx, W, P);
   // 레이더 항적이 없는 육안 접촉
   const R = P.radar;
   for (const c of (W.visContacts || [])) {

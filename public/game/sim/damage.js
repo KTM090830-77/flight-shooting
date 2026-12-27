@@ -1054,6 +1054,12 @@ function getActiveFireParts(unit) {
   return Object.keys(fires).filter((k) => fires[k] && fires[k].active);
 }
 
+// 3발 이상 기체의 한쪽 번호 엔진 목록 (좌측 = 1 ~ n/2, 피탄·집계 규칙과 동일)
+function sideEnginePartKeys(n, sidePk) {
+  const half = Math.floor(n / 2), out = [];
+  for (let i = 1; i <= n; i++) if ((i <= half) === (sidePk === 'engL')) out.push('eng' + i);
+  return out;
+}
 function igniteAircraftPart(W, unit, partKey, attacker, isPlayer) {
   if (!unit || !unit.alive || typeof AIR_FIRE_SPEC === 'undefined') return false;
   const sys = isPlayer ? initSubsystems(unit) : initAirSubsystems(unit);
@@ -1063,7 +1069,17 @@ function igniteAircraftPart(W, unit, partKey, attacker, isPlayer) {
   const singleEng = !!(ac && typeof isSingleEngineAc === 'function' && isSingleEngineAc(ac, unit));
   let pk = partKey;
   if (singleEng && pk === 'engR') pk = 'engL';
-  if (AIR_FIRE_SPEC.partBurnRatioPerSec[pk] == null) return false;
+  // 3발 이상 플레이어기는 좌·우 지정 발화를 그쪽 번호 엔진 1기로 옮긴다 (소화기·연료 차단은 번호 엔진 단위)
+  const engCnt = isPlayer ? getPlayerEngineCount(unit) : 2;
+  if (engCnt >= 3 && (pk === 'engL' || pk === 'engR')) {
+    const cands = sideEnginePartKeys(engCnt, pk).filter((k) => {
+      const s = engPartKeyToSlot(k);
+      return !(fires[k] && fires[k].active) && !(unit.engExploded && unit.engExploded[s]) && !(unit.engExtinguished && unit.engExtinguished[s]);
+    });
+    if (!cands.length) return false;
+    pk = cands[Math.min(cands.length - 1, Math.floor(rnd() * cands.length))];
+  }
+  if (AIR_FIRE_SPEC.partBurnRatioPerSec[/^eng[1-6]$/.test(pk) ? 'engL' : pk] == null) return false;
   if (fires[pk] && fires[pk].active) return false;
   fires[pk] = {
     active: true,
@@ -1074,10 +1090,12 @@ function igniteAircraftPart(W, unit, partKey, attacker, isPlayer) {
   };
   const label = (typeof SUBSYS_LABELS !== 'undefined' && SUBSYS_LABELS[pk]) ? SUBSYS_LABELS[pk] : pk;
   if (isPlayer) {
-    if (pk === 'engL' || pk === 'engR') {
-      const engLabel = singleEng ? 'ENGINE' : (pk === 'engL' ? 'LEFT ENGINE' : 'RIGHT ENGINE');
-      call(W, `🔥 ${engLabel} FIRE! [Shift+F] 소화기(엔진포기) / [Shift+1·2] 연료차단`, '#ff3318');
-      msg(W, `화재 경고! ${label}에 불이 붙었습니다! [Shift+F] 엔진 소화기(즉시 소화·엔진 포기) 또는 [Shift+1/2] 연료 차단 후 저확률 자연 소화를 시도하세요!`, 5.5);
+    if (isEnginePartKey(pk)) {
+      const num = engCnt >= 3 ? engPartKeyToSlot(pk) : null;
+      const engLabel = num ? `ENGINE ${num}` : singleEng ? 'ENGINE' : (pk === 'engL' ? 'LEFT ENGINE' : 'RIGHT ENGINE');
+      const cutKeys = num ? `Shift+1~${engCnt}` : 'Shift+1/2';
+      call(W, `🔥 ${engLabel} FIRE! [Shift+F] 소화기(엔진포기) / [${cutKeys}] 연료차단`, '#ff3318');
+      msg(W, `화재 경고! ${label}에 불이 붙었습니다! [Shift+F] 엔진 소화기(즉시 소화·엔진 포기) 또는 [${cutKeys}] 연료 차단 후 저확률 자연 소화를 시도하세요!`, 5.5);
     } else {
       call(W, `🔥 FIRE: ${label}!`, '#ff5522');
       msg(W, `기체 화재 발생: ${label}! 주위 부위로 화염이 확산되고 연료가 급속 연소합니다!`, 4.5);
@@ -1388,9 +1406,17 @@ function stepAircraftFires(W, unit, dt, isPlayer) {
     const adjs = (AIR_FIRE_SPEC.adjacentParts && AIR_FIRE_SPEC.adjacentParts[adjSpecKey]) || [];
     for (const adjKey of adjs) {
       if (singleEng && adjKey === 'engR') continue;
-      const apt = sys[adjKey];
-      if (apt && !apt.dead) {
-        addDmgFn(W, unit, adjKey, apt.max * baseRate * (AIR_FIRE_SPEC.spreadRatio || 0.40) * intensityMul * dt);
+      // 3발 이상기는 engL/engR이 번호 엔진의 집계값이므로 열 확산 피해를 번호 엔진에 나눠 준다
+      let targets = [adjKey];
+      if (isPlayer && (adjKey === 'engL' || adjKey === 'engR')) {
+        const n = getPlayerEngineCount(unit);
+        if (n >= 3) targets = sideEnginePartKeys(n, adjKey);
+      }
+      for (const tk of targets) {
+        const apt = sys[tk];
+        if (apt && !apt.dead) {
+          addDmgFn(W, unit, tk, apt.max * baseRate * (AIR_FIRE_SPEC.spreadRatio || 0.40) * intensityMul * dt / targets.length);
+        }
       }
     }
 
@@ -1415,7 +1441,10 @@ function stepAircraftFires(W, unit, dt, isPlayer) {
     // 5) 부위 로컬 좌표 기준 3D 화염/흑연 파티클 방출 (~15Hz)
     if (unit.pos && (((f.t * 15) | 0) !== (((f.t - dt) * 15) | 0))) {
       const offMap = AIR_FIRE_SPEC.partLocalOffset || {};
-      const off = (singleEng && partKey === 'engL') ? [0, -0.10, -5.8] : (offMap[partKey] || [0, 0.2, -1]);
+      const numIdx = /^eng[1-6]$/.test(partKey) ? Number(partKey.slice(3)) : 0;
+      const off = (singleEng && partKey === 'engL') ? [0, -0.10, -5.8]
+        : numIdx ? [((numIdx - 0.5) / getPlayerEngineCount(unit)) * 9 - 4.5, -0.10, -5.8]
+          : (offMap[partKey] || [0, 0.2, -1]);
       const fxPos = [
         unit.pos[0] + rVec[0] * off[0] + uVec[0] * off[1] + fVec[0] * off[2],
         unit.pos[1] + rVec[1] * off[0] + uVec[1] * off[1] + fVec[1] * off[2],
@@ -1455,7 +1484,7 @@ function stepAircraftFires(W, unit, dt, isPlayer) {
           if (isPlayer) {
             call(W, `FIRE EXTINGUISHED — ${label}`, '#55ff99');
             msg(W, isEng
-              ? `${label} 화재가 자연 소화되었습니다! [Shift+1/2]로 연료를 다시 공급해 엔진을 재시동할 수 있습니다.`
+              ? `${label} 화재가 자연 소화되었습니다! [Shift+${/^eng[1-6]$/.test(partKey) ? '1~' + getPlayerEngineCount(unit) : '1/2'}]로 연료를 다시 공급해 엔진을 재시동할 수 있습니다.`
               : `${label} 화재가 소화되었습니다!`, 4.0);
           }
           continue;

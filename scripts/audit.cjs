@@ -3279,6 +3279,44 @@ try {
         { ok(maxLaunchRange('r3r', 10000) === 8000 && maxLaunchRange('r530', 10000) === 20000 && maxLaunchRange('aim7', 10000) === 65000, 'short SARH ranges'); }
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
     });
+    // 4b-FIX2) 3발 이상기 엔진 화재 · CIWS 활공폭탄 요격
+    tryRun('Multi-engine fire and CIWS glide bomb interception', () => {
+      const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll;
+      msg = () => {}; call = () => {}; TECH_TREE_STATE.unlockAll = true;
+      try {
+        const ok = (c, t) => { if (!c) throw new Error(t); };
+        const mk = (ac) => newWorld({ difficulty: 'normal', loadout: 0, aircraft: ac, mission: 3, air: true, god: true });
+        for (const ac of ['pwmk1', 'b1b', 'bm335']) {
+          const w = mk(ac), P = w.player, n = getPlayerEngineCount(P), s = initSubsystems(P);
+          ok(n >= 3, ac + ' engine count');
+          ok(igniteAircraftPart(w, P, 'eng2', null, true) && s.fires.eng2.active, ac + ' numbered engine must catch fire');
+          for (let i = 0; i < 90; i++) stepAircraftFires(w, P, 1 / 60, true);
+          ok(s.eng2.ratio > 0 && P.engFireSec['2'] > 1, ac + ' fire must damage the engine');
+          togglePlayerEngineFuelCut(w, P, 2); ok(isEngineFuelCut(P, 'eng2'), ac + ' fuel cut');
+          ok(/ENG 2 CUT/.test(getSubsysStatusSummary(P).text || ''), ac + ' HUD fuel cut tag: ' + getSubsysStatusSummary(P).text);
+          ok(triggerPlayerEngineExtinguisher(w, P) && !s.fires.eng2 && P.engExtinguished['2'], ac + ' extinguisher');
+          ok(/ENG 2 EXT/.test(getSubsysStatusSummary(P).text || ''), ac + ' HUD extinguished tag: ' + getSubsysStatusSummary(P).text);
+          ok(igniteAircraftPart(w, P, 'engR', null, true) && !s.fires.engR, ac + ' side ignition must move to a numbered engine');
+          const k = Object.keys(s.fires).find((x) => s.fires[x].active);
+          ok(/^eng[1-6]$/.test(k) && Number(k.slice(3)) > Math.floor(n / 2), ac + ' side ignition picked ' + k);
+          triggerPlayerEngineExtinguisher(w, P); ok(!Object.keys(s.fires).some((x) => s.fires[x].active), ac + ' side fire must be extinguishable');
+          const before = s.eng1.ratio; s.fires.fuselage = { active: true, t: 0, tickT: 99 };
+          for (let i = 0; i < 90; i++) stepAircraftFires(w, P, 1 / 60, true);
+          ok(s.eng1.ratio > before, ac + ' fuselage fire must spread into numbered engines');
+        }
+        { const w = mk('f15'), P = w.player, s = initSubsystems(P);
+          ok(igniteAircraftPart(w, P, 'engL', null, true) && s.fires.engL.active, 'twin engine fire unchanged');
+          togglePlayerEngineFuelCut(w, P, 1); ok(/ENG L CUT/.test(getSubsysStatusSummary(P).text || ''), 'twin HUD tag'); }
+        { const w = mk('f16'), bomb = { id: 990700, type: 'sdb', name: 'SDB', spec: SDB, owner: w.player, hp: SDB.hp, hitRadius: SDB.hitRadius, pos: [0, 2000, 500], vel: [0, 0, 0], alive: true };
+          w.sdbs = [bomb];
+          const shoot = (isCiws) => { for (let i = 0; i < 400 && bomb.alive; i++) stepBullet(w, { pos: [0, 2000, 480], vel: [0, 0, 1200], t: 0, life: 1, side: 1, dmg: CIWS.dmg, isCiws, alive: true, noGravity: true }, 1 / 60); };
+          shoot(false); ok(bomb.alive && bomb.hp === SDB.hp, 'AAG must not intercept glide bombs');
+          shoot(true); ok(!bomb.alive, 'CIWS must shoot down a glide bomb');
+          const iron = { id: 990701, type: 'mk82', alive: true, hp: 10, pos: [0, 2000, 500], vel: [0, 0, 0] }; w.sdbs = []; w.bombs = [iron];
+          stepBullet(w, { pos: [0, 2000, 480], vel: [0, 0, 1200], t: 0, life: 1, side: 1, dmg: CIWS.dmg, isCiws: true, alive: true, noGravity: true }, 1 / 60);
+          ok(iron.alive && iron.hp === 10, 'free-fall bombs stay immune'); }
+      } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

@@ -1867,7 +1867,7 @@ const MISSION7 = {
     { key: 'VLS_1',  name: 'SM-2ER VLS #1',   label: 'SM-2ER 수직발사대 #1',    partType: 'subWpn', wpnKind: 'sm2',  relPos: [0, 12, 135],  hp: 350, radius: 18 },
     { key: 'VLS_2',  name: 'SM-2ER VLS #2',   label: 'SM-2ER 수직발사대 #2',    partType: 'subWpn', wpnKind: 'sm2',  relPos: [0, 12, -135], hp: 350, radius: 18 },
 
-    // CIWS 4기 (미사일 요격 가능, 단 폭탄류는 요격 불가)
+    // CIWS 4기 (미사일 요격 가능, 활공폭탄도 요격, 자유낙하 폭탄은 불가)
     { key: 'CIWS_1', name: 'SUB CIWS FL',     label: '전방 좌현 CIWS',          partType: 'subWpn', wpnKind: 'ciws', relPos: [-22, 14, 65],  hp: 240, radius: 16 },
     { key: 'CIWS_2', name: 'SUB CIWS FR',     label: '전방 우현 CIWS',          partType: 'subWpn', wpnKind: 'ciws', relPos: [22, 14, 65],   hp: 240, radius: 16 },
     { key: 'CIWS_3', name: 'SUB CIWS RL',     label: '후방 좌현 CIWS',          partType: 'subWpn', wpnKind: 'ciws', relPos: [-22, 14, -55], hp: 240, radius: 16 },

@@ -2352,26 +2352,29 @@ function stepBullet(W, b, dt) {
     b.dmg *= atten;
     b._cloudAttened = true;
   }
-  // 적 CIWS 탄막(b.isCiws === true)만 비행 중인 미사일(AGM/하푼/Kh-35/Kh-31P/Kh-69/Kh-59/Kh-29)을 요격 가능!
-  // 일반 대공포(AAG)는 미사일을 요격하지 못하며, CIWS도 폭탄류(자유낙하 폭탄, SDB, JDAM, KAB-500)는 요격하지 못한다.
+  // 적 CIWS 탄막(b.isCiws === true)만 비행 중인 미사일(AGM/하푼/Kh-35/Kh-31P/Kh-69/Kh-59/Kh-29)과 활공폭탄(W.sdbs)을 요격 가능!
+  // 일반 대공포(AAG)는 요격하지 못하며, CIWS도 자유낙하 계열 폭탄(W.bombs)은 요격하지 못한다.
   if (b.side === 1 && b.isCiws) {
-    const interceptPool = [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || [])];
+    const interceptPool = [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || []), ...(W.sdbs || [])];
     for (const m of interceptPool) {
       if (!m.alive) continue;
       const d0 = V.sub(V.madd(m.pos, m.vel, -dt), p0), sc = segClosest(d0, V.sub(m.vel, b.vel), dt);
       const ciwsMul = (m.spec && m.spec.ciwsInterceptMul != null) ? m.spec.ciwsInterceptMul : 1.0;
-      if (sc.dist < ((m.hitRadius || 2.5) + 2.0) * ciwsMul) {
+      // 스텔스 활공폭탄은 명중 확률 보정만 적용한다 (반경까지 줄이면 소형 SDB는 사실상 요격되지 않음)
+      const radMul = (W.sdbs && W.sdbs.includes(m)) ? 1.0 : ciwsMul;
+      if (sc.dist < ((m.hitRadius || 2.5) + 2.0) * radMul) {
         if (ciwsMul < 1.0 && rnd() > ciwsMul) continue;
         b.alive = false;
         m.hp = (m.hp == null ? 105 : m.hp) - b.dmg;
         if (m.hp <= 0) {
           m.alive = false;
+          const isGlide = !!(W.sdbs && W.sdbs.includes(m));
           if (W.stats && W.stats.interceptedByEnemy) {
-            if (m.type === 'kh31p' || m.type === 'kh69' || m.type === 'jassm' || m.type === 'cheonryong' || m.type === 'taurus' || m.type === 'slamer' || m.type === 'sdb') W.stats.interceptedByEnemy.agm++;
+            if (isGlide || m.type === 'kh31p' || m.type === 'kh69' || m.type === 'jassm' || m.type === 'cheonryong' || m.type === 'taurus' || m.type === 'slamer' || m.type === 'sdb') W.stats.interceptedByEnemy.agm++;
             else W.stats.interceptedByEnemy.ashm++;
           }
           W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
-          msg(W, `${m.name} 미사일이 적 CIWS 탄막에 요격당했습니다!`, 2.5);
+          msg(W, `${m.name} ${isGlide ? '활공폭탄' : '미사일'}이 적 CIWS 탄막에 요격당했습니다!`, 2.5);
         }
         return;
       }

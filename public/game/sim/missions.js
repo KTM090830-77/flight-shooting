@@ -595,7 +595,7 @@ function stepXanxus(W, dt) {
     let cTgt = null, bestD = maxR;
 
     if (isCiws) {
-      const mslPool = [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || [])];
+      const mslPool = [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || []), ...(W.sdbs || [])];
       for (const m of mslPool) {
         if (!m.alive) continue;
         const dm = V.dist(wpn.pos, m.pos);

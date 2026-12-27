@@ -3095,10 +3095,14 @@ function stepPlayer(W, p, inp, dt) {
     : (engSlots.length >= 3
       ? engCutList.slice(Math.floor(engSlots.length / 2)).every(Boolean)
       : !!engCutList[1]);
-  const tdL = p.engThermalDmg[engSlots[0]] || null;
-  const tdR = singleEng ? tdL : (p.engThermalDmg[engSlots[engSlots.length - 1]] || null);
-  const thFuelL = engThFuelList[0] || 1;
-  const thFuelR = singleEng ? thFuelL : (engThFuelList[engThFuelList.length - 1] || 1);
+  // 좌·우 열손상 (3발 이상기는 그쪽 번호 엔진 전체: 진동·흑연은 가장 심한 것, 연비는 평균)
+  const sideN = engSlots.length >= 3 ? Math.floor(engSlots.length / 2) : 1;
+  const worstTd = (keys) => keys.map((k) => p.engThermalDmg[k]).filter(Boolean).sort((a, b) => b.vibAmp - a.vibAmp)[0] || null;
+  const avgMul = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 1);
+  const tdL = worstTd(engSlots.slice(0, sideN));
+  const tdR = singleEng ? tdL : worstTd(engSlots.slice(sideN));
+  const thFuelL = avgMul(engThFuelList.slice(0, sideN));
+  const thFuelR = singleEng ? thFuelL : avgMul(engThFuelList.slice(sideN));
   const engMul = engEffList.reduce((a, b) => a + b, 0) / Math.max(1, engEffList.length);
   const tvcPowerMul = p.fuel > 0 ? clamp(engMul, 0, 1) : 0;
 

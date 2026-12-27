@@ -3391,11 +3391,11 @@ function stepSubmarine(W, dt) {
     }
   }
 
-  // 5) CIWS 4기 (날아오는 미사일 요격 가능 + 근접 항공기 사격, 단 폭탄류는 요격 불가)
+  // 5) CIWS 4기 (날아오는 미사일 요격 가능 + 근접 항공기 사격, 활공폭탄도 요격, 자유낙하 폭탄은 불가)
   const aliveCiws = sub.parts.filter((p) => p.wpnKind === 'ciws' && p.alive);
   if (aliveCiws.length > 0) {
     const incomingMsls = [];
-    for (const m of [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || [])]) {
+    for (const m of [...(W.ashms || []), ...(W.kh31ps || []), ...(W.kh69s || []), ...(W.agms || []), ...(W.kh59s || []), ...(W.kh29s || []), ...(W.sdbs || [])]) {
       if (!m.alive) continue;
       const dm = V.dist(sub.pos, m.pos);
       if (dm <= CIWS.range && dm >= CIWS.minRange) incomingMsls.push(m);
