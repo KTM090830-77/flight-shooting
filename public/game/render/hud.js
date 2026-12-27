@@ -4437,6 +4437,7 @@ function drawHud(ctx, W, view) {
   drawPitchLadder(ctx, P);
   drawRadarCone(ctx, P);
   if (typeof drawPassiveGeoHud === 'function') drawPassiveGeoHud(ctx, W);
+  if (typeof drawVisualSig === 'function') drawVisualSig(ctx, W);
   drawSeeker(ctx, W);
   drawAgmReticle(ctx, W);
   drawHpmAttachHud(ctx, W, P);

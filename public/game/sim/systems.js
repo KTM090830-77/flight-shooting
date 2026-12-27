@@ -3749,6 +3749,12 @@ function checkSituationalTutorials(W) {
 function checkFeatureTutorials(W, P) {
   if ((W.rwr || []).some((r) => r.missile)) return;
   const R = P.radar || {};
+  // 0) 비행운 · 배기 연기 (처음 생길 때)
+  if (typeof visualSignature === 'function') {
+    const sig = visualSignature(P);
+    if (sig === 'CONTRAIL' && !hasSeenTutorial('contrail') && startTutorial(W, 'contrail', P)) return;
+    if (sig === 'SMOKE' && !hasSeenTutorial('engine_smoke') && startTutorial(W, 'engine_smoke', P)) return;
+  }
   // 1) IR 락을 0.5초 넘게 잡았다가 놓쳤을 때
   if (!hasSeenTutorial('ir_seeker_mode') && typeof irSeekerModeAvailable === 'function') {
     if (irSeekerModeAvailable(P) && (P.irMode || 'MAN') === 'MAN') {

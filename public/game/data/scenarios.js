@@ -2361,6 +2361,26 @@ const TUTORIAL_DEFS = {
       { text: '한 기에게만 조사를 맡기고 나머지는 조용히 사격하십시오.', focus: 'CUSTOM_REF', label: '조사 담당 윙맨', sub: '나머지는 편대 항적으로 발사', dur: 5.0 },
     ],
   },
+  contrail: {
+    key: 'contrail',
+    title: 'TACTICAL GUIDE // 비행운',
+    col: '#d8ecff',
+    steps: [
+      { text: '기체 뒤로 비행운이 생기고 있습니다.', focus: 'CUSTOM_REF', label: '비행운 (고도 8~12km)', sub: '', noDist: true, dur: 4.0 },
+      { text: '비행운은 스텔스기도 눈에 띄게 만듭니다.', focus: 'CUSTOM_REF', label: '육안 신호', sub: '25km에서 보이며 레이더가 따라옵니다', noDist: true, dur: 4.6 },
+      { text: '고도를 바꿔 비행운을 지우십시오.', focus: 'HUD_ALT_TAPE', dur: 4.2 },
+    ],
+  },
+  engine_smoke: {
+    key: 'engine_smoke',
+    title: 'TACTICAL GUIDE // 배기 연기',
+    col: '#c9b79c',
+    steps: [
+      { text: '이 기체의 엔진은 검은 배기 연기를 남깁니다.', focus: 'CUSTOM_REF', label: '배기 연기', sub: '', noDist: true, dur: 4.2 },
+      { text: '연기는 먼 거리에서도 적의 눈에 띕니다.', focus: 'CUSTOM_REF', label: '육안 신호', sub: '18km에서 보입니다', noDist: true, dur: 4.4 },
+      { text: '애프터버너를 켜면 연기가 옅어지지만 열추적 미사일에는 더 잘 잡힙니다.', focus: 'PLAYER_HEAT', dur: 5.0 },
+    ],
+  },
   lband_warning: {
     key: 'lband_warning',
     title: 'TACTICAL GUIDE // L밴드 방위 경고',

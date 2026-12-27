@@ -144,7 +144,8 @@ function aiRadar(W, e, T) {
   const rm = ((e.side === 1 && DIFF.rangeMul) ? DIFF.rangeMul : 1) * ((e.side === 1 && e.radarMul) ? e.radarMul : 1) * (1 - 0.55 * radSev);
   const rel = V.sub(P.pos, e.pos), d = V.len(rel);
   const bayExposed = !!(P.bayOpenT && P.bayOpenT > 0);
-  const baseLockR = (P.ac && P.ac.stealthLock) || P.stealthLock || 1e9;
+  const visFloor = typeof visualSeen === 'function' && visualSeen(e.pos, P) ? VISUAL_SIG.lockFloor : 0;   // 비행운 · 연기가 보이면 스텔스 락 거리 하한
+  const baseLockR = Math.max((P.ac && P.ac.stealthLock) || P.stealthLock || 1e9, visFloor);
   const lockR = bayExposed ? 1e9 : baseLockR;
   if (typeof isIepwsRearBlocked === 'function' && isIepwsRearBlocked(e.pos, P)) {
     R.state = 'NONE'; R.t = 0; R.lost = 99;

@@ -3638,7 +3638,7 @@ function drawSituationalTutorial(ctx, W) {
   } else if (step.focus === 'CUSTOM_REF' && ref && ref.pos) {
     const pr = projectWithOffscreenArrow(ref.pos);
     const dk = (V.dist(ref.pos, P.pos) / 1000).toFixed(1);
-    drawTutorialPointerRing(ctx, pr.x, pr.y, rJump + 4, col, `${step.label} (${dk}km)`, step.sub || '', anchorX, anchorY, pr.onScreen ? null : pr.ang);
+    drawTutorialPointerRing(ctx, pr.x, pr.y, rJump + 4, col, step.noDist ? step.label : `${step.label} (${dk}km)`, step.sub || '', anchorX, anchorY, pr.onScreen ? null : pr.ang);
   } else if (step.focus === 'CUSTOM_BOX') {
     if (step.box === 'scope') drawTutorialBoxHighlight(ctx, 16, VH - 175, 224, 155, col, step.label, anchorX, anchorY, 'top');
     else drawTutorialBoxHighlight(ctx, VW - 436, VH - 205, 226, 180, col, step.label, anchorX, anchorY, 'top');

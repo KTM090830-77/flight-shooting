@@ -3079,6 +3079,24 @@ try {
       } finally { msg = _msg; call = _call; canSquadFireMissile = _gate; isTestCeasefire = _cease; TECH_TREE_STATE.unlockAll = savedAll; setDifficulty(savedDiff); }
     });
 
+    // 4b-VIS) 비행운 · 배기 연기
+    tryRun('Contrails and engine smoke', () => {
+      const mkA = (key, y, ab) => ({ alive: true, pos: [0, y, 20000], vel: [0, 0, 250], ac: AIRCRAFT[key], ab: !!ab, id: 990001 });
+      if (visualSignature(mkA('f22', 9000)) !== 'CONTRAIL' || visualSignature(mkA('f22', 6000)) !== null || visualSignature(mkA('f22', 13000)) !== null) throw new Error('contrail altitude band wrong');
+      if (visualSignature(mkA('f4e', 3000)) !== 'SMOKE' || visualSignature(mkA('mig29smt', 3000)) !== 'SMOKE' || visualSignature(mkA('f4e', 3000, true)) !== null || visualSignature(mkA('f16', 3000)) !== null) throw new Error('engine smoke rule wrong');
+      if (!visualSeen([0, 9000, 0], mkA('f22', 9000)) || visualSeen([0, 9000, -10000], mkA('f22', 9000)) || visualSeen([0, 3000, 0], mkA('f4e', 3000)) || !visualSeen([0, 3000, 5000], mkA('f4e', 3000))) throw new Error('visual range wrong');
+      const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f4e', mission: 1, air: true, god: true });
+      const P = w.player; P.pos = [0, 9000, 0]; P.vel = [0, 0, 250]; P.f = [0, 0, 1];
+      const low = getDynamicStealthRwsRange(P, mkA('f22', 6000), w), high = getDynamicStealthRwsRange(P, mkA('f22', 9000), w);
+      if (!(high.effRwsDet >= VISUAL_SIG.lockFloor && high.effLock >= VISUAL_SIG.lockFloor && low.effLock < VISUAL_SIG.lockFloor)) throw new Error('contrail must set the stealth range floor: ' + high.effLock + ' / ' + low.effLock);
+      for (let i = 0; i < 90; i++) stepVisualSig(w, 0.3);
+      if (!P.vsTrail || P.vsTrail.length !== VISUAL_SIG.contrailPts) throw new Error('contrail points must be capped');
+      P.pos = [0, 3000, 0]; P.ab = true; for (let i = 0; i < 90; i++) stepVisualSig(w, 0.3);
+      if (P.vsTrail.length) throw new Error('trail must fade when the signature stops');
+      drawHud(document.getElementById('c').getContext('2d'), w);
+      for (const k of ['contrail', 'engine_smoke']) if (!TUTORIAL_DEFS[k] || TUTORIAL_DEFS[k].steps.length !== 3) throw new Error('tutorial missing: ' + k);
+    });
+
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

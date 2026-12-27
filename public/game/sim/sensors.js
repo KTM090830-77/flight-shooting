@@ -227,6 +227,8 @@ function getDynamicStealthRwsRange(P, e, W) {
 
   const effRwsDet = baseRws * g6StealthMul * aspectMul * abMul * sensorMul + deltaBayRws + deltaPylonRws;
   const effLock = baseLock * g6StealthMul * aspectMul * abMul * sensorMul + deltaBayLock + deltaPylonLock;
+  // 비행운 · 배기 연기가 보이는 표적은 눈으로 레이더를 지향할 수 있어 거리 하한이 생긴다 (sim/visual_sig.js)
+  const visFloor = P && P.pos && typeof visualSeen === 'function' && visualSeen(P.pos, e) ? VISUAL_SIG.lockFloor : 0;
   return {
     tier,
     baseRws,
@@ -238,8 +240,8 @@ function getDynamicStealthRwsRange(P, e, W) {
     extCount,
     deltaBayRws,
     deltaPylonRws,
-    effRwsDet,
-    effLock,
+    effRwsDet: Math.max(effRwsDet, visFloor),
+    effLock: Math.max(effLock, visFloor),
   };
 }
 
