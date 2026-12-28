@@ -3354,6 +3354,44 @@ try {
           ok(!w.bullets.length, 'a spinning bomber must not fire its tail gun'); }
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
     });
+    // 4b-FIX4) AWACS 전술 관제 콜 · 표적 추적 시점
+    tryRun('AWACS tactical calls and padlock view', () => {
+      const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll;
+      msg = () => {}; call = () => {}; TECH_TREE_STATE.unlockAll = true;
+      try {
+        const ok = (c, t) => { if (!c) throw new Error(t); };
+        const mk = () => {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+          w.bombers = []; w.escorts = []; w.radioCur = null; w.radioQueue = [];
+          const P = w.player; P.alive = true; P.onGround = false; P.pos = [0, 6000, 0]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; P.vel = [0, 0, 250]; P.radar.tgt = null; P.gmtiLock = null;
+          return w;
+        };
+        const foe = (w, pos, vel, acKey) => { const e = mkEscort('27', pos.slice(), 0, V.norm(vel)); e.pos = pos.slice(); e.vel = vel.slice(); e.alive = true; e.friendly = false; e.ac = AIRCRAFT[acKey || 'su27']; e.stealthLock = e.ac.stealthLock || 0; w.escorts.push(e); return e; };
+        const run = (w, sec) => { const out = []; for (let i = 0; i < sec * 10; i++) { stepAwacsCalls(w, 0.1); if (w.radioCur) { out.push(w.radioCur); w.radioCur = null; } } return out; };
+        { const w = mk(); foe(w, [30000, 8000, 0], [-250, 0, 0]); foe(w, [31000, 8000, 500], [-250, 0, 0]);
+          const c = run(w, 8); ok(c.length === 1 && c[0].isAwacsCall, 'one new-contact call, got ' + c.length);
+          ok(c[0].text === '신규 접촉! 적기 2기, 방위 090, 거리 30킬로, 고도 8000미터, 접근 중.', 'BRAA text: ' + c[0].text);
+          ok(run(w, 30).length === 0, 'no repeat before the picture interval');
+          const p = run(w, 20); ok(p.length === 1 && /^현재 가장 가까운 적기 2기/.test(p[0].text), 'picture call after silence'); }
+        { const w = mk(); foe(w, [0, 5000, -4000], [0, 0, 280]);
+          const c = run(w, 1); ok(c.length === 1 && c[0].text === '경고! 6시 방향 아래, 4킬로에 적기! 후방 경계!', 'threat call: ' + (c[0] && c[0].text));
+          ok(run(w, 4).length === 0, 'threat call cooldown'); }
+        { const w = mk(); foe(w, [40000, 8000, 0], [-250, 0, 0], 'f22'); ok(!run(w, 10).length, 'distant stealth must not be called'); }
+        { const w = mk(); foe(w, [30000, 8000, 0], [-250, 0, 0]); w.radioCur = { text: 'story', dur: 3 };
+          for (let i = 0; i < 100; i++) stepAwacsCalls(w, 0.1); ok(w.radioCur.text === 'story', 'story radio must not be replaced');
+          w.radioCur = { text: 'call', dur: 3, isAwacsCall: true }; w.radioQueue = [{ text: 'next story', dur: 3 }]; stepRadio(w, 0.1);
+          ok(w.radioCur && w.radioCur.text !== 'call', 'AWACS call must yield to queued story radio'); }
+        { const w = mk(), P = w.player, e = foe(w, [3000, 6500, -2000], [0, 0, 200]);
+          for (const mode of ['cockpit', 'chase']) {
+            for (let i = 0; i < 120; i++) updateCamera(w, mode, 1 / 60, { padlock: true });
+            ok(w.padlockTgt === e && V.dot(CAM.f, V.norm(V.sub(e.pos, CAM.pos))) > 0.99, mode + ' padlock must look at the target');
+            ok(Math.abs(V.len(CAM.r) - 1) < 1e-6 && Math.abs(V.dot(CAM.r, CAM.f)) < 1e-6 && Math.abs(V.len(CAM.u) - 1) < 1e-6, mode + ' padlock basis'); }
+          e.pos = [0, 9000, 0]; for (let i = 0; i < 120; i++) updateCamera(w, 'cockpit', 1 / 60, { padlock: true });
+          ok(CAM.f.concat(CAM.r, CAM.u).every(Number.isFinite) && CAM.f[1] > 0.99, 'target straight overhead');
+          updateCamera(w, 'cockpit', 1 / 60, { padlock: false }); ok(!w.padlockTgt && V.dot(CAM.f, P.f) > 0.99, 'padlock off returns to the nose');
+          e.pos = [0, 6000, 30000]; updateCamera(w, 'cockpit', 1 / 60, { padlock: true }); ok(!w.padlockTgt, 'far unselected aircraft is not followed'); }
+      } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

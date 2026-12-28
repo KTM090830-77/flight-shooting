@@ -2456,7 +2456,10 @@ window.addEventListener('keydown', (e) => {
         P.tfrDestBrg = null;
         msg(W, P.hasSdb ? (sdbSpec(P).name + ' 다중 타겟 핀 및 전술 핑 초기화 완료') : (P.hasTfr ? '전술 핑 / TFR 최종 목적지 초기화 완료' : '전술 핑 초기화 완료'), 2);
       } else if (!W.isMultiplayer && W.over && W.over !== 'CLEAR' && W.checkpoint && W.checkpoint.saved) retryFromCheckpoint();
-      else view.mode = view.mode === 'chase' ? 'cockpit' : 'chase';
+      else if (e.shiftKey) {
+        view.padlock = !view.padlock;
+        msg(W, view.padlock ? '표적 추적 시점 ON — 지정 표적(없으면 근처 적기)을 계속 주시합니다' : '표적 추적 시점 OFF', 2);
+      } else view.mode = view.mode === 'chase' ? 'cockpit' : 'chase';
       break;
     case 'KeyP': togglePauseMenu(); break;
     case 'KeyH': document.getElementById('help').classList.toggle('hide'); break;

@@ -110,7 +110,37 @@ function isPlayerInCameraDangerState(W) {
   return false;
 }
 
+// 표적 추적 시점(Shift+C): 레이더 · GMTI 지정 표적, 없으면 10km 안에서 시선이 트인 가장 가까운 적기를 계속 바라본다
+const PADLOCK = { dir: null, range: 10000 };
+function padlockTarget(W, P) {
+  const R = P.radar, tr = R && R.tgt != null && R.tracks && R.tracks[R.tgt];
+  if (tr && tr.e && tr.e.alive && tr.age < 3) return tr.e;
+  if (P.gmtiLock && P.gmtiLock.alive) return P.gmtiLock;
+  let best = null, bd = PADLOCK.range;
+  for (const e of [...(W.escorts || []), ...(W.bombers || [])]) {
+    if (!e || !e.alive || !e.pos || e.friendly || e.side === 0 || e.cloaked) continue;
+    const d = V.dist(P.pos, e.pos);
+    if (d < bd && hasLOS(P.pos, e.pos)) { best = e; bd = d; }
+  }
+  return best;
+}
+// 기체 기준으로 고개를 돌리듯 좌우(yaw)를 먼저 정해, 표적이 머리 위에 있어도 화면이 뒤틀리지 않게 한다
+function applyPadlockCamera(P, tgt, mode, dt) {
+  const eye = mode === 'cockpit' ? V.madd(V.madd(P.pos, P.f, 4), P.u, 1.3) : P.pos;
+  const want = V.norm(V.sub(tgt.pos, eye));
+  let cur = PADLOCK.dir || P.f;
+  if (V.dot(cur, want) < -0.98) cur = V.norm(V.madd(cur, P.r, 0.3));
+  const k = 1 - Math.exp(-12 * clamp(dt || (1 / 60), 0.001, 0.05));
+  const f = V.norm(V.add(V.mul(cur, 1 - k), V.mul(want, k)));
+  PADLOCK.dir = f;
+  const yaw = Math.atan2(V.dot(f, P.r), V.dot(f, P.f));
+  const r = V.norm(V.add(V.mul(P.r, Math.cos(yaw)), V.mul(P.f, -Math.sin(yaw))));
+  const u = V.cross(f, r);
+  CAM.f = f; CAM.r = r; CAM.u = u;
+  CAM.pos = mode === 'cockpit' ? eye : V.madd(V.madd(P.pos, f, -26), u, 6.5);
+}
 function updateCamera(W, mode, dt, view) {
+  W.padlockTgt = null;
   if (W.cutscene) { const c = W.cutscene.cam; CAM.pos = c.pos.slice(); CAM.f = c.f; CAM.r = c.r; CAM.u = c.u; applyCamShake(W, 1.0); CAM.init = true; return; }
   // 컨퀘스트 AWACS 기지 대공 직접 조작 1인칭 포탑 시점
   if (W.isMultiplayer && W.mpBaseAa && W.mpBaseAa.active) {
@@ -270,6 +300,15 @@ function updateCamera(W, mode, dt, view) {
     CAM.init = true;
     return;
   }
+  const padTgt = (view && view.padlock && !view.look && P && P.alive) ? padlockTarget(W, P) : null;
+  if (padTgt) {
+    W.padlockTgt = padTgt;
+    applyPadlockCamera(P, padTgt, mode, dt);
+    applyCamShake(W, mode === 'cockpit' ? 0.35 : 1.0);
+    CAM.init = true;
+    return;
+  }
+  PADLOCK.dir = null;
   if (mode === 'cockpit') {
     CAM.pos = V.madd(V.madd(P.pos, P.f, 4), P.u, 1.3);
   } else if (W.isMultiplayer && W.mpDfmThreat && W.mpDfmThreat.exec && W.mpDfmThreat.exec.t > 0 && !ly && !lp) {

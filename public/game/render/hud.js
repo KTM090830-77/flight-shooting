@@ -4429,6 +4429,18 @@ function drawMpMatchHud(ctx, W, P) {
   ctx.restore();
 }
 
+// 표적 추적 시점 표시: 시선이 기수에서 벗어나 있으므로 거리와 기수 이탈각을 함께 보여 준다
+function drawPadlockHud(ctx, W, P) {
+  const t = W.padlockTgt;
+  if (!t || !t.alive) return;
+  const off = Math.round(V.angle(P.f, V.sub(t.pos, P.pos)) * R2D);
+  const q = proj(t.pos);
+  if (q) {
+    ctx.strokeStyle = 'rgba(255,210,74,0.9)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(q[0], q[1], 13, 0, Math.PI * 2); ctx.stroke();
+  }
+  txt(ctx, `PADLOCK ${(V.dist(P.pos, t.pos) / 1000).toFixed(1)}km · 기수 ${off}°`, VW / 2, 62, '#ffd24a', 'center', 12);
+}
 function drawHud(ctx, W, view) {
   const P = W.player, spd = V.len(P.vel);
   const hudCompact = !!(typeof window !== 'undefined' && window.USER_SETTINGS && window.USER_SETTINGS.hudCompact);
@@ -4438,6 +4450,7 @@ function drawHud(ctx, W, view) {
   drawRadarCone(ctx, P);
   if (typeof drawPassiveGeoHud === 'function') drawPassiveGeoHud(ctx, W);
   if (typeof drawVisualSig === 'function') drawVisualSig(ctx, W);
+  drawPadlockHud(ctx, W, P);
   if (typeof drawLaserWarningHud === 'function') drawLaserWarningHud(ctx, W);
   drawSeeker(ctx, W);
   drawAgmReticle(ctx, W);

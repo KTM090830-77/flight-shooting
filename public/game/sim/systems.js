@@ -678,7 +678,7 @@ function triggerScenarioEvent(W, eventKey, clearExisting) {
   if (!S || !S.ingame || !S.ingame[eventKey]) return;
   if (!W.radioQueue) W.radioQueue = [];
   if (clearExisting) { W.radioQueue = []; W.radioCur = null; }
-  else if (W.radioCur && W.radioCur.isOmegaIntercept) { W.radioCur = null; }
+  else if (W.radioCur && (W.radioCur.isOmegaIntercept || W.radioCur.isAwacsCall)) { W.radioCur = null; }
   for (const [spk, tx, dur, cue] of S.ingame[eventKey]) {
     const realSpk = formatLineText(spk, W);
     const m = speakerMeta(realSpk);
@@ -767,7 +767,7 @@ function stepRadio(W, dt) {
   }
 
   // 3. 현재 재생 중인 무전 타이머 감소 및 다음 무전 꺼내기 (스토리 무전 대기 시 적 AWACS 감청 즉시 양보)
-  if (W.radioCur && W.radioCur.isOmegaIntercept && W.radioQueue.length > 0) {
+  if (W.radioCur && (W.radioCur.isOmegaIntercept || W.radioCur.isAwacsCall) && W.radioQueue.length > 0) {
     W.radioCur = null;
   }
   if (W.radioCur) {
@@ -780,6 +780,8 @@ function stepRadio(W, dt) {
       BGM.onRadioLine(W, W.radioCur);
     }
   }
+  // 4. 스토리 무전이 비어 있으면 AWACS 전술 관제 콜 (sim/awacs_calls.js)
+  if (typeof stepAwacsCalls === 'function') stepAwacsCalls(W, dt);
 }
 
 function startX40Cutscene(W) {
