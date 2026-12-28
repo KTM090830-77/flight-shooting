@@ -245,15 +245,15 @@ const AIRCRAFT_CLASS = {
   mi8amtsh: { cat: 'TRANSPORT_HELI', sub: '무장 수송·공병 헬기' },
   z20:      { cat: 'TRANSPORT_HELI', sub: '전술 다목적 수송헬기' },
 
-  // 11. 가상 슈퍼플레인 (SPECIAL)
-  x40:    { cat: 'SPECIAL', sub: '차세대 실험기' },
-  cfa44:  { cat: 'SPECIAL', sub: '함상 실험기' },
-  pwmk1:  { cat: 'SPECIAL', sub: '코디움 실험기' },
-  adfx02: { cat: 'SPECIAL', sub: '전술 실험기' },
-  adf01:  { cat: 'SPECIAL', sub: 'COFFIN 6세대 슈퍼플레인' },
-  adf11f: { cat: 'SPECIAL', sub: '7세대 무인 코어 슈퍼플레인' },
-  x02s:   { cat: 'SPECIAL', sub: '가변익 레일건 슈퍼플레인' },
-  xfa27:  { cat: 'SPECIAL', sub: '가변익 함재 슈퍼플레인' },
+  // 11. 가상 슈퍼플레인 — 실제 역할군에 배치 (대지·대함 무장이 있으면 다목적, 공중 무장 위주면 제공)
+  x40:    { cat: 'MULTIROLE', sub: '6세대 실험 다목적' },
+  cfa44:  { cat: 'FIGHTER',   sub: '함상 실험 제공기' },
+  pwmk1:  { cat: 'FIGHTER',   sub: '코디움 실험 제공기' },
+  adfx02: { cat: 'MULTIROLE', sub: '전술 실험 다목적' },
+  adf01:  { cat: 'MULTIROLE', sub: 'COFFIN 6세대 다목적' },
+  adf11f: { cat: 'MULTIROLE', sub: '7세대 무인 코어 다목적' },
+  x02s:   { cat: 'MULTIROLE', sub: '가변익 레일건 다목적' },
+  xfa27:  { cat: 'MULTIROLE', sub: '가변익 함재 다목적' },
 };
 
 function getAircraftRoleClass(acOrKey) {
@@ -279,6 +279,11 @@ const FLAP_SPEC = {
   // 1단계 AUTO + COMBAT 보유 (4~6세대 FBW·자동 가변 캠버 전투기·전폭기·전자전기·실험기)
   fighterKeys: [
     'f16', 'f16v', 'f15', 'f15ex', 'f18', 'ea18g',
+    // 같은 계열과 동일한 자동 전투 플랩 (F-14 자동 기동 플랩 포함)
+    'f18c', 'rafale_m', 'f35a', 'f35a_rok', 'f35b_eur', 'f15e', 'f15smtd', 'f16xl', 'su34', 'su30sm2',
+    'j15', 'j15t', 'j15dt', 'j35', 'mig29kr', 'f14d',
+    // 가상 슈퍼플레인
+    'x02s', 'xfa27', 'xfa27rail', 'adf01', 'adf01helios', 'fa36', 'ea36', 'xfa33a',
     'su27', 'su33', 'rafale', 'rafale_f5', 'f35c', 'f35b', 'f35c_nuke', 'f35a_eur',
     'su35', 'f22', 'su57', 'ef2000', 'j20', 'mig29smt',
     'kf21', 'kf21_b2', 'kf21_b3', 'fa50', 'kf16u', 'f15k', 'f15k_upg',

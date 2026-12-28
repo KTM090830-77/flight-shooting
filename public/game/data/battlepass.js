@@ -1845,10 +1845,16 @@ bpLoad();
 
   if (typeof AIRCRAFT_CLASS !== 'undefined') {
     AIRCRAFT_CLASS.f15smtd = { cat: 'FIGHTER', sub: '2D TVC 실험 제공기' };
-    AIRCRAFT_CLASS.xfa27   = { cat: 'SPECIAL', sub: '가변익 함재 슈퍼플레인' };
+    AIRCRAFT_CLASS.xfa27   = { cat: 'MULTIROLE', sub: '가변익 함재 다목적' };
     AIRCRAFT_CLASS.f16xl   = { cat: 'STRIKE',  sub: '크랭크드 애로우 고속 전폭' };
-    AIRCRAFT_CLASS.adf01   = { cat: 'SPECIAL', sub: 'COFFIN 6세대 슈퍼플레인' };
+    AIRCRAFT_CLASS.adf01   = { cat: 'MULTIROLE', sub: 'COFFIN 6세대 다목적' };
   }
+  // XFA-27 · ADF-01 에너지전 · 스로틀 특성 (같은 가상 전진익/가변익기 X-02S와 동일 값, 파생형은 아래 복사에서 따라간다)
+  for (const k of ['xfa27', 'adf01']) {
+    if (typeof ENERGY_FIGHT_PROFILE !== 'undefined') ENERGY_FIGHT_PROFILE[k] = { style: 'EXP_TOTAL', turnDragMul: 0.82, diveAccMul: 1.18, zoomClimbGravityMul: 0.82, highAlphaLiftBonus: 1.18, highAltRetention: 0.34, highAltCap: 1.26 };
+    if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') THROTTLE_AIRBRAKE_PROFILE[k] = { thrUp: 0.90, thrDn: 0.92, sbIn: 1.85, sbOut: 2.95, desc: '6세대 쌍발 엔진의 빠른 추력 응답과 고효율 공력 제동' };
+  }
+  if (typeof CARRIER_CAPABLE_AC !== 'undefined' && !CARRIER_CAPABLE_AC.includes('xfa27')) CARRIER_CAPABLE_AC.push('xfa27');
   if (typeof AIRCRAFT_WING_TYPE !== 'undefined') {
     AIRCRAFT_WING_TYPE.f15smtd = 'CROPPED_DELTA';
     AIRCRAFT_WING_TYPE.xfa27 = 'SWING_WING';
@@ -2286,6 +2292,7 @@ const XFA_RAIL_SPECIALS = {
     loadouts4: mkLoadouts({ sdb: 8, aargm: 2 }),
   });
   _bpCopyAircraftTables('xfa27', 'xfa27rail');
+if (typeof CARRIER_CAPABLE_AC !== 'undefined' && !CARRIER_CAPABLE_AC.includes('xfa27rail')) CARRIER_CAPABLE_AC.push('xfa27rail');
   if (typeof UNIFIED_M3_LOADOUTS !== 'undefined') UNIFIED_M3_LOADOUTS.xfa27rail = mkLoadouts({ ashm: 4, sdb: 8 });
   if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') PYLON_AIRFRAME_CAP_OVERRIDES.xfa27rail = { maxPayloadLb: 15500, maxArh: 0, maxIr: 0, maxAamTotal: 0, maxCruise: 2, maxAshm: 4 };
   if (typeof TECH_TREE_AIRCRAFT !== 'undefined') {
@@ -3295,7 +3302,7 @@ const FA36_SOD_SPEC = {
   if (typeof THROTTLE_AIRBRAKE_PROFILE !== 'undefined') {
     THROTTLE_AIRBRAKE_PROFILE.fa36 = { thrUp: 0.62, thrDn: 0.68, sbIn: 1.30, sbOut: 2.00, desc: '6세대 적응형 쌍발 엔진(빠른 추력 응답)과 엘레본·카나드 공력 제동' };
   }
-  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.fa36 = { cat: 'SPECIAL', sub: '무미익 함재 스텔스 전투공격기' };
+  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.fa36 = { cat: 'MULTIROLE', sub: '무미익 함재 스텔스 전투공격기' };
   if (typeof AIRCRAFT_WING_TYPE !== 'undefined') AIRCRAFT_WING_TYPE.fa36 = 'STEALTH_TAILLESS';
   if (typeof AIRCRAFT_DATALINK !== 'undefined') AIRCRAFT_DATALINK.fa36 = 'OMNI';   // 에이스 컴뱃 가상기 공통
   if (typeof FICTIONAL_AIRCRAFT_KEYS !== 'undefined') FICTIONAL_AIRCRAFT_KEYS.add(k);
@@ -3639,7 +3646,7 @@ const EA36_AAM4_SPEC = { name: '4AAM', key: 'aim120d', mag: 4, maxTargets: 4, re
     loadouts4: ldo(),
   });
   _bpCopyAircraftTables('fa36', k);
-  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.ea36 = { cat: 'SPECIAL', sub: '무미익 함재 스텔스 전자전 요격기' };   // 원형과 같은 역할(SPECIAL)
+  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.ea36 = { cat: 'SEAD_EW', sub: '무미익 함재 스텔스 전자전 요격기' };
   if (typeof AIRCRAFT_RWR !== 'undefined' && AIRCRAFT_RWR.fa36) {
     AIRCRAFT_RWR.ea36 = Object.assign({}, AIRCRAFT_RWR.fa36, { model: '엔소 오더 통합 광대역 ESM (IEWS 연동)', short: 'ENSO-IEWS' });
   }
@@ -3768,7 +3775,7 @@ const HPM_SPEC = {
     ],
   });
   _bpCopyAircraftTables('xfa33b', k);
-  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.xfa33a = { cat: 'BOMBER', sub: 'VTOL 공중우세' };
+  if (typeof AIRCRAFT_CLASS !== 'undefined') AIRCRAFT_CLASS.xfa33a = { cat: 'FIGHTER', sub: 'VTOL 공중우세' };
   if (typeof PYLON_AIRFRAME_CAP_OVERRIDES !== 'undefined') {
     PYLON_AIRFRAME_CAP_OVERRIDES.xfa33a = { maxPayloadLb: 12000, maxArh: 12, maxIr: 2, maxAamTotal: 14, maxCruise: 0, maxAshm: 0 };
   }

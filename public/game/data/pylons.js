@@ -4728,7 +4728,7 @@ function getWaveDragProfile(acOrKey) {
     return { peak: 0.056, supFloor: 0.024, center: 1.02, width: 0.13 };
   }
   // 미등록 기체: 애프터버너 보유 초음속기(폭격기·1~2세대 클래식 제외)는 중간 항력 군, 그 밖(AB 없는 공격기·VTOL·아음속 폭격기)은 아음속 공격기 프로파일
-  const isBomber = !!(typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[k0] && AIRCRAFT_CLASS[k0].cat === 'BOMBER');
+  const isBomber = !!(typeof AIRCRAFT_CLASS !== 'undefined' && AIRCRAFT_CLASS[k0] && (AIRCRAFT_CLASS[k0].cat === 'BOMBER' || k0 === 'xfa33a'));
   if (ac && !ac.isHeli && !ac.isClassicJet && !ac.noAb && !isBomber && ac.wetN > ac.dryN * 1.15) {
     return { peak: 0.056, supFloor: 0.024, center: 1.02, width: 0.13 };
   }

@@ -5844,7 +5844,7 @@ if (typeof AIRCRAFT_CLASS !== 'undefined') {
   AIRCRAFT_CLASS.yak141   = { cat: 'FIGHTER',   sub: '함재 초음속 STOVL' };
   AIRCRAFT_CLASS.su30sm2  = { cat: 'MULTIROLE', sub: '복좌 TVC 다목적' };
   AIRCRAFT_CLASS.j35      = { cat: 'MULTIROLE', sub: '함재 EMALS 스텔스' };
-  AIRCRAFT_CLASS.x02s     = { cat: 'SPECIAL',   sub: '가변 전진익 5세대' };
+  AIRCRAFT_CLASS.x02s     = { cat: 'MULTIROLE', sub: '가변 전진익 5세대' };
 }
 
 if (typeof ENERGY_FIGHT_PROFILE !== 'undefined') {
@@ -6051,7 +6051,7 @@ if (typeof AIRCRAFT_RWR !== 'undefined') {
 }
 
 if (typeof AIRCRAFT_CLASS !== 'undefined') {
-  AIRCRAFT_CLASS.adf11f = { cat: 'SPECIAL', sub: '7세대 유무인 코어분리' };
+  AIRCRAFT_CLASS.adf11f = { cat: 'MULTIROLE', sub: '7세대 유무인 코어분리' };
 }
 
 if (typeof ENERGY_FIGHT_PROFILE !== 'undefined') {

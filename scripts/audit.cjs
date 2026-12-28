@@ -1247,7 +1247,7 @@ try {
       if (Math.abs(fa.pr - 64 * D2R) > 1e-9 || Math.abs(fa.rr - 172 * D2R) > 1e-9 || Math.abs(fa.yr - 36 * D2R) > 1e-9 || fa.fcsG !== 11 || fa.structG !== 14.5 || fa.hp !== 150 || fa.gearH !== 2.0) throw new Error('FA-36 agility / hp mismatch');
       if (!fa.tvc || fa.tvc.g !== 9.0 || fa.tvc.gNeg !== 5.0 || !(fa.tvc.gYaw > 0) || fa.tvc.drag !== 0.05 || !fa.supercruise) throw new Error('FA-36 must have 3D TVC (gYaw > 0) and supercruise');
       if (AIRCRAFT_TOP_MACH.fa36 !== 3.0 || Math.abs(AIRCRAFT_RCS_M2.fa36 - 0.02) > 1e-9 || !STEALTH_TIER_6G_KEYS.has('fa36') || !FICTIONAL_AIRCRAFT_KEYS.has('fa36')) throw new Error('FA-36 top Mach / RCS / stealth tier / fictional list wrong');
-      if (AIRCRAFT_CLASS.fa36.cat !== 'SPECIAL' || AIRCRAFT_WING_TYPE.fa36 !== 'STEALTH_TAILLESS' || getAircraftDatalink(fa).id !== 'OMNI' || !hasHmdAc(fa) || !isCarrierCapableAc('fa36')) throw new Error('FA-36 class / wing / datalink / HMD / carrier wrong');
+      if (AIRCRAFT_CLASS.fa36.cat !== 'MULTIROLE' || AIRCRAFT_WING_TYPE.fa36 !== 'STEALTH_TAILLESS' || getAircraftDatalink(fa).id !== 'OMNI' || !hasHmdAc(fa) || !isCarrierCapableAc('fa36')) throw new Error('FA-36 class / wing / datalink / HMD / carrier wrong');
       if (!RADAR_PROFILE.fa36 || RADAR_PROFILE.fa36.gen !== 'AESA' || !hasGmtiRadarAc('fa36') || isA2gOnlyRadarAc('fa36') || !fa.hasIrst || !fa.hasTgp) throw new Error('FA-36 radar must be a GMTI-capable AESA with IRST + EOTS');
       if (getEngineCountAc(fa) !== 2 || MODELS.fa36.flames.length !== 2 || !STORES.internalAc.includes('fa36') || !(fa.maws && fa.maws.range > 0)) throw new Error('FA-36 engines / internal bays / MAWS wrong');
       if (fa.gun !== 400 || !WPN_FLAVOR[fa.gunName] || !AC_GUN_MUZZLES.fa36 || AC_GUN_MUZZLES.fa36.barrels.length !== 1 || !(AC_GUN_MUZZLES.fa36.barrels[0][0] < 0)) throw new Error('FA-36 gun (25mm 400 rds, left intake blister) wrong');
@@ -1262,7 +1262,7 @@ try {
       if (!tn || tn.bpTierReq !== 30 || tn.bpSeasonId !== 's5_azure_trident' || tn.nation !== 'bp' || tn.genIdx !== 4) throw new Error('fa36 tech tree T30 node wrong');
       if (bpIsAircraftUnlocked('fa36')) throw new Error('fa36 must be locked without season progress');
       const srv = __AUDIT_MP_SERVER_SRC;
-      if (srv && (srv.indexOf('adf01helios: 6.0, fa36: 6.0') < 0 || srv.indexOf("fa36: 'SPECIAL'") < 0)) throw new Error('server GEN / ROLE entries for fa36 missing');
+      if (srv && (srv.indexOf('adf01helios: 6.0, fa36: 6.0') < 0 || srv.indexOf("fa36: 'MULTIROLE'") < 0)) throw new Error('server GEN / ROLE entries for fa36 missing');
       // 파일런: 측면창 2(열추적 전용) + 복부 대형창(AIM-120 6 / SDB 8 / AIM-174 2) + 특수 SP(HPAA+SOD 고정) · 테크트리 필터 우회 · 한도
       const ps = getPylonSchema(fa, 1);
       const sp = ps.stations.find((s) => s.id === 'SP-FA36');
@@ -1767,7 +1767,7 @@ try {
         if (STEALTH_TIER_6G_KEYS.has(dk) !== STEALTH_TIER_6G_KEYS.has(sk) || STEALTH_TIER_5G_KEYS.has(dk) !== STEALTH_TIER_5G_KEYS.has(sk) || !FICTIONAL_AIRCRAFT_KEYS.has(dk)) throw new Error(dk + ' stealth tier / fictional list must follow ' + sk);
         if (getWaveDragProfile(d).peak !== getWaveDragProfile(s).peak || getWaveDragProfile(d).supFloor !== getWaveDragProfile(s).supFloor) throw new Error(dk + ' must use the wave drag group of ' + sk);
         if (AIRCRAFT_WING_TYPE[dk] !== AIRCRAFT_WING_TYPE[sk] || getAircraftDatalink(d).id !== getAircraftDatalink(s).id || hasHmdAc(d) !== hasHmdAc(s) || getEngineCountAc(d) !== getEngineCountAc(s) || isCarrierCapableAc(dk) !== isCarrierCapableAc(sk)) throw new Error(dk + ' wing / datalink / HMD / engines / carrier must equal ' + sk);
-        if (!AIRCRAFT_CLASS[dk] || AIRCRAFT_CLASS[dk] === AIRCRAFT_CLASS[sk] || AIRCRAFT_CLASS[dk].cat !== AIRCRAFT_CLASS[sk].cat) throw new Error(dk + ' class must keep the source role in its own object');
+        if (!AIRCRAFT_CLASS[dk] || AIRCRAFT_CLASS[dk] === AIRCRAFT_CLASS[sk]) throw new Error(dk + ' must have its own class object');
         if (!RADAR_PROFILE[dk] || RADAR_PROFILE[dk] === RADAR_PROFILE[sk] || RADAR_PROFILE[dk].detRangeM !== RADAR_PROFILE[sk].detRangeM) throw new Error(dk + ' radar profile must be a copy of ' + sk);
         if (!STORES.internalAc.includes(dk) || !AC_GUN_MUZZLES[dk] || !WPN_FLAVOR[d.gunName]) throw new Error(dk + ' internal bays / gun muzzle / gun flavor missing');
         // 전용 모델: 별개 객체 · 원형 형상 유지(꼬리·흡입구·노즐 수) + 외형 차이 부품 추가
@@ -1795,7 +1795,7 @@ try {
       const fa = AIRCRAFT.fa36, ea = AIRCRAFT.ea36;
       if (!ea.wingtipFold || ea.wingtipFold === fa.wingtipFold || JSON.stringify(ea.wingtipFold) !== JSON.stringify(fa.wingtipFold)) throw new Error('EA-36 wingtipFold must equal FA-36 values in its own object');
       if (ea.gun !== Math.round(fa.gun * 0.7) || ea.gunName !== fa.gunName || ea.fa36Specials || !ea.ea36Specials || !ea.iews || !ea.hasJammer) throw new Error('EA-36 gun (70%) / special flags wrong');
-      if (AIRCRAFT_CLASS.ea36.cat !== 'SPECIAL' || !isCarrierCapableAc('ea36')) throw new Error('EA-36 must stay SPECIAL and carrier capable');
+      if (AIRCRAFT_CLASS.ea36.cat !== 'SEAD_EW' || !isCarrierCapableAc('ea36')) throw new Error('EA-36 must be SEAD_EW and carrier capable');
       const capE = PYLON_AIRFRAME_CAP_OVERRIDES.ea36;
       if (!capE || capE === PYLON_AIRFRAME_CAP_OVERRIDES.fa36 || capE.maxPayloadLb !== 9000 || capE.maxArh !== 4 || capE.maxIr !== 2 || capE.maxAamTotal !== 6) throw new Error('EA-36 pylon caps wrong');
       const psE = getPylonSchema(ea, 1);
@@ -1812,7 +1812,7 @@ try {
       const r0 = buildArticulatedAircraftRig({ tipFold: 0 }, ME, 100), r40 = buildArticulatedAircraftRig({ tipFold: 40 }, ME, 100);
       const rf0 = buildArticulatedAircraftRig({ tipFold: 0 }, MODELS.fa36, 100);
       if (!(r0.parts.length > rf0.parts.length) || !(minY(r40) < minY(r0) - 0.5)) throw new Error('EA-36 wingtip pods must be rig parts that fold with the tips');
-      if (srv && (srv.indexOf('fa36: 6.0, ea36: 6.0') < 0 || srv.indexOf("fa36: 'SPECIAL', ea36: 'SPECIAL'") < 0)) throw new Error('server GEN / ROLE entries for ea36 missing');
+      if (srv && (srv.indexOf('fa36: 6.0, ea36: 6.0') < 0 || srv.indexOf("ea36: 'SEAD_EW'") < 0)) throw new Error('server GEN / ROLE entries for ea36 missing');
       if (srv) {
         const a0 = srv.indexOf('const EW_JAM_AIRCRAFT = new Set([');
         if (a0 < 0 || srv.slice(a0, srv.indexOf('])', a0)).indexOf("'ea36'") < 0) throw new Error('server EW_JAM_AIRCRAFT must contain ea36');
@@ -1824,7 +1824,7 @@ try {
       for (const f of ['stovlMaxN', 'stovlThrustCap', 'hasViff', 'viffMode', 'viffMaxKt', 'viffAutoRetractKt', 'viffRate', 'tvcAlwaysOn', 'internalBombBay', 'gun', 'gunName']) if (xa[f] !== xb[f]) throw new Error('XFA-33A.' + f + ' must equal XFA-33B');
       if (xa.viffAngles === xb.viffAngles || JSON.stringify(xa.viffAngles) !== JSON.stringify(xb.viffAngles)) throw new Error('XFA-33A viffAngles must equal XFA-33B values in its own array');
       if (!xa.opticalCamo || xa.xfa33Lswm || !xa.xfa33Hpm) throw new Error('XFA-33A must keep optical camo, drop LSWM and carry HPM');
-      if (AIRCRAFT_CLASS.xfa33a.cat !== 'BOMBER' || AIRCRAFT_CLASS.xfa33a.sub !== 'VTOL 공중우세') throw new Error('XFA-33A class must stay BOMBER (sub VTOL 공중우세)');
+      if (AIRCRAFT_CLASS.xfa33a.cat !== 'FIGHTER' || AIRCRAFT_CLASS.xfa33a.sub !== 'VTOL 공중우세') throw new Error('XFA-33A class must be FIGHTER (sub VTOL 공중우세)');
       const capX = PYLON_AIRFRAME_CAP_OVERRIDES.xfa33a;
       if (!capX || capX === PYLON_AIRFRAME_CAP_OVERRIDES.xfa33b || capX.maxPayloadLb !== 12000 || capX.maxArh !== 12 || capX.maxIr !== 2 || capX.maxAamTotal !== 14 || capX.maxCruise !== 0 || capX.maxAshm !== 0) throw new Error('XFA-33A pylon caps wrong');
       const psX = getPylonSchema(xa, 1);
@@ -1837,7 +1837,7 @@ try {
       }
       if (psX.stations.some((st) => st.options.some((o) => o.wpnId === 'lswm_sp'))) throw new Error('XFA-33A must not carry LSWM');
       if (!MODELS.xfa33a.rig || !MODELS.xfa33a.rig.vtol || MODELS.xfa33a.rig.vtol.type !== 'fenrir' || MODELS.xfa33a.rig.vtol === MODELS.xfa33b.rig.vtol) throw new Error('XFA-33A model must keep its own fenrir VTOL rig');
-      if (srv && (srv.indexOf('xfa33b: 5.0, xfa33a: 5.0') < 0 || srv.indexOf("xfa33b: 'BOMBER', xfa33a: 'BOMBER'") < 0 || srv.indexOf("new Set(['xfa33b', 'xfa33a'])") < 0)) throw new Error('server GEN / ROLE / camo entries for xfa33a missing');
+      if (srv && (srv.indexOf('xfa33b: 5.0, xfa33a: 5.0') < 0 || srv.indexOf("xfa33a: 'FIGHTER'") < 0 || srv.indexOf("new Set(['xfa33b', 'xfa33a'])") < 0)) throw new Error('server GEN / ROLE / camo entries for xfa33a missing');
       if (!AC_FLAVOR.xfa33a[0].endsWith('공중우세기.') || !AC_FLAVOR.xfa33a[4].endsWith('「알렉토(쉬지 않는 자)」라는 애칭으로 불린다.') || AC_FLAVOR.xfa33a.join('').indexOf('레서스') < 0 || AC_FLAVOR.xfa33a.join('').indexOf('코핀') < 0) throw new Error('AC_FLAVOR.xfa33a noun ending / nickname / glossary names wrong');
       for (const kf of ['HPM', 'hpm', HPM_SPEC.name]) if (!WPN_FLAVOR[kf] || WPN_FLAVOR[kf].lines.length !== 5) throw new Error('WPN_FLAVOR missing for ' + kf);
       const xs = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'xfa33a', mission: 1, air: true }).player.st;
@@ -2294,8 +2294,9 @@ try {
         for (let i = 1; i <= 60 * 12; i++) { aiBomber(bw, b, dt); if (bm.alive) hpmStepAttached(bw, bm, dt); if (i === 700) sp12 = hs(b); }
       } finally { call = _c3; msg = _m3; }
       if (!(sp12 < 0.56 * sp0 && sp12 > 0.44 * sp0)) throw new Error('bomber must slow to ~50% while the HPM is attached: ' + sp0.toFixed(0) + ' / ' + sp12.toFixed(0));
-      for (let i = 0; i < 60 * 9; i++) aiBomber(bw, b, dt);
-      if (Math.abs(hs(b) - sp0) > 0.02 * sp0 || b.hpmSpoolT !== 0) throw new Error('bomber must be back at full speed after the detach + spool-up: ' + hs(b).toFixed(0));
+      // 해제 뒤에는 회복하지만 열손상(추력 x0.85)과 화상 부위가 남아 원래 속도보다 느리다 (호위기와 같은 규칙)
+      for (let i = 0; i < 60 * 30; i++) aiBomber(bw, b, dt);
+      if (!(hs(b) > sp12 + 25 && hs(b) < sp0 - 5) || b.hpmSpoolT !== 0) throw new Error('bomber must recover after the detach but stay slower than before: ' + sp12.toFixed(0) + ' / ' + hs(b).toFixed(0) + ' / ' + sp0.toFixed(0));
       b.alive = false;
       // 플레이어(적 HPM이 복제되어 부착): 직접 피해 없이 엔진 정지 → 12초 부착 동안 유지 → 해제 뒤 자동 재시동(스풀업 3.5초) · AB 해제 · 열손상 · 경고 없음
       const pw = hpmWorld(1);
@@ -3316,6 +3317,38 @@ try {
           const iron = { id: 990701, type: 'mk82', alive: true, hp: 10, pos: [0, 2000, 500], vel: [0, 0, 0] }; w.sdbs = []; w.bombs = [iron];
           stepBullet(w, { pos: [0, 2000, 480], vel: [0, 0, 1200], t: 0, life: 1, side: 1, dmg: CIWS.dmg, isCiws: true, alive: true, noGravity: true }, 1 / 60);
           ok(iron.alive && iron.hp === 10, 'free-fall bombs stay immune'); }
+      } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
+    });
+    // 4b-FIX3) 가상기 역할군 · 전투 플랩 · AI 폭격기 부위 손상
+    tryRun('Fictional aircraft roles, combat flaps, bomber part damage', () => {
+      const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll;
+      msg = () => {}; call = () => {}; TECH_TREE_STATE.unlockAll = true;
+      try {
+        const ok = (c, t) => { if (!c) throw new Error(t); };
+        const roles = { x40: 'MULTIROLE', cfa44: 'FIGHTER', pwmk1: 'FIGHTER', adfx02: 'MULTIROLE', adf01: 'MULTIROLE', adf01helios: 'MULTIROLE', adf11f: 'MULTIROLE', x02s: 'MULTIROLE', xfa27: 'MULTIROLE', xfa27rail: 'MULTIROLE', fa36: 'MULTIROLE', ea36: 'SEAD_EW', xfa33a: 'FIGHTER', xfa33b: 'BOMBER' };
+        for (const [k, want] of Object.entries(roles)) ok(getAircraftRoleClass(k).id === want, k + ' role ' + getAircraftRoleClass(k).id);
+        ok(!Object.keys(AIRCRAFT).some((k) => getAircraftRoleClass(k).id === 'SPECIAL'), 'no aircraft left in SPECIAL');
+        for (const k of Object.keys(roles).filter((x) => x !== 'xfa33b').concat(['f18c', 'rafale_m', 'f35a', 'f35a_rok', 'f35b_eur', 'f15e', 'su34', 'su30sm2', 'j15', 'j35', 'mig29kr', 'f14d'])) ok(AIRCRAFT[k] && hasAutoFlaps(k), k + ' must have auto combat flaps');
+        for (const k of ['xfa27', 'xfa27rail', 'adf01', 'adf01helios']) ok(ENERGY_FIGHT_PROFILE[k] && THROTTLE_AIRBRAKE_PROFILE[k], k + ' flight profiles');
+        ok(isCarrierCapableAc('xfa27') && isCarrierCapableAc('xfa27rail'), 'XFA-27 carrier capable');
+        const mk = () => { const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true, god: true }); w.escorts.length = 0; w.player.pos = [40000, 6000, -40000]; return w; };
+        const bomber = (w, tier) => { w.bomberTier = tier; const b = mkBomber([0, 6000, 40000], [0, 0, -1], null, w); w.bombers = [b]; initAirSubsystems(b); return b; };
+        const fly = (w, b, sec) => { for (let i = 0; i < sec * 30 && b.alive; i++) aiBomber(w, b, 1 / 30); };
+        const kill = (s) => { s.dmg = s.max; s.ratio = 1; s.sev = 1; s.dead = true; };
+        for (const tier of [1, 2, 3]) {
+          const w = mk(), b = bomber(w, tier);
+          ok(!isLiftingBodyAc(resolveAirAcSpec(b)), 'bomber must not be treated as a lifting body, tier ' + tier);
+          fly(w, b, 5); const v0 = V.len(b.vel);
+          ok(Math.abs(b.pos[1] - 6000) < 1, 'undamaged bomber keeps altitude');
+          kill(b.subsys.engL); updateAirSubsysState(b); fly(w, b, 20);
+          ok(V.len(b.vel) < v0 * 0.85 && Math.abs(b.pos[1] - 6000) < 5, 'one engine out slows the bomber: ' + V.len(b.vel) + ' from ' + v0);
+          kill(b.subsys.engR); updateAirSubsysState(b); fly(w, b, 30);
+          ok(b.flameout && b.pos[1] < 5000 && V.len(b.vel) < 140, 'all engines out: the bomber glides down, y=' + b.pos[1]);
+        }
+        { const w = mk(), b = bomber(w, 1); kill(b.subsys.wingL); updateAirSubsysState(b); fly(w, b, 20);
+          ok(b.crippledSpin && b.pos[1] < 4500, 'severed wing: the bomber spins down, y=' + b.pos[1]);
+          w.bullets = []; w.player.pos = V.add(b.pos, [0, 0, 300]); b.gunT = 0; aiBomber(w, b, 1 / 30);
+          ok(!w.bullets.length, 'a spinning bomber must not fire its tail gun'); }
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
     });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
@@ -4358,8 +4391,11 @@ try {
         ['a10', 'ATTACK'],
         ['b2a', 'BOMBER'],
         ['sr71a', 'RECON'],
-        ['x02s', 'SPECIAL'],
-        ['xfa27', 'SPECIAL'],
+        ['x02s', 'MULTIROLE'],
+        ['xfa27', 'MULTIROLE'],
+        ['fa36', 'MULTIROLE'],
+        ['xfa33a', 'FIGHTER'],
+        ['ea36', 'SEAD_EW'],
       ];
       for (const [k, want] of roleChecks) {
         const got = getAircraftRoleClass(k).id;
@@ -5908,7 +5944,7 @@ try {
   if (w1.join(',') !== '420,420,160' || w2 !== 420) throw new Error('SOD window fallback cap wrong: ' + w1.join(',') + ' / ' + w2);
   if (srv.resolveMaxWeaponDamage('SOD 자탄', true) !== 950 || srv.resolveMaxWeaponDamage('SOD 자탄', false) !== 220) throw new Error('SOD bomblet label must use the default caps (950 base / no gun cap)');
   if (srv.resolveMaxWeaponDamage('HPAA (IR)', false) !== 420 || srv.resolveMaxWeaponDamage('AIM-9M (IR)', false) !== 210) throw new Error('HPAA air cap must be 420 while other missiles stay 210');
-  if (srv.AIRCRAFT_GEN_MAP.fa36 !== 6.0 || srv.AIRCRAFT_ROLE_MAP.fa36 !== 'SPECIAL') throw new Error('server GEN / ROLE for fa36 wrong');
+  if (srv.AIRCRAFT_GEN_MAP.fa36 !== 6.0 || srv.AIRCRAFT_ROLE_MAP.fa36 !== 'MULTIROLE') throw new Error('server GEN / ROLE for fa36 wrong');
   const srcS = fs.readFileSync(srvPath, 'utf8');
   if (srcS.indexOf('if (isSodBombletLabel(weapon)) effectiveDmg = applySodRunBaseCap(peer, msg.sodRunId, effectiveDmg, Date.now());') < 0) throw new Error('conquest:base_hit must apply the SOD run cap');
   const mpSrc = fs.readFileSync(path.join(REPO, 'public', 'game', 'multiplayer.js'), 'utf8');

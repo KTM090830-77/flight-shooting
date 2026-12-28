@@ -75,6 +75,32 @@ function mkEscort(code, pos, slot, fwd) {
   return mkAc('escort', pos, V.mul(fwd || [0, 0, -1], 250), extra);
 }
 
+// 부위 손상을 비행에 반영한다 (호위기 flyAI와 같은 규칙): 엔진 손상 = 감속, 양발 정지 = 활공 강하,
+// 편익 절단 = 스핀 추락, RSS FCS 파괴 = 실속 추락, FCS 손상 = 기수 흔들림. 손상이 없으면 false를 돌려주고 정속 비행한다.
+function stepDamagedBomber(b, dt, fw, sp) {
+  const sub = b.subsys;
+  const eng = sub ? 0.5 * (sub.engL.ratio + sub.engR.ratio) : 0;
+  const fcs = sub ? sub.computer.ratio : 0;
+  const etd = b.engThermalDmg;
+  const thermal = etd && (etd.L || etd.R) ? 0.5 * (((etd.L && etd.L.thrustMul) || 1) + ((etd.R && etd.R.thrustMul) || 1)) : 1;
+  if (b.oneWingSevered && !b.crippledSpin && V.len(b.vel) < 126) b.crippledSpin = sub.wingL.dead ? -1 : 1;
+  const falling = !!(b.fcsStall || b.crippledSpin);
+  if (!falling && !b.flameout && eng <= 0 && thermal >= 1 && fcs <= 0.30 && b._spd == null) return false;
+  let target = sp * clamp(1 - 0.46 * eng, 0.35, 1) * thermal;
+  if (b.flameout) target = Math.min(target, 110);
+  if (b.fcsStall) target = Math.min(target, 115);
+  const cur = b._spd != null ? b._spd : (V.len(b.vel) || sp);
+  b._spd = cur + clamp(target - cur, -12 * dt, 6 * dt);
+  let vy = (6000 - b.pos[1]) * 0.1;
+  if (falling) vy = Math.max(-150, (b._vy != null ? b._vy : b.vel[1]) - 25 * dt);
+  else if (b.flameout) vy = Math.max(-60, Math.min(b._vy != null ? b._vy : b.vel[1], 0) - 8 * dt);
+  b._vy = vy;
+  const wob = fcs > 0.30 ? (fcs - 0.30) * 14 * D2R * Math.sin(b.t * 4.3 + b.id) : 0;
+  const h = Math.sqrt(Math.max(b._spd * b._spd - vy * vy, 900));
+  b.vel = [(fw[0] * Math.cos(wob) + fw[2] * Math.sin(wob)) * h, vy, (fw[2] * Math.cos(wob) - fw[0] * Math.sin(wob)) * h];
+  if (b.flameout) b.heat = 0.35;
+  return true;
+}
 function aiBomber(W, b, dt) {
   if (b.isAasPart || b.isSubPart) return;
   b.t += dt;
@@ -89,8 +115,13 @@ function aiBomber(W, b, dt) {
     if (b.hpmSpoolT <= 0) b._hpmSpdMul = 1;
   }
   const fw = b.hfwd || W.fwd, sp = (b.fast ? fastBomberSpeed(b) : (b.spd || 230)) * (b._hpmSpdMul != null ? b._hpmSpdMul : 1);
-  b.vel = [fw[0] * sp, (6000 - b.pos[1]) * 0.1, fw[2] * sp]; b.pos = V.madd(b.pos, b.vel, dt);
+  if (!stepDamagedBomber(b, dt, fw, sp)) b.vel = [fw[0] * sp, (6000 - b.pos[1]) * 0.1, fw[2] * sp];
+  b.pos = V.madd(b.pos, b.vel, dt);
   b.f = V.norm(b.vel); b.r = V.norm(V.cross([0, 1, 0], b.f)); b.u = V.cross(b.f, b.r);
+  if (b.crippledSpin || b.fcsStall) {
+    b.spinAngle = (b.spinAngle || 0) + (b.fcsStall ? b.fcsStall * 4.4 : b.crippledSpin * 5.2) * dt;
+    b.r = V.norm(rotV(b.r, b.f, b.spinAngle)); b.u = V.cross(b.f, b.r);
+  }
   if (typeof isTestCeasefire === 'function' && isTestCeasefire(W)) return;
   // 2단계(현대 전략폭격기) 자체 플레어 방어: 접근 중인 아군 IR 미사일 감지 시 주기적 사출
   if ((b.cm || 0) > 0) {
@@ -108,8 +139,8 @@ function aiBomber(W, b, dt) {
       }
     }
   }
-  // 꼬리 터릿: 후방 70° 원뿔, 티어별 사거리
-  const P = W.player; if (!P.alive) return;
+  // 꼬리 터릿: 후방 70° 원뿔, 티어별 사거리 (스핀 · 실속 추락 중에는 사격 불가)
+  const P = W.player; if (!P.alive || b.crippledSpin || b.fcsStall) return;
   const rel = V.sub(P.pos, b.pos), d = V.len(rel);
   b.gunT -= dt;
   const bGunRange = (b.gunRange || 1800) * (DIFF.rangeMul || 1);
@@ -5067,7 +5098,8 @@ function stepMission(W, dt) {
   let retMsg = false;
   for (const e of W.escorts) if (e.alive && e.retreatIn > 0) { e.retreatIn -= dt; if (e.retreatIn <= 0) { e.retreating = true; retMsg = true; } }
   if (retMsg) msg(W, '적 호위기 철수 개시', 3);
-  if (!W.over && W.phase !== 'CLEAR') for (const b of alive) if (Math.hypot(b.pos[0], b.pos[2]) < 3500) {
+  // 추락 중인 폭격기는 기지에 도달해도 폭격하지 못한다
+  if (!W.over && W.phase !== 'CLEAR') for (const b of alive) if (!(b.crippledSpin || b.fcsStall || b.flameout) && Math.hypot(b.pos[0], b.pos[2]) < 3500) {
     W.over = 'FAIL'; W.deathCause = '폭격기가 기지에 도달 (임무 실패)'; msg(W, W.deathCause, 20); break;
   }
   if (W.phase === 'CLEAR' && !W.over) W.over = 'CLEAR';

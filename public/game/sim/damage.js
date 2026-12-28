@@ -682,7 +682,7 @@ function resolveAirAcSpec(a) {
     if (a.code && typeof ENEMY_TYPES !== 'undefined' && ENEMY_TYPES[a.code] && ENEMY_TYPES[a.code].model && AIRCRAFT[ENEMY_TYPES[a.code].model]) {
       return AIRCRAFT[ENEMY_TYPES[a.code].model];
     }
-    if (a.kind === 'bomber') return AIRCRAFT.tu22m3 || AIRCRAFT.su34 || AIRCRAFT.f15;
+    if (a.kind === 'bomber') return AIRCRAFT.tu22 || AIRCRAFT.f15;
     return AIRCRAFT.f16;
   }
   return null;

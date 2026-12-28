@@ -206,15 +206,16 @@ const AIRCRAFT_ROLE_MAP = {
   a7d: 'ATTACK', a4m: 'ATTACK', su17m4: 'ATTACK', yak38m: 'ATTACK',
   jaguar: 'ATTACK', super_etendard: 'ATTACK', q5e: 'ATTACK', f1_jp: 'ATTACK',
   // BOMBER (전략폭격기)
-  b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER', xb70a: 'BOMBER', xfa33b: 'BOMBER', xfa33a: 'BOMBER',
+  b1b: 'BOMBER', b2a: 'BOMBER', tu22: 'BOMBER', tu160m2: 'BOMBER', h6k: 'BOMBER', h20: 'BOMBER', pakda: 'BOMBER', bm335: 'BOMBER', xb70a: 'BOMBER', xfa33b: 'BOMBER',
   // RECON (정찰기)
   sr71a: 'RECON', mig25rb: 'RECON', tornado_gr4a: 'RECON', j8fr: 'RECON',
   // ATTACK_HELI (공격헬기)
   ah64e: 'ATTACK_HELI', ka52: 'ATTACK_HELI', z10me: 'ATTACK_HELI',
   // TRANSPORT_HELI (수송헬기)
   uh60m: 'TRANSPORT_HELI', mi8amtsh: 'TRANSPORT_HELI', z20: 'TRANSPORT_HELI',
-  // SPECIAL (가상 슈퍼플레인 전용)
-  x40: 'SPECIAL', cfa44: 'SPECIAL', pwmk1: 'SPECIAL', adfx02: 'SPECIAL', adf01: 'SPECIAL', x02s: 'SPECIAL', xfa27: 'SPECIAL', xfa27rail: 'SPECIAL', adf01helios: 'SPECIAL', fa36: 'SPECIAL', ea36: 'SPECIAL', adf11f: 'SPECIAL',
+  // 가상 슈퍼플레인 (실제 역할군)
+  x40: 'MULTIROLE', adfx02: 'MULTIROLE', adf01: 'MULTIROLE', x02s: 'MULTIROLE', xfa27: 'MULTIROLE', xfa27rail: 'MULTIROLE', adf01helios: 'MULTIROLE', fa36: 'MULTIROLE', adf11f: 'MULTIROLE',
+  cfa44: 'FIGHTER', pwmk1: 'FIGHTER', xfa33a: 'FIGHTER', ea36: 'SEAD_EW',
 };
 
 function resolveAircraftRole(acKey) {
@@ -233,6 +234,7 @@ const HELI_AIRCRAFT = new Set(['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z
 const STEALTH_MULTIROLE_AIRCRAFT = new Set([
   'f35a', 'f35b', 'f35c', 'f35a_eur', 'f35b_eur', 'f35a_jp', 'f35b_jp', 'f35a_rok', 'f35c_nuke',
   'su75', 'j35', 'j35_cn', 'kf21_b3', 'faxx', 'gcap', 'fcas', 'kfxx',
+  'x40', 'adfx02', 'adf01', 'x02s', 'xfa27', 'xfa27rail', 'adf01helios', 'fa36', 'adf11f',
 ]);
 
 // 광학 위장(XFA-33 계열, 클라이언트 sim/optical_camo.js): state:update의 camo 플래그를 서버가 다시 검증해 world:snapshot으로 미러한다
@@ -280,6 +282,11 @@ const SERVER_ROLE_HP_CAP = {
   SPECIAL: 230,
 };
 
+// 가상기는 역할군과 별개로 서버 HP 상한 · 기본값을 유지한다
+const FICTIONAL_HP_CAP = {
+  x40: 230, cfa44: 230, pwmk1: 230, adfx02: 230, adf01: 230, x02s: 230, xfa27: 230, xfa27rail: 230, adf01helios: 230, fa36: 230, ea36: 230, adf11f: 230,
+  xfa33a: 380,
+};
 function resolveServerHpMax(acKey, branch, surfaceClass, isNaval, requestedHpMax, awacsType) {
   if (branch === 'SURFACE') {
     return resolveSurfaceHpMax(surfaceClass, !!isNaval, awacsType);
@@ -290,8 +297,8 @@ function resolveServerHpMax(acKey, branch, surfaceClass, isNaval, requestedHpMax
   if (k === 'tu22' || k === 'h6k' || k === 'ac130') return 350;
   if (k === 'e737' || k === 'a100' || k === 'kj2000') return 360;
   const role = resolveAircraftRole(k);
-  const cap = SERVER_ROLE_HP_CAP[role] || 195;
-  const fallback = role === 'BOMBER' ? 340 : role === 'ATTACK' ? 210 : role === 'SPECIAL' ? 200 : 165;
+  const cap = FICTIONAL_HP_CAP[k] || SERVER_ROLE_HP_CAP[role] || 195;
+  const fallback = k === 'xfa33a' ? 340 : FICTIONAL_HP_CAP[k] ? 200 : role === 'BOMBER' ? 340 : role === 'ATTACK' ? 210 : 165;
   const req = Number(requestedHpMax);
   if (!Number.isFinite(req) || req <= 0) return fallback;
   return clamp(Math.round(req), 80, cap);
