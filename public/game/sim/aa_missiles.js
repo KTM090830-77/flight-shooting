@@ -245,7 +245,7 @@ function isTargetHeliEntity(e) {
   if (!e) return false;
   if (e.isHeli || (e.ac && e.ac.isHeli)) return true;
   const k = String((e.ac && e.ac.key) || e.acKey || e.model || e.code || '').toLowerCase();
-  return k === 'ah64e' || k === 'ka52' || k === 'z10me' || k === 'uh60m' || k === 'mi8amtsh' || k === 'z20';
+  return k === 'ah64e' || k === 'ka52' || k === 'z10me' || k === 'uh60m' || k === 'mi8amtsh' || k === 'z20' || k === 'ch53k';
 }
 
 function isHeliIrImmuneToWeapon(e, wpnKey, wSpec) {

@@ -37,6 +37,7 @@ const THROTTLE_AIRBRAKE_PROFILE = {
   // 공격·수송 헬리콥터 (콜렉티브 집단 피치 즉각 응답)
   ah64e:    { thrUp: 0.72, thrDn: 0.78, sbIn: 1.20, sbOut: 1.80, desc: '공격헬기 T700 쌍발 터보샤프트 콜렉티브 제어' },
   uh60m:    { thrUp: 0.64, thrDn: 0.70, sbIn: 1.00, sbOut: 1.60, desc: '수송헬기 T700 쌍발 터보샤프트 콜렉티브 제어' },
+  ch53k:    { thrUp: 0.46, thrDn: 0.52, sbIn: 0.80, sbOut: 1.30, desc: '대형 수송헬기 T408 3발 터보샤프트 콜렉티브 제어' },
   ka52:     { thrUp: 0.76, thrDn: 0.80, sbIn: 1.30, sbOut: 1.90, desc: '동축반전 VK-2500 쌍발 터보샤프트 콜렉티브 제어' },
   mi8amtsh: { thrUp: 0.56, thrDn: 0.62, sbIn: 0.90, sbOut: 1.40, desc: '중형 수송헬기 VK-2500 콜렉티브 제어' },
   z10me:    { thrUp: 0.74, thrDn: 0.78, sbIn: 1.25, sbOut: 1.85, desc: '공격헬기 WZ-9G 쌍발 터보샤프트 콜렉티브 제어' },
@@ -242,6 +243,7 @@ const AIRCRAFT_CLASS = {
   ka52:     { cat: 'ATTACK_HELI',    sub: '동축반전 전천후 공격헬기' },
   z10me:    { cat: 'ATTACK_HELI',    sub: 'MMW 레이더 공격헬기' },
   uh60m:    { cat: 'TRANSPORT_HELI', sub: '전술 공병·수송 헬기' },
+  ch53k:    { cat: 'TRANSPORT_HELI', sub: '3발 대형 수송헬기' },
   mi8amtsh: { cat: 'TRANSPORT_HELI', sub: '무장 수송·공병 헬기' },
   z20:      { cat: 'TRANSPORT_HELI', sub: '전술 다목적 수송헬기' },
 
@@ -730,6 +732,7 @@ const AC_GUN_MUZZLES = {
   // 공격·수송 헬리콥터 실기 기총 총구 배치
   ah64e:       { convergenceM: 650, barrels: [[ 0.00, -0.82, 3.4]] },
   uh60m:       { convergenceM: 520, barrels: [[-1.18, -0.18, 1.5], [ 1.18, -0.18, 1.5]] },
+  ch53k:       { convergenceM: 500, barrels: [[-1.60, -0.10, 2.2], [ 1.60, -0.10, 2.2], [ 0.00, -0.55, -3.4]] },
   ka52:        { convergenceM: 680, barrels: [[ 0.88, -0.38, 2.2]] },
   mi8amtsh:    { convergenceM: 550, barrels: [[-1.48, -0.36, 1.2], [ 1.48, -0.36, 1.2]] },
   z10me:       { convergenceM: 640, barrels: [[ 0.00, -0.76, 3.6]] },
@@ -794,6 +797,7 @@ const HELI_GUN_MOUNTS = {
   ah64e:    { mode: 'HMD_TURRET',    label: 'IHADSS 시선연동 터렛',        azMinDeg: -86,  azMaxDeg: 86,  elMinDeg: -60, elMaxDeg: 11,  slewDegS: 115, canHmdSlave: true,  autoTrackRangeM: 3200, spreadMul: 0.95, pivot: [0.00, -0.82, 2.75], barrelLen: 1.55 },
   z10me:    { mode: 'HMD_TURRET',    label: 'HMS 시선연동 터렛',           azMinDeg: -65,  azMaxDeg: 65,  elMinDeg: -45, elMaxDeg: 12,  slewDegS:  95, canHmdSlave: true,  autoTrackRangeM: 2900, spreadMul: 0.95, pivot: [0.00, -0.74, 3.05], barrelLen: 1.45 },
   ka52:     { mode: 'LIMITED_MOUNT', label: 'NPPU-80 우현 반고정 마운트',  azMinDeg: -2.5, azMaxDeg: 9.0, elMinDeg: -37, elMaxDeg: 3.5, slewDegS:  48, canHmdSlave: false, autoTrackRangeM: 3400, spreadMul: 0.65, pivot: [0.88, -0.32, 1.65], barrelLen: 2.05 },
+  ch53k:    { mode: 'LIMITED_MOUNT', label: 'GAU-21 도어 · 램프 총좌',     azMinDeg: -165, azMaxDeg: 165, elMinDeg: -55, elMaxDeg: 15,  slewDegS:  90, canHmdSlave: false, autoConeDeg: 180, autoTrackRangeM: 1800, spreadMul: 1.20, pivot: [1.60, -0.10, 2.20], barrelLen: 1.20 },
   uh60m:    { mode: 'FIXED',         label: '전방 고정 M134D 포드',        azMinDeg: 0,    azMaxDeg: 0,   elMinDeg: 0,   elMaxDeg: 0,   slewDegS:   0, canHmdSlave: false, autoTrackRangeM: 0,    spreadMul: 1.15 },
   mi8amtsh: { mode: 'FIXED',         label: '전방 고정 UPK-23 포드',       azMinDeg: 0,    azMaxDeg: 0,   elMinDeg: 0,   elMaxDeg: 0,   slewDegS:   0, canHmdSlave: false, autoTrackRangeM: 0,    spreadMul: 1.10 },
   z20:      { mode: 'FIXED',         label: '전방 고정 CS/LM12 포드',      azMinDeg: 0,    azMaxDeg: 0,   elMinDeg: 0,   elMaxDeg: 0,   slewDegS:   0, canHmdSlave: false, autoTrackRangeM: 0,    spreadMul: 1.15 },
@@ -1462,6 +1466,7 @@ const SUBSYS_SPEC = {
     j36: 3,
     pakda: 4,   // 모델 flames 4
     pwmk1: 3,   // 모델 flames 3
+    ch53k: 3,   // T408 3기
   },
 };
 
@@ -1499,7 +1504,7 @@ const NO_HMD_AIRCRAFT = new Set([
   'su24', 'su24mp', 'su25sm3', 'tu22', 'bm335', 'mig31', 'mig31k',
   'm2000', 'tornado_ids', 'super_etendard', 'ja37', 'fa50', 'jh7a', 'h6k', 'h20', 'f15j',
   // 수송헬기 3종은 HMD 미탑재 (공격헬기 AH-64E/Ka-52/Z-10ME는 실기 HMD/IHADSS 탑재)
-  'uh60m', 'mi8amtsh', 'z20',
+  'uh60m', 'mi8amtsh', 'z20', 'ch53k',
 ]);
 
 function hasHmdAc(acOrKey) {

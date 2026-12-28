@@ -422,7 +422,8 @@ function applyHeliSubsystemHit(W, P, amt, src, atkPos, atkVel) {
   } else if (lz <= -4.4) {
     primary = 'tailRotor';
   } else if (lz <= -1.1 && lz > -4.4) {
-    primary = lx < 0 ? 'engL' : 'engR';
+    // 3발 헬기: 좌측(1) · 로터 뒤 중앙(2) · 우측(3)
+    primary = getPlayerEngineCount(P) >= 3 ? (lx < -0.7 ? 'eng1' : lx > 0.7 ? 'eng3' : 'eng2') : (lx < 0 ? 'engL' : 'engR');
   } else if (lz >= 2.2) {
     primary = ly > 0.25 ? 'cockpit' : 'avionics';
   } else {
@@ -457,10 +458,11 @@ function applyHeliSubsystemHit(W, P, amt, src, atkPos, atkVel) {
         P.fcs = false;
         call(W, '⚠ AVIONICS DESTROYED — SAS & TADS OFFLINE!', '#ff6644');
         msg(W, '항전·사통 계통 완파! 자동 호버(SAS)가 해제되고 터렛 구동 속도가 급감합니다!', 4.5);
-      } else if (key === 'engL' || key === 'engR') {
-        const lbl = key === 'engL' ? '좌측 터보샤프트' : '우측 터보샤프트';
+      } else if (isEnginePartKey(key)) {
+        const lbl = key === 'engL' ? '좌측 터보샤프트' : key === 'engR' ? '우측 터보샤프트' : `${key.slice(3)}번 터보샤프트`;
         call(W, `⚠ ${lbl} 정지!`, '#ff5533');
-        msg(W, `${lbl} 피탄 정지! 단발 출력(58%) 또는 오토로테이션으로 비상 착륙하세요.`, 4);
+        msg(W, `${lbl} 피탄 정지! 남은 엔진의 비상 정격을 쓰거나 오토로테이션으로 비상 착륙하세요.`, 4);
+        syncMultiEngineAggregates(P);
       }
     } else if (!wasSev && pt.sev > 0) {
       msg(W, `[회전익 손상 30%+] ${SUBSYS_LABELS[key] || key} 성능 저하 (${Math.round(pt.ratio * 100)}%)`, 2.6);
@@ -473,7 +475,7 @@ function applyHeliSubsystemHit(W, P, amt, src, atkPos, atkVel) {
   } else {
     applyHeliPart(primary, effAmt * 0.75);
     applyHeliPart('fuselage', effAmt * 0.32);
-    if (primary === 'mainRotor' || primary === 'engL' || primary === 'engR') {
+    if (primary === 'mainRotor' || isEnginePartKey(primary)) {
       applyHeliPart('avionics', effAmt * 0.18);
     }
   }
@@ -489,7 +491,7 @@ function applyHeliSubsystemHit(W, P, amt, src, atkPos, atkVel) {
   }
 
   // 엔진 화재 발화 판정
-  if (typeof tryIgnitePart === 'function' && P.alive && !W.god && (primary === 'engL' || primary === 'engR') && effAmt >= 8) {
+  if (typeof tryIgnitePart === 'function' && P.alive && !W.god && isEnginePartKey(primary) && effAmt >= 8) {
     tryIgnitePart(W, P, primary, 0.16, 1.0, null, true);
   }
 

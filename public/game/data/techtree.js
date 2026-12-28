@@ -330,6 +330,7 @@ const TECH_TREE_AIRCRAFT = {
 
   // ★ 진영별 공격헬기 · 수송헬기 6종 (회전익 전용 물리 · 공방전 합동 전술 특화)
   uh60m:        { key: 'uh60m',        nation: 'usa', gen: '4',   genIdx: 1, col: 0, row: 10, cost: 0,  prereq: [],           starter: true, isHeli: true, role: '전술 수송·공병 헬기' },
+  ch53k:        { key: 'ch53k',        nation: 'usa', gen: '4.5', genIdx: 2, col: 2, row: 10, cost: 30, prereq: ['uh60m'],    isHeli: true, role: '3발 대형 수송헬기' },
   ah64e:        { key: 'ah64e',        nation: 'usa', gen: '4.5', genIdx: 2, col: 1, row: 10, cost: 26, prereq: ['uh60m'],    isHeli: true, role: '롱보우 공격헬기' },
   mi8amtsh:     { key: 'mi8amtsh',     nation: 'rus', gen: '4',   genIdx: 1, col: 0, row: 7,  cost: 0,  prereq: [],           starter: true, isHeli: true, role: '전술 수송·공병 헬기' },
   ka52:         { key: 'ka52',         nation: 'rus', gen: '4.5', genIdx: 2, col: 1, row: 7,  cost: 26, prereq: ['mi8amtsh'], isHeli: true, role: '동축반전 공격헬기' },
@@ -7117,8 +7118,30 @@ ramRecovery: { startMach: 1.2, fullMach: 2.8, relief: 0.25, endMach: 3.5 },   //
     loadouts4: [{ aim9: 2, aim9Type: 'ty90', aim120: 0, aim7: 0, rockets: 14, rocketKind: 'type90', agm: 4, agmKind: 'akd10' }],
   };
 
-  const _heliWingKeys = ['ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20'];
-  const _heliDlMap = { ah64e: 'LINK16', uh60m: 'LINK16', ka52: 'TKS2', mi8amtsh: 'TKS2', z10me: 'JIDS', z20: 'JIDS' };
+  // CH-53K King Stallion: 공허중량 43,878lb · 내부연료 15,545lb · T408 7,500shp 3기 · 최대이륙 88,000lb (Wikipedia "Sikorsky CH-53K King Stallion")
+  //  방어: LAIRCM(DIRCM) · 레이더 경보 수신기 · 기만체 (DOT&E 연례보고서) / 무장: GAU-21 12.7mm 도어 · 램프 총좌
+  AIRCRAFT.ch53k = {
+    key: 'ch53k', name: 'CH-53K King Stallion',
+    desc: '미 해병대 3발 대형 수송헬기 / 고속 · 엔진 상실에 강함 · GAU-21 총좌 3문 · LAIRCM',
+    isHeli: true, isTransportHeli: true,
+    emptyLb: 43878, fuelLb: 15545,
+    wetN: 100000 * LBF, dryN: 86000 * LBF,
+    burnDry: 1.6, abMul: 1.0, noAb: true, supercruise: false,
+    S: 90.0, cd0: 0.055, k: 0.14,
+    clA: 3.1, clMax: 1.3, aStall: 20 * D2R, maxAoA: 23 * D2R, fcsAoA: 20 * D2R,
+    pr: 30 * D2R, rr: 44 * D2R, yr: 52 * D2R,
+    fcsG: 2.5, structG: 3.5, hp: 420, gearH: 2.9,
+    gun: 1800, gunName: 'GAU-21 12.7mm x3', gunRate: 36, gunDmg: 16,
+    noRadar: true, hasIrst: false, hasTgp: false, dircm: true, cm: 180,
+    rotorSpec: { maxLiftN: 390000, maxSpeedMs: 90, cruiseSpeedMs: 87, hoverThrottle: 0.50, maxPitchDeg: 32, maxRollDeg: 36, yawRateDeg: 45, coaxial: false, blades: 7, rotorRadiusM: 12.04, etlSpeedMs: 12, vrsSinkMs: -6.0, autoHoverDamp: 3.8, respMul: 0.55 },
+    ammoNames: {},
+    loadouts:  [{ aim9: 0, aim120: 0, aim7: 0 }],
+    loadouts2: [{ aim9: 0, aim120: 0, aim7: 0 }],
+    loadouts3: [{ aim9: 0, aim120: 0, aim7: 0 }],
+    loadouts4: [{ aim9: 0, aim120: 0, aim7: 0 }],
+  };
+  const _heliWingKeys = ['ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20', 'ch53k'];
+  const _heliDlMap = { ch53k: 'LINK16', ah64e: 'LINK16', uh60m: 'LINK16', ka52: 'TKS2', mi8amtsh: 'TKS2', z10me: 'JIDS', z20: 'JIDS' };
   const _heliRadarMap = {
     ah64e:    { gen: 'AESA', radar: 'AN/APG-78 Longbow MMW', detRangeM: 16000, lockRangeM: 12000, fovDeg: 90, lookDownMul: 0.98, stealthDetMul: 0.85, lpi: true,  a2gOnly: false, gmti: true, gmtiRangeM: 14000, notchGateMs: 14, notchBlockT: 1.4 },
     ka52:     { gen: 'PESA', radar: 'FH01 Arbalet-52',       detRangeM: 25000, lockRangeM: 15000, fovDeg: 60, lookDownMul: 0.92, stealthDetMul: 0.80, lpi: false, a2gOnly: false, gmti: true, gmtiRangeM: 20000, notchGateMs: 18, notchBlockT: 1.6 },
@@ -7126,9 +7149,10 @@ ramRecovery: { startMach: 1.2, fullMach: 2.8, relief: 0.25, endMach: 3.5 },   //
     uh60m:    { gen: 'NONE', radar: 'NONE',                  detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 0.0,  stealthDetMul: 0.0,  lpi: false, a2gOnly: false, gmti: false, gmtiRangeM: 0, notchGateMs: 45, notchBlockT: 2.8 },
     mi8amtsh: { gen: 'NONE', radar: 'NONE',                  detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 0.0,  stealthDetMul: 0.0,  lpi: false, a2gOnly: false, gmti: false, gmtiRangeM: 0, notchGateMs: 45, notchBlockT: 2.8 },
     z20:      { gen: 'NONE', radar: 'NONE',                  detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 0.0,  stealthDetMul: 0.0,  lpi: false, a2gOnly: false, gmti: false, gmtiRangeM: 0, notchGateMs: 45, notchBlockT: 2.8 },
+    ch53k:    { gen: 'NONE', radar: 'NONE',                  detRangeM: 0,     lockRangeM: 0,     fovDeg: 0,  lookDownMul: 0.0,  stealthDetMul: 0.0,  lpi: false, a2gOnly: false, gmti: false, gmtiRangeM: 0, notchGateMs: 45, notchBlockT: 2.8 },
   };
   // 헬기 RWR: 기종명은 실기 근거가 확실한 것(APR-39, L-150)만 적고 나머지는 일반 명칭. rwrDeg 누락 시 RWR 방위가 NaN이 된다.
-  const _heliRwrDeg = { ah64e: 2.0, uh60m: 2.5, ka52: 2.2, mi8amtsh: 3.0, z10me: 2.0, z20: 2.5 };
+  const _heliRwrDeg = { ch53k: 2.5, ah64e: 2.0, uh60m: 2.5, ka52: 2.2, mi8amtsh: 3.0, z10me: 2.0, z20: 2.5 };
   const _heliRwrMap = {
     ah64e:    { type: 'DIGITAL', model: 'AN/APR-39A(V)4', short: 'APR-39', evasionTier: 3 },
     uh60m:    { type: 'DIGITAL', model: 'AN/APR-39A(V)1', short: 'APR-39', evasionTier: 2 },
@@ -7136,6 +7160,7 @@ ramRecovery: { startMach: 1.2, fullMach: 2.8, relief: 0.25, endMach: 3.5 },   //
     mi8amtsh: { type: 'DIGITAL', model: '헬기용 수동 경보 수신기', short: 'RWR', evasionTier: 2 },
     z10me:    { type: 'DIGITAL', model: '헬기용 수동 경보 수신기', short: 'RWR', evasionTier: 3 },
     z20:      { type: 'DIGITAL', model: '헬기용 수동 경보 수신기', short: 'RWR', evasionTier: 2 },
+    ch53k:    { type: 'DIGITAL', model: '헬기용 수동 경보 수신기', short: 'RWR', evasionTier: 3 },
   };
   for (const hk of _heliWingKeys) {
     if (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[hk] && !Number.isFinite(AIRCRAFT[hk].rwrDeg)) AIRCRAFT[hk].rwrDeg = _heliRwrDeg[hk];

@@ -2187,6 +2187,11 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
+  if (W.eject && W.eject.choosing && !view.paused && /^(Digit|Numpad)[12]$/.test(e.code)) {
+    e.preventDefault();
+    if (chooseRescueHeli(W, Number(e.code.slice(-1)) - 1)) beep(880, 0.06, 0.04);
+    return;
+  }
   if (e.code === 'Escape' && !W.over && !W.cutscene) {
     e.preventDefault();
     if (W.isMultiplayer) {

@@ -3418,15 +3418,16 @@ try {
         const ejectAt = (w) => {
           w.cutscene = null; const P = w.player; P.alive = true; P.onGround = false; P.pos = [8000, terrainH(8000, 12000) + 2000, 12000]; P.vel = [0, 0, 220]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0];
           requestEject(w); requestEject(w);
-          for (let i = 0; i < 60 * 60 && !w.rescue && !w.over; i++) { w.cutscene = null; stepWorld(w, inp); }
+          for (let i = 0; i < 60 * 60 && !w.rescue && !w.over && !(w.eject && w.eject.choosing); i++) { w.cutscene = null; stepWorld(w, inp); }
+          if (w.eject && w.eject.choosing) chooseRescueHeli(w, w._auditHeli || 0);
         };
         const land = (w, at) => { const H = w.player; H.pos = [at[0], getHeliDeckHeight(w, { pos: at }) + H.ac.gearH, at[2]]; H.vel = [0, 0, 0]; H.onGround = true; H.heliCollective = 0.1; H._syncThr = null; };
         const hold = (w, at, until) => { land(w, at); for (let i = 0; i < 60 * 8 && !until(); i++) stepWorld(w, Object.assign({}, inp, { thr: 0.1 })); };
-        for (const [mission, ac] of [[1, 'f16'], [8, 'f18']]) {
-          const w = mk(mission, ac); stepWorld(w, inp);
+        for (const [mission, ac, pick, heliKey] of [[1, 'f16', 0, 'uh60m'], [8, 'f18', 1, 'ch53k']]) {
+          const w = mk(mission, ac); w._auditHeli = pick; stepWorld(w, inp);
           const n0 = [w.escorts.length, w.bombers.length, w.wingmen.length].join();
           ejectAt(w);
-          ok(w.rescue && w.player.ac.key === 'uh60m' && w.player.onGround && !w.over, 'rescue must start in a UH-60, mission ' + mission);
+          ok(w.rescue && w.player.ac.key === heliKey && w.player.onGround && !w.over, 'rescue must start in the chosen helicopter ' + heliKey);
           ok(w.escorts.length <= 1 && !w.wingmen.length, 'main battle must be held');
           hold(w, w.rescue.pilot, () => w.rescue.phase === 'RETURN'); ok(w.rescue.phase === 'RETURN', 'pilot pickup');
           hold(w, w.rescue.base, () => !w.rescue);
@@ -3445,8 +3446,20 @@ try {
         const heli = (h) => { const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'uh60m', mission: 1, air: true, god: false }); w.env.windVec = [0, 0, 0]; w.env.gustStrength = 0; const P = w.player; P.pos = [0, gh + h, 0]; P.vel = [0, 0, 0]; P.onGround = false; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; initHeliState(P, true); return [w, P]; };
         const kill = (P, k) => { const s = initSubsystems(P)[k]; s.dmg = s.max; s.ratio = 1; s.sev = 1; s.dead = true; };
         const climb = (oeiT) => { const [w, P] = heli(800); kill(P, 'engL'); if (oeiT) { P.heliOei = true; P.heliOeiT = oeiT; } const y0 = P.pos[1]; for (let i = 0; i < 1200; i++) stepHelicopterPlayer(w, P, { collUp: true }, dt); return P.pos[1] - y0; };
-        const c1 = climb(0), c2 = climb(200);
-        ok(c1 > 0 && c2 < -20, 'OEI: contingency power holds a hover, continuous rating does not: ' + c1.toFixed(0) + ' / ' + c2.toFixed(0));
+        // OEI 단계: 콜렉티브를 올리면 높은 정격부터 시간이 줄고, 낮추면 멈춘다. 정격이 소진되면 상승력이 줄어든다
+        { const [w, P] = heli(800); kill(P, 'engL'); for (let i = 0; i < 600; i++) stepHelicopterPlayer(w, P, { collUp: true }, dt);
+          ok(P.heliStage === 'OEI' && P.heliStageUsed.OEI > 5, 'full collective draws the contingency rating: ' + P.heliStage);
+          const used = P.heliStageUsed.OEI; for (let i = 0; i < 600; i++) stepHelicopterPlayer(w, P, { collDn: true }, dt);
+          ok(P.heliStage === 'CONT' && P.heliStageUsed.OEI - used < 3, 'low collective must not burn the rating clock: ' + P.heliStage);
+          const cap0 = P.heliLiftCap; P.heliStageUsed = { OEI: 150 }; stepHelicopterPlayer(w, P, { collUp: true }, dt); const cap1 = P.heliLiftCap;
+          P.heliStageUsed = { OEI: 150, MAX: 600, INT: 1800 }; stepHelicopterPlayer(w, P, { collUp: true }, dt); const cap2 = P.heliLiftCap;
+          ok(cap0 > cap1 && cap1 > cap2, 'each exhausted stage lowers the available lift: ' + [cap0, cap1, cap2].map((v) => v.toFixed(2))); }
+        // CH-53K: 3발 · 2발이 살아 있으면 떠 있고, 1발만으로는 제자리 비행 불가
+        { const big = (dead, hover) => { const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'ch53k', mission: 1, air: true, god: false }); w.env.windVec = [0, 0, 0]; w.env.gustStrength = 0; const P = w.player; P.pos = [0, gh + 800, 0]; P.vel = [0, 0, 0]; P.onGround = false; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; initHeliState(P, true); initSubsystems(P); ok(getPlayerEngineCount(P) === 3, 'CH-53K has three engines'); for (const k of dead) kill(P, k); syncMultiEngineAggregates(P); const y0 = P.pos[1]; for (let i = 0; i < 1200; i++) stepHelicopterPlayer(w, P, { collUp: true }, dt); return P.pos[1] - y0; };
+          const a1 = big(['eng1']), a2 = big(['eng1', 'eng3']);
+          ok(a1 > 30 && a2 < 0, 'CH-53K one engine out climbs, two out sinks in a hover: ' + a1.toFixed(0) + ' / ' + a2.toFixed(0)); }
+        { const u = AIRCRAFT.uh60m.rotorSpec, c = AIRCRAFT.ch53k.rotorSpec;
+          ok(c.maxSpeedMs > u.maxSpeedMs && (c.respMul || 1) < (u.respMul || 1) && c.maxRollDeg < u.maxRollDeg, 'CH-53K is faster, UH-60M is more agile'); }
         const fall = (rotor) => { const [w, P] = heli(600); kill(P, 'engL'); kill(P, 'engR'); if (rotor) kill(P, 'mainRotor');
           for (let i = 0; i < 7200 && P.alive && !P.onGround; i++) { const want = P.pos[1] - terrainH(P.pos[0], P.pos[2]) - P.ac.gearH < 12 ? 0.8 : 0.12; stepHelicopterPlayer(w, P, { collUp: P.heliCollective < want - 0.01, collDn: P.heliCollective > want + 0.01 }, dt); }
           return P.alive && P.hp === P.ac.hp; };
@@ -3459,7 +3472,7 @@ try {
           const draw = () => { for (const m of ['chase', 'cockpit']) { view.mode = m; renderFrame(ctx, w, view, dt); } ok(CAM.pos.concat(CAM.f).every(Number.isFinite), 'camera'); };
           stepWorld(w, inp); w.cutscene = null; w.player.pos = [6000, 3000, 9000]; w.player.onGround = false;
           requestEject(w); requestEject(w); for (let i = 0; i < 90; i++) stepWorld(w, inp); draw();
-          for (let i = 0; i < 3600 && !w.rescue; i++) stepWorld(w, inp); stepWorld(w, inp); draw(); }
+          for (let i = 0; i < 3600 && !(w.eject && w.eject.choosing); i++) stepWorld(w, inp); draw(); ok(chooseRescueHeli(w, 1), 'choose CH-53K'); stepWorld(w, inp); draw(); }
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; isTestCeasefire = savedCease; }
     });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
@@ -4519,6 +4532,7 @@ try {
       const helis = [
         ['ah64e', 'ATTACK_HELI'],
         ['uh60m', 'TRANSPORT_HELI'],
+        ['ch53k', 'TRANSPORT_HELI'],
         ['ka52', 'ATTACK_HELI'],
         ['mi8amtsh', 'TRANSPORT_HELI'],
         ['z10me', 'ATTACK_HELI'],
@@ -4652,7 +4666,7 @@ try {
       if (typeof drawHud === 'function') drawHud(rctx, kaW);
 
       // 4) Transport helis (UH-60M / Mi-8AMTSh / Z-20): strictly FIXED forward pods
-      for (const tk of ['uh60m', 'mi8amtsh', 'z20']) {
+      for (const tk of ['uh60m', 'mi8amtsh', 'z20']) {   // CH-53K는 도어 총좌라 고정 포드 검사에서 제외
         const tw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: tk, mission: 1, air: true });
         const tp = tw.player;
         tp.wsel = 4;
@@ -4803,7 +4817,7 @@ try {
       if (!kaTailCol || kaTailCol.stroke !== '#38f2ff') {
         throw new Error('Coaxial Ka-52 tailRotor must render immune cyan stroke, got: ' + JSON.stringify(kaTailCol));
       }
-      for (const hk of ['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20']) {
+      for (const hk of ['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20', 'ch53k']) {
         const hw2 = newWorld({ difficulty: 'normal', loadout: 0, aircraft: hk, mission: 1, air: false });
         drawTopDownDamageDoll(rctx, hw2.player, 300, 600, 1.25);
         drawAircraftStatusPanel(rctx, hw2, hw2.player);

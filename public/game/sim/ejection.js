@@ -2,7 +2,7 @@
 //  - 사출은 언제든 가능하다. 좌석은 콕핏 위쪽(P.u)으로 가속하므로 뒤집힌 저고도에서는 땅으로 쏘아진다
 //  - 낙하산이 펴져 강하 속도가 줄기 전에 땅에 닿으면 사망
 //  - 수치: 사출 가속 12~14G · ACES II 배면 최저 사출 고도 약 40m (Wikipedia "Ejection seat")
-//  - 생존하면 기지에서 UH-60을 몰고 가 태워 온 뒤 예비기로 재출격한다 (작전당 1회)
+//  - 생존하면 기지에서 구조 헬기(UH-60M 또는 CH-53K)를 몰고 가 태워 온 뒤 예비기로 재출격한다 (작전당 1회)
 const EJECT_SPEC = {
   boostG: 13, boostT: 0.3,     // 좌석 사출 · 로켓 가속
   chuteT: 0.8,                 // 낙하산이 펼쳐지는 시각
@@ -15,7 +15,11 @@ const EJECT_SPEC = {
   landedPauseT: 2.5,
 };
 const RESCUE_SPEC = {
-  heli: 'uh60m', kpMul: 0.7,
+  helis: [
+    { key: 'uh60m', label: 'UH-60M 블랙 호크', desc: '민첩하다 · 조종에 바로 따라온다 · 작은 표적' },
+    { key: 'ch53k', label: 'CH-53K 킹 스탤리온', desc: '빠르다 · 3발 엔진 · 맷집이 좋다 · 조종 반응이 묵직하다' },
+  ],
+  kpMul: 0.7,
   pickupR: 45, baseR: 140, agl: 8, spd: 4, vspd: 2, holdT: 3,
   skipMinDist: 9000, skipLeaveDist: 5000, threatR: 15000,
 };
@@ -117,13 +121,21 @@ function stepSeat(W, dt) {
   }
   E.landedT += dt;
   if (E.landedT < S.landedPauseT) return;
+  if (E.choosing) return;   // 헬기를 고를 때까지 대기
   const why = rescueBlockReason(W);
   if (why) {
     W.over = 'FAIL';
     W.deathCause = '조종사는 생존했으나 작전 실패 — ' + why;
     return;
   }
-  startRescue(W);
+  E.choosing = true;
+  msg(W, '구조 헬기를 고르십시오: [1] UH-60M 블랙 호크  [2] CH-53K 킹 스탤리온', 6);
+}
+function chooseRescueHeli(W, idx) {
+  const h = RESCUE_SPEC.helis[idx];
+  if (!W.eject || !W.eject.choosing || !h || W.over) return false;
+  startRescue(W, h.key);
+  return true;
 }
 function stepWrecks(W, dt) {
   for (const k of (W.wrecks || [])) {
@@ -175,8 +187,8 @@ function stashBattle(W, from) {
   W.rwr = [];
   return stash;
 }
-function placeHeli(W, pos, towards) {
-  const h = makePlayer(false, 0, RESCUE_SPEC.heli, W.mission, false, null);
+function placeHeli(W, pos, towards, key) {
+  const h = makePlayer(false, 0, key, W.mission, false, null);
   h.pos = [pos[0], pos[1] + (h.ac.gearH || 2.8), pos[2]];
   h.vel = [0, 0, 0];
   h.f = V.norm([towards[0] - pos[0], 0, towards[2] - pos[2]]);
@@ -186,7 +198,7 @@ function placeHeli(W, pos, towards) {
   initHeliState(h, false);
   return h;
 }
-function startRescue(W) {
+function startRescue(W, heliKey) {
   const E = W.eject, orig = W.player;
   const pilot = [E.pos[0], ejectGround(W, E.pos), E.pos[2]];
   const base = rescueBase(W);
@@ -195,10 +207,10 @@ function startRescue(W) {
     acKey: orig.ac.key, loadoutIdx: orig.loadoutIdx || 0, custom: orig.customLoadout || null, dropTank: !!orig.hasDropTank,
   };
   W.eject = null;
-  W.player = placeHeli(W, base, pilot);
+  W.player = placeHeli(W, base, pilot, heliKey);
   if (typeof CAM !== 'undefined') CAM.init = false;
   call(W, 'JOLLY 11 — 조종사 구조 출동', '#7dff8a');
-  msg(W, `UH-60에 탑승했습니다. 낙하 지점(${(V.dist(base, pilot) / 1000).toFixed(1)}km)에 착륙해 조종사를 태우고 기지로 돌아오십시오. 격추되면 작전 실패입니다.`, 7);
+  msg(W, `${W.player.ac.name}에 탑승했습니다. 낙하 지점(${(V.dist(base, pilot) / 1000).toFixed(1)}km)에 착륙해 조종사를 태우고 기지로 돌아오십시오. 격추되면 작전 실패입니다.`, 7);
 }
 function rescueTarget(W) { return W.rescue.phase === 'OUTBOUND' ? W.rescue.pilot : W.rescue.base; }
 function finishRescue(W) {
@@ -279,6 +291,17 @@ function abortEjection(W) {
 // ── 화면 표시
 function drawEjectionHud(ctx, W) {
   const E = W.eject;
+  if (E && E.choosing) {
+    const bw = 520, bh = 118, bx = VW / 2 - bw / 2, by = VH * 0.5 - 30;
+    ctx.fillStyle = 'rgba(8, 18, 16, 0.86)'; ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 1.5; ctx.strokeRect(bx, by, bw, bh);
+    txt(ctx, '조종사 생존 — 구조 헬기를 고르십시오', VW / 2, by + 24, '#ffd24a', 'center', 14);
+    RESCUE_SPEC.helis.forEach((h, i) => {
+      txtFit(ctx, `[${i + 1}] ${h.label}`, VW / 2, by + 50 + i * 36, bw - 30, '#e6fff4', 'center', 13, 10);
+      txtFit(ctx, h.desc, VW / 2, by + 66 + i * 36, bw - 30, '#8de4ff', 'center', 10.5, 9);
+    });
+    return;
+  }
   if (E) {
     const agl = Math.max(0, E.pos[1] - ejectGround(W, E.pos) - 1);
     txt(ctx, `EJECTED  ·  고도 ${Math.round(agl)}m  ·  강하 ${Math.max(0, -E.vel[1]).toFixed(0)}m/s`, VW / 2, 70, '#ffd24a', 'center', 14);

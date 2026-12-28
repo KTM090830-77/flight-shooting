@@ -4698,7 +4698,11 @@ function drawHud(ctx, W, view) {
     if (P.heliEtl) flags.push('ETL +15%');
     if (P.heliClutterMasked) flags.push('NOE CLUTTER -55%');
     if (P.heliAutorot) flags.push('⚠ AUTOROTATION');
-    if (P.heliOeiT > 0) flags.push(P.heliOeiT < HELI_OEI.contingencyT ? `⚠ OEI 비상출력 ${Math.ceil(HELI_OEI.contingencyT - P.heliOeiT)}s` : '⚠ OEI 연속 정격');
+    if (P.heliStage) {
+      const st = HELI_OEI_STAGES.find((x) => x.key === P.heliStage);
+      const left = st.limit === Infinity ? null : Math.max(0, Math.ceil(st.limit - ((P.heliStageUsed || {})[st.key] || 0)));
+      flags.push(`⚠ OEI ${st.label} 정격${left != null ? ` ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : ''}`);
+    }
     if (P.heliRepairActive) flags.push('🛠 공병 복구 ×2.5');
     txt(ctx, `${modeTag}${flags.length ? '  ·  ' + flags.join(' · ') : ''}`, VW / 2, heliTopY, P.heliAutoHover ? '#7dff8a' : '#ffcf5c', 'center', 10.5);
 

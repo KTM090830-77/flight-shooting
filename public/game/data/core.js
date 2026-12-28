@@ -188,6 +188,7 @@ const BFM_PROFILE = {
   // 공격·수송 헬리콥터 (전용 로터 물리 · 저속 호버링/스트레이핑 특화)
   ah64e:    { rateScore: 6.2, radiusScore: 10.0, energyScore: 2.8, cornerSpd: 58, style: 'ONE_CIRCLE' },
   uh60m:    { rateScore: 5.0, radiusScore: 9.5,  energyScore: 2.2, cornerSpd: 55, style: 'ONE_CIRCLE' },
+  ch53k:    { rateScore: 3.6, radiusScore: 7.5,  energyScore: 1.8, cornerSpd: 58, style: 'ONE_CIRCLE' },
   ka52:     { rateScore: 6.8, radiusScore: 10.0, energyScore: 3.1, cornerSpd: 62, style: 'ONE_CIRCLE' },
   mi8amtsh: { rateScore: 4.5, radiusScore: 9.0,  energyScore: 2.0, cornerSpd: 50, style: 'ONE_CIRCLE' },
   z10me:    { rateScore: 6.4, radiusScore: 10.0, energyScore: 2.9, cornerSpd: 60, style: 'ONE_CIRCLE' },
@@ -201,7 +202,7 @@ function getAirframeCombatProfile(acOrKey) {
   const acObj = isObj ? acOrKey : (typeof AIRCRAFT !== 'undefined' && AIRCRAFT[k] ? AIRCRAFT[k] : null);
   const bfm = BFM_PROFILE[k] || BFM_PROFILE[rawKey] || BFM_PROFILE['16'];
 
-  const isHeli = !!(acObj && acObj.isHeli) || ['ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20'].includes(k);
+  const isHeli = !!(acObj && acObj.isHeli) || ['ah64e', 'uh60m', 'ka52', 'mi8amtsh', 'z10me', 'z20', 'ch53k'].includes(k);
   const isGunship = k === 'ac130' || !!(acObj && acObj.isAc130);
   const isSubsonicAttacker = !isHeli && (k === 'a10' || (acObj && acObj.noAb && !isGunship));
   const isHeavyBomber = k === 'tu22' || k === 'su24' || k === 'su34' || k === '34';
@@ -219,7 +220,7 @@ function getAirframeCombatProfile(acOrKey) {
   let doctrineKo = '코너 속도 유지와 에너지 관리·BVR/WVR 균형 교전';
 
   if (isHeli) {
-    const isTrans = !!(acObj && acObj.isTransportHeli) || ['uh60m', 'mi8amtsh', 'z20'].includes(k);
+    const isTrans = !!(acObj && acObj.isTransportHeli) || ['uh60m', 'mi8amtsh', 'z20', 'ch53k'].includes(k);
     airframeClass = isTrans ? 'TRANSPORT_HELI' : 'ATTACK_HELI';
     classLabelKo = isTrans ? '전술 수송·공병 헬기' : '중무장 공격 헬기';
     powerRating = isTrans ? 28 : 44;

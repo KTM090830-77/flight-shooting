@@ -217,7 +217,7 @@ function stepHeliGunTurret(W, p, dt) {
       if (!inGimbal(loc.az, loc.el, 0)) continue;
       if (typeof hasLOS === 'function' && !hasLOS(p.pos, c.pos)) continue;
       const boreAng = V.angle(p.f, lead);
-      const maxAutoCone = mount.canHmdSlave ? 42 * D2R : 38 * D2R;
+      const maxAutoCone = (mount.autoConeDeg != null ? mount.autoConeDeg : mount.canHmdSlave ? 42 : 38) * D2R;
       if (boreAng > maxAutoCone) continue;
       let score = boreAng * 3200 + c.d * 0.45;
       if (lockedId != null && c.e.id === lockedId) score *= 0.25;
@@ -313,9 +313,47 @@ function getHeliDeckHeight(W, p) {
   return deckH;
 }
 
-// 한쪽 엔진 상실: 남은 엔진이 2.5분 동안 비상 정격(T700 1,940shp = 연속 1,662shp의 1.17배)을 낸다.
-// liftMax = 낼 수 있는 양력 (기체 중량 배수). 비상 정격은 겨우 제자리 비행, 연속 정격은 전진 비행(ETL)으로만 고도 유지
-const HELI_OEI = { contingencyT: 150, powerMul: 1.17, liftMaxContingency: 1.10, liftMaxContinuous: 0.94 };
+// ── 엔진 상실(OEI) 출력 정격
+//  단계 배율 · 시간 제한은 T700-GE-701C 값 (연속 1,662 / 중간 1,800 / 최대 1,890 / 비상 1,940 shp, 2.5분 · 10분 · 30분).
+//  다른 엔진은 같은 배율을 적용한 게임 설정값. 시간은 그 단계의 출력을 실제로 끌어 쓸 때만 줄어든다
+const HELI_OEI_STAGES = [
+  { key: 'CONT', label: '연속', mul: 1.0, limit: Infinity },
+  { key: 'INT', label: '중간', mul: 1800 / 1662, limit: 1800 },
+  { key: 'MAX', label: '최대', mul: 1890 / 1662, limit: 600 },
+  { key: 'OEI', label: '비상', mul: 1940 / 1662, limit: 150 },
+];
+// 엔진 1기의 연속 정격 (shp). uh60m · ah64e는 T700 제원, ch53k는 T408 최대 7,500shp를 '최대' 단계로 환산, 나머지는 게임 설정값
+const HELI_ENGINE_SHP = { uh60m: 1662, ah64e: 1662, ka52: 2000, mi8amtsh: 1700, z10me: 1400, z20: 2000, ch53k: Math.round(7500 * 1662 / 1890) };
+const HELI_FIGURE_OF_MERIT = 0.65;   // 테일로터 · 보기류 손실까지 포함한 제자리 비행 효율
+function heliEngineSlots(p) {
+  return typeof getEngineSlotKeys === 'function' ? getEngineSlotKeys(p) : ['L', 'R'];
+}
+function heliEngineOut(p, sys, slot) {
+  const pt = sys && sys[engSlotToPartKey(slot)];
+  return !!((pt && pt.dead) || (p.engFuelCut && p.engFuelCut[slot]) || (p.engExtinguished && p.engExtinguished[slot]) || (p.engExploded && p.engExploded[slot]));
+}
+// 제자리 비행에 필요한 출력 (운동량 이론, shp). 무겁고 공기가 옅을수록 커진다
+function heliHoverShp(ac, massKg, rho) {
+  const r = (ac.rotorSpec && ac.rotorSpec.rotorRadiusM) || 8;
+  const thrust = massKg * G0;
+  return Math.pow(thrust, 1.5) / Math.sqrt(2 * rho * Math.PI * r * r) / HELI_FIGURE_OF_MERIT / 745.7;
+}
+// 지금 낼 수 있는 양력(중량 배수)을 구하고, 끌어 쓴 정격의 시간을 줄인다. 양력 ∝ 출력^(2/3)
+function stepHeliOei(W, p, dt, alive, liftWanted, massKg, rho) {
+  const used = p.heliStageUsed || (p.heliStageUsed = {});
+  const shp = (HELI_ENGINE_SHP[p.ac.key] || 1662) * alive * clamp(rho / 1.225, 0.5, 1.05);
+  const hover = heliHoverShp(p.ac, massKg, rho);
+  const usable = HELI_OEI_STAGES.filter((st) => st.limit === Infinity || (used[st.key] || 0) < st.limit);
+  const need = hover * Math.pow(Math.max(0.05, liftWanted), 1.5);
+  const stage = usable.find((st) => shp * st.mul >= need) || usable[usable.length - 1];
+  if (stage.limit !== Infinity && !p.onGround) {
+    used[stage.key] = (used[stage.key] || 0) + dt;
+    if (used[stage.key] >= stage.limit) call(W, `${stage.label} 정격 소진`, '#ff4a4a');
+  }
+  p.heliStage = stage.key;
+  p.heliLiftCap = Math.pow((shp * usable[usable.length - 1].mul) / hover, 2 / 3);
+  return p.heliLiftCap;
+}
 function stepHelicopterPlayer(W, p, inp, dt) {
   if (!p || !p.ac || !p.ac.isHeli) return;
   if (!Number.isFinite(dt) || dt <= 0) return;
@@ -393,29 +431,28 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   let engPower = 1.0;
   let mainRotorLiftMul = 1.0;
   let mainRotorVib = 0;
+  let heliAlive = 2, heliSlotN = 2;
   if (sys) {
-    const lDead = !!(sys.engL && sys.engL.dead) || !!(p.engFuelCut && p.engFuelCut.L);
-    const rDead = !!(sys.engR && sys.engR.dead) || !!(p.engFuelCut && p.engFuelCut.R);
-    const lSev = sys.engL ? (sys.engL.sev || 0) : 0;
-    const rSev = sys.engR ? (sys.engR.sev || 0) : 0;
+    const slots = heliEngineSlots(p);
+    const out = slots.filter((k) => heliEngineOut(p, sys, k)).length;
+    heliSlotN = slots.length;
+    heliAlive = slots.length - out;
+    const sevSum = slots.reduce((t, k) => t + ((sys[engSlotToPartKey(k)] || {}).sev || 0), 0) * (2 / slots.length);
     const rotorLost = !!(sys.mainRotor && sys.mainRotor.dead);
-    const enginesOut = (lDead ? 1 : 0) + (rDead ? 1 : 0);
-    if (enginesOut === 1) {
-      const before = p.heliOeiT || 0;
-      p.heliOeiT = before + (p.onGround ? 0 : dt);
-      if (!p.heliOei) { p.heliOei = true; call(W, 'ENGINE OUT — OEI 비상 정격 2:30', '#ff9848'); msg(W, '엔진 1기 상실: 남은 엔진이 2분 30초 동안 비상 출력을 냅니다. 그 뒤에는 전진 속도를 유지해야 고도를 지킵니다.', 5); }
-      if (before < HELI_OEI.contingencyT && p.heliOeiT >= HELI_OEI.contingencyT) call(W, '비상 정격 종료 — 연속 정격', '#ff4a4a');
-      engPower = 0.58 * (p.heliOeiT < HELI_OEI.contingencyT ? HELI_OEI.powerMul : 1);
-    } else {
-      if (enginesOut === 0) { p.heliOei = false; p.heliOeiT = 0; }
-      engPower = enginesOut === 2 ? 0 : clamp(1 - (lSev + rSev) * 0.14, 0.45, 1.0);
-      if (enginesOut === 2 && !p.heliDualOut && !p.onGround) {
-        call(W, rotorLost ? 'DUAL ENGINE FAILURE' : 'DUAL ENGINE FAILURE — AUTOROTATION', '#ff3333');
-        msg(W, rotorLost ? '두 엔진과 로터를 모두 잃었습니다.' : '두 엔진 정지: 콜렉티브를 내려 로터 회전을 살리고, 접지 직전에 올려 강하를 줄이십시오.', 5);
+    engPower = out === 0 ? clamp(1 - sevSum * 0.14, 0.45, 1.0) : (heliAlive / slots.length) * (slots.length === 2 ? 1.16 : 1.0);
+    if (out > (p.heliEnginesOut || 0) && !p.onGround) {
+      if (!heliAlive) {
+        call(W, rotorLost ? 'ALL ENGINES FAILED' : 'ALL ENGINES FAILED — AUTOROTATION', '#ff3333');
+        msg(W, rotorLost ? '엔진과 로터를 모두 잃었습니다.' : '전 엔진 정지: 콜렉티브를 내려 로터 회전을 살리고, 접지 직전에 올려 강하를 줄이십시오.', 5);
+      } else {
+        call(W, `ENGINE OUT — ${heliAlive}/${slots.length}`, '#ff9848');
+        msg(W, `엔진 ${out}기 상실: 남은 엔진의 비상 정격(2분 30초) · 최대(10분) · 중간(30분) 정격을 끌어 쓸 수 있습니다. 콜렉티브를 낮추면 시간이 줄지 않습니다.`, 5);
       }
     }
-    p.heliDualOut = enginesOut === 2;
-
+    p.heliEnginesOut = out;
+    // 지상에서 모든 엔진이 정상이면 (정비 완료) 정격 시간을 되돌린다
+    if (out === 0 && p.onGround) p.heliStageUsed = {};
+    if (out === 0) { p.heliStage = null; p.heliLiftCap = null; }
     if (sys.mainRotor) {
       if (sys.mainRotor.dead) {
         engPower = 0;
@@ -493,7 +530,7 @@ function stepHelicopterPlayer(W, p, inp, dt) {
       }
     }
 
-    const attResp = autoH ? 6.8 : 8.2;
+    const attResp = (autoH ? 6.8 : 8.2) * (rs.respMul || 1);
     p.heliPitch = clamp(p.heliPitch + (targetPitch - p.heliPitch) * Math.min(1, attResp * dt), -72 * D2R, 72 * D2R);
     p.heliRoll = clamp(p.heliRoll + (targetRoll - p.heliRoll) * Math.min(1, attResp * dt), -82 * D2R, 82 * D2R);
 
@@ -579,7 +616,7 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   } else {
     liftMul = 0.16 + (p.heliCollective / 0.50) * 0.84;
   }
-  if (p.heliOei) liftMul = Math.min(liftMul, p.heliOeiT < HELI_OEI.contingencyT ? HELI_OEI.liftMaxContingency : HELI_OEI.liftMaxContinuous);
+  if (heliAlive > 0 && heliAlive < heliSlotN) liftMul = Math.min(liftMul, stepHeliOei(W, p, dt, heliAlive, liftMul, heliMassKg, rho));
   const rpmMul = p.heliRotorRpm * p.heliRotorRpm;
   const thrustN = heliMassKg * G0 * liftMul * rpmMul * rhoRatio * (1 + igeBonus + etlBonus) * vrsMul * mainRotorLiftMul;
 

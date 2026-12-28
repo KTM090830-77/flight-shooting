@@ -3275,6 +3275,13 @@ function getPylonSchema(ac, mission) {
       break;
     }
 
+    case 'ch53k': {
+      // 실기 CH-53K: 외부 무장 파일런 없음. 총좌(기총)는 내장, 캐빈에 보조 연료탱크를 싣는다
+      S.push(
+        _mkStation('CABIN-AUX', '캐빈 보조 연료탱크', 'internal', 0.00, 0.00, 0.00, [_mkOpt('droptank', 1), _mkOpt('droptank', 2)], { wet: true }),
+      );
+      break;
+    }
     case 'ka52': {
       // 실기 Ka-52 Alligator: 좌우 3개씩 총 6스테이션 (외측 Igla-S x2 / 중·내측 9K121 Vikhr-1 x6, S-8KOM x20, 보조탱크)
       const tipOpts = [_mkOpt('igla_s', 2)];

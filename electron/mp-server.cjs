@@ -177,7 +177,7 @@ const AIRCRAFT_GEN_MAP = {
   sr71a: 2.0, mig25rb: 2.0, tornado_gr4a: 2.0, j8fr: 2.0,
   // Helicopters (Attack: 3.5 PT, Transport: 2.5 PT)
   ah64e: 3.5, ka52: 3.5, z10me: 3.5,
-  uh60m: 2.5, mi8amtsh: 2.5, z20: 2.5,
+  uh60m: 2.5, mi8amtsh: 2.5, z20: 2.5, ch53k: 3.0,
 };
 
 // Canonical 10-role categories synced with AIRCRAFT_CLASS in public/game/data/profiles.js
@@ -212,7 +212,7 @@ const AIRCRAFT_ROLE_MAP = {
   // ATTACK_HELI (공격헬기)
   ah64e: 'ATTACK_HELI', ka52: 'ATTACK_HELI', z10me: 'ATTACK_HELI',
   // TRANSPORT_HELI (수송헬기)
-  uh60m: 'TRANSPORT_HELI', mi8amtsh: 'TRANSPORT_HELI', z20: 'TRANSPORT_HELI',
+  uh60m: 'TRANSPORT_HELI', mi8amtsh: 'TRANSPORT_HELI', z20: 'TRANSPORT_HELI', ch53k: 'TRANSPORT_HELI',
   // 가상 슈퍼플레인 (실제 역할군)
   x40: 'MULTIROLE', adfx02: 'MULTIROLE', adf01: 'MULTIROLE', x02s: 'MULTIROLE', xfa27: 'MULTIROLE', xfa27rail: 'MULTIROLE', adf01helios: 'MULTIROLE', fa36: 'MULTIROLE', adf11f: 'MULTIROLE',
   cfa44: 'FIGHTER', pwmk1: 'FIGHTER', xfa33a: 'FIGHTER', ea36: 'SEAD_EW',
@@ -230,7 +230,7 @@ const EW_JAM_AIRCRAFT = new Set(['ea18g', 'j16d', 'j15dt', 'su24mp', 'tornado_ec
 const IEWS_AIRCRAFT = new Set(['ea36']);   // EA-36 Barricader IEWS (클라이언트 ac.iews)
 const RECON_AIRCRAFT = new Set(['sr71a', 'mig25rb', 'tornado_gr4a', 'j8fr']);
 const INTERCEPTOR_AIRCRAFT = new Set(['mig31', 'mig31k', 'f14d', 'f15jsi', 'pakdp', 'yf12a']);
-const HELI_AIRCRAFT = new Set(['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20']);
+const HELI_AIRCRAFT = new Set(['ah64e', 'ka52', 'z10me', 'uh60m', 'mi8amtsh', 'z20', 'ch53k']);
 const STEALTH_MULTIROLE_AIRCRAFT = new Set([
   'f35a', 'f35b', 'f35c', 'f35a_eur', 'f35b_eur', 'f35a_jp', 'f35b_jp', 'f35a_rok', 'f35c_nuke',
   'su75', 'j35', 'j35_cn', 'kf21_b3', 'faxx', 'gcap', 'fcas', 'kfxx',
@@ -296,6 +296,7 @@ function resolveServerHpMax(acKey, branch, surfaceClass, isNaval, requestedHpMax
   if (k === 'b2a' || k === 'b1b' || k === 'tu160m2' || k === 'h20' || k === 'pakda' || k === 'xb70a') return 380;
   if (k === 'tu22' || k === 'h6k' || k === 'ac130') return 350;
   if (k === 'e737' || k === 'a100' || k === 'kj2000') return 360;
+  if (k === 'ch53k') { const h = Number(requestedHpMax); return Number.isFinite(h) && h > 0 ? clamp(Math.round(h), 80, 420) : 420; }
   const role = resolveAircraftRole(k);
   const cap = FICTIONAL_HP_CAP[k] || SERVER_ROLE_HP_CAP[role] || 195;
   const fallback = k === 'xfa33a' ? 340 : FICTIONAL_HP_CAP[k] ? 200 : role === 'BOMBER' ? 340 : role === 'ATTACK' ? 210 : 165;
@@ -674,6 +675,7 @@ const CONQUEST_ROLE_BOT_POOLS = {
     ],
     TRANSPORT_HELI: [
       { code: 'UH60M', acKey: 'uh60m', name: 'UH-60M Black Hawk', cost: 2.5, isHeli: true },
+      { code: 'CH53K', acKey: 'ch53k', name: 'CH-53K King Stallion', cost: 3.0, isHeli: true },
     ],
     RECON: [
       { code: 'SR71A', acKey: 'sr71a', name: 'SR-71A Blackbird', cost: 2.0, isRecon: true },
