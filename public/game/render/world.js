@@ -141,6 +141,19 @@ function applyPadlockCamera(P, tgt, mode, dt) {
 }
 function updateCamera(W, mode, dt, view) {
   W.padlockTgt = null;
+  if (W.eject && !W.cutscene) {   // 사출한 조종사를 옆에서 따라간다
+    const E = W.eject;
+    const fwd = V.len(E.heading) ? E.heading : [0, 0, 1];
+    const side = V.norm(V.cross([0, 1, 0], fwd));
+    const pos = V.add(E.pos, V.add(V.mul(fwd, -20), V.add(V.mul(side, 11), [0, 5, 0])));
+    pos[1] = Math.max(pos[1], terrainH(pos[0], pos[2]) + 2.5);
+    CAM.pos = pos;
+    CAM.f = V.norm(V.sub(E.pos, pos));
+    CAM.r = V.norm(V.cross([0, 1, 0], CAM.f));
+    CAM.u = V.cross(CAM.f, CAM.r);
+    CAM.init = true;
+    return;
+  }
   if (W.cutscene) { const c = W.cutscene.cam; CAM.pos = c.pos.slice(); CAM.f = c.f; CAM.r = c.r; CAM.u = c.u; applyCamShake(W, 1.0); CAM.init = true; return; }
   // 컨퀘스트 AWACS 기지 대공 직접 조작 1인칭 포탑 시점
   if (W.isMultiplayer && W.mpBaseAa && W.mpBaseAa.active) {
@@ -1192,6 +1205,7 @@ function drawWorld(ctx, W) {
       add(P.pos, () => withCamoAlpha(ctx, W, P, () => drawAc(ctx, P, (P.ac && typeof SEL_COL !== 'undefined' && SEL_COL[P.ac.key]) ? SEL_COL[P.ac.key] : [150, 160, 178], null, 0, MODELS[P.ac.key] || (P.ac && P.ac.modelKey && MODELS[P.ac.modelKey]))));
     }
   }
+  for (const k of (W.wrecks || [])) if (k.alive && !hideAir) add(k.pos, () => drawAc(ctx, k, [120, 126, 138], null, V.dist(CAM.pos, k.pos), MODELS[k.ac.key] || (k.ac.modelKey && MODELS[k.ac.modelKey])));
   for (const jo of (W.jettisonObjs || [])) if (jo.alive) add(jo.pos, () => {
     const s = proj(jo.pos); if (!s) return;
     ctx.fillStyle = '#89a'; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.2;

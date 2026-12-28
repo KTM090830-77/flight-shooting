@@ -3392,6 +3392,76 @@ try {
           e.pos = [0, 6000, 30000]; updateCamera(w, 'cockpit', 1 / 60, { padlock: true }); ok(!w.padlockTgt, 'far unselected aircraft is not followed'); }
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
     });
+    // 4b-FIX5) 비상 탈출 · 조종사 구조 · 헬기 엔진 상실
+    tryRun('Ejection, pilot rescue and helicopter engine failure', () => {
+      const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll, savedCease = isTestCeasefire;
+      msg = () => {}; call = () => {}; TECH_TREE_STATE.unlockAll = true; isTestCeasefire = () => true;
+      try {
+        const ok = (c, t) => { if (!c) throw new Error(t); };
+        const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.5, gun: false, bombHold: false };
+        const dt = 1 / 60;
+        const mk = (mission, ac) => newWorld({ difficulty: 'normal', loadout: 0, aircraft: ac || 'f16', mission: mission || 1, air: true, god: true });
+        const gh = terrainH(0, 0);
+        // 사출: 생존 조건
+        const seat = (pos, vel, up) => {
+          const w = mk(), P = w.player; P.pos = pos; P.vel = vel; P.f = [0, 0, 1]; P.u = up; P.r = V.norm(V.cross(P.u, P.f)); P.onGround = false;
+          ok(!requestEject(w), 'first press only arms the seat'); ok(requestEject(w), 'second press ejects');
+          for (let i = 0; i < 3600 && w.eject && !w.eject.landed && !w.over; i++) stepSeat(w, dt);
+          return w.over === 'DEAD' ? 'DIED' : w.eject && w.eject.landed ? 'SURVIVED' : '?';
+        };
+        ok(seat([0, gh + 2, 0], [0, 0, 0], [0, 1, 0]) === 'SURVIVED', 'zero-zero ejection');
+        ok(seat([0, gh + 30, 0], [0, 0, 77], [0, -1, 0]) === 'DIED', 'inverted at 30m must fail');
+        ok(seat([0, gh + 100, 0], [0, 0, 77], [0, -1, 0]) === 'SURVIVED', 'inverted at 100m survives');
+        ok(seat([0, gh + 100, 0], [0, -190, 60], V.norm([0, 0.3, 0.95])) === 'DIED', 'steep dive at 100m must fail');
+        { const w = mk(1, 'uh60m'); ok(ejectBlockReason(w), 'no ejection seat in the Black Hawk'); ok(!ejectBlockReason(mk(1, 'ka52')), 'Ka-52 has ejection seats'); ok(ejectBlockReason(mk(3, 'adf11f')), 'unmanned core has no seat'); }
+        // 구조 작전 전체
+        const ejectAt = (w) => {
+          w.cutscene = null; const P = w.player; P.alive = true; P.onGround = false; P.pos = [8000, terrainH(8000, 12000) + 2000, 12000]; P.vel = [0, 0, 220]; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0];
+          requestEject(w); requestEject(w);
+          for (let i = 0; i < 60 * 60 && !w.rescue && !w.over; i++) { w.cutscene = null; stepWorld(w, inp); }
+        };
+        const land = (w, at) => { const H = w.player; H.pos = [at[0], getHeliDeckHeight(w, { pos: at }) + H.ac.gearH, at[2]]; H.vel = [0, 0, 0]; H.onGround = true; H.heliCollective = 0.1; H._syncThr = null; };
+        const hold = (w, at, until) => { land(w, at); for (let i = 0; i < 60 * 8 && !until(); i++) stepWorld(w, Object.assign({}, inp, { thr: 0.1 })); };
+        for (const [mission, ac] of [[1, 'f16'], [8, 'f18']]) {
+          const w = mk(mission, ac); stepWorld(w, inp);
+          const n0 = [w.escorts.length, w.bombers.length, w.wingmen.length].join();
+          ejectAt(w);
+          ok(w.rescue && w.player.ac.key === 'uh60m' && w.player.onGround && !w.over, 'rescue must start in a UH-60, mission ' + mission);
+          ok(w.escorts.length <= 1 && !w.wingmen.length, 'main battle must be held');
+          hold(w, w.rescue.pilot, () => w.rescue.phase === 'RETURN'); ok(w.rescue.phase === 'RETURN', 'pilot pickup');
+          hold(w, w.rescue.base, () => !w.rescue);
+          const p = w.player;
+          ok(!w.rescue && p.ac.key === ac && p.alive && p.onGround && w.reserveUsed, 'reserve aircraft after return');
+          ok([w.escorts.length, w.bombers.length, w.wingmen.length].join() === n0, 'battle must be restored');
+          for (let i = 0; i < 120; i++) stepWorld(w, Object.assign({}, inp, { thr: 0 }));
+          ok(p.alive && !w.over, 'reserve aircraft must sit safely on the ground: ' + w.deathCause);
+          ejectAt(w); ok(w.over === 'FAIL' && /예비기/.test(w.deathCause), 'only one reserve aircraft per mission');
+        }
+        { const w = mk(1); stepWorld(w, inp); w.cutscene = null; saveCheckpoint(w, 'audit'); const n0 = w.escorts.length;
+          ejectAt(w); ok(w.rescue, 'rescue before restore'); saveCheckpoint(w, 'during rescue');
+          ok(w.checkpoint.label === 'audit', 'no checkpoint during the rescue');
+          ok(loadCheckpoint(w) && !w.rescue && !w.eject && !w.reserveUsed && w.player.ac.key === 'f16' && w.player.alive && w.escorts.length === n0, 'checkpoint restores the original aircraft'); }
+        // 헬기: 한쪽 엔진 · 오토로테이션 · 로터 상실
+        const heli = (h) => { const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'uh60m', mission: 1, air: true, god: false }); w.env.windVec = [0, 0, 0]; w.env.gustStrength = 0; const P = w.player; P.pos = [0, gh + h, 0]; P.vel = [0, 0, 0]; P.onGround = false; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; initHeliState(P, true); return [w, P]; };
+        const kill = (P, k) => { const s = initSubsystems(P)[k]; s.dmg = s.max; s.ratio = 1; s.sev = 1; s.dead = true; };
+        const climb = (oeiT) => { const [w, P] = heli(800); kill(P, 'engL'); if (oeiT) { P.heliOei = true; P.heliOeiT = oeiT; } const y0 = P.pos[1]; for (let i = 0; i < 1200; i++) stepHelicopterPlayer(w, P, { collUp: true }, dt); return P.pos[1] - y0; };
+        const c1 = climb(0), c2 = climb(200);
+        ok(c1 > 0 && c2 < -20, 'OEI: contingency power holds a hover, continuous rating does not: ' + c1.toFixed(0) + ' / ' + c2.toFixed(0));
+        const fall = (rotor) => { const [w, P] = heli(600); kill(P, 'engL'); kill(P, 'engR'); if (rotor) kill(P, 'mainRotor');
+          for (let i = 0; i < 7200 && P.alive && !P.onGround; i++) { const want = P.pos[1] - terrainH(P.pos[0], P.pos[2]) - P.ac.gearH < 12 ? 0.8 : 0.12; stepHelicopterPlayer(w, P, { collUp: P.heliCollective < want - 0.01, collDn: P.heliCollective > want + 0.01 }, dt); }
+          return P.alive && P.hp === P.ac.hp; };
+        ok(fall(false), 'autorotation with a flare must land undamaged');
+        ok(!fall(true), 'no rotor, no autorotation');
+        // 화면: 사출 · 구조 상태에서 그리기 오류가 없어야 한다
+        { const grad = { addColorStop() {} };
+          const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (k === 'measureText' ? () => ({ width: 10 }) : /Gradient/.test(String(k)) ? () => grad : () => {})), set: (t, k, v) => { t[k] = v; return true; } });
+          const w = mk(1), view = { w: 1280, h: 720, mode: 'chase', map: false, zoom: 1 };
+          const draw = () => { for (const m of ['chase', 'cockpit']) { view.mode = m; renderFrame(ctx, w, view, dt); } ok(CAM.pos.concat(CAM.f).every(Number.isFinite), 'camera'); };
+          stepWorld(w, inp); w.cutscene = null; w.player.pos = [6000, 3000, 9000]; w.player.onGround = false;
+          requestEject(w); requestEject(w); for (let i = 0; i < 90; i++) stepWorld(w, inp); draw();
+          for (let i = 0; i < 3600 && !w.rescue; i++) stepWorld(w, inp); stepWorld(w, inp); draw(); }
+      } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; isTestCeasefire = savedCease; }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

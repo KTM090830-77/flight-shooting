@@ -313,6 +313,9 @@ function getHeliDeckHeight(W, p) {
   return deckH;
 }
 
+// 한쪽 엔진 상실: 남은 엔진이 2.5분 동안 비상 정격(T700 1,940shp = 연속 1,662shp의 1.17배)을 낸다.
+// liftMax = 낼 수 있는 양력 (기체 중량 배수). 비상 정격은 겨우 제자리 비행, 연속 정격은 전진 비행(ETL)으로만 고도 유지
+const HELI_OEI = { contingencyT: 150, powerMul: 1.17, liftMaxContingency: 1.10, liftMaxContinuous: 0.94 };
 function stepHelicopterPlayer(W, p, inp, dt) {
   if (!p || !p.ac || !p.ac.isHeli) return;
   if (!Number.isFinite(dt) || dt <= 0) return;
@@ -395,9 +398,23 @@ function stepHelicopterPlayer(W, p, inp, dt) {
     const rDead = !!(sys.engR && sys.engR.dead) || !!(p.engFuelCut && p.engFuelCut.R);
     const lSev = sys.engL ? (sys.engL.sev || 0) : 0;
     const rSev = sys.engR ? (sys.engR.sev || 0) : 0;
-    if (lDead && rDead) engPower = 0;
-    else if (lDead || rDead) engPower = 0.58;
-    else engPower = clamp(1 - (lSev + rSev) * 0.14, 0.45, 1.0);
+    const rotorLost = !!(sys.mainRotor && sys.mainRotor.dead);
+    const enginesOut = (lDead ? 1 : 0) + (rDead ? 1 : 0);
+    if (enginesOut === 1) {
+      const before = p.heliOeiT || 0;
+      p.heliOeiT = before + (p.onGround ? 0 : dt);
+      if (!p.heliOei) { p.heliOei = true; call(W, 'ENGINE OUT — OEI 비상 정격 2:30', '#ff9848'); msg(W, '엔진 1기 상실: 남은 엔진이 2분 30초 동안 비상 출력을 냅니다. 그 뒤에는 전진 속도를 유지해야 고도를 지킵니다.', 5); }
+      if (before < HELI_OEI.contingencyT && p.heliOeiT >= HELI_OEI.contingencyT) call(W, '비상 정격 종료 — 연속 정격', '#ff4a4a');
+      engPower = 0.58 * (p.heliOeiT < HELI_OEI.contingencyT ? HELI_OEI.powerMul : 1);
+    } else {
+      if (enginesOut === 0) { p.heliOei = false; p.heliOeiT = 0; }
+      engPower = enginesOut === 2 ? 0 : clamp(1 - (lSev + rSev) * 0.14, 0.45, 1.0);
+      if (enginesOut === 2 && !p.heliDualOut && !p.onGround) {
+        call(W, rotorLost ? 'DUAL ENGINE FAILURE' : 'DUAL ENGINE FAILURE — AUTOROTATION', '#ff3333');
+        msg(W, rotorLost ? '두 엔진과 로터를 모두 잃었습니다.' : '두 엔진 정지: 콜렉티브를 내려 로터 회전을 살리고, 접지 직전에 올려 강하를 줄이십시오.', 5);
+      }
+    }
+    p.heliDualOut = enginesOut === 2;
 
     if (sys.mainRotor) {
       if (sys.mainRotor.dead) {
@@ -422,7 +439,7 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   const horizSpd = Math.hypot(p.vel[0], p.vel[2]);
 
   if (engPower <= 0.01) {
-    p.heliAutorot = !p.onGround;
+    p.heliAutorot = !p.onGround && !(sys && sys.mainRotor && sys.mainRotor.dead);   // 로터가 없으면 자동회전 불가
     if (!p.onGround) {
       // 오토로테이션: 하강 중 콜렉티브를 낮추면 상승 기류가 로터 RPM을 유지/회복
       const windDrive = (p.vel[1] < -2.0 && p.heliCollective < 0.42)
@@ -562,6 +579,7 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   } else {
     liftMul = 0.16 + (p.heliCollective / 0.50) * 0.84;
   }
+  if (p.heliOei) liftMul = Math.min(liftMul, p.heliOeiT < HELI_OEI.contingencyT ? HELI_OEI.liftMaxContingency : HELI_OEI.liftMaxContinuous);
   const rpmMul = p.heliRotorRpm * p.heliRotorRpm;
   const thrustN = heliMassKg * G0 * liftMul * rpmMul * rhoRatio * (1 + igeBonus + etlBonus) * vrsMul * mainRotorLiftMul;
 
@@ -598,7 +616,9 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   // 수직 공력 감쇠 (과도한 승강 속도 자연 제한)
   const maxClimb = rs.maxClimbMs || 12;
   const vertDragK = (heliMassKg * G0 * 0.45) / (maxClimb * maxClimb);
-  F[1] -= Math.sign(p.vel[1]) * vertDragK * p.vel[1] * p.vel[1] + p.vel[1] * heliMassKg * 0.25;
+  // 하강 저항의 대부분은 도는 로터면에서 나온다. 로터를 잃으면 자동회전 없이 거의 자유 낙하
+  const discDrag = (sys && sys.mainRotor && sys.mainRotor.dead) ? 0.12 : 1.0;
+  F[1] -= (Math.sign(p.vel[1]) * vertDragK * p.vel[1] * p.vel[1] + p.vel[1] * heliMassKg * 0.25) * discDrag;
 
   // Auto-Hover 저속 수평 드리프트 감쇠 + 에어브레이크(B키) 추가 감속
   if (!p.onGround && autoH && Math.abs(inPitch) < 0.04 && Math.abs(inRoll) < 0.04 && horizSpd < 18) {

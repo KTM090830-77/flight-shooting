@@ -374,7 +374,7 @@ function stepWorld(W, inp) {
   if (W.cutscene) { stepCutscene(W, dt); return; }   // 컷신 중에는 월드(플레이어 포함) 전체 정지
   for (const f of W.fx) {
     f.t += dt;
-    if (f.type === 'ejectChute' && f.pos) {
+    if (f.type === 'ejectChute' && f.pos && !f.manual) {   // manual: 플레이어 낙하산은 sim/ejection.js가 옮긴다
       if (f.t < 0.65 && f.vel) {
         f.vel[1] -= G0 * 0.8 * dt;
         f.pos = V.madd(f.pos, f.vel, dt);
@@ -462,7 +462,7 @@ function stepWorld(W, inp) {
   W.t += dt;
   if (typeof stepEnvironment === 'function') stepEnvironment(W, dt);
   if (W.mission === 8 && W.carrier && W.carrier.alive) stepMission7Carrier(W, dt);
-  if (W.mission === 8) stepMission7Patrols(W, dt);
+  if (W.mission === 8 && !W.rescue) stepMission7Patrols(W, dt);
   W._arclightGlitchHit = false;
   // 광학 위장(XFA-33): 송신기·해제 타이머·발사 감지 → P.cloaked 갱신 (stepPlayer의 마하 상한이 이 상태를 쓴다)
   if (P && P.ac && P.ac.opticalCamo && typeof stepOpticalCamo === 'function') stepOpticalCamo(W, P, dt);
@@ -505,7 +505,8 @@ function stepWorld(W, inp) {
   if (typeof stepApexSquadronCoordinator === 'function') stepApexSquadronCoordinator(W, dt);
   if (typeof stepOmegaAiCommander === 'function') stepOmegaAiCommander(W, dt);
   if (typeof stepSquadronDragBag === 'function') stepSquadronDragBag(W, dt);
-  for (const b of W.bombers) if (b.alive) aiBomber(W, b, dt);
+  const held = !!(W.eject || W.rescue);   // 사출 · 구조 중에는 작전 진행과 보스를 멈춘다
+  if (!W.rescue) for (const b of W.bombers) if (b.alive) aiBomber(W, b, dt);
   for (const e of W.escorts) if (e.alive) {
     if (e.isRemotePlayer) {
       if (e.rg && (e.rg.state === 'HOLD_CHARGE' || e.rg.state === 'CHARGE' || (e.rg.state === 'BURST' && e.rg.finisherWait))) {
@@ -538,12 +539,12 @@ function stepWorld(W, inp) {
   }
   stepWingmenWithUav45Autonomy(W, dt);
   // AI 기체(폭격기/호위기/에이스) 및 UAV-45 말레볼제 지형 충돌 판정 + 기동 격추(Maneuver Kill) 보상 연동
-  if (W.mission === 7 && W.aas && W.aas.alive) stepAas(W, dt);
-  if (W.mission === 8 && W.sub && W.sub.alive) stepSubmarine(W, dt);
-  if (W.mission === 9 && W.xanxus && W.xanxus.alive) stepXanxus(W, dt);
-  if (W.mission === 10 && W.chandelier && W.chandelier.alive) stepChandelier(W, dt);
-  if (W.mission === 12) stepStonehenge(W, dt);
-  if (W.mission === 13 && typeof stepMission13 === 'function') stepMission13(W, dt);
+  if (W.mission === 7 && W.aas && W.aas.alive && !held) stepAas(W, dt);
+  if (W.mission === 8 && W.sub && W.sub.alive && !held) stepSubmarine(W, dt);
+  if (W.mission === 9 && W.xanxus && W.xanxus.alive && !held) stepXanxus(W, dt);
+  if (W.mission === 10 && W.chandelier && W.chandelier.alive && !held) stepChandelier(W, dt);
+  if (W.mission === 12 && !held) stepStonehenge(W, dt);
+  if (W.mission === 13 && !held && typeof stepMission13 === 'function') stepMission13(W, dt);
   if (typeof stepAirDamageFx === 'function') stepAirDamageFx(W, dt);
   if (typeof stepAircraftFires === 'function') {
     for (const u of [...W.bombers, ...W.escorts, ...(W.wingmen || [])]) {
@@ -643,8 +644,8 @@ function stepWorld(W, inp) {
       stepGround(W, dt);   // ai.js: AAG / SAM 사이트 + SAM 미사일
     }
   }
-  if (W.mission === 5.5) stepMission45(W, inp, dt);
-  if (W.mission === 5.6 && typeof stepMission56 === 'function') stepMission56(W, inp, dt);
+  if (W.mission === 5.5 && !W.eject && !W.rescue) stepMission45(W, inp, dt);
+  if (W.mission === 5.6 && !W.eject && typeof stepMission56 === 'function') stepMission56(W, inp, dt);
   stepTacticalNukeWave(W, dt);
   if (W.mission === 6) { stepAltLimit(W, dt); for (const m of W.altMissiles) if (m.alive) stepAltMissile(W, m, dt); }
   W.missiles = W.missiles.filter((m) => m.alive); W.bullets = W.bullets.filter((b) => b.alive); W.decoys = W.decoys.filter((d) => d.alive);
@@ -1359,14 +1360,16 @@ function stepWorld(W, inp) {
     };
   }
   if (W.isTraining && typeof stepTrainingWorld === 'function') stepTrainingWorld(W, dt);
-  else if (!W.isMultiplayer) stepMission(W, dt);
+  else if (!W.isMultiplayer && !W.eject && !W.rescue) stepMission(W, dt);
+  if (typeof stepEjection === 'function') stepEjection(W, dt);   // 기체를 바꿔 끼울 수 있으므로 작전 단계 뒤에서 처리
   if (typeof stepBlackbox === 'function') stepBlackbox(W, dt);
   if (typeof stepReplayRecorder === 'function') stepReplayRecorder(W, dt);
   checkSituationalTutorials(W);
   if (!W.isTraining && (W.over === 'CLEAR' || W.phase === 'CLEAR') && !W._clearRecorded) {
     W._clearRecorded = true;
     if (typeof recordWorldClear === 'function') recordWorldClear(W);
-    const clrKp = typeof getMissionClearKpBonus === 'function' ? getMissionClearKpBonus(W) : 0;
+    let clrKp = typeof getMissionClearKpBonus === 'function' ? getMissionClearKpBonus(W) : 0;
+    if (W.reserveUsed && typeof RESCUE_SPEC !== 'undefined') clrKp = Math.round(clrKp * RESCUE_SPEC.kpMul);   // 예비기 사용
     if (clrKp > 0 && typeof awardNationKillPoints === 'function' && P && P.ac) {
       const gained = awardNationKillPoints(P.ac, clrKp, W);
       if (gained && gained.amount > 0) {

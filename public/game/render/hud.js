@@ -4698,6 +4698,7 @@ function drawHud(ctx, W, view) {
     if (P.heliEtl) flags.push('ETL +15%');
     if (P.heliClutterMasked) flags.push('NOE CLUTTER -55%');
     if (P.heliAutorot) flags.push('⚠ AUTOROTATION');
+    if (P.heliOeiT > 0) flags.push(P.heliOeiT < HELI_OEI.contingencyT ? `⚠ OEI 비상출력 ${Math.ceil(HELI_OEI.contingencyT - P.heliOeiT)}s` : '⚠ OEI 연속 정격');
     if (P.heliRepairActive) flags.push('🛠 공병 복구 ×2.5');
     txt(ctx, `${modeTag}${flags.length ? '  ·  ' + flags.join(' · ') : ''}`, VW / 2, heliTopY, P.heliAutoHover ? '#7dff8a' : '#ffcf5c', 'center', 10.5);
 
@@ -6646,7 +6647,9 @@ function renderFrame(ctx, W, view, frameDt) {
   }
   if (typeof drawWeatherScreenEffects === 'function') drawWeatherScreenEffects(ctx, W, pal);
   if (W.cutscene) { drawCutsceneOverlay(ctx, W); return; }   // 컷신: HUD/오버레이 없음
-  if (isBaseAaView) {
+  if (W.eject) {
+    drawEjectionHud(ctx, W);
+  } else if (isBaseAaView) {
     drawMpBaseAaHud(ctx, W);
   } else if (W.player && W.player.isSurface && W.player.alive && typeof drawSurfaceHud === 'function') {
     drawSurfaceHud(ctx, W, W.player);
@@ -6655,6 +6658,7 @@ function renderFrame(ctx, W, view, frameDt) {
   } else {
     drawHud(ctx, W, view);
     drawMpLogisticsAndAwacsHud(ctx, W);
+    if (typeof drawEjectionHud === 'function') drawEjectionHud(ctx, W);
   }
   drawGlocOverlay(ctx, W);
   drawMissileCam(ctx, W);

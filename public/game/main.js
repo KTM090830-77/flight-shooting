@@ -2463,6 +2463,10 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyP': togglePauseMenu(); break;
     case 'KeyH': document.getElementById('help').classList.toggle('hide'); break;
+    case 'End':
+      e.preventDefault();
+      if (!e.repeat && typeof handleEjectKey === 'function') handleEjectKey(W);
+      break;
     case 'Enter':
       if (W.over && !W.isMultiplayer) {
         if (W.over === 'BRANCH_ESF') launchMission56();

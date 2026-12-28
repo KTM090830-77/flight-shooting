@@ -4206,6 +4206,7 @@ function resupplyNeeds(W, p) {
 }
 
 function stepResupply(W, p, dt) {
+  if (W.rescue) return;   // 구조 비행의 착륙은 sim/ejection.js가 처리한다
   const sys = typeof initSubsystems === 'function' ? initSubsystems(p) : p.subsys;
   let inBase = false, baseKind = 'AIRPORT';
   if (W.mission === 4 || W.mission === 8) {

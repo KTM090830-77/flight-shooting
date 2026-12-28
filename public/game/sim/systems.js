@@ -221,7 +221,7 @@ function applyCheckpointResupply(W, P, resupplyMode) {
 
 function saveCheckpoint(W, label, opts) {
   const P = W.player;
-  if (!P || !P.alive || W.isTraining) return;
+  if (!P || !P.alive || W.isTraining || W.eject || W.rescue) return;
   const o = opts || {};
   const resupplyMode = o.resupplyMode || (o.resupplyOnLoad ? 'full' : 'none');
   const persistent = !!o.persistent;
@@ -316,6 +316,7 @@ function saveCheckpoint(W, label, opts) {
     aceKey: W.aceKey || null,
     m5AceKey: W.m5AceKey || null,
     icbmTimer: W.icbmTimer != null ? W.icbmTimer : null,
+    reserveUsed: !!W.reserveUsed,
     friendlyLost: W.friendlyLost || 0,
     altWarnT: W.altWarnT || 0,
     altReloadT: W.altReloadT || 0,
@@ -451,6 +452,8 @@ function saveCheckpoint(W, label, opts) {
 function loadCheckpoint(W) {
   if (!W.checkpoint || !W.checkpoint.saved || !W.checkpoint.snapshot) return false;
   const snap = W.checkpoint.snapshot;
+  if (typeof abortEjection === 'function') abortEjection(W);   // 사출 · 구조 중이었다면 원래 기체로 되돌린다
+  W.reserveUsed = !!snap.reserveUsed;
   const P = W.player;
 
   if (snap.mission != null && W.mission !== snap.mission) {
