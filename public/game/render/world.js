@@ -1220,8 +1220,9 @@ function drawWorld(ctx, W) {
         if (spE && dE < 14000) txt(ctx, `${e.callsign || e.surfaceClass} ${(dE / 1000).toFixed(1)}km`, spE[0], spE[1] - 10, '#ff6b6b', 'center', 10);
       });
     } else {
-      if (e.cloaked) { add(e.pos, () => withCamoAlpha(ctx, W, e, () => drawEnemy(ctx, e, [175, 85, 70], [1, 1, 1], (e.model && MODELS[e.model]) ? MODELS[e.model] : undefined))); continue; }
-      add(e.pos, () => (e.ace && ACES[e.ace]) ? drawEnemy(ctx, e, ACES[e.ace].col, [1, 1, 1], MODELS[e.ace]) : e.isSubRafale ? drawEnemy(ctx, e, [122, 136, 152], [1, 1, 1], MODELS.rafale) : e.isM6Uav ? drawEnemy(ctx, e, e.uavRole === 'SHIELD' ? [85, 110, 135] : [62, 70, 84], [1, 1, 1], MODELS.mq101) : drawEnemy(ctx, e, [175, 85, 70], [1, 1, 1], (e.model && MODELS[e.model]) ? MODELS[e.model] : (ENEMY_TYPES[e.code] ? MODELS[ENEMY_TYPES[e.code].model] : undefined)));
+      if (e.cloaked) { add(e.pos, () => withCamoAlpha(ctx, W, e, () => drawEnemy(ctx, e, [175, 85, 70], [1, 1, 1], airBaseModel(e).model))); continue; }
+      // 모델 선택은 sim/hit_shape.js airBaseModel (히트박스와 같은 규칙)
+      add(e.pos, () => drawEnemy(ctx, e, (e.ace && ACES[e.ace]) ? ACES[e.ace].col : e.isSubRafale ? [122, 136, 152] : e.isM6Uav ? (e.uavRole === 'SHIELD' ? [85, 110, 135] : [62, 70, 84]) : [175, 85, 70], [1, 1, 1], airBaseModel(e).model));
     }
   }
   for (const a of W.allies || []) if (inCamFrustum(a.pos, 110) && isTargetVisibleFromPos(CAM.pos, a.pos, 8)) add(a.pos, () => drawAlly(ctx, a));
@@ -1595,7 +1596,8 @@ function drawWorld(ctx, W) {
   for (const shl of (W.shShells || [])) if (shl.alive) add(shl.pos, () => drawStonehengeShellObj(ctx, shl));
   for (const sw of (W.shShockwaves || [])) add(sw.pos, () => drawStonehengeShockwaveObj(ctx, sw));
   for (const b of W.bombers) if (b.alive && !b.isAasPart && !b.isSubPart && (typeof isAirTargetSpotted !== 'function' || isAirTargetSpotted(W, P, b))) add(b.pos, () => {
-    drawEnemy(ctx, b, b.col || [88, 94, 82], b.scale || [3.2, 2.2, 3.6], b.model && MODELS[b.model] ? MODELS[b.model] : undefined);
+    const shB = airBaseModel(b);
+    drawEnemy(ctx, b, b.col || [88, 94, 82], shB.scale, shB.model);
     if (b.isMpEnemyTanker) {
       const sp = proj(b.pos);
       if (sp) txt(ctx, `⛽ ${b.name || 'ENEMY TANKER'} (${Math.max(0, Math.round(b.hp || 0))} HP)`, sp[0], sp[1] - 26, '#ff6b78', 'center', 11);

@@ -417,7 +417,10 @@ function applyHeliSubsystemHit(W, P, amt, src, atkPos, atkVel) {
   }
 
   let primary = 'fuselage';
-  if (ly >= 1.35) {
+  const zone = takeHitZone(W);
+  if (zone) {
+    primary = hitZoneKey(zone, true, getPlayerEngineCount(P));
+  } else if (ly >= 1.35) {
     primary = 'mainRotor';
   } else if (lz <= -4.4) {
     primary = 'tailRotor';
@@ -541,6 +544,7 @@ function applyPlayerSubsystemHit(W, P, amt, src, atkPos, atkVel) {
     addSubsysDmg(W, P, 'fuselage', amt * 0.65);
   } else {
     // 3) 피탄 로컬 좌표(lx: 좌-/우+, ly: 하-/상+, lz: 후-/전+) 산출
+    const zone = takeHitZone(W);   // 형상 판정이 고른 착탄 부위(있으면 좌표 추정보다 우선)
     let lx = 0, ly = 0, lz = 0;
     const hitPt = atkPos || (W.lastHitMeta && W.lastHitMeta.mslPos) || null;
     const hitVel = atkVel || (W.lastHitMeta && W.lastHitMeta.mslVel) || null;
@@ -595,7 +599,9 @@ function applyPlayerSubsystemHit(W, P, amt, src, atkPos, atkVel) {
       }
     } else {
       let primary = 'fuselage';
-      if (Math.abs(lx) >= 2.0 && lz > -5.5 && lz < 3.5) {
+      if (zone) {
+        primary = hitZoneKey(zone, false, getPlayerEngineCount(P));
+      } else if (Math.abs(lx) >= 2.0 && lz > -5.5 && lz < 3.5) {
         primary = lx < 0 ? 'wingL' : 'wingR';
       } else if (lz >= 3.8 && Math.abs(lx) < 1.5) {
         primary = (ly > 0.35 && lz < 6.2) ? 'cockpit' : 'radome';
@@ -906,7 +912,11 @@ function applyAirSubsystemHit(W, a, amt, src, cred, atkPos, atkVel) {
       addAirSubsysDmg(W, a, k, amt * 1.32 * (weights[k] / wSum));
     }
   } else {
-    if (Math.abs(lx) >= 1.85 && lz > -5.5 && lz < 3.6) {
+    const zone = takeHitZone(W);
+    if (zone) {
+      primary = hitZoneKey(zone, false, 2);
+      lx = zone.x; lz = zone.z;
+    } else if (Math.abs(lx) >= 1.85 && lz > -5.5 && lz < 3.6) {
       primary = lx < 0 ? 'wingL' : 'wingR';
     } else if (lz >= 3.6 && Math.abs(lx) < 1.6) {
       primary = (ly > 0.32 && lz < 6.2) ? 'cockpit' : 'radome';

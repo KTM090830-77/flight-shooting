@@ -3588,6 +3588,7 @@ try {
           const e = all.find((x) => x.alive);
           if (!e) throw new Error('no target');
           for (const o of all) if (o !== e) o.pos = [o.pos[0] + 90000, o.pos[1], o.pos[2]];
+          e.hp = e.hpMax = 1e9; e.subsys = null;   // 조준 오차만 보는 검사: 표적이 도중에 격추되면 리드 해가 사라진다
           const hd = V.norm([P.vel[0], 0, P.vel[2]]);
           const side = V.norm(V.cross([0, 1, 0], hd));
           const ca = 6 * D2R;
@@ -5559,6 +5560,62 @@ try {
   }
 }
 
+// 4f-6) 항공기 형상 히트박스 (sim/hit_shape.js)
+try {
+  const errs = vm.runInContext(`(() => {
+    const errs = [];
+    const mk = (kind, extra) => mkAc(kind, [0, 3000, 0], [0, 0, 250], Object.assign({ side: 1, radius: 6, hp: 1e6, hpMax: 1e6 }, extra));
+    const dt = 1 / 60;
+    // from: 탄이 오는 방향, off: 통과 지점
+    const shoot = (T, from, off) => {
+      const vel = V.add(T.vel, V.mul(from, -900));
+      for (let k = 0; k < 40; k++) {
+        const p0 = V.add(V.madd(T.pos, T.vel, -dt), V.add(off, V.mul(from, 300 - k * 15)));
+        const z = hitShapeTest(T, p0, vel, dt, 0);
+        if (z) return z.part;
+      }
+      return 'miss';
+    };
+    const expect = (label, got, want) => { if (got !== want) errs.push(label + ': ' + got + ' (expected ' + want + ')'); };
+    const f16 = mk('escort', { model: 'f16' });
+    expect('rear center', shoot(f16, [0, 0, -1], [0, 0, 0]), 'eng');
+    expect('rear right wing', shoot(f16, [0, 0, -1], [4.5, 0, 0]), 'wingR');
+    expect('head-on center', shoot(f16, [0, 0, 1], [0, 0, 0]), 'radome');
+    expect('beam center', shoot(f16, [1, 0, 0], [0, 0, 0]), 'fuselage');
+    expect('top cockpit', shoot(f16, [0, 1, 0], [0, 0, 5]), 'cockpit');
+    expect('6.5 m above (inside old sphere)', shoot(f16, [1, 0, 0], [0, 6.5, 0]), 'miss');
+    const big = mk('bomber', { scale: [3.0, 2.0, 3.2], radius: 14 });
+    if (shoot(big, [0, 1, 0], [14, 0, -10]) === 'miss') errs.push('drawn-size bomber wing outside the old radius must be hit');
+    const ch53 = mk('escort', { model: 'ch53k' });
+    expect('heli tail boom', shoot(ch53, [1, 0, 0], [0, 0.2, -6]), 'tailRotor');
+    if (hitShapeTest(mk('tank', { model: null }), [0, 3000, 0], [0, 0, 900], dt, 0) !== null) errs.push('non-aircraft must keep the sphere test');
+    const cut = mk('escort', { model: 'f16' });
+    initAirSubsystems(cut).wingR.dead = true;
+    expect('severed wing', shoot(cut, [0, 1, 0], [5, 0, -2]), 'miss');
+    let pads = 0;
+    for (const k of Object.keys(AIRCRAFT)) {
+      const m = hitMeshOf({ kind: 'player', ac: AIRCRAFT[k] });
+      if (!m || !m.tris.length || !(m.pad >= HIT_SHAPE.pad && m.pad <= HIT_SHAPE.padSmall)) { errs.push('no hit mesh: ' + k); continue; }
+      const T = mk('player', { ac: AIRCRAFT[k] });
+      for (const from of [[0, 0, -1], [1, 0, 0], [0, 1, 0]]) if (shoot(T, from, [0, 0, 0]) === 'miss') errs.push(k + ': center shot missed from ' + from);
+      pads++;
+    }
+    if (pads !== Object.keys(AIRCRAFT).length) errs.push('hit mesh count ' + pads);
+    // stepBullet 연동: 후방에서 우측 날개를 쏘면 우측 주익이 손상되고 착탄 부위 전달값은 남지 않는다
+    const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
+    const tgt = mk('escort', { model: 'f16', code: 'B' });
+    initAirSubsystems(tgt);
+    w.escorts = [tgt]; w.bombers = []; w.ground = []; w.allies = [];
+    const bl = { pos: V.add(tgt.pos, [4.5, 0, -30]), vel: [0, 0, 1150], side: 0, t: 0, dmg: 5, alive: true, life: 2, noGravity: true };
+    for (let i = 0; i < 10 && bl.alive; i++) { tgt.pos = V.madd(tgt.pos, tgt.vel, dt); stepBullet(w, bl, dt); }
+    if (bl.alive || !(tgt.subsys.wingR.dmg > 0) || tgt.subsys.engR.dmg > 0 || tgt.subsys.engL.dmg > 0) errs.push('stepBullet rear wing shot: alive=' + bl.alive + ' wingR=' + tgt.subsys.wingR.dmg + ' eng=' + tgt.subsys.engR.dmg);
+    if (w._hitZone) errs.push('_hitZone left set after stepBullet');
+    return errs;
+  })()`, ctx);
+  for (const e of errs) fail('HITSHAPE', e);
+} catch (e) {
+  fail('HITSHAPE', e.stack || e.message);
+}
 // 4g) Server-side mp-server.cjs 42P (15+5+1 vs 15+5+1) Conquest, Dual 65PT Air + 18PT Surface Budgets, Destroyer Helipad, Tankers, Events, Pings & Chat
 try {
   const mpSrv = require(path.join(REPO, 'electron', 'mp-server.cjs'));

@@ -883,7 +883,8 @@ function gunSolve(P, e, tp, tv, range) {
     dir = V.norm(aim);
     aimPoint = V.madd(P.pos, dir, d);
   }
-  const errAng = V.angle(P.f, dir), tol = Math.atan((e.radius + 1.5) / Math.max(d, 1)) + 0.0035;
+  const aimR = (typeof hitShapeAimRadius === 'function' && hitShapeAimRadius(e)) || (e.radius + 1.5);
+  const errAng = V.angle(P.f, dir), tol = Math.atan(aimR / Math.max(d, 1)) + 0.0035;
   const inRange = d <= range && d >= GUN_SIGHT.minRange && t <= GUN_SIGHT.maxTof;
   return { e, d, tof: t, dir, aimPoint, impactSpd, inRange, onTarget: errAng <= tol, errDeg: errAng * R2D, range };
 }
@@ -2232,6 +2233,7 @@ function stepMissile(W, m, dt) {
         }
         return;
       }
+      W._hitZone = (w.seek !== 'IR' && typeof hitShapeZone === 'function') ? hitShapeZone(A, p0, m.vel, dt) : null;
       if (m.owner.kind === 'wingman') wingHurt(W, A, dmg, hitSrc, m.owner, p0, m.vel);
       else {
         const pl = m.owner.kind === 'player';
@@ -2251,6 +2253,7 @@ function stepMissile(W, m, dt) {
         if (pl) recordPlayerDmg(A, m.type, dmg);
         hurt(W, A, dmg, hitSrc, mCred, p0, m.vel);
       }
+      W._hitZone = null;
       if (m.owner.kind === 'player') { // 명중 피드백
         if (W.stats && W.stats.hits) W.stats.hits.aam++;
         recordHitFeedback(W, { kill: !A.alive });
@@ -2489,8 +2492,11 @@ function stepBullet(W, b, dt) {
     if (!A.alive) continue;
     const d0 = V.sub(V.madd(A.pos, A.vel || ZERO, -dt), p0), sc = segClosest(d0, V.sub(A.vel || ZERO, b.vel), dt);
     const hitTol = (b.isAc130Shell === '105mm') ? 4.5 : (b.isAc130Shell === '40mm') ? 2.8 : 1.5;
-    if (sc.dist < (A.radius || 6) + hitTol) {
+    // 항공기는 형상(메시) 판정, 그 밖의 대상은 구 판정
+    const zone = (typeof hitShapeTest === 'function' && sc.dist < 90) ? hitShapeTest(A, p0, b.vel, dt, hitTol - 1.5) : null;
+    if (zone === null ? sc.dist < (A.radius || 6) + hitTol : !!zone) {
       b.alive = false;
+      W._hitZone = zone;
       const fireMeta = (b.fireProb > 0)
         ? { fireProb: b.fireProb, rateNorm: b.rateNorm != null ? b.rateNorm : 1, roundCode: b.roundCode || '', attacker: b.owner || null, side: b.side }
         : null;
@@ -2499,6 +2505,7 @@ function stepBullet(W, b, dt) {
         W._pendingFireMeta = fireMeta;
         wingHurt(W, A, b.dmg * wMul, b.isDu ? 'GAU-8/A 30mm DU (윙맨)' : '기총 (윙맨)', b.wing, p0, b.vel);
         W._pendingFireMeta = null;
+        W._hitZone = null;
         if (b.splashR > 0) applyHeiSplash(V.madd(p0, b.vel, sc.t), A);
         return;
       }
@@ -2556,6 +2563,7 @@ function stepBullet(W, b, dt) {
           };
       hurt(W, A, effDirectDmg, finalLabel, bCred, p0, b.vel);
       W._pendingFireMeta = null;
+      W._hitZone = null;
       if (b.side === 0) {
         W.gunHitT = W.t;
         if (b.splashR > 0) applyHeiSplash(V.madd(p0, b.vel, sc.t), A);
