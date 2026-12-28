@@ -5610,6 +5610,23 @@ try {
     for (let i = 0; i < 10 && bl.alive; i++) { tgt.pos = V.madd(tgt.pos, tgt.vel, dt); stepBullet(w, bl, dt); }
     if (bl.alive || !(tgt.subsys.wingR.dmg > 0) || tgt.subsys.engR.dmg > 0 || tgt.subsys.engL.dmg > 0) errs.push('stepBullet rear wing shot: alive=' + bl.alive + ' wingR=' + tgt.subsys.wingR.dmg + ' eng=' + tgt.subsys.engR.dmg);
     if (w._hitZone) errs.push('_hitZone left set after stepBullet');
+    // stepMissile 연동: 기체에 닿아야 명중. 예전 구 판정 안(중심에서 8 m 위)을 지나가면 빗나간다
+    const msl = (offY) => {
+      const mw = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
+      const t = mk('escort', { model: 'f16', code: 'B' });
+      initAirSubsystems(t);
+      mw.escorts = [t]; mw.bombers = []; mw.ground = []; mw.allies = []; mw.wingmen = []; mw.missiles = []; mw.decoys = [];
+      const P = mw.player;
+      P.pos = V.add(t.pos, [-900, offY, 0]); P.f = [1, 0, 0]; P.r = [0, 0, -1]; P.u = [0, 1, 0]; P.vel = [250, 0, 0];
+      const m = launch(mw, P, 'aim120', t);
+      m.lost = true; m.pos = V.add(t.pos, [-60, offY, 0]); m.vel = [900, 0, 250];   // 유도 없이 옆에서 통과
+      for (let i = 0; i < 12 && m.alive; i++) { m.vel = [900, 0, 250]; t.pos = V.madd(t.pos, t.vel, dt); m.pos[1] = t.pos[1] + offY; stepMissile(mw, m, dt); }
+      return { hit: !m.alive, dmg: Object.values(t.subsys).reduce((s2, p) => s2 + ((p && p.dmg) || 0), 0) + (t.alive ? 0 : 1), zone: mw._hitZone };
+    };
+    const through = msl(0), above = msl(8);
+    if (!through.hit || !(through.dmg > 0)) errs.push('AAM through the airframe must hit: ' + JSON.stringify(through));
+    if (above.hit || above.dmg > 0) errs.push('AAM passing 8 m above must miss: ' + JSON.stringify(above));
+    if (through.zone) errs.push('_hitZone left set after stepMissile');
     return errs;
   })()`, ctx);
   for (const e of errs) fail('HITSHAPE', e);

@@ -1,7 +1,6 @@
 'use strict';
 // [sim/hit_shape.js] 항공기 형상 히트박스: 화면에 그리는 3D 메시를 그대로 판정에 쓴다.
-//  - 기총: 탄 궤적(상대운동 선분)이 메시에서 여유(pad) 안에 들면 명중, 처음 관통한 면이 손상 부위.
-//  - 공대공 미사일: 명중 판정은 기존 구(sim/aa_missiles.js)를 쓰고, 손상 부위만 이 메시로 고른다.
+//  - 기총 · 공대공 미사일: 궤적(상대운동 선분)이 메시에서 여유(pad) 안에 들면 명중, 처음 관통한 면이 손상 부위.
 //  - 보스 부위 · 지상 · 함선 · 메시가 없는 대상은 기존 구 판정(radius)을 그대로 쓴다.
 // 게임 설정값: pad 는 일반 1 m, 작은 기체(√(길이×폭) 11.5 m 이하)는 2 m 까지 선형 확대.
 const HIT_SHAPE = { pad: 1.0, padSmall: 2.0, sizeSmall: 11.5, sizeNormal: 13.5, bladeHitP: 0.08 };
@@ -247,13 +246,11 @@ function _relSegment(A, p0, vel, dt) {
   return [_toLocal(A, s0), _toLocal(A, V.madd(s0, V.sub(vel, av), dt))];
 }
 // 선분을 진행 방향으로 늘려 기체를 끝까지 훑는다
-function _extend(mesh, p0, p1, back) {
-  const dir = V.norm(V.sub(p1, p0));
-  const span = 2 * mesh.R + 8;
-  return [back ? V.madd(p0, dir, -span) : p0, V.madd(p1, dir, span)];
+function _extend(mesh, p0, p1) {
+  return [p0, V.madd(p1, V.norm(V.sub(p1, p0)), 2 * mesh.R + 8)];
 }
 
-// 기총 판정. null = 형상 대상 아님(구 판정), false = 빗나감, 객체 = 명중 부위
+// 기총 · 미사일 직격 판정. null = 형상 대상 아님(구 판정), false = 빗나감, 객체 = 명중 부위
 function hitShapeTest(A, p0, vel, dt, extraPad) {
   const mesh = hitMeshOf(A);
   if (!mesh) return null;
@@ -268,20 +265,14 @@ function hitShapeTest(A, p0, vel, dt, extraPad) {
   if (!touched) return false;
   if (scan.cross) return _hitZoneOf(mesh, scan.cross.pt, scan.cross.t.mat);
   // 여유 안으로 먼저 들어온 경우: 그대로 날아갔을 때 처음 관통할 면, 없으면 가장 가까운 면
-  const [e0, e1] = _extend(mesh, s0, s1, false);
+  const [e0, e1] = _extend(mesh, s0, s1);
   const hit = _hitScan(mesh, A.subsys, e0, e1, pad).cross || scan.near;
   return _hitZoneOf(mesh, hit.pt, hit.t.mat);
 }
 
-// 이미 명중한 탄두의 손상 부위(명중 여부는 호출부의 구 판정). 대상이 아니면 null
-function hitShapeZone(A, p0, vel, dt) {
-  const mesh = hitMeshOf(A);
-  if (!mesh) return null;
-  const [s0, s1] = _relSegment(A, p0, vel, dt);
-  const [e0, e1] = _extend(mesh, s0, s1, true);
-  const scan = _hitScan(mesh, A.subsys, e0, e1, mesh.R);
-  const hit = scan.cross || scan.near;
-  return hit ? _hitZoneOf(mesh, hit.pt, hit.t.mat) : null;
+// 착탄 부위의 월드 좌표(폭발 효과 위치)
+function hitZoneWorld(A, zone) {
+  return V.madd(V.madd(V.madd(A.pos, A.r || [1, 0, 0], zone.x), A.u || [0, 1, 0], zone.y), A.f || [0, 0, 1], zone.z);
 }
 
 // 손상 처리 쪽에서 한 번만 꺼내 쓴다

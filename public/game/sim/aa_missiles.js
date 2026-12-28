@@ -2213,8 +2213,10 @@ function stepMissile(W, m, dt) {
       if (W.fx && W.fx.length < 480) W.fx.push({ type: 'sigSnap', pos: m.pos.slice(), t: 0, dur: 0.5, r0: 4, r1: 40, col: [200, 150, 255] });
       return;
     }
-    if (sc.dist < R) {
-      m.alive = false; W.fx.push({ type: 'boom', pos: m.pos.slice(), t: 0 });
+    // 항공기는 탄두가 기체에 닿아야 명중(기총과 같은 형상 판정), 그 밖의 대상은 구 판정. HPM 은 위의 부착 규칙대로
+    const zone = (!w.hpmAttachR && typeof hitShapeTest === 'function' && sc.dist < 90) ? hitShapeTest(A, p0, m.vel, dt, 0) : null;
+    if (zone === null ? sc.dist < R : !!zone) {
+      m.alive = false; W.fx.push({ type: 'boom', pos: zone ? hitZoneWorld(A, zone) : m.pos.slice(), t: 0 });
       const isFriendlyHit = !!(m.owner && A.side === m.owner.side);
       const dmg = isFriendlyHit ? 75 : (m.owner.side === 0 ? missileHitDmgVsAir(m, A) : (A === W.carrier ? 240 : MISSILE_DMG_VS_PLAYER[0] + rnd() * (MISSILE_DMG_VS_PLAYER[1] - MISSILE_DMG_VS_PLAYER[0])));
       const hitSrc = (isFriendlyHit ? '[아군 오인 피격] ' : '') + wpnDisplayName(m.owner, m.type) + (w.seek === 'IR' ? ' (IR)' : w.seek === 'SARH' ? ' (SARH, 발사기 STT 유지)' : ' (ARH)');
@@ -2233,7 +2235,8 @@ function stepMissile(W, m, dt) {
         }
         return;
       }
-      W._hitZone = (w.seek !== 'IR' && typeof hitShapeZone === 'function') ? hitShapeZone(A, p0, m.vel, dt) : null;
+      // 적외선 유도탄은 고정익이면 기존 배기부 피해 규칙을 쓴다(헬기에는 그 규칙이 없어 닿은 부위를 쓴다)
+      W._hitZone = (w.seek !== 'IR' || (A.ac && A.ac.isHeli)) ? zone : null;
       if (m.owner.kind === 'wingman') wingHurt(W, A, dmg, hitSrc, m.owner, p0, m.vel);
       else {
         const pl = m.owner.kind === 'player';
