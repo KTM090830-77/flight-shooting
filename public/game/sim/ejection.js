@@ -16,7 +16,7 @@ const EJECT_SPEC = {
 };
 const RESCUE_SPEC = {
   helis: [
-    { key: 'uh60m', label: 'UH-60M 블랙 호크', desc: '민첩하다 · 조종에 바로 따라온다 · 작은 표적' },
+    { key: 'uh60m', label: 'UH-60M 블랙 호크', desc: '민첩하다 · 조종에 바로 따라온다' },
     { key: 'ch53k', label: 'CH-53K 킹 스탤리온', desc: '빠르다 · 3발 엔진 · 맷집이 좋다 · 조종 반응이 묵직하다' },
   ],
   kpMul: 0.7,
