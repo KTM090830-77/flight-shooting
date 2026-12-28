@@ -64,6 +64,10 @@ function extractInGame(acKeys) {
       irccm: w.irccm ? w.irccm.type : null, rearOnly: !!w.rearAspectOnly, chaffMul: w.chaffMul != null ? w.chaffMul : 1,
       r1: w.seek === 'IR' ? null : maxLaunchRange(k, 1000, null), r10: w.seek === 'IR' ? null : maxLaunchRange(k, 10000, null),
       irTail: w.seek === 'IR' ? irRange(shooterAt(0), tgt(1), k) : null, irHead: w.seek === 'IR' ? irRange(shooterAt(0), tgt(-1), k) : null,
+      lengthM: w.lengthM || 3, diaM: w.diaM || 0.18, turn: w.turn,
+      // 비행 중 시커가 따라가는 반각(짐벌, 없으면 시야), 발사 전 록온 반각(적외선)
+      seekDeg: w.gimbal || w.fov, lockDeg: w.seek !== 'IR' ? null : (w.cagedOnly ? IR_CONE_DEG : (w.hmdConeDeg || w.gimbal || 80)),
+      allow5: maxLaunchRange(k, 5000, null), loal: w.loalSeekerRange || null,
     };
   }
   // 위협
@@ -74,7 +78,7 @@ function extractInGame(acKeys) {
       code, name: e.name, model: e.model, hp: e.hp, gAi: e.g, genIdx: e.genIdx, bloc: e.bloc,
       ir: e.aim9 > 0 && e.irSlot ? { key: e.irSlot, n: e.aim9 } : null,
       bvr: e.aim120 > 0 ? { key: e.bvrSlot || 'aim120', n: e.aim120 } : null,
-      sarh: e.aim7 > 0 ? { key: 'aim7', n: e.aim7 } : null,
+      sarh: e.aim7 > 0 ? { key: (WPN[e.bvrSlot] && WPN[e.bvrSlot].seek === 'SARH') ? e.bvrSlot : 'aim7', n: e.aim7 } : null,
       radar: ac.noRadar ? null : { name: rp.radar, det: rp.detRangeM, lock: rp.lockRangeM, gen: rp.gen },
       rcs: getAircraftRcsM2(ac), role: (getAircraftRoleMeta(ac) || {}).roleName || '', maws: !!ac.maws,
     };
@@ -138,6 +142,132 @@ function sustainedTurn(acKeys) {
   }
   return out;
 }
+
+// VM 안에서 실행: 게임의 미사일 물리로 실제로 쏴서 최대 명중 거리와 최고 속도를 잰다.
+// 조건: 고도 5 km, 발사기 · 표적 280 m/s, 표적(F-16) 직선 비행, 방해 · 기만 없음.
+function measureMissiles(keys) {
+  const DT = 1 / 60, out = {};
+  const fly = (key, head, range) => {
+    const W = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true });
+    const P = W.player;
+    W.bombers = []; W.wingmen = []; W.ground = []; W.allies = []; W.missiles = []; W.decoys = [];
+    const T = mkAc('escort', [0, 5000, range], [0, 0, head ? -280 : 280], { side: 1, code: 'B', model: 'f16', radius: 6, hp: 1e9, hpMax: 1e9 });
+    T.f = [0, 0, head ? -1 : 1]; T.r = [head ? -1 : 1, 0, 0]; T.u = [0, 1, 0];
+    W.escorts = [T];
+    P.pos = [0, 5000, 0]; P.vel = [0, 0, 280]; P.f = [0, 0, 1]; P.r = [1, 0, 0]; P.u = [0, 1, 0];
+    const lock = () => { P.radar.mode = 'STT'; P.radar.tgt = T.id; P.radar.sttSet = [T.id]; P.radar.tracks[T.id] = { e: T, pos: T.pos.slice(), vel: T.vel.slice(), age: 0, tws: false }; };
+    initAirSubsystems(T);
+    lock();
+    const m = launch(W, P, key, T);
+    let top = 0;
+    const dmg = () => Object.values(T.subsys).reduce((s, p) => s + ((p && p.dmg) || 0), 0);
+    for (let i = 0; i < 60 * 200 && m.alive; i++) {
+      W.t += DT;
+      T.pos = V.madd(T.pos, T.vel, DT);
+      P.pos = V.madd(P.pos, P.vel, DT);
+      lock();
+      stepMissile(W, m, DT);
+      top = Math.max(top, V.len(m.vel));
+      if (dmg() > 0 || !T.alive) return { hit: true, top };
+      if (i > 300 && V.dist(m.pos, T.pos) > range + 20000) break;
+    }
+    return { hit: false, top };
+  };
+  for (const key of keys) {
+    const res = { top: 0 };
+    for (const head of [true, false]) {
+      // 짧은 거리부터 두 배씩 늘려 처음 빗나가는 거리를 찾고, 그 사이를 이분 탐색한다
+      let lo = 0, hi = 0;
+      for (let r = 900; r <= 260000; r *= 1.6) {
+        const s = fly(key, head, r);
+        res.top = Math.max(res.top, s.top);
+        if (s.hit) lo = r; else if (lo) { hi = r; break; }
+        else if (r > 12000) break;
+      }
+      for (let i = 0; i < 6 && hi; i++) {
+        const mid = (lo + hi) / 2, s = fly(key, head, mid);
+        res.top = Math.max(res.top, s.top);
+        if (s.hit) lo = mid; else hi = mid;
+      }
+      res[head ? 'front' : 'rear'] = lo;
+    }
+    res.mach = res.top / soundSpd(5000);
+    out[key] = res;
+  }
+  return out;
+}
+
+// ---- 미사일 카드 (BMS 위협 가이드식) ----
+function missileSvg(m) {
+  const W = 190, H = 132, cy = H / 2;
+  const len = Math.max(28, m.lengthM * 14), d = Math.max(4, m.diaM * 30);
+  const x0 = 6, nose = x0 + len;
+  const at = (deg, r) => [nose + r * Math.cos(deg * D), cy - r * Math.sin(deg * D)];
+  const D = Math.PI / 180;
+  const wedge = (half, r, style) => {
+    const [ax, ay] = at(half, r), [bx, by] = at(-half, r);
+    return `<path d="M${nose},${cy} L${ax.toFixed(1)},${ay.toFixed(1)} A${r},${r} 0 ${half > 90 ? 1 : 0} 1 ${bx.toFixed(1)},${by.toFixed(1)} Z" ${style}/>`;
+  };
+  const R = Math.min(58, W - nose - 34);
+  let svg = '';
+  if (m.lockDeg != null) svg += wedge(m.lockDeg, R, 'fill="none" stroke="#b7791f" stroke-width="1" stroke-dasharray="4 2"');
+  svg += wedge(m.seekDeg, R * 0.82, 'fill="#4a90d9" fill-opacity="0.28" stroke="#2b6cb0" stroke-width="0.8"');
+  // 미사일 측면: 동체 · 기수 · 중앙 날개 · 꼬리 날개
+  svg += `<g fill="#4b5668"><rect x="${x0}" y="${cy - d / 2}" width="${len - d * 1.6}" height="${d}"/>`
+    + `<path d="M${nose - d * 1.6},${cy - d / 2} Q${nose - d * 0.2},${cy - d / 2} ${nose},${cy} Q${nose - d * 0.2},${cy + d / 2} ${nose - d * 1.6},${cy + d / 2} Z"/>`
+    + `<path d="M${x0},${cy - d / 2} l0,${-d * 0.9} l${d * 0.8},0 l${d * 1.1},${d * 0.9} Z M${x0},${cy + d / 2} l0,${d * 0.9} l${d * 0.8},0 l${d * 1.1},${-d * 0.9} Z"/>`
+    + `<path d="M${x0 + len * 0.42},${cy - d / 2} l${d * 1.2},${-d * 0.7} l${d * 0.7},0 l${d * 0.3},${d * 0.7} Z M${x0 + len * 0.42},${cy + d / 2} l${d * 1.2},${d * 0.7} l${d * 0.7},0 l${d * 0.3},${-d * 0.7} Z"/></g>`;
+  svg += `<text x="${W - 3}" y="12" text-anchor="end" font-size="9" fill="#2b6cb0" font-family="Consolas,monospace">시커 ±${Math.round(m.seekDeg)}°</text>`;
+  if (m.lockDeg != null) svg += `<text x="${W - 3}" y="${H - 5}" text-anchor="end" font-size="9" fill="#b7791f" font-family="Consolas,monospace">발사 전 록온 ±${m.lockDeg < 10 ? m.lockDeg : Math.round(m.lockDeg)}°</text>`;
+  svg += `<text x="${x0}" y="${H - 5}" font-size="8.5" fill="#4a5568" font-family="Consolas,monospace">${m.lengthM.toFixed(2)} m</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
+}
+const SEEK_NAME = { IR: '적외선', SARH: '반능동 레이더', ARH: '능동 레이더' };
+function resist(m) {
+  if (m.seek === 'IR') return m.rearOnly || !m.irccm || m.irccm === 'NONE' ? '매우 큼' : { SUSPEND: '큼', GATEWIDTH: '보통', IIR: '작음' }[m.irccm];
+  return m.chaffMul >= 0.9 ? '큼' : m.chaffMul >= 0.5 ? '보통' : '작음';
+}
+function defence(m) {
+  if (m.seek === 'IR') {
+    if (m.rearOnly) return '후방에서만 록온한다. 뒤를 주지 않으면 된다.';
+    return { IIR: '플레어에 잘 속지 않는다. 애프터버너를 끄고 플레어를 뿌리며 급선회한다.', SUSPEND: '플레어를 만나면 잠시 추적을 멈춘다. 그사이에 시야를 벗어난다.', GATEWIDTH: '가까울수록 플레어를 잘 걸러낸다. 멀 때 뿌린다.' }[m.irccm] || '플레어를 뿌리며 급선회한다.';
+  }
+  if (m.seek === 'SARH') return '발사기의 록온이 끊기면 유도를 잃는다. 록온을 끊는 것이 최선이다.';
+  return `${m.pit ? km(m.pit) + '에서 시커가 켜진다. ' : ''}빔 기동과 채프를 유지한다.${m.chaffMul < 0.6 ? ' 채프에 잘 속지 않으므로 지형을 함께 쓴다.' : ''}`;
+}
+// 자기 무장을 쓰는 요령 (시리즈 교범용)
+function employment(m) {
+  if (m.seek === 'IR') {
+    if (m.rearOnly) return '표적의 후방에서 기수를 맞춰 록온한다. 발사할 때까지 기수를 표적에 둔다.';
+    return { IIR: '록온을 3초가량 유지한 뒤 쏘면 플레어에 거의 속지 않는다.', SUSPEND: '플레어를 만나면 잠시 추적을 멈춘다. 표적이 플레어를 뿌리기 어려운 근거리에서 쏜다.', GATEWIDTH: '표적에 가까워질수록 플레어를 걸러낸다. 먼 거리에서 쏘지 않는다.' }[m.irccm] || '플레어에 약하다. 표적의 후미에서 가까이 붙어 쏜다.';
+  }
+  if (m.seek === 'SARH') return '명중할 때까지 STT 록온을 유지한다.';
+  return `${m.pit ? km(m.pit) + '에서 스스로 탐색을 시작한다. ' : ''}그때까지 추적을 유지하고, 이후에는 이탈할 수 있다.`;
+}
+function missileCard(k, data, userList, own) {
+  const m = data.missiles[k], f = data.flight[k];
+  const cap = (r, lockR) => Math.min(r, m.seek === 'IR' ? Math.max(lockR, m.loal || 0) : m.allow5);
+  const front = cap(f.front, m.irHead), rear = cap(f.rear, m.irTail);
+  const scale = m.seek === 'IR' ? 20000 : 150000;
+  const bar = (v) => `<span class="rbar"><i style="width:${Math.min(100, v / scale * 100).toFixed(0)}%"></i></span>${v ? km(v) : '불가'}`;
+  const notes = [
+    `최대 ${m.gmax} G · 선회 ${m.turn}°/s · 추진 ${m.burn}초 · 비행 ${m.life}초 · ${num(m.lb)} lb`,
+    m.seek === 'IR' ? `시커 록온 거리 후미 ${km(m.irTail)} · 정면 ${m.irHead ? km(m.irHead) : '불가'}${m.loal ? ` · 록온 전 발사 ${km(m.loal)}` : ''}`
+      : `발사 허용 (고도 1 km / 10 km) ${km(m.r1)} / ${km(m.r10)}${m.seek === 'ARH' && m.pit ? ` · 능동 탐색 ${km(m.pit)}` : ''}`,
+  ];
+  return `<div class="mcard">
+  <div class="mc-art"><b>${m.name}</b>${missileSvg(m)}</div>
+  <table class="mc-spec"><tbody>
+    <tr><td>유도</td><td class="seek-${m.seek}">${SEEK_NAME[m.seek]}${m.rearOnly ? ' (후방 전용)' : ''}</td></tr>
+    <tr><td>정면 사거리</td><td>${bar(front)}</td></tr>
+    <tr><td>후방 사거리</td><td>${bar(rear)}</td></tr>
+    <tr><td>${m.seek === 'IR' ? '플레어' : '채프'} 영향</td><td>${resist(m)}</td></tr>
+    <tr><td>최고 속도</td><td>M ${f.mach.toFixed(1)}</td></tr>
+  </tbody></table>
+  <div class="mc-notes"><p><b>명칭</b> ${data.nato[k] || m.name}</p><p><b>운용</b> ${userList || '—'}</p><p>${notes.join('<br />')}</p><p>${own ? employment(m) : defence(m)}</p></div>
+</div>`;
+}
+const CARD_LEGEND = `<p>그림의 <b>파란 부채꼴</b>은 비행 중 시커가 표적을 따라갈 수 있는 각, <b>주황 점선</b>은 발사 전에 록온할 수 있는 각(기수 기준, 적외선 미사일)이다. 사거리는 고도 5 km에서 발사기와 직선 비행하는 표적이 모두 280 m/s일 때, 기만 없이 명중한 가장 먼 발사 거리다. 발사가 승인되는 거리와 시커 록온 거리를 넘지 않는다. 고도가 높으면 늘고 표적이 기동하면 준다.</p>`;
 
 function modelShapes(ctx, keys) {
   return JSON.parse(vm.runInContext(`JSON.stringify(Object.fromEntries(${JSON.stringify(keys)}.map((k) => {
@@ -204,6 +334,18 @@ const EXTRA_CSS = `
     .toc-list li { padding: 2.5px 0; }
     .toc-list li.toc-ch { margin-top: 4px; }
     table.compact td, table.compact th { padding: 2px 5px; }
+    .mcard { display: flex; gap: 8px; align-items: stretch; border-top: 2px solid var(--border-strong); padding: 5px 0 7px 0; page-break-inside: avoid; break-inside: avoid; }
+    .mcard .mc-art { width: 190px; flex: none; font-size: 10pt; }
+    .mcard .mc-art svg { display: block; }
+    .mcard .mc-spec { width: 190px; flex: none; margin: 0; font-size: 8.2pt; align-self: flex-start; }
+    .mcard .mc-spec td { padding: 2px 5px; white-space: nowrap; }
+    .mcard .mc-notes { flex: 1; font-size: 7.9pt; line-height: 1.45; }
+    .mcard .mc-notes p { margin: 0 0 3px 0; text-align: left; }
+    .rbar { display: inline-block; width: 46px; height: 6px; background: #dde3ec; margin-right: 4px; vertical-align: 1px; }
+    .rbar i { display: block; height: 6px; background: var(--accent); }
+    td.seek-IR { color: #a3308f; font-weight: 700; }
+    td.seek-ARH { color: #0b6b52; font-weight: 700; }
+    td.seek-SARH { color: #9a5b00; font-weight: 700; }
 `;
 function baseCss() {
   const html = fs.readFileSync(path.join(ROOT, 'docs', 'TUA-Technical-Manual.html'), 'utf8');
@@ -295,13 +437,7 @@ function seriesDoc(def, data, shapes, bench) {
   const aamKeys = [];
   for (const a of acs) for (const s of a.stations) for (const o of s.options) if (data.missiles[o.id] && !aamKeys.includes(o.id)) aamKeys.push(o.id);
   const users = (k) => acs.filter((a) => a.stations.some((s) => s.options.some((o) => o.id === k))).map((a) => a.label).join(', ');
-  const irccmText = { IIR: '영상 적외선', SUSPEND: '추적 일시 정지', GATEWIDTH: '시야 축소', NONE: '없음' };
-  const aamTable = table(['무장', '유도', '사거리 (1 km / 10 km 고도)', '능동 탐색', '최대 G', '대항책', '운용'], aamKeys.map((k) => {
-    const m = data.missiles[k];
-    return [m.name, { IR: '적외선', ARH: '능동 레이더', SARH: '반능동 레이더' }[m.seek],
-      m.seek === 'IR' ? `록온 후미 ${km(m.irTail)} · 정면 ${km(m.irHead)}` : `${km(m.r1)} / ${km(m.r10)}`,
-      m.seek === 'ARH' && m.pit ? km(m.pit) : '—', m.gmax, m.seek === 'IR' ? irccmText[m.irccm] || '없음' : '—', users(k)];
-  }), 'compact');
+  const aamCards = CARD_LEGEND + aamKeys.map((k) => missileCard(k, data, users(k), true)).join('');
   const gunTable = table(cols, [
     row('기총', (a) => a.gunName || 'M61A1 20mm'),
     row('장탄수', (a) => a.gun + '발'),
@@ -341,7 +477,7 @@ ${table(['번호', '위치', '탑재 선택'], a.stations.map((s, i) => [i + 1, 
   };
   const sh = shapes[acs[0].key];
   const blocks = {
-    specTable, radarTable, aamTable, gunTable, rwrTable, stations, loadouts, flare: acs[0].flare,
+    specTable, radarTable, aamCards, gunTable, rwrTable, stations, loadouts, flare: acs[0].flare,
     threeView: `<figure><div class="views">${projectSvg(sh, 'top', 150)}<div>${projectSvg(sh, 'side', 280)}<br />${projectSvg(sh, 'front', 210)}</div></div><figcaption>${acs[0].label} 평면 · 측면 · 정면</figcaption></figure>`,
   };
   const fill = (s) => s.replace(/\{shot:(\w+)\|([^}]*)\}/g, (_, k, c) => shot(k, c))
@@ -469,26 +605,12 @@ ${table(['기종', '연대', '속도', '내구', '방어 기총 사거리', '대
   const used = [];
   for (const t of threats) for (const s of [t.ir, t.bvr, t.sarh]) if (s && !used.includes(s.key)) used.push(s.key);
   used.sort((a, b) => ({ IR: 0, SARH: 1, ARH: 2 }[M[a].seek] - { IR: 0, SARH: 1, ARH: 2 }[M[b].seek]) || (M[a].r10 || M[a].irTail) - (M[b].r10 || M[b].irTail));
-  const defence = (m) => {
-    if (m.seek === 'IR') {
-      if (m.rearOnly) return '후방에서만 록온한다. 뒤를 주지 않으면 된다. 플레어에 매우 약하다.';
-      return { IIR: '플레어에 잘 속지 않는다. 애프터버너를 끄고 플레어를 뿌리며 급선회한다.', SUSPEND: '플레어를 만나면 잠시 추적을 멈춘다. 그사이에 시야를 벗어난다.', GATEWIDTH: '가까울수록 플레어를 잘 걸러낸다. 멀 때 뿌린다.' }[m.irccm] || '플레어에 약하다.';
-    }
-    if (m.seek === 'SARH') return '발사기의 록온이 끊기면 유도를 잃는다. 록온을 끊는 것이 최선이다.';
-    return `${m.pit ? km(m.pit) + '에서 시커가 켜진다. ' : ''}빔 기동과 채프를 유지한다.${m.chaffMul < 0.6 ? ' 채프에 잘 속지 않으므로 지형을 함께 쓴다.' : ''}`;
-  };
   const users = (k) => threats.filter((t) => [t.ir, t.bvr, t.sarh].some((s) => s && s.key === k)).map((t) => t.name).join(', ');
   const missiles = `
-<h2>7.1 제원</h2>
-${used.map((k) => {
-    const m = M[k];
-    return `<div class="card"><h3><span>${m.name}</span><span>${{ IR: '적외선', SARH: '반능동 레이더', ARH: '능동 레이더' }[m.seek]}</span></h3><div class="card-body"><div style="flex:1">${table(null, [
-      [m.seek === 'IR' ? '록온 거리' : '발사 거리 (1 km / 10 km)', m.seek === 'IR' ? `후미 ${km(m.irTail)} · 정면 ${m.irHead ? km(m.irHead) : '불가'}` : `${km(m.r1)} / ${km(m.r10)}`],
-      ['최대 G · 추진 · 비행', `${m.gmax} G · ${m.burn}초 · ${m.life}초`],
-      ['쓰는 기종', users(k)],
-    ])}<p>${defence(m)}</p></div></div></div>`;
-  }).join('')}
-<p>발사 거리는 정지 표적 기준의 허용 한계다. 정면에서 접근하면 늘고 뒤에서 쫓으면 크게 준다.</p>`;
+<h2>7.1 읽는 법</h2>
+${CARD_LEGEND}
+<h2>7.2 미사일 카드</h2>
+${used.map((k) => missileCard(k, data, users(k))).join('')}`;
 
   return page({
     to: def.to, title: def.title, subtitle: def.subtitle, english: def.english, docId: 'TUA-TG-001', art: projectSvg(shapes.su57, 'top', 170),
@@ -501,7 +623,7 @@ ${used.map((k) => {
 
 function main() {
   const only = process.argv[2];
-  const defs = fs.readdirSync(SRC_DIR).filter((f) => f.endsWith('.cjs')).map((f) => require(path.join(SRC_DIR, f)))
+  const defs = fs.readdirSync(SRC_DIR).filter((f) => f.endsWith('.cjs') && !f.startsWith('_')).map((f) => require(path.join(SRC_DIR, f)))
     .filter((d) => !only || d.id === only);
   if (!defs.length) throw new Error('대상 없음: ' + only);
   const seriesKeys = defs.flatMap((d) => d.aircraft || []);
@@ -517,6 +639,10 @@ function main() {
   const shapes = modelShapes(ctx, [...new Set([...seriesKeys, ...enemyKeys, 'su57'])]);
   const sust = JSON.parse(vm.runInContext(`JSON.stringify((${sustainedTurn})(${JSON.stringify(benchKeys)}))`, loadBench([]).createGameVm(null)));
   for (const k of benchKeys) bench[k].sust = sust[k];
+  const used = new Set(data.threats.flatMap((t) => [t.ir, t.bvr, t.sarh].filter(Boolean).map((s) => s.key)));
+  for (const a of Object.values(data.aircraft)) for (const s of a.stations) for (const o of s.options) if (data.missiles[o.id]) used.add(o.id);
+  data.flight = JSON.parse(vm.runInContext(`JSON.stringify((${measureMissiles})(${JSON.stringify([...used])}))`, loadBench([]).createGameVm(null)));
+  data.nato = require(path.join(SRC_DIR, '_missiles.cjs'));
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
   for (const def of defs) {

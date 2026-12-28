@@ -862,6 +862,9 @@ function aceDogfightBfm(W, e, P, rel, d) {
 }
 
 // 적 호위기/에이스 기종(동구권 vs 서방권)에 따라 1번 IR 미사일 슬롯 및 플랭커 전용 장거리 열추적 R-27ET 자동 매핑
+// 그 기체가 단 무장의 키. 슬롯이 비었거나 종류가 다르면 서방 기본값.
+function enemyIrKey(e) { return (e.slot1 && WPN[e.slot1] && WPN[e.slot1].seek === 'IR') ? e.slot1 : 'aim9'; }
+function enemyArhKey(e) { return (e.slot2 && WPN[e.slot2] && WPN[e.slot2].seek === 'ARH') ? e.slot2 : 'aim120'; }
 function ensureEnemyIrSlot(e) {
   if (!e) return;
   if (!e.st) e.st = { aim120: 2, aim7: 0, aim9: 4, gun: 400, cm: 20 };
@@ -1110,7 +1113,7 @@ function stepAceSignatureManeuver(W, e, P, rel, d, dt) {
         const angNow = V.angle(rel, e.f);
         if (!S.shotDone && d < 3200 && angNow < 36 * D2R && e.st.aim9 > 0 && irLockOK(e, P, null, 40)) {
           e.st.aim9--; e.msl9T = 4.5 * sd.cdMul; S.shotDone = true;
-          launch(W, e, 'aim9', P);
+          launch(W, e, enemyIrKey(e), P);
         }
         if (d < 1550 && angNow < 14 * D2R) {
           gunFire(W, e, dt, 0.013, 4, 85);
@@ -1178,7 +1181,7 @@ function stepAceSignatureManeuver(W, e, P, rel, d, dt) {
         const angNow = V.angle(rel, e.f);
         if (!S.shotDone && u > 0.25 && d < 3500 && angNow < 36 * D2R && e.st.aim9 > 0 && irLockOK(e, P, null, 40)) {
           e.st.aim9--; e.msl9T = 4.5 * sd.cdMul; S.shotDone = true;
-          launch(W, e, 'aim9', P);
+          launch(W, e, enemyIrKey(e), P);
         }
         if (u > 0.2 && d < 1650 && angNow < 14 * D2R) {
           gunFire(W, e, dt, 0.013, 4, 85);
@@ -1327,7 +1330,7 @@ function stepAceSignatureManeuver(W, e, P, rel, d, dt) {
         const angNow = V.angle(rel, e.f);
         if (!S.shotDone && u > 0.18 && d < 3600 && angNow < 38 * D2R && e.st.aim9 > 0 && irLockOK(e, P, null, 42)) {
           e.st.aim9--; e.msl9T = 4.5 * sd.cdMul; S.shotDone = true;
-          launch(W, e, 'aim9', P);
+          launch(W, e, enemyIrKey(e), P);
         }
         if (u > 0.15 && d < 1600 && angNow < 13 * D2R) {
           gunFire(W, e, dt, 0.013, 4, 85);
@@ -1394,7 +1397,7 @@ function stepAceSignatureManeuver(W, e, P, rel, d, dt) {
         const angNow = V.angle(rel, e.f);
         if (!S.shotDone && d < 3400 && angNow < 42 * D2R && e.st.aim9 > 0 && irLockOK(e, P, null, 45)) {
           e.st.aim9--; e.msl9T = 4.5 * sd.cdMul; S.shotDone = true;
-          launch(W, e, 'aim9', P);
+          launch(W, e, enemyIrKey(e), P);
         }
         if (d < 1600 && angNow < 15 * D2R) {
           gunFire(W, e, dt, 0.013, 4, 85);
@@ -2093,7 +2096,7 @@ function stepStandardSignatureManeuver(W, e, P, rel, d, dt) {
         const loftDir = V.norm([toH[0] * 0.88, 0.47, toH[2] * 0.88]);
         if (!S.shotDone && u > 0.58 && d > 5500 && e.st.aim120 > 0 && V.angle(rel, e.f) < 42 * D2R) {
           e.st.aim120--; e.mslT = 8.5; S.shotDone = true;
-          launch(W, e, 'aim120', P);
+          launch(W, e, enemyArhKey(e), P);
         }
         if (S.t >= S.dur1 || e.pos[1] > 10200) {
           S.phase = 'LOFT_CRANK';
@@ -4417,6 +4420,11 @@ function aiEscort(W, e, dt) {
           launch(W, e, fox3Key, P);
           markSquadMissileFired(W, e, P);
         }
+        if (e.rad.state === 'STT' && d < 28000 && d > 3800 && e.st.aim7 > 0 && e.mslT <= 0 && angMp < 42 * D2R && canSquadFireMissile(W, e, P, false)) {
+          e.st.aim7--; e.mslT = 13;
+          launch(W, e, (e.slot2 && WPN[e.slot2] && WPN[e.slot2].seek === 'SARH') ? e.slot2 : 'aim7', P);
+          markSquadMissileFired(W, e, P);
+        }
         if (d < 5400 && angMp < 32 * D2R && e.st.aim9 > 0 && e.msl9T <= 0 && irLockOK(e, P, null, AI_IR_CONE_DEG) && canSquadFireMissile(W, e, P, false)) {
           e.st.aim9--; e.msl9T = 7.5;
           const irKey = (e.slot1 && WPN[e.slot1] && WPN[e.slot1].seek === 'IR') ? e.slot1 : 'aim9';
@@ -4668,9 +4676,9 @@ function aiEscort(W, e, dt) {
         // 정면 교차 중 적극적인 정면 사격 (AIM-9X / AIM-120C / 30mm 기관포)
         if (d < 7500 && d > 650 && angToP < 25 * D2R) {
           if (e.st.aim9 > 0 && e.msl9T <= 0 && irLockOK(e, P, null, 28)) {
-            e.st.aim9--; e.msl9T = 4.2 * sdPixy.cdMul; launch(W, e, 'aim9', P);
+            e.st.aim9--; e.msl9T = 4.2 * sdPixy.cdMul; launch(W, e, enemyIrKey(e), P);
           } else if (e.st.aim120 > 0 && e.mslT <= 0 && d > 1400) {
-            e.st.aim120--; e.mslT = 5.5 * sdPixy.cdMul; launch(W, e, 'aim120', P);
+            e.st.aim120--; e.mslT = 5.5 * sdPixy.cdMul; launch(W, e, enemyArhKey(e), P);
           }
         }
         if (d < 1900 && angToP < 14 * D2R) {
@@ -4756,7 +4764,7 @@ function aiEscort(W, e, dt) {
     if (sigOut.allowWeapons) {
       const angSig = V.angle(rel, e.f);
       if (d < 6500 * rm && angSig < 35 * D2R && e.st.aim9 > 0 && e.msl9T <= 0 && irLockOK(e, tgt, null, AI_IR_CONE_DEG)) {
-        e.st.aim9--; e.msl9T = e.ace ? 4.5 : 7.5; launch(W, e, 'aim9', tgt);
+        e.st.aim9--; e.msl9T = e.ace ? 4.5 : 7.5; launch(W, e, enemyIrKey(e), tgt);
       }
       if ((!e.isX40 || e.gLimit <= MISSION55.gunEnableG) && d < (e.ace ? 1450 : 1150) * rm && angSig < (e.ace ? 9 : 7) * D2R) {
         gunFire(W, e, dt, e.ace ? 0.014 : 0.008, e.isX40 ? 6 : 4, e.isX40 ? 100 : (e.ace ? 85 : 65));

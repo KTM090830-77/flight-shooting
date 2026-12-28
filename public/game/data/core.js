@@ -538,15 +538,16 @@ const AIRCRAFT = {
   },
   f15: {
     key: 'f15', name: 'F-15C Eagle', desc: '대형 고속 제공 / 에너지·내구 강자',
-    emptyLb: 31700, fuelLb: 13455,
-    wetN: 58400 * LBF, dryN: 35600 * LBF,
-    burnDry: (0.76 * 35600 / 3600) * 0.8, abMul: 3,
+    emptyLb: 29000, fuelLb: 13455,
+    wetN: 47540 * LBF, dryN: 29180 * LBF,   // F100-PW-220 2기 (기당 23,770 / 14,590 lbf)
+    burnDry: (0.76 * 29180 / 3600) * 0.8, abMul: 3,
     S: 56.5, cd0: 0.015, k: 0.10,
     clA: 0.085 * R2D, aStall: 17 * D2R, clMax: 1.5, maxAoA: 22 * D2R, fcsAoA: 21 * D2R,
     pr: 45 * D2R, rr: 130 * D2R, yr: 24 * D2R,
     fcsG: 9, structG: 12, hp: 170, gearH: 1.9,
-    gun: 512, rwrDeg: 1.0,
-    loadouts: [{ aim120: 8, aim7: 0, aim9: 4 }, { aim120: 4, aim7: 4, aim9: 4 }],
+    gun: 940, rwrDeg: 1.0,
+    // 공대공 최대 8발: 주익 레일 4 + 동체 반매립 4
+    loadouts: [{ aim120: 6, aim7: 0, aim9: 2 }, { aim120: 4, aim7: 0, aim9: 4 }, { aim120: 2, aim7: 4, aim9: 2 }],
   },
   // F-15EX (기체 마스터리, AC_MASTERY.f15): F-15E로 25킬 달성 시 다음 출격부터 F-15E 카드가 완전히 바뀐다(F-16V와 같은 swap형, 되돌릴 수 없음).
   // 비행 특성은 F-15E와 동일하지만 AIM-120을 22발까지 싣는다(aim120Penalty) - 다 실어도 롤/피치/요 50%까지만 깎이고(storesAgility, 생각보다 덜 둔해지도록 완화),
@@ -682,7 +683,7 @@ AIRCRAFT.f16v.loadouts4 = [
   { sdb: 8, agm: 2, aim120: 4, aim7: 0, aim9: 4 },
 ];
 
-AIRCRAFT.f15.loadouts2 = [{ bomb: 'mk84', bombs: 4, bombArms: [0.6, 0.6, 0.2, 0.2], aim120: 2, aim7: 0, aim9: 2, agm: 2 }];
+AIRCRAFT.f15.loadouts2 = [{ bomb: 'mk84', bombs: 3, bombArms: [0.56, 0.56, 0.0], aim120: 4, aim7: 0, aim9: 2 }];   // 스테이션 2 · 5 · 8 의 범용 폭탄만
 
 AIRCRAFT.f15ex.loadouts2 = [{ bomb: 'mk84', bombs: 6, bombArms: [0.6, 0.6, 0.6, 0.2, 0.2, 0.2], aim120: 2, aim7: 0, aim9: 2, agm: 4 }];
 
@@ -2210,17 +2211,17 @@ const ENEMY_TYPES = {
   // 3세대 (genIdx: 0) — Fox-3 없음, Fox-1 또는 단거리 IR/기총 중심
   'f4':   { name: 'F-4E',       hp: 125, g: 6.6, evade: 0.08, model: 'f4e',     irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 2, aim9: 4, radarMul: 0.68, cmMul: 0.45, genIdx: 0, bloc: 'west' },
   'f5':   { name: 'F-5E',       hp: 88,  g: 7.2, evade: 0.14, model: 'kf5e',    irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.55, cmMul: 0.40, genIdx: 0, bloc: 'west' },
-  '21':   { name: 'MiG-21bis',  hp: 92,  g: 7.0, evade: 0.13, model: 'mig21',   irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.58, cmMul: 0.40, genIdx: 0, bloc: 'east' },
-  'j7':   { name: 'J-7E',       hp: 90,  g: 7.3, evade: 0.14, model: 'j7e',     irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.58, cmMul: 0.40, genIdx: 0, bloc: 'east' },
-  'm3':   { name: 'Mirage III', hp: 100, g: 6.8, evade: 0.11, model: 'mirage3', irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 2, aim9: 2, radarMul: 0.64, cmMul: 0.45, genIdx: 0, bloc: 'west' },
+  '21':   { name: 'MiG-21bis',  hp: 92,  g: 7.0, evade: 0.13, model: 'mig21',   irSlot: 'r60m',    bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.58, cmMul: 0.40, genIdx: 0, bloc: 'east' },
+  'j7':   { name: 'J-7E',       hp: 90,  g: 7.3, evade: 0.14, model: 'j7e',     irSlot: 'pl5e',    bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.58, cmMul: 0.40, genIdx: 0, bloc: 'east' },
+  'm3':   { name: 'Mirage III', hp: 100, g: 6.8, evade: 0.11, model: 'mirage3', irSlot: 'magic2',  bvrSlot: 'r530',    aim120: 0, aim7: 2, aim9: 2, radarMul: 0.64, cmMul: 0.45, genIdx: 0, bloc: 'west' },
   // 4세대 (genIdx: 1) — 초기/중기 4세대 전투기
   '16':   { name: 'F-16',       hp: 100, g: 8.0, evade: 0.18, model: 'f16',     irSlot: 'aim9',    bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.92, cmMul: 0.85, genIdx: 1, bloc: 'west' },
   '15':   { name: 'F-15',       hp: 170, g: 8.0, evade: 0.10, model: 'f15',     irSlot: 'aim9',    bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 1.00, cmMul: 0.90, genIdx: 1, bloc: 'west' },
   '18':   { name: 'F/A-18',     hp: 150, g: 6.5, evade: 0.14, model: 'f18',     irSlot: 'aim9',    bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.95, cmMul: 0.90, genIdx: 1, bloc: 'west' },
-  '27':   { name: 'Su-27',      hp: 165, g: 8.5, evade: 0.16, model: 'su27',    irSlot: 'r73',     bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.95, cmMul: 0.90, genIdx: 1, bloc: 'east' },
+  '27':   { name: 'Su-27',      hp: 165, g: 8.5, evade: 0.16, model: 'su27',    irSlot: 'r73',     bvrSlot: 'r27er',   aim120: 0, aim7: 2, aim9: 4, radarMul: 0.95, cmMul: 0.90, genIdx: 1, bloc: 'east' },
   '29':   { name: 'MiG-29SMT',  hp: 125, g: 8.3, evade: 0.17, model: 'mig29smt',irSlot: 'r73',     bvrSlot: 'r77_1',   aim120: 2, aim7: 0, aim9: 4, radarMul: 0.88, cmMul: 0.80, genIdx: 1, bloc: 'east' },
-  '33':   { name: 'Su-33',      hp: 175, g: 8.0, evade: 0.15, model: 'su33',    irSlot: 'r73',     bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.95, cmMul: 0.90, genIdx: 1, bloc: 'east' },
-  '31':   { name: 'MiG-31',     hp: 200, g: 5.5, evade: 0.08, model: 'mig31',   irSlot: 'r73',     bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 1.15, cmMul: 0.90, genIdx: 1, bloc: 'east' },
+  '33':   { name: 'Su-33',      hp: 175, g: 8.0, evade: 0.15, model: 'su33',    irSlot: 'r73',     bvrSlot: 'r27er',   aim120: 0, aim7: 2, aim9: 4, radarMul: 0.95, cmMul: 0.90, genIdx: 1, bloc: 'east' },
+  '31':   { name: 'MiG-31',     hp: 200, g: 5.5, evade: 0.08, model: 'mig31',   irSlot: 'r73',     bvrSlot: 'r77_1',   aim120: 2, aim7: 0, aim9: 4, radarMul: 1.15, cmMul: 0.90, genIdx: 1, bloc: 'east' },
   'm2':   { name: 'Mirage 2000',hp: 120, g: 8.2, evade: 0.17, model: 'm2000',   irSlot: 'mica_ir', bvrSlot: 'mica_em', aim120: 2, aim7: 0, aim9: 4, radarMul: 0.92, cmMul: 0.85, genIdx: 1, bloc: 'west' },
   'j10':  { name: 'J-10C',      hp: 130, g: 8.4, evade: 0.18, model: 'j10c',    irSlot: 'pl10',    bvrSlot: 'pl12',    aim120: 2, aim7: 0, aim9: 4, radarMul: 0.98, cmMul: 0.90, genIdx: 2, bloc: 'east' },
   'j10a': { name: 'J-10A',      hp: 125, g: 8.3, evade: 0.15, model: 'j10a',    irSlot: 'pl5e',    bvrSlot: 'pl12',    aim120: 2, aim7: 0, aim9: 4, radarMul: 0.85, cmMul: 0.85, genIdx: 1, bloc: 'east' },
@@ -2877,7 +2878,6 @@ AIRCRAFT.f16v.loadouts3  = [
   { aim120: 2, aim7: 0, aim9: 2, ashm: 2, aargm: 2 },
 ];
 
-AIRCRAFT.f15.loadouts3   = [{ aim120: 4, aim7: 0, aim9: 2, ashm: 4 }];
 
 AIRCRAFT.f15ex.loadouts3 = [{ aim120: 4, aim7: 0, aim9: 2, ashm: 4 }];
 

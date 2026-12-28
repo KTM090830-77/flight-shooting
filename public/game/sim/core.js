@@ -4639,7 +4639,9 @@ function endCutscene(W) {
   const e = mkEscort('16', pos, 0, fwd);
   e.ace = key; e.code = A.code; e.callsign = A.callsign; e.hfwd = fwd; e.hside = [-fwd[2], 0, fwd[0]]; e.hunt = true;
   e.hp = e.hpMax = A.hp; e.gLimit = A.gLimit; e.gMax = Math.min(A.aiG, A.gLimit); e.radarImmune = !!A.radarImmune; e.stealthLock = A.stealthLock || 0; e.dircm = (key === 'su57');
-  Object.assign(e.st, ACE_STORES);   // 공통 무장 (AIM-120 x4, AIM-9X x2)
+  Object.assign(e.st, ACE_STORES);   // 공통 무장 (중거리 x4, 단거리 x2)
+  const am = { su57: ['r74', 'r77m'], su35: ['r73', 'r77m'], f22: ['aim9', 'aim120d'], f35c: ['aim9', 'aim120d'] }[key];
+  if (am) { e.slot1 = am[0]; e.slot2 = am[1]; }
   W.escorts.push(e);
 
   // F-22A는 컷신에서 후미(6시)에서 발사한 미사일이 실제로 플레이어 후방에서 날아오도록 연동 ("스트레이, 조심해! 미사일이다!")

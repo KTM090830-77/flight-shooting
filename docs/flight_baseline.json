@@ -60,52 +60,52 @@
     },
     "f15": {
       "300": {
-        "maxSpdMs": 397.038,
-        "maxMach": 1.1719,
-        "peakG": 8.9849,
-        "peakRateDegS": 23.1947,
+        "maxSpdMs": 349.9581,
+        "maxMach": 1.0329,
+        "peakG": 9.0243,
+        "peakRateDegS": 23.3365,
         "fcsGExceeded": false,
-        "sustG": 8.4035,
-        "sustRateDegS": 15.304,
+        "sustG": 8.4398,
+        "sustRateDegS": 15.8458,
         "roll360Sec": 2.5833,
         "rise50Sec": 0.0833,
-        "initialW1": 0.0448,
+        "initialW1": 0.0449,
         "steadyW": 0.5491,
-        "stallAoaDeg": 17.012,
-        "envNInst": 22.0281,
-        "envNSust": 13.8714
+        "stallAoaDeg": 17.2054,
+        "envNInst": 24.3339,
+        "envNSust": 13.6098
       },
       "3000": {
-        "maxSpdMs": 486.0646,
-        "maxMach": 1.4819,
-        "peakG": 8.8241,
-        "peakRateDegS": 23.5988,
+        "maxSpdMs": 459.636,
+        "maxMach": 1.4013,
+        "peakG": 8.8692,
+        "peakRateDegS": 23.7714,
         "fcsGExceeded": false,
-        "sustG": 8.477,
-        "sustRateDegS": 18.7336,
+        "sustG": 4.8412,
+        "sustRateDegS": 10.3442,
         "roll360Sec": 2.5833,
         "rise50Sec": 0.0833,
-        "initialW1": 0.0424,
-        "steadyW": 0.5197,
-        "stallAoaDeg": 17.2623,
-        "envNInst": 15.8309,
-        "envNSust": 10.7997
+        "initialW1": 0.0425,
+        "steadyW": 0.5201,
+        "stallAoaDeg": 17.0127,
+        "envNInst": 17.488,
+        "envNSust": 10.621
       },
       "10000": {
-        "maxSpdMs": 502.2106,
-        "maxMach": 1.674,
-        "peakG": 5.8058,
-        "peakRateDegS": 18.6131,
+        "maxSpdMs": 453.8196,
+        "maxMach": 1.5127,
+        "peakG": 6.3913,
+        "peakRateDegS": 20.6019,
         "fcsGExceeded": false,
-        "sustG": 4.2152,
-        "sustRateDegS": 13.065,
+        "sustG": 2.2591,
+        "sustRateDegS": 9.6347,
         "roll360Sec": 3.3,
         "rise50Sec": 0.1,
-        "initialW1": 0.0209,
-        "steadyW": 0.258,
-        "stallAoaDeg": 17.1081,
-        "envNInst": 5.9718,
-        "envNSust": 5.0234
+        "initialW1": 0.0232,
+        "steadyW": 0.2863,
+        "stallAoaDeg": 17.016,
+        "envNInst": 6.597,
+        "envNSust": 5.0575
       }
     },
     "su27": {
@@ -371,7 +371,7 @@
         "rise50Sec": 0.0167,
         "initialW1": 1.3977,
         "steadyW": 1.3977,
-        "stallAoaDeg": 33.0609,
+        "stallAoaDeg": 33.072,
         "envNInst": 45.7247,
         "envNSust": 18.1591
       },
@@ -379,7 +379,7 @@
         "maxSpdMs": 550.9339,
         "maxMach": 1.6797,
         "peakG": 13.6522,
-        "peakRateDegS": 59.216,
+        "peakRateDegS": 55.5305,
         "fcsGExceeded": false,
         "sustG": 7.9592,
         "sustRateDegS": 23.2605,
@@ -387,7 +387,7 @@
         "rise50Sec": 0.0167,
         "initialW1": 1.3233,
         "steadyW": 1.3248,
-        "stallAoaDeg": 33.0218,
+        "stallAoaDeg": 33.081,
         "envNInst": 34.6281,
         "envNSust": 14.0695
       },
@@ -403,7 +403,7 @@
         "rise50Sec": 0.0167,
         "initialW1": 0.9171,
         "steadyW": 0.9213,
-        "stallAoaDeg": 32.3525,
+        "stallAoaDeg": 32.4736,
         "envNInst": 13.0627,
         "envNSust": 6.6104
       }
@@ -428,9 +428,9 @@
     "spdPeak": 301.336
   },
   "perf": {
-    "stepPlayerAvgMs": 0.03214,
-    "ai26TickMs": 0.2529,
-    "ai50TickMs": 0.4323,
-    "envBuildAvgMsPerAc": 0.3803
+    "stepPlayerAvgMs": 0.04338,
+    "ai26TickMs": 0.2632,
+    "ai50TickMs": 0.4809,
+    "envBuildAvgMsPerAc": 0.4089
   }
 }

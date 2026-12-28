@@ -544,18 +544,21 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'f15': {
-      // 실기 F-15C Eagle 고증: 주익 LAU-128 레일 4곳(AIM-9/AIM-120 각 1발) + 동체 반매립 4곳(좌2+우2) = AAM 최대 8발 (주익 하부는 연료탱크·단발 폭장)
+      // 실기 F-15C Eagle 고증: 주익 LAU-128 레일 4곳(AIM-9/AIM-120 각 1발) + 동체 반매립 4곳(좌2+우2) = AAM 최대 8발
+      // 범용 폭탄은 스테이션 2 · 5 · 8 만. 공대지 · 대함 미사일과 CFT 폭장 랙은 F-15E 의 것이라 두지 않는다.
       const railOpts = [_mkOpt('aim9', 1), _mkOpt('aim120', 1), _mkOpt('aim7', 1)];
-      const wingWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('agm', 1), _mkOpt('ashm', 1)];
-      const cftOpts = [_mkOpt('aim120', 2), _mkOpt('aim7', 2), _mkOpt('mk84', 2), _mkOpt('agm', 1), _mkOpt('ashm', 1)];
+      const wingWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
+      const fusOpts = [_mkOpt('aim120', 1), _mkOpt('aim7', 1)];
       const clOpts = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
       S.push(
         _mkStation('S2A', '좌 외측 레일', 'external', -0.76, -0.82, 0.06, railOpts),
         _mkStation('S2', '좌 주익 습식', 'external', -0.56, -0.58, 0.02, wingWet, { wet: true }),
         _mkStation('S2B', '좌 내측 레일', 'external', -0.44, -0.44, -0.10, railOpts),
-        _mkStation('LCFT', '좌 CFT 랙', 'external', -0.22, -0.22, 0.02, cftOpts),
+        _mkStation('F-LF', '동체 좌전방 반매립', 'external', -0.22, -0.22, -0.08, fusOpts),
+        _mkStation('F-LA', '동체 좌후방 반매립', 'external', -0.22, -0.22, 0.22, fusOpts),
         _mkStation('CL', '동체 중앙 습식', 'external', 0.0, 0.0, 0.14, clOpts, { wet: true }),
-        _mkStation('RCFT', '우 CFT 랙', 'external', 0.22, 0.22, 0.02, cftOpts),
+        _mkStation('F-RF', '동체 우전방 반매립', 'external', 0.22, 0.22, -0.08, fusOpts),
+        _mkStation('F-RA', '동체 우후방 반매립', 'external', 0.22, 0.22, 0.22, fusOpts),
         _mkStation('S8B', '우 내측 레일', 'external', 0.44, 0.44, -0.10, railOpts),
         _mkStation('S8', '우 주익 습식', 'external', 0.56, 0.58, 0.02, wingWet, { wet: true }),
         _mkStation('S8A', '우 외측 레일', 'external', 0.76, 0.82, 0.06, railOpts),
@@ -3432,7 +3435,7 @@ const PYLON_AIRFRAME_CAP_OVERRIDES = {
   x40:      { maxPayloadLb: 15500, maxArh: 10, maxIr: 4, maxAamTotal: 12, maxCruise: 2, maxAshm: 4 },
   x02s:     { maxPayloadLb: 14500, maxArh: 10, maxIr: 4, maxAamTotal: 12, maxCruise: 2, maxAshm: 4 },
   adf11f:   { maxPayloadLb: 16000, maxArh: 10, maxIr: 6, maxAamTotal: 14, maxCruise: 2, maxAshm: 4 },
-  f15:      { maxPayloadLb: 16500, maxArh: 8,  maxIr: 4, maxAamTotal: 8,  maxCruise: 0, maxAshm: 2 },
+  f15:      { maxPayloadLb: 16500, maxArh: 8,  maxIr: 4, maxAamTotal: 8,  maxCruise: 0, maxAshm: 0 },
   f15e:     { maxPayloadLb: 23500, maxArh: 8,  maxIr: 4, maxAamTotal: 8,  maxCruise: 4, maxAshm: 2 },
   f15k:     { maxPayloadLb: 23500, maxArh: 8,  maxIr: 4, maxAamTotal: 8,  maxCruise: 4, maxAshm: 4 },
   f15k_upg: { maxPayloadLb: 25500, maxArh: 12, maxIr: 4, maxAamTotal: 12, maxCruise: 4, maxAshm: 4 },

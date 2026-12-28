@@ -42,7 +42,7 @@ const PAGE_SETUP = `(acKey, shot) => {
   else if (shot === 'gun') { P.wsel = 4; hold = () => { place(550, [35, 18], 225); lock(); }; }
   else if (shot === 'rws') { P.wsel = 2; hold = () => { place(42000, [-6000, 900], -240); }; }
   else if (shot === 'ccip') {
-    W = newWorld({ difficulty: 'normal', loadout: 1, aircraft: acKey, mission: 2, air: true, god: true });
+    W = newWorld({ difficulty: 'normal', loadout: 0, aircraft: acKey, mission: 2, air: true, god: true });
     window.W = W; W.god = true; W.testNoEnemyFire = true; W.tutorial = null;
     const Q = W.player, g = W.ground.find((x) => x.alive && !x.friendly);
     Q.wsel = 5;
