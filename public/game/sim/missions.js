@@ -6000,7 +6000,8 @@ function getGlocProfile(ac, aoaLimOn, p) {
   if (k === 'adf11f') {
     return { tier: 'GEN7_RAVEN', immune: false, posOnset: 28.0, negOnset: -12.0, posDiv: 11.0, negDiv: 5.5, strainMul: 0.12, recMul: 2.8 };
   }
-  if (k === 'x40' || k === 'cfa44' || k === 'pwmk1' || k === 'adfx02' || k === 'x02s') {
+  if (k === 'x40' || k === 'cfa44' || k === 'pwmk1' || k === 'adfx02' || k === 'x02s'
+    || k === 'xfa27' || k === 'xfa27rail' || k === 'adf01' || k === 'adf01helios' || k === 'fa36' || k === 'ea36') {
     return { tier: 'FICTIONAL_6G', immune: false, posOnset: 24.0, negOnset: -10.0, posDiv: 10.0, negDiv: 5.0, strainMul: 0.18, recMul: 2.4 };
   }
   if (k === 'f47' || k === 'faxx' || k === 'j50' || k === 'j36' || k === 'pakdp' || k === 'pakda' || k === 'gcap' || k === 'fcas' || k === 'kfxx' || k === 'f3_jp') {

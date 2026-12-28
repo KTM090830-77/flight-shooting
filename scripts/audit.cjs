@@ -3331,6 +3331,9 @@ try {
         for (const k of Object.keys(roles).filter((x) => x !== 'xfa33b').concat(['f18c', 'rafale_m', 'f35a', 'f35a_rok', 'f35b_eur', 'f15e', 'su34', 'su30sm2', 'j15', 'j35', 'mig29kr', 'f14d'])) ok(AIRCRAFT[k] && hasAutoFlaps(k), k + ' must have auto combat flaps');
         for (const k of ['xfa27', 'xfa27rail', 'adf01', 'adf01helios']) ok(ENERGY_FIGHT_PROFILE[k] && THROTTLE_AIRBRAKE_PROFILE[k], k + ' flight profiles');
         ok(isCarrierCapableAc('xfa27') && isCarrierCapableAc('xfa27rail'), 'XFA-27 carrier capable');
+        // 6세대 이상 기체를 추가하고 G-LOC 등급을 빠뜨리면 일반 기체(5.5G)로 떨어진다
+        for (const k of Object.keys(AIRCRAFT)) if (getAircraftGenNum(k) >= 6) ok(getGlocProfile(AIRCRAFT[k], false, {}).posOnset >= 14, k + ' needs a 6th-gen G-LOC tier');
+        for (const k of ['xfa27', 'xfa27rail', 'adf01', 'adf01helios', 'fa36', 'ea36']) ok(getGlocProfile(AIRCRAFT[k], false, {}).tier === 'FICTIONAL_6G', k + ' G-LOC tier');
         const mk = () => { const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true, god: true }); w.escorts.length = 0; w.player.pos = [40000, 6000, -40000]; return w; };
         const bomber = (w, tier) => { w.bomberTier = tier; const b = mkBomber([0, 6000, 40000], [0, 0, -1], null, w); w.bombers = [b]; initAirSubsystems(b); return b; };
         const fly = (w, b, sec) => { for (let i = 0; i < sec * 30 && b.alive; i++) aiBomber(w, b, 1 / 30); };
