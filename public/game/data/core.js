@@ -2836,6 +2836,9 @@ const SHIP_ESSM = {
   lockTime: 1.0, reload: 5.0, salvo: 2, burstGap: 0.18, minAGL: 10, antennaH: 20
 };
 
+// 적 CIWS의 활공폭탄 요격: 포탑마다 폭탄 1발당 한 번 판정하고, 성공한 포탑은 killHits발을 맞히면 격추한다.
+// 판정 확률 = pkBase + pkPerMul × ciwsInterceptMul (SDB 0.5 → 0.29, KGGB 0.78 → 0.38, UMPK 1.0 → 0.45)
+const CIWS_GLIDE = { pkBase: 0.13, pkPerMul: 0.32, killHits: 3 };
 const CIWS = { range: 3500, minRange: 50, rate: 65, burstOn: 2.2, burstOff: 0.15, muzzle: 1250, dmg: 5, sigma: 0.012, sigmaMsl: 0.022, life: 3.5 };
 
 WPN.shipSam = {

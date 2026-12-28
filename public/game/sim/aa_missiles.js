@@ -2335,6 +2335,12 @@ function chaffSeduce(W, m, dir, doTick, fov) {
 }
 
 
+// 포탑별 활공폭탄 격추 판정 (폭탄마다 한 번 정해지고 유지된다)
+function ciwsCanKillGlide(m, key, ciwsMul) {
+  const rolls = m._ciwsRolls || (m._ciwsRolls = {});
+  if (rolls[key] === undefined) rolls[key] = rnd() < CIWS_GLIDE.pkBase + CIWS_GLIDE.pkPerMul * ciwsMul;
+  return rolls[key];
+}
 function stepBullet(W, b, dt) {
   b.t += dt; const p0 = b.pos.slice();
   const mpSurfT = (b.side === 0 && typeof getMpEnemySurfaceTargets === 'function') ? getMpEnemySurfaceTargets(W) : [];
@@ -2360,15 +2366,18 @@ function stepBullet(W, b, dt) {
       if (!m.alive) continue;
       const d0 = V.sub(V.madd(m.pos, m.vel, -dt), p0), sc = segClosest(d0, V.sub(m.vel, b.vel), dt);
       const ciwsMul = (m.spec && m.spec.ciwsInterceptMul != null) ? m.spec.ciwsInterceptMul : 1.0;
-      // 스텔스 활공폭탄은 명중 확률 보정만 적용한다 (반경까지 줄이면 소형 SDB는 사실상 요격되지 않음)
-      const radMul = (W.sdbs && W.sdbs.includes(m)) ? 1.0 : ciwsMul;
-      if (sc.dist < ((m.hitRadius || 2.5) + 2.0) * radMul) {
-        if (ciwsMul < 1.0 && rnd() > ciwsMul) continue;
+      const isGlide = !!(W.sdbs && W.sdbs.includes(m));
+      if (sc.dist < ((m.hitRadius || 2.5) + 2.0) * (isGlide ? 1.0 : ciwsMul)) {
+        let dmg = b.dmg;
+        if (isGlide) {
+          if (!ciwsCanKillGlide(m, b.ciwsKey || b.src, ciwsMul)) continue;
+          if (m.hpMax == null) m.hpMax = m.hp == null ? 105 : m.hp;
+          dmg = m.hpMax / CIWS_GLIDE.killHits + 0.01;
+        } else if (ciwsMul < 1.0 && rnd() > ciwsMul) continue;
         b.alive = false;
-        m.hp = (m.hp == null ? 105 : m.hp) - b.dmg;
+        m.hp = (m.hp == null ? 105 : m.hp) - dmg;
         if (m.hp <= 0) {
           m.alive = false;
-          const isGlide = !!(W.sdbs && W.sdbs.includes(m));
           if (W.stats && W.stats.interceptedByEnemy) {
             if (isGlide || m.type === 'kh31p' || m.type === 'kh69' || m.type === 'jassm' || m.type === 'cheonryong' || m.type === 'taurus' || m.type === 'slamer' || m.type === 'sdb') W.stats.interceptedByEnemy.agm++;
             else W.stats.interceptedByEnemy.ashm++;

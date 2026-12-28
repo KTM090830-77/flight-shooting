@@ -1795,7 +1795,7 @@ function stepShipDefense(W, s, dt) {
           W.bullets.push({
             pos: gunPos,
             vel: V.mul(fireDir, sCiws.muzzle),
-            t: 0, life: sCiws.life, side: 1, dmg: sCiws.dmg, isCiws: true, alive: true, src: `${s.name} CIWS #${mIdx + 1}`
+            t: 0, life: sCiws.life, side: 1, dmg: sCiws.dmg, isCiws: true, alive: true, src: `${s.name} CIWS #${mIdx + 1}`, ciwsKey: `${s.id}:${mIdx}`
           });
         }
       }

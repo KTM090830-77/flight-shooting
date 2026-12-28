@@ -3309,9 +3309,10 @@ try {
           togglePlayerEngineFuelCut(w, P, 1); ok(/ENG L CUT/.test(getSubsysStatusSummary(P).text || ''), 'twin HUD tag'); }
         { const w = mk('f16'), bomb = { id: 990700, type: 'sdb', name: 'SDB', spec: SDB, owner: w.player, hp: SDB.hp, hitRadius: SDB.hitRadius, pos: [0, 2000, 500], vel: [0, 0, 0], alive: true };
           w.sdbs = [bomb];
-          const shoot = (isCiws) => { for (let i = 0; i < 400 && bomb.alive; i++) stepBullet(w, { pos: [0, 2000, 480], vel: [0, 0, 1200], t: 0, life: 1, side: 1, dmg: CIWS.dmg, isCiws, alive: true, noGravity: true }, 1 / 60); };
-          shoot(false); ok(bomb.alive && bomb.hp === SDB.hp, 'AAG must not intercept glide bombs');
-          shoot(true); ok(!bomb.alive, 'CIWS must shoot down a glide bomb');
+          const shoot = (isCiws, ciwsKey) => { for (let i = 0; i < CIWS_GLIDE.killHits && bomb.alive; i++) stepBullet(w, { pos: [0, 2000, 480], vel: [0, 0, 1200], t: 0, life: 1, side: 1, dmg: CIWS.dmg, isCiws, ciwsKey, alive: true, noGravity: true }, 1 / 60); };
+          shoot(false, 'aag'); ok(bomb.alive && bomb.hp === SDB.hp, 'AAG must not intercept glide bombs');
+          for (let k = 0; k < 80 && bomb.alive; k++) { shoot(true, 'mount' + k); ok(!bomb.alive || bomb.hp === SDB.hp, 'a mount that failed its roll must not damage the bomb'); }
+          ok(!bomb.alive, 'CIWS must shoot down a glide bomb');
           const iron = { id: 990701, type: 'mk82', alive: true, hp: 10, pos: [0, 2000, 500], vel: [0, 0, 0] }; w.sdbs = []; w.bombs = [iron];
           stepBullet(w, { pos: [0, 2000, 480], vel: [0, 0, 1200], t: 0, life: 1, side: 1, dmg: CIWS.dmg, isCiws: true, alive: true, noGravity: true }, 1 / 60);
           ok(iron.alive && iron.hp === 10, 'free-fall bombs stay immune'); }
