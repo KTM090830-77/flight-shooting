@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>TO 1F-15C-34 — F-15C · F-15J 항전 및 비핵 무장 운용 교범</title>
+  <style>
+    /* =========================================================================
+       TECHNICAL ORDER STYLE SHEET
+       수정 안내:
+       - 폰트, 색상, 여백은 :root 변수를 변경하여 일괄 조정할 수 있다.
+       - 인쇄/PDF 변환 시 A4 용지 기준 @page 규칙과 .page-break 가 자동 적용된다.
+       ========================================================================= */
+    :root {
+      --ink: #14181f;
+      --ink-muted: #4a5568;
+      --accent: #0f2c4c;
+      --accent-light: #e8eef5;
+      --border: #c5ceda;
+      --border-strong: #1c2d42;
+      --bg-page: #ffffff;
+      --bg-surface: #f7f9fc;
+      --warn-bg: #fff5f5;
+      --warn-border: #c53030;
+      --caut-bg: #fffaf0;
+      --caut-border: #b7791f;
+      --note-bg: #f0f6fc;
+      --note-border: #2b6cb0;
+      --font-body: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+      --font-mono: "Consolas", "D2Coding", "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #e9edf2;
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 10pt;
+      line-height: 1.6;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* 화면 열람 시 A4 문서 시트 표현 */
+    .document-wrap {
+      max-width: 210mm;
+      margin: 16px auto;
+      background: var(--bg-page);
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.14);
+      padding: 18mm 17mm 20mm 17mm;
+    }
+
+    /* 인쇄 / PDF 변환 규칙 */
+    @page {
+      size: A4 portrait;
+      margin: 16mm 15mm 18mm 15mm;
+    }
+
+    @media print {
+      html, body {
+        background: #ffffff;
+        font-size: 9.5pt;
+      }
+      .document-wrap {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+      .no-print { display: none !important; }
+      .page-break { page-break-before: always; break-before: page; }
+      h1, h2, h3, h4 { page-break-after: avoid; break-after: avoid; }
+      table, .callout, .doc-box { page-break-inside: avoid; break-inside: avoid; }
+      tr { page-break-inside: avoid; break-inside: avoid; }
+    }
+
+    /* 상단 웹 전용 툴바 (인쇄 제외) */
+    .web-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--accent);
+      color: #ffffff;
+      padding: 8px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9pt;
+      border-bottom: 2px solid #091b30;
+    }
+    .web-toolbar button {
+      background: #ffffff;
+      color: var(--accent);
+      border: none;
+      padding: 5px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 3px;
+      font-family: var(--font-body);
+    }
+    .web-toolbar button:hover { background: #e2e8f0; }
+
+    /* 표지 (Cover Page) */
+    .cover-page {
+      min-height: 252mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 2px solid var(--border-strong);
+      padding: 16mm 14mm;
+    }
+    .cover-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 3px double var(--border-strong);
+      padding-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 9pt;
+      font-weight: 700;
+    }
+    .cover-class {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--accent);
+      font-size: 9.5pt;
+      padding: 4px 0;
+      border-top: 1px solid var(--border-strong);
+      border-bottom: 1px solid var(--border-strong);
+      margin: 12px 0;
+    }
+    .cover-hero {
+      text-align: center;
+      margin: 26mm 0 18mm 0;
+    }
+    .cover-to-num {
+      font-family: var(--font-mono);
+      font-size: 13pt;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .cover-title {
+      font-size: 26pt;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--ink);
+      margin: 0 0 8px 0;
+      line-height: 1.25;
+    }
+    .cover-subtitle {
+      font-size: 14pt;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0 0 14px 0;
+    }
+    .cover-eng {
+      font-family: var(--font-mono);
+      font-size: 10pt;
+      color: var(--ink-muted);
+      letter-spacing: 1px;
+    }
+    .cover-meta-box {
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-surface);
+      padding: 12px 14px;
+      font-size: 9pt;
+    }
+    .cover-meta-box p { margin: 4px 0; }
+    .cover-footer {
+      border-top: 2px solid var(--border-strong);
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.5pt;
+      font-family: var(--font-mono);
+      color: var(--ink-muted);
+    }
+
+    /* 장·절 제목 스타일 (군사 교범 체계) */
+    .running-header {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 8pt;
+      color: var(--ink-muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      margin-bottom: 14px;
+    }
+    .chapter-banner {
+      background: var(--accent);
+      color: #ffffff;
+      padding: 10px 14px;
+      margin: 0 0 16px 0;
+      border-left: 6px solid #4a90d9;
+    }
+    .chapter-banner .ch-num {
+      font-family: var(--font-mono);
+      font-size: 8.5pt;
+      letter-spacing: 2px;
+      opacity: 0.85;
+      display: block;
+      margin-bottom: 2px;
+    }
+    .chapter-banner h1 {
+      margin: 0;
+      font-size: 15.5pt;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    h2 {
+      font-size: 12pt;
+      font-weight: 800;
+      color: var(--accent);
+      border-bottom: 1.5px solid var(--accent);
+      padding-bottom: 3px;
+      margin: 18px 0 8px 0;
+    }
+    h3 {
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 13px 0 5px 0;
+    }
+    p {
+      margin: 0 0 8px 0;
+      text-align: justify;
+    }
+    ul, ol {
+      margin: 4px 0 10px 0;
+      padding-left: 20px;
+    }
+    li { margin-bottom: 3.5px; }
+
+    /* 목차 (TOC) */
+    .toc-list {
+      list-style: none;
+      padding: 0;
+      margin: 8px 0;
+    }
+    .toc-list li {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dotted var(--border);
+      padding: 4px 0;
+      font-size: 9.5pt;
+    }
+    .toc-list li.toc-ch {
+      font-weight: 700;
+      color: var(--accent);
+      margin-top: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .toc-list li.toc-sub {
+      padding-left: 16px;
+      color: var(--ink);
+    }
+    .toc-list a {
+      color: inherit;
+      text-decoration: none;
+    }
+    .toc-list a:hover { text-decoration: underline; }
+
+    /* 표 (Technical Tables) */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 14px 0;
+      font-size: 8.8pt;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 5px 7px;
+      text-align: left;
+      vertical-align: top;
+    }
+    thead th {
+      background: var(--accent-light);
+      color: var(--accent);
+      font-weight: 700;
+      border-bottom: 1.5px solid var(--border-strong);
+    }
+    tbody tr:nth-child(even) { background: var(--bg-surface); }
+    .col-mono { font-family: var(--font-mono); font-size: 8.3pt; }
+    .col-center { text-align: center; }
+
+    /* 교범 경고 / 주의 / 참고 박스 (WARNING / CAUTION / NOTE) */
+    .callout {
+      border: 1px solid var(--border);
+      border-left-width: 5px;
+      padding: 8px 11px;
+      margin: 10px 0 12px 0;
+      font-size: 9.1pt;
+    }
+    .callout-title {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 8.8pt;
+      letter-spacing: 0.8px;
+      margin-bottom: 3px;
+      display: block;
+    }
+    .callout.warning {
+      background: var(--warn-bg);
+      border-color: #feb2b2;
+      border-left-color: var(--warn-border);
+    }
+    .callout.warning .callout-title { color: var(--warn-border); }
+
+    .callout.caution {
+      background: var(--caut-bg);
+      border-color: #fbd38d;
+      border-left-color: var(--caut-border);
+    }
+    .callout.caution .callout-title { color: var(--caut-border); }
+
+    .callout.note {
+      background: var(--note-bg);
+      border-color: #bee3f8;
+      border-left-color: var(--note-border);
+    }
+    .callout.note .callout-title { color: var(--note-border); }
+
+    /* 키캡 및 코드 */
+    kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-family: var(--font-mono);
+      font-size: 8.2pt;
+      font-weight: 700;
+      color: var(--ink);
+      background: #edf2f7;
+      border: 1px solid #a0aec0;
+      border-bottom-width: 2px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    code {
+      font-family: var(--font-mono);
+      font-size: 8.6pt;
+      background: #edf2f7;
+      padding: 1px 4px;
+      border-radius: 2px;
+    }
+    pre {
+      background: #1a202c;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 8.4pt;
+      overflow-x: auto;
+      border-radius: 3px;
+      margin: 8px 0 12px 0;
+      line-height: 1.45;
+    }
+
+    .doc-box {
+      border: 1px solid var(--border-strong);
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      margin: 10px 0;
+    }
+    .badge-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 7.8pt;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 2px;
+      background: var(--accent-light);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+  
+    figure { margin: 8px 0 14px 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }
+    figure img { width: 100%; border: 1px solid var(--border-strong); }
+    figcaption { font-size: 8.4pt; color: var(--ink-muted); margin-top: 3px; }
+    .views { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card { border: 1px solid var(--border-strong); margin: 0 0 9px 0; page-break-inside: avoid; break-inside: avoid; }
+    .cover-page { min-height: 244mm; }
+    .cover-hero { margin: 12mm 0 8mm 0; }
+    .card h3 { margin: 0; padding: 4px 9px; background: var(--accent); color: #fff; font-size: 10pt; display: flex; justify-content: space-between; }
+    .card .card-body { display: flex; gap: 9px; padding: 6px 9px; }
+    .card .card-art { width: 120px; flex: none; display: flex; align-items: center; justify-content: center; }
+    .card .card-art svg { max-width: 120px; max-height: 135px; height: auto; }
+    .card table { margin: 0; font-size: 8.3pt; }
+    .card td { padding: 2px 6px; }
+    .card p { margin: 4px 0 0 0; font-size: 8.6pt; }
+    table.compact { font-size: 8pt; page-break-inside: auto; break-inside: auto; }
+    .toc-list li { padding: 2.5px 0; }
+    .toc-list li.toc-ch { margin-top: 4px; }
+    table.compact td, table.compact th { padding: 2px 5px; }
+</style>
+</head>
+<body>
+  <div class="document-wrap">
+    <section class="cover-page">
+      <div>
+        <div class="cover-top"><span>TECHNICAL ORDER 1F-15C-34</span><span>REV 1.0</span></div>
+        <div class="cover-class">RESTRICTED // AIRCREW USE ONLY</div>
+      </div>
+      <div class="cover-hero">
+        <div class="cover-to-num">TO 1F-15C-34</div>
+        <h1 class="cover-title">F-15C · F-15J</h1>
+        <div class="cover-subtitle">항전 및 비핵 무장 운용 교범</div>
+        <div class="cover-eng">AVIONICS AND NONNUCLEAR WEAPONS DELIVERY FLIGHT MANUAL</div>
+        <div style="margin-top:14mm"><svg xmlns="http://www.w3.org/2000/svg" width="170" height="245" viewBox="-7.72 -11.37 15.44 22.24"><g fill="#6b7a90" stroke="#3b475a" stroke-width="0.055" stroke-linejoin="round"><polygon points="0.00,-10.80 -0.51,-7.78 0.51,-7.78"/><polygon points="0.00,-10.80 0.51,-7.78 0.89,-7.78"/><polygon points="0.00,-10.80 -0.89,-7.78 -0.51,-7.78"/><polygon points="0.00,-10.80 0.89,-7.78 0.51,-7.78"/><polygon points="0.00,-10.80 -0.51,-7.78 -0.89,-7.78"/><polygon points="0.00,-10.80 0.51,-7.78 -0.51,-7.78"/><polygon points="-0.51,-7.78 0.51,-7.78 1.02,-4.54 -1.02,-4.54"/><polygon points="0.51,-7.78 0.89,-7.78 1.65,-4.54 1.02,-4.54"/><polygon points="-0.89,-7.78 -0.51,-7.78 -1.02,-4.54 -1.65,-4.54"/><polygon points="0.89,-7.78 0.47,-7.78 0.94,-4.54 1.65,-4.54"/><polygon points="-0.47,-7.78 -0.89,-7.78 -1.65,-4.54 -0.94,-4.54"/><polygon points="-0.47,-7.78 -0.94,-4.54 0.94,-4.54 0.47,-7.78"/><polygon points="-1.02,-4.54 1.02,-4.54 1.36,-0.65 -1.36,-0.65"/><polygon points="1.02,-4.54 1.65,-4.54 2.12,-0.65 1.36,-0.65"/><polygon points="-1.65,-4.54 -1.02,-4.54 -1.36,-0.65 -2.12,-0.65"/><polygon points="1.65,-4.54 0.94,-4.54 1.25,-0.65 2.12,-0.65"/><polygon points="-0.94,-4.54 -1.65,-4.54 -2.12,-0.65 -1.25,-0.65"/><polygon points="-0.94,-4.54 -1.25,-0.65 1.25,-0.65 0.94,-4.54"/><polygon points="-1.36,-0.65 1.36,-0.65 1.31,5.95 -1.31,5.95"/><polygon points="1.36,-0.65 2.12,-0.65 2.08,5.95 1.31,5.95"/><polygon points="-2.12,-0.65 -1.36,-0.65 -1.31,5.95 -2.08,5.95"/><polygon points="2.12,-0.65 1.25,-0.65 1.21,5.95 2.08,5.95"/><polygon points="-1.25,-0.65 -2.12,-0.65 -2.08,5.95 -1.21,5.95"/><polygon points="-1.25,-0.65 -1.21,5.95 1.21,5.95 1.25,-0.65"/><polygon points="-1.31,5.95 1.31,5.95 1.14,9.60 -1.14,9.60"/><polygon points="1.31,5.95 2.08,5.95 1.78,9.60 1.14,9.60"/><polygon points="-2.08,5.95 -1.31,5.95 -1.14,9.60 -1.78,9.60"/><polygon points="2.08,5.95 1.21,5.95 1.05,9.60 1.78,9.60"/><polygon points="-1.21,5.95 -2.08,5.95 -1.78,9.60 -1.05,9.60"/><polygon points="-1.21,5.95 -1.05,9.60 1.05,9.60 1.21,5.95"/><polygon points="-1.25,9.60 1.25,9.60 1.78,9.60 1.25,9.60 -1.25,9.60 -1.78,9.60"/><polygon points="-0.26,-7.20 0.26,-7.20 0.35,-5.44 -0.35,-5.44"/><polygon points="-0.35,-5.44 0.35,-5.44 0.30,-3.91 -0.30,-3.91"/><polygon points="-0.30,-3.91 0.30,-3.91 0.29,-2.80 -0.29,-2.80"/><polygon points="0.26,-7.20 0.76,-5.44 0.35,-5.44"/><polygon points="0.76,-5.44 0.71,-3.91 0.30,-3.91 0.35,-5.44"/><polygon points="0.71,-3.91 0.29,-2.80 0.30,-3.91"/><polygon points="-0.26,-7.20 -0.76,-5.44 -0.35,-5.44"/><polygon points="-0.76,-5.44 -0.71,-3.91 -0.30,-3.91 -0.35,-5.44"/><polygon points="-0.71,-3.91 -0.29,-2.80 -0.30,-3.91"/><polygon points="1.25,-4.40 2.17,-3.95 2.13,-3.70 1.25,-4.20"/><polygon points="2.17,-3.95 2.08,7.80 2.00,7.80 2.13,-3.70"/><polygon points="1.25,-4.40 2.17,-3.95 2.08,7.80 1.25,7.80"/><polygon points="1.25,-4.20 1.25,7.80 2.00,7.80 2.13,-3.70"/><polygon points="-1.25,-4.40 -2.17,-3.95 -2.13,-3.70 -1.25,-4.20"/><polygon points="-2.17,-3.95 -2.08,7.80 -2.00,7.80 -2.13,-3.70"/><polygon points="-1.25,-4.40 -2.17,-3.95 -2.08,7.80 -1.25,7.80"/><polygon points="-1.25,-4.20 -1.25,7.80 -2.00,7.80 -2.13,-3.70"/><polygon points="2.02,-3.20 7.15,3.20 6.86,5.30 1.95,6.40"/><polygon points="2.02,-3.20 1.95,6.40 6.86,5.30 7.15,3.20"/><polygon points="6.02,1.79 7.15,3.20 6.86,5.30 5.78,5.54"/><polygon points="-2.02,-3.20 -7.15,3.20 -6.86,5.30 -1.95,6.40"/><polygon points="-2.02,-3.20 -1.95,6.40 -6.86,5.30 -7.15,3.20"/><polygon points="-6.02,1.79 -7.15,3.20 -6.86,5.30 -5.78,5.54"/><polygon points="1.98,6.50 5.25,9.10 4.93,10.30 1.98,9.50"/><polygon points="1.98,6.50 1.98,9.50 4.93,10.30 5.25,9.10"/><polygon points="-1.98,6.50 -5.25,9.10 -4.93,10.30 -1.98,9.50"/><polygon points="-1.98,6.50 -1.98,9.50 -4.93,10.30 -5.25,9.10"/><polygon points="1.72,3.80 2.07,8.60 2.07,10.10 1.82,9.60"/><polygon points="1.58,9.60 1.99,10.10 1.99,8.60 1.58,3.80"/><polygon points="2.00,7.26 2.08,8.36 2.08,10.07 2.00,9.96"/><polygon points="-1.72,3.80 -2.07,8.60 -2.07,10.10 -1.82,9.60"/><polygon points="-1.58,9.60 -1.99,10.10 -1.99,8.60 -1.58,3.80"/><polygon points="-2.00,7.26 -2.08,8.36 -2.08,10.07 -2.00,9.96"/><polygon points="-0.49,9.13 -0.77,9.13 -0.83,10.18 -0.61,10.18"/><polygon points="-0.77,9.13 -1.33,9.13 -1.27,10.18 -0.83,10.18"/><polygon points="-1.33,9.13 -1.61,9.13 -1.49,10.18 -1.27,10.18"/><polygon points="-1.61,9.13 -1.33,9.13 -1.27,10.18 -1.49,10.18"/><polygon points="-1.33,9.13 -0.77,9.13 -0.83,10.18 -1.27,10.18"/><polygon points="-0.77,9.13 -0.49,9.13 -0.61,10.18 -0.83,10.18"/><polygon points="-0.67,10.18 -0.86,10.18 -1.24,10.18 -1.43,10.18 -1.24,10.18 -0.86,10.18"/><polygon points="1.61,9.13 1.33,9.13 1.27,10.18 1.49,10.18"/><polygon points="1.33,9.13 0.77,9.13 0.83,10.18 1.27,10.18"/><polygon points="0.77,9.13 0.49,9.13 0.61,10.18 0.83,10.18"/><polygon points="0.49,9.13 0.77,9.13 0.83,10.18 0.61,10.18"/><polygon points="0.77,9.13 1.33,9.13 1.27,10.18 0.83,10.18"/><polygon points="1.33,9.13 1.61,9.13 1.49,10.18 1.27,10.18"/><polygon points="1.43,10.18 1.24,10.18 0.86,10.18 0.67,10.18 0.86,10.18 1.24,10.18"/></g></svg></div>
+      </div>
+      <div class="cover-meta-box"><p><strong>적용 대상:</strong> F-15C Eagle, F-15J Eagle 조종사</p><p><strong>함께 볼 교범:</strong> TO 1F-TUA-1 (공통 비행교범), TO 1F-TUA-TG (위협 가이드)</p><p><strong>적용 제외:</strong> F-15JSI, F-15E 계열, F-15S/MTD는 항전과 무장 체계가 달라 별도 교범을 따른다.</p></div>
+      <div class="cover-footer"><span>ISSUED BY: IAF AIR OPERATIONS COMMAND</span><span>DOCUMENT ID: F-15C</span></div>
+    </section>
+    <section class="page-break">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>표기 기준 및 목차</span></div>
+      <h2>경고·주의·참고 표기 기준</h2>
+      <div class="callout warning"><span class="callout-title">경고 (WARNING)</span>지키지 않으면 기체나 조종사를 잃거나 임무에 실패하는 사항.</div>
+      <div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>장비 성능 저하, 무장 유도 실패, 전술적 불이익을 부르는 사항.</div>
+      <div class="callout note"><span class="callout-title">참고 (NOTE)</span>운용에 도움이 되는 보충 정보.</div>
+      <h2>목차</h2>
+      <ul class="toc-list"><li class="toc-ch"><a href="#ch1">제1장 임무 개요</a><span>CH 1</span></li><li class="toc-sub"><span>1.1 기체</span></li><li class="toc-sub"><span>1.2 주 임무와 제한</span></li><li class="toc-sub"><span>1.3 제원과 성능</span></li><li class="toc-ch"><a href="#ch2">제2장 조종석 시현</a><span>CH 2</span></li><li class="toc-sub"><span>2.1 HUD와 계기 배치</span></li><li class="toc-ch"><a href="#ch3">제3장 무장 계통</a><span>CH 3</span></li><li class="toc-sub"><span>3.1 스테이션</span></li><li class="toc-sub"><span>3.2 표준 장착</span></li><li class="toc-sub"><span>3.3 비상 투하</span></li><li class="toc-ch"><a href="#ch4">제4장 레이더</a><span>CH 4</span></li><li class="toc-sub"><span>4.1 제원</span></li><li class="toc-sub"><span>4.2 탐색 (RWS)</span></li><li class="toc-sub"><span>4.3 TWS와 STT</span></li><li class="toc-sub"><span>4.4 식별</span></li><li class="toc-ch"><a href="#ch5">제5장 공대공 무장 운용</a><span>CH 5</span></li><li class="toc-sub"><span>5.1 무장 제원</span></li><li class="toc-sub"><span>5.2 능동 레이더 미사일 (AIM-120C · AAM-4B)</span></li><li class="toc-sub"><span>5.3 반능동 레이더 미사일 (AIM-7M · AIM-7F)</span></li><li class="toc-sub"><span>5.4 적외선 미사일 (AIM-9 · AAM-3 · AAM-5)</span></li><li class="toc-sub"><span>5.5 기총 (M61A1 20 mm)</span></li><li class="toc-ch"><a href="#ch6">제6장 공대지 무장 운용</a><span>CH 6</span></li><li class="toc-sub"><span>6.1 무유도 폭탄 (Mk 84)</span></li><li class="toc-sub"><span>6.2 유도 폭탄 (GBU-32, F-15J)</span></li><li class="toc-sub"><span>6.3 공대지 · 대함 미사일 (AGM-65, 하푼)</span></li><li class="toc-ch"><a href="#ch7">제7장 방어 체계</a><span>CH 7</span></li><li class="toc-sub"><span>7.1 레이더 경보 수신기 (RWR)</span></li><li class="toc-sub"><span>7.2 플레어 · 채프</span></li><li class="toc-sub"><span>7.3 방어 기동</span></li><li class="toc-ch"><a href="#ch8">제8장 데이터링크</a><span>CH 8</span></li><li class="toc-sub"><span>8.1 Link-16</span></li><li class="toc-sub"><span>8.2 편대 운용</span></li><li class="toc-ch"><a href="#ch9">제9장 비행 특성과 비상 시 주의</a><span>CH 9</span></li><li class="toc-sub"><span>9.1 운용 특성</span></li><li class="toc-sub"><span>9.2 손상</span></li></ul>
+    </section>
+    <section class="page-break" id="ch1">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>임무 개요</span></div>
+      <div class="chapter-banner"><span class="ch-num">CHAPTER 1</span><h1>제1장 임무 개요</h1></div>
+      
+<h2>1.1 기체</h2>
+<p>F-15C는 제공권 장악을 위해 만든 쌍발 대형 전투기다. 넓은 주익과 큰 추력으로 무장을 가득 실은 채 고도와 속도를 유지하며, 기수의 대형 레이더와 다수의 공대공 미사일로 먼저 쏘고 유리한 위치에서 이탈하거나 재교전한다. F-15J는 일본 항공자위대용 파생형으로, 추력은 낮지만 받음각 한계와 롤 성능이 높고 국산 AAM-3·AAM-4B를 운용한다.</p>
+<h2>1.2 주 임무와 제한</h2>
+<ul>
+  <li><b>주 임무:</b> 제공 · 요격 · 호위.</li>
+  <li><b>부 임무:</b> 범용 폭탄, 공대지·대함 미사일을 쓰는 타격.</li>
+  <li>동시 록온은 1기(STT)다. TWS 다표적 살보를 지원하지 않는다.</li>
+  <li>헬멧 조준장치(HMD)가 없다. 이탈각 발사는 레이더 록온에 시커를 지향시키는 방식(SEAM)으로만 한다.</li>
+  <li>미사일 접근 경보기(MAWS)가 없다. 적외선 미사일은 육안으로 확인해야 한다.</li>
+</ul>
+<h2>1.3 제원과 성능</h2>
+<table><thead><tr><th>항목</th><th>F-15C</th><th>F-15J</th></tr></thead><tbody><tr><td><b>공허 중량</b></td><td>31,700 lb</td><td>28,000 lb</td></tr><tr><td><b>내부 연료</b></td><td>13,455 lb</td><td>13,450 lb</td></tr><tr><td><b>추력 (애프터버너 / 밀리터리, 2기 합)</b></td><td>58,403 / 35,602 lbf</td><td>47,402 / 29,201 lbf</td></tr><tr><td><b>추력 대 중량비 (연료 50%)</b></td><td>1.52</td><td>1.37</td></tr><tr><td><b>주익 면적</b></td><td>56.5 m²</td><td>56.5 m²</td></tr><tr><td><b>하중 한계 (FCS / 구조)</b></td><td>9 G / 12 G</td><td>9 G / 12.2 G</td></tr><tr><td><b>받음각 제한</b></td><td>21°</td><td>26°</td></tr><tr><td><b>최대 속도 (해면 / 10 km)</b></td><td>M 1.17 / M 1.67</td><td>M 1.03 / M 1.53</td></tr><tr><td><b>순간 선회율 (3 km)</b></td><td>22.2 °/s</td><td>26.4 °/s</td></tr><tr><td><b>지속 선회율 (3 km)</b></td><td>18.3 °/s (474 kt)</td><td>18.6 °/s (474 kt)</td></tr><tr><td><b>360° 롤 시간 (300 kt)</b></td><td>2.6 초</td><td>2.1 초</td></tr><tr><td><b>레이더 반사 면적</b></td><td>5 m²</td><td>5 m²</td></tr></tbody></table>
+<p>성능 값은 연료 50%, 무장을 싣지 않은 상태에서 애프터버너를 써서 측정했다. 외부 무장과 연료탱크를 달면 떨어진다.</p>
+<figure><div class="views"><svg xmlns="http://www.w3.org/2000/svg" width="150" height="216" viewBox="-7.72 -11.37 15.44 22.24"><g fill="#6b7a90" stroke="#3b475a" stroke-width="0.062" stroke-linejoin="round"><polygon points="0.00,-10.80 -0.51,-7.78 0.51,-7.78"/><polygon points="0.00,-10.80 0.51,-7.78 0.89,-7.78"/><polygon points="0.00,-10.80 -0.89,-7.78 -0.51,-7.78"/><polygon points="0.00,-10.80 0.89,-7.78 0.51,-7.78"/><polygon points="0.00,-10.80 -0.51,-7.78 -0.89,-7.78"/><polygon points="0.00,-10.80 0.51,-7.78 -0.51,-7.78"/><polygon points="-0.51,-7.78 0.51,-7.78 1.02,-4.54 -1.02,-4.54"/><polygon points="0.51,-7.78 0.89,-7.78 1.65,-4.54 1.02,-4.54"/><polygon points="-0.89,-7.78 -0.51,-7.78 -1.02,-4.54 -1.65,-4.54"/><polygon points="0.89,-7.78 0.47,-7.78 0.94,-4.54 1.65,-4.54"/><polygon points="-0.47,-7.78 -0.89,-7.78 -1.65,-4.54 -0.94,-4.54"/><polygon points="-0.47,-7.78 -0.94,-4.54 0.94,-4.54 0.47,-7.78"/><polygon points="-1.02,-4.54 1.02,-4.54 1.36,-0.65 -1.36,-0.65"/><polygon points="1.02,-4.54 1.65,-4.54 2.12,-0.65 1.36,-0.65"/><polygon points="-1.65,-4.54 -1.02,-4.54 -1.36,-0.65 -2.12,-0.65"/><polygon points="1.65,-4.54 0.94,-4.54 1.25,-0.65 2.12,-0.65"/><polygon points="-0.94,-4.54 -1.65,-4.54 -2.12,-0.65 -1.25,-0.65"/><polygon points="-0.94,-4.54 -1.25,-0.65 1.25,-0.65 0.94,-4.54"/><polygon points="-1.36,-0.65 1.36,-0.65 1.31,5.95 -1.31,5.95"/><polygon points="1.36,-0.65 2.12,-0.65 2.08,5.95 1.31,5.95"/><polygon points="-2.12,-0.65 -1.36,-0.65 -1.31,5.95 -2.08,5.95"/><polygon points="2.12,-0.65 1.25,-0.65 1.21,5.95 2.08,5.95"/><polygon points="-1.25,-0.65 -2.12,-0.65 -2.08,5.95 -1.21,5.95"/><polygon points="-1.25,-0.65 -1.21,5.95 1.21,5.95 1.25,-0.65"/><polygon points="-1.31,5.95 1.31,5.95 1.14,9.60 -1.14,9.60"/><polygon points="1.31,5.95 2.08,5.95 1.78,9.60 1.14,9.60"/><polygon points="-2.08,5.95 -1.31,5.95 -1.14,9.60 -1.78,9.60"/><polygon points="2.08,5.95 1.21,5.95 1.05,9.60 1.78,9.60"/><polygon points="-1.21,5.95 -2.08,5.95 -1.78,9.60 -1.05,9.60"/><polygon points="-1.21,5.95 -1.05,9.60 1.05,9.60 1.21,5.95"/><polygon points="-1.25,9.60 1.25,9.60 1.78,9.60 1.25,9.60 -1.25,9.60 -1.78,9.60"/><polygon points="-0.26,-7.20 0.26,-7.20 0.35,-5.44 -0.35,-5.44"/><polygon points="-0.35,-5.44 0.35,-5.44 0.30,-3.91 -0.30,-3.91"/><polygon points="-0.30,-3.91 0.30,-3.91 0.29,-2.80 -0.29,-2.80"/><polygon points="0.26,-7.20 0.76,-5.44 0.35,-5.44"/><polygon points="0.76,-5.44 0.71,-3.91 0.30,-3.91 0.35,-5.44"/><polygon points="0.71,-3.91 0.29,-2.80 0.30,-3.91"/><polygon points="-0.26,-7.20 -0.76,-5.44 -0.35,-5.44"/><polygon points="-0.76,-5.44 -0.71,-3.91 -0.30,-3.91 -0.35,-5.44"/><polygon points="-0.71,-3.91 -0.29,-2.80 -0.30,-3.91"/><polygon points="1.25,-4.40 2.17,-3.95 2.13,-3.70 1.25,-4.20"/><polygon points="2.17,-3.95 2.08,7.80 2.00,7.80 2.13,-3.70"/><polygon points="1.25,-4.40 2.17,-3.95 2.08,7.80 1.25,7.80"/><polygon points="1.25,-4.20 1.25,7.80 2.00,7.80 2.13,-3.70"/><polygon points="-1.25,-4.40 -2.17,-3.95 -2.13,-3.70 -1.25,-4.20"/><polygon points="-2.17,-3.95 -2.08,7.80 -2.00,7.80 -2.13,-3.70"/><polygon points="-1.25,-4.40 -2.17,-3.95 -2.08,7.80 -1.25,7.80"/><polygon points="-1.25,-4.20 -1.25,7.80 -2.00,7.80 -2.13,-3.70"/><polygon points="2.02,-3.20 7.15,3.20 6.86,5.30 1.95,6.40"/><polygon points="2.02,-3.20 1.95,6.40 6.86,5.30 7.15,3.20"/><polygon points="6.02,1.79 7.15,3.20 6.86,5.30 5.78,5.54"/><polygon points="-2.02,-3.20 -7.15,3.20 -6.86,5.30 -1.95,6.40"/><polygon points="-2.02,-3.20 -1.95,6.40 -6.86,5.30 -7.15,3.20"/><polygon points="-6.02,1.79 -7.15,3.20 -6.86,5.30 -5.78,5.54"/><polygon points="1.98,6.50 5.25,9.10 4.93,10.30 1.98,9.50"/><polygon points="1.98,6.50 1.98,9.50 4.93,10.30 5.25,9.10"/><polygon points="-1.98,6.50 -5.25,9.10 -4.93,10.30 -1.98,9.50"/><polygon points="-1.98,6.50 -1.98,9.50 -4.93,10.30 -5.25,9.10"/><polygon points="1.72,3.80 2.07,8.60 2.07,10.10 1.82,9.60"/><polygon points="1.58,9.60 1.99,10.10 1.99,8.60 1.58,3.80"/><polygon points="2.00,7.26 2.08,8.36 2.08,10.07 2.00,9.96"/><polygon points="-1.72,3.80 -2.07,8.60 -2.07,10.10 -1.82,9.60"/><polygon points="-1.58,9.60 -1.99,10.10 -1.99,8.60 -1.58,3.80"/><polygon points="-2.00,7.26 -2.08,8.36 -2.08,10.07 -2.00,9.96"/><polygon points="-0.49,9.13 -0.77,9.13 -0.83,10.18 -0.61,10.18"/><polygon points="-0.77,9.13 -1.33,9.13 -1.27,10.18 -0.83,10.18"/><polygon points="-1.33,9.13 -1.61,9.13 -1.49,10.18 -1.27,10.18"/><polygon points="-1.61,9.13 -1.33,9.13 -1.27,10.18 -1.49,10.18"/><polygon points="-1.33,9.13 -0.77,9.13 -0.83,10.18 -1.27,10.18"/><polygon points="-0.77,9.13 -0.49,9.13 -0.61,10.18 -0.83,10.18"/><polygon points="-0.67,10.18 -0.86,10.18 -1.24,10.18 -1.43,10.18 -1.24,10.18 -0.86,10.18"/><polygon points="1.61,9.13 1.33,9.13 1.27,10.18 1.49,10.18"/><polygon points="1.33,9.13 0.77,9.13 0.83,10.18 1.27,10.18"/><polygon points="0.77,9.13 0.49,9.13 0.61,10.18 0.83,10.18"/><polygon points="0.49,9.13 0.77,9.13 0.83,10.18 0.61,10.18"/><polygon points="0.77,9.13 1.33,9.13 1.27,10.18 0.83,10.18"/><polygon points="1.33,9.13 1.61,9.13 1.49,10.18 1.27,10.18"/><polygon points="1.43,10.18 1.24,10.18 0.86,10.18 0.67,10.18 0.86,10.18 1.24,10.18"/></g></svg><div><svg xmlns="http://www.w3.org/2000/svg" width="280" height="92" viewBox="-11.14 -5.87 22.79 7.52"><g fill="#6b7a90" stroke="#3b475a" stroke-width="0.049" stroke-linejoin="round"><polygon points="10.80,-0.02 7.78,-0.44 7.78,-0.44"/><polygon points="10.80,-0.02 7.78,-0.44 7.78,-0.01"/><polygon points="10.80,-0.02 7.78,-0.01 7.78,-0.44"/><polygon points="10.80,-0.02 7.78,-0.01 7.78,0.29"/><polygon points="10.80,-0.02 7.78,0.29 7.78,-0.01"/><polygon points="10.80,-0.02 7.78,0.29 7.78,0.29"/><polygon points="7.78,-0.44 7.78,-0.44 4.54,-0.77 4.54,-0.77"/><polygon points="7.78,-0.44 7.78,-0.01 4.54,-0.06 4.54,-0.77"/><polygon points="7.78,-0.01 7.78,-0.44 4.54,-0.77 4.54,-0.06"/><polygon points="7.78,-0.01 7.78,0.29 4.54,0.56 4.54,-0.06"/><polygon points="7.78,0.29 7.78,-0.01 4.54,-0.06 4.54,0.56"/><polygon points="7.78,0.29 4.54,0.56 4.54,0.56 7.78,0.29"/><polygon points="4.54,-0.77 4.54,-0.77 0.65,-0.86 0.65,-0.86"/><polygon points="4.54,-0.77 4.54,-0.06 0.65,-0.08 0.65,-0.86"/><polygon points="4.54,-0.06 4.54,-0.77 0.65,-0.86 0.65,-0.08"/><polygon points="4.54,-0.06 4.54,0.56 0.65,0.63 0.65,-0.08"/><polygon points="4.54,0.56 4.54,-0.06 0.65,-0.08 0.65,0.63"/><polygon points="4.54,0.56 0.65,0.63 0.65,0.63 4.54,0.56"/><polygon points="0.65,-0.86 0.65,-0.86 -5.95,-0.81 -5.95,-0.81"/><polygon points="0.65,-0.86 0.65,-0.08 -5.95,-0.06 -5.95,-0.81"/><polygon points="0.65,-0.08 0.65,-0.86 -5.95,-0.81 -5.95,-0.06"/><polygon points="0.65,-0.08 0.65,0.63 -5.95,0.59 -5.95,-0.06"/><polygon points="0.65,0.63 0.65,-0.08 -5.95,-0.06 -5.95,0.59"/><polygon points="0.65,0.63 -5.95,0.59 -5.95,0.59 0.65,0.63"/><polygon points="-5.95,-0.81 -5.95,-0.81 -9.60,-0.64 -9.60,-0.64"/><polygon points="-5.95,-0.81 -5.95,-0.06 -9.60,-0.04 -9.60,-0.64"/><polygon points="-5.95,-0.06 -5.95,-0.81 -9.60,-0.64 -9.60,-0.04"/><polygon points="-5.95,-0.06 -5.95,0.59 -9.60,0.46 -9.60,-0.04"/><polygon points="-5.95,0.59 -5.95,-0.06 -9.60,-0.04 -9.60,0.46"/><polygon points="-5.95,0.59 -9.60,0.46 -9.60,0.46 -5.95,0.59"/><polygon points="-9.60,-0.64 -9.60,-0.64 -9.60,-0.04 -9.60,0.46 -9.60,0.46 -9.60,-0.04"/><polygon points="7.20,-0.76 7.20,-0.76 5.44,-1.64 5.44,-1.64"/><polygon points="5.44,-1.64 5.44,-1.64 3.91,-1.51 3.91,-1.51"/><polygon points="3.91,-1.51 3.91,-1.51 2.80,-0.78 2.80,-0.78"/><polygon points="7.20,-0.76 5.44,-0.72 5.44,-1.64"/><polygon points="5.44,-0.72 3.91,-0.72 3.91,-1.51 5.44,-1.64"/><polygon points="3.91,-0.72 2.80,-0.78 3.91,-1.51"/><polygon points="7.20,-0.76 5.44,-0.72 5.44,-1.64"/><polygon points="5.44,-0.72 3.91,-0.72 3.91,-1.51 5.44,-1.64"/><polygon points="3.91,-0.72 2.80,-0.78 3.91,-1.51"/><polygon points="4.40,-0.51 3.95,-0.43 3.70,0.81 4.20,0.81"/><polygon points="3.95,-0.43 -7.80,-0.37 -7.80,0.75 3.70,0.81"/><polygon points="4.40,-0.51 3.95,-0.43 -7.80,-0.37 -7.80,-0.43"/><polygon points="4.20,0.81 -7.80,0.75 -7.80,0.75 3.70,0.81"/><polygon points="4.40,-0.51 3.95,-0.43 3.70,0.81 4.20,0.81"/><polygon points="3.95,-0.43 -7.80,-0.37 -7.80,0.75 3.70,0.81"/><polygon points="4.40,-0.51 3.95,-0.43 -7.80,-0.37 -7.80,-0.43"/><polygon points="4.20,0.81 -7.80,0.75 -7.80,0.75 3.70,0.81"/><polygon points="3.20,-0.21 -3.20,-0.10 -5.30,-0.09 -6.40,-0.19"/><polygon points="3.20,-0.05 -6.40,-0.06 -5.30,-0.03 -3.20,-0.03"/><polygon points="-1.79,-0.15 -3.20,-0.13 -5.30,-0.12 -5.54,-0.14"/><polygon points="3.20,-0.21 -3.20,-0.10 -5.30,-0.09 -6.40,-0.19"/><polygon points="3.20,-0.05 -6.40,-0.06 -5.30,-0.03 -3.20,-0.03"/><polygon points="-1.79,-0.15 -3.20,-0.13 -5.30,-0.12 -5.54,-0.14"/><polygon points="-6.50,-0.12 -9.10,-0.08 -10.30,-0.08 -9.50,-0.11"/><polygon points="-6.50,-0.01 -9.50,-0.03 -10.30,-0.04 -9.10,-0.04"/><polygon points="-6.50,-0.12 -9.10,-0.08 -10.30,-0.08 -9.50,-0.11"/><polygon points="-6.50,-0.01 -9.50,-0.03 -10.30,-0.04 -9.10,-0.04"/><polygon points="-3.80,-0.77 -8.60,-5.02 -10.10,-5.02 -9.60,-0.77"/><polygon points="-9.60,-0.77 -10.10,-5.02 -8.60,-5.02 -3.80,-0.77"/><polygon points="-7.26,-3.83 -8.36,-4.81 -10.07,-4.81 -9.96,-3.83"/><polygon points="-3.80,-0.77 -8.60,-5.02 -10.10,-5.02 -9.60,-0.77"/><polygon points="-9.60,-0.77 -10.10,-5.02 -8.60,-5.02 -3.80,-0.77"/><polygon points="-7.26,-3.83 -8.36,-4.81 -10.07,-4.81 -9.96,-3.83"/><polygon points="-9.13,0.00 -9.13,-0.49 -10.18,-0.38 -10.18,0.00"/><polygon points="-9.13,-0.49 -9.13,-0.49 -10.18,-0.38 -10.18,-0.38"/><polygon points="-9.13,-0.49 -9.13,-0.00 -10.18,-0.00 -10.18,-0.38"/><polygon points="-9.13,-0.00 -9.13,0.49 -10.18,0.38 -10.18,-0.00"/><polygon points="-9.13,0.49 -9.13,0.49 -10.18,0.38 -10.18,0.38"/><polygon points="-9.13,0.49 -9.13,0.00 -10.18,0.00 -10.18,0.38"/><polygon points="-10.18,0.00 -10.18,-0.33 -10.18,-0.33 -10.18,-0.00 -10.18,0.33 -10.18,0.33"/><polygon points="-9.13,0.00 -9.13,-0.49 -10.18,-0.38 -10.18,0.00"/><polygon points="-9.13,-0.49 -9.13,-0.49 -10.18,-0.38 -10.18,-0.38"/><polygon points="-9.13,-0.49 -9.13,-0.00 -10.18,-0.00 -10.18,-0.38"/><polygon points="-9.13,-0.00 -9.13,0.49 -10.18,0.38 -10.18,-0.00"/><polygon points="-9.13,0.49 -9.13,0.49 -10.18,0.38 -10.18,0.38"/><polygon points="-9.13,0.49 -9.13,0.00 -10.18,0.00 -10.18,0.38"/><polygon points="-10.18,0.00 -10.18,-0.33 -10.18,-0.33 -10.18,-0.00 -10.18,0.33 -10.18,0.33"/></g></svg><br /><svg xmlns="http://www.w3.org/2000/svg" width="210" height="95" viewBox="-7.72 -5.59 15.44 6.98"><g fill="#6b7a90" stroke="#3b475a" stroke-width="0.044" stroke-linejoin="round"><polygon points="0.00,-0.02 -0.51,-0.44 0.51,-0.44"/><polygon points="0.00,-0.02 0.51,-0.44 0.89,-0.01"/><polygon points="0.00,-0.02 -0.89,-0.01 -0.51,-0.44"/><polygon points="0.00,-0.02 0.89,-0.01 0.51,0.29"/><polygon points="0.00,-0.02 -0.51,0.29 -0.89,-0.01"/><polygon points="0.00,-0.02 0.51,0.29 -0.51,0.29"/><polygon points="-0.51,-0.44 0.51,-0.44 1.02,-0.77 -1.02,-0.77"/><polygon points="0.51,-0.44 0.89,-0.01 1.65,-0.06 1.02,-0.77"/><polygon points="-0.89,-0.01 -0.51,-0.44 -1.02,-0.77 -1.65,-0.06"/><polygon points="0.89,-0.01 0.47,0.29 0.94,0.56 1.65,-0.06"/><polygon points="-0.47,0.29 -0.89,-0.01 -1.65,-0.06 -0.94,0.56"/><polygon points="-0.47,0.29 -0.94,0.56 0.94,0.56 0.47,0.29"/><polygon points="-1.02,-0.77 1.02,-0.77 1.36,-0.86 -1.36,-0.86"/><polygon points="1.02,-0.77 1.65,-0.06 2.12,-0.08 1.36,-0.86"/><polygon points="-1.65,-0.06 -1.02,-0.77 -1.36,-0.86 -2.12,-0.08"/><polygon points="1.65,-0.06 0.94,0.56 1.25,0.63 2.12,-0.08"/><polygon points="-0.94,0.56 -1.65,-0.06 -2.12,-0.08 -1.25,0.63"/><polygon points="-0.94,0.56 -1.25,0.63 1.25,0.63 0.94,0.56"/><polygon points="-1.36,-0.86 1.36,-0.86 1.31,-0.81 -1.31,-0.81"/><polygon points="1.36,-0.86 2.12,-0.08 2.08,-0.06 1.31,-0.81"/><polygon points="-2.12,-0.08 -1.36,-0.86 -1.31,-0.81 -2.08,-0.06"/><polygon points="2.12,-0.08 1.25,0.63 1.21,0.59 2.08,-0.06"/><polygon points="-1.25,0.63 -2.12,-0.08 -2.08,-0.06 -1.21,0.59"/><polygon points="-1.25,0.63 -1.21,0.59 1.21,0.59 1.25,0.63"/><polygon points="-1.31,-0.81 1.31,-0.81 1.14,-0.64 -1.14,-0.64"/><polygon points="1.31,-0.81 2.08,-0.06 1.78,-0.04 1.14,-0.64"/><polygon points="-2.08,-0.06 -1.31,-0.81 -1.14,-0.64 -1.78,-0.04"/><polygon points="2.08,-0.06 1.21,0.59 1.05,0.46 1.78,-0.04"/><polygon points="-1.21,0.59 -2.08,-0.06 -1.78,-0.04 -1.05,0.46"/><polygon points="-1.21,0.59 -1.05,0.46 1.05,0.46 1.21,0.59"/><polygon points="-1.25,-0.64 1.25,-0.64 1.78,-0.04 1.25,0.46 -1.25,0.46 -1.78,-0.04"/><polygon points="-0.26,-0.76 0.26,-0.76 0.35,-1.64 -0.35,-1.64"/><polygon points="-0.35,-1.64 0.35,-1.64 0.30,-1.51 -0.30,-1.51"/><polygon points="-0.30,-1.51 0.30,-1.51 0.29,-0.78 -0.29,-0.78"/><polygon points="0.26,-0.76 0.76,-0.72 0.35,-1.64"/><polygon points="0.76,-0.72 0.71,-0.72 0.30,-1.51 0.35,-1.64"/><polygon points="0.71,-0.72 0.29,-0.78 0.30,-1.51"/><polygon points="-0.26,-0.76 -0.76,-0.72 -0.35,-1.64"/><polygon points="-0.76,-0.72 -0.71,-0.72 -0.30,-1.51 -0.35,-1.64"/><polygon points="-0.71,-0.72 -0.29,-0.78 -0.30,-1.51"/><polygon points="1.25,-0.51 2.17,-0.43 2.13,0.81 1.25,0.81"/><polygon points="2.17,-0.43 2.08,-0.37 2.00,0.75 2.13,0.81"/><polygon points="1.25,-0.51 2.17,-0.43 2.08,-0.37 1.25,-0.43"/><polygon points="1.25,0.81 1.25,0.75 2.00,0.75 2.13,0.81"/><polygon points="-1.25,-0.51 -2.17,-0.43 -2.13,0.81 -1.25,0.81"/><polygon points="-2.17,-0.43 -2.08,-0.37 -2.00,0.75 -2.13,0.81"/><polygon points="-1.25,-0.51 -2.17,-0.43 -2.08,-0.37 -1.25,-0.43"/><polygon points="-1.25,0.81 -1.25,0.75 -2.00,0.75 -2.13,0.81"/><polygon points="2.02,-0.21 7.15,-0.10 6.86,-0.09 1.95,-0.19"/><polygon points="2.02,-0.05 1.95,-0.06 6.86,-0.03 7.15,-0.03"/><polygon points="6.02,-0.15 7.15,-0.13 6.86,-0.12 5.78,-0.14"/><polygon points="-2.02,-0.21 -7.15,-0.10 -6.86,-0.09 -1.95,-0.19"/><polygon points="-2.02,-0.05 -1.95,-0.06 -6.86,-0.03 -7.15,-0.03"/><polygon points="-6.02,-0.15 -7.15,-0.13 -6.86,-0.12 -5.78,-0.14"/><polygon points="1.98,-0.12 5.25,-0.08 4.93,-0.08 1.98,-0.11"/><polygon points="1.98,-0.01 1.98,-0.03 4.93,-0.04 5.25,-0.04"/><polygon points="-1.98,-0.12 -5.25,-0.08 -4.93,-0.08 -1.98,-0.11"/><polygon points="-1.98,-0.01 -1.98,-0.03 -4.93,-0.04 -5.25,-0.04"/><polygon points="1.72,-0.77 2.07,-5.02 2.07,-5.02 1.82,-0.77"/><polygon points="1.58,-0.77 1.99,-5.02 1.99,-5.02 1.58,-0.77"/><polygon points="2.00,-3.83 2.08,-4.81 2.08,-4.81 2.00,-3.83"/><polygon points="-1.72,-0.77 -2.07,-5.02 -2.07,-5.02 -1.82,-0.77"/><polygon points="-1.58,-0.77 -1.99,-5.02 -1.99,-5.02 -1.58,-0.77"/><polygon points="-2.00,-3.83 -2.08,-4.81 -2.08,-4.81 -2.00,-3.83"/><polygon points="-0.49,0.00 -0.77,-0.49 -0.83,-0.38 -0.61,0.00"/><polygon points="-0.77,-0.49 -1.33,-0.49 -1.27,-0.38 -0.83,-0.38"/><polygon points="-1.33,-0.49 -1.61,-0.00 -1.49,-0.00 -1.27,-0.38"/><polygon points="-1.61,-0.00 -1.33,0.49 -1.27,0.38 -1.49,-0.00"/><polygon points="-1.33,0.49 -0.77,0.49 -0.83,0.38 -1.27,0.38"/><polygon points="-0.77,0.49 -0.49,0.00 -0.61,0.00 -0.83,0.38"/><polygon points="-0.67,0.00 -0.86,-0.33 -1.24,-0.33 -1.43,-0.00 -1.24,0.33 -0.86,0.33"/><polygon points="1.61,0.00 1.33,-0.49 1.27,-0.38 1.49,0.00"/><polygon points="1.33,-0.49 0.77,-0.49 0.83,-0.38 1.27,-0.38"/><polygon points="0.77,-0.49 0.49,-0.00 0.61,-0.00 0.83,-0.38"/><polygon points="0.49,-0.00 0.77,0.49 0.83,0.38 0.61,-0.00"/><polygon points="0.77,0.49 1.33,0.49 1.27,0.38 0.83,0.38"/><polygon points="1.33,0.49 1.61,0.00 1.49,0.00 1.27,0.38"/><polygon points="1.43,0.00 1.24,-0.33 0.86,-0.33 0.67,-0.00 0.86,0.33 1.24,0.33"/></g></svg></div></div><figcaption>F-15C 평면 · 측면 · 정면</figcaption></figure>
+
+    </section>
+    <section class="page-break" id="ch2">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>조종석 시현</span></div>
+      <div class="chapter-banner"><span class="ch-num">CHAPTER 2</span><h1>제2장 조종석 시현</h1></div>
+      
+<h2>2.1 HUD와 계기 배치</h2>
+<figure><img src="../manual-series/img/f15-mrm.jpg" alt="AIM-120C를 선택하고 정면의 표적을 STT 록온한 상태" /><figcaption>AIM-120C를 선택하고 정면의 표적을 STT 록온한 상태</figcaption></figure>
+<table>
+  <thead><tr><th>위치</th><th>시현</th><th>읽는 법</th></tr></thead>
+  <tbody>
+    <tr><td>상단 중앙</td><td>방위 테이프</td><td>현재 기수 방위.</td></tr>
+    <tr><td>좌측 · 우측 세로 눈금</td><td>속도(kt) · 고도(m)</td><td>아래에 마하수, 현재 G와 한계 G, 받음각, 지면 고도(AGL), 승강률이 붙는다.</td></tr>
+    <tr><td>우측 막대</td><td>발사 가능 영역(DLZ)</td><td>Rmax, 현재 거리, 접근 속도. 하단에 IN NEZ / IN RANGE / OUT RNG 지시.</td></tr>
+    <tr><td>표적 위 다이아몬드</td><td>록온 표적</td><td>거리, 식별 결과, 접근 속도(Vc), 진행 방향 화살표.</td></tr>
+    <tr><td>좌측 하단</td><td>B-스코프</td><td>레이더 모드(RWS/TWS/STT)와 거리 눈금.</td></tr>
+    <tr><td>하단 중앙 좌</td><td>기체 상태</td><td>스로틀, 연료, 부위별 손상, 플레어·채프 잔량과 사출 모드.</td></tr>
+    <tr><td>우측 하단</td><td>무장 목록 · RWR</td><td>선택 무장과 잔량. 원형 시현은 위협 방위.</td></tr>
+  </tbody>
+</table>
+<div class="callout note"><span class="callout-title">참고 (NOTE)</span>비행제어(FCS), 착륙장치, 플랩, 시점 상태는 기체 상태창 아래 띠에 표시된다.</div>
+
+    </section>
+    <section class="page-break" id="ch3">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>무장 계통</span></div>
+      <div class="chapter-banner"><span class="ch-num">CHAPTER 3</span><h1>제3장 무장 계통</h1></div>
+      
+<h2>3.1 스테이션</h2>
+<p>F-15C는 주익 파일런 6곳, 동체 양옆 CFT 랙 2곳, 동체 중앙 1곳을 쓴다. 외익 안쪽의 습식 스테이션과 중앙 스테이션에는 연료탱크를 달 수 있다. F-15J는 동체 반매립 4곳에 중거리 미사일을 싣는다.</p>
+
+<h3>F-15C</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="660" height="337" viewBox="-7.72 -5.59 15.44 7.88"><g fill="#6b7a90" stroke="#3b475a" stroke-width="0.014" stroke-linejoin="round"><polygon points="0.00,-0.02 -0.51,-0.44 0.51,-0.44"/><polygon points="0.00,-0.02 0.51,-0.44 0.89,-0.01"/><polygon points="0.00,-0.02 -0.89,-0.01 -0.51,-0.44"/><polygon points="0.00,-0.02 0.89,-0.01 0.51,0.29"/><polygon points="0.00,-0.02 -0.51,0.29 -0.89,-0.01"/><polygon points="0.00,-0.02 0.51,0.29 -0.51,0.29"/><polygon points="-0.51,-0.44 0.51,-0.44 1.02,-0.77 -1.02,-0.77"/><polygon points="0.51,-0.44 0.89,-0.01 1.65,-0.06 1.02,-0.77"/><polygon points="-0.89,-0.01 -0.51,-0.44 -1.02,-0.77 -1.65,-0.06"/><polygon points="0.89,-0.01 0.47,0.29 0.94,0.56 1.65,-0.06"/><polygon points="-0.47,0.29 -0.89,-0.01 -1.65,-0.06 -0.94,0.56"/><polygon points="-0.47,0.29 -0.94,0.56 0.94,0.56 0.47,0.29"/><polygon points="-1.02,-0.77 1.02,-0.77 1.36,-0.86 -1.36,-0.86"/><polygon points="1.02,-0.77 1.65,-0.06 2.12,-0.08 1.36,-0.86"/><polygon points="-1.65,-0.06 -1.02,-0.77 -1.36,-0.86 -2.12,-0.08"/><polygon points="1.65,-0.06 0.94,0.56 1.25,0.63 2.12,-0.08"/><polygon points="-0.94,0.56 -1.65,-0.06 -2.12,-0.08 -1.25,0.63"/><polygon points="-0.94,0.56 -1.25,0.63 1.25,0.63 0.94,0.56"/><polygon points="-1.36,-0.86 1.36,-0.86 1.31,-0.81 -1.31,-0.81"/><polygon points="1.36,-0.86 2.12,-0.08 2.08,-0.06 1.31,-0.81"/><polygon points="-2.12,-0.08 -1.36,-0.86 -1.31,-0.81 -2.08,-0.06"/><polygon points="2.12,-0.08 1.25,0.63 1.21,0.59 2.08,-0.06"/><polygon points="-1.25,0.63 -2.12,-0.08 -2.08,-0.06 -1.21,0.59"/><polygon points="-1.25,0.63 -1.21,0.59 1.21,0.59 1.25,0.63"/><polygon points="-1.31,-0.81 1.31,-0.81 1.14,-0.64 -1.14,-0.64"/><polygon points="1.31,-0.81 2.08,-0.06 1.78,-0.04 1.14,-0.64"/><polygon points="-2.08,-0.06 -1.31,-0.81 -1.14,-0.64 -1.78,-0.04"/><polygon points="2.08,-0.06 1.21,0.59 1.05,0.46 1.78,-0.04"/><polygon points="-1.21,0.59 -2.08,-0.06 -1.78,-0.04 -1.05,0.46"/><polygon points="-1.21,0.59 -1.05,0.46 1.05,0.46 1.21,0.59"/><polygon points="-1.25,-0.64 1.25,-0.64 1.78,-0.04 1.25,0.46 -1.25,0.46 -1.78,-0.04"/><polygon points="-0.26,-0.76 0.26,-0.76 0.35,-1.64 -0.35,-1.64"/><polygon points="-0.35,-1.64 0.35,-1.64 0.30,-1.51 -0.30,-1.51"/><polygon points="-0.30,-1.51 0.30,-1.51 0.29,-0.78 -0.29,-0.78"/><polygon points="0.26,-0.76 0.76,-0.72 0.35,-1.64"/><polygon points="0.76,-0.72 0.71,-0.72 0.30,-1.51 0.35,-1.64"/><polygon points="0.71,-0.72 0.29,-0.78 0.30,-1.51"/><polygon points="-0.26,-0.76 -0.76,-0.72 -0.35,-1.64"/><polygon points="-0.76,-0.72 -0.71,-0.72 -0.30,-1.51 -0.35,-1.64"/><polygon points="-0.71,-0.72 -0.29,-0.78 -0.30,-1.51"/><polygon points="1.25,-0.51 2.17,-0.43 2.13,0.81 1.25,0.81"/><polygon points="2.17,-0.43 2.08,-0.37 2.00,0.75 2.13,0.81"/><polygon points="1.25,-0.51 2.17,-0.43 2.08,-0.37 1.25,-0.43"/><polygon points="1.25,0.81 1.25,0.75 2.00,0.75 2.13,0.81"/><polygon points="-1.25,-0.51 -2.17,-0.43 -2.13,0.81 -1.25,0.81"/><polygon points="-2.17,-0.43 -2.08,-0.37 -2.00,0.75 -2.13,0.81"/><polygon points="-1.25,-0.51 -2.17,-0.43 -2.08,-0.37 -1.25,-0.43"/><polygon points="-1.25,0.81 -1.25,0.75 -2.00,0.75 -2.13,0.81"/><polygon points="2.02,-0.21 7.15,-0.10 6.86,-0.09 1.95,-0.19"/><polygon points="2.02,-0.05 1.95,-0.06 6.86,-0.03 7.15,-0.03"/><polygon points="6.02,-0.15 7.15,-0.13 6.86,-0.12 5.78,-0.14"/><polygon points="-2.02,-0.21 -7.15,-0.10 -6.86,-0.09 -1.95,-0.19"/><polygon points="-2.02,-0.05 -1.95,-0.06 -6.86,-0.03 -7.15,-0.03"/><polygon points="-6.02,-0.15 -7.15,-0.13 -6.86,-0.12 -5.78,-0.14"/><polygon points="1.98,-0.12 5.25,-0.08 4.93,-0.08 1.98,-0.11"/><polygon points="1.98,-0.01 1.98,-0.03 4.93,-0.04 5.25,-0.04"/><polygon points="-1.98,-0.12 -5.25,-0.08 -4.93,-0.08 -1.98,-0.11"/><polygon points="-1.98,-0.01 -1.98,-0.03 -4.93,-0.04 -5.25,-0.04"/><polygon points="1.72,-0.77 2.07,-5.02 2.07,-5.02 1.82,-0.77"/><polygon points="1.58,-0.77 1.99,-5.02 1.99,-5.02 1.58,-0.77"/><polygon points="2.00,-3.83 2.08,-4.81 2.08,-4.81 2.00,-3.83"/><polygon points="-1.72,-0.77 -2.07,-5.02 -2.07,-5.02 -1.82,-0.77"/><polygon points="-1.58,-0.77 -1.99,-5.02 -1.99,-5.02 -1.58,-0.77"/><polygon points="-2.00,-3.83 -2.08,-4.81 -2.08,-4.81 -2.00,-3.83"/><polygon points="-0.49,0.00 -0.77,-0.49 -0.83,-0.38 -0.61,0.00"/><polygon points="-0.77,-0.49 -1.33,-0.49 -1.27,-0.38 -0.83,-0.38"/><polygon points="-1.33,-0.49 -1.61,-0.00 -1.49,-0.00 -1.27,-0.38"/><polygon points="-1.61,-0.00 -1.33,0.49 -1.27,0.38 -1.49,-0.00"/><polygon points="-1.33,0.49 -0.77,0.49 -0.83,0.38 -1.27,0.38"/><polygon points="-0.77,0.49 -0.49,0.00 -0.61,0.00 -0.83,0.38"/><polygon points="-0.67,0.00 -0.86,-0.33 -1.24,-0.33 -1.43,-0.00 -1.24,0.33 -0.86,0.33"/><polygon points="1.61,0.00 1.33,-0.49 1.27,-0.38 1.49,0.00"/><polygon points="1.33,-0.49 0.77,-0.49 0.83,-0.38 1.27,-0.38"/><polygon points="0.77,-0.49 0.49,-0.00 0.61,-0.00 0.83,-0.38"/><polygon points="0.49,-0.00 0.77,0.49 0.83,0.38 0.61,-0.00"/><polygon points="0.77,0.49 1.33,0.49 1.27,0.38 0.83,0.38"/><polygon points="1.33,0.49 1.61,0.00 1.49,0.00 1.27,0.38"/><polygon points="1.43,0.00 1.24,-0.33 0.86,-0.33 0.67,-0.00 0.86,0.33 1.24,0.33"/></g><line x1="-5.8629999999999995" y1="1.0817" x2="-5.8629999999999995" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="-5.8629999999999995" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="-5.8629999999999995" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">1</text><line x1="-4.147" y1="1.0817" x2="-4.147" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="-4.147" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="-4.147" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">2</text><line x1="-3.1460000000000004" y1="1.0817" x2="-3.1460000000000004" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="-3.1460000000000004" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="-3.1460000000000004" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">3</text><line x1="-1.5730000000000002" y1="1.0817" x2="-1.5730000000000002" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="-1.5730000000000002" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="-1.5730000000000002" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">4</text><line x1="0" y1="1.0817" x2="0" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="0" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="0" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">5</text><line x1="1.5730000000000002" y1="1.0817" x2="1.5730000000000002" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="1.5730000000000002" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="1.5730000000000002" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">6</text><line x1="3.1460000000000004" y1="1.0817" x2="3.1460000000000004" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="3.1460000000000004" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="3.1460000000000004" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">7</text><line x1="4.147" y1="1.0817" x2="4.147" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="4.147" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="4.147" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">8</text><line x1="5.8629999999999995" y1="1.0817" x2="5.8629999999999995" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="5.8629999999999995" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="5.8629999999999995" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">9</text></svg><figcaption>정면에서 본 스테이션 위치</figcaption></figure>
+<table class="compact"><thead><tr><th>번호</th><th>위치</th><th>탑재 선택</th></tr></thead><tbody><tr><td><b>1</b></td><td>좌 외측 레일</td><td>AIM-9X, AIM-120C, AIM-7M</td></tr><tr><td><b>2</b></td><td>좌 주익 습식</td><td>연료탱크, Mk 84, AGM-65, 하푼</td></tr><tr><td><b>3</b></td><td>좌 내측 레일</td><td>AIM-9X, AIM-120C, AIM-7M</td></tr><tr><td><b>4</b></td><td>좌 CFT 랙</td><td>AIM-120C ×2, AIM-7M ×2, Mk 84 ×2, AGM-65, 하푼</td></tr><tr><td><b>5</b></td><td>동체 중앙 습식</td><td>연료탱크, Mk 84</td></tr><tr><td><b>6</b></td><td>우 CFT 랙</td><td>AIM-120C ×2, AIM-7M ×2, Mk 84 ×2, AGM-65, 하푼</td></tr><tr><td><b>7</b></td><td>우 내측 레일</td><td>AIM-9X, AIM-120C, AIM-7M</td></tr><tr><td><b>8</b></td><td>우 주익 습식</td><td>연료탱크, Mk 84, AGM-65, 하푼</td></tr><tr><td><b>9</b></td><td>우 외측 레일</td><td>AIM-9X, AIM-120C, AIM-7M</td></tr></tbody></table>
+<h3>F-15J</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="660" height="366" viewBox="-7.72 -5.59 15.44 8.57"><g fill="#6b7a90" stroke="#3b475a" stroke-width="0.014" stroke-linejoin="round"><polygon points="0.00,-0.02 -0.51,-0.44 0.51,-0.44"/><polygon points="0.00,-0.02 0.51,-0.44 0.89,-0.01"/><polygon points="0.00,-0.02 -0.89,-0.01 -0.51,-0.44"/><polygon points="0.00,-0.02 0.89,-0.01 0.51,0.29"/><polygon points="0.00,-0.02 -0.51,0.29 -0.89,-0.01"/><polygon points="0.00,-0.02 0.51,0.29 -0.51,0.29"/><polygon points="-0.51,-0.44 0.51,-0.44 1.02,-0.77 -1.02,-0.77"/><polygon points="0.51,-0.44 0.89,-0.01 1.65,-0.06 1.02,-0.77"/><polygon points="-0.89,-0.01 -0.51,-0.44 -1.02,-0.77 -1.65,-0.06"/><polygon points="0.89,-0.01 0.47,0.29 0.94,0.56 1.65,-0.06"/><polygon points="-0.47,0.29 -0.89,-0.01 -1.65,-0.06 -0.94,0.56"/><polygon points="-0.47,0.29 -0.94,0.56 0.94,0.56 0.47,0.29"/><polygon points="-1.02,-0.77 1.02,-0.77 1.36,-0.86 -1.36,-0.86"/><polygon points="1.02,-0.77 1.65,-0.06 2.12,-0.08 1.36,-0.86"/><polygon points="-1.65,-0.06 -1.02,-0.77 -1.36,-0.86 -2.12,-0.08"/><polygon points="1.65,-0.06 0.94,0.56 1.25,0.63 2.12,-0.08"/><polygon points="-0.94,0.56 -1.65,-0.06 -2.12,-0.08 -1.25,0.63"/><polygon points="-0.94,0.56 -1.25,0.63 1.25,0.63 0.94,0.56"/><polygon points="-1.36,-0.86 1.36,-0.86 1.31,-0.81 -1.31,-0.81"/><polygon points="1.36,-0.86 2.12,-0.08 2.08,-0.06 1.31,-0.81"/><polygon points="-2.12,-0.08 -1.36,-0.86 -1.31,-0.81 -2.08,-0.06"/><polygon points="2.12,-0.08 1.25,0.63 1.21,0.59 2.08,-0.06"/><polygon points="-1.25,0.63 -2.12,-0.08 -2.08,-0.06 -1.21,0.59"/><polygon points="-1.25,0.63 -1.21,0.59 1.21,0.59 1.25,0.63"/><polygon points="-1.31,-0.81 1.31,-0.81 1.14,-0.64 -1.14,-0.64"/><polygon points="1.31,-0.81 2.08,-0.06 1.78,-0.04 1.14,-0.64"/><polygon points="-2.08,-0.06 -1.31,-0.81 -1.14,-0.64 -1.78,-0.04"/><polygon points="2.08,-0.06 1.21,0.59 1.05,0.46 1.78,-0.04"/><polygon points="-1.21,0.59 -2.08,-0.06 -1.78,-0.04 -1.05,0.46"/><polygon points="-1.21,0.59 -1.05,0.46 1.05,0.46 1.21,0.59"/><polygon points="-1.25,-0.64 1.25,-0.64 1.78,-0.04 1.25,0.46 -1.25,0.46 -1.78,-0.04"/><polygon points="-0.26,-0.76 0.26,-0.76 0.35,-1.64 -0.35,-1.64"/><polygon points="-0.35,-1.64 0.35,-1.64 0.30,-1.51 -0.30,-1.51"/><polygon points="-0.30,-1.51 0.30,-1.51 0.29,-0.78 -0.29,-0.78"/><polygon points="0.26,-0.76 0.76,-0.72 0.35,-1.64"/><polygon points="0.76,-0.72 0.71,-0.72 0.30,-1.51 0.35,-1.64"/><polygon points="0.71,-0.72 0.29,-0.78 0.30,-1.51"/><polygon points="-0.26,-0.76 -0.76,-0.72 -0.35,-1.64"/><polygon points="-0.76,-0.72 -0.71,-0.72 -0.30,-1.51 -0.35,-1.64"/><polygon points="-0.71,-0.72 -0.29,-0.78 -0.30,-1.51"/><polygon points="1.25,-0.51 2.17,-0.43 2.13,0.81 1.25,0.81"/><polygon points="2.17,-0.43 2.08,-0.37 2.00,0.75 2.13,0.81"/><polygon points="1.25,-0.51 2.17,-0.43 2.08,-0.37 1.25,-0.43"/><polygon points="1.25,0.81 1.25,0.75 2.00,0.75 2.13,0.81"/><polygon points="-1.25,-0.51 -2.17,-0.43 -2.13,0.81 -1.25,0.81"/><polygon points="-2.17,-0.43 -2.08,-0.37 -2.00,0.75 -2.13,0.81"/><polygon points="-1.25,-0.51 -2.17,-0.43 -2.08,-0.37 -1.25,-0.43"/><polygon points="-1.25,0.81 -1.25,0.75 -2.00,0.75 -2.13,0.81"/><polygon points="2.02,-0.21 7.15,-0.10 6.86,-0.09 1.95,-0.19"/><polygon points="2.02,-0.05 1.95,-0.06 6.86,-0.03 7.15,-0.03"/><polygon points="6.02,-0.15 7.15,-0.13 6.86,-0.12 5.78,-0.14"/><polygon points="-2.02,-0.21 -7.15,-0.10 -6.86,-0.09 -1.95,-0.19"/><polygon points="-2.02,-0.05 -1.95,-0.06 -6.86,-0.03 -7.15,-0.03"/><polygon points="-6.02,-0.15 -7.15,-0.13 -6.86,-0.12 -5.78,-0.14"/><polygon points="1.98,-0.12 5.25,-0.08 4.93,-0.08 1.98,-0.11"/><polygon points="1.98,-0.01 1.98,-0.03 4.93,-0.04 5.25,-0.04"/><polygon points="-1.98,-0.12 -5.25,-0.08 -4.93,-0.08 -1.98,-0.11"/><polygon points="-1.98,-0.01 -1.98,-0.03 -4.93,-0.04 -5.25,-0.04"/><polygon points="1.72,-0.77 2.07,-5.02 2.07,-5.02 1.82,-0.77"/><polygon points="1.58,-0.77 1.99,-5.02 1.99,-5.02 1.58,-0.77"/><polygon points="2.00,-3.83 2.08,-4.81 2.08,-4.81 2.00,-3.83"/><polygon points="-1.72,-0.77 -2.07,-5.02 -2.07,-5.02 -1.82,-0.77"/><polygon points="-1.58,-0.77 -1.99,-5.02 -1.99,-5.02 -1.58,-0.77"/><polygon points="-2.00,-3.83 -2.08,-4.81 -2.08,-4.81 -2.00,-3.83"/><polygon points="-0.49,0.00 -0.77,-0.49 -0.83,-0.38 -0.61,0.00"/><polygon points="-0.77,-0.49 -1.33,-0.49 -1.27,-0.38 -0.83,-0.38"/><polygon points="-1.33,-0.49 -1.61,-0.00 -1.49,-0.00 -1.27,-0.38"/><polygon points="-1.61,-0.00 -1.33,0.49 -1.27,0.38 -1.49,-0.00"/><polygon points="-1.33,0.49 -0.77,0.49 -0.83,0.38 -1.27,0.38"/><polygon points="-0.77,0.49 -0.49,0.00 -0.61,0.00 -0.83,0.38"/><polygon points="-0.67,0.00 -0.86,-0.33 -1.24,-0.33 -1.43,-0.00 -1.24,0.33 -0.86,0.33"/><polygon points="1.61,0.00 1.33,-0.49 1.27,-0.38 1.49,0.00"/><polygon points="1.33,-0.49 0.77,-0.49 0.83,-0.38 1.27,-0.38"/><polygon points="0.77,-0.49 0.49,-0.00 0.61,-0.00 0.83,-0.38"/><polygon points="0.49,-0.00 0.77,0.49 0.83,0.38 0.61,-0.00"/><polygon points="0.77,0.49 1.33,0.49 1.27,0.38 0.83,0.38"/><polygon points="1.33,0.49 1.61,0.00 1.49,0.00 1.27,0.38"/><polygon points="1.43,0.00 1.24,-0.33 0.86,-0.33 0.67,-0.00 0.86,0.33 1.24,0.33"/></g><line x1="-5.577000000000001" y1="1.0817" x2="-5.577000000000001" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="-5.577000000000001" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="-5.577000000000001" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">1</text><line x1="-3.289" y1="1.0817" x2="-3.289" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="-3.289" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="-3.289" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">2</text><line x1="-1.5730000000000002" y1="1.0817" x2="-1.5730000000000002" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="-1.5730000000000002" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="-1.5730000000000002" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">3</text><line x1="-1.5730000000000002" y1="1.0817" x2="-1.5730000000000002" y2="2.25287" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="-1.5730000000000002" cy="2.55317" r="0.3003" fill="#0f2c4c"/><text x="-1.5730000000000002" y="2.667284" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">4</text><line x1="0" y1="1.0817" x2="0" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="0" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="0" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">5</text><line x1="1.5730000000000002" y1="1.0817" x2="1.5730000000000002" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="1.5730000000000002" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="1.5730000000000002" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">6</text><line x1="1.5730000000000002" y1="1.0817" x2="1.5730000000000002" y2="2.25287" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="1.5730000000000002" cy="2.55317" r="0.3003" fill="#0f2c4c"/><text x="1.5730000000000002" y="2.667284" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">7</text><line x1="3.289" y1="1.0817" x2="3.289" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="3.289" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="3.289" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">8</text><line x1="5.577000000000001" y1="1.0817" x2="5.577000000000001" y2="1.5621800000000001" stroke="#8a98ad" stroke-width="0.036036"/><circle cx="5.577000000000001" cy="1.8624800000000001" r="0.3003" fill="#0f2c4c"/><text x="5.577000000000001" y="1.9765940000000002" font-size="0.345345" text-anchor="middle" fill="#fff" font-family="Consolas,monospace">9</text></svg><figcaption>정면에서 본 스테이션 위치</figcaption></figure>
+<table class="compact"><thead><tr><th>번호</th><th>위치</th><th>탑재 선택</th></tr></thead><tbody><tr><td><b>1</b></td><td>좌 외익 W-L2</td><td>AAM-3 ×2, AAM-5 ×2, AIM-9M ×2, AAM-3, AAM-5, AIM-9M, AAM-4B, AIM-7F</td></tr><tr><td><b>2</b></td><td>좌 내익 W-L1</td><td>GBU-32, Mk 84, Mk 83 ×2, AAM-4B, AIM-7F, 연료탱크</td></tr><tr><td><b>3</b></td><td>동체 좌전방 반매립</td><td>AAM-4B, AIM-7F</td></tr><tr><td><b>4</b></td><td>동체 좌후방 반매립</td><td>AAM-4B, AIM-7F</td></tr><tr><td><b>5</b></td><td>동체 중앙 CL</td><td>연료탱크, Mk 84, GBU-32</td></tr><tr><td><b>6</b></td><td>동체 우전방 반매립</td><td>AAM-4B, AIM-7F</td></tr><tr><td><b>7</b></td><td>동체 우후방 반매립</td><td>AAM-4B, AIM-7F</td></tr><tr><td><b>8</b></td><td>우 내익 W-R1</td><td>GBU-32, Mk 84, Mk 83 ×2, AAM-4B, AIM-7F, 연료탱크</td></tr><tr><td><b>9</b></td><td>우 외익 W-R2</td><td>AAM-3 ×2, AAM-5 ×2, AIM-9M ×2, AAM-3, AAM-5, AIM-9M, AAM-4B, AIM-7F</td></tr></tbody></table>
+<h2>3.2 표준 장착</h2>
+<h3>F-15C</h3><table class="compact"><thead><tr><th>임무</th><th>장착</th></tr></thead><tbody><tr><td><b>제공</b></td><td>AIM-9X ×4, AIM-120C ×8</td></tr><tr><td><b>제공</b></td><td>AIM-9X ×4, AIM-120C ×4, AIM-7M ×4</td></tr><tr><td><b>타격</b></td><td>AIM-9X ×2, AIM-120C ×2, Mk 84 ×4, AGM-65 ×2</td></tr></tbody></table><h3>F-15J</h3><table class="compact"><thead><tr><th>임무</th><th>장착</th></tr></thead><tbody><tr><td><b>제공</b></td><td>AAM-3 ×4, AAM-4B ×4</td></tr><tr><td><b>제공</b></td><td>AAM-3 ×4, AIM-7F ×4</td></tr><tr><td><b>제공</b></td><td>AAM-3 ×2, AAM-4B ×4, AIM-7F ×2</td></tr><tr><td><b>타격</b></td><td>AAM-3 ×4, AAM-4B ×4, Mk 84 ×2</td></tr><tr><td><b>타격</b></td><td>AAM-3 ×2, AAM-4B ×4, GBU-32 ×4</td></tr><tr><td><b>대함</b></td><td>AAM-3 ×2, AAM-4B ×2, GBU-32 ×4</td></tr><tr><td><b>대함</b></td><td>AAM-3 ×2, AAM-4B ×2, Mk 84 ×4</td></tr></tbody></table>
+<div class="callout note"><span class="callout-title">참고 (NOTE)</span>표의 장착은 모든 무장을 지급받은 상태다. 지급 전인 무장은 같은 종류의 이전 형식(AIM-9M, AIM-7M, Mk 84 등)으로 대체된다.</div>
+<h2>3.3 비상 투하</h2>
+<p>기동이 급하거나 엔진이 상했으면 외부 무장과 연료탱크를 투하한다. 투하하면 중량과 항력이 줄어 선회와 가속이 회복된다. 레일에 남은 공대공 미사일은 이탈 후 재교전에 필요하므로 마지막까지 남긴다.</p>
+
+    </section>
+    <section class="page-break" id="ch4">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>레이더</span></div>
+      <div class="chapter-banner"><span class="ch-num">CHAPTER 4</span><h1>제4장 레이더</h1></div>
+      
+<h2>4.1 제원</h2>
+<table><thead><tr><th>항목</th><th>F-15C</th><th>F-15J</th></tr></thead><tbody><tr><td><b>레이더</b></td><td>AN/APG-63(V)1</td><td>AN/APG-63(J) PD</td></tr><tr><td><b>방식</b></td><td>기계식 펄스 도플러</td><td>기계식 펄스 도플러</td></tr><tr><td><b>탐지 / 록온 (전투기급)</b></td><td>112 km / 88 km</td><td>112 km / 88 km</td></tr><tr><td><b>조사각 (좌우 / 상하)</b></td><td>±62° / ±60°</td><td>±62° / ±60°</td></tr><tr><td><b>하방 탐색 거리</b></td><td>92%</td><td>92%</td></tr><tr><td><b>동시 록온</b></td><td>1기</td><td>1기</td></tr><tr><td><b>TWS 다표적 살보</b></td><td>불가</td><td>불가</td></tr><tr><td><b>표적 식별 (NCTR)</b></td><td>크기 등급</td><td>크기 등급</td></tr></tbody></table>
+<p>APG-63 계열은 기계식 안테나의 펄스 도플러 레이더다. 거리는 전투기급 비스텔스 표적 기준이며, 폭격기급은 더 멀리, 스텔스 표적은 훨씬 가까이에서 잡힌다.</p>
+<h2>4.2 탐색 (RWS)</h2>
+<figure><img src="../manual-series/img/f15-rws.jpg" alt="RWS 탐색. B-스코프의 점이 접촉이다" /><figcaption>RWS 탐색. B-스코프의 점이 접촉이다</figcaption></figure>
+<ol>
+  <li>레이더를 켜고 RWS로 전방을 훑는다. 접촉 갱신은 약 2.4초 간격이다.</li>
+  <li>표적은 좌우 조사각 안에 있어야 한다. 선회 중에는 기수를 표적 쪽에 둔다.</li>
+  <li>400 m 이상 아래의 표적을 저고도에서 내려다보면 탐지 거리가 줄어든다.</li>
+</ol>
+<h2>4.3 TWS와 STT</h2>
+<ol>
+  <li>표적을 한 번 지정하면 TWS 항적이 된다. 탐색이 이어지고 상대 RWR에는 록온 경보가 뜨지 않는다.</li>
+  <li>연달아 두 번 지정하면 STT 록온한다. 갱신은 연속이지만 상대에게 경보가 뜨고, <b>다른 항적의 갱신이 멈춘다.</b></li>
+  <li>다수 교전에서는 TWS로 상황을 보고, 발사 직전에만 STT로 올린다.</li>
+</ol>
+<div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>STT는 록온 거리 이탈, 도플러 노치, 지형 차폐, 적 재밍으로 풀린다. 이 레이더는 상대가 직각(빔) 기동을 하면 놓치기 쉽다. 록온 상실 표시가 뜨면 조사 중인 AIM-7M이 있는지 먼저 확인한다.</div>
+<h2>4.4 식별</h2>
+<p>비협조 표적 식별(NCTR)은 크기 등급까지만 알려 준다. 기종은 데이터링크 정보나 육안으로 확인한다.</p>
+
+    </section>
+    <section class="page-break" id="ch5">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>공대공 무장 운용</span></div>
+      <div class="chapter-banner"><span class="ch-num">CHAPTER 5</span><h1>제5장 공대공 무장 운용</h1></div>
+      
+<h2>5.1 무장 제원</h2>
+<table class="compact"><thead><tr><th>무장</th><th>유도</th><th>사거리 (1 km / 10 km 고도)</th><th>능동 탐색</th><th>최대 G</th><th>대항책</th><th>운용</th></tr></thead><tbody><tr><td><b>AIM-9X</b></td><td>적외선</td><td>록온 후미 12 km · 정면 8 km</td><td>—</td><td>75</td><td>영상 적외선</td><td>F-15C</td></tr><tr><td><b>AIM-120C</b></td><td>능동 레이더</td><td>59 km / 90 km</td><td>7 km</td><td>40</td><td>—</td><td>F-15C</td></tr><tr><td><b>AIM-7M</b></td><td>반능동 레이더</td><td>43 km / 65 km</td><td>—</td><td>35</td><td>—</td><td>F-15C, F-15J</td></tr><tr><td><b>AAM-3</b></td><td>적외선</td><td>록온 후미 12 km · 정면 8 km</td><td>—</td><td>42</td><td>시야 축소</td><td>F-15J</td></tr><tr><td><b>AAM-5</b></td><td>적외선</td><td>록온 후미 12 km · 정면 8 km</td><td>—</td><td>72</td><td>영상 적외선</td><td>F-15J</td></tr><tr><td><b>AIM-9M</b></td><td>적외선</td><td>록온 후미 12 km · 정면 8 km</td><td>—</td><td>35</td><td>추적 일시 정지</td><td>F-15J</td></tr><tr><td><b>AAM-4B</b></td><td>능동 레이더</td><td>122 km / 122 km</td><td>14.5 km</td><td>40</td><td>—</td><td>F-15J</td></tr></tbody></table>
+<p>허용 거리는 발사가 승인되는 한계이며 명중을 보장하지 않는다. 명중 가능성은 DLZ의 필중 구역으로 판단한다.</p>
+<h2>5.2 능동 레이더 미사일 (AIM-120C · AAM-4B)</h2>
+<ol>
+  <li>표적을 TWS 또는 STT로 추적한다.</li>
+  <li>무장을 선택하고 DLZ를 확인한다. IN NEZ면 즉시 쏜다. IN RANGE면 상대가 돌아서면 빗나갈 것을 각오한다.</li>
+  <li>발사 호출은 FOX THREE. 도달 예상 시간과 능동 탐색까지 남은 시간이 시현된다.</li>
+  <li>PITBULL 전까지 항적을 유지한다. 레이더 창 안에 표적을 두고 기수를 최대한 옆으로 빼면 적과의 접근 속도를 줄일 수 있다.</li>
+  <li>PITBULL 뒤에는 이탈해도 된다.</li>
+</ol>
+<div class="callout warning"><span class="callout-title">경고 (WARNING)</span>중간 유도가 끊긴 미사일은 시커에 처음 잡히는 가장 가까운 기체를 피아 구분 없이 쫓는다. 아군이 섞인 공역에서는 PITBULL까지 추적을 유지한다.</div>
+<h2>5.3 반능동 레이더 미사일 (AIM-7M · AIM-7F)</h2>
+<ol>
+  <li>STT 록온한다. TWS에서는 발사할 수 없다.</li>
+  <li>DLZ 확인 후 발사한다. 호출은 FOX ONE.</li>
+  <li><b>명중할 때까지 STT를 유지한다.</b> 조명이 0.8초 넘게 끊기면 유도를 잃는다.</li>
+</ol>
+<h2>5.4 적외선 미사일 (AIM-9 · AAM-3 · AAM-5)</h2>
+<figure><img src="../manual-series/img/f15-srm.jpg" alt="시커 록온. IR SEEKER LOCK이 켜지고 시커 원이 표적을 감싼다" /><figcaption>시커 록온. IR SEEKER LOCK이 켜지고 시커 원이 표적을 감싼다</figcaption></figure>
+<ol>
+  <li>표적을 시커 원에 넣는다. 레이더 STT 표적이 있으면 시커가 그쪽을 스스로 지향한다(SEAM).</li>
+  <li>IR SEEKER LOCK과 신호음을 확인하고 발사한다. 호출은 FOX TWO.</li>
+  <li>AIM-9X와 AAM-5는 록온을 3초가량 유지한 뒤 쏘면 플레어에 거의 속지 않는다. AIM-9M은 플레어를 만나면 잠시 추적을 멈춘다. AAM-3는 표적에 가까워질수록 플레어를 걸러낸다.</li>
+  <li>최소 거리(약 550 m) 안에서는 기총으로 바꾼다.</li>
+</ol>
+<h2>5.5 기총 (M61A1 20 mm)</h2>
+<figure><img src="../manual-series/img/f15-gun.jpg" alt="기총 선택. 리드 피퍼와 거리 · 탄 비행시간이 시현된다" /><figcaption>기총 선택. 리드 피퍼와 거리 · 탄 비행시간이 시현된다</figcaption></figure>
+<table><thead><tr><th>항목</th><th>F-15C</th><th>F-15J</th></tr></thead><tbody><tr><td><b>기총</b></td><td>M61A1 20mm</td><td>M61A1 20mm</td></tr><tr><td><b>장탄수</b></td><td>512발</td><td>940발</td></tr><tr><td><b>발사율</b></td><td>6,000발/분</td><td>6,000발/분</td></tr><tr><td><b>총 사격 시간</b></td><td>5.1초</td><td>9.4초</td></tr><tr><td><b>탄띠 (공대공)</b></td><td>고폭소이예광탄 · 고폭소이탄 · 반철갑고폭소이탄 · 철갑소이탄</td><td>고폭소이예광탄 · 고폭소이탄 · 반철갑고폭소이탄 · 철갑소이탄</td></tr></tbody></table>
+<ol>
+  <li>표적을 TWS 또는 STT로 추적하면 리드 피퍼가 뜬다. 유효 거리는 80~2,000 m, 비행시간 2.3초 이내다.</li>
+  <li>피퍼를 표적에 겹친다. 사격 중 피퍼가 기수 10° 안에 있으면 비행제어계통이 기수를 거든다.</li>
+  <li>탄은 동체나 날개에 닿아야 맞는다. 표적의 윗면이나 아랫면이 보일 때 쏜다. 정후방·정면은 맞힐 면이 좁다.</li>
+  <li>500~800 m에서 0.5~1초씩 끊어 쏜다.</li>
+</ol>
+
+    </section>
+    <section class="page-break" id="ch6">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>공대지 무장 운용</span></div>
+      <div class="chapter-banner"><span class="ch-num">CHAPTER 6</span><h1>제6장 공대지 무장 운용</h1></div>
+      
+<h2>6.1 무유도 폭탄 (Mk 84)</h2>
+<figure><img src="../manual-series/img/f15-ccip.jpg" alt="CCIP. 흰 조준원이 예상 탄착점이며 아래에 낙하 시간과 거리가 뜬다" /><figcaption>CCIP. 흰 조준원이 예상 탄착점이며 아래에 낙하 시간과 거리가 뜬다</figcaption></figure>
+<ol>
+  <li><b>CCIP:</b> 30~45° 강하로 진입해 탄착점을 표적에 올리고 투하한다.</li>
+  <li><b>CCRP:</b> 표적을 지정하고 수평으로 진입해 투하 지시에 맞춰 놓는다.</li>
+  <li>투하 직후 이탈한다. 대공포 유효 거리(약 4.5 km) 안에서 직선으로 빠지지 않는다.</li>
+</ol>
+<h2>6.2 유도 폭탄 (GBU-32, F-15J)</h2>
+<p>좌표를 지정해 투하하면 스스로 활공해 간다. 고도와 속도가 높을수록 멀리서 놓을 수 있다. 투하 뒤에는 조준을 유지할 필요가 없다.</p>
+<h2>6.3 공대지 · 대함 미사일 (AGM-65, 하푼)</h2>
+<p>AGM-65는 영상으로 표적을 잡고 쏜 뒤 이탈한다. 대함 미사일은 함정 레이더에 늦게 잡히도록 저고도에서 발사한다. 함정의 근접방어기관포는 한두 발을 쉽게 떨어뜨리므로 여러 발을 동시에 도달시킨다.</p>
+<div class="callout caution"><span class="callout-title">주의 (CAUTION)</span>F-15C는 지상 감시 레이더(GMTI)와 조준 포드가 없다. 표적은 목표 정보나 육안으로 잡는다.</div>
+
+    </section>
+    <section class="page-break" id="ch7">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>방어 체계</span></div>
+      <div class="chapter-banner"><span class="ch-num">CHAPTER 7</span><h1>제7장 방어 체계</h1></div>
+      
+<h2>7.1 레이더 경보 수신기 (RWR)</h2>
+<figure><img src="../manual-series/img/f15-rwr.jpg" alt="RWR. 노란 16은 록온 중인 F-16, 붉은 M은 접근 중인 능동 미사일" /><figcaption>RWR. 노란 16은 록온 중인 F-16, 붉은 M은 접근 중인 능동 미사일</figcaption></figure>
+<table><thead><tr><th>항목</th><th>F-15C</th><th>F-15J</th></tr></thead><tbody><tr><td><b>장비</b></td><td>AN/ALR-56C</td><td>J/APR-4A 디지털 RWR</td></tr><tr><td><b>플레어 / 채프</b></td><td>40 / 40</td><td>40 / 40</td></tr><tr><td><b>미사일 접근 경보</b></td><td>없음</td><td>없음</td></tr></tbody></table>
+<p>원의 위쪽이 기수 방향이다. 기호가 점멸하면 록온당한 것이고, 테두리가 붉게 바뀌면 미사일이 오는 것이다. 기호별 뜻은 위협 가이드를 따른다.</p>
+<h2>7.2 플레어 · 채프</h2>
+<p>플레어와 채프는 각 40발이다. 자동(AUTO) 모드는 위협에 맞는 종류를 고른다. 연속 5회 사출할 수 있고, 쓴 사출기는 약 10초 뒤 다시 준비된다.</p>
+<h2>7.3 방어 기동</h2>
+<table>
+  <thead><tr><th>상황</th><th>조치</th></tr></thead>
+  <tbody>
+    <tr><td>록온 경보</td><td>직각(빔)으로 돌아 노치에 든다. 지형 뒤로 숨는다.</td></tr>
+    <tr><td>레이더 미사일 접근</td><td>빔 기동과 채프를 함께 쓴다. 능동 미사일은 록온이 풀려도 계속 온다.</td></tr>
+    <tr><td>적외선 미사일 발견</td><td>애프터버너를 끄고 플레어를 뿌리며 미사일에 직각으로 급선회한다.</td></tr>
+  </tbody>
+</table>
+<div class="callout warning"><span class="callout-title">경고 (WARNING)</span>MAWS가 없으므로 적외선 미사일은 RWR에 나타나지 않는다. 근접전에서는 적기의 발사를 눈으로 감시한다.</div>
+
+    </section>
+    <section class="page-break" id="ch8">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>데이터링크</span></div>
+      <div class="chapter-banner"><span class="ch-num">CHAPTER 8</span><h1>제8장 데이터링크</h1></div>
+      
+<h2>8.1 Link-16</h2>
+<p>Link-16으로 우군(미·NATO·한국 계열)과 표적 정보를 주고받는다. 편대기 화면에 연동 대수가 표시된다. 자기 레이더에 없는 표적도 데이터링크 항적으로 지정해 능동 미사일을 쏠 수 있다. 중간 유도 정확도는 자기 레이더 추적보다 낮을 수 있다.</p>
+<h2>8.2 편대 운용</h2>
+<p>편대기에는 호위, 집중, 자유, 대기, 귀환을 지시한다. 다표적 살보가 없으므로 표적 분담은 편대기에 맡기고 장기는 가장 위험한 적을 STT로 처리한다.</p>
+
+    </section>
+    <section class="page-break" id="ch9">
+      <div class="running-header"><span>TO 1F-15C-34</span><span>비행 특성과 비상 시 주의</span></div>
+      <div class="chapter-banner"><span class="ch-num">CHAPTER 9</span><h1>제9장 비행 특성과 비상 시 주의</h1></div>
+      
+<h2>9.1 운용 특성</h2>
+<ul>
+  <li>에너지 기동이 유리하다. 속도 400~500 kt를 유지하고 수직면을 쓴다.</li>
+  <li>저속 선회전에 오래 머물지 않는다. 고받음각 기동이 강한 적에게 기수를 먼저 내주게 된다.</li>
+  <li>연료를 많이 쓰는 애프터버너는 진입과 이탈에 집중한다.</li>
+</ul>
+<h2>9.2 손상</h2>
+<ul>
+  <li>쌍발이므로 엔진 하나를 잃어도 비행할 수 있다. 추력이 비대칭이 되므로 속도를 유지하고 급기동을 피한다.</li>
+  <li>F-15C는 동체가 양력을 내므로 주익 하나가 잘려도 255 kt 이상을 유지하면 조종할 수 있다. 감속하지 말고 가까운 기지로 향한다. F-15J는 주익을 잃으면 회복을 기대하지 말고 사출한다.</li>
+  <li>화재가 나면 해당 엔진의 연료를 차단하고 소화기를 쓴다.</li>
+  <li>회복할 수 없으면 사출한다. 낙하산이 펴지기 전에 지면에 닿지 않을 고도를 남긴다.</li>
+</ul>
+<p>부위별 증상과 비상 절차의 전문은 공통 교범(TO 1F-TUA-1) 제6장을 따른다.</p>
+
+    </section>
+  </div>
+</body>
+</html>

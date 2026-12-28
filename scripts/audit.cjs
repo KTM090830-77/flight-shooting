@@ -5633,6 +5633,18 @@ try {
 } catch (e) {
   fail('HITSHAPE', e.stack || e.message);
 }
+// 4f-7) 교범 본문(docs/manual-series)이 게임 데이터를 따라오는지: 새 적 기종 · 기체 키 누락 검사
+try {
+  const dir = path.join(REPO, 'docs', 'manual-series');
+  const game = JSON.parse(vm.runInContext('JSON.stringify({ enemies: Object.keys(ENEMY_TYPES), aircraft: Object.keys(AIRCRAFT) })', ctx));
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.cjs'))) {
+    const def = require(path.join(dir, f));
+    for (const k of def.aircraft || []) if (!game.aircraft.includes(k)) fail('MANUAL', f + ': unknown aircraft ' + k);
+    if (def.id === 'threat-guide') for (const code of game.enemies) if (!def.notes[code]) fail('MANUAL', f + ': no engagement note for enemy ' + code);
+  }
+} catch (e) {
+  fail('MANUAL', e.stack || e.message);
+}
 // 4g) Server-side mp-server.cjs 42P (15+5+1 vs 15+5+1) Conquest, Dual 65PT Air + 18PT Surface Budgets, Destroyer Helipad, Tankers, Events, Pings & Chat
 try {
   const mpSrv = require(path.join(REPO, 'electron', 'mp-server.cjs'));
