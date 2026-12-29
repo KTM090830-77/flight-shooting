@@ -20,6 +20,7 @@ const RESCUE_SPEC = {
     { key: 'ch53k', label: 'CH-53K 킹 스탤리온', desc: '빠르다 · 3발 엔진 · 맷집이 좋다 · 조종 반응이 묵직하다' },
   ],
   kpMul: 0.7,
+  spotMaxDist: 10000,   // 착지한 조종사가 자리 잡는 곳: 구조 헬기 출발 기지에서 이 거리 안의 평지
   pickupR: 45, baseR: 140, agl: 8, spd: 4, vspd: 2, holdT: 3,
   skipMinDist: 9000, skipLeaveDist: 5000, threatR: 15000,
 };
@@ -198,10 +199,38 @@ function placeHeli(W, pos, towards, key) {
   initHeliState(h, false);
   return h;
 }
+// 반지름 80m 안의 높낮이 차가 2m 이내인 곳
+function isFlatSpot(W, x, z) {
+  const h = ejectGround(W, [x, 0, z]);
+  for (const r of [35, 80]) for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    if (Math.abs(ejectGround(W, [x + Math.cos(a) * r, 0, z + Math.sin(a) * r]) - h) > 2) return false;
+  }
+  return true;
+}
+// 착지 지점이 기지에서 10km 안의 평지면 그대로, 아니면 착지한 방향으로 가장 가까운 평지
+function pickPilotSpot(W, landed, base) {
+  const reach = RESCUE_SPEC.spotMaxDist;
+  const dx = landed[0] - base[0], dz = landed[2] - base[2], d = Math.hypot(dx, dz);
+  if (d <= reach && isFlatSpot(W, landed[0], landed[2])) return [landed[0], ejectGround(W, landed), landed[2]];
+  const k = d > reach * 0.9 ? (reach * 0.9) / d : 1;
+  const cx = base[0] + dx * k, cz = base[2] + dz * k;
+  for (let rad = 0; rad <= reach * 2; rad += 250) {
+    const n = rad ? Math.ceil((2 * Math.PI * rad) / 250) : 1;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+      const fromBase = Math.hypot(x - base[0], z - base[2]);
+      if (fromBase <= reach && fromBase >= 600 && isFlatSpot(W, x, z)) return [x, ejectGround(W, [x, 0, z]), z];
+    }
+  }
+  return [landed[0], ejectGround(W, landed), landed[2]];
+}
 function startRescue(W, heliKey) {
   const E = W.eject, orig = W.player;
-  const pilot = [E.pos[0], ejectGround(W, E.pos), E.pos[2]];
   const base = rescueBase(W);
+  const pilot = pickPilotSpot(W, E.pos, base);
+  const moved = Math.hypot(pilot[0] - E.pos[0], pilot[2] - E.pos[2]) > 50;
+  for (let i = 0; i < 3; i++) E.pos[i] = pilot[i] + (i === 1 ? 1 : 0);   // 낙하산 표시가 같은 배열을 쓴다
   W.rescue = {
     phase: 'OUTBOUND', pilot, base, holdT: 0, stash: stashBattle(W, pilot), origP: orig,
     acKey: orig.ac.key, loadoutIdx: orig.loadoutIdx || 0, custom: orig.customLoadout || null, dropTank: !!orig.hasDropTank,
@@ -210,7 +239,7 @@ function startRescue(W, heliKey) {
   W.player = placeHeli(W, base, pilot, heliKey);
   if (typeof CAM !== 'undefined') CAM.init = false;
   call(W, 'JOLLY 11 — 조종사 구조 출동', '#7dff8a');
-  msg(W, `${W.player.ac.name}에 탑승했습니다. 낙하 지점(${(V.dist(base, pilot) / 1000).toFixed(1)}km)에 착륙해 조종사를 태우고 기지로 돌아오십시오. 격추되면 작전 실패입니다.`, 7);
+  msg(W, `${W.player.ac.name}에 탑승했습니다. ${moved ? '조종사는 평지의 집결 지점으로 이동했습니다. ' : ''}집결 지점(${(V.dist(base, pilot) / 1000).toFixed(1)}km)에 착륙해 조종사를 태우고 기지로 돌아오십시오. 격추되면 작전 실패입니다.`, 7);
 }
 function rescueTarget(W) { return W.rescue.phase === 'OUTBOUND' ? W.rescue.pilot : W.rescue.base; }
 function finishRescue(W) {
@@ -321,6 +350,18 @@ function drawEjectionHud(ctx, W) {
       txt(ctx, out ? 'PILOT' : 'BASE', q[0], q[1] - 16, '#ffb070', 'center', 11);
     }
     txt(ctx, `${out ? '조종사 구조' : '기지 복귀'}  ·  ${(d / 1000).toFixed(1)}km  ·  방위 ${String(brg % 360).padStart(3, '0')}`, VW / 2, 70, '#ffd24a', 'center', 13);
+    // 목표 근처에서는 탑승 · 착륙 조건 가운데 무엇이 모자라는지 보여 준다
+    if (d < 400) {
+      const S = RESCUE_SPEC;
+      const agl = Math.max(0, P.pos[1] - ejectGround(W, P.pos) - (P.ac.gearH || 2.8));
+      const items = [
+        ['거리', d, out ? S.pickupR : S.baseR, 'm'], ['고도', agl, S.agl, 'm'],
+        ['속도', Math.hypot(P.vel[0], P.vel[2]), S.spd, 'm/s'], ['승강', Math.abs(P.vel[1]), S.vspd, 'm/s'],
+      ];
+      items.forEach(([label, v, lim, suffix], i) => {
+        txt(ctx, `${label} ${v.toFixed(0)}/${lim}${suffix}`, VW / 2 + (i - 1.5) * 105, 106, v <= lim ? '#7dff8a' : '#ff8a5a', 'center', 12);
+      });
+    }
     if (W.rescue.holdT > 0) txt(ctx, `${out ? '탑승 중' : '착륙 확인'} ${Math.ceil(RESCUE_SPEC.holdT - W.rescue.holdT)}`, VW / 2, 88, '#7dff8a', 'center', 13);
     else if (d >= RESCUE_SPEC.skipMinDist && !P.onGround) txt(ctx, 'BACKSPACE: 위협 없는 순항 구간 건너뛰기', VW / 2, 88, '#8de4ff', 'center', 11);
     return;

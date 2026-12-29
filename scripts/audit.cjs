@@ -3541,6 +3541,52 @@ try {
         }
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
     });
+    // 4b-FIX8) 헬기 SAS 조종 · 조종사 평지 배치 · 유도 확산탄 도달 판정
+    tryRun('Helicopter SAS handling, pilot placement and smart cluster reach', () => {
+      const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll, savedCease = isTestCeasefire;
+      msg = () => {}; call = () => {}; TECH_TREE_STATE.unlockAll = true; isTestCeasefire = () => true;
+      try {
+        const ok = (c, t) => { if (!c) throw new Error(t); };
+        const dt = 1 / 60, gh = terrainH(0, 0);
+        const K = (o) => Object.assign({ pitch: 0, roll: 0, yaw: 0, collUp: false, collDn: false, brake: false }, o || {});
+        const heli = (wind) => {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'uh60m', mission: 1, air: true, god: false });
+          w.env.windVec = [wind, 0, 0]; w.env.gustStrength = 0;
+          const P = w.player; P.pos = [0, gh + 300, 0]; P.vel = [0, 0, 0]; P.onGround = false; P.f = [0, 0, 1]; P.u = [0, 1, 0]; P.r = [1, 0, 0]; initHeliState(P, true);
+          return [w, P];
+        };
+        const run = (w, P, sec, inp) => { for (let i = 0; i < sec * 60; i++) stepHelicopterPlayer(w, P, K(inp), dt); };
+        const slipDeg = (P) => Math.abs(Math.atan2(P.vel[0] * Math.cos(P.heliYaw) - P.vel[2] * Math.sin(P.heliYaw), P.vel[0] * Math.sin(P.heliYaw) + P.vel[2] * Math.cos(P.heliYaw))) / D2R;
+        { const [w, P] = heli(15); run(w, P, 20); ok(Math.hypot(P.pos[0], P.pos[2]) < 3, 'SAS hover must hold position in wind');
+          run(w, P, 15, { pitch: -0.5 }); ok(slipDeg(P) < 3, 'no crosswind sideslip in forward flight: ' + slipDeg(P).toFixed(0));
+          run(w, P, 3, { pitch: -0.5, roll: 0.6 }); ok(slipDeg(P) < 8, 'banked turn keeps the nose on the flight path: ' + slipDeg(P).toFixed(0));
+          run(w, P, 3, { pitch: -0.5 }); ok(slipDeg(P) < 3, 'sideslip settles after the turn'); }
+        { const [w, P] = heli(0); P.pos[1] = gh + 60; let worst = 0;
+          for (let i = 0; i < 60 * 60 && !P.onGround; i++) { stepHelicopterPlayer(w, P, K({ collDn: true }), dt); worst = Math.min(worst, P.vel[1]); }
+          ok(P.onGround && P.alive && P.hp === P.ac.hp && worst > -5.5 && !P.heliVrs, 'holding Ctrl lands softly: worst ' + worst.toFixed(1));
+          run(w, P, 3); ok(P.onGround && P.heliCollective < 0.2, 'stays down after touchdown');
+          run(w, P, 3, { collUp: true }); ok(!P.onGround, 'Space lifts off again'); const y = P.pos[1]; run(w, P, 6); ok(Math.abs(P.vel[1]) < 0.5 && P.pos[1] >= y, 'releasing holds altitude'); }
+        { const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 1, air: true, god: true });
+          w.cutscene = null; const P = w.player; P.pos = [60000, terrainH(60000, 40000) + 1500, 40000]; P.vel = [0, 0, 200];
+          requestEject(w); requestEject(w);
+          for (let i = 0; i < 3600 && !(w.eject && w.eject.choosing) && !w.over; i++) stepEjection(w, dt);
+          ok(chooseRescueHeli(w, 0), 'rescue must start');
+          const R = w.rescue, far = Math.hypot(R.pilot[0] - R.base[0], R.pilot[2] - R.base[2]);
+          ok(far <= RESCUE_SPEC.spotMaxDist && isFlatSpot(w, R.pilot[0], R.pilot[2]), 'pilot waits on flat ground within 10 km of the base: ' + far.toFixed(0)); }
+        for (const [agl, dive, want] of [[400, 0, false], [3000, 0, true], [800, 30, true]]) {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 2, air: true });
+          const P = w.player; w.ground = []; w.allies = []; w.bombs = [];
+          let top = -1e9; for (let z = -500; z < 9000; z += 250) top = Math.max(top, terrainH(0, z));
+          const f = [0, -Math.sin(dive * D2R), Math.cos(dive * D2R)];
+          P.pos = [0, top + agl, 0]; P.f = f; P.r = [1, 0, 0]; P.u = V.cross(f, [1, 0, 0]); if (P.u[1] < 0) P.u = V.mul(P.u, -1);
+          P.vel = V.mul(f, 230); P.onGround = false; P.wsel = 5; P.bombType = 'cbu105'; P.st.bomb = 2; P.bombArms = [0.5, 0.5]; P.bombSide = 1;
+          const c = ccipPoint(P), tgt = mkGround('tank', c.pos[0], c.pos[2], { hp: 1e9, hpMax: 1e9, radius: 4 }); w.ground.push(tgt); P.kh29Pt = tgt.pos.slice();
+          const rs = bombLaunchState(P);
+          ok(smartClusterReach('cbu105', rs.pos, rs.vel, wcmdPickTarget(w, P, BOMB.cbu105)) === want, 'CBU-105 reach at ' + agl + 'm dive ' + dive);
+          const cv = document.getElementById('c').getContext('2d'); updateCamera(w, 'cockpit', dt, {}); drawCcip(cv, w);
+        }
+      } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; isTestCeasefire = savedCease; }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

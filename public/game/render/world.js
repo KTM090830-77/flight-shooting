@@ -4659,7 +4659,24 @@ function drawCcip(ctx, W) {
   const c = P.onGround ? null : ccipPoint(P);
   if (!c) { txt(ctx, P.onGround ? 'BOMB: 이륙 후 사용' : 'CCIP: 착탄 불가', VW / 2, VH * 0.66, '#fa4', 'center', 14); return; }
   const near = W.ground.filter((g) => g.alive).reduce((m, g) => { const d = V.dist(g.pos, c.pos); return !m || d < m.d ? { g, d } : m; }, null);
-  const B = BOMB[P.bombType], hit = near && near.d < B.radius, col = hit ? '#3f3' : '#fff';
+  const B = BOMB[P.bombType];
+  // 유도 확산탄: 지금 던지면 스키트가 유도 지점에 닿는지
+  let aim = null, unreachable = false;
+  if (B.smartSub && B.wcmd) {
+    aim = wcmdPickTarget(W, P, B);
+    const rs = bombLaunchState(P);
+    unreachable = !aim || !smartClusterReach(P.bombType, rs.pos, rs.vel, aim);
+  }
+  const hit = !unreachable && near && near.d < B.radius, col = unreachable ? '#ff5a4a' : hit ? '#3f3' : '#fff';
+  if (aim) {
+    const q = proj(aim);
+    if (q) {
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(q[0], q[1] - 9); ctx.lineTo(q[0] + 9, q[1]); ctx.lineTo(q[0], q[1] + 9); ctx.lineTo(q[0] - 9, q[1]); ctx.closePath(); ctx.stroke();
+      txt(ctx, unreachable ? 'GPS · 도달 불가' : 'GPS', q[0], q[1] - 14, col, 'center', 11);
+    }
+  }
+  if (unreachable) txt(ctx, `${B.name}: 도달 불가 — 고도를 높이거나 강하하며 투하하십시오`, VW / 2, VH * 0.66, col, 'center', 14);
   const s = proj(c.pos);
   if (s) {
     ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s[0], s[1], 15, 0, 7);

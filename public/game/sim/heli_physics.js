@@ -354,6 +354,16 @@ function stepHeliOei(W, p, dt, alive, liftWanted, massKg, rho) {
   p.heliLiftCap = Math.pow((shp * usable[usable.length - 1].mul) / hover, 2 / 3);
   return p.heliLiftCap;
 }
+// 조종 보조(SAS)가 켜져 있을 때의 게임 설정값
+const HELI_SAS_SPEC = {
+  climbMs: 8,            // Space: 목표 상승률
+  sinkMs: 5,             // Ctrl: 목표 강하률 (저속에서는 와류링 진입 속도보다 느리게)
+  sinkFastMs: 8,         // 전진 중 Ctrl
+  flareAgl: 30, flareSinkMs: 3,     // 지면 가까이에서는 Ctrl 을 눌러도 천천히 내려간다
+  touchAgl: 10, touchSinkMs: 1.6,
+  landTiltDeg: 16, landAgl: 14,     // 착륙 자세 제한
+  trackRate: 3.5, manualTrackRate: 1.4,   // 진행 방향이 기수를 따라오는 빠르기 (1/s)
+};
 function stepHelicopterPlayer(W, p, inp, dt) {
   if (!p || !p.ac || !p.ac.isHeli) return;
   if (!Number.isFinite(dt) || dt <= 0) return;
@@ -499,8 +509,13 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   const inYaw = clamp((inp && inp.yaw) || 0, -1, 1);     // Q=-1(좌선회), E=+1(우선회)
 
   const autoH = !!p.heliAutoHover;
-  const maxPitRad = (rs.maxPitchDeg || 42) * D2R * (autoH ? 1.0 : 1.35);
-  const maxRolRad = (rs.maxRollDeg || 54) * D2R * (autoH ? 1.0 : 1.35);
+  let maxPitRad = (rs.maxPitchDeg || 42) * D2R * (autoH ? 1.0 : 1.35);
+  let maxRolRad = (rs.maxRollDeg || 54) * D2R * (autoH ? 1.0 : 1.35);
+  // 지면 가까이에서 내려가거나 저속이면 기울기를 줄여, 조종간을 민 채로 닿아도 전복하지 않게 한다
+  if (autoH && !p.onGround && agl < HELI_SAS_SPEC.landAgl && (collDn || horizSpd < 15)) {
+    maxPitRad = Math.min(maxPitRad, HELI_SAS_SPEC.landTiltDeg * D2R);
+    maxRolRad = Math.min(maxRolRad, HELI_SAS_SPEC.landTiltDeg * D2R);
+  }
   const yawRateRad = (rs.yawRateDeg || 65) * D2R * (rs.coaxial ? 1.15 : 1.0);
 
   // 수평 기준 전방/우측 벡터로 현재 수평 속도 분해
@@ -536,9 +551,9 @@ function stepHelicopterPlayer(W, p, inp, dt) {
 
     // 요(Yaw) 페달 + 고속 선회 협조 요 + 비동축기 토크 반작용
     let yawVel = inYaw * yawRateRad;
-    if (horizSpd > 14 && Math.abs(inYaw) < 0.05) {
+    if (fwdSpd > 14 && Math.abs(inYaw) < 0.05) {
       // 전진 비행 중 뱅크 시 자연스러운 협조 선회
-      const coordFactor = clamp((horizSpd - 14) / 35, 0, 1);
+      const coordFactor = clamp((fwdSpd - 14) / 35, 0, 1);
       yawVel += Math.sin(p.heliRoll) * 0.72 * coordFactor;
     }
     if (!rs.coaxial && !autoH) {
@@ -610,6 +625,25 @@ function stepHelicopterPlayer(W, p, inp, dt) {
   // 추중비 기반 콜렉티브 추력 곡선 (0.50 = 호버 평형 1.00G, 무장 중량 증가 시 rawTwr 자동 감소)
   const rawTwr = (ac.wetN || (heliMassKg * G0 * 1.62)) / (heliMassKg * G0);
   const maxLiftMul = clamp(rawTwr, 1.52, 1.92);
+  // SAS 수직 제어: Space/Ctrl 은 상승률 · 강하률 지시이고, 손을 떼면 고도를 유지한다 (콜렉티브는 비행제어가 맞춘다)
+  // 콜렉티브 값을 직접 넣는 입력(collUp 미지정)은 레버 방식 그대로 둔다
+  const sasKeys = autoH && !!inp && typeof inp.collUp === 'boolean';
+  if (sasKeys && !p.onGround && !p.heliAutorot && engPower > 0 && !(sys && sys.mainRotor && sys.mainRotor.dead)) {
+    const S = HELI_SAS_SPEC;
+    let want = 0;
+    if (collUp) want = Math.min(S.climbMs, (rs.maxClimbMs || 12) * 0.8);
+    else if (collDn) {
+      want = -(horizSpd < 12 ? S.sinkMs : S.sinkFastMs);
+      if (agl < S.flareAgl) want = Math.max(want, -S.flareSinkMs);
+      if (agl < S.touchAgl) want = Math.max(want, -S.touchSinkMs);
+    }
+    const vy = p.vel[1], climbRef = rs.maxClimbMs || 12;
+    const dragA = Math.sign(vy) * (G0 * 0.45 / (climbRef * climbRef)) * vy * vy + vy * 0.25;
+    const eff = Math.max(0.25, p.heliRotorRpm * p.heliRotorRpm * rhoRatio * (1 + igeBonus + etlBonus) * vrsMul * mainRotorLiftMul * Math.max(0.5, p.u[1]));
+    const need = (G0 + dragA + 1.6 * (want - vy)) / (G0 * eff);
+    p.heliCollective = clamp(need >= 1 ? 0.5 + 0.5 * (need - 1) / (maxLiftMul - 1) : 0.5 * (need - 0.16) / 0.84, 0.08, 1);
+    p.thr = p.heliPrevThr = p._syncThr = p.heliCollective;
+  }
   let liftMul;
   if (p.heliCollective >= 0.50) {
     liftMul = 1.0 + ((p.heliCollective - 0.50) / 0.50) * (maxLiftMul - 1.0);
@@ -634,12 +668,12 @@ function stepHelicopterPlayer(W, p, inp, dt) {
     F[2] += hrZ * evDir * heliMassKg * 24;
   }
 
-  // Auto-Hover 수직 고도 유지 보조 (콜렉티브가 중립 호버대 [0.43..0.57]이고 승강 키 미입력 시)
-  if (!p.onGround && autoH && !collUp && !collDn && !p.heliAutorot && !inVrs && p.heliCollective >= 0.43 && p.heliCollective <= 0.57) {
+
+  // 직접 값 입력일 때의 고도 유지 보조 (콜렉티브가 중립 호버대 [0.43..0.57])
+  if (!p.onGround && autoH && !sasKeys && !collUp && !collDn && !p.heliAutorot && !inVrs && p.heliCollective >= 0.43 && p.heliCollective <= 0.57) {
     const hoverTrimY = (heliMassKg * G0 - p.u[1] * thrustN) * 0.85 - p.vel[1] * heliMassKg * 2.1;
     F[1] += clamp(hoverTrimY, -heliMassKg * 6.5, heliMassKg * 6.5);
   }
-
   // 공력 항력 + 후퇴익 실속 속도 상한 벽 (Retreating Blade Drag Wall)
   const maxSpd = rs.maxSpeedMs || 78;
   const dragHorizK = (heliMassKg * G0 * 0.42) / (maxSpd * maxSpd);
@@ -667,16 +701,18 @@ function stepHelicopterPlayer(W, p, inp, dt) {
     F[2] -= p.vel[2] * heliMassKg * 0.9;
   }
 
-  // 동적 기상 바람/돌풍(Wind & Crosswind Drift) 반영 — 회전익은 고정익보다 횡풍과 폭풍 돌풍에 더 민감하게 밀림
+  // 바람은 공기 덩어리의 이동이므로 기체를 가속하지 않는다. SAS 가 켜져 있으면 비행제어가 편류를 상쇄하고,
+  // 수동 모드에서만 지상 위치가 밀린다 (고정익과 같은 규칙). 돌풍은 상하로만 흔든다.
   if (!p.onGround && W && W.env && Array.isArray(W.env.windVec)) {
     const wv = W.env.windVec;
     const gust = Number(W.env.gustStrength) || 0;
-    const gWave = 1.0 + gust * 0.55 * Math.sin((W.t || 0) * 2.3 + 0.4);
-    const heliWindK = 0.34 * gWave;
-    F[0] += (wv[0] || 0) * heliMassKg * heliWindK;
-    F[2] += (wv[2] || 0) * heliMassKg * heliWindK;
+    if (!autoH) {
+      const drift = 0.45 * (1.0 + gust * 0.55 * Math.sin((W.t || 0) * 2.3 + 0.4));
+      p.pos[0] += (wv[0] || 0) * drift * dt;
+      p.pos[2] += (wv[2] || 0) * drift * dt;
+    }
     if (gust > 0.4) {
-      F[1] += Math.sin((W.t || 0) * 2.9 + 0.9) * heliMassKg * gust * 2.6;
+      F[1] += Math.sin((W.t || 0) * 2.9 + 0.9) * heliMassKg * gust * (autoH ? 0.8 : 2.6);
     }
   }
 
@@ -700,6 +736,17 @@ function stepHelicopterPlayer(W, p, inp, dt) {
     p.vel[0] += ax * dt;
     p.vel[1] += ay * dt;
     p.vel[2] += az * dt;
+    // 테일핀 효과: 전진 중에는 진행 방향이 기수를 따라온다. 속력은 그대로 두고 방향만 돌린다.
+    // 제자리 비행 근처의 횡이동 · 후진은 건드리지 않는다
+    const sy = Math.sin(p.heliYaw), cy = Math.cos(p.heliYaw);
+    const along = p.vel[0] * sy + p.vel[2] * cy, across = p.vel[0] * cy - p.vel[2] * sy;
+    const rate = (autoH ? HELI_SAS_SPEC.trackRate : HELI_SAS_SPEC.manualTrackRate) * clamp((along - 6) / 10, 0, 1);
+    if (rate > 0 && !evadingNow) {
+      const spd = Math.hypot(p.vel[0], p.vel[2]);
+      const dir = p.heliYaw + Math.atan2(across, along) * Math.exp(-rate * dt);
+      p.vel[0] = spd * Math.sin(dir);
+      p.vel[2] = spd * Math.cos(dir);
+    }
   }
 
   // NaN 가드
@@ -740,6 +787,8 @@ function stepHelicopterPlayer(W, p, inp, dt) {
         }
       }
     }
+    // SAS: 접지하면 콜렉티브를 내려 다시 떠오르지 않게 한다
+    if (!p.onGround && sasKeys && !collUp) p.heliCollective = p.thr = p.heliPrevThr = p._syncThr = 0.12;
     p.onGround = true;
     p.pos[1] = newGy;
     if (p.vel[1] < 0) p.vel[1] = 0;

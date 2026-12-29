@@ -78,6 +78,68 @@ function ccipPoint(p) {
   const s = bombLaunchState(p); return bombImpact(p.bombType, s.pos, s.vel, 1 / 30, 80);
 }
 
+// WCMD 가 노릴 지점: 지정 핀 → 조준선 45° 안의 지상 표적 → CCIP 지점
+function wcmdPickTarget(W, P, B) {
+  const maxR = B.wcmdRange || 18000;
+  if (P.kh29Pt && Math.hypot(P.kh29Pt[0] - P.pos[0], P.kh29Pt[2] - P.pos[2]) <= maxR * 1.25) {
+    return [P.kh29Pt[0], terrainH(P.kh29Pt[0], P.kh29Pt[2]), P.kh29Pt[2]];
+  }
+  const dir = P.seekDir || P.f;
+  const pool = [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
+  let bestG = null, bestAng = 45 * D2R;
+  for (const g of pool) {
+    if (!g.alive || g.friendly) continue;
+    const dH = Math.hypot(g.pos[0] - P.pos[0], g.pos[2] - P.pos[2]);
+    if (dH > maxR || dH < 300) continue;
+    const ang = V.angle(V.sub(g.pos, P.pos), dir);
+    if (ang < bestAng) { bestAng = ang; bestG = g; }
+  }
+  if (bestG) return bestG.pos.slice();
+  const ccip = ccipPoint(P);
+  return ccip && ccip.pos ? ccip.pos.slice() : null;
+}
+// 유도 확산탄(CBU-105 · PBK-500U)의 스키트가 그 지점의 표적에 닿는지 미리 계산한다.
+// stepBomb 의 모탄 · 캐니스터 운동을 그대로 따라가 분리 지점을 구하고, EFP 탐색 거리 안인지 본다
+function smartClusterReach(type, pos0, vel0, target) {
+  const B = BOMB[type];
+  const dt = 1 / 30, chute = B.subChuteSpd || 46, splitH = B.efpSplitAGL || 95;
+  const agl = (q) => q[1] - terrainH(q[0], q[2]);
+  let pos = pos0.slice(), vel = vel0.slice(), t = 0, canister = false;
+  while (t < 120) {
+    let v1 = V.madd(vel, bombAccel(type, pos, vel), dt);
+    if (!canister) {
+      const sp = V.len(v1) || 1, cur = V.mul(v1, 1 / sp), want = V.norm(V.sub(target, pos));
+      const ang = V.angle(cur, want), mx = ((B.wcmdGmax || 5.0) * G0 / sp) * dt;
+      v1 = V.mul(ang <= mx || ang < 1e-6 ? want : rotV(cur, V.norm(V.cross(cur, want)), mx), sp);
+    } else {
+      if (v1[1] < -chute) v1[1] += (-chute - v1[1]) * Math.min(1, dt * 3.8);
+      const dx = target[0] - pos[0], dz = target[2] - pos[2], hd = Math.hypot(dx, dz);
+      if (hd > 12) {
+        const des = Math.min(95, hd * 1.15), k = Math.min(1, dt * 3.2);
+        v1[0] += ((dx / hd) * des - v1[0]) * k;
+        v1[2] += ((dz / hd) * des - v1[2]) * k;
+      }
+    }
+    const p1 = V.madd(pos, v1, dt), h1 = agl(p1);
+    t += dt;
+    if (!canister) {
+      if ((t >= 0.35 && v1[1] < 0 && h1 <= (B.burstAGL || 520)) || h1 <= 0) {
+        pos = h1 <= 0 ? [p1[0], terrainH(p1[0], p1[2]) + Math.min(90, Math.max(40, agl(pos))), p1[2]] : p1;
+        vel = [vel[0] * 0.42, -Math.max(32, Math.min(chute, Math.abs(vel[1]) * 0.55)), vel[2] * 0.42];
+        canister = true; t = 0;
+        continue;
+      }
+    } else {
+      const over = Math.hypot(target[0] - p1[0], target[2] - p1[2]) <= 85 && h1 <= splitH + 45;
+      if ((t >= 0.35 && (h1 <= splitH || over)) || h1 <= 15) {
+        const split = [p1[0], Math.max(terrainH(p1[0], p1[2]) + 28, p1[1]), p1[2]];
+        return V.dist(split, target) <= (B.efpSeekRange || 260);
+      }
+    }
+    pos = p1; vel = v1;
+  }
+  return false;
+}
 function consumeAsmSpeedBoost(W) {
   if (W && W.mpAsmState && W.mpAsmState.active && !W.mpAsmState.boostConsumed) {
     W.mpAsmState.boostConsumed = true;
@@ -178,28 +240,7 @@ function dropBomb(W, opts) {
   }
   let wcmdTarget = null;
   if (Bspec && Bspec.wcmd) {
-    const maxR = Bspec.wcmdRange || 18000;
-    if (opts && opts.overrideTarget) {
-      wcmdTarget = opts.overrideTarget.slice();
-    } else if (P.kh29Pt && Math.hypot(P.kh29Pt[0] - P.pos[0], P.kh29Pt[2] - P.pos[2]) <= maxR * 1.25) {
-      wcmdTarget = [P.kh29Pt[0], terrainH(P.kh29Pt[0], P.kh29Pt[2]), P.kh29Pt[2]];
-    } else {
-      const dir = P.seekDir || P.f;
-      const pool = [...W.ground, ...((W.sub && W.sub.alive && !W.sub.submerged) ? (W.sub.parts || []) : []), ...((W.xanxus && W.xanxus.alive) ? (W.xanxus.parts || []).filter((p) => p.alive) : []), ...((W.chandelier && W.chandelier.alive) ? (W.chandelier.parts || []).filter((p) => p.alive) : []), ...((W.stonehenge && W.stonehenge.alive) ? (W.stonehenge.parts || []).filter((p) => p.alive) : [])];
-      let bestG = null, bestAng = 45 * D2R;
-      for (const g of pool) {
-        if (!g.alive || g.friendly) continue;
-        const dH = Math.hypot(g.pos[0] - P.pos[0], g.pos[2] - P.pos[2]);
-        if (dH > maxR || dH < 300) continue;
-        const ang = V.angle(V.sub(g.pos, P.pos), dir);
-        if (ang < bestAng) { bestAng = ang; bestG = g; }
-      }
-      if (bestG) wcmdTarget = bestG.pos.slice();
-      else {
-        const ccip = ccipPoint(P);
-        if (ccip && ccip.pos) wcmdTarget = ccip.pos.slice();
-      }
-    }
+    wcmdTarget = (opts && opts.overrideTarget) ? opts.overrideTarget.slice() : wcmdPickTarget(W, P, Bspec);
   }
   const relPylon = consumePylonStore(P, 'bomb', P.bombType, relSide);
   const bMnt = (typeof resolveWeaponLaunchMount === 'function')
