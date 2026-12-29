@@ -5883,7 +5883,8 @@ function stepJettisonHold(W, p, wantHoldJ, dt) {
     }
   } else {
     // J키를 짧게 탭(0.28초 미만)하고 뗐을 때 EA-18G 전자전기라면 재밍 포드, 예인형 레이더 디코이 보유 기체(B-1B/EF2000/F/A-18E)라면 디코이 전개!
-    if (p.jettisonHoldT > 0 && p.jettisonHoldT < 0.28 && !p._jettisonTriggeredThisHold) {
+    // 투하할 것이 없으면 main.js 가 누르는 순간 이미 전환했다. 여기서 또 하면 한 번에 두 단계가 넘어간다.
+    if (p.jettisonHoldT > 0 && p.jettisonHoldT < 0.28 && !p._jettisonTriggeredThisHold && hasJettisonableStores(p)) {
       if (p.ac && p.ac.hasJammer) toggleJam(W);
       else if (p.ac && p.ac.towedDecoy) toggleTowedDecoy(W);
     }

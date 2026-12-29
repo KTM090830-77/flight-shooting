@@ -3475,6 +3475,42 @@ try {
           for (let i = 0; i < 3600 && !(w.eject && w.eject.choosing); i++) stepWorld(w, inp); draw(); ok(chooseRescueHeli(w, 1), 'choose CH-53K'); stepWorld(w, inp); draw(); }
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; isTestCeasefire = savedCease; }
     });
+    // 4b-FIX6) 양측 주익 상실 후 사출 기회 · J 한 번에 한 단계
+    tryRun('Both wings lost: fall and eject; J toggles once', () => {
+      const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll, savedCease = isTestCeasefire;
+      msg = () => {}; call = () => {}; TECH_TREE_STATE.unlockAll = true; isTestCeasefire = () => true;
+      try {
+        const ok = (c, t) => { if (!c) throw new Error(t); };
+        const inp = { pitch: 0, roll: 0, yaw: 0, thr: 0.8, gun: false, bombHold: false };
+        const breakWings = (ac, alt) => {
+          const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: ac, mission: 1, air: true });
+          const P = w.player; w.cutscene = null;
+          P.pos = [0, terrainH(0, 0) + alt, 0]; P.vel = [0, 0, 300]; P.f = [0, 0, 1]; P.r = [1, 0, 0]; P.u = [0, 1, 0]; P.onGround = false;
+          const sys = initSubsystems(P);
+          for (const k of ['wingL', 'wingR']) sys[k].dmg = sys[k].max - 0.01;
+          hurt(w, P, 8, '과G 구조 손상 (audit)');
+          return [w, P, sys];
+        };
+        { const [w, P, sys] = breakWings('f22', 3000);
+          ok(sys.wingL.dead && sys.wingR.dead, 'both wings must be gone');
+          ok(P.alive && !w.over && isWinglessFalling(P) && !ejectBlockReason(w), 'pilot must get a chance to eject');
+          const y0 = P.pos[1];
+          for (let i = 0; i < 180; i++) stepWorld(w, inp);
+          ok(P.alive && P.pos[1] < y0 - 20 && [...P.pos, ...P.vel, ...P.u].every(Number.isFinite), 'wingless aircraft must fall');
+          requestEject(w); ok(requestEject(w) && w.eject, 'eject while falling'); }
+        { const [w, P] = breakWings('f16', 250);
+          for (let i = 0; i < 1800 && !w.over; i++) stepWorld(w, inp);
+          ok(w.over === 'DEAD' && !P.alive && /양측 주익/.test(w.deathCause), 'no ejection means death on impact: ' + w.over + ' ' + w.deathCause); }
+        { const [w, P] = breakWings('ac130', 3000); ok(!P.alive && w.over === 'DEAD', 'aircraft without seats still die at once'); }
+        // J 를 짧게 한 번: 투하할 것이 없어 누를 때 전환된 뒤, 뗄 때 다시 전환되지 않는다
+        { const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'ea18g', mission: 1, air: true });
+          const P = w.player; P.hasDropTank = false; for (const k of Object.keys(P.st)) if (['bomb', 'sdb', 'agm', 'kh59', 'kh69', 'kh29', 'kh47', 'ashm', 'kh31p', 'torpedo', 'asroc'].includes(k)) P.st[k] = 0;
+          toggleJam(w); const once = P.ewMode;
+          for (let i = 0; i < 6; i++) stepJettisonHold(w, P, true, 1 / 60);
+          stepJettisonHold(w, P, false, 1 / 60);
+          ok(P.ewMode === once, 'J tap must advance the EW mode once: ' + once + ' -> ' + P.ewMode); }
+      } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; isTestCeasefire = savedCease; }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });
@@ -5555,6 +5591,9 @@ try {
     fail('SCRIPT-ORDER', `index.html must load sim/envelope.js immediately after sim/core.js (core=${coreIdx}, env=${envIdx})`);
   }
   const mainSrc = fs.readFileSync(path.join(GAME_DIR, 'main.js'), 'utf8');
+  if (!/case 'Backspace':[^\n]*\n\s*case 'End':/.test(mainSrc)) {
+    fail('MAIN-LOOP', 'main.js must route Backspace to the ejection handler next to End');
+  }
   if (!/MAX_SIM_STEPS\s*=\s*3/.test(mainSrc)) {
     fail('MAIN-LOOP', 'main.js frame() must enforce MAX_SIM_STEPS = 3 tick cap');
   }

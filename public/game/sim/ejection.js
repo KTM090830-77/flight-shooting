@@ -1,5 +1,5 @@
 // [sim/ejection.js] 사출 좌석(제로-제로) · 낙하산 · 조종사 구조 작전 (싱글 플레이)
-//  - 사출은 언제든 가능하다. 좌석은 콕핏 위쪽(P.u)으로 가속하므로 뒤집힌 저고도에서는 땅으로 쏘아진다
+//  - 사출은 언제든 가능하다(Backspace 또는 End 두 번). 좌석은 콕핏 위쪽(P.u)으로 가속하므로 뒤집힌 저고도에서는 땅으로 쏘아진다
 //  - 낙하산이 펴져 강하 속도가 줄기 전에 땅에 닿으면 사망
 //  - 수치: 사출 가속 12~14G · ACES II 배면 최저 사출 고도 약 40m (Wikipedia "Ejection seat")
 //  - 생존하면 기지에서 구조 헬기(UH-60M 또는 CH-53K)를 몰고 가 태워 온 뒤 예비기로 재출격한다 (작전당 1회)
@@ -46,7 +46,7 @@ function requestEject(W) {
   if (why) { msg(W, why, 2); return false; }
   if (W.ejectArmT == null || W.t - W.ejectArmT > EJECT_SPEC.confirmT) {
     W.ejectArmT = W.t;
-    call(W, 'EJECT ARMED — END 한 번 더', '#ffd24a');
+    call(W, 'EJECT ARMED — 한 번 더', '#ffd24a');
     return false;
   }
   startEject(W);
@@ -269,7 +269,7 @@ function skipRescueCruise(W) {
   call(W, '순항 구간 통과', '#8de4ff');
   return true;
 }
-// End 키: 전투기에서는 사출(두 번), 구조 헬기에서는 순항 생략
+// Backspace / End 키: 전투기에서는 사출(두 번), 구조 헬기에서는 순항 생략
 function handleEjectKey(W) {
   if (W.rescue) return skipRescueCruise(W);
   return requestEject(W);
@@ -322,7 +322,7 @@ function drawEjectionHud(ctx, W) {
     }
     txt(ctx, `${out ? '조종사 구조' : '기지 복귀'}  ·  ${(d / 1000).toFixed(1)}km  ·  방위 ${String(brg % 360).padStart(3, '0')}`, VW / 2, 70, '#ffd24a', 'center', 13);
     if (W.rescue.holdT > 0) txt(ctx, `${out ? '탑승 중' : '착륙 확인'} ${Math.ceil(RESCUE_SPEC.holdT - W.rescue.holdT)}`, VW / 2, 88, '#7dff8a', 'center', 13);
-    else if (d >= RESCUE_SPEC.skipMinDist && !P.onGround) txt(ctx, 'END: 위협 없는 순항 구간 건너뛰기', VW / 2, 88, '#8de4ff', 'center', 11);
+    else if (d >= RESCUE_SPEC.skipMinDist && !P.onGround) txt(ctx, 'BACKSPACE: 위협 없는 순항 구간 건너뛰기', VW / 2, 88, '#8de4ff', 'center', 11);
     return;
   }
   // 위급 상태에서는 사출 안내를 띄운다
@@ -330,5 +330,5 @@ function drawEjectionHud(ctx, W) {
   const s = P.subsys;
   const critical = (s.wingL && s.wingL.dead) || (s.wingR && s.wingR.dead) || (s.engL && s.engL.dead && s.engR && s.engR.dead)
     || (s.fuselage && s.fuselage.ratio >= 0.65) || (s.fires && Object.values(s.fires).some((f) => f && f.active));
-  if (critical && ((W.t * 2) | 0) % 2 === 0) txt(ctx, 'END 두 번: 비상 탈출', VW / 2, VH * 0.5 + 150, '#ff5a5a', 'center', 13);
+  if (critical && ((W.t * 2) | 0) % 2 === 0) txt(ctx, 'BACKSPACE 두 번: 비상 탈출', VW / 2, VH * 0.5 + 150, '#ff5a5a', 'center', 13);
 }

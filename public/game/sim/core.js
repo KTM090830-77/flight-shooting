@@ -2772,6 +2772,11 @@ function stepPlayer(W, p, inp, dt) {
     stepHelicopterPlayer(W, p, inp, dt);
     return;
   }
+  // 양측 주익 상실: 조종 불능 낙하 (sim/damage.js)
+  if (typeof isWinglessFalling === 'function' && isWinglessFalling(p)) {
+    stepWinglessFall(W, p, dt);
+    return;
+  }
   const sys = (typeof initSubsystems === 'function') ? initSubsystems(p) : null;
   if (sys) {
     if (sys.computer.dead) {

@@ -2468,6 +2468,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyP': togglePauseMenu(); break;
     case 'KeyH': document.getElementById('help').classList.toggle('hide'); break;
+    case 'Backspace':   // End 가 없거나 조합키인 키보드용
     case 'End':
       e.preventDefault();
       if (!e.repeat && typeof handleEjectKey === 'function') handleEjectKey(W);

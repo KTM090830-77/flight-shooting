@@ -383,6 +383,48 @@ function addSubsysDmg(W, P, key, amount) {
   }
 }
 
+// ---- 플레이어 양측 주익 상실 ----
+// 사출할 수 있는 상황이면 바로 끝내지 않고 조종 불능 낙하(stepWinglessFall)로 넘긴다. 사망 처리했으면 true.
+const WING_LOSS_SPEC = { dragK: 0.0012, rollRate: 2.2 };   // 게임 설정값: 낙하 종단 속도 약 90 m/s, 초당 약 126° 회전
+function loseBothWings(W, P, src) {
+  if (!P.wingLoss && (typeof ejectBlockReason !== 'function' || ejectBlockReason(W))) {
+    P.hp = 0;
+    killAc(W, P, `${src} — 양측 주익(Left & Right Wings) 모두 완파`);
+    return true;
+  }
+  if (!P.wingLoss) {
+    P.wingLoss = { src };
+    call(W, '⚠ BOTH WINGS GONE — EJECT!', '#ff3322');
+    msg(W, '양쪽 주익을 잃었습니다! 조종할 수 없습니다 — 지면에 닿기 전에 비상 탈출하십시오 (Backspace 두 번)', 8);
+  }
+  return false;
+}
+function isWinglessFalling(p) {
+  return !!(p.wingLoss && p.subsys && p.subsys.wingL.dead && p.subsys.wingR.dead);
+}
+// 양력 · 추력 · 조종 없이 회전하며 떨어진다. 지면에 닿으면 사망.
+function stepWinglessFall(W, p, dt) {
+  p.gLocT = Math.max(0, (p.gLocT || 0) - dt);   // 양력이 사라지면 G 가 풀려 의식이 돌아온다
+  p.gStrain = Math.max(0, (p.gStrain || 0) - 0.36 * dt);
+  p.gInputMul = 1; p.gTime = 0; p.G = 0; p.aoa = 0; p.ab = false; p.thr = 0; p.w = [0, 0, 0];
+  if (p.onGround) {   // 지상에서 잃었으면 그 자리에 멈춘다
+    p.vel = V.mul(p.vel, Math.max(0, 1 - 1.5 * dt));
+    p.vel[1] = 0;
+    p.pos = V.madd(p.pos, p.vel, dt);
+    return;
+  }
+  const spd = V.len(p.vel);
+  p.acc = V.madd([0, -G0, 0], p.vel, -WING_LOSS_SPEC.dragK * spd);
+  p.vel = V.madd(p.vel, p.acc, dt);
+  p.pos = V.madd(p.pos, p.vel, dt);
+  if (spd > 1) p.f = V.norm(V.add(V.mul(p.f, 1 - 0.8 * dt), V.mul(p.vel, 0.8 * dt / spd)));
+  p.r = V.norm(rotV(V.sub(p.r, V.mul(p.f, V.dot(p.r, p.f))), p.f, WING_LOSS_SPEC.rollRate * dt));
+  p.u = V.norm(V.cross(p.f, p.r));
+  if (p.pos[1] <= ejectGround(W, p.pos) + 2) {
+    p.hp = 0;
+    killAc(W, p, `${p.wingLoss.src} — 양측 주익 상실 추락`);
+  }
+}
 function applyHeliSubsystemHit(W, P, amt, src, atkPos, atkVel) {
   const sys = initSubsystems(P);
   if (!sys || !P.alive) return;
@@ -674,11 +716,7 @@ function applyPlayerSubsystemHit(W, P, amt, src, atkPos, atkVel) {
     killAc(W, P, `${src} — 중앙 동체(Fuselage) 완파 및 기골 분해`);
     return;
   }
-  if (sys.wingL.dead && sys.wingR.dead) {
-    P.hp = 0;
-    killAc(W, P, `${src} — 양측 주익(Left & Right Wings) 모두 완파`);
-    return;
-  }
+  if (sys.wingL.dead && sys.wingR.dead) loseBothWings(W, P, src);
 }
 
 function resolveAirAcSpec(a) {
@@ -1268,11 +1306,12 @@ function triggerUncontainedEngineExplosion(W, P, side) {
   const isRavenAc = !!(P.ac && P.ac.key === 'adf11f');
   const coreRem = isRavenAc ? (1 - sys.fuselage.ratio) : Math.min(1 - sys.fuselage.ratio, 1 - sys.cockpit.ratio);
   P.hp = Math.max(1, Math.round(P.ac.hp * coreRem));
-  if (sys.fuselage.dead || (!isRavenAc && sys.cockpit.dead) || (sys.wingL.dead && sys.wingR.dead)) {
+  if (sys.fuselage.dead || (!isRavenAc && sys.cockpit.dead)) {
     P.hp = 0;
     killAc(W, P, `${label} 재시동 비격납 폭발 — 동체 완파`);
     return;
   }
+  if (sys.wingL.dead && sys.wingR.dead && loseBothWings(W, P, `${label} 재시동 비격납 폭발`)) return;
   if (rnd() < (bl.fuselageFireProb || 0.55)) {
     igniteAircraftPart(W, P, 'fuselage', null, true);
   }
@@ -1529,8 +1568,7 @@ function stepAircraftFires(W, unit, dt, isPlayer) {
       unit.hp = 0;
       killAc(W, unit, '기체 화재 연소 — 중앙 동체 완파 및 폭발');
     } else if (sys.wingL.dead && sys.wingR.dead) {
-      unit.hp = 0;
-      killAc(W, unit, '기체 화재 연소 — 양측 주익 완파');
+      loseBothWings(W, unit, '기체 화재 연소');
     }
   } else {
     updateAirSubsysState(unit);
