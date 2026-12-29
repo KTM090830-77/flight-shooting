@@ -3511,6 +3511,36 @@ try {
           ok(P.ewMode === once, 'J tap must advance the EW mode once: ' + once + ' -> ' + P.ewMode); }
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; isTestCeasefire = savedCease; }
     });
+    // 4b-FIX7) CCIP 예측과 실제 착탄 일치 (비유도 집속탄은 자탄 살포 패턴의 중심)
+    tryRun('CCIP matches where unguided and cluster bombs land', () => {
+      const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll;
+      msg = () => {}; call = () => {}; TECH_TREE_STATE.unlockAll = true;
+      try {
+        for (const type of ['mk83', 'cbu87', 'bl755', 'rbk500', 'cbu58', 'rbk500ao']) {
+          for (const [agl, dive] of [[400, 0], [1500, 30]]) {
+            const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 2, air: true });
+            const P = w.player; w.ground = []; w.allies = []; w.bombs = [];
+            let top = -1e9; for (let z = -500; z < 5000; z += 250) top = Math.max(top, terrainH(0, z));
+            const f = [0, -Math.sin(dive * D2R), Math.cos(dive * D2R)];
+            P.pos = [0, top + agl, 0]; P.f = f; P.r = [1, 0, 0]; P.u = V.cross(f, [1, 0, 0]); if (P.u[1] < 0) P.u = V.mul(P.u, -1);
+            P.vel = V.mul(f, 230); P.onGround = false; P.wsel = 5; P.bombType = type; P.st.bomb = 2; P.bombArms = [0.5, 0.5]; P.bombSide = 1;
+            const held = JSON.stringify((P.pylonItems || []).map((it) => it.qty));
+            const c = ccipPoint(P);
+            if (JSON.stringify((P.pylonItems || []).map((it) => it.qty)) !== held || P.st.bomb !== 2) throw new Error('CCIP must not consume stores');
+            dropBomb(w);
+            const hits = [];
+            for (let i = 0; i < 5400 && w.bombs.some((b) => b.alive); i++) for (const b of w.bombs.slice()) {
+              if (!b.alive) continue;
+              stepBomb(w, b, 1 / 60);
+              if (!b.alive && (b.isSub || !BOMB[type].cluster)) hits.push(b.pos);
+            }
+            const cx = hits.reduce((s2, p) => s2 + p[0], 0) / hits.length, cz = hits.reduce((s2, p) => s2 + p[2], 0) / hits.length;
+            const err = Math.hypot(cx - c.pos[0], cz - c.pos[2]);
+            if (!(err < 30)) throw new Error(type + ' ' + agl + 'm dive ' + dive + ': CCIP off by ' + err.toFixed(0) + ' m');
+          }
+        }
+      } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
+    });
     // 4c) ADF-11F cockpit heavy damage -> immediate RAW-F detach, no unmanned cockpit instakill
     tryRun('ADF-11F RAW-F cockpit detach & no instakill', () => {
       const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'adf11f', mission: 1, air: true });

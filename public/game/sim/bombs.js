@@ -7,11 +7,39 @@ function bombAccel(type, pos, vel) {
   return [-k * vel[0], -G0 * (1 - glideFrac) - k * vel[1], -k * vel[2]];
 }
 
+// 자탄이 모탄에서 갈라질 때의 속도(살포 속도 제외). r* 는 0~1 난수, 모두 0.5 면 살포 패턴 중심의 평균값
+function clusterSubVel(B, vel, rx, ry, ry2, rz) {
+  const keepX = B.highAltCluster ? 0.52 : 0.82 + 0.14 * (rx - 0.5);
+  const keepY = B.highAltCluster ? 0.55 : 0.72 + 0.20 * ry;
+  const keepZ = B.highAltCluster ? 0.52 : 0.82 + 0.14 * (rz - 0.5);
+  return [vel[0] * keepX, Math.min(-24, vel[1] * keepY) - 8 * ry2, vel[2] * keepZ];
+}
+// 일반/고고도 집속탄 자탄 물리: 수직은 중력 가속 후 종말속도(subTermSpd)만 제한, 수평은 완만한 지수 감속으로 넓은 확산 반경 유지
+function clusterSubDrag(B, v1, dt) {
+  const hKeep = Math.exp(-(B.subHorizDrag || 0.18) * dt);
+  v1[0] *= hKeep;
+  v1[2] *= hKeep;
+  const termFall = -(B.subTermSpd || 145);
+  if (v1[1] > -55) v1[1] -= G0 * 1.4 * dt; // 개방 직후 공중에 머물지 않고 즉각 강하 가속
+  if (v1[1] < termFall) v1[1] = termFall;
+}
+// 착탄 예측. 비유도 집속탄은 stepBomb 과 같은 조건에서 개방해 자탄 살포 패턴의 중심을 돌려준다.
 function bombImpact(type, pos0, vel0, dt, maxT) {
-  let pos = pos0.slice(), vel = vel0.slice(), t = 0;
+  const B = BOMB[type] || BOMB.mk83;
+  const opens = !!(B.cluster && !B.smartSub && !B.mw1Dispenser);
+  let pos = pos0.slice(), vel = vel0.slice(), t = 0, isSub = false;
   while (t < maxT) {
-    const a = bombAccel(type, pos, vel), v1 = V.madd(vel, a, dt), p1 = V.madd(pos, v1, dt);
+    const a = bombAccel(type, pos, vel), v1 = V.madd(vel, a, dt);
+    if (isSub) clusterSubDrag(B, v1, dt);
+    const p1 = V.madd(pos, v1, dt);
     const h0 = pos[1] - terrainH(pos[0], pos[2]), h1 = p1[1] - terrainH(p1[0], p1[2]);
+    if (opens && !isSub && ((t + dt >= 0.35 && v1[1] < 0 && h1 <= (B.burstAGL || 520)) || h1 <= 0)) {
+      pos = h1 <= 0 ? [p1[0], terrainH(p1[0], p1[2]) + Math.min(90, Math.max(40, h0)), p1[2]] : p1;
+      vel = clusterSubVel(B, vel, 0.5, 0.5, 0.5, 0.5);
+      isSub = true;
+      t += dt;
+      continue;
+    }
     if (h1 <= 0) { const f = h0 > h1 ? clamp(h0 / (h0 - h1), 0, 1) : 1; return { pos: V.madd(pos, V.sub(p1, pos), f), t: t + dt * f }; }
     pos = p1; vel = v1; t += dt;
   }
@@ -31,6 +59,14 @@ function bombReleaseState(p) {
   const arm = p.bombArms.length ? p.bombArms[0] : 0.6;
   return { pos: V.madd(V.madd(p.pos, p.u, -1.4), p.r, p.bombSide * arm * 3.5), vel: p.vel.slice() };
 }
+// dropBomb 이 실제로 쓰는 투하 위치 · 속도(파일런 위치와 분리 사출 속도). B-61 은 dropBomb 도 기본 위치를 쓴다.
+function bombLaunchState(p) {
+  const s = bombReleaseState(p);
+  if (p.bombType === 'b61' || typeof resolveWeaponLaunchMount !== 'function') return s;
+  const rel = consumePylonStore(p, 'bomb', p.bombType, p.bombSide, true);
+  const mnt = resolveWeaponLaunchMount(p, 'bomb', p.bombType, rel, p.bombSide);
+  return mnt ? { pos: mnt.pos, vel: V.add(s.vel, mnt.ejectVel || [0, 0, 0]) } : s;
+}
 
 function ccipPoint(p) {
   if (p.onGround) return null;
@@ -39,7 +75,7 @@ function ccipPoint(p) {
     return bombImpact('mk83', s.pos, s.vel, 1 / 30, 80);
   }
   if (!p.bombType || !isSlotWeaponActive(p, 5, 'BOMB') || (p.st.bomb || 0) <= 0) return null;
-  const s = bombReleaseState(p); return bombImpact(p.bombType, s.pos, s.vel, 1 / 30, 80);
+  const s = bombLaunchState(p); return bombImpact(p.bombType, s.pos, s.vel, 1 / 30, 80);
 }
 
 function consumeAsmSpeedBoost(W) {
@@ -283,7 +319,7 @@ function computeCcrpSolution(p) {
   if (!p || !p.alive || !p.hasCcrp || p.onGround || !p.kh29Pt || !p.bombType || p.bombType === 'b61' || (p.st.bomb || 0) <= 0) return null;
   const c = p.ccrp;
   if (!c) return null;
-  const s = bombReleaseState(p);
+  const s = bombLaunchState(p);
   const imp = bombImpact(p.bombType, s.pos, s.vel, 1 / 30, 90);
   if (!imp || !imp.pos) return null;
 
@@ -558,11 +594,7 @@ function cbuAirburst(W, b, burstPos) {
           -Math.max(32, Math.min(B.subChuteSpd || 46, Math.abs(b.vel[1]) * 0.55)),
           b.vel[2] * 0.42 + Math.sin(theta) * spreadSpd,
         ]
-      : [
-          b.vel[0] * (B.highAltCluster ? 0.52 : (0.82 + 0.14 * (rnd() - 0.5))) + Math.cos(theta) * spreadSpd,
-          Math.min(-24, b.vel[1] * (B.highAltCluster ? 0.55 : (0.72 + 0.20 * rnd()))) - 8 * rnd(),
-          b.vel[2] * (B.highAltCluster ? 0.52 : (0.82 + 0.14 * (rnd() - 0.5))) + Math.sin(theta) * spreadSpd,
-        ];
+      : V.add(clusterSubVel(B, b.vel, rnd(), rnd(), rnd(), rnd()), [Math.cos(theta) * spreadSpd, 0, Math.sin(theta) * spreadSpd]);
     W.bombs.push({
       id: ++_id,
       type: b.type,
@@ -636,16 +668,7 @@ function stepBomb(W, b, dt) {
   const a = b.isEfp ? [0, -G0 * 0.25, 0] : bombAccel(b.type, b.pos, b.vel);
   let v1 = V.madd(b.vel, a, dt);
   if (B.sodSub) v1 = sodSubVel(B, v1, dt);   // FA-36 SOD 자탄: 드로그 감속 (낙하 예측 sodBombletImpact와 같은 식)
-  // 일반/고고도 집속탄 자탄 물리: 수직은 중력 가속 후 종말속도(subTermSpd)만 제한, 수평은 완만한 지수 감속으로 넓은 확산 반경 유지
-  if (b.isSub && !b.smartSub) {
-    const hDrag = B.subHorizDrag || 0.18;
-    const hKeep = Math.exp(-hDrag * dt);
-    v1[0] *= hKeep;
-    v1[2] *= hKeep;
-    const termFall = -(B.subTermSpd || 145);
-    if (v1[1] > -55) v1[1] -= G0 * 1.4 * dt; // 개방 직후 공중에 머물지 않고 즉각 강하 가속
-    if (v1[1] < termFall) v1[1] = termFall;
-  }
+  if (b.isSub && !b.smartSub) clusterSubDrag(B, v1, dt);
   if (b.stealthGuided && !b.isSub) {
     // 외형상 일반 Mk 84이나 실질적으로는 생존 중인 공항 지상 표적을 추적·동적 리타깃하는 아군 편대 정밀유도탄
     if (!b.targetEntity || !b.targetEntity.alive) {

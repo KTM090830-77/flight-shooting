@@ -245,7 +245,8 @@ function restorePylonStores(p, L) {
   p._extTankEmptyMsg = false;
   recalcPlayerPylonState(p);
 }
-function consumePylonStore(p, cat, wpnIdOpt, preferSideOpt) {
+// peek: 다음에 소모할 파일런만 알려 주고 재고는 건드리지 않는다 (CCIP 가 실제 투하 위치를 계산할 때)
+function consumePylonStore(p, cat, wpnIdOpt, preferSideOpt, peek) {
   if (!p || !p.pylonItems || !p.pylonItems.length) return null;
   const matchCat = (it) => {
     if (!(it.qty > 0)) return false;
@@ -272,8 +273,10 @@ function consumePylonStore(p, cat, wpnIdOpt, preferSideOpt) {
     return Math.abs(b.arm || 0) - Math.abs(a.arm || 0);
   });
   const chosen = cands[0];
-  chosen.qty = Math.max(0, (chosen.qty || 0) - 1);
-  recalcPlayerPylonState(p);
+  if (!peek) {
+    chosen.qty = Math.max(0, (chosen.qty || 0) - 1);
+    recalcPlayerPylonState(p);
+  }
   return { arm: chosen.arm || 0, zone: chosen.zone || 'external', unitLb: chosen.unitLb || 0, stationId: chosen.stationId };
 }
 
