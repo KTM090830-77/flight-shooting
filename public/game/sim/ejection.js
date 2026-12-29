@@ -20,7 +20,7 @@ const RESCUE_SPEC = {
     { key: 'ch53k', label: 'CH-53K 킹 스탤리온', desc: '빠르다 · 3발 엔진 · 맷집이 좋다 · 조종 반응이 묵직하다' },
   ],
   kpMul: 0.7,
-  spotMaxDist: 10000,   // 착지한 조종사가 자리 잡는 곳: 구조 헬기 출발 기지에서 이 거리 안의 평지
+  spotMaxDist: 10000,   // 착지한 조종사가 자리 잡는 곳: 착지 지점에서 이 거리 안의 평지
   pickupR: 45, baseR: 140, agl: 8, spd: 4, vspd: 2, holdT: 3,
   skipMinDist: 9000, skipLeaveDist: 5000, threatR: 15000,
 };
@@ -208,19 +208,13 @@ function isFlatSpot(W, x, z) {
   }
   return true;
 }
-// 착지 지점이 기지에서 10km 안의 평지면 그대로, 아니면 착지한 방향으로 가장 가까운 평지
-function pickPilotSpot(W, landed, base) {
-  const reach = RESCUE_SPEC.spotMaxDist;
-  const dx = landed[0] - base[0], dz = landed[2] - base[2], d = Math.hypot(dx, dz);
-  if (d <= reach && isFlatSpot(W, landed[0], landed[2])) return [landed[0], ejectGround(W, landed), landed[2]];
-  const k = d > reach * 0.9 ? (reach * 0.9) / d : 1;
-  const cx = base[0] + dx * k, cz = base[2] + dz * k;
-  for (let rad = 0; rad <= reach * 2; rad += 250) {
+// 착지한 곳이 평지면 그대로, 아니면 착지 지점에서 가장 가까운 평지 (250m 간격의 고리를 훑는다)
+function pickPilotSpot(W, landed) {
+  for (let rad = 0; rad <= RESCUE_SPEC.spotMaxDist; rad += 250) {
     const n = rad ? Math.ceil((2 * Math.PI * rad) / 250) : 1;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
-      const fromBase = Math.hypot(x - base[0], z - base[2]);
-      if (fromBase <= reach && fromBase >= 600 && isFlatSpot(W, x, z)) return [x, ejectGround(W, [x, 0, z]), z];
+      const a = (i / n) * Math.PI * 2, x = landed[0] + Math.cos(a) * rad, z = landed[2] + Math.sin(a) * rad;
+      if (isFlatSpot(W, x, z)) return [x, ejectGround(W, [x, 0, z]), z];
     }
   }
   return [landed[0], ejectGround(W, landed), landed[2]];
@@ -228,7 +222,7 @@ function pickPilotSpot(W, landed, base) {
 function startRescue(W, heliKey) {
   const E = W.eject, orig = W.player;
   const base = rescueBase(W);
-  const pilot = pickPilotSpot(W, E.pos, base);
+  const pilot = pickPilotSpot(W, E.pos);
   const moved = Math.hypot(pilot[0] - E.pos[0], pilot[2] - E.pos[2]) > 50;
   for (let i = 0; i < 3; i++) E.pos[i] = pilot[i] + (i === 1 ? 1 : 0);   // 낙하산 표시가 같은 배열을 쓴다
   W.rescue = {

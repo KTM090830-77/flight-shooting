@@ -3571,8 +3571,9 @@ try {
           requestEject(w); requestEject(w);
           for (let i = 0; i < 3600 && !(w.eject && w.eject.choosing) && !w.over; i++) stepEjection(w, dt);
           ok(chooseRescueHeli(w, 0), 'rescue must start');
-          const R = w.rescue, far = Math.hypot(R.pilot[0] - R.base[0], R.pilot[2] - R.base[2]);
-          ok(far <= RESCUE_SPEC.spotMaxDist && isFlatSpot(w, R.pilot[0], R.pilot[2]), 'pilot waits on flat ground within 10 km of the base: ' + far.toFixed(0)); }
+          const R = w.rescue, moved = Math.hypot(R.pilot[0] - 60000, R.pilot[2] - 40000);
+          ok(moved <= RESCUE_SPEC.spotMaxDist && isFlatSpot(w, R.pilot[0], R.pilot[2]), 'pilot waits on flat ground within 10 km of the touchdown: ' + moved.toFixed(0));
+          ok(Math.hypot(w.player.pos[0] - R.base[0], w.player.pos[2] - R.base[2]) < 1, 'rescue helicopter starts at the base'); }
         for (const [agl, dive, want] of [[400, 0, false], [3000, 0, true], [800, 30, true]]) {
           const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f16', mission: 2, air: true });
           const P = w.player; w.ground = []; w.allies = []; w.bombs = [];
