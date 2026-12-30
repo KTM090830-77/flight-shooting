@@ -16,10 +16,11 @@ const WW2_AIRCRAFT = {
     engine: {
       name: 'Merlin III',
       rated: { sl: 950 * HP, peak: 1180 * HP, peakAlt: 4950 },
-      wep: { sl: 1240 * HP, peak: 1340 * HP, peakAlt: 2750, limit: 300 },
+      wep: { type: 'boost', sl: 1240 * HP, peak: 1340 * HP, peakAlt: 2750, limit: 300 },
       propEff: 0.83, staticThrust: 11500, negGCut: true,
     },
     fuel: 278, sfc: 0.30,   // 내부 연료 85 영국갤런
+    seal: 'partial',        // 아래 탱크만 방루 처리
     // 보조익이 천으로 되어 있어 고속에서 롤이 크게 무거워진다
     roll: [[150, 55], [250, 95], [320, 105], [450, 75], [600, 42], [750, 25]],   // [IAS km/h, 최대 롤 deg/s]
     stickG: [[0, 8], [500, 8], [650, 7], [800, 5]],                               // 조종력으로 당길 수 있는 최대 G
@@ -41,10 +42,11 @@ const WW2_AIRCRAFT = {
     engine: {
       name: 'DB 601A',
       rated: { sl: 910 * HP, peak: 1040 * HP, peakAlt: 5000 },
-      wep: { sl: 990 * HP, peak: 1120 * HP, peakAlt: 4500, limit: 300 },
+      wep: { type: 'boost', sl: 990 * HP, peak: 1120 * HP, peakAlt: 4500, limit: 300 },
       propEff: 0.83, staticThrust: 10800, negGCut: false,   // 연료 분사식이라 음의 G 에서 끊기지 않는다
     },
     fuel: 304, sfc: 0.30,
+    seal: 'partial',        // 고무 피복이라 보호가 약하다
     roll: [[150, 50], [250, 85], [350, 95], [450, 80], [600, 50], [750, 30]],
     stickG: [[0, 8], [400, 7.5], [500, 6], [650, 4], [800, 3]],   // 고속에서 승강타가 굳는다
     guns: [
@@ -64,10 +66,11 @@ const WW2_AIRCRAFT = {
     engine: {
       name: 'Bramo 323P ×2',
       rated: { sl: 1600 * HP, peak: 1750 * HP, peakAlt: 4000 },
-      wep: { sl: 1600 * HP, peak: 1750 * HP, peakAlt: 4000, limit: 60 },
+      wep: { type: 'boost', sl: 1600 * HP, peak: 1750 * HP, peakAlt: 4000, limit: 60 },
       propEff: 0.80, staticThrust: 26000, negGCut: false,
     },
     fuel: 1500, sfc: 0.32,
+    seal: 'full',
     roll: [[150, 25], [300, 40], [450, 30]],
     stickG: [[0, 3], [600, 3]],
     guns: [],

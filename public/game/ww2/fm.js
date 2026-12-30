@@ -4,6 +4,18 @@
 
 const WW2_FM = { overheatC: 120, maxStep: 1 / 90, flapCl: 0.45, flapCd: 0.075, gearCd: 0.022, maxSink: 4.5 };
 
+// 비상 출력 종류. heat 는 발열 배수. 물·메탄올 분사와 아산화질소는 그 장치를 단 기체를 넣을 때 추가한다
+const WW2_WEP_TYPES = { boost: { label: '과급압 해제', heat: 1.2 } };
+// 열 · 냉각 · 누출 (게임 설계값)
+const WW2_HEAT = {
+  capC: 110, maxC: 200, autoRadiator: 0.95,
+  coolantEnough: 0.7, coolingDry: 0.1,          // 냉각수가 70% 아래면 냉각이 나빠지고, 바닥나면 10% 만 남는다
+  recoverBelowC: 80, recoverPerDeg: 0.01,        // (80 - 온도) x 0.01 초 / 초
+  overRate: [0.03, 0.15], overRamp: 60, overDmg: [3, 8],
+  sealT: 12,
+};
+// 방루 등급별로 구멍이 막히지 않고 남는 비율 [7.7mm 급, 20mm]
+const WW2_SEAL = { none: [1, 1], partial: [0.35, 0.6], full: [0, 0.3] };
 function ww2Rho(h) { return 1.225 * Math.pow(Math.max(0.2, 1 - 2.25577e-5 * Math.max(0, h)), 4.2559); }
 
 function ww2Table(tbl, x) {
@@ -44,7 +56,8 @@ function ww2NewPlane(key, pos, heading, speed, opts) {
     hp: Object.assign({}, spec.hp || WW2_FIGHTER_HP),
     fuel: spec.fuel * (o.fuelFrac == null ? 1 : o.fuelFrac),
     gear: false, flaps: false, brake: false, onGround: false, ground: null,
-    coolantLeak: false, fire: 0, alive: true, deadBy: null,
+    coolantLeak: false, coolant: 1, leakCool: 0, leakFixed: 0, leakSeal: 0, wepOver: 0, wepHits: 0, rand: Math.random,
+    fire: 0, alive: true, deadBy: null,
     ammo: spec.guns.map((g) => g.ammo * g.pos.length),
     gunT: spec.guns.map(() => 0),
     turretAmmo: (spec.turrets || []).map(() => spec.gun.ammo),
@@ -77,36 +90,59 @@ function ww2EngineFactor(p) {
   return p.hp.engineL == null ? one('engine') : (one('engineL') + one('engineR')) / 2;
 }
 
+// 냉각수 구멍 하나. 가벼우면 약 5분, 여러 곳이 뚫리면 약 1분 안에 엔진이 멈춘다
+function ww2PunctureCoolant(p, shell) {
+  p.coolantLeak = true;
+  p.leakCool = Math.min(1 / 45, p.leakCool + (shell ? 1 / 90 : 1 / 300));
+}
+// 연료탱크 구멍 하나. 방루 등급(spec.seal)에 따라 곧 막히는 몫과 계속 새는 몫이 나뉜다
+function ww2PunctureFuel(p, shell) {
+  const rate = shell ? 0.5 : 0.06;   // kg/s
+  const open = WW2_SEAL[p.spec.seal || 'none'][shell ? 1 : 0];
+  p.leakFixed = Math.min(2, p.leakFixed + rate * open);
+  p.leakSeal = Math.min(3, p.leakSeal + rate * (1 - open));
+}
 function ww2StepEngine(p, rho, iasMs, dt) {
-  const spec = p.spec;
-  if (p.wep && p.wepLeft <= 0) p.wep = false;
+  const spec = p.spec, H = WW2_HEAT, wepSpec = spec.engine.wep;
+  // 비상 출력은 제한 시간이 지나도 풀리지 않는다. 그 대신 무작위로 엔진이 상한다
   const wep = p.wep && p.throttle > 0.95;
+  const over = wep && p.wepLeft <= 0;
   if (wep) p.wepLeft = Math.max(0, p.wepLeft - dt);
-
   // 음의 G: 부력식 기화기(Merlin)는 연료가 끊긴다
   if (spec.engine.negGCut) {
     if (p.G < -0.05) { p.negT += dt; p.posT = 0; } else if (p.G > 0.3) { p.posT += dt; if (p.posT > 1.0) p.negT = 0; }
     if (p.negT > 0.25) p.cut = true;
     if (p.cut && p.posT > 1.0) p.cut = false;
   }
-
-  const avail = p.cut || p.fuel <= 0 ? 0 : ww2EnginePower(spec, p.pos[1], wep) * ww2EngineFactor(p);
-  const power = avail * p.throttle;
-  // 연료 소모와 탱크 피격 누출
-  const leak = (1 - ww2Health(p, 'fuel')) * 0.6;
-  p.fuel = Math.max(0, p.fuel - (power * spec.sfc / 3.6e6 + leak) * dt);
-
-  // 냉각기: 자동이면 온도에 맞춰 여닫는다
+  const factor = ww2EngineFactor(p);
+  const full = p.cut || p.fuel <= 0 || factor <= 0 ? 0 : ww2EnginePower(spec, p.pos[1], wep);
+  const power = full * factor * p.throttle;
+  p.leakSeal *= Math.exp(-dt / H.sealT);
+  p.fuel = Math.max(0, p.fuel - (power * spec.sfc / 3.6e6 + p.leakFixed + p.leakSeal) * dt);
+  p.coolant = Math.max(0, p.coolant - p.leakCool * dt);
+  // 냉각기: 자동이면 온도에 맞춰 여닫는다. 손으로 다루는 것보다 효율이 조금 낮다
   if (p.assist.radiator) p.rad = clamp(p.rad + (p.temp > 98 ? 0.4 : p.temp < 85 ? -0.3 : 0) * dt, 0.15, 1);
-  const load = power / spec.engine.rated.peak;
-  const cooling = (0.45 + 0.55 * p.rad) * Math.sqrt(Math.max(0.25, iasMs / 100)) * (p.coolantLeak ? 0.35 : 1);
-  const target = 15 + 78 * Math.pow(load, 1.5) * (wep ? 1.2 : 1) / cooling;
+  // 발열은 스로틀 기준이다: 손상돼 출력이 줄어도 그 기체의 최대 출력을 쓰면 정상 최대 출력만큼 뜨거워진다
+  const load = full * p.throttle / spec.engine.rated.peak;
+  const fill = H.coolingDry + (1 - H.coolingDry) * Math.min(1, p.coolant / H.coolantEnough);
+  const cooling = (p.assist.radiator ? H.autoRadiator : 1) * (0.45 + 0.55 * p.rad) * Math.sqrt(Math.max(0.25, iasMs / 100)) * fill;
+  let target = Math.min(H.maxC, 15 + 78 * Math.pow(load, 1.5) * (wep ? WW2_WEP_TYPES[wepSpec.type].heat : 1) / cooling);
+  // 제한 시간 안의 비상 출력은 엔진과 냉각 계통이 멀쩡하면 과열까지 가지 않는다
+  if (wep && !over && p.coolant >= 1 && (p.hp.engine == null || ww2Health(p, 'engine') >= 1)) target = Math.min(target, H.capC);
   p.temp += (target - p.temp) * Math.min(1, dt / 45);
   if (p.temp > WW2_FM.overheatC && p.hp.engine != null) p.hp.engine = Math.max(0, p.hp.engine - (p.temp - WW2_FM.overheatC) * 0.02 * dt);
+  if (over) {
+    p.wepOver += dt;
+    const rate = H.overRate[0] + (H.overRate[1] - H.overRate[0]) * Math.min(1, p.wepOver / H.overRamp);
+    if (p.hp.engine > 0 && p.rand() < rate * dt) {
+      p.hp.engine = Math.max(0, p.hp.engine - (H.overDmg[0] + (H.overDmg[1] - H.overDmg[0]) * p.rand()));
+      p.wepHits++;
+    }
+  } else if (p.wepLeft > 5) p.wepOver = 0;
+  // 80도 아래로 식히면 비상 출력 시간이 조금씩 돌아온다. 차가울수록 빠르다
+  if (!wep && p.temp < H.recoverBelowC) p.wepLeft = Math.min(wepSpec.limit, p.wepLeft + (H.recoverBelowC - p.temp) * H.recoverPerDeg * dt);
   return power;
-}
-
-function ww2StepPlane(p, dt) {
+}function ww2StepPlane(p, dt) {
   const n = Math.max(1, Math.ceil(dt / WW2_FM.maxStep));
   for (let i = 0; i < n; i++) ww2Substep(p, dt / n);
 }

@@ -307,6 +307,82 @@ const BODY = `
     for (let i = 0; i < 600; i++) { level(p, p.pos[1]); ww2StepPlane(p, DT); }
     ok(V.len(p.vel) < v0, 'empty tank must lose speed');
   }
+  // ---------- 열 · 냉각수 · 연료 누출 · 비상 출력 ----------
+  {
+    let n = 7;
+    const prnd = () => (n = (n * 48271) % 2147483647) / 2147483647;
+    const fly = (key, sec, setup, each) => {
+      const p = ww2NewPlane(key, [0, 2000, 0], 0, 120, { assist: { rudder: true } });
+      p.rand = prnd;
+      if (setup) setup(p);
+      let t = 0, max = 0;
+      for (; t < sec && p.alive && p.hp.engine > 0; t += DT) {
+        level(p, 2000);
+        if (each) each(p);
+        ww2StepPlane(p, DT);
+        max = Math.max(max, p.temp);
+      }
+      return { p, t, max };
+    };
+    for (const key of FIGHTERS) {
+      const boost = fly(key, 290, (p) => { p.throttle = 1; p.wep = true; });
+      ok(boost.p.hp.engine === 30 && boost.max <= WW2_HEAT.capC + 0.5, key + ' boost within the limit must not overheat: ' + boost.max.toFixed(0));
+      const leaking = fly(key, 600, (p) => { p.throttle = 1; ww2PunctureCoolant(p, false); });
+      ok(leaking.t > 180 && leaking.t < 390 && leaking.p.coolant < 0.3, key + ' one coolant hole must stop the engine after a few minutes: ' + leaking.t.toFixed(0));
+      const eased = fly(key, 600, (p) => { p.throttle = 0.3; ww2PunctureCoolant(p, false); });
+      ok(eased.t > leaking.t + 60, key + ' throttling back must buy time: ' + eased.t.toFixed(0) + ' vs ' + leaking.t.toFixed(0));
+      const heavy = fly(key, 600, (p) => { p.throttle = 1; for (let i = 0; i < 6; i++) ww2PunctureCoolant(p, false); });
+      ok(heavy.t < 130, key + ' many coolant holes must stop the engine quickly: ' + heavy.t.toFixed(0));
+      let still = null;
+      const over = fly(key, 300, (p) => { p.throttle = 1; p.wep = true; p.wepLeft = 0; }, (p) => { still = p.wep; });
+      ok(still === true && over.p.wepHits > 0 && over.p.hp.engine <= 0 && over.t > 20 && over.t < 180, key + ' boost past the limit stays on and wrecks the engine: ' + over.t.toFixed(0) + ' hits ' + over.p.wepHits);
+    }
+    // 손상으로 출력이 줄어도 최대 스로틀이면 같은 만큼 발열한다
+    const heatStep = (setup) => { const p = ww2NewPlane('spit1', [0, 2000, 0], 0, 110); p.throttle = 1; p.temp = 90; p.rad = 0.5; setup(p); ww2StepEngine(p, ww2Rho(2000), 100, 1); return p.temp - 90; };
+    const healthy = heatStep(() => {}), damaged = heatStep((p) => { p.hp.engine = 8; }), manual = heatStep((p) => { p.assist.radiator = false; });
+    ok(Math.abs(damaged - healthy) < 1e-9, 'a damaged engine must heat like a healthy one at full throttle: ' + damaged + ' ' + healthy);
+    ok(manual < healthy, 'the automatic radiator must cool a little less than a manual one: ' + healthy.toFixed(3) + ' ' + manual.toFixed(3));
+    // 80도 아래에서만 비상 출력 시간이 돌아오고, 차가울수록 빠르다
+    const back = (temp) => { const p = ww2NewPlane('spit1', [0, 2000, 0], 0, 110); p.throttle = 0; p.temp = temp; p.wepLeft = 100; ww2StepEngine(p, ww2Rho(2000), 100, 1); return p.wepLeft - 100; };
+    ok(back(90) === 0 && back(70) > 0 && back(50) > back(70) && back(50) < 0.5, 'boost recovery: ' + [back(90), back(70), back(50)]);
+    // 방루 등급: 없음 > 부분 > 방루 순으로 새고, 방루 탱크도 처음에는 샌다
+    const leak = (seal, shell) => {
+      const p = ww2NewPlane('spit1', [0, 2000, 0], 0, 110);
+      p.spec = Object.assign({}, p.spec, { seal }); p.throttle = 0;
+      for (let i = 0; i < 5; i++) ww2PunctureFuel(p, shell);
+      const f0 = p.fuel;
+      for (let t = 0; t < 2; t += DT) ww2StepEngine(p, 1, 100, DT);
+      const early = f0 - p.fuel;
+      for (let t = 0; t < 60; t += DT) ww2StepEngine(p, 1, 100, DT);
+      return { early, rate: p.leakFixed + p.leakSeal };
+    };
+    const none = leak('none'), partial = leak('partial'), full = leak('full'), shell = leak('full', true);
+    ok(full.early > 0.3 && full.rate < 0.01, 'a sealed tank leaks briefly: ' + full.early.toFixed(2) + ' ' + full.rate.toFixed(3));
+    ok(partial.rate > 0.05 && partial.rate < none.rate * 0.5 && shell.rate > 0.5, 'seal grades: ' + [none.rate, partial.rate, shell.rate]);
+    ok(WW2_AIRCRAFT.spit1.seal === 'partial' && WW2_AIRCRAFT.bf109e.seal === 'partial' && WW2_AIRCRAFT.do17z.seal === 'full', 'seal data');
+    // 피격이 누출로 이어진다
+    const w = ww2NewWorld(3), t = ww2NewPlane('spit1', [0, 2000, 0], 0, 110);
+    w.planes.push(t);
+    ww2Damage(w, t, 'fuel', 1, true, null, false);
+    for (let i = 0; i < 20; i++) ww2Damage(w, t, 'engine', 1, false, null, false);
+    ok(t.leakFixed > 0 && t.coolantLeak && t.leakCool > 0, 'hits must start leaks');
+    // 재보급은 누출과 비상 출력 시간도 되돌린다
+    const m = mission({}, 3), me = m.me;
+    me.pos = [0, WW2_AIRCRAFT.spit1.gearH, WW2_FIELD.z]; me.vel = [0, 0, 0]; me.onGround = true; me.gear = true; me.throttle = 0;
+    ww2PunctureCoolant(me, true); ww2PunctureFuel(me, true); me.wepLeft = 0;
+    run(m, WW2_FIELD.rearmT + 1);
+    ok(!me.coolantLeak && me.coolant === 1 && me.leakFixed + me.leakSeal === 0 && me.wepLeft === me.spec.engine.wep.limit, 'rearm must repair leaks and boost');
+    // 엔진이 멈춘 아군 AI 는 탈출하고, AI 는 제한 시간을 넘기지 않는다
+    const m2 = mission({}, 4), mate = m2.planes.find((p) => p.side === 'raf' && p !== m2.me);
+    mate.hp.engine = 0;
+    run(m2, 3);
+    ok(!mate.alive && mate.deadBy === '엔진 정지' && mate.pilotOutcome && mate.pilotOutcome !== '전사', 'a wingman with a dead engine must bail out: ' + mate.deadBy + ' ' + mate.pilotOutcome);
+    ok(m2.me.alive, 'the player keeps gliding with a dead engine');
+    const ai = ww2NewPlane('bf109e', [0, 3000, 0], 0, 110), foe = ww2NewPlane('spit1', [0, 3000, 400], 0, 110);
+    ai.wep = true; ai.wepLeft = 0;
+    ww2AiStep(ww2NewWorld(2), ai, foe, DT);
+    ok(!ai.wep, 'AI must not use boost past the limit');
+  }
   // 기준 성능 (data.js 머리말의 값)
   const near = (v, ref, tol, m) => ok(Math.abs(v - ref) <= ref * tol, m + ' ' + v.toFixed(1) + ' vs ' + ref);
   near(res.spit1.sl, 455, 0.05, 'Spitfire sea level km/h');

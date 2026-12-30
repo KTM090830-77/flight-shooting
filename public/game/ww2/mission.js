@@ -150,7 +150,7 @@ function ww2NewMission(opts, seed) {
     p.skill = world.skill; p.station = [side * 350, 600 + 80 * row, 200 * (row - 1)];
   }
   for (let i = 0; i < cfg.ships; i++) world.ships.push({ pos: [(i - (cfg.ships - 1) / 2) * 190, 0, cfg.convoyZ + (i % 2) * 90], hp: 100, sunk: false, sinkT: 0 });
-  for (const p of world.planes) p.ground = ww2Ground;
+  for (const p of world.planes) { p.ground = ww2Ground; p.rand = world.rand; }
   say('1940년 7월 10일 13시 30분. 선단 CW 3 이 도버 앞바다를 지난다.', 6);
   say('적 폭격 편대가 남쪽에서 접근 중. 선단에 닿기 전에 막아라.', 6);
   say(o.ground ? '스크램블! Space 로 출력을 올리고 85노트를 넘기면 S 로 이륙.' : 'H 키로 조작 안내를 볼 수 있다.', 5);
@@ -239,6 +239,8 @@ function ww2MissionStep(world, dt, playerFire) {
 
   for (const p of world.planes) {
     if (p.gone) continue;
+    // AI 전투기는 엔진이 멈추면 기체를 버린다 (플레이어는 활공해 착륙하거나 직접 탈출한다)
+    if (p.alive && !p.spec.bomber && p !== world.me && (p.hp.engine <= 0 || p.fuel <= 0)) ww2Kill(p, '엔진 정지');
     if (p.alive) {
       if (p.spec.bomber) {
         ww2BomberStep(world, p);
@@ -330,13 +332,15 @@ function ww2StepBob(world, dt) {
 
   // 착륙해 멈추면 재보급·수리
   if (!world.playerOut && me.alive && ww2OnField(me) && V.len(me.vel) < 1) {
-    const full = me.spec.guns.every((g, i) => me.ammo[i] === g.ammo * g.pos.length) && me.fuel > me.spec.fuel - 1 && Object.keys(me.hp).every((k) => ww2Health(me, k) === 1);
+    const full = me.spec.guns.every((g, i) => me.ammo[i] === g.ammo * g.pos.length) && me.fuel > me.spec.fuel - 1 && Object.keys(me.hp).every((k) => ww2Health(me, k) === 1)
+      && !me.coolantLeak && me.coolant >= 1 && me.leakFixed + me.leakSeal < 0.001 && me.wepLeft > me.spec.engine.wep.limit - 1;
     if (!full) {
       me.rearmT = (me.rearmT || 0) + dt;
       if (me.rearmT >= WW2_FIELD.rearmT) {
         me.ammo = me.spec.guns.map((g) => g.ammo * g.pos.length);
         me.fuel = me.spec.fuel; me.hp = Object.assign({}, me.spec.hp || WW2_FIGHTER_HP);
-        me.temp = 80; me.fire = 0; me.coolantLeak = false; me.wepLeft = me.spec.engine.wep.limit; me.rearmT = 0; me.damaged = false;
+        me.temp = 80; me.fire = 0; me.coolantLeak = false; me.coolant = 1; me.leakCool = 0; me.leakFixed = 0; me.leakSeal = 0;
+        me.wepLeft = me.spec.engine.wep.limit; me.wepOver = 0; me.rearmT = 0; me.damaged = false;
         say('재보급 완료. 탄약 · 연료 · 수리.', 5);
       }
     } else me.rearmT = 0;

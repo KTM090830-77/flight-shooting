@@ -38,7 +38,7 @@ function ww2Local(plane, pt) {
   return [V.dot(d, plane.B.r), V.dot(d, plane.B.u), V.dot(d, plane.B.f)];
 }
 
-function ww2Damage(world, target, part, dmg, fromRear, attacker) {
+function ww2Damage(world, target, part, dmg, fromRear, attacker, shell) {
   const rnd01 = world.rand;
   const bomber = !!target.spec.bomber;
   target.lastHit = part;
@@ -57,7 +57,8 @@ function ww2Damage(world, target, part, dmg, fromRear, attacker) {
     target.hp[part] = Math.max(0, target.hp[part] - dmg);
   }
   // 액랭 엔진은 냉각수가 새고, 폭격기의 공랭 엔진은 불이 붙는다
-  if (part === 'engine' && rnd01() < 0.05 * dmg) target.coolantLeak = true;
+  if (part === 'engine' && rnd01() < 0.05 * dmg) ww2PunctureCoolant(target, shell);
+  if (part === 'fuel') ww2PunctureFuel(target, shell);
   if ((part === 'engineL' || part === 'engineR') && !target.fire && rnd01() < 0.004 * dmg) target.fire = 0.001;
   if (part === 'fuel' && !target.fire && rnd01() < (target.hp.fuel <= 0 ? 0.5 : 0.015 * dmg * (bomber ? 0.3 : 1))) target.fire = 0.001;
   if (target.hp.pilot <= 0) ww2Kill(target, '조종사 피격');
@@ -145,7 +146,7 @@ function ww2StepBullets(world, dt) {
       if (part) {
         b.owner.hits++;
         world.hitFx.push({ pos: V.add(b.prev, V.mul(V.sub(b.pos, b.prev), best)), t: 0, shell: !!b.g.shell });
-        ww2Damage(world, t, part, b.g.dmg, c[2] > a[2], b.owner);
+        ww2Damage(world, t, part, b.g.dmg, c[2] > a[2], b.owner, !!b.g.shell);
         hit = true;
         break;
       }

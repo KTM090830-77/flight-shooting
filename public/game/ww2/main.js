@@ -125,8 +125,8 @@
       me.flaps = e.code === 'BracketRight' ? true : e.code === 'BracketLeft' ? false : !me.flaps;
       radio(me.flaps ? '플랩 내림' : '플랩 올림', 2);
     } else if (e.code === 'KeyZ' || e.code === 'CapsLock') {
-      me.wep = !me.wep && me.wepLeft > 0;
-      radio(me.wep ? '비상 출력 ON' : '비상 출력 OFF', 2);
+      me.wep = !me.wep;
+      radio(!me.wep ? '비상 출력 OFF' : me.wepLeft > 0 ? '비상 출력 ON' : '비상 출력 ON — 제한 시간 초과, 엔진 손상 위험', 2);
     } else if (e.code === 'KeyR' && !me.assist.radiator) {
       me.rad = me.rad >= 0.95 ? 0.15 : Math.min(1, me.rad + 0.425);
     }
@@ -173,20 +173,23 @@
   function simTick(dt) {
     const hpSum = (p) => Object.values(p.hp).reduce((s, x) => s + x, 0);
     if (!world.playerOut && me.alive) readInput(dt);
-    const myHp = hpSum(me), before = me;
+    const myHp = hpSum(me), before = me, boostLeft = me.wepLeft, boostHits = me.wepHits;
     ww2MissionStep(world, dt, mouseDown);
     if (world.me !== before) {   // 다른 아군기를 넘겨받았다
       me = S.me = world.me;
       stick = { pitch: me.ctrl.pitch, roll: me.ctrl.roll, yaw: me.ctrl.yaw };
       padlock = false; look.yaw = 0; look.pitch = 0;
+    } else if (me.wepHits > boostHits) {
+      radio('비상 출력 과부하: 엔진이 상했다!', 2);
     } else if (hpSum(me) < myHp - 0.5 && me.lastHit && !msgs.some((m) => m.text.startsWith('피격'))) {
       radio('피격: ' + WW2_PART_NAMES[me.lastHit], 2);
     }
+    if (me === before && boostLeft > 0 && me.wepLeft <= 0 && me.wep) radio('비상 출력 제한 시간 초과! 계속 쓰면 엔진이 상한다.', 4);
     // 연기
     for (const p of world.planes) {
       if (p.gone) continue;
       const weak = p.hp.engine < 15 || p.hp.engineL < 15 || p.hp.engineR < 15;
-      const hurt = p.fire > 0 ? 'fire' : p.coolantLeak ? 'cool' : (!p.alive && p.pos[1] > 2) || weak ? 'oil' : null;
+      const hurt = p.fire > 0 ? 'fire' : (p.coolantLeak && p.coolant > 0) || (p.leakFixed + p.leakSeal > 0.03 && p.fuel > 0) ? 'cool' : (!p.alive && p.pos[1] > 2) || weak ? 'oil' : null;
       if (hurt && world.rand() < 0.7) smoke.push({ pos: p.pos.slice(), t: 0, kind: hurt });
     }
     for (const s of smoke) s.t += dt;
@@ -364,7 +367,7 @@
   function drawEffects() {
     for (const s of smoke) {
       const c = toCam(s.pos);
-      if (c[2] < (world.playerOut ? 60 : 3)) continue;   // 낙하산 시점에서는 바로 앞의 연기가 화면을 가린다
+      if (c[2] < (world.playerOut ? 60 : 12)) continue;   // 카메라 바로 앞의 연기는 화면을 가리므로 그리지 않는다
       const p = toScr(c), rad = Math.max(1.5, (0.8 + s.t * 2.2) / c[2] * FOCAL), a = 0.45 * (1 - s.t / 3.5);
       ctx.fillStyle = s.kind === 'cool' ? `rgba(240,244,248,${a})` : s.kind === 'fire' && s.t < 0.35 ? 'rgba(255,150,40,0.85)' : `rgba(40,40,42,${a})`;
       ctx.beginPath(); ctx.arc(p[0], p[1], rad, 0, Math.PI * 2); ctx.fill();

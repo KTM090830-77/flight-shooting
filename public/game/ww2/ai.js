@@ -44,6 +44,7 @@ function ww2AiStep(world, p, foe, dt) {
   const ai = p.ai || (p.ai = { t: 0, mode: 'attack', modeT: 0, err: [0, 0, 0] });
   ai.t -= dt; ai.modeT += dt;
   if (!p.alive) return false;
+  if (p.wepLeft <= 0) p.wep = false;   // AI 는 제한 시간을 넘기지 않는다
 
   // 급선회 중에는 입력을 그대로 두고 일정 주기로만 다시 판단한다 (반응 시간)
   if (ai.t > 0) return ww2AiTrigger(p, foe, sk, ai);
@@ -59,7 +60,7 @@ function ww2AiStep(world, p, foe, dt) {
   const energyAdv = (p.pos[1] - foe.pos[1]) + (V.dot(p.vel, p.vel) - V.dot(foe.vel, foe.vel)) / (2 * G0);
 
   p.throttle = 1;
-  p.wep = p.temp < 105 && (threat || dist < 900);
+  p.wep = p.temp < 105 && p.wepLeft > 0 && (threat || dist < 900);
   let dir, pull = sk.pull, mode = 'attack';
   const flat = V.norm([p.vel[0], 0, p.vel[2]]);
   const sink = -p.vel[1];
@@ -95,6 +96,7 @@ function ww2AiStep(world, p, foe, dt) {
     dir = ww2LeadDir(p, foe, ai.err, sk.aimErr);
     if (dist < (big ? 350 : 160) && behind > 0.7) p.throttle = big ? 0.6 : 0.5;   // 앞지르기 방지
   }
+  ww2CoolEngine(p);
 
   if (mode !== ai.mode) { ai.mode = mode; ai.modeT = 0; }
   if (mode === 'spin') {
@@ -107,6 +109,11 @@ function ww2AiStep(world, p, foe, dt) {
   return ww2AiTrigger(p, foe, sk, ai);
 }
 
+// 과열이거나 냉각수가 새면 출력을 줄인다
+function ww2CoolEngine(p) {
+  if (p.temp > 108) { p.throttle = Math.min(p.throttle, 0.6); p.wep = false; }
+  else if (p.coolantLeak) p.throttle = Math.min(p.throttle, 0.75);
+}
 // 표적 선택 (2초마다 갱신). RAF 는 폭격기가 먼저이되 꼬리를 문 적기는 상대한다. 호위기는 편대에 다가온 RAF 기를 노린다
 function ww2PickTarget(world, p, dt) {
   p.pickT = (p.pickT || 0) - dt;
@@ -141,6 +148,7 @@ function ww2Cruise(p, point) {
   const to = V.sub(point, p.pos);
   const dir = V.norm([to[0], clamp(to[1], -250, 250), to[2]]);
   p.throttle = 0.8; p.wep = false;
+  ww2CoolEngine(p);
   if (p.pos[1] < 400) ww2SteerTo(p, V.norm([p.B.f[0], 0.5, p.B.f[2]]), 0.6);
   else ww2SteerTo(p, dir, 0.45);
 }

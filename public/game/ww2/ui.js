@@ -300,7 +300,12 @@ function ww2DrawPanels(ctx, S) {
   txt(ctx, `${Math.round(fuelK * 100)}%`, 228, py + 66, fuelCol, 'right', 11);
   ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(28, py + 72, 200, 6);
   ctx.fillStyle = fuelK < 0.15 ? '#ff5555' : '#ffd24a'; ctx.fillRect(28, py + 72, 200 * clamp(fuelK, 0, 1), 6);
-  txt(ctx, me.cut ? '⚠ 연료 끊김' : me.coolantLeak ? '⚠ 냉각수 누출' : ww2Health(me, 'fuel') < 1 ? '⚠ 연료 누출' : '연료 공급 정상', 28, py + 94, me.cut || me.coolantLeak || ww2Health(me, 'fuel') < 1 ? '#ff6a4a' : '#9bc', 'left', 11);
+  const trouble = [];
+  if (me.hp.engine <= 0) trouble.push('엔진 정지');
+  if (me.cut) trouble.push('연료 끊김');
+  if (me.coolantLeak) trouble.push(`냉각수 ${Math.round(me.coolant * 100)}%`);
+  if (me.leakFixed + me.leakSeal > 0.005) trouble.push('연료 누출');
+  txtFit(ctx, trouble.length ? '⚠ ' + trouble.join(' · ') : '연료 · 냉각 정상', 28, py + 94, 200, trouble.length ? '#ff6a4a' : '#9bc', 'left', 11, 8.5);
   const bx = 128;
   txt(ctx, `SLIP (공 쪽 러더)`, bx, py + 116, '#9bc', 'center', 10);
   ctx.strokeStyle = 'rgba(125,255,138,0.6)'; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 70, py + 124, 140, 18);
@@ -321,7 +326,7 @@ function ww2DrawPanels(ctx, S) {
   ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(rx, py + 44, rw, 7);
   ctx.fillStyle = wep ? '#ff7b33' : '#7dff8a'; ctx.fillRect(rx, py + 44, rw * me.throttle, 7);
   txt(ctx, 'BOOST', rx, py + 66, '#9bc', 'left', 11);
-  txt(ctx, `${Math.ceil(me.wepLeft)}s`, rx + rw, py + 66, '#ffd24a', 'right', 11);
+  txt(ctx, me.wepLeft <= 0 ? '제한 초과' : `${Math.ceil(me.wepLeft)}s`, rx + rw, py + 66, me.wepLeft <= 0 ? '#ff5555' : '#ffd24a', 'right', 11);
   ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(rx, py + 70, rw, 6);
   ctx.fillStyle = '#ffd24a'; ctx.fillRect(rx, py + 70, rw * me.wepLeft / me.spec.engine.wep.limit, 6);
   const hurt = Object.keys(me.hp).filter((k) => ww2Health(me, k) < 0.6).map((k) => WW2_PART_NAMES[k]);
@@ -388,6 +393,9 @@ function ww2DrawWarnings(ctx, S) {
   else if (me.buffet > 0.3) warn.push(['BUFFET — 실속 직전', '#ffaa33', 60]);
   if (me.cut) warn.push(['ENGINE CUT — 음의 G', '#ff6644', 80]);
   if (me.temp > 112) warn.push(['COOLANT OVERHEAT', '#ff3333', 75]);
+  if (me.hp.engine <= 0 || me.fuel <= 0) warn.push(['ENGINE STOPPED — 활공 착륙(G) 또는 탈출', '#ff3333', 98]);
+  else if (me.coolantLeak) warn.push(['COOLANT LEAK — 출력을 줄여라', '#ffaa33', 66]);
+  if (me.wep && me.wepLeft <= 0 && me.throttle > 0.95) warn.push(['BOOST OVER LIMIT — 엔진 손상 위험', '#ff3333', 85]);
   if (me.pos[1] < 400 && me.vel[1] < -15) warn.push(['⚠ PULL UP', '#ff2233', 99]);
   if (me.fuel < me.spec.fuel * 0.15) warn.push(['LOW FUEL — 비행장에서 재보급', '#ffaa33', 65]);
   const F = S.world.field;
