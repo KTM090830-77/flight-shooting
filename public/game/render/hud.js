@@ -688,12 +688,12 @@ function drawAgmReticle(ctx, W) {
       }
       const laseTxt = activeVikhr
         ? (inGimbal
-          ? `SOLT-25 LASE ● ${ang.toFixed(0)}° / ±${vSpec.gimbalDeg || 45}° [BEAM RIDING LOCK]`
-          : `⚠ SOLT-25 GIMBAL EXCEEDED (${ang.toFixed(0)}° > ${vSpec.gimbalDeg || 45}°) — 복귀 필요 (${Math.max(0, (vSpec.beamBreakT || 1.2) - (activeVikhr.beamLostT || 0)).toFixed(1)}s)`)
-        : `SOLT-25 READY · ${vSpec.name} x${P.st.vikhr || 0} [${ang.toFixed(0)}° / ±${vSpec.gimbalDeg || 45}° · ${dk}km] — 좌클릭 발사`;
+          ? `${(P.ac.key === 'su25sm3' ? 'SHKVAL' : 'SOLT-25')} LASE ● ${ang.toFixed(0)}° / ±${vSpec.gimbalDeg || 45}° [BEAM RIDING LOCK]`
+          : `⚠ ${(P.ac.key === 'su25sm3' ? 'SHKVAL' : 'SOLT-25')} GIMBAL EXCEEDED (${ang.toFixed(0)}° > ${vSpec.gimbalDeg || 45}°) — 복귀 필요 (${Math.max(0, (vSpec.beamBreakT || 1.2) - (activeVikhr.beamLostT || 0)).toFixed(1)}s)`)
+        : `${(P.ac.key === 'su25sm3' ? 'SHKVAL' : 'SOLT-25')} READY · ${vSpec.name} x${P.st.vikhr || 0} [${ang.toFixed(0)}° / ±${vSpec.gimbalDeg || 45}° · ${dk}km] — 좌클릭 발사`;
       txt(ctx, laseTxt, VW / 2, VH * 0.65, col, 'center', 13);
     } else if (vikhrSelected) {
-      txt(ctx, `SOLT-25 SEARCH · ${vSpec.name} x${P.st.vikhr || 0} (전방 ±${vSpec.gimbalDeg || 45}° · ${(vSpec.range || 11000) / 1000}km 내 지상표적/드론·저속기 자동 포착)`, VW / 2, VH * 0.65, '#ffd24a', 'center', 13);
+      txt(ctx, `${(P.ac.key === 'su25sm3' ? 'SHKVAL' : 'SOLT-25')} SEARCH · ${vSpec.name} x${P.st.vikhr || 0} (전방 ±${vSpec.gimbalDeg || 45}° · ${(vSpec.range || 11000) / 1000}km 내 지상표적/드론·저속기 자동 포착)`, VW / 2, VH * 0.65, '#ffd24a', 'center', 13);
     }
     if (vikhrSelected) return;
   }
@@ -2034,7 +2034,7 @@ function drawKh29Pip(ctx, W) {
   const remKm = m.aimPt ? (V.dist(m.pos, m.aimPt) / 1000).toFixed(1) : '--';
   if (m.isSlamEr) {
     const rtLeft = Math.max(0, (m.retargetMax != null ? m.retargetMax : 2) - (m.retargetUsed || 0));
-    txt(ctx, `SLAM-ER MITL EO-PIP · ${remKm}km · 재지정 ${rtLeft}/2`, pipX + pipW / 2, pipY - 8, m.snapEntity ? '#ffea55' : '#ff9a3c', 'center', 11.5);
+    txt(ctx, `${m.spec && m.spec.isKd88 ? 'KD-88' : 'SLAM-ER'} MITL EO-PIP · ${remKm}km · 재지정 ${rtLeft}/2`, pipX + pipW / 2, pipY - 8, m.snapEntity ? '#ffea55' : '#ff9a3c', 'center', 11.5);
     txt(ctx, '⚠ 수동 락온 필수 (우측Shift/Enter/L · 자동 돌입 불가)', pipX + pipW / 2, pipY + pipH + 16, '#ffd24a', 'center', 11);
   } else {
     txt(ctx, `${(m.spec && m.spec.name) || 'Kh-29TE'} EO-LOAL · ${remKm}km`, pipX + pipW / 2, pipY - 8, m.snapEntity ? '#ffea55' : '#5cf', 'center', 12);

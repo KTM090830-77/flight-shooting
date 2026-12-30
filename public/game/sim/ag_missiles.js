@@ -285,7 +285,7 @@ function fireKh29(W) {
   W.kh29s.push(m); P.st.kh29--; P.wsel = 6;
   consumeAsmSpeedBoost(W);
   W.stats.launched++; if (W.stats && W.stats.shotsFired) W.stats.shotsFired.agm++;
-  call(W, isSlamEr ? 'SLAM-ER MITL AWAY' : 'Kh-29TE LOAL AWAY', '#fa5');
+  call(W, isSlamEr ? (S.isKd88 ? 'KD-88 MITL AWAY' : 'SLAM-ER MITL AWAY') : 'Kh-29TE LOAL AWAY', '#fa5');
   msg(W, isSlamEr
     ? `${S.name} MITL 발사 — 비행 중 맵(M) 핑으로 최대 ${m.retargetMax}회 목표 재지정 가능 · 12km 광학 PIP 수동 락온 필수(자동 돌입 불가)`
     : `${S.name} LOAL 발사 — 목표 12km 진입 시 광학 PIP 시커 활성 · 화살표 조준 / 우측Shift·Enter·L 고정`, 4.2);
@@ -311,12 +311,13 @@ function retargetInFlightSlamEr(W, pt) {
     }
   }
   if (updated > 0) {
-    call(W, `SLAM-ER RETARGET OK (LEFT ${minLeft}/2)`, '#ffd24a');
-    msg(W, `SLAM-ER 비행 중 목표 좌표 재지정 완료 (${updated}기 갱신 · 잔여 재지정 ${minLeft}/2회)`, 3.2);
+    const mitlName = kh29Spec(W.player).isKd88 ? 'KD-88' : 'SLAM-ER';
+  call(W, `${mitlName} RETARGET OK (LEFT ${minLeft}/2)`, '#ffd24a');
+    msg(W, `${mitlName} 비행 중 목표 좌표 재지정 완료 (${updated}기 갱신 · 잔여 재지정 ${minLeft}/2회)`, 3.2);
     return true;
   }
   if (exhausted > 0) {
-    msg(W, 'SLAM-ER 목표 재지정 한도(2회) 소진 — 기존 경유 좌표를 유지합니다', 2.6);
+    msg(W, (kh29Spec(W.player).isKd88 ? 'KD-88' : 'SLAM-ER') + ' 목표 재지정 한도(2회) 소진 — 기존 경유 좌표를 유지합니다', 2.6);
     return true;
   }
   return false;

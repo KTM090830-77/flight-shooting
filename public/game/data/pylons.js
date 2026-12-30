@@ -244,7 +244,7 @@ function getPylonOptMeta(ac, optId, qty) {
   }
 
   // 공대공 IR (Slot 1)
-  if (['aim9', 'aim9m', 'aim9b', 'r3s', 'qaam', 'iris_t', 'r60m', 'r73', 'r74', 'mica_ir', 'mica_ir_ng', 'magic2', 'pl5e', 'pl10', 'aam3', 'aam5', 'stinger', 'igla_s', 'ty90'].includes(optId)) {
+  if (['aim9', 'aim9m', 'aim9b', 'aim9d', 'r3s', 'qaam', 'iris_t', 'r60m', 'r73', 'r74', 'mica_ir', 'mica_ir_ng', 'magic1', 'magic2', 'pl5e', 'pl10', 'aam3', 'aam5', 'stinger', 'igla_s', 'ty90'].includes(optId)) {
     const k = _pylonResolveIrKey(ac, optId);
     const spec = (typeof WPN !== 'undefined' && WPN[k]) || (typeof WPN !== 'undefined' && WPN[optId]) || WPN.aim9;
     const nm = (ac && optId === 'aim9' && ac.ammoNames && ac.ammoNames.aim9) ? ac.ammoNames.aim9 : spec.name;
@@ -260,7 +260,7 @@ function getPylonOptMeta(ac, optId, qty) {
     return { id: optId, resolvedKey: WPN[k] ? k : (WPN[optId] ? optId : 'aim120'), qty: q, name: `${nm} x${q}`, shortName: `${nm.split(' ')[0]} x${q}`, cat: 'arh', slot: '2', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 2400 * q };
   }
   // 공대공 BVR/SARH/초장거리 (Slot 3)
-  if (['aim7', 'aim7p', 'r3r', 'r27er', 'r37', 'r530', 'super530d', 'meteor_s3', 'pl11'].includes(optId)) {
+  if (['aim7', 'aim7p', 'aim9c', 'r3r', 'r27er', 'r37', 'r530', 'super530d', 'meteor_s3', 'pl11'].includes(optId)) {
     const k = optId === 'meteor_s3' ? 'meteor' : _pylonResolveBvrKey(ac, optId);
     const spec = (typeof WPN !== 'undefined' && WPN[k]) || WPN.aim7;
     const lb = spec.lb || 510;
@@ -298,6 +298,7 @@ function getPylonOptMeta(ac, optId, qty) {
     sneb68: typeof ROCKET_SNEB68 !== 'undefined' ? ROCKET_SNEB68 : { name: 'SNEB 68mm', lb: 14 },
     s24b: typeof ROCKET_S24B !== 'undefined' ? ROCKET_S24B : { name: 'S-24B 240mm', lb: 518 },
     type90: typeof ROCKET_TYPE90 !== 'undefined' ? ROCKET_TYPE90 : { name: 'HF-7 90mm', lb: 42 },
+    s5: ROCKET_S5, s13: ROCKET_S13, s25ofm: ROCKET_S25,
   };
   if (rocketMetaMap[optId]) {
     const R = rocketMetaMap[optId];
@@ -315,6 +316,8 @@ function getPylonOptMeta(ac, optId, qty) {
     cm400akg: { spec: typeof CM400AKG !== 'undefined' ? CM400AKG : { name: 'CM-400AKG', lb: 2006 }, short: 'CM-400AKG' },
     hellfire: { spec: typeof HELLFIRE !== 'undefined' ? HELLFIRE : { name: 'AGM-114L/R Hellfire', lb: 108 }, short: 'Hellfire' },
     akd10: { spec: typeof AKD10 !== 'undefined' ? AKD10 : { name: 'AKD-10', lb: 104 }, short: 'AKD-10' },
+    ataka: { spec: ATAKA, short: 'Ataka' },
+    apkws: { spec: APKWS, short: 'APKWS' },
   };
   if (agmVarMap[optId]) {
     const v = agmVarMap[optId];
@@ -332,6 +335,9 @@ function getPylonOptMeta(ac, optId, qty) {
   if (optId === 'kh29') {
     const lb = typeof KH29 !== 'undefined' ? KH29.lb : 1520;
     return { id: 'kh29', qty: q, name: `Kh-29TE x${q}`, shortName: `Kh-29 x${q}`, cat: 'kh29', slot: '6', unitLb: lb, totalLb: lb * q, cdA: lb * q * cdaK, rcsPen: 3600 * q };
+  }
+  if (optId === 'kd88') {
+    return { id: 'kd88', qty: q, name: `${KD88.name} x${q}`, shortName: `KD-88 x${q}`, cat: 'slamer', slot: '6', unitLb: KD88.lb, totalLb: KD88.lb * q, cdA: KD88.lb * q * cdaK, rcsPen: 3800 * q };
   }
   if (optId === 'slamer') {
     const lb = typeof SLAM_ER !== 'undefined' ? SLAM_ER.lb : 1488;
@@ -354,7 +360,7 @@ function getPylonOptMeta(ac, optId, qty) {
   }
   if (optId === 'kh31p' || optId === 'aargm') {
     const sp = optId === 'aargm' ? (typeof AARGM !== 'undefined' ? AARGM : { name: 'AGM-88G AARGM-ER', lb: 1030 }) : (typeof KH31P !== 'undefined' ? KH31P : { name: 'Kh-31P', lb: 1320 });
-    return { id: optId, qty: q, name: `${sp.name} x${q}`, shortName: `${optId === 'aargm' ? 'AARGM' : 'Kh-31P'} x${q}`, cat: 'arm', slot: '6', unitLb: sp.lb, totalLb: sp.lb * q, cdA: sp.lb * q * cdaK, rcsPen: 3400 * q };
+    return { id: optId, qty: q, name: `${optId === 'kh31p' && ac && isChnAcKey(ac.key) ? 'YJ-91' : sp.name} x${q}`, shortName: `${optId === 'aargm' ? 'AARGM' : (ac && isChnAcKey(ac.key) ? 'YJ-91' : 'Kh-31P')} x${q}`, cat: 'arm', slot: '6', unitLb: sp.lb, totalLb: sp.lb * q, cdA: sp.lb * q * cdaK, rcsPen: 3400 * q };
   }
   // 장거리 순항미사일 (Slot 7)
   const cruiseMap = {
@@ -523,10 +529,10 @@ function getPylonSchema(ac, mission) {
       const tipOpts = [_mkOpt('aim9', 1), _mkOpt('aim120', 1)];
       const outOpts = [_mkOpt('aim120', 1), _mkOpt('aim9', 1)];
       const midOpts = isV
-        ? [_mkOpt('aim120', 1), _mkOpt('aim9', 1), _mkOpt('mk83', 2), _mkOpt('sdb', 4), _mkOpt('agm', 2), _mkOpt('agm', 1), _mkOpt('aargm', 1), _mkOpt('ashm', 1)]
-        : [_mkOpt('aim120', 1), _mkOpt('aim7', 1), _mkOpt('mk83', 2), _mkOpt('agm', 2), _mkOpt('ashm', 1)];
+        ? [_mkOpt('aim120', 1), _mkOpt('aim9', 1), _mkOpt('mk83', 2), _mkOpt('sdb', 4), _mkOpt('agm', 2), _mkOpt('apkws', 7), _mkOpt('agm', 1), _mkOpt('aargm', 1), _mkOpt('ashm', 1)]
+        : [_mkOpt('aim120', 1), _mkOpt('aim7', 1), _mkOpt('mk83', 2), _mkOpt('agm', 2), _mkOpt('apkws', 7), _mkOpt('ashm', 1)];
       const inOpts = isV
-        ? [_mkOpt('droptank', 1), _mkOpt('mk83', 2), _mkOpt('sdb', 4), _mkOpt('agm', 2), _mkOpt('agm', 1), _mkOpt('aargm', 1), _mkOpt('ashm', 1)]
+        ? [_mkOpt('droptank', 1), _mkOpt('mk83', 2), _mkOpt('sdb', 4), _mkOpt('agm', 2), _mkOpt('apkws', 7), _mkOpt('agm', 1), _mkOpt('aargm', 1), _mkOpt('ashm', 1)]
         : [_mkOpt('droptank', 1), _mkOpt('mk83', 2), _mkOpt('ashm', 1)];
       const clOpts = [_mkOpt('droptank', 1)];
       S.push(
@@ -590,8 +596,8 @@ function getPylonSchema(ac, mission) {
     case 'f18c': {
       // 실기 F/A-18C 레거시 호넷 고증: 9스테이션 (익단 2 + 주익 4 + 동체 측면 2 + 중앙 1, 최대 13,700lb, LRASM 미탑재)
       const tipOpts = [_mkOpt('aim9', 1)];
-      const outOpts = [_mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('aim9', 1), _mkOpt('agm', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('cbu87', 1)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('ashm', 1), _mkOpt('agm', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('cbu87', 1)];
+      const outOpts = [_mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('aim9', 1), _mkOpt('agm', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('cbu87', 1), _mkOpt('apkws', 7)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('ashm', 1), _mkOpt('agm', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('cbu87', 1), _mkOpt('apkws', 7)];
       const cheek = [_mkOpt('aim120', 1), _mkOpt('aim7', 1)];
       const clOpts = [_mkOpt('droptank', 1), _mkOpt('mk83', 1), _mkOpt('mk84', 1)];
       S.push(
@@ -614,16 +620,16 @@ function getPylonSchema(ac, mission) {
       const isG = k === 'ea18g';
       const tipOpts = [_mkOpt('aim9', 1)];
       const outOpts = isG
-        ? [_mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('agm', 1), _mkOpt('mk84', 1)]
-        : [_mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('aim9', 1), _mkOpt('agm', 1), _mkOpt('mk84', 1)];
+        ? [_mkOpt('aim120', 2), _mkOpt('aargm', 1)]
+        : [_mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('aim9', 1), _mkOpt('agm', 1), _mkOpt('apkws', 7), _mkOpt('mk84', 1)];
       const midWet = isG
-        ? [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim7', 1), _mkOpt('agm', 1), _mkOpt('mk84', 1)]
-        : [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim174', 1), _mkOpt('aim7', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 1), _mkOpt('agm', 1)];
+        ? [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aargm', 1)]
+        : [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('aim174', 1), _mkOpt('aim7', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 1), _mkOpt('agm', 1), _mkOpt('apkws', 7)];
       const inWet = isG
-        ? [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('aim120', 1)]
+        ? [_mkOpt('droptank', 1), _mkOpt('aargm', 1), _mkOpt('aim120', 1)]
         : [_mkOpt('droptank', 1), _mkOpt('aim174', 1), _mkOpt('mk84', 1), _mkOpt('lrasm', 1), _mkOpt('ashm', 1), _mkOpt('aim120', 1)];
-      const cheek = [_mkOpt('aim120', 1), _mkOpt('aim7', 1)];
-      const clOpts = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
+      const cheek = isG ? [_mkOpt('aim120', 1)] : [_mkOpt('aim120', 1), _mkOpt('aim7', 1)];
+      const clOpts = isG ? [_mkOpt('droptank', 1)] : [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
       if (!isG) S.push(_mkStation('S1', '좌 익단 S1', 'external', -0.96, -0.92, 0.10, tipOpts));
       S.push(
         _mkStation('S2', '좌 외익 S2', 'external', -0.76, -0.74, 0.04, outOpts),
@@ -699,25 +705,23 @@ function getPylonSchema(ac, mission) {
       const tipOpts = [_mkOpt('r73', 1)];
       const outOpts = is35
         ? [_mkOpt('r73', 1), _mkOpt('aim120', 1)]
-        : [_mkOpt('r73', 1), _mkOpt('kh31p', 1)];
+        : [_mkOpt('r73', 1), _mkOpt('fab250', 2), _mkOpt('s8kom', 20), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
       const midOpts = is35
-        ? [_mkOpt('aim120', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1)]
+        ? [_mkOpt('aim120', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)]
         : is33
-          ? [_mkOpt('r73', 1), _mkOpt('r27et', 1), _mkOpt('r27er', 1), _mkOpt('kh31p', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1)]
-          : [_mkOpt('r73', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('kh31p', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1)];
+          ? [_mkOpt('r73', 1), _mkOpt('r27et', 1), _mkOpt('r27er', 1), _mkOpt('fab500', 1), _mkOpt('fab250', 2), _mkOpt('s8kom', 20), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)]
+          : [_mkOpt('r73', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('fab500', 1), _mkOpt('fab250', 2), _mkOpt('s8kom', 20), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
       const inOpts = is35
         ? (su35R37
-          ? [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('r37', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1)]
-          : [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1)])
-        : is33
-          ? [_mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('kh31p', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1)]
-          : [_mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('kh31p', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1)];
+          ? [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('r37', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)]
+          : [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('fab1500', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('ashm', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)])
+        : [_mkOpt('r27er', 1), _mkOpt('r27et', 1), _mkOpt('fab500', 1), _mkOpt('fab250', 2), _mkOpt('s8kom', 20), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
       const intakeOpts = is35
         ? (su35R37 ? [_mkOpt('aim120', 1), _mkOpt('r37', 1), _mkOpt('r27er', 1), _mkOpt('fab1500', 1)] : [_mkOpt('aim120', 1), _mkOpt('r27er', 1), _mkOpt('fab1500', 1)])
         : [_mkOpt('r27er', 1), _mkOpt('r27et', 1)];
       const clOpts = is35
         ? [_mkOpt('aim120', 2), _mkOpt('r27er', 2), _mkOpt('fab1500', 3), _mkOpt('fab1500', 1)]
-        : [_mkOpt('r27er', 2), _mkOpt('fab1500', 2), _mkOpt('fab1500', 1)];
+        : [_mkOpt('r27er', 2), _mkOpt('fab500', 4), _mkOpt('fab500', 2)];
       S.push(
         _mkStation('S1', '좌 익단 S1', 'external', -0.96, -0.92, 0.12, tipOpts),
         _mkStation('S2', '좌 외익 S2', 'external', -0.76, -0.74, 0.06, outOpts),
@@ -736,11 +740,11 @@ function getPylonSchema(ac, mission) {
 
     case 'su24': {
       // 실기 Su-24M 고증: 습식 3개, 자위용 R-60M 외익 탑재, FAB-1500 최대 3발, Kh-59 최대 4발, UMPK-500, RBK-500 / PBK-500U
-      const outOpts = [_mkOpt('r60m', 2), _mkOpt('r60m', 1), _mkOpt('umpk500', 1), _mkOpt('mk83', 1), _mkOpt('rbk500', 1)];
-      const midWet = [_mkOpt('droptank', 1), _mkOpt('kh59', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('mk83', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1)];
-      const inOpts = [_mkOpt('kh59', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('fab1500', 1), _mkOpt('mk83', 1), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1)];
-      const clWet = [_mkOpt('droptank', 1), _mkOpt('fab1500', 2), _mkOpt('fab1500', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('mk83', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1)];
-      const clDry = [_mkOpt('fab1500', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('mk83', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1)];
+      const outOpts = [_mkOpt('r60m', 2), _mkOpt('r60m', 1), _mkOpt('umpk500', 1), _mkOpt('fab500', 1), _mkOpt('rbk500', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const midWet = [_mkOpt('droptank', 1), _mkOpt('kh59', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('fab500', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const inOpts = [_mkOpt('kh59', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('fab1500', 1), _mkOpt('fab500', 1), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('fab1500', 2), _mkOpt('fab1500', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('fab500', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1)];
+      const clDry = [_mkOpt('fab1500', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('fab500', 2), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1)];
       S.push(
         _mkStation('S1', '좌 가변익 외측', 'external', -0.82, -0.82, 0.08, outOpts),
         _mkStation('S2', '좌 주익 습식', 'external', -0.56, -0.56, 0.02, midWet, { wet: true }),
@@ -757,9 +761,9 @@ function getPylonSchema(ac, mission) {
     case 'su34': {
       // 실기 Su-34 고증: 익단 R-73 단발, 주익 AKU-170/AKU-58 단발(R-77-1/Kh-59/Kh-29/Kh-35 각 1발), 폭탄 MBD3-U6 다연장 & 중앙 텐덤 2발
       const tipOpts = [_mkOpt('r73', 1)];
-      const outOpts = [_mkOpt('r73', 1), _mkOpt('aim120', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('kh29', 1), _mkOpt('rbk500', 1)];
-      const midWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('kh59', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 2), _mkOpt('umpk1500', 1), _mkOpt('fab1500', 1), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1)];
-      const inOpts = [_mkOpt('aim120', 1), _mkOpt('kh59', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 2), _mkOpt('fab1500', 1), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1)];
+      const outOpts = [_mkOpt('r73', 1), _mkOpt('aim120', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('kh29', 1), _mkOpt('rbk500', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const midWet = [_mkOpt('droptank', 1), _mkOpt('aim120', 1), _mkOpt('kh59', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 2), _mkOpt('umpk1500', 1), _mkOpt('fab1500', 1), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const inOpts = [_mkOpt('aim120', 1), _mkOpt('kh59', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 2), _mkOpt('fab1500', 1), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 1), _mkOpt('ashm', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
       const clOpts = [_mkOpt('droptank', 1), _mkOpt('aim120', 2), _mkOpt('umpk1500', 1), _mkOpt('fab1500', 2), _mkOpt('fab1500', 1), _mkOpt('rbk500', 4), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 2)];
       S.push(
         _mkStation('S1', '좌 익단', 'external', -0.94, -0.90, 0.10, tipOpts),
@@ -825,9 +829,9 @@ function getPylonSchema(ac, mission) {
     case 'mig29smt': {
       // 실기 MiG-29SMT 고증: 주익 6스테이션 단발 APU-73/AKU-170(공대공 최대 6발), UMPK-500/KAB-500/Kh-31P/Kh-35
       const outOpts = [_mkOpt('r73', 1), _mkOpt('r77_1', 1)];
-      const midOpts = [_mkOpt('r77_1', 1), _mkOpt('r73', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('mk83', 1), _mkOpt('kh31p', 1)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('r77_1', 1), _mkOpt('r27er', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('kh31p', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('mk83', 2), _mkOpt('ashm', 1)];
-      const clOpts = [_mkOpt('droptank', 1), _mkOpt('umpk500', 2), _mkOpt('mk83', 2)];
+      const midOpts = [_mkOpt('r77_1', 1), _mkOpt('r73', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('fab500', 1), _mkOpt('kh31p', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('r77_1', 1), _mkOpt('r27er', 1), _mkOpt('umpk500', 2), _mkOpt('umpk500', 1), _mkOpt('kh31p', 1), _mkOpt('kab500', 2), _mkOpt('kab500', 1), _mkOpt('fab500', 2), _mkOpt('ashm', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const clOpts = [_mkOpt('droptank', 1), _mkOpt('umpk500', 2), _mkOpt('fab500', 2)];
       S.push(
         _mkStation('S1', '좌 외익 S1', 'external', -0.82, -0.82, 0.08, outOpts),
         _mkStation('S2', '좌 중익 S2', 'external', -0.58, -0.58, 0.02, midOpts),
@@ -841,12 +845,12 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'su25sm3': {
-      // 실기 Su-25SM3 고증: 10스테이션, 외측 AAM 레일 S1/S10만 R-73 자위 2발, 9K121 비흐르 5~8연장 x2(S3/S8)
+      // 실기 Su-25TM 고증: 10스테이션, 외측 AAM 레일 S1/S10만 R-73 자위 2발, 9K121 비흐르 5~8연장 x2(S3/S8, 최대 16발)
       const tipOpts = [_mkOpt('r73', 1)];
-      const outOpts = [_mkOpt('s8kom', 20), _mkOpt('umpk500', 1), _mkOpt('fab1500', 1)];
-      const vikhrOpts = [_mkOpt('vikhr', 8), _mkOpt('vikhr', 6), _mkOpt('vikhr', 5), _mkOpt('s8kom', 20), _mkOpt('umpk500', 1)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('umpk500', 1), _mkOpt('s8kom', 20), _mkOpt('ashm', 1)];
-      const innerOpts = [_mkOpt('umpk500', 1), _mkOpt('s8kom', 20)];
+      const outOpts = [_mkOpt('s8kom', 20), _mkOpt('umpk500', 1), _mkOpt('fab500', 1), _mkOpt('fab250', 2), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const vikhrOpts = [_mkOpt('vikhr', 8), _mkOpt('vikhr', 6), _mkOpt('vikhr', 5), _mkOpt('s8kom', 20), _mkOpt('umpk500', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('umpk500', 1), _mkOpt('s8kom', 20), _mkOpt('fab500', 1), _mkOpt('kab500', 1), _mkOpt('kh29', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const innerOpts = [_mkOpt('umpk500', 1), _mkOpt('s8kom', 20), _mkOpt('fab500', 1), _mkOpt('fab250', 2), _mkOpt('kab500', 1)];
       S.push(
         _mkStation('S1', '좌 익단 AAM S1', 'external', -0.94, -0.92, 0.08, tipOpts),
         _mkStation('S2', '좌 외익 S2', 'external', -0.74, -0.74, 0.04, outOpts),
@@ -865,8 +869,8 @@ function getPylonSchema(ac, mission) {
     case 'a10': {
       // 실기 A-10C 고증: 11스테이션, AGM-65 매버릭은 S3/S9 3연장 LAU-88 최대 6발, Mk-84는 내측 중하중 5스테이션, 로켓은 외·중익 4스테이션
       const tipOpts = [_mkOpt('aim9m', 2), _mkOpt('aim9m', 1)];
-      const outOpts = [_mkOpt('hydra70', 19), _mkOpt('cbu87', 1)];
-      const midOpts = [_mkOpt('agm', 3), _mkOpt('agm', 2), _mkOpt('agm', 1), _mkOpt('hydra70', 19), _mkOpt('cbu87', 1)];
+      const outOpts = [_mkOpt('hydra70', 19), _mkOpt('cbu87', 1), _mkOpt('apkws', 7)];
+      const midOpts = [_mkOpt('agm', 3), _mkOpt('agm', 2), _mkOpt('agm', 1), _mkOpt('hydra70', 19), _mkOpt('cbu87', 1), _mkOpt('apkws', 7)];
       const inWet = [_mkOpt('droptank', 1), _mkOpt('cbu87', 1), _mkOpt('mk84', 1)];
       const bellyOpts = [_mkOpt('cbu87', 1), _mkOpt('mk84', 1)];
       const clOpts = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
@@ -894,14 +898,14 @@ function getPylonSchema(ac, mission) {
       const outOpts = [_mkOpt('mica_ir', 1), _mkOpt('mica_em', 1)];
       const midWet = isF5
         ? [_mkOpt('droptank', 1), _mkOpt('scalp', 1), _mkOpt('aasm', 3), _mkOpt('aasm', 2), _mkOpt('aasm', 1), _mkOpt('ashm', 1), _mkOpt('mica_em', 1)]
-        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1), _mkOpt('mica_em', 1)];
+        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('aasm', 2), _mkOpt('ashm', 1), _mkOpt('mica_em', 1)];
       const inWet = isF5
         ? [_mkOpt('droptank', 1), _mkOpt('scalp', 1), _mkOpt('aasm', 3), _mkOpt('aasm', 2), _mkOpt('aasm', 1), _mkOpt('ashm', 1), _mkOpt('meteor_s3', 1)]
-        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1), _mkOpt('meteor_s3', 1)];
+        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('aasm', 2), _mkOpt('ashm', 1), _mkOpt('meteor_s3', 1)];
       const cheek = [_mkOpt('meteor_s3', 1), _mkOpt('mica_em', 1)];
       const clOpts = isF5
         ? [_mkOpt('droptank', 1), _mkOpt('mica_em', 1), _mkOpt('aasm', 2), _mkOpt('scalp', 1)]
-        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('mica_em', 1)];
+        : [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('aasm', 2), _mkOpt('mica_em', 1)];
       S.push(
         _mkStation('S1', '좌 익단', 'external', -0.94, -0.92, 0.14, tipOpts),
         _mkStation('S2', '좌 외익', 'external', -0.74, -0.72, 0.08, outOpts),
@@ -922,7 +926,7 @@ function getPylonSchema(ac, mission) {
       // 실기 유로파이터 타이푼 고증: 반매립 4발 + 중익 2발 = 미티어/AMRAAM 최대 6발, 외익 IRIS-T 단발, 내익 Storm Shadow/SCALP 단발, 중앙 연료탱크/GBU-32 단발
       const outOpts = [_mkOpt('iris_t', 1)];
       const midOpts = [_mkOpt('iris_t', 1), _mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('mk84', 1), _mkOpt('sdb', 4)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('mk84', 1), _mkOpt('sdb', 4), _mkOpt('ashm', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('mk84', 1), _mkOpt('sdb', 4)];
       const semi = [_mkOpt('meteor', 1), _mkOpt('aim120', 1)];
       const clOpts = [_mkOpt('droptank', 1), _mkOpt('gbu32', 1), _mkOpt('mk84', 1)];
       S.push(
@@ -944,8 +948,8 @@ function getPylonSchema(ac, mission) {
     case 'j20': {
       // 실기 J-20 고증: 내부 측창 PL-10 2발 + 내부 주창 PL-15/PL-12 최대 6발 또는 LS-6 4발, 외부 습식 2 포함 4스테이션
       const sideBay = [_mkOpt('pl10', 1)];
-      const mainBay = [_mkOpt('pl15', 3), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('mk84', 1)];
-      const extWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('pl17', 1)]; // PL-17은 외부 내익 전용
+      const mainBay = [_mkOpt('pl15', 3), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('type500', 1)];
+      const extWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('pl17', 1)]; // PL-17은 외부 내익 전용
       const extOut = [_mkOpt('pl15', 2), _mkOpt('pl12', 2)];
       S.push(
         _mkStation('IB-L', '내부 좌측창 PL-10', 'internal', -0.18, -0.38, 0.52, sideBay),
@@ -1011,8 +1015,8 @@ function getPylonSchema(ac, mission) {
 
     case 'tu22': {
       // 실기 Tu-22M3: 좌우 글러브 파일런 Kh-22/32/47 각 1발 + 동체 내부창 (폭탄 다연장 MBD3-U9)
-      const wingHvy = [_mkOpt('kh47', 1), _mkOpt('ashm', 1), _mkOpt('fab1500', 2), _mkOpt('rbk500', 4), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 2)];
-      const bayOpts = [_mkOpt('fab1500', 4), _mkOpt('fab1500', 2), _mkOpt('rbk500', 12), _mkOpt('rbk500', 6), _mkOpt('pbk500u', 8), _mkOpt('pbk500u', 4), _mkOpt('ashm', 2), _mkOpt('ashm', 1)];
+      const wingHvy = [_mkOpt('kh47', 1), _mkOpt('fab1500', 2), _mkOpt('rbk500', 4), _mkOpt('rbk500', 2), _mkOpt('pbk500u', 2)];
+      const bayOpts = [_mkOpt('fab1500', 4), _mkOpt('fab1500', 2), _mkOpt('rbk500', 12), _mkOpt('rbk500', 6), _mkOpt('pbk500u', 8), _mkOpt('pbk500u', 4)];
       S.push(
         _mkStation('W-L', '좌 글러브 중무장 파일런', 'external', -0.46, -0.48, 0.02, wingHvy),
         _mkStation('IB-FWD', '전부 내부 폭탄창 Rotary', 'internal', 0.0, -0.18, 0.46, bayOpts),
@@ -1024,7 +1028,7 @@ function getPylonSchema(ac, mission) {
 
     case 'tu160m2': {
       // 실기 Tu-160M2 회전식 내부창 2개(MKU-6-5U ×2): 창당 Kh-101 6발(총 12발), UMPK-1500, PBK-500U, RBK-500 AO-2.5RT, FAB-1500
-      const rotaryOpts = [_mkOpt('kh69', 6), _mkOpt('kh69', 4), _mkOpt('ashm', 4), _mkOpt('umpk1500', 6), _mkOpt('pbk500u', 6), _mkOpt('rbk500ao', 8), _mkOpt('fab1500', 6)];
+      const rotaryOpts = [_mkOpt('kh69', 6), _mkOpt('kh69', 4), _mkOpt('umpk1500', 6), _mkOpt('pbk500u', 6), _mkOpt('rbk500ao', 8), _mkOpt('fab1500', 6)];
       S.push(
         _mkStation('IB-FWD', '전방 회전식 내부창 (MKU-6-5U)', 'internal', 0.0, -0.26, 0.50, rotaryOpts),
         _mkStation('IB-AFT', '후방 회전식 내부창 (MKU-6-5U)', 'internal', 0.0,  0.26, 0.50, rotaryOpts),
@@ -1129,9 +1133,9 @@ function getPylonSchema(ac, mission) {
 
     case 'mig21': {
       // 실기 MiG-21bis 5스테이션: 외익 APU-60-II R-60M 2연장 지원 + 내익 R-3R/S-24B 단발 + 중앙 습식(PTB/500kg급)
-      const outOpts = [_mkOpt('r60m', 2), _mkOpt('r60m', 1), _mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('s8kom', 8), _mkOpt('kh23', 1), _mkOpt('mk83', 1)];
-      const inOpts = [_mkOpt('r3r', 1), _mkOpt('r60m', 1), _mkOpt('kh23', 1), _mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('s8kom', 8), _mkOpt('mk83', 1), _mkOpt('rbk500', 1)];
-      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk83', 1)];
+      const outOpts = [_mkOpt('r60m', 2), _mkOpt('r60m', 1), _mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('s8kom', 8), _mkOpt('kh23', 1), _mkOpt('fab250', 1)];
+      const inOpts = [_mkOpt('r3r', 1), _mkOpt('r60m', 1), _mkOpt('kh23', 1), _mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('s8kom', 8), _mkOpt('fab250', 1), _mkOpt('rbk500', 1), _mkOpt('fab500', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('fab250', 1), _mkOpt('fab500', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1', 'external', -0.74, -0.74, 0.08, outOpts),
         _mkStation('S2', '좌 내익 S2', 'external', -0.40, -0.40, 0.00, inOpts),
@@ -1161,8 +1165,8 @@ function getPylonSchema(ac, mission) {
 
     case 'mirage3': {
       // 실기 Mirage IIIE 5스테이션: 외익 Magic 2 단발 + 중앙 R.530/AS-30/Martel 단발
-      const outOpts = [_mkOpt('magic2', 1), _mkOpt('sneb68', 18), _mkOpt('as30', 1), _mkOpt('martel', 1), _mkOpt('hydra70', 19)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('magic2', 1), _mkOpt('as30', 1), _mkOpt('martel', 1), _mkOpt('sneb68', 18), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('hydra70', 19)];
+      const outOpts = [_mkOpt('magic1', 1), _mkOpt('sneb68', 18), _mkOpt('as30', 1), _mkOpt('martel', 1), _mkOpt('hydra70', 19)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('magic1', 1), _mkOpt('as30', 1), _mkOpt('martel', 1), _mkOpt('sneb68', 18), _mkOpt('mk83', 1), _mkOpt('mk84', 1), _mkOpt('hydra70', 19)];
       const clOpts = [_mkOpt('r530', 1), _mkOpt('as30', 1), _mkOpt('martel', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1', 'external', -0.76, -0.76, 0.08, outOpts),
@@ -1219,9 +1223,9 @@ function getPylonSchema(ac, mission) {
 
     case 'j7e': {
       // 실기 J-7E 쌍델타 5스테이션: 주익 4발 PL-5E II 단발 레일 + 중앙 습식(증조/500kg급)
-      const outOpts = [_mkOpt('pl5e', 1), _mkOpt('type90', 14), _mkOpt('s8kom', 20), _mkOpt('mk83', 1)];
-      const inOpts = [_mkOpt('pl5e', 1), _mkOpt('type90', 14), _mkOpt('mk83', 1), _mkOpt('s8kom', 20)];
-      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk83', 1)];
+      const outOpts = [_mkOpt('pl5e', 1), _mkOpt('type90', 14), _mkOpt('s8kom', 20), _mkOpt('type250', 1)];
+      const inOpts = [_mkOpt('pl5e', 1), _mkOpt('type90', 14), _mkOpt('type250', 1), _mkOpt('s8kom', 20)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('type250', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1', 'external', -0.74, -0.74, 0.08, outOpts),
         _mkStation('S2', '좌 내익 S2', 'external', -0.40, -0.40, 0.00, inOpts),
@@ -1254,7 +1258,7 @@ function getPylonSchema(ac, mission) {
       // 실기 FA-50 파이팅이글 7스테이션: 익단 LAU-129 AIM-9M 단발(2발) + 외/내익 AGM-65 LAU-117 단발 + 내익 KGGB/Mk.83 + 중앙 습식
       const tipOpts = [_mkOpt('aim9m', 1)];
       const outOpts = [_mkOpt('aim9m', 1), _mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('kggb', 1), _mkOpt('mk83', 1), _mkOpt('cbu105', 1), _mkOpt('hydra70', 19)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('kggb', 2), _mkOpt('kggb', 1), _mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('cbu105', 1), _mkOpt('ashm', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('kggb', 2), _mkOpt('kggb', 1), _mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('cbu105', 1)];
       const clWet = [_mkOpt('droptank', 1), _mkOpt('mk83', 1), _mkOpt('gbu32', 1)];
       S.push(
         _mkStation('S1', '좌 익단 S1', 'external', -0.94, -0.92, 0.12, tipOpts),
@@ -1324,10 +1328,10 @@ function getPylonSchema(ac, mission) {
     case 'j10a': {
       // 초기형 J-10A: 외익 2 + 중익 2 + 내익 습식 2 + 동체 좌우 2 + 중앙 습식 1 (PL-5E · PL-11/PL-12 · 무유도 폭탄)
       const outOpts = [_mkOpt('pl5e', 1)];
-      const midOpts = [_mkOpt('pl12', 1), _mkOpt('pl11', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl12', 1), _mkOpt('pl11', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2)];
-      const belly = [_mkOpt('mk83', 1), _mkOpt('mk84', 1)];
-      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
+      const midOpts = [_mkOpt('pl12', 1), _mkOpt('pl11', 1), _mkOpt('type500', 1), _mkOpt('type250', 2)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl12', 1), _mkOpt('pl11', 1), _mkOpt('type500', 1), _mkOpt('type250', 2)];
+      const belly = [_mkOpt('type250', 1), _mkOpt('type500', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('type500', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1', 'external', -0.86, -0.86, 0.10, outOpts),
         _mkStation('S2', '좌 중익 S2', 'external', -0.60, -0.60, 0.04, midOpts),
@@ -1344,10 +1348,10 @@ function getPylonSchema(ac, mission) {
     case 'j10c': {
       // 실기 J-10C 맹룡 9스테이션: 외익 2 + 중익 2 + 내익 습식 2 + 동체 좌우 2 + 중앙 습식 1
       const outOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
-      const midOpts = [_mkOpt('pl15', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('kh31p', 1)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('kh31p', 1), _mkOpt('ashm', 1)];
-      const belly = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('mk83', 1)];
-      const clWet = [_mkOpt('droptank', 1), _mkOpt('mk84', 1), _mkOpt('ls6', 1)];
+      const midOpts = [_mkOpt('pl15', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('kh31p', 1), _mkOpt('kd88', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('kd88', 1)];
+      const belly = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('type250', 1)];
+      const clWet = [_mkOpt('droptank', 1), _mkOpt('type500', 1), _mkOpt('ls6', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1', 'external', -0.86, -0.86, 0.10, outOpts),
         _mkStation('S2', '좌 중익 S2', 'external', -0.60, -0.60, 0.04, midOpts),
@@ -1366,10 +1370,10 @@ function getPylonSchema(ac, mission) {
       // 실기 J-16 잠룡 11스테이션 (복좌 플랭커): 주익·흡입구 단발 레일 + 동체 중앙 텐덤 2발 (최대 공대공 12발)
       const tipOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
       const outOpts = [_mkOpt('pl10', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1)];
-      const midOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1)];
-      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1), _mkOpt('pl17', 1)];
+      const midOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('type500', 1), _mkOpt('ashm', 1), _mkOpt('kd88', 1)];
+      const inWet = [_mkOpt('droptank', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('type500', 1), _mkOpt('ashm', 1), _mkOpt('pl17', 1), _mkOpt('kd88', 1)];
       const intakeOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ls6', 2)];
-      const clOpts = [_mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('mk84', 2), _mkOpt('mk84', 1), _mkOpt('ls6', 2)];
+      const clOpts = [_mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('type500', 2), _mkOpt('type500', 1), _mkOpt('ls6', 2)];
       S.push(
         _mkStation('S1', '좌 익단 S1', 'external', -0.96, -0.92, 0.12, tipOpts),
         _mkStation('S2', '좌 외익 S2', 'external', -0.76, -0.74, 0.06, outOpts),
@@ -1611,10 +1615,10 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'f35a_jp': {
-      const ibDoor = [_mkOpt('aim120', 1), _mkOpt('aam4b', 1), _mkOpt('aim7', 1)];
-      const ibMain = [_mkOpt('aim120', 1), _mkOpt('aam4b', 1), _mkOpt('aim7', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('ashm', 1), _mkOpt('jassm', 1)];
-      const exOut  = [_mkOpt('aim9', 1), _mkOpt('aam5', 1), _mkOpt('aam3', 1), _mkOpt('aim9m', 1)];
-      const exIn   = [_mkOpt('jassm', 1), _mkOpt('ashm', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('aim120', 1), _mkOpt('droptank', 1)];
+      const ibDoor = [_mkOpt('aim120', 1)];
+      const ibMain = [_mkOpt('aim120', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('jassm', 1)];
+      const exOut  = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
+      const exIn   = [_mkOpt('jassm', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('aim120', 1), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('EX-L2', '외부 좌 외익 Beast', 'external', -0.82, -0.82, 0.16, exOut),
         _mkStation('EX-L1', '외부 좌 내익 Beast', 'external', -0.50, -0.50, 0.04, exIn, { wet: true }),
@@ -1629,10 +1633,10 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'f35b_jp': {
-      const ibDoor = [_mkOpt('aim120', 1), _mkOpt('aam4b', 1), _mkOpt('aim7', 1)];
-      const ibMain = [_mkOpt('aim120', 1), _mkOpt('aam4b', 1), _mkOpt('aim7', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('ashm', 1), _mkOpt('jassm', 1)];
-      const exOut  = [_mkOpt('aim9', 1), _mkOpt('aam5', 1), _mkOpt('aam3', 1), _mkOpt('aim9m', 1)];
-      const exIn   = [_mkOpt('jassm', 1), _mkOpt('ashm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('aim120', 1), _mkOpt('droptank', 1)];
+      const ibDoor = [_mkOpt('aim120', 1)];
+      const ibMain = [_mkOpt('aim120', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('jassm', 1)];
+      const exOut  = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
+      const exIn   = [_mkOpt('jassm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('aim120', 1), _mkOpt('droptank', 1)];
       const podOpt = [_mkOpt('gunPod', 1), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('EX-L2',  '외부 좌 외익 Beast', 'external', -0.82, -0.82, 0.16, exOut),
@@ -1668,8 +1672,8 @@ function getPylonSchema(ac, mission) {
     // --- 🇨🇳 중국 전자전·폭격기 3기체 파일런 ---
     case 'j16d': {
       const outW = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1), _mkOpt('kh31p', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1)];
-      const midW = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1)];
-      const inW  = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('droptank', 1)];
+      const midW = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('kd88', 1)];
+      const inW  = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('droptank', 1), _mkOpt('kd88', 1)];
       const tun  = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('ashm', 1)];
       S.push(
         _mkStation('W-L3',  '좌 외익 S3 (EW 인접)', 'external', -0.82, -0.82, 0.18, outW),
@@ -1687,8 +1691,8 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'h6k': {
-      const wingMsl = [_mkOpt('ashm', 1), _mkOpt('kh59', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 2)];
-      const bayOpt  = [_mkOpt('ls6', 4), _mkOpt('ls6', 2), _mkOpt('kh59', 2), _mkOpt('kh59', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 2), _mkOpt('mk83', 4)];
+      const wingMsl = [_mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('type500', 2), _mkOpt('kd88', 1)];
+      const bayOpt  = [_mkOpt('ls6', 4), _mkOpt('ls6', 2), _mkOpt('ashm', 1), _mkOpt('type500', 2), _mkOpt('type250', 4)];
       S.push(
         _mkStation('W-L3',  '좌 외익 중미사일 S1', 'external', -0.84, -0.84, 0.18, wingMsl),
         _mkStation('W-L2',  '좌 중익 중미사일 S2', 'external', -0.62, -0.62, 0.10, wingMsl),
@@ -1706,7 +1710,7 @@ function getPylonSchema(ac, mission) {
 
     case 'h20': {
       const defBay = [_mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('pl10', 2), _mkOpt('pl5e', 2), _mkOpt('pl10', 1)];
-      const rotBay = [_mkOpt('yj21', 1), _mkOpt('kh69', 2), _mkOpt('kh59', 2), _mkOpt('ashm', 2), _mkOpt('ls6', 4), _mkOpt('ls6', 2), _mkOpt('kh31p', 2), _mkOpt('mk84', 4)];
+      const rotBay = [_mkOpt('yj21', 1), _mkOpt('ashm', 2), _mkOpt('ls6', 4), _mkOpt('ls6', 2), _mkOpt('kh31p', 2), _mkOpt('type500', 4)];
       S.push(
         _mkStation('IB-SLF', '내부 좌전방 자위창', 'internal', -0.34, -0.58, 0.40, defBay),
         _mkStation('IB-SLA', '내부 좌후방 자위창', 'internal', -0.32, -0.54, 0.58, defBay),
@@ -1724,7 +1728,7 @@ function getPylonSchema(ac, mission) {
 
     // --- 🇪🇺 유럽 전자전·스웨덴 사브 5기체 파일런 ---
     case 'tornado_ecr': {
-      const outW = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('aargm', 1)];
+      const outW = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1), _mkOpt('aargm', 1)];
       const inW  = [_mkOpt('aargm', 1), _mkOpt('ashm', 1), _mkOpt('taurus', 1), _mkOpt('spear3', 4), _mkOpt('gbu32', 2), _mkOpt('droptank', 1)];
       const fus  = [_mkOpt('aargm', 1), _mkOpt('taurus', 1), _mkOpt('gbu32', 2), _mkOpt('spear3', 4), _mkOpt('ashm', 1), _mkOpt('mk84', 1)];
       S.push(
@@ -1740,9 +1744,9 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'j35j': {
-      const outW = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('sneb68', 18), _mkOpt('mk83', 1)];
-      const inW  = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('sneb68', 18), _mkOpt('mk84', 1), _mkOpt('mk83', 1), _mkOpt('droptank', 1)];
-      const fus  = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('droptank', 1), _mkOpt('mk83', 1)];
+      const outW = [_mkOpt('aim9m', 1), _mkOpt('sneb68', 18), _mkOpt('mk83', 1)];
+      const inW  = [_mkOpt('aim9m', 1), _mkOpt('sneb68', 18), _mkOpt('mk84', 1), _mkOpt('mk83', 1), _mkOpt('droptank', 1)];
+      const fus  = [_mkOpt('aim9m', 1), _mkOpt('droptank', 1), _mkOpt('mk83', 1)];
       S.push(
         _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.76, -0.76, 0.18, outW),
         _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.44, -0.44, 0.08, inW, { wet: true }),
@@ -1755,10 +1759,10 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'ja37': {
-      const tip  = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1)];
-      const outW = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('sneb68', 18)];
-      const inW  = [_mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('sneb68', 18)];
-      const fus  = [_mkOpt('aim9m', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1)];
+      const tip  = [_mkOpt('aim9m', 1)];
+      const outW = [_mkOpt('aim9m', 1), _mkOpt('sneb68', 18), _mkOpt('agm', 1)];
+      const inW  = [_mkOpt('aim120', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('sneb68', 18), _mkOpt('agm', 1)];
+      const fus  = [_mkOpt('aim9m', 1), _mkOpt('aim120', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1)];
       const cl   = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
       S.push(
         _mkStation('WT-L', '좌 최외익 V7YL', 'external', -0.92, -0.92, 0.24, tip),
@@ -1776,9 +1780,9 @@ function getPylonSchema(ac, mission) {
 
     case 'gripen_c': {
       // 실기 JAS 39C: 전 스테이션 단발 AAM 레일 (최대 Meteor/AMRAAM 4 + IRIS-T 2 = 6발)
-      const tip  = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1), _mkOpt('magic2', 1)];
-      const outW = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 1)];
-      const inW  = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 1), _mkOpt('taurus', 1), _mkOpt('droptank', 1)];
+      const tip  = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1)];
+      const outW = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 1), _mkOpt('agm', 1), _mkOpt('bk90', 1)];
+      const inW  = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 1), _mkOpt('taurus', 1), _mkOpt('droptank', 1), _mkOpt('agm', 1), _mkOpt('bk90', 1)];
       const cl   = [_mkOpt('droptank', 1), _mkOpt('gbu32', 1), _mkOpt('ashm', 1), _mkOpt('meteor', 1)];
       S.push(
         _mkStation('WT-L', '좌 익단 1L',   'external', -0.96, -0.96, 0.24, tip),
@@ -1794,10 +1798,10 @@ function getPylonSchema(ac, mission) {
 
     case 'gripen_e': {
       // 실기 JAS 39E: 내익 2L/2R만 Meteor/AMRAAM 2연장 랙 지원(최대 Meteor 7 + IRIS-T 2), 외익·RBS-15 대함은 단발
-      const tip  = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1), _mkOpt('magic2', 1)];
-      const outW = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('ashm', 1), _mkOpt('spear3', 4), _mkOpt('sdb', 4), _mkOpt('gbu32', 1)];
-      const inW  = [_mkOpt('meteor', 2), _mkOpt('meteor', 1), _mkOpt('aim120', 2), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('taurus', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('spear3', 4), _mkOpt('gbu32', 1), _mkOpt('droptank', 1)];
-      const fus  = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('gbu32', 1), _mkOpt('ashm', 1), _mkOpt('taurus', 1)];
+      const tip  = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1)];
+      const outW = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('ashm', 1), _mkOpt('spear3', 4), _mkOpt('sdb', 4), _mkOpt('gbu32', 1), _mkOpt('agm', 1), _mkOpt('bk90', 1)];
+      const inW  = [_mkOpt('meteor', 2), _mkOpt('meteor', 1), _mkOpt('aim120', 2), _mkOpt('aim120', 1), _mkOpt('taurus', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('spear3', 4), _mkOpt('gbu32', 1), _mkOpt('droptank', 1), _mkOpt('agm', 1), _mkOpt('bk90', 1)];
+      const fus  = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('gbu32', 1), _mkOpt('ashm', 1), _mkOpt('taurus', 1)];
       const cl   = [_mkOpt('droptank', 1), _mkOpt('taurus', 1), _mkOpt('gbu32', 1)];
       S.push(
         _mkStation('WT-L', '좌 익단 1L',   'external', -0.96, -0.96, 0.24, tip),
@@ -1930,10 +1934,10 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'f35a_jp': {
-      const ibDoor = [_mkOpt('aim120', 1), _mkOpt('aam4b', 1), _mkOpt('aim7', 1)];
-      const ibMain = [_mkOpt('aim120', 1), _mkOpt('aam4b', 1), _mkOpt('aim7', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('ashm', 1), _mkOpt('jassm', 1)];
-      const exOut  = [_mkOpt('aim9', 1), _mkOpt('aam5', 1), _mkOpt('aam3', 1), _mkOpt('aim9m', 1)];
-      const exIn   = [_mkOpt('jassm', 1), _mkOpt('ashm', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('aim120', 1), _mkOpt('droptank', 1)];
+      const ibDoor = [_mkOpt('aim120', 1)];
+      const ibMain = [_mkOpt('aim120', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('jassm', 1)];
+      const exOut  = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
+      const exIn   = [_mkOpt('jassm', 1), _mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('aim120', 1), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('EX-L2', '외부 좌 외익 Beast', 'external', -0.82, -0.82, 0.16, exOut),
         _mkStation('EX-L1', '외부 좌 내익 Beast', 'external', -0.50, -0.50, 0.04, exIn, { wet: true }),
@@ -1948,10 +1952,10 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'f35b_jp': {
-      const ibDoor = [_mkOpt('aim120', 1), _mkOpt('aam4b', 1), _mkOpt('aim7', 1)];
-      const ibMain = [_mkOpt('aim120', 1), _mkOpt('aam4b', 1), _mkOpt('aim7', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('ashm', 1), _mkOpt('jassm', 1)];
-      const exOut  = [_mkOpt('aim9', 1), _mkOpt('aam5', 1), _mkOpt('aam3', 1), _mkOpt('aim9m', 1)];
-      const exIn   = [_mkOpt('jassm', 1), _mkOpt('ashm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('aim120', 1), _mkOpt('droptank', 1)];
+      const ibDoor = [_mkOpt('aim120', 1)];
+      const ibMain = [_mkOpt('aim120', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('jassm', 1)];
+      const exOut  = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
+      const exIn   = [_mkOpt('jassm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('aim120', 1), _mkOpt('droptank', 1)];
       const podOpt = [_mkOpt('gunPod', 1), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('EX-L2',  '외부 좌 외익 Beast', 'external', -0.82, -0.82, 0.16, exOut),
@@ -1987,8 +1991,8 @@ function getPylonSchema(ac, mission) {
     // --- 🇨🇳 중국 전자전·폭격기 3기체 파일런 ---
     case 'j16d': {
       const outW = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1), _mkOpt('kh31p', 1), _mkOpt('pl15', 1), _mkOpt('pl12', 1)];
-      const midW = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1)];
-      const inW  = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('droptank', 1)];
+      const midW = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('kd88', 1)];
+      const inW  = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('droptank', 1), _mkOpt('kd88', 1)];
       const tun  = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('ashm', 1)];
       S.push(
         _mkStation('W-L3',  '좌 외익 S3 (EW 인접)', 'external', -0.82, -0.82, 0.18, outW),
@@ -2006,8 +2010,8 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'h6k': {
-      const wingMsl = [_mkOpt('ashm', 1), _mkOpt('kh59', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 2)];
-      const bayOpt  = [_mkOpt('ls6', 4), _mkOpt('ls6', 2), _mkOpt('kh59', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 2), _mkOpt('mk83', 4)];
+      const wingMsl = [_mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('type500', 2), _mkOpt('kd88', 1)];
+      const bayOpt  = [_mkOpt('ls6', 4), _mkOpt('ls6', 2), _mkOpt('ashm', 1), _mkOpt('type500', 2), _mkOpt('type250', 4)];
       S.push(
         _mkStation('W-L3',  '좌 외익 중미사일 S1', 'external', -0.84, -0.84, 0.18, wingMsl),
         _mkStation('W-L2',  '좌 중익 중미사일 S2', 'external', -0.62, -0.62, 0.10, wingMsl),
@@ -2025,7 +2029,7 @@ function getPylonSchema(ac, mission) {
 
     case 'h20': {
       const defBay = [_mkOpt('pl15', 2), _mkOpt('pl12', 2), _mkOpt('pl10', 2), _mkOpt('pl5e', 2), _mkOpt('pl10', 1)];
-      const rotBay = [_mkOpt('yj21', 1), _mkOpt('kh69', 2), _mkOpt('kh59', 2), _mkOpt('ashm', 2), _mkOpt('ls6', 4), _mkOpt('ls6', 2), _mkOpt('kh31p', 2), _mkOpt('mk84', 4)];
+      const rotBay = [_mkOpt('yj21', 1), _mkOpt('ashm', 2), _mkOpt('ls6', 4), _mkOpt('ls6', 2), _mkOpt('kh31p', 2), _mkOpt('type500', 4)];
       S.push(
         _mkStation('IB-SLF', '내부 좌전방 자위창', 'internal', -0.34, -0.58, 0.40, defBay),
         _mkStation('IB-SLA', '내부 좌후방 자위창', 'internal', -0.32, -0.54, 0.58, defBay),
@@ -2043,7 +2047,7 @@ function getPylonSchema(ac, mission) {
 
     // --- 🇪🇺 유럽 전자전·스웨덴 사브 5기체 파일런 ---
     case 'tornado_ecr': {
-      const outW = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('aargm', 1)];
+      const outW = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1), _mkOpt('aargm', 1)];
       const inW  = [_mkOpt('aargm', 1), _mkOpt('ashm', 1), _mkOpt('taurus', 1), _mkOpt('spear3', 4), _mkOpt('gbu32', 2), _mkOpt('droptank', 1)];
       const fus  = [_mkOpt('aargm', 1), _mkOpt('taurus', 1), _mkOpt('gbu32', 2), _mkOpt('spear3', 4), _mkOpt('ashm', 1), _mkOpt('mk84', 1)];
       S.push(
@@ -2059,9 +2063,9 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'j35j': {
-      const outW = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('sneb68', 18), _mkOpt('mk83', 1)];
-      const inW  = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('sneb68', 18), _mkOpt('mk84', 1), _mkOpt('mk83', 1), _mkOpt('droptank', 1)];
-      const fus  = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('droptank', 1), _mkOpt('mk83', 1)];
+      const outW = [_mkOpt('aim9m', 1), _mkOpt('sneb68', 18), _mkOpt('mk83', 1)];
+      const inW  = [_mkOpt('aim9m', 1), _mkOpt('sneb68', 18), _mkOpt('mk84', 1), _mkOpt('mk83', 1), _mkOpt('droptank', 1)];
+      const fus  = [_mkOpt('aim9m', 1), _mkOpt('droptank', 1), _mkOpt('mk83', 1)];
       S.push(
         _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.76, -0.76, 0.18, outW),
         _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.44, -0.44, 0.08, inW, { wet: true }),
@@ -2074,9 +2078,9 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'ja37': {
-      const outW = [_mkOpt('aim9m', 1), _mkOpt('magic2', 1), _mkOpt('sneb68', 18)];
-      const inW  = [_mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('sneb68', 18)];
-      const fus  = [_mkOpt('aim9m', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1)];
+      const outW = [_mkOpt('aim9m', 1), _mkOpt('sneb68', 18), _mkOpt('agm', 1)];
+      const inW  = [_mkOpt('aim120', 1), _mkOpt('ashm', 1), _mkOpt('mk84', 1), _mkOpt('mk83', 2), _mkOpt('sneb68', 18), _mkOpt('agm', 1)];
+      const fus  = [_mkOpt('aim9m', 1), _mkOpt('aim120', 1), _mkOpt('mk84', 1), _mkOpt('ashm', 1)];
       const cl   = [_mkOpt('droptank', 1), _mkOpt('mk84', 1)];
       S.push(
         _mkStation('W-L2', '좌 외익 V7L',  'external', -0.78, -0.78, 0.18, outW),
@@ -2091,9 +2095,9 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'gripen_c': {
-      const tip  = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1), _mkOpt('magic2', 1)];
-      const outW = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 1)];
-      const inW  = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 1), _mkOpt('taurus', 1), _mkOpt('droptank', 1)];
+      const tip  = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1)];
+      const outW = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 1), _mkOpt('agm', 1), _mkOpt('bk90', 1)];
+      const inW  = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('gbu32', 1), _mkOpt('taurus', 1), _mkOpt('droptank', 1), _mkOpt('agm', 1), _mkOpt('bk90', 1)];
       const cl   = [_mkOpt('droptank', 1), _mkOpt('gbu32', 1), _mkOpt('meteor', 1)];
       S.push(
         _mkStation('WT-L', '좌 익단 1L',   'external', -0.96, -0.96, 0.24, tip),
@@ -2108,10 +2112,10 @@ function getPylonSchema(ac, mission) {
     }
 
     case 'gripen_e': {
-      const tip  = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1), _mkOpt('magic2', 1)];
-      const outW = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('ashm', 1), _mkOpt('spear3', 4), _mkOpt('sdb', 4), _mkOpt('gbu32', 1)];
-      const inW  = [_mkOpt('meteor', 2), _mkOpt('meteor', 1), _mkOpt('aim120', 2), _mkOpt('super530d', 1), _mkOpt('taurus', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('spear3', 4), _mkOpt('gbu32', 1), _mkOpt('droptank', 1)];
-      const fus  = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('super530d', 1), _mkOpt('gbu32', 1), _mkOpt('ashm', 1)];
+      const tip  = [_mkOpt('iris_t', 1), _mkOpt('aim9m', 1)];
+      const outW = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('ashm', 1), _mkOpt('spear3', 4), _mkOpt('sdb', 4), _mkOpt('gbu32', 1), _mkOpt('agm', 1), _mkOpt('bk90', 1)];
+      const inW  = [_mkOpt('meteor', 2), _mkOpt('meteor', 1), _mkOpt('aim120', 2), _mkOpt('taurus', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('spear3', 4), _mkOpt('gbu32', 1), _mkOpt('droptank', 1), _mkOpt('agm', 1), _mkOpt('bk90', 1)];
+      const fus  = [_mkOpt('meteor', 1), _mkOpt('aim120', 1), _mkOpt('gbu32', 1), _mkOpt('ashm', 1)];
       const cl   = [_mkOpt('droptank', 1), _mkOpt('taurus', 1), _mkOpt('gbu32', 1)];
       S.push(
         _mkStation('WT-L', '좌 익단 1L',   'external', -0.96, -0.96, 0.24, tip),
@@ -2217,8 +2221,8 @@ function getPylonSchema(ac, mission) {
 
     case 'harrier_na': {
       // AV-8B Harrier II Night Attack: 6개 주익 파일런 (LAU-117 매버릭 단발 · GBU-32 단발 · SDB 4연장 · 로켓 · AIM-9M)
-      const outOpts = [_mkOpt('aim9m', 1), _mkOpt('hydra70', 19), _mkOpt('mk83', 1)];
-      const midOpts = [_mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('mk83', 1), _mkOpt('hydra70', 19)];
+      const outOpts = [_mkOpt('aim9m', 1), _mkOpt('hydra70', 19), _mkOpt('mk83', 1), _mkOpt('apkws', 7)];
+      const midOpts = [_mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('mk83', 1), _mkOpt('hydra70', 19), _mkOpt('apkws', 7)];
       const inOpts  = [_mkOpt('gbu32', 1), _mkOpt('agm', 1), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1',   'external', -0.86, -0.84, 0.12, outOpts),
@@ -2233,8 +2237,8 @@ function getPylonSchema(ac, mission) {
 
     case 'harrier2p': {
       // AV-8B Harrier II Plus (APG-65 레이더): 6개 주익 + 동체 중앙 (중/내익 AIM-120 각 1발 = 최대 4발, AGM-65/GBU-32/대함 단발)
-      const outOpts = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1), _mkOpt('hydra70', 19)];
-      const midOpts = [_mkOpt('aim120', 1), _mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('ashm', 1), _mkOpt('mk83', 1)];
+      const outOpts = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1), _mkOpt('hydra70', 19), _mkOpt('apkws', 7)];
+      const midOpts = [_mkOpt('aim120', 1), _mkOpt('agm', 1), _mkOpt('gbu32', 1), _mkOpt('sdb', 4), _mkOpt('ashm', 1), _mkOpt('mk83', 1), _mkOpt('apkws', 7)];
       const inOpts  = [_mkOpt('aim120', 1), _mkOpt('gbu32', 1), _mkOpt('agm', 1), _mkOpt('ashm', 1), _mkOpt('sdb', 4), _mkOpt('droptank', 1)];
       const clOpts  = [_mkOpt('droptank', 1), _mkOpt('gbu32', 1), _mkOpt('agm', 1)];
       S.push(
@@ -2271,7 +2275,7 @@ function getPylonSchema(ac, mission) {
     case 'f15e': {
       // 미 공군 4.5세대 전폭기 F-15E Strike Eagle: 11스테이션 (LAU-128 4레일 단발 + 2 주익 습식 + 4 CFT + 중앙, 최대 AAM 8발)
       const railOpts = [_mkOpt('aim9', 1), _mkOpt('aim120', 1), _mkOpt('aim9m', 1)];
-      const midOpts = [_mkOpt('gbu31', 1), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('jassm', 1), _mkOpt('aargm', 1), _mkOpt('agm', 2), _mkOpt('aim120', 1), _mkOpt('droptank', 1)];
+      const midOpts = [_mkOpt('gbu31', 1), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('jassm', 1), _mkOpt('aargm', 1), _mkOpt('agm', 2), _mkOpt('aim120', 1), _mkOpt('droptank', 1), _mkOpt('apkws', 7)];
       const cftOpts = [_mkOpt('sdb', 4), _mkOpt('gbu32', 2), _mkOpt('gbu32', 1), _mkOpt('gbu31', 1), _mkOpt('jassm', 1), _mkOpt('aargm', 1), _mkOpt('cbu105', 2), _mkOpt('mk84', 1), _mkOpt('aim120', 1)];
       const clOpts  = [_mkOpt('droptank', 1), _mkOpt('gbu32', 1), _mkOpt('gbu31', 1), _mkOpt('jassm', 1), _mkOpt('mk84', 1)];
       S.push(
@@ -2292,7 +2296,7 @@ function getPylonSchema(ac, mission) {
 
     case 'f8e': {
       // 미 해군 3세대 함재 전투기 F-8E Crusader: 동체 측면 Y-레일 + 주익 + 동체 하부 (AIM-9M, AGM-12 불펍, Zuni 로켓, Mk.83/84)
-      const sideOpts = [_mkOpt('aim9m', 2), _mkOpt('aim9m', 1), _mkOpt('zuni', 8), _mkOpt('agm12', 1), _mkOpt('hydra70', 19)];
+      const sideOpts = [_mkOpt('aim9d', 2), _mkOpt('aim9d', 1), _mkOpt('zuni', 8), _mkOpt('agm12', 1), _mkOpt('hydra70', 19), _mkOpt('aim9c', 2), _mkOpt('aim9c', 1)];
       const wingOpts = [_mkOpt('zuni', 8), _mkOpt('agm12', 1), _mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('hydra70', 19), _mkOpt('droptank', 1)];
       const clOpts   = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('agm12', 1), _mkOpt('droptank', 1)];
       S.push(
@@ -2307,9 +2311,9 @@ function getPylonSchema(ac, mission) {
 
     case 'f14d': {
       // 실기 F-14D Super Tomcat 고증: 글러브 S1B/S8B 각 1발 + 동체 터널 LAU-93 팔레트 4곳(T3~T6) 각 1발 = AIM-54C 최대 6발 (단일 터널 2발 탑재 불가)
-      const gloveOut = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1), _mkOpt('aim7', 1)];
-      const gloveIn  = [_mkOpt('aim54', 1), _mkOpt('aim7', 1), _mkOpt('aim120', 1), _mkOpt('gbu32', 1), _mkOpt('droptank', 1)];
-      const tunnel   = [_mkOpt('aim54', 1), _mkOpt('aim7', 1), _mkOpt('aim120', 1), _mkOpt('gbu32', 1), _mkOpt('mk83', 1)];
+      const gloveOut = [_mkOpt('aim9m', 1), _mkOpt('aim7', 1)];
+      const gloveIn  = [_mkOpt('aim54', 1), _mkOpt('aim7', 1), _mkOpt('gbu32', 1), _mkOpt('droptank', 1)];
+      const tunnel   = [_mkOpt('aim54', 1), _mkOpt('aim7', 1), _mkOpt('gbu32', 1), _mkOpt('mk83', 1)];
       S.push(
         _mkStation('S1A', '좌 글러브 외측 S1A', 'external', -0.62, -0.62, 0.08, gloveOut),
         _mkStation('S1B', '좌 글러브 내측 S1B', 'external', -0.42, -0.44, 0.02, gloveIn, { wet: true }),
@@ -2358,10 +2362,10 @@ function getPylonSchema(ac, mission) {
 
     case 'su17m4': {
       // 소련 3세대 가변익 전폭기 Su-17M4 Fitter-K: 8스테이션 (Kh-23/S-24B 단발 APU-68, KAB/RBK-500 MBD2 2연장)
-      const outOpts = [_mkOpt('r60m', 1), _mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('kab500', 1)];
-      const midOpts = [_mkOpt('kh23', 1), _mkOpt('kh25mp', 1), _mkOpt('kh29', 1), _mkOpt('kh31p', 1), _mkOpt('s24b', 1), _mkOpt('kab500', 2), _mkOpt('rbk500', 2), _mkOpt('s8kom', 20)];
-      const inOpts  = [_mkOpt('fab1500', 1), _mkOpt('kh23', 1), _mkOpt('kh25mp', 1), _mkOpt('kh29', 1), _mkOpt('kh31p', 1), _mkOpt('s24b', 1), _mkOpt('kab500', 2), _mkOpt('rbk500', 2), _mkOpt('droptank', 1)];
-      const belly   = [_mkOpt('fab1500', 1), _mkOpt('kh23', 1), _mkOpt('kh25mp', 1), _mkOpt('kh29', 1), _mkOpt('kh31p', 1), _mkOpt('rbk500', 2), _mkOpt('s24b', 1)];
+      const outOpts = [_mkOpt('r60m', 1), _mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('kab500', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const midOpts = [_mkOpt('kh23', 1), _mkOpt('kh25mp', 1), _mkOpt('kh29', 1), _mkOpt('s24b', 1), _mkOpt('kab500', 2), _mkOpt('rbk500', 2), _mkOpt('s8kom', 20), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const inOpts  = [_mkOpt('fab1500', 1), _mkOpt('kh23', 1), _mkOpt('kh25mp', 1), _mkOpt('kh29', 1), _mkOpt('s24b', 1), _mkOpt('kab500', 2), _mkOpt('rbk500', 2), _mkOpt('droptank', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const belly   = [_mkOpt('fab1500', 1), _mkOpt('kh23', 1), _mkOpt('kh25mp', 1), _mkOpt('kh29', 1), _mkOpt('rbk500', 2), _mkOpt('s24b', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1',       'external', -0.82, -0.80, 0.08, outOpts),
         _mkStation('S2', '좌 중익 S2',       'external', -0.56, -0.56, 0.02, midOpts),
@@ -2377,9 +2381,9 @@ function getPylonSchema(ac, mission) {
 
     case 'yak38m': {
       // 소련 3세대 함재 STOVL 공격기 Yak-38M Forger: 경량 탑재량(최대 2톤급) 고증 — Kh-23/S-24B/KAB-500 단발
-      const outOpts = [_mkOpt('r60m', 1), _mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('kh23', 1), _mkOpt('kab500', 1)];
-      const inOpts  = [_mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('kh23', 1), _mkOpt('kab500', 1), _mkOpt('droptank', 1)];
-      const clOpts  = [_mkOpt('droptank', 1), _mkOpt('kab500', 1)];
+      const outOpts = [_mkOpt('r60m', 1), _mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('kh23', 1), _mkOpt('fab250', 1), _mkOpt('fab500', 1)];
+      const inOpts  = [_mkOpt('s24b', 1), _mkOpt('s8kom', 20), _mkOpt('kh23', 1), _mkOpt('droptank', 1), _mkOpt('fab250', 1), _mkOpt('fab500', 1)];
+      const clOpts  = [_mkOpt('droptank', 1), _mkOpt('fab250', 1), _mkOpt('fab500', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1',   'external', -0.74, -0.74, 0.06, outOpts),
         _mkStation('S2', '좌 내익 S2',   'external', -0.40, -0.40, 0.00, inOpts, { wet: true }),
@@ -2393,8 +2397,8 @@ function getPylonSchema(ac, mission) {
     case 'mig29kr': {
       // 러시아 4.5세대 함재 다목적기 MiG-29KR Fulcrum-D: 7스테이션 (R-74/73, R-77-1, R-27ER, Kh-31P, Kh-29, Kh-35 대함, KAB-500, UMPK)
       const outOpts = [_mkOpt('r74', 1), _mkOpt('r73', 1), _mkOpt('r77_1', 1)];
-      const midOpts = [_mkOpt('r77_1', 1), _mkOpt('r27er', 1), _mkOpt('kh31p', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 2), _mkOpt('umpk500', 2)];
-      const inOpts  = [_mkOpt('r77_1', 1), _mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('kh29', 1), _mkOpt('umpk500', 2), _mkOpt('droptank', 1)];
+      const midOpts = [_mkOpt('r77_1', 1), _mkOpt('r27er', 1), _mkOpt('kh31p', 1), _mkOpt('kh29', 1), _mkOpt('kab500', 2), _mkOpt('umpk500', 2), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const inOpts  = [_mkOpt('r77_1', 1), _mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('kh29', 1), _mkOpt('umpk500', 2), _mkOpt('droptank', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
       const clOpts  = [_mkOpt('droptank', 1), _mkOpt('kab500', 1), _mkOpt('umpk500', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1',   'external', -0.86, -0.84, 0.10, outOpts),
@@ -2446,10 +2450,10 @@ function getPylonSchema(ac, mission) {
 
     case 'tornado_gr4': {
       // 유럽 4.5세대 정밀타격 가변익 Tornado GR.4: 7스테이션 (IRIS-T/AIM-9X, MW-1 포드, TAURUS/SCALP, GBU-32, SDB, AGM, 대함)
-      const outOpts = [_mkOpt('iris_t', 1), _mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
-      const inOpts  = [_mkOpt('gbu32', 2), _mkOpt('cbu58', 1), _mkOpt('sdb', 4), _mkOpt('agm', 2), _mkOpt('ashm', 1), _mkOpt('droptank', 1)];
-      const belly   = [_mkOpt('taurus', 1), _mkOpt('scalp', 1), _mkOpt('gbu32', 2), _mkOpt('sdb', 4)];
-      const clOpts  = [_mkOpt('mw1', 1), _mkOpt('gbu32', 2), _mkOpt('sdb', 4), _mkOpt('droptank', 1)];
+      const outOpts = [_mkOpt('aim9m', 1)];
+      const inOpts  = [_mkOpt('gbu32', 2), _mkOpt('agm', 2), _mkOpt('droptank', 1)];
+      const belly   = [_mkOpt('scalp', 1), _mkOpt('gbu32', 2)];
+      const clOpts  = [_mkOpt('gbu32', 2), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('S1', '좌 회전 외익 S1', 'external', -0.76, -0.74, 0.08, outOpts),
         _mkStation('S2', '좌 회전 내익 S2', 'external', -0.48, -0.48, 0.02, inOpts, { wet: true }),
@@ -2479,9 +2483,9 @@ function getPylonSchema(ac, mission) {
 
     case 'q5e': {
       // 중국 3세대 초음속 경량 공격기 Q-5E Fantan: 5스테이션 (PL-5E 자위, YJ-8 대함, 90mm 로켓포드, Mk.83/84)
-      const outOpts = [_mkOpt('pl5e', 1), _mkOpt('type90', 14), _mkOpt('type90', 7), _mkOpt('hydra70', 18), _mkOpt('mk83', 2), _mkOpt('mk83', 1)];
-      const inOpts  = [_mkOpt('ashm', 1), _mkOpt('type90', 14), _mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('hydra70', 18), _mkOpt('droptank', 1)];
-      const clOpts  = [_mkOpt('mk83', 2), _mkOpt('mk84', 1), _mkOpt('type90', 14), _mkOpt('droptank', 1)];
+      const outOpts = [_mkOpt('pl5e', 1), _mkOpt('type90', 14), _mkOpt('type90', 7), _mkOpt('type90', 18), _mkOpt('type250', 2), _mkOpt('type250', 1)];
+      const inOpts  = [_mkOpt('ashm', 1), _mkOpt('type90', 14), _mkOpt('type250', 2), _mkOpt('type500', 1), _mkOpt('type90', 18), _mkOpt('droptank', 1)];
+      const clOpts  = [_mkOpt('type250', 2), _mkOpt('type500', 1), _mkOpt('type90', 14), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('S1', '좌 외익 S1',   'external', -0.76, -0.74, 0.08, outOpts),
         _mkStation('S2', '좌 내익 S2',   'external', -0.42, -0.42, 0.00, inOpts, { wet: true }),
@@ -2495,9 +2499,9 @@ function getPylonSchema(ac, mission) {
     case 'jh7a': {
       // 중국 4세대 쌍발 전폭기 JH-7A Flying Leopard: 7스테이션 (PL-5E/PL-10, YJ-83K 대함, Kh-31P 대레이더, LS-6 활공폭탄, Mk.84)
       const tipOpts = [_mkOpt('pl5e', 1), _mkOpt('pl10', 1)];
-      const midOpts = [_mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('mk83', 2)];
-      const inOpts  = [_mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
-      const clOpts  = [_mkOpt('mk84', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('droptank', 1)];
+      const midOpts = [_mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('type250', 2), _mkOpt('kd88', 1)];
+      const inOpts  = [_mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('droptank', 1), _mkOpt('kd88', 1)];
+      const clOpts  = [_mkOpt('type500', 1), _mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('S1', '좌 익단 S1',   'external', -0.94, -0.90, 0.12, tipOpts),
         _mkStation('S2', '좌 중익 S2',   'external', -0.62, -0.60, 0.04, midOpts),
@@ -2513,9 +2517,9 @@ function getPylonSchema(ac, mission) {
     case 'jh7a2': {
       // 중국 4.5세대 정밀전폭기 JH-7A2: 7스테이션 (PL-10, YJ-83K 대함, Kh-31P, LS-6, 정밀 대지미사일)
       const tipOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
-      const midOpts = [_mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('agm', 2), _mkOpt('ls6', 2), _mkOpt('mk84', 1)];
-      const inOpts  = [_mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('agm', 2), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
-      const clOpts  = [_mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
+      const midOpts = [_mkOpt('ashm', 1), _mkOpt('kh31p', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('kd88', 1)];
+      const inOpts  = [_mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('droptank', 1), _mkOpt('kd88', 1)];
+      const clOpts  = [_mkOpt('ls6', 2), _mkOpt('kh31p', 1), _mkOpt('type500', 1), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('S1', '좌 익단 S1',   'external', -0.94, -0.90, 0.12, tipOpts),
         _mkStation('S2', '좌 중익 S2',   'external', -0.62, -0.60, 0.04, midOpts),
@@ -2532,8 +2536,8 @@ function getPylonSchema(ac, mission) {
       // 중국 해군 4세대 카나드 함재 전투기 J-15 Flying Shark: 8스테이션 단발 레일 고증
       const tipOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
       const outOpts = [_mkOpt('pl10', 1), _mkOpt('pl12', 1), _mkOpt('kh31p', 1)];
-      const inOpts  = [_mkOpt('pl12', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
-      const cenOpts = [_mkOpt('pl12', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1)];
+      const inOpts  = [_mkOpt('pl12', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('droptank', 1), _mkOpt('kd88', 1)];
+      const cenOpts = [_mkOpt('pl12', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('kd88', 1)];
       S.push(
         _mkStation('S1', '좌 익단 S1',     'external', -0.94, -0.90, 0.12, tipOpts),
         _mkStation('S2', '좌 외익 S2',     'external', -0.66, -0.64, 0.05, outOpts),
@@ -2551,8 +2555,8 @@ function getPylonSchema(ac, mission) {
       // 중국 해군 4.5세대 EMALS AESA 함재 다목적기 J-15T: 8스테이션 단발 레일 고증
       const tipOpts = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1)];
       const outOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('pl10', 1), _mkOpt('kh31p', 1)];
-      const inOpts  = [_mkOpt('pl15', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1), _mkOpt('droptank', 1)];
-      const cenOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('mk84', 1)];
+      const inOpts  = [_mkOpt('pl15', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('droptank', 1), _mkOpt('kd88', 1)];
+      const cenOpts = [_mkOpt('pl15', 1), _mkOpt('pl12', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('type500', 1), _mkOpt('kd88', 1)];
       S.push(
         _mkStation('S1', '좌 익단 S1',     'external', -0.94, -0.90, 0.12, tipOpts),
         _mkStation('S2', '좌 외익 S2',     'external', -0.66, -0.64, 0.05, outOpts),
@@ -2642,8 +2646,8 @@ function getPylonSchema(ac, mission) {
       const intSmall = [_mkOpt('aim120', 1), _mkOpt('aim120d', 1)];
       const intHeavy = [_mkOpt('gbu31', 1), _mkOpt('gbu32', 1), _mkOpt('jsow', 1), _mkOpt('sdb', 4), _mkOpt('aargm', 1), _mkOpt('aim120', 2), _mkOpt('aim120', 1)];
       const extTip   = [_mkOpt('aim9', 1), _mkOpt('aim9m', 1)];
-      const extMid   = [_mkOpt('aim120', 1), _mkOpt('kggb', 1), _mkOpt('gbu32', 1), _mkOpt('cbu105', 1), _mkOpt('cbu58', 1), _mkOpt('agm', 1)];
-      const extIn    = [_mkOpt('gbu31', 1), _mkOpt('jsow', 1), _mkOpt('sdb', 4), _mkOpt('cbu105', 1), _mkOpt('cbu58', 1), _mkOpt('mk84', 1)];
+      const extMid   = [_mkOpt('aim120', 1), _mkOpt('gbu32', 1)];
+      const extIn    = [_mkOpt('gbu31', 1), _mkOpt('jsow', 1), _mkOpt('sdb', 4), _mkOpt('mk84', 1)];
       S.push(
         _mkStation('W-L3', '좌 외익 비스트 S1', 'external', -0.82, -0.82, 0.16, extTip),
         _mkStation('W-L2', '좌 중익 비스트 S2', 'external', -0.58, -0.58, 0.10, extMid),
@@ -2662,8 +2666,8 @@ function getPylonSchema(ac, mission) {
     case 'j15dt': {
       // 중국 해군 4.5세대 CATOBAR 함재 전자전기 J-15DT: 양 익단 고정 EW 포드 + 8무장 스테이션 (PL-10/15, Kh-31P, YJ-83K/12, LS-6)
       const outAam  = [_mkOpt('pl10', 1), _mkOpt('pl5e', 1), _mkOpt('pl12', 1)];
-      const midSead = [_mkOpt('kh31p', 1), _mkOpt('pl15', 1), _mkOpt('ls6', 2), _mkOpt('ashm', 1)];
-      const inHvy   = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('droptank', 1)];
+      const midSead = [_mkOpt('kh31p', 1), _mkOpt('pl15', 1), _mkOpt('ls6', 2), _mkOpt('ashm', 1), _mkOpt('kd88', 1)];
+      const inHvy   = [_mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('ls6', 2), _mkOpt('pl15', 1), _mkOpt('droptank', 1), _mkOpt('kd88', 1)];
       const belly   = [_mkOpt('pl15', 1), _mkOpt('kh31p', 1), _mkOpt('pl12', 1)];
       S.push(
         _mkStation('W-L3', '좌 외익 자위 S1', 'external', -0.74, -0.74, 0.14, outAam),
@@ -2721,9 +2725,9 @@ function getPylonSchema(ac, mission) {
     case 'su30sm2': {
       // 러시아 공군 4.5세대 3D TVC 다목적 전폭기 Su-30SM2: 주익 단발 AKU-170/58 + 동체 중앙 텐덤 2x2 (최대 AAM 12발)
       const tipOpts = [_mkOpt('r74', 1), _mkOpt('r73', 1)];
-      const outOpts = [_mkOpt('r77_1', 1), _mkOpt('aim120', 1), _mkOpt('r74', 1), _mkOpt('kh31p', 1), _mkOpt('umpk500', 2)];
-      const midOpts = [_mkOpt('r37', 1), _mkOpt('r77_1', 1), _mkOpt('aim120', 1), _mkOpt('kh69', 1), _mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('umpk500', 2), _mkOpt('umpk1500', 1), _mkOpt('kh29', 1)];
-      const inWet   = [_mkOpt('r37', 1), _mkOpt('r77_1', 1), _mkOpt('aim120', 1), _mkOpt('kh69', 1), _mkOpt('kh59', 1), _mkOpt('kh31p', 1), _mkOpt('umpk500', 2), _mkOpt('droptank', 1), _mkOpt('pbk500u', 1)];
+      const outOpts = [_mkOpt('r77_1', 1), _mkOpt('aim120', 1), _mkOpt('r74', 1), _mkOpt('kh31p', 1), _mkOpt('umpk500', 2), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const midOpts = [_mkOpt('r37', 1), _mkOpt('r77_1', 1), _mkOpt('aim120', 1), _mkOpt('kh69', 1), _mkOpt('kh31p', 1), _mkOpt('ashm', 1), _mkOpt('umpk500', 2), _mkOpt('umpk1500', 1), _mkOpt('kh29', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
+      const inWet   = [_mkOpt('r37', 1), _mkOpt('r77_1', 1), _mkOpt('aim120', 1), _mkOpt('kh69', 1), _mkOpt('kh59', 1), _mkOpt('kh31p', 1), _mkOpt('umpk500', 2), _mkOpt('droptank', 1), _mkOpt('pbk500u', 1), _mkOpt('s13', 5), _mkOpt('s25ofm', 1)];
       const cenOpts = [_mkOpt('r77_1', 2), _mkOpt('aim120', 2), _mkOpt('r37', 1), _mkOpt('kh69', 1), _mkOpt('umpk1500', 1)];
       S.push(
         _mkStation('S1',  '좌 익단 S1',     'external', -0.94, -0.90, 0.12, tipOpts),
@@ -3121,7 +3125,7 @@ function getPylonSchema(ac, mission) {
     case 'mig17f':
     case 'j5': {
       // MiG-17F / J-5 (1G 순수 기총 전투기 · 2파일런 · 미사일 없음): S-8 로켓, S-24B, FAB-1500, 연료탱크
-      const wOpts = [_mkOpt('s8kom', 8), _mkOpt('s24b', 1), _mkOpt('fab1500', 1), _mkOpt('droptank', 1)];
+      const wOpts = [_mkOpt('s24b', 1), _mkOpt('droptank', 1), _mkOpt('s5', 16), _mkOpt('fab250', 1)];
       S.push(
         _mkStation('W-L1', '좌 주익 W-L1', 'external', -0.46, -0.46, 0.04, wOpts, { wet: true }),
         _mkStation('W-R1', '우 주익 W-R1', 'external',  0.46,  0.46, 0.04, wOpts, { wet: true }),
@@ -3132,8 +3136,8 @@ function getPylonSchema(ac, mission) {
     case 'mig19s':
     case 'j6': {
       // MiG-19P / J-6 (2G 초음속 전투·공격기 · 4파일런): 외익 R-3S(PL-2) / S-8, 내익 습식 S-24B / FAB-1500
-      const outW = [_mkOpt('r3s', 1), _mkOpt('s8kom', 8)];
-      const inW  = [_mkOpt('s8kom', 20), _mkOpt('s24b', 1), _mkOpt('fab1500', 1), _mkOpt('droptank', 1)];
+      const outW = [_mkOpt('r3s', 1), _mkOpt('s5', 8)];
+      const inW  = [_mkOpt('s5', 20), _mkOpt('s24b', 1), _mkOpt('fab250', 1), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.72, -0.72, 0.08, outW),
         _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.38, -0.38, 0.02, inW, { wet: true }),
@@ -3205,8 +3209,8 @@ function getPylonSchema(ac, mission) {
 
     case 'mig25rb': {
       // 요격 겸용 고속 정찰기: 폭격 불가, 주익 4스테이션에 공대공 요격 무장만 탑재
-      const outW = [_mkOpt('r60m', 2), _mkOpt('r60m', 1), _mkOpt('r27er', 1)];
-      const inW  = [_mkOpt('r27er', 1), _mkOpt('r60m', 2)];
+      const outW = [_mkOpt('r60m', 2), _mkOpt('r60m', 1), _mkOpt('fab500', 2)];
+      const inW  = [_mkOpt('r60m', 2), _mkOpt('fab500', 2)];
       S.push(
         _mkStation('W-L2', '좌 외익 W-L2', 'external', -0.68, -0.68, 0.06, outW),
         _mkStation('W-L1', '좌 내익 W-L1', 'external', -0.38, -0.38, 0.02, inW),
@@ -3303,8 +3307,8 @@ function getPylonSchema(ac, mission) {
 
     case 'mi8amtsh': {
       // 실기 Mi-8AMTSh Terminator: 좌우 아우트리거 4스테이션 (S-8KOM x20 / Igla-S x2 / Vikhr x2 / 보조연료탱크)
-      const outOpts = [_mkOpt('igla_s', 2), _mkOpt('s8kom', 20), _mkOpt('vikhr', 2)];
-      const inOpts  = [_mkOpt('s8kom', 20), _mkOpt('vikhr', 2), _mkOpt('droptank', 1)];
+      const outOpts = [_mkOpt('igla_s', 2), _mkOpt('s8kom', 20), _mkOpt('ataka', 2)];
+      const inOpts  = [_mkOpt('s8kom', 20), _mkOpt('ataka', 2), _mkOpt('droptank', 1)];
       S.push(
         _mkStation('OUT-L2', '좌 외측 아우트리거', 'external', -0.64, -0.64, 0.02, outOpts),
         _mkStation('OUT-L1', '좌 내측 아우트리거', 'external', -0.36, -0.36, 0.00, inOpts, { wet: true }),
@@ -3356,13 +3360,12 @@ function getPylonSchema(ac, mission) {
   // GMTI 공대지 레이더 보유 고정익 기체의 A2G 파일런에 국가별 레이더 유도 공대지 미사일 자동 연동 (헬기 제외)
   if (!a.isHeli && typeof hasGmtiRadarAc === 'function' && hasGmtiRadarAc(a)) {
     const _natGmti = (typeof getAircraftNation === 'function') ? getAircraftNation(k) : 'usa';
+    // Brimstone 실운용: Tornado GR4 · Typhoon 뿐. 러시아는 전술기만 Kh-25MR (Tu-22M3 · Tu-160M2 제외).
     const gmtiOpt = _natGmti === 'rus'
-      ? _mkOpt('kh25mr', 1)
-      : _natGmti === 'chn'
-        ? _mkOpt('cm400akg', 1)
-        : _mkOpt('brimstone', 3);
-    const a2gProbeIds = new Set(['agm', 'mk83', 'mk84', 'gbu31', 'gbu32', 'sdb', 'kh29', 'kab500', 'fab1500', 'umpk500', 'ls6', 'aasm', 'kggb', 'cbu87', 'rbk500']);
-    for (const st of S) {
+      ? (k === 'tu22' || k === 'tu160m2' ? null : _mkOpt('kh25mr', 1))
+      : (k === 'tornado_gr4' || k === 'ef2000' ? _mkOpt('brimstone', 3) : null);
+    const a2gProbeIds = new Set(['agm', 'mk83', 'mk84', 'gbu31', 'gbu32', 'sdb', 'kh29', 'kab500', 'fab1500', 'fab500', 'fab250', 'umpk500', 'ls6', 'aasm', 'kggb', 'cbu87', 'rbk500']);
+    for (const st of gmtiOpt ? S : []) {
       if (!st || !Array.isArray(st.options)) continue;
       const hasA2g = st.options.some((o) => o && a2gProbeIds.has(o.wpnId));
       const already = st.options.some((o) => o && o.wpnId === gmtiOpt.wpnId);
@@ -3372,6 +3375,11 @@ function getPylonSchema(ac, mission) {
   const mutexRules = k === 'adf11f'
     ? [{ groupA: ['raven_plsl'], groupB: ['qaam'], reason: 'PLSL Weapon UAV와 QAAM은 동시 탑재 불가' }]
     : [];
+  const rocketIds = ['hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 's5', 's13', 's25ofm']
+    .filter((id) => S.some((st) => st.options.some((o) => o.wpnId === id)));
+  for (let i = 0; i < rocketIds.length; i++) {
+    for (let j = i + 1; j < rocketIds.length; j++) mutexRules.push({ groupA: [rocketIds[i]], groupB: [rocketIds[j]], reason: '로켓은 한 번에 한 종류만 실을 수 있습니다' });
+  }
   const rawSchema = { acKey: k, stealth: isStealth, hasInternalBay: S.some((st) => st.zone === 'internal'), lockedAll: false, sp2Mode: false, mutexRules, stations: S };
   return deduplicatePylonSchema(a, filterPylonSchemaForTechTree(a, rawSchema));
 }
@@ -3784,6 +3792,8 @@ function enforcePylonMutualExclusion(ac, selections, changedStationId, mission) 
   return { selections: out, cleared, rule: appliedRule };
 }
 
+// Magic · Super 530D · MICA 를 운용한 적 없는 유럽 기체
+const EUR_SIDEWINDER_ONLY = ['gripen_c', 'gripen_e', 'ja37', 'j35j', 'tornado_ids', 'tornado_gr4', 'tornado_ecr'];
 function filterPylonSchemaForTechTree(ac, schema) {
   if (!ac || !schema || schema.lockedAll) return schema;
   if (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled) return schema;
@@ -3796,7 +3806,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
     const id = opt.wpnId;
     const qty = opt.qty;
     if (!id || id === 'empty' || id === 'droptank' || id === 'gunPod') return opt;
-    if (['mk83', 'mk84', 'fab1500', 'kab500', 'bl755', 'hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 'walleye', 'agm12', 'as30', 'kh23', 'agm45', 'martel', 'kh25mp', 'aim9b', 'r3s', 'aim9m', 'aim7', 'r60m', 'r3r', 'r27er', 'magic2', 'r530', 'super530d', 'pl5e'].includes(id)) {
+    if (['mk83', 'mk84', 'fab1500', 'kab500', 'bl755', 'hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 's5', 's13', 's25ofm', 'fab250', 'fab500', 'type250', 'type500', 'walleye', 'agm12', 'as30', 'kh23', 'agm45', 'martel', 'kh25mp', 'aim9b', 'r3s', 'aim9m', 'aim7', 'r60m', 'r3r', 'r27er', 'magic2', 'r530', 'super530d', 'pl5e'].includes(id)) {
       return opt;
     }
     if (nation === 'usa') {
@@ -3804,7 +3814,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'aim54') return hasW('us_aim54') ? opt : (hasW('us_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2)));
       if (id === 'aim174') return hasW('us_aim174') ? opt : (hasW('us_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2)));
       if (id === 'aim260') return hasW('us_aim260') ? opt : (hasW('us_aim120c') ? _mkOpt('aim120', qty) : _mkOpt('aim7', Math.min(qty, 2)));
-      if (id === 'aim120') return hasW('us_aim120c') ? opt : _mkOpt('aim7', Math.min(qty, 2));
+      if (id === 'aim120') return hasW('us_aim120c') || ac.key === 'ea18g' ? opt : _mkOpt('aim7', Math.min(qty, 2));   // EA-18G 는 AIM-7 을 달지 않는다
       if (id === 'gbu27') return hasW('us_gbu27') ? opt : _mkOpt('mk84', qty);
       if (id === 'gbu31' || id === 'gbu32') return hasW('us_jdam') ? opt : null;
       if (id === 'jsow') return hasW('us_jsow') ? opt : (hasW('us_jdam') ? _mkOpt('gbu32', qty) : null);
@@ -3814,7 +3824,9 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'gbu57') return hasW('us_mop') ? opt : null;
       if (id === 'skybolt') return hasW('us_skybolt') ? opt : null;
       if (id === 't12') return hasW('us_t12') ? opt : _mkOpt('mk84', 8);
-      if (id === 'brimstone') return hasW('us_brimstone') ? opt : null;
+      if (id === 'aim9d') return hasW('us_aim9d') ? opt : null;
+      if (id === 'aim9c') return hasW('us_aim9c') ? opt : null;
+      if (id === 'apkws') return hasW('us_apkws') ? opt : null;
       if (id === 'stinger') return hasW('us_stinger') ? opt : null;
       if (id === 'hellfire') return hasW('us_hellfire') ? opt : null;
       if (['agm', 'aargm', 'jassm', 'lrasm', 'ashm'].includes(id)) return hasW('us_standoff') ? opt : null;
@@ -3822,6 +3834,7 @@ function filterPylonSchemaForTechTree(ac, schema) {
     }
     if (nation === 'rus') {
       if (id === 'igla_s') return hasW('ru_igla_s') ? opt : null;
+      if (id === 'ataka') return hasW('ru_guided_ag') ? opt : null;
       if (id === 'r73') return hasW('ru_r73') ? opt : _mkOpt('r60m', qty);
       if (id === 'r74') return hasW('ru_r74m') ? opt : _mkOpt(hasW('ru_r73') ? 'r73' : 'r60m', qty);
       if (id === 'aim120' || id === 'r77' || id === 'r77_1') return hasW('ru_r77_1') ? opt : _mkOpt('r27er', Math.min(qty, 2));
@@ -3846,11 +3859,19 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'sdb') return hasW('kr_sdb') ? opt : null;
       if (id === 'cbu105' || id === 'cbu87') return hasW('kr_cluster') ? opt : null;
       if (id === 'cbu58') return hasW('kr_cbu58') ? opt : null;
-      if (id === 'brimstone') return hasW('kr_brimstone') ? opt : null;
       if (['agm', 'aargm', 'ashm', 'cheonryong', 'taurus', 'slamer'].includes(id)) return hasW('kr_standoff') ? opt : null;
       return opt;
     }
     if (nation === 'eur') {
+      const sidewinderOnly = EUR_SIDEWINDER_ONLY.includes(ac.key);
+      if (sidewinderOnly && id === 'aim9') return hasW('eu_aim9x') ? opt : _mkOpt(hasW('eu_irist') ? 'iris_t' : 'aim9m', qty);
+      if (sidewinderOnly && id === 'iris_t') return hasW('eu_irist') ? opt : _mkOpt('aim9m', qty);
+      if (sidewinderOnly && (id === 'aim120' || id === 'meteor')) {
+        if (hasW(id === 'meteor' ? 'eu_meteor' : 'eu_aim120c')) return opt;
+        if (id === 'meteor' && hasW('eu_aim120c')) return _mkOpt('aim120', qty);
+        return null;
+      }
+      if (id === 'bk90') return hasW('eu_bk90') ? opt : null;
       if (id === 'aim9') return hasW('eu_aim9x') ? opt : _mkOpt(hasW('eu_irist') ? 'iris_t' : 'magic2', qty);
       if (id === 'iris_t') return hasW('eu_irist') ? opt : _mkOpt(hasW('eu_mica_ir') ? 'mica_ir' : 'magic2', qty);
       if (id === 'mica_ir') return hasW('eu_mica_ir') ? opt : _mkOpt('magic2', qty);
@@ -3882,11 +3903,16 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'ls6') return hasW('cn_ls6') ? opt : null;
       if (id === 'rbk500' || id === 'rbk500ao') return hasW('cn_cluster') ? opt : null;
       if (id === 'yj21') return hasW('cn_yj21') ? opt : null;
-      if (id === 'cm400akg') return hasW('cn_cm400akg') ? opt : null;
+      if (id === 'kd88') return hasW('cn_kd88') ? opt : null;
       if (['ashm', 'kh31p', 'agm', 'kh59', 'kh69'].includes(id)) return (ac.key === 'q5e' && id === 'ashm') ? opt : ((hasW('cn_ashm') || hasW('cn_yj12')) ? opt : null);
       return opt;
     }
     if (nation === 'jpn') {
+      // F-35 는 일본 국산 AAM 을 달 수 없다: 미해금 대체도 미국제로
+      if (ac.key === 'f35a_jp' || ac.key === 'f35b_jp') {
+        if (id === 'aim9') return hasW('jp_aim9x') ? opt : _mkOpt('aim9m', qty);
+        if (id === 'aim120') return opt;
+      }
       if (id === 'aam3') return hasW('jp_aam3') ? opt : _mkOpt('aim9m', qty);
       if (id === 'aam5') return hasW('jp_aam5') ? opt : _mkOpt(hasW('jp_aam3') ? 'aam3' : 'aim9m', qty);
       if (id === 'aim9') return hasW('jp_aim9x') ? opt : _mkOpt(hasW('jp_aam3') ? 'aam3' : 'aim9m', qty);
@@ -3896,7 +3922,6 @@ function filterPylonSchemaForTechTree(ac, schema) {
       if (id === 'gbu31' || id === 'gbu32') return hasW('jp_jdam') ? opt : null;
       if (id === 'sdb') return hasW('jp_sdb') ? opt : null;
       if (id === 'cbu87' || id === 'cbu58') return hasW('jp_cluster') ? opt : null;
-      if (id === 'brimstone') return hasW('jp_brimstone') ? opt : null;
       if (id === 'ashm') return (ac.key === 'f1_jp' || ac.key === 'f4ej_kai') ? opt : ((hasW('jp_asm2') || hasW('jp_asm3')) ? opt : null);
       if (['jassm', 'lrasm', 'agm', 'aargm'].includes(id)) return hasW('jp_standoff') ? opt : null;
       return opt;
@@ -3976,7 +4001,9 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
     else if (/IRIS-T/i.test(an9)) cands9.push('iris_t');
     else if (/PL-5E/i.test(an9)) cands9.push('pl5e');
     else if (/PL-10/i.test(an9)) cands9.push('pl10');
+    else if (/Magic 1/i.test(an9)) cands9.push('magic1');
     else if (/Magic/i.test(an9)) cands9.push('magic2');
+    else if (/AIM-9D/i.test(an9)) cands9.push('aim9d');
     else if (/MICA/i.test(an9)) cands9.push('mica_ir');
     else if (/R-60/i.test(an9)) cands9.push('r60m');
     else if (/R-7[34]/i.test(an9)) cands9.push('r73', 'r74');
@@ -4028,7 +4055,7 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
   }
   if (presetL.rockets > 0) {
     const rk = presetL.rocketKind || (a.key === 'su25sm3' ? 's8kom' : 'hydra70');
-    addNeed(pickAvail([rk, 'hydra70', 's8kom'], 'rocket'), presetL.rockets);
+    addNeed(pickAvail([rk, 'hydra70', 's8kom', 's5'], 'rocket'), presetL.rockets);
   }
   if (presetL.vikhr > 0) addNeed('vikhr', presetL.vikhr);
   if (presetL.agm > 0) {
@@ -4036,7 +4063,7 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
     addNeed(pickAvail([ak, 'agm'], ak === 'kab500' ? 'kab500' : (ak === 'agm' ? 'agm' : 'agm_var')), presetL.agm);
   }
   if (presetL.kh29 > 0) addNeed('kh29', presetL.kh29);
-  if (presetL.slamer > 0) addNeed('slamer', presetL.slamer);
+  if (presetL.slamer > 0) addNeed(presetL.hasKd88 ? 'kd88' : 'slamer', presetL.slamer);
   if (presetL.kh31p > 0) {
     const armK = presetL.armKind || 'kh31p';
     addNeed(pickAvail([armK, 'kh31p'], armK === 'kh31p' ? 'arm' : 'arm_var'), presetL.kh31p);
@@ -4159,12 +4186,12 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
   const baseOrder = [
     'dual_eml', 'admm', 'bmlu', 'tls_pod', 'tls_raven', 'mpbm', 'x40tls', 'raven_plsl', 'uav45', 'gunPod',
     'skybolt', 'kh47', 'taurus', 'cheonryong', 'scalp', 'jassm', 'lrasm', 'kh69', 'kh59', 'ashm',
-    'b61_13', 't12', 'fab5000', 'mw1', 'umpk1500', 'fab1500', 'gbu27', 'gbu31', 'jsow', 'cbu105', 'pbk500u', 'cbu87', 'cbu58', 'rbk500', 'rbk500ao', 'bl755', 'mk84', 'mk83',
-    'slamer', 'kh29', 'aargm', 'kh31p', 'agm45', 'martel', 'kh25mp', 'brimstone', 'kh25mr', 'cm400akg', 'hellfire', 'akd10', 'kab500', 'walleye', 'agm12', 'as30', 'kh23', 'agm',
-    'vikhr', 'zuni', 'sneb68', 's24b', 'type90', 's8kom', 'hydra70',
+    'b61_13', 't12', 'fab5000', 'mw1', 'bk90', 'umpk1500', 'fab1500', 'fab500', 'fab250', 'type500', 'type250', 'gbu27', 'gbu31', 'jsow', 'cbu105', 'pbk500u', 'cbu87', 'cbu58', 'rbk500', 'rbk500ao', 'bl755', 'mk84', 'mk83',
+    'slamer', 'kd88', 'kh29', 'aargm', 'kh31p', 'agm45', 'martel', 'kh25mp', 'brimstone', 'kh25mr', 'cm400akg', 'hellfire', 'akd10', 'ataka', 'apkws', 'kab500', 'walleye', 'agm12', 'as30', 'kh23', 'agm',
+    'vikhr', 's25ofm', 's13', 'zuni', 'sneb68', 's24b', 'type90', 's8kom', 's5', 'hydra70',
     'kggb', 'gbu32', 'aasm', 'umpk500', 'ls6', 'spear3', 'sdb',
-    'qaam', 'iris_t', 'pl10', 'pl5e', 'mica_ir', 'magic2', 'r73', 'r74', 'r60m', 'aim9m', 'aim9', 'stinger', 'igla_s', 'ty90',
-    'r37', 'meteor_s3', 'r27er', 'r3r', 'super530d', 'r530', 'pl11', 'aim7', 'r27et', 'aim54', 'aim174', 'aim260', 'darkfire', 'pl17', 'meteor', 'pl15', 'pl12', 'mica_em', 'r77_1', 'r77m', 'aim120',
+    'qaam', 'iris_t', 'pl10', 'pl5e', 'mica_ir', 'magic2', 'magic1', 'r73', 'r74', 'r60m', 'aim9d', 'aim9m', 'aim9', 'stinger', 'igla_s', 'ty90',
+    'r37', 'meteor_s3', 'r27er', 'r3r', 'aim9c', 'super530d', 'r530', 'pl11', 'aim7', 'r27et', 'aim54', 'aim174', 'aim260', 'darkfire', 'pl17', 'meteor', 'pl15', 'pl12', 'mica_em', 'r77_1', 'r77m', 'aim120',
     'droptank',
   ];
 
@@ -4187,7 +4214,7 @@ function presetToPylonConfig(ac, presetL, mission, hasDropTank) {
 
     const otherNeeded = new Set(pendingWpns.filter((ow) => (need[ow] || 0) > 0));
     const candidates = schema.stations.filter((st) => !used.has(st.id) && st.options.some((o) => o.wpnId === wId));
-    const preferOuter = ['aim9', 'aim9m', 'iris_t', 'r73', 'r74', 'r60m', 'mica_ir', 'magic2', 'pl10', 'pl5e', 'stinger', 'igla_s', 'ty90'].includes(wId);
+    const preferOuter = ['aim9', 'aim9m', 'aim9d', 'magic1', 'iris_t', 'r73', 'r74', 'r60m', 'mica_ir', 'magic2', 'pl10', 'pl5e', 'stinger', 'igla_s', 'ty90'].includes(wId);
     candidates.sort((s1, s2) => {
       const z1 = s1.zone === 'internal' ? 0 : 1;
       const z2 = s2.zone === 'internal' ? 0 : 1;
@@ -4341,6 +4368,7 @@ function compilePylonLoadout(ac, selections, mission) {
         break;
       case 'slamer':
         L.slamer += opt.qty;
+        if (opt.wpnId === 'kd88') L.hasKd88 = true;
         break;
       case 'vikhr':
         L.vikhr += opt.qty;
@@ -4804,6 +4832,13 @@ const WEAPON_ARMOR_MATCHUP = {
   akd10:      { SOFT: 1.10, RADAR: 1.15, ARMOR: 1.58, FORTIFIED: 0.78, SHIP: 0.52 },
   agm:        { SOFT: 1.00, RADAR: 1.05, ARMOR: 1.30, FORTIFIED: 0.95, SHIP: 0.85 },
   kh29:       { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.15, FORTIFIED: 1.20, SHIP: 1.05 },
+  fab250:     { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.05, FORTIFIED: 0.95, SHIP: 0.80 },
+  fab500:     { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.05, FORTIFIED: 1.05, SHIP: 0.90 },
+  type250:    { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.05, FORTIFIED: 0.95, SHIP: 0.80 },
+  type500:    { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.05, FORTIFIED: 1.05, SHIP: 0.90 },
+  bk90:       { SOFT: 1.35, RADAR: 1.25, ARMOR: 1.20, FORTIFIED: 0.65, SHIP: 0.60 },
+  ataka:      { SOFT: 1.05, RADAR: 1.05, ARMOR: 1.60, FORTIFIED: 0.70, SHIP: 0.45 },
+  apkws:      { SOFT: 1.25, RADAR: 1.25, ARMOR: 1.20, FORTIFIED: 0.55, SHIP: 0.45 },
   slamer:     { SOFT: 1.25, RADAR: 1.25, ARMOR: 1.20, FORTIFIED: 1.10, SHIP: 1.30 },
   // 대레이더 미사일 (ARM)
   kh31p:      { SOFT: 0.95, RADAR: 2.40, ARMOR: 0.75, FORTIFIED: 0.60, SHIP: 1.25 },
@@ -5237,7 +5272,7 @@ AIRCRAFT.su75 = {
 };
 
 AIRCRAFT.mirage3 = {
-  key: 'mirage3', name: 'Mirage IIIE', desc: '유럽 3세대 순수 델타 고속 전투기 / DEFA 30mm·Magic 2·Matra R.530',
+  key: 'mirage3', name: 'Mirage IIIE', desc: '유럽 3세대 순수 델타 고속 전투기 / DEFA 30mm·Magic 1·Matra R.530',
   emptyLb: 15540, fuelLb: 6600,
   wetN: 13700 * LBF, dryN: 9440 * LBF,
   burnDry: (0.84 * 9440 / 3600) * 0.82, abMul: 2.95,
@@ -5353,7 +5388,7 @@ AIRCRAFT.j7e = {
 const TGP_REAL_NAMES = {
   a10:       'AN/AAQ-33 Sniper · LANTIRN',
   ac130:     'AN/DAS-4 · MX-20 EO/IR',
-  su25sm3:   'SOLT-25 EO/IR 타게팅포드',
+  su25sm3:   'Shkval EO/레이저 조준체계',
   f15ex:     'AN/AAQ-33 Sniper XR 타게팅포드',
   f15k:      'AN/AAQ-33 Sniper XR 타게팅포드',
   f15k_upg:  'AN/AAQ-33 Sniper XR 타게팅포드',

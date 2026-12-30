@@ -365,7 +365,6 @@ const TECH_TREE_WEAPONS = {
     { id: 'us_jsow',     sharedKey: 'jsow',    name: 'AGM-154C JSOW',        cat: 'A2G',  cost: 22, desc: '64km급 저피탐 스텔스 활공 유도탄' },
     { id: 'us_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: '소구경 다표적 활공폭탄(M키 좌표 지정)' },
     { id: 'us_standoff',                       name: 'AGM-65·88 / JASSM / LRASM', cat: 'A2G', cost: 25, desc: '정밀 대지·대레이더·스텔스 순항·대함 미사일' },
-    { id: 'us_brimstone', sharedKey: 'brimstone', name: 'MBDA Brimstone (GMTI)', cat: 'A2G', cost: 24, desc: 'GMTI 공대지 레이더 락온 필수 · 3연장 밀리미터파(MMW) 능동 레이더 공대지 미사일' },
     { id: 'us_cluster',  sharedKey: 'cbu105',  name: 'CBU-87 / CBU-105 WCMD',cat: 'BOMB', cost: 25, desc: '저고도 집중 CBU-87 및 2단 40스키트 EFP CBU-105 WCMD' },
     { id: 'us_cbu58',    sharedKey: 'cbu58',   name: 'CBU-58B 고고도 광역 집속탄', cat: 'BOMB', cost: 22, desc: '1,550m 상공 개방 · 650발 BLU-63/B 자탄 반경 580m 융단 폭격' },
     { id: 'us_mop',                            name: 'GBU-57A/B MOP',        cat: 'SPEC', cost: 35, desc: 'B-2A 전용 30,000lb(13.6톤) 초대형 GPS 관통 벙커버스터 (최대 2발)' },
@@ -373,6 +372,9 @@ const TECH_TREE_WEAPONS = {
     { id: 'us_skybolt',                        name: 'GAM-87 Skybolt-C',     cat: 'SPEC', cost: 38, desc: 'XB-70A 외부 탑재 2단 공중발사 탄도미사일 · 재래식 탄두 각색 (맵 M키 좌표 지정)' },
     { id: 'us_nuke',                           name: 'B61-12 / B61-13',      cat: 'SPEC', cost: 45, desc: 'F-35C(Nuke) 전용 정밀 전술핵 활공폭탄' },
     { id: 'us_stinger',                        name: 'AIM-92 Stinger ATAS',  cat: 'AAM',  cost: 8,  desc: 'AH-64E·헬기용 2파장 IR/UV 단거리 자위 공대공 미사일' },
+    { id: 'us_aim9d',                          name: 'AIM-9D',               cat: 'AAM',  cost: 0,  starter: true, desc: 'F-8E 해군형 후방 위주 열추적 미사일' },
+    { id: 'us_aim9c',                          name: 'AIM-9C',               cat: 'AAM',  cost: 8,  desc: 'F-8E 전용 반능동 레이더(SARH) 사이드와인더' },
+    { id: 'us_apkws',                          name: 'AGR-20 APKWS II',      cat: 'A2G',  cost: 15, desc: '70mm 로켓 레이저 유도 키트 · 소형 정밀 대전차탄' },
     { id: 'us_hellfire',                       name: 'AGM-114L/R Hellfire',  cat: 'A2G',  cost: 14, desc: 'AH-64E·UH-60M 전용 레이저/밀리미터파 정밀 대전차 미사일' },
   ],
   rus: [
@@ -406,12 +408,13 @@ const TECH_TREE_WEAPONS = {
     { id: 'kr_jsow',     sharedKey: 'jsow',    name: 'AGM-154C JSOW',        cat: 'A2G',  cost: 22, desc: '64km급 저피탐 스텔스 활공 유도탄' },
     { id: 'kr_sdb',      sharedKey: 'sdb',     name: 'GBU-39 SDB',           cat: 'A2G',  cost: 25, desc: '내부창·다연장 소구경 정밀 활공폭탄' },
     { id: 'kr_standoff',                       name: 'SLAM-ER / TAURUS / 천룡 ALCM', cat: 'A2G', cost: 25, desc: 'F-15K 전용 SLAM-ER·타우러스, KF-21 전용 천룡 및 대지·대함 패키지' },
-    { id: 'kr_brimstone', sharedKey: 'brimstone', name: 'MBDA Brimstone (GMTI)', cat: 'A2G', cost: 24, desc: 'GMTI 공대지 레이더 락온 필수 · 3연장 밀리미터파(MMW) 능동 레이더 공대지 미사일' },
     { id: 'kr_cluster',  sharedKey: 'cbu105',  name: 'CBU-87 / CBU-105 WCMD',cat: 'BOMB', cost: 25, desc: '저고도 집중 CBU-87 및 BLU-108 40스키트 EFP 지능형 확산탄' },
     { id: 'kr_cbu58',    sharedKey: 'cbu58',   name: 'CBU-58B 고고도 광역 집속탄', cat: 'BOMB', cost: 22, desc: '1,550m 상공 개방 · 650발 BLU-63/B 자탄 반경 580m 융단 폭격' },
   ],
   eur: [
-    { id: 'eu_magic2',                         name: 'Magic 2',              cat: 'AAM',  cost: 0,  starter: true, desc: '기본 구형 단거리 열추적 미사일 (Mirage IIIE / 2000-5F)' },
+    { id: 'eu_magic1',                         name: 'Magic 1',              cat: 'AAM',  cost: 0,  starter: true, desc: '후방 위주 단거리 열추적 미사일 (Mirage IIIE)' },
+    { id: 'eu_bk90',                           name: 'BK90 Mjölner',         cat: 'BOMB', cost: 20, desc: 'Gripen 전용 활강 자탄 살포기' },
+    { id: 'eu_magic2',                         name: 'Magic 2',              cat: 'AAM',  cost: 0,  starter: true, desc: '기본 단거리 열추적 미사일 (Mirage 2000-5F)' },
     { id: 'eu_r530',                           name: 'R.530 / Super 530D',   cat: 'AAM',  cost: 0,  starter: true, desc: '기본 반능동 레이더 중거리 미사일' },
     { id: 'eu_dumb',                           name: 'Mk 83 / Mk 84',        cat: 'BOMB', cost: 0,  starter: true, desc: '기본 무유도 자유낙하 폭탄' },
     { id: 'eu_aim9x',    sharedKey: 'aim9x',   name: 'AIM-9X Sidewinder',    cat: 'AAM',  cost: 10, desc: '유럽 F-35A 통합 광각 TVC 열영상 미사일' },
@@ -443,7 +446,7 @@ const TECH_TREE_WEAPONS = {
     { id: 'cn_ashm',                           name: 'YJ-83K 대함 · 대레이더', cat: 'A2G',  cost: 25, desc: '장거리 대함미사일 및 대레이더 타격 패키지' },
     { id: 'cn_yj12',                           name: 'YJ-12 초음속 대함',     cat: 'A2G',  cost: 30, grants: ['cn_ashm'], desc: '마하 3.5+ 램제트 초음속 시스키밍 대함미사일' },
     { id: 'cn_yj21',                           name: 'YJ-21 극초음속 대함탄도', cat: 'SPEC', cost: 38, desc: 'H-20·H-6K 전용 마하 8+ 공중발사 극초음속 대함 탄도미사일' },
-    { id: 'cn_cm400akg',                       name: 'CM-400AKG (GMTI)',      cat: 'A2G',  cost: 28, desc: 'GMTI 공대지 레이더 락온 필수 · 마하 4.0 초음속 정밀 공대지·대함 타격 미사일' },
+    { id: 'cn_kd88',                           name: 'KD-88 (AKD-88)',        cat: 'A2G',  cost: 28, desc: '장거리 영상유도 공대지 미사일 · 발사 후 지도 핑 재지정 + 광학 수동 락온 (AGM-84H 방식)' },
     { id: 'cn_cluster',  sharedKey: 'rbk500ao',name: 'RBK-500 / AO-2.5RT 집속탄', cat: 'BOMB', cost: 22, desc: '저고도 집중 및 1,650m 고고도 초광역 파편 집속탄' },
     { id: 'cn_ty90',                           name: 'TY-90 (천연-90)',        cat: 'AAM',  cost: 10, desc: 'Z-10ME·Z-20 헬기 공중전 전용 설계 2파장 IRCCM 단거리 AAM' },
     { id: 'cn_akd10',                          name: 'AKD-10 (청전-7)',        cat: 'A2G',  cost: 14, desc: 'Z-10ME·Z-20 전용 레이저 유도 탠덤 탄두 정밀 대전차 미사일' },
@@ -465,7 +468,6 @@ const TECH_TREE_WEAPONS = {
     { id: 'jp_asm3',                           name: 'ASM-3 초음속 램제트',  cat: 'A2G',  cost: 28, grants: ['jp_asm2'], desc: 'F-2A·F-3 시그니처 마하 3.0+ 초음속 시스키밍 대함미사일' },
     { id: 'jp_standoff',                       name: 'JASSM-ER / LRASM / JSM', cat: 'A2G', cost: 28, desc: 'F-15JSI·F-35A/B 스텔스 장거리 순항·대함 타격 패키지' },
     { id: 'jp_cluster',  sharedKey: 'cbu58',   name: 'CBU-87 / CBU-58B 집속탄', cat: 'BOMB', cost: 22, desc: '저고도 집중 CBU-87 및 1,550m 고고도 초광역 CBU-58B 집속탄' },
-    { id: 'jp_brimstone', sharedKey: 'brimstone', name: 'MBDA Brimstone (GMTI)', cat: 'A2G', cost: 24, desc: 'GMTI 공대지 레이더 락온 필수 · 3연장 밀리미터파(MMW) 능동 레이더 공대지 미사일' },
   ],
   boss: [],
 };
@@ -701,6 +703,19 @@ function migrateLegacyToTechTree() {
   return TECH_TREE_STATE.migrationSummary;
 }
 
+// 고증 수정으로 없어진 노드: Brimstone(미·한·일)은 KP 24 환급, CM-400AKG 는 KD-88 로 승계.
+// 어느 나라에서 샀는지는 저장돼 있지 않아(공용 해금) 환급은 미국 KP 로 한 번만 한다.
+function retireRemovedWeapons(st) {
+  const w = st.unlockedWpn;
+  let changed = false;
+  if (w.us_brimstone || w.kr_brimstone || w.jp_brimstone) {
+    delete w.us_brimstone; delete w.kr_brimstone; delete w.jp_brimstone;
+    st.kp.usa = (st.kp.usa || 0) + 24;
+    changed = true;
+  }
+  if (w.cn_cm400akg) { delete w.cn_cm400akg; w.cn_kd88 = true; changed = true; }
+  return changed;
+}
 function loadTechTree() {
   TECH_TREE_CFG.enabled = true;
   TECH_TREE_STATE = _makeInitialTechTreeState();
@@ -740,6 +755,7 @@ function loadTechTree() {
     }
   } catch (e) {}
 
+  const retired = retireRemovedWeapons(TECH_TREE_STATE);
   // 스타터 기체·무장은 항상 보장
   for (const k in TECH_TREE_AIRCRAFT) {
     if (TECH_TREE_AIRCRAFT[k].starter) TECH_TREE_STATE.unlockedAc[k] = true;
@@ -756,6 +772,7 @@ function loadTechTree() {
   if (!hadSaved || !TECH_TREE_STATE.migrated) {
     migrateLegacyToTechTree();
   }
+  if (retired) saveTechTree();
   return TECH_TREE_STATE;
 }
 
@@ -2734,7 +2751,7 @@ AIRCRAFT.f15jsi = {
 };
 
 AIRCRAFT.f35a_jp = {
-  key: 'f35a_jp', name: 'F-35A (JASDF)', desc: '항공자위대 5세대 스텔스 다목적 전투기 / AN/APG-81·내장 25mm·JSM/ASM-3·JASSM-ER',
+  key: 'f35a_jp', name: 'F-35A (JASDF)', desc: '항공자위대 5세대 스텔스 다목적 전투기 / AN/APG-81·내장 25mm·JASSM-ER',
   emptyLb: 29098, fuelLb: 18250,
   wetN: 43000 * LBF, dryN: 28000 * LBF,
   burnDry: (0.69 * 28000 / 3600) * 0.76, abMul: 2.75,
@@ -2892,7 +2909,7 @@ AIRCRAFT.h6k = {
 };
 
 AIRCRAFT.h20 = {
-  key: 'h20', name: 'Xian H-20', desc: '중국 5세대 전익기 스텔스 전략폭격기 / 초저피탐 전익·회전식 내부무장창·YJ-12/Kh-69 대량 투발',
+  key: 'h20', name: 'Xian H-20', desc: '중국 5세대 전익기 스텔스 전략폭격기 / 초저피탐 전익·회전식 내부무장창·YJ-12/YJ-21 대량 투발',
   emptyLb: 98000, fuelLb: 88000,
   wetN: 76000 * LBF, dryN: 76000 * LBF,
   burnDry: (0.48 * 76000 / 3600) * 0.56, abMul: 1.0, noAb: true,
@@ -5150,7 +5167,7 @@ AIRCRAFT.tornado_ids = {
 AIRCRAFT.tornado_gr4 = {
   key: 'tornado_gr4',
   name: 'Tornado GR.4',
-  desc: '유럽 4.5세대 정밀타격 가변익 전폭기 / TFR·LITENING III TGP·TAURUS/SCALP 순항미사일',
+  desc: '유럽 4.5세대 정밀타격 가변익 전폭기 / TFR·LITENING III TGP·SCALP 순항미사일',
   emptyLb: 30850, fuelLb: 11220,
   wetN: 35800 * LBF, dryN: 20400 * LBF,
   burnDry: (0.71 * 20400 / 3600) * 0.78, abMul: 2.9,
@@ -6836,7 +6853,7 @@ ramRecovery: { startMach: 1.2, fullMach: 2.8, relief: 0.25, endMach: 3.5 },   //
   // 2) MiG-25RB Foxbat (요격 겸용 고속 정찰기 — 폭격 불가, R-15B-300 x2, 마하 3.0 리미터 / Shift+0 해제 시 마하 3.2 돌파 & 엔진 열손상/화재)
   AIRCRAFT.mig25rb = {
     key: 'mig25rb', name: 'MiG-25RB Foxbat', rwrDeg: 2.5,
-    desc: '요격 겸용 초고속 정찰기 / R-15B-300 x2 · 마하 3.0 리미트(Shift+0 해제→M3.2) · R-27ER/R-60M · 폭격 불가',
+    desc: '요격 겸용 초고속 정찰기 / R-15B-300 x2 · 마하 3.0 리미트(Shift+0 해제→M3.2) · R-60M · FAB-500',
     emptyLb: 44100, fuelLb: 33000, wetN: 49400 * LBF, dryN: 33000 * LBF,
     burnDry: 9.8, abMul: 2.65, S: 61.4, cd0: 0.0115, k: 0.092,
     clA: 3.4, clMax: 1.08, aStall: 15 * D2R, maxAoA: 18 * D2R, fcsAoA: 14.5 * D2R,

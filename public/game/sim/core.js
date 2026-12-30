@@ -115,7 +115,7 @@ const getSdbPinCap = (p) => (!p ? 8 : p.hasB61_13 ? 2 : (p.hasJsow || p.hasAasm)
 const kh69Spec = (p) => (p && p.hasTaurus && typeof TAURUS !== 'undefined') ? TAURUS : (p && p.hasLrasm && typeof LRASM !== 'undefined') ? LRASM : (p && p.hasJassm && typeof JASSM !== 'undefined') ? JASSM : (p && p.hasCheonryong && typeof CHEONRYONG !== 'undefined') ? CHEONRYONG : (p && p.hasScalp && typeof SCALP !== 'undefined') ? SCALP : (p && (p.hasKh101 || (p.ac && (p.ac.key === 'pakda' || p.ac.key === 'tu160m2'))) && typeof KH101 !== 'undefined') ? KH101 : KH69;
 const kh47Spec = (p) => (p && (p.hasSkybolt || (p.ac && p.ac.key === 'xb70a')) && typeof SKYBOLT !== 'undefined') ? SKYBOLT : (p && (p.hasYj21 || (p.ac && (p.ac.key === 'h20' || p.ac.key === 'h6k'))) && typeof YJ21 !== 'undefined') ? YJ21 : KH47;
 
-const kh29Spec = (p) => (p && p.hasSlamEr && typeof SLAM_ER !== 'undefined') ? SLAM_ER : KH29;
+const kh29Spec = (p) => (p && p.hasSlamEr) ? (p.hasKd88 ? KD88 : SLAM_ER) : KH29;
 
 const rocketSpec = (p) => {
   const rk = p && p.rocketKind;
@@ -124,10 +124,15 @@ const rocketSpec = (p) => {
   if (rk === 'sneb68' && typeof ROCKET_SNEB68 !== 'undefined') return ROCKET_SNEB68;
   if (rk === 'type90' && typeof ROCKET_TYPE90 !== 'undefined') return ROCKET_TYPE90;
   if (rk === 's8kom' && typeof ROCKET_S8 !== 'undefined') return ROCKET_S8;
+  if (rk === 's5') return ROCKET_S5;
+  if (rk === 's13') return ROCKET_S13;
+  if (rk === 's25ofm') return ROCKET_S25;
   return typeof ROCKET_HYDRA !== 'undefined' ? ROCKET_HYDRA : { key: 'hydra70', name: 'Hydra-70', lb: 24, speed: 740, accel: 260, burnT: 1.1, life: 8.5, radius: 16, dmg: 220, fireInterval: 0.11, spread: 0.0085, range: 5500 };
 };
 
 const armSpec = (p) => {
+  // 중국기의 Kh-31P 는 면허 파생형 YJ-91 로 표기
+  if (p && !p.hasAargm && (!p.armKind || p.armKind === 'kh31p') && p.ac && isChnAcKey(p.ac.key)) return Object.assign({}, KH31P, { name: 'YJ-91' });
   if (p && p.armKind === 'agm45' && typeof AGM45 !== 'undefined') return AGM45;
   if (p && p.armKind === 'kh25mp' && typeof KH25MP !== 'undefined') return KH25MP;
   if (p && p.armKind === 'martel' && typeof AS37_MARTEL !== 'undefined') return AS37_MARTEL;
@@ -375,7 +380,7 @@ function makePlayer(air, lo, acKey, mission, hasDropTankOpt, customLoadoutOpt) {
     decoy: ac.towedDecoy ? { active: false, t: 0, pos: [0, 0, 0], ent: null, ready: Array(ac.towedDecoy.charges || 2).fill(0), spec: ac.towedDecoy } : null,
     hasViff: !!ac.hasViff, viffIdx: 0, viffTarget: 0, viffAngle: 0,
     visGear: effectiveAir ? 0 : 1, visTvcPitch: 0, visTvcYaw: 0, visTvcRoll: 0, visReverser: 0,
-    hasAgm: !!L.agm, hasKh59: !!L.kh59, hasKh69: !!(L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus), hasScalp: !!L.scalp, hasJassm: !!L.jassm, hasLrasm: !!L.lrasm, hasCheonryong: !!L.cheonryong, hasTaurus: !!L.taurus, hasKh29: !!(L.kh29 || L.slamer), hasSlamEr: !!L.slamer, hasKh47: !!L.kh47, hasAshm: !!L.ashm,
+    hasAgm: !!L.agm, hasKh59: !!L.kh59, hasKh69: !!(L.kh69 || L.scalp || L.jassm || L.lrasm || L.cheonryong || L.taurus), hasScalp: !!L.scalp, hasJassm: !!L.jassm, hasLrasm: !!L.lrasm, hasCheonryong: !!L.cheonryong, hasTaurus: !!L.taurus, hasKh29: !!(L.kh29 || L.slamer), hasSlamEr: !!L.slamer, hasKd88: !!L.hasKd88, hasKh47: !!L.kh47, hasAshm: !!L.ashm,
     hasKh31p: !!(L.kh31p || L.aargm), hasAargm: !!L.aargm, armKind: L.armKind || null,
     hasAdmm: !!(L.admm || L.bmlu), hasBmlu: !!L.bmlu, maxAdmm: (L.admm || L.bmlu) || 0, admmRegenT: -1, admmLocks: [],
     hasUav45: !!L.uav45, uavType: L.uavType || null,

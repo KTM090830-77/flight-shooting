@@ -578,7 +578,7 @@ const AC_GUN_MOUNT_OVERRIDE = {
   su24:           { xOff:  0.46, yOff: -0.52 }, // Su-24M / MiG-31: 우측 복부 페어링 GSh-6-23M
   mig31:          { xOff:  0.46, yOff: -0.52 },
   mig31k:         { xOff:  0.46, yOff: -0.52 },
-  su25sm3:        { xOff: -0.32, yOff: -0.44 }, // Su-25SM3: 좌측 기수 하부 쌍열 GSh-30-2
+  su25sm3:        { xOff: 0.30, yOff: -0.56 }, // Su-25TM: Shkval 에 기수를 내주고 동체 하부 우측으로 옮긴 쌍열 GSh-30-2
   rafale:         { xOff:  0.82, yOff: -0.28 }, // Rafale C/M/F5: 우측 흡입구 하단 GIAT 30M791
   rafale_m:       { xOff:  0.82, yOff: -0.28 },
   rafale_f5:      { xOff:  0.82, yOff: -0.28 },
@@ -4897,6 +4897,8 @@ const ROCKET_S8 = {
 };
 
 const DIRCM_VITEBSK = { name: 'L370 Vitebsk-25', range: 6500, fovDeg: 180, maxT: 1.4, cooldown: 28, charges: 2 };
+// Su-25TM 의 적외선 재머. 성능은 게임상 기존 값 그대로, 명칭만 기체에 맞춘다.
+const DIRCM_SUKHOGRUZ = Object.assign({}, DIRCM_VITEBSK, { name: 'Sukhogruz IR 재머' });
 
 const TOWED_DECOY_ALE50 = { name: 'AN/ALE-50', cableLen: 120, duration: 45, cooldown: 25, charges: 4, range: 2500, interceptChance: 0.88 };
 
@@ -4957,7 +4959,7 @@ AIRCRAFT.mig29smt = {
 };
 
 AIRCRAFT.su25sm3 = {
-  key: 'su25sm3', name: 'Su-25SM3', desc: '중장갑 근접지원기 / Vikhr·S-8 로켓·Vitebsk DIRCM',
+  key: 'su25sm3', name: 'Su-25TM', desc: '중장갑 대전차 공격기 / Shkval 조준기·Vikhr x16·S-25OFM 로켓·IR 재머',
   emptyLb: 21605, fuelLb: 6614,
   wetN: 19840 * LBF, dryN: 19840 * LBF, noAb: true,
   burnDry: (0.56 * 19840 / 3600) * 0.8, abMul: 1,
@@ -4969,7 +4971,7 @@ AIRCRAFT.su25sm3 = {
   gunMix: { cycle: 4, duDmg: 30, heiDmg: 22, splashR: 18, splashDmg: 14 },
   rwrDeg: 1.8,
   noRadar: true, hasTgp: true,
-  maws: { range: 6500 }, dircm: true, dircm360: true, dircmSpec: DIRCM_VITEBSK,
+  maws: { range: 6500 }, dircm: true, dircm360: true, dircmSpec: DIRCM_SUKHOGRUZ,
   ammoNames: { aim9: 'R-73' },
   loadouts: [
     { aim120: 0, aim7: 0, aim9: 2, aim9Type: 'r73', vikhr: 8, rockets: 40, rocketKind: 's8kom' },

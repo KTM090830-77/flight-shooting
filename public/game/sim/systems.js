@@ -356,7 +356,7 @@ function saveCheckpoint(W, label, opts) {
       hasUmpk500: !!P.hasUmpk500, hasUmpk1500: !!P.hasUmpk1500, hasLs6: !!P.hasLs6,
       hasRocket: !!P.hasRocket, rocketKind: P.rocketKind || null, hasVikhr: !!P.hasVikhr, armKind: P.armKind || null,
       hasAgm: !!P.hasAgm, hasKh59: !!P.hasKh59, hasKh69: !!P.hasKh69, hasScalp: !!P.hasScalp, hasJassm: !!P.hasJassm, hasLrasm: !!P.hasLrasm, hasCheonryong: !!P.hasCheonryong, hasTaurus: !!P.hasTaurus,
-      hasKh29: !!P.hasKh29, hasSlamEr: !!P.hasSlamEr, hasKh47: !!P.hasKh47,
+      hasKh29: !!P.hasKh29, hasSlamEr: !!P.hasSlamEr, hasKd88: !!P.hasKd88, hasKh47: !!P.hasKh47,
       hasAshm: !!P.hasAshm, hasKh31p: !!P.hasKh31p, hasAargm: !!P.hasAargm,
       hasAdmm: !!P.hasAdmm, hasBmlu: !!P.hasBmlu, hasUav45: !!P.hasUav45, uavType: P.uavType || null,
       hasTorpedo: !!P.hasTorpedo, hasAsroc: !!P.hasAsroc, hasB61: !!P.hasB61,
@@ -2224,6 +2224,7 @@ function applyMission7PhaseResupplyAndTakeoff(W, p, baseKind, noRepair) {
   p.hasTaurus = !!L.taurus;
   p.hasKh29 = !!(L.kh29 || L.slamer);
   p.hasSlamEr = !!L.slamer;
+  p.hasKd88 = !!L.hasKd88;
   p.hasKh47 = !!L.kh47;
   p.hasAshm = !!L.ashm;
   p.hasKh31p = !!(L.kh31p || L.aargm);
@@ -4313,7 +4314,7 @@ function recordBlackboxKill(W, victim, src, wpnType) {
   const isManeuverKill = /기동 격추|지형 충돌/.test(String(src));
   const isGunKill = wpnType === 'gun' || /기총|GAU-8|GSh|M61|GIAT/i.test(String(src));
   const isRailKill = /레일건|EML/i.test(String(src));
-  const isIrKill = wpnType === 'aim9' || wpnType === 'aim9m' || wpnType === 'r60m' || wpnType === 'r73' || wpnType === 'r74' || wpnType === 'magic2' || wpnType === 'pl5e' || wpnType === 'pl10' || wpnType === 'iris_t' || wpnType === 'mica_ir' || wpnType === 'mica_ir_ng' || /\(IR\)/.test(String(src));
+  const isIrKill = wpnType === 'aim9' || wpnType === 'aim9m' || wpnType === 'r60m' || wpnType === 'r73' || wpnType === 'r74' || wpnType === 'magic2' || wpnType === 'magic1' || wpnType === 'aim9d' || wpnType === 'pl5e' || wpnType === 'pl10' || wpnType === 'iris_t' || wpnType === 'mica_ir' || wpnType === 'mica_ir_ng' || /\(IR\)/.test(String(src));
   const isBvrKill = !isGunKill && !isRailKill && !isManeuverKill && avgDist >= 11500;
   const winchesterGun = isGunKill && lastS.p.aamLeft === 0;
   const lowAltFight = lastS.p.agl < 110 || lastS.p.inGroundEffect || (led && led.lowAltTime >= 8);

@@ -354,7 +354,7 @@ function resolveMaxWeaponDamage(weaponLabel, isBaseHit) {
     if (/skybolt/.test(w)) return 1800;
     // 클라이언트 라벨은 'Kh-47M2' · 'Kh-59ME' · 'Kh-69' · 'ASM-3' · 'Mk-84'처럼 하이픈/공백이 섞여 오므로, 구분자를 제거한 문자열로도 함께 판정한다.
     const wn = w.replace(/[\s_-]+/g, '');
-    if (/faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|mk84|kab|torpedo|t12|t-12|cloudmaker/.test(w) || /faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|mk84|kab|torpedo|t12|cloudmaker/.test(wn)) return 1600;
+    if (/faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|항공폭탄|mk84|kab|torpedo|t12|t-12|cloudmaker/.test(w) || /faeb|mpbm|jassm|taurus|scalp|storm|kh59|kh69|kh47|kinzhal|yj12|asm3|lrasm|harpoon|exocet|gbu|fab|mk84|kab|torpedo|t12|cloudmaker/.test(wn)) return 1600;
     return 950;
   }
   if (/gun|cannon|vulcan|m61|gsh|gau|mg|20mm|23mm|25mm|27mm|30mm|7\.62/.test(w)) return 38;
@@ -702,7 +702,7 @@ const CONQUEST_ROLE_BOT_POOLS = {
     STRIKE: [
       { code: '34', acKey: 'su34', name: 'Su-34', cost: 4.5 },
       { code: 'j16', acKey: 'j16', name: 'J-16', cost: 4.5 },
-      { code: 'su25', acKey: 'su25sm3', name: 'Su-25SM3', cost: 4.0 },
+      { code: 'su25', acKey: 'su25sm3', name: 'Su-25TM', cost: 4.0 },
       { code: '21', acKey: 'mig21', name: 'MiG-21bis', cost: 3.0 },
     ],
     SEAD_EW: [

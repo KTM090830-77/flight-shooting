@@ -3541,6 +3541,149 @@ try {
         }
       } finally { msg = _msg; call = _call; TECH_TREE_STATE.unlockAll = savedAll; }
     });
+    // 4b-FIX9) 탑재 무장 고증: 금지 무장 · 신규 무장 · 임무 8 자위 무장 · 저장 이전
+    tryRun('Loadout fidelity across pylons, presets, mission 8 and tech tree', () => {
+      const _msg = msg, _call = call; msg = () => {}; call = () => {};
+      try {
+        const fails = (function () {
+          const fails = [];
+          const bad = (m) => { if (fails.length < 80) fails.push(m); };
+          const CN = ['j7e', 'j10a', 'j10c', 'j16', 'j16d', 'j20', 'h6k', 'h20', 'jh7a', 'jh7a2', 'j15', 'j15t', 'j15dt', 'j35', 'q5e', 'j50', 'j36'];
+          const BAN = {
+            f14d: ['aim120', 'aim9'], ea18g: ['aim7', 'agm', 'mk84'], tornado_gr4: ['aim9', 'iris_t', 'taurus', 'mw1', 'sdb', 'ashm', 'cbu58', 'magic2'],
+            tornado_ecr: ['magic2'], gripen_c: ['magic2', 'super530d'], gripen_e: ['magic2', 'super530d'], ja37: ['magic2', 'super530d'], j35j: ['magic2'],
+            f35a_jp: ['aam3', 'aam4b', 'aam5', 'aim7', 'ashm'], f35b_jp: ['aam3', 'aam4b', 'aam5', 'aim7', 'ashm'], f35a_rok: ['kggb', 'cbu105', 'cbu58', 'agm'],
+            tu22: ['kh25mr', 'ashm'], tu160m2: ['kh25mr', 'ashm'], su17m4: ['kh31p'], yak38m: ['kab500', 'fab1500'], ef2000: ['ashm'], fa50: ['ashm'],
+            mirage3: ['magic2'], f8e: ['aim9m'], su27: ['kh31p', 'kab500', 'ashm', 'fab1500'], su33: ['kh31p', 'kab500', 'ashm', 'fab1500'],
+            su25sm3: ['ashm', 'fab1500'], su24: ['mk83', 'mk84'], mig29smt: ['mk83', 'mk84'], mig21: ['mk83', 'mk84', 'fab1500'], mig25rb: ['r27er'],
+            mig17f: ['s8kom', 'fab1500'], j5: ['s8kom', 'fab1500'], mig19s: ['s8kom', 'fab1500'], j6: ['s8kom', 'fab1500'], mi8amtsh: ['vikhr'],
+          };
+          for (const k of CN) BAN[k] = (BAN[k] || []).concat(['mk83', 'mk84']);
+          BAN.h6k.push('kh59'); BAN.h20.push('kh59', 'kh69'); BAN.jh7a2.push('agm'); BAN.q5e.push('hydra70');
+          const banned = (key, id) => id === 'cm400akg' || (id === 'brimstone' && key !== 'tornado_gr4' && key !== 'ef2000') || (BAN[key] || []).includes(id);
+          const used = (ac, L) => {
+            const ids = [];
+            if (L.bombs > 0 && L.bomb) ids.push(L.bomb);
+            if (L.rockets > 0) ids.push(L.rocketKind || 'hydra70');
+            if (L.agm > 0) ids.push(L.agmKind || 'agm');
+            for (const f of ['vikhr', 'kggb', 'sdb', 'taurus', 'ashm', 'kh59', 'kh69']) if (L[f] > 0) ids.push(f);
+            if (L.kh31p > 0) ids.push(L.armKind || 'kh31p');
+            if (L.aim9 > 0) ids.push(L.aim9Type || resolveIrWpnKey({ ac }));
+            if (L.aim120 > 0) ids.push(L.aim120Type === 'aim54' ? 'aim54' : (L.aim120Type || 'aim120'));
+            if (L.aim7 > 0) ids.push(L.aim7Type || 'aim7');
+            return ids;
+          };
+          const cats = (ac) => {
+            const o = { ir: 0, arh: 0, bvr: 0 };
+            for (const st of getPylonSchema(ac, 1).stations) for (const op of st.options) {
+              if (op.wpnId === 'empty') continue;
+              const c = getPylonOptMeta(ac, op.wpnId, op.qty || 1).cat;
+              if (c in o) o[c]++;
+            }
+            return o;
+          };
+          const keys = Object.keys(AIRCRAFT);
+          const savedEnabled = TECH_TREE_CFG.enabled, savedState = TECH_TREE_STATE;
+          for (const mode of ['off', 'locked', 'all']) {
+            TECH_TREE_CFG.enabled = mode !== 'off';
+            TECH_TREE_STATE = _makeInitialTechTreeState();
+            if (mode === 'all') for (const n in TECH_TREE_WEAPONS) for (const w of TECH_TREE_WEAPONS[n]) TECH_TREE_STATE.unlockedWpn[w.id] = true;
+            for (const key of keys) {
+              const ac = AIRCRAFT[key];
+              for (const m of [1, 3]) for (const st of getPylonSchema(ac, m).stations) for (const op of st.options) {
+                if (op.wpnId !== 'empty' && banned(key, op.wpnId)) bad(mode + ' pylon ' + key + ' ' + op.wpnId);
+              }
+              const lists = [];
+              for (let m = 1; m <= 13; m++) lists.push([m, loadoutsOf(ac, m) || []]);
+              lists.push(['8s', getMission7Loadouts(ac, true) || []]);
+              for (const [m, list] of lists) for (const L0 of list) {
+                const L = resolveTreeLoadout(ac, L0);
+                for (const id of used(ac, L)) if (banned(key, id)) bad(mode + ' preset ' + key + ' m' + m + ' ' + id);
+              }
+              const c = cats(ac);
+              for (const list of [loadoutsOf(ac, 8), getMission7Loadouts(ac, true)]) for (const L of list || []) {
+                for (const [f, cat] of [['aim9', 'ir'], ['aim120', 'arh'], ['aim7', 'bvr']]) if (L[f] > 0 && !c[cat]) bad(mode + ' m8 ' + key + ' ' + f);
+              }
+            }
+          }
+          TECH_TREE_CFG.enabled = false; TECH_TREE_STATE = savedState;
+          // 교정 대상 기체: 프리셋이 싣는 대지 무장은 파일런에서도 고를 수 있어야 한다
+          for (const key of Object.keys(LOADOUT_FIX)) {
+            const ac = AIRCRAFT[key];
+            const offered = new Set();
+            for (const st of getPylonSchema(ac, 1).stations) for (const op of st.options) offered.add(op.wpnId);
+            for (let m = 1; m <= 13; m++) {
+              if (m === 8) continue;
+              for (const L of loadoutsOf(ac, m) || []) {
+                const ids = used(ac, L).filter((id) => !/^(aim|r[0-9]|magic|pl|mica|meteor|iris|aam|stinger|igla|r27|super)/.test(id));
+                for (const id of ids) if (!offered.has(id)) bad('offer ' + key + ' m' + m + ' ' + id);
+              }
+            }
+          }
+          const has = (key, id) => getPylonSchema(AIRCRAFT[key], 1).stations.some((s) => s.options.some((o) => o.wpnId === id));
+          const WANT = {
+            su27: ['s13', 's25ofm', 'fab500', 'fab250'], su33: ['s13', 's25ofm', 'fab500'], su25sm3: ['vikhr', 's13', 's25ofm', 'kab500', 'kh29', 'fab500'],
+            su17m4: ['s13', 's25ofm'], su24: ['s13', 's25ofm', 'fab500'], su34: ['s13', 's25ofm'], su35: ['s13', 's25ofm'], su30sm2: ['s13', 's25ofm'], mig29smt: ['s13', 's25ofm'], mig29kr: ['s13', 's25ofm'],
+            mig17f: ['s5', 'fab250'], j5: ['s5', 'fab250'], mig19s: ['s5', 'fab250'], j6: ['s5', 'fab250'], mi8amtsh: ['ataka'],
+            f8e: ['aim9d', 'aim9c'], mirage3: ['magic1'], ea18g: ['aargm'], mig25rb: ['fab500'],
+            f16: ['apkws'], f16v: ['apkws'], f18: ['apkws'], f18c: ['apkws'], f15e: ['apkws'], a10: ['apkws'], harrier2p: ['apkws'], harrier_na: ['apkws'],
+            rafale: ['aasm'], gripen_c: ['bk90', 'agm'], gripen_e: ['bk90', 'agm'], ja37: ['agm'], tornado_gr4: ['brimstone'], ef2000: ['brimstone'],
+            j10c: ['kd88', 'type500'], j16: ['kd88'], j16d: ['kd88'], jh7a: ['kd88'], jh7a2: ['kd88'], j15: ['kd88'], j15t: ['kd88'], j15dt: ['kd88'], h6k: ['kd88'],
+          };
+          for (const key in WANT) for (const id of WANT[key]) if (!has(key, id)) bad('missing ' + key + ' ' + id);
+          for (const key of ['j10c', 'jh7a', 'j15', 'j15dt']) if (ashmName(AIRCRAFT[key]) !== 'YJ-83K') bad('ashm ' + key + ' ' + ashmName(AIRCRAFT[key]));
+          if (ashmName(AIRCRAFT.m2000) !== 'AM39 Exocet') bad('m2000 ashm');
+          if (armSpec({ ac: AIRCRAFT.j16 }).name !== 'YJ-91') bad('j16 arm ' + armSpec({ ac: AIRCRAFT.j16 }).name);
+          if (armSpec({ ac: AIRCRAFT.su34 }).name !== 'Kh-31P') bad('su34 arm');
+          if (kh29Spec({ hasSlamEr: true, hasKd88: true }).name !== 'KD-88' || kh29Spec({ hasSlamEr: true }).name !== 'AGM-84H SLAM-ER') bad('kh29Spec');
+          // 로켓은 한 종류만
+          {
+            const ac = AIRCRAFT.su27, sch = getPylonSchema(ac, 1), sel = {};
+            for (const s of sch.stations) sel[s.id] = 'empty';
+            sel.S2 = 's8kom:20'; sel.S9 = 's8kom:20'; sel.S3 = 's25ofm:1';
+            const L = compilePylonLoadout(ac, sel, 1);
+            if (L.rockets !== 40 && L.rockets !== 1) bad('rocket mix ' + L.rockets + ' ' + L.rocketKind);
+          }
+          // 저장 이전: Brimstone 환급 1회 · CM-400AKG → KD-88
+          {
+            const st = _makeInitialTechTreeState();
+            Object.assign(st.unlockedWpn, { us_brimstone: true, kr_brimstone: true, eu_brimstone: true, cn_cm400akg: true });
+            const first = retireRemovedWeapons(st), again = retireRemovedWeapons(st);
+            if (!first || again || st.kp.usa !== 24 || !st.unlockedWpn.cn_kd88 || !st.unlockedWpn.eu_brimstone) bad('retire ' + first + ' ' + again + ' ' + st.kp.usa);
+          }
+          // 신규 무장 실사격: KD-88 · AIM-9C · S-25OFM · Magic 1
+          {
+            const make = (key, ids) => {
+              const ac = AIRCRAFT[key], sch = getPylonSchema(ac, 1), sel = {};
+              for (const s of sch.stations) sel[s.id] = 'empty';
+              for (const id of ids) {
+                const s = sch.stations.find((x) => sel[x.id] === 'empty' && x.options.some((o) => o.wpnId === id));
+                if (!s) throw new Error('no station ' + key + ' ' + id);
+                sel[s.id] = s.options.find((o) => o.wpnId === id).key;
+              }
+              return compilePylonLoadout(ac, sel, 1);
+            };
+            const kd = make('j16', ['kd88']);
+            if (!(kd.slamer === 1 && kd.hasKd88)) bad('kd88 compile ' + kd.slamer);
+            const c9 = make('f8e', ['aim9c', 'aim9d']);
+            if (!(c9.aim7 > 0 && c9.aim7Type === 'aim9c' && c9.aim9 > 0)) bad('aim9c compile ' + c9.aim7 + ' ' + c9.aim7Type + ' ' + c9.aim9);
+            const s25 = make('su25sm3', ['s25ofm']);
+            if (!(s25.rockets === 1 && s25.rocketKind === 's25ofm' && rocketSpec({ rocketKind: 's25ofm' }).name === 'S-25OFM')) bad('s25 compile');
+            for (const [key, id, want] of [['j16', 'kd88', 'KD-88'], ['f15k', 'slamer', 'AGM-84H SLAM-ER']]) {
+              const W = newWorld({ difficulty: 'normal', loadout: 0, aircraft: key, mission: 3, air: true, god: true, customLoadout: make(key, [id]) });
+              W.player.kh29Pt = [W.player.pos[0] + 20000, 0, W.player.pos[2]];
+              fireKh29(W);
+              const m = W.kh29s[0];
+              if (!m || m.name !== want) bad('fire ' + key + ' ' + (m ? m.name : 'none'));
+            }
+            if (!(maxLaunchRange('aim9c', 5000) === 16000)) bad('aim9c range ' + maxLaunchRange('aim9c', 5000));
+          }
+          TECH_TREE_CFG.enabled = savedEnabled;
+          return fails;
+        })();
+        if (fails.length) throw new Error(fails.slice(0, 8).join('; '));
+      } finally { msg = _msg; call = _call; }
+    });
     // 4b-FIX8) 헬기 SAS 조종 · 조종사 평지 배치 · 유도 확산탄 도달 판정
     tryRun('Helicopter SAS handling, pilot placement and smart cluster reach', () => {
       const _msg = msg, _call = call, savedAll = TECH_TREE_STATE.unlockAll, savedCease = isTestCeasefire;
@@ -5175,7 +5318,7 @@ try {
         }
       }
     }
-    const VALID_ROCKET_KINDS = new Set(['hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90']);
+    const VALID_ROCKET_KINDS = new Set(['hydra70', 's8kom', 'zuni', 'sneb68', 's24b', 'type90', 's5', 's13', 's25ofm']);
     for (const k of acKeys) {
       const a = AIRCRAFT[k];
       for (const lf of ['loadouts', 'loadouts2', 'loadouts3', 'loadouts4']) {

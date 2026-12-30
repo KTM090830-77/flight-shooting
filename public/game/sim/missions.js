@@ -6496,7 +6496,7 @@ function fireVikhr(W) {
   let targetObj = found ? found.obj : null;
   let targetPt = found ? found.pos.slice() : (P.tgpPt ? P.tgpPt.slice() : agmPoint(P.pos, V.norm(P.seekDir || P.f), S.range));
   if (!targetPt) {
-    msg(W, `${S.name}: SOLT-25 조준점 없음 (사거리 11km 이내 지상·저속 공중 표적 조준 필요)`, 2.0);
+    msg(W, `${S.name}: ${W.player.ac.key === 'su25sm3' ? 'Shkval' : 'SOLT-25'} 조준점 없음 (사거리 11km 이내 지상·저속 공중 표적 조준 필요)`, 2.0);
     return false;
   }
   const d0 = V.dist(P.pos, targetPt);
@@ -6505,7 +6505,7 @@ function fireVikhr(W) {
     return false;
   }
   if (V.angle(V.sub(targetPt, P.pos), P.f) > (S.gimbalDeg || 45) * D2R) {
-    msg(W, `${S.name}: SOLT-25 짐벌 각도 초과 (기수 ±${S.gimbalDeg || 45}° 이내 유지 필요)`, 2.0);
+    msg(W, `${S.name}: ${W.player.ac.key === 'su25sm3' ? 'Shkval' : 'SOLT-25'} 짐벌 각도 초과 (기수 ±${S.gimbalDeg || 45}° 이내 유지 필요)`, 2.0);
     return false;
   }
   P.st.vikhr--;
@@ -6593,7 +6593,7 @@ function stepVikhrs(W, dt) {
           v.beamMode = 'BALLISTIC';
           if (own && own.kind === 'player' && !v._breakMsg) {
             v._breakMsg = true;
-            msg(W, `${S.name} SOLT-25 레이저 빔 이탈 — 유도 상실 (탄도 비행 전환)`, 2.2);
+            msg(W, `${S.name} ${W.player.ac.key === 'su25sm3' ? 'Shkval' : 'SOLT-25'} 레이저 빔 이탈 — 유도 상실 (탄도 비행 전환)`, 2.2);
           }
         }
       }

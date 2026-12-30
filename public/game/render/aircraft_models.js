@@ -907,7 +907,9 @@
     },
   });
   MODELS.su25sm3 = buildRealisticAirframe({
-    noseZ: 9.6, tailZ: -9.2, bodyW: 1.28, topH: 0.84, botH: 0.68,
+    // Su-25TM: Shkval 광학창을 넣은 길고 뭉툭한 기수
+    extraParts: [[[[-0.30, -0.16, 9.98], [0.30, -0.16, 9.98], [0.26, 0.22, 9.82], [-0.26, 0.22, 9.82]], 0.35, 'bodyDark']],
+    noseZ: 10.0, tailZ: -9.2, bodyW: 1.28, topH: 0.84, botH: 0.68,
     canopy: 'bubble', canopyZF: 6.2, canopyZR: 2.8, canopyW: 0.62, canopyH: 0.76,
     intake: 'sideRound', intakeX: 1.05, intakeW: 0.64, intakeY: -0.10, intakeZF: 2.2, intakeZR: -6.0,
     wing: { rx: 1.20, ry: 0.46, span: 7.35, ty: 0.04, rLE: 2.2, tLE: -1.6, tTE: -3.6, rTE: -3.2, thick: 0.18 },

@@ -62,6 +62,9 @@ function loadoutLabel(L, ac) {
   if (L.rockets) {
     const rk = L.rocketKind === 'zuni' ? 'LAU-10 Zuni'
       : L.rocketKind === 's24b' ? 'S-24B'
+      : L.rocketKind === 's5' ? 'S-5'
+      : L.rocketKind === 's13' ? 'S-13'
+      : L.rocketKind === 's25ofm' ? 'S-25OFM'
       : L.rocketKind === 'sneb68' ? 'SNEB 68mm'
       : L.rocketKind === 'type90' ? 'Type 90-1'
       : String(L.rocketKind || '').startsWith('s8') ? 'S-8KOM' : 'Hydra-70';
@@ -69,13 +72,13 @@ function loadoutLabel(L, ac) {
   }
   if (L.vikhr) parts.push((typeof VIKHR !== 'undefined' ? VIKHR.name : '9K121 Vikhr-1') + ' x' + L.vikhr);
   if (L.agm) {
-    const agmLbl = L.agmKind === 'kab500' ? KAB.name
-      : (L.agmKind === 'agm12' && typeof AGM12 !== 'undefined') ? AGM12.name
-      : (L.agmKind === 'kh23' && typeof KH23 !== 'undefined') ? KH23.name
-      : (L.agmKind === 'as30' && typeof AS30 !== 'undefined') ? AS30.name
-      : (L.agmKind === 'walleye' && typeof WALLEYE !== 'undefined') ? WALLEYE.name
-      : AGM.name;
-    parts.push(agmLbl + ' x' + L.agm);
+    // AGM-65 와 APKWS 처럼 종류가 섞이면 종류별로 나눠 적는다
+    const mix = L._pylonMeta && L._pylonMeta.variantAmmo && L._pylonMeta.variantAmmo.agm;
+    if (mix && Object.keys(mix).length > 1) {
+      for (const [kind, n] of Object.entries(mix)) parts.push(agmSpec({ agmKind: kind }).name + ' x' + n);
+    } else {
+      parts.push(agmSpec(L).name + ' x' + L.agm);
+    }
   }
   if (L.kh59) parts.push(KH59.name + ' x' + L.kh59);
   if (L.kh69) parts.push(KH69.name + ' x' + L.kh69);
@@ -88,7 +91,7 @@ function loadoutLabel(L, ac) {
     const armLbl = (L.armKind === 'agm45' && typeof AGM45 !== 'undefined') ? AGM45.name
       : (L.armKind === 'kh25mp' && typeof KH25MP !== 'undefined') ? KH25MP.name
       : (L.armKind === 'martel' && typeof AS37_MARTEL !== 'undefined') ? AS37_MARTEL.name
-      : KH31P.name;
+      : (ac && isChnAcKey(ac.key) ? 'YJ-91' : KH31P.name);
     parts.push(armLbl + ' x' + L.kh31p);
   }
   if (L.aargm) parts.push(AARGM.name + ' x' + L.aargm);
@@ -1854,7 +1857,7 @@ function getLoadoutWeaponsForInspect(ac, L) {
     items.push({ key: rk, label: `${rk} x${L.rockets}`, slot: 'SLOT 5 [ROCKET POD]' });
   }
   if (L.vikhr > 0) {
-    items.push({ key: '9K121 Vikhr-1', label: `9K121 Vikhr-1 x${L.vikhr}`, slot: 'SLOT 6 [SOLT-25 LASE]' });
+    items.push({ key: '9K121 Vikhr-1', label: `9K121 Vikhr-1 x${L.vikhr}`, slot: ac && ac.key === 'su25sm3' ? 'SLOT 6 [SHKVAL LASE]' : 'SLOT 6 [SOLT-25 LASE]' });
   }
   if (L.scalp > 0) {
     items.push({ key: 'SCALP-EG', label: `${typeof SCALP !== 'undefined' ? SCALP.name : 'SCALP-EG'} x${L.scalp}`, slot: 'SLOT 7 [ALCM]' });
@@ -1869,18 +1872,8 @@ function getLoadoutWeaponsForInspect(ac, L) {
     items.push({ key: 'AGM-158C LRASM', label: `AGM-158C LRASM x${L.lrasm}`, slot: 'SLOT 7 [LO ASHM]' });
   }
   if (L.agm > 0) {
-    const kAgm = L.agmKind === 'kab500' ? 'kab500'
-      : L.agmKind === 'agm12' ? 'agm12'
-      : L.agmKind === 'kh23' ? 'kh23'
-      : L.agmKind === 'as30' ? 'as30'
-      : L.agmKind === 'walleye' ? 'walleye'
-      : 'AGM-65';
-    const dispAgm = L.agmKind === 'kab500' ? KAB.name
-      : (L.agmKind === 'agm12' && typeof AGM12 !== 'undefined') ? AGM12.name
-      : (L.agmKind === 'kh23' && typeof KH23 !== 'undefined') ? KH23.name
-      : (L.agmKind === 'as30' && typeof AS30 !== 'undefined') ? AS30.name
-      : (L.agmKind === 'walleye' && typeof WALLEYE !== 'undefined') ? WALLEYE.name
-      : AGM.name;
+    const kAgm = L.agmKind || 'AGM-65';
+    const dispAgm = agmSpec(L).name;
     items.push({ key: kAgm, label: `${dispAgm} x${L.agm}`, slot: L.agmKind === 'walleye' ? 'SLOT 6 [TV GLIDE]' : 'SLOT 6 [PGM]' });
   }
   if (L.kh29 > 0) items.push({ key: 'Kh-29TE', label: `${KH29.name} x${L.kh29}`, slot: 'SLOT 6 [ASM]' });

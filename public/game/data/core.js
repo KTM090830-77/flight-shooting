@@ -776,6 +776,13 @@ const BOMB = {
   // 피해 = dmg x (1 - 0.7 x 거리/radius). 계산상 SAM 중심에서 Mk83 약 12m / Mk84 약 29m 이내면 묶음 3기 모두 파괴, 그보다 멀면 일부만 파괴.
   mk83: { name: 'Mk 83', lb: 1000, massKg: 454, cdA: 0.020, radius: 35, dmg: 750 },
   mk84: { name: 'Mk 84', lb: 2000, massKg: 907, cdA: 0.025, radius: 45, dmg: 1050 },
+  // 동구권 무유도 폭탄 (FAB-250 / FAB-500) 과 같은 급의 중국제 항공폭탄
+  fab250: { name: 'FAB-250', lb: 551, massKg: 250, cdA: 0.017, radius: 28, dmg: 580 },
+  fab500: { name: 'FAB-500', lb: 1102, massKg: 500, cdA: 0.022, radius: 37, dmg: 800 },
+  type250: { name: '250-3 항공폭탄', lb: 551, massKg: 250, cdA: 0.017, radius: 28, dmg: 580 },
+  type500: { name: '500kg 항공폭탄', lb: 1102, massKg: 500, cdA: 0.022, radius: 37, dmg: 800 },
+  // BK90 Mjölner (스웨덴 DWS39): 활강 자탄 살포기
+  bk90: { name: 'BK90 Mjölner', lb: 1320, massKg: 600, cdA: 0.019, radius: 200, dmg: 760, cluster: true, wcmd: true, glideLift: 0.34, wcmdRange: 10000, wcmdGmax: 4.0, burstAGL: 180, subCount: 36, subSpreadSpd: 52, subHorizDrag: 0.22, subTermSpd: 150, subRadius: 34, subDmg: 200, maxHitsPerTgt: 6, subLabel: ' BK90 자탄', burstCall: 'BK90 MJÖLNER DISPENSE' },
   // FAB-1500 (Su-35S/Su-34): 675kg 초중량 탄두 반영 (반경 55m, 피해 1,280)
   fab1500: { name: 'FAB-1500', lb: 3300, massKg: 1500, cdA: 0.032, radius: 55, dmg: 1280 },
   faeb:    { name: 'FAEB 기화폭탄', lb: 1650, massKg: 750, cdA: 0.022, radius: 185, dmg: 1450 },
@@ -862,6 +869,9 @@ const CM400AKG = { key: 'cm400akg', name: 'CM-400AKG', lb: 2006, speed: 1250, ac
 // 헬기 전용 정밀 대전차 미사일 2종 (서방: AGM-114L/R Hellfire / 중국: AKD-10)
 const HELLFIRE = { key: 'hellfire', name: 'AGM-114L/R Hellfire', lb: 108, speed: 450, accel: 165, boostDur: 3.0, glideDecel: 6.2, minGlideSpd: 260, trackSnapRange: 800, turn: 36, radius: 12, dmg: 520, range: 11000, life: 45, isLaserGuided: true, zoom: 2.4, lookSensMul: 0.35 };
 const AKD10 = { key: 'akd10', name: 'AKD-10', lb: 104, speed: 430, accel: 155, boostDur: 2.9, glideDecel: 6.4, minGlideSpd: 250, trackSnapRange: 750, turn: 34, radius: 12, dmg: 500, range: 10000, life: 44, isLaserGuided: true, zoom: 2.4, lookSensMul: 0.35 };
+// 9M120 Ataka (Mi-8AMTSh) · AGR-20 APKWS II (70mm 레이저 유도 로켓, 소형 유도탄으로 취급)
+const ATAKA = { key: 'ataka', name: '9M120 Ataka', lb: 109, speed: 500, accel: 170, boostDur: 3.0, glideDecel: 6.2, minGlideSpd: 270, trackSnapRange: 800, turn: 34, radius: 12, dmg: 520, range: 8000, life: 40, isLaserGuided: true, zoom: 2.4, lookSensMul: 0.35 };
+const APKWS = { key: 'apkws', name: 'AGR-20 APKWS II', lb: 32, speed: 600, accel: 220, boostDur: 1.2, glideDecel: 8.0, minGlideSpd: 280, trackSnapRange: 600, turn: 30, radius: 9, dmg: 260, range: 6000, life: 25, isLaserGuided: true, zoom: 2.4, lookSensMul: 0.35 };
 
 const WALLEYE = { key: 'walleye', name: 'AGM-62 Walleye', lb: 1125, range: 18000, gmax: 4.0, radius: 28, dmg: 920, isGlideBomb: true, zoom: 2.0, lookSensMul: 0.38 };
 
@@ -878,6 +888,9 @@ const ROCKET_S24B = { key: 's24b', name: 'S-24B', lb: 518, speed: 430, accel: 17
 const ROCKET_SNEB68 = { key: 'sneb68', name: 'SNEB 68mm', lb: 16, speed: 690, accel: 230, burnT: 1.0, life: 8.0, radius: 15, dmg: 215, fireInterval: 0.09, spread: 0.009, range: 5200 };
 
 const ROCKET_TYPE90 = { key: 'type90', name: 'Type 90-1', lb: 38, speed: 680, accel: 225, burnT: 1.05, life: 8.0, radius: 18, dmg: 315, fireInterval: 0.13, spread: 0.0085, range: 5400 };
+const ROCKET_S5 = { key: 's5', name: 'S-5', lb: 11, speed: 620, accel: 220, burnT: 0.7, life: 7.0, radius: 12, dmg: 140, fireInterval: 0.07, spread: 0.011, range: 4000 };
+const ROCKET_S13 = { key: 's13', name: 'S-13', lb: 132, speed: 650, accel: 210, burnT: 1.2, life: 8.5, radius: 20, dmg: 500, fireInterval: 0.2, spread: 0.0065, range: 5500 };
+const ROCKET_S25 = { key: 's25ofm', name: 'S-25OFM', lb: 1060, speed: 450, accel: 160, burnT: 1.3, life: 8.5, radius: 38, dmg: 1100, fireInterval: 0.35, spread: 0.006, range: 5000 };
 
 function isGen3StarterAgm(kind) { return kind === 'agm12' || kind === 'kh23' || kind === 'as30' || kind === 'walleye'; }
 
@@ -895,6 +908,8 @@ const agmSpec = (p) => {
   if (k === 'cm400akg') return CM400AKG;
   if (k === 'hellfire') return HELLFIRE;
   if (k === 'akd10') return AKD10;
+  if (k === 'ataka') return ATAKA;
+  if (k === 'apkws') return APKWS;
   return AGM;
 };
 
@@ -989,6 +1004,14 @@ const SLAM_ER = {
   lockRange: 12000, autoLockDist: 0, noAutoLock: true, retargetMax: 2,
   seekTurn: 28, seekFov: 65, snapRange: 750, radius: 62, dmg: 1150, life: 210,
   hp: 95, hitRadius: 1.8, isSlamEr: true,
+};
+// KD-88: AGM-84H 와 같은 방식(발사 후 지도 핑 재지정 + 영상 수동 락온)으로 운용한다
+const KD88 = {
+  name: 'KD-88', lb: 1323, massKg: 600, speed: 270, boostDur: 4.0, boostAccel: 65,
+  glideDecel: 0, minGlideSpd: 250, accel: 55, turn: 32, cruiseAlt: 650, terrainMargin: 120, climbRate: 110,
+  lockRange: 12000, autoLockDist: 0, noAutoLock: true, retargetMax: 2,
+  seekTurn: 28, seekFov: 65, snapRange: 750, radius: 55, dmg: 1000, life: 220,
+  hp: 95, hitRadius: 1.8, isSlamEr: true, isKd88: true,
 };
 
 const KH69 = {
@@ -1435,7 +1458,7 @@ const SU33_ASHM_LOADOUTS = [
 ];
 
 AIRCRAFT.su33 = {
-  key: 'su33', name: 'Su-33', desc: '함상 제공·타격기(항모 착함) / 카나드·주익 확장 / R-27ET·R-27ER·R-73·Kh-35',
+  key: 'su33', name: 'Su-33', desc: '함상 제공·타격기(항모 착함) / 카나드·주익 확장 / R-27ET·R-27ER·R-73·S-25OFM',
   emptyLb: 40565, fuelLb: 20944,
   wetN: 56400 * LBF, dryN: 33500 * LBF,
   burnDry: (0.78 * 33500 / 3600) * 0.8, abMul: 3,
@@ -1488,6 +1511,31 @@ const WPN = {
     thrustN: 2800 * LBF, burn: 6.0, gmax: 35, aeroGmax: 35, turn: 44, aeroTurn: 44, tvc: false, life: 28, minMach: 0.60,
     cdSub: 0.28, cdTrans: 0.55, cdSup: 0.32, turnLoss: 0.004, fov: 42, hmdConeDeg: 45, turnL: 44, boostT: 0, lb: 190, noIir: true,
     irccm: { type: 'SUSPEND', suspendDur: 1.15, triggerRange: 1450, triggerProb: 0.86, flareMul: 0.45, preFlareConeDeg: 3.6 },
+  },
+  // AIM-9D (1965, 해군형): 냉각 시커 · 후방 위주 · 케이지드
+  aim9d: {
+    name: 'AIM-9D', seek: 'IR', guid: 'PN', massKg: 88.5, dryMassKg: 60.5, propMassKg: 28.0, lengthM: 2.87, diaM: 0.127,
+    thrustN: 2100 * LBF, burn: 4.4, gmax: 18, aeroGmax: 18, turn: 30, aeroTurn: 30, tvc: false, life: 22, minMach: 0.50,
+    cdSub: 0.32, cdTrans: 0.60, cdSup: 0.38, turnLoss: 0.007, fov: 24, hmdConeDeg: 4, turnL: 28, boostT: 0, lb: 195, noIir: true,
+    rearAspectOnly: true,
+    cagedOnly: true,
+    lockRangeMul: 0.55,
+    irccm: { type: 'NONE', flareMul: 2.0, preFlareConeDeg: 7.0 },
+  },
+  // AIM-9C: F-8 전용 반능동 레이더(SARH) 사이드와인더
+  aim9c: {
+    name: 'AIM-9C', launchRange: 16000, seek: 'SARH', guid: 'PN', massKg: 95, dryMassKg: 67, propMassKg: 28, lengthM: 2.91, diaM: 0.127,
+    thrustN: 2100 * LBF, burn: 4.4, gmax: 18, turn: 26, life: 30, minMach: 0.60,
+    cdSub: 0.31, cdTrans: 0.60, cdSup: 0.36, turnLoss: 0.008, fov: 24, brk: 0.95, lb: 209,
+  },
+  // Matra R.550 Magic 1: 후방 위주 · 급기동 단거리 IR (Magic 2 이전형)
+  magic1: {
+    name: 'Magic 1', seek: 'IR', guid: 'APN', massKg: 89, dryMassKg: 61, propMassKg: 28, lengthM: 2.72, diaM: 0.157,
+    thrustN: 5600 * LBF, burn: 1.9, gmax: 35, aeroGmax: 35, turn: 48, aeroTurn: 46, tvc: false, life: 15, minMach: 0.60,
+    cdSub: 0.31, cdTrans: 0.61, cdSup: 0.39, turnLoss: 0.006, fov: 30, hmdConeDeg: 4, turnL: 40, boostT: 0, lb: 196, noIir: true,
+    rearAspectOnly: true,
+    lockRangeMul: 0.50,
+    irccm: { type: 'NONE', flareMul: 1.8, preFlareConeDeg: 6.0 },
   },
   // R-73: Gatewidth IRCCM + 연소 중 TVC 베인 60G(연소 종료 후 공력 30G).
   r73: {
@@ -1923,7 +1971,7 @@ const AIRCRAFT_RWR = {
   su47:      { type: 'DIGITAL',     model: 'L-150 Pastel 디지털',       short: 'L-150',    evasionTier: 4 },
   su24:      { type: 'SPO15',       model: 'SPO-15LM Beryoza',         short: 'SPO-15',   evasionTier: 2 },
   tu22:      { type: 'SPO15',       model: 'SPO-15LM Beryoza',         short: 'SPO-15',   evasionTier: 2 },
-  su25sm3:   { type: 'DIGITAL',     model: 'L-150 Pastel / Vitebsk',   short: 'L-150',    evasionTier: 3 },
+  su25sm3:   { type: 'DIGITAL',     model: 'L-150 Pastel / Gardeniya', short: 'L-150',    evasionTier: 3 },
   su34:      { type: 'DIGITAL',     model: 'L-150-16M Pastel',         short: 'L-150',    evasionTier: 3 },
   mig31:     { type: 'DIGITAL',     model: 'L-150 Pastel',             short: 'L-150',    evasionTier: 3 },
   mig31k:    { type: 'DIGITAL',     model: 'L-150 Pastel',             short: 'L-150',    evasionTier: 3 },
@@ -2213,7 +2261,7 @@ const ENEMY_TYPES = {
   'f5':   { name: 'F-5E',       hp: 88,  g: 7.2, evade: 0.14, model: 'kf5e',    irSlot: 'aim9m',   bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.55, cmMul: 0.40, genIdx: 0, bloc: 'west' },
   '21':   { name: 'MiG-21bis',  hp: 92,  g: 7.0, evade: 0.13, model: 'mig21',   irSlot: 'r60m',    bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.58, cmMul: 0.40, genIdx: 0, bloc: 'east' },
   'j7':   { name: 'J-7E',       hp: 90,  g: 7.3, evade: 0.14, model: 'j7e',     irSlot: 'pl5e',    bvrSlot: null,      aim120: 0, aim7: 0, aim9: 4, radarMul: 0.58, cmMul: 0.40, genIdx: 0, bloc: 'east' },
-  'm3':   { name: 'Mirage III', hp: 100, g: 6.8, evade: 0.11, model: 'mirage3', irSlot: 'magic2',  bvrSlot: 'r530',    aim120: 0, aim7: 2, aim9: 2, radarMul: 0.64, cmMul: 0.45, genIdx: 0, bloc: 'west' },
+  'm3':   { name: 'Mirage III', hp: 100, g: 6.8, evade: 0.11, model: 'mirage3', irSlot: 'magic1',  bvrSlot: 'r530',    aim120: 0, aim7: 2, aim9: 2, radarMul: 0.64, cmMul: 0.45, genIdx: 0, bloc: 'west' },
   // 4세대 (genIdx: 1) — 초기/중기 4세대 전투기
   '16':   { name: 'F-16',       hp: 100, g: 8.0, evade: 0.18, model: 'f16',     irSlot: 'aim9',    bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 0.92, cmMul: 0.85, genIdx: 1, bloc: 'west' },
   '15':   { name: 'F-15',       hp: 170, g: 8.0, evade: 0.10, model: 'f15',     irSlot: 'aim9',    bvrSlot: null,      aim120: 2, aim7: 0, aim9: 4, radarMul: 1.00, cmMul: 0.90, genIdx: 1, bloc: 'west' },
@@ -2804,6 +2852,9 @@ const isJpAc = (key) => ['f86f_jp', 'f4ej_kai', 'f1_jp', 'f15j', 'f2a', 'x2_jp',
 
 const isChnYj12Ac = (key) => ['jh7a2', 'j15t', 'j16', 'j16d', 'j35', 'j50', 'j36', 'h6k', 'h20'].includes(key);
 
+// 중국 아음속 대함 미사일 (성능은 하푼급)
+const ASHM_YJ83K = Object.assign({}, ASHM_HARPOON, { key: 'yj83k', name: 'YJ-83K' });
+const isChnAcKey = (k) => typeof getAircraftNation === 'function' && !!k && getAircraftNation(k) === 'chn';
 const ashmSpec = (ac) => {
   const k = ac && ac.key;
   if (k === 'x02s' || k === 'adf11f') return ASHM_STARFIRE;
@@ -2812,8 +2863,9 @@ const ashmSpec = (ac) => {
   if (isJpAc(k)) return ASHM_ASM2;
   if (isSweAc(k)) return ASHM_RBS15;
   if (isChnYj12Ac(k) && (typeof TECH_TREE_CFG === 'undefined' || !TECH_TREE_CFG.enabled || (typeof isTreeWeaponUnlocked === 'function' && isTreeWeaponUnlocked('cn_yj12')))) return ASHM_YJ12;
+  if (isChnAcKey(k)) return ASHM_YJ83K;
   if (k === 'rafale_f5' || k === 'fcas') return EXOCET_F5;
-  if (isFrAc(k)) return ASHM_EXOCET;
+  if (isFrAc(k) || k === 'm2000') return ASHM_EXOCET;
   if (isRuAc(k)) return ASHM_KH35;
   return ASHM_HARPOON;
 };
