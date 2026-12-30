@@ -542,16 +542,8 @@ function drawAc(ctx, a, col, scale, dist, model) {
         outerCol = customFlame ? customFlame.outer : 'rgba(255, 165, 55, 0.88)';
         innerCol = customFlame ? customFlame.inner : 'rgba(255, 240, 195, 0.96)';
         jitter = rnd() * 2.6;
-      } else if (pl.kind === 'jetCold') {
-        outerCol = 'rgba(178, 226, 255, 0.30)';
-        innerCol = 'rgba(235, 248, 255, 0.46)';
-        jitter = rnd() * 0.65;
-      } else if (pl.kind === 'liftJet') {
-        outerCol = 'rgba(255, 176, 82, 0.62)';
-        innerCol = 'rgba(255, 238, 190, 0.78)';
-        jitter = rnd() * 1.1;
       } else {
-        // jetHot (해리어 후방 노즐 · 비-AB 제트 배기열 · 역추력 배기)
+        // jetHot (VTOL 노즐 · 비-AB 제트 배기열 · 역추력 배기)
         outerCol = 'rgba(255, 196, 128, 0.38)';
         innerCol = 'rgba(255, 238, 212, 0.52)';
         jitter = rnd() * 0.85;

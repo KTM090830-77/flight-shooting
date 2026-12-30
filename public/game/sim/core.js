@@ -3357,6 +3357,12 @@ function stepPlayer(W, p, inp, dt) {
     p.thrustRevOn = true;
   }
   const Wt = m * G0;
+  // VTOL 호버(sim/heli_physics.js): 수직 모드 저속에서는 수평을 자동으로 잡고 헬기식으로 조종한다
+  const vtolMaxN = p.ac.hasViff && typeof vtolHoverMaxN === 'function' ? vtolHoverMaxN(p, altFactor, engMul) : 0;
+  const wasHover = !!p.vtolHover;
+  p.vtolHover = !!(p.ac.hasViff && typeof isVtolHover === 'function' && isVtolHover(p, inp, Wt, vtolMaxN));
+  if (!p.vtolHover) p.vtolYaw = NaN;
+  else if (!wasHover) msg(W, 'VTOL 호버 — 수평 자동 유지 · W/S 전후 · A/D 좌우 · Q/E 선회 · Space/Ctrl 상승·강하 (손을 떼면 고도 유지)', 4.5);
   const vecFwdT = T * viffCos, vecUpT = T * viffSin;
   const hang = (vecFwdT * p.f[1] + vecUpT * p.u[1]) >= 0.9 * Wt;
   p.viffTwRatio = vecUpT / Math.max(1, Wt); // 현재 수직 추력 대 중량비 (1.00 이상이면 제자리 VTOL 수직 부양 가능!)
@@ -3737,6 +3743,7 @@ function stepPlayer(W, p, inp, dt) {
     p.G = 1;
   }
 
+  if (p.vtolHover) stepVtolHoverAttitude(p, inp, dt);
   // 적분: F-35B 노즐 각도(p.viffAngle)에 따라 실제 추력 벡터가 기수(p.f * cos θ)와 상방(p.u * sin θ)으로 회전!
   // 또한 리프트 팬 가동 시 흡입구 모멘텀 항력(Ram Intake Drag)이 발생하여 공중 VIFF 시 강력한 급제동 효과를 발휘하고,
   // 호버링/수직 착륙 중(viffAngle >= 60°)에는 과도한 상승/하강 속도를 부드럽게 감쇠해 정밀 수직 착륙을 돕는다.
@@ -3775,7 +3782,7 @@ function stepPlayer(W, p, inp, dt) {
       liftDir = useTrueLiftDir ? trueDir : V.norm(V.add(V.mul(trueDir, 0.68), V.mul(p.u, 0.32)));
     }
   }
-  const F = V.add(
+  let F = V.add(
     V.add(V.mul(p.f, netFwdT), V.add(V.mul(liftDir, L), V.mul(p.u, m * tvcA + netUpT))),
     V.add(V.mul(p.r, Fs + m * tvcY), V.mul(V.norm(p.vel), -(D + viffRamDrag)))
   );
@@ -3791,12 +3798,16 @@ function stepPlayer(W, p, inp, dt) {
       effG = G0 * (1 - (1 - (efSpec.zoomClimbGravityMul || 1.0)) * climbK);
     }
   }
+  if (p.vtolHover) {
+    F = vtolHoverForce(p, inp, m, vtolMaxN, Math.max(0, p.pos[1] - terrainH(p.pos[0], p.pos[2])));
+    effG = G0;
+  }
   const a = V.add(V.mul(F, 1 / m), [0, -effG, 0]);
   p.acc = a;
   p.vel = V.madd(p.vel, a, dt);
   // TVC 활성화 시 저속·포스트스톨(속도 < 165m/s 또는 받음각 > 19.5°)에서만 드리프트 억제용 속도벡터 정렬을 적용!
   // (고속 선회 중 속도벡터를 기수에 강제 정렬하면 받음각(AoA)이 죽어 공력 G가 오히려 떨어지므로 고속 영역은 순수 tvcA(+2G) 법선력으로만 선회)
-  if (p.tvcPitchOn && !p.onGround && p.vel && p.f) {
+  if (p.tvcPitchOn && !p.onGround && !p.vtolHover && p.vel && p.f) {
     const vSpd = V.len(p.vel);
     if (vSpd > 25) {
       const vDir = V.mul(p.vel, 1 / vSpd);
@@ -3811,7 +3822,7 @@ function stepPlayer(W, p, inp, dt) {
     }
   }
   // 동적 기상 바람/돌풍(Wind Drift) 물리 반영 (체공 중 실제 횡풍 밀림 및 폭풍 돌풍 버페팅)
-  if (!p.onGround && W && W.env && Array.isArray(W.env.windVec)) {
+  if (!p.onGround && !p.vtolHover && W && W.env && Array.isArray(W.env.windVec)) {
     const wv = W.env.windVec;
     const gust = Number(W.env.gustStrength) || 0;
     const gWave = 1.0 + gust * 0.45 * Math.sin((W.t || 0) * 1.9 + 0.7);

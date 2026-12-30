@@ -661,7 +661,7 @@ function drawSelect(ctx, sel) {
   if (ac.towedDecoy) tags.push([`${ac.towedDecoy.name} 예인디코이 x${ac.towedDecoy.charges || 2} [J]`, '#ffd24a']);
   if (ac.maws) tags.push([`MAWS 미사일경보 · ${(ac.maws.range / 1000).toFixed(0)}km`, '#ffd24a']);
   if (ac.isAc130) { tags.push(['사격 시 AI 자동회피·노칭', '#7dff8a']); tags.push(['CM 150발 · 쿨타임 2.0s', '#5cf']); }
-  if (typeof hasTfrSystem === 'function' && hasTfrSystem(ac)) tags.push(['TFR 지형추적 · AGL 100m·지도 핑 유도', '#7dff8a']);
+  if (typeof hasTfrSystem === 'function' && hasTfrSystem(ac)) tags.push(['TFR 지형추적 · AGL 100m·지도 경로 자동 비행', '#7dff8a']);
   if (ac.swing) tags.push(['SWING-WING 가변익', '#5cf']);
   if (ac.hasTgp) tags.push([ac.tgpName ? `${ac.tgpName} 타게팅포드` : 'LANTIRN 타게팅포드', '#7dff8a']);
   if (ac.alq131) tags.push(['AN/ALQ-131 상시재머', '#8f8']);
@@ -1938,7 +1938,7 @@ function getLoadoutWeaponsForInspect(ac, L) {
     items.push({ key: '함재기 어레스팅 & 강화기어', label: '⚓ 함재기 패키지 · 강화기어·어레스팅·저속양력', slot: 'NAVY [CARRIER]' });
   }
   if (typeof hasTfrSystem === 'function' && hasTfrSystem(ac)) {
-    items.push({ key: 'TFR', label: 'TFR 지형추적 · 지도 핑 유도', slot: 'SYS [TFR]' });
+    items.push({ key: 'TFR', label: 'TFR 지형추적 · 지도 경로 자동 비행', slot: 'SYS [TFR]' });
   }
   if (ac.alq131) {
     items.push({ key: 'ALQ-131', label: 'AN/ALQ-131', slot: 'POD [AUTO ECM]' });
@@ -4781,15 +4781,19 @@ function drawJettisonAndTfrHud(ctx, W, P) {
     const bankErr = recBank - curBank;
     const wallWarn = P.tfrWallWarn || 0;
     const needTurn = Math.abs(recBank) >= 6;
-    const col = wallWarn !== 0 ? '#ff5a4a' : (needTurn ? '#ffd24a' : '#7dff8a');
-    const destInfo = P.kh29Pt
+    const auto = !!P.tfrPlan, assist = (P.tfrAssistT || 0) > 0;
+    const col = wallWarn !== 0 || assist ? '#ff5a4a' : (needTurn && !auto ? '#ffd24a' : '#7dff8a');
+    const destInfo = P.kh29Pt || P.tfrRoute
       ? (P.tfrDestReached
         ? ' · ★ DEST REACHED'
-        : ` · DEST ${(((P.tfrDestDist != null ? P.tfrDestDist : Math.hypot(P.kh29Pt[0] - P.pos[0], P.kh29Pt[2] - P.pos[2])) / 1000)).toFixed(1)}km / ${String(Math.round(P.tfrDestBrg || 0)).padStart(3, '0')}°`)
-      : ' · [M: 목적지 핑]';
-
-    const tfrL1 = `TFR AUTO-PITCH [AGL ${aglNow.toFixed(0)}m / 100m]${destInfo} · AoA/TURN BOOST`;
-    const turnGuide = wallWarn !== 0
+        : ` · DEST ${(((P.tfrDestDist != null ? P.tfrDestDist : 0) / 1000)).toFixed(1)}km / ${String(Math.round(P.tfrDestBrg || 0)).padStart(3, '0')}°`)
+      : ' · [M: 우클릭 드래그로 경로]';
+    const tfrL1 = `TFR ${auto ? 'AUTO TF/TA' : 'AUTO-PITCH'} [AGL ${aglNow.toFixed(0)}m / 100m]${destInfo} · AoA/TURN BOOST`;
+    const off = P.tfrOffset || 0;
+    const turnGuide = auto
+      ? (Math.abs(off) > 60 ? `◆ 지형 회피 — 경로에서 ${off > 0 ? '우' : '좌'} ${(Math.abs(off) / 1000).toFixed(1)}km` : '★ 경로 자동 추종 (롤 자동)')
+      : assist ? '⚠ 벽 충돌 직전 — TFR 롤 보조'
+      : wallWarn !== 0
       ? (wallWarn > 0
         ? `⚠ CANYON WALL — ◀ ROLL LEFT NOW! (협곡 벽 근접 · 즉시 좌선회 롤)`
         : `⚠ CANYON WALL — ROLL RIGHT NOW! ▶ (협곡 벽 근접 · 즉시 우선회 롤)`)

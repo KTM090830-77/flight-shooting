@@ -5915,11 +5915,12 @@ function toggleTfrMode(W) {
     }
   }
   p.tfrOn = !p.tfrOn;
+  p.tfrAutoLine = null; p.tfrOffset = 0; p.tfrOffsetWant = 0; p.tfrPrevBank = NaN; p.tfrDestReached = false; p.tfrPlan = null;
   if (p.tfrOn) {
     p.fcs = true; // TFR은 비행제어 컴퓨터와 연동되어 작동
     updateTfrRibbon(W, p);
-    call(W, 'TFR ENGAGED — AUTO AGL 100m & CORRIDOR GUIDE', '#7dff8a');
-    msg(W, '지형추적 레이더(TFR) 가동! 모든 지점에서 AGL 100m를 자동 유지하며, 선회력(+24%)·받음각(+5.5°) 보정 및 최적 진입 경로 띠가 활성화됩니다!', 5);
+    call(W, 'TFR ENGAGED — AUTO TF/TA · AGL 100m', '#7dff8a');
+    msg(W, 'TFR 가동! 지면 위 100m를 유지하며 경로를 자동 비행합니다 (롤 포함, 산은 최대 1.5km 돌아감). 경로: M 지도에서 우클릭 드래그 · 없으면 지금 기수 방향. 협곡에서는 선회를 직접 하십시오.', 6);
   } else {
     call(W, 'TFR DISENGAGED — MANUAL ALTITUDE', '#8cf');
     msg(W, '지형추적 레이더(TFR) 해제 — 수동 고도 제어로 복귀합니다', 2.5);
@@ -6074,6 +6075,129 @@ function sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, stepI
   };
 }
 
+// ── TFR 경로 추종 (TF 고도 + TA 회피, 롤 자동) ──────────────────────────────
+//  경로: 전술 지도에 우클릭으로 그은 직선(p.tfrRoute) > 지도 핑까지의 직선 > TFR 을 켠 순간의 기수 방향 직선.
+//  앞 지형을 TF 상승만으로 넘기 어려우면 직선에서 최대 maxOffset 까지 옆으로 돌아간 뒤 복귀한다.
+//  협곡(미션 6 · 협곡 맵)에서는 선회를 조종사에게 맡기고, 벽에 부딪히기 직전에만 롤을 보조한다.
+const TFR_NAV_SPEC = {
+  maxOffset: 1500, offsetStep: 250, offsetRate: 320,     // m, m, m/s
+  climbLimitDeg: 10, maxBankDeg: 60, turnGain: 0.5,
+};
+function getTfrLine(p) {
+  if (p.tfrRoute) return p.tfrRoute;
+  const ping = (p.kh29Pt && Array.isArray(p.kh29Pt) && p.kh29Pt.length >= 3) ? p.kh29Pt : null;
+  const key = ping ? `${ping[0]},${ping[2]}` : 'heading';
+  if (!p.tfrAutoLine || p.tfrAutoLine.key !== key) {
+    const a = [p.pos[0], 0, p.pos[2]];
+    const h = Math.hypot(p.f[0], p.f[2]) > 1e-3 ? V.norm([p.f[0], 0, p.f[2]]) : [0, 0, 1];
+    p.tfrAutoLine = { a, b: ping ? [ping[0], 0, ping[2]] : [a[0] + h[0] * 1000, 0, a[2] + h[2] * 1000], key, open: !ping };
+  }
+  return p.tfrAutoLine;
+}
+function planTfrPath(W, p) {
+  const line = getTfrLine(p), S = TFR_NAV_SPEC;
+  const targetAgl = (typeof TFR_SPEC !== 'undefined' && TFR_SPEC.targetAGL) || 100;
+  const dx = line.b[0] - line.a[0], dz = line.b[2] - line.a[2];
+  const len = Math.max(1, Math.hypot(dx, dz));
+  const dir = [dx / len, 0, dz / len], perp = [dir[2], 0, -dir[0]];   // perp: 경로 오른쪽
+  const rx = p.pos[0] - line.a[0], rz = p.pos[2] - line.a[2];
+  const s = rx * dir[0] + rz * dir[2], cross = rx * perp[0] + rz * perp[2];
+  const spd = Math.max(V.len(p.vel), 80);
+  const look = clamp(spd * 7, 1200, 3000), lead = clamp(spd * 4, 700, 1600);
+  const at = (dist, off) => {
+    const u = Math.max(0, s + dist);
+    return [line.a[0] + dir[0] * u + perp[0] * off, 0, line.a[2] + dir[2] * u + perp[2] * off];
+  };
+  // 회피 폭 후보: 그 지점까지 가는 길에서 필요한 상승각이 작고, 직선에서 덜 벗어나는 것을 고른다
+  const cost = (off) => {
+    const t = at(look, off);
+    let climb = 0, radar = 0;
+    for (let i = 1; i <= 8; i++) {
+      const x = p.pos[0] + (t[0] - p.pos[0]) * i / 8, z = p.pos[2] + (t[2] - p.pos[2]) * i / 8;
+      const d = Math.max(150, Math.hypot(x - p.pos[0], z - p.pos[2]));
+      const h = Math.max(0, terrainH(x, z));
+      climb = Math.max(climb, Math.atan2(h + targetAgl - p.pos[1], d));
+      // 미션 4.5: 레이더 역원뿔 안으로 들어가는 길은 피한다
+      if (W.mission === 5.5 && !W.b61Detonated && typeof isPointInRadarCone === 'function') {
+        for (const g of W.ground) {
+          if (g.alive && g.kind === 'sam' && Math.hypot(x - g.pos[0], z - g.pos[2]) < (g.curDetectR || 4200) * 1.05
+            && isPointInRadarCone(g, [x, h + targetAgl, z], p.pal ? p.pal.failCount : 0)) radar += 150;
+        }
+      }
+    }
+    const over = Math.max(0, climb - S.climbLimitDeg * D2R);
+    return Math.abs(off) * 0.12 + Math.max(0, climb) * R2D * 4 + radar + (over > 0 ? 1000 + over * R2D * 120 : 0);
+  };
+  let best = 0, bestCost = cost(0);
+  for (let off = S.offsetStep; off <= S.maxOffset; off += S.offsetStep) {
+    for (const o of [off, -off]) { const c = cost(o); if (c < bestCost) { bestCost = c; best = o; } }
+  }
+  // 좌우를 번갈아 고르며 흔들리지 않게, 이전 선택이 거의 비슷하면 유지한다
+  const prev = p.tfrOffsetWant || 0;
+  if (prev !== best && cost(prev) - 60 <= bestCost) best = prev;
+  p.tfrOffsetWant = best;
+  const offset = clamp(p.tfrOffset || 0, -S.maxOffset, S.maxOffset);
+  if (!line.open && !p.tfrDestReached && p.tfrOn && s >= len - 150 && Math.abs(cross) < S.maxOffset + 200) {
+    p.tfrDestReached = true;
+    if (typeof msg === 'function') msg(W, 'TFR: 경로 끝에 도달 — 마지막 방향을 유지합니다', 3);
+  }
+  return { line, dir, perp, s, len, cross, offset, target: at(lead, offset) };
+}
+// 경로를 따라가는 롤 명령 (+: 우선회 롤)
+function tfrRollCommand(p, target, dt) {
+  const S = TFR_NAV_SPEC;
+  let err = Math.atan2(target[0] - p.pos[0], target[2] - p.pos[2]) - Math.atan2(p.f[0], p.f[2]);
+  while (err > Math.PI) err -= 2 * Math.PI;
+  while (err < -Math.PI) err += 2 * Math.PI;
+  const spd = Math.max(V.len(p.vel), 80);
+  const want = clamp(Math.atan(spd * clamp(S.turnGain * err, -0.2, 0.2) / G0), -S.maxBankDeg * D2R, S.maxBankDeg * D2R);
+  const bank = Math.atan2(-p.r[1], p.u[1]);
+  let turnBank = want - bank;
+  while (turnBank > Math.PI) turnBank -= 2 * Math.PI;
+  while (turnBank < -Math.PI) turnBank += 2 * Math.PI;
+  const rate = Number.isFinite(p.tfrPrevBank) && dt > 0 ? clamp((bank - p.tfrPrevBank) / dt, -4, 4) : 0;
+  p.tfrPrevBank = bank;
+  return clamp(turnBank * 2.2 - rate * 0.5, -1, 1);
+}
+// 협곡: 1초 안에 벽에 닿을 때만 중심선 쪽으로 롤을 보조한다. 위험이 없으면 null
+function tfrCanyonRescue(p, dt) {
+  const spd = Math.max(V.len(p.vel), 80);
+  const h = V.norm([p.vel[0], 0, p.vel[2]]);
+  const hit = [0.3, 0.55, 0.85].some((t) => terrainH(p.pos[0] + h[0] * spd * t, p.pos[2] + h[2] * spd * t) > p.pos[1] - 15);
+  if (!hit) return null;
+  const z = p.pos[2] + (h[2] >= 0 ? 1 : -1) * Math.max(250, spd * 1.4);
+  return tfrRollCommand(p, [canyonCenterX(z), 0, z], dt);
+}
+// 경로 비행용 안내 띠: 지금 위치 → 조준점 → 그 뒤 직선
+function buildTfrPathRibbon(p, plan, steps, stepD, targetAgl, halfSpan) {
+  const hf = V.norm([p.f[0], 0, p.f[2]]);
+  const tx = plan.target[0] - p.pos[0], tz = plan.target[2] - p.pos[2];
+  const toTarget = Math.max(1, Math.hypot(tx, tz));
+  const point = (d) => d <= toTarget
+    ? [p.pos[0] + tx * d / toTarget, p.pos[2] + tz * d / toTarget]
+    : [plan.target[0] + plan.dir[0] * (d - toTarget), plan.target[2] + plan.dir[2] * (d - toTarget)];
+  const ribbon = [];
+  let prev = [p.pos[0], p.pos[2]], pdx = hf[0] || 0, pdz = hf[2] || 1, bank = 0;
+  for (let i = 0; i <= steps; i++) {
+    const [x, z] = point(i === 0 ? 35 : i * stepD);
+    const gH = Math.max(0, terrainH(x, z));
+    const len = Math.max(1e-3, Math.hypot(x - prev[0], z - prev[1]));
+    const dx = (x - prev[0]) / len, dz = (z - prev[1]) / len;
+    const turn = Math.atan2(pdx * dz - pdz * dx, clamp(pdx * dx + pdz * dz, -1, 1));
+    const aim = clamp(turn * 2.35, -62 * D2R, 62 * D2R);
+    bank = i <= 1 ? aim : bank * 0.45 + aim * 0.55;
+    const cb = Math.cos(bank), sb = Math.sin(bank), wing = [dz * cb, sb, -dx * cb];
+    const c = [x, gH + targetAgl, z];
+    ribbon.push({
+      center: c,
+      left: [c[0] - wing[0] * halfSpan, c[1] - wing[1] * halfSpan, c[2] - wing[2] * halfSpan],
+      right: [c[0] + wing[0] * halfSpan, c[1] + wing[1] * halfSpan, c[2] + wing[2] * halfSpan],
+      bankDeg: bank * R2D, turnDeg: turn * R2D, groundH: gH, reachedDest: false,
+    });
+    prev = [x, z]; pdx = dx; pdz = dz;
+  }
+  return ribbon;
+}
 function updateTfrRibbon(W, p) {
   if (!p || !p.hasTfr) return;
   const steps = (typeof TFR_SPEC !== 'undefined' && TFR_SPEC.lookAheadSteps) || 18;
@@ -6082,24 +6206,30 @@ function updateTfrRibbon(W, p) {
   // 기체 날개폭(wingspan)을 기체 주익 면적(p.ac.S)으로부터 실측 비례 산출 (반폭 halfSpan: 약 7.5m ~ 11.5m)
   const halfSpan = clamp(Math.sqrt((p.ac.S || 45) * 3.4) * 0.55, 7.5, 12.0);
   const canyonActive = isCanyonTerrainActive(W) && typeof canyonCenterX === 'function';
-  const destPt = (p.kh29Pt && Array.isArray(p.kh29Pt) && p.kh29Pt.length >= 3) ? p.kh29Pt : null;
-
+  const destPt = p.tfrRoute ? [p.tfrRoute.b[0], 0, p.tfrRoute.b[2]] : ((p.kh29Pt && Array.isArray(p.kh29Pt) && p.kh29Pt.length >= 3) ? p.kh29Pt : null);
   // 전술 지도 핑(최종 목적지) 거리·방위 및 도달 판정 갱신
   if (destPt) {
     const dxD = destPt[0] - p.pos[0], dzD = destPt[2] - p.pos[2];
     const distD = Math.hypot(dxD, dzD);
     p.tfrDestDist = distD;
     p.tfrDestBrg = ((Math.atan2(dxD, dzD) * R2D) + 360) % 360;
-    if (p.tfrOn && distD < 450 && !p.tfrDestReached) {
+    if (p.tfrOn && !p.tfrRoute && distD < 450 && !p.tfrDestReached) {
       p.tfrDestReached = true;
       if (typeof msg === 'function') msg(W, 'TFR: 전술 지도 지정 목표 지점(PING) 도달', 2.6);
     }
   } else {
     p.tfrDestDist = null;
     p.tfrDestBrg = null;
-    p.tfrDestReached = false;
+    if (canyonActive) p.tfrDestReached = false;
   }
-
+  // 협곡 밖에서는 경로 추종 안내를 그린다 (협곡은 아래 중심선 띠)
+  p.tfrPlan = !canyonActive && p.tfrOn ? planTfrPath(W, p) : null;
+  if (p.tfrPlan) {
+    p.tfrRibbon = buildTfrPathRibbon(p, p.tfrPlan, steps, stepD, targetAgl, halfSpan);
+    p.tfrRecBankDeg = p.tfrRibbon.length > 2 ? p.tfrRibbon[1].bankDeg * 0.55 + p.tfrRibbon[2].bankDeg * 0.45 : 0;
+    p.tfrWallWarn = 0;
+    return;
+  }
   const hf = V.norm([p.f[0], 0, p.f[2]]);
   let dirX = hf[0] || 0, dirZ = hf[2] || 1;
   if (Math.hypot(dirX, dirZ) < 1e-3) { dirX = 0; dirZ = 1; }
@@ -6220,14 +6350,16 @@ function stepTfrAutopilot(W, p, inp, dt) {
   } else {
     // 일반 산악/계곡 지형: 전방 다중 거리(0.35초 ~ 2.2초 앞)의 지형 고도를 스캔하여 산봉우리에서도 AGL 100m 유지
     let reqClimbAngle = -99;
+    // 선회 중에는 기수 앞과 함께 가려는 방향의 지형도 본다
+    const headings = [hf];
+    if (p.tfrPlan) headings.push(V.norm([p.tfrPlan.target[0] - p.pos[0], 0, p.tfrPlan.target[2] - p.pos[2]]));
     for (const tLook of [0.35, 0.70, 1.15, 1.65, 2.20]) {
       const dLook = spd * tLook;
-      const lx = p.pos[0] + hf[0] * dLook, lz = p.pos[2] + hf[2] * dLook;
-      const gLook = Math.max(0, terrainH(lx, lz));
-      const targetY = gLook + targetAgl;
-      const dy = targetY - p.pos[1];
-      const ang = Math.atan2(dy, Math.max(60, dLook));
-      if (ang > reqClimbAngle) reqClimbAngle = ang;
+      for (const h of headings) {
+        const gLook = Math.max(0, terrainH(p.pos[0] + h[0] * dLook, p.pos[2] + h[2] * dLook));
+        const ang = Math.atan2(gLook + targetAgl - p.pos[1], Math.max(60, dLook));
+        if (ang > reqClimbAngle) reqClimbAngle = ang;
+      }
     }
 
     const aglErr = (curGround + targetAgl) - p.pos[1];
@@ -6240,7 +6372,7 @@ function stepTfrAutopilot(W, p, inp, dt) {
   const gammaErr = desiredGamma - curGamma;
 
   // 플레이어가 수동으로 스틱을 강하게 당기거나 밀면(|inp.pitch| > 0.35) 수동 조작을 우선하되, 지면 충돌(AGL < 75m) 위험 시에는 TFR이 강제 풀업!
-  // 선회(roll)는 100% 플레이어 수동 입력을 그대로 유지하며, TFR은 뱅크각에 비례한 피치 양력 보상만 자동 입력한다.
+  // 롤은 경로를 따라 자동으로 넣는다. 조종간을 크게 움직이면 조종사 입력이 우선한다.
   const curAgl = p.pos[1] - curGround;
   let tfrPitchCmd;
   if (Math.abs(inp.pitch) > 0.35 && curAgl > 75) {
@@ -6255,9 +6387,23 @@ function stepTfrAutopilot(W, p, inp, dt) {
     if (p.u[1] < -0.1) tfrPitchCmd = -tfrPitchCmd * 0.5;
   }
 
-  return Object.assign({}, inp, { pitch: tfrPitchCmd });
+  let tfrRollCmd = inp.roll;
+  if (p.tfrPlan) {
+    const slew = TFR_NAV_SPEC.offsetRate * dt;
+    p.tfrOffset = (p.tfrOffset || 0) + clamp((p.tfrOffsetWant || 0) - (p.tfrOffset || 0), -slew, slew);
+    const auto = tfrRollCommand(p, p.tfrPlan.target, dt);
+    if (Math.abs(inp.roll) <= 0.3) tfrRollCmd = auto;
+  } else if (canyonActive) {
+    const rescue = tfrCanyonRescue(p, dt);
+    p.tfrAssistT = Math.max(0, (p.tfrAssistT || 0) - dt);
+    // 최후의 보조: 조종사가 안전한 쪽으로 이미 크게 감고 있으면 그대로 둔다
+    if (rescue != null && !(Math.abs(inp.roll) > 0.5 && Math.sign(inp.roll) === Math.sign(rescue))) {
+      tfrRollCmd = rescue;
+      p.tfrAssistT = 0.6;
+    }
+  }
+  return Object.assign({}, inp, { pitch: tfrPitchCmd, roll: tfrRollCmd });
 }
-
 function enforceSluavMinAltitude(e, dt) {
   e.stalling = false;
   e.cfErrT = 0;

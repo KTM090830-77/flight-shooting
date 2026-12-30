@@ -1061,7 +1061,7 @@ try {
       if (!isSingleEngineAc('xfv12a') || !isCarrierCapableAc('xfv12a') || !(MODELS.xfv12a.rig && MODELS.xfv12a.rig.vtol && MODELS.xfv12a.rig.vtol.type === 'augmentor')) throw new Error('XFV-12A engine / carrier / VTOL rig wrong');
       const r90 = buildArticulatedAircraftRig({ viffAngle: 90, thr: 1, ab: false }, MODELS.xfv12a, 100);
       const r0 = buildArticulatedAircraftRig({ viffAngle: 0, thr: 1, ab: true }, MODELS.xfv12a, 100);
-      if (!r90.skipDefaultFlames || !r90.plumes.length || r90.plumes.some((p) => p.kind !== 'jetCold') || !r0.plumes.some((p) => p.kind === 'ab')) throw new Error('XFV-12A augmentor rig plumes wrong (90 deg: ejector cold jets only / 0 deg + AB: rear AB plume)');
+      if (!r90.skipDefaultFlames || r90.plumes.length || !r0.plumes.some((p) => p.kind === 'ab')) throw new Error('XFV-12A augmentor rig plumes wrong (90 deg: cold ejector air has no flame / 0 deg + AB: rear AB plume)');
       // 수직 추력(stovlMaxN, 전환 중 AB로 대체 안 됨): 만재 중량에서는 호버링 불가, 연료·무장을 거의 비우면 가능
       const lbm = 0.45359237;
       if (!xv.stovlThrustCap || !(xv.stovlMaxN < (xv.emptyLb + xv.fuelLb) * lbm * G0)) throw new Error('XFV-12A must not hover at normal weight');
@@ -1453,6 +1453,85 @@ try {
       drawWorld(rctx, Cw.w); drawHud(rctx, Cw.w);
     });
 
+  // VTOL 배기: 엔진 노즐에만 화염, 색은 하나 (F-35B 는 노즐 1개, 해리어는 4개 동일)
+  tryRun('VTOL exhaust plumes (engine nozzles only, one colour)', () => {
+    const at = (key, deg, ab) => buildArticulatedAircraftRig({ viffAngle: deg, thr: 1, ab }, MODELS[key], 100).plumes;
+    const f35 = at('f35b', 90, false), harrier = at('harrier_na', 90, false);
+    if (f35.length !== 1 || f35[0].kind !== 'jetHot' || at('f35b', 90, true)[0].kind !== 'jetHot') throw new Error('F-35B hover must show one engine exhaust: ' + f35.map((p) => p.kind).join(','));
+    if (harrier.length !== 4 || harrier.some((p) => p.kind !== 'jetHot' || Math.abs(p.len - harrier[0].len) > 1e-9)) throw new Error('Harrier nozzles must look alike: ' + harrier.map((p) => p.kind + ':' + p.len.toFixed(2)).join(','));
+  });
+  // VTOL 호버: 수평 자동 유지, 헬기식 조작. 추력이 중량보다 작으면 적용하지 않는다
+  tryRun('VTOL hover (auto level, helicopter-style controls)', () => {
+    const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f35b', mission: 1, air: true, god: true });
+    const p = w.player;
+    for (const k of Object.keys(p.st)) if (k !== 'cm' && k !== 'flare' && k !== 'chaff') p.st[k] = 0;
+    p.fuel = AIRCRAFT.f35b.fuelLb * 0.3;
+    const ground = terrainH(0, -6000);
+    p.pos = [0, ground + 300, -6000]; p.vel = [0, -3, 20]; p.f = [0, 0.3, 0.954]; p.u = [0, 0.954, -0.3]; p.r = [1, 0, 0]; p.onGround = false; p.gear = false;
+    p.viffIdx = 2; p.viffTarget = 90; p.viffAngle = 90;
+    const step = (sec, inp) => { for (let i = 0; i < sec * 60; i++) stepPlayer(w, p, Object.assign({ pitch: 0, roll: 0, yaw: 0, thr: p.thr, brake: false, gun: false, collUp: false, collDn: false }, inp), 1 / 60); };
+    step(8, {});
+    if (!p.vtolHover || !p.alive) throw new Error('hover mode did not engage');
+    if (Math.abs(p.f[1]) > 0.03 || Math.abs(p.r[1]) > 0.03) throw new Error('hover must auto level: ' + p.f[1].toFixed(3) + ' ' + p.r[1].toFixed(3));
+    if (Math.abs(p.vel[1]) > 0.5 || Math.hypot(p.vel[0], p.vel[2]) > 2) throw new Error('hands off must hold a hover: ' + p.vel.map((v) => v.toFixed(1)));
+    const y0 = p.pos[1];
+    step(4, { collUp: true });
+    if (!(p.pos[1] > y0 + 8)) throw new Error('Space must climb: ' + (p.pos[1] - y0).toFixed(1));
+    step(4, { pitch: -1 });
+    if (!(p.vel[2] > 4) || !(p.f[1] < -0.15 && p.f[1] > -0.25)) throw new Error('W must tilt forward and move: ' + p.vel[2].toFixed(1) + ' ' + p.f[1].toFixed(2));
+    step(4, { roll: 1 });
+    if (!(p.r[1] < -0.15) || !(p.vel[0] > 4)) throw new Error('D must slide right: ' + p.vel[0].toFixed(1));
+    step(8, {});
+    if (Math.hypot(p.vel[0], p.vel[2]) > 3) throw new Error('releasing the stick must stop: ' + Math.hypot(p.vel[0], p.vel[2]).toFixed(1));
+    p.pos = [0, terrainH(0, 0) + 120, 0]; p.vel = [0, 0, 0]; p.gear = true;   // 비행장 위에서 기어를 내리고 착륙
+    step(60, { collDn: true });
+    if (!p.alive || !p.onGround) throw new Error('Ctrl must set it down gently: alive ' + p.alive + ' ground ' + p.onGround);
+    // 착지해 있으면 자동 재보급으로 다시 무거워지므로 비우고 이륙한다
+    for (const k of Object.keys(p.st)) if (k !== 'cm' && k !== 'flare' && k !== 'chaff') p.st[k] = 0;
+    p.fuel = AIRCRAFT.f35b.fuelLb * 0.3;
+    step(3, { collUp: true });
+    if (p.onGround || !p.alive) throw new Error('vertical takeoff failed');
+    for (const k of ['fuel']) p[k] = AIRCRAFT.f35b.fuelLb;
+    p.st.bomb = 0; p.viffAngle = 90; p.ac = Object.assign({}, p.ac, { stovlMaxN: 100000 });
+    step(0.2, {});
+    if (p.vtolHover) throw new Error('no hover mode when vertical thrust cannot carry the weight');
+  });
+  // TFR: 지도에 그은 직선을 롤까지 자동으로 따라가고, 산은 1.5km 안에서 돌아간다
+  tryRun('TFR route following (auto roll, terrain avoidance, manual override)', () => {
+    const realTerrain = terrainH;
+    try {
+      const fly = (hill) => {
+        terrainH = (x, z) => (hill ? 900 * Math.exp(-((x - 1500) ** 2 + (z - 6000) ** 2) / (700 * 700)) : 0);
+        const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f15e', mission: 1, air: true, god: true });
+        const p = w.player;
+        p.pos = [0, 300, -6000]; p.vel = [0, 0, 220]; p.f = [0, 0, 1]; p.u = [0, 1, 0]; p.r = [1, 0, 0]; p.onGround = false; p.gear = false;
+        p.tfrRoute = { a: [1500, 0, -4000], b: [1500, 0, 30000] };
+        toggleTfrMode(w);
+        let maxOff = 0, minAgl = 1e9;
+        for (let i = 0; i < 110 * 60; i++) {
+          stepPlayer(w, p, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+          if (p.pos[2] > 1000) maxOff = Math.max(maxOff, Math.abs(p.pos[0] - 1500));
+          minAgl = Math.min(minAgl, p.pos[1] - terrainH(p.pos[0], p.pos[2]));
+        }
+        return { w, p, maxOff, minAgl };
+      };
+      const flat = fly(false);
+      if (!flat.p.alive || Math.abs(flat.p.pos[0] - 1500) > 120 || Math.abs(flat.p.pos[1] - 100) > 45) throw new Error('TFR must hold the route at 100 m: x ' + flat.p.pos[0].toFixed(0) + ' y ' + flat.p.pos[1].toFixed(0));
+      const hill = fly(true);
+      if (!hill.p.alive || !(hill.maxOff > 300 && hill.maxOff < 1900) || !(hill.minAgl > 30) || Math.abs(hill.p.pos[0] - 1500) > 250) {
+        throw new Error('TFR must go round the hill and return: off ' + hill.maxOff.toFixed(0) + ' agl ' + hill.minAgl.toFixed(0) + ' end x ' + hill.p.pos[0].toFixed(0));
+      }
+      terrainH = () => 0;
+      const m = fly(false);
+      // 지도의 경로(설정됨 · 긋는 중)와 HUD 가 예외 없이 그려진다
+      drawMap(rctx, m.w, { mapZoom: 1 }); drawMap(rctx, m.w, { mapZoom: 10, routeDrag: { a: [0, 0, 0], b: [2000, 0, 9000] } }); drawWorld(rctx, m.w); drawHud(rctx, m.w);
+      for (let i = 0; i < 60; i++) stepPlayer(m.w, m.p, { pitch: 0, roll: 1, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+      if (!(m.p.r[1] < -0.5)) throw new Error('player roll input must override TFR: ' + m.p.r[1].toFixed(2));
+      if (tfrCanyonRescue(m.p, 1 / 60) !== null) throw new Error('no canyon roll assist in clear air');
+    } finally {
+      terrainH = realTerrain;
+    }
+  });
     // 4b-18) Wave 3 S6 T30 XFA-33B Fenrir: 승인 제원(§9.3) · 등록 표 · 전용 모델 + 'fenrir' VTOL 리그 · 요 전용 TVC(피치 없음) · 호버링 한계 · 최고속도 · 파일런(§9.13)
     tryRun('Wave3 S6 T30 XFA-33B Fenrir (spec / tables / model / VTOL rig / yaw-only TVC / hover / top speed)', () => {
       const ac = AIRCRAFT.xfa33b;
@@ -1474,9 +1553,9 @@ try {
       for (const o of ['b1b', 'h20', 'fa36', 'xb70a', 'f35b', 'x02s', 'xfv12a']) if (MODELS[o] === M) throw new Error('XFA-33B model must not reuse ' + o);
       const rV = buildArticulatedAircraftRig({ viffAngle: 90, thr: 1, ab: false }, M, 100);
       const r0 = buildArticulatedAircraftRig({ viffAngle: 0, thr: 1, ab: true, visTvcYaw: 1 }, M, 100);
-      const liftDown = rV.plumes.filter((pl) => pl.kind === 'liftJet' && pl.dir[1] < -0.9).length;
+      const liftDown = rV.plumes.filter((pl) => pl.kind === 'jetHot' && pl.dir[1] < -0.9).length;
       const abMain = r0.plumes.filter((pl) => pl.kind === 'ab').length;
-      if (!rV.skipDefaultFlames || liftDown !== 1 || r0.plumes.some((pl) => pl.kind === 'liftJet') || abMain !== 2 || !r0.plumes.every((pl) => pl.kind !== 'ab' || pl.dir[0] > 0.1)) throw new Error('fenrir rig: lift engine must swivel down at 90 deg and main AB plumes must yaw: ' + liftDown + ' / ' + abMain);
+      if (!rV.skipDefaultFlames || liftDown !== 1 || r0.plumes.some((pl) => pl.dir[1] < -0.5) || abMain !== 2 || !r0.plumes.every((pl) => pl.kind !== 'ab' || pl.dir[0] > 0.1)) throw new Error('fenrir rig: lift engine must swivel down at 90 deg and main AB plumes must yaw: ' + liftDown + ' / ' + abMain);
       // 도감 5문단 · 무장/장비 도감
       const fl = AC_FLAVOR.xfa33b;
       if (!Array.isArray(fl) || fl.length !== 5 || !fl[0].endsWith('전투폭격기.') || !fl[4].endsWith('「펜리어」라는 애칭으로 불린다.')) throw new Error('AC_FLAVOR.xfa33b must have 5 paragraphs (noun ending, Fenrir nickname last)');

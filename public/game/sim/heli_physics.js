@@ -1040,3 +1040,77 @@ function triggerHeliTacticalAction(W, shiftKey) {
   return false;
 }
 
+// ── VTOL 호버 (고정익 VTOL · STOVL 기체의 수직 모드 전용) ─────────────────────
+//  노즐을 75° 이상 내리고 저속이면 비행제어가 수평을 잡고, 조종은 헬기처럼 바뀐다:
+//  W/S 전후 · A/D 좌우 (기울여서 이동) · Q/E 선회 · Space/Ctrl 상승 · 강하 (손을 떼면 고도 유지)
+//  수직 추력이 기체 중량보다 작으면(중무장 · 엔진 손상 · 연료 고갈) 적용하지 않고 고정익 비행으로 둔다.
+const VTOL_HOVER_SPEC = {
+  minNozDeg: 75, enterSpd: 75, exitSpd: 90,          // 진입 · 이탈 수평 속도 (m/s)
+  tiltDeg: 12, yawRateDeg: 40, attResp: 3.0,
+  climbMs: 12, sinkMs: 10, flareAgl: 30, flareSinkMs: 4, touchAgl: 8, touchSinkMs: 2, vertResp: 1.6,
+  maxHorizMs: 45, brakeDecel: 4,
+};
+// 수직으로 낼 수 있는 최대 추력(N). 고정익 STOVL 추력 계산(sim/core.js)과 같은 식이다
+function vtolHoverMaxN(p, altFactor, engMul) {
+  return (p.ac.stovlMaxN || p.ac.wetN) * altFactor * engMul * Math.sin(Math.min(90, p.viffAngle || 0) * D2R);
+}
+function isVtolHover(p, inp, weightN, maxN) {
+  const S = VTOL_HOVER_SPEC;
+  if (!p.ac.hasViff || !inp || typeof inp.collUp !== 'boolean') return false;
+  if ((p.viffAngle || 0) < S.minNozDeg || (p.viffTarget || 0) < S.minNozDeg || p.fuel <= 0) return false;
+  if (Math.hypot(p.vel[0], p.vel[2]) > (p.vtolHover ? S.exitSpd : S.enterSpd)) return false;
+  return maxN >= weightN * 1.01;
+}
+// 자세: 조종간만큼만 살짝 기울이고 놓으면 수평으로 돌아온다
+function stepVtolHoverAttitude(p, inp, dt) {
+  const S = VTOL_HOVER_SPEC;
+  if (!Number.isFinite(p.vtolYaw)) {
+    p.vtolYaw = Math.atan2(p.f[0], p.f[2]);
+    p.vtolPitch = Math.asin(clamp(p.f[1], -1, 1));
+    p.vtolRoll = Math.atan2(-p.r[1], p.u[1]);
+  }
+  const k = Math.min(1, S.attResp * dt);
+  const tilt = p.onGround ? 0 : S.tiltDeg * D2R;
+  p.vtolPitch += (clamp(inp.pitch || 0, -1, 1) * tilt - p.vtolPitch) * k;
+  p.vtolRoll += (clamp(inp.roll || 0, -1, 1) * tilt - p.vtolRoll) * k;
+  p.vtolYaw += clamp(inp.yaw || 0, -1, 1) * S.yawRateDeg * D2R * (p.onGround ? 0.45 : 1) * dt;
+  buildHeliBasis(p, p.vtolYaw, p.vtolPitch, p.vtolRoll);
+  p.w = [0, 0, 0];
+  p.wd = [0, 0, 0];
+}
+// 힘(중력 제외, N). 스로틀은 필요한 수직 추력에 맞춰 비행제어가 잡는다 (연료 소모 · 배기 표현이 따라온다)
+function vtolHoverForce(p, inp, massKgNow, maxN, agl) {
+  const S = VTOL_HOVER_SPEC;
+  let want = 0;
+  if (inp.collUp) want = S.climbMs;
+  else if (inp.collDn) {
+    want = -S.sinkMs;
+    if (agl < S.flareAgl) want = -S.flareSinkMs;
+    if (agl < S.touchAgl) want = -S.touchSinkMs;
+  } else if (p.onGround) want = -S.touchSinkMs;
+  const vertMax = maxN / massKgNow;
+  const vert = clamp(G0 + (want - p.vel[1]) * S.vertResp, G0 * 0.35, vertMax);
+  // 최대 추력은 스로틀 1 일 때다: T = maxN x (0.08 + 0.92 t)
+  p.thr = clamp((vert * massKgNow / Math.max(1, maxN) - 0.08) / 0.92, 0, 1);
+  p._syncThr = p.thr;
+  let ax = 0, az = 0;
+  if (!p.onGround) {
+    const sy = Math.sin(p.vtolYaw), cy = Math.cos(p.vtolYaw);
+    const fwd = -Math.tan(p.vtolPitch) * G0, side = Math.tan(p.vtolRoll) * G0;
+    ax = fwd * sy + side * cy;
+    az = fwd * cy - side * sy;
+    const spd = Math.hypot(p.vel[0], p.vel[2]);
+    if (spd > 0.05) {
+      // 최대 기울기에서 maxHorizMs 에 수렴하는 공기저항
+      const top = Math.tan(S.tiltDeg * D2R) * G0;
+      let drag = 0.02 * spd + Math.max(0, top - 0.02 * S.maxHorizMs) / (S.maxHorizMs * S.maxHorizMs) * spd * spd;
+      // 조종간 중립이면 속도를 줄여 제자리에 선다. 에어브레이크(B)는 더 세게 줄인다
+      if (Math.abs(inp.pitch || 0) < 0.04 && Math.abs(inp.roll || 0) < 0.04) drag += Math.min(S.brakeDecel, spd * (spd < 40 ? 0.45 : 0.2));
+      if (p.brake) drag += Math.min(S.brakeDecel, spd * 0.5);
+      ax -= p.vel[0] / spd * drag;
+      az -= p.vel[2] / spd * drag;
+    }
+  }
+  p.G = vert / G0;
+  return [ax * massKgNow, vert * massKgNow, az * massKgNow];
+}

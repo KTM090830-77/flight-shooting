@@ -985,7 +985,7 @@
     const traitParts = [];
     if (isCarrier) traitParts.push('⚓ 함재기 (강화기어·어레스팅·저속양력)');
     if (typeof getFlapTierLabel === 'function') traitParts.push(getFlapTierLabel(ac));
-    if (typeof hasTfrSystem === 'function' && hasTfrSystem(ac)) traitParts.push('TFR 지형추적(지도 핑 유도)');
+    if (typeof hasTfrSystem === 'function' && hasTfrSystem(ac)) traitParts.push('TFR 지형추적(지도 경로 자동 비행)');
     if (typeof isCcrpBomberAc === 'function' && isCcrpBomberAc(ac)) traitParts.push('CCRP 자동폭격');
     if (ac.hasTgp) traitParts.push((ac.tgpName || 'TGP') + ' 포드');
     if (typeof isAttackAc === 'function' && isAttackAc(ac)) traitParts.push('공격기 장갑·지면효과');

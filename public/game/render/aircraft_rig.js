@@ -178,6 +178,8 @@
   }
 
   // 3) VTOL / STOVL 기종별 고유 추진 구조 합성
+  //  배기 화염은 엔진(연소)에서 나오는 노즐에만 그린다. 리프트 팬 · 롤 포스트 · 증강익처럼 찬 공기를 뿜는 곳은 눈에 보이지 않는다.
+  //  애프터버너가 아닌 엔진 배기는 모두 같은 색(jetHot)이다.
   function buildVtolRig(parts, plumes, a, M, vtol) {
     const viffDeg = _clamp(a.viffAngle || 0, 0, vtol.maxDeg || 95);
     const viffRad = viffDeg * DEG;
@@ -186,7 +188,7 @@
     const openFrac = _clamp(viffDeg / 28, 0, 1);
 
     if (vtol.type === 'harrier') {
-      // 해리어: 동체 중앙 하단 좌우 4개 페가수스 회전 노즐 (전방 냉기 팬 2 + 후방 고온 배기 2)
+      // 해리어: 동체 중앙 하단 좌우 4개 페가수스 회전 노즐 (전방 팬 2 + 후방 코어 2, 한 엔진이므로 배기 색과 길이를 같게 그린다)
       const dy = -Math.sin(viffRad);
       const dz = -Math.cos(viffRad);
       const emitPlume = !!(a.ab || thr > 0.42 || viffDeg > 6);
@@ -199,7 +201,7 @@
         pushOrientedNozzle(parts, pivF, dirF, vtol.front.r, 0.96, 'pegasus', false);
         if (emitPlume) {
           const origF = [pivF[0] + dirF[0] * 0.92, pivF[1] + dirF[1] * 0.92, pivF[2] + dirF[2] * 0.92];
-          plumes.push({ origin: origF, dir: dirF, r: vtol.front.r * 0.78, len: (2.6 + viffDeg * 0.024) * pScale, kind: 'jetCold' });
+          plumes.push({ origin: origF, dir: dirF, r: vtol.front.r * 0.80, len: (3.0 + viffDeg * 0.026) * pScale, kind: 'jetHot' });
         }
 
         // 후방 고온 배기 노즐
@@ -208,14 +210,14 @@
         pushOrientedNozzle(parts, pivR, dirR, vtol.rear.r, 0.98, 'pegasus', isHot);
         if (emitPlume) {
           const origR = [pivR[0] + dirR[0] * 0.94, pivR[1] + dirR[1] * 0.94, pivR[2] + dirR[2] * 0.94];
-          plumes.push({ origin: origR, dir: dirR, r: vtol.rear.r * 0.84, len: (3.4 + viffDeg * 0.028) * pScale, kind: 'jetHot' });
+          plumes.push({ origin: origR, dir: dirR, r: vtol.rear.r * 0.84, len: (3.0 + viffDeg * 0.026) * pScale, kind: 'jetHot' });
         }
       }
       return true;
     }
 
     if (vtol.type === 'f35b') {
-      // F-35B: 등면 리프트팬 도어 개방 + 복부 리프트팬 수직 냉기 기둥 + 양익 롤포스트 + 후방 3BSD 가변 주노즐
+      // F-35B: 등면 · 복부 리프트팬 도어 개방 + 후방 3BSD 가변 주노즐 (리프트팬 · 롤 포스트는 찬 공기라 화염이 없다)
       pushRearHingedLiftDoor(parts, vtol.door, openFrac, true);
       const botY = -(M.dims ? M.dims.botH : 0.62);
 
@@ -237,30 +239,7 @@
             'bodyDark',
           ]);
         }
-        if (thr > 0.25 || a.ab || viffDeg > 12) {
-          plumes.push({
-            origin: [0, botY - 0.05, fz],
-            dir: [0, -1, -0.05 * (1 - openFrac)],
-            r: 0.64 * (0.65 + 0.35 * openFrac),
-            len: (3.8 + 2.8 * openFrac) * (0.7 + 0.35 * thr),
-            kind: 'jetCold',
-          });
-          // 좌우 주익 하부 롤 포스트(Roll-Post) 균형 제어 노즐 분사
-          if (openFrac > 0.25) {
-            const rp = vtol.rollPost;
-            for (const sgn of [-1, 1]) {
-              plumes.push({
-                origin: [sgn * rp.x, rp.y, rp.z],
-                dir: [0, -1, 0],
-                r: 0.22,
-                len: (2.2 + 1.5 * openFrac) * (0.65 + 0.35 * thr),
-                kind: 'jetCold',
-              });
-            }
-          }
-        }
       }
-
       // 후방 3베어링 회전 덕트(3BSD) 2단 굴절 주노즐
       const nz = vtol.nozzle;
       const halfDir = [0, -Math.sin(viffRad * 0.5), -Math.cos(viffRad * 0.5)];
@@ -271,9 +250,10 @@
       pushOrientedNozzle(parts, p1, fullDir, nz.r * 0.96, 0.92, 'round', isHot);
 
       const exitP = [p1[0] + fullDir[0] * 0.88, p1[1] + fullDir[1] * 0.88, p1[2] + fullDir[2] * 0.88];
-      if (a.ab) {
+      // 리프트팬을 물린 상태에서는 애프터버너를 쓸 수 없다
+      if (a.ab && viffDeg <= 8) {
         plumes.push({ origin: exitP, dir: fullDir, r: nz.r * 0.94, len: (a.sigSupercruise ? 10.2 : 6.4), kind: a.sigSupercruise ? 'super' : 'ab' });
-      } else if (viffDeg > 8 && thr > 0.35) {
+      } else if (viffDeg > 8 && (thr > 0.35 || a.ab)) {
         plumes.push({ origin: exitP, dir: fullDir, r: nz.r * 0.82, len: 3.6 + 2.4 * thr, kind: 'jetHot' });
       }
       return true;
@@ -292,7 +272,7 @@
             dir: [0, -0.99, -0.14],
             r: 0.34 * (0.7 + 0.3 * openFrac),
             len: (3.2 + 2.4 * openFrac) * (0.7 + 0.35 * thr),
-            kind: 'liftJet',
+            kind: 'jetHot',
           });
         }
       }
@@ -328,11 +308,10 @@
     }
 
     if (vtol.type === 'augmentor') {
-      // XFV-12A 추력 증강 날개: 노즐 전환 각도만큼 주익·카나드 후연 이젝터 덧문이 아래로 열리고, 덧문 틈새로 증강 배기(주변 공기 혼합 저온류)가 분사된다.
+      // XFV-12A 추력 증강 날개: 노즐 전환 각도만큼 주익·카나드 후연 이젝터 덧문이 아래로 열린다. 덧문에서 나오는 증강 배기는 찬 공기와 섞여 화염이 보이지 않는다.
       // 전환이 진행될수록 엔진 배기가 덕트로 돌아가 후방 주노즐 화염은 줄어든다 (전환 중 애프터버너 화염 없음)
       const thrN = _clamp(thr, 0.3, 1.0);
       const dA = openFrac * 70 * DEG;
-      const jetDir = _norm([0, -1, -0.28 * (1 - openFrac) - 0.08]);
       for (const sl of [vtol.wing, vtol.canard]) {
         if (!sl) continue;
         const ch = sl.chord || 0.6;
@@ -340,12 +319,6 @@
         for (const sgn of [-1, 1]) {
           const x0 = sgn * sl.xIn, x1 = sgn * sl.xOut;
           parts.push([[[x0, sl.y, sl.z], [x1, sl.y, sl.z], [x1, sl.y - dy, sl.z - dz], [x0, sl.y - dy, sl.z - dz]], 0.70, 'bodyDark']);
-          if (openFrac > 0.15 && (thr > 0.25 || viffDeg > 12)) {
-            for (let i = 0; i < 3; i++) {
-              const fx = x0 + (x1 - x0) * (i + 0.5) / 3;
-              plumes.push({ origin: [fx, sl.y - dy * 0.6, sl.z - dz * 0.4], dir: jetDir, r: 0.20, len: (1.8 + 2.2 * openFrac) * (0.7 + 0.35 * thrN), kind: 'jetCold' });
-            }
-          }
         }
       }
       const nz = vtol.nozzle;
@@ -372,7 +345,7 @@
         pushOrientedNozzle(parts, piv, liftDir, lf.r, lf.len || 1.3, 'round', viffDeg > 8 && thr > 0.3);
         if (viffDeg > 8 && (thr > 0.25 || a.ab)) {
           const ex = [piv[0] + liftDir[0] * (lf.len || 1.3), piv[1] + liftDir[1] * (lf.len || 1.3), piv[2] + liftDir[2] * (lf.len || 1.3)];
-          plumes.push({ origin: ex, dir: liftDir, r: lf.r * 0.86, len: (3.4 + 3.2 * openFrac) * (0.7 + 0.35 * _clamp(thr, 0.3, 1.0)), kind: 'liftJet' });
+          plumes.push({ origin: ex, dir: liftDir, r: lf.r * 0.86, len: (3.4 + 3.2 * openFrac) * (0.7 + 0.35 * _clamp(thr, 0.3, 1.0)), kind: 'jetHot' });
         }
       }
       const mn = vtol.main;
