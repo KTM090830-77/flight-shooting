@@ -1,0 +1,396 @@
+// [ww2/ui.js] 본편과 같은 형식의 격납고 · HUD · 일시정지 · 결과 화면.
+// 챔퍼 박스, 글꼴, 방위/속도/고도 테이프, 피치 래더, 무전 창은 본편 render/hud.js · render/ui.js 의 함수를 그대로 쓴다.
+// 아래 전역은 그 함수들이 본편(render/world.js · sim)에서 받던 것을 이 화면에 맞게 마련한 것이다.
+let VW = 1280, VH = 720, FOCAL = 900;
+const CAM = { pos: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] };
+const toCam = (p) => { const d = V.sub(p, CAM.pos); return [V.dot(d, CAM.r), V.dot(d, CAM.u), V.dot(d, CAM.f)]; };
+const toScr = (c) => [VW / 2 + (c[0] / c[2]) * FOCAL, VH / 2 - (c[1] / c[2]) * FOCAL];
+function proj(p) { const c = toCam(p); return c[2] < 1 ? null : toScr(c); }
+function terrainH() { return 0; }
+function soundSpd(h) { return Math.max(295, 340 - 0.004 * h); }
+function swingAero(P) { return { aStall: P.aStall }; }
+function vSpeeds() { return { v1: 0, vr: 0, vref: 0 }; }
+// 속도 테이프의 최적 속도(파란 띠): 코너 속도
+function calcSpeedAgility(ac, kt) {
+  const optKt = (ac && ac.optKt) || 220;
+  return { optKt, closeness: clamp(1 - Math.abs(kt - optKt) / 110, 0, 1), spec: { bandHalfKt: 70 } };
+}
+
+const KT = 1.94384;
+const WW2_SKILL_UI = { rookie: ['EASY', '#6cf'], regular: ['NORMAL', '#7dff8a'], ace: ['ACE', '#ff5a5a'] };
+const WW2_PART_NAMES = { pilot: '조종석', fuel: '연료탱크', engine: '엔진', wingL: '왼쪽 날개', wingR: '오른쪽 날개', tail: '꼬리', fuselage: '동체' };
+
+function ww2Button(ctx, hits, x, y, w, h, label, act, on, col, size) {
+  drawChamferBox(ctx, x, y, w, h, on ? 'rgba(50, 95, 55, 0.92)' : 'rgba(18, 28, 24, 0.80)', col || (on ? '#ff5' : '#365'), 6, on ? 2 : 1.3);
+  txtFit(ctx, label, x + w / 2, y + h / 2 + 4, w - 10, on ? '#ff5' : '#bfe8d0', 'center', size || 12, 8);
+  hits.push({ x, y, w, h, act });
+}
+
+// ---------- 3D 모델 ----------
+const WW2_LIGHT = V.norm([0.3, 1, -0.25]);
+function ww2DrawModel(ctx, key, pos, B, opt) {
+  const o = opt || {};
+  const toW = (q) => V.add(pos, V.add(V.add(V.mul(B.r, q[0]), V.mul(B.u, q[1])), V.mul(B.f, q[2])));
+  const queue = [];
+  for (const face of WW2_MODELS[key]) {
+    // 조종석 시점에서는 내 조종석 주변을 그리지 않는다
+    if (o.own && (face.part === 'canopy' || face.part === 'prop' || (face.part === 'fuselage' && face.pts[0][2] < 1.0))) continue;
+    if (face.part === 'prop' && o.stopped) continue;
+    const w = face.pts.map(toW);
+    const n = V.norm(V.cross(V.sub(w[1], w[0]), V.sub(w[2], w[0])));
+    const k = 0.72 + 0.34 * Math.abs(V.dot(n, WW2_LIGHT));
+    const alpha = face.part === 'prop' ? 0.16 : 1;
+    const c = face.col;
+    queue.push({ w, fill: `rgba(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0},${alpha})`, stroke: null, layer: face.layer });
+  }
+  const GL = typeof window !== 'undefined' ? window.AircraftGL : null;
+  if (GL && GL.isAvailable() && GL.renderQueue(ctx, queue, CAM, VW, VH, FOCAL)) return;
+  const rank = { opaque: 0, accent: 0, translucent: 1 };
+  const depth = (it) => it.w.reduce((s, q) => s + toCam(q)[2], 0) / it.w.length;
+  queue.sort((a, b) => (rank[a.layer] - rank[b.layer]) || (depth(b) - depth(a)));
+  for (const it of queue) ww2FillPoly(ctx, it.w, it.fill);
+}
+function ww2ClipNear(cp) {
+  const out = [];
+  for (let i = 0; i < cp.length; i++) {
+    const a = cp[i], b = cp[(i + 1) % cp.length], ina = a[2] >= 1, inb = b[2] >= 1;
+    if (ina) out.push(a);
+    if (ina !== inb) { const t = (1 - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 1]); }
+  }
+  return out;
+}
+function ww2FillPoly(ctx, pts, col) {
+  const cp = ww2ClipNear(pts.map(toCam));
+  if (cp.length < 3) return;
+  ctx.beginPath();
+  cp.forEach((c, i) => { const s = toScr(c); if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); });
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+}
+
+// ---------- 격납고 ----------
+function ww2DrawHangar(ctx, S) {
+  const hits = S.hits = [];
+  const o = S.opts, spec = WW2_AIRCRAFT.spit1, foe = WW2_AIRCRAFT.bf109e;
+  ctx.fillStyle = '#050b0e'; ctx.fillRect(0, 0, VW, VH);
+  ctx.strokeStyle = 'rgba(70, 180, 120, 0.08)'; ctx.lineWidth = 1;
+  const gStep = 44, gOff = (S.t * 8) % gStep;
+  for (let x = -gOff; x < VW; x += gStep) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, VH); ctx.stroke(); }
+  for (let y = -gOff; y < VH; y += gStep) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VW, y); ctx.stroke(); }
+  const padX = Math.max(24, Math.floor((VW - 1360) / 2)), usableW = VW - padX * 2;
+
+  // 머리띠: 제목 · 난이도 / 기능 버튼 / 임무 탭
+  const topY = 14, topH = 128;
+  drawChamferBox(ctx, padX, topY, usableW, topH, 'rgba(8, 20, 16, 0.92)', 'rgba(125, 255, 138, 0.45)', 12, 1.8);
+  txtFit(ctx, 'TACTICAL HANGAR — SORTIE PREPARATION [BATTLE OF BRITAIN 1940]', padX + 18, topY + 25, usableW - 250, '#7dff8a', 'left', 18, 11);
+  const sk = WW2_SKILL_UI[o.skill];
+  txtFit(ctx, `난이도 [${sk[0]}]: 상대 조종사 ${WW2_AI_SKILL[o.skill].label} (F키 변경)`, padX + 18, topY + 48, usableW * 0.55, sk[1], 'left', 12, 8.5);
+  Object.keys(WW2_SKILL_UI).forEach((k, i) => {
+    const [label, col] = WW2_SKILL_UI[k], x = padX + usableW - 14 - (3 - i) * 72;
+    drawChamferBox(ctx, x, topY + 8, 68, 22, o.skill === k ? 'rgba(50, 95, 55, 0.92)' : 'rgba(18, 28, 24, 0.80)', o.skill === k ? col : '#365', 5, o.skill === k ? 2 : 1);
+    txt(ctx, label, x + 34, topY + 23, o.skill === k ? col : '#789', 'center', 11);
+    hits.push({ x, y: topY + 8, w: 68, h: 22, act: 'skill:' + k });
+  });
+  const half = (usableW - 36 - 8) / 2;
+  ww2Button(ctx, hits, padX + 18, topY + 65, half, 24, '◀ [Backspace] 본편 격납고', 'main', false, '#4ab8e8', 11);
+  ww2Button(ctx, hits, padX + 26 + half, topY + 65, half, 24, '[H] 조작 · 비행 요령', 'help', false, '#58d8ff', 11);
+  ww2Button(ctx, hits, padX + 18, topY + 95, half, 26, 'M1 해협 상공 1대1 요격', 'mode:duel', o.mode === 'duel');
+  ww2Button(ctx, hits, padX + 26 + half, topY + 95, half, 26, '★ 아레나·자유비행', 'mode:free', o.mode === 'free');
+
+  const mainY = topY + topH + 10, mainH = VH - mainY - 48;
+  const leftW = Math.max(240, Math.floor(usableW * 0.23)), rightW = Math.max(320, Math.floor(usableW * 0.31));
+  const centerW = usableW - leftW - rightW - 28;
+  const leftX = padX, centerX = leftX + leftW + 14, rightX = centerX + centerW + 14;
+
+  // 좌: 기체 목록
+  drawChamferBox(ctx, leftX, mainY, leftW, mainH, 'rgba(8, 20, 16, 0.90)', 'rgba(90, 180, 130, 0.45)', 12, 1.5);
+  txtFit(ctx, 'AIRCRAFT ROSTER (1)', leftX + 16, mainY + 26, leftW - 32, '#7dff8a', 'left', 14, 10);
+  ctx.strokeStyle = 'rgba(125,255,138,0.25)'; ctx.beginPath(); ctx.moveTo(leftX + 12, mainY + 36); ctx.lineTo(leftX + leftW - 12, mainY + 36); ctx.stroke();
+  drawChamferBox(ctx, leftX + 12, mainY + 44, leftW - 24, 52, 'rgba(45, 95, 60, 0.82)', '#ff5', 7, 2.2);
+  ctx.fillStyle = '#ff5'; ctx.fillRect(leftX + 12, mainY + 50, 4, 40);
+  txtFit(ctx, spec.name, leftX + 24, mainY + 69, leftW - 46, '#ff5', 'left', 16, 10);
+  txtFit(ctx, 'RAF 단발 요격 전투기', leftX + 24, mainY + 89, leftW - 44, '#bfe8d0', 'left', 11, 8.5);
+  txtFit(ctx, `상대: ${foe.name} (Luftwaffe)`, leftX + 14, mainY + mainH - 10, leftW - 28, '#9ab', 'left', 11, 8);
+
+  // 중: 3D 전시
+  drawChamferBox(ctx, centerX, mainY, centerW, mainH, 'rgba(8, 22, 18, 0.88)', 'rgba(90, 200, 145, 0.5)', 14, 1.8);
+  txtFit(ctx, spec.name, centerX + 24, mainY + 38, centerW - 48, '#fff', 'left', 32, 15);
+  txtFit(ctx, '영국 단발 저익 요격 전투기 / Merlin III · .303 Browning ×8', centerX + 24, mainY + 62, centerW - 48, '#8de4ff', 'left', 14, 9.5);
+  let tx = centerX + 24;
+  for (const [t, col] of [['[전투기]', '#ffd24a'], ['타원익 · 선회 우위', '#7dff8a'], ['음의 G 연료 끊김', '#ff9a4a']]) {
+    const w = measureTxtW(ctx, t, 11) + 16;
+    if (tx + w > centerX + centerW - 16) break;
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.strokeRect(tx, mainY + 76, w, 20);
+    txt(ctx, t, tx + w / 2, mainY + 90, col, 'center', 11);
+    tx += w + 8;
+  }
+  const cx = centerX + centerW / 2, cy = mainY + mainH * 0.55;
+  ctx.strokeStyle = 'rgba(125,255,138,0.22)';
+  for (const k of [1, 0.64]) { ctx.beginPath(); ctx.ellipse(cx, cy + 10, centerW * 0.36 * k, centerW * 0.20 * k, 0, 0, Math.PI * 2); ctx.stroke(); }
+  CAM.pos = [0, 0, 0]; CAM.r = [1, 0, 0]; CAM.u = [0, 1, 0]; CAM.f = [0, 0, 1];
+  const depth = 12.5 * FOCAL / Math.max(200, centerW * 0.82);
+  const pos = [(cx - VW / 2) * depth / FOCAL, -(cy - VH / 2) * depth / FOCAL, depth];
+  const yaw = S.t * 0.5, tilt = -0.42;
+  let f = [Math.sin(yaw), 0, Math.cos(yaw)], u = [0, 1, 0], r = V.cross(u, f);
+  f = rotV(f, [1, 0, 0], tilt); u = rotV(u, [1, 0, 0], tilt); r = rotV(r, [1, 0, 0], tilt);
+  ww2DrawModel(ctx, 'spit1', pos, { r, u, f });
+
+  // 우: 제원 · 무장 · 보조 · 출격
+  drawChamferBox(ctx, rightX, mainY, rightW, mainH, 'rgba(8, 20, 16, 0.90)', 'rgba(90, 180, 130, 0.45)', 12, 1.5);
+  const x = rightX + 18, w = rightW - 36;
+  txt(ctx, 'PERFORMANCE SPECS', x, mainY + 26, '#7dff8a', 'left', 13);
+  const launchH = 46, fixedH = 176 + launchH;
+  const rows = [
+    ['최고 속도 (해면 / 5,000m)', '246 / 308 kt', 0.62, '#ffaa44'],
+    ['상승률', '약 14 m/s', 0.70, '#5cf'],
+    ['지속 선회 (1,000m)', '약 16초', 0.85, '#7dff8a'],
+    ['실속 속도 (IAS)', '약 70 kt', 0.55, '#ffd24a'],
+    ['엔진 (정격 / 비상)', 'Merlin III · 5분', 0.60, '#8de4ff'],
+    ['탄약 (.303 ×8)', '2,400발', 0.75, '#c8ffd8'],
+  ];
+  const rowH = clamp(Math.floor((mainH - 44 - fixedH) / rows.length), 22, 36);
+  rows.forEach((r2, i) => drawStatBar(ctx, r2[0], r2[1], r2[2], x, mainY + 48 + i * rowH, w, r2[3]));
+  let y = mainY + 48 + rows.length * rowH + 6;
+  txt(ctx, 'WEAPON LOADOUT', x, y + 6, '#7dff8a', 'left', 13);
+  drawChamferBox(ctx, x, y + 14, w, 40, 'rgba(45, 95, 60, 0.82)', '#ff5', 7, 2);
+  txtFit(ctx, '▶ SET 1', x + 12, y + 30, w - 24, '#ff5', 'left', 12, 9);
+  txtFit(ctx, '.303 Browning ×8 (각 300발 · 수렴 250m)', x + 12, y + 47, w - 24, '#fff', 'left', 12, 8.5);
+  y += 66;
+  txt(ctx, '조작 보조', x, y + 8, '#8de4ff', 'left', 11);
+  const bw = (w - 6) / 2;
+  [['rudder', '자동 러더'], ['radiator', '자동 냉각기'], ['smooth', '입력 완화'], ['marks', '표적 표시']].forEach(([k, label], i) => {
+    ww2Button(ctx, hits, x + (i % 2) * (bw + 6), y + 14 + Math.floor(i / 2) * 28, bw, 24, `${label}: ${o[k] ? 'ON' : 'OFF'}`, 'opt:' + k, o[k], o[k] ? '#7dff8a' : '#365', 11);
+  });
+  drawChamferBox(ctx, x, mainY + mainH - launchH - 12, w, launchH, 'rgba(28, 92, 54, 0.94)', '#7dff8a', 8, 2);
+  txtFit(ctx, '▶ [Enter] SORTIE LAUNCH (작전 출격)', x + w / 2, mainY + mainH - 12 - launchH / 2 + 5, w - 20, '#fff', 'center', 15, 10);
+  hits.push({ x, y: mainY + mainH - launchH - 12, w, h: launchH, act: 'launch' });
+  txtFit(ctx, 'M: 임무   |   F: 난이도   |   H: 조작   |   Enter: 출격   |   Backspace: 본편', VW / 2, VH - 18, usableW, '#bfe8d0', 'center', 13, 9);
+}
+
+// ---------- 비행 HUD ----------
+// 본편 HUD 함수가 읽는 모양으로 옮긴다
+function ww2HudPlayer(S) {
+  const me = S.me, rhoK = Math.sqrt(ww2Rho(me.pos[1]) / 1.225);
+  const vs1 = Math.sqrt(2 * me.spec.mass * G0 / (1.225 * me.spec.S * me.spec.clMax));
+  const tracks = {};
+  if (S.foe && S.foe.alive && S.opts.marks) tracks.foe = { e: S.foe, pos: S.foe.pos };
+  return {
+    pos: me.pos, vel: me.vel, f: me.B.f, G: me.G, aoa: me.alpha, aStall: me.spec.stallDeg * D2R,
+    onGround: false, gear: false, ac: { fcsG: 8, optKt: Math.round(vs1 * Math.sqrt(8) / rhoK * KT / 5) * 5 },
+    radar: { tgt: tracks.foe ? 'foe' : null, tracks },
+  };
+}
+
+function ww2DrawMarks(ctx, S) {
+  const me = S.me, foe = S.foe;
+  if (!foe || !foe.alive || !S.opts.marks) return;
+  const d = V.dist(foe.pos, me.pos);
+  if (d > 8000) return;
+  const s = proj(foe.pos);
+  if (!s) return;
+  const sz = 14;
+  ctx.strokeStyle = '#ff5555'; ctx.lineWidth = 1.6; ctx.strokeRect(s[0] - sz, s[1] - sz, sz * 2, sz * 2);
+  txt(ctx, `${foe.spec.name} ${(d / 1000).toFixed(1)}km`, s[0], s[1] - sz - 6, '#ff5555', 'center', 11);
+}
+
+function ww2DrawDoll(ctx, me, cx, cy) {
+  ctx.fillStyle = 'rgba(4, 12, 10, 0.85)'; ctx.beginPath(); ctx.arc(cx, cy, 41, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(125, 255, 138, 0.28)'; ctx.lineWidth = 1; ctx.stroke();
+  const part = (name, pts) => {
+    const h = name ? ww2Health(me, name) : 1;
+    ctx.beginPath(); pts.forEach(([dx, dy], i) => (i ? ctx.lineTo(cx + dx, cy + dy) : ctx.moveTo(cx + dx, cy + dy))); ctx.closePath();
+    ctx.fillStyle = h <= 0 ? 'rgba(120, 20, 24, 0.9)' : h < 0.6 ? 'rgba(150, 110, 20, 0.85)' : 'rgba(40, 150, 80, 0.55)';
+    ctx.fill();
+    ctx.strokeStyle = h <= 0 ? '#ff5555' : h < 0.6 ? '#ffd24a' : '#7dff8a'; ctx.lineWidth = 1.2; ctx.stroke();
+  };
+  part('wingL', [[-4, -8], [-18, -7], [-31, -1], [-34, 3], [-24, 5], [-4, 5]]);
+  part('wingR', [[4, -8], [18, -7], [31, -1], [34, 3], [24, 5], [4, 5]]);
+  part('tail', [[-3, 20], [-14, 24], [-13, 29], [13, 29], [14, 24], [3, 20]]);
+  part(null, [[-4, -10], [4, -10], [3, 24], [-3, 24]]);
+  part('engine', [[-4, -26], [0, -31], [4, -26], [5, -10], [-5, -10]]);
+  part('fuel', [[-4, -9], [4, -9], [4, -2], [-4, -2]]);
+  part('pilot', [[-3, 0], [3, 0], [3, 10], [-3, 10]]);
+}
+
+function ww2DrawPanels(ctx, S) {
+  const me = S.me, W = S.world;
+  const py = VH - 175, ph = 155;
+  // 좌하: 엔진 · 미끄럼계 (본편의 레이더 자리)
+  drawChamferBox(ctx, 16, py, 224, ph, 'rgba(5, 16, 12, 0.82)', 'rgba(90, 200, 135, 0.5)', 9, 1.5);
+  txt(ctx, 'ENGINE // MERLIN III', 28, py + 17, '#7dff8a', 'left', 11);
+  txt(ctx, `냉각수 ${Math.round(me.temp)}°C`, 28, py + 42, me.temp > 112 ? '#ff5555' : '#cfe8d8', 'left', 12);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(28, py + 48, 200, 6);
+  ctx.fillStyle = me.temp > 112 ? '#ff5555' : '#7dff8a'; ctx.fillRect(28, py + 48, 200 * clamp((me.temp - 40) / 100, 0, 1), 6);
+  txt(ctx, `냉각기 ${Math.round(me.rad * 100)}% ${me.assist.radiator ? '(자동)' : '[R]'}`, 28, py + 74, '#9bc', 'left', 11);
+  txt(ctx, me.cut ? '⚠ 연료 끊김' : me.coolantLeak ? '⚠ 냉각수 누출' : '연료 공급 정상', 28, py + 92, me.cut || me.coolantLeak ? '#ff6a4a' : '#9bc', 'left', 11);
+  const bx = 128;
+  txt(ctx, `SLIP (공 쪽 러더)`, bx, py + 116, '#9bc', 'center', 10);
+  ctx.strokeStyle = 'rgba(125,255,138,0.6)'; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 70, py + 124, 140, 18);
+  ctx.beginPath(); ctx.moveTo(bx - 11, py + 124); ctx.lineTo(bx - 11, py + 142); ctx.moveTo(bx + 11, py + 124); ctx.lineTo(bx + 11, py + 142); ctx.stroke();
+  ctx.fillStyle = '#f2f7f4'; ctx.beginPath(); ctx.arc(bx + clamp(me.beta * R2D * 9, -60, 60), py + 133, 8, 0, Math.PI * 2); ctx.fill();
+
+  // 기체 상태
+  const px = 250, pw = 246;
+  drawChamferBox(ctx, px, py, pw, ph, 'rgba(5, 16, 12, 0.82)', 'rgba(90, 200, 135, 0.5)', 9, 1.5);
+  txtFit(ctx, me.spec.name.toUpperCase(), px + 12, py + 17, pw - 110, '#7dff8a', 'left', 12, 8.5);
+  txtFit(ctx, me.assist.rudder ? 'RUDDER AUTO' : 'RUDDER MAN', px + pw - 10, py + 17, 92, me.assist.rudder ? '#8ab' : '#fa4', 'right', 11, 8.5);
+  ctx.strokeStyle = 'rgba(125,255,138,0.22)'; ctx.beginPath(); ctx.moveTo(px + 8, py + 23); ctx.lineTo(px + pw - 8, py + 23); ctx.stroke();
+  ww2DrawDoll(ctx, me, px + 46, py + 68);
+  const rx = px + 96, rw = pw - 108;
+  const wep = me.wep && me.throttle > 0.95;
+  txt(ctx, `THR ${Math.round(me.throttle * 100)}%`, rx, py + 40, '#9bc', 'left', 11);
+  txt(ctx, wep ? 'BOOST ON' : 'RATED', rx + rw, py + 40, wep ? '#ff7b33' : '#7dff8a', 'right', 11);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(rx, py + 44, rw, 7);
+  ctx.fillStyle = wep ? '#ff7b33' : '#7dff8a'; ctx.fillRect(rx, py + 44, rw * me.throttle, 7);
+  txt(ctx, 'BOOST', rx, py + 66, '#9bc', 'left', 11);
+  txt(ctx, `${Math.ceil(me.wepLeft)}s`, rx + rw, py + 66, '#ffd24a', 'right', 11);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(rx, py + 70, rw, 6);
+  ctx.fillStyle = '#ffd24a'; ctx.fillRect(rx, py + 70, rw * me.wepLeft / me.spec.engine.wep.limit, 6);
+  const hurt = Object.keys(me.hp).filter((k) => ww2Health(me, k) < 0.6).map((k) => WW2_PART_NAMES[k]);
+  txtFit(ctx, hurt.length ? 'DMG: ' + hurt.join(' · ') : 'SYS: ALL NOMINAL', rx, py + 93, rw, hurt.length ? '#ff6a4a' : '#7dff8a', 'left', 10, 8);
+  let pillX = px + 12;
+  for (const [t, col] of [[me.spin ? 'SPIN!' : me.stalled ? 'STALL' : 'FLY:OK', me.spin || me.stalled ? '#ff5555' : '#7dff8a'], [`RAD:${Math.round(me.rad * 100)}%`, '#5cf'], [me.wep ? 'BOOST:ARM' : 'BOOST:OFF', me.wep ? '#ff7b33' : '#789']]) {
+    const w2 = Math.ceil(measureTxtW(ctx, t, 10)) + 12;
+    ctx.fillStyle = 'rgba(14, 34, 26, 0.9)'; ctx.fillRect(pillX, py + 125, w2, 20);
+    ctx.strokeStyle = col; ctx.strokeRect(pillX, py + 125, w2, 20);
+    txt(ctx, t, pillX + w2 / 2, py + 139, col, 'center', 10);
+    pillX += w2 + 5;
+  }
+
+  // 우하: 무장
+  const wl = me.spec.guns.map((g, i) => [4, `${g.name} ×${g.pos.length}`, me.ammo[i]]);
+  const rowH = 22, wh = 28 + (wl.length + 1) * rowH + 6, ww = 250, wx = VW - ww - 16, wy = VH - wh - 20;
+  drawChamferBox(ctx, wx, wy, ww, wh, 'rgba(5, 16, 12, 0.82)', 'rgba(90, 200, 135, 0.5)', 9, 1.5);
+  txt(ctx, 'WEAPONS BAY // LOADOUT', wx + 12, wy + 17, '#7dff8a', 'left', 11);
+  let ry = wy + 24;
+  for (const [n, nm, cnt] of wl) {
+    drawChamferBox(ctx, wx + 6, ry, ww - 12, rowH - 2, 'rgba(45, 105, 65, 0.85)', '#ffea55', 4, 1.6);
+    txt(ctx, `[${n}]`, wx + 13, ry + 14, '#fff', 'left', 12);
+    txtFit(ctx, nm, wx + 40, ry + 14, ww - 92, '#ffea55', 'left', 12, 9);
+    txt(ctx, String(cnt), wx + ww - 14, ry + 14, cnt > 0 ? '#fff' : '#ff5555', 'right', 13);
+    ry += rowH;
+  }
+  txtFit(ctx, `명중 ${me.hits} / 발사 ${me.fired}`, wx + 14, ry + 14, ww - 26, '#8ab', 'left', 11, 8.5);
+
+  // 좌상: 임무 카드
+  const cardW = Math.min(430, Math.floor(VW * 0.34));
+  drawChamferBox(ctx, 16, 14, cardW, 64, 'rgba(6, 18, 14, 0.78)', '#7dff8a', 8, 1.6);
+  ctx.fillStyle = '#7dff8a'; ctx.fillRect(16, 14, 4, 64);
+  txtFit(ctx, S.foe ? 'M1 // CHANNEL INTERCEPT' : 'ARENA // FREE FLIGHT', 28, 32, cardW - 20, '#7dff8a', 'left', 13, 9.5);
+  txtFit(ctx, S.foe ? `적기 ${S.foe.alive ? 1 : 0}기 (${S.foe.spec.name})  ·  KILLS ${S.foe.alive ? 0 : 1}` : '실속 · 스핀 · 사격 연습', 28, 51, cardW - 20, '#e8f6ee', 'left', 12, 9);
+  txtFit(ctx, '영국 해협 상공  ·  북쪽이 영국 해안', 28, 69, cardW - 20, '#8de4ff', 'left', 11, 8.5);
+  // 우상: 난이도 카드
+  const sk = WW2_SKILL_UI[S.opts.skill], bw = 264, bX = VW - bw - 16;
+  drawChamferBox(ctx, bX, 14, bw, 56, 'rgba(6, 18, 14, 0.78)', 'rgba(125, 255, 138, 0.45)', 7, 1.4);
+  txt(ctx, `DIFF: ${sk[0]}`, bX + 12, 31, sk[1], 'left', 12);
+  txt(ctx, 'VISUAL', bX + bw - 12, 31, '#7dff8a', 'right', 11.5);
+  txt(ctx, `SCORE / KILLS: ${S.foe && !S.foe.alive ? 1 : 0}`, bX + 12, 47, '#cfe8d8', 'left', 11);
+  const t = Math.floor(W.t);
+  txt(ctx, `T+${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')} · CLEAR`, bX + 12, 62, '#8de4ff', 'left', 9.5);
+}
+
+function ww2DrawWarnings(ctx, S) {
+  const me = S.me, warn = [];
+  if (me.fire > 0) warn.push(['⚠ ENGINE FIRE — 화재', '#ff3333', 100]);
+  if (me.spin) warn.push(['⚠ SPIN — 반대쪽 러더(Q/E) + 조종간 살짝 앞으로', '#ff2233', 95]);
+  else if (me.stalled) warn.push(['STALL WARNING', '#ffaa33', 70]);
+  else if (me.buffet > 0.3) warn.push(['BUFFET — 실속 직전', '#ffaa33', 60]);
+  if (me.cut) warn.push(['ENGINE CUT — 음의 G', '#ff6644', 80]);
+  if (me.temp > 112) warn.push(['COOLANT OVERHEAT', '#ff3333', 75]);
+  if (me.pos[1] < 400 && me.vel[1] < -15) warn.push(['⚠ PULL UP', '#ff2233', 99]);
+  warn.sort((a, b) => b[2] - a[2]);
+  warn.slice(0, 3).forEach(([s, c], i) => {
+    if ((s.includes('PULL UP') || s.includes('SPIN')) && ((S.world.t * 7) | 0) % 2 !== 0) return;
+    const bw = Math.min(VW - 40, Math.max(240, Math.ceil(measureTxtW(ctx, s, 14)) + 36)), y = 72 + i * 28;
+    drawChamferBox(ctx, VW / 2 - bw / 2, y, bw, 24, 'rgba(28, 6, 8, 0.85)', c, 5, 1.8);
+    txtFit(ctx, s, VW / 2, y + 17, bw - 22, c, 'center', 14, 9.5);
+  });
+}
+
+function ww2DrawHud(ctx, S) {
+  const me = S.me, hp = ww2HudPlayer(S);
+  ctx.save();
+  drawPitchLadder(ctx, hp);
+  // 비행경로 표식 (본편과 같은 모양)
+  const fp = dirScr(me.vel);
+  if (fp) {
+    ctx.strokeStyle = HG; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(fp[0], fp[1], 8, 0, 7);
+    ctx.moveTo(fp[0] - 18, fp[1]); ctx.lineTo(fp[0] - 8, fp[1]); ctx.moveTo(fp[0] + 8, fp[1]); ctx.lineTo(fp[0] + 18, fp[1]);
+    ctx.moveTo(fp[0], fp[1] - 8); ctx.lineTo(fp[0], fp[1] - 15); ctx.stroke();
+  }
+  // 반사식 조준기: 기체에 고정되어 수렴 거리를 가리킨다
+  const aim = proj(V.add(me.pos, V.add(V.mul(me.B.f, me.spec.converge), V.mul(me.B.u, me.spec.cockpit[1]))));
+  if (aim) {
+    const rad = Math.tan(2.6 * D2R) * FOCAL;
+    ctx.strokeStyle = 'rgba(255,170,60,0.9)'; ctx.lineWidth = 1.6; ctx.beginPath();
+    ctx.arc(aim[0], aim[1], rad, 0, Math.PI * 2);
+    ctx.moveTo(aim[0] - rad - 12, aim[1]); ctx.lineTo(aim[0] - 12, aim[1]); ctx.moveTo(aim[0] + 12, aim[1]); ctx.lineTo(aim[0] + rad + 12, aim[1]);
+    ctx.stroke();
+    ctx.fillStyle = '#ffc050'; ctx.fillRect(aim[0] - 1.5, aim[1] - 1.5, 3, 3);
+  }
+  ww2DrawMarks(ctx, S);
+  drawCompassTape(ctx, {}, hp);
+  drawFlightTapes(ctx, {}, hp);
+  ww2DrawPanels(ctx, S);
+  ww2DrawWarnings(ctx, S);
+  const cur = S.msgs[0];
+  if (cur) {
+    // 본편 무전 창은 우하단 RWR 자리까지 비워 둔다. 여기는 RWR 이 없어 그 폭만큼 넓게 잡게 한다
+    const realVW = VW;
+    VW = realVW + 170;
+    drawRadioComms(ctx, { t: S.world.t, radioCur: cur, radioQueue: S.msgs.slice(1), over: null });
+    VW = realVW;
+  }
+  ctx.restore();
+}
+
+// ---------- 일시정지 · 결과 ----------
+function ww2DrawPause(ctx, S) {
+  const hits = S.hits = [];
+  ctx.fillStyle = 'rgba(4, 10, 14, 0.78)'; ctx.fillRect(0, 0, VW, VH);
+  const mw = Math.min(568, VW - 32), mh = 218, mx = (VW - mw) / 2, my = (VH - mh) / 2;
+  drawChamferBox(ctx, mx, my, mw, mh, 'rgba(8, 18, 16, 0.96)', '#7dff8a', 12, 2.2);
+  ctx.fillStyle = '#7dff8a'; ctx.fillRect(mx + 14, my + 12, 4, 34);
+  txtFit(ctx, 'TACTICAL PAUSE // SYSTEM SETTINGS', mx + 26, my + 27, mw - 120, '#7dff8a', 'left', 17, 11);
+  txtFit(ctx, `BATTLE OF BRITAIN  ·  ${S.me.spec.name}  ·  DIFF ${WW2_SKILL_UI[S.opts.skill][0]}`, mx + 26, my + 45, mw - 40, '#9ab8a8', 'left', 11.5, 8.5);
+  txt(ctx, '[ESC / P] 재개', mx + mw - 18, my + 32, '#5cf', 'right', 11.5);
+  const px = mx + 20, pw = mw - 40, half = (pw - 10) / 2;
+  const btn = (x, y, w, h, label, act, fill, col, tcol) => {
+    drawChamferBox(ctx, x, y, w, h, fill, col, 6, 1.6);
+    txtFit(ctx, label, x + w / 2, y + h / 2 + 5, w - 12, tcol, 'center', 12.5, 9);
+    hits.push({ x, y, w, h, act });
+  };
+  btn(px, my + 66, half, 30, `표적 표시: ${S.opts.marks ? 'ON' : 'OFF'}`, 'opt:marks', 'rgba(20, 48, 36, 0.88)', '#7dff8a', '#eefcf4');
+  btn(px + half + 10, my + 66, half, 30, '[H] 조작법 오버레이 열기/닫기', 'help', 'rgba(24, 40, 56, 0.88)', '#8de4ff', '#d6f2ff');
+  btn(px, my + 114, pw, 38, '▶ [ESC / P] 작전 재개 (RESUME)', 'resume', 'rgba(28, 92, 54, 0.94)', '#7dff8a', '#fff');
+  btn(px, my + 162, half, 36, '↻ 현재 미션 재시작', 'restart', 'rgba(66, 48, 22, 0.90)', '#ffd24a', '#ffea9a');
+  btn(px + half + 10, my + 162, half, 36, '◀ 격납고로 복귀', 'hangar', 'rgba(68, 24, 28, 0.90)', '#ff6a6a', '#ffc2c2');
+}
+
+function ww2DrawResult(ctx, S) {
+  const hits = S.hits = [];
+  const me = S.me, W = S.world, clear = me.alive;
+  ctx.fillStyle = 'rgba(5, 10, 14, 0.86)'; ctx.fillRect(0, 0, VW, VH);
+  const bw = Math.min(760, VW - 32), bh = 330, bx = (VW - bw) / 2, by = (VH - bh) / 2;
+  drawChamferBox(ctx, bx, by, bw, bh, 'rgba(10, 20, 18, 0.96)', clear ? '#7dff8a' : '#ff6a5a', 12, 2.4);
+  txtFit(ctx, `M1 CHANNEL INTERCEPT ${clear ? 'ACCOMPLISHED' : 'FAILED'} — TACTICAL SUMMARY`, VW / 2, by + 36, bw - 48, clear ? '#7dff8a' : '#ff6a5a', 'center', 22, 13);
+  txtFit(ctx, clear ? `적기 격추 (${S.foe ? S.foe.deadBy : ''})` : `실패 원인: ${me.deadBy}`, VW / 2, by + 62, bw - 56, clear ? '#ffd24a' : '#ff9a8a', 'center', 14, 10);
+  const t = Math.floor(W.t - W.overT);
+  const rows = [
+    ['비행 시간', `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`],
+    ['기총 명중률', `${me.fired ? Math.round(me.hits / me.fired * 100) : 0}% (${me.hits}/${me.fired})`],
+    ['남은 탄약', String(me.ammo.reduce((s, a) => s + a, 0))],
+    ['기체 손상', Object.keys(me.hp).filter((k) => ww2Health(me, k) < 1).map((k) => WW2_PART_NAMES[k]).join(' · ') || '없음'],
+  ];
+  drawChamferBox(ctx, bx + 28, by + 82, bw - 56, 150, 'rgba(5, 14, 14, 0.90)', 'rgba(90, 200, 145, 0.40)', 8, 1.3);
+  rows.forEach(([k, v], i) => {
+    txtFit(ctx, k, bx + 48, by + 112 + i * 32, bw * 0.3, '#9bc', 'left', 14, 10);
+    txtFit(ctx, v, bx + bw - 48, by + 112 + i * 32, bw * 0.55, '#fff', 'right', 14, 9);
+  });
+  const half = (bw - 66) / 2, y = by + bh - 66;
+  drawChamferBox(ctx, bx + 28, y, half, 44, 'rgba(28, 92, 54, 0.94)', '#7dff8a', 7, 2);
+  txtFit(ctx, '▶ [Enter] 재출격', bx + 28 + half / 2, y + 28, half - 16, '#fff', 'center', 14, 10);
+  hits.push({ x: bx + 28, y, w: half, h: 44, act: 'restart' });
+  drawChamferBox(ctx, bx + 38 + half, y, half, 44, 'rgba(68, 24, 28, 0.90)', '#ff6a6a', 7, 1.8);
+  txtFit(ctx, '◀ [Backspace] 격납고로 복귀', bx + 38 + half * 1.5, y + 28, half - 16, '#ffc2c2', 'center', 13.5, 9.5);
+  hits.push({ x: bx + 38 + half, y, w: half, h: 44, act: 'hangar' });
+}

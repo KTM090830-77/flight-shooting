@@ -174,41 +174,68 @@ function runScreenCheck() {
   const fails = [];
   const listeners = {};
   const listen = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
-  const g2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (k === 'createLinearGradient' || k === 'createRadialGradient') ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  const g2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (k === 'createLinearGradient' || k === 'createRadialGradient') ? () => ({ addColorStop() {} }) : k === 'measureText' ? (s) => ({ width: String(s).length * 7 }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
   const els = {};
-  const el = (id) => els[id] || (els[id] = { id, style: {}, checked: true, value: 'duel', classList: { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); }, toggle(c) { if (this.set.has(c)) this.set.delete(c); else this.set.add(c); } }, getContext: () => g2d, addEventListener: listen, blur() {} });
+  const el = (id) => els[id] || (els[id] = { id, style: {}, classList: { toggle() {} }, getContext: () => g2d, addEventListener: listen });
   const sandbox = {
     console, Math, JSON, Date, URLSearchParams,
-    document: { getElementById: el, querySelector: (q) => ({ value: q.includes('skill') ? 'regular' : 'duel' }) },
-    location: { search: '', href: '' }, innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
+    document: { getElementById: el }, location: { search: '', href: '' }, innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
     requestAnimationFrame: () => 0, addEventListener: listen,
   };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
-  for (const f of [...FILES, 'ww2/models.js', 'ww2/main.js']) new vm.Script(fs.readFileSync(path.join(GAME, f), 'utf8'), { filename: f }).runInContext(ctx);
-  const fire = (type, ev) => { for (const fn of listeners[type] || []) fn(Object.assign({ preventDefault() {}, repeat: false, button: 0, movementX: 4, movementY: -3, shiftKey: false, ctrlKey: false }, ev)); };
+  // index.html 의 로드 순서 그대로 (WebGL 렌더러는 제외: Canvas 2D 폴백을 쓴다)
+  const html = fs.readFileSync(path.join(GAME, 'ww2', 'index.html'), 'utf8');
+  for (const m of html.matchAll(/<script src="([^"]+)"/g)) {
+    if (m[1].endsWith('aircraft_gl.js')) continue;
+    const f = path.join(GAME, 'ww2', m[1]);
+    new vm.Script(fs.readFileSync(f, 'utf8'), { filename: m[1] }).runInContext(ctx);
+  }
+  const fire = (type, ev) => { for (const fn of listeners[type] || []) fn(Object.assign({ preventDefault() {}, repeat: false, button: 0, movementX: 4, movementY: -3, offsetX: 0, offsetY: 0, shiftKey: false, ctrlKey: false }, ev)); };
+  const key = (code, extra) => { fire('keydown', Object.assign({ code }, extra)); fire('keyup', { code }); };
+  const G = sandbox.WW2;
+  const click = (act) => {
+    G.render();
+    const h = G.S.hits.find((r) => r.act === act);
+    if (!h) { fails.push('button missing: ' + act); return; }
+    if (h.x < 0 || h.y < 0 || h.x + h.w > 1280 || h.y + h.h > 720) fails.push('button off screen: ' + act);
+    fire('mousedown', { offsetX: h.x + h.w / 2, offsetY: h.y + h.h / 2 });
+    fire('mouseup', {});
+  };
   let seed = 5;
   const rnd01 = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const CODES = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ShiftLeft', 'AltLeft'];
   for (const mode of ['duel', 'free']) {
-    sandbox.WW2.start({ mode, skill: 'ace', assist: { rudder: false, radiator: false }, smooth: mode === 'duel' });
+    click('mode:' + mode); click('skill:ace'); click('opt:rudder');
+    if (G.S.opts.mode !== mode || G.S.opts.skill !== 'ace') fails.push('hangar selection not applied');
+    click('launch');
+    if (!G.world) { fails.push('launch did not start'); continue; }
     fire('mousedown', {});
     for (let i = 0; i < 60 * 60; i++) {
       if (i % 45 === 0) fire(rnd01() < 0.5 ? 'keydown' : 'keyup', { code: CODES[Math.floor(rnd01() * CODES.length)] });
-      if (i % 600 === 100) fire('keydown', { code: 'KeyC' });
-      if (i % 900 === 200) fire('keydown', { code: 'KeyC', shiftKey: true });
-      if (i % 700 === 300) { fire('keydown', { code: 'KeyZ' }); fire('keydown', { code: 'KeyR' }); }
+      if (i % 600 === 100) key('KeyC');
+      if (i % 900 === 200) key('KeyC', { shiftKey: true });
+      if (i % 700 === 300) { key('KeyZ'); key('KeyR'); key('Tab'); }
       fire('mousemove', {});
-      sandbox.WW2.step(1 / 60);
-      if (i % 20 === 0) sandbox.WW2.render();
+      G.step(1 / 60);
+      if (i % 20 === 0) G.render();
     }
-    const W = sandbox.WW2.world;
-    for (const p of W.planes) if (!p.pos.every(Number.isFinite) || !p.B.f.every(Number.isFinite)) fails.push(mode + ' plane state not finite');
-    if (mode === 'duel' && !W.over && !W.planes.every((p) => p.alive)) fails.push('a dead plane must end the duel');
     fire('mouseup', {});
+    for (const p of G.world.planes) if (!p.pos.every(Number.isFinite) || !p.B.f.every(Number.isFinite)) fails.push(mode + ' plane state not finite');
+    if (mode === 'duel') {   // 결과 화면
+      G.world.planes[1].alive = false;
+      for (let i = 0; i < 150; i++) G.step(1 / 60);
+      click('hangar');
+      if (G.world !== null) fails.push('result screen must return to the hangar');
+      click('launch');
+    }
+    key('KeyP');
+    if (!G.paused) fails.push('P must pause');
+    click('opt:marks'); click('resume');
+    if (G.paused) fails.push('resume button must unpause');
+    key('Backspace');
+    if (G.world !== null) fails.push('Backspace must return to the hangar');
   }
-  fire('keydown', { code: 'Backspace' });
-  if (sandbox.WW2.world !== null) fails.push('Backspace must return to the menu');
   return fails;
 }
 

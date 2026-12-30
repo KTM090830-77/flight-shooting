@@ -71,4 +71,5 @@
 - 2차대전 모드는 본편과 별개다. 기체는 `AIRCRAFT` 가 아니라 `public/game/ww2/data.js` 의 `WW2_AIRCRAFT` 에 등록하며, 1절의 제트 엔진 필드(`wetN` · `dryN` · `burnDry` 등)와 파일런 · 테크트리 · 배틀패스 규칙을 적용하지 않는다.
 - 엔진은 마력 곡선(해면 · 전개 고도)과 프로펠러 효율로 적는다. 성능 기준값과 출처를 `data.js` 머리말에 적고, `scripts/ww2_check.cjs` 의 허용 범위도 함께 갱신한다.
 - 고증 원칙은 같다: 실기의 무장 · 장탄수 · 버릇(음의 G 연료 차단, 슬랫 등)을 따른다. 표식은 철십자만 쓰고 하켄크로이츠는 넣지 않는다.
+- 화면은 본편과 같은 형식을 유지한다. `ww2/ui.js` 는 본편 `render/hud.js` · `render/ui.js` 의 그리기 함수를 직접 불러 쓰므로, 그 함수들이 새 전역을 읽게 되면 `ww2/ui.js` 에도 마련해야 한다(`ww2_check.cjs` 가 잡는다).
 - 설계 결정은 `docs/HISTORICAL_CAMPAIGN.md` 를 따른다. `scripts/audit.cjs` 가 `ww2_check.cjs` 를 함께 실행한다.

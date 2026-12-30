@@ -5,62 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Unsung Ace — 영국 본토 항공전 (시험판)</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #10140f; color: #e8e2c8; font-family: 'Malgun Gothic', sans-serif; }
-  canvas { width: 100vw; height: 100vh; display: block; }
-  .panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); max-height: 90vh; overflow: auto;
-    background: rgba(24, 28, 20, 0.96); border: 1px solid #7d775f; padding: 20px 26px; line-height: 1.7; }
-  .hide { display: none; }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  h2 { font-size: 14px; margin: 14px 0 4px; color: #d8c98a; }
-  label { margin-right: 14px; cursor: pointer; }
-  button, a.btn { font: inherit; color: #10140f; background: #d8c98a; border: 0; padding: 6px 22px; cursor: pointer; text-decoration: none; display: inline-block; }
-  a.btn { background: #6d6a58; color: #e8e2c8; margin-left: 8px; }
-  #help { top: auto; bottom: 150px; left: 12px; transform: none; width: 360px; font-size: 13px; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: Consolas, monospace; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #help { position: fixed; top: 60px; left: 20px; background: rgba(0,0,0,.82); color: #cfe; padding: 12px 16px; font-size: 13px; line-height: 1.6; border: 1px solid #2a6; max-width: 520px; z-index: 10; }
+  #help.hide { display: none; }
+  #help b { color: #7dff8a; }
+  #help .section { color: #ffd24a; margin-top: 4px; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
-<div id="menu" class="panel">
-  <h1>영국 본토 항공전 — 비행 시험 (0단계)</h1>
-  <div>Spitfire Mk Ia 로 비행합니다. 상대는 Bf 109 E-4 입니다.</div>
-  <h2>방식</h2>
-  <label><input type="radio" name="mode" value="duel" checked> 1대1 교전</label>
-  <label><input type="radio" name="mode" value="free"> 자유 비행</label>
-  <h2>상대 실력</h2>
-  <label><input type="radio" name="skill" value="rookie"> 신병</label>
-  <label><input type="radio" name="skill" value="regular" checked> 숙련</label>
-  <label><input type="radio" name="skill" value="ace"> 에이스</label>
-  <h2>조작 보조</h2>
-  <label><input type="checkbox" id="aRudder" checked> 자동 러더</label>
-  <label><input type="checkbox" id="aRad" checked> 자동 냉각기</label>
-  <label><input type="checkbox" id="aSmooth" checked> 키보드 입력 완화</label>
-  <h2>조작</h2>
-  <div>S / W 기수 올림 / 내림 · A / D 롤 · Q / E 러더 · Space / Shift(Ctrl) 출력 · Z 비상 출력<br>
-  마우스 좌클릭 사격 · C 시점 · Shift+C 적기 눈으로 추적 · 왼쪽 Alt+마우스 둘러보기<br>
-  R 냉각기(자동 끔) · H 도움말 · P 일시정지 · Enter 다시 시작 · Backspace 메뉴</div>
-  <p><button id="start">출격</button><a class="btn" href="../index.html">본편으로</a></p>
-</div>
-
-<div id="help" class="panel hide">
-  <b>조작</b><br>
-  S / W 기수 올림 / 내림 · A / D 롤 · Q / E 러더<br>
-  Space / Shift(Ctrl) 출력 · Z 비상 출력(5분)<br>
-  좌클릭 사격 · C 시점 · Shift+C 추적 시점 · Alt+마우스 둘러보기<br>
-  <b>비행 요령</b><br>
-  당기면 진동이 먼저 오고, 더 당기면 실속합니다.<br>
-  스핀: 도는 반대쪽 러더를 차고 조종간을 살짝 앞으로.<br>
-  조종석 시점에서 음의 G 를 주면 엔진이 끊깁니다. 급강하는 뒤집어서 당기세요.<br>
-  Bf 109 보다 선회가 빠릅니다. 선회전으로 끌어들이세요.
+<div id="help" class="hide">
+  <b>조작 안내 (H: 도움말 토글 · ESC/P: 일시정지)</b><br>
+  <div class="section"><b>[비행 및 기본]</b></div>
+  • <b>S / W</b>: 기수 상승 / 하강 &nbsp;|&nbsp; <b>A / D</b>: 롤 &nbsp;|&nbsp; <b>Q / E</b>: 러더<br>
+  • <b>Space</b>: 스로틀 업 &nbsp;|&nbsp; <b>Ctrl / Shift</b>: 스로틀 다운 &nbsp;|&nbsp; <b>Z / CapsLock</b>: 비상 출력(5분)<br>
+  • <b>C</b>: 카메라(체이스/콕핏) &nbsp;|&nbsp; <b>Shift+C</b>: 표적 추적 시점 &nbsp;|&nbsp; <b>Alt+마우스</b>: 둘러보기<br>
+  • 마우스 좌클릭: 사격 &nbsp;|&nbsp; <b>R</b>: 냉각기(자동 끔) &nbsp;|&nbsp; <b>Tab</b>: 무전 스킵<br>
+  • <b>Enter</b>: 재출격 &nbsp;|&nbsp; <b>Backspace</b>: 격납고<br>
+  <div class="section"><b>[비행 요령]</b></div>
+  • 당기면 진동이 먼저 오고, 더 당기면 실속합니다.<br>
+  • 스핀: 도는 반대쪽 러더를 차고 조종간을 살짝 앞으로.<br>
+  • 음의 G 를 주면 엔진이 끊깁니다. 급강하는 뒤집어서 당기세요.<br>
+  • Bf 109 보다 선회가 빠릅니다. 선회전으로 끌어들이세요.
 </div>
 
 <script src="../math.js"></script>
 <script src="../render/aircraft_gl.js"></script>
+<script src="../render/hud.js"></script>
+<script src="../render/ui.js"></script>
 <script src="data.js"></script>
 <script src="fm.js"></script>
 <script src="guns.js"></script>
 <script src="ai.js"></script>
 <script src="models.js"></script>
+<script src="ui.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
