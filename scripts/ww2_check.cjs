@@ -259,13 +259,25 @@ const BODY = `
     run(w, 3, () => { p.throttle = 0; });
     ok(!p.alive, 'touching down with the gear up must crash');
   }
-  {   // 탈출: 성공하면 플레이어는 빠지고 임무는 이어진다
+  {   // 탈출: 성공하면 잠시 뒤 다른 아군기로 옮긴다. 무사 · 경상은 조종사를 잃지 않는다
     const w = mission({}, 4), p = w.me;
     ok(ww2Bail(w) && w.playerOut === 'bailed' && w.injury === '무사' && w.chute && !p.alive, 'healthy bail out: ' + w.injury);
-    run(w, 5);
-    ok(w.me === p && !w.over, 'no takeover after a successful bail out');
-    const low = mission({}, 4); low.me.pos[1] = 80;
-    ok(!ww2Bail(low) && low.me.hp.pilot === 0, 'bail out too low must fail');
+    run(w, WW2_SWITCH_T - 1);
+    ok(w.me === p, 'stay with the parachute for a moment');
+    run(w, 2);
+    ok(w.me !== p && w.me.isPlayer && w.me.alive && !w.playerOut && !w.over && w.casualties === 0, 'take over a wingman after bailing out: ' + w.playerOut);
+    const hurt = mission({}, 4); hurt.me.hp.pilot = 1;
+    ok(ww2Bail(hurt) && hurt.injury === '중상' && hurt.casualties === 1, 'a serious injury costs a pilot: ' + hurt.injury);
+    run(hurt, 30);
+    ok(hurt.casualties === 1 && ww2Result(hurt).casualties === 1, 'the same pilot is counted once: ' + hurt.casualties);
+    const low = mission({}, 4), lowPlane = low.me; lowPlane.pos[1] = 80;
+    ok(!ww2Bail(low) && lowPlane.hp.pilot === 0, 'bail out too low must fail');
+    run(low, 5);
+    ok(low.me !== lowPlane && low.casualties === 1, 'a failed bail out costs a pilot: ' + low.casualties);
+    const early = mission({}, 4);
+    early.me.hp.pilot = 0; ww2Kill(early.me, '조종사 피격');
+    ww2End(early, 'test');
+    ok(early.result.casualties === 1, 'a death just before the mission ends still counts');
   }
   {   // 조종사를 잃으면 남은 아군기를 넘겨받고, 없으면 임무가 끝까지 진행된다
     const w = mission({}, 6), first = w.me;
@@ -316,6 +328,7 @@ function runScreenCheck() {
     console, Math, JSON, Date, URLSearchParams,
     document: { getElementById: el }, location: { search: '', href: '' }, innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
     requestAnimationFrame: () => 0, addEventListener: listen,
+    localStorage: { data: {}, getItem(k) { return k in this.data ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } },
   };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
@@ -371,18 +384,27 @@ function runScreenCheck() {
     key('KeyP'); key('Backspace');
     if (G.world !== null) fails.push('Backspace in the pause menu must return to the hangar');
   }
-  // 비행 중 Backspace 두 번은 탈출. 탈출 뒤에는 빨리 감아 판정까지 간다
+  // 비행 중 Backspace 두 번은 탈출. 중상이면 다른 아군기로 옮기고, 임무가 끝날 때 조종사 수가 준다
   click('mode:bob0710'); click('launch');
   G.render();
+  const first = G.world.me;
+  first.hp.pilot = 1;
   key('Backspace');
   if (G.world === null || G.world.playerOut) fails.push('one press must not bail out');
   key('Backspace');
   if (!G.world || G.world.playerOut !== 'bailed') fails.push('two presses must bail out');
   else {
-    for (let i = 0; i < 60 * 90 && !G.world.over; i++) { G.step(1 / 60); if (i % 30 === 0) G.render(); }
+    for (let i = 0; i < 60 * 6; i++) { G.step(1 / 60); if (i % 30 === 0) G.render(); }
+    if (G.world.me === first || !G.world.me.alive) fails.push('bailing out must move the player to a wingman');
+    for (const p of G.world.planes) if (p.spec.bomber) p.hp.engineL = 0;
+    for (let i = 0; i < 60; i++) G.step(1 / 60);
+    key('KeyP'); click('end');
     for (let i = 0; i < 150; i++) G.step(1 / 60);
-    if (!G.world.over || !G.world.result) fails.push('bailed mission must be graded');
-    else { click('hangar'); if (G.world !== null) fails.push('result screen must return to the hangar'); }
+    if (G.S.pilots !== 19 || sandbox.localStorage.data.ww2Pilots !== '19') fails.push('a seriously injured pilot must leave the roster: ' + G.S.pilots);
+    click('hangar');
+    if (G.world !== null) fails.push('result screen must return to the hangar');
+    click('pilots');
+    if (G.S.pilots !== 20) fails.push('the roster reset button');
   }
   // 폭격이 끝나면 일시정지 메뉴에서 임무를 끝낼 수 있다. 지상 출격도 그려진다
   click('mode:bob0710'); click('opt:ground'); click('launch');

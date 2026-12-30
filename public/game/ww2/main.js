@@ -10,7 +10,18 @@
   let world = null, me = null, stick = null, msgs = [], smoke = [];
   let bailArm = 0, outT = 0, overSeen = false;
   // ui.js 가 읽는 상태. tgt 는 표시와 추적 시점이 따라가는 적기
-  const S = { t: 0, hits: [], tgt: null, fast: false, bailArm: false, opts: { mode: 'bob0710', skill: 'regular', rudder: true, radiator: true, smooth: true, marks: true, ground: false } };
+  const S = { t: 0, hits: [], tgt: null, fast: false, bailArm: false, pilots: loadPilots(), opts: { mode: 'bob0710', skill: 'regular', rudder: true, radiator: true, smooth: true, marks: true, ground: false } };
+  // 전대 조종사 수는 출격 사이에 남는다. 저장소를 못 쓰는 환경에서는 이번 실행 동안만 기억한다
+  function loadPilots() {
+    try {
+      const v = parseInt(window.localStorage.getItem('ww2Pilots'), 10);
+      return v >= 0 && v <= WW2_PILOTS ? v : WW2_PILOTS;
+    } catch (e) { return WW2_PILOTS; }
+  }
+  function savePilots(n) {
+    S.pilots = n;
+    try { window.localStorage.setItem('ww2Pilots', String(n)); } catch (e) { /* 저장 불가 */ }
+  }
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     VW = window.innerWidth; VH = window.innerHeight;
@@ -51,6 +62,7 @@
     else if (name === 'resume') paused = false;
     else if (name === 'end') { paused = false; if (world) ww2RequestEnd(world); }
     else if (name === 'mode') S.opts.mode = arg;
+    else if (name === 'pilots') savePilots(WW2_PILOTS);
     else if (name === 'skill') S.opts.skill = arg;
     else if (name === 'opt') S.opts[arg] = !S.opts[arg];
   }
@@ -174,10 +186,11 @@
     for (const s of smoke) s.t += dt;
     smoke = smoke.filter((s) => s.t < 3.5);
     if (world.playerOut) outT += dt;
+    else outT = 0;
   }
   function step(dt) {
-    // 조종석을 떠난 뒤 남은 전투는 빨리 감는다
-    S.fast = !!(world.playerOut && !world.over && outT > 4);
+    // 옮겨 탈 아군기가 없으면 남은 전투를 빨리 감는다
+    S.fast = !!(world.playerOut && world.playerOut !== 'bailed' && !world.over && outT > 4);
     for (let i = S.fast ? 8 : 1; i > 0 && !(S.fast && world.over); i--) simTick(dt);
     drainEvents();
     pickTarget(false);
@@ -186,7 +199,11 @@
     S.bailArm = bailArm > 0;
     // 무전은 한 번에 하나씩 흘려보낸다
     if (msgs.length) { msgs[0].ttl -= dt; if (msgs[0].ttl <= 0) msgs.shift(); }
-    if (world.over && !overSeen) { overSeen = true; msgs.length = 0; radio(world.over, 30); }
+    if (world.over && !overSeen) {
+      overSeen = true; msgs.length = 0; radio(world.over, 30);
+      // 연습(1대1 · 자유비행)은 전대 조종사 수에 넣지 않는다
+      if (world.mode === 'bob0710') savePilots(Math.max(0, S.pilots - world.result.casualties));
+    }
   }
   // ---------- 시점 ----------
   function updateCamera() {

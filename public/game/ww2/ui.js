@@ -123,12 +123,14 @@ function ww2DrawHangar(ctx, S) {
     [`아군: Spitfire ×${WW2_BOB0710.wingmen + 1} · 상선 ${WW2_BOB0710.ships}척`, '#8de4ff'],
     ['승리: 침몰 1척 이하 · 저지 1기', '#bfe8d0'], ['대승: 침몰 0 · 저지 2기', '#bfe8d0'],
     [`Do 17 은 ${WW2_BOB0710.abortHits}발 맞으면 이탈`, '#ffd24a'], [`(아군 탄은 ${1 / WW2_BOB0710.mateShare}발로 센다)`, '#ffd24a'],
-    ['비행장에 착륙하면 재보급·수리', '#bfe8d0'], ['내 기체를 잃으면 탈출하거나', '#bfe8d0'], ['남은 아군기를 넘겨받는다', '#bfe8d0'],
+    ['비행장에 착륙하면 재보급·수리', '#bfe8d0'], ['탈출하거나 격추되면', '#bfe8d0'], ['남은 아군기로 옮긴다', '#bfe8d0'],
+    [`전대 조종사 ${S.pilots} / ${WW2_PILOTS}명`, '#8de4ff'], ['(중상 · 전사 1명당 -1)', '#8de4ff'],
   ] : [];
   brief.forEach(([t, col], i) => {
     const y = mainY + 122 + i * 22;
-    if (y < mainY + mainH - 32) txtFit(ctx, t, leftX + 16, y, leftW - 32, col, 'left', 12, 8.5);
+    if (y < mainY + mainH - 64) txtFit(ctx, t, leftX + 16, y, leftW - 32, col, 'left', 12, 8.5);
   });
+  if (bob && S.pilots < WW2_PILOTS) ww2Button(ctx, hits, leftX + 12, mainY + mainH - 52, leftW - 24, 24, '전대 조종사 다시 채우기', 'pilots', false, '#4ab8e8', 11);
   txtFit(ctx, o.mode === 'free' ? '상대 없음' : `상대: ${bob ? 'Do 17 Z-2 · ' : ''}${foe.name} (Luftwaffe)`, leftX + 14, mainY + mainH - 10, leftW - 28, '#9ab', 'left', 11, 8);
 
   // 중: 3D 전시
@@ -488,7 +490,8 @@ function ww2DrawResult(ctx, S) {
     ['격추 (폭격기 · 전투기)', `${r.bombersDown} · ${r.fightersDown} (내 격추 ${r.kills})`],
     ['아군기 손실', `${r.rafLost}기`],
     accuracy,
-    ['조종사', r.injury ? '탈출 — ' + r.injury : r.pilotsLost ? `기체 ${r.pilotsLost}대 상실 후 교대` : me.alive ? '무사 귀환' : '전사'],
+    ['조종사', r.pilotLog.join(' · ') || '무사 귀환'],
+    ['전대 조종사', `${S.pilots} / ${WW2_PILOTS}명${r.casualties ? ` (-${r.casualties})` : ''}`],
   ] : [
     time, accuracy,
     ['남은 탄약', String(me.ammo.reduce((s, a) => s + a, 0))],

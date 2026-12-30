@@ -15,6 +15,16 @@ function ww2Ground(x, z) { return z > ww2CoastZ(x) ? 'land' : 'water'; }
 const WW2_FIELD = { name: 'Manston 전진 비행장', x: 0, z: 12500, halfW: 250, halfL: 800, rearmT: 8 };
 function ww2OnField(p) { return p.onGround && Math.abs(p.pos[0] - WW2_FIELD.x) < WW2_FIELD.halfW && Math.abs(p.pos[2] - WW2_FIELD.z) < WW2_FIELD.halfL; }
 
+// 전대 조종사 수. 중상 · 전사한 만큼 임무가 끝날 때 줄고, 화면(main.js)이 저장한다
+const WW2_PILOTS = 20;
+// 탈출한 뒤 낙하산을 보여주고 다른 아군기로 옮기기까지의 시간 (초)
+const WW2_SWITCH_T = 4;
+function ww2PilotLost(world, plane, note) {
+  if (plane.pilotCounted) return;
+  plane.pilotCounted = true;
+  world.casualties++;
+  world.pilotLog.push(note);
+}
 // ---------- 7월 10일 해협 선단 방어 ----------
 // 명중 점수를 정수로 비교한다 (0.2 를 더해 가면 부동소수점 오차로 문턱에 못 미칠 수 있다)
 function ww2BomberBeaten(p) { const c = WW2_BOB0710; return (p.myHits || 0) * c.mateShare + (p.mateHits || 0) >= c.abortHits * c.mateShare; }
@@ -66,7 +76,7 @@ function ww2NewMission(opts, seed) {
   const world = ww2NewWorld(seed);
   Object.assign(world, {
     mode: o.mode || 'duel', skill: o.skill || 'regular', events: [], ships: [], bombs: [], splashes: [], form: null, field: null,
-    me: null, playerOut: null, injury: null, chute: null, resolved: false, losses: 0, vectorT: 6,
+    me: null, playerOut: null, injury: null, chute: null, resolved: false, losses: 0, casualties: 0, pilotLog: [], bailT: 0, vectorT: 6,
     assist: { rudder: o.rudder !== false, radiator: o.radiator !== false },
   });
   const add = (key, pos, heading, speed, extra) => {
@@ -151,9 +161,13 @@ function ww2Bail(world) {
   world.injury = score < 0.9 ? '무사' : score < 2.2 ? '경상' : '중상';
   world.chute = { pos: me.pos.slice(), sea };
   world.playerOut = 'bailed';
+  world.bailT = 0;
+  const serious = world.injury === '중상';
+  if (serious) ww2PilotLost(world, me, '탈출 — 중상');
+  else world.pilotLog.push('탈출 — ' + world.injury);
   ww2Kill(me, '탈출');
   me.abandoned = true;
-  world.events.push({ text: `탈출 성공. ${sea ? '해상에서 구조정이 수색 중.' : '영국 땅에 내렸다.'} 상태: ${world.injury}`, dur: 8 });
+  world.events.push({ text: `탈출 성공. ${sea ? '해상에서 구조정이 수색 중.' : '영국 땅에 내렸다.'} 상태: ${world.injury}${serious ? ' (조종사 1명 손실)' : ''}`, dur: 4 });
   return true;
 }
 
@@ -169,12 +183,13 @@ function ww2Result(world) {
     bombersDown: down((p) => p.spec.bomber), fightersDown: down((p) => p.side === 'lw' && !p.spec.bomber),
     rafLost: down((p) => p.side === 'raf'), kills: world.planes.filter((p) => p.side === 'lw' && !p.alive && p.byPlayer).length,
     nextWingmen: grade === '대승' ? 1 : grade === '승리' ? 0 : -1,
-    injury: world.injury, pilotsLost: world.losses,
+    injury: world.injury, casualties: world.casualties, pilotLog: world.pilotLog.slice(),
   };
 }
 
 function ww2End(world, text) {
   if (world.over) return;
+  if (!world.me.alive && !world.me.abandoned) ww2PilotLost(world, world.me, '전사');
   world.over = text;
   world.result = world.mode === 'bob0710' ? ww2Result(world) : null;
 }
@@ -220,15 +235,21 @@ function ww2MissionStep(world, dt, playerFire) {
 
   if (bob) ww2StepBob(world, dt);
 
+  // ---------- 탈출한 뒤에는 남은 아군기로 옮긴다 ----------
+  if (bob && world.playerOut === 'bailed' && !world.over) {
+    world.bailT += dt;
+    if (world.bailT >= WW2_SWITCH_T) { world.playerOut = null; ww2TakeOver(world); }
+  }
   // ---------- 내 기체를 잃었을 때 ----------
   const me = world.me;
-  if (!me.alive && !world.playerOut) {
+  if (!me.alive && !world.playerOut && !world.over) {
     const canBail = me.hp.pilot > 0 && me.pos[1] > 1.5;
     if (canBail && !me.bailCalled) { me.bailCalled = true; world.events.push({ text: '기체를 잃었다! Backspace 두 번(또는 End 두 번)으로 탈출!', dur: 6 }); }
     if (!canBail) {
       me.lostT = (me.lostT || 0) + dt;
       if (me.lostT > 3) {
         world.losses++;
+        ww2PilotLost(world, me, '전사');
         if (!bob) ww2End(world, '패배 — ' + me.deadBy);
         else ww2TakeOver(world);
       }
@@ -243,7 +264,7 @@ function ww2MissionStep(world, dt, playerFire) {
       else if (foe && !foe.alive) ww2End(world, '승리 — 적기 ' + foe.deadBy);
     } else if (world.resolved) {
       const grade = ww2Result(world).grade;
-      if (world.playerOut) ww2End(world, '임무 종료 — ' + grade);
+      if (world.playerOut && world.playerOut !== 'bailed') ww2End(world, '임무 종료 — ' + grade);
       else if (world.returning && ww2OnField(me) && V.len(me.vel) < 2) ww2End(world, '귀환 — ' + grade);
     }
   }
