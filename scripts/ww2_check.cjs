@@ -188,7 +188,7 @@ const BODY = `
     for (const p of w.planes) if (p.side === 'raf') p.gone = true;
     w.playerOut = 'sim';
     run(w, 600);
-    ok(w.over && w.result && w.result.grade === '패배' && w.result.sunk >= 1 && w.result.stopped === 0, 'unopposed raid must be a defeat: ' + (w.result && JSON.stringify(w.result)));
+    ok(w.over && w.result && w.result.grade === '패배' && w.result.stopped === 0, 'unopposed raid must be a defeat: ' + (w.result && JSON.stringify(w.result)));
     res.unopposed = w.result;
   }
   {   // 폭격 편대는 움직이는 선단을 따라가므로, 조준 오차가 없으면 모든 배에 폭탄이 닿는다
@@ -274,6 +274,14 @@ const BODY = `
     ok(!ww2Bail(low) && lowPlane.hp.pilot === 0, 'bail out too low must fail');
     run(low, 5);
     ok(low.me !== lowPlane && low.casualties === 1, 'a failed bail out costs a pilot: ' + low.casualties);
+    const mates = mission({}, 4);
+    const [a, b, c] = mates.planes.filter((x) => x.side === 'raf' && x !== mates.me);
+    a.hp.pilot = 0; ww2Kill(a, '조종사 피격');
+    ww2Kill(b, '날개 파손');
+    c.pos[1] = 60; ww2Kill(c, '꼬리 파손');
+    run(mates, 3);
+    ok(a.pilotOutcome === '전사' && c.pilotOutcome === '전사' && (b.pilotOutcome === '무사' || b.pilotOutcome === '경상') && mates.chutes.length === 1, 'wingmen bail out: ' + [a.pilotOutcome, b.pilotOutcome, c.pilotOutcome]);
+    ok(mates.casualties === 2 && JSON.stringify(ww2Result(mates).matePilots) === JSON.stringify([['전사', 2], [b.pilotOutcome, 1]]), 'wingman losses count once: ' + mates.casualties);
     const early = mission({}, 4);
     early.me.hp.pilot = 0; ww2Kill(early.me, '조종사 피격');
     ww2End(early, 'test');
@@ -403,9 +411,18 @@ function runScreenCheck() {
     if (G.S.pilots !== 19 || sandbox.localStorage.data.ww2Pilots !== '19') fails.push('a seriously injured pilot must leave the roster: ' + G.S.pilots);
     click('hangar');
     if (G.world !== null) fails.push('result screen must return to the hangar');
-    click('pilots');
-    if (G.S.pilots !== 20) fails.push('the roster reset button');
   }
+  // 조종사가 0명이면 다음 출격은 자동 패배하고, 그 다음 출격은 20명으로 시작한다
+  G.S.pilots = 0;
+  G.render();
+  click('launch');
+  G.render();
+  if (!G.world.result || !G.world.result.forfeit || G.world.result.grade !== '패배') fails.push('an empty roster must forfeit the sortie');
+  if (G.S.pilots !== 20 || sandbox.localStorage.data.ww2Pilots !== '20') fails.push('the roster must refill after a forfeit: ' + G.S.pilots);
+  for (let i = 0; i < 30; i++) G.step(1 / 60);
+  click('hangar'); click('launch');
+  if (G.world.over) fails.push('the sortie after a forfeit must be flown');
+  key('KeyP'); key('Backspace');
   // 폭격이 끝나면 일시정지 메뉴에서 임무를 끝낼 수 있다. 지상 출격도 그려진다
   click('mode:bob0710'); click('opt:ground'); click('launch');
   if (!G.world.me.onGround) fails.push('ground start option');

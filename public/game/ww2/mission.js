@@ -15,22 +15,48 @@ function ww2Ground(x, z) { return z > ww2CoastZ(x) ? 'land' : 'water'; }
 const WW2_FIELD = { name: 'Manston 전진 비행장', x: 0, z: 12500, halfW: 250, halfL: 800, rearmT: 8 };
 function ww2OnField(p) { return p.onGround && Math.abs(p.pos[0] - WW2_FIELD.x) < WW2_FIELD.halfW && Math.abs(p.pos[2] - WW2_FIELD.z) < WW2_FIELD.halfL; }
 
-// 전대 조종사 수. 중상 · 전사한 만큼 임무가 끝날 때 줄고, 화면(main.js)이 저장한다
+// 전대 조종사 수. 중상 · 전사한 만큼 임무가 끝날 때 줄고, 화면(main.js)이 저장한다.
+// 0명이 되면 다음 임무는 자동 패배하고, 그 다음 임무부터 다시 채워진다
 const WW2_PILOTS = 20;
 // 탈출한 뒤 낙하산을 보여주고 다른 아군기로 옮기기까지의 시간 (초)
 const WW2_SWITCH_T = 4;
-function ww2PilotLost(world, plane, note) {
-  if (plane.pilotCounted) return;
-  plane.pilotCounted = true;
-  world.casualties++;
-  world.pilotLog.push(note);
+// AI 아군이 기체를 잃고 뛰어내리기까지의 시간 (초), 낙하산이 펴지는 최저 고도 (m)
+const WW2_AI_BAIL_T = 1.5, WW2_CHUTE_ALT = 150;
+// 조종사 한 명의 결과를 한 번만 기록한다. verdict: 무사 · 경상 · 중상 · 전사
+function ww2PilotOutcome(world, plane, verdict) {
+  if (plane.pilotOutcome) return;
+  plane.pilotOutcome = verdict;
+  if (verdict === '중상' || verdict === '전사') world.casualties++;
+  world.pilotLog.push({ mine: plane === world.me, verdict });
 }
-// ---------- 7월 10일 해협 선단 방어 ----------
+// 탈출에 성공한 조종사의 부상 판정: 조종석 피격, 화재, 속도, 바다
+function ww2Verdict(world, p, sea) {
+  let score = (1 - ww2Health(p, 'pilot')) * 3 + (p.fire > 0 ? 1 : 0) + (V.len(p.vel) > 180 ? 1 : 0) + (sea ? 0.5 : 0);
+  score += world.rand() * 0.8;
+  return score < 0.9 ? '무사' : score < 2.2 ? '경상' : '중상';
+}
+function ww2OpenChute(world, p) {
+  const chute = { pos: p.pos.slice(), sea: ww2Ground(p.pos[0], p.pos[2]) === 'water' };
+  world.chutes.push(chute);
+  return chute;
+}
+// AI 아군 조종사: 살아 있고 고도가 남으면 뛰어내린다
+function ww2AiBail(world, p) {
+  if (p.pilotOutcome) return;
+  if (p.hp.pilot <= 0 || p.pos[1] < WW2_CHUTE_ALT) {
+    ww2PilotOutcome(world, p, '전사');
+    world.events.push({ text: '아군 조종사 전사.', dur: 3 });
+    return;
+  }
+  const verdict = ww2Verdict(world, p, ww2OpenChute(world, p).sea);
+  ww2PilotOutcome(world, p, verdict);
+  world.events.push({ text: `아군 조종사 탈출. 상태: ${verdict}`, dur: 3 });
+}// ---------- 7월 10일 해협 선단 방어 ----------
 // 명중 점수를 정수로 비교한다 (0.2 를 더해 가면 부동소수점 오차로 문턱에 못 미칠 수 있다)
 function ww2BomberBeaten(p) { const c = WW2_BOB0710; return (p.myHits || 0) * c.mateShare + (p.mateHits || 0) >= c.abortHits * c.mateShare; }
 // 실제: Do 17 26대 + Bf 110 근접 호위 + Bf 109, 요격은 Hurricane · Spitfire. 게임은 규모를 줄이고 Bf 110 은 뺀다.
 const WW2_BOB0710 = {
-  bombers: 6, escorts: 4, wingmen: 3, ships: 6,
+  bombers: 6, escorts: 4, wingmen: 7, ships: 6,
   alt: 2800, speed: 83, startZ: -18000, groundStartZ: -36000,
   convoyZ: 2500, shipSpeed: 4, aimErr: 60, disruptErr: 140,
   // 폭격기는 명중 점수가 abortHits 이상이면 폭탄을 버린다. 내 탄 1발 = 1점, 아군 탄 mateShare 발 = 1점
@@ -76,7 +102,7 @@ function ww2NewMission(opts, seed) {
   const world = ww2NewWorld(seed);
   Object.assign(world, {
     mode: o.mode || 'duel', skill: o.skill || 'regular', events: [], ships: [], bombs: [], splashes: [], form: null, field: null,
-    me: null, playerOut: null, injury: null, chute: null, resolved: false, losses: 0, casualties: 0, pilotLog: [], bailT: 0, vectorT: 6,
+    me: null, playerOut: null, injury: null, chute: null, resolved: false, losses: 0, casualties: 0, pilotLog: [], chutes: [], bailT: 0, vectorT: 6,
     assist: { rudder: o.rudder !== false, radiator: o.radiator !== false },
   });
   const add = (key, pos, heading, speed, extra) => {
@@ -148,30 +174,22 @@ function ww2TakeOver(world) {
 function ww2Bail(world) {
   const me = world.me;
   if (world.playerOut || me.onGround || me.hp.pilot <= 0 || me.pos[1] <= 1.5) return false;
-  if (me.pos[1] < 150) {   // 낙하산이 펴지기 전에 닿는다
+  if (me.pos[1] < WW2_CHUTE_ALT) {   // 낙하산이 펴지기 전에 닿는다
     me.hp.pilot = 0;
     ww2Kill(me, '낙하산이 펴지지 않음');
     me.deadBy = '낙하산이 펴지지 않음';
     return false;
   }
-  const lost = 1 - ww2Health(me, 'pilot');
-  const sea = ww2Ground(me.pos[0], me.pos[2]) === 'water';
-  let score = lost * 3 + (me.fire > 0 ? 1 : 0) + (V.len(me.vel) > 180 ? 1 : 0) + (sea ? 0.5 : 0);
-  score += world.rand() * 0.8;
-  world.injury = score < 0.9 ? '무사' : score < 2.2 ? '경상' : '중상';
-  world.chute = { pos: me.pos.slice(), sea };
+  world.chute = ww2OpenChute(world, me);
+  world.injury = ww2Verdict(world, me, world.chute.sea);
   world.playerOut = 'bailed';
   world.bailT = 0;
-  const serious = world.injury === '중상';
-  if (serious) ww2PilotLost(world, me, '탈출 — 중상');
-  else world.pilotLog.push('탈출 — ' + world.injury);
+  ww2PilotOutcome(world, me, world.injury);
   ww2Kill(me, '탈출');
-  me.abandoned = true;
-  world.events.push({ text: `탈출 성공. ${sea ? '해상에서 구조정이 수색 중.' : '영국 땅에 내렸다.'} 상태: ${world.injury}${serious ? ' (조종사 1명 손실)' : ''}`, dur: 4 });
+  const lost = world.injury === '중상' ? ' (조종사 1명 손실)' : '';
+  world.events.push({ text: `탈출 성공. ${world.chute.sea ? '해상에서 구조정이 수색 중.' : '영국 땅에 내렸다.'} 상태: ${world.injury}${lost}`, dur: 4 });
   return true;
-}
-
-// 판정: 폭격을 얼마나 막았는가
+}// 판정: 폭격을 얼마나 막았는가
 function ww2Result(world) {
   const bombers = world.planes.filter((p) => p.spec.bomber);
   const sunk = world.ships.filter((s) => s.sunk).length;
@@ -183,17 +201,30 @@ function ww2Result(world) {
     bombersDown: down((p) => p.spec.bomber), fightersDown: down((p) => p.side === 'lw' && !p.spec.bomber),
     rafLost: down((p) => p.side === 'raf'), kills: world.planes.filter((p) => p.side === 'lw' && !p.alive && p.byPlayer).length,
     nextWingmen: grade === '대승' ? 1 : grade === '승리' ? 0 : -1,
-    injury: world.injury, casualties: world.casualties, pilotLog: world.pilotLog.slice(),
+    injury: world.injury, casualties: world.casualties,
+    myPilots: world.pilotLog.filter((x) => x.mine).map((x) => x.verdict),
+    matePilots: ['전사', '중상', '경상', '무사'].map((v) => [v, world.pilotLog.filter((x) => !x.mine && x.verdict === v).length]).filter((x) => x[1]),
   };
 }
 
 function ww2End(world, text) {
   if (world.over) return;
-  if (!world.me.alive && !world.me.abandoned) ww2PilotLost(world, world.me, '전사');
+  // 아직 판정하지 않은 조종사를 마저 판정한다
+  for (const p of world.planes) {
+    if (p.side !== 'raf' || p.alive) continue;
+    if (p === world.me) ww2PilotOutcome(world, p, '전사');
+    else ww2AiBail(world, p);
+  }
   world.over = text;
   world.result = world.mode === 'bob0710' ? ww2Result(world) : null;
 }
 
+// 출격할 조종사가 없어 임무를 포기한다
+function ww2Forfeit(world) {
+  world.over = '패배 — 출격할 조종사가 없다';
+  world.overT = 10;
+  world.result = { grade: '패배', forfeit: true, casualties: 0, sunk: 0, stopped: 0 };
+}
 // 플레이어가 임무를 끝내겠다고 할 때 (폭격이 끝난 뒤에만)
 function ww2RequestEnd(world) {
   if (world.mode === 'bob0710' && world.resolved) ww2End(world, '임무 종료 — ' + ww2Result(world).grade);
@@ -224,14 +255,18 @@ function ww2MissionStep(world, dt, playerFire) {
         } else fire = ww2AiStep(world, p, world.me, dt);
         ww2FireGuns(world, p, fire, dt);
       } else ww2FireGuns(world, p, playerFire, dt);
-    } else if (p.pos[1] <= 1) {
+    } else if (p.side === 'raf' && p !== world.me && !p.pilotOutcome && !world.over) {
+      p.downT = (p.downT || 0) + dt;
+      if (p.downT >= WW2_AI_BAIL_T || p.pos[1] < WW2_CHUTE_ALT) ww2AiBail(world, p);
+    }
+    if (!p.alive && p.pos[1] <= 1) {
       p.goneT = (p.goneT || 0) + dt;
       if (p.goneT > 6 && p !== world.me) p.gone = true;
     }
     ww2StepPlane(p, dt);
   }
   ww2StepBullets(world, dt);
-  if (world.chute && world.chute.pos[1] > 0) world.chute.pos[1] = Math.max(0, world.chute.pos[1] - 6 * dt);
+  for (const c of world.chutes) c.pos[1] = Math.max(0, c.pos[1] - 6 * dt);
 
   if (bob) ww2StepBob(world, dt);
 
@@ -249,7 +284,7 @@ function ww2MissionStep(world, dt, playerFire) {
       me.lostT = (me.lostT || 0) + dt;
       if (me.lostT > 3) {
         world.losses++;
-        ww2PilotLost(world, me, '전사');
+        ww2PilotOutcome(world, me, '전사');
         if (!bob) ww2End(world, '패배 — ' + me.deadBy);
         else ww2TakeOver(world);
       }

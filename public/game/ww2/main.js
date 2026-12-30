@@ -49,6 +49,13 @@
     view = 'chase'; padlock = false; paused = false; look.yaw = 0; look.pitch = 0;
     bailArm = 0; outT = 0; overSeen = false;
     Object.assign(S, { world, me, msgs, tgt: null, fast: false, bailArm: false });
+    if (world.mode === 'bob0710' && S.pilots <= 0) {   // 조종사가 없으면 이번 임무는 자동 패배, 다음부터 충원
+      ww2Forfeit(world);
+      savePilots(WW2_PILOTS);
+      overSeen = true;
+      msgs.length = 0;
+      radio(world.over, 30);
+    }
     drainEvents();
     pickTarget(false);
   }
@@ -62,7 +69,6 @@
     else if (name === 'resume') paused = false;
     else if (name === 'end') { paused = false; if (world) ww2RequestEnd(world); }
     else if (name === 'mode') S.opts.mode = arg;
-    else if (name === 'pilots') savePilots(WW2_PILOTS);
     else if (name === 'skill') S.opts.skill = arg;
     else if (name === 'opt') S.opts[arg] = !S.opts[arg];
   }
@@ -333,9 +339,8 @@
       fillPoly([[sp.pos[0] - w, 0, sp.pos[2]], [sp.pos[0] - w * 0.3, h, sp.pos[2]], [sp.pos[0] + w * 0.3, h, sp.pos[2]], [sp.pos[0] + w, 0, sp.pos[2]]], `rgba(236,244,248,${0.85 * (1 - k)})`);
     }
   }
-  function drawChute() {
-    if (!world.chute) return;
-    const c = toCam(world.chute.pos);
+  function drawChute(chute) {
+    const c = toCam(chute.pos);
     if (c[2] < 3) return;
     const p = toScr(c), r = Math.max(3, 4 / c[2] * FOCAL);
     ctx.fillStyle = '#e8e6da';
@@ -404,7 +409,7 @@
       .map((p) => [p, toCam(p.pos)[2]])
       .sort((a, b) => b[1] - a[1])
       .forEach(([p]) => drawPlane(p, own && p === me));
-    drawChute();
+    world.chutes.forEach(drawChute);
     drawEffects();
     if (own) drawCockpitFrame();
     const flying = !world.playerOut;

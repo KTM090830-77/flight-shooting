@@ -125,12 +125,12 @@ function ww2DrawHangar(ctx, S) {
     [`Do 17 은 ${WW2_BOB0710.abortHits}발 맞으면 이탈`, '#ffd24a'], [`(아군 탄은 ${1 / WW2_BOB0710.mateShare}발로 센다)`, '#ffd24a'],
     ['비행장에 착륙하면 재보급·수리', '#bfe8d0'], ['탈출하거나 격추되면', '#bfe8d0'], ['남은 아군기로 옮긴다', '#bfe8d0'],
     [`전대 조종사 ${S.pilots} / ${WW2_PILOTS}명`, '#8de4ff'], ['(중상 · 전사 1명당 -1)', '#8de4ff'],
+    ...(S.pilots ? [] : [['조종사 0명: 이번 출격은 자동 패배', '#ff6a5a'], [`그 다음 출격에 ${WW2_PILOTS}명 충원`, '#ff6a5a']]),
   ] : [];
   brief.forEach(([t, col], i) => {
     const y = mainY + 122 + i * 22;
-    if (y < mainY + mainH - 64) txtFit(ctx, t, leftX + 16, y, leftW - 32, col, 'left', 12, 8.5);
+    if (y < mainY + mainH - 32) txtFit(ctx, t, leftX + 16, y, leftW - 32, col, 'left', 12, 8.5);
   });
-  if (bob && S.pilots < WW2_PILOTS) ww2Button(ctx, hits, leftX + 12, mainY + mainH - 52, leftW - 24, 24, '전대 조종사 다시 채우기', 'pilots', false, '#4ab8e8', 11);
   txtFit(ctx, o.mode === 'free' ? '상대 없음' : `상대: ${bob ? 'Do 17 Z-2 · ' : ''}${foe.name} (Luftwaffe)`, leftX + 14, mainY + mainH - 10, leftW - 28, '#9ab', 'left', 11, 8);
 
   // 중: 3D 전시
@@ -483,14 +483,19 @@ function ww2DrawResult(ctx, S) {
   const time = ['비행 시간', `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`];
   const accuracy = ['기총 명중률', `${me.fired ? Math.round(me.hits / me.fired * 100) : 0}% (${me.hits}/${me.fired})`];
   const damage = Object.keys(me.hp).filter((k) => ww2Health(me, k) < 1).map((k) => WW2_PART_NAMES[k]).join(' · ') || '없음';
-  const rows = r ? [
+  const verdict = (v) => (v === '전사' ? v : '탈출 — ' + v);
+  const rows = r && r.forfeit ? [
+    ['사유', '출격할 조종사가 없어 임무를 포기'],
+    ['전대 조종사', `0명 → ${S.pilots}명 충원`],
+  ] : r ? [
     time,
     ['상선 손실', `${r.sunk}척 / ${r.ships}척`],
     ['폭격 저지', `${r.stopped}기 / ${r.total}기`],
     ['격추 (폭격기 · 전투기)', `${r.bombersDown} · ${r.fightersDown} (내 격추 ${r.kills})`],
     ['아군기 손실', `${r.rafLost}기`],
     accuracy,
-    ['조종사', r.pilotLog.join(' · ') || '무사 귀환'],
+    ['내 조종사', r.myPilots.map(verdict).join(' · ') || '무사 귀환'],
+    ['아군 조종사', r.matePilots.map(([v, n]) => `${v} ${n}`).join(' · ') || '손실 없음'],
     ['전대 조종사', `${S.pilots} / ${WW2_PILOTS}명${r.casualties ? ` (-${r.casualties})` : ''}`],
   ] : [
     time, accuracy,
