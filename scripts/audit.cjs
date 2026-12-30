@@ -1537,7 +1537,37 @@ try {
         stepPlayer(c, cp, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
         if (i % 30 === 0 && i > 600) worst = Math.max(worst, tfrProject(route, cp.pos[0], cp.pos[2], 0, route.len).d);
       }
-      if (!cp.alive || !cp.tfrDestReached || !(worst < 800)) throw new Error('TFR must follow the drawn curve to its end: reached ' + cp.tfrDestReached + ' worst ' + worst.toFixed(0));
+      if (!cp.alive || !cp.tfrDestReached || !(worst < 400)) throw new Error('TFR must follow the drawn curve to its end: reached ' + cp.tfrDestReached + ' worst ' + worst.toFixed(0));
+      // 90도 모퉁이(평지)와 언덕: 깊게 롤하고 당겨서 돌며, 블랙아웃 없이 고도를 지킨다
+      for (const hills of [false, true]) {
+        terrainH = hills ? (x, z) => Math.max(0, 260 * Math.sin(x / 900) * Math.sin(z / 1100)) : () => 0;
+        const k = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f15e', mission: 1, air: true });
+        const kp = k.player;
+        kp.pos = [0, 100, -4000]; kp.vel = [0, 0, 250]; kp.f = [0, 0, 1]; kp.u = [0, 1, 0]; kp.r = [1, 0, 0]; kp.onGround = false; kp.gear = false;
+        kp.tfrRoute = makeTfrRoute([[0, 0, -4000], [0, 0, 4000], [-20000, 0, 4000]]);
+        toggleTfrMode(k);
+        let off = 0, lo = 1e9, hi = 0, deep = 0, strain = 0, agl = 1e9, g = 0, gLo = 9;
+        for (let i = 0; i < 70 * 60; i++) {
+          stepPlayer(k, kp, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+          if (i < 300) continue;
+          if (i % 30 === 0) off = Math.max(off, tfrProject(kp.tfrRoute, kp.pos[0], kp.pos[2], 0, kp.tfrRoute.len).d);
+          lo = Math.min(lo, kp.pos[1]); hi = Math.max(hi, kp.pos[1]); strain = Math.max(strain, kp.gStrain || 0); g = Math.max(g, kp.G); gLo = Math.min(gLo, kp.G);
+          agl = Math.min(agl, kp.pos[1] - terrainH(kp.pos[0], kp.pos[2]));
+          deep = Math.max(deep, -Math.atan2(-kp.r[1], kp.u[1]) * R2D);
+        }
+        const info = (hills ? 'hills ' : 'flat ') + 'off ' + off.toFixed(0) + ' bank ' + deep.toFixed(0) + ' alt ' + lo.toFixed(0) + '~' + hi.toFixed(0) + ' agl ' + agl.toFixed(0) + ' G ' + g.toFixed(1) + ' strain ' + strain.toFixed(2) + ' gMin ' + gLo.toFixed(1);
+        if (!kp.alive || !(agl > 50) || !(strain < 0.6) || !(gLo > 0)) throw new Error('TFR must stay safe in turns: ' + info);
+        if (!hills && !(off < 900 && deep > 70 && lo > 80 && hi < 140)) throw new Error('TFR must take a 90 degree corner tightly: ' + info);
+      }
+      // 가라앉을 때는 롤 반대쪽(위쪽) 러더를 찬다
+      const acF15 = AIRCRAFT.f15e;
+      for (const side of [-1, 1]) {
+        const c2 = Math.cos(60 * D2R), s2 = Math.sin(60 * D2R);
+        const q = { ac: acF15, pos: [0, 100, 0], vel: [0, 0, 250], f: [0, 0, 1], u: [side * s2, c2, 0], r: [c2, -side * s2, 0], G: 2 };
+        const cmd = tfrTurnCommand(q, { target: [side * 500, 100, 1200] }, 0.05, 100, 0, 1 / 60);
+        if (!(cmd.yaw * side < -0.1)) throw new Error('top rudder against the roll: bank side ' + side + ' yaw ' + cmd.yaw.toFixed(2));
+      }
+      terrainH = () => 0;
       const m = fly(false);
       // 지도의 경로(설정됨 · 긋는 중)와 HUD 가 예외 없이 그려진다
       drawMap(rctx, m.w, { mapZoom: 1 }); drawMap(rctx, m.w, { mapZoom: 10, routeDrag: { pts: [[0, 0, 0], [800, 0, 3000], [2000, 0, 9000]] } }); drawWorld(rctx, m.w); drawHud(rctx, m.w);

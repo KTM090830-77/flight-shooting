@@ -5915,12 +5915,12 @@ function toggleTfrMode(W) {
     }
   }
   p.tfrOn = !p.tfrOn;
-  p.tfrAutoLine = null; p.tfrOffset = 0; p.tfrOffsetWant = 0; p.tfrPrevBank = NaN; p.tfrDestReached = false; p.tfrPlan = null; p.tfrPathRef = null;
+  p.tfrAutoLine = null; p.tfrOffset = 0; p.tfrOffsetWant = 0; p.tfrPrevBank = NaN; p.tfrPull = 0; p.tfrRud = 0; p.tfrDestReached = false; p.tfrPlan = null; p.tfrPathRef = null;
   if (p.tfrOn) {
     p.fcs = true; // TFR은 비행제어 컴퓨터와 연동되어 작동
     updateTfrRibbon(W, p);
     call(W, 'TFR ENGAGED — AUTO TF/TA · AGL 100m', '#7dff8a');
-    msg(W, 'TFR 가동! 지면 위 100m를 유지하며 경로를 자동 비행합니다 (롤 포함, 산은 최대 1.5km 돌아감). 경로: M 지도에서 우클릭한 채 그리기 · 없으면 지금 기수 방향. 협곡에서는 선회를 직접 하십시오.', 6);
+    msg(W, 'TFR 가동! 지면 위 100m를 유지하며 경로를 자동 비행합니다 (롤 · 당김 · 반대 러더, 산은 최대 1.5km 돌아감). 경로: M 지도에서 우클릭한 채 그리기 · 없으면 지금 기수 방향. 협곡에서는 선회를 직접 하십시오.', 6);
   } else {
     call(W, 'TFR DISENGAGED — MANUAL ALTITUDE', '#8cf');
     msg(W, '지형추적 레이더(TFR) 해제 — 수동 고도 제어로 복귀합니다', 2.5);
@@ -6081,7 +6081,9 @@ function sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, stepI
 //  협곡(미션 6 · 협곡 맵)에서는 선회를 조종사에게 맡기고, 벽에 부딪히기 직전에만 롤을 보조한다.
 const TFR_NAV_SPEC = {
   maxOffset: 1400, offsetStep: 200, offsetRate: 320,     // m, m, m/s
-  climbLimitDeg: 10, maxBankDeg: 65, turnGain: 0.5, interceptDeg: 30,
+  climbLimitDeg: 10, maxBankDeg: 80, maxG: 5.4,          // 경로 선회의 뱅크 · G 상한 (일반 G-LOC 시작 5.5G 아래)
+  slipDeg: 9,                                             // 고도를 받치는 러더의 최대 옆미끄럼각
+  canyonBankDeg: 65, turnGain: 0.5,                       // 협곡 롤 보조
 };
 // 경로는 꺾은선 { pts, cum(누적 거리), len }. 마지막 선분은 끝 너머로 이어진다
 function tfrPolyline(pts) {
@@ -6203,29 +6205,61 @@ function planTfrPath(W, p) {
     if (typeof msg === 'function') msg(W, 'TFR: 경로 끝에 도달 — 마지막 방향을 유지합니다', 3);
   }
   const target = p.tfrJoined ? at(s + lead, offset) : at(0, offset);
-  // 원하는 기수 방향: 경로 방향에 옆 오차만큼의 접근각을 더한다. 접근각을 제한해 고속에서 크게 지나치지 않는다
-  let heading;
-  if (p.tfrJoined) {
-    const ahead = tfrPathAt(line, s + lead * 0.5).dir, cut = S.interceptDeg * D2R;
-    heading = Math.atan2(ahead[0], ahead[2]) + clamp(Math.atan2(offset - cross, lead), -cut, cut);
-  } else heading = Math.atan2(target[0] - x0, target[2] - z0);
-  return { line, s, len: line.len, cross, offset, target, heading, point: (d) => sample(d, offset) };
+  return { line, s, len: line.len, cross, offset, target, point: (d) => sample(d, offset) };
 }
-// 경로를 따라가는 롤 명령 (+: 우선회 롤)
-function tfrRollCommand(p, heading, dt) {
-  const S = TFR_NAV_SPEC;
-  let err = heading - Math.atan2(p.f[0], p.f[2]);
-  while (err > Math.PI) err -= 2 * Math.PI;
-  while (err < -Math.PI) err += 2 * Math.PI;
-  const spd = Math.max(V.len(p.vel), 80);
-  const want = clamp(Math.atan(spd * clamp(S.turnGain * err, -0.2, 0.2) / G0), -S.maxBankDeg * D2R, S.maxBankDeg * D2R);
+// 목표 뱅크(+: 우)로 감는 롤 명령
+function tfrRollTo(p, want, dt) {
   const bank = Math.atan2(-p.r[1], p.u[1]);
   let turnBank = want - bank;
   while (turnBank > Math.PI) turnBank -= 2 * Math.PI;
   while (turnBank < -Math.PI) turnBank += 2 * Math.PI;
   const rate = Number.isFinite(p.tfrPrevBank) && dt > 0 ? clamp((bank - p.tfrPrevBank) / dt, -4, 4) : 0;
   p.tfrPrevBank = bank;
-  return clamp(turnBank * 2.2 - rate * 0.5, -1, 1);
+  return clamp(turnBank * 3 - rate * 0.6, -1, 1);
+}
+// 협곡 보조용: 원하는 기수 방향으로 감는다
+function tfrRollCommand(p, heading, dt) {
+  const S = TFR_NAV_SPEC;
+  let err = heading - Math.atan2(p.f[0], p.f[2]);
+  while (err > Math.PI) err -= 2 * Math.PI;
+  while (err < -Math.PI) err += 2 * Math.PI;
+  const spd = Math.max(V.len(p.vel), 80);
+  const lim = S.canyonBankDeg * D2R;
+  return tfrRollTo(p, clamp(Math.atan(spd * clamp(S.turnGain * err, -0.2, 0.2) / G0), -lim, lim), dt);
+}
+// 경로 선회: 롤로 방향을 잡고, 당겨서 돌고, 고도는 롤 반대쪽(위쪽) 러더로 받친다
+function tfrTurnCommand(p, plan, gammaErr, agl, altPitch, dt) {
+  const S = TFR_NAV_SPEC;
+  const spd = Math.max(V.len(p.vel), 80);
+  // 조준점을 지나는 원호를 그리는 데 필요한 횡가속 (진행 방향 기준. 러더로 기수가 틀어져도 영향받지 않는다)
+  const tx = plan.target[0] - p.pos[0], tz = plan.target[2] - p.pos[2];
+  let eta = Math.atan2(tx, tz) - Math.atan2(p.vel[0], p.vel[2]);
+  while (eta > Math.PI) eta -= 2 * Math.PI;
+  while (eta < -Math.PI) eta += 2 * Math.PI;
+  const aLat = 2 * spd * spd * (Math.abs(eta) > Math.PI / 2 ? Math.sign(eta) : Math.sin(eta)) / Math.max(300, Math.hypot(tx, tz));
+  // 뱅크 상한: 기체 G 한계, 그리고 고도를 잃고 있거나 지면이 가까우면 줄인다
+  const nMax = Math.max(1.5, Math.min(S.maxG, (p.effFcsG || p.ac.fcsG) * 0.95));
+  let bankMax = Math.min(S.maxBankDeg * D2R, Math.acos(1 / nMax));
+  bankMax = Math.max(20 * D2R, bankMax - Math.max(0, gammaErr * R2D - 2.5) * 6 * D2R);
+  bankMax *= clamp((agl - 35) / 40, 0.15, 1);
+  const roll = tfrRollTo(p, clamp(Math.atan(aLat / G0), -bankMax, bankMax), dt);
+  // 당김: 지금 뱅크에서 수평 선회에 필요한 G 를 맞춘다. 롤이 들어간 만큼 따라서 당긴다.
+  // 낮으면 당김은 그대로 두고 러더가 받친다. 높으면 덜 당겨 내려앉힌다.
+  // 고도가 러더로 감당할 수 없을 만큼 벗어나면 피치가 고도를 되맡는다
+  const bank = Math.atan2(-p.r[1], p.u[1]);
+  const w = clamp((Math.abs(bank) * R2D - 15) / 30, 0, 1) * clamp(1 - (Math.abs(gammaErr) * R2D - 6) / 6, 0, 1);
+  const nCmd = clamp((1 + clamp(gammaErr * 4, -0.6, 0)) / Math.max(0.15, Math.cos(bank)), 0.6, nMax);
+  p.tfrPull = w > 0.8 ? clamp((p.tfrPull || 0) + (nCmd - p.G) * 0.6 * dt, 0, 0.8) : (p.tfrPull || 0) * Math.max(0, 1 - 3 * dt);
+  // 롤한 상태에서 조종간을 밀면 음의 G 가 걸리고 선회 반대쪽으로 틀어지므로 밀지 않는다. 높으면 덜 당기기만 한다
+  // 수평에 가까울 때 미는 것도 0G 근처까지만 (언덕을 넘을 때 음의 G 를 걸지 않는다)
+  const floor = Math.abs(bank) > 30 * D2R ? 0 : -clamp((p.G - 0.2) * 0.15, 0, 0.2);
+  const pitch = Math.max(floor, altPitch * (1 - w) + clamp(p.tfrPull + (nCmd - p.G) * 0.14, 0, 1) * w);
+  // 러더: 가라앉으면 위쪽 러더를 찬다. 옆미끄럼각을 목표로 삼아 지나치게 미끄러지지 않게 한다
+  p.tfrRud = w > 0 ? clamp((p.tfrRud || 0) + gammaErr * 5 * dt, -0.3, 0.8) : 0;
+  const demand = clamp(gammaErr * 16 + p.tfrRud, -0.4, 1);
+  const betaWant = Math.sin(bank) * demand * S.slipDeg * D2R;
+  const beta = Math.asin(clamp(V.dot(p.vel, p.r) / spd, -1, 1));
+  return { roll, pitch, yaw: clamp((beta - betaWant) * 8, -1, 1) };
 }
 // 협곡: 1초 안에 벽에 닿을 때만 중심선 쪽으로 롤을 보조한다. 위험이 없으면 null
 function tfrCanyonRescue(p, dt) {
@@ -6450,12 +6484,19 @@ function stepTfrAutopilot(W, p, inp, dt) {
     if (p.u[1] < -0.1) tfrPitchCmd = -tfrPitchCmd * 0.5;
   }
 
-  let tfrRollCmd = inp.roll;
+  let tfrRollCmd = inp.roll, tfrYawCmd = inp.yaw;
   if (p.tfrPlan) {
     const slew = TFR_NAV_SPEC.offsetRate * dt;
     p.tfrOffset = (p.tfrOffset || 0) + clamp((p.tfrOffsetWant || 0) - (p.tfrOffset || 0), -slew, slew);
-    const auto = tfrRollCommand(p, p.tfrPlan.heading, dt);
-    if (Math.abs(inp.roll) <= 0.3) tfrRollCmd = auto;
+    // 조종사가 롤을 잡으면 당김 · 러더도 넘긴다
+    if (Math.abs(inp.roll) <= 0.3) {
+      const turn = tfrTurnCommand(p, p.tfrPlan, gammaErr, curAgl, tfrPitchCmd, dt);
+      tfrRollCmd = turn.roll;
+      if (Math.abs(inp.pitch) <= 0.35 || curAgl <= 75) tfrPitchCmd = turn.pitch;
+      // 지면이 급하지 않으면 블랙아웃이 오는 G 까지 당기지 않는다
+      if (curAgl > 75 && Math.abs(inp.pitch) <= 0.35) tfrPitchCmd = Math.min(tfrPitchCmd, Math.max(0.1, (TFR_NAV_SPEC.maxG + 0.3 - p.G) * 0.5));
+      if (Math.abs(inp.yaw) <= 0.2) tfrYawCmd = turn.yaw;
+    } else { p.tfrPull = 0; p.tfrRud = 0; }
   } else if (canyonActive) {
     const rescue = tfrCanyonRescue(p, dt);
     p.tfrAssistT = Math.max(0, (p.tfrAssistT || 0) - dt);
@@ -6465,7 +6506,7 @@ function stepTfrAutopilot(W, p, inp, dt) {
       p.tfrAssistT = 0.6;
     }
   }
-  return Object.assign({}, inp, { pitch: tfrPitchCmd, roll: tfrRollCmd });
+  return Object.assign({}, inp, { pitch: tfrPitchCmd, roll: tfrRollCmd, yaw: tfrYawCmd });
 }
 function enforceSluavMinAltitude(e, dt) {
   e.stalling = false;
