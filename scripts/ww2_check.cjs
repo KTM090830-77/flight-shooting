@@ -426,6 +426,10 @@ function runScreenCheck() {
   const fire = (type, ev) => { for (const fn of listeners[type] || []) fn(Object.assign({ preventDefault() {}, repeat: false, button: 0, movementX: 4, movementY: -3, offsetX: 0, offsetY: 0, shiftKey: false, ctrlKey: false }, ev)); };
   const key = (code, extra) => { fire('keydown', Object.assign({ code }, extra)); fire('keyup', { code }); };
   const G = sandbox.WW2;
+  // 포인터 잠금 흉내
+  const canvasEl = el('c'), doc = sandbox.document;
+  canvasEl.requestPointerLock = () => { doc.pointerLockElement = canvasEl; };
+  doc.exitPointerLock = () => { doc.pointerLockElement = null; };
   const click = (act) => {
     G.render();
     const h = G.S.hits.find((r) => r.act === act);
@@ -468,6 +472,19 @@ function runScreenCheck() {
     key('KeyP'); key('Backspace');
     if (G.world !== null) fails.push('Backspace in the pause menu must return to the hangar');
   }
+  // Alt 자유 시점: 누르는 동안 커서를 잠그고, 떼거나 일시정지하면 푼다
+  click('mode:duel'); click('launch');
+  fire('keydown', { code: 'AltLeft' });
+  if (doc.pointerLockElement !== canvasEl) fails.push('Alt must lock the cursor');
+  fire('mousemove', { movementX: 2000, movementY: 0 });
+  G.step(1 / 60); G.render();
+  fire('keyup', { code: 'AltLeft' });
+  if (doc.pointerLockElement) fails.push('releasing Alt must free the cursor');
+  fire('keydown', { code: 'AltRight' });
+  key('KeyP');
+  if (doc.pointerLockElement) fails.push('pausing must free the cursor');
+  fire('keyup', { code: 'AltRight' });
+  key('Backspace');
   // 비행 중 Backspace 두 번은 탈출. 중상이면 다른 아군기로 옮기고, 임무가 끝날 때 조종사 수가 준다
   click('mode:bob0710'); click('launch');
   G.render();

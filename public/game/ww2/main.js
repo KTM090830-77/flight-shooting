@@ -59,7 +59,7 @@
     drainEvents();
     pickTarget(false);
   }
-  function toHangar() { world = null; paused = false; S.hits = []; cv.style.transform = ''; }
+  function toHangar() { world = null; paused = false; S.hits = []; cv.style.transform = ''; lockCursor(false); }
   function act(a) {
     const [name, arg] = a.split(':');
     if (name === 'launch' || name === 'restart') start();
@@ -92,7 +92,15 @@
     drainEvents();
   }
   // ---------- 입력 ----------
-  const FLIGHT_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'CapsLock', 'Tab', 'Backspace', 'End'];
+  // 자유 시점(Alt)에서는 본편처럼 커서를 잠가 없앤다. 커서가 화면 끝에 걸리지 않아 뒤까지 돌아볼 수 있다
+  const lookHeld = () => !!(keys.AltLeft || keys.AltRight);
+  function lockCursor(on) {
+    try {
+      if (on) { const r = cv.requestPointerLock && cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); }
+      else if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+    } catch (e) { /* 포인터 잠금을 지원하지 않는 환경 */ }
+  }
+  const FLIGHT_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'CapsLock', 'Tab', 'Backspace', 'End'];
   const resultShown = () => !!(world && world.over && world.overT > 1.5 && world.mode !== 'free');
   window.addEventListener('keydown', (e) => {
     if (FLIGHT_KEYS.includes(e.code) || (world && e.ctrlKey)) e.preventDefault();
@@ -107,7 +115,8 @@
       else if (e.code === 'Backspace') act('main');
       return;
     }
-    if (e.code === 'KeyP' || e.code === 'Escape') paused = !paused;
+    if (e.code === 'AltLeft' || e.code === 'AltRight') { if (!paused && !world.over) lockCursor(true); }
+    else if (e.code === 'KeyP' || e.code === 'Escape') { paused = !paused; if (paused) lockCursor(false); }
     else if (e.code === 'Enter') start();
     else if (e.code === 'Backspace' || e.code === 'End') {
       // 비행 중에는 탈출, 일시정지나 종료 뒤에는 격납고
@@ -131,8 +140,14 @@
       me.rad = me.rad >= 0.95 ? 0.15 : Math.min(1, me.rad + 0.425);
     }
   });
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; zoomHeld = false; });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (e.code === 'AltLeft' || e.code === 'AltRight') {
+      e.preventDefault();   // 창 메뉴로 초점이 넘어가지 않게 한다
+      if (!lookHeld()) lockCursor(false);
+    }
+  });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; zoomHeld = false; lockCursor(false); });
   cv.addEventListener('mousedown', (e) => {
     if (e.button === 2) { zoomHeld = true; return; }
     if (e.button !== 0) return;
@@ -145,8 +160,8 @@
   });
   window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; else if (e.button === 2) zoomHeld = false; });
   window.addEventListener('mousemove', (e) => {
-    if (!keys.AltLeft) return;
-    look.yaw = clamp(look.yaw + e.movementX * 0.005, -2.6, 2.6);
+    if (!lookHeld()) return;
+    look.yaw = clamp(look.yaw + e.movementX * 0.005, -2.8, 2.8);
     look.pitch = clamp(look.pitch - e.movementY * 0.004, -0.8, 1.45);
   });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -210,6 +225,7 @@
     if (msgs.length) { msgs[0].ttl -= dt; if (msgs[0].ttl <= 0) msgs.shift(); }
     if (world.over && !overSeen) {
       overSeen = true; msgs.length = 0; radio(world.over, 30);
+      lockCursor(false);   // 결과 화면의 버튼을 누를 수 있게 한다
       // 연습(1대1 · 자유비행)은 전대 조종사 수에 넣지 않는다
       if (world.mode === 'bob0710') savePilots(Math.max(0, S.pilots - world.result.casualties));
     }
@@ -229,7 +245,7 @@
     }
     const B = me.B, spec = me.spec;
     let yaw = look.yaw, pitch = look.pitch;
-    if (!keys.AltLeft && !padlock) { look.yaw *= 0.85; look.pitch *= 0.85; }
+    if (!lookHeld() && !padlock) { look.yaw *= 0.85; look.pitch *= 0.85; }
     const eye = V.add(me.pos, V.add(V.mul(B.u, spec.cockpit[1]), V.mul(B.f, spec.cockpit[2])));
     const tgt = S.tgt;
     if (padlock && tgt && tgt.alive && V.dist(tgt.pos, me.pos) < 4000) {
