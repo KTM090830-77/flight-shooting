@@ -2828,6 +2828,8 @@ canvas.addEventListener('mousedown', (e) => {
           toggleSpCampaignMode(false);
         } else if (h.act === 'toggleMute') {
           toggleMute();
+        } else if (h.act === 'openWw2') {
+          window.location.href = 'ww2/index.html';
         } else if (h.act === 'openBgmManager') {
           if (typeof openBgmManager === 'function') openBgmManager();
           beep(720, 0.05, 0.03);

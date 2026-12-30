@@ -6611,6 +6611,15 @@ try {
 // ---------------------------------------------------------------------------
 // [5] Static Analysis: Undefined Function Calls & Per-Function Undeclared Vars
 // ---------------------------------------------------------------------------
+// 2차대전 모드 (public/game/ww2): 별도 VM 에서 비행 모델·기총·AI 를 검사한다
+console.log('\n=== [WW2] PROPELLER FLIGHT MODEL, GUNS & AI ===');
+try {
+  for (const f of ['main.js', 'models.js']) new vm.Script(fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'ww2', f), 'utf8'), { filename: 'ww2/' + f });
+  for (const m of require('./ww2_check.cjs').runWw2Check().fails) fail('WW2', m);
+} catch (e) {
+  fail('WW2', e.stack || e.message);
+}
+
 console.log('\n=== [5/5] STATIC ANALYSIS (UNDEFINED CALLS & FUNCTION SCOPE) ===');
 
 function stripNonCode(code) {

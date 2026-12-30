@@ -416,6 +416,11 @@ function drawSelect(ctx, sel) {
       label: '🌲 [N] 국가별 트리', col: '#a6ffd2',
     },
     {
+      wWeight: 1.0, act: 'openWw2', enabled: true,
+      fill: 'rgba(52, 48, 26, 0.94)', stroke: '#d8c98a', lw: 1.6,
+      label: '✠ 2차대전(시험)', col: '#f2e6b0',
+    },
+    {
       wWeight: 0.85, act: 'openBgmManager', enabled: true,
       fill: 'rgba(16, 42, 58, 0.90)', stroke: '#58d8ff', lw: 1.4,
       label: bgmReadyCnt > 0 ? `🎵 BGM ${bgmReadyCnt}/11` : '🎵 BGM', col: '#b8f0ff',
