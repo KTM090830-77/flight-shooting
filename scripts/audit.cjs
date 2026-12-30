@@ -1505,7 +1505,7 @@ try {
         const w = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f15e', mission: 1, air: true, god: true });
         const p = w.player;
         p.pos = [0, 300, -6000]; p.vel = [0, 0, 220]; p.f = [0, 0, 1]; p.u = [0, 1, 0]; p.r = [1, 0, 0]; p.onGround = false; p.gear = false;
-        p.tfrRoute = { a: [1500, 0, -4000], b: [1500, 0, 30000] };
+        p.tfrRoute = makeTfrRoute([[1500, 0, -4000], [1500, 0, 30000]]);
         toggleTfrMode(w);
         let maxOff = 0, minAgl = 1e9;
         for (let i = 0; i < 110 * 60; i++) {
@@ -1518,13 +1518,29 @@ try {
       const flat = fly(false);
       if (!flat.p.alive || Math.abs(flat.p.pos[0] - 1500) > 120 || Math.abs(flat.p.pos[1] - 100) > 45) throw new Error('TFR must hold the route at 100 m: x ' + flat.p.pos[0].toFixed(0) + ' y ' + flat.p.pos[1].toFixed(0));
       const hill = fly(true);
-      if (!hill.p.alive || !(hill.maxOff > 300 && hill.maxOff < 1900) || !(hill.minAgl > 30) || Math.abs(hill.p.pos[0] - 1500) > 250) {
+      if (!hill.p.alive || !(hill.maxOff > 300 && hill.maxOff < 1700) || !(hill.minAgl > 30) || Math.abs(hill.p.pos[0] - 1500) > 250) {
         throw new Error('TFR must go round the hill and return: off ' + hill.maxOff.toFixed(0) + ' agl ' + hill.minAgl.toFixed(0) + ' end x ' + hill.p.pos[0].toFixed(0));
       }
+      // 커서로 그은 굽은 경로: 꺾이는 곳까지 따라가 끝에 도달한다
       terrainH = () => 0;
+      const drawn = [];
+      for (let i = 0; i <= 60; i++) drawn.push([5000 * Math.sin(i / 60 * Math.PI * 1.5) + (i % 2 ? 25 : -25), 0, -5000 + i * 300]);
+      const route = makeTfrRoute(drawn);
+      if (!route || !(route.len > 18000) || makeTfrRoute([[0, 0, 0], [100, 0, 100]]) !== null) throw new Error('drawn route: length / too-short rejection');
+      const c = newWorld({ difficulty: 'normal', loadout: 0, aircraft: 'f15e', mission: 1, air: true, god: true });
+      const cp = c.player;
+      cp.pos = [0, 100, -6000]; cp.vel = [0, 0, 220]; cp.f = [0, 0, 1]; cp.u = [0, 1, 0]; cp.r = [1, 0, 0]; cp.onGround = false; cp.gear = false;
+      cp.tfrRoute = route;
+      toggleTfrMode(c);
+      let worst = 0;
+      for (let i = 0; i < 100 * 60 && !cp.tfrDestReached; i++) {
+        stepPlayer(c, cp, { pitch: 0, roll: 0, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
+        if (i % 30 === 0 && i > 600) worst = Math.max(worst, tfrProject(route, cp.pos[0], cp.pos[2], 0, route.len).d);
+      }
+      if (!cp.alive || !cp.tfrDestReached || !(worst < 800)) throw new Error('TFR must follow the drawn curve to its end: reached ' + cp.tfrDestReached + ' worst ' + worst.toFixed(0));
       const m = fly(false);
       // 지도의 경로(설정됨 · 긋는 중)와 HUD 가 예외 없이 그려진다
-      drawMap(rctx, m.w, { mapZoom: 1 }); drawMap(rctx, m.w, { mapZoom: 10, routeDrag: { a: [0, 0, 0], b: [2000, 0, 9000] } }); drawWorld(rctx, m.w); drawHud(rctx, m.w);
+      drawMap(rctx, m.w, { mapZoom: 1 }); drawMap(rctx, m.w, { mapZoom: 10, routeDrag: { pts: [[0, 0, 0], [800, 0, 3000], [2000, 0, 9000]] } }); drawWorld(rctx, m.w); drawHud(rctx, m.w);
       for (let i = 0; i < 60; i++) stepPlayer(m.w, m.p, { pitch: 0, roll: 1, yaw: 0, thr: 0.8, brake: false, gun: false }, 1 / 60);
       if (!(m.p.r[1] < -0.5)) throw new Error('player roll input must override TFR: ' + m.p.r[1].toFixed(2));
       if (tfrCanyonRescue(m.p, 1 / 60) !== null) throw new Error('no canyon roll assist in clear air');

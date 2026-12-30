@@ -2497,11 +2497,15 @@ const mapPointer = (e) => {
   const rect = canvas.getBoundingClientRect();
   return [(e.clientX - rect.left) * view.w / rect.width, (e.clientY - rect.top) * view.h / rect.height];
 };
+// 커서가 지나간 자리를 그대로 경로로 모은다
 window.addEventListener('mousemove', (e) => {
   const d = view.routeDrag;
   if (!d || !view.map) return;
-  [d.x2, d.y2] = mapPointer(e);
-  d.b = mapToWorld(W, view, d.x2, d.y2);
+  const [mx, my] = mapPointer(e);
+  if (Math.hypot(mx - d.lx, my - d.ly) < 4) return;
+  d.lx = mx; d.ly = my;
+  d.moved = Math.max(d.moved, Math.hypot(mx - d.x, my - d.y));
+  d.pts.push(mapToWorld(W, view, mx, my));
 });
 window.addEventListener('mouseup', (e) => {
   const d = view.routeDrag;
@@ -2509,13 +2513,13 @@ window.addEventListener('mouseup', (e) => {
   view.routeDrag = null;
   if (!view.map || !W || !W.player) return;
   const [mx, my] = mapPointer(e);
-  if (Math.hypot(mx - d.x, my - d.y) < 10) { toggleMapZoom(d.x, d.y); return; }
-  const P = W.player, a = d.a, b = mapToWorld(W, view, mx, my);
-  const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
-  if (len < 500) { msg(W, 'TFR 경로가 너무 짧습니다 (500m 이상)', 2); return; }
-  P.tfrRoute = { a: [a[0], 0, a[2]], b: [b[0], 0, b[2]] };
+  if (Math.max(d.moved, Math.hypot(mx - d.x, my - d.y)) < 10) { toggleMapZoom(d.x, d.y); return; }
+  d.pts.push(mapToWorld(W, view, mx, my));
+  const P = W.player, route = makeTfrRoute(d.pts);
+  if (!route) { msg(W, 'TFR 경로가 너무 짧습니다 (500m 이상)', 2); return; }
+  P.tfrRoute = route;
   P.tfrOffset = 0; P.tfrOffsetWant = 0; P.tfrDestReached = false;
-  msg(W, `TFR 경로 설정 — ${(len / 1000).toFixed(1)}km, 방위 ${String(Math.round((Math.atan2(b[0] - a[0], b[2] - a[2]) * R2D + 360) % 360)).padStart(3, '0')}° (C키 해제)${P.tfrOn ? '' : ' · \\ 키로 TFR 가동'}`, 3.2);
+  msg(W, `TFR 경로 설정 — ${(route.len / 1000).toFixed(1)}km (C키 해제)${P.tfrOn ? '' : ' · \\ 키로 TFR 가동'}`, 3.2);
 });
 canvas.addEventListener('mousemove', (e) => {
   if (typeof REPLAY_UI !== 'undefined' && REPLAY_UI.active) {
@@ -3043,7 +3047,7 @@ canvas.addEventListener('mousedown', (e) => {
       const P = W.player;
       if (P && P.hasTfr && !P.isSurface && !(W.isMultiplayer && W.mpIsAwacs)) {
         // TFR 기체: 우클릭 드래그는 경로 긋기, 끌지 않고 떼면 확대 (mouseup 에서 가른다)
-        view.routeDrag = { x: mx, y: my, x2: mx, y2: my, a: mapToWorld(W, view, mx, my), b: null };
+        view.routeDrag = { x: mx, y: my, lx: mx, ly: my, moved: 0, pts: [mapToWorld(W, view, mx, my)] };
       } else toggleMapZoom(mx, my);
     }
     return;

@@ -5915,12 +5915,12 @@ function toggleTfrMode(W) {
     }
   }
   p.tfrOn = !p.tfrOn;
-  p.tfrAutoLine = null; p.tfrOffset = 0; p.tfrOffsetWant = 0; p.tfrPrevBank = NaN; p.tfrDestReached = false; p.tfrPlan = null;
+  p.tfrAutoLine = null; p.tfrOffset = 0; p.tfrOffsetWant = 0; p.tfrPrevBank = NaN; p.tfrDestReached = false; p.tfrPlan = null; p.tfrPathRef = null;
   if (p.tfrOn) {
     p.fcs = true; // TFR은 비행제어 컴퓨터와 연동되어 작동
     updateTfrRibbon(W, p);
     call(W, 'TFR ENGAGED — AUTO TF/TA · AGL 100m', '#7dff8a');
-    msg(W, 'TFR 가동! 지면 위 100m를 유지하며 경로를 자동 비행합니다 (롤 포함, 산은 최대 1.5km 돌아감). 경로: M 지도에서 우클릭 드래그 · 없으면 지금 기수 방향. 협곡에서는 선회를 직접 하십시오.', 6);
+    msg(W, 'TFR 가동! 지면 위 100m를 유지하며 경로를 자동 비행합니다 (롤 포함, 산은 최대 1.5km 돌아감). 경로: M 지도에서 우클릭한 채 그리기 · 없으면 지금 기수 방향. 협곡에서는 선회를 직접 하십시오.', 6);
   } else {
     call(W, 'TFR DISENGAGED — MANUAL ALTITUDE', '#8cf');
     msg(W, '지형추적 레이더(TFR) 해제 — 수동 고도 제어로 복귀합니다', 2.5);
@@ -6076,13 +6076,61 @@ function sampleTfrOptimalStep(W, wx, wz, dirX, dirZ, stepD, canyonDirSign, stepI
 }
 
 // ── TFR 경로 추종 (TF 고도 + TA 회피, 롤 자동) ──────────────────────────────
-//  경로: 전술 지도에 우클릭으로 그은 직선(p.tfrRoute) > 지도 핑까지의 직선 > TFR 을 켠 순간의 기수 방향 직선.
-//  앞 지형을 TF 상승만으로 넘기 어려우면 직선에서 최대 maxOffset 까지 옆으로 돌아간 뒤 복귀한다.
+//  경로: 전술 지도에 우클릭으로 커서를 따라 그은 선(p.tfrRoute) > 지도 핑까지의 직선 > TFR 을 켠 순간의 기수 방향 직선.
+//  앞 지형을 TF 상승만으로 넘기 어려우면 옆으로 돌아간 뒤 복귀한다 (조준 폭 1.4km: 선회로 밀리는 몫까지 1.5km 안팎).
 //  협곡(미션 6 · 협곡 맵)에서는 선회를 조종사에게 맡기고, 벽에 부딪히기 직전에만 롤을 보조한다.
 const TFR_NAV_SPEC = {
-  maxOffset: 1500, offsetStep: 250, offsetRate: 320,     // m, m, m/s
-  climbLimitDeg: 10, maxBankDeg: 60, turnGain: 0.5,
+  maxOffset: 1400, offsetStep: 200, offsetRate: 320,     // m, m, m/s
+  climbLimitDeg: 10, maxBankDeg: 65, turnGain: 0.5, interceptDeg: 30,
 };
+// 경로는 꺾은선 { pts, cum(누적 거리), len }. 마지막 선분은 끝 너머로 이어진다
+function tfrPolyline(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
+  return { pts, cum, len: cum[cum.length - 1] };
+}
+// 지도에서 커서가 지나간 점들을 비행 가능한 경로로 다듬는다: 일정 간격으로 다시 찍고 손떨림을 눌러 준다
+function makeTfrRoute(raw, spacing = 200) {
+  const line = tfrPolyline(raw.map((q) => [q[0], 0, q[2]]).filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[2] - a[i - 1][2]) > 1));
+  if (line.pts.length < 2 || line.len < 500) return null;
+  const n = Math.max(1, Math.ceil(line.len / spacing));
+  let pts = [];
+  for (let i = 0; i <= n; i++) pts.push(tfrPathAt(line, line.len * i / n).pos);
+  for (let pass = 0; pass < 3; pass++) {
+    pts = pts.map((q, i) => (i === 0 || i === pts.length - 1) ? q
+      : [(pts[i - 1][0] + q[0] * 2 + pts[i + 1][0]) / 4, 0, (pts[i - 1][2] + q[2] * 2 + pts[i + 1][2]) / 4]);
+  }
+  return tfrPolyline(pts);
+}
+// 경로를 따라 u(m) 지점의 위치와 방향
+function tfrPathAt(path, u) {
+  const n = path.pts.length;
+  let i = 0;
+  while (i < n - 2 && path.cum[i + 1] < u) i++;
+  const a = path.pts[i], b = path.pts[i + 1];
+  const seg = Math.max(1e-6, path.cum[i + 1] - path.cum[i]);
+  const dir = [(b[0] - a[0]) / seg, 0, (b[2] - a[2]) / seg];
+  const t = Math.max(0, u - path.cum[i]);
+  return { pos: [a[0] + dir[0] * t, 0, a[2] + dir[2] * t], dir };
+}
+// from~to 구간에서 (x, z) 에 가장 가까운 지점
+function tfrProject(path, x, z, from, to) {
+  const n = path.pts.length;
+  let best = null;
+  for (let i = 0; i < n - 1; i++) {
+    const last = i === n - 2;
+    if (path.cum[i] > to && best) break;
+    if (path.cum[i + 1] < from && !last) continue;
+    const a = path.pts[i], b = path.pts[i + 1];
+    const seg = Math.max(1e-6, path.cum[i + 1] - path.cum[i]);
+    const dx = (b[0] - a[0]) / seg, dz = (b[2] - a[2]) / seg;
+    let t = (x - a[0]) * dx + (z - a[2]) * dz;
+    t = Math.max(Math.max(0, from - path.cum[i]), last ? t : Math.min(seg, t));
+    const d = Math.hypot(x - a[0] - dx * t, z - a[2] - dz * t);
+    if (!best || d < best.d) best = { s: path.cum[i] + t, d };
+  }
+  return best || { s: from, d: Infinity };
+}
 function getTfrLine(p) {
   if (p.tfrRoute) return p.tfrRoute;
   const ping = (p.kh29Pt && Array.isArray(p.kh29Pt) && p.kh29Pt.length >= 3) ? p.kh29Pt : null;
@@ -6090,38 +6138,51 @@ function getTfrLine(p) {
   if (!p.tfrAutoLine || p.tfrAutoLine.key !== key) {
     const a = [p.pos[0], 0, p.pos[2]];
     const h = Math.hypot(p.f[0], p.f[2]) > 1e-3 ? V.norm([p.f[0], 0, p.f[2]]) : [0, 0, 1];
-    p.tfrAutoLine = { a, b: ping ? [ping[0], 0, ping[2]] : [a[0] + h[0] * 1000, 0, a[2] + h[2] * 1000], key, open: !ping };
+    p.tfrAutoLine = Object.assign(tfrPolyline([a, ping ? [ping[0], 0, ping[2]] : [a[0] + h[0] * 1000, 0, a[2] + h[2] * 1000]]), { key, open: !ping });
   }
   return p.tfrAutoLine;
 }
 function planTfrPath(W, p) {
   const line = getTfrLine(p), S = TFR_NAV_SPEC;
   const targetAgl = (typeof TFR_SPEC !== 'undefined' && TFR_SPEC.targetAGL) || 100;
-  const dx = line.b[0] - line.a[0], dz = line.b[2] - line.a[2];
-  const len = Math.max(1, Math.hypot(dx, dz));
-  const dir = [dx / len, 0, dz / len], perp = [dir[2], 0, -dir[0]];   // perp: 경로 오른쪽
-  const rx = p.pos[0] - line.a[0], rz = p.pos[2] - line.a[2];
-  const s = rx * dir[0] + rz * dir[2], cross = rx * perp[0] + rz * perp[2];
+  const x0 = p.pos[0], z0 = p.pos[2], start = line.pts[0];
+  // 새 경로: 가까이 있으면 그 자리부터 따라가고, 멀면 시작점으로 먼저 간다
+  if (p.tfrPathRef !== line) {
+    p.tfrPathRef = line;
+    const near = tfrProject(line, x0, z0, 0, line.len);
+    p.tfrJoined = near.d <= S.maxOffset + 200;
+    p.tfrS = p.tfrJoined ? near.s : 0;
+  }
+  if (!p.tfrJoined && Math.hypot(x0 - start[0], z0 - start[2]) < 900) p.tfrJoined = true;
+  // 진행 거리는 앞쪽 구간에서만 찾는다 (경로가 되돌아오거나 겹쳐도 건너뛰지 않는다)
+  if (p.tfrJoined) p.tfrS = tfrProject(line, x0, z0, Math.max(0, p.tfrS - 200), p.tfrS + 1500).s;
+  const s = p.tfrS, here = tfrPathAt(line, s);
+  const cross = p.tfrJoined ? (x0 - here.pos[0]) * here.dir[2] - (z0 - here.pos[2]) * here.dir[0] : 0;   // +: 경로 오른쪽
   const spd = Math.max(V.len(p.vel), 80);
-  const look = clamp(spd * 7, 1200, 3000), lead = clamp(spd * 4, 700, 1600);
-  const at = (dist, off) => {
-    const u = Math.max(0, s + dist);
-    return [line.a[0] + dir[0] * u + perp[0] * off, 0, line.a[2] + dir[2] * u + perp[2] * off];
+  // 고속에서는 선회 반경이 수 km 이므로 산을 멀리서 보고 비켜야 한다
+  const look = clamp(spd * 14, 2500, 5000), lead = clamp(spd * 4, 900, 1600);
+  const at = (u, off) => {
+    const q = tfrPathAt(line, u);
+    return [q.pos[0] + q.dir[2] * off, 0, q.pos[2] - q.dir[0] * off];
   };
-  // 회피 폭 후보: 그 지점까지 가는 길에서 필요한 상승각이 작고, 직선에서 덜 벗어나는 것을 고른다
+  // 지금 위치에서 경로를 따라 d(m) 앞의 지점. 옆 벗어남은 지금 값에서 off 로 서서히 옮긴다
+  const sample = (d, off) => {
+    if (p.tfrJoined) return at(s + d, cross + (off - cross) * Math.min(1, d / 700));
+    const to = at(0, off), dist = Math.max(1, Math.hypot(to[0] - x0, to[2] - z0));
+    return d < dist ? [x0 + (to[0] - x0) * d / dist, 0, z0 + (to[2] - z0) * d / dist] : at(d - dist, off);
+  };
+  // 회피 폭 후보: 그 길에서 필요한 상승각이 작고, 경로에서 덜 벗어나는 것을 고른다
   const cost = (off) => {
-    const t = at(look, off);
     let climb = 0, radar = 0;
-    for (let i = 1; i <= 8; i++) {
-      const x = p.pos[0] + (t[0] - p.pos[0]) * i / 8, z = p.pos[2] + (t[2] - p.pos[2]) * i / 8;
-      const d = Math.max(150, Math.hypot(x - p.pos[0], z - p.pos[2]));
-      const h = Math.max(0, terrainH(x, z));
-      climb = Math.max(climb, Math.atan2(h + targetAgl - p.pos[1], d));
+    for (let i = 1; i <= 14; i++) {
+      const d = look * i / 14, q = sample(d, off);
+      const h = Math.max(0, terrainH(q[0], q[2]));
+      climb = Math.max(climb, Math.atan2(h + targetAgl - p.pos[1], Math.max(150, d)));
       // 미션 4.5: 레이더 역원뿔 안으로 들어가는 길은 피한다
       if (W.mission === 5.5 && !W.b61Detonated && typeof isPointInRadarCone === 'function') {
         for (const g of W.ground) {
-          if (g.alive && g.kind === 'sam' && Math.hypot(x - g.pos[0], z - g.pos[2]) < (g.curDetectR || 4200) * 1.05
-            && isPointInRadarCone(g, [x, h + targetAgl, z], p.pal ? p.pal.failCount : 0)) radar += 150;
+          if (g.alive && g.kind === 'sam' && Math.hypot(q[0] - g.pos[0], q[2] - g.pos[2]) < (g.curDetectR || 4200) * 1.05
+            && isPointInRadarCone(g, [q[0], h + targetAgl, q[2]], p.pal ? p.pal.failCount : 0)) radar += 150;
         }
       }
     }
@@ -6134,19 +6195,26 @@ function planTfrPath(W, p) {
   }
   // 좌우를 번갈아 고르며 흔들리지 않게, 이전 선택이 거의 비슷하면 유지한다
   const prev = p.tfrOffsetWant || 0;
-  if (prev !== best && cost(prev) - 60 <= bestCost) best = prev;
+  if (prev !== best && cost(prev) - 15 <= bestCost) best = prev;
   p.tfrOffsetWant = best;
   const offset = clamp(p.tfrOffset || 0, -S.maxOffset, S.maxOffset);
-  if (!line.open && !p.tfrDestReached && p.tfrOn && s >= len - 150 && Math.abs(cross) < S.maxOffset + 200) {
+  if (!line.open && !p.tfrDestReached && p.tfrOn && p.tfrJoined && s >= line.len - 150 && Math.abs(cross) < S.maxOffset + 200) {
     p.tfrDestReached = true;
     if (typeof msg === 'function') msg(W, 'TFR: 경로 끝에 도달 — 마지막 방향을 유지합니다', 3);
   }
-  return { line, dir, perp, s, len, cross, offset, target: at(lead, offset) };
+  const target = p.tfrJoined ? at(s + lead, offset) : at(0, offset);
+  // 원하는 기수 방향: 경로 방향에 옆 오차만큼의 접근각을 더한다. 접근각을 제한해 고속에서 크게 지나치지 않는다
+  let heading;
+  if (p.tfrJoined) {
+    const ahead = tfrPathAt(line, s + lead * 0.5).dir, cut = S.interceptDeg * D2R;
+    heading = Math.atan2(ahead[0], ahead[2]) + clamp(Math.atan2(offset - cross, lead), -cut, cut);
+  } else heading = Math.atan2(target[0] - x0, target[2] - z0);
+  return { line, s, len: line.len, cross, offset, target, heading, point: (d) => sample(d, offset) };
 }
 // 경로를 따라가는 롤 명령 (+: 우선회 롤)
-function tfrRollCommand(p, target, dt) {
+function tfrRollCommand(p, heading, dt) {
   const S = TFR_NAV_SPEC;
-  let err = Math.atan2(target[0] - p.pos[0], target[2] - p.pos[2]) - Math.atan2(p.f[0], p.f[2]);
+  let err = heading - Math.atan2(p.f[0], p.f[2]);
   while (err > Math.PI) err -= 2 * Math.PI;
   while (err < -Math.PI) err += 2 * Math.PI;
   const spd = Math.max(V.len(p.vel), 80);
@@ -6166,20 +6234,15 @@ function tfrCanyonRescue(p, dt) {
   const hit = [0.3, 0.55, 0.85].some((t) => terrainH(p.pos[0] + h[0] * spd * t, p.pos[2] + h[2] * spd * t) > p.pos[1] - 15);
   if (!hit) return null;
   const z = p.pos[2] + (h[2] >= 0 ? 1 : -1) * Math.max(250, spd * 1.4);
-  return tfrRollCommand(p, [canyonCenterX(z), 0, z], dt);
+  return tfrRollCommand(p, Math.atan2(canyonCenterX(z) - p.pos[0], z - p.pos[2]), dt);
 }
-// 경로 비행용 안내 띠: 지금 위치 → 조준점 → 그 뒤 직선
+// 경로 비행용 안내 띠: 지금 위치에서 경로를 따라 앞쪽
 function buildTfrPathRibbon(p, plan, steps, stepD, targetAgl, halfSpan) {
   const hf = V.norm([p.f[0], 0, p.f[2]]);
-  const tx = plan.target[0] - p.pos[0], tz = plan.target[2] - p.pos[2];
-  const toTarget = Math.max(1, Math.hypot(tx, tz));
-  const point = (d) => d <= toTarget
-    ? [p.pos[0] + tx * d / toTarget, p.pos[2] + tz * d / toTarget]
-    : [plan.target[0] + plan.dir[0] * (d - toTarget), plan.target[2] + plan.dir[2] * (d - toTarget)];
   const ribbon = [];
   let prev = [p.pos[0], p.pos[2]], pdx = hf[0] || 0, pdz = hf[2] || 1, bank = 0;
   for (let i = 0; i <= steps; i++) {
-    const [x, z] = point(i === 0 ? 35 : i * stepD);
+    const q = plan.point(i === 0 ? 35 : i * stepD), x = q[0], z = q[2];
     const gH = Math.max(0, terrainH(x, z));
     const len = Math.max(1e-3, Math.hypot(x - prev[0], z - prev[1]));
     const dx = (x - prev[0]) / len, dz = (z - prev[1]) / len;
@@ -6206,7 +6269,7 @@ function updateTfrRibbon(W, p) {
   // 기체 날개폭(wingspan)을 기체 주익 면적(p.ac.S)으로부터 실측 비례 산출 (반폭 halfSpan: 약 7.5m ~ 11.5m)
   const halfSpan = clamp(Math.sqrt((p.ac.S || 45) * 3.4) * 0.55, 7.5, 12.0);
   const canyonActive = isCanyonTerrainActive(W) && typeof canyonCenterX === 'function';
-  const destPt = p.tfrRoute ? [p.tfrRoute.b[0], 0, p.tfrRoute.b[2]] : ((p.kh29Pt && Array.isArray(p.kh29Pt) && p.kh29Pt.length >= 3) ? p.kh29Pt : null);
+  const destPt = p.tfrRoute ? p.tfrRoute.pts[p.tfrRoute.pts.length - 1] : ((p.kh29Pt && Array.isArray(p.kh29Pt) && p.kh29Pt.length >= 3) ? p.kh29Pt : null);
   // 전술 지도 핑(최종 목적지) 거리·방위 및 도달 판정 갱신
   if (destPt) {
     const dxD = destPt[0] - p.pos[0], dzD = destPt[2] - p.pos[2];
@@ -6391,7 +6454,7 @@ function stepTfrAutopilot(W, p, inp, dt) {
   if (p.tfrPlan) {
     const slew = TFR_NAV_SPEC.offsetRate * dt;
     p.tfrOffset = (p.tfrOffset || 0) + clamp((p.tfrOffsetWant || 0) - (p.tfrOffset || 0), -slew, slew);
-    const auto = tfrRollCommand(p, p.tfrPlan.target, dt);
+    const auto = tfrRollCommand(p, p.tfrPlan.heading, dt);
     if (Math.abs(inp.roll) <= 0.3) tfrRollCmd = auto;
   } else if (canyonActive) {
     const rescue = tfrCanyonRescue(p, dt);

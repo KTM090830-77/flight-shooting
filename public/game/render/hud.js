@@ -1930,30 +1930,30 @@ function drawMap(ctx, W, view) {
   const ccrpMapHint = P.hasCcrp
     ? `  |  CCRP [${P.ccrp && P.ccrp.armed ? 'ARMED' : 'SAFE'}] x${P.ccrp ? P.ccrp.qty : 4}/${P.ccrp ? P.ccrp.spacing : 120}m (${W.mission === 11 ? '- 무장 · PgUp 발수 · PgDn 간격' : 'F7/- 무장 · F8/PgUp 발수 · F9/PgDn 간격'})`
     : '';
-  txtFit(ctx, `전술 지도 [배율: ${zoom}x] (M: 닫기 · 좌클릭: ${P.hasTfr ? '전술 핑/TFR 목적지 지정 · 우클릭 드래그: TFR 경로' : '전술 핑 지정'} · C: 핑 해제 · 우클릭: 10배 확대/원복)${sdbHint}`, VW / 2, 30, VW - 40, zoom > 1 ? '#ff5' : '#5cf', 'center', 14.5, 10);
+  txtFit(ctx, `전술 지도 [배율: ${zoom}x] (M: 닫기 · 좌클릭: ${P.hasTfr ? '전술 핑/TFR 목적지 지정 · 우클릭한 채 그리기: TFR 경로' : '전술 핑 지정'} · C: 핑 해제 · 우클릭: 10배 확대/원복)${sdbHint}`, VW / 2, 30, VW - 40, zoom > 1 ? '#ff5' : '#5cf', 'center', 14.5, 10);
   txtFit(ctx, `빨간 사각형: 적 함선/지상 표적  |  청색 화살표: 내 위치  |  ${P.hasTfr ? '청록 마름모: TFR 최종 목적지(핑)' : '노란 X: 전술 핑(3D HUD 표시)'}${ccrpMapHint}`, VW / 2, VH - 24, VW - 40, P.hasCcrp && P.ccrp && P.ccrp.armed ? '#7dff8a' : '#8ab', 'center', 13, 10);
-  // TFR 경로: 직선과 화살표, 회피 허용 폭(점선). 긋는 중인 선도 보여준다
-  const drag = v.routeDrag && v.routeDrag.b ? v.routeDrag : null;
-  const route = drag || P.tfrRoute;
-  if (route) {
-    const [ax, ay] = toMap(route.a[0], route.a[2]), [bx, by] = toMap(route.b[0], route.b[2]);
-    const lenPx = Math.hypot(bx - ax, by - ay);
-    if (lenPx > 2) {
-      const ux = (bx - ax) / lenPx, uy = (by - ay) / lenPx;
-      const half = ((typeof TFR_NAV_SPEC !== 'undefined' && TFR_NAV_SPEC.maxOffset) || 1500) * scale;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(76,255,184,0.35)'; ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
-      for (const k of [1, -1]) {
-        ctx.beginPath(); ctx.moveTo(ax - uy * half * k, ay + ux * half * k); ctx.lineTo(bx - uy * half * k, by + ux * half * k); ctx.stroke();
-      }
-      ctx.setLineDash([]); ctx.strokeStyle = '#4cffb8'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
-      ctx.moveTo(bx - ux * 12 - uy * 6, by - uy * 12 + ux * 6); ctx.lineTo(bx, by); ctx.lineTo(bx - ux * 12 + uy * 6, by - uy * 12 - ux * 6);
-      ctx.stroke();
-      ctx.beginPath(); ctx.arc(ax, ay, 4, 0, Math.PI * 2); ctx.stroke();
-      txt(ctx, `TFR ${(Math.hypot(route.b[0] - route.a[0], route.b[2] - route.a[2]) / 1000).toFixed(1)}km`, bx, by - 10, '#4cffb8', 'center', 12);
-      ctx.restore();
-    }
+  // TFR 경로: 그은 선과 진행 방향, 회피 허용 폭(옅은 띠). 긋는 중인 선도 보여준다
+  const drawing = v.routeDrag && v.routeDrag.pts.length > 1 ? v.routeDrag.pts : null;
+  const pts = drawing || (P.tfrRoute && P.tfrRoute.pts);
+  if (pts) {
+    const px2 = pts.map((q) => toMap(q[0], q[2]));
+    const half = ((typeof TFR_NAV_SPEC !== 'undefined' && TFR_NAV_SPEC.maxOffset) || 1500) * scale;
+    const trace = () => { ctx.beginPath(); px2.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); };
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(76,255,184,0.12)'; ctx.lineWidth = half * 2; trace(); ctx.stroke();
+    ctx.strokeStyle = '#4cffb8'; ctx.lineWidth = 2; trace(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(px2[0][0], px2[0][1], 4, 0, Math.PI * 2); ctx.stroke();
+    // 끝의 화살표
+    const [bx, by] = px2[px2.length - 1];
+    let k = px2.length - 2;
+    while (k > 0 && Math.hypot(bx - px2[k][0], by - px2[k][1]) < 8) k--;
+    const l = Math.max(1e-3, Math.hypot(bx - px2[k][0], by - px2[k][1])), ux = (bx - px2[k][0]) / l, uy = (by - px2[k][1]) / l;
+    ctx.beginPath(); ctx.moveTo(bx - ux * 12 - uy * 6, by - uy * 12 + ux * 6); ctx.lineTo(bx, by); ctx.lineTo(bx - ux * 12 + uy * 6, by - uy * 12 - ux * 6); ctx.stroke();
+    let km = 0;
+    for (let i = 1; i < pts.length; i++) km += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]) / 1000;
+    txt(ctx, `TFR ${km.toFixed(1)}km`, bx, by - 10, '#4cffb8', 'center', 12);
+    ctx.restore();
   }
 }
 

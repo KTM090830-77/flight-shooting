@@ -4787,7 +4787,7 @@ function drawJettisonAndTfrHud(ctx, W, P) {
       ? (P.tfrDestReached
         ? ' · ★ DEST REACHED'
         : ` · DEST ${(((P.tfrDestDist != null ? P.tfrDestDist : 0) / 1000)).toFixed(1)}km / ${String(Math.round(P.tfrDestBrg || 0)).padStart(3, '0')}°`)
-      : ' · [M: 우클릭 드래그로 경로]';
+      : ' · [M: 우클릭한 채 경로 그리기]';
     const tfrL1 = `TFR ${auto ? 'AUTO TF/TA' : 'AUTO-PITCH'} [AGL ${aglNow.toFixed(0)}m / 100m]${destInfo} · AoA/TURN BOOST`;
     const off = P.tfrOffset || 0;
     const turnGuide = auto
