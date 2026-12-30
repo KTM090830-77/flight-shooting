@@ -188,8 +188,38 @@ const BODY = `
     for (const p of w.planes) if (p.side === 'raf') p.gone = true;
     w.playerOut = 'sim';
     run(w, 600);
-    ok(w.over && w.result && w.result.grade === '패배' && w.result.sunk >= 2 && w.result.stopped === 0, 'unopposed raid must be a defeat: ' + (w.result && JSON.stringify(w.result)));
+    ok(w.over && w.result && w.result.grade === '패배' && w.result.sunk >= 1 && w.result.stopped === 0, 'unopposed raid must be a defeat: ' + (w.result && JSON.stringify(w.result)));
     res.unopposed = w.result;
+  }
+  {   // 폭격 편대는 움직이는 선단을 따라가므로, 조준 오차가 없으면 모든 배에 폭탄이 닿는다
+    const err = WW2_BOB0710.aimErr;
+    WW2_BOB0710.aimErr = 0;
+    const w = mission({}, 7);
+    for (const p of w.planes) if (p.side === 'raf') p.gone = true;
+    w.playerOut = 'sim';
+    run(w, 600);
+    WW2_BOB0710.aimErr = err;
+    ok(w.result && w.result.sunk === w.ships.length, 'every bomber must reach its ship: sunk ' + (w.result && w.result.sunk));
+  }
+  {   // 폭격기는 명중 점수 27 이상이면 이탈한다. 내 탄 1점, 아군 탄 0.2점
+    const beaten = (mine, mate) => {
+      const w = mission({}, 5), b = w.planes.find((p) => p.spec.bomber), me = w.me, mateP = w.planes.find((p) => p.side === 'raf' && p !== me);
+      for (let i = 0; i < mine; i++) ww2Damage(w, b, 'fuselage', 0, true, me);
+      for (let i = 0; i < mate; i++) ww2Damage(w, b, 'fuselage', 0, true, mateP);
+      ww2StepBob(w, DT);
+      return b.aborted;
+    };
+    for (const [mine, mate, want] of [[26, 0, false], [27, 0, true], [40, 0, true], [0, 134, false], [0, 135, true], [26, 4, false], [26, 5, true], [20, 35, true]]) {
+      ok(beaten(mine, mate) === want, 'bomber abort at my ' + mine + ' + mate ' + mate + ' hits must be ' + want);
+    }
+  }
+  {   // 판정 경계
+    for (const [sunk, stopped, want] of [[0, 0, '패배'], [0, 1, '승리'], [0, 2, '대승'], [1, 1, '승리'], [1, 3, '승리'], [1, 0, '패배'], [2, 6, '패배']]) {
+      const w = mission({}, 5);
+      w.ships.forEach((s, i) => { s.sunk = i < sunk; });
+      w.planes.filter((p) => p.spec.bomber).forEach((b, i) => { b.aborted = i < stopped; });
+      ok(ww2Result(w).grade === want, 'grade sunk ' + sunk + ' stopped ' + stopped + ' must be ' + want + ': ' + ww2Result(w).grade);
+    }
   }
   {   // 엔진을 잃은 폭격기는 폭탄을 버리고 저지로 센다. 모두 저지하면 대승
     const w = mission({}, 9);

@@ -45,6 +45,10 @@ function ww2Damage(world, target, part, dmg, fromRear, attacker) {
   target.damaged = true;
   target.hitT = world.t;
   if (attacker && attacker.isPlayer) target.byPlayer = true;
+  if (bomber) {   // 폭격기 이탈 판정용 명중 수
+    if (attacker && attacker.isPlayer) target.myHits = (target.myHits || 0) + 1;
+    else target.mateHits = (target.mateHits || 0) + 1;
+  }
   if (part === 'fuselage') {   // 동체: 가끔 조종선을 끊는다
     if (rnd01() < 0.08 * dmg) target.hp.tail = Math.max(0, target.hp.tail - dmg);
   } else {

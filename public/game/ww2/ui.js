@@ -121,7 +121,8 @@ function ww2DrawHangar(ctx, S) {
     ['1940년 7월 10일 13:30', '#ffd24a'], ['선단 CW 3 을 지켜라', '#fff'],
     [`적: Do 17 ×${WW2_BOB0710.bombers} · Bf 109 ×${WW2_BOB0710.escorts}`, '#ff9a8a'],
     [`아군: Spitfire ×${WW2_BOB0710.wingmen + 1} · 상선 ${WW2_BOB0710.ships}척`, '#8de4ff'],
-    ['승리: 침몰 1척 이하', '#bfe8d0'], ['대승: 침몰 0 · 폭격 저지 5기', '#bfe8d0'],
+    ['승리: 침몰 1척 이하 · 저지 1기', '#bfe8d0'], ['대승: 침몰 0 · 저지 2기', '#bfe8d0'],
+    [`Do 17 은 ${WW2_BOB0710.abortHits}발 맞으면 이탈`, '#ffd24a'], [`(아군 탄은 ${1 / WW2_BOB0710.mateShare}발로 센다)`, '#ffd24a'],
     ['비행장에 착륙하면 재보급·수리', '#bfe8d0'], ['내 기체를 잃으면 탈출하거나', '#bfe8d0'], ['남은 아군기를 넘겨받는다', '#bfe8d0'],
   ] : [];
   brief.forEach(([t, col], i) => {

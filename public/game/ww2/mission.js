@@ -16,11 +16,15 @@ const WW2_FIELD = { name: 'Manston 전진 비행장', x: 0, z: 12500, halfW: 250
 function ww2OnField(p) { return p.onGround && Math.abs(p.pos[0] - WW2_FIELD.x) < WW2_FIELD.halfW && Math.abs(p.pos[2] - WW2_FIELD.z) < WW2_FIELD.halfL; }
 
 // ---------- 7월 10일 해협 선단 방어 ----------
+// 명중 점수를 정수로 비교한다 (0.2 를 더해 가면 부동소수점 오차로 문턱에 못 미칠 수 있다)
+function ww2BomberBeaten(p) { const c = WW2_BOB0710; return (p.myHits || 0) * c.mateShare + (p.mateHits || 0) >= c.abortHits * c.mateShare; }
 // 실제: Do 17 26대 + Bf 110 근접 호위 + Bf 109, 요격은 Hurricane · Spitfire. 게임은 규모를 줄이고 Bf 110 은 뺀다.
 const WW2_BOB0710 = {
-  bombers: 9, escorts: 6, wingmen: 5, ships: 6,
+  bombers: 6, escorts: 4, wingmen: 3, ships: 6,
   alt: 2800, speed: 83, startZ: -18000, groundStartZ: -36000,
-  convoyZ: 2500, shipSpeed: 4, aimErr: 32, disruptErr: 140,
+  convoyZ: 2500, shipSpeed: 4, aimErr: 60, disruptErr: 140,
+  // 폭격기는 명중 점수가 abortHits 이상이면 폭탄을 버린다. 내 탄 1발 = 1점, 아군 탄 mateShare 발 = 1점
+  abortHits: 27, mateShare: 5,
 };
 
 // 폭탄 4발 투하: 조준점 오차를 실어 탄착점으로 보낸다. 방금 피격된 폭격기는 크게 빗나간다
@@ -100,7 +104,7 @@ function ww2NewMission(opts, seed) {
   world.form = { pos: [0, cfg.alt, z0], speed: cfg.speed };
   for (let i = 0; i < cfg.bombers; i++) {
     const vic = Math.floor(i / 3), n = i % 3;
-    const offset = [(vic - 1) * 150 + (n === 1 ? -45 : n === 2 ? 45 : 0), vic * 30, -vic * 130 - (n ? 50 : 0)];
+    const offset = [(vic - (cfg.bombers / 3 - 1) / 2) * 150 + (n === 1 ? -45 : n === 2 ? 45 : 0), vic * 30, -vic * 130 - (n ? 50 : 0)];
     const p = add('do17z', V.add(world.form.pos, offset), 0, cfg.speed, { assist: { rudder: true, radiator: true } });
     p.offset = offset; p.throttle = 0.6; p.released = false; p.aborted = false; p.home = false; p.aim = i % cfg.ships;
   }
@@ -159,7 +163,7 @@ function ww2Result(world) {
   const sunk = world.ships.filter((s) => s.sunk).length;
   const stopped = bombers.filter((b) => !b.released && (b.aborted || !b.alive)).length;
   const down = (f) => world.planes.filter((p) => f(p) && !p.alive).length;
-  const grade = sunk === 0 && stopped >= 5 ? '대승' : sunk <= 1 ? '승리' : '패배';
+  const grade = sunk === 0 && stopped >= 2 ? '대승' : sunk <= 1 && stopped >= 1 ? '승리' : '패배';
   return {
     grade, sunk, stopped, total: bombers.length, ships: world.ships.length,
     bombersDown: down((p) => p.spec.bomber), fightersDown: down((p) => p.side === 'lw' && !p.spec.bomber),
@@ -184,6 +188,8 @@ function ww2MissionStep(world, dt, playerFire) {
   world.t += dt;
   const bob = world.mode === 'bob0710';
   if (world.form) world.form.pos[2] += world.form.speed * dt;
+  // 선단이 동쪽으로 움직이므로 폭격 편대도 따라 옮긴다 (안 그러면 폭탄이 닿지 않는 배가 생긴다)
+  if (world.form && world.ships.length) world.form.pos[0] = world.ships.reduce((s, x) => s + x.pos[0], 0) / world.ships.length + WW2_BOB0710.shipSpeed * 24;
 
   for (const p of world.planes) {
     if (p.gone) continue;
@@ -253,8 +259,8 @@ function ww2StepBob(world, dt) {
   }
   for (const p of world.planes) {
     if (!p.spec.bomber || !p.alive || p.released || p.aborted) continue;
-    // 엔진 하나를 잃거나 불이 붙거나 승무원이 크게 다치면 폭탄을 버리고 돌아간다
-    if (p.hp.engineL <= 0 || p.hp.engineR <= 0 || p.fire > 3 || p.hp.pilot <= 6) {
+    // 탄을 많이 맞거나, 엔진 하나를 잃거나, 불이 붙거나, 승무원이 크게 다치면 폭탄을 버리고 돌아간다
+    if (ww2BomberBeaten(p) || p.hp.engineL <= 0 || p.hp.engineR <= 0 || p.fire > 3 || p.hp.pilot <= 6) {
       p.aborted = true; p.home = true;
       say('Do 17 1기가 폭탄을 버리고 이탈한다.', 3);
       continue;
