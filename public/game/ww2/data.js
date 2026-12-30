@@ -2,9 +2,12 @@
 // 기준값
 //  Spitfire Mk Ia : 시험 비행 기록 인용값 (+6¼ lb 부스트: 해면 283mph/455km/h, 18,900ft 354mph/570km/h), 상승률 약 2,500ft/min
 //  Bf 109 E-4     : Il-2 BoX 제원표 (비상 출력: 해면 477km/h, 5,000m 564km/h, 상승률 14m/s, 선회 20.5초, 실속 152~159km/h)
+//  Do 17 Z-2      : 날개폭 18m, 날개면적 55m², 만재 약 8.6t, Bramo 323P 1,000PS x2, MG 15 x3, 폭탄 1,000kg
 // 게임용 출력값: 램 압력과 배기 추력까지 합친 유효 마력이라 엔진 명판 값과 다를 수 있다.
-// 좌표는 기체 기준 m (x 오른쪽, y 위, z 기수 방향).
+// 좌표는 기체 기준 m (x 오른쪽, y 위, z 기수 방향). fuel 은 kg, sfc 는 kg/kWh.
 const HP = 745.7;   // 1 hp = 745.7 W
+
+const WW2_FIGHTER_HP = { engine: 30, pilot: 6, wingL: 90, wingR: 90, tail: 35, fuel: 25 };
 
 const WW2_AIRCRAFT = {
   spit1: {
@@ -16,6 +19,7 @@ const WW2_AIRCRAFT = {
       wep: { sl: 1240 * HP, peak: 1340 * HP, peakAlt: 2750, limit: 300 },
       propEff: 0.83, staticThrust: 11500, negGCut: true,
     },
+    fuel: 278, sfc: 0.30,   // 내부 연료 85 영국갤런
     // 보조익이 천으로 되어 있어 고속에서 롤이 크게 무거워진다
     roll: [[150, 55], [250, 95], [320, 105], [450, 75], [600, 42], [750, 25]],   // [IAS km/h, 최대 롤 deg/s]
     stickG: [[0, 8], [500, 8], [650, 7], [800, 5]],                               // 조종력으로 당길 수 있는 최대 G
@@ -29,6 +33,7 @@ const WW2_AIRCRAFT = {
     sight: { ringDeg: 4.1, span: 9.87, range: 250 },
     fuelTankZ: [0.5, 1.6],   // 조종석 앞 연료탱크
     cockpit: [0, 0.78, -0.15],
+    gearH: 1.9,              // 바퀴가 닿을 때의 기체 중심 높이
   },
   bf109e: {
     name: 'Bf 109 E-4', side: 'lw', mass: 2610, S: 16.4, span: 9.87, e: 0.75,
@@ -39,6 +44,7 @@ const WW2_AIRCRAFT = {
       wep: { sl: 990 * HP, peak: 1120 * HP, peakAlt: 4500, limit: 300 },
       propEff: 0.83, staticThrust: 10800, negGCut: false,   // 연료 분사식이라 음의 G 에서 끊기지 않는다
     },
+    fuel: 304, sfc: 0.30,
     roll: [[150, 50], [250, 85], [350, 95], [450, 80], [600, 50], [750, 30]],
     stickG: [[0, 8], [400, 7.5], [500, 6], [650, 4], [800, 3]],   // 고속에서 승강타가 굳는다
     guns: [
@@ -50,5 +56,42 @@ const WW2_AIRCRAFT = {
     converge: 220,
     fuelTankZ: [-1.7, -0.6],   // 조종석 뒤 연료탱크
     cockpit: [0, 0.72, -0.35],
+    gearH: 1.7,
+  },
+  do17z: {
+    name: 'Do 17 Z-2', side: 'lw', bomber: true, mass: 8500, S: 55, span: 18, e: 0.75,
+    cd0: 0.028, cl0: 0.20, clMax: 1.40, stallDeg: 15, stallSharp: 0.6,
+    engine: {
+      name: 'Bramo 323P ×2',
+      rated: { sl: 1600 * HP, peak: 1750 * HP, peakAlt: 4000 },
+      wep: { sl: 1600 * HP, peak: 1750 * HP, peakAlt: 4000, limit: 60 },
+      propEff: 0.80, staticThrust: 26000, negGCut: false,
+    },
+    fuel: 1500, sfc: 0.32,
+    roll: [[150, 25], [300, 40], [450, 30]],
+    stickG: [[0, 3], [600, 3]],
+    guns: [],
+    // 방어 총좌: 위치, 겨눌 수 있는 방향(기체 기준)과 그 둘레 각도
+    turrets: [
+      { pos: [0, 1.1, 4.6], dir: [0, 0.25, -1], cone: 55 },    // 후상방
+      { pos: [0, -0.8, 2.5], dir: [0, -0.40, -1], cone: 45 },  // 후하방
+      { pos: [0, 0.1, 7.7], dir: [0, 0, 1], cone: 30 },        // 기수
+    ],
+    gun: { name: 'MG 15 7.92mm', rpm: 1050, ammo: 750, muzzle: 755, dmg: 1, drag: 0.80, spread: 0.022 },
+    hp: { engineL: 40, engineR: 40, pilot: 14, wingL: 200, wingR: 200, tail: 90, fuel: 70 },
+    hitBoxes: [
+      ['pilot', [-0.75, -0.5, 4.4], [0.75, 1.15, 7.5]],
+      ['fuel', [-0.6, -0.4, 0.4], [0.6, 0.95, 3.0]],
+      ['engineL', [-3.6, -0.3, 1.0], [-2.2, 1.3, 4.3]],
+      ['engineR', [2.2, -0.3, 1.0], [3.6, 1.3, 4.3]],
+      ['wingL', [-9, 0.3, -0.8], [-0.75, 1.15, 2.6]],
+      ['wingR', [0.75, 0.3, -0.8], [9, 1.15, 2.6]],
+      ['tail', [-3.4, -0.3, -8.4], [3.4, 1.7, -6.2]],
+      ['fuselage', [-0.7, -0.7, -6.2], [0.7, 0.95, 4.4]],
+    ],
+    fuelTankZ: [0.4, 3.0],
+    cockpit: [0, 0.8, 6.0],
+    converge: 250,
+    gearH: 2.4,
   },
 };

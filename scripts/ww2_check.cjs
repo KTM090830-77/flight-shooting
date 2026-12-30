@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// 2차대전 모드 검사: 비행 모델 성능이 기준값 근처인지, 스핀·음의 G·토크·기총·AI 가 동작하는지 DOM 없이 확인한다.
+// 2차대전 모드 검사: 비행 모델 성능이 기준값 근처인지, 스핀·음의 G·토크·기총·AI 와 임무(폭격·이착륙·재보급·탈출·교체)가 동작하는지 DOM 없이 확인한다.
 // 단독 실행: node scripts/ww2_check.cjs  (-v 로 측정값 출력). scripts/audit.cjs 도 불러 쓴다.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
 const GAME = path.join(__dirname, '..', 'public', 'game');
-const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js'];
+const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js'];
 
 function loadWw2() {
   const ctx = vm.createContext({ console, Math, JSON });
@@ -25,7 +25,8 @@ const BODY = `
     const climbCmd = clamp((alt - p.pos[1]) * 0.05, -8, 8);
     p.ctrl.pitch = clamp((climbCmd - p.vel[1]) * 0.02 + p.w.q * -0.2, -0.4, 0.4);
   };
-  for (const key of Object.keys(WW2_AIRCRAFT)) {
+  const FIGHTERS = Object.keys(WW2_AIRCRAFT).filter((k) => !WW2_AIRCRAFT[k].bomber);
+  for (const key of FIGHTERS) {
     const out = res[key] = {};
     for (const [name, alt] of [['sl', 100], ['high', 5000]]) {
       const p = ww2NewPlane(key, [0, alt, 0], 0, 120, { assist: { rudder: true } });
@@ -113,7 +114,7 @@ const BODY = `
     }
   }
   // 기총: 수렴 거리의 표적에 맞고, 탄약이 줄고, 격추된다
-  for (const key of Object.keys(WW2_AIRCRAFT)) {
+  for (const key of FIGHTERS) {
     const foeKey = key === 'spit1' ? 'bf109e' : 'spit1';
     const w = ww2NewWorld(7);
     const a = ww2NewPlane(key, [0, 3000, 0], 0, 110), b = ww2NewPlane(foeKey, [0, 3000, WW2_AIRCRAFT[key].converge], 0, 110);
@@ -165,6 +166,97 @@ const BODY = `
   ok(shotsTotal > 200 && hitsTotal > 0, 'AI must engage: shots ' + shotsTotal + ' hits ' + hitsTotal);
   ok(lawn === 0, 'undamaged AI must not fly into the ground: ' + lawn);
 
+  // ---------- 임무: 7월 10일 선단 방어 ----------
+  const mission = (opts, seed) => ww2NewMission(Object.assign({ mode: 'bob0710' }, opts), seed);
+  const run = (w, sec, step) => { for (let i = 0; i < sec / DT && !w.over; i++) { if (step) step(); ww2MissionStep(w, DT, false); } };
+  {   // 폭격기: 편대를 지켜 수평 비행하고, 가까운 적 전투기를 총좌로 쏜다
+    const w = mission({}, 5);
+    const bombers = w.planes.filter((p) => p.spec.bomber);
+    ok(bombers.length === WW2_BOB0710.bombers && w.ships.length === WW2_BOB0710.ships, 'mission order of battle');
+    for (const p of w.planes) if (p.side === 'raf') p.gone = true;
+    w.playerOut = 'sim';
+    run(w, 60);
+    ok(bombers.every((p) => p.alive && Math.abs(p.pos[1] - p.offset[1] - WW2_BOB0710.alt) < 80 && Math.abs(V.len(p.vel) - WW2_BOB0710.speed) < 12), 'bombers must hold formation');
+    const lead = bombers[0], e = ww2NewPlane('spit1', V.add(lead.pos, [0, 20, -200]), 0, 90);
+    w.planes.push(e);
+    const ammo = lead.turretAmmo.reduce((s, a) => s + a, 0);
+    for (let i = 0; i < 120; i++) { e.pos = V.add(lead.pos, [0, 20, -200]); ww2FireTurrets(w, lead, DT); w.t += DT; ww2StepBullets(w, DT); }
+    ok(lead.turretAmmo.reduce((s, a) => s + a, 0) < ammo, 'turrets must fire at a fighter behind');
+  }
+  {   // 요격기가 없으면 선단이 당하고 패배한다
+    const w = mission({}, 7);
+    for (const p of w.planes) if (p.side === 'raf') p.gone = true;
+    w.playerOut = 'sim';
+    run(w, 600);
+    ok(w.over && w.result && w.result.grade === '패배' && w.result.sunk >= 2 && w.result.stopped === 0, 'unopposed raid must be a defeat: ' + (w.result && JSON.stringify(w.result)));
+    res.unopposed = w.result;
+  }
+  {   // 엔진을 잃은 폭격기는 폭탄을 버리고 저지로 센다. 모두 저지하면 대승
+    const w = mission({}, 9);
+    w.planes.forEach((p) => { if (p.spec.bomber) p.hp.engineL = 0; });
+    run(w, 30);
+    ok(w.resolved && ww2Result(w).grade === '대승' && ww2Result(w).stopped === WW2_BOB0710.bombers && !w.over, 'all bombers aborted must resolve as 대승');
+    ww2RequestEnd(w);
+    ok(w.over && w.result.grade === '대승', 'mission can be ended after the raid is resolved');
+  }
+  {   // 지상 스크램블: 활주해서 이륙
+    const w = mission({ ground: true }, 3), p = w.me;
+    ok(p.onGround && ww2OnField(p), 'scramble starts on the field');
+    ok(!ww2Bail(w), 'no bail out on the ground');
+    run(w, 40, () => {
+      p.throttle = 1;
+      p.ctrl = { pitch: p.ias > 42 ? (p.ias > 65 ? 0.3 : 0.05) : 0, roll: clamp(-Math.atan2(-p.B.r[1], p.B.u[1]) * 2 - p.w.p * 0.4, -1, 1), yaw: 0 };
+    });
+    ok(p.alive && !p.onGround && p.pos[1] > 50, 'takeoff failed: ' + p.deadBy + ' alt ' + p.pos[1].toFixed(0));
+  }
+  {   // 착륙해 멈추면 재보급 · 수리
+    const w = mission({}, 3), p = w.me;
+    p.pos = [0, 80, WW2_FIELD.z + 1500]; p.vel = [0, -3, -48]; p.B = { r: [-1, 0, 0], u: [0, 1, 0], f: [0, 0, -1] };
+    p.gear = true; p.flaps = true;
+    run(w, 80, () => {
+      if (p.onGround) { p.throttle = 0; p.brake = true; p.ctrl = { pitch: 0, roll: 0, yaw: 0 }; return; }
+      const sink = p.pos[1] > 15 ? -3 : -1.2;
+      p.throttle = clamp(p.throttle + (sink - p.vel[1]) * 0.15 * DT, 0, 1);
+      p.ctrl = { pitch: p.ias < 46 ? clamp((sink - p.vel[1]) * 0.08, -0.2, 0.5) : 0, roll: clamp(-Math.atan2(-p.B.r[1], p.B.u[1]) * 2 - p.w.p * 0.4, -1, 1), yaw: 0 };
+      if (p.pos[1] < 3) { p.ammo = [5]; p.hp.engine = 10; p.fuel = 40; }
+    });
+    ok(p.alive && p.onGround && ww2OnField(p), 'landing failed: ' + p.deadBy);
+    ok(p.ammo[0] === 2400 && p.hp.engine === 30 && p.fuel > 270, 'rearm and repair: ' + p.ammo[0] + ' ' + p.hp.engine + ' ' + p.fuel.toFixed(0));
+  }
+  {   // 착륙장치 없이 닿으면 추락
+    const w = mission({}, 3), p = w.me;
+    p.pos = [0, 3, WW2_FIELD.z]; p.vel = [0, -4, -50];
+    run(w, 3, () => { p.throttle = 0; });
+    ok(!p.alive, 'touching down with the gear up must crash');
+  }
+  {   // 탈출: 성공하면 플레이어는 빠지고 임무는 이어진다
+    const w = mission({}, 4), p = w.me;
+    ok(ww2Bail(w) && w.playerOut === 'bailed' && w.injury === '무사' && w.chute && !p.alive, 'healthy bail out: ' + w.injury);
+    run(w, 5);
+    ok(w.me === p && !w.over, 'no takeover after a successful bail out');
+    const low = mission({}, 4); low.me.pos[1] = 80;
+    ok(!ww2Bail(low) && low.me.hp.pilot === 0, 'bail out too low must fail');
+  }
+  {   // 조종사를 잃으면 남은 아군기를 넘겨받고, 없으면 임무가 끝까지 진행된다
+    const w = mission({}, 6), first = w.me;
+    first.hp.pilot = 0; ww2Kill(first, '조종사 피격');
+    run(w, 5);
+    ok(w.me !== first && w.me.isPlayer && w.me.alive && w.me.side === 'raf' && w.losses === 1, 'take over a wingman');
+    for (const p of w.planes) if (p.side === 'raf' && p !== w.me) p.alive = false;
+    w.me.hp.pilot = 0; ww2Kill(w.me, '조종사 피격');
+    run(w, 600);
+    ok(w.playerOut === 'none' && w.over && w.result, 'mission must still finish without pilots: ' + w.playerOut);
+  }
+  {   // 연료: 소모되고, 떨어지면 추력이 없다
+    const p = ww2NewPlane('spit1', [0, 2000, 0], 0, 110);
+    const f0 = p.fuel;
+    p.throttle = 1;
+    for (let i = 0; i < 600; i++) ww2StepPlane(p, DT);
+    ok(p.fuel < f0 - 0.5 && p.fuel > f0 - 3, 'fuel burn in 10 s: ' + (f0 - p.fuel).toFixed(2));
+    p.fuel = 0; const v0 = V.len(p.vel);
+    for (let i = 0; i < 600; i++) { level(p, p.pos[1]); ww2StepPlane(p, DT); }
+    ok(V.len(p.vel) < v0, 'empty tank must lose speed');
+  }
   // 기준 성능 (data.js 머리말의 값)
   const near = (v, ref, tol, m) => ok(Math.abs(v - ref) <= ref * tol, m + ' ' + v.toFixed(1) + ' vs ' + ref);
   near(res.spit1.sl, 455, 0.05, 'Spitfire sea level km/h');
@@ -218,7 +310,7 @@ function runScreenCheck() {
   let seed = 5;
   const rnd01 = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const CODES = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ShiftLeft', 'AltLeft'];
-  for (const mode of ['duel', 'free']) {
+  for (const mode of ['bob0710', 'duel', 'free']) {
     click('mode:' + mode); click('skill:ace'); click('opt:rudder');
     if (G.S.opts.mode !== mode || G.S.opts.skill !== 'ace') fails.push('hangar selection not applied');
     click('launch');
@@ -228,7 +320,7 @@ function runScreenCheck() {
       if (i % 45 === 0) fire(rnd01() < 0.5 ? 'keydown' : 'keyup', { code: CODES[Math.floor(rnd01() * CODES.length)] });
       if (i % 600 === 100) key('KeyC');
       if (i % 900 === 200) key('KeyC', { shiftKey: true });
-      if (i % 700 === 300) { key('KeyZ'); key('KeyR'); key('Tab'); }
+      if (i % 700 === 300) { key('KeyZ'); key('KeyR'); key('Tab'); key('KeyT'); key('KeyG'); key('KeyK'); }
       fire('mousemove', {});
       G.step(1 / 60);
       if (i % 20 === 0) G.render();
@@ -246,10 +338,36 @@ function runScreenCheck() {
     if (!G.paused) fails.push('P must pause');
     click('opt:marks'); click('resume');
     if (G.paused) fails.push('resume button must unpause');
-    key('Backspace');
-    if (G.world !== null) fails.push('Backspace must return to the hangar');
+    key('KeyP'); key('Backspace');
+    if (G.world !== null) fails.push('Backspace in the pause menu must return to the hangar');
   }
+  // 비행 중 Backspace 두 번은 탈출. 탈출 뒤에는 빨리 감아 판정까지 간다
+  click('mode:bob0710'); click('launch');
+  G.render();
+  key('Backspace');
+  if (G.world === null || G.world.playerOut) fails.push('one press must not bail out');
+  key('Backspace');
+  if (!G.world || G.world.playerOut !== 'bailed') fails.push('two presses must bail out');
+  else {
+    for (let i = 0; i < 60 * 90 && !G.world.over; i++) { G.step(1 / 60); if (i % 30 === 0) G.render(); }
+    for (let i = 0; i < 150; i++) G.step(1 / 60);
+    if (!G.world.over || !G.world.result) fails.push('bailed mission must be graded');
+    else { click('hangar'); if (G.world !== null) fails.push('result screen must return to the hangar'); }
+  }
+  // 폭격이 끝나면 일시정지 메뉴에서 임무를 끝낼 수 있다. 지상 출격도 그려진다
+  click('mode:bob0710'); click('opt:ground'); click('launch');
+  if (!G.world.me.onGround) fails.push('ground start option');
+  for (let i = 0; i < 90; i++) G.step(1 / 60);
+  G.render();
+  for (const p of G.world.planes) if (p.spec.bomber) p.hp.engineL = 0;
+  for (let i = 0; i < 60; i++) G.step(1 / 60);
+  key('KeyP'); click('end');
+  for (let i = 0; i < 150; i++) G.step(1 / 60);
+  G.render();
+  if (!G.world.result || G.world.result.grade !== '대승') fails.push('ending from the pause menu');
+  click('hangar'); click('opt:ground');
   // 우클릭 확대: 2.5배, 조종간은 느리게. 가까운 적은 거리를 표시한다
+  fire('blur', {});   // 앞의 무작위 입력에서 눌린 채 남은 키를 푼다
   click('mode:duel'); click('launch');
   G.render();
   const f0 = G.focal;

@@ -2,6 +2,7 @@
 
 // 기체 좌표 상자 [부위, 최소, 최대]. 앞에서부터 맞은 부위를 고른다.
 function ww2HitBoxes(spec) {
+  if (spec.hitBoxes) return spec.hitBoxes;
   const hs = spec.span / 2;
   return [
     ['pilot', [-0.34, 0.05, spec.cockpit[2] - 0.45], [0.34, 0.95, spec.cockpit[2] + 0.45]],
@@ -37,22 +38,57 @@ function ww2Local(plane, pt) {
   return [V.dot(d, plane.B.r), V.dot(d, plane.B.u), V.dot(d, plane.B.f)];
 }
 
-function ww2Damage(world, target, part, dmg, fromRear) {
+function ww2Damage(world, target, part, dmg, fromRear, attacker) {
   const rnd01 = world.rand;
+  const bomber = !!target.spec.bomber;
   target.lastHit = part;
   target.damaged = true;
+  target.hitT = world.t;
+  if (attacker && attacker.isPlayer) target.byPlayer = true;
   if (part === 'fuselage') {   // 동체: 가끔 조종선을 끊는다
     if (rnd01() < 0.08 * dmg) target.hp.tail = Math.max(0, target.hp.tail - dmg);
   } else {
     // 조종석 뒤 방탄판: 뒤에서 온 소구경탄은 절반쯤 막힌다
-    if (part === 'pilot' && fromRear && dmg < 5 && rnd01() < 0.5) return;
+    if (part === 'pilot' && !bomber && fromRear && dmg < 5 && rnd01() < 0.5) return;
     target.hp[part] = Math.max(0, target.hp[part] - dmg);
   }
+  // 액랭 엔진은 냉각수가 새고, 폭격기의 공랭 엔진은 불이 붙는다
   if (part === 'engine' && rnd01() < 0.05 * dmg) target.coolantLeak = true;
-  if (part === 'fuel' && !target.fire && rnd01() < (target.hp.fuel <= 0 ? 0.5 : 0.015 * dmg)) target.fire = 0.001;
+  if ((part === 'engineL' || part === 'engineR') && !target.fire && rnd01() < 0.004 * dmg) target.fire = 0.001;
+  if (part === 'fuel' && !target.fire && rnd01() < (target.hp.fuel <= 0 ? 0.5 : 0.015 * dmg * (bomber ? 0.3 : 1))) target.fire = 0.001;
   if (target.hp.pilot <= 0) ww2Kill(target, '조종사 피격');
   else if (target.hp.wingL <= 0 || target.hp.wingR <= 0) ww2Kill(target, '날개 파손');
   else if (target.hp.tail <= 0) ww2Kill(target, '꼬리 파손');
+  else if (bomber && target.hp.engineL <= 0 && target.hp.engineR <= 0) ww2Kill(target, '양쪽 엔진 정지');
+}
+
+// 폭격기 방어 총좌: 사거리와 사각 안의 가장 가까운 적 전투기를 쏜다
+function ww2FireTurrets(world, p, dt) {
+  const spec = p.spec, g = spec.gun;
+  for (let i = 0; i < spec.turrets.length; i++) {
+    p.turretT[i] = Math.max(0, p.turretT[i] - dt);
+    if (!p.alive || p.turretT[i] > 0 || p.turretAmmo[i] <= 0) continue;
+    const t = spec.turrets[i];
+    const muzzle = V.add(p.pos, V.add(V.add(V.mul(p.B.r, t.pos[0]), V.mul(p.B.u, t.pos[1])), V.mul(p.B.f, t.pos[2])));
+    const axis = V.norm(V.add(V.add(V.mul(p.B.r, t.dir[0]), V.mul(p.B.u, t.dir[1])), V.mul(p.B.f, t.dir[2])));
+    let best = null, bd = 350;
+    for (const e of world.planes) {
+      if (e.side === p.side || !e.alive || e.gone) continue;
+      const d = V.dist(e.pos, muzzle);
+      if (d < bd && V.angle(V.sub(e.pos, muzzle), axis) < t.cone * D2R) { best = e; bd = d; }
+    }
+    if (!best) continue;
+    // 짧게 끊어 쏜다
+    const burst = (world.t + i * 0.7) % 2.2 < 1.1;
+    p.turretT[i] = burst ? 60 / g.rpm : 0.2;
+    if (!burst) continue;
+    const tof = bd / g.muzzle;
+    const aim = V.add(best.pos, V.mul(V.sub(best.vel, p.vel), tof));
+    aim[1] += 0.5 * G0 * tof * tof;
+    const dir = V.norm(V.add(V.norm(V.sub(aim, muzzle)), [(world.rand() - 0.5) * 2 * g.spread, (world.rand() - 0.5) * 2 * g.spread, (world.rand() - 0.5) * 2 * g.spread]));
+    p.turretAmmo[i]--; world.shots++;
+    world.bullets.push({ pos: muzzle, prev: muzzle, vel: V.add(p.vel, V.mul(dir, g.muzzle)), t: 0, g, owner: p, tracer: world.shots % 4 === 0 });
+  }
 }
 
 function ww2FireGuns(world, p, firing, dt) {
@@ -88,7 +124,11 @@ function ww2StepBullets(world, dt) {
     b.pos = V.madd(b.pos, b.vel, dt);
     let hit = false;
     for (const t of world.planes) {
-      if (t === b.owner || !t.alive) continue;
+      // 같은 편은 맞지 않는다
+      if (t === b.owner || t.side === b.owner.side || !t.alive || t.gone) continue;
+      const far = t.spec.span + 10 + 900 * dt;
+      const dx = b.pos[0] - t.pos[0], dy = b.pos[1] - t.pos[1], dz = b.pos[2] - t.pos[2];
+      if (dx * dx + dy * dy + dz * dz > far * far) continue;
       // 표적의 이동을 반영해 상대 선분으로 판정한다
       const a = ww2Local(t, V.madd(b.prev, t.vel, dt)), c = ww2Local(t, b.pos);
       const reach = V.len(V.sub(c, a)) + 8;
@@ -101,7 +141,7 @@ function ww2StepBullets(world, dt) {
       if (part) {
         b.owner.hits++;
         world.hitFx.push({ pos: V.add(b.prev, V.mul(V.sub(b.pos, b.prev), best)), t: 0, shell: !!b.g.shell });
-        ww2Damage(world, t, part, b.g.dmg, c[2] > a[2]);
+        ww2Damage(world, t, part, b.g.dmg, c[2] > a[2], b.owner);
         hit = true;
         break;
       }

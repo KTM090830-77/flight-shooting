@@ -1,4 +1,4 @@
-// [ww2/ai.js] 1대1 상대 조종. 플레이어와 같은 비행 모델을 조종간·스로틀로만 다룬다. DOM 비의존.
+// [ww2/ai.js] 전투기 AI, 표적 선택, 폭격기 편대 비행. 플레이어와 같은 비행 모델을 조종간·스로틀로만 다룬다. DOM 비의존.
 
 const WW2_AI_SKILL = {
   rookie: { label: '신병', react: 0.55, aimErr: 0.030, pull: 0.60, fireRange: 420, fireCone: 4.0 },
@@ -54,7 +54,8 @@ function ww2AiStep(world, p, foe, dt) {
   const rel = V.sub(foe.pos, p.pos), dist = V.len(rel), toFoe = V.norm(rel);
   const nose = V.dot(p.B.f, toFoe);                       // 1 이면 적이 정면
   const behind = V.dot(foe.B.f, toFoe);                   // 1 이면 내가 적의 뒤
-  const threat = dist < 700 && V.dot(p.B.f, toFoe) < -0.4 && V.dot(foe.B.f, V.mul(toFoe, -1)) > 0.85;
+  const big = !!foe.spec.bomber;
+  const threat = !big && dist < 700 && V.dot(p.B.f, toFoe) < -0.4 && V.dot(foe.B.f, V.mul(toFoe, -1)) > 0.85;
   const energyAdv = (p.pos[1] - foe.pos[1]) + (V.dot(p.vel, p.vel) - V.dot(foe.vel, foe.vel)) / (2 * G0);
 
   p.throttle = 1;
@@ -78,6 +79,10 @@ function ww2AiStep(world, p, foe, dt) {
       dir = V.norm(V.add(V.mul(V.norm(sideways), 1), V.mul(p.B.f, 0.35)));
       pull = Math.min(0.88, sk.pull + 0.1);
     }
+  } else if (big && (dist < 130 || (ai.mode === 'peel' && ai.modeT < 3.5))) {
+    // 폭격기 공격: 가까이 붙기 전에 옆 위로 빠져 총좌를 벗어난다
+    const side = p.slot % 2 ? 1 : -1;
+    mode = 'peel'; dir = V.norm([flat[0] + flat[2] * side * 0.9, 0.35, flat[2] - flat[0] * side * 0.9]); pull = 0.7;
   } else if (spec.slats && ai.mode === 'extend' && ai.modeT < 12 && dist < 1100) {
     // Bf 109: 선회전을 피하고 속도를 살려 벌린 뒤 다시 덤빈다
     mode = 'extend'; dir = V.norm([-toFoe[0], p.pos[1] < foe.pos[1] + 250 ? 0.18 : 0, -toFoe[2]]); pull = 0.7;
@@ -88,7 +93,7 @@ function ww2AiStep(world, p, foe, dt) {
   } else {
     if (world.rand() < 0.25) ai.err = [(world.rand() - 0.5) * 2, (world.rand() - 0.5) * 2, (world.rand() - 0.5) * 2];
     dir = ww2LeadDir(p, foe, ai.err, sk.aimErr);
-    if (dist < 160 && behind > 0.7) p.throttle = 0.5;   // 앞지르기 방지
+    if (dist < (big ? 350 : 160) && behind > 0.7) p.throttle = big ? 0.6 : 0.5;   // 앞지르기 방지
   }
 
   if (mode !== ai.mode) { ai.mode = mode; ai.modeT = 0; }
@@ -100,4 +105,63 @@ function ww2AiStep(world, p, foe, dt) {
   ww2SteerTo(p, dir, pull);
   if (p.ias < vs * 1.5) p.ctrl.pitch = Math.min(p.ctrl.pitch, 0.4);
   return ww2AiTrigger(p, foe, sk, ai);
+}
+
+// 표적 선택 (2초마다 갱신). RAF 는 폭격기가 먼저이되 꼬리를 문 적기는 상대한다. 호위기는 편대에 다가온 RAF 기를 노린다
+function ww2PickTarget(world, p, dt) {
+  p.pickT = (p.pickT || 0) - dt;
+  const cur = p.target;
+  if (p.pickT > 0 && cur && cur.alive && !cur.gone) return cur;
+  p.pickT = 1.5 + world.rand();
+  let chaser = null, chaserD = 900, near = null, nearD = Infinity;
+  const bombers = [];
+  for (const e of world.planes) {
+    if (e.side === p.side || !e.alive || e.gone) continue;
+    if (e.spec.bomber) { bombers.push(e); continue; }
+    const rel = V.sub(e.pos, p.pos), d = V.len(rel);
+    if (d < nearD) { near = e; nearD = d; }
+    if (d < chaserD && V.dot(p.B.f, rel) < 0 && V.dot(e.B.f, rel) < -0.8 * d) { chaser = e; chaserD = d; }
+  }
+  let pick = null;
+  if (p.side === 'raf') {
+    const armed = bombers.filter((b) => !b.released && !b.aborted);
+    const list = armed.length ? armed : bombers;
+    pick = chaser || (list.length ? list[(p.slot * 2) % list.length] : (nearD < 8000 ? near : null));
+  } else {
+    const form = world.form;
+    const guarding = form ? near && V.dist(near.pos, form.pos) < 3500 : nearD < 6000;
+    pick = chaser || (guarding || nearD < 1200 ? near : null);
+  }
+  p.target = pick;
+  return pick;
+}
+
+// 표적이 없을 때: 지정한 지점으로 간다
+function ww2Cruise(p, point) {
+  const to = V.sub(point, p.pos);
+  const dir = V.norm([to[0], clamp(to[1], -250, 250), to[2]]);
+  p.throttle = 0.8; p.wep = false;
+  if (p.pos[1] < 400) ww2SteerTo(p, V.norm([p.B.f[0], 0.5, p.B.f[2]]), 0.6);
+  else ww2SteerTo(p, dir, 0.45);
+}
+
+// 폭격기: 편대 자리(또는 귀환 방향)를 지키며 수평 비행
+function ww2BomberStep(world, p) {
+  const form = world.form;
+  const heading = Math.atan2(p.B.f[0], p.B.f[2]);
+  let want = p.home ? Math.PI : 0, alt = form.pos[1] + p.offset[1], speed = form.speed;
+  if (!p.home) {
+    const dx = form.pos[0] + p.offset[0] - p.pos[0], dz = form.pos[2] + p.offset[2] - p.pos[2];
+    want = clamp(dx * 0.002, -0.25, 0.25);
+    speed = form.speed + clamp(dz * 0.05, -12, 12);
+  }
+  let err = want - heading;
+  while (err > Math.PI) err -= 2 * Math.PI;
+  while (err < -Math.PI) err += 2 * Math.PI;
+  const bank = Math.atan2(-p.B.r[1], p.B.u[1]);
+  p.ctrl.roll = clamp((clamp(err * 1.2, -0.45, 0.45) - bank) * 2 - p.w.p * 0.4, -1, 1);
+  const climb = clamp((alt - p.pos[1]) * 0.05, -6, 6);
+  p.ctrl.pitch = clamp((climb - p.vel[1]) * 0.03 - p.w.q * 0.2 + (1 / Math.max(0.6, Math.cos(bank)) - 1) * 0.5, -0.4, 0.6);
+  p.ctrl.yaw = 0;
+  p.throttle = clamp(p.throttle + (speed - V.len(p.vel)) * 0.002, 0.2, 1);
 }

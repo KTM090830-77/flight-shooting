@@ -1,0 +1,307 @@
+// [ww2/mission.js] 임무 진행: 편성, 선단과 폭격, 재보급, 탈출과 기체 교체, 판정. DOM 비의존.
+// fm.js · guns.js · ai.js 뒤에 로드한다. 화면(main.js)은 world.events 를 무전으로 보여주고 world 를 그리기만 한다.
+
+// ---------- 지형: 남쪽은 바다, 북쪽은 영국 해안 ----------
+function ww2Hash(i, j) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
+const WW2_COAST_STEP = 2500;
+function ww2CoastPoint(i) { const x = i * WW2_COAST_STEP; return 9000 + 900 * Math.sin(x * 0.0004) + 500 * ww2Hash(x, 3); }
+function ww2CoastZ(x) {
+  const i = Math.floor(x / WW2_COAST_STEP), t = x / WW2_COAST_STEP - i;
+  return ww2CoastPoint(i) * (1 - t) + ww2CoastPoint(i + 1) * t;
+}
+function ww2Ground(x, z) { return z > ww2CoastZ(x) ? 'land' : 'water'; }
+
+// 해안의 전진 비행장 (활주로는 남북 방향)
+const WW2_FIELD = { name: 'Manston 전진 비행장', x: 0, z: 12500, halfW: 250, halfL: 800, rearmT: 8 };
+function ww2OnField(p) { return p.onGround && Math.abs(p.pos[0] - WW2_FIELD.x) < WW2_FIELD.halfW && Math.abs(p.pos[2] - WW2_FIELD.z) < WW2_FIELD.halfL; }
+
+// ---------- 7월 10일 해협 선단 방어 ----------
+// 실제: Do 17 26대 + Bf 110 근접 호위 + Bf 109, 요격은 Hurricane · Spitfire. 게임은 규모를 줄이고 Bf 110 은 뺀다.
+const WW2_BOB0710 = {
+  bombers: 9, escorts: 6, wingmen: 5, ships: 6,
+  alt: 2800, speed: 83, startZ: -18000, groundStartZ: -36000,
+  convoyZ: 2500, shipSpeed: 4, aimErr: 32, disruptErr: 140,
+};
+
+// 폭탄 4발 투하: 조준점 오차를 실어 탄착점으로 보낸다. 방금 피격된 폭격기는 크게 빗나간다
+function ww2ReleaseBombs(world, p, ship, tof) {
+  const cfg = WW2_BOB0710;
+  const err = world.t - (p.hitT == null ? -99 : p.hitT) < 8 ? cfg.disruptErr : cfg.aimErr;
+  const g = () => (world.rand() + world.rand() - 1) * err * 1.6;
+  const ex = g(), ez = g();
+  for (let i = 0; i < 4; i++) {
+    const tx = ship.pos[0] + cfg.shipSpeed * tof + ex, tz = ship.pos[2] + ez + (i - 1.5) * 24;
+    world.bombs.push({ pos: p.pos.slice(), vel: [clamp((tx - p.pos[0]) / tof, -30, 30), 0, (tz - p.pos[2]) / tof], alive: true });
+  }
+  p.released = true;
+}
+
+function ww2StepBombs(world, dt) {
+  for (const b of world.bombs) {
+    b.vel[1] -= G0 * dt;
+    b.pos = V.madd(b.pos, b.vel, dt);
+    if (b.pos[1] > 0) continue;
+    b.alive = false;
+    world.splashes.push({ pos: [b.pos[0], 0, b.pos[2]], t: 0 });
+    for (const s of world.ships) {
+      if (s.sunk) continue;
+      const d = Math.hypot(b.pos[0] - s.pos[0], b.pos[2] - s.pos[2]);
+      const dmg = d < 28 ? 55 : d < 55 ? 15 : 0;
+      if (!dmg) continue;
+      s.hp -= dmg;
+      if (s.hp <= 0) { s.sunk = true; s.sinkT = 0; world.events.push({ text: '상선 1척 침몰!', dur: 4 }); }
+    }
+  }
+  world.bombs = world.bombs.filter((b) => b.alive);
+  for (const s of world.splashes) s.t += dt;
+  world.splashes = world.splashes.filter((s) => s.t < 3);
+}
+
+function ww2NewMission(opts, seed) {
+  const o = opts || {};
+  const world = ww2NewWorld(seed);
+  Object.assign(world, {
+    mode: o.mode || 'duel', skill: o.skill || 'regular', events: [], ships: [], bombs: [], splashes: [], form: null, field: null,
+    me: null, playerOut: null, injury: null, chute: null, resolved: false, losses: 0, vectorT: 6,
+    assist: { rudder: o.rudder !== false, radiator: o.radiator !== false },
+  });
+  const add = (key, pos, heading, speed, extra) => {
+    const p = ww2NewPlane(key, pos, heading, speed, extra);
+    p.slot = world.planes.length;
+    world.planes.push(p);
+    return p;
+  };
+  const say = (text, dur) => world.events.push({ text, dur: dur || 5 });
+
+  if (world.mode !== 'bob0710') {
+    world.me = add('spit1', [0, 3000, 0], 0, 110, { isPlayer: true, assist: world.assist });
+    if (world.mode === 'duel') {
+      const foe = add('bf109e', [600, 3250, 3200], Math.PI, 115, { assist: { rudder: true, radiator: true } });
+      foe.skill = world.skill;
+      say('적 전투기 1기, 정면 약 3km, 고도 3,200m. 교전하라.', 8);
+    } else say('자유 비행. 실속과 스핀을 익혀라.', 8);
+    say('H 키로 조작 안내를 볼 수 있다.', 5);
+    return world;
+  }
+
+  const cfg = WW2_BOB0710, F = WW2_FIELD;
+  world.field = F;
+  if (o.ground) {
+    const me = add('spit1', [F.x, WW2_AIRCRAFT.spit1.gearH, F.z + 600], Math.PI, 0, { isPlayer: true, assist: world.assist });
+    me.onGround = true; me.gear = true; me.throttle = 0;
+    world.me = me;
+  } else world.me = add('spit1', [0, 3300, cfg.convoyZ], Math.PI, 110, { isPlayer: true, assist: world.assist });   // 선단 상공 초계 중
+  for (let i = 0; i < cfg.wingmen; i++) {
+    const side = i % 2 ? 1 : -1, row = Math.floor(i / 2) + 1;
+    const p = add('spit1', [side * 90 * row, 3300 + 40 * i, cfg.convoyZ + 80 * row], Math.PI, 110, { assist: { rudder: true, radiator: true } });
+    p.skill = 'regular';
+  }
+  const z0 = o.ground ? cfg.groundStartZ : cfg.startZ;
+  world.form = { pos: [0, cfg.alt, z0], speed: cfg.speed };
+  for (let i = 0; i < cfg.bombers; i++) {
+    const vic = Math.floor(i / 3), n = i % 3;
+    const offset = [(vic - 1) * 150 + (n === 1 ? -45 : n === 2 ? 45 : 0), vic * 30, -vic * 130 - (n ? 50 : 0)];
+    const p = add('do17z', V.add(world.form.pos, offset), 0, cfg.speed, { assist: { rudder: true, radiator: true } });
+    p.offset = offset; p.throttle = 0.6; p.released = false; p.aborted = false; p.home = false; p.aim = i % cfg.ships;
+  }
+  for (let i = 0; i < cfg.escorts; i++) {
+    const side = i % 2 ? 1 : -1, row = Math.floor(i / 2);
+    const p = add('bf109e', [side * (300 + 120 * row), cfg.alt + 700 + 80 * row, z0 - 300 - 200 * row], 0, 115, { assist: { rudder: true, radiator: true } });
+    p.skill = world.skill; p.station = [side * 350, 600 + 80 * row, 200 * (row - 1)];
+  }
+  for (let i = 0; i < cfg.ships; i++) world.ships.push({ pos: [(i - (cfg.ships - 1) / 2) * 190, 0, cfg.convoyZ + (i % 2) * 90], hp: 100, sunk: false, sinkT: 0 });
+  for (const p of world.planes) p.ground = ww2Ground;
+  say('1940년 7월 10일 13시 30분. 선단 CW 3 이 도버 앞바다를 지난다.', 6);
+  say('적 폭격 편대가 남쪽에서 접근 중. 선단에 닿기 전에 막아라.', 6);
+  say(o.ground ? '스크램블! Space 로 출력을 올리고 85노트를 넘기면 S 로 이륙.' : 'H 키로 조작 안내를 볼 수 있다.', 5);
+  return world;
+}
+
+// 남은 아군기 중 무작위 한 대를 넘겨받는다. 위치·손상·탄약·연료는 그대로다
+function ww2TakeOver(world) {
+  const list = world.planes.filter((p) => p.side === 'raf' && p !== world.me && p.alive && !p.gone);
+  if (!list.length) { world.playerOut = 'none'; world.events.push({ text: '남은 아군기가 없다.', dur: 6 }); return false; }
+  const p = list[Math.floor(world.rand() * list.length) % list.length];
+  world.me.isPlayer = false;
+  p.isPlayer = true; p.assist = world.assist; p.ai = null; p.target = null; p.wep = false;
+  p.ctrl = { pitch: 0, roll: 0, yaw: 0 };
+  world.me = p;
+  world.events.push({ text: '다른 아군기의 조종석이다. 임무를 계속하라.', dur: 6 });
+  return true;
+}
+
+// 낙하산 탈출. 성공하면 true
+function ww2Bail(world) {
+  const me = world.me;
+  if (world.playerOut || me.onGround || me.hp.pilot <= 0 || me.pos[1] <= 1.5) return false;
+  if (me.pos[1] < 150) {   // 낙하산이 펴지기 전에 닿는다
+    me.hp.pilot = 0;
+    ww2Kill(me, '낙하산이 펴지지 않음');
+    me.deadBy = '낙하산이 펴지지 않음';
+    return false;
+  }
+  const lost = 1 - ww2Health(me, 'pilot');
+  const sea = ww2Ground(me.pos[0], me.pos[2]) === 'water';
+  let score = lost * 3 + (me.fire > 0 ? 1 : 0) + (V.len(me.vel) > 180 ? 1 : 0) + (sea ? 0.5 : 0);
+  score += world.rand() * 0.8;
+  world.injury = score < 0.9 ? '무사' : score < 2.2 ? '경상' : '중상';
+  world.chute = { pos: me.pos.slice(), sea };
+  world.playerOut = 'bailed';
+  ww2Kill(me, '탈출');
+  me.abandoned = true;
+  world.events.push({ text: `탈출 성공. ${sea ? '해상에서 구조정이 수색 중.' : '영국 땅에 내렸다.'} 상태: ${world.injury}`, dur: 8 });
+  return true;
+}
+
+// 판정: 폭격을 얼마나 막았는가
+function ww2Result(world) {
+  const bombers = world.planes.filter((p) => p.spec.bomber);
+  const sunk = world.ships.filter((s) => s.sunk).length;
+  const stopped = bombers.filter((b) => !b.released && (b.aborted || !b.alive)).length;
+  const down = (f) => world.planes.filter((p) => f(p) && !p.alive).length;
+  const grade = sunk === 0 && stopped >= 5 ? '대승' : sunk <= 1 ? '승리' : '패배';
+  return {
+    grade, sunk, stopped, total: bombers.length, ships: world.ships.length,
+    bombersDown: down((p) => p.spec.bomber), fightersDown: down((p) => p.side === 'lw' && !p.spec.bomber),
+    rafLost: down((p) => p.side === 'raf'), kills: world.planes.filter((p) => p.side === 'lw' && !p.alive && p.byPlayer).length,
+    nextWingmen: grade === '대승' ? 1 : grade === '승리' ? 0 : -1,
+    injury: world.injury, pilotsLost: world.losses,
+  };
+}
+
+function ww2End(world, text) {
+  if (world.over) return;
+  world.over = text;
+  world.result = world.mode === 'bob0710' ? ww2Result(world) : null;
+}
+
+// 플레이어가 임무를 끝내겠다고 할 때 (폭격이 끝난 뒤에만)
+function ww2RequestEnd(world) {
+  if (world.mode === 'bob0710' && world.resolved) ww2End(world, '임무 종료 — ' + ww2Result(world).grade);
+}
+
+function ww2MissionStep(world, dt, playerFire) {
+  world.t += dt;
+  const bob = world.mode === 'bob0710';
+  if (world.form) world.form.pos[2] += world.form.speed * dt;
+
+  for (const p of world.planes) {
+    if (p.gone) continue;
+    if (p.alive) {
+      if (p.spec.bomber) {
+        ww2BomberStep(world, p);
+        ww2FireTurrets(world, p, dt);
+      } else if (p !== world.me || world.playerOut) {
+        let fire = false;
+        if (bob) {
+          const goHome = p.side === 'lw' && world.resolved && world.t - world.resolvedT > 25;
+          const t = goHome ? null : ww2PickTarget(world, p, dt);
+          if (t) fire = ww2AiStep(world, p, t, dt);
+          else if (goHome) ww2Cruise(p, [p.pos[0], 2500, -40000]);
+          else if (p.side === 'lw') ww2Cruise(p, V.add(world.form.pos, [p.station[0] + 500 * Math.sin(world.t * 0.15 + p.slot), p.station[1], p.station[2] + 500 * Math.cos(world.t * 0.15 + p.slot)]));
+          else ww2Cruise(p, [p.station ? p.station[0] : (p.slot - 3) * 120, 3300, WW2_BOB0710.convoyZ]);
+        } else fire = ww2AiStep(world, p, world.me, dt);
+        ww2FireGuns(world, p, fire, dt);
+      } else ww2FireGuns(world, p, playerFire, dt);
+    } else if (p.pos[1] <= 1) {
+      p.goneT = (p.goneT || 0) + dt;
+      if (p.goneT > 6 && p !== world.me) p.gone = true;
+    }
+    ww2StepPlane(p, dt);
+  }
+  ww2StepBullets(world, dt);
+  if (world.chute && world.chute.pos[1] > 0) world.chute.pos[1] = Math.max(0, world.chute.pos[1] - 6 * dt);
+
+  if (bob) ww2StepBob(world, dt);
+
+  // ---------- 내 기체를 잃었을 때 ----------
+  const me = world.me;
+  if (!me.alive && !world.playerOut) {
+    const canBail = me.hp.pilot > 0 && me.pos[1] > 1.5;
+    if (canBail && !me.bailCalled) { me.bailCalled = true; world.events.push({ text: '기체를 잃었다! Backspace 두 번(또는 End 두 번)으로 탈출!', dur: 6 }); }
+    if (!canBail) {
+      me.lostT = (me.lostT || 0) + dt;
+      if (me.lostT > 3) {
+        world.losses++;
+        if (!bob) ww2End(world, '패배 — ' + me.deadBy);
+        else ww2TakeOver(world);
+      }
+    }
+  }
+
+  // ---------- 종료 ----------
+  if (!world.over) {
+    if (!bob) {
+      const foe = world.planes[1];
+      if (world.playerOut === 'bailed') ww2End(world, '탈출 성공 — ' + world.injury);
+      else if (foe && !foe.alive) ww2End(world, '승리 — 적기 ' + foe.deadBy);
+    } else if (world.resolved) {
+      const grade = ww2Result(world).grade;
+      if (world.playerOut) ww2End(world, '임무 종료 — ' + grade);
+      else if (world.returning && ww2OnField(me) && V.len(me.vel) < 2) ww2End(world, '귀환 — ' + grade);
+    }
+  }
+  if (world.over) world.overT += dt;
+}
+
+function ww2StepBob(world, dt) {
+  const cfg = WW2_BOB0710, me = world.me;
+  const say = (text, dur) => world.events.push({ text, dur: dur || 5 });
+  for (const s of world.ships) {
+    if (s.sunk) s.sinkT += dt;
+    else s.pos[0] += cfg.shipSpeed * dt;
+  }
+  for (const p of world.planes) {
+    if (!p.spec.bomber || !p.alive || p.released || p.aborted) continue;
+    // 엔진 하나를 잃거나 불이 붙거나 승무원이 크게 다치면 폭탄을 버리고 돌아간다
+    if (p.hp.engineL <= 0 || p.hp.engineR <= 0 || p.fire > 3 || p.hp.pilot <= 6) {
+      p.aborted = true; p.home = true;
+      say('Do 17 1기가 폭탄을 버리고 이탈한다.', 3);
+      continue;
+    }
+    const ship = world.ships[p.aim].sunk ? world.ships.find((s) => !s.sunk) || world.ships[p.aim] : world.ships[p.aim];
+    const tof = Math.sqrt(2 * p.pos[1] / G0);
+    if (ship.pos[2] - p.pos[2] <= V.len(p.vel) * tof) ww2ReleaseBombs(world, p, ship, tof);
+  }
+  for (const p of world.planes) if (p.spec.bomber && p.released && !p.home) { p.homeT = (p.homeT || 0) + dt; if (p.homeT > 6) p.home = true; }
+  ww2StepBombs(world, dt);
+
+  // 착륙해 멈추면 재보급·수리
+  if (!world.playerOut && me.alive && ww2OnField(me) && V.len(me.vel) < 1) {
+    const full = me.spec.guns.every((g, i) => me.ammo[i] === g.ammo * g.pos.length) && me.fuel > me.spec.fuel - 1 && Object.keys(me.hp).every((k) => ww2Health(me, k) === 1);
+    if (!full) {
+      me.rearmT = (me.rearmT || 0) + dt;
+      if (me.rearmT >= WW2_FIELD.rearmT) {
+        me.ammo = me.spec.guns.map((g) => g.ammo * g.pos.length);
+        me.fuel = me.spec.fuel; me.hp = Object.assign({}, me.spec.hp || WW2_FIGHTER_HP);
+        me.temp = 80; me.fire = 0; me.coolantLeak = false; me.wepLeft = me.spec.engine.wep.limit; me.rearmT = 0; me.damaged = false;
+        say('재보급 완료. 탄약 · 연료 · 수리.', 5);
+      }
+    } else me.rearmT = 0;
+  } else me.rearmT = 0;
+  // 착륙 판정: 떠 있다가 비행장에 내려야 귀환으로 친다
+  if (!me.onGround) world.airborne = true;
+  if (world.resolved && world.airborne && me.onGround) world.returning = true;
+
+  // 지상 관제 유도
+  world.vectorT -= dt;
+  if (!world.resolved && world.vectorT <= 0) {
+    world.vectorT = 28;
+    const armed = world.planes.filter((p) => p.spec.bomber && p.alive && !p.released && !p.aborted);
+    if (armed.length) {
+      const c = armed.reduce((s, p) => V.add(s, p.pos), [0, 0, 0]).map((v) => v / armed.length);
+      const rel = V.sub(c, me.pos), d = Math.hypot(rel[0], rel[2]);
+      if (d > 3500) say(`폭격 편대 ${armed.length}기, 방위 ${String(Math.round((Math.atan2(rel[0], rel[2]) * R2D + 360) % 360)).padStart(3, '0')}, ${(d / 1000).toFixed(0)}km, 고도 ${Math.round(c[1] / 100) * 100}m.`, 5);
+    }
+  }
+
+  if (!world.resolved) {
+    const open = world.planes.some((p) => p.spec.bomber && p.alive && !p.released && !p.aborted);
+    if ((!open && !world.bombs.length) || world.t > 900) {
+      world.resolved = true; world.resolvedT = world.t; world.airborne = !me.onGround;
+      const r = ww2Result(world);
+      say(`폭격 종료: ${r.grade}. 선단 손실 ${r.sunk}척, 저지 ${r.stopped}/${r.total}기.`, 7);
+      say('비행장에 착륙하면 임무 종료. 일시정지(P) 메뉴에서 바로 끝낼 수도 있다.', 7);
+    }
+  }
+}
