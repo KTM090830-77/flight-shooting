@@ -6,7 +6,7 @@
   const help = document.getElementById('help');
   const keys = {};
   const look = { yaw: 0, pitch: 0 };
-  let mouseDown = false, view = 'chase', padlock = false, paused = false;
+  let mouseDown = false, zoomHeld = false, view = 'chase', padlock = false, paused = false;
   let world = null, me = null, foe = null, stick = null, msgs = [], smoke = [];
   // ui.js 가 읽는 상태
   const S = { t: 0, hits: [], opts: { mode: 'duel', skill: 'regular', rudder: true, radiator: true, smooth: true, marks: true } };
@@ -16,8 +16,10 @@
     VW = window.innerWidth; VH = window.innerHeight;
     cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    FOCAL = VW / 2 / Math.tan(40 * D2R);
+    applyZoom();
   }
+  // 우클릭을 누르는 동안 본편처럼 2.5배 확대한다
+  function applyZoom() { FOCAL = VW / 2 / Math.tan(40 * D2R) * (zoomHeld && world && !paused ? 2.5 : 1); }
   window.addEventListener('resize', resize);
 
   // ---------- 시작 ----------
@@ -91,8 +93,9 @@
     }
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; zoomHeld = false; });
   cv.addEventListener('mousedown', (e) => {
+    if (e.button === 2) { zoomHeld = true; return; }
     if (e.button !== 0) return;
     if (!world || paused || resultShown()) {
       const h = S.hits.find((r) => e.offsetX >= r.x && e.offsetX <= r.x + r.w && e.offsetY >= r.y && e.offsetY <= r.y + r.h);
@@ -101,7 +104,7 @@
     }
     mouseDown = true;
   });
-  window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; });
+  window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; else if (e.button === 2) zoomHeld = false; });
   window.addEventListener('mousemove', (e) => {
     if (!keys.AltLeft) return;
     look.yaw = clamp(look.yaw + e.movementX * 0.005, -2.6, 2.6);
@@ -118,8 +121,10 @@
     };
     for (const k of ['pitch', 'roll', 'yaw']) {
       // 조작 완화: 키를 눌러도 조종간이 서서히 움직인다
-      const rate = want[k] === 0 ? 9 : (k === 'pitch' ? 2.2 : 4.5);
-      stick[k] = S.opts.smooth ? stick[k] + (want[k] - stick[k]) * Math.min(1, rate * dt) : want[k];
+      // 확대(조준) 중에는 조종간이 1/3 속도로 움직여 미세하게 겨눌 수 있다. 계속 누르면 끝까지 간다
+      const fine = zoomHeld && k !== 'roll';
+      const rate = want[k] === 0 ? 9 : (k === 'pitch' ? 2.2 : 4.5) / (fine ? 3 : 1);
+      stick[k] = S.opts.smooth || fine ? stick[k] + (want[k] - stick[k]) * Math.min(1, rate * dt) : want[k];
       me.ctrl[k] = stick[k];
     }
     const up = keys.Space ? 1 : 0, dn = (keys.ShiftLeft || keys.ControlLeft || keys.ControlRight) ? 1 : 0;
@@ -263,7 +268,7 @@
       const s = proj(fx.pos);
       if (!s) continue;
       ctx.fillStyle = `rgba(255,220,120,${1 - fx.t * 4})`;
-      ctx.beginPath(); ctx.arc(s[0], s[1], fx.shell ? 6 : 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(s[0], s[1], fx.shell ? 10 : 6, 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -283,6 +288,7 @@
   function render() {
     if (!world) { ww2DrawHangar(ctx, S); return; }
     S.msgs = msgs;
+    applyZoom();
     updateCamera();
     drawBackground();
     for (const p of world.planes) if (p !== me) drawPlane(p, false);
@@ -320,5 +326,5 @@
   // 화면 점검용: ?auto=duel 로 바로 출격
   const auto = new URLSearchParams(location.search).get('auto');
   if (auto) { S.opts.mode = auto; start(); }
-  window.WW2 = { get world() { return world; }, get paused() { return paused; }, S, start, step, render, act };
+  window.WW2 = { get world() { return world; }, get paused() { return paused; }, get focal() { return FOCAL; }, get stick() { return stick; }, S, start, step, render, act };
 })();

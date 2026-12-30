@@ -153,7 +153,7 @@ function ww2DrawHangar(ctx, S) {
   txt(ctx, 'WEAPON LOADOUT', x, y + 6, '#7dff8a', 'left', 13);
   drawChamferBox(ctx, x, y + 14, w, 40, 'rgba(45, 95, 60, 0.82)', '#ff5', 7, 2);
   txtFit(ctx, '▶ SET 1', x + 12, y + 30, w - 24, '#ff5', 'left', 12, 9);
-  txtFit(ctx, '.303 Browning ×8 (각 300발 · 수렴 250m)', x + 12, y + 47, w - 24, '#fff', 'left', 12, 8.5);
+  txtFit(ctx, '.303 Browning ×8 (각 300발 · 수렴 250m) · GM2 조준기', x + 12, y + 47, w - 24, '#fff', 'left', 12, 8.5);
   y += 66;
   txt(ctx, '조작 보조', x, y + 8, '#8de4ff', 'left', 11);
   const bw = (w - 6) / 2;
@@ -189,7 +189,38 @@ function ww2DrawMarks(ctx, S) {
   if (!s) return;
   const sz = 14;
   ctx.strokeStyle = '#ff5555'; ctx.lineWidth = 1.6; ctx.strokeRect(s[0] - sz, s[1] - sz, sz * 2, sz * 2);
-  txt(ctx, `${foe.spec.name} ${(d / 1000).toFixed(1)}km`, s[0], s[1] - sz - 6, '#ff5555', 'center', 11);
+  txt(ctx, `${foe.spec.name} ${d < 1000 ? Math.round(d / 10) * 10 + 'm' : (d / 1000).toFixed(1) + 'km'}`, s[0], s[1] - sz - 6, '#ff5555', 'center', 11);
+}
+
+// 기수 앞(총구 방향)에 있는 적까지의 거리. 조준할 상대가 없으면 null
+function ww2SightRange(S) {
+  const me = S.me, foe = S.foe;
+  if (!foe || !foe.alive) return null;
+  const rel = V.sub(foe.pos, me.pos), d = V.len(rel);
+  return d < 1000 && V.angle(rel, me.B.f) < 12 * D2R ? d : null;
+}
+
+function ww2DrawSight(ctx, S) {
+  const me = S.me, sight = me.spec.sight, range = ww2SightRange(S);
+  // 외부 시점에서는 카메라가 총구선 위에 있지 않으므로 표적 거리의 점에 맞춰야 어긋나지 않는다
+  const D = range == null ? sight.range : clamp(range, 100, 600);
+  const at = V.add(me.pos, V.add(V.mul(me.B.f, D), V.mul(me.B.u, me.spec.cockpit[1])));
+  const c = toCam(at);
+  if (c[2] < 1) return;
+  const aim = toScr(c);
+  const scale = D / Math.max(1, V.dist(at, CAM.pos));
+  const rad = Math.tan(sight.ringDeg * D2R) * scale * FOCAL;
+  const gap = (sight.span / 2) / sight.range * scale * FOCAL;
+  const inRange = range != null && range <= 300;
+  const col = inRange ? '#7dff8a' : 'rgba(255,170,60,0.9)';
+  ctx.strokeStyle = col; ctx.lineWidth = inRange ? 2.2 : 1.6; ctx.beginPath();
+  ctx.arc(aim[0], aim[1], rad, 0, Math.PI * 2);
+  ctx.moveTo(aim[0] - rad - 12, aim[1]); ctx.lineTo(aim[0] - gap, aim[1]); ctx.moveTo(aim[0] + gap, aim[1]); ctx.lineTo(aim[0] + rad + 12, aim[1]);
+  // 거리 막대 끝: 적 날개가 두 눈금에 닿으면 250m
+  ctx.moveTo(aim[0] - gap, aim[1] - 5); ctx.lineTo(aim[0] - gap, aim[1] + 5); ctx.moveTo(aim[0] + gap, aim[1] - 5); ctx.lineTo(aim[0] + gap, aim[1] + 5);
+  ctx.stroke();
+  ctx.fillStyle = col; ctx.fillRect(aim[0] - 1.5, aim[1] - 1.5, 3, 3);
+  if (range != null) txt(ctx, `RNG ${Math.round(range / 10) * 10}m${inRange ? ' · 사거리 안' : ''}`, aim[0], aim[1] + rad + 18, inRange ? '#7dff8a' : '#ffd24a', 'center', 13);
 }
 
 function ww2DrawDoll(ctx, me, cx, cy) {
@@ -317,16 +348,7 @@ function ww2DrawHud(ctx, S) {
     ctx.moveTo(fp[0] - 18, fp[1]); ctx.lineTo(fp[0] - 8, fp[1]); ctx.moveTo(fp[0] + 8, fp[1]); ctx.lineTo(fp[0] + 18, fp[1]);
     ctx.moveTo(fp[0], fp[1] - 8); ctx.lineTo(fp[0], fp[1] - 15); ctx.stroke();
   }
-  // 반사식 조준기: 기체에 고정되어 수렴 거리를 가리킨다
-  const aim = proj(V.add(me.pos, V.add(V.mul(me.B.f, me.spec.converge), V.mul(me.B.u, me.spec.cockpit[1]))));
-  if (aim) {
-    const rad = Math.tan(2.6 * D2R) * FOCAL;
-    ctx.strokeStyle = 'rgba(255,170,60,0.9)'; ctx.lineWidth = 1.6; ctx.beginPath();
-    ctx.arc(aim[0], aim[1], rad, 0, Math.PI * 2);
-    ctx.moveTo(aim[0] - rad - 12, aim[1]); ctx.lineTo(aim[0] - 12, aim[1]); ctx.moveTo(aim[0] + 12, aim[1]); ctx.lineTo(aim[0] + rad + 12, aim[1]);
-    ctx.stroke();
-    ctx.fillStyle = '#ffc050'; ctx.fillRect(aim[0] - 1.5, aim[1] - 1.5, 3, 3);
-  }
+  ww2DrawSight(ctx, S);
   ww2DrawMarks(ctx, S);
   drawCompassTape(ctx, {}, hp);
   drawFlightTapes(ctx, {}, hp);

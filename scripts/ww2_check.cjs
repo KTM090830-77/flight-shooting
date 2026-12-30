@@ -128,6 +128,19 @@ const BODY = `
     ok(a.hits > 5 && !b.alive, key + ' guns must hit and kill at convergence: hits ' + a.hits + ' ' + b.alive);
     ok(a.ammo.reduce((s, x) => s + x, 0) < WW2_AIRCRAFT[key].guns.reduce((s, g) => s + g.ammo * g.pos.length, 0), key + ' ammo must drop');
   }
+  // 조준기 원: 100mph 로 가로지르는 적을 원 위에서 쏘면 맞고, 서 있는 적을 같은 자리에 두면 맞지 않는다
+  for (const moving of [true, false]) {
+    const sight = WW2_AIRCRAFT.spit1.sight, w = ww2NewWorld(11);
+    const a = ww2NewPlane('spit1', [0, 3000, 0], 0, 110), b = ww2NewPlane('bf109e', [0, 3000, sight.range], 0, 110);
+    w.planes.push(a, b);
+    const x0 = -Math.tan(sight.ringDeg * D2R) * sight.range, v = moving ? 44.7 : 0;
+    for (let t = 0; t < 0.8; t += DT) {
+      b.pos = [x0 + v * (t - 0.05), a.pos[1] + 0.78, a.pos[2] + sight.range]; b.vel = V.add(a.vel, [v, 0, 0]);
+      ww2FireGuns(w, a, t < 0.1, DT); ww2StepBullets(w, DT);
+      a.pos = V.madd(a.pos, a.vel, DT);
+    }
+    ok(moving ? a.hits > 0 : a.hits === 0, 'sight ring deflection ' + (moving ? 'crossing' : 'stationary') + ' hits ' + a.hits);
+  }
   // AI 대 AI: 3분 동안 NaN 없이, 스스로 땅에 박지 않고, 교전이 일어난다
   let shotsTotal = 0, hitsTotal = 0, kills = 0, lawn = 0;
   for (let seed = 1; seed <= 6; seed++) {
@@ -236,6 +249,25 @@ function runScreenCheck() {
     key('Backspace');
     if (G.world !== null) fails.push('Backspace must return to the hangar');
   }
+  // 우클릭 확대: 2.5배, 조종간은 느리게. 가까운 적은 거리를 표시한다
+  click('mode:duel'); click('launch');
+  G.render();
+  const f0 = G.focal;
+  const pitchAfter = () => { G.stick.pitch = 0; fire('keydown', { code: 'KeyS' }); for (let i = 0; i < 6; i++) G.step(1 / 60); fire('keyup', { code: 'KeyS' }); return G.stick.pitch; };
+  const coarse = pitchAfter();
+  fire('mousedown', { button: 2 }); G.render();
+  if (Math.abs(G.focal / f0 - 2.5) > 0.01) fails.push('right button must zoom 2.5x: ' + (G.focal / f0));
+  const fine = pitchAfter();
+  if (!(coarse > 0 && fine > 0 && fine < coarse * 0.5)) fails.push('zoomed stick must move slower: ' + coarse + ' ' + fine);
+  fire('mouseup', { button: 2 }); G.render();
+  if (Math.abs(G.focal - f0) > 0.01) fails.push('releasing the right button must restore the view');
+  const seen = [];
+  g2d.fillText = (s) => seen.push(String(s));
+  const [me2, foe2] = G.world.planes;
+  foe2.pos = [me2.pos[0] + me2.B.f[0] * 240, me2.pos[1] + me2.B.f[1] * 240, me2.pos[2] + me2.B.f[2] * 240];
+  G.render();
+  if (!seen.some((s) => /^RNG 240m · 사거리 안$/.test(s))) fails.push('range readout missing: ' + seen.filter((s) => s.startsWith('RNG')).join(','));
+  delete g2d.fillText;
   return fails;
 }
 
