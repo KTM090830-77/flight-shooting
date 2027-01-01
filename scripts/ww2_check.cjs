@@ -3609,7 +3609,7 @@ function midwayBody() {
     return log;
   };
   const autoCtl = (noise) => { let st = null; return (w) => { if (!st) st = ww2MidwayPlayerPilot(w, noise); ww2MidwayPilot(w, w.me, st, DT); }; };
-  const passive = (w) => level(w.me, 4500);
+  const passive = (w) => level(w.me, C.alt);
   const json = (x) => JSON.stringify(x);
 
   // ---- 등록: WW2_MISSIONS 밖, 공개 함수 ----
@@ -3675,7 +3675,7 @@ function midwayBody() {
     ok(esc.length >= 2 && kaga && kaga.fire > 0.5 && kaga.hits.length >= 2 && Math.hypot(kaga.pos[0] - ak.pos[0], kaga.pos[2] - ak.pos[2]) > 5000, 'escorts and a burning Kaga far off');
     ok(mw.ships.every((s) => ['kind', 'name', 'pos', 'heading', 'speed', 'deckY', 'halfW', 'halfL', 'hits', 'fire', 'sinkT'].every((k) => s[k] !== undefined)), 'ship objects follow the common format');
     const hd = Math.hypot(me.pos[0] - ak.pos[0], me.pos[2] - ak.pos[2]);
-    ok(hd >= 4300 && hd <= 5200 && Math.abs(me.pos[1] - 4500) < 100, 'the player starts about 4.5 km out at 4,500 m: ' + hd.toFixed(0) + ' ' + me.pos[1]);
+    ok(hd >= 3500 && hd <= 4300 && Math.abs(me.pos[1] - 5000) < 100, 'the player starts about 3.8 km out at 5,000 m: ' + hd.toFixed(0) + ' ' + me.pos[1]);
     const dist = (p) => V.dist(p.pos, ak.pos);
     ok(dist(mw.wing[0]) < dist(me) && dist(mw.wing[2]) > dist(me), 'number 1 ahead, number 3 behind');
     let maxRate = 0, lo = 9, hi = -9;
@@ -3802,17 +3802,42 @@ function midwayBody() {
     ok(lb.releaseT < pb.releaseT && tb.releaseT > pb.releaseT && tb.releaseT < pb.releaseT + 12, 'seed ' + seed + ': release order 1, player, 3 ' + json([lb.releaseT, pb.releaseT, tb.releaseT]));
     ok(mw.wing.every((p) => p.alive) && log.minAi > 100, 'seed ' + seed + ': the wingmen pull out safely ' + (log.minAi || 0).toFixed(0));
     ok(pb.releaseAlt > 500 && pb.releaseAlt < 600 && minMe > 60, 'seed ' + seed + ': release near 550 m recovers above the sea ' + pb.releaseAlt.toFixed(0) + ' ' + minMe.toFixed(0));
+    ok(mw.diveCue === true && mw.playerDiveT != null, 'seed ' + seed + ': the dive point call was given');
     ok(r.immuneOffBy === 'pullout', 'seed ' + seed + ': pulling out below 500 m ends the immunity ' + r.immuneOffBy);
     const aft = log.phases.find((x) => x[0] === 'aftermath'), done = log.phases.find((x) => x[0] === 'done');
     ok(aft && done && done[1] - aft[1] >= 8 && done[1] - aft[1] <= 10.5 && w.over.indexOf('격침') >= 0, 'seed ' + seed + ': aftermath 8-10 s then done ' + json(log.phases));
     if (seed === 1) res.autoRun = { t: w.t, release: pb.releaseAlt, bottom: minMe, assist: r.playerBomb.assistM, offset: r.playerBomb.offsetM };
   }
   res.autoHits = hits;
+  {   // 500m 투하도 해면 위로 회복한다. 자동 조종이 배면인 채 투하하면 당길 때 100m 넘게 더 잃는다
+    for (const seed of [1, 2, 3]) {
+      const w = newW(seed), me = w.me, pilot = autoCtl({ rel: -50 });
+      let minMe = 1e9;
+      run(w, (x) => { pilot(x); if (x.midway.playerBomb.released && me.alive) minMe = Math.min(minMe, me.pos[1]); });
+      ok(me.alive && minMe > 100, 'seed ' + seed + ': release near 500 m recovers ' + minMe.toFixed(0));
+    }
+  }
+  {   // 급강하 지점 안내는 한 번, 조종을 넘겨받고 20~40초 뒤. 3번기는 늦게 들어가는 플레이어보다 먼저 투하하지 않는다
+    for (const late of [0, 500]) {
+      const w = newW(5), mw = w.midway;
+      let st = null, cueT = null, cues = 0, n = 0;
+      while (!w.over && n < 60 * 200) {
+        if (!st) { st = ww2MidwayPlayerPilot(w); st.pushDist -= late; }
+        if (w.me.alive) ww2MidwayPilot(w, w.me, st, DT);
+        ww2MissionStep(w, DT, false); n++;
+        for (const e of w.events) if (e.text.indexOf('급강하 지점') >= 0) { cues++; cueT = mw.t; }
+        w.events.length = 0;
+      }
+      const pb = mw.bombs.find((b) => b.role === 'player'), tb = mw.bombs.find((b) => b.role === 'tail');
+      ok(cues === 1 && cueT >= 20 && cueT <= 40, 'one dive point call 20-40 s after the take-over: ' + cues + ' ' + cueT);
+      ok(pb && tb && tb.releaseT > pb.releaseT, 'number 3 releases after the player (late ' + late + ' m) ' + json([pb && pb.releaseT, tb && tb.releaseT]));
+    }
+  }
   {   // 1번기는 플레이어 조작과 무관하다: 같은 시드에서 플레이어가 가만히 있어도 똑같이 내려가 같은 자리에서 투하한다
     const a = newW(8), b = newW(8);
-    run(a, passive, 90);
+    run(a, passive, 75);   // 임무가 끝나기 전의 같은 시각에 견준다
     let st = null;
-    run(b, (x) => { if (!st) st = ww2MidwayPlayerPilot(x); ww2MidwayPilot(x, x.me, st, DT); }, 90);
+    run(b, (x) => { if (!st) st = ww2MidwayPlayerPilot(x); ww2MidwayPilot(x, x.me, st, DT); }, 75);
     const la = a.midway.bombs.find((x) => x.role === 'lead'), lb = b.midway.bombs.find((x) => x.role === 'lead');
     ok(la && lb && la.releaseT === lb.releaseT && V.dist(la.owner.pos, lb.owner.pos) < 1e-6, 'number 1 flies the same dive whatever the player does');
   }
@@ -4269,7 +4294,7 @@ function runMidwayCinemaCheck() {
   ok(W.midway.phase === 'intro' && W.midway.part === 2 && audio(s).gain < 0.2 && W.me.key === 'sbd3', 'intro follows the card, silent until then');
   const y0 = W.me.pos[1], speed = rate(s, 60);
   s.G.render();
-  ok(Math.abs(speed - 1) < 0.01 && y0 === 4500 && W.me.pos[1] === 4500 && !W.bullets.length && !W.midway.flak.length && W.midway.playerDiveT === null, 'intro: level flight at 1x, no combat');
+  ok(Math.abs(speed - 1) < 0.01 && y0 === 5000 && W.me.pos[1] === 5000 && !W.bullets.length && !W.midway.flak.length && W.midway.playerDiveT === null, 'intro: level flight at 1x, no combat');
   blocked(s, 'intro');
   frozen(s, 'intro');
   let last = null, lastMe = null;

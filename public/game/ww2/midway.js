@@ -30,7 +30,7 @@
 
 // 설계값 (게임용). 폭탄 항력: a = -k|v|v, 1,000lb(지름 약 0.38m, Cd 약 0.2) 에서 k = 0.5 · 1.225 · 0.2 · 0.113 / 454 ≈ 3e-5 /m
 const WW2_MIDWAY = {
-  alt: 4500, dist: 4500, speed: 78, throttle: 0.75,      // 2부 시작: 아카기에서 수평 4,500m, 고도 4,500m (VB-6 은 14,500ft 부근에서 강하했다)
+  alt: 5000, dist: 3800, speed: 78, throttle: 0.75,      // 2부 시작: 아카기에서 수평 3,800m, 고도 5,000m. 조종을 넘겨받고 약 30초 뒤가 급강하 지점이다
   from: [0.674, 0.738],                                    // 시작 방향(아카기에서 본 수평 단위벡터): 해를 등지고 들어온다 (midway_scene 의 태양 방향)
   timeLimit: 240,                                          // 'sbd' 제한 시간 (s). 투하하지 않아도 여기서 끝난다
   immuneMaxT: 150, immunePullAlt: 500, immunePull: 0.3, immunePullG: 2.5,
@@ -39,6 +39,7 @@ const WW2_MIDWAY = {
   dispersion: { player: 0.0045, ai: 0.0065 },              // 투하 순간 속도 방향 오차의 표준편차 (rad). 플레이어가 조금 작다
   assist: { radius: 23, gain: 0.14, max: 3.5 },              // 착탄 예상점이 갑판 중심선에서 radius(m) 안이면 거리 x gain 만큼, 최대 max(m) 중심선 쪽으로. 갑판 밖 약 2.5m 까지만 살린다 (명중률 +10%p 안팎)
   diveDeg: 70, releaseAlt: { lead: 700, tail: 650, player: 550 },
+  pushLead: 900, tailDelay: 6,                              // 급강하 시작점 여유(m): 구르고 기수를 내리는 거리. tailDelay(s): 3번기는 플레이어가 들어가고 이만큼 뒤에 따른다 (먼저 투하하지 않게)
   akagi: { speed: 14, amp: 0.25, period: 150, phase: 0.6 },   // 약 27kt, 변침 ±14도 (최대 약 0.6도/s)
   flak: {
     heavyRange: 7000, heavyEvery: 0.6, heavyErr: 70, heavyErrPerM: 0.015, heavyP: 0.05,
@@ -203,13 +204,14 @@ function ww2MidwayNew(opts, seed) {
   return world;
 }
 
-// 2부 시작: VB-6 의 SBD 3기(1번기 · 플레이어 2번기 Best · 3번기)가 아카기를 향해 고도 4,500m 로 급강하 시작점 앞에 있다
+// 2부 시작: VB-6 의 SBD 3기(1번기 · 플레이어 2번기 Best · 3번기)가 아카기를 향해 고도 5,000m 로 급강하 시작점 앞에 있다
 function ww2MidwayStartDive(world) {
   const C = WW2_MIDWAY, say = (text, dur) => world.events.push({ text, dur: dur || 5 });
   Object.assign(world, { planes: [], bullets: [], hitFx: [], chutes: [], chute: null, playerOut: null, over: null, overT: 0, result: null, resolved: false, injury: null, bailT: 0 });
   const mw = Object.assign(world.midway, {
     phase: 'sbd', part: 2, t: 0, bombs: [], blasts: [], flak: [], torpedoes: [], immune: true, immuneOffBy: null, playerDiveT: null,
     playerBomb: { released: false, hit: false, offsetM: null, missM: null, assistM: 0, local: null, aimLocal: null },
+    diveCue: false,
     wingBombs: [], heavyT: 1.5, lightT: 0, secondary: [], aftermathLen: C.aftermathT, lostT: 0, flakHits: 0, events: [],
   });
   mw.clock = mw.clock || 0;
@@ -242,15 +244,16 @@ function ww2MidwayStartDive(world) {
   // 빗나갈 자리 (배 좌표): 1번기는 좌현 함교 옆 해면, 3번기는 함미 뒤 해면
   const r = () => world.rand();
   mw.miss = { lead: [-(ak.halfW + 20 + 15 * r()), ak.halfL * 0.14 + (r() - 0.5) * 30], tail: [(r() - 0.5) * 16, -(ak.halfL + 30 + 25 * r())] };
-  const push = (rel) => (C.alt - rel) / Math.tan(C.diveDeg * D2R) + 700;
+  const push = (rel) => (C.alt - rel) / Math.tan(C.diveDeg * D2R) + C.pushLead;
   mw.pilots = [
     { mode: 'approach', aim: mw.miss.lead, alt0: C.alt, pushDist: push(C.releaseAlt.lead) + 250, brakeDist: push(C.releaseAlt.lead) + 600, releaseAlt: C.releaseAlt.lead, autoRelease: true, wob: 3 },
     null,
     {
       mode: 'approach', aim: mw.miss.tail, alt0: C.alt, pushDist: push(C.releaseAlt.tail), brakeDist: push(C.releaseAlt.tail) + 300, releaseAlt: C.releaseAlt.tail, autoRelease: true, wob: 3,
-      // 플레이어가 급강하에 들어가고 3초 뒤에 따라 들어간다. 플레이어가 들어가지 않으면 100초에 혼자 들어간다
-      hold: () => !(mw.playerDiveT != null && world.t >= mw.playerDiveT + 3) && !(world.playerOut || !world.me.alive) && mw.t < 100,
+      // 플레이어가 급강하에 들어가고 tailDelay 초 뒤에 따라 들어간다. 플레이어가 들어가지 않으면 100초에 혼자 들어간다
+      hold: () => !(mw.playerDiveT != null && world.t >= mw.playerDiveT + C.tailDelay) && !(world.playerOut || !world.me.alive) && mw.t < 100,
       station: () => {
+        if (mw.playerDiveT != null) return null;   // 플레이어가 내려가면 따라 내려가지 않고 그 고도에서 속도를 줄여 tailDelay 를 기다린다 (먼저 투하하지 않게)
         const m = world.me, f = V.norm([m.vel[0], 0, m.vel[2]]), rt = [f[2], 0, -f[0]];
         return [m.pos[0] + rt[0] * 45 - f[0] * 80 + m.vel[0], m.pos[1] + 10, m.pos[2] + rt[2] * 45 - f[2] * 80 + m.vel[2]];
       },
@@ -266,7 +269,7 @@ function ww2MidwayStartDive(world) {
 function ww2MidwayPlayerPilot(world, noise) {
   const C = WW2_MIDWAY, n = noise || {};
   const rel = C.releaseAlt.player + (n.rel || 0);
-  return { mode: 'approach', aim: [n.x || 0, n.z || 0], alt0: C.alt, pushDist: (C.alt - rel) / Math.tan(C.diveDeg * D2R) + 700, brakeDist: (C.alt - rel) / Math.tan(C.diveDeg * D2R) + 1000, releaseAlt: rel, autoRelease: true, wob: n.wob || 0 };
+  return { mode: 'approach', aim: [n.x || 0, n.z || 0], alt0: C.alt, pushDist: (C.alt - rel) / Math.tan(C.diveDeg * D2R) + C.pushLead, brakeDist: (C.alt - rel) / Math.tan(C.diveDeg * D2R) + C.pushLead + 300, releaseAlt: rel, autoRelease: true, wob: n.wob || 0 };
 }
 
 // ---------- 급강하 자동 조종 ----------
@@ -304,7 +307,7 @@ function ww2MidwayPilot(world, p, st, dt) {
     if (sp) {
       const f = V.norm([world.me.vel[0], 0, world.me.vel[2]]);
       p.throttle = clamp(0.75 + V.dot(to, f) * 0.01 + V.dot(V.sub(world.me.vel, p.vel), f) * 0.03, 0.2, 1);
-    } else p.throttle = st.throttle || C.throttle;
+    } else p.throttle = holding && mw.playerDiveT != null ? 0.2 : st.throttle || C.throttle;
     if (H < st.brakeDist) p.diveBrake = true;
     if (H <= st.pushDist && !holding) { st.mode = 'push'; st.pushT = world.t; if (p.mwRole && p !== world.me) world.events.push({ text: `${p.callsign} 급강하!`, dur: 3 }); }
     else if (!holding && st.hold && H > st.pushDist * 1.3) { /* 플레이어가 먼 곳에서 들어갔다: 제 시작점까지 접근을 잇는다 */ }
@@ -347,7 +350,8 @@ function ww2MidwayPilot(world, p, st, dt) {
   }
   if (st.mode === 'pull') {
     ww2Recover(p);
-    if (p.vel[1] > -20) p.diveBrake = false;
+    if (p.vel[1] < -20) p.throttle = 0;   // 속도가 덜 붙어야 당김 반지름이 작다
+    else p.diveBrake = false;
     if (p.vel[1] > 0) st.mode = 'egress';
     return;
   }
@@ -367,9 +371,14 @@ function ww2MwTrack(p, vdes) {
   const e = V.sub(vdes, V.mul(vh, V.dot(vdes, vh)));
   const eu = V.dot(e, p.B.u), er = V.dot(e, p.B.r), em = Math.hypot(eu, er);
   // 구르기: 오차 방향을 +u(당김) 쪽으로. 반대쪽이 더 가까우면 밀어서 고친다
-  let phi = Math.atan2(er, eu);
-  if (Math.abs(phi) > Math.PI / 2 + 0.35) phi = phi > 0 ? phi - Math.PI : phi + Math.PI;
-  c.roll = clamp(phi * 1.6 * clamp(em / 0.006, 0, 1) - p.w.p * 0.3, -1, 1);
+  // 당길 방향(+u · -u) 중에서는 정립(조종석이 위)에 가까운 쪽을 고르고, 오차가 작으면 정립으로 굴린다. 배면인 채 투하하면 당길 때 수직을 지나 돌아 나와 100m 넘게 더 잃는다
+  const up = V.sub([0, 1, 0], V.mul(vh, vh[1]));
+  const psi = V.len(up) > 0.05 ? Math.atan2(V.dot(up, p.B.r), V.dot(up, p.B.u)) : 0;
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  let off = wrap(Math.atan2(er, eu) - psi);
+  if (Math.abs(off) > Math.PI / 2) off = wrap(off + Math.PI);
+  const phi = wrap(psi + off * clamp(em / 0.006, 0, 1));
+  c.roll = clamp(phi * 1.6 - p.w.p * 0.3, -1, 1);
   c.yaw = 0;
   // 경로 각속도 = 1.6 x (u 방향 오차). 필요한 양력 → 받음각 → 조종간
   const rho = ww2Rho(p.pos[1]), q = 0.5 * rho * sp * sp, mass = ww2Mass(p);
@@ -482,6 +491,12 @@ function ww2MidwayStepDive(world, dt, playerFire) {
   }
   // 플레이어가 급강하에 들어갔는가 (3번기가 이 뒤를 따른다)
   if (mw.playerDiveT == null && me.alive && me.vel[1] < -30 && me.B.f[1] < -0.5) mw.playerDiveT = world.t;
+  // 급강하 지점 안내 (한 번): 지금 고도에서 diveDeg 로 내려가면 배에 닿는 수평 거리 + 여유 250m (구르고 기수를 내리는 시간)
+  if (!mw.diveCue && mw.phase === 'sbd' && mw.playerDiveT == null && me.alive && !world.playerOut && me.ordnance
+    && Math.hypot(me.pos[0] - ak.pos[0], me.pos[2] - ak.pos[2]) <= (me.pos[1] - C.releaseAlt.player) / Math.tan(C.diveDeg * D2R) + 250) {
+    mw.diveCue = true;
+    say('급강하 지점이다! J 로 브레이크를 펴고 아카기로 내리꽂아라.', 5);
+  }
   // AI 조종 · 사격
   mw.wing.forEach((p, i) => { const st = mw.pilots[i]; if (st && p !== me && p.alive) ww2MidwayPilot(world, p, st, dt); });
   for (const p of world.planes) {

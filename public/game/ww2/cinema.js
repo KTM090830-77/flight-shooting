@@ -220,7 +220,7 @@ function ww2DrawCinema(ctx, S) {
     const T = mw.t, dark = 1 - clamp(T / C.introIn, 0, 1);
     ww2DrawRadio(ctx, S);
     if (dark > 0) { ctx.fillStyle = `rgba(0,0,0,${dark.toFixed(3)})`; ctx.fillRect(0, 0, VW, VH); }
-    _ww2CineText(ctx, 'VB-6 · 고도 4,500m', VH * 0.16, '#d8ecff', Math.round(size * 0.75), Math.min((T - 1) / 0.6, (C.introMove[0] + 1 - T) / 0.6));
+    _ww2CineText(ctx, 'VB-6 · 고도 5,000m', VH * 0.16, '#d8ecff', Math.round(size * 0.75), Math.min((T - 1) / 0.6, (C.introMove[0] + 1 - T) / 0.6));
     _ww2CineText(ctx, '2번기 Best — 조종을 넘겨받는다', VH * 0.16, '#ffd24a', Math.round(size * 0.75), (T - C.introMove[1] + 1.2) / 0.5);
   } else {
     if (c.guideT > 0) _ww2CineText(ctx, '조종 인수 — J: 다이브 브레이크 · L: 폭탄 투하', VH * 0.22, '#ffd24a', 18, c.guideT / 0.6);
