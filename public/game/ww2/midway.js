@@ -2,6 +2,7 @@
 // WW2_MISSIONS 에 등록하지 않는다(영국 본토 항공전의 폭격 · 캠페인 규칙과 섞지 않는다). 규격은 docs/MIDWAY_PROGRESS.md 2절.
 // 1부(VT-3 의 TBD 뇌격, 히류)가 먼저 돌고, 끝나면 ww2MidwayStartDive(world) 로 2부(VB-6 의 SBD 급강하 폭격, 아카기)가 이어진다.
 // opts.midwayPart === 2 면 2부부터 시작한다(2부 재시도). 연출(배속 · 카메라 · 자막)은 cinema.js 가 맡고 여기는 phase 만 정확히 둔다.
+// 화면이 연출을 붙이면(mw.show = { cardLen, introLen }) 자막 단계가 길어지고 2부 앞에 'intro'(조종 전 진입 장면)가 든다.
 //
 // ── 상태 world.midway (1부) ── 1부 규칙과 필드는 파일 끝 '1부' 절의 설명을 본다
 //   phase : 'tbd'(1부 조종) → 'tbd_dead'(플레이어 격추) → 'tbd_last'(마지막 VT-3 기가 수면 직전) → 'tbd_after'(추락 뒤 2초) → 'card'(자막 자리) → 'sbd'
@@ -256,8 +257,8 @@ function ww2MidwayStartDive(world) {
     },
   ];
   say('1942년 6월 4일 10:22. 제6폭격비행대대, 아카기 상공.', 6);
-  say('1번기가 먼저 들어간다. J: 다이브 브레이크, L: 폭탄 투하.', 6);
-  say('우클릭 망원 조준경으로 갑판을 겨눠라. 500m 아래에서 당겨 올려라.', 6);
+  if (mw.show && mw.show.introLen > 0) ww2MwStartIntro(world, mw.show.introLen);
+  else ww2MwDiveBrief(world);
   return world;
 }
 
@@ -440,8 +441,35 @@ function ww2MidwayStep(world, dt, playerFire) {
   const mw = world.midway;
   world.t += dt; mw.t += dt; mw.clock += dt;
   if (mw.part === 1) ww2MidwayStepTorpedo(world, dt, playerFire);
+  else if (mw.phase === 'intro') ww2MidwayStepIntro(world, dt);
   else if (mw.phase === 'sbd' || mw.phase === 'aftermath' || mw.phase === 'done') ww2MidwayStepDive(world, dt, playerFire);
   if (world.over) world.overT += dt;
+}
+
+// ---------- 진입 장면 ----------
+// 조종을 넘기기 전: 편대와 함선을 시작 자리의 뒤에서 등속 직선으로 옮겨 놓기만 한다(비행 모델 · 대공포 · 타이머 · 난수 없음).
+// 끝나면 정확히 2부의 시작 상태가 되므로, 조종을 넘긴 뒤는 2부 재시도와 같은 조건이다
+function ww2MwIntroPlace(world, back) {
+  for (const o of world.midway.intro) for (let i = 0; i < 3; i++) o.obj.pos[i] = o.pos[i] - o.vel[i] * back;
+}
+function ww2MwStartIntro(world, len) {
+  const mw = world.midway;
+  mw.intro = mw.wing.map((p) => ({ obj: p, pos: p.pos.slice(), vel: p.vel.slice() }))
+    .concat(mw.ships.map((s) => ({ obj: s, pos: s.pos.slice(), vel: [Math.sin(s.heading) * s.speed, 0, Math.cos(s.heading) * s.speed] })));
+  mw.introLen = len; mw.phase = 'intro'; mw.t = 0;
+  ww2MwIntroPlace(world, len);
+}
+function ww2MidwayStepIntro(world, dt) {
+  const mw = world.midway;
+  ww2MwIntroPlace(world, Math.max(0, mw.introLen - mw.t));
+  if (mw.t < mw.introLen) return;
+  mw.phase = 'sbd'; mw.t = 0; mw.intro = null;
+  for (const s of mw.ships) if (s.turn) s.turn.t0 = world.t;   // 변침도 조종을 넘긴 때부터
+  ww2MwDiveBrief(world);
+}
+function ww2MwDiveBrief(world) {
+  world.events.push({ text: '1번기가 먼저 들어간다. J: 다이브 브레이크, L: 폭탄 투하.', dur: 6 });
+  world.events.push({ text: '우클릭 망원 조준경으로 갑판을 겨눠라. 500m 아래에서 당겨 올려라.', dur: 6 });
 }
 
 function ww2MidwayStepDive(world, dt, playerFire) {
@@ -524,7 +552,7 @@ function ww2MidwayImpact(world, b, r) {
       const R = () => world.rand();
       for (const dtS of [1.4, 2.9, 4.6, 6.3, 8.0]) mw.secondary.push({ t: world.t + dtS + R() * 0.6, local: [(R() - 0.5) * ak.halfW * 1.4, clamp(r.local[1] + (R() - 0.5) * 140, -ak.halfL * 0.9, ak.halfL * 0.9)], scale: 1.5 + R() * 0.8 });
     }
-  } else mw.blasts.push({ pos: r.point.slice(), y: 0, t0: world.t, scale: 1.25, water: true });
+  } else mw.blasts.push({ pos: r.point.slice(), y: 0, t0: world.t, scale: b.role === 'player' ? 1.25 : 2, water: true });   // 1 · 3번기 물기둥은 멀리서도 보이게 크게
   const off = Math.round(b.missM);
   if (b.role === 'player') {
     Object.assign(mw.playerBomb, { hit: r.deck, offsetM: b.offsetM, missM: b.missM, local: r.local.slice() });
@@ -714,7 +742,7 @@ function ww2MidwayStepTorpedo(world, dt, playerFire) {
     if (s.turn) ww2MwShipSub(s, world.t - dt, dt);
     else { s.pos[0] += Math.sin(s.heading) * s.speed * dt; s.pos[2] += Math.cos(s.heading) * s.speed * dt; }
   }
-  if (mw.phase === 'card') { if (mw.t >= C.cardT) ww2MwEndPart1(world); return; }
+  if (mw.phase === 'card') { if (mw.t >= (mw.show ? mw.show.cardLen : C.cardT)) ww2MwEndPart1(world); return; }
   // AI TBD · Zero 조종
   mw.vt3.forEach((p, i) => { const st = mw.pilots1[i]; if (st && p.alive) ww2MwTbdPilot(world, p, st, dt); });
   ww2MwZeros(world, dt);
@@ -1053,7 +1081,7 @@ function ww2MwFall(world, p, dt) {
 }
 function ww2MwImpact(world, p) {
   p.mwImpactT = world.t; p.vel = [0, 0, 0];
-  world.midway.blasts.push({ pos: [p.pos[0], 0, p.pos[2]], y: 0, t0: world.t, scale: 0.55, water: true });
+  world.midway.blasts.push({ pos: [p.pos[0], 0, p.pos[2]], y: 0, t0: world.t, scale: 0.4, water: true });
 }
 // 히류 · 호위함의 경대공포 예광 (그림만. 1부의 피해는 Zero 가 낸다)
 function ww2MwStepFlak1(world, dt) {

@@ -129,6 +129,7 @@
     msgs = []; smoke = [];
     view = 'chase'; padlock = false; paused = false; look.yaw = 0; look.pitch = 0;
     bailArm = 0; outT = 0; overSeen = false; settled = false;
+    ww2CinemaAttach(world);   // 미드웨이 연출 (cinema.js)
     Object.assign(S, { world, me, msgs, tgt: null, fast: false, bailArm: false });
     if (ww2MissionCfg(world.mode) && !practice && S.pilots <= 0) {   // 조종사가 없으면 이번 임무는 자동 패배, 다음부터 충원
       ww2Forfeit(world);
@@ -140,7 +141,9 @@
     drainEvents();
     pickTarget(false);
   }
-  function toHangar() { world = null; paused = false; S.hits = []; cv.style.transform = ''; lockCursor(false); pointAtCampaign(); }
+  // 연출 구간: 조종 · 사격 · 투하 · 재출격 · 표적 · 시점 입력을 받지 않는다 (일시정지는 된다)
+  const inCinema = () => !!world && ww2CinemaActive(world);
+  function toHangar() { ww2CinemaReset(); world = null; paused = false; S.hits = []; cv.style.transform = ''; lockCursor(false); pointAtCampaign(); }
   function act(a) {
     const [name, arg] = a.split(':');
     if (name === 'launch' || name === 'restart') {
@@ -204,6 +207,11 @@
       else if (e.code === 'Backspace') act('main');
       return;
     }
+    if (inCinema()) {
+      if (e.code === 'KeyP' || e.code === 'Escape') { paused = !paused; if (paused) lockCursor(false); }
+      else if (paused && (e.code === 'Backspace' || e.code === 'End')) toHangar();
+      return;
+    }
     if (e.code === 'AltLeft' || e.code === 'AltRight') { if (!paused && !world.over) lockCursor(true); }
     else if (e.code === 'KeyP' || e.code === 'Escape') { paused = !paused; if (paused) lockCursor(false); }
     else if (e.code === 'Enter') act('restart');
@@ -245,6 +253,7 @@
   });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; zoomHeld = false; lockCursor(false); });
   cv.addEventListener('mousedown', (e) => {
+    if (inCinema() && !paused) return;
     if (e.button === 2) { zoomHeld = true; return; }
     if (e.button !== 0) return;
     if (!world || paused || resultShown()) {
@@ -256,7 +265,7 @@
   });
   window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; else if (e.button === 2) zoomHeld = false; });
   window.addEventListener('mousemove', (e) => {
-    if (!lookHeld()) return;
+    if (!lookHeld() || inCinema()) return;
     look.yaw = clamp(look.yaw + e.movementX * 0.005, -2.8, 2.8);
     look.pitch = clamp(look.pitch - e.movementY * 0.004, -0.8, 1.45);
   });
@@ -283,9 +292,9 @@
   // ---------- 진행 ----------
   function simTick(dt) {
     const hpSum = (p) => Object.values(p.hp).reduce((s, x) => s + x, 0);
-    if (!world.playerOut && me.alive) readInput(dt);
+    if (!world.playerOut && me.alive && !inCinema()) readInput(dt);
     const myHp = hpSum(me), before = me, boostLeft = me.wepLeft, boostHits = me.wepHits;
-    ww2MissionStep(world, dt, mouseDown);
+    ww2MissionStep(world, dt, mouseDown && !inCinema());
     if (world.me !== before) {   // 다른 아군기를 넘겨받았거나 다음 파의 새 기체를 받았다
       seatChanged();
     } else if (me.wepHits > boostHits) {
@@ -296,7 +305,7 @@
     if (me === before && boostLeft > 0 && me.wepLeft <= 0 && me.wep) radio('비상 출력 제한 시간 초과! 계속 쓰면 엔진이 상한다.', 4);
     // 연기
     for (const p of world.planes) {
-      if (p.gone) continue;
+      if (p.gone || (world.cine && p.mwImpactT != null)) continue;   // 바다에 닿은 TBD 는 불이 꺼진다
       const weak = p.hp.engine < 15 || p.hp.engineL < 15 || p.hp.engineR < 15;
       const hurt = p.fire > 0 ? 'fire' : (p.coolantLeak && p.coolant > 0) || (p.leakFixed + p.leakSeal > 0.03 && p.fuel > 0) ? 'cool' : (!p.alive && p.pos[1] > 2) || weak ? 'oil' : null;
       if (hurt && world.rand() < 0.7) smoke.push({ pos: p.pos.slice(), t: 0, kind: hurt });
@@ -312,7 +321,7 @@
     stick = { pitch: me.ctrl.pitch, roll: me.ctrl.roll, yaw: me.ctrl.yaw };
     padlock = false; look.yaw = 0; look.pitch = 0;
     // 미드웨이에서 자리가 바뀌는 것은 1부 → 2부뿐이다: 밀린 1부 무전이 2부 안내를 늦추지 않게, 1부의 연기가 남지 않게 비운다
-    if (world.midway) { msgs.length = 0; smoke = []; }
+    if (world.midway) { msgs.length = 0; smoke = []; view = 'chase'; paused = false; }
     if (!world.playerOut) { outT = 0; bailArm = 0; }
     pickTarget(false);   // 이전 파의 표적은 gone 이라 새로 잡는다
   }
@@ -320,7 +329,22 @@
     // 옮겨 탈 아군기가 없으면 남은 전투를 빨리 감는다
     // 미드웨이 1부는 빨리 감기를 cinema.js 가 맡는다 (여기서는 감지 않는다)
     S.fast = !!(world.playerOut && world.playerOut !== 'bailed' && !world.over && outT > 4 && !(world.midway && world.midway.part === 1));
-    for (let i = S.fast ? 8 : 1; i > 0 && !(S.fast && world.over); i--) simTick(dt);
+    if (world.cine) {
+      // 미드웨이 연출 배속: 실시간 dt x 배속만큼 dt 이하의 걸음으로 돌린다. phase 가 바뀌면 남은 몫은 버린다(한 프레임에 한 단계)
+      const phase = world.midway.phase;
+      let budget = dt * (S.fast ? 8 : ww2CinemaSpeed(world));
+      while (budget > 1e-9 && !(S.fast && world.over)) {
+        const h = Math.min(dt, budget);
+        simTick(h); budget -= h;
+        if (world.midway.phase !== phase) break;
+      }
+      ww2CinemaStep(world, dt);
+      if (inCinema()) {
+        mouseDown = false; zoomHeld = false; padlock = false; look.yaw = 0; look.pitch = 0; bailArm = 0; lockCursor(false);
+        // 앞선 안내 · 밀린 격추 무전을 비운다 (격추 순간과 마지막 장면)
+        if (world.midway.phase !== phase && (world.midway.phase === 'tbd_dead' || world.midway.phase === 'tbd_last')) msgs.length = 0;
+      }
+    } else for (let i = S.fast ? 8 : 1; i > 0 && !(S.fast && world.over); i--) simTick(dt);
     drainEvents();
     pickTarget(false);
     if (padlock && !S.tgt) padlock = false;
@@ -336,6 +360,7 @@
   }
   // ---------- 시점 ----------
   function updateCamera() {
+    if (world.midway && ww2CinemaCamera(world)) return;
     // 탈출한 뒤에는 낙하산을 잠깐 보고, 남은 아군기를 따라간다
     if (world.playerOut) {
       const mate = outT > 4 ? world.planes.find((p) => p.side === 'raf' && p.alive && !p.gone && p !== me) : null;
@@ -908,10 +933,11 @@
     ctx.restore();
   }
   function drawEffects() {
+    const smokeK = world.midway ? ww2CinemaSmokeScale(world) : 1;
     for (const s of smoke) {
       const c = toCam(s.pos);
-      if (c[2] < (world.playerOut ? 60 : 12)) continue;   // 카메라 바로 앞의 연기는 화면을 가리므로 그리지 않는다
-      const p = toScr(c), rad = Math.max(1.5, (0.8 + s.t * 2.2) / c[2] * FOCAL), a = 0.45 * (1 - s.t / 3.5);
+      if (c[2] < (world.playerOut && !inCinema() ? 60 : 12)) continue;   // 카메라 바로 앞의 연기는 화면을 가리므로 그리지 않는다
+      const p = toScr(c), rad = Math.max(1.5, (0.8 + s.t * 2.2) * smokeK / c[2] * FOCAL), a = 0.45 * (1 - s.t / 3.5) * (smokeK < 1 ? 0.6 : 1);
       ctx.fillStyle = s.kind === 'cool' ? `rgba(240,244,248,${a})` : s.kind === 'fire' && s.t < 0.35 ? 'rgba(255,150,40,0.85)' : `rgba(40,40,42,${a})`;
       ctx.beginPath(); ctx.arc(p[0], p[1], rad, 0, Math.PI * 2); ctx.fill();
     }
@@ -954,7 +980,8 @@
     const mw = world.midway;   // 미드웨이는 영국 해협 배경 대신 태평양 장면을 그린다
     if (mw) drawMidwayBack(mw);
     else { drawBackground(); drawShips(); drawBombs(); }
-    const own = view === 'cockpit' && !world.playerOut;
+    if (mw) ww2CinemaDrawWorld(ctx, world);   // 진입 장면의 본대
+    const own = view === 'cockpit' && !world.playerOut && !inCinema();
     world.planes.filter((p) => !p.gone)
       .map((p) => [p, toCam(p.pos)[2]])
       .sort((a, b) => b[1] - a[1])
@@ -965,7 +992,7 @@
     const scope = own && mw && zoomHeld && !paused && !!me.spec.diveBrake && me.alive;
     if (scope) drawTelescope();
     else if (own) drawCockpitFrame();
-    const flying = !world.playerOut;
+    const flying = !world.playerOut && !inCinema();
     if (flying && me.buffet > 0.2 && !paused) cv.style.transform = `translate(${(Math.random() - 0.5) * me.buffet * 5}px, ${(Math.random() - 0.5) * me.buffet * 5}px)`;
     else cv.style.transform = '';
     // G: 피가 쏠리면 시야가 어두워지고, 음의 G 는 붉어진다
@@ -976,7 +1003,8 @@
       ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
     }
     if (flying && me.G < -1.5) { ctx.fillStyle = `rgba(150,0,0,${clamp((-1.5 - me.G) * 0.12, 0, 0.4)})`; ctx.fillRect(0, 0, VW, VH); }
-    ww2DrawHud(ctx, S);
+    if (!(mw && ww2CinemaHidesHud(world))) ww2DrawHud(ctx, S);
+    if (mw) ww2DrawCinema(ctx, S);
     if (paused) ww2DrawPause(ctx, S);
     else if (resultShown()) ww2DrawResult(ctx, S);
     else if (world.over && world.overT > 1.5) txt(ctx, `${world.over}  ·  Enter: 재출격 · Backspace: 격납고`, VW / 2, VH * 0.42, '#fff', 'center', 18);

@@ -735,7 +735,11 @@ function ww2DrawHud(ctx, S) {
     ww2DrawWarnings(ctx, S);
   }
   ww2DrawNotices(ctx, S);
-  const cur = S.msgs[0];
+  ww2DrawRadio(ctx, S);
+  ctx.restore();
+}
+function ww2DrawRadio(ctx, S) {
+  const cur = S.msgs && S.msgs[0];
   if (cur) {
     // 본편 무전 창은 우하단 RWR 자리까지 비워 둔다. 여기는 RWR 이 없어 그 폭만큼 넓게 잡게 한다
     const realVW = VW;
@@ -743,7 +747,6 @@ function ww2DrawHud(ctx, S) {
     drawRadioComms(ctx, { t: S.world.t, radioCur: cur, radioQueue: S.msgs.slice(1), over: null });
     VW = realVW;
   }
-  ctx.restore();
 }
 
 // ---------- 일시정지 · 결과 ----------

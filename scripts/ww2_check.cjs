@@ -4096,17 +4096,18 @@ function runMidwayScreenCheck() {
   ok(!W.midway.torpedoes.some((t) => t.player) && W.midway.playerDrop.ok === false, 'the broken torpedo sinks');
   // 끝까지: 플레이어가 손을 놓아도 1부가 끝나 2부가 같은 화면에서 이어진다 (옮겨 타지 않는다)
   const seen = [W.midway.phase], me1 = W.me;
-  let n1 = 0, seatMoved = false;
-  while (W.midway.part === 1 && n1++ < 60 * 400) {
+  let n1 = 0, seatMoved = false, introRadio = '';
+  while (W.midway.phase !== 'sbd' && n1++ < 60 * 400) {
+    if (W.midway.phase === 'intro' && seen[seen.length - 2] === 'card' && !introRadio) introRadio = s.G.S.msgs.map((m) => m.text).join(' | ');
     if (W.midway.phase === 'card') s.G.S.msgs.push({ speaker: 'X', text: 'STALE PART 1', ttl: 60 });   // 전이 때 밀려 있던 무전
     s.G.step(1 / 60);
     if (n1 % 30 === 0) { s.G.render(); if (n1 % 600 === 0) bad(texts(s), 'part 1 after the player is down'); }
     if (W.midway.phase !== seen[seen.length - 1]) seen.push(W.midway.phase);
     if (W.midway.part === 1 && (W.me !== me1 || s.G.S.me !== me1)) seatMoved = true;
   }
-  ok(JSON.stringify(seen) === JSON.stringify(['tbd', 'tbd_dead', 'tbd_last', 'tbd_after', 'card', 'sbd']) && !seatMoved, 'part 1 phases on screen, no takeover ' + JSON.stringify(seen));
+  ok(JSON.stringify(seen) === JSON.stringify(['tbd', 'tbd_dead', 'tbd_last', 'tbd_after', 'card', 'intro', 'sbd']) && !seatMoved, 'part 1 phases on screen, no takeover ' + JSON.stringify(seen));
   ok(W.midway.part === 2 && W.midway.phase === 'sbd' && W.me.key === 'sbd3' && s.G.S.me === W.me && s.G.S.tgt === null && W.midway.part1 && W.midway.part1.vt3Lost === 12, 'part 2 follows part 1 on the same screen');
-  ok(!s.G.S.msgs.some((m) => /STALE|VT-3/.test(m.text)) && s.G.S.msgs.length && /10:22/.test(s.G.S.msgs[0].text), 'part 2 starts with its own radio: ' + s.G.S.msgs.map((m) => m.text).join(' | '));
+  ok(/^[^|]*10:22/.test(introRadio) && !/STALE|VT-3/.test(introRadio) && !s.G.S.msgs.some((m) => /STALE|VT-3/.test(m.text)) && s.G.S.msgs.length, 'part 2 starts with its own radio: ' + introRadio);
   frames(s, 60);
   bad(texts(s), 'flight HUD');
   s.key('KeyJ');
@@ -4181,6 +4182,136 @@ function runMidwayScreenCheck() {
   return fails;
 }
 
+// 미드웨이 연출(cinema.js): 배속 · 카메라 대상 · 자막 순서 · 입력 차단 · 일시정지 · 전이 뒤 상태
+function runMidwayCinemaCheck() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push('midway cinema: ' + m); };
+  const DT = 1 / 60;
+  const start = () => { const s = makeScreen(fails); s.click('mode:midway'); s.click('launch'); return s; };
+  const run = (s, cond, max) => { let n = 0; while (!cond(s.G.world) && n++ < max) s.G.step(DT); return cond(s.G.world); };
+  const inPhase = (p) => (w) => w.midway.phase === p;
+  const cam = (s) => vm.runInContext('CAM.pos.slice()', s.sandbox);
+  const audio = (s) => vm.runInContext('ww2CinemaAudio()', s.sandbox);
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const texts = (s) => { const seen = []; s.g2d.fillText = (t) => seen.push(String(t)); try { s.G.render(); } finally { delete s.g2d.fillText; } return seen; };
+  // world.t 가 실시간 1초(60프레임) 동안 늘어난 몫 / 1초
+  const rate = (s, n) => { const t0 = s.G.world.t; for (let i = 0; i < n; i++) s.G.step(DT); return (s.G.world.t - t0) / (n * DT); };
+  // 연출 중에 눌러도 아무 일이 없어야 하는 입력
+  const blocked = (s, label) => {
+    const W = s.G.world, me = W.me, before = [me.ordnance, me.diveBrake, me.throttle, me.ctrl.pitch, W.midway.phase, W.bullets.filter((b) => b.owner === me).length];
+    for (const k of ['Enter', 'KeyL', 'KeyJ', 'KeyT', 'KeyC', 'KeyG', 'KeyK', 'KeyZ', 'Backspace', 'Backspace', 'End', 'End']) s.key(k);
+    s.fire('keydown', { code: 'KeyS' }); s.fire('keydown', { code: 'Space' }); s.fire('mousedown', {}); s.fire('mousedown', { button: 2 });
+    for (let i = 0; i < 3; i++) s.G.step(DT);
+    s.G.render();
+    const focalOk = s.G.focal < 1.5 * 1280;
+    s.fire('keyup', { code: 'KeyS' }); s.fire('keyup', { code: 'Space' }); s.fire('mouseup', {}); s.fire('mouseup', { button: 2 });
+    const after = [me.ordnance, me.diveBrake, me.throttle, me.ctrl.pitch, W.midway.phase, W.bullets.filter((b) => b.owner === me).length];
+    ok(s.G.world === W && !s.G.paused && JSON.stringify(before) === JSON.stringify(after) && focalOk && (W.midway.part === 1 || !W.playerOut), label + ': input must be ignored ' + JSON.stringify([before, after]));
+  };
+  const frozen = (s, label) => {
+    s.key('KeyP'); s.G.render();
+    const W = s.G.world, snap = () => JSON.stringify([W.t, W.midway.t, W.midway.phase, W.cine.t, W.cine.shotT, cam(s), audio(s)]), a = snap();
+    for (let i = 0; i < 90; i++) s.G.step(0) ;
+    ok(s.G.paused, label + ': P pauses');
+    s.key('Enter');
+    ok(s.G.world === W && s.G.paused, label + ': Enter is ignored while paused');
+    s.G.render();
+    ok(s.G.S.hits.some((h) => h.act === 'restart') && s.G.S.hits.some((h) => h.act === 'hangar') && snap() === a, label + ': the pause menu offers restart and hangar, the scene holds');
+    s.key('KeyP');
+    ok(!s.G.paused, label + ': P resumes');
+  };
+
+  const s = start();
+  let W = s.G.world;
+  ok(W.midway.show && W.midway.show.introLen > 0 && W.cine, 'launch attaches the cinema');
+  ok(Math.abs(rate(s, 60) - 1) < 0.01 && audio(s).gain === 1 && audio(s).muffle === 0, 'part 1 starts at 1x with full sound');
+  W.me.hp.pilot = 0; vm.runInContext('ww2Kill(WW2.world.me, "test")', s.sandbox);
+  ok(run(s, inPhase('tbd_dead'), 10), 'the player is down');
+  const r8 = rate(s, 60);
+  ok(Math.abs(r8 - 8) < 0.05, '8x after the player is down: ' + r8);
+  ok(texts(s).some((t) => t.indexOf('8배속') >= 0), 'the 8x mark is on screen');
+  const f1 = W.cine.focus;
+  for (let i = 0; i < 20; i++) s.G.step(DT);
+  s.G.render();
+  ok(f1 && f1.alive && f1 !== W.me && W.vt3 === undefined && W.midway.vt3.includes(f1) && (W.cine.focus !== f1 || dist(cam(s), f1.pos) < 90), 'the camera follows a living VT-3 plane: ' + (f1 && dist(cam(s), f1.pos)));
+  const cur = W.cine.focus;
+  cur.hp.pilot = 0; vm.runInContext('ww2Kill(WW2.world.cine.focus, "test")', s.sandbox);
+  s.G.step(DT);
+  ok(W.cine.focus !== cur && W.cine.focus.alive, 'the camera moves to the next living plane');
+  blocked(s, 'tbd_dead');
+  frozen(s, 'tbd_dead');
+  // 남은 기를 하나만 남기고 떨어뜨려 마지막 장면으로
+  vm.runInContext('for (const p of WW2.world.midway.vt3) if (p.alive && p !== WW2.world.cine.focus) ww2Kill(p, "test")', s.sandbox);
+  vm.runInContext('ww2Kill(WW2.world.cine.focus, "test"); WW2.world.cine.focus.pos[1] = 40', s.sandbox);
+  ok(run(s, inPhase('tbd_last'), 600), 'last plane near the water');
+  const L = W.midway.lastPlane, rs = rate(s, 30);
+  ok(Math.abs(rs - 0.5) < 0.01 || W.midway.phase !== 'tbd_last', '0.5x on the last plane: ' + rs);
+  s.G.render();
+  ok(W.cine.focus === L && dist(cam(s), L.pos) < 90, 'the camera stays close to the last plane: ' + dist(cam(s), L.pos));
+  for (let i = 0; i < 60; i++) s.G.step(DT);
+  ok(audio(s).muffle > 0.5 && audio(s).gain < 0.8, 'the sound muffles and fades: ' + JSON.stringify(audio(s)));
+  blocked(s, 'tbd_last');
+  frozen(s, 'tbd_last');
+  ok(run(s, inPhase('card'), 1200), 'card after the crash');
+  ok(W.cine.focus === L && L.mwImpactT != null && W.t - L.mwImpactT >= 2, 'two seconds after the crash');
+  // 자막: 한 번에 하나씩, 정해진 순서. 각각 2초 넘게 완전히 보인다
+  const want = ['[10:20] 제3뇌격비행대대 전멸', '그 시각...', '[10:22] 제6폭격비행대대 공역 진입'], seen = [], held = {};
+  let n = 0, several = false, cardFrames = 0;
+  while (W.midway.phase === 'card' && n++ < 900) {
+    const on = texts(s).filter((t) => want.includes(t));
+    if (on.length > 1) several = true;
+    if (on.length) { if (seen[seen.length - 1] !== on[0]) seen.push(on[0]); held[on[0]] = (held[on[0]] || 0) + 1; }
+    if (n === 200) { blocked(s, 'card'); frozen(s, 'card'); }
+    s.G.step(DT); cardFrames++;
+  }
+  ok(!several && JSON.stringify(seen) === JSON.stringify(want), 'captions in order ' + JSON.stringify(seen));
+  ok(want.every((t) => held[t] >= 150 && held[t] <= 190) && cardFrames < 700, 'each caption is readable ' + JSON.stringify(held) + ' ' + cardFrames);
+  ok(W.midway.phase === 'intro' && W.midway.part === 2 && audio(s).gain < 0.2 && W.me.key === 'sbd3', 'intro follows the card, silent until then');
+  const y0 = W.me.pos[1], speed = rate(s, 60);
+  s.G.render();
+  ok(Math.abs(speed - 1) < 0.01 && y0 === 4500 && W.me.pos[1] === 4500 && !W.bullets.length && !W.midway.flak.length && W.midway.playerDiveT === null, 'intro: level flight at 1x, no combat');
+  blocked(s, 'intro');
+  frozen(s, 'intro');
+  let last = null, lastMe = null;
+  while (W.midway.phase === 'intro') { s.G.render(); last = cam(s); lastMe = W.me.pos.slice(); s.G.step(DT); }
+  s.G.render();
+  const off = (c, p) => [c[0] - p[0], c[1] - p[1], c[2] - p[2]];
+  ok(dist(off(last, lastMe), off(cam(s), W.me.pos)) < 1.5, 'the intro camera ends on the chase camera: ' + dist(off(last, lastMe), off(cam(s), W.me.pos)));
+  const P0 = vm.runInContext('WW2_MIDWAY', s.sandbox);
+  ok(W.midway.phase === 'sbd' && W.midway.t < 0.02 && W.midway.immune && W.me.immune && !W.playerOut && Math.abs(Math.hypot(W.me.pos[0] - W.midway.akagi.pos[0], W.me.pos[2] - W.midway.akagi.pos[2]) - P0.dist) < 5, 'control is handed over in the normal part 2 start state');
+  ok(s.G.S.msgs.some((m) => /J: 다이브 브레이크/.test(m.text)) && texts(s).some((t) => t.indexOf('조종 인수') === 0), 'the J and L guide at handover');
+  ok(Math.abs(rate(s, 120) - 1) < 0.01 && !s.G.S.fast && audio(s).gain === 1 && audio(s).muffle === 0, 'after the handover: 1x and full sound');
+  s.key('KeyJ'); s.key('KeyL');
+  ok(W.me.diveBrake && !W.me.ordnance, 'J and L work after the handover');
+  s.key('KeyP'); s.key('Backspace');
+  ok(s.G.world === null && audio(s).gain === 1, 'hangar resets the sound state');
+
+  // 살아 있는 마지막 기가 바다에 박는 경우: 'tbd_last' 가 한 틱이어도 장면은 1.5초 이상 0.5배속. 그리고 card · intro 에서의 재시도
+  const s2 = start();
+  W = s2.G.world;
+  vm.runInContext('for (const p of WW2.world.midway.vt3) if (p !== WW2.world.me) { p.alive = false; p.mwDeadT = -1; p.mwImpactT = -1; p.gone = true; } WW2.world.me.pos[1] = 0.5;', s2.sandbox);
+  ok(run(s2, inPhase('tbd_last'), 20), 'the player hits the sea as the last one');
+  const t0 = W.t;
+  let frames = 0;
+  while (W.midway.phase !== 'card' && frames++ < 600) s2.G.step(DT);
+  ok(frames * DT >= 2.4 && frames * DT < 3.5 && W.t - t0 < frames * DT - 0.6, 'the last scene lasts at least 1.5 s in slow motion: ' + (frames * DT).toFixed(2) + ' s real, ' + (W.t - t0).toFixed(2) + ' s sim');
+  s2.key('KeyP'); s2.click('restart');
+  ok(s2.G.world !== W && s2.G.world.midway.part === 1 && s2.G.world.midway.phase === 'tbd' && !s2.G.paused, 'retry during the card starts part 1');
+  // 20 fps 에서도 배속이 같고 phase 를 건너뛰지 않는다
+  const s3 = start();
+  W = s3.G.world;
+  vm.runInContext('ww2Kill(WW2.world.me, "test")', s3.sandbox);
+  const seq = [W.midway.phase];
+  let real = 0;
+  while (W.midway.phase !== 'intro' && real < 120) { s3.G.step(0.05); real += 0.05; if (W.midway.phase !== seq[seq.length - 1]) seq.push(W.midway.phase); }
+  ok(JSON.stringify(seq) === JSON.stringify(['tbd', 'tbd_dead', 'tbd_last', 'tbd_after', 'card', 'intro']), 'no phase is skipped at 20 fps ' + JSON.stringify(seq));
+  s3.key('KeyP'); s3.click('restart');
+  W = s3.G.world;
+  ok(W.midway.part === 2 && W.midway.phase === 'sbd' && s3.G.S.opts.midwayPart === 2, 'retry during the intro skips straight to the part 2 controls');
+  ok(Math.abs(rate(s3, 30) - 1) < 0.01 && !texts(s3).some((t) => want.includes(t)), 'part 2 retry has no captions');
+  return fails;
+}
+
 function runWw2Check() {
   const ctx = loadWw2();
   const out = new vm.Script(BODY, { filename: 'ww2_check' }).runInContext(ctx);
@@ -4196,10 +4327,11 @@ function runWw2Check() {
   out.res.midway1 = mid1.res;
   out.fails.push(...mid1.fails);
   out.fails.push(...runMidwayScreenCheck());
+  out.fails.push(...runMidwayCinemaCheck());
   return out;
 }
 
-module.exports = { runWw2Check, runMidwayCheck, runMidway1Check, runMidwayScreenCheck };
+module.exports = { runWw2Check, runMidwayCheck, runMidway1Check, runMidwayScreenCheck, runMidwayCinemaCheck };
 
 if (require.main === module) {
   const { res, fails } = runWw2Check();
