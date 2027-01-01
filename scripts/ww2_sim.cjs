@@ -1,0 +1,319 @@
+#!/usr/bin/env node
+// 2차대전 모드 병렬 모의전 도구 (개발용, 게임 코드는 읽기만 한다).
+//   node scripts/ww2_sim.cjs balance [--confirm] [--mission bob0818,bob0710] [--players hold,user] [--wing N] [--cores P|E]
+//   node scripts/ww2_sim.cjs snapshot <dir> [--force]
+//   node scripts/ww2_sim.cjs identity --base <dir> [--cores P|E]
+//   node scripts/ww2_sim.cjs bench [--cores P|E] [--rounds 2] [--mission bob0818] [--players user] [--seeds 32-49]
+// balance: 조정(tune) 49시드, --confirm 98시드. identity: 07-10 시드 1~5 x 공중·지상 x 사격·무입력, 다르면 종료 코드 1.
+// 난수는 시드별 world.rand 만 쓰므로 병렬 수와 코어에 따라 결과가 달라지지 않는다 (bench 가 결과 해시로 확인한다).
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { execFileSync, spawnSync } = require('child_process');
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
+
+const GAME = path.join(__dirname, '..', 'public', 'game');
+// ww2_check.cjs 의 FILES 와 같은 목록·순서. 그쪽에 파일이 늘면 여기도 늘린다.
+const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/campaign.js', 'ww2/models.js'];
+const SEEDS_TUNE = 49, SEEDS_CONFIRM = 98, SEEDS_IDENTITY = 5;
+const DEFAULT_CORES = 'P';
+const GRADES = ['대승', '승리', '패배'];
+
+// ---------- 모의전 (워커) ----------
+// vm 컨텍스트는 전역 접근이 느려서, 같은 파일 목록을 함수 하나로 묶어 실행한다.
+const HARNESS = `
+;WW2_AI_SKILL.user = { react: 0.7, aimErr: 0.042, pull: 0.6, fireRange: 430, fireCone: 4.5 };   // 명중률 약 4% 흉내
+const __DT = 1 / 60;
+return function (job) {
+  const w = ww2NewMission(Object.assign({ mode: job.mission }, job.opts), job.seed);
+  const me = w.me;
+  // hold = AI 가 자리만 조종(탄약 0), user = AI 가 조종·사격, nofire = 무입력
+  if (job.player !== 'nofire') { me.skill = 'user'; w.playerOut = 'sim'; }
+  if (job.player === 'hold') me.ammo = me.ammo.map(() => 0);
+  let n = 0;
+  while (!w.over && n < 60 * 1000) {
+    ww2MissionStep(w, __DT, false); w.events.length = 0; n++;
+    if (w.resolved && !w.over && job.player === 'nofire') break;
+  }
+  const r = ww2Result(w);
+  const snap = JSON.stringify({ n, t: w.t, planes: w.planes.map((p) => [p.key, p.slot, p.pos, p.vel, p.hp, p.alive, p.deadBy, p.ammo, p.fuel, p.temp, p.released, p.aborted, p.myHits, p.mateHits]), ships: w.ships, obj: w.objectives, r, over: w.over, next: w.rand() });
+  // 전투기의 지면 충돌: 피해 없이(clean) 박았으면 AI 조종 문제
+  const crash = { aiClean: 0, aiDamaged: 0, me: 0 };
+  for (const p of w.planes) {
+    if (p.spec.bomber || p.alive || !/추락|착륙 실패/.test(p.deadBy)) continue;
+    const hurt = Object.entries(p.hp).some(([k, v]) => v < ((p.spec.hp || WW2_FIGHTER_HP)[k] || 0));
+    if (p === me) crash.me++;
+    else if (hurt || p.coolantLeak || p.fire > 0) crash.aiDamaged++;
+    else crash.aiClean++;
+  }
+  return { grade: r.grade, rafLost: r.rafLost, crash, snap };
+};
+`;
+
+function sourcePath(dir, file) {
+  if (!dir) return path.join(GAME, file);
+  const p = path.join(dir, file);
+  // 이전 형식의 기준 사본에는 ww2\ 만 있다
+  if (file === 'math.js' && !fs.existsSync(p)) return path.join(GAME, file);
+  return p;
+}
+
+function loadSim(dir) {
+  const src = FILES.map((f) => fs.readFileSync(sourcePath(dir, f), 'utf8')).join('\n;\n');
+  return new Function(src + HARNESS)();
+}
+
+if (!isMainThread) {
+  const sims = new Map();
+  const sim = (dir) => sims.get(dir) || sims.set(dir, loadSim(dir)).get(dir);
+  parentPort.on('message', (job) => {
+    const out = sim(job.dir || '')(job);
+    out.hash = crypto.createHash('sha1').update(out.snap).digest('hex');
+    delete out.snap;
+    parentPort.postMessage(out);
+  });
+}
+
+// ---------- 코어 감지·고정 ----------
+function powershell(script) {
+  const enc = Buffer.from("$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; " + script, 'utf16le').toString('base64');
+  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', enc], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }).trim();
+}
+
+// GetSystemCpuSetInformation 의 EfficiencyClass 가 가장 높은 논리 프로세서 = P, 가장 낮은 = E (프로세서 그룹 0 만)
+function detectCores() {
+  const out = powershell(`Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class TuaCpu {
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool GetSystemCpuSetInformation(IntPtr info, uint length, out uint returned, IntPtr process, uint flags);
+  public static string List() {
+    uint len;
+    GetSystemCpuSetInformation(IntPtr.Zero, 0, out len, IntPtr.Zero, 0);
+    IntPtr buf = Marshal.AllocHGlobal((int)len);
+    try {
+      if (!GetSystemCpuSetInformation(buf, len, out len, IntPtr.Zero, 0)) throw new Exception("GetSystemCpuSetInformation failed");
+      var sb = new StringBuilder();
+      int size;
+      for (int off = 0; off < len; off += size) {
+        size = Marshal.ReadInt32(buf, off);
+        if (size <= 0) break;
+        if (Marshal.ReadInt32(buf, off + 4) != 0 || Marshal.ReadInt16(buf, off + 12) != 0) continue;
+        sb.Append(Marshal.ReadByte(buf, off + 14)).Append(':').Append(Marshal.ReadByte(buf, off + 18)).Append(';');
+      }
+      return sb.ToString();
+    } finally { Marshal.FreeHGlobal(buf); }
+  }
+}
+'@; [TuaCpu]::List()`);
+  const cpus = out.split(';').filter(Boolean).map((s) => s.split(':').map(Number));
+  const classes = [...new Set(cpus.map((c) => c[1]))].sort((a, b) => a - b);
+  if (classes.length < 2) throw new Error('EfficiencyClass 가 한 종류뿐 (P/E 구분 없음)');
+  const pick = (cls) => cpus.filter((c) => c[1] === cls).map((c) => c[0]).sort((a, b) => a - b);
+  return { P: pick(classes[classes.length - 1]), E: pick(classes[0]) };
+}
+
+// 워커를 만들기 전에 자기 프로세스를 고정한다. 실패하면 고정 없이 진행한다.
+function pin(kind) {
+  const all = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
+  const free = (why) => { console.warn(`경고: ${kind}코어 고정 없이 실행 (${why})`); return { jobs: all, label: '고정 없음', pinned: false }; };
+  if (process.platform !== 'win32') return free('Windows 아님');
+  try {
+    const cpus = detectCores()[kind];
+    const mask = cpus.reduce((m, i) => m | (1n << BigInt(i)), 0n);
+    const got = powershell(`$p = Get-Process -Id ${process.pid}; $p.ProcessorAffinity = [IntPtr][long]${mask}; [long](Get-Process -Id ${process.pid}).ProcessorAffinity`);
+    if (BigInt(got) !== mask) return free(`설정 ${mask}, 확인 ${got}`);
+    return { jobs: cpus.length, label: `${kind} 논리 ${cpus.join(',')} (affinity ${got} 확인)`, pinned: true };
+  } catch (e) { return free(String(e.stderr || e.message).split('\n')[0]); }
+}
+
+// ---------- 병렬 실행 ----------
+function runJobs(jobs, count) {
+  return new Promise((resolve, reject) => {
+    const results = new Array(jobs.length), workers = [];
+    let next = 0, done = 0, failed = false;
+    const stop = () => workers.forEach((w) => w.terminate());
+    const fail = (e) => { if (failed) return; failed = true; stop(); reject(e); };
+    if (!jobs.length) return resolve(results);
+    for (let i = 0; i < Math.max(1, Math.min(count, jobs.length)); i++) {
+      const w = new Worker(__filename, { workerData: null });
+      let cur = -1;
+      const feed = () => { if (next < jobs.length) { cur = next++; w.postMessage(jobs[cur]); } };
+      w.on('message', (r) => {
+        results[cur] = r;
+        if (++done === jobs.length) { stop(); resolve(results); } else feed();
+      });
+      w.on('error', (e) => { e.message += ` [job ${JSON.stringify(jobs[cur])}]`; fail(e); });
+      w.on('exit', (code) => { if (code && done < jobs.length) fail(new Error('worker exit ' + code)); });
+      workers.push(w);
+      feed();
+    }
+  });
+}
+
+// ---------- 명령 ----------
+function parseArgs(argv) {
+  const o = { _: [] };
+  const flags = ['confirm', 'force', 'json'];
+  const values = ['mission', 'players', 'wing', 'cores', 'base', 'rounds', 'seeds'];
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) { o._.push(argv[i]); continue; }
+    const k = argv[i].slice(2);
+    if (flags.includes(k)) o[k] = true;
+    else if (values.includes(k)) {
+      const v = argv[++i];
+      if (v === undefined || v.startsWith('--')) throw new Error(`--${k} 에 값이 없다`);
+      o[k] = v;
+    } else throw new Error('모르는 옵션: ' + argv[i]);
+  }
+  if (o.cores !== undefined) {
+    o.cores = o.cores.toUpperCase();
+    if (o.cores !== 'P' && o.cores !== 'E') throw new Error('--cores 는 P 또는 E');
+  }
+  return o;
+}
+
+function list(value, fallback, allowed, name) {
+  const out = (value || fallback).split(',').filter(Boolean);
+  for (const x of out) if (allowed && !allowed.includes(x)) throw new Error(`${name}: ${x} (가능: ${allowed.join(', ')})`);
+  if (!out.length) throw new Error(name + ' 이 비었다');
+  return out;
+}
+
+const missionList = (o, fallback) => {
+  // 모르는 임무 이름은 ww2NewMission 이 조용히 빈 결투로 만들므로 여기서 막는다
+  const known = new Function(FILES.map((f) => fs.readFileSync(path.join(GAME, f), 'utf8')).join('\n;\n') + '\n;return (m) => !!ww2MissionCfg(m);')();
+  const out = list(o.mission, fallback, null, '--mission');
+  for (const m of out) if (!known(m)) throw new Error('모르는 임무: ' + m);
+  return out;
+};
+
+function balanceJobs(missions, players, seeds, wing) {
+  const jobs = [];
+  for (const mission of missions) for (const player of players) for (const seed of seeds) {
+    jobs.push({ mission, player, seed, opts: wing === undefined ? {} : { campaign: { wingmen: wing } } });
+  }
+  return jobs;
+}
+
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const secs = (t0) => (Number(process.hrtime.bigint() - t0) / 1e9).toFixed(1);
+
+function report(jobs, results) {
+  const rows = new Map();
+  jobs.forEach((job, i) => {
+    const key = job.mission + ' ' + job.player, r = results[i];
+    const a = rows.get(key) || rows.set(key, { n: 0, g: {}, lost: 0, aiClean: 0, aiDamaged: 0, me: 0 }).get(key);
+    a.n++; a.g[r.grade] = (a.g[r.grade] || 0) + 1; a.lost += r.rafLost;
+    for (const k of ['aiClean', 'aiDamaged', 'me']) a[k] += r.crash[k];
+  });
+  console.log('| 임무 | 플레이어 | 시드 | 대승 | 승리 | 패배 | 승리 이상 | RAF 평균 손실 | AI 지면 충돌 (무피해/피해) | 플레이어 충돌 |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|');
+  for (const [key, a] of rows) {
+    const [mission, player] = key.split(' ');
+    const [great, win, loss] = GRADES.map((g) => a.g[g] || 0);
+    console.log(`| ${mission} | ${player} | ${a.n} | ${great} | ${win} | ${loss} | ${great + win} (${Math.round((great + win) / a.n * 100)}%) | ${(a.lost / a.n).toFixed(2)} | ${a.aiClean}/${a.aiDamaged} | ${a.me} |`);
+  }
+}
+
+async function balance(o) {
+  const t0 = process.hrtime.bigint();
+  const missions = missionList(o, 'bob0818,bob0710');
+  const players = list(o.players, 'hold,user', ['hold', 'user', 'nofire'], '--players');
+  let wing;
+  if (o.wing !== undefined) {
+    wing = Number(o.wing);
+    if (!Number.isInteger(wing) || wing < 0) throw new Error('--wing 은 0 이상의 정수');
+  }
+  let seeds = range(1, o.confirm ? SEEDS_CONFIRM : SEEDS_TUNE);
+  if (o.seeds !== undefined) {   // bench 전용
+    if (!o.json) throw new Error('--seeds 는 bench 에서만 쓴다 (balance 는 49 / --confirm 98 고정)');
+    const m = /^(\d+)-(\d+)$/.exec(o.seeds);
+    if (!m || +m[1] < 1 || +m[2] < +m[1]) throw new Error('--seeds 는 a-b');
+    seeds = range(+m[1], +m[2]);
+  }
+  const core = pin(o.cores || DEFAULT_CORES);
+  const jobs = balanceJobs(missions, players, seeds, wing);
+  const t1 = process.hrtime.bigint();
+  const results = await runJobs(jobs, core.jobs);
+  const sim = secs(t1);
+  if (o.json) {
+    const hash = crypto.createHash('sha1').update(results.map((r) => r.hash).join()).digest('hex').slice(0, 12);
+    console.log('@@' + JSON.stringify({ sim: +sim, hash, games: jobs.length, workers: Math.min(core.jobs, jobs.length), label: core.label, pinned: core.pinned }));
+    return;
+  }
+  console.log(`${o.confirm ? '확정' : '조정'} 실행: 시드 1~${seeds.length}, ${jobs.length}판, 워커 ${Math.min(core.jobs, jobs.length)}, ${core.label}` + (wing === undefined ? '' : `, 아군기 ${wing}`));
+  report(jobs, results);
+  console.log(`소요: 모의전 ${sim}s, 전체 ${secs(t0)}s`);
+}
+
+function snapshot(o) {
+  if (!o._[1]) throw new Error('사용법: snapshot <dir>');
+  const dir = path.resolve(o._[1]);
+  const rel = path.relative(path.join(GAME, '..'), dir);
+  if (!rel.startsWith('..') && !path.isAbsolute(rel)) throw new Error('public/ 안에는 사본을 만들지 않는다');
+  if (!o.force && FILES.some((f) => fs.existsSync(path.join(dir, f)))) throw new Error('이미 사본이 있다 (덮어쓰려면 --force): ' + dir);
+  for (const f of FILES) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.copyFileSync(path.join(GAME, f), path.join(dir, f));
+  }
+  console.log(`사본 저장: ${dir} (${FILES.length}개 파일)`);
+}
+
+async function identity(o) {
+  const t0 = process.hrtime.bigint();
+  if (!o.base) throw new Error('사용법: identity --base <dir>');
+  const base = path.resolve(o.base);
+  const missing = FILES.filter((f) => !fs.existsSync(sourcePath(base, f)));
+  if (missing.length) throw new Error('기준 사본에 없는 파일: ' + missing.join(', '));
+  if (!fs.existsSync(path.join(base, 'math.js'))) console.log('기준 사본에 math.js 가 없어 현재 math.js 를 쓴다.');
+  const cases = [];
+  for (const seed of range(1, SEEDS_IDENTITY)) for (const ground of [false, true]) for (const player of ['user', 'nofire']) {
+    cases.push({ mission: 'bob0710', seed, player, opts: ground ? { ground: true, skill: 'ace' } : {} });
+  }
+  const core = pin(o.cores || DEFAULT_CORES);
+  const jobs = cases.flatMap((c) => [Object.assign({ dir: base }, c), Object.assign({ dir: '' }, c)]);
+  const res = await runJobs(jobs, core.jobs);
+  const diff = cases.map((c, i) => ({ c, a: res[2 * i], b: res[2 * i + 1] })).filter((x) => x.a.hash !== x.b.hash);
+  console.log(`07-10 동일성: ${cases.length - diff.length}/${cases.length} 일치, ${core.label}, ${secs(t0)}s`);
+  for (const { c, a, b } of diff.slice(0, 10)) console.log(`  다름: 시드 ${c.seed} ${c.opts.ground ? '지상' : '공중'} ${c.player === 'user' ? '사격' : '무입력'} (${a.grade} -> ${b.grade})`);
+  if (diff.length) process.exitCode = 1;
+}
+
+// 조건마다 새 프로세스를 띄워 P·E 를 번갈아 잰다
+function bench(o) {
+  const rounds = o.rounds === undefined ? 2 : Number(o.rounds);
+  if (!Number.isInteger(rounds) || rounds < 1) throw new Error('--rounds 는 1 이상의 정수');
+  const args = ['balance', '--json', '--mission', o.mission || 'bob0818', '--players', o.players || 'user', '--seeds', o.seeds || '32-49'];
+  const kinds = o.cores ? [o.cores] : ['P', 'E'];
+  const times = {}, hashes = new Set();
+  console.log('| 회차 | 코어 | 워커 | 판 | 모의전 s | 결과 해시 | 고정 |');
+  console.log('|---|---|---|---|---|---|---|');
+  for (let round = 1; round <= rounds; round++) for (const kind of kinds) {
+    const r = spawnSync(process.execPath, [__filename, ...args, '--cores', kind], { encoding: 'utf8' });
+    const line = (r.stdout || '').split('\n').find((l) => l.startsWith('@@'));
+    if (r.status !== 0 || !line) throw new Error('bench 실행 실패: ' + (r.stderr || r.stdout));
+    if (r.stderr) process.stderr.write(r.stderr);
+    const x = JSON.parse(line.slice(2));
+    (times[kind] = times[kind] || []).push(x.sim);
+    hashes.add(x.hash);
+    console.log(`| ${round} | ${kind} | ${x.workers} | ${x.games} | ${x.sim.toFixed(1)} | ${x.hash} | ${x.label} |`);
+  }
+  const avg = Object.fromEntries(Object.entries(times).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length]));
+  console.log('평균: ' + Object.entries(avg).map(([k, v]) => `${k} ${v.toFixed(1)}s`).join(', ') + (avg.P && avg.E ? ` (E/P ${(avg.E / avg.P).toFixed(2)})` : ''));
+  console.log(hashes.size === 1 ? '결과 해시 일치' : '결과 해시 불일치: 결정론이 깨졌다');
+  if (hashes.size !== 1) process.exitCode = 1;
+}
+
+async function main() {
+  const o = parseArgs(process.argv.slice(2));
+  const cmd = { balance, snapshot, identity, bench }[o._[0]];
+  if (!cmd) throw new Error('사용법: node scripts/ww2_sim.cjs balance | snapshot <dir> | identity --base <dir> | bench');
+  await cmd(o);
+}
+
+if (isMainThread) main().catch((e) => { console.error(e.message); process.exit(2); });

@@ -17,7 +17,7 @@ Select-String -Path public/game/sim/*.js -Pattern 'function stepRadar\b'
 5. render: `render/aircraft_gl` → `world` → `aircraft_models` → `aircraft_rig` → `hud` → `ui`
 6. UI/MP: `replay.js` → `techtree.js` → `wingman.js` → `multiplayer.js` → `mp/cutscene` → `mp/ui` → `battlepass_ui.js` → `main.js`
 
-2차대전(`ww2/index.html`): `../math` → `../render/aircraft_gl` → `../render/hud` → `../render/ui` → `data` → `fm` → `guns` → `ai` → `mission` → `models` → `ui` → `main`
+2차대전(`ww2/index.html`): `../math` → `../render/aircraft_gl` → `../render/hud` → `../render/ui` → `data` → `fm` → `guns` → `ai` → `mission` → `campaign` → `models` → `ui` → `main`
 
 이름이 겹치는 파일: `data/core.js`≠`sim/core.js`, `data/techtree.js`(데이터)≠`techtree.js`(UI), `ai.js`≠`ww2/ai.js`.
 
@@ -84,14 +84,15 @@ Select-String -Path public/game/sim/*.js -Pattern 'function stepRadar\b'
 - `electron/security.cjs` · `preload.cjs` | 173 · 29 | 경로 검증 · IPC 브리지
 
 ### ww2 (`public/game/ww2/`, 본편과 별개)
-- `data.js` | 100 | 기체 제원 | `WW2_AIRCRAFT`, `WW2_FIGHTER_HP`
+- `data.js` | 156 | 기체 제원 | `WW2_AIRCRAFT`, `WW2_FIGHTER_HP`
 - `fm.js` | 321 | 프로펠러기 비행 모델 | `ww2NewPlane`, `ww2Substep`, `ww2StepEngine`, `WW2_HEAT`
-- `guns.js` | 167 | 탄도·피격 | `ww2FireGuns`, `ww2StepBullets`, `ww2Damage`
+- `guns.js` | 173 | 탄도·피격 | `ww2FireGuns`, `ww2StepBullets`, `ww2Damage`
 - `ai.js` | 175 | 전투기·폭격기 AI | `ww2AiStep`, `ww2PickTarget`, `ww2BomberStep`
-- `mission.js` | 373 | 임무 규칙(DOM 없음) | `ww2NewMission`, `ww2MissionStep`, `ww2StepBob`, `ww2Result`
-- `models.js` | 164 | 3D 모델 | `ww2BuildModel`, `WW2_MODELS`
-- `ui.js` | 531 | 격납고·HUD·결과 | `ww2DrawHangar`, `ww2DrawHud`, `ww2DrawPanels`
-- `main.js` | 465 | 상태·입력·렌더 | `readInput`, `simTick`, `render`
+- `mission.js` | 466 | 임무 규칙(DOM 없음) | `ww2NewMission`, `ww2MissionCfg`(93), `ww2BuildAirfieldTargets`(106), `ww2MissionStep`, `ww2StepBob`, `ww2Result`
+- `campaign.js` | 123 | 영국 본토 항공전 캠페인 전황·임무 순서 | `WW2_CAMPAIGN_ORDER`, `ww2CampBriefing`, `ww2CampApplyResult`
+- `models.js` | 178 | 3D 모델 | `ww2BuildModel`, `WW2_MODELS`
+- `ui.js` | 591 | 격납고·HUD·결과 | `ww2DrawHangar`, `ww2DrawHud`, `ww2DrawPanels`
+- `main.js` | 631 | 상태·입력·렌더 | `readInput`, `simTick`, `render`
 - `index.html` | 58 | WW2 로드 순서
 
 ### 서버 `electron/mp-server.cjs` | 7083 | 멀티플레이 권위 로직
@@ -107,6 +108,7 @@ Select-String -Path public/game/sim/*.js -Pattern 'function stepRadar\b'
 - `build_series_manuals.cjs` | 658 | 시리즈 교범 생성 | `extractInGame`, `seriesDoc`, `threatDoc`
 - `build_manual_pdf.cjs` | 153 | HTML→PDF
 - `capture_hud.cjs` | 120 | HUD 스크린샷
+- `ww2_sim.cjs` | 317 | WW2 병렬 모의전(개발용): `balance [--confirm]` · `snapshot <dir>` · `identity --base <dir>` · `bench` | `detectCores`, `runJobs`, `FILES`(ww2_check 와 같게 유지)
 
 ## 3. 대형 파일과 덮어쓰기 주의
 
