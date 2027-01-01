@@ -8,9 +8,9 @@
   const look = { yaw: 0, pitch: 0 };
   let mouseDown = false, zoomHeld = false, view = 'chase', padlock = false, paused = false;
   let world = null, me = null, stick = null, msgs = [], smoke = [];
-  let bailArm = 0, outT = 0, overSeen = false;
+  let bailArm = 0, outT = 0, overSeen = false, settled = false;
   // ui.js 가 읽는 상태. tgt 는 표시와 추적 시점이 따라가는 적기
-  const S = { t: 0, hits: [], tgt: null, fast: false, bailArm: false, pilots: loadPilots(), opts: { mode: 'bob0710', skill: 'regular', rudder: true, radiator: true, smooth: true, marks: true, ground: false } };
+  const S = { t: 0, hits: [], tgt: null, fast: false, bailArm: false, pilots: loadPilots(), opts: { mode: 'bob0710', skill: 'regular', rudder: true, radiator: true, smooth: true, marks: true, ground: false, belt: loadBelt() } };
   // 전대 조종사 수는 출격 사이에 남는다. 저장소를 못 쓰는 환경에서는 이번 실행 동안만 기억한다
   function loadPilots() {
     try {
@@ -21,6 +21,61 @@
   function savePilots(n) {
     S.pilots = n;
     try { window.localStorage.setItem('ww2Pilots', String(n)); } catch (e) { /* 저장 불가 */ }
+  }
+  // 탄띠 선택도 출격 사이에 남는다. 모르는 값은 표준으로 되돌린다
+  function isBelt(k) { return Object.prototype.hasOwnProperty.call(WW2_BELTS, k); }
+  function loadBelt() {
+    try {
+      const v = window.localStorage.getItem('ww2Belt');
+      return isBelt(v) ? v : 'std';
+    } catch (e) { return 'std'; }
+  }
+  function saveBelt(k) {
+    S.opts.belt = k;
+    try { window.localStorage.setItem('ww2Belt', k); } catch (e) { /* 저장 불가 */ }
+  }
+  // 전황도 같은 방식으로 남긴다. 조종사 수의 정본은 ww2Pilots 이고 전황의 값은 거기에 맞춘다
+  function loadCamp() {
+    let camp;
+    try { camp = ww2CampSanitize(JSON.parse(window.localStorage.getItem('ww2Campaign'))); }
+    catch (e) { camp = ww2CampNew(); }
+    camp.raf.pilots = S.pilots;
+    return camp;
+  }
+  function saveCamp() {
+    try { window.localStorage.setItem('ww2Campaign', JSON.stringify(S.camp)); } catch (e) { /* 저장 불가 */ }
+  }
+  S.camp = loadCamp();
+  // ---------- 캠페인 차례 ----------
+  // 캠페인 임무라도 지금 차례가 아니면 연습이다: 전황과 조종사 수에 넣지 않는다. 캠페인을 다 마쳤으면 차례가 없어 모두 센다
+  const campMission = () => ww2CampBriefing(S.camp).missionId;
+  const isPractice = (mode) => !!ww2MissionCfg(mode) && !!campMission() && campMission() !== mode;
+  let practice = false;   // 이번 출격이 연습인가 (출격할 때 정한다)
+  // 화면용. 비행 중에는 이번 출격, 격납고에서는 고른 임무가 연습인가
+  Object.defineProperty(S, 'practice', { enumerable: true, get: () => (world ? practice : isPractice(S.opts.mode)) });
+  // 격납고의 임무 선택을 지금 캠페인 차례에 맞춘다. 1대1 · 자유비행을 골랐으면 그대로 둔다
+  function pointAtCampaign() {
+    const id = campMission();
+    if (id && ww2MissionCfg(S.opts.mode)) S.opts.mode = id;
+  }
+  pointAtCampaign();
+  // 캠페인 임무의 결과(판정 · 포기)를 조종사 수와 전황에 반영한다. 임무당 한 번만
+  function settleResult() {
+    if (settled || practice || !ww2MissionCfg(world.mode)) return;   // 연습(1대1 · 자유비행 · 차례 아닌 임무)은 넣지 않는다
+    settled = true;
+    const r = world.result;
+    S.camp.raf.pilots = S.pilots;
+    S.camp = ww2CampApplyResult(S.camp, r);
+    savePilots(r.forfeit ? WW2_PILOTS : Math.max(0, S.pilots - r.casualties));
+    S.camp.raf.pilots = S.pilots;   // 남은 임무가 없으면 ApplyResult 가 인원을 고치지 않는다
+    saveCamp();
+  }
+  // 전황과 조종사 로스터를 처음으로 되돌린다
+  function ww2CampReset() {
+    S.camp = ww2CampNew();
+    savePilots(WW2_PILOTS);
+    saveCamp();
+    pointAtCampaign();
   }
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -42,16 +97,20 @@
     world.events.length = 0;
   }
   function start() {
+    practice = isPractice(S.opts.mode);
+    // 연습은 전황 조건 없이 띄운다. missionId 가 null 인 빈 브리핑을 넘긴다
+    S.opts.campaign = !ww2MissionCfg(S.opts.mode) ? undefined : practice ? { missionId: null, practice: true } : ww2CampBriefing(S.camp);
     world = ww2NewMission(S.opts, (Date.now() % 100000) | 1);
     me = world.me;
+    me.belt = S.opts.belt;   // 탄띠를 쓰지 않는 기총에는 영향이 없다
     stick = { pitch: 0, roll: 0, yaw: 0 };
     msgs = []; smoke = [];
     view = 'chase'; padlock = false; paused = false; look.yaw = 0; look.pitch = 0;
-    bailArm = 0; outT = 0; overSeen = false;
+    bailArm = 0; outT = 0; overSeen = false; settled = false;
     Object.assign(S, { world, me, msgs, tgt: null, fast: false, bailArm: false });
-    if (world.mode === 'bob0710' && S.pilots <= 0) {   // 조종사가 없으면 이번 임무는 자동 패배, 다음부터 충원
+    if (ww2MissionCfg(world.mode) && !practice && S.pilots <= 0) {   // 조종사가 없으면 이번 임무는 자동 패배, 다음부터 충원
       ww2Forfeit(world);
-      savePilots(WW2_PILOTS);
+      settleResult();
       overSeen = true;
       msgs.length = 0;
       radio(world.over, 30);
@@ -59,7 +118,7 @@
     drainEvents();
     pickTarget(false);
   }
-  function toHangar() { world = null; paused = false; S.hits = []; cv.style.transform = ''; lockCursor(false); }
+  function toHangar() { world = null; paused = false; S.hits = []; cv.style.transform = ''; lockCursor(false); pointAtCampaign(); }
   function act(a) {
     const [name, arg] = a.split(':');
     if (name === 'launch' || name === 'restart') start();
@@ -70,6 +129,7 @@
     else if (name === 'end') { paused = false; if (world) ww2RequestEnd(world); }
     else if (name === 'mode') S.opts.mode = arg;
     else if (name === 'skill') S.opts.skill = arg;
+    else if (name === 'belt') { if (isBelt(arg)) saveBelt(arg); }
     else if (name === 'opt') S.opts[arg] = !S.opts[arg];
   }
   // ---------- 표적 ----------
@@ -226,8 +286,7 @@
     if (world.over && !overSeen) {
       overSeen = true; msgs.length = 0; radio(world.over, 30);
       lockCursor(false);   // 결과 화면의 버튼을 누를 수 있게 한다
-      // 연습(1대1 · 자유비행)은 전대 조종사 수에 넣지 않는다
-      if (world.mode === 'bob0710') savePilots(Math.max(0, S.pilots - world.result.casualties));
+      settleResult();
     }
   }
   // ---------- 시점 ----------
@@ -316,6 +375,8 @@
   }
   // 전진 비행장: 잔디밭, 남북 활주로, 격납고
   function drawField(F) {
+    const ground = world.objectives.filter((o) => o.kind === 'ground');
+    if (ground.length) { drawGroundField(F, ground); return; }   // 지상 목표가 있는 임무는 목표 상태를 따라 그린다
     rect(F.x - F.halfW, F.x + F.halfW, F.z - F.halfL, F.z + F.halfL, 1.2, '#7f9a58');
     rect(F.x - 30, F.x + 30, F.z - F.halfL + 40, F.z + F.halfL - 40, 1.4, '#b7b09a');
     for (let z = F.z - F.halfL + 80; z < F.z + F.halfL - 80; z += 90) rect(F.x - 1.5, F.x + 1.5, z, z + 40, 1.6, '#efeadb');
@@ -325,6 +386,106 @@
       fillPoly([[x, 9, z], [x + 20, 14, z], [x + 20, 14, z + 70], [x, 9, z + 70]], '#565248');
       fillPoly([[x, 0, z], [x, 9, z], [x + 20, 14, z], [x + 40, 9, z], [x + 40, 0, z]], '#7d786a');
     }
+  }
+  // ---- 지상 목표가 있는 비행장 (좌표와 크기는 world.objectives 의 pos · halfW · halfL) ----
+  const GROUND_CRATER_MAX = 48;   // 구덩이가 아무리 많아도 최근 이만큼만 그린다
+  function shade(hex, k) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgb(${Math.round((n >> 16 & 255) * k)},${Math.round((n >> 8 & 255) * k)},${Math.round((n & 255) * k)})`;
+  }
+  const hurtK = (o) => o.destroyed ? 0.5 : 0.5 + 0.5 * clamp(o.hp / (o.maxHp || 1), 0, 1);   // 손상될수록 어둡다
+  // 볼록한 입체: 면마다 바깥쪽 법선을 구해 카메라를 향한 면만 그린다. faces = [[점들, 색], ...], mid = 입체 안쪽의 한 점
+  function drawSolid(faces, mid) {
+    for (const [pts, col] of faces) {
+      const a = pts[0], b = pts[1], c = pts[2];
+      const u = V.sub(b, a), w = V.sub(c, a);
+      let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      if (V.dot(n, V.sub(mid, a)) > 0) n = [-n[0], -n[1], -n[2]];
+      if (V.dot(n, V.sub(CAM.pos, a)) > 0) fillPoly(pts, col);
+    }
+  }
+  function boxFaces(x0, x1, y0, y1, z0, z1, side, top, k) {
+    return [
+      [[[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], shade(side, 0.92 * k)],
+      [[[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], shade(side, 0.78 * k)],
+      [[[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], shade(side, k)],
+      [[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], shade(side, 0.85 * k)],
+      [[[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], shade(top, k)],
+    ];
+  }
+  function drawHangar(o) {
+    const x0 = o.pos[0] - 20, x1 = o.pos[0] + 20, z0 = o.pos[2] - 35, z1 = o.pos[2] + 35, xm = o.pos[0], k = hurtK(o);
+    if (o.destroyed) { drawRubble(o, 20, 35, 5.5, '#4a463d'); return; }
+    const wall = shade('#6e6a5c', k), gab = shade('#7d786a', k), roofW = shade('#565248', k), roofE = shade('#625e53', k), door = shade('#3a382f', k);
+    const faces = [
+      [[[x0, 0, z0], [x0, 9, z0], [x0, 9, z1], [x0, 0, z1]], wall],
+      [[[x1, 0, z0], [x1, 9, z0], [x1, 9, z1], [x1, 0, z1]], shade('#6e6a5c', k * 0.82)],
+      [[[x0, 9, z0], [xm, 14, z0], [xm, 14, z1], [x0, 9, z1]], roofW],
+      [[[x1, 9, z0], [xm, 14, z0], [xm, 14, z1], [x1, 9, z1]], roofE],
+      [[[x0, 0, z0], [x0, 9, z0], [xm, 14, z0], [x1, 9, z0], [x1, 0, z0]], gab],
+      [[[x0, 0, z1], [x0, 9, z1], [xm, 14, z1], [x1, 9, z1], [x1, 0, z1]], shade('#7d786a', k * 0.88)],
+      [[[x0 + 6, 0, z0 - 0.2], [x0 + 6, 7, z0 - 0.2], [x1 - 6, 7, z0 - 0.2], [x1 - 6, 0, z0 - 0.2]], door],
+      [[[x0 + 6, 0, z1 + 0.2], [x0 + 6, 7, z1 + 0.2], [x1 - 6, 7, z1 + 0.2], [x1 - 6, 0, z1 + 0.2]], door],
+    ];
+    drawSolid(faces, [xm, 4, o.pos[2]]);
+  }
+  function drawTower(o) {
+    const x = o.pos[0], z = o.pos[2], k = hurtK(o);
+    if (o.destroyed) { drawRubble(o, 6, 6, 3, '#55503f'); return; }
+    // 콘크리트 기둥 위에 유리 관제실, 옥상에 안테나
+    drawSolid(boxFaces(x - 5, x + 5, 0, 13, z - 5, z + 5, '#8a8574', '#6f6b5e', k), [x, 6, z]);
+    drawSolid(boxFaces(x - 8, x + 8, 13, 18, z - 8, z + 8, '#4f6672', '#5d5a50', k), [x, 15.5, z]);
+    const s0 = proj([x, 18, z]), s1 = proj([x, 25, z]);
+    if (s0 && s1) { ctx.strokeStyle = shade('#33312c', k); ctx.lineWidth = Math.max(1, 0.5 / Math.max(1, toCam([x, 18, z])[2]) * FOCAL); ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke(); }
+  }
+  // 무너진 건물: 그을린 바닥, 기울어 떨어진 지붕판, 남은 벽 조각 (무작위처럼 보이지만 위치로 정한 고정 모양)
+  function drawRubble(o, hx, hz, hMax, floorCol) {
+    const x = o.pos[0], z = o.pos[2], H = ww2Hash;
+    rect(x - hx, x + hx, z - hz, z + hz, 1.5, floorCol);
+    rect(x - hx * 0.7, x + hx * 0.6, z - hz * 0.8, z + hz * 0.7, 1.6, '#2a2723');
+    const n = hx > 10 ? 9 : 5;
+    for (let i = 0; i < n; i++) {
+      const cx = x + (H(x + i, z) * 2 - 1) * (hx - 3), cz = z + (H(z + i, x) * 2 - 1) * (hz - 4);
+      const w = 2 + H(i, x) * hx * 0.45, l = 2 + H(z, i) * hz * 0.25, h = 0.8 + H(i + 5, z) * hMax;
+      const col = i % 3 === 0 ? '#3b3832' : i % 3 === 1 ? '#6a6355' : '#524d43';
+      // 한쪽 모서리만 들린 판: 지붕이 내려앉은 모습
+      fillPoly([[cx - w, 1.7, cz - l], [cx + w, 1.7, cz - l], [cx + w, 1.7 + h, cz + l], [cx - w, 1.7 + h, cz + l]], col);
+      fillPoly([[cx - w, 1.7, cz + l], [cx + w, 1.7, cz + l], [cx + w, 1.7 + h, cz + l], [cx - w, 1.7 + h, cz + l]], shade(col, 0.7));
+    }
+    // 서쪽 벽의 남은 토막
+    fillPoly([[x - hx, 0, z - hz], [x - hx, hMax * 0.8, z - hz], [x - hx, hMax * 0.5, z - hz * 0.2], [x - hx, 0, z - hz * 0.2]], '#4a463c');
+    // 꺼져가는 연기 기둥
+    const t = world.t || 0;
+    for (let i = 0; i < 5; i++) {
+      const age = (t * 0.25 + i / 5) % 1, h = 3 + age * 70;
+      const c = toCam([x + Math.sin(t * 0.3 + i) * 3 + age * 12, h, z]);
+      if (c[2] < 20) continue;
+      const s = toScr(c);
+      ctx.fillStyle = `rgba(36,34,32,${0.5 * (1 - age)})`;
+      ctx.beginPath(); ctx.arc(s[0], s[1], (4 + age * 14) / c[2] * FOCAL, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function drawGroundField(F, ground) {
+    rect(F.x - F.halfW, F.x + F.halfW, F.z - F.halfL, F.z + F.halfL, 1.2, '#7f9a58');
+    const run = ground.find((o) => o.sub === 'runway');
+    if (run) {
+      const x0 = run.pos[0] - run.halfW, x1 = run.pos[0] + run.halfW, z0 = run.pos[2] - run.halfL, z1 = run.pos[2] + run.halfL, k = hurtK(run);
+      rect(x0, x1, z0, z1, 1.4, shade('#b7b09a', k));
+      for (let z = z0 + 40; z < z1 - 40; z += 90) rect(run.pos[0] - 1.5, run.pos[0] + 1.5, z, z + 40, 1.6, shade('#efeadb', k));
+      // 폭탄 구덩이: 가장자리의 흙 + 어두운 바닥 (최근 GROUND_CRATER_MAX 개만)
+      const cr = run.craters || [];
+      for (let i = Math.max(0, cr.length - GROUND_CRATER_MAX); i < cr.length; i++) {
+        const c = cr[i].pos;
+        if (V.dist(c, CAM.pos) > 9000) continue;
+        const r = 5 + ww2Hash(c[0], c[2]) * 3;
+        const ring = (rad, y) => Array.from({ length: 10 }, (_, q) => [c[0] + Math.cos(q / 10 * Math.PI * 2) * rad, y, c[2] + Math.sin(q / 10 * Math.PI * 2) * rad]);
+        fillPoly(ring(r * 1.45, 1.7), '#6b5f48');
+        fillPoly(ring(r, 1.8), '#24211c');
+      }
+    }
+    // 멀리 있는 건물부터 그린다
+    const bld = ground.filter((o) => o.sub === 'hangar' || o.sub === 'tower').map((o) => [o, toCam(o.pos)[2]]).sort((a, b) => b[1] - a[1]);
+    for (const [o] of bld) { if (o.sub === 'hangar') drawHangar(o); else drawTower(o); }
   }
   // ---------- 선단 · 폭탄 · 낙하산 ----------
   function drawShips() {
@@ -344,6 +505,7 @@
       }
     }
   }
+  const BLAST_DRAW_MAX = 24;
   function drawBombs() {
     ctx.strokeStyle = '#1c1e20'; ctx.lineWidth = 2;
     for (const b of world.bombs) {
@@ -356,6 +518,25 @@
       const c = toCam(sp.pos);
       if (c[2] < 5) continue;
       fillPoly([[sp.pos[0] - w, 0, sp.pos[2]], [sp.pos[0] - w * 0.3, h, sp.pos[2]], [sp.pos[0] + w * 0.3, h, sp.pos[2]], [sp.pos[0] + w, 0, sp.pos[2]]], `rgba(236,244,248,${0.85 * (1 - k)})`);
+    }
+    // 지상 폭발: 처음 0.4초의 섬광, 1.3초까지의 불덩이, 3초까지 솟는 연기 (가까운 것부터 최대 BLAST_DRAW_MAX 개)
+    const blasts = (world.blasts || []).filter((b) => V.dist(b.pos, CAM.pos) < 12000).slice(-BLAST_DRAW_MAX);
+    for (const b of blasts) {
+      const k = clamp(b.t / 3, 0, 1), R = b.r || 20, H = ww2Hash;
+      const disc = (p, rad, col) => {
+        const c = toCam(p);
+        if (c[2] < 5) return;
+        const s = toScr(c);
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(s[0], s[1], Math.max(1, rad / c[2] * FOCAL), 0, Math.PI * 2); ctx.fill();
+      };
+      for (let i = 0; i < 7; i++) {   // 연기와 흙먼지
+        const a = H(b.pos[0] + i, b.pos[2]) * Math.PI * 2, d = R * (0.2 + 0.6 * H(i, b.pos[0])) * Math.min(1, b.t * 1.2 + 0.3);
+        const h = (3 + b.t * 11) * (0.5 + H(i + 3, b.pos[2]));
+        disc([b.pos[0] + Math.cos(a) * d, h, b.pos[2] + Math.sin(a) * d], R * 0.3 * (1 + k * 1.3), `rgba(${i % 2 ? '58,52,46' : '96,84,66'},${0.6 * (1 - k)})`);
+      }
+      if (b.t < 1.3) disc([b.pos[0], R * 0.3, b.pos[2]], R * (0.5 + b.t * 0.5), `rgba(255,${Math.round(150 - b.t * 70)},40,${0.9 * (1 - b.t / 1.3)})`);
+      if (b.t < 0.4) disc([b.pos[0], R * 0.35, b.pos[2]], R * (0.7 + b.t * 2.5), `rgba(255,248,215,${1 - b.t / 0.4})`);
     }
   }
   function drawChute(chute) {
@@ -401,6 +582,10 @@
       if (!s) continue;
       ctx.fillStyle = `rgba(255,220,120,${1 - fx.t * 4})`;
       ctx.beginPath(); ctx.arc(s[0], s[1], fx.shell ? 10 : 6, 0, Math.PI * 2); ctx.fill();
+      if (fx.flash && fx.t < 0.1) {   // De Wilde 명중 섬광: 더 밝고 크게, 0.1초만
+        ctx.fillStyle = `rgba(255,250,225,${1 - fx.t * 10})`;
+        ctx.beginPath(); ctx.arc(s[0], s[1], (fx.shell ? 10 : 6) * 1.6, 0, Math.PI * 2); ctx.fill();
+      }
     }
   }
   // ---------- 조종석 ----------
@@ -461,5 +646,5 @@
   // 화면 점검용: ?auto=duel 로 바로 출격
   const auto = new URLSearchParams(location.search).get('auto');
   if (auto) { S.opts.mode = auto; start(); }
-  window.WW2 = { get world() { return world; }, get paused() { return paused; }, get focal() { return FOCAL; }, get stick() { return stick; }, S, start, step, render, act };
+  window.WW2 = { get world() { return world; }, get paused() { return paused; }, get focal() { return FOCAL; }, get stick() { return stick; }, S, start, step, render, act, campReset: ww2CampReset };
 })();

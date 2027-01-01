@@ -73,8 +73,9 @@ function ww2AiStep(world, p, foe, dt) {
     mode = 'speed'; dir = V.norm([flat[0], -0.25, flat[2]]); pull = 0.35;
   } else if (threat && foe.alive) {
     mode = 'defend';
-    // 고속의 Bf 109 는 급강하로 떼어낸다. 그 밖에는 적 쪽으로 급선회
-    if (spec.slats && p.pos[1] > 1800 && p.ias > 100) dir = V.norm([flat[0], -0.75, flat[2]]);
+    // 고속의 Bf 109 는 급강하로 떼어낸다. 그 밖에는 적 쪽으로 급선회.
+    // 후방 기관총수가 있는 Bf 110 은 무거워 급강하에서 못 빠져나오므로 선회하며 총좌에 맡긴다
+    if (spec.slats && !spec.turrets && p.pos[1] > 1800 && p.ias > 100) dir = V.norm([flat[0], -0.75, flat[2]]);
     else {
       const sideways = V.sub(toFoe, V.mul(p.B.f, V.dot(toFoe, p.B.f)));
       dir = V.norm(V.add(V.mul(V.norm(sideways), 1), V.mul(p.B.f, 0.35)));

@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('vm');
 
 const GAME = path.join(__dirname, '..', 'public', 'game');
-const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js'];
+const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/campaign.js', 'ww2/models.js'];
 
 function loadWw2() {
   const ctx = vm.createContext({ console, Math, JSON });
@@ -26,11 +26,18 @@ const BODY = `
     p.ctrl.pitch = clamp((climbCmd - p.vel[1]) * 0.02 + p.w.q * -0.2, -0.4, 0.4);
   };
   const FIGHTERS = Object.keys(WW2_AIRCRAFT).filter((k) => !WW2_AIRCRAFT[k].bomber);
+  // 쌍발 전투기는 hp.engine 대신 hp.engineL / engineR 을 쓴다. 엔진 상태를 보는 검사는 아래 도우미로 둘 다 다룬다
+  const isTwin = (k) => !!WW2_AIRCRAFT[k].hp && WW2_AIRCRAFT[k].hp.engineL != null;
+  const engParts = (k) => (isTwin(k) ? ['engineL', 'engineR'] : ['engine']);
+  const engMax = (k, part) => (WW2_AIRCRAFT[k].hp || WW2_FIGHTER_HP)[part];
+  const engAlive = (p) => engParts(p.key).some((part) => p.hp[part] > 0);
+  const engFull = (p) => engParts(p.key).every((part) => p.hp[part] === engMax(p.key, part));
+  const wepRef = (k) => k === 'bf109e' || k === 'bf110c4';   // 기준값: Spitfire 정격, Bf 109 · Bf 110 비상 출력
   for (const key of FIGHTERS) {
     const out = res[key] = {};
     for (const [name, alt] of [['sl', 100], ['high', 5000]]) {
       const p = ww2NewPlane(key, [0, alt, 0], 0, 120, { assist: { rudder: true } });
-      p.throttle = 1; p.wep = key === 'bf109e'; p.wepLeft = 1e9;   // 기준값: Spitfire 정격, Bf 109 비상 출력
+      p.throttle = 1; p.wep = wepRef(key); p.wepLeft = 1e9;
       for (let i = 0; i < 60 * 200; i++) { level(p, alt); ww2StepPlane(p, DT); }
       out[name] = V.len(p.vel) * 3.6;
       out[name + 'Temp'] = p.temp;
@@ -38,7 +45,7 @@ const BODY = `
     }
     {   // 상승률: 상승 속도를 지키며 30초
       const p = ww2NewPlane(key, [0, 1000, 0], 0, 75, { assist: { rudder: true } });
-      p.throttle = 1; p.wep = key === 'bf109e'; p.wepLeft = 1e9;
+      p.throttle = 1; p.wep = wepRef(key); p.wepLeft = 1e9;
       let y0 = 0;
       for (let i = 0; i < 60 * 45; i++) {
         p.ctrl.roll = clamp(-Math.atan2(-p.B.r[1], p.B.u[1]) * 2 - p.w.p * 0.4, -1, 1);
@@ -115,7 +122,7 @@ const BODY = `
   }
   // 기총: 수렴 거리의 표적에 맞고, 탄약이 줄고, 격추된다
   for (const key of FIGHTERS) {
-    const foeKey = key === 'spit1' ? 'bf109e' : 'spit1';
+    const foeKey = key === 'spit1' ? 'bf109e' : 'spit1';   // Bf 110 도 Spitfire 를 쏜다
     const w = ww2NewWorld(7);
     const a = ww2NewPlane(key, [0, 3000, 0], 0, 110), b = ww2NewPlane(foeKey, [0, 3000, WW2_AIRCRAFT[key].converge], 0, 110);
     w.planes.push(a, b);
@@ -316,7 +323,7 @@ const BODY = `
       p.rand = prnd;
       if (setup) setup(p);
       let t = 0, max = 0;
-      for (; t < sec && p.alive && p.hp.engine > 0; t += DT) {
+      for (; t < sec && p.alive && engAlive(p); t += DT) {
         level(p, 2000);
         if (each) each(p);
         ww2StepPlane(p, DT);
@@ -326,7 +333,8 @@ const BODY = `
     };
     for (const key of FIGHTERS) {
       const boost = fly(key, 290, (p) => { p.throttle = 1; p.wep = true; });
-      ok(boost.p.hp.engine === 30 && boost.max <= WW2_HEAT.capC + 0.5, key + ' boost within the limit must not overheat: ' + boost.max.toFixed(0));
+      ok(engFull(boost.p) && boost.max <= WW2_HEAT.capC + 0.5, key + ' boost within the limit must not overheat: ' + boost.max.toFixed(0));
+      if (isTwin(key)) continue;   // 아래 냉각수 · 비상 출력 초과 시험은 단발 hp.engine 기준이다. 쌍발은 Bf 110 전용 검사에서 본다
       const leaking = fly(key, 600, (p) => { p.throttle = 1; ww2PunctureCoolant(p, false); });
       ok(leaking.t > 180 && leaking.t < 390 && leaking.p.coolant < 0.3, key + ' one coolant hole must stop the engine after a few minutes: ' + leaking.t.toFixed(0));
       const eased = fly(key, 600, (p) => { p.throttle = 0.3; ww2PunctureCoolant(p, false); });
@@ -359,7 +367,7 @@ const BODY = `
     const none = leak('none'), partial = leak('partial'), full = leak('full'), shell = leak('full', true);
     ok(full.early > 0.3 && full.rate < 0.01, 'a sealed tank leaks briefly: ' + full.early.toFixed(2) + ' ' + full.rate.toFixed(3));
     ok(partial.rate > 0.05 && partial.rate < none.rate * 0.5 && shell.rate > 0.5, 'seal grades: ' + [none.rate, partial.rate, shell.rate]);
-    ok(WW2_AIRCRAFT.spit1.seal === 'partial' && WW2_AIRCRAFT.bf109e.seal === 'partial' && WW2_AIRCRAFT.do17z.seal === 'full', 'seal data');
+    ok(WW2_AIRCRAFT.spit1.seal === 'partial' && WW2_AIRCRAFT.bf109e.seal === 'partial' && WW2_AIRCRAFT.bf110c4.seal === 'partial' && WW2_AIRCRAFT.do17z.seal === 'full', 'seal data');
     // 피격이 누출로 이어진다
     const w = ww2NewWorld(3), t = ww2NewPlane('spit1', [0, 2000, 0], 0, 110);
     w.planes.push(t);
@@ -396,13 +404,541 @@ const BODY = `
   near(res.spit1.turn, 17.5, 0.15, 'Spitfire sustained turn s');
   near(res.bf109e.turn, 21, 0.15, 'Bf109 sustained turn s');
   ok(res.spit1.turn < res.bf109e.turn - 1.5, 'Spitfire must out-turn the Bf 109');
+  // ---------- Bf 110 C-4: AI 전용 쌍발 호위전투기 ----------
+  near(res.bf110c4.sl, 475, 0.05, 'Bf110 sea level km/h');
+  near(res.bf110c4.high, 535, 0.05, 'Bf110 5000m km/h');
+  near(res.bf110c4.climb, 11, 0.2, 'Bf110 climb m/s');
+  near(res.bf110c4.stall, 155, 0.12, 'Bf110 stall km/h');
+  near(res.bf110c4.turn, 25, 0.15, 'Bf110 sustained turn s');
+  ok(res.bf110c4.turn > res.bf109e.turn + 2 && res.bf110c4.turn > res.spit1.turn + 6, 'Bf 110 must turn clearly slower than the Bf 109 and the Spitfire: ' + res.bf110c4.turn.toFixed(1));
+  ok(res.bf110c4.sl > res.spit1.sl && res.bf110c4.high > 520, 'Bf 110 must keep fighter speed');
+  {
+    const K = 'bf110c4', spec = WW2_AIRCRAFT[K], f109 = WW2_AIRCRAFT.bf109e, spit = WW2_AIRCRAFT.spit1;
+    const rollMax = (s) => Math.max.apply(null, s.roll.map((r) => r[1]));
+    const gMax = (s) => Math.max.apply(null, s.stickG.map((r) => r[1]));
+    const fp = (s) => s.guns.reduce((a, g) => a + g.rpm / 60 * g.pos.length * g.dmg, 0);   // 고정 무장의 초당 피해량
+    ok(rollMax(spec) < rollMax(f109) * 0.75 && rollMax(spec) < rollMax(spit) * 0.75, 'bf110c4: roll must be clearly slower ' + rollMax(spec));
+    ok(gMax(spec) < gMax(f109), 'bf110c4: stick G limit below the Bf 109');
+    ok(fp(spec) > fp(f109) && fp(spec) > fp(spit), 'bf110c4: fixed firepower must beat the single-seaters ' + fp(spec).toFixed(0) + ' ' + fp(f109).toFixed(0));
+    // 형식
+    ok(spec.name === 'Bf 110 C-4' && spec.side === 'lw' && !spec.bomber && isTwin(K), 'bf110c4: name side bomber twin');
+    ok(spec.hp.engine === undefined && Object.keys(spec.hp).sort().join() === 'engineL,engineR,fuel,pilot,tail,wingL,wingR' && Object.values(spec.hp).every((v) => Number.isFinite(v) && v > 0), 'bf110c4: twin hp keys ' + Object.keys(spec.hp));
+    ok(['mass', 'S', 'span', 'e', 'cd0', 'cl0', 'clMax', 'stallDeg', 'stallSharp', 'fuel', 'sfc', 'seal', 'roll', 'stickG', 'guns', 'converge', 'cockpit', 'gearH', 'fuelTankZ', 'turrets', 'gun', 'hitBoxes', 'engine'].every((f) => spec[f] !== undefined), 'bf110c4: every field of the Bf 109 and Do 17 entries must exist');
+    ok(['rated', 'wep', 'propEff', 'staticThrust', 'negGCut', 'name'].every((f) => spec.engine[f] !== undefined) && spec.engine.negGCut === false && spec.engine.wep.type === 'boost' && spec.engine.wep.limit > 0, 'bf110c4: engine fields');
+    ok(spec.span === 16.25 && spec.S === 38.4 && spec.mass >= 6000 && spec.mass <= 6800 && spec.fuel >= 800 && spec.fuel <= 1000, 'bf110c4: span, area, mass, fuel');
+    const perEngine = ww2CurvePower(spec.engine.rated, 0) / 2 / HP;   // 한 대의 해면 정격 (hp)
+    ok(perEngine > 880 && perEngine < 1000 && Math.abs(spec.engine.rated.peak / f109.engine.rated.peak - 2) < 1e-9 && Math.abs(spec.engine.rated.sl / f109.engine.rated.sl - 2) < 1e-9, 'bf110c4: summed DB 601A power ' + perEngine.toFixed(0));
+    ok(spec.engine.staticThrust > f109.engine.staticThrust * 1.6 && spec.engine.staticThrust < f109.engine.staticThrust * 2.2, 'bf110c4: static thrust');
+    // 기총: MG FF 20mm 2문 (문당 180발), MG 17 4정 (정당 1000발)
+    const mg17 = spec.guns.find((g) => g.name === 'MG 17 7.92mm'), ff = spec.guns.find((g) => g.name === 'MG FF 20mm');
+    ok(spec.guns.length === 2 && mg17 && ff && mg17.pos.length === 4 && ff.pos.length === 2 && mg17.ammo === 1000 && ff.ammo === 180 && ff.shell === true && ff.dmg === f109.guns[1].dmg && mg17.dmg === f109.guns[0].dmg, 'bf110c4: fixed guns');
+    for (const g of spec.guns) {
+      ok(g.pos.reduce((s, m) => s + m[0], 0) === 0 && g.pos.every((m) => m.length === 3 && m.every(Number.isFinite) && m[2] > spec.cockpit[2] && m[2] <= 6.0), 'bf110c4: muzzles must be symmetric and in the nose: ' + g.name);
+      ok(g.pos.every((m) => g.pos.some((o) => o[0] === -m[0] && o[1] === m[1] && o[2] === m[2])), 'bf110c4: every muzzle needs a mirrored one: ' + g.name);
+    }
+    ok(spec.converge >= 200 && spec.converge <= 400, 'bf110c4: convergence');
+    // 후방 총좌: 기체 하나, MG 15
+    const t0 = spec.turrets[0];
+    ok(spec.turrets.length === 1 && Math.abs(V.len(t0.dir) - 1) > 0 && t0.dir[2] < 0 && t0.cone > 0 && t0.cone <= 90 && spec.gun.name === 'MG 15 7.92mm' && spec.gun.ammo > 0 && spec.gun.rpm > 0, 'bf110c4: rear turret');
+    {
+      const w = ww2NewWorld(6), p = ww2NewPlane(K, [0, 3000, 0], 0, 110), e = ww2NewPlane('spit1', [0, 3020, -200], 0, 110);
+      w.planes.push(p, e);
+      ok(p.turretAmmo.join() === String(spec.gun.ammo), 'bf110c4: turret ammo');
+      for (let i = 0; i < 120; i++) { e.pos = V.add(p.pos, [0, 20, -200]); ww2FireTurrets(w, p, DT); w.t += DT; ww2StepBullets(w, DT); }
+      ok(p.turretAmmo[0] < spec.gun.ammo && w.bullets.length + p.hits > 0, 'bf110c4: rear gun must fire at a fighter behind');
+      const w2 = ww2NewWorld(6), p2 = ww2NewPlane(K, [0, 3000, 0], 0, 110), e2 = ww2NewPlane('spit1', [0, 3020, 200], 0, 110);
+      w2.planes.push(p2, e2);
+      for (let i = 0; i < 120; i++) { e2.pos = V.add(p2.pos, [0, 20, 200]); ww2FireTurrets(w2, p2, DT); w2.t += DT; ww2StepBullets(w2, DT); }
+      ok(p2.turretAmmo[0] === spec.gun.ammo, 'bf110c4: rear gun must not fire at a fighter in front');
+    }
+    // 고정 기총 2종이 함께 나가고 탄약이 줄어든다
+    {
+      const w = ww2NewWorld(5), a = ww2NewPlane(K, [0, 3000, 0], 0, 110);
+      ok(a.ammo.join() === '4000,360' && a.hp !== spec.hp && a.hp.engine === undefined && a.hp.engineL === spec.hp.engineL, 'bf110c4: new plane state ' + a.ammo + ' ' + JSON.stringify(a.hp));
+      for (let i = 0; i < 60; i++) ww2FireGuns(w, a, true, DT);
+      const used17 = 4000 - a.ammo[0], usedFF = 360 - a.ammo[1];
+      // 같은 발사 속도의 Bf 109 E 와 비교한다: MG 17 은 4정 대 2정, MG FF 는 2문 대 2문
+      const w9 = ww2NewWorld(5), a9 = ww2NewPlane('bf109e', [0, 3000, 0], 0, 110);
+      for (let i = 0; i < 60; i++) ww2FireGuns(w9, a9, true, DT);
+      const used17b = 1000 * 2 - a9.ammo[0], usedFFb = 60 * 2 - a9.ammo[1];
+      ok(used17 > 40 && usedFF > 10 && used17 === used17b * 2 && usedFF === usedFFb, 'bf110c4: one second of fire spends MG 17 ' + used17 + ' (twice the Bf 109: ' + used17b + ') and MG FF ' + usedFF + ' (Bf 109: ' + usedFFb + ')');
+      ok(w.bullets.some((b) => b.g.name === 'MG 17 7.92mm') && w.bullets.some((b) => b.g.name === 'MG FF 20mm') && w.bullets.filter((b) => b.g.shell).length === usedFF && a.fired === used17 + usedFF, 'bf110c4: both gun types must fire');
+      for (let i = 0; i < 60 * 60 && a.ammo[1] > 0; i++) ww2FireGuns(w, a, true, DT);
+      ok(a.ammo[1] === 0 && a.ammo[0] >= 0, 'bf110c4: cannons run dry without going negative');
+    }
+    // 한쪽 엔진이 0 이면 출력이 반 이하
+    {
+      const mk = () => ww2NewPlane(K, [0, 2000, 0], 0, 120, { assist: { rudder: true } });
+      const p = mk();
+      ok(ww2EngineFactor(p) === 1, 'bf110c4: healthy engines factor');
+      p.hp.engineL = 0; ok(Math.abs(ww2EngineFactor(p) - 0.5) < 1e-9, 'bf110c4: one dead engine must halve the power: ' + ww2EngineFactor(p));
+      p.hp.engineL = 30; p.hp.engineR = 0; ok(Math.abs(ww2EngineFactor(p) - 0.5) < 1e-9, 'bf110c4: right engine dead');
+      p.hp.engineL = 0; ok(ww2EngineFactor(p) === 0, 'bf110c4: both engines dead');
+      p.hp.engineL = 15; p.hp.engineR = 30; ok(ww2EngineFactor(p) > 0.7 && ww2EngineFactor(p) < 0.95, 'bf110c4: a damaged engine loses some power: ' + ww2EngineFactor(p));
+      const pw = (l, r) => { const q = mk(); q.throttle = 1; q.hp.engineL = l; q.hp.engineR = r; return ww2StepEngine(q, ww2Rho(2000), 120, DT); };
+      const both = pw(30, 30), left = pw(0, 30), right = pw(30, 0);
+      ok(both > 0 && left / both > 0.49 && left / both <= 0.5 + 1e-9 && right / both > 0.49 && right / both <= 0.5 + 1e-9 && pw(0, 0) === 0, 'bf110c4: engine power ' + [both, left, right, pw(0, 0)].join(' '));
+      const top = (l, r) => {   // 2,000m 수평 비행 최고 속도 (비상 출력)
+        const q = mk(); q.throttle = 1; q.wep = true; q.wepLeft = 1e9; q.hp.engineL = l; q.hp.engineR = r;
+        for (let i = 0; i < 60 * 150; i++) { level(q, 2000); ww2StepPlane(q, DT); }
+        return V.len(q.vel) * 3.6;
+      };
+      const v2 = top(30, 30), v1 = top(0, 30);
+      ok(v1 < v2 * 0.9 && v1 > 250, 'bf110c4: one engine out must slow level flight ' + v1.toFixed(0) + ' vs ' + v2.toFixed(0));
+      res.bf110c4.oneEngineKmh = v1;
+    }
+    // 피격 상자: 앞에서 쏘면 왼쪽 엔진 · 오른쪽 엔진 · 조종사, 아래에서 쏘면 연료탱크, 옆과 뒤에서는 날개와 꼬리
+    {
+      const shoot = (from, dir) => {
+        const w = ww2NewWorld(5), a = ww2NewPlane('spit1', [0, 3000, -300], 0, 100), t = ww2NewPlane(K, [0, 3000, 0], 0, 0);
+        t.vel = [0, 0, 0];
+        w.planes.push(a, t);
+        const p0 = [from[0], 3000 + from[1], from[2]];
+        w.bullets.push({ pos: p0, prev: p0, vel: V.mul(dir, 900), t: 0, g: spec.guns[1], owner: a, tracer: false });
+        ww2StepBullets(w, 1 / 30);
+        return t;
+      };
+      const front = [0, 0, -1], rear = [0, 0, 1], up = [0, 1, 0], side = [-1, 0, 0];
+      const cases = [
+        ['engineL', [-2.4, -0.15, 12], front], ['engineR', [2.4, -0.15, 12], front], ['pilot', [0, 0.8, 12], front],
+        ['fuel', [0, -12, -0.4], up], ['wingL', [-5, -0.1, -12], rear], ['wingR', [5, -0.1, -12], rear],
+        ['tail', [0, 0.5, -12], rear], ['tail', [2.45, 1.2, -12], rear], ['fuselage', [0, 0.3, 12], front], ['fuselage', [0, 1.0, 5], [0, -1, 0]],
+        ['wingR', [12, -0.1, -0.5], side], ['fuel', [0.9, -12, -0.4], up],
+      ];
+      for (const [part, from, dir] of cases) {
+        const t = shoot(from, dir);
+        ok(t.lastHit === part, 'bf110c4: a shot at ' + from.join(',') + ' must hit ' + part + ' but hit ' + t.lastHit);
+        if (part !== 'fuselage') ok(t.hp[part] === Math.max(0, spec.hp[part] - spec.guns[1].dmg), 'bf110c4: ' + part + ' must lose the shell damage: ' + t.hp[part]);
+      }
+      const l = shoot([-2.4, -0.15, 12], front), r = shoot([2.4, -0.15, 12], front);
+      ok(l.hp.engineL < spec.hp.engineL && l.hp.engineR === spec.hp.engineR && r.hp.engineR < spec.hp.engineR && r.hp.engineL === spec.hp.engineL && l.hp.engine === undefined, 'bf110c4: left and right engines are separate parts');
+    }
+    // 히트박스와 3D 모델의 형상이 맞다
+    {
+      const faces = WW2_MODELS[K];
+      ok(Array.isArray(faces) && faces.length > 150 && faces.every((f) => f.pts.length >= 3 && f.pts.every((q) => q.length === 3 && q.every(Number.isFinite))), 'bf110c4: model must build');
+      const ext = (pred) => {
+        const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+        for (const f of faces) if (pred(f)) for (const q of f.pts) for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], q[i]); mx[i] = Math.max(mx[i], q[i]); }
+        return [mn, mx];
+      };
+      const boxes = (name) => spec.hitBoxes.filter((b) => b[0] === name);
+      const bounds = (list) => {
+        const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+        for (const [, a, b] of list) for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], a[i]); mx[i] = Math.max(mx[i], b[i]); }
+        return [mn, mx];
+      };
+      const covers = (outer, inner, tol, label) => ok([0, 1, 2].every((i) => outer[0][i] <= inner[0][i] + tol && outer[1][i] >= inner[1][i] - tol), 'bf110c4: ' + label + ' box ' + JSON.stringify(outer) + ' must cover the model ' + JSON.stringify(inner.map((v) => v.map((x) => +x.toFixed(2)))));
+      const near3 = (a, b, tol, label) => ok([0, 1, 2].every((i) => Math.abs(a[0][i] - b[0][i]) <= tol && Math.abs(a[1][i] - b[1][i]) <= tol), 'bf110c4: ' + label + ' box ' + JSON.stringify(a) + ' is not the same size as the model ' + JSON.stringify(b.map((v) => v.map((x) => +x.toFixed(2)))));
+      // 부위 이름과 좌우 대칭
+      const names = Array.from(new Set(spec.hitBoxes.map((b) => b[0]))).sort().join();
+      ok(names === 'engineL,engineR,fuel,fuselage,pilot,tail,wingL,wingR', 'bf110c4: hit box names ' + names);
+      ok(spec.hitBoxes.every(([, a, b]) => [0, 1, 2].every((i) => a[i] < b[i])), 'bf110c4: boxes must have min < max');
+      for (const [l2, r2] of [['engineL', 'engineR'], ['wingL', 'wingR']]) {
+        const a = boxes(l2)[0], b = boxes(r2)[0];
+        ok(a[1][0] === -b[2][0] && a[2][0] === -b[1][0] && a[1][1] === b[1][1] && a[2][1] === b[2][1] && a[1][2] === b[1][2] && a[2][2] === b[2][2], 'bf110c4: ' + l2 + ' and ' + r2 + ' must mirror');
+      }
+      ok(spec.hitBoxes.every(([n, a, b]) => (n === 'tail' || n === 'fuel' || n === 'fuselage' || n === 'pilot') ? a[0] === -b[0] : true), 'bf110c4: centre boxes must be symmetric');
+      // 엔진실: 모델의 왼쪽 · 오른쪽 엔진실과 상자의 x 범위가 같고, 프로펠러 축이 엔진 상자 앞에 있다
+      const nacL = ext((f) => f.part === 'engine' && f.pts.every((q) => q[0] < 0)), nacR = ext((f) => f.part === 'engine' && f.pts.every((q) => q[0] > 0));
+      ok(nacL[1][0] < 0 && nacR[0][0] > 0 && Math.abs(nacL[0][0] + nacR[1][0]) < 1e-9, 'bf110c4: two nacelles, mirrored');
+      const eL = bounds(boxes('engineL')), eR = bounds(boxes('engineR'));
+      ok(Math.abs(eL[0][0] - nacL[0][0]) < 0.15 && Math.abs(eL[1][0] - nacL[1][0]) < 0.15 && Math.abs(eR[0][0] - nacR[0][0]) < 0.15 && Math.abs(eR[1][0] - nacR[1][0]) < 0.15, 'bf110c4: engine boxes must sit on the nacelles');
+      ok(eL[0][2] >= nacL[0][2] && eL[1][2] <= nacL[1][2] + 0.2 && eR[1][2] <= nacR[1][2] + 0.2, 'bf110c4: engine boxes must stay inside the nacelle length');
+      const props = faces.filter((f) => f.part === 'prop');
+      const pc = props.map((f) => f.pts.reduce((s, q) => [s[0] + q[0] / f.pts.length, s[1] + q[1] / f.pts.length, s[2] + q[2] / f.pts.length], [0, 0, 0]));
+      ok(props.length === 2 && pc.some((c) => Math.abs(c[0] - (eL[0][0] + eL[1][0]) / 2) < 0.15) && pc.some((c) => Math.abs(c[0] - (eR[0][0] + eR[1][0]) / 2) < 0.15) && pc.every((c) => c[2] >= eL[1][2] - 0.1 && c[2] <= eL[1][2] + 0.4), 'bf110c4: each propeller sits on its engine axis in front of the engine box');
+      // 날개 · 꼬리 · 동체 · 조종석
+      const wing = ext((f) => f.part === 'wing' && f.layer !== 'accent'), wb = bounds(boxes('wingL').concat(boxes('wingR')).concat(boxes('fuel')));
+      covers(wb, wing, 0.05, 'wing');
+      ok(Math.abs(wb[1][0] - wing[1][0]) < 0.2 && Math.abs(wb[0][0] - wing[0][0]) < 0.2, 'bf110c4: wing boxes must reach the wing tips');
+      const tailM = ext((f) => f.part === 'tail'), tb = bounds(boxes('tail'));
+      covers(tb, tailM, 0.05, 'tail'); near3(tb, tailM, 0.7, 'tail');
+      const finX = Array.from(new Set(faces.filter((f) => f.part === 'tail' && f.pts.every((q) => q[0] === f.pts[0][0])).map((f) => f.pts[0][0]))).sort();
+      ok(finX.join() === '-2.45,2.45', 'bf110c4: twin fins ' + finX.join());
+      const body = ext((f) => f.part === 'fuselage'), all = bounds(spec.hitBoxes);
+      ok(Math.abs(all[1][2] - body[1][2]) < 0.2 && Math.abs(all[0][2] - body[0][2]) < 0.25 && Math.abs(all[0][0] - wing[0][0]) < 0.2 && Math.abs(all[1][0] - wing[1][0]) < 0.2, 'bf110c4: all boxes together must match the model length and span');
+      const fus = bounds(boxes('fuselage'));
+      ok(fus[1][2] === body[1][2] && fus[0][0] >= body[0][0] - 0.3 && fus[1][0] <= body[1][0] + 0.3, 'bf110c4: fuselage boxes must reach the nose and fit the body');
+      const can = ext((f) => f.part === 'canopy'), pb = bounds(boxes('pilot'));
+      ok(pb[0][2] >= can[0][2] && pb[1][2] <= can[1][2] && pb[1][1] <= can[1][1] && pb[0][0] >= can[0][0] - 0.3 && pb[1][0] <= can[1][0] + 0.3 && Math.abs(fus[1][1] - can[1][1]) < 0.1, 'bf110c4: pilot box must sit in the canopy');
+      const inBox = (pt, b) => [0, 1, 2].every((i) => pt[i] >= b[1][i] && pt[i] <= b[2][i]);
+      ok(inBox(spec.cockpit, boxes('pilot')[0]) && inBox(spec.turrets[0].pos, boxes('fuselage')[2]), 'bf110c4: cockpit and rear gun position must be inside the canopy boxes');
+      ok(spec.fuelTankZ[0] === boxes('fuel')[0][1][2] && spec.fuelTankZ[1] === boxes('fuel')[0][2][2], 'bf110c4: fuelTankZ must match the fuel box');
+      for (const g of spec.guns) ok(g.pos.every((m) => boxes('fuselage').some((b) => inBox(m, b))), 'bf110c4: ' + g.name + ' muzzles must be inside the nose boxes');
+      // 모델 대칭 · 철십자만 · 별칭 없음
+      const key = (f) => f.part + '|' + f.layer + '|' + f.pts.map((q) => q.map((v) => (Math.abs(v) < 5e-4 ? 0 : +v.toFixed(3))).join(':')).sort().join(';');
+      const mirror = (f) => key({ part: f.part, layer: f.layer, pts: f.pts.map((q) => [-q[0], q[1], q[2]]) });
+      const bag = new Map();
+      for (const f of faces) bag.set(key(f), (bag.get(key(f)) || 0) + 1);
+      const lopsided = faces.filter((f) => !bag.get(mirror(f)));
+      ok(lopsided.length === 0, 'bf110c4: model must be left-right symmetric (' + lopsided.length + ' faces without a mirror)');
+      const accent = faces.filter((f) => f.layer === 'accent');
+      ok(accent.length === 8 && accent.every((f) => f.pts.length === 4 && (f.col[0] === 235 || f.col[0] === 20)) && accent.every((f) => { const cx = f.pts.reduce((s, q) => s + q[0], 0) / 4, cz = f.pts.reduce((s, q) => s + q[2], 0) / 4; return Math.abs(Math.abs(cx) - 4.4) < 1e-9 && Math.abs(cz + 0.75) < 1e-9; }), 'bf110c4: only the plain Balkenkreuz (white and black bars) on the wings');
+      for (const part of ['fuselage', 'wing', 'tail', 'engine', 'nose', 'prop', 'canopy']) ok(faces.some((f) => f.part === part), 'bf110c4: model part ' + part);
+      ok(faces.filter((f) => f.part === 'engine').length === 32 && faces.filter((f) => f.part === 'nose').length === 16, 'bf110c4: two nacelles and two spinners');
+      const others = new Set(), otherPts = new Set();
+      for (const k of Object.keys(WW2_MODELS)) if (k !== K && Array.isArray(WW2_MODELS[k])) for (const f of WW2_MODELS[k]) { others.add(f); otherPts.add(f.pts); }
+      ok(!faces.some((f) => others.has(f) || otherPts.has(f.pts)) && faces.every((f, i) => faces.indexOf(f) === i), 'bf110c4: model must not share faces with another model');
+    }
+    // AI 대 AI: 상태가 유한하고 땅에 박지 않는다 (쌍발 AI 는 다음 단계에서 다룬다)
+    {
+      let shots = 0, lawn = 0;
+      for (let seed = 1; seed <= 2; seed++) {
+        const w = ww2NewWorld(seed * 331);
+        const a = ww2NewPlane(K, [0, 3000, 0], 0, 110), b = ww2NewPlane('spit1', [300, 3200, 2500], Math.PI, 110);
+        a.skill = 'regular'; b.skill = 'regular'; a.assist.rudder = b.assist.rudder = true;
+        w.planes.push(a, b);
+        for (let i = 0; i < 60 * 90 && a.alive && b.alive; i++) {
+          const fa = ww2AiStep(w, a, b, DT), fb = ww2AiStep(w, b, a, DT);
+          ww2StepPlane(a, DT); ww2StepPlane(b, DT);
+          ww2FireGuns(w, a, fa, DT); ww2FireGuns(w, b, fb, DT);
+          ww2StepBullets(w, DT);
+        }
+        for (const q of [a, b]) {
+          ok(q.pos.every(Number.isFinite) && q.vel.every(Number.isFinite) && q.B.f.every(Number.isFinite), 'bf110c4 AI state must stay finite');
+          if (!q.alive && q.deadBy === '추락' && !q.damaged) lawn++;
+          shots += q.fired;
+        }
+      }
+      ok(lawn === 0 && shots > 50, 'bf110c4 AI duel: shots ' + shots + ' lawn ' + lawn);
+    }
+    // 후방 총좌: 실제 임무 진행(ww2MissionStep)에서 쏜다. 연습(duel)과 폭격 임무 둘 다
+    for (const mode of ['duel', 'bob0710']) {
+      const w = ww2NewMission({ mode }, 4);
+      const p = ww2NewPlane(K, [0, 3000, -8000], 0, 110), e = w.me;
+      p.slot = w.planes.length; p.skill = 'regular'; p.station = [0, 600, 0]; p.rand = w.rand;
+      w.planes.push(p);
+      const bombers = w.planes.filter((q) => q.spec.bomber).length;
+      for (let i = 0; i < 180; i++) { e.pos = V.add(p.pos, [0, 20, -200]); e.vel = p.vel.slice(); ww2MissionStep(w, DT, false); }
+      ok(p.turretAmmo[0] < spec.gun.ammo, 'bf110c4: rear gun must fire through ww2MissionStep (' + mode + ')');
+      ok(w.planes.filter((q) => q.spec.bomber).length === bombers, 'bf110c4: must not count as a bomber');
+    }
+    // 양쪽 엔진: 하나만 잃으면 계속 날고, 둘 다 잃으면 격추
+    {
+      const w = ww2NewWorld(5), a = ww2NewPlane(K, [0, 3000, 0], 0, 110);
+      w.rand = () => 0.99;
+      ww2Damage(w, a, 'engineL', 1000, false, null);
+      ok(a.alive && a.hp.engineL === 0, 'bf110c4: one engine out must not kill');
+      ww2Damage(w, a, 'engineR', 1000, false, null);
+      ok(!a.alive && a.deadBy === '양쪽 엔진 정지', 'bf110c4: both engines out must kill: ' + a.deadBy);
+      const after = (edit) => {   // AI 기체 포기 조건
+        const m = ww2NewMission({ mode: 'bob0710' }, 4), q = m.planes.find((x) => x.side === 'lw' && !x.spec.bomber);
+        const n = ww2NewPlane(K, q.pos, 0, 110);
+        n.slot = q.slot; n.skill = 'regular'; n.station = q.station; n.rand = m.rand;
+        m.planes[m.planes.indexOf(q)] = n;
+        edit(n);
+        ww2MissionStep(m, DT, false);
+        return n;
+      };
+      ok(after((n) => { n.hp.engineL = 0; }).alive && after((n) => { n.hp.engineR = 0; }).alive, 'bf110c4: AI must keep flying on one engine');
+      ok(after((n) => { n.hp.engineL = 0; n.hp.engineR = 0; }).deadBy === '엔진 정지', 'bf110c4: AI must abandon with both engines out');
+      ok(after((n) => { n.fuel = 0; }).deadBy === '엔진 정지', 'bf110c4: AI must abandon without fuel');
+    }
+    // 액랭: 냉각수 누출 · 과열 · 비상 출력 초과. 공랭 Do 17 은 그대로이고 난수도 더 쓰지 않는다
+    {
+      ok(spec.engine.liquidCooled === true && !WW2_AIRCRAFT.do17z.engine.liquidCooled, 'liquidCooled data');
+      for (const part of ['engineL', 'engineR']) {
+        const strike = (key) => {
+          const w = ww2NewWorld(5), a = ww2NewPlane(key, [0, 3000, 0], 0, 110);
+          let n = 0;
+          w.rand = () => { n++; return 0.01; };
+          ww2Damage(w, a, part, 1, false, null);
+          return { a, n };
+        };
+        ok(strike(K).a.coolantLeak, 'bf110c4: ' + part + ' hit must puncture the coolant');
+        const d = strike('do17z');
+        ok(!d.a.coolantLeak && d.n === 1, 'do17z: ' + part + ' hit must stay air cooled, one random draw: ' + d.n);
+      }
+      const engine = (key, edit) => {
+        const a = ww2NewPlane(key, [0, 2000, 0], 0, 110);
+        let n = 0;
+        a.rand = () => { n++; return 0; };
+        a.throttle = 1; edit(a);
+        for (let i = 0; i < 60; i++) ww2StepEngine(a, ww2Rho(2000), 120, DT);
+        return { a, n };
+      };
+      const hot = (a) => { a.temp = 150; };
+      const boost = (a) => { a.wep = true; a.wepLeft = 0; };
+      for (const [name, edit] of [['overheat', hot], ['boost past the limit', boost]]) {
+        const b = engine(K, edit).a, d = engine('do17z', edit);
+        ok(b.hp.engineL < spec.hp.engineL && b.hp.engineR < spec.hp.engineR && b.hp.engine === undefined, 'bf110c4: ' + name + ' must damage both engines ' + JSON.stringify(b.hp));
+        ok(d.a.hp.engineL === WW2_AIRCRAFT.do17z.hp.engineL && d.a.hp.engineR === WW2_AIRCRAFT.do17z.hp.engineR && d.n === 0 && d.a.wepHits === 0, 'do17z: ' + name + ' must not damage the air-cooled engines');
+      }
+    }
+    // 급강하 이탈은 Bf 109 만. Bf 110 은 선회하며 총좌에 맡긴다
+    {
+      const defend = (key) => {
+        const w = ww2NewWorld(3), a = ww2NewPlane(key, [0, 3000, 0], 0, 130), b = ww2NewPlane('spit1', [-150, 3000, -300], 0, 140);   // 뒤 왼쪽
+        a.skill = 'regular';
+        w.planes.push(a, b);
+        ww2AiStep(w, a, b, DT);
+        return a;
+      };
+      const h = defend('bf109e'), z = defend(K);
+      ok(h.ai.mode === 'defend' && z.ai.mode === 'defend', 'defend mode: ' + h.ai.mode + ' ' + z.ai.mode);
+      ok(h.ctrl.roll === 1, 'bf109e must still roll over into the dive ' + JSON.stringify(h.ctrl));
+      ok(z.ctrl.roll < 0, 'bf110c4 must turn towards the attacker, not dive ' + JSON.stringify(z.ctrl));
+    }
+  }  {   // 캠페인 전황 (campaign.js)
+    const json = JSON.stringify;
+    const full = WW2_BOB0710.wingmen;
+    const valid = (s) => {
+      const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+      return !!s && s.v === 1 && int(s.step, 0, WW2_CAMPAIGN_ORDER.length) && json(s.done) === json(WW2_CAMPAIGN_ORDER.slice(0, s.step))
+        && Array.isArray(s.history) && s.history.every((h) => ['대승', '승리', '패배'].includes(h.grade) && int(h.rafLost, 0, 99999) && int(h.casualties, 0, 99999))
+        && int(s.raf.fighters, 0, 999) && int(s.raf.pilots, 0, WW2_PILOTS) && int(s.luftwaffe.losses, 0, 99999)
+        && s.airfield.damage >= 0 && s.airfield.damage <= 1;
+    };
+    const state = (fighters, pilots, damage, losses) => Object.assign(ww2CampNew(), { raf: { fighters, pilots }, airfield: { damage }, luftwaffe: { losses } });
+    const fresh = ww2CampNew();
+    ok(valid(fresh) && fresh.step === 0 && !fresh.history.length && fresh.raf.fighters === full + 1 && fresh.raf.pilots === WW2_PILOTS && fresh.airfield.damage === 0 && fresh.luftwaffe.losses === 0,
+      'campaign: new state values ' + json(fresh));
+    fresh.raf.fighters = 0; fresh.history.push({});
+    ok(ww2CampNew().raf.fighters === full + 1 && !ww2CampNew().history.length, 'campaign: new states must not share objects');
+    for (const [fighters, want] of [[0, 2], [2, 2], [3, 2], [4, 3], [8, 7], [999, 7]]) {
+      const got = ww2CampBriefing(state(fighters, 20, 0, 0)).wingmen;
+      ok(got === want, 'campaign: wingmen for ' + fighters + ' fighters is ' + got + ', want ' + want);
+    }
+    const sortie = { rafLost: 2, casualties: 3, bombersDown: 4, fightersDown: 1, sunk: 0, stopped: 2 };
+    for (const [grade, fighters, damage] of [['대승', 7, 0.3], ['승리', 6, 0.45], ['패배', 5, 0.6]]) {
+      const before = state(8, 20, 0.4, 5), copy = json(before);
+      const s = ww2CampApplyResult(before, Object.assign({ grade }, sortie));
+      ok(s.raf.fighters === fighters && s.airfield.damage === damage && s.raf.pilots === 17 && s.luftwaffe.losses === 10, 'campaign: ' + grade + ' effects ' + json(s));
+      ok(s.step === 1 && s.done[0] === 'bob0710' && s.history.length === 1 && s.history[0].grade === grade && s.history[0].rafLost === 2 && !s.history[0].forfeit, 'campaign: ' + grade + ' history');
+      ok(json(before) === copy && s !== before, 'campaign: apply must not change the input (' + grade + ')');
+    }
+    {
+      const before = state(8, 0, 0.4, 5), copy = json(before);
+      const s = ww2CampApplyResult(before, { grade: '패배', forfeit: true, casualties: 0, sunk: 0, stopped: 0 });
+      ok(s.raf.pilots === WW2_PILOTS && s.raf.fighters === 7 && s.airfield.damage === 0.6 && s.luftwaffe.losses === 5 && s.history[0].forfeit === true, 'campaign: forfeit effects ' + json(s));
+      ok(json(before) === copy, 'campaign: forfeit must not change the input');
+      const low = ww2CampApplyResult(state(1, 2, 0.95, 0), { grade: '패배', rafLost: 5, casualties: 9 });
+      ok(low.raf.fighters === 0 && low.raf.pilots === 0 && low.airfield.damage === 1, 'campaign: clamp at the limits ' + json(low));
+      ok(ww2CampApplyResult(state(8, 20, 0, 0), { grade: '대승' }).airfield.damage === 0, 'campaign: airfield damage must not go below 0');
+      for (const r of [null, undefined, {}, { grade: '무승부' }, { grade: 'toString' }]) {
+        ok(json(ww2CampApplyResult(before, r)) === json(ww2CampSanitize(before)), 'campaign: unknown result must be ignored ' + json(r));
+      }
+    }
+    const junk = [undefined, null, 0, NaN, '', 'save', [], {}, { raf: null, airfield: 3, luftwaffe: 'x', done: 'bob0710', history: {} },
+      state(NaN, NaN, NaN, NaN), state(-5, -5, -5, -5), state('8', '20', '0.5', '3'), state(Infinity, 500, 7, 1e12), state(3.7, 4.2, 0.5, 2.9),
+      { step: -1, history: [null, 1, { id: 'none', grade: '대승' }, { id: 'bob0710', grade: '?' }, { id: 'bob0710', grade: '승리', rafLost: -3, casualties: 'a' }] },
+      { step: 99, done: [null, 'zzz'] }, { step: '1' }, { fighters: 3, pilots: 4 }, { v: 0, raf: { fighters: 4 } }];
+    for (const j of junk) {
+      const copy = json(j), s = ww2CampSanitize(j);
+      ok(valid(s), 'campaign: sanitize must return a valid state for ' + copy + ' -> ' + json(s));
+      ok(json(j) === copy, 'campaign: sanitize must not change the input ' + copy);
+    }
+    ok(json(ww2CampSanitize(state(NaN, '3', NaN, NaN))) === json(ww2CampNew()), 'campaign: non-numbers fall back to the initial values');
+    ok(json(ww2CampSanitize(state(-5, -5, -5, -5))) === json(state(0, 0, 0, 0)), 'campaign: negatives clamp to 0');
+    const old = ww2CampSanitize({ v: 0, raf: { fighters: 4 } });
+    ok(old.raf.fighters === 4 && old.raf.pilots === WW2_PILOTS && old.airfield.damage === 0, 'campaign: an old save keeps known fields and fills the rest');
+    ok(ww2CampSanitize({ done: ['bob0710'] }).step === 1, 'campaign: step must follow the done list');
+    let s = ww2CampNew();
+    ok(!ww2CampFinished(s) && ww2CampBriefing(s).missionId === WW2_CAMPAIGN_ORDER[0], 'campaign: a new campaign is not finished');
+    for (let i = 0; i < WW2_CAMPAIGN_ORDER.length; i++) s = ww2CampApplyResult(s, { grade: '승리' });
+    const end = ww2CampBriefing(s);
+    ok(ww2CampFinished(s) && end.missionId === null && end.date === null && end.title === null, 'campaign: finished state after every mission');
+    ok(json(ww2CampApplyResult(s, { grade: '패배', rafLost: 3 })) === json(s), 'campaign: a finished campaign must not change');
+  }
+  {   // 캠페인 조건이 임무에 반영된다 (mission.js)
+    const mates = (w) => w.planes.filter((p) => p.side === 'raf' && p !== w.me).length;
+    const make = (mode, campaign, ground) => ww2NewMission({ mode, campaign, ground }, 7);
+    ok(mates(make('bob0710')) === 7 && mates(make('bob0710', {})) === 7, 'mission: 7 wingmen without a campaign');
+    ok(mates(make('bob0710', { wingmen: 3 })) === 3, 'mission: campaign wingmen 3');
+    for (const [damage, want] of [[undefined, 8], [0, 8], [0.5, 10], [1, 12], [5, 12], [-1, 8], [NaN, 8]]) {
+      const got = make('bob0710', { airfieldDamage: damage }).rearmT;
+      ok(Math.abs(got - want) < 1e-9, 'mission: rearm time at damage ' + damage + ' is ' + got + ', want ' + want);
+    }
+    for (const [damage, want] of [[0, 8], [1, 12]]) {   // 실제 재보급에 걸리는 시간
+      const w = make('bob0710', { airfieldDamage: damage }, true);
+      w.me.ammo[0] = 0;
+      let n = 0;
+      while (w.me.ammo[0] === 0 && n < 60 * 20) { ww2StepBob(w, DT); n++; }
+      ok(Math.abs(n / 60 - want) < 0.1, 'mission: rearm took ' + (n / 60).toFixed(2) + 's, want ' + want);
+    }
+    for (const mode of ['duel', 'free']) {
+      const a = make(mode), b = make(mode, { wingmen: 3, airfieldDamage: 1 });
+      const sig = (w) => JSON.stringify([w.planes.map((p) => [p.side, p.pos]), w.rearmT === undefined ? null : w.rearmT]);
+      ok(sig(a) === sig(b), 'mission: ' + mode + ' must ignore the campaign');
+    }
+    ok(ww2Result(make('bob0710')).missionId === 'bob0710', 'mission: result carries missionId');
+  }
+  {   // 탄띠: 프리셋 구성과 효과 수치
+    const kinds = Object.keys(WW2_ROUNDS);
+    const mix = (list) => kinds.map((k) => list.filter((x) => x === k).length).join('/');
+    ok(kinds.join() === 'ball,ap,inc,dw', 'belt: round kinds ' + kinds.join());
+    ok(Object.keys(WW2_BELTS).join() === 'std,trace,ap,inc', 'belt: presets ' + Object.keys(WW2_BELTS).join());
+    for (const [name, b] of Object.entries(WW2_BELTS)) {
+      ok(b.rounds.length === 8 && b.rounds.every((k) => Object.prototype.hasOwnProperty.call(WW2_ROUNDS, k)), 'belt: preset ' + name + ' ' + b.rounds.join());
+    }
+    ok(mix(WW2_BELTS.std.rounds) === '3/2/2/1', 'belt: std mix must be ball3 ap2 inc2 dw1: ' + mix(WW2_BELTS.std.rounds));
+    for (const [kind, field] of [['ap', 'engine'], ['inc', 'fire'], ['dw', 'fire'], ['dw', 'score']]) {
+      const v = WW2_ROUNDS[kind][field];
+      ok(Number.isFinite(v) && v > 0, 'belt: ' + kind + '.' + field + ' must be positive: ' + v);
+    }
+    // 순환 배열: 8정이 8발씩
+    const salvo = (w, p) => { const n = w.bullets.length; ww2FireGuns(w, p, true, 1); return w.bullets.slice(n); };
+    for (const [name, belt] of Object.entries(WW2_BELTS)) {
+      const w = ww2NewWorld(3), p = ww2NewPlane('spit1', [0, 3000, 0], 0, 110, { belt: name });
+      const start = p.beltPos[0].slice();
+      ok(start.length === 8 && new Set(start.map((i) => i % 8)).size === 8, 'belt: every gun must start on a different slot ' + start.join());
+      const salvos = [];
+      for (let i = 0; i < 8; i++) salvos.push(salvo(w, p));
+      const all = salvos.flat().map((b) => b.kind);
+      ok(all.length === 64, 'belt: ' + name + ' 8 salvos must be 64 rounds: ' + all.length);
+      ok(mix(all) === mix(belt.rounds).split('/').map((n) => n * 8).join('/'), 'belt: ' + name + ' distribution ' + mix(all));
+      if (name === 'std') ok(mix(all) === '24/16/16/8', 'belt: std distribution must be 24/16/16/8: ' + mix(all));
+      ok(salvos.every((s) => mix(s.map((b) => b.kind)) === mix(belt.rounds)), 'belt: ' + name + ' one salvo must keep the preset mix');
+      for (let mi = 0; mi < 8; mi++) {
+        const got = salvos.map((s) => s[mi] && s[mi].kind).join(), want = salvos.map((s, i) => belt.rounds[(start[mi] + i) % 8]).join();
+        ok(got === want, 'belt: ' + name + ' gun ' + mi + ' order ' + got);
+      }
+      ok(salvos.flat().every((b, i) => b.tracer === (!!WW2_ROUNDS[b.kind].tracer || (i + 1) % 5 === 0)), 'belt: ' + name + ' tracer rounds');
+    }
+    {   // 재보급해도 순환 칸과 탄띠를 유지한다
+      const w = ww2NewMission({ mode: 'bob0710', ground: true }, 7), me = w.me;
+      me.belt = 'ap';
+      const full = me.ammo[0];
+      for (let i = 0; i < 3; i++) salvo(w, me);
+      const pos = JSON.stringify(me.beltPos);
+      ok(me.ammo[0] === full - 24, 'belt: three salvos spend 24 rounds: ' + (full - me.ammo[0]));
+      for (let i = 0; i < 60 * 20 && me.ammo[0] !== full; i++) ww2StepBob(w, DT);
+      ok(me.ammo[0] === full && me.belt === 'ap' && JSON.stringify(me.beltPos) === pos, 'belt: rearm must keep belt and beltPos ' + me.ammo[0] + ' ' + me.belt + ' ' + JSON.stringify(me.beltPos));
+    }
+    // 피해 시험: 난수를 r 로 고정한다
+    const hit = (key, part, kind, r, o) => {
+      const q = o || {}, w = ww2NewWorld(5), t = ww2NewPlane(key, [0, 3000, 0], 0, 100);
+      w.rand = () => r;
+      ww2Damage(w, t, part, 1, !!q.rear, q.attacker || null, false, kind);
+      return t;
+    };
+    {   // 탄띠를 쓰지 않는 기총: kind 가 없고 피해가 보통탄과 같다
+      for (const key of ['bf109e', 'bf110c4', 'do17z']) {
+        const w = ww2NewWorld(9), p = ww2NewPlane(key, [0, 3000, 0], 0, 100, { belt: 'ap' });
+        const pos = JSON.stringify(p.beltPos);
+        if (key === 'do17z') {
+          w.planes.push(p, ww2NewPlane('spit1', [0, 3000, -200], 0, 100));
+          ww2FireTurrets(w, p, DT);
+        } else for (let i = 0; i < 8; i++) salvo(w, p);
+        ok(w.bullets.length > 0 && w.bullets.every((b) => b.kind === undefined), 'belt: ' + key + ' bullets must have no kind (' + w.bullets.length + ')');
+        ok(w.bullets.every((b, i) => b.tracer === ((i + 1) % (key === 'do17z' ? 4 : 5) === 0)), 'belt: ' + key + ' tracers unchanged');
+        ok(JSON.stringify(p.beltPos) === pos, 'belt: ' + key + ' beltPos must not move');
+      }
+      for (const [key, part] of [['spit1', 'pilot'], ['spit1', 'engine'], ['spit1', 'fuel'], ['spit1', 'wingL'], ['do17z', 'engineL'], ['do17z', 'fuel'], ['bf110c4', 'engineL'], ['bf110c4', 'engineR'], ['bf110c4', 'fuel']]) {
+        const sig = (t) => JSON.stringify([t.hp, t.fire, !!t.coolantLeak, t.leakFixed, t.leakSeal]);
+        ok(sig(hit(key, part, undefined, 0.01, { rear: true })) === sig(hit(key, part, 'ball', 0.01, { rear: true })), 'belt: no kind must equal ball on ' + key + ' ' + part);
+      }
+    }
+    {   // 철갑: 방탄판 무시, 엔진 1.3배
+      const max = WW2_FIGHTER_HP.pilot;
+      for (const kind of [undefined, 'ball', 'inc', 'dw']) ok(hit('spit1', 'pilot', kind, 0.1, { rear: true }).hp.pilot === max, 'belt: armour must stop ' + kind);
+      ok(hit('spit1', 'pilot', 'ap', 0.1, { rear: true }).hp.pilot === max - 1, 'belt: ap must go through the armour');
+      ok(hit('spit1', 'pilot', 'ball', 0.1).hp.pilot === max - 1, 'belt: ball from the front must hit the pilot');
+      for (const [key, part] of [['spit1', 'engine'], ['do17z', 'engineL'], ['do17z', 'engineR'], ['bf110c4', 'engineL'], ['bf110c4', 'engineR']]) {
+        const base = hit(key, part, undefined, 0.99).hp[part];
+        const max2 = (WW2_AIRCRAFT[key].hp || WW2_FIGHTER_HP)[part];
+        ok(base === max2 - 1 && Math.abs(hit(key, part, 'ap', 0.99).hp[part] - (max2 - 1.3)) < 1e-9, 'belt: ap engine damage must be 1.3x on ' + key + ' ' + part);
+      }
+      ok(!hit('spit1', 'engine', 'ball', 0.06).coolantLeak && hit('spit1', 'engine', 'ap', 0.06).coolantLeak, 'belt: ap must raise the coolant puncture chance');
+    }
+    {   // 화재 확률의 문턱값을 이분 탐색으로 잰다
+      const chance = (key, part, kind) => {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (hit(key, part, kind, mid).fire > 0) lo = mid; else hi = mid; }
+        return lo;
+      };
+      for (const [key, part] of [['spit1', 'fuel'], ['do17z', 'fuel'], ['do17z', 'engineL'], ['bf110c4', 'fuel'], ['bf110c4', 'engineL']]) {
+        const ball = chance(key, part, 'ball'), ap = chance(key, part, 'ap'), inc = chance(key, part, 'inc'), dw = chance(key, part, 'dw');
+        ok(ball > 0 && Math.abs(ap - ball) < 1e-9 && inc > ball && dw > inc && Math.abs(inc / ball - 1.5) < 1e-6 && Math.abs(dw / ball - 2.5) < 1e-6,
+          'belt: fire chance on ' + key + ' ' + part + ' ball/ap/inc/dw ' + [ball, ap, inc, dw].join(' '));
+      }
+    }
+    {   // Do 17 이탈 점수와 명중 섬광 (탄에 붙은 kind 가 ww2StepBullets 를 거쳐 전해진다)
+      const strike = (targetKey, kind, isPlayer) => {
+        const w = ww2NewWorld(5);
+        const a = ww2NewPlane('spit1', [0, 3000, -300], 0, 100, { isPlayer }), t = ww2NewPlane(targetKey, [0, 3000, 0], 0, 0);
+        w.planes.push(a, t);
+        w.bullets.push({ pos: [0, 3000, -12], prev: [0, 3000, -12], vel: [0, 0, 900], t: 0, g: WW2_AIRCRAFT.spit1.guns[0], owner: a, tracer: false, kind });
+        ww2StepBullets(w, 1 / 30);
+        ok(w.hitFx.length === 1, 'belt: test bullet must hit ' + targetKey);
+        return { t, flash: !!(w.hitFx[0] && w.hitFx[0].flash) };
+      };
+      for (const kind of [undefined, 'ball', 'ap', 'inc', 'dw']) {
+        const want = kind === 'dw' ? 1.5 : 1;
+        const mine = strike('do17z', kind, true), mate = strike('do17z', kind, false);
+        ok(mine.t.myHits === want && !mine.t.mateHits, 'belt: player score for ' + kind + ' ' + mine.t.myHits);
+        ok(mate.t.mateHits === want && !mate.t.myHits, 'belt: wingman score for ' + kind + ' ' + mate.t.mateHits);
+        // 플레이어 명중 1 을 기준으로 환산한 아군 점수: dw 0.3, 그 밖 0.2
+        const share = (mate.t.mateHits || 0) / WW2_BOB0710.mateShare;
+        ok(Math.abs(share - want * 0.2) < 1e-9, 'belt: wingman share for ' + kind + ' ' + share);
+        ok(mine.flash === (kind === 'dw') && strike('bf109e', kind, true).flash === (kind === 'dw') && strike('bf110c4', kind, true).flash === (kind === 'dw'), 'belt: hit flash for ' + kind);
+      }
+    }
+    {   // 탈출 인계: 같은 기종의 새 기체가 탄띠를 이어 쓴다
+      const w = ww2NewMission({ mode: 'bob0710' }, 7), old = w.me;
+      old.belt = 'ap';
+      ok(ww2TakeOver(w) && w.me !== old && w.me.belt === 'ap', 'belt: takeover must keep the chosen belt: ' + w.me.belt);
+    }
+  }
+  {   // 8월 18일 Kenley 비행장 저고도 공습
+    const json = JSON.stringify;
+    const make = (seed, extra) => ww2NewMission(Object.assign({ mode: 'bob0818' }, extra), seed || 11);
+    const w = make();
+    const count = (world, key) => world.planes.filter((p) => p.key === key).length;
+    ok(count(w, 'do17z') === 6 && count(w, 'bf109e') === 4 && count(w, 'bf110c4') === 2 && count(w, 'spit1') === 8 && w.planes.length === 20, 'bob0818: lineup ' + w.planes.map((p) => p.key).join());
+    ok(!w.ships.length && w.objectives.length === 5 && ww2GroundTargets(w).length === 5, 'bob0818: no ships, five ground targets');
+    ok(w.field.name === 'Kenley 비행장' && WW2_FIELD.name === 'Manston 전진 비행장' && w.field !== WW2_FIELD && w.field.z === WW2_FIELD.z, 'bob0818: field name must be a copy');
+    ok(w.planes.filter((p) => p.spec.bomber).every((p) => p.aim === 0 && p.pos[1] >= 450 && p.pos[1] < 700), 'bob0818: bombers come in low without NaN aim');
+    ok(w.planes.every((p) => p.pos.every(Number.isFinite)) && w.planes.filter((p) => p.side === 'lw' && !p.spec.bomber).every((p) => p.station.every(Number.isFinite)), 'bob0818: finite positions');
+    const old = ww2NewMission({ mode: 'bob0710' }, 11);
+    ok(count(old, 'bf109e') === 4 && count(old, 'bf110c4') === 0 && old.field.name === 'Manston 전진 비행장', 'bob0710: lineup must not change');
+    const list = ww2EscortList(WW2_BOB0818);
+    list[0].count = 99;
+    ok(WW2_BOB0818.escorts[0].count === 4 && ww2EscortList(WW2_BOB0710)[0].count === 4, 'escort list must be a copy');
+    // Bf 110 은 폭격기 수에 섞이지 않는다
+    w.planes.filter((p) => p.key === 'bf110c4').forEach((p) => { p.alive = false; });
+    const r = ww2Result(w);
+    ok(r.missionId === 'bob0818' && r.total === 6 && r.stopped === 0 && r.bombersDown === 0 && r.fightersDown === 2, 'bob0818: Bf 110 is not a bomber ' + json(r));
+    // 판정 임계값: [부순 목표(관제탑 · 격납고, 하나에 1/9), 저지한 폭격기, 판정]
+    for (const [broken, stopped, want] of [[0, 3, '대승'], [1, 3, '대승'], [0, 2, '승리'], [2, 3, '승리'], [2, 1, '승리'], [3, 6, '패배'], [0, 0, '패배']]) {
+      const v = make();
+      ww2GroundTargets(v).filter((t) => t.sub !== 'runway').slice(0, broken).forEach((t) => { t.hp = 0; t.destroyed = true; });
+      v.planes.filter((p) => p.spec.bomber).slice(0, stopped).forEach((p) => { p.aborted = true; });
+      const got = ww2Result(v);
+      ok(got.grade === want, 'bob0818: ' + broken + ' targets, ' + stopped + ' stopped -> ' + got.grade + ', want ' + want);
+    }
+    {   // 요격이 없으면 폭탄이 비행장에 떨어진다
+      const v = make(3);
+      v.planes = v.planes.filter((p) => p === v.me || p.spec.bomber);
+      v.me.pos = [30000, 3000, 30000];
+      for (let i = 0; i < 60 * 400 && !v.resolved; i++) { ww2MissionStep(v, DT, false); v.events.length = 0; }
+      const got = ww2Result(v);
+      ok(v.resolved && got.grade === '패배' && got.stopped === 0 && got.airfieldDamage > 0.3, 'bob0818: unopposed raid must wreck the airfield ' + json(got));
+    }
+    const f = make();
+    ww2Forfeit(f);
+    ok(f.result.missionId === 'bob0818' && f.result.forfeit, 'bob0818: forfeit carries the mission id');
+    // 캠페인 2단계
+    const saved = ww2CampSanitize({ v: 1, step: 1, done: ['bob0710'] });
+    const brief = ww2CampBriefing(saved);
+    ok(saved.step === 1 && brief.missionId === 'bob0818' && brief.date === '1940-08-18' && brief.wingmen === WW2_BOB0818.wingmen, 'campaign: a finished 07-10 save continues with 08-18 ' + json(brief));
+    const fresh = ww2CampNew();
+    ok(json(ww2CampApplyResult(fresh, { missionId: 'bob0818', grade: '승리' })) === json(fresh), 'campaign: a later mission result must be ignored');
+    ok(json(ww2CampApplyResult(saved, { missionId: 'bob0710', grade: '승리' })) === json(saved), 'campaign: a replayed mission result must be ignored');
+    const next = ww2CampApplyResult(saved, { missionId: 'bob0818', grade: '패배' });
+    ok(next.step === 2 && next.done.join() === 'bob0710,bob0818' && next.airfield.damage === 0.4 && ww2CampFinished(next), 'campaign: 08-18 finishes the campaign ' + json(next));
+    for (const grade of ['대승', '승리', '패배']) {
+      ok(Math.abs(WW2_CAMPAIGN_MISSIONS.bob0818.effects[grade].airfield) > Math.abs(WW2_CAMPAIGN_MISSIONS.bob0710.effects[grade].airfield), 'campaign: 08-18 must hit the airfield harder: ' + grade);
+    }
+  }
   return { res, fails };
 })()
 `;
 
 // 화면 코드(main.js)를 가짜 DOM 위에서 돌려 입력 · 시점 · 그리기 · 결과 처리에 예외가 없는지 본다
-function runScreenCheck() {
-  const fails = [];
+// 가짜 DOM 화면 하나를 띄운다. storage 를 넘겨 다시 띄우면 새로고침과 같다
+function makeScreen(fails, storage) {
   const listeners = {};
   const listen = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
   const g2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (k === 'createLinearGradient' || k === 'createRadialGradient') ? () => ({ addColorStop() {} }) : k === 'measureText' ? (s) => ({ width: String(s).length * 7 }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
@@ -412,8 +948,10 @@ function runScreenCheck() {
     console, Math, JSON, Date, URLSearchParams,
     document: { getElementById: el }, location: { search: '', href: '' }, innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
     requestAnimationFrame: () => 0, addEventListener: listen,
-    localStorage: { data: {}, getItem(k) { return k in this.data ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } },
   };
+  Object.defineProperty(sandbox, 'localStorage', storage === 'blocked'
+    ? { get() { throw new Error('SecurityError'); } }   // 저장소 접근 자체가 막힌 브라우저
+    : { value: storage || makeStorage() });
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
   // index.html 의 로드 순서 그대로 (WebGL 렌더러는 제외: Canvas 2D 폴백을 쓴다)
@@ -438,10 +976,25 @@ function runScreenCheck() {
     fire('mousedown', { offsetX: h.x + h.w / 2, offsetY: h.y + h.h / 2 });
     fire('mouseup', {});
   };
+  return { sandbox, G, doc, el, g2d, fire, key, click };
+}
+
+function makeStorage(data) {
+  return {
+    data: Object.assign({}, data), writes: {},
+    getItem(k) { return k in this.data ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); this.writes[k] = (this.writes[k] || 0) + 1; },
+  };
+}
+
+function runScreenCheck() {
+  const fails = [];
+  const { sandbox, G, doc, el, g2d, fire, key, click } = makeScreen(fails);
+  const canvasEl = el('c');
   let seed = 5;
   const rnd01 = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const CODES = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ShiftLeft', 'AltLeft'];
-  for (const mode of ['bob0710', 'duel', 'free']) {
+  for (const mode of ['bob0710', 'bob0818', 'duel', 'free']) {
     click('mode:' + mode); click('skill:ace'); click('opt:rudder');
     if (G.S.opts.mode !== mode || G.S.opts.skill !== 'ace') fails.push('hangar selection not applied');
     click('launch');
@@ -551,10 +1104,370 @@ function runScreenCheck() {
   return fails;
 }
 
+// 두 번째 임무(bob0818, 지상 비행장 방어)의 화면: 임무 탭 · 폭발 · 구덩이 · 파괴된 건물 · 일시정지의 임무 종료 버튼
+function runBob0818ScreenCheck() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push('bob0818 screen: ' + m); };
+  const frames = (s, n) => { for (let i = 0; i < n; i++) { s.G.step(1 / 60); if (i % 30 === 0) s.G.render(); } };
+  // 그리기 호출 수: 목 canvas 의 그리기 함수를 세는 함수로 바꿔 둔다
+  const DRAWS = ['fill', 'stroke', 'arc', 'fillRect'];
+  const counter = (s) => {
+    const c = { fill: 0, stroke: 0, arc: 0, fillRect: 0 };
+    for (const k of DRAWS) s.g2d[k] = () => { c[k]++; };
+    return c;
+  };
+  const reset = (c) => { for (const k of DRAWS) c[k] = 0; };
+  const total = (c) => DRAWS.reduce((n, k) => n + c[k], 0);
+
+  // 1) 임무 탭: 화면 폭 안, 서로 겹치지 않음, 임무마다 하나, 창 크기를 바꿔도 같다
+  const tabs = (s, vw, vh) => {
+    s.sandbox.innerWidth = vw; s.sandbox.innerHeight = vh;
+    s.fire('resize', {});
+    s.G.render();
+    return s.G.S.hits.filter((h) => /^mode:/.test(h.act)).sort((a, b) => a.x - b.x);
+  };
+  {
+    const s = makeScreen(fails);
+    for (const [vw, vh] of [[1280, 720], [1024, 640], [1920, 1080]]) {
+      const t = tabs(s, vw, vh), tag = vw + 'x' + vh + ': ';
+      ok(t.some((h) => h.act === 'mode:bob0818') && t.some((h) => h.act === 'mode:bob0710'), tag + 'both campaign mission tabs must exist: ' + t.map((h) => h.act).join());
+      for (const h of t) ok(h.x >= 0 && h.y >= 0 && h.x + h.w <= vw && h.y + h.h <= vh && h.w > 20 && h.h > 10, tag + h.act + ' tab off screen or too small ' + JSON.stringify([h.x, h.y, h.w, h.h]));
+      for (let i = 1; i < t.length; i++) ok(t[i].x >= t[i - 1].x + t[i - 1].w - 0.01 || t[i].y >= t[i - 1].y + t[i - 1].h, tag + t[i - 1].act + ' and ' + t[i].act + ' tabs overlap');
+      ok(new Set(t.map((h) => h.act)).size === t.length, tag + 'duplicate tabs');
+      // 탭은 임무 선택 하나만 바꾼다
+      const m = t.find((h) => h.act === 'mode:bob0818');
+      s.fire('mousedown', { offsetX: m.x + m.w / 2, offsetY: m.y + m.h / 2 }); s.fire('mouseup', {});
+      ok(s.G.S.opts.mode === 'bob0818', tag + 'clicking the tab must select bob0818: ' + s.G.S.opts.mode);
+      s.G.render();
+      s.click('mode:bob0710');
+    }
+    s.sandbox.innerWidth = 1280; s.sandbox.innerHeight = 720; s.fire('resize', {});
+  }
+
+  // 2) 폭발 · 구덩이 · 파괴된 건물 · 손상된 관제탑이 그려진다
+  {
+    const s = makeScreen(fails);
+    s.click('mode:bob0818'); s.click('opt:ground'); s.click('launch');
+    const W = s.G.world;
+    ok(W && W.mode === 'bob0818' && W.me.onGround, 'ground sortie must start on the field');
+    if (!W || W.mode !== 'bob0818') return fails;
+    const c = counter(s);
+    const draw = () => { reset(c); try { s.G.render(); } catch (e) { fails.push('bob0818 screen: render threw: ' + e.message); } return total(c); };
+    const targets = ww2Targets(s);
+    const run = targets.find((o) => o.sub === 'runway'), tower = targets.find((o) => o.sub === 'tower'), hangars = targets.filter((o) => o.sub === 'hangar');
+    ok(run && tower && hangars.length === 3 && Array.isArray(run.craters), 'ground targets must exist');
+    const me = W.me, ahead = (d, side) => [me.pos[0] + me.B.f[0] * d + me.B.r[0] * (side || 0), 0, me.pos[2] + me.B.f[2] * d + me.B.r[2] * (side || 0)];
+    const base = draw();
+    ok(base > 0, 'the field must draw something: ' + base);
+
+    // 폭발: 0.2 / 1.0 / 2.5초. 한 개씩 쌓일 때마다 그리기 호출이 늘어야 한다
+    let prev = base;
+    for (const t of [0.2, 1.0, 2.5]) {
+      W.blasts.push({ pos: ahead(260 + t * 40, (t - 1) * 30), t, r: 25 });
+      const n = draw();
+      ok(n > prev, 'a blast at t=' + t + ' must add draw calls: ' + prev + ' -> ' + n);
+      prev = n;
+    }
+    const withBlasts = prev;
+    // 오래된 폭발은 화면에서 사라진다 (3초 안에 끝나는 임무 규칙과 같은 값으로)
+    W.blasts.push({ pos: ahead(300, 0), t: 0.2, r: 25 });
+    const flash = draw();
+    ok(flash > withBlasts, 'a fourth, fresh blast must add more: ' + withBlasts + ' -> ' + flash);
+    // 폭발이 많아도 그리기 호출은 무한히 늘지 않는다
+    for (let i = 0; i < 200; i++) W.blasts.push({ pos: ahead(200 + i, (i % 9 - 4) * 10), t: (i % 30) / 10, r: 20 });
+    const many = draw();
+    for (let i = 0; i < 400; i++) W.blasts.push({ pos: ahead(200 + (i % 300), (i % 9 - 4) * 10), t: (i % 30) / 10, r: 20 });
+    ok(draw() <= many * 1.05 + 5, 'blast drawing must be capped: ' + many + ' -> ' + draw());
+    W.blasts.length = 0;
+    ok(draw() <= base + 2, 'with the blasts gone the count must fall back: ' + base + ' vs ' + draw());
+
+    // 활주로 구덩이 다수
+    const before = draw();
+    for (let i = 0; i < 40; i++) run.craters.push({ pos: ahead(60 + i * 12, ((i % 5) - 2) * 8) });
+    const withCraters = draw();
+    ok(withCraters > before, 'runway craters must add draw calls: ' + before + ' -> ' + withCraters);
+    for (let i = 0; i < 400; i++) run.craters.push({ pos: ahead(60 + (i % 100) * 6, ((i % 5) - 2) * 8) });
+    const cratersMany = draw();
+    ok(cratersMany <= withCraters * 1.6 + 20, 'crater drawing must be capped at the newest ones: ' + withCraters + ' -> ' + cratersMany);
+    run.hp = run.maxHp * 0.3;
+    ok(draw() > 0, 'a damaged runway must draw');
+
+    // 격납고 파괴 · 관제탑 손상. 부서진 건물은 잔해와 연기로 그려지므로 호출이 는다
+    const faces = draw;   // 출발 위치(활주로 북쪽 끝, 남쪽을 봄)에서 격납고 · 관제탑이 정면에 보인다
+
+    const intact = faces();
+    tower.hp = tower.maxHp * 0.25;
+    const hurtTower = faces();
+    ok(hurtTower > 0, 'a damaged tower must draw: ' + hurtTower);
+    hangars[0].hp = 0; hangars[0].destroyed = true;
+    hangars[1].hp = 0; hangars[1].destroyed = true;
+    const rubble = faces();
+    ok(rubble > hurtTower, 'destroyed hangars must draw rubble: ' + hurtTower + ' -> ' + rubble);
+    tower.hp = 0; tower.destroyed = true;
+    hangars[2].hp = 0; hangars[2].destroyed = true;
+    const allDown = faces();
+    ok(allDown > 0 && Number.isFinite(allDown), 'a field with everything destroyed must draw: ' + allDown);
+    ok(allDown >= rubble - 5, 'a destroyed tower must not draw less than the standing one: ' + rubble + ' -> ' + allDown);
+
+    // 모든 상태를 한꺼번에: 폭발 + 구덩이 + 파괴 + 관제탑 손상 상태로 시간을 흘려도 예외가 없다
+    W.blasts.push({ pos: ahead(200, 0), t: 0.2, r: 25 }, { pos: ahead(260, 20), t: 1.0, r: 25 }, { pos: ahead(320, -20), t: 2.5, r: 25 });
+    tower.destroyed = false; tower.hp = tower.maxHp * 0.2;
+    try { frames(s, 60 * 20); } catch (e) { fails.push('bob0818 screen: stepping the damaged field threw: ' + e.message); }
+    ok(W.planes.every((p) => p.pos.every(Number.isFinite)), 'positions must stay finite on the damaged field');
+    ok(W.blasts.every((b) => b.t < 3), 'old blasts must be removed');
+    ok(draw() > 0, 'the damaged field must still draw after 20 s');
+    s.key('KeyP');
+    ok(s.G.paused, 'P must pause on the damaged field');
+    ok(draw() > 0, 'the pause menu on the damaged field must draw');
+    // 눈에 띄는 부작용 없음: 격납고에서 다시 07-10 을 고르면 그리기가 정상이다
+    s.key('Backspace');
+    ok(s.G.world === null, 'Backspace in the pause menu must return to the hangar');
+    s.click('mode:bob0710');
+    ok(draw() > 0, 'the hangar must draw after a bob0818 sortie');
+  }
+
+  // 3) 일시정지 메뉴: 폭격이 끝나기 전에는 임무 종료 버튼이 없고, 끝나면 클릭으로 임무를 끝낸다
+  {
+    const s = makeScreen(fails);
+    s.click('mode:bob0818'); s.click('opt:ground'); s.click('launch');
+    const W = s.G.world;
+    frames(s, 60);
+    s.key('KeyP');
+    s.G.render();
+    ok(s.G.paused && !s.G.S.hits.some((h) => h.act === 'end'), 'no end button while the raid is still on');
+    ok(s.G.S.hits.some((h) => h.act === 'resume'), 'resume button must exist');
+    s.G.act('end');
+    ok(!W.over, 'ending the mission before the raid is over must do nothing');
+    s.click('resume');
+    ok(!s.G.paused, 'resume must unpause');
+    // 폭격기를 모두 돌려보낸다 (임무 판정이 끝남)
+    for (const p of W.planes) if (p.spec.bomber) p.aborted = true;
+    for (let i = 0; i < 60 * 30 && !W.resolved; i++) s.G.step(1 / 60);
+    ok(W.resolved, 'the raid must resolve once every bomber has turned back');
+    s.key('KeyP');
+    s.G.render();
+    const end = s.G.S.hits.find((h) => h.act === 'end');
+    ok(!!end, 'the end button must exist in the pause menu once resolved');
+    if (end) {
+      ok(end.x >= 0 && end.y >= 0 && end.x + end.w <= 1280 && end.y + end.h <= 720 && end.w > 40 && end.h > 10, 'the end button must be on screen ' + JSON.stringify([end.x, end.y, end.w, end.h]));
+      const others = s.G.S.hits.filter((h) => h !== end && h.x < end.x + end.w && end.x < h.x + h.w && h.y < end.y + end.h && end.y < h.y + h.h);
+      ok(!others.length, 'the end button must not overlap other buttons: ' + others.map((h) => h.act).join());
+    }
+    const seen = [];
+    s.g2d.fillText = (t) => seen.push(String(t));
+    s.G.render();
+    delete s.g2d.fillText;
+    ok(seen.some((t) => /임무 종료 \(판정: (대승|승리|패배)\)/.test(t)), 'the end button must show the verdict: ' + seen.filter((t) => /종료/.test(t)).join('|'));
+    s.click('end');
+    ok(!s.G.paused, 'the end button must close the pause menu');
+    ok(!!W.over && W.result && W.result.missionId === 'bob0818', 'clicking end must finish the mission with a result: ' + W.over);
+    frames(s, 200);
+    s.G.render();
+    ok(s.G.S.hits.some((h) => h.act === 'hangar'), 'the result screen must have a hangar button');
+    s.click('hangar');
+    ok(s.G.world === null, 'the hangar button must leave the result screen');
+  }
+  return fails;
+}
+function ww2Targets(s) { return s.G.world.objectives.filter((o) => o.kind === 'ground'); }
+
+// 전황의 저장 · 반영(main.js)을 화면째 돌려 본다
+function runCampaignScreenCheck() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push('campaign screen: ' + m); };
+  const json = JSON.stringify;
+  const frames = (s, n) => { for (let i = 0; i < n; i++) { s.G.step(1 / 60); if (i % 30 === 0) s.G.render(); } };
+  const spits = (s) => s.G.world.planes.filter((p) => p.side === 'raf').length;
+  const fresh = (s) => json(s.G.S.camp) === json(new vm.Script('ww2CampNew()').runInContext(s.sandbox));
+  const synced = (s, store, m) => {
+    const saved = JSON.parse(store.data.ww2Campaign);
+    ok(s.G.S.camp.raf.pilots === s.G.S.pilots && saved.raf.pilots === s.G.S.pilots && store.data.ww2Pilots === String(s.G.S.pilots),
+      m + ' pilot counts differ: ' + [s.G.S.camp.raf.pilots, saved.raf.pilots, s.G.S.pilots, store.data.ww2Pilots].join(' '));
+  };
+  // 폭격기를 모두 돌려보내고 아군기 lost 대를 잃은 채 일시정지 메뉴에서 임무를 끝낸다
+  const finish = (s, lost, casualties) => {
+    const w = s.G.world;
+    w.planes.filter((p) => p.side === 'raf' && p !== w.me).slice(0, lost).forEach((p) => { p.alive = false; });
+    for (const p of w.planes) if (p.spec.bomber) p.hp.engineL = 0;
+    frames(s, 60);
+    w.casualties += casualties;
+    s.key('KeyP');
+    s.click('end');   // 종료 버튼은 모든 폭격 임무(07-10 · 08-18)의 일시정지 화면에 있다
+    frames(s, 200);
+  };
+
+  const store = makeStorage();
+  const a = makeScreen(fails, store);
+  ok(fresh(a), 'a first run must start a new campaign');
+  for (const mode of ['duel', 'free']) {
+    a.click('mode:' + mode); a.click('launch');
+    if (mode === 'duel') a.G.world.planes[1].alive = false;
+    else { a.key('Backspace'); a.key('Backspace'); }
+    frames(a, 200);
+    ok(a.G.world.over, mode + ' sortie must end');
+    if (mode === 'free') a.key('Backspace');   // 자유 비행에는 결과 화면이 없다
+    else a.click('hangar');
+    ok(fresh(a) && !store.writes.ww2Campaign, mode + ' must not touch the campaign');
+  }
+  a.click('mode:bob0710'); a.click('launch');
+  ok(spits(a) === 8, 'the first sortie flies 8 Spitfires: ' + spits(a));
+  finish(a, 3, 2);
+  const r = a.G.world.result;
+  ok(r && r.grade === '대승' && r.rafLost === 3 && r.casualties >= 2, 'the first sortie result ' + json(r));
+  const camp = a.G.S.camp;
+  ok(camp.step === 1 && camp.history.length === 1 && camp.raf.fighters === 6 && camp.luftwaffe.losses === r.bombersDown + r.fightersDown, 'the result must be applied once: ' + json(camp));
+  ok(a.G.S.pilots === 20 - r.casualties, 'casualties must leave the roster once: ' + a.G.S.pilots);
+  const after = json(camp);
+  frames(a, 600);
+  ok(json(a.G.S.camp) === after && store.writes.ww2Campaign === 1 && store.writes.ww2Pilots === 1, 'more frames must not settle again: ' + json(store.writes));
+  synced(a, store, 'after a sortie');
+  ok(store.data.ww2Campaign === after, 'the saved campaign must match the state');
+  a.click('hangar');
+
+  ok(a.G.S.opts.mode === 'bob0818' && !a.G.S.practice, 'the hangar must point at the next campaign mission: ' + a.G.S.opts.mode);
+  a.click('mode:duel'); a.click('launch'); a.key('KeyP'); a.key('Backspace');
+  ok(a.G.S.opts.mode === 'duel', 'a chosen practice mode must survive the hangar return');
+  const b = makeScreen(fails, store);   // 새로고침
+  ok(json(b.G.S.camp) === after && b.G.S.pilots === a.G.S.pilots, 'a reload must keep the campaign');
+  ok(b.G.S.opts.mode === 'bob0818', 'a reload must point at the next mission: ' + b.G.S.opts.mode);
+  // 차례가 아닌 캠페인 임무는 연습: 전황과 조종사 수가 그대로다
+  b.click('mode:bob0710');
+  ok(b.G.S.practice === true, 'a replayed mission must be marked as practice');
+  b.click('launch');
+  ok(b.G.S.practice === true && b.G.S.opts.campaign.missionId === null && spits(b) === 8, 'practice flies without campaign limits: ' + spits(b));
+  finish(b, 2, 1);
+  ok(b.G.world.result && json(b.G.S.camp) === after && b.G.S.pilots === a.G.S.pilots && store.writes.ww2Campaign === 1 && store.writes.ww2Pilots === 1, 'practice must not touch the campaign');
+  b.click('hangar');
+  ok(b.G.S.opts.mode === 'bob0818' && b.G.S.practice === false, 'the hangar must return to the campaign mission');
+  b.click('launch');
+  ok(b.G.world.mode === 'bob0818' && spits(b) === 6, 'the next sortie uses the reduced wingmen (6 Spitfires): ' + spits(b));
+  finish(b, 0, 1);
+  ok(b.G.S.camp.step === 2 && b.G.S.camp.history.length === 2 && b.G.S.camp.history[1].id === 'bob0818', 'the second mission must be applied: ' + json(b.G.S.camp));
+  synced(b, store, 'after the second mission');
+  b.click('hangar');
+  const done = json(b.G.S.camp.history), fighters = b.G.S.camp.raf.fighters, pilots = b.G.S.pilots;
+  b.click('launch');
+  finish(b, 0, 1);   // 남은 임무가 없어도 조종사 수는 줄고 전황과 맞아야 한다
+  ok(json(b.G.S.camp.history) === done && b.G.S.camp.step === 2 && b.G.S.camp.raf.fighters === fighters, 'a finished campaign must not change');
+  ok(b.G.S.pilots === pilots - b.G.world.result.casualties, 'casualties count after the campaign ends');
+  synced(b, store, 'after the campaign ends');
+  b.click('hangar');
+  // 08-18 차례에 조종사가 0명이면 그 임무를 포기한다
+  const late = makeStorage({ ww2Pilots: '0', ww2Campaign: json({ v: 1, step: 1, done: ['bob0710'] }) });
+  const d = makeScreen(fails, late);
+  ok(d.G.S.opts.mode === 'bob0818', 'a 07-10 save must continue with 08-18: ' + d.G.S.opts.mode);
+  d.click('launch');
+  frames(d, 200);
+  const dh = d.G.S.camp.history;
+  ok(dh.length === 1 && dh[0].id === 'bob0818' && dh[0].forfeit === true && d.G.S.camp.step === 2 && d.G.S.camp.airfield.damage === 0.4 && d.G.S.pilots === 20 && late.writes.ww2Campaign === 1, '08-18 forfeit must be applied once: ' + json(d.G.S.camp));
+  // 지금 격납고 화면은 07-10 을 골랐을 때만 초기화 버튼을 그린다
+  b.click('mode:bob0710');
+
+  // 초기화 버튼은 두 번 눌러야 한다
+  const before = json(b.G.S.camp);
+  b.click('opt:campReset'); b.G.render();
+  ok(json(b.G.S.camp) === before, 'one press must not reset the campaign');
+  b.click('opt:campReset'); b.G.render();
+  ok(fresh(b) && b.G.S.pilots === 20, 'two presses must reset the campaign');
+  synced(b, store, 'after a reset');
+  b.G.S.camp.raf.fighters = 1; b.G.S.camp.step = 1; b.G.S.pilots = 3;
+  b.G.campReset();
+  ok(fresh(b) && b.G.S.pilots === 20 && fresh(makeScreen(fails, store)), 'ww2CampReset must restore and save the initial state');
+
+  // 조종사 0명: 포기 결과도 한 번만 반영한다
+  const empty = makeStorage({ ww2Pilots: '0' });
+  const c = makeScreen(fails, empty);
+  ok(c.G.S.camp.raf.pilots === 0, 'the campaign follows the stored roster');
+  c.click('mode:bob0710'); c.click('launch');
+  frames(c, 200);
+  const h = c.G.S.camp.history;
+  ok(h.length === 1 && h[0].forfeit === true && c.G.S.camp.raf.fighters === 7 && c.G.S.camp.airfield.damage === 0.2, 'a forfeit must be applied once: ' + json(c.G.S.camp));
+  ok(empty.writes.ww2Campaign === 1 && empty.writes.ww2Pilots === 1, 'a forfeit must be saved once: ' + json(empty.writes));
+  ok(c.G.S.pilots === 20, 'the roster must refill to 20: ' + c.G.S.pilots);
+  synced(c, empty, 'after a forfeit');
+
+  // 깨진 저장값과 저장소 예외
+  for (const raw of ['{', 'null', '"x"', '[]']) ok(fresh(makeScreen(fails, makeStorage({ ww2Campaign: raw }))), 'broken save must start over: ' + raw);
+  const throwing = { getItem() { throw new Error('SecurityError'); }, setItem() { throw new Error('QuotaExceededError'); } };
+  for (const [name, storage] of [['throwing methods', throwing], ['blocked storage', 'blocked']]) {
+    try {
+      const s = makeScreen(fails, storage);
+      ok(fresh(s), name + ': must start a new campaign');
+      s.click('mode:bob0710'); s.click('launch');
+      finish(s, 1, 1);
+      ok(s.G.S.camp.history.length === 1 && s.G.S.camp.raf.pilots === s.G.S.pilots, name + ': the result must still apply');
+      s.click('hangar');
+      s.G.campReset(); s.G.render();
+      ok(fresh(s), name + ': reset must work');
+    } catch (e) { fails.push('campaign screen: ' + name + ' crashed: ' + e.message); }
+  }
+  return fails;
+}
+
+// 탄띠의 선택 · 저장 · 출격 적용 · HUD 를 화면째 돌려 본다
+function runBeltScreenCheck() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push('belt screen: ' + m); };
+  const frames = (s, n) => { for (let i = 0; i < n; i++) { s.G.step(1 / 60); if (i % 30 === 0) s.G.render(); } };
+  const hudNext = (s) => {
+    const seen = [];
+    s.g2d.fillText = (t) => seen.push(String(t));
+    s.G.render();
+    delete s.g2d.fillText;
+    return seen.filter((t) => t.startsWith('다음 ')).join();
+  };
+
+  const store = makeStorage();
+  const a = makeScreen(fails, store);
+  ok(a.G.S.opts.belt === 'std', 'the default belt is std');
+  a.G.render();
+  const acts = a.G.S.hits.map((h) => h.act).filter((x) => x.startsWith('belt:'));
+  ok(acts.join() === 'belt:std,belt:trace,belt:ap,belt:inc', 'the hangar needs four belt buttons: ' + acts.join());
+  for (const k of ['trace', 'inc', 'std', 'ap']) {
+    a.click('belt:' + k);
+    ok(a.G.S.opts.belt === k && store.data.ww2Belt === k, 'button must select and save ' + k);
+  }
+  a.G.act('belt:std'); a.G.act('belt:ap');
+  ok(a.G.S.opts.belt === 'ap' && store.data.ww2Belt === 'ap', 'act must save the belt');
+  const writes = store.writes.ww2Belt;
+  for (const bad of ['belt:zzz', 'belt:', 'belt', 'belt:toString', 'belt:__proto__']) a.G.act(bad);
+  ok(a.G.S.opts.belt === 'ap' && store.data.ww2Belt === 'ap' && store.writes.ww2Belt === writes, 'unknown keys must be ignored: ' + a.G.S.opts.belt);
+  a.G.S.opts.belt = 'ap';   // 위 검사가 실패해도 모르는 키로 격납고를 그리다 멈추지 않게 되돌린다
+  ok(makeScreen(fails, store).G.S.opts.belt === 'ap', 'a reload must keep the belt');
+  for (const raw of ['zzz', '', 'toString', '__proto__']) ok(makeScreen(fails, makeStorage({ ww2Belt: raw })).G.S.opts.belt === 'std', 'broken save must fall back to std: ' + raw);
+
+  a.click('mode:bob0710'); a.click('launch');
+  const me = a.G.world.me;
+  ok(me.belt === 'ap', 'the sortie must use the chosen belt: ' + me.belt);
+  const pos = JSON.stringify(me.beltPos);
+  ok(hudNext(a) === '다음 철', 'HUD next round must be ap: ' + hudNext(a));
+  for (let i = 0; i < 5; i++) a.G.render();
+  ok(JSON.stringify(me.beltPos) === pos, 'drawing the HUD must not advance the belt');
+  a.fire('mousedown', {}); a.G.step(1 / 60); a.fire('mouseup', {});
+  ok(me.fired === 8 && hudNext(a) === '다음 보', 'HUD must follow the belt after one salvo: ' + me.fired + ' ' + hudNext(a));
+  a.key('Backspace'); a.key('Backspace');
+  frames(a, 60 * 6);
+  ok(a.G.world.me !== me && a.G.world.me.alive && a.G.world.me.belt === 'ap', 'bail-out takeover must keep the belt: ' + a.G.world.me.belt);
+
+  const throwing = { getItem() { throw new Error('SecurityError'); }, setItem() { throw new Error('QuotaExceededError'); } };
+  for (const [name, storage] of [['throwing methods', throwing], ['blocked storage', 'blocked']]) {
+    try {
+      const s = makeScreen(fails, storage);
+      ok(s.G.S.opts.belt === 'std', name + ': default belt');
+      s.click('belt:inc'); s.click('mode:duel'); s.click('launch');
+      ok(s.G.S.opts.belt === 'inc' && s.G.world.me.belt === 'inc', name + ': the selection must still apply');
+    } catch (e) { fails.push('belt screen: ' + name + ' crashed: ' + e.message); }
+  }
+  return fails;
+}
+
 function runWw2Check() {
   const ctx = loadWw2();
   const out = new vm.Script(BODY, { filename: 'ww2_check' }).runInContext(ctx);
   out.fails.push(...runScreenCheck());
+  out.fails.push(...runBob0818ScreenCheck());
+  out.fails.push(...runCampaignScreenCheck());
+  out.fails.push(...runBeltScreenCheck());
   return out;
 }
 

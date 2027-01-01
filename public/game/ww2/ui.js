@@ -19,13 +19,24 @@ function calcSpeedAgility(ac, kt) {
 const KT = 1.94384;
 const WW2_SKILL_UI = { rookie: ['EASY', '#6cf'], regular: ['NORMAL', '#7dff8a'], ace: ['ACE', '#ff5a5a'] };
 const WW2_PART_NAMES = { pilot: '조종석', fuel: '연료탱크', engine: '엔진', engineL: '왼쪽 엔진', engineR: '오른쪽 엔진', wingL: '왼쪽 날개', wingR: '오른쪽 날개', tail: '꼬리', fuselage: '동체' };
+// 키 순서가 탭 순서이자 M 키 순환 순서다. date · goal 은 폭격 임무의 브리핑 머리글
 const WW2_MODE_UI = {
-  bob0710: { tab: 'M1 7/10 선단 방어', card: 'M1 // CONVOY DEFENCE — 7월 10일', result: 'M1 CONVOY DEFENCE' },
+  bob0710: { tab: 'M1 7/10 선단 방어', card: 'M1 // CONVOY DEFENCE — 7월 10일', result: 'M1 CONVOY DEFENCE', date: '1940년 7월 10일 13:30', goal: '선단 CW 3 을 지켜라' },
+  bob0818: { tab: 'M2 8/18 Kenley 방공', card: 'M2 // KENLEY DEFENCE — 8월 18일', result: 'M2 KENLEY DEFENCE', date: '1940년 8월 18일 13:20', goal: 'Kenley 비행장을 지켜라' },
   duel: { tab: '1대1 요격', card: 'DUEL // CHANNEL INTERCEPT', result: 'CHANNEL INTERCEPT' },
   free: { tab: '★ 아레나·자유비행', card: 'ARENA // FREE FLIGHT', result: 'FREE FLIGHT' },
 };
+// 지상 임무: 비행장이 목표다 (cfg.target === 'airfield')
+const ww2IsGround = (cfg) => !!cfg && cfg.target === 'airfield';
+const ww2ShortName = (key) => WW2_AIRCRAFT[key].name.replace(/ [A-Z]-\d+$/, '');
+const ww2Pct = (v) => Math.round(v * 100) + '%';
 const WW2_MARK_RANGE = 9000;
 const ww2Dist = (d) => (d < 1000 ? Math.round(d / 10) * 10 + 'm' : (d / 1000).toFixed(1) + 'km');
+// 탄종 표시: [HUD 약어, 색]
+const WW2_ROUND_UI = { ball: ['보', '#cfd8dc'], ap: ['철', '#5cf'], inc: ['소', '#ff9a4a'], dw: ['DW', '#ffea55'] };
+const ww2BeltMix = (k) => Object.keys(WW2_ROUNDS)
+  .map((r) => [WW2_ROUNDS[r].name, WW2_BELTS[k].rounds.filter((x) => x === r).length])
+  .filter((v) => v[1]).map((v) => v.join(' ')).join(' · ');
 
 function ww2Button(ctx, hits, x, y, w, h, label, act, on, col, size) {
   drawChamferBox(ctx, x, y, w, h, on ? 'rgba(50, 95, 55, 0.92)' : 'rgba(18, 28, 24, 0.80)', col || (on ? '#ff5' : '#365'), 6, on ? 2 : 1.3);
@@ -74,6 +85,29 @@ function ww2FillPoly(ctx, pts, col) {
   ctx.closePath(); ctx.fillStyle = col; ctx.fill();
 }
 
+// ---------- 전황 ----------
+const WW2_CAMP_CONFIRM_S = 3;
+// 초기화 버튼은 'opt:campReset' 이라, main.js 는 누를 때마다 S.opts.campReset 을 뒤집기만 한다.
+// 뒤집힌 것을 여기서 클릭 한 번으로 센다. 첫 클릭은 확인 대기, 제한 시간 안의 두 번째 클릭이 초기화다
+function ww2CampResetStep(S) {
+  if (S.campArm && S.t > S.campArm) S.campArm = 0;
+  const flip = !!S.opts.campReset;
+  if (flip === !!S.campSeen) return;
+  S.campSeen = flip;
+  if (S.campArm) { S.campArm = 0; window.WW2.campReset(); }
+  else S.campArm = S.t + WW2_CAMP_CONFIRM_S;
+}
+function ww2DrawCampaign(ctx, hits, S, brief, x, y, w, h, practice) {
+  const c = S.camp, bw = 118;
+  drawChamferBox(ctx, x, y, w, h, 'rgba(8, 20, 16, 0.94)', 'rgba(255, 210, 74, 0.55)', 8, 1.3);
+  const head = !brief.missionId ? '전황 · 캠페인 현재 단계 종료'
+    : practice ? `연습 · 현재 차례는 ${brief.date} ${brief.title}` : `전황 · ${brief.date} ${brief.title}`;
+  txtFit(ctx, head, x + 12, y + 20, w - bw - 32, '#ffd24a', 'left', 12, 8.5);
+  txtFit(ctx, `RAF 기체 ${c.raf.fighters}대 · 조종사 ${S.pilots}명 · 함께 뜨는 아군기 ${brief.wingmen}대`, x + 12, y + 43, w - 24, '#8de4ff', 'left', 12, 8.5);
+  txtFit(ctx, `비행장 피해 ${Math.round(c.airfield.damage * 100)}% · 독일군 누적 손실 ${c.luftwaffe.losses}기`, x + 12, y + 63, w - 24, '#bfe8d0', 'left', 12, 8.5);
+  ww2Button(ctx, hits, x + w - bw - 8, y + 6, bw, 22, S.campArm ? '다시 눌러 확정' : '전황 초기화', 'opt:campReset', false, S.campArm ? '#ff6a5a' : '#365', 11);
+}
+
 // ---------- 격납고 ----------
 function ww2DrawHangar(ctx, S) {
   const hits = S.hits = [];
@@ -100,8 +134,9 @@ function ww2DrawHangar(ctx, S) {
   const half = (usableW - 36 - 8) / 2;
   ww2Button(ctx, hits, padX + 18, topY + 65, half, 24, '◀ [Backspace] 본편 격납고', 'main', false, '#4ab8e8', 11);
   ww2Button(ctx, hits, padX + 26 + half, topY + 65, half, 24, '[H] 조작 · 비행 요령', 'help', false, '#58d8ff', 11);
-  const third = (usableW - 36 - 16) / 3;
-  Object.keys(WW2_MODE_UI).forEach((k, i) => ww2Button(ctx, hits, padX + 18 + i * (third + 8), topY + 95, third, 26, WW2_MODE_UI[k].tab, 'mode:' + k, o.mode === k));
+  const modeKeys = Object.keys(WW2_MODE_UI), tabGap = 8;
+  const tabW = (usableW - 36 - tabGap * (modeKeys.length - 1)) / modeKeys.length;
+  modeKeys.forEach((k, i) => ww2Button(ctx, hits, padX + 18 + i * (tabW + tabGap), topY + 95, tabW, 26, WW2_MODE_UI[k].tab, 'mode:' + k, o.mode === k));
 
   const mainY = topY + topH + 10, mainH = VH - mainY - 48;
   const leftW = Math.max(240, Math.floor(usableW * 0.23)), rightW = Math.max(320, Math.floor(usableW * 0.31));
@@ -116,22 +151,40 @@ function ww2DrawHangar(ctx, S) {
   ctx.fillStyle = '#ff5'; ctx.fillRect(leftX + 12, mainY + 50, 4, 40);
   txtFit(ctx, spec.name, leftX + 24, mainY + 69, leftW - 46, '#ff5', 'left', 16, 10);
   txtFit(ctx, 'RAF 단발 요격 전투기', leftX + 24, mainY + 89, leftW - 44, '#bfe8d0', 'left', 11, 8.5);
-  const bob = o.mode === 'bob0710';
-  const brief = bob ? [
-    ['1940년 7월 10일 13:30', '#ffd24a'], ['선단 CW 3 을 지켜라', '#fff'],
-    [`적: Do 17 ×${WW2_BOB0710.bombers} · Bf 109 ×${WW2_BOB0710.escorts}`, '#ff9a8a'],
-    [`아군: Spitfire ×${WW2_BOB0710.wingmen + 1} · 상선 ${WW2_BOB0710.ships}척`, '#8de4ff'],
-    ['승리: 침몰 1척 이하 · 저지 1기', '#bfe8d0'], ['대승: 침몰 0 · 저지 2기', '#bfe8d0'],
-    [`Do 17 은 ${WW2_BOB0710.abortHits}발 맞으면 이탈`, '#ffd24a'], [`(아군 탄은 ${1 / WW2_BOB0710.mateShare}발로 센다)`, '#ffd24a'],
+  const cfg = ww2MissionCfg(o.mode), bob = !!cfg, gnd = ww2IsGround(cfg), practice = bob && S.practice;
+  if (bob) ww2CampResetStep(S);
+  else S.campArm = 0;
+  const camp = bob ? ww2CampBriefing(S.camp) : null, mui = WW2_MODE_UI[o.mode];
+  // 연습은 전황 조건 없이 임무 기본 편성으로 뜬다 (main.js start 와 같은 규칙)
+  const wingmen = bob ? (practice ? cfg.wingmen : camp.wingmen) : 0;
+  const verdict = gnd ? (cfg.verdict || WW2_GROUND_VERDICT) : null;
+  const brief = !bob ? [] : [
+    [mui.date, '#ffd24a'], [mui.goal, '#fff'],
+    ...(practice ? [['연습 — 전황에 반영되지 않는다', '#ffd24a']] : []),
+    ...(gnd ? [
+      [`적: Do 17 ×${cfg.bombers}`, '#ff9a8a'],
+      [`호위: ${ww2EscortList(cfg).map((e) => `${ww2ShortName(e.key)} ×${e.count}`).join(' · ')}`, '#ff9a8a'],
+      [`아군: Spitfire ×${wingmen + 1} · ${cfg.fieldName}`, '#8de4ff'],
+      [`승리: 피해 ${ww2Pct(verdict.win.damage)} 이하 · 저지 ${verdict.win.stopped}기`, '#bfe8d0'],
+      [`대승: 피해 ${ww2Pct(verdict.great.damage)} 이하 · 저지 ${verdict.great.stopped}기`, '#bfe8d0'],
+    ] : [
+      [`적: Do 17 ×${cfg.bombers} · ${ww2EscortList(cfg).map((e) => `${ww2ShortName(e.key)} ×${e.count}`).join(' · ')}`, '#ff9a8a'],
+      [`아군: Spitfire ×${wingmen + 1} · 상선 ${cfg.ships}척`, '#8de4ff'],
+      ['승리: 침몰 1척 이하 · 저지 1기', '#bfe8d0'], ['대승: 침몰 0 · 저지 2기', '#bfe8d0'],
+    ]),
+    [`Do 17 은 명중 점수 ${cfg.abortHits}이면 이탈`, '#ffd24a'], [`(아군 탄 ${cfg.mateShare}발을 1발로 센다)`, '#ffd24a'],
     ['비행장에 착륙하면 재보급·수리', '#bfe8d0'], ['탈출하거나 격추되면', '#bfe8d0'], ['남은 아군기로 옮긴다', '#bfe8d0'],
-    [`전대 조종사 ${S.pilots} / ${WW2_PILOTS}명`, '#8de4ff'], ['(중상 · 전사 1명당 -1)', '#8de4ff'],
-    ...(S.pilots ? [] : [['조종사 0명: 이번 출격은 자동 패배', '#ff6a5a'], [`그 다음 출격에 ${WW2_PILOTS}명 충원`, '#ff6a5a']]),
-  ] : [];
+    ...(practice ? [['조종사 · 기체 수는 그대로', '#8de4ff']] : [
+      [`전대 조종사 ${S.pilots} / ${WW2_PILOTS}명`, '#8de4ff'], ['(중상 · 전사 1명당 -1)', '#8de4ff'],
+      ...(S.pilots ? [] : [['조종사 0명: 이번 출격은 자동 패배', '#ff6a5a'], [`그 다음 출격에 ${WW2_PILOTS}명 충원`, '#ff6a5a']]),
+    ]),
+  ];
   brief.forEach(([t, col], i) => {
     const y = mainY + 122 + i * 22;
     if (y < mainY + mainH - 32) txtFit(ctx, t, leftX + 16, y, leftW - 32, col, 'left', 12, 8.5);
   });
-  txtFit(ctx, o.mode === 'free' ? '상대 없음' : `상대: ${bob ? 'Do 17 Z-2 · ' : ''}${foe.name} (Luftwaffe)`, leftX + 14, mainY + mainH - 10, leftW - 28, '#9ab', 'left', 11, 8);
+  const foes = bob ? ['do17z', ...ww2EscortList(cfg).map((e) => e.key)].map((k) => WW2_AIRCRAFT[k].name).join(' · ') : foe.name;
+  txtFit(ctx, o.mode === 'free' ? '상대 없음' : `상대: ${foes} (Luftwaffe)`, leftX + 14, mainY + mainH - 10, leftW - 28, '#9ab', 'left', 11, 8);
 
   // 중: 3D 전시
   drawChamferBox(ctx, centerX, mainY, centerW, mainH, 'rgba(8, 22, 18, 0.88)', 'rgba(90, 200, 145, 0.5)', 14, 1.8);
@@ -155,12 +208,13 @@ function ww2DrawHangar(ctx, S) {
   let f = [Math.sin(yaw), 0, Math.cos(yaw)], u = [0, 1, 0], r = V.cross(u, f);
   f = rotV(f, [1, 0, 0], tilt); u = rotV(u, [1, 0, 0], tilt); r = rotV(r, [1, 0, 0], tilt);
   ww2DrawModel(ctx, 'spit1', pos, { r, u, f });
+  if (bob) ww2DrawCampaign(ctx, hits, S, camp, centerX + 12, mainY + mainH - 86, centerW - 24, 76, practice);
 
   // 우: 제원 · 무장 · 보조 · 출격
   drawChamferBox(ctx, rightX, mainY, rightW, mainH, 'rgba(8, 20, 16, 0.90)', 'rgba(90, 180, 130, 0.45)', 12, 1.5);
   const x = rightX + 18, w = rightW - 36;
   txt(ctx, 'PERFORMANCE SPECS', x, mainY + 26, '#7dff8a', 'left', 13);
-  const launchH = 46, fixedH = 204 + launchH;
+  const launchH = 46, fixedH = 250 + launchH;
   const rows = [
     ['최고 속도 (해면 / 5,000m)', '246 / 308 kt', 0.62, '#ffaa44'],
     ['상승률', '약 14 m/s', 0.70, '#5cf'],
@@ -176,13 +230,16 @@ function ww2DrawHangar(ctx, S) {
   drawChamferBox(ctx, x, y + 14, w, 40, 'rgba(45, 95, 60, 0.82)', '#ff5', 7, 2);
   txtFit(ctx, '▶ SET 1', x + 12, y + 30, w - 24, '#ff5', 'left', 12, 9);
   txtFit(ctx, '.303 Browning ×8 (각 300발 · 수렴 250m) · GM2 조준기', x + 12, y + 47, w - 24, '#fff', 'left', 12, 8.5);
-  y += 66;
+  const beltW = (w - 18) / 4;
+  Object.keys(WW2_BELTS).forEach((k, i) => ww2Button(ctx, hits, x + i * (beltW + 6), y + 60, beltW, 24, WW2_BELTS[k].name, 'belt:' + k, o.belt === k, o.belt === k ? '#7dff8a' : '#365', 11));
+  txtFit(ctx, `탄띠 구성: ${ww2BeltMix(o.belt)}`, x, y + 98, w, '#bfe8d0', 'left', 11, 8.5);
+  y += 112;
   txt(ctx, '조작 보조', x, y + 8, '#8de4ff', 'left', 11);
   const bw = (w - 6) / 2;
   [['rudder', '자동 러더'], ['radiator', '자동 냉각기'], ['smooth', '입력 완화'], ['marks', '표적 표시']].forEach(([k, label], i) => {
     ww2Button(ctx, hits, x + (i % 2) * (bw + 6), y + 14 + Math.floor(i / 2) * 28, bw, 24, `${label}: ${o[k] ? 'ON' : 'OFF'}`, 'opt:' + k, o[k], o[k] ? '#7dff8a' : '#365', 11);
   });
-  if (o.mode === 'bob0710') ww2Button(ctx, hits, x, y + 70, w, 24, o.ground ? '출격 방식: 비행장 스크램블 (이륙부터)' : '출격 방식: 선단 상공 초계 (공중 시작)', 'opt:ground', o.ground, o.ground ? '#7dff8a' : '#365', 11);
+  if (bob) ww2Button(ctx, hits, x, y + 70, w, 24, o.ground ? '출격 방식: 비행장 스크램블 (이륙부터)' : gnd ? '출격 방식: 비행장 상공 초계 (공중 시작)' : '출격 방식: 선단 상공 초계 (공중 시작)', 'opt:ground', o.ground, o.ground ? '#7dff8a' : '#365', 11);
   drawChamferBox(ctx, x, mainY + mainH - launchH - 12, w, launchH, 'rgba(28, 92, 54, 0.94)', '#7dff8a', 8, 2);
   txtFit(ctx, '▶ [Enter] SORTIE LAUNCH (작전 출격)', x + w / 2, mainY + mainH - 12 - launchH / 2 + 5, w - 20, '#fff', 'center', 15, 10);
   hits.push({ x, y: mainY + mainH - launchH - 12, w, h: launchH, act: 'launch' });
@@ -354,24 +411,36 @@ function ww2DrawPanels(ctx, S) {
     txt(ctx, String(cnt), wx + ww - 14, ry + 14, cnt > 0 ? '#fff' : '#ff5555', 'right', 13);
     ry += rowH;
   }
-  txtFit(ctx, `명중 ${me.hits} / 발사 ${me.fired}`, wx + 14, ry + 14, ww - 26, '#8ab', 'left', 11, 8.5);
+  // 다음 탄종: 첫 탄띠 기총의 1번 총 기준. ww2BeltKind 는 순환 칸을 넘기므로 부르지 않고 읽기만 한다
+  const gi = me.spec.guns.findIndex((g) => g.belt), belt = gi >= 0 && me.ammo[gi] > 0 && WW2_BELTS[me.belt];
+  txtFit(ctx, `명중 ${me.hits} / 발사 ${me.fired}`, wx + 14, ry + 14, belt ? ww - 100 : ww - 26, '#8ab', 'left', 11, 8.5);
+  if (belt) {
+    const [abbr, col] = WW2_ROUND_UI[belt.rounds[me.beltPos[gi][0] % belt.rounds.length]];
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(wx + ww - 68, ry + 10, 3.5, 0, Math.PI * 2); ctx.fill();
+    txt(ctx, `다음 ${abbr}`, wx + ww - 14, ry + 14, col, 'right', 11);
+  }
 
   // 좌상: 임무 카드
-  const cardW = Math.min(430, Math.floor(VW * 0.34)), mode = WW2_MODE_UI[W.mode];
+  const cardW = Math.min(430, Math.floor(VW * 0.34)), mode = WW2_MODE_UI[W.mode], cfg = ww2MissionCfg(W.mode);
   drawChamferBox(ctx, 16, 14, cardW, 64, 'rgba(6, 18, 14, 0.78)', '#7dff8a', 8, 1.6);
   ctx.fillStyle = '#7dff8a'; ctx.fillRect(16, 14, 4, 64);
-  txtFit(ctx, mode.card, 28, 32, cardW - 20, '#7dff8a', 'left', 13, 9.5);
+  txtFit(ctx, mode.card + (cfg && S.practice ? ' · 연습' : ''), 28, 32, cardW - 20, '#7dff8a', 'left', 13, 9.5);
   const lw = W.planes.filter((p) => p.side === 'lw');
   let line2 = '실속 · 스핀 · 사격 연습', line3 = '영국 해협 상공  ·  북쪽이 영국 해안';
   if (W.mode === 'duel') {
     const foe = W.planes[1];
     line2 = `적기 ${foe.alive ? 1 : 0}기 (${foe.spec.name})`;
-  } else if (W.mode === 'bob0710') {
+  } else if (cfg) {
     const bombers = lw.filter((p) => p.spec.bomber), armed = bombers.filter((p) => p.alive && !p.released && !p.aborted).length;
-    const stopped = bombers.filter((p) => !p.released && (p.aborted || !p.alive)).length;
+    const stopped = bombers.filter((p) => !p.released && (p.aborted || !p.alive)).length, gnd = ww2IsGround(cfg);
+    const escorts = lw.filter((p) => !p.spec.bomber && p.alive).length;
     line2 = W.resolved ? `폭격 종료  ·  저지 ${stopped}/${bombers.length}  ·  착륙하면 귀환`
-      : `폭탄 실은 Do 17 ${armed}기  ·  저지 ${stopped}  ·  Bf 109 ${lw.filter((p) => !p.spec.bomber && p.alive).length}기`;
-    line3 = `상선 ${W.ships.filter((x) => !x.sunk).length}/${W.ships.length}척  ·  아군기 ${W.planes.filter((p) => p.side === 'raf' && p.alive).length}/${W.planes.filter((p) => p.side === 'raf').length}`;
+      : `폭탄 실은 Do 17 ${armed}기  ·  저지 ${stopped}  ·  ${gnd ? '호위기' : 'Bf 109'} ${escorts}기`;
+    const mates = `아군기 ${W.planes.filter((p) => p.side === 'raf' && p.alive).length}/${W.planes.filter((p) => p.side === 'raf').length}`;
+    if (gnd) {
+      const targets = ww2GroundTargets(W);
+      line3 = `비행장 피해 ${ww2Pct(ww2AirfieldDamage(W))}  ·  남은 목표 ${targets.filter((t) => !t.destroyed).length}/${targets.length}  ·  ${mates}`;
+    } else line3 = `상선 ${W.ships.filter((x) => !x.sunk).length}/${W.ships.length}척  ·  ${mates}`;
   }
   txtFit(ctx, line2, 28, 51, cardW - 20, '#e8f6ee', 'left', 12, 9);
   txtFit(ctx, line3, 28, 69, cardW - 20, '#8de4ff', 'left', 11, 8.5);
@@ -462,7 +531,7 @@ function ww2DrawHud(ctx, S) {
 function ww2DrawPause(ctx, S) {
   const hits = S.hits = [];
   ctx.fillStyle = 'rgba(4, 10, 14, 0.78)'; ctx.fillRect(0, 0, VW, VH);
-  const canEnd = S.world.mode === 'bob0710' && S.world.resolved && !S.world.over;
+  const canEnd = !!ww2MissionCfg(S.world.mode) && S.world.resolved && !S.world.over;
   const mw = Math.min(568, VW - 32), mh = canEnd ? 262 : 218, mx = (VW - mw) / 2, my = (VH - mh) / 2;
   drawChamferBox(ctx, mx, my, mw, mh, 'rgba(8, 18, 16, 0.96)', '#7dff8a', 12, 2.2);
   ctx.fillStyle = '#7dff8a'; ctx.fillRect(mx + 14, my + 12, 4, 34);
@@ -483,6 +552,20 @@ function ww2DrawPause(ctx, S) {
   if (canEnd) btn(px, my + 208, pw, 38, `■ 임무 종료 (판정: ${ww2Result(S.world).grade})`, 'end', 'rgba(28, 72, 92, 0.94)', '#8de4ff', '#fff');
 }
 
+// 이번 출격이 전황에 남긴 변화 한 줄. 출격 때의 브리핑(S.opts.campaign)과 지금 전황을 비교한다
+function ww2CampChangeLine(S) {
+  const before = S.opts.campaign, c = S.camp;
+  if (before.practice) return '연습 출격 — 전황에 반영되지 않았다';
+  if (!before.missionId) return '캠페인 현재 단계 종료 · 기체·비행장 전황은 그대로';
+  const h = c.history[c.history.length - 1];
+  const d = WW2_CAMPAIGN_MISSIONS[h.id].effects[h.grade].fighters - h.rafLost;
+  const left = c.raf.fighters;
+  // 0대가 되면 잘려 나간 몫을 알 수 없어 증감은 적지 않는다
+  const fighters = left > 0 ? `RAF 기체 ${d > 0 ? '+' : ''}${d} (남은 ${left}대)` : 'RAF 기체 0대';
+  const end = ww2CampBriefing(c).missionId ? '' : ' · 캠페인 현재 단계 종료';
+  return `전황 · 비행장 피해 ${Math.round(before.airfieldDamage * 100)}% → ${Math.round(c.airfield.damage * 100)}% · ${fighters}${end}`;
+}
+
 function ww2DrawResult(ctx, S) {
   const hits = S.hits = [];
   const me = S.me, W = S.world, r = W.result;
@@ -492,19 +575,23 @@ function ww2DrawResult(ctx, S) {
   const accuracy = ['기총 명중률', `${me.fired ? Math.round(me.hits / me.fired * 100) : 0}% (${me.hits}/${me.fired})`];
   const damage = Object.keys(me.hp).filter((k) => ww2Health(me, k) < 1).map((k) => WW2_PART_NAMES[k]).join(' · ') || '없음';
   const verdict = (v) => (v === '전사' ? v : '탈출 — ' + v);
+  const gnd = ww2IsGround(ww2MissionCfg(W.mode)), practice = !!ww2MissionCfg(W.mode) && S.practice;
   const rows = r && r.forfeit ? [
     ['사유', '출격할 조종사가 없어 임무를 포기'],
     ['전대 조종사', `0명 → ${S.pilots}명 충원`],
   ] : r ? [
     time,
-    ['상선 손실', `${r.sunk}척 / ${r.ships}척`],
+    ...(gnd ? [
+      ['비행장 피해', ww2Pct(r.airfieldDamage || 0)],
+      ['파괴된 목표', `${r.groundDestroyed || 0}개 / ${r.groundTotal || 0}개`],
+    ] : [['상선 손실', `${r.sunk}척 / ${r.ships}척`]]),
     ['폭격 저지', `${r.stopped}기 / ${r.total}기`],
     ['격추 (폭격기 · 전투기)', `${r.bombersDown} · ${r.fightersDown} (내 격추 ${r.kills})`],
     ['아군기 손실', `${r.rafLost}기`],
     accuracy,
     ['내 조종사', r.myPilots.map(verdict).join(' · ') || '무사 귀환'],
     ['아군 조종사', r.matePilots.map(([v, n]) => `${v} ${n}`).join(' · ') || '손실 없음'],
-    ['전대 조종사', `${S.pilots} / ${WW2_PILOTS}명${r.casualties ? ` (-${r.casualties})` : ''}`],
+    ['전대 조종사', practice ? `${S.pilots} / ${WW2_PILOTS}명 (연습: 변동 없음)` : `${S.pilots} / ${WW2_PILOTS}명${r.casualties ? ` (-${r.casualties})` : ''}`],
   ] : [
     time, accuracy,
     ['남은 탄약', String(me.ammo.reduce((s, a) => s + a, 0))],
@@ -521,6 +608,7 @@ function ww2DrawResult(ctx, S) {
     txtFit(ctx, k, bx + 48, by + 108 + i * rowH, bw * 0.3, '#9bc', 'left', 14, 10);
     txtFit(ctx, v, bx + bw - 48, by + 108 + i * rowH, bw * 0.55, '#fff', 'right', 14, 9);
   });
+  if (ww2MissionCfg(W.mode) && S.opts.campaign) txtFit(ctx, ww2CampChangeLine(S), VW / 2, by + 117 + rows.length * rowH, bw - 56, '#ffd24a', 'center', 13, 9);
   const half = (bw - 66) / 2, y = by + bh - 66;
   drawChamferBox(ctx, bx + 28, y, half, 44, 'rgba(28, 92, 54, 0.94)', '#7dff8a', 7, 2);
   txtFit(ctx, '▶ [Enter] 재출격', bx + 28 + half / 2, y + 28, half - 16, '#fff', 'center', 14, 10);

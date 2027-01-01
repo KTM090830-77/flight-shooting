@@ -60,6 +60,7 @@ function ww2NewPlane(key, pos, heading, speed, opts) {
     fire: 0, alive: true, deadBy: null,
     ammo: spec.guns.map((g) => g.ammo * g.pos.length),
     gunT: spec.guns.map(() => 0),
+    belt: o.belt || 'std', beltPos: spec.guns.map((g) => g.pos.map((_, i) => i)),   // 탄띠 구성과 총마다의 순환 칸. 재보급해도 유지한다
     turretAmmo: (spec.turrets || []).map(() => spec.gun.ammo),
     turretT: (spec.turrets || []).map(() => 0),
     fired: 0, hits: 0,
@@ -90,6 +91,12 @@ function ww2EngineFactor(p) {
   return p.hp.engineL == null ? one('engine') : (one('engineL') + one('engineR')) / 2;
 }
 
+// 냉각수 · 과열 · 비상 출력 초과가 적용되는 액랭 엔진 부위. 공랭(Do 17)은 빈 목록이다.
+// 쌍발도 냉각수 · 온도는 기체 하나의 상태로 둔다 (게임 단순화: 한쪽이 뚫려도 양쪽이 함께 뜨거워진다)
+function ww2CooledParts(p) {
+  if (p.hp.engine != null) return ['engine'];
+  return p.spec.engine.liquidCooled ? ['engineL', 'engineR'] : [];
+}
 // 냉각수 구멍 하나. 가벼우면 약 5분, 여러 곳이 뚫리면 약 1분 안에 엔진이 멈춘다
 function ww2PunctureCoolant(p, shell) {
   p.coolantLeak = true;
@@ -128,15 +135,18 @@ function ww2StepEngine(p, rho, iasMs, dt) {
   const cooling = (p.assist.radiator ? H.autoRadiator : 1) * (0.45 + 0.55 * p.rad) * Math.sqrt(Math.max(0.25, iasMs / 100)) * fill;
   let target = Math.min(H.maxC, 15 + 78 * Math.pow(load, 1.5) * (wep ? WW2_WEP_TYPES[wepSpec.type].heat : 1) / cooling);
   // 제한 시간 안의 비상 출력은 엔진과 냉각 계통이 멀쩡하면 과열까지 가지 않는다
-  if (wep && !over && p.coolant >= 1 && (p.hp.engine == null || ww2Health(p, 'engine') >= 1)) target = Math.min(target, H.capC);
+  const cooled = ww2CooledParts(p);
+  if (wep && !over && p.coolant >= 1 && cooled.every((part) => ww2Health(p, part) >= 1)) target = Math.min(target, H.capC);
   p.temp += (target - p.temp) * Math.min(1, dt / 45);
-  if (p.temp > WW2_FM.overheatC && p.hp.engine != null) p.hp.engine = Math.max(0, p.hp.engine - (p.temp - WW2_FM.overheatC) * 0.02 * dt);
+  if (p.temp > WW2_FM.overheatC) for (const part of cooled) p.hp[part] = Math.max(0, p.hp[part] - (p.temp - WW2_FM.overheatC) * 0.02 * dt);
   if (over) {
     p.wepOver += dt;
     const rate = H.overRate[0] + (H.overRate[1] - H.overRate[0]) * Math.min(1, p.wepOver / H.overRamp);
-    if (p.hp.engine > 0 && p.rand() < rate * dt) {
-      p.hp.engine = Math.max(0, p.hp.engine - (H.overDmg[0] + (H.overDmg[1] - H.overDmg[0]) * p.rand()));
-      p.wepHits++;
+    for (const part of cooled) {   // 쌍발은 엔진마다 따로 상한다
+      if (p.hp[part] > 0 && p.rand() < rate * dt) {
+        p.hp[part] = Math.max(0, p.hp[part] - (H.overDmg[0] + (H.overDmg[1] - H.overDmg[0]) * p.rand()));
+        p.wepHits++;
+      }
     }
   } else if (p.wepLeft > 5) p.wepOver = 0;
   // 80도 아래로 식히면 비상 출력 시간이 조금씩 돌아온다. 차가울수록 빠르다

@@ -38,36 +38,49 @@ function ww2Local(plane, pt) {
   return [V.dot(d, plane.B.r), V.dot(d, plane.B.u), V.dot(d, plane.B.f)];
 }
 
-function ww2Damage(world, target, part, dmg, fromRear, attacker, shell) {
+// gi 번 기총의 mi 번 총이 이번에 쏘는 탄종. 탄띠를 쓰지 않는 기총이면 undefined
+function ww2BeltKind(p, gi, mi) {
+  const belt = p.spec.guns[gi].belt && WW2_BELTS[p.belt];
+  if (!belt) return undefined;
+  const i = p.beltPos[gi][mi];
+  p.beltPos[gi][mi] = (i + 1) % belt.rounds.length;
+  return belt.rounds[i % belt.rounds.length];
+}
+// kind 는 WW2_ROUNDS 의 탄종 (없으면 탄종 효과 없음)
+function ww2Damage(world, target, part, dmg, fromRear, attacker, shell, kind) {
   const rnd01 = world.rand;
+  const round = (kind && WW2_ROUNDS[kind]) || {};
+  const fireMul = round.fire || 1;
+  const engineMul = (part === 'engine' || part === 'engineL' || part === 'engineR') && round.engine || 1;
   const bomber = !!target.spec.bomber;
   target.lastHit = part;
   target.damaged = true;
   target.hitT = world.t;
   if (attacker && attacker.isPlayer) target.byPlayer = true;
   if (bomber) {   // 폭격기 이탈 판정용 명중 수
-    if (attacker && attacker.isPlayer) target.myHits = (target.myHits || 0) + 1;
-    else target.mateHits = (target.mateHits || 0) + 1;
+    if (attacker && attacker.isPlayer) target.myHits = (target.myHits || 0) + (round.score || 1);
+    else target.mateHits = (target.mateHits || 0) + (round.score || 1);
   }
   if (part === 'fuselage') {   // 동체: 가끔 조종선을 끊는다
     if (rnd01() < 0.08 * dmg) target.hp.tail = Math.max(0, target.hp.tail - dmg);
   } else {
     // 조종석 뒤 방탄판: 뒤에서 온 소구경탄은 절반쯤 막힌다
-    if (part === 'pilot' && !bomber && fromRear && dmg < 5 && rnd01() < 0.5) return;
-    target.hp[part] = Math.max(0, target.hp[part] - dmg);
+    if (part === 'pilot' && !bomber && !round.pierce && fromRear && dmg < 5 && rnd01() < 0.5) return;   // 철갑탄은 관통한다
+    target.hp[part] = Math.max(0, target.hp[part] - dmg * engineMul);
   }
-  // 액랭 엔진은 냉각수가 새고, 폭격기의 공랭 엔진은 불이 붙는다
-  if (part === 'engine' && rnd01() < 0.05 * dmg) ww2PunctureCoolant(target, shell);
+  // 액랭 엔진은 냉각수가 새고, 쌍발의 엔진실(engineL · engineR)은 불이 붙는다. 액랭 쌍발(Bf 110)은 둘 다 해당한다
+  const liquid = part === 'engine' || ((part === 'engineL' || part === 'engineR') && target.spec.engine.liquidCooled);
+  if (liquid && rnd01() < 0.05 * dmg * engineMul) ww2PunctureCoolant(target, shell);
   if (part === 'fuel') ww2PunctureFuel(target, shell);
-  if ((part === 'engineL' || part === 'engineR') && !target.fire && rnd01() < 0.004 * dmg) target.fire = 0.001;
-  if (part === 'fuel' && !target.fire && rnd01() < (target.hp.fuel <= 0 ? 0.5 : 0.015 * dmg * (bomber ? 0.3 : 1))) target.fire = 0.001;
+  if ((part === 'engineL' || part === 'engineR') && !target.fire && rnd01() < 0.004 * dmg * fireMul) target.fire = 0.001;
+  if (part === 'fuel' && !target.fire && rnd01() < (target.hp.fuel <= 0 ? 0.5 : 0.015 * dmg * (bomber ? 0.3 : 1)) * fireMul) target.fire = 0.001;
   if (target.hp.pilot <= 0) ww2Kill(target, '조종사 피격');
   else if (target.hp.wingL <= 0 || target.hp.wingR <= 0) ww2Kill(target, '날개 파손');
   else if (target.hp.tail <= 0) ww2Kill(target, '꼬리 파손');
-  else if (bomber && target.hp.engineL <= 0 && target.hp.engineR <= 0) ww2Kill(target, '양쪽 엔진 정지');
+  else if (target.hp.engineL <= 0 && target.hp.engineR <= 0) ww2Kill(target, '양쪽 엔진 정지');   // 쌍발만 해당 (단발은 engineL 이 없다)
 }
 
-// 폭격기 방어 총좌: 사거리와 사각 안의 가장 가까운 적 전투기를 쏜다
+// 방어 총좌 (폭격기 · 쌍발 호위기의 후방 기관총수): 사거리와 사각 안의 가장 가까운 적 전투기를 쏜다
 function ww2FireTurrets(world, p, dt) {
   const spec = p.spec, g = spec.gun;
   for (let i = 0; i < spec.turrets.length; i++) {
@@ -105,7 +118,8 @@ function ww2FireGuns(world, p, firing, dt) {
     let guard = 0;
     while (p.gunT[gi] <= 0 && p.ammo[gi] > 0 && guard++ < 4) {
       p.gunT[gi] += 60 / g.rpm;
-      for (const m of g.pos) {
+      for (let mi = 0; mi < g.pos.length; mi++) {
+        const m = g.pos[mi];
         if (p.ammo[gi] <= 0) break;
         p.ammo[gi]--; p.fired++;
         const muzzle = V.add(p.pos, V.add(V.add(V.mul(p.B.r, m[0]), V.mul(p.B.u, m[1])), V.mul(p.B.f, m[2])));
@@ -114,7 +128,10 @@ function ww2FireGuns(world, p, firing, dt) {
         const aim = V.add(p.pos, V.add(V.mul(p.B.f, spec.converge), V.mul(p.B.u, spec.cockpit[1] + 0.5 * G0 * tof * tof * 1.1)));
         const dir = V.norm(V.add(V.sub(aim, muzzle), [(world.rand() - 0.5) * 2 * g.spread * spec.converge, (world.rand() - 0.5) * 2 * g.spread * spec.converge, (world.rand() - 0.5) * 2 * g.spread * spec.converge]));
         world.shots++;
-        world.bullets.push({ pos: muzzle, prev: muzzle, vel: V.add(p.vel, V.mul(dir, g.muzzle)), t: 0, g, owner: p, tracer: world.shots % 5 === 0 });
+        const bullet = { pos: muzzle, prev: muzzle, vel: V.add(p.vel, V.mul(dir, g.muzzle)), t: 0, g, owner: p, tracer: world.shots % 5 === 0 };
+        const kind = ww2BeltKind(p, gi, mi);
+        if (kind) { bullet.kind = kind; if (WW2_ROUNDS[kind].tracer) bullet.tracer = true; }
+        world.bullets.push(bullet);
       }
     }
   }
@@ -145,8 +162,10 @@ function ww2StepBullets(world, dt) {
       }
       if (part) {
         b.owner.hits++;
-        world.hitFx.push({ pos: V.add(b.prev, V.mul(V.sub(b.pos, b.prev), best)), t: 0, shell: !!b.g.shell });
-        ww2Damage(world, t, part, b.g.dmg, c[2] > a[2], b.owner, !!b.g.shell);
+        const fx = { pos: V.add(b.prev, V.mul(V.sub(b.pos, b.prev), best)), t: 0, shell: !!b.g.shell };
+        if (b.kind && WW2_ROUNDS[b.kind].flash) fx.flash = true;
+        world.hitFx.push(fx);
+        ww2Damage(world, t, part, b.g.dmg, c[2] > a[2], b.owner, !!b.g.shell, b.kind);
         hit = true;
         break;
       }
