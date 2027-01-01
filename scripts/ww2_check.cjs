@@ -3897,6 +3897,26 @@ function midwayBody() {
     ok(r && r.deck && r.side && r.local[0] > ak.halfW - 1.5 && r.point[1] > 0, 'a flat bomb hits the hull side ' + json(r && r.local));
   }
   ok(C.dispersion.player < C.dispersion.ai, 'player dispersion below the AI');
+  // 함선 충돌: 면역 중에도 추락하고, 잔해는 배를 따라간다. 갑판 위를 스치면 살고 함교에 닿으면 죽는다
+  {
+    const w = newW(5), mw = w.midway, ak = mw.akagi, me = w.me, lead = mw.wing[0];
+    const put = (p, lx, lz, y) => { p.pos = ww2MidwayToWorld(ak, lx, lz, y); p.vel = ww2MidwayToWorld({ pos: [0, 0, 0], heading: ak.heading }, 0, 90, 0); p.B = { f: [Math.sin(ak.heading), 0, Math.cos(ak.heading)], u: [0, 1, 0], r: [Math.cos(ak.heading), 0, -Math.sin(ak.heading)] }; };
+    put(me, 0, 0, ak.deckY + 3); ww2MwShipHit(w, me, me.pos.slice());
+    ok(me.alive && !mw.shipHits, 'flying just above the deck is not a collision');
+    put(me, -11, 20, ak.deckY + 10); ww2MwShipHit(w, me, me.pos.slice());
+    ok(!me.alive && me.deadBy === '함선 충돌', 'the island is solid');
+    const w2 = newW(5), m2 = w2.midway, k2 = m2.akagi, p2 = w2.me;
+    p2.pos = ww2MidwayToWorld(k2, k2.halfW + 3, 0, 8); p2.vel = [-Math.cos(k2.heading) * 90, 0, Math.sin(k2.heading) * 90];
+    p2.B = { f: V.norm(p2.vel), u: [0, 1, 0], r: V.cross([0, 1, 0], V.norm(p2.vel)) };
+    ok(p2.immune === true, 'the player starts immune');
+    for (let i = 0; i < 20 && p2.alive; i++) ww2MissionStep(w2, DT, false);
+    ok(!p2.alive && !p2.immune && p2.hp.pilot === 0 && p2.deadBy === '함선 충돌' && p2.mwWreck && m2.shipHits.length === 1, 'hitting the hull kills even while immune');
+    for (let i = 0; i < 60 * 20 && !w2.over; i++) ww2MissionStep(w2, DT, false);
+    const loc = ww2MidwayLocal(k2, p2.pos);
+    ok(w2.over && /함선 충돌/.test(w2.over) && Math.abs(loc[0]) <= k2.halfW + 0.1 && Math.abs(loc[1]) <= k2.halfL, 'the wreck rides with the ship and the result says why: ' + w2.over);
+    put(lead, 0, 0, 5); ww2MwFly(w, lead, DT);
+    ok(!lead.alive && lead.mwWreck, 'an AI wingman collides too');
+  }
   return { res, fails };
 }
 function runMidwayCheck() {
@@ -4103,6 +4123,7 @@ function runMidwayScreenCheck() {
   W.me.pos[1] = 4; W.me.B.f = V3n([W.me.B.f[0], 0.6, W.me.B.f[2]]); s.G.render();   // 기수를 든 채 4m: 체이스 카메라가 수면 아래로 갈 자세
   ok(cam() >= 2.5, 'the chase camera stays above the sea ' + cam());
   s.key('KeyC'); s.G.render(); ok(cam() >= 2.5, 'the cockpit camera stays above the sea ' + cam()); s.key('KeyC');
+  ok(s.G.S.msgs.length && s.G.S.msgs.every((m) => m.speaker === 'TORPEDO THREE'), 'part 1 radio is VT-3');
   s.key('KeyJ');
   ok(!W.me.diveBrake, 'J does nothing on the TBD');
   s.key('KeyP');
@@ -4142,7 +4163,9 @@ function runMidwayScreenCheck() {
   s.key('KeyT'); s.key('KeyC', { shiftKey: true }); s.G.render();
   ok(s.G.S.tgt === null, 'T with no enemy aircraft must stay empty');
   s.key('KeyC');   // 조종석
-  s.fire('mousedown', { button: 2 }); s.G.render(); bad(texts(s), 'telescope'); s.fire('mouseup', { button: 2 });
+  ok(s.G.S.msgs.every((m) => m.speaker === 'BOMBING SIX'), 'part 2 radio is VB-6');
+  s.fire('mousedown', { button: 2 }); s.G.render(); bad(texts(s), 'telescope'); ok(s.G.S.scope === true, 'the telescope flag hides the gun sight'); s.fire('mouseup', { button: 2 });
+  s.G.render(); ok(s.G.S.scope === false, 'the gun sight returns without the telescope');
   const ahead = (d) => W.me.pos.map((x, i) => x + W.me.B.f[i] * d);   // 화면 VM 의 V 는 lexical 전역이라 여기서 쓸 수 없다
   W.midway.flak.push({ pos: ahead(300), t: 0.2, kind: 'heavy' }, { pos: ahead(200), t: 0.1, kind: 'light', from: W.midway.akagi.pos.slice() });
   W.midway.blasts.push({ pos: [ahead(800)[0], 0, ahead(800)[2]], y: 0, t0: W.t - 0.5, scale: 1.25, water: true }, { ship: W.midway.akagi, local: [0, 20], y: 17, t0: W.t - 1, scale: 1.3 });
@@ -4160,7 +4183,12 @@ function runMidwayScreenCheck() {
   ok(W.over && W.result && W.result.akagi === 'survived' && !W.result.playerBomb.hit, 'a bomb from 4,500 m misses and the result comes: ' + W.over);
   bad(texts(s), 'result screen');
   ok(store.data.ww2Pacific === JSON.stringify({ v: 1, akagi: 'survived' }) && !store.writes.ww2Campaign && !store.writes.ww2Pilots && !store.writes.ww2Belt, 'only ww2Pacific is saved: ' + JSON.stringify(store.writes));
-  s.click('restart');
+  ok(s.G.S.hits.some((h) => h.act === 'restart1'), 'the result offers a restart from part 1');
+  s.click('restart1');
+  ok(s.G.world !== W && s.G.world.midway.part === 1 && s.G.S.opts.midwayPart === undefined, 'restart1 starts part 1');
+  s.G.act('restart'); ok(s.G.world.midway.part === 1, 'restart in part 1 stays in part 1');
+  s.G.S.opts.midwayPart = 2; s.G.act('launch'); ok(s.G.world.midway.part === 1, 'launch clears the part 2 flag');
+  W = s.G.world; W.midway.part = 2; s.G.act('restart');
   ok(s.G.world && s.G.world !== W && s.G.world.mode === 'midway' && s.G.world.midway.phase === 'sbd' && s.G.S.opts.midwayPart === 2 && s.G.world.me.ordnance, 'retry starts again from part 2');
   // 탈출 → 결과
   s.key('Backspace'); s.key('Backspace');
@@ -4182,6 +4210,7 @@ function runMidwayScreenCheck() {
   ok(!s.G.world.me.diveBrake, 'J does nothing on a Spitfire');
   const leak = texts(s).filter((t) => /1,000lb|DIVE BRK|아카기|\[L\]|실린더/.test(t));
   ok(!leak.length && !s.G.world.bombs.some((b) => b.role), 'nothing of midway leaks into bob0710: ' + leak.join(' | '));
+  ok(s.G.S.msgs.every((m) => m.speaker === 'SECTOR CONTROL'), 'bob radio is unchanged');
   s.key('KeyP'); s.key('Backspace');
   // 미드웨이로 돌아오면 새 상태이고, 일시정지 중에는 J · L 이 먹지 않는다
   s.click('mode:midway'); s.click('launch');
@@ -4197,7 +4226,7 @@ function runMidwayScreenCheck() {
   const at = [];
   s3.g2d.fillText = (t, x, y) => at.push([String(t), y]);
   try { s3.G.render(); } finally { delete s3.g2d.fillText; }
-  const dropY = at.find((a) => /^투하 (가능|불가)/.test(a[0])), radioY = at.find((a) => /SECTOR CONTROL/.test(a[0]));
+  const dropY = at.find((a) => /^투하 (가능|불가)/.test(a[0])), radioY = at.find((a) => /TORPEDO THREE/.test(a[0]));
   ok(dropY && radioY && dropY[1] + 40 < radioY[1] - 20, 'the drop limit box is not under the radio window at 1024x640: ' + JSON.stringify([dropY, radioY]));
   // 새로 띄우면 지난 결과를 읽는다
   const s2 = makeScreen(fails, store);

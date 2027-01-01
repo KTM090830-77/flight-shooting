@@ -99,7 +99,7 @@ function ww2FlapPoint(q, h, k) {
   const a = (h.up ? -1 : 1) * WW2_FLAP_OPEN * k, dz = q[2] - zh, dy = q[1] - yh, c = Math.cos(a), s = Math.sin(a);
   return [q[0], yh + dz * s + dy * c, zh + dz * c - dy * s];
 }
-// opt: own(조종석 시점) · stopped(프로펠러 멈춤) · noOrdnance(투하한 무장 숨김) · flap(급강하 플랩 0~1)
+// opt: own(조종석 시점) · stopped(프로펠러 멈춤) · noOrdnance(투하한 무장 숨김) · flap(급강하 플랩 0~1) · flat(GL 을 쓰지 않고 2D 로: 멀리 있는 여러 대를 싸게 그린다)
 function ww2DrawModel(ctx, key, pos, B, opt) {
   const o = opt || {};
   const toW = (q) => V.add(pos, V.add(V.add(V.mul(B.r, q[0]), V.mul(B.u, q[1])), V.mul(B.f, q[2])));
@@ -119,7 +119,7 @@ function ww2DrawModel(ctx, key, pos, B, opt) {
     queue.push({ w, fill: `rgba(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0},${alpha})`, stroke: null, layer: face.layer });
   }
   const GL = typeof window !== 'undefined' ? window.AircraftGL : null;
-  if (GL && GL.isAvailable() && GL.renderQueue(ctx, queue, CAM, VW, VH, FOCAL)) return;
+  if (!o.flat && GL && GL.isAvailable() && GL.renderQueue(ctx, queue, CAM, VW, VH, FOCAL)) return;
   const rank = { opaque: 0, accent: 0, translucent: 1 };
   const depth = (it) => it.w.reduce((s, q) => s + toCam(q)[2], 0) / it.w.length;
   queue.sort((a, b) => (rank[a.layer] - rank[b.layer]) || (depth(b) - depth(a)));
@@ -286,7 +286,7 @@ function ww2DrawHangar(ctx, S) {
     ['격추되면 옮겨 타지 않는다 · VT-3 전멸 뒤 2부', '#ff9a8a'],
     [`2부 ${mui.date} · VB-6 급강하 폭격`, '#ffd24a'],
     ['편성: SBD-3 ×3 · 표적 아카기 (249 × 30.5m)', '#8de4ff'],
-    ['J: 다이브 브레이크 · L: 폭탄 · 우클릭 조준경', '#bfe8d0'],
+    ['J: 브레이크 · L: 폭탄 · C 뒤 우클릭: 조준경', '#bfe8d0'],
     ['빗나가면 아카기 생존 · 재시도는 2부부터', '#ffd24a'],
     ['영국 본토 항공전 전황과 무관', '#8de4ff'],
     [pacState, '#8de4ff'],
@@ -325,7 +325,7 @@ function ww2DrawHangar(ctx, S) {
   });
   const foeKeys = waves ? [...new Set(cfg.waves.reduce((a, w) => a.concat(w.bombers, w.escorts), []).map((g) => g.key))] : ['do17z', ...ww2EscortList(cfg || {}).map((e) => e.key)];
   const foes = bob ? foeKeys.map((k) => WW2_AIRCRAFT[k].name).join(' · ') : foe.name;
-  txtFit(ctx, o.mode === 'free' ? '상대 없음' : pac ? '상대: A6M2 Zero · 히류 · 아카기 · 대공포 (일본 해군)' : `상대: ${foes} (Luftwaffe)`, leftX + 14, mainY + mainH - 10, leftW - 28, '#9ab', 'left', 11, 8);
+  txtFit(ctx, o.mode === 'free' ? '상대 없음' : pac ? '상대: Zero · 히류 · 아카기 (일본 해군)' : `상대: ${foes} (Luftwaffe)`, leftX + 14, mainY + mainH - 10, leftW - 28, '#9ab', 'left', 11, 8);
 
   // 중: 3D 전시
   drawChamferBox(ctx, centerX, mainY, centerW, mainH, 'rgba(8, 22, 18, 0.88)', 'rgba(90, 200, 145, 0.5)', 14, 1.8);
@@ -376,7 +376,7 @@ function ww2DrawHangar(ctx, S) {
   txtFit(ctx, '▶ SET 1', x + 12, y + 30, w - 24, '#ff5', 'left', 12, 9);
   if (pac) {
     const dr = spec.ordnance.drop;
-    txtFit(ctx, `${spec.ordnance.name} 어뢰 ×1 · ${gun0.name} ×${gun0.pos.length} (${gun0.ammo}발) · 후방 ${spec.gun.name}`, x + 12, y + 47, w - 24, '#fff', 'left', 12, 8.5);
+    txtFit(ctx, `${spec.ordnance.name} 어뢰 ×1 · 전방 .30 ×${gun0.pos.length} (${gun0.ammo}발) · 후방 .30`, x + 12, y + 47, w - 24, '#fff', 'left', 12, 8.5);
     txtFit(ctx, `투하 한계: 고도 ${dr.maxAltM}m · ${dr.maxIasKmh}km/h(IAS) 이하 · 기울기 ${dr.maxBankDeg}° 이내`, x, y + 76, w, '#bfe8d0', 'left', 11, 8.5);
     txtFit(ctx, '2부는 SBD-3 (1,000lb 폭탄 · 다이브 브레이크)로 잇는다', x, y + 98, w, '#bfe8d0', 'left', 11, 8.5);
   } else {
@@ -729,7 +729,7 @@ function ww2DrawHud(ctx, S) {
       ctx.moveTo(fp[0] - 18, fp[1]); ctx.lineTo(fp[0] - 8, fp[1]); ctx.moveTo(fp[0] + 8, fp[1]); ctx.lineTo(fp[0] + 18, fp[1]);
       ctx.moveTo(fp[0], fp[1] - 8); ctx.lineTo(fp[0], fp[1] - 15); ctx.stroke();
     }
-    ww2DrawSight(ctx, S);
+    if (!S.scope) ww2DrawSight(ctx, S);
     ww2DrawMarks(ctx, S);
     drawCompassTape(ctx, {}, hp);
     drawFlightTapes(ctx, {}, hp);
@@ -746,7 +746,11 @@ function ww2DrawRadio(ctx, S) {
     // 본편 무전 창은 우하단 RWR 자리까지 비워 둔다. 여기는 RWR 이 없어 그 폭만큼 넓게 잡게 한다
     const realVW = VW;
     VW = realVW + 170;
+    ctx.save();
+    // 좁은 화면에서는 무전 창이 가운데로 올라와 망원 조준경의 갑판을 가린다: 조준 중에는 나침반 아래로 올린다
+    if (S.scope && VW < 1288) ctx.translate(0, 104 - (VH - 254));
     drawRadioComms(ctx, { t: S.world.t, radioCur: cur, radioQueue: S.msgs.slice(1), over: null });
+    ctx.restore();
     VW = realVW;
   }
 }
@@ -878,11 +882,17 @@ function ww2DrawResult(ctx, S) {
   });
   if (ww2MissionCfg(W.mode) && S.opts.campaign) txtFit(ctx, ww2CampChangeLine(S), VW / 2, by + 117 + rows.length * rowH, bw - 56, '#ffd24a', 'center', 13, 9);
   if (cityLine) txtFit(ctx, `전황 · 런던 도시 피해 누적 ${ww2Pct(S.camp.city.damage)} · 독일 공세 의지 ${Math.round(S.camp.luftwaffe.will)} / 100`, VW / 2, by + 137 + rows.length * rowH, bw - 56, '#ff9a8a', 'center', 13, 9);
-  const half = (bw - 66) / 2, y = by + bh - 66;
-  drawChamferBox(ctx, bx + 28, y, half, 44, 'rgba(28, 92, 54, 0.94)', '#7dff8a', 7, 2);
-  txtFit(ctx, W.midway ? '▶ [Enter] 2부부터 다시' : '▶ [Enter] 재출격', bx + 28 + half / 2, y + 28, half - 16, '#fff', 'center', 14, 10);
-  hits.push({ x: bx + 28, y, w: half, h: 44, act: 'restart' });
-  drawChamferBox(ctx, bx + 38 + half, y, half, 44, 'rgba(68, 24, 28, 0.90)', '#ff6a6a', 7, 1.8);
-  txtFit(ctx, '◀ [Backspace] 격납고로 복귀', bx + 38 + half * 1.5, y + 28, half - 16, '#ffc2c2', 'center', 13.5, 9.5);
-  hits.push({ x: bx + 38 + half, y, w: half, h: 44, act: 'hangar' });
+  // 아래 단추. 미드웨이는 '1부부터 다시'가 하나 더 있다 (Enter 는 2부부터)
+  const buttons = [
+    [W.midway ? '▶ [Enter] 2부부터 다시' : '▶ [Enter] 재출격', 'restart', 'rgba(28, 92, 54, 0.94)', '#7dff8a', '#fff'],
+    ...(W.midway ? [['↻ 1부(뇌격)부터 다시', 'restart1', 'rgba(66, 48, 22, 0.94)', '#ffd24a', '#ffea9a']] : []),
+    ['◀ [Backspace] 격납고로 복귀', 'hangar', 'rgba(68, 24, 28, 0.90)', '#ff6a6a', '#ffc2c2'],
+  ];
+  const slot = (bw - 56 - 10 * (buttons.length - 1)) / buttons.length, y = by + bh - 66;
+  buttons.forEach(([label, act, fill, col, tcol], i) => {
+    const x = bx + 28 + i * (slot + 10);
+    drawChamferBox(ctx, x, y, slot, 44, fill, col, 7, i ? 1.8 : 2);
+    txtFit(ctx, label, x + slot / 2, y + 28, slot - 16, tcol, 'center', 14, 10);
+    hits.push({ x, y, w: slot, h: 44, act });
+  });
 }

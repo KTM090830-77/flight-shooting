@@ -111,7 +111,10 @@
   window.addEventListener('resize', resize);
   // ---------- 시작 ----------
   function radio(text, dur) {
-    msgs.push({ speaker: 'SECTOR CONTROL', role: '지상 관제', col: '#7dff8a', text, ttl: dur || 5 });
+    // 태평양 임무는 지상 관제가 없다: 1부는 VT-3, 2부는 VB-6 편대 무전
+    const mw = world && world.midway;
+    const [speaker, role] = !mw ? ['SECTOR CONTROL', '지상 관제'] : mw.part === 1 ? ['TORPEDO THREE', 'VT-3 편대 무전'] : ['BOMBING SIX', 'VB-6 · ENTERPRISE'];
+    msgs.push({ speaker, role, col: '#7dff8a', text, ttl: dur || 5 });
     if (msgs.length > 6) msgs.shift();
   }
   function drainEvents() {
@@ -152,6 +155,7 @@
       else delete S.opts.midwayPart;
       start();
     }
+    else if (name === 'restart1') { delete S.opts.midwayPart; start(); }   // 결과 화면: 미드웨이를 1부(VT-3)부터
     else if (name === 'hangar') toHangar();
     else if (name === 'main') window.location.href = '../index.html';
     else if (name === 'help') help.classList.toggle('hide');
@@ -996,6 +1000,7 @@
     if (mw) drawMidwayFront(mw);
     drawEffects();
     const scope = own && mw && zoomHeld && !paused && !!me.spec.diveBrake && me.alive;
+    S.scope = !!scope;   // 망원 조준경 중에는 ui.js 가 기총 조준 원을 그리지 않는다
     if (scope) drawTelescope();
     else if (own) drawCockpitFrame();
     const flying = !world.playerOut && !inCinema();

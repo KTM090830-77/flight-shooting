@@ -151,8 +151,8 @@ function ww2CinemaCamera(world) {
 }
 
 // ---------- 그리기 ----------
-// 마지막 기를 가까이 보는 동안에는 불 · 연기를 작고 옅게 그린다 (1 = 평소 크기)
-function ww2CinemaSmokeScale(world) { const p = ww2CinemaPhase(world); return p === 'tbd_last' || p === 'tbd_after' ? 0.35 : 1; }
+// 격추 뒤 따라가는 동안과 마지막 기를 가까이 보는 동안에는 불 · 연기를 작고 옅게 그린다 (1 = 평소 크기). 카메라 바로 앞의 검은 연기가 기체를 가리지 않게
+function ww2CinemaSmokeScale(world) { const p = ww2CinemaPhase(world); return p === 'tbd_dead' || p === 'tbd_last' || p === 'tbd_after' ? 0.35 : 1; }
 // 진입 장면의 본대: 조종을 넘긴 뒤에는 Kaga 쪽(왼쪽)으로 갈라져 간다
 function ww2CinemaDrawWorld(ctx, world) {
   const c = world && world.cine, b = c && c.body;
@@ -164,7 +164,7 @@ function ww2CinemaDrawWorld(ctx, world) {
   for (const [a, s, u] of WW2_CINE_BODY) {
     const pos = [b.pos[0] + b.f[0] * (a + fwd) + r[0] * (s + side), b.pos[1] + u, b.pos[2] + b.f[2] * (a + fwd) + r[2] * (s + side)];
     if (toCam(pos)[2] < 5 || V.dist(pos, CAM.pos) > 5000) continue;
-    ww2DrawModel(ctx, 'sbd3', pos, B, {});
+    ww2DrawModel(ctx, 'sbd3', pos, B, { flat: true });   // 300m 밖 9기: GL 로 한 대씩 그리면 프레임이 밀린다
   }
 }
 // 명중 뒤 아카기: 조종은 그대로 두고 작은 창(후방 사수 시점)으로 보여 준다

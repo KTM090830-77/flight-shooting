@@ -50,6 +50,13 @@ const WW2_MIDWAY = {
 };
 // 함선 크기 [반폭, 반길이, 갑판 높이] (midway_scene.js _MW_STYLES 와 같은 값). 아카기 비행갑판 약 249 x 30.5m
 const WW2_MIDWAY_SHIPS = { akagi: [15.25, 124.5, 17], kaga: [15.25, 124, 16.5], hiryu: [13.5, 108.5, 16], soryu: [13, 108.5, 15.5], escort: [8, 75, 5.5] };
+// 갑판 위 구조물 [x0, x1, z0, z1, 갑판 위 높이]: 함교(아카기 · 히류는 좌현, Kaga 는 우현)와 호위함 상부 구조. midway_scene.js 의 상자와 같은 값 (마스트는 뺀다)
+const WW2_MIDWAY_TOPS = {
+  akagi: [[-16.05, -7.25, 5.4, 28.4, 5.5], [-14.75, -8.25, 14.4, 26.9, 14]],
+  hiryu: [[-14.2, -6.4, -4.1, 16.3, 4.9], [-13.1, -7.3, 3.8, 14.9, 12.4]],
+  kaga: [[7.25, 16.05, -18.2, 4.8, 5.5], [8.25, 14.75, -9.2, 3.3, 14]],
+  escort: [[-2.72, 2.72, 13.5, 31.5, 9]],
+};
 
 // ---------- 좌표 ----------
 // 배 좌표: x 우현, z 함수 방향. heading 0 = +z. (midway_scene 의 R = [cos, 0, -sin], F = [sin, 0, cos])
@@ -88,6 +95,50 @@ function ww2MwShipAhead(s, t, tau) {
   const c = ww2MwShipCopy(s), n = Math.max(1, Math.ceil(tau / 0.25)), h = tau / n;
   for (let i = 0; i < n; i++) ww2MwShipSub(c, t + i * h, h);
   return c;
+}
+
+// ---------- 기체와 함선의 충돌 ----------
+// 선체 · 비행갑판(갑판 높이 아래의 회전 사각형)이나 갑판 위 구조물 안인가
+function ww2MwInShip(ship, q) {
+  const loc = ww2MidwayLocal(ship, q), x = loc[0], z = loc[1], y = q[1] - ship.deckY;
+  if (y <= 0 && Math.abs(x) <= ship.halfW && Math.abs(z) <= ship.halfL) return loc;
+  for (const [x0, x1, z0, z1, h] of WW2_MIDWAY_TOPS[ship.name] || []) if (y <= h && x >= x0 && x <= x1 && z >= z0 && z <= z1) return loc;
+  return null;
+}
+// prev → 지금 자리 사이에 함선에 닿았으면 추락(치명타 면역 중에도 해면 충돌처럼). 잔해는 그 자리에서 배와 함께 간다. 난수를 쓰지 않는다
+function ww2MwShipHit(world, p, prev) {
+  const mw = world.midway;
+  for (const q of [[(prev[0] + p.pos[0]) / 2, (prev[1] + p.pos[1]) / 2, (prev[2] + p.pos[2]) / 2], p.pos]) {
+    for (const ship of mw.ships) {
+      const loc = ww2MwInShip(ship, q);
+      if (!loc) continue;
+      const wasAlive = p.alive;
+      ww2Kill(p, '함선 충돌');
+      p.hp.pilot = 0; p.immune = false; p.vel = [0, 0, 0]; p.fire = Math.max(p.fire, 0.5);
+      p.mwWreck = { ship, local: loc, y: q[1] };
+      p.pos = ww2MidwayToWorld(ship, loc[0], loc[1], q[1]);
+      if (p.mwVt3) { if (p.mwDeadT == null) p.mwDeadT = world.t; p.mwImpactT = world.t; }   // 수면 충돌과 같이 끝난 것으로 본다
+      mw.blasts.push({ ship, local: loc.slice(), y: q[1], t0: world.t, scale: 0.8 });
+      mw.shipHits = (mw.shipHits || []).concat({ key: p.key, player: p === world.me, ship: ship.name, alive: wasAlive, t: world.t });
+      if (wasAlive) world.events.push({ text: p === world.me ? '함선에 충돌했다!' : `${p.callsign} 함선 충돌!`, dur: 3 });
+      return true;
+    }
+  }
+  return false;
+}
+// 함선에 박은 잔해: 배를 따라간다. 플레이어 기체와 TBD 는 남고(TBD 는 1부 규칙이 치운다), 나머지는 잠시 뒤 사라진다
+function ww2MwWreckStep(world, p, dt) {
+  const w = p.mwWreck;
+  p.pos = ww2MidwayToWorld(w.ship, w.local[0], w.local[1], w.y);
+  p.goneT = (p.goneT || 0) + dt;
+  if (p.goneT > 2 && p !== world.me && !p.mwVt3) p.gone = true;
+}
+// 비행 모델 한 걸음 + 함선 충돌
+function ww2MwFly(world, p, dt) {
+  if (p.mwWreck) { ww2MwWreckStep(world, p, dt); return; }
+  const prev = p.pos.slice();
+  ww2StepPlane(p, dt);
+  ww2MwShipHit(world, p, prev);
 }
 
 // ---------- 폭탄 탄도 ----------
@@ -478,7 +529,7 @@ function ww2MidwayStepIntro(world, dt) {
 }
 function ww2MwDiveBrief(world) {
   world.events.push({ text: '1번기가 먼저 들어간다. J: 다이브 브레이크, L: 폭탄 투하.', dur: 6 });
-  world.events.push({ text: '우클릭 망원 조준경으로 갑판을 겨눠라. 500m 아래에서 당겨 올려라.', dur: 6 });
+  world.events.push({ text: 'C 조종석에서 우클릭 망원 조준경으로 갑판을 겨눠라. 500m 아래에서 당겨 올려라.', dur: 6 });
 }
 
 function ww2MidwayStepDive(world, dt, playerFire) {
@@ -503,8 +554,8 @@ function ww2MidwayStepDive(world, dt, playerFire) {
     if (p.gone) continue;
     if (p === me && me.alive && !world.playerOut) ww2FireGuns(world, p, playerFire, dt);
     if (p.alive && p.spec.turrets) ww2FireTurrets(world, p, dt);
-    ww2StepPlane(p, dt);
-    if (!p.alive && p.pos[1] <= 1) { p.goneT = (p.goneT || 0) + dt; if (p.goneT > 8 && p !== me) p.gone = true; }
+    ww2MwFly(world, p, dt);
+    if (!p.mwWreck && !p.alive && p.pos[1] <= 1) { p.goneT = (p.goneT || 0) + dt; if (p.goneT > 8 && p !== me) p.gone = true; }
   }
   // 면역은 살아 있을 때만이다: 해면 충돌 · 낙하산 미전개로 죽은 뒤에 조종사 HP 를 되살리지 않는다
   if (me.immune) { if (me.alive) ww2ImmuneFloor(me); else me.immune = false; }
@@ -697,7 +748,7 @@ const WW2_MIDWAY1 = {
   highZero: 24, initZeros: 5, cap: [6, 10], capEvery: 35,   // 동시 Zero 상한: 6 에서 35초마다 1씩 10까지. 처음 5기는 이미 내려와 있다(게이지와 무관)
   // 게이지가 줄어드는 빠르기 (기/초): 코스를 지키는 AI 기마다 ai, 플레이어는 player x (1 + near x 접근도). 정상 투하를 투하 지점에서 하면 dropBonus 기
   drain: { ai: 0.008, player: 0.08, near: 2.0, dropBonus: 4, lowAlt: 60, coneDeg: 50 },
-  zero: { floor: 12, vne: 470, alt: [900, 1800], dist: [1800, 3000], speed: 115, playerShare: 0.34, retarget: [4, 7], leaveT: 15 },
+  zero: { floor: 12, shipClear: 350, shipFloor: 60, vne: 470, alt: [900, 1800], dist: [1800, 3000], speed: 115, playerShare: 0.34, retarget: [4, 7], leaveT: 15 },
   reinforceT: 130, aceT: 150,                               // 증원(게이지와 무관)과 Zero 숙련 한 단계 상승 시각 (s)
   limit: 240, killEvery: 3,                                 // 최후 안전장치: 1부 240초부터 남은 TBD 가 3초마다 한 기씩 격추
   fall: { sink0: 3, rate: 2.5, max: 14, maxPerM: 0.05, drag: 0.06 },
@@ -764,14 +815,15 @@ function ww2MidwayStepTorpedo(world, dt, playerFire) {
   for (const p of world.planes) {
     if (p.gone) continue;
     if (p.mwVt3 && !p.alive && p.mwDeadT != null) {   // 격추된 TBD: 불붙어 떨어지고, 수면에 닿으면 8초 뒤 사라진다 (플레이어 기체는 남긴다)
-      if (p.mwImpactT == null) ww2MwFall(world, p, dt);
+      if (p.mwImpactT == null) { const prev = p.pos.slice(); ww2MwFall(world, p, dt); ww2MwShipHit(world, p, prev); }
+      else if (p.mwWreck) { ww2MwWreckStep(world, p, dt); if (p !== me && world.t - p.mwImpactT > 8) p.gone = true; }
       else if (p !== me && world.t - p.mwImpactT > 8) p.gone = true;
       continue;
     }
     if (p === me && me.alive && !world.playerOut) ww2FireGuns(world, p, playerFire, dt);
     if (p.alive && p.spec.turrets) ww2FireTurrets(world, p, dt);
-    ww2StepPlane(p, dt);
-    if (!p.alive && p.pos[1] <= 1) { p.goneT = (p.goneT || 0) + dt; if (p.goneT > 8) p.gone = true; }   // Zero 잔해
+    ww2MwFly(world, p, dt);
+    if (!p.mwWreck && !p.alive && p.pos[1] <= 1) { p.goneT = (p.goneT || 0) + dt; if (p.goneT > 8) p.gone = true; }   // Zero 잔해
   }
   ww2StepBullets(world, dt);
   for (const c of world.chutes) c.pos[1] = Math.max(0, c.pos[1] - 6 * dt);
@@ -943,6 +995,8 @@ function ww2MwZeros(world, dt) {
       z.mwTarget = ww2MwPickFor(world, z, active, targets);
     }
     if (!z.mwTarget) { ww2Cruise(z, [H.pos[0], 900, H.pos[2]]); continue; }
+    // 함선 가까이에서는 회복 기준 고도를 올린다: 수면 12m 로 쫓다가 비행갑판(16~17m) · 함교에 박지 않게
+    z.aiFloor = mw.ships.some((sh) => Math.hypot(sh.pos[0] - z.pos[0], sh.pos[2] - z.pos[2]) < sh.halfL + Z.shipClear) ? Z.shipFloor : Z.floor;
     ww2FireGuns(world, z, ww2AiStep(world, z, z.mwTarget, dt), dt);
   }
 }
