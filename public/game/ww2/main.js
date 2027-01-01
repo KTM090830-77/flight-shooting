@@ -896,7 +896,12 @@
   // ---------- 미드웨이 (midway_scene.js 로 그린다) ----------
   // 바다 · 함선(먼 배부터) · 떨어지는 폭탄
   function drawMidwayBack(mw) {
-    ww2DrawSea(ctx, world.t);
+    // 2부 조종(sbd) 중에는 카메라와 아카기 사이 시선 원뿔의 구름을 걷는다. 2.5초에 걸쳐 들어가고, 폭격 결과(aftermath)에서 같은 속도로 되돌린다
+    let seaOpt;
+    const clearK = mw.phase === 'sbd' ? Math.min(1, mw.t / 2.5) : mw.phase === 'aftermath' ? Math.max(0, 1 - mw.t / 2.5) : 0;
+    const akagi = clearK > 0 ? mw.ships.find((s) => s.name === 'akagi') : null;
+    if (akagi) seaOpt = { clear: { pos: [akagi.pos[0], akagi.deckY || 0, akagi.pos[2]], k: clearK } };
+    ww2DrawSea(ctx, world.t, seaOpt);
     mw.ships.map((s) => [s, V.dist(s.pos, CAM.pos)]).sort((a, b) => b[1] - a[1]).forEach(([s]) => ww2DrawCarrier(ctx, s, world.t));
     if (mw.torpedoes && mw.torpedoes.length) ww2DrawTorpedoes(ctx, mw.torpedoes);   // 1부 어뢰 (낙하 · 항적)
     for (const b of mw.bombs) {

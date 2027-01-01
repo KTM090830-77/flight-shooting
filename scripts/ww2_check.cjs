@@ -4120,6 +4120,12 @@ function runMidwayScreenCheck() {
   bad(hud1, 'part 1 HUD');
   ok(hud1.some((t) => /고공 Zero \d+ \/ 24/.test(t)) && hud1.some((t) => /VT-3 생존 \d+\/12/.test(t)) && hud1.some((t) => /투하 (가능|불가)/.test(t)) && hud1.some((t) => /^히류 /.test(t)), 'part 1 HUD: gauge, VT-3 count, drop limits, Hiryu mark ' + hud1.filter((t) => /Zero|VT-3|투하|히류/.test(t)).slice(0, 6).join(' | '));
   ok(!hud1.some((t) => /아카기|DIVE BRK/.test(t)), 'no part 2 text in part 1');
+  {   // 1부에서는 구름을 걷지 않는다
+    const real = s.sandbox.ww2DrawSea, opts = [];
+    s.sandbox.ww2DrawSea = function (c, t, o) { opts.push(o); return real.apply(this, arguments); };
+    try { s.G.render(); } finally { s.sandbox.ww2DrawSea = real; }
+    ok(opts.length === 1 && opts[0] === undefined, 'part 1 draws the sea with no cloud-clear option ' + JSON.stringify(opts[0]));
+  }
   W.me.pos[1] = 4; W.me.B.f = V3n([W.me.B.f[0], 0.6, W.me.B.f[2]]); s.G.render();   // 기수를 든 채 4m: 체이스 카메라가 수면 아래로 갈 자세
   ok(cam() >= 2.5, 'the chase camera stays above the sea ' + cam());
   s.key('KeyC'); s.G.render(); ok(cam() >= 2.5, 'the cockpit camera stays above the sea ' + cam()); s.key('KeyC');
@@ -4160,6 +4166,32 @@ function runMidwayScreenCheck() {
   ok(W.me.diveBrake === true, 'J deploys the dive brake');
   frames(s, 240);
   ok(W.me.diveBrakeExt === 1, 'the brake opens fully');
+  {   // 2부 조종 중 아카기를 가리는 구름 걷기: 그리는 쪽이 표적을 넘기고, 원뿔 안 구름만 연속으로 옅어지며, 1부 · 연출은 그대로
+    const real = s.sandbox.ww2DrawSea, opts = [];
+    s.sandbox.ww2DrawSea = function (c, t, o) { opts.push(o); return real.apply(this, arguments); };
+    try { s.G.render(); } finally { s.sandbox.ww2DrawSea = real; }
+    const ak = W.midway.ships.find((x) => x.name === 'akagi');
+    ok(opts.length === 1 && opts[0] && opts[0].clear && opts[0].clear.k === 1 && Math.abs(opts[0].clear.pos[0] - ak.pos[0]) < 1e-6 && Math.abs(opts[0].clear.pos[2] - ak.pos[2]) < 1e-6, 'part 2 flight passes the Akagi to the sea as the cloud-clear target ' + JSON.stringify(opts[0]));
+    const u = vm.runInContext('(' + function () {
+      const sv = CAM.pos.slice(), out = {};
+      CAM.pos[0] = 0; CAM.pos[1] = 3400; CAM.pos[2] = 0;
+      const cl = _mwClearCone({ pos: [0, 17, 3400], k: 1 }), half = _mwClearCone({ pos: [0, 17, 3400], k: 0.5 });
+      const mk = (x, y, z) => ({ x, y, z, r: 500, flat: 0.5 });
+      out.none = _mwClearCone({ pos: [0, 17, 3400], k: 0 }) === null && _mwClearCone(null) === null;
+      out.onLine = _mwClearMul(mk(0, 1708, 1700), cl);
+      out.half = _mwClearMul(mk(0, 1708, 1700), half);
+      out.off = _mwClearMul(mk(2600, 1708, 1700), cl);
+      out.behind = _mwClearMul(mk(0, 0, 5200), cl);
+      out.farOnLine = _mwClearMul(mk(0, 40, 3300), cl);   // 표적 바로 앞(카메라에서 멀다): 원뿔 안이면 걷힌다
+      let prev = _mwClearMul(mk(0, 1708, 1700), cl), maxStep = 0, mono = true;
+      for (let x = 25; x <= 3000; x += 25) { const m = _mwClearMul(mk(x, 1708, 1700), cl); maxStep = Math.max(maxStep, Math.abs(m - prev)); if (m < prev - 1e-9) mono = false; prev = m; }
+      out.maxStep = maxStep; out.mono = mono; out.edge = prev;
+      CAM.pos[0] = sv[0]; CAM.pos[1] = sv[1]; CAM.pos[2] = sv[2];
+      return out;
+    }.toString() + ')()', s.sandbox);
+    ok(u.none && u.onLine < 0.02 && Math.abs(u.half - 0.5) < 0.02 && u.off > 0.99 && u.behind > 0.99 && u.farOnLine < 0.3, 'cloud clear multiplier: ' + JSON.stringify(u));
+    ok(u.mono && u.maxStep < 0.15 && u.edge > 0.99, 'cloud clear fades smoothly with angle (no pop): ' + JSON.stringify(u));
+  }
   s.key('KeyT'); s.key('KeyC', { shiftKey: true }); s.G.render();
   ok(s.G.S.tgt === null, 'T with no enemy aircraft must stay empty');
   s.key('KeyC');   // 조종석

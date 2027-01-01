@@ -9,7 +9,8 @@
 //   ww2DrawSea(ctx, t, opt)
 //       하늘·수평선(지구 곡률 내림각 반영)·바다·파도 줄무늬·구름과 구름 그림자. 화면 전체를 덮으므로 프레임 맨 처음에 부른다.
 //       t   : 세계 시간(초). 파도와 구름이 천천히 흐른다.
-//       opt : { wind:[wx,wz] 파도 진행 단위벡터(기본 [0.53,0.85]), clouds:false 면 구름·그림자 생략 }
+//       opt : { wind:[wx,wz] 파도 진행 단위벡터(기본 [0.53,0.85]), clouds:false 면 구름·그림자 생략,
+//              clear:{ pos:[x,y,z], k:0~1 } 카메라→pos 시선 원뿔 안에서 pos 보다 가까운 구름을 k 만큼 옅게(k=1 이면 걷힘). 급강하 조준용 }
 //   ww2DrawCarrier(ctx, ship, t, opt)
 //       항모 한 척(함적·선체·비행갑판·함교·연돌·주기 함재기·파공·화염·연기). ship 은 MIDWAY_PROGRESS.md 2절 형식:
 //       { kind:'carrier', name:'akagi'|'hiryu'|'kaga'|'soryu'|'escort', pos:[x,0,z], heading(rad, 0=+z), speed(m/s),
@@ -184,9 +185,10 @@ function ww2DrawSea(ctx, t, opt) {
   }
   const clouds = o.clouds === false ? null : _mwCloudSet(t, wind);
   if (alt > 500) { ctx.globalAlpha = _mwCl((alt - 500) / 2000, 0, 1); _mwSeaPatches(ctx, t, wind); ctx.globalAlpha = 1; }
-  if (clouds) _mwCloudShadows(ctx, clouds);
+  const clear = _mwClearCone(o.clear);
+  if (clouds) _mwCloudShadows(ctx, clouds, clear);
   _mwSeaLines(ctx, t, wind, alt);
-  if (clouds) _mwCloudDraw(ctx, clouds, alt);
+  if (clouds) _mwCloudDraw(ctx, clouds, alt, clear);
   ctx.restore();
 }
 // 넓은 바다 무늬(높은 고도에서 흐름이 읽히는 큰 줄무늬)
@@ -270,7 +272,24 @@ function _mwCloudSet(t, wind) {
   }
   return out;
 }
-function _mwCloudShadows(ctx, set) {
+// 표적 시선 원뿔 안(카메라와 표적 사이)의 구름을 옅게 하는 계수. clear = { pos:[x,y,z] 표적, k:0~1 적용 정도 }, 없으면 null
+function _mwClearCone(clear) {
+  if (!clear || !clear.pos || !(clear.k > 0)) return null;
+  const tx = clear.pos[0] - CAM.pos[0], ty = clear.pos[1] - CAM.pos[1], tz = clear.pos[2] - CAM.pos[2], td = Math.hypot(tx, ty, tz);
+  if (td < 50) return null;
+  return { tx: tx / td, ty: ty / td, tz: tz / td, td, k: Math.min(1, clear.k), cone: Math.max(Math.atan(260 / td), 0.07) };
+}
+// 구름 하나의 불투명도 곱(1 = 그대로, 0 = 완전히 걷힘). 시선과의 각거리·표적보다 앞인지에 따라 연속으로 변한다
+function _mwClearMul(p, cl) {
+  const dx = p.x - CAM.pos[0], dy = p.y - CAM.pos[1], dz = p.z - CAM.pos[2], dist = Math.hypot(dx, dy, dz);
+  if (dist < 1) return 1 - cl.k;
+  const front = _mwCl((cl.td + p.r - dist) / p.r, 0, 1);       // 표적보다 뒤의 구름은 건드리지 않는다(표적이 그 앞에 그려진다)
+  if (front <= 0) return 1;
+  const ang = Math.acos(_mwCl((dx * cl.tx + dy * cl.ty + dz * cl.tz) / dist, -1, 1));
+  const a0 = cl.cone + Math.asin(Math.min(1, p.r * 1.1 / dist)), x = _mwCl((ang - a0) / (a0 * 0.8), 0, 1);
+  return 1 - cl.k * front * (1 - x * x * (3 - 2 * x));
+}
+function _mwCloudShadows(ctx, set, cl) {
   const sx = _MW_SUN[0] / _MW_SUN[1], sz = _MW_SUN[2] / _MW_SUN[1];
   let drawn = 0;
   for (const p of set) {
@@ -278,11 +297,12 @@ function _mwCloudShadows(ctx, set) {
     const x = p.x - sx * p.y, z = p.z - sz * p.y;
     const c = _mwToCam(x, 0, z);
     if (c[2] < -p.r || Math.hypot(c[0], c[2]) > 30000) continue;
-    _mwPolyW(ctx, _mwRingPts(x, 0, z, p.r * 0.95, 8, p.r), 'rgba(8,34,62,0.17)', false);
+    const m = cl ? _mwClearMul(p, cl) : 1;
+    if (m > 0.02) { ctx.globalAlpha = m; _mwPolyW(ctx, _mwRingPts(x, 0, z, p.r * 0.95, 8, p.r), 'rgba(8,34,62,0.17)', false); ctx.globalAlpha = 1; }
     if (++drawn > 70) break;
   }
 }
-function _mwCloudDraw(ctx, set, alt) {
+function _mwCloudDraw(ctx, set, alt, cl) {
   const list = [];
   for (const p of set) {
     const c = _mwToCam(p.x, p.y, p.z);
@@ -301,9 +321,11 @@ function _mwCloudDraw(ctx, set, alt) {
     const [dist, sx, sy, sr, p] = list[i];
     const fade = _mwCl((dist - p.r * 0.5) / (p.r * 0.9), 0, 1), hz = _mwCl(dist / 36000, 0, 0.75);
     if (fade <= 0.02) continue;
+    const cm = cl ? _mwClearMul(p, cl) : 1;
+    if (cm <= 0.02) continue;
     // 위아래에서 볼수록 둥글고, 옆에서 볼수록 납작하다
     const vert = Math.abs(p.y - CAM.pos[1]) / dist, ry = sr * (p.flat + (1 - p.flat) * _mwCl(vert * 1.6, 0, 1));
-    ctx.globalAlpha = fade * (1 - hz * 0.6) * 0.95;
+    ctx.globalAlpha = fade * (1 - hz * 0.6) * 0.95 * cm;
     ctx.fillStyle = hz > 0.35 ? 'rgb(176,194,214)' : 'rgb(150,168,192)';
     ctx.beginPath(); ctx.ellipse(sx, sy + ry * 0.16, sr, ry, 0, 0, 6.2832); ctx.fill();
     ctx.fillStyle = hz > 0.35 ? 'rgb(236,243,250)' : 'rgb(251,252,254)';
