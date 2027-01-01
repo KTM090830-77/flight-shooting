@@ -1,10 +1,14 @@
 // [ww2/midway.js] 미드웨이 임무(1942-06-04) 규칙. DOM 없음. mission.js 의 ww2NewMission · ww2MissionStep 첫머리가 mode 'midway' 를 여기로 넘긴다.
 // WW2_MISSIONS 에 등록하지 않는다(영국 본토 항공전의 폭격 · 캠페인 규칙과 섞지 않는다). 규격은 docs/MIDWAY_PROGRESS.md 2절.
-// 지금은 2부(VB-6 의 SBD 급강하 폭격)만 있다. 1부(VT-3) · 연출(cinema.js)은 ww2MidwayStartDive(world) 앞에 붙는다.
+// 1부(VT-3 의 TBD 뇌격, 히류)가 먼저 돌고, 끝나면 ww2MidwayStartDive(world) 로 2부(VB-6 의 SBD 급강하 폭격, 아카기)가 이어진다.
+// opts.midwayPart === 2 면 2부부터 시작한다(2부 재시도). 연출(배속 · 카메라 · 자막)은 cinema.js 가 맡고 여기는 phase 만 정확히 둔다.
 //
-// ── 상태 world.midway ──
+// ── 상태 world.midway (1부) ── 1부 규칙과 필드는 파일 끝 '1부' 절의 설명을 본다
+//   phase : 'tbd'(1부 조종) → 'tbd_dead'(플레이어 격추) → 'tbd_last'(마지막 VT-3 기가 수면 직전) → 'tbd_after'(추락 뒤 2초) → 'card'(자막 자리) → 'sbd'
+//
+// ── 상태 world.midway (2부) ──
 //   phase : 'sbd'(2부 조종) → 'aftermath'(폭격 결과, 약 9초) → 'done'(world.over · world.result 확정)
-//   t     : 지금 phase 에 들어온 뒤 흐른 초.  clock: 임무 전체 초.  part: 2
+//   t     : 지금 phase 에 들어온 뒤 흐른 초.  clock: 임무 전체 초.  part: 1 또는 2.  part1: 1부 요약(1부를 거쳤을 때만, ww2MidwayResult 의 part1)
 //   ships : 함선 [아카기, Kaga, 호위함...] (2절 함선 형식 + h0 · turn: 완만한 변침).  akagi · kaga: 그중 해당 객체
 //   wing  : [1번기, 플레이어(2번기 Best), 3번기].  pilots: wing 과 같은 순서의 AI 조종 상태(플레이어 자리는 null)
 //   bombs : 낙하 중 · 떨어진 폭탄 [{ pos, vel, role: 'lead'|'player'|'tail', done, hit, local, point, t }]
@@ -192,8 +196,9 @@ function ww2MidwayNew(opts, seed) {
     wave: 0, waveLog: [], waveT0: 0, cityHits: 0,
   });
   world.midway = { phase: null, part: 2, t: 0, clock: 0 };
-  // 1부가 생기면 o.midwayPart !== 2 일 때 1부부터 시작한다. 지금은 언제나 2부
-  ww2MidwayStartDive(world);
+  // 기본은 1부(VT-3)부터. 2부 재시도(opts.midwayPart === 2)는 바로 2부 (그때 난수 순서는 1부가 없던 때와 같다)
+  if (o.midwayPart === 2) ww2MidwayStartDive(world);
+  else ww2MidwayStartTorpedo(world);
   return world;
 }
 
@@ -202,7 +207,7 @@ function ww2MidwayStartDive(world) {
   const C = WW2_MIDWAY, say = (text, dur) => world.events.push({ text, dur: dur || 5 });
   Object.assign(world, { planes: [], bullets: [], hitFx: [], chutes: [], chute: null, playerOut: null, over: null, overT: 0, result: null, resolved: false, injury: null, bailT: 0 });
   const mw = Object.assign(world.midway, {
-    phase: 'sbd', part: 2, t: 0, bombs: [], blasts: [], flak: [], immune: true, immuneOffBy: null, playerDiveT: null,
+    phase: 'sbd', part: 2, t: 0, bombs: [], blasts: [], flak: [], torpedoes: [], immune: true, immuneOffBy: null, playerDiveT: null,
     playerBomb: { released: false, hit: false, offsetM: null, missM: null, assistM: 0, local: null, aimLocal: null },
     wingBombs: [], heavyT: 1.5, lightT: 0, secondary: [], aftermathLen: C.aftermathT, lostT: 0, flakHits: 0, events: [],
   });
@@ -382,6 +387,7 @@ function ww2MwTrack(p, vdes) {
 // 기체 속도를 그대로 이어받은 폭탄을 떨어뜨린다(분산 포함). 플레이어 폭탄은 아주 약한 보정(최대 3.5m), AI 폭탄은 정해 둔 자리로 빗나간다
 function ww2MidwayRelease(world, p) {
   const mw = world.midway, C = WW2_MIDWAY;
+  if (mw && mw.part === 1) return ww2MidwayDropTorpedo(world, p);   // 1부: 어뢰
   if (!mw || (mw.phase !== 'sbd' && mw.phase !== 'aftermath') || !p || !p.alive || !p.ordnance) return null;
   const role = p === world.me ? 'player' : p.mwRole;
   if (role === 'player' && mw.phase !== 'sbd') return null;   // 제한 시간 뒤(폭격 결과 중)에는 투하할 수 없다. 3번기는 늦게 떨어뜨릴 수 있다
@@ -433,7 +439,8 @@ function ww2MidwayBail(world) {
 function ww2MidwayStep(world, dt, playerFire) {
   const mw = world.midway;
   world.t += dt; mw.t += dt; mw.clock += dt;
-  if (mw.phase === 'sbd' || mw.phase === 'aftermath' || mw.phase === 'done') ww2MidwayStepDive(world, dt, playerFire);
+  if (mw.part === 1) ww2MidwayStepTorpedo(world, dt, playerFire);
+  else if (mw.phase === 'sbd' || mw.phase === 'aftermath' || mw.phase === 'done') ww2MidwayStepDive(world, dt, playerFire);
   if (world.over) world.overT += dt;
 }
 
@@ -604,7 +611,7 @@ function ww2MidwayFinish(world) {
 }
 // 결과 객체: 영국 본토 항공전 결과 화면 · 캠페인 코드가 읽는 이름도 빈 값으로 채워 둔다 (campaign.js 에는 넘기지 않는다)
 function ww2MidwayResult(world) {
-  const mw = world.midway, me = world.me, pb = mw.playerBomb;
+  const mw = world.midway, me = world.me, pb = mw.playerBomb || { released: false, hit: false, offsetM: null, missM: null, assistM: 0 };   // 1부 중에는 폭탄이 없다
   const alive = !!me.alive && !world.playerOut;
   const bailed = world.playerOut === 'bailed';
   const grade = pb.hit ? (alive ? '대승' : '승리') : '패배';
@@ -612,9 +619,458 @@ function ww2MidwayResult(world) {
     missionId: 'midway', mission: 'midway', part: mw.part, grade, akagi: pb.hit ? 'sunk' : 'survived',
     playerBomb: { released: !!pb.released, hit: !!pb.hit, offsetM: pb.offsetM, missM: pb.missM, assistM: pb.assistM },
     alive, bailed, pilot: me.pilotOutcome || (alive ? '무사' : '전사'), deadBy: alive ? null : me.deadBy, immuneOffBy: mw.immuneOffBy, flakHits: mw.flakHits,
-    wingBombs: mw.wingBombs.map((b) => ({ role: b.role, hit: b.hit, missM: b.missM })),
+    wingBombs: (mw.wingBombs || []).map((b) => ({ role: b.role, hit: b.hit, missM: b.missM })),
+    part1: mw.part === 1 ? ww2MwPart1Summary(world) : mw.part1 || null,   // 1부 기록 (2부부터 다시 하면 null)
     sunk: pb.hit ? 1 : 0, ships: 1, stopped: 0, total: 0, bombersDown: 0, fightersDown: 0,
     rafLost: world.planes.filter((p) => !p.alive).length, kills: 0, nextWingmen: 0,
     injury: world.injury, light: 0, serious: 0, dead: 0, casualties: 0, myPilots: [], matePilots: [],
   };
+}
+
+// ======================= 1부: VT-3 의 TBD 뇌격 (히류) =======================
+// 1942-06-04 10:00 무렵 VT-3(Massey 소령)의 TBD 12기가 히류를 향해 저공으로 들어가 거의 전멸했다. 어뢰는 한 발도 맞지 않았다(Mk 13 불량 · 항모 회피).
+// 플레이어는 그 6번기다. 저공으로 투하 지점까지 코스를 지키는 동안 고공의 Zero 가 내려와 덤빈다. 게이지 highZero 는 '아직 고공에 남은 Zero' 다.
+// 플레이어가 격추돼도 다른 기체로 옮겨 타지 않는다. VT-3 전멸이 2부의 조건이고, 증원 · 숙련 상승 · 최후 안전장치로 어떤 조종에서도 끝난다.
+//
+// ── 상태 world.midway (part 1) ──
+//   hiryu : 표적 항모(2절 함선 형식 + h0 · turn).  ships: [히류, 호위함 2].  t0: 1부를 시작한 world.t
+//   vt3   : VT-3 12기(플레이어 포함, 편대 순서).  pilots1: 같은 순서의 AI 조종 상태(플레이어 자리 null)
+//   zeros : 지금까지 나온 Zero 전부(격추 · 이탈 포함).  highZero: 남은 고공 Zero(실수, 24 → 0, 줄기만 한다. 화면은 올림 ww2MidwayHighZero)
+//   zeroQueue: 고공에서 내려왔지만 동시 상한 때문에 아직 띄우지 않은 수.  zeroSpawned · zeroDown · zeroLeft · zeroCrash(피해 없이 바다에 박은 수) · reinforced(게이지와 무관한 증원)
+//   torpedoes: 어뢰 [{ pos, vel, age, running, entryAge?, ok, broken, dud, owner, player }] (midway_scene.js ww2DrawTorpedoes 형식)
+//   playerDrop: null | { ok, reason, inZone, distM, altM, iasKmh, bankDeg, t }.  aiDrops · duds · dropBonus
+//   playerDeadT · playerSurvT(1부 시작부터 버틴 초).  forced: 최후 안전장치가 떨어뜨린 수
+//   lastPlane: 마지막으로 격추된 VT-3 기(전원 격추 때 정한다. cinema.js 가 따라간다).  lastShotT · lastImpactT(수면에 닿은 world.t) · lastImpactPos
+//   card  : 'card' 단계의 자막 { lines } (cinema.js 자리표시. 지금은 cardT 초 뒤 ww2MidwayStartDive)
+// 격추된 TBD 는 ww2MwFall 로 불붙은 채 비스듬히 떨어진다(저공이라도 몇 초 보인다). p.mwDeadT · p.mwImpactT 가 그 시각이다
+// 게임용 설계값. 투하 한계(고도 · 속도 · 기울기)는 data.js tbd1.ordnance.drop
+const WW2_MIDWAY1 = {
+  n: 12, playerIdx: 5, dist: 6500, alt: 28, speed: 52,      // 시작: 히류에서 수평 6.5km, 고도 28m, 약 187km/h
+  from: [-0.62, 0.785],                                     // 히류에서 본 시작 방향(수평 단위벡터)
+  cruiseAlt: [22, 30], cruiseKmh: 185, dropKmh: 178, dropAlt: 11,
+  hiryu: { speed: 16, amp: 0.3, period: 110, phase: 0.4 },  // 약 31kt, 변침 ±17도
+  zone: { near: 350, far: 1400 },                           // 투하 지점: 히류에서 수평 거리 (m)
+  aiDrop: [850, 1250],
+  highZero: 24, initZeros: 5, cap: [6, 10], capEvery: 35,   // 동시 Zero 상한: 6 에서 35초마다 1씩 10까지. 처음 5기는 이미 내려와 있다(게이지와 무관)
+  // 게이지가 줄어드는 빠르기 (기/초): 코스를 지키는 AI 기마다 ai, 플레이어는 player x (1 + near x 접근도). 정상 투하를 투하 지점에서 하면 dropBonus 기
+  drain: { ai: 0.008, player: 0.08, near: 2.0, dropBonus: 4, lowAlt: 60, coneDeg: 50 },
+  zero: { floor: 12, vne: 470, alt: [900, 1800], dist: [1800, 3000], speed: 115, playerShare: 0.34, retarget: [4, 7], leaveT: 15 },
+  reinforceT: 130, aceT: 150,                               // 증원(게이지와 무관)과 Zero 숙련 한 단계 상승 시각 (s)
+  limit: 240, killEvery: 3,                                 // 최후 안전장치: 1부 240초부터 남은 TBD 가 3초마다 한 기씩 격추
+  fall: { sink0: 3, rate: 2.5, max: 14, maxPerM: 0.05, drag: 0.06 },
+  lastAlt: 25, lastTti: 1.5, afterT: 2, cardT: 1.5,         // 'tbd_last': 마지막 기가 25m 아래에서 1.5초 안에 수면에 닿을 때
+  torpedo: { speed: 17.2, life: 150, brokenT: 3, drop: 1.2 },   // Mk 13 약 33.5kt
+  flak: { range: 3000, every: 0.18 },                       // 경대공포 예광 (그림만, 피해 없음)
+};
+const WW2_MW_SKILLS = ['rookie', 'regular', 'ace'];
+const ww2MwKm = (d) => (d < 1000 ? Math.round(d / 10) * 10 + 'm' : (d / 1000).toFixed(1) + 'km');
+// 화면에 보이는 남은 고공 Zero 수
+function ww2MidwayHighZero(mw) { return Math.max(0, Math.ceil(mw.highZero - 1e-9)); }
+
+function ww2MidwayStartTorpedo(world) {
+  const C = WW2_MIDWAY1, say = (text, dur) => world.events.push({ text, dur: dur || 5 }), R = () => world.rand();
+  Object.assign(world, { planes: [], bullets: [], hitFx: [], chutes: [], chute: null, playerOut: null, over: null, overT: 0, result: null, resolved: false, injury: null, bailT: 0 });
+  const mw = Object.assign(world.midway, {
+    phase: 'tbd', part: 1, t: 0, t0: world.t, bombs: [], blasts: [], flak: [], torpedoes: [], lightT: 0,
+    highZero: C.highZero, zeroQueue: 0, zeros: [], zeroSpawned: 0, zeroDown: 0, zeroLeft: 0, zeroCrash: 0, reinforced: 0, drained: 0, dropBonus: 0,
+    playerDrop: null, aiDrops: 0, duds: 0, forced: 0, forceT: 0, playerDeadT: null, playerSurvT: null,
+    lastPlane: null, lastShotT: null, lastImpactT: null, lastImpactPos: null, card: null, part1: null,
+  });
+  mw.clock = mw.clock || 0;
+  // 함선: 히류(VT-3 의 진입 방향을 비스듬히 가로질러 달리며 완만히 변침)와 호위함 2척
+  const h0 = Math.atan2(C.from[0], C.from[1]) + Math.PI * 0.42;
+  const turn = () => ({ amp: C.hiryu.amp, period: C.hiryu.period, phase: C.hiryu.phase, t0: world.t });
+  const H = ww2MwShip('hiryu', [0, 0, 0], h0, C.hiryu.speed, turn());
+  const esc = (lx, lz) => ww2MwShip('escort', ww2MidwayToWorld(H, lx, lz, 0), h0, C.hiryu.speed, turn());
+  mw.ships = [H, esc(-1300, 700), esc(1200, -900)];
+  mw.hiryu = H;
+  // VT-3: 가로로 넓게 벌린 12기. 플레이어는 가운데쯤의 6번기
+  const P0 = [H.pos[0] + C.from[0] * C.dist, C.alt, H.pos[2] + C.from[1] * C.dist];
+  const aim = ww2MwShipAhead(H, world.t, C.dist / C.speed).pos, hd = Math.atan2(aim[0] - P0[0], aim[2] - P0[2]);
+  const F = [Math.sin(hd), 0, Math.cos(hd)], Rt = [Math.cos(hd), 0, -Math.sin(hd)];
+  mw.vt3 = []; mw.pilots1 = [];
+  for (let i = 0; i < C.n; i++) {
+    const lat = (i - (C.n - 1) / 2) * 45, back = Math.abs(i - (C.n - 1) / 2) * 14, isPlayer = i === C.playerIdx;
+    const pos = [P0[0] - F[0] * back + Rt[0] * lat, C.alt - (isPlayer ? 0 : (i % 3) * 1.5), P0[2] - F[2] * back + Rt[2] * lat];
+    const p = ww2AddPlane(world, 'tbd1', pos, hd, C.speed, { isPlayer, ordnance: true, assist: isPlayer ? world.assist : { rudder: true, radiator: true } });
+    p.throttle = 0.55; p.rand = world.rand; p.ground = null; p.skill = 'regular'; p.mwVt3 = true;
+    p.callsign = isPlayer ? 'VT-3 6번기 (나)' : `VT-3 ${i + 1}번기`;
+    mw.vt3.push(p);
+    mw.pilots1.push(isPlayer ? null : { lat, alt: C.cruiseAlt[0] + R() * (C.cruiseAlt[1] - C.cruiseAlt[0]), dropD: C.aiDrop[0] + R() * (C.aiDrop[1] - C.aiDrop[0]), weave: R() * 6.283, mode: 'run', aheadT: 0, ahead: null });
+    if (isPlayer) world.me = p;
+  }
+  // 이미 내려와 있던 Zero (앞선 VT-8 · VT-6 공격으로 낮아진 직위기)
+  for (let k = 0; k < C.initZeros; k++) ww2MwSpawnZero(world, mw.vt3[Math.floor(R() * C.n) % C.n], 'init');
+  say('1942년 6월 4일 10:10. 제3뇌격비행대대 TBD 12기, 히류를 향해 저공 진입.', 6);
+  say('30m 아래로 코스를 지켜라. 오래 버틸수록 고공의 Zero 가 내려와 하늘이 빈다.', 6);
+  say('L: 어뢰 투하 — 15m 이하 · 204km/h 이하 · 기울기 10° 이내, 히류 1.4km 안에서.', 7);
+  return world;
+}
+
+// ---------- 1부 진행 ----------
+function ww2MidwayStepTorpedo(world, dt, playerFire) {
+  const mw = world.midway, me = world.me, C = WW2_MIDWAY1, say = (text, dur) => world.events.push({ text, dur: dur || 4 });
+  for (const s of mw.ships) {
+    if (s.turn) ww2MwShipSub(s, world.t - dt, dt);
+    else { s.pos[0] += Math.sin(s.heading) * s.speed * dt; s.pos[2] += Math.cos(s.heading) * s.speed * dt; }
+  }
+  if (mw.phase === 'card') { if (mw.t >= C.cardT) ww2MwEndPart1(world); return; }
+  // AI TBD · Zero 조종
+  mw.vt3.forEach((p, i) => { const st = mw.pilots1[i]; if (st && p.alive) ww2MwTbdPilot(world, p, st, dt); });
+  ww2MwZeros(world, dt);
+  for (const p of world.planes) {
+    if (p.gone) continue;
+    if (p.mwVt3 && !p.alive && p.mwDeadT != null) {   // 격추된 TBD: 불붙어 떨어지고, 수면에 닿으면 8초 뒤 사라진다 (플레이어 기체는 남긴다)
+      if (p.mwImpactT == null) ww2MwFall(world, p, dt);
+      else if (p !== me && world.t - p.mwImpactT > 8) p.gone = true;
+      continue;
+    }
+    if (p === me && me.alive && !world.playerOut) ww2FireGuns(world, p, playerFire, dt);
+    if (p.alive && p.spec.turrets) ww2FireTurrets(world, p, dt);
+    ww2StepPlane(p, dt);
+    if (!p.alive && p.pos[1] <= 1) { p.goneT = (p.goneT || 0) + dt; if (p.goneT > 8) p.gone = true; }   // Zero 잔해
+  }
+  ww2StepBullets(world, dt);
+  for (const c of world.chutes) c.pos[1] = Math.max(0, c.pos[1] - 6 * dt);
+  // 격추 확인: 그 순간부터 떨어지는 움직임으로 넘긴다. 살아서 수면에 박은 기체는 바로 수면 충돌
+  for (const p of mw.vt3) {
+    if (p.alive || p.mwDeadT != null) continue;
+    p.mwDeadT = world.t;
+    if (p.pos[1] <= 1.5) { p.pos[1] = 0; ww2MwImpact(world, p); } else p.fire = Math.max(p.fire, 0.5);
+    if (p !== me) say(`${p.callsign} 격추! 남은 VT-3 ${mw.vt3.filter((q) => q.alive).length}기.`, 2.5);
+  }
+  ww2MwStepTorpedoes(world, dt);
+  ww2MwStepFlak1(world, dt);
+  mw.blasts = mw.blasts.filter((b) => world.t - b.t0 < 7);
+  // 게이지: 살아서 코스를 지키는 VT-3 가 고공의 Zero 를 끌어내린다
+  ww2MwDrain(mw, ww2MwPressure(world) * dt);
+  const t1 = world.t - mw.t0, targets = mw.vt3.filter((p) => p.alive);
+  // 내려온 Zero 를 동시 상한 안에서 띄운다 (격추 · 이탈분은 이렇게 채워진다). 130초부터는 게이지와 무관한 증원도 온다
+  const cap = Math.min(C.cap[1], C.cap[0] + Math.floor(t1 / C.capEvery));
+  const active = mw.zeros.filter((z) => z.alive && !z.gone && !z.mwLeave).length;
+  if (targets.length && active < cap) {
+    const tg = targets[Math.floor(world.rand() * targets.length) % targets.length];
+    if (mw.zeroQueue > 0) {
+      mw.zeroQueue--;
+      ww2MwSpawnZero(world, tg, 'high');
+      if (mw.zeroSpawned % 4 === 0) say(`고공의 Zero 가 또 내려온다 — 남은 고공 Zero ${ww2MidwayHighZero(mw)}기.`, 3);
+    } else if (t1 >= C.reinforceT) {
+      mw.reinforced++;
+      ww2MwSpawnZero(world, tg, 'reinforce');
+      if (mw.reinforced === 1) say('다른 함대 상공의 Zero 까지 몰려든다.', 4);
+    }
+  }
+  // 최후 안전장치: 제한 시간이 지나면 남은 TBD 가 차례로 격추된다 (AI 기 먼저, 플레이어는 마지막). 어디로 도망쳐도 끝난다
+  if (t1 >= C.limit && targets.length) {
+    mw.forceT -= dt;
+    if (mw.forceT <= 0) {
+      mw.forceT = C.killEvery;
+      const ai = targets.filter((p) => p !== me), p = ai.length ? ai[Math.floor(world.rand() * ai.length) % ai.length] : targets[0];
+      world.hitFx.push({ pos: p.pos.slice(), t: 0, shell: true });
+      p.hp.pilot = 0;
+      ww2Kill(p, 'Zero 에 격추');
+      mw.forced++;
+    }
+  }
+  // 단계: 한 틱에 하나씩만 넘어간다 (각 단계가 적어도 한 틱은 있다)
+  if (!targets.length && !mw.lastPlane) {
+    let last = null;
+    for (const p of mw.vt3) if (!last || p.mwDeadT > last.mwDeadT || (p.mwDeadT === last.mwDeadT && p.pos[1] > last.pos[1])) last = p;
+    mw.lastPlane = last; mw.lastShotT = last.mwDeadT;
+  }
+  if (mw.phase === 'tbd') {
+    if (!me.alive) {
+      mw.phase = 'tbd_dead'; mw.t = 0; mw.playerDeadT = world.t; mw.playerSurvT = t1;
+      if (!world.playerOut) world.playerOut = 'lost';   // 옮겨 탈 기체가 없다 (영국 본토 항공전의 인수 규칙을 쓰지 않는다)
+      say(`6번기 격추. 남은 VT-3 ${targets.length}기가 히류로 간다.`, 5);
+    }
+  } else if (mw.phase === 'tbd_dead') {
+    const L = mw.lastPlane;
+    if (L && (L.mwImpactT != null || (L.pos[1] < C.lastAlt && L.pos[1] / Math.max(0.5, -L.vel[1]) < C.lastTti))) { mw.phase = 'tbd_last'; mw.t = 0; }
+  } else if (mw.phase === 'tbd_last') {
+    const L = mw.lastPlane;
+    if (L.mwImpactT != null) { mw.phase = 'tbd_after'; mw.t = 0; mw.lastImpactT = L.mwImpactT; mw.lastImpactPos = L.pos.slice(); }
+  } else if (mw.phase === 'tbd_after') {
+    if (mw.t >= C.afterT) { mw.phase = 'card'; mw.t = 0; mw.card = { lines: ['[10:20] 제3뇌격비행대대 전멸', '그 시각...', '[10:22] 제6폭격비행대대 공역 진입'] }; }
+  }
+}
+
+// 1부 요약 (결과 · 검사용). 1부 중에도 부를 수 있다
+function ww2MwPart1Summary(world) {
+  const mw = world.midway, C = WW2_MIDWAY1;
+  return {
+    highZeroStart: C.highZero, highZero: ww2MidwayHighZero(mw), highZeroExact: mw.highZero, drained: mw.drained, dropBonus: mw.dropBonus,
+    vt3: C.n, vt3Lost: mw.vt3.filter((p) => !p.alive).length, playerSurvT: mw.playerSurvT,
+    playerDrop: mw.playerDrop ? Object.assign({}, mw.playerDrop) : null, aiDrops: mw.aiDrops, duds: mw.duds, torpedoHits: 0,
+    zeroSpawned: mw.zeroSpawned, zeroDown: mw.zeroDown, zeroLeft: mw.zeroLeft, zeroCrash: mw.zeroCrash, reinforced: mw.reinforced, forced: mw.forced,
+    lastShotT: mw.lastShotT, lastImpactT: mw.lastImpactT, durationT: (mw.lastImpactT != null ? mw.lastImpactT : world.t) - mw.t0,
+  };
+}
+function ww2MwEndPart1(world) {
+  const mw = world.midway;
+  mw.part1 = ww2MwPart1Summary(world);
+  for (const p of world.planes) p.gone = true;   // 화면이 잡고 있던 1부 표적(살아 있는 Zero)을 놓게 한다 (main.js pickTarget 은 gone 을 본다)
+  ww2MidwayStartDive(world);
+}
+
+// ---------- 게이지 ----------
+// amount 기만큼 고공 Zero 가 줄고, 정수 칸을 넘을 때마다 한 기가 내려온다 (zeroQueue)
+function ww2MwDrain(mw, amount) {
+  if (!(amount > 0) || mw.highZero <= 0) return;
+  const before = ww2MidwayHighZero(mw);
+  const next = Math.max(0, mw.highZero - amount);
+  mw.drained += mw.highZero - next;
+  mw.highZero = next;
+  mw.zeroQueue += before - ww2MidwayHighZero(mw);
+}
+// 지금 게이지를 줄이는 빠르기 (기/초): 살아서 낮게(60m 아래) 히류 쪽(±50도)으로 가는, 아직 투하하지 않은 VT-3 기마다
+function ww2MwPressure(world) {
+  const mw = world.midway, C = WW2_MIDWAY1, D = C.drain, H = mw.hiryu, me = world.me;
+  let rate = 0;
+  for (const p of mw.vt3) {
+    if (!p.alive || p.mwDropped || p.pos[1] > D.lowAlt) continue;
+    const to = [H.pos[0] - p.pos[0], 0, H.pos[2] - p.pos[2]], d = Math.hypot(to[0], to[2]), hv = [p.vel[0], 0, p.vel[2]];
+    if (V.len(hv) < 20 || V.angle(hv, to) > D.coneDeg * D2R) continue;
+    rate += p === me ? D.player * (1 + D.near * clamp(1 - d / C.dist, 0, 1)) : D.ai;
+  }
+  return rate;
+}
+
+// ---------- Zero ----------
+function ww2MwZeroSkill(world) {
+  const i = WW2_MW_SKILLS.indexOf(world.skill), base = i < 0 ? 1 : i;
+  return WW2_MW_SKILLS[Math.min(2, base + (world.t - world.midway.t0 >= WW2_MIDWAY1.aceT ? 1 : 0))];
+}
+// target 의 히류 쪽 반원, 1.8~3km 떨어진 900~1,800m 고공에서 target 을 향해 내려온다
+function ww2MwSpawnZero(world, target, kind) {
+  const C = WW2_MIDWAY1, Z = C.zero, mw = world.midway, R = () => world.rand();
+  if (!target) return null;
+  const H = mw.hiryu, toH = V.norm([H.pos[0] - target.pos[0], 0, H.pos[2] - target.pos[2]]);
+  const a = (R() - 0.5) * Math.PI * 1.2, c = Math.cos(a), s = Math.sin(a);
+  const dir = [toH[0] * c - toH[2] * s, 0, toH[0] * s + toH[2] * c];
+  const d = Z.dist[0] + R() * (Z.dist[1] - Z.dist[0]), alt = Z.alt[0] + R() * (Z.alt[1] - Z.alt[0]);
+  const pos = [target.pos[0] + dir[0] * d, alt, target.pos[2] + dir[2] * d];
+  const z = ww2AddPlane(world, 'a6m2', pos, Math.atan2(target.pos[0] - pos[0], target.pos[2] - pos[2]), Z.speed, { assist: { rudder: true, radiator: true } });
+  z.rand = world.rand; z.ground = null; z.throttle = 1; z.mwZero = true; z.mwKind = kind;
+  z.aiFloor = Z.floor; z.aiVne = Z.vne;   // ai.js: 바다 위 저공 교전 · 급강하 한도 (이 두 필드가 있는 기체만 그렇게 난다)
+  z.skill = ww2MwZeroSkill(world);
+  z.mwTarget = null; z.mwT = 0;
+  z.callsign = 'Zero';
+  mw.zeros.push(z); mw.zeroSpawned++;
+  return z;
+}
+// 표적: 플레이어에게는 살아 있는 Zero 의 약 1/3 이 붙는다. 나머지는 가까우면서 덜 쫓기는 AI TBD
+function ww2MwPickFor(world, z, active, targets) {
+  const me = world.me, Z = WW2_MIDWAY1.zero;
+  if (!targets.length) return null;
+  const meOk = me.alive && targets.includes(me);
+  const onMe = active.filter((o) => o !== z && o.mwTarget === me).length;
+  if (meOk && onMe < Math.ceil(active.length * Z.playerShare)) return me;
+  let best = null, bc = Infinity;
+  for (const p of targets) {
+    if (p === me) continue;
+    const cost = V.dist(p.pos, z.pos) + 800 * active.filter((o) => o !== z && o.mwTarget === p).length;
+    if (cost < bc) { bc = cost; best = p; }
+  }
+  return best || (meOk ? me : null);
+}
+function ww2MwZeros(world, dt) {
+  const mw = world.midway, Z = WW2_MIDWAY1.zero, H = mw.hiryu;
+  const active = mw.zeros.filter((z) => z.alive && !z.gone && !z.mwLeave);
+  const targets = mw.vt3.filter((p) => p.alive && !p.gone);
+  for (const z of mw.zeros) {
+    if (z.gone) continue;
+    if (!z.alive) {
+      if (!z.mwDown) { z.mwDown = true; mw.zeroDown++; if (/추락/.test(z.deadBy || '') && !z.damaged) mw.zeroCrash++; }
+      continue;
+    }
+    if (ww2EngineFactor(z) <= 0 || z.fuel <= 0) { ww2Kill(z, '엔진 정지'); continue; }
+    // 탄을 다 썼거나 크게 상하면 고공으로 빠진다 (빈자리는 고공의 Zero 가 채운다)
+    if (!z.mwLeave && (z.ammo.every((a) => a <= 0) || ww2EngineFactor(z) < 0.6 || z.fire > 0 || ww2Health(z, 'wingL') < 0.35 || ww2Health(z, 'wingR') < 0.35 || ww2Health(z, 'tail') < 0.35)) { z.mwLeave = world.t; mw.zeroLeft++; }
+    if (z.mwLeave) {
+      const f = V.norm([z.vel[0], 0, z.vel[2]]);
+      ww2Cruise(z, [z.pos[0] + f[0] * 4000, 2500, z.pos[2] + f[2] * 4000]);
+      if (world.t - z.mwLeave > Z.leaveT) z.gone = true;
+      continue;
+    }
+    z.skill = ww2MwZeroSkill(world);
+    z.mwT -= dt;
+    if (z.mwT <= 0 || !z.mwTarget || !z.mwTarget.alive) {
+      z.mwT = Z.retarget[0] + world.rand() * (Z.retarget[1] - Z.retarget[0]);
+      z.mwTarget = ww2MwPickFor(world, z, active, targets);
+    }
+    if (!z.mwTarget) { ww2Cruise(z, [H.pos[0], 900, H.pos[2]]); continue; }
+    ww2FireGuns(world, z, ww2AiStep(world, z, z.mwTarget, dt), dt);
+  }
+}
+
+// ---------- TBD 조종 ----------
+// 바다 위 낮은 수평 비행: dir(수평 단위벡터) 쪽으로 기울여 돌고, alt(m) · kmh(IAS) 를 지킨다. 너무 낮으면 날개를 펴고 살짝 당긴다. 난수를 쓰지 않는다
+function ww2MwLowFly(p, dir, alt, kmh) {
+  const c = p.ctrl, heading = Math.atan2(p.B.f[0], p.B.f[2]);
+  let err = Math.atan2(dir[0], dir[2]) - heading;
+  while (err > Math.PI) err -= 2 * Math.PI;
+  while (err < -Math.PI) err += 2 * Math.PI;
+  const bank = Math.atan2(-p.B.r[1], p.B.u[1]), low = p.pos[1] < Math.min(alt * 0.6, 14);
+  const want = low ? 0 : clamp(err * 1.5, -0.55, 0.55);
+  c.roll = clamp((want - bank) * 2.2 - p.w.p * 0.4, -1, 1);
+  const climb = clamp((alt - p.pos[1]) * 0.35, -2.5, 4);
+  c.pitch = clamp((climb - p.vel[1]) * 0.05 - p.w.q * 0.2 + (1 / Math.max(0.5, Math.cos(bank)) - 1) * 0.6 + (low ? 0.15 : 0), -0.35, 0.7);
+  c.yaw = 0;
+  p.throttle = clamp(0.55 + (kmh / 3.6 - p.ias) * 0.06, 0.1, 1);
+  p.wep = false;
+}
+// AI TBD: 벌린 편대로 히류의 앞날 위치를 겨눠 낮게 달리고, 가까우면 11m 로 내려 투하한 뒤 옆으로 꺾어 빠진다
+function ww2MwTbdPilot(world, p, st, dt) {
+  const C = WW2_MIDWAY1, H = world.midway.hiryu;
+  st.t = (st.t || 0) + dt;
+  const d = Math.hypot(H.pos[0] - p.pos[0], H.pos[2] - p.pos[2]);
+  if (st.mode === 'run') {
+    st.aheadT -= dt;
+    if (st.aheadT <= 0 || !st.ahead) {   // 배의 앞날 예측은 0.5초마다 (계산이 무겁다)
+      st.aheadT = 0.5;
+      st.ahead = ww2MwShipAhead(H, world.t, clamp(d / Math.max(30, Math.hypot(p.vel[0], p.vel[2])), 0, 240)).pos;
+    }
+    const to = [st.ahead[0] - p.pos[0], 0, st.ahead[2] - p.pos[2]], tl = Math.max(1, Math.hypot(to[0], to[2]));
+    const f = [to[0] / tl, 0, to[2] / tl], r = [f[2], 0, -f[0]];
+    const k = (st.lat || 0) * clamp((d - 600) / C.dist, 0, 1) / tl + (st.weave == null ? 0 : Math.sin(st.t * 0.35 + st.weave) * 0.06);
+    const near = d < st.dropD + 700;
+    ww2MwLowFly(p, V.norm([f[0] + r[0] * k, 0, f[2] + r[2] * k]), near ? C.dropAlt : st.alt, near ? C.dropKmh : C.cruiseKmh);
+    if (p.ordnance && d <= st.dropD) {
+      const chk = ww2MidwayDropCheck(world, p);
+      if (chk.ok || d < C.zone.near + 150) { ww2MidwayDropTorpedo(world, p); st.mode = 'egress'; }
+    }
+    return;
+  }
+  // egress: 히류 옆으로 꺾어 낮게 빠져나간다
+  const to = V.norm([H.pos[0] - p.pos[0], 0, H.pos[2] - p.pos[2]]);
+  if (st.side == null) st.side = V.dot([p.vel[0], 0, p.vel[2]], [to[2], 0, -to[0]]) >= 0 ? 1 : -1;
+  const s = st.side;
+  ww2MwLowFly(p, V.norm([-to[0] * 0.3 + to[2] * s, 0, -to[2] * 0.3 - to[0] * s]), st.alt, 320);
+}
+// 검사 · 모의용 플레이어 자동 조종. style: 'straight'(저공 직진 · 투하 지점에서 투하) | 'none'(무입력) | 'flee'(반대로 도주) | 'climb'(상승) | 'circle'(제자리 선회)
+function ww2MidwayTbdAutopilot(world, style) {
+  return { style: style || 'straight', lat: 0, alt: 24, dropD: 1300, weave: null, mode: 'run', aheadT: 0, ahead: null };
+}
+function ww2MidwayTbdFly(world, p, st, dt) {
+  if (!p.alive || st.style === 'none') return;
+  if (st.style === 'straight') { ww2MwTbdPilot(world, p, st, dt); return; }
+  const H = world.midway.hiryu, f = V.norm([p.vel[0], 0, p.vel[2]]);
+  if (st.style === 'flee') ww2MwLowFly(p, V.norm([p.pos[0] - H.pos[0], 0, p.pos[2] - H.pos[2]]), 25, 320);
+  else if (st.style === 'climb') ww2MwLowFly(p, f, 4000, 165);
+  else if (st.style === 'circle') ww2MwLowFly(p, [f[2], 0, -f[0]], 28, 200);
+}
+
+// ---------- 어뢰 ----------
+// 지금 투하하면 한계 안인가 (HUD · AI · 검사). 한계는 data.js tbd1.ordnance.drop, 투하 지점은 WW2_MIDWAY1.zone
+function ww2MidwayDropCheck(world, p) {
+  const D = p.spec.ordnance && p.spec.ordnance.drop, mw = world.midway, Z = WW2_MIDWAY1.zone, H = mw && mw.hiryu;
+  const alt = p.pos[1], kmh = p.ias * 3.6, bank = Math.abs(Math.atan2(-p.B.r[1], p.B.u[1])) * R2D;
+  const dist = H ? Math.hypot(H.pos[0] - p.pos[0], H.pos[2] - p.pos[2]) : Infinity, inZone = dist >= Z.near && dist <= Z.far;
+  if (!D) return { ok: false, reason: '어뢰가 없다', alt, kmh, bank, dist, altOk: false, iasOk: false, bankOk: false, inZone };
+  const altOk = alt <= D.maxAltM && alt >= D.minAltM, iasOk = kmh <= D.maxIasKmh, bankOk = bank <= D.maxBankDeg;
+  const reason = alt > D.maxAltM ? `고도 ${Math.ceil(alt)}m, ${D.maxAltM}m 보다 높다` : alt < D.minAltM ? `고도 ${alt.toFixed(1)}m, 너무 낮다`
+    : !iasOk ? `${Math.ceil(kmh)}km/h, ${D.maxIasKmh}km/h 보다 빠르다` : !bankOk ? `기울기 ${Math.ceil(bank)}°, ${D.maxBankDeg}° 보다 기울었다` : null;   // 올림: 한계 바로 위를 '15m, 15m 보다 높다' 로 적지 않는다
+  return { ok: !reason, reason, alt, kmh, bank, dist, altOk, iasOk, bankOk, inZone };
+}
+// 어뢰 투하 (플레이어 L 키 · AI). 한계 밖이면 입수 때 부서진다. 투하 지점에서 정상 투하하면 게이지가 dropBonus 기 준다. 투하했으면 어뢰 객체
+function ww2MidwayDropTorpedo(world, p) {
+  const mw = world.midway, C = WW2_MIDWAY1;
+  if (!mw || mw.part !== 1 || !p || !p.alive || !p.ordnance || !p.mwVt3) return null;
+  if (p === world.me && (mw.phase !== 'tbd' || world.playerOut)) return null;
+  const chk = ww2MidwayDropCheck(world, p);
+  const tp = { pos: V.add(p.pos, V.mul(p.B.u, -C.torpedo.drop)), vel: p.vel.slice(), age: 0, running: false, ok: chk.ok, broken: false, dud: false, owner: p, player: p === world.me, reason: chk.reason, minD: Infinity };
+  p.ordnance = false; p.mwDropped = true;
+  mw.torpedoes.push(tp);
+  if (tp.player) {
+    mw.playerDrop = { ok: chk.ok, reason: chk.reason, inZone: chk.ok && chk.inZone, distM: chk.dist, altM: chk.alt, iasKmh: chk.kmh, bankDeg: chk.bank, t: world.t };
+    if (!chk.ok) world.events.push({ text: `어뢰 투하 — ${chk.reason}.`, dur: 4 });
+    else if (chk.inZone) {
+      ww2MwDrain(mw, C.drain.dropBonus); mw.dropBonus = C.drain.dropBonus;
+      world.events.push({ text: `어뢰 투하! 히류 ${ww2MwKm(chk.dist)}. 고공의 Zero 가 우르르 내려온다.`, dur: 4 });
+    } else world.events.push({ text: `어뢰 투하 — 히류까지 ${ww2MwKm(chk.dist)}, 투하 지점보다 ${chk.dist > C.zone.far ? '멀다' : '가깝다'}.`, dur: 4 });
+  } else mw.aiDrops++;
+  return tp;
+}
+// 어뢰: 공중 낙하 → 입수. 한계 밖이면 파손되어 가라앉고, 정상이면 33.5kt 로 달린다. 함선에 닿아도 터지지 않는다(불발). 명중은 없다
+function ww2MwStepTorpedoes(world, dt) {
+  const mw = world.midway, T = WW2_MIDWAY1.torpedo, say = (text, dur) => world.events.push({ text, dur: dur || 4 });
+  const SHIP = { hiryu: '히류', escort: '호위함' };
+  for (const tp of mw.torpedoes) {
+    tp.age += dt;
+    if (!tp.running) {
+      tp.vel[0] *= 1 - 0.02 * dt; tp.vel[2] *= 1 - 0.02 * dt; tp.vel[1] -= G0 * dt;
+      tp.pos = V.madd(tp.pos, tp.vel, dt);
+      if (tp.pos[1] > 0) continue;
+      tp.pos[1] = 0; tp.running = true; tp.entryAge = 0;
+      const f = V.norm([tp.vel[0], 0, tp.vel[2]]);
+      if (!tp.ok) {
+        tp.broken = true; tp.vel = V.mul(f, 4);
+        if (tp.player) say('어뢰 파손! 입수 충격으로 부서져 가라앉았다.', 4);
+      } else {
+        tp.vel = V.mul(f, T.speed);
+        if (tp.player) say('어뢰 입수, 정상 항주. 히류로 달린다.', 3);
+      }
+      continue;
+    }
+    tp.entryAge += dt;
+    if (tp.broken) {
+      tp.vel = V.mul(tp.vel, Math.exp(-1.5 * dt)); tp.pos = V.madd(tp.pos, tp.vel, dt);
+      if (tp.entryAge > T.brokenT) tp.done = true;
+      continue;
+    }
+    tp.pos = V.madd(tp.pos, tp.vel, dt);
+    for (const s of mw.ships) {
+      const l = ww2MidwayLocal(s, tp.pos);
+      if (Math.abs(l[0]) > s.halfW || Math.abs(l[1]) > s.halfL) continue;
+      tp.dud = true; tp.broken = true; tp.entryAge = 0; tp.vel = V.mul(tp.vel, 0.1); mw.duds++;
+      say(tp.player ? `어뢰가 ${SHIP[s.name] || s.name} 선체에 닿았지만 터지지 않았다 — 불발!` : `${tp.owner.callsign}의 어뢰, ${SHIP[s.name] || s.name}에 닿았지만 불발.`, 4);
+      break;
+    }
+    if (tp.dud) continue;
+    const H = mw.hiryu, d = Math.hypot(H.pos[0] - tp.pos[0], H.pos[2] - tp.pos[2]);
+    if (d < tp.minD) tp.minD = d;
+    else if (tp.player && !tp.missSaid && tp.minD < 900 && d > tp.minD + 250) { tp.missSaid = true; say(`어뢰 빗나감 — 히류가 피했다 (가장 가까이 ${Math.round(tp.minD)}m).`, 4); }
+    if (tp.age > T.life) tp.done = true;
+  }
+  mw.torpedoes = mw.torpedoes.filter((tp) => !tp.done);
+}
+
+// ---------- 추락 · 대공포 그림 ----------
+// 격추된 TBD: 앞으로 미끄러지며 점점 빨리 가라앉고, 천천히 구르며 불탄다. 높을수록 빨리 떨어진다(상승해 도망친 기체도 오래 걸리지 않게)
+function ww2MwFall(world, p, dt) {
+  const F = WW2_MIDWAY1.fall, f = p.mwFall || (p.mwFall = { t: 0, y0: p.pos[1], roll: (world.rand() < 0.5 ? -1 : 1) * (0.4 + 0.6 * world.rand()) });   // y0: 격추된 고도
+  f.t += dt;
+  const k = Math.max(0, 1 - F.drag * dt);
+  p.vel[0] *= k; p.vel[2] *= k;
+  const want = -Math.min(F.max + F.maxPerM * p.pos[1], F.sink0 + F.rate * f.t);
+  if (p.vel[1] > want) p.vel[1] = Math.max(want, p.vel[1] - 6 * dt);
+  else p.vel[1] += (want - p.vel[1]) * Math.min(1, 0.5 * dt);
+  p.pos = V.madd(p.pos, p.vel, dt);
+  rotateBasis(p.B, [0.12, 0.05, -f.roll], dt);
+  p.fire = Math.max(p.fire, 0.5);
+  if (p.pos[1] <= 0.5) { p.pos[1] = 0; ww2MwImpact(world, p); }
+}
+function ww2MwImpact(world, p) {
+  p.mwImpactT = world.t; p.vel = [0, 0, 0];
+  world.midway.blasts.push({ pos: [p.pos[0], 0, p.pos[2]], y: 0, t0: world.t, scale: 0.55, water: true });
+}
+// 히류 · 호위함의 경대공포 예광 (그림만. 1부의 피해는 Zero 가 낸다)
+function ww2MwStepFlak1(world, dt) {
+  const mw = world.midway, F = WW2_MIDWAY1.flak;
+  for (const f of mw.flak) f.t += dt;
+  mw.flak = mw.flak.filter((f) => f.t < 2.4);
+  mw.lightT -= dt;
+  for (let guard = 0; mw.lightT <= 0 && guard < 4; guard++) {
+    mw.lightT += F.every * (0.5 + world.rand());
+    const alive = mw.vt3.filter((p) => p.alive);
+    if (!alive.length) break;
+    const p = alive[Math.floor(world.rand() * alive.length) % alive.length];
+    let gun = null, gd = F.range;
+    for (const s of mw.ships) { const d = V.dist(p.pos, s.pos); if (d < gd) { gd = d; gun = s; } }
+    if (!gun) continue;
+    const from = ww2MidwayToWorld(gun, (world.rand() - 0.5) * gun.halfW * 2, (world.rand() - 0.5) * gun.halfL * 1.6, gun.deckY + 2);
+    const s = 10 + 0.012 * gd;
+    mw.flak.push({ pos: V.add(V.madd(p.pos, p.vel, 0.2), [ww2MwGauss(world) * s, Math.abs(ww2MwGauss(world)) * s * 0.6, ww2MwGauss(world) * s]), t: 0, kind: 'light', from });
+  }
 }

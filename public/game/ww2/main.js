@@ -144,8 +144,8 @@
   function act(a) {
     const [name, arg] = a.split(':');
     if (name === 'launch' || name === 'restart') {
-      // 미드웨이 재시도는 2부(급강하)부터. 격납고에서 새로 뜨면 임무 처음부터 (지금은 2부만 있다)
-      if (name === 'restart' && S.opts.mode === 'midway') S.opts.midwayPart = 2;
+      // 미드웨이: 2부(급강하) 중이나 그 결과에서 다시 하면 2부부터, 1부 중에 다시 하거나 격납고에서 새로 뜨면 1부(VT-3)부터
+      if (name === 'restart' && S.opts.mode === 'midway' && world && world.midway && world.midway.part === 2) S.opts.midwayPart = 2;
       else delete S.opts.midwayPart;
       start();
     }
@@ -232,7 +232,7 @@
     } else if (e.code === 'KeyL') {   // 폭탄 투하 (미드웨이)
       if (world.mode === 'midway' && me.alive && !world.playerOut) {
         if (me.ordnance && ww2MidwayRelease(world, me)) drainEvents();
-        else if (!me.ordnance) radio('투하할 폭탄이 없다.', 2);
+        else if (!me.ordnance) radio(me.spec.ordnance && me.spec.ordnance.type === 'torpedo' ? '투하할 어뢰가 없다.' : '투하할 폭탄이 없다.', 2);
       }
     }
   });
@@ -311,12 +311,15 @@
     me = S.me = world.me;
     stick = { pitch: me.ctrl.pitch, roll: me.ctrl.roll, yaw: me.ctrl.yaw };
     padlock = false; look.yaw = 0; look.pitch = 0;
+    // 미드웨이에서 자리가 바뀌는 것은 1부 → 2부뿐이다: 밀린 1부 무전이 2부 안내를 늦추지 않게, 1부의 연기가 남지 않게 비운다
+    if (world.midway) { msgs.length = 0; smoke = []; }
     if (!world.playerOut) { outT = 0; bailArm = 0; }
     pickTarget(false);   // 이전 파의 표적은 gone 이라 새로 잡는다
   }
   function step(dt) {
     // 옮겨 탈 아군기가 없으면 남은 전투를 빨리 감는다
-    S.fast = !!(world.playerOut && world.playerOut !== 'bailed' && !world.over && outT > 4);
+    // 미드웨이 1부는 빨리 감기를 cinema.js 가 맡는다 (여기서는 감지 않는다)
+    S.fast = !!(world.playerOut && world.playerOut !== 'bailed' && !world.over && outT > 4 && !(world.midway && world.midway.part === 1));
     for (let i = S.fast ? 8 : 1; i > 0 && !(S.fast && world.over); i--) simTick(dt);
     drainEvents();
     pickTarget(false);
@@ -361,7 +364,9 @@
     if (pitch) { f = rotV(f, r, -pitch); u = rotV(u, r, -pitch); }
     CAM.f = f; CAM.u = u; CAM.r = r;
     CAM.pos = view === 'chase' ? V.add(me.pos, V.add(V.mul(f, -20), V.mul(u, 4.2))) : eye;
-    if (CAM.pos[1] < 1) CAM.pos[1] = 1;
+    // 바다 위 저공(미드웨이 1부 30m 이하)에서 카메라가 물결 아래로 들어가지 않게 수면 위 2.5m 를 지킨다
+    const camFloor = world.midway ? 2.5 : 1;
+    if (CAM.pos[1] < camFloor) CAM.pos[1] = camFloor;
   }
   // ---------- 배경 ----------
   const fillPoly = (pts, col) => ww2FillPoly(ctx, pts, col);
@@ -863,6 +868,7 @@
   function drawMidwayBack(mw) {
     ww2DrawSea(ctx, world.t);
     mw.ships.map((s) => [s, V.dist(s.pos, CAM.pos)]).sort((a, b) => b[1] - a[1]).forEach(([s]) => ww2DrawCarrier(ctx, s, world.t));
+    if (mw.torpedoes && mw.torpedoes.length) ww2DrawTorpedoes(ctx, mw.torpedoes);   // 1부 어뢰 (낙하 · 항적)
     for (const b of mw.bombs) {
       if (b.done) continue;
       const c = toCam(b.pos);

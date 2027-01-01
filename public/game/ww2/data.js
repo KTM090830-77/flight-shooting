@@ -62,7 +62,7 @@
 //                   게임 설계값: mass 2,400kg(정상 중량 2,410kg), 연료 373kg(518L x 0.72), 엔진 곡선 해면 860hp → 4,400m 1,110hp(유효 마력: 램 압력 · 배기 추력을 합쳐 4,500m 533km/h 를 맞추려고 명판보다 높게 잡았다. 비상 출력 없음,
 //                   wep 곡선은 정격과 같고 한도 300초는 공랭 기체를 FIGHTERS 순회의 비상 출력 시험에 넣기 위한 값), staticThrust 8,800, propEff 0.83, cd0 0.0182 · e 0.80 · clMax 1.55 · stallDeg 17(스피트파이어보다 날개 하중이 낮고 양력이 크다),
 //                   롤 370km/h 이하 최대 110도/초, 450km/h 50 · 600km/h 32 · 750km/h 18(스피트파이어 75 · 42 · 25), 승강타 한계 G 600km/h 4.2 · 800km/h 2.8, 체력(엔진 28 · 날개 72 · 꼬리 30 · 연료 20 · 조종사 5),
-//                   seal 'none', pilotArmor: false(guns.js 의 후방 방탄판이 읽어야 하는 새 필드. 아직 읽지 않는다), 기총 좌표(카울 위 7.7mm 2정, 날개 x ±1.65 의 20mm 2문) · 수렴 거리 250m, 히트박스.
+//                   seal 'none', pilotArmor: false(guns.js 의 후방 방탄판이 읽는다: 뒤에서 온 소구경탄을 막지 않는다), 기총 좌표(카울 위 7.7mm 2정, 날개 x ±1.65 의 20mm 2문) · 수렴 거리 250m, 히트박스.
 //                   측정값(ww2_check): 해면 436km/h, 4,500m 535km/h, 5,000m 534km/h, 상승률 15.4m/s, 실속 119km/h(플랩 없음. 플랩을 펴면 약 105), 지속 선회 약 14초(Spitfire 16.2 · Bf 109 21.6), 음의 G 에서 엔진 정지,
 //                   60도 강하의 회복 고도 1,462m(진대기속도 200m/s 에서 Spitfire 1,116 · Bf 109 1,292)..
 //                   diveBrake.cd 는 70도 강하 평형 속도가 폭탄을 단 채 약 450km/h(240kt) IAS 가 되도록 항력식(fm.js 의 항력 + 정지 프로펠러 저항)으로 계산해 정했다. 기수 .50 dmg 4 는 운동에너지(.303 의 약 5배)에서 폭발탄이 아님을 반영해 낮췄다.
@@ -418,7 +418,7 @@ const WW2_AIRCRAFT = {
     ordnance: { type: 'torpedo', massKg: 878, name: 'Mk 13', drop: { maxAltM: 15, maxIasKmh: 204, maxBankDeg: 10, minAltM: 3 } },
   },
   // A6M2 Type 0 Model 21 (일본 해군 함상전투기): 적 전용 단발 전투기. side 는 팀('lw' = 적 쪽), 국적 nation 'ijn'.
-  // 방탄판 · 방루 탱크가 없다: pilotArmor: false 로 표시한다 (guns.js 의 후방 방탄판이 읽어야 한다)
+  // 방탄판 · 방루 탱크가 없다: pilotArmor: false 로 표시한다 (guns.js 의 후방 방탄판이 읽는다)
   a6m2: {
     name: 'A6M2 Type 0 Model 21', side: 'lw', nation: 'ijn', mass: 2400, S: 22.44, span: 12.0, e: 0.80,
     cd0: 0.0182, cl0: 0.15, clMax: 1.55, stallDeg: 17, stallSharp: 0.8,

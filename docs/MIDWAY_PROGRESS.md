@@ -54,7 +54,7 @@
 - [x] 1-C 2부 급강하 폭격 규칙과 연결 (midway.js, fm.js, main.js 등)
 - [ ] 1-D 교차 검증 → 커밋
 - [ ] 2-A TBD · A6M2 제원·모델
-- [ ] 2-B 1부 규칙 (VT-3, Zero, 어뢰, 게이지)
+- [x] 2-B 1부 규칙 (VT-3, Zero, 어뢰, 게이지)
 - [ ] 2-C 교차 검증 → 커밋
 - [ ] 3 연출 (cinema.js) → 커밋
 - [ ] 4 사운드 (sound.js) → 커밋
@@ -81,3 +81,27 @@
 - 측정(같은 196시드, 보정 0 → 현재): careful 79% → 88%, rough 34% → 44%, naive 94% → 96%, auto 100%. naive(자동 조종이 기수를 배 중심에 고정)는 보정 없이도 94% 라서 밸런스 단계에서 따로 볼 것.
 - 남은 것: 기체와 함선의 충돌 판정이 없다(비행갑판을 뚫고 지나간다).
 - 검증: ww2_check OK, audit 0건, 07-10 identity 20/20.
+
+### 2-B 작업 노트
+
+- 기준 사본: `node scripts/ww2_sim.cjs snapshot $env:TEMP\base_2b` (작업 전, 9개 파일 + main · ui · midway_scene · index.html 사본). HEAD 9b424b7.
+- 계획(순서): ① guns.js pilotArmor · ai.js 필드 게이트(aiFloor · aiVne) ② midway.js 1부(ww2MidwayStartTorpedo · 단계 · Zero · 게이지 · 어뢰 · 추락 · 안전장치) ③ mission/main/ui(1부 HUD · 그리기 · 재시도 규칙) ④ ww2_check 1부 검사 + 기존 2부 검사는 midwayPart:2 ⑤ ww2_sim midway1 측정 ⑥ 불변(identity · bob) ⑦ audit · 스크린샷.
+- 결정: Zero AI 저공 교전은 기체별 필드 p.aiFloor(회복 고도 기준, 없으면 250 그대로) · p.aiVne(IAS km/h, 넘으면 감속)로만 켠다. 기존 기체는 필드가 없어 동작 · 난수 소비가 같다.
+- [완료] guns.js pilotArmor(	arget.spec.pilotArmor !== false, 난수 순서 그대로). ai.js: ww2RecoverAlt 가 p.aiFloor 이면 기준 고도 aiFloor · 여유 1.5초(없으면 250m · 5초 그대로), speed 모드 저공 강하 금지, p.aiVne 초과 시 감속.
+- [완료] midway.js 1부 초안: WW2_MIDWAY1, ww2MidwayStartTorpedo · ww2MidwayStepTorpedo · 게이지(ww2MwDrain/Pressure) · Zero(ww2MwSpawnZero/PickFor/Zeros) · TBD 조종(ww2MwLowFly/TbdPilot) · 어뢰(ww2MidwayDropCheck/DropTorpedo, ww2MwStepTorpedoes) · 추락(ww2MwFall) · 안전장치 · 단계. 검사용 ww2MidwayTbdAutopilot/TbdFly. ww2MidwayNew 은 midwayPart===2 일 때만 2부.
+- 첫 측정(개발 하네스 $env:TEMP\mw1.cjs): 여유 5초일 때 Zero 가 거의 못 쏘고(탄 268발) 후방 총수에게 꼬리를 잃음 → 여유 1.5초로 고침. 조정 뒤 straight 10시드 생존 평균 약 77초(57~147), 무입력은 13초에 해면 충돌, 게이지 끝 straight 0~10 · 무입력 15~16, Zero 무피해 해면 충돌 20판 중 1, 프레임당 약 0.09ms.
+- [완료] main.js(재시도: 2부 중 · 2부 결과에서만 2부부터, 1부는 빨리 감기 제외, 카메라 수면 위 2.5m, 어뢰 그리기, L 어뢰 문구), ui.js(1부 카드 · 게이지 막대 · 투하 가능 표시 · 히류 표식 · 조준기 기본값 · 일시정지 1부 문구 · 결과 1부 줄 · 격납고 1부/2부 브리핑 · TBD 전시), index.html 도움말.
+- [완료] ww2_check: midwayBody 는 midwayPart:2, a6m2 방탄판을 실제 검사로 바꿈(난수 1회/0회), midway1Body 추가(20시드 · 5조종, new Function 로 실어 약 26초). ww2_sim: midway 는 midwayPart:2, midway1 명령 추가.
+- 측정(ww2_sim midway1, 49시드, 8 워커): straight 생존 평균 79.2s(p10/50/90 55/70/136), 정상 투하 지점 도달 8/49, 남은 고공 Zero straight 6.4(0~11) · 무입력 15.3 · 도주 15.9 · 상승 15.4 · 선회 13.1, 1부 길이 최대 265s, 전부 끝남, Zero 무피해 해면 충돌 245판 중 2, 게이지 증가 0, 프레임당 0.3ms(8 워커 동시, 단독 약 0.09ms). 무입력은 13초에 해면 충돌.
+- [완료] 불변: 07-10 identity 20/20, 08-18 · 09-15 시드 1~3 x 공중·지상 x 사격·무입력 24/24(임시 $env:TEMP\bobid.cjs), 2부(midwayPart:2) 기준 사본과 같은 결과 40/40($env:TEMP\p2id.cjs, 자동 · 오차 조준 x 시드 1~20).
+- [완료] 화면: 격납고 · 체이스 · 조종석 · 어뢰 투하 장면 Edge 스크린샷 4장($env:TEMP\mw1_*.png). 2부 전이 장면은 페이지 안에서 1부를 통째로 돌리는 동안 Edge 가 PNG 를 쓰지 않아 못 찍었다(전이는 ww2_check 화면 검사가 본다). 스크린샷에서 찾아 고친 것: 카메라 옆에서 터진 경대공포 예광이 화면을 가로지르는 띠(midway_scene.js 굵기 상한 5px), 투하 표시의 ○×를 '안/밖'으로, 격납고 2부 줄 줄임.
+- [완료] ww2_check OK(약 175초, 1부 검사 26초 + 화면 14초 포함), audit 0건(약 220초). 2-B 끝. 커밋은 총괄이 한다.
+- 남은 것(다음 단계): 8배속 · 0.5배속 · 카메라 · 자막(cinema.js 가 phase · lastPlane · lastImpactT 를 읽는다), 무입력이면 13초에 해면 충돌, AI TBD 는 대부분(49판 평균 8~10기) 투하까지 살아남는다.
+
+### 2-C 교차 검증 노트
+
+- 고친 결함: ① 1부 끝 무전이 대기열에 남아 2부 안내(10:22 · J · L)가 늦게 나옴. 자리가 바뀔 때 무전과 연기를 비운다(main.js seatChanged) ② 1024x640 에서 어뢰 투하 한계 창이 무전 창에 가려짐. 화면 폭 1118 미만이면 y=160 에 둔다(ui.js) ③ 한계를 조금 넘은 값이 '15/15m 밖' · '15m, 15m 보다 높다' 로 표시됨. 올림으로 바꿈(ui.js · midway.js).
+- 검사 추가(ww2_check): 플레이어가 마지막 생존자 · 전원 같은 틱 추락(dt 0.05), 한계 직상 문구, 전이 뒤 무전, 1024x640 투하 창 위치.
+- 검증: ww2_check OK, audit 0건, 07-10 identity 20/20, 08-18 · 09-15 24/24, 2부 40/40.
+- 화면: Edge 를 `--remote-debugging-port` 로 띄우고 Node 의 WebSocket(CDP)으로 `WW2.step` 을 나눠 돌리면 1부→2부 전이도 찍힌다.
+- 남은 것(3단계): 플레이어가 격추된 뒤 1부가 1배속으로 최대 약 4분 이어진다(무입력이면 13초에 추락, 끝은 약 243초). 1024x640 에서 임무 카드와 나침반이 겹친다(영국 본토 항공전 HUD 도 같은 배치). 태평양 무전의 송신자가 'SECTOR CONTROL 지상 관제' 다. 'card' 단계에서 Enter 를 누르면 1부부터 다시 한다.

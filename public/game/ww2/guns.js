@@ -64,8 +64,8 @@ function ww2Damage(world, target, part, dmg, fromRear, attacker, shell, kind) {
   if (part === 'fuselage') {   // 동체: 가끔 조종선을 끊는다
     if (rnd01() < 0.08 * dmg) target.hp.tail = Math.max(0, target.hp.tail - dmg);
   } else {
-    // 조종석 뒤 방탄판: 뒤에서 온 소구경탄은 절반쯤 막힌다
-    if (part === 'pilot' && !bomber && !round.pierce && fromRear && dmg < 5 && rnd01() < 0.5) return;   // 철갑탄은 관통한다
+    // 조종석 뒤 방탄판: 뒤에서 온 소구경탄은 절반쯤 막힌다. 방탄판이 없는 기체(spec.pilotArmor === false, A6M2)는 막지 않고 난수도 뽑지 않는다
+    if (part === 'pilot' && !bomber && target.spec.pilotArmor !== false && !round.pierce && fromRear && dmg < 5 && rnd01() < 0.5) return;   // 철갑탄은 관통한다
     target.hp[part] = Math.max(0, target.hp[part] - dmg * engineMul);
   }
   // 액랭 엔진은 냉각수가 새고, 쌍발의 엔진실(engineL · engineR)은 불이 붙는다. 액랭 쌍발(Bf 110)은 둘 다 해당한다.

@@ -718,7 +718,7 @@ function ww2DrawFlak(ctx, flakList, t) {
       let dir = f.from ? V.norm(V.sub(f.pos, f.from)) : f.vel ? V.norm(f.vel) : [0, 1, 0];
       const len = f.from ? Math.min(V.dist(f.pos, f.from), 260) : 90, e = 1 - age / 0.35;
       ctx.globalAlpha = e;
-      _mwLine(ctx, [x - dir[0] * len, y - dir[1] * len, z - dir[2] * len], [x, y, z], 'rgb(255,214,110)', Math.max(1.2, 0.5 * k));
+      _mwLine(ctx, [x - dir[0] * len, y - dir[1] * len, z - dir[2] * len], [x, y, z], 'rgb(255,214,110)', clamp(0.5 * k, 1.2, 5));   // 카메라 바로 옆에서 터진 예광이 화면을 가로지르는 띠가 되지 않게 굵기를 묶는다
     }
     if (sr < 1.6) { ctx.globalAlpha = a; ctx.fillStyle = 'rgb(28,26,26)'; ctx.fillRect(VW / 2 + c[0] * k - 1, VH / 2 - c[1] * k - 1, 2, 2); continue; }
     if (age < (heavy ? 0.09 : 0.05)) _mwDisc(ctx, x, y, z, Rb * 1.5 + 2, 'rgb(255,214,120)', 0.95);

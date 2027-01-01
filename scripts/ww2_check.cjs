@@ -2135,7 +2135,11 @@ const BODY = `
         ok(pa.leakFixed > pb.leakFixed && pa.leakSeal === 0 && pb.leakSeal > 0, 'a6m2: an unsealed tank keeps leaking ' + pa.leakFixed + ' vs ' + pb.leakFixed);
         // 방탄판: 조종석 뒤에서 온 소구경탄을 막는 guns.js 의 처리는 pilotArmor === false 를 읽어야 한다. 읽는지 기록만 한다 (읽지 않으면 보고)
         const hit = (key) => { const w = ww2NewWorld(1); w.rand = () => 0; const t = ww2NewPlane(key, [0, 3000, 0], 0, 100); ww2Damage(w, t, 'pilot', 1, true, null, false); return t.hp.pilot; };
-        z.armorHonored = hit(K) < spec.hp.pilot && hit('bf109e') === WW2_AIRCRAFT.bf109e.hp.pilot;
+        z.armorHonored = hit(K) < spec.hp.pilot && hit('bf109e') === (WW2_AIRCRAFT.bf109e.hp || WW2_FIGHTER_HP).pilot;
+        ok(z.armorHonored, 'a6m2: guns.js must let rear small-calibre hits reach the pilot (pilotArmor: false)');
+        // 방탄판이 있는 기체의 난수 소비는 그대로: 뒤에서 온 소구경탄 한 발에 한 번 뽑는다. A6M2 는 뽑지 않는다
+        const draws = (key) => { const w = ww2NewWorld(1); let n = 0; w.rand = () => { n++; return 0.9; }; const t = ww2NewPlane(key, [0, 3000, 0], 0, 100); ww2Damage(w, t, 'pilot', 1, true, null, false); return n; };
+        ok(draws('bf109e') === 1 && draws('spit1') === 1 && draws(K) === 0, 'pilot armor roll: one draw for armoured planes, none for the A6M2 ' + [draws('bf109e'), draws('spit1'), draws(K)]);
       }
       // ---- 기총: 7.7mm 2정(정당 500발) + 20mm 2문(문당 60발) ----
       const mg = spec.guns.find((gg) => gg.name === 'Type 97 7.7mm'), cn = spec.guns.find((gg) => gg.name === 'Type 99-1 20mm');
@@ -3585,7 +3589,7 @@ function midwayBody() {
   const res = {}, fails = [];
   const ok = (c, m) => { if (!c) fails.push('midway: ' + m); };
   const DT = 1 / 60, C = WW2_MIDWAY;
-  const newW = (seed) => ww2NewMission({ mode: 'midway' }, seed);
+  const newW = (seed) => ww2NewMission({ mode: 'midway', midwayPart: 2 }, seed);   // 2부부터 (기본 출격은 1부: midway1Body 가 본다)
   const level = (p, alt) => {
     const bank = Math.atan2(-p.B.r[1], p.B.u[1]);
     p.ctrl.roll = clamp(-bank * 2 - p.w.p * 0.4, -1, 1);
@@ -3875,6 +3879,172 @@ function runMidwayCheck() {
   return new vm.Script('(' + midwayBody.toString() + ').call(this)', { filename: 'ww2_check_midway' }).runInContext(ctx);
 }
 
+// ===== 미드웨이 1부 (VT-3 TBD 뇌격, midway.js 의 WW2_MIDWAY1) =====
+// midwayBody 와 같이 VM 안에서 돈다. 여러 조종(무입력 · 저공 직진 · 도주 · 상승 · 선회) x 20시드로 전멸 보장과 phase 순서를 본다
+function midway1Body() {
+  const res = {}, fails = [];
+  const ok = (c, m) => { if (!c) fails.push('midway part 1: ' + m); };
+  const DT = 1 / 60, C = WW2_MIDWAY1, json = (x) => JSON.stringify(x);
+  const ORDER = ['tbd', 'tbd_dead', 'tbd_last', 'tbd_after', 'card', 'sbd'];
+  const END_T = C.limit + C.n * C.killEvery + 40 + C.afterT + C.cardT;   // 안전장치가 다 떨어뜨리고 추락 · 자막까지 끝나는 상한 (s)
+  const bankTo = (p, deg) => {   // 날개 수평 자세에서 deg 만큼 굴린 기저
+    const f = V.norm([p.B.f[0], 0, p.B.f[2]]), r0 = V.cross([0, 1, 0], f), u0 = [0, 1, 0], a = deg * D2R;
+    p.B.f = f; p.B.r = V.add(V.mul(r0, Math.cos(a)), V.mul(u0, -Math.sin(a))); p.B.u = V.cross(p.B.f, p.B.r);
+  };
+  // 1부를 끝까지 돌린다. style 은 ww2MidwayTbdAutopilot 의 조종. 기록: phase 전이 시각, 게이지 단조성, 자리 바뀜, 추락 시간
+  const runPart1 = (seed, style) => {
+    const w = ww2NewMission({ mode: 'midway' }, seed), mw = w.midway, me0 = w.me, st = ww2MidwayTbdAutopilot(w, style);
+    const log = { seed, style, phases: [['tbd', 0]], hzUp: 0, hzMin: 1e9, hzMax: -1e9, seat: 0, n: 0, lastAtEntry: null, zeroMinClean: 1e9 };
+    let ph = mw.phase, hz = mw.highZero;
+    while (mw.part === 1 && log.n < 60 * (END_T + 30)) {
+      if (me0.alive && !w.playerOut) ww2MidwayTbdFly(w, me0, st, DT);
+      ww2MissionStep(w, DT, false); w.events.length = 0; log.n++;
+      if (mw.part === 1 && w.me !== me0) log.seat++;
+      if (mw.highZero > hz + 1e-12) log.hzUp++;
+      hz = mw.highZero; log.hzMin = Math.min(log.hzMin, hz); log.hzMax = Math.max(log.hzMax, hz);
+      if (mw.phase !== ph) {
+        ph = mw.phase; log.phases.push([ph, +(w.t - (mw.t0 || 0)).toFixed(3)]);
+        if (ph === 'tbd_last' && mw.lastPlane) log.lastAtEntry = { y: mw.lastPlane.pos[1], impacted: mw.lastPlane.mwImpactT != null };
+      }
+      if (mw.part === 1) for (const z of mw.zeros) if (z.alive && !z.damaged) log.zeroMinClean = Math.min(log.zeroMinClean, z.pos[1]);
+    }
+    log.t = w.t; log.w = w; log.me0 = me0;
+    return log;
+  };
+
+  // ---- 등록 · 시작 ----
+  ok([typeof ww2MidwayStartTorpedo, typeof ww2MidwayDropCheck, typeof ww2MidwayDropTorpedo, typeof ww2MidwayTbdAutopilot, typeof ww2MidwayTbdFly, typeof ww2MidwayHighZero].every((k) => k === 'function'), 'public functions');
+  {
+    const w = ww2NewMission({ mode: 'midway' }, 1), mw = w.midway, me = w.me, H = mw.hiryu;
+    ok(mw.part === 1 && mw.phase === 'tbd' && mw.t === 0 && !w.over && !w.playerOut, 'the default sortie starts part 1 in phase tbd');
+    ok(ww2NewMission({ mode: 'midway', midwayPart: 2 }, 1).midway.phase === 'sbd', 'midwayPart 2 starts part 2');
+    ok(mw.vt3.length === 12 && mw.vt3.every((p) => p.key === 'tbd1' && p.side === 'raf' && p.ordnance && p.alive && p.pos[1] <= 30 && p.pos[1] > 20), 'VT-3: twelve loaded TBDs low over the sea');
+    ok(w.planes.filter((p) => p.isPlayer).length === 1 && me === mw.vt3[C.playerIdx] && me.isPlayer && mw.pilots1[C.playerIdx] === null && mw.pilots1.filter(Boolean).length === 11, 'the player is number 6 of VT-3');
+    ok(H && H.name === 'hiryu' && ['kind', 'name', 'pos', 'heading', 'speed', 'deckY', 'halfW', 'halfL', 'hits', 'fire', 'sinkT'].every((k) => H[k] !== undefined) && H.speed > 10 && H.turn, 'Hiryu follows the common ship format, under way');
+    ok(mw.ships.every((s) => s.turn && mw.ships.every((o) => o === s || o.turn !== s.turn)), 'ships do not share turn objects');
+    const d = Math.hypot(me.pos[0] - H.pos[0], me.pos[2] - H.pos[2]);
+    ok(d > C.zone.far + 3000 && d < 9000, 'VT-3 starts several km out: ' + d.toFixed(0));
+    ok(mw.highZero === 24 && ww2MidwayHighZero(mw) === 24 && mw.zeros.length === C.initZeros && mw.zeros.every((z) => z.key === 'a6m2' && z.side === 'lw' && z.aiFloor === C.zero.floor && z.aiVne === C.zero.vne && z.pos[1] > 500), 'gauge 24 and the first Zeros already down');
+    ok(w.planes.filter((p) => p.side === 'lw').every((p) => p.mwZero) && !w.planes.some((p) => p.spec.bomber), 'only Zeros on the enemy side, no bombers');
+  }
+  // ---- ai.js 게이트: 필드가 없는 기체는 그대로 ----
+  {
+    const a = ww2NewPlane('a6m2', [0, 30, 0], 0, 110), b = ww2NewPlane('a6m2', [0, 30, 0], 0, 110);
+    b.aiFloor = C.zero.floor;
+    ok(ww2RecoverAlt(a) === 250 && ww2RecoverAlt(b) === C.zero.floor, 'recover floor only with aiFloor ' + ww2RecoverAlt(a) + ' ' + ww2RecoverAlt(b));
+    a.vel[1] = -10; b.vel[1] = -10;
+    ok(ww2RecoverAlt(a) >= 300 && ww2RecoverAlt(b) < 60, 'recover margin ' + ww2RecoverAlt(a).toFixed(0) + ' ' + ww2RecoverAlt(b).toFixed(0));
+    // VNE: 급강하 한도를 넘으면 출력을 뺀다 (필드가 없으면 그대로 전개)
+    const dive = (vne) => {
+      const w = ww2NewWorld(3), z = ww2NewPlane('a6m2', [0, 1500, 0], 0, 150), foe = ww2NewPlane('tbd1', [0, 30, 1800], 0, 50);
+      z.aiFloor = C.zero.floor; if (vne) z.aiVne = vne; z.skill = 'regular';
+      const d = V.norm([0, -0.3, 1]); z.B = { r: [1, 0, 0], u: V.cross(d, [1, 0, 0]), f: d.slice() }; z.vel = V.mul(d, 150);
+      ww2AiStep(w, z, foe, DT);
+      return z.throttle;
+    };
+    ok(dive(C.zero.vne) <= 0.25 && dive(0) === 1, 'over VNE the Zero throttles back ' + dive(C.zero.vne) + ' ' + dive(0));
+  }
+  // ---- 투하 한계 경계 ----
+  {
+    const w = ww2NewMission({ mode: 'midway' }, 2), me = w.me, D = me.spec.ordnance.drop;
+    const set = (alt, kmh, bank) => { me.pos[1] = alt; me.ias = kmh / 3.6; bankTo(me, bank); return ww2MidwayDropCheck(w, me); };
+    for (const [alt, kmh, bank, good] of [[D.maxAltM, 180, 0, true], [D.maxAltM + 0.01, 180, 0, false], [D.minAltM, 180, 0, true], [D.minAltM - 0.01, 180, 0, false],
+      [10, D.maxIasKmh - 0.001, 0, true], [10, D.maxIasKmh + 0.1, 0, false], [10, 180, D.maxBankDeg - 0.01, true], [10, 180, -(D.maxBankDeg - 0.01), true], [10, 180, D.maxBankDeg + 0.1, false], [10, 180, -(D.maxBankDeg + 0.1), false]]) {
+      const c = set(alt, kmh, bank);
+      ok(c.ok === good && (good ? c.reason === null : typeof c.reason === 'string'), `drop limit ${alt}m ${kmh}km/h ${bank}deg must be ${good ? 'ok' : 'out'}: ` + json(c));
+    }
+    ok(D.maxAltM === 15 && D.maxIasKmh === 204, 'the Mk 13 limits are the data.js values');
+    const over = set(D.maxAltM + 0.3, 180, 0).reason, fast = set(10, D.maxIasKmh + 0.4, 0).reason;
+    ok(/고도 16m, 15m/.test(over) && /205km\/h, 204km\/h/.test(fast), 'a value just over the limit is not printed as the limit itself: ' + over + ' | ' + fast);
+  }
+  // ---- 전이 경계: 플레이어가 마지막 생존자 · 전원이 같은 틱에 추락 · 최대 프레임(0.05) ----
+  for (const kind of ['playerLast', 'sameTick']) {
+    const w = ww2NewMission({ mode: 'midway' }, 11), mw = w.midway, me = w.me, order = [mw.phase];
+    for (const p of mw.vt3) if (kind === 'sameTick' || p !== me) ww2Kill(p, '검사');
+    for (let i = 0; i < 20 * 200 && mw.part === 1; i++) {
+      if (kind === 'playerLast' && i < 40) me.hp.pilot = 5;
+      if (kind === 'playerLast' && i === 40) ww2Kill(me, '검사');
+      ww2MissionStep(w, 0.05, false);
+      if (mw.phase !== order[order.length - 1]) order.push(mw.phase);
+    }
+    ok(json(order) === json(ORDER) && mw.part1 && mw.part1.vt3Lost === 12 && (kind !== 'playerLast' || mw.lastPlane === me) && mw.lastPlane && w.me !== me && w.playerOut === null, kind + ': part 2 follows ' + json(order));
+  }
+  // ---- 어뢰: 정상 투하는 달리고, 한계 밖은 부서져 가라앉고, 배에 닿아도 터지지 않는다 ----
+  {
+    const w = ww2NewMission({ mode: 'midway' }, 3), mw = w.midway, me = w.me, H = mw.hiryu;
+    // 히류 정횡 900m, 10m, 180km/h, 수평: 배를 향해 똑바로
+    const place = (p, lx) => {
+      const pos = ww2MidwayToWorld(H, lx, 0, 10), dir = V.norm([H.pos[0] - pos[0], 0, H.pos[2] - pos[2]]);
+      p.pos = pos; p.vel = V.mul(dir, 50); p.B = { f: dir.slice(), r: V.cross([0, 1, 0], dir), u: [0, 1, 0] }; p.ias = 50;
+    };
+    place(me, 900);
+    const hz0 = mw.highZero;
+    const tp = ww2MidwayDropTorpedo(w, me);
+    ok(tp && tp.ok && !me.ordnance && mw.playerDrop && mw.playerDrop.ok && mw.playerDrop.inZone && ww2MidwayDropTorpedo(w, me) === null, 'a good drop in the zone: ' + json(mw.playerDrop));
+    ok(hz0 - mw.highZero >= C.drain.dropBonus - 1e-9 && mw.dropBonus === C.drain.dropBonus, 'a good drop at the drop point takes ' + C.drain.dropBonus + ' Zeros off the gauge');
+    ok(w.events.some((e) => /어뢰 투하!/.test(e.text)), 'radio on the drop');
+    // 배만 움직이며 어뢰를 본다 (AI · Zero 는 멈춘 채로)
+    const stepTorp = (sec) => { for (let i = 0; i < 60 * sec; i++) { for (const s of mw.ships) ww2MwShipSub(s, w.t, DT); w.t += DT; ww2MwStepTorpedoes(w, DT); } };
+    stepTorp(1.5);
+    ok(tp.running && !tp.broken && Math.abs(V.len(tp.vel) - C.torpedo.speed) < 0.01, 'the torpedo runs at 33.5 kt after entry');
+    ok(w.events.some((e) => /정상 항주/.test(e.text)), 'radio on a good entry');
+    // 똑바로 배 가운데를 겨눈 어뢰: 닿아도 불발
+    for (const s of mw.ships) { s.speed = 0; s.turn = null; }   // 배를 세우고 가운데를 똑바로 겨눈다
+    const from = ww2MidwayToWorld(H, -700, 0, 0), dir = V.norm([H.pos[0] - from[0], 0, H.pos[2] - from[2]]);
+    const t2 = { pos: [from[0], 0, from[2]], vel: V.mul(dir, C.torpedo.speed), age: 0, running: true, entryAge: 5, ok: true, broken: false, dud: false, owner: mw.vt3[0], player: false, minD: Infinity };
+    mw.torpedoes.push(t2);
+    stepTorp(70);
+    ok(t2.dud && mw.duds >= 1 && H.hits.length === 0 && H.fire === 0 && H.sinkT === 0 && mw.ships.every((s) => s.hits.length === 0), 'a torpedo that reaches a hull is a dud and never hits ' + json({ dud: t2.dud, duds: mw.duds }));
+    ok(!mw.torpedoes.includes(t2), 'the dud sinks and is removed');
+    // 한계 밖: 고도 28m 투하 → 부서져 가라앉음
+    const w2 = ww2NewMission({ mode: 'midway' }, 4), b = ww2MidwayDropTorpedo(w2, w2.me);
+    ok(b && !b.ok && /높다/.test(b.reason) && w2.midway.playerDrop && !w2.midway.playerDrop.ok && w2.midway.highZero === 24, 'a high drop is out of limits and earns nothing');
+    for (let i = 0; i < 60 * 6; i++) { w2.t += DT; ww2MwStepTorpedoes(w2, DT); }
+    ok(b.broken && !w2.midway.torpedoes.includes(b) && w2.events.some((e) => /어뢰 파손/.test(e.text)), 'out of limits: the torpedo breaks up with a radio call and sinks');
+    // ww2MidwayRelease(L 키)가 1부에서는 어뢰로 간다
+    const w3 = ww2NewMission({ mode: 'midway' }, 5);
+    ok(ww2MidwayRelease(w3, w3.me) && w3.midway.torpedoes.length === 1 && w3.midway.bombs.length === 0, 'L drops the torpedo in part 1');
+  }
+  // ---- 전멸 보장 · phase 순서 · 자리 바뀜 없음 · 2부 전이 (5 조종 x 4시드 = 20시드) ----
+  const styles = ['none', 'straight', 'flee', 'climb', 'circle'], runs = [];
+  let seed = 100;
+  for (const style of styles) for (let k = 0; k < 4; k++) runs.push(runPart1(++seed, style));
+  let cleanCrash = 0;
+  const surv = {}, hzEnd = {};
+  for (const r of runs) {
+    const w = r.w, mw = w.midway, tag = r.style + ' seed ' + r.seed, p1 = mw.part1;
+    const order = r.phases.map((x) => x[0]);
+    ok(json(order) === json(ORDER), tag + ': phase order ' + json(r.phases));
+    ok(mw.part === 2 && mw.phase === 'sbd' && w.me.key === 'sbd3' && w.me !== r.me0 && w.planes.length === 3 && mw.immune, tag + ': part 2 starts after part 1');
+    ok(p1 && p1.durationT <= END_T && r.phases[r.phases.length - 1][1] <= END_T + 5, tag + ': part 1 ends in time ' + (p1 && p1.durationT.toFixed(1)));
+    ok(r.seat === 0, tag + ': no takeover in part 1');
+    ok(p1.vt3Lost === 12 && mw.vt3.every((p) => !p.alive) && mw.lastPlane.mwImpactT != null, tag + ': VT-3 wiped out');
+    ok(r.hzUp === 0 && r.hzMin >= 0 && r.hzMax <= 24 && p1.highZero >= 0 && p1.highZero <= 24, tag + ': gauge only goes down within 0..24 ' + json([r.hzUp, r.hzMin, r.hzMax]));
+    ok(p1.torpedoHits === 0 && mw.vt3.length === 12, tag + ': no torpedo hits');
+    const ph = Object.fromEntries(r.phases.map((x) => [x[0], x[1]]));
+    ok(ph.tbd_after - ph.tbd_last >= 0 && ph.card - ph.tbd_after >= C.afterT - 0.02 && ph.card - ph.tbd_after <= C.afterT + 0.05 && ph.sbd - ph.card >= C.cardT - 0.02, tag + ': tbd_after 2 s, card then part 2 ' + json(r.phases));
+    ok(mw.lastPlane && p1.lastImpactT >= p1.lastShotT && r.lastAtEntry && (r.lastAtEntry.impacted || r.lastAtEntry.y < C.lastAlt), tag + ': tbd_last starts just before the last plane hits the water ' + json(r.lastAtEntry));
+    // 격추된 TBD 는 바로 사라지지 않는다: 15m 위에서 격추된 기체는 1.2초 넘게 떨어진다
+    for (const p of mw.vt3) if (p.mwFall && p.mwImpactT - p.mwDeadT < 1.2 && p.mwFall.y0 > 15) ok(false, tag + ': a shot-down TBD vanished too fast ' + (p.mwImpactT - p.mwDeadT).toFixed(2));
+    ok(p1.playerSurvT != null && p1.playerSurvT > 0, tag + ': player survival time recorded');
+    cleanCrash += p1.zeroCrash;
+    (surv[r.style] = surv[r.style] || []).push(+p1.playerSurvT.toFixed(1));
+    (hzEnd[r.style] = hzEnd[r.style] || []).push(p1.highZero);
+    const rr = ww2MidwayResult(w);
+    ok(rr.part1 === mw.part1 && rr.part === 2 && rr.akagi === 'survived', tag + ': the result carries the part 1 record');
+  }
+  ok(cleanCrash <= 2, 'Zeros must not fly into the sea: ' + cleanCrash + ' undamaged crashes in 20 runs');
+  const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  ok(avg(hzEnd.straight) < avg(hzEnd.none) - 2, 'holding the course empties the sky faster than doing nothing ' + json(hzEnd));
+  res.survival = surv; res.highZeroEnd = hzEnd; res.zeroCleanCrash = cleanCrash; res.runT = runs.map((r) => +r.w.midway.part1.durationT.toFixed(0));
+  return { res, fails };
+}
+// vm 컨텍스트는 전역 접근이 느려 20판(약 5천 초의 모의)이 2분 넘게 걸린다. ww2_sim.cjs 처럼 같은 파일 목록을 함수 하나로 묶어 돌린다 (전역을 더럽히지 않는다)
+function runMidway1Check() {
+  const src = FILES.map((f) => fs.readFileSync(path.join(GAME, f), 'utf8')).join('\n;\n');
+  return new Function(src + '\n;return (' + midway1Body.toString() + ')();')();
+}
+
 // 미드웨이 화면: 격납고 → 출격 → J · L → 결과 → 재시도 · 탈출 · 격납고. ww2Pacific 만 저장하고 영국 본토 항공전 저장은 건드리지 않는다
 function runMidwayScreenCheck() {
   const fails = [];
@@ -3891,11 +4061,52 @@ function runMidwayScreenCheck() {
   const hangar = texts(s);
   bad(hangar, 'hangar');
   ok(hangar.some((t) => t.indexOf('SBD-3') >= 0) && hangar.some((t) => t.indexOf('아카기') >= 0), 'the hangar shows the SBD and Akagi');
+  ok(hangar.some((t) => t.indexOf('TBD-1') >= 0) && hangar.some((t) => t.indexOf('히류') >= 0) && hangar.some((t) => /1부/.test(t)), 'the hangar briefs part 1 (TBD, Hiryu)');
   s.G.act('plane:hurricane1');
   s.click('launch');
-  const W = s.G.world;
-  ok(W && W.mode === 'midway' && W.midway.phase === 'sbd' && W.me.key === 'sbd3' && s.G.S.opts.midwayPart === undefined, 'launch starts part 2 with the SBD');
+  let W = s.G.world;
+  const cam = () => vm.runInContext('CAM.pos[1]', s.sandbox);
+  const V3n = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };   // 화면 VM 의 V 는 여기서 못 쓴다
+  // ---- 1부: TBD 로 출격, HUD, 저공 카메라, 일시정지 재시도는 1부부터, 어뢰 ----
+  ok(W && W.mode === 'midway' && W.midway.part === 1 && W.midway.phase === 'tbd' && W.me.key === 'tbd1' && s.G.S.opts.midwayPart === undefined, 'launch starts part 1 with the TBD');
   if (!W) return fails;
+  frames(s, 60);
+  const hud1 = texts(s);
+  bad(hud1, 'part 1 HUD');
+  ok(hud1.some((t) => /고공 Zero \d+ \/ 24/.test(t)) && hud1.some((t) => /VT-3 생존 \d+\/12/.test(t)) && hud1.some((t) => /투하 (가능|불가)/.test(t)) && hud1.some((t) => /^히류 /.test(t)), 'part 1 HUD: gauge, VT-3 count, drop limits, Hiryu mark ' + hud1.filter((t) => /Zero|VT-3|투하|히류/.test(t)).slice(0, 6).join(' | '));
+  ok(!hud1.some((t) => /아카기|DIVE BRK/.test(t)), 'no part 2 text in part 1');
+  W.me.pos[1] = 4; W.me.B.f = V3n([W.me.B.f[0], 0.6, W.me.B.f[2]]); s.G.render();   // 기수를 든 채 4m: 체이스 카메라가 수면 아래로 갈 자세
+  ok(cam() >= 2.5, 'the chase camera stays above the sea ' + cam());
+  s.key('KeyC'); s.G.render(); ok(cam() >= 2.5, 'the cockpit camera stays above the sea ' + cam()); s.key('KeyC');
+  s.key('KeyJ');
+  ok(!W.me.diveBrake, 'J does nothing on the TBD');
+  s.key('KeyP');
+  const pause1 = texts(s);
+  ok(pause1.some((t) => /1부\(뇌격\)부터 다시/.test(t)) && s.G.S.hits.some((h) => h.act === 'restart'), 'pause in part 1 offers a part 1 restart');
+  s.click('restart');
+  ok(s.G.world !== W && s.G.world.midway.part === 1 && s.G.world.midway.phase === 'tbd' && s.G.S.opts.midwayPart === undefined, 'restart during part 1 starts part 1 again');
+  W = s.G.world;
+  frames(s, 30);
+  s.key('KeyL');   // 고도 약 28m: 한계 밖이라 부서진다
+  ok(!W.me.ordnance && W.midway.torpedoes.length === 1 && W.midway.playerDrop && !W.midway.playerDrop.ok, 'L above 15 m drops a torpedo that will break');
+  frames(s, 30);
+  s.key('KeyL');
+  ok(W.midway.torpedoes.filter((t) => t.player).length <= 1 && s.G.S.msgs.some((m) => /어뢰/.test(m.text)), 'a second L does nothing, the radio talks about the torpedo');
+  frames(s, 360);
+  ok(!W.midway.torpedoes.some((t) => t.player) && W.midway.playerDrop.ok === false, 'the broken torpedo sinks');
+  // 끝까지: 플레이어가 손을 놓아도 1부가 끝나 2부가 같은 화면에서 이어진다 (옮겨 타지 않는다)
+  const seen = [W.midway.phase], me1 = W.me;
+  let n1 = 0, seatMoved = false;
+  while (W.midway.part === 1 && n1++ < 60 * 400) {
+    if (W.midway.phase === 'card') s.G.S.msgs.push({ speaker: 'X', text: 'STALE PART 1', ttl: 60 });   // 전이 때 밀려 있던 무전
+    s.G.step(1 / 60);
+    if (n1 % 30 === 0) { s.G.render(); if (n1 % 600 === 0) bad(texts(s), 'part 1 after the player is down'); }
+    if (W.midway.phase !== seen[seen.length - 1]) seen.push(W.midway.phase);
+    if (W.midway.part === 1 && (W.me !== me1 || s.G.S.me !== me1)) seatMoved = true;
+  }
+  ok(JSON.stringify(seen) === JSON.stringify(['tbd', 'tbd_dead', 'tbd_last', 'tbd_after', 'card', 'sbd']) && !seatMoved, 'part 1 phases on screen, no takeover ' + JSON.stringify(seen));
+  ok(W.midway.part === 2 && W.midway.phase === 'sbd' && W.me.key === 'sbd3' && s.G.S.me === W.me && s.G.S.tgt === null && W.midway.part1 && W.midway.part1.vt3Lost === 12, 'part 2 follows part 1 on the same screen');
+  ok(!s.G.S.msgs.some((m) => /STALE|VT-3/.test(m.text)) && s.G.S.msgs.length && /10:22/.test(s.G.S.msgs[0].text), 'part 2 starts with its own radio: ' + s.G.S.msgs.map((m) => m.text).join(' | '));
   frames(s, 60);
   bad(texts(s), 'flight HUD');
   s.key('KeyJ');
@@ -3949,10 +4160,19 @@ function runMidwayScreenCheck() {
   // 미드웨이로 돌아오면 새 상태이고, 일시정지 중에는 J · L 이 먹지 않는다
   s.click('mode:midway'); s.click('launch');
   const again = s.G.world;
-  ok(again.mode === 'midway' && again.me.ordnance && !again.me.diveBrake && again.midway.bombs.length === 0 && again.midway.t === 0 && again.midway.immune && s.G.S.tgt === null, 'midway after bob0710 starts clean');
+  ok(again.mode === 'midway' && again.midway.part === 1 && again.midway.phase === 'tbd' && again.me.key === 'tbd1' && again.me.ordnance && again.midway.torpedoes.length === 0 && again.midway.t === 0 && again.midway.highZero === 24 && (!s.G.S.tgt || (s.G.S.tgt.mwZero && again.planes.includes(s.G.S.tgt))), 'midway after bob0710 starts clean in part 1');
   s.key('KeyP'); s.key('KeyJ'); s.key('KeyL');
-  ok(again.me.ordnance && !again.me.diveBrake && again.midway.bombs.length === 0, 'J and L do nothing while paused');
+  ok(again.me.ordnance && !again.me.diveBrake && again.midway.torpedoes.length === 0, 'J and L do nothing while paused');
   s.key('Backspace');
+  // 1024x640: 어뢰 투하 한계 창은 가운데 아래로 올라오는 무전 창보다 위에 있어야 한다
+  const s3 = makeScreen(fails, makeStorage());
+  s3.sandbox.innerWidth = 1024; s3.sandbox.innerHeight = 640; s3.fire('resize', {});
+  s3.G.act('mode:midway'); s3.G.act('launch'); frames(s3, 30);
+  const at = [];
+  s3.g2d.fillText = (t, x, y) => at.push([String(t), y]);
+  try { s3.G.render(); } finally { delete s3.g2d.fillText; }
+  const dropY = at.find((a) => /^투하 (가능|불가)/.test(a[0])), radioY = at.find((a) => /SECTOR CONTROL/.test(a[0]));
+  ok(dropY && radioY && dropY[1] + 40 < radioY[1] - 20, 'the drop limit box is not under the radio window at 1024x640: ' + JSON.stringify([dropY, radioY]));
   // 새로 띄우면 지난 결과를 읽는다
   const s2 = makeScreen(fails, store);
   ok(s2.G.S.pacific && s2.G.S.pacific.akagi === 'survived', 'ww2Pacific is read back');
@@ -3972,11 +4192,14 @@ function runWw2Check() {
   const mid = runMidwayCheck();
   out.res.midway = mid.res;
   out.fails.push(...mid.fails);
+  const mid1 = runMidway1Check();
+  out.res.midway1 = mid1.res;
+  out.fails.push(...mid1.fails);
   out.fails.push(...runMidwayScreenCheck());
   return out;
 }
 
-module.exports = { runWw2Check, runMidwayCheck, runMidwayScreenCheck };
+module.exports = { runWw2Check, runMidwayCheck, runMidway1Check, runMidwayScreenCheck };
 
 if (require.main === module) {
   const { res, fails } = runWw2Check();

@@ -5,6 +5,7 @@
 //   node scripts/ww2_sim.cjs identity --base <dir> [--cores P|E]
 //   node scripts/ww2_sim.cjs bench [--cores P|E] [--rounds 2] [--mission bob0818] [--players user] [--seeds 32-49]
 //   node scripts/ww2_sim.cjs midway [--players auto,careful,rough,naive] [--confirm]   (미드웨이 2부 급강하 명중률)
+//   node scripts/ww2_sim.cjs midway1 [--players straight,none,flee,climb,circle] [--confirm]   (미드웨이 1부 생존 시간 · 게이지 · 전멸 보장)
 //   node scripts/ww2_sim.cjs balance --no-pin   (환경변수 WW2_SIM_NOPIN=1 도 같다)
 //   PowerShell 에서 P코어에 고정하고 실행: (Get-Process -Id $PID).ProcessorAffinity=[IntPtr]255; node scripts/ww2_sim.cjs balance --no-pin
 // --no-pin: child_process 를 전혀 부르지 않는다 (샌드박스에서 자식 프로세스 출력 대기로 멈추는 문제 회피).
@@ -38,7 +39,7 @@ const HARNESS = `
 const __DT = 1 / 60;
 // 미드웨이 2부 한 판: 플레이어 자리를 급강하 자동 조종(ww2MidwayPilot)에 맡기고 조준 오차(job.aimErr)를 얹는다. 오차 난수는 world.rand 와 따로 둔다
 const __midway = (job) => {
-  const w = ww2NewMission({ mode: 'midway' }, job.seed), mw = w.midway, me = w.me;
+  const w = ww2NewMission({ mode: 'midway', midwayPart: 2 }, job.seed), mw = w.midway, me = w.me;   // 2부부터 (1부는 __midway1)
   let s = (Math.imul(job.seed, 2654435761) >>> 0) || 1;
   const r = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   const g = () => (r() + r() + r() + r() - 2) * 1.7320508;
@@ -58,7 +59,25 @@ const __midway = (job) => {
   return { kind: 'midway', aim: job.aim, hit: pb.hit, released: pb.released, miss: pb.missM, offset: pb.offsetM, assist: pb.assistM, alive: res.alive, imm: res.immuneOffBy,
     flak: res.flakHits, minMe, minAi, relAlt, wingHit: res.wingBombs.some((b) => b.hit), wingN: res.wingBombs.length, aiLost: mw.wing.filter((p) => p !== me && !p.alive).length, simT: w.t, seed: job.seed, deadBy: res.deadBy, snap };
 };
+// 미드웨이 1부 한 판: 플레이어 자리를 ww2MidwayTbdFly(job.style) 에 맡기고 1부가 끝나 2부가 시작될 때까지 돌린다. 프레임당 모의 시간(ms)도 잰다
+const __midway1 = (job) => {
+  const w = ww2NewMission({ mode: 'midway' }, job.seed), mw = w.midway, me = w.me, st = ww2MidwayTbdAutopilot(w, job.style);
+  let n = 0, hzUp = 0, hz = mw.highZero, minZ = 1e9, ms = 0;
+  while (mw.part === 1 && n < 60 * 600) {
+    if (me.alive && !w.playerOut) ww2MidwayTbdFly(w, me, st, __DT);
+    const a = performance.now();
+    ww2MissionStep(w, __DT, false); w.events.length = 0; n++;
+    ms += performance.now() - a;
+    if (mw.highZero > hz + 1e-12) hzUp++;
+    hz = mw.highZero;
+    if (mw.part === 1) for (const z of mw.zeros) if (z.alive && !z.damaged) minZ = Math.min(minZ, z.pos[1]);
+  }
+  const p = mw.part1 || ww2MwPart1Summary(w);
+  const snap = JSON.stringify({ n, t: w.t, p, planes: w.planes.map((q) => [q.pos, q.vel, q.hp, q.alive]), next: w.rand() });
+  return { kind: 'midway1', style: job.style, seed: job.seed, ended: mw.part === 2, surv: p.playerSurvT, hz: p.highZero, dur: p.durationT, drop: p.playerDrop, zCrash: p.zeroCrash, zDown: p.zeroDown, zSp: p.zeroSpawned, forced: p.forced, aiDrops: p.aiDrops, duds: p.duds, hzUp, minZ, msPerStep: ms / n, snap };
+};
 return function (job) {
+  if (job.kind === 'midway1') return __midway1(job);
   if (job.kind === 'midway') return __midway(job);
   const w = ww2NewMission(Object.assign({ mode: job.mission }, job.opts), job.seed);
   const me = w.me;
@@ -396,10 +415,31 @@ function bench(o) {
   if (hashes.size !== 1) process.exitCode = 1;
 }
 
+// 미드웨이 1부: 조종(--players straight,none,flee,climb,circle)마다 시드 1~49 (--confirm 98). 플레이어 생존 · 게이지 · Zero 해면 충돌 · 끝난 시각
+async function midway1(o) {
+  const t0 = process.hrtime.bigint();
+  const styles = list(o.players, 'straight,none,flee,climb,circle', ['straight', 'none', 'flee', 'climb', 'circle'], '--players');
+  const seeds = range(1, o.confirm ? SEEDS_CONFIRM : SEEDS_TUNE);
+  const core = pin(o.cores || DEFAULT_CORES, o);
+  const jobs = [];
+  for (const style of styles) for (const seed of seeds) jobs.push({ kind: 'midway1', style, seed });
+  const res = await runJobs(jobs, core.jobs);
+  const pct = (xs, q) => { const v = xs.slice().sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(q * v.length))]; };
+  const avg = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  console.log(`미드웨이 1부: 시드 1~${seeds.length}, ${jobs.length}판, 워커 ${Math.min(core.jobs, jobs.length)}, ${core.label}`);
+  console.log('| 조종 | 판 | 끝남 | 생존 평균 s | 생존 p10/p50/p90 | 남은 고공 Zero 평균 (최소~최대) | 정상 투하 · 투하 지점 | 1부 길이 평균 / 최대 s | 안전장치 격추 평균 | Zero 무피해 해면 충돌 | 게이지 증가 | 프레임당 ms |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const style of styles) {
+    const rs = res.filter((x) => x.style === style), sv = rs.map((x) => x.surv).filter(Number.isFinite), hz = rs.map((x) => x.hz);
+    console.log(`| ${style} | ${rs.length} | ${rs.filter((x) => x.ended).length} | ${avg(sv).toFixed(1)} | ${[0.1, 0.5, 0.9].map((q) => pct(sv, q).toFixed(0)).join('/')} | ${avg(hz).toFixed(1)} (${Math.min(...hz)}~${Math.max(...hz)}) | ${rs.filter((x) => x.drop && x.drop.ok).length} · ${rs.filter((x) => x.drop && x.drop.inZone).length} | ${avg(rs.map((x) => x.dur)).toFixed(0)} / ${Math.max(...rs.map((x) => x.dur)).toFixed(0)} | ${avg(rs.map((x) => x.forced)).toFixed(1)} | ${rs.reduce((a, x) => a + x.zCrash, 0)} | ${rs.reduce((a, x) => a + x.hzUp, 0)} | ${avg(rs.map((x) => x.msPerStep)).toFixed(3)} |`);
+  }
+  console.log(`소요 ${secs(t0)}s`);
+}
+
 async function main() {
   const o = parseArgs(process.argv.slice(2));
-  const cmd = { balance, snapshot, identity, bench, midway }[o._[0]];
-  if (!cmd) throw new Error('사용법: node scripts/ww2_sim.cjs balance | snapshot <dir> | identity --base <dir> | bench | midway');
+  const cmd = { balance, snapshot, identity, bench, midway, midway1 }[o._[0]];
+  if (!cmd) throw new Error('사용법: node scripts/ww2_sim.cjs balance | snapshot <dir> | identity --base <dir> | bench | midway | midway1');
   await cmd(o);
 }
 

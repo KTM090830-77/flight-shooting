@@ -35,16 +35,19 @@ function ww2LeadDir(p, foe, err, errMul) {
 
 // 지면 회피: 지금의 강하를 멈추려면 남아 있어야 하는 고도 (m). 날개를 세우는 동안 잃는 높이 + 당겨 올리며 그리는 원호.
 // 고속에서는 조종간이 굳어(stickG) 원호가 커지고, 롤이 느려(roll) 날개를 세우는 데 오래 걸린다
+// p.aiFloor(m)가 있으면 그 기체는 바다 위 저공 교전을 한다(미드웨이 1부의 Zero): 수평 비행의 기준 250m · 150m 를 aiFloor · aiFloor x 0.6 으로 낮춘다.
+// 없으면(영국 본토 항공전의 모든 기체) 값이 그대로다
 function ww2RecoverAlt(p) {
-  const sink = -p.vel[1];
-  if (sink <= 0) return 250;
+  const sink = -p.vel[1], low = p.aiFloor != null;
+  const base = low ? p.aiFloor : 250, base2 = low ? p.aiFloor * 0.6 : 150;
+  if (sink <= 0) return base;
   const v = V.len(p.vel), kmh = p.ias * 3.6 + 80;   // 당기는 동안 더 빨라진다
   const bank = Math.abs(Math.atan2(-p.B.r[1], p.B.u[1]));
   const t = 0.7 + bank / (ww2Table(p.spec.roll, kmh) * D2R);   // 반응 + 날개 세우기
   const sink2 = Math.min(v, sink + (bank > 1.2 ? 6 * t : 0));   // 뒤집혀 있으면 세우는 동안 강하가 더 빨라진다
   const n = Math.max(0.8, 0.9 * ww2Table(p.spec.stickG, kmh) - 1);
   const arc = 1.15 * v * v * (1 - Math.sqrt(1 - sink2 * sink2 / (v * v))) / (G0 * n);
-  return Math.max(250 + sink * 5, 150 + (sink + sink2) / 2 * t + arc);
+  return Math.max(base + sink * (low ? 1.5 : 5), base2 + (sink + sink2) / 2 * t + arc);   // 저공 교전은 여유 시간을 5초에서 1.5초로 줄인다 (원호 · 날개 세우기 몫은 그대로)
 }
 // 강하에서 빠져나오는 중인가. 한 번 걸리면 강하가 멈출 때까지 이어간다
 function ww2Recovering(p, was) {
@@ -128,6 +131,14 @@ function ww2AiStep(world, p, foe, dt) {
     if (world.rand() < 0.25) ai.err = [(world.rand() - 0.5) * 2, (world.rand() - 0.5) * 2, (world.rand() - 0.5) * 2];
     dir = ww2LeadDir(p, foe, ai.err, sk.aimErr);
     if (dist < (big ? 350 : 160) && behind > 0.7) p.throttle = big ? 0.6 : 0.5;   // 앞지르기 방지
+  }
+  // 저공 교전 기체(p.aiFloor): 바다 가까이에서는 속도를 얻으려고 기수를 내리지 않는다.
+  // 급강하 한도(p.aiVne, IAS km/h)를 넘으면 출력을 빼고 더 가파르게 내려가지 않는다 (A6M2 는 고속에서 보조익이 굳어 빠져나오지 못한다).
+  // 두 필드가 없는 기체는 이 줄을 건너뛴다 (난수를 쓰지 않는다)
+  if (p.aiFloor != null && mode === 'speed' && p.pos[1] < p.aiFloor + 250) dir = flat;
+  if (p.aiVne && dir && p.ias * 3.6 > p.aiVne) {
+    p.throttle = Math.min(p.throttle, 0.25); p.wep = false;
+    if (dir[1] < -0.1) dir = V.norm([dir[0], -0.1, dir[2]]);
   }
   ww2CoolEngine(p);
 
