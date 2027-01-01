@@ -25,7 +25,9 @@ const BODY = `
     const climbCmd = clamp((alt - p.pos[1]) * 0.05, -8, 8);
     p.ctrl.pitch = clamp((climbCmd - p.vel[1]) * 0.02 + p.w.q * -0.2, -0.4, 0.4);
   };
-  const FIGHTERS = Object.keys(WW2_AIRCRAFT).filter((k) => !WW2_AIRCRAFT[k].bomber);
+  // 공격기(attacker: true, 예 SBD-3)는 전투기가 아니다: AI 공중전 · 급강하 이탈 · 선회 공방 · 비상 출력 시험의 대상에서 빼고 아래 ATTACKERS 전용 검사로 본다
+  const FIGHTERS = Object.keys(WW2_AIRCRAFT).filter((k) => !WW2_AIRCRAFT[k].bomber && !WW2_AIRCRAFT[k].attacker);
+  const ATTACKERS = Object.keys(WW2_AIRCRAFT).filter((k) => WW2_AIRCRAFT[k].attacker);
   // 쌍발 전투기는 hp.engine 대신 hp.engineL / engineR 을 쓴다. 엔진 상태를 보는 검사는 아래 도우미로 둘 다 다룬다
   const isTwin = (k) => !!WW2_AIRCRAFT[k].hp && WW2_AIRCRAFT[k].hp.engineL != null;
   const engParts = (k) => (isTwin(k) ? ['engineL', 'engineR'] : ['engine']);
@@ -1493,6 +1495,317 @@ const BODY = `
         ok(lk.p.coolant < 0.3 && engParts(K).some((part) => lk.p.hp[part] <= 0) && lk.t > 120 && lk.t < 880, 'he111h: one coolant hole must kill an engine on a long flight: ' + lk.t.toFixed(0) + ' coolant ' + lk.p.coolant.toFixed(2));
         ok(engFull(ld.p) && ld.t >= 899, 'do17z: the coolant hole must not matter to an air-cooled engine: ' + ld.t.toFixed(0));
         res[K].coolantFailS = lk.t;
+      }
+    }
+
+    // ===== SBD-3 Dauntless (플레이어 조종 공격기: attacker) =====
+    // 위쪽 FIGHTERS 순회(AI 공중전 · 급강하 이탈 · 선회 공방 · 비상 출력)는 공격기를 빼므로 여기서 직접 본다:
+    // 분류, 수평 속도 · 상승 · 실속 · 선회, 기수 기총 · 후방 총좌, 급강하 브레이크 종단속도(제원 계산 + fm 힘 균형), 투하 무장, 피격 상자, 모델 · 표식
+    {
+      const K = 'sbd3', spec = WW2_AIRCRAFT[K], s = res[K] = {};
+      const ordM = spec.ordnance ? spec.ordnance.massKg : 0;
+      // ---- 분류: 공격기는 전투기도 폭격기도 아니다 ----
+      ok(ATTACKERS.includes(K) && !FIGHTERS.includes(K) && spec.attacker === true && !spec.bomber, 'sbd3: an attacker, neither fighter nor bomber');
+      ok(ATTACKERS.every((k) => !WW2_AIRCRAFT[k].bomber && (WW2_AIRCRAFT[k].nation === 'us' ? WW2_AIRCRAFT[k].side === 'raf' : WW2_AIRCRAFT[k].nation === 'ijn' && WW2_AIRCRAFT[k].side === 'lw')
+        && !!WW2_AIRCRAFT[k].turrets === !!WW2_AIRCRAFT[k].gun), 'every attacker: not a bomber, team follows nation (us raf, ijn lw), turrets come with a gun');
+      ok(spec.name === 'SBD-3 Dauntless' && spec.side === 'raf' && spec.nation === 'us' && !isTwin(K) && !spec.slats, 'sbd3: name team nation single-engine');
+      {   // 중첩 객체 참조 공유 금지
+        const mine = refs(spec, new Set());
+        for (const k of Object.keys(WW2_AIRCRAFT)) {
+          if (k === K) continue;
+          let n = 0;
+          refs(WW2_AIRCRAFT[k], new Set()).forEach((o) => { if (mine.has(o)) n++; });
+          ok(n === 0, 'sbd3: nested objects must not be shared with ' + k + ' (' + n + ')');
+        }
+      }
+      // ---- 형식 ----
+      ok(spec.hp.engineL === undefined && Object.keys(spec.hp).sort().join() === 'engine,fuel,pilot,tail,wingL,wingR' && Object.values(spec.hp).every((v) => Number.isFinite(v) && v > 0), 'sbd3: single-engine hp keys ' + Object.keys(spec.hp));
+      ok(Object.keys(WW2_FIGHTER_HP).every((k) => spec.hp[k] >= WW2_FIGHTER_HP[k]) && hpSum(spec) > hpSum(spit) * 1.3, 'sbd3: a sturdy dive bomber: ' + hpSum(spec) + ' vs Spitfire ' + hpSum(spit));
+      ok(['mass', 'S', 'span', 'e', 'cd0', 'cl0', 'clMax', 'stallDeg', 'stallSharp', 'fuel', 'sfc', 'seal', 'roll', 'stickG', 'guns', 'converge', 'sight', 'cockpit', 'gearH', 'fuelTankZ', 'hp', 'hitBoxes', 'engine', 'turrets', 'gun', 'diveBrake', 'ordnance'].every((f) => spec[f] !== undefined), 'sbd3: every field of the fighter entries plus turrets, gun, diveBrake and ordnance must exist');
+      ok(['rated', 'wep', 'propEff', 'staticThrust', 'negGCut', 'name', 'liquidCooled'].every((f) => spec.engine[f] !== undefined) && spec.engine.name === 'R-1820-52' && spec.engine.liquidCooled === false && spec.engine.negGCut === false, 'sbd3: engine fields (air-cooled radial)');
+      ok(spec.engine.wep.type === 'boost' && spec.engine.wep.limit > 0 && spec.engine.wep !== spec.engine.rated && ['sl', 'peak', 'peakAlt'].every((f) => spec.engine.wep[f] === spec.engine.rated[f]), 'sbd3: no emergency power (boost curve equals the rated curve, separate object)');
+      ok(spec.span === 12.66 && spec.S === 30.2 && spec.fuel >= 650 && spec.fuel <= 760 && spec.seal === 'full' && spec.gearH > 1.6 && spec.gearH < 2.6, 'sbd3: span, area, fuel 260 US gal, self-sealing tanks, gear height');
+      {
+        const sl = ww2CurvePower(spec.engine.rated, 0) / HP, alt5 = ww2CurvePower(spec.engine.rated, 5000) / HP;
+        ok(sl > 970 && sl < 1030 && alt5 < sl && alt5 > sl * 0.75, 'sbd3: R-1820-52 1,000 hp at sea level, lower at 5,000 m: ' + sl.toFixed(0) + ' ' + alt5.toFixed(0));
+        ok(spec.engine.staticThrust > 9000 && spec.engine.staticThrust < 13000 && spec.engine.propEff >= 0.78 && spec.engine.propEff <= 0.85, 'sbd3: static thrust and propeller efficiency');
+      }
+      // ---- 중량: mass 는 폭탄을 뺀 값, 폭탄은 따로 ----
+      ok(spec.ordnance.type === 'bomb' && spec.ordnance.massKg === 454 && spec.ordnance.name === '1,000lb' && Object.keys(spec.ordnance).sort().join() === 'massKg,name,type', 'sbd3: ordnance 1,000lb bomb 454 kg');
+      ok(Math.abs(spec.ordnance.massKg / 0.45359 - 1000) < 10, 'sbd3: 454 kg is 1,000 lb');
+      ok(spec.mass >= 3600 && spec.mass <= 3900 && spec.mass + ordM >= 4100 && spec.mass + ordM <= 4300, 'sbd3: mass excludes the bomb, with the bomb about 4.2 t: ' + spec.mass + ' + ' + ordM);
+      // ---- 성능 (폭탄 없음 · 폭탄 있음) ----
+      const perf = (extra) => {
+        const o = {};
+        const mk = (pos, spd, opt) => { const p = ww2NewPlane(K, pos, 0, spd, opt); if (extra) p.spec = Object.assign({}, p.spec, { mass: p.spec.mass + extra }); return p; };
+        for (const [name, alt] of [['sl', 100], ['high', 5000]]) {
+          const p = mk([0, alt, 0], 120, { assist: { rudder: true } });
+          p.throttle = 1;
+          for (let i = 0; i < 60 * 200; i++) { level(p, alt); ww2StepPlane(p, DT); }
+          o[name] = V.len(p.vel) * 3.6; o[name + 'Temp'] = p.temp;
+          ok(p.alive && Math.abs(p.pos[1] - alt) < 120 && p.pos.every(Number.isFinite), 'sbd3 level flight lost ' + name + ' ' + p.pos[1].toFixed(0));
+        }
+        {
+          const p = mk([0, 1000, 0], 75, { assist: { rudder: true } });
+          p.throttle = 1;
+          let y0 = 0;
+          for (let i = 0; i < 60 * 45; i++) {
+            p.ctrl.roll = clamp(-Math.atan2(-p.B.r[1], p.B.u[1]) * 2 - p.w.p * 0.4, -1, 1);
+            p.ctrl.pitch = clamp((V.len(p.vel) - 75) * 0.02 + (0.25 - Math.asin(p.B.f[1])) * 0.3, -0.4, 0.5);
+            ww2StepPlane(p, DT);
+            if (i === 60 * 15) y0 = p.pos[1];
+          }
+          o.climb = (p.pos[1] - y0) / 30;
+        }
+        {
+          const p = mk([0, 2000, 0], 90, { assist: { rudder: true } });
+          p.throttle = 0;
+          let minIas = 999;
+          for (let i = 0; i < 60 * 120 && !p.stalled; i++) { level(p, 2000); p.ctrl.pitch = clamp(p.ctrl.pitch * 3, -0.6, 1); ww2StepPlane(p, DT); minIas = Math.min(minIas, p.ias * 3.6); }
+          o.stall = minIas;
+        }
+        {
+          let best = 999;
+          for (const bankDeg of [60, 65, 70, 74, 77]) {
+            const p = mk([0, 1000, 0], 100, { assist: { rudder: true } });
+            p.throttle = 1; p.wep = true; p.wepLeft = 1e9;
+            let turned = 0, t = 0, prev = 0, lap = 999;
+            for (let i = 0; i < 60 * 90; i++) {
+              const bank = Math.atan2(-p.B.r[1], p.B.u[1]);
+              p.ctrl.roll = clamp((bankDeg * D2R - bank) * 2.5 - p.w.p * 0.4, -1, 1);
+              const climbCmd = clamp((1000 - p.pos[1]) * 0.2, -15, 15);
+              p.ctrl.pitch = clamp(p.ctrl.pitch + (climbCmd - p.vel[1]) * 0.0015, -0.2, 1);
+              if (p.alpha > p.spec.stallDeg * D2R * 0.93) p.ctrl.pitch -= 0.02;
+              ww2StepPlane(p, DT);
+              const hd = Math.atan2(p.vel[0], p.vel[2]);
+              if (i > 60 * 25) {
+                let d = hd - prev; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+                turned += Math.abs(d); t += DT;
+                if (turned >= 2 * Math.PI) { if (Math.abs(p.pos[1] - 1000) < 120) lap = t; break; }
+              }
+              prev = hd;
+            }
+            best = Math.min(best, lap);
+          }
+          o.turn = best;
+        }
+        return o;
+      };
+      s.clean = perf(0); s.loaded = perf(ordM);
+      const c = s.clean, ld = s.loaded;
+      near(c.sl, 370, 0.05, 'SBD-3 sea level km/h');
+      near(c.high, 400, 0.05, 'SBD-3 5000m km/h');
+      near(c.climb, 8, 0.15, 'SBD-3 climb m/s (no bomb)');
+      near(c.stall, 135, 0.08, 'SBD-3 stall km/h (no bomb)');
+      ok(c.turn > res.spit1.turn + 3 && c.turn < res.bf110c4.turn + 2, 'SBD-3 sustained turn must sit between the Spitfire and the Bf 110 ' + c.turn.toFixed(1));
+      ok(c.slTemp <= WW2_HEAT.capC + 1 && c.highTemp <= WW2_HEAT.capC, 'SBD-3 full throttle must not overheat: ' + c.slTemp.toFixed(0) + ' ' + c.highTemp.toFixed(0));
+      ok(c.sl < res.hurricane1.sl - 25 && c.high < res.hurricane1.high - 70 && c.sl < res.spit1.sl - 50 && c.climb < res.hurricane1.climb - 3, 'SBD-3 must be clearly slower and climb worse than the fighters');
+      ok(c.high > c.sl + 15, 'SBD-3 must be faster at 5,000 m than at sea level');
+      ok(ld.sl < c.sl && ld.high < c.high && ld.climb < c.climb * 0.92 && ld.climb > 4.5 && ld.stall > c.stall * 1.04 && ld.stall < c.stall * 1.09, 'SBD-3 with the bomb: slower, worse climb, higher stall ' + JSON.stringify(ld));
+      ok(ld.turn > c.turn * 0.85 && ld.turn < c.turn * 1.2 && ld.turn > res.spit1.turn + 3, 'SBD-3 with the bomb keeps a similar sustained turn (the lap search is coarse) ' + ld.turn.toFixed(1) + ' ' + c.turn.toFixed(1));
+      ok(rollMax(spec) < rollMax(spit) * 0.75 && rollMax(spec) > rollMax(spit) * 0.4 && ww2Table(spec.stickG, 650) < ww2Table(spit.stickG, 650), 'SBD-3: duller roll and stiffer elevator at speed than the Spitfire ' + rollMax(spec));
+      ok(ww2Table(spec.stickG, 450) >= 5, 'SBD-3 must be able to pull out of a dive at 450 km/h with at least 5 G');
+      // ---- 급강하 브레이크: 70도 평형 속도를 제원에서 계산하고, fm.js 의 힘 균형과 맞는지 본다 ----
+      {
+        const db = spec.diveBrake;
+        ok(Object.keys(db).sort().join() === 'angleDeg,cd,deployT,retractT,termKmh' && Object.values(db).every((v) => Number.isFinite(v) && v > 0), 'sbd3: diveBrake fields ' + Object.keys(db));
+        ok(db.angleDeg === 70 && db.deployT > 1 && db.deployT < db.retractT && db.retractT < 15 && db.cd > 0.05 && db.cd < 0.2, 'sbd3: diveBrake 70 degree standard dive, slow to deploy and slower to retract');
+        // 경로 방향 힘의 균형: m g sin(g) = q S CD. CD = cd0 + (브레이크 cd) + 유도항력 + 닫힌 냉각기(0.0035 x 0.15) + 스로틀 0 의 정지 프로펠러 저항(fm.js: 추력 -0.12 q, 0.12 m² 상당)
+        const term = (extra, brake) => {
+          const m = spec.mass + extra, sn = Math.sin(db.angleDeg * D2R), cs = Math.cos(db.angleDeg * D2R), AR = spec.span * spec.span / spec.S;
+          let q = 9000;
+          for (let i = 0; i < 80; i++) { const cl = m * G0 * cs / (q * spec.S); q = m * G0 * sn / (spec.S * (spec.cd0 + (brake ? db.cd : 0) + cl * cl / (Math.PI * spec.e * AR) + 0.0035 * 0.15 + 0.12 / spec.S)); }
+          return Math.sqrt(2 * q / 1.225) * 3.6;
+        };
+        const tLoaded = term(ordM, true), tClean = term(0, true), tNone = term(ordM, false);
+        s.diveTermLoaded = tLoaded; s.diveTermClean = tClean; s.diveTermNoBrake = tNone;
+        ok(tLoaded >= 440 && tLoaded <= 470 && Math.abs(tLoaded - db.termKmh) <= db.termKmh * 0.015, 'sbd3: 70 degree dive with the brake and the bomb must settle at 440 to 470 km/h IAS and match termKmh: ' + tLoaded.toFixed(1) + ' vs ' + db.termKmh);
+        ok(tClean < tLoaded - 10 && tClean > 400, 'sbd3: after the drop the equilibrium is lower ' + tClean.toFixed(1));
+        ok(tNone > tLoaded * 1.8, 'sbd3: the brake must cut the dive speed to less than half: ' + tNone.toFixed(0) + ' vs ' + tLoaded.toFixed(0));
+        // fm.js 에서 그 속도 · 그 경로의 경로 방향 가속도가 0 에 가깝다 (브레이크는 cd0 에 더하고 질량에는 폭탄을 더해 본다)
+        const balance = (ias, extra, brake) => {
+          const sp = Object.assign({}, spec, { cd0: spec.cd0 + (brake ? db.cd : 0), mass: spec.mass + extra });
+          const p = ww2NewPlane(K, [0, 3000, 0], 0, 100); p.spec = sp; p.throttle = 0; p.rad = 0.15;
+          const g = db.angleDeg * D2R, rho = ww2Rho(3000), tas = ias / 3.6 / Math.sqrt(rho / 1.225), q = 0.5 * rho * tas * tas;
+          const cla = (sp.clMax - sp.cl0) / (sp.stallDeg * D2R), cl = sp.mass * G0 * Math.cos(g) / (q * sp.S);
+          const th = -g + (cl - sp.cl0) / cla;   // 기수 피치각 = 경로각 + 받음각
+          const f = [0, Math.sin(th), Math.cos(th)], r = [1, 0, 0];
+          p.B = { r, u: V.cross(f, r), f }; p.vel = [0, -Math.sin(g) * tas, Math.cos(g) * tas];
+          const v0 = p.vel.slice(), vh = V.mul(v0, 1 / V.len(v0));
+          ww2StepPlane(p, 1 / 600);
+          return V.dot(V.sub(p.vel, v0), vh) * 600;
+        };
+        s.balance = balance(tLoaded, ordM, true);
+        ok(Math.abs(s.balance) < 0.2 && Math.abs(balance(tClean, 0, true)) < 0.2 && Math.abs(balance(tNone, ordM, false)) < 0.2, 'sbd3: the computed dive equilibrium must balance in fm.js: ' + [s.balance, balance(tClean, 0, true), balance(tNone, ordM, false)].join(' '));
+        ok(balance(tLoaded * 1.1, ordM, true) < -0.5 && balance(tLoaded * 0.9, ordM, true) > 0.5, 'sbd3: faster than the equilibrium the dive slows, slower it still accelerates');
+        // 실속 속도는 폭탄을 달면 질량 비의 제곱근만큼 커진다
+        const pa = ww2NewPlane(K, [0, 2000, 0], 0, 100), pb = ww2NewPlane(K, [0, 2000, 0], 0, 100);
+        pb.spec = Object.assign({}, pb.spec, { mass: spec.mass + ordM });
+        ok(Math.abs(ww2StallSpeed(pb) / ww2StallSpeed(pa) - Math.sqrt((spec.mass + ordM) / spec.mass)) < 1e-9, 'sbd3: the stall speed scales with the square root of the mass');
+      }
+      // ---- 기수 기총: 카울 위 동조 .50 2정 ----
+      const g = spec.guns[0];
+      ok(spec.guns.length === 1 && g.name === '.50 Browning M2' && g.pos.length === 2 && g.ammo === 360 && !g.belt && !g.shell && g.muzzle >= 860 && g.muzzle <= 900 && g.rpm >= 600 && g.rpm <= 800, 'sbd3: two .50 M2 in the nose, synchronized rate');
+      ok(g.dmg > spit.guns[0].dmg && g.dmg < f109.guns[1].dmg && g.drag < spit.guns[0].drag && g.drag > f109.guns[1].drag, 'sbd3: .50 hits harder than a .303 and lighter than a 20 mm shell');
+      ok(g.pos.every((m) => m.length === 3 && m.every(Number.isFinite) && g.pos.some((o) => o[0] === -m[0] && o[1] === m[1] && o[2] === m[2])) && g.pos.every((m) => Math.abs(m[0]) < 0.5 && inBox(m, spec.hitBoxes.find((b) => b[0] === 'engine'))), 'sbd3: muzzles mirrored, inside the cowl');
+      ok(spec.converge >= 200 && spec.converge <= 300 && spec.sight.range === spec.converge, 'sbd3: convergence');
+      {
+        const w = ww2NewWorld(5), a = ww2NewPlane(K, [0, 3000, 0], 0, 110);
+        ok(a.ammo.join() === '720' && a.hp !== spec.hp && a.hp.engine === spec.hp.engine && a.turretAmmo.join() === String(spec.gun.ammo), 'sbd3: new plane state ' + a.ammo + ' ' + a.turretAmmo);
+        ww2FireGuns(w, a, true, DT);
+        ok(w.bullets.length === 2 && w.bullets.every((b) => b.g === g && b.kind === undefined) && w.bullets.map((b) => +b.pos[0].toFixed(2)).sort((p, q) => p - q).join() === '-0.3,0.3', 'sbd3: one volley is two rounds, one from each muzzle');
+        for (let i = 0; i < 60; i++) ww2FireGuns(w, a, true, DT);
+        const used = 720 - a.ammo[0];
+        ok(used > 2 * 0.8 * g.rpm / 60 && used <= 2 * 1.3 * g.rpm / 60 + 2 && a.fired === used, 'sbd3: one second of fire spends ' + used);
+        for (let i = 0; i < 60 * 60 && a.ammo[0] > 0; i++) ww2FireGuns(w, a, true, DT);
+        ok(a.ammo[0] === 0, 'sbd3: guns run dry without going negative');
+      }
+      {   // 수렴 거리의 표적에 맞고 격추한다
+        const w = ww2NewWorld(7), a = ww2NewPlane(K, [0, 3000, 0], 0, 110), b = ww2NewPlane('bf109e', [0, 3000, spec.converge], 0, 110);
+        w.planes.push(a, b);
+        let t = 0;
+        for (; t < 15 && b.alive; t += DT) {
+          b.pos = [a.pos[0], a.pos[1] + spec.cockpit[1], a.pos[2] + spec.converge]; b.vel = a.vel.slice();
+          ww2FireGuns(w, a, true, DT); ww2StepBullets(w, DT);
+          a.pos = V.madd(a.pos, a.vel, DT);
+        }
+        s.killTime = t; s.hitRate = a.hits / Math.max(1, a.fired);
+        ok(a.hits > 5 && !b.alive, 'sbd3: guns must hit and kill at convergence: hits ' + a.hits + ' ' + b.alive);
+      }
+      {   // 조준기: 고정 십자선 + 표시용 원 (GM2 와 같은 의미). 100mph 로 가로지르는 적은 원 위에서 맞고 서 있는 적은 맞지 않는다
+        const sight = spec.sight;
+        ok(sight && Object.keys(sight).sort().join() === 'range,ringDeg,span' && sight.span === 12 && sight.ringDeg > 2.5 && sight.ringDeg < 4.5, 'sbd3: sight fields');
+        for (const moving of [true, false]) {
+          const w = ww2NewWorld(11), a = ww2NewPlane(K, [0, 3000, 0], 0, 110), b = ww2NewPlane('bf109e', [0, 3000, sight.range], 0, 110);
+          w.planes.push(a, b);
+          const x0 = -Math.tan(sight.ringDeg * D2R) * sight.range, v = moving ? 44.7 : 0;
+          for (let t = 0; t < 0.8; t += DT) {
+            b.pos = [x0 + v * (t - 0.05), a.pos[1] + spec.cockpit[1], a.pos[2] + sight.range]; b.vel = V.add(a.vel, [v, 0, 0]);
+            ww2FireGuns(w, a, t < 0.1, DT); ww2StepBullets(w, DT);
+            a.pos = V.madd(a.pos, a.vel, DT);
+          }
+          ok(moving ? a.hits > 0 : a.hits === 0, 'sbd3: sight ring deflection ' + (moving ? 'crossing' : 'stationary') + ' hits ' + a.hits);
+        }
+      }
+      // ---- 후방 총좌: 쌍열 .30 한 곳 ----
+      {
+        const t0 = spec.turrets[0];
+        ok(spec.turrets.length === 1 && t0.dir[2] < 0 && t0.cone > 0 && t0.cone <= 90 && spec.gun.name === '.30 Browning M1919 x2' && spec.gun.ammo >= 1000 && spec.gun.rpm >= 1800 && spec.gun.rpm <= 2400 && spec.gun.muzzle >= 800 && spec.gun.muzzle <= 900, 'sbd3: rear turret, twin .30');
+        ok(t0.pos[0] === 0 && t0.pos[2] < spec.cockpit[2] && inBox(t0.pos, spec.hitBoxes.find((b) => b[0] === 'fuselage' && b[1][2] < -2)), 'sbd3: the gunner sits behind the pilot, in the gunner section box');
+        const w = ww2NewWorld(6), p = ww2NewPlane(K, [0, 3000, 0], 0, 110), e = ww2NewPlane('bf109e', [0, 3020, -200], 0, 110);
+        w.planes.push(p, e);
+        for (let i = 0; i < 120; i++) { e.pos = V.add(p.pos, [0, 20, -200]); ww2FireTurrets(w, p, DT); w.t += DT; ww2StepBullets(w, DT); }
+        const spent = spec.gun.ammo - p.turretAmmo[0];
+        ok(spent > 20 && spent < 400 && w.bullets.filter((b) => b.g === spec.gun).length + p.hits > 0, 'sbd3: rear guns must fire at a fighter behind: ' + spent);
+        const w2 = ww2NewWorld(6), p2 = ww2NewPlane(K, [0, 3000, 0], 0, 110), e2 = ww2NewPlane('bf109e', [0, 3020, 200], 0, 110);
+        w2.planes.push(p2, e2);
+        for (let i = 0; i < 120; i++) { e2.pos = V.add(p2.pos, [0, 20, 200]); ww2FireTurrets(w2, p2, DT); w2.t += DT; ww2StepBullets(w2, DT); }
+        ok(p2.turretAmmo[0] === spec.gun.ammo, 'sbd3: rear guns must not fire at a fighter in front');
+        const w3 = ww2NewWorld(6), p3 = ww2NewPlane(K, [0, 3000, 0], 0, 110), e3 = ww2NewPlane('bf109e', [0, 3000, 0], 0, 110);
+        w3.planes.push(p3, e3);
+        for (let i = 0; i < 120; i++) { e3.pos = V.add(p3.pos, [200, 0, -35]); ww2FireTurrets(w3, p3, DT); w3.t += DT; ww2StepBullets(w3, DT); }
+        ok(p3.turretAmmo[0] === spec.gun.ammo, 'sbd3: rear guns must not fire outside the cone (abeam)');
+        const w4 = ww2NewWorld(6), p4 = ww2NewPlane(K, [0, 3000, 0], 0, 110), e4 = ww2NewPlane('spit1', [0, 3020, -200], 0, 110);
+        w4.planes.push(p4, e4);
+        for (let i = 0; i < 120; i++) { e4.pos = V.add(p4.pos, [0, 20, -200]); ww2FireTurrets(w4, p4, DT); w4.t += DT; ww2StepBullets(w4, DT); }
+        ok(p4.turretAmmo[0] === spec.gun.ammo, 'sbd3: rear guns must not fire at a fighter on the same team (Spitfire)');
+      }
+      // ---- 피격 상자 ----
+      {
+        const boxes = (name) => spec.hitBoxes.filter((b) => b[0] === name);
+        const names = Array.from(new Set(spec.hitBoxes.map((b) => b[0]))).sort().join();
+        ok(names === 'engine,fuel,fuselage,pilot,tail,wingL,wingR', 'sbd3: hit box names ' + names);
+        ok(spec.hitBoxes.every(([, a, b]) => [0, 1, 2].every((i) => a[i] < b[i])), 'sbd3: boxes must have min < max');
+        const wl = boxes('wingL')[0], wr = boxes('wingR')[0];
+        ok(wl[1][0] === -wr[2][0] && wl[2][0] === -wr[1][0] && wl[1][1] === wr[1][1] && wl[2][1] === wr[2][1] && wl[1][2] === wr[1][2] && wl[2][2] === wr[2][2], 'sbd3: wingL and wingR must mirror');
+        ok(spec.hitBoxes.every(([n, a, b]) => (n === 'wingL' || n === 'wingR') ? true : a[0] === -b[0]), 'sbd3: centre boxes must be symmetric');
+        const cases = [
+          ['engine', [0, 0.0, 12], [0, 0, -1]], ['pilot', [0, 0.95, 12], [0, 0, -1]], ['fuel', [0, -12, 1.0], [0, 1, 0]],
+          ['wingL', [-3, -0.3, -12], [0, 0, 1]], ['wingR', [3, -0.3, -12], [0, 0, 1]], ['wingR', [12, -0.3, -0.5], [-1, 0, 0]], ['wingL', [-5.5, 12, 0.2], [0, -1, 0]],
+          ['tail', [0, 0.5, -12], [0, 0, 1]], ['tail', [1.5, 0.2, -12], [0, 0, 1]], ['tail', [0, 1.7, -12], [0, 0, 1]], ['fuselage', [0, 12, -1.5], [0, -1, 0]], ['fuselage', [0, -12, -2], [0, 1, 0]],
+        ];
+        for (const [part, from, dir] of cases) {
+          const t = shoot(K, 'bf109e', from, dir, 9);
+          ok(t.lastHit === part, 'sbd3: a shot at ' + from.join(',') + ' must hit ' + part + ' but hit ' + t.lastHit);
+          if (part !== 'fuselage') ok(t.hp[part] === Math.max(0, spec.hp[part] - 9), 'sbd3: ' + part + ' must lose the shell damage: ' + t.hp[part]);
+        }
+      }
+      // ---- 모델: 히트박스 정합, 형상, 표식 ----
+      {
+        const faces = WW2_MODELS[K];
+        ok(Array.isArray(faces) && faces.length > 200 && faces.every((f) => f.pts.length >= 3 && f.pts.every((q) => q.length === 3 && q.every(Number.isFinite))), 'sbd3: model must build');
+        const boxes = (name) => spec.hitBoxes.filter((b) => b[0] === name);
+        const wing = extOf(faces, (f) => f.part === 'wing' && f.layer !== 'accent'), wb = boundsOf(boxes('wingL').concat(boxes('wingR')));
+        ok([0, 1, 2].every((i) => wb[0][i] <= wing[0][i] + 0.05 && wb[1][i] >= wing[1][i] - 0.05) && Math.abs(wb[1][0] - wing[1][0]) < 0.2, 'sbd3: wing boxes must cover the wing ' + JSON.stringify(wb) + ' ' + JSON.stringify(wing));
+        ok(Math.abs(wing[1][0] - spec.span / 2) < 0.05 && Math.abs(wing[0][0] + spec.span / 2) < 0.05, 'sbd3: model span ' + wing[1][0] + ' vs ' + spec.span / 2);
+        {   // 날개 넓이: 동체 아래 뿌리를 포함한 사다리꼴 합
+          const st = ww2SbdWing();
+          let area = 2 * st[0][0] * (st[0][2] - st[0][3]);
+          for (let i = 0; i + 1 < st.length; i++) area += 2 * (st[i + 1][0] - st[i][0]) * ((st[i][2] - st[i][3]) + (st[i + 1][2] - st[i + 1][3])) / 2;
+          ok(Math.abs(area / spec.S - 1) < 0.04, 'sbd3: model wing area ' + area.toFixed(1) + ' vs ' + spec.S);
+        }
+        const tailM = extOf(faces, (f) => f.part === 'tail'), tb = boundsOf(boxes('tail'));
+        ok([0, 1, 2].every((i) => tb[0][i] <= tailM[0][i] + 0.05 && tb[1][i] >= tailM[1][i] - 0.05) && [0, 1, 2].every((i) => Math.abs(tb[0][i] - tailM[0][i]) < 0.7 && Math.abs(tb[1][i] - tailM[1][i]) < 0.7), 'sbd3: tail box must fit the tail ' + JSON.stringify(tb) + ' ' + JSON.stringify(tailM));
+        const body = extOf(faces, (f) => f.part === 'fuselage'), all = boundsOf(spec.hitBoxes), eng = boxes('engine')[0];
+        ok(Math.abs(all[1][2] - body[1][2]) < 0.2 && Math.abs(all[0][2] - body[0][2]) < 0.25 && Math.abs(all[0][0] - wing[0][0]) < 0.2 && Math.abs(all[1][0] - wing[1][0]) < 0.2, 'sbd3: all boxes together must match the model length and span');
+        ok(eng[2][2] - body[1][2] > -0.1 && eng[2][2] - body[1][2] < 0.1 && eng[2][0] <= body[1][0] + 0.1 && eng[2][0] >= 0.65, 'sbd3: the engine box must sit in the big radial cowl');
+        const can = extOf(faces, (f) => f.part === 'canopy'), pb = boxes('pilot')[0];
+        ok(pb[1][2] >= can[0][2] && pb[2][2] <= can[1][2] && pb[2][1] <= can[1][1] + 0.05 && pb[1][0] >= can[0][0] - 0.1 && pb[2][0] <= can[1][0] + 0.1, 'sbd3: pilot box must sit in the canopy ' + JSON.stringify(pb));
+        ok(inBox(spec.cockpit, pb), 'sbd3: cockpit inside the pilot box');
+        ok(can[1][2] - can[0][2] >= 3.5, 'sbd3: one long greenhouse for pilot and gunner: ' + (can[1][2] - can[0][2]).toFixed(2));
+        ok(spec.fuelTankZ[0] === boxes('fuel')[0][1][2] && spec.fuelTankZ[1] === boxes('fuel')[0][2][2] && boxes('fuel')[0][2][2] <= eng[1][2] + 1e-9, 'sbd3: fuelTankZ must match the fuel box, behind the engine');
+        ok(gapsAlong(spec, 2, [0, 0.3, 0], -5.9, 3.6).length === 0, 'sbd3: no hole along the fuselage ' + gapsAlong(spec, 2, [0, 0.3, 0], -5.9, 3.6).join());
+        ok(gapsAlong(spec, 0, [0, -0.3, 0], 0.6, 6.3).length === 0, 'sbd3: no hole along the wing ' + gapsAlong(spec, 0, [0, -0.3, 0], 0.6, 6.3).join());
+        // 형상
+        const len = body[1][2] + 0.5 - body[0][2];   // 스피너 끝까지
+        ok(len > 9.8 && len < 10.3, 'sbd3: model length 9.96 to 10.09 m ' + len.toFixed(2));
+        ok(body[1][0] >= 0.65 && body[1][0] <= 0.8, 'sbd3: big radial cowl ' + body[1][0]);
+        ok(lopsidedOf(faces).length === 0, 'sbd3: model must be left-right symmetric (' + lopsidedOf(faces).length + ' faces without a mirror)');
+        ok(Array.from(new Set(faces.map((f) => f.part))).sort().join() === 'canopy,crutch,diveflap,fuselage,nose,ordnance,prop,tail,wing', 'sbd3: model parts ' + Array.from(new Set(faces.map((f) => f.part))).sort().join());
+        ok(faces.filter((f) => f.part === 'nose').length === 8 && faces.filter((f) => f.part === 'prop').length === 1 && !faces.some((f) => f.part === 'engine'), 'sbd3: one spinner and one propeller');
+        ok(Math.max.apply(null, faces.filter((f) => f.part === 'tail').map((f) => f.pts.length)) >= 8 && tailM[1][1] > 1.8 && tailM[1][1] < 2.05, 'sbd3: round fin ' + tailM[1][1]);
+        // 천공 급강하 플랩: 날개 위 · 아래 뒷전 판 + 구멍
+        const flaps = faces.filter((f) => f.part === 'diveflap'), holes = flaps.filter((f) => f.col.join() === '22,26,32'), plates = flaps.filter((f) => f.col.join() !== '22,26,32');
+        const fe = extOf(faces, (f) => f.part === 'diveflap');
+        ok(plates.length === 8 && holes.length >= 40 && plates.filter((f) => f.col.join() === '138,146,152').length === 4 && fe[1][0] <= 4.0 && fe[0][0] >= -4.0 && fe[1][2] < wing[1][2] && fe[0][2] >= wing[0][2] - 0.05, 'sbd3: perforated dive flaps ' + plates.length + ' plates ' + holes.length + ' holes ' + JSON.stringify(fe));
+        ok(plates.filter((f) => f.pts.every((q) => q[1] < -0.1 && q[1] > -0.7)).length >= 4 && holes.length % 8 === 0, 'sbd3: flaps above and below the wing, symmetric');
+        // 1,000lb 폭탄: part 'ordnance'. 동체 아래, 길이 약 1.5m, 투하 뒤 이 이름의 면만 빼면 폭탄이 사라진다
+        const ord = faces.filter((f) => f.part === 'ordnance'), oe = extOf(faces, (f) => f.part === 'ordnance'), rest = faces.filter((f) => f.part !== 'ordnance' && f.part !== 'prop');   // 프로펠러 원은 동체 아래로 1.55m 내려온다
+        ok(ord.length >= 30 && oe[1][2] - oe[0][2] > 1.3 && oe[1][2] - oe[0][2] < 1.8 && oe[1][1] <= body[0][1] + 0.05 && oe[1][0] - oe[0][0] <= 0.7 && Math.abs(oe[1][0] + oe[0][0]) < 1e-9, 'sbd3: 1,000lb bomb under the fuselage ' + JSON.stringify(oe));
+        ok(extOf(rest, () => true)[0][1] > -0.9 && faces.filter((f) => f.part === 'crutch').length === 2, 'sbd3: without the ordnance faces nothing hangs below the fuselage except the crutch');
+        ok(!shared(K, faces), 'sbd3: model must not share faces with another model');
+        // 표식: 1942-06 미국 (파란 원 + 흰 별, 붉은 점 없음)
+        const accent = faces.filter((f) => f.layer === 'accent'), blue = accent.filter((f) => f.col.join() === '28,48,112'), white = accent.filter((f) => f.col.join() === '236,236,236');
+        ok(accent.length === 28 && blue.length === 4 && white.length === 24 && blue.every((f) => f.pts.length === 14) && accent.every((f) => blue.includes(f) || white.includes(f)), 'sbd3: only blue discs and white stars ' + accent.length);
+        ok(!accent.some((f) => f.col[0] > 140 && f.col[1] < 110) && !faces.some((f) => f.col.join() === '178,40,44' || f.col.join() === '190,32,40'), 'sbd3: no red anywhere in the 1942-06 US marking');
+        ok(white.filter((f) => f.part === 'wing').length === 12 && white.filter((f) => f.part === 'fuselage').length === 12, 'sbd3: stars on the upper wings and the fuselage sides');
+        const wStar = white.filter((f) => f.part === 'wing' && f.pts[0][0] > 0).flatMap((f) => f.pts);
+        ok(Math.abs(Math.max.apply(null, wStar.map((q) => Math.hypot(q[0] - 4.35, q[2] + 0.2))) - 0.54) < 1e-9 && wStar.some((q) => Math.abs(q[0] - 4.35) < 1e-9 && Math.abs(q[2] - 0.34) < 1e-9), 'sbd3: wing star radius 0.54 with one point forward');
+        ok(blue.filter((f) => f.part === 'wing').every((f) => Math.abs(Math.abs(f.pts.reduce((a, q) => a + q[0], 0) / 14) - 4.35) < 1e-9), 'sbd3: wing marking position');
+        // hinomaru: 같은 기체에 붉은 원만 (원 안팎에 다른 색이 없다)
+        const jp = ww2BuildModel(Object.assign(ww2SbdModelOpts(), { markType: 'hinomaru' })), jpAcc = jp.filter((f) => f.layer === 'accent');
+        ok(jpAcc.length === 4 && jpAcc.every((f) => f.col.join() === '190,32,40' && f.pts.length === 14) && jp.length === faces.length - 24, 'hinomaru: a single red disc, four of them (wings and fuselage sides)');
+        ok(lopsidedOf(jp).length === 0 && !jp.some((f) => f.col.join() === '236,236,236' && f.layer === 'accent'), 'hinomaru: symmetric, no white, no rays');
+        const bare = ww2BuildModel(Object.assign(ww2SbdModelOpts(), { markType: undefined, markBody: undefined, roundel: true }));
+        ok(bare.filter((f) => f.layer === 'accent').length === 6 && bare.filter((f) => f.layer === 'accent').every((f) => f.col.join() !== '28,48,112' && f.col.join() !== '190,32,40'), 'markType absent: the old roundel path is unchanged');
+        // 기존 모델에는 새 표식 색이 없고 옵션 extra 를 쓰지 않는다
+        for (const k of Object.keys(WW2_MODELS)) if (k !== K && Array.isArray(WW2_MODELS[k])) ok(!WW2_MODELS[k].some((f) => f.col.join() === '28,48,112' || f.col.join() === '190,32,40' || f.part === 'ordnance' || f.part === 'diveflap'), k + ': must not carry the new marking or SBD parts');
+      }
+      // ---- AI · 순항이 공격기에서도 유한하고 땅에 박지 않는다 ----
+      {
+        const w = ww2NewWorld(9), a = ww2NewPlane(K, [0, 3000, 0], 0, 110), b = ww2NewPlane('bf109e', [300, 3200, 2500], Math.PI, 110);
+        a.skill = 'regular'; b.skill = 'regular'; a.assist.rudder = b.assist.rudder = true;
+        w.planes.push(a, b);
+        for (let i = 0; i < 60 * 60 && a.alive && b.alive; i++) {
+          const fa = ww2AiStep(w, a, b, DT), fb = ww2AiStep(w, b, a, DT);
+          ww2StepPlane(a, DT); ww2StepPlane(b, DT);
+          ww2FireGuns(w, a, fa, DT); ww2FireGuns(w, b, fb, DT); ww2StepBullets(w, DT);
+        }
+        ok(a.pos.every(Number.isFinite) && a.vel.every(Number.isFinite) && a.B.f.every(Number.isFinite) && (a.alive || a.damaged), 'sbd3 AI state must stay finite and not crash undamaged');
+        const p = ww2NewPlane(K, [0, 1200, 0], 0, 120, { assist: { rudder: true, radiator: true } });
+        let low = p.pos[1];
+        for (let i = 0; i < 60 * 60 && p.alive; i++) { ww2Cruise(p, [400, 200, -600]); ww2StepPlane(p, DT); low = Math.min(low, p.pos[1]); }
+        ok(p.alive && low > 50, 'sbd3: cruise must not spiral into the ground: ' + p.deadBy + ' ' + low.toFixed(0));
       }
     }
   }
