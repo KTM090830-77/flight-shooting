@@ -5,6 +5,7 @@
 //   node scripts/ww2_sim.cjs identity --base <dir> [--cores P|E]
 //   node scripts/ww2_sim.cjs bench [--cores P|E] [--rounds 2] [--mission bob0818] [--players user] [--seeds 32-49]
 // balance: 조정(tune) 49시드, --confirm 98시드. identity: 07-10 시드 1~5 x 공중·지상 x 사격·무입력, 다르면 종료 코드 1.
+// 여러 차례 공습 임무(--mission bob0915)는 모의 플레이어가 파가 끝날 때 바로 다음 파로 넘어간다 (게임의 playerOut 'sim' 규칙).
 // 난수는 시드별 world.rand 만 쓰므로 병렬 수와 코어에 따라 결과가 달라지지 않는다 (bench 가 결과 해시로 확인한다).
 'use strict';
 const fs = require('fs');
@@ -30,11 +31,20 @@ return function (job) {
   const w = ww2NewMission(Object.assign({ mode: job.mission }, job.opts), job.seed);
   const me = w.me;
   // hold = AI 가 자리만 조종(탄약 0), user = AI 가 조종·사격, nofire = 무입력
-  if (job.player !== 'nofire') { me.skill = 'user'; w.playerOut = 'sim'; }
-  if (job.player === 'hold') me.ammo = me.ammo.map(() => 0);
-  let n = 0;
-  while (!w.over && n < 60 * 1000) {
+  // 여러 차례 공습(bob0915)은 파가 끝나면(resolved) 게임이 바로 다음 파로 넘긴다 (playerOut 'sim').
+  // 넘어갈 때 새 기체(재보급 · 다른 아군기 인수)가 되므로 모의 플레이어 설정을 다시 건다
+  const seat = () => {
+    if (job.player === 'nofire') return;
+    w.me.skill = 'user';
+    if (job.player === 'hold') w.me.ammo = w.me.ammo.map(() => 0);
+  };
+  if (job.player !== 'nofire') w.playerOut = 'sim';
+  seat();
+  const waves = !!ww2MissionCfg(job.mission).waves;
+  let n = 0, wave = w.wave || 0;
+  while (!w.over && n < 60 * (waves ? 3000 : 1000)) {
     ww2MissionStep(w, __DT, false); w.events.length = 0; n++;
+    if (waves && w.wave !== wave) { wave = w.wave; seat(); }
     if (w.resolved && !w.over && job.player === 'nofire') break;
   }
   const r = ww2Result(w);
@@ -48,7 +58,9 @@ return function (job) {
     else if (hurt || p.coolantLeak || p.fire > 0) crash.aiDamaged++;
     else crash.aiClean++;
   }
-  return { grade: r.grade, rafLost: r.rafLost, crash, snap };
+  // lw: 독일군 손실 (캠페인 luftwaffe.losses 에 더해지는 값), dmg: 목표 피해, city: 도시 피해 (없으면 0)
+  const dmg = r.targetDamage != null ? r.targetDamage : r.airfieldDamage != null ? r.airfieldDamage : 0;
+  return { grade: r.grade, rafLost: r.rafLost, lw: r.bombersDown + r.fightersDown, stopped: r.stopped, dmg, city: r.cityDamage || 0, simT: w.t, crash, snap };
 };
 `;
 
@@ -207,8 +219,9 @@ function report(jobs, results) {
   const rows = new Map();
   jobs.forEach((job, i) => {
     const key = job.mission + ' ' + job.player, r = results[i];
-    const a = rows.get(key) || rows.set(key, { n: 0, g: {}, lost: 0, aiClean: 0, aiDamaged: 0, me: 0 }).get(key);
+    const a = rows.get(key) || rows.set(key, { n: 0, g: {}, lost: 0, aiClean: 0, aiDamaged: 0, me: 0, lw: [], stopped: 0, dmg: 0, city: 0, simT: 0 }).get(key);
     a.n++; a.g[r.grade] = (a.g[r.grade] || 0) + 1; a.lost += r.rafLost;
+    a.lw.push(r.lw); a.stopped += r.stopped; a.dmg += r.dmg; a.city += r.city; a.simT += r.simT;
     for (const k of ['aiClean', 'aiDamaged', 'me']) a[k] += r.crash[k];
   });
   console.log('| 임무 | 플레이어 | 시드 | 대승 | 승리 | 패배 | 승리 이상 | RAF 평균 손실 | AI 지면 충돌 (무피해/피해) | 플레이어 충돌 |');
@@ -218,6 +231,16 @@ function report(jobs, results) {
     const [great, win, loss] = GRADES.map((g) => a.g[g] || 0);
     console.log(`| ${mission} | ${player} | ${a.n} | ${great} | ${win} | ${loss} | ${great + win} (${Math.round((great + win) / a.n * 100)}%) | ${(a.lost / a.n).toFixed(2)} | ${a.aiClean}/${a.aiDamaged} | ${a.me} |`);
   }
+  // 캠페인 손실 감산 문턱과 판정 기준을 정할 때 보는 분포
+  console.log('');
+  console.log('| 임무 | 플레이어 | 독일 손실 평균 | 손실 p25/p50/p75/p90 | 저지 평균 | 목표 피해 평균 | 도시 피해 평균 | 모의 시간 평균 s |');
+  console.log('|---|---|---|---|---|---|---|---|');
+  const pct = (xs, q) => { const s = xs.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
+  for (const [key, a] of rows) {
+    const [mission, player] = key.split(' ');
+    console.log(`| ${mission} | ${player} | ${(a.lw.reduce((s, x) => s + x, 0) / a.n).toFixed(2)} | ${[0.25, 0.5, 0.75, 0.9].map((q) => pct(a.lw, q)).join('/')} | ${(a.stopped / a.n).toFixed(2)} | ${Math.round(a.dmg / a.n * 100)}% | ${Math.round(a.city / a.n * 100)}% | ${(a.simT / a.n).toFixed(0)} |`);
+  }
+  console.log('독일 손실 원자료 ' + JSON.stringify(Object.fromEntries([...rows].map(([k, a]) => [k, a.lw]))));
 }
 
 async function balance(o) {

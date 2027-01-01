@@ -10,8 +10,9 @@
   let world = null, me = null, stick = null, msgs = [], smoke = [];
   let bailArm = 0, outT = 0, overSeen = false, settled = false;
   // ui.js 가 읽는 상태. tgt 는 표시와 추적 시점이 따라가는 적기
-  const S = { t: 0, hits: [], tgt: null, fast: false, bailArm: false, pilots: loadPilots(), opts: { mode: 'bob0710', skill: 'regular', rudder: true, radiator: true, smooth: true, marks: true, ground: false, belt: loadBelt() } };
-  // 전대 조종사 수는 출격 사이에 남는다. 저장소를 못 쓰는 환경에서는 이번 실행 동안만 기억한다
+  // opts.plane: 내 기체 (ww2PlayerPlane 이 RAF 단발 전투기만 받는다. 'spit1' | 'hurricane1')
+  const S = { t: 0, hits: [], tgt: null, fast: false, bailArm: false, pilots: loadPilots(), opts: { mode: 'bob0710', skill: 'regular', rudder: true, radiator: true, smooth: true, marks: true, ground: false, belt: loadBelt(), plane: 'spit1' } };
+  // 가용 조종사 수는 출격 사이에 남는다. 저장소를 못 쓰는 환경에서는 이번 실행 동안만 기억한다
   function loadPilots() {
     try {
       const v = parseInt(window.localStorage.getItem('ww2Pilots'), 10);
@@ -34,12 +35,18 @@
     S.opts.belt = k;
     try { window.localStorage.setItem('ww2Belt', k); } catch (e) { /* 저장 불가 */ }
   }
-  // 전황도 같은 방식으로 남긴다. 조종사 수의 정본은 ww2Pilots 이고 전황의 값은 거기에 맞춘다
+  // 전황도 같은 방식으로 남긴다. v2 전황은 가용 인원과 복귀 대기를 함께 적으므로 그 값이 정본이고 ww2Pilots 는 사본이다.
+  // 전황이 없거나 깨졌거나 v2 전의 저장이면 ww2Pilots 를 따른다
   function loadCamp() {
-    let camp;
-    try { camp = ww2CampSanitize(JSON.parse(window.localStorage.getItem('ww2Campaign'))); }
-    catch (e) { camp = ww2CampNew(); }
-    camp.raf.pilots = S.pilots;
+    let raw = null;
+    try { raw = JSON.parse(window.localStorage.getItem('ww2Campaign')); }
+    catch (e) { /* 새 전황 */ }
+    let camp = ww2CampSanitize(raw);
+    if (!(raw && raw.v === 2 && raw.raf && Number.isFinite(raw.raf.pilots))) {
+      camp.raf.pilots = S.pilots;
+      camp = ww2CampSanitize(camp);   // 대기 인원과의 합이 총원을 넘지 않게
+    }
+    S.pilots = camp.raf.pilots;
     return camp;
   }
   function saveCamp() {
@@ -66,15 +73,14 @@
     const r = world.result;
     S.camp.raf.pilots = S.pilots;
     S.camp = ww2CampApplyResult(S.camp, r);
-    savePilots(r.forfeit ? WW2_PILOTS : Math.max(0, S.pilots - r.casualties));
-    S.camp.raf.pilots = S.pilots;   // 남은 임무가 없으면 ApplyResult 가 인원을 고치지 않는다
     saveCamp();
+    savePilots(S.camp.raf.pilots);
   }
   // 전황과 조종사 로스터를 처음으로 되돌린다
   function ww2CampReset() {
     S.camp = ww2CampNew();
-    savePilots(WW2_PILOTS);
     saveCamp();
+    savePilots(WW2_PILOTS);
     pointAtCampaign();
   }
   function resize() {
@@ -127,6 +133,8 @@
     else if (name === 'help') help.classList.toggle('hide');
     else if (name === 'resume') paused = false;
     else if (name === 'end') { paused = false; if (world) ww2RequestEnd(world); }
+    else if (name === 'nextwave') { paused = false; if (world && ww2NextWave(world)) seatChanged(); }   // 여러 차례 공습: 시간을 건너뛰어 다음 파
+    else if (name === 'plane') { if (ww2PlayerPlane(arg) === arg) S.opts.plane = arg; }
     else if (name === 'mode') S.opts.mode = arg;
     else if (name === 'skill') S.opts.skill = arg;
     else if (name === 'belt') { if (isBelt(arg)) saveBelt(arg); }
@@ -250,10 +258,8 @@
     if (!world.playerOut && me.alive) readInput(dt);
     const myHp = hpSum(me), before = me, boostLeft = me.wepLeft, boostHits = me.wepHits;
     ww2MissionStep(world, dt, mouseDown);
-    if (world.me !== before) {   // 다른 아군기를 넘겨받았다
-      me = S.me = world.me;
-      stick = { pitch: me.ctrl.pitch, roll: me.ctrl.roll, yaw: me.ctrl.yaw };
-      padlock = false; look.yaw = 0; look.pitch = 0;
+    if (world.me !== before) {   // 다른 아군기를 넘겨받았거나 다음 파의 새 기체를 받았다
+      seatChanged();
     } else if (me.wepHits > boostHits) {
       radio('비상 출력 과부하: 엔진이 상했다!', 2);
     } else if (hpSum(me) < myHp - 0.5 && me.lastHit && !msgs.some((m) => m.text.startsWith('피격'))) {
@@ -271,6 +277,14 @@
     smoke = smoke.filter((s) => s.t < 3.5);
     if (world.playerOut) outT += dt;
     else outT = 0;
+  }
+  // world.me 가 바뀌었을 때 (기체 인수 · 다음 파): 조종간을 새 기체에 맞추고 시점 고정을 푼다
+  function seatChanged() {
+    me = S.me = world.me;
+    stick = { pitch: me.ctrl.pitch, roll: me.ctrl.roll, yaw: me.ctrl.yaw };
+    padlock = false; look.yaw = 0; look.pitch = 0;
+    if (!world.playerOut) { outT = 0; bailArm = 0; }
+    pickTarget(false);   // 이전 파의 표적은 gone 이라 새로 잡는다
   }
   function step(dt) {
     // 옮겨 탈 아군기가 없으면 남은 전투를 빨리 감는다
@@ -349,7 +363,14 @@
       const x = (i + 0.6 * hash(i, j)) * F, z = (j + 0.6 * hash(j, i)) * F, w = 250 + 500 * hash(i + 9, j), h = 200 + 450 * hash(i, j + 9);
       rect(x, x + w, z, z + h, 1, hash(j, i + 3) < 0.5 ? '#8d9560' : '#5f7a4a');
     }
+    // 런던 임무: 시가지 바닥과 템스강을 먼저 깔고, 비행장과 시가지 입체물은 먼 쪽부터 그린다
+    const london = ww2MissionCfg(world.mode);
+    const city = london && london.city ? london : null;
+    if (city) drawLondonGround(city);
+    const cityFirst = !!(city && world.field && toCam([city.city.x, 0, city.city.z])[2] > toCam([world.field.x, 0, world.field.z])[2]);
+    if (cityFirst) drawLondonSolids(city);
     if (world.field) drawField(world.field);
+    if (city && !cityFirst) drawLondonSolids(city);
     // 물결
     ctx.fillStyle = 'rgba(230,240,248,0.5)';
     const STEP = 260, i0 = Math.floor(cx / STEP), j0 = Math.floor(cz / STEP), n = 14;
@@ -376,7 +397,8 @@
   // 전진 비행장: 잔디밭, 남북 활주로, 격납고
   function drawField(F) {
     const ground = world.objectives.filter((o) => o.kind === 'ground');
-    if (ground.length) { drawGroundField(F, ground); return; }   // 지상 목표가 있는 임무는 목표 상태를 따라 그린다
+    if (ground.some((o) => o.sub === 'runway')) { drawGroundField(F, ground); return; }   // 비행장이 목표인 임무는 목표 상태를 따라 그린다
+    if (ground.length) { drawBigginHill(F); return; }   // 지상 목표가 따로 있는 임무(런던)의 재보급 비행장
     rect(F.x - F.halfW, F.x + F.halfW, F.z - F.halfL, F.z + F.halfL, 1.2, '#7f9a58');
     rect(F.x - 30, F.x + 30, F.z - F.halfL + 40, F.z + F.halfL - 40, 1.4, '#b7b09a');
     for (let z = F.z - F.halfL + 80; z < F.z + F.halfL - 80; z += 90) rect(F.x - 1.5, F.x + 1.5, z, z + 40, 1.6, '#efeadb');
@@ -465,6 +487,17 @@
       ctx.beginPath(); ctx.arc(s[0], s[1], (4 + age * 14) / c[2] * FOCAL, 0, Math.PI * 2); ctx.fill();
     }
   }
+  // 폭탄 구덩이: 가장자리의 흙 + 어두운 바닥 (최근 GROUND_CRATER_MAX 개만)
+  function drawCraters(cr) {
+    for (let i = Math.max(0, cr.length - GROUND_CRATER_MAX); i < cr.length; i++) {
+      const c = cr[i].pos;
+      if (V.dist(c, CAM.pos) > 9000) continue;
+      const r = 5 + ww2Hash(c[0], c[2]) * 3;
+      const ring = (rad, y) => Array.from({ length: 10 }, (_, q) => [c[0] + Math.cos(q / 10 * Math.PI * 2) * rad, y, c[2] + Math.sin(q / 10 * Math.PI * 2) * rad]);
+      fillPoly(ring(r * 1.45, 1.7), '#6b5f48');
+      fillPoly(ring(r, 1.8), '#24211c');
+    }
+  }
   function drawGroundField(F, ground) {
     rect(F.x - F.halfW, F.x + F.halfW, F.z - F.halfL, F.z + F.halfL, 1.2, '#7f9a58');
     const run = ground.find((o) => o.sub === 'runway');
@@ -472,20 +505,255 @@
       const x0 = run.pos[0] - run.halfW, x1 = run.pos[0] + run.halfW, z0 = run.pos[2] - run.halfL, z1 = run.pos[2] + run.halfL, k = hurtK(run);
       rect(x0, x1, z0, z1, 1.4, shade('#b7b09a', k));
       for (let z = z0 + 40; z < z1 - 40; z += 90) rect(run.pos[0] - 1.5, run.pos[0] + 1.5, z, z + 40, 1.6, shade('#efeadb', k));
-      // 폭탄 구덩이: 가장자리의 흙 + 어두운 바닥 (최근 GROUND_CRATER_MAX 개만)
-      const cr = run.craters || [];
-      for (let i = Math.max(0, cr.length - GROUND_CRATER_MAX); i < cr.length; i++) {
-        const c = cr[i].pos;
-        if (V.dist(c, CAM.pos) > 9000) continue;
-        const r = 5 + ww2Hash(c[0], c[2]) * 3;
-        const ring = (rad, y) => Array.from({ length: 10 }, (_, q) => [c[0] + Math.cos(q / 10 * Math.PI * 2) * rad, y, c[2] + Math.sin(q / 10 * Math.PI * 2) * rad]);
-        fillPoly(ring(r * 1.45, 1.7), '#6b5f48');
-        fillPoly(ring(r, 1.8), '#24211c');
-      }
+      drawCraters(run.craters || []);
     }
     // 멀리 있는 건물부터 그린다
     const bld = ground.filter((o) => o.sub === 'hangar' || o.sub === 'tower').map((o) => [o, toCam(o.pos)[2]]).sort((a, b) => b[1] - a[1]);
     for (const [o] of bld) { if (o.sub === 'hangar') drawHangar(o); else drawTower(o); }
+  }
+  // ---------- 런던 (9월 15일): 템스강 · 시가지 · 지상 목표 4종 · Biggin Hill ----------
+  // 같은 색의 겹치지 않는 다각형들을 한 번의 fill 로 채운다 (침목 · 레일 · 강). 모두 같은 방향으로 감긴 것만 넘긴다
+  function fillBatch(polys, col) {
+    ctx.beginPath();
+    let any = false;
+    for (const pts of polys) {
+      const cp = ww2ClipNear(pts.map(toCam));
+      if (cp.length < 3) continue;
+      for (let i = 0; i < cp.length; i++) { const s = toScr(cp[i]); if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); }
+      ctx.closePath(); any = true;
+    }
+    if (any) { ctx.fillStyle = col; ctx.fill(); }
+  }
+  // 중심 (cx, cz), 방위 a (x 축에서 z 쪽으로), 반길이 hx · 반폭 hz 의 납작한 사각형
+  function orect(cx, cz, a, hx, hz, y) {
+    const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [cx + u * c - v * s, y, cz + u * s + v * c];
+    return [P(-hx, -hz), P(hx, -hz), P(hx, hz), P(-hx, hz)];
+  }
+  const RIVER_HALF = 120, RIVER_BANK = 24;   // 템스강 반폭 · 둑 너비 (m)
+  const CITY_CELL = 240;                     // 시가지 격자 한 칸 (한 블록 + 골목)
+  const CITY_EXT = { rail: 62, viaduct: 56, dock: 66, warehouse: 44 };   // 목표 4종 형상의 반경 (블록을 비우는 기준)
+  const CITY_NEAR_R = 2300, CITY_NEAR_MAX = 110, CITY_SUB_R = 1100, CITY_MID_R = 9500, CITY_MID_MAX = 600, CITY_TARGET_R = 14000;
+  const CITY_PAL = [['#8a6b58', '#5e5a55'], ['#9a8a72', '#6a625a'], ['#7d7268', '#54514d'], ['#a08c78', '#736a5f'], ['#6f6a66', '#4c5358']]
+    .map(([wall, roof]) => ({ wx0: shade(wall, 0.9), wx1: shade(wall, 0.74), wz0: shade(wall, 0.98), wz1: shade(wall, 0.82), roof }));
+  let londonCache = null;
+  const segDist = (px, pz, ax, az, bx, bz) => {
+    const dx = bx - ax, dz = bz - az, t = clamp(((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    return Math.hypot(px - ax - t * dx, pz - az - t * dz);
+  };
+  // 임무 설정에서 한 번만 계산하는 정적 기하: 강(둑 · 물) 사각형들과 시가지 블록 목록
+  function londonGeom(cfg) {
+    if (londonCache && londonCache.cfg === cfg) return londonCache;
+    // 강: cfg.river 꺾은선을 Catmull-Rom 으로 부드럽게 하고, 양 끝은 직선으로 멀리 뻗는다
+    const R = cfg.river, pts = [];
+    for (let i = 0; i + 1 < R.length; i++) {
+      const p0 = R[Math.max(0, i - 1)], p1 = R[i], p2 = R[i + 1], p3 = R[Math.min(R.length - 1, i + 2)];
+      for (let s = 0; s < 6; s++) {
+        const t = s / 6, t2 = t * t, t3 = t2 * t;
+        const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        pts.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+      }
+    }
+    const last = R[R.length - 1];
+    pts.push(last.slice());
+    pts.unshift([R[0][0] - 45000, R[0][1]]); pts.push([last[0] + 45000, last[1]]);
+    const nor = pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+      return [-dz / l, dx / l];
+    });
+    const strip = (h, y) => {
+      const q = [];
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const a = pts[i], b = pts[i + 1], na = nor[i], nb = nor[i + 1];
+        q.push([[a[0] + na[0] * h, y, a[1] + na[1] * h], [a[0] - na[0] * h, y, a[1] - na[1] * h], [b[0] - nb[0] * h, y, b[1] - nb[1] * h], [b[0] + nb[0] * h, y, b[1] + nb[1] * h]]);
+      }
+      return q;
+    };
+    const riverDist = (x, z) => { let m = 1e9; for (let i = 0; i + 1 < pts.length; i++) m = Math.min(m, segDist(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])); return m; };
+    // 시가지: 격자 칸마다 블록 하나. 공터(약 1할) · 강과 둑 · 목표 4종 형상과 겹치는 칸은 비운다. 배치는 ww2Hash 로만 정한다
+    const C = cfg.city, nx = Math.floor(C.halfW * 2 / CITY_CELL), nz = Math.floor(C.halfL * 2 / CITY_CELL), cells = [];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      if (ww2Hash(i + 7, j + 13) < 0.1) continue;
+      const cx = C.x - C.halfW + (i + 0.5) * CITY_CELL, cz = C.z - C.halfL + (j + 0.5) * CITY_CELL;
+      const hw = CITY_CELL / 2 - (20 + 16 * ww2Hash(i, j + 5)), hd = CITY_CELL / 2 - (20 + 16 * ww2Hash(j, i + 5));
+      let bad = false;
+      for (let sx = -1; sx <= 1 && !bad; sx++) for (let sz = -1; sz <= 1; sz++) {
+        if (riverDist(cx + sx * hw, cz + sz * hd) < RIVER_HALF + RIVER_BANK + 10) { bad = true; break; }
+      }
+      for (const t of cfg.targets) {
+        if (bad) break;
+        const ex = Math.max(0, Math.abs(t.x - cx) - hw), ez = Math.max(0, Math.abs(t.z - cz) - hd);
+        if (Math.hypot(ex, ez) < CITY_EXT[t.sub] + 22) bad = true;
+      }
+      if (bad) continue;
+      const dc = Math.hypot((cx - C.x) / C.halfW, (cz - C.z) / C.halfL);
+      let h = 8 + 12 * ww2Hash(i + 3, j + 29) + Math.max(0, 1 - dc) * 22 * ww2Hash(i + 11, j + 2);
+      if (ww2Hash(i + 19, j + 41) > 0.985) h += 26;
+      cells.push({ i, j, x: cx, z: cz, hw, hd, h, ci: Math.floor(ww2Hash(i + 5, j + 17) * CITY_PAL.length) % CITY_PAL.length });
+    }
+    londonCache = { cfg, bank: strip(RIVER_HALF + RIVER_BANK, 1.0), water: strip(RIVER_HALF, 1.1), cells };
+    return londonCache;
+  }
+  // 시가지 바닥(골목)과 템스강
+  function drawLondonGround(cfg) {
+    const G = londonGeom(cfg), C = cfg.city;
+    rect(C.x - C.halfW, C.x + C.halfW, C.z - C.halfL, C.z + C.halfL, 1.05, '#666659');
+    fillBatch(G.bank, '#6d7a55');
+    fillBatch(G.water, '#56788b');
+  }
+  // 축 정렬 상자: 카메라를 향한 면만 그린다. 8 꼭짓점을 한 번만 투영하고, 화면 밖이거나 1픽셀도 안 되면 건너뛴다
+  const CB_IDX = { x0: [0, 2, 6, 4], x1: [1, 3, 7, 5], z0: [0, 1, 5, 4], z1: [2, 3, 7, 6], top: [4, 5, 7, 6] };
+  const _cbW = new Array(8), _cbS = new Array(8);
+  function cbFace(idx, col, ok) {
+    if (!ok) { fillPoly(idx.map((n) => _cbW[n]), col); return; }
+    ctx.beginPath();
+    for (let q = 0; q < 4; q++) { const s = _cbS[idx[q]]; if (q) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); }
+    ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+  }
+  function cityBox(x0, x1, z0, z1, h, P) {
+    let ok = true, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (let n = 0; n < 8; n++) {
+      const w = [n & 1 ? x1 : x0, n & 4 ? h : 1.1, n & 2 ? z1 : z0], c = toCam(w);
+      _cbW[n] = w;
+      if (c[2] < 2) { ok = false; continue; }
+      const s = toScr(c);
+      _cbS[n] = s;
+      if (s[0] < minX) minX = s[0]; if (s[0] > maxX) maxX = s[0];
+      if (s[1] < minY) minY = s[1]; if (s[1] > maxY) maxY = s[1];
+    }
+    if (ok && (maxX < 0 || minX > VW || maxY < 0 || minY > VH || (maxX - minX < 0.8 && maxY - minY < 0.8))) return;
+    const cp = CAM.pos;
+    if (cp[0] < x0) cbFace(CB_IDX.x0, P.wx0, ok); else if (cp[0] > x1) cbFace(CB_IDX.x1, P.wx1, ok);
+    if (cp[2] < z0) cbFace(CB_IDX.z0, P.wz0, ok); else if (cp[2] > z1) cbFace(CB_IDX.z1, P.wz1, ok);
+    if (cp[1] > h) cbFace(CB_IDX.top, P.roof, ok);
+  }
+  // 블록 하나. 가까우면 2x2 건물로 쪼개 높이를 달리한다
+  function drawCityBlock(b, detail) {
+    const P = CITY_PAL[b.ci];
+    if (!detail) { cityBox(b.x - b.hw, b.x + b.hw, b.z - b.hd, b.z + b.hd, b.h, P); return; }
+    const cp = CAM.pos, sxs = cp[0] < b.x ? [1, 0] : [0, 1], szs = cp[2] < b.z ? [1, 0] : [0, 1];   // 먼 건물부터
+    for (const sx of sxs) for (const sz of szs) {
+      const h = b.h * (0.55 + 0.9 * ww2Hash(b.i * 2 + sx, b.j * 2 + sz + 91));
+      cityBox(sx ? b.x + 3 : b.x - b.hw, sx ? b.x + b.hw : b.x - 3, sz ? b.z + 3 : b.z - b.hd, sz ? b.z + b.hd : b.z - 3, h, P);
+    }
+  }
+  // ---- 목표 4종 ----
+  const railAngles = (o) => { const a = -0.1 + 0.25 * ww2Hash(o.pos[0], o.pos[2]); return [a, a + 0.8]; };
+  // 바닥에 붙은 부분: 철도(노반 · 침목 · 레일), 부두(안벽 · 물). 구덩이도 여기서 그린다
+  function cityTargetFlat(o) {
+    const x = o.pos[0], z = o.pos[2], k = hurtK(o), near = V.dist(o.pos, CAM.pos) < 5000;
+    if (o.sub === 'rail') {
+      const A = railAngles(o);
+      for (const a of A) fillPoly(orect(x, z, a, 62, 11, 1.3), shade('#938c7a', k));
+      if (near) for (const a of A) {
+        const c = Math.cos(a), s = Math.sin(a), sleepers = [], rails = [];
+        for (let u = -60; u <= 60; u += 4.5) sleepers.push(orect(x + u * c, z + u * s, a, 0.45, 9.5, 1.4));
+        fillBatch(sleepers, shade('#2f2a22', k));
+        for (const v of [-6.9, -5.1, -0.9, 0.9, 5.1, 6.9]) {
+          const px = x - v * s, pz = z + v * c;
+          if (o.destroyed) { rails.push(orect(px - 42 * c, pz - 42 * s, a, 20, 0.6, 1.5), orect(px + 34 * c, pz + 34 * s, a, 14, 0.6, 1.5)); }   // 끊어진 레일
+          else rails.push(orect(px, pz, a, 62, 0.6, 1.5));
+        }
+        fillBatch(rails, shade('#cfcabd', k));
+      }
+    } else if (o.sub === 'dock') {
+      fillPoly(orect(x, z, 0, 66, 36, 1.2), shade('#8d897b', k));
+      fillPoly(orect(x, z, 0, 54, 22, 1.25), shade('#5d5a50', k));
+      fillPoly(orect(x, z, 0, 52, 20, 1.3), shade(o.destroyed ? '#3a4f5c' : '#3f6275', k));
+    }
+    drawCraters(o.craters || []);
+  }
+  function drawViaduct(o) {
+    const x = o.pos[0], z = o.pos[2], k = hurtK(o), L = 50, W = 6, H = 13;
+    if (o.destroyed) {
+      drawRubble(o, 40, 9, 6, '#4a463d');
+      drawSolid(boxFaces(x - L, x - L + 12, 0, 9, z - W, z + W, '#8b6a55', '#6f675d', k), [x - L + 6, 4.5, z]);   // 남은 교각 토막
+      drawSolid(boxFaces(x + L - 12, x + L, 0, 7, z - W, z + W, '#8b6a55', '#6f675d', k), [x + L - 6, 3.5, z]);
+      return;
+    }
+    drawSolid(boxFaces(x - L, x + L, 0, H, z - W, z + W, '#8b6a55', '#6f675d', k), [x, H / 2, z]);
+    const side = CAM.pos[2] < z ? -1 : 1, zf = z + side * (W + 0.15), n = 5, span = 2 * L / n;
+    for (let q = 0; q < n; q++) {   // 보이는 긴 면에 어두운 아치 개구부
+      const xa = x - L + q * span + 2.2, xb = x - L + (q + 1) * span - 2.2, xc = (xa + xb) / 2, r = (xb - xa) / 2, ys = 3.5;
+      const pts = [[xa, 0.5, zf], [xa, ys, zf]];
+      for (let s = 1; s < 6; s++) { const an = Math.PI * s / 6; pts.push([xc - Math.cos(an) * r, ys + Math.sin(an) * r * 0.85, zf]); }
+      pts.push([xb, ys, zf], [xb, 0.5, zf]);
+      fillPoly(pts, shade('#2f2a26', k));
+    }
+    fillBatch([orect(x, z - 2.2, 0, L, 0.35, H + 0.15), orect(x, z + 2.2, 0, L, 0.35, H + 0.15)], shade('#b0aba0', k));
+  }
+  function drawDock(o) {
+    const x = o.pos[0], z = o.pos[2], k = hurtK(o);
+    if (o.destroyed) { drawRubble({ pos: [x + 26, 0, z + 27] }, 26, 8, 5, '#4a463d'); return; }
+    drawSolid(boxFaces(x + 30, x + 62, 0, 7, z + 23, z + 33, '#8a8070', '#5e5a55', k), [x + 46, 3.5, z + 28]);   // 상옥
+    for (const cx of [x - 34, x + 6]) {   // 안벽 크레인: 탑 + 물 위로 뻗은 붐
+      drawSolid(boxFaces(cx - 2, cx + 2, 0, 26, z + 24, z + 28, '#8a4f36', '#8a4f36', k), [cx, 13, z + 26]);
+      drawSolid(boxFaces(cx - 1.4, cx + 1.4, 24, 27.4, z - 16, z + 28, '#8a4f36', '#6a3d2b', k), [cx, 25.7, z + 6]);
+    }
+  }
+  function drawWarehouse(o) {
+    const x = o.pos[0], z = o.pos[2], k = hurtK(o);
+    if (o.destroyed) { drawRubble(o, 32, 20, 5, '#4a463d'); return; }
+    const parts = [[0, -8, 34, 10, 7, 12, '#8a7560'], [-6, 17, 22, 7, 5.5, 9.5, '#7d7268']].map((p) => [p, toCam([x + p[0], 0, z + p[1]])[2]]).sort((a, b) => b[1] - a[1]);
+    for (const [[dx, dz, hx, hz, wh, rh, wall]] of parts) {   // 긴 박공 지붕 (용마루는 동서)
+      const x0 = x + dx - hx, x1 = x + dx + hx, z0 = z + dz - hz, z1 = z + dz + hz, zm = z + dz;
+      drawSolid([
+        [[[x0, 0, z0], [x0, wh, z0], [x0, rh, zm], [x0, wh, z1], [x0, 0, z1]], shade(wall, 0.9 * k)],
+        [[[x1, 0, z0], [x1, wh, z0], [x1, rh, zm], [x1, wh, z1], [x1, 0, z1]], shade(wall, 0.75 * k)],
+        [[[x0, 0, z0], [x1, 0, z0], [x1, wh, z0], [x0, wh, z0]], shade(wall, k)],
+        [[[x0, 0, z1], [x1, 0, z1], [x1, wh, z1], [x0, wh, z1]], shade(wall, 0.85 * k)],
+        [[[x0, wh, z0], [x1, wh, z0], [x1, rh, zm], [x0, rh, zm]], shade('#5a5650', k)],
+        [[[x0, wh, z1], [x1, wh, z1], [x1, rh, zm], [x0, rh, zm]], shade('#4e4b46', k)],
+      ], [x + dx, wh / 2, zm]);
+    }
+  }
+  function cityTargetSolid(o) {
+    if (o.sub === 'viaduct') drawViaduct(o);
+    else if (o.sub === 'dock') drawDock(o);
+    else if (o.sub === 'warehouse') drawWarehouse(o);
+    else if (o.sub === 'rail') {
+      if (o.destroyed) { drawRubble(o, 32, 20, 2.5, '#3e3a32'); return; }
+      const x = o.pos[0], z = o.pos[2];
+      drawSolid(boxFaces(x + 30, x + 38, 0, 5, z - 20, z - 14, '#8a6b58', '#5e5a55', hurtK(o)), [x + 34, 2.5, z - 17]);   // 신호소
+    }
+  }
+  // 시가지 블록 · 목표를 먼 것부터 그린다. 블록은 가까운 NEAR_MAX 개만 상세, 그 밖은 MID_MAX 개까지 단순 상자
+  function drawLondonSolids(cfg) {
+    const G = londonGeom(cfg), cam = CAM.pos, tanH = VW / 2 / FOCAL * 1.15 + 0.1, vis = [];
+    const targets = world.objectives.filter((o) => o.kind === 'ground' && o.wave != null && V.dist(o.pos, cam) < CITY_TARGET_R);
+    for (const o of targets) cityTargetFlat(o);
+    for (const b of G.cells) {
+      const c = toCam([b.x, b.h * 0.5, b.z]);
+      if (c[2] < -160 || Math.abs(c[0]) > (c[2] + 160) * tanH + 100) continue;
+      const dist = Math.hypot(b.x - cam[0], b.z - cam[2]);
+      if (dist < CITY_MID_R) vis.push({ b, d: c[2], dist });
+    }
+    vis.sort((a, b) => a.dist - b.dist);
+    const list = [];
+    let near = 0;
+    for (let n = 0; n < vis.length && n < CITY_NEAR_MAX + CITY_MID_MAX; n++) {
+      const v = vis[n], isNear = v.dist < CITY_NEAR_R && near < CITY_NEAR_MAX;
+      if (isNear) near++;
+      list.push({ d: v.d, b: v.b, detail: isNear && v.dist < CITY_SUB_R });
+    }
+    for (const o of targets) list.push({ d: toCam(o.pos)[2], o });
+    list.sort((a, b) => b.d - a.d);
+    for (const it of list) { if (it.o) cityTargetSolid(it.o); else drawCityBlock(it.b, it.detail); }
+  }
+  // Biggin Hill (런던 임무의 재보급 비행장): 잔디밭 · 남북 활주로 · 유도로 · 격납고 3 · 관제탑. 건물은 부서지지 않아 항상 멀쩡하다
+  function drawBigginHill(F) {
+    rect(F.x - F.halfW, F.x + F.halfW, F.z - F.halfL, F.z + F.halfL, 1.2, '#7f9a58');
+    rect(F.x - 30, F.x + 30, F.z - F.halfL + 40, F.z + F.halfL - 40, 1.4, '#b7b09a');
+    for (let z = F.z - F.halfL + 80; z < F.z + F.halfL - 80; z += 90) rect(F.x - 1.5, F.x + 1.5, z, z + 40, 1.6, '#efeadb');
+    rect(F.x + 70, F.x + 82, F.z - 260, F.z + 260, 1.45, '#a39d88');
+    for (const s of [-1, 1]) rect(F.x + 30, F.x + 76, F.z + s * 260 - 6, F.z + s * 260 + 6, 1.45, '#a39d88');
+    const bld = [];
+    for (let k = 0; k < 3; k++) {
+      const hz = F.z - 165 + k * 110;
+      rect(F.x + 82, F.x + 120, hz - 7, hz + 7, 1.45, '#a39d88');
+      bld.push({ pos: [F.x + 140, 0, hz], hp: 1, maxHp: 1, destroyed: false, tower: false });
+    }
+    bld.push({ pos: [F.x - 120, 0, F.z], hp: 1, maxHp: 1, destroyed: false, tower: true });
+    bld.map((o) => [o, toCam(o.pos)[2]]).sort((a, b) => b[1] - a[1]).forEach(([o]) => { if (o.tower) drawTower(o); else drawHangar(o); });
   }
   // ---------- 선단 · 폭탄 · 낙하산 ----------
   function drawShips() {

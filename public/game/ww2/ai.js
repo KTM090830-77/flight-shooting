@@ -33,6 +33,37 @@ function ww2LeadDir(p, foe, err, errMul) {
   return V.norm(V.add(V.norm(V.sub(lead, p.pos)), V.mul(err, errMul)));
 }
 
+// 지면 회피: 지금의 강하를 멈추려면 남아 있어야 하는 고도 (m). 날개를 세우는 동안 잃는 높이 + 당겨 올리며 그리는 원호.
+// 고속에서는 조종간이 굳어(stickG) 원호가 커지고, 롤이 느려(roll) 날개를 세우는 데 오래 걸린다
+function ww2RecoverAlt(p) {
+  const sink = -p.vel[1];
+  if (sink <= 0) return 250;
+  const v = V.len(p.vel), kmh = p.ias * 3.6 + 80;   // 당기는 동안 더 빨라진다
+  const bank = Math.abs(Math.atan2(-p.B.r[1], p.B.u[1]));
+  const t = 0.7 + bank / (ww2Table(p.spec.roll, kmh) * D2R);   // 반응 + 날개 세우기
+  const sink2 = Math.min(v, sink + (bank > 1.2 ? 6 * t : 0));   // 뒤집혀 있으면 세우는 동안 강하가 더 빨라진다
+  const n = Math.max(0.8, 0.9 * ww2Table(p.spec.stickG, kmh) - 1);
+  const arc = 1.15 * v * v * (1 - Math.sqrt(1 - sink2 * sink2 / (v * v))) / (G0 * n);
+  return Math.max(250 + sink * 5, 150 + (sink + sink2) / 2 * t + arc);
+}
+// 강하에서 빠져나오는 중인가. 한 번 걸리면 강하가 멈출 때까지 이어간다
+function ww2Recovering(p, was) {
+  const need = ww2RecoverAlt(p);
+  return p.pos[1] < need || (was && p.vel[1] < 0 && p.pos[1] < need + 300);
+}
+// 회복 조작: 날개를 먼저 세우고 당긴다. 매 프레임 불러도 되게 난수를 쓰지 않는다
+function ww2Recover(p) {
+  const c = p.ctrl, bank = Math.atan2(-p.B.r[1], p.B.u[1]);
+  const steep = p.B.f[1] < -0.92;   // 거의 수직이면 어느 쪽으로 당겨도 빠져나온다
+  const vs = ww2StallSpeed(p);
+  c.roll = steep ? 0 : clamp(-bank * 2 - p.w.p * 0.35, -1, 1);
+  c.pitch = !steep && Math.abs(bank) > 2 ? -0.3   // 뒤집힌 채로는 살짝 밀어 기수가 더 처지지 않게 한다
+    : p.B.f[1] > 0.45 || (!steep && Math.abs(bank) > 1.2) ? 0.1
+    : p.ias * p.ias > vs * vs * ww2Table(p.spec.stickG, p.ias * 3.6) * 1.2 ? 1 : 0.7;   // 저속에서 끝까지 당기면 실속한다
+  c.yaw = 0;
+  p.throttle = p.ias > 140 ? 0.3 : 1;   // 너무 빠르면 출력을 빼 조종간이 풀리게 한다
+  ww2CoolEngine(p);
+}
 // 반환값: 이번 프레임에 방아쇠를 당기는가
 function ww2AiTrigger(p, foe, sk, ai) {
   if (!p.alive || !foe.alive || p.spin) return false;
@@ -47,7 +78,10 @@ function ww2AiStep(world, p, foe, dt) {
   if (p.wepLeft <= 0) p.wep = false;   // AI 는 제한 시간을 넘기지 않는다
 
   // 급선회 중에는 입력을 그대로 두고 일정 주기로만 다시 판단한다 (반응 시간)
-  if (ai.t > 0) return ww2AiTrigger(p, foe, sk, ai);
+  if (ai.t > 0) {
+    if (ai.mode === 'ground' && !p.spin) ww2Recover(p);
+    return ww2AiTrigger(p, foe, sk, ai);
+  }
   ai.t = sk.react * (0.7 + 0.6 * world.rand()) * (V.dist(foe.pos, p.pos) < 600 ? 0.5 : 1);
 
   const spec = p.spec;
@@ -63,12 +97,10 @@ function ww2AiStep(world, p, foe, dt) {
   p.wep = p.temp < 105 && p.wepLeft > 0 && (threat || dist < 900);
   let dir, pull = sk.pull, mode = 'attack';
   const flat = V.norm([p.vel[0], 0, p.vel[2]]);
-  const sink = -p.vel[1];
-
-  if (p.pos[1] < 250 + Math.max(0, sink) * 5) {
-    mode = 'ground'; dir = V.norm([flat[0], 0.6, flat[2]]); pull = 0.85;
-  } else if (p.spin) {
+  if (p.spin) {   // 스핀은 낮은 고도라도 먼저 푼다 (당기면 풀리지 않는다)
     mode = 'spin';
+  } else if (ww2Recovering(p, ai.mode === 'ground')) {
+    mode = 'ground';
   } else if (p.ias < vs * 1.25) {
     mode = 'speed'; dir = V.norm([flat[0], -0.25, flat[2]]); pull = 0.35;
   } else if (threat && foe.alive) {
@@ -104,6 +136,10 @@ function ww2AiStep(world, p, foe, dt) {
     p.ctrl.yaw = -p.spin; p.ctrl.pitch = -0.3; p.ctrl.roll = 0; p.throttle = 0.3;
     ai.t = 0.1;
     return false;
+  }
+  if (mode === 'ground') {
+    ww2Recover(p);
+    return ww2AiTrigger(p, foe, sk, ai);
   }
   ww2SteerTo(p, dir, pull);
   if (p.ias < vs * 1.5) p.ctrl.pitch = Math.min(p.ctrl.pitch, 0.4);
@@ -150,7 +186,9 @@ function ww2Cruise(p, point) {
   const dir = V.norm([to[0], clamp(to[1], -250, 250), to[2]]);
   p.throttle = 0.8; p.wep = false;
   ww2CoolEngine(p);
-  if (p.pos[1] < 400) ww2SteerTo(p, V.norm([p.B.f[0], 0.5, p.B.f[2]]), 0.6);
+  p.recover = ww2Recovering(p, p.recover);
+  if (p.recover) ww2Recover(p);
+  else if (p.pos[1] < 400) ww2SteerTo(p, V.norm([p.B.f[0], 0.5, p.B.f[2]]), 0.6);
   else ww2SteerTo(p, dir, 0.45);
 }
 
