@@ -387,6 +387,8 @@ function ww2DrawHangar(ctx, S) {
   }
   y += 112;
   txt(ctx, '조작 보조', x, y + 8, '#8de4ff', 'left', 11);
+  // 소리 옵션 (sound.js 가 localStorage 'ww2Sound' 에 남긴다)
+  if (window.WW2Sound) ww2Button(ctx, hits, x + w - 110, y - 5, 110, 17, `소리: ${window.WW2Sound.enabled ? 'ON' : 'OFF'}`, 'sound', window.WW2Sound.enabled, window.WW2Sound.enabled ? '#7dff8a' : '#365', 11);
   const bw = (w - 6) / 2;
   [['rudder', '자동 러더'], ['radiator', '자동 냉각기'], ['smooth', '입력 완화'], ['marks', '표적 표시']].forEach(([k, label], i) => {
     ww2Button(ctx, hits, x + (i % 2) * (bw + 6), y + 14 + Math.floor(i / 2) * 28, bw, 24, `${label}: ${o[k] ? 'ON' : 'OFF'}`, 'opt:' + k, o[k], o[k] ? '#7dff8a' : '#365', 11);

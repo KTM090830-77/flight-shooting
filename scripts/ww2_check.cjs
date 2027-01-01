@@ -4337,6 +4337,155 @@ function runMidwayCinemaCheck() {
   return fails;
 }
 
+// 소리(sound.js): 가짜 AudioContext 로 생성 · 루프 중복 · 옵션 · 음소거 · 연출 muffle · 발음 상한 · 시뮬레이션 불변을 본다
+function makeFakeAudio() {
+  const log = { contexts: [] };
+  class Param {
+    constructor(v) { this.value = v || 0; }
+    check(v, t) { if (!Number.isFinite(v) || !Number.isFinite(t) || t < 0) throw new Error('bad audio param ' + v + ' ' + t); this.value = v; }
+    setValueAtTime(v, t) { this.check(v, t); }
+    linearRampToValueAtTime(v, t) { this.check(v, t); }
+    exponentialRampToValueAtTime(v, t) { if (!(v > 0)) throw new Error('exponential ramp to ' + v); this.check(v, t); }
+    setTargetAtTime(v, t, tau) { if (!(tau > 0)) throw new Error('bad time constant'); this.check(v, t); }
+  }
+  class Ctx {
+    constructor() { this.currentTime = 0; this.sampleRate = 8000; this.state = 'running'; this.destination = {}; this.nodes = []; log.contexts.push(this); }
+    node(kind, params) {
+      const n = { kind, started: false, stopped: false, loop: false, connect() {}, start() { this.started = true; }, stop() { this.stopped = true; } };
+      for (const k in params) n[k] = new Param(params[k]);
+      this.nodes.push(n);
+      return n;
+    }
+    createGain() { return this.node('gain', { gain: 1 }); }
+    createOscillator() { return this.node('osc', { frequency: 440 }); }
+    createBiquadFilter() { return this.node('filter', { frequency: 350, Q: 1 }); }
+    createBufferSource() { return this.node('source', {}); }
+    createStereoPanner() { return this.node('pan', { pan: 0 }); }
+    createWaveShaper() { return this.node('shaper', {}); }
+    createDynamicsCompressor() { return this.node('comp', { threshold: -24, knee: 30, ratio: 12, attack: 0.003, release: 0.25 }); }
+    createBuffer(ch, len) { const d = new Float32Array(len); return { getChannelData: () => d }; }
+    resume() { this.state = 'running'; }
+    suspend() { this.state = 'suspended'; }
+  }
+  return { Ctx, log };
+}
+
+function runWw2SoundCheck() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push('sound: ' + m); };
+  const DT = 1 / 60;
+  const open = (storage, noAudio) => {
+    const s = makeScreen(fails, storage), fake = makeFakeAudio();
+    if (!noAudio) s.sandbox.AudioContext = fake.Ctx;
+    s.sandbox.Date = { now: () => 4321 };   // 출격 시드를 고정한다
+    s.log = fake.log;
+    s.st = () => s.sandbox.WW2Sound.stats();
+    s.run = (n) => { for (let i = 0; i < n; i++) { if (s.G.world) s.G.step(DT); const c = s.log.contexts[0]; if (c) c.currentTime += DT; s.G.render(); } };
+    // 멈추지 않는(stop 을 예약하지 않은) 음원 = 루프
+    s.loops = () => s.log.contexts[0].nodes.filter((n) => (n.kind === 'osc' || n.kind === 'source') && n.started && !n.stopped).length;
+    s.run1 = (code) => vm.runInContext(code, s.sandbox);
+    return s;
+  };
+
+  const none = open(null, true);
+  none.click('mode:duel'); none.click('launch'); none.fire('mousedown', {}); none.run(120);
+  ok(!none.st().context && none.G.world.t > 1, 'the game runs without AudioContext');
+  const broken = open();
+  broken.sandbox.AudioContext = function () { throw new Error('no device'); };
+  broken.click('mode:duel'); broken.click('launch'); broken.run(30);
+  ok(!broken.st().context && broken.G.world.t > 0.3, 'a failing AudioContext leaves the game alone');
+
+  const s = open();
+  ok(s.log.contexts.length === 0, 'no context before the first gesture (autoplay policy)');
+  s.click('mode:duel'); s.click('launch'); s.run(30);
+  ok(s.log.contexts.length === 1, 'one context after the first click: ' + s.log.contexts.length);
+  const nLoops = s.loops();
+  let st = s.st();
+  ok(st.master > 0.3 && st.own > 0.1 && st.ownFreq > 50 && st.wind > 0 && st.brake === 0 && st.muffleHz > 19000, 'engine and wind play in flight ' + JSON.stringify(st));
+  s.fire('mousedown', {}); s.run(60); s.fire('mouseup', {});
+  ok(s.st().played.mg303 >= 8 && s.st().played.mg303 <= 20, 'own guns sound, capped by the minimum gap: ' + s.st().played.mg303);
+  s.run1('ww2Damage(WW2.world, WW2.world.me, "tail", 0.5, false, null, false)'); s.run(2);
+  ok(s.st().played.hit === 1, 'a hit on me sounds once');
+  const idle = (v) => s.run1('WW2.world.me.throttle = ' + v);
+  idle(0.1); s.run(1); const f0 = s.st().ownFreq; idle(1); s.run(1);
+  ok(s.st().ownFreq > f0 + 40, 'engine pitch follows the throttle');
+  s.run1('WW2.world.me.hp.engine = 0'); s.run(2);
+  ok(s.st().own === 0, 'a stopped engine is silent');
+  // 일시정지 · 탭 숨김 · 격납고
+  s.key('KeyP'); s.run(2);
+  ok(s.st().master === 0, 'pause mutes');
+  s.key('KeyP'); s.run(2);
+  ok(s.st().master > 0.3, 'resume unmutes');
+  s.doc.hidden = true; s.run(2);
+  ok(s.st().master === 0, 'a hidden tab mutes');
+  s.doc.hidden = false; s.run(2);
+  s.key('KeyP'); s.key('Backspace'); s.run(2);
+  ok(s.st().master === 0, 'the hangar is silent');
+  for (const mode of ['duel', 'free', 'bob0915', 'midway', 'duel']) { s.click('mode:' + mode); s.click('launch'); s.run(20); s.key('Enter'); s.run(20); s.key('KeyP'); s.key('Backspace'); s.run(2); }
+  ok(s.log.contexts.length === 1 && s.loops() === nLoops, `restarts and mission changes must not add loops: ${s.loops()} vs ${nLoops}, contexts ${s.log.contexts.length}`);
+  // 결과 화면
+  s.click('mode:duel'); s.click('launch'); s.run(5);
+  s.run1('ww2Kill(WW2.world.planes[1], "test")'); s.run(200);
+  ok(s.G.world.over && s.st().master === 0, 'the result screen is silent');
+  s.key('Backspace'); s.run(1);
+  // 발음 상한: 같은 순간에 아무리 많이 불러도 24 를 넘지 않는다
+  s.run1('for (let i = 0; i < 400; i++) { WW2Sound.play(["mg303","mg50","cannon","rear","enemyGun","hit","flyby","explosion","splash","flakHeavy","flakLight","bomb","torpedo","radio"][i % 14], { dist: 10 }); }');
+  ok(s.st().peakVoices > 10 && s.st().peakVoices <= 24 && s.st().voices <= 24, 'voice cap: ' + s.st().voices + ' peak ' + s.st().peakVoices);
+  for (let i = 0; i < 300; i++) { s.log.contexts[0].currentTime += 0.03; s.run1('for (const k of ["mg303","cannon","hit","explosion","splash","flakHeavy","flyby","bomb","torpedo"]) WW2Sound.play(k, { dist: 10 })'); ok(s.st().voices <= 24, 'voice cap over time'); if (s.st().voices > 24) break; }
+
+  // 옵션: 저장 · 끄면 조용 · 다시 켜기 · 꺼 둔 채 새로고침
+  const store = makeStorage();
+  const o = open(store);
+  o.click('sound'); o.run(1);
+  ok(store.data.ww2Sound === '0' && o.st().master === 0, 'the option is saved and mutes');
+  o.click('mode:duel'); o.click('launch'); o.fire('mousedown', {}); o.run(60); o.fire('mouseup', {});
+  ok(o.st().master === 0 && !o.st().played.mg303, 'no sound while switched off');
+  const o2 = open(store);
+  o2.click('mode:duel'); o2.click('launch'); o2.run(10);
+  ok(o2.log.contexts.length === 0, 'a saved "off" creates no context');
+  o2.key('KeyP'); o2.key('Backspace'); o2.click('sound'); o2.click('launch'); o2.run(10);
+  ok(store.data.ww2Sound === '1' && o2.log.contexts.length === 1 && o2.st().master > 0.3, 'switching it back on starts the sound');
+
+  // 소리는 시뮬레이션에 영향이 없다: 같은 시드 · 같은 입력이면 결과와 난수 위치가 같다
+  const sim = (noAudio) => {
+    const q = open(null, noAudio);
+    q.click('mode:bob0710'); q.click('launch'); q.fire('mousedown', {}); q.run(900);
+    const W = q.G.world;
+    return JSON.stringify([W.t, W.shots, W.planes.map((p) => [p.pos, p.vel, p.hp, p.ammo]), W.rand(), Object.keys(W.planes[0]).sort()]);
+  };
+  ok(sim(false) === sim(true), 'sound must not change the simulation');
+
+  // 미드웨이: 8배속에서 폭주하지 않고, 연출의 muffle 과 게인을 따른다
+  const m = open();
+  m.click('mode:midway'); m.click('launch'); m.run(30);
+  m.run1('WW2.world.me.pos[1] = 10; ww2MidwayDropTorpedo(WW2.world, WW2.world.me)'); m.run(2);
+  ok(m.st().played.torpedo === 1, 'torpedo release sounds');
+  m.run1('ww2Kill(WW2.world.me, "test")'); m.run(2);
+  ok(m.G.world.midway.phase === 'tbd_dead' && m.st().own === 0, 'no own engine after the player is down');
+  const before = Object.assign({}, m.st().played), t0 = m.log.contexts[0].currentTime;
+  let n = 0;
+  while (m.G.world.midway.phase === 'tbd_dead' && n++ < 2400) { m.run(1); if (m.st().voices > 24) break; }
+  const secs = m.log.contexts[0].currentTime - t0, count = Object.keys(m.st().played).reduce((a, k) => a + m.st().played[k] - (before[k] || 0), 0);
+  ok(m.st().peakVoices > 0 && m.st().peakVoices <= 24 && count < secs * 40 + 20, `8x stays bounded: ${count} sounds in ${secs.toFixed(1)}s, peak ${m.st().peakVoices}`);
+  n = 0; while (m.G.world.midway.phase !== 'tbd_last' && n++ < 2400) m.run(1);
+  m.run(90);
+  ok(m.G.world.midway.phase !== 'tbd_last' || (m.st().muffleHz < 2000 && m.st().master < 0.5 && m.st().master > 0), 'muffled and fading on the last plane ' + JSON.stringify(m.st()));
+  n = 0; while (m.G.world.midway.phase !== 'card' && n++ < 2400) m.run(1);
+  m.run(150);
+  ok(m.G.world.midway.phase === 'card' && m.st().master === 0 && m.st().muffleHz < 500, 'silent during the captions');
+  n = 0; while (m.G.world.midway.phase !== 'sbd' && n++ < 2400) m.run(1);
+  m.run(120);
+  ok(m.st().master > 0.5 && m.st().muffleHz > 19000 && m.st().own > 0.1, 'the sound is back for the dive ' + JSON.stringify(m.st()));
+  m.key('KeyJ'); m.run(240);
+  ok(m.st().brake > 0.1, 'dive brakes roughen the wind: ' + m.st().brake);
+  m.key('KeyL'); m.run(2);
+  ok(m.st().played.bomb === 1, 'bomb release sounds');
+  m.run(1800);
+  const p = m.st().played;
+  ok((p.explosion || 0) + (p.splash || 0) > (before.explosion || 0) + (before.splash || 0) && p.flakHeavy > 0 && p.radio > 0, 'bomb impact, flak and radio ' + JSON.stringify(p));
+  return fails;
+}
+
 function runWw2Check() {
   const ctx = loadWw2();
   const out = new vm.Script(BODY, { filename: 'ww2_check' }).runInContext(ctx);
@@ -4353,10 +4502,11 @@ function runWw2Check() {
   out.fails.push(...mid1.fails);
   out.fails.push(...runMidwayScreenCheck());
   out.fails.push(...runMidwayCinemaCheck());
+  out.fails.push(...runWw2SoundCheck());
   return out;
 }
 
-module.exports = { runWw2Check, runMidwayCheck, runMidway1Check, runMidwayScreenCheck, runMidwayCinemaCheck };
+module.exports = { runWw2Check, runMidwayCheck, runMidway1Check, runMidwayScreenCheck, runMidwayCinemaCheck, runWw2SoundCheck };
 
 if (require.main === module) {
   const { res, fails } = runWw2Check();

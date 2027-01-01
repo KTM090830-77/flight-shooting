@@ -163,6 +163,7 @@
     else if (name === 'skill') S.opts.skill = arg;
     else if (name === 'belt') { if (isBelt(arg)) saveBelt(arg); }
     else if (name === 'opt') S.opts[arg] = !S.opts[arg];
+    else if (name === 'sound') { if (window.WW2Sound) window.WW2Sound.setEnabled(!window.WW2Sound.enabled); }
   }
   // ---------- 표적 ----------
   const enemies = () => world.planes.filter((p) => p.side === 'lw' && p.alive && !p.gone)
@@ -972,8 +973,13 @@
     ctx.stroke();
     ctx.lineCap = 'butt';
   }
+  // 소리(sound.js)는 월드를 읽기만 한다. 일시정지 · 결과 · 격납고에서는 조용하다. 파일을 못 읽었으면 아무것도 하지 않는다
+  function updateSound() {
+    if (!window.WW2Sound) return;
+    window.WW2Sound.update(world ? { world, me, msgs, active: !paused && !(world.over && world.overT > 1.5), cam: CAM.pos, camR: CAM.r, cinema: ww2CinemaAudio(), inCinema: inCinema() } : null);
+  }
   function render() {
-    if (!world) { ww2DrawHangar(ctx, S); return; }
+    if (!world) { ww2DrawHangar(ctx, S); updateSound(); return; }
     S.msgs = msgs;
     applyZoom();
     updateCamera();
@@ -1008,6 +1014,7 @@
     if (paused) ww2DrawPause(ctx, S);
     else if (resultShown()) ww2DrawResult(ctx, S);
     else if (world.over && world.overT > 1.5) txt(ctx, `${world.over}  ·  Enter: 재출격 · Backspace: 격납고`, VW / 2, VH * 0.42, '#fff', 'center', 18);
+    updateSound();
   }
   let last = 0;
   function frame(now) {
