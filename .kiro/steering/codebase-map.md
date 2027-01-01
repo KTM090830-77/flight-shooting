@@ -92,11 +92,11 @@ Select-String -Path public/game/sim/*.js -Pattern 'function stepRadar\b'
 - `midway.js` | 1139 | 미드웨이 임무 규칙(DOM 없음, `WW2_MISSIONS` 미등록, 임무 키 `midway`). 1부 VT-3 의 TBD 뇌격(히류) · 2부 VB-6 의 SBD 급강하 폭격(아카기): 폭탄 탄도 · 대공포 · 게이지 · 결과 | `WW2_MIDWAY`(32), `ww2MidwayNew`(242), `ww2MidwayStartDive`(259), `ww2MidwayStep`(500), `ww2MidwayResult`(707), `WW2_MIDWAY1`(741), `ww2MidwayStartTorpedo`(764), `ww2MidwayStepTorpedo`(805)
 - `campaign.js` | 229 | 영국 본토 항공전 캠페인 전황·임무 순서(3개)·손실 감산 | `WW2_CAMPAIGN_ORDER`(8), `ww2CampBriefing`(168), `ww2CampLossCut`, `ww2CampApplyResult`(205)
 - `models.js` | 427 | 3D 모델(SBD-3 · TBD-1 · A6M2 포함, `markType` `us` · `hinomaru`) | `ww2BuildModel`(7), `WW2_MODELS`(344)
-- `midway_scene.js` | 862 | 미드웨이 바다 · 구름 · 항모 · 대공포 · 어뢰 · 폭발 그리기(화면 전용) | `ww2DrawSea`, `ww2DrawCarrier`, `ww2DrawFlak`, `ww2DrawTorpedoes`, `ww2DrawBlast`
+- `midway_scene.js` | 885 | 미드웨이 바다 · 구름 · 항모 · 대공포 · 어뢰 · 폭발 그리기(화면 전용) | `ww2DrawSea`, `ww2DrawCarrier`, `ww2DrawFlak`, `ww2DrawTorpedoes`, `ww2DrawBlast`
 - `cinema.js` | 221 | 미드웨이 연출: 8배속 · 0.5배속 · 카메라 · 암전 자막 · 2부 진입 장면(`midway.phase` 를 읽기만 함) | `WW2_CINE`, `ww2CinemaAttach`, `ww2CinemaSpeed`, `ww2CinemaStep`, `ww2CinemaCamera`, `ww2DrawCinema`
 - `ui.js` | 884 | 격납고·HUD·결과 | `ww2DrawHangar`, `ww2DrawHud`, `ww2DrawPanels`
 - `sound.js` | 425 | 2차대전 소리(샘플 없이 합성, 월드를 읽기만 함, 격납고 `ww2Sound` 옵션) | `WW2Sound`(`unlock` · `update` · `setEnabled`)
-- `main.js` | 1001 | 상태·입력·렌더 | `readInput`, `simTick`, `render`
+- `main.js` | 1044 | 상태·입력·렌더 | `readInput`, `simTick`, `render`
 - `index.html` | 70 | WW2 로드 순서
 
 ### 서버 `electron/mp-server.cjs` | 7083 | 멀티플레이 권위 로직
@@ -108,7 +108,7 @@ Select-String -Path public/game/sim/*.js -Pattern 'function stepRadar\b'
 - `audit.cjs` | 7063 | 커밋 전 필수 검사(`node scripts/audit.cjs`). 구획: [1]구문 61 · [2]VM 로드 79 · [3] 데이터 199 · 3b 명세 불변식 230 · [4] 스모크 346~ · 4g 서버 6032 · 4h 미러 표 6625 · [5] 정적 분석 6737
 - `audit_mp.cjs` | 800 | 서버+클라이언트 MP 시나리오 | `createBrowserClientVm`, `runAll`
 - `flight_bench.cjs` | 505 | 결정론적 비행 성능 벤치 | `createGameVm`, `runBench`
-- `ww2_check.cjs` | 4477 | WW2 검사(audit 이 호출) | `loadWw2`, `runWw2Check`
+- `ww2_check.cjs` | 4578 | WW2 검사(audit 이 호출) | `loadWw2`, `runWw2Check`
 - `build_series_manuals.cjs` | 658 | 시리즈 교범 생성 | `extractInGame`, `seriesDoc`, `threatDoc`
 - `build_manual_pdf.cjs` | 153 | HTML→PDF
 - `capture_hud.cjs` | 120 | HUD 스크린샷
