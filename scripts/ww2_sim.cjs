@@ -4,6 +4,10 @@
 //   node scripts/ww2_sim.cjs snapshot <dir> [--force]
 //   node scripts/ww2_sim.cjs identity --base <dir> [--cores P|E]
 //   node scripts/ww2_sim.cjs bench [--cores P|E] [--rounds 2] [--mission bob0818] [--players user] [--seeds 32-49]
+//   node scripts/ww2_sim.cjs balance --no-pin   (환경변수 WW2_SIM_NOPIN=1 도 같다)
+//   PowerShell 에서 P코어에 고정하고 실행: (Get-Process -Id $PID).ProcessorAffinity=[IntPtr]255; node scripts/ww2_sim.cjs balance --no-pin
+// --no-pin: child_process 를 전혀 부르지 않는다 (샌드박스에서 자식 프로세스 출력 대기로 멈추는 문제 회피).
+//   부모 셸이 설정한 친화성을 그대로 상속받고, 워커 수는 os.availableParallelism(). bench 는 이 옵션과 함께 쓸 수 없다.
 // balance: 조정(tune) 49시드, --confirm 98시드. identity: 07-10 시드 1~5 x 공중·지상 x 사격·무입력, 다르면 종료 코드 1.
 // 여러 차례 공습 임무(--mission bob0915)는 모의 플레이어가 파가 끝날 때 바로 다음 파로 넘어간다 (게임의 playerOut 'sim' 규칙).
 // 난수는 시드별 world.rand 만 쓰므로 병렬 수와 코어에 따라 결과가 달라지지 않는다 (bench 가 결과 해시로 확인한다).
@@ -129,9 +133,14 @@ public static class TuaCpu {
   return { P: pick(classes[classes.length - 1]), E: pick(classes[0]) };
 }
 
+const cpuCount = () => (os.availableParallelism ? os.availableParallelism() : os.cpus().length);
+const noPin = (o) => !!o['no-pin'] || process.env.WW2_SIM_NOPIN === '1';
+
 // 워커를 만들기 전에 자기 프로세스를 고정한다. 실패하면 고정 없이 진행한다.
-function pin(kind) {
-  const all = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
+// --no-pin 이면 powershell 을 부르지 않고 부모가 정한 친화성을 그대로 쓴다.
+function pin(kind, o) {
+  if (noPin(o)) return { jobs: cpuCount(), label: '고정 생략(상속)', pinned: false };
+  const all = cpuCount();
   const free = (why) => { console.warn(`경고: ${kind}코어 고정 없이 실행 (${why})`); return { jobs: all, label: '고정 없음', pinned: false }; };
   if (process.platform !== 'win32') return free('Windows 아님');
   try {
@@ -170,7 +179,7 @@ function runJobs(jobs, count) {
 // ---------- 명령 ----------
 function parseArgs(argv) {
   const o = { _: [] };
-  const flags = ['confirm', 'force', 'json'];
+  const flags = ['confirm', 'force', 'json', 'no-pin'];
   const values = ['mission', 'players', 'wing', 'cores', 'base', 'rounds', 'seeds'];
   for (let i = 0; i < argv.length; i++) {
     if (!argv[i].startsWith('--')) { o._.push(argv[i]); continue; }
@@ -259,7 +268,7 @@ async function balance(o) {
     if (!m || +m[1] < 1 || +m[2] < +m[1]) throw new Error('--seeds 는 a-b');
     seeds = range(+m[1], +m[2]);
   }
-  const core = pin(o.cores || DEFAULT_CORES);
+  const core = pin(o.cores || DEFAULT_CORES, o);
   const jobs = balanceJobs(missions, players, seeds, wing);
   const t1 = process.hrtime.bigint();
   const results = await runJobs(jobs, core.jobs);
@@ -298,7 +307,7 @@ async function identity(o) {
   for (const seed of range(1, SEEDS_IDENTITY)) for (const ground of [false, true]) for (const player of ['user', 'nofire']) {
     cases.push({ mission: 'bob0710', seed, player, opts: ground ? { ground: true, skill: 'ace' } : {} });
   }
-  const core = pin(o.cores || DEFAULT_CORES);
+  const core = pin(o.cores || DEFAULT_CORES, o);
   const jobs = cases.flatMap((c) => [Object.assign({ dir: base }, c), Object.assign({ dir: '' }, c)]);
   const res = await runJobs(jobs, core.jobs);
   const diff = cases.map((c, i) => ({ c, a: res[2 * i], b: res[2 * i + 1] })).filter((x) => x.a.hash !== x.b.hash);
@@ -309,6 +318,7 @@ async function identity(o) {
 
 // 조건마다 새 프로세스를 띄워 P·E 를 번갈아 잰다
 function bench(o) {
+  if (noPin(o)) throw new Error('bench 는 샌드박스에서 지원하지 않음 (자식 프로세스를 띄워야 한다). --no-pin 을 빼고 실행하라.');
   const rounds = o.rounds === undefined ? 2 : Number(o.rounds);
   if (!Number.isInteger(rounds) || rounds < 1) throw new Error('--rounds 는 1 이상의 정수');
   const args = ['balance', '--json', '--mission', o.mission || 'bob0818', '--players', o.players || 'user', '--seeds', o.seeds || '32-49'];
