@@ -31,7 +31,7 @@
 | 빠뜨린 것 | 실제로 일어나는 일 |
 |---|---|
 | `AIRCRAFT_WING_TYPE` 미등록 | `SWEPT_WING`으로 처리 (`getWingPlanformSpec`) |
-| `RADAR_PROFILE` 미등록 | F-16 레이더로 처리 (`getRadarProfile`) |
+| `RADAR_PROFILE` 미등록 | F-16C 레이더로 처리 (`getRadarProfile`) |
 | `AIRCRAFT_DATALINK` 미등록 | `LINK16`으로 처리 (`getAircraftDatalink`) |
 | `AIRCRAFT_RWR` 미등록 | `DIGITAL`, 회피 등급 3 |
 | `NO_HMD_AIRCRAFT` 미등록 | HMD 있음으로 처리 |
@@ -60,7 +60,7 @@
 | P8 | **파생형 기체는 객체를 복사한다.** `Object.assign({}, AIRCRAFT.x, {...})`는 얕은 복사라 `swing`, `tvc`, `loadouts`가 원본과 같은 객체를 가리킨다. 중첩 객체는 새로 만든다. | 한쪽을 고치면 다른 쪽도 바뀐다(`su24`↔`su24mp`, `xfa27`↔`xfa27rail`). |
 | P9 | **다른 기체의 3D 모델·표를 별칭으로 재사용하지 않는다.** 같은 형상이 필요하면 팩토리 함수를 한 번 더 호출해 별개 객체를 만든다. | `initAircraftRigs`가 별칭 객체의 `modelKey`를 마지막 키로 덮어쓴다. |
 | P10 | **전역 로드 순서를 존중한다.** 파일 최상위에서 나중에 로드되는 전역을 평가하지 않는다(§15). | `ReferenceError` 또는 조용한 상속 오류. |
-| P11 | **변경 후 `node scripts/audit.cjs`가 기준선 실패 1건(`ws` 모듈)만 남아야 한다.** 비행·공력·엔진·AI를 건드렸으면 `node scripts/flight_bench.cjs --verify-determinism`도 실행한다. | AGENTS.md §4 의무. |
+| P11 | **변경 후 `node scripts/audit.cjs`는 오류 0건이어야 한다.** `ws` 를 못 찾으면 의존성 미설치이므로 `npm install` 후 다시 실행한다. 비행·공력·엔진·AI를 건드렸으면 `node scripts/flight_bench.cjs --verify-determinism`도 실행한다. | AGENTS.md §4 의무. |
 | P12 | **audit이 못 잡는 불변식을 새로 만들면 audit에 추가한다.** 못 잡는 항목은 보고서에 "수동 확인"으로 적는다. | AGENTS.md §4. |
 | P13 | **추측으로 수치를 넣지 않는다.** 실기는 실기 근거, 가상기는 동급 기준기 범위(§3.3)를 따른다. | AGENTS.md §1~§3. |
 
@@ -651,7 +651,7 @@ radEnvMul = 기상 radarMul × 국가 교리 radarRangeMul
 - `index.html`에서는 이 파일을 쓰는 `sim` 파일보다 앞에 둔다.
 
 ### 12.5 서버 테스트
-- `ws` 모듈이 없으면 audit 4g가 `[FAIL][MP-SERVER] Cannot find module 'ws'`로 실패한다. **이것이 유일한 기준선 실패**이며 정상이다.
+- `ws` 모듈이 없으면 audit 4g가 `[FAIL][MP-SERVER] Cannot find module 'ws'`로 실패한다. audit 은 오류 0건이어야 하며, `ws` 를 못 찾으면 의존성 미설치이므로 `npm install` 후 다시 실행한다.
 - 서버 단위 시험: audit 4g-2 방식(`Module._load`를 가로채 `ws`를 스텁으로 대체, 끝나면 복원). 엔진 내부(핸들러)는 `createMultiplayerEngine()`이 `_test`로 노출한 것만 접근 가능하고, `Date.now`를 고정 시계로 바꿔 시험하며 `engine.shutdown()`을 부른다(타이머가 있다).
 - `scripts/audit_mp.cjs`는 진짜 `ws`로 서버를 띄우는 종단 시험인데 **어디서도 호출하지 않는다**(수동 실행).
 
@@ -745,7 +745,7 @@ radEnvMul = 기상 radarMul × 국가 교리 radarRangeMul
 
 ### 16.1 실행
 ```
-node scripts/audit.cjs                           # 기준선: [FAIL][MP-SERVER] Cannot find module 'ws' 1건만 허용
+node scripts/audit.cjs                           # 기대값: 오류 0건. 'ws' 미발견 시 npm install 후 재실행
 node scripts/flight_bench.cjs --verify-determinism   # 비행·공력·엔진·AI 변경 시
 ```
 PowerShell에서는 `[FAIL]` 줄이 **stderr**로 나온다: `Start-Process node -ArgumentList 'scripts/audit.cjs' -Wait -NoNewWindow -RedirectStandardOutput out.txt -RedirectStandardError err.txt` 후 err.txt에서 `[FAIL]|AUDIT`를 찾는다. 소요 약 10초.
@@ -894,7 +894,7 @@ UI 겹침/넘침, 키 충돌, 체크포인트 필드 누락, 모델 형상이 �
 - [ ] 서버 `AIRCRAFT_GEN_MAP`, `AIRCRAFT_ROLE_MAP`(+ 해당 Set), HP>195면 서버 상한 확인
 - [ ] 파생형이면 중첩 객체 복사, `_bpCopyAircraftTables` 확인
 - [ ] `flight_bench`로 해수면/3km/10km 성능·최고속 측정(기존 기체 분포와 비교, 이상치 설명)
-- [ ] `audit.cjs` 0건(기준선 `ws` 제외) + 신규 기믹 `tryRun` 추가
+- [ ] `audit.cjs` 0건 + 신규 기믹 `tryRun` 추가
 - [ ] 보고서에 audit이 못 잡는 항목(§16.5)을 수동 확인 칸으로 기재
 
 ### C-2. 가변익 기체
