@@ -64,7 +64,20 @@ function ww2NewPlane(key, pos, heading, speed, opts) {
     turretAmmo: (spec.turrets || []).map(() => spec.gun.ammo),
     turretT: (spec.turrets || []).map(() => 0),
     fired: 0, hits: 0,
+    // 급강하 브레이크(spec.diveBrake 가 있는 기체만): diveBrake 는 조종사가 고른 상태(J 로 전환), diveBrakeExt 는 실제로 펴진 정도 0~1
+    diveBrake: false, diveBrakeExt: 0,
+    // 투하 무장(spec.ordnance)을 달았는가. opts.ordnance 가 참일 때만 단다. 달려 있는 동안 ww2Mass 가 그 질량을 더한다
+    ordnance: !!(o.ordnance && spec.ordnance),
   };
+}
+// 지금 질량 (kg): 기체 + 달고 있는 투하 무장. 무장이 없으면 spec.mass 그대로다
+function ww2Mass(p) { return p.ordnance ? p.spec.mass + p.spec.ordnance.massKg : p.spec.mass; }
+// 치명타 면역(p.immune)의 하한: 조종사 · 날개 · 꼬리 · 엔진이 0 이 되지 않게 한다 (최대치 대비 비율). 지면 · 수면 충돌은 막지 않는다
+const WW2_IMMUNE_FLOOR = { pilot: 0.34, wingL: 0.15, wingR: 0.15, tail: 0.15, engine: 0.2, engineL: 0.2, engineR: 0.2 };
+function ww2ImmuneFloor(p) {
+  const max = p.spec.hp || WW2_FIGHTER_HP;
+  for (const k in WW2_IMMUNE_FLOOR) if (p.hp[k] != null) p.hp[k] = Math.max(p.hp[k], max[k] * WW2_IMMUNE_FLOOR[k]);
+  if (p.fire > 10) p.fire = 10;   // 화재로 죽지 않게 타이머를 묶는다 (면역이 풀리면 남은 시간만큼 탄다)
 }
 
 function ww2Kill(p, why) {
@@ -82,7 +95,7 @@ function ww2Health(p, part) {
 // 착륙장치를 내리거나 플랩을 편 상태까지 반영한 1G 실속 속도 (IAS, m/s)
 function ww2StallSpeed(p) {
   const s = p.spec;
-  return Math.sqrt(2 * s.mass * G0 / (1.225 * s.S * (s.clMax + (p.flaps ? WW2_FM.flapCl : 0))));
+  return Math.sqrt(2 * ww2Mass(p) * G0 / (1.225 * s.S * (s.clMax + (p.flaps ? WW2_FM.flapCl : 0))));
 }
 
 // 엔진이 낼 수 있는 출력 비율 (손상 반영). 쌍발은 남은 쪽만 낸다
@@ -91,10 +104,10 @@ function ww2EngineFactor(p) {
   return p.hp.engineL == null ? one('engine') : (one('engineL') + one('engineR')) / 2;
 }
 
-// 냉각수 · 과열 · 비상 출력 초과가 적용되는 액랭 엔진 부위. 공랭(Do 17)은 빈 목록이다.
-// 쌍발도 냉각수 · 온도는 기체 하나의 상태로 둔다 (게임 단순화: 한쪽이 뚫려도 양쪽이 함께 뜨거워진다)
+// 냉각수 · 과열 · 비상 출력 초과가 적용되는 액랭 엔진 부위. 공랭(Do 17, 단발 SBD-3 의 engine.liquidCooled === false)은 빈 목록이다.
+// 단발은 liquidCooled 를 적지 않으면 액랭으로 본다. 쌍발도 냉각수 · 온도는 기체 하나의 상태로 둔다 (게임 단순화: 한쪽이 뚫려도 양쪽이 함께 뜨거워진다)
 function ww2CooledParts(p) {
-  if (p.hp.engine != null) return ['engine'];
+  if (p.hp.engine != null) return p.spec.engine.liquidCooled === false ? [] : ['engine'];
   return p.spec.engine.liquidCooled ? ['engineL', 'engineR'] : [];
 }
 // 냉각수 구멍 하나. 가벼우면 약 5분, 여러 곳이 뚫리면 약 1분 안에 엔진이 멈춘다
@@ -196,6 +209,13 @@ function ww2Substep(p, dt) {
   if (p.flaps) cd += WW2_FM.flapCd;
   if (p.gear) cd += WW2_FM.gearCd;
   if (alpha > stallA) cd += 1.3 * Math.pow(Math.sin(Math.min(1.4, alpha - stallA + 0.08)), 2);
+  // 급강하 브레이크: 천천히 펴지고 더 천천히 접힌다. 편 만큼 항력계수가 늘어난다 (spec.diveBrake 가 없는 기체는 건드리지 않는다)
+  if (spec.diveBrake) {
+    const db = spec.diveBrake;
+    p.diveBrakeExt = p.diveBrake ? Math.min(1, p.diveBrakeExt + dt / db.deployT) : Math.max(0, p.diveBrakeExt - dt / db.retractT);
+    cd += db.cd * p.diveBrakeExt;
+  }
+  const mass = ww2Mass(p);
 
   const perp = (a) => V.norm(V.sub(a, V.mul(vh, V.dot(a, vh))));
   const upP = perp(B.u), rtP = perp(B.r);
@@ -208,8 +228,8 @@ function ww2Substep(p, dt) {
   if (power <= 0) thrust = -q * 0.12;   // 멈춘 프로펠러의 저항
 
   const aero = V.add(V.add(V.mul(upP, lift), V.mul(vh, -drag)), V.add(V.mul(rtP, side), V.mul(B.f, thrust)));
-  const acc = V.add(V.mul(aero, 1 / spec.mass), [0, -G0, 0]);
-  p.G = V.dot(aero, B.u) / (spec.mass * G0);
+  const acc = V.add(V.mul(aero, 1 / mass), [0, -G0, 0]);
+  p.G = V.dot(aero, B.u) / (mass * G0);
   p.vel = V.madd(p.vel, acc, dt);
   p.pos = V.madd(p.pos, p.vel, dt);
 
@@ -222,9 +242,9 @@ function ww2Substep(p, dt) {
   const power01 = power / spec.engine.rated.peak;
 
   // 피치: 조종간은 받음각 명령. 1G 수평 비행 받음각을 중립으로 잡는다 (자동 트림)
-  const trim = clamp((spec.mass * G0 / Math.max(1, q * spec.S) - spec.cl0 - flapCl) / cla, -0.06, stallA * 0.8);
+  const trim = clamp((mass * G0 / Math.max(1, q * spec.S) - spec.cl0 - flapCl) / cla, -0.06, stallA * 0.8);
   const gMax = ww2Table(spec.stickG, ias) * wounded;
-  const alphaG = (gMax * spec.mass * G0 / Math.max(1, q * spec.S) - spec.cl0 - flapCl) / cla;
+  const alphaG = (gMax * mass * G0 / Math.max(1, q * spec.S) - spec.cl0 - flapCl) / cla;
   const aMax = Math.max(trim, Math.min(stallA * 1.2, alphaG));
   const stick = clamp(c.pitch, -1, 1) * faint;
   const alphaCmd = stick >= 0 ? trim + stick * (aMax - trim) : trim + stick * (trim - negA * 0.85);
@@ -272,7 +292,8 @@ function ww2Substep(p, dt) {
   if (p.fire > 0) {
     p.fire += dt;
     for (const k of ['engine', 'engineL', 'engineR']) if (p.hp[k] != null) p.hp[k] = Math.max(0, p.hp[k] - 0.8 * dt);
-    if (p.fire > (spec.bomber ? 30 : 22)) ww2Kill(p, '화재');
+    if (p.immune) ww2ImmuneFloor(p);   // 치명타 면역: 엔진 하한과 화재 타이머를 묶는다
+    else if (p.fire > (spec.bomber ? 30 : 22)) ww2Kill(p, '화재');
   }
   ww2Contact(p);
 }
@@ -304,8 +325,8 @@ function ww2GroundStep(p, dt) {
   const power = ww2StepEngine(p, ww2Rho(p.pos[1]), speed, dt);
   const thrust = power > 0 ? Math.min(spec.engine.staticThrust * p.throttle, spec.engine.propEff * 0.8 * power / Math.max(20, speed)) : 0;
   const drag = 0.5 * 1.225 * speed * speed * spec.S * (spec.cd0 + 0.05 + (p.flaps ? WW2_FM.flapCd : 0));
-  const friction = spec.mass * G0 * (0.04 + (p.brake ? 0.35 : 0));
-  speed = Math.max(0, speed + (thrust - drag - friction) / spec.mass * dt);
+  const mass = ww2Mass(p), friction = mass * G0 * (0.04 + (p.brake ? 0.35 : 0));
+  speed = Math.max(0, speed + (thrust - drag - friction) / mass * dt);
   heading += p.ctrl.yaw * 0.6 * Math.min(1, speed / 8) * dt;
   const vs = ww2StallSpeed(p);
   const fwd = [Math.sin(heading), 0, Math.cos(heading)];

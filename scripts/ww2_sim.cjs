@@ -4,6 +4,7 @@
 //   node scripts/ww2_sim.cjs snapshot <dir> [--force]
 //   node scripts/ww2_sim.cjs identity --base <dir> [--cores P|E]
 //   node scripts/ww2_sim.cjs bench [--cores P|E] [--rounds 2] [--mission bob0818] [--players user] [--seeds 32-49]
+//   node scripts/ww2_sim.cjs midway [--players auto,careful,rough,naive] [--confirm]   (미드웨이 2부 급강하 명중률)
 //   node scripts/ww2_sim.cjs balance --no-pin   (환경변수 WW2_SIM_NOPIN=1 도 같다)
 //   PowerShell 에서 P코어에 고정하고 실행: (Get-Process -Id $PID).ProcessorAffinity=[IntPtr]255; node scripts/ww2_sim.cjs balance --no-pin
 // --no-pin: child_process 를 전혀 부르지 않는다 (샌드박스에서 자식 프로세스 출력 대기로 멈추는 문제 회피).
@@ -21,7 +22,11 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 
 const GAME = path.join(__dirname, '..', 'public', 'game');
 // ww2_check.cjs 의 FILES 와 같은 목록·순서. 그쪽에 파일이 늘면 여기도 늘린다.
-const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/campaign.js', 'ww2/models.js'];
+const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/midway.js', 'ww2/campaign.js', 'ww2/models.js'];
+// 나중에 늘어난 파일: 이보다 먼저 만든 기준 사본(identity --base)에는 없어도 된다 (없으면 빼고 싣는다)
+const ADDED_LATER = ['ww2/midway.js'];
+// midway 의 조준 오차 흉내 [옆 σ, 앞뒤 σ (배 좌표 m), 흔들림 m, 투하 고도 σ m, 투하 고도 고정 변화 m(기본 550m 에서)]. low500 · low450 은 회복 여유 측정용. auto 는 오차 없음, naive 는 기수를 지금 보이는 갑판 중앙에 얹는 조준
+const MIDWAY_AIMS = { auto: [0, 0, 0, 0], careful: [12, 30, 3, 60], rough: [30, 70, 6, 120], naive: [0, 0, 3, 0], low500: [0, 0, 0, 0, -50], low450: [0, 0, 0, 0, -100] };
 const SEEDS_TUNE = 49, SEEDS_CONFIRM = 98, SEEDS_IDENTITY = 5;
 const DEFAULT_CORES = 'P';
 const GRADES = ['대승', '승리', '패배'];
@@ -31,7 +36,30 @@ const GRADES = ['대승', '승리', '패배'];
 const HARNESS = `
 ;WW2_AI_SKILL.user = { react: 0.7, aimErr: 0.042, pull: 0.6, fireRange: 430, fireCone: 4.5 };   // 명중률 약 4% 흉내
 const __DT = 1 / 60;
+// 미드웨이 2부 한 판: 플레이어 자리를 급강하 자동 조종(ww2MidwayPilot)에 맡기고 조준 오차(job.aimErr)를 얹는다. 오차 난수는 world.rand 와 따로 둔다
+const __midway = (job) => {
+  const w = ww2NewMission({ mode: 'midway' }, job.seed), mw = w.midway, me = w.me;
+  let s = (Math.imul(job.seed, 2654435761) >>> 0) || 1;
+  const r = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const g = () => (r() + r() + r() + r() - 2) * 1.7320508;
+  const E = job.aimErr;
+  const st = ww2MidwayPlayerPilot(w, { x: g() * E[0], z: g() * E[1], wob: E[2], rel: g() * E[3] + (E[4] || 0) });
+  if (job.aim === 'naive') st.naive = true;
+  let n = 0, minMe = 1e9, minAi = 1e9, relAlt = null;
+  while (!w.over && n < 60 * 400) {
+    if (me.alive && !w.playerOut) ww2MidwayPilot(w, me, st, __DT);
+    ww2MissionStep(w, __DT, false); w.events.length = 0; n++;
+    if (mw.playerBomb.released && relAlt == null) relAlt = mw.playerBomb.releaseAlt;
+    if (relAlt != null && me.alive) minMe = Math.min(minMe, me.pos[1]);
+    for (const p of mw.wing) if (p !== me && p.alive && !p.ordnance) minAi = Math.min(minAi, p.pos[1]);
+  }
+  const res = w.result || ww2MidwayResult(w), pb = res.playerBomb;
+  const snap = JSON.stringify({ n, t: w.t, res, planes: w.planes.map((p) => [p.pos, p.vel, p.hp, p.alive]), next: w.rand() });
+  return { kind: 'midway', aim: job.aim, hit: pb.hit, released: pb.released, miss: pb.missM, offset: pb.offsetM, assist: pb.assistM, alive: res.alive, imm: res.immuneOffBy,
+    flak: res.flakHits, minMe, minAi, relAlt, wingHit: res.wingBombs.some((b) => b.hit), wingN: res.wingBombs.length, aiLost: mw.wing.filter((p) => p !== me && !p.alive).length, simT: w.t, seed: job.seed, deadBy: res.deadBy, snap };
+};
 return function (job) {
+  if (job.kind === 'midway') return __midway(job);
   const w = ww2NewMission(Object.assign({ mode: job.mission }, job.opts), job.seed);
   const me = w.me;
   // hold = AI 가 자리만 조종(탄약 0), user = AI 가 조종·사격, nofire = 무입력
@@ -77,7 +105,7 @@ function sourcePath(dir, file) {
 }
 
 function loadSim(dir) {
-  const src = FILES.map((f) => fs.readFileSync(sourcePath(dir, f), 'utf8')).join('\n;\n');
+  const src = FILES.filter((f) => !dir || !ADDED_LATER.includes(f) || fs.existsSync(sourcePath(dir, f))).map((f) => fs.readFileSync(sourcePath(dir, f), 'utf8')).join('\n;\n');
   return new Function(src + HARNESS)();
 }
 
@@ -301,7 +329,9 @@ async function identity(o) {
   if (!o.base) throw new Error('사용법: identity --base <dir>');
   const base = path.resolve(o.base);
   const missing = FILES.filter((f) => !fs.existsSync(sourcePath(base, f)));
-  if (missing.length) throw new Error('기준 사본에 없는 파일: ' + missing.join(', '));
+  const later = missing.filter((f) => ADDED_LATER.includes(f));
+  if (missing.length > later.length) throw new Error('기준 사본에 없는 파일: ' + missing.filter((f) => !later.includes(f)).join(', '));
+  if (later.length) console.log('기준 사본에 없는 나중 파일은 빼고 싣는다: ' + later.join(', '));
   if (!fs.existsSync(path.join(base, 'math.js'))) console.log('기준 사본에 math.js 가 없어 현재 math.js 를 쓴다.');
   const cases = [];
   for (const seed of range(1, SEEDS_IDENTITY)) for (const ground of [false, true]) for (const player of ['user', 'nofire']) {
@@ -314,6 +344,30 @@ async function identity(o) {
   console.log(`07-10 동일성: ${cases.length - diff.length}/${cases.length} 일치, ${core.label}, ${secs(t0)}s`);
   for (const { c, a, b } of diff.slice(0, 10)) console.log(`  다름: 시드 ${c.seed} ${c.opts.ground ? '지상' : '공중'} ${c.player === 'user' ? '사격' : '무입력'} (${a.grade} -> ${b.grade})`);
   if (diff.length) process.exitCode = 1;
+}
+
+// 미드웨이 2부 명중률: 조준 오차 흉내(--aims auto,careful,rough,naive)마다 시드 1~49 (--confirm 98)
+async function midway(o) {
+  const t0 = process.hrtime.bigint();
+  const aims = list(o.players, 'auto,careful,rough,naive', Object.keys(MIDWAY_AIMS), '--players');
+  const seeds = range(1, o.confirm ? SEEDS_CONFIRM : SEEDS_TUNE);
+  const core = pin(o.cores || DEFAULT_CORES, o);
+  const jobs = [];
+  for (const aim of aims) for (const seed of seeds) jobs.push({ kind: 'midway', aim, aimErr: MIDWAY_AIMS[aim], seed });
+  const res = await runJobs(jobs, core.jobs);
+  console.log(`미드웨이 2부: 시드 1~${seeds.length}, ${jobs.length}판, 워커 ${Math.min(core.jobs, jobs.length)}, ${core.label}`);
+  console.log('| 조준 | 오차 σ 옆/앞뒤 m | 판 | 명중 | 명중률 | 빗나감 평균 m | 보정 평균 m | 보정 최대 m | 생환 | 투하 고도 평균 m | 회복 최저 고도 (평균/최저) m | AI 최저 m | AI 명중 · 손실 |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const aim of aims) {
+    const rs = res.filter((x, i) => jobs[i].aim === aim), n = rs.length, hits = rs.filter((x) => x.hit).length;
+    const avg = (f, xs) => { const v = (xs || rs).map(f).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
+    const misses = rs.filter((x) => x.released && !x.hit);
+    const mins = rs.map((x) => x.minMe).filter((v) => v < 1e8);
+    console.log(`| ${aim} | ${MIDWAY_AIMS[aim][0]}/${MIDWAY_AIMS[aim][1]} | ${n} | ${hits} | ${Math.round(hits / n * 100)}% | ${misses.length ? avg((x) => x.miss, misses).toFixed(1) : '-'} | ${avg((x) => x.assist).toFixed(2)} | ${Math.max(...rs.map((x) => x.assist || 0)).toFixed(2)} | ${rs.filter((x) => x.alive).length} | ${avg((x) => x.relAlt).toFixed(0)} | ${avg((x) => x.minMe, rs.filter((x) => x.minMe < 1e8)).toFixed(0)}/${mins.length ? Math.min(...mins).toFixed(0) : '-'} | ${Math.min(...rs.map((x) => x.minAi)).toFixed(0)} | ${rs.filter((x) => x.wingHit).length} · ${rs.reduce((a, x) => a + x.aiLost, 0)} |`);
+  }
+  const lost = res.filter((x) => !x.alive);
+  if (lost.length) console.log('기체 손실: ' + lost.map((x) => `${x.aim} 시드 ${x.seed} (${x.deadBy}, 투하 ${Math.round(x.relAlt)}m)`).join(', '));
+  console.log(`소요 ${secs(t0)}s`);
 }
 
 // 조건마다 새 프로세스를 띄워 P·E 를 번갈아 잰다
@@ -344,8 +398,8 @@ function bench(o) {
 
 async function main() {
   const o = parseArgs(process.argv.slice(2));
-  const cmd = { balance, snapshot, identity, bench }[o._[0]];
-  if (!cmd) throw new Error('사용법: node scripts/ww2_sim.cjs balance | snapshot <dir> | identity --base <dir> | bench');
+  const cmd = { balance, snapshot, identity, bench, midway }[o._[0]];
+  if (!cmd) throw new Error('사용법: node scripts/ww2_sim.cjs balance | snapshot <dir> | identity --base <dir> | bench | midway');
   await cmd(o);
 }
 

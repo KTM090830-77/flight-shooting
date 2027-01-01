@@ -51,7 +51,7 @@
 
 - [ ] 1-A SBD 제원·모델 (data.js, models.js)
 - [ ] 1-B 항모·바다·대공포 그리기 (midway_scene.js)
-- [ ] 1-C 2부 급강하 폭격 규칙과 연결 (midway.js, fm.js, main.js 등)
+- [x] 1-C 2부 급강하 폭격 규칙과 연결 (midway.js, fm.js, main.js 등)
 - [ ] 1-D 교차 검증 → 커밋
 - [ ] 2-A TBD · A6M2 제원·모델
 - [ ] 2-B 1부 규칙 (VT-3, Zero, 어뢰, 게이지)
@@ -59,3 +59,25 @@
 - [ ] 3 연출 (cinema.js) → 커밋
 - [ ] 4 사운드 (sound.js) → 커밋
 - [ ] 5 격납고·결과·재시도 화면, 문서, 밸런스 측정, 최종 검증 → 커밋
+
+### 1-C 작업 노트
+
+- 기준 사본: `node scripts/ww2_sim.cjs snapshot $env:TEMP\base_mid` (작업 전, 8개 파일). 작업 전 `ww2_check` OK (1분 40초).
+- 계획: fm(브레이크 · 폭탄 질량 · 공랭) → guns(공랭 누출 없음 · 면역 하한) → midway.js → mission 위임 → main · ui · index.html → 검사 → 측정 → 불변 증명.
+- [완료] fm.js: `ww2Mass(p)`, `p.diveBrake`/`p.diveBrakeExt`, `p.ordnance`(opts.ordnance 일 때만), `ww2ImmuneFloor`, 공랭 단발 `ww2CooledParts` 빈 목록. guns.js: 공랭 단발 냉각수 누출 없음(난수도 안 뽑음), `target.immune` 하한.
+- [완료] midway.js 초안(2부 전체 흐름, AI 급강하 자동 조종 `ww2MidwayPilot`, 폭탄 탄도 · 갑판 판정 · 보정 · 대공포 · 결과). mission.js 위임(`ww2NewMission` · `ww2MissionStep` · `ww2Result` · `ww2Bail`), `ww2PlayerPlane` 은 attacker 제외. index.html 로드 순서 + 도움말.
+- 개발용 임시 `scripts/_mw_dev.cjs` (끝나면 지운다). 자동 조종 시드 1~20 전부 명중, 순진한 조준(기수를 지금 배 중심에) 은 옆으로 약 27m 빗나감.
+- [완료] main.js(J · L, FLIGHT_KEYS, midway 배경 · 함선 · 폭탄 · 대공포 · 폭발 분기, 망원 조준경, ww2Pacific 저장, 재시도 = 2부), ui.js(WW2_MODE_UI.midway, 격납고 SBD 고정, HUD 카드, 일시정지 · 결과, 플랩 · 폭탄 그리기).
+- [완료] ww2_check: `midwayBody` · `runMidwayScreenCheck` 추가, OK (1분 55초). ww2_sim: FILES + `midway` 명령 + 기준 사본에 없는 나중 파일 허용.
+- [완료] 불변: 07-10 identity 20/20, 08-18 · 09-15 시드 1~3 (공중 · 지상 x 사격 · 무입력) 24/24 (임시 `scripts/_id_tmp.cjs`, 지울 것).
+- 측정(ww2_sim midway, 49시드): auto 100%, careful(옆 σ12 · 앞뒤 σ30m) 96%, rough(σ30 · 70m) 49%, naive 100%(보정 포함). 550m 투하 회복 최저 평균 209m, 500m 투하 최저 80m, 450m 최저 43m.
+- [완료] Edge 스크린샷 4장(격납고 · 급강하 망원 조준경 · 급강하 체이스 · 명중 뒤 아카기). 시작 프로세스(`Start-Process`)로는 PNG 가 안 나오고 호출 연산자 `& $edge ...` 로는 나온다. `$env:TEMP\mw_dive.png` 등은 1-B 의 옛 파일이니 헷갈리지 말 것.
+- [완료] `node scripts/audit.cjs` 0건 (2분 43초). 임시 파일(_mw_dev.cjs · _id_tmp.cjs · _shot.html · PNG 사본) 삭제. 1-C 끝, 커밋은 총괄이 한다.
+
+### 1-D 교차 검증 노트
+
+- 고친 결함: ① 낮은 고도 탈출 실패 뒤 면역 하한이 죽은 조종사의 HP 를 되살림 ② 제한 시간 뒤에도 플레이어 투하 가능 ③ 낮고 평평한 탄도가 선체를 통과 ④ 보정이 갑판 높이와 수면 착탄점을 섞어 재서 갑판 밖 탄에서 꺼짐.
+- 보정 `WW2_MIDWAY.assist`: 반경 23m · 이득 0.14 · 상한 3.5m (갑판 밖 약 2.5m 까지). 1절의 "최대 10m" 제안보다 약하다.
+- 측정(같은 196시드, 보정 0 → 현재): careful 79% → 88%, rough 34% → 44%, naive 94% → 96%, auto 100%. naive(자동 조종이 기수를 배 중심에 고정)는 보정 없이도 94% 라서 밸런스 단계에서 따로 볼 것.
+- 남은 것: 기체와 함선의 충돌 판정이 없다(비행갑판을 뚫고 지나간다).
+- 검증: ww2_check OK, audit 0건, 07-10 identity 20/20.

@@ -68,12 +68,14 @@ function ww2Damage(world, target, part, dmg, fromRear, attacker, shell, kind) {
     if (part === 'pilot' && !bomber && !round.pierce && fromRear && dmg < 5 && rnd01() < 0.5) return;   // 철갑탄은 관통한다
     target.hp[part] = Math.max(0, target.hp[part] - dmg * engineMul);
   }
-  // 액랭 엔진은 냉각수가 새고, 쌍발의 엔진실(engineL · engineR)은 불이 붙는다. 액랭 쌍발(Bf 110)은 둘 다 해당한다
-  const liquid = part === 'engine' || ((part === 'engineL' || part === 'engineR') && target.spec.engine.liquidCooled);
+  // 액랭 엔진은 냉각수가 새고, 쌍발의 엔진실(engineL · engineR)은 불이 붙는다. 액랭 쌍발(Bf 110)은 둘 다 해당한다.
+  // 단발은 liquidCooled === false(공랭 성형, SBD-3)일 때만 냉각수가 없다 (그때는 난수도 뽑지 않는다)
+  const liquid = (part === 'engine' && target.spec.engine.liquidCooled !== false) || ((part === 'engineL' || part === 'engineR') && target.spec.engine.liquidCooled);
   if (liquid && rnd01() < 0.05 * dmg * engineMul) ww2PunctureCoolant(target, shell);
   if (part === 'fuel') ww2PunctureFuel(target, shell);
   if ((part === 'engineL' || part === 'engineR') && !target.fire && rnd01() < 0.004 * dmg * fireMul) target.fire = 0.001;
   if (part === 'fuel' && !target.fire && rnd01() < (target.hp.fuel <= 0 ? 0.5 : 0.015 * dmg * (bomber ? 0.3 : 1)) * fireMul) target.fire = 0.001;
+  if (target.immune) ww2ImmuneFloor(target);   // 치명타 면역(미드웨이 2부의 플레이어): 아래 격추 판정에 걸리지 않는다
   if (target.hp.pilot <= 0) ww2Kill(target, '조종사 피격');
   else if (target.hp.wingL <= 0 || target.hp.wingR <= 0) ww2Kill(target, '날개 파손');
   else if (target.hp.tail <= 0) ww2Kill(target, '꼬리 파손');

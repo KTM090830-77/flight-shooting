@@ -18,7 +18,7 @@ function ww2OnField(p, F) { const f = F || WW2_FIELD; return p.onGround && Math.
 // 플레이어가 고를 수 있는 기체: RAF 단발 전투기. 모르는 값이면 Spitfire
 function ww2PlayerPlane(key) {
   const s = typeof key === 'string' && Object.prototype.hasOwnProperty.call(WW2_AIRCRAFT, key) ? WW2_AIRCRAFT[key] : null;
-  return s && s.side === 'raf' && !s.bomber ? key : 'spit1';
+  return s && s.side === 'raf' && !s.bomber && !s.attacker ? key : 'spit1';   // 공격기(SBD-3)는 미드웨이 전용이다
 }
 
 // 전대 조종사 총원. 경상 · 중상 · 전사한 만큼 임무가 끝날 때 가용 인원이 줄고 (복귀는 campaign.js), 화면(main.js)이 저장한다.
@@ -286,6 +286,7 @@ function ww2StepBombs(world, dt) {
 // opts.campaign: ww2CampBriefing 결과 (선택). 폭격 임무의 아군기 수와 비행장 피해에만 쓴다
 function ww2NewMission(opts, seed) {
   const o = opts || {};
+  if (o.mode === 'midway') return ww2MidwayNew(o, seed);   // 미드웨이는 midway.js 가 맡는다 (WW2_MISSIONS 에 없다)
   const world = ww2NewWorld(seed);
   Object.assign(world, {
     mode: o.mode || 'duel', skill: o.skill || 'regular', events: [], ships: [], objectives: [], bombs: [], splashes: [], blasts: [], form: null, field: null,
@@ -512,6 +513,7 @@ function ww2TakeOver(world) {
 
 // 낙하산 탈출. 성공하면 true
 function ww2Bail(world) {
+  if (world.mode === 'midway') return ww2MidwayBail(world);   // 태평양: 바다에 내린다 (영국 해안 판정 없음)
   const me = world.me;
   if (world.playerOut || me.onGround || me.hp.pilot <= 0 || me.pos[1] <= 1.5) return false;
   if (me.pos[1] < WW2_CHUTE_ALT) {   // 낙하산이 펴지기 전에 닿는다
@@ -559,6 +561,7 @@ function ww2WaveResult(world, cfg) {
 }
 // 판정: 폭격을 얼마나 막았는가
 function ww2Result(world) {
+  if (world.mode === 'midway') return world.result || ww2MidwayResult(world);
   const waveCfg = ww2MissionCfg(world.mode);
   if (waveCfg && waveCfg.waves) return ww2WaveResult(world, waveCfg);
   const bombers = world.planes.filter((p) => p.spec.bomber);
@@ -618,6 +621,7 @@ function ww2RequestEnd(world) {
 }
 
 function ww2MissionStep(world, dt, playerFire) {
+  if (world.mode === 'midway') { ww2MidwayStep(world, dt, playerFire); return; }
   world.t += dt;
   const cfg = ww2MissionCfg(world.mode), bob = !!cfg;   // bob: 폭격 임무
   if (world.form) world.form.pos[2] += world.form.speed * dt;

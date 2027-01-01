@@ -67,7 +67,23 @@
   }
   pointAtCampaign();
   // 캠페인 임무의 결과(판정 · 포기)를 조종사 수와 전황에 반영한다. 임무당 한 번만
+  // 태평양 전황(미드웨이 결과)은 ww2Pacific 에만 남긴다. 영국 본토 항공전 전황(ww2Campaign · ww2Pilots)과 섞지 않는다
+  function loadPacific() {
+    try {
+      const v = JSON.parse(window.localStorage.getItem('ww2Pacific'));
+      return v && v.v === 1 && (v.akagi === 'sunk' || v.akagi === 'survived') ? { v: 1, akagi: v.akagi } : null;
+    } catch (e) { return null; }
+  }
+  function savePacific(r) {
+    S.pacific = { v: 1, akagi: r.akagi === 'sunk' ? 'sunk' : 'survived' };
+    try { window.localStorage.setItem('ww2Pacific', JSON.stringify(S.pacific)); } catch (e) { /* 저장 불가 */ }
+  }
+  S.pacific = loadPacific();
   function settleResult() {
+    if (world.mode === 'midway') {   // 캠페인(ww2CampApplyResult)에 넘기지 않는다
+      if (!settled && world.result) { settled = true; savePacific(world.result); }
+      return;
+    }
     if (settled || practice || !ww2MissionCfg(world.mode)) return;   // 연습(1대1 · 자유비행 · 차례 아닌 임무)은 넣지 않는다
     settled = true;
     const r = world.result;
@@ -127,7 +143,12 @@
   function toHangar() { world = null; paused = false; S.hits = []; cv.style.transform = ''; lockCursor(false); pointAtCampaign(); }
   function act(a) {
     const [name, arg] = a.split(':');
-    if (name === 'launch' || name === 'restart') start();
+    if (name === 'launch' || name === 'restart') {
+      // 미드웨이 재시도는 2부(급강하)부터. 격납고에서 새로 뜨면 임무 처음부터 (지금은 2부만 있다)
+      if (name === 'restart' && S.opts.mode === 'midway') S.opts.midwayPart = 2;
+      else delete S.opts.midwayPart;
+      start();
+    }
     else if (name === 'hangar') toHangar();
     else if (name === 'main') window.location.href = '../index.html';
     else if (name === 'help') help.classList.toggle('hide');
@@ -168,7 +189,7 @@
       else if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
     } catch (e) { /* 포인터 잠금을 지원하지 않는 환경 */ }
   }
-  const FLIGHT_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'CapsLock', 'Tab', 'Backspace', 'End'];
+  const FLIGHT_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'CapsLock', 'Tab', 'Backspace', 'End', 'KeyJ', 'KeyL'];
   const resultShown = () => !!(world && world.over && world.overT > 1.5 && world.mode !== 'free');
   window.addEventListener('keydown', (e) => {
     if (FLIGHT_KEYS.includes(e.code) || (world && e.ctrlKey)) e.preventDefault();
@@ -177,7 +198,7 @@
     if (e.code === 'KeyH') { act('help'); return; }
     if (!world) {
       const skills = Object.keys(WW2_SKILL_UI), modes = Object.keys(WW2_MODE_UI);
-      if (e.code === 'Enter') start();
+      if (e.code === 'Enter') act('launch');
       else if (e.code === 'KeyF') S.opts.skill = skills[(skills.indexOf(S.opts.skill) + 1) % skills.length];
       else if (e.code === 'KeyM') S.opts.mode = modes[(modes.indexOf(S.opts.mode) + 1) % modes.length];
       else if (e.code === 'Backspace') act('main');
@@ -185,7 +206,7 @@
     }
     if (e.code === 'AltLeft' || e.code === 'AltRight') { if (!paused && !world.over) lockCursor(true); }
     else if (e.code === 'KeyP' || e.code === 'Escape') { paused = !paused; if (paused) lockCursor(false); }
-    else if (e.code === 'Enter') start();
+    else if (e.code === 'Enter') act('restart');
     else if (e.code === 'Backspace' || e.code === 'End') {
       // 비행 중에는 탈출, 일시정지나 종료 뒤에는 격납고
       if (paused || world.over) toHangar();
@@ -206,6 +227,13 @@
       radio(!me.wep ? '비상 출력 OFF' : me.wepLeft > 0 ? '비상 출력 ON' : '비상 출력 ON — 제한 시간 초과, 엔진 손상 위험', 2);
     } else if (e.code === 'KeyR' && !me.assist.radiator) {
       me.rad = me.rad >= 0.95 ? 0.15 : Math.min(1, me.rad + 0.425);
+    } else if (e.code === 'KeyJ') {   // 다이브 브레이크 (spec.diveBrake 가 있는 기체만)
+      if (me.spec.diveBrake && me.alive && !world.playerOut) { me.diveBrake = !me.diveBrake; radio(me.diveBrake ? '다이브 브레이크 펴기' : '다이브 브레이크 접기', 2); }
+    } else if (e.code === 'KeyL') {   // 폭탄 투하 (미드웨이)
+      if (world.mode === 'midway' && me.alive && !world.playerOut) {
+        if (me.ordnance && ww2MidwayRelease(world, me)) drainEvents();
+        else if (!me.ordnance) radio('투하할 폭탄이 없다.', 2);
+      }
     }
   });
   window.addEventListener('keyup', (e) => {
@@ -827,7 +855,51 @@
       if (px < 3) { const s = proj(p.pos); if (s) { ctx.fillStyle = 'rgba(28,32,36,0.85)'; ctx.fillRect(s[0] - 1, s[1] - 1, 2, 2); } return; }
     }
     if (depth < -30) return;
-    ww2DrawModel(ctx, p.key, p.pos, p.B, { own, stopped: !p.alive || p.onGround && p.throttle < 0.02 });
+    // 투하한 폭탄(part 'ordnance')은 숨기고, 급강하 브레이크(part 'diveflap')는 펴진 만큼 벌린다
+    ww2DrawModel(ctx, p.key, p.pos, p.B, { own, stopped: !p.alive || p.onGround && p.throttle < 0.02, noOrdnance: !!p.spec.ordnance && !p.ordnance, flap: p.diveBrakeExt || 0 });
+  }
+  // ---------- 미드웨이 (midway_scene.js 로 그린다) ----------
+  // 바다 · 함선(먼 배부터) · 떨어지는 폭탄
+  function drawMidwayBack(mw) {
+    ww2DrawSea(ctx, world.t);
+    mw.ships.map((s) => [s, V.dist(s.pos, CAM.pos)]).sort((a, b) => b[1] - a[1]).forEach(([s]) => ww2DrawCarrier(ctx, s, world.t));
+    for (const b of mw.bombs) {
+      if (b.done) continue;
+      const c = toCam(b.pos);
+      if (c[2] < 2) continue;
+      // 1,000lb 폭탄: 길이 약 2.2m, 지름 0.38m. 속도 방향으로 눕힌 몸통과 뒤의 꼬리 날개. 멀면 점
+      const d = V.norm(b.vel), a = proj(V.madd(b.pos, d, 0.6)), t = proj(V.madd(b.pos, d, -1.6)), k = FOCAL / c[2];
+      if (!a || !t) continue;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#2a2c28'; ctx.lineWidth = Math.max(1.6, 0.38 * k);
+      ctx.beginPath(); ctx.moveTo(t[0], t[1]); ctx.lineTo(a[0], a[1]); ctx.stroke();
+      if (0.38 * k > 3) { ctx.strokeStyle = '#46483f'; ctx.lineWidth = Math.max(1, 0.7 * k); const f = proj(V.madd(b.pos, d, -1.5)); if (f) { ctx.beginPath(); ctx.moveTo(t[0], t[1]); ctx.lineTo(f[0], f[1]); ctx.stroke(); } }
+      ctx.lineCap = 'butt';
+    }
+  }
+  // 대공포 폭연 · 예광, 폭발 (배에 붙은 폭발은 배를 따라 움직인다)
+  function drawMidwayFront(mw) {
+    ww2DrawFlak(ctx, mw.flak, world.t);
+    for (const b of mw.blasts) ww2DrawBlast(ctx, ww2MidwayBlastPos(b), world.t - b.t0, b.scale, { water: !!b.water });
+  }
+  // SBD 의 망원 조준경(Mk III): 조종석에서 우클릭(확대) 중. 기수 방향에 고정된 십자선과 원뿐이고 투하점 계산은 없다
+  function drawTelescope() {
+    const B = me.B, eye = V.add(me.pos, V.add(V.mul(B.u, me.spec.cockpit[1]), V.mul(B.f, me.spec.cockpit[2])));
+    const c = toCam(V.madd(eye, B.f, 1000));
+    if (c[2] < 1) return;
+    const s = toScr(c), R = Math.min(VW, VH) * 0.42;
+    ctx.save();
+    ctx.fillStyle = 'rgba(6,8,8,0.94)';
+    ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.arc(s[0], s[1], R, 0, Math.PI * 2, true); ctx.fill();
+    ctx.strokeStyle = 'rgba(20,24,22,0.9)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(s[0], s[1], R + 4, 0, Math.PI * 2); ctx.stroke();
+    const ring = Math.tan(me.spec.sight.ringDeg * D2R) * FOCAL;
+    ctx.strokeStyle = 'rgba(20,20,18,0.85)'; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(s[0] - R, s[1]); ctx.lineTo(s[0] - 6, s[1]); ctx.moveTo(s[0] + 6, s[1]); ctx.lineTo(s[0] + R, s[1]);
+    ctx.moveTo(s[0], s[1] - R); ctx.lineTo(s[0], s[1] - 6); ctx.moveTo(s[0], s[1] + 6); ctx.lineTo(s[0], s[1] + R);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(s[0], s[1], ring, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
   }
   function drawEffects() {
     for (const s of smoke) {
@@ -873,17 +945,20 @@
     S.msgs = msgs;
     applyZoom();
     updateCamera();
-    drawBackground();
-    drawShips();
-    drawBombs();
+    const mw = world.midway;   // 미드웨이는 영국 해협 배경 대신 태평양 장면을 그린다
+    if (mw) drawMidwayBack(mw);
+    else { drawBackground(); drawShips(); drawBombs(); }
     const own = view === 'cockpit' && !world.playerOut;
     world.planes.filter((p) => !p.gone)
       .map((p) => [p, toCam(p.pos)[2]])
       .sort((a, b) => b[1] - a[1])
       .forEach(([p]) => drawPlane(p, own && p === me));
     world.chutes.forEach(drawChute);
+    if (mw) drawMidwayFront(mw);
     drawEffects();
-    if (own) drawCockpitFrame();
+    const scope = own && mw && zoomHeld && !paused && !!me.spec.diveBrake && me.alive;
+    if (scope) drawTelescope();
+    else if (own) drawCockpitFrame();
     const flying = !world.playerOut;
     if (flying && me.buffet > 0.2 && !paused) cv.style.transform = `translate(${(Math.random() - 0.5) * me.buffet * 5}px, ${(Math.random() - 0.5) * me.buffet * 5}px)`;
     else cv.style.transform = '';

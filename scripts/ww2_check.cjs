@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('vm');
 
 const GAME = path.join(__dirname, '..', 'public', 'game');
-const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/campaign.js', 'ww2/models.js'];
+const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/midway.js', 'ww2/campaign.js', 'ww2/models.js'];
 
 function loadWw2() {
   const ctx = vm.createContext({ console, Math, JSON });
@@ -2549,7 +2549,7 @@ function runBob0915ScreenCheck() {
     for (const [vw, vh] of SIZES) {
       const tag = vw + 'x' + vh + ': ';
       resize(s, vw, vh);
-      for (const mode of modes) {
+      for (const mode of modes.filter((m) => m !== 'midway')) {   // 미드웨이는 기체가 SBD 로 고정이라 기체 버튼이 없다 (runMidwayScreenCheck 가 본다)
         clickAt(s, 'mode:' + mode, vw, vh);
         ok(s.G.S.opts.mode === mode, tag + 'clicking the tab must select ' + mode + ': ' + s.G.S.opts.mode);
         for (const plane of ['spit1', 'hurricane1']) {
@@ -3089,6 +3089,388 @@ function runBeltScreenCheck() {
   return fails;
 }
 
+// ===== 미드웨이 2부 (VB-6 SBD 급강하 폭격, midway.js) =====
+// 이 함수는 게임 파일을 실은 VM 안에서 돈다 (본문을 문자열로 넘긴다). 밖의 변수는 쓰지 않는다. { res, fails } 를 돌려준다
+function midwayBody() {
+  const res = {}, fails = [];
+  const ok = (c, m) => { if (!c) fails.push('midway: ' + m); };
+  const DT = 1 / 60, C = WW2_MIDWAY;
+  const newW = (seed) => ww2NewMission({ mode: 'midway' }, seed);
+  const level = (p, alt) => {
+    const bank = Math.atan2(-p.B.r[1], p.B.u[1]);
+    p.ctrl.roll = clamp(-bank * 2 - p.w.p * 0.4, -1, 1);
+    p.ctrl.pitch = clamp((clamp((alt - p.pos[1]) * 0.05, -8, 8) - p.vel[1]) * 0.02 + p.w.q * -0.2, -0.4, 0.4);
+  };
+  // ctl(w) 가 매 프레임 플레이어 조종간을 정한다. 끝나면 phase 가 바뀐 시각들을 돌려준다
+  const run = (w, ctl, maxT) => {
+    const log = { phases: [] };
+    let n = 0, phase = w.midway.phase;
+    while (!w.over && n < 60 * (maxT || 400)) {
+      if (ctl && w.me.alive && !w.playerOut) ctl(w);
+      ww2MissionStep(w, DT, false); w.events.length = 0; n++;
+      if (w.midway.phase !== phase) { phase = w.midway.phase; log.phases.push([phase, w.t]); }
+      for (const p of w.midway.wing) if (p !== w.me && p.alive && !p.ordnance) log.minAi = Math.min(log.minAi == null ? 1e9 : log.minAi, p.pos[1]);
+    }
+    log.n = n;
+    return log;
+  };
+  const autoCtl = (noise) => { let st = null; return (w) => { if (!st) st = ww2MidwayPlayerPilot(w, noise); ww2MidwayPilot(w, w.me, st, DT); }; };
+  const passive = (w) => level(w.me, 4500);
+  const json = (x) => JSON.stringify(x);
+
+  // ---- 등록: WW2_MISSIONS 밖, 공개 함수 ----
+  ok(!Object.prototype.hasOwnProperty.call(WW2_MISSIONS, 'midway') && ww2MissionCfg('midway') === null, 'midway must not be in WW2_MISSIONS');
+  ok(['ww2MidwayNew', 'ww2MidwayStep', 'ww2MidwayStartDive', 'ww2MidwayRelease', 'ww2MidwayBail', 'ww2MidwayPredictBomb', 'ww2MidwayPilot', 'ww2MidwayPlayerPilot', 'ww2MidwayResult'].every((k) => typeof this[k] === 'function'), 'public functions');
+  ok(ww2PlayerPlane('sbd3') === 'spit1', 'the SBD must not be selectable for the Battle of Britain');
+
+  // ---- fm: 기존 기체 불변, 폭탄 질량, 공랭 ----
+  {
+    const sp = ww2NewPlane('spit1', [0, 1000, 0], 0, 100, { ordnance: true });
+    ok(sp.ordnance === false && sp.diveBrake === false && sp.diveBrakeExt === 0 && ww2Mass(sp) === WW2_AIRCRAFT.spit1.mass, 'spit1: no ordnance, no brake, mass unchanged');
+    const a = ww2NewPlane('sbd3', [0, 1000, 0], 0, 100), b = ww2NewPlane('sbd3', [0, 1000, 0], 0, 100, { ordnance: true });
+    ok(!a.ordnance && ww2Mass(a) === 3750 && b.ordnance && ww2Mass(b) === 3750 + 454, 'sbd3 mass with and without the bomb ' + ww2Mass(a) + ' ' + ww2Mass(b));
+    ok(Math.abs(ww2StallSpeed(b) / ww2StallSpeed(a) - Math.sqrt(4204 / 3750)) < 1e-9, 'the bomb raises the stall speed');
+    b.ordnance = false;
+    ok(ww2Mass(b) === 3750, 'after the drop the mass comes off');
+    ok(ww2CooledParts(a).length === 0 && ww2CooledParts(sp).join() === 'engine', 'air-cooled single has no coolant parts, the Spitfire keeps its');
+    const draws = (key) => {
+      const w = ww2NewWorld(1); let n = 0;
+      w.rand = () => { n++; return 0; };
+      const p = ww2NewPlane(key, [0, 1000, 0], 0, 100);
+      ww2Damage(w, p, 'engine', 9, false, null, true);
+      return { n, leak: p.coolantLeak };
+    };
+    const ds = draws('sbd3'), dsp = draws('spit1');
+    ok(!ds.leak && ds.n === 0 && dsp.leak && dsp.n === 1, 'sbd3 engine hits never leak coolant and draw no random number; spit1 unchanged ' + json([ds, dsp]));
+    const hot = (key) => { const p = ww2NewPlane(key, [0, 1000, 0], 0, 100); p.temp = 170; p.assist.radiator = false; p.rad = 0.15; for (let i = 0; i < 60; i++) { level(p, 1000); ww2StepPlane(p, DT); } return p.hp.engine / (p.spec.hp || WW2_FIGHTER_HP).engine; };
+    ok(hot('sbd3') === 1 && hot('spit1') < 1, 'overheat hurts only liquid-cooled engines (sbd3 ' + hot('sbd3') + ', spit1 ' + hot('spit1') + ')');
+  }
+  // ---- 급강하 브레이크: 전개 · 접힘 시간, 70도 강하 평형 속도 ----
+  {
+    const p = ww2NewPlane('sbd3', [0, 4000, 0], 0, 80, { ordnance: true });
+    p.diveBrake = true;
+    let n = 0;
+    while (p.diveBrakeExt < 1 && n < 600) { level(p, 4000); ww2StepPlane(p, DT); n++; }
+    ok(Math.abs(n * DT - WW2_AIRCRAFT.sbd3.diveBrake.deployT) < 0.05, 'brake deploys in deployT: ' + (n * DT).toFixed(2));
+    p.diveBrake = false; n = 0;
+    while (p.diveBrakeExt > 0 && n < 900) { level(p, 4000); ww2StepPlane(p, DT); n++; }
+    ok(Math.abs(n * DT - WW2_AIRCRAFT.sbd3.diveBrake.retractT) < 0.05, 'brake retracts in retractT: ' + (n * DT).toFixed(2));
+    const dive = (brake) => {
+      const g = 70 * D2R, d = [0, -Math.sin(g), Math.cos(g)];
+      const q = ww2NewPlane('sbd3', [0, 7000, 0], 0, 100, { ordnance: true });
+      q.B = { r: [1, 0, 0], u: V.cross(d, [1, 0, 0]), f: d.slice() }; q.vel = V.mul(d, 100);
+      q.throttle = 0; q.rad = 0.15; q.assist.radiator = false; q.diveBrake = brake; q.diveBrakeExt = brake ? 1 : 0;
+      for (let i = 0; i < 60 * 32; i++) { ww2MwTrack(q, d); ww2StepPlane(q, DT); }
+      return { ias: q.ias * 3.6, y: q.pos[1], path: Math.asin(-q.vel[1] / V.len(q.vel)) * R2D };
+    };
+    const br = dive(true), nb = dive(false);
+    res.diveBrakeIas = br.ias; res.diveNoBrakeIas = nb.ias;
+    // 내려가는 동안 공기가 짙어져 진대기속도가 줄어야 하므로, 정지 평형(termKmh)보다 지시속도가 몇 % 높게 머문다
+    ok(br.ias > WW2_AIRCRAFT.sbd3.diveBrake.termKmh - 10 && br.ias < WW2_AIRCRAFT.sbd3.diveBrake.termKmh + 35 && Math.abs(br.path - 70) < 2, 'with the brake a 70 degree dive settles near termKmh in fm.js: ' + json(br));
+    ok(nb.ias > br.ias * 1.35, 'without the brake the dive runs away: ' + json(nb));
+  }
+  // ---- 편성 · 함선 ----
+  {
+    const w = newW(1), mw = w.midway, ak = mw.akagi, me = w.me;
+    ok(w.mode === 'midway' && mw.phase === 'sbd' && mw.part === 2 && mw.t === 0 && !w.over, 'starts in phase sbd');
+    ok(w.planes.length === 3 && w.planes.every((p) => p.key === 'sbd3' && p.side === 'raf' && p.ordnance && p.alive) && mw.wing[1] === me && w.planes[1] === me, 'three loaded SBDs, the player is number 2');
+    ok(w.planes.filter((p) => p.isPlayer).length === 1 && me.isPlayer && me.callsign === '2번기 Best' && mw.wing[0].callsign === '1번기' && mw.wing[2].callsign === '3번기', 'callsigns');
+    ok(me.immune === true && mw.immune === true && mw.immuneOffBy === null, 'immune from the start of phase sbd');
+    ok(ak.name === 'akagi' && ak.halfW === 15.25 && ak.halfL === 124.5 && ak.deckY > 10 && ak.speed > 10 && ak.turn, 'Akagi deck 249 x 30.5 m, under way');
+    const esc = mw.ships.filter((s) => s.name === 'escort'), kaga = mw.kaga;
+    ok(esc.length >= 2 && kaga && kaga.fire > 0.5 && kaga.hits.length >= 2 && Math.hypot(kaga.pos[0] - ak.pos[0], kaga.pos[2] - ak.pos[2]) > 5000, 'escorts and a burning Kaga far off');
+    ok(mw.ships.every((s) => ['kind', 'name', 'pos', 'heading', 'speed', 'deckY', 'halfW', 'halfL', 'hits', 'fire', 'sinkT'].every((k) => s[k] !== undefined)), 'ship objects follow the common format');
+    const hd = Math.hypot(me.pos[0] - ak.pos[0], me.pos[2] - ak.pos[2]);
+    ok(hd >= 4300 && hd <= 5200 && Math.abs(me.pos[1] - 4500) < 100, 'the player starts about 4.5 km out at 4,500 m: ' + hd.toFixed(0) + ' ' + me.pos[1]);
+    const dist = (p) => V.dist(p.pos, ak.pos);
+    ok(dist(mw.wing[0]) < dist(me) && dist(mw.wing[2]) > dist(me), 'number 1 ahead, number 3 behind');
+    let maxRate = 0, lo = 9, hi = -9;
+    for (let t = 0; t < 300; t += 0.5) { const h = ww2MwHeading(ak, t), h2 = ww2MwHeading(ak, t + 0.5); maxRate = Math.max(maxRate, Math.abs(h2 - h) / 0.5); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    ok(hi - lo > 5 * D2R && maxRate < 1 * D2R, 'Akagi turns gently: swing ' + ((hi - lo) * R2D).toFixed(1) + ' deg, max ' + (maxRate * R2D).toFixed(2) + ' deg/s');
+  }
+  // ---- 폭탄 탄도 ----
+  {
+    const w = newW(2), mw = w.midway, ak = mw.akagi;
+    const pos = [ak.pos[0] + 40000, 1000, ak.pos[2]], vel = [60, -40, 20];
+    const pr = ww2MidwayPredictBomb(w, pos, vel, ak);
+    const t0 = (-40 + Math.sqrt(1600 + 2 * G0 * 1000)) / G0, far = Math.hypot(60, 20) * t0, got = Math.hypot(pr.point[0] - pos[0], pr.point[2] - pos[2]);
+    ok(pr && !pr.deck && Math.abs(pr.tof / t0 - 1) < 0.03 && got < far && got > far * 0.97, 'ballistics: inherits velocity, falls with gravity, a little drag ' + json([pr.tof, t0, got, far]));
+    // 실제 진행과 예측이 같다
+    const b = { pos: pos.slice(), vel: vel.slice(), role: 'test', owner: null, t: 0, done: false };
+    mw.bombs.push(b);
+    run(w, passive, 30);
+    ok(b.done && V.dist(b.point, pr.point) < 1, 'the live bomb lands where it was predicted: ' + V.dist(b.point || [0, 0, 0], pr.point).toFixed(2));
+    // 투하: 기체 속도를 이어받고, 질량이 빠지고, 두 번 떨어뜨릴 수 없다
+    const w2 = newW(2), me = w2.me, v0 = me.vel.slice();
+    const bomb = ww2MidwayRelease(w2, me);
+    ok(bomb && !me.ordnance && ww2Mass(me) === 3750 && V.dist(bomb.vel, v0) < V.len(v0) * 0.03 && ww2MidwayRelease(w2, me) === null && w2.midway.playerBomb.released, 'release inherits the velocity and drops the mass once');
+  }
+  // ---- 갑판 판정 경계 (돌아간 배) ----
+  {
+    const w = newW(3), ak = ww2MwShipCopy(w.midway.akagi);
+    ak.heading = 0.7;
+    const drop = (lx, lz) => ww2MwBombCross(ww2MidwayToWorld(ak, lx, lz, ak.deckY + 0.5), ww2MidwayToWorld(ak, lx, lz, ak.deckY - 0.5), ak);
+    const W = ak.halfW, L = ak.halfL;
+    for (const [lx, lz, hit] of [[W - 0.2, 0, true], [W + 0.2, 0, false], [-W + 0.2, 0, true], [-W - 0.2, 0, false], [0, L - 0.2, true], [0, L + 0.2, false], [0, -L + 0.2, true], [0, -L - 0.2, false], [W - 0.2, L - 0.2, true], [W + 0.2, L - 0.2, false]]) {
+      const r = drop(lx, lz);
+      ok(hit ? r && r.deck : !r, 'deck edge ' + lx.toFixed(1) + ',' + lz.toFixed(1) + ' must ' + (hit ? 'hit' : 'miss'));
+    }
+    const sea = ww2MwBombCross(ww2MidwayToWorld(ak, W + 3, 0, 0.5), ww2MidwayToWorld(ak, W + 3, 0, -0.5), ak);
+    ok(sea && !sea.deck && Math.abs(sea.local[0] - (W + 3)) < 1e-6, 'outside the deck the bomb reaches the water');
+    const side = ww2MwBombCross(ww2MidwayToWorld(ak, W + 1, 0, 0.6), ww2MidwayToWorld(ak, W - 2, 0, -0.4), ak);
+    ok(side && side.deck && side.side, 'a bomb that passes the deck edge and enters the hull below it is a hit (side)');
+  }
+  // ---- 플레이어 폭탄 보정: 최대 10m, 중심선 쪽, 못 겨눈 탄은 빗나간다 ----
+  {
+    const w = newW(3), ak = w.midway.akagi, F = [Math.sin(ak.heading), 0, Math.cos(ak.heading)];
+    const pos = V.add(ww2MidwayToWorld(ak, 0, -200, 0), [0, 600, 0]);
+    const solve = (lx, lz) => {   // 그 배 좌표에 떨어지는 속도
+      const v = [F[0] * 45, -125, F[2] * 45], deck = Object.assign(ww2MwShipCopy(ak), { halfW: Infinity, halfL: Infinity });   // 보정은 갑판 높이에서 잰다
+      for (let k = 0; k < 6; k++) {
+        const pr = ww2MidwayPredictBomb(w, pos, v, deck), tw = ww2MidwayToWorld(pr.ship, lx, lz, 0);
+        v[0] += (tw[0] - pr.point[0]) / pr.tof; v[2] += (tw[2] - pr.point[2]) / pr.tof;
+      }
+      return v;
+    };
+    let maxShift = 0, helped = 0;
+    for (const lx of [0, 5, 10, 14, 16, 18, 20, 22, 25, 28, 30, 35, 39, 41, 50, 70]) for (const lz of [-60, 0, 90]) {
+      const v = solve(lx, lz), a = ww2MidwayAssist(w, pos, v), before = a.before, after = a.after;
+      ok(Math.abs(before[0] - lx) < 0.5, 'assist test setup ' + lx + ' ' + before[0].toFixed(2));
+      maxShift = Math.max(maxShift, a.shift);
+      ok(a.shift <= C.assist.max + 1e-9, 'assist must move the impact at most 10 m: ' + a.shift.toFixed(3) + ' at ' + lx + ',' + lz);
+      if (Math.abs(lx) >= C.assist.radius + 0.5) ok(a.shift === 0, 'no assist outside the radius: ' + lx);
+      if (lx > 0.5 && lx < C.assist.radius - 0.5) ok(Math.abs(after[0]) < Math.abs(before[0]), 'assist pulls toward the centreline ' + lx);
+      const p2 = ww2MidwayPredictBomb(w, pos, a.vel, ak);
+      if (lx >= ak.halfW + C.assist.max + 0.5) ok(!p2.deck, 'a bomb that misses the deck by more than 10 m must still miss: ' + lx + ',' + lz);
+      if (lx > ak.halfW && p2.deck) helped++;
+    }
+    res.assistMax = maxShift;
+    ok(helped > 0, 'the assist must turn some near misses into hits');
+    // 실제 투하: 30m 옆을 겨눈 탄은 분산이 있어도 빗나간다
+    const me = w.me;
+    me.pos = pos.slice(); me.vel = solve(ak.halfW + 30, 0); me.B.f = V.norm(me.vel); me.B.r = V.norm(V.cross([0, 1, 0], me.B.f)); me.B.u = V.cross(me.B.f, me.B.r);
+    const bomb = ww2MidwayRelease(w, me);
+    for (let i = 0; i < 60 * 30 && !bomb.done; i++) { ww2MwShipSub(ak, w.t, DT); ww2MidwayStepBombs(w, DT); w.t += DT; }
+    ok(!bomb.hit && bomb.assistM === 0, 'a bomb aimed 30 m off must miss: ' + bomb.missM);
+  }
+  // ---- 면역: 격추 · 즉사 불가, 화재 사망 없음, 해면 충돌은 막지 않는다 ----
+  {
+    const w = newW(4), me = w.me;
+    for (const [part, d] of [['pilot', 100], ['wingL', 500], ['wingR', 500], ['tail', 500], ['engine', 500], ['fuel', 500]]) ww2Damage(w, me, part, d, false, null, true);
+    ok(me.alive && ['pilot', 'wingL', 'wingR', 'tail', 'engine'].every((k) => me.hp[k] > 0), 'immune: heavy hits must not kill ' + json(me.hp));
+  }
+  {   // 화재: 면역 중 40초 타도 죽지 않는다. 예비 시간(3번기가 혼자 들어가지 않게 묶고)이 지나면 면역이 풀린다
+    const w = newW(4), me = w.me;
+    me.fire = 0.001;
+    run(w, passive, 40);
+    ok(me.alive && w.midway.immune && me.fire <= 10, 'immune: 40 s of fire must not kill ' + me.deadBy);
+    me.fire = 0;
+    w.midway.pilots[2].hold = () => true;
+    run(w, passive, C.immuneMaxT + 2 - w.midway.t);
+    ok(w.midway.immuneOffBy === 'timeout' && !me.immune, 'immunity falls back to the time limit: ' + w.midway.immuneOffBy);
+    ww2Damage(w, me, 'pilot', 100, false, null, true);
+    ok(!me.alive, 'after the immunity a lethal hit kills');
+  }
+  {   // 3번기 폭탄 폭발로 해제 (플레이어가 들어가지 않으면 3번기는 100초에 혼자 들어간다)
+    const w = newW(5), mw = w.midway;
+    let offT = null;
+    run(w, (x) => { passive(x); if (offT == null && !mw.immune) offT = x.t; }, C.timeLimit + 30);
+    const tb = mw.bombs.find((b) => b.role === 'tail');
+    ok(mw.immuneOffBy === 'wingman' && tb && tb.done && offT != null && offT >= tb.releaseT, 'the tail bomb explosion ends the immunity: ' + mw.immuneOffBy);
+    ok(w.over && !mw.playerBomb.released && w.result.akagi === 'survived' && w.result.playerBomb.released === false && w.t < C.timeLimit + 15, 'no release: the mission still ends by the time limit ' + w.t.toFixed(0) + ' ' + w.over);
+    ok(mw.wingBombs.length === 2 && mw.wingBombs.every((b) => !b.hit), 'wingmen miss even without the player');
+  }
+  {   // 수면 충돌은 면역과 관계없이 끝
+    const w = newW(6), me = w.me;
+    me.pos[1] = 40; me.vel = [0, -60, 50];
+    run(w, null, 30);
+    ok(!me.alive && me.deadBy === '추락' && w.over && w.result.alive === false && w.result.akagi === 'survived' && w.result.grade === '패배', 'hitting the sea while immune still ends the flight: ' + me.deadBy + ' ' + w.over);
+  }
+  {   // 탈출
+    const w = newW(7);
+    run(w, passive, 15);
+    ok(ww2Bail(w) === true && w.playerOut === 'bailed' && w.chutes.length === 1 && ww2Bail(w) === false, 'bail out over the sea');
+    run(w, null, 60);
+    ok(w.over && w.result.bailed && !w.result.alive && w.result.akagi === 'survived' && ww2Result(w) === w.result, 'bailing out ends the mission: ' + w.over);
+  }
+  // ---- 자동 급강하 (여러 시드): 명중 → 격침, 1 · 3번기는 빗나감, 회복 고도, 단계 시간 ----
+  let hits = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const w = newW(seed), mw = w.midway, ak = mw.akagi, me = w.me;
+    let minMe = 1e9;
+    const pilot = autoCtl();
+    const log = run(w, (x) => { pilot(x); if (mw.playerBomb.released && me.alive) minMe = Math.min(minMe, me.pos[1]); });
+    const r = w.result, pb = mw.bombs.find((b) => b.role === 'player'), lb = mw.bombs.find((b) => b.role === 'lead'), tb = mw.bombs.find((b) => b.role === 'tail');
+    if (r.playerBomb.hit) hits++;
+    ok(r && r.mission === 'midway' && r.akagi === 'sunk' && r.grade === '대승' && r.alive && r.playerBomb.hit && r.playerBomb.assistM <= C.assist.max, 'seed ' + seed + ': the dive autopilot must sink Akagi ' + json(r.playerBomb));
+    ok(ak.fire > 0.5 && ak.hits.length >= 3 && mw.secondary.every((s) => s.done), 'seed ' + seed + ': fire and secondary explosions');
+    ok(lb && tb && !lb.hit && !tb.hit && lb.local[0] < -ak.halfW && Math.abs(lb.local[1]) < ak.halfL * 0.5 && tb.local[1] < -ak.halfL, 'seed ' + seed + ': number 1 beside the island, number 3 astern ' + json([lb && lb.local, tb && tb.local]));
+    ok(lb.releaseT < pb.releaseT && tb.releaseT > pb.releaseT && tb.releaseT < pb.releaseT + 12, 'seed ' + seed + ': release order 1, player, 3 ' + json([lb.releaseT, pb.releaseT, tb.releaseT]));
+    ok(mw.wing.every((p) => p.alive) && log.minAi > 100, 'seed ' + seed + ': the wingmen pull out safely ' + (log.minAi || 0).toFixed(0));
+    ok(pb.releaseAlt > 500 && pb.releaseAlt < 600 && minMe > 60, 'seed ' + seed + ': release near 550 m recovers above the sea ' + pb.releaseAlt.toFixed(0) + ' ' + minMe.toFixed(0));
+    ok(r.immuneOffBy === 'pullout', 'seed ' + seed + ': pulling out below 500 m ends the immunity ' + r.immuneOffBy);
+    const aft = log.phases.find((x) => x[0] === 'aftermath'), done = log.phases.find((x) => x[0] === 'done');
+    ok(aft && done && done[1] - aft[1] >= 8 && done[1] - aft[1] <= 10.5 && w.over.indexOf('격침') >= 0, 'seed ' + seed + ': aftermath 8-10 s then done ' + json(log.phases));
+    if (seed === 1) res.autoRun = { t: w.t, release: pb.releaseAlt, bottom: minMe, assist: r.playerBomb.assistM, offset: r.playerBomb.offsetM };
+  }
+  res.autoHits = hits;
+  {   // 1번기는 플레이어 조작과 무관하다: 같은 시드에서 플레이어가 가만히 있어도 똑같이 내려가 같은 자리에서 투하한다
+    const a = newW(8), b = newW(8);
+    run(a, passive, 90);
+    let st = null;
+    run(b, (x) => { if (!st) st = ww2MidwayPlayerPilot(x); ww2MidwayPilot(x, x.me, st, DT); }, 90);
+    const la = a.midway.bombs.find((x) => x.role === 'lead'), lb = b.midway.bombs.find((x) => x.role === 'lead');
+    ok(la && lb && la.releaseT === lb.releaseT && V.dist(la.owner.pos, lb.owner.pos) < 1e-6, 'number 1 flies the same dive whatever the player does');
+  }
+  {   // 빗나감 → 생존
+    const w = newW(9);
+    run(w, autoCtl({ x: 45 }));
+    const r = w.result;
+    ok(r.playerBomb.released && !r.playerBomb.hit && r.playerBomb.missM > 5 && r.akagi === 'survived' && r.grade === '패배' && w.over.indexOf('생존') >= 0, 'a miss leaves Akagi afloat: ' + json(r.playerBomb) + ' ' + w.over);
+    ok(w.midway.akagi.fire === 0 && w.midway.akagi.hits.length === 0, 'a miss does not set Akagi on fire');
+  }
+  {   // 대공포: 폭연 · 예광이 생기고, 형식이 midway_scene 과 맞다
+    const w = newW(10);
+    let heavy = 0, light = 0;
+    run(w, (x) => { if (!x.__st) x.__st = ww2MidwayPlayerPilot(x); ww2MidwayPilot(x, x.me, x.__st, DT); for (const f of x.midway.flak) { if (f.t === 0) { if (f.kind === 'heavy') heavy++; else light++; } } });
+    ok(heavy > 20 && light > 20 && w.midway.flak.every((f) => f.pos.every(Number.isFinite) && (f.kind === 'heavy' || (f.kind === 'light' && f.from))), 'flak bursts and tracers ' + heavy + ' ' + light);
+    res.flakHits = w.result.flakHits;
+  }
+  // 플레이어 폭탄 분산이 AI 보다 작다
+  // ---- 교차 검증에서 찾은 결함과 보정 세기의 회귀 검사 ----
+  {   // 보정 세기: 갑판 밖 약 2.5m 까지만 살린다 (옆 · 함수 · 함미 끝 모두), 상한 5m 이하
+    ok(C.assist.max <= 5 && C.assist.gain <= 0.2, 'assist stays weak ' + json(C.assist));
+    const w = newW(3), ak = w.midway.akagi, F = [Math.sin(ak.heading), 0, Math.cos(ak.heading)];
+    const pos = V.add(ww2MidwayToWorld(ak, 0, -200, 0), [0, 600, 0]);
+    const assisted = (lx, lz) => {
+      const v = [F[0] * 45, -125, F[2] * 45], deck = Object.assign(ww2MwShipCopy(ak), { halfW: Infinity, halfL: Infinity });
+      for (let k = 0; k < 6; k++) {
+        const pr = ww2MidwayPredictBomb(w, pos, v, deck), tw = ww2MidwayToWorld(pr.ship, lx, lz, 0);
+        v[0] += (tw[0] - pr.point[0]) / pr.tof; v[2] += (tw[2] - pr.point[2]) / pr.tof;
+      }
+      const a = ww2MidwayAssist(w, pos, v), d = (l) => Math.hypot(Math.max(0, Math.abs(l[0]) - ak.halfW), Math.max(0, Math.abs(l[1]) - ak.halfL));
+      return { shift: a.shift, miss: d(a.after) };
+    };
+    ok(assisted(ak.halfW + 2, 0).miss === 0, 'a bomb 2 m off the side is saved');
+    ok(assisted(ak.halfW + 4.5, 0).miss > 0 && assisted(-ak.halfW - 4.5, 40).miss > 0, 'a bomb 4.5 m off the side still misses');
+    const bow = assisted(0, ak.halfL + 4.5);
+    ok(bow.miss > 0, 'a bomb 4.5 m past the bow still misses (no long pull along the deck) ' + json(bow));
+  }
+  {   // 낮은 고도 탈출 실패 · 해면 충돌: 면역이 죽은 조종사를 되살리지 않는다
+    const w = newW(11), me = w.me;
+    me.pos[1] = WW2_CHUTE_ALT - 20; me.vel = [0, -10, 70];
+    ok(ww2Bail(w) === false && !me.alive, 'bail below the chute altitude fails');
+    ww2MissionStep(w, DT, false);
+    ok(me.hp.pilot === 0 && me.immune === false, 'the immunity floor must not revive a dead pilot ' + me.hp.pilot);
+  }
+  {   // 제한 시간 뒤(결과 단계)에는 플레이어가 투하할 수 없다
+    const w = newW(12);
+    w.midway.pilots[2].hold = () => true;
+    w.midway.t = C.timeLimit - DT / 2;
+    ww2MissionStep(w, DT, false);
+    ok(w.midway.phase === 'aftermath' && ww2MidwayRelease(w, w.me) === null && w.me.ordnance && !w.midway.playerBomb.released, 'no release after the time limit');
+  }
+  {   // 낮고 평평한 탄도가 선체를 통과하지 않는다
+    const w = newW(3), ak = ww2MwShipCopy(w.midway.akagi);
+    ak.heading = 0.4;
+    let r = null, p0 = ww2MidwayToWorld(ak, 40, 0, 12);
+    for (let x = 39; x > -60 && !r; x--) { const p1 = ww2MidwayToWorld(ak, x, 0, 12 - (40 - x) * 0.05); r = ww2MwBombCross(p0, p1, ak); p0 = p1; }
+    ok(r && r.deck && r.side && r.local[0] > ak.halfW - 1.5 && r.point[1] > 0, 'a flat bomb hits the hull side ' + json(r && r.local));
+  }
+  ok(C.dispersion.player < C.dispersion.ai, 'player dispersion below the AI');
+  return { res, fails };
+}
+function runMidwayCheck() {
+  const ctx = loadWw2();
+  return new vm.Script('(' + midwayBody.toString() + ').call(this)', { filename: 'ww2_check_midway' }).runInContext(ctx);
+}
+
+// 미드웨이 화면: 격납고 → 출격 → J · L → 결과 → 재시도 · 탈출 · 격납고. ww2Pacific 만 저장하고 영국 본토 항공전 저장은 건드리지 않는다
+function runMidwayScreenCheck() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push('midway screen: ' + m); };
+  const frames = (s, n) => { for (let i = 0; i < n; i++) { s.G.step(1 / 60); if (i % 30 === 0) s.G.render(); } };
+  const texts = (s) => { const seen = []; s.g2d.fillText = (t) => seen.push(String(t)); try { s.G.render(); } finally { delete s.g2d.fillText; } return seen; };
+  const bad = (seen, label) => { const b = seen.filter((t) => /undefined|NaN|\[object/.test(t)); ok(!b.length, label + ': bad text ' + b.slice(0, 3).join(' | ')); };
+  const store = makeStorage();
+  const s = makeScreen(fails, store);
+  s.click('mode:midway');
+  ok(s.G.S.opts.mode === 'midway', 'the MIDWAY tab selects midway');
+  s.G.render();
+  ok(!s.G.S.hits.some((h) => /^plane:|^belt:/.test(h.act)), 'no plane or belt buttons for midway: ' + s.G.S.hits.map((h) => h.act).join());
+  const hangar = texts(s);
+  bad(hangar, 'hangar');
+  ok(hangar.some((t) => t.indexOf('SBD-3') >= 0) && hangar.some((t) => t.indexOf('아카기') >= 0), 'the hangar shows the SBD and Akagi');
+  s.G.act('plane:hurricane1');
+  s.click('launch');
+  const W = s.G.world;
+  ok(W && W.mode === 'midway' && W.midway.phase === 'sbd' && W.me.key === 'sbd3' && s.G.S.opts.midwayPart === undefined, 'launch starts part 2 with the SBD');
+  if (!W) return fails;
+  frames(s, 60);
+  bad(texts(s), 'flight HUD');
+  s.key('KeyJ');
+  ok(W.me.diveBrake === true, 'J deploys the dive brake');
+  frames(s, 240);
+  ok(W.me.diveBrakeExt === 1, 'the brake opens fully');
+  s.key('KeyT'); s.key('KeyC', { shiftKey: true }); s.G.render();
+  ok(s.G.S.tgt === null, 'T with no enemy aircraft must stay empty');
+  s.key('KeyC');   // 조종석
+  s.fire('mousedown', { button: 2 }); s.G.render(); bad(texts(s), 'telescope'); s.fire('mouseup', { button: 2 });
+  const ahead = (d) => W.me.pos.map((x, i) => x + W.me.B.f[i] * d);   // 화면 VM 의 V 는 lexical 전역이라 여기서 쓸 수 없다
+  W.midway.flak.push({ pos: ahead(300), t: 0.2, kind: 'heavy' }, { pos: ahead(200), t: 0.1, kind: 'light', from: W.midway.akagi.pos.slice() });
+  W.midway.blasts.push({ pos: [ahead(800)[0], 0, ahead(800)[2]], y: 0, t0: W.t - 0.5, scale: 1.25, water: true }, { ship: W.midway.akagi, local: [0, 20], y: 17, t0: W.t - 1, scale: 1.3 });
+  s.key('KeyC');   // 체이스
+  s.G.render();
+  s.key('KeyL');
+  ok(!W.me.ordnance && W.midway.bombs.filter((b) => b.role === 'player').length === 1 && W.midway.playerBomb.released, 'L releases the bomb');
+  frames(s, 30);
+  s.key('KeyL');
+  ok(W.midway.bombs.filter((b) => b.role === 'player').length === 1, 'a second L does nothing');
+  s.key('KeyJ');
+  let n = 0;
+  while (!(W.over && W.overT > 2) && n++ < 60 * 90) s.G.step(1 / 60);
+  s.G.render();
+  ok(W.over && W.result && W.result.akagi === 'survived' && !W.result.playerBomb.hit, 'a bomb from 4,500 m misses and the result comes: ' + W.over);
+  bad(texts(s), 'result screen');
+  ok(store.data.ww2Pacific === JSON.stringify({ v: 1, akagi: 'survived' }) && !store.writes.ww2Campaign && !store.writes.ww2Pilots && !store.writes.ww2Belt, 'only ww2Pacific is saved: ' + JSON.stringify(store.writes));
+  s.click('restart');
+  ok(s.G.world && s.G.world !== W && s.G.world.mode === 'midway' && s.G.world.midway.phase === 'sbd' && s.G.S.opts.midwayPart === 2 && s.G.world.me.ordnance, 'retry starts again from part 2');
+  // 탈출 → 결과
+  s.key('Backspace'); s.key('Backspace');
+  ok(s.G.world.playerOut === 'bailed', 'Backspace twice bails out');
+  n = 0;
+  while (!(s.G.world.over && s.G.world.overT > 2) && n++ < 60 * 60) { s.G.step(1 / 60); if (n % 60 === 0) s.G.render(); }
+  ok(s.G.world.over && s.G.world.result.bailed, 'bailing out reaches the result screen');
+  s.click('hangar');
+  ok(s.G.world === null, 'back to the hangar');
+  // 일시정지 메뉴
+  s.click('mode:midway'); s.click('launch'); frames(s, 30);
+  s.key('KeyP'); bad(texts(s), 'pause'); ok(s.G.S.hits.some((h) => h.act === 'restart'), 'pause has restart');
+  s.key('Backspace');
+  // 영국 본토 항공전 임무는 그대로
+  s.click('mode:bob0710'); s.click('launch');
+  ok(s.G.world && s.G.world.mode === 'bob0710' && !s.G.world.midway && s.G.S.opts.midwayPart === undefined, 'bob0710 still launches normally');
+  frames(s, 60);
+  s.key('KeyJ'); s.key('KeyL');
+  ok(!s.G.world.me.diveBrake, 'J does nothing on a Spitfire');
+  const leak = texts(s).filter((t) => /1,000lb|DIVE BRK|아카기|\[L\]|실린더/.test(t));
+  ok(!leak.length && !s.G.world.bombs.some((b) => b.role), 'nothing of midway leaks into bob0710: ' + leak.join(' | '));
+  s.key('KeyP'); s.key('Backspace');
+  // 미드웨이로 돌아오면 새 상태이고, 일시정지 중에는 J · L 이 먹지 않는다
+  s.click('mode:midway'); s.click('launch');
+  const again = s.G.world;
+  ok(again.mode === 'midway' && again.me.ordnance && !again.me.diveBrake && again.midway.bombs.length === 0 && again.midway.t === 0 && again.midway.immune && s.G.S.tgt === null, 'midway after bob0710 starts clean');
+  s.key('KeyP'); s.key('KeyJ'); s.key('KeyL');
+  ok(again.me.ordnance && !again.me.diveBrake && again.midway.bombs.length === 0, 'J and L do nothing while paused');
+  s.key('Backspace');
+  // 새로 띄우면 지난 결과를 읽는다
+  const s2 = makeScreen(fails, store);
+  ok(s2.G.S.pacific && s2.G.S.pacific.akagi === 'survived', 'ww2Pacific is read back');
+  s2.click('mode:midway');
+  ok(texts(s2).some((t) => t.indexOf('지난 출격: 아카기 생존') >= 0), 'the hangar shows the last Pacific result');
+  return fails;
+}
+
 function runWw2Check() {
   const ctx = loadWw2();
   const out = new vm.Script(BODY, { filename: 'ww2_check' }).runInContext(ctx);
@@ -3097,10 +3479,14 @@ function runWw2Check() {
   out.fails.push(...runBob0915ScreenCheck());
   out.fails.push(...runCampaignScreenCheck());
   out.fails.push(...runBeltScreenCheck());
+  const mid = runMidwayCheck();
+  out.res.midway = mid.res;
+  out.fails.push(...mid.fails);
+  out.fails.push(...runMidwayScreenCheck());
   return out;
 }
 
-module.exports = { runWw2Check };
+module.exports = { runWw2Check, runMidwayCheck, runMidwayScreenCheck };
 
 if (require.main === module) {
   const { res, fails } = runWw2Check();
