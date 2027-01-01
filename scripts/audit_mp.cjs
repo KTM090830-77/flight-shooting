@@ -639,12 +639,9 @@ async function runAll() {
         window._MP.MP_STATE.room = { roomId: ${JSON.stringify(rH.roomId)}, hostId: ${JSON.stringify(hH.peerId)}, players: [], awacs: { commander: {} }, match: ${JSON.stringify(st6.match)} };
       `, bvm.ctx);
       bvm.sockets[0].emit('message', { data: JSON.stringify(st6) });
-      const res6 = vm.runInContext(`
+      vm.runInContext(`
         const W = window.getActiveWorldRef();
         W.mpIsAwacs = true;
-        if (W.mpMatch && W.mpMatch.conquest && W.mpMatch.conquest.radarSite) {
-          W.mpMatch.conquest.radarSite.owner = 'RED';
-        }
         // Add a friendly AI wingman and a hostile remote human
         W.wingmen.push({ id: 'AI_W1', mpBotId: 'AI_W1', alive: true, pos: [0,3000,0], ac: AIRCRAFT.f16, callsign: 'BLUE-AI-1', mpBotTeam: 'BLUE' });
         W.escorts.push({ id: 'REM_E1', peerId: 'P_REM', isRemotePlayer: true, alive: true, pos: [0,3000,0], ac: AIRCRAFT.su27, callsign: 'HUMAN-RED' });
@@ -652,8 +649,6 @@ async function runAll() {
         W._lastBotStatsSyncMs = 0;
         W._aiAwacsState = { BLUE: { hvtCd: 0, resupCd: 99, dlCd: 99, pingCd: 99, score: 0, resupplied: 0, esmSec: 0, deaths: 0, wasAlive: true }, RED: { hvtCd: 0, resupCd: 99, dlCd: 99, pingCd: 99, score: 0, resupplied: 0, esmSec: 0, deaths: 0, wasAlive: true } };
         MP_NET.step(W, 0.1);
-        const aaCheck = MP_NET.canUseAwacsBaseAa ? MP_NET.canUseAwacsBaseAa(W) : { ok: true };
-        ({ aaOk: aaCheck.ok, aaReason: aaCheck.reason || '', radarCapSec: (W.mpTelemetry && W.mpTelemetry.radarCapSec) || 0 });
       `, bvm.ctx);
       const botSyncPkt = bvm.sentPackets.find((p) => p && p.type === 'bot:stats_sync');
       assert(botSyncPkt && Array.isArray(botSyncPkt.bots), 'MPC-11 failed: bot:stats_sync not emitted');
@@ -661,7 +656,46 @@ async function runAll() {
       assert(botSyncPkt.bots.some((b) => b.callsign === 'BLUE-AI-1'), 'MPC-11 failed: friendly AI wingman missing from bot:stats_sync');
       const awSkillsSent = bvm.sentPackets.filter((p) => p && p.type === 'awacs:skill');
       assert(awSkillsSent.some((p) => p.team === 'RED' && p.skill === 'HVT'), 'MPC-10 failed: RED AI AWACS never fired HVT skill');
-      assert(res6.aaOk !== false, 'MPC-09 failed: base AA did not see conquest radarSite owner');
+      // MPC-09: the server rolls a random conquest map, and the base AA gate differs
+      // between land (radar site owner) and naval (own escorts lost) maps.
+      // Inject server-built states for both so every run checks both branches.
+      const landCq = mpSrv.createCapitalConquestState(26000, 'URBAN_CAPITAL');
+      const navalCq = mpSrv.createCapitalConquestState(26000, 'NAVAL_FLEET');
+      assert(!landCq.isNaval && navalCq.isNaval, 'MPC-09 setup failed: land/naval fixtures have wrong isNaval');
+      const aa9 = vm.runInContext(`(() => {
+        const W = window.getActiveWorldRef();
+        const rolled = W.mpMatch.conquest;
+        const check = (base, owner, blueEscorts) => {
+          const cq = JSON.parse(JSON.stringify(base));
+          cq.radarSite.owner = owner;
+          if (blueEscorts != null) cq.aliveEscorts = { BLUE: blueEscorts, RED: 2 };
+          W.mpMatch.conquest = cq;
+          const r = MP_NET.canUseAwacsBaseAa(W);
+          return { ok: r.ok, reason: r.reason || '' };
+        };
+        const land = ${JSON.stringify(landCq)};
+        const naval = ${JSON.stringify(navalCq)};
+        const out = {
+          team: W.mpTeam,
+          landRed: check(land, 'RED'),
+          landNeutral: check(land, 'NEUTRAL'),
+          landBlue: check(land, 'BLUE'),
+          navalSunk: check(naval, 'NEUTRAL', 0),
+          navalAlive: check(naval, 'RED', 2),
+        };
+        W.mpMatch.conquest = rolled;
+        return out;
+      })();`, bvm.ctx);
+      const LAND_AA_BLOCK_MSG = '레이더 사이트 점령 도중에는 기지 대공망을 가동할 수 없습니다.';
+      const NAVAL_AA_BLOCK_MSG = '아군 구축함이 남아 있을 때는 기지 대공망을 가동할 수 없습니다.';
+      const aa9Blocked = (r, msg) => r.ok === false && r.reason === msg;
+      assert(aa9.team === 'BLUE', `MPC-09 setup failed: expected BLUE, got ${aa9.team}`);
+      assert(aa9.landRed.ok === true, `MPC-09 failed: base AA did not see conquest radarSite owner (${JSON.stringify(aa9.landRed)})`);
+      // 중립 레이더에서도 기지 대공 가동은 의도된 동작
+      assert(aa9.landNeutral.ok === true, `MPC-09 failed: base AA blocked on a neutral land radar site (${JSON.stringify(aa9.landNeutral)})`);
+      assert(aa9Blocked(aa9.landBlue, LAND_AA_BLOCK_MSG), `MPC-09 failed: base AA open while own team holds the radar site (${JSON.stringify(aa9.landBlue)})`);
+      assert(aa9.navalSunk.ok === true, `MPC-09 failed: base AA blocked after own escorts sunk (${JSON.stringify(aa9.navalSunk)})`);
+      assert(aa9Blocked(aa9.navalAlive, NAVAL_AA_BLOCK_MSG), `MPC-09 failed: naval base AA open while escorts alive (${JSON.stringify(aa9.navalAlive)})`);
 
       await Promise.all([cH.close(), cG.close()]);
       ok('Scenario 6: SRV-02 + MPC-09 + MPC-10 + MPC-11 Conquest base AA, AI AWACS & bot stats');

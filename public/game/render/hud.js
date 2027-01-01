@@ -1752,7 +1752,7 @@ function drawMap(ctx, W, view) {
     const skBtns = [
       { k: 'RESUPPLY', lbl: `[F2] 전군 무장 재보급 ${cdM.resupply > 0 ? Math.ceil(cdM.resupply) + 's' : 'OK'}`, col: '#54f0a0', act: 'skill' },
       { k: 'DL_BOOST', lbl: `[F4] DL 강화(급강하) ${cdM.dlBoost > 0 ? Math.ceil(cdM.dlBoost) + 's' : 'OK'}`, col: '#38f2ff', act: 'skill' },
-      { k: 'BASE_AA', lbl: aaChkM.ok ? '[F5] 🛡 기지 대공 사통 진입 (가능!)' : '[F5] 기지 대공 (적 레이더 점령 시)', col: aaChkM.ok ? '#ffd166' : '#64748b', act: 'baseAa' },
+      { k: 'BASE_AA', lbl: aaChkM.ok ? '[F5] 🛡 기지 대공 사통 진입 (가능!)' : (cqMap && cqMap.isNaval ? '[F5] 항모 대공(호위함 전멸 시)' : '[F5] 기지 대공(레이더 점령 중 사용 불가)'), col: aaChkM.ok ? '#ffd166' : '#64748b', act: 'baseAa' },
     ];
     for (const sb of skBtns) {
       drawChamferBox(ctx, px, py2, pw, 24, 'rgba(10,32,36,0.92)', sb.col, 4, 1.3);

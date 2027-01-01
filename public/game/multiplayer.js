@@ -4203,7 +4203,14 @@
       return { ok: false, reason: '저공 지원(DL 강화) 중에는 기지 대공을 조작할 수 없습니다.' };
     }
     if (!isEnemyAsmThreatActive(W)) {
-      return { ok: false, reason: '적이 레이더 사이트를 점령했을 때만 기지 대공을 조작할 수 있습니다.' };
+      const cqNavRef = (W.mpMatch && W.mpMatch.conquest) || (MP_STATE.room && MP_STATE.room.match && MP_STATE.room.match.conquest);
+      const blockedByNaval = !!(cqNavRef && cqNavRef.isNaval);
+      return {
+        ok: false,
+        reason: blockedByNaval
+          ? '아군 구축함이 남아 있을 때는 기지 대공망을 가동할 수 없습니다.'
+          : '레이더 사이트 점령 도중에는 기지 대공망을 가동할 수 없습니다.',
+      };
     }
     const aa = ensureMpBaseAaState(W);
     if (aa && aa.repairT > 0) {
