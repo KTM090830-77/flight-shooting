@@ -287,6 +287,7 @@ function ww2StepBombs(world, dt) {
 function ww2NewMission(opts, seed) {
   const o = opts || {};
   if (o.mode === 'midway') return ww2MidwayNew(o, seed);   // 미드웨이는 midway.js 가 맡는다 (WW2_MISSIONS 에 없다)
+  if (o.mode === 'deck') return ww2DeckNew(o, seed);       // 착함 연습은 deck.js 가 맡는다
   const world = ww2NewWorld(seed);
   Object.assign(world, {
     mode: o.mode || 'duel', skill: o.skill || 'regular', events: [], ships: [], objectives: [], bombs: [], splashes: [], blasts: [], form: null, field: null,
@@ -515,7 +516,7 @@ function ww2TakeOver(world) {
 function ww2Bail(world) {
   if (world.mode === 'midway') return ww2MidwayBail(world);   // 태평양: 바다에 내린다 (영국 해안 판정 없음)
   const me = world.me;
-  if (world.playerOut || me.onGround || me.hp.pilot <= 0 || me.pos[1] <= 1.5) return false;
+  if (world.mode === 'deck' || world.playerOut || me.onGround || me.hp.pilot <= 0 || me.pos[1] <= 1.5) return false;   // 착함 연습에는 탈출이 없다
   if (me.pos[1] < WW2_CHUTE_ALT) {   // 낙하산이 펴지기 전에 닿는다
     me.hp.pilot = 0;
     ww2Kill(me, '낙하산이 펴지지 않음');
@@ -622,6 +623,7 @@ function ww2RequestEnd(world) {
 
 function ww2MissionStep(world, dt, playerFire) {
   if (world.mode === 'midway') { ww2MidwayStep(world, dt, playerFire); return; }
+  if (world.mode === 'deck') { ww2DeckMissionStep(world, dt); return; }
   world.t += dt;
   const cfg = ww2MissionCfg(world.mode), bob = !!cfg;   // bob: 폭격 임무
   if (world.form) world.form.pos[2] += world.form.speed * dt;

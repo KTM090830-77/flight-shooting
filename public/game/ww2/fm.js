@@ -179,7 +179,10 @@ function ww2Substep(p, dt) {
     if (p.pos[1] <= 0) { p.pos[1] = 0; p.vel = [0, 0, 0]; }
     return;
   }
-  if (p.onGround) { ww2GroundStep(p, dt); return; }
+  // p.surface(움직이는 갑판, deck.js)가 있으면 갑판 위는 갑판 상대 좌표로, 공중은 바람 속 공기 좌표로 적분한다. 없으면 지면 높이 0 · 바람 없음
+  if (p.onGround) { if (p.surface) ww2DeckGroundStep(p, dt); else ww2GroundStep(p, dt); return; }
+  const wind = p.surface ? p.surface.wind : null;
+  if (wind) p.vel = V.sub(p.vel, wind);   // 여기부터 p.vel 은 대기속도 벡터 (균일한 바람이라 관성 좌표다)
   const speed = Math.max(1, V.len(p.vel));
   const vh = V.mul(p.vel, 1 / speed);
   const rho = ww2Rho(p.pos[1]);
@@ -295,7 +298,9 @@ function ww2Substep(p, dt) {
     if (p.immune) ww2ImmuneFloor(p);   // 치명타 면역: 엔진 하한과 화재 타이머를 묶는다
     else if (p.fire > (spec.bomber ? 30 : 22)) ww2Kill(p, '화재');
   }
-  ww2Contact(p);
+  if (!wind) { ww2Contact(p); return; }
+  p.vel = V.add(p.vel, wind); p.pos = V.madd(p.pos, wind, dt);   // 대지 좌표로 돌려놓는다
+  ww2DeckContact(p);
 }
 
 // 바퀴나 동체가 지면·수면에 닿았는지

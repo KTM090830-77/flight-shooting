@@ -17,7 +17,7 @@ Select-String -Path public/game/sim/*.js -Pattern 'function stepRadar\b'
 5. render: `render/aircraft_gl` → `world` → `aircraft_models` → `aircraft_rig` → `hud` → `ui`
 6. UI/MP: `replay.js` → `techtree.js` → `wingman.js` → `multiplayer.js` → `mp/cutscene` → `mp/ui` → `battlepass_ui.js` → `main.js`
 
-2차대전(`ww2/index.html`): `../math` → `../render/aircraft_gl` → `../render/hud` → `../render/ui` → `data` → `fm` → `guns` → `ai` → `mission` → `midway` → `campaign` → `models` → `midway_scene` → `cinema` → `ui` → `sound` → `main`
+2차대전(`ww2/index.html`): `../math` → `../render/aircraft_gl` → `../render/hud` → `../render/ui` → `data` → `fm` → `guns` → `ai` → `mission` → `midway` → `deck` → `campaign` → `models` → `midway_scene` → `cinema` → `ui` → `sound` → `main`
 
 이름이 겹치는 파일: `data/core.js`≠`sim/core.js`, `data/techtree.js`(데이터)≠`techtree.js`(UI), `ai.js`≠`ww2/ai.js`.
 
@@ -90,6 +90,7 @@ Select-String -Path public/game/sim/*.js -Pattern 'function stepRadar\b'
 - `ai.js` | 214 | 전투기·폭격기 AI | `ww2AiStep`, `ww2PickTarget`, `ww2BomberStep`, `ww2Recover`
 - `mission.js` | 801 | 임무 규칙(DOM 없음). 07-10 · 08-18 · 09-15(`WW2_BOB0915`, 두 파). `ww2NewMission` · `ww2MissionStep` 첫머리가 미드웨이를 `midway.js` 로 넘긴다 | `ww2NewMission`(287), `ww2MissionCfg`(166), `ww2BuildAirfieldTargets`(179), `ww2SpawnWave`(396), `ww2NextWave`(456), `ww2WaveResult`(538), `ww2Result`(563), `ww2MissionStep`(623), `ww2StepWaveRules`(711), `ww2StepBob`(751)
 - `midway.js` | 1139 | 미드웨이 임무 규칙(DOM 없음, `WW2_MISSIONS` 미등록, 임무 키 `midway`). 1부 VT-3 의 TBD 뇌격(히류) · 2부 VB-6 의 SBD 급강하 폭격(아카기): 폭탄 탄도 · 대공포 · 게이지 · 결과 | `WW2_MIDWAY`(32), `ww2MidwayNew`(242), `ww2MidwayStartDive`(259), `ww2MidwayStep`(500), `ww2MidwayResult`(707), `WW2_MIDWAY1`(741), `ww2MidwayStartTorpedo`(764), `ww2MidwayStepTorpedo`(805)
+- `deck.js` | 420 | 움직이는 항모 착함 · 이함 연습(DOM 없음, 모드 `deck`, `p.surface`): 갑판 활주 · 와이어 · 접지 판정 · LSO · 자동 조종 | `ww2DeckStart`, `ww2DeckStep`, `ww2DeckContact`, `ww2DeckLso`, `ww2DeckAutopilot`
 - `campaign.js` | 229 | 영국 본토 항공전 캠페인 전황·임무 순서(3개)·손실 감산 | `WW2_CAMPAIGN_ORDER`(8), `ww2CampBriefing`(168), `ww2CampLossCut`, `ww2CampApplyResult`(205)
 - `models.js` | 427 | 3D 모델(SBD-3 · TBD-1 · A6M2 포함, `markType` `us` · `hinomaru`) | `ww2BuildModel`(7), `WW2_MODELS`(344)
 - `midway_scene.js` | 885 | 미드웨이 바다 · 구름 · 항모 · 대공포 · 어뢰 · 폭발 그리기(화면 전용) | `ww2DrawSea`, `ww2DrawCarrier`, `ww2DrawFlak`, `ww2DrawTorpedoes`, `ww2DrawBlast`

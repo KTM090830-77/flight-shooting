@@ -201,7 +201,58 @@ function ww2SbdExtras(wing, dih) {
   fin([[0, -0.08, -0.36], [0, -0.30, -0.80], [0, -0.30, -0.64], [0, -0.12, -0.40]]);  // 아래
   fin([[0.08, 0, -0.36], [0.30, 0, -0.80], [0.30, 0, -0.64], [0.12, 0, -0.40]]);      // 오른쪽
   fin([[-0.08, 0, -0.36], [-0.30, 0, -0.80], [-0.30, 0, -0.64], [-0.12, 0, -0.40]]);  // 왼쪽
+  // 착륙장치(part 'gear')와 착함 고리(part 'hook'). 맨 끝에 붙이므로 위 면의 순서와 내용은 그대로이고, ww2DrawModel 이 옵션 gear · hook 이 참일 때만 그린다.
+  ww2SbdGearFaces(add);
   return out;
+}
+
+// SBD-3 착륙장치와 착함 고리의 면. add(pts, col, part). 좌표는 기체 중심 기준(y 위, z 앞). 모델 원점은 data.js sbd3 gearH = 2.0 이므로 주 바퀴 바닥이 y = -2.0 이다.
+//  주 바퀴 2: 날개 아래 x = ±1.55, 바퀴 지름 0.76 폭 0.24, 날개 앞쪽(z 0.55)에 달린 외팔 받침다리. 받침다리는 포크(두 판)와 윗부분 완충기(올레오)
+//  꼬리바퀴 1: 중심선, 지름 0.34. 바닥도 y = -2.0 이다(시뮬레이션의 지상 접촉은 수평 한 줄 gearH 이므로 세 바퀴가 같은 높이에 닿는다. 실기는 꼬리가 더 내려앉는다)
+//  착함 고리 1: 뒷동체 아래(z -4.3)에서 뒤로 45도로 내려가 끝이 위로 굽는다. 끝점 y = -1.85 · z = -5.95, 굽은 끝 y = -1.62 · z = -6.08 (갑판 0.15m 위, 날개 끝 반경 6.34m 안)
+function ww2SbdGearFaces(add) {
+  const TIRE = [24, 24, 26], HUB = [118, 122, 128], LEG = [104, 108, 114], OLEO = [140, 144, 150], HOOK = [44, 46, 52];
+  // 축이 x 인 원통: 중심 [cx, cy, cz], 반지름 r, 폭 w, 옆면 n각. 옆면은 타이어 색, 양쪽 마개 둘(허브 원판 포함)
+  const wheel = (cx, cy, cz, r, w, n, hubR) => {
+    const ring = (x, rr) => Array.from({ length: n }, (_, k) => { const a = k / n * Math.PI * 2; return [x, cy + Math.cos(a) * rr, cz + Math.sin(a) * rr]; });
+    const a = ring(cx - w / 2, r), b = ring(cx + w / 2, r);
+    for (let k = 0; k < n; k++) add([a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]], TIRE, 'gear');
+    add(a.slice().reverse(), TIRE, 'gear'); add(b, TIRE, 'gear');
+    const hl = ring(cx - w / 2 - 0.004, hubR), hr = ring(cx + w / 2 + 0.004, hubR);
+    add(hl.slice().reverse(), HUB, 'gear'); add(hr, HUB, 'gear');
+  };
+  // 상자: x0 < x1, y0 < y1, z0 < z1
+  const box = (x0, x1, y0, y1, z0, z1, col, part) => {
+    add([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], col, part);
+    add([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], col, part);
+    for (const x of [x0, x1]) add([[x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1]], col, part);
+    for (const z of [z0, z1]) add([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], col, part);
+  };
+  const XS = 1.55, ZS = 0.55, RW = 0.38, YAX = -2.0 + RW;   // 주 바퀴 x · z · 반지름 · 축 높이
+  for (const s of [-1, 1]) {
+    const mx = (a, b) => (s > 0 ? [XS + a, XS + b] : [-XS - b, -XS - a]);   // 좌우 거울
+    wheel(s * XS, YAX, ZS, RW, 0.24, 12, 0.16);
+    let [x0, x1] = mx(-0.10, 0.10); box(x0, x1, -0.95, -0.50, ZS - 0.09, ZS + 0.09, OLEO, 'gear');     // 윗부분 완충기
+    [x0, x1] = mx(0.12, 0.17); box(x0, x1, YAX - 0.04, -0.95, ZS - 0.07, ZS + 0.07, LEG, 'gear');        // 포크 바깥 판
+    [x0, x1] = mx(-0.17, -0.12); box(x0, x1, YAX - 0.04, -0.95, ZS - 0.07, ZS + 0.07, LEG, 'gear');     // 포크 안쪽 판
+  }
+  // 꼬리바퀴
+  wheel(0, -2.0 + 0.17, -5.3, 0.17, 0.10, 10, 0.08);
+  box(-0.05, 0.05, -1.83, -0.02, -5.36, -5.20, LEG, 'gear');
+  // 착함 고리: 사각 단면 막대 둘(몸통 쪽 긴 막대, 끝의 굽은 갈고리)과 동체 아래 경첩 덮개
+  const bar = (A, B, h) => {
+    const dy = B[1] - A[1], dz = B[2] - A[2], l = Math.hypot(dy, dz), ny = dz / l, nz = -dy / l;   // 막대와 x 에 수직인 방향
+    const P = (p, sx, sp) => [sx * h, p[1] + ny * h * sp, p[2] + nz * h * sp];
+    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let k = 0; k < 4; k++) {
+      const [sa, pa] = c[k], [sb, pb] = c[(k + 1) % 4];
+      add([P(A, sa, pa), P(A, sb, pb), P(B, sb, pb), P(B, sa, pa)], HOOK, 'hook');
+    }
+    add(c.map(([sx, sp]) => P(B, sx, sp)), HOOK, 'hook');
+  };
+  bar([0, -0.18, -4.3], [0, -1.85, -5.95], 0.045);
+  bar([0, -1.85, -5.95], [0, -1.62, -6.08], 0.045);
+  box(-0.10, 0.10, -0.26, -0.10, -4.5, -4.1, HOOK, 'hook');
 }
 
 // 상선: 선체, 선교, 굴뚝, 돛대. z 가 선수 방향

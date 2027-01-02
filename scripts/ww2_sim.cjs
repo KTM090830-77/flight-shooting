@@ -23,9 +23,9 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 
 const GAME = path.join(__dirname, '..', 'public', 'game');
 // ww2_check.cjs 의 FILES 와 같은 목록·순서. 그쪽에 파일이 늘면 여기도 늘린다.
-const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/midway.js', 'ww2/campaign.js', 'ww2/models.js'];
+const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/midway.js', 'ww2/deck.js', 'ww2/campaign.js', 'ww2/models.js'];
 // 나중에 늘어난 파일: 이보다 먼저 만든 기준 사본(identity --base)에는 없어도 된다 (없으면 빼고 싣는다)
-const ADDED_LATER = ['ww2/midway.js'];
+const ADDED_LATER = ['ww2/midway.js', 'ww2/deck.js'];
 // midway 의 조준 오차 흉내 [옆 σ, 앞뒤 σ (배 좌표 m), 흔들림 m, 투하 고도 σ m, 투하 고도 고정 변화 m(기본 550m 에서)]. low500 · low450 은 회복 여유 측정용. auto 는 오차 없음, naive 는 기수를 지금 보이는 갑판 중앙에 얹는 조준
 const MIDWAY_AIMS = { auto: [0, 0, 0, 0], careful: [12, 30, 3, 60], rough: [30, 70, 6, 120], naive: [0, 0, 3, 0], low500: [0, 0, 0, 0, -50], low450: [0, 0, 0, 0, -100] };
 const SEEDS_TUNE = 49, SEEDS_CONFIRM = 98, SEEDS_IDENTITY = 5;

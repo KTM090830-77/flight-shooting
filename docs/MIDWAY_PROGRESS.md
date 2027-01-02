@@ -154,3 +154,17 @@
 - 검증: ww2_check OK, audit 0건, 07-10 identity 20/20, ww2_sim midway 는 5,000m 표와 같은 값.
 - 프레임(sim+render, 헤드리스 소프트웨어 그리기, 평균 ms): 1부 13~17, 2부 21~22, 진입 장면 30~38(고치기 전 130).
 - 남은 것(설계 판단): 급강하 중 구름이 수 초 동안 아카기를 가린다. 조준경 안에 녹색 비행경로 표식이 남는다. 1024x640 에서 무전 창이 내 기체를 가리고 임무 카드 · 나침반, 격납고 제원 줄이 겹친다(영국 임무와 공통). 귀로 듣는 소리 확인.
+
+### 6-B 작업 노트 (움직이는 항모 착함 · 이함 연습)
+
+- [완료] `ww2/deck.js` 신설(DOM 없음). 로드 순서 `midway.js → deck.js → campaign.js`, ww2_check · ww2_sim `FILES` 갱신(ww2_sim `ADDED_LATER` 에도 추가).
+- [완료] 표면: `p.surface`(항모)가 있을 때만 `fm.js` `ww2Substep` 이 갑판 활주(`ww2DeckGroundStep`) · 바람 속 공기 좌표 적분 · 접지 판정(`ww2DeckContact`)을 쓴다. 없으면 기존 경로 그대로.
+- [완료] `mission.js`: 모드 `'deck'` 분기(`ww2DeckNew` · `ww2DeckMissionStep`), 착함 연습에는 탈출 없음. `main.js`: LSO 무전, Y 키, 바다 · 항모 그리기, 암전, 카메라 갑판 하한. `ui.js`: 격납고 '착함' 탭, HUD 카드 · LSO · 알림, 속도 테이프=대기속도, 고도 테이프=갑판 기준. `index.html` 도움말.
+- 다음 단계(인터미션)가 쓸 함수: `ww2DeckShip(name, o)`, `ww2DeckStart(world, ship, { start: 'approach'|'launch', assist })`, `ww2DeckStep(world, dt)`(world.t 는 부르는 쪽), `ww2DeckPlace(world, to)`, `ww2DeckToggleAuto(world)`, `ww2DeckAutopilot(world, ww2DeckPilotState(), dt)`. 상태 `world.deck{phase: approach|rollout|trap|stopped|launch|airborne|failed, task, attempts, wire, last, landings, launches, bolters, crashes, fails, auto, fade, lso}`.
+- 주의: `ww2DeckStart` 는 `world.planes` 를 SBD 한 대로 바꾼다. Yorktown 은 `ww2DeckShip('yorktown')` (치수 같음).
+- 측정(49시드, dt 1/60): 자동 착함 49/49(전부 3번 와이어, 침하 1.89m/s), 사람 흉내 38/49=78%(와이어 1~6: 2,3,7,6,12,8, 침하 평균 2.0 최대 2.9m/s, 실패 11건 전부 볼터). 폭탄 적재 이함 49/49 둘 다, 활주 자동 209m · 사람 흉내 평균 215 최대 229m.
+- 사람 흉내 값(`WW2_DECK_HUMAN`)은 목표 범위에 맞춰 골랐다. 키를 1/4 단위로 거칠게 누르고 이득이 큰 첫 설정은 14/49(하강률 · 램프 충돌)였다. 실제 난이도는 소유자 시험으로 정한다.
+- 손을 놓으면 프로펠러 토크로 왼쪽으로 기운다(8초에 15도, 약 24초에 바다). 비행 모델은 바꾸지 않았다.
+- 검사: ww2_check `runDeckCheck` · `runDeckScreenCheck`. 07-10 identity 20/20, 08-18 · 09-15 24/24, midway 2부 49시드 표 동일(모두 `base_deck` 기준).
+- 교차 검증에서 고침: 한 기체의 두 번째 볼터가 안내 · 횟수에 빠지던 것, 갑판 끝에서 굴러 떨어질 때 '다시 떴다' 안내, 폭 1118 미만 화면에서 무전 창이 실패 원인 · 착함 결과 · [Y] 안내를 가리던 것(착함 알림을 y=180 으로). ww2_check `runDeckScreenCheck` 에 검사 추가.
+- 남은 것(설계 판단): 이함 성공 뒤 접근 위치로 옮겨지기 전에 추락하면 이함 실패로 센다. 자동 조종 중 G 로 착륙장치를 올리면 그대로 실패한다. 체이스 시점에서는 접근 중 내 기체가 항모를 가린다(조종석 C 는 보인다). 키를 길게 누르는 입력 흉내는 성공률이 0~30% 대까지 떨어진다.

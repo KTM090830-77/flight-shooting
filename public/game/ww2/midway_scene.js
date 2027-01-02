@@ -17,7 +17,12 @@
 //         deckY, halfW, halfL, hits:[{ local:[x,z], t }], fire:0~1, sinkT }
 //       t   : 세계 시간(초). hit.t 도 같은 시계의 "명중한 시각"이다(나이 = t - hit.t. hit.t 가 없으면 오래된 것으로 본다).
 //       sinkT: 침몰 시작 뒤 경과 초(0 이하면 정상). 150 초에 걸쳐 섬 쪽으로 기울며 함수부터 가라앉고, 150 초가 되면 그리지 않는다.
-//       opt : { wind:[wx,wz] 연기 방향(기본 위와 같음) }
+//       opt : { wind:[wx,wz] 연기 방향(기본 위와 같음),
+//              deckCrew:{ at:[x,z], t } 미국 항모(enterprise · yorktown)에서만: 갑판 위 재정비 장면(주기한 SBD 2기 · 폭탄 수레 · 작업 인원).
+//              at 은 함선 로컬 장면 중심, t 는 인원 동작 시각(초). 주지 않으면 갑판은 비어 있다 }
+//       name 'enterprise' (함번 6) · 'yorktown' (함번 5): Yorktown 급 미국 항모. 치수와 내보내는 상수 WW2_DECK_WIRES · WW2_US_DECK 는 아래 "미국 항모" 절.
+//       갑판은 근평면 곁 점이 화면에서 수만 px 로 튀어도 화면 사각형으로 잘라 그리므로 갑판 위 2m 까지 가까워져도 모양이 그대로다(_mwClipScreen).
+//       그리는 순서는 항모 → 기체. 기체(WebGL)는 항상 항모 위에 덮어 그려지므로 갑판에 선 기체가 갑판에 묻히지 않는다.
 //       여러 척이면 카메라에서 먼 배부터 부른다. 그리는 쪽이 따로 깊이 정렬하지 않는다.
 //   ww2DrawFlak(ctx, flakList, t)
 //       flakList: [{ pos:[x,y,z], t:나이(s), kind:'heavy'|'light', from?:[x,y,z] 또는 vel?:[vx,vy,vz] }]
@@ -45,7 +50,37 @@ function _mwSh(base, k) {   // 색 * 밝기, 양자화해서 문자열을 기억
 const _mwMixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const _mwRgb = (c, a) => a === undefined ? 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')' : 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + a + ')';
 const _mwCl = (x, a, b) => x < a ? a : x > b ? b : x;
-const _mwSx = new Float64Array(96), _mwSy = new Float64Array(96);
+const _mwSx = new Float64Array(256), _mwSy = new Float64Array(256);
+const _mwClA = new Float64Array(1024), _mwClB = new Float64Array(1024);
+// 화면 좌표 다각형(_mwSx · _mwSy 의 앞 n 개)을 화면 사각형(사방 M px 여유)으로 자른다 (Sutherland-Hodgman). 결과를 같은 배열에 돌려주고 점 수를 반환한다.
+// 근평면 바로 곁의 점은 화면 좌표가 수만 ~ 수백만 px 로 튀는데, 그대로 두면 캔버스가 좌표를 뭉개서(예전에는 ±30000 으로 잘랐다) 갑판 가장자리가 비뚤어진다.
+// 직선은 투영 뒤에도 직선이므로 화면에서 자르면 모양이 그대로다.
+function _mwClipScreen(n, M) {
+  let src = _mwClA, dst = _mwClB, cnt = n;
+  for (let i = 0; i < n; i++) { src[2 * i] = _mwSx[i]; src[2 * i + 1] = _mwSy[i]; }
+  for (let e = 0; e < 4; e++) {
+    const vert = e < 2, bound = e === 0 ? -M : e === 1 ? VW + M : e === 2 ? -M : VH + M, keepHi = e === 0 || e === 2;   // 0,1: x 경계(왼 · 오른), 2,3: y 경계(위 · 아래)
+    let m = 0;
+    for (let i = 0; i < cnt; i++) {
+      const j = i + 1 === cnt ? 0 : i + 1;
+      const ax = src[2 * i], ay = src[2 * i + 1], bx = src[2 * j], by = src[2 * j + 1];
+      const av = vert ? ax : ay, bv = vert ? bx : by;
+      const ina = keepHi ? av >= bound : av <= bound, inb = keepHi ? bv >= bound : bv <= bound;
+      if (ina) { if (m + 2 > 1024) break; dst[m++] = ax; dst[m++] = ay; }
+      if (ina !== inb) {
+        const t = (bound - av) / (bv - av);
+        if (m + 2 > 1024) break;
+        dst[m++] = vert ? bound : ax + (bx - ax) * t; dst[m++] = vert ? ay + (by - ay) * t : bound;
+      }
+    }
+    cnt = m >> 1;
+    if (cnt < 3) return 0;
+    const sw = src; src = dst; dst = sw;
+  }
+  if (cnt > 256) cnt = 256;
+  for (let i = 0; i < cnt; i++) { _mwSx[i] = src[2 * i]; _mwSy[i] = src[2 * i + 1]; }
+  return cnt;
+}
 
 function _mwClipNear(cp) {
   const out = [];
@@ -60,20 +95,21 @@ function _mwClipNear(cp) {
 function _mwFillCam(ctx, cp, col, seam) {
   let p = cp;
   for (let i = 0; i < cp.length; i++) if (cp[i][2] < 1) { p = _mwClipNear(cp); break; }
-  const n = p.length < 96 ? p.length : 96;
+  let n = p.length < 96 ? p.length : 96;
   if (n < 3) return;
   const hx = VW / 2, hy = VH / 2, F = FOCAL;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (let i = 0; i < n; i++) {
     const c = p[i], z = c[2];
-    let x = hx + c[0] / z * F, y = hy - c[1] / z * F;
-    if (x > 30000) x = 30000; else if (x < -30000) x = -30000;
-    if (y > 30000) y = 30000; else if (y < -30000) y = -30000;
+    const x = hx + c[0] / z * F, y = hy - c[1] / z * F;
+    if (x !== x || y !== y) return;   // NaN
     _mwSx[i] = x; _mwSy[i] = y;
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
   if (x1 < 0 || x0 > VW || y1 < 0 || y0 > VH) return;
   if (x1 - x0 < 0.35 && y1 - y0 < 0.35) return;
+  // 화면에서 수천 px 넘게 벗어나는 다각형(근평면 곁의 갑판 · 선체)은 화면 사각형으로 잘라서 그린다
+  if (x0 < -4000 || x1 > VW + 4000 || y0 < -4000 || y1 > VH + 4000) { n = _mwClipScreen(n, 600); if (n < 3) return; }
   ctx.beginPath(); ctx.moveTo(_mwSx[0], _mwSy[0]);
   for (let i = 1; i < n; i++) ctx.lineTo(_mwSx[i], _mwSy[i]);
   ctx.closePath(); ctx.fillStyle = col; ctx.fill();
@@ -352,11 +388,43 @@ const _MW_HULL = [
   [0.50 * 0.86, -0.985, 0.60, -1.00], [0.90 * 0.86, -0.93, 0.99, -0.96], [0.86, -0.80, 0.99, -0.82], [0.86, 0.42, 0.99, 0.42],
   [0.95 * 0.86, 0.70, 0.96, 0.72], [0.72 * 0.86, 0.88, 0.80, 0.93], [0.38 * 0.86, 0.97, 0.45, 1.00], [0, 1.02, 0, 1.04],
 ];
-function _mwHullLoop(W, L) {   // 시계 방향 한 바퀴: [[wx,wz,tx,tz], ...]
-  const R = _MW_HULL.map((h) => [h[0] * W, h[1] * L, h[2] * W, h[3] * L]);
+function _mwHullLoop(W, L, tbl) {   // 시계 방향 한 바퀴: [[wx,wz,tx,tz], ...]
+  const R = (tbl || _MW_HULL).map((h) => [h[0] * W, h[1] * L, h[2] * W, h[3] * L]);
   const Lf = R.slice(0, R.length - 1).reverse().map((h) => [-h[0], h[1], -h[2], h[3]]);
   return R.concat(Lf);
 }
+
+// ---------- 미국 항모 (Yorktown 급: CV-5 요크타운 · CV-6 엔터프라이즈) ----------
+// 로컬 좌표: x 우현(+), z 선수(+), y 위. 원점은 비행갑판 중심(수면 위 deckY).
+// 실측 (web_fetch 로 확인): 비행갑판 814ft x 86ft = 약 248 x 26m (Wikipedia Yorktown-class; 다른 자료는 802ft = 244.5m), 승강기 3기 모두 중심선, 각 48 x 44ft = 약 15 x 13m,
+//   수선 너비 83ft 3in = 25.4m, 전장 809ft 9in = 246.8m, 우현 함교(섬) 1개, 제동장치 Mark IV Mod 3A (16,000lb 기체를 85mph 에서 세운다).
+// 설계값 (확인하지 못해 장면에 맞춰 정했다): 갑판 높이 17.5m(수면 위), 섬의 위치 · 크기, 승강기의 앞뒤 위치와 15m 가 앞뒤 · 13m 가 좌우라는 방향,
+//   제동 와이어의 개수(6줄)와 간격(6m), 갑판 색(목재), 선체 색, 함번을 섬 옆면에 흰 숫자로 그리는 것(1942-06 에는 갑판에 함번이 없었다).
+// 내보내는 상수:
+//   WW2_DECK_WIRES : 제동 와이어의 함선 로컬 z(m) 배열. 함미 쪽에서 선수 쪽 순(값이 커지는 순서)이다. 착함하는 기체가 처음 만나는 것이 [0]
+//   WW2_US_DECK    : { W, L, deckY, island:[x0,x1,z0,z1,높이], elevators:[z중심...], elevHW, elevHL } — 충돌 · 착함 판정용 (그림과 같은 값)
+const WW2_DECK_WIRES = [-111, -105, -99, -93, -87, -81];
+const WW2_US_DECK = { W: 13, L: 124, deckY: 17.5, island: [8.5, 14.3, 2, 30, 13], elevators: [58, -6, -70], elevHW: 6.7, elevHL: 7.3 };
+// 선체 평면(오른쪽 반쪽). 비행갑판과 선체 길이가 거의 같고 함미에서 갑판이 조금 튀어나온다
+const _MW_HULL_US = [
+  [0.62, -0.955, 0.86, -0.975], [0.90, -0.90, 0.98, -0.93], [0.93, -0.75, 1.00, -0.78], [0.93, 0.45, 1.00, 0.45],
+  [0.88, 0.72, 0.97, 0.74], [0.62, 0.90, 0.80, 0.93], [0.28, 0.975, 0.45, 0.99], [0, 1.0, 0, 1.0],
+];
+const _MW_COL_US = {
+  hull: _mwC(70, 84, 100), foul: _mwC(92, 46, 38), hullTop: _mwC(96, 108, 120), dark: _mwC(20, 24, 26), deck: _mwC(120, 96, 66), deckSide: _mwC(58, 64, 70),
+  island: _mwC(98, 110, 124), islandTop: _mwC(112, 124, 138), funnel: _mwC(44, 48, 54), black: _mwC(26, 28, 30), plane: _mwC(150, 156, 146), planeTop: _mwC(164, 170, 158),
+  cowl: _mwC(30, 34, 38), mast: _mwC(60, 62, 66), gun: _mwC(92, 98, 100),
+};
+function _mwStyleUs(num) {   // 스타일마다 새 객체(선체 표는 복사)
+  return {
+    W: WW2_US_DECK.W, L: WW2_US_DECK.L, deckY: WW2_US_DECK.deckY, island: 1, plan: 'us', planes: 0, open: false, us: true, num,
+    hull: _MW_HULL_US.map((h) => h.slice()), col: _MW_COL_US,
+    // 비행갑판 윤곽: 뒤가 곧은 직사각형, 앞 끝이 좁아진다
+    deckPts: (W, L) => [[-W, -L], [W, -L], [W, L * 0.80], [W * 0.80, L * 0.93], [W * 0.5, L], [-W * 0.5, L], [-W * 0.80, L * 0.93], [-W, L * 0.80]],
+  };
+}
+_MW_STYLES.enterprise = _mwStyleUs('6');
+_MW_STYLES.yorktown = _mwStyleUs('5');
 
 function ww2DrawCarrier(ctx, ship, t, opt) {
   if (!ship || !ship.pos) return;
@@ -424,22 +492,29 @@ function ww2DrawCarrier(ctx, ship, t, opt) {
   };
   const lowCam = camL[1] < deckY;   // 카메라가 갑판보다 낮으면 갑판 위 물체를 선체보다 먼저 그려 선체가 가리게 한다
   const soot = 1 - 0.22 * fire;
-  const loop = _mwHullLoop(W, L), yTop = deckY - 2.5;
+  const loop = _mwHullLoop(W, L, sty.hull), yTop = deckY - 2.5;
+  const CL = sty.col || _MW_COL;   // 색표: 미국 항모는 자기 색표
+  const deckPts = sty.deckPts ? sty.deckPts(W, L) : [[-W, -L], [W, -L], [W, L * 0.90], [W * 0.62, L], [-W * 0.62, L], [-W, L * 0.90]];
   const isDD = sty.plan === 'escort';
   const yDeck = isDD ? deckY : deckY - 1.6;
 
   const drawDeckObjects = () => {
     if (isDD) { _mwEscortTop(ctx, polyL, boxL, W, L, deckY, camL); return; }
-    const pts = [[-W, -L], [W, -L], [W, L * 0.90], [W * 0.62, L], [-W * 0.62, L], [-W, L * 0.90]];
+    const pts = deckPts;
     // 갑판 윗면과 표식
     if (camL[1] > deckY) {
-      polyL(pts.map((q) => [q[0], deckY, q[1]]), _mwSh(_MW_COL.deck, ky1 * soot), false);
-      if (pxLen > 30) _mwDeckMarks(polyL, W, L, deckY, sty, ky1 * soot, pxLen);
+      polyL(pts.map((q) => [q[0], deckY, q[1]]), _mwSh(CL.deck, ky1 * soot), false);
+      if (sty.us) _mwUsDeckMarks(polyL, W, L, deckY, ky1 * soot, pxLen, camL);
+      else if (pxLen > 30) _mwDeckMarks(polyL, W, L, deckY, sty, ky1 * soot, pxLen);
       if (pxLen > 30) _mwHits(ctx, ship, t, polyL, deckY, sc, fire);
     }
     // 갑판 위 물체(섬·함재기·연돌 윗부분)는 먼 것부터
     const items = [];
-    if (sty.island) items.push({ z: sty.plan === 'akagi' ? L * 0.14 : sty.plan === 'hiryu' ? L * 0.06 : -L * 0.05, x: sty.island * (W - 4 * sc), fn: () => _mwIsland(boxL, sty, W, L, deckY, sc) });
+    if (sty.us) {
+      const I = WW2_US_DECK.island;
+      items.push({ z: (I[2] + I[3]) / 2, x: (I[0] + I[1]) / 2, fn: () => _mwIslandUs(boxL, polyL, camL, deckY, sty) });
+      if (o.deckCrew && pxLen > 160) _mwDeckCrew(items, polyL, boxL, camL, deckY, o.deckCrew);
+    } else if (sty.island) items.push({ z: sty.plan === 'akagi' ? L * 0.14 : sty.plan === 'hiryu' ? L * 0.06 : -L * 0.05, x: sty.island * (W - 4 * sc), fn: () => _mwIsland(boxL, sty, W, L, deckY, sc) });
     if (pxLen > 120 && sty.planes) {
       for (const pl of _mwPlaneSpots(sty, W, L)) items.push({ z: pl[1], x: pl[0], fn: () => _mwPlane(polyL, boxL, pl[0], deckY, pl[1], camL) });
     }
@@ -466,8 +541,8 @@ function ww2DrawCarrier(ctx, ship, t, opt) {
     const at = (h, y) => { const f = y / yTop; return [h[0] + (h[2] - h[0]) * f, y, h[1] + (h[3] - h[1]) * f]; };
     const band = (y0, y1, col, m) => polyL([at(a, y0), at(b, y0), at(b, y1), at(a, y1)], _mwSh(col, kk * m));
     const yLo = -1.2, yMid = Math.min(9, yTop - 1);
-    band(yLo, 1.8, _MW_COL.foul, 0.85);
-    band(1.8, yMid, _MW_COL.hull, 1);
+    band(yLo, 1.8, CL.foul, 0.85);
+    band(1.8, yMid, CL.hull, 1);
     if (yTop > yMid) {
       const openBow = sty.open && mz > L * 0.38 && pxLen > 20;
       if (openBow) {
@@ -481,31 +556,32 @@ function ww2DrawCarrier(ctx, ship, t, opt) {
             boxL(px - 0.5, px + 0.5, yMid, yTop, pz - 0.5, pz + 0.5, _MW_COL.hull, 0.8);
           }
         }
-      } else band(yMid, yTop, _MW_COL.hullTop, 1);
+      } else band(yMid, yTop, CL.hullTop, 1);
     }
   }
   // 갑판 옆면(비행갑판 두께)
   if (!isDD) {
-    const pts = [[-W, -L], [W, -L], [W, L * 0.90], [W * 0.62, L], [-W * 0.62, L], [-W, L * 0.90]];
+    const pts = deckPts;
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       let nx = b[1] - a[1], nz = -(b[0] - a[0]);
       if (nx * mx + nz * mz < 0) { nx = -nx; nz = -nz; }
       const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
       if (nx * (camL[0] - mx) + nz * (camL[2] - mz) <= 0) continue;
-      polyL([[a[0], yDeck, a[1]], [b[0], yDeck, b[1]], [b[0], deckY, b[1]], [a[0], deckY, a[1]]], _mwSh(_MW_COL.deckSide, (0.58 + 0.5 * Math.max(0, nx * lightL[0] + nz * lightL[2]))));
+      polyL([[a[0], yDeck, a[1]], [b[0], yDeck, b[1]], [b[0], deckY, b[1]], [a[0], deckY, a[1]]], _mwSh(CL.deckSide, (0.58 + 0.5 * Math.max(0, nx * lightL[0] + nz * lightL[2]))));
     }
   } else {
     const top = loop.map((h) => [h[2], deckY, h[3]]);
-    if (camL[1] > deckY) polyL(top, _mwSh(_MW_COL.deckSide, ky1 * 1.05), false);
+    if (camL[1] > deckY) polyL(top, _mwSh(CL.deckSide, ky1 * 1.05), false);
   }
   // 4) 같은 쪽 연돌과 갑판 위 물체
   if (!funnelBehind && pxLen > 12) drawStarboardFunnels();
   if (!lowCam || pxLen <= 12) {
     if (pxLen > 12) drawDeckObjects();
     else { // 먼 단계: 갑판과 섬만
-      polyL([[-W, deckY, -L], [W, deckY, -L], [W, deckY, L * 0.9], [W * 0.62, deckY, L], [-W * 0.62, deckY, L], [-W, deckY, L * 0.9]], _mwSh(_MW_COL.deck, ky1), false);
-      if (sty.island) _mwIsland(boxL, sty, W, L, deckY, sc);
+      polyL(deckPts.map((q) => [q[0], deckY, q[1]]), _mwSh(CL.deck, ky1), false);
+      if (sty.us) _mwIslandUs(boxL, polyL, camL, deckY, sty);
+      else if (sty.island) _mwIsland(boxL, sty, W, L, deckY, sc);
     }
   }
   // 5) 불 · 연기
@@ -595,6 +671,137 @@ function _mwIsland(boxL, sty, W, L, deckY, sc) {
   boxL(mx - 2.4 * sc, mx + 2.4 * sc, deckY + 20.5 * sc, deckY + 20.9 * sc, zc + 3.8 * sc, zc + 4.9 * sc, _MW_COL.mast, 1);
   if (sty.plan === 'simple') boxL(xa + 0.5, xb - 0.5, deckY + 5.5 * sc, deckY + 13 * sc, zc - 11 * sc, zc - 3.5 * sc, _MW_COL.funnel, 1);   // 단순형은 연돌을 섬에 붙인다
 }
+// ---------- 미국 항모 부품 ----------
+const _MW_SBD = { top: _mwC(74, 94, 118), belly: _mwC(168, 174, 176), glass: _mwC(96, 140, 168), tire: _mwC(24, 24, 26), metal: _mwC(110, 114, 120), cowl: _mwC(40, 44, 50) };
+const _MW_CREW = {
+  red: _mwC(176, 48, 44), blue: _mwC(60, 84, 130), yellow: _mwC(214, 184, 60), green: _mwC(60, 120, 70), white: _mwC(222, 222, 214),
+  pants: _mwC(96, 90, 70), skin: _mwC(186, 148, 112), cart: _mwC(70, 72, 70), bomb: _mwC(66, 70, 56),
+};
+// 비행갑판 표식 (미국): 나무판 이음매, 승강기 3기, 제동 와이어, 사출기 홈, 중심선. 모두 갑판 위 0.04m 에 붙은 평면이다
+function _mwUsDeckMarks(polyL, W, L, deckY, kk, pxLen, camL) {
+  const y = deckY + 0.04, D = WW2_US_DECK, zEnd = L * 0.80;
+  const quad = (x0, x1, z0, z1, col) => polyL([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], col, false);
+  // 나무판: 길이 방향 이음매는 멀리서도(1.3m 간격), 가로 이음매는 카메라 곁(앞 70m · 뒤 40m)에서만
+  if (pxLen > 110) {
+    const n = 20, dx = 2 * W / n;
+    for (let i = 1; i < n; i++) quad(-W + i * dx - 0.025, -W + i * dx + 0.025, -L, zEnd, 'rgba(38,26,14,0.30)');
+    const dh = camL[1] - deckY;
+    if (pxLen > 200 && dh < 150 && Math.abs(camL[0]) < W + 80) {
+      const za = Math.max(-L, camL[2] - 40), zb = Math.min(zEnd, camL[2] + 70);
+      for (let i = 0; i < n; i++) {
+        const off = (i * 2.13) % 6.1, x0 = -W + i * dx;
+        for (let z = Math.ceil((za - off) / 6.1) * 6.1 + off; z < zb; z += 6.1) quad(x0, x0 + dx, z - 0.02, z + 0.02, 'rgba(38,26,14,0.34)');
+      }
+    }
+  }
+  quad(-0.12, 0.12, -L * 0.97, zEnd, 'rgba(232,230,218,0.62)');   // 중심선
+  for (const sx of [-1, 1]) quad(sx * (W - 0.55) - 0.05, sx * (W - 0.55) + 0.05, -L * 0.97, zEnd, 'rgba(232,230,218,0.40)');
+  // 승강기 3기 (중심선, 15 x 13m): 판이 갑판보다 어둡고 테두리가 검다
+  for (const zc of D.elevators) {
+    quad(-D.elevHW, D.elevHW, zc - D.elevHL, zc + D.elevHL, _mwSh(_mwC(84, 66, 46), kk));
+    if (pxLen > 90) {
+      const b = 0.14, c = 'rgba(16,14,12,0.82)';
+      quad(-D.elevHW, D.elevHW, zc - D.elevHL, zc - D.elevHL + b, c); quad(-D.elevHW, D.elevHW, zc + D.elevHL - b, zc + D.elevHL, c);
+      quad(-D.elevHW, -D.elevHW + b, zc - D.elevHL, zc + D.elevHL, c); quad(D.elevHW - b, D.elevHW, zc - D.elevHL, zc + D.elevHL, c);
+    }
+  }
+  // 사출기 홈 둘 (선수 쪽)
+  for (const sx of [-3.0, 3.0]) quad(sx - 0.07, sx + 0.07, L * 0.30, zEnd, 'rgba(18,16,14,0.85)');
+  // 제동 와이어: 갑판 폭을 가로지르는 가는 강선. 양 끝에 도르래 홈
+  for (const z of WW2_DECK_WIRES) {
+    quad(-W + 0.6, W - 0.6, z - 0.045, z + 0.045, 'rgb(34,32,30)');
+    if (pxLen > 300) for (const sx of [-1, 1]) quad(sx * (W - 0.9) - 0.3, sx * (W - 0.9) + 0.3, z - 0.3, z + 0.3, 'rgba(14,12,10,0.8)');
+  }
+}
+// 섬(우현 함교 + 연돌 + 삼각 돛대). 상자 [x0,x1,z0,z1] = WW2_US_DECK.island, 높이 island[4] 가 연돌 꼭대기 (충돌용 상자와 같다)
+function _mwIslandUs(boxL, polyL, camL, deckY, sty) {
+  const I = WW2_US_DECK.island, x0 = I[0], x1 = I[1], z0 = I[2], z1 = I[3], H = I[4], c = sty.col;
+  boxL(x0, x1, deckY, deckY + 4.5, z0, z1, c.island, 1);                                        // 토대 (갑판 가장자리 밖으로 1.3m 튀어나온다)
+  boxL(x0 + 0.7, x1 - 0.3, deckY + 4.5, deckY + 8.0, z0 + 9, z1 - 1, c.islandTop, 1);           // 함교 1층
+  boxL(x0 + 1.1, x1 - 0.7, deckY + 8.0, deckY + 11.0, z0 + 14, z1 - 2, c.island, 0.96);         // 함교 2층
+  boxL(x0 + 0.6, x1 - 0.4, deckY + 4.5, deckY + H, z0 + 0.2, z0 + 11, c.funnel, 1);             // 연돌 (섬 뒤쪽)
+  boxL(x0 + 0.6, x1 - 0.4, deckY + H - 1.6, deckY + H, z0 + 0.2, z0 + 11, c.black, 1);          // 연돌 검은 윗띠
+  boxL(x0 + 1.6, x1 - 1.8, deckY + 11.0, deckY + 12.2, z1 - 6, z1 - 3.6, c.mast, 1);            // 사격지휘장치
+  const xm = (x0 + x1) / 2, zm = z0 + 20;
+  boxL(xm - 0.35, xm + 0.35, deckY + 11.0, deckY + 26.0, zm - 0.35, zm + 0.35, c.mast, 1);       // 돛대
+  boxL(xm - 2.4, xm + 2.4, deckY + 21.0, deckY + 21.4, zm - 0.3, zm + 0.3, c.mast, 1);           // 가로대
+  boxL(xm - 2.2, xm + 2.2, deckY + 24.4, deckY + 26.7, zm - 0.55, zm - 0.25, c.mast, 0.9);       // CXAM 레이더 안테나 (격자)
+  if (camL[0] > x1 + 0.03 && sty.num) _mwNumeral(polyL, sty.num, x1 + 0.03, deckY + 1.0, z0 + 16, 2.6);
+}
+// 섬 옆면의 함번(흰 7획 숫자). 우현(+x)에서 배를 보면 선수가 화면 오른쪽이므로 화면 오른쪽 = +z
+function _mwNumeral(polyL, ch, x, y0, zc, h) {
+  const w = 0.55 * h, th = 0.16 * h, hw = w / 2;
+  const SEG = { a: [-hw, hw, h - th, h], g: [-hw, hw, h / 2 - th / 2, h / 2 + th / 2], d: [-hw, hw, 0, th], f: [-hw, -hw + th, h / 2, h], b: [hw - th, hw, h / 2, h], e: [-hw, -hw + th, 0, h / 2], c: [hw - th, hw, 0, h / 2] };
+  const on = ch === '5' ? 'afgcd' : ch === '6' ? 'afgecd' : '';
+  for (const k of on) {
+    const [u0, u1, v0, v1] = SEG[k];
+    polyL([[x, y0 + v0, zc + u0], [x, y0 + v0, zc + u1], [x, y0 + v1, zc + u1], [x, y0 + v1, zc + u0]], 'rgb(230,228,216)', false);
+  }
+}
+// 갑판 위 재정비 장면: opt.deckCrew = { at:[x,z] 장면 중심(함선 로컬), t 애니메이션 시각(초) }.
+// 주기한 SBD 2기(하나는 선수 쪽, 하나는 선미 쪽을 보고 서 있다), 폭탄 수레(1,000lb 실은), 작업 인원. 중심이 섬(x > 8.5, z 2~30)에 겹치지 않게 골라야 한다
+function _mwDeckCrew(items, polyL, boxL, camL, deckY, crew) {
+  const ax = crew.at ? crew.at[0] : 0, az = crew.at ? crew.at[1] : 0, t = crew.t || 0;
+  const push = (x, z, fn) => items.push({ x: ax + x, z: az + z, fn });
+  push(-4.0, 2.0, () => _mwSbdParked(polyL, boxL, camL, ax - 4.0, deckY, az + 2.0, false));
+  push(4.5, -16.0, () => _mwSbdParked(polyL, boxL, camL, ax + 4.5, deckY, az - 16.0, true));
+  // 폭탄 수레: 첫 기 옆에서 천천히 오간다
+  const cz = -1.0 + 1.2 * Math.sin(t * 0.3), cx = 2.4;
+  push(cx, cz, () => {
+    const x = ax + cx, z = az + cz;
+    for (const wx of [-0.62, 0.62]) for (const wz of [-0.9, 0.9]) boxL(x + wx - 0.05, x + wx + 0.05, deckY, deckY + 0.42, z + wz - 0.22, z + wz + 0.22, _MW_SBD.tire, 1);
+    boxL(x - 0.55, x + 0.55, deckY + 0.32, deckY + 0.50, z - 1.3, z + 1.3, _MW_CREW.cart, 1);
+    boxL(x - 0.21, x + 0.21, deckY + 0.50, deckY + 0.92, z - 0.78, z + 0.78, _MW_CREW.bomb, 1);
+  });
+  // 인원 [x, z, 옷, 위상, 웅크림]
+  const P = [[1.2, cz - 1.6, 'red', 0, 1], [1.2, cz + 1.6, 'red', 1.7, 1], [-9.0, 1.0, 'blue', 0.6, 0], [-4.0, 9.2, 'yellow', 2.2, 0],
+    [3.0, -11.5, 'blue', 1.1, 0], [10.0, -18.0, 'green', 0.3, 0], [-2.0, -8.0, 'white', 2.9, 0]];
+  for (const [px, pz, col, ph, crouch] of P) {
+    const sway = Math.sin(t * 1.3 + ph) * 0.35, k = 1 - (crouch ? 0.22 * (0.5 + 0.5 * Math.sin(t * 0.9 + ph)) : 0);
+    push(px, pz + sway, () => _mwCrewFig(boxL, ax + px, deckY, az + pz + sway, _MW_CREW[col], k));
+  }
+}
+// 사람 하나(상자 다섯): 바지 · 상의 · 머리 · 모자. k = 키 배율(웅크리면 작다)
+function _mwCrewFig(boxL, x, y, z, jersey, k) {
+  boxL(x - 0.17, x + 0.17, y, y + 0.82 * k, z - 0.10, z + 0.10, _MW_CREW.pants, 1);
+  boxL(x - 0.22, x + 0.22, y + 0.82 * k, y + 1.42 * k, z - 0.13, z + 0.13, jersey, 1);
+  boxL(x - 0.09, x + 0.09, y + 1.42 * k, y + 1.62 * k, z - 0.09, z + 0.09, _MW_CREW.skin, 1);
+  boxL(x - 0.11, x + 0.11, y + 1.62 * k, y + 1.74 * k, z - 0.11, z + 0.11, jersey, 0.9);
+}
+// 갑판에 선 SBD-3 (상자 약 20개). 바퀴 바닥이 갑판에 닿는다(모델 중심 높이 2.0m). fl 이 참이면 기수가 -z
+function _mwSbdParked(polyL, boxL, camL, x, deckY, z, fl) {
+  const s = fl ? -1 : 1, yc = deckY + 2.0, C = _MW_SBD;
+  const B = (x0, x1, y0, y1, z0, z1, col, kk) => { const a = z + s * z0, b = z + s * z1; boxL(x + x0, x + x1, yc + y0, yc + y1, Math.min(a, b), Math.max(a, b), col, kk || 1); };
+  // 바퀴 · 받침다리 (좌우)
+  for (const sx of [-1, 1]) {
+    const cx = sx * 1.55;
+    B(cx - 0.12, cx + 0.12, -2.0, -1.24, 0.17, 0.93, C.tire); B(cx - 0.05, cx + 0.05, -1.24, -0.55, 0.42, 0.68, C.metal);
+  }
+  B(-0.05, 0.05, -2.0, -0.05, -5.42, -5.20, C.metal);   // 꼬리바퀴 (지상에 서 있으므로 갑판까지 내려온다)
+  // 날개: 멀리 있는 쪽 반쪽 → 동체 → 가까운 쪽 반쪽 (카메라 기준)
+  const nearSide = (camL[0] - x) >= 0 ? 1 : -1;
+  const wing = (sx) => {
+    B(sx > 0 ? 0.62 : -2.2, sx > 0 ? 2.2 : -0.62, -0.66, -0.18, -1.9, 1.25, C.top, 1);
+    B(sx > 0 ? 2.2 : -4.0, sx > 0 ? 4.0 : -2.2, -0.52, -0.26, -1.5, 0.95, C.top, 1);
+    B(sx > 0 ? 4.0 : -6.33, sx > 0 ? 6.33 : -4.0, -0.48, -0.30, -0.7, 0.55, C.top, 1);
+  };
+  wing(-nearSide);
+  B(-0.40, 0.40, -0.20, 0.50, -5.95, -3.0, C.top, 1);                 // 뒷동체
+  B(-0.62, 0.62, -0.66, 0.75, -3.0, 2.0, C.top, 1);                   // 동체
+  B(-0.62, 0.62, -0.68, -0.40, -3.0, 2.0, C.belly, 1);                // 배 쪽 밝은 띠
+  B(-0.72, 0.72, -0.72, 0.72, 2.0, 3.5, C.cowl, 1);                   // 성형 엔진 카울
+  B(-0.30, 0.30, 0.75, 1.20, -2.25, 1.45, C.glass, 1);                // 온실 캐노피
+  wing(nearSide);
+  B(-2.55, 2.55, 0.05, 0.25, -5.45, -4.55, C.top, 1);                 // 수평 꼬리
+  B(-0.06, 0.06, 0.25, 2.0, -5.5, -4.05, C.top, 1);                   // 수직 꼬리
+  // 표식: 날개 윗면의 파란 원(흰 별 자리는 작은 원으로 줄여 나타낸다)
+  if (camL[1] > yc - 0.2) for (const sx of [-1, 1]) {
+    const cz = z - s * 0.2, ty = yc - 0.26 + 0.02;
+    polyL(_mwRingPts(x + sx * 4.35, ty, cz, 0.66, 10, 0), 'rgb(28,48,112)', false);
+    polyL(_mwRingPts(x + sx * 4.35, ty + 0.01, cz, 0.30, 8, 0), 'rgb(236,236,236)', false);
+  }
+}
+
 // 우현 연돌: 아카기는 아래로 꺾인 연돌과 직립 연돌, 히류는 꺾인 연돌 하나
 function _mwFunnels(boxL, sty, W, L, deckY, sc) {
   if (sty.plan === 'akagi') {
@@ -677,6 +884,13 @@ function _mwFire(ctx, ship, t, W3, F, sh, ch, wind, L, W, deckY, fire, pxLen, st
     for (let m = 0; m < 6; m++) {
       const ph = (t / 8 + m / 6) % 1, age = ph * 8;
       puffs.push({ x: fp[0] - sh * speed * age + wind[0] * 2 * age, y: fp[1] + 1.5 + ph * 14, z: fp[2] - ch * speed * age + wind[1] * 2 * age, r: 1.8 + 7 * ph, a: 0.38 * (1 - ph), ph, gray: true, d: 0 });
+    }
+  }
+  if (speed > 3 && pxLen > 70 && sty.plan === 'us') {   // 미국 항모: 섬에 붙은 연돌(후부) 위에서 옅은 연기
+    const I = WW2_US_DECK.island, fp = W3((I[0] + I[1]) / 2, deckY + I[4], I[2] + 5);
+    for (let m = 0; m < 6; m++) {
+      const ph = (t / 8 + m / 6) % 1, age = ph * 8;
+      puffs.push({ x: fp[0] - sh * speed * age + wind[0] * 2 * age, y: fp[1] + 1.2 + ph * 13, z: fp[2] - ch * speed * age + wind[1] * 2 * age, r: 1.6 + 6 * ph, a: 0.34 * (1 - ph), ph, gray: true, d: 0 });
     }
   }
   for (const p of puffs) p.d = _mwToCam(p.x, p.y, p.z)[2];

@@ -113,7 +113,7 @@
   function radio(text, dur) {
     // 태평양 임무는 지상 관제가 없다: 1부는 VT-3, 2부는 VB-6 편대 무전
     const mw = world && world.midway;
-    const [speaker, role] = !mw ? ['SECTOR CONTROL', '지상 관제'] : mw.part === 1 ? ['TORPEDO THREE', 'VT-3 편대 무전'] : ['BOMBING SIX', 'VB-6 · ENTERPRISE'];
+    const [speaker, role] = world && world.deck ? ['LSO', 'USS ENTERPRISE 착함 신호장교'] : !mw ? ['SECTOR CONTROL', '지상 관제'] : mw.part === 1 ? ['TORPEDO THREE', 'VT-3 편대 무전'] : ['BOMBING SIX', 'VB-6 · ENTERPRISE'];
     msgs.push({ speaker, role, col: '#7dff8a', text, ttl: dur || 5 });
     if (msgs.length > 6) msgs.shift();
   }
@@ -182,6 +182,7 @@
   // ---------- 탈출 ----------
   function bailKey() {
     if (world.playerOut) return;
+    if (world.deck) { radio('착함 연습에서는 탈출하지 않는다. P 로 멈춘 뒤 Backspace 로 격납고에 간다.', 4); return; }
     if (me.onGround) { radio('지상에서는 탈출할 수 없다. 일시정지(P) 메뉴를 써라.', 3); return; }
     if (bailArm <= 0) { bailArm = 2.5; radio('한 번 더 누르면 탈출한다.', 2.5); return; }
     bailArm = 0;
@@ -242,6 +243,8 @@
       me.rad = me.rad >= 0.95 ? 0.15 : Math.min(1, me.rad + 0.425);
     } else if (e.code === 'KeyJ') {   // 다이브 브레이크 (spec.diveBrake 가 있는 기체만)
       if (me.spec.diveBrake && me.alive && !world.playerOut) { me.diveBrake = !me.diveBrake; radio(me.diveBrake ? '다이브 브레이크 펴기' : '다이브 브레이크 접기', 2); }
+    } else if (e.code === 'KeyY') {   // 자동 착함 · 이함 (착함 연습에서 두 번 실패한 뒤)
+      if (world.deck && ww2DeckToggleAuto(world)) drainEvents();
     } else if (e.code === 'KeyL') {   // 폭탄 투하 (미드웨이)
       if (world.mode === 'midway' && me.alive && !world.playerOut) {
         if (me.ordnance && ww2MidwayRelease(world, me)) drainEvents();
@@ -395,7 +398,11 @@
     CAM.f = f; CAM.u = u; CAM.r = r;
     CAM.pos = view === 'chase' ? V.add(me.pos, V.add(V.mul(f, -20), V.mul(u, 4.2))) : eye;
     // 바다 위 저공(미드웨이 1부 30m 이하)에서 카메라가 물결 아래로 들어가지 않게 수면 위 2.5m 를 지킨다
-    const camFloor = world.midway ? 2.5 : 1;
+    let camFloor = world.midway || world.deck ? 2.5 : 1;
+    if (world.deck) {   // 갑판 위(와 가장자리 3m)에서는 카메라가 갑판 아래로 들어가지 않는다
+      const s = world.deck.ship, [x, z] = ww2MidwayLocal(s, CAM.pos);
+      if (Math.abs(x) <= s.halfW + 3 && Math.abs(z) <= s.halfL + 3) camFloor = s.deckY + 1.2;
+    }
     if (CAM.pos[1] < camFloor) CAM.pos[1] = camFloor;
   }
   // ---------- 배경 ----------
@@ -891,7 +898,7 @@
     }
     if (depth < -30) return;
     // 투하한 폭탄(part 'ordnance')은 숨기고, 급강하 브레이크(part 'diveflap')는 펴진 만큼 벌린다
-    ww2DrawModel(ctx, p.key, p.pos, p.B, { own, stopped: !p.alive || p.onGround && p.throttle < 0.02, noOrdnance: !!p.spec.ordnance && !p.ordnance, flap: p.diveBrakeExt || 0 });
+    ww2DrawModel(ctx, p.key, p.pos, p.B, { own, stopped: !p.alive || p.onGround && p.throttle < 0.02, noOrdnance: !!p.spec.ordnance && !p.ordnance, flap: p.diveBrakeExt || 0, gear: !!p.gear, hook: !!p.hook });
   }
   // ---------- 미드웨이 (midway_scene.js 로 그린다) ----------
   // 바다 · 함선(먼 배부터) · 떨어지는 폭탄
@@ -970,6 +977,18 @@
       }
     }
   }
+  // ---------- 착함 연습 (deck.js) ----------
+  function drawDeckBack(d) {
+    ww2DrawSea(ctx, world.t);
+    ww2DrawCarrier(ctx, d.ship, world.t, { wind: [d.ship.wind[0], d.ship.wind[2]] });
+  }
+  // 짧은 암전 (접근 · 이함 위치로 옮길 때)
+  function drawDeckFade(d) {
+    if (!d.fade) return;
+    const k = clamp(1 - Math.abs(d.fade.t / WW2_DECK.fadeT - 0.5) * 2, 0, 1);
+    ctx.fillStyle = `rgba(0,0,0,${Math.min(1, k * 1.25)})`;
+    ctx.fillRect(0, 0, VW, VH);
+  }
   // ---------- 조종석 ----------
   function drawCockpitFrame() {
     if (Math.abs(look.yaw) > 0.5 || look.pitch > 0.5) return;
@@ -994,6 +1013,7 @@
     updateCamera();
     const mw = world.midway;   // 미드웨이는 영국 해협 배경 대신 태평양 장면을 그린다
     if (mw) drawMidwayBack(mw);
+    else if (world.deck) drawDeckBack(world.deck);
     else { drawBackground(); drawShips(); drawBombs(); }
     if (mw) ww2CinemaDrawWorld(ctx, world);   // 진입 장면의 본대
     const own = view === 'cockpit' && !world.playerOut && !inCinema();

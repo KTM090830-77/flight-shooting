@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('vm');
 
 const GAME = path.join(__dirname, '..', 'public', 'game');
-const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/midway.js', 'ww2/campaign.js', 'ww2/models.js'];
+const FILES = ['math.js', 'ww2/data.js', 'ww2/fm.js', 'ww2/guns.js', 'ww2/ai.js', 'ww2/mission.js', 'ww2/midway.js', 'ww2/deck.js', 'ww2/campaign.js', 'ww2/models.js'];
 
 function loadWw2() {
   const ctx = vm.createContext({ console, Math, JSON });
@@ -1744,7 +1744,8 @@ const BODY = `
       }
       // ---- 모델: 히트박스 정합, 형상, 표식 ----
       {
-        const faces = WW2_MODELS[K];
+        // 착륙장치 · 착함 고리(part 'gear' · 'hook')는 옵션이 참일 때만 그려지는 덧붙임이다. 아래 기존 검사는 그 면을 뺀 기본 모델에 그대로 적용하고, 새 파츠는 바로 뒤에서 따로 검사한다
+        const allFaces = WW2_MODELS[K], faces = Array.isArray(allFaces) ? allFaces.filter((f) => f.part !== 'gear' && f.part !== 'hook') : allFaces;
         ok(Array.isArray(faces) && faces.length > 200 && faces.every((f) => f.pts.length >= 3 && f.pts.every((q) => q.length === 3 && q.every(Number.isFinite))), 'sbd3: model must build');
         const boxes = (name) => spec.hitBoxes.filter((b) => b[0] === name);
         const wing = extOf(faces, (f) => f.part === 'wing' && f.layer !== 'accent'), wb = boundsOf(boxes('wingL').concat(boxes('wingR')));
@@ -1785,7 +1786,23 @@ const BODY = `
         const ord = faces.filter((f) => f.part === 'ordnance'), oe = extOf(faces, (f) => f.part === 'ordnance'), rest = faces.filter((f) => f.part !== 'ordnance' && f.part !== 'prop');   // 프로펠러 원은 동체 아래로 1.55m 내려온다
         ok(ord.length >= 30 && oe[1][2] - oe[0][2] > 1.3 && oe[1][2] - oe[0][2] < 1.8 && oe[1][1] <= body[0][1] + 0.05 && oe[1][0] - oe[0][0] <= 0.7 && Math.abs(oe[1][0] + oe[0][0]) < 1e-9, 'sbd3: 1,000lb bomb under the fuselage ' + JSON.stringify(oe));
         ok(extOf(rest, () => true)[0][1] > -0.9 && faces.filter((f) => f.part === 'crutch').length === 2, 'sbd3: without the ordnance faces nothing hangs below the fuselage except the crutch');
-        ok(!shared(K, faces), 'sbd3: model must not share faces with another model');
+        ok(!shared(K, allFaces), 'sbd3: model must not share faces with another model');
+        {   // 착륙장치(part 'gear') · 착함 고리(part 'hook'): 기본 면 뒤에 덧붙인 것, 좌우 대칭, 바퀴 바닥이 data.js gearH, 고리는 갑판(바퀴 바닥)보다 위
+          const gear = allFaces.filter((f) => f.part === 'gear'), hook = allFaces.filter((f) => f.part === 'hook');
+          ok(gear.length > 60 && hook.length >= 14 && allFaces.length === faces.length + gear.length + hook.length && allFaces.slice(0, faces.length).every((f, i) => f === faces[i]), 'sbd3: gear and hook faces are appended after the unchanged base faces ' + gear.length + ' ' + hook.length);
+          ok(Array.from(new Set(allFaces.map((f) => f.part))).sort().join() === 'canopy,crutch,diveflap,fuselage,gear,hook,nose,ordnance,prop,tail,wing', 'sbd3: parts with gear and hook ' + Array.from(new Set(allFaces.map((f) => f.part))).sort().join());
+          ok(lopsidedOf(allFaces).length === 0, 'sbd3: the gear and hook must stay left-right symmetric (' + lopsidedOf(allFaces).length + ' faces without a mirror)');
+          ok(gear.concat(hook).every((f) => f.layer === 'opaque' && f.pts.length >= 3 && f.pts.every((q) => q.length === 3 && q.every(Number.isFinite))), 'sbd3: gear and hook faces are opaque and finite');
+          const ge = extOf(allFaces, (f) => f.part === 'gear'), he = extOf(allFaces, (f) => f.part === 'hook');
+          ok(Math.abs(ge[0][1] + spec.gearH) < 1e-6, 'sbd3: the lowest point of the wheels is the ground contact at model y = -gearH: ' + ge[0][1] + ' vs ' + (-spec.gearH));
+          const mains = gear.filter((f) => f.pts.some((q) => Math.abs(q[0]) > 1)), me = extOf(mains, () => true);
+          ok(mains.length > 40 && Math.abs(me[1][0] + me[0][0]) < 1e-6 && me[1][0] > 1.5 && me[1][0] < 1.9 && me[0][1] < -1.9, 'sbd3: two main wheels under the wings, track about 3.1 m ' + JSON.stringify(me));
+          const tail = gear.filter((f) => f.pts.every((q) => Math.abs(q[0]) < 0.2 && q[2] < -5)), te = extOf(tail, () => true);
+          ok(tail.length === 20 && Math.abs(te[0][1] + spec.gearH) < 1e-6 && te[1][2] < -5.1 && te[0][2] > -5.5 && tail.length + mains.length === gear.length, 'sbd3: one tail wheel on the centre line, on the same ground line as the main wheels ' + JSON.stringify(te));
+          ok(he[0][1] > -spec.gearH && he[0][1] < -1.5 && he[1][1] < 0 && he[0][2] >= -6.3 && he[1][2] <= -4.0 && Math.abs(he[1][0] + he[0][0]) < 1e-9 && he[1][0] < 0.2, 'sbd3: the hook hangs from the rear fuselage, clear of the deck, not behind the tail by more than 0.35 m ' + JSON.stringify(he));
+          const rad = (fs) => Math.max.apply(null, fs.flatMap((f) => f.pts.map((q) => Math.hypot(q[0], q[1], q[2]))));
+          ok(rad(allFaces) <= rad(faces) + 1e-9, 'sbd3: the gear and hook stay inside the model bounding sphere ' + rad(allFaces).toFixed(3) + ' ' + rad(faces).toFixed(3));
+        }
         // 표식: 1942-06 미국 (파란 원 + 흰 별, 붉은 점 없음)
         const accent = faces.filter((f) => f.layer === 'accent'), blue = accent.filter((f) => f.col.join() === '28,48,112'), white = accent.filter((f) => f.col.join() === '236,236,236');
         ok(accent.length === 28 && blue.length === 4 && white.length === 24 && blue.every((f) => f.pts.length === 14) && accent.every((f) => blue.includes(f) || white.includes(f)), 'sbd3: only blue discs and white stars ' + accent.length);
@@ -1796,7 +1813,7 @@ const BODY = `
         ok(blue.filter((f) => f.part === 'wing').every((f) => Math.abs(Math.abs(f.pts.reduce((a, q) => a + q[0], 0) / 14) - 4.35) < 1e-9), 'sbd3: wing marking position');
         // hinomaru: 같은 기체에 붉은 원만 (원 안팎에 다른 색이 없다)
         const jp = ww2BuildModel(Object.assign(ww2SbdModelOpts(), { markType: 'hinomaru' })), jpAcc = jp.filter((f) => f.layer === 'accent');
-        ok(jpAcc.length === 4 && jpAcc.every((f) => f.col.join() === '190,32,40' && f.pts.length === 14) && jp.length === faces.length - 24, 'hinomaru: a single red disc, four of them (wings and fuselage sides)');
+        ok(jpAcc.length === 4 && jpAcc.every((f) => f.col.join() === '190,32,40' && f.pts.length === 14) && jp.length === allFaces.length - 24, 'hinomaru: a single red disc, four of them (wings and fuselage sides)');
         ok(lopsidedOf(jp).length === 0 && !jp.some((f) => f.col.join() === '236,236,236' && f.layer === 'accent'), 'hinomaru: symmetric, no white, no rays');
         const bare = ww2BuildModel(Object.assign(ww2SbdModelOpts(), { markType: undefined, markBody: undefined, roundel: true }));
         ok(bare.filter((f) => f.layer === 'accent').length === 6 && bare.filter((f) => f.layer === 'accent').every((f) => f.col.join() !== '28,48,112' && f.col.join() !== '190,32,40'), 'markType absent: the old roundel path is unchanged');
@@ -3043,7 +3060,7 @@ function runBob0915ScreenCheck() {
     for (const [vw, vh] of SIZES) {
       const tag = vw + 'x' + vh + ': ';
       resize(s, vw, vh);
-      for (const mode of modes.filter((m) => m !== 'midway')) {   // 미드웨이는 기체가 SBD 로 고정이라 기체 버튼이 없다 (runMidwayScreenCheck 가 본다)
+      for (const mode of modes.filter((m) => m !== 'midway' && m !== 'deck')) {   // 착함 연습('deck')도 SBD 고정이다 (runDeckScreenCheck)   // 미드웨이는 기체가 SBD 로 고정이라 기체 버튼이 없다 (runMidwayScreenCheck 가 본다)
         clickAt(s, 'mode:' + mode, vw, vh);
         ok(s.G.S.opts.mode === mode, tag + 'clicking the tab must select ' + mode + ': ' + s.G.S.opts.mode);
         for (const plane of ['spit1', 'hurricane1']) {
@@ -4570,6 +4587,135 @@ function runWw2SoundCheck() {
   return fails;
 }
 
+// 미국 항모(enterprise · yorktown)와 SBD-3 착륙장치 · 착함 고리: 상수, 그리기에 예외 없음(착함 접근 500m ~ 갑판 위 2m, 화면 밖으로 튀는 좌표 없음),
+// 갑판 모양의 정확함(화면 점마다 시선이 갑판에 닿는지와 칠해진 다각형을 견준다), 갑판 표식 · 재정비 장면 · 피격, ww2DrawModel 옵션 gear · hook
+function runMidwayDeckCheck() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push('midway deck: ' + m); };
+  const s = makeScreen(fails), sb = s.sandbox;
+  const get = (code) => vm.runInContext(code, sb);
+  const wires = get('WW2_DECK_WIRES'), D = get('WW2_US_DECK'), STY = get('_MW_STYLES');
+  const VWc = get('VW'), VHc = get('VH'), F = get('FOCAL'), CAM = get('CAM');
+  // ---- 상수 ----
+  ok(Array.isArray(wires) && wires.length >= 4 && wires.length <= 9 && wires.every(Number.isFinite), 'WW2_DECK_WIRES is a list of 4 to 9 numbers: ' + JSON.stringify(wires));
+  ok(wires.every((z, i) => i === 0 || z - wires[i - 1] >= 3 && z - wires[i - 1] <= 12), 'wires ascend from the stern with 3 to 12 m spacing: ' + JSON.stringify(wires));
+  ok(wires[0] >= -D.L + 10 && wires[wires.length - 1] < 0, 'wires lie on the aft half, at least 10 m clear of the stern edge');
+  ok(D.W * 2 >= 25.5 && D.W * 2 <= 26.5 && D.L * 2 >= 244 && D.L * 2 <= 250 && D.deckY >= 15 && D.deckY <= 20, 'Yorktown-class flight deck about 248 x 26 m, 15 to 20 m above the water: ' + JSON.stringify([D.W, D.L, D.deckY]));
+  ok(D.elevators.length === 3 && D.elevHW * 2 >= 12 && D.elevHW * 2 <= 16 && D.elevHL * 2 >= 13 && D.elevHL * 2 <= 16, 'three centre-line elevators about 15 x 13 m');
+  const ez = D.elevators.slice().sort((a, b) => a - b);
+  ok(ez.every((z, i) => Math.abs(z) + D.elevHL < D.L && (i === 0 || z - ez[i - 1] > 2 * D.elevHL + 10)), 'elevators stay on the deck and do not touch each other: ' + JSON.stringify(ez));
+  ok(wires.every((z) => ez.every((e) => Math.abs(z - e) > D.elevHL + 0.5)), 'no arresting wire lies over an elevator');
+  const I = D.island;
+  ok(Array.isArray(I) && I.length === 5 && I.every(Number.isFinite) && I[0] > D.W * 0.5 && I[1] > I[0] && I[1] < D.W + 3 && I[2] > -D.L && I[3] < D.L && I[3] > I[2] && I[4] >= 8 && I[4] <= 20, 'island box [x0,x1,z0,z1,height] on the starboard side (+x) inside the ship: ' + JSON.stringify(I));
+  ok(ez.every((e) => I[3] < e - D.elevHL || I[2] > e + D.elevHL || I[0] > D.elevHW), 'the island does not stand on an elevator');
+  for (const n of ['enterprise', 'yorktown']) {
+    const st = STY[n];
+    ok(st && st.island === 1 && st.W === D.W && st.L === D.L && st.deckY === D.deckY && st.us === true && typeof st.deckPts === 'function', n + ': style matches WW2_US_DECK, island on the starboard side');
+  }
+  ok(STY.enterprise.num === '6' && STY.yorktown.num === '5' && STY.enterprise !== STY.yorktown && STY.enterprise.hull !== STY.yorktown.hull && STY.enterprise.hull.length === STY.yorktown.hull.length && STY.enterprise.hull.every((h, i) => h !== STY.yorktown.hull[i]), 'hull numbers 6 and 5, and the two styles share no nested table');
+  ok(['akagi', 'hiryu', 'kaga', 'soryu', 'escort'].every((n) => STY[n] && !STY[n].us && STY[n].hull === undefined && STY[n].deckPts === undefined), 'the Japanese styles are unchanged (no US fields)');
+  // ---- 그리기 ----
+  const mkRec = () => {
+    const rec = { fills: [], path: [], bad: 0, maxAbs: 0, fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1 };
+    const pt = (x, y) => { if (!Number.isFinite(x) || !Number.isFinite(y)) rec.bad++; else rec.maxAbs = Math.max(rec.maxAbs, Math.abs(x), Math.abs(y)); rec.path.push([x, y]); };
+    return new Proxy(rec, {
+      get: (t, k) => (k in t ? t[k]
+        : k === 'beginPath' ? () => { t.path = []; } : k === 'moveTo' || k === 'lineTo' ? pt
+          : k === 'fill' ? () => { t.fills.push({ col: String(t.fillStyle), pts: t.path.slice() }); }
+            : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}),
+      set: (t, k, v) => { t[k] = v; return true; },
+    });
+  };
+  const setCam = (pos, yaw, pitch) => {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    CAM.pos = pos.slice(); CAM.r = [cy, 0, -sy]; CAM.f = [sy * cp, sp, cy * cp]; CAM.u = [-sp * sy, cp, -sp * cy];
+  };
+  const ship = (name, extra) => Object.assign({ kind: 'carrier', name, pos: [0, 0, 0], heading: 0, speed: 0, deckY: D.deckY, halfW: D.W, halfL: D.L, hits: [], fire: 0, sinkT: 0 }, extra);
+  const draw = (sh, opt, t) => { const rec = mkRec(); sb.ww2DrawCarrier(rec, sh, t === undefined ? 12 : t, opt); return rec; };
+  const Y = D.deckY;
+  // 카메라 [x, y, z, yaw, pitch]: 착함 접근(함미 뒤 500 · 300 · 150 · 60 · 20 · 5m, 3.5도 활공), 갑판 위 2m, 옆, 섬 곁 · 안, 갑판 아래, 먼 거리
+  const cams = [];
+  for (const d of [500, 300, 150, 60, 20, 5, 0]) cams.push([0, Y + 2 + (d + 5) * 0.061, -D.L - d, 0, -0.06]);
+  for (const z of [-118, -100, -60, 0, 40, 100]) for (const [yaw, pit] of [[0, 0], [0, -0.25], [Math.PI / 2, -0.1], [Math.PI, -0.1], [-Math.PI / 2, -0.3], [0.7, -0.5], [2.4, -0.05]]) cams.push([0, Y + 2, z, yaw, pit]);
+  cams.push([9, Y + 2, -60, Math.PI / 2, 0], [-4, Y + 0.6, -105, 0, -0.02], [3, Y + 2, 20, 0.3, 0], [11.4, Y + 2, 16, 0, 0], [11.4, Y + 6, 16, 1.0, -0.2]);   // 섬 곁 · 섬 안
+  cams.push([60, Y + 2, 0, -Math.PI / 2, 0], [-60, Y + 10, 30, Math.PI / 2, -0.05], [0, Y - 6, -60, 0, 0.1], [0, 5, -200, 0, 0.2], [0, 100, -1500, 0, -0.05], [0, 200, -12000, 0, 0], [0, 400, 40000, Math.PI, 0]);
+  const limit = Math.max(VWc, VHc) + 4000 + 60;
+  let draws = 0;
+  for (const name of ['enterprise', 'yorktown']) {
+    for (const variant of ['clean', 'crew', 'hit']) {
+      const sh = ship(name, variant === 'hit' ? { hits: [{ local: [3, -30], t: 0 }, { local: [-4, 20], t: 5 }], fire: 0.7, speed: 8, heading: 0.4 } : {});
+      const opt = variant === 'crew' ? { deckCrew: { at: [0, -40], t: 3.1 } } : undefined;
+      for (const c of cams) {
+        setCam([c[0], c[1], c[2]], c[3], c[4]);
+        let rec;
+        try { rec = draw(sh, opt); } catch (e) { fails.push('midway deck: ' + name + ' ' + variant + ' camera ' + c.map((v) => +v.toFixed(2)).join(',') + ' threw: ' + e.message); continue; }
+        draws++;
+        ok(rec.bad === 0 && rec.maxAbs <= limit, name + ' ' + variant + ' camera ' + c.map((v) => +v.toFixed(2)).join(',') + ': drawn coordinates must be finite and within ' + limit + ' px of the screen: bad ' + rec.bad + ' max ' + Math.round(rec.maxAbs));
+      }
+    }
+  }
+  ok(draws === 2 * 3 * cams.length, 'every camera position drew without an exception: ' + draws + ' of ' + 2 * 3 * cams.length);
+  // ---- 갑판 모양: 화면 점마다 (시선이 갑판 평면에 닿고 갑판 윤곽 안인가) 와 (칠해진 가장 큰 나무색 다각형 안인가) 를 견준다 ----
+  const inPoly = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > y) !== (pts[j][1] > y) && x < (pts[j][0] - pts[i][0]) * (y - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) c = !c; return c; };
+  const area = (pts) => { let a = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1]; return Math.abs(a) / 2; };
+  const deckOutline = STY.enterprise.deckPts(D.W, D.L);
+  for (const [pos, yaw, pit, label] of [[[0, Y + 2, -100], 0, -0.25, 'forward at 2 m'], [[0, Y + 2, -100], Math.PI / 2, -0.35, 'across the deck at 2 m'], [[5, Y + 2, 20], 0.8, -0.5, 'oblique at 2 m'], [[0, Y + 0.8, -115], 0.05, -0.08, 'at 0.8 m near the stern'], [[0, Y + 30, -160], 0, -0.3, 'approach 36 m behind, 30 m up'], [[-3, Y + 2, -124.5], -0.4, -0.2, 'on the stern edge']]) {
+    setCam(pos, yaw, pit);
+    const rec = draw(ship('enterprise'));
+    const wood = rec.fills.filter((f) => /^rgb\(/.test(f.col) && f.pts.length >= 3).map((f) => { const m = f.col.match(/\d+/g).map(Number); return { f, m }; }).filter((q) => q.m[0] - q.m[2] > 30 && q.m[0] > 60).map((q) => q.f).sort((a, b) => area(b.pts) - area(a.pts));
+    if (!wood.length) { fails.push('midway deck: no wooden deck polygon was painted ' + label); continue; }
+    const poly = wood[0].pts;
+    let bad = 0, n = 0;
+    for (let iy = 1; iy < 36; iy++) for (let ix = 1; ix < 64; ix++) {
+      const sx = ix * VWc / 64, sy = iy * VHc / 36, cx = (sx - VWc / 2) / F, cy = -(sy - VHc / 2) / F;
+      const dir = [0, 1, 2].map((k) => CAM.r[k] * cx + CAM.u[k] * cy + CAM.f[k]);
+      let hit = false;
+      if (dir[1] < -1e-9) { const t = (Y - pos[1]) / dir[1]; if (t >= 1) hit = inPoly(deckOutline, pos[0] + dir[0] * t, pos[2] + dir[2] * t); }
+      const got = inPoly(poly, sx, sy);
+      n++;
+      if (hit !== got) bad++;
+    }
+    ok(bad / n < 0.02, 'deck shape ' + label + ': the painted deck must match the true deck outline from the view (' + bad + ' of ' + n + ' sample points differ)');
+  }
+  // ---- 표식 · 재정비 장면 · 피격 ----
+  {
+    const cnt = (rec, col) => rec.fills.filter((f) => f.col === col).length;
+    setCam([0, Y + 45, -10], Math.PI, -0.6);   // 함미 쪽을 내려다본다: 와이어 6줄과 재정비 장면이 모두 보인다
+    const base = draw(ship('yorktown')), crew = draw(ship('yorktown'), { deckCrew: { at: [0, -50], t: 3.1 } }), crew2 = draw(ship('yorktown'), { deckCrew: { at: [0, -50], t: 9.7 } });
+    ok(cnt(base, 'rgb(34,32,30)') === wires.length, 'one dark cable per WW2_DECK_WIRES entry is painted: ' + cnt(base, 'rgb(34,32,30)') + ' of ' + wires.length);
+    ok(crew.fills.length > base.fills.length + 60, 'the deck crew option adds parked planes, a cart and people: ' + base.fills.length + ' -> ' + crew.fills.length);
+    ok(JSON.stringify(crew.fills) !== JSON.stringify(crew2.fills), 'the deck crew moves with t');
+    ok(draw(ship('yorktown'), { deckCrew: undefined }).fills.length === base.fills.length && draw(ship('yorktown'), {}).fills.length === base.fills.length, 'no deckCrew option: the deck stays empty');
+    const hit = draw(ship('yorktown', { hits: [{ local: [3, -60], t: 0 }], fire: 0.5 }), undefined, 12);
+    ok(cnt(hit, 'rgb(14,12,11)') >= 1, 'a hit paints the torn deck');
+    // 섬 옆면 함번: 우현(+x)에서 보면 흰 숫자가 그려지고, 좌현에서는 그려지지 않는다
+    setCam([60, Y + 6, 16], -Math.PI / 2, -0.05);
+    const sb6 = draw(ship('enterprise')), sb5 = draw(ship('yorktown'));
+    setCam([-60, Y + 6, 16], Math.PI / 2, -0.05);
+    const port = draw(ship('enterprise'));
+    ok(cnt(sb6, 'rgb(230,228,216)') === 5 + 1 && cnt(sb5, 'rgb(230,228,216)') === 5 && cnt(port, 'rgb(230,228,216)') === 0, 'hull number: 6 is six strokes (afgecd has 6) and 5 has five, only from starboard: ' + cnt(sb6, 'rgb(230,228,216)') + ' ' + cnt(sb5, 'rgb(230,228,216)') + ' ' + cnt(port, 'rgb(230,228,216)'));
+  }
+  // ---- ww2DrawModel 옵션 gear · hook ----
+  {
+    const realD2 = sb.ww2Draw2D;
+    let last = 0;
+    sb.ww2Draw2D = function (c, queue) { last = queue.length; };
+    const faces = get('WW2_MODELS'), all = faces.sbd3, gearN = all.filter((f) => f.part === 'gear').length, hookN = all.filter((f) => f.part === 'hook').length, baseN = all.length - gearN - hookN;
+    const B = { r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] }, cnt = (key, o) => { last = -1; setCam([0, 0, -300], 0, 0); sb.ww2DrawModel(mkRec(), key, [0, 0, 0], B, o); return last; };
+    try {
+      ok(cnt('sbd3') === baseN && cnt('sbd3', {}) === baseN && cnt('sbd3', { gear: false, hook: false }) === baseN, 'sbd3 without the options draws the unchanged base faces: ' + cnt('sbd3') + ' vs ' + baseN);
+      ok(cnt('sbd3', { gear: true }) === baseN + gearN && cnt('sbd3', { hook: true }) === baseN + hookN && cnt('sbd3', { gear: true, hook: true }) === all.length, 'gear adds ' + gearN + ' faces, hook adds ' + hookN + ': ' + cnt('sbd3', { gear: true }) + ' ' + cnt('sbd3', { hook: true }) + ' ' + cnt('sbd3', { gear: true, hook: true }));
+      ok(cnt('sbd3', { gear: true, hook: true, noOrdnance: true }) === all.length - all.filter((f) => f.part === 'ordnance').length, 'the options combine with noOrdnance');
+      for (const k of Object.keys(faces)) if (k !== 'sbd3' && Array.isArray(faces[k])) ok(cnt(k, { gear: true, hook: true }) === cnt(k), k + ': the gear and hook options change nothing on a model without those parts');
+    } finally { sb.ww2Draw2D = realD2; }
+    // main.js drawPlane 는 플레이어 · 기체의 gear · hook 을 그대로 넘긴다 (p.hook 이 없으면 거짓)
+    const src = fs.readFileSync(path.join(GAME, 'ww2', 'main.js'), 'utf8');
+    ok(/ww2DrawModel\(ctx, p\.key, p\.pos, p\.B, \{[^}]*gear: !!p\.gear[^}]*hook: !!p\.hook/.test(src), 'main.js drawPlane passes gear and hook to ww2DrawModel');
+    const iShip = src.indexOf('if (mw) drawMidwayBack(mw);'), iPlane = src.indexOf('.forEach(([p]) => drawPlane(p, own && p === me))');
+    ok(iShip > 0 && iPlane > iShip && src.indexOf('ww2DrawCarrier(ctx, s, world.t)') > 0, 'main.js paints the ships before the aircraft, so a deck never covers a plane standing on it');
+  }
+  return fails;
+}
 // 기체 묶어 그리기 (ui.js ww2DrawModel · ww2BatchFlush): 겉모습(같은 면 · 같은 앞뒤)은 그대로이고 renderQueue 호출만 줄어드는가.
 // 가짜 AircraftGL 이 호출을 기록하고, 묶기를 끈 같은 장면과 면 단위로 견준다
 function runBatchCheck() {
@@ -4745,6 +4891,255 @@ function runBatchCheck() {
   return { fails, res };
 }
 
+// ===== 항모 착함 연습 (deck.js): 착함 · 이함 성공률, 갑판 고정, 경계, 자동 조종 =====
+const DECK_BODY = `
+(function () {
+  const res = {}, fails = [];
+  const ok = (c, m) => { if (!c) fails.push('deck: ' + m); };
+  const D = WW2_DECK, DT = 1 / 60;
+  const step = (w, dt) => { ww2MissionStep(w, dt || DT, false); w.events.length = 0; };
+  const fresh = (seed, start) => { const w = ww2NewMission({ mode: 'deck' }, seed || 1); if (start === 'launch') ww2DeckPlace(w, 'launch'); return w; };
+  const run = (w, pilot, done, limit) => { for (let i = 0; i < 60 * (limit || 200); i++) { if (w.me.alive && !w.deck.fade) pilot(w, DT); step(w); if (done(w.deck)) return true; } return false; };
+  const auto = () => { const st = ww2DeckPilotState(); return (w, dt) => ww2DeckAutopilot(w, st, dt); };
+  const human = (seed) => { const h = ww2DeckHuman({ seed }); return (w, dt) => h.step(w, dt); };
+  const landed = (d) => d.phase === 'stopped' || d.phase === 'failed' || d.bolters > 0;
+  // ---------- 49 시드: 착함 · 이함 ----------
+  for (const [name, make] of [['auto', auto], ['human', human]]) {
+    const R = res[name] = { landed: 0, wires: [0, 0, 0, 0, 0, 0], sink: 0, sinkMax: 0, offMax: 0, fails: {}, launch: 0, run: 0, runMax: 0 };
+    for (let seed = 1; seed <= 49; seed++) {
+      const w = fresh(seed), d = w.deck;
+      run(w, make(seed), landed);
+      if (d.phase === 'stopped' && d.last.wire) {
+        const L = d.last; R.landed++; R.wires[L.wire - 1]++; R.sink += L.sink; R.sinkMax = Math.max(R.sinkMax, L.sink); R.offMax = Math.max(R.offMax, Math.abs(L.offset));
+        ok(w.me.alive && w.me.onGround && Math.abs(w.me.pos[1] - D.deckY - w.me.spec.gearH) < 1e-9 && w.me.deck.u === 0 && L.g >= D.arrestGMin - 1e-9 && L.g <= D.arrestGMax + 1e-9, name + ' seed ' + seed + ': trapped aircraft must rest on the deck after a 1.5 to 2.5 G stop: ' + L.g);
+      } else { const c = d.bolters ? 'bolter' : d.failCode || 'timeout'; R.fails[c] = (R.fails[c] || 0) + 1; }
+      const w2 = fresh(seed, 'launch'), d2 = w2.deck;
+      run(w2, make(seed), (x) => x.launches > 0 || x.phase === 'failed', 60);
+      if (d2.launches) { R.launch++; R.run += d2.run; R.runMax = Math.max(R.runMax, d2.run); }
+    }
+    R.sink /= Math.max(1, R.landed); R.run /= Math.max(1, R.launch);
+    ok(R.launch === 49 && R.runMax <= 250, name + ': every bomb-loaded takeoff from the stern must succeed within 250 m: ' + R.launch + '/49 max ' + Math.round(R.runMax));
+  }
+  ok(res.auto.landed === 49, 'automatic landing must succeed 49/49: ' + res.auto.landed + ' ' + JSON.stringify(res.auto.fails));
+  ok(res.human.landed >= 30 && res.human.landed <= 41, 'the human-like pilot must land 60 to 85 percent (30 to 41 of 49): ' + res.human.landed + ' ' + JSON.stringify(res.human.fails));
+  ok(res.human.wires.filter((n) => n > 0).length >= 3, 'human-like landings must spread over at least three wires: ' + res.human.wires);
+  // ---------- 갑판 위 정지: 60초, dt 셋, 배가 직진 · 선회 ----------
+  for (const dt of [0.05, 1 / 60, 1 / 144]) for (const turn of [0, 0.02]) {
+    const w = fresh(3, 'launch'), d = w.deck; d.ship.turnRate = turn;
+    let drift = 0, sunk = 0, hd = 0;
+    const [x0, z0] = ww2MidwayLocal(d.ship, w.me.pos), h0 = d.ship.heading, p0 = d.ship.pos.slice();
+    for (let t = 0; t < 60; t += dt) {
+      step(w, dt);
+      const [x, z] = ww2MidwayLocal(d.ship, w.me.pos);
+      drift = Math.max(drift, Math.hypot(x - x0, z - z0));
+      sunk = Math.max(sunk, Math.abs(w.me.pos[1] - D.deckY - w.me.spec.gearH));
+      hd = Math.max(hd, Math.abs(ww2DeckWrap(Math.atan2(w.me.B.f[0], w.me.B.f[2]) - d.ship.heading)));
+    }
+    const tag = 'dt ' + dt.toFixed(4) + ' turn ' + turn;
+    ok(w.me.alive && w.me.onGround && drift < 1e-6 && sunk < 1e-9 && hd < 1e-9, tag + ': a parked aircraft must not slide or sink: ' + JSON.stringify([drift, sunk, hd]));
+    ok(Math.hypot(d.ship.pos[0] - p0[0], d.ship.pos[2] - p0[2]) > (turn ? 500 : 590) && (turn ? Math.abs(d.ship.heading - h0) > 1.1 : d.ship.heading === h0), tag + ': the ship must have moved');
+    ok(Math.abs(V.dot(V.sub(w.me.vel, ww2DeckPointVel(d.ship, w.me.pos)), [1, 1, 1])) < 1e-9, tag + ': velocity equals the deck point velocity');
+    ok(Math.abs(w.me.ias - (D.shipSpeed + D.windSpeed)) < 0.6 || turn, tag + ': wind over deck about 15 m/s: ' + w.me.ias);
+  }
+  // ---------- 선회하는 배 위에서의 착함 활주 · 제동 ----------
+  {
+    const w = fresh(4, 'launch'), d = w.deck; d.ship.turnRate = 0.01; d.task = 'land'; d.phase = 'rollout';
+    Object.assign(w.me.deck, { z: -110, u: 27, armed: true, hz: -117, touch: { sink: 2, offset: 0, z: -110, kmh: 150 } });
+    for (let i = 0; i < 600; i++) step(w);
+    ok(d.last && d.last.wire === 1 && d.landings.length === 1, 'a rollout on a turning deck must trap and stop: ' + JSON.stringify(d.last));
+  }
+  // ---------- 접지 경계 ----------
+  const touch = (o) => {
+    const w = fresh(1), d = w.deck, p = w.me, s = d.ship, c = Object.assign({ x: 0, z: -97, sink: 2, bank: 0, pitch: 4, wheels: null, gear: true, closing: 27 }, o);
+    const dt = 1 / 240, wheels = c.wheels == null ? c.sink * dt / 2 : c.wheels;
+    p.gear = c.gear;
+    p.pos = ww2MidwayToWorld(s, c.x, c.z, D.deckY + p.spec.gearH + wheels);
+    const F = [Math.sin(s.heading), 0, Math.cos(s.heading)];
+    p.vel = V.add(V.mul(F, s.speed + c.closing), [0, -c.sink, 0]);
+    const f = [F[0] * Math.cos(c.pitch * D2R), Math.sin(c.pitch * D2R), F[2] * Math.cos(c.pitch * D2R)], r = V.cross([0, 1, 0], F), u = V.cross(f, r), b = c.bank * D2R;
+    p.B = { r: rotV(r, f, -b), u: rotV(u, f, -b), f };
+    Object.assign(p.deck, { x: c.x, z: c.z - c.closing * dt, w: wheels + c.sink * dt });
+    step(w, dt);
+    return { w, d, p, code: p.alive ? (p.onGround ? 'down' : 'air') : p.deck.fail };
+  };
+  const expect = (o, code, label) => { const t = touch(o); ok(t.code === code, label + ': expected ' + code + ', got ' + t.code); return t; };
+  expect({ sink: 6.4 }, 'down', 'sink 6.4 m/s');
+  expect({ sink: 6.6 }, 'hard', 'sink 6.6 m/s');
+  expect({ bank: 14 }, 'down', 'bank 14 deg right'); expect({ bank: -14 }, 'down', 'bank 14 deg left');
+  expect({ bank: 16 }, 'bank', 'bank 16 deg'); expect({ bank: -16 }, 'bank', 'bank -16 deg');
+  expect({ pitch: 19 }, 'down', 'pitch 19'); expect({ pitch: 22 }, 'pitch', 'pitch 22'); expect({ pitch: -9 }, 'pitch', 'pitch -9');
+  expect({ z: -123.8, wheels: -0.5 }, 'down', 'half a metre low over the ramp is forgiven');
+  expect({ z: -123.8, wheels: -0.8 }, 'ramp', 'ramp strike');
+  expect({ z: -123.8, wheels: -6 }, 'ramp', 'flying into the stern');
+  expect({ z: -126, wheels: -0.8 }, 'air', 'astern of the deck is still air');
+  expect({ x: 12.9 }, 'down', 'centre 12.9 m off the centreline stays on deck');
+  expect({ x: -13.4, wheels: -0.1 }, 'air', 'beyond the deck edge is a miss');
+  expect({ gear: false, wheels: -1.3 }, 'gearUp', 'gear up landing');
+  expect({ x: 10, z: 15 }, 'island', 'island collision');
+  expect({ wheels: 20, sink: 0, x: 10, z: 15 }, 'air', 'passing above the island');
+  // 옆으로 구르면 떨어진다
+  {
+    const t = touch({ x: 12.9, z: -60 });
+    t.p.deck.yaw = 0.5; t.p.throttle = 0;
+    for (let i = 0; i < 600 && t.p.alive; i++) step(t.w);
+    ok(!t.p.alive && t.p.deck.fail === 'overboard', 'rolling off the side falls into the sea: ' + t.p.deck.fail);
+  }
+  // 와이어 번호: 접지 지점에 따라 1~6, 지나치면 볼터
+  for (const [z, wire] of [[-117, 1], [-104.5, 1], [-99.5, 2], [-93.5, 3], [-87.5, 4], [-81.5, 5], [-76, 6]]) {
+    const t = touch({ z });
+    for (let i = 0; i < 600 && t.d.phase !== 'stopped'; i++) step(t.w);
+    ok(t.d.phase === 'stopped' && t.d.last.wire === wire, 'touchdown at z ' + z + ' catches wire ' + wire + ': ' + (t.d.last && t.d.last.wire));
+  }
+  // 접지 때 조종간을 당기고 있어도 와이어 전에는 튀어 오르지 않는다
+  {
+    const t = touch({ z: -104 });
+    for (let i = 0; i < 300 && t.d.phase !== 'stopped'; i++) { t.p.ctrl.pitch = 1; t.p.throttle = 0.5; step(t.w); }
+    ok(t.d.phase === 'stopped' && t.d.last.wire, 'holding back pressure at touchdown still traps');
+  }
+  // 볼터: 그대로 다시 이함, 실패로 세지 않고 선수 너머에서 접근 위치로
+  {
+    const t = touch({ z: -55 });
+    let flew = false, back = false;
+    for (let i = 0; i < 60 * 60; i++) {
+      if (!t.w.deck.fade && t.w.me === t.p) { t.p.throttle = 1; t.p.ctrl.pitch = t.p.onGround ? 0.8 : clamp((3 - t.p.vel[1]) * 0.08, -0.3, 0.3); t.p.ctrl.roll = clamp(-ww2DeckBank(t.p) * 2 - t.p.w.p * 0.4, -1, 1); }
+      step(t.w);
+      if (t.w.me === t.p && !t.p.onGround && t.p.alive) flew = true;
+      if (t.w.me !== t.p) { back = true; break; }
+    }
+    ok(flew && back && t.d.bolters === 1 && t.d.crashes === 0 && t.d.phase === 'approach' && t.d.attempts === 2, 'bolter, go around and restart from the approach: ' + JSON.stringify([flew, back, t.d.bolters, t.d.crashes, t.d.phase, t.d.failCode]));
+    const b = touch({ z: -55 });
+    for (let i = 0; i < 1200 && b.d.phase !== 'stopped'; i++) { b.p.throttle = 0; b.p.brake = true; step(b.w); }
+    ok(b.d.phase === 'stopped' && b.d.last.wire === null, 'braking after a bolter stops without a wire');
+  }
+  // ---------- 실패 → 재시작, 두 번 실패 → 자동 ----------
+  {
+    const w = fresh(2), d = w.deck;
+    const crash = () => { const p = w.me; p.pos[1] = 0.5; for (let i = 0; i < 400 && w.me === p; i++) step(w); return w.me !== p; };
+    ok(!ww2DeckToggleAuto(w) && !d.auto, 'no automatic landing before two failures');
+    ok(crash() && d.phase === 'approach' && d.fails.land === 1 && !w.over, 'a crash restarts the approach and does not fail the mission');
+    ok(!ww2DeckToggleAuto(w), 'still no automatic landing after one failure');
+    ok(crash() && d.fails.land === 2, 'second failure counted');
+    ok(w.me.alive && !d.auto, 'automatic landing is offered, not forced');
+    ok(ww2DeckToggleAuto(w) && d.auto, 'Y turns the automatic landing on');
+    run(w, () => {}, (x) => x.phase === 'stopped' || x.phase === 'failed');
+    ok(d.phase === 'stopped' && d.last.auto === true && d.fails.land === 0 && !d.auto, 'the automatic landing traps and resets the counter: ' + d.phase);
+    // 멈춘 뒤: 재무장 → 함미 대기 위치
+    run(w, () => {}, (x) => x.task === 'launch' && !x.fade, 10);
+    const [x, z] = ww2MidwayLocal(d.ship, w.me.pos);
+    ok(d.phase === 'launch' && w.me.ordnance && w.me.onGround && Math.abs(x) < 1e-6 && Math.abs(z - D.spotZ) < 1e-6 && w.me.throttle === 0, 'rearmed at the stern for takeoff ' + JSON.stringify([d.phase, x, z]));
+    // 이함 실패 두 번 → 자동 이함
+    const sink = () => { const p = w.me; p.onGround = false; p.pos = ww2MidwayToWorld(d.ship, 40, 0, 0.5); for (let i = 0; i < 400 && w.me === p; i++) step(w); };
+    sink(); sink();
+    ok(d.fails.launch === 2 && d.task === 'launch' && d.phase === 'launch', 'two failed takeoffs restart at the stern: ' + JSON.stringify([d.fails, d.phase]));
+    ok(ww2DeckToggleAuto(w), 'automatic takeoff offered');
+    run(w, () => {}, (x) => x.launches > 0 || x.phase === 'failed', 60);
+    ok(d.launches === 1 && d.fails.launch === 0 && !d.auto, 'automatic takeoff succeeds');
+    run(w, auto(), (x) => x.task === 'land' && !x.fade, 90);
+    ok(d.phase === 'approach' && !w.me.ordnance && w.me.alive, 'after the climb out the next approach starts without the bomb');
+  }
+  // ---------- 다른 임무는 불변: 갑판 표면 없음 ----------
+  for (const mode of ['bob0710', 'free', 'midway']) { const w = ww2NewMission({ mode }, 1); ok(!w.deck && w.planes.every((p) => !p.surface && !p.deck), mode + ': no deck surface or wind outside the practice'); }
+  // 접근 안내
+  {
+    const w = fresh(1), d = w.deck, p = w.me;
+    ok(Math.abs(ww2DeckVref(p) - ww2StallSpeed(p) * D.vrefK) < 1e-9 && ww2DeckVref(p) > 35 && ww2DeckVref(p) < 50, 'approach speed comes from the stall speed: ' + ww2DeckVref(p));
+    const set = (x, dist, dh) => { d.lso.t = 0; p.deck.x = x; p.deck.z = D.aimZ - dist; p.deck.w = dist * Math.tan(D.glide) + dh; p.ias = ww2DeckVref(p); ww2DeckLso(w, DT); return d.lso.text; };
+    ok(set(0, 1000, 0).indexOf('좋다') === 0, 'on the glide path');
+    ok(set(0, 1000, 25).indexOf('높다') >= 0, 'high'); ok(set(0, 1000, 11).indexOf('높다') >= 0, 'high stays on inside the hysteresis band'); ok(set(0, 1000, 5).indexOf('높다') < 0, 'high clears');
+    ok(set(0, 1000, -25).indexOf('낮다') >= 0, 'low');
+    ok(set(40, 1000, 0).indexOf('왼쪽') >= 0, 'right of centre: come left'); ok(set(-40, 1000, 0).indexOf('오른쪽') >= 0, 'left of centre: come right');
+    ok(set(0, 60, 0).indexOf('착함!') === 0, 'cut call close in');
+    ok(set(0, 150, -6).indexOf('복행') === 0, 'wave off when low close in');
+    ok(set(0, 100, 0).indexOf('복행') === 0, 'wave off latches');
+  }
+  return { res, fails };
+})()
+`;
+function runDeckCheck() {
+  const out = new vm.Script(DECK_BODY, { filename: 'ww2_deck_check' }).runInContext(loadWw2());
+  return { res: out.res, fails: Array.from(out.fails) };
+}
+
+// 격납고 '착함' → 입력 → 그리기 → 일시정지 → 격납고 복귀
+function runDeckScreenCheck() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push('deck screen: ' + m); };
+  const store = makeStorage(), s = makeScreen(fails, store), G = s.G, get = (c) => vm.runInContext(c, s.sandbox);
+  ok(get('JSON.stringify([WW2_DECK.wires, WW2_DECK.halfW, WW2_DECK.halfL, WW2_DECK.deckY, WW2_DECK.island]) === JSON.stringify([WW2_DECK_WIRES, WW2_US_DECK.W, WW2_US_DECK.L, WW2_US_DECK.deckY, WW2_US_DECK.island])'), 'deck.js constants match midway_scene.js');
+  s.click('mode:deck'); G.render();
+  ok(G.S.opts.mode === 'deck' && !G.S.hits.some((h) => h.act.indexOf('plane:') === 0 || h.act.indexOf('belt:') === 0), 'the practice tab has no aircraft or belt buttons');
+  const before = JSON.stringify(store.data);
+  s.click('launch');
+  let W = G.world;
+  ok(!!W && W.mode === 'deck' && W.me.key === 'sbd3' && W.me.gear && W.me.flaps && W.me.hook, 'launch starts the practice in landing configuration');
+  const frames = (n) => { for (let i = 0; i < n; i++) { G.step(1 / 60); if (i % 30 === 0) G.render(); } };
+  const draw = () => { const seen = [], ft = s.g2d.fillText; s.g2d.fillText = (t) => { seen.push(String(t)); }; try { G.render(); } finally { if (ft) s.g2d.fillText = ft; else delete s.g2d.fillText; } return seen; };
+  frames(120);
+  let text = draw();
+  ok(text.some((t) => t.indexOf('LSO') === 0) && text.some((t) => t.indexOf('목표') >= 0) && text.some((t) => t.indexOf('착륙장치') >= 0), 'HUD shows the LSO, target speed and gear state');
+  ok(!text.some((t) => t.indexOf('80~110') >= 0 || t.indexOf('NaN') >= 0 || t.indexOf('undefined') >= 0), 'no fixed 80 to 110 text, NaN or undefined');
+  const hp = s.sandbox.ww2HudPlayer(G.S);
+  ok(Math.abs(hp.pos[1] - (W.me.pos[1] - W.me.spec.gearH - 17.5)) < 1e-9 && Math.abs(Math.hypot(...hp.vel) - W.me.ias / Math.sqrt(get('ww2Rho(WW2.world.me.pos[1])') / 1.225)) < 0.5, 'HUD tapes read height above the deck and airspeed: ' + JSON.stringify([hp.pos[1], Math.hypot(...hp.vel), W.me.ias]));
+  // 일시정지
+  s.key('KeyP'); const t0 = W.t, pos = W.me.pos.slice(); G.render();
+  ok(G.S.hits.some((h) => h.act === 'hangar') && G.S.hits.some((h) => h.act === 'resume'), 'pause menu has resume and hangar');
+  s.key('KeyP');
+  // Backspace 두 번: 탈출도 사망도 없다
+  s.key('Backspace'); s.key('Backspace'); frames(5);
+  ok(G.world === W && W.me.alive && !W.playerOut && !W.over, 'the bail keys do nothing harmful in the practice');
+  // 갑판 위에서 카메라는 갑판 아래로 가지 않는다
+  get('ww2DeckPlace(WW2.world, "launch")'); G.step(1 / 60); G.render();
+  W.me.B = { r: W.me.B.r, u: get('rotV(WW2.world.me.B.u, WW2.world.me.B.r, -0.9)'), f: get('rotV(WW2.world.me.B.f, WW2.world.me.B.r, -0.9)') };
+  G.render();
+  ok(get('CAM.pos[1]') >= 17.5 + 1.2 - 1e-9, 'camera stays above the deck: ' + get('CAM.pos[1]'));
+  // 이함: 키로 스로틀 전개
+  get('ww2DeckPlace(WW2.world, "launch")'); W = G.world;
+  s.fire('keydown', { code: 'Space' });
+  let pulled = false;
+  for (let i = 0; i < 60 * 30 && !W.deck.launches; i++) { if (!pulled && W.me.ias > 39) { s.fire('keydown', { code: 'KeyS' }); pulled = true; } if (pulled && !W.me.onGround) s.fire('keyup', { code: 'KeyS' }); G.step(1 / 60); if (i % 30 === 0) G.render(); }
+  s.fire('keyup', { code: 'Space' }); s.fire('keyup', { code: 'KeyS' });
+  ok(W.deck.launches === 1 && W.me.alive, 'takeoff with Space and S: ' + W.deck.phase);
+  // 암전 중 그리기, Y 키(실패 전에는 무시)
+  s.key('KeyY'); ok(!W.deck.auto, 'Y does nothing before two failures');
+  W.deck.fails[W.deck.task] = 2; text = draw(); ok(text.some((t) => t.indexOf('[Y]') === 0), 'the automatic option is shown after two failures');
+  s.key('KeyY'); ok(W.deck.auto, 'Y turns automatic control on'); frames(30); frames(60);
+  // 격납고로 갔다 다시: 잔존 상태 없음, 저장 불변
+  s.key('KeyP'); s.click('hangar');
+  ok(G.world === null, 'back to the hangar');
+  G.render();
+  s.click('launch'); const w2 = G.world;
+  ok(w2 !== W && w2.deck.crashes === 0 && w2.deck.fails.land === 0 && !w2.deck.auto && w2.deck.phase === 'approach' && w2.deck.landings.length === 0, 'a new practice starts clean');
+  ok(JSON.stringify(store.data) === before, 'the practice writes no campaign or save data: ' + JSON.stringify(store.data));
+  // 두 번째 볼터도 세고, 갑판 끝에서 굴러 떨어지면 '다시 떴다' 라고 하지 않는다
+  {
+    const b = makeScreen(fails), run = (c) => vm.runInContext(c, b.sandbox);
+    b.G.S.opts.mode = 'deck'; b.G.start();
+    const said = [], ev = b.G.world.events, push = ev.push.bind(ev);
+    ev.push = (e) => { said.push(e.text); return push(e); };
+    // 갑판 중심선의 (z) 위치에 바퀴를 갑판 5cm 위로 놓는다
+    const put = (z, rel, thr) => run('(() => { const W = WW2.world, p = W.me, s = W.deck.ship, F = [Math.sin(s.heading), 0, Math.cos(s.heading)];'
+      + 'p.B = { r: V.cross([0, 1, 0], F), u: [0, 1, 0], f: F.slice() }; p.pos = ww2MidwayToWorld(s, 0, ' + z + ', s.deckY + p.spec.gearH + 0.05);'
+      + 'p.vel = V.add(ww2DeckPointVel(s, p.pos), [F[0] * ' + rel + ', -2, F[2] * ' + rel + ']); p.deck.w = 0.05; p.w.p = p.w.q = p.w.r = 0; p.throttle = ' + thr + '; W.deck.fade = null; })()');
+    const tick = (n) => { for (let i = 0; i < n; i++) b.G.step(1 / 60); };
+    b.fire('keydown', { code: 'Space' });
+    for (let k = 0; k < 2; k++) { put(-70, 28, 1); b.fire('keydown', { code: 'KeyS' }); tick(240); b.fire('keyup', { code: 'KeyS' }); }
+    b.fire('keyup', { code: 'Space' });
+    ok(b.G.world.deck.bolters === 2, 'every bolter is counted: ' + b.G.world.deck.bolters);
+    run('ww2DeckPlace(WW2.world, "approach")'); said.length = 0;
+    put(-40, 18, 0); tick(300);
+    ok(b.G.world.deck.task === 'land' && !said.some((t) => t.indexOf('다시 떴다') === 0), 'rolling off the bow is not announced as taking off again: ' + said.join(' | '));
+    // 좁은 화면: 실패 원인 · Y 안내가 무전 창(아래 가운데) 위에 있다
+    b.sandbox.innerWidth = 1024; b.sandbox.innerHeight = 640; b.fire('resize', {});
+    const d = b.G.world.deck; d.phase = 'failed'; d.failCode = 'ramp'; d.fails.land = 2;
+    const at = [], ft = b.g2d.fillText;
+    b.g2d.fillText = (t, x, y) => { if (/램프 스트라이크|\[Y\]/.test(String(t))) at.push(y); };
+    b.G.render();
+    if (ft) b.g2d.fillText = ft; else delete b.g2d.fillText;
+    ok(at.length === 2 && at.every((y) => y < 300), 'deck notices stay above the radio window on 1024x640: ' + JSON.stringify(at));
+  }
+  return fails;
+}
+
 function runWw2Check() {
   const ctx = loadWw2();
   const out = new vm.Script(BODY, { filename: 'ww2_check' }).runInContext(ctx);
@@ -4760,6 +5155,11 @@ function runWw2Check() {
   out.res.midway1 = mid1.res;
   out.fails.push(...mid1.fails);
   out.fails.push(...runMidwayScreenCheck());
+  out.fails.push(...runMidwayDeckCheck());
+  const deck = runDeckCheck();
+  out.res.deck = deck.res;
+  out.fails.push(...deck.fails);
+  out.fails.push(...runDeckScreenCheck());
   const batch = runBatchCheck();
   out.res.batch = batch.res;
   out.fails.push(...batch.fails);
@@ -4768,7 +5168,7 @@ function runWw2Check() {
   return out;
 }
 
-module.exports = { runWw2Check, runBatchCheck, runMidwayCheck, runMidway1Check, runMidwayScreenCheck, runMidwayCinemaCheck, runWw2SoundCheck };
+module.exports = { runWw2Check, runBatchCheck, runMidwayCheck, runMidway1Check, runMidwayScreenCheck, runMidwayDeckCheck, runDeckCheck, runDeckScreenCheck, runMidwayCinemaCheck, runWw2SoundCheck };
 
 if (require.main === module) {
   const { res, fails } = runWw2Check();
