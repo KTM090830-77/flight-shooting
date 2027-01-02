@@ -99,31 +99,129 @@ function ww2FlapPoint(q, h, k) {
   const a = (h.up ? -1 : 1) * WW2_FLAP_OPEN * k, dz = q[2] - zh, dy = q[1] - yh, c = Math.cos(a), s = Math.sin(a);
   return [q[0], yh + dz * s + dy * c, zh + dz * c - dy * s];
 }
-// opt: own(조종석 시점) · stopped(프로펠러 멈춤) · noOrdnance(투하한 무장 숨김) · flap(급강하 플랩 0~1) · flat(GL 을 쓰지 않고 2D 로: 멀리 있는 여러 대를 싸게 그린다)
+// opt: own(조종석 시점) · stopped(프로펠러 멈춤) · noOrdnance(투하한 무장 숨김) · flap(급강하 플랩 0~1) · flat(GL 을 쓰지 않고 2D 로: 멀리 있는 여러 대를 싸게 그린다) · solo(묶지 않고 혼자 그린다)
+// GL 경로의 면 색은 fill 문자열 대신 rgba 배열(0~1)로 넘긴다. 값은 같다: 색 x 음영을 정수로 자른 뒤 / 255, 프로펠러 알파 0.16
+// 기체 묶어 그리기: GL 은 renderQueue 한 번마다 버퍼 올리기 · 지우기 · 캔버스 합성 한 번이 든다. ww2BatchBegin ~ ww2BatchEnd 사이에 먼 것부터 넘어온 기체는
+// 모았다가 거리대(깊이 정밀도가 유지되는 범위)별로 renderQueue 한 번에 그린다. 내 기체 · 가까운 기체 · flat 은 묶지 않고 그 자리에서 그린다(먼저 모인 것을 내보낸 뒤)
+// 기체 사이에 다른 그림이 끼지 않으므로(연기 · 낙하산 · 폭발은 기체를 다 그린 뒤) 앞뒤는 그대로이고, 같은 묶음 안은 깊이 버퍼가 가린다
+const WW2_BATCH = { on: false, ctx: null, items: [], soloD: 60, calls: 0, models: 0, faces: 0 };
+// 모델을 감싸는 구의 반지름: 모델 원점에서 가장 먼 점 + 3m (급강하 플랩이 열릴 때 벗어나는 몫)
+const ww2RadiusCache = new Map();
+function ww2ModelRadius(faces) {
+  let r = ww2RadiusCache.get(faces);
+  if (r === undefined) {
+    r = 0;
+    for (const f of faces) for (const q of f.pts) r = Math.max(r, Math.hypot(q[0], q[1], q[2]));
+    ww2RadiusCache.set(faces, r += 3);
+  }
+  return r;
+}
+// 카메라 좌표 c 의 구(반지름 R)가 화면(가장자리 8px 여유) 밖이면 참. renderQueue 는 이런 기체에서 아무것도 그리지 않지만 면마다 투영부터 한다
+function ww2OutOfView(c, R) {
+  if (c[2] + R < 0.3) return true;   // 카메라 뒤
+  const th = (VW / 2 + 8) / FOCAL, tv = (VH / 2 + 8) / FOCAL, nh = 1 / Math.sqrt(1 + th * th), nv = 1 / Math.sqrt(1 + tv * tv);
+  return (c[0] - c[2] * th) * nh > R || (-c[0] - c[2] * th) * nh > R || (c[1] - c[2] * tv) * nv > R || (-c[1] - c[2] * tv) * nv > R;
+}function ww2BandRatio(d0) { return d0 < 1000 ? 0.55 : 0.45; }   // 묶음의 가장 가까운 기체는 가장 먼 기체 거리의 이 비율 이상
+function ww2BatchBegin() { const B = WW2_BATCH; B.on = true; B.ctx = null; B.items.length = 0; B.calls = 0; B.models = 0; B.faces = 0; }
+function ww2BatchEnd() { ww2BatchFlush(); WW2_BATCH.on = false; }
+function ww2FillOf(it) {
+  if (it.fill) return it.fill;
+  const c = it.rgba;
+  return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${c[3]})`;
+}
+// 모인 기체를 먼 것부터 거리대별로 나눠 그린다
+function ww2BatchFlush() {
+  const B = WW2_BATCH;
+  if (!B.items.length) return;
+  const items = B.items.slice(), ctx = B.ctx;
+  B.items.length = 0;
+  const groups = [];
+  let cur = null;
+  for (const it of items) {
+    if (cur && it.d <= cur.d0 * 1.1 && it.d >= cur.d0 * ww2BandRatio(cur.d0)) cur.list.push(it);
+    else groups.push(cur = { d0: it.d, list: [it] });
+  }
+  // 같은 거리대 안에서 화면에서 겹치는 기체는 같은 호출에 넣지 않는다: 깊이 버퍼가 가리면 (기체 중심 거리로 정하던) 먼 것 → 가까운 것 순서와 날개 끝 · 동체가 다르게 가려질 수 있다.
+  // 겹치는 기체는 먼 것이 앞선 층에 오도록 층을 나누고(겹치는 쌍의 층 번호가 항상 먼 것 < 가까운 것), 겹치지 않는 것끼리만 한 층에 모은다
+  for (const g of groups) {
+    const layers = [];
+    for (const it of g.list) {
+      let at = 0;
+      for (let k = layers.length - 1; k >= at; k--) if (layers[k].some((m) => ww2BatchOverlap(it, m))) at = k + 1;
+      (layers[at] || (layers[at] = [])).push(it);
+    }
+    for (const layer of layers) ww2DrawQueues(ctx, layer.map((it) => it.queue));
+  }
+}
+// 두 기체의 화면 원(모델 경계구의 투영)이 겹치는가
+function ww2BatchOverlap(a, b) { return Math.hypot(a.sx - b.sx, a.sy - b.sy) < a.rp + b.rp; }
+// 기체 하나 이상의 면 목록을 한 번에: GL 이 되면 renderQueue 한 번, 안 되면 2D 로 기체별로
+function ww2DrawQueues(ctx, queues) {
+  const GL = typeof window !== 'undefined' ? window.AircraftGL : null;
+  WW2_BATCH.calls++;
+  WW2_BATCH.models += queues.length;
+  const all = queues.length === 1 ? queues[0] : [].concat(...queues);
+  WW2_BATCH.faces += all.length;
+  if (GL && GL.renderQueue(ctx, all, CAM, VW, VH, FOCAL)) return;
+  for (const q of queues) ww2Draw2D(ctx, q);
+}
+// 2D: 불투명 → 반투명, 먼 면부터 (면 깊이는 한 번만 계산한다)
+const WW2_LAYER_RANK = { opaque: 0, accent: 0, translucent: 1 };
+function ww2Draw2D(ctx, queue) {
+  for (const it of queue) { it.cp = it.w.map(toCam); it.z = it.cp.reduce((s, q) => s + q[2], 0) / it.cp.length; }
+  queue.sort((a, b) => (WW2_LAYER_RANK[a.layer] - WW2_LAYER_RANK[b.layer]) || (b.z - a.z));
+  for (const it of queue) ww2FillCam(ctx, it.cp, ww2FillOf(it));
+}
 function ww2DrawModel(ctx, key, pos, B, opt) {
   const o = opt || {};
-  const toW = (q) => V.add(pos, V.add(V.add(V.mul(B.r, q[0]), V.mul(B.u, q[1])), V.mul(B.f, q[2])));
+  const GL = typeof window !== 'undefined' ? window.AircraftGL : null;
+  const useGL = !o.flat && !!GL && GL.isAvailable();
+  const BT = WW2_BATCH, faces = WW2_MODELS[key];
+  // 기체 묶기 중이면 화면 밖 기체는 건너뛴다(그려지지 않는 것만). 멀리 있는 기체의 거리 d 는 묶음 기준
+  let d = 0, sx = 0, sy = 0, rp = Infinity;   // rp: 원을 못 구하면 무한대(모든 기체와 겹친다고 본다)
+  if ((BT.on || o.flat) && !o.own && !o.solo) {
+    const c = toCam(pos), Rm = ww2ModelRadius(faces);
+    if (ww2OutOfView(c, Rm)) return;
+    d = c[2];
+    // 화면 원: 경계구의 시각 반지름(R / sqrt(거리^2 - R^2)) x 초점, 화면 가장자리 왜곡 여유 1.25배 + 4px
+    const dist2 = c[0] * c[0] + c[1] * c[1] + c[2] * c[2];
+    if (d > 0 && dist2 > Rm * Rm) { sx = VW / 2 + c[0] / d * FOCAL; sy = VH / 2 - c[1] / d * FOCAL; rp = 1.25 * FOCAL * Rm / Math.sqrt(dist2 - Rm * Rm) + 4; }
+  }
+  const P = pos[0], Q = pos[1], R = pos[2], rr = B.r, uu = B.u, ff = B.f;
   const queue = [];
-  const faces = WW2_MODELS[key], hinges = o.flap > 0 ? ww2FlapHinges(faces) : null;
+  const hinges = o.flap > 0 ? ww2FlapHinges(faces) : null;
   for (const face of faces) {
     // 조종석 시점에서는 내 조종석 주변을 그리지 않는다
     if (o.own && (face.part === 'canopy' || face.part === 'prop' || (face.part === 'fuselage' && face.pts[0][2] < 1.0))) continue;
     if (face.part === 'prop' && o.stopped) continue;
     if (face.part === 'ordnance' && o.noOrdnance) continue;
     const h = hinges && face.part === 'diveflap' ? hinges.get(face) : null;
-    const w = (h ? face.pts.map((q) => ww2FlapPoint(q, h, o.flap)) : face.pts).map(toW);
-    const n = V.norm(V.cross(V.sub(w[1], w[0]), V.sub(w[2], w[0])));
-    const k = 0.72 + 0.34 * Math.abs(V.dot(n, WW2_LIGHT));
+    const src = h ? face.pts.map((q) => ww2FlapPoint(q, h, o.flap)) : face.pts;
+    const w = new Array(src.length);
+    for (let i = 0; i < src.length; i++) {
+      const q = src[i];
+      w[i] = [P + (rr[0] * q[0] + uu[0] * q[1] + ff[0] * q[2]), Q + (rr[1] * q[0] + uu[1] * q[1] + ff[1] * q[2]), R + (rr[2] * q[0] + uu[2] * q[1] + ff[2] * q[2])];
+    }
+    // 면 법선 (V.norm(V.cross(...)) 과 같은 계산): 밝기 0.72~1.06
+    const a0 = w[1][0] - w[0][0], a1 = w[1][1] - w[0][1], a2 = w[1][2] - w[0][2], b0 = w[2][0] - w[0][0], b1 = w[2][1] - w[0][1], b2 = w[2][2] - w[0][2];
+    let nx = a1 * b2 - a2 * b1, ny = a2 * b0 - a0 * b2, nz = a0 * b1 - a1 * b0;
+    const len = Math.hypot(nx, ny, nz);
+    if (len > 1e-9) { nx /= len; ny /= len; nz /= len; } else { nx = 0; ny = 0; nz = 1; }
+    const k = 0.72 + 0.34 * Math.abs(nx * WW2_LIGHT[0] + ny * WW2_LIGHT[1] + nz * WW2_LIGHT[2]);
     const alpha = face.part === 'prop' ? 0.16 : 1;
-    const c = face.col;
-    queue.push({ w, fill: `rgba(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0},${alpha})`, stroke: null, layer: face.layer });
+    const c = face.col, cr = Math.min(255, c[0] * k) | 0, cg = Math.min(255, c[1] * k) | 0, cb = Math.min(255, c[2] * k) | 0;
+    if (useGL) queue.push({ w, rgba: [cr / 255, cg / 255, cb / 255, alpha], stroke: null, layer: face.layer });
+    else queue.push({ w, fill: `rgba(${cr},${cg},${cb},${alpha})`, stroke: null, layer: face.layer });
   }
-  const GL = typeof window !== 'undefined' ? window.AircraftGL : null;
-  if (!o.flat && GL && GL.isAvailable() && GL.renderQueue(ctx, queue, CAM, VW, VH, FOCAL)) return;
-  const rank = { opaque: 0, accent: 0, translucent: 1 };
-  const depth = (it) => it.w.reduce((s, q) => s + toCam(q)[2], 0) / it.w.length;
-  queue.sort((a, b) => (rank[a.layer] - rank[b.layer]) || (depth(b) - depth(a)));
-  for (const it of queue) ww2FillPoly(ctx, it.w, it.fill);
+  if (!useGL) { if (BT.on) ww2BatchFlush(); ww2Draw2D(ctx, queue); return; }
+  if (BT.on && d >= BT.soloD) {   // 멀리 있는 기체: 모았다가 거리대별로 묶는다
+    if (BT.ctx && BT.ctx !== ctx) ww2BatchFlush();
+    BT.ctx = ctx;
+    BT.items.push({ d, queue, sx, sy, rp });
+    return;
+  }
+  if (BT.on) ww2BatchFlush();
+  ww2DrawQueues(ctx, [queue]);
 }
 function ww2ClipNear(cp) {
   const out = [];
@@ -134,8 +232,10 @@ function ww2ClipNear(cp) {
   }
   return out;
 }
-function ww2FillPoly(ctx, pts, col) {
-  const cp = ww2ClipNear(pts.map(toCam));
+function ww2FillPoly(ctx, pts, col) { ww2FillCam(ctx, pts.map(toCam), col); }
+// 카메라 좌표의 다각형을 근평면(z=1)에서 자르고 채운다
+function ww2FillCam(ctx, camPts, col) {
+  const cp = ww2ClipNear(camPts);
   if (cp.length < 3) return;
   ctx.beginPath();
   cp.forEach((c, i) => { const s = toScr(c); if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); });

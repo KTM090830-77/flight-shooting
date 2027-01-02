@@ -887,7 +887,7 @@
       // 먼 적기는 점으로라도 보이게 한다
       const px = p.spec.span / depth * FOCAL;
       if (depth > 12000) return;
-      if (px < 3) { const s = proj(p.pos); if (s) { ctx.fillStyle = 'rgba(28,32,36,0.85)'; ctx.fillRect(s[0] - 1, s[1] - 1, 2, 2); } return; }
+      if (px < 3) { const s = proj(p.pos); if (s) { ww2BatchFlush(); ctx.fillStyle = 'rgba(28,32,36,0.85)'; ctx.fillRect(s[0] - 1, s[1] - 1, 2, 2); } return; }
     }
     if (depth < -30) return;
     // 투하한 폭탄(part 'ordnance')은 숨기고, 급강하 브레이크(part 'diveflap')는 펴진 만큼 벌린다
@@ -997,10 +997,14 @@
     else { drawBackground(); drawShips(); drawBombs(); }
     if (mw) ww2CinemaDrawWorld(ctx, world);   // 진입 장면의 본대
     const own = view === 'cockpit' && !world.playerOut && !inCinema();
-    world.planes.filter((p) => !p.gone)
-      .map((p) => [p, toCam(p.pos)[2]])
-      .sort((a, b) => b[1] - a[1])
-      .forEach(([p]) => drawPlane(p, own && p === me));
+    // 기체는 먼 것부터. 먼 기체는 ui.js 가 거리대별로 묶어 GL 호출을 줄인다 (기체 사이에 다른 그림이 끼지 않는다)
+    ww2BatchBegin();
+    try {
+      world.planes.filter((p) => !p.gone)
+        .map((p) => [p, toCam(p.pos)[2]])
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([p]) => drawPlane(p, own && p === me));
+    } finally { ww2BatchEnd(); }
     world.chutes.forEach(drawChute);
     if (mw) drawMidwayFront(mw);
     drawEffects();

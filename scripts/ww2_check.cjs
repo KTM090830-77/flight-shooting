@@ -3678,6 +3678,29 @@ function midwayBody() {
     ok(hd >= 3500 && hd <= 4300 && Math.abs(me.pos[1] - 5000) < 100, 'the player starts about 3.8 km out at 5,000 m: ' + hd.toFixed(0) + ' ' + me.pos[1]);
     const dist = (p) => V.dist(p.pos, ak.pos);
     ok(dist(mw.wing[0]) < dist(me) && dist(mw.wing[2]) > dist(me), 'number 1 ahead, number 3 behind');
+    // 조종을 넘겨받는 순간 세 항모(아카기 · 불타는 Kaga · Soryu)가 수평 화각 안에 있다. main.js 의 FOCAL 은 수평 절반 40도이고, 여기서는 배 길이 몫으로 30도 안을 요구한다.
+    // 세로 화각(1280x720 에서 절반 약 25도)은 고도 5,000m 라 배가 화면 아래에 있다: 배와 연기 기둥은 급강하에 들어가야 보인다 (수평만 검사한다)
+    {
+      const soryu = mw.soryu, f = V.norm([me.vel[0], 0, me.vel[2]]), rt = [f[2], 0, -f[0]];
+      const look = (s) => { const d = [s.pos[0] - me.pos[0], 0, s.pos[2] - me.pos[2]]; return { az: Math.atan2(V.dot(d, rt), V.dot(d, f)) * R2D, far: Math.hypot(d[0], d[2]), toAk: Math.hypot(s.pos[0] - ak.pos[0], s.pos[2] - ak.pos[2]) }; };
+      const a = look(ak), k = look(mw.kaga), s = look(soryu);
+      ok(soryu && soryu.name === 'soryu' && mw.ships.filter((x) => x.name === 'soryu').length === 1 && mw.ships.length === 6 && soryu.fire > 0.5 && soryu.hits.length >= 2, 'a burning Soryu is the sixth ship');
+      ok(mw.ships.every((x) => x.pos[1] === 0 && x.pos.every(Number.isFinite)), 'every ship sits on the sea surface (y = 0)');
+      ok(Math.abs(a.az) < 5 && k.az < -15 && k.az > -30 && s.az > 10 && s.az < 30, 'at the handover Akagi, Kaga and Soryu are inside the horizontal view: ' + json([a.az, k.az, s.az].map((x) => +x.toFixed(1))));
+      ok(k.toAk >= 5000 && k.toAk <= 6000 && s.toAk >= 6000 && s.toAk <= 7000 && k.far > a.far && s.far > a.far, 'Kaga 5-6 km and Soryu 6-7 km from Akagi, both beyond it: ' + json([k.toAk, s.toAk].map(Math.round)));
+      ok(Math.max(...soryu.hits.map((h) => h.t)) > Math.max(...mw.kaga.hits.map((h) => h.t)), 'Soryu was hit more recently than Kaga');
+      // 불타는 두 척은 대공포를 쏘지 않고, 편대 경로와 겹치지 않고, 아무도 부딪히지 않는다
+      const w3 = newW(3), m3 = w3.midway, st = { v: null };
+      let near = 1e9, fromOnBurning = 0, flakN = 0;
+      run(w3, (x) => {
+        if (!st.v) st.v = ww2MidwayPlayerPilot(x);
+        ww2MidwayPilot(x, x.me, st.v, DT);
+        for (const p of x.planes) for (const sh of [m3.kaga, m3.soryu]) near = Math.min(near, Math.hypot(p.pos[0] - sh.pos[0], p.pos[2] - sh.pos[2]));
+        for (const fl of x.midway.flak) if (fl.t === 0 && fl.from) { flakN++; for (const sh of [m3.kaga, m3.soryu]) { const l = ww2MidwayLocal(sh, fl.from); if (Math.abs(l[0]) <= sh.halfW + 1 && Math.abs(l[1]) <= sh.halfL + 1) fromOnBurning++; } }
+      }, 120);
+      ok(flakN > 20 && fromOnBurning === 0 && !m3.shipHits, 'the burning carriers never fire flak and nothing hits them: ' + json({ flakN, fromOnBurning, shipHits: m3.shipHits }));
+      ok(near > 2500, 'no aircraft passes within 2.5 km of the burning carriers: ' + Math.round(near));
+    }
     let maxRate = 0, lo = 9, hi = -9;
     for (let t = 0; t < 300; t += 0.5) { const h = ww2MwHeading(ak, t), h2 = ww2MwHeading(ak, t + 0.5); maxRate = Math.max(maxRate, Math.abs(h2 - h) / 0.5); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     ok(hi - lo > 5 * D2R && maxRate < 1 * D2R, 'Akagi turns gently: swing ' + ((hi - lo) * R2D).toFixed(1) + ' deg, max ' + (maxRate * R2D).toFixed(2) + ' deg/s');
@@ -4547,6 +4570,181 @@ function runWw2SoundCheck() {
   return fails;
 }
 
+// 기체 묶어 그리기 (ui.js ww2DrawModel · ww2BatchFlush): 겉모습(같은 면 · 같은 앞뒤)은 그대로이고 renderQueue 호출만 줄어드는가.
+// 가짜 AircraftGL 이 호출을 기록하고, 묶기를 끈 같은 장면과 면 단위로 견준다
+function runBatchCheck() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push('batch: ' + m); };
+  const fmt = (x) => Math.round(x * 1e4) / 1e4;
+  const VWc = 1280, VHc = 720;
+  // 모든 기체(내 기체 제외)를 카메라 앞에 흩뿌린다 (시드 고정). wide 는 화면 밖 · 카메라 뒤까지 섞는다
+  const scatter = (s, lo, hi, wide, seed) => {
+    const W = s.G.world, me = W.me;
+    let sd = seed;
+    const R = () => (sd = (sd * 48271) % 2147483647) / 2147483647;
+    const { r, u, f } = me.B;
+    for (const p of W.planes) {
+      if (p === me || p.gone) continue;
+      const d = lo * Math.pow(hi / lo, R()) * (wide && R() < 0.15 ? -1 : 1), ad = Math.abs(d);
+      const x = (R() * 2 - 1) * (wide ? 1.6 : 0.45) * ad, y = (R() * 2 - 1) * (wide ? 1.2 : 0.25) * ad, a = (R() * 2 - 1) * Math.PI;
+      for (let k = 0; k < 3; k++) p.pos[k] = me.pos[k] + f[k] * d + r[k] * x + u[k] * y;
+      const c = Math.cos(a), sn = Math.sin(a);
+      p.B = { r: [0, 1, 2].map((k) => r[k] * c - f[k] * sn), u: u.slice(), f: [0, 1, 2].map((k) => f[k] * c + r[k] * sn) };
+    }
+  };
+  // 화면 네 가장자리와 카메라 바로 곁(뒤 ~ 앞 20m)에 걸치게 놓는다: 컬링이 조금이라도 보이는 기체를 빼지 않는지 본다
+  const scatterEdge = (s, seed) => {
+    const W = s.G.world, me = W.me, F = s.G.focal;
+    let sd = seed, i = 0, nj = 0;   // nj: 카메라 곁 기체의 순번 (앞뒤 5.5m 간격, 좌우 번갈아: 서로 겹쳐 박히지 않는다)
+    const R = () => (sd = (sd * 48271) % 2147483647) / 2147483647;
+    s.G.render();   // 카메라를 현재 기체 자세로 맞춘 뒤 그 카메라 기준으로 놓는다
+    const { r, u, f, pos: cp } = vm.runInContext('({ pos: CAM.pos.slice(), r: CAM.r.slice(), u: CAM.u.slice(), f: CAM.f.slice() })', s.sandbox);
+    for (const p of W.planes) {
+      if (p === me || p.gone) continue;
+      const side = i++ % 6, near = side >= 4;
+      const d = near ? -9 + nj * 5.5 : 60 * Math.pow(800 / 60, R()), ap = near ? 0 : 9 / d * F;   // 기체 반경의 화면 크기
+      let sx = VWc * R(), sy = VHc * R();
+      if (side === 0) sx = -ap * 1.2 + R() * ap * 2.4; else if (side === 1) sx = VWc - ap * 1.2 + R() * ap * 2.4;
+      else if (side === 2) sy = -ap * 1.2 + R() * ap * 2.4; else if (side === 3) sy = VHc - ap * 1.2 + R() * ap * 2.4;
+      const x = near ? (nj++ % 2 ? 3.5 : -3.5) : (sx - VWc / 2) / F * d, y = near ? (R() * 2 - 1) * 2 : -(sy - VHc / 2) / F * d;
+      for (let k = 0; k < 3; k++) p.pos[k] = cp[k] + f[k] * d + r[k] * x + u[k] * y;
+      const a = (R() * 2 - 1) * Math.PI, c = Math.cos(a), sn = Math.sin(a);
+      p.B = { r: [0, 1, 2].map((k) => r[k] * c - f[k] * sn), u: u.slice(), f: [0, 1, 2].map((k) => f[k] * c + r[k] * sn) };
+    }
+  };
+  const camOf = (s) => vm.runInContext('({ pos: CAM.pos.slice(), r: CAM.r.slice(), u: CAM.u.slice(), f: CAM.f.slice() })', s.sandbox);
+  const toCamP = (cam, p) => { const d = [p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]]; return [d[0] * cam.r[0] + d[1] * cam.r[1] + d[2] * cam.r[2], d[0] * cam.u[0] + d[1] * cam.u[1] + d[2] * cam.u[2], d[0] * cam.f[0] + d[1] * cam.f[1] + d[2] * cam.f[2]]; };
+  // 면이 화면 사각형(가장자리 여유 0)에 닿을 수 있는가: renderQueue 와 같이 z 0.5 에서 자른 다각형의 경계 상자. 없으면 null
+  const faceBox = (cam, q) => {
+    const cp = q.w.map((p) => toCamP(cam, p));
+    if (Math.max(...cp.map((c) => c[2])) <= 0.35) return null;
+    const xs = [], ys = [];
+    const push = (x, y, z) => { xs.push(VWc / 2 + x / z * FOCALc); ys.push(VHc / 2 - y / z * FOCALc); };
+    for (let i = 0; i < cp.length; i++) {
+      const a = cp[i], b = cp[(i + 1) % cp.length];
+      if (a[2] >= 0.5) push(a[0], a[1], a[2]);
+      if ((a[2] >= 0.5) !== (b[2] >= 0.5)) { const t = (0.5 - a[2]) / (b[2] - a[2]); push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0.5); }
+    }
+    if (!xs.length) return null;
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  };
+  let FOCALc = 900;
+  const touches = (b) => !!b && b[2] >= 0 && b[0] <= VWc && b[3] >= 0 && b[1] <= VHc;
+  const faceKey = (q) => q.w.map((p) => p.map(fmt).join(',')).join(';') + '|' + (q.rgba ? q.rgba.map(fmt).join(',') : q.fill);
+  // 한 프레임을 그려 호출(기체별 면 목록 묶음의 배열)을 기록한다. batched=false 는 묶기 · 컬링 없이 기체마다 한 호출(이전 동작)
+  const capture = (s, batched, glReturn) => {
+    const calls = [];
+    const sb = s.sandbox;
+    const realGL = sb.AircraftGL, realQ = sb.ww2DrawQueues, realB = sb.ww2BatchBegin, realE = sb.ww2BatchEnd;
+    sb.AircraftGL = { isAvailable: () => true, renderQueue() { return glReturn === undefined ? true : glReturn; } };
+    sb.ww2DrawQueues = function (ctx, queues) { calls.push(queues.slice()); return realQ.apply(this, arguments); };
+    if (!batched) { sb.ww2BatchBegin = () => {}; sb.ww2BatchEnd = () => {}; }
+    try { s.G.render(); } finally { sb.AircraftGL = realGL; sb.ww2DrawQueues = realQ; sb.ww2BatchBegin = realB; sb.ww2BatchEnd = realE; }
+    FOCALc = s.G.focal;
+    return calls;
+  };
+  const scene = (mode, label, steps) => {
+    const s = makeScreen(fails);
+    s.click('mode:' + mode); s.click('launch');
+    if (!s.G.world) { fails.push('batch: ' + label + ' did not launch'); return null; }
+    for (let i = 0; i < steps; i++) s.G.step(1 / 60);
+    return s;
+  };
+  const planeOf = (W, q) => {   // 면 목록이 어느 기체의 것인가: 첫 점에서 가장 가까운 기체
+    const c = [0, 0, 0];
+    let n = 0;
+    for (const f of q) for (const v of f.w) { c[0] += v[0]; c[1] += v[1]; c[2] += v[2]; n++; }
+    let best = null, bd = 1e9;
+    for (const p of W.planes) { const d = Math.hypot(p.pos[0] - c[0] / n, p.pos[1] - c[1] / n, p.pos[2] - c[2] / n); if (d < bd) { bd = d; best = p; } }
+    return bd < 6 ? best : null;   // 면 정점의 무게중심은 기체 원점에서 몇 m 안
+  };
+  const checkScene = (s, label, wide, minCut) => {
+    const W = s.G.world, me = W.me;
+    const base = capture(s, false), bat = capture(s, true);
+    const cam = camOf(s);
+    const flat = (calls) => calls.reduce((a, c) => a.concat(...c), []);
+    // 1) 면: 묶기 전에 화면에 닿던 면은 전부 그대로 나오고, 새 면은 없다 (컬링은 안 닿는 기체만 뺀다)
+    const want = new Map(), got = new Map();
+    for (const q of flat(base)) if (touches(faceBox(cam, q))) { const k = faceKey(q); want.set(k, (want.get(k) || 0) + 1); }
+    for (const q of flat(bat)) { const k = faceKey(q); got.set(k, (got.get(k) || 0) + 1); }
+    let lost = 0, extra = 0;
+    for (const [k, n] of want) lost += Math.max(0, n - (got.get(k) || 0));
+    const wantAll = new Map();
+    for (const q of flat(base)) { const k = faceKey(q); wantAll.set(k, (wantAll.get(k) || 0) + 1); }
+    for (const [k, n] of got) extra += Math.max(0, n - (wantAll.get(k) || 0));
+    ok(lost === 0, `${label}: ${lost} faces that reach the screen vanished`);
+    ok(extra === 0, `${label}: ${extra} faces appeared that were not drawn before`);
+    // 2) 기체별 호출 번호 · 거리 · 화면 상자
+    const info = new Map();
+    bat.forEach((call, ci) => call.forEach((queue) => {
+      const p = planeOf(W, queue);
+      if (!p) { fails.push(`batch: ${label}: a face list matches no plane`); return; }
+      let box = null;
+      for (const q of queue) { const b = faceBox(cam, q); if (b) box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b; }
+      info.set(p, { call: ci, d: toCamP(cam, p.pos)[2], box, n: call.length });
+    }));
+    // 3) 묶음 규칙: 내 기체와 60m 안은 혼자, 한 호출의 기체들은 거리대 안(가장 먼 것의 0.55 · 1km 밖은 0.45 배 이상), 서로 화면에서 안 겹친다
+    const byCall = new Map();
+    for (const [p, v] of info) (byCall.get(v.call) || byCall.set(v.call, []).get(v.call)).push([p, v]);
+    for (const [ci, list] of byCall) {
+      if (list.some(([p, v]) => p === me || v.d < 60)) ok(list.length === 1, `${label}: call ${ci} mixes the own or near plane (${list.length} planes)`);
+      const far = Math.max(...list.map(([, v]) => v.d)), near = Math.min(...list.map(([, v]) => v.d));
+      ok(list.length === 1 || near >= far * (far < 1000 ? 0.55 : 0.45) - 1e-6, `${label}: call ${ci} spans ${near.toFixed(0)}..${far.toFixed(0)} m`);
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i][1].box, b = list[j][1].box;
+        ok(!(a && b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]), `${label}: two planes in call ${ci} overlap on screen`);
+      }
+    }
+    // 4) 앞뒤: 화면에서 겹치는 두 기체는 먼 것이 먼저 (이전 동작과 같은 순서)
+    const all = [...info.entries()];
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const [, A] = all[i], [, B] = all[j];
+      if (!A.box || !B.box || !(A.box[0] < B.box[2] && B.box[0] < A.box[2] && A.box[1] < B.box[3] && B.box[1] < A.box[3])) continue;
+      const far = A.d >= B.d ? A : B, near = far === A ? B : A;
+      ok(far.call < near.call, `${label}: overlapping planes drawn near-first (far ${far.d.toFixed(0)} m call ${far.call}, near ${near.d.toFixed(0)} m call ${near.call})`);
+    }
+    // 5) 호출 수: 화면에 닿는 기체 수보다 충분히 적다
+    const visible = [...info.keys()].length;
+    ok(bat.length <= Math.max(1, Math.ceil(visible * 0.8)) || visible < 4, `${label}: ${bat.length} calls for ${visible} visible planes`);
+    if (minCut) ok(bat.length < base.length * minCut, `${label}: ${bat.length} calls vs ${base.length} per-plane calls (want < ${minCut}x)`);
+    return { base: base.length, bat: bat.length, visible };
+  };
+  const res = {};
+  // 1부 (미드웨이 VT-3 + Zero) · 09-15 (두 파): 화면 안에 다 들어오는 장면, 안팎이 섞인 장면
+  for (const [mode, steps] of [['midway', 300], ['bob0915', 60]]) {
+    for (const [label, lo, hi, wide, seed, cut] of [['narrow', 60, 3500, false, 7, 0.8], ['close', 40, 400, false, 11, 0.9], ['wide', 60, 3500, true, 5, 0.9]]) {
+      const s = scene(mode, `${mode} ${label}`, steps);
+      if (!s) continue;
+      scatter(s, lo, hi, wide, seed);
+      res[`${mode}.${label}`] = checkScene(s, `${mode} ${label}`, wide, cut);
+    }
+    for (const seed of [21, 22, 23]) {
+      const s = scene(mode, `${mode} edge`, steps);
+      if (!s) continue;
+      scatterEdge(s, seed);
+      res[`${mode}.edge${seed}`] = checkScene(s, `${mode} edge ${seed}`, true, 0);
+    }
+    const s = scene(mode, `${mode} flight`, steps);
+    if (s) res[`${mode}.flight`] = checkScene(s, `${mode} flight`, false, 0);
+  }
+  // 2D 폴백: GL 이 없거나 renderQueue 가 false 를 주면 2D 로 그린다 (기체 면이 채워진다)
+  for (const mode of ['glOff', 'rqFalse']) {
+    const s = scene('midway', 'fallback ' + mode, 120);
+    if (!s) continue;
+    scatter(s, 60, 3500, false, 3);
+    let fills = 0;
+    const real2d = s.sandbox.ww2Draw2D;
+    s.sandbox.ww2Draw2D = function (c, queue) { fills += queue.length; return real2d.apply(this, arguments); };
+    try {
+      if (mode === 'glOff') { s.sandbox.AircraftGL = { isAvailable: () => false, renderQueue() { fails.push('batch: GL used while unavailable'); return false; } }; s.G.render(); }
+      else capture(s, true, false);
+    } catch (e) { fails.push(`batch: ${mode} render threw: ${e.message}`); }
+    s.sandbox.ww2Draw2D = real2d;
+    ok(fills > 500, `${mode}: the 2D fallback drew only ${fills} fills`);
+  }
+  return { fails, res };
+}
+
 function runWw2Check() {
   const ctx = loadWw2();
   const out = new vm.Script(BODY, { filename: 'ww2_check' }).runInContext(ctx);
@@ -4562,12 +4760,15 @@ function runWw2Check() {
   out.res.midway1 = mid1.res;
   out.fails.push(...mid1.fails);
   out.fails.push(...runMidwayScreenCheck());
+  const batch = runBatchCheck();
+  out.res.batch = batch.res;
+  out.fails.push(...batch.fails);
   out.fails.push(...runMidwayCinemaCheck());
   out.fails.push(...runWw2SoundCheck());
   return out;
 }
 
-module.exports = { runWw2Check, runMidwayCheck, runMidway1Check, runMidwayScreenCheck, runMidwayCinemaCheck, runWw2SoundCheck };
+module.exports = { runWw2Check, runBatchCheck, runMidwayCheck, runMidway1Check, runMidwayScreenCheck, runMidwayCinemaCheck, runWw2SoundCheck };
 
 if (require.main === module) {
   const { res, fails } = runWw2Check();

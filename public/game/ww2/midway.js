@@ -10,7 +10,7 @@
 // ── 상태 world.midway (2부) ──
 //   phase : 'sbd'(2부 조종) → 'aftermath'(폭격 결과, 약 9초) → 'done'(world.over · world.result 확정)
 //   t     : 지금 phase 에 들어온 뒤 흐른 초.  clock: 임무 전체 초.  part: 1 또는 2.  part1: 1부 요약(1부를 거쳤을 때만, ww2MidwayResult 의 part1)
-//   ships : 함선 [아카기, Kaga, 호위함...] (2절 함선 형식 + h0 · turn: 완만한 변침).  akagi · kaga: 그중 해당 객체
+//   ships : 함선 [아카기, 호위함 3, Kaga, Soryu] (2절 함선 형식 + h0 · turn: 완만한 변침).  akagi · kaga · soryu: 그중 해당 객체
 //   wing  : [1번기, 플레이어(2번기 Best), 3번기].  pilots: wing 과 같은 순서의 AI 조종 상태(플레이어 자리는 null)
 //   bombs : 낙하 중 · 떨어진 폭탄 [{ pos, vel, role: 'lead'|'player'|'tail', done, hit, local, point, t }]
 //   blasts: 폭발 [{ pos 또는 ship+local, y, t0, scale, water }] (그리기: ww2MidwayBlastPos)
@@ -31,6 +31,7 @@
 // 설계값 (게임용). 폭탄 항력: a = -k|v|v, 1,000lb(지름 약 0.38m, Cd 약 0.2) 에서 k = 0.5 · 1.225 · 0.2 · 0.113 / 454 ≈ 3e-5 /m
 const WW2_MIDWAY = {
   alt: 5000, dist: 3800, speed: 78, throttle: 0.75,      // 2부 시작: 아카기에서 수평 3,800m, 고도 5,000m. 조종을 넘겨받고 약 30초 뒤가 급강하 지점이다
+  burning: { kaga: [8095, -3436], soryu: [9600, 2935] },   // 불타는 Kaga(기수 왼쪽 23도, 8.8km, 아카기에서 5.5km) · Soryu(오른쪽 17도, 10km, 아카기에서 6.5km): [앞, 오른쪽] m, 조종 인수 자리 기준
   from: [0.674, 0.738],                                    // 시작 방향(아카기에서 본 수평 단위벡터): 해를 등지고 들어온다 (midway_scene 의 태양 방향)
   timeLimit: 240,                                          // 'sbd' 제한 시간 (s). 투하하지 않아도 여기서 끝난다
   immuneMaxT: 150, immunePullAlt: 500, immunePull: 0.3, immunePullG: 2.5,
@@ -266,21 +267,28 @@ function ww2MidwayStartDive(world) {
     wingBombs: [], heavyT: 1.5, lightT: 0, secondary: [], aftermathLen: C.aftermathT, lostT: 0, flakHits: 0, events: [],
   });
   mw.clock = mw.clock || 0;
-  // 함선: 아카기(진행 · 변침), 호위함 3척, 멀리 불타는 Kaga (VB-6 본대가 이미 내려가 맞혔다)
+  // 함선: 아카기(진행 · 변침), 호위함 3척, 멀리 불타는 Kaga · Soryu (VB-6 본대가 이미 내려가 맞혔다)
   const away = [-C.from[0], -C.from[1]];   // 아카기는 플레이어 반대쪽으로 달린다: 함미 쪽에서 들어가는 급강하
   const h0 = Math.atan2(away[0], away[1]);
   const ak = ww2MwShip('akagi', [0, 0, 0], h0, C.akagi.speed, { amp: C.akagi.amp, period: C.akagi.period, phase: C.akagi.phase, t0: world.t });
   const esc = (lx, lz) => ww2MwShip('escort', ww2MidwayToWorld(ak, lx, lz, 0), h0, C.akagi.speed, { amp: C.akagi.amp, period: C.akagi.period, phase: C.akagi.phase, t0: world.t });
-  const kaga = ww2MwShip('kaga', ww2MidwayToWorld(ak, -6500, 3500, 0), h0 + 0.6, 2, null);
-  kaga.fire = 0.9;
-  kaga.hits = [{ local: [2, 60], t: world.t - 95 }, { local: [-4, -10], t: world.t - 80 }, { local: [3, -70], t: world.t - 70 }, { local: [-2, 95], t: world.t - 60 }];
-  mw.ships = [ak, esc(-1600, 900), esc(1700, 400), esc(200, -2200), kaga];
-  mw.akagi = ak; mw.kaga = kaga;
-  // 편대: 플레이어는 가운데. 1번기는 앞 왼쪽, 3번기는 뒤 오른쪽
+  // 편대 기준: 조종을 넘기는 자리 P0 에서 아카기를 향한 기수(F)와 오른쪽(R)
   const P0 = [ak.pos[0] + C.from[0] * C.dist, C.alt, ak.pos[2] + C.from[1] * C.dist];
   const aim = ww2MwShipAhead(ak, world.t, 50).pos, hd = Math.atan2(aim[0] - P0[0], aim[2] - P0[2]);
   const F = [Math.sin(hd), 0, Math.cos(hd)], R = [Math.cos(hd), 0, -Math.sin(hd)];
   const at = (f, r, u) => [P0[0] + F[0] * f + R[0] * r, P0[1] + u, P0[2] + F[2] * f + R[2] * r];
+  const sea = (f, r) => at(f, r, -P0[1]);   // 해면 위 (y = 0)
+  // 불타는 두 척은 조종을 넘기는 자리에서 기수 기준 왼쪽 23도(Kaga) · 오른쪽 17도(Soryu)에 있다 (C.burning). 아카기 · 1 · 3번기 경로와 겹치지 않는다
+  const kaga = ww2MwShip('kaga', sea(C.burning.kaga[0], C.burning.kaga[1]), h0 + 0.6, 2, null);
+  kaga.fire = 0.9;
+  kaga.hits = [{ local: [2, 60], t: world.t - 95 }, { local: [-4, -10], t: world.t - 80 }, { local: [3, -70], t: world.t - 70 }, { local: [-2, 95], t: world.t - 60 }];
+  // Soryu: 아카기와 거의 같은 때 맞았으므로 Kaga 보다 명중 흔적이 최근이다
+  const soryu = ww2MwShip('soryu', sea(C.burning.soryu[0], C.burning.soryu[1]), h0 - 0.35, 1.5, null);
+  soryu.fire = 0.85;
+  soryu.hits = [{ local: [1, 55], t: world.t - 34 }, { local: [-3, -8], t: world.t - 30 }, { local: [2, -62], t: world.t - 27 }];
+  mw.ships = [ak, esc(-1600, 900), esc(1700, 400), esc(200, -2200), kaga, soryu];
+  mw.akagi = ak; mw.kaga = kaga; mw.soryu = soryu;
+  // 편대: 플레이어는 가운데. 1번기는 앞 왼쪽, 3번기는 뒤 오른쪽
   const add = (pos, isPlayer) => {
     const p = ww2AddPlane(world, 'sbd3', pos, hd, C.speed, { isPlayer, ordnance: true, assist: isPlayer ? world.assist : { rudder: true, radiator: true } });
     p.throttle = C.throttle; p.rand = world.rand; p.ground = null; p.skill = 'regular';
@@ -636,7 +644,7 @@ function ww2MidwayStepFlak(world, dt) {
   for (const f of mw.flak) f.t += dt;
   mw.flak = mw.flak.filter((f) => f.t < (f.kind === 'heavy' ? 6.5 : 2.4));
   if (mw.phase === 'done') return;
-  const guns = mw.ships.filter((s) => s.name !== 'kaga');
+  const guns = mw.ships.filter((s) => s.name !== 'kaga' && s.name !== 'soryu');   // 불타는 두 척은 쏘지 않는다
   const targets = world.planes.filter((p) => p.alive && !p.gone);
   if (!targets.length) return;
   const pick = () => (me.alive && (world.rand() < 0.6 || targets.length === 1) ? me : targets[Math.floor(world.rand() * targets.length) % targets.length]);
